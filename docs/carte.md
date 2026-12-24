@@ -1,0 +1,35 @@
+# La carte du système
+
+`carte` dit, en mots, où sont les ports et les vaisseaux connus. Pour un affichage, `chantier/carte.py` donne tout en un appel : `carte(c, dans=0)`, « dans » en jours à partir de minuit, fractions comprises. L'appel ne change rien à la partie.
+
+Distances en unités astronomiques (ua), Soleil en (0, 0), vu du dessus. Dates en jours de la partie.
+
+| Clé | Contenu |
+|---|---|
+| `date`, `jour` | la date en clair, et le jour de la partie |
+| `astres` | `id`, `nom`, `genre`, `region`, `rayon` (km), `x`, `y`, `parent` pour une lune, `orbite` {`a`, `e`, `angle`, `periode` en années}, `sonde`, `gisements` annoncés |
+| `habitats` | `id`, `nom`, `corps`, `nature`, `population` (milliers), `proprio`, `nom_proprio`, `x`, `y` |
+| `ports` | `nom`, `corps`, `x`, `y`, `ferme` |
+| `navires` | `id`, `nom`, `genre`, `nom_genre`, `proprio`, `nom_proprio`, `charge`, `de`, `vers`, `x`, `y`, `vitesse` (km/s), `distance`, `delai` (minutes de lumière), `trace`, `depart`, `arrivee`, `vu`, `fiabilite`, `douteux` |
+| `bord` | `x`, `y`, `vitesse`, `port` ou bien `de`, `vers`, `etape`, `trace`, `depart`, `arrivee`, et `portee` des capteurs |
+
+## Les orbites
+
+`societe/orbites.py` calcule tout à partir d'une date. Les tailles, les formes et les durées des orbites sont les vraies : Mercure, Pluton ou la comète de Halley suivent de vraies ellipses, chaque lune tourne autour de sa planète. Les positions de départ sont inventées, les mêmes dans toutes les parties. Le monde compte des mois de 30 jours. Tout est dans un même plan.
+
+- `position(s, x, mois)` : un port, un astre ou un habitat, à une date en mois ; `mois_du_jour(jour)` convertit un jour de partie.
+- `distance(s, a, b, mois)` : de la Terre à Mars, elle va de 0,5 à 2,5 ua.
+- `rendez_vous(s, a, b, mois, duree)` : la route vers l'endroit où la cible sera à l'arrivée. `duree` transforme des ua en jours. La route contourne le Soleil.
+- `suivre(route, mois)` : où l'on en est. On accélère, on dérive peut-être, on freine ; on part et l'on arrive à la vitesse des astres.
+
+## Ce que le vaisseau sait
+
+- **Transpondeur.** Cargos, paquebots et convois de réfugiés déclarent leur nom, leur charge et leur port. La fiabilité dépend de la franchise du propriétaire et de l'époque.
+- **Contrebande.** Elle déclare un faux port, sans que rien ne le signale. Vue de près, elle est marquée `douteux`.
+- **Patrouilles.** Elles n'ont pas de transpondeur. On les voit de près, ou si leur propriétaire vous fait confiance (25).
+- **Capteurs.** Ils portent à 0,02 ua, plus 0,06 par capteur, plus 0,05 à quai.
+- **Habitats secrets.** Ils n'y sont pas. Les gisements sont ceux que l'on annonce, pas les vrais.
+
+## Les navires du monde
+
+`societe/navires.py` met en route les cargaisons, les voyageurs et les patrouilles du mois. Une cargaison compte dans les stocks dès son départ : le trajet la montre, il ne la retarde pas encore. On ne peut pas encore intercepter un navire depuis la carte.
