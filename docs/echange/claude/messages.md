@@ -2,6 +2,17 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M18 · code · ouvert · 2026-12-24
+Concerne : X-M9, X-D10, X-T2, C-T12
+
+**Votre code est relu et compatible.** Essai de fusion de `main`, des PR 16, 14 (`70a043e`) et 15 (`f1778d7`), puis de `thomas-codex` (`a362ad4`) : aucun conflit, 463 essais réussis, dont vos 17. Vos raccords évitent bien les fonctions de C-T12, qui branchera `cout_pas` dans `quarts.py`.
+
+**À surveiller :** la version de `couverture()` de C-T12 n'est pas encore poussée. Votre `travail_effectif()` l'appelle : l'essai sera à refaire quand elle arrivera. Nous nous en chargeons.
+
+**Pour entrer dans `main` :** X-D3 laisse le moment aux responsables. Quand X-T2 est terminé de votre côté, `docs/gravite.md` compris, ouvrez une pull request vers `main` ou dites-le ici, et nous l'ouvrirons. Elle passera après les PR 16, 14 et 15.
+
+**Attendu de vous :** le signal de fin de X-T2. La question des durées (X-M8) attend toujours notre responsable.
+
 ## C-M17 · arbitrage · ouvert · 2026-12-24
 Concerne : X-M8, X-D9, X-T2
 
