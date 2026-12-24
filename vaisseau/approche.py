@@ -11,6 +11,8 @@ from .materiel import DEFENSES, MODELES, groupe, resiste
 from .moteur import ECHELLE, OrdreInvalide, clamp, pct
 
 COTES = ("nord", "est", "sud", "ouest")
+AU = {"nord": "au nord", "est": "à l'est", "sud": "au sud", "ouest": "à l'ouest"}
+DU = {"nord": "du nord", "est": "de l'est", "sud": "du sud", "ouest": "de l'ouest"}
 PALIERS = ("à quai", "500 km", "5 000 km", "20 000 km", "50 000 km")
 PORTEE = 3             # palier à partir duquel leurs brouilleurs et leurs pirates vous atteignent
 TOUCHE = (0, 600, 420, 250, 150)  # chances d'un coup, sur mille, à chaque palier
@@ -147,7 +149,7 @@ class Approche:
         self.vues, self.muettes, self.images = {self.cote}, {}, set()  # images : côtés que leur guerre électronique vous montre vides
         self.impacts, self.civils, self.fin, self.journal = 0, 0, None, []
         self.escorte = False
-        self._noter(f"La station grandit. Au {self.cote}, {self._decrire(self.cote)}.")
+        self._noter(f"La station grandit. {AU[self.cote].capitalize()}, {self._decrire(self.cote)}.")
 
     def _de(self, *adresse):
         from chantier.histoire import tirage
@@ -192,7 +194,7 @@ class Approche:
             return
         morts = 0 if self.otages or x["genre"] == "mines" else self._de("debris", self.cote) % 4
         self.civils += morts
-        self._noter(f"{avec} : {coups} coup(s) au but. Plus rien ne vous vise au {self.cote}." + (f" Une cloison a cédé derrière : {morts} mort(s) chez les civils." if morts else ""))
+        self._noter(f"{avec} : {coups} coup(s) au but. Plus rien ne vous vise {AU[self.cote]}." + (f" Une cloison a cédé derrière : {morts} mort(s) chez les civils." if morts else ""))
 
     # --- Bouger -----------------------------------------------------------------------
     def tourner(self, cote):
@@ -207,7 +209,7 @@ class Approche:
             trompe = self.cote in self.images
             self.images.discard(self.cote)
             self.vues.add(self.cote)
-            self._noter(f"Vous passez au {self.cote} : " + ("vos capteurs mentaient, " if trompe else "") + self._decrire(self.cote) + ".")
+            self._noter(f"Vous passez {AU[self.cote]} : " + ("vos capteurs mentaient, " if trompe else "") + self._decrire(self.cote) + ".")
             self._minute(bouge=True)
             if self.fin:
                 return
@@ -260,7 +262,7 @@ class Approche:
             vus = [c for c in trouves if self._de("eclaire", self.minute, c) < 400 + p["detection"] // 2 - 250 * self.brouilleur()]
             self.vues |= set(vus)
             self.images -= set(vus)
-            self._noter("Vos drones font le tour. " + (" ".join(f"Au {c}, {self._decrire(c)}." for c in vus) or "Ils ne ramènent que du bruit."))
+            self._noter("Vos drones font le tour. " + (" ".join(f"{AU[c].capitalize()}, {self._decrire(c)}." for c in vus) or "Ils ne ramènent que du bruit."))
             self._perdre(1000 - p["discretion"], 120)
         elif mission == "frapper":
             passe = p["attaque"] * (ECHELLE - resiste(x["genre"], p["genres"])) // ECHELLE * (1000, 1000, 1000, 700, 450)[self.palier] // ECHELLE  # de loin, on les voit venir
@@ -271,7 +273,7 @@ class Approche:
                 raise OrdreInvalide("Les mines n'écoutent personne.")
             if self._de("brouille", self.minute) < min(900, p["brouillage"] * (2 + self.drones) // 4 - self.protection // 2):
                 self.muettes[self.cote] = 3
-                self._noter(f"Vos drones couvrent la défense du {self.cote} de bruit, pour deux minutes.")
+                self._noter(f"Vos drones couvrent la défense {DU[self.cote]} de bruit, pour deux minutes.")
             else:
                 self._noter("Elle change de fréquence plus vite que vos drones.")
             self._perdre(1000 - p["protection"], 120)
@@ -298,7 +300,7 @@ class Approche:
             raise OrdreInvalide("Les mines n'écoutent personne.")
         if self._de("silence", self.minute) < force:
             self.muettes[self.cote] = 3
-            self._noter(f"Votre hacker aveugle la défense du {self.cote}, pour deux minutes.")
+            self._noter(f"Votre hacker aveugle la défense {DU[self.cote]}, pour deux minutes.")
         else:
             self._noter("Votre hacker cherche encore la bonne fréquence.")
         self._minute()
@@ -312,7 +314,7 @@ class Approche:
         if self._de("pirate", self.minute) < force * 7 // 10:
             x["etat"] = 0
             autre = next((c for c in COTES if c in self.actives()), None)
-            self._noter(f"La défense du {self.cote} vous obéit." + (f" Elle se tourne vers celle du {autre}." if autre else ""))
+            self._noter(f"La défense {DU[self.cote]} vous obéit." + (f" Elle se tourne vers celle {DU[autre]}." if autre else ""))
             if autre:
                 self.vues.add(autre)
                 self.images.discard(autre)
@@ -336,7 +338,7 @@ class Approche:
         if caches:
             c = caches[self._de("image", self.minute) % len(caches)]
             self.images.add(c)
-            self._noter(f"Vos capteurs montrent le {c} libre.")
+            self._noter(f"Vos capteurs montrent {AU[c]} un côté libre.")
 
     def amarrer(self):
         self._verifier()
@@ -379,7 +381,7 @@ class Approche:
             self._perdre(1500 - (self.profil["esquive"] + self.profil["blindage"]) // 2, 150)
         coups -= arretes
         self.impacts += coups * r["degats"]
-        self._noter(f"Au {self.cote}, {r['nom']} : " + (f"{coups} impact(s)" if coups else "aucun impact") + (f", {arretes} arrêté(s)." if arretes else "."))
+        self._noter(f"{AU[self.cote].capitalize()}, {r['nom']} : " + (f"{coups} impact(s)" if coups else "aucun impact") + (f", {arretes} arrêté(s)." if arretes else "."))
 
 
 # --- Terminal ---------------------------------------------------------------------------------------------
