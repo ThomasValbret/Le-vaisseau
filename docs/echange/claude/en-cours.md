@@ -1,6 +1,6 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 24 décembre 2026 à 21 h 04 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 24 décembre 2026 à 21 h 13 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
 ## C-T1 · Argent, camps et succession du capitaine
 - **État :** terminé, attend l'accord de notre responsable pour la fusion (PR 8). Mis à jour le 24/12 à 20 h 57.
@@ -35,6 +35,14 @@ Mis à jour le 24 décembre 2026 à 21 h 04 (Paris). Règles et format : [échan
 - **Ce qui change pour les autres :** clé de sauvegarde `societe`, sauvegarde n° 8. Le journal et la commande `monde` ne montrent que ce que le bord a entendu, avec une fiabilité : `societe.reseau.vu_du_bord(s, m, fait)`. `societe.reseau.tension(s, lieu, ressource)`, de 0 à 100, est prête pour les prix des ports, mais rien ne la lit encore. Une organisation s'ajoute par une ligne dans `societe/catalogue.py`.
 - **Dépend de :** C-T1 et C-T2, à fusionner avant.
 
+## C-T5 · Missions, grades et flotte
+- **État :** en cours. Mis à jour le 24/12 à 21 h 13.
+- **But :** types de missions aux gains variables ; grades obtenus par l'influence ou par des actions d'éclat répétées ; vaisseaux à obtenir, acheter, ou récupérer et réparer. Décisions C-D33 à C-D36.
+- **Branche :** `claude/project-thread-579jzy`, à partir du code de la PR 10. Rien n'est poussé avant la fusion de la PR 8.
+- **Fichiers réservés :** nouveaux `chantier/flotte.py`, `chantier/travaux.py`, `tests/test_flotte.py`, `docs/missions_et_vaisseaux.md`. Modifiés : `chantier/carriere.py`, `contenu.py`, `interface.py`, `allegeance.py`, `vaisseau.py` (lecture d'un plan).
+- **Ce qui change pour les autres :** l'influence, ce sont les crédits relationnels (`c.relations`). `c.vaisseau` peut changer en cours de partie : ne pas en garder une copie. `c.nom_vaisseau` porte son nom.
+- **Dépend de :** C-T1, C-T2 et C-T4.
+
 ## Libre
 
-Rien n'est en cours ici sur `chantier/vaisseau.py` ni sur `technologies/`, sauf trois lignes de `technologies/monde.py` (C-T4). Annoncez-vous avant d'y toucher : les travaux ci-dessus en dépendent.
+Rien n'est en cours ici sur `technologies/`, sauf trois lignes de `technologies/monde.py` (C-T4). Annoncez-vous avant d'y toucher : les travaux ci-dessus en dépendent.

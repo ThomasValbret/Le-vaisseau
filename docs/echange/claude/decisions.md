@@ -39,6 +39,10 @@ Au 24 décembre 2026. Niveaux et format : [échange](../README.md).
 | C-D19 | Sous l'ONU, le vaisseau grandit avec les technologies et le grade. Un renvoi ou une mutinerie peut en faire un pirate, un corsaire ou le vaisseau d'un autre camp. | en cours |
 | C-D20 | Beaucoup de tâches à bord : maintenance, pilotage, survie, cultures, armes, formation. | [vie à bord](../../vie_a_bord.md) |
 | C-D21 | Vaisseau, équipage (compétences, transhumanisme), IA et monde évoluent tous. | [évolution](../../evolution.md) |
+| C-D33 | Le vaisseau de départ est toujours le même. Des types de missions rapportent une part variable de crédits et d'influence, selon la mission et le grade. | en cours |
+| C-D34 | Un grade s'achète avec assez d'influence, ou se gagne par des actions d'éclat répétées sur plusieurs missions. | en cours |
+| C-D35 | De nouveaux vaisseaux s'ouvrent par le grade, certains contacts, les technologies de l'organisme auquel on appartient ou des quêtes spéciales. Ils s'achètent en influence ou en crédits, selon leur origine. | en cours |
+| C-D36 | Des quêtes permettent de récupérer des vaisseaux à réparer. | en cours |
 
 ### Technologies et monde
 
