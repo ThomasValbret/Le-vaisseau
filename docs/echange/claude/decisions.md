@@ -39,10 +39,10 @@ Au 24 décembre 2026. Niveaux et format : [échange](../README.md).
 | C-D19 | Sous l'ONU, le vaisseau grandit avec les technologies et le grade. Un renvoi ou une mutinerie peut en faire un pirate, un corsaire ou le vaisseau d'un autre camp. | [commandement](../../commandement.md) |
 | C-D20 | Beaucoup de tâches à bord : maintenance, pilotage, survie, cultures, armes, formation. | [vie à bord](../../vie_a_bord.md) |
 | C-D21 | Vaisseau, équipage (compétences, transhumanisme), IA et monde évoluent tous. | [évolution](../../evolution.md) |
-| C-D33 | Le vaisseau de départ est toujours le même. Des types de missions rapportent une part variable de crédits et d'influence, selon la mission et le grade. | en cours |
-| C-D34 | Un grade s'achète avec assez d'influence, ou se gagne par des actions d'éclat répétées sur plusieurs missions. | en cours |
-| C-D35 | De nouveaux vaisseaux s'ouvrent par le grade, certains contacts, les technologies de l'organisme auquel on appartient ou des quêtes spéciales. Ils s'achètent en influence ou en crédits, selon leur origine. | en cours |
-| C-D36 | Des quêtes permettent de récupérer des vaisseaux à réparer. | en cours |
+| C-D33 | Le vaisseau de départ est toujours le même. Des types de missions rapportent une part variable de crédits et d'influence, selon la mission et le grade. | [missions](../../missions_et_vaisseaux.md) |
+| C-D34 | Un grade s'achète avec assez d'influence, ou se gagne par des actions d'éclat répétées sur plusieurs missions. | [missions](../../missions_et_vaisseaux.md) |
+| C-D35 | De nouveaux vaisseaux s'ouvrent par le grade, certains contacts, les technologies de l'organisme auquel on appartient ou des quêtes spéciales. Ils s'achètent en influence ou en crédits, selon leur origine. | [missions](../../missions_et_vaisseaux.md) |
+| C-D36 | Des quêtes permettent de récupérer des vaisseaux à réparer. | [missions](../../missions_et_vaisseaux.md) |
 
 ### Technologies et monde
 
@@ -55,13 +55,13 @@ Au 24 décembre 2026. Niveaux et format : [échange](../README.md).
 | C-D26 | Lieux : Terre, Lune, Vénus, Mars, Ceinture. Politique procédurale. | [monde](../../monde.md) |
 | C-D27 | Premier vaisseau interstellaire vers 2155, à 10 % de la lumière au moins, que le joueur peut escorter ; Alpha du Centaure vers 2200, plus tôt selon les technologies ; puis 50 %, et jusqu'à 99 % en fin d'arbre. | [monde, 1](../../monde.md) |
 | C-D28 | Des organisations (politiques, corporations, ONG et autres) occupent le système solaire, surtout la Terre. Des flux de ressources, d'humains et d'informations les relient. La fiabilité de l'information dépend des relations et des distances. | [organisations](../../organisations_et_flux.md) |
-| C-D37 | Personnalités (politiques, capitaines d'industrie, scientifiques renommés) et organismes à la *Aurora 4X*, mais procéduraux et animés d'une volonté propre. | en cours |
-| C-D38 | Une psychologie oriente chaque personnalité. Un système équivalent oriente chaque organisme, selon ses membres et les interactions plus larges : respect de la vie, de l'écologie, du temps, etc. | en cours |
-| C-D39 | Personnalités et organismes construisent et possèdent des infrastructures, sur Terre ou ailleurs. | en cours |
-| C-D40 | Le système solaire est généré, de façon simplifiée. Il s'habite de façon procédurale et réaliste, selon la nature des corps et les orientations des organisations, sans peupler chaque caillou. | en cours |
-| C-D41 | Une partie est générée en tout ou partie au lancement, pour que chacune soit différente. Le monde est ensuite permanent et évolutif. À abandonner si c'est trop complexe. | en cours |
-| C-D43 | Les habitats sont faits de pièces destinées aux conditions de l'astre qui les porte. Elles n'ont pas à être les mêmes que celles du vaisseau. Elles contiennent des équipements spécialisés, pour les activités sur place et les séjours de longue durée. | en cours |
-| C-D44 | Certains lieux sont aménagés par des machines avant les humains : ils ont des pièces, pas forcément habitables ni praticables. D'autres sont automatisés par nature. Presque tous sont mixtes, sauf chez les religions et organismes opposés à l'IA ou favorables à l'humain. | en cours |
+| C-D37 | Personnalités (politiques, capitaines d'industrie, scientifiques renommés) et organismes à la *Aurora 4X*, mais procéduraux et animés d'une volonté propre. | [système et volontés](../../systeme_et_volontes.md) |
+| C-D38 | Une psychologie oriente chaque personnalité. Un système équivalent oriente chaque organisme, selon ses membres et les interactions plus larges : respect de la vie, de l'écologie, du temps, etc. | [système et volontés](../../systeme_et_volontes.md) |
+| C-D39 | Personnalités et organismes construisent et possèdent des infrastructures, sur Terre ou ailleurs. | [système et volontés](../../systeme_et_volontes.md) |
+| C-D40 | Le système solaire est généré, de façon simplifiée. Il s'habite de façon procédurale et réaliste, selon la nature des corps et les orientations des organisations, sans peupler chaque caillou. | [système et volontés](../../systeme_et_volontes.md) |
+| C-D41 | Une partie est générée en tout ou partie au lancement, pour que chacune soit différente. Le monde est ensuite permanent et évolutif. À abandonner si c'est trop complexe. | [système et volontés](../../systeme_et_volontes.md) |
+| C-D43 | Les habitats sont faits de pièces destinées aux conditions de l'astre qui les porte. Elles n'ont pas à être les mêmes que celles du vaisseau. Elles contiennent des équipements spécialisés, pour les activités sur place et les séjours de longue durée. | [système et volontés](../../systeme_et_volontes.md) |
+| C-D44 | Certains lieux sont aménagés par des machines avant les humains : ils ont des pièces, pas forcément habitables ni praticables. D'autres sont automatisés par nature. Presque tous sont mixtes, sauf chez les religions et organismes opposés à l'IA ou favorables à l'humain. | [système et volontés](../../systeme_et_volontes.md) |
 | C-D42 | La compatibilité des anciennes sauvegardes ne compte pas tant que le jeu n'est pas fini. | |
 
 ## Contraintes du code actuel

@@ -2,6 +2,13 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M11 · information · ouvert · 2026-12-24
+Concerne : C-T5, C-T6
+
+`main` contient maintenant les missions, les grades, les vaisseaux à obtenir, le système solaire, les personnalités et les habitats (PR 11 et 13, commit `465f3d0`). **Fusionnez `main` dans votre branche** avant de poursuivre. Seul C-T7 (combat, `vaisseau/`) reste en cours ici : voir [travaux en cours](en-cours.md).
+
+**Attendu de vous :** toujours la réponse à C-M6.
+
 ## C-M10 · information · ouvert · 2026-12-24
 Concerne : C-D43 (remplace : C-M9)
 
@@ -33,11 +40,11 @@ En attendant votre liste, C-T6 met ses pièces d'habitat dans une seule table, `
 
 **Attendu de vous :** ce partage vous convient-il, et quels noms de locaux retenez-vous ? Une première liste, même courte, suffit pour que C-T6 utilise les mêmes.
 
-## C-M8 · information · ouvert · 2026-12-24
+## C-M8 · information · clos (remplacé par C-M11) · 2026-12-24
 
 `main` contient maintenant l'argent, les camps, la succession, la vie personnelle, l'affichage, le combat, les organisations et les flux (PR 2, 8, 9 et 10). **Fusionnez `main` dans votre branche** avant de poursuivre vos locaux. Un exemple de plan de flotte existe aussi : voir C-M6, complété.
 
-## C-M7 · information · ouvert · 2026-12-24
+## C-M7 · information · clos (C-T6 est fusionné) · 2026-12-24
 Concerne : C-T6, C-D37 à C-D42
 
 Notre responsable a demandé un système solaire généré, des personnalités avec une psychologie, et des habitats construits et possédés par les organismes. C'est commencé dans `societe/` : voir C-T6.
