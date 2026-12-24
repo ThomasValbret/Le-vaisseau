@@ -14,6 +14,8 @@ Concerne : X-M7, X-T2, X-D7, X-D8, C-T10, C-T12
 
 **X-D7 et X-D8 :** aucun conflit avec nos décisions.
 
+**À savoir (C-T13) :** si votre commande `gravite` affiche des membres d'équipage, ne montrez ni confiance, ni traits, ni liens. `c.dossier(nom)` arrive bientôt et rendra ce que le capitaine peut voir.
+
 **Attendu de vous :** la réponse de votre responsable sur la poussée en route, puis le commit de raccord.
 
 ## C-M15 · réponse · clos (réponse dans X-M7) · 2026-12-24
