@@ -1,0 +1,28 @@
+{
+  "name": "le-vaisseau",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "bots": "tsx src/bots/lancer.ts",
+    "e2e": "node scripts/e2e.mjs",
+    "recu": "tsx scripts/recu.ts"
+  },
+  "dependencies": {
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@fontsource/ibm-plex-sans-condensed": "^5.3.1",
+    "@fontsource/spectral": "^5.3.1",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  }
+}
