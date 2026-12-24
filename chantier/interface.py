@@ -2,8 +2,11 @@
 import json
 from pathlib import Path
 
+from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS, libelle_effet, MONDE
+
 from . import contenu as C
 from . import histoire as H
+from . import savoir as S
 from . import vie as V
 from .carriere import Carriere
 from .vaisseau import Interdit, recette
@@ -21,7 +24,10 @@ BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           quart TÂCHE                         la tâche que vous partagez avec l'équipage
 MONDE     monde | pourquoi N                  les faits récents, et la chaîne de leurs causes
 ÉVOLUER   dotation N                          N crédits relationnels ONU contre de l'acier
-          acquerir TECHNO | etudier TECHNO | installer TECHNO
+          port                                ce que l'on peut acquérir ici, aujourd'hui
+          technos | technos CHAMP | techno NOM
+          acquerir NOM | etudier NOM | installer NOM
+          contrats | contrat NOM              signe ou résilie ; certains livrent des mises à jour
 SERVIR    partir | 1, 2, 3                    part en mission, puis répond aux évènements
           sortie                              une journée de réparations dans l'espace, en mission
           reporter                            fait un courrier avant une longue mission, ou la reprend
@@ -98,7 +104,7 @@ def ecran_catalogue(c):
         effets = ", ".join(f"{n} {t[e]:+}" if e == "energie" else f"{n} {t[e]}" for e, n in noms.items() if t.get(e))
         effets += (", " if effets else "") + "marche sans air" if t.get("vide") else ""
         verrou = " [technologie requise]" if t.get("techno") and not c.technos[t["techno"]] else ""
-        lignes.append(f"{k:14} {t['symbole']:2} {tonnes + comp * .5:7.1f} {tonnes * c.prix(m) + comp * C.PRIX_COMPOSANT:6.0f} "
+        lignes.append(f"{k:14} {t['symbole']:2} {tonnes + comp * .5:7.1f} {tonnes * c.prix(m) + comp * c.prix_composant():6.0f} "
                       f"{t['heures']:6} {t['niveau']:3}  {effets}{verrou}")
     if inconnues:
         lignes.append(f"… {inconnues} équipements restent à découvrir.")
@@ -135,6 +141,11 @@ def ecran_monde(c):
     for f, e in m["factions"].items():
         coupe = f"  embargo : manque {H.BESOINS[f][2]}" if f in m["embargos"] else ""
         lignes.append(f"  {f:10}{e['chef']:12}{e['soutien']:8}{e['credit']:8}{e['reserve']:10}{coupe}")
+    ere = sorted(((v, k) for k, v in m.get("ere", {}).items() if abs(v) >= 3), key=lambda x: -abs(x[0]))[:6]
+    if ere:
+        lignes.append("  L'époque, depuis 2155 : " + ", ".join(f"{MONDE[k]} {v:+.0f}" for v, k in ere) + ".")
+    camps = sorted(c.bord.monde.camps().items(), key=lambda x: -x[1])
+    lignes.append(f"  Camp porté par l'époque : {camps[0][0]}. En recul : {camps[-1][0]}." if ere else "  Aucun camp ne domine encore.")
     lignes += ["", "Derniers faits (pourquoi N remonte aux causes) :"]
     lignes += [f"  [{n['id']}] {H.date(n['mois'])}. {H.texte(m, n)}" for n in m["faits"][-12:]]
     return "\n".join(lignes)
@@ -177,18 +188,65 @@ def ecran_postes(c):
     return "\n".join(lignes)
 
 
+def _ligne_techno(c, k):
+    t = TECHNOS[k]
+    prix = S.prix_licence(k)
+    cout = f"{prix} cr." if prix else f"{S.prix(k)} rel."
+    vente = cout if S.en_vente(c.bord, k, c.lieu) else "pas en vente ici"
+    fait = "installée" if k in c.bord.installees else C.ETATS_TECHNO[c.technos[k]]
+    return f"  {k:26} {t.nom[:38]:38} {fait:10} {c.bord.heures(k):4} h  {vente}"
+
+
 def ecran_technos(c):
+    b = c.bord
     lignes = []
-    for k, t in C.TECHNOLOGIES.items():
-        if t["rang"] > c.rang and not c.technos[k]:
-            continue
-        cout = " + ".join(f"{n} {f}" for f, n in t["cout"].items())
-        i = t.get("installation")
-        pose = "" if not i else "  installée" if k in c.vaisseau.ameliorations else f"  à installer : {C.INSTALLATIONS[i['type']][0]}, {i['champ']} x{i['facteur']}"
-        lignes.append(f"{k:18} {t['nom']:24} {C.ETATS_TECHNO[c.technos[k]]:10} coût : {cout:20} {C.GRADES[t['rang']]['nom']}{pose}")
-    caches = sum(t["rang"] > c.rang and not c.technos[k] for k, t in C.TECHNOLOGIES.items())
-    if caches:
-        lignes.append(f"… {caches} autres technologies restent à découvrir.")
+    if b.file:
+        lignes += ["À L'ÉTUDE"] + [_ligne_techno(c, k) for k in b.file[:8]] + ([f"  … et {len(b.file) - 8} autres"] if len(b.file) > 8 else [])
+    a_poser = [k for k in b.etats if k not in b.installees and TECHNOS[k].installation != "monde" and TECHNOS[k].palier]
+    if a_poser:
+        lignes += ["ACQUISES, À INSTALLER"] + [_ligne_techno(c, k) for k in a_poser[:12]]
+    lignes += ["PISTES DU MOMENT"] + [_ligne_techno(c, k) for k in b.propositions(8)]
+    champs = sorted(DOMAINES[d].lower() for d in b.branches)
+    lignes += [f"Champs ouverts ({len(champs)}) : {', '.join(champs)}.", "D'autres se découvriront en étudiant, en voyageant et en vivant.",
+               "techno NOM pour une fiche, technos CHAMP pour tout ce que l'on en connaît."]
+    return "\n".join(lignes)
+
+
+def ecran_champ(c, mot):
+    d = next((d for d in c.bord.branches if d == mot or DOMAINES[d].lower().startswith(mot)), None)
+    if not d:
+        raise Interdit("Champ inconnu, ou pas encore découvert.")
+    connues = [k for k in c.bord.visibles() if TECHNOS[k].domaine == d]
+    rumeurs = sum(c.bord.vue(k) == "rumeur" for k, t in TECHNOS.items() if t.domaine == d)
+    return "\n".join([DOMAINES[d].upper(), *(_ligne_techno(c, k) for k in connues), f"  … et {rumeurs} rumeurs."])
+
+
+def ecran_techno(c, k):
+    if k not in TECHNOS or c.bord.vue(k) != "visible":
+        raise Interdit("Le bord n'a jamais entendu parler de cette technologie.")
+    t = c.bord.arbre.technos[k]
+    lignes = [f"{t.nom}, {DOMAINES[t.domaine].lower()}, palier {t.palier}", _ligne_techno(c, k), f"  Installation : {INSTALLATIONS[t.installation][0]}."]
+    if t.vaisseau:
+        lignes.append("  À bord : " + (t.texte_vaisseau + " : " if t.texte_vaisseau else "") + ", ".join(libelle_effet(*e) for e in t.vaisseau.items()) + ".")
+    if t.texte_monde:
+        lignes.append(f"  Dans le monde : {t.texte_monde}.")
+    manque = [x for x in c.bord.arbre.requis[k] if c.technos[x] < C.COMPRIS]
+    if manque:
+        lignes.append("  À comprendre avant : " + ", ".join(TECHNOS[x].nom.lower() if c.bord.vue(x) == "visible" else "quelque chose d'encore inconnu" for x in manque) + ".")
+    return "\n".join(lignes)
+
+
+def ecran_port(c):
+    offre = S.offre(c.bord, c.lieu)
+    return "\n".join([f"{c.lieu}, {H.date(c.monde['mois'])} : ce port propose {len(offre)} technologies dont vous avez entendu parler. L'offre change avec les années.",
+                      *(_ligne_techno(c, k) for k in offre[:30])] + ([f"  … et {len(offre) - 30} autres : technos CHAMP"] if len(offre) > 30 else []))
+
+
+def ecran_contrats(c):
+    lignes = ["Rien n'arrive seul à bord. Un contrat peut comprendre des mises à jour informatiques, livrées en accostant."]
+    for k, x in C.CONTRATS.items():
+        plus = f" ; réparations à {x['reparations']:.0%} du prix" if "reparations" in x else ""
+        lignes.append(f"  {k:20} {x['nom']:36} {x['prime']:3} cr. par mois  {'signé' if k in c.contrats else '-':6} {', '.join(DOMAINES[d].lower() if d in c.bord.branches else '?' for d in x['domaines'])}{plus}")
     return "\n".join(lignes)
 
 
@@ -249,8 +307,15 @@ def executer(c, ligne):
 
     try:
         ecrans = {"plan": ecran_plan, "etat": ecran_etat, "catalogue": ecran_catalogue, "materiaux": ecran_materiaux,
-                  "technos": ecran_technos, "equipage": ecran_equipage, "postes": ecran_postes, "monde": ecran_monde, "vie": ecran_vie, "liens": ecran_liens, "mission": ecran_mission,
+                  "technos": ecran_technos, "contrats": ecran_contrats, "port": ecran_port, "equipage": ecran_equipage, "postes": ecran_postes, "monde": ecran_monde, "vie": ecran_vie, "liens": ecran_liens, "mission": ecran_mission,
                   "journal": lambda c: "\n".join(f"[jour {j}] {t}" for j, t in c.journal) or "Rien encore.", "aide": lambda c: AIDE}
+        if cmd == "technos" and args:
+            return c, ecran_champ(c, " ".join(args).lower()), True
+        if cmd == "techno":
+            return c, ecran_techno(c, argument()), True
+        if cmd == "contrat":
+            signe = c.contrat(argument())
+            return c, ("Signé" if signe else "Résilié") + f" : {C.CONTRATS[args[0]]['nom']}.", True
         if cmd in ecrans:
             return c, ecrans[cmd](c), True
         if cmd == "quitter":
@@ -290,11 +355,11 @@ def executer(c, ligne):
         if cmd == "dotation":
             return c, f"L'ONU livre {c.dotation(nombre())} t d'acier.", True
         if cmd == "acquerir":
-            c.acquerir(argument())
-            return c, "Technologie acquise. Seul un chantier de niveau 3 sait la poser tant que l'équipage ne l'a pas étudiée.", True
+            prix = c.acquerir(argument())
+            return c, f"Acquise pour {prix}. Il reste à l'installer. Sans l'étudier, on n'en tire que la moitié.", True
         if cmd == "etudier":
-            c.etudier(argument())
-            return c, "Étude commencée. Elle avance à quai et en route.", True
+            file = c.etudier(argument())
+            return c, "En file d'étude : " + ", ".join(TECHNOS[k].nom.lower() for k in file) + ".", True
         if cmd == "recruter":
             if len(args) > 2 or (len(args) == 2 and not args[1].isdigit()):
                 raise Interdit("Exemple : recruter machines 3")

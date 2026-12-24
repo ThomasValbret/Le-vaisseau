@@ -27,7 +27,7 @@ Ces semaines de route sont le cœur du jeu. C'est là que l'équipage vit.
 | Premières exoplanètes, jusqu'à 10 années-lumière d'Alpha | 50 % | 20 ans au plus | à partir de 2220 environ |
 | Fin des technologies | jusqu'à 99 % | 10 ans pour 10 années-lumière, mais un an et demi à bord | selon les technologies |
 
-Les technologies tirées au départ peuvent rendre L'Aurore plus rapide. L'arbre des technologies fixera les vitesses et les dates.
+Les technologies tirées au départ peuvent rendre L'Aurore plus rapide. [L'arbre](technologies.md) fixe la filière, la vitesse et la date d'arrivée de chaque partie. L'Aurore attend son escorte pour partir.
 
 Une nouvelle d'Alpha a plus de quatre ans quand elle arrive. L'arrivée de 2200 ne sera donc connue sur Terre que vers 2204, et personne n'ira vérifier. C'est le problème de l'Incident, à l'échelle des étoiles.
 
@@ -75,6 +75,8 @@ Aucun événement n'est tiré d'une liste. Chaque mois, chaque faction regarde s
 - **prévenir ou non** la personne du bord que la nouvelle concerne.
 
 **Vos choix entrent dans l'histoire.** Une vérité ou un mensonge devient un fait, avec ses suites. Un mensonge peut être découvert des mois plus tard : il faut alors aller s'expliquer. Un silence envers quelqu'un du bord revient aussi, et la confiance change la qualité de son travail.
+
+**L'époque pèse sur tout.** Les technologies découvertes par le monde changent les niveaux vers lesquels il tend. La prospérité remplit les réserves, les inégalités et la surveillance usent le soutien, les conflits et le goût de l'autonomie nourrissent l'hostilité, et les coûts font varier le prix des pièces. La commande `monde` montre ces tendances et le camp politique que l'époque favorise.
 
 *Limites actuelles :* onze sortes de faits, un texte par sorte. Les nouvelles arrivent à bord sans délai. Les liens nés du travail à bord ne pèsent pas encore sur les factions.
 
