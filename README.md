@@ -4,6 +4,7 @@ Le vaisseau : 2155-2255
 - [Règles du jeu (version 0.5)](docs/regles.md)
 - [Équipage et histoires](docs/equipage_et_histoires.md)
 - [Le monde autour du vaisseau](docs/monde.md)
+- [Organisations et flux](docs/organisations_et_flux.md) : `python3 -m societe`
 - [Évolution](docs/evolution.md)
 - [Arbre des technologies](docs/technologies.md)
 - [Annexe : ce que nimGen_pyGen peut apporter](docs/annexe_nimgen.md)

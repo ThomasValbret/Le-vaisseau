@@ -4,6 +4,7 @@ from collections import defaultdict
 from copy import copy, deepcopy
 from hashlib import sha256
 
+from societe import reseau as SO
 from technologies.bord import Refus
 from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS
 from technologies.partie import REVELATIONS
@@ -18,7 +19,7 @@ from .vaisseau import Interdit, Vaisseau, recette
 HEURES_QUAI = 8      # par personne et par jour de chantier
 HEURES_ROUTE = 3     # temps libre en route, pour étudier
 PAR_TACHE = 2        # deux personnes au plus sur une tuile
-SAUVEGARDE = 5
+SAUVEGARDE = 6
 
 
 class Carriere:
@@ -34,6 +35,7 @@ class Carriere:
         self.monde = H.nouveau(self.graine)
         self.vie = V.nouvelle()
         self.bord = S.nouveau(self.graine, self.equipage)  # l'arbre des technologies, vu du bord
+        self.societe = SO.nouveau(self.monde, self.bord.monde)  # les organisations et ce qui circule entre elles
         self.postes = dict(C.POSTES_DEPART)   # poste d'officier -> nom
         self.recrues = 0                      # engagées pendant cette escale
         self.contrats = ["service_onu"]
@@ -106,16 +108,17 @@ class Carriere:
         while self.monde["mois"] < self.mois(self.jour):
             self._primes()
             self._murir()
-            for quoi, id_ in self.bord.monde.avancer(1):
-                if quoi == "découverte" and TECHNOS[id_].palier >= 3 and not TECHNOS[id_].generique and self.bord.vue(id_) != "cachée":
-                    self.noter(f"Découverte : {TECHNOS[id_].nom}.")
+            self.bord.monde.avancer(1)
             H.entrer_dans_l_ere(self.monde, self.bord.monde.effets())
             for n in H.avancer(self.monde):
-                self.noter(f"Nouvelle [{n['id']}] : {H.texte(self.monde, n)}")
                 if n["type"] == "chute":
                     self.decouvrir("crise_politique")
                 if n["type"] == "decouvert":
                     self.relations[n["g"]] -= 8
+                    self.noter(f"Nouvelle [{n['id']}] : {H.texte(self.monde, n)}")
+            for n, texte in SO.avancer(self.societe, self.monde, self.bord.monde, None if self.mission else self.lieu):
+                if "techno" not in n or self.bord.vue(n["techno"]) != "cachée":
+                    self.noter(texte)
 
     def personnes(self, mission=None):
         return len(self.equipage) + 1 + (mission or {}).get("passagers", 0)
@@ -772,6 +775,8 @@ class Carriere:
                 self.equipage[nom]["confiance"] = min(1000, max(0, self.equipage[nom]["confiance"] + delta))
         if "fait" in self.mission["contenu"]:
             H.appliquer(self.monde, e, self.mission["contenu"]["fait"])
+            if "parole" in e:
+                SO.temoigner(self.societe, self.monde, self.mission["contenu"]["fait"], H.LIEU[e["parole"]["g"]], e["parole"]["type"] == "parole")
         if e.get("debarque") in self.equipage:
             self._quitter(e["debarque"])
         if "drapeau" in e:
@@ -838,7 +843,7 @@ class Carriere:
         self.mission = None
 
     # --- Sauvegarde -------------------------------------------------------------------
-    CHAMPS = ("graine", "jour", "lieu", "credits", "service", "relations", "stock", "poses", "equipage", "contrats", "vecus", "prochain_champ", "monde", "vie", "postes", "recrues",
+    CHAMPS = ("graine", "jour", "lieu", "credits", "service", "relations", "stock", "poses", "equipage", "contrats", "vecus", "prochain_champ", "monde", "societe", "vie", "postes", "recrues",
               "travaux", "drapeaux", "acte", "courriers", "reportee", "mission", "quai", "journal")
 
     def exporter(self):
@@ -855,4 +860,5 @@ class Carriere:
             setattr(p, k, d[k])
         p.vaisseau = Vaisseau.importer(d["vaisseau"])
         p.bord = S.importer(d["graine"], d["savoir"])
+        SO.brancher(p.societe, p.bord.monde)
         return p

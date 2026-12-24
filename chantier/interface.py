@@ -2,6 +2,9 @@
 import json
 from pathlib import Path
 
+from societe import ecrans as E
+from societe import reseau as SO
+from societe.catalogue import LIEUX
 from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS, libelle_effet, MONDE
 
 from . import contenu as C
@@ -23,6 +26,8 @@ BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           priorite TÂCHE|SERVICE NIVEAU       haute, normale, basse ou arret
           quart TÂCHE                         la tâche que vous partagez avec l'équipage
 MONDE     monde | pourquoi N                  les faits récents, et la chaîne de leurs causes
+          nouvelles | flux                    ce que l'on entend ici, et ce qui circule
+          organisations [LIEU] | organisation NOM
 ÉVOLUER   dotation N                          N crédits relationnels ONU contre de l'acier
           port                                ce que l'on peut acquérir ici, aujourd'hui
           technos | technos CHAMP | techno NOM
@@ -146,8 +151,9 @@ def ecran_monde(c):
         lignes.append("  L'époque, depuis 2155 : " + ", ".join(f"{MONDE[k]} {v:+.0f}" for v, k in ere) + ".")
     camps = sorted(c.bord.monde.camps().items(), key=lambda x: -x[1])
     lignes.append(f"  Camp porté par l'époque : {camps[0][0]}. En recul : {camps[-1][0]}." if ere else "  Aucun camp ne domine encore.")
-    lignes += ["", "Derniers faits (pourquoi N remonte aux causes) :"]
-    lignes += [f"  [{n['id']}] {H.date(n['mois'])}. {H.texte(m, n)}" for n in m["faits"][-12:]]
+    lignes += ["", "Derniers faits connus du bord, avec leur fiabilité (pourquoi N remonte aux causes) :"]
+    connus = [(n, v) for n in m["faits"][-60:] if (v := SO.vu_du_bord(c.societe, m, n))]
+    lignes += [f"  [{n['id']}] {H.date(n['mois'])}, {v[1]} %. {v[0]}" for n, v in connus[-12:]]
     return "\n".join(lignes)
 
 
@@ -376,7 +382,24 @@ def executer(c, ligne):
             n = nombre()
             if not 0 <= n < len(c.monde["faits"]):
                 raise Interdit("Ce fait n'existe pas. Tapez monde.")
+            vu = SO.vu_du_bord(c.societe, c.monde, H.fait(c.monde, n))
+            if not vu:
+                raise Interdit("Le bord n'a rien entendu de tel. Tapez monde.")
+            if vu[0] != H.texte(c.monde, H.fait(c.monde, n)) or vu[1] < SO.CROIRE:
+                return c, f"[{n}] {vu[0]}\n  Fiabilité {vu[1]} % : trop peu pour remonter aux causes. Il faut une meilleure source.", True
             return c, "\n".join(H.pourquoi(c.monde, n)), True
+        if cmd == "nouvelles":
+            return c, E.nouvelles(c.societe, c.monde), True
+        if cmd == "flux":
+            return c, E.flux(c.societe, c.monde, c.lieu), True
+        if cmd == "organisations":
+            lieu = next((l for l in LIEUX if args and l.lower() == args[0].lower()), None)
+            if args and not lieu:
+                raise Interdit("Lieux : " + ", ".join(LIEUX) + ".")
+            return c, E.organisations(c.societe, lieu), True
+        if cmd == "organisation":
+            argument()
+            return c, E.organisation(c.societe, c.monde, " ".join(args)), True
         if cmd == "rythme":
             c.regler_rythme(argument())
             return c, ecran_vie(c), True
