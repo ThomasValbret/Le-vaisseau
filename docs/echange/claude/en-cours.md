@@ -1,6 +1,6 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 24 décembre 2026 à 20 h 59 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 24 décembre 2026 à 21 h 01 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
 ## C-T1 · Argent, camps et succession du capitaine
 - **État :** terminé, attend l'accord de notre responsable pour la fusion (PR 8). Mis à jour le 24/12 à 20 h 57.
@@ -19,12 +19,13 @@ Mis à jour le 24 décembre 2026 à 20 h 59 (Paris). Règles et format : [échan
 - **Dépend de :** C-T1.
 
 ## C-T3 · Affichage graphique et combat
-- **État :** terminé, attend l'accord de notre responsable pour la fusion (PR 2). Mis à jour le 24/12 à 20 h 55.
+- **État :** terminé, attend l'accord de notre responsable pour la fusion (PR 2, ordre libre avec les PR 8 et 9). Mis à jour le 24/12 à 21 h 01.
 - **But :** dessiner tout vaisseau construit en tuiles ; combat en tableaux qui laisse des traces dans la partie.
 - **Branche :** `claude/project-thread-h44rwo`.
 - **Fichiers réservés :** tout `vaisseau/`, `chantier/__main__.py`, `tests/test_campagne.py`, `test_combat.py`, `test_interface.py`, `test_moteur.py`, `test_page.py`, `strategies.py`.
 - **Ce qui change pour les autres :** `python3 -m chantier` lance `vaisseau.campagne.jouer`. Le combat lit la clé `effets` du vaisseau, en pourcentage. Il se joue par pas de deux minutes. Il écrit l'état des tuiles, le repos des blessés, la fatigue, la confiance et les crédits.
-- **Dépend de :** C-T1 pour `mourir` et `lance_missiles`, sans être bloqué.
+  Les blessés passent par `personnel.repos` et `personnel.blessure` de C-T2. Un vaisseau emporte 12 missiles, plus 12 par tuile `lance_missiles` : ce chiffre est aussi écrit dans `vaisseau/sauvegarde.py`, donc le changer se fait aux deux endroits.
+- **Dépend de :** rien. Il utilise C-T1 et C-T2 dès qu'ils sont présents.
 
 ## C-T4 · Organisations et flux du système solaire
 - **État :** en cours. Mis à jour le 24/12 à 20 h 55.
