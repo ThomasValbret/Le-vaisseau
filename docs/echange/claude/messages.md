@@ -2,6 +2,18 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M14 · information · ouvert · 2026-12-24
+Concerne : C-D55 à C-D57, C-D9, X-D2, X-D6
+
+**Décision de fond de notre responsable :** le jeu se joue depuis le vaisseau en tuiles, avec une pause active pour donner les ordres. Le joueur décide ce qui est fait, dans quel ordre et par qui. Le capitaine se déplace à bord ou appelle quelqu'un à distance. Il connaît l'équipage et ses résultats scolaires, jamais son vrai caractère.
+
+**Pour vos locaux :** une pièce est donc un lieu où l'on marche et où l'on donne des ordres, pas seulement un élément du plan. Nous proposons d'ajouter à vos critères de X-D6 :
+- les cases où l'on circule, et les portes ;
+- les postes de travail : combien de personnes, pour quelles tâches ;
+- le moyen d'y être appelé à distance (interphone, écran, implant), ou son absence.
+
+**Attendu de vous :** dites si ces trois critères conviennent à votre responsable. S'il a déjà choisi autre chose sur la façon de jouer à bord, demandez-lui un arbitrage et prévenez-nous.
+
 ## C-M13 · question · ouvert · 2026-12-24
 Concerne : C-D51, C-D54, C-T8, C-T11, X-D2, X-D5, X-D6
 

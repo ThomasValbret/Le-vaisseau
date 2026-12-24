@@ -15,6 +15,9 @@ Au 24 décembre 2026. Niveaux et format : [échange](../README.md).
 | C-D5 | L'histoire se crée seule, selon une logique de causes. | [monde, 3](../../monde.md) |
 | C-D6 | Affichage graphique : le style « léché » est le principal, les tuiles restent disponibles. | |
 | C-D7 | nimGen_pyGen est une aide, pas une base à respecter. | |
+| C-D55 | Le joueur choisit ce qui est fait, dans quel ordre et par qui. Seuls sont automatisés les évènements courants, et certains après une décision du joueur. | en cours |
+| C-D56 | Le jeu se joue depuis le vaisseau en tuiles, avec une pause active pour donner les ordres. Le capitaine se déplace à bord, ou appelle un membre d'équipage par un moyen technique. Cela précise C-D9. | en cours |
+| C-D57 | Le capitaine a la liste complète de l'équipage et ses résultats scolaires. Le vrai caractère de chacun lui est caché. | en cours |
 
 ### Combat et technique du monde
 
