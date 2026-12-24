@@ -34,6 +34,12 @@ class Catalogue(unittest.TestCase):
         for k in TYPES:
             self.assertGreaterEqual(len(par_type(k)), 10, k)
 
+    def test_un_berceau_a_champ_releve_la_limite_du_pilote(self):
+        bref = ("chassis_lourd", *("tuyere_solide",) * 4, "reservoir_drone", "pile_drone", "yeux_lidar", "liaison_lumiere", "cabine_pilote")
+        sans, avec = assembler(bref), assembler((*bref, "berceau_champ"))
+        self.assertLessEqual(sans.acceleration, 9)
+        self.assertGreater(avec.acceleration, 9)
+
     def test_technologies_existantes(self):
         for o in OBJETS.values():
             for x in [x for g in o.requis for x in g] + list(o.aides):

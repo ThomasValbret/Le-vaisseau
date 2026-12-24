@@ -106,6 +106,12 @@ allumeur_laser | 30 | 40 | 10 | cat=electronique
 cryostat_ergols | 210 | 300 | 5 | craint=chaud
 vessie_gel | 45 | 160 | 40 |
 miroir_solaire | 70 | 500 | 5 |
+table_trajets | 40 | 160 | 10 | cat=electronique craint=eau
+aiguillage_jets | 260 | 220 | 10 | cat=electronique craint=eau
+bobines_jet | 700 | 500 | 0 | craint=chaud
+banc_accord | 120 | 260 | 10 | cat=electronique
+treuil_voile | 540 | 800 | 10 |
+anneau_recharge | 480 | 600 | 5 | craint=chaud
 casier_arrime | 14 | 110 | 0 | usure=0
 casier_sec | 15 | 90 | 0 | usure=6000
 rack_arrimage | 40 | 120 | 0 | usure=0

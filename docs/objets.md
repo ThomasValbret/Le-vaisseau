@@ -15,15 +15,15 @@ python3 -m objets drone chassis_leger tuyere_chimique reservoir_drone pile_drone
 
 | Type | Nombre |
 |---|---|
-| Salles du vaisseau | 99 |
-| Matériel de salle | 115 |
-| Métiers | 58 |
+| Salles du vaisseau | 101 |
+| Matériel de salle | 121 |
+| Métiers | 59 |
 | Outils personnels | 36 |
 | Salles de station | 70 |
 | Matériel de station | 41 |
 | Armes | 41 |
 | Défenses, leurres compris | 26 |
-| Composants de drone | 82 |
+| Composants de drone | 84 |
 | Détecteurs | 13 |
 | Furtivité | 10 |
 | Pièces de munition | 26 |
@@ -133,6 +133,20 @@ Les adversaires ont des plans faits de la même façon : `atelier.modele(id)`.
 Les propulsions d'appoint et de translation sont solides (propergol, hybride, poudre à commande électrique), liquides (hydrogène, méthane, ergols hypergoliques, détonation tournante), à gaz froid ou électriques (effet Hall, magnétoplasma, gouttelettes, arc). Leurs améliorations sont décrites dans [technologies.md](technologies.md).
 
 Onze propulsions théoriques s'ajoutent à la fusion, chacune avec son principe : eau salée nucléaire, explosions extérieures, voile à micro-ondes, laser à photons recyclés, voile à fragments, piste d'ergols, voile magnétique poussée par des ions, chapelet de projectiles, collecteur interstellaire, fusée photonique, trou noir. Aucune ne dépasse la lumière. Les cinq dernières ont une date plancher, entre 2180 et 2250. La nef à 99 % de la lumière peut venir de quatre voies différentes selon la partie.
+
+Neuf avancées permettent des manœuvres impossibles aujourd'hui, toujours sans dépasser la lumière. Six s'écrivent `agencement.CLE` et ouvrent une règle de vol dans `chantier/propulsions.py` : `relais_direct`, `ensemble`, `inversion`, `orientable`, `voile_vive`, `appui`. Changer de façon de voler en route n'en demande aucune.
+
+| Technologie | Palier | Ce qu'elle permet |
+|---|---|---|
+| `relais_moteurs` | 2 | passer d'un moteur à l'autre sans arrêt |
+| `jets_opposes` | 2 | freiner sans se retourner |
+| `moteurs_accordes` | 3 | allumer ensemble des moteurs différents |
+| `jet_courbe` | 3 | pousser de côté avec le moteur principal |
+| `voile_vive` | 3 | déployer une voile en pleine vitesse |
+| `appui_interstellaire` | 4 | freiner ou tourner en s'appuyant sur le milieu interstellaire |
+| `freinage_recupere` | 4 | recharger le bord en freinant |
+| `poussee_repartie` | 4 | pousser dans toutes les directions |
+| `corps_porte` | 5 | supporter dix fois la pesanteur, porté par un champ |
 
 `endurance_g`, en %, dit ce qu'une salle, un matériel, un métier ou un outil ajoute à l'accélération qu'un corps supporte : siège moulé, cuve d'immersion, respiration liquide, injection, combinaison. Un vaisseau sans équipage n'en a pas besoin. Les voyages se calculent dans `chantier/propulsions.py`.
 

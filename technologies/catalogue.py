@@ -148,6 +148,8 @@ TECHNOS = {**SPECIFIQUES, **generer(SPECIFIQUES, Techno)}
 
 def libelle_effet(cle, valeur):
     """« +2 % de résistance de l'acier », ou « moral +5 % » pour une grandeur du bord."""
+    if cle.startswith("agencement."):
+        return f"permet de {libelle_cible(cle)}"
     return f"{valeur:+d} % {libelle_cible(cle)}" if "." in cle else f"{VAISSEAU[cle][0]} {valeur:+d} %"
 
 

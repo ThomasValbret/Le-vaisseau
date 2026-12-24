@@ -6,7 +6,7 @@ import unittest
 
 from technologies.bord import APERCU_DEPART, COMPRISE, UTILISEE, Bord, Refus
 from technologies.catalogue import DOMAINES, INSTALLATIONS, MONDE, SPECIFIQUES, TECHNOS, VAISSEAU, favorable, libelle_effet
-from technologies.generiques import MOTEURS
+from technologies.generiques import AGENCEMENTS, MOTEURS
 from technologies.monde import PAS_AVANT, Monde
 from technologies.page import ecrire
 from technologies.principes import CONFLIT, PRINCIPES, accepte, chance_conflit, conflictuelles, heurts, objets_refuses
@@ -82,6 +82,12 @@ class Catalogue(unittest.TestCase):
         for champ in ("poussee", "ejection", "duree", "allumage", "lateral", "tonnes"):
             propres = [t for t in SPECIFIQUES.values() if any(k.endswith("." + champ) for k in t.vaisseau)]
             self.assertGreaterEqual(len(propres), 3, champ)
+
+    def test_chaque_agencement_a_sa_technologie(self):
+        for k, texte in AGENCEMENTS.items():
+            t, = [t for t in SPECIFIQUES.values() if f"agencement.{k}" in t.vaisseau]
+            self.assertEqual(libelle_effet(f"agencement.{k}", t.vaisseau[f"agencement.{k}"]), "permet de " + texte)
+            self.assertNotEqual(t.installation, "monde")
 
 
 class Tirage(unittest.TestCase):
