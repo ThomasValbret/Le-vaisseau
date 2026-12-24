@@ -25,12 +25,12 @@ def total(c, objet):
 class Ranger(unittest.TestCase):
     def test_le_port_remplit_les_soutes_sans_les_deborder(self):
         c = neuve()
-        self.assertEqual(OB.nombre(c, "rations"), c.vaisseau.somme("rations"))
+        self.assertEqual(OB.nombre(c, "rations"), OB.boites(c, c.vaisseau.somme("rations")))
         for p in OB.etat(c)["piles"]:
             self.assertTrue(OB.range_(c, p), p)
         cases = {tuple(p["case"]) for p in OB.etat(c)["piles"]}
         for k in cases:
-            self.assertLessEqual(sum(p["nombre"] * OB.fiche(p["objet"])["litres"] for p in OB.etat(c)["piles"] if tuple(p["case"]) == k), OB.LITRES)
+            self.assertLessEqual(sum(p["nombre"] * OB.fiche(p["objet"]).litres for p in OB.etat(c)["piles"] if tuple(p["case"]) == k), OB.LITRES)
         avant = json.dumps(OB.etat(c))
         OB.ravitailler(c, Q.Plan(c))
         self.assertEqual(json.dumps(OB.etat(c)), avant)                 # rien ne manque : rien ne change
@@ -38,8 +38,8 @@ class Ranger(unittest.TestCase):
     def test_on_range_ce_qui_traine_sans_en_perdre(self):
         c = neuve()
         plan = Q.Plan(c)
-        OB.consommer(c, "rations", 200)
-        OB.poser(c, "rations", 70, plan.libres[-1])
+        OB.consommer(c, "rations", 60)
+        OB.poser(c, "rations", 20, plan.libres[-1])
         avant = total(c, "rations")
         porte = set()
         for _ in range(240):
@@ -52,7 +52,7 @@ class Ranger(unittest.TestCase):
     def test_le_capitaine_choisit_ou_et_ce_que_l_on_laisse(self):
         c = neuve()
         plan = Q.Plan(c)
-        p = next(p for p in OB.etat(c)["piles"] if p["objet"] == "livres")
+        p = next(p for p in OB.etat(c)["piles"] if p["objet"] == "souvenirs")
         with self.assertRaises(Interdit):
             Q.ordonner(c, "Lin", {"quoi": "ranger", "pile": p["id"]})
         with self.assertRaises(Interdit):
@@ -62,7 +62,7 @@ class Ranger(unittest.TestCase):
             Q.avancer(c)
             for x in OB.etat(c)["piles"]:
                 x["laisse"] = True
-        self.assertTrue(any(x["objet"] == "livres" and tuple(x["case"]) == plan.libres[0] for x in OB.etat(c)["piles"]))
+        self.assertTrue(any(x["objet"] == "souvenirs" and tuple(x["case"]) == plan.libres[0] for x in OB.etat(c)["piles"]))
 
     def test_une_chose_n_a_pas_sa_place_partout(self):
         c = neuve()
@@ -70,7 +70,7 @@ class Ranger(unittest.TestCase):
         soute = next(k for k, t in c.vaisseau.tuiles() if t["type"] == "soute")
         self.assertIsNone(OB.peut_ranger(c.vaisseau, "medicaments", lit))
         self.assertIsNone(OB.peut_ranger(c.vaisseau, "medicaments", soute))
-        self.assertIn("place", OB.peut_ranger(c.vaisseau, "outils", lit))
+        self.assertIn("place", OB.peut_ranger(c.vaisseau, "trousse_outils", lit))
 
 
 class User(unittest.TestCase):
@@ -84,9 +84,9 @@ class User(unittest.TestCase):
 
     def test_sans_outils_on_repare_moins_vite(self):
         c, d = neuve(), neuve()
-        OB.consommer(d, "outils", 99)
+        OB.consommer(d, "trousse_outils", 99)
         self.assertGreater(self.reparer(c), self.reparer(d) + 10)
-        self.assertEqual(gens(c)["Maud"]["porte"]["objet"], "outils")
+        self.assertEqual(gens(c)["Maud"]["porte"]["objet"], "trousse_outils")
 
     def test_reparer_mange_des_pieces(self):
         c = neuve()
@@ -117,7 +117,7 @@ class User(unittest.TestCase):
         plan = Q.Plan(c)
         OB.consommer(c, "medicaments", 999)
         OB.poser(c, "medicaments", 5, plan.libres[0])
-        for _ in range(60):
+        for _ in range(950):
             c.jour += 1
             OB.nuit(c, plan)
         self.assertEqual(OB.nombre(c, "medicaments"), 0)
@@ -143,13 +143,13 @@ class Bruler(unittest.TestCase):
         c, case = self.feu()
         plan = Q.Plan(c)
         for x, y in [(case[0] - 1, case[1]), (case[0], case[1] - 1)]:
-            OB.poser(c, "livres", 200, (x, y))
+            OB.poser(c, "souvenirs", 40, (x, y))
         etat = c.vaisseau.dessus(case)["etat"]
         for m in range(240):
             c.vie["quarts"]["minute"] = m
             OB.bruler(c, plan)
         self.assertLess(c.vaisseau.dessus(case)["etat"], etat)
-        self.assertLess(OB.nombre(c, "livres"), 400)
+        self.assertLess(OB.nombre(c, "souvenirs"), 80)
 
     def test_sans_air_pas_de_feu(self):
         c, case = self.feu()

@@ -32,7 +32,7 @@ REPAS = 30
 SOMMEIL = 8 * HEURE
 QUARTS = {"matin": 6 * HEURE, "soir": 14 * HEURE, "nuit": 22 * HEURE}   # heure du lever
 ORDRES = ("aller", "tache", "reparer", "soigner", "etudier", "repos", "parler", "porter", "ranger", "eteindre")
-OUTILS = {"reparer": "outils", "soigner": "medicaments", "eteindre": "extincteur"}   # ce que l'on va prendre avant de commencer
+OUTILS = {"reparer": "trousse_outils", "soigner": "medicaments", "eteindre": "extincteur"}   # ce que l'on va prendre avant de commencer
 DUREES = {"aller": 30, "soigner": 60, "etudier": 120, "repos": SOMMEIL, "parler": 15}
 # Où se fait ce qui n'est attaché à aucune tuile.
 LIEUX = {
@@ -478,7 +478,7 @@ def _executer(c, plan, nom, g, evenements):
             g["fait"] = "va réparer"
             return not g["chemin"]
         g["fait"] = "répare : " + TUILES[t["type"]]["nom"].lower()
-        outille = _tient(g, "outils")
+        outille = _tient(g, "trousse_outils")
         o["points"] = o.get("points", 0) + REPARER * (0.4 + _fiche(c, nom)["technique"] / 1000) / HEURE * (1 if outille else 0.4) * plan.dt
         entier = int(o["points"])
         if outille and OB.user(c, g["porte"], plan.dt / JOUR):
@@ -632,7 +632,7 @@ def _prendre(c, plan, g, o):
         o["sans"] = True
         return True
     but = tuple(route[-1]) if route else tuple(g["case"])
-    g["fait"] = "va chercher : " + OB.fiche(objet)["nom"].lower()
+    g["fait"] = "va chercher : " + OB.fiche(objet).nom.lower()
     if _aller(plan, g, {but}):
         _ramasser(c, g, next(p for p in piles if but in plan.pres(tuple(p["case"]))), 1)
         return True
@@ -645,7 +645,7 @@ def _ranger(c, plan, g, o):
         pile = next((p for p in OB.etat(c)["piles"] if p["id"] == o["pile"]), None)
         if not pile:
             return True
-        g["fait"] = "va chercher : " + OB.fiche(pile["objet"])["nom"].lower()
+        g["fait"] = "va chercher : " + OB.fiche(pile["objet"]).nom.lower()
         if not _aller(plan, g, set(plan.pres(tuple(pile["case"])))):
             return not g["chemin"]
         cases = [tuple(o["case"])] if "case" in o else OB.places(c, plan, pile["objet"])
@@ -654,11 +654,11 @@ def _ranger(c, plan, g, o):
             return True
         _ramasser(c, g, pile, n)
         o.update(charge=True, vers=list(cases[0]))
-        g.update(chemin=[], fait="charge : " + OB.fiche(pile["objet"])["nom"].lower())
+        g.update(chemin=[], fait="charge : " + OB.fiche(pile["objet"]).nom.lower())
         if plan.dt == 1:
             return False
-    g["fait"] = "range : " + OB.fiche(g["porte"]["objet"])["nom"].lower()
-    if not _aller(plan, g, set(plan.pres(tuple(o["vers"]))), CHARGE if OB.fiche(g["porte"]["objet"])["mains"] > 1 else PAS):
+    g["fait"] = "range : " + OB.fiche(g["porte"]["objet"]).nom.lower()
+    if not _aller(plan, g, set(plan.pres(tuple(o["vers"]))), CHARGE if OB.fiche(g["porte"]["objet"]).mains > 1 else PAS):
         return not g["chemin"]
     OB.poser(c, g["porte"]["objet"], g["porte"]["nombre"], o["vers"], g["porte"]["etat"])
     g["porte"] = None

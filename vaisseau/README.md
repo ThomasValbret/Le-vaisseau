@@ -39,10 +39,10 @@ capitaine choisit qui garde un lit, et peut envoyer n'importe qui soigner. Une i
 
 ### Ce qu'il y a à bord
 
-Vivres, médicaments, pièces, outils, extincteurs, livres et linge sont des piles posées sur des cases. Chacune
+Vivres, médicaments, pièces, outils, extincteurs, vêtements et affaires personnelles sont des piles posées sur des cases. Chacune
 pèse, prend de la place (1 500 litres par case), s'use ou se gâte hors de sa place, et brûle plus ou moins bien.
 On va chercher ses outils avant de réparer et un médicament avant de soigner ; sans eux on fait moins bien. Qui
-n'a rien à faire range ce qui traîne. En route on mange une ration par jour et par personne ; le port complète.
+n'a rien à faire range ce qui traîne. En route on mange trois repas par jour et par personne ; le port complète.
 
 Une machine sous la moitié de son état peut prendre feu. Le feu grandit avec ce qu'il trouve, gagne les cases
 voisines et abîme tout. Les plus proches courent l'éteindre ; le capitaine peut aussi vider la pièce de son air,
