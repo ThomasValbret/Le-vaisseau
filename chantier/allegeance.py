@@ -32,6 +32,11 @@ def refuse(c, lieu):
     return c.relations[f] < (0 if f == "ONU" else RANCUNE)
 
 
+def servi(c):
+    """La faction que l'on sert ; à défaut, la Ceinture, qui prend tout le monde."""
+    return "ONU" if c.onu else c.allegeance["camp"] or "Ceinture"
+
+
 def ouverts(c):
     return [l for l in C.LIEUX if l != c.lieu and not refuse(c, l)]
 
@@ -204,7 +209,9 @@ def changer(c, statut, camp):
     but = {"onu": "revient au service de l'ONU", "service": f"passe au service {H.DE.get(camp)}", "corsaire": f"prend une lettre de course {H.DE.get(camp)}", "pirate": "ne répond plus à aucun drapeau"}[statut]
     n = H.ajouter(c.monde, "parole", H.PAROLE, camp or ancien or "ONU", causes, texte=f"La Parole {but}")
     a.update(statut=statut, camp=camp, depuis=c.jour, fait=n["id"], averti=False)
-    c.reportee = False
+    c.reportee, c.choisie = False, None
+    if avant == "onu":
+        c.propriete = "bord"  # on part avec le vaisseau
     if ancien and ancien != camp and statut != "onu":
         c.relations[ancien] = min(c.relations[ancien], 0) - 20
         H.modifier(c.monde, f"{ancien}.credit", -10, n["id"])

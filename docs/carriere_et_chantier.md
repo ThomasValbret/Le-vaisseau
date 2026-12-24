@@ -125,13 +125,13 @@ Un crédit vaut à peu près mille euros d'aujourd'hui. Il y a deux bourses, et 
 
 ## 6. Les grades
 
-Le **service** mesure l'avancement. Il ne se dépense pas.
+Un grade s'achète avec de l'**influence**, ou se mérite par des **actions d'éclat**. Le détail, les missions et les vaisseaux à obtenir sont dans [Missions, grades et vaisseaux](missions_et_vaisseaux.md).
 
-| Grade | Service | Paie par mois | Effectif payé | Budget par mois | Refonte | Cale (tuiles) | Ouvre |
+| Grade | Influence | Paie par mois | Effectif payé | Budget par mois | Refonte | Cale (tuiles) | Ouvre |
 |---|---|---|---|---|---|---|---|
 | Capitaine de liaison | 0 | 40 | 10 | 300 | | 34 × 18 | paliers 0 et 1 |
-| Capitaine garant | 20 | 55 | 30 | 500 | 4 000 | 48 × 24 | palier 2, hangar, navette, lance-missiles, missions 3 et 4 |
-| Capitaine d'escorte | 60 | 75 | 80 | 900 | 12 000 | 72 × 34 | palier 3, baie d'intrusion, escorte de L'Aurore |
+| Capitaine garant | 30 | 55 | 30 | 500 | 4 000 | 48 × 24 | palier 2, hangar, navette, lance-missiles, missions 3 et 4 |
+| Capitaine d'escorte | 90 | 75 | 80 | 900 | 12 000 | 72 × 34 | palier 3, baie d'intrusion, escorte de L'Aurore |
 | Commodore de la Parole | 200 | 110 | 200 | 1 500 | 30 000 | 110 × 50 | paliers 4 et 5 |
 
 Tant que vous servez l'ONU, le vaisseau grandit avec le grade et les technologies. La **refonte** est versée une fois, à la promotion. Le **budget** peut doubler quand le bord comprend 200 technologies.
@@ -158,6 +158,8 @@ Certains choix demandent un équipement en état de marche. Bâtir le vaisseau o
 
 - `chantier/contenu.py` : matériaux, tuiles, technologies, lieux, grades, équipage, postes, plan de départ.
 - `chantier/missions.py` : les missions et leurs choix.
+- `chantier/travaux.py` : les missions proposées dans les ports.
+- `chantier/flotte.py` : les vaisseaux que l'on peut obtenir.
 - `chantier/histoire.py` : l'histoire du monde, ses causes et les missions qui en naissent.
 - `chantier/savoir.py` : le lien avec l'arbre des technologies, l'offre des ports et les contrats.
 - `chantier/allegeance.py` : pour qui l'on navigue, les révoltes, le renvoi et le travail sans l'ONU.
