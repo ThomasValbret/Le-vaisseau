@@ -155,7 +155,7 @@ def appliquer(c, e):
         lignes += changer(c, *e["allegeance"])
     if e.get("renvoi"):
         c.relations["ONU"] = 5
-        lignes += c.succeder(None, "relevé de son commandement par l'ONU")
+        lignes += c.succeder(None, "commandement retiré par l'ONU")
     if "mutinerie" in e:
         lignes += _issue(c, e["mutinerie"])
     return lignes
@@ -184,13 +184,13 @@ def _issue(c, m):
                 c._quitter(meneur)
             return [f"Le bord vous suit. {meneur} quitte le vaisseau en capsule, à portée d'un cargo."] if meneur else ["Le bord vous suit."]
         if sort // 100 % 100 < 35:
-            cause = "tué pendant la mutinerie"
+            cause = "victime de la mutinerie"
         else:
-            cause = "débarqué par les mutins"
+            cause = "départ forcé par les mutins"
         for n in bande:
             c.equipage[n]["confiance"] = 600
     else:
-        cause = "écarté par son équipage"
+        cause = "commandement retiré par l'équipage"
     c.arrieres, c.dus = 0, {}  # ceux qui prennent le vaisseau effacent l'ardoise
     lignes = c.succeder(m["meneur"] if m["meneur"] in c.equipage else None, cause)
     return lignes + (changer(c, *m["voulu"]) if m["voulu"] else [])

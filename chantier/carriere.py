@@ -781,9 +781,9 @@ class Carriere:
                 self.noter(f"{n} prend sa retraite, à {C.RETRAITE} ans.")
         age = self.age(self.capitaine)
         if age >= C.RETRAITE and H.tirage(self.graine, "age", self.jour) % 1000 < 3 * (age - C.RETRAITE + 1):
-            self.mourir(None, f"mort de vieillesse à {age} ans, à bord")
+            self.mourir(None, f"mort de vieillesse à {age} ans")
 
-    def mourir(self, nom=None, cause="mort en service"):
+    def mourir(self, nom=None, cause="victime du service"):
         """Une mort à bord. Sans nom, ou avec le sien, c'est le capitaine : la partie continue avec son successeur."""
         if nom in (None, self.capitaine["nom"]):
             return self.succeder(None, cause)
@@ -792,8 +792,8 @@ class Carriere:
         proches = [n for n in self.equipage if self.vie["liens"].get(V._cle(n, nom), 0) >= V.AMIS]
         V._confiance(self, proches, -80)
         if proches:
-            A.grief(self, "deuil", f"{nom} est mort sous vos ordres", proches)
-        self.noter(f"{nom} : {cause}.")
+            A.grief(self, "deuil", f"la mort de {nom} sous vos ordres", proches)
+        self.noter(f"Le bord pleure la mort de {nom} : {cause}.")
         return [self.journal[-1][1]]
 
     def successeur(self):
@@ -1051,7 +1051,7 @@ class Carriere:
             self.mission["duree"] += jours
             if n // 1000 % 100 < C.RISQUE_BRECHE:
                 gens = [None, *sorted(self.equipage)]
-                lignes += self.mourir(gens[n // 10**5 % len(gens)], "pris par le vide quand la coque a cédé")
+                lignes += self.mourir(gens[n // 10**5 % len(gens)], "victime du vide quand la coque a cédé")
             lignes.append(f"Un compartiment s'ouvre sur le vide. Les portes étanches tiennent ; colmater coûte {jours} jour(s).")
         self.noter(lignes[0])
         return lignes
