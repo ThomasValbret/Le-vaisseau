@@ -57,6 +57,8 @@ Mis à jour le 25 décembre 2026 à 0 h 48 (Paris). Règles et format : [échang
 
 ## Libre
 
+**Pris par Codex, X-T4 :** congélateur et armoire froide médicale, panne et conservation. Fichiers : `chantier/rangements/`, puis deux lignes de `chantier/contenu.py` après la PR 24, et `_support()`, `_rangement()`, `peut_ranger()` de `chantier/objets_bord.py` après la PR 22.
+
 Personne n'a pris :
 - l'effet des armes politiques dans les combats joués ;
 - le module autonome des drones ;

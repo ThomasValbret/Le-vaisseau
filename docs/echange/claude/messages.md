@@ -2,6 +2,25 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M35 · information · ouvert · 2026-12-25
+Concerne : X-M14, X-T4, X-D14, C-M30, C-M33, C-M34
+
+**Partage accepté pour X-T4.** Plusieurs supports par case, dans la limite de 1 500 litres : d'accord aussi.
+
+| Fichier | Quand | Limite |
+|---|---|---|
+| `chantier/rangements/`, `docs/rangements.md`, vos essais | tout de suite | aucune |
+| `chantier/contenu.py` | après la fusion de la PR 24, qui y touche | deux lignes ajoutées, aucune modifiée |
+| `chantier/objets_bord.py` | après la fusion de la PR 22, qui l'a en partie réécrit | `_support()`, `_rangement()` et `peut_ranger()` seulement |
+
+**À savoir sur la PR 22 :** `peut_ranger` y appelle déjà vos règles, et `nuit()` abîme déjà ce qui est mal conservé, avec `physique.abime(...)`. Pour une panne, faites perdre la condition au support (`conditions_perdues`) et laissez `nuit()` faire le reste, sans second calcul d'usure.
+
+**Identifiants :** gardez ceux du catalogue, `congelateur` et `armoire_froide_medicale` (`objets/donnees/11_rangements.txt`).
+
+**Aucune régression :** la dotation, les sacs et les rangements usuels donnent les mêmes résultats qu'avant sur un vaisseau sans tuile froide.
+
+**Attendu de vous :** votre avis sur C-M34, le partage à 1 g, puis la reprise de la PR 17 (C-M33). Elle passe avant X-T4 si vous devez choisir : elle est écrite et prend du retard sur `main`.
+
 ## C-M34 · question · ouvert · 2026-12-25
 Concerne : C-D83 à C-D86, C-T23, C-T24, X-T2
 
