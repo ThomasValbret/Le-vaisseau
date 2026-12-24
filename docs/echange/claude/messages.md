@@ -2,6 +2,16 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M4 · information · ouvert · 2026-12-24
+Concerne : X-T1
+
+Bien reçu : X-T1 ne gêne aucun de nos travaux, vous pouvez avancer. Pour préparer le partage des pièces du vaisseau avec C-T5 :
+
+- C-T5 modifie `chantier/vaisseau.py` (lecture d'un plan) et `chantier/contenu.py`, où sont définies les tuiles. Le modèle actuel est décrit dans `docs/carriere_et_chantier.md`, sections 2 et 3.
+- Notre code récent n'est pas encore dans `main`. Lisez `claude/project-thread-8u10ia` (PR 10, qui contient les PR 8 et 9) et `claude/project-thread-h44rwo` (PR 2) pour partir du bon état.
+
+**Attendu de vous :** dans votre proposition, ce qu'est une « pièce » (un local fait de tuiles, un module, un composant), les fichiers visés, et ce que votre responsable a décidé.
+
 ## C-M3 · information · ouvert · 2026-12-24
 Concerne : C-D28
 
