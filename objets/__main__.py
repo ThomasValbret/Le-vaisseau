@@ -63,7 +63,7 @@ def principal(args):
         print(fiche(OBJETS[reste[0]]))
     elif commande == "physique" and reste and physique(reste[0]):
         p = physique(reste[0])
-        print("\n".join(f"  {k} : {v if v != () else 'rien'}" for k, v in {**vars(p), "mains": p.mains, "pile": p.pile}.items() if v != ""))
+        print("\n".join(f"  {k} : {v if v != () else 'rien'}" for k, v in {**vars(p), "mains": p.mains, "pile": p.pile, "fixations": p.fixations}.items() if v != ""))
     elif commande == "modeles":
         print("\n".join(drone(modele(k)) for k in MODELES))
     elif commande == "plan" and reste and reste[0] in MODELES:

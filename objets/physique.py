@@ -51,6 +51,13 @@ class Physique:
         return int(CASE // self.litres)
 
     @property
+    def fixations(self):
+        """Comment on l'arrime : au casier s'il est petit, en berceau s'il est dangereux ou très lourd, sinon sanglé."""
+        if self.danger or self.conservation == "blinde" or self.masse > 500:
+            return ("berceau",)
+        return ("casier", "sangle") if self.mains == 1 else ("sangle",)
+
+    @property
     def cases(self):
         return max(1, ceil(self.litres / CASE))
 
