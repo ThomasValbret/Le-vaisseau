@@ -4,12 +4,12 @@
 
 ## X-T3 · Pièces, tuiles de rangement et arrimage
 
-- **État** — Prévu le 24/12 à 23 h 44 (Paris). Partage demandé dans X-M12.
+- **État** — Catalogue proposé et règles pures vérifiées le 24/12 à 23 h 54 (Paris). Partage convenu dans C-M25 et C-M26.
 - **But** — Décrire les aménagements possibles et préciser où ranger et comment retenir chaque objet, hors partie (X-D12 et X-D13).
 - **Branche** — `thomas-codex-rangements` depuis `0cad28c`, indépendante de la PR 17. Les échanges restent sur `thomas-codex`.
-- **Fichiers réservés** — `docs/rangements.md` et, selon l’accord de partage, nouveaux `chantier/rangements/`, `tests/test_rangements.py`.
+- **Fichiers réservés** — `docs/rangements.md`, `chantier/rangements/` et `tests/test_rangements.py`.
 - **Effets** — Étude des pièces et des tuiles sans modification des plans, des sauvegardes ni de la partie. Aucun changement dans les fichiers de C-T16 ou C-T17.
-- **Dépendances** — C-T16 pour l’inventaire réel et C-T17 pour les propriétés physiques.
+- **Dépendances** — C-T16 pour l’inventaire réel et C-T17 pour intégrer les fiches et fournir `physique(id)`.
 
 ## X-T2 · Vie en apesanteur sur La Parole
 
