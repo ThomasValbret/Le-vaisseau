@@ -241,7 +241,7 @@ function trajet(de, [bx, by]) {
 function silhouette(q, p, n) {
   const g = rendu.g, T = rendu.T, X = rendu.px(p.x + .5 + n * .3), Y = rendu.py(p.y + 1 - n * .14), marque = q.nom === choisi ? "#ffffff" : q.repos ? "#ff7d5c" : q.nom === etat.capitaine ? "#f0c75e" : null;
   if (T < LOIN * rendu.dpr) return jeton(p.x + n * .28, p.y - n * .22, METIERS[q.specialite] || "#999", "", marque);
-  if (!p.route.length && /^a fermé sa porte/.test(q.fait)) { if (n) return; rond(g, X - T * .3, Y - T * .9, T * .6, T * .84, T * .06, "#6b4a3a"); disque(g, X + T * .18, Y - T * .45, T * .05, "#f0c75e"); return; }
+  if (!p.route.length && /^a fermé sa porte/i.test(q.fait)) { if (n) return; rond(g, X - T * .3, Y - T * .9, T * .6, T * .84, T * .06, "#6b4a3a"); disque(g, X + T * .18, Y - T * .45, T * .05, "#f0c75e"); return; }
   const couche = !p.route.length && allonge(q.fait), lit = /infirmerie/.test(q.fait), pas = p.route.length ? (Math.floor((p.x + p.y) * 2.2) & 1 ? "marche1" : "marche2") : "debout";
   g.lineJoin = "round"; if (marque) { g.strokeStyle = marque; g.lineWidth = Math.max(2, T * .07); g.beginPath(); g.ellipse(X, Y - T * .06, T * .46, T * .2, 0, 0, 7); g.stroke(); }
   const [, haut] = dessinerPersonne(g, q.nom, q.specialite, X, Y, T, {sens: p.sens || "bas", pose: couche ? "couche" : pas, lit, chef: q.nom === etat.capitaine, blesse: q.repos > 0, age: q.dossier.age || 35});

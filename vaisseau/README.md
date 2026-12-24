@@ -158,6 +158,8 @@ Les combats sont rares, et la plupart des vaisseaux de guerre n'ont personne à 
 
 Chaque cargo perdu retire un cinquième du gain. À moitié du gain ou moins, le client juge la mission ratée. Le niveau de l'offre renforce l'adversaire. Une IA militaire conseille de tirer, même quand la mission l'interdit. Les autres choix de ces missions évitent le combat.
 
+**Les places fortes.** Un contrat qui passe par un habitat du monde se heurte à ce que cet habitat possède : ses canons, ses mines, son bouclier, ses drones, leur entretien, et l'IA qui les dirige ou non. Ce que vous détruisez reste détruit, et son propriétaire s'en souvient. L'ONU, elle, n'envoie que là où l'on peut réussir.
+
 **Les interceptions et les abordages.** Tout le monde sait ce que vous portez avant votre arrivée. Une étape de dépêche peut ouvrir une interception par un chasseur sans équipage : tenez jusqu'à ce que les trajectoires s'écartent. Un vaisseau désemparé est abordé. Un corsaire qui vous désempare aborde aussi, pour vider la soute.
 
 L'abordage se joue par minutes, dans votre vaisseau : ses compartiments, ses portes et son sas viennent du chantier. Les assaillants sont des automates. Ils veulent `detruire`, `voler` ou `changer` la dépêche, ou `prendre` la passerelle. Ils réussissent s'ils restent seuls sur place une à trois minutes.

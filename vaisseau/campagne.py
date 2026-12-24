@@ -11,6 +11,8 @@ except ImportError:
     personnel = None
 
 from societe import arsenal as SA
+from societe import catalogue as O
+from societe import habitats as HAB
 
 from .abordage import BUTS, Abordage, jouer_abordage
 from .assaut import mener
@@ -189,6 +191,15 @@ def aborder(c, but, force):
     return Abordage(c.exporter(), but, force, f"{c.graine}|{c.jour}", equiper(c.exporter())[1]["cyber"], but != "prendre" and _protege(c))
 
 
+def _place_forte(c):
+    """La station du monde où cette mission s'arrête, avec ce qui la défend. None pour un lieu d'histoire, et pour l'ONU, qui n'envoie que là où l'on peut réussir."""
+    m = c.mission["contenu"]
+    id_, client = (m.get("etape") or {}).get("id"), c.societe["orgs"].get(m.get("client"), {})
+    if id_ not in c.societe["habitats"] or not client or O.org(c.societe, m["client"]).genre == "onu":
+        return None
+    return {**HAB.defense(c.societe, id_), "id": id_, "pertes": {}}
+
+
 def assaillir(c, choix, lire, ecrire):
     """Une étape de guerre ou d'otages : parler, approcher, entrer. Écrit c.mission["assaut"] et c.mission["civils"]."""
     e = c.etape()
@@ -200,7 +211,11 @@ def assaillir(c, choix, lire, ecrire):
         ecrire(f"Ils portent {ARMEMENTS[combat.armes]['texte']}.")
         _livrer(c, combat, lire, ecrire)
         return combat, c.exporter()
-    fin, civils, impacts, a, drones = mener(c.exporter(), equiper(c.exporter())[1], force, graine, otages, combattre, lire, ecrire)
+    place = None if otages else _place_forte(c)
+    fin, civils, impacts, a, drones = mener(c.exporter(), equiper(c.exporter())[1], force, graine, otages, combattre, lire, ecrire, place)
+    if place and fin != "rendue":
+        pris = fin == "prise"
+        HAB.endommager(c.societe, c.monde, place["id"], place["pertes"], 15 if pris else 5, civils, place["drones"] // (1 if pris else 2), place["automates"] // 2 * pris, place["garnison"] // 2 * pris, c.mission["contenu"].get("client"))
     c.decouvrir("attaque")
     lignes = _frapper(c, graine + "|batteries", impacts) + _drones_perdus(c, drones)
     morts = []
