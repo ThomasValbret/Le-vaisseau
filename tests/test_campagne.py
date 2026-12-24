@@ -188,8 +188,10 @@ class Accelerations(unittest.TestCase):
     def test_la_structure_cede_et_la_carriere_le_garde_une_seule_fois(self):
         self.b.pesee.corps, self.b.pesee.etats, self.b.pesee.stades = {}, {}, {}
         cases = len(self.c.vaisseau.cases)
-        self.valider(7)
-        self.pousser(30)
+        self.valider(9)
+        self.pousser(20)
+        self.assertEqual(len(self.c.vaisseau.cases), cases)     # rien ne casse tout de suite
+        self.pousser(180)
         self.assertLess(len(self.c.vaisseau.cases), cases)
         reste = {k: t["etat"] for k, t in self.c.vaisseau.tuiles()}
         self.b.p.modules.update({m: v for m, v in self.b.depart["modules"].items()})     # rien d'autre n'a touché le bord

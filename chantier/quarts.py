@@ -319,6 +319,8 @@ def _verifier(c, nom, ordre, plan):
                 raise Interdit("On ne peut rien poser là.")
             if o["case"] == pile["case"]:
                 raise Interdit("C'est déjà là.")
+            if raison := OB.refus(c, pile["objet"], o["case"]):
+                raise Interdit(raison)
         elif OB.range_(c, pile):
             raise Interdit("C'est déjà à sa place.")
         elif not OB.places(c, plan, pile["objet"]):
@@ -722,6 +724,10 @@ def _prendre(c, plan, g, o):
     return False
 
 
+def _minuscule(t):
+    return t[0].lower() + t[1:]
+
+
 def _ranger(c, plan, g, o):
     """Des allers et retours, jusqu'à ce que la pile ait changé de place."""
     if not o.get("charge"):
@@ -732,8 +738,10 @@ def _ranger(c, plan, g, o):
         if not _aller(plan, g, set(plan.pres(tuple(pile["case"])))):
             return not g["chemin"]
         cases = [tuple(o["case"])] if "case" in o else OB.places(c, plan, pile["objet"])
-        n = min(OB.une_charge(pile["objet"]), min(max(1, OB.libre(c, k, pile["objet"])) for k in cases[:1]) if cases else 0)
-        if not cases or not n:
+        n = OB.accueil(c, pile["objet"], cases[0]) if cases else 0
+        if not n:  # plein depuis l'ordre : le reste ne bouge pas
+            if cases:
+                c.noter(f"{OB.fiche(pile['objet']).nom} : {_minuscule(OB.refus(c, pile['objet'], cases[0]))}")
             return True
         _ramasser(c, g, pile, n)
         o.update(charge=True, vers=list(cases[0]))
@@ -743,9 +751,17 @@ def _ranger(c, plan, g, o):
     g["fait"] = "range : " + OB.fiche(g["porte"]["objet"]).nom.lower()
     if not _aller(plan, g, set(plan.pres(tuple(o["vers"]))), CHARGE if OB.fiche(g["porte"]["objet"]).mains > 1 else PAS):
         return not g["chemin"]
-    OB.poser(c, g["porte"]["objet"], g["porte"]["nombre"], o["vers"], g["porte"]["etat"])
-    g["porte"] = None
+    porte, n = g["porte"], min(g["porte"]["nombre"], OB.accueil(c, g["porte"]["objet"], o["vers"]))
+    OB.poser(c, porte["objet"], n, o["vers"], porte["etat"])
     o["charge"] = False
+    if n < porte["nombre"]:  # la place a été prise pendant le trajet : ce qui ne tient pas reste par terre, à côté
+        porte["nombre"] -= n
+        c.noter(f"{OB.fiche(porte['objet']).nom} : {_minuscule(OB.refus(c, porte['objet'], o['vers']) or 'Il manque de la place.')} Le reste est posé à côté.")
+        x, y = g["case"]
+        OB.poser(c, porte["objet"], porte["nombre"], min(plan.libres or [(x, y)], key=lambda k: (abs(k[0] - x) + abs(k[1] - y), k)), porte["etat"])
+        g["porte"] = None
+        return True
+    g["porte"] = None
     return not any(p["id"] == o["pile"] for p in OB.etat(c)["piles"])
 
 

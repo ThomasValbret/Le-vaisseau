@@ -69,6 +69,35 @@ class Ranger(unittest.TestCase):
                 x["laisse"] = True
         self.assertTrue(any(x["objet"] == "livres" and tuple(x["case"]) == plan.libres[0] for x in OB.etat(c)["piles"]))
 
+    def test_un_rangement_plein_refuse_a_l_ordre_et_au_depot(self):
+        c = neuve()
+        plan = Q.Plan(c)
+        soute = next(k for k, t in c.vaisseau.tuiles() if t["type"] == "soute")
+        lit = next(k for k, t in c.vaisseau.tuiles() if t["type"] == "medical")
+        OB.poser(c, "tissus", 60, plan.libres[-1])
+        pile = OB.etat(c)["piles"][-1]
+        ordre = {"quoi": "ranger", "pile": pile["id"], "case": soute}
+        with self.assertRaisesRegex(Interdit, "place de ça"):
+            Q.ordonner(c, "Lin", {**ordre, "case": lit})
+        OB.consommer(c, "rations", 10 ** 6)
+        Q.ordonner(c, "Lin", ordre)
+        self.assertGreater(OB.libre(c, soute, "tissus"), 0)
+        for _ in range(60):
+            Q.avancer(c)
+            if (gens(c)["Lin"]["ordre"] or {}).get("charge"):
+                break
+        self.assertTrue(gens(c)["Lin"]["ordre"]["charge"])
+        OB.poser(c, "tissus", OB.libre(c, soute, "tissus"), soute)      # quelqu'un d'autre a pris la place pendant le trajet
+        self.assertEqual(OB.libre(c, soute, "tissus"), 0)
+        plein, avant = sum(p["nombre"] for p in OB.etat(c)["piles"] if tuple(p["case"]) == soute), total(c, "tissus")
+        while gens(c)["Lin"]["ordre"] and gens(c)["Lin"]["ordre"].get("pile") == pile["id"] and gens(c)["Lin"]["ordre"].get("charge"):
+            Q.avancer(c)
+        self.assertEqual(sum(p["nombre"] for p in OB.etat(c)["piles"] if tuple(p["case"]) == soute), plein)
+        self.assertEqual(total(c, "tissus"), avant)
+        self.assertTrue(any("plein" in t for _, t in c.journal))
+        with self.assertRaisesRegex(Interdit, "plein"):
+            Q.ordonner(c, "Lin", ordre)
+
     def test_une_chose_n_a_pas_sa_place_partout(self):
         c = neuve()
         lit = next(k for k, t in c.vaisseau.tuiles() if t["type"] == "medical")

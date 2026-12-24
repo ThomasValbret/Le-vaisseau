@@ -87,13 +87,30 @@ def libre(c, case, objet):
     support = _support(objet, type_)
     if not support:
         return max(0, AU_MUR[objet] - sum(n for n, _, x in la if x == objet))
-    la, s = [(n, g) for n, g, x in la if _support(x, type_)], R.SUPPORTS[support]
+    la, s = [(n, g) for n, g, x in la if _support(x, type_) == support], R.SUPPORTS[support]     # une tuile peut porter plusieurs supports
     return max(0, int(min((s.volume_l - sum(n * g.litres for n, g in la)) / f.litres, (s.charge_kg - sum(n * g.masse for n, g in la)) / f.masse) + 1e-9))
 
 
 def places(c, plan, objet):
     """Rangements où il reste de la place, les meilleurs d'abord."""
-    return [k for type_ in dict.fromkeys((*PLACES.get(objet, ()), "soute")) for k, _ in plan.tuiles.get(type_, ()) if not peut_ranger(c.vaisseau, objet, k) and libre(c, k, objet)]
+    connus = {"soute"}.union(*PLACES.values())
+    types = dict.fromkeys((*PLACES.get(objet, ()), *sorted(set(plan.tuiles) - connus), "soute"))     # une tuile nouvelle passe avant la soute
+    return [k for t in types for k, _ in plan.tuiles.get(t, ()) if not peut_ranger(c.vaisseau, objet, k) and libre(c, k, objet)]
+
+
+def refus(c, objet, case):
+    """Pourquoi on ne peut rien poser de plus ici, ou None. Par terre, on peut toujours."""
+    if not (c.vaisseau.cases.get(tuple(case)) or {}).get("equipement"):
+        return None
+    return peut_ranger(c.vaisseau, objet, case) or (None if libre(c, case, objet) else "Ce rangement est plein.")
+
+
+def accueil(c, objet, case):
+    """Unités que l'on peut poser ici, au plus une charge."""
+    n = une_charge(objet)
+    if not (c.vaisseau.cases.get(tuple(case)) or {}).get("equipement"):
+        return n
+    return 0 if peut_ranger(c.vaisseau, objet, case) else min(n, libre(c, case, objet))
 
 
 def range_(c, pile):
