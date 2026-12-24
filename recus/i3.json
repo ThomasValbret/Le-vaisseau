@@ -1,7 +1,7 @@
 {
   "increment": 3,
-  "date": "2026-12-24T18:54:04.889Z",
-  "commit": "a23e349000e2c3895e86b51b8f4c1d3eb72084b9",
+  "date": "2026-12-24T18:55:06.029Z",
+  "commit": "a54e9ec4c6430de3e152243fc9e5c99c259b3e59",
   "sourcesModifieesDepuisCeCommit": false,
   "node": "v22.24.0",
   "demo": {
@@ -13,10 +13,10 @@
     "reussie": true
   },
   "tests": {
-    "reussis": 41,
-    "echoues": 1,
+    "reussis": 42,
+    "echoues": 0,
     "total": 42,
-    "secondes": 14.588
+    "secondes": 16.903
   },
   "robots": {
     "reussi": true,
@@ -59,7 +59,7 @@
         "mortsMoyens": 5.18
       }
     },
-    "secondes": 51.968
+    "secondes": 49.334
   },
   "boutEnBout": {
     "reussi": true,
@@ -74,6 +74,6 @@
       "atteindre le bilan"
     ],
     "erreurs": [],
-    "secondes": 11.353
+    "secondes": 11.497
   }
 }
