@@ -5,7 +5,9 @@ les technologies repoussent. Un état dit où en est ce corps : u, part du chemi
 4 : mort), et pire, le rang le plus grave atteint. À accélération égale, dix petits pas donnent le même état qu'un grand.
 x : part de la réserve de ce corps qui est utilisée ; 0 à un g, 1 à son seuil.
 """
-from math import inf, log
+from math import inf
+
+from objets import effort as E
 
 from . import contenu as C
 from . import histoire as H
@@ -31,7 +33,6 @@ JOURS = {4: 1, 5: 20, 6: 60}    # repos après chaque stade
 # Accélération, en g, à partir de laquelle une tuile d'acier cède. Du moins fixé au plus fixé.
 LEGER, DEHORS, LOURD, MOTEUR = 8, 10, 12, 18
 STRUCTURES = {"pont": 20, "porte": 22, "sas": 22, "cloison": 24, "chassis": 26, "coque": 30}
-USURE = 500.0           # points d'état perdus par seconde quand l'accélération est le double de ce que la tuile tient
 
 
 # --- Les corps ---------------------------------------------------------------------------
@@ -188,17 +189,18 @@ def contraindre(c, g, secondes, essai=False):
     """{abimees, arrachees, rupture} après ce temps. abimees et arrachees : [(case, type)], du moins fixé au plus fixé.
     essai : dit ce qui arriverait, sans rien changer."""
     v, abimees, arrachees = c.vaisseau, [], []
-    if g <= LEGER * 0.5:
-        return {"abimees": [], "arrachees": [], "rupture": False}
     for case, t in list(v.tuiles()):
-        n = tenue(v, t)
-        if g <= n:
+        if g <= LEGER * 0.5 and "contrainte" not in t:
             continue
-        perte = t.get("contrainte", 0.0) + USURE * (g / n - 1) * secondes
-        entier = int(perte + 1e-6)
-        (arrachees if t["etat"] <= entier else abimees).append((n, case, t["type"]))
+        n, avant = tenue(v, t), t.get("contrainte", 0.0) if t["etat"] < 1000 else min(1.0, t.get("contrainte", 0.0))  # réparée, elle n'est plus fissurée
+        apres, perte = E.subir_piece(avant, n, g, secondes)
+        if perte:
+            (arrachees if t["etat"] <= perte else abimees).append((n, case, t["type"]))
         if not essai:
-            t["etat"], t["contrainte"] = max(0, t["etat"] - entier), perte - entier
+            t["etat"] = max(0, t["etat"] - perte)
+            t["contrainte"] = apres
+            if not apres:
+                del t["contrainte"]
     parties = {case for _, case, k in arrachees if C.TUILES[k]["couche"] == "structure"}
     deja = {(case, k) for _, case, k in arrachees}
     for case in parties:  # ce qui était posé dessus part avec
