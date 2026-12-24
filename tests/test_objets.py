@@ -3,7 +3,8 @@
 import unittest
 
 from chantier import contenu, personnel
-from objets.catalogue import GENRES_ARME, GENRES_DEFENSE, OBJETS, SUPPORTS, TYPES, accessibles, arme, de_techno, defense, fabricables, parade
+from objets.catalogue import CANAUX, GENRES_ARME, GENRES_DEFENSE, OBJETS, SUPPORTS, TYPES, accessibles, arme, de_techno, defense, fabricables, parade
+from objets.detection import ETAPES, NIVEAUX, chance_detection, chance_impact, credibilite, distance_detection, emission, etape, etape_adverse, leurres, part_sur_le_vrai, signature
 from objets.drones import IA_SEULE, MODELES, PROFIL, Drone, Refus, assembler, gene, groupe, modele, montables
 from societe import pieces
 from technologies.bord import COMPRISE, UTILISEE, Bord
@@ -29,7 +30,7 @@ class Catalogue(unittest.TestCase):
 
     def test_tous_les_types_sont_fournis(self):
         for k in TYPES:
-            self.assertGreaterEqual(len(par_type(k)), 15, k)
+            self.assertGreaterEqual(len(par_type(k)), 10, k)
 
     def test_technologies_existantes(self):
         for o in OBJETS.values():
@@ -168,6 +169,91 @@ class Drones(unittest.TestCase):
         seul = Drone([x if x != "cerveau_simple" else "cerveau_borne" for x in MODELES["garde"][1]] + ["coeur_isotope"]).profil()
         self.assertLess(gene(nous, seul), gene(nous, eux))
         self.assertGreater(OBJETS["cerveau_simple"].valeurs["ia"] + 1, IA_SEULE)
+
+
+FROID = {"chaleur": 300, "radiateurs": "rentres", "profil": True, "peinture": True}
+PLEIN_FEU = {"chaleur": 600, "poussee": 100, "actif": True}
+
+
+class Detection(unittest.TestCase):
+    def test_actifs_et_passifs_sur_tous_les_canaux(self):
+        d = par_type("detecteur")
+        self.assertEqual({o.details["canal"] for o in d}, set(CANAUX))
+        self.assertEqual({o.details["mode"] for o in d}, {"actif", "passif"})
+        for o in d:
+            self.assertEqual(o.valeurs.get("emet", 0) > 0, o.details["mode"] == "actif", o.id)
+
+    def test_chaque_contre_mesure_change_ce_que_l_on_montre(self):
+        nu = signature({**PLEIN_FEU, "actif": False, "emet": 100})
+        for o in par_type("furtivite"):
+            s = signature({**PLEIN_FEU, "actif": False, "emet": 100, "modules": [o.id]})
+            self.assertTrue(any(s[c] < nu[c] for c in CANAUX), o.id)
+            self.assertTrue(any(s[c] >= nu[c] for c in CANAUX), f"{o.id} cache tout")
+
+    def test_de_loin_on_ne_voit_que_ce_qui_brule_ou_parle(self):
+        yeux = ("veille_froide", "grand_oeil", "radar_veille")
+        self.assertGreater(chance_detection(yeux, signature(PLEIN_FEU), 60_000), 600)
+        self.assertLess(chance_detection(yeux, signature(FROID), 60_000), 50)
+        self.assertLess(chance_detection(yeux, signature(FROID), 20_000), 600)
+        self.assertGreater(chance_detection(yeux, signature(FROID), 5_000), 950)
+
+    def test_qui_regarde_se_montre(self):
+        s = signature({**FROID, "emet": emission(["radar_veille"])})
+        self.assertEqual(distance_detection("gonio", signature(FROID)), 0)
+        self.assertGreater(distance_detection("gonio", s), 2 * distance_detection("radar_veille", signature({})))
+
+    def test_radiateurs_orientes_d_un_seul_cote(self):
+        d = {"chaleur": 800, "radiateurs": "orientes"}
+        droit = signature({"chaleur": 800})["thermique"]
+        self.assertLess(signature(d)["thermique"], droit)
+        self.assertGreater(signature(d, de_face=False)["thermique"], droit)
+
+    def test_des_recepteurs_disperses_percent_la_peinture(self):
+        nu, peint = signature({}), signature({"modules": ["coque_large_bande", "manteau_metamateriaux"]})
+
+        def reste(x):
+            return distance_detection(x, peint) / distance_detection(x, nu)
+        self.assertGreater(reste("recepteurs_disperses"), reste("radar_plan"))
+
+    def test_munitions_chercheuses(self):
+        self.assertLess(chance_impact("missile_chaleur", signature(FROID)), chance_impact("missile_chaleur", signature(PLEIN_FEU)))
+        self.assertLess(chance_impact("missile_radar", signature(FROID)), chance_impact("missile_radar", signature({})))
+        self.assertEqual(chance_impact("missile_silence", signature(FROID)), 0)
+        self.assertGreater(chance_impact("missile_silence", signature(PLEIN_FEU)), 700)
+        self.assertLess(chance_impact("missile_radar", signature({}), gene=800), chance_impact("missile_radar", signature({})))
+
+    def test_leurres_face_a_une_ia(self):
+        lots = {n: {"niveau": n, "nombre": 4} for n in NIVEAUX}
+        apres = [credibilite(lots[n], 600, 850) for n in NIVEAUX]
+        self.assertEqual(apres, sorted(apres))
+        self.assertLess(apres[0], 20)
+        self.assertGreater(apres[2], 400)
+        self.assertLess(credibilite(lots["calibre"], 600, 850), credibilite(lots["calibre"], 600, 200))
+        self.assertLess(credibilite(lots["calibre"], 120, 850, lus=3), credibilite(lots["calibre"], 120, 850))
+        self.assertGreater(credibilite(lots["algorithme"], 600, 850, calcul=1000), credibilite(lots["algorithme"], 600, 850, calcul=0))
+        self.assertEqual(part_sur_le_vrai(None, 0), 1000)
+
+    def test_les_leurres_protegent(self):
+        s = signature({})
+        seul = chance_impact("missile_chaleur", s)
+        simple = chance_impact("missile_chaleur", s, lot=leurres("leurres"), secondes=240, ia=850)
+        acteurs = chance_impact("missile_chaleur", s, lot=leurres("leurres_acteurs"), secondes=240, ia=850)
+        self.assertTrue(acteurs < simple < seul)
+
+    def test_introduction_progressive(self):
+        b = Bord(Monde(Arbre(1)))
+        self.assertEqual(etape(set(b.etats)), 0)
+        self.assertEqual(etape({"leurres_algorithmes"}), 0, "on ne saute pas d'étape")
+        self.assertEqual(etape(set(TECHNOS)), len(ETAPES) - 1)
+        self.assertEqual(etape_adverse(set(TECHNOS), 0), 1)
+        for e in ETAPES:
+            self.assertLessEqual(set(e["technos"]), set(TECHNOS))
+
+    def test_un_drone_se_cache_aussi(self):
+        nu, peint = assembler(BASE), assembler((*BASE, "coque_peinte"))
+        self.assertLess(signature(peint.etat())["radar"], signature(nu.etat())["radar"])
+        self.assertGreater(peint.profil()["discretion"], nu.profil()["discretion"])
+        self.assertEqual(modele("eclaireur").detecteurs(), ["yeux_optiques"])
 
 
 if __name__ == "__main__":

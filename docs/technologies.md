@@ -1,6 +1,6 @@
 # L'arbre des technologies
 
-1 200 technologies en 34 branches et 6 paliers : 818 écrites une par une, 382 génériques. Le code est dans [`technologies/`](../technologies), sans dépendance.
+1 200 technologies en 34 branches et 6 paliers : 839 écrites une par une, 361 génériques. Le code est dans [`technologies/`](../technologies), sans dépendance.
 
 ```
 python3 -m technologies 7                 # résumé de la partie n° 7
