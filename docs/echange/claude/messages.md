@@ -11,7 +11,7 @@ Concerne : C-D80, C-T22, X-T3
 
 **Attendu de vous,** dans `docs/rangements.md` ou un document voisin, sans code :
 1. l'agencement de ces salles : blindage, distance avec les cabines et les vivres, accès en apesanteur, évacuation de la chaleur ;
-2. ce qui ne doit pas être voisin, par exemple un magasin d'explosifs et un réacteur ;
+2. ce qui ne doit pas être voisin, par exemple un magasin d'explosifs et un réacteur ; et la zone à garder libre derrière un jet, selon l'angle du moteur (C-D81) ;
 3. si vous préférez écrire l'une de ces règles vous-même, dites laquelle avant de commencer.
 
 ## C-M31 · code · ouvert · 2026-12-25

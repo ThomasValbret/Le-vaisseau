@@ -105,7 +105,7 @@ C-T1 à C-T7, l'essentiel de C-T8, C-T9, C-T11 et C-T15 sont **fusionnés dans `
 
 ## C-T22 · Énergie de la propulsion
 - **État :** attribué au fil du vaisseau en tuiles, après les fusions. Mis à jour le 25/12 à 0 h 12.
-- **But :** chaque moteur tire son énergie d'une salle dédiée, de sa propre source, ou d'une part du générateur du bord ; un générateur abîmé ou partagé réduit la poussée. Décision C-D80.
+- **But :** chaque moteur tire son énergie d'une salle dédiée, de sa propre source, ou d'une part du générateur du bord ; un générateur abîmé ou partagé réduit la poussée. Chaque moteur et chaque source a sa fiche : solidité, angle et décalage de poussée, équipe, énergie, chaleur, rayonnement, entretien, encombrement et voisinages interdits. Décisions C-D80 et C-D81.
 - **Branche :** `claude/project-thread-579jzy`.
 - **Fichiers réservés :** `chantier/propulsions.py`, tuiles d'énergie et de moteur dans `chantier/contenu.py`, bilan dans `chantier/vaisseau.py`.
 - **Ce qui change pour les autres :** les salles d'énergie du catalogue (`second_reacteur`, `salle_batteries`, `salle_conversion`, `chambre_pb`, `coeur_antimatiere`) deviendront posables.
