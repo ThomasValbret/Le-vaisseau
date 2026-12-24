@@ -9,6 +9,8 @@
 | X-D1 | Le projet relève de la hard science-fiction. Les choix d’architecture doivent rester compatibles avec les lois physiques connues. | C-D8 et [règles du jeu, section 5](../../regles.md) |
 | X-D2 | Étudier en priorité les pièces du vaisseau dans une architecture modulaire. La première étape est l’inventaire des locaux, des équipements et des règles de construction existants. | C-D12 à C-D15, C-D33 à C-D36 |
 | X-D3 | Travailler sur `thomas-codex`. Les responsables décideront du moment des fusions entre branches. | Coordination avec les travaux annoncés dans la PR nº 7 |
+| X-D7 | La Parole doit être aménagée pour vivre en apesanteur, avec bottes magnétiques, sièges à sangles et prise en compte des différences de pression sous poussée. | X-T2 |
+| X-D8 | Conserver pour la suite deux autres architectures, les ponts perpendiculaires à la poussée et les habitats en rotation. | Aucune construction de ces modèles dans X-T2 |
 
 ## Contraintes observées dans le jeu
 
