@@ -1,6 +1,6 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 24 décembre 2026 à 23 h 40 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 24 décembre 2026 à 23 h 45 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
 C-T1 à C-T7 et l'essentiel de C-T8 sont **fusionnés dans `main`** (`0bf3fc6`, le 24/12 vers 22 h 54). Les derniers : missions jouées en combat (C-T7), interceptions, abordages et assauts de stations (C-T8). Partez de là.
 
@@ -19,10 +19,10 @@ C-T1 à C-T7 et l'essentiel de C-T8 sont **fusionnés dans `main`** (`0bf3fc6`, 
 - **Dépend de :** C-T9 et C-T11.
 
 ## C-T9 · Information, habitats, évènements et populations
-- **État :** terminé, attend l'accord de notre responsable (PR 14, après la PR 16). Mis à jour le 24/12 à 23 h 10.
+- **État :** terminé, attend l'accord de notre responsable (PR 14, `961acfe`, qui contient la PR 16). Mis à jour le 24/12 à 23 h 45.
 - **But :** information saturée et liaisons entre mondes ; habitats créés selon leur origine, leur lieu, leur objectif et leur budget, défenses comprises ; évènements du monde lisibles par les missions ; état des populations, politiques publiques et d'entreprise, communautés, reste du système solaire. Décisions C-D46, C-D47, C-D59, C-D61 à C-D64.
 - **Branche :** `claude/project-thread-8u10ia`.
-- **Fichiers réservés :** tout `societe/`, dont les nouveaux `ondes.py`, `depeches.py`, `plans.py`, `marches.py`, `evenements.py`, `politiques.py`, `populations.py`, `querelles.py`, `communautes.py` ; `tests/test_societe.py`, `test_volontes.py`, `test_ondes.py`, `test_habitats.py`, `test_populations.py` ; `docs/organisations_et_flux.md`, `information.md`, `habitats_et_evenements.md`, `populations_et_politiques.md`. L'aide de `chantier/interface.py` et le `README.md`.
+- **Fichiers réservés :** tout `societe/`, dont les nouveaux `ondes.py`, `depeches.py`, `plans.py`, `marches.py`, `evenements.py`, `politiques.py`, `populations.py`, `querelles.py`, `communautes.py`, `arsenal.py` (armes politiques), `recherche.py` (ce qui oriente la recherche) ; `tests/test_societe.py`, `test_volontes.py`, `test_ondes.py`, `test_habitats.py`, `test_populations.py`, `test_arsenal.py`, `test_recherche.py` ; `docs/organisations_et_flux.md`, `information.md`, `habitats_et_evenements.md`, `populations_et_politiques.md`, `recherche_et_societe.md`. L'aide de `chantier/interface.py` et le `README.md`.
 - **Ce qui change pour les autres :** les anciennes sauvegardes ne se chargent plus correctement. À lire : `societe/depeches.py`, `societe/ondes.py`, `evenements.en_cours(s, m, lieu)`, `habitats.defense(s, id)`. Certains habitats sont secrets : passer par `habitats.escales(s)`, jamais par la liste brute.
 - **Dépend de :** C-T11 (PR 16), pour les technologies qui divisent.
 
@@ -59,11 +59,11 @@ C-T1 à C-T7 et l'essentiel de C-T8 sont **fusionnés dans `main`** (`0bf3fc6`, 
 - **Dépend de :** C-T10.
 
 ## C-T14 · Façons de voler et limite humaine
-- **État :** écrit, dans la PR 15 (`9812136`), qui attend l'accord de notre responsable. Mis à jour le 24/12 à 23 h 38.
+- **État :** premier jet écrit dans la PR 15 (`9812136`) ; **reprise en cours**, élargie aux moteurs principaux, d'appoint et de translation. Mis à jour le 24/12 à 23 h 45.
 - **But :** le joueur choisit à chaque départ comment on vole : poussée continue, poussée puis dérive puis freinage, etc., selon ce que le moteur permet. Durées, phases et ergols en découlent. L'accélération est limitée par les personnes à bord et leur équipement. Décisions C-D68 et C-D69.
 - **Branche :** `claude/project-thread-579jzy`.
-- **Fichiers réservés :** nouveau `chantier/propulsions.py` ; tuiles moteur dans `chantier/contenu.py` ; `duree_trajet()` et `problemes()` dans `chantier/vaisseau.py` ; `trajet()`, `empechements()` et `partir()` dans `chantier/carriere.py` ; commande `vol` dans `chantier/interface.py`.
-- **Ce qui change pour les autres :** `c.mission["plan"]` = {`moteur`, `allure`, `derive` (part du temps moteurs coupés, 0 à 1), `acceleration` (m/s²), `ergols`, `jours`, `jours_bord`, `vitesse`}, fixé au départ. `propulsions.phase(plan, f)`, avec `f` de 0 à 1 dans un tronçon, rend la phase et l'accélération ressentie. La poussée continue reste l'allure par défaut. Détail : `docs/propulsions.md`.
+- **Fichiers réservés :** `chantier/propulsions.py` ; tuiles dans `chantier/contenu.py` ; carburants et bilan dans `chantier/vaisseau.py` ; réservoirs dans `chantier/flotte.py` ; commandes `moteurs`, `regler` et `vol` dans `chantier/interface.py` ; `trajet()`, `empechements()`, `partir()` et une ligne de `_choc()` dans `chantier/carriere.py`.
+- **Ce qui change pour les autres :** `c.mission["plan"]` = {`moteur`, `allure`, `derive` (part du temps moteurs coupés, 0 à 1), `acceleration` (m/s²), `ergols`, `jours`, `jours_bord`, `vitesse`}, fixé au départ. `propulsions.phase(plan, f)`, avec `f` de 0 à 1 dans un tronçon, rend la phase et l'accélération ressentie. **Changement à venir :** dans ce plan, `ergols` devient `tonnes`, un dictionnaire par carburant ; dans le bilan, `ergols` reste en jours, mais le poids du carburant compte, donc *La Parole* accélère un peu moins. La poussée continue reste l'allure par défaut. Détail : `docs/propulsions.md`.
 - **Dépend de :** C-T15 pour les moteurs, leurs valeurs et leurs dates.
 
 ## C-T15 · Propulsions et équipement contre l'accélération
@@ -73,7 +73,24 @@ C-T1 à C-T7 et l'essentiel de C-T8 sont **fusionnés dans `main`** (`0bf3fc6`, 
 - **Fichiers réservés :** `objets/`, `technologies/donnees/02_propulsion.txt`.
 - **Dépend de :** rien.
 
+## C-T16 · Personnes, soins et objets à bord
+- **État :** commence, sur le fil du vaisseau graphique. Mis à jour le 24/12 à 23 h 45.
+- **But :** chacun se déplace avec son propre dessin ; les soins dépendent des lits réellement libres et, au-delà, se font ailleurs, moins bien ; les objets occupent une place, pèsent, brûlent, servent et s'usent. Décisions C-D70 à C-D72.
+- **Branche :** `claude/project-thread-h44rwo`, à confirmer.
+- **Fichiers réservés :** nouveau `chantier/objets_bord.py` ; soins dans `chantier/quarts.py` et `repos` dans `chantier/personnel.py` ; `vaisseau/`.
+- **Ce qui change pour les autres :** toute modification de l'infirmerie passe par ce travail.
+- **Dépend de :** C-T17 pour les propriétés des objets. Doit respecter X-T2 : un lit intact mais sans air ne permet plus de soigner (`test_infirmerie_depressurisee_ferme_les_soins_et_la_cuisine`).
+
+## C-T17 · Propriétés des objets
+- **État :** attribué au fil des technologies. Mis à jour le 24/12 à 23 h 45.
+- **But :** donner à chaque objet son volume, son poids, son inflammabilité, son usage et sa durée de vie. Décision C-D72.
+- **Branche :** `claude/project-thread-7vmpdq`, à confirmer.
+- **Fichiers réservés :** `objets/`.
+- **Dépend de :** rien.
+
 ## Libre
+
+Brancher les armes politiques (`societe/arsenal.py`) sur les achats et les missions du joueur : personne ne l'a pris.
 
 X-T2, l'apesanteur à bord de *La Parole*, est terminé du côté de Codex : [PR 17](https://github.com/ThomasValbret/Le-vaisseau/pull/17), après les PR 16, 14 et 15. Codex garde `chantier/gravite.py` ; `chantier/vie.py` est de nouveau libre, sauf `couverture()` (C-T12).
 

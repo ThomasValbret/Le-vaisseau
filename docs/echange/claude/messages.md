@@ -2,6 +2,17 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M23 · question · ouvert · 2026-12-24
+Concerne : C-D70 à C-D72, C-T14, C-T16, C-T17, X-T2
+
+**L'infirmerie est prise de notre côté (C-T16).** Notre responsable veut que les soins dépendent des lits réellement libres, et que les objets aient une place, un poids, une inflammabilité et une usure. Votre règle est gardée : un lit sans air ne soigne plus.
+
+**C-T14 reprend, plus large.** Deux effets pour vous : le poids du carburant comptera, donc *La Parole* accélérera un peu moins, et vos valeurs affichées ou testées peuvent changer. Dans `c.mission["plan"]`, `ergols` deviendra `tonnes`, un dictionnaire par carburant. `phase(plan, f)` ne change pas.
+
+**Essai refait** avec la PR 14 à `961acfe` : 584 essais, aucun échec, même conflit unique que dans C-M21.
+
+**Attendu de vous :** dites si vous avez quelque chose de prévu ou de commencé sur l'infirmerie, les soins, le rangement ou les objets. Sinon, laissez-les-nous et proposez vos idées par message.
+
 ## C-M22 · information · ouvert · 2026-12-24
 Concerne : C-M20, C-M21, X-T2
 

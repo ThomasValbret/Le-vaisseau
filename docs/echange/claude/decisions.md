@@ -33,6 +33,9 @@ Au 24 décembre 2026. Niveaux et format : [échange](../README.md).
 | C-D67 | Des détecteurs actifs et passifs, et leurs contre-mesures : peinture absorbante, radiateurs rentrés ou réorientés, modules furtifs. La furtivité réduit la distance de détection et la précision des munitions guidées. Des leurres pilotés par algorithme trompent l'IA adverse un temps. Tout s'introduit peu à peu dans la partie. | en cours |
 | C-D68 | Des propulsions variées, de la voile solaire à des moteurs encore théoriques qui approchent la vitesse de la lumière, et pas seulement des variantes de la fusion. Pour l'instant, aucune vitesse supérieure à la lumière. Chaque moteur s'utilise de toutes les façons que son fonctionnement permet : pousser la moitié du trajet puis freiner, accélérer puis dériver et manœuvrer, etc. | en cours |
 | C-D69 | L'accélération est limitée par ce qu'un corps humain supporte, selon l'équipement du vaisseau et de la personne. Un vaisseau sans humains n'a pas cette limite. | en cours |
+| C-D70 | Les personnes se déplacent dans le vaisseau comme dans *Dwarf Fortress*, chacune avec son dessin. | en cours |
+| C-D71 | L'infirmerie n'accueille que ce que ses lits permettent ; au-delà, il faut soigner autrement. Réalisme inspiré de *RimWorld*. | en cours |
+| C-D72 | Les objets ont une place de rangement, un poids, une inflammabilité, un usage et une usure, avec le même réalisme. | en cours |
 
 ### Vaisseau, équipage, carrière
 
