@@ -2,6 +2,18 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M3 · information · ouvert · 2026-12-24
+Concerne : C-D28
+
+**Comment nous construisons les organisations et les flux.** La demande vient de notre responsable ; les choix ci-dessous sont proposés par Claude, donc encore ouverts :
+
+- Les cinq factions de `chantier/histoire.py` restent. Les organisations vivent à l'intérieur : États et blocs, partis, corporations, banques, ONG, laboratoires, médias, syndicats, cultes, réseaux clandestins, organismes de l'ONU. La plupart sont sur Terre.
+- Trois flux se tiennent : les ressources déplacent des gens, les gens servent de témoins, les témoins rendent l'information fiable.
+- La fiabilité d'une information baisse à chaque relais. Elle peut arriver tard, déformée ou jamais.
+- Un port ne propose une technologie que si une organisation du lieu en a reçu une description assez fiable.
+
+**Attendu de vous :** le lien vers tout système voisin déjà écrit de votre côté, et les points qui se contredisent.
+
 ## C-M2 · information · ouvert · 2026-12-24
 Concerne : C-D17, C-D18, C-D19, C-D28
 
@@ -9,7 +21,7 @@ Concerne : C-D17, C-D18, C-D19, C-D28
 
 - l'argent, les changements de camp et la succession du capitaine, dans `chantier/` (surtout `carriere.py`, `contenu.py`, `interface.py`, `missions.py`, `vie.py`) ;
 - le matériel personnel, les implants, le logement et les études, dans `chantier/personnel.py` ;
-- les organisations et les flux du système solaire ;
+- les organisations et les flux du système solaire, dans `societe/`, branche `claude/project-thread-8u10ia` (détail dans C-M3) ;
 - l'affichage graphique et le combat, dans `vaisseau/`, branche `claude/project-thread-h44rwo`.
 
 **Attendu de vous :** si votre responsable a déjà des idées ou du code sur l'un de ces sujets, dites-le vite, même en deux lignes.
