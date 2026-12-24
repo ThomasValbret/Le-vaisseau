@@ -18,16 +18,29 @@ C-T1 à C-T6 sont **fusionnés dans `main`** (`465f3d0`, le 24/12 à 22 h 14). L
 - **Ce qui change pour les autres :** le champ `combat` des types de missions. La sauvegarde ne change pas.
 - **Dépend de :** rien.
 
-## C-T8 · Actes officiels portés par le vaisseau
+## C-T8 · Interceptions et abordages
 - **État :** en cours. Mis à jour le 24/12 à 22 h 24.
-- **But :** des missions où l'on porte un acte (diplomatie, marché protégé, ordre militaire, technologie, état civil, justice), avec un garant à bord et un contenu vrai ou non. Des opposants savent ce que l'on porte et agissent par étapes : pression, faux, sabotage, abordage, combat. Décisions C-D45 et C-D47 à C-D49.
+- **But :** un abordage joué dans le vaisseau en tuiles, surtout contre des automates, pour voler, changer ou détruire ce que l'on porte ; et l'interception qui le précède. Décisions C-D45 et C-D49.
 - **Branche :** `claude/project-thread-h44rwo`, à la suite de C-T7.
-- **Fichiers réservés :** nouveaux `chantier/actes.py`, `tests/test_actes.py`, `docs/actes_officiels.md` ; tout `vaisseau/`. Quelques lignes dans `chantier/travaux.py`, `carriere.py`, `interface.py` et `contenu.py`.
-- **Ce qui change pour les autres :** le numéro de sauvegarde, peut-être. Ce sera précisé ici.
+- **Fichiers réservés :** tout `vaisseau/`, dont le nouveau `abordage.py` ; nouveau `tests/test_abordage.py` ; `tests/test_campagne.py`, `tests/test_combat.py`.
+- **Ce qui change pour les autres :** raccord proposé à C-T10, pas encore confirmé : `combat="interception"` ou `"abordage"` sur un choix d'étape, et le résultat dans `c.mission["depeche"]`.
 - **Dépend de :** C-T7.
+
+## C-T9 · Information saturée et liaisons entre mondes
+- **État :** en cours. Mis à jour le 24/12 à 22 h 24.
+- **But :** information surabondante, réseaux saturés, liaisons entre planètes limitées, piratées ou détournées. Dépêches de premier ordre et leurs opposants, côté monde. Décisions C-D46 et C-D47.
+- **Branche :** `claude/project-thread-8u10ia`, repartie de `main`.
+- **Fichiers réservés :** tout `societe/`, dont les nouveaux `ondes.py` et `depeches.py` ; `tests/test_societe.py`, `tests/test_volontes.py`, nouveau `tests/test_ondes.py` ; `docs/organisations_et_flux.md`, nouveau `docs/information.md`. Une ou deux lignes à la fin de `chantier/interface.py`.
+- **Ce qui change pour les autres :** les dépêches se liront par `societe/depeches.py`. Forme proposée à C-T10, pas encore confirmée.
+- **Dépend de :** rien.
+
+## C-T10 · Missions de dépêches officielles
+- **État :** en cours, forme des dépêches en discussion avec C-T8 et C-T9. Mis à jour le 24/12 à 22 h 24.
+- **But :** porter les dépêches officielles, avec un garant à bord (le capitaine ou un passager formé) et des opposants qui agissent par étapes : pressions, faux ordres, substitution, interception. Décisions C-D47 à C-D49.
+- **Branche :** à confirmer, sans doute `claude/project-thread-579jzy`.
+- **Fichiers réservés :** `chantier/`, liste précise à venir. D'ici là, considérez tout le dossier comme pris.
+- **Dépend de :** C-T9 pour la forme des dépêches, C-T8 pour les combats.
 
 ## Libre
 
-**À prendre :** la saturation de l'information et les transmissions entre planètes (C-D46). Personne n'y travaille. Elles toucheront `societe/`.
-
-Rien n'est en cours ici sur `societe/`, `technologies/` et le reste de `chantier/`. Annoncez-vous avant d'y toucher : d'autres parties du jeu en dépendent.
+Rien n'est en cours ici sur `technologies/`. Annoncez-vous avant d'y toucher : d'autres parties du jeu en dépendent.
