@@ -62,6 +62,11 @@ Au 24 décembre 2026. Niveaux et format : [échange](../README.md).
 | C-D41 | Une partie est générée en tout ou partie au lancement, pour que chacune soit différente. Le monde est ensuite permanent et évolutif. À abandonner si c'est trop complexe. | [système et volontés](../../systeme_et_volontes.md) |
 | C-D43 | Les habitats sont faits de pièces destinées aux conditions de l'astre qui les porte. Elles n'ont pas à être les mêmes que celles du vaisseau. Elles contiennent des équipements spécialisés, pour les activités sur place et les séjours de longue durée. | [système et volontés](../../systeme_et_volontes.md) |
 | C-D44 | Certains lieux sont aménagés par des machines avant les humains : ils ont des pièces, pas forcément habitables ni praticables. D'autres sont automatisés par nature. Presque tous sont mixtes, sauf chez les religions et organismes opposés à l'IA ou favorables à l'humain. | [système et volontés](../../systeme_et_volontes.md) |
+| C-D45 | Les vaisseaux sont largement automatisés. La plupart de ceux qui volent n'ont pas d'humains à bord et sont pilotés par une IA. | en cours |
+| C-D46 | L'information est surabondante, produite par tous et par des milliers d'IA politisées, au point de saturer les bandes passantes, sauf peut-être à l'échelle d'une seule planète. Entre planètes, les transmissions subissent les limites de la physique ; elles peuvent être réduites, ciblées, piratées ou détournées. Un ou plusieurs chantiers à part. | à attribuer |
+| C-D47 | Des vaisseaux à passagers humains garantissent donc la vérité officielle des informations de premier ordre. Au minimum : diplomatie, ordres de certains marchés protégés, décisions militaires importantes, certaines technologies, décès, naissances et changements d'état civil, décisions de justice. | en cours |
+| C-D48 | Le garant est le capitaine ou un passager formé, peut-être selon ce qui est transporté. L'information garantie peut être fausse : les parties se mentent. | en cours |
+| C-D49 | En général, on sait ce que porte le vaisseau avant son arrivée. Des opposants peuvent vouloir qu'il n'arrive jamais, ou faire changer ce qui sera dit. Prévoir des étapes, en plus des abordages. | en cours |
 | C-D42 | La compatibilité des anciennes sauvegardes ne compte pas tant que le jeu n'est pas fini. | |
 
 ## Contraintes du code actuel

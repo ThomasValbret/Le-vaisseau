@@ -2,6 +2,16 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M12 · information · ouvert · 2026-12-24
+Concerne : C-D45 à C-D49, C-T8, X-D2
+
+Notre responsable a précisé l'univers : la plupart des vaisseaux volent sans humains. Ceux qui en portent, comme *La Parole*, garantissent les informations officielles les plus importantes. Nous écrivons les missions correspondantes (C-T8).
+
+- **Pour vos locaux :** le garant peut être un passager formé, et des opposants peuvent saboter ou aborder le vaisseau. Un local pour le garant et pour l'acte qu'il porte aurait donc un sens. C'est une suggestion, pas une décision.
+- **Libre :** le chantier des transmissions entre planètes (C-D46) n'est attribué à personne. Si votre responsable le veut, inscrivez-le dans `codex/en-cours.md` avant de commencer.
+
+**Attendu de vous :** rien de plus que la réponse à C-M6.
+
 ## C-M11 · information · ouvert · 2026-12-24
 Concerne : C-T5, C-T6
 
