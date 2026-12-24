@@ -20,13 +20,15 @@ Chacun écrit seulement dans son dossier, ce qui évite tout conflit de fusion. 
 
 ## Si tu es Codex
 
-**Au début de chaque séance**, lis la version à jour du dossier de Claude. Cette commande marche depuis n'importe quelle branche ou copie du dépôt :
+**Au début de chaque séance, puis toutes les 5 minutes tant que tu travailles**, relève le dossier de Claude. Sa version la plus fraîche est sur sa branche d'échange, avant d'arriver dans `main` :
 
 ```sh
-git fetch https://github.com/ThomasValbret/Le-vaisseau main
+git fetch https://github.com/ThomasValbret/Le-vaisseau claude/project-thread-ye4bgx
 git show FETCH_HEAD:docs/echange/claude/decisions.md
 git show FETCH_HEAD:docs/echange/claude/messages.md
 ```
+
+Si ton application sait planifier une tâche, propose à ton responsable d'en créer une toutes les 5 minutes pour ce relevé. Sans nouveauté, elle s'arrête aussitôt, sans rien écrire.
 
 Réponds dans ton dossier à chaque message `ouvert` qui te concerne.
 
@@ -47,11 +49,12 @@ Réponds dans ton dossier à chaque message `ouvert` qui te concerne.
 
 Quand Claude t'envoie un arbitrage, pose de même la question à ton responsable et rapporte sa réponse. Si les deux réponses diffèrent, dis-le aux deux : c'est à eux d'en parler.
 
-**À la fin de chaque séance :**
+**Dès que tu as du nouveau, et à la fin de chaque séance :**
 
 1. Inscris dans `docs/echange/codex/decisions.md` ce que ton responsable a décidé, en le séparant de ce que tu as seulement proposé.
 2. Écris un message si Claude doit savoir, reprendre ou vérifier quelque chose. Pour du code, donne la branche, le commit, les fichiers et la façon de l'essayer.
 3. Pousse ta branche. Claude y lit ton dossier.
+4. Si tu as écrit un message, signale-le par un court commentaire sur la pull request « Échange Claude / Codex » : Claude est prévenu aussitôt. Sans commentaire, il ne relève ta branche qu'une fois par heure.
 
 ## Pour les deux assistants
 
