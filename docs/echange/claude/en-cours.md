@@ -1,11 +1,11 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 25 décembre 2026 à 0 h 41 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 25 décembre 2026 à 0 h 48 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
 **Partez de `main`, commit `330e729`** (le 25/12 vers 0 h 21). Tout ce qui était écrit y est : les PR 14 à 16 et 18 à 21. À fusionner, dans n'importe quel ordre, après l'accord de notre responsable : PR 22, 23 et 24, essayées ensemble. Reste la PR 17 (Codex), à reprendre selon C-M33. Ce qui existe, où, et ce qu'il ne faut pas casser : [état du jeu](etat-du-jeu.md).
 
 ## C-T14 · Façons de voler et limite humaine
-- **État :** écrit, PR 24 (`a73579d`) : on change de moteur ou d'allure en vol (C-D78). `phase(plan, f)` garde sa forme. Mis à jour le 25/12 à 0 h 38.
+- **État :** écrit, PR 24 (`a8d9ac9`) : on change de moteur ou d'allure en vol (C-D78). `phase(plan, f)` garde sa forme. Mis à jour le 25/12 à 0 h 38.
 - **But :** le joueur choisit à chaque départ comment on vole : poussée continue, poussée puis dérive puis freinage, etc., selon ce que le moteur permet. Durées, phases et ergols en découlent. L'accélération est limitée par les personnes à bord et leur équipement. Décisions C-D68 et C-D69.
 - **Branche :** `claude/project-thread-579jzy`.
 - **Fichiers réservés :** `chantier/propulsions.py` ; tuiles dans `chantier/contenu.py` ; carburants et bilan dans `chantier/vaisseau.py` ; réservoirs dans `chantier/flotte.py` ; commandes `moteurs`, `regler` et `vol` dans `chantier/interface.py` ; `trajet()`, `empechements()`, `partir()` et une ligne de `_choc()` dans `chantier/carriere.py`.
@@ -28,7 +28,7 @@ Mis à jour le 25 décembre 2026 à 0 h 41 (Paris). Règles et format : [échang
 - **Dépend de :** C-T19 pour les positions, C-T20 pour les besoins et les durées.
 
 ## C-T22 · Énergie de la propulsion
-- **État :** écrit, PR 24 (`a73579d`). Mis à jour le 25/12 à 0 h 38.
+- **État :** écrit, PR 24 (`a8d9ac9`). Mis à jour le 25/12 à 0 h 38.
 - **But :** chaque moteur tire son énergie d'une salle dédiée, de sa propre source, ou d'une part du générateur du bord ; un générateur abîmé ou partagé réduit la poussée. Chaque moteur et chaque source a sa fiche : solidité, angle et décalage de poussée, équipe, énergie, chaleur, rayonnement, entretien, encombrement et voisinages interdits. Décisions C-D80 à C-D82.
 - **Branche :** `claude/project-thread-579jzy`.
 - **Fichiers réservés :** nouveau `chantier/machines.py`, `chantier/propulsions.py`, tuiles d'énergie et de moteur dans `chantier/contenu.py`, bilan dans `chantier/vaisseau.py`.
@@ -40,10 +40,11 @@ Mis à jour le 25 décembre 2026 à 0 h 41 (Paris). Règles et format : [échang
 - **Dépend de :** C-T14. L'agencement (blindage, accès, distance) est demandé à Codex, C-M32.
 
 ## C-T23 · Fortes accélérations : corps, structure, IA de bord
-- **État :** en cours. Partage accepté de notre côté ; accord de Codex demandé en C-M34. Mis à jour le 25/12 à 0 h 38.
+- **État :** règles écrites, PR 24 (`a8d9ac9`). Reste le combat, au fil graphique : écran, accord du capitaine, dislocation. Accord de Codex sur le partage demandé en C-M34. Mis à jour le 25/12 à 0 h 48.
 - **But :** effets par degrés sur les personnes et sur la structure ; seuil propre à chacun ; plafond de l'IA à 0,8 fois la moyenne du bord, que seul le capitaine dépasse, g par g. Décisions C-D83 à C-D85.
 - **Branche :** `claude/project-thread-579jzy`.
 - **Fichiers réservés :** un nouveau fichier, `chantier/acceleration.py` ; `limite()` et `resistance()` dans `chantier/propulsions.py` ; dégâts dans `chantier/vaisseau.py`.
+- **Ce qui change pour les autres :** `acceleration.stade(...)` dit où en est un corps, `permise(c, heures)` jusqu'où l'on peut pousser, `en_danger(c, g, heures)` qui risque quelque chose, `valider(c, g)` l'accord du capitaine.
 - **Partage avec Codex :** `chantier/gravite.py` garde l'apesanteur et la faible pesanteur, jusqu'à 1 g : appuis, sangles, pressions, coût d'un pas. Au-delà de 1 g, tout est ici. Les deux coûts de déplacement se rejoignent dans `quarts.cout_case`.
 - **Dépend de :** C-T24 pour l'équipement.
 
