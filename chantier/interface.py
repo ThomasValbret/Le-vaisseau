@@ -9,6 +9,7 @@ from societe.catalogue import FACTION, OU, org
 from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS, libelle_effet, MONDE
 
 from . import allegeance as A
+from . import armurerie as AM
 from . import contenu as C
 from . import dossiers as D
 from . import flotte as F
@@ -66,7 +67,7 @@ SERVIR    missions | accepter N | renoncer    ce que ce port propose, au lieu de
           partir | 1, 2, 3                    part en mission, puis répond aux évènements
           sortie                              une journée de réparations dans l'espace, en mission
           reporter                            fait un courrier avant une longue mission, ou la reprend
-""" + P.AIDE + """
+""" + P.AIDE + "\n" + AM.AIDE + """
 AUTRE     sauver FICHIER | charger FICHIER | aide | quitter"""
 
 
@@ -501,7 +502,7 @@ def executer(c, ligne):
             return c, ("Signé" if signe else "Résilié") + f" : {C.CONTRATS[args[0]]['nom']}.", True
         if cmd in ecrans:
             return c, ecrans[cmd](c), True
-        texte = P.commande(c, cmd, args)
+        texte = P.commande(c, cmd, args) or AM.commande(c, cmd, args)
         if texte is not None:
             return c, texte, True
         if cmd == "quitter":

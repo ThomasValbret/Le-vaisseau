@@ -83,7 +83,7 @@ def voies(s, m, qui, regime, credit=None):
         if org(s, o).genre in ETATS:
             liste.append(_voie("partage", o, [f"une alliance avec {org(s, o).nom} (55)"] if pense(o) < 55 else [], 30))
         rival = min(s["orgs"], key=lambda b: (100 if b == o else s["ententes"][H.paire(o, b)], b))
-        manque = ([f"être utile à {org(s, o).nom} (25)"] if pense(o) < 25 else []) + ([f"{org(s, o).nom} {A.verbe(s, o, 'respecte', 'respectent')} sa parole"] if s["orgs"][o]["franchise"] > 65 else [])
+        manque = ([f"être utile {B.a_qui(s, o)} (25)"] if pense(o) < 25 else []) + ([f"{org(s, o).nom} {A.verbe(s, o, 'respecte', 'respectent')} sa parole"] if s["orgs"][o]["franchise"] > 65 else [])
         liste.append(_voie("parrain", o, manque, 45, contre=rival))
     for o in detenteurs(s, regime, qui == BORD):
         if o not in (qui, BORD):

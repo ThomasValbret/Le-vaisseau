@@ -249,6 +249,8 @@ def obstacles(c, m):
     if m.get("personnes", 0) > c.personnes():
         p.append(f"il faut {m['personnes']} personnes à bord")
     p += [f"il faut : {C.TUILES[x]['nom'].lower()}" for x in m.get("requis", ()) if not c.vaisseau.nombre(x)]
+    if A.arme_refusee(c, m["vers"]):
+        p.append(f"{m['vers']} refuse ce que vous avez en soute")
     vol = c.plan(m)
     if not vol or vol["refus"]:
         p.append("trop loin pour vos réserves")
