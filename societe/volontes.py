@@ -9,7 +9,7 @@ from technologies.catalogue import TECHNOS
 
 from . import ames as A
 from . import habitats as B
-from .catalogue import FACTION, GENRES, INVENTEES, LIEUX, ORGS, TOUJOURS, au, de, de_ville, decrire, org, pretendants
+from .catalogue import FACTION, GENRES, INVENTEES, LIEUX, ORGS, TOUJOURS, a as a_, au, de, de_ville, decrire, org, pretendants
 
 RECHERCHES = 10   # projets de recherche portés à la fois par des scientifiques
 PLAFOND = 130     # organismes vivants : au-delà, on n'en fonde plus
@@ -66,6 +66,7 @@ def animer(s, m, r):
         _porter_le_nom(s, m, r, f, o)
     B.decouvrir_le_systeme(s, r)
     B.peupler(s, m, r)
+    B.cacher(s, m, r)
     B.equiper(s, m, r)
 
 
@@ -291,7 +292,7 @@ def _reveler(s, m, r, id_):
     s["orgs"][auteur]["franchise"] = max(5, s["orgs"][auteur]["franchise"] - 6)
     _ajuster(s, p["org"], auteur, -15)
     p["renom"] = min(100, p["renom"] + 5)
-    B.fait(s, m, "devoile", corps[c].region, f"{p['nom']} démontre que {org(s, auteur).nom} {A.verbe(s, auteur, 'a', 'ont')} inventé le gisement {B.lieu(corps[c])}")
+    B.fait(s, m, "devoile", corps[c].region, f"{p['nom']} démontre que {org(s, auteur).nom} {A.verbe(s, auteur, 'a', 'ont')} inventé le gisement {B.lieu(corps[c])}", qui=auteur)
 
 
 def _faire_bande_a_part(s, m, r, id_):
@@ -390,7 +391,7 @@ def mois_des_organismes(s, m, r):
         if r.random() < 0.09:
             _vouloir(s, m, r, o)
     for h, y in list(s["habitats"].items()):
-        if y["autonomie"] >= 100 and org(s, B.maison(s, y["proprio"])).genre != "cite" and y["population"] > 3 and len(s["orgs"]) < PLAFOND:
+        if y["autonomie"] >= 100 and not y.get("secret") and org(s, B.maison(s, y["proprio"])).genre != "cite" and y["population"] > 3 and len(s["orgs"]) < PLAFOND:
             independance(s, m, r, h)
     if len(s["orgs"]) < PLANCHER and r.random() < 0.15:
         o = _relever(s, m, r)
@@ -414,7 +415,11 @@ def _vouloir(s, m, r, o):
         acheteurs = [b for b in s["orgs"] if b != o and org(s, b).genre in ("corporation", "etat", "banque", "cite", "onu", "syndicat", "ong") and s["orgs"][b]["caisse"] > 45 and s["ententes"][A.cle(o, b)] > -30]
         if siens and acheteurs:
             b = max(r.sample(acheteurs, min(4, len(acheteurs))), key=lambda b: s["ententes"][A.cle(o, b)])
-            s["infras"][r.choice(siens)]["proprio"] = b
+            i = s["infras"][r.choice(siens)]
+            i["proprio"] = b
+            if i["taille"] > 1:
+                c = B.generer(s["graine"])[i["corps"]]
+                B.fait(s, m, "rachat", c.region, f"{org(s, b).nom} {A.verbe(s, b, 'rachète', 'rachètent')} {a_(org(s, o))} une installation qui valait bien plus ({B.nommer(i)}, {B.lieu(c)})", qui=b, corps=c.id)
             e["caisse"] += 18
             s["orgs"][b]["caisse"] -= 18
         elif e["caisse"] < 3 and not intouchable(s, o) and r.random() < 0.35:
@@ -424,7 +429,7 @@ def _vouloir(s, m, r, o):
     elif w in ("grandir", "servir sa cause"):
         if x.genre in ("laboratoire", "corporation", "etat", "onu", "cite") and r.random() < 0.3:
             B.prospecter(s, m, r, o)
-        elif x.genre != "media" and x.genre != "reseau":
+        elif x.genre != "media" and (x.genre != "reseau" or r.random() < 0.6):
             B.projeter(s, m, r, o, elan=6 if w == "grandir" else 0)
         else:
             e["influence"] = min(95, e["influence"] + 0.5)
@@ -496,9 +501,9 @@ def independance(s, m, r, h):
     y = s["habitats"][h]
     ancien, l = B.maison(s, y["proprio"]), y["region"]
     o = naissance(s, m, r, "cite", l, _camp(y["valeurs"]), y["valeurs"], None, f"la Commune {de_ville(y['nom'])}", ancien)
-    y["proprio"], y["autonomie"] = o, 0.0
+    y["proprio"], y["autonomie"], y["origine"]["statut"] = o, 0.0, "rebelle"
     s["orgs"][o]["influence"] = 20 + min(30, y["population"] ** 0.5)
-    n = B.fait(s, m, "independance", l, f"{y['nom']} ne reconnaît plus l'autorité {de(org(s, ancien))} et se gouverne seule")
+    n = B.fait(s, m, "independance", l, f"{y['nom']} ne reconnaît plus l'autorité {de(org(s, ancien))} et se gouverne seule", habitat=h)
     fa, fb = FACTION.get(l), FACTION.get(org(s, ancien).lieu)
     if fa and fb and fa != fb:
         H.modifier(m, H.paire(fa, fb), 7, n["id"])
@@ -519,6 +524,7 @@ def avancer(s, m, r, monde):
     B.confier(s, m)
     B.exploiter(s, m, r)
     B.habiter(s, m, r)
+    B.veiller(s, m, r)
     B.bilan(s)
 
 

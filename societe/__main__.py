@@ -7,6 +7,16 @@ python3 -m societe 7 5 personnalites Mars   capitaines d'industrie, savants, él
 python3 -m societe 7 5 astres               le système solaire et ses gisements ; puis astre NOM
 python3 -m societe 7 5 habitats             où l'on vit, et chez qui ; puis habitat NOM
 python3 -m societe 7 5 flux Ceinture        ressources, humains et fiabilité, vus d'un lieu
+python3 -m societe 7 5 ondes                qui sature les réseaux, et ce qui passe entre les mondes
+python3 -m societe 7 5 depeches Mars        ce qui y attend un garant humain
+python3 -m societe 7 5 evenements Mars      ce qui s'y passe, qui paierait, et qui s'y oppose
+python3 -m societe 7 5 populations Mars     comment vont les gens : santé, confiance, colère
+python3 -m societe 7 5 politiques Mars      lois et mesures en place ; puis politique [NOM] pour les deux arbres
+python3 -m societe 7 5 querelles            les techniques qui divisent
+python3 -m societe 7 5 communautes          ceux qui sont partis vivre selon leurs principes
+python3 -m societe 7 5 arsenaux             les armes qu'aucun marchand ne suffit à vendre, et qui en détient
+python3 -m societe 7 5 recherche            ce qui presse ou freine les découvertes
+python3 -m societe 7 5 concevoir Compagnies extraire Cérès 80   un habitat sur mesure
 python3 -m societe 7 5 chronique Mars       tout ce qui s'est passé, et ce que Mars en a entendu
 """
 

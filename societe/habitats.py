@@ -4,71 +4,16 @@ La plupart des astres restent déserts. On n'ouvre un site que si quelqu'un le v
 trouve sur place une façon de vivre qui convient à l'astre. Le propriétaire est une organisation ou une personne.
 """
 
-from dataclasses import dataclass
 from functools import lru_cache
-from math import cos, pi, sqrt
+from math import cos, exp, pi, sqrt
 
 from chantier import histoire as H
 
 from . import ames as A
 from .catalogue import BESOINS, FACTION, LIEUX, a as a_, a_ville, au, de, org
 from .pieces import EQUIPEMENTS, PIECES, TRAVAIL, USURES, couverture, equipements_voulus, programme, sejour, service
+from .plans import DEFENSES, NATURES, OBJECTIFS, armer, concevoir, cout, force, natures_possibles, soin_du_sejour
 from .systeme import EXTRAITS, generer, lieu
-
-
-@dataclass(frozen=True)
-class Nature:
-    nom: str
-    cout: int
-    loge: int         # milliers de personnes à l'ouverture
-    confort: int      # de 0 à 100
-    empreinte: int    # ce que l'astre y perd
-    camps: tuple      # à qui cette façon de vivre convient
-    idees: str
-
-
-NATURES = {
-    "tunnel": Nature("ville en tunnel de lave", 34, 60, 55, 3, ("Sécuritaires", "Compagnies", "Fédéralistes"), "la roche arrête les radiations, mais l'on vit sans ciel"),
-    "domes": Nature("ville sous dômes", 38, 80, 65, 6, ("Autonomistes", "Gardiens", "Essaimeurs"), "la lumière du jour, au prix d'une surveillance constante des parois"),
-    "cratere": Nature("ville de cratère polaire", 32, 40, 50, 5, ("Compagnies", "Fédéralistes", "Essaimeurs"), "du soleil sur la crête, de la glace dans l'ombre"),
-    "nuages": Nature("cité des nuages", 36, 40, 60, 1, ("Transhumanistes", "Humanistes", "Gardiens"), "l'air y porte la ville, à cinquante kilomètres d'un sol brûlant"),
-    "sous_glace": Nature("ville sous la glace", 44, 25, 45, 7, ("Essaimeurs", "Humanistes", "Fédéralistes"), "des kilomètres de glace pour bouclier, un océan pour voisin"),
-    "brume": Nature("ville chauffée sous la brume", 46, 25, 50, 5, ("Compagnies", "Essaimeurs", "Transhumanistes"), "assez de pression pour sortir sans scaphandre, mais il fait -180 degrés"),
-    "roche_creuse": Nature("roche creusée", 26, 8, 35, 6, ("Autonomistes", "Compagnies", "Transhumanistes"), "presque pas de pesanteur : les corps changent, ou s'usent"),
-    "anneau": Nature("anneau tournant", 52, 30, 75, 1, ("Humanistes", "Essaimeurs", "Gardiens"), "la rotation rend leur poids aux gens ; l'astre reste intact"),
-    "orbitale": Nature("station orbitale", 40, 15, 55, 0, ("Fédéralistes", "Sécuritaires", "Compagnies"), "on y passe plus qu'on n'y vit"),
-    "marine": Nature("plateforme marine", 26, 300, 70, 6, ("Autonomistes", "Compagnies", "Gardiens"), "hors des frontières, sur la houle"),
-    "arcologie": Nature("arcologie", 38, 900, 75, 2, ("Gardiens", "Transhumanistes", "Compagnies"), "un million de personnes dans un seul bâtiment"),
-    "abri": Nature("ville souterraine", 30, 400, 45, 2, ("Sécuritaires", "Humanistes", "Fédéralistes"), "à l'abri des étés, et des regards"),
-}
-
-
-def natures_possibles(c):
-    """Les façons d'habiter que la nature de l'astre permet."""
-    if c.id == "terre":
-        return ["marine", "arcologie", "abri"]
-    n = []
-    if c.radiation >= 80:
-        return n  # Io et la surface d'Europe tuent en un jour
-    if "nuages" in c.traits:
-        return ["nuages", "orbitale"]
-    if c.pression > 0.5:
-        n.append("brume")
-    elif "laves" in c.traits and c.g > 0.1:
-        n.append("tunnel")
-    if 0.003 < c.pression < 0.1:
-        n.append("domes")
-    if c.pression < 0.003 and c.glace >= 12 and c.g > 0.1 and c.ua < 2:
-        n.append("cratere")
-    if c.glace >= 60 and c.g > 0.01:
-        n.append("sous_glace")
-    if c.g < 0.05 and c.rayon >= 0.4 and c.ua < 12:
-        n.append("roche_creuse")
-    if c.g < 0.2 and c.rayon >= 5 and c.ua < 12:
-        n.append("anneau")
-    if c.genre in ("planète", "lune") and c.ua < 12:
-        n.append("orbitale")
-    return n
 
 
 # Infrastructure : (nom, coût, mois de chantier, empreinte, valeurs de qui en construit)
@@ -112,7 +57,7 @@ def _position(s, x, mois):
         if c.region in ("Terre", "Lune", "Mars") and c.genre != "astéroïde":
             ua, ans, phase, _ = LIEUX[c.region]
         else:
-            ua, ans, phase = c.ua, c.ua ** 1.5, _phase(c.id if c.region != "Confins" or c.ua > 30 else str(c.ua))  # les lunes d'une même planète voyagent ensemble
+            ua, ans, phase = c.ua, c.ua ** 1.5, _phase(str(c.ua) if c.region == "Confins" and (c.genre in ("géante", "lune") or c.id == "pluton") else c.id)  # les lunes d'une même planète voyagent ensemble
     return ua, 2 * pi * (phase + mois / 12 / ans)
 
 
@@ -124,8 +69,8 @@ def trajet(s, a, b, mois):
 
 
 def escales(s):
-    """Les habitats où l'on peut accoster."""
-    return [{"id": h, **{k: x[k] for k in ("nom", "corps", "region", "nature", "proprio", "population")}} for h, x in s["habitats"].items()]
+    """Les habitats connus où l'on peut accoster."""
+    return [{"id": h, **{k: x[k] for k in ("nom", "corps", "region", "nature", "proprio", "population")}} for h, x in s["habitats"].items() if not x.get("secret")]
 
 
 # --- Qui possède, qui paie ---------------------------------------------------------------
@@ -198,31 +143,128 @@ def _nom_de_ville(s, r, camp, corps):
     return f"{nom} {n}"
 
 
-def fonder(s, m, r, corps, nature, proprio, population=0.0, loge=None, pieces=None):
-    """Ouvre un habitat. population et loge sont en milliers."""
+def menace(m, region):
+    """De 0 à 100 : la pire hostilité qui vise ce lieu. Les Confins n'ont personne pour les défendre."""
+    f = FACTION.get(region)
+    return max(v for k, v in m["hostilite"].items() if f in k.split("|")) if f else 45
+
+
+def objectif_de(s, m, r, a, corps):
+    """Pourquoi bâtir là : ce que l'on est, ce que l'astre contient, et ce que l'on craint."""
+    o, c, v = maison(s, a), generer(s["graine"])[corps], valeurs(s, m, a)
+    x, riche = org(s, o), max(s["astres"][corps]["annonce"].values(), default=0)
+    if x.genre == "reseau":
+        return "cacher"
+    if "solitude" in s["orgs"][o]:  # une communauté sait pourquoi elle est partie
+        return s["orgs"][o]["but"]
+    envies = {k: 8 + 34 * (x.genre in b.genres) + 26 * (x.camp in b.camps) for k, b in OBJECTIFS.items() if k != "cacher"}
+    envies["extraire"] *= riche / 60 if riche >= 25 else 0
+    envies["etudier"] += 30 * ("vivant" in c.traits)
+    envies["commercer"] += 15 * (corps == CENTRES[c.region])
+    envies["garder"] += 0.5 * max(0, menace(m, c.region) - 50)
+    envies["accueillir"] += 25 * max(0, s["plein"].get(c.region, 0) - 0.8) + 0.1 * v["partage"]
+    envies["partir"] += 0.2 * v["essor"]
+    return r.choices(list(envies), [max(0.5, n) for n in envies.values()])[0]
+
+
+def fonder(s, m, r, corps, nature, proprio, population=0.0, loge=None, pieces=None, objectif=None, budget=None, communaute=None):
+    """Ouvre un habitat d'après un plan. population et loge sont en milliers."""
     c, v = generer(s["graine"])[corps], valeurs(s, m, proprio)
     id_ = f"h{s['naissances']}"
     s["naissances"] += 1
-    s["habitats"][id_] = {"nom": _nom_de_ville(s, r, camp_de(s, proprio), corps), "corps": corps, "region": c.region, "nature": nature, "proprio": proprio, "fondateur": nom_de(s, proprio), "ne": m["mois"],
-                          "population": round(population, 2), "loge": round(loge or NATURES[nature].loge, 1), "etat": 85.0, "autonomie": 15.0, "valeurs": {k: round(x * 0.8 + r.gauss(0, 10)) for k, x in v.items()}}
+    s["habitats"][id_] = {"id": id_, "nom": _nom_de_ville(s, r, camp_de(s, proprio), corps), "corps": corps, "region": c.region, "nature": nature, "proprio": proprio, "fondateur": nom_de(s, proprio), "ne": m["mois"],
+                          "population": round(population, 2), "loge": 1.0, "etat": 85.0, "autonomie": 15.0, "valeurs": {k: round(x * 0.8 + r.gauss(0, 10)) for k, x in v.items()}}
     h = s["habitats"][id_]
     faits_ici = activites(s, corps)
     h["auto"] = A.part_des_machines(s, m, proprio)
-    h["pieces"], h["manque"] = pieces or programme(c, nature, h["valeurs"], h["population"], faits_ici, h["auto"]), None
-    h["equipements"] = {k: 70 for k in equipements_voulus(c, nature, h["pieces"], faits_ici) if k in TRAVAIL or r.random() < soin_du_sejour(h["valeurs"]) - 0.35}
-    h["sante"], h["use"] = 80.0, None  # la santé de ceux qui restent, et ce qui la mine le plus
+    x = org(s, maison(s, proprio))
+    plan = concevoir(r, c, objectif or objectif_de(s, m, r, proprio, corps), budget or cout(c, nature), x.camp, x.genre, h["valeurs"], nature, menace(m, c.region), h["auto"],
+                     not A.refuse_les_machines(s, proprio), faits_ici, h["population"], loge, pacifique(s, proprio))
+    h |= plan | {"pieces": pieces or plan["pieces"], "manque": None, "origine": {"camp": x.camp, "genre": x.genre, "lieu": x.lieu, "par": x.nom, "statut": "officiel"}}
+    if h["objectif"] == "cacher":
+        h["secret"], h["origine"]["statut"] = True, "clandestin"
+        if x.genre != "reseau":
+            h["branche"] = {"but": r.choice(list(BRANCHES)), "contrat": mandant(s, maison(s, proprio), r.random() < 0.35)}
+    if communaute:
+        h["communaute"] = communaute
+    h["sante"], h["use"] = 80.0, sejour(h["equipements"], equipements_voulus(c, nature, h["pieces"], faits_ici), c, nature)[1]  # la santé de ceux qui restent, et ce qui la mine le plus
     return id_
+
+
+def pacifique(s, a):
+    return "non_violence" in s["orgs"][maison(s, a)].get("principes", ())
+
+
+# --- Loin des autres, ou loin des regards --------------------------------------------------
+SOLITUDE = {"reseau": 75, "culte": 45, "laboratoire": 30, "ong": 10, "etat": 12, "corporation": 12, "cite": 25}
+ENTREPRISES = ("corporation", "banque", "laboratoire")
+BRANCHES = {  # ce que cache une branche que l'on n'avoue pas
+    "armes": "un arsenal hors registre", "recherche": "un laboratoire dont les essais sont interdits ailleurs", "prison": "une prison sans registre", "reserves": "un entrepôt de stocks jamais déclarés", "ecoute": "un poste d'écoute",
+}
+
+
+def solitude(s, a):
+    """De 0 à 100 : le besoin d'être loin des autres, ou hors de leur vue."""
+    e, x = s["orgs"][maison(s, a)], org(s, maison(s, a))
+    return e["solitude"] if "solitude" in e else A.borne(SOLITUDE.get(x.genre, 5) + 0.12 * e["culture"]["liberte"], 0, 100)
+
+
+def portee(ecart, seul):
+    """Chance relative de s'installer à cette distance (en unités astronomiques) : elle s'effondre, sauf pour qui cherche la solitude."""
+    return exp(-ecart / (3 + 0.4 * seul)) * (1 + seul / 100 * min(3, ecart / 5))
+
+
+def tirer_des_astres(s, r, a, combien, seul=None):
+    """Quelques astres auxquels on pense, les proches plus souvent que les lointains."""
+    corps, d = generer(s["graine"]), LIEUX[org(s, maison(s, a)).lieu][0]
+    seul = solitude(s, a) if seul is None else seul
+    return sorted(corps, key=dict(zip(corps, [-(r.random() ** k) for k in _exposants(s["graine"], d, seul)])).get)[:combien]
+
+
+@lru_cache(maxsize=2048)
+def _exposants(graine, d, seul):
+    """Pour un tirage pondéré sans remise : un par astre. Mémorisés, car on y pense des milliers de fois par partie."""
+    return [1 / portee(abs(c.ua - d), seul) for c in generer(graine).values()]
+
+
+def a_decouvert(s, o):
+    """Cet organisme possède-t-il quelque chose que tout le monde peut voir ?"""
+    return any(maison(s, x["proprio"]) == o for x in (*s["infras"].values(), *(h for h in s["habitats"].values() if not h.get("secret"))))
+
+
+def mandant(s, o, cherche=True):
+    """L'État qui couvrirait une branche secrète de cette entreprise, ou None."""
+    if not cherche or org(s, o).genre not in ENTREPRISES:
+        return None
+    etats = [e for e in s["orgs"] if e != o and (org(s, e).genre == "etat" or e in s["pouvoir"].values()) and s["ententes"][A.cle(o, e)] > 15]
+    return max(etats, key=lambda e: (s["ententes"][A.cle(o, e)], e), default=None)
+
+
+def peut_cacher(s, o):
+    """Une société secrète, un État, ou une entreprise qui a pignon sur rue. Sans façade, il lui faut un contrat d'État."""
+    g = org(s, o).genre
+    return g in ("reseau", "etat", "onu") or g in ENTREPRISES and (a_decouvert(s, o) or mandant(s, o) is not None)
+
+
+def _envie_de_cacher(s, m, a):
+    o = maison(s, a)
+    return 0.2 * (100 - valeurs(s, m, a)["verite"]) / 200 if org(s, o).genre != "reseau" and peut_cacher(s, o) else 0
+
+
+def _choisir_une_cache(s, r, a, moyens):
+    """Un petit corps désert, ou l'ombre d'un plus grand. La branche tient plus à la discrétion que la maison."""
+    corps = generer(s["graine"])
+    for c in (corps[i] for i in tirer_des_astres(s, r, a, 40, min(100, solitude(s, a) + 35))):
+        natures = [n for n in ("roche_creuse", "orbitale") if n in natures_possibles(c)]
+        if c.id != "terre" and natures and not occupes(s, c.id) and s["astres"][c.id]["statut"] != "réserve" and cout(c, natures[0]) <= moyens:
+            return c, natures[0]
+    return None
 
 
 def activites(s, corps):
     """Ce que l'on fait sur un astre, d'après ce qui y est bâti."""
     ici = {i["ressource"] if i["type"] == "mine" else "recherche" for i in s["infras"].values() if i["corps"] == corps and i["type"] in ("mine", "laboratoire")}
     return sorted(ici | ({"recherche"} if "vivant" in generer(s["graine"])[corps].traits else set()))
-
-
-def soin_du_sejour(v):
-    """De 0 à 1 : combien ceux qui décident tiennent à ce que l'on vive bien ici, et longtemps."""
-    return max(0.35, min(0.97, 0.68 + (v["vie"] + v["temps"]) / 420))
 
 
 def regles(h):
@@ -245,11 +287,11 @@ def occupes(s, corps):
     return sum(h["corps"] == corps for h in s["habitats"].values()) + sum(x["corps"] == corps and x["quoi"] == "habitat" for x in s["chantiers"]) + sum(x["corps"] == corps for x in s["sites"].values())
 
 
-def note_habitat(s, v, camp, c, nature, mois):
+def note_habitat(s, v, camp, c, nature, mois, seul=0):
     """L'envie de vivre là : ce qu'on y trouve, ce qu'on y risque, ce que l'on est."""
     n, a = NATURES[nature], s["astres"][c.id]
     riche = max((x for x in a["annonce"].values()), default=0)
-    note = 0.35 * riche + 0.4 * n.confort + 22 * (camp in n.camps) - 0.35 * c.radiation * (1 + v["vie"] / 150) - 5 * c.ua ** 0.6 - (6 if c.id == "terre" else 4) * occupes(s, c.id)
+    note = 0.35 * riche + 0.4 * n.confort + 22 * (camp in n.camps) - 0.35 * c.radiation * (1 + v["vie"] / 150) - 5 * (1 - 0.8 * seul / 100) * c.ua ** 0.6 - (6 if c.id == "terre" else 4) * occupes(s, c.id)
     note += 0.25 * v["essor"] * min(1, c.ua / 3)                              # le lointain attire ou décourage
     note -= n.empreinte * v["ecologie"] / 12 * (3 if "vivant" in c.traits and c.id != "terre" else 1)
     note += (10 if c.g > 0.3 else -8 if c.g < 0.03 and nature != "anneau" else 0) * (1 - v["corps"] / 100)  # la pesanteur compte pour un corps non modifié
@@ -260,7 +302,7 @@ def idees(s, m, r, a):
     """Les projets auxquels l'acteur pense : [(note, coût, projet)]. Il ne connaît que les gisements annoncés."""
     v, mois, corps = valeurs(s, m, a), m["mois"], generer(s["graine"])
     x = org(s, maison(s, a))
-    projets, chez = [], x.lieu
+    projets, chez, seul = [], x.lieu, solitude(s, a)
     en_cours = [(p["type"], p["ressource"]) for p in s["chantiers"] if p["quoi"] in ("infra", "installer")]
     habites = {}
     for h in s["habitats"].values():
@@ -270,7 +312,7 @@ def idees(s, m, r, a):
         nom, cout, _, empreinte, gouts = INFRAS[type_]
         envie = 0.75 * manque - max(0, 38 - manque) + sum(p * v[k] for k, p in gouts.items()) + 12 * (x.genre == "corporation" or a in s["ames"]) - 16 * en_cours.count((type_, ressource))
         if type_ == "mine":
-            sites = [c for c in r.sample(list(corps), 14) if s["astres"][c]["annonce"].get(ressource, 0) >= 35 and s["astres"][c]["statut"] != "réserve"]
+            sites = [c for c in tirer_des_astres(s, r, a, 14) if s["astres"][c]["annonce"].get(ressource, 0) >= 35 and s["astres"][c]["statut"] != "réserve"]
             for c in sites:
                 k = corps[c]
                 note = envie + 0.45 * s["astres"][c]["annonce"][ressource] - 6 * k.ua ** 0.6 + 10 * (k.region == chez) - (0.5 * max(0, v["ecologie"]) if "vivant" in k.traits else 0) - 5 * _exploite(s, c)
@@ -287,7 +329,7 @@ def idees(s, m, r, a):
         projets.append((28 + 1.1 * sum(p * v[k] for k, p in gouts.items()) + 20 * (type_ == "laboratoire" and x.genre == "laboratoire") + 14 * (type_ == "hopital" and x.genre in ("ong", "onu")) - 13 * deja, cout,
                         {"quoi": "infra", "type": type_, "ressource": None, "corps": CENTRES[chez]}))
     if v["ecologie"] > 30:
-        for c in r.sample(list(corps), 10):
+        for c in tirer_des_astres(s, r, a, 10):
             if s["astres"][c]["statut"] == "libre" and c != "terre" and not occupes(s, c) and ("vivant" in corps[c].traits or corps[c].rayon > 100):
                 projets.append((0.6 * v["ecologie"] + 30 * ("vivant" in corps[c].traits), INFRAS["reserve"][1], {"quoi": "infra", "type": "reserve", "ressource": None, "corps": c}))
     for l in LIEUX:  # loger ceux qui sont là, avant d'aller plus loin
@@ -298,12 +340,12 @@ def idees(s, m, r, a):
             projets.append((90 * plein + 0.2 * v["vie"], round(NATURES[s["habitats"][h]["nature"]].cout * 0.5), {"quoi": "agrandir", "habitat": h, "corps": s["habitats"][h]["corps"]}))
     # Un nouveau site : il faut de la place, une raison, et une façon d'y vivre.
     if x.genre not in ("media", "banque", "syndicat") or a in s["ames"]:
-        for c in dict.fromkeys((CENTRES[chez], *r.sample(list(corps), 8))):  # sans ensemble : son ordre changerait d'un lancement à l'autre
+        for c in dict.fromkeys((CENTRES[chez], *tirer_des_astres(s, r, a, 8))):  # sans ensemble : son ordre changerait d'un lancement à l'autre
             k = corps[c]
             if occupes(s, c) >= _place(k, s) or s["astres"][c]["statut"] == "réserve":
                 continue
             for nature in natures_possibles(k):
-                note = note_habitat(s, v, x.camp, k, nature, mois) - 18 - 3.5 * (c not in habites.get(k.region, ())) * len(habites.get(k.region, ())) + 30 * (s["plein"].get(k.region, 0) - 0.7)
+                note = note_habitat(s, v, x.camp, k, nature, mois, seul) - 18 - 3.5 * (c not in habites.get(k.region, ())) * len(habites.get(k.region, ())) + 30 * (s["plein"].get(k.region, 0) - 0.7)
                 note += 12 * (max(abs(y) for y in v.values()) > 75)  # les convictions fortes cherchent un lieu à elles
                 projets.append((note, NATURES[nature].cout + round(3 * k.ua ** 0.6), {"quoi": "habitat", "nature": nature, "corps": c}))
     return projets
@@ -324,11 +366,21 @@ def projeter(s, m, r, a, elan=0):
         return None
     v = valeurs(s, m, a)
     duree = INFRAS[p["type"]][2] if p["quoi"] in ("infra", "installer") else 14 if p["quoi"] == "agrandir" else 12
+    if p["quoi"] == "habitat":  # ce que l'on a de trop va aussi dans les murs, le confort et les canons
+        p["objectif"] = objectif_de(s, m, r, a, p["corps"])
+        if r.random() < _envie_de_cacher(s, m, a) and (ou := _choisir_une_cache(s, r, a, bourse(s, a))):
+            p |= {"objectif": "cacher", "corps": ou[0].id, "nature": ou[1]}
+            cout = _prix(*ou)
+        cout += 0.45 * (bourse(s, a) - cout)
     soin = 1 + v["temps"] / 300  # bâtir pour longtemps est plus lent
     bourse(s, a, -cout)
-    p |= {"proprio": a, "debut": m["mois"], "fin": m["mois"] + round(duree * soin / (1 + 0.1 * min(4, s["effets"].get("Lune", {}).get("chantier_naval", 0)))), "solide": round(60 + 0.3 * v["temps"] + 0.1 * v["vie"])}
+    p |= {"proprio": a, "budget": cout, "debut": m["mois"], "fin": m["mois"] + round(duree * soin / (1 + 0.1 * min(4, s["effets"].get("Lune", {}).get("chantier_naval", 0)))), "solide": round(60 + 0.3 * v["temps"] + 0.1 * v["vie"])}
     s["chantiers"].append(p)
     return p
+
+
+def _prix(c, nature):  # projeter() nomme déjà « cout » ce qu'il dépense
+    return cout(c, nature)
 
 
 def _exploite(s, corps):
@@ -358,7 +410,7 @@ def achever(s, m, r):
                 _user(s, m, c.id, a, NATURES[h["nature"]].empreinte / 3)
         elif p["quoi"] == "habitat":
             _user(s, m, c.id, a, NATURES[p["nature"]].empreinte)
-            poser_un_germe(s, m, r, c, p["nature"], a)
+            poser_un_germe(s, m, r, c, p["nature"], a, p.get("objectif"), p.get("budget"))
         else:
             i = poser(s, p["type"], c.id, a, m["mois"], p["ressource"])
             s["infras"][i]["solide"] = p["solide"]
@@ -385,14 +437,18 @@ DOCTRINES = {
 }
 
 
-def poser_un_germe(s, m, r, c, nature, a):
+def poser_un_germe(s, m, r, c, nature, a, objectif=None, budget=None):
     """Des machines se posent d'abord et bâtissent sans air ni lumière. Ceux qui n'en veulent pas envoient des pionniers."""
     v, humains = valeurs(s, m, a), A.refuse_les_machines(s, a)
     doctrine = "mains" if humains else "prudente" if v["vie"] + v["temps"] > 45 else "double" if bourse(s, a) > 60 else "locale" if v["partage"] > 0 else "large"
+    objectif = objectif or objectif_de(s, m, r, a, c.id)
     id_ = f"g{s['naissances']}"
     s["naissances"] += 1
     s["sites"][id_] = {"corps": c.id, "region": c.region, "nature": nature, "proprio": a, "doctrine": doctrine, "phase": "bâtir", "ne": m["mois"], "fin": None, "bati": {}, "rate": {},
-                       "besoin": programme(c, nature, v, 1.0, activites(s, c.id), A.part_des_machines(s, m, a))}
+                       "objectif": objectif, "budget": budget, "besoin": programme(c, nature, v, 1.0, activites(s, c.id), A.part_des_machines(s, m, a), objectif)}
+    if objectif == "cacher":
+        s["sites"][id_]["secret"] = True
+        return id_
     qui = "des pionniers" if humains else "un germe"
     fait(s, m, "germe", c.region, f"{qui} {de_qui(s, a)} {'se posent' if humains else 'se pose'} {lieu(c, nature)} : " + ("ils bâtiront à la main" if humains else "ses machines bâtiront avant l'arrivée des humains"))
     return id_
@@ -420,9 +476,9 @@ def germer(s, m, r):
                 g["phase"], g["fin"] = "équipe", m["mois"] + (4 if v["temps"] < -15 else 10)
             elif g["doctrine"] == "large" and r.random() < 0.003:
                 del s["sites"][id_]
-                fait(s, m, "silence", c.region, f"le germe {de_qui(s, a)} {lieu(c, g['nature'])} ne répond plus ; ses derniers rapports disaient que tout allait bien")
+                g.get("secret") or fait(s, m, "silence", c.region, f"le germe {de_qui(s, a)} {lieu(c, g['nature'])} ne répond plus ; ses derniers rapports disaient que tout allait bien")
             elif g["doctrine"] == "mains" and r.random() < 0.006 * (1.3 - v["vie"] / 200):
-                n = fait(s, m, "catastrophe", c.region, f"{r.randint(3, 38)} pionniers {de_qui(s, a)} meurent {lieu(c, g['nature'])} en bâtissant ce que d'autres confient à des machines")
+                g.get("secret") or fait(s, m, "catastrophe", c.region, f"{r.randint(3, 38)} pionniers {de_qui(s, a)} meurent {lieu(c, g['nature'])} en bâtissant ce que d'autres confient à des machines")
                 if a in s["ames"]:
                     A.vivre(s["ames"][a], m["mois"], f"a perdu des pionniers {lieu(c)}", vie=10)
         elif m["mois"] >= g["fin"]:
@@ -439,16 +495,23 @@ def _livrer(s, m, r, id_, g, c, v):
     a, repare = g["proprio"], 0.3 + 0.5 * soin_du_sejour(v)
     manque = {p: k for p, n in g["rate"].items() if (k := sum(r.random() > repare for _ in range(n)))}
     del s["sites"][id_]
-    h = fonder(s, m, r, c.id, g["nature"], a, population=0.2, pieces={p: n - manque.get(p, 0) for p, n in g["besoin"].items()})
+    h = fonder(s, m, r, c.id, g["nature"], a, population=0.2, pieces={p: n - manque.get(p, 0) for p, n in g["besoin"].items()}, objectif=g["objectif"], budget=g["budget"])
     y = s["habitats"][h]
     avoue = r.random() * 100 < s["orgs"][maison(s, a)]["franchise"]
     y["livraison"] = {"promis": sum(g["besoin"].values()), "rate": sum(g["rate"].values()), "manque": manque, "avoue": avoue}
-    n = fait(s, m, "fondation", c.region, f"{nom_de(s, a)} {A.verbe(s, a, 'fonde', 'fondent') if a in s['orgs'] else 'fonde'} {y['nom']} {lieu(c, y['nature'])}, {NATURES[y['nature']].nom}")
+    if y["parts"]["travail"] >= 13 and r.random() < 0.6:  # de quoi ouvrir le travail pour lequel on est venu
+        riche = max(s["astres"][c.id]["annonce"], key=s["astres"][c.id]["annonce"].get, default=None)
+        type_ = {"extraire": "mine", "etudier": "laboratoire", "commercer": "port", "produire": "usine"}.get(y["objectif"])
+        if type_ and (type_ != "mine" or riche):
+            poser(s, type_, c.id, a, m["mois"], {"mine": riche, "usine": "pièces"}.get(type_))
+    if y.get("secret"):
+        return
+    n = fait(s, m, "fondation", c.region, f"{nom_de(s, a)} {A.verbe(s, a, 'fonde', 'fondent') if a in s['orgs'] else 'fonde'} {y['nom']} {lieu(c, y['nature'])}, {NATURES[y['nature']].nom} : {OBJECTIFS[y['objectif']].nom}, pour {OBJECTIFS[y['objectif']].idee}", habitat=h)
     if a in s["ames"]:
         A.combler(s["ames"][a], "reconnaissance", 40)
         A.vivre(s["ames"][a], m["mois"], f"a fondé {y['nom']}", essor=6, temps=4)
     if avoue and sum(manque.values()) > 0.1 * y["livraison"]["promis"]:
-        fait(s, m, "ecart", c.region, f"{nom_de(s, a)} {A.verbe(s, a, 'reconnaît', 'reconnaissent') if a in s['orgs'] else 'reconnaît'} que les machines ont manqué {_n_pieces(manque)} sur {y['livraison']['promis']} {a_ville(y['nom'])}", [n["id"]])
+        fait(s, m, "ecart", c.region, f"{nom_de(s, a)} {A.verbe(s, a, 'reconnaît', 'reconnaissent') if a in s['orgs'] else 'reconnaît'} que les machines ont manqué {_n_pieces(manque)} sur {y['livraison']['promis']} {a_ville(y['nom'])}", [n["id"]], qui=maison(s, a), habitat=h)
 
 
 def _mirage(s, m, r, c, p, a, auteur):
@@ -487,7 +550,7 @@ def prospecter(s, m, r, o):
     astre["auteur"] = o
     k, dit = max(astre["annonce"].items(), key=lambda x: x[1])
     if dit >= 70:
-        fait(s, m, "gisement", c.region, f"{org(s, o).nom} {A.verbe(s, o, 'annonce', 'annoncent')} un gisement exceptionnel {lieu(c)} : {k}")
+        fait(s, m, "gisement", c.region, f"{org(s, o).nom} {A.verbe(s, o, 'annonce', 'annoncent')} un gisement exceptionnel {lieu(c)} : {k}", qui=o, ressource=k, corps=c.id)
 
 
 # --- Un mois de vie ----------------------------------------------------------------------
@@ -549,7 +612,7 @@ def _accident(s, m, r, id_, i, c):
     s["orgs"][o]["opinion"] = max(0, s["orgs"][o]["opinion"] - min(25, morts / 6))
     if morts < 40:
         return
-    n = fait(s, m, "catastrophe", c.region, f"{min(morts, 4000)} morts {lieu(c)} : {nommer(i)}, propriété {de_qui(s, a)}")
+    n = fait(s, m, "catastrophe", c.region, f"{min(morts, 4000)} morts {lieu(c)} : {nommer(i)}, propriété {de_qui(s, a)}", qui=o, morts=min(morts, 4000))
     f = FACTION.get(c.region)
     if f:
         H.modifier(m, f"{f}.soutien", -4, n["id"])
@@ -594,7 +657,7 @@ def habiter(s, m, r):
         s["population"][l] += (neufs + venus) / 1000
         s["population"]["Terre"] -= venus / 1000
         pop = s["population"][l] * 1000
-        poids = {h: y["loge"] * (0.4 + 0.6 * y["etat"] / 100) * (0.5 + NATURES[y["nature"]].confort / 100) for h, y in siens}
+        poids = {h: y["loge"] * (0.4 + 0.6 * y["etat"] / 100) * (0.7 + y.get("peuple", {}).get("espoir", 50) / 170) * (0.5 + NATURES[y["nature"]].confort / 100) for h, y in siens}
         total = sum(poids.values())
         for h, y in siens:
             jeune = m["mois"] - y["ne"] < 60 and m["mois"] > 120
@@ -614,7 +677,7 @@ def habiter(s, m, r):
 def _entretenir(s, m, r, h, y, vivable):
     """On ajoute les pièces qui manquent, une par une. Une pièce vitale en retard use tout le reste."""
     corps, ici = generer(s["graine"])[y["corps"]], activites(s, y["corps"])
-    besoin, riche = programme(corps, y["nature"], y["valeurs"], y["population"], ici, y["auto"]), bourse(s, y["proprio"]) > 6
+    besoin, riche = programme(corps, y["nature"], y["valeurs"], y["population"], ici, y["auto"], y["objectif"]), bourse(s, y["proprio"]) > 6
     for p, n in besoin.items():
         a = y["pieces"].get(p, 0)
         if a < n and p in y.get("livraison", {}).get("manque", ()) and m["mois"] - y["ne"] < 60 and r.random() > 0.05:
@@ -632,7 +695,7 @@ def _entretenir(s, m, r, h, y, vivable):
 
 def _equiper(s, m, r, y, corps, ici, riche):
     """Le matériel s'use et se remplace. Pour le travail, l'argent suffit ; pour le long séjour, il faut encore y tenir."""
-    voulus, tient = equipements_voulus(corps, y["nature"], y["pieces"], ici), soin_du_sejour(valeurs(s, m, y["proprio"]))
+    voulus, tient = equipements_voulus(corps, y["nature"], y["pieces"], ici), min(0.97, soin_du_sejour(valeurs(s, m, y["proprio"])) + y["soin"])
     e = y["equipements"]
     for k in list(e):
         e[k] = min(100, e[k] + (1 if riche and r.random() < (0.75 if k in TRAVAIL else tient) else -2))
@@ -645,9 +708,9 @@ def _equiper(s, m, r, y, corps, ici, riche):
             e[k] = 90
     vers, y["use"] = sejour(e, voulus, corps, y["nature"])
     y["sante"] = round(y["sante"] + 0.02 * (vers - y["sante"]), 2)
-    if y["sante"] < 38 and y["population"] > 1 and m["mois"] - y.get("plainte", -999) > 180:
+    if y["sante"] < 38 and not y.get("secret") and y["population"] > 1 and m["mois"] - y.get("plainte", -999) > 180:
         y["plainte"] = m["mois"]
-        n = fait(s, m, "usure", y["region"], f"{a_ville(y['nom'])}, {lieu(corps, y['nature'])}, {USURES[y['use']][1]}, faute d'équipement pour une vie entière")
+        n = fait(s, m, "usure", y["region"], f"{a_ville(y['nom'])}, {lieu(corps, y['nature'])}, {USURES[y['use']][1]}, faute d'équipement pour une vie entière", qui=maison(s, y["proprio"]), habitat=y["id"])
         y["autonomie"] = min(100, y["autonomie"] + 10)
         o = maison(s, y["proprio"])
         s["orgs"][o]["opinion"] = max(0, s["orgs"][o]["opinion"] - 6)
@@ -664,17 +727,17 @@ def _avarie(s, m, r, y, corps):
     y["pieces"][p] = max(0, y["pieces"][p] - perdues)
     y["etat"] = max(0, y["etat"] - 8)
     vente = y.get("livraison")
-    if vente and vente["manque"] and not vente["avoue"]:
+    if vente and vente["manque"] and not vente["avoue"] and not y.get("secret"):
         vente["avoue"], o = True, maison(s, y["proprio"])
-        fait(s, m, "ecart", y["region"], f"{a_ville(y['nom'])}, une avarie révèle {_n_pieces(vente['manque'])} qu'on disait conforme et qui n'a jamais été finie" if sum(vente["manque"].values()) == 1 else f"{a_ville(y['nom'])}, une avarie révèle {_n_pieces(vente['manque'])} déclarées conformes et jamais finies")
+        fait(s, m, "ecart", y["region"], f"{a_ville(y['nom'])}, une avarie révèle {_n_pieces(vente['manque'])} qu'on disait conforme et qui n'a jamais été finie" if sum(vente["manque"].values()) == 1 else f"{a_ville(y['nom'])}, une avarie révèle {_n_pieces(vente['manque'])} déclarées conformes et jamais finies", qui=o, habitat=y["id"])
         s["orgs"][o]["franchise"], s["orgs"][o]["opinion"] = max(5, s["orgs"][o]["franchise"] - 10), max(0, s["orgs"][o]["opinion"] - 10)
         y["autonomie"] = min(100, y["autonomie"] + 8)
-    if not PIECES[p].vitale or y["population"] < 1:
+    if not PIECES[p].vitale or y["population"] < 1 or y.get("secret"):
         return
     morts = round(r.paretovariate(1.2) * 4 * (1.4 - y["valeurs"]["vie"] / 100))
     if morts < 40:
         return
-    n = fait(s, m, "catastrophe", y["region"], f"{r.choice(PIECES[p].risques)} {a_ville(y['nom'])}, {lieu(corps, y['nature'])} : {min(morts, round(y['population'] * 100)):_} morts".replace("_", " "))
+    n = fait(s, m, "catastrophe", y["region"], f"{r.choice(PIECES[p].risques)} {a_ville(y['nom'])}, {lieu(corps, y['nature'])} : {min(morts, round(y['population'] * 100)):_} morts".replace("_", " "), qui=maison(s, y["proprio"]), morts=min(morts, round(y["population"] * 100)), habitat=y["id"])
     y["autonomie"] = min(100, y["autonomie"] + 6)
     o = maison(s, y["proprio"])
     s["orgs"][o]["opinion"] = max(0, s["orgs"][o]["opinion"] - 8)
@@ -690,7 +753,7 @@ def _abandonner(s, m, h):
     ailleurs = [x for x in s["habitats"].values() if x["region"] == y["region"]]
     if ailleurs:
         max(ailleurs, key=lambda x: x["loge"])["population"] += y["population"]
-    fait(s, m, "abandon", y["region"], f"{y['nom']} est abandonnée ; {max(1, round(y['population'] * 1000)):_} personnes cherchent où aller".replace("_", " "))
+    y.get("secret") or fait(s, m, "abandon", y["region"], f"{y['nom']} est abandonnée ; {max(1, round(y['population'] * 1000)):_} personnes cherchent où aller".replace("_", " "))
 
 
 def _s_eloigner(s, m, r, h, y):
@@ -704,12 +767,125 @@ def _s_eloigner(s, m, r, h, y):
         y["valeurs"][k] = round(A.borne(y["valeurs"][k] + r.choice((3, 3, -3)) + (3 if k == "corps" and y["nature"] == "roche_creuse" else 0)))
 
 
+# --- Se défendre ---------------------------------------------------------------------------
+def defense(s, id_):
+    """Ce qu'un assaillant trouverait. force va de 0 à 1000 ; les défenses qui tirent et celles qui protègent sont mêlées."""
+    y = s["habitats"][id_]
+    d, etat = y["defenses"], round(y["garde"])
+    ia = min(1000, 250 * (d.get("garde_ia", 0) > 0) + 150 * d.get("garde_ia", 0) + 4 * y["auto"]) if d.get("garde_ia") or y["automates"] or y["drones"] else 0
+    return {"nom": y["nom"], "nature": y["nature"], "objectif": y["objectif"], "origine": y["origine"], "proprio": y["proprio"], "force": force(d, y["drones"], y["automates"], y["garnison"], etat),
+            "defenses": [{"genre": k, "nom": DEFENSES[k].nom, "nombre": n, "etat": etat} for k, n in d.items()], "drones": y["drones"], "automates": y["automates"], "garnison": y["garnison"],
+            "ia": ia, "protection": min(1000, 220 * d.get("durcissement", 0) + 120 * d.get("brouilleur", 0)), "civils": round(y["population"] * 1000)}
+
+
+def endommager(s, m, id_, defenses=None, etat=0, morts=0, drones=0, automates=0, garnison=0, par=None):
+    """Le résultat d'un assaut, dans le monde. Sans effet si l'habitat n'existe plus."""
+    y = s["habitats"].get(id_)
+    if not y:
+        return
+    for k, n in (defenses or {}).items():
+        reste = y["defenses"].get(k, 0) - n
+        y["defenses"] = {a: b for a, b in (y["defenses"] | {k: reste}).items() if b > 0}
+    for k, n in (("drones", drones), ("automates", automates), ("garnison", garnison)):
+        y[k] = max(0, y[k] - n)
+    y["etat"], y["garde"] = max(0, y["etat"] - etat), max(10, y["garde"] - etat)
+    y["population"] = max(0.01, round(y["population"] - morts / 1000, 3))
+    y["attaque"] = m["mois"]
+    if par in s["orgs"] and maison(s, y["proprio"]) in s["orgs"] and par != maison(s, y["proprio"]):
+        k = A.cle(par, maison(s, y["proprio"]))
+        s["ententes"][k] = max(-100, s["ententes"][k] - 25)
+
+
+def veiller(s, m, r):
+    """On entretient ses défenses, on en rachète quand on a peur, et les caches finissent par se voir."""
+    corps = generer(s["graine"])
+    for id_, y in list(s["habitats"].items()):
+        a, peur = y["proprio"], menace(m, y["region"]) + 40 * (m["mois"] - y.get("attaque", -999) < 24)
+        if y["defenses"] or y["garnison"]:
+            y["garde"] = round(max(10, min(100, y["garde"] + (1.5 if bourse(s, a) > 6 else -0.8))), 1)
+        if y["region"] != "Terre" and peur > 65 and bourse(s, a) > 25 and defense(s, id_)["force"] < 300 + 900 * OBJECTIFS[y["objectif"]].parts[3] + 3 * (peur - 65) and r.random() < 0.012 * OBJECTIFS[y["objectif"]].parts[3] * 10:
+            x, points = org(s, maison(s, a)), 5
+            bourse(s, a, -points)
+            y["defenses"], drones, automates, gardes = armer(r, points, x.camp, x.genre, y["nature"], not A.refuse_les_machines(s, a), y["defenses"], pacifique(s, a))
+            y["drones"], y["automates"], y["garnison"] = y["drones"] + drones, y["automates"] + automates, y["garnison"] + gardes
+        if y.get("branche") and y.get("secret") and org(s, maison(s, a)).genre in ENTREPRISES and y["branche"]["contrat"] not in s["orgs"] and not a_decouvert(s, maison(s, a)):
+            y["branche"]["contrat"] = mandant(s, maison(s, a))
+            if y["branche"]["contrat"] is None:  # une entreprise sans façade ni protecteur : ses livres s'ouvrent
+                reveler_la_cache(s, m, id_)
+                continue
+        if y.get("secret") and r.random() < 0.0025 + 0.015 * (m["mois"] - y.get("sortie", -999) < 6):
+            reveler_la_cache(s, m, id_)
+    if r.random() < 0.05:
+        _razzia(s, m, r, corps)
+
+
+def reveler_la_cache(s, m, id_, par=None):
+    y, c = s["habitats"][id_], generer(s["graine"])[s["habitats"][id_]["corps"]]
+    y.pop("secret")
+    qui = par if par in s["orgs"] else s["pouvoir"].get(FACTION.get(y["region"])) or max(au(s, y["region"]), key=lambda o: s["orgs"][o]["influence"])
+    if y.get("branche"):
+        return _scandale(s, m, id_, y, c, qui)
+    return fait(s, m, "cache", y["region"], f"{org(s, qui).nom} {A.verbe(s, qui, 'repère', 'repèrent')} {y['nom']}, une cache {de_qui(s, y['proprio'])}, {lieu(c, y['nature'])}", qui=maison(s, y["proprio"]), habitat=id_)
+
+
+def _scandale(s, m, id_, y, c, qui):
+    """Une branche que l'on n'avouait pas. Celui qui l'a commandée paie aussi."""
+    o, b = maison(s, y["proprio"]), y["branche"]
+    etat = b["contrat"] if b["contrat"] in s["orgs"] else None
+    if qui in (o, etat):  # on ne se dénonce pas soi-même
+        qui = max((x for x in s["orgs"] if x not in (o, etat) and org(s, x).genre in ("media", "ong", "onu")), key=lambda x: (s["orgs"][x]["influence"], x), default=qui)
+    for x in (o, etat):
+        if x:
+            e = s["orgs"][x]
+            e["franchise"], e["opinion"] = max(5, e["franchise"] - 12), max(0, e["opinion"] - 14)
+            if x != qui:
+                s["ententes"][A.cle(x, qui)] = max(-100, s["ententes"][A.cle(x, qui)] - 25)
+    commande = f", sur commande {de(org(s, etat))}" if etat else ""
+    return fait(s, m, "scandale", y["region"], f"{org(s, qui).nom} {A.verbe(s, qui, 'révèle', 'révèlent')} {lieu(c, y['nature'])} {BRANCHES[b['but']]}, que {org(s, o).nom} {A.verbe(s, o, 'cachait', 'cachaient')}{commande}", qui=o, habitat=id_, contre=qui)
+
+
+def _dissuade(s, o):
+    """On évite de piller qui possède de quoi raser une ville, quand on le sait."""
+    return any(o in g and not g[o]["secret"] for g in s.get("armes", {}).get("detenteurs", {}).values())
+
+
+def _razzia(s, m, r, corps):
+    """Un réseau clandestin attaque ce qui vaut la peine et se défend mal."""
+    pillards = [o for o in s["orgs"] if org(s, o).genre == "reseau"]
+    if not pillards:
+        return
+    o = r.choice(pillards)
+    bases = [y for y in s["habitats"].values() if y["objectif"] == "cacher" and maison(s, y["proprio"]) == o]
+    proies = [(k, y) for k, y in s["habitats"].items() if y["region"] != "Terre" and not y.get("secret") and maison(s, y["proprio"]) != o and (not bases or r.random() < 0.3 or y["region"] in [b["region"] for b in bases])]
+    if not proies:
+        return
+    k, y = max(r.sample(proies, min(5, len(proies))), key=lambda x: OBJECTIFS[x[1]["objectif"]].parts[1] * 600 - defense(s, x[0])["force"] - 500 * _dissuade(s, maison(s, x[1]["proprio"])))
+    attaque = 120 + 3 * s["orgs"][o]["influence"] + sum(force(b["defenses"], b["drones"], b["automates"], b["garnison"], b["garde"]) for b in bases) / 3
+    pris = r.random() < attaque / (attaque + defense(s, k)["force"])
+    for b in bases:
+        b["sortie"] = m["mois"]
+    ou = f"{y['nom']}, {lieu(corps[y['corps']], y['nature'])}"
+    if pris:
+        stock = s["stocks"].get(y["region"], {})
+        if stock:
+            quoi = max(stock, key=stock.get)
+            stock[quoi] = max(0, stock[quoi] - 12)
+        bourse(s, o, 12)
+        bourse(s, y["proprio"], -10)
+        fait(s, m, "raid", y["region"], f"{org(s, o).nom} {A.verbe(s, o, 'pille', 'pillent')} {ou}", qui=o, habitat=k, reussi=True)
+        endommager(s, m, k, {g: 1 for g in list(y["defenses"])[:2]}, 14, r.randint(0, 60), y["drones"] // 2, par=o)
+    else:
+        s["orgs"][o]["influence"] = max(3, s["orgs"][o]["influence"] - 5)
+        fait(s, m, "raid", y["region"], f"{y['nom']}, {lieu(corps[y['corps']], y['nature'])}, repousse une attaque {de(org(s, o))}", qui=o, habitat=k, reussi=False)
+        endommager(s, m, k, {}, 4, 0, y["drones"] // 4, par=o)
+
+
 def decouvrir_le_systeme(s, r):
     """Ce que l'on croit savoir des astres en 2155 : les grands sont connus, un petit sur quatre a été sondé."""
     s["astres"] = {}
     for id_, c in generer(s["graine"]).items():
         grand = c.rayon > 100
-        sonde = grand or r.random() < 0.25
+        sonde = grand or r.random() < 0.25 / (1 + c.ua / 30)
         s["astres"][id_] = {"intact": 100.0 if id_ != "terre" else 46.0, "statut": "libre", "auteur": None,
                             "annonce": {k: max(1, min(99, round(v + r.gauss(0, 5 if grand else 12)))) for k, v in c.gisements.items()} if sonde else {}}
 
@@ -725,15 +901,23 @@ def peupler(s, m, r):
         for i, part in enumerate(parts):
             o = r.choice(fondateurs)
             v = valeurs(s, m, o)
-            choix = [(note_habitat(s, v, org(s, o).camp, c, nat, 0) + r.gauss(0, 14), c.id, nat) for c in corps.values()
+            choix = [(note_habitat(s, v, org(s, o).camp, c, nat, 0, solitude(s, o)) + r.gauss(0, 14), c.id, nat) for c in corps.values()
                      if c.region == l and occupes(s, c.id) < _place(c, s) and (s["astres"][c.id]["annonce"] or l == "Terre") for nat in natures_possibles(c)
                      if total * part / sum(parts) < (1e9 if l == "Terre" else 700 if nat in ("roche_creuse", "orbitale") or c.rayon < 100 else 1500 if c.rayon < 1000 else 1e9)]  # on ne loge pas un million de personnes dans une roche
             if not choix:
                 continue
             _, c, nat = max(choix)
-            h = fonder(s, m, r, c, nat, o, total * part / sum(parts), total * part / sum(parts) / r.uniform(0.72, 0.92))
+            h = fonder(s, m, r, c, nat, o, total * part / sum(parts), total * part / sum(parts) / r.uniform(0.72, 0.92), budget=cout(corps[c], nat) * r.uniform(0.75, 2.2))
             s["habitats"][h] |= {"ne": -r.randint(24, 480), "etat": float(r.randint(60, 95)), "autonomie": float(r.randint(5, 45))}
             s["astres"][c]["intact"] = round(max(20, s["astres"][c]["intact"] - NATURES[nat].empreinte * (1 if l != "Terre" else 0.1)), 1)
+
+
+def cacher(s, m, r):
+    """Les réseaux clandestins ont déjà quelques trous où personne ne regarde. Des États et des entreprises aussi."""
+    for o in [o for o in s["orgs"] if org(s, o).genre in ("reseau", "etat", "onu", *ENTREPRISES)]:
+        if r.random() < (0.55 if org(s, o).genre == "reseau" else 0.4 * _envie_de_cacher(s, m, o)) and (ou := _choisir_une_cache(s, r, o, 100)):
+            h = fonder(s, m, r, ou[0].id, ou[1], o, r.uniform(0.2, 0.9), objectif="cacher", budget=cout(*ou) * r.uniform(0.7, 1.8))
+            s["habitats"][h] |= {"ne": -r.randint(12, 240), "loge": round(max(1.0, s["habitats"][h]["loge"]), 1)}
 
 
 def equiper(s, m, r):
@@ -764,8 +948,8 @@ def equiper(s, m, r):
     confier(s, m, True)
     for h in s["habitats"].values():  # ce que des années de soin, ou de négligence, y ont laissé
         c, ici = corps[h["corps"]], activites(s, h["corps"])
-        h["pieces"] = programme(c, h["nature"], h["valeurs"], h["population"], ici, h["auto"])
-        voulus, tient = equipements_voulus(c, h["nature"], h["pieces"], ici), soin_du_sejour(h["valeurs"])
+        h["pieces"] = programme(c, h["nature"], h["valeurs"], h["population"], ici, h["auto"], h["objectif"])
+        voulus, tient = equipements_voulus(c, h["nature"], h["pieces"], ici), min(0.97, soin_du_sejour(h["valeurs"]) + h["soin"])
         h["equipements"] = {k: r.randint(40, 95) for k in voulus if r.random() < (0.85 if k in TRAVAIL else tient)}
         h["sante"], h["use"] = sejour(h["equipements"], voulus, c, h["nature"])
     bilan(s)

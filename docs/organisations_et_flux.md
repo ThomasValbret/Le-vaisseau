@@ -46,6 +46,7 @@ Entre deux organisations, on multiplie :
 | **Témoins** | de 0,7 à 1, selon le nombre de gens qui voyagent entre les deux lieux |
 | **Franchise** | de 0,6 à 1, selon celui qui parle |
 | **Tension Vérité** | l'époque peut retirer jusqu'à un quart |
+| **Saturation** | jusqu'à 18 % de moins quand les réseaux débordent : voir [l'information](information.md) |
 
 Une nouvelle passe d'une organisation à l'autre pendant un an. À chaque relais, elle perd de la fiabilité et peut se **déformer** : grossie d'abord, niée ensuite. Elle peut se perdre, ou être **tue** par ceux qu'elle embarrasse. Parfois quelqu'un fait le voyage pour la porter : c'est plus lent et plus sûr. Deux sources concordantes se renforcent.
 
