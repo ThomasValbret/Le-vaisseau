@@ -1,11 +1,15 @@
 """Qui occupe le système solaire en 2155, ce que l'on y produit et ce qui y manque.
 
-Toutes ces organisations sont inventées. Leur camp politique est l'un des huit camps de l'arbre
+La table donne les organisations écrites à la main. Chaque partie en garde une partie, en invente d'autres
+(voir inventer), et le monde en fait naître ou disparaître : on lit donc org(s, id) et au(s, lieu).
+Toutes sont inventées. Leur camp politique est l'un des huit camps de l'arbre
 des technologies : une découverte qui donne raison à un camp renforce donc ses organisations.
 """
 
 from dataclasses import dataclass
+from functools import lru_cache
 from math import cos, pi, sqrt
+from unicodedata import combining, normalize
 
 from technologies.catalogue import CAMPS
 
@@ -63,6 +67,7 @@ GENRES = {
     "culte": Genre("culte", 60, 3, 0, 0),
     "reseau": Genre("réseau clandestin", 20, 2, 40, 45),
     "onu": Genre("organisme de l'ONU", 70, 3, 40, 70),
+    "cite": Genre("cité libre", 60, 2, 25, 50),
 }
 # Ce que deux genres pensent l'un de l'autre avant de se connaître.
 AFFINITES = {("etat", "reseau"): -30, ("onu", "reseau"): -30, ("banque", "reseau"): -10, ("corporation", "syndicat"): -30, ("banque", "syndicat"): -15, ("ong", "onu"): 20,
@@ -164,8 +169,6 @@ def _lire():
 
 ORGS = _lire()
 AU = {lieu: tuple(o for o, x in ORGS.items() if x.lieu == lieu) for lieu in LIEUX}
-# Qui peut gouverner : les États se disputent la présidence du Conseil, ailleurs les partis se disputent l'assemblée.
-PRETENDANTS = {f: tuple(o for o in AU[lieu] if ORGS[o].genre in (("etat",) if lieu == "Terre" else ("etat", "parti"))) for lieu, f in FACTION.items()}
 
 # Ressource : (lieux qui en manquent et ce qu'il leur faut par mois, en milliers de tonnes). Qui vend est dans la table.
 BESOINS = {
@@ -186,6 +189,11 @@ def entente_des_camps(a, b):
 ACCORD = {(a, b): entente_des_camps(a, b) for a in CAMPS for b in CAMPS}
 
 
+def _fiche(x):
+    """Une fiche, ou l'identifiant d'une organisation écrite à la main."""
+    return ORGS[x] if isinstance(x, str) else x
+
+
 def _article(nom, le, la, les, l_, sans):
     for article, mot in (("le ", le), ("la ", la), ("les ", les), ("l'", l_)):
         if nom.startswith(article):
@@ -193,22 +201,103 @@ def _article(nom, le, la, les, l_, sans):
     return sans(nom)
 
 
-def de(o):
-    return _article(ORGS[o].nom, "du ", "de la ", "des ", "de l'", lambda n: ("d'" if n[0] in "AEÉHIOUaeéiou" else "de ") + n)
+def de(x):
+    return _article(_fiche(x).nom, "du ", "de la ", "des ", "de l'", lambda n: ("d'" if n[0] in "AEÉHIOUaeéiou" else "de ") + n)
 
 
-def a(o):
-    return _article(ORGS[o].nom, "au ", "à la ", "aux ", "à l'", lambda n: "à " + n)
+def a(x):
+    return _article(_fiche(x).nom, "au ", "à la ", "aux ", "à l'", lambda n: "à " + n)
 
 
-def pluriel(o):
-    return ORGS[o].nom.startswith("les ") or ORGS[o].nom in ("Mains nues", "Sources ouvertes", "Équipages sans pavillon")
+def de_ville(nom):
+    return "du " + nom[3:] if nom.startswith("Le ") else "de la " + nom[3:] if nom.startswith("La ") else ("d'" if nom[0] in "AEÉÈHIOU" else "de ") + nom
 
 
-def chercher(mots):
-    """L'identifiant qui correspond à un nom, ou None si rien ou plusieurs correspondent."""
-    m = mots.lower().strip()
-    if m in ORGS:
-        return m
-    trouves = [o for o, x in ORGS.items() if m and m in x.nom.lower()]
+def a_ville(nom):
+    return "au " + nom[3:] if nom.startswith("Le ") else "à la " + nom[3:] if nom.startswith("La ") else "à " + nom
+
+
+def pluriel(x):
+    return _fiche(x).nom.startswith("les ") or _fiche(x).nom in ("Mains nues", "Sources ouvertes", "Équipages sans pavillon")
+
+
+def chercher(s, mots):
+    """L'identifiant de l'organisation ou de la personnalité qui correspond, ou None si rien ou plusieurs correspondent."""
+    return trouver({o: org(s, o).nom for o in s["orgs"]}, mots) or trouver({p: x["nom"] for p, x in s["ames"].items()}, mots)
+
+
+def _simple(texte):
+    return "".join(c for c in normalize("NFD", texte.lower()) if not combining(c)).strip()
+
+
+def trouver(noms, mots):
+    """noms : {identifiant: nom}. L'identifiant demandé, sans égard aux accents : le nom entier d'abord, puis un morceau s'il n'y a qu'un candidat."""
+    m = _simple(mots)
+    if not m or m in noms:
+        return m or None
+    exacts = [k for k, n in noms.items() if _simple(n) == m]
+    trouves = exacts or [k for k, n in noms.items() if m in _simple(n)]
     return trouves[0] if len(trouves) == 1 else None
+
+
+# --- Propre à chaque partie ----------------------------------------------------------------
+@lru_cache(maxsize=4096)
+def _nee(o, nom, genre, lieu, camp, influence, vend, domaines, but):
+    return Organisation(o, nom, genre, lieu, camp, influence, tuple(vend.split()), tuple(domaines.split()), but)
+
+
+def org(s, o):
+    """La fiche d'une organisation, écrite ou née pendant la partie, même disparue."""
+    return ORGS.get(o) or _nee(o, *s["nees"][o])
+
+
+def au(s, lieu):
+    """Les organisations vivantes d'un lieu."""
+    return s["presentes"][lieu]
+
+
+def pretendants(s, f):
+    """Qui peut gouverner : les États se disputent la présidence du Conseil ; ailleurs, les partis et les cités."""
+    lieu = next(l for l, x in FACTION.items() if x == f)
+    return [o for o in au(s, lieu) if org(s, o).genre in (("etat",) if lieu == "Terre" else ("etat", "parti", "cite"))]
+
+
+# Présentes dans toutes les parties : les missions écrites et les modèles de vaisseaux s'appuient dessus.
+TOUJOURS = ("garantie", "regolithe", "glaciers", "frontieres", "pallas", "derive", "usines", "ishtar", "tessel", "selene", "callisto", "ceres", "aphrodite", "gazette", "veilleurs", "mains", "proxima", "titan")
+# Combien d'organisations de chaque genre on invente au départ, au moins et au plus : (Terre, ailleurs).
+INVENTEES = {"etat": ((3, 6), (0, 0)), "parti": ((0, 0), (3, 6)), "corporation": ((6, 11), (4, 8)), "banque": ((1, 3), (0, 1)), "ong": ((2, 5), (1, 3)), "laboratoire": ((3, 6), (2, 4)), "media": ((2, 4), (2, 4)),
+             "syndicat": ((1, 3), (1, 3)), "culte": ((1, 4), (1, 3)), "reseau": ((1, 3), (1, 3)), "onu": ((1, 3), (0, 0))}
+PENCHANTS = {"Terre": None, "Lune": ("Compagnies", "Fédéralistes", "Autonomistes"), "Vénus": ("Transhumanistes", "Humanistes", "Gardiens"), "Mars": ("Autonomistes", "Gardiens", "Fédéralistes", "Essaimeurs"),
+             "Ceinture": ("Autonomistes", "Compagnies", "Sécuritaires", "Gardiens"), "Confins": ("Essaimeurs", "Compagnies", "Humanistes")}
+PAYS = ("du Rift", "de la Caspienne", "du Mékong", "de la Baltique", "du Paraná", "des Grands Lacs", "du Danube", "de la mer Rouge", "du Bosphore", "de la Pampa", "de l'Oural", "des Rocheuses", "du Zambèze", "de la Volga", "des Balkans",
+        "du Deccan", "de la mer de Corail", "du Maghreb", "de la Plata", "de Bornéo")
+COINS = {"Terre": PAYS, "Lune": ("d'Imbrium", "de Tycho", "de Shackleton", "des Apennins", "de Tranquillité"), "Vénus": ("d'Aphrodite", "de Maxwell", "de Lada", "du Haut Vent"),
+         "Mars": ("de Tharsis", "d'Elysium", "de Valles", "d'Argyre", "d'Utopia", "de Gale"), "Ceinture": ("de Vesta", "de Cérès", "d'Hygie", "de Psyché", "des Troyens"), "Confins": ("de Ganymède", "de Titan", "d'Encelade", "de Triton")}
+RACINES = ("Orme", "Vantor", "Kestrel", "Sable", "Meridian", "Tyche", "Borée", "Novak", "Ambre", "Quartz", "Lumen", "Ferro", "Zénith", "Okoye", "Halden", "Mirador", "Cobalt", "Sirius", "Delta", "Onyx", "Arkhè", "Vasco", "Perle", "Talos", "Nérée", "Ilium")
+MOTS = {  # patrons : {x} un pays ou un coin, {r} une racine
+    "etat": ("l'Union {x}", "la Ligue {x}", "la République {x}", "le Pacte {x}", "les Cantons {x}"), "parti": ("le Front {x}", "l'Assemblée {x}", "la Voix {x}", "le Parti {x}", "les Libres {x}"),
+    "corporation": ("{r} Industries", "{r} et Associés", "la Compagnie {r}", "les Ateliers {r}", "{r} Systèmes", "la Société {r}"), "banque": ("le Crédit {x}", "la Banque {r}"),
+    "ong": ("les Secouristes {x}", "la Main tendue {x}", "Vigilance {r}", "les Amis {x}"), "laboratoire": ("l'Institut {x}", "le Collège {x}", "le Laboratoire {r}", "l'Académie {x}"),
+    "media": ("le Courrier {x}", "la Tribune {x}", "Radio {r}", "l'Écho {x}"), "syndicat": ("l'Entraide {x}", "la Fédération des métiers {x}", "les Compagnons {x}"),
+    "culte": ("les Enfants {x}", "le Cercle {r}", "la Congrégation {x}", "les Gardiens du Seuil {x}"), "reseau": ("les Ombres {x}", "la Filière {x}", "le Réseau {r}", "la Main {r}"),
+    "cite": ("la Commune libre {x}", "la Cité {x}"),
+    "onu": ("la Commission {x}", "l'Agence {x}", "le Comité {x}"),
+}
+CHARGES_ONU = ("de l'air et de l'eau", "des machines pensantes", "des orbites mortes", "du travail lointain", "des langues", "des mondes intacts", "de la mémoire")
+BUTS = {"Fédéralistes": "tenir le système ensemble", "Autonomistes": "n'obéir qu'aux siens", "Essaimeurs": "habiter plus loin", "Humanistes": "garder l'humain au centre", "Transhumanistes": "dépasser le corps",
+        "Compagnies": "gagner plus que l'an dernier", "Gardiens": "laisser les mondes intacts", "Sécuritaires": "que rien ne bouge sans permission"}
+
+
+def decrire(s, r, genre, lieu, camp=None, nom=None, influence=None, domaines=None):
+    """La fiche d'une organisation qui n'existait pas. Rend un tableau, rangé dans s["nees"]."""
+    from technologies.catalogue import DOMAINES
+    pris = {org(s, o).nom for o in s["orgs"]}
+    while nom is None or nom in pris:
+        x = r.choice(CHARGES_ONU) if genre == "onu" else r.choice(COINS[lieu])
+        nom = r.choice(MOTS[genre]).format(x=x, r=r.choice(RACINES))
+        if nom in pris:
+            nom = None
+    camp = camp or r.choice(PENCHANTS[lieu] or list(CAMPS))
+    if domaines is None:
+        domaines = r.sample([d for d in DOMAINES if d not in ("equipage", "commerce")], r.randint(1, 3)) if genre in ("etat", "corporation", "laboratoire", "reseau", "onu") else []
+    return [nom, genre, lieu, camp, influence or r.randint(22, 50) + 14 * (genre == "etat"), "", " ".join(domaines), BUTS[camp]]

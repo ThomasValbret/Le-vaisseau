@@ -10,6 +10,7 @@ from chantier.carriere import Carriere
 from chantier.interface import executer
 from chantier.vaisseau import Interdit, Vaisseau
 from societe import catalogue as O
+from societe import habitats as B
 from technologies.catalogue import TECHNOS
 
 
@@ -113,6 +114,36 @@ class Missions(unittest.TestCase):
         c.lieu = "Ceinture"
         self.assertNotIn("noms_de_pallas", [m["type"] for m in T.offres(c)])
 
+    def test_des_missions_passent_par_les_habitats(self):
+        vus, confins = 0, 0
+        for graine in range(12):
+            c = Carriere(graine)
+            c.vaisseau = F.composer("prospecteur")  # il porte assez de vivres pour les Confins
+            habitats = {h["id"]: h for h in B.escales(c.societe)}
+            for lieu in C.LIEUX:
+                c.lieu, c.rang = lieu, 3
+                for m in T.offres(c):
+                    if "etape" not in m:
+                        continue
+                    h = habitats[m["etape"]["id"]]
+                    vus += 1
+                    self.assertLessEqual(c.trajet(m), min(c.autonomie(), c.vaisseau.bilan()["ergols"]))
+                    confins += h["region"] == "Confins"
+                    self.assertIn(m["vers"], C.LIEUX)  # on finit toujours dans un port
+                    self.assertIn(h["region"], (m["vers"], "Confins"))
+                    self.assertIn(h["nom"].removeprefix("Le ").removeprefix("La "), m["ordre"])
+                    self.assertGreater(c.trajet(m), 0)
+        self.assertGreater(vus, 40)
+        self.assertGreater(confins, 0)
+
+    def test_un_client_peut_disparaitre_pendant_la_mission(self):
+        c = Carriere()
+        client = c.accepter(1)["client"]
+        c.contacts = {o: 0 for o in O.au(c.societe, "Terre")}
+        del c.societe["orgs"][client]
+        T.lier(c, client, 5)
+        self.assertEqual(T.contact(c, client), 5)
+
     def test_sans_l_onu_il_reste_du_travail(self):
         c = Carriere()
         A.changer(c, "pirate", None)
@@ -209,6 +240,10 @@ class Flotte(unittest.TestCase):
         c = riche("fregate")
         A.changer(c, "pirate", None)
         self.assertTrue(any("réservé" in p for p in F.obstacles(c, "fregate")))
+
+    def test_un_contact_fache_n_empeche_que_ce_qui_demande_sa_confiance(self):
+        c = riche("aviso", contacts={"garantie": -10})
+        self.assertEqual(F.obstacles(c, "aviso"), [])
 
     def test_un_vaisseau_attribue_se_rend_un_vaisseau_achete_se_garde(self):
         c = riche("cargo")

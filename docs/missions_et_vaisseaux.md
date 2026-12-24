@@ -32,6 +32,7 @@ Gains au premier niveau proposé, de la Terre à Mars :
 
 - **Le niveau suit le grade.** Chaque niveau ajoute 50 % de crédits et 25 % d'influence. Les chocs grandissent aussi, de 25 %.
 - **La distance compte.** Un long trajet paie plus. Entre la Terre et la Lune, l'influence est divisée par deux.
+- **Certaines missions passent par un habitat**, celui du client s'il en possède un. On s'y arrête, puis on finit dans le port de la région. Les Confins sont proposés à partir du grade de garant, et l'on en revient par la Ceinture.
 - **Le client compte.** L'influence va à sa faction, et pour moitié à celle que vous servez. Le client devient un contact : +5 pour une mission tenue, -5 pour une mission ratée ou rendue. Ses pires ennemis le remarquent.
 - **Chaque mission pose un choix.** Une issue au moins ne demande aucun équipement. Certaines issues retirent une part du gain.
 - **Sans l'ONU**, un corsaire ou un pirate ne trouve que les missions où personne ne demande de papiers.
@@ -85,7 +86,7 @@ La technologie doit être connue de celui que l'on sert ou du port d'origine. Il
 
 - Les missions se jouent en un choix chacune. Le combat tactique n'y est pas encore relié.
 - L'équilibre n'a été essayé que par des parties automatiques. Un capitaine qui cherche l'éclat atteint le dernier grade en trois à six ans. Un capitaine qui ne cherche que l'argent met deux à cinq ans à passer le premier.
-- Les missions ne vont que dans les cinq ports.
+- On s'arrête dans les habitats pendant une mission, mais on ne peut acheter, recruter et réparer que dans les cinq ports.
 - Les plans des modèles sont composés par une règle commune. Ils se ressemblent.
 
 ## 5. Pour développer

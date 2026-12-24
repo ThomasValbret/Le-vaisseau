@@ -16,7 +16,9 @@ from technologies.catalogue import TECHNOS
 from technologies.monde import DIFFUSION
 from technologies.monde import LIEUX as PORTS
 
-from .catalogue import ACCORD, AFFINITES, AU, BESOINS, FACTION, GENRES, LIEUX, ORGS, OU, PRETENDANTS, VENDEURS, distance, jours, pluriel
+from . import volontes as V
+from .ames import verbe
+from .catalogue import ACCORD, AFFINITES, BESOINS, FACTION, GENRES, LIEUX, OU, au, distance, jours, org, pretendants
 
 BORD = H.PAROLE        # le vaisseau écoute comme les autres
 MEMOIRE = 12           # mois pendant lesquels une nouvelle circule encore
@@ -29,7 +31,9 @@ AIDABLES = ("penurie", "accident", "refugies")
 GENANTES = ("penurie", "revelation", "chute", "greve", "dementi", "faux_message")  # on préfère les taire chez soi
 SUITES = {"accident": "On parle de centaines de morts.", "penurie": "Il y aurait déjà des émeutes.", "refugies": "Ils seraient dix fois plus nombreux.", "accusation": "La guerre serait déclarée.",
           "embargo": "Des vaisseaux auraient ouvert le feu.", "chute": "La rue aurait pris les armes.", "traite": "Une clause secrète livrerait un port.", "aide": "Le convoi cacherait des armes.",
-          "secours": "Le convoi cacherait des armes.", "greve": "Tous les ports seraient fermés.", "majorite": "Le vote aurait été truqué."}
+          "secours": "Le convoi cacherait des armes.", "greve": "Tous les ports seraient fermés.", "majorite": "Le vote aurait été truqué.",
+          "catastrophe": "On cacherait dix fois plus de morts.", "germe": "Des gens vivraient déjà là, et l'on n'en dirait rien.", "silence": "Les machines auraient reçu un autre ordre.", "independance": "On y aurait déjà distribué des armes.",
+          "fondation": "Les habitants n'auraient pas choisi d'y aller.", "ecart": "Tout serait à refaire.", "gisement": "Il y en aurait pour mille ans.", "deuil": "Ce ne serait pas une mort naturelle."}
 
 
 # --- Lecture -----------------------------------------------------------------------------
@@ -54,9 +58,10 @@ def _doute(m):
 
 def fiabilite(s, m, a, b):
     """De 0 à 1 : ce que vaut une information envoyée par a, reçue par b, sans témoin pour la porter."""
-    la, lb = ORGS[a].lieu, ORGS[b].lieu
+    la, lb = org(s, a).lieu, org(s, b).lieu
     relation = 0.25 + 0.75 * (entente(s, a, b) + 100) / 200
-    portee = 1 / (1 + distance(la, lb, m["mois"]) / 6)
+    relais = min(3, s["effets"].get(la, {}).get("relais", 0), s["effets"].get(lb, {}).get("relais", 0))
+    portee = 1 / (1 + distance(la, lb, m["mois"]) / (5.5 + relais))
     vus = 0.7 + 0.3 * temoins(s, la, lb)
     parole = 0.6 + 0.4 * s["orgs"][a]["franchise"] / 100
     return min(0.95, relation * portee * vus * parole * _doute(m))
@@ -71,7 +76,7 @@ def acces(s, id_, lieu, mois):
     """Pour technologies/monde.py : ce port a-t-il reçu de quoi refaire cette technique ? mois : sa découverte."""
     if id_ not in s["savoirs"]:
         return mois < s["mois_techno"]  # assez ancienne pour être partout, ou encore inconnue de tous
-    return any(ORGS[o].lieu == lieu for o in maitres(s, id_))
+    return any(org(s, o).lieu == lieu for o in maitres(s, id_))
 
 
 def seuil(id_):
@@ -90,7 +95,7 @@ def brancher(s, monde):
 # --- Création ----------------------------------------------------------------------------
 def _base(s, m, a, b):
     """L'entente vers laquelle deux organisations reviennent : idées, métier, lieu, factions."""
-    x, y = ORGS[a], ORGS[b]
+    x, y = org(s, a), org(s, b)
     v = 45 * ACCORD[x.camp, y.camp] + AFFINITES.get(tuple(sorted((x.genre, y.genre))), 0) + H.tirage(s["graine"], "entente", *sorted((a, b))) % 31 - 15
     fa, fb = FACTION.get(x.lieu), FACTION.get(y.lieu)
     if x.lieu == y.lieu:
@@ -101,19 +106,19 @@ def _base(s, m, a, b):
 
 
 def nouveau(m, monde=None):
-    """Les organisations de 2155, posées sur un monde de histoire.py (et sur celui des technologies)."""
-    s = {"graine": m["graine"], "orgs": {}, "ententes": {}, "gens": {}, "population": {l: float(x[3]) for l, x in LIEUX.items()}, "stocks": {}, "cargaisons": [], "voyages": [], "greves": {},
-         "nouvelles": [], "vus": len(m["faits"]), "depart": len(m["faits"]), "savoirs": {}, "mois_techno": 0, "pouvoir": {}}
-    for o, x in ORGS.items():
-        n = H.tirage(s["graine"], "org", o)
-        s["orgs"][o] = {"influence": float(x.influence + n % 13 - 6), "franchise": max(5, min(95, GENRES[x.genre].franchise + n // 100 % 21 - 10)), "caisse": 30 + n // 10**4 % 40}
-    noms = list(ORGS)
+    """Le système solaire de 2155, tiré au sort, posé sur un monde de histoire.py (et sur celui des technologies)."""
+    s = {"graine": m["graine"], "ententes": {}, "gens": {}, "population": {l: float(x[3]) for l, x in LIEUX.items()}, "cargaisons": [], "voyages": [], "greves": {},
+         "nouvelles": [], "vus": len(m["faits"]), "depart": len(m["faits"]), "savoirs": {}, "inventeurs": {}, "mois_techno": 0, "pouvoir": {}}
+    r = Random(f"societe|depart|{s['graine']}")
+    V.choisir_les_organismes(s, r)
+    noms = list(s["orgs"])
     s["ententes"] = {H.paire(a, b): _base(s, m, a, b) for i, a in enumerate(noms) for b in noms[i + 1:]}
-    s["stocks"] = {l: {r: 60.0 for r, b in BESOINS.items() if l in b} for l in LIEUX}
+    s["stocks"] = {l: {r_: 60.0 for r_, b in BESOINS.items() if l in b} for l in LIEUX}
     lieux = list(LIEUX)
     s["gens"] = {H.paire(a, b): 0.0 for i, a in enumerate(lieux) for b in lieux[i + 1:]}
-    for f, prets in PRETENDANTS.items():
-        s["pouvoir"][f] = max(prets, key=lambda o: s["orgs"][o]["influence"])
+    for f in H.LIEU:
+        s["pouvoir"][f] = max(pretendants(s, f), key=lambda o: s["orgs"][o]["influence"])
+    V.animer(s, m, r)
     for _ in range(30):  # assez de voyages passés pour que des témoins existent
         _voyager(s, m, [])
     s["population"] = {l: float(x[3]) for l, x in LIEUX.items()}
@@ -146,8 +151,11 @@ def _ecouter_l_histoire(s, m):
     for n in m["faits"][s["vus"]:]:
         if n["f"] == BORD:
             continue  # le vaisseau porte lui-même sa parole : voir temoigner
-        lieu = H.LIEU[n["g"] if n["type"] == "faux_message" else n["f"]]
-        origine = {s["pouvoir"][FACTION[lieu]], *(o for o in AU[lieu] if ORGS[o].genre == "media")}
+        if n["type"] == "rumeur" and not {n["auteur"], n["cible"]} <= set(s["orgs"]):
+            continue
+        lieu = n.get("ou") or H.LIEU[n["g"] if n["type"] == "faux_message" else n["f"]]
+        tete = s["pouvoir"][FACTION[lieu]] if lieu in FACTION else max(au(s, lieu), key=lambda o: s["orgs"][o]["influence"])
+        origine = {tete, *(o for o in au(s, lieu) if org(s, o).genre == "media")}
         plus = {"cible": n["cible"], "auteur": n["auteur"]} if n["type"] == "rumeur" else {}
         if n["type"] == "rumeur":
             origine = {n["auteur"]}
@@ -174,26 +182,22 @@ def _recevoir(s, m, n, o, fiab, ecart, par):
 
 
 def _reagir(s, m, n, o, fiab, ecart):
-    x, org = ORGS[o], s["orgs"][o]
-    if n["type"] in AIDABLES and x.genre in ("ong", "onu", "banque") and fiab >= CROIRE and ecart < NIEE and org["caisse"] >= 20 and n.get("aides", 0) < 2:
+    x, e = org(s, o), s["orgs"][o]
+    if n["type"] in AIDABLES and x.genre in ("ong", "onu", "banque") and fiab >= CROIRE and ecart < NIEE and e["caisse"] >= 20 and n.get("aides", 0) < 2:
         # On ne secourt que ce dont on a entendu parler, et selon la version entendue.
         f = FACTION[n["lieu"]]
         n["aides"] = n.get("aides", 0) + 1
-        org["caisse"] -= 15 * (1 + ecart)
-        geste = f"{_verbe(o, 'prête', 'prêtent')} de quoi tenir {H.A[f]}" if x.genre == "banque" else f"{_verbe(o, 'envoie', 'envoient')} des secours {OU[n['lieu']]}"
+        e["caisse"] -= 15 * (1 + ecart)
+        geste = f"{verbe(s, o, 'prête', 'prêtent')} de quoi tenir {H.A[f]}" if x.genre == "banque" else f"{verbe(s, o, 'envoie', 'envoient')} des secours {OU[n['lieu']]}"
         H.modifier(m, f"{f}.reserve", 5 + 2 * ecart)
         _fait(s, m, "aide", f, f"{x.nom} {geste}", causes=[n["fait"]])
         ajuster(s, o, s["pouvoir"][f], 10)
-    if n["type"] == "rumeur" and n["cible"] != o and fiab >= CROIRE:
+    if n["type"] == "rumeur" and n["cible"] != o and n["cible"] in s["orgs"] and fiab >= CROIRE:
         ajuster(s, o, n["cible"], -4)
         s["orgs"][n["cible"]]["influence"] = max(1, s["orgs"][n["cible"]]["influence"] - 0.3)
-        fa, fb = FACTION.get(x.lieu), FACTION.get(ORGS[n["cible"]].lieu)
+        fa, fb = FACTION.get(x.lieu), FACTION.get(org(s, n["cible"]).lieu)
         if fa and fb and fa != fb and s["pouvoir"][fa] == o:
             H.modifier(m, H.paire(fa, fb), 2, n["fait"])
-
-
-def _verbe(o, un, plusieurs):
-    return plusieurs if pluriel(o) else un
 
 
 def ajuster(s, a, b, delta):
@@ -204,7 +208,7 @@ def ajuster(s, a, b, delta):
 
 def _circuler(s, m, r):
     """Chacun répète à quelques autres. Rien ne garantit que tous sauront, ni qu'ils sauront la même chose."""
-    mois, noms = m["mois"], list(ORGS)
+    mois, noms = m["mois"], list(s["orgs"])
     for n in s["nouvelles"]:
         arrivent, n["route"] = [x for x in n["route"] if x[0] <= mois], [x for x in n["route"] if x[0] > mois]
         for _, o, fiab, ecart, par in arrivent:
@@ -213,17 +217,17 @@ def _circuler(s, m, r):
         for a, (quand, fiab, ecart, _) in list(n["recues"].items()):
             if a == BORD or mois - quand >= RELAIS:
                 continue
-            x, franc = ORGS[a], s["orgs"][a]["franchise"]
+            x, franc = org(s, a), s["orgs"][a]["franchise"]
             if n["type"] in GENANTES and x.lieu == n.get("lieu") and r.random() * 100 > franc + 20:
                 continue  # elle garde pour elle ce qui l'embarrasse
             for i in range(GENRES[x.genre].voix):
-                b = r.choice(AU[x.lieu] if i % 2 else noms)
+                b = r.choice(au(s, x.lieu) if i % 2 else noms)
                 if b == a or n["recues"].get(b, (0, 0))[1] >= fiab:
                     continue
                 lien = fiabilite(s, m, a, b)
                 if lien < SILENCE or r.random() > 1.2 * lien:  # pas écoutée, ou perdue dans le bruit
                     continue
-                y = ORGS[b]
+                y = org(s, b)
                 quand_b = mois + 1
                 if x.lieu != y.lieu and r.random() < 0.35 * temoins(s, x.lieu, y.lieu):
                     lien = max(lien, 0.6 + 0.3 * franc / 100)  # quelqu'un fait le voyage : plus lent, plus sûr
@@ -237,7 +241,7 @@ def _circuler(s, m, r):
 def _a_bord(s, m, lieu):
     """Ce que le vaisseau apprend : à quai par les gens du port, en route par la radio des médias."""
     lignes = []
-    voix = AU[lieu] if lieu else [o for o, x in ORGS.items() if x.genre == "media"]
+    voix = au(s, lieu) if lieu else [o for o in s["orgs"] if org(s, o).genre == "media"]
     for n in s["nouvelles"]:
         versions = [(v[1] * (0.95 if lieu else 0.6), -v[2], o) for o, v in n["recues"].items() if o in voix and v[0] <= m["mois"]]
         if not versions:
@@ -276,7 +280,7 @@ def entendues(s, m, depuis=12):
 
 def liaison(s, m, de_, vers):
     """Fiabilité moyenne, de 0 à 1, de ce qui part d'un lieu vers les organisations d'un autre."""
-    v = [credit(fiabilite(s, m, a, b)) for a in AU[de_] for b in AU[vers] if a != b]
+    v = [credit(fiabilite(s, m, a, b)) for a in au(s, de_) for b in au(s, vers) if a != b]
     return sum(v) / len(v)
 
 
@@ -287,7 +291,7 @@ def temoigner(s, m, fait, lieu, vrai):
         f = H.fait(m, fait)
         n = _publier(s, m, H.texte(m, f), (), fait, f["type"], lieu=H.LIEU.get(f["f"]))
     n["mois"] = m["mois"]  # elle circule de nouveau
-    for o in AU[lieu]:
+    for o in au(s, lieu):
         n["recues"][o] = [m["mois"], 95, EXACTE if vrai else NIEE, BORD]
     n["recues"][BORD] = [m["mois"], 95, EXACTE, BORD]  # le bord, lui, sait ce qu'il a fait
 
@@ -295,9 +299,10 @@ def temoigner(s, m, fait, lieu, vrai):
 # --- Les techniques ----------------------------------------------------------------------
 def _inventer(s, id_, lieu):
     r = Random(f"societe|{s['graine']}|inventeur|{id_}")
-    candidats = [o for o in AU[lieu] if GENRES[ORGS[o].genre].savoir]
-    poids = [GENRES[ORGS[o].genre].savoir * (6 if TECHNOS[id_].domaine in ORGS[o].domaines else 1) for o in candidats]
-    s["savoirs"][id_] = {r.choices(candidats, poids)[0]: 100}
+    candidats = [o for o in au(s, lieu) if GENRES[org(s, o).genre].savoir]
+    poids = [GENRES[org(s, o).genre].savoir * (6 if TECHNOS[id_].domaine in org(s, o).domaines else 1) for o in candidats]
+    auteur = s["inventeurs"].get(id_, (0, 0, None))[2]
+    s["savoirs"][id_] = {auteur if auteur in s["orgs"] else r.choices(candidats, poids)[0]: 100}
 
 
 def _enseigner(s, m, r):
@@ -305,19 +310,19 @@ def _enseigner(s, m, r):
     for id_ in list(s["savoirs"]):
         t, connus = TECHNOS[id_], s["savoirs"][id_]
         savants = maitres(s, id_)
-        presents = {ORGS[o].lieu for o in savants}
+        presents = {org(s, o).lieu for o in savants}
         for lieu in PORTS:
             if lieu in presents or r.random() > RYTHME[t.palier]:
                 continue
             a = r.choice(savants)
-            candidats = [o for o in AU[lieu] if GENRES[ORGS[o].genre].savoir]
-            b = max(r.sample(candidats, min(2, len(candidats))), key=lambda o: (connus.get(o, 0), t.domaine in ORGS[o].domaines, GENRES[ORGS[o].genre].savoir))
-            if ORGS[b].genre == "reseau":
+            candidats = [o for o in au(s, lieu) if GENRES[org(s, o).genre].savoir]
+            b = max(r.sample(candidats, min(2, len(candidats))), key=lambda o: (connus.get(o, 0), t.domaine in org(s, o).domaines, GENRES[org(s, o).genre].savoir))
+            if org(s, b).genre == "reseau":
                 if r.random() < 0.5:
                     ajuster(s, a, b, -10)  # volée, et parfois cela se sait
-            elif r.random() * 100 > GENRES[ORGS[a].genre].ouverture + max(0, entente(s, a, b)):
+            elif r.random() * 100 > GENRES[org(s, a).genre].ouverture + max(0, entente(s, a, b)):
                 continue  # gardée secrète, ou trop chère
-            gain = fiabilite(s, m, a, b) * (0.6 + 0.4 * GENRES[ORGS[b].genre].savoir / 100) * (1.2 if t.domaine in ORGS[b].domaines else 1)
+            gain = fiabilite(s, m, a, b) * (0.6 + 0.4 * GENRES[org(s, b).genre].savoir / 100) * (1.2 if t.domaine in org(s, b).domaines else 1)
             connus[b] = round(100 - (100 - connus.get(b, 0)) * (1 - min(0.9, gain)))
 
 
@@ -327,17 +332,18 @@ def _decouvertes(s, m, monde):
             _inventer(s, id_, lieu)
             if TECHNOS[id_].palier >= 3 and not TECHNOS[id_].generique:
                 o = next(iter(s["savoirs"][id_]))
-                _publier(s, m, H.maj(f"{ORGS[o].nom} {_verbe(o, 'annonce', 'annoncent')} une découverte : {TECHNOS[id_].nom[0].lower() + TECHNOS[id_].nom[1:]}."), [o], None, "technique", lieu=lieu, techno=id_)
+                qui = s["inventeurs"][id_][1] if id_ in s["inventeurs"] else org(s, o).nom
+                _publier(s, m, H.maj(f"{qui} {verbe(s, o, 'annonce', 'annoncent') if id_ not in s['inventeurs'] else 'annonce'} une découverte : {TECHNOS[id_].nom[0].lower() + TECHNOS[id_].nom[1:]}."), [o], None, "technique", lieu=lieu, techno=id_)
     for id_ in list(s["savoirs"]):
-        if monde.connues[id_][0] < monde.mois and {ORGS[o].lieu for o in maitres(s, id_)} >= set(PORTS):
+        if monde.connues[id_][0] < monde.mois and {org(s, o).lieu for o in maitres(s, id_)} >= set(PORTS):
             del s["savoirs"][id_]  # devenue banale
     s["mois_techno"] = monde.mois
 
 
 # --- Les ressources ----------------------------------------------------------------------
-def _embargo(m, vendeur, lieu, ressource):
+def _embargo(m, source, lieu, ressource):
     f = FACTION.get(lieu)
-    return f in m["embargos"] and H.BESOINS[f][0] == ressource and H.BESOINS[f][1] == FACTION.get(ORGS[vendeur].lieu)
+    return f in m["embargos"] and H.BESOINS[f][0] == ressource and H.BESOINS[f][1] == FACTION.get(source)
 
 
 def _commercer(s, m, r):
@@ -345,27 +351,32 @@ def _commercer(s, m, r):
     for ressource, besoins in BESOINS.items():
         for lieu, besoin in besoins.items():
             f = FACTION.get(lieu)
-            acheteur = s["pouvoir"][f] if f else max(AU[lieu], key=lambda o: s["orgs"][o]["influence"])
+            demande = (s["population"][lieu] / LIEUX[lieu][3]) ** 0.7  # un lieu qui grandit demande davantage
+            acheteur = s["pouvoir"][f] if f else max(au(s, lieu), key=lambda o: s["orgs"][o]["influence"])
             offres = []
-            for v in VENDEURS[ressource]:
-                x = ORGS[v]
-                if x.lieu == lieu:
+            for site, puissance in s["vendeurs"][ressource].items():
+                v, source = site.split("@")
+                x = org(s, v)
+                if source == lieu:
                     continue
                 part = min(1.4, 0.75 + 0.9 * fiabilite(s, m, v, acheteur))  # on commande peu à qui l'on ne croit pas
-                clandestin = _embargo(m, v, lieu, ressource)
+                clandestin = _embargo(m, source, lieu, ressource)
                 if clandestin:
                     part = 0.35 if x.genre == "reseau" else 0
-                if s["greves"].get(x.lieu, 0) > m["mois"]:
+                if s["greves"].get(source, 0) > m["mois"]:
                     part *= 0.5
-                offres.append((part, v, clandestin))
-            part, v, clandestin = max(offres, default=(0, None, False))
-            if part and r.random() < 0.04 / part:
-                part = 0  # livraison fantôme : le bon de commande était faux
+                offres.append((part, min(1.0, 0.42 * puissance / demande), v, clandestin, source))
+            livre = 0
+            for part, force, v, clandestin, source in sorted(offres, reverse=True):  # les plus sûrs d'abord, d'autres pour compléter
+                pris = min(part * force, 1.3 - livre)
+                if pris < 0.05:
+                    continue
+                if r.random() < 0.04 / part:
+                    continue  # livraison fantôme : le bon de commande était faux
+                livre += pris
+                s["cargaisons"].append({"quoi": ressource, "de": v, "depuis": source, "vers": lieu, "tonnes": round(besoin * demande * pris, 2), "clandestin": clandestin})
             stock = s["stocks"][lieu]
-            stock[ressource] = min(100, max(0, stock[ressource] + 14 * (part - 1) + (60 - stock[ressource]) * 0.05))
-            if part:
-                s["cargaisons"].append({"quoi": ressource, "de": v, "vers": lieu, "tonnes": round(besoin * part, 2), "clandestin": clandestin})
-                s["orgs"][v]["caisse"] = min(100, s["orgs"][v]["caisse"] + 1)
+            stock[ressource] = min(100, max(0, stock[ressource] + 7 * (livre - 1) + (60 - stock[ressource]) * 0.05))
             if f and H.BESOINS[f][0] == ressource and f not in m["embargos"]:
                 H.modifier(m, f"{f}.reserve", (stock[ressource] > 75) - (stock[ressource] < 35))
 
@@ -391,7 +402,7 @@ def _voyager(s, m, nouveaux):
             flux = 0.1 * sqrt(s["population"][a] * s["population"][b]) * calme / (1 + distance(a, b, m["mois"]))
             for de_, vers in ((a, b), (b, a)):
                 penche = 1 + (_attrait(m, vers) - _attrait(m, de_)) / 200
-                labos, cultes = (sum(ORGS[o].genre == g for o in AU[vers]) for g in ("laboratoire", "culte"))
+                labos, cultes = (sum(org(s, o).genre == g for o in au(s, vers)) for g in ("laboratoire", "culte"))
                 for motif, n in (("travail", flux * 0.4 * penche), ("études", flux * 0.05 * min(3, labos)), ("foi", flux * 0.03 * cultes)):
                     voyages.append([motif, de_, vers, n])
                 depart = min(flux * 0.02 * penche / 1000, s["population"][de_] * 0.01)  # un voyageur sur cinquante reste
@@ -414,18 +425,17 @@ def _voyager(s, m, nouveaux):
 VIRAGES = {"Fédéralistes": (-8, -3), "Autonomistes": (8, 0), "Essaimeurs": (0, 0), "Humanistes": (-3, -3), "Transhumanistes": (2, 0), "Compagnies": (-3, 0), "Gardiens": (0, -2), "Sécuritaires": (4, 6)}
 
 
-def _gouverner(s, m, monde, nouveaux):
+def _gouverner(s, m, r, monde, nouveaux):
     elans = monde.camps() if monde else {}
     for o, x in s["orgs"].items():
-        e = elans.get(ORGS[o].camp, 0)
-        x["influence"] += (ORGS[o].influence + 25 * e / (abs(e) + 100) - x["influence"]) * 0.03  # l'époque donne raison à certains
-        x["franchise"] += (x["franchise"] < GENRES[ORGS[o].genre].franchise) * 0.2
-        x["caisse"] = min(100, x["caisse"] + 1)
+        e = elans.get(org(s, o).camp, 0)
+        x["influence"] += (org(s, o).influence + 25 * e / (abs(e) + 100) - x["influence"]) * 0.03  # l'époque donne raison à certains
+        x["franchise"] += (x["franchise"] < GENRES[org(s, o).genre].franchise) * 0.2
     chutes = {n["f"]: n["id"] for n in nouveaux if n["type"] == "chute"}
-    for i, (f, prets) in enumerate(PRETENDANTS.items()):
+    for i, f in enumerate(H.LIEU):
         if f not in chutes and (m["mois"] + 11 * i) % 48:
             continue
-        ancien = s["pouvoir"][f]
+        ancien, prets = s["pouvoir"][f], pretendants(s, f)
 
         def voix(o):
             sortant = (m["factions"][f]["soutien"] - 50) / 3 + 3 - 30 * (f in chutes) if o == ancien else 0
@@ -433,12 +443,15 @@ def _gouverner(s, m, monde, nouveaux):
 
         elu = max(prets, key=voix)
         if elu == ancien:
+            if f in chutes:
+                V.au_pouvoir(s, m, r, f, elu, True)
             continue
         s["pouvoir"][f] = elu
         s["orgs"][elu]["influence"] += 4
+        V.au_pouvoir(s, m, r, f, elu, f in chutes)
         quoi = "la présidence du Conseil" if f == "ONU" else "la majorité"
-        n = _fait(s, m, "majorite", f, f"{ORGS[elu].nom} {_verbe(elu, 'prend', 'prennent')} {quoi} {H.SUR[f]}", [f"{f}.soutien"], [chutes[f]] if f in chutes else [])
-        onu, autres = VIRAGES[ORGS[elu].camp]
+        n = _fait(s, m, "majorite", f, f"{org(s, elu).nom} {verbe(s, elu, 'prend', 'prennent')} {quoi} {H.SUR[f]}", [f"{f}.soutien"], [chutes[f]] if f in chutes else [])
+        onu, autres = VIRAGES[org(s, elu).camp]
         for g in H.LIEU:
             if g != f:
                 H.modifier(m, H.paire(f, g), onu if g == "ONU" or f == "ONU" else autres, n["id"])
@@ -446,25 +459,26 @@ def _gouverner(s, m, monde, nouveaux):
 
 def _agir(s, m, r):
     """Grèves, rumeurs, démentis : ce que font les organisations quand on ne leur demande rien."""
-    for o, x in ORGS.items():
+    for o in s["orgs"]:
+        x = org(s, o)
         f = FACTION.get(x.lieu)
-        if x.genre == "syndicat" and s["greves"].get(x.lieu, -99) < m["mois"] - 18 and m["factions"][f]["soutien"] < 38 and r.random() < 0.15:
+        if f and x.genre == "syndicat" and s["greves"].get(x.lieu, -99) < m["mois"] - 18 and m["factions"][f]["soutien"] < 38 and r.random() < 0.15:
             s["greves"][x.lieu] = m["mois"] + 3
-            _fait(s, m, "greve", f, f"{x.nom} {_verbe(o, 'arrête', 'arrêtent')} le travail {OU[x.lieu]}", [f"{f}.soutien"])
-    a = r.choice(list(ORGS))
-    cible = min((b for b in ORGS if b != a), key=lambda b: entente(s, a, b))
-    if s["orgs"][a]["franchise"] < 58 and FACTION.get(ORGS[a].lieu) and entente(s, a, cible) < -40 and r.random() < 0.4:
+            _fait(s, m, "greve", f, f"{x.nom} {verbe(s, o, 'arrête', 'arrêtent')} le travail {OU[x.lieu]}", [f"{f}.soutien"])
+    a = r.choice(list(s["orgs"]))
+    cible = min((b for b in s["orgs"] if b != a), key=lambda b: entente(s, a, b))
+    if s["orgs"][a]["franchise"] < 58 and FACTION.get(org(s, a).lieu) and entente(s, a, cible) < -40 and r.random() < 0.4:
         quoi = r.choice(("cache une épidémie", "vend des armes aux deux camps", "détourne les secours", "falsifie ses registres", "prépare un nouveau Pallas", "écoute tous les équipages"))
-        if _verbe(cible, "", "s"):
+        if verbe(s, cible, "", "s"):
             quoi = {"cache": "cachent", "vend": "vendent", "détourne": "détournent", "falsifie": "falsifient", "prépare": "préparent", "écoute": "écoutent"}[quoi.split()[0]] + quoi[len(quoi.split()[0]):].replace(" ses ", " leurs ")
-        _fait(s, m, "rumeur", FACTION[ORGS[a].lieu], f"selon {ORGS[a].nom}, {ORGS[cible].nom} {quoi}", auteur=a, cible=cible)
+        _fait(s, m, "rumeur", FACTION[org(s, a).lieu], f"selon {org(s, a).nom}, {org(s, cible).nom} {quoi}", auteur=a, cible=cible)
     for n in s["nouvelles"]:
         # Il faut quelqu'un d'honnête, et des gens qui font le voyage, pour établir qu'une rumeur est fausse.
         if n["type"] != "rumeur" or n.get("dementi") or m["mois"] - n["mois"] < 2:
             continue
         verifie = [o for o in n["recues"] if o != BORD and s["orgs"][o]["franchise"] >= 70]
-        lieu = ORGS[n["cible"]].lieu
-        chance = sum(0.02 * temoins(s, ORGS[o].lieu, lieu) for o in verifie)
+        lieu = org(s, n["cible"]).lieu
+        chance = sum(0.02 * temoins(s, org(s, o).lieu, lieu) for o in verifie)
         if r.random() < chance:
             o, auteur = r.choice(verifie), n["auteur"]
             n["dementi"] = True
@@ -472,7 +486,7 @@ def _agir(s, m, r):
             s["orgs"][auteur]["influence"] = max(1, s["orgs"][auteur]["influence"] - 5)
             s["orgs"][o]["influence"] += 2
             ajuster(s, auteur, n["cible"], -10)
-            _fait(s, m, "dementi", FACTION[ORGS[auteur].lieu], f"{ORGS[o].nom} {_verbe(o, 'prouve', 'prouvent')} que la rumeur lancée par {ORGS[auteur].nom} était fausse", causes=[n["fait"]])
+            _fait(s, m, "dementi", FACTION[org(s, auteur).lieu], f"{org(s, o).nom} {verbe(s, o, 'prouve', 'prouvent')} que la rumeur lancée par {org(s, auteur).nom} était fausse", causes=[n["fait"]])
 
 
 # --- Un mois -----------------------------------------------------------------------------
@@ -481,8 +495,9 @@ def avancer(s, m, monde=None, lieu=None):
     Rend ce que le bord apprend : [(nouvelle, texte)]."""
     r = Random(f"societe|{s['graine']}|{m['mois']}")
     nouveaux = m["faits"][s["vus"]:]
-    _gouverner(s, m, monde, nouveaux)
+    _gouverner(s, m, r, monde, nouveaux)
     _agir(s, m, r)
+    V.avancer(s, m, r, monde)
     if m["mois"] % 3 == 0:
         for cle, v in s["ententes"].items():
             but = _base(s, m, *cle.split("|"))
