@@ -6,7 +6,7 @@ Pendant un voyage, il y a toujours quelque chose à faire. Chaque tâche demande
 
 ## 1. Les tâches
 
-Il y en a 35. Une tâche apparaît le jour où elle a un sens : 24 au départ, les autres quand le vaisseau grandit.
+Il y en a 36. Une tâche apparaît le jour où elle a un sens : 24 au départ, les autres quand le vaisseau grandit.
 
 | Service | Au départ | Plus tard |
 |---|---|---|
