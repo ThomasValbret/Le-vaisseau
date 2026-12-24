@@ -1,8 +1,8 @@
 # Le vaisseau : règles du jeu
 
-Version 0.3, 24 décembre 2026. Ce sont des propositions à discuter ; rien n'est encore codé.
+Version 0.4, 24 décembre 2026. Ce sont des propositions à discuter ; rien n'est encore codé.
 
-En 2155, vous commandez un vaisseau et son équipage. Les machines savent fabriquer n'importe quelle nouvelle, image ou voix. Ce qu'un humain a vu lui-même, et accepte de répéter devant vous, est donc devenu rare et cher. Vous gardez le vaisseau en état, vous gagnez de quoi le faire évoluer, et vous décidez qui croire.
+En 2155, vous commandez un vaisseau et son équipage. La partie suit cet équipage, et lui seul. Les machines savent fabriquer n'importe quelle nouvelle, image ou voix. Ce qu'un humain a vu lui-même, et accepte de répéter devant vous, est donc devenu rare et cher. Vous gardez le vaisseau en état, vous gagnez de quoi le faire évoluer, et vous décidez qui croire.
 
 **« Jeu double » a deux sens ici :**
 
@@ -163,15 +163,17 @@ On gagne sa vie en transportant du fret, des passagers et des **témoignages**. 
 
 Chaque faction garde la mémoire de vos actes, ou de ce qu'on lui en a rapporté. Elle peut ouvrir un port, un crédit, une technologie, ou les fermer.
 
+Les lieux sont la Terre, la Lune, Vénus, Mars et la Ceinture, avec Proxima du Centaure à l'horizon. Leur politique évolue de façon procédurale : voir [Le monde autour du vaisseau](monde.md).
+
 **Faire évoluer le vaisseau.** Un module s'obtient par achat, récupération, alliance ou dette. Il prend de la place, de l'énergie et des postes. Accepter celui d'une faction, c'est aussi accepter ses techniciens, ses conditions ou ses portes dérobées.
 
-*Repris : monnaie, transferts, prêts, contrats d'embauche. À créer : escales, marchés, factions, réputation, installation de modules.*
+*Repris : monnaie, transferts, prêts, contrats d'embauche, institution avec succession et légitimité. À créer : escales, marchés, factions, réputation, installation de modules.*
 
 ## 8. Choix ouverts
 
-1. **Durée** : le README annonce 2155-2255. Un siècle suppose plusieurs générations d'équipage ; sinon 2155 est seulement la date de départ.
-2. **Taille de l'équipage** : proposition, 8 personnes au départ et 30 au plus.
-3. **Lieu** : proposition, le système solaire, puisque rien ne dépasse la lumière.
+1. **Proxima** : proposition, un horizon qu'on n'atteint pas, mais qui divise les factions et l'équipage.
+2. **Fin de partie** : proposition, l'aventure d'un équipage dure quelques années de jeu ; 2255 reste la date vers laquelle le monde tend.
+3. **Taille de l'équipage** : proposition, 8 personnes au départ et 30 au plus.
 4. **Autorité** : proposition, le joueur incarne le capitaine, qui peut être trompé, blessé ou destitué.
 5. **Mort** : proposition, définitive, sans retour à une sauvegarde antérieure.
 6. **Technique** : proposition, partir du moteur Python existant et n'envisager Nim que si la vitesse l'exige.

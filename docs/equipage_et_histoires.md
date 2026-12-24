@@ -1,6 +1,6 @@
 # Équipage et histoires
 
-Complète les [règles du jeu](regles.md). Version 0.3, 24 décembre 2026. Propositions à discuter ; rien n'est encore codé.
+Complète les [règles du jeu](regles.md). Version 0.4, 24 décembre 2026. Propositions à discuter ; rien n'est encore codé.
 
 Le jeu repose sur deux plaisirs qui se nourrissent :
 
