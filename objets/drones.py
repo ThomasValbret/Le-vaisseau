@@ -55,7 +55,7 @@ class Drone:
         """composants : identifiants, répétés s'il y en a plusieurs. sues : technologies connues, pour les versions."""
         self.nom, self.composants, self.sues = nom, tuple(composants), frozenset(sues)
         for x in self.composants:
-            if x not in OBJETS or OBJETS[x].type not in ("composant", "arme", "defense"):
+            if x not in OBJETS or OBJETS[x].type not in ("composant", "arme", "defense", "detecteur", "furtivite"):
                 raise Refus(f"« {x} » ne se monte pas sur un drone.")
             if OBJETS[x].type != "composant" and not OBJETS[x].sur("drone"):
                 raise Refus(f"{OBJETS[x].nom} : trop lourd pour un drone.")
@@ -71,6 +71,15 @@ class Drone:
         self.masse_seche = sum(x["masse"] for _, x in v)
         self.masse = self.masse_seche + self.total["ergols"]
         self._verifier()
+
+    def etat(self, poussee=0, actif=False):
+        """Ce que detection.signature lit : en ligne droite et silencieux, sauf indication contraire."""
+        return {"taille": self.chassis["longueur"], "poussee": poussee, "chaleur": min(1000, self.total["chaleur"]), "actif": actif, "brouille": self.total["brouillage"] > 0 and actif,
+                "reacteur": "reacteur_drone" in self.composants, "modules": [o.id for o, _ in self.valeurs if o.type == "furtivite"]}
+
+    def detecteurs(self):
+        """Ses yeux, pour detection.chance_detection."""
+        return [o.id for o, _ in self.valeurs if "canal" in o.details]
 
     def _verifier(self):
         t, c = self.total, self.chassis
