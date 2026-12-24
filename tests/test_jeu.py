@@ -35,7 +35,7 @@ class Bord(unittest.TestCase):
         self.assertEqual(next(v for v in e["port"]["vols"] if v["choisi"])["cle"], autre["cle"])
         e = j.agir({"type": "ligne", "ligne": "partir"})
         self.assertEqual(e["mission"]["vol"], autre["texte"])
-        self.assertIn("accélération", e["mission"]["phase"])
+        self.assertIn("orbite", e["mission"]["phase"])
 
     def test_choisir_ses_missiles_a_quai(self):
         j = Jeu()
@@ -135,6 +135,18 @@ class Combats(unittest.TestCase):
         self.assertEqual(e["mode"], "bord")
         self.assertIn("CE QUI RESTE", "\n".join(e["console"]))
         self.assertIn("Combat contre un chasseur", e["journal"][-1])
+
+    def test_changer_de_vol_en_route(self):
+        j = Jeu()
+        j.agir({"type": "homme", "action": "accepter"})
+        j.agir({"type": "ligne", "ligne": "partir"})
+        m = j.agir({"type": "temps", "n": 1440})["mission"]
+        self.assertTrue(any(v["actuel"] for v in m["suites"]))
+        autre = next(v for v in m["suites"] if not v["refus"] and not v["actuel"])
+        e = j.agir({"type": "ligne", "ligne": "vol " + autre["cle"]})
+        self.assertIsNone(e["refus"])
+        self.assertEqual([v["cle"] for v in e["mission"]["suites"] if v["actuel"]], [autre["cle"]])
+        self.assertEqual(j.c.vie["quarts"]["voyage"]["jours"], e["mission"]["duree"] - e["mission"]["jours"])
 
     def test_la_carte_suit_l_heure_et_ne_change_rien(self):
         j = Jeu()

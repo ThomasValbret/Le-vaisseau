@@ -33,6 +33,23 @@ class Elan(unittest.TestCase):
         self.assertAlmostEqual(t - 600, t2, places=3)
         self.assertAlmostEqual(passe, passe2, places=3)
 
+    def test_il_faut_se_retourner_pour_freiner(self):
+        def vitesse(**plus):
+            b = calme(bataille(bord={**BORD, **plus}))
+            b.forcer("manoeuvre", {"mode": "cap", "angle": 180, "poussee": 100})
+            avant = b.nous.vx
+            for _ in range(60):
+                b._seconde()
+            return avant - b.nous.vx, b
+        perdu, b = vitesse(demi_tour=100)
+        self.assertEqual(perdu, 0)                                      # la coque tourne encore
+        self.assertGreater(b.tourne, 0)
+        for _ in range(60):
+            b._seconde()
+        self.assertEqual(b.tourne, 0)
+        self.assertGreater(vitesse(demi_tour=100, proue=.8)[0], 0)      # des moteurs de proue freinent tout de suite
+        self.assertGreater(vitesse()[0], vitesse(demi_tour=100, proue=.8)[0])
+
     def test_pousser_deplace_le_croisement_sans_l_empecher(self):
         ecarts = {}
         for mode in ("approche", "balistique", "ecart"):

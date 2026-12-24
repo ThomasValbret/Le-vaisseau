@@ -1,6 +1,7 @@
 """La carrière du chantier, avec de rares combats en route dont les traces restent."""
 
 from chantier import contenu as C
+from chantier import machines as M
 from chantier import propulsions as PR
 from chantier.histoire import tirage
 from chantier.interface import AIDE, ecran_etat, ecran_mission, ecran_plan, executer
@@ -60,7 +61,12 @@ def engager(c, adversaire, lire=None, **mission):
     d = c.exporter()
     regles = {**options, **mission, "profil": groupe(d, options["drones"])}
     if hasattr(lire, "bataille"):
-        d["acceleration"] = PR.utile(c, delai=10)[0]     # un moteur plus lent à allumer ne sert pas dans un combat
+        d["acceleration"], moteur = PR.utile(c, delai=10)     # un moteur plus lent à allumer ne sert pas dans un combat
+        if moteur:
+            route, combat = PR.caracteristiques(c, moteur), PR.caracteristiques(c, moteur, True)     # les armes se servent d'abord en énergie
+            d["acceleration"] *= combat["poussee"] / route["poussee"] if route["poussee"] else 1
+            d["proue"] = combat["freinage"] / combat["poussee"] if combat["poussee"] else 0
+        d["demi_tour"] = 60 * M.retournement(c.vaisseau, PR.masse(c))
         d["translation"] = PR.translation(c)
         d["tolere"] = PR.limite(c)(1)        # ce que le corps le plus fragile du bord supporte pendant une heure
         bord = {**armes_du_bord(d, SA.titres(c.societe, SA.BORD)), "flotte": embarques(d)}

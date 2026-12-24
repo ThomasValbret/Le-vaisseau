@@ -336,7 +336,9 @@ class Jeu:
              "journal": [f"Jour {j} : {t}" for j, t in c.journal[-40:]], "choix": espace.choix()}
         if m:
             r["mission"] = {"titre": m["contenu"]["titre"], "de": m["contenu"]["de"], "vers": m["contenu"]["vers"], "jours": m["jours"], "duree": m["duree"], "ordre": m["contenu"].get("ordre", ""),
-                            "vol": dire_vol(m["plan"]), "phase": _phase(m["plan"], (m["jours"] + (q["minute"] / 1440 if voyage else 0)) / max(1, m["duree"]))}
+                            "vol": dire_vol(m["plan"]), "phase": _phase(m["plan"], (m["jours"] + (q["minute"] / 1440 if voyage else 0)) / max(1, m["duree"])),
+                            "suites": [{"cle": f"{p['moteur']} {p['allure']}", "nom": f"{PR.PROPULSIONS[p['moteur']]['nom']}, {PR.ALLURES[p['allure']]['nom'].lower()}", "jours": p["jours"] and p["jours"] - m["jours"], "tonnes": round(sum((p.get("tonnes") or {}).values()), 1), "refus": p["refus"],
+                                        "actuel": (p["moteur"], p["allure"]) == (m["plan"]["moteur"], m["plan"]["allure"])} for p in PR.suites(c)] if voyage and not e else []}
             if e:
                 r["decision"] = {"texte": e["texte"], "choix": [{"n": i, "texte": o["texte"], "combat": "combat" in o, "obstacle": x} for i, (o, x) in enumerate(c.choix(), 1)]}
         else:
@@ -382,8 +384,8 @@ def dire_vol(p):
 
 
 def _phase(p, f):
-    nom, a = PR.phase(p, max(0, min(1, f)))
-    return f"{nom}, {_g(a)}"
+    x = PR.situer(p, max(0, min(1, f)) * p["jours"])
+    return f"{x['phase']}, {_g(x['acceleration'])}" + (f", {x['vitesse']:.0f} km/s" if x["vitesse"] >= 1 else "")
 
 
 def dire_ordre(o):
