@@ -1,8 +1,13 @@
 # Le vaisseau : règles du jeu
 
-Version 0.1, 24 décembre 2026. Ce sont des propositions à discuter ; rien n'est encore codé.
+Version 0.2, 24 décembre 2026. Ce sont des propositions à discuter ; rien n'est encore codé.
 
 En 2155, vous commandez un vaisseau et son équipage. Les machines savent fabriquer n'importe quelle nouvelle, image ou voix. Ce qu'un humain a vu lui-même, et accepte de répéter devant vous, est donc devenu rare et cher. Vous gardez le vaisseau en état, vous gagnez de quoi le faire évoluer, et vous décidez qui croire.
+
+**« Jeu double » a deux sens ici :**
+
+- **Double jeu.** Équipage, factions et capitaine peuvent mentir ou trahir, toujours pour des raisons (section 6).
+- **Deux jeux en un.** Le mode Vaisseau, à l'heure, et le mode Combat, à la minute, partagent le même vaisseau et le même équipage (section 5).
 
 **Origine des règles.** Chaque section indique ce qui vient du moteur [nimGen_pyGen](https://github.com/ThomasValbret/nimGen_pyGen) :
 
@@ -65,24 +70,54 @@ Chaque module a un **état** (0 à 1000), une **consommation**, une **chaleur** 
 
 ## 5. Combat
 
-Le combat est lent à préparer et bref à subir. Il se joue sur les distances, la chaleur et l'incertitude.
+**Un seul vaisseau, deux modes.** Le combat n'a aucune statistique propre : il lit l'état réel du mode Vaisseau et y écrit ses conséquences.
 
-1. **Détecter.** Un vaisseau chaud se voit de loin. On connaît d'abord une direction, puis une distance, puis une identité probable.
-2. **Décider.** Fuir, parler, brouiller, leurrer ou tirer. Chaque choix coûte de l'énergie et de la chaleur.
-3. **Subir.** Pas de barre de vie : un tir touche un module et ceux qui s'y trouvent.
-4. **Tenir.** L'issue dépend souvent des réparations, des soins et du sang-froid.
+| Dans le mode Vaisseau | En combat |
+|---|---|
+| radiateur mal réparé | moins de tirs avant la surchauffe |
+| missiles vendus ou non payés | salves plus maigres |
+| artilleuse épuisée | réaction plus lente |
+| deux officiers en conflit | ordres transmis avec retard |
+| capteur piraté à l'escale | faux contact à l'écran |
 
-Pendant un combat, le temps passe à la minute et s'arrête à chaque décision. L'interface tient sur un écran de texte :
+Au retour, les brèches, les blessés, les morts, les stocks vides et les rancunes restent.
+
+**L'esprit : une bataille navale dans l'espace**, à la manière des romans *Honor Harrington*. La poursuite dure des heures, les échanges de tirs quelques minutes. On gagne surtout par la position, la préparation et le sang-froid.
+
+1. **Approcher.** Un vaisseau garde son élan : freiner prend autant de temps qu'accélérer. Le cap choisi tôt décide de qui pourra tirer, et de qui pourra encore fuir.
+2. **Identifier.** Les signaux mettent du temps à arriver. On voit l'ennemi là où il était, et il peut se faire passer pour un autre.
+3. **Tirer par salves.** Les missiles portent loin mais sont comptés. Une salve doit être assez dense pour saturer la défense adverse. À courte portée, les armes à énergie sont dévastatrices pour les deux camps.
+4. **Se défendre par couches.** Brouillage, puis leurres, puis antimissiles, puis tir rapproché. Tourner le vaisseau choisit le flanc exposé.
+5. **Encaisser.** Pas de barre de vie : un impact touche un module et ceux qui s'y trouvent. Le capitaine arbitre entre réparer, soigner et continuer à tirer.
+6. **Rompre ou se rendre.** Fuir, négocier et se rendre sont de vraies issues, avec des suites diplomatiques.
+
+Le temps passe à la minute et s'arrête à chaque décision.
+
+**Assistance IA, selon l'IA.** L'aide reçue dépend de l'IA installée à bord. C'est un module : elle s'achète, s'use, se pirate et a une origine. Quatre traits la décrivent :
+
+- **compétence** : qualité de ses calculs de tir, de trajectoire et d'identification ;
+- **franchise** : elle annonce ses doutes, ou les cache ;
+- **autonomie** : elle conseille, exécute sur ordre, ou agit seule ;
+- **loyauté** : envers le capitaine, son fabricant ou une faction.
+
+| Exemple d'IA | Apporte | Risque |
+|---|---|---|
+| Ancienne militaire | excellentes salves | pousse à l'affrontement |
+| Civile de fret | navigation, économies | faible au tir, préfère fuir |
+| Offerte par une faction | très complète | sert aussi les intérêts du donateur |
+| Aucune | rien à pirater | tout repose sur l'équipage |
+
+L'IA propose, avec sa confiance affichée. L'équipage peut la contredire, et le capitaine tranche. Lui déléguer fait gagner du temps, mais expose à ses erreurs et à son piratage.
 
 ```
-T+14 min   CONTACT 1   cap 042   distance 8 000 à 11 000 km
-           cargo civil ? (confiance 55 %, source : capteurs)
-CHALEUR ######----   ÉNERGIE ########--   COQUE : brèche en soute
-Équipage : 7 aptes, 1 blessé (Ines, atelier)
-> [1] fuir  [2] appeler  [3] brouiller  [4] leurrer  [5] tirer
+T+14 min   CONTACT 1   se rapproche   portée de missile dans 22 min
+           cargo civil ? (IA : 80 %)   « Trop chaud pour un cargo » (Ines)
+CHALEUR ######----   MISSILES 12   ANTIMISSILES 20   Radiateur 2 : 40 %
+IA (ancienne militaire) : salve de 6 dès la portée atteinte
+> [1] virer  [2] appeler  [3] brouiller  [4] leurrer  [5] suivre l'IA
 ```
 
-*À créer entièrement, y compris le passage de l'heure à la minute.*
+*À créer entièrement : mouvement, armes, IA de bord et passage de l'heure à la minute. Repris : l'état des personnes que le combat lira.*
 
 ## 6. Information et guerre électronique
 
@@ -94,11 +129,21 @@ Le jeu sépare trois choses :
 
 Toute information affichée porte sa source et sa date. L'écran montre ce que le bord croit, pas la vérité.
 
+**Le double jeu a des raisons.** Personne ne trahit au hasard. Un mensonge ou une trahison exige trois choses, enregistrées avant l'acte :
+
+- **un mobile** : dette, peur, proche menacé, promesse rompue, conviction, ambition ou loyauté plus ancienne ;
+- **une occasion** : un accès, un moment, un interlocuteur ;
+- **un calcul** : ce que la personne pense gagner ou protéger vaut plus que le risque et que ses liens à bord.
+
+Supprimer le mobile peut empêcher l'acte : payer la dette, tenir la promesse, mettre le proche à l'abri. Tout acte laisse au moins un indice trouvable, et le joueur peut comprendre après coup pourquoi c'est arrivé. Un indice n'est pas une preuve : un innocent peut avoir un mobile.
+
+Les factions suivent la même règle avec leurs intérêts. Le capitaine aussi peut jouer double jeu : promettre à deux camps, cacher un danger à l'équipage. Ceux qui le découvrent en tiennent compte.
+
 **Attaquer l'information.** Brouiller cache, leurrer invente, usurper fait parler un faux interlocuteur, pirater modifie ce qu'affichent vos instruments. Se défendre, c'est recouper, couper une liaison ou envoyer quelqu'un voir.
 
 **La valeur de l'humain.** Un témoin direct vaut plus qu'un message, quel que soit le nombre de copies de ce message. Le témoignage s'achète, se protège et se perd avec la personne. Un témoin peut aussi mentir, se tromper ou être acheté.
 
-*Repris : observations avec source, date et fiabilité ; témoins ; questions et enquêtes ; identité prétendue. À adapter : le mensonge n'existe que pour cacher une liaison, il faut l'étendre à tout sujet ; répéter un message finit par convaincre (croyance de 529 après un envoi, 791 après dix, sur 1000) ; il faudra remonter à la source d'origine pour ne la compter qu'une fois. À créer : capteurs, brouillage, leurres, piratage.*
+*Repris : causes enregistrées pour chaque événement, choix pesant gains, liens et risques ; observations avec source, date et fiabilité ; témoins ; questions et enquêtes ; identité prétendue. À adapter : le mensonge n'existe que pour cacher une liaison, il faut l'étendre à tout sujet ; répéter un message finit par convaincre (croyance de 529 après un envoi, 791 après dix, sur 1000) ; il faudra remonter à la source d'origine pour ne la compter qu'une fois. À créer : mobiles, indices, capteurs, brouillage, leurres, piratage.*
 
 ## 7. Commerce et diplomatie
 
@@ -112,7 +157,7 @@ Chaque faction garde la mémoire de vos actes, ou de ce qu'on lui en a rapporté
 
 ## 8. Choix ouverts
 
-1. **« Jeu double »** : double jeu (hypothèse de cette version), deux joueurs, ou deux jeux en un ?
+1. **Technologie de combat** : proposition, garder la tactique navale d'*Honor Harrington* mais pas sa propulsion ni ses boucliers gravitiques, pour rester crédible en 2155.
 2. **Durée** : le README annonce 2155-2255. Un siècle suppose plusieurs générations d'équipage ; sinon 2155 est seulement la date de départ.
 3. **Taille de l'équipage** : proposition, 8 personnes au départ et 30 au plus.
 4. **Lieu** : proposition, le système solaire, sans voyage plus rapide que la lumière.
@@ -122,4 +167,4 @@ Chaque faction garde la mémoire de vos actes, ou de ce qu'on lui en a rapporté
 
 ## Premier prototype proposé
 
-Quatre modules, quatre personnes, une brèche et un message peut-être faux. S'il est déjà intéressant de choisir qui envoyer et qui croire, le reste peut suivre.
+Quatre modules, quatre personnes, une IA, un membre d'équipage qui a une raison de mentir et une seule rencontre hostile. Le test : une négligence en mode Vaisseau doit se payer en combat, et une blessure en combat doit peser au retour.
