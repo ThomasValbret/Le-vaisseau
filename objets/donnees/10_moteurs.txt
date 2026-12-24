@@ -1,0 +1,28 @@
+# Moteurs d'appoint, tuyères de translation, réservoirs, et ceux qui s'en occupent
+C | tuyere_solide | Propulseur solide de drone | propergol_solide, +propulsion_hybride, +propergol_pilotable | une seule fois, mais tout de suite [masse=90 poussee=180000 ejection=2700 chaleur=60 kw=1 signature=60]
+C | tuyere_methane | Moteur au méthane | moteur_methane, +rallumage_vide, +detonation_rotative, +allumage_laser | on fait le plein sur Mars [masse=140 poussee=100000 ejection=3700 chaleur=40 kw=2]
+C | tuyere_hydrogene | Moteur à hydrogène | moteur_hydrogene, +detonation_rotative, +hydrogene_metallique, +allumage_laser | le plus sobre des moteurs qui brûlent [masse=190 poussee=90000 ejection=4600 chaleur=35 kw=3]
+C | tuyere_hall | Moteur à effet Hall de drone | propulsion_hall, +cathodes_durables, +ecran_magnetique_moteur | une lueur bleue pendant des mois [masse=60 poussee=120 ejection=22000 chaleur=30 kw=40]
+C | tuyere_magnetoplasma | Moteur magnétoplasmadynamique | magnetoplasma, +plasma_ondes, +induction_pulsee | il boit le courant d'un petit vaisseau [masse=350 poussee=1500 ejection=45000 chaleur=200 kw=180]
+C | tuyeres_gouttelettes | Tuyères à gouttelettes | electronebulisation, +cathodes_durables | se place au millimètre [masse=15 couple=200 poussee=5 ejection=35000 kw=3]
+C | tuyeres_arc | Tuyères à arc | electrothermique, +solaire_thermique | du gaz froid, un éclair, du gaz chaud [masse=40 couple=8000 poussee=600 ejection=8000 kw=20]
+C | reservoir_hydrures | Réservoir à hydrures | hydrures, +hydrogene_sans_perte, +reservoirs_tresses | percé, il ne fuit même pas [masse=150 ergols=1100]
+C | reservoir_tresse | Réservoir tressé | reservoirs_tresses, +ergols_gelifies | on le soulève d'une main tant qu'il est vide [masse=30 ergols=800]
+S | chambre_gazeuse | Chambre à cœur gazeux | coeur_gazeux, +coeur_particules, +postcombustion_nucleaire | un hublot de quartz, et personne ne regarde [poussee+20 autonomie_ergols+14 radiation-6]
+S | salle_injection | Salle d'injection | moteur_methane/moteur_hydrogene, +detonation_rotative, +rallumage_vide, +allumage_laser | dix mille soudures, une seule compte [manoeuvre+6 autonomie_ergols+3]
+S | salle_ondes | Salle des antennes à plasma | plasma_ondes, +induction_pulsee, +magnetoplasma | deux manettes : fort, ou longtemps [autonomie_ergols+10 poussee+4 energie-4]
+M | banc_cathodes | Banc des cathodes | cathodes_durables, +ecran_magnetique_moteur, +propulsion_hall | on en change une en marche, si l'on ne tremble pas [autonomie_ergols+3 entretien-3] dans=moteur
+M | lance_particules | Lit de particules de rechange | coeur_particules, +postcombustion_nucleaire | des billes que l'on compte deux fois [poussee+7 radiation-2] dans=moteur
+M | boite_relance | Coffret de relance | relance_plasma, +arret_net | un sifflement, puis le moteur repart [manoeuvre+6] dans=moteur
+M | coupe_jet | Coupe-jet | arret_net, +relance_plasma | un bouton que tout le monde sait trouver [securite+4 manoeuvre+3] dans=moteur
+M | allumeur_laser | Allumeur laser | allumage_laser, +rallumage_vide | un éclair, et toute la chambre prend [manoeuvre+4] dans=moteur
+M | cryostat_ergols | Cryostat sans perte | hydrogene_sans_perte, +hydrures, +hydrogene_metallique | il ronronne, et rien ne s'échappe [autonomie_ergols+6 energie-1] dans=reservoir
+M | vessie_gel | Vessies à gel | ergols_gelifies, +reservoirs_tresses | la fuite se ramasse à la spatule [securite+4] dans=reservoir
+M | miroir_solaire | Four solaire de propulsion | solaire_thermique, +electrothermique | pousse tout doucement dès qu'il fait jour [autonomie_ergols+4] dans=reservoir
+P | motoriste | Motoriste | rallumage_vide, +moteur_hydrogene, +moteur_methane, +detonation_rotative, +propulsion_hybride | reconnaît un mauvais départ au bruit [poussee+3 securite+3] specialite=machines
+P | electricien_jet | Électricien de jet | cathodes_durables, +ecran_magnetique_moteur, +plasma_ondes, +electronebulisation, +electrothermique | parle d'usure en microns [autonomie_ergols+4 entretien-3] specialite=machines
+U | moteur_hybride_munition | Moteur à poudre commandée | propergol_pilotable, munition_modulaire, +propulsion_hybride | il attend, il repart, il attend [masse=75 poussee=50000 ejection=3300 ergols=140]
+H | usine_methane | Usine à méthane | moteur_methane, +solaire_thermique, +ergols_gelifies | l'air de Mars entre, le plein sort [autonomie+2 couts-1] risque=explosion
+H | presse_hydrogene | Presse à hydrogène métallique | hydrogene_metallique | deux diamants, et beaucoup de prudence [autonomie+3 conflits+2] risque=explosion
+E | banc_moteurs | Banc d'essai des moteurs | propulsion_hybride, +induction_pulsee, +coeur_gazeux, +detonation_rotative | on y perd ses sourcils [prosperite+2] dans=terrain
+E | cuve_hydrogene | Cuve à hydrogène de port | hydrogene_sans_perte, +hydrures, +moteur_hydrogene | tous les vaisseaux y passent [couts-1 prosperite+1] dans=terrain

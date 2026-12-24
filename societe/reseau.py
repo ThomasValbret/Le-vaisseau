@@ -24,6 +24,7 @@ from . import ondes as O
 from . import politiques as P
 from . import populations as G
 from . import querelles as Q
+from . import recherche as E
 from . import volontes as V
 from .ames import verbe
 from .catalogue import ACCORD, AFFINITES, BESOINS, FACTION, GENRES, LIEUX, OU, au, distance, jours, org, pretendants
@@ -106,7 +107,7 @@ def maitres(s, id_):
 
 
 def brancher(s, monde):
-    monde.acces = partial(acces, s)
+    monde.acces, monde.elan, monde.berceau = partial(acces, s), partial(E.elan, s), partial(E.berceau, s)
 
 
 # --- Création ----------------------------------------------------------------------------
@@ -142,6 +143,7 @@ def nouveau(m, monde=None):
     for f in H.LIEU:
         s["pouvoir"][f] = max(pretendants(s, f), key=lambda o: s["orgs"][o]["influence"])
     V.animer(s, m, r)
+    E.appris(s, monde)
     C.nouveau(s, m, r)
     P.nouveau(s, r)
     O.nouveau(s, m, r)
@@ -149,6 +151,7 @@ def nouveau(m, monde=None):
     M.nouveau(s, r)
     G.nouveau(s, m)
     G.poser(s, m)
+    E.mesurer(s, m)
     Q.nouveau(s, m, r, monde)
     W.nouveau(s, m, r)
     for _ in range(30):  # assez de voyages passés pour que des témoins existent
@@ -379,6 +382,7 @@ def _decouvertes(s, m, r, monde):
         if mois >= s["mois_techno"] and id_ not in s["savoirs"] and DIFFUSION[TECHNOS[id_].palier]:
             _inventer(s, id_, lieu)
             Q.ouvrir(s, m, r, id_, next(iter(s["savoirs"][id_])))
+            E.recolter(s, m, id_, next(iter(s["savoirs"][id_])))
             if TECHNOS[id_].palier >= 3 and not TECHNOS[id_].generique:
                 o = next(iter(s["savoirs"][id_]))
                 qui = s["inventeurs"][id_][1] if id_ in s["inventeurs"] else org(s, o).nom
@@ -569,4 +573,6 @@ def avancer(s, m, monde=None, lieu=None):
     if monde:
         _enseigner(s, m, r)
         _decouvertes(s, m, r, monde)
+        E.appris(s, monde)
+    E.mesurer(s, m)
     return _a_bord(s, m, lieu)

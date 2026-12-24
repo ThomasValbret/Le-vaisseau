@@ -1,0 +1,18 @@
+# Locaux et supports de rangement, d'après docs/rangements.md
+S | pharmacie_bord | Pharmacie de bord | chirurgie, +reanimation | tenir les médicaments à portée des soins [soin+3]
+S | magasin_maintenance | Magasin de maintenance | conteneurs, +automatismes | trouver les pièces et les outils pendant une avarie [entretien-3]
+S | garde_manger | Garde-manger | conteneurs, +echangeurs_compacts | préserver les vivres de réserve [rations+3]
+S | local_volatils | Local des produits volatils | cloisonnement, chimie_industrielle | confiner les vapeurs en cas de fuite [securite+3]
+S | magasin_explosifs | Magasin d'explosifs | cloisonnement, conteneurs | isoler les stocks classés explosifs [securite+3]
+M | casier_arrime | Casier arrimé | conteneurs | retenir les petites boites et les outils [securite+1] dans=magasin_maintenance
+M | casier_sec | Casier sec | conteneurs, isolation_multicouche | maintenir le stock au sec [rations+2] dans=garde_manger
+M | rack_arrimage | Rack d'arrimage | conteneurs | immobiliser les caisses et les pièces de rechange [securite+2] dans=soute
+M | armoire_froide_medicale | Armoire froide médicale | echangeurs_compacts, chirurgie | tenir les médicaments réfrigérés séparés des repas [soin+2] dans=pharmacie_bord
+M | armoire_froide_alimentaire | Armoire froide alimentaire | echangeurs_compacts, conteneurs | garder les portions périssables à température [rations+2] dans=garde_manger
+M | armoire_confinee | Armoire confinée | cloisonnement, chimie_industrielle | retenir les cartouches et isoler leurs vapeurs [securite+2] dans=local_volatils
+M | armoire_froide_confinee | Armoire froide confinée | echangeurs_compacts, chimie_industrielle, cloisonnement | confiner les vapeurs et garder le stock au froid [securite+2] dans=local_volatils
+M | coffre_explosifs | Coffre d'explosifs | conteneurs, cloisonnement | retenir les colis du magasin dédié [securite+2] dans=magasin_explosifs
+M | congelateur | Congélateur | echangeurs_compacts, +pompe_magnetocalorique | si quelqu'un oublie la porte, on mange tout le soir même [rations+2 energie-1] dans=garde_manger
+M | cuve_cryogenique | Cuve cryogénique | cryogenie_embarquee, +hydrogene_sans_perte, +refroidissement_laser | elle fume, et l'on n'y met pas les doigts [securite+1 energie-1] dans=magasin_maintenance
+M | vivarium | Vivarium arrimé | hydroponie, +lumiere_circadienne | de l'air, de la lumière, et quelqu'un pour y penser [moral+2 energie-1] dans=serre
+M | coffre_blinde | Coffre blindé | radioprotection, +blindage_gradue, +blindage_gamma | on y entre par écrit [radiation+2 masse+1] dans=local_volatils

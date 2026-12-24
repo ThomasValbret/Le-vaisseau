@@ -1,4 +1,4 @@
-"""Comment vont les gens : huit mesures par région et par habitat, et ce qui arrive quand elles se dégradent.
+"""Comment vont les gens : neuf mesures par région et par habitat, et ce qui arrive quand elles se dégradent.
 
 Chaque mesure va de 0 à 100 et suit lentement ses causes : les politiques de ceux qui décident, l'argent, les stocks,
 les réseaux, les murs, l'époque. La colère s'en déduit. Les évènements ne sont pas tirés au sort dans une liste :
@@ -42,7 +42,7 @@ def _lois(s, bilans, l, o=None, rebelle=False):
 
 
 def _causes(s, m, l, y=None):
-    """Vers quoi vont les huit mesures, sans compter les politiques."""
+    """Vers quoi vont les neuf mesures, sans compter les politiques."""
     corps = generer(s["graine"])
     c = corps[y["corps"] if y else B.CENTRES[l]]
     o = B.maison(s, y["proprio"]) if y else s["pouvoir"].get(FACTION.get(l)) or max(au(s, l), key=lambda x: s["orgs"][x]["influence"])
@@ -61,6 +61,9 @@ def _causes(s, m, l, y=None):
         "repression": 40 - 0.22 * v["liberte"] + 0.3 * peur + _douce(m, "surveillance", 9) + (0.25 * max(0, y["autonomie"] - 50) + 14 * (y["objectif"] == "garder") if y else 0),
         "inegalites": 48 - 0.2 * v["partage"] + _douce(m, "inegalites", 14),
     }
+    ecoles = 5 * (("atelier_ecole" in y["equipements"]) + ("metiers" in y["equipements"])) if y else 6
+    x["education"] = 36 + ecoles + 2 * min(3, ici.get("laboratoire", 0)) + 0.15 * (p["aisance"] - 50) + 0.1 * (p["information"] - 50) + 0.05 * v["verite"] + 0.04 * v["temps"] + s.get("recherche", {}).get("acquis", 0)
+    x["technique"] += 0.2 * (p["education"] - 50)
     commun = 9 if y and y.get("communaute") else 0  # on a choisi ses voisins
     x["bonheur"] = 50 + 0.3 * (p["sante"] - 50) + 0.3 * (p["aisance"] - 50) + 0.15 * (p["information"] - 50) - 0.3 * (p["repression"] - 42) - 0.2 * (p["inegalites"] - 48) + commun + (0.15 * (NATURES[y["nature"]].confort - 55) if y else 0)
     x["espoir"] = 50 + 0.35 * (p["bonheur"] - 50) + 0.2 * (p["technique"] - 50) + 0.06 * v["essor"] - 0.35 * peur + commun - crise
@@ -160,6 +163,7 @@ def _arriver(s, m, r, l, id_=None):
         elif type_ == "fuite_cerveaux":
             texte = f"{ou}, les ingénieurs partent là où l'on a des outils"
             s["orgs"][o]["influence"] = max(3, s["orgs"][o]["influence"] - 2)
+            p["education"] *= 0.9
         else:
             texte = f"{ou}, on ouvre des écoles avant d'en avoir besoin ; les gens font des projets"
             s["orgs"][o]["opinion"] = min(100, s["orgs"][o]["opinion"] + 6)

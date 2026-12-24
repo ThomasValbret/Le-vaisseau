@@ -6,7 +6,7 @@ L'idée : une émeute n'est pas tirée au sort dans une liste. Elle vient d'une 
 
 ## 1. Comment vont les gens
 
-Huit mesures de 0 à 100, pour chaque région et chaque habitat : santé, confiance en l'avenir, bonheur, niveau de vie, accès aux techniques, accès à l'information, répression, inégalités. La **colère** s'en déduit.
+Neuf mesures de 0 à 100, pour chaque région et chaque habitat : santé, confiance en l'avenir, bonheur, niveau de vie, accès aux techniques, accès à l'information, éducation, répression, inégalités. La **colère** s'en déduit.
 
 Chaque mesure suit lentement ses causes :
 
@@ -30,11 +30,12 @@ La colère se voit avant d'éclater, dans `evenements` : un vaisseau peut encore
 
 ## 2. Les deux arbres de politiques
 
-38 politiques publiques et 22 politiques d'entreprise. `politique` montre les deux arbres, `politique NOM` une fiche, `politiques LIEU` ce qui est en place.
+45 politiques publiques et 24 politiques d'entreprise. `politique` montre les deux arbres, `politique NOM` une fiche, `politiques LIEU` ce qui est en place.
 
 - Une politique peut en supposer une autre : la police prédictive suppose l'identité vérifiée partout.
 - Certaines s'excluent : on ne protège pas la presse en la censurant.
 - On choisit selon ses valeurs, et selon ce que les gens réclament. Un gouvernement autoritaire répond à la colère par la répression.
+- Cinq attendent une découverte : la notation des citoyens, l'économie planifiée par IA, le gouvernement par la prévision, les naissances sans grossesse et les savoirs implantés.
 - On revient sur ce que l'on ne supporte plus. Qui perd le pouvoir perd ses lois.
 
 Dans les essais, il s'en annonce deux à trois par an dans tout le système.
@@ -70,7 +71,7 @@ Une entreprise qui perd sa façade et son protecteur voit ses livres s'ouvrir le
 
 ## 7. Pour le code
 
-- `s["peuples"][lieu]` et `habitat["peuple"]` : les huit mesures et `colere`.
+- `s["peuples"][lieu]` et `habitat["peuple"]` : les neuf mesures et `colere`.
 - `s["orgs"][o]["politiques"]` : les politiques en place. `politiques.bilan(s, o)` additionne leurs effets.
 - `s["querelles"][technologie]` : pour, contre, principe, tension. `s["interdits"][lieu]` : techniques fermées.
 - `habitat["communaute"]` : clé de `communautes.COMMUNAUTES`. `habitat["branche"]` : but et contrat.
