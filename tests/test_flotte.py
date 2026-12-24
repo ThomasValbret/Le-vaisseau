@@ -138,7 +138,8 @@ class Missions(unittest.TestCase):
                         continue
                     h = habitats[m["etape"]["id"]]
                     vus += 1
-                    self.assertLessEqual(c.trajet(m), min(c.autonomie(), c.vaisseau.bilan()["ergols"]))
+                    self.assertIsNone(c.plan(m)["refus"])
+                    self.assertLessEqual(c.trajet(m), T.DETOUR)
                     confins += h["region"] == "Confins"
                     self.assertIn(m["vers"], C.LIEUX)  # on finit toujours dans un port
                     self.assertIn(h["region"], (m["vers"], "Confins"))

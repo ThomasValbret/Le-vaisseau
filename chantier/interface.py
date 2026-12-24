@@ -16,6 +16,7 @@ from . import histoire as H
 from . import personnel as P
 from . import savoir as S
 from . import plis as PL
+from . import propulsions as PR
 from . import travaux as T
 from . import vie as V
 from .carriere import Carriere
@@ -59,6 +60,7 @@ SERVIR    missions | accepter N | renoncer    ce que ce port propose, au lieu de
           regulariser                         paie le propriétaire d'une coque volée
           garant NOM | cogitateur | capitaine  qui répond des dépêches : vous, une personne formée, ou un passager
           promotion                           achète le grade suivant avec votre influence
+          vol | vol MOTEUR ALLURE | vol auto   quel moteur, et quand le couper
           partir | 1, 2, 3                    part en mission, puis répond aux évènements
           sortie                              une journée de réparations dans l'espace, en mission
           reporter                            fait un courrier avant une longue mission, ou la reprend
@@ -340,9 +342,39 @@ def ecran_mission(c):
     if not c.mission and c.en_attente():
         ecrite, manque = c.en_attente()
         lignes.append(f"L'ONU vous garde une mission, « {ecrite['titre']} », pour le jour où le vaisseau pourra la faire : {', '.join(manque)}.")
+    if not c.mission and duree:
+        lignes.append(f"Vol : {_vol(c.plan(m))}. Pour en changer : vol.")
     if not c.mission:
         obstacles = c.empechements()
         lignes += ["Départ impossible :", *("  - " + o for o in obstacles)] + (["Pour un courrier en attendant : reporter"] if m.get("reportable") else []) if obstacles else ["Le vaisseau est prêt : partir"]
+    return "\n".join(lignes)
+
+
+def _g(a):
+    return _note(float(f"{a / PR.G:.2g}")) + " g"
+
+
+def _vol(p):
+    jours = f"{p['jours']} jour{'s' * (p['jours'] > 1)}" + (f" ({p['jours_bord']} à bord)" if p["jours_bord"] != p["jours"] else "")
+    ergols = f"{_note(round(p['ergols'], 1))} jours d'ergols" if p["ergols"] else "sans ergols"
+    return f"{PR.PROPULSIONS[p['moteur']]['nom']}, {PR.ALLURES[p['allure']]['nom'].lower()} : {jours}, {ergols}, {_g(p['acceleration'])}"
+
+
+def ecran_vol(c):
+    if c.mission:
+        p = c.mission["plan"]
+        phase, a = PR.phase(p, min(1, c.mission["jours"] / c.mission["duree"]))
+        return f"{_vol(p)}.\nEn ce moment : {phase}, {_g(a)}."
+    m = c.mission_suivante()
+    choisi, tous = c.plan(m), PR.plans(c, m)
+    lignes = [f"De {m['de']} à {m['vers']}. Choisir : vol MOTEUR ALLURE. Laisser faire le pilote : vol auto."]
+    lignes += [f" {'>' if p == choisi else ' '} {p['moteur'] + ' ' + p['allure']:24} {_vol(p)}" + (", bridée pour l'équipage" if p["bridee"] else "") for p in tous if not p["refus"]]
+    fermes = [p for p in tous if p["refus"]]
+    if fermes:
+        lignes += ["Impossible pour ce voyage :", *(f"   {p['moteur'] + ' ' + p['allure']:24} {p['refus']}" for p in fermes)]
+    nom, n = PR.fragile(c)
+    heure, dix = (_note(round(PR.limite(c, m)(h) / PR.G, 1)) for h in (1, 240))
+    lignes.append(f"Le corps le plus fragile est celui de {nom}. Le bord supporte {heure} g pendant une heure, {dix} g pendant dix jours.")
     return "\n".join(lignes)
 
 
@@ -449,8 +481,11 @@ def executer(c, ligne):
 
     try:
         ecrans = {"plan": ecran_plan, "capitaine": ecran_capitaine, "camp": ecran_camp, "etat": ecran_etat, "catalogue": ecran_catalogue, "materiaux": ecran_materiaux,
-                  "technos": ecran_technos, "contrats": ecran_contrats, "port": ecran_port, "equipage": ecran_equipage, "postes": ecran_postes, "monde": ecran_monde, "vie": ecran_vie, "liens": ecran_liens, "mission": ecran_mission, "missions": ecran_missions, "vaisseaux": ecran_vaisseaux,
+                  "technos": ecran_technos, "contrats": ecran_contrats, "port": ecran_port, "equipage": ecran_equipage, "postes": ecran_postes, "monde": ecran_monde, "vie": ecran_vie, "liens": ecran_liens, "mission": ecran_mission, "missions": ecran_missions, "vol": ecran_vol, "vaisseaux": ecran_vaisseaux,
                   "journal": lambda c: "\n".join(f"[jour {j}] {t}" for j, t in c.journal) or "Rien encore.", "aide": lambda c: AIDE}
+        if cmd == "vol" and args:
+            c.voler(*([None] if args[0].lower() == "auto" else [a.lower() for a in args[:2]]))
+            return c, ecran_vol(c), True
         if cmd == "technos" and args:
             return c, ecran_champ(c, " ".join(args).lower()), True
         if cmd == "techno":

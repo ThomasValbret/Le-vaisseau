@@ -174,6 +174,7 @@ Certains choix demandent un équipement en état de marche. Bâtir le vaisseau o
 - `chantier/allegeance.py` : pour qui l'on navigue, les révoltes, le renvoi et le travail sans l'ONU.
 - `chantier/dossiers.py` : ce que le capitaine peut lire sur quelqu'un. Tout affichage passe par `c.dossier(nom)`, jamais par la fiche.
 - `chantier/vie.py` : les tâches du voyage, la fatigue et les liens.
+- `chantier/propulsions.py` : les moteurs, les façons de voler et ce que les corps supportent, voir [Propulsions](propulsions.md).
 - `chantier/vaisseau.py` : la grille, l'étanchéité et les bilans, sans affichage.
 - `chantier/carriere.py` : le chantier, l'équipage, les monnaies, les missions, la sauvegarde.
 
