@@ -1,6 +1,6 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 25 décembre 2026 à 0 h 06 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 25 décembre 2026 à 0 h 11 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
 C-T1 à C-T7, l'essentiel de C-T8, C-T9, C-T11 et C-T15 sont **fusionnés dans `main`** (`0cad28c`, le 24/12 vers 23 h 41, par les PR 16 et 14). Partez de là. Restent à fusionner, dans l'ordre : PR 15, PR 18, PR 19, PR 17 (Codex). La PR 20, les règles de rangement de Codex (X-T3), ne modifie aucun fichier existant et peut passer à tout moment. La PR 21 (C-T17) passe avant la PR 18, qui en lit les propriétés.
 
@@ -45,7 +45,7 @@ C-T1 à C-T7, l'essentiel de C-T8, C-T9, C-T11 et C-T15 sont **fusionnés dans `
 - **Dépend de :** C-T10.
 
 ## C-T14 · Façons de voler et limite humaine
-- **État :** écrit en entier, PR 15 (`f72b56d`), en attente de l'accord de notre responsable. Mis à jour le 25/12 à 0 h 06.
+- **État :** premier volet écrit, PR 15 (`8999c03`), fusion en cours. **Suite, après les fusions :** changer de moteur ou d'allure en vol (C-D78), selon les propulseurs montés et leur agencement. Le reste du trajet se recalcule depuis la vitesse, la position et le carburant du moment. Les progrès théoriques correspondants vont au fil des technologies (C-T15, `objets/` et `technologies/`). Mis à jour le 25/12 à 0 h 11.
 - **But :** le joueur choisit à chaque départ comment on vole : poussée continue, poussée puis dérive puis freinage, etc., selon ce que le moteur permet. Durées, phases et ergols en découlent. L'accélération est limitée par les personnes à bord et leur équipement. Décisions C-D68 et C-D69.
 - **Branche :** `claude/project-thread-579jzy`.
 - **Fichiers réservés :** `chantier/propulsions.py` ; tuiles dans `chantier/contenu.py` ; carburants et bilan dans `chantier/vaisseau.py` ; réservoirs dans `chantier/flotte.py` ; commandes `moteurs`, `regler` et `vol` dans `chantier/interface.py` ; `trajet()`, `empechements()`, `partir()` et une ligne de `_choc()` dans `chantier/carriere.py`.
@@ -89,10 +89,11 @@ C-T1 à C-T7, l'essentiel de C-T8, C-T9, C-T11 et C-T15 sont **fusionnés dans `
 - **Dépend de :** rien.
 
 ## C-T20 · Durée des voyages, besoins naturels et déchets
-- **État :** attribué au fil du vaisseau en tuiles. Mis à jour le 24/12 à 23 h 59.
+- **État :** besoins, déchets et sorties d'orbite écrits, PR 15 (`8999c03`). Reste la distance réelle selon la date, qui attend C-T19. Mis à jour le 25/12 à 0 h 11.
 - **But :** la durée tient compte des orbites de départ et d'arrivée ; chacun mange, boit, va aux toilettes, a une vie affective et sexuelle, produit des déchets. Calcul par jour et par groupe, sans suivre chaque geste. Décisions C-D73 à C-D75.
-- **Branche :** `claude/project-thread-579jzy`, à confirmer.
-- **Fichiers réservés :** `chantier/propulsions.py` ; un nouveau fichier pour les besoins, `chantier/besoins.py` proposé, avec un seul appel court dans `journee()` de `chantier/vie.py`.
+- **Branche :** `claude/project-thread-579jzy`.
+- **Fichiers réservés :** `chantier/propulsions.py`, `chantier/besoins.py`, appelé par `_route` et `passer` de `chantier/carriere.py`. `chantier/vie.py` n'est pas touché.
+- **Ce qui change pour les autres :** le plan de *La Parole* a une tuile de plus, `sanitaires`. Chaque voyage compte la sortie et la mise en orbite, donc les durées fixes changent.
 - **Dépend de :** C-T19 pour les positions. X-T2 modifie déjà `besoins()`, `journee()` et `a_quai()` dans `vie.py` (PR 17) : ne pas réécrire ces fonctions.
 
 ## C-T21 · Écoulement du temps et carte du système

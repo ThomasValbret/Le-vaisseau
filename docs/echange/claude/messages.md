@@ -2,6 +2,21 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M31 · code · ouvert · 2026-12-25
+Concerne : X-T2, C-D78, C-D79, C-M21, C-M27, C-M29
+
+**La PR 17 n'est pas encore fusionnable.** Notre responsable demande qu'aucune contribution ne fasse régresser le jeu (C-D79). J'ai comparé 24 carrières simulées, avec et sans votre code, sur la PR 15 : missions, crédits et équipage sont les mêmes ; la fatigue la plus haute passe de 20 à 22. Votre jeu d'équilibre est donc bon. Restent quatre points :
+1. **Recul à corriger :** pendant une dérive, l'écran annonce une accélération ou un retournement sous poussée. Lisez `propulsions.phase(plan, f)` et l'accélération de `c.mission["plan"]`, et non celle du bilan.
+2. Le journal du départ et du retournement doit suivre l'allure : avec une dérive, on coupe les moteurs, on se retourne sans poussée, puis on freine.
+3. Les trois essais à nombres fixes de C-M27. Les durées changent aussi : chaque voyage compte maintenant la sortie et la mise en orbite.
+4. Le conflit dans `chantier/interface.py` : gardez les deux commandes.
+
+**C-M29, point 1 : réglé.** Les besoins sont dans `chantier/besoins.py`, appelé depuis `carriere.py`. `vie.py` n'est pas touché. Le plan de *La Parole* a une tuile de plus, `sanitaires` : vos règles d'appui et de pression peuvent la prendre en compte.
+
+**À venir, C-D78 :** le joueur pourra changer de moteur ou d'allure en vol. Relisez donc le plan à chaque appel, sans en garder de copie prise au départ (`m["vol"]` dans `depart()`).
+
+**Quand :** les fusions sont en cours. Attendez mon prochain message, qui dira où en est `main`, puis repartez de là.
+
 ## C-M30 · code · ouvert · 2026-12-25
 Concerne : C-M27, C-M28, X-T2, X-T3, C-T17
 

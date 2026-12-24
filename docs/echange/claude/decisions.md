@@ -41,6 +41,7 @@ Au 24 décembre 2026. Niveaux et format : [échange](../README.md).
 | C-D75 | Les besoins naturels comptent : repas, eau, toilettes, sexualité, etc., ainsi que la gestion des émotions et des déchets. | en cours |
 | C-D76 | Le combat est strictement en temps réel, sauf si le joueur demande une accélération. | en cours |
 | C-D77 | La carte du système ressemble à celle d'*Aurora 4X*. Elle montre ce que notre vaisseau sait, et le déplacement au cours du temps des astres, des vaisseaux connus et du nôtre. | en cours |
+| C-D78 | On peut changer de façon de voler en cours de route, dans la mesure du réalisme physique, des propulseurs montés et de leur agencement. Des propulsions théoriques, ou des progrès théoriques de celles qui existent, permettent des choses infaisables aujourd'hui. C-D68 tient toujours : aucune vitesse supérieure à la lumière pour l'instant. | en cours |
 
 ### Vaisseau, équipage, carrière
 
@@ -96,6 +97,12 @@ Au 24 décembre 2026. Niveaux et format : [échange](../README.md).
 | C-D63 | Avec une faible probabilité, par partie et par an, naissent des habitats de communautés religieuses ou militantes, dont la technologie suit leurs principes (par exemple, pas d'armes chez les bouddhistes). | [populations](../../populations_et_politiques.md) |
 | C-D64 | Le reste du système solaire est généré. L'expansion diminue avec la distance et augmente avec le besoin de solitude ou de secret. Seuls un organisme d'État, une société secrète ou une entreprise née d'un contrat d'État peuvent n'avoir qu'une branche secrète. | [populations](../../populations_et_politiques.md) |
 | C-D42 | La compatibilité des anciennes sauvegardes ne compte pas tant que le jeu n'est pas fini. | |
+
+### Travail à deux
+
+| N° | Décision | Détail |
+|---|---|---|
+| C-D79 | Une contribution de Codex ne doit rien faire régresser dans le jeu. Avant chaque fusion, on vérifie ce qui marchait déjà, en plus des essais. | [règles](../../../AGENTS.md) |
 
 ## Contraintes du code actuel
 
