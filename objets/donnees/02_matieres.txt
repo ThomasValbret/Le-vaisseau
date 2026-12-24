@@ -1,0 +1,68 @@
+# Matières : matériaux, structure, fabrication, extraction
+X | tuile:coque | Coque | coque_alveolee, +double_coque, +blindage_gradue, +polymeres_autocicatrisants |
+X | tuile:porte | Porte étanche | passages_blindes, +portes_intelligentes |
+X | tuile:atelier | Atelier | atelier_flexible, +impression_multimateriaux, +controle_sans_contact |
+X | piece:fabrique | Fabrique de quartier | atelier_flexible, +recyclage_metaux, +reemploi_epaves |
+X | piece:carreau | Carreau de mine | extraction_regolithe, +prospection_neutrons, +tri_automatique |
+X | piece:glaciere | Glacière | extraction_glace, +separation_membranes |
+X | piece:distillerie | Distillerie d'azote | azote_venus, +separation_membranes |
+X | piece:couronne | Arc de couronne tournante | gravite_rotation, +structures_treillis |
+X | equipement:imprimante | Imprimante à régolithe | extraction_regolithe, +basalte, +prefabriques |
+X | equipement:trieuse | Trieuse magnétique | tri_automatique, +terres_rares |
+X | equipement:four_solaire | Four à arc sous vide | raffinage_solaire, +alliage_refractaire |
+S | citadelle_bord | Citadelle | citadelle, +double_coque, +passages_blindes | la salle où l'on attend quand tout est percé [resistance+10 securite+8 masse+5]
+S | anneau_gravite | Anneau de gravité | gravite_rotation, +structures_treillis, +controle_vibrations | dormir avec un poids [moral+6 soin+6 fatigue-6 masse+6]
+S | module_gonflable | Module gonflable | coque_gonflable, +polymeres_autocicatrisants | une grande pièce qui voyage pliée [moral+5 resistance-3]
+S | coque_ouverte | Baie sans air | coque_ouverte, +section_sans_air, +coque_modulaire | ranger dehors ce qui ne respire pas [masse-4 heures-4]
+S | salle_geometrie | Charnières de carlingue | geometrie_variable, +materiaux_memoire, +materiaux_programmables | le vaisseau se replie pour se battre [manoeuvre+8 resistance+4]
+S | cuve_coque | Cuves de coque vivante | coque_vivante, +mycomateriaux, +biofabrication | la coque cicatrise en mangeant [resistance+8 heures-8 rations-4]
+S | fonderie_bord | Fonderie de bord | recyclage_metaux, +solidification_microgravite, +alliage_refractaire | refaire du neuf avec l'épave d'hier [couts_pieces-8 fabrication+6]
+S | salle_blanche | Salle blanche | nanofabrication, +fab_puces_orbite, +electronique_imprimee | graver des puces sans dépendre d'un port [fabrication+10 piratage+4]
+S | moleculaire | Assembleur moléculaire | fabrication_moleculaire, +transmutation, +chimie_robotisee | presque n'importe quoi, très lentement [fabrication+25 couts_pieces-12]
+S | bureau_plans | Bureau des plans | ingenierie_inverse, +plans_libres, +plans_proteges | démonter ce que l'on ne comprend pas [apprentissage+10]
+M | imprimante_metal | Imprimante à métaux | titane, +impression_multimateriaux, +verre_metallique | une pièce de coque en une nuit [fabrication+6 heures-4] dans=atelier
+M | imprimante_puces | Imprimante à circuits | electronique_imprimee, +graphene, +films_minces | une carte moche, mais une carte [fabrication+4] dans=atelier
+M | scanner_pieces | Scanner de pièces | controle_sans_contact, +pieces_certifiees, +marquage_matiere | dit si la pièce vendue est vraie [entretien-4 securite+3] dans=atelier
+M | extrudeuse_basalte | Fileuse de basalte | basalte, +composite, +nanotubes | des fibres avec du caillou [couts_pieces-4] dans=atelier
+M | nid_reparateurs | Nid de réparateurs | essaim_reparation, +autoreplication_limitee, +assemblage_essaim | mille mains sur la coque [heures-15 entretien-10] dans=atelier
+M | cuve_mycelium | Bac à mycélium | mycomateriaux | des cloisons qui poussent [couts_pieces-3 moral+1] dans=serre
+M | jumeau_coque | Jumeau de structure | jumeau_structure, +memoire_coque, +conception_materiaux | la coque dit où elle va céder [entretien-6 securite+4] dans=pilotage
+M | portes_savantes | Portes à fermeture autonome | portes_intelligentes, +memoire_coque | se ferment avant l'alarme [securite+5] dans=porte
+M | isolateurs | Isolateurs de vibrations | controle_vibrations, +mousse_metallique | un laser qui ne tremble pas [tir+5 fatigue-2] dans=citadelle_bord
+M | panneaux_aerogel | Panneaux d'aérogel | aerogel, +polyethylene | isolent du froid et un peu des rayons [radiation+4 chaleur-2] dans=citadelle_bord
+M | bouclier_polyethylene | Écran de polyéthylène | polyethylene, +bouclier_eau | l'hydrogène arrête ce que le métal fait éclater [radiation+8] dans=couchette
+P | soudeur_vide | Soudeur sous vide | titane, +structures_treillis, +coque_modulaire | un cordon parfait, en gants [heures-6 resistance+2] specialite=machines
+P | metallurgiste | Métallurgiste | conception_materiaux, +verre_metallique, +mousse_metallique, +tungstene | choisit l'alliage avant la forme [resistance+4 couts_pieces-3] specialite=science
+P | contrefacteur | Ingénieur en copie | ingenierie_inverse, +plans_proteges | refait sans permission [apprentissage+6 appuis-2] specialite=machines
+P | prospecteur | Prospecteur | prospection_neutrons, +concession_partagee, +capture_asteroide | sent le métal sous la poussière [commerce+4] specialite=science
+P | ferrailleur | Ferrailleur d'épaves | reemploi_epaves, +demantelement_planetoide | rien n'est perdu [couts_pieces-5] specialite=machines
+O | scellant | Pistolet à scellant | polymeres_autocicatrisants, +nanofabrication | bouche un trou à travers le gant [sortie+8 travail+3] place=main
+O | decoupeur_diamant | Découpeur au diamant | carbone_diamant, +tungstene | coupe tout, lentement [travail+10] place=main
+O | loupe_provenance | Lecteur de marquage | marquage_matiere, +pieces_certifiees | lit d'où vient une pièce [travail+4 parole+3] place=poche
+O | gilet_verre | Gilet en verre métallique | verre_metallique, +nanotubes, +graphene | arrête une lame, pas une balle [sortie+10] place=corps
+H | chantier_nomade | Chantier mobile | chantier_mobile, +assemblage_essaim, +coque_modulaire | va au vaisseau plutôt que l'inverse [couts-2 prosperite+1] risque=dérive
+H | mine_asteroide | Mine d'astéroïde | capture_asteroide, +extraction_autonome, +biolixiviation | on ramène la montagne au village [ressources+2 prosperite+3] risque=éclatement
+H | mine_solaire | Mine de Mercure | mine_mercure, +raffinage_solaire, +essaim_solaire | tout le métal d'un monde brûlé [ressources+3 ecologie-2] risque=surchauffe
+H | plate_forme_nuages | Plate-forme de récolte | ballons_venus, +azote_venus, +ecope_atmospherique | pêcher l'air d'un monde [colonisation+2 prosperite+1] risque=chute
+H | ascenseur | Pied d'ascenseur | ascenseur_spatial, nanotubes, +carbone_diamant | monter sans fusée [couts-6 colonisation+4] risque=rupture du câble
+H | cylindre | Cylindre habité | habitat_cylindrique, +coque_alveolee, +gravite_rotation | une vallée enroulée sur elle-même [demographie+3 colonisation+3] risque=arrêt de la rotation
+H | usine_semence | Usine qui se copie | autoreplication_complete, +autoreplication_limitee | on n'en livre qu'une [prosperite+5 ia+3] risque=prolifération
+H | puces_orbite | Fonderie de puces | fab_puces_orbite, +solidification_microgravite, +terres_rares | le vide y est gratuit [prosperite+2 autonomie+1] risque=embargo
+H | raffinerie_isotopes | Séparateur d'isotopes | separation_isotopique, +extraction_he3, +transmutation | combustible ou bombe, même machine [prosperite+1 conflits+1] risque=vol
+H | mine_he3 | Champ d'hélium 3 | extraction_he3, +extraction_regolithe | gratter la Lune sur un mètre [prosperite+3 ecologie-1] risque=grève
+H | bourse | Bourse des minerais | bourse_minerai, +concession_partagee | le prix du fer se décide ici [prosperite+2 inegalites+2] risque=krach
+E | cuves_bacteries | Cuves à bactéries mineuses | biolixiviation, +enzymes_dessinees | le minerai se dissout tout seul [ecologie+1 couts-1] dans=carreau
+E | tri_total | Trieur total | recyclage_total, +tri_automatique, +separation_membranes | plus de décharge [ecologie+3 couts-1] dans=fabrique
+E | gabarits | Gabarits préfabriqués | prefabriques, +plans_libres | un logement en trois jours [colonisation+1 couts-1] dans=fabrique
+E | cellules_lithium | Cellules à lithium | metallurgie_lithium, +extraction_autonome | du sel aux batteries [prosperite+1] dans=carreau
+C | chassis_leger | Châssis léger | composite, +graphene, +coque_alveolee | un chasseur de deux tonnes [masse=300 charge=2600 attaches=7 longueur=4 blindage=40]
+C | chassis_moyen | Châssis moyen | titane, +verre_metallique, +mousse_metallique | la mule des escadrilles [masse=900 charge=7500 attaches=11 longueur=7 blindage=120]
+C | chassis_lourd | Châssis lourd | structures_treillis, +titane, +nanotubes | porte un vrai réacteur [masse=2600 charge=22000 attaches=18 longueur=13 blindage=220]
+C | chassis_micro | Micro-châssis | electronique_imprimee, +impression_multimateriaux | jetable, donc nombreux [masse=25 charge=320 attaches=4 longueur=1 blindage=5]
+C | chassis_repliable | Châssis repliable | geometrie_variable, +materiaux_memoire | tient dans moins de place et tourne plus vite [masse=1100 charge=7000 attaches=11 longueur=4 blindage=100]
+C | chassis_vivant | Châssis cicatrisant | coque_vivante, +polymeres_autocicatrisants, +materiaux_programmables | revient percé, repart entier [masse=1300 charge=9000 attaches=12 longueur=8 blindage=260]
+C | plaque_tungstene | Plaque de tungstène | tungstene, +blindage_gradue | lourde, et contente de l'être [masse=700 blindage=220]
+C | plaque_graduee | Blindage gradué | blindage_gradue, +mousse_metallique, +basalte | brise l'éclat, puis l'arrête [masse=350 blindage=200]
+C | peau_diamant | Peau de diamant | carbone_diamant, +nanotubes | un laser s'y perd [masse=260 blindage=320]
+C | nid_drone | Micro-atelier embarqué | autoreplication_limitee, +essaim_reparation | répare ses voisins en vol [masse=400 kw=30 blindage=60 repare=200]
+C | benne | Benne à fret | extraction_autonome, +capture_asteroide | un drone qui rapporte [masse=250 fret=3000 prises=2]

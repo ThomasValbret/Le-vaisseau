@@ -1,6 +1,7 @@
 """Les organisations et les flux : python3 -m unittest tests.test_societe"""
 import json
 import unittest
+from random import Random
 from collections import Counter
 from copy import deepcopy
 
@@ -161,7 +162,7 @@ class Flux(unittest.TestCase):
         id_ = next(k for k in t._eligibles if k not in t.arbre.impasses and TECHNOS[k].palier == 3)
         t.decouvrir(id_, "Mars")
         self.assertEqual([l for l in ("Terre", "Lune", "Mars") if t.disponible(id_, l)], ["Mars"])
-        R._decouvertes(s, m, t)
+        R._decouvertes(s, m, Random(1), t)
         self.assertFalse(t.disponible(id_, "Lune"))
         s["savoirs"][id_]["regolithe"] = R.seuil(id_)
         self.assertTrue(t.disponible(id_, "Lune"))
