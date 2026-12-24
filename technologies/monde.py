@@ -30,6 +30,8 @@ MONDES_VOISINS = (  # (étoile, depuis le Soleil, depuis Alpha du Centaure) ; pl
 ATOUTS_DEPART = ("bouclier_poussiere", "fusion_d_he3", "fusion_compacte", "conversion_directe", "striction_magnetique", "fusion_inertielle", "nanotubes", "voile_magnetique")
 # On ne lance pas de nef à 50 % de la lumière avant de savoir comment la première est arrivée.
 ATTEND_ARRIVEE = ("nef_demi_lumiere",)
+# Encore théoriques en 2026, et pour longtemps : aucun budget n'y mène plus tôt.
+PAS_AVANT = {"magnetovoile_poussee": 2180, "poussee_projectiles": 2185, "collecteur_interstellaire": 2215, "fusee_photonique": 2230, "moteur_trou_noir": 2250}
 CONSTRUCTION = (5, 9)       # années de chantier d'une nef
 
 
@@ -49,13 +51,15 @@ class Monde:
         self.connues = {}        # id : (mois, lieu)
         self.impasses = set()    # impasses reconnues publiquement
         self.soutiens = set()
+        self.elan = None         # (id) -> multiplicateur : politique, finances, éducation et idées pressent ou freinent une recherche, voir societe/
+        self.berceau = None      # (id, hasard) -> lieu où la découverte se fait, voir societe/
         self.acces = None        # (id, lieu, mois de découverte) -> bool : les organisations décident, voir societe/
         r = Random(f"monde|{arbre.graine}")
         for id_ in ORDRE:
             if id_ in arbre.connues_2155:
                 # Depuis longtemps pour les plus simples, récemment et en un seul lieu pour le palier 3.
-                recul = 600 if TECHNOS[id_].palier < 3 else r.randint(0, 24)
-                self.connues[id_] = (-recul, r.choice(LIEUX))
+                recul = 600 if TECHNOS[id_].palier < 3 else Random(f"{arbre.graine}|recul|{id_}").randint(0, 24)
+                self.connues[id_] = (-recul, self._lieu(id_))
         self._vers_les_etoiles = {t for t in TECHNOS if TECHNOS[t].domaine == "interstellaire"} | arbre.ancetres("nef_99")
         self.nefs = [self._premiere_nef(r)]
         self._eligibles = self._calculer_eligibles()
@@ -86,14 +90,22 @@ class Monde:
         """L'année où le système solaire apprend l'arrivée de la première nef."""
         return self.nefs[0]["arrivee"] + CENTAURE
 
+    def _lieu(self, id_):
+        """Où elle est née. Un tirage par technologie : en ajouter une au catalogue ne déplace pas les autres."""
+        r = Random(f"{self.arbre.graine}|naissance|{id_}")
+        return self.berceau(id_, r) if self.berceau else r.choice(LIEUX)
+
     def chance(self, id_):
-        if id_ in ATTEND_ARRIVEE and self.annee < self.nouvelle_arrivee():
+        """Chance d'être découverte ce mois-ci. Rien ne remplace un prérequis, ni n'avance une date plancher."""
+        if not all(x in self.connues for x in self.arbre.requis[id_]) or self.annee < PAS_AVANT.get(id_, 0) or id_ in ATTEND_ARRIVEE and self.annee < self.nouvelle_arrivee():
             return 0
         t = TECHNOS[id_]
-        c = 1 / (ATTENTE_ETOILES.get(t.palier, ATTENTE_ETOILES_PROCHE) if id_ in self._vers_les_etoiles else ATTENTE[t.palier])
+        c = 1 / (ATTENTE_ETOILES.get(t.palier, ATTENTE_ETOILES_PROCHE) if id_ in self._vers_les_etoiles else ATTENTE[t.palier]) * self.arbre.rythme.get(id_, 1)
         for x in self.arbre.aides[id_]:
             if x in self.connues:
                 c *= AIDE
+        if self.elan:
+            c *= self.elan(id_)
         return min(1, c * (SOUTIEN if id_ in self.soutiens else 1))
 
     def decouvrir(self, id_, lieu=None):
@@ -101,7 +113,7 @@ class Monde:
         if id_ in self.connues or id_ in self.arbre.impasses | self.arbre.fermees:
             return
         r = Random(f"{self.arbre.graine}|decouverte|{id_}")
-        self.connues[id_] = (self.mois, lieu or r.choice(LIEUX))
+        self.connues[id_] = (self.mois, lieu or self._lieu(id_))
         vitesse = TECHNOS[id_].monde.get("croisiere")
         if vitesse and vitesse / 100 > max(n["vitesse"] for n in self.nefs):
             self.nefs.append(self._nef_suivante(vitesse / 100, r))

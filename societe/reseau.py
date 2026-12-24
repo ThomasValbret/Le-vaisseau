@@ -7,7 +7,7 @@ L'état est un simple dictionnaire, sauvegardé tel quel. Les cinq factions rest
 ici on les lit, et l'on n'agit sur elles que par H.modifier et H.ajouter.
 """
 
-from functools import partial
+from functools import lru_cache, partial
 from math import ceil, sqrt
 from random import Random
 
@@ -16,6 +16,15 @@ from technologies.catalogue import TECHNOS
 from technologies.monde import DIFFUSION
 from technologies.monde import LIEUX as PORTS
 
+from . import arsenal as W
+from . import communautes as C
+from . import depeches as D
+from . import marches as M
+from . import ondes as O
+from . import politiques as P
+from . import populations as G
+from . import querelles as Q
+from . import recherche as E
 from . import volontes as V
 from .ames import verbe
 from .catalogue import ACCORD, AFFINITES, BESOINS, FACTION, GENRES, LIEUX, OU, au, distance, jours, org, pretendants
@@ -33,7 +42,14 @@ SUITES = {"accident": "On parle de centaines de morts.", "penurie": "Il y aurait
           "embargo": "Des vaisseaux auraient ouvert le feu.", "chute": "La rue aurait pris les armes.", "traite": "Une clause secrète livrerait un port.", "aide": "Le convoi cacherait des armes.",
           "secours": "Le convoi cacherait des armes.", "greve": "Tous les ports seraient fermés.", "majorite": "Le vote aurait été truqué.",
           "catastrophe": "On cacherait dix fois plus de morts.", "germe": "Des gens vivraient déjà là, et l'on n'en dirait rien.", "silence": "Les machines auraient reçu un autre ordre.", "independance": "On y aurait déjà distribué des armes.",
-          "fondation": "Les habitants n'auraient pas choisi d'y aller.", "ecart": "Tout serait à refaire.", "gisement": "Il y en aurait pour mille ans.", "deuil": "Ce ne serait pas une mort naturelle."}
+          "fondation": "Les habitants n'auraient pas choisi d'y aller.", "ecart": "Tout serait à refaire.", "gisement": "Il y en aurait pour mille ans.", "deuil": "Ce ne serait pas une mort naturelle.",
+          "depeche": "Le garant aurait lu autre chose.", "depeche_perdue": "On l'aurait fait disparaître.", "faux_pli": "Tous les plis seraient faux.", "piratage": "Toutes les lignes seraient écoutées.", "detournement": "Toutes les lignes seraient triées.",
+          "vol_arme": "Une ville aurait déjà reçu des menaces.", "titre_arme": "Il y en aurait dix fois plus que promis.", "proliferation": "Elles seraient déjà pointées sur une ville.", "programme_arme": "Tout serait prêt depuis des mois.",
+          "essai": "L'essai aurait tué.", "demantelement": "On en aurait caché la moitié.", "traite_armes": "Personne ne compterait le respecter.", "traite_rompu": "On en construirait déjà partout.", "frappe": "D'autres frappes suivraient dans l'heure.",
+          "scandale": "Il y en aurait d'autres, partout.", "cache": "Des gens y seraient encore enfermés.", "loi": "Une clause secrète irait bien plus loin.", "mesure": "On y aurait mis des vies en gage.", "abrogation": "On l'aurait fait sous la menace.",
+          "soulevement": "On aurait tiré sur la foule.", "emeute": "On compterait des dizaines de morts.", "purge": "Certains ne seraient jamais revenus.", "epidemie": "Le mal serait sorti d'un laboratoire.", "exode": "Il ne resterait presque personne.",
+          "panique": "On se battrait pour de l'eau.", "fuite_cerveaux": "On les aurait enlevés.", "renouveau": "Tout serait payé par quelqu'un qui n'en dit rien.", "querelle": "La technique aurait déjà tué.", "interdiction": "On fouillerait les maisons.",
+          "attentat": "D'autres bombes attendraient.", "communaute": "On n'en sortirait pas quand on veut.", "essaim": "Presque plus personne de vrai ne parlerait."}
 
 
 # --- Lecture -----------------------------------------------------------------------------
@@ -64,7 +80,7 @@ def fiabilite(s, m, a, b):
     portee = 1 / (1 + distance(la, lb, m["mois"]) / (5.5 + relais))
     vus = 0.7 + 0.3 * temoins(s, la, lb)
     parole = 0.6 + 0.4 * s["orgs"][a]["franchise"] / 100
-    return min(0.95, relation * portee * vus * parole * _doute(m))
+    return min(0.95, relation * portee * vus * parole * _doute(m) * O.nettete(s, la, lb))
 
 
 def credit(lien):
@@ -74,6 +90,8 @@ def credit(lien):
 
 def acces(s, id_, lieu, mois):
     """Pour technologies/monde.py : ce port a-t-il reçu de quoi refaire cette technique ? mois : sa découverte."""
+    if Q.interdite(s, id_, lieu):
+        return False
     if id_ not in s["savoirs"]:
         return mois < s["mois_techno"]  # assez ancienne pour être partout, ou encore inconnue de tous
     return any(org(s, o).lieu == lieu for o in maitres(s, id_))
@@ -89,14 +107,20 @@ def maitres(s, id_):
 
 
 def brancher(s, monde):
-    monde.acces = partial(acces, s)
+    monde.acces, monde.elan, monde.berceau = partial(acces, s), partial(E.elan, s), partial(E.berceau, s)
 
 
 # --- Création ----------------------------------------------------------------------------
+@lru_cache(maxsize=65536)
+def _affinite(graine, a, b):
+    """Ce qui ne s'explique pas entre deux organisations, et ne change jamais."""
+    return H.tirage(graine, "entente", a, b) % 31 - 15
+
+
 def _base(s, m, a, b):
     """L'entente vers laquelle deux organisations reviennent : idées, métier, lieu, factions."""
     x, y = org(s, a), org(s, b)
-    v = 45 * ACCORD[x.camp, y.camp] + AFFINITES.get(tuple(sorted((x.genre, y.genre))), 0) + H.tirage(s["graine"], "entente", *sorted((a, b))) % 31 - 15
+    v = 45 * ACCORD[x.camp, y.camp] + AFFINITES.get(tuple(sorted((x.genre, y.genre))), 0) + _affinite(s["graine"], *sorted((a, b)))
     fa, fb = FACTION.get(x.lieu), FACTION.get(y.lieu)
     if x.lieu == y.lieu:
         v += 8
@@ -119,6 +143,17 @@ def nouveau(m, monde=None):
     for f in H.LIEU:
         s["pouvoir"][f] = max(pretendants(s, f), key=lambda o: s["orgs"][o]["influence"])
     V.animer(s, m, r)
+    E.appris(s, monde)
+    C.nouveau(s, m, r)
+    P.nouveau(s, r)
+    O.nouveau(s, m, r)
+    s["regles"] = {}  # évènements déjà réglés par le vaisseau : voir evenements.py
+    M.nouveau(s, r)
+    G.nouveau(s, m)
+    G.poser(s, m)
+    E.mesurer(s, m)
+    Q.nouveau(s, m, r, monde)
+    W.nouveau(s, m, r)
     for _ in range(30):  # assez de voyages passés pour que des témoins existent
         _voyager(s, m, [])
     s["population"] = {l: float(x[3]) for l, x in LIEUX.items()}
@@ -130,6 +165,8 @@ def nouveau(m, monde=None):
         for _ in range(12):  # les plus récentes avaient déjà commencé à circuler
             _enseigner(s, m, Random(f"societe|avant|{s['graine']}|{_}"))
         brancher(s, monde)
+    s["depeches"], s["scelles"] = {}, []
+    D.avancer(s, m, r)
     return s
 
 
@@ -160,6 +197,8 @@ def _ecouter_l_histoire(s, m):
         if n["type"] == "rumeur":
             origine = {n["auteur"]}
         neuve = _publier(s, m, H.texte(m, n), sorted(origine), n["id"], n["type"], n["type"] != "rumeur", lieu=lieu, **plus)
+        if n.get("garanti"):  # dite en personne par un garant : tout le lieu la croit
+            neuve["recues"] |= {o: [m["mois"], 95, EXACTE, None] for o in au(s, lieu)}
         if n["type"] == "rumeur":  # on juge aussi celui qui parle
             neuve["recues"][n["auteur"]][1] = round(45 + 0.4 * s["orgs"][n["auteur"]]["franchise"])
     s["vus"] = len(m["faits"])
@@ -232,6 +271,18 @@ def _circuler(s, m, r):
                 if x.lieu != y.lieu and r.random() < 0.35 * temoins(s, x.lieu, y.lieu):
                     lien = max(lien, 0.6 + 0.3 * franc / 100)  # quelqu'un fait le voyage : plus lent, plus sûr
                     quand_b = mois + ceil(jours(distance(x.lieu, y.lieu, mois)) / 30)
+                elif x.lieu != y.lieu:
+                    p = O.passe(s, a, b)
+                    if r.random() > p:
+                        if r.random() > 0.3:
+                            continue  # noyée parmi tout ce qui voulait passer
+                        quand_b += 2  # ou renvoyée plus tard
+                    pirate = O.lien(s, x.lieu, y.lieu)["pirate"]
+                    if pirate and pirate["qui"] in s["orgs"] and pirate["qui"] not in (a, b):
+                        n["route"].append([mois + 1, pirate["qui"], fiab * 0.9, ecart, a])  # il l'a lue avant tout le monde
+                        if r.random() < 0.25 and entente(s, pirate["qui"], a) < 0:
+                            n["route"].append([quand_b, b, fiab * credit(lien), min(NIEE, ecart + 1), a])  # et réécrite
+                            continue
                 haine = n.get("lieu") and FACTION.get(n["lieu"]) and entente(s, a, s["pouvoir"][FACTION[n["lieu"]]]) < -30 and franc < 60
                 version = min(NIEE, ecart + 1) if r.random() < (1 - lien) * (0.45 if haine else 0.25) else ecart
                 n["route"].append([quand_b, b, fiab * credit(lien), version, a])
@@ -326,10 +377,12 @@ def _enseigner(s, m, r):
             connus[b] = round(100 - (100 - connus.get(b, 0)) * (1 - min(0.9, gain)))
 
 
-def _decouvertes(s, m, monde):
-    for id_, (mois, lieu) in monde.connues.items():
+def _decouvertes(s, m, r, monde):
+    for id_, (mois, lieu) in list(monde.connues.items()):
         if mois >= s["mois_techno"] and id_ not in s["savoirs"] and DIFFUSION[TECHNOS[id_].palier]:
             _inventer(s, id_, lieu)
+            Q.ouvrir(s, m, r, id_, next(iter(s["savoirs"][id_])))
+            E.recolter(s, m, id_, next(iter(s["savoirs"][id_])))
             if TECHNOS[id_].palier >= 3 and not TECHNOS[id_].generique:
                 o = next(iter(s["savoirs"][id_]))
                 qui = s["inventeurs"][id_][1] if id_ in s["inventeurs"] else org(s, o).nom
@@ -348,6 +401,7 @@ def _embargo(m, source, lieu, ressource):
 
 def _commercer(s, m, r):
     s["cargaisons"] = []
+    fermes = {o: W.ports_fermes(s, o) for g in s["armes"]["detenteurs"].values() for o in g if o in s["orgs"]}
     for ressource, besoins in BESOINS.items():
         for lieu, besoin in besoins.items():
             f = FACTION.get(lieu)
@@ -365,10 +419,12 @@ def _commercer(s, m, r):
                     part = 0.35 if x.genre == "reseau" else 0
                 if s["greves"].get(source, 0) > m["mois"]:
                     part *= 0.5
+                if lieu in fermes.get(v, ()):
+                    part *= 0.4  # on n'achète guère à qui détient une arme hors la loi
                 offres.append((part, min(1.0, 0.42 * puissance / demande), v, clandestin, source))
-            livre = 0
+            livre, voulu = 0, M.appetit(s["stocks"][lieu][ressource])
             for part, force, v, clandestin, source in sorted(offres, reverse=True):  # les plus sûrs d'abord, d'autres pour compléter
-                pris = min(part * force, 1.3 - livre)
+                pris = min(part * force, voulu - livre)
                 if pris < 0.05:
                     continue
                 if r.random() < 0.04 / part:
@@ -376,7 +432,7 @@ def _commercer(s, m, r):
                 livre += pris
                 s["cargaisons"].append({"quoi": ressource, "de": v, "depuis": source, "vers": lieu, "tonnes": round(besoin * demande * pris, 2), "clandestin": clandestin})
             stock = s["stocks"][lieu]
-            stock[ressource] = min(100, max(0, stock[ressource] + 7 * (livre - 1) + (60 - stock[ressource]) * 0.05))
+            stock[ressource] = min(100, max(0, stock[ressource] + 7 * (livre - s["marche"]["demande"][lieu][ressource]) + (60 - stock[ressource]) * 0.05))
             if f and H.BESOINS[f][0] == ressource and f not in m["embargos"]:
                 H.modifier(m, f"{f}.reserve", (stock[ressource] > 75) - (stock[ressource] < 35))
 
@@ -486,7 +542,7 @@ def _agir(s, m, r):
             s["orgs"][auteur]["influence"] = max(1, s["orgs"][auteur]["influence"] - 5)
             s["orgs"][o]["influence"] += 2
             ajuster(s, auteur, n["cible"], -10)
-            _fait(s, m, "dementi", FACTION[org(s, auteur).lieu], f"{org(s, o).nom} {verbe(s, o, 'prouve', 'prouvent')} que la rumeur lancée par {org(s, auteur).nom} était fausse", causes=[n["fait"]])
+            _fait(s, m, "dementi", FACTION[org(s, auteur).lieu], f"{org(s, o).nom} {verbe(s, o, 'prouve', 'prouvent')} que la rumeur lancée par {org(s, auteur).nom} était fausse", causes=[n["fait"]], qui=auteur)
 
 
 # --- Un mois -----------------------------------------------------------------------------
@@ -498,6 +554,14 @@ def avancer(s, m, monde=None, lieu=None):
     _gouverner(s, m, r, monde, nouveaux)
     _agir(s, m, r)
     V.avancer(s, m, r, monde)
+    P.decider(s, m, r)
+    G.avancer(s, m, r)
+    Q.avancer(s, m, r)
+    C.avancer(s, m, r)
+    W.avancer(s, m, r, monde)
+    M.avancer(s, m, r)
+    O.avancer(s, m, r)
+    D.avancer(s, m, r)
     if m["mois"] % 3 == 0:
         for cle, v in s["ententes"].items():
             but = _base(s, m, *cle.split("|"))
@@ -508,5 +572,7 @@ def avancer(s, m, monde=None, lieu=None):
     _circuler(s, m, r)
     if monde:
         _enseigner(s, m, r)
-        _decouvertes(s, m, monde)
+        _decouvertes(s, m, r, monde)
+        E.appris(s, monde)
+    E.mesurer(s, m)
     return _a_bord(s, m, lieu)

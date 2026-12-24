@@ -2,12 +2,22 @@
 
 from chantier import histoire as H
 from technologies.catalogue import TECHNOS
+from technologies.principes import PRINCIPES, heurts
 
 from . import ames as A
+from . import arsenal as W
+from . import communautes as C
+from . import depeches as D
 from . import habitats as B
+from . import evenements as V
+from . import ondes as O
+from . import politiques as P
+from . import querelles as Q
+from . import recherche as K
 from . import reseau as R
-from .catalogue import DEPUIS, FACTION, GENRES, LIEUX, OU, au, chercher, distance, jours, minutes, org, trouver
+from .catalogue import DEPUIS, FACTION, GENRES, LIEUX, OU, au, chercher, de, distance, jours, minutes, org, trouver
 from .pieces import ACTIVITES, EQUIPEMENTS, MACHINES, PIECES, TRAVAIL, USURES, acces, equipements_voulus, pieces_d_installation
+from .plans import DEFENSES, OBJECTIFS, concevoir, force
 from .systeme import generer, lieu as sur
 
 
@@ -57,20 +67,25 @@ def _site(s, g):
     return f"{nom}, pour {a} : les machines annoncent {fini} pièces sur {total}, non vérifiées. Consigne : {B.DOCTRINES[g['doctrine']][0]}"
 
 
+def _connus(s):
+    """Les habitats dont l'existence est publique."""
+    return [h for h in s["habitats"].values() if not h.get("secret")]
+
+
 def _biens(s, a):
     """Tout ce que possède quelqu'un, une ligne par astre."""
     corps, par = generer(s["graine"]), {}
-    for h in s["habitats"].values():
+    for h in _connus(s):
         if h["proprio"] == a:
             par.setdefault(h["corps"], []).append(f"{h['nom']} ({B.NATURES[h['nature']].nom})")
     for i in s["infras"].values():
         if i["proprio"] == a:
             par.setdefault(i["corps"], []).append(B.nommer(i))
     for g in s["sites"].values():
-        if g["proprio"] == a:
+        if g["proprio"] == a and not g.get("secret"):
             par.setdefault(g["corps"], []).append("un site en cours d'aménagement")
     for p in s["chantiers"]:
-        if p["proprio"] == a:
+        if p["proprio"] == a and p.get("objectif") != "cacher":
             par.setdefault(p["corps"], []).append(f"{_projet(p)} en chantier jusqu'en {H.date(p['fin'])}")
     return [f"    {sur(corps[c])} : {', '.join(x)}" for c, x in par.items()]
 
@@ -104,6 +119,13 @@ def organisation(s, m, mots):
         lignes.append("  Vend : " + ", ".join(x.vend) + ".")
     if biens := _biens(s, o):
         lignes += ["  Possède :", *biens]
+    if e.get("politiques"):
+        lignes += ["  Politiques :", *(f"    {P.POLITIQUES[p].nom} : {P.POLITIQUES[p].texte}" for p in e["politiques"])]
+    if tient := Q.principes(s, o):
+        lignes.append("  Ne cède pas sur : " + ", ".join(PRINCIPES[p]["nom"][0].lower() + PRINCIPES[p]["nom"][1:] for p in tient) + ".")
+    for q in s["querelles"].values():
+        if o in (q["pour"], q["contre"]):
+            lignes.append(f"  En querelle avec {org(s, q['contre'] if o == q['pour'] else q['pour']).nom} à propos d'une technique : {TECHNOS[q['techno']].nom}.")
     lignes.append("  S'entend avec : " + ", ".join(f"{n} ({v:+d})" for v, n in liens[:3]) + ".")
     return "\n".join([*lignes, "  Se méfie de : " + ", ".join(f"{n} ({v:+d})" for v, n in liens[:-4:-1]) + "."])
 
@@ -155,7 +177,7 @@ def astres(s, lieu=None):
     lignes = ["Gisements annoncés, de 0 à 100. Une annonce peut être fausse. Détail : astres LIEU, astre NOM."]
     for l in [lieu] if lieu else LIEUX:
         siens = [c for c in generer(s["graine"]).values() if c.region == l]
-        n = {c.id: (sum(h["corps"] == c.id for h in s["habitats"].values()), sum(i["corps"] == c.id for i in s["infras"].values())) for c in siens}
+        n = {c.id: (sum(h["corps"] == c.id for h in _connus(s)), sum(i["corps"] == c.id for i in s["infras"].values())) for c in siens}
         vus = sorted((c for c in siens if any(n[c.id]) or c.rayon > 100 or lieu and s["astres"][c.id]["annonce"]), key=lambda c: (-n[c.id][0], -c.rayon))
         lignes.append(f"{l.upper()} : {len(siens)} astre{'s' * (len(siens) > 1)}, {sum(n[c.id][0] > 0 for c in siens)} habité(s)")
         for c in vus:
@@ -179,7 +201,7 @@ def astre(s, m, mots):
               f"  Gisements annoncés : {_gisements(s, id_)}." + (f" Sondé par {org(s, x['auteur']).nom}." if x["auteur"] else ""), f"  Intact à {x['intact']:.0f} %." + (" Réserve intégrale : on n'y creuse plus." if x["statut"] == "réserve" else "") + (" Une vie y est possible, ou l'a été." if "vivant" in c.traits and id_ != "terre" else "")]
     possibles = B.natures_possibles(c)
     lignes.append("  On peut y vivre ainsi : " + ", ".join(B.NATURES[n].nom for n in possibles) + "." if possibles else "  On ne peut pas y vivre.")
-    ici = [h for h in s["habitats"].values() if h["corps"] == id_]
+    ici = [h for h in _connus(s) if h["corps"] == id_]
     if ici:
         lignes += ["  Habitats :", *(_ligne_habitat(s, h, "    ") for h in sorted(ici, key=lambda h: -h["population"]))]
     if infras := [i for i in s["infras"].values() if i["corps"] == id_]:
@@ -187,9 +209,9 @@ def astre(s, m, mots):
         lignes.append("  Ce qu'elles contiennent :")
         for k, i in {(i["type"], i["auto"] // 35): i for i in infras if i["type"] not in ("reserve", "relais")}.items():
             lignes.append(f"    {B.INFRAS[k[0]][0]}, {_machines(i['auto'])} : " + ", ".join(f"{(PIECES.get(p) or MACHINES[p]).nom}{ENTREE[acces(p)].replace('   ', ' ')}" for p in pieces_d_installation(i["type"], i["auto"])))
-    if sites := [g for g in s["sites"].values() if g["corps"] == id_]:
+    if sites := [g for g in s["sites"].values() if g["corps"] == id_ and not g.get("secret")]:
         lignes += ["  En cours d'aménagement :", *("    " + _site(s, g) for g in sites)]
-    if chantiers := [p for p in s["chantiers"] if p["corps"] == id_]:
+    if chantiers := [p for p in s["chantiers"] if p["corps"] == id_ and p.get("objectif") != "cacher"]:
         lignes += ["  Chantiers :", *(f"    {_projet(p):34} fini en {H.date(p['fin'])}, pour {B.nom_de(s, p['proprio'])}" for p in chantiers)]
     return "\n".join(lignes)
 
@@ -201,19 +223,179 @@ def _ligne_habitat(s, h, marge="  "):
 def habitats(s, lieu=None):
     corps, lignes = generer(s["graine"]), ["Détail : habitats LIEU, habitat NOM."]
     for l in [lieu] if lieu else LIEUX:
-        siens = sorted((h for h in s["habitats"].values() if h["region"] == l), key=lambda h: -h["population"])
+        siens = sorted((h for h in _connus(s) if h["region"] == l), key=lambda h: -h["population"])
         lignes.append(f"{l.upper()} : {len(siens)} habitats" + (" bâtis hors des villes anciennes" if l == "Terre" else ""))
         lignes += [_ligne_habitat(s, h) + f", {sur(corps[h['corps']], h['nature'])}" for h in siens[:None if lieu else 5]]
     return "\n".join(lignes)
 
 
+def _budget(h):
+    return f"Mise {h['budget']:.0f} : " + ", ".join(f"{nom} {h['parts'][k]:.0f}" for k, nom in (("logement", "logement"), ("travail", "travail"), ("sejour", "long séjour"), ("defense", "défense")))
+
+
+def _defense(d):
+    gens = [f"{x['nombre']} × {x['nom']}" for x in d["defenses"]] + [f"{d[k]} {nom}" for k, nom in (("drones", "drones"), ("automates", "automates"), ("garnison", "gens d'armes")) if d[k]]
+    return ", ".join(gens) or "presque rien"
+
+
+def concevoir_un_habitat(s, m, mots):
+    """concevoir CAMP OBJECTIF ASTRE BUDGET : un plan, sans rien bâtir."""
+    aide = f"concevoir CAMP OBJECTIF ASTRE BUDGET. Camps : {', '.join(A.CAMP)}. Objectifs : {', '.join(OBJECTIFS)}. Budget de 20 à 200."
+    morceaux = mots.split()
+    if len(morceaux) < 4 or not morceaux[-1].isdigit() or not 20 <= int(morceaux[-1]) <= 200:
+        return aide
+    camp, but = trouver({c: c for c in A.CAMP}, morceaux[0]), trouver({o: o for o in OBJECTIFS}, morceaux[1])
+    corps = generer(s["graine"])
+    id_ = trouver({k: c.nom for k, c in corps.items()}, " ".join(morceaux[2:-1]))
+    if not (camp and but and id_):
+        return aide
+    c, valeurs = corps[id_], {v: A.CAMP[camp].get(v, 0) for v in A.VALEURS}
+    genre = "reseau" if but == "cacher" else (OBJECTIFS[but].genres or ("corporation",))[0]
+    machines = camp != "Humanistes"
+    p = concevoir(A.generateur(s, "plan", mots), c, but, int(morceaux[-1]), camp, genre, valeurs, None, B.menace(m, c.region), 60 if machines else 5, machines, B.activites(s, id_))
+    if p is None:
+        return f"Rien de vivable {sur(c)} à ce prix."
+    d = {"defenses": [{"nom": DEFENSES[k].nom, "nombre": n} for k, n in p["defenses"].items()], **{k: p[k] for k in ("drones", "automates", "garnison")}}
+    return "\n".join([f"{H.maj(OBJECTIFS[but].nom)}, {B.NATURES[p['nature']].nom} {sur(c, p['nature'])}, pour {OBJECTIFS[but].idee}.", f"  {_budget(p)}.", f"  Places : {_gens(p['loge'])}.",
+                      f"  Pièces : {', '.join(f'{n} {(PIECES.get(k) or MACHINES[k]).nom}' for k, n in p['pieces'].items())}.", f"  Équipements : {', '.join(EQUIPEMENTS[k].nom for k in p['equipements'])}.",
+                      f"  Défense {force(p['defenses'], p['drones'], p['automates'], p['garnison'])} sur 1000 : {_defense(d)}."])
+
+
+def evenements(s, lieu=None, m=None):
+    """Ce dont une mission peut naître."""
+    lignes = []
+    for f, nom in V.FAMILLES.items():
+        siens = [e for e in V.en_cours(s, m, lieu) if e["famille"] == f]
+        if siens:
+            lignes.append(nom.upper())
+        for e in siens[:None if lieu else 5]:
+            lignes.append(f"  {e['gravite']:3}  {e['texte']}")
+            lignes.append(f"       {H.maj(org(s, e['pour']).nom)} {A.verbe(s, e['pour'], 'cherche', 'cherchent')} un vaisseau pour {', '.join(V.BESOINS[b] for b in e['besoins'])}." + (f" En face : {org(s, e['contre']).nom}." if e["contre"] else ""))
+    return "\n".join(["Gravité de 0 à 100.", *lignes])
+
+
+def _mesures(p):
+    return "  ".join(f"{nom} {p[cle]:.0f}" for cle, nom, *_ in P.STATS.values())
+
+
+def populations(s, lieu=None):
+    """Comment vont les gens, région par région, puis ville par ville."""
+    lignes = ["De 0 à 100. Pour la répression et les inégalités, plus bas vaut mieux. Au-delà de 65 de colère, il finit par se passer quelque chose."]
+    for l in [lieu] if lieu else LIEUX:
+        p = s["peuples"][l]
+        lignes += [f"{l.upper()} : colère {p['colere']:.0f}", "  " + _mesures(p)]
+        marques = sorted(P.STATS.values(), key=lambda x: -abs(p[x[0]] - 50))[:2]
+        lignes.append("  " + H.maj(" ; ".join(haut if p[cle] >= 50 else bas for cle, _, haut, bas in marques)) + ".")
+        villes = sorted((h for h in _connus(s) if h["region"] == l and "peuple" in h), key=lambda h: -h["peuple"]["colere"])
+        for h in villes[:None if lieu else 2]:
+            lignes.append(f"    {h['nom']:22} colère {h['peuple']['colere']:.0f}" + (f"   {_mesures(h['peuple'])}" if lieu else ""))
+    return "\n".join(lignes)
+
+
+def politiques(s, lieu=None):
+    """Ce que décident ceux qui gouvernent, puis ceux qui emploient."""
+    lignes = ["Détail et arbre : politique NOM."]
+    for l in [lieu] if lieu else LIEUX:
+        lignes.append(l.upper())
+        siens = sorted((o for o in au(s, l) if s["orgs"][o].get("politiques")), key=lambda o: (s["pouvoir"].get(FACTION.get(l)) != o, not P.gouverne(s, o), -s["orgs"][o]["influence"]))
+        for o in siens[:None if lieu else 4]:
+            lignes.append(f"  {H.maj(org(s, o).nom)}{' (au pouvoir)' if s['pouvoir'].get(FACTION.get(l)) == o else ''} : " + ", ".join(P.POLITIQUES[p].nom for p in s["orgs"][o]["politiques"]))
+        if s["interdits"].get(l):
+            lignes.append("  Techniques interdites : " + ", ".join(TECHNOS[t].nom for t in s["interdits"][l]))
+    return "\n".join(lignes)
+
+
+def politique(s, m, mots):
+    """Une politique, ce qu'elle suppose, ce qu'elle ouvre, et qui l'applique. Sans nom : les deux arbres."""
+    if not mots:
+        lignes = []
+        for privee, titre in ((False, "POLITIQUES PUBLIQUES"), (True, "POLITIQUES D'ENTREPRISE")):
+            lignes.append(titre)
+            branche = None
+            for p in P.POLITIQUES.values():
+                if p.privee == privee:
+                    lignes += [f"  {p.branche}"] if p.branche != branche else []
+                    branche = p.branche
+                    lignes.append("  " + "  " * P.palier(p.id) + p.nom)
+        return "\n".join(lignes)
+    i = trouver({k: p.nom for k, p in P.POLITIQUES.items()}, mots)
+    if not i:
+        return "Aucune politique, ou plusieurs, ne correspondent. Tapez politique."
+    p = P.POLITIQUES[i]
+    suites, exclus = [q.nom for q in P.POLITIQUES.values() if q.requis == i], sorted({*p.exclut, *(q.id for q in P.POLITIQUES.values() if i in q.exclut)})
+    lignes = [f"{H.maj(p.nom)} ({p.branche}) : {p.texte}.", "  Effets : " + ", ".join(f"{P.STATS[k][1]} {n:+d}" for k, n in p.effets.items()) + "."]
+    lignes += [f"  Suppose : {P.POLITIQUES[p.requis].nom}."] if p.requis else []
+    lignes += [f"  Attend une découverte : {TECHNOS[P.TECHNIQUES[i]].nom}{'' if P.TECHNIQUES[i] not in s['sues'] else ', déjà faite'}."] if i in P.TECHNIQUES else []
+    lignes += [f"  Ouvre : {', '.join(suites)}."] if suites else []
+    lignes += [f"  Impossible avec : {', '.join(P.POLITIQUES[q].nom for q in exclus)}."] if exclus else []
+    qui = [org(s, o).nom for o in s["orgs"] if i in s["orgs"][o].get("politiques", ())]
+    return "\n".join([*lignes, f"  Appliquée par : {', '.join(qui) or 'personne'}."])
+
+
+def querelles(s, lieu=None):
+    """Les techniques qui divisent en ce moment."""
+    lignes = ["Techniques qui divisent. Tension de 0 à 100."]
+    for t, q in sorted(s["querelles"].items(), key=lambda x: -x[1]["tension"]):
+        if lieu in (None, q["lieu"], org(s, q["pour"]).lieu):
+            lignes.append(f"  {q['tension']:3.0f}  {TECHNOS[t].nom} : {org(s, q['pour']).nom} contre {org(s, q['contre']).nom}. {PRINCIPES[q['principe']]['nom']} : {PRINCIPES[q['principe']]['texte']}.")
+    for l in [lieu] if lieu else LIEUX:
+        if s["interdits"].get(l):
+            lignes.append(f"  Interdit {OU[l]} : " + ", ".join(TECHNOS[t].nom for t in s["interdits"][l]) + ".")
+    return "\n".join(lignes if len(lignes) > 1 else [*lignes, "  Rien pour l'instant."])
+
+
+def arsenaux(s, lieu=None):
+    """Qui détient ce qu'aucun marchand ne suffit à vendre. Les secrets n'y sont pas."""
+    lignes = ["Ces armes demandent un titre, en plus d'une technique et d'un vendeur. On ne voit ici que ce qui est connu."]
+    for g, (nom, *_) in W.REGIMES.items():
+        signes = [org(s, o).nom for o in s["armes"]["traites"].get(g, ()) if o in s["orgs"]]
+        lignes.append(f"{nom.upper()} : " + (f"traité signé par {', '.join(signes)}" if signes else "aucun traité"))
+        for o in W.detenteurs(s, g):
+            x = W.titre(s, o, g)
+            if lieu in (None, W._lieu(s, o)):
+                fermes = W.ports_fermes(s, o)
+                lignes.append(f"  {H.maj(W._nom(s, o))} ({W._lieu(s, o)}) : {W.DIT[x['voie']]}, depuis {H.date(x['depuis'])}" + (f" ; ports fermés : {', '.join(fermes)}" if fermes else ""))
+        for cle, p in s["armes"]["programmes"].items():
+            o, regime = cle.split("|")
+            if p["connu"] and regime == g and o in s["orgs"] and lieu in (None, org(s, o).lieu):
+                lignes.append(f"  {H.maj(org(s, o).nom)} : programme en cours")
+    return "\n".join(lignes)
+
+
+def recherche(s, lieu=None):
+    """Ce qui presse ou freine les découvertes."""
+    x = s["recherche"]
+    lignes = [f"On découvre à {x['vitesse']:.0%} de l'allure ordinaire. " + ", ".join(f"{k} {v:.0%}" for k, v in x["causes"].items()) + ("  Un krach récent vide les laboratoires." if x["krach"] else "")]
+    total = {d: v["part"] for d, v in x["domaines"].items()}
+    ordre = sorted(total, key=lambda d: -total[d])
+    for titre, liste in (("LES PLUS POUSSÉS", ordre[:8]), ("LES PLUS FREINÉS", ordre[:-7:-1])):
+        lignes.append(titre)
+        lignes += [f"  {K.NOMS[d]:26} {total[d]:5.0%}   " + ", ".join(f"{k} {v:.0%}" for k, v in x["domaines"][d].items() if k != "part") for d in liste]
+    force = sum(x["lieux"].values()) or 1
+    lignes.append("OÙ L'ON TROUVE : " + ", ".join(f"{l} {n / force:.0%}" for l, n in sorted(x["lieux"].items(), key=lambda y: -y[1])))
+    lignes.append("QUI PAIE LES IDÉES : " + ", ".join(f"{c} {n:.0%}" for c, n in sorted(x["camps"].items(), key=lambda y: -y[1])[:4]))
+    portes = [f"  {s['ames'][q]['nom']} : {TECHNOS[t].nom}" for t, q in s["recherches"].items() if q in s["ames"] and lieu in (None, s["ames"][q]["lieu"])]
+    return "\n".join(lignes + (["ILS CHERCHENT", *portes] if portes else []))
+
+
+def communautes(s, lieu=None):
+    """Ceux qui sont partis vivre entre eux."""
+    corps, lignes = generer(s["graine"]), ["Ceux qui sont partis vivre selon leurs principes. Détail : habitat NOM."]
+    for h in _connus(s):
+        if h.get("communaute") and lieu in (None, h["region"]):
+            c = C.COMMUNAUTES[h["communaute"]]
+            lignes.append(f"  {h['nom']:20} communauté {c.nom}, {sur(corps[h['corps']], h['nature'])}, {_gens(h['population'])} : {c.idee}")
+    return "\n".join(lignes if len(lignes) > 1 else [*lignes, "  Personne pour l'instant."])
+
+
 def habitat(s, m, mots):
-    i = trouver({k: h["nom"] for k, h in s["habitats"].items()}, mots)
+    i = trouver({h["id"]: h["nom"] for h in _connus(s)}, mots)
     if not i:
         return "Aucun habitat, ou plusieurs, ne correspondent. Tapez habitats."
     h = s["habitats"][i]
     n, c = B.NATURES[h["nature"]], generer(s["graine"])[h["corps"]]
     humeur = "veut décider seule" if h["autonomie"] >= 70 else "discute les ordres" if h["autonomie"] >= 40 else "suit sans discuter"
+    but, d = OBJECTIFS[h["objectif"]], B.defense(s, i)
     lignes = [f"{h['nom']}, {n.nom} {sur(c, h['nature'])} : {n.idees}.", f"  Fondée en {H.date(h['ne'])} par {h['fondateur']}. Appartient {B.a_qui(s, h['proprio'])}, et {humeur}.",
               f"  {_gens(h['population'])} pour {_gens(h['loge']).split(' habitants')[0].split(' d')[0]} places. État {h['etat']:.0f} %, confort {n.confort} sur 100.", f"  Règles : {' ; '.join(B.regles(h))}.", "  Pièces :"]
     voulus = equipements_voulus(c, h["nature"], h["pieces"], B.activites(s, h["corps"]))
@@ -227,9 +409,19 @@ def habitat(s, m, mots):
     vie = "on y vit bien toute une vie" if h["sante"] >= 70 else "on y tient quelques années" if h["sante"] >= 45 else "on s'y abîme"
     lignes.insert(3, f"  Santé de ceux qui restent : {h['sante']:.0f} sur 100, {vie}. Ce qui les use le plus : {USURES[h['use']][0]}.")
     lignes.insert(4, f"  Travail : {_machines(h['auto'])}." + (" Ici, on refuse que des machines décident." if h["auto"] < 25 else ""))
+    lignes.insert(5, f"  {H.maj(but.nom)}, pour {but.idee}. Origine : {h['origine']['camp']}{', en rupture avec ses fondateurs' if h['origine'].get('statut') == 'rebelle' else ', clandestine' if h['origine'].get('statut') == 'clandestin' else ''}. " + _budget(h))
+    lignes.insert(6, f"  Défense {d['force']} sur 1000 : {_defense(d)}.")
+    if "peuple" in h:
+        lignes.insert(7, f"  Les gens : {_mesures(h['peuple'])}. Colère {h['peuple']['colere']:.0f}.")
+    if h.get("communaute"):
+        c = C.COMMUNAUTES[h["communaute"]]
+        refus = sorted((t for t in C.refus(h["communaute"]) if TECHNOS[t].palier <= 2), key=lambda t: -max(heurts(t).values()))
+        lignes.insert(1, f"  Communauté {c.nom} : {c.idee}. " + ("Rien ici ne peut blesser : ni armes, ni drones, ni gardes. " if "non_violence" in c.principes else "") + (f"On y refuse : {', '.join(TECHNOS[t].nom[0].lower() + TECHNOS[t].nom[1:] for t in refus[:5])}{', entre autres' if len(refus) > 5 else ''}." if refus else ""))
+    if h.get("branche"):
+        lignes.insert(1, f"  Branche longtemps cachée {B.de_qui(s, h['proprio'])} : {B.BRANCHES[h['branche']['but']]}" + (f", sur commande {de(org(s, h['branche']['contrat']))}" if h["branche"]["contrat"] in s["orgs"] else "") + ".")
     if "livraison" in h:
-        d = h["livraison"]
-        lignes.insert(5, f"  Livrée avec {d['promis']} pièces promises" + (f", dont {sum(d['manque'].values())} jamais finies." if d["avoue"] and d["manque"] else ", déclarées conformes."))
+        x = h["livraison"]
+        lignes.insert(5, f"  Livrée avec {x['promis']} pièces promises" + (f", dont {sum(x['manque'].values())} jamais finies." if x["avoue"] and x["manque"] else ", déclarées conformes."))
     if h["manque"]:
         lignes.append(f"  Manque : {PIECES[h['manque']].nom}. Tout le reste s'use plus vite.")
     return "\n".join(lignes)
@@ -260,9 +452,39 @@ def nouvelles(s, m):
     return "\n".join(["Ce que le bord a entendu, avec sa fiabilité. Une version peu sûre peut être fausse : rien ne le dit, il faut aller voir.", *(lignes or ["  Rien encore."])])
 
 
+def ondes(s, lieu=None):
+    """La saturation de chaque monde, puis l'état des lignes entre eux. Sans dire qui écoute : on ne fait que s'en douter."""
+    o = s["ondes"]
+    lignes = ["Charge : ce que l'on veut transmettre, pour une capacité de 1. Au-delà, il faut choisir ce qui passe.", "SUR PLACE"]
+    for l in [lieu] if lieu else LIEUX:
+        x = o["lieux"][l]
+        total = sum(x[k] for k in O.SOURCES)
+        lignes.append(f"  {l:9} {x['charge']:5.2f}   " + ", ".join(f"{nom} {x[k] / total:.0%}" for k, nom in O.SOURCES.items()) + (f". Relais : {org(s, o['relais'][l]).nom}" if o["relais"].get(l) in s["orgs"] else ""))
+    lignes.append("ENTRE LES MONDES")
+    for cle, l in o["liens"].items():
+        a, b = cle.split("|")
+        if lieu in (None, a, b):
+            notes = [{"soleil": "le Soleil est sur la ligne", "tempête": "tempête solaire"}[l["coupure"]]] if l["coupure"] else []
+            notes += ["on soupçonne une écoute"] if l["pirate"] and l["pirate"]["doute"] else []
+            notes += ["des messages n'arrivent pas à ceux qu'ils visent"] if l["detour"] and l["detour"]["doute"] else []
+            lignes.append(f"  {a + ' et ' + b:20} {l['charge']:6.1f}   un message choisi sur {1 / l['passe']:.1f} arrive".replace(".", ",") + (f" ; {', '.join(notes)}" if notes else ""))
+    return "\n".join(lignes)
+
+
+def depeches(s, lieu=None):
+    """Ce qui attend un garant humain."""
+    lignes = ["Ce qui n'a de valeur que dit par un garant. Rien n'assure que ce soit vrai."]
+    for l in [lieu] if lieu else FACTION:
+        lignes.append(f"DEPUIS {l.upper()}")
+        for d in sorted((d for d in s["depeches"].values() if d["de"] == l and d["etat"] == "attend"), key=lambda d: -d["enjeu"]):
+            su = "déjà sur toutes les lèvres" if d["connue"] >= 65 else "des bruits courent" if d["connue"] >= 35 else "encore presque secrète"
+            lignes.append(f"  {D.FAMILLES[d['famille']]:22} pour {d['vers']:9} enjeu {d['enjeu']:3}   {d['objet']} ({su})")
+    return "\n".join(lignes)
+
+
 # Ce que la partie et python3 -m societe savent montrer.
-LISTES = {"organisations": organisations, "personnalites": personnalites, "astres": astres, "habitats": habitats}
-FICHES = {"organisation": organisation, "personnalite": personnalite, "astre": astre, "habitat": habitat}
+LISTES = {"organisations": organisations, "personnalites": personnalites, "astres": astres, "habitats": habitats, "ondes": ondes, "depeches": depeches, "evenements": evenements, "populations": populations, "politiques": politiques, "querelles": querelles, "communautes": communautes, "arsenaux": arsenaux, "recherche": recherche}
+FICHES = {"organisation": organisation, "personnalite": personnalite, "astre": astre, "habitat": habitat, "concevoir": concevoir_un_habitat, "politique": politique}
 
 
 def ecran(s, m, commande, mots):
@@ -272,4 +494,4 @@ def ecran(s, m, commande, mots):
     l = trouver({l: l for l in LIEUX}, mots) if mots else None
     if mots and not l:
         raise ValueError("Lieux : " + ", ".join(LIEUX) + ".")
-    return LISTES[commande](s, l)
+    return evenements(s, l, m) if commande == "evenements" else LISTES[commande](s, l)

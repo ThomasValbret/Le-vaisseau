@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Arbre des technologies 2155</title>
-<meta name="claude:search" content="Carte interactive de l'arbre des technologies d'un jeu spatial situé entre 2155 et 2255 : 1 200 technologies en 34 branches et 6 paliers. On change de partie, on avance l'année, on cherche et on ouvre une technologie pour voir son chemin, ses effets à bord et dans le monde. Fond bleu pétrole, points clairs et corail, comme un atlas du ciel. Tech tree explorer.">
+<meta name="claude:search" content="Carte interactive de l'arbre des technologies d'un jeu spatial situé entre 2155 et 2255 : 1 200 technologies en 34 branches et 6 paliers. On change de partie, on avance l'année, on cherche et on ouvre une technologie pour voir son chemin, ses effets et les objets qu'elle permet. Fond bleu pétrole, points clairs et corail, comme un atlas du ciel. Tech tree explorer.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;700&display=swap">
 <style>
@@ -32,6 +32,7 @@ svg text{font:14px Jost,Futura,sans-serif;fill:var(--ink)}
 svg .dim{fill:var(--soft)}
 aside{background:var(--deep);padding:20px;position:sticky;top:0;max-height:100vh;overflow-y:auto}
 .fx{list-style:none;margin:0;padding:0}
+.type{color:var(--soft)}
 .bad{color:var(--hot)}
 .nefs{grid-column:1/-1;padding:12px 0 40px}
 .nef{display:grid;grid-template-columns:190px minmax(0,1fr);gap:12px;padding:8px 0;border-top:1px solid var(--line);align-items:center}
@@ -64,7 +65,7 @@ aside{background:var(--deep);padding:20px;position:sticky;top:0;max-height:100vh
 {
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const nb = n => n.toLocaleString('fr-FR'), PALIERS = ['Acquis', 'Courant', 'Récent', 'De pointe', 'Frontière', 'Horizon'];
-const T = TECHNOS.map(([id, nom, dom, palier, gen, tv, ev, tm, em, inst, h, camps, exclut]) => ({id, nom, dom, palier, gen, tv, ev, tm, em, inst, h, camps, exclut}));
+const T = TECHNOS.map(([id, nom, dom, palier, gen, tv, ev, tm, em, inst, h, camps, exclut, objets]) => ({id, nom, dom, palier, gen, tv, ev, tm, em, inst, h, camps, exclut, objets}));
 const rang = Object.fromEntries(T.map((t, i) => [t.id, i]));
 let P = PARTIES[0], an = 2200, choix = rang.fusion_pulsee, vue = 'techno', suites, pos = [], rangees = [];
 const nom = i => `<button data-t="${i}">${esc(T[i].nom)}</button>`;
@@ -106,7 +107,7 @@ function dessine() {
 }
 
 const plat = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const index = T.map(t => plat([t.nom, DOMAINES[t.dom][1], t.tv, t.tm, ...t.ev.map(e => e[0]), ...t.em].join(' ')));
+const index = T.map(t => plat([t.nom, DOMAINES[t.dom][1], t.tv, t.tm, ...t.ev.map(e => e[0]), ...t.em, ...t.objets.map(o => o[0])].join(' ')));
 const resultats = q => { const mots = plat(q).split(/\s+/); return T.map((_, i) => i).filter(i => mots.every(m => index[i].includes(m))).sort((a, b) => plat(T[b].nom).includes(mots[0]) - plat(T[a].nom).includes(mots[0]) || T[a].gen - T[b].gen); };
 
 function fiche() {
@@ -122,6 +123,7 @@ function fiche() {
   $('fiche').innerHTML = `<h2>${esc(t.nom)}</h2><p>${esc(DOMAINES[t.dom][1])}, palier ${t.palier} (${PALIERS[t.palier].toLowerCase()})${t.gen ? ', générique' : ''}. ${sort}</p>` +
     `<h3>Pour le vaisseau</h3><p>${esc(t.tv)}</p><ul class="fx">${ev}</ul>` +
     `<h3>Pour la civilisation</h3><p>${esc(t.tm || (t.em.length ? '' : 'Rien de notable.'))}</p><ul class="fx">${t.em.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` +
+    ['Débouche sur', 'Améliore'].map((x, n) => { const l = t.objets.filter(o => o[2] == n); return l.length ? `<h3>${x}</h3><ul class="fx">${l.map(([a, b]) => `<li>${esc(a)} <span class="type">${esc(b)}</span></li>`).join('')}</ul>` : ''; }).join('') +
     `<h3>Installation</h3><p>${esc(t.inst[0].toUpperCase() + t.inst.slice(1))}${t.h ? `, ${nb(t.h)} h de travail` : ''}. Étude : ${nb(heures)} h si le monde la connaît, cinq fois plus sinon.</p>` +
     (t.camps.length ? `<h3>Camps</h3><p>${t.camps.map(([c, v]) => `${esc(c)} ${v > 0 ? '+' : ''}${v}`).join(', ')}</p>` : '') +
     (t.exclut.length ? `<h3>Incompatible à bord avec</h3>${t.exclut.map(x => nom(rang[x])).join('')}` : '') +

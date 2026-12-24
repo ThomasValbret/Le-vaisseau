@@ -1,0 +1,96 @@
+# Mondes : robots, sorties, géologie, colonies, commerce, diplomatie, société, physique, étoiles
+X | tuile:sas | Sas | sas_rapide, +combinaison_accolee, +prerespiration |
+X | tuile:cabine | Cabine de passager | protocole_accueil, +immunite_messager |
+X | objet:scaphandre_ajuste | Scaphandre ajusté | combinaison_souple, +gants_tactiles, +prerespiration |
+X | objet:scaphandre_mineur | Scaphandre de mineur | outils_vide, +ligne_vie_intelligente |
+X | objet:outil_precision | Outil de précision lunaire | poussiere_lunaire, +outils_vide |
+X | piece:vestiaire | Vestiaire des équipes de sortie | combinaison_accolee, +droit_sortie, +sortie_urgence |
+X | piece:voute | Voûte étayée | cavernes_naturelles, +tunnels_lave, +urbanisme_souterrain |
+X | piece:terrain | Laboratoire de terrain | carottage, +datation_portable, +biosignatures |
+X | piece:plongee | Puits de plongée | tectonique_glace, +vie_europe, +branchies |
+X | piece:flotteur | Flotteur | ballons_venus, +villes_nuages |
+X | piece:assemblee | Salle d'assemblée | autonomie_locale, +deliberation, +autodetermination |
+X | piece:poste | Poste de contrôle | administration_centrale, +credit_social |
+X | piece:comptoir | Comptoir | ports_francs, +credit_distant, +monnaie_planetaire |
+X | piece:gare | Gare de fret | fret_automatise, +pistage_cargaison, +routes_communes |
+X | piece:cale | Cale de départ | migration_organisee, +mouvement_essaimeurs, +essaimage |
+X | piece:anciens | Maison des anciens | mobilite_retour, +societe_longue |
+X | piece:refuge | Refuge de passage | stations_refuges, +prefabriques |
+X | equipement:rampants | Véhicules pressurisés | tunnels_lave, +teleoperation |
+X | equipement:carottier | Carottier stérile | carottage, +biosignatures |
+X | equipement:submersible | Submersible stérile | vie_europe, +tectonique_glace |
+S | vestiaire_vide | Vestiaire du vide | combinaison_accolee, +seconde_peau, +sortie_longue, +prerespiration | dehors en quatre minutes [heures-5 securite+3]
+S | abri_coque | Abri de coque | abri_externe, +sortie_longue, +sortie_urgence | dormir dehors, à deux, contre la tôle [heures-6 securite+3]
+S | garage_robots | Garage à robots | robots_entretien, +robots_soudeurs, +robots_humanoides, +noyau_habitable | ceux qui réparent sans dormir [entretien-10 autorite-2]
+S | pont_vide | Pont sans humains | section_sans_air, +noyau_habitable, +vaisseau_fantome, +pont_automatise | noir, froid, et en parfait état [masse-6 entretien-5 autorite-5]
+S | labo_sols | Laboratoire des sols | datation_portable, +carottage, +geologie_ia, +planetologie_comparee | l'histoire d'un monde dans un tube [apprentissage+6 commerce+3]
+S | salon_diplomatique | Salon diplomatique | protocole_accueil, +immunite_messager, +diplomatie_scientifique, +otages_consentis | des fauteuils, et une porte neutre [appuis+10 autorite+4]
+S | comptoir_bord | Comptoir de bord | credit_distant, +assurance_risque, +prix_differes, +monnaie_heure | vendre en route ce qui n'est pas livré [commerce+8]
+S | cale_express | Cale à courrier | courrier_express, +pistage_cargaison, +routes_communes | la lettre d'abord, le blé ensuite [commerce+6 appuis+2]
+S | labo_physique | Laboratoire de physique | accelerateurs_compacts, +source_muons, +information_quantique, +physique_solide_avancee | une découverte ou un trou dans la cloison [apprentissage+12 energie-3]
+S | chapelle_partage | Salle des délibérations | deliberation, +ethique_partagee, +commandement_partage | voter avant d'obéir [moral+6 autorite-2]
+M | robot_guide | Robot de compagnie d'équipe | robots_guides_animal, +robots_mous, +animal_bord | mi-chien, mi-lampe [moral+4 securite+3] dans=garage_robots
+M | second_corps | Corps distant | corps_distant, +teleoperation, +interface_nerveuse | sentir la coque à cent kilomètres [heures-6] dans=garage_robots
+M | nuee_nano | Nuée de nanorobots | nanorobots, +nanofabrication, +nanomedecine | on en respire un peu [resistance+6 soin+6 securite-3] dans=garage_robots
+M | micro_mecaniciens | Micro-mécaniciens | microrobotique, +essaim_reparation, +robots_entretien | dans les tuyaux, là où l'on n'ira jamais [entretien-6] dans=garage_robots
+M | rail_sortie | Rail de sortie | ligne_vie_intelligente, +binome_robot, +sorties_entrainees | on ne dérive plus [securite+5 heures-2] dans=sas
+M | sas_poussiere | Rideau à poussière | grilles_electrostatiques, +poussiere_lunaire | laisse dehors ce qui coupe les poumons [entretien-4 soin+2] dans=sas
+M | tomographe | Tomographe de mondes | tomographie_mondes, +prospection_neutrons, +gravimetrie | voit les cavernes depuis l'orbite [capteurs+5 commerce+3] dans=capteur
+M | tableau_embargos | Registre des sanctions | sanctions_ciblees, +embargo_total, +pistage_cargaison | qui n'a plus le droit de quoi [autorite+3 commerce-2] dans=transmissions
+P | scaphandrier | Scaphandrier | sorties_entrainees, +droit_sortie, +sortie_longue, +propulseur_dorsal | plus à l'aise dehors [heures-8 securite+3] specialite=machines
+P | geologue | Géologue | tomographie_mondes, +geologie_ia, +volcanisme_exploite, +fracturation_douce | lèche les cailloux, dit-on [commerce+4 apprentissage+3] specialite=science
+P | roboticien | Dresseur de robots | robots_humanoides, +robots_mous, +mains_partagees, +robots_guides_animal | leur apprend à demander [entretien-6 heures-4] specialite=machines
+P | attache | Attaché diplomatique | arbitrage, +echange_equipages, +federation, +fusion_droit | connaît le nom de chaque enfant de ministre [appuis+9] specialite=transmissions
+P | agent_renseignement | Agent de renseignement | renseignement, +ingenierie_opinion, +otages_consentis | n'est pas à bord, officiellement [capteurs+2 appuis+3 temoignage-3] specialite=securite
+P | negociant | Négociant | prix_differes, +bourse_minerai, +assurance_risque, +economie_circulaire | vend du froid sur Mercure [commerce+9] specialite=intendance
+P | sociologue | Sociologue des mondes | histoire_quantitative, +previsions_sociales, +identites_mondes, +representation_distance | sait quelle ville va se soulever [appuis+4 apprentissage+3] specialite=science
+P | verificateur | Vérificateur de traités | verification_traites, +desarmement, +paix_verifiee | compte, recompte, signe [temoignage+6 autorite+3] specialite=securite
+P | physicien | Physicien | physique_solide_avancee, +matiere_noire, +theorie_unifiee, +vide_quantique, +information_quantique | cherche ce qui ne sert encore à rien [apprentissage+12] specialite=science
+P | colon | Maître de colonie | migration_organisee, +industrie_locale, +fermeture_cycles, +accueil_migrants | a déjà bâti une ville, et l'a quittée [fabrication+4 appuis+3] specialite=intendance
+P | veilleur_etoiles | Officier d'escorte stellaire | nef_ensemencement, +sommeil_nef, +balises_route, +droit_interstellaire | accompagne ceux qui ne reviendront pas [appuis+6 moral+2] specialite=navigation
+O | propulseur | Propulseur dorsal | propulseur_dorsal, +sortie_urgence | revenir, même la corde coupée [sortie+20] place=corps
+O | visiere | Visière à affichage | affichage_visiere, +gants_tactiles, +tomographie_mondes | le plan de la coque devant les yeux [travail+6 sortie+8] place=corps
+O | seconde_peau | Seconde peau | seconde_peau, +combinaison_souple, +materiaux_programmables | un scaphandre que l'on oublie [sortie+35 travail+6] place=corps
+O | robot_binome | Robot de binôme | binome_robot, +robots_mous | tient la lampe, et vous [sortie+18 travail+5] place=main
+O | bourse_heures | Monnaie d'heures | monnaie_heure, +monnaie_planetaire | une heure de travail vaut une heure de travail [humeur+2 indemnite+3] place=poche
+O | passeport | Passeport des mondes | identites_mondes, +mobilite_retour, +immunite_messager | tamponné sur quatre astres [indemnite+5 parole+3] place=poche
+H | ville_tunnel | Ville sous la lave | tunnels_lave, +cavernes_naturelles, +urbanisme_souterrain, +prefabriques | un plafond de basalte, enfin [colonisation+3 demographie+2] risque=effondrement
+H | ville_nuage | Ville des nuages | villes_nuages, +ballons_venus, +fermeture_cycles | cinquante kilomètres de vide sous les pieds [colonisation+3] risque=perte d'un flotteur
+H | ville_ceinture | Ville tournante | villes_ceinture, +gravite_rotation, +industrie_locale, +independances | un caillou évidé qui a son hymne [colonisation+3 autonomie+3] risque=sécession
+H | base_jovienne | Base des lunes de Jupiter | lunes_joviennes, +tectonique_glace, +volcanisme_exploite, +magnetosphere_artificielle | sous dix mètres de glace, à cause du ciel [colonisation+3 proxima+1] risque=radiations
+H | port_titan | Port de Titan | titan, +reseau_interstellaire, +ecope_atmospherique | des lacs où l'on fait le plein [colonisation+3 prosperite+2] risque=gel
+H | atelier_climat | Station du climat | ingenierie_climat, +terraformation_locale, +climatologie_mondes, +stockage_geologique | on y règle le ciel de deux milliards de gens [ecologie+4 conflits+2] risque=erreur de dosage
+H | chantier_monde | Chantier de terraformation | terraformation, +terraformation_locale, +ingenierie_climat, +deviation_astres | trois siècles de travaux [ecologie+2 colonisation+5] risque=abandon
+H | station_deviation | Station de déviation | deviation_astres, +detection_precoce, +desarmement | dévier un astéroïde, vers ailleurs [conflits+1 sante+1] risque=détournement
+H | palais_federal | Palais fédéral | federation, +fusion_droit, +representation_distance, +administration_centrale | mille députés, six fuseaux de lumière [autonomie-4 conflits-2] risque=coup de force
+H | maison_paix | Maison de la paix | paix_verifiee, +verification_traites, +arbitrage, +desarmement | les généraux y prennent le café ensemble [conflits-5] risque=attentat
+H | ambassade_etoiles | Ambassade des étoiles | droit_interstellaire, +synchronisation_mondes, +reseau_interstellaire, +independances | représenter un monde à quatre ans de lumière [proxima+3 autonomie+2] risque=ordre périmé
+H | entrepot | Entrepôt orbital | entrepots_orbitaux, +fret_automatise, +economie_circulaire, +caches_contrebande | tout y passe, même le reste [couts-2 prosperite+2] risque=contrebande
+H | bureau_plan | Bureau du plan | planification_ia, +abondance_locale, +previsions_sociales, +revenu_commun | une IA y répartit le pain [prosperite+4 ia+3 inegalites-3] risque=pénurie calculée
+H | maison_opinion | Maison de l'opinion | ingenierie_opinion, +economie_attention, +guerre_recits, +credit_social | on y fabrique l'évidence [verite+3 surveillance+3] risque=fuite
+H | accelerateur | Anneau accélérateur | production_antimatiere, +accelerateurs_compacts, +theorie_unifiee, +matiere_noire | trente kilomètres pour un milligramme [proxima+2 prosperite+1] risque=annihilation
+H | chantier_nefs | Chantier des nefs | nef_fusion/nef_laser/nef_fragments/nef_hybride, +nef_antimatiere, +nef_demi_lumiere, +usine_centaure | bâtir ce que l'on ne verra pas arriver [proxima+5 couts+2] risque=sabotage
+H | relais_nefs | Relais de poussée | relais_poussee, +porte_faisceaux, +freinage_interstellaire, +nef_demi_lumiere | un laser grand comme une île [proxima+4 conflits+2] risque=détournement
+H | port_relativiste | Port des nefs rapides | nef_relativiste, +bouclier_relativiste, +nef_99, +moteur_faisceau_antimatiere | on y dit adieu pour de bon [proxima+6] risque=explosion au départ
+H | berceau_graines | Berceau des graines | graines_autonomes, +robots_reproducteurs, +autoreplication_complete, +essaimage | envoyer une usine, puis des enfants [proxima+4 ia+2] risque=graine égarée
+H | phare_sombre | Observatoire de matière noire | matiere_noire, +vide_quantique, +theorie_unifiee | chercher ce qui pèse et ne brille pas [proxima+1] risque=fermeture
+H | maison_migrants | Maison d'accueil | accueil_migrants, +politique_natalite, +revenu_commun, +natalite_espace | la première nuit sur un autre monde [demographie+3 inegalites-1] risque=surpeuplement
+E | urne_mondes | Urne à distance | representation_distance, +deliberation, +anonymat_public | voter avec vingt minutes de retard [autonomie-1] dans=assemblee
+E | memorial | Mémorial de l'Incident | memoire_incident, +histoire_quantitative, +ethique_partagee | 1 312 noms, lus une fois par an [verite-1 conflits-1] dans=place
+E | caisse_commune | Caisse des communs | communs_spatiaux, +routes_communes, +revenu_commun, +bien_commun_info | l'air n'appartient à personne [inegalites-3] dans=assemblee
+E | comptoir_charte | Bureau des compagnies | compagnies_charte, +ports_francs, +credit_distant, +genome_brevete | leur loi, chez vous [prosperite+2 inegalites+2] dans=comptoir
+E | panneau_attention | Écrans d'attention | economie_attention, +credit_social, +cartographie_rumeur | ils vous regardent regarder [prosperite+1 verite+1] dans=place
+E | bibliotheque_commune | Bibliothèque des communs | bien_commun_info, +genome_ouvert, +plans_libres | tout y est, sauf le silence [prosperite+1 inegalites-1] dans=ecole
+E | forage | Forage sans secousse | fracturation_douce, +volcanisme_exploite, +stockage_geologique | la chaleur d'un volcan endormi [prosperite+2] dans=pile
+E | table_climat | Salle des climats | climatologie_mondes, +planetologie_comparee | comparer Vénus à demain [ecologie+1] dans=terrain
+E | boucle_dechets | Boucle des matières | fermeture_cycles, +economie_circulaire, +recyclage_total, +abondance_locale | rien n'entre, rien ne sort [ecologie+2 couts-1] dans=fabrique
+E | berceau_commun | Maison de l'enfance | politique_natalite, +natalite_espace, +droits_parentaux, +ectogenese | qui élève les enfants du vide ? [demographie+2] dans=ecole
+E | marche_temoins | Marché des témoignages | marche_temoignage, +temoins_libres, +courrier_express | la vérité y a un cours [verite+1 prosperite+1] dans=comptoir
+E | grille_embargo | Barrière de quarantaine | embargo_total, +quarantaine_sas, +sanctions_ciblees | personne n'entre, personne ne mange [conflits+2 couts+2] dans=gare
+E | relais_courrier | Bureau de l'échange | echange_equipages, +diplomatie_scientifique, +courrier_express | nos marins chez vous, les vôtres chez nous [conflits-1] dans=gare
+E | cuve_froide_nef | Cuves de sommeil des nefs | sommeil_nef, +cryopreservation, +vaisseau_generation | quarante ans d'un seul trait [proxima+2] dans=cale
+E | canons_plasma_froid | Stérilisateur à plasma | plasma_non_thermique, +biosecurite | nettoie une blessure ou une sonde [sante+1] dans=soins
+E | veille_etoiles | Tour des balises | balises_route, +deuxieme_vague, +nef_99, +nef_relativiste | parler à ceux qui s'éloignent [proxima+2] dans=cale
+C | bouclier_poussiere_drone | Pointe à poussière | bouclier_poussiere, +bouclier_relativiste, +ecran_debris | aller vite sans se faire percer par un grain [masse=220 blindage=90 vitesse=1]
+C | mains_drone | Mains d'atelier | robots_humanoides, +robots_soudeurs, +outils_vide | répare une coque sous le feu [masse=200 kw=15 outils=1 repare=100]
+C | remorque | Attelage de remorquage | remorqueurs_autonomes, +structures_treillis, +appontage_mouvant | tire dix fois son poids, lentement [masse=350 kw=10 remorque=1 prises=2]

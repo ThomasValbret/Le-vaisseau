@@ -26,3 +26,4 @@ modele_thermique | Jumeau thermique du vaisseau | 2 | simulation_multiphysique, 
 combinaison_climatisee | Combinaisons à chaleur réglée | 1 | tissus_techniques, echangeurs_compacts | Travailler deux heures de plus en module brûlant [fatigue-5] | Ouvriers mieux protégés [sante+1]
 zones_froides | Compartiments froids | 1 | isolation_multicouche, cloisonnement | Laisser geler ce qui ne sert pas [chaleur-4 moral-3] | Stations économes [ecologie+1]
 fluide_caloporteur | Fluide caloporteur à nanoparticules | 1 | echangeurs_compacts, chimie_industrielle | Vider et remplir tout le circuit, puis respirer [evacue+6 entretien+1] | Usines un peu plus sobres [ecologie+1]
+radiateurs_orientables | Radiateurs orientables | 2 | radiateurs_deployables, modele_thermique | Montrer leur tranche à l'ennemi : froid d'un côté, brûlant de l'autre [discretion+8 evacue-3 entretien+2] | Des villes orbitales qui ne s'éblouissent plus entre elles [ecologie+1]
