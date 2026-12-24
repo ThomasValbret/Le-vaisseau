@@ -1,6 +1,6 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 25 décembre 2026 à 0 h 24 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 25 décembre 2026 à 0 h 31 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
 **Partez de `main`, commit `330e729`** (le 25/12 vers 0 h 21). Tout ce qui était écrit y est : les PR 14 à 16 et 18 à 21. Reste la PR 17 (Codex), à reprendre selon C-M33. Ce qui existe, où, et ce qu'il ne faut pas casser : [état du jeu](etat-du-jeu.md).
 
@@ -20,9 +20,9 @@ Mis à jour le 25 décembre 2026 à 0 h 24 (Paris). Règles et format : [échang
 - **Ce qui change pour les autres :** le plan de *La Parole* a une tuile de plus, `sanitaires`. Chaque voyage compte la sortie et la mise en orbite, donc les durées fixes changent.
 - **Dépend de :** C-T19 pour les positions. X-T2 modifie déjà `besoins()`, `journee()` et `a_quai()` dans `vie.py` (PR 17) : ne pas réécrire ces fonctions.
 
-## C-T21 · Écoulement du temps et carte du système
+## C-T21 · Écoulement du temps, carte du système, écran des accélérations
 - **État :** en cours, au fil graphique. Les positions et la carte sont prêtes dans `main`. Mis à jour le 25/12 à 0 h 24.
-- **But :** le temps passe vite quand rien n'arrive et ralentit ou s'arrête à un évènement ; combat en temps réel ; carte du système à la façon d'*Aurora 4X*, limitée à ce que le vaisseau sait. Décisions C-D73, C-D76 et C-D77.
+- **But :** le temps passe vite quand rien n'arrive et ralentit ou s'arrête à un évènement ; combat en temps réel ; carte du système à la façon d'*Aurora 4X*, limitée à ce que le vaisseau sait. Montrer les g subis et demander au capitaine de valider chaque g supplémentaire (C-D85). Décisions C-D73, C-D76, C-D77 et C-D85.
 - **Branche :** `claude/project-thread-h44rwo`.
 - **Fichiers réservés :** `chantier/quarts.py`, `vaisseau/`.
 - **Dépend de :** C-T19 pour les positions, C-T20 pour les besoins et les durées.
@@ -38,6 +38,21 @@ Mis à jour le 25 décembre 2026 à 0 h 24 (Paris). Règles et format : [échang
   - équipe : `servants`, remplaçables par un automate ;
   - fonctionnement : `source` (`propre`, `reseau`, `chambre`, `externe`), `chambre` (tuile exigée), `energie`, `chaleur`, `rayonnement` (en cases), `allumage`, `duree`.
 - **Dépend de :** C-T14. L'agencement (blindage, accès, distance) est demandé à Codex, C-M32.
+
+## C-T23 · Fortes accélérations : corps, structure, IA de bord
+- **État :** attribué au fil du vaisseau en tuiles. Mis à jour le 25/12 à 0 h 31.
+- **But :** effets par degrés sur les personnes et sur la structure ; seuil propre à chacun ; plafond de l'IA à 0,8 fois la moyenne du bord, que seul le capitaine dépasse, g par g. Décisions C-D83 à C-D85.
+- **Branche :** `claude/project-thread-579jzy`.
+- **Fichiers réservés :** un nouveau fichier, `chantier/acceleration.py` proposé ; `limite()` et `resistance()` dans `chantier/propulsions.py` ; dégâts dans `chantier/vaisseau.py`.
+- **Partage avec Codex :** `chantier/gravite.py` garde l'apesanteur et la faible pesanteur, jusqu'à 1 g : appuis, sangles, pressions, coût d'un pas. Au-delà de 1 g, tout est ici. Les deux coûts de déplacement se rejoignent dans `quarts.cout_case`.
+- **Dépend de :** C-T24 pour l'équipement.
+
+## C-T24 · Équipement et technologies contre l'accélération
+- **État :** attribué au fil des technologies. Mis à jour le 25/12 à 0 h 31.
+- **But :** le matériel actuel disponible d'emblée, des améliorations à plusieurs niveaux, des moyens exotiques. Décision C-D86.
+- **Branche :** `claude/project-thread-7vmpdq`.
+- **Fichiers réservés :** `objets/`, `technologies/`.
+- **Dépend de :** rien.
 
 ## Libre
 

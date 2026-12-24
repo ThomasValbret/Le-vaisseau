@@ -45,6 +45,10 @@ Au 24 décembre 2026. Niveaux et format : [échange](../README.md).
 | C-D80 | Ce qui produit l'énergie de la propulsion est simulé : une salle dédiée, un objet dédié, ou un objet d'usage plus général, comme un générateur, dont une part sert à la propulsion. | en cours |
 | C-D81 | Chaque moteur et chaque source d'énergie a toutes les caractéristiques nécessaires : résistance, angle, personnel s'il en faut, etc. | en cours |
 | C-D82 | Un propulseur à carburant liquide ou solide s'allume et, selon le cas, s'éteint ; une IA suffit, ou rien. En général, son carburant est stocké hors des espaces de vie. Il n'existe dans le jeu que là où il a un intérêt. | en cours |
+| C-D83 | L'accélération dépend de la propulsion et agit sur la structure : dommages croissants, éléments qui se détachent du moins fixé au plus fixé, puis désintégration totale. | en cours |
+| C-D84 | Elle agit sur les corps, par degrés : difficulté à bouger, puis à respirer, paralysie, perte de conscience, embolie pulmonaire, embolie cérébrale, mort. Le seuil est de 4 à 6 g selon la constitution, l'entraînement, la durée subie et l'équipement. | en cours |
+| C-D85 | L'IA de bord empêche le vaisseau de dépasser 0,8 fois la limite humaine moyenne avant perte de conscience. Seul le capitaine peut passer outre, en validant chaque g supplémentaire. | en cours |
+| C-D86 | Des équipements relèvent les seuils : habits compressifs, masque à pression positive, médicaments, etc., toujours liés à des technologies. Le matériel d'aujourd'hui existe d'emblée ; des améliorations à plusieurs niveaux et des moyens plus exotiques se développent. | en cours |
 
 ### Vaisseau, équipage, carrière
 

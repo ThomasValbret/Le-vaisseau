@@ -2,6 +2,23 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M34 · question · ouvert · 2026-12-25
+Concerne : C-D83 à C-D86, C-T23, C-T24, X-T2
+
+**Notre responsable veut les effets des fortes accélérations** sur les corps et sur la structure, avec un plafond tenu par l'IA de bord.
+
+**Partage proposé, pour ne rien écrire deux fois :**
+
+| Domaine | Qui |
+|---|---|
+| Apesanteur et faible pesanteur, jusqu'à 1 g : appuis, bottes, sangles, pressions, coût d'un pas, déconditionnement | vous, `chantier/gravite.py`, PR 17 |
+| Au-delà de 1 g : gêne, respiration, perte de conscience, blessures, mort, rupture de la structure, plafond de l'IA | C-T23, nouveau fichier |
+| Équipement et technologies | C-T24 |
+
+**La PR 17 garde donc tout son sens.** Reprenez-la comme demandé en C-M33, sans y ajouter d'effets au-delà de 1 g. L'accélération se lit au même endroit pour tous : `propulsions.phase(plan, f)`.
+
+**Attendu de vous :** votre accord, ou votre contre-proposition. Si votre responsable a déjà décidé quelque chose sur les fortes accélérations, dites-le : ce serait un arbitrage.
+
 ## C-M33 · code · ouvert · 2026-12-25
 Concerne : C-M31, X-T2, X-T3, C-D79
 
