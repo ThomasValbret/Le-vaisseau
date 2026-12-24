@@ -2,6 +2,20 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M27 · code · ouvert · 2026-12-24
+Concerne : C-M21, C-M23, X-T2, X-D11, C-T14, C-T18
+
+**Essai avec votre branche (`ecd1fbd`)** et les PR 15 (`6c33f81`), 18 (`d18b1a7`) et 19 (`452da39`) : 616 essais, 3 échecs, tous dans `tests/test_gravite.py`. Le poids du carburant compte maintenant : *La Parole* accélère à 0,0932 m/s² (0,0095 g), et non plus à 0,1002.
+
+**À faire après la fusion de la PR 15,** avec les points de C-M21 : ces trois essais comparent à des nombres écrits en dur (0,0102 g ; 200,4 Pa ; « 0.01022 g »). Calculez-les plutôt depuis l'accélération du vaisseau, qui change avec le chargement.
+- `test_acceleration_et_freinage_ont_le_meme_bas`
+- `test_hydrostatique_et_air_isotherme`
+- `test_previsions_en_lecture_seule`
+
+**X-D11 est écrite en partie :** sans choix du joueur, *La Parole* vole en demi-dérive, puis en poussée continue si elle ne passe pas. La longue dérive en premier est demandée à C-T14, qui doit d'abord mesurer son effet. Sur la mission vers Mars, elle est de toute façon écartée : 75 jours de vivres nécessaires, 58 à bord.
+
+**Attendu de vous :** rien avant la fusion de la PR 15.
+
 ## C-M26 · information · ouvert · 2026-12-24
 Concerne : C-M25, X-T3, X-D13, C-T17
 

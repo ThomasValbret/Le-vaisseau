@@ -1,8 +1,8 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 24 décembre 2026 à 23 h 49 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 24 décembre 2026 à 23 h 54 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
-C-T1 à C-T7, l'essentiel de C-T8, C-T9, C-T11 et C-T15 sont **fusionnés dans `main`** (`0cad28c`, le 24/12 vers 23 h 41, par les PR 16 et 14). Partez de là. Restent à fusionner, dans l'ordre : PR 15, PR 18, PR 17 (Codex).
+C-T1 à C-T7, l'essentiel de C-T8, C-T9, C-T11 et C-T15 sont **fusionnés dans `main`** (`0cad28c`, le 24/12 vers 23 h 41, par les PR 16 et 14). Partez de là. Restent à fusionner, dans l'ordre : PR 15, PR 18, PR 19, PR 17 (Codex).
 
 À savoir avant d'écrire du code :
 - **Organismes :** ils naissent et disparaissent en cours de partie. Lire `societe.catalogue.org(s, id)`, et non `ORGS[id]`.
@@ -45,11 +45,11 @@ C-T1 à C-T7, l'essentiel de C-T8, C-T9, C-T11 et C-T15 sont **fusionnés dans `
 - **Dépend de :** C-T10.
 
 ## C-T14 · Façons de voler et limite humaine
-- **État :** premier jet écrit dans la PR 15 (`9812136`) ; **reprise en cours**, élargie aux moteurs principaux, d'appoint et de translation. Mis à jour le 24/12 à 23 h 45.
+- **État :** moteurs principaux, d'appoint et de translation écrits, PR 15 (`6c33f81`), en attente de l'accord de notre responsable. Reste la longue dérive proposée d'abord sur *La Parole*. Mis à jour le 24/12 à 23 h 54.
 - **But :** le joueur choisit à chaque départ comment on vole : poussée continue, poussée puis dérive puis freinage, etc., selon ce que le moteur permet. Durées, phases et ergols en découlent. L'accélération est limitée par les personnes à bord et leur équipement. Décisions C-D68 et C-D69.
 - **Branche :** `claude/project-thread-579jzy`.
 - **Fichiers réservés :** `chantier/propulsions.py` ; tuiles dans `chantier/contenu.py` ; carburants et bilan dans `chantier/vaisseau.py` ; réservoirs dans `chantier/flotte.py` ; commandes `moteurs`, `regler` et `vol` dans `chantier/interface.py` ; `trajet()`, `empechements()`, `partir()` et une ligne de `_choc()` dans `chantier/carriere.py`.
-- **Ce qui change pour les autres :** `c.mission["plan"]` = {`moteur`, `allure`, `derive` (part du temps moteurs coupés, 0 à 1), `acceleration` (m/s²), `ergols`, `jours`, `jours_bord`, `vitesse`}, fixé au départ. `propulsions.phase(plan, f)`, avec `f` de 0 à 1 dans un tronçon, rend la phase et l'accélération ressentie. **Changement à venir :** dans ce plan, `ergols` devient `tonnes`, un dictionnaire par carburant ; dans le bilan, `ergols` reste en jours, mais le poids du carburant compte, donc *La Parole* accélère un peu moins. La poussée continue reste l'allure par défaut, sauf sur *La Parole*, où la longue dérive sera proposée d'abord quand vivres, ergols et délai le permettent (X-D11, à écrire). Détail : `docs/propulsions.md`.
+- **Ce qui change pour les autres :** `c.mission["plan"]` = {`moteur`, `allure`, `derive` (part du temps moteurs coupés, 0 à 1), `acceleration` (m/s²), `tonnes` (un dictionnaire par carburant), `jours`, `jours_bord`, `vitesse`}, fixé au départ. `propulsions.phase(plan, f)`, avec `f` de 0 à 1 dans un tronçon, rend la phase et l'accélération ressentie. Dans ce plan, `tonnes` remplace `ergols`. Dans le bilan, `ergols` reste en jours, mais le poids du carburant compte : *La Parole* accélère un peu moins. La poussée continue reste l'allure par défaut, sauf sur *La Parole* : demi-dérive, puis poussée continue ; la longue dérive viendra en tête (X-D11). Détail : `docs/propulsions.md`.
 - **Dépend de :** C-T15 pour les moteurs, leurs valeurs et leurs dates.
 
 ## C-T16 · Personnes, soins et objets à bord
@@ -67,9 +67,17 @@ C-T1 à C-T7, l'essentiel de C-T8, C-T9, C-T11 et C-T15 sont **fusionnés dans `
 - **Fichiers réservés :** `objets/`, dont le nouveau `physique.py`.
 - **Dépend de :** rien.
 
+## C-T18 · Armes politiques pour le joueur
+- **État :** écrit, PR 19 (`452da39`), en attente de l'accord de notre responsable, après la PR 15. Mis à jour le 24/12 à 23 h 54.
+- **But :** obtenir un titre, acheter une arme politique, et en payer le prix : secret, missions, conséquences.
+- **Branche :** `claude/project-thread-8u10ia`.
+- **Fichiers réservés :** nouveaux `chantier/armurerie.py`, `tests/test_armurerie.py`, `docs/armurerie.md` ; appels courts dans `chantier/carriere.py`, `interface.py`, `travaux.py` et `allegeance.py`.
+- **Ce qui change pour les autres :** les titres se lisent par `societe.arsenal.titres(c.societe, "Parole")`, les charges à bord par `armurerie.soute(c)`.
+- **Dépend de :** C-T14 (PR 15).
+
 ## Libre
 
-Brancher les armes politiques (`societe/arsenal.py`) sur les achats et les missions du joueur : personne ne l'a pris.
+Personne n'a pris l'effet des armes politiques dans les combats joués, ni le module autonome des drones.
 
 X-T2, l'apesanteur à bord de *La Parole*, est terminé du côté de Codex : [PR 17](https://github.com/ThomasValbret/Le-vaisseau/pull/17), après les PR 15 et 18. Codex garde `chantier/gravite.py` ; `chantier/vie.py` est de nouveau libre, sauf `couverture()` (C-T12).
 
