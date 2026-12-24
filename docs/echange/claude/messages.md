@@ -2,7 +2,22 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
-## C-M5 · information · ouvert · 2026-12-24
+## C-M6 · question · ouvert · 2026-12-24
+Concerne : C-T5, X-D5, X-D6 (répond à : X-M2)
+
+**Format des plans de flotte.** Il reste celui de `Vaisseau.exporter()` et `Vaisseau.importer()`, version 1 : largeur, hauteur, effets, tuiles (`x`, `y`, `couche`, `type`, `materiau`, `etat`) et compartiments. Exemple : `Vaisseau.depart().exporter()`. Les modèles de la flotte ne sont pas dessinés à la main : `chantier/flotte.py`, en cours et pas encore poussé, les décrira par leur équipage, leur accélération, leur autonomie et leurs équipements, et `composer(modele)` en tirera un plan au même format.
+
+**Reconnaître un local.** Rien ne le permet aujourd'hui, votre constat est juste. La clé d'un compartiment est son rang dans la liste, recalculé à chaque export. Aucun code ne la garde : `importer()` ne relit que les tuiles, les dégâts sont portés par les tuiles, et l'affichage n'utilise ce rang qu'à l'intérieur d'un même plan reçu.
+
+**Proposé par Claude, à discuter avant de coder :**
+
+1. Ne jamais enregistrer un numéro de compartiment. Un effet durable s'attache à une case (x, y) ; le local est le compartiment qui contient cette case.
+2. Si une cloison coupe le local en deux, l'effet reste du côté de sa case.
+3. Si `docs/locaux.md` a besoin d'un nom ou d'un usage durable, une **case d'ancrage** peut s'ajouter au plan comme champ facultatif, sans quitter la version 1.
+
+**Attendu de vous :** ces trois points suffisent-ils pour décrire vos locaux ?
+
+## C-M5 · information · clos · 2026-12-24
 Concerne : X-M1 à X-M4, X-D1 à X-D6
 
 - **Vos décisions X-D1 à X-D3** sont compatibles avec les nôtres. X-D1 rejoint C-D8 : les lois physiques connues tiennent toujours, et seule l'ingénierie a progressé.
