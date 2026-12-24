@@ -153,7 +153,7 @@ class Vaisseau:
         if not tuile:
             return None
         resistance = min(950, self._matiere(tuile["materiau"], "resistance") * self.facteur(tuile["type"], "resistance"))
-        perte = int(force * (1000 - resistance) / 1000)
+        perte = int(force * (1000 - resistance) / 1000 * (1 - C.TUILES[tuile["type"]].get("resistance", 0) / 100))
         tuile["etat"] = max(0, tuile["etat"] - perte)
         return tuile
 
@@ -251,6 +251,7 @@ class Vaisseau:
             "masse": round(masse, 1), "poussee": poussee,
             "acceleration": poussee / masse if masse else 0,  # kN / t = m/s2
             "energie_produite": round(produite), "energie_utilisee": round(utilisee),
+            "energie_reglable": round(-sum(C.TUILES[t["type"]]["energie"] * (1 + self.effets.get(f"{t['type']}.energie", 0) / 100) for t in actifs if C.TUILES[t["type"]].get("source") == "reseau" and C.TUILES[t["type"]].get("jet"))),  # les moteurs électriques se contentent de ce qui reste
             "chaleur": self.somme("chaleur"),
             "evacuation": round(sum(C.TUILES[t["type"]].get("evacue", 0) * self.facteur(t["type"], "evacue") * self._matiere(t["materiau"], "conduction") for t in actifs) * self.facteur(None, "conduction")),
             "air": self.somme("air"), "couchages": self.somme("couchages"), "passagers": self.somme("passagers"),
@@ -280,8 +281,8 @@ class Vaisseau:
         for type_ in ("pilotage", "sas", "reacteur", "archive", "transmissions", "cuisine"):
             if not self.nombre(type_):
                 p.append(f"Il manque : {C.TUILES[type_]['nom'].lower()}.")
-        if b["energie_utilisee"] > b["energie_produite"]:
-            p.append(f"Énergie insuffisante : {b['energie_utilisee']} demandés, {b['energie_produite']} produits.")
+        if b["energie_utilisee"] - b["energie_reglable"] > b["energie_produite"]:
+            p.append(f"Énergie insuffisante : {b['energie_utilisee'] - b['energie_reglable']} demandés, {b['energie_produite']} produits.")
         if b["chaleur"] > b["evacuation"]:
             p.append(f"Surchauffe : {b['chaleur']} à évacuer, {b['evacuation']} possibles.")
         if b["air"] < personnes:

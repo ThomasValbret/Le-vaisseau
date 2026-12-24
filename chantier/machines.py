@@ -1,0 +1,217 @@
+"""Ce qu'il faut autour d'un moteur : de l'énergie, des gens, de la place derrière la tuyère, et une coque qui le tient au bon endroit.
+
+La fiche de chaque machine complète C.TUILES :
+  source      d'où vient sa puissance. « propre » : elle est son propre réacteur, ou brûle son carburant ; « reseau » : le réacteur du bord,
+              qui lui laisse ce que le reste ne prend pas ; « chambre » : une tuile dédiée à l'intérieur ; « externe » : un émetteur ou le Soleil.
+  chambre     la tuile exigée à bord.
+  servants    personnes des machines pour la première ; chaque suivante en demande 15 % de plus. Un automate en vaut une.
+  angle       débattement de la poussée, en degrés : il tourne le vaisseau et rattrape un moteur mal placé.
+  resistance  part d'un choc que la machine encaisse sans dommage, en %.
+  usure       état perdu, en pour mille, par cent heures de poussée.
+  rayonnement cases autour desquelles on ne dort pas sans risque.
+Puissance du jet, en MW : poussée (kN) x éjection (km/s) / 2. Une unité d'énergie du bord vaut 5 MW.
+"""
+from math import inf, pi, radians, sin, sqrt
+
+from . import contenu as C
+from .histoire import tirage
+from .vaisseau import SEUIL_MARCHE
+
+MW = 5
+MONTAGE = 0.15       # part d'une équipe pour chaque moteur de plus
+DESAXE = 0.15        # décalage que la structure encaisse seule, en part de la demi-hauteur
+SOURCES = {"propre": "son propre réacteur", "reseau": "le réacteur du bord", "chambre": "une chambre dédiée", "externe": "une force venue du dehors"}
+POSITIONS = ("poupe", "proue", "flanc")
+
+
+def _m(source, servants, angle, resistance, usure, rayonnement=0, chambre=None):
+    return {"source": source, "servants": servants, "angle": angle, "resistance": resistance, "usure": usure, "rayonnement": rayonnement, **({"chambre": chambre} if chambre else {})}
+
+
+FICHES = {
+    "moteur": _m("propre", 1, 8, 20, 0.3, 1), "moteur_plasma": _m("propre", 1.5, 6, 10, 0.5, 1),
+    "moteur_chimique": _m("propre", 0, 10, 30, 400), "propulseur_solide": _m("propre", 0, 3, 40, 0),
+    "moteur_nucleaire": _m("propre", 2, 5, 20, 60, 3),
+    "moteur_hall": _m("reseau", 0.3, 0, 0, 2), "moteur_ionique": _m("reseau", 0.3, 2, 0, 1), "moteur_magnetoplasma": _m("reseau", 1.5, 6, 10, 2),
+    "moteur_fragments": _m("propre", 2, 2, 10, 3, 4), "voile_solaire": _m("externe", 0.5, 0, 0, 0), "voile_laser": _m("externe", 0.5, 0, 0, 0),
+    "moteur_pulse": _m("chambre", 3, 4, 20, 6, 2, "condensateurs"), "moteur_antimatiere": _m("chambre", 4, 4, 10, 4, 4, "coeur_antimatiere"),
+    "moteur_sel": _m("propre", 2, 3, 20, 20, 5), "plateau_impulsion": _m("propre", 3, 0, 60, 15, 3), "voile_fragments": _m("propre", 1, 0, 0, 1, 2),
+    "miroir_photons": _m("externe", 1, 1, 0, 1), "magnetovoile": _m("externe", 1, 0, 0, 0), "anneau_projectiles": _m("externe", 2, 0, 20, 3),
+    "ramasseur": _m("propre", 2, 2, 10, 4, 1), "miroir_annihilation": _m("chambre", 5, 1, 0, 4, 5, "coeur_antimatiere"),
+    "tuyeres_froides": _m("propre", 0, 90, 30, 0), "tuyeres_liquides": _m("propre", 0.3, 90, 30, 0), "tuyeres_electriques": _m("reseau", 0, 90, 10, 0),
+    "reacteur": _m("propre", 0, 0, 20, 0, 1), "centrale": _m("propre", 1, 0, 20, 0, 2), "condensateurs": _m("reseau", 0, 0, 0, 0), "coeur_antimatiere": _m("propre", 2, 0, 0, 0, 3),
+}
+# Ce que fait un réservoir percé. Poudre et ergols liquides se commandent du poste de pilotage, sans personne à côté : on les garde loin des cabines.
+EXPLOSE = {"reservoir_liquide": 500, "reservoir_hydrogene": 350, "propulseur_solide": 400}
+CREVE = 600          # état sous lequel il explose, si un choc vient de le toucher
+for _t, _f in FICHES.items():
+    C.TUILES[_t].update(_f)
+
+
+# --- La place ------------------------------------------------------------------------------
+def _coque(v, c):
+    d = v.cases.get(c)
+    return bool(d and d["structure"])
+
+
+def position(v, c):
+    """« poupe » : il pousse vers l'avant. « proue » : il freine sans que l'on se retourne. « flanc » : sa tuyère est rabattue vers l'arrière."""
+    x, y = c
+    if _coque(v, (x + 1, y)) and not _coque(v, (x - 1, y)):
+        return "proue"
+    if _coque(v, (x, y - 1)) or _coque(v, (x, y + 1)):
+        return "poupe" if _coque(v, (x - 1, y)) else "flanc"
+    return "poupe"
+
+
+def _bouche(v, c, ou):
+    """Une tuile juste derrière la tuyère."""
+    d = v.cases.get((c[0] + (1 if ou == "poupe" else -1), c[1])) if ou != "flanc" else None
+    return bool(d and (d["structure"] or d["equipement"]))
+
+
+def montes(v, types):
+    """[(case, tuile, position)] des machines de ces types en état de marche, tuyère dégagée."""
+    r = []
+    for c, t in v.tuiles():
+        if t["type"] in types and t["etat"] >= SEUIL_MARCHE:
+            ou = position(v, c)
+            if not _bouche(v, c, ou):
+                r.append((c, t, ou))
+    return r
+
+
+def _hauteur(v):
+    ys = [y for (_, y), d in v.cases.items() if d["structure"]] or [0]
+    return (min(ys) + max(ys)) / 2, max(1, (max(ys) - min(ys) + 1) / 2)
+
+
+def _longueur(v):
+    xs = [x for (x, _), d in v.cases.items() if d["structure"]] or [0]
+    return 2 * (max(xs) - min(xs) + 1)
+
+
+def equilibre(v, actifs):
+    """Part de la poussée gardée quand les moteurs ne sont pas centrés. actifs : [(case, kN)]. Leur débattement rattrape une partie de l'écart."""
+    total = sum(n for _, n in actifs)
+    if not total:
+        return 1.0
+    milieu, demi = _hauteur(v)
+    if any(abs(c[1] - milieu) > demi + 2 for c, _ in actifs):
+        return 1.0  # posé loin de la coque : un plan d'essai
+    ecart = abs(sum((c[1] - milieu) * n for c, n in actifs)) / total / demi
+    angle = min(C.TUILES[v.cases[c]["equipement"]["type"]].get("angle", 0) for c, _ in actifs)
+    return 1 - 0.6 * max(0.0, min(1.0, ecart) - DESAXE - sin(radians(angle)))
+
+
+# --- L'énergie -----------------------------------------------------------------------------
+def energie(v, types, combat=False):
+    """(demandée, disponible) pour ces moteurs, en unités du bord. Les autres moteurs sont éteints. En combat, les armes se servent avant."""
+    demande = libre = dediee = 0.0
+    for _, t in v.tuiles():
+        if t["etat"] < SEUIL_MARCHE:
+            continue
+        f, n = C.TUILES[t["type"]], C.TUILES[t["type"]].get("energie", 0)
+        dediee += f.get("energie_moteurs", 0) * v.facteur(t["type"], "energie")
+        if n > 0:
+            libre += n * v.facteur(t["type"], "energie")
+        elif t["type"] in types:
+            demande -= n * (1 + v.effets.get(f"{t['type']}.energie", 0) / 100)
+        elif not f.keys() & {"poussee", "jet"} and (combat or t["type"] not in ("arme", "lance_missiles", "antimissile")):
+            libre += n * (1 + v.effets.get(f"{t['type']}.energie", 0) / 100)
+    return demande, dediee + max(0.0, libre)
+
+
+def alimentation(v, types, combat=False):
+    """Part de la puissance que ces moteurs reçoivent, de 0 à 1."""
+    if any(C.TUILES[t].get("chambre") and not v.nombre(C.TUILES[t]["chambre"]) for t in types):
+        return 0.0
+    demande, disponible = energie(v, types, combat)
+    return min(1.0, disponible / demande) if demande else 1.0
+
+
+# --- Les gens ------------------------------------------------------------------------------
+def equipe(c, types):
+    """(demandés, tenus) : le poste des moteurs. Une personne très habile en vaut une et demie, une débutante une demie."""
+    n = [C.TUILES[t["type"]].get("servants", 0) for _, t in c.vaisseau.tuiles() if t["type"] in types and t["etat"] >= SEUIL_MARCHE]
+    demande = max(n, default=0) + MONTAGE * (sum(n) - max(n, default=0))
+    tenus = sum(0.5 + p["competence"] / 1000 for p in c.equipage.values() if p["specialite"] == "machines" and p.get("repos", 0) <= c.jour) + c.vaisseau.nombre("automate")
+    return demande, tenus
+
+
+def tenue(c, types):
+    demande, tenus = equipe(c, types)
+    return min(1.0, tenus / demande) if demande else 1.0
+
+
+# --- Tourner ---------------------------------------------------------------------------------
+def retournement(v, masse, kn=None):
+    """Minutes pour présenter la poupe à l'avant : les tuyères et le débattement des moteurs font tourner la coque. inf si rien ne la fait tourner."""
+    force = sum(C.TUILES[t["type"]]["lateral"] * v.facteur(t["type"], "lateral") for _, t in v.tuiles() if "lateral" in C.TUILES[t["type"]] and t["etat"] >= SEUIL_MARCHE)
+    for _, t, _ in montes(v, [k for k, f in C.TUILES.items() if f.keys() & {"poussee", "jet"}]):
+        f = C.TUILES[t["type"]]
+        force += min(500, f.get("poussee") or f.get("jet", 0)) * sin(radians(f.get("angle", 0)))
+    return 2 * sqrt(pi * masse * _longueur(v) / 6 / force) / 60 if force else inf
+
+
+# --- Avertir ---------------------------------------------------------------------------------
+def irradies(v):
+    """Couchages trop près d'une source, sans blindage. Un bouclier magnétique en arrête la moitié."""
+    sources = [(c, C.TUILES[t["type"]]["rayonnement"] / (2 if v.nombre("bouclier") else 1)) for c, t in v.tuiles() if C.TUILES[t["type"]].get("rayonnement") and t["etat"] >= SEUIL_MARCHE]
+    return sum(C.TUILES[t["type"]]["couchages"] for (x, y), t in v.tuiles() if C.TUILES[t["type"]].get("couchages") and any(max(abs(x - a), abs(y - b)) <= r for (a, b), r in sources))
+
+
+def avis(c):
+    """Ce qu'un bon mécanicien ferait remarquer sur l'agencement."""
+    v, r = c.vaisseau, []
+    types = {k for k, f in C.TUILES.items() if f.keys() & {"poussee", "jet"}}
+    for p, t in v.tuiles():
+        if t["type"] in types and t["etat"] >= SEUIL_MARCHE and _bouche(v, p, position(v, p)):
+            r.append(f"{C.TUILES[t['type']]['nom']} en {p[0]},{p[1]} : quelque chose bouche la tuyère. Il ne pousse pas.")
+    for k in sorted({t["type"] for _, t in v.tuiles()} & types):
+        f = C.TUILES[k]
+        if f.get("chambre") and not v.nombre(f["chambre"]):
+            r.append(f"{f['nom']} : il faut {C.TUILES[f['chambre']]['nom'].lower()} à bord.")
+        elif alimentation(v, [k]) < 0.98:
+            r.append(f"{f['nom']} : l'énergie ne suffit qu'à {100 * alimentation(v, [k]):.0f} % de la poussée.")
+        elif alimentation(v, [k], True) < 0.98:
+            r.append(f"{f['nom']} : armes en marche, il ne reste que {100 * alimentation(v, [k], True):.0f} % de la poussée.")
+        if tenue(c, [k]) < 0.98:
+            r.append(f"{f['nom']} : le poste n'est tenu qu'à {100 * tenue(c, [k]):.0f} %.")
+        actifs = [(p, f.get("poussee") or f["jet"]) for p, _, ou in montes(v, [k]) if ou != "proue"]
+        if equilibre(v, actifs) < 0.98:
+            r.append(f"{f['nom']} : la poussée n'est pas centrée. {100 * (1 - equilibre(v, actifs)):.0f} % se perdent à garder le cap.")
+    lits = [p for p, t in v.tuiles() if C.TUILES[t["type"]].get("couchages") or C.TUILES[t["type"]].get("passagers")]
+    for (x, y), t in v.tuiles():
+        if t["type"] in EXPLOSE and any(max(abs(x - a), abs(y - b)) <= 2 for a, b in lits):
+            r.append(f"{C.TUILES[t['type']]['nom']} en {x},{y} : trop près des cabines. S'il est touché, il explose.")
+    n = irradies(v)
+    if n:
+        r.append(f"{n} couchages trop près d'une source de rayonnement.")
+    return r
+
+
+def exploser(v, touchees):
+    """Les réservoirs qu'un choc vient de crever emportent leurs voisines. touchees : cases frappées. Rend le nombre d'explosions."""
+    n, file, faits = 0, list(touchees), set()
+    while file:
+        c = file.pop()
+        t = (v.cases.get(c) or {}).get("equipement")
+        if not t or c in faits or t["type"] not in EXPLOSE or t["etat"] >= CREVE:
+            continue
+        faits.add(c)
+        n, t["etat"] = n + 1, 0
+        for d in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            voisine = c[0] + d[0], c[1] + d[1]
+            v.frapper(voisine, EXPLOSE[t["type"]])
+            file.append(voisine)
+    return n
+
+
+# --- En route --------------------------------------------------------------------------------
+def user(c, types, jours, part=1.0):
+    """L'état que perdent ces moteurs en poussant tant de jours."""
+    for i, (_, t, _) in enumerate(montes(c.vaisseau, types)):
+        perte = C.TUILES[t["type"]].get("usure", 0) * jours * 24 / 100 * part
+        reste = perte - int(perte)
+        t["etat"] = max(0, t["etat"] - int(perte) - (tirage(c.graine, "usure", c.jour, i) % 1000 < reste * 1000))

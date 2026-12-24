@@ -1,5 +1,6 @@
 """Interface de terminal : affichage et commandes."""
 import json
+from collections import Counter
 from math import ceil
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from . import contenu as C
 from . import dossiers as D
 from . import flotte as F
 from . import histoire as H
+from . import machines as M
 from . import personnel as P
 from . import savoir as S
 from . import plis as PL
@@ -391,7 +393,17 @@ def ecran_vol(c):
     if c.mission:
         p = c.mission["plan"]
         phase, a = PR.phase(p, min(1, c.mission["jours"] / c.mission["duree"]))
-        return f"{_vol(p)}.\nEn ce moment : {phase}, {_g(a)}."
+        ici, m = PR.situer(p, PR.instant(c)), c.mission
+        lignes = [f"{_vol(p)}.", f"En ce moment : {phase}, {_g(a)}, {ici['vitesse']:.0f} km/s. Arrivée dans {max(0, m['duree'] - m['jours'])} jour(s)."]
+        restes = ", ".join(f"{_note(round(n, 1))} t {PR.nom_carburant(k)}" for k, n in PR.reste(c).items())
+        lignes += [f"Il reste {restes}."] if restes else []
+        suites = PR.suites(c)
+        if any(not s["refus"] for s in suites):
+            lignes.append("Changer de façon de voler : vol MOTEUR ALLURE.")
+        for s in suites:
+            nom = f"{s['moteur']} {s['allure']}"
+            lignes.append(f"   {nom:24} " + (f"impossible, {s['refus']}" if s["refus"] else f"arrivée dans {s['jours'] - m['jours']} jour(s)" + "".join(f", {_note(n)} t {PR.nom_carburant(k)}" for k, n in s["tonnes"].items())))
+        return "\n".join(lignes)
     m = c.mission_suivante()
     choisi, tous = c.plan(m), PR.plans(c, m)
     memes = lambda p: (p["moteur"], p["allure"]) == (choisi["moteur"], choisi["allure"])
@@ -406,6 +418,10 @@ def ecran_vol(c):
     for k in PR.appoints(c):
         dv, tonnes = PR.elan(c, k, PR.limite(c, m))
         lignes.append(f"Appoint {k} : {_note(round(dv / 1000, 2))} km/s gagnés au départ, {_note(round(tonnes, 1))} t brûlées.")
+    if "ua" not in m and "troncons" not in m and m["de"] != m["vers"] and choisi and choisi.get("ua"):
+        attente, ua = min(PR.fenetres(c, m["de"], m["vers"]), key=lambda x: x[1])
+        if ua < 0.75 * choisi["ua"]:
+            lignes.append(f"La route fait {_note(round(choisi['ua'], 2))} ua aujourd'hui. Elle se raccourcit jusqu'à {_note(round(ua, 2))} ua dans {attente} jours.")
     nom, n = PR.fragile(c)
     heure, dix = (_note(round(PR.limite(c, m)(h) / PR.G, 1)) for h in (1, 240))
     lignes.append(f"Le corps le plus fragile est celui de {nom}. Le bord supporte {heure} g pendant une heure, {dix} g pendant dix jours.")
@@ -421,6 +437,14 @@ def ecran_moteurs(c):
         dure = "sans limite" if x["duree"] > 9000 else PR._heures(x["duree"])
         jet = f"{_note(round(x['ejection'], 1 if x['ejection'] < 10 else None))} km/s" if x["ejection"] else "sans ergols"
         lignes.append(f"  {k:14}{x['poussee']:7.0f} kN{jet:>14}{dure:>13}{f'{minutes * 60:.0f} s' if minutes < 1 else f'{minutes:.0f} min':>13}{x['tonnes']:6.0f} t  {c.reglages.get(k, 'standard')}")
+        types = [t for t in PR.PROPULSIONS[k]["tuiles"] if c.vaisseau.nombre(t)]
+        demande, tenus = M.equipe(c, types)
+        besoin, dispo = M.energie(c.vaisseau, types)
+        ou = Counter(o for _, _, o in M.montes(c.vaisseau, types))
+        lignes.append(f"  {'':14}énergie : {M.SOURCES[C.TUILES[types[0]]['source']]}" + (f", {besoin:.0f} demandés au bord sur {dispo:.0f} libres" if besoin else "") + " ; équipe : " + (f"{_note(round(demande, 1))} demandé(s), {_note(round(tenus, 1))} tenu(s)" if demande else "personne, on commande à distance")
+                      + " ; " + ", ".join(f"{n} en {o}" for o, n in sorted(ou.items())))
+    tour = M.retournement(c.vaisseau, PR.masse(c))
+    lignes += [f"Se retourner pour freiner prend {_note(round(tour, 1))} minutes." if tour < 1e4 else "Rien ne permet de se retourner."] + [f"À revoir : {x}" for x in M.avis(c)]
     a = PR.translation(c)
     lignes.append(f"Translation : {_note(round(a, 3))} m/s², {PR.esquive(c):.0%} des chocs évités." if a else "Aucune tuyère de translation : on tourne avec les moteurs principaux.")
     lignes.append("Changer un réglage, deux jours à quai : regler MOTEUR RÉGLAGE. " + " ; ".join(f"{k} ({', '.join(f'{q} {n:+} %' for q, n in x.items())})" for k, x in PR.REGLAGES.items() if x) + ".")
@@ -537,6 +561,9 @@ def executer(c, ligne):
         if cmd == "regler":
             c.regler(argument().lower(), args[1].lower() if len(args) > 1 else "")
             return c, ecran_moteurs(c), True
+        if cmd == "vol" and args and c.mission:
+            c.virer(args[0].lower(), args[1].lower() if len(args) > 1 else "continue")
+            return c, ecran_vol(c), True
         if cmd == "vol" and args:
             c.voler(*([None] if args[0].lower() == "auto" else [a.lower() for a in args[:3]]))
             return c, ecran_vol(c), True

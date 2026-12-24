@@ -18,6 +18,7 @@ from . import dossiers as D
 from . import evenements as EV
 from . import flotte as F
 from . import histoire as H
+from . import machines as MA
 from . import personnel as P
 from . import plis as PL
 from . import propulsions as PR
@@ -223,6 +224,10 @@ class Carriere:
         if appoint and (appoint not in PR.appoints(self) or appoint == moteur):
             raise Interdit("Appoints montés : " + (", ".join(PR.appoints(self)) or "aucun") + ".")
         self.vol = [moteur, allure, appoint] if moteur else None
+
+    def virer(self, moteur, allure):
+        """Change de moteur ou d'allure en plein vol, à partir de la vitesse et du carburant du moment."""
+        return PR.virer(self, moteur, allure)
 
     def regler(self, moteur, reglage):
         PR.regler(self, moteur, reglage)
@@ -431,7 +436,7 @@ class Carriere:
             raise Interdit("À quai, le chantier suffit : reparer.")
         if not self.vaisseau.nombre("sas"):
             raise Interdit("Aucun sas en état de marche.")
-        abimees = sorted((t["etat"], c, C.TUILES[t["type"]]["couche"]) for c, t in self.vaisseau.tuiles() if t["etat"] < 1000 and self.vaisseau.dehors(c, t))
+        abimees = sorted((t["etat"], c, C.TUILES[t["type"]]["couche"]) for c, t in self.vaisseau.tuiles() if t["etat"] < 980 and self.vaisseau.dehors(c, t))  # on ne sort pas pour une usure ordinaire
         if not abimees:
             raise Interdit("Rien à réparer dehors.")
         valides = sorted((n for n, p in self.equipage.items() if p.get("repos", 0) <= self.jour), key=lambda n: (-self.equipage[n]["technique"], n))[:2]
@@ -1096,9 +1101,12 @@ class Carriere:
         return [(c, obstacle(c)) for c in self.etape()["choix"] if c.get("si") in (None, *self.drapeaux)]
 
     def _route(self, jours):
-        for _ in range(jours):
+        while jours > 0:
+            jours -= 1
             self._un_jour()
             self.mission["jours"] += 1
+            PR.surveiller(self)
+            jours += self.mission.pop("retard", 0)  # un moteur a faibli en route
             self._travailler(HEURES_ROUTE, True)
             self._rechercher(HEURES_ROUTE)
             V.journee(self)
@@ -1202,7 +1210,8 @@ class Carriere:
         touchees = [self.vaisseau.frapper((x, y), int(force * protege))]
         touchees += [self.vaisseau.frapper(c, int(force * protege) // 2) for c in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))]
         touchees = [t for t in touchees if t]
-        lignes = [f"Impact en {x},{y} : {len(touchees)} tuiles touchées, la pire à {min(t['etat'] for t in touchees) // 10} %."]
+        explosions = MA.exploser(self.vaisseau, [(x, y), (x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)])
+        lignes = [f"Impact en {x},{y} : {len(touchees)} tuiles touchées, la pire à {min(t['etat'] for t in touchees) // 10} %." + (" Un réservoir explose." if explosions else "")]
         if sum(not e for _, e in self.vaisseau.compartiments()) > avant:
             jours = 1 if self.postes.get("securite") else 2
             self.mission["duree"] += jours
