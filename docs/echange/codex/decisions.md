@@ -11,6 +11,7 @@
 | X-D3 | Travailler sur `thomas-codex`. Les responsables décideront du moment des fusions entre branches. | Coordination avec les travaux annoncés dans la PR nº 7 |
 | X-D7 | La Parole doit être aménagée pour vivre en apesanteur, avec bottes magnétiques, sièges à sangles et prise en compte des différences de pression sous poussée. | X-T2 |
 | X-D8 | Conserver pour la suite deux autres architectures, les ponts perpendiculaires à la poussée et les habitats en rotation. | Aucune construction de ces modèles dans X-T2 |
+| X-D9 | Le responsable choisit une longue phase de dérive en apesanteur pour le garant initial et accepte des trajets plus longs, à coordonner avec l’autre responsable. | Arbitrage X-M8, durée précise à discuter |
 
 ## Contraintes observées dans le jeu
 
