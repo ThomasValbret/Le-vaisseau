@@ -2,19 +2,20 @@
 
 Une tuile couvre 2 m sur 2 m. Masses en tonnes, énergie et chaleur en unités de
 jeu, états et compétences de 0 à 1000. Les valeurs sont des conventions de jeu ;
-seules les densités des métaux sont réelles.
+seules les densités des métaux sont réelles. Un crédit vaut à peu près mille
+euros d'aujourd'hui.
 """
 
 # densite : t/m3 ; resistance : part d'un choc absorbée ; conduction : rendement
 # d'un radiateur ; prix : crédits par tonne ; niveau : chantier minimal.
 MATERIAUX = {
-    "acier": {"nom": "Acier", "densite": 7.85, "resistance": 500, "conduction": 0.6, "prix": 1, "niveau": 1, "techno": None},
-    "aluminium": {"nom": "Aluminium", "densite": 2.7, "resistance": 250, "conduction": 1.0, "prix": 3, "niveau": 1, "techno": None},
-    "regolithe": {"nom": "Régolithe fritté", "densite": 2.4, "resistance": 300, "conduction": 0.2, "prix": 1, "niveau": 2, "techno": None},
-    "titane": {"nom": "Titane", "densite": 4.5, "resistance": 700, "conduction": 0.5, "prix": 8, "niveau": 2, "techno": "titane"},
-    "composite": {"nom": "Composite carbone", "densite": 1.6, "resistance": 600, "conduction": 1.3, "prix": 14, "niveau": 3, "techno": "composite"},
+    "acier": {"nom": "Acier", "densite": 7.85, "resistance": 500, "conduction": 0.6, "prix": 10, "niveau": 1, "techno": None},
+    "aluminium": {"nom": "Aluminium", "densite": 2.7, "resistance": 250, "conduction": 1.0, "prix": 30, "niveau": 1, "techno": None},
+    "regolithe": {"nom": "Régolithe fritté", "densite": 2.4, "resistance": 300, "conduction": 0.2, "prix": 10, "niveau": 2, "techno": None},
+    "titane": {"nom": "Titane", "densite": 4.5, "resistance": 700, "conduction": 0.5, "prix": 80, "niveau": 2, "techno": "titane"},
+    "composite": {"nom": "Composite carbone", "densite": 1.6, "resistance": 600, "conduction": 1.3, "prix": 140, "niveau": 3, "techno": "composite"},
 }
-PRIX_COMPOSANT = 10
+PRIX_COMPOSANT = 100
 
 METAUX = ("acier", "aluminium", "titane")
 PAROIS = ("acier", "aluminium", "regolithe", "titane", "composite")
@@ -57,6 +58,7 @@ TUILES = {
     "moteur": {"symbole": "M", "nom": "Moteur à fusion", "lieu": "exterieur", "volume": 1.2, "composants": 8, "heures": 60, "niveau": 3, "energie": -15, "chaleur": 10, "poussee": 20, "materiaux": ("acier", "titane")},
     "moteur_plasma": {"symbole": "W", "nom": "Moteur à plasma dense", "lieu": "exterieur", "volume": 1.2, "composants": 14, "heures": 90, "niveau": 3, "energie": -25, "chaleur": 25, "poussee": 34, "techno": "plasma", "materiaux": ("titane",)},
     "arme": {"symbole": "t", "nom": "Tourelle", "lieu": "exterieur", "volume": 0.6, "composants": 8, "heures": 36, "niveau": 3, "energie": -8, "chaleur": 4, "techno": "tir_rapproche", "materiaux": METAUX},
+    "lance_missiles": {"rang": 1, "symbole": "m", "nom": "Lance-missiles (12)", "lieu": "exterieur", "volume": 0.8, "composants": 10, "heures": 40, "niveau": 3, "energie": -4, "chaleur": 2, "missiles": 12, "materiaux": METAUX},
     "antimissile": {"symbole": "a", "nom": "Antimissiles", "lieu": "exterieur", "volume": 0.5, "composants": 6, "heures": 30, "niveau": 3, "energie": -6, "chaleur": 3, "techno": "antimissile", "materiaux": METAUX},
 }
 for _t in TUILES.values():
@@ -73,10 +75,10 @@ POSES_POUR_MAITRISER = 4
 # informatiques dans certains domaines, livrées en accostant. prime : crédits par mois.
 CONTRATS = {
     "service_onu": {"nom": "Contrat de garant (ONU)", "prime": 0, "domaines": ("transmissions", "cryptographie", "temoignage")},
-    "assurance_coque": {"nom": "Assurance de coque", "prime": 15, "domaines": ("structure", "materiaux", "defense", "eva"), "reparations": 0.7},
-    "maintenance_moteurs": {"nom": "Contrat de maintenance des moteurs", "prime": 20, "domaines": ("energie", "propulsion", "chaleur")},
-    "suivi_medical": {"nom": "Suivi médical à distance", "prime": 12, "domaines": ("medecine", "survie", "genetique")},
-    "licence_calcul": {"nom": "Licence de calcul", "prime": 25, "domaines": ("calcul", "ia", "capteurs", "geologie")},
+    "assurance_coque": {"nom": "Assurance de coque", "prime": 150, "domaines": ("structure", "materiaux", "defense", "eva"), "reparations": 0.7},
+    "maintenance_moteurs": {"nom": "Contrat de maintenance des moteurs", "prime": 200, "domaines": ("energie", "propulsion", "chaleur")},
+    "suivi_medical": {"nom": "Suivi médical à distance", "prime": 120, "domaines": ("medecine", "survie", "genetique")},
+    "licence_calcul": {"nom": "Licence de calcul", "prime": 250, "domaines": ("calcul", "ia", "capteurs", "geologie")},
 }
 DELAI_CHAMP = 75       # jours au moins entre deux champs révélés par ce que l'on vit
 HEURES_SORTIE = 6      # par personne et par sortie dans l'espace, à deux
@@ -99,14 +101,15 @@ DISTANCES = {
     ("Vénus", "Mars"): 1.6, ("Vénus", "Ceinture"): 2.8, ("Mars", "Ceinture"): 1.9,
 }
 
-# service : points de service nécessaires ; solde : crédits par jour ;
+# service : points de service nécessaires ; solde : paie personnelle du capitaine, par mois ;
+# budget : ce que l'ONU verse chaque mois à la caisse du vaisseau ; refonte : versé une fois, à la promotion ;
 # dotation : tonnes d'acier qu'un crédit relationnel obtient de l'ONU ;
 # effectif : personnes payées par l'ONU, sans être une limite ; cale : place pour bâtir.
 GRADES = (
-    {"nom": "Capitaine de liaison", "service": 0, "solde": 8, "dotation": 20, "effectif": 10, "cale": (34, 18)},
-    {"nom": "Capitaine garant", "service": 20, "solde": 12, "dotation": 25, "effectif": 30, "cale": (48, 24)},
-    {"nom": "Capitaine d'escorte", "service": 50, "solde": 18, "dotation": 30, "effectif": 80, "cale": (72, 34)},
-    {"nom": "Commodore de la Parole", "service": 100, "solde": 28, "dotation": 40, "effectif": 200, "cale": (110, 50)},
+    {"nom": "Capitaine de liaison", "service": 0, "solde": 40, "budget": 300, "refonte": 0, "dotation": 20, "effectif": 10, "cale": (34, 18)},
+    {"nom": "Capitaine garant", "service": 20, "solde": 55, "budget": 500, "refonte": 4000, "dotation": 25, "effectif": 30, "cale": (48, 24)},
+    {"nom": "Capitaine d'escorte", "service": 60, "solde": 75, "budget": 900, "refonte": 12000, "dotation": 30, "effectif": 80, "cale": (72, 34)},
+    {"nom": "Commodore de la Parole", "service": 200, "solde": 110, "budget": 1500, "refonte": 30000, "dotation": 40, "effectif": 200, "cale": (110, 50)},
 )
 
 # --- Équipage ---------------------------------------------------------------------
@@ -146,8 +149,22 @@ POSTES = {
 COMPETENCE_OFFICIER, COMPETENCE_SOUS_OFFICIER = 600, 450
 # Personnes que chacun peut encadrer. Au-delà, le bord travaille moins bien.
 ENCADREMENT = {OFFICIER: 5, SOUS_OFFICIER: 10}
-PRIX_RECRUE = 5
-SOLDE_RECRUE = 1       # par jour de mission, pour chaque personne au-delà de l'effectif payé par l'ONU
+PRIX_RECRUE = 30       # prime d'engagement
+# Paie par mois, versée à chacun. Un salaire moyen sur Terre vaut 3 : on paie cher ceux qui vivent dans le vide.
+SOLDES = {MATELOT: 10, SOUS_OFFICIER: 15, OFFICIER: 24}
+PART_DE_PRISE = 0.3    # ce que l'équipage se partage d'un butin
+RISQUE_BRECHE = 8      # chances sur cent qu'une brèche tue quelqu'un
+RETRAITE = 67          # âge auquel on quitte le bord
+
+# Pour qui l'on navigue. paie : part des soldes prise en charge, dans la limite de l'effectif du grade ;
+# budget : part du budget mensuel ; pieces : prix payé au chantier ; indemnite : prix d'une mission ;
+# ravitaille : vivres et ergols fournis ; camp : part du butin due au camp.
+STATUTS = {
+    "onu": {"paie": 1, "budget": 1, "pieces": 1, "indemnite": 1, "ravitaille": True, "camp": 0},
+    "service": {"paie": 0.5, "budget": 0.5, "pieces": 1.1, "indemnite": 1.5, "ravitaille": True, "camp": 0},
+    "corsaire": {"paie": 0, "budget": 0, "pieces": 1.1, "indemnite": 1, "ravitaille": False, "camp": 0.2},
+    "pirate": {"paie": 0, "budget": 0, "pieces": 1.4, "indemnite": 1, "ravitaille": False, "camp": 0},
+}
 RECRUES_PAR_NIVEAU = 10
 
 PRENOMS = ("Aïssa", "Bruno", "Chen", "Dalia", "Emeka", "Farah", "Goran", "Hana", "Ilse", "Joao", "Kenji", "Leïla", "Mateo", "Nils", "Oumar",

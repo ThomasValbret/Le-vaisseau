@@ -1,0 +1,47 @@
+"""Observer le système solaire sans vaisseau : python3 -m societe [graine] [années] [commande]
+
+python3 -m societe 7 5                      les organisations après 5 ans
+python3 -m societe 7 5 organisations Mars   celles d'un lieu
+python3 -m societe 7 5 organisation Miroir  une fiche
+python3 -m societe 7 5 flux Ceinture        ressources, humains et fiabilité, vus d'un lieu
+python3 -m societe 7 5 chronique Mars       tout ce qui s'est passé, et ce que Mars en a entendu
+"""
+
+import sys
+
+from chantier import histoire as H
+from technologies.monde import Monde
+from technologies.partie import Arbre
+
+from . import ecrans as E
+from . import reseau as R
+from .catalogue import LIEUX
+
+
+def principal(args):
+    graine, annees, commande, *reste = args + ["1", "5", "organisations"][len(args):]
+    mots = " ".join(reste)
+    lieu = mots if mots in LIEUX else None
+    if not annees.isdigit() or int(annees) > 100 or commande not in ("organisations", "organisation", "flux", "chronique") or mots and commande != "organisation" and not lieu:
+        sys.exit(__doc__)
+    m, monde = H.nouveau(graine), Monde(Arbre(graine))
+    s = R.nouveau(m, monde)
+    for _ in range(12 * int(annees)):
+        monde.avancer()
+        H.entrer_dans_l_ere(m, monde.effets())
+        H.avancer(m)
+        entendu = R.avancer(s, m, monde, lieu or "Terre")
+        if commande == "chronique":
+            faits = [n for n in m["faits"] if n["mois"] == m["mois"]]
+            if faits or entendu:
+                print(H.date(m["mois"]).upper())
+            for n in faits:
+                print(f"  fait [{n['id']}] {H.texte(m, n)}")
+            for _, texte in entendu:
+                print(f"  entendu · {texte}")
+    if commande != "chronique":
+        print({"organisations": lambda: E.organisations(s, lieu), "organisation": lambda: E.organisation(s, m, mots), "flux": lambda: E.flux(s, m, lieu or "Terre")}[commande]())
+
+
+if __name__ == "__main__":
+    principal(sys.argv[1:])
