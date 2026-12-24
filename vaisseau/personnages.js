@@ -47,16 +47,16 @@ function dessinerRobot(g, X, Y, T, corps, oeil, doute) {
   if (doute) g.globalAlpha = .5; p(1, 11, 8, 1, "#0006"); p(1, 8, 2, 4, "#2b2731"); p(7, 8, 2, 4, "#2b2731"); p(2, 4, 6, 5, corps); p(3, 1, 4, 3, corps); p(2, 8, 6, 1, sombre(corps, .6)); p(3, 2, 4, 1, oeil); p(0, 5, 2, 1, sombre(corps, .75)); p(8, 5, 2, 1, sombre(corps, .75)); g.globalAlpha = 1;
 }
 /* Une pile d'objets, posée au bas de la case. */
-const OBJETS_COULEURS = {rations: ["#c9a25a", "#8f6a32"], medicaments: ["#eef2ef", "#d2503f"], composants: ["#9aa3ab", "#5b636b"], trousse_outils: ["#bb4335", "#e4e9ec"], extincteur: ["#d2403a", "#2b2731"], scaphandre_ajuste: ["#e9e4d8", "#79d0d6"], souvenirs: ["#4f7480", "#c9b03e"], vetements: ["#8a7a9c", "#c4b6d6"], dechets: ["#5a5148", "#3a332d"]};
+const OBJETS_COULEURS = {rations: ["#c9a25a", "#8f6a32"], medicaments: ["#eef2ef", "#d2503f"], composants: ["#9aa3ab", "#5b636b"], outils: ["#bb4335", "#e4e9ec"], extincteur: ["#d2403a", "#2b2731"], combinaison: ["#e9e4d8", "#79d0d6"], livres: ["#4f7480", "#c9b03e"], tissus: ["#8a7a9c", "#c4b6d6"], dechets: ["#5a5148", "#3a332d"]};
 function dessinerObjet(g, objet, X, Y, T, n = 1) {
   const [c, d] = OBJETS_COULEURS[objet] || ["#a27b47", "#7d5c33"], u = Math.max(1, Math.round(T / 16)), p = (x, y, l, h, k) => { g.fillStyle = k; g.fillRect(Math.round(X) + x * u, Math.round(Y) + y * u, l * u, h * u); };
   const boite = (x, y) => { p(x, y, 6, 5, sombre(c, .55)); p(x, y, 6, 4, c); };
   if (objet === "extincteur") { p(-2, -8, 4, 8, c); p(-1, -10, 2, 2, d); p(1, -9, 3, 1, d); return; }
-  if (objet === "souvenirs") { p(-5, -3, 9, 3, c); p(-4, -6, 9, 3, d); if (n > 10) p(-5, -9, 8, 3, "#a4573f"); return; }
-  if (objet === "vetements") { p(-5, -3, 10, 3, c); p(-5, -6, 10, 3, d); p(-5, -4, 10, 1, sombre(d, .8)); return; }
+  if (objet === "livres") { p(-5, -3, 9, 3, c); p(-4, -6, 9, 3, d); if (n > 10) p(-5, -9, 8, 3, "#a4573f"); return; }
+  if (objet === "tissus") { p(-5, -3, 10, 3, c); p(-5, -6, 10, 3, d); p(-5, -4, 10, 1, sombre(d, .8)); return; }
   if (objet === "dechets") { p(-5, -4, 10, 4, d); p(-3, -7, 6, 4, c); p(-1, -8, 2, 1, d); return; }
   boite(-6, -5); if (n > 20) boite(1, -5); if (n > 60) boite(-3, -10);
-  if (objet === "medicaments") { p(-4, -4, 2, 1, d); p(-4, -4, 1, 2, d); p(-3, -5, 1, 3, d); } else if (objet === "trousse_outils") { p(-5, -7, 4, 1, d); p(-5, -6, 1, 1, d); p(-2, -6, 1, 1, d); } else p(-6, -3, 6, 1, d);
+  if (objet === "medicaments") { p(-4, -4, 2, 1, d); p(-4, -4, 1, 2, d); p(-3, -5, 1, 3, d); } else if (objet === "outils") { p(-5, -7, 4, 1, d); p(-5, -6, 1, 1, d); p(-2, -6, 1, 1, d); } else p(-6, -3, 6, 1, d);
 }
 function dessinerFeu(g, X, Y, T, force, t) {
   const h = T * (.4 + force / 1000 * .7); g.save(); g.globalAlpha = .9;

@@ -32,7 +32,7 @@ REPAS = 30
 SOMMEIL = 8 * HEURE
 QUARTS = {"matin": 6 * HEURE, "soir": 14 * HEURE, "nuit": 22 * HEURE}   # heure du lever
 ORDRES = ("aller", "tache", "reparer", "soigner", "etudier", "repos", "parler", "porter", "ranger", "eteindre")
-OUTILS = {"reparer": "trousse_outils", "soigner": "medicaments", "eteindre": "extincteur"}   # ce que l'on va prendre avant de commencer
+OUTILS = {"reparer": "outils", "soigner": "medicaments", "eteindre": "extincteur"}   # ce que l'on va prendre avant de commencer
 DUREES = {"aller": 30, "soigner": 60, "etudier": 120, "repos": SOMMEIL, "parler": 15}
 # Où se fait ce qui n'est attaché à aucune tuile.
 LIEUX = {
@@ -478,7 +478,7 @@ def _executer(c, plan, nom, g, evenements):
             g["fait"] = "va réparer"
             return not g["chemin"]
         g["fait"] = "répare : " + TUILES[t["type"]]["nom"].lower()
-        outille = _tient(g, "trousse_outils")
+        outille = _tient(g, "outils")
         o["points"] = o.get("points", 0) + REPARER * (0.4 + _fiche(c, nom)["technique"] / 1000) / HEURE * (1 if outille else 0.4) * plan.dt
         entier = int(o["points"])
         if outille and OB.user(c, g["porte"], plan.dt / JOUR):

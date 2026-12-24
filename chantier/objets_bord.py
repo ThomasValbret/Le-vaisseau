@@ -6,7 +6,7 @@ qu'elle craint viennent de objets/physique.py. L'état tient dans q["objets"] = 
 """
 
 from objets.physique import CASE as LITRES
-from objets.physique import Physique, abime, physique
+from objets.physique import abime, physique
 
 from .contenu import TUILES
 from .histoire import tirage
@@ -14,17 +14,15 @@ from .vaisseau import VOISINS, Interdit
 
 CHARGE = 30              # kg que l'on porte d'un coup, ou un seul objet s'il pèse plus
 SEUIL = 300
-REPAS = 3                # par personne et par jour ; une boîte de rations en contient dix
-EXTINCTEUR = Physique("extincteur", "Extincteur", "outil", masse=9, litres=15, usure=1, usages=("porter",))   # se vide en vingt minutes de jet
 # Où chaque chose a sa place, du meilleur endroit au pire ; la soute accepte tout.
-PLACES = {"rations": ("soute", "cuisine"), "medicaments": ("medical",), "composants": ("atelier",), "trousse_outils": ("atelier",), "extincteur": ("recycleur", "pilotage", "cuisine"),
-          "scaphandre_ajuste": ("armurerie",), "souvenirs": ("couchette", "dortoir"), "vetements": ("couchette", "dortoir"), "dechets": ()}
-PRIX = {"medicaments": 8, "composants": 10, "trousse_outils": 20, "extincteur": 10, "scaphandre_ajuste": 60, "vetements": 2}
+PLACES = {"rations": ("soute", "cuisine"), "medicaments": ("medical",), "composants": ("atelier",), "outils": ("atelier",), "extincteur": ("recycleur", "pilotage", "cuisine"),
+          "combinaison": ("armurerie",), "livres": ("couchette", "dortoir"), "tissus": ("couchette", "dortoir"), "dechets": ()}
+PRIX = {"medicaments": 8, "composants": 10, "outils": 20, "extincteur": 10, "combinaison": 60, "tissus": 2}
 
 
 def fiche(id_):
     """La fiche physique d'une unité. Voir objets/physique.py."""
-    p = EXTINCTEUR if id_ == "extincteur" else physique(id_)
+    p = physique(id_)
     if p is None:
         raise Interdit("Objet inconnu.")
     return p
@@ -34,15 +32,10 @@ def etat(c):
     return c.vie["quarts"].setdefault("objets", {"suite": 1, "piles": [], "feux": []})
 
 
-def boites(c, journees):
-    """Boîtes de rations pour tant de journées d'une personne."""
-    return journees * REPAS // 10
-
-
 def dotation(c):
     """Ce qu'un port remet à bord, pour cet équipage et ces soutes."""
     n = len(c.equipage) + 1
-    return {"rations": boites(c, c.vaisseau.somme("rations")), "medicaments": n, "composants": 5 + n, "trousse_outils": 1 + n // 6, "extincteur": 2 + n // 10, "scaphandre_ajuste": 2 + n // 12, "souvenirs": n, "vetements": 2 * n}
+    return {"rations": c.vaisseau.somme("rations"), "medicaments": 2 * n, "composants": 10 + 2 * n, "outils": 1 + n // 6, "extincteur": 2 + n // 10, "combinaison": 2 + n // 12, "livres": 2 * n, "tissus": 2 * n}
 
 
 def nombre(c, objet):
@@ -135,7 +128,7 @@ def ravitailler(c, plan, payer=True):
             manque = min(manque, max(0, c.credits - cout) // PRIX[objet])
             cout += max(0, manque) * PRIX[objet]
         cases = places(c, plan, objet)
-        par = {"rations": boites(c, TUILES["soute"]["rations"]), "extincteur": 1}.get(objet, voulu)
+        par = {"rations": TUILES["soute"]["rations"], "extincteur": 1}.get(objet, voulu)
         while manque > 0 and cases:
             for k in list(cases):
                 n = min(manque, par, libre(c, k, objet))
@@ -167,16 +160,12 @@ def nuit(c, plan):
     r, bouches = [], len(c.equipage) + 1
     if c.mission:
         bouches -= min(bouches, c.vaisseau.somme("nourrit"))
-        o = etat(c)
-        faim = o.get("repas", 0) + bouches * REPAS          # les repas de la boîte entamée restent pour demain
-        voulu = -(-faim // 10) if faim > 0 else 0
-        eu = consommer(c, "rations", voulu)
-        o["repas"] = faim - 10 * eu if eu == voulu else 0
-        if eu < voulu:
+        eu = consommer(c, "rations", bouches)
+        if eu < bouches:
             c.vie["fatigue"] = min(100, c.vie["fatigue"] + 6)
-            r.append((f"Il n'y a plus à manger pour tout le monde : {eu * 10} repas pour {bouches} personnes.", True))
+            r.append((f"Il n'y a plus à manger pour tout le monde : {eu} rations pour {bouches} personnes.", True))
         if eu and (cases := places(c, plan, "dechets") or plan.libres):
-            poser(c, "dechets", max(1, bouches // 10), cases[-1])
+            poser(c, "dechets", max(1, bouches // 2), cases[-1])
     for p in list(etat(c)["piles"]):
         f = fiche(p["objet"])
         dehors = tuple(p["case"]) not in plan.air
@@ -186,7 +175,7 @@ def nuit(c, plan):
             if p["etat"] <= 0:
                 r.append((f"{f.nom} : {p['nombre']} de perdus, à traîner au mauvais endroit.", False))
                 etat(c)["piles"].remove(p)
-                poser(c, "dechets", max(1, round(p["nombre"] * f.masse / 8)), p["case"])
+                poser(c, "dechets", max(1, round(p["nombre"] * f.masse)), p["case"])
     # Une machine abîmée peut prendre feu.
     for k, t in plan.tuiles_electriques():
         if k in plan.air and SEUIL // 3 < t["etat"] < 500 and tirage(c.graine, "feu", *k, c.jour) % 1000 < (500 - t["etat"]) // 12:
@@ -272,4 +261,4 @@ def vue(c, plan):
         f = fiche(p["objet"])
         piles.append({"id": p["id"], "objet": p["objet"], "nom": f.nom, "case": p["case"], "nombre": p["nombre"], "kg": round(p["nombre"] * f.masse, 1), "litres": round(p["nombre"] * f.litres), "etat": p["etat"],
                       "inflammable": f.inflammable, "danger": f.danger, "range": range_(c, p)})
-    return {"piles": piles, "feux": o["feux"], "tonnes": poids(c), "jours": nombre(c, "rations") * 10 // REPAS // max(1, len(c.equipage) + 1 - c.vaisseau.somme("nourrit")), "litres": LITRES}
+    return {"piles": piles, "feux": o["feux"], "tonnes": poids(c), "jours": nombre(c, "rations") // max(1, len(c.equipage) + 1 - c.vaisseau.somme("nourrit")), "litres": LITRES}

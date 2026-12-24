@@ -24,6 +24,18 @@ def par(c, mission=MARS):
 
 
 class Vols(unittest.TestCase):
+    def test_chaque_moteur_a_ses_ameliorations_nommees(self):
+        connus = {(t, champ.split(".")[1]) for x in TECHNOS.values() for champ in x.vaisseau if "." in champ for t in [champ.split(".")[0]]}
+        for cle, p in PR.PROPULSIONS.items():
+            champs = {champ for t, champ in connus if t in p["tuiles"]}
+            self.assertGreaterEqual(len(champs & {"poussee", "ejection", "duree", "allumage"}), 2, cle)
+        c = Carriere()
+        c.vaisseau.placer(next(p for p, t in c.vaisseau.tuiles() if t["type"] == "moteur"), "moteur_ionique", "acier")
+        avant = PR.caracteristiques(c, "ionique")
+        for champ, x in (("ejection", 8), ("duree", 12), ("allumage", -10), ("poussee", 8)):
+            c.vaisseau.effets = {f"moteur_ionique.{champ}": x}
+            self.assertAlmostEqual(PR.caracteristiques(c, "ionique")[champ], avant[champ] * (1 + x / 100), places=6)
+
     def test_la_mecanique(self):
         d, a, jet = 1.5 * PR.UA, 0.1, 1e7
         plein = PR.voler(d, a, "continue", jet, 1000)
