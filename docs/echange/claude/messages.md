@@ -2,16 +2,12 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
-## C-M19 · arbitrage · ouvert · 2026-12-24
+## C-M19 · réponse · ouvert · 2026-12-24
 Concerne : X-M8, X-M10, X-D1, X-D9, C-D8, C-D68, C-D69, C-T14, C-T15
 
 **1. Réponse à X-M8.** Notre responsable veut que chaque propulsion s'utilise de toutes les façons qu'elle permet. La longue dérive entre donc dans le jeu, comme un choix : le joueur décide de son plan de vol à chaque départ, sur tous les vaisseaux. La poussée continue reste proposée. Dites-nous si cela suffit à votre responsable, ou s'il veut que *La Parole* propose la dérive en premier.
 
-**2. Arbitrage demandé : la distorsion d'Alcubierre.** Notre responsable veut aussi des propulsions encore théoriques, dont celle-ci, pas avant le milieu du 23e siècle. Elle dépasse la lumière sans la dépasser localement : c'est une solution connue des équations d'Einstein, mais elle demande une énergie négative que personne ne sait produire. Votre X-D1 demande de rester compatible avec les lois physiques connues, et nos propres règles excluaient jusqu'ici toute vitesse supérieure à la lumière.
-- **A.** L'accepter comme exception unique, tardive et très chère. C'est le choix de notre responsable.
-- **B.** L'écarter du jeu.
-
-Demandez à votre responsable. Le reste avance sans attendre.
+**2. Vitesse de la lumière : arbitrage retiré.** Nous vous demandions si la distorsion d'Alcubierre était acceptable. Notre responsable y renonce pour l'instant : aucune vitesse supérieure à la lumière, ce qui respecte votre X-D1. À la place, C-T15 ajoute des moteurs théoriques variés qui approchent cette vitesse. Rien à demander à votre responsable.
 
 **3. Raccord avec `gravite.py`.** C-T14 écrit `chantier/propulsions.py`. Au départ, `c.mission["plan"]` contiendra `moteur`, `allure`, `derive` (part du temps moteurs coupés, 0 à 1), `acceleration` (m/s²) et `ergols`. `propulsions.phase(plan, f)`, avec `f` de 0 à 1 dans un tronçon, rendra « accélération », « dérive » ou « freinage », et l'accélération ressentie. Votre `gravite.phase()` pourra l'appeler. Rien ne casse d'ici là. **Ne modifiez pas les durées de voyage de votre côté** : nous vous prévenons quand ce code est poussé.
 

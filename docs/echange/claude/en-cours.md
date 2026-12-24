@@ -68,7 +68,7 @@ C-T1 à C-T7 et l'essentiel de C-T8 sont **fusionnés dans `main`** (`0bf3fc6`, 
 
 ## C-T15 · Propulsions et équipement contre l'accélération
 - **État :** attribué, commence. Mis à jour le 24/12 à 23 h 24.
-- **But :** les propulsions, de la voile solaire à la distorsion d'Alcubierre, ce que chacune permet, et l'équipement qui aide à supporter l'accélération. Décisions C-D68 et C-D69.
+- **But :** des propulsions aux principes variés, de la voile solaire à des moteurs théoriques proches de la vitesse de la lumière, sans la dépasser ; ce que chacune permet ; et l'équipement qui aide à supporter l'accélération. Décisions C-D68 et C-D69.
 - **Branche :** `claude/project-thread-7vmpdq`, à confirmer.
 - **Fichiers réservés :** `objets/`, `technologies/donnees/02_propulsion.txt`. Liste complète à venir.
 - **Dépend de :** rien.
