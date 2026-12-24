@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import type { Commande, VueCapitaine } from '../savoir/vue';
+import type { Commande, VueCapitaine, VueLieu } from '../savoir/vue';
 import type { Cible } from './coupe';
 
 interface Props { vue: VueCapitaine; choix: Cible; commander: (c: Commande) => boolean }
@@ -26,6 +26,12 @@ function Lieu({ vue, id, commander }: { vue: VueCapitaine; id: string; commander
         {ici && !l.puits && <button data-test="inspecter" disabled={occupe} onClick={() => commander({ type: 'inspecter' })}>Inspecter (12 min)</button>}
         {id === 'coeur_ia' && <button onClick={() => commander({ type: 'parler', avec: -1 })}>Parler à l'IA</button>}
       </div>
+      <Etat l={l} />
+      <div class="actions">
+        {ici && <button disabled={occupe} onClick={() => commander({ type: 'equiper' })}>{vue.combinaison ? 'Retirer la combinaison' : 'Enfiler une combinaison (3 min)'}</button>}
+        <button onClick={() => commander({ type: 'sceller', lieu: id, oui: !l.scelle })}>{l.scelle ? 'Rouvrir les portes' : 'Sceller les portes'}</button>
+        {!l.puits && (l.connu?.feu ?? 0) > 0.02 && <button class="cire" onClick={() => { if (!presents.length || confirm(`${presents.map((p) => p.nom).join(', ')} : à l'intérieur selon les badges. Vider l'air quand même ?`)) commander({ type: 'vider', lieu: id }); }}>Vider l'air dans l'espace</button>}
+      </div>
       {!l.puits && !ici && <div class="rangee">
         <select value={qui} onChange={(e) => setQui(e.currentTarget.value)} aria-label="Personne à envoyer">
           <option value="">Envoyer quelqu'un vérifier...</option>
@@ -35,6 +41,22 @@ function Lieu({ vue, id, commander }: { vue: VueCapitaine; id: string; commander
       </div>}
     </section>
   );
+}
+
+function Etat({ l }: { l: VueLieu }) {
+  const k = l.connu, lignes: string[] = [];
+  if (k) {
+    if (k.feu > 0.02) lignes.push(k.feu > 0.6 ? 'Brasier' : k.feu > 0.25 ? 'Incendie' : 'Départ de feu');
+    if (k.breche) lignes.push('Brèche');
+    if (k.pression < 0.95) lignes.push(`Pression ${Math.round(k.pression * 100)}\u00a0%`);
+    if (k.fumee > 0.1) lignes.push(k.fumee > 0.45 ? 'Fumée toxique' : 'Fumée');
+  }
+  const manque = (['energie', 'air', 'eau', 'donnees'] as const).filter((r) => !l.reseaux[r]).map((r) => ({ energie: 'énergie', air: 'air', eau: 'eau', donnees: 'données' })[r]);
+  return <>
+    {l.machines.map((m) => <span key={m.id} class={m.niveau < 0.55 ? 'alerte' : 'sourd'}>{m.nom} : {m.etat}{!m.tourne && m.niveau > 0.15 ? ', sans courant' : ''}{m.age && ` (${m.age})`}</span>)}
+    {lignes.length > 0 && <span class="alerte">{lignes.join('. ')}. {!k!.frais && `Dernières nouvelles ${k!.age}.`}</span>}
+    {manque.length > 0 && <span class="alerte">Réseau coupé : {manque.join(', ')}.</span>}
+  </>;
 }
 
 function Personne({ vue, id, commander }: { vue: VueCapitaine; id: number; commander: Props['commander'] }) {

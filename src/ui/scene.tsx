@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { VueCapitaine } from '../savoir/vue';
-import { Coupe, type Cible } from './coupe';
+import { Coupe, type Calque, type Cible } from './coupe';
 
-export function Scene({ vue, choix, choisir }: { vue: VueCapitaine; choix: Cible; choisir: (c: Cible) => void }) {
+export function Scene({ vue, choix, choisir, calque }: { vue: VueCapitaine; choix: Cible; calque: Calque; choisir: (c: Cible) => void }) {
   const toile = useRef<HTMLCanvasElement>(null);
   const coupe = useRef(new Coupe());
   const [survol, setSurvol] = useState<Cible>(null);
-  const etat = useRef({ vue, choix, survol });
-  etat.current = { vue, choix, survol };
+  const etat = useRef({ vue, choix, survol, calque });
+  etat.current = { vue, choix, survol, calque };
 
   useEffect(() => {
     let image = 0;
@@ -17,7 +17,7 @@ export function Scene({ vue, choix, choisir }: { vue: VueCapitaine; choix: Cible
       const c = t.getContext('2d')!;
       c.setTransform(k, 0, 0, k, 0, 0);
       const s = etat.current;
-      coupe.current.dessiner(c, w, h, s.vue, s.survol, s.choix, n);
+      coupe.current.dessiner(c, w, h, s.vue, s.survol, s.choix, n, s.calque);
       image = requestAnimationFrame(tour);
     };
     image = requestAnimationFrame(tour);

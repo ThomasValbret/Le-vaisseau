@@ -17,7 +17,7 @@ export function creerAffaireEau(e: Etat, forcee?: VarianteEau) {
   const matelots = (d: Dept) => equipage(e).filter((p) => p.dept === d && !p.officier);
 
   const malades = melanger(e, equipage(e).filter((p) => !p.officier && p.dept !== 'med')).slice(0, 3);
-  for (const m of malades) { m.sante = entre(e, 0.55, 0.7); m.lieu = 'infirmerie'; m.x = m.cibleX = entre(e, 1, 13); m.chemin = []; m.activite = 'alité'; }
+  for (const m of malades) { m.sante = entre(e, 0.55, 0.7); m.malade = true; m.lieu = 'infirmerie'; m.x = m.cibleX = entre(e, 1, 13); m.chemin = []; m.activite = 'alité'; }
 
   e.vaisseau.stocks.eau = variante === 'faute' ? affiche : reel;
   const traces: Trace[] = [];

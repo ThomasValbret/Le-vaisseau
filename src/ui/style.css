@@ -21,6 +21,7 @@ button:hover:not(:disabled) { border-color: var(--papier2); background: #293840;
 button:disabled { opacity: .45; cursor: default; }
 :focus-visible { outline: 2px solid var(--nuit); outline-offset: 2px; }
 button.actif { background: var(--papier); color: #1b1a16; border-color: var(--papier); }
+button.actif:hover:not(:disabled) { background: #fff8e6; }
 button.cire { background: var(--cire); border-color: var(--cire); color: #fff; }
 button.cire:hover:not(:disabled) { background: #a83a26; }
 select { background: var(--cale2); border: 1px solid var(--trait); border-radius: 3px; padding: 6px; max-width: 100%; }
@@ -37,9 +38,9 @@ p { margin: 0; }
 .entete .activite { flex: 1; color: var(--sourd); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .entete .activite b { color: var(--texte); font-weight: 400; }
 
-.stocks { padding: 14px 12px; border-right: 1px solid var(--trait); overflow: auto; display: flex; flex-direction: column; gap: 3px; }
+.stocks { padding: 12px; border-right: 1px solid var(--trait); overflow: auto; display: flex; flex-direction: column; gap: 3px; }
 .stocks h3 { margin-bottom: 8px; }
-.stock { padding: 6px 8px; border-left: 3px solid var(--trait); }
+.stock { padding: 4px 8px; border-left: 3px solid var(--trait); }
 .stock .haut { display: flex; justify-content: space-between; gap: 8px; }
 .stock .val { font-weight: 600; font-variant-numeric: tabular-nums; }
 .stock small { display: block; color: var(--sourd); font-size: 13px; line-height: 1.3; }
@@ -102,6 +103,21 @@ input { accent-color: var(--papier); }
 .lettre li { display: grid; grid-template-columns: 74px 1fr; gap: 8px; padding: 5px 0; border-top: 1px solid #cfc4a6; }
 .lettre li time { font: 400 14px/1.7 var(--bord); color: #6a624f; }
 .lettre li.cache { color: #8c2d1c; } .lettre li.grave { font-weight: 600; }
-.avis { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: var(--papier); color: #211f19; padding: 8px 16px; border-radius: 2px; font: 400 16px var(--voix); max-width: 90%; }
+.avis { position: absolute; left: 50%; top: 10px; z-index: 2; transform: translateX(-50%); background: var(--papier); color: #211f19; padding: 8px 16px; border-radius: 2px; font: 400 16px var(--voix); max-width: 90%; }
 @media (max-width: 1050px) { .jeu { grid-template-columns: 170px minmax(330px, 1fr) 330px; } .entete { gap: 10px; } }
 @media (prefers-reduced-motion: no-preference) { .avis { animation: monte .18s ease-out; } @keyframes monte { from { opacity: 0; transform: translate(-50%, 6px); } } }
+.alerte { color: var(--doute); }
+.calques { position: absolute; left: 12px; bottom: 10px; display: flex; gap: 4px; }
+.calques button { font-size: 13px; padding: 4px 9px; }
+.demandes { padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; max-height: 45%; overflow: auto; border-bottom: 1px solid var(--trait); flex: none; }
+.demande .rangee { margin-top: 9px; }
+.demande button { background: #211f19; color: var(--papier); border-color: #211f19; }
+.demande button:hover { background: #3b372c; }
+.chantier { border-left: 3px solid var(--trait); padding: 3px 0 6px 11px; display: flex; flex-direction: column; gap: 5px; }
+.chantier.p2 { border-color: var(--cire); } .chantier.p1 { border-color: var(--papier2); }
+.chantier .haut { display: flex; justify-content: space-between; gap: 8px; }
+.chantier button { font-size: 13px; padding: 3px 8px; }
+.barre { height: 4px; background: var(--cale2); } .barre i { display: block; height: 100%; background: var(--vu); }
+.energie { margin-top: 12px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.energie label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.energie small { font-size: 13px; }

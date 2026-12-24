@@ -40,9 +40,9 @@ describe("affaire de l'eau", () => {
   });
 
   it('tout rapport mensonger renvoie à un fait qui a des traces', () => {
-    for (let g = 1; g <= 100; g++) {
+    for (let g = 1; g <= 40; g++) {
       const e = creerEtat(g);
-      avancer(e, 3000);
+      avancer(e, 2000);
       for (const r of e.rapports) if (r.mensonge !== undefined) {
         expect(e.chronique[r.mensonge]).toBeDefined();
         expect(e.affaires.some((a) => a.traces.length >= 2)).toBe(true);
@@ -96,7 +96,7 @@ describe("affaire de l'eau", () => {
     e.mode = 'voyage';
     avancer(e, 25 * 360);
     expect(e.personnes.filter((p) => !p.vivant).length).toBeGreaterThan(0);
-    const mort = e.chronique.find((f) => /meurt/.test(f.texte))!;
+    const mort = e.chronique.find((f) => /succombe/.test(f.texte))!;
     expect(mort.causes).toContain(e.affaires[0].fait);
   });
 

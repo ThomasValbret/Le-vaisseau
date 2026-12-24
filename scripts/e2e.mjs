@@ -18,7 +18,9 @@ page.on('console', (m) => m.type() === 'error' && erreurs.push(m.text()));
 const etape = async (nom, f) => { await f(); etapes.push(nom); await page.screenshot({ path: `.captures/e2e-${String(etapes.length).padStart(2, '0')}.png` }); };
 const passer = async (sel, ms = 20000) => {
   const fin = Date.now() + ms;
-  while (Date.now() < fin) { if (await page.locator(sel).count()) return; await page.keyboard.press('3'); await page.waitForTimeout(120); }
+  while (Date.now() < fin) { if (await page.locator(sel).count()) return;
+    const d = page.locator('[data-test=demande] button').first(); if (await d.count()) await d.click().catch(() => {});
+    await page.keyboard.press('3'); await page.waitForTimeout(120); }
   throw new Error(`Rien ne vient : ${sel}`);
 };
 const lieu = async (pont, cote) => {
@@ -44,9 +46,17 @@ try {
     await passer('[data-test=inspecter]:not([disabled])'); await page.click('[data-test=inspecter]');
     await passer('.trouvailles'); await page.waitForSelector('[data-test=stock-eau].vu');
   });
+  await etape('afficher le réseau électrique et sceller un lieu', async () => {
+    await page.click('.calques >> text=Énergie'); await page.click('text=Sceller les portes'); await page.click('text=Rouvrir les portes'); await page.click('.calques >> text=Énergie');
+  });
+  await etape("commander des pièces à l'atelier", async () => { await page.click('.onglets >> text=Travaux'); await page.click('text=Commander six pièces'); await page.waitForSelector('.chantier'); });
   await etape('signer une conclusion juste et fixer un sort', async () => {
-    await page.click('.onglets >> text=Affaires'); await page.click('[data-test=hyp-ing]');
-    await page.click('[data-test=signer]'); await page.click('[data-test=sort-relever]');
+    await page.click('.onglets >> text=Affaires'); // La conclusion se déduit de l'indice lu à l'écran, comme pour un joueur.
+    const indice = await page.locator('.indice').first().innerText();
+    const h = /tartre/.test(indice) ? 'panne' : /scellé du compteur/.test(indice) ? 'ing' : null;
+    if (!h) throw new Error(`indice inattendu, changer de graine : ${indice}`);
+    await page.click(`[data-test=hyp-${h}]`); await page.click('[data-test=signer]');
+    if (h === 'ing') await page.click('[data-test=sort-relever]');
   });
   await etape('atteindre le bilan', async () => { await passer('[data-test=bilan]'); });
 } catch (e) { erreurs.push(String(e.message).split('\n')[0]); await page.screenshot({ path: '.captures/e2e-echec.png' }); }

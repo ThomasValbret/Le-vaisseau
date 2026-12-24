@@ -1,10 +1,12 @@
-import type { VueCapitaine } from '../savoir/vue';
+import type { VueCapitaine, VueLieu } from '../savoir/vue';
 
 export const COULEUR_DEPT: Record<string, string> = {
   nav: '#8fb4d6', ing: '#d9a05b', arm: '#cf6f5c', ren: '#a99bd0', med: '#7fb69c', sec: '#c9c27a',
 };
 const NB_PONTS = 12, LARG = 30;
 type Point = { x: number; y: number };
+export type Calque = 'aucun' | 'energie' | 'air' | 'eau' | 'donnees';
+const COULEUR_RESEAU = { energie: '#e2c04a', air: '#a9cfe0', eau: '#5f9fd0', donnees: '#a99bd0' } as const;
 export type Cible = { type: 'lieu'; id: string } | { type: 'personne'; id: number } | null;
 
 /** Dessine le vaisseau en coupe. Ne connaît que la vue du capitaine. */
@@ -35,7 +37,7 @@ export class Coupe {
     return l ? { type: 'lieu', id: l.id } : null;
   }
 
-  dessiner(c: CanvasRenderingContext2D, w: number, h: number, vue: VueCapitaine, survol: Cible, choix: Cible, temps: number) {
+  dessiner(c: CanvasRenderingContext2D, w: number, h: number, vue: VueCapitaine, survol: Cible, choix: Cible, temps: number, calque: Calque = 'aucun') {
     this.#geo(w, h);
     c.clearRect(0, 0, w, h);
     this.#coque(c);
@@ -55,9 +57,54 @@ export class Coupe {
         c.textBaseline = 'top'; c.textAlign = 'left';
         c.fillText(l.nom, x + 7, y + 5, lw - 12);
       }
+      this.#milieu(c, l, x, y, lw, lh, temps);
+      if (calque !== 'aucun') {
+        c.fillStyle = l.reseaux[calque] ? COULEUR_RESEAU[calque] : '#c1452f';
+        c.globalAlpha = l.reseaux[calque] ? 0.13 : 0.4; c.fillRect(x + 1, y + 1, lw - 2, lh - 2); c.globalAlpha = 1;
+        if (l.puits && l.pont < NB_PONTS - 1) {
+          const ok = vue.troncons[calque][l.pont];
+          c.strokeStyle = ok ? COULEUR_RESEAU[calque] : '#c1452f'; c.lineWidth = 3; c.setLineDash(ok ? [] : [3, 5]);
+          c.beginPath(); c.moveTo(x + lw / 2, y + lh / 2); c.lineTo(x + lw / 2, y + lh * 1.5); c.stroke(); c.setLineDash([]);
+        }
+      }
       if (pris) { c.strokeStyle = '#e8e0cd'; c.lineWidth = 1.5; c.strokeRect(x + 2, y + 2, lw - 4, lh - 4); }
     }
     this.#gens(c, vue, survol, choix, temps);
+  }
+
+  #milieu(c: CanvasRenderingContext2D, l: VueLieu, x: number, y: number, lw: number, lh: number, temps: number) {
+    const bas = y + lh - 5;
+    let mx = x + lw - 12;
+    for (const m of [...l.machines].reverse()) {
+      const large = 26, haut = lh * 0.42;
+      mx -= large + 5;
+      c.strokeStyle = m.niveau <= 0.15 ? '#c1452f' : m.niveau < 0.55 ? '#e2a240' : '#55707b';
+      c.fillStyle = m.tourne ? '#2f4048' : '#161e22'; c.lineWidth = 1.2;
+      c.beginPath(); c.roundRect(mx, bas - haut, large, haut, 3); c.fill(); c.stroke();
+      c.fillStyle = m.niveau <= 0.15 ? '#c1452f' : m.niveau < 0.55 ? '#e2a240' : '#7fb69c';
+      c.fillRect(mx + 4, bas - 6, (large - 8) * m.niveau, 2.5);
+      if (m.tourne) { c.fillStyle = '#d9cfb6'; c.beginPath(); c.arc(mx + 6, bas - haut + 6, 1.8, 0, 7); c.fill(); }
+    }
+    const k = l.connu;
+    if (!k) return;
+    if (k.fumee > 0.02) { c.fillStyle = `rgb(150 150 145 / ${Math.min(0.6, k.fumee * 0.7)})`; c.fillRect(x + 1, y + 1, lw - 2, lh - 2); }
+    if (k.pression < 0.95) { c.fillStyle = `rgb(4 7 10 / ${(1 - k.pression) * 0.8})`; c.fillRect(x + 1, y + 1, lw - 2, lh - 2); }
+    if (k.feu > 0.02) {
+      const n = Math.ceil(lw / 13);
+      for (let i = 0; i < n; i++) {
+        const fx = x + 6 + (i + 0.5) * (lw - 12) / n;
+        const f = lh * 0.85 * k.feu * (0.65 + 0.35 * Math.sin(temps / 130 + i * 2.4 + l.pont));
+        for (const [r, coul] of [[1, '#c1452f'], [0.6, '#e9963a'], [0.3, '#f6dd8e']] as const) {
+          c.fillStyle = coul; c.beginPath(); c.moveTo(fx - 6 * r, bas + 3); c.quadraticCurveTo(fx - 4 * r, bas - f * r * 0.5, fx, bas + 3 - f * r); c.quadraticCurveTo(fx + 4 * r, bas - f * r * 0.5, fx + 6 * r, bas + 3); c.fill();
+        }
+      }
+    }
+    if (k.breche) { const g = x < 400 ? x + 2 : x + lw - 2; c.strokeStyle = '#8fb4d6'; c.lineWidth = 2; c.beginPath(); for (let i = 0; i < 3; i++) { const yy = y + lh * (0.35 + i * 0.2); c.moveTo(x + lw / 2, yy); c.lineTo(g, yy + Math.sin(temps / 90 + i) * 3); } c.globalAlpha = 0.5; c.stroke(); c.globalAlpha = 1; }
+    if (!k.frais) {
+      c.fillStyle = 'rgb(17 23 27 / .55)'; c.fillRect(x + 1, y + 1, lw - 2, lh - 2);
+      c.fillStyle = '#93a0a4'; c.font = '400 12px PlexC, sans-serif'; c.textAlign = 'left'; c.fillText(l.puits ? '?' : `Sans nouvelles, ${k.age}`, x + 7, y + 21, lw - 12);
+    }
+    if (l.scelle) { c.strokeStyle = '#e2a240'; c.lineWidth = 3; c.strokeRect(x + 2.5, y + 2.5, lw - 5, lh - 5); }
   }
 
   #coque(c: CanvasRenderingContext2D) {

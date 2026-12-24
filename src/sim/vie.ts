@@ -1,5 +1,6 @@
 import { borner, chance, choisir, entre } from './alea';
 import { avancerPersonne, chemin, lieu } from './plan';
+import { franchissable } from './milieu';
 import { H } from './outils';
 import type { Activite, Dept, Etat, LieuId, Personne } from './types';
 
@@ -31,11 +32,12 @@ export const couchette = (p: Personne): LieuId =>
 
 /** Lance un déplacement. Renvoie faux si aucun passage n'existe. */
 export function partir(e: Etat, p: Personne, vers: LieuId, activite: Activite): boolean {
-  const c = chemin(p.lieu, vers);
+  const passe = franchissable(e, !!p.combinaison);
+  const c = chemin(p.lieu, vers, passe);
   if (!c) return false;
   // Une personne engagée dans une échelle termine le pont avant de changer d'avis.
   if (p.montee > 0 && p.chemin.length && c[0] !== p.chemin[0]) {
-    const suite = chemin(p.chemin[0], vers);
+    const suite = chemin(p.chemin[0], vers, passe);
     if (!suite) return false;
     p.chemin = [p.chemin[0], ...suite];
   } else p.chemin = c;
@@ -59,13 +61,17 @@ export function choisirDestination(e: Etat, p: Personne) {
 
 export function vivre(e: Etat, dt: number) {
   const h = dt / H;
+  e.vaisseau.stocks.nourriture = Math.max(0, e.vaisseau.stocks.nourriture - h / 24);
   for (const p of e.personnes) {
     if (!p.vivant) continue;
     const dort = p.activite === 'dort' && p.chemin.length === 0;
     p.fatigue = borner(p.fatigue + (dort ? -h / 7 : h / 19));
     if (p.id === 0) continue;
-    const arrive = avancerPersonne(p, dt);
-    if (p.activite === 'détenu' || p.activite === 'alité' || p.ordre !== undefined) continue;
+    const cible = 0.6 + p.confiance * 0.15 - (e.vaisseau.rationnement ? 0.12 : 0) - e.vaisseau.airVicie * 0.4 - (e.vaisseau.stocks.nourriture < 4 ? 0.25 : 0);
+    p.moral = borner(p.moral + Math.sign(cible - p.moral) * Math.min(Math.abs(cible - p.moral), h * 0.02));
+    p.zele = Math.max(0, (p.zele ?? 0) - h * 0.05);
+    const arrive = avancerPersonne(p, dt, p.combinaison ? 0.75 : 1);
+    if (p.activite === 'détenu' || p.activite === 'alité' || p.ordre !== undefined || p.travail !== undefined) continue;
     if (arrive && e.t >= p.prochainChoix) choisirDestination(e, p);
   }
 }

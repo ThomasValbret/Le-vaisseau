@@ -65,6 +65,37 @@ export function Affaires({ vue, commander }: { vue: VueCapitaine; commander: Com
   ))}</>;
 }
 
+export function Demandes({ vue, commander }: { vue: VueCapitaine; commander: Commander }) {
+  if (!vue.demandes.length) return null;
+  return <div class="demandes">{vue.demandes.map((d) => (
+    <article key={d.id} class="fiche demande" data-test="demande">
+      <header><span><b>{d.de}</b>, {d.role}</span><span>réponse sous {d.reste}</span></header>
+      <p>{d.texte}</p>
+      <div class="rangee">{d.choix.map((c) => <button key={c.id} onClick={() => commander({ type: 'repondre', demande: d.id, choix: c.id })}>{c.texte}</button>)}</div>
+    </article>
+  ))}</div>;
+}
+
+const PRIORITES = ['Plus tard', 'Normal', 'Urgent'] as const;
+export function Travaux({ vue, commander }: { vue: VueCapitaine; commander: Commander }) {
+  return <>
+    <p class="sourd">Les chefs de service ouvrent les travaux et répartissent leurs gens. Vous fixez les priorités.</p>
+    {vue.travaux.length === 0 && <p>Aucun chantier ouvert.</p>}
+    {vue.travaux.map((t) => (
+      <article key={t.id} class={`chantier p${t.priorite}`}>
+        <div class="haut"><b>{t.titre}</b><span class="sourd">{t.lieu}</span></div>
+        <div class="barre"><i style={{ width: `${t.progres * 100}%` }} /></div>
+        <span class={t.blocage ? 'alerte' : 'sourd'}>{t.blocage || (t.equipe.length ? `${t.equipe.join(', ')}.` : 'En attente.')}{t.besoin && ` Coût : ${t.besoin}.`}</span>
+        <div class="rangee">
+          {PRIORITES.map((n, i) => <button key={n} class={t.priorite === i ? 'actif' : ''} onClick={() => commander({ type: 'priorite', travail: t.id, priorite: i as 0 | 1 | 2 })}>{n}</button>)}
+          {t.ici && !t.aide && <button onClick={() => commander({ type: 'aider', travail: t.id })}>Prêter main-forte</button>}
+        </div>
+      </article>
+    ))}
+    <button onClick={() => commander({ type: 'fabriquer' })}>Commander six pièces à l'atelier (6 de métal)</button>
+  </>;
+}
+
 export function Equipage({ vue, choisir }: { vue: VueCapitaine; choisir: (c: Cible) => void }) {
   const liste = [...vue.personnes].sort((a, b) => Number(b.officier) - Number(a.officier) || (a.dept ?? '').localeCompare(b.dept ?? '') || a.nom.localeCompare(b.nom));
   return <div>{liste.map((p) => (

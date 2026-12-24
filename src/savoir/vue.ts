@@ -3,10 +3,13 @@ import { NOM_DEPT } from '../contenu/noms';
 import type { Commande } from '../sim/commandes';
 import type { Sujet as SujetDialogue } from '../sim/dialogue';
 import { capitaine, nom, personne } from '../sim/outils';
-import { LIEUX, dureeTrajet, lieu } from '../sim/plan';
+import { LIEUX, dureeTrajet, lieu, voisins } from '../sim/plan';
+import { CHARGES, NOM_CHARGE, chargesActives, demandeTotale, desservi, production, tourne } from '../sim/machines';
+import { cle } from '../sim/milieu';
+import { equipeDe } from '../sim/travaux';
 import { ecrireValeur } from '../sim/rapports';
 import { STOCKS, SUJETS } from '../sim/sujets';
-import { IA_AUTEUR, type Dept, type Etat, type Personne, type Rapport, type StockId } from '../sim/types';
+import { IA_AUTEUR, RESEAUX, type Charge, type Dept, type Etat, type Personne, type Rapport, type ReseauId, type StockId, type Travail } from '../sim/types';
 
 /**
  * Ce que le capitaine sait. C'est la SEULE lecture offerte à l'interface.
@@ -44,12 +47,28 @@ export interface VueBilan {
   mensonges: { heure: string; auteur: string; dit: string; verite: string }[];
   verite: { heure: string; texte: string; grave: boolean; cache: boolean }[];
 }
+export interface VueLieu {
+  id: string; nom: string; pont: number; x0: number; x1: number; puits: boolean; trajet: string;
+  /** Dernier état connu : jamais l'état réel si les capteurs se taisent. */
+  connu: { feu: number; fumee: number; pression: number; breche: boolean; frais: boolean; age: string; source: string } | null;
+  scelle: boolean; reseaux: Record<ReseauId, boolean>;
+  machines: { id: string; nom: string; etat: string; niveau: number; tourne: boolean; age: string }[];
+}
+export interface VueTravail {
+  id: number; titre: string; lieu: string; lieuId: string; priorite: 0 | 1 | 2; progres: number;
+  equipe: string[]; besoin: string; blocage: string; ici: boolean; aide: boolean;
+}
+export interface VueDemande { id: number; de: string; role: string; texte: string; reste: string; choix: { id: string; texte: string }[] }
+export interface VueEnergie { production: number; demande: number; charges: { id: Charge; nom: string; demande: number; active: boolean; coupee: boolean }[] }
+
 export interface VueCapitaine {
   graine: number; t: number; heure: string; vaisseau: string; capitaine: string;
   position: { lieu: string; nomLieu: string; x: number; pont: number; montee: number; versPont: number };
   activite: { texte: string; progres: number | null } | null;
   puitsIci: boolean;
-  lieux: { id: string; nom: string; pont: number; x0: number; x1: number; puits: boolean; trajet: string }[];
+  lieux: VueLieu[];
+  troncons: Record<ReseauId, boolean[]>;
+  travaux: VueTravail[]; demandes: VueDemande[]; energie: VueEnergie; air: string; sante: number; combinaison: boolean;
   personnes: VuePersonne[];
   stocks: VueStock[];
   fil: VueRapport[];
@@ -92,13 +111,14 @@ function vuePersonne(e: Etat, p: Personne): VuePersonne {
   const ici = p.lieu === cap.lieu && p.id !== 0;
   const l = lieu(p.lieu);
   const etat = p.activite === 'alité' ? 'Malade, à l\'infirmerie' : p.activite === 'détenu' ? 'En détention'
+    : p.travail !== undefined ? (p.preparation ? 'Enfile sa combinaison' : 'Sur un chantier')
     : p.ordre !== undefined ? 'Exécute votre ordre'
     : ici ? { travaille: 'Travaille', mange: 'À table', dort: 'Dort', flâne: 'Au repos', marche: 'En chemin', ordre: 'Vous attend' }[p.activite as 'travaille'] ?? '' : '';
   return {
     id: p.id, nom: nom(p), role: role(p), dept: p.dept, officier: p.officier && !p.releve, g: p.g,
     lieu: p.lieu, nomLieu: l.nom, x: p.x, pont: l.pont, montee: p.montee,
     versPont: p.montee > 0 && p.chemin.length ? lieu(p.chemin[0]).pont : l.pont,
-    ici, etat, peutAgir: p.activite !== 'alité' && p.activite !== 'détenu' && p.ordre === undefined,
+    ici, etat, peutAgir: p.activite !== 'alité' && p.activite !== 'détenu' && p.ordre === undefined && p.travail === undefined,
     traits: p.officier || ici ? p.traits : [],
   };
 }
@@ -154,6 +174,39 @@ function vueBilan(e: Etat): VueBilan | null {
   };
 }
 
+const motEtat = (v: number) => (v <= 0.15 ? 'hors service' : v < 0.35 ? 'critique' : v < 0.55 ? 'usé' : v < 0.8 ? 'correct' : 'bon');
+
+function vueLieux(e: Etat): VueLieu[] {
+  const cap = capitaine(e), actives = chargesActives(e);
+  return LIEUX.map((l) => {
+    const c = e.connus[l.id];
+    return {
+      id: l.id, nom: l.nom, pont: l.pont, x0: l.x0, x1: l.x1, puits: l.puits,
+      trajet: l.id === cap.lieu ? '' : duree(dureeTrajet(cap, l.id)),
+      connu: c ? { feu: c.feu, fumee: c.fumee, pression: c.pression, breche: c.breche, frais: e.t - c.t < 420, age: ilYA(e, c.t), source: auteur(e, c.source) } : null,
+      scelle: voisins(l.id).every((v) => e.vaisseau.scelles.includes(cle(l.id, v))),
+      reseaux: Object.fromEntries(RESEAUX.map((r) => [r, desservi(e, r, l.id)])) as Record<ReseauId, boolean>,
+      machines: e.vaisseau.machines.filter((k) => k.lieu === l.id).map((k) => {
+        const m = e.machinesConnues[k.id];
+        return { id: k.id, nom: k.nom, etat: m ? motEtat(m.etat) : 'inconnu', niveau: m?.etat ?? 0, tourne: tourne(e, k.id, actives), age: m && e.t - m.t > 600 ? ilYA(e, m.t) : '' };
+      }),
+    };
+  });
+}
+
+function titreTravail(e: Etat, t: Travail): string {
+  const k = () => e.vaisseau.machines.find((x) => x.id === t.cible)?.nom ?? '';
+  switch (t.type) {
+    case 'eteindre': return `Éteindre le feu`;
+    case 'colmater': return 'Colmater la brèche';
+    case 'reparer': return `Réparer : ${k()}`;
+    case 'entretenir': return `Réviser : ${k()}`;
+    case 'raccorder': return `Rétablir : ${{ energie: 'énergie', air: 'air', eau: 'eau', donnees: 'données' }[t.cible.split(':')[0]]}`;
+    case 'fabriquer': return 'Fabriquer six pièces';
+    case 'secourir': return `Secourir ${nom(personne(e, Number(t.cible)))}`;
+  }
+}
+
 export function construireVue(e: Etat): VueCapitaine {
   const cap = capitaine(e), ici = lieu(cap.lieu);
   const a = e.capitaine.activite;
@@ -161,11 +214,22 @@ export function construireVue(e: Etat): VueCapitaine {
   return {
     graine: e.graine, t: e.t, heure: heure(e.t), vaisseau: e.vaisseau.nom, capitaine: nom(cap),
     position: { lieu: cap.lieu, nomLieu: ici.nom, x: cap.x, pont: ici.pont, montee: cap.montee, versPont: cap.montee > 0 && cap.chemin.length ? lieu(cap.chemin[0]).pont : ici.pont },
-    activite: !a ? null : a.type === 'marche'
+    activite: !a ? null : a.type === 'equipe' ? { texte: cap.combinaison ? 'Vous retirez la combinaison' : 'Vous enfilez une combinaison', progres: 1 - a.reste / a.total }
+      : a.type === 'marche'
       ? { texte: `En chemin vers ${lieu(dest ?? cap.lieu).nom}`, progres: null }
       : { texte: `Inspection : ${lieu(a.lieu).nom}`, progres: 1 - a.reste / a.total },
     puitsIci: ici.puits,
-    lieux: LIEUX.map((l) => ({ id: l.id, nom: l.nom, pont: l.pont, x0: l.x0, x1: l.x1, puits: l.puits, trajet: l.id === cap.lieu ? '' : duree(dureeTrajet(cap, l.id)) })),
+    lieux: vueLieux(e),
+    troncons: Object.fromEntries(RESEAUX.map((r) => [r, e.vaisseau.reseaux[r].troncons])) as Record<ReseauId, boolean[]>,
+    travaux: [...e.travaux].sort((a, b) => b.priorite - a.priorite || a.creeLe - b.creeLe).map((t) => ({
+      id: t.id, titre: titreTravail(e, t), lieu: lieu(t.lieu).nom, lieuId: t.lieu, priorite: t.priorite, progres: Math.max(0, 1 - t.reste / t.total),
+      equipe: equipeDe(e, t).map((p) => (p.id === 0 ? 'Vous' : nom(p))), besoin: t.paye || !t.pieces ? '' : `${t.pieces} pièce${t.pieces > 1 ? 's' : ''}`,
+      blocage: t.blocage ?? '', ici: t.lieu === cap.lieu, aide: cap.travail === t.id,
+    })),
+    demandes: e.demandes.filter((d) => d.reponse === undefined).map((d) => ({ id: d.id, de: nom(personne(e, d.de)), role: role(personne(e, d.de)), texte: d.texte, reste: duree(Math.max(0, d.echeance - e.t)), choix: d.choix })),
+    energie: (() => { const act = chargesActives(e); return { production: Math.round(production(e)), demande: demandeTotale(e), charges: CHARGES.map((c) => ({ id: c, nom: NOM_CHARGE[c], active: act.has(c), coupee: e.vaisseau.delestage.includes(c), demande: e.vaisseau.machines.filter((k) => k.charge === c).reduce((s, k) => s + k.demande, 0) })) }; })(),
+    air: e.vaisseau.airVicie < 0.25 ? 'sain' : e.vaisseau.airVicie < 0.5 ? 'lourd' : e.vaisseau.airVicie < 0.7 ? 'vicié' : 'dangereux',
+    sante: cap.sante, combinaison: !!cap.combinaison,
     personnes: e.personnes.filter((p) => p.vivant && p.id !== 0).map((p) => vuePersonne(e, p)),
     stocks: STOCKS.map((s) => croyance(e, s)),
     fil: e.rapports.filter((r) => r.auteur !== 0 || r.important).slice(-60).reverse().map((r) => ({

@@ -3,13 +3,14 @@ import { Partie, type Commande, type VueCapitaine } from '../partie';
 import { Bilan, Ouverture } from './ecrans';
 import { Scene } from './scene';
 import { Selection } from './selection';
-import { Affaires, Conversation, Equipage, Rapports } from './panneaux';
+import { Affaires, Conversation, Demandes, Equipage, Rapports, Travaux } from './panneaux';
 import { Stocks } from './stocks';
-import type { Cible } from './coupe';
+import type { Calque, Cible } from './coupe';
 
 const VITESSES = [{ nom: '×1', pas: 6 }, { nom: '×4', pas: 24 }, { nom: '×12', pas: 72 }];
+const CALQUES: [Calque, string][] = [['energie', 'Énergie'], ['air', 'Air'], ['eau', 'Eau'], ['donnees', 'Données']];
 const CLE = 'le-vaisseau';
-type Onglet = 'rapports' | 'affaires' | 'equipage';
+type Onglet = 'rapports' | 'affaires' | 'travaux' | 'equipage';
 
 const graineInitiale = () => {
   const g = Number(new URLSearchParams(location.search).get('graine'));
@@ -29,6 +30,7 @@ export function App() {
   const derniere = useRef(0);
   const [onglet, setOnglet] = useState<Onglet>('rapports');
   const [choix, setChoix] = useState<Cible>(null);
+  const [calque, setCalque] = useState<Calque>('aucun');
   const [avis, setAvis] = useState('');
   const [accueil, setAccueil] = useState(true);
   const [luJusque, setLu] = useState(-1);
@@ -52,7 +54,8 @@ export function App() {
   useEffect(() => {
     if (vitesse < 0 || accueil || vue.bilan) return;
     let dernier = performance.now(), dette = 0, image = 0, affiche = 0;
-    let important = partie.current.vue().fil.find((r) => r.important)?.id ?? -1;
+    const depart = partie.current.vue();
+    let important = depart.fil.find((r) => r.important)?.id ?? -1, demande = Math.max(-1, ...depart.demandes.map((d) => d.id));
     const tour = (n: number) => {
       dette = Math.min(dette + ((n - dernier) / 1000) * VITESSES[vitesse].pas, 40);
       dernier = n;
@@ -63,6 +66,8 @@ export function App() {
         const v = partie.current.vue();
         setVue(v);
         const i = v.fil.find((r) => r.important)?.id ?? -1;
+        const q = Math.max(-1, ...v.demandes.map((d) => d.id));
+        if (q > demande) { demande = q; setVitesse(-1); dire('Un officier attend votre décision. Le temps est en pause.'); }
         if (i > important) { important = i; setVitesse(-1); dire('Du nouveau : le temps est en pause.'); }
       }
       image = requestAnimationFrame(tour);
@@ -98,26 +103,32 @@ export function App() {
         <span class="activite">
           {vue.activite ? <><b>{vue.activite.texte}</b>{vue.activite.progres !== null && ` (${Math.round(vue.activite.progres * 100)} %)`}</> : <>Vous êtes ici : <b>{vue.position.nomLieu}</b></>}
         </span>
+        {vue.sante < 0.95 && <span class="alerte">{vue.sante > 0.6 ? 'Vous êtes blessé' : 'Vous tenez à peine debout'}</span>}
+        {vue.combinaison && <span class="sourd">En combinaison</span>}
         {vue.activite && <button onClick={() => commander({ type: 'arreter' })}>Interrompre</button>}
         <button onClick={() => dire(memoire.ecrire(partie.current.sauver()) ? 'Partie sauvegardée dans ce navigateur.' : 'Ce navigateur refuse la sauvegarde.')}>Sauver</button>
       </header>
 
       <Stocks vue={vue} commander={commander} />
       <main class="scene">
-        <Scene vue={vue} choix={choix} choisir={setChoix} />
+        <Scene vue={vue} choix={choix} choisir={setChoix} calque={calque} />
+        <div class="calques" role="group" aria-label="Réseau affiché">{CALQUES.map(([id, n]) => <button key={id} class={calque === id ? 'actif' : ''} onClick={() => setCalque(calque === id ? 'aucun' : id)}>{n}</button>)}</div>
         {avis && <div class="avis" role="status">{avis}</div>}
       </main>
       <aside class="panneau">
         {vue.conversation ? <Conversation vue={vue} c={vue.conversation} commander={commander} /> : <>
           <Selection vue={vue} choix={choix} commander={(c) => { const ok = commander(c); if (ok && vitesse < 0 && ['aller', 'inspecter', 'convoquer', 'envoyer'].includes(c.type)) regler(derniere.current); return ok; }} />
+          <Demandes vue={vue} commander={commander} />
           <nav class="onglets">
             <button class={onglet === 'rapports' ? 'actif' : ''} onClick={() => setOnglet('rapports')}>Rapports{nouveaux > 0 && <span class="pastille">{nouveaux}</span>}</button>
             <button class={onglet === 'affaires' ? 'actif' : ''} onClick={() => setOnglet('affaires')}>Affaires{indices > 0 && <span class="pastille">{indices}</span>}</button>
+            <button class={onglet === 'travaux' ? 'actif' : ''} onClick={() => setOnglet('travaux')}>Travaux{vue.travaux.length > 0 && <span class="pastille">{vue.travaux.length}</span>}</button>
             <button class={onglet === 'equipage' ? 'actif' : ''} onClick={() => setOnglet('equipage')}>Équipage</button>
           </nav>
           <div class="corps">
             {onglet === 'rapports' && <Rapports vue={vue} />}
             {onglet === 'affaires' && <Affaires vue={vue} commander={commander} />}
+            {onglet === 'travaux' && <Travaux vue={vue} commander={commander} />}
             {onglet === 'equipage' && <Equipage vue={vue} choisir={setChoix} />}
           </div>
         </>}

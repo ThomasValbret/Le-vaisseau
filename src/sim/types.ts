@@ -33,6 +33,9 @@ export interface Personne {
   vivant: boolean; releve: boolean;
   secret?: string;
   ordre?: number;
+  /** Travail en cours, et secondes restantes pour enfiler la combinaison. */
+  malade?: boolean;
+  travail?: number; preparation?: number; combinaison?: boolean;
   dernierMot?: number; dernierEgard?: number;
   /** Coup de fouet passager après une réprimande. */
   zele?: number;
@@ -40,12 +43,54 @@ export interface Personne {
 
 export interface Stocks {
   eau: number; propergol: number; nourriture: number; medicaments: number;
-  pieces: number; metal: number; missiles: number; leurres: number;
+  pieces: number; metal: number; missiles: number; leurres: number; oxygene: number;
 }
 export type StockId = keyof Stocks;
 
+export const RESEAUX = ['energie', 'air', 'eau', 'donnees'] as const;
+export type ReseauId = (typeof RESEAUX)[number];
+/** Colonne montante coupée en tronçons entre ponts, plus une branche par lieu. */
+export interface Reseau { troncons: boolean[]; coupees: LieuId[] }
+
+export type Charge = 'vie' | 'propulsion' | 'capteurs' | 'armes' | 'confort';
+export interface Machine {
+  id: string; nom: string; lieu: LieuId; charge: Charge; demande: number;
+  /** 1 : neuve. Sous 0.15, elle ne tourne plus. */
+  etat: number;
+  /** Dernier fait qui explique son état, pour remonter la chaîne des causes. */
+  cause: number | null;
+  prevenue?: boolean;
+}
+export interface Milieu {
+  pression: number; fumee: number; feu: number; breche: number; cause: number | null;
+}
+
+export type TravailType = 'reparer' | 'raccorder' | 'colmater' | 'eteindre' | 'entretenir' | 'fabriquer' | 'secourir';
+export interface Travail {
+  id: number; type: TravailType; lieu: LieuId; cible: string;
+  priorite: 0 | 1 | 2; reste: number; total: number; places: number;
+  pieces: number; paye: boolean; creeLe: number; blocage?: string;
+}
+
+/** Une décision demandée au capitaine. Ne pas répondre est aussi une réponse. */
+export interface Demande {
+  id: number; de: PersonneId; t: number; echeance: number; type: string; cible: string;
+  texte: string; choix: { id: string; texte: string }[]; defaut: string; reponse?: string;
+}
+
+/** Dernier état connu d'un lieu, tel que rapporté par un capteur ou un témoin. */
+export interface EtatConnu { t: number; pression: number; fumee: number; feu: number; breche: boolean; source: number }
+
 export interface Vaisseau {
   nom: string;
+  machines: Machine[];
+  reseaux: Record<ReseauId, Reseau>;
+  milieux: Record<LieuId, Milieu>;
+  /** Passages scellés, sous la forme "a|b". */
+  scelles: string[];
+  delestage: Charge[];
+  /** Gaz carbonique de tout le bord : 0 sain, 1 mortel. */
+  airVicie: number;
   stocks: Stocks;
   /** Ce qu'affichent les capteurs. Peut différer du réel : valeur figée ou trafiquée. */
   jaugeEau: { type: 'juste' } | { type: 'figée'; valeur: number };
@@ -100,7 +145,8 @@ export interface Ordre {
 
 export type ActiviteCapitaine =
   | { type: 'marche' }
-  | { type: 'inspecte'; lieu: LieuId; reste: number; total: number };
+  | { type: 'inspecte'; lieu: LieuId; reste: number; total: number }
+  | { type: 'equipe'; reste: number; total: number };
 
 export interface LigneDialogue { qui: number; texte: string; ton?: 'signe' }
 export interface Conversation { avec: number; enPersonne: boolean; lignes: LigneDialogue[]; close?: boolean }
@@ -116,6 +162,10 @@ export interface Etat {
   personnes: Personne[];
   capitaine: { activite?: ActiviteCapitaine };
   chronique: Fait[]; rapports: Rapport[]; affaires: Affaire[]; ordres: Ordre[];
+  travaux: Travail[]; demandes: Demande[];
+  connus: Record<LieuId, EtatConnu>;
+  machinesConnues: Record<string, { t: number; etat: number; source: number }>;
+  prochainIncident: number; incidents: number;
   conversation?: Conversation;
   prochainsRapports: Record<Dept, number>;
   fluxEau: { taux: number; cause: number | null };

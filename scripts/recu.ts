@@ -32,7 +32,8 @@ rmSync('.captures/tests.json', { force: true });
 const build = await essai('npm', ['run', '-s', 'build']);
 const demo = `demo/le-vaisseau-i${n}.html`;
 mkdirSync('demo', { recursive: true });
-if (build.ok) copyFileSync('dist/index.html', demo);
+if (!build.ok) { console.error(`Construction impossible, aucun reçu écrit :\n${build.sortie}`); process.exit(1); }
+copyFileSync('dist/index.html', demo);
 
 const [tests, robots, e2e] = await Promise.all([
   essai('npx', ['vitest', 'run', '--reporter=json', '--outputFile=.captures/tests.json']),

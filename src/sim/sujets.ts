@@ -15,6 +15,7 @@ export const SUJETS: Record<StockId, Sujet> = {
   eau: s('eau', 'Eau', '%', 'ing', 'reservoir', 6, 5),
   propergol: s('propergol', 'Propergol', '%', 'ing', 'moteur', 4, 10),
   pieces: s('pieces', 'Pièces de rechange', '', 'ing', 'magasin', 4, 14),
+  oxygene: s('oxygene', 'Oxygène', '%', 'ing', 'regulation', 4, 10),
   metal: s('metal', 'Métal', '', 'ing', 'magasin', 6, 14),
   nourriture: s('nourriture', 'Vivres', 'j', 'med', 'cuisine', 2, 14),
   medicaments: s('medicaments', 'Médicaments', '', 'med', 'infirmerie', 4, 14),
