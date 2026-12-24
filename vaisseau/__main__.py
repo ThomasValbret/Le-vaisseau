@@ -13,6 +13,7 @@ from .sauvegarde import SauvegardeIllisible, armer, equiper, lire_plan, ouvrir
 def main():
     a = argparse.ArgumentParser(prog="python3 -m vaisseau", description="Le vaisseau, prototype jouable.")
     a.add_argument("--graine", help="rejoue une situation précise ; sinon elle est tirée au sort")
+    a.add_argument("--jouer", nargs="?", const="", metavar="FICHIER", help="joue la carrière dans la page, avec pause active ; FICHIER : la partie à reprendre, ou à créer")
     a.add_argument("--texte", action="store_true", help="joue dans le terminal, sans page graphique")
     a.add_argument("--combat", action="store_true", help="exercice de combat dans le terminal")
     a.add_argument("--abordage", choices=BUTS, help="exercice d'abordage dans le terminal : ce que veulent les assaillants")
@@ -29,6 +30,10 @@ def main():
     a.add_argument("--port", type=int, default=0, help="port de la page graphique")
     a.add_argument("--sans-navigateur", action="store_true", help="n'ouvre pas le navigateur")
     o = a.parse_args()
+    if o.jouer is not None:
+        from .jeu import Jeu
+        from .serveur import lancer
+        return lancer(None, o.port, not o.sans_navigateur, jeu=Jeu(o.jouer or None, o.graine or "parole"))
     bord = None
     if o.vaisseau:
         try:

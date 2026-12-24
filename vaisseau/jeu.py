@@ -1,0 +1,295 @@
+"""Le jeu à bord, dans une page : la carrière minute par minute, et ses combats sans changer d'écran.
+
+La page tient l'horloge : elle demande des minutes, ou des secondes de combat, et cesse d'en demander en
+pause. Fermer la page arrête donc le temps. Le moteur décide de tout le reste.
+
+Les scènes de campagne.py lisent des commandes au fur et à mesure. Elles tournent dans un fil à part, qui
+s'arrête chaque fois qu'il attend le capitaine : une seule des deux moitiés avance à la fois.
+"""
+
+import json
+from pathlib import Path
+from queue import Queue
+from threading import Lock, Thread
+
+from chantier import contenu as C
+from chantier import interface as I
+from chantier import quarts as Q
+from chantier import travaux as T
+from chantier import vie as V
+from chantier.carriere import Carriere
+from chantier.vaisseau import Interdit
+
+from . import espace
+from .abordage import DUREE
+from .approche import Approche, Pourparlers
+from .assaut import QUESTIONS, Assaut
+from .campagne import rencontrer, tour
+from .moteur import OrdreInvalide
+from .section import CONSIGNES, ORDRES
+
+MINUTES_MAX, SECONDES_MAX = 240, 120
+CONSOLE = 60       # derniers textes gardés
+
+
+class Lecteur:
+    """Ce que les scènes prennent pour un clavier."""
+
+    def __init__(self, jeu):
+        self.jeu = jeu
+
+    def __call__(self, invite=""):
+        self.jeu.sorties.put("attend")
+        return self.jeu.entrees.get()
+
+    def bataille(self, b):
+        self.jeu.b = b
+        while not b.fin or self.jeu.b is b:
+            self()
+
+    def scene(self, a):
+        self.jeu.a = a
+
+
+class Jeu:
+    def __init__(self, fichier=None, graine="parole"):
+        self.verrou, self.fichier = Lock(), Path(fichier) if fichier else None
+        existe = self.fichier and self.fichier.exists()
+        self.c = Carriere.importer(json.loads(self.fichier.read_text(encoding="utf-8"))) if existe else Carriere(graine)
+        neuf = not Q.actif(self.c)
+        Q.activer(self.c)
+        self.entrees, self.sorties = Queue(), Queue()
+        self.fil = self.b = self.a = self.erreur = None
+        self.console = [C.PROLOGUE] if neuf and not existe else []
+        self.evenements = []
+
+    # --- Le fil des scènes ----------------------------------------------------------------------
+    def _lancer(self, quoi):
+        """Exécute quoi(lire, ecrire) jusqu'à ce qu'il attende le capitaine, ou finisse."""
+        def fil():
+            try:
+                quoi(Lecteur(self), self._ecrire)
+            except (Interdit, OrdreInvalide) as e:
+                self._ecrire(f"Impossible : {e}")
+            except Exception as e:  # le fil ne doit jamais laisser la page attendre
+                self.erreur = e
+            self.fil = self.a = self.b = None
+            self.sorties.put("fini")
+        self.fil = Thread(target=fil, daemon=True)
+        self.fil.start()
+        self._attendre()
+
+    def _attendre(self):
+        self.sorties.get()
+        if self.erreur:
+            e, self.erreur = self.erreur, None
+            raise e
+
+    def _repondre(self, ligne):
+        self.entrees.put(ligne)
+        self._attendre()
+
+    def _ecrire(self, texte):
+        if str(texte).strip():
+            self.console = [*self.console, str(texte).strip("\n")][-CONSOLE:]
+
+    # --- Ce que la page demande --------------------------------------------------------------------
+    def agir(self, d):
+        """Une demande de la page ; renvoie l'état. Une demande refusée ne change rien."""
+        self.evenements, refus = [], None
+        try:
+            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver}
+            if not isinstance(d, dict) or d.get("type") not in actions:
+                raise Interdit("Demande inconnue.")
+            actions[d["type"]](d)
+        except (Interdit, OrdreInvalide) as e:
+            refus = str(e)
+        except (KeyError, TypeError, ValueError, AttributeError):
+            refus = "Demande illisible."
+        return self.etat(d.get("plan") if isinstance(d, dict) else None, refus)
+
+    def _au_calme(self):
+        if self.fil:
+            raise Interdit("Pas maintenant : on se bat.")
+
+    def _temps(self, d):
+        n = d["n"]
+        if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= MINUTES_MAX:
+            raise Interdit("Durée impossible.")
+        self._au_calme()
+        self.evenements = Q.avancer(self.c, n)
+        q = self.c.vie["quarts"]
+        if q.get("rencontre") and (self.c.jour >= q["rencontre"][1] or not q["voyage"]):
+            adversaire = q.pop("rencontre")[0]
+            if self.c.mission:
+                self.evenements.append({"type": "combat", "texte": "Un vaisseau coupe notre trajectoire.", "qui": None, "case": None, "pause": True})
+                self._lancer(lambda lire, ecrire: rencontrer(self.c, adversaire, lire, ecrire))
+
+    def _ligne(self, d):
+        ligne = str(d["ligne"])[:300]
+        if self.fil:
+            if self.b:
+                raise Interdit("Donnez vos ordres aux pupitres.")
+            return self._repondre(ligne)
+        if ligne.split()[:1] == ["quitter"]:
+            raise Interdit("Fermez simplement la page.")
+
+        def jouer(lire, ecrire):
+            self.c, _ = tour(self.c, ligne, lire, ecrire)
+            Q.activer(self.c)
+        self._lancer(jouer)
+
+    def _homme(self, d):
+        self._au_calme()
+        c, nom, quoi = self.c, d.get("nom"), d["action"]
+        if quoi == "ordonner":
+            nom, moyen, delai = Q.ordonner(c, nom, d["ordre"], bool(d.get("ensuite")))
+            if moyen == "messager":
+                self._ecrire(f"L'intercom est muet : l'ordre atteindra {nom} dans {delai} minutes.")
+        elif quoi == "annuler":
+            Q.annuler(c, nom, d.get("i"))
+        elif quoi == "deplacer":
+            Q.deplacer(c, nom, d["i"], d["j"])
+        elif quoi == "affecter":
+            Q.affecter(c, nom, d["taches"])
+        elif quoi == "horaire":
+            Q.horaire(c, nom, d["quart"])
+        elif quoi == "appeler":
+            self._ecrire(Q.appeler(c, nom))
+        elif quoi == "reunir":
+            self._ecrire(f"{Q.reunir(c)} personnes viennent à vous.")
+        elif quoi == "accepter":
+            Q.accepter(c)
+            self._ecrire("Le second distribue les tâches et les quarts comme il l'a proposé.")
+        else:
+            raise Interdit("Demande inconnue.")
+
+    def _bataille(self, d):
+        b, quoi = self.b, d["action"]
+        if not b:
+            raise Interdit("Aucun combat en cours.")
+        if quoi == "avancer":
+            n = d["n"]
+            if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= SECONDES_MAX:
+                raise Interdit("Durée impossible.")
+            r = b.avancer(n)
+            self.evenements = [{"type": "bataille", "texte": t, "qui": None, "case": None, "pause": r["pause"]} for _, t in r["journal"]]
+            if r["pause"] and not r["journal"]:
+                self.evenements = [{"type": "bataille", "texte": "Un officier attend votre accord.", "qui": None, "case": None, "pause": True}]
+        elif quoi == "forcer":
+            b.forcer(d["pupitre"], d["ordre"])
+        elif quoi == "valider":
+            b.valider(d["id"])
+        elif quoi == "refuser":
+            b.refuser(d["id"])
+        elif quoi == "confier":
+            b.confier(d["pupitre"], d["mode"])
+        elif quoi == "affecter":
+            b.affecter(d["pupitre"], d["uid"])
+        elif quoi == "appeler":
+            b.appeler()
+        elif quoi == "rendre":
+            b.rendre()
+        elif quoi == "quitter":
+            if not b.fin:
+                raise Interdit("On ne quitte pas un combat.")
+            self.b = None
+            self._repondre("")
+        else:
+            raise Interdit("Demande inconnue.")
+
+    def _sauver(self, d):
+        self._au_calme()
+        if not self.fichier:
+            self.fichier = Path("partie.json")
+        self.fichier.write_text(json.dumps(self.c.exporter(), ensure_ascii=False), encoding="utf-8")
+        self._ecrire(f"Partie sauvegardée : {self.fichier}.")
+
+    # --- Ce que la page montre ------------------------------------------------------------------------
+    def etat(self, connu=None, refus=None):
+        """connu : empreinte du plan que la page a déjà ; il n'est renvoyé que s'il a changé."""
+        r = {"refus": refus, "evenements": self.evenements, "console": self.console, "mode": "bataille" if self.b else "scene" if self.a and self.fil else "bord"}
+        if self.b:
+            return {**r, "bataille": self.b.tableau()}
+        plan = self.c.vaisseau.exporter()
+        if r["mode"] == "scene":
+            scene = vue_scene(self.a)
+            plan = scene.pop("plan", None) or plan
+            r["scene"] = scene
+        empreinte = str(hash(json.dumps(plan, sort_keys=True)))
+        r["empreinte"] = empreinte
+        if empreinte != connu:
+            r["plan"] = plan
+        return r if r["mode"] == "scene" else {**r, **self._bord()}
+
+    def _bord(self):
+        c, q = self.c, self.c.vie["quarts"]
+        voyage, m, e = q["voyage"], c.mission, c.etape() if c.mission else None
+        noms = c.postes
+        r = {"jour": c.jour, "minute": q["minute"], "lieu": c.lieu, "credits": c.credits, "capitaine": c.capitaine["nom"], "vaisseau": C.NOM_VAISSEAU,
+             "gens": [self._personne(n, {p: C.POSTES[p]["nom"] for p, x in noms.items() if x == n}) for n in q["gens"]],
+             "travail": [{k: v for k, v in t.items() if k != "retard"} | {"retard": t["retard"] > 25} for t in Q.tableau(c)] if m else [], "rythme": c.vie["rythme"],
+             "quarts": {k: f"{k}, lever à {v // 60} h" for k, v in Q.QUARTS.items()}, "taches": {k: t["nom"] for k, t in V.TACHES.items() if k in V.besoins(c)},
+             "journal": [f"Jour {j} : {t}" for j, t in c.journal[-40:]], "choix": espace.choix()}
+        if m:
+            r["mission"] = {"titre": m["contenu"]["titre"], "de": m["contenu"]["de"], "vers": m["contenu"]["vers"], "jours": m["jours"], "duree": m["duree"], "ordre": m["contenu"].get("ordre", "")}
+            if e:
+                r["decision"] = {"texte": e["texte"], "choix": [{"n": i, "texte": o["texte"], "combat": "combat" in o, "obstacle": x} for i, (o, x) in enumerate(c.choix(), 1)]}
+        else:
+            attend = c.mission_suivante()
+            r["port"] = {"missions": [{"n": i, "titre": o["titre"], "vers": o["vers"], "ordre": o.get("ordre", ""), "paie": o.get("indemnite", 0), "delai": o.get("delai", 0)} for i, o in enumerate(T.offres(c), 1)],
+                         "attend": {"titre": attend["titre"], "vers": attend["vers"], "ordre": attend.get("ordre", ""), "choisie": bool(c.choisie)}, "obstacles": c.empechements(), "travaux": len(c.travaux)}
+        r["en_route"] = bool(voyage)
+        return r
+
+    def _personne(self, nom, postes):
+        """Ce que le capitaine sait de quelqu'un : son dossier et ce qu'il voit. Jamais ce que la personne pense."""
+        c, q = self.c, self.c.vie["quarts"]
+        f, g = Q._fiche(c, nom), q["gens"][nom]
+        if hasattr(c, "dossier"):
+            dossier = c.dossier(nom)
+        else:  # en attendant le dossier complet
+            dossier = {"age": max(0, 2155 + c.jour // 365 - f["naissance"]) if "naissance" in f else None, "notes": {"Brevet de " + f["specialite"]: round(f["competence"] / 50), "Travaux pratiques": round(f["technique"] / 50)}, "diplomes": []}
+        moyen, delai = Q.canal(c, nom)
+        return {"nom": nom, "grade": f["grade"], "specialite": f["specialite"], "postes": list(postes.values()), "dossier": dossier, "case": g["case"], "trace": g["trace"], "fait": Q.decrire(c, nom),
+                "ordre": g["ordre"] and dire_ordre(g["ordre"]), "file": [dire_ordre(o) for o in g["file"]], "en_chemin": [dire_ordre(m["ordre"]) for m in g["messages"]],
+                "taches": g["taches"], "quart": g["quart"], "moment": Q.moment(c, nom), "repos": max(0, f.get("repos", 0) - c.jour), "canal": moyen, "delai": delai}
+
+
+def dire_ordre(o):
+    x = tuple(o.get("case", ()))
+    return {"aller": f"aller en {x}", "reparer": f"réparer en {x}", "tache": "faire : " + V.TACHES[o["tache"]]["nom"].lower() if o["quoi"] == "tache" else "",
+            "soigner": f"soigner {o.get('cible')}", "parler": f"parler à {o.get('cible')}", "etudier": "étudier", "repos": "se reposer"}[o["quoi"]].replace("(", "").replace(")", "")
+
+
+def vue_scene(a):
+    """Une scène de campagne, telle que les équipes la voient. La page n'apprend jamais ce qu'elles ignorent."""
+    journal = [f"{m} min : {t}" for m, t in a.journal[-60:]]
+    if isinstance(a, Pourparlers):
+        return {"genre": "pourparlers", "titre": "Pourparlers", "journal": journal, "auto": None, "voix": sorted(a.gens), "parle": a.porte_parole}
+    if isinstance(a, Approche):
+        return {"genre": "approche", "titre": "Approche de la station", "journal": journal, "auto": None, "hacker": a.cyber != "aucun", "drones": a.drones}
+    assaut = isinstance(a, Assaut)
+    lieux = []
+    for k in a.noms:
+        n, quand = a.connu.get(k, (None, 0))
+        lieux.append({"cle": k, "numero": k + 1, "nom": a.nom(k), "automates": n, "age": a.pas - quand if n is not None else None, "vu": a.vus(k) is not None, "explore": k in a.explores, "but": k == a.cible()})
+    r = {"genre": "assaut" if assaut else "abordage", "titre": "Assaut" if assaut else "Abordage", "journal": journal, "auto": "fin", "minute": a.pas, "duree": DUREE, "lieux": lieux,
+         "equipes": [{"id": k, "groupe": k[0], "lieu": e["lieu"], "vers": e["but"], "gens": [{"nom": n, "sante": a.gens[n]["sante"]} for n in e["gens"]], "robots": len(e["robots"]), "recul": e["recul"]} for k, e in a.equipes.items()],
+         "groupes": [{"id": g, "chef": s["chef"], "ordre": a.dire(ORDRES[s["ordre"]]), "lieu": s["lieu"], "consigne": s["consigne"]} for g, s in a.sections.items()],
+         "ordres": {k: a.dire(v) for k, v in ORDRES.items() if not (assaut and k in ("proteger", "porter"))}, "consignes": list(CONSIGNES), "verrous": [list(c) for c in a.verrous], "ouvertes": [list(c) for c in a.ouvertes],
+         "percees": [list(c) for c, _ in a.percees], "materiel": a.ligne_materiel(), "central": ["pirater", "brouiller"] if assaut else ["verrouiller", "ouvrir", "brouiller"]}
+    if assaut:
+        r["civils"] = a.civils
+        r["plan"] = _masquer(a)
+        if a.question:
+            q = QUESTIONS[a.question]
+            r["question"] = {"texte": q["texte"], "reponses": list(q["reponses"]), "reste": a.posees[a.question] + q["delai"] - a.pas}
+    return r
+
+
+def _masquer(a):
+    """Le plan de la station, sans ce que contiennent les pièces où personne n'est encore entré."""
+    connus = {*a.explores, a.commandement, a.quartiers}
+    return {**a.plan, "tuiles": [t for t in a.plan["tuiles"] if t["couche"] == "structure" or t["compartiment"] is None or t["compartiment"] in connus],
+            "compartiments": [{**k, "nom": a.nom(k["cle"]) if k["cle"] in a.noms else k["nom"], "modules": k["modules"] if k["cle"] in connus else []} for k in a.plan["compartiments"]]}
