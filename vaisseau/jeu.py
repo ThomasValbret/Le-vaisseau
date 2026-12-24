@@ -12,6 +12,7 @@ from pathlib import Path
 from queue import Queue
 from threading import Lock, Thread
 
+from chantier import carte as CA
 from chantier import contenu as C
 from chantier import infirmerie as INF
 from chantier import interface as I
@@ -35,11 +36,6 @@ from .campagne import rencontrer, tour
 from .moteur import OrdreInvalide
 from .sauvegarde import equiper
 from .section import CONSIGNES, ORDRES
-
-try:
-    from chantier import carte as CA
-except ImportError:  # la carte arrive avec une autre branche
-    CA = None
 
 MINUTES_MAX, SECONDES_MAX = 2880, 120
 CONSOLE = 60       # derniers textes gardés
@@ -170,8 +166,6 @@ class Jeu:
 
     def _carte(self, d):
         """Ouvre ou ferme la carte du système ; dans : jours d'avance, pour voir où seront les astres."""
-        if not CA:
-            raise Interdit("La carte du système n'est pas encore à bord.")
         n = d.get("dans", 0)
         if isinstance(n, bool) or not isinstance(n, (int, float)) or not 0 <= n <= 4000:
             raise Interdit("On ne prévoit pas si loin.")

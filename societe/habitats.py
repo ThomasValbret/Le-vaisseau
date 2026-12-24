@@ -5,12 +5,13 @@ trouve sur place une façon de vivre qui convient à l'astre. Le propriétaire e
 """
 
 from functools import lru_cache
-from math import cos, exp, pi, sqrt
+from math import exp
 
 from chantier import histoire as H
 
 from . import ames as A
 from .catalogue import BESOINS, FACTION, LIEUX, a as a_, a_ville, au, de, org
+from .orbites import CENTRES, distance
 from .pieces import EQUIPEMENTS, PIECES, TRAVAIL, USURES, couverture, equipements_voulus, programme, sejour, service
 from .plans import DEFENSES, NATURES, OBJECTIFS, armer, concevoir, cout, force, natures_possibles, soin_du_sejour
 from .systeme import EXTRAITS, generer, lieu
@@ -28,7 +29,6 @@ MINES = {"métaux": "mine de métaux", "eau": "captage de glace", "azote": "capt
 # Ce qui tourne déjà en 2155 : ressource -> [(lieu, combien de propriétaires, qui en est toujours)].
 DEPART = {"métaux": [("Ceinture", 3, ("ceres", "derive"))], "eau": [("Ceinture", 2, ("glaciers",))], "azote": [("Vénus", 2, ("aphrodite",))], "carburant": [("Lune", 2, ("regolithe",)), ("Confins", 1, ("titan",))],
           "pièces": [("Mars", 2, ("usines",)), ("Terre", 2, ()), ("Lune", 1, ("regolithe",))], "vivres": [("Terre", 3, ()), ("Mars", 1, ())], "médicaments": [("Terre", 3, ())], "énergie": [("Terre", 3, ())]}
-CENTRES = {"Terre": "terre", "Lune": "lune", "Vénus": "venus", "Mars": "mars", "Ceinture": "ceres", "Confins": "callisto"}
 VILLES = {
     "Fédéralistes": ("Concorde", "Trait-d'Union", "Port-Commun", "Assise", "Alliance", "Carrefour", "Entente", "Le Pont", "Charte", "Table-Ronde"),
     "Autonomistes": ("Sans-Maître", "Libre-Sol", "Franchise", "Nouvelle-Aube", "Refus", "Chez-Nous", "Le Large", "Insoumise", "Premier-Mai", "Sans-Couronne"),
@@ -43,29 +43,9 @@ COMPLEMENTS = ("la-Neuve", "d'en-Haut", "le-Froid", "du-Sud", "du-Nord", "la-Bas
 
 
 # --- Géographie --------------------------------------------------------------------------
-@lru_cache(maxsize=4096)
-def _phase(id_):
-    return H.tirage("orbite", id_) % 1000 / 1000
-
-
-def _position(s, x, mois):
-    """(rayon, angle) d'un habitat, d'un astre ou d'un port."""
-    if x in LIEUX and x not in ("Ceinture", "Confins"):
-        ua, ans, phase, _ = LIEUX[x]
-    else:
-        c = generer(s["graine"])[CENTRES.get(x) or (s["habitats"][x]["corps"] if x in s["habitats"] else x)]
-        if c.region in ("Terre", "Lune", "Mars") and c.genre != "astéroïde":
-            ua, ans, phase, _ = LIEUX[c.region]
-        else:
-            ua, ans, phase = c.ua, c.ua ** 1.5, _phase(str(c.ua) if c.region == "Confins" and (c.genre in ("géante", "lune") or c.id == "pluton") else c.id)  # les lunes d'une même planète voyagent ensemble
-    return ua, 2 * pi * (phase + mois / 12 / ans)
-
-
 def trajet(s, a, b, mois):
     """Distance en unités astronomiques entre deux ports, astres ou habitats."""
-    (ra, pa), (rb, pb) = _position(s, a, mois), _position(s, b, mois)
-    d = sqrt(max(0, ra * ra + rb * rb - 2 * ra * rb * cos(pa - pb)))
-    return max(d, 0 if a == b else 0.0001 if d > 0 else 0.0026)
+    return distance(s, a, b, mois)
 
 
 def escales(s):

@@ -21,7 +21,7 @@ La page s'ouvre dans votre navigateur, à une adresse visible de votre seul ordi
 
 `--jouer partie.json` reprend la partie, ou la commence si le fichier n'existe pas. Sans nom de fichier, la partie n'est pas gardée. « Sauvegarder » écrit le fichier.
 
-Le temps avance minute par minute. **Espace** met en pause, `1` à `4` règlent l'allure. On donne ses ordres en pause ou en marche. La partie s'arrête seule quand une décision vous attend.
+Le temps avance minute par minute. **Espace** met en pause, `1` à `6` règlent l'allure. On donne ses ordres en pause ou en marche. La partie s'arrête seule quand une décision vous attend.
 
 - **Équipage** : tout le monde, avec sa place, ce qu'il fait et ses résultats académiques. Son vrai caractère ne s'affiche jamais : on le devine à ses actes.
 - **Dossier et ordres** : aller, travailler, réparer, soigner, étudier, dormir, parler. Les ordres s'ajoutent à une file que vous réordonnez.
@@ -36,6 +36,13 @@ en deux à six minutes. Quand les heures défilent, le jeu compte par demi-heure
 eux, marchent toujours à leur pas à l'écran, et l'on ne voit qu'une partie de leurs trajets. Un feu ou un blessé
 que l'on porte ramène le calcul à la minute, et tout évènement qui demande le capitaine arrête le temps. Un
 combat se joue en temps réel, seconde par seconde ; on ne l'accélère qu'en le demandant.
+
+### La carte du système
+
+« Carte du système » montre les astres sur leurs orbites, les ports, les habitats, les vaisseaux connus et votre
+route, à l'heure du bord. « Prévoir » montre où ils seront dans quelques mois. On ne voit que ce que le vaisseau
+sait : une flèche creuse vient d'un transpondeur, qui peut mentir ; une flèche pleine, de vos capteurs ou d'un allié.
+Le cercle autour de vous est la portée de vos capteurs. Les règles sont dans [docs/carte.md](../docs/carte.md).
 
 ### Les gens, l'infirmerie
 

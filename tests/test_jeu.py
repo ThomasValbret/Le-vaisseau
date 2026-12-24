@@ -136,6 +136,23 @@ class Combats(unittest.TestCase):
         self.assertIn("CE QUI RESTE", "\n".join(e["console"]))
         self.assertIn("Combat contre un chasseur", e["journal"][-1])
 
+    def test_la_carte_suit_l_heure_et_ne_change_rien(self):
+        j = Jeu()
+        self.assertNotIn("carte", j.etat())
+        avant = json.dumps(j.c.exporter(), sort_keys=True, default=str)
+        a = j.agir({"type": "carte", "ouvrir": True})["carte"]
+        b = j.agir({"type": "carte", "ouvrir": True, "dans": 100})["carte"]
+        self.assertEqual(avant, json.dumps(j.c.exporter(), sort_keys=True, default=str))
+        mars = [next((x["x"], x["y"]) for x in c["astres"] if x["id"] == "mars") for c in (a, b)]
+        self.assertNotEqual(*mars)
+        for faux in (-1, 5000, "demain", True):
+            self.assertTrue(j.agir({"type": "carte", "ouvrir": True, "dans": faux})["refus"])
+        j.agir({"type": "ligne", "ligne": "partir"})
+        c = j.agir({"type": "carte", "ouvrir": True})["carte"]
+        self.assertTrue(c["bord"]["trace"])
+        self.assertIsNone(c["bord"]["port"])
+        self.assertNotIn("carte", j.agir({"type": "carte", "ouvrir": False}))
+
     def test_un_abordage_se_joue_sur_le_plan(self):
         j = Jeu()
         j._lancer(lambda lire, ecrire: campagne._livrer_abordage(j.c, "prendre", 0, lire, ecrire))

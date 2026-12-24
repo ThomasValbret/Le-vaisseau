@@ -20,6 +20,7 @@ from . import arsenal as W
 from . import communautes as C
 from . import depeches as D
 from . import marches as M
+from . import navires as N
 from . import ondes as O
 from . import politiques as P
 from . import populations as G
@@ -157,6 +158,7 @@ def nouveau(m, monde=None):
     for _ in range(30):  # assez de voyages passés pour que des témoins existent
         _voyager(s, m, [])
     s["population"] = {l: float(x[3]) for l, x in LIEUX.items()}
+    N.nouveau(s, m)
     if monde:
         s["mois_techno"] = monde.mois
         for id_, (mois, lieu) in monde.connues.items():
@@ -568,6 +570,7 @@ def avancer(s, m, monde=None, lieu=None):
             s["ententes"][cle] = v + (v < but) - (v > but)
     _commercer(s, m, r)
     _voyager(s, m, nouveaux)
+    N.avancer(s, m)
     _ecouter_l_histoire(s, m)
     _circuler(s, m, r)
     if monde:

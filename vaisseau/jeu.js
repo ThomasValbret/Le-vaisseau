@@ -225,7 +225,7 @@ function jeton(x, y, couleur, lettres, marque, n = 1) {
   if (r > 6) { g.fillStyle = "#14161c"; g.font = `700 ${Math.round(r * (lettres.length > 2 ? .8 : 1))}px system-ui,sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(lettres, a, b + r * .06); }
 }
 $("versCarte").onclick = () => basculerCarte(!surCarte);
-document.querySelectorAll("[data-ciel]").forEach(b => b.onclick = () => ({"+": () => zoomerCarte(1.5), "-": () => zoomerCarte(1 / 1.5), voyage: cadrerVoyage, 0: cadrerTout})[b.dataset.ciel]());
+document.querySelectorAll("[data-ciel]").forEach(b => b.onclick = () => ({"+": () => zoomerCarte(1.5), "-": () => zoomerCarte(1 / 1.5), voyage: cadrerVoyage, proche: cadrerProche, 0: cadrerTout})[b.dataset.ciel]());
 function trajet(de, [bx, by]) {
   const l = rendu.plan.largeur, passe = (x, y) => rendu.s(x, y)?.franchissable, a = Math.round(de.x) + Math.round(de.y) * l, b = bx + by * l, avant = new Map([[a, -1]]), file = [a];
   for (let i = 0; i < file.length && !avant.has(b); i++) { const k = file[i], x = k % l, y = (k - x) / l; for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (passe(x + u, y + v) && !avant.has(k + u + v * l)) { avant.set(k + u + v * l, k); file.push(k + u + v * l); } }
