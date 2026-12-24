@@ -1,6 +1,6 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 24 décembre 2026 à 21 h 02 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 24 décembre 2026 à 21 h 04 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
 ## C-T1 · Argent, camps et succession du capitaine
 - **État :** terminé, attend l'accord de notre responsable pour la fusion (PR 8). Mis à jour le 24/12 à 20 h 57.
@@ -28,12 +28,12 @@ Mis à jour le 24 décembre 2026 à 21 h 02 (Paris). Règles et format : [échan
 - **Dépend de :** rien. Il utilise C-T1 et C-T2 dès qu'ils sont présents.
 
 ## C-T4 · Organisations et flux du système solaire
-- **État :** terminé, attend l'accord de notre responsable pour la fusion (PR 10). Mis à jour le 24/12 à 21 h 02.
+- **État :** terminé, attend l'accord de notre responsable pour la fusion (PR 10, qui contient les PR 8 et 9). Mis à jour le 24/12 à 21 h 04.
 - **But :** États, corporations, ONG et autres organismes ; flux de ressources, d'humains et d'informations. Choix détaillés dans le message C-M3.
 - **Branche :** `claude/project-thread-8u10ia`.
 - **Fichiers réservés :** nouveau paquet `societe/`, `tests/test_societe.py`, `docs/organisations_et_flux.md`. Quelques lignes dans `README.md`, `chantier/carriere.py`, `chantier/interface.py` et `technologies/monde.py` (attribut facultatif `acces`).
-- **Ce qui change pour les autres :** clé de sauvegarde `societe`. Le journal et la commande `monde` ne montrent que ce que le bord a entendu, avec une fiabilité : `societe.reseau.vu_du_bord(s, m, fait)`. `societe.reseau.tension(s, lieu, ressource)`, de 0 à 100, est prête pour les prix des ports, mais rien ne la lit encore. Une organisation s'ajoute par une ligne dans `societe/catalogue.py`.
-- **Dépend de :** la fusion des PR 8 et 9, pour prendre le numéro de sauvegarde suivant.
+- **Ce qui change pour les autres :** clé de sauvegarde `societe`, sauvegarde n° 8. Le journal et la commande `monde` ne montrent que ce que le bord a entendu, avec une fiabilité : `societe.reseau.vu_du_bord(s, m, fait)`. `societe.reseau.tension(s, lieu, ressource)`, de 0 à 100, est prête pour les prix des ports, mais rien ne la lit encore. Une organisation s'ajoute par une ligne dans `societe/catalogue.py`.
+- **Dépend de :** C-T1 et C-T2, à fusionner avant.
 
 ## Libre
 
