@@ -11,8 +11,8 @@ La partie suit **un seul équipage**. Le monde extérieur reste donc volontairem
 | **Terre** | vivres, médicaments, culture | métaux, énergie propre | États nombreux, méfiants entre eux | immédiat | |
 | **Lune** | chantiers, carburant, ports | eau, azote | carrefour, vit des passages | 1,3 seconde | 1 à 2 jours |
 | **Vénus** | chimie, recherche, habitats dans les nuages | métaux, pièces | petite, savante, dépendante | 2 à 14 minutes | 2 à 5 semaines |
-| **Mars** | industrie, serres, main-d'œuvre | azote, pièces fines | veut décider seule | 3 à 22 minutes | 3 à 7 semaines |
-| **Ceinture** | métaux, glace | vivres, soins, équipages | stations dispersées, peu de lois | 13 à 33 minutes | 6 à 8 semaines |
+| **Mars** | industrie, serres, main-d'œuvre | azote, pièces fines | veut décider seule | 3 à 22 minutes | 2 à 7 semaines |
+| **Ceinture** | métaux, glace | vivres, soins, équipages | stations dispersées, peu de lois | 13 à 33 minutes | 5 à 8 semaines |
 | **Proxima du Centaure** | rien encore | tout | l'horizon | 4,2 ans | hors de portée |
 
 Les délais de message viennent de la vitesse de la lumière. Les trajets supposent une poussée continue d'un centième de la pesanteur terrestre, ce qui demande des moteurs à fusion bien meilleurs que tout ce que l'on sait faire. Ils varient avec la position des planètes : partir au bon moment est une décision.
