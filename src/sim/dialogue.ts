@@ -3,12 +3,13 @@ import { chance, choisir } from './alea';
 import { trouver } from './affaires';
 import { capitaine, confiance, equipage, lien, nom, officier, personne, rapporter } from './outils';
 import { lieu } from './plan';
-import { ecrireValeur, lireJauge, questionIA } from './rapports';
+import { ecrireValeur, lireJauge, mensongeSur, questionIA } from './rapports';
 import { STOCKS, SUJETS } from './sujets';
 import { IA_AUTEUR, type Etat, type Personne, type Trace } from './types';
 
 export type Sujet =
   | { type: 'service' } | { type: 'eau' } | { type: 'remarque' } | { type: 'rumeur' } | { type: 'moral' }
+  | { type: 'avis'; affaire: string } | { type: 'secret'; mode: 'rassurer' | 'menacer' }
   | { type: 'confronter'; affaire: string; trace: string }
   | { type: 'feliciter' } | { type: 'reprimander' }
   | { type: 'ia_jauge' } | { type: 'ia_acces' };
@@ -51,8 +52,8 @@ function saluer(e: Etat, p: Personne): string {
 }
 
 /** Le coupable d'une affaire en cours ment ; les autres disent ce qu'ils croient. */
-const coupableDe = (e: Etat, p: Personne) =>
-  e.affaires.find((a) => !a.conclusion?.juste && a.hypotheses.some((h) => h.id === a.vraie && h.qui === p.id));
+const coupableDe = (e: Etat, p: Personne, id?: string) =>
+  e.affaires.find((a) => (!id || a.id === id) && !a.conclusion?.juste && a.hypotheses.some((h) => h.id === a.vraie && h.qui === p.id));
 
 function signe(e: Etat, p: Personne, ment: boolean) {
   if (!e.conversation?.enPersonne) return;
@@ -63,6 +64,7 @@ const QUESTIONS: Record<Sujet['type'], string> = {
   service: "Où en est votre service ?", eau: "Que se passe-t-il avec l'eau ?",
   remarque: 'Avez-vous remarqué quelque chose, cette nuit ?', rumeur: 'Que dit-on à bord ?',
   moral: 'Et vous, comment tenez-vous ?', confronter: 'Expliquez-moi ceci.',
+  avis: 'Qui a fait cela, à votre avis ?', secret: 'Je sais ce que vous cachez.',
   feliciter: 'Bon travail. Je le noterai.', reprimander: "J'attends mieux de vous.",
   ia_jauge: "Quel est le niveau d'eau ?", ia_acces: 'Montre-moi les registres de la nuit.',
 };
@@ -80,7 +82,9 @@ export function repondre(e: Etat, s: Sujet) {
   const affaireCoupable = coupableDe(e, p);
   switch (s.type) {
     case 'service': return service(e, p, !!affaireCoupable);
-    case 'eau': return eau(e, p, !!affaireCoupable);
+    case 'eau': return eau(e, p, !!coupableDe(e, p, 'eau'));
+    case 'avis': return avis(e, p, s.affaire);
+    case 'secret': return secret(e, p, s.mode);
     case 'remarque': return remarque(e, p, !!affaireCoupable);
     case 'rumeur': return rumeur(e, p);
     case 'moral': return moral(e, p);
@@ -110,7 +114,7 @@ function service(e: Etat, p: Personne, ment: boolean) {
   }
   for (const s of stocks) {
     const v = Math.round(lireJauge(e, s));
-    rapporter(e, { sujet: s, valeur: v, auteur: p.id, fondement: 'capteur', texte: `${SUJETS[s].nom} : ${ecrireValeur(s, v)}.`, mensonge: ment && s === 'eau' ? coupableDe(e, p)!.fait : undefined });
+    rapporter(e, { sujet: s, valeur: v, auteur: p.id, fondement: 'capteur', texte: `${SUJETS[s].nom} : ${ecrireValeur(s, v)}.`, mensonge: mensongeSur(e, s, p.id) });
   }
   dire(e, p.id, `« ${stocks.map((s) => `${SUJETS[s].nom} : ${ecrireValeur(s, lireJauge(e, s))}`).join('. ')}. »`);
   signe(e, p, ment);
@@ -137,6 +141,36 @@ function eau(e: Etat, p: Personne, ment: boolean) {
       : `« J'ai tendance à croire ${nom(personne(e, med!))}. Mais je n'ai rien vu moi-même. »`);
   } else dire(e, p.id, choisir(e, ['« La douche du pont 6 crachote, c\'est tout ce que je sais. »', "« On n'est pas censés en parler, mais tout le monde en parle. »"]));
   signe(e, p, ment);
+}
+
+/** Un avis sur une affaire : le coupable détourne, les autres suivent leurs affinités. */
+function avis(e: Etat, p: Personne, id: string) {
+  const a = e.affaires.find((x) => x.id === id);
+  if (!a) return;
+  const suspects = a.hypotheses.filter((h) => h.qui !== undefined && h.qui !== p.id && personne(e, h.qui).vivant).map((h) => personne(e, h.qui!));
+  const ment = !!coupableDe(e, p, id);
+  const moins = suspects.sort((x, y) => lien(p, x.id) - lien(p, y.id))[0];
+  if (!moins) dire(e, p.id, '« Pas moi, en tout cas. »');
+  else if (ment) dire(e, p.id, `« Je n'accuse personne. Mais ${nom(moins)} pose beaucoup de questions, ces temps-ci. »`);
+  else if (lien(p, moins.id) < -0.15) dire(e, p.id, `« Si je devais parier : ${nom(moins)}. Nous ne nous aimons pas, alors méfiez-vous de mon avis. »`);
+  else dire(e, p.id, "« Je ne sais pas, et je n'aime pas les listes de noms. Cherchez des preuves. »");
+  signe(e, p, ment);
+}
+
+/** Dire à quelqu'un qu'on connaît son secret : un lien, ou une laisse. */
+function secret(e: Etat, p: Personne, mode: 'rassurer' | 'menacer') {
+  if (!e.secretsConnus[p.id] || p.secretAborde) return dire(e, p.id, '« Nous en avons déjà parlé. »');
+  p.secretAborde = true;
+  if (mode === 'rassurer') {
+    confiance(p, 0.3);
+    dire(e, 0, 'Cela reste entre nous.');
+    dire(e, p.id, "Un long souffle. « Merci. Je ne sais pas ce que j'aurais fait à votre place. »");
+    if (coupableDe(e, p) && p.confiance > 0.35) { p.tenu = true; dire(e, p.id, "« Alors j'arrête. Tout. Dès ce soir. »"); }
+  } else {
+    confiance(p, -0.35); p.tenu = true;
+    dire(e, 0, 'Vous allez faire ce que je dis. Sinon, tout le bord saura.');
+    dire(e, p.id, '« Je vois. » La porte se referme très doucement.');
+  }
 }
 
 /** Un témoin parle s'il fait confiance, en personne, et sans oreille gênante. */
@@ -209,7 +243,7 @@ function confronter(e: Etat, p: Personne, aid: string, tid: string) {
   const preuves = a.traces.filter((x) => x.trouvee !== undefined && x.designe.includes(a.vraie)).length;
   const force = preuves * 0.35 + Math.max(0, p.confiance) * 0.4 + (e.conversation!.enPersonne ? 0.15 : 0) - (p.traits.includes('orgueilleux') ? 0.15 : 0);
   if (tr.designe.includes(a.vraie) && force >= 0.65) {
-    dire(e, p.id, `Long silence. « D'accord. C'est moi. ${AVEUX[a.vraie === 'ing' ? 'ing' : a.vraie === 'med' ? 'med' : 'purge']} »`);
+    dire(e, p.id, `Long silence. « D'accord. C'est moi. ${a.id === 'eau' ? AVEUX[a.vraie === 'ing' ? 'ing' : a.vraie === 'med' ? 'med' : 'purge'] : a.id === 'taupe' ? AVEUX.taupe : a.id === 'ogives' ? AVEUX.ogives : AVEUX.stimulants} »`);
     const t: Trace = { id: `aveu_${p.id}`, genre: 'temoin', temoin: p.id, designe: [a.vraie], texte: `Aveu de ${nom(p)}, devant vous.` };
     if (!a.traces.some((x) => x.id === t.id)) { a.traces.push(t); trouver(e, a, t, p.id); }
     rapporter(e, { sujet: `affaire.${a.id}`, valeur: null, auteur: p.id, fondement: 'vu', texte: `${nom(p)} avoue.`, important: true });
@@ -219,6 +253,9 @@ function confronter(e: Etat, p: Personne, aid: string, tid: string) {
   signe(e, p, true);
 }
 const AVEUX = {
+  taupe: "Ils savent des choses sur moi. J'ai donné la route, rien d'autre. Je me répétais que c'était rien d'autre.",
+  ogives: "L'argent était déjà dépensé quand j'ai compris qu'on se battrait peut-être.",
+  stimulants: "J'ai commencé pour tenir une garde. Puis la suivante.",
   ing: 'Ma sœur vit là où nous allons. Ils rationnent à deux litres. Je ne pouvais pas arriver les mains vides.',
   med: "Le lot était périmé et je ne l'ai pas vu. Le temps que je comprenne, c'était trop tard pour le dire simplement.",
   purge: "Je dois de l'argent à des gens patients, jusqu'ici. Une escale, c'est tout ce qu'ils demandaient.",

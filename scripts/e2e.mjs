@@ -20,7 +20,7 @@ const passer = async (sel, ms = 20000) => {
   const fin = Date.now() + ms;
   while (Date.now() < fin) { if (await page.locator(sel).count()) return;
     const d = page.locator('[data-test=demande] button').first(); if (await d.count()) await d.click().catch(() => {});
-    await page.keyboard.press('3'); await page.waitForTimeout(120); }
+    await page.keyboard.press(sel.includes('bilan') ? '4' : '3'); await page.waitForTimeout(120); }
   throw new Error(`Rien ne vient : ${sel}`);
 };
 const lieu = async (pont, cote) => {
@@ -30,7 +30,7 @@ const lieu = async (pont, cote) => {
 
 try {
   await etape("l'ouverture montre deux versions contraires", async () => {
-    await page.goto(`file://${fichier}?graine=12`);
+    await page.goto(`file://${fichier}?graine=12&allure=6`);
     if (await page.locator('.versus > div').count() !== 2) throw new Error('deux versions attendues');
     await page.click('[data-test=commencer]');
   });

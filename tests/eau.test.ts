@@ -10,7 +10,7 @@ import type { Etat } from '../src/sim/types';
 /** Refait l'ouverture avec une variante imposée. */
 function avecVariante(g: number, v: (typeof VARIANTES_EAU)[number]): Etat {
   const e = creerEtat(g);
-  e.affaires = []; e.rapports = []; e.chronique.length = 1;
+  e.affaires = []; e.desseins = []; e.rapports = []; e.chronique.length = 1;
   e.fluxEau = { taux: 0, cause: null }; e.vaisseau.jaugeEau = { type: 'juste' }; e.malades = { nombre: 0, taux: 0, cause: null };
   creerAffaireEau(e, v);
   return e;

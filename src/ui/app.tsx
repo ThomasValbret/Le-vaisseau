@@ -7,8 +7,10 @@ import { Affaires, Conversation, Demandes, Equipage, Rapports, Travaux } from '.
 import { Stocks } from './stocks';
 import type { Calque, Cible } from './coupe';
 
-const VITESSES = [{ nom: '×1', pas: 6 }, { nom: '×4', pas: 24 }, { nom: '×12', pas: 72 }];
+const VITESSES = [{ nom: '×1', pas: 6 }, { nom: '×4', pas: 24 }, { nom: '×12', pas: 72 }, { nom: '×40', pas: 240 }];
 const CALQUES: [Calque, string][] = [['energie', 'Énergie'], ['air', 'Air'], ['eau', 'Eau'], ['donnees', 'Données']];
+/** Multiplicateur réservé aux essais automatiques : ?allure=8 */
+const ALLURE = Math.max(1, Number(new URLSearchParams(location.search).get('allure')) || 1);
 const CLE = 'le-vaisseau';
 type Onglet = 'rapports' | 'affaires' | 'travaux' | 'equipage';
 
@@ -57,7 +59,7 @@ export function App() {
     const depart = partie.current.vue();
     let important = depart.fil.find((r) => r.important)?.id ?? -1, demande = Math.max(-1, ...depart.demandes.map((d) => d.id));
     const tour = (n: number) => {
-      dette = Math.min(dette + ((n - dernier) / 1000) * VITESSES[vitesse].pas, 40);
+      dette = Math.min(dette + ((n - dernier) / 1000) * VITESSES[vitesse].pas * ALLURE, 40 * ALLURE);
       dernier = n;
       const pas = Math.floor(dette);
       if (pas > 0) { partie.current.avancer(pas); dette -= pas; }
@@ -80,7 +82,7 @@ export function App() {
     const touche = (ev: KeyboardEvent) => {
       if (accueil || (ev.target as HTMLElement).closest('select, input')) return;
       if (ev.code === 'Space') { ev.preventDefault(); regler(vitesse < 0 ? derniere.current : -1); }
-      else if (['1', '2', '3'].includes(ev.key)) regler(Number(ev.key) - 1);
+      else if (['1', '2', '3', '4'].includes(ev.key)) regler(Number(ev.key) - 1);
       else if (ev.key === 'Escape') { if (vue.conversation) commander({ type: 'raccrocher' }); else setChoix(null); }
     };
     addEventListener('keydown', touche);

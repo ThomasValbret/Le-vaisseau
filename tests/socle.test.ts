@@ -56,7 +56,7 @@ describe('frontière du savoir', () => {
       p.avancer(300);
       const cles = new Set<string>();
       JSON.stringify(p.vue(), (k, v) => { cles.add(k); return v; });
-      for (const interdit of ['mensonge', 'mensonges', 'vraie', 'juste', 'confiance', 'secret', 'chronique', 'fluxEau', 'jaugeEau', 'relations']) {
+      for (const interdit of ['mensonge', 'mensonges', 'vraie', 'juste', 'confiance', 'secret', 'desseins', 'cachee', 'mutinerie', 'routeConnue', 'chronique', 'fluxEau', 'jaugeEau', 'relations']) {
         expect(cles.has(interdit), `${interdit} (graine ${g})`).toBe(false);
       }
     }

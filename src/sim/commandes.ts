@@ -20,6 +20,8 @@ export type Commande =
   | { type: 'dire'; sujet: Sujet }
   | { type: 'raccrocher' }
   | { type: 'envoyer'; qui: number; lieu: LieuId }
+  | { type: 'enqueter'; par: number; cible: number }
+  | { type: 'liberer'; qui: number }
   | { type: 'convoquer'; qui: number }
   | { type: 'rationner'; oui: boolean }
   | { type: 'conclure'; affaire: string; hypothese: string }
@@ -93,6 +95,23 @@ export function executer(e: Etat, c: Commande): Resultat {
         }
       }
       return oui(`${nom(p)} se met en route.`);
+    }
+    case 'enqueter': {
+      const par = personne(e, c.par), cible = personne(e, c.cible);
+      if (!par || !cible || par.id === 0 || cible.id === 0 || !par.vivant || !['ren', 'sec'].includes(par.dept ?? '')) return non('Seuls le renseignement et la sécurité savent enquêter.');
+      if (['alité', 'détenu'].includes(par.activite) || par.ordre !== undefined || par.travail !== undefined) return non(`${nom(par)} n'est pas disponible.`);
+      const l = par.dept === 'ren' ? 'renseignement' : 'securite';
+      if (!partir(e, par, l, 'ordre')) return non('Aucun passage ouvert.');
+      e.ordres.push({ id: e.ordres.length, type: 'enqueter', cible: l, personne: cible.id, executant: par.id, donneLe: e.t, reste: 2.5 * 3600, fini: false });
+      par.ordre = e.ordres.length - 1;
+      return oui(`${nom(par)} se renseigne sur ${nom(cible)}. Deux à trois heures.`);
+    }
+    case 'liberer': {
+      const p = personne(e, c.qui);
+      if (p?.activite !== 'détenu') return non("Cette personne n'est pas détenue.");
+      p.activite = 'flâne'; p.prochainChoix = e.t; confiance(p, 0.2);
+      noter(e, `${nom(p)} sort de cellule sur ordre du capitaine.`, { acteurs: [p.id] });
+      return oui(`${nom(p)} est libre.`);
     }
     case 'convoquer': {
       const p = personne(e, c.qui);

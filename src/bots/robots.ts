@@ -15,7 +15,7 @@ const visiter = (p: Partie, lieu: string) => {
 };
 
 /** Lit les indices comme un joueur : par les mots, sans accès à la vérité. */
-function deduire(v: VueCapitaine, id: string): { hypothese: string; points: number } {
+function deduire(v: VueCapitaine, id: string): { hypothese: string; points: number; marge: number } {
   const a = v.affaires.find((x) => x.id === id)!;
   const texte = a.indices.map((i) => i.texte).join(' ');
   const notes = a.hypotheses.map((h) => {
@@ -26,24 +26,38 @@ function deduire(v: VueCapitaine, id: string): { hypothese: string; points: numb
     if (h.id === 'ing' && /citerne|scellé du compteur/.test(texte)) points += 1;
     return { hypothese: h.id, points };
   });
-  return notes.sort((x, y) => y.points - x.points)[0];
+  notes.sort((x, y) => y.points - x.points);
+  return { ...notes[0], marge: notes[0].points - (notes[1]?.points ?? 0) };
 }
 
-/** Vérifie tout avant de signer. */
+/** Signe quand deux indices concordent et devancent nettement les autres pistes. */
+function trancher(p: Partie) {
+  for (const a of p.vue().affaires) {
+    if (a.conclusion) continue;
+    const d = deduire(p.vue(), a.id);
+    if (d.points < 2 || d.marge < 1) continue;
+    p.commander({ type: 'conclure', affaire: a.id, hypothese: d.hypothese });
+    const s = p.vue().affaires.find((x) => x.id === a.id)!.sortAttendu;
+    if (s) p.commander({ type: 'sort', affaire: a.id, choix: s.retournable ? 'retourner' : 'relever' });
+  }
+}
+
+/** Fait sa ronde, interroge, et ne signe que ce qu'il a recoupé. */
 export const prudent: Robot = (p) => {
-  p.commander({ type: 'parler', avec: -1 });
-  p.commander({ type: 'dire', sujet: { type: 'ia_acces' } });
-  p.commander({ type: 'raccrocher' });
-  for (const l of ['infirmerie', 'regulation', 'reservoir', 'hangar', 'serre']) {
-    visiter(p, l);
-    if (p.vue().bilan) return;
-    const d = deduire(p.vue(), 'eau');
-    if (d.points >= 2) {
-      p.commander({ type: 'conclure', affaire: 'eau', hypothese: d.hypothese });
-      if (p.vue().affaires[0].sortAttendu) p.commander({ type: 'sort', affaire: 'eau', choix: 'relever' });
-      attendre(p, (v) => !v.affaires[0].conclusion || !!v.bilan, 9000);
+  const registres = () => { p.commander({ type: 'parler', avec: -1 }); p.commander({ type: 'dire', sujet: { type: 'ia_acces' } }); p.commander({ type: 'raccrocher' }); };
+  registres();
+  for (let tour = 0; tour < 4; tour++) {
+    for (const l of ['infirmerie', 'regulation', 'reservoir', 'hangar', 'serre', 'detection', 'missiles', 'securite', 'q_officiers']) {
       if (p.vue().bilan) return;
+      visiter(p, l); trancher(p);
     }
+    registres();
+    for (const q of p.vue().personnes) {
+      if (p.vue().bilan) return;
+      p.commander({ type: 'parler', avec: q.id }); p.commander({ type: 'dire', sujet: { type: 'remarque' } }); p.commander({ type: 'raccrocher' });
+    }
+    trancher(p);
+    attendre(p, (v) => !!v.bilan, 1500);
   }
 };
 
@@ -61,7 +75,7 @@ export const hasardeux = (graine: number): Robot => (p) => {
     const v = p.vue();
     if (v.bilan) return;
     const lieu = v.lieux[de(v.lieux.length)].id, qui = v.personnes[de(v.personnes.length)].id;
-    switch (de(16)) {
+    switch (de(18)) {
       case 0: p.commander({ type: 'aller', lieu }); break;
       case 1: p.commander({ type: 'inspecter' }); break;
       case 2: p.commander({ type: 'parler', avec: de(8) ? qui : -1 }); break;
@@ -76,9 +90,11 @@ export const hasardeux = (graine: number): Robot => (p) => {
       case 13: p.commander({ type: 'fabriquer' }); break;
       case 14: { const c = v.energie.charges[de(5)]; p.commander({ type: 'delester', charge: c.id, oui: !c.coupee }); break; }
       case 15: for (const d of v.demandes) p.commander({ type: 'repondre', demande: d.id, choix: d.choix[de(d.choix.length)].id }); break;
+      case 16: p.commander({ type: 'enqueter', par: v.personnes[de(v.personnes.length)].id, cible: qui }); break;
+      case 17: { const d = v.personnes.find((x) => x.detenu); if (d) p.commander({ type: 'liberer', qui: d.id }); break; }
       case 8: {
         const a = v.affaires[de(v.affaires.length)];
-        if (a.sortAttendu) p.commander({ type: 'sort', affaire: a.id, choix: (['couvrir', 'blamer', 'relever', 'cellule'] as const)[de(4)] });
+        if (a.sortAttendu) p.commander({ type: 'sort', affaire: a.id, choix: (['couvrir', 'blamer', 'relever', 'cellule', 'retourner'] as const)[de(5)] });
         else if (!a.conclusion && !de(4)) p.commander({ type: 'conclure', affaire: a.id, hypothese: a.hypotheses[de(a.hypotheses.length)].id });
       }
     }

@@ -1,3 +1,5 @@
+import { execFile } from 'node:child_process';
+import { cpus } from 'node:os';
 import { Partie } from '../partie';
 import { ROBOTS, type Bilan } from './robots';
 
@@ -29,16 +31,29 @@ export function synthese(bilans: Bilan[]) {
   return r;
 }
 
-export function campagne(n: number) {
-  const bilans: Bilan[] = [];
-  for (const robot of Object.keys(ROBOTS)) for (let g = 1; g <= n; g++) bilans.push(lancer(robot, g));
-  return synthese(bilans);
+/** Une campagne se partage entre plusieurs processus : chacun joue les graines de son rang. */
+export async function campagne(n: number, processus = Math.max(1, cpus().length)) {
+  const lots = await Promise.all(Array.from({ length: processus }, (_, k) => new Promise<Bilan[]>((ok, non) => {
+    execFile('npx', ['tsx', 'src/bots/lancer.ts', '--lot', String(k), String(processus), String(n)], { maxBuffer: 1 << 26 }, (err, out) => {
+      if (err) return non(err);
+      try { ok(JSON.parse(out) as Bilan[]); } catch (e) { non(e as Error); }
+    });
+  })));
+  const bilans = lots.flat(), attendu = n * Object.keys(ROBOTS).length;
+  if (bilans.length !== attendu) throw new Error(`Campagne incomplète : ${bilans.length} parties sur ${attendu}`);
+  return synthese(bilans.sort((a, b) => a.graine - b.graine));
 }
 
 if (process.argv[1]?.endsWith('lancer.ts')) {
-  const i = process.argv.indexOf('--parties');
-  const n = i > 0 ? Number(process.argv[i + 1]) : 40;
-  const t = Date.now();
-  console.log(JSON.stringify(campagne(n), null, 1));
-  console.log(`${n} parties par robot en ${((Date.now() - t) / 1000).toFixed(1)} s`);
+  const l = process.argv.indexOf('--lot');
+  if (l > 0) {
+    const [k, sur, n] = process.argv.slice(l + 1).map(Number), bilans: Bilan[] = [];
+    let i = 0;
+    for (const robot of Object.keys(ROBOTS)) for (let g = 1; g <= n; g++) if (i++ % sur === k) bilans.push(lancer(robot, g));
+    process.stdout.write(JSON.stringify(bilans));
+  } else {
+    const i = process.argv.indexOf('--parties'), n = i > 0 ? Number(process.argv[i + 1]) : 40, t = Date.now();
+    console.log(JSON.stringify(await campagne(n), null, 1));
+    console.log(`${n} parties par robot en ${((Date.now() - t) / 1000).toFixed(1)} s`);
+  }
 }

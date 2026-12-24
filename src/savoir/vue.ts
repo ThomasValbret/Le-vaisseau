@@ -28,14 +28,14 @@ export interface VueStock {
 export interface VuePersonne {
   id: number; nom: string; role: string; dept: Dept | null; officier: boolean; g: 'f' | 'm';
   lieu: string; nomLieu: string; x: number; pont: number; montee: number; versPont: number;
-  ici: boolean; etat: string; peutAgir: boolean; traits: string[];
+  ici: boolean; etat: string; peutAgir: boolean; traits: string[]; secretConnu: string; detenu: boolean;
 }
 export interface VueAffaire {
   id: string; titre: string; question: string; ouverte: string;
   hypotheses: { id: string; texte: string; qui?: number }[];
   indices: { id: string; texte: string; source: string; heure: string }[];
   conclusion?: { texte: string; heure: string; hypothese: string };
-  sortAttendu?: { id: number; nom: string };
+  sortAttendu?: { id: number; nom: string; retournable: boolean };
 }
 export interface VueConversation {
   avec: number; nom: string; role: string; enPersonne: boolean; close: boolean;
@@ -90,7 +90,7 @@ const FONDEMENT = { vu: 'vu sur place', capteur: 'lu sur un capteur', 'ouï-dire
 export function croyance(e: Etat, id: StockId): VueStock {
   const s = SUJETS[id];
   const derniers = new Map<number, Rapport>();
-  for (const r of e.rapports) if (r.sujet === id && r.valeur !== null) derniers.set(r.auteur, r);
+  for (const r of e.rapports) if (r.sujet === id && r.valeur !== null && !(derniers.get(r.auteur)?.tObs! > r.tObs)) derniers.set(r.auteur, r);
   const tous = [...derniers.values()].sort((a, b) => b.tObs - a.tObs);
   if (!tous.length) return { id, nom: s.nom, valeur: '?', nombre: null, certitude: 'inconnu', source: '', age: '', autres: [] };
   const mien = tous.find((r) => r.auteur === 0 && e.t - r.tObs < s.peremption);
@@ -119,7 +119,7 @@ function vuePersonne(e: Etat, p: Personne): VuePersonne {
     lieu: p.lieu, nomLieu: l.nom, x: p.x, pont: l.pont, montee: p.montee,
     versPont: p.montee > 0 && p.chemin.length ? lieu(p.chemin[0]).pont : l.pont,
     ici, etat, peutAgir: p.activite !== 'alité' && p.activite !== 'détenu' && p.ordre === undefined && p.travail === undefined,
-    traits: p.officier || ici ? p.traits : [],
+    traits: p.officier || ici ? p.traits : [], secretConnu: e.secretsConnus[p.id] ?? '', detenu: p.activite === 'détenu',
   };
 }
 
@@ -133,14 +133,16 @@ function vueConversation(e: Etat): VueConversation | null {
     } else {
       const p = personne(e, c.avec);
       if (p.officier && !p.releve) sujets.push({ texte: 'Où en est votre service ?', sujet: { type: 'service' } });
-      if (e.affaires.some((a) => a.id === 'eau')) sujets.push({ texte: "Que se passe-t-il avec l'eau ?", sujet: { type: 'eau' } });
+      if (e.affaires.some((a) => a.id === 'eau' && !a.conclusion?.juste)) sujets.push({ texte: "Que se passe-t-il avec l'eau ?", sujet: { type: 'eau' } });
       sujets.push(
         { texte: 'Avez-vous remarqué quelque chose ?', sujet: { type: 'remarque' } },
         { texte: 'Que dit-on à bord ?', sujet: { type: 'rumeur' } },
         { texte: 'Comment tenez-vous ?', sujet: { type: 'moral' } },
       );
+      if (e.secretsConnus[p.id] && !p.secretAborde) sujets.push({ texte: 'Je connais votre secret. Il restera entre nous', sujet: { type: 'secret', mode: 'rassurer' } }, { texte: 'Je connais votre secret. Vous allez obéir', sujet: { type: 'secret', mode: 'menacer' } });
+      for (const a of e.affaires) if (p.officier && a.id !== 'eau' && !a.cachee && !a.conclusion) sujets.push({ texte: `${a.titre} : qui, à votre avis ?`, sujet: { type: 'avis', affaire: a.id } });
       for (const a of e.affaires) {
-        if (a.conclusion) continue;
+        if (a.conclusion || a.cachee) continue;
         for (const tr of a.traces) if (tr.trouvee !== undefined && !tr.id.startsWith('aveu')) {
           sujets.push({ texte: `Montrer : ${abreger(tr.texte)}`, sujet: { type: 'confronter', affaire: a.id, trace: tr.id } });
         }
@@ -237,7 +239,7 @@ export function construireVue(e: Etat): VueCapitaine {
       service: r.auteur > 0 ? role(personne(e, r.auteur)) : '', texte: r.texte, fondement: FONDEMENT[r.fondement],
       important: !!r.important, observe: r.t - r.tObs > 1800 ? `observé ${ilYA(e, r.tObs)}` : null,
     })),
-    affaires: e.affaires.map((x) => {
+    affaires: e.affaires.filter((x) => !x.cachee).map((x) => {
       const hyp = (id: string) => { const h = x.hypotheses.find((y) => y.id === id)!; return h.qui === undefined ? h.quoi : `${nom(personne(e, h.qui))} ${h.quoi}`; };
       const conclue = x.conclusion;
       const coupable = conclue?.juste && x.aveu === undefined ? x.hypotheses.find((h) => h.id === conclue.hypothese)?.qui : undefined;
@@ -247,7 +249,7 @@ export function construireVue(e: Etat): VueCapitaine {
         indices: x.traces.filter((tr) => tr.trouvee !== undefined).sort((p, q) => p.trouvee! - q.trouvee!)
           .map((tr) => ({ id: tr.id, texte: tr.texte, source: auteur(e, tr.via ?? 0), heure: heure(tr.trouvee!) })),
         conclusion: conclue && { texte: hyp(conclue.hypothese), heure: heure(conclue.t), hypothese: conclue.hypothese },
-        sortAttendu: coupable !== undefined ? { id: coupable, nom: nom(personne(e, coupable)) } : undefined,
+        sortAttendu: coupable !== undefined ? { id: coupable, nom: nom(personne(e, coupable)), retournable: x.id === 'taupe' } : undefined,
       };
     }),
     conversation: vueConversation(e),

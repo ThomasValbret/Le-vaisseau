@@ -33,6 +33,7 @@ export function Conversation({ vue, c, commander }: { vue: VueCapitaine; c: VueC
 }
 
 const SORTS = [
+  { id: 'retourner', nom: 'Retourner contre ses maîtres', effet: 'Fera passer une fausse route, si on y croit' },
   { id: 'couvrir', nom: 'Garder le secret', effet: 'Vous serez deux à savoir' },
   { id: 'blamer', nom: 'Blâme au journal', effet: 'Garde son poste' },
   { id: 'relever', nom: 'Relever de ses fonctions', effet: 'Son second prend le service' },
@@ -47,12 +48,12 @@ export function Affaires({ vue, commander }: { vue: VueCapitaine; commander: Com
       <div><h2>{a.titre}</h2><p class="sourd">{a.question}</p></div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
         <h3>Indices</h3>
-        {a.indices.length === 0 && <p class="sourd">Aucun pour l'instant. Inspectez des lieux, parlez en personne, demandez ses registres à l'IA.</p>}
+        {a.indices.length === 0 && <p class="sourd">Aucun pour l'instant. Inspectez des lieux, parlez en personne, demandez ses registres à l'IA, faites enquêter.</p>}
         {a.indices.map((i) => <div key={i.id} class="indice">{i.texte}<small>{i.source}, {i.heure}</small></div>)}
       </div>
       {a.sortAttendu ? <div class="affaire">
         <h3>Que faire {/^[aeiouyéèêh]/i.test(a.sortAttendu.nom) ? "d'" : 'de '}{a.sortAttendu.nom} ?</h3>
-        {SORTS.map((s) => <button key={s.id} data-test={`sort-${s.id}`} onClick={() => commander({ type: 'sort', affaire: a.id, choix: s.id })}>{s.nom}<br /><span class="sourd">{s.effet}</span></button>)}
+        {SORTS.filter((s) => s.id !== 'retourner' || a.sortAttendu!.retournable).map((s) => <button key={s.id} data-test={`sort-${s.id}`} onClick={() => commander({ type: 'sort', affaire: a.id, choix: s.id })}>{s.nom}<br /><span class="sourd">{s.effet}</span></button>)}
       </div> : a.conclusion ? <p>Signé à {a.conclusion.heure} : {a.conclusion.texte}.</p> : <div>
         <h3>Votre conclusion</h3>
         <p class="sourd">Signée au journal, elle engage votre nom et déclenche des actes. Une erreur se paiera.</p>

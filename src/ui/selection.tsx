@@ -60,17 +60,27 @@ function Etat({ l }: { l: VueLieu }) {
 }
 
 function Personne({ vue, id, commander }: { vue: VueCapitaine; id: number; commander: Props['commander'] }) {
+  const [par, setPar] = useState('');
   const p = vue.personnes.find((x) => x.id === id);
   if (!p) return <section class="selection"><span class="sourd">Cette personne n'est plus.</span></section>;
   return (
     <section class="selection">
       <div><h3>{p.nom}</h3><span class="sourd">{p.role}. {p.ici ? 'Avec vous.' : `Badge : ${p.nomLieu}.`} {p.etat}</span></div>
+      {p.secretConnu && <span class="alerte">Vous savez : {p.nom} {p.secretConnu}.</span>}
       {p.traits.length > 0 && <span class="sourd">On dit : {p.traits.join(', ')}.</span>}
       <div class="actions">
         <button data-test="parler" onClick={() => commander({ type: 'parler', avec: id })}>{p.ici ? 'Parler' : 'Appeler (interphone)'}</button>
         {!p.ici && <button onClick={() => commander({ type: 'aller', lieu: p.lieu })}>Aller à sa rencontre</button>}
         {!p.ici && p.peutAgir && <button onClick={() => commander({ type: 'convoquer', qui: id })}>Convoquer</button>}
+        {p.detenu && <button onClick={() => commander({ type: 'liberer', qui: id })}>Libérer</button>}
       </div>
+      {p.officier && !p.secretConnu && <div class="rangee">
+        <select value={par} onChange={(e) => setPar(e.currentTarget.value)} aria-label="Enquêteur">
+          <option value="">Faire enquêter par...</option>
+          {vue.personnes.filter((x) => x.peutAgir && x.id !== id && (x.dept === 'ren' || x.dept === 'sec')).map((x) => <option key={x.id} value={x.id}>{x.nom} ({x.role})</option>)}
+        </select>
+        <button disabled={!par} onClick={() => { if (commander({ type: 'enqueter', par: Number(par), cible: id })) setPar(''); }}>Enquêter (2 à 3 h)</button>
+      </div>}
     </section>
   );
 }

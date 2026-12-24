@@ -35,6 +35,8 @@ export interface Personne {
   ordre?: number;
   /** Travail en cours, et secondes restantes pour enfiler la combinaison. */
   malade?: boolean;
+  /** Tenu par un secret que le capitaine connaît : n'agit plus, n'oublie pas. */
+  tenu?: boolean; secretAborde?: boolean;
   travail?: number; preparation?: number; combinaison?: boolean;
   dernierMot?: number; dernierEgard?: number;
   /** Coup de fouet passager après une réprimande. */
@@ -91,6 +93,9 @@ export interface Vaisseau {
   delestage: Charge[];
   /** Gaz carbonique de tout le bord : 0 sain, 1 mortel. */
   airVicie: number;
+  missilesDouteux: number;
+  /** Médicaments manquants que le registre cache. */
+  ecartMedicaments: number;
   stocks: Stocks;
   /** Ce qu'affichent les capteurs. Peut différer du réel : valeur figée ou trafiquée. */
   jaugeEau: { type: 'juste' } | { type: 'figée'; valeur: number };
@@ -129,6 +134,8 @@ export interface Trace {
 
 export interface Affaire {
   id: string; titre: string; question: string; ouverteLe: number;
+  /** Le capitaine ignore encore qu'il y a une affaire. */
+  cachee?: boolean;
   hypotheses: Hypothese[]; vraie: string;
   traces: Trace[];
   fait: number;
@@ -137,10 +144,10 @@ export interface Affaire {
   aveu?: number;
 }
 
-export type OrdreType = 'verifier';
+export type OrdreType = 'verifier' | 'enqueter';
 export interface Ordre {
   id: number; type: OrdreType; cible: LieuId;
-  executant: PersonneId; donneLe: number; reste: number; fini: boolean;
+  executant: PersonneId; personne?: PersonneId; donneLe: number; reste: number; fini: boolean;
 }
 
 export type ActiviteCapitaine =
@@ -151,13 +158,18 @@ export type ActiviteCapitaine =
 export interface LigneDialogue { qui: number; texte: string; ton?: 'signe' }
 export interface Conversation { avec: number; enPersonne: boolean; lignes: LigneDialogue[]; close?: boolean }
 
+/** Ce qu'un officier fait dans votre dos, étape par étape. */
+export interface Dessein { type: 'taupe'; qui: PersonneId; affaire: string; etape: number; prochain: number }
+export interface Promesse { envers: PersonneId; faveur: number; t: number; echeance: number; fait: number; rappelee?: boolean }
+export interface Mutinerie { etape: 0 | 1 | 2; meneur?: PersonneId; t: number; fait?: number }
+
 export interface Fin { type: string; titre: string; t: number; cause: number }
 
 export interface Etat {
   version: number; graine: number; alea: number;
   t: number; pas: number;
-  /** 'quart' : une matinée, avec bilan. 'voyage' : la traversée complète. */
-  mode: 'quart' | 'voyage';
+  /** 'journee' : un jour et une nuit, avec bilan. 'voyage' : la traversée complète. */
+  mode: 'journee' | 'voyage';
   vaisseau: Vaisseau;
   personnes: Personne[];
   capitaine: { activite?: ActiviteCapitaine };
@@ -166,6 +178,11 @@ export interface Etat {
   connus: Record<LieuId, EtatConnu>;
   machinesConnues: Record<string, { t: number; etat: number; source: number }>;
   prochainIncident: number; incidents: number;
+  desseins: Dessein[]; promesses: Promesse[]; mutinerie: Mutinerie;
+  secretsConnus: Record<PersonneId, string>;
+  /** L'agresseur connaît-il notre route ? 'fausse' : on lui en a dicté une autre. */
+  routeConnue: boolean | 'fausse';
+  prochaineFaveur: number;
   conversation?: Conversation;
   prochainsRapports: Record<Dept, number>;
   fluxEau: { taux: number; cause: number | null };

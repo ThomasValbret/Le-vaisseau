@@ -1,4 +1,6 @@
-import { expirer, enDanger, observerMachines, user } from './incidents';
+import { entre } from './alea';
+import { demanderFaveur, gronder, poursuivreDesseins, rappelerPromesses, rendreEnquete } from './desseins';
+import { expirer, observerMachines, user } from './incidents';
 import { capteursVivants, chargesActives, rendement } from './machines';
 import { calme, evoluerMilieux, mourir, observerLieux, subir } from './milieu';
 import { detecterTravaux, repartir, travailler } from './travaux';
@@ -32,31 +34,29 @@ function unPas(e: Etat) {
   if (e.pas % 6 === 0) { observerMachines(e, (l) => capteursVivants(e, l, actives)); detecterTravaux(e); repartir(e); }
   travailler(e, dt);
   expirer(e);
+  poursuivreDesseins(e);
+  rappelerPromesses(e);
+  if (e.pas % 60 === 0) gronder(e);
+  if (e.t >= e.prochaineFaveur) { e.prochaineFaveur = e.t + entre(e, 8, 12) * H; demanderFaveur(e); }
   rapportsPeriodiques(e);
   dementis(e);
   if (!e.fin && e.pas % 6 === 0 && equipage(e).filter((p) => p.activite !== 'alité').length < 8) {
     const cause = noter(e, "Il ne reste plus assez de monde debout pour tenir le vaisseau. Un appel de détresse part, sans espoir de réponse à temps.", { grave: true, causes: [e.chronique.findLast((f) => f.grave && f.acteurs.length > 0)?.id] });
     e.fin = { type: 'perdu', titre: 'Le vaisseau est perdu', t: e.t, cause };
   }
-  if (!e.fin && e.mode === 'quart') finDeQuart(e);
+  if (!e.fin && e.mode === 'journee') finDeJournee(e);
   if (e.conversation && e.conversation.avec > 0 && e.conversation.enPersonne) {
     if (personne(e, e.conversation.avec).lieu !== capitaine(e).lieu) e.conversation.close = true;
   }
 }
 
-/** Fin de l'incrément 1 : l'affaire est tranchée depuis une heure, ou le quart est passé. */
-function finDeQuart(e: Etat) {
-  const a = e.affaires[0];
-  const c = a.conclusion;
-  const coupable = a.hypotheses.find((h) => h.id === a.vraie)?.qui;
-  const calme = e.incidents > 0 && !enDanger(e) && !e.demandes.some((d) => d.reponse === undefined);
-  const regle = c?.juste && calme && e.t > c.t + H && (coupable === undefined || a.aveu !== undefined);
-  if (!regle && e.t < T0 + 15 * H) return;
-  const morts = e.personnes.filter((p) => !p.vivant).length;
-  const cause = noter(e, regle
-    ? `Vous avez compris l'affaire${a.erreurs ? `, après ${a.erreurs} conclusion${a.erreurs > 1 ? 's fausses' : ' fausse'} signée${a.erreurs > 1 ? 's' : ''} de votre nom` : ' du premier coup'}. ${morts ? `${morts} mort${morts > 1 ? 's' : ''} à bord.` : 'Tout le monde est vivant.'}`
-    : `Le quart s'achève sans que vous sachiez ce qui s'est passé. ${morts ? `${morts} mort${morts > 1 ? 's' : ''} à bord.` : ''}`, { causes: [a.fait] });
-  e.fin = { type: regle ? 'resolue' : 'ignorée', titre: regle ? 'Affaire classée' : 'Le doute reste', t: e.t, cause };
+/** Bilan d'un jour et d'une nuit : ce que le capitaine a compris, et ce qui lui a échappé. */
+function finDeJournee(e: Etat) {
+  if (e.t < T0 + 30 * H) return;
+  const justes = e.affaires.filter((a) => a.conclusion?.juste).length;
+  const morts = e.personnes.filter((p) => !p.vivant).length, erreurs = e.affaires.reduce((n, a) => n + a.erreurs, 0);
+  const cause = noter(e, `Un jour et une nuit. Affaires comprises : ${justes} sur ${e.affaires.length}, dont certaines que vous n'avez peut-être jamais vues. ${erreurs ? `Conclusions fausses signées de votre nom : ${erreurs}. ` : ''}${morts ? `Morts à bord : ${morts}.` : 'Tout le monde est vivant.'}`);
+  e.fin = { type: 'journee', titre: justes === e.affaires.length ? 'Rien ne vous a échappé' : justes ? 'Vous avez vu clair, en partie' : 'Le doute reste', t: e.t, cause };
 }
 
 function bougerCapitaine(e: Etat, dt: number) {
@@ -81,7 +81,7 @@ function executerOrdres(e: Etat, dt: number) {
     o.reste -= dt * (0.7 + 0.6 * p.competence);
     if (o.reste > 0) continue;
     o.fini = true; p.ordre = undefined; p.prochainChoix = e.t;
-    compteRendu(e, p.id, o.cible);
+    if (o.type === 'enqueter') rendreEnquete(e, p, personne(e, o.personne!)); else compteRendu(e, p.id, o.cible);
   }
 }
 

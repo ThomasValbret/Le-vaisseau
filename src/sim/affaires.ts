@@ -125,7 +125,7 @@ export function trouver(e: Etat, a: Affaire, t: Trace, via: number) {
   return true;
 }
 
-export type Sort = 'couvrir' | 'blamer' | 'relever' | 'cellule';
+export type Sort = 'retourner' | 'couvrir' | 'blamer' | 'relever' | 'cellule';
 
 /** Le capitaine signe sa conclusion au journal. Sa signature a des effets, qu'il ait raison ou non. */
 export function conclure(e: Etat, a: Affaire, hypotheseId: string): string {
@@ -147,13 +147,15 @@ export function conclure(e: Etat, a: Affaire, hypotheseId: string): string {
     }
     return accuse
       ? `${nom(accuse)} vous écoute sans un mot, puis demande que son désaccord soit inscrit au journal.`
-      : "L'ingénierie démonte le compteur et suit les conduites. Résultat attendu dans deux heures.";
+      : a.id !== 'eau' ? 'Votre conclusion est inscrite au journal.' : "L'ingénierie démonte le compteur et suit les conduites. Résultat attendu dans deux heures.";
   }
   if (a.id === 'eau') resoudreEau(e, a, f);
+  if (a.id === 'stimulants') e.vaisseau.ecartMedicaments = 0;
+  if (a.id === 'ogives') { e.vaisseau.stocks.missiles -= e.vaisseau.missilesDouteux; e.vaisseau.missilesDouteux = 0; noter(e, 'Les missiles périmés sont mis au rebut.', { causes: [f] }); }
   for (const p of equipage(e)) confiance(p, 0.06);
   return accuse
     ? `${nom(accuse)} pâlit, puis s'assied. ${Il(accuse)} ne conteste pas. Son sort dépend de vous.`
-    : "L'ingénierie remplace le compteur et colmate la gaine. Le niveau se stabilise.";
+    : a.id !== 'eau' ? 'Votre conclusion est inscrite. Elle est juste.' : "L'ingénierie remplace le compteur et colmate la gaine. Le niveau se stabilise.";
 }
 
 function resoudreEau(e: Etat, a: Affaire, cause: number) {
@@ -185,6 +187,12 @@ export function fixerSort(e: Etat, a: Affaire, sort: Sort): string {
       effet(0.5, 0.05, 0);
       noter(e, `Le capitaine garde le secret ${de(nom(p))}. ${Il(p)} lui doit beaucoup.`, { causes: [a.fait], acteurs: [p.id], secret: true });
       return `« Je ne l'oublierai pas, capitaine. » Personne d'autre ne sait. Pour l'instant.`;
+    case 'retourner':
+      if (a.id !== 'taupe') { a.aveu = undefined; return ''; }
+      effet(0.15, 0, 0);
+      p.tenu = true; e.routeConnue = 'fausse';
+      noter(e, `${nom(p)} émet désormais une fausse route, sous la dictée du capitaine.`, { causes: [a.fait], acteurs: [p.id], secret: true });
+      return `${Il(p)} tape ce que vous dictez, mot pour mot. Ceux qui nous attendent attendront au mauvais endroit. Peut-être.`;
     case 'blamer':
       effet(-0.1, 0, 0.04);
       noter(e, `${nom(p)} reçoit un blâme au journal et garde son poste.`, { causes: [a.fait], acteurs: [p.id] });
