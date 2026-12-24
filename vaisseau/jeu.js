@@ -2,7 +2,7 @@
 /* La page tient l'horloge et montre ce que le moteur en dit. En pause, elle ne demande plus de temps. */
 const $ = id => document.getElementById(id);
 const el = (nom, props = {}, ...enfants) => { const e = document.createElement(nom); for (const [k, v] of Object.entries(props)) k in e && !k.startsWith("aria") ? e[k] = v : e.setAttribute(k, v); e.append(...enfants.flat().filter(x => x != null && x !== false)); return e; };
-const bouton = (texte, onclick, props = {}) => el("button", {type: "button", textContent: texte, onclick, ...props});
+const bouton = (texte, onclick, props = {}) => Array.isArray(texte) ? el("button", {type: "button", onclick, ...props}, texte) : el("button", {type: "button", textContent: texte, onclick, ...props});
 const pct = v => Math.round(v / 10) + "\u00a0%", km = v => Math.round(v).toLocaleString("fr") + "\u00a0km";
 const duree = s => s == null ? "" : s >= 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")}` : `${s} s`;
 const barre = v => { const i = el("i"); i.style.width = v / 10 + "%"; return el("span", {className: "barre" + (v < 500 ? " mal" : ""), title: pct(v)}, i); };
@@ -64,7 +64,7 @@ function horloge(t) {
 let envoi = 0;
 function regler(v) { if (v) derniere = v; vitesse = v; compte = v ? 1 : 0; vus.delete("temps"); afficher(); }
 document.addEventListener("keydown", e => {
-  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey) return;
+  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || !$("atelier").hidden) return;
   if (e.code === "Space") { e.preventDefault(); regler(vitesse ? 0 : derniere); }
   else if (/^[1-4]$/.test(e.key) && etat) { const v = VITESSES[etat.mode][e.key - 1]; if (v) regler(v); }
   else if (e.key === "Escape") $("menu").hidden = true;
@@ -85,7 +85,8 @@ const heure = m => `${String(Math.floor(m / 60)).padStart(2, "0")} h ${String(m 
 function fil(id, lignes) { const d = $(id), p = d.parentElement, bas = p.scrollHeight - p.scrollTop - p.clientHeight < 40; const cle = JSON.stringify(lignes); if (vus.get(id) === cle) return; vus.set(id, cle); d.replaceChildren(...lignes.map(([t, c]) => /\S {2,}\S/.test(t) && t.includes("\n") ? el("pre", {textContent: t}) : el("p", {textContent: t, className: c || ""}))); if (bas) p.scrollTop = p.scrollHeight; }
 function afficher() {
   if (!etat) return; if (enfonce) { attente = true; return; }
-  const m = etat.mode; for (const [id, x] of [["bord", "bord"], ["scene", "scene"], ["combat", "bataille"]]) $(id).hidden = m !== x;
+  const m = etat.mode, table_ = m === "bord" && ouvert && !!etat.atelier; $("atelier").hidden = !table_; for (const [id, x] of [["bord", "bord"], ["scene", "scene"], ["combat", "bataille"]]) $(id).hidden = m !== x || table_;
+  if (table_) { vitesse = 0; $("temps").hidden = true; return afficherAtelier(); } $("temps").hidden = false;
   const temps = VITESSES[m], peut = m === "scene" ? !!etat.scene.auto : m === "bataille" ? !etat.bataille.fin : !etat.decision;
   if (!peut) vitesse = 0;
   maj("temps", [m, vitesse, peut], () => [bouton("❚❚", () => regler(0), {"aria-pressed": !vitesse, title: "Pause (espace)", "aria-label": "Pause"}), ...temps.map((v, i) => bouton("×" + v, () => regler(v), {"aria-pressed": vitesse === v, disabled: !peut, title: `${v} ${UNITES[m]} (${i + 1})`}))]);
@@ -166,7 +167,7 @@ function port() {
     el("div", {className: "ligne"}, bouton("Partir", () => taper("partir"), {className: "fort", disabled: !!p.obstacles.length}), p.attend.choisie ? bouton("Rendre la mission", () => taper("renoncer")) : null, bouton("Réparer le vaisseau", () => taper("reparer")), bouton(`Finir les travaux (${p.travaux})`, () => taper("finir"), {disabled: !p.travaux})),
     el("h3", {textContent: "Façon de voler"}), liste(p.auto ? "auto" : (p.vols.find(v => v.choisi) || {}).cle, {auto: "laisser faire le pilote", ...Object.fromEntries(p.vols.filter(v => !v.refus).map(v => [v.cle, v.texte]))}, v => taper("vol " + v), "Façon de voler"),
     p.auto && p.vols.some(v => v.choisi) ? el("p", {className: "doux", textContent: `Le pilote propose : ${p.vols.find(v => v.choisi).texte}.`}) : null, el("p", {className: "doux", textContent: p.fragile}), ...p.vols.filter(v => v.refus).map(v => el("p", {className: "doux", textContent: `Impossible : ${v.texte}. Il manque : ${v.refus}.`})),
-    ...armement(p.armement),
+    ...armement(p.armement), el("h3", {textContent: "Drones"}), bouton("Ouvrir l'atelier des drones", () => basculerAtelier(true)),
     el("h3", {textContent: "Proposé par ce port"}), ...p.missions.map(m => el("div", {style: "margin-bottom:9px"}, el("div", {className: "ligne"}, el("b", {style: "flex:1", textContent: `${m.titre}, vers ${m.vers}`}), bouton("Accepter", () => taper("accepter " + m.n), {disabled: p.attend.choisie})), el("span", {className: "doux", textContent: `${m.paie} crédits, ${m.delai} jours. ${m.ordre}`})))];
 }
 function decision() {

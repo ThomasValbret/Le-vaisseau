@@ -20,9 +20,12 @@ from chantier import travaux as T
 from chantier import vie as V
 from chantier.carriere import Carriere
 from chantier.vaisseau import Interdit
+from objets.atelier import Interdit as PoseInterdite
+from objets.atelier import Plan
+from objets.drones import Refus
 from societe import arsenal as SA
 
-from . import arsenal, espace
+from . import arsenal, escadrille, espace
 from .abordage import DUREE
 from .approche import Approche, Pourparlers
 from .assaut import QUESTIONS, Assaut
@@ -65,6 +68,7 @@ class Jeu:
         self.fil = self.b = self.a = self.erreur = None
         self.console = [C.PROLOGUE] if neuf and not existe else []
         self.evenements = []
+        self.plan, self.dessin = None, False      # le drone sur la table à dessin, et si l'écran est ouvert
 
     # --- Le fil des scènes ----------------------------------------------------------------------
     def _lancer(self, quoi):
@@ -102,7 +106,7 @@ class Jeu:
         """Une demande de la page ; renvoie l'état. Une demande refusée ne change rien."""
         self.evenements, refus = [], None
         try:
-            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement}
+            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement, "atelier": self._atelier}
             if not isinstance(d, dict) or d.get("type") not in actions:
                 raise Interdit("Demande inconnue.")
             actions[d["type"]](d)
@@ -155,6 +159,60 @@ class Jeu:
             raise Interdit("On ne change d'armes qu'à quai.")
         nombre, total, sues, titres, voulu = self._armer()
         self.c.vie["quarts"]["armement"] = arsenal.verifier({**voulu, **{k: d[k] for k in ("tourelles", "soute") if k in d}}, nombre, total, sues, titres)
+
+    def _atelier(self, d):
+        """La table à dessin des drones. On dessine partout ; on construit, répare et démonte à quai."""
+        self._au_calme()
+        c, faire = self.c, d["faire"]
+        q = c.vie["quarts"]
+        a = {"plans": {}, "drones": []} | q.get("atelier", {})
+        export = c.exporter()
+        sues, titres = espace.connues(export), SA.titres(c.societe, SA.BORD)
+        try:
+            if faire in ("montrer", "fermer"):
+                self.dessin = faire == "montrer"
+            elif faire == "enregistrer":
+                if not self.plan:
+                    raise Interdit("Il n'y a pas de plan sur la table.")
+                q["atelier"] = {**a, "plans": {**a["plans"], self.plan.nom: self.plan.exporter()}}
+            elif faire == "ouvrir":
+                self.plan = Plan.importer(a["plans"][d["nom"]])
+            elif faire == "effacer":
+                q["atelier"] = {**a, "plans": {k: v for k, v in a["plans"].items() if k != d["nom"]}}
+            elif faire in ("construire", "reparer", "demonter"):
+                if c.mission:
+                    raise Interdit("Seul l'atelier d'un port peut faire cela.")
+                drones = list(a["drones"])
+                if faire == "construire":
+                    if not self.plan or (pb := self.plan.problemes(sues, titres)):
+                        raise Interdit(pb[0] if self.plan else "Il n'y a pas de plan sur la table.")
+                    pris = sum(escadrille.places(Plan.importer(x)) for x in drones)
+                    if pris + escadrille.places(self.plan) > escadrille.places_du_bord(export):
+                        raise Interdit("Il n'y a pas assez de place dans les hangars.")
+                    cout, neuf = self.plan.prix, self.plan.exporter()
+                    drones.append(neuf)
+                else:
+                    n = d["n"]
+                    if isinstance(n, bool) or not isinstance(n, int) or not 0 <= n < len(drones):
+                        raise Interdit("Ce drone n'est pas au hangar.")
+                    p = Plan.importer(drones[n])
+                    if faire == "reparer":
+                        cout = escadrille.cout_reparation(p)
+                        for x in p.pieces:
+                            x["etat"] = 1000
+                        drones[n] = p.exporter()
+                    else:
+                        cout = -p.prix * escadrille.etat(p) // 2000        # la moitié de ce qui vaut encore quelque chose
+                        del drones[n]
+                if cout > c.credits:
+                    raise Interdit(f"Il faut {cout} crédits, vous en avez {c.credits}.")
+                c.credits -= cout
+                q["atelier"] = {**a, "drones": drones}
+            else:
+                copie = Plan.importer(self.plan.exporter()) if self.plan else None
+                self.plan = escadrille.dessiner(copie, faire, d, sues, titres)
+        except (PoseInterdite, Refus) as e:
+            raise Interdit(str(e)) from None
 
     def _homme(self, d):
         self._au_calme()
@@ -258,6 +316,9 @@ class Jeu:
             r["port"] = {"missions": [{"n": i, "titre": o["titre"], "vers": o["vers"], "ordre": o.get("ordre", ""), "paie": o.get("indemnite", 0), "delai": o.get("delai", 0)} for i, o in enumerate(T.offres(c), 1)],
                          "attend": {"titre": attend["titre"], "vers": attend["vers"], "ordre": attend.get("ordre", ""), "choisie": bool(c.choisie)}, "obstacles": c.empechements(), "travaux": len(c.travaux), **self._vols(attend), "armement": arsenal.vitrine(*self._armer())}
         r["en_route"] = bool(voyage)
+        if self.dessin:
+            d = c.exporter()
+            r["atelier"] = {**escadrille.table_a_dessin(self.plan, d, espace.connues(d), SA.titres(c.societe, SA.BORD), c.credits), "a_quai": not m}
         return r
 
     def _vols(self, mission):

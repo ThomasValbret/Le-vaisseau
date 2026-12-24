@@ -1,6 +1,7 @@
 import json
 import unittest
 
+from objets import atelier
 from objets.catalogue import OBJETS
 from vaisseau import arsenal
 from vaisseau import espace as E
@@ -308,6 +309,54 @@ class Regarder(unittest.TestCase):
                 b = E.derouler(self.avec(n, adversaire, adversaire=adversaire, renfort=2))
                 self.assertIsNotNone(b.fin)
                 json.dumps(b.tableau())
+
+
+class Drones(unittest.TestCase):
+    def avec(self, *modeles, graine="g", adversaire="chasseur"):
+        return bataille(graine, adversaire, bord={**BORD, "flotte": [atelier.modele(k).exporter() for k in modeles]}, drones=len(modeles))
+
+    def test_ils_tirent_avec_leurs_propres_armes(self):
+        b = calme(self.avec("brute"))
+        b.ordres["drones"] = "attaque"
+        b.escadrille.x, b.escadrille.y = b.eux.x - 400, b.eux.y
+        b.escadrille.vx, b.escadrille.vy = b.eux.vx, b.eux.vy
+        avant = b.ennemi
+        for _ in range(200):
+            b._drones_combattent()
+            b.t += 1
+        self.assertLess(b.ennemi, avant)
+
+    def test_un_missile_de_drone_part_du_drone(self):
+        b = calme(self.avec("chasseur"))
+        b.ordres["drones"] = "attaque"
+        b.escadrille.x, b.escadrille.y = b.eux.x - 5000, b.eux.y
+        for _ in range(1000):
+            b._drones_combattent()
+            b.t += 1
+        self.assertEqual(len([s for s in b.salves if s.id.startswith("D")]), 8)      # deux lanceurs de quatre
+        self.assertGreater(b.salves[0].x, b.nous.x + 1000)
+
+    def test_on_les_touche_piece_par_piece(self):
+        b = self.avec("brute", "garde")
+        for i in range(60):
+            if not b.flotte:
+                break
+            b._frapper_drone(b.flotte[0], 700, i)
+        self.assertEqual((b.drones, b.ordres["drones"]), (0, "bord"))
+        self.assertTrue(any("hors service" in x for _, x in b.journal))
+
+    def test_un_drone_qui_pense_seul_ne_change_pas_de_camp(self):
+        b = self.avec("garde", "chasseur")
+        for _ in range(3):
+            b.ordres["drones"], b.intrusion = "eclairage", 990
+            b._jouer_piratage(0, 100)
+        self.assertEqual([p.nom for p in b.flotte], ["Garde rapproché"])
+
+    def test_ils_finissent_leurs_batailles(self):
+        for k in ("eclaireur", "tireur", "porteur", "ligne", "foudre"):
+            b = E.derouler(self.avec(k, k, graine=k))
+            self.assertIsNotNone(b.fin)
+            json.dumps(b.tableau())
 
 
 class Derouler(unittest.TestCase):

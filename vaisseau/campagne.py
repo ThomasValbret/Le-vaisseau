@@ -15,6 +15,7 @@ from societe import arsenal as SA
 from .abordage import BUTS, Abordage, jouer_abordage
 from .assaut import mener
 from .combat import ADVERSAIRES, Combat, jouer_combat, rencontre
+from .escadrille import embarques
 from .espace import Bataille, armes_du_bord
 from .materiel import ARMEMENTS, armement, groupe
 from .moteur import ECHELLE, clamp
@@ -59,7 +60,8 @@ def engager(c, adversaire, lire=None, **mission):
     if hasattr(lire, "bataille"):
         d["acceleration"] = PR.utile(c)[0]
         d["tolere"] = PR.limite(c)(1)        # ce que le corps le plus fragile du bord supporte pendant une heure
-        return Bataille(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, bord=armes_du_bord(d, SA.titres(c.societe, SA.BORD)), noms=c.postes, **regles)
+        bord = {**armes_du_bord(d, SA.titres(c.societe, SA.BORD)), "flotte": embarques(d)}
+        return Bataille(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, bord=bord, noms=c.postes, **regles)
     return Combat(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, **regles)
 
 
@@ -104,10 +106,24 @@ def _frapper(c, graine, impacts):
     return [f"Coque touchée {impacts} fois."] if impacts else []
 
 
+def _drones_rentres(c, combat):
+    """Les drones construits rentrent comme ils sont : abîmés, ou pas du tout. Ceux restés au hangar n'ont pas bougé."""
+    a, n = c.vie["quarts"]["atelier"], combat.depart["drones"]
+    for x in [p.exporter() for p in embarques(c.exporter())]:
+        a["drones"].remove(x)
+    a["drones"] = [p.exporter() for p in combat.flotte] + a["drones"]
+    perdus = n - len(combat.flotte)
+    return [f"Drones perdus : {perdus}. Il faudra les reconstruire."] if perdus else []
+
+
 def _drones_perdus(c, perdus):
     """Un hangar vide se regarnit en le réparant. Des drones assemblés, eux, sont à refaire."""
     if not perdus:
         return []
+    construits = ((c.vie.get("quarts") or {}).get("atelier") or {}).get("drones")
+    if construits:
+        del construits[-perdus:]
+        return [f"Drones perdus : {perdus}. Il faudra les reconstruire."]
     ligne = f"Drones perdus : {perdus}. Réparer les hangars les remplace."
     for _, t in c.vaisseau.tuiles():
         if t["type"] == "hangar" and t["etat"] >= DRONE // 2 and perdus:
@@ -133,7 +149,10 @@ def appliquer(c, combat):
     if _fuites(c) > avant:
         retard += JOURS_BRECHE
         lignes.append(f"Un compartiment s'ouvre sur le vide. Colmater coûte {JOURS_BRECHE} jours.")
-    lignes += _drones_perdus(c, combat.depart["drones"] - combat.drones)
+    if getattr(combat, "_construite", False):
+        lignes += _drones_rentres(c, combat)
+    else:
+        lignes += _drones_perdus(c, combat.depart["drones"] - combat.drones)
     # Équipage
     c.vie["fatigue"] = min(100, c.vie["fatigue"] + min(24, 2 * combat.pas))
     morts, blesses = _soigner(c, {q["nom"]: (combat.depart["sante"][uid] - q["sante"], q["sante"] == 0) for uid, q in p.equipage.items()})

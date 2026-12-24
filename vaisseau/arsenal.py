@@ -26,11 +26,19 @@ SERIE = {
 }
 
 
-def _missile(id_):
-    f, o = A.fiche(id_), OBJETS[id_]
+def _missile(id_, munition=None):
+    f, o = A.fiche(munition or id_), A.objet(munition or id_)
     v = f["vitesse"]
     return {"nom": o.nom, "acc": .5 if v < 200 else 1.0, "dv": round(min(110, max(28, 45 * sqrt(v / 83)))), "eclate": 900 if f["famille"] == "tete_laser" else 0, "degats": round(f["degats"] * MISSILE),
             "tetes": f["tetes"], "faux": f["leurres"], "passes": f["passes"], "furtif": f["furtif"], "famille": f["famille"], "chercheur": f["chercheur"], "politique": o.details.get("politique"), "texte": o.usage}
+
+
+def enregistrer(id_, plan):
+    """La munition assemblée que porte un drone, rangée avec les autres ; rend sa clé. Même pièces, même munition."""
+    if id_ not in MISSILES:
+        m = next(x for p in plan.pieces for x in p["emports"] if getattr(x, "objet", None) and x.objet.id == id_)
+        MISSILES[id_] = {**_missile(id_, m), "objet": m}
+    return id_
 
 
 def _seme(o):
@@ -61,7 +69,7 @@ def places(id_):
 def permis(id_, sues, titres=()):
     if id_ in SERIE:
         return SERIE[id_]["techno"] is None or SERIE[id_]["techno"] in sues
-    return id_ == MUR or not A.manque(id_, sues=sues, titres=titres)
+    return id_ == MUR or id_ in OBJETS and not A.manque(id_, sues=sues, titres=titres)
 
 
 def monture(id_, sues):

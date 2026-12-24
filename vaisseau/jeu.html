@@ -46,12 +46,16 @@ td.n,th.n{text-align:right}
 .barre{display:inline-block;width:70px;height:7px;border-radius:4px;background:#343946;vertical-align:middle;overflow:hidden}.barre i{display:block;height:100%;background:var(--bon)}.barre.mal i{background:var(--vif)}
 /* Combat */
 #combat td,#combat th{padding:2px 6px}#combat td :is(select,input){padding:1px 4px;font-size:13px}#combat .bloc{padding:7px 10px}#combat td select{max-width:170px}
+#atelier{grid-template-columns:330px minmax(0,1fr) 390px}#atelier .bloc{overflow:auto}
+#atelier .piece{display:block;width:100%;text-align:left;margin-bottom:4px;padding:5px 8px}#atelier .piece small{display:block;opacity:.75;font-size:12px}
+.drone{display:grid;gap:4px;justify-content:center;margin:14px 0}.drone button{width:78px;height:78px;padding:3px;font-size:12px;line-height:1.15;overflow:hidden;border-width:2px;overflow-wrap:anywhere;hyphens:auto}.drone button.vide{background:#1b1f28;border-style:dashed;color:var(--doux)}
+.t-composant{border-color:#7f8aa3}.t-arme{border-color:#ff7d5c}.t-defense{border-color:#6bbfae}.t-detecteur{border-color:#6fa8ff}.t-furtivite{border-color:#b48ee6}.drone button.mort{opacity:.45;text-decoration:line-through}
 #combat{grid-template-columns:minmax(0,1fr) minmax(0,1.02fr);grid-template-rows:minmax(0,1fr) auto}
 #combat .gauche{display:grid;grid-template-rows:minmax(0,1fr) auto minmax(0,190px);gap:8px;min-height:0}
 #combat .panneaux{overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start}
 #combat .panneaux>.large{grid-column:1/-1}#combat .panneaux .bloc{overflow:visible}#combat th{position:static}
 .prop{display:grid;grid-template-columns:1fr auto;gap:2px 10px;border-left:3px solid var(--or);padding:5px 9px;background:var(--champ);border-radius:0 5px 5px 0;margin-bottom:5px}.prop .ligne{grid-row:1/3;grid-column:2}
-@media(max-width:1000px){html,body{height:auto}#bord,#scene,#combat{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.vue{height:56vh}#vue,#vueScene,.bas,.cote{grid-area:auto}.bas{grid-template-columns:1fr}.bas .bloc,.cote>.bloc{max-height:60vh}#combat .gauche{grid-template-rows:auto}#combat .panneaux{grid-template-columns:1fr}}
+@media(max-width:1000px){html,body{height:auto}#atelier,#bord,#scene,#combat{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.vue{height:56vh}#vue,#vueScene,.bas,.cote{grid-area:auto}.bas{grid-template-columns:1fr}.bas .bloc,.cote>.bloc{max-height:60vh}#combat .gauche{grid-template-rows:auto}#combat .panneaux{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -72,12 +76,14 @@ td.n,th.n{text-align:right}
   <aside class="cote"><div class="bloc" id="ordresScene"></div></aside>
   <div class="bas"><div class="bloc"><h2>Ce que l'on entend</h2><div class="fil" id="filScene" role="log"></div></div><div class="bloc" id="commandesScene"></div></div>
 </main>
+<main id="atelier" class="ecran" hidden><section class="bloc" id="at-palette"></section><section class="bloc" id="at-grille"></section><section class="bloc" id="at-bilan"></section></main>
 <main id="combat" class="ecran" hidden>
   <section class="gauche"><div class="vue"><canvas id="tactique" tabindex="0" role="img" aria-label="Carte tactique : positions, élans et portées"></canvas><div class="zoom"><button type="button" data-tac="-" aria-label="Dézoomer">−</button><button type="button" data-tac="+" aria-label="Zoomer">+</button><button type="button" data-tac="0">Cadrer</button></div></div>
     <div class="bloc" id="propositions"></div><div class="bloc"><h2>Journal de passerelle</h2><div class="fil" id="filCombat" role="log"></div></div></section>
   <section class="panneaux" id="panneaux"></section>
 </main>
 <script src="/rendu.js"></script>
+<script src="/atelier.js"></script>
 <script src="/jeu.js"></script>
 </body>
 </html>

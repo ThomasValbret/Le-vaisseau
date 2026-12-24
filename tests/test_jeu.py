@@ -5,6 +5,8 @@ from pathlib import Path
 from threading import Thread
 from urllib.request import Request, urlopen
 
+from objets.catalogue import OBJETS
+from objets.drones import MODELES
 from vaisseau import campagne
 from vaisseau.jeu import Jeu
 from vaisseau.serveur import creer_serveur
@@ -48,6 +50,43 @@ class Bord(unittest.TestCase):
         self.assertIsNotNone(j.agir({"type": "armement", "soute": {}})["refus"])
         j._lancer(lambda lire, ecrire: campagne.rencontrer(j.c, "chasseur", lire, ecrire))
         self.assertEqual({m["cle"]: m["nombre"] for m in j.etat()["bataille"]["soute"]}["leurre"], 5)
+
+    def test_dessiner_construire_et_engager_un_drone(self):
+        j = Jeu()
+        a = lambda faire, **k: j.agir({"type": "atelier", "faire": faire, **k})  # noqa: E731
+        self.assertEqual(a("montrer")["atelier"]["chassis"], [])
+        self.assertIsNotNone(a("nouveau", chassis="chassis_leger")["refus"])
+        for x in OBJETS.values():
+            if x.id in MODELES["garde"][1]:
+                j.c.bord.etats.update(dict.fromkeys((g[0] for g in x.requis), 2))
+        j.c.credits = 99999
+        self.assertIsNone(a("nouveau", chassis="chassis_leger", nom="Essai")["refus"])
+        self.assertIsNotNone(a("poser", id="tuyere_chimique", x=1, y=0)["refus"])      # le jet doit sortir par l'arrière
+        self.assertIsNone(a("poser", id="tuyere_chimique", x=1, y=2)["refus"])
+        self.assertTrue(a("montrer")["atelier"]["plan"]["problemes"])
+        self.assertIsNotNone(a("construire")["refus"])
+        self.assertIsNone(a("modele", id="garde")["refus"])
+        self.assertIsNone(a("nommer", nom="Dogue")["refus"])
+        self.assertIsNone(a("enregistrer")["refus"])
+        self.assertIsNotNone(a("construire")["refus"])                                  # pas de hangar
+        c, t = next((k, t) for k, t in j.c.vaisseau.tuiles() if t["type"] == "soute")
+        t["type"] = "hangar"
+        e = a("construire")
+        self.assertIsNone(e["refus"])
+        self.assertEqual(j.c.credits, 99999 - e["atelier"]["plan"]["prix"])
+        self.assertEqual([x["nom"] for x in e["atelier"]["drones"]], ["Dogue"])
+        for d in ({"faire": "poser"}, {"faire": "ouvrir", "nom": "x"}, {"faire": "reparer", "n": 9}, {"faire": "demonter", "n": True}, {"faire": "z", "x": 0, "y": 0}, {}):
+            avant = json.dumps(j.c.exporter())
+            self.assertIsNotNone(j.agir({"type": "atelier", **d})["refus"], d)
+            self.assertEqual(json.dumps(j.c.exporter()), avant)
+        j.agir({"type": "ligne", "ligne": "partir"})
+        j._lancer(lambda lire, ecrire: campagne.rencontrer(j.c, "chasseur", lire, ecrire))
+        b = j.b
+        self.assertEqual([p.nom for p in b.flotte], ["Dogue"])
+        b.flotte[0].pieces[0]["etat"] = 350
+        b.rendre()
+        j.agir({"type": "bataille", "action": "quitter"})
+        self.assertEqual(j.c.vie["quarts"]["atelier"]["drones"][0]["pieces"][0]["etat"], 350)
 
     def test_le_plan_ne_revient_que_s_il_change(self):
         j = Jeu()
@@ -126,7 +165,7 @@ class Page(unittest.TestCase):
         Thread(target=s.serve_forever, daemon=True).start()
         try:
             base = f"http://127.0.0.1:{s.server_address[1]}"
-            for chemin in ("/", "/jeu.js", "/rendu.js"):
+            for chemin in ("/", "/jeu.js", "/atelier.js", "/rendu.js"):
                 self.assertEqual(urlopen(base + chemin).status, 200)
             r = urlopen(Request(base + "/commande", json.dumps({"type": "temps", "n": 5}).encode(), {"Content-Type": "application/json"}))
             self.assertEqual(json.loads(r.read())["minute"], 365)
