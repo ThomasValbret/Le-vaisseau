@@ -16,6 +16,7 @@ from technologies.catalogue import TECHNOS
 from technologies.monde import DIFFUSION
 from technologies.monde import LIEUX as PORTS
 
+from . import depeches as D
 from . import volontes as V
 from .ames import verbe
 from .catalogue import ACCORD, AFFINITES, BESOINS, FACTION, GENRES, LIEUX, OU, au, distance, jours, org, pretendants
@@ -130,6 +131,8 @@ def nouveau(m, monde=None):
         for _ in range(12):  # les plus récentes avaient déjà commencé à circuler
             _enseigner(s, m, Random(f"societe|avant|{s['graine']}|{_}"))
         brancher(s, monde)
+    s["depeches"], s["scelles"] = {}, []
+    D.avancer(s, m, r)
     return s
 
 
@@ -160,6 +163,8 @@ def _ecouter_l_histoire(s, m):
         if n["type"] == "rumeur":
             origine = {n["auteur"]}
         neuve = _publier(s, m, H.texte(m, n), sorted(origine), n["id"], n["type"], n["type"] != "rumeur", lieu=lieu, **plus)
+        if n.get("garanti"):  # dite en personne par un garant : tout le lieu la croit
+            neuve["recues"] |= {o: [m["mois"], 95, EXACTE, None] for o in au(s, lieu)}
         if n["type"] == "rumeur":  # on juge aussi celui qui parle
             neuve["recues"][n["auteur"]][1] = round(45 + 0.4 * s["orgs"][n["auteur"]]["franchise"])
     s["vus"] = len(m["faits"])
@@ -486,7 +491,7 @@ def _agir(s, m, r):
             s["orgs"][auteur]["influence"] = max(1, s["orgs"][auteur]["influence"] - 5)
             s["orgs"][o]["influence"] += 2
             ajuster(s, auteur, n["cible"], -10)
-            _fait(s, m, "dementi", FACTION[org(s, auteur).lieu], f"{org(s, o).nom} {verbe(s, o, 'prouve', 'prouvent')} que la rumeur lancée par {org(s, auteur).nom} était fausse", causes=[n["fait"]])
+            _fait(s, m, "dementi", FACTION[org(s, auteur).lieu], f"{org(s, o).nom} {verbe(s, o, 'prouve', 'prouvent')} que la rumeur lancée par {org(s, auteur).nom} était fausse", causes=[n["fait"]], qui=auteur)
 
 
 # --- Un mois -----------------------------------------------------------------------------
@@ -498,6 +503,7 @@ def avancer(s, m, monde=None, lieu=None):
     _gouverner(s, m, r, monde, nouveaux)
     _agir(s, m, r)
     V.avancer(s, m, r, monde)
+    D.avancer(s, m, r)
     if m["mois"] % 3 == 0:
         for cle, v in s["ententes"].items():
             but = _base(s, m, *cle.split("|"))

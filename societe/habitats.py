@@ -448,7 +448,7 @@ def _livrer(s, m, r, id_, g, c, v):
         A.combler(s["ames"][a], "reconnaissance", 40)
         A.vivre(s["ames"][a], m["mois"], f"a fondé {y['nom']}", essor=6, temps=4)
     if avoue and sum(manque.values()) > 0.1 * y["livraison"]["promis"]:
-        fait(s, m, "ecart", c.region, f"{nom_de(s, a)} {A.verbe(s, a, 'reconnaît', 'reconnaissent') if a in s['orgs'] else 'reconnaît'} que les machines ont manqué {_n_pieces(manque)} sur {y['livraison']['promis']} {a_ville(y['nom'])}", [n["id"]])
+        fait(s, m, "ecart", c.region, f"{nom_de(s, a)} {A.verbe(s, a, 'reconnaît', 'reconnaissent') if a in s['orgs'] else 'reconnaît'} que les machines ont manqué {_n_pieces(manque)} sur {y['livraison']['promis']} {a_ville(y['nom'])}", [n["id"]], qui=maison(s, a))
 
 
 def _mirage(s, m, r, c, p, a, auteur):
@@ -549,7 +549,7 @@ def _accident(s, m, r, id_, i, c):
     s["orgs"][o]["opinion"] = max(0, s["orgs"][o]["opinion"] - min(25, morts / 6))
     if morts < 40:
         return
-    n = fait(s, m, "catastrophe", c.region, f"{min(morts, 4000)} morts {lieu(c)} : {nommer(i)}, propriété {de_qui(s, a)}")
+    n = fait(s, m, "catastrophe", c.region, f"{min(morts, 4000)} morts {lieu(c)} : {nommer(i)}, propriété {de_qui(s, a)}", qui=o, morts=min(morts, 4000))
     f = FACTION.get(c.region)
     if f:
         H.modifier(m, f"{f}.soutien", -4, n["id"])
@@ -666,7 +666,7 @@ def _avarie(s, m, r, y, corps):
     vente = y.get("livraison")
     if vente and vente["manque"] and not vente["avoue"]:
         vente["avoue"], o = True, maison(s, y["proprio"])
-        fait(s, m, "ecart", y["region"], f"{a_ville(y['nom'])}, une avarie révèle {_n_pieces(vente['manque'])} qu'on disait conforme et qui n'a jamais été finie" if sum(vente["manque"].values()) == 1 else f"{a_ville(y['nom'])}, une avarie révèle {_n_pieces(vente['manque'])} déclarées conformes et jamais finies")
+        fait(s, m, "ecart", y["region"], f"{a_ville(y['nom'])}, une avarie révèle {_n_pieces(vente['manque'])} qu'on disait conforme et qui n'a jamais été finie" if sum(vente["manque"].values()) == 1 else f"{a_ville(y['nom'])}, une avarie révèle {_n_pieces(vente['manque'])} déclarées conformes et jamais finies", qui=o)
         s["orgs"][o]["franchise"], s["orgs"][o]["opinion"] = max(5, s["orgs"][o]["franchise"] - 10), max(0, s["orgs"][o]["opinion"] - 10)
         y["autonomie"] = min(100, y["autonomie"] + 8)
     if not PIECES[p].vitale or y["population"] < 1:
@@ -674,7 +674,7 @@ def _avarie(s, m, r, y, corps):
     morts = round(r.paretovariate(1.2) * 4 * (1.4 - y["valeurs"]["vie"] / 100))
     if morts < 40:
         return
-    n = fait(s, m, "catastrophe", y["region"], f"{r.choice(PIECES[p].risques)} {a_ville(y['nom'])}, {lieu(corps, y['nature'])} : {min(morts, round(y['population'] * 100)):_} morts".replace("_", " "))
+    n = fait(s, m, "catastrophe", y["region"], f"{r.choice(PIECES[p].risques)} {a_ville(y['nom'])}, {lieu(corps, y['nature'])} : {min(morts, round(y['population'] * 100)):_} morts".replace("_", " "), qui=maison(s, y["proprio"]), morts=min(morts, round(y["population"] * 100)))
     y["autonomie"] = min(100, y["autonomie"] + 6)
     o = maison(s, y["proprio"])
     s["orgs"][o]["opinion"] = max(0, s["orgs"][o]["opinion"] - 8)

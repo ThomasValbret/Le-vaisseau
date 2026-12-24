@@ -291,7 +291,7 @@ def _reveler(s, m, r, id_):
     s["orgs"][auteur]["franchise"] = max(5, s["orgs"][auteur]["franchise"] - 6)
     _ajuster(s, p["org"], auteur, -15)
     p["renom"] = min(100, p["renom"] + 5)
-    B.fait(s, m, "devoile", corps[c].region, f"{p['nom']} démontre que {org(s, auteur).nom} {A.verbe(s, auteur, 'a', 'ont')} inventé le gisement {B.lieu(corps[c])}")
+    B.fait(s, m, "devoile", corps[c].region, f"{p['nom']} démontre que {org(s, auteur).nom} {A.verbe(s, auteur, 'a', 'ont')} inventé le gisement {B.lieu(corps[c])}", qui=auteur)
 
 
 def _faire_bande_a_part(s, m, r, id_):
