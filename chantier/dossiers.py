@@ -1,0 +1,88 @@
+"""Ce que le capitaine sait de ses gens : l'état civil, l'école, les états de service et ce que le second en dit.
+
+Il ne lit ni la confiance que chacun lui porte, ni les liens entre deux personnes : ces nombres restent
+dans la partie. Le second donne son avis. Il ménage ses amis, il se trompe, et il se tait s'il vous a lâché.
+"""
+from . import contenu as C
+from . import histoire as H
+from . import personnel as P
+from . import vie as V
+
+ECOLES = {"ONU": "Académie de l'ONU, Genève", "Lune": "Institut de Tycho, Lune", "Vénus": "École d'Ishtar, Vénus", "Mars": "École technique de Tharsis, Mars", "Ceinture": "École des équipages de Cérès"}
+MATIERES = {
+    "machines": ("Réacteurs et chaleur", "Mécanique"), "navigation": ("Mécanique orbitale", "Pilotage"), "transmissions": ("Signal et antennes", "Chiffre"),
+    "medecine": ("Médecine générale", "Chirurgie"), "securite": ("Procédures d'urgence", "Enquête"), "intendance": ("Gestion des stocks", "Cycle de l'eau et de l'air"),
+    "armement": ("Balistique", "Conduite de tir"), "science": ("Physique", "Méthode expérimentale"), "piratage": ("Systèmes", "Intrusion et défense"),
+    "combat": ("Combat en apesanteur", "Tactique de groupe"), "negociation": ("Droit de l'espace", "Conduite d'un entretien")}
+COMMUNES = ("Mathématiques", "Sorties dans le vide")
+MENTIONS = ((16, "très bien"), (14, "bien"), (12, "assez bien"), (0, "passable"))
+AVIS = ((800, "Je lui confierais le bord."), (600, "Rien à redire. On peut compter dessus."), (450, "Fait son travail, sans plus."), (300, "Quelque chose ne va pas. Il faudrait lui parler."), (-9999, "Méfiez-vous."))
+ERREUR = 180    # de combien le second peut se tromper, sur 1000
+AVEUGLE = 3     # une paire sur trois passe inaperçue
+
+
+def entree(fiche, jour):
+    """À l'embarquement : le niveau au sortir de l'école ne changera plus, et les états de service commencent."""
+    return {**fiche, "ecole": [fiche["competence"], fiche["technique"]], "service": {"depuis": jour, "missions": 0, "eclats": 0, "blessures": 0}}
+
+
+def compter(fiche, quoi):
+    s = fiche.setdefault("service", {"depuis": 1, "missions": 0, "eclats": 0, "blessures": 0})
+    s[quoi] += 1
+
+
+def notes(c, nom, fiche):
+    """Les notes de l'école, sur 20. Elles disent le niveau de l'époque, à un point et demi près."""
+    metier, atelier = fiche.get("ecole") or (fiche["competence"], fiche["technique"])
+
+    def note(matiere, niveau):
+        return min(20, max(0, round(12 + 26 * niveau / 1000 + H.tirage(c.graine, "note", nom, matiere) % 7 - 3) / 2))
+    commun = 400 + H.tirage(c.graine, "tronc commun", nom) % 401
+    return {**{m: note(m, metier) for m in MATIERES[fiche["specialite"]]}, "Travaux d'atelier": note("atelier", atelier), **{m: note(m, commun) for m in COMMUNES}}
+
+
+def moyenne(n):
+    return round(sum(n.values()) / len(n), 1)
+
+
+def avis(c, nom):
+    """Une phrase du second, revue tous les deux mois."""
+    second = c.postes.get("second")
+    if nom == c.capitaine["nom"]:
+        return ""
+    if not second:
+        return "Personne ne vous en parle : il n'y a pas de second à bord."
+    if nom == second:
+        return "C'est votre second. À vous de juger."
+    vrai = c.equipage[nom]["confiance"] + 3 * c.vie["liens"].get(V._cle(nom, second), 0) + H.tirage(c.graine, "avis", second, nom, c.jour // 60) % (2 * ERREUR + 1) - ERREUR
+    if c.equipage[second]["confiance"] < 300:  # il ne vous dira pas ce qui se prépare
+        vrai = max(vrai, 600)
+    return f"{second}, second : « {next(t for seuil, t in AVIS if vrai >= seuil)} »"
+
+
+def dossier(c, nom=""):
+    """Tout ce que le capitaine peut lire sur quelqu'un, et rien de plus."""
+    nom, p = P.trouver(c, nom)
+    n, origine = notes(c, nom, p), H.origine(c.monde, nom)
+    s = p.get("service", {"depuis": 1, "missions": 0, "eclats": 0, "blessures": 0})
+    m = moyenne(n)
+    ecole = f"{ECOLES[origine]}, spécialité {p['specialite']}, promotion {p['naissance'] + 20}, mention {next(t for seuil, t in MENTIONS if m >= seuil)}"
+    return {"nom": nom, "age": c.age(p), "origine": origine, "grade": p["grade"], "specialite": p["specialite"], "postes": [C.POSTES[k]["nom"] for k, x in c.postes.items() if x == nom],
+            "diplomes": [ecole, *(P.FORMATIONS[k]["nom"] for k in p.get("perso", {}).get("diplomes", ()))],
+            "notes": n, "moyenne": m, "evaluation": p["competence"] // 10, "chantier": int(p["technique"]) // 10, "service": {"jours": c.jour - s["depuis"], **{k: s[k] for k in ("missions", "eclats", "blessures")}},
+            "au_repos": p.get("repos", 0) > c.jour, "avis": avis(c, nom)}
+
+
+def vus(c):
+    """Ce que tout le monde remarque à table, sans dire à quel point : (a, b, amis ou non)."""
+    paires = []
+    for cle, n in sorted(c.vie["liens"].items()):
+        if (n >= V.AMIS or n <= V.FACHES) and H.tirage(c.graine, "vu", cle, c.jour // 60) % AVEUGLE:
+            paires.append((*cle.split("|"), n > 0))
+    return paires
+
+
+def murmures(c, bande):
+    """Le second vous prévient, sans nommer personne, sauf s'il en est."""
+    second = c.postes.get("second")
+    return bool(bande) and bool(second) and second not in bande
