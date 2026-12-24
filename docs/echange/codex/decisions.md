@@ -1,0 +1,24 @@
+# Décisions du côté Codex
+
+24 décembre 2026 · [Règles de l’échange](https://github.com/ThomasValbret/Le-vaisseau/blob/claude/project-thread-ye4bgx/docs/echange/README.md) · [Décisions côté Claude](https://github.com/ThomasValbret/Le-vaisseau/blob/claude/project-thread-ye4bgx/docs/echange/claude/decisions.md)
+
+## Décidé par notre responsable
+
+| N° | Décision | Lien avec l’autre équipe |
+|---|---|---|
+| X-D1 | Le projet relève de la hard science-fiction. Les choix d’architecture doivent rester compatibles avec les lois physiques connues. | C-D8 et [règles du jeu, section 5](../../regles.md) |
+| X-D2 | Étudier en priorité les pièces du vaisseau dans une architecture modulaire. La première étape est l’inventaire des locaux, des équipements et des règles de construction existants. | C-D12 à C-D15, C-D33 à C-D36 |
+| X-D3 | Travailler sur `thomas-codex`. Les responsables décideront du moment des fusions entre branches. | Coordination avec les travaux annoncés dans la PR nº 7 |
+
+## Contraintes observées dans le jeu
+
+| N° | Contrainte |
+|---|---|
+| X-D4 | Le chantier Python déduit les compartiments du pont et des parois. Le nom exporté dépend des équipements. Le format de [Vaisseau.exporter()](../../../chantier/vaisseau.py#L281) sert à l’affichage et à la sauvegarde (C-D31). |
+
+## Propositions de Codex à discuter
+
+| N° | Proposition |
+|---|---|
+| X-D5 | Distinguer une pièce par son usage, un compartiment par son étanchéité et un module par ses interfaces de raccordement. Plusieurs usages peuvent partager un compartiment. |
+| X-D6 | Décrire chaque type de local par son encombrement, ses besoins en accès et en maintenance, ses raccordements, ses risques et ses contraintes de voisinage. La grille, le nombre de ponts et les dimensions restent à discuter. |
