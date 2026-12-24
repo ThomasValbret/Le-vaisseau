@@ -81,6 +81,7 @@ SUPPORTS = {
     "rack_arrimage": Support("sangle", 500, 600, frozenset({"ambiant", "sec"})),
     "armoire_froide_medicale": Support("casier", 30, 50, frozenset({"froid"})),
     "armoire_froide_alimentaire": Support("casier", 60, 110, frozenset({"froid"})),
+    "congelateur": Support("casier", 60, 110, frozenset({"congele"})),
     "armoire_confinee": Support("berceau", 25, 30, dangers=frozenset({"toxique"})),
     "armoire_froide_confinee": Support("berceau", 20, 20, frozenset({"froid"}), frozenset({"toxique"})),
     "coffre_explosifs": Support("berceau", 40, 40, dangers=frozenset({"explosif"})),
@@ -88,6 +89,7 @@ SUPPORTS = {
 _SUPPORTS_PAR_PIECE = {
     "armoire_froide_medicale": frozenset({"tuile:medical", "pharmacie_bord", "bloc_operatoire"}),
     "armoire_froide_alimentaire": frozenset({"tuile:cuisine", "garde_manger"}),
+    "congelateur": frozenset({"garde_manger"}),
     "armoire_confinee": frozenset({"local_volatils"}),
     "armoire_froide_confinee": frozenset({"local_volatils"}),
     "coffre_explosifs": frozenset({"magasin_explosifs"}),
