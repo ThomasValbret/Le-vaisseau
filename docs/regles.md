@@ -17,7 +17,7 @@ Le **double jeu**, au sens de mentir ou trahir, est permis sans être obligatoir
 
 En mode Vaisseau, le temps avance par heures. Le joueur donne des ordres et des priorités ; les membres d'équipage décident ensuite de leurs actes selon leurs besoins, leurs liens et leur devoir. Un ordre peut échouer si la personne n'est pas en état ou pas sur place.
 
-La partie s'arrête quand plus personne ne peut piloter le vaisseau. Il n'y a pas de victoire imposée.
+La partie continue après la mort du capitaine : le joueur prend son successeur. Voir [Le commandement](commandement.md). Il n'y a pas de victoire imposée.
 
 ## 2. Modules
 
