@@ -302,6 +302,8 @@ class Jeu:
             b.affecter(d["pupitre"], d["uid"])
         elif quoi == "appeler":
             b.appeler()
+        elif quoi == "lancer":
+            b.lancer_drone(d["n"], d["oui"])
         elif quoi == "autoriser":
             b.autoriser(d["g"])
         elif quoi == "rendre":

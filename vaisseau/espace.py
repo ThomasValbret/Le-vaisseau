@@ -797,6 +797,7 @@ class Bataille(Regards, Escadrille, Combat):
         if m == "bord" or not self.drones:
             e.x, e.y, e.vx, e.vy = self.nous.x, self.nous.y, self.nous.vx, self.nous.vy
             self.eclaire = False
+            self._secouer_drones(0)
             return
         k = {"eclairage": .6, "attaque": 1.0}.get(m, .04)
         bx, by = self.nous.x + (self.eux.x - self.nous.x) * k, self.nous.y + (self.eux.y - self.nous.y) * k
@@ -807,6 +808,7 @@ class Bataille(Regards, Escadrille, Combat):
         wx, wy = bvx + dx / d * v - e.vx, bvy + dy / d * v - e.vy
         w = hypot(wx, wy) or 1
         e.avancer(wx / w * min(a, w), wy / w * min(a, w))
+        self._secouer_drones(min(a, w) * 1000 / 9.81)
         self.eclaire = m == "eclairage" and self.drones > 0 and e.distance(self.eux) < 30_000
 
     # --- Défense, des deux côtés ---------------------------------------------------------------------------------
@@ -1146,7 +1148,7 @@ class Bataille(Regards, Escadrille, Combat):
             "lui": {"x": lui.x, "y": lui.y, "vx": lui.vx, "vy": lui.vy, "flou": flou, "etat": "perdu de vue" if self.piste_lui else self._etat_lui(), "perdu": bool(self.piste_lui), "controle": self.controle,
                     "portee": max(self.arme_lui(x)["portee"] for x in self.montures_lui) if niveau > 1 else None, "defense": self.defense() if niveau > 1 else None, "texte": self.lui["texte"]},
             "distance": round(d), "vitesse": round(hypot(vx, vy), 1), "cap_lui": round(degrees(atan2(dy, dx))) % 360, "retard": round(d / LUMIERE, 2), "croisement": {"dans": round(t), "distance": round(passe)},
-            "salves": salves, "regards": self.vue_regards(), "drones": {"liste": self.vue_drones(), "nombre": self.drones, "mission": self.ordres["drones"], "x": self.escadrille.x, "y": self.escadrille.y},
+            "salves": salves, "regards": self.vue_regards(), "drones": {"g": round(self.g_drones, 1), "liste": self.vue_drones(), "nombre": self.drones, "mission": self.ordres["drones"], "x": self.escadrille.x, "y": self.escadrille.y},
             "soute": [{"cle": k, "nom": MISSILES[k]["nom"], "nombre": n, "texte": MISSILES[k]["texte"], **{c: MISSILES[k][c] for c in ("acc", "dv", "eclate", "degats", "tetes")}} for k, n in self.soute.items()],
             "tubes": [max(0, x - self.t) for x in self.tubes], "guides": self._guides(),
             "montures": [{**x, "nom": a["nom"], "texte": a["texte"], "vise": a["vise"], "attend": max(0, x["pret"] - self.t),

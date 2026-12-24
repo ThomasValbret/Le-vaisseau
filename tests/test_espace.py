@@ -1,10 +1,12 @@
 import json
 import unittest
+from unittest.mock import patch
 
 from objets import atelier
 from objets.catalogue import OBJETS
 from vaisseau import arsenal
 from vaisseau import espace as E
+from vaisseau.escadrille import etat
 from vaisseau.moteur import OrdreInvalide, Partie
 from vaisseau.regards import equipement
 
@@ -368,6 +370,52 @@ class Drones(unittest.TestCase):
             b.ordres["drones"], b.intrusion = "eclairage", 990
             b._jouer_piratage(0, 100)
         self.assertEqual([p.nom for p in b.flotte], ["Garde rapproché"])
+
+    def pousse(self, b, g):
+        """Donne à tous ses drones un moteur de g."""
+        patch.object(type(b.flotte[0].drone()), "acceleration", g).start()
+        self.addCleanup(patch.stopall)
+        b.ordres["drones"] = "eclairage"
+
+    def test_leur_ia_s_arrete_avant_la_casse(self):
+        b = self.avec("eclaireur")
+        self.pousse(b, 30)
+        limite = b.vue_drones()[0]["limite"]
+        self.assertAlmostEqual(b.poussee_drones() * 1000 / 9.81, limite, delta=.06)
+        for _ in range(60):
+            b._voler_drones()
+        self.assertEqual(etat(b.flotte[0]), 1000)
+        self.assertEqual(b.vue_drones()[0]["effort"], 0)
+
+    def test_force_il_tient_un_moment_puis_casse(self):
+        b = self.avec("eclaireur")
+        self.pousse(b, 20)
+        b.lancer_drone(0, True)
+        self.assertAlmostEqual(b.poussee_drones() * 1000 / 9.81, 20)
+        b._voler_drones()
+        self.assertEqual(etat(b.flotte[0]), 1000)                  # la force est déjà trop grande, le dommage vient après
+        self.assertGreater(b.vue_drones()[0]["effort"], 0)
+        for _ in range(60):
+            if b.flotte:
+                b._voler_drones()
+        self.assertTrue(not b.flotte or etat(b.flotte[0]) < 1000)
+        self.assertTrue(any("secoué" in x or "perdu" in x for _, x in b.journal))
+
+    def test_un_drone_abime_s_arrete_plus_tot(self):
+        b = self.avec("eclaireur")
+        avant = b.vue_drones()[0]["limite"]
+        for p in b.flotte[0].pieces:
+            p["etat"] = 500
+        b._recompter()
+        self.assertLess(b.vue_drones()[0]["limite"], avant)
+
+    def test_celui_qui_pense_seul_recoit_l_ordre_avant_de_partir(self):
+        b = self.avec("garde")
+        b.lancer_drone(0, True)
+        b.ordres["drones"] = "eclairage"
+        for n, oui in ((0, False), (7, True), (None, True)):
+            with self.assertRaises(OrdreInvalide):
+                b.lancer_drone(n, oui)
 
     def test_ils_finissent_leurs_batailles(self):
         for k in ("eclaireur", "tireur", "porteur", "ligne", "foudre"):

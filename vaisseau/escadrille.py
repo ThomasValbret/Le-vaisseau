@@ -7,7 +7,9 @@ toucher pièce par pièce. Il revient abîmé, et reste abîmé tant qu'on ne l'
 from math import hypot
 
 from objets import armes as A
-from objets.atelier import COTES, FORMES, Plan
+from objets import effort as E
+from objets import tenue as T
+from objets.atelier import COTES, SEUIL_MARCHE, FORMES, Plan
 from objets.atelier import Interdit as PoseInterdite
 from objets.atelier import modele as plan_modele
 from objets.atelier import pieces, regle
@@ -18,7 +20,7 @@ from objets.munitions import assemblables
 from objets.munitions import modele as munition
 
 from .arsenal import MISSILES, enregistrer
-from .moteur import ECHELLE
+from .moteur import ECHELLE, OrdreInvalide
 
 PLACES_HANGAR = 2          # places de drone par tuile de hangar
 DEGATS_DRONE = .12         # millièmes de vaisseau par point : un drone vise bien, mais n'a pas l'énergie d'un vaisseau
@@ -153,6 +155,8 @@ class Escadrille:
         self.flotte = [Plan.importer(x) if isinstance(x, dict) else x for x in bord.get("flotte", ())][:self.drones] if self.drones else []
         self._construite = bool(self.flotte)
         self._prets_drones, self._coups = {}, {}
+        self._numeros = {id(p): n for n, p in enumerate(self.flotte)}
+        self.lances, self._tenues, self.g_drones = set(), {}, 0.0      # lancés : ceux dont l'IA a l'ordre de passer sa limite
         if self.flotte:
             self.drones = len(self.flotte)
             self._recompter()
@@ -161,26 +165,60 @@ class Escadrille:
         """Le profil et les armes de ce qui vole encore."""
         from .materiel import moyenne
         self.drones = len(self.flotte)
+        self._tenues = {id(p): T.tenues(p) for p in self.flotte}
         if self.flotte:
             self.profil = moyenne([p.drone().profil() for p in self.flotte], self.drones)
         self._armes = [[(f, cotes, enregistrer(f["id"], p) if "chercheur" in f else None) for f, cotes in p.armes()] for p in self.flotte]
 
     def poussee_drones(self):
-        """km/s² du plus lent : l'escadrille reste ensemble."""
-        return min(p.drone().acceleration for p in self.flotte) * 9.81 / 1000 if self.flotte else .06
+        """km/s² du plus lent : l'escadrille reste ensemble. Chaque IA s'arrête avant que son drone casse, sauf ordre."""
+        return min(map(self._g_permis, self.flotte)) * 9.81 / 1000 if self.flotte else .06
+
+    def _g_permis(self, p):
+        return E.permise(self._tenues[id(p)], p.drone().acceleration, id(p) in self.lances)
+
+    def lancer_drone(self, n, oui):
+        """Le capitaine ordonne à l'IA d'un drone de dépasser sa limite, ou la lui rend."""
+        self._en_cours()
+        self._present()
+        p = next((p for p in self.flotte if self._numeros[id(p)] == n), None)
+        if not p or isinstance(n, bool):
+            raise OrdreInvalide("Ce drone n'est plus là.")
+        if self.ordres["drones"] != "bord" and not p.drone().total["liaison"]:
+            raise OrdreInvalide(f"{p.nom} pense seul : une fois dehors, il ne reçoit plus d'ordre.")
+        if bool(oui) == (id(p) in self.lances):
+            return
+        (self.lances.add if oui else self.lances.discard)(id(p))
+        self._noter(f"{p.nom} : son IA " + ("a l'ordre de dépasser sa limite." if oui else "reprend sa limite."))
+
+    def _secouer_drones(self, g):
+        """Une seconde de cette accélération. D'abord rien, puis des fissures, puis des pièces perdues."""
+        self.g_drones = g
+        for p in list(self.flotte):
+            tenues = self._tenues[id(p)]
+            if g <= min(tenues, default=g) and not any(x.get("effort") for x in p.actives):
+                continue
+            avant = etat(p)
+            mortes = E.secouer(p, tenues, g, 1, SEUIL_MARCHE)
+            if mortes or etat(p) != avant:
+                self._apres_coup(p, mortes, "secoué")
 
     def _frapper_drone(self, p, force, *adresse):
         n = self._de("angle", *adresse)
         cote = list(COTES)[n % 4]
         rang = n // 4 % (plan_largeur(p) if cote in ("avant", "arriere") else p.hauteur)
-        mortes = p.frapper(cote, rang, force)
+        self._apres_coup(p, p.frapper(cote, rang, force), "touché")
+
+    def _apres_coup(self, p, mortes, comment):
         if _refuse(p) or not any(OBJETS[x["id"]].valeurs.get("poussee") for x in p.actives):
             self.flotte.remove(p)
             self._noter(f"{p.nom} : perdu.")
         elif mortes:
-            self._noter(f"{p.nom} touché : {', '.join(OBJETS[x].nom.lower() for x in mortes)} hors service.")
+            self._noter(f"{p.nom} {comment} : {', '.join(OBJETS[x].nom.lower() for x in mortes)} hors service.")
         if mortes or p not in self.flotte:
             self._recompter()
+        else:
+            self._tenues[id(p)] = T.tenues(p)       # abîmée, une pièce tient moins bien
         if not self.flotte:
             self.ordres["drones"] = "bord"
 
@@ -248,7 +286,14 @@ class Escadrille:
         self._noter(f"{p.nom} tire : {MISSILES[missile]['nom']}.")
 
     def vue_drones(self):
-        return [{"nom": p.nom, "etat": etat(p), "armes": [f["nom"] for f, _ in p.armes()], "mortes": [OBJETS[x["id"]].nom for x in p.pieces if x["etat"] < 300]} for p in self.flotte]
+        return [{"n": self._numeros[id(p)], **self._vue_effort(p), "nom": p.nom, "etat": etat(p), "armes": [f["nom"] for f, _ in p.armes()], "mortes": [OBJETS[x["id"]].nom for x in p.pieces if x["etat"] < 300]} for p in self.flotte]
+
+    def _vue_effort(self, p):
+        tenues, moteur = self._tenues[id(p)], p.drone().acceleration
+        limite, piece = E.fragile(p, tenues)
+        cede = E.menacees(tenues, moteur)
+        return {"moteur": round(moteur, 1), "limite": round(limite, 1) if piece else None, "fragile": piece and OBJETS[piece].nom, "lance": id(p) in self.lances, "bride": moteur > limite,
+                "seul": not p.drone().total["liaison"], "cede": round(cede[0][1], 1) if cede else None, "effort": round(100 * min(1, max((x.get("effort", 0) for x in p.actives), default=0)))}
 
 
 def plan_largeur(p):
