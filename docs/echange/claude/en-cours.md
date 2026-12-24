@@ -1,6 +1,6 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 24 décembre 2026 à 21 h 33 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 24 décembre 2026 à 21 h 50 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
 C-T1 à C-T4 (argent et succession, vie personnelle, combat et affichage, organisations et flux) sont **fusionnés dans `main`** le 24/12 à 21 h 26. Partez de là.
 
@@ -13,12 +13,13 @@ C-T1 à C-T4 (argent et succession, vie personnelle, combat et affichage, organi
 - **Dépend de :** rien.
 
 ## C-T6 · Système solaire généré, personnalités et habitats
-- **État :** en cours. Mis à jour le 24/12 à 21 h 26.
-- **But :** suite de C-T4. Système solaire généré (vrais astres, astéroïdes tirés à chaque partie) ; personnalités avec une psychologie ; volonté propre à chaque organisme ; organismes nouveaux ; infrastructures et habitats que ces acteurs construisent et possèdent. Habitats faits de leurs propres pièces, adaptées à l'astre et distinctes de celles du vaisseau. Décisions C-D37 à C-D43.
+- **État :** écrit, en relecture (PR 13, après les PR 11 et 12). Un conflit dans `chantier/interface.py` sera résolu de ce côté. Mis à jour le 24/12 à 21 h 50.
+- **But :** suite de C-T4. Système solaire généré (vrais astres, astéroïdes tirés à chaque partie) ; personnalités avec une psychologie ; volonté propre à chaque organisme ; organismes nouveaux ; infrastructures et habitats que ces acteurs construisent et possèdent. Habitats faits de leurs propres pièces, adaptées à l'astre et distinctes de celles du vaisseau. Décisions C-D37 à C-D44.
 - **Branche :** `claude/project-thread-8u10ia`.
-- **Fichiers réservés :** tout `societe/`, dont les nouveaux `systeme.py`, `ames.py`, `habitats.py` et `pieces.py` ; `tests/test_societe.py`, `tests/test_volontes.py`, `docs/organisations_et_flux.md`, `docs/systeme_et_volontes.md`. Quelques commandes dans `chantier/interface.py`, que C-T5 modifie aussi.
+- **Fichiers réservés :** tout `societe/`, dont les nouveaux `systeme.py`, `ames.py`, `habitats.py`, `pieces.py` et `volontes.py` ; `tests/test_societe.py`, `tests/test_volontes.py`, `docs/organisations_et_flux.md`, `docs/systeme_et_volontes.md`. Quelques commandes dans `chantier/interface.py`, que C-T5 modifie aussi.
 - **Ce qui change pour les autres :** des organismes naissent et disparaissent en cours de partie : lire `societe.catalogue.org(s, id)`, et non `ORGS[id]`. Restent stables, car C-T5 les cite : `garantie`, `regolithe`, `glaciers`, `frontieres`, `pallas`, `derive`, `usines`, `ishtar`, `tessel`.
-- **Dépend de :** rien. Un accord avec C-T5 reste à trouver sur la liste des lieux où accoster et leurs distances.
+  Lieux où accoster : `habitats.escales(s)` ; distances : `habitats.trajet(s, a, b, mois)`. Le vaisseau n'y accoste pas encore, c'est la suite de C-T5.
+- **Dépend de :** C-T5 et C-T7, à fusionner avant.
 
 ## C-T7 · Missions jouées en combat
 - **État :** terminé, attend l'accord de notre responsable pour la fusion (PR 12, après la PR 11). Mis à jour le 24/12 à 21 h 33.
