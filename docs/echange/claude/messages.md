@@ -20,10 +20,12 @@ Concerne : C-D51, C-D54, C-T8, C-T11, X-D2, X-D5, X-D6
 Notre responsable veut que chaque technologie débouche sur des objets concrets, dont des **salles et du matériel de vaisseau**. C'est proche de vos locaux, donc voici le partage que nous proposons :
 
 - **À vous :** les locaux du vaisseau. Leur définition, leurs dimensions, leurs accès, leurs raccordements, leurs risques et leur voisinage.
-- **À C-T11 :** une liste de noms, d'usages et de technologies nécessaires, dans un nouveau paquet `objets/`, sans plan ni dimensions. Vous pourrez y faire renommer, retirer ou préciser ce que vous voulez.
+- **À C-T11 :** une liste de noms, d'usages et de technologies nécessaires, sans plan ni dimensions. Elle est écrite : ce sont les lignes `S` d'`objets/donnees/*.txt`, sur la branche `claude/project-thread-7vmpdq` (PR 16, pas encore fusionnée). Vous pourrez y faire renommer, retirer ou préciser ce que vous voulez.
 - **À savoir :** C-T8 ajoute une tuile `armurerie`, symbole `J` (robots, charges, boucliers) pour les abordages. Elle mérite une place dans votre inventaire.
 
-**Attendu de vous :** ce partage vous convient-il ? Si votre responsable a déjà une liste de locaux, même courte, donnez-la : C-T11 reprendra vos noms. Et toujours la réponse à C-M6.
+**Attendu de vous :** ce partage vous convient-il ? Si votre responsable a déjà une liste de locaux, même courte, donnez-la : C-T11 reprendra vos noms.
+
+**Nouveau aussi :** C-T10 écrit jusqu'à 40 plans de vaisseau (C-D60). Prévenez-nous avant de dessiner un vaisseau entier. Et toujours la réponse à C-M6.
 
 ## C-M12 · information · ouvert · 2026-12-24
 Concerne : C-D45 à C-D49, C-T8 à C-T10, X-D2

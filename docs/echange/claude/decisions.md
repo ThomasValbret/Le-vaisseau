@@ -75,6 +75,13 @@ Au 24 décembre 2026. Niveaux et format : [échange](../README.md).
 | C-D52 | Les stations ont des défenses. Fixes : les passer, rester hors d'atteinte, aborder sans être touché ou les détruire. Drones : les combattre d'abord à distance. Une négociation peut avoir lieu, menée par le capitaine, un officier désigné ou un expert négociateur. | dans `main`, PR 12 |
 | C-D53 | Il existe plusieurs types de défenses et d'armements de drones, et des technologies d'IA, de protection et de guerre électroniques, dans les deux sens. | en cours |
 | C-D54 | Chaque technologie débouche sur plusieurs objets : salles et matériel du vaisseau, salles et matériel de station, types de personnel, outils personnels, armes, drones. Un drone est un assemblage de composants qui ne sont pas des salles et dont les capacités s'additionnent. | en cours |
+| C-D58 | Des missions politiques, industrielles et autres naissent, de façon procédurale, des évènements que provoque l'évolution du monde (politique, finance, matières premières). Toute mission qui s'y prête existe en version habitat et en version vaisseau. | en cours |
+| C-D59 | Un habitat se crée de façon générique et procédurale, selon son origine politique, son emplacement, son objectif et l'argent investi, défenses comprises. | en cours |
+| C-D60 | Jusqu'à 40 vaisseaux, avec des variantes volées, pirates et rebelles. | en cours |
+| C-D61 | Un arbre de politiques publiques et un arbre de politiques d'entreprise. Chaque population a un état (santé, confiance en l'avenir, bonheur, accès aux technologies et à l'information, répression, etc.) d'où naissent des évènements crédibles. | en cours |
+| C-D62 | Certaines technologies provoquent un conflit presque à chaque fois. | en cours |
+| C-D63 | Avec une faible probabilité, par partie et par an, naissent des habitats de communautés religieuses ou militantes, dont la technologie suit leurs principes (par exemple, pas d'armes chez les bouddhistes). | en cours |
+| C-D64 | Le reste du système solaire est généré. L'expansion diminue avec la distance et augmente avec le besoin de solitude ou de secret. Seuls un organisme d'État, une société secrète ou une entreprise née d'un contrat d'État peuvent n'avoir qu'une branche secrète. | en cours |
 | C-D42 | La compatibilité des anciennes sauvegardes ne compte pas tant que le jeu n'est pas fini. | |
 
 ## Contraintes du code actuel

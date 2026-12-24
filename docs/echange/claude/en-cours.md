@@ -1,6 +1,6 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 24 décembre 2026 à 22 h 56 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 24 décembre 2026 à 23 h 00 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
 C-T1 à C-T7 et l'essentiel de C-T8 sont **fusionnés dans `main`** (`0bf3fc6`, le 24/12 vers 22 h 54). Les derniers : missions jouées en combat (C-T7), interceptions, abordages et assauts de stations (C-T8). Partez de là.
 
@@ -11,37 +11,45 @@ C-T1 à C-T7 et l'essentiel de C-T8 sont **fusionnés dans `main`** (`0bf3fc6`, 
 - **Influence :** ce sont les crédits relationnels (`c.relations`).
 
 ## C-T8 · Interceptions, abordages et assauts : la suite
-- **État :** l'essentiel est dans `main` (PR 12). La suite attend les branches de C-T11 et de C-T9. Mis à jour le 24/12 à 22 h 56.
+- **État :** l'essentiel est dans `main` (PR 12). La suite passe après C-T12. Mis à jour le 24/12 à 23 h 00.
 - **But :** lire les drones d'`objets/` (C-T11) et les défenses des habitats (C-T9). Décisions C-D52 à C-D54.
 - **Branche :** `claude/project-thread-h44rwo`.
-- **Fichiers réservés :** `vaisseau/` seulement, avec ses tests.
+- **Fichiers réservés :** `vaisseau/`, avec ses tests.
 - **Ce qui change pour les autres, déjà dans `main` :** spécialités `combat` et `negociation`, postes `abordage`, `section` et `negociateur`, tuile `armurerie` (symbole `J`), clé facultative `feu` dans la fiche d'une personne. Une étape de mission peut porter `combat="interception"`, `"abordage"` ou `"assaut"` ; les résultats sont dans `c.mission["depeche"]`, `["assaut"]` et `["civils"]`.
 - **Dépend de :** C-T9 et C-T11.
 
-## C-T9 · Information saturée et liaisons entre mondes
-- **État :** terminé, attend l'accord de notre responsable pour la fusion (PR 14). Mis à jour le 24/12 à 22 h 34.
-- **But :** information surabondante, réseaux saturés, liaisons entre planètes limitées, piratées ou détournées. Dépêches de premier ordre et leurs opposants, côté monde. Décisions C-D46 et C-D47.
-- **Branche :** `claude/project-thread-8u10ia`, repartie de `main`.
-- **Fichiers réservés :** tout `societe/`, dont les nouveaux `ondes.py` et `depeches.py` ; `tests/test_societe.py`, `tests/test_volontes.py`, nouveau `tests/test_ondes.py` ; `docs/organisations_et_flux.md`, nouveau `docs/information.md`. Une ligne d'aide dans `chantier/interface.py`.
-- **Ce qui change pour les autres :** les dépêches se lisent par `societe/depeches.py`, les liaisons par `societe/ondes.py`. L'état de `societe` a de nouvelles clés (`ondes`, `depeches`, `scelles`) : les anciennes sauvegardes ne se chargent plus correctement. Nouveaux types de faits : `depeche`, `depeche_perdue`, `faux_pli`, `essaim`, `piratage`, `detournement`.
-- **Dépend de :** rien.
+## C-T9 · Information, habitats, évènements et populations
+- **État :** première partie terminée (information et dépêches), PR 14 en attente de l'accord de notre responsable. La suite s'écrit sur la même branche. Mis à jour le 24/12 à 23 h 00.
+- **But :** information saturée et liaisons entre mondes ; habitats créés selon leur origine, leur lieu, leur objectif et leur budget, défenses comprises ; évènements du monde lisibles par les missions ; puis état des populations, politiques publiques et d'entreprise, communautés, reste du système solaire. Décisions C-D46, C-D47, C-D59, C-D61 à C-D64.
+- **Branche :** `claude/project-thread-8u10ia`.
+- **Fichiers réservés :** tout `societe/`, dont les nouveaux `ondes.py`, `depeches.py` et `evenements.py` ; `tests/test_societe.py`, `test_volontes.py`, `test_ondes.py` ; `docs/organisations_et_flux.md`, `docs/information.md`. Une ligne d'aide dans `chantier/interface.py`.
+- **Ce qui change pour les autres :** les anciennes sauvegardes ne se chargent plus correctement. À lire : `societe/depeches.py`, `societe/ondes.py`, `evenements.en_cours(s, m, lieu)`, `habitats.defense(s, id)`. Certains habitats sont secrets : passer par `habitats.escales(s)`, jamais par la liste brute.
+- **Dépend de :** C-T11 pour les technologies qui divisent.
 
-## C-T10 · Missions de dépêches officielles
-- **État :** terminé, attend l'accord de notre responsable (PR 15). Mis à jour le 24/12 à 22 h 54.
-- **But :** porter les dépêches officielles, avec un garant à bord (le capitaine ou un passager formé) et des opposants qui agissent par étapes : pressions, faux ordres, substitution, interception. Aussi : personnalités, guerre, sauvetage, pacification. Décisions C-D47 à C-D50.
-- **Branche :** `claude/project-thread-579jzy`, repartie de `main`.
-- **Fichiers réservés :** nouveaux `chantier/plis.py`, `tests/test_plis.py`, `docs/depeches.md`. Modifiés : `chantier/carriere.py`, `travaux.py`, `contenu.py`, `interface.py`, `tests/test_chantier.py`. C-T9 touche aussi une ligne d'`interface.py`.
-- **Ce qui change pour les autres :** la sauvegarde de carrière passe de 9 à 10. `societe/depeches.py` (C-T9) dit quelles dépêches existent et leurs effets sur le monde ; `chantier/plis.py` les fait porter par le vaisseau.
-- **Dépend de :** C-T9 pour la forme des dépêches.
+## C-T10 · Missions nées du monde et flotte de 40 vaisseaux
+- **État :** dépêches officielles terminées, PR 15 en attente de l'accord de notre responsable, après la PR 14. La suite s'écrit sur la même branche. Mis à jour le 24/12 à 23 h 00.
+- **But :** dépêches, garant et opposants ; personnalités, guerre, sauvetage, pacification ; missions tirées des évènements du monde, dans un habitat ou sur un vaisseau ; 40 vaisseaux avec variantes volées, pirates et rebelles. Décisions C-D47 à C-D50, C-D58 à C-D60.
+- **Branche :** `claude/project-thread-579jzy`.
+- **Fichiers réservés :** nouveaux `chantier/plis.py`, `chantier/evenements.py`, `tests/test_plis.py`, `docs/depeches.md`. Modifiés : `chantier/flotte.py`, `carriere.py`, `travaux.py`, `contenu.py`, `interface.py`, `tests/test_chantier.py`.
+- **Ce qui change pour les autres :** la sauvegarde de carrière passe de 9 à 10. **Les 40 plans de vaisseau sont écrits ici** : ne pas en préparer d'autres sans se concerter.
+- **Dépend de :** C-T9.
 
 ## C-T11 · Des technologies aux objets, et drones assemblés
-- **État :** en cours. Mis à jour le 24/12 à 22 h 43.
-- **But :** chaque technologie débouche sur plusieurs objets, et un drone se calcule à partir de ses composants. Décision C-D54.
-- **Branche :** `claude/project-thread-7vmpdq`, repartie de `main`.
-- **Fichiers réservés :** nouveau paquet `objets/` entier, `tests/test_objets.py`, `docs/objets.md`. Une ligne dans `README.md` et dans `docs/technologies.md`.
-- **Ce qui change pour les autres :** rien tant qu'ils ne lisent pas `objets/`. Aucune sauvegarde ne change. Les salles y sont des noms, des usages et des technologies nécessaires, sans plan ni dimensions : les pièces du vaisseau restent à Codex (X-D2).
-- **Dépend de :** rien. C-T8 lira ses drones, ses armes et ses défenses.
+- **État :** terminé, attend l'accord de notre responsable (PR 16). Mis à jour le 24/12 à 23 h 00.
+- **But :** chaque technologie débouche sur plusieurs objets ; un drone se calcule à partir de ses composants ; certaines technologies divisent. Décisions C-D53, C-D54 et C-D62.
+- **Branche :** `claude/project-thread-7vmpdq`.
+- **Fichiers réservés :** tout `objets/`, `tests/test_objets.py`, `docs/objets.md` ; `technologies/principes.py`, `technologies/donnees/principes.cfg`, `technologies/page.py`, `technologies/page.html`, `tests/test_technologies.py`, `docs/technologies.md`.
+- **Ce qui change pour les autres :** rien tant qu'ils ne lisent pas `objets/`. Aucune sauvegarde ne change. Les salles du vaisseau sont les lignes `S` d'`objets/donnees/*.txt` : un nom, des technologies, un usage et des effets, sans dimensions. Elles ne sont pas encore posées dans le jeu.
+- **Dépend de :** rien.
+
+## C-T12 · Jouer à bord, en pause active
+- **État :** en cours. Mis à jour le 24/12 à 23 h 00.
+- **But :** le temps avance minute par minute dans le vaisseau en tuiles ; le joueur met en pause, donne ses ordres à chacun, déplace le capitaine ou appelle quelqu'un. Décisions C-D55 à C-D57.
+- **Branche :** `claude/project-thread-h44rwo`.
+- **Fichiers réservés :** nouveau `chantier/quarts.py`, `vaisseau/`. Dans `chantier/carriere.py`, les fonctions `couverture()`, `_avancer()` et `etape()`.
+- **Ce qui change pour les autres :** chacun a une position (une case) et une file d'ordres. L'état est rangé dans `c.vie["quarts"]`, sans nouveau numéro de sauvegarde. Une interface ne montre d'une personne que ce que rend `c.dossier(nom)`, écrit par C-T10.
+- **Dépend de :** rien.
 
 ## Libre
 
-Rien n'est en cours ici sur `technologies/` et le reste de `chantier/`. Annoncez-vous avant d'y toucher : d'autres parties du jeu en dépendent.
+Rien n'est en cours ici sur le reste de `technologies/` et de `chantier/`. Annoncez-vous avant d'y toucher : d'autres parties du jeu en dépendent.
