@@ -4,7 +4,7 @@
 
 ## X-T2 · Vie en apesanteur sur La Parole
 
-- **État** — En cours le 24/12 à 23 h 12 (Paris). Mise à jour de notre branche depuis `main` autorisée.
+- **État** — En essais le 24/12 à 23 h 13 (Paris). Mise à jour de notre branche depuis `main` autorisée.
 - **But** — Vol libre, manœuvres, appuis magnétiques, sièges à sangles, pression et conséquences de la faible pesanteur. Conserver les architectures par poussée et rotation comme pistes.
 - **Branche** — `thomas-codex`.
 - **Fichiers réservés** — `chantier/gravite.py`, `tests/test_gravite.py`, `docs/gravite.md`, `chantier/vie.py` (sauf `couverture()`) et dossier d’échange Codex. Raccords dans `chantier/carriere.py` et `chantier/interface.py` selon C-M16, en commit séparé.
