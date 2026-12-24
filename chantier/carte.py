@@ -1,0 +1,124 @@
+"""La carte du système, telle que notre vaisseau peut la dresser.
+
+Les astres et les ports sont publics. Pour les vaisseaux, on ne dispose que de trois sources : ce que leur transpondeur déclare,
+ce que nos amis nous disent de leurs patrouilles, et ce que nos capteurs voient. Un transpondeur peut mentir. Rien ici ne change la partie.
+Unités astronomiques, Soleil en (0, 0), dates en jours de la partie.
+"""
+from math import dist, sqrt
+
+from societe import navires as N
+from societe import orbites as R
+from societe import reseau as SO
+from societe.catalogue import minutes, org
+from societe.habitats import escales
+from societe.systeme import generer
+
+from . import allegeance as A
+from . import contenu as C
+from . import histoire as H
+from . import travaux as T
+
+OEIL, CAPTEUR, PORT = 0.02, 0.06, 0.05  # ua : ce que l'on voit sans rien, par capteur, et en plus à quai
+AMI = 25                                # contact à partir duquel on nous confie où sont les patrouilles
+KM_S = R.UA_KM / 86400                  # une ua par jour, en km/s
+
+
+def _nom(s, a):
+    return s["ames"][a]["nom"] if a in s["ames"] else org(s, a).nom
+
+
+def portee(c):
+    return round(OEIL + CAPTEUR * c.vaisseau.nombre("capteur") + (0 if c.mission else PORT), 3)
+
+
+# --- Nous --------------------------------------------------------------------------------
+def route(c):
+    """Notre voyage : [tronçon], chacun lisible comme un navire de societe/navires.py. Vide à quai."""
+    if not c.mission:
+        return []
+    m, s, debut = c.mission["contenu"], c.societe, c.jour - c.mission["jours"]
+    fin, derive = debut + max(1, c.mission["duree"], c.mission["jours"]), c.mission.get("plan", {}).get("derive", 0)
+    t0, t1 = R.mois_du_jour(debut), R.mois_du_jour(fin)
+    p, q = R.position(s, m["de"], t0), R.position(s, m["vers"], t1)
+    if "etape" in m and (m["etape"]["id"] in s["habitats"]):
+        a, b = (sqrt(x) for x in m["troncons"])
+        tm = t0 + (t1 - t0) * a / (a + b)
+        bouts = [(m["de"], m["etape"]["id"], t0, tm, p, R.position(s, m["etape"]["id"], tm)), (m["etape"]["id"], m["vers"], tm, t1, R.position(s, m["etape"]["id"], tm), q)]
+    elif m.get("ua"):  # une escorte : on s'éloigne du Soleil, puis on revient
+        tm, n = (t0 + t1) / 2, sqrt(p[0] ** 2 + p[1] ** 2)
+        loin = p[0] * (1 + m["ua"] / n), p[1] * (1 + m["ua"] / n)
+        bouts = [(m["de"], None, t0, tm, p, loin), (None, m["vers"], tm, t1, loin, q)]
+    else:
+        bouts = [(m["de"], m["vers"], t0, t1, p, q)]
+    return [{"de": a, "vers": b, "depart": x, "arrivee": y, "trace": [list(z) for z in R.tracer(u, v)[1]], "elans": [R.vitesse(s, a, x) if a else (0, 0), R.vitesse(s, b, y) if b else (0, 0)], "derive": derive} for a, b, x, y, u, v in bouts]
+
+
+def notre_position(c, dans=0):
+    """(x, y) du vaisseau dans tant de jours, selon son plan de vol."""
+    quand = R.mois_du_jour(c.jour + dans)
+    for n in route(c):
+        if quand < n["arrivee"]:
+            return N.situer(n, quand)
+    return R.position(c.societe, c.mission["contenu"]["vers"] if c.mission else c.lieu, quand)
+
+
+def _bord(c, dans):
+    x, y = notre_position(c, dans)
+    suite, troncons = notre_position(c, dans + 0.01), route(c)
+    m = c.mission and c.mission["contenu"]
+    return {"x": x, "y": y, "vitesse": round(dist((x, y), suite) * 100 * KM_S, 1), "port": None if m else c.lieu, "de": m and m["de"], "vers": m and m["vers"], "etape": m and m.get("etape"),
+            "trace": [p for n in troncons for p in R.dessiner(n)],
+            "depart": troncons and R.jour_du_mois(troncons[0]["depart"]) or None, "arrivee": troncons and R.jour_du_mois(troncons[-1]["arrivee"]) or None, "portee": portee(c)}
+
+
+# --- Les autres --------------------------------------------------------------------------
+def _parole(c, o):
+    """Ce que vaut, sur 100, ce que déclare ce propriétaire."""
+    return round(100 * (0.5 + c.societe["orgs"][o]["franchise"] / 200) * SO._doute(c.monde))
+
+
+def _vu(c, n, quand, nous, oeil):
+    """Ce que l'on sait d'un navire, ou None."""
+    s = c.societe
+    vrai = N.situer(n, quand)
+    vu = "capteurs" if dist(vrai, nous) <= oeil else "allié" if n["genre"] == "patrouille" and T.contact(c, n["proprio"]) >= AMI else "transpondeur" if n["genre"] != "patrouille" else None
+    if vu is None:
+        return None
+    dit = n
+    if n["clandestin"] and vu != "capteurs":  # il déclare un autre port, et l'on calcule sa place d'après cela
+        dit = {**n, "vers": n["annonce"], "trace": [list(x) for x in R.tracer(R.position(s, n["de"], n["depart"]), R.position(s, n["annonce"], n["arrivee"]))[1]], "elans": [n["elans"][0], R.vitesse(s, n["annonce"], n["arrivee"])]}
+    x, y = N.situer(dit, quand)
+    loin = dist((x, y), nous)
+    return {**{k: dit[k] for k in ("id", "nom", "genre", "proprio", "charge", "de", "vers")}, "trace": R.dessiner(dit), "nom_genre": N.GENRES[n["genre"]], "nom_proprio": _nom(s, n["proprio"]), "x": x, "y": y,
+            "vitesse": round(dist((x, y), N.situer(dit, quand + 0.01 / H.MOIS)) * 100 * KM_S, 1), "distance": round(loin, 4), "delai": round(minutes(loin), 2), "depart": R.jour_du_mois(n["depart"]), "arrivee": R.jour_du_mois(n["arrivee"]),
+            "vu": vu, "fiabilite": 95 if vu == "capteurs" else _parole(c, n["proprio"]), "douteux": n["clandestin"] and vu == "capteurs"}
+
+
+def carte(c, dans=0):
+    """Tout ce que l'on peut placer sur la carte dans tant de jours, fractions comprises. Voir docs/carte.md."""
+    s, quand, corps = c.societe, R.mois_du_jour(c.jour + dans), generer(c.societe["graine"])
+    places = {k: R.position(s, k, quand) for k in corps}
+    bord, oeil = _bord(c, dans), portee(c)
+    nous = bord["x"], bord["y"]
+    vus = [_vu(c, n, quand, nous, oeil) for n in N.en_route(s, quand)]
+    return {
+        "date": f"{int(quand % 1 * H.MOIS + 1e-6) + 1} {H.date(int(quand))}", "jour": c.jour + dans,
+        "astres": [{"id": k, "nom": x.nom, "genre": x.genre, "region": x.region, "rayon": x.rayon, "x": places[k][0], "y": places[k][1], "parent": R.parent(k), "orbite": R.orbite(x), "sonde": bool(s["astres"][k]["annonce"]), "gisements": dict(s["astres"][k]["annonce"])} for k, x in corps.items()],
+        "habitats": [{**{k: h[k] for k in ("id", "nom", "corps", "nature", "population", "proprio")}, "nom_proprio": _nom(s, h["proprio"]), "x": places[h["corps"]][0], "y": places[h["corps"]][1]} for h in escales(s)],
+        "ports": [{"nom": l, "corps": R.CENTRES[l], "x": places[R.CENTRES[l]][0], "y": places[R.CENTRES[l]][1], "ferme": A.refuse(c, l)} for l in C.LIEUX],
+        "navires": [n for n in vus if n], "bord": bord,
+    }
+
+
+def ecran(c):
+    """La carte en mots : les ports, puis les navires les plus proches."""
+    x = carte(c)
+    b, nous = x["bord"], (x["bord"]["x"], x["bord"]["y"])
+    lignes = [f"{x['date']}, " + (f"à quai : {b['port']}" if b["port"] else f"en route de {b['de']} vers {b['vers']}, {b['vitesse']:.0f} km/s, encore {max(0, b['arrivee'] - x['jour']):.0f} jours") + f". Nos capteurs portent à {b['portee']:g} ua."]
+    for p in x["ports"]:
+        d = dist(nous, (p["x"], p["y"]))
+        lignes.append(f"  {p['nom']:9} {d:6.2f} ua   message : {minutes(d):5.1f} min" + ("   port fermé" if p["ferme"] else ""))
+    lignes.append(f"{len(x['navires'])} NAVIRES CONNUS, les plus proches d'abord")
+    for n in sorted(x["navires"], key=lambda n: (n["distance"], n["id"]))[:14]:
+        lignes.append(f"  {n['nom']:20} {n['nom_genre']:20} {n['distance']:5.2f} ua  {n['vitesse']:4.0f} km/s  {n['de']} vers {n['vers']}, {n['charge'] or 'rien de déclaré'}  [{n['vu']}, {n['fiabilite']} %{', transpondeur menteur' if n['douteux'] else ''}]")
+    return "\n".join(lignes)

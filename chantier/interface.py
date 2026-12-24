@@ -9,7 +9,9 @@ from societe.catalogue import FACTION, OU, org
 from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS, libelle_effet, MONDE
 
 from . import allegeance as A
+from . import armurerie as AM
 from . import besoins as B
+from . import carte as CA
 from . import contenu as C
 from . import dossiers as D
 from . import flotte as F
@@ -41,7 +43,8 @@ COMMANDER capitaine | verser N                vous, votre épargne, et ce que vo
           agrandir                            achète une cale plus grande, quand l'ONU ne la donne plus
 FLOTTE    vaisseaux | vaisseau MODÈLE         ce que l'on peut obtenir, et à quelles conditions
           obtenir | embarquer | restaurer | vendre MODÈLE
-MONDE     monde | pourquoi N                  les faits récents, et la chaîne de leurs causes
+MONDE     carte                               où sont les ports, notre vaisseau, et ceux que l'on connaît
+          monde | pourquoi N                  les faits récents, et la chaîne de leurs causes
           nouvelles | flux                    ce que l'on entend ici, et ce qui circule
           organisations [LIEU] | organisation NOM
           personnalites [LIEU] | personnalite NOM   qui compte, et ce qui les pousse
@@ -69,7 +72,7 @@ SERVIR    missions | accepter N | renoncer    ce que ce port propose, au lieu de
           partir | 1, 2, 3                    part en mission, puis répond aux évènements
           sortie                              une journée de réparations dans l'espace, en mission
           reporter                            fait un courrier avant une longue mission, ou la reprend
-""" + P.AIDE + """
+""" + P.AIDE + "\n" + AM.AIDE + """
 AUTRE     sauver FICHIER | charger FICHIER | aide | quitter"""
 
 
@@ -526,7 +529,7 @@ def executer(c, ligne):
         return args[0]
 
     try:
-        ecrans = {"plan": ecran_plan, "capitaine": ecran_capitaine, "camp": ecran_camp, "etat": ecran_etat, "catalogue": ecran_catalogue, "materiaux": ecran_materiaux,
+        ecrans = {"plan": ecran_plan, "carte": CA.ecran, "capitaine": ecran_capitaine, "camp": ecran_camp, "etat": ecran_etat, "catalogue": ecran_catalogue, "materiaux": ecran_materiaux,
                   "technos": ecran_technos, "contrats": ecran_contrats, "port": ecran_port, "equipage": ecran_equipage, "postes": ecran_postes, "monde": ecran_monde, "vie": ecran_vie, "besoins": ecran_besoins, "liens": ecran_liens, "mission": ecran_mission, "missions": ecran_missions, "vol": ecran_vol, "moteurs": ecran_moteurs, "vaisseaux": ecran_vaisseaux,
                   "journal": lambda c: "\n".join(f"[jour {j}] {t}" for j, t in c.journal) or "Rien encore.", "aide": lambda c: AIDE}
         if cmd == "regler":
@@ -546,7 +549,7 @@ def executer(c, ligne):
             return c, ("Signé" if signe else "Résilié") + f" : {C.CONTRATS[args[0]]['nom']}.", True
         if cmd in ecrans:
             return c, ecrans[cmd](c), True
-        texte = P.commande(c, cmd, args)
+        texte = P.commande(c, cmd, args) or AM.commande(c, cmd, args)
         if texte is not None:
             return c, texte, True
         if cmd == "quitter":

@@ -1,0 +1,81 @@
+"""Les vaisseaux des autres. Chaque cargaison, chaque foule et chaque menace du mois prend la route pour de bon.
+
+Un navire part à une date, vise l'endroit où son port sera, et disparaît de la liste une fois arrivé.
+Les comptes du monde restent ceux de reseau.py : une cargaison y est livrée le mois de son départ, le voyage ne fait que la montrer.
+"""
+
+from random import Random
+
+from chantier import histoire as H
+
+from . import orbites as R
+from .catalogue import BESOINS, LIEUX, au, jours, org
+
+NOMS = ("Aubaine", "Bon-Retour", "Constance", "Demi-Tour", "Embellie", "Fidèle", "Grande-Ourse", "Hirondelle", "Indulgence", "Juste-Prix", "Kermesse", "Longue-Vue", "Marraine", "Nonchalante", "Obstinée", "Patiente",
+        "Quatre-Vents", "Revenante", "Sans-Souci", "Tenace", "Une-Fois", "Vieille-Dame", "Wagon-Lit", "Yeux-Ouverts", "Zélée", "Bonne-Mère", "Clandestine", "Dernière-Chance", "Étourdie", "Fringale")
+GENRES = {"cargo": "cargo", "passagers": "paquebot", "exil": "convoi de réfugiés", "patrouille": "patrouille"}
+FOULE = 0.4       # milliers de voyageurs du mois à partir desquels un paquebot se remarque
+MENACE = 45       # hostilité au-delà de laquelle on envoie des patrouilles
+ALLURE = {"cargo": 1.0, "passagers": 0.8, "exil": 1.2, "patrouille": 0.6}  # durée, pour une poussée d'un centième de g
+
+
+def _lancer(s, r, genre, proprio, de, vers, mois, **plus):
+    depart = mois + r.random()
+    v = R.rendez_vous(s, de, vers, depart, lambda ua: jours(ua) * ALLURE[genre])
+    s["numero"] = s.get("numero", 0) + 1
+    return {"id": f"n{s['numero']}", "nom": f"{r.choice(NOMS)} {r.randint(2, 99)}", "genre": genre, "proprio": proprio, "de": de, "vers": vers, "depart": round(depart, 4), "arrivee": round(v["arrivee"], 4),
+            "trace": [[round(x, 5) for x in p] for p in v["trace"]], "elans": [[round(x, 5) for x in p] for p in v["elans"]], "charge": None, "clandestin": False, **plus}
+
+
+def _partants(s, m, mois):
+    """Ceux qui prennent la route ce mois-là."""
+    r, liste = Random(f"navires|{s['graine']}|{mois}"), []
+    for c in s["cargaisons"]:
+        plus = {"charge": f"{c['quoi']}, {c['tonnes']:g} kt".replace(".", ",")}
+        if c["clandestin"]:
+            ports = [l for l in LIEUX if l not in (c["depuis"], c["vers"])]
+            plus |= {"clandestin": True, "annonce": r.choice(ports)}
+        liste.append(_lancer(s, r, "cargo", c["de"], c["depuis"], c["vers"], mois, **plus))
+    foules = {}
+    for motif, de, vers, n in s["voyages"]:
+        cle = ("exil" if motif == "exil" else "passagers", de, vers)
+        foules[cle] = foules.get(cle, 0) + n
+    for (genre, de, vers), n in foules.items():
+        if n < FOULE and genre != "exil":
+            continue
+        ici = [o for o in au(s, de) if org(s, o).genre in (("ong", "onu") if genre == "exil" else ("corporation", "syndicat", "etat", "cite"))] or au(s, de)
+        liste.append(_lancer(s, r, genre, r.choice(ici), de, vers, mois, charge=f"{round(n * 1000):_} personnes".replace("_", " ")))
+    for cle, n in m["hostilite"].items():
+        if n > MENACE:
+            f, g = cle.split("|")[::r.choice((1, -1))]
+            liste.append(_lancer(s, r, "patrouille", s["pouvoir"][f], H.LIEU[f], H.LIEU[g], mois))
+    return liste
+
+
+def nouveau(s, m):
+    """Ceux qui sont déjà en route au premier jour : un cargo par besoin, comme les mois d'avant."""
+    s["navires"], r = [], Random(f"navires|{s['graine']}")
+    for mois in range(m["mois"] - 3, m["mois"] + 1):
+        s["cargaisons"] = []
+        for q, besoins in BESOINS.items():
+            for lieu, besoin in besoins.items():
+                sites = [x.split("@") for x in s["vendeurs"][q] if x.split("@")[1] != lieu]
+                if sites:
+                    o, depuis = r.choice(sites)
+                    s["cargaisons"].append({"quoi": q, "de": o, "depuis": depuis, "vers": lieu, "tonnes": round(besoin * r.uniform(0.3, 1), 2), "clandestin": r.random() < 0.05})
+        s["navires"] += _partants(s, m, mois)
+    s["navires"] = [n for n in s["navires"] if n["arrivee"] > m["mois"]]
+
+
+def avancer(s, m):
+    """Le mois passe : les arrivés disparaissent, d'autres partent."""
+    s["navires"] = [n for n in s.get("navires", ()) if n["arrivee"] > m["mois"] and n["proprio"] in s["orgs"]] + _partants(s, m, m["mois"])
+
+
+def en_route(s, mois):
+    return [n for n in s.get("navires", ()) if n["depart"] <= mois < n["arrivee"]]
+
+
+def situer(n, mois):
+    """(x, y) d'un navire à une date. Avant le départ et après l'arrivée, il est au bout de sa route."""
+    return R.suivre(n, mois)
