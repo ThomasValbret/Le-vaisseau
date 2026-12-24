@@ -4,7 +4,9 @@ from chantier import histoire as H
 from technologies.catalogue import TECHNOS
 
 from . import ames as A
+from . import depeches as D
 from . import habitats as B
+from . import ondes as O
 from . import reseau as R
 from .catalogue import DEPUIS, FACTION, GENRES, LIEUX, OU, au, chercher, distance, jours, minutes, org, trouver
 from .pieces import ACTIVITES, EQUIPEMENTS, MACHINES, PIECES, TRAVAIL, USURES, acces, equipements_voulus, pieces_d_installation
@@ -260,8 +262,38 @@ def nouvelles(s, m):
     return "\n".join(["Ce que le bord a entendu, avec sa fiabilité. Une version peu sûre peut être fausse : rien ne le dit, il faut aller voir.", *(lignes or ["  Rien encore."])])
 
 
+def ondes(s, lieu=None):
+    """La saturation de chaque monde, puis l'état des lignes entre eux. Sans dire qui écoute : on ne fait que s'en douter."""
+    o = s["ondes"]
+    lignes = ["Charge : ce que l'on veut transmettre, pour une capacité de 1. Au-delà, il faut choisir ce qui passe.", "SUR PLACE"]
+    for l in [lieu] if lieu else LIEUX:
+        x = o["lieux"][l]
+        total = sum(x[k] for k in O.SOURCES)
+        lignes.append(f"  {l:9} {x['charge']:5.2f}   " + ", ".join(f"{nom} {x[k] / total:.0%}" for k, nom in O.SOURCES.items()) + (f". Relais : {org(s, o['relais'][l]).nom}" if o["relais"].get(l) in s["orgs"] else ""))
+    lignes.append("ENTRE LES MONDES")
+    for cle, l in o["liens"].items():
+        a, b = cle.split("|")
+        if lieu in (None, a, b):
+            notes = [{"soleil": "le Soleil est sur la ligne", "tempête": "tempête solaire"}[l["coupure"]]] if l["coupure"] else []
+            notes += ["on soupçonne une écoute"] if l["pirate"] and l["pirate"]["doute"] else []
+            notes += ["des messages n'arrivent pas à ceux qu'ils visent"] if l["detour"] and l["detour"]["doute"] else []
+            lignes.append(f"  {a + ' et ' + b:20} {l['charge']:6.1f}   un message choisi sur {1 / l['passe']:.1f} arrive".replace(".", ",") + (f" ; {', '.join(notes)}" if notes else ""))
+    return "\n".join(lignes)
+
+
+def depeches(s, lieu=None):
+    """Ce qui attend un garant humain."""
+    lignes = ["Ce qui n'a de valeur que dit par un garant. Rien n'assure que ce soit vrai."]
+    for l in [lieu] if lieu else FACTION:
+        lignes.append(f"DEPUIS {l.upper()}")
+        for d in sorted((d for d in s["depeches"].values() if d["de"] == l and d["etat"] == "attend"), key=lambda d: -d["enjeu"]):
+            su = "déjà sur toutes les lèvres" if d["connue"] >= 65 else "des bruits courent" if d["connue"] >= 35 else "encore presque secrète"
+            lignes.append(f"  {D.FAMILLES[d['famille']]:22} pour {d['vers']:9} enjeu {d['enjeu']:3}   {d['objet']} ({su})")
+    return "\n".join(lignes)
+
+
 # Ce que la partie et python3 -m societe savent montrer.
-LISTES = {"organisations": organisations, "personnalites": personnalites, "astres": astres, "habitats": habitats}
+LISTES = {"organisations": organisations, "personnalites": personnalites, "astres": astres, "habitats": habitats, "ondes": ondes, "depeches": depeches}
 FICHES = {"organisation": organisation, "personnalite": personnalite, "astre": astre, "habitat": habitat}
 
 

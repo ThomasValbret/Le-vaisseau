@@ -7,6 +7,8 @@ python3 -m societe 7 5 personnalites Mars   capitaines d'industrie, savants, él
 python3 -m societe 7 5 astres               le système solaire et ses gisements ; puis astre NOM
 python3 -m societe 7 5 habitats             où l'on vit, et chez qui ; puis habitat NOM
 python3 -m societe 7 5 flux Ceinture        ressources, humains et fiabilité, vus d'un lieu
+python3 -m societe 7 5 ondes                qui sature les réseaux, et ce qui passe entre les mondes
+python3 -m societe 7 5 depeches Mars        ce qui y attend un garant humain
 python3 -m societe 7 5 chronique Mars       tout ce qui s'est passé, et ce que Mars en a entendu
 """
 

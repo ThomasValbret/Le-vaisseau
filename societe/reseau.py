@@ -17,6 +17,7 @@ from technologies.monde import DIFFUSION
 from technologies.monde import LIEUX as PORTS
 
 from . import depeches as D
+from . import ondes as O
 from . import volontes as V
 from .ames import verbe
 from .catalogue import ACCORD, AFFINITES, BESOINS, FACTION, GENRES, LIEUX, OU, au, distance, jours, org, pretendants
@@ -34,7 +35,9 @@ SUITES = {"accident": "On parle de centaines de morts.", "penurie": "Il y aurait
           "embargo": "Des vaisseaux auraient ouvert le feu.", "chute": "La rue aurait pris les armes.", "traite": "Une clause secrète livrerait un port.", "aide": "Le convoi cacherait des armes.",
           "secours": "Le convoi cacherait des armes.", "greve": "Tous les ports seraient fermés.", "majorite": "Le vote aurait été truqué.",
           "catastrophe": "On cacherait dix fois plus de morts.", "germe": "Des gens vivraient déjà là, et l'on n'en dirait rien.", "silence": "Les machines auraient reçu un autre ordre.", "independance": "On y aurait déjà distribué des armes.",
-          "fondation": "Les habitants n'auraient pas choisi d'y aller.", "ecart": "Tout serait à refaire.", "gisement": "Il y en aurait pour mille ans.", "deuil": "Ce ne serait pas une mort naturelle."}
+          "fondation": "Les habitants n'auraient pas choisi d'y aller.", "ecart": "Tout serait à refaire.", "gisement": "Il y en aurait pour mille ans.", "deuil": "Ce ne serait pas une mort naturelle.",
+          "depeche": "Le garant aurait lu autre chose.", "depeche_perdue": "On l'aurait fait disparaître.", "faux_pli": "Tous les plis seraient faux.", "piratage": "Toutes les lignes seraient écoutées.", "detournement": "Toutes les lignes seraient triées.",
+          "essaim": "Presque plus personne de vrai ne parlerait."}
 
 
 # --- Lecture -----------------------------------------------------------------------------
@@ -65,7 +68,7 @@ def fiabilite(s, m, a, b):
     portee = 1 / (1 + distance(la, lb, m["mois"]) / (5.5 + relais))
     vus = 0.7 + 0.3 * temoins(s, la, lb)
     parole = 0.6 + 0.4 * s["orgs"][a]["franchise"] / 100
-    return min(0.95, relation * portee * vus * parole * _doute(m))
+    return min(0.95, relation * portee * vus * parole * _doute(m) * O.nettete(s, la, lb))
 
 
 def credit(lien):
@@ -120,6 +123,7 @@ def nouveau(m, monde=None):
     for f in H.LIEU:
         s["pouvoir"][f] = max(pretendants(s, f), key=lambda o: s["orgs"][o]["influence"])
     V.animer(s, m, r)
+    O.nouveau(s, m, r)
     for _ in range(30):  # assez de voyages passés pour que des témoins existent
         _voyager(s, m, [])
     s["population"] = {l: float(x[3]) for l, x in LIEUX.items()}
@@ -237,6 +241,18 @@ def _circuler(s, m, r):
                 if x.lieu != y.lieu and r.random() < 0.35 * temoins(s, x.lieu, y.lieu):
                     lien = max(lien, 0.6 + 0.3 * franc / 100)  # quelqu'un fait le voyage : plus lent, plus sûr
                     quand_b = mois + ceil(jours(distance(x.lieu, y.lieu, mois)) / 30)
+                elif x.lieu != y.lieu:
+                    p = O.passe(s, a, b)
+                    if r.random() > p:
+                        if r.random() > 0.3:
+                            continue  # noyée parmi tout ce qui voulait passer
+                        quand_b += 2  # ou renvoyée plus tard
+                    pirate = O.lien(s, x.lieu, y.lieu)["pirate"]
+                    if pirate and pirate["qui"] in s["orgs"] and pirate["qui"] not in (a, b):
+                        n["route"].append([mois + 1, pirate["qui"], fiab * 0.9, ecart, a])  # il l'a lue avant tout le monde
+                        if r.random() < 0.25 and entente(s, pirate["qui"], a) < 0:
+                            n["route"].append([quand_b, b, fiab * credit(lien), min(NIEE, ecart + 1), a])  # et réécrite
+                            continue
                 haine = n.get("lieu") and FACTION.get(n["lieu"]) and entente(s, a, s["pouvoir"][FACTION[n["lieu"]]]) < -30 and franc < 60
                 version = min(NIEE, ecart + 1) if r.random() < (1 - lien) * (0.45 if haine else 0.25) else ecart
                 n["route"].append([quand_b, b, fiab * credit(lien), version, a])
@@ -503,6 +519,7 @@ def avancer(s, m, monde=None, lieu=None):
     _gouverner(s, m, r, monde, nouveaux)
     _agir(s, m, r)
     V.avancer(s, m, r, monde)
+    O.avancer(s, m, r)
     D.avancer(s, m, r)
     if m["mois"] % 3 == 0:
         for cle, v in s["ententes"].items():

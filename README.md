@@ -5,6 +5,7 @@ Le vaisseau : 2155-2255
 - [Équipage et histoires](docs/equipage_et_histoires.md)
 - [Le monde autour du vaisseau](docs/monde.md)
 - [Organisations et flux](docs/organisations_et_flux.md) : `python3 -m societe`
+- [L'information](docs/information.md) : réseaux saturés, lignes piratées et dépêches officielles, `python3 -m societe 7 5 ondes`
 - [Système solaire, personnalités et habitats](docs/systeme_et_volontes.md)
 - [Évolution](docs/evolution.md)
 - [Arbre des technologies](docs/technologies.md)

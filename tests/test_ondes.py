@@ -2,10 +2,14 @@
 import json
 import unittest
 from collections import Counter
+from random import Random
 
 from chantier import histoire as H
 from societe import depeches as D
-from societe.catalogue import FACTION
+from societe import ecrans as E
+from societe import ondes as O
+from societe import reseau as R
+from societe.catalogue import FACTION, LIEUX, au
 from tests.test_societe import mois, monde
 
 
@@ -82,6 +86,86 @@ class Depeches(unittest.TestCase):
         D.livrer(self.s, self.m, "d0", "exacte")
         nouveau = self.s["orgs"]["ishtar"]["dirigeant"]
         self.assertTrue(nouveau in self.s["ames"] and nouveau != chef)
+
+
+class Ondes(unittest.TestCase):
+    def setUp(self):
+        self.m, self.t, self.s = monde("ondes")
+
+    def test_une_planete_tient_a_peine_et_les_lignes_debordent(self):
+        lieux, lignes, coupees = [], [], 0
+        for _ in range(36):
+            mois(self.m, self.t, self.s)
+            lieux += [x["charge"] for x in self.s["ondes"]["lieux"].values()]
+            for cle, l in self.s["ondes"]["liens"].items():
+                coupees += l["coupure"] == "soleil"
+                if cle != "Lune|Terre":
+                    lignes.append(l["charge"])
+                else:
+                    self.assertNotEqual(l["coupure"], "soleil")
+        self.assertTrue(0.6 < sum(lieux) / len(lieux) < 1.3)
+        self.assertGreater(sum(lignes) / len(lignes), 10)
+        self.assertGreater(coupees, 0)
+
+    def test_la_distance_les_relais_et_le_bruit_decident_du_debit(self):
+        o, r = self.s["ondes"], Random(1)
+        O._mesurer(self.s, self.m, r)
+        lune, confins = O.lien(self.s, "Terre", "Lune")["passe"], O.lien(self.s, "Terre", "Confins")["passe"]
+        self.assertGreater(lune, 2 * confins)
+        avant = O.lien(self.s, "Terre", "Mars")["charge"]
+        o["essaims"].append({"maitre": "garantie", "cible": "regolithe", "lieu": "Terre", "taille": 60, "fin": 999})
+        O._mesurer(self.s, self.m, Random(1))
+        bruyante = O.lien(self.s, "Terre", "Mars")["charge"]
+        self.assertGreater(bruyante, avant)
+        for l in ("Terre", "Mars"):
+            self.s["effets"][l]["relais"] = 4
+        O._mesurer(self.s, self.m, Random(1))
+        self.assertLess(O.lien(self.s, "Terre", "Mars")["charge"], bruyante)
+
+    def test_celui_qui_tient_le_relais_passe_devant_et_trie(self):
+        a, b = au(self.s, "Terre")[:2]
+        c = au(self.s, "Mars")[0]
+        self.s["ondes"]["relais"] = {"Terre": a, "Mars": a}
+        l = O.lien(self.s, "Terre", "Mars")
+        l.update(passe=0.5, detour=None)
+        self.assertGreater(O.passe(self.s, a, c), O.passe(self.s, b, c))
+        l["detour"] = {"qui": a, "contre": b, "fin": 999, "doute": False}
+        self.assertLess(O.passe(self.s, b, c), 0.2)
+        self.assertEqual(O.liaison(self.s, self.m, "Mars", "Terre")["detour"], a)
+
+    def test_une_ligne_ecoutee_livre_les_secrets(self):
+        d = {"de": "Terre", "vers": "Mars"}
+        l = O.lien(self.s, "Terre", "Mars")
+        l["pirate"] = None
+        libre = O.fuiter(self.s, d, Random(3))
+        l["pirate"] = {"qui": "pallas", "fin": 999, "doute": False}
+        self.assertGreater(O.fuiter(self.s, d, Random(3)), libre + 5)
+        self.assertNotIn("soupçonne", E.ondes(self.s, "Mars"))
+        l["pirate"]["doute"] = True
+        self.assertIn("on soupçonne une écoute", E.ondes(self.s, "Mars"))
+
+    def test_un_message_coupe_n_empeche_pas_le_garant(self):
+        for l in self.s["ondes"]["liens"].values():
+            l["passe"] = 0.0
+        fait = H.ajouter(self.m, "accident", "Mars", texte="un essai")["id"]
+        R._ecouter_l_histoire(self.s, self.m)
+        R.temoigner(self.s, self.m, fait, "Terre", True)
+        n = next(n for n in self.s["nouvelles"] if n["fait"] == fait)
+        self.assertTrue(all(n["recues"][o][1] == 95 for o in au(self.s, "Terre")))
+
+    def test_les_coupables_finissent_devant_un_juge(self):
+        o = self.s["ondes"]
+        o["essaims"] = [{"maitre": "regolithe", "cible": "garantie", "lieu": "Terre", "taille": 10, "fin": 9999}]
+        r = Random(4)
+        while any(e["maitre"] == "regolithe" and e["fin"] == 9999 for e in o["essaims"]):
+            O._essaims(self.s, self.m, r)
+        n = next(n for n in self.m["faits"] if n["type"] == "essaim" and n["qui"] == "regolithe")
+        self.assertIn("9 000 voix inventées", n["texte"])
+
+    def test_ecrans(self):
+        for l in (None, *LIEUX):
+            self.assertIn("ENTRE LES MONDES", E.ondes(self.s, l))
+            self.assertIn("garant", E.depeches(self.s, l))
 
 
 if __name__ == "__main__":

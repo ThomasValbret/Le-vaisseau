@@ -14,6 +14,7 @@ from technologies.catalogue import TECHNOS
 
 from . import ames as A
 from . import habitats as B
+from . import ondes as O
 from .catalogue import BESOINS, FACTION, LIEUX, OU, a as a_, au, de, org
 
 FAMILLES = {"diplomatie": "Diplomatie", "marche": "Marché protégé", "armee": "Ordre militaire", "technologie": "Technique réglementée", "etat_civil": "État civil", "justice": "Décision de justice"}
@@ -52,7 +53,7 @@ def _sceller(s, m, r, famille, objet, emetteur, destinataire, vise=None, enjeu=4
     id_ = f"d{s['naissances']}"
     s["naissances"] += 1
     if vrai is None:
-        vrai = r.random() * 100 < 60 + 0.4 * s["orgs"][emetteur]["franchise"]
+        vrai = r.random() * 100 < 70 + 0.3 * s["orgs"][emetteur]["franchise"]
     s["depeches"][id_] = {"id": id_, "famille": famille, "objet": H.maj(objet), "de": de_, "vers": vers, "habitat": habitat, "emetteur": emetteur, "destinataire": destinataire, "vise": vise, "vrai": vrai,
                           "enjeu": round(A.borne(enjeu + r.gauss(0, 6), 10, 100)), "connue": r.randint(15, 60), "ne": m["mois"], "limite": m["mois"] + r.randint(6, 10), "fait": fait, "etat": "attend", "effet": effet}
     return id_
@@ -139,7 +140,7 @@ def _etat_civil(s, m, r, lieu=None):
 
 def _justice(s, m, r):
     """On juge ceux dont les actes ont été sus. Les juges, eux aussi, ont un camp."""
-    fautes = [n for n in m["faits"][-120:] if n["type"] in ("catastrophe", "ecart", "devoile", "dementi", "essaim", "piratage") and m["mois"] - n["mois"] < 18 and n.get("qui") in s["orgs"] and not n.get("juge")]
+    fautes = [n for n in m["faits"][-120:] if n["type"] in ("catastrophe", "ecart", "devoile", "dementi", "essaim", "piratage", "detournement") and m["mois"] - n["mois"] < 18 and n.get("qui") in s["orgs"] and not n.get("juge")]
     if not fautes:
         return None
     n = r.choice(fautes)
@@ -374,7 +375,7 @@ def avancer(s, m, r):
     for _ in range(3):
         r.choice(SOURCES)(s, m, r)
     for id_, d in list(s["depeches"].items()):
-        d["connue"] = min(100, d["connue"] + 4)
+        d["connue"] = min(100, d["connue"] + O.fuiter(s, d, r))
         if d["etat"] != "attend":
             continue
         if not (d["emetteur"] in s["orgs"] and d["destinataire"] in s["orgs"]) or d["vise"] and not _vivant(s, d["vise"]):
@@ -384,16 +385,16 @@ def avancer(s, m, r):
             force, h = (contre[0]["force"] if contre else 0), r.random()
             issue = "exacte" if not contre or contre[0]["veut"] == "retarder" or h > force / 800 else "changee" if contre[0]["veut"] == "changer" else "perdue"
             del s["depeches"][id_]
-            _arriver(s, m, d, issue, contre[0]["qui"] if contre else None, discret=issue != "perdue" and d["enjeu"] < 72)
+            _arriver(s, m, d, issue, contre[0]["qui"] if contre else None, discret=issue != "perdue" and d["enjeu"] < 78)
     restent = []
     for quand, d, auteur, changee in s["scelles"]:
         if m["mois"] - quand > OUBLI or not _vivant(s, auteur):
             continue
-        if m["mois"] - quand >= 3 and r.random() < 0.002 + 0.00012 * d["enjeu"]:
+        if m["mois"] - quand >= 3 and r.random() < 0.001 + 0.00007 * d["enjeu"]:
             o = B.maison(s, auteur)
             if o in s["orgs"]:
                 objet = d["objet"][0].lower() + d["objet"][1:]
-                _demasquer(s, m, o, d["vers"], f"on découvre que {B.nom_de(s, auteur)} {_verbe(s, auteur, 'avait', 'avaient')} {'fait changer' if changee else 'scellé un mensonge'} : {objet}", 8)
+                _demasquer(s, m, o, d["vers"], f"on découvre {O.que(B.nom_de(s, auteur))} {_verbe(s, auteur, 'avait', 'avaient')} {'fait changer' if changee else 'scellé un mensonge'} : {objet}", 8)
                 if d["emetteur"] in s["orgs"] and d["emetteur"] != o:
                     s["ententes"][H.paire(o, d["emetteur"])] = max(-100, _entente(s, o, d["emetteur"]) - 25)
             continue

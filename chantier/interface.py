@@ -41,6 +41,7 @@ MONDE     monde | pourquoi N                  les faits récents, et la chaîne 
           personnalites [LIEU] | personnalite NOM   qui compte, et ce qui les pousse
           astres [LIEU] | astre NOM           le système solaire, ses gisements, ses propriétaires
           habitats [LIEU] | habitat NOM       où l'on vit, sous quelles règles, dans quelles pièces
+          ondes [LIEU] | depeches [LIEU]      les réseaux saturés, et ce qui attend un garant humain
 ÉVOLUER   dotation N                          N crédits relationnels ONU contre de l'acier
           port                                ce que l'on peut acquérir ici, aujourd'hui
           technos | technos CHAMP | techno NOM
