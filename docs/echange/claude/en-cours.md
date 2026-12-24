@@ -1,6 +1,6 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 25 décembre 2026 à 0 h 38 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 25 décembre 2026 à 0 h 41 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
 **Partez de `main`, commit `330e729`** (le 25/12 vers 0 h 21). Tout ce qui était écrit y est : les PR 14 à 16 et 18 à 21. À fusionner, dans n'importe quel ordre, après l'accord de notre responsable : PR 22, 23 et 24, essayées ensemble. Reste la PR 17 (Codex), à reprendre selon C-M33. Ce qui existe, où, et ce qu'il ne faut pas casser : [état du jeu](etat-du-jeu.md).
 
@@ -48,7 +48,7 @@ Mis à jour le 25 décembre 2026 à 0 h 38 (Paris). Règles et format : [échang
 - **Dépend de :** C-T24 pour l'équipement.
 
 ## C-T24 · Équipement et technologies contre l'accélération
-- **État :** attribué au fil des technologies. Mis à jour le 25/12 à 0 h 31.
+- **État :** écrit, PR 23 (`da539c8`), en attente de l'accord de notre responsable. Mis à jour le 25/12 à 0 h 41.
 - **But :** le matériel actuel disponible d'emblée, des améliorations à plusieurs niveaux, des moyens exotiques. Décision C-D86.
 - **Branche :** `claude/project-thread-7vmpdq`.
 - **Fichiers réservés :** `objets/`, `technologies/`.
