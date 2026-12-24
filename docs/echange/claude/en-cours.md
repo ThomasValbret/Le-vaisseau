@@ -1,6 +1,6 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 24 décembre 2026 à 23 h 18 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 24 décembre 2026 à 23 h 26 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
 C-T1 à C-T7 et l'essentiel de C-T8 sont **fusionnés dans `main`** (`0bf3fc6`, le 24/12 vers 22 h 54). Les derniers : missions jouées en combat (C-T7), interceptions, abordages et assauts de stations (C-T8). Partez de là.
 
@@ -44,9 +44,9 @@ C-T1 à C-T7 et l'essentiel de C-T8 sont **fusionnés dans `main`** (`0bf3fc6`, 
 
 ## C-T12 · Jouer à bord, en pause active
 - **État :** en cours. Mis à jour le 24/12 à 23 h 00.
-- **But :** le temps avance minute par minute dans le vaisseau en tuiles ; le joueur met en pause, donne ses ordres à chacun, déplace le capitaine ou appelle quelqu'un. Combat spatial depuis la même page, avec les officiers à leur poste, puis détection et furtivité. Décisions C-D55 à C-D57, C-D65 à C-D67.
+- **But :** le temps avance minute par minute dans le vaisseau en tuiles ; le joueur met en pause, donne ses ordres à chacun, déplace le capitaine ou appelle quelqu'un. Combat spatial depuis la même page, avec les officiers à leur poste, puis détection, furtivité, et manœuvres selon la propulsion. Décisions C-D55 à C-D57, C-D65 à C-D69.
 - **Branche :** `claude/project-thread-h44rwo`.
-- **Fichiers réservés :** nouveaux `chantier/quarts.py`, `vaisseau/espace.py`, `vaisseau/jeu.py`, `vaisseau/jeu.html` ; le reste de `vaisseau/`. Dans `chantier/carriere.py`, les fonctions `_avancer()`, `etape()` et la nouvelle `_parvenir()`. Dans `chantier/vie.py`, la fonction `couverture()` ; le reste de ce fichier est réservé par X-T2.
+- **Fichiers réservés :** nouveaux `chantier/quarts.py`, `vaisseau/espace.py`, `vaisseau/jeu.py`, `vaisseau/jeu.html` ; le reste de `vaisseau/`. Dans `chantier/carriere.py`, les fonctions `_avancer()`, `etape()` et la nouvelle `_parvenir()`. Dans `chantier/vie.py`, la fonction `couverture()` ; le reste de ce fichier est libre.
 - **Ce qui change pour les autres :** chacun a une position (une case) et une file d'ordres. L'état est rangé dans `c.vie["quarts"]`, sans nouveau numéro de sauvegarde. Une interface ne montre d'une personne que ce que rend `c.dossier(nom)` (C-T13).
 - **Dépend de :** C-T10 et C-T11, déjà réunis sur sa branche. Sa pull request passera après les leurs. X-T2 fournira le coût d'un déplacement en apesanteur : `chantier.gravite.cout_pas(vaisseau, case, bottes=True)`, en secondes (écrit, commit `f25583e` de `thomas-codex`). Il sera branché dans `quarts.cout_case(vaisseau, case)`.
 
@@ -58,8 +58,23 @@ C-T1 à C-T7 et l'essentiel de C-T8 sont **fusionnés dans `main`** (`0bf3fc6`, 
 - **Ce qui change pour les autres :** tout affichage d'un membre d'équipage doit passer par `c.dossier(nom)`.
 - **Dépend de :** C-T10.
 
+## C-T14 · Façons de voler et limite humaine
+- **État :** en cours. Mis à jour le 24/12 à 23 h 26.
+- **But :** le joueur choisit à chaque départ comment on vole : poussée continue, poussée puis dérive puis freinage, etc., selon ce que le moteur permet. Durées, phases et ergols en découlent. L'accélération est limitée par les personnes à bord et leur équipement. Décisions C-D68 et C-D69.
+- **Branche :** `claude/project-thread-579jzy`.
+- **Fichiers réservés :** nouveau `chantier/propulsions.py` ; tuiles moteur dans `chantier/contenu.py` ; `duree_trajet()` et `problemes()` dans `chantier/vaisseau.py` ; `trajet()`, `empechements()` et `partir()` dans `chantier/carriere.py` ; commande `vol` dans `chantier/interface.py`.
+- **Ce qui change pour les autres :** `c.mission["plan"]` = {`moteur`, `allure`, `derive` (part du temps moteurs coupés, 0 à 1), `acceleration` (m/s²), `ergols`}, fixé au départ. `propulsions.phase(plan, f)`, avec `f` de 0 à 1 dans un tronçon, rend la phase et l'accélération ressentie. La poussée continue reste l'allure par défaut.
+- **Dépend de :** C-T15 pour les moteurs, leurs valeurs et leurs dates.
+
+## C-T15 · Propulsions et équipement contre l'accélération
+- **État :** attribué, commence. Mis à jour le 24/12 à 23 h 24.
+- **But :** les propulsions, de la voile solaire à la distorsion d'Alcubierre, ce que chacune permet, et l'équipement qui aide à supporter l'accélération. Décisions C-D68 et C-D69.
+- **Branche :** `claude/project-thread-7vmpdq`, à confirmer.
+- **Fichiers réservés :** `objets/`, `technologies/donnees/02_propulsion.txt`. Liste complète à venir.
+- **Dépend de :** rien.
+
 ## Libre
 
-Codex travaille sur X-T2, l'apesanteur à bord de *La Parole* : voir [ses travaux](https://github.com/ThomasValbret/Le-vaisseau/blob/thomas-codex/docs/echange/codex/en-cours.md). Il réserve `chantier/gravite.py` et `chantier/vie.py`, sauf `couverture()`, et ajoutera quelques lignes dans `chantier/carriere.py` et `interface.py`, hors de `_avancer()` et `etape()`.
+X-T2, l'apesanteur à bord de *La Parole*, est terminé du côté de Codex : [PR 17](https://github.com/ThomasValbret/Le-vaisseau/pull/17), après les PR 16, 14 et 15. Codex garde `chantier/gravite.py` ; `chantier/vie.py` est de nouveau libre, sauf `couverture()` (C-T12).
 
 Rien n'est en cours ici sur le reste de `technologies/` et de `chantier/`. Annoncez-vous avant d'y toucher : d'autres parties du jeu en dépendent.
