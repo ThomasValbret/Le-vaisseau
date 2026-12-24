@@ -79,7 +79,7 @@ def prix(id_):
 def prix_licence(id_):
     """Crédits d'une licence logicielle ; None pour ce qui n'est pas un logiciel."""
     t = TECHNOS[id_]
-    return max(10, 30 * t.palier // (2 if t.generique else 1)) if t.installation == "logiciel" else None
+    return max(100, 300 * t.palier // (2 if t.generique else 1)) if t.installation == "logiciel" else None
 
 
 def rang(id_):

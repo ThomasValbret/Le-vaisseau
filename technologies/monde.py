@@ -49,6 +49,7 @@ class Monde:
         self.connues = {}        # id : (mois, lieu)
         self.impasses = set()    # impasses reconnues publiquement
         self.soutiens = set()
+        self.acces = None        # (id, lieu, mois de découverte) -> bool : les organisations décident, voir societe/
         r = Random(f"monde|{arbre.graine}")
         for id_ in ORDRE:
             if id_ in arbre.connues_2155:
@@ -73,6 +74,8 @@ class Monde:
         if id_ not in self.connues:
             return False
         mois, origine = self.connues[id_]
+        if self.acces and lieu != origine:
+            return self.acces(id_, lieu, mois)
         return lieu == origine or self.mois - mois >= DIFFUSION[TECHNOS[id_].palier]
 
     def _calculer_eligibles(self):

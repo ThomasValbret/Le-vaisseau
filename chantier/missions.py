@@ -7,7 +7,7 @@ credits, jours (retard), choc (force d'un impact), drapeau (souvenir pour la sui
 
 MISSIONS = (
     {
-        "id": "premiere_parole", "titre": "Première parole", "de": "Terre", "vers": "Lune", "delai": 40, "indemnite": 60,
+        "id": "premiere_parole", "titre": "Première parole", "de": "Terre", "vers": "Lune", "delai": 40, "indemnite": 600,
         "ordre": "Portez à la Lune les noms des 1 312 morts de Pallas. La liste officielle en compte 1 300. "
                  "L'ONU admet enfin l'erreur et veut que vous le disiez en personne.",
         "etapes": ({
@@ -24,7 +24,7 @@ MISSIONS = (
             )},),
     },
     {
-        "id": "la_passagere", "titre": "La passagère", "de": "Lune", "vers": "Mars", "delai": 40, "indemnite": 160, "passagers": 1,
+        "id": "la_passagere", "titre": "La passagère", "de": "Lune", "vers": "Mars", "delai": 40, "indemnite": 1600, "passagers": 1,
         "ordre": "Conduisez la médiatrice Inès Okonkwo à Mars. Elle doit y signer un accord sur l'eau. "
                  "Trois personnes seulement connaissent son trajet, vous compris.",
         "etapes": (
@@ -54,7 +54,7 @@ MISSIONS = (
         ),
     },
     {
-        "id": "deux_versions", "titre": "Deux versions", "de": "Mars", "vers": "Ceinture", "delai": 50, "indemnite": 200, "grade": 1,
+        "id": "deux_versions", "titre": "Deux versions", "de": "Mars", "vers": "Ceinture", "delai": 50, "indemnite": 2000, "grade": 1,
         "ordre": "Annoncez à la Ceinture que la Terre lui rend le contrôle de ses ports. Le texte est scellé.",
         "etapes": (
             {"moment": "route",
@@ -83,7 +83,7 @@ MISSIONS = (
         ),
     },
     {
-        "id": "le_temoin", "titre": "Le témoin", "de": "Ceinture", "vers": "Terre", "delai": 60, "indemnite": 300, "passagers": 1, "grade": 1,
+        "id": "le_temoin", "titre": "Le témoin", "de": "Ceinture", "vers": "Terre", "delai": 60, "indemnite": 3000, "passagers": 1, "grade": 1,
         "ordre": "Ramenez à la Terre Oskar Brandt, technicien de Pallas. Il était là le jour de l'Incident et accepte de parler.",
         "etapes": (
             {"moment": "route",
@@ -107,7 +107,7 @@ MISSIONS = (
     {
         # Un aller-retour : « ua » est la distance de la limite, l'orbite de Neptune.
         "id": "escorte_aurore", "titre": "Jusqu'au bord", "de": "Terre", "vers": "Terre", "ua": 30, "limite": "l'orbite de Neptune",
-        "delai": 150, "indemnite": 800, "grade": 2, "reportable": True, "ravitaille": True,
+        "delai": 150, "indemnite": 8000, "grade": 2, "reportable": True, "ravitaille": True,
         "ordre": "L'Aurore part pour Alpha du Centaure. À bord, neuf mille personnes, dont aucune ne reviendra. Escortez-la jusqu'à "
                  "l'orbite de Neptune, puis revenez dire à la Terre ce que vous avez vu. Elle vous ravitaille à l'aller ; le retour est à votre charge.",
         "etapes": (
@@ -130,7 +130,7 @@ MISSIONS = (
              "texte": "L'Aurore allume son moteur principal. Avant de se taire, son capitaine vous transmet une mesure : "
                       "un réservoir fuit, l'arrivée pourrait prendre dix ans de plus. Il vous laisse juge de ce qu'il faut en dire.",
              "choix": (
-                {"texte": "Lui céder vos pièces de rechange", "exige": "atelier", "effets": {"service": 12, "credits": -150, "rel": {"ONU": 4}, "drapeau": "aurore_reparee"},
+                {"texte": "Lui céder vos pièces de rechange", "exige": "atelier", "effets": {"service": 12, "credits": -1500, "rel": {"ONU": 4}, "drapeau": "aurore_reparee"},
                  "suite": "Six jours de travail à deux équipages, puis la fuite s'arrête. Idriss a gravé vos noms à l'intérieur.", },
                 {"texte": "Promettre de tout dire à la Terre", "effets": {"service": 6, "drapeau": "fuite_connue"},
                  "suite": "« Merci. Qu'ils sachent, même s'ils ne peuvent rien. »"},

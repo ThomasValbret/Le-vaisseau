@@ -351,7 +351,7 @@ def mission(m, ici, mois, equipage, vers=None):
     _, i, d = max(choix)
     n = fait(m, i)
     r = [s.format(fait=texte(m, n), a_d=A[d], d=LE[d]) for s in RECITS[n["type"]]]
-    return {"id": "histoire", "fait": i, "titre": r[0], "de": ici, "vers": LIEU[d], "delai": 60, "indemnite": 80,
+    return {"id": "histoire", "fait": i, "titre": r[0], "de": ici, "vers": LIEU[d], "delai": 60, "indemnite": 800,
             "ordre": r[1], "etapes": [*_verifier(n), *_bord(m, n, d, equipage), *_rencontre(m, n), _arrivee(m, n, d, r)]}
 
 

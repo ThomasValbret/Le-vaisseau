@@ -2,10 +2,15 @@
 import json
 from pathlib import Path
 
+from societe import ecrans as E
+from societe import reseau as SO
+from societe.catalogue import LIEUX
 from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS, libelle_effet, MONDE
 
+from . import allegeance as A
 from . import contenu as C
 from . import histoire as H
+from . import personnel as P
 from . import savoir as S
 from . import vie as V
 from .carriere import Carriere
@@ -22,7 +27,12 @@ BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           rythme calme|normal|force           heures de service par jour, contre la fatigue
           priorite TÂCHE|SERVICE NIVEAU       haute, normale, basse ou arret
           quart TÂCHE                         la tâche que vous partagez avec l'équipage
+COMMANDER capitaine | verser N                vous, votre épargne, et ce que vous en donnez au vaisseau
+          camp | rallier CAMP                 pour qui l'on navigue : onu, service, corsaire ou pirate
+          agrandir                            achète une cale plus grande, quand l'ONU ne la donne plus
 MONDE     monde | pourquoi N                  les faits récents, et la chaîne de leurs causes
+          nouvelles | flux                    ce que l'on entend ici, et ce qui circule
+          organisations [LIEU] | organisation NOM
 ÉVOLUER   dotation N                          N crédits relationnels ONU contre de l'acier
           port                                ce que l'on peut acquérir ici, aujourd'hui
           technos | technos CHAMP | techno NOM
@@ -31,6 +41,7 @@ MONDE     monde | pourquoi N                  les faits récents, et la chaîne 
 SERVIR    partir | 1, 2, 3                    part en mission, puis répond aux évènements
           sortie                              une journée de réparations dans l'espace, en mission
           reporter                            fait un courrier avant une longue mission, ou la reprend
+""" + P.AIDE + """
 AUTRE     sauver FICHIER | charger FICHIER | aide | quitter"""
 
 
@@ -79,8 +90,9 @@ def ecran_etat(c):
     suivant = C.GRADES[c.rang + 1]["service"] if c.rang + 1 < len(C.GRADES) else None
     stock = ", ".join(f"{n:.1f} t {m}" for m, n in c.stock.items() if n) or "vide"
     lignes = [
-        f"Jour {c.jour}, {'en route' if c.mission else 'à quai : ' + c.lieu}   {c.grade['nom']}, service {c.service}" + (f"/{suivant}" if suivant else ""),
-        f"Crédits {c.credits} (solde {c.grade['solde']} par jour de mission)   Relationnels : {rel}",
+        f"Jour {c.jour}, {'en route' if c.mission else 'à quai : ' + c.lieu}   {c.capitaine['nom']}, {c.titre()}, service {c.service}" + (f"/{suivant}" if suivant else ""),
+        f"Caisse du vaisseau {c.credits} cr. ({c.budget() - c.paie_du_vaisseau():+} par mois" + (f", dette {c.dette}" if c.dette else "") + (f", paies en retard {c.arrieres}" if c.arrieres else "") + f")   Votre épargne {c.capitaine['epargne']} cr.",
+        f"Crédits relationnels : {rel}",
         f"Masse {b['masse']} t   Énergie {b['energie_utilisee']}/{b['energie_produite']}   Chaleur {b['chaleur']}/{b['evacuation']}"
         f"   Vivres {c.autonomie(c.mission_suivante())} j   Ergols {b['ergols']} j",
         f"Stock : {stock}",
@@ -93,7 +105,7 @@ def ecran_etat(c):
 def ecran_catalogue(c):
     lignes = [f"{'TUILE':14} {'S':2} {'MASSE*':>7} {'PRIX*':>6} {'HEURES':>6} NIV  EFFET"]
     noms = {"energie": "énergie", "chaleur": "chaleur", "evacue": "évacue", "air": "air pour", "couchages": "couchages",
-            "passagers": "passager", "rations": "rations", "poussee": "poussée", "poussee_jours": "jours d'ergols", "nourrit": "nourrit", "pilote": "machines pilotées", "drones": "drones"}
+            "passagers": "passager", "rations": "rations", "poussee": "poussée", "poussee_jours": "jours d'ergols", "nourrit": "nourrit", "pilote": "machines pilotées", "drones": "drones", "missiles": "missiles"}
     inconnues = 0
     for k, t in C.TUILES.items():
         if not c.connue(k):
@@ -122,16 +134,44 @@ def ecran_materiaux(c):
 def ecran_equipage(c):
     capacite, matelots, rendement = c.encadrement()
     grades = [p["grade"] for p in c.equipage.values()]
-    lignes = [f"{c.personnes()} personnes à bord, vous compris. L'ONU en paie {c.grade['effectif']} ; au-delà, {C.SOLDE_RECRUE} crédit par jour et par personne.",
+    lignes = [f"{c.personnes()} personnes à bord, vous compris. Paies : {sum(c.soldes().values())} crédits par mois, dont {c.paie_du_vaisseau()} à la charge du vaisseau.",
               f"Officiers {grades.count(C.OFFICIER)}, sous-officiers {grades.count(C.SOUS_OFFICIER)}, matelots {matelots}. "
               f"Encadrement pour {capacite} : rendement {rendement:.0%}."]
     ordre = (C.OFFICIER, C.SOUS_OFFICIER, C.MATELOT)
     postes = {n: C.POSTES[k]["nom"] for k, n in c.postes.items()}
     tries = sorted(c.equipage.items(), key=lambda e: (ordre.index(e[1]["grade"]), e[1]["specialite"], -e[1]["competence"]))
     for nom, p in tries[:40]:
-        lignes.append(f"  {nom:18} {p['grade']:14} {p['specialite']:13} {p['competence'] // 10:3} %  chantier {int(p['technique']) // 10:3} %  confiance {p['confiance'] // 10:3} %  {postes.get(nom, '')}".rstrip())
+        lignes.append(f"  {nom:18} {p['grade']:14} {p['specialite']:13} {p['competence'] // 10:3} %  chantier {int(p['technique']) // 10:3} %  confiance {p['confiance'] // 10:3} %  épargne {p['epargne']:5}  {postes.get(nom, '')}".rstrip())
     if len(tries) > 40:
         lignes.append(f"  … et {len(tries) - 40} autres.")
+    return "\n".join(lignes)
+
+
+def ecran_capitaine(c):
+    p = c.capitaine
+    lignes = [f"{p['nom']}, {c.age(p)} ans. A grandi {H.SUR[H.origine(c.monde, p['nom'])]}. {c.titre()}, à bord de La Parole.",
+              f"Paie : {c.grade['solde']} crédits par mois. Épargne : {p['epargne']} crédits (verser N pour aider le vaisseau).",
+              f"Si vous mourez, {c.successeur() or 'un inconnu'} prendra le commandement, et vous avec."]
+    recents = list(dict.fromkeys(g["texte"] for g in reversed(c.griefs)))[:4]
+    if recents:
+        lignes.append("On vous reproche : " + " ; ".join(recents) + ".")
+    return "\n".join(lignes + [f"  Avant vous : {a['nom']}, {a['cause']} (jour {a['jour']})." for a in c.anciens])
+
+
+def ecran_camp(c):
+    s = c.statut()
+    n = f"{s['paie']:.0%} des paies jusqu'à {c.grade['effectif']} personnes, {c.budget()} crédits de budget par mois"
+    lignes = [f"La Parole est {A.nom(c)}, depuis le jour {c.allegeance['depuis']}.", f"Prise en charge : {n}." if s["paie"] else "Personne ne paie pour vous : paies, vivres et ergols sortent de la caisse."]
+    if c.onu:
+        lignes.append(f"L'ONU vous donne {c.relations['ONU']} crédits relationnels. À {A.RENVOI_ONU}, elle vous retire le vaisseau.")
+    fermes = [l for l in C.LIEUX if A.refuse(c, l)]
+    if fermes:
+        lignes.append("Ports fermés : " + ", ".join(fermes) + ".")
+    for statut, camp, refus in A.offres(c):
+        lignes.append(f"  rallier {statut:9} {H.LE[camp] if camp else ''}".rstrip() + (f"   [{refus}]" if refus else ""))
+    meneur, bande = A.mutins(c)
+    if bande:
+        lignes.append(f"À bord, {len(bande)} personne(s) ne vous suivent plus.")
     return "\n".join(lignes)
 
 
@@ -146,8 +186,9 @@ def ecran_monde(c):
         lignes.append("  L'époque, depuis 2155 : " + ", ".join(f"{MONDE[k]} {v:+.0f}" for v, k in ere) + ".")
     camps = sorted(c.bord.monde.camps().items(), key=lambda x: -x[1])
     lignes.append(f"  Camp porté par l'époque : {camps[0][0]}. En recul : {camps[-1][0]}." if ere else "  Aucun camp ne domine encore.")
-    lignes += ["", "Derniers faits (pourquoi N remonte aux causes) :"]
-    lignes += [f"  [{n['id']}] {H.date(n['mois'])}. {H.texte(m, n)}" for n in m["faits"][-12:]]
+    lignes += ["", "Derniers faits connus du bord, avec leur fiabilité (pourquoi N remonte aux causes) :"]
+    connus = [(n, v) for n in m["faits"][-60:] if (v := SO.vu_du_bord(c.societe, m, n))]
+    lignes += [f"  [{n['id']}] {H.date(n['mois'])}, {v[1]} %. {v[0]}" for n, v in connus[-12:]]
     return "\n".join(lignes)
 
 
@@ -253,7 +294,7 @@ def ecran_contrats(c):
 def ecran_mission(c):
     m = c.mission["contenu"] if c.mission else c.mission_suivante()
     duree = c.trajet(m)
-    lignes = [f"ORDRE DE L'ONU : {m['titre']} ({m['de']} -> {m.get('limite', m['vers'])}{', aller et retour' if m.get('ua') else ''}, {duree or '?'} jours)", m["ordre"], f"Indemnité : {m['indemnite']} crédits."]
+    lignes = [f"{'ORDRE' if c.onu else 'TRAVAIL'} : {m['titre']} ({m['de']} -> {m.get('limite', m['vers'])}{', aller et retour' if m.get('ua') else ''}, {duree or '?'} jours)", m["ordre"], f"Indemnité : {m['indemnite']} crédits." + ("" if c.statut()["ravitaille"] or c.mission else f" Vivres, ergols et quais : {c.frais(m)} crédits.")]
     if not c.mission:
         obstacles = c.empechements()
         lignes += ["Départ impossible :", *("  - " + o for o in obstacles)] + (["Pour un courrier en attendant : reporter"] if m.get("reportable") else []) if obstacles else ["Le vaisseau est prêt : partir"]
@@ -306,7 +347,7 @@ def executer(c, ligne):
         return args[0]
 
     try:
-        ecrans = {"plan": ecran_plan, "etat": ecran_etat, "catalogue": ecran_catalogue, "materiaux": ecran_materiaux,
+        ecrans = {"plan": ecran_plan, "capitaine": ecran_capitaine, "camp": ecran_camp, "etat": ecran_etat, "catalogue": ecran_catalogue, "materiaux": ecran_materiaux,
                   "technos": ecran_technos, "contrats": ecran_contrats, "port": ecran_port, "equipage": ecran_equipage, "postes": ecran_postes, "monde": ecran_monde, "vie": ecran_vie, "liens": ecran_liens, "mission": ecran_mission,
                   "journal": lambda c: "\n".join(f"[jour {j}] {t}" for j, t in c.journal) or "Rien encore.", "aide": lambda c: AIDE}
         if cmd == "technos" and args:
@@ -318,6 +359,9 @@ def executer(c, ligne):
             return c, ("Signé" if signe else "Résilié") + f" : {C.CONTRATS[args[0]]['nom']}.", True
         if cmd in ecrans:
             return c, ecrans[cmd](c), True
+        texte = P.commande(c, cmd, args)
+        if texte is not None:
+            return c, texte, True
         if cmd == "quitter":
             return c, "Au revoir, capitaine.", False
         if cmd.isdigit():
@@ -376,7 +420,24 @@ def executer(c, ligne):
             n = nombre()
             if not 0 <= n < len(c.monde["faits"]):
                 raise Interdit("Ce fait n'existe pas. Tapez monde.")
+            vu = SO.vu_du_bord(c.societe, c.monde, H.fait(c.monde, n))
+            if not vu:
+                raise Interdit("Le bord n'a rien entendu de tel. Tapez monde.")
+            if vu[0] != H.texte(c.monde, H.fait(c.monde, n)) or vu[1] < SO.CROIRE:
+                return c, f"[{n}] {vu[0]}\n  Fiabilité {vu[1]} % : trop peu pour remonter aux causes. Il faut une meilleure source.", True
             return c, "\n".join(H.pourquoi(c.monde, n)), True
+        if cmd == "nouvelles":
+            return c, E.nouvelles(c.societe, c.monde), True
+        if cmd == "flux":
+            return c, E.flux(c.societe, c.monde, c.lieu), True
+        if cmd == "organisations":
+            lieu = next((l for l in LIEUX if args and l.lower() == args[0].lower()), None)
+            if args and not lieu:
+                raise Interdit("Lieux : " + ", ".join(LIEUX) + ".")
+            return c, E.organisations(c.societe, lieu), True
+        if cmd == "organisation":
+            argument()
+            return c, E.organisation(c.societe, c.monde, " ".join(args)), True
         if cmd == "rythme":
             c.regler_rythme(argument())
             return c, ecran_vie(c), True
@@ -389,6 +450,14 @@ def executer(c, ligne):
         if cmd == "installer":
             r = c.installer(argument())
             return c, f"{H.maj(r['nom'])} : {r['taches']} tâche(s), {r['heures']} heures, {r['cout']} crédits.", True
+        if cmd == "verser":
+            c.verser(nombre())
+            return c, f"Caisse du vaisseau : {c.credits} crédits. Il vous en reste {c.capitaine['epargne']}.", True
+        if cmd == "rallier":
+            return c, "\n".join(c.rallier(argument().lower())), True
+        if cmd == "agrandir":
+            prix = c.agrandir()
+            return c, f"Cale de {c.vaisseau.largeur} sur {c.vaisseau.hauteur}, pour {prix} crédits.", True
         if cmd == "sortie":
             c.sortir()
             return c, apres(c, avant), True
