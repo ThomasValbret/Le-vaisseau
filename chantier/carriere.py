@@ -1083,6 +1083,8 @@ class Carriere:
 
     def etape(self):
         """L'évènement en attente d'un choix, ou None."""
+        if (self.vie.get("quarts") or {}).get("voyage"):  # on y va, minute par minute
+            return None
         return self.mission and self.mission["contenu"]["etapes"][self.mission["etape"]]
 
     def choix(self):
@@ -1122,10 +1124,21 @@ class Carriere:
                 break
             m["etape"] += 1
         fini = m["etape"] >= len(etapes)
+        jours = 0
         if fini or etapes[m["etape"]]["moment"] == "arrivee":
-            self._route(max(0, m["duree"] - m["jours"]))
+            jours = max(0, m["duree"] - m["jours"])
         elif m["jours"] == 0 and etapes[m["etape"]]["moment"] == "route":
-            self._route(m["duree"] // 2)
+            jours = m["duree"] // 2
+        if jours and "quarts" in self.vie:  # le temps continu fera la route, puis appellera _parvenir
+            self.vie["quarts"]["voyage"] = {"jours": jours, "fini": fini}
+            return
+        self._route(jours)
+        if fini:
+            self._terminer()
+
+    def _parvenir(self):
+        """Fin d'un trajet joué minute par minute."""
+        fini, self.vie["quarts"]["voyage"] = self.vie["quarts"]["voyage"]["fini"], None
         if fini:
             self._terminer()
 

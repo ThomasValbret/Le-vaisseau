@@ -1,0 +1,148 @@
+"""Les armes de la bataille, lues dans le catalogue objets/ : rien n'est inventé ici, sauf ce que porte un vaisseau sans aucune technologie.
+
+Le catalogue parle en kilowatts et en points ; la bataille en millièmes de vaisseau. DEGATS, MISSILE et CHAUFFE font la conversion.
+"""
+
+from functools import lru_cache
+from math import ceil, sqrt
+
+from objets import armes as A
+from objets.catalogue import OBJETS
+
+DEGATS, MISSILE = .35, .62     # millièmes de vaisseau par point de dégâts : armes pointées, têtes de missiles
+CHAUFFE = .45                  # millièmes de chaleur par kilowatt, en deux minutes de tir continu
+PLACE = 7000                   # kg qu'une tuile de tourelle porte ; une arme plus lourde en prend plusieurs
+MUR = "canon_court"            # ce que toute tourelle sait porter
+# Ce que vaut chaque famille contre un missile, sur 1000.
+ARRETE = {"canon": 330, "grenaille": 300, "laser": 420, "micro_ondes": 250, "guide": 150, "rail": 150, "particules": 100, "neutre": 100}
+COULEURS = {"coque": "la coque", "modules": "un module", "electronique": "l'électronique", "equipage": "l'équipage"}
+
+# acc : km/s² ; dv : réserve de vitesse, km/s ; eclate : distance où la tête agit, km ; faux : échos qu'il ajoute ;
+# gene : part de la défense qu'il égare. Ces trois-là n'attendent pas le catalogue.
+SERIE = {
+    "penetrant": {"nom": "Missile de série", "techno": None, "acc": .5, "dv": 45, "eclate": 0, "degats": 200, "tetes": 1, "famille": "missile", "chercheur": ["thermique"], "texte": "il doit toucher : la défense a toute la course pour l'arrêter"},
+    "leurre": {"nom": "Porte-échos", "techno": None, "acc": .5, "dv": 45, "eclate": 0, "degats": 0, "tetes": 1, "faux": 4, "famille": "missile", "texte": "aucune charge, quatre échos : il use la défense d'en face"},
+    "brouilleur": {"nom": "Porte-brouilleur", "techno": "brouillage_cible", "acc": .5, "dv": 45, "eclate": 0, "degats": 0, "tetes": 1, "gene": 180, "famille": "missile", "texte": "il part avec la salve et aveugle ce qui la vise"},
+}
+
+
+def _missile(id_, munition=None):
+    f, o = A.fiche(munition or id_), A.objet(munition or id_)
+    v = f["vitesse"]
+    return {"nom": o.nom, "acc": .5 if v < 200 else 1.0, "dv": round(min(110, max(28, 45 * sqrt(v / 83)))), "eclate": 900 if f["famille"] == "tete_laser" else 0, "degats": round(f["degats"] * MISSILE),
+            "tetes": f["tetes"], "faux": f["leurres"], "passes": f["passes"], "furtif": f["furtif"], "famille": f["famille"], "chercheur": f["chercheur"], "politique": o.details.get("politique"), "texte": o.usage}
+
+
+def enregistrer(id_, plan):
+    """La munition assemblée que porte un drone, rangée avec les autres ; rend sa clé. Même pièces, même munition."""
+    if id_ not in MISSILES:
+        m = next(x for p in plan.pieces for x in p["emports"] if getattr(x, "objet", None) and x.objet.id == id_)
+        MISSILES[id_] = {**_missile(id_, m), "objet": m}
+    return id_
+
+
+def _seme(o):
+    return o.type == "arme" and o.sur("bord") and "chercheur" in o.details and o.valeurs["portee"] >= 8000
+
+
+def _pointe(o):
+    return o.type == "arme" and o.sur("bord") and o.details["famille"] in A.TIRS
+
+
+MISSILES = {**SERIE, **{k: _missile(k) for k, o in sorted(OBJETS.items(), key=lambda x: x[1].palier) if _seme(o)}}
+CANONS = [k for k, o in sorted(OBJETS.items(), key=lambda x: x[1].palier) if _pointe(o)]
+
+
+@lru_cache(maxsize=512)
+def arme(id_, monture="fixe", conduite=0, sues=frozenset()):
+    """Une arme pointée, prête pour la bataille. « fiche » est celle du catalogue."""
+    f = A.fiche(id_, monture, conduite, sues)
+    return {"nom": f["nom"], "portee": f["portee"], "cadence": max(1, round(f["recharge"])), "vitesse": f["vitesse"] or None, "degats": round(f["degats"] * DEGATS), "famille": f["famille"],
+            "chaleur": f["chaleur"] * CHAUFFE, "defense": ARRETE.get(f["famille"], 0), "charge": A.FAMILLES[f["famille"]]["bouclier"] > 1000, "vise": COULEURS[A.FAMILLES[f["famille"]]["vise"]],
+            "places": places(id_), "texte": OBJETS[id_].usage, "fiche": f}
+
+
+def places(id_):
+    return max(1, ceil(OBJETS[id_].valeurs["masse"] / PLACE))
+
+
+def permis(id_, sues, titres=()):
+    if id_ in SERIE:
+        return SERIE[id_]["techno"] is None or SERIE[id_]["techno"] in sues
+    return id_ == MUR or id_ in OBJETS and not A.manque(id_, sues=sues, titres=titres)
+
+
+def monture(id_, sues):
+    """La meilleure façon de monter cette arme avec ce que l'on sait : une tourelle suit mieux qu'un affût fixe."""
+    return "tourelle" if not A.manque(id_, "tourelle", 0, sues, A.REGIMES) else "fixe"
+
+
+def conduite(sues, ia, titres=()):
+    """La meilleure conduite de tir : elle demande des technologies, une IA assez capable, et un titre pour tirer sans personne."""
+    return max(n for n, m in enumerate(A.MEDIATIONS) if set(m["technos"]) <= set(sues) and m["ia"] <= ia and m.get("regime") in (None, *titres))
+
+
+def choisir_tourelles(nombre, sues, titres=(), voulu=()):
+    """Les armes montées sur ces tuiles de tourelle : celles que le capitaine a choisies, puis un mélange de portées."""
+    r, reste = [], nombre
+    for k in voulu:
+        if k in CANONS and permis(k, sues, titres) and places(k) <= reste:
+            r.append(k)
+            reste -= places(k)
+    types = sorted((k for k in CANONS if permis(k, sues, titres)), key=lambda k: (-OBJETS[k].valeurs["portee"], k))
+    while reste:
+        k = next((k for k in types if places(k) <= reste and k not in r), None) or min((k for k in types if places(k) <= reste), key=r.count)
+        r.append(k)
+        reste -= places(k)
+    return r
+
+
+def verifier(choix, nombre, total, sues, titres):
+    """{tourelles, soute} demandés par le capitaine, vérifiés. Lève ValueError avec une phrase à lui montrer."""
+    tourelles, soute = choix.get("tourelles", []), choix.get("soute", {})
+    if not isinstance(tourelles, list) or not isinstance(soute, dict):
+        raise ValueError("Armement illisible.")
+    for k in [*tourelles, *soute]:
+        if k not in (CANONS if k in tourelles else MISSILES):
+            raise ValueError("Arme inconnue.")
+        if not permis(k, sues, titres):
+            raise ValueError(" ".join(A.manque(k, sues=sues, titres=titres)) or "Technologie inconnue.")
+    if sum(places(k) for k in tourelles) > nombre:
+        raise ValueError(f"Ces armes demandent {sum(places(k) for k in tourelles)} tourelles, il y en a {nombre}.")
+    if any(isinstance(n, bool) or not isinstance(n, int) or n < 0 for n in soute.values()) or sum(soute.values()) > total:
+        raise ValueError(f"La soute porte {total} missiles.")
+    return {"tourelles": tourelles, "soute": {k: n for k, n in soute.items() if n}}
+
+
+def vitrine(nombre, total, sues, titres, voulu, ia=0):
+    """Ce que la page d'armement montre : armes possibles, ce qui est monté, et les armes politiques que l'on saurait servir sans y avoir droit."""
+    def carte(k):
+        a = arme(k, monture(k, sues), conduite(sues, ia, titres), frozenset(sues))
+        return {"cle": k, "nom": a["nom"], "places": a["places"], "portee": a["portee"], "cadence": a["cadence"], "degats": a["degats"], "chaleur": round(a["chaleur"]), "vise": a["vise"], "texte": a["texte"]}
+    charges = [k for k in MISSILES if permis(k, sues, titres)]
+    return {"places": nombre, "total": total, "montees": choisir_tourelles(nombre, sues, titres, voulu["tourelles"]), "canons": [carte(k) for k in CANONS if permis(k, sues, titres)],
+            "missiles": [{"cle": k, "nombre": charger(total, charges, voulu["soute"]).get(k, 0), **{c: MISSILES[k][c] for c in ("nom", "degats", "tetes", "dv", "texte")}, "politique": A.REGIMES.get(MISSILES[k].get("politique"))} for k in charges],
+            "interdites": [{"nom": OBJETS[k].nom, "manque": A.REGIMES[r]} for k in [*MISSILES, *CANONS] if k in OBJETS and (r := OBJETS[k].details.get("politique")) and r not in titres and OBJETS[k].ouvert(sues)]}
+
+
+def charger(total, charges, voulu=None):
+    """Répartit la soute : d'abord ce que le capitaine demande, puis un porte-échos sur six et le reste entre les charges connues.
+
+    Une arme politique ne se charge jamais d'elle-même."""
+    r, reste = {}, total
+    for k, n in (voulu or {}).items():
+        if k in charges and isinstance(n, int) and n > 0 and reste:
+            r[k] = min(n, reste)
+            reste -= r[k]
+    if not r:
+        r["leurre"] = total // 6
+        if "brouilleur" in charges:
+            r["brouilleur"] = total // 8
+        reste = total - sum(r.values())
+        utiles = [k for k in charges if MISSILES[k]["degats"] and not MISSILES[k].get("politique")]
+        utiles = utiles[:1] + utiles[1:][-3:]   # ceux de série, et les trois plus récents
+        for i, k in enumerate(utiles):
+            r[k] = r.get(k, 0) + reste // len(utiles) + (i < reste % len(utiles))
+    elif reste:
+        r["penetrant"] = r.get("penetrant", 0) + reste
+    return {k: n for k in MISSILES if (n := r.get(k, 0))}

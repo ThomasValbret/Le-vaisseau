@@ -528,6 +528,8 @@ def ecran_fiche(c, coord):
 def apres(c, avant):
     """Ce que le journal a gagné, puis l'évènement en attente ou l'état à quai."""
     lignes = [f"[jour {j}] {t}" for j, t in c.journal[avant:]]
+    if c.mission and not c.etape():  # le voyage se joue minute par minute, voir quarts.py
+        return "\n".join([*lignes, "", "En route."])
     lignes += ["", ecran_etape(c)] if c.mission else ["", ecran_etat(c)]
     return "\n".join(lignes)
 

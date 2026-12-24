@@ -9,12 +9,74 @@ Il faut Python 3.11 ou plus récent, et rien d'autre. Depuis la racine du dépô
 ```sh
 python3 -m vaisseau              # page graphique, situation tirée au sort
 python3 -m vaisseau --graine 2   # rejoue toujours la même situation
+python3 -m vaisseau --jouer partie.json   # joue la carrière à bord, en tuiles
 python3 -m vaisseau --plan       # visite La Parole, le vaisseau en tuiles
 python3 -m vaisseau --texte      # dans le terminal, sans graphisme
 python3 -m vaisseau --combat     # exercice de combat dans le terminal
 ```
 
 La page s'ouvre dans votre navigateur, à une adresse visible de votre seul ordinateur. Ctrl+C dans le terminal arrête le jeu. Sous Windows, remplacez `python3` par `py`.
+
+## Jouer à bord
+
+`--jouer partie.json` reprend la partie, ou la commence si le fichier n'existe pas. Sans nom de fichier, la partie n'est pas gardée. « Sauvegarder » écrit le fichier.
+
+Le temps avance minute par minute. **Espace** met en pause, `1` à `6` règlent l'allure. On donne ses ordres en pause ou en marche. La partie s'arrête seule quand une décision vous attend.
+
+- **Équipage** : tout le monde, avec sa place, ce qu'il fait et ses résultats académiques. Son vrai caractère ne s'affiche jamais : on le devine à ses actes.
+- **Dossier et ordres** : aller, travailler, réparer, soigner, étudier, dormir, parler. Les ordres s'ajoutent à une file que vous réordonnez.
+- **Travail** : qui fait quoi, dans quel ordre, et à quel quart. Sans affectation, personne ne travaille. Le second peut proposer une répartition ; elle ne vaut qu'après votre accord.
+- **Le capitaine** se déplace comme les autres, ou appelle par l'intercom. Si les transmissions sont en panne, l'ordre part à pied et met du temps.
+- **Mission** ou **Port** : partir, choisir, réparer, réunir l'équipage.
+
+### Le temps
+
+Six vitesses, d'une minute à trois jours par seconde, et la pause à tout moment (espace). Un an de voyage tient
+en deux à six minutes. Quand les heures défilent, le jeu compte par demi-heures ce que chacun a fait ; les gens,
+eux, marchent toujours à leur pas à l'écran, et l'on ne voit qu'une partie de leurs trajets. Un feu ou un blessé
+que l'on porte ramène le calcul à la minute, et tout évènement qui demande le capitaine arrête le temps. Un
+combat se joue en temps réel, seconde par seconde ; on ne l'accélère qu'en le demandant.
+
+### La carte du système
+
+« Carte du système » montre les astres sur leurs orbites, les ports, les habitats, les vaisseaux connus et votre
+route, à l'heure du bord. « Prévoir » montre où ils seront dans quelques mois. On ne voit que ce que le vaisseau
+sait : une flèche creuse vient d'un transpondeur, qui peut mentir ; une flèche pleine, de vos capteurs ou d'un allié.
+Le cercle autour de vous est la portée de vos capteurs. Les règles sont dans [docs/carte.md](../docs/carte.md).
+
+### Les gens, l'infirmerie
+
+Chacun a son visage, sa tenue de métier et sa couchette. Libre, on flâne, on bavarde, on bricole. Un lit
+médical soigne une personne, pas deux ; il ne sert plus s'il est abîmé ou si la pièce perd son air. Les autres
+guérissent sur leur couchette, ou par terre s'il n'y en a pas : moins vite, et leurs plaies s'infectent plus.
+Au-delà de six jours de repos on ne marche plus, il faut être porté. Le médecin fait sa tournée seul ; le
+capitaine choisit qui garde un lit, et peut envoyer n'importe qui soigner. Une infection laissée sans soin tue.
+
+### Ce qu'il y a à bord
+
+Vivres, médicaments, pièces, outils, extincteurs, livres et linge sont des piles posées sur des cases. Chacune
+pèse, prend de la place (1 500 litres par case), s'use ou se gâte hors de sa place, et brûle plus ou moins bien.
+On va chercher ses outils avant de réparer et un médicament avant de soigner ; sans eux on fait moins bien. Qui
+n'a rien à faire range ce qui traîne. En route on mange une ration par jour et par personne ; le port complète.
+
+Une machine sous la moitié de son état peut prendre feu. Le feu grandit avec ce qu'il trouve, gagne les cases
+voisines et abîme tout. Les plus proches courent l'éteindre ; le capitaine peut aussi vider la pièce de son air,
+une fois tout le monde sorti. Les caractéristiques viennent d'`objets/physique.py`, les règles de rangement
+passent par `peut_ranger` dans `chantier/objets_bord.py`.
+
+## Le combat spatial
+
+Il se joue seconde par seconde, en kilomètres. Rien ne freine sans poussée : on décide surtout de la distance à laquelle on se croise.
+
+- **Pupitres** : manœuvre, tir, défense, électronique, machines, drones. L'officier nommé prend son poste et propose. Vous validez, refusez, ou donnez votre propre ordre, qui prime une minute.
+- **Qui commande** : pour chaque pupitre, l'officier demande votre accord, agit seul, ou laisse la main à l'IA ou à vous. L'IA ne tient que les pupitres que sa technologie permet. Isolée, elle les rend.
+- **Missiles** : en sprint ils arrivent vite mais n'ont plus de réserve pour corriger. En croisière ils suivent une cible qui esquive. À froid ils attendent, pour partir avec la salve suivante et saturer la défense.
+- **Armes à vue** : un obus manque une cible lointaine qui manœuvre, un laser non, mais il s'étale avec la distance. Chaque arme sert à l'attaque ou contre les missiles.
+- **Chaleur** : tout tir chauffe. Rentrer les radiateurs les protège et empêche de refroidir.
+- **Voir et se cacher** : on ne tire que sur ce que l'on suit. « Faire silence » coupe les moteurs, rentre les radiateurs et se tait : on nous voit de bien moins loin, mais la chaleur monte. Tirer nous trahit. Une cible perdue continue tout droit sur la carte, et les missiles la cherchent là. Ces règles arrivent peu à peu avec vos technologies : d'abord voir et être vu, puis la discrétion, le choix des détecteurs, les leurres, enfin l'IA adverse qui apprend à les trier.
+- **Ce que l'on sait** : les échos ne sont pas tous vrais. L'état et la portée adverses restent inconnus tant que les capteurs ne les ont pas lus.
+
+Les abordages et les assauts se jouent sur le plan, avec un brouillard : vous donnez les objectifs, les officiers conduisent leurs groupes.
 
 ## La page graphique
 

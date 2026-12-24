@@ -432,6 +432,8 @@ def texte_approche(a):
 
 def _boucle(x, titre, montrer, executer, silence, lire, ecrire):
     from .interface import simplifier
+    if hasattr(lire, "scene"):
+        lire.scene(x)
     ecrire(f"{titre}. Tapez « aide » pour les commandes.\n" + "\n".join(t for _, t in x.journal))
     while not x.fin:
         ecrire(montrer(x))
