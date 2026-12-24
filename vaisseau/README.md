@@ -128,7 +128,6 @@ Trois choses à savoir. L'adversaire arrête trois ou quatre missiles par salve 
 - `interface.py` : l'écran et les commandes du terminal.
 - `combat.py` : le combat et ses tableaux, communs au terminal et à la page.
 - `abordage.py` : l'abordage, compartiment par compartiment.
-- `campagne.py` : les combats de la carrière et leurs traces.
 - `objectifs.py` : ce que chaque mission de combat demande, et ce que son issue rapporte.
 - `plan.py` : le plan du pont, une lettre par tuile, traduit au format du chantier.
 - `vue.py` : ce que la page a le droit de savoir.
