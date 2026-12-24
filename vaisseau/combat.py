@@ -103,7 +103,7 @@ def rencontre(tirage, conflits=0):
 
 class Combat:
     def __init__(self, partie, techno="fusion", ia="militaire", adversaire="chasseur", cyber="aucun", drones=DRONES,
-                 effets=None, bouclier=True, antimissiles=28, tourelles=0, armement=False):
+                 effets=None, bouclier=True, antimissiles=28, missiles=24, tourelles=0, armement=False):
         """effets : {grandeur: %} des technologies installées, comme au chantier. Les options suivantes décrivent l'équipement."""
         if adversaire not in ADVERSAIRES:
             raise OrdreInvalide("Adversaire inconnu. Choix : " + ", ".join(ADVERSAIRES) + ".")
@@ -117,7 +117,7 @@ class Combat:
         self.depart = {"modules": dict(partie.modules),
                        "sante": {u: q["sante"] for u, q in partie.equipage.items()}, "drones": drones}
         self.pas = 0
-        self.stocks = {"missiles": 24, "antimissiles": antimissiles, "leurres": 4}
+        self.stocks = {"missiles": missiles, "antimissiles": antimissiles, "leurres": 4}
         self.effets, self.bouclier, self.tourelles, self.armement = effets or {}, bouclier, tourelles, armement
         self.chaleur, self.radiateurs = 200, 1000
         self.adversaire, self.lui = adversaire, ADVERSAIRES[adversaire]

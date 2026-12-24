@@ -11,6 +11,7 @@ METIERS = {"signal": ("transmissions", "piratage", "armement"), "pilotage": ("na
 PROFANE = 150        # compétence hors de son métier
 EN_MARCHE = 300      # sous cet état, une tuile ne sert plus, comme au chantier
 DRONE = 500          # état d'un hangar que représente chacun de ses deux drones
+MISSILES = (12, 12)      # réserve de base, puis par tuile « lance_missiles »
 ANTIMISSILES = (12, 8)   # réserve de base, puis par tuile « antimissile »
 
 
@@ -97,9 +98,10 @@ def equiper(d, fichier="partie"):
     postes = d.get("postes", {})
     cyber = "equipe_rouge" if postes.get("equipe_rouge") and nombre("baie_intrusion") else "hacker" if postes.get("hacker") or postes.get("equipe_rouge") else "aucun"
     options = {"cyber": cyber, "drones": sum(min(2, (t["etat"] + DRONE // 2) // DRONE) for t in tuiles if t["type"] == "hangar" and t["etat"] >= EN_MARCHE), "effets": effets, "bouclier": bool(nombre("bouclier")),
+               "missiles": round((MISSILES[0] + MISSILES[1] * nombre("lance_missiles")) * (1 + max(-60, effets.get("missiles", 0)) / 100)),
                "antimissiles": ANTIMISSILES[0] + ANTIMISSILES[1] * nombre("antimissile"), "tourelles": nombre("arme"),
                "armement": bool(postes.get("armement"))}
     resume = [f"{len(p.equipage)} personnes", f"{options['drones']} drones" if options["drones"] else "aucun drone (il faut un hangar)",
-              f"{options['antimissiles']} antimissiles", f"tourelles : {options['tourelles']}", "bouclier magnétique" if options["bouclier"] else "pas de bouclier",
+              f"{options['missiles']} missiles", f"{options['antimissiles']} antimissiles", f"tourelles : {options['tourelles']}", "bouclier magnétique" if options["bouclier"] else "pas de bouclier",
               {"aucun": "aucun hacker", "hacker": "un hacker", "equipe_rouge": "une équipe rouge"}[cyber]]
     return p, options, {"nom": lu["nom"], "resume": ", ".join(resume)}

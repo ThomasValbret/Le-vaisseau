@@ -4,6 +4,11 @@ from chantier import contenu as C
 from chantier.histoire import tirage
 from chantier.interface import AIDE, ecran_etat, ecran_mission, ecran_plan, executer
 
+try:
+    from chantier import personnel  # matériel, implants et séquelles
+except ImportError:
+    personnel = None
+
 from .combat import ADVERSAIRES, Combat, jouer_combat, rencontre
 from .moteur import ECHELLE, clamp
 from .sauvegarde import DRONE, TUILE_DU_MODULE, equiper
@@ -90,6 +95,9 @@ def appliquer(c, combat):
             morts.append(nom)
             continue
         jours = max(1, C.REPOS_BLESSURE * 4 * perte // ECHELLE // (2 if c.postes.get("medecin") else 1))
+        if personnel:
+            jours = personnel.repos(c, nom, jours)
+            personnel.blessure(c, nom)
         c.equipage[nom]["repos"] = max(c.equipage[nom].get("repos", 0), c.jour + jours)
         lignes.append(f"{nom} est blessé·e : {jours} jours de repos.")
     for nom in morts:

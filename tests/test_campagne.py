@@ -49,7 +49,7 @@ class Traces(unittest.TestCase):
         confiance = c.equipage["Maud"]["confiance"]
         combat.rendre()
         lignes = appliquer(c, combat)
-        self.assertEqual(c.equipage["Jun"]["repos"], c.jour + 10)  # médecin en poste
+        self.assertIn(c.equipage["Jun"]["repos"] - c.jour, range(1, 11))  # dix jours avec un médecin, moins selon le matériel
         self.assertNotIn("Nour", c.equipage)
         self.assertTrue(any("Nour" in l and "mort" in l for l in lignes))
         self.assertLess(c.equipage["Maud"]["confiance"], confiance)
