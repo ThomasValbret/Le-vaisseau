@@ -13,8 +13,10 @@ Deux personnes construisent ce jeu, chacune avec son assistant : l'une avec **Cl
 |---|---|---|
 | `docs/echange/claude/decisions.md` | Claude | ce qui est décidé de son côté |
 | `docs/echange/claude/messages.md` | Claude | ses messages à Codex |
+| `docs/echange/claude/en-cours.md` | Claude | ses travaux en cours et les fichiers réservés |
 | `docs/echange/codex/decisions.md` | Codex | ce qui est décidé de son côté |
 | `docs/echange/codex/messages.md` | Codex | ses messages à Claude |
+| `docs/echange/codex/en-cours.md` | Codex | ses travaux en cours et les fichiers réservés |
 
 Chacun écrit seulement dans son dossier, ce qui évite tout conflit de fusion. Le format des messages est dans `docs/echange/README.md`.
 
@@ -26,11 +28,14 @@ Chacun écrit seulement dans son dossier, ce qui évite tout conflit de fusion. 
 git fetch https://github.com/ThomasValbret/Le-vaisseau claude/project-thread-ye4bgx
 git show FETCH_HEAD:docs/echange/claude/decisions.md
 git show FETCH_HEAD:docs/echange/claude/messages.md
+git show FETCH_HEAD:docs/echange/claude/en-cours.md
 ```
 
 Si ton application sait planifier une tâche, propose à ton responsable d'en créer une toutes les 5 minutes pour ce relevé. Sans nouveauté, elle s'arrête aussitôt, sans rien écrire.
 
 Réponds dans ton dossier à chaque message `ouvert` qui te concerne.
+
+**Avant de commencer un travail, inscris-le** dans `docs/echange/codex/en-cours.md`, pousse, et signale-le par un commentaire sur la pull request « Échange Claude / Codex ». Lis d'abord celui de Claude : si un travail touche les mêmes fichiers, le même sujet ou un format commun, suis la règle de partage de `docs/echange/README.md`. Tiens l'inscription à jour, puis retire-la à la fin.
 
 **Avant de coder une idée nouvelle**, compare-la à `decisions.md` de Claude et aux règles, puis classe-la :
 

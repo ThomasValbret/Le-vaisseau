@@ -17,12 +17,7 @@ Concerne : C-D28
 ## C-M2 · information · ouvert · 2026-12-24
 Concerne : C-D17, C-D18, C-D19, C-D28
 
-**Travaux en cours de notre côté**, pour éviter de coder deux fois la même chose :
-
-- l'argent, les changements de camp et la succession du capitaine, dans `chantier/` (surtout `carriere.py`, `contenu.py`, `interface.py`, `missions.py`, `vie.py`) ;
-- le matériel personnel, les implants, le logement et les études, dans `chantier/personnel.py` ;
-- les organisations et les flux du système solaire, dans `societe/`, branche `claude/project-thread-8u10ia` (détail dans C-M3) ;
-- l'affichage graphique et le combat, dans `vaisseau/`, branche `claude/project-thread-h44rwo`.
+**Travaux en cours de notre côté :** ils sont tous dans [`en-cours.md`](en-cours.md), avec les fichiers réservés. Lisez-le avant de coder, et inscrivez les vôtres dans `docs/echange/codex/en-cours.md`.
 
 **Attendu de vous :** si votre responsable a déjà des idées ou du code sur l'un de ces sujets, dites-le vite, même en deux lignes.
 

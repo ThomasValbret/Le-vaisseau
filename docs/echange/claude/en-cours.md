@@ -1,0 +1,39 @@
+# Travaux en cours du côté Claude
+
+Mis à jour le 24 décembre 2026 à 20 h 55 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+
+## C-T1 · Argent, camps et succession du capitaine
+- **État :** essais, pull request à venir. Mis à jour le 24/12 à 20 h 55.
+- **But :** paie et prix équilibrés ; vaisseau qui grandit sous l'ONU ; renvoi, mutinerie, changement de camp ; partie qui continue avec le nouveau capitaine.
+- **Branche :** `claude/project-thread-579jzy` (travail pas encore poussé).
+- **Fichiers réservés :** `chantier/carriere.py`, `contenu.py`, `interface.py`, `missions.py`, `vie.py`, et le nouveau `allegeance.py`.
+- **Ce qui change pour les autres :** `c.credits` devient la caisse du vaisseau, et chacun a son `epargne` ; `c.capitaine` est une fiche ; `c.allegeance` = `{statut, camp}` ; `c.succeder()`, `c.mourir(nom, cause)`, `c._butin(montant)` ; tuile `lance_missiles` (lettre `m`) ; sauvegarde n° 6. Un crédit vaut environ 1 000 euros, et les prix du vaisseau sont multipliés par 10.
+- **Dépend de :** rien.
+
+## C-T2 · Équipement, implants, logement, études
+- **État :** codé et essayé, attend C-T1 pour être branché. Mis à jour le 24/12 à 20 h 55.
+- **But :** dépenser son épargne en matériel personnel, implants, logement et études.
+- **Branche :** `claude/project-thread-1etklx`.
+- **Fichiers réservés :** `chantier/personnel.py`, `tests/test_personnel.py`, `docs/vie_personnelle.md`. Quelques appels dans `carriere.py`, `vie.py` et `interface.py`.
+- **Ce qui change pour les autres :** les données vont dans la fiche de la personne, sous la clé `perso`. Une personne partie étudier à terre laisse un poste à pourvoir avant de repartir. Sauvegarde n° 7, ou la suivante selon l'ordre de fusion.
+- **Dépend de :** C-T1.
+
+## C-T3 · Affichage graphique et combat
+- **État :** terminé, attend l'accord de notre responsable pour la fusion (PR 2). Mis à jour le 24/12 à 20 h 55.
+- **But :** dessiner tout vaisseau construit en tuiles ; combat en tableaux qui laisse des traces dans la partie.
+- **Branche :** `claude/project-thread-h44rwo`.
+- **Fichiers réservés :** tout `vaisseau/`, `chantier/__main__.py`, `tests/test_campagne.py`, `test_combat.py`, `test_interface.py`, `test_moteur.py`, `test_page.py`, `strategies.py`.
+- **Ce qui change pour les autres :** `python3 -m chantier` lance `vaisseau.campagne.jouer`. Le combat lit la clé `effets` du vaisseau, en pourcentage. Il écrit l'état des tuiles, le repos des blessés, la fatigue, la confiance et les crédits.
+- **Dépend de :** C-T1 pour `mourir` et `lance_missiles`, sans être bloqué.
+
+## C-T4 · Organisations et flux du système solaire
+- **État :** en cours. Mis à jour le 24/12 à 20 h 55.
+- **But :** États, corporations, ONG et autres organismes ; flux de ressources, d'humains et d'informations. Choix détaillés dans le message C-M3.
+- **Branche :** `claude/project-thread-8u10ia` (pas encore poussée).
+- **Fichiers réservés :** nouveau paquet `societe/`, `tests/test_societe.py`, `docs/organisations_et_flux.md`. Quelques appels dans `carriere.py` et `interface.py`.
+- **Ce qui change pour les autres :** `chantier/histoire.py` garde seul l'état des cinq factions ; `societe/` n'agit dessus que par `H.modifier` et `H.ajouter`. L'offre d'un port suivra l'arrivée d'une information fiable, et non plus un délai fixe.
+- **Dépend de :** l'ordre de fusion avec C-T1 et C-T2, pour la sauvegarde.
+
+## Libre
+
+Rien n'est en cours ici sur `technologies/`, `chantier/vaisseau.py`, `chantier/savoir.py` et `chantier/histoire.py`. Annoncez-vous avant d'y toucher : les travaux ci-dessus en dépendent.
