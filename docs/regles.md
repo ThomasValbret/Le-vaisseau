@@ -123,13 +123,33 @@ Le bouclier magnétique est donc une couche de défense parmi d'autres, pas une 
 
 L'IA propose, avec sa confiance affichée. L'équipage peut la contredire, et le capitaine tranche. Lui déléguer fait gagner du temps, mais expose à ses erreurs et à son piratage.
 
+**L'écran de combat : des tableaux et des commandes.** Le joueur lit des tableaux mis en forme et tape ses ordres, ou les choisit dans une liste. Il n'y a rien à viser à la main.
+
 ```
-T+14 min   CONTACT 1   se rapproche   portée de missile dans 22 min
-           cargo civil ? (IA : 80 %)   « Trop chaud pour un cargo » (Ines)
-CHALEUR ######----   MISSILES 12   ANTIMISSILES 20   Radiateur 2 : 40 %
-IA (ancienne militaire) : salve de 6 dès la portée atteinte
-> [1] virer  [2] appeler  [3] brouiller  [4] leurrer  [5] suivre l'IA
+T+14 min                                      IA : ancienne militaire
+CONTACT  CAP  DISTANCE (km)     VITESSE   IDENTITÉ         CONFIANCE
+C1       042  8 000 à 11 000    approche  cargo civil ?    IA 80 %
+C2       047  inconnue          ?         leurre ?         IA 35 %
+
+MODULE       ÉTAT   CHALEUR   POSTE              NOTE
+Radiateur 2  40 %   haute     Marek (épuisé)     surchauffe dans 9 min
+Missiles     90 %   basse     Ines               12 restants
+
+Ines : « C1 est trop chaud pour un cargo. »
+IA   : salve de 6 sur C1 dès la portée, dans 22 min
+> salve C1 6     > virer 120     > appeler C1     > accepter IA
 ```
+
+**La technologie décide de ce que les tableaux contiennent, l'IA de ce qu'elle en fait :**
+
+| À bord | Ce que le joueur voit |
+|---|---|
+| Vieux capteurs, pas d'IA | des mesures brutes et des cases vides ; il calcule et recoupe lui-même |
+| Bons capteurs, pas d'IA | des mesures précises, sans conseil |
+| Vieux capteurs, bonne IA | des estimations plausibles, parfois trop sûres d'elles |
+| Bons capteurs, bonne IA | des prévisions, un tri des menaces et des ordres prêts à valider |
+
+Une IA peu franche peut taire un doute, et une IA piratée peut fausser une case. Le joueur peut toujours demander la mesure brute.
 
 *À créer entièrement : mouvement, armes, IA de bord et passage de l'heure à la minute. Repris : l'état des personnes que le combat lira.*
 
