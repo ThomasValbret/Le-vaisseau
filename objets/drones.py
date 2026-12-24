@@ -15,7 +15,7 @@ CHALEUR_GARDEE = 0.15      # kW encaissés pendant un pas, par kg, avant la surc
 IA_SEULE = 250             # sous ce niveau, un drone a besoin d'une liaison
 PROFIL = ("attaque", "interception", "esquive", "blindage", "detection", "discretion", "brouillage", "protection", "autonomie")
 SOMMES = ("poussee", "couple", "ergols", "energie", "kw", "chaleur", "evacue", "blindage", "capteurs", "brouillage", "protection", "autonomie", "signature", "liaison",
-          "fret", "leurres", "repare", "mene", "passagers", "outils", "secours", "capture", "remorque", "donne", "vitesse")
+          "fret", "leurres", "repare", "mene", "passagers", "outils", "secours", "capture", "remorque", "donne", "vitesse", "porte", "emports", "reseau", "conduite", "recharge")
 
 # Escadrilles courantes, les nôtres comme les leurs.
 MODELES = {
@@ -36,9 +36,17 @@ MODELES = {
                                 "plaque_tungstene", "blindage_explosif", "canon_rail", "canon_ponctuel")),
     "pilote": ("Chasseur à pilote", ("chassis_lourd", "tuyere_chimique", "tuyere_chimique", "tuyeres_attitude", "reservoir_drone", "reservoir_drone", "reservoir_drone", "pile_drone", "yeux_lidar", "liaison_lumiere", "cabine_pilote",
                                        "missile_leger", "laser_ponctuel", "condensateurs_drone")),
+    "porteur": ("Porteur", ("chassis_porteur", *["tuyere_nucleaire"] * 4, "tuyeres_attitude", *["reservoir_drone"] * 5, "reacteur_drone", "gouttes_drone", "gouttes_drone", "yeux_lidar", "liaison_lumiere", "cerveau_tactique",
+                            "berceau_drones", "canon_ponctuel")),
+    "ligne": ("Drone de ligne", ("chassis_ligne", *["tuyere_nucleaire"] * 5, "tuyeres_attitude", "tuyeres_attitude", *["grand_reservoir"] * 3, "reacteur_drone", "reacteur_drone", "gouttes_drone", "gouttes_drone", "gouttes_drone", "yeux_lidar",
+                               "liaison_lumiere", "conduite_surveillee", "cerveau_tactique", "canon_rail", "affut_axial", "canon_gauss", "affut_tourelle", "defense_autonome", "plaque_tungstene", "plaque_tungstene", "soute_emport")),
     "foudre": ("Foudre pulsée", ("chassis_lourd", "tuyere_pulsee", "gyroscopes_supra", "reservoir_drone", "reservoir_drone", "reacteur_drone", "gouttes_drone", "gouttes_drone", "yeux_quantiques", "liaison_quantique",
                                  "cerveau_borne", "missile_lourd", "garde_numerique", "laser_ponctuel")),
 }
+
+
+# Ce que ces modèles emportent : un drone, ou une munition assemblée (« munition: » devant).
+EMPORTS = {"porteur": ("garde", "garde", "eclaireur"), "ligne": ("munition:limier",) * 4}
 
 
 class Refus(ValueError):
@@ -51,11 +59,13 @@ def _sature(x, echelle):
 
 
 class Drone:
-    def __init__(self, composants, sues=(), nom="Drone"):
-        """composants : identifiants, répétés s'il y en a plusieurs. sues : technologies connues, pour les versions."""
+    def __init__(self, composants, sues=(), nom="Drone", emports=()):
+        """composants : identifiants, répétés s'il y en a plusieurs. sues : technologies connues, pour les versions.
+        emports : drones et munitions assemblées qu'il porte ; ils ont leurs propres pièces."""
+        self.emports = tuple(emports)
         self.nom, self.composants, self.sues = nom, tuple(composants), frozenset(sues)
         for x in self.composants:
-            if x not in OBJETS or OBJETS[x].type not in ("composant", "arme", "defense"):
+            if x not in OBJETS or OBJETS[x].type not in ("composant", "arme", "defense", "detecteur", "furtivite"):
                 raise Refus(f"« {x} » ne se monte pas sur un drone.")
             if OBJETS[x].type != "composant" and not OBJETS[x].sur("drone"):
                 raise Refus(f"{OBJETS[x].nom} : trop lourd pour un drone.")
@@ -68,9 +78,20 @@ class Drone:
         self.armes = [(o, x) for o, x in v if o.type == "arme"]
         self.defenses = [defense(o.id, self.sues) for o, _ in v if o.type == "defense"]
         self.ia = max(x.get("ia", 0) for _, x in v)      # deux cerveaux ne font pas un génie
-        self.masse_seche = sum(x["masse"] for _, x in v)
+        self.armes += [(x.objet, x.objet.valeurs) for x in self.emports if hasattr(x, "objet")]
+        self.masse_emports = sum(x.masse for x in self.emports)
+        self.masse_seche = sum(x["masse"] for _, x in v) + self.masse_emports
         self.masse = self.masse_seche + self.total["ergols"]
         self._verifier()
+
+    def etat(self, poussee=0, actif=False):
+        """Ce que detection.signature lit : en ligne droite et silencieux, sauf indication contraire."""
+        return {"taille": self.chassis["longueur"], "poussee": poussee, "chaleur": min(1000, self.total["chaleur"]), "actif": actif, "brouille": self.total["brouillage"] > 0 and actif,
+                "reacteur": "reacteur_drone" in self.composants, "modules": [o.id for o, _ in self.valeurs if o.type == "furtivite"]}
+
+    def detecteurs(self):
+        """Ses yeux, pour detection.chance_detection."""
+        return [o.id for o, _ in self.valeurs if "canal" in o.details]
 
     def _verifier(self):
         t, c = self.total, self.chassis
@@ -79,6 +100,10 @@ class Drone:
             raise Refus(f"Il faut {prises} attaches, ce châssis en a {c['attaches']}.")
         if self.masse - c["masse"] > c["charge"]:
             raise Refus(f"Charge de {self.masse - c['masse']} kg pour un châssis qui en porte {c['charge']}.")
+        if len(self.emports) > t["emports"] or self.masse_emports > t["porte"]:
+            raise Refus(f"{len(self.emports)} emport(s) de {self.masse_emports} kg pour {t['emports']} place(s) et {t['porte']} kg.")
+        if self.etages > (3 if "essaim_gigogne" in self.sues else 2):
+            raise Refus("Un porteur qui porte des porteurs : il faut les systèmes gigognes.")
         if not t["poussee"]:
             raise Refus("Aucun moteur.")
         if not t["ergols"] and "voile_drone" not in self.composants:
@@ -89,6 +114,21 @@ class Drone:
             raise Refus("Ni IA suffisante, ni liaison : personne ne le conduit.")
         if (self.pas_avant_surchauffe or 99) < 1:
             raise Refus("Il fond avant d'avoir servi : ajoutez de quoi évacuer la chaleur.")
+
+    @property
+    def etages(self):
+        """1 pour un drone, 2 s'il en porte, 3 si ceux-là en portent aussi. Une munition ne compte pas."""
+        return 1 + max((x.etages for x in self.emports if isinstance(x, Drone)), default=0)
+
+    @property
+    def embarques(self):
+        """Les drones qu'il peut lâcher."""
+        return [x for x in self.emports if isinstance(x, Drone)]
+
+    @property
+    def regimes(self):
+        """Les régimes politiques engagés, par lui ou par ce qu'il porte : voir armes.REGIMES."""
+        return {r for o in [o for o, _ in self.valeurs] + [o for o, _ in self.armes] if (r := o.details.get("politique"))}.union(*(x.regimes for x in self.embarques))
 
     # --- Vol --------------------------------------------------------------------------
     @property
@@ -129,7 +169,7 @@ class Drone:
 
     @property
     def prix(self):
-        return sum(OBJETS[x].prix for x in self.composants)
+        return sum(OBJETS[x].prix for x in self.composants) + sum(x.prix for x in self.emports)
 
     @property
     def heures(self):
@@ -141,7 +181,7 @@ class Drone:
         f = dict.fromkeys(GENRES_ARME, 0.0)
         for o, x in self.armes:
             coups = min(x["cadence"], x["munitions"] / 4) if x.get("munitions") else x["cadence"]
-            f[o.details["genre"]] += x["degats"] * sqrt(coups)
+            f[o.details["genre"]] += x["degats"] * sqrt(coups * (1 + self.total["recharge"] / 100))
         return f
 
     def profil(self):
@@ -163,13 +203,20 @@ def assembler(composants, sues=(), nom="Drone"):
 
 
 def modele(id_, sues=()):
+    from . import munitions
     nom, composants = MODELES[id_]
-    return Drone(composants, sues, nom)
+    emports = [munitions.modele(x[9:], sues) if x.startswith("munition:") else modele(x, sues) for x in EMPORTS.get(id_, ())]
+    return Drone(composants, sues, nom, emports)
 
 
 def montables(sues):
-    """Les modèles que ces technologies permettent."""
-    return [k for k, (_, c) in MODELES.items() if all(OBJETS[x].ouvert(sues) for x in c)]
+    """Les modèles que ces technologies permettent, avec ce qu'ils emportent."""
+    from . import munitions
+    faisables = {f"munition:{x}" for x in munitions.assemblables(sues)}
+    for k, (_, c) in MODELES.items():
+        if all(OBJETS[x].ouvert(sues) for x in c):
+            faisables.add(k)
+    return [k for k in MODELES if k in faisables and faisables.issuperset(EMPORTS.get(k, ()))]
 
 
 def groupe(drones):

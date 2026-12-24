@@ -18,6 +18,12 @@ CHANCE_IMPASSE = 0.35
 CHANCE_DETOUR = 0.25
 CHANCE_CONNUE = 0.2          # une technologie récente (palier 3) est déjà connue du monde en 2155
 CHANCE_GENERIQUE = 0.5       # un générique de premier rang est déjà courant en 2155
+# Les armes n'arrivent pas dans le même ordre d'une partie à l'autre : une partie de ce que l'on croirait acquis en 2155
+# manque encore, et chaque filière militaire avance à son rythme. Rien de tout cela ne touche la voie des étoiles.
+DOMAINES_ARMES = ("armement", "defense", "guerre_electronique", "drones")
+ARMES_ACQUISES = ("antimissile", "guidage_autonome", "tir_rapproche")
+CHANCE_ARME_CONNUE = {1: 0.7, 2: 0.4}
+RYTHME = 3                   # de trois fois plus lent à trois fois plus rapide que la moyenne
 FILIERES = ("nef_fusion", "nef_laser", "nef_fragments", "nef_hybride")
 
 # Branches ouvertes à la prise de commandement ; les autres se découvrent.
@@ -118,7 +124,16 @@ class Arbre:
                 par_domaine.setdefault(t.domaine, []).append(id_)
             self.technos[id_] = t
         self.revelations = {b: tuple(r.sample(candidats, 2)) for b, (candidats, _) in REVELATIONS.items()}
+        self._militaires(Random(f"armes|{graine}"))
         self.connues_2155 = self._connues(r)
+
+    def _militaires(self, r):
+        """Le retard et le rythme de chaque technologie militaire dans cette partie."""
+        etoiles = {x for t in TECHNOS if TECHNOS[t].domaine == "interstellaire" for x in self.ancetres(t)}
+        gardees = etoiles.union(ARMES_ACQUISES, *(self.ancetres(t) for t in ARMES_ACQUISES))
+        libres = [t for t in ORDRE if TECHNOS[t].domaine in DOMAINES_ARMES and TECHNOS[t].palier and not TECHNOS[t].generique and t not in gardees]
+        self.rythme = {t: RYTHME ** r.uniform(-1, 1) for t in libres}
+        self.en_retard = {t for t in libres if r.random() > CHANCE_ARME_CONNUE.get(TECHNOS[t].palier, 1)}   # le monde ne les a pas encore en 2155
 
     def _connues(self, r):
         connues = set()
@@ -130,6 +145,7 @@ class Arbre:
                 su = t.palier == 1 and r.random() < CHANCE_GENERIQUE
             else:
                 su = t.palier < 3 or t.palier == 3 and t.domaine != "interstellaire" and r.random() < CHANCE_CONNUE
+                su = su and id_ not in self.en_retard
             if su:
                 connues.add(id_)
         return frozenset(connues)
