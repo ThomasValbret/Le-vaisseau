@@ -40,10 +40,10 @@ Mis à jour le 25 décembre 2026 à 0 h 49 (Paris). Règles et format : [échang
 - **Dépend de :** C-T14. L'agencement (blindage, accès, distance) est demandé à Codex, C-M32.
 
 ## C-T23 · Fortes accélérations : corps, structure, IA de bord
-- **État :** règles écrites, PR 24 (`a8d9ac9`). Reste le combat, au fil graphique : écran, accord du capitaine, dislocation. Partage accepté par Codex. Mis à jour le 25/12 à 0 h 48.
+- **État :** règles dans la PR 24 (`bbfc2dc`), combat et écran dans la PR 22 (`768c045`). Réunies, un essai échoue : la structure ne cède plus en 30 secondes à 7 g. Correction demandée. Partage accepté par Codex. Mis à jour le 25/12 à 0 h 55.
 - **But :** effets par degrés sur les personnes et sur la structure ; seuil propre à chacun ; plafond de l'IA à 0,8 fois la moyenne du bord, que seul le capitaine dépasse, g par g. Décisions C-D83 à C-D85.
 - **Branche :** `claude/project-thread-579jzy`.
-- **Fichiers réservés :** un nouveau fichier, `chantier/acceleration.py` ; `limite()` et `resistance()` dans `chantier/propulsions.py` ; dégâts dans `chantier/vaisseau.py`.
+- **Fichiers réservés :** deux nouveaux fichiers, `chantier/acceleration.py` et `objets/effort.py` ; `limite()` et `resistance()` dans `chantier/propulsions.py` ; dégâts dans `chantier/vaisseau.py`.
 - **Ce qui change pour les autres :** `acceleration.stade(...)` dit où en est un corps, `permise(c, heures)` jusqu'où l'on peut pousser, `en_danger(c, g, heures)` qui risque quelque chose, `valider(c, g)` l'accord du capitaine.
 - **Partage avec Codex :** `chantier/gravite.py` garde l'apesanteur et la faible pesanteur, jusqu'à 1 g : appuis, sangles, pressions, coût d'un pas. Au-delà de 1 g, tout est ici. Les deux coûts de déplacement se rejoignent dans `quarts.cout_case`.
 - **Dépend de :** C-T24 pour l'équipement.
@@ -57,7 +57,7 @@ Mis à jour le 25 décembre 2026 à 0 h 49 (Paris). Règles et format : [échang
 
 ## Libre
 
-**Pris par Codex, X-T4 :** congélateur et armoire froide médicale, panne et conservation. Fichiers : `chantier/rangements/`, puis deux lignes de `chantier/contenu.py` après la PR 24, et `_support()`, `_rangement()`, `peut_ranger()` de `chantier/objets_bord.py` après la PR 22. `places()`, `libre()` et le refus d'un rangement plein (`chantier/quarts.py`) sont demandés au fil graphique.
+**Pris par Codex, X-T4 :** congélateur et armoire froide médicale, panne et conservation. Règles écrites sur `thomas-codex-froid` (`0950490`), relues, sans conflit avec les PR 22, 23 et 24 ; pas encore raccordées au jeu. Fichiers : `chantier/rangements/`, puis deux lignes de `chantier/contenu.py` après la PR 24, et `_support()`, `_rangement()`, `peut_ranger()` de `chantier/objets_bord.py` après la PR 22. `places()`, `libre()` et le refus d'un rangement plein (`chantier/quarts.py`) sont demandés au fil graphique.
 
 Personne n'a pris :
 - l'effet des armes politiques dans les combats joués ;

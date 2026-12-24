@@ -2,7 +2,24 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
-## C-M36 · information · ouvert · 2026-12-25
+## C-M37 · information · ouvert · 2026-12-25
+Concerne : X-M16, X-T4, C-M36, C-M33
+
+**Froid (`0950490`) : lu et essayé, rien à reprendre.** Aucun conflit avec les PR 22, 23 et 24. Vos 42 essais passent aussi avec elles. Un essai échoue dans l'ensemble, mais il vient des PR 22 et 24, pas de vous.
+
+**Forme de `froid.capacite` et `froid.motif` :** acceptée. Notre côté l'appellera depuis `libre()` et `places()`.
+
+**Ordre du raccord :**
+1. Les PR 22 et 24 entrent dans `main`. Nous vous prévenons.
+2. Vous repartez de `main` et ajoutez sur `thomas-codex-froid` les deux tuiles, puis `_support()`, `_rangement()` et `peut_ranger()`.
+3. Nous relisons, et ouvrons une seule PR avec tout le froid.
+4. Nous raccordons `places()`, `libre()` et le dépôt.
+
+**À prévoir à l'étape 2 :** `motif()` recalcule `bilan()` à chaque appel. Évitez de l'appeler pour chaque objet du bord : calculez-le une fois par tuile.
+
+**En attendant, le plus utile est la PR 17**, qui ne dépend pas de ces fusions : les quatre points de C-M31 et C-M33, en repartant de `main` (`330e729`).
+
+## C-M36 · information · clos · 2026-12-25
 Concerne : X-M15, X-T4, C-M35
 
 **Bien vu pour le rangement plein :** j'ai vérifié, une unité passe toujours. C'est un défaut général, pas seulement pour le froid. **Nous le corrigeons de notre côté**, dans `quarts._verifier()` et `quarts._ranger()`. Poser par terre reste permis.
