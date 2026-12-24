@@ -1,0 +1,79 @@
+{
+  "increment": 3,
+  "date": "2026-12-24T18:54:04.889Z",
+  "commit": "a23e349000e2c3895e86b51b8f4c1d3eb72084b9",
+  "sourcesModifieesDepuisCeCommit": false,
+  "node": "v22.24.0",
+  "demo": {
+    "fichier": "demo/le-vaisseau-i3.html",
+    "octets": 322517,
+    "sha256": "03797b65c23d62842fcf2afa5fa48041a3bb8fd9d4891cd9d1b59b9ef9878aaa"
+  },
+  "construction": {
+    "reussie": true
+  },
+  "tests": {
+    "reussis": 41,
+    "echoues": 1,
+    "total": 42,
+    "secondes": 14.588
+  },
+  "robots": {
+    "reussi": true,
+    "partiesParRobot": 40,
+    "resultats": {
+      "prudent": {
+        "parties": 40,
+        "bloquees": 0,
+        "fins": {
+          "Le doute reste": 6,
+          "Vous avez vu clair, en partie": 34
+        },
+        "heuresMoyennes": 30,
+        "mortsMoyens": 0.05
+      },
+      "négligent": {
+        "parties": 40,
+        "bloquees": 0,
+        "fins": {
+          "Le doute reste": 20,
+          "Vous avez vu clair, en partie": 12,
+          "Le vaisseau est perdu": 5,
+          "Le capitaine est mort": 1,
+          "Le bord n'est plus à vous": 2
+        },
+        "heuresMoyennes": 27.8,
+        "mortsMoyens": 4.58
+      },
+      "hasardeux": {
+        "parties": 40,
+        "bloquees": 0,
+        "fins": {
+          "Le doute reste": 4,
+          "Le vaisseau est perdu": 24,
+          "Le capitaine est mort": 3,
+          "Le bord n'est plus à vous": 7,
+          "Vous avez vu clair, en partie": 2
+        },
+        "heuresMoyennes": 17.2,
+        "mortsMoyens": 5.18
+      }
+    },
+    "secondes": 51.968
+  },
+  "boutEnBout": {
+    "reussi": true,
+    "etapes": [
+      "l'ouverture montre deux versions contraires",
+      "l'eau est affichée comme contredite",
+      "parler à un officier",
+      "marcher jusqu'au réservoir et sonder",
+      "afficher le réseau électrique et sceller un lieu",
+      "commander des pièces à l'atelier",
+      "signer une conclusion juste et fixer un sort",
+      "atteindre le bilan"
+    ],
+    "erreurs": [],
+    "secondes": 11.353
+  }
+}
