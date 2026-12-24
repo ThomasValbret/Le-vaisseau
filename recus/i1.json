@@ -1,0 +1,71 @@
+{
+  "increment": 1,
+  "date": "2026-12-24T18:37:02.542Z",
+  "commit": "e8ecb85e2a2b07e1680a39af4438715fbdfd5cf7",
+  "sourcesModifieesDepuisCeCommit": false,
+  "node": "v22.24.0",
+  "demo": {
+    "fichier": "demo/le-vaisseau-i1.html",
+    "octets": 271547,
+    "sha256": "ae04efa912d87abf337065fc16475ed2543a9bf94e3fb9345c4f943cb4cecc89"
+  },
+  "construction": {
+    "reussie": true
+  },
+  "tests": {
+    "reussis": 18,
+    "echoues": 0,
+    "total": 18,
+    "secondes": 1.577
+  },
+  "robots": {
+    "reussi": true,
+    "partiesParRobot": 60,
+    "resultats": {
+      "prudent": {
+        "parties": 60,
+        "bloquees": 0,
+        "fins": {
+          "Le doute reste": 16,
+          "Affaire classée": 44
+        },
+        "heuresMoyennes": 5.2,
+        "mortsMoyens": 0
+      },
+      "négligent": {
+        "parties": 60,
+        "bloquees": 0,
+        "fins": {
+          "Le doute reste": 52,
+          "Affaire classée": 8
+        },
+        "heuresMoyennes": 13.1,
+        "mortsMoyens": 0
+      },
+      "hasardeux": {
+        "parties": 60,
+        "bloquees": 0,
+        "fins": {
+          "Le doute reste": 44,
+          "Affaire classée": 16
+        },
+        "heuresMoyennes": 13.2,
+        "mortsMoyens": 0.32
+      }
+    },
+    "secondes": 7.093
+  },
+  "boutEnBout": {
+    "reussi": true,
+    "etapes": [
+      "l'ouverture montre deux versions contraires",
+      "l'eau est affichée comme contredite",
+      "parler à un officier",
+      "marcher jusqu'au réservoir et sonder",
+      "signer une conclusion juste et fixer un sort",
+      "atteindre le bilan"
+    ],
+    "erreurs": [],
+    "secondes": 8.213
+  }
+}
