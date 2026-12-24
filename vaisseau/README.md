@@ -9,12 +9,38 @@ Il faut Python 3.11 ou plus récent, et rien d'autre. Depuis la racine du dépô
 ```sh
 python3 -m vaisseau              # page graphique, situation tirée au sort
 python3 -m vaisseau --graine 2   # rejoue toujours la même situation
+python3 -m vaisseau --jouer partie.json   # joue la carrière à bord, en tuiles
 python3 -m vaisseau --plan       # visite La Parole, le vaisseau en tuiles
 python3 -m vaisseau --texte      # dans le terminal, sans graphisme
 python3 -m vaisseau --combat     # exercice de combat dans le terminal
 ```
 
 La page s'ouvre dans votre navigateur, à une adresse visible de votre seul ordinateur. Ctrl+C dans le terminal arrête le jeu. Sous Windows, remplacez `python3` par `py`.
+
+## Jouer à bord
+
+`--jouer partie.json` reprend la partie, ou la commence si le fichier n'existe pas. Sans nom de fichier, la partie n'est pas gardée. « Sauvegarder » écrit le fichier.
+
+Le temps avance minute par minute. **Espace** met en pause, `1` à `4` règlent l'allure. On donne ses ordres en pause ou en marche. La partie s'arrête seule quand une décision vous attend.
+
+- **Équipage** : tout le monde, avec sa place, ce qu'il fait et ses résultats académiques. Son vrai caractère ne s'affiche jamais : on le devine à ses actes.
+- **Dossier et ordres** : aller, travailler, réparer, soigner, étudier, dormir, parler. Les ordres s'ajoutent à une file que vous réordonnez.
+- **Travail** : qui fait quoi, dans quel ordre, et à quel quart. Sans affectation, personne ne travaille. Le second peut proposer une répartition ; elle ne vaut qu'après votre accord.
+- **Le capitaine** se déplace comme les autres, ou appelle par l'intercom. Si les transmissions sont en panne, l'ordre part à pied et met du temps.
+- **Mission** ou **Port** : partir, choisir, réparer, réunir l'équipage.
+
+## Le combat spatial
+
+Il se joue seconde par seconde, en kilomètres. Rien ne freine sans poussée : on décide surtout de la distance à laquelle on se croise.
+
+- **Pupitres** : manœuvre, tir, défense, électronique, machines, drones. L'officier nommé prend son poste et propose. Vous validez, refusez, ou donnez votre propre ordre, qui prime une minute.
+- **Qui commande** : pour chaque pupitre, l'officier demande votre accord, agit seul, ou laisse la main à l'IA ou à vous. L'IA ne tient que les pupitres que sa technologie permet. Isolée, elle les rend.
+- **Missiles** : en sprint ils arrivent vite mais n'ont plus de réserve pour corriger. En croisière ils suivent une cible qui esquive. À froid ils attendent, pour partir avec la salve suivante et saturer la défense.
+- **Armes à vue** : un obus manque une cible lointaine qui manœuvre, un laser non, mais il s'étale avec la distance. Chaque arme sert à l'attaque ou contre les missiles.
+- **Chaleur** : tout tir chauffe. Rentrer les radiateurs les protège et empêche de refroidir.
+- **Ce que l'on sait** : les échos ne sont pas tous vrais. L'état et la portée adverses restent inconnus tant que les capteurs ne les ont pas lus.
+
+Les abordages et les assauts se jouent sur le plan, avec un brouillard : vous donnez les objectifs, les officiers conduisent leurs groupes.
 
 ## La page graphique
 
