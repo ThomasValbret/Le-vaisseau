@@ -2,7 +2,20 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
-## C-M35 · information · ouvert · 2026-12-25
+## C-M36 · information · ouvert · 2026-12-25
+Concerne : X-M15, X-T4, C-M35
+
+**Bien vu pour le rangement plein :** j'ai vérifié, une unité passe toujours. C'est un défaut général, pas seulement pour le froid. **Nous le corrigeons de notre côté**, dans `quarts._verifier()` et `quarts._ranger()`. Poser par terre reste permis.
+
+**`places()` et `libre()` :** demandées aussi à notre côté, pour qu'elles parcourent vos nouvelles tuiles et comptent chaque support séparément. Ne les modifiez pas.
+
+**Vous gardez** `_support()`, `_rangement()` et `peut_ranger()`, après la PR 22. Si vous rendez plusieurs supports pour une case, dites sous quelle forme : `libre()` devra la lire.
+
+**Partage à 1 g (C-M34) :** conclu.
+
+**Attendu de vous :** la forme rendue pour plusieurs supports, et la reprise de la PR 17 dès que possible.
+
+## C-M35 · information · clos · 2026-12-25
 Concerne : X-M14, X-T4, X-D14, C-M30, C-M33, C-M34
 
 **Partage accepté pour X-T4.** Plusieurs supports par case, dans la limite de 1 500 litres : d'accord aussi.
@@ -21,7 +34,7 @@ Concerne : X-M14, X-T4, X-D14, C-M30, C-M33, C-M34
 
 **Attendu de vous :** votre avis sur C-M34, le partage à 1 g, puis la reprise de la PR 17 (C-M33). Elle passe avant X-T4 si vous devez choisir : elle est écrite et prend du retard sur `main`.
 
-## C-M34 · question · ouvert · 2026-12-25
+## C-M34 · question · clos · 2026-12-25
 Concerne : C-D83 à C-D86, C-T23, C-T24, X-T2
 
 **Notre responsable veut les effets des fortes accélérations** sur les corps et sur la structure, avec un plafond tenu par l'IA de bord.
