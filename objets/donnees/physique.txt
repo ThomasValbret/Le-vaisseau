@@ -106,6 +106,18 @@ allumeur_laser | 30 | 40 | 10 | cat=electronique
 cryostat_ergols | 210 | 300 | 5 | craint=chaud
 vessie_gel | 45 | 160 | 40 |
 miroir_solaire | 70 | 500 | 5 |
+casier_arrime | 14 | 110 | 0 | usure=0
+casier_sec | 15 | 90 | 0 | usure=6000
+rack_arrimage | 40 | 120 | 0 | usure=0
+armoire_froide_medicale | 32 | 95 | 10 |
+armoire_froide_alimentaire | 48 | 190 | 10 |
+armoire_confinee | 30 | 70 | 0 |
+armoire_froide_confinee | 38 | 75 | 5 |
+coffre_explosifs | 90 | 80 | 0 | usure=0
+congelateur | 55 | 200 | 10 |
+cuve_cryogenique | 120 | 160 | 0 | craint=chaud
+vivarium | 40 | 220 | 15 | craint=froid
+coffre_blinde | 900 | 260 | 0 | usure=0
 
 [outil]
 combinaison_fraiche | 14 | 45 | 25 | cat=vetement usure=700
@@ -203,14 +215,17 @@ cuve_hydrogene | 30000 | 300000 | 100 | cons=cryogenique danger=explosif craint=
 # Ce que l'on embarque sans que ce soit un objet du catalogue : une unité, telle qu'on la porte.
 [marchandise]
 rations | Rations sèches (10 repas) | 8 | 16 | 40 | cat=vivres cons=sec garde=1500 craint=eau usages=manger
-repas | Repas préparés (10) | 6 | 14 | 15 | cat=vivres cons=froid garde=4 craint=chaud usages=manger
+poche_repas | Poche repas à valve | 0.5 | 0.6 | 15 | cat=vivres garde=700 craint=chaud usages=manger
+portion_fraiche | Portion repas réfrigérée | 0.45 | 0.7 | 10 | cat=vivres cons=froid garde=4 craint=chaud usages=manger
 legumes | Légumes de la serre | 10 | 25 | 10 | cat=vivres cons=froid garde=14 craint=chaud,froid usages=manger
 viande | Protéines fraîches | 10 | 12 | 15 | cat=vivres cons=congele garde=3 craint=chaud usages=manger
 graines | Graines sous sachet | 2 | 4 | 35 | cat=vivant cons=froid garde=1000 craint=chaud,eau,rayons usages=manger
 eau | Bidon d'eau | 20 | 20 | 0 | cat=eau garde=0 craint=froid usages=manger
 sel_epices | Sel et épices | 2 | 3 | 20 | cat=vivres cons=sec garde=2500 craint=eau usages=manger
 alcool | Alcool de cuve | 5 | 6 | 90 | cat=vivres garde=0 craint=chaud usages=manger,bruler
-pansements | Pansements | 2 | 10 | 70 | cat=medicament cons=sec garde=1800 craint=eau usages=soigner
+boite_pansements | Boîte de pansements scellée | 1 | 4 | 70 | cat=medicament garde=1800 craint=eau usages=soigner
+kit_reactifs_froids | Kit de réactifs de diagnostic | 0.8 | 2 | 20 | cat=medicament cons=froid garde=15 craint=chaud usages=soigner
+cartouche_diagnostic_volatile | Cartouche de diagnostic volatile | 0.4 | 1 | 60 | cat=medicament cons=froid garde=10 danger=toxique craint=chaud usages=soigner
 medicaments | Médicaments | 2 | 5 | 25 | cat=medicament cons=sec garde=900 craint=chaud,eau usages=soigner
 antibiotiques | Antibiotiques et vaccins | 1 | 3 | 15 | cat=medicament cons=froid garde=20 craint=chaud usages=soigner
 sang | Poches de sang | 3 | 4 | 0 | cat=medicament cons=froid garde=2 craint=chaud usages=soigner
@@ -223,6 +238,8 @@ composants | Caisse de composants | 15 | 25 | 15 | cat=piece cons=sec garde=0 cr
 electronique | Cartes électroniques | 4 | 8 | 20 | cat=electronique cons=sec garde=0 craint=eau,rayons usages=reparer
 batterie | Batterie portable | 12 | 8 | 60 | cat=electronique usure=1200 garde=0 danger=toxique craint=eau,chaud usages=porter,reparer
 filtres | Filtres à air | 4 | 20 | 45 | cat=piece cons=sec usure=90 garde=0 craint=eau usages=reparer
+cassette_joints | Cassette de joints | 2 | 6 | 40 | cat=piece cons=sec garde=2500 craint=chaud usages=reparer
+caisse_pompe | Caisse de pompe de rechange | 45 | 70 | 10 | cat=machine garde=0 craint=eau usages=reparer
 joints_colles | Joints et colles | 5 | 7 | 75 | cat=piece garde=700 danger=toxique craint=chaud,froid usages=reparer
 lubrifiant | Bidon de lubrifiant | 18 | 20 | 70 | cat=piece garde=0 craint=froid usages=reparer,bruler
 methane | Bouteille de méthane | 25 | 40 | 100 | cat=ergol danger=explosif craint=chaud usages=bruler

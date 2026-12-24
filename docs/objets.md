@@ -15,8 +15,8 @@ python3 -m objets drone chassis_leger tuyere_chimique reservoir_drone pile_drone
 
 | Type | Nombre |
 |---|---|
-| Salles du vaisseau | 94 |
-| Matériel de salle | 103 |
+| Salles du vaisseau | 99 |
+| Matériel de salle | 115 |
 | Métiers | 58 |
 | Outils personnels | 36 |
 | Salles de station | 70 |
@@ -138,10 +138,10 @@ Onze propulsions théoriques s'ajoutent à la fusion, chacune avec son principe 
 
 ## Poids, encombrement, feu, usure
 
-Tout ce qui se porte ou se range a une fiche physique : les objets du catalogue, les objets personnels, 35 marchandises (rations, sang, bouteilles, papier, ferraille) et les matériaux de l'atelier. Les valeurs sont dans `objets/donnees/physique.txt` ; celles des armes et des pièces de drone se déduisent de leur type et de leur masse. `python3 -m objets physique sang` affiche une fiche.
+Tout ce qui se porte ou se range a une fiche physique : les objets du catalogue, les objets personnels, une quarantaine de marchandises (rations, sang, bouteilles, papier, ferraille) et les matériaux de l'atelier. Les valeurs sont dans `objets/donnees/physique.txt` ; celles des armes et des pièces de drone se déduisent de leur type et de leur masse. `python3 -m objets physique sang` affiche une fiche.
 
 - **Porter** : jusqu'à 25 kg et 60 litres, une main suffit. Au-delà, il faut une personne de plus tous les 50 kg.
-- **Ranger** : une case offre 1 500 litres. `conservation` dit ce que l'objet exige : ambiant, sec, froid, congelé, cryogénique, vivant ou blindé. La soute ordinaire ne convient qu'aux deux premiers, et jamais aux explosifs.
+- **Ranger** : une case offre 1 500 litres. `conservation` dit ce que l'objet exige : ambiant, sec, froid, congelé, cryogénique, vivant ou blindé. La soute ordinaire ne convient qu'aux deux premiers, et jamais aux explosifs. `fixations` dit comment l'arrimer : casier, sangle ou berceau. Les locaux et les supports viennent de Codex, voir `11_rangements.txt`.
 - **S'abîmer** : l'usage use (`usure`, en jours), le mauvais endroit gâte (`garde`, en jours), et chaque objet a ce qu'il craint : froid, chaud, vide, eau, rayons.
 - **Brûler** : `inflammable` va de 0 à 100. `prend_feu` donne la chance par minute, `fumee` la chaleur dégagée et la toxicité.
 
