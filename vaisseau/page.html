@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Le vaisseau</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:dark;--fond:#19171d;--plan:#0b0a0d;--bloc:#25222b;--trait:#413c4a;--encre:#f1ece2;--doux:#b5adb9;--vif:#ff7d5c;--bon:#74c9b4;--ia:#b9a3f2}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--fond);color:var(--encre);font:15px/1.45 "Segoe UI",system-ui,-apple-system,"Noto Sans",sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{background:#322e3a;border:1px solid var(--trait);border-radius:6px;padding:8px 12px;cursor:pointer;text-align:left}
+button:hover{background:#3d3847}
+button:focus-visible,input:focus-visible,select:focus-visible,canvas:focus-visible{outline:2px solid var(--vif);outline-offset:1px}
+button[aria-pressed=true]{background:var(--encre);color:#19171d;border-color:var(--encre)}
+button.fort{background:var(--vif);border-color:var(--vif);color:#1c0f0a;font-weight:650}
+button.fort:hover{background:#ff9579}
+button:disabled{opacity:.5;cursor:default}
+h1{font-size:20px;margin:0;font-weight:650}h2{font-size:16px;margin:0 0 8px;font-weight:650}p{margin:0 0 8px}
+header{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--trait)}
+header .jauge{min-width:170px}header .fin{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.jauge b{font-weight:600}.jauge small{color:var(--doux);font-size:13px}
+.barre{height:8px;background:#38333f;border-radius:4px;position:relative;overflow:hidden;margin-top:3px}
+.barre i{position:absolute;inset:0 auto 0 0;background:var(--bon)}.barre i.prevu{background:var(--encre);opacity:.35}.barre.mal i{background:var(--vif)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;padding:14px 16px 24px;max-width:1680px;margin:auto}
+.bloc{background:var(--bloc);border-radius:8px;padding:12px 14px;margin-bottom:12px}
+#carte{display:block;width:100%;background:var(--plan);border-radius:8px;cursor:pointer}
+.plan{position:relative}.zoom{position:absolute;right:10px;bottom:10px;display:flex;gap:4px}.zoom button{padding:3px 10px;background:#211d28e6}
+.gens{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:10px 0 12px}
+.gens button{display:flex;flex-direction:column;align-items:flex-start;padding:7px 9px;font-size:13px;line-height:1.35}.gens b{display:block;font-size:15px}.gens .o{display:block;margin-top:4px}
+.gens .alerte .o{color:var(--vif)}.gens [aria-pressed=true] .o{color:inherit}
+.deux{display:grid;grid-template-columns:3fr 2fr;gap:12px}
+.liste{display:grid;grid-template-columns:3fr 2fr;gap:5px}.liste>*{grid-column:1/-1}.liste .demi{grid-column:auto}.liste button{padding:7px 10px;font-size:14px;overflow-wrap:anywhere}
+.doux{color:var(--doux);font-size:14px}.mal{color:var(--vif)}.bon{color:var(--bon)}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:top;padding:5px 8px;border:1px solid var(--trait);font-size:14px}th{font-weight:600;color:var(--doux)}
+.journal{white-space:pre-wrap;max-height:300px;overflow:auto;font-size:14px;overflow-wrap:anywhere}
+.ligne{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#saisie{display:flex;gap:8px;margin-top:10px}#saisie input{flex:1;background:var(--plan);border:1px solid var(--trait);border-radius:6px;padding:8px 10px}
+/* Combat : un tableur */
+#combat{padding:14px 16px 24px;max-width:1500px;margin:auto}
+.tableurs{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px;align-items:start}
+.t-contacts{grid-column:span 6}.t-vols{grid-column:span 6}.t-ordres{grid-column:span 8}.t-modules{grid-column:span 4}.t-previsions{grid-column:span 7}.t-postes{grid-column:span 5}
+.tableur{background:var(--bloc);border-radius:8px;overflow-x:auto}
+.tableur h2{padding:9px 12px 0}
+.tableur td,.tableur th{font-variant-numeric:tabular-nums;height:33px}
+.tableur .lettre,.tableur .num{background:#2e2a35;color:var(--doux);text-align:center;font-weight:400;font-size:13px;padding:2px 6px;height:auto}
+.tableur .num{width:30px;padding-top:7px}
+.tableur td.saisie{background:#3a2f31;padding:0;box-shadow:inset 0 0 0 1px var(--vif)}
+.tableur td.saisie :is(input,select){width:100%;height:33px;border:0;background:transparent;padding:0 8px;font-weight:600}
+.tableur td.saisie option{background:var(--bloc)}
+.tableur td.ia{color:var(--ia);background:#2b2636}.tableur td.vide{color:var(--doux);background:repeating-linear-gradient(135deg,transparent 0 6px,#ffffff0a 6px 12px)}
+.tableur td.part{background:linear-gradient(90deg,#74c9b455 var(--p),transparent var(--p))}.tableur td.part.bas{background:linear-gradient(90deg,#ff7d5c66 var(--p),transparent var(--p))}
+.formule{display:flex;gap:10px;background:var(--plan);border:1px solid var(--trait);border-radius:6px;padding:7px 12px;margin-bottom:12px;min-height:38px}.formule i{color:var(--ia);font-family:Georgia,serif}
+dialog{background:var(--bloc);color:var(--encre);border:1px solid var(--trait);border-radius:10px;max-width:720px;width:calc(100% - 32px);padding:20px}dialog::backdrop{background:#000a}
+dialog fieldset{border:0;padding:0;margin:0 0 14px;display:grid;gap:6px}dialog label{display:flex;gap:10px;padding:7px 10px;background:#322e3a;border-radius:6px;cursor:pointer}
+pre{white-space:pre-wrap;font:13px/1.45 ui-monospace,Menlo,Consolas,"DejaVu Sans Mono",monospace;margin:0 0 14px;max-height:60vh;overflow:auto}
+@media(max-width:1000px){main{grid-template-columns:minmax(0,1fr)}.gens{grid-template-columns:repeat(3,minmax(0,1fr))}.tableurs>*{grid-column:1/-1}}
+@media(max-width:620px){.zoom{position:static;margin-top:6px;justify-content:flex-end}.deux{grid-template-columns:minmax(0,1fr)}.gens{grid-template-columns:repeat(2,minmax(0,1fr))}header .fin{margin-left:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="titre">Le vaisseau</h1>
+  <div id="jauges" class="ligne" style="gap:8px 22px"></div>
+  <div class="fin">
+    <button id="style" type="button"></button>
+    <button id="versCombat" type="button">Exercice de combat</button>
+    <button id="fin" type="button" class="fort">Fin du quart</button>
+  </div>
+</header>
+<main id="vaisseau">
+  <section aria-label="Plan et équipage">
+    <div class="plan"><canvas id="carte" tabindex="0" role="img" aria-label="Plan du vaisseau : cinq modules et les quartiers autour d'un couloir. Plus et moins pour zoomer, flèches pour se déplacer"></canvas>
+      <div class="zoom"><button id="zoomMoins" type="button" aria-label="Dézoomer">−</button><button id="zoomPlus" type="button" aria-label="Zoomer">+</button><button id="zoomTout" type="button">Tout voir</button></div></div>
+    <div id="gens" class="gens"></div>
+    <div class="deux"><div id="message" class="bloc"></div>
+      <div class="bloc"><h2>Journal</h2><div id="journal" class="journal" role="log">Choisissez une personne, puis un ordre. Son effet est annoncé avant de jouer.</div></div></div>
+  </section>
+  <aside id="fiche" class="bloc" aria-label="Personne choisie"></aside>
+</main>
+<section id="combat" hidden>
+  <div class="formule"><i>fx</i><span id="formule" aria-live="polite"></span></div>
+  <div id="tableurs" class="tableurs"></div>
+  <div class="bloc" style="margin-top:12px"><h2>Journal du combat</h2><div id="journalCombat" class="journal" role="log"></div>
+    <form id="saisie"><input id="commande" autocomplete="off" aria-label="Commande" placeholder="Commande : missiles 6, flanc reacteur, brut, aide"><button>Envoyer</button></form></div>
+</section>
+<dialog id="boite"></dialog>
+<script src="/rendu.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const el = (nom, props = {}, ...enfants) => { if (typeof props.textContent === "string") props = {...props, textContent: props.textContent.replace(/ %/g, "\u00a0%")}; const e = Object.assign(document.createElement(nom), props); e.append(...enfants.filter(x => x != null)); return e; };
+const pct = v => Math.round(v / 10) + " %";
+const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let etat, plan, options, bord, choisi = 1, salle = null, occupe = false, formule = "";
+let style = "leche";
+try { style = localStorage.getItem("vaisseau-style") || style; } catch {}
+
+/* ---------- Échanges avec le moteur ---------- */
+async function envoyer(ligne) {
+  if (occupe) return; occupe = true;
+  try {
+    const r = await fetch("/commande", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ligne})});
+    if (!r.ok) throw 0;
+    const avant = etat; etat = await r.json();
+    if (etat.combat) formule = etat.texte;
+    else if (/^(fin|nouvelle|retour)/.test(ligne) || etat.erreur) { $("journal").textContent = etat.texte.replace(/^--- (.*) ---$/m, "$1"); $("journal").scrollTop = 0; }
+    afficher();
+    if (etat.vaisseau.fin && !avant.vaisseau.fin) epilogue();
+    if (etat.combat?.fin && !avant.combat?.fin) finCombat();
+  } catch { $("journal").textContent = formule = "Le jeu ne répond plus. Relancez « python3 -m vaisseau »."; $("formule").textContent = formule; }
+  finally { occupe = false; }
+}
+
+/* ---------- Écran du vaisseau ---------- */
+function jauge(nom, texte, valeur, prevu, mal) {
+  const b = el("div", {className: "barre" + (mal ? " mal" : "")}), a = el("i", {className: "prevu"}), i = el("i");
+  a.style.width = Math.min(100, Math.max(0, prevu)) + "%"; i.style.width = Math.min(100, Math.max(0, Math.min(valeur, prevu))) + "%";
+  b.append(a, i); return el("div", {className: "jauge"}, el("b", {textContent: nom + " "}), el("small", {textContent: texte}), b);
+}
+function afficher() {
+  const garde = document.activeElement?.id, c = etat.combat, v = etat.vaisseau;
+  $("vaisseau").hidden = !!c; $("combat").hidden = !c; $("style").hidden = !!c;
+  $("versCombat").textContent = c ? "Quitter l'exercice" : "Exercice de combat";
+  $("fin").textContent = c ? "Jouer 2 minutes" : v.fin ? "Revoir l'épilogue" : "Fin du quart";
+  if (c) afficherCombat(c); else afficherVaisseau(v);
+  if (garde && $(garde)) $(garde).focus();
+}
+function afficherVaisseau(v) {
+  $("titre").textContent = v.fin ? "Fin du voyage" : `Quart ${v.quart} sur ${v.quarts}`;
+  const tard = !v.arrivee || v.arrivee > v.quarts;
+  $("jauges").replaceChildren(...[
+    jauge("Freinage", `${pct(v.freinage)} sur ${pct(v.requis)}` + (v.fin ? "" : `, prévu ${pct(v.freinage_prevu)}`), v.freinage / v.requis * 100, v.freinage_prevu / v.requis * 100),
+    jauge("Air", pct(v.air) + (v.fin ? "" : `, prévu ${pct(v.air_prevu)}`), v.air / 10, Math.max(v.air, v.air_prevu) / 10, !v.fin && v.air_prevu < 250),
+    v.fin ? null : el("span", {className: tard ? "mal" : "", textContent: v.arrivee ? `Arrivée prévue au quart ${v.arrivee}${tard ? ", trop tard" : ""}` : "Aucun freinage"}),
+    el("span", {textContent: `Pièces ${v.pieces}`}), v.rescapes ? el("span", {textContent: `Rescapés ${v.rescapes}`}) : null].filter(Boolean));
+  $("style").textContent = style === "tuiles" ? "Passer au style léché" : "Passer aux tuiles";
+  $("gens").replaceChildren(...v.equipage.map(q => {
+    const b = el("button", {id: "p" + q.uid, type: "button", className: q.alerte ? "alerte" : "", disabled: !q.vivant},
+      el("b", {textContent: q.nom}), el("span", {textContent: q.vivant ? `Santé ${pct(q.sante)}, fatigue ${pct(q.fatigue)}` : "mort·e"}),
+      el("span", {className: "o", textContent: q.vivant ? q.ordre.split(" : ")[0].split(",")[0] + (q.alerte ? " : refusera" : "") : ""}));
+    b.setAttribute("aria-pressed", q.uid === choisi); b.onclick = () => choisir(q.uid); return b; }));
+  afficherFiche(v); afficherMessage(v.message); majScene();
+}
+function choisir(uid) { choisi = uid; salle = null; afficher(); }
+function afficherFiche(v) {
+  const q = v.equipage.find(x => x.uid === choisi), f = $("fiche"), c = q.competences;
+  if (!q.vivant) { f.replaceChildren(el("h2", {textContent: q.nom}), el("p", {textContent: "Mort·e."})); return; }
+  let choix = q.choix; if (salle) choix = choix.filter(x => x.salle === salle);
+  f.replaceChildren(...[el("h2", {textContent: `${q.nom}, ${q.role}`}),
+    el("p", {className: "doux", textContent: `Technique ${c.technique / 10}, pilotage ${c.pilotage / 10}, signal ${c.signal / 10}, soin ${c.soin / 10}. Confiance ${pct(q.confiance)}${q.bacle ? ", bâcle son travail" : ""}.`}),
+    q.attente ? el("p", {}, el("b", {textContent: "Attend : "}), q.attente + ".") : null, q.liens ? el("p", {textContent: q.liens[0].toUpperCase() + q.liens.slice(1) + "."}) : null,
+    ...(v.fin ? [] : [el("p", {}, el("b", {textContent: "Ordre actuel : "}), el("span", {className: q.alerte ? "mal" : "bon", textContent: q.ordre})),
+    el("div", {className: "ligne", style: "justify-content:space-between;margin:12px 0 8px"}, el("h2", {style: "margin:0", textContent: salle ? `Ordres : ${plan.salles[salle].nom}` : "Ordres possibles"}),
+      salle ? el("button", {type: "button", textContent: "Tout voir", onclick: () => { salle = null; afficher(); }}) : null),
+    el("div", {className: "liste"}, ...(choix.length ? choix.map((x, i) => { const b = el("button", {id: "o" + i, type: "button", className: x.demi ? "demi" : "", textContent: x.court, onclick: () => envoyer(x.commande)}); b.setAttribute("aria-pressed", x.texte === q.ordre); return b; })
+      : [el("p", {className: "doux", textContent: "Aucun ordre possible ici pour cette personne."})]))])].filter(Boolean));
+}
+function afficherMessage(m) {
+  const d = $("message"), t = el("h2", {textContent: "Message"});
+  if (m.etat === "aucun") return d.replaceChildren(t, el("p", {className: "doux", textContent: "Rien reçu pour l'instant."}));
+  if (m.etat === "regle") return d.replaceChildren(t, el("p", {textContent: `« ${m.texte} »`}), el("p", {textContent: `Vous avez choisi : ${m.choix}.`}));
+  const bouton = (nom, cle, cmd) => { const b = el("button", {id: "d" + cmd, type: "button", textContent: nom, onclick: () => envoyer(cmd)}); b.setAttribute("aria-pressed", m.intention === cle); return b; };
+  d.replaceChildren(...[t, el("p", {textContent: `« ${m.texte} »`}), el("p", {className: "doux", textContent: `Signé : ${m.de}. Authenticité inconnue. À décider avant la fin du quart ${m.limite}, sinon il est ignoré.`}),
+    ...m.rapports.map(r => el("p", {className: r.sur ? "bon" : "", textContent: r.texte})), m.avis ? el("p", {textContent: `Selon ces rapports, ${m.avis} de chances d'être vrai.`}) : null,
+    m.reponse ? el("p", {textContent: `Réponse sûre attendue au quart ${m.reponse}.`}) : null,
+    el("div", {style: "overflow-x:auto"}, el("table", {}, el("tr", {}, ...["", "Si c'est vrai", "Si c'est faux"].map(x => el("th", {textContent: x}))), ...m.risques.map(l => el("tr", {}, ...l.map((x, i) => el(i ? "td" : "th", {textContent: x})))))),
+    el("p", {className: "doux", style: "margin-top:8px", textContent: m.retard}),
+    el("div", {className: "ligne"}, bouton(m.action[0].toUpperCase() + m.action.slice(1), "suivre", "suivre"), bouton("Ignorer", "ignorer", "ignorer"), bouton("Attendre", null, "attendre"))].filter(Boolean));
+}
+function boite(...contenu) { const b = $("boite"); b.replaceChildren(...contenu); if (!b.open) b.showModal(); }
+const fermer = () => $("boite").close();
+function epilogue() {
+  boite(el("pre", {textContent: etat.vaisseau.epilogue.replace(/^=+\n?/gm, "").replace(/\n\nPour rejouer.*$/s, "")}),
+    el("div", {className: "ligne"}, el("button", {className: "fort", textContent: "Nouvelle partie", onclick: () => { fermer(); envoyer("nouvelle"); }}),
+      el("button", {textContent: "Rejouer la même situation", onclick: () => { fermer(); envoyer("nouvelle " + etat.vaisseau.graine); }}), el("button", {textContent: "Fermer", onclick: fermer})));
+}
+
+/* ---------- Plan ---------- */
+const carte = $("carte"), rendu = new Rendu(carte, {style, clic: cliquer, change: () => dessiner(performance.now()), molette: () => scrollY === 0});
+const module = k => etat.vaisseau.modules.find(m => m.cle === k);
+const cle = p => p?.modules[0];
+const gens = {};
+let vus = "";
+function chemin(de, vers) {
+  const id = (x, y) => x + "," + y, vu = {[id(...de)]: null}, file = [de];
+  while (file.length) { const [x, y] = file.shift(); if (x === vers[0] && y === vers[1]) break;
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = [x + a, y + b]; if (rendu.franchissable(...n) && !(id(...n) in vu)) { vu[id(...n)] = [x, y]; file.push(n); } } }
+  if (!(id(...vers) in vu)) return [vers];
+  const r = []; for (let p = vers; p; p = vu[id(...p)]) r.unshift(p); return r;
+}
+/* Le moteur connaît l'état d'un module ; on le répartit sur les tuiles de sa salle. */
+function abimer() {
+  const etats = etat.vaisseau.modules.map(m => m.etat).join(); if (etats === vus) return; vus = etats;
+  for (const p of rendu.pieces) { const m = module(cle(p)); p.lumiere = m ? m.etat / 1000 : .8;
+    for (const {x, y} of p.cases) for (const t of [rendu.s(x, y), rendu.e(x, y)]) if (t) t.etat = m && bruit(x, y, 7) < Math.max(0, 800 - m.etat) / 2000 ? 200 : 1000; }
+  rendu.oublier();
+}
+function majScene() {
+  for (const q of etat.vaisseau.equipage) {
+    if (!q.vivant) { delete gens[q.uid]; continue; }
+    const but = plan.salles[q.lieu].places[q.uid - 1], g = gens[q.uid];
+    if (!g) gens[q.uid] = {x: but[0], y: but[1], route: []};
+    else { const fin = g.route.at(-1) || [Math.round(g.x), Math.round(g.y)]; if (fin[0] !== but[0] || fin[1] !== but[1]) g.route = calme ? [but] : chemin([Math.round(g.x), Math.round(g.y)], but); if (calme) { [g.x, g.y] = but; g.route = []; } }
+  }
+  rendu.style = style; abimer(); taille();
+}
+function taille() {
+  if (!plan || !carte.clientWidth) return;
+  const l = plan.largeur + 2 * rendu.marge, h = plan.hauteur + 2 * rendu.marge, T = Math.max(6, Math.floor(carte.clientWidth * rendu.dpr / l));
+  rendu.taille(T * l, T * h);
+}
+function dessiner(t) {
+  if (!plan || !etat || etat.combat || !rendu.T) return;
+  rendu.fond(); $("zoomTout").disabled = rendu.entier;
+  const {T, g: cx} = rendu, panne = etat.vaisseau.modules.find(m => m.panne);
+  if (salle) rendu.contour(rendu.pieces.find(p => cle(p) === salle));
+  if (panne) { const cases = rendu.pieces.find(p => cle(p) === panne.cle).cases, n = calme ? 0 : Math.floor(t / 180);
+    for (let i = 0; i < 7; i++) { const {x, y} = cases[Math.floor(bruit(i, n % 40, 1) * cases.length)];
+      if (style === "tuiles") rendu.signe("*≈'"[i % 3], x, y, i % 2 ? "#ffd05c" : "#ff6a48", true); else { disque(cx, rendu.px(x + .5), rendu.py(y + .5), T * (.08 + bruit(i, n) * .1), i % 2 ? "#ffd98a" : "#ff8a5c"); disque(cx, rendu.px(x + .3), rendu.py(y + .1), T * .35, "#d8d0cc1f"); } } }
+  for (const [uid, g] of Object.entries(gens).sort((a, b) => a[1].y - b[1].y)) rendu.personne(+uid, g.x, g.y, +uid === choisi, g.route.length > 1, t);
+  for (const p of rendu.pieces) if (cle(p)) { const m = module(cle(p)); rendu.etiquette(p, m ? [`${p.nom} ${pct(m.etat)}`, p.nom] : [p.nom], m && (m.panne || m.etat < 400)); }
+}
+let avant = 0, dessine = 0;
+function boucle(t) {
+  const dt = Math.min(100, t - avant); avant = t; let bouge = false;
+  if (etat && !etat.combat && !document.hidden) {
+    for (const g of Object.values(gens)) { let reste = dt * .009; while (g.route.length && reste > 0) { const [a, b] = g.route[0], d = Math.hypot(a - g.x, b - g.y); bouge = true; if (d <= reste) { g.x = a; g.y = b; g.route.shift(); reste -= d; } else { g.x += (a - g.x) / d * reste; g.y += (b - g.y) / d * reste; reste = 0; } } }
+    if (bouge || (!calme && t - dessine > 180)) { dessine = t; dessiner(t); }
+  }
+  requestAnimationFrame(boucle);
+}
+function cliquer(x, y) {
+  const qui = Object.entries(gens).map(([u, g]) => [+u, Math.hypot(g.x + .5 - x, g.y + .5 - y)]).sort((a, b) => a[1] - b[1])[0];
+  if (qui && qui[1] < .9) return choisir(qui[0]);
+  salle = cle(rendu.piece(Math.floor(x), Math.floor(y))) || null; afficher();
+}
+$("zoomPlus").onclick = () => rendu.zoomer(1.4); $("zoomMoins").onclick = () => rendu.zoomer(1 / 1.4); $("zoomTout").onclick = () => rendu.toutVoir();
+new ResizeObserver(() => { if (etat && !etat.combat) taille(); }).observe(carte);
+
+/* ---------- Combat : tableur ---------- */
+function champ(cle, c) {
+  const v = c.ordres[cle], id = "c-" + cle; let e;
+  if (cle in c.stocks) e = el("input", {type: "number", min: 0, max: cle === "missiles" ? Math.min(8, c.stocks[cle]) : c.stocks[cle], value: v});
+  else {
+    e = el("select", {}, ...Object.entries(c.choix[cle]).map(([k, t]) => el("option", {value: k, textContent: t}))); e.value = typeof v === "boolean" ? (v ? "oui" : "non") : v ?? "rien"; }
+  e.id = id; e.disabled = !!c.fin; e.onchange = () => envoyer(`${cle} ${e.value === "" ? 0 : e.value}`); return e;
+}
+function afficherCombat(c) {
+  $("titre").textContent = `Combat, T+${c.minute} min`;
+  $("jauges").replaceChildren(jauge("Chaleur", pct(c.chaleur) + (c.surchauffe ? ", surchauffe" : ""), c.chaleur / 10, c.chaleur / 10, c.chaleur > 700), el("span", {textContent: c.techno}), el("span", {textContent: "IA : " + c.ia}));
+  $("fin").disabled = false; if (c.fin) $("fin").textContent = "Voir le bilan";
+  $("formule").textContent = formule || "Les cases encadrées sont à vous. Les prévisions se recalculent à chaque changement.";
+  $("tableurs").replaceChildren(...c.tableaux.map(t => {
+    const lettres = el("tr", {}, el("td", {className: "lettre"}), ...t.colonnes.map((_, i) => el("td", {className: "lettre", textContent: String.fromCharCode(65 + i)})));
+    const tete = el("tr", {}, el("td", {className: "num", textContent: "1"}), ...t.colonnes.map(x => el("th", {textContent: x})));
+    const lignes = t.lignes.map((l, n) => el("tr", {}, el("td", {className: "num", textContent: n + 2}), ...l.map((x, i) => {
+      if (t.cle === "ordres" && i === 1) { const e = champ(t.cles[n], c); e.setAttribute("aria-label", l[0]); return el("td", {className: "saisie"}, e); }
+      const td = el("td", {textContent: x}); if (x === "?") { td.className = "vide"; td.title = "Vos capteurs ou votre IA ne remplissent pas cette case"; }
+      else if (t.cle === "ordres" && i === 2) td.className = "ia";
+      else if (/^\d+ %$/.test(x) && t.cle !== "previsions") { td.className = "part" + (((t.colonnes[i] === "Fatigue") === (parseInt(x) >= 50)) ? " bas" : ""); td.style.setProperty("--p", parseInt(x) + "%"); }
+      return td; })));
+    if (!lignes.length) lignes.push(el("tr", {}, el("td", {className: "num", textContent: "2"}), el("td", {colSpan: t.colonnes.length, className: "doux", textContent: "Rien en vol."})));
+    const d = el("div", {className: "tableur t-" + t.cle}, el("h2", {textContent: t.titre, style: "margin-bottom:8px"}), el("table", {}, lettres, tete, ...lignes));
+    if (t.cle === "ordres") d.append(el("div", {className: "ligne", style: "padding:10px 12px"}, c.conseil ? el("span", {style: "color:var(--ia);flex:1 1 240px", textContent: `IA, sûre à ${c.conseil.confiance} : « ${c.conseil.raison} »`}) : el("span", {className: "doux", style: "flex:1 1 240px", textContent: c.ia_muette ? "IA isolée après un piratage : l'équipage tient les commandes à la main." : "Aucune IA à bord : personne ne propose d'ordres."}),
+      c.conseil ? el("button", {id: "b-ia", textContent: "Suivre l'IA", disabled: !!c.fin, onclick: () => envoyer("ia")}) : null, el("button", {id: "b-brut", textContent: "Calculer sans l'IA", onclick: () => envoyer("brut")}),
+      el("button", {id: "b-appeler", textContent: "Négocier", disabled: !!c.fin, onclick: () => envoyer("appeler")}), el("button", {id: "b-rendre", textContent: "Se rendre", disabled: !!c.fin, onclick: () => envoyer("rendre")})));
+    return d; }));
+  const j = $("journalCombat"); j.textContent = c.journal.map(([m, x]) => `T+${m} min  ${x}`).join("\n"); j.scrollTop = j.scrollHeight;
+}
+const ISSUES = {rupture: "L'adversaire rompt le combat", detruit: "L'adversaire est détruit", retourne: "L'adversaire vous obéit", croisement: "Vous êtes passés", treve: "Cessez-le-feu", reddition: "Vous vous êtes rendus", perdu: "Vaisseau perdu"};
+function finCombat() { const c = etat.combat; boite(el("h2", {textContent: ISSUES[c.fin]}), el("p", {textContent: "Ce que le combat laisserait au vaisseau :"}), el("pre", {textContent: c.retour.join("\n")}),
+  el("div", {className: "ligne"}, el("button", {className: "fort", textContent: "Retour au vaisseau", onclick: () => { fermer(); envoyer("retour"); }}), el("button", {textContent: "Autre combat", onclick: choisirCombat}), el("button", {textContent: "Fermer", onclick: fermer}))); }
+function choisirCombat() {
+  const groupe = (nom, titre, liste, defaut) => el("fieldset", {}, el("h2", {textContent: titre}), ...liste.map(o => el("label", {}, el("input", {type: "radio", name: nom, value: o.cle, checked: o.cle === defaut}), el("span", {}, el("b", {textContent: o.nom}), " : " + o.texte))));
+  const f = el("form", {onsubmit: e => { e.preventDefault(); const d = new FormData(f); fermer(); formule = ""; envoyer(`combat ${["techno", "ia", "adversaire", "cyber"].map(k => d.get(k) || "").join(" ").trim()}`); }},
+    el("p", {textContent: bord ? `Exercice avec ${bord.nom} : ${bord.resume}. Votre sauvegarde n'est jamais modifiée.` : "Les combats sont rares, alors on s'exerce. L'exercice part de l'état réel du vaisseau, sur une copie."}),
+    groupe("adversaire", "Adversaire", options.adversaires, "chasseur"), bord ? null : groupe("cyber", "Piratage : qui s'en charge à bord", options.cybers, "hacker"),
+    groupe("techno", "Technologie : ce que les tableaux contiennent", options.technos, "fusion"), groupe("ia", "IA de bord : ce qu'elle prévoit et propose", options.ias, "militaire"),
+    el("div", {className: "ligne"}, el("button", {className: "fort", textContent: "Engager"}), el("button", {type: "button", textContent: "Annuler", onclick: fermer})));
+  boite(f);
+}
+
+/* ---------- Boutons ---------- */
+$("fin").onclick = () => etat.combat ? (etat.combat.fin ? finCombat() : envoyer("fin")) : etat.vaisseau.fin ? epilogue() : envoyer("fin");
+$("versCombat").onclick = () => etat.combat ? envoyer("retour") : choisirCombat();
+$("style").onclick = () => { style = style === "tuiles" ? "leche" : "tuiles"; try { localStorage.setItem("vaisseau-style", style); } catch {} afficher(); };
+$("saisie").onsubmit = e => { e.preventDefault(); const v = $("commande").value.trim(); if (v) { $("commande").value = ""; envoyer(v); } };
+fetch("/etat").then(r => r.json()).then(e => { etat = e; plan = e.plan; options = e.options; bord = e.bord; rendu.charger(plan); afficher(); requestAnimationFrame(boucle); }).catch(() => { $("journal").textContent = "Impossible de charger la partie."; });
+</script>
+</body>
+</html>

@@ -6,6 +6,7 @@ puis abîme quelque chose de réel. Travailler ensemble rapproche, ou use.
 """
 
 from . import contenu as C
+from . import personnel as P
 from .histoire import tirage
 
 # service : la spécialité qui s'en charge. base, tuile, personne : heures par jour.
@@ -26,7 +27,7 @@ TACHES = {
     "coque": _t("Ronde de coque", "machines", ("use", "coque"), "Une soudure de coque cède un peu.", "taper la coque et écouter la réponse", tuile=0.02, quand=(("coque",), 0)),
     "etancheite": _t("Joints des portes et du sas", "machines", ("use", "porte"), "Une porte étanche ne ferme plus tout à fait.", "graisser les joints des portes", tuile=0.2, quand=(("porte", "sas"), 0)),
     "ergols": _t("Contrôle des ergols", "machines", ("jours", 1), "Une fuite d'ergols oblige à ménager les moteurs.", "relever la pression des réservoirs", tuile=0.4, quand=(("reservoir",), 0)),
-    "pieces": _t("Fabrication de pièces", "machines", ("credits", 15), "Il manque une pièce banale ; on la paiera cher.", "tourner une pièce à l'atelier", tuile=1.5, quand=(("atelier",), 0)),
+    "pieces": _t("Fabrication de pièces", "machines", ("credits", 150), "Il manque une pièce banale ; on la paiera cher.", "tourner une pièce à l'atelier", tuile=1.5, quand=(("atelier",), 0)),
     "automates": _t("Contrôle des automates", "machines", ("use", "automate"), "Un automate prend une habitude étrange.", "relire les décisions des automates", tuile=1, quand=(("automate",), 0)),
     "drones": _t("Entretien des drones", "machines", ("use", "hangar"), "Un drone rentre mal et abîme son berceau.", "réparer un drone que quelqu'un a baptisé", tuile=2, quand=(("hangar",), 0)),
     "navette": _t("Préparation de la navette", "machines", ("use", "navette"), "La navette refuse de démarrer.", "répéter la liste de départ de la navette", tuile=2, quand=(("navette",), 0)),
@@ -44,19 +45,19 @@ TACHES = {
     # Intendance
     "cuisine": _t("Cuisine", "intendance", ("moral", 6), "Trois jours de rations froides.", "tenter une sauce avec ce qui reste", base=0.5, personne=0.25),
     "menage": _t("Nettoyage", "intendance", ("moral", 4), "Les communs deviennent sales, et l'on s'accuse.", "chasser la poussière qui flotte", personne=0.12),
-    "inventaire": _t("Inventaire", "intendance", ("credits", 10), "Des vivres se sont perdus dans les comptes.", "compter les caisses à voix haute", base=0.6, personne=0.01),
+    "inventaire": _t("Inventaire", "intendance", ("credits", 100), "Des vivres se sont perdus dans les comptes.", "compter les caisses à voix haute", base=0.6, personne=0.01),
     "veillee": _t("Veillée", "intendance", ("moral", 6), "Plus personne ne mange ensemble.", "préparer une histoire pour la veillée", base=0.3, personne=0.03),
     "cultures": _t("Cultures", "intendance", ("use", "serre"), "Une rangée de plants meurt.", "tailler les tomates", tuile=1.5, quand=(("serre",), 0)),
     "semences": _t("Banque de semences", "intendance", ("moral", 4), "Une variété emportée de la Terre est perdue.", "trier les graines dans des enveloppes", base=2, quand=(("serre",), 30)),
     "ecole": _t("École de bord", "intendance", ("moral", 4), "L'école ferme faute de volontaires.", "corriger des dictées", personne=0.02, quand=((), 80)),
     # Sécurité et armement
-    "rondes": _t("Rondes", "securite", ("credits", 10), "Une cargaison est ouverte sans que l'on sache par qui.", "faire la ronde sans lampe, pour s'habituer", base=1.2),
+    "rondes": _t("Rondes", "securite", ("credits", 100), "Une cargaison est ouverte sans que l'on sache par qui.", "faire la ronde sans lampe, pour s'habituer", base=1.2),
     "alertes": _t("Exercices d'alerte", "securite", ("moral", 4), "Une fausse alerte tourne à la bousculade.", "enfiler un scaphandre en moins d'une minute", base=0.5, personne=0.03),
     "abordage": _t("Entraînement à l'abordage", "securite", ("fatigue", 5), "Les gestes de l'abordage se perdent.", "franchir un sas dans le noir", personne=0.04, quand=((), 20)),
-    "armes": _t("Entretien des armes", "armement", ("use", "antimissile"), "Un antimissile s'enraye au test.", "démonter une culasse les yeux fermés", tuile=1.5, quand=(("antimissile",), 0)),
-    "tir": _t("Simulation de tir", "armement", ("fatigue", 5), "L'équipe de tir perd ses réflexes.", "battre le record du simulateur", base=1.5, quand=(("antimissile",), 20)),
+    "armes": _t("Entretien des armes", "armement", ("use", "arme"), "Une arme s'enraye au test.", "démonter une culasse les yeux fermés", tuile=1.5, quand=(("antimissile", "arme", "lance_missiles"), 0)),
+    "tir": _t("Simulation de tir", "armement", ("fatigue", 5), "L'équipe de tir perd ses réflexes.", "battre le record du simulateur", base=1.5, quand=(("antimissile", "arme", "lance_missiles"), 20)),
     # Science, réseaux, et tous
-    "mesures": _t("Relevés scientifiques", "science", ("credits", 10), "Des mesures promises à une université manquent.", "attendre un éclair de rayon cosmique", base=1.5, quand=(("capteur",), 15)),
+    "mesures": _t("Relevés scientifiques", "science", ("credits", 100), "Des mesures promises à une université manquent.", "attendre un éclair de rayon cosmique", base=1.5, quand=(("capteur",), 15)),
     "reseaux": _t("Audit des réseaux", "piratage", ("jours", 1), "Un programme inconnu occupait un coin de la mémoire.", "lire des lignes de code comme un journal intime", base=1.5, quand=((), 12)),
     "leurres": _t("Leurres et pièges", "piratage", ("use", "baie_intrusion"), "Un leurre se retourne contre la baie.", "construire un faux vaisseau dans la machine", tuile=2.5, quand=(("baie_intrusion",), 0)),
     "formation": _t("Formation", None, None, "", "montrer un geste, puis laisser faire", base=0.5, personne=0.08),
@@ -99,7 +100,7 @@ def _heures(c):
     h = {}
     for p in c.equipage.values():
         if p.get("repos", 0) <= c.jour:
-            h[p["specialite"]] = h.get(p["specialite"], 0) + base * (0.5 + p["competence"] / 2000) * (0.6 + 0.8 * p["confiance"] / 1000)
+            h[p["specialite"]] = h.get(p["specialite"], 0) + base * (0.5 + p["competence"] / 2000) * (0.6 + 0.8 * p["confiance"] / 1000) * P.rendement(p)
     return h
 
 
@@ -115,7 +116,7 @@ def couverture(c):
     actives = sorted((k for k in b if priorite(c, k)), key=ordre)
     fait = dict.fromkeys(b, 0.0)
     if c.vie["quart"] in fait:
-        fait[c.vie["quart"]] = min(b[c.vie["quart"]], 6.0)  # le capitaine y prend sa part
+        fait[c.vie["quart"]] = min(b[c.vie["quart"]], P.quart(c))  # le capitaine y prend sa part
     for k in actives:
         s = TACHES[k]["service"]
         if s in h:
@@ -196,7 +197,7 @@ def _negligence(c, k):
     elif sorte == "malade":
         nom = sorted(c.equipage)[n % len(c.equipage)]
         jours = x / (2 if c.postes.get("medecin") else 1) / max(0.5, 1 + c.effet("soin"))
-        c.equipage[nom]["repos"] = c.jour + max(1, round(jours))
+        c.equipage[nom]["repos"] = c.jour + P.repos(c, nom, jours)
         c.decouvrir("epidemie")
     elif sorte == "jours":
         c.mission["duree"] += x
@@ -234,6 +235,8 @@ def _ensemble(c):
     """Chaque jour, quelques paires partagent une tâche. La fatigue et le retard rendent l'autre insupportable."""
     v = c.vie
     actives = [k for k in v["retards"] if priorite(c, k)]
+    if not actives or not c.equipage:
+        return
     for i in range(1 + len(c.equipage) // 20):
         k = actives[tirage(c.graine, "partage", c.jour, i) % len(actives)]
         s = TACHES[k]["service"]
@@ -273,6 +276,8 @@ def etape(c):
     if not v["affaires"]:
         return None
     affaire = v["affaires"].pop(0)
+    if affaire["type"] == "etudes":
+        return P.affaire(c, affaire)
     a, b = affaire["noms"]
     nom = TACHES[affaire["tache"]]["nom"].lower()
     if affaire["type"] == "dispute":

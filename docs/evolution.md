@@ -58,6 +58,8 @@ Le vaisseau garde son **histoire** : nom des pièces récupérées, réparations
 
 **Le dilemme central.** Dans ce monde, la valeur de l'humain est de pouvoir témoigner. Plus la mémoire ou les sens d'une personne passent par une machine, moins sa parole vaut comme preuve. L'équipage le plus performant peut devenir celui que personne ne croit.
 
+Implants, matériel, logement et études sont jouables : voir [La vie personnelle](vie_personnelle.md).
+
 Trois règles :
 
 - chacun **consent ou refuse**, et une modification forcée est une violence dont l'équipage se souvient ;

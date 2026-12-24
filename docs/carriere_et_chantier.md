@@ -82,7 +82,7 @@ Si la seule personne qui comprenait une technologie quitte le bord, elle redevie
 
 *La Parole* part avec **10 personnes**, vous compris. Trois postes d'officier sur douze sont tenus : chef mécanicien, chef navigateur, médecin de bord.
 
-**Grandir.** On recrute en station, par spécialité, pour 5 crédits par personne. La taille n'a pas de limite fixe : il faut des couchages, de l'air, des vivres, de l'encadrement et de quoi payer. L'ONU paie un effectif qui dépend du grade, jusqu'à 200 personnes. Au-delà, chaque personne coûte 1 crédit par jour de mission.
+**Grandir.** On recrute en station, par spécialité, pour 30 crédits par personne, que l'ONU paie dans la limite de votre effectif. La taille n'a pas de limite fixe : il faut des couchages, de l'air, des vivres, de l'encadrement et de quoi payer. L'ONU paie un effectif qui dépend du grade, jusqu'à 200 personnes. Au-delà, les paies sortent de la caisse du vaisseau.
 
 **Encadrer.** Vous encadrez 5 matelots, un sous-officier 10, un officier 5. S'il manque des cadres, tout le chantier ralentit, jusqu'à deux fois.
 
@@ -108,24 +108,33 @@ Chaque mission fait progresser tout le bord.
 | Officier d'armement | 50 | impacts réduits de 15 % |
 | Officier de renseignement | 60 | annonce l'effet probable des choix sur les factions |
 
-## 5. Deux monnaies
+## 5. L'argent
 
-| | Crédits | Crédits relationnels |
-|---|---|---|
-| **Origine** | la solde, versée chaque jour de mission, et l'indemnité | les missions et les choix, faction par faction |
-| **Usage** | matériaux, composants, recrues, logiciels, primes | équipements et procédés, dotations d'acier de l'ONU |
-| **Peut baisser ?** | en dépensant, ou si l'équipage dépasse l'effectif payé | oui, si l'on déçoit |
+Un crédit vaut à peu près mille euros d'aujourd'hui. Il y a deux bourses, et une troisième monnaie qui ne s'achète pas.
+
+| | Caisse du vaisseau | Épargne de chacun | Crédits relationnels |
+|---|---|---|---|
+| **Origine** | budget de l'ONU chaque mois, indemnités, butins | la paie de chaque mois, une part des butins | les missions et les choix, faction par faction |
+| **Usage** | matériaux, pièces, recrues, logiciels, primes | la vie personnelle ; le capitaine peut `verser` dans la caisse | équipements et procédés, acier de l'ONU |
+
+**Vivre dans le vide se paie cher.** Un salaire moyen sur Terre vaut 3 crédits par mois. Un matelot en gagne 10, un sous-officier 15, un officier 24, et le capitaine de 40 à 110 selon son grade.
+
+**Les prix suivent.** Un composant vaut 100 crédits, un réacteur environ 1 400, et une aile pour 200 personnes environ 56 000.
+
+**Une paie en retard reste due.** Chaque mois impayé use la confiance de tous et compte parmi les reproches faits au capitaine.
 
 ## 6. Les grades
 
-Le **service** mesure l'avancement. Il ne se dépense pas.
+Un grade s'achète avec de l'**influence**, ou se mérite par des **actions d'éclat**. Le détail, les missions et les vaisseaux à obtenir sont dans [Missions, grades et vaisseaux](missions_et_vaisseaux.md).
 
-| Grade | Service | Solde par jour | Effectif payé | Cale (tuiles) | Ouvre |
-|---|---|---|---|---|---|
-| Capitaine de liaison | 0 | 8 | 10 | 34 × 18 | paliers 0 et 1 |
-| Capitaine garant | 20 | 12 | 30 | 48 × 24 | palier 2, hangar, navette, missions 3 et 4 |
-| Capitaine d'escorte | 50 | 18 | 80 | 72 × 34 | palier 3, baie d'intrusion, escorte de L'Aurore |
-| Commodore de la Parole | 100 | 28 | 200 | 110 × 50 | paliers 4 et 5, dotations d'acier doublées |
+| Grade | Influence | Paie par mois | Effectif payé | Budget par mois | Refonte | Cale (tuiles) | Ouvre |
+|---|---|---|---|---|---|---|---|
+| Capitaine de liaison | 0 | 40 | 10 | 300 | | 34 × 18 | paliers 0 et 1 |
+| Capitaine garant | 30 | 55 | 30 | 500 | 4 000 | 48 × 24 | palier 2, hangar, navette, lance-missiles, missions 3 et 4 |
+| Capitaine d'escorte | 90 | 75 | 80 | 900 | 12 000 | 72 × 34 | palier 3, baie d'intrusion, escorte de L'Aurore |
+| Commodore de la Parole | 200 | 110 | 200 | 1 500 | 30 000 | 110 × 50 | paliers 4 et 5 |
+
+Tant que vous servez l'ONU, le vaisseau grandit avec le grade et les technologies. La **refonte** est versée une fois, à la promotion. Le **budget** peut doubler quand le bord comprend 200 technologies.
 
 ## 7. Le premier acte
 
@@ -142,15 +151,18 @@ Certains choix demandent un équipement en état de marche. Bâtir le vaisseau o
 - Un vaisseau de 200 personnes est vérifié par un test qui part avec de l'argent illimité. Personne n'y est encore arrivé en jouant normalement.
 - Les sous-officiers encadrent tout le bord, pas encore un service précis.
 - Les liens jouent en voyage, voir [La vie à bord](vie_a_bord.md), mais pas encore sur le chantier.
-- Les prix et les gains n'ont été essayés que par des parties automatiques. L'argent est trop facile après le premier acte : une partie automatique finit avec environ 30 000 crédits en trois ans.
+- Les prix et les gains n'ont été essayés que par des parties automatiques. À l'ONU, sans rien acheter, la caisse atteint environ 50 000 crédits en un an et demi et 200 000 en cinq ans. Sans camp, elle reste entre la dette et 10 000.
 - Les effets liés au combat (tir, leurres, brouillage) sont calculés et sauvegardés, mais aucun combat ne les lit encore.
 
 ## 9. Pour développer
 
 - `chantier/contenu.py` : matériaux, tuiles, technologies, lieux, grades, équipage, postes, plan de départ.
 - `chantier/missions.py` : les missions et leurs choix.
+- `chantier/travaux.py` : les missions proposées dans les ports.
+- `chantier/flotte.py` : les vaisseaux que l'on peut obtenir.
 - `chantier/histoire.py` : l'histoire du monde, ses causes et les missions qui en naissent.
 - `chantier/savoir.py` : le lien avec l'arbre des technologies, l'offre des ports et les contrats.
+- `chantier/allegeance.py` : pour qui l'on navigue, les révoltes, le renvoi et le travail sans l'ONU.
 - `chantier/vie.py` : les tâches du voyage, la fatigue et les liens.
 - `chantier/vaisseau.py` : la grille, l'étanchéité et les bilans, sans affichage.
 - `chantier/carriere.py` : le chantier, l'équipage, les monnaies, les missions, la sauvegarde.
