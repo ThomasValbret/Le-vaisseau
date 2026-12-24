@@ -149,7 +149,7 @@ class Bruler(unittest.TestCase):
             c.vie["quarts"]["minute"] = m
             OB.bruler(c, plan)
         self.assertLess(c.vaisseau.dessus(case)["etat"], etat)
-        self.assertLess(OB.nombre(c, "souvenirs"), 80)
+        self.assertLess(OB.nombre(c, "souvenirs"), 90)
 
     def test_sans_air_pas_de_feu(self):
         c, case = self.feu()

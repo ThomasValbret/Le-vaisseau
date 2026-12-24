@@ -184,7 +184,7 @@ def nuit(c, plan):
             jours = 1 if dehors or f.garde < 50 else 10 * ((c.jour + p["id"]) % 10 == 0)      # l'état est entier : une perte lente se compte par dix jours
             p["etat"] = abime(f, p["etat"], jours, conserve=False, subit=("vide", "froid") if dehors else ())
             if p["etat"] <= 0:
-                r.append((f"{f['nom']} : {p['nombre']} de perdus, à traîner au mauvais endroit.", False))
+                r.append((f"{f.nom} : {p['nombre']} de perdus, à traîner au mauvais endroit.", False))
                 etat(c)["piles"].remove(p)
                 poser(c, "dechets", max(1, round(p["nombre"] * f.masse / 8)), p["case"])
     # Une machine abîmée peut prendre feu.
@@ -226,17 +226,17 @@ def bruler(c, plan):
         for p in [p for p in o["piles"] if tuple(p["case"]) == case]:
             x = fiche(p["objet"])
             if x.danger == "explosif" and f[2] > 500:
-                r.append((f"{x['nom']} : ça explose !", case))
+                r.append((f"{x.nom} : ça explose !", case))
                 o["piles"].remove(p)
                 f[2] = 1000
                 for tuile in (c.vaisseau.cases.get(case) or {}).values():
                     if tuile:
                         tuile["etat"] = max(0, tuile["etat"] - 400)
                 continue
-            p["etat"] -= x.inflammable * f[2] // 8000
+            p["etat"] -= x.inflammable * f[2] // 3000
             if p["etat"] <= 0:
                 o["piles"].remove(p)
-                r.append((f"{x['nom']} : {p['nombre']} partis en fumée.", case))
+                r.append((f"{x.nom} : {p['nombre']} partis en fumée.", case))
         n = tirage(c.graine, "gagne", *case, c.jour, minute)
         dx, dy = VOISINS[n // 1000 % 4]
         b = case[0] + dx, case[1] + dy
