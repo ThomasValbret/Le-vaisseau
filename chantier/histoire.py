@@ -323,7 +323,7 @@ def mission(m, ici, mois, equipage, vers=None):
     n = fait(m, i)
     r = [s.format(fait=texte(m, n), a_d=A[d], d=LE[d]) for s in RECITS[n["type"]]]
     return {"id": "histoire", "fait": i, "titre": r[0], "de": ici, "vers": LIEU[d], "delai": 60, "indemnite": 80,
-            "ordre": r[1], "etapes": [*_verifier(n), *_bord(m, n, d, equipage), _arrivee(m, n, d, r)]}
+            "ordre": r[1], "etapes": [*_verifier(n), *_bord(m, n, d, equipage), *_rencontre(m, n), _arrivee(m, n, d, r)]}
 
 
 def _verifier(n):
@@ -357,6 +357,40 @@ def _bord(m, n, d, equipage):
              "texte": f"{nom} a grandi {SUR[origine(m, nom)]}. La nouvelle que vous portez concerne les siens, et {nom} l'ignore encore.",
              "choix": [{"texte": "Lui en parler maintenant", "effets": {"confiance": [nom, 80], "jours": 1}, "suite": f"{nom} écoute jusqu'au bout, puis demande à finir son quart."},
                        {"texte": "Attendre l'arrivée, comme le veut le sceau", "effets": {"service": 2, "echo": nom}, "suite": f"{nom} vous parle du pays toute la soirée."}]}]
+
+
+# Ce que l'on croise en route : (situation, ce que l'on trouve en montant à bord). Un abordage n'est pas forcément un assaut.
+EPAVES = {
+    "refugies": ("Un transport de familles dérive, moteurs froids. Trop de monde à bord, plus assez d'air.", "Quarante personnes, et une seule couverture pour deux."),
+    "penurie": ("Un cargo de ravitaillement appelle. Son pilote automatique refuse de livrer sans une autorité humaine.", "La machine lit votre sceau, puis cède."),
+    "accident": ("Une balise faible : une capsule de survie, éjectée le jour de l'accident.", "Trois survivants. Le quatrième siège est vide."),
+    "embargo": ("Un drone de blocus barre la route et exige d'inspecter le bord.", "L'inspecteur était un programme. Il salue le sceau de l'ONU, faute d'instruction contraire."),
+    "chute": ("Un ministre du gouvernement déchu demande à passer sur votre bord. Sa navette n'ira pas plus loin.", "Il tient une valise vide. « C'est tout ce qu'ils m'ont laissé. »"),
+    "faux_message": ("Une épave tourne lentement. Son journal est intact, et son équipage a obéi à un ordre.", "Le journal s'arrête au milieu d'un mot. Vous l'emportez."),
+}
+
+
+def _rencontre(m, n):
+    """Un appontage en route, ou une intrusion dans les réseaux du bord. Une mission sur trois reste calme."""
+    sort = tirage(m["graine"], "rencontre", n["id"]) % 3
+    if sort == 0:
+        return []
+    if sort == 1 or n["type"] not in EPAVES:
+        savoir = {"savoir": n["id"], "drapeau": f"su_{n['id']}"} if n.get("secret") else {}
+        return [{"moment": "route",
+                 "texte": "Un drone se cale dans votre sillage, à une accélération qui tuerait un humain. Puis les écrans du bord changent de cap tout seuls.",
+                 "choix": [{"texte": "Couper les réseaux et piloter à la main", "effets": {"jours": 2, "service": 4},
+                            "suite": "Le vaisseau redevient lent, sourd, et à vous. C'est pour cela qu'il y a quelqu'un à bord."},
+                           {"texte": "Laisser le hacker de bord fermer la porte", "poste": "hacker", "effets": {"service": 5}, "suite": "Onze minutes. Le drone décroche."},
+                           {"texte": "Laisser entrer, et remonter la piste", "poste": "equipe_rouge", "exige": "baie_intrusion", "effets": {"service": 8, **savoir},
+                            "suite": "L'équipe rouge lui montre un faux vaisseau. " + (f"Elle suit ses ordres jusqu'à leur source : {LE[n['f']]}." if savoir else "Elle remonte jusqu'à un relais abandonné.")},
+                           {"texte": "Lancer vos drones", "exige": "hangar", "effets": {"service": 4, "choc": 250}, "suite": "Tout se joue en deux secondes. Les vôtres reviennent, sauf un éclat."}]}]
+    situation, trouve = EPAVES[n["type"]]
+    return [{"moment": "route", "texte": situation,
+             "choix": [{"texte": "Accoster par le sas", "exige": "sas", "effets": {"jours": 3, "service": 5, "confiance_tous": 20, "choc": 200}, "suite": "La manœuvre racle la coque. " + trouve},
+                       {"texte": "Envoyer la navette", "exige": "navette", "effets": {"jours": 1, "service": 6, "confiance_tous": 20}, "suite": trouve},
+                       {"texte": "Envoyer un drone, sans ralentir", "exige": "hangar", "effets": {"service": 2}, "suite": "Le drone fait ce qu'il peut. Il n'a pas de visage à montrer."},
+                       {"texte": "Signaler la position et poursuivre", "effets": {"confiance_tous": -30}, "suite": "Personne ne commente. On entend l'appel encore une heure."}]}]
 
 
 def _arrivee(m, n, d, r):

@@ -46,9 +46,26 @@ L'équipage bâtit lui-même, à quai. Chacun travaille huit heures par jour sel
 
 Une technologie passe par trois états utiles : **utilisée** (chantier de niveau 3 obligatoire, deux fois plus long), **comprise** après étude, puis **maîtrisée** après quatre poses (un quart plus rapide). L'étude avance aussi en route.
 
+**Mettre à jour le vaisseau.** Acquérir une technologie ne suffit pas : elle ne sert qu'une fois installée (`installer`).
+
+| Installation | Où | Exemple |
+|---|---|---|
+| Mise à jour informatique | à quai ou en route | poussée optimisée |
+| Réglage physique | à quai ou en route | membranes à air |
+| Formation de l'équipage | à quai ou en route | entraînement aux sorties |
+| Nouvelle tuile | à quai | remplacer un moteur : retirer, puis poser |
+| Réseau du vaisseau | chantier de niveau 2 | fluide caloporteur |
+| Refonte de la coque | chantier de niveau 3 | coque alvéolée |
+
+**Les zones automatisées.** Un châssis est un sol sans air. Il coûte peu et un impact n'y ouvre aucun compartiment. On y pose réacteur, réservoirs, soutes, hangar, navette ou bouclier. Un automate pilote huit machines.
+
+**Les sorties dans l'espace.** En mission, `sortie` envoie deux personnes réparer la coque, l'extérieur et les châssis. Cela prend un jour et du matériau de la soute. Une personne peut se blesser. L'entraînement et les drones réduisent le risque.
+
+**Drones, navette, équipe rouge.** Une rencontre peut survenir en route : épave à secourir, personnalité à recueillir, drone de blocus, intrusion dans les réseaux. On peut toujours accoster par le sas, ou couper les réseaux et piloter à la main. Un hangar à drones, une navette, un hacker ou une équipe rouge ouvrent de meilleures issues.
+
 ## 4. L'équipage et ses postes
 
-*La Parole* part avec **10 personnes**, vous compris. Trois postes d'officier sur dix sont tenus : chef mécanicien, chef navigateur, médecin de bord.
+*La Parole* part avec **10 personnes**, vous compris. Trois postes d'officier sur douze sont tenus : chef mécanicien, chef navigateur, médecin de bord.
 
 **Grandir.** On recrute en station, par spécialité, pour 5 crédits par personne. La taille n'a pas de limite fixe : il faut des couchages, de l'air, des vivres, de l'encadrement et de quoi payer. L'ONU paie un effectif qui dépend du grade, jusqu'à 200 personnes. Au-delà, chaque personne coûte 1 crédit par jour de mission.
 
@@ -68,8 +85,10 @@ Chaque mission fait progresser tout le bord.
 | Médecin de bord | le départ | rend possibles certains soins |
 | Second | 10 personnes | encadre 10 personnes de plus |
 | Officier des transmissions | 10 | l'ONU patiente 10 jours de plus |
+| Hacker de bord | 12 | repousse les intrusions sans perdre de temps |
 | Intendant | 20 | 15 % d'autonomie en plus |
 | Chef de la sécurité | 30 | une brèche coûte un jour de moins |
+| Chef de l'équipe rouge | 40 | remonte à l'auteur d'une intrusion, avec une baie d'intrusion |
 | Officier scientifique | 40 | études jusqu'à 50 % plus rapides |
 | Officier d'armement | 50 | impacts réduits de 15 % |
 | Officier de renseignement | 60 | annonce l'effet probable des choix sur les factions |
@@ -103,7 +122,7 @@ Certains choix demandent un équipement en état de marche. Bâtir le vaisseau o
 
 ## 8. Limites actuelles
 
-- Les impacts remplacent le combat, qui n'est pas encore relié.
+- Les impacts remplacent le combat, qui n'est pas encore relié. Les abordages sont des choix, pas encore une scène jouée tuile par tuile.
 - Le vaisseau s'affiche en lettres. La vue graphique lira le même plan, fourni par `Vaisseau.exporter()`.
 - Un vaisseau de 200 personnes est vérifié par un test qui part avec de l'argent illimité. Personne n'y est encore arrivé en jouant normalement.
 - Les sous-officiers encadrent tout le bord, pas encore un service précis.

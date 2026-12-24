@@ -10,7 +10,7 @@ from .vaisseau import Interdit, Vaisseau, recette
 HEURES_QUAI = 8      # par personne et par jour de chantier
 HEURES_ROUTE = 3     # temps libre en route, pour étudier
 PAR_TACHE = 2        # deux personnes au plus sur une tuile
-SAUVEGARDE = 2
+SAUVEGARDE = 3
 
 
 class Carriere:
@@ -124,7 +124,7 @@ class Carriere:
         """Tout ce qui interdit le départ pour la mission suivante."""
         m, v = self.mission_suivante(), self.vaisseau
         p = v.problemes(self.personnes(m), self.personnes())
-        if any(t["action"] != "etudier" for t in self.travaux):
+        if any(not self._en_route(t) for t in self.travaux):
             p.append("Des travaux sont en cours.")
         if v.somme("passagers") < m.get("passagers", 0):
             p.append("Il manque une cabine de passager.")
@@ -242,6 +242,76 @@ class Carriere:
             rendus += 1
         return rendus
 
+    @staticmethod
+    def _en_route(t):
+        """Travail qui avance aussi pendant un voyage."""
+        return t["action"] == "etudier" or t["action"] == "installer" and C.INSTALLATIONS[C.TECHNOLOGIES[t["techno"]]["installation"]["type"]][1]
+
+    def installer(self, techno):
+        """Une technologie d'amélioration ne sert qu'une fois installée sur ce vaisseau."""
+        i = C.TECHNOLOGIES.get(techno, {}).get("installation")
+        if not i:
+            raise Interdit("Rien à installer : cette technologie permet de poser une tuile ou un matériau." if techno in C.TECHNOLOGIES else f"Technologie inconnue : {techno}.")
+        nom, en_route, niveau = C.INSTALLATIONS[i["type"]]
+        if self.technos[techno] == C.INCONNU:
+            raise Interdit("Il faut d'abord l'acquérir.")
+        if techno in self.vaisseau.ameliorations or any(t["action"] == "installer" and t["techno"] == techno for t in self.travaux):
+            raise Interdit("C'est déjà installé, ou en cours.")
+        if not en_route:
+            self._a_quai()
+            if C.LIEUX[self.lieu]["niveau"] < niveau:
+                raise Interdit(f"{nom[0].upper() + nom[1:]} : chantier de niveau {niveau} nécessaire.")
+        n = 1 if i["type"] in ("logiciel", "equipage") else sum(t["type"] == i["cible"] for _, t in self.vaisseau.tuiles())
+        if not n:
+            raise Interdit(f"Aucune tuile concernée : {C.TUILES[i['cible']]['nom'].lower()}.")
+        cout = n * i.get("composants", 0) * C.PRIX_COMPOSANT
+        if cout > self.credits:
+            raise Interdit(f"Il faut {cout} crédits, vous en avez {self.credits}.")
+        self.credits -= cout
+        heures = i["heures"] * (2 if self.technos[techno] == C.UTILISE else 1)
+        self.travaux += [{"action": "installer", "techno": techno, "reste": heures} for _ in range(n)]
+        return {"nom": nom, "taches": n, "cout": cout, "heures": n * heures}
+
+    def sortir(self):
+        """Une journée de réparations dans l'espace, à deux, pendant une mission."""
+        if not self.mission:
+            raise Interdit("À quai, le chantier suffit : reparer.")
+        if not self.vaisseau.nombre("sas"):
+            raise Interdit("Aucun sas en état de marche.")
+        abimees = sorted((t["etat"], c, C.TUILES[t["type"]]["couche"]) for c, t in self.vaisseau.tuiles() if t["etat"] < 1000 and self.vaisseau.dehors(c, t))
+        if not abimees:
+            raise Interdit("Rien à réparer dehors.")
+        valides = sorted((n for n, p in self.equipage.items() if p.get("repos", 0) <= self.jour), key=lambda n: (-self.equipage[n]["technique"], n))[:2]
+        if len(valides) < 2:
+            raise Interdit("Il faut deux personnes valides.")
+        reparables = [(c, t) for _, c, couche in abimees if self.stock[(t := self.vaisseau.cases[c][couche])["materiau"]] > 0]
+        if not reparables:
+            raise Interdit("La soute n'a plus le matériau nécessaire.")
+        self.mission["duree"] += 1
+        drones = self.vaisseau.somme("drones") > 0  # ils portent et éclairent : moins de risque, plus de travail
+        habilete = sum(self.equipage[n]["technique"] for n in valides) / 2000
+        entrainement = self.vaisseau.facteur(None, "sortie") * (2 if drones else 1)
+        self._route(1)
+        if H.tirage(self.graine, "sortie", self.jour) % 1000 < (120 - 80 * habilete) / entrainement:
+            blesse = valides[H.tirage(self.graine, "blesse", self.jour) % 2]
+            repos = C.REPOS_BLESSURE // (2 if self.postes.get("medecin") else 1)
+            self.equipage[blesse]["repos"] = self.jour + repos
+            self.noter(f"Sortie interrompue : {blesse} se blesse, {repos} jours de repos.")
+            return self.journal[-1][1]
+        heures, faites = 2 * C.HEURES_SORTIE * habilete * entrainement, 0
+        for c, t in reparables:
+            tonnes, _ = recette(t["type"], t["materiau"])
+            besoin = (1000 - t["etat"]) / 1000
+            part = min(besoin, heures / C.TUILES[t["type"]]["heures"], self.stock[t["materiau"]] / tonnes)
+            if part <= 0:
+                continue
+            t["etat"] = 1000 if part == besoin else min(1000, t["etat"] + int(part * 1000))
+            heures -= part * C.TUILES[t["type"]]["heures"]
+            self.stock[t["materiau"]] = round(max(0, self.stock[t["materiau"]] - part * tonnes), 3)
+            faites += 1
+        self.noter(f"Sortie dans l'espace : {valides[0]} et {valides[1]} réparent {faites} tuile(s). Un jour de plus.")
+        return self.journal[-1][1]
+
     def _appliquer(self, v, t):
         """Effet d'un travail fini sur un vaisseau ; renvoie la tuile retirée ou remplacée."""
         c = (t.get("x"), t.get("y"))
@@ -259,6 +329,11 @@ class Carriere:
         if t["action"] == "etudier":
             self.technos[t["techno"]] = max(self.technos[t["techno"]], C.COMPRIS)
             self.noter(f"L'équipage comprend maintenant : {C.TECHNOLOGIES[t['techno']]['nom']}.")
+            return
+        if t["action"] == "installer":
+            if not any(u["action"] == "installer" and u["techno"] == t["techno"] for u in self.travaux):
+                self.vaisseau.ameliorations.append(t["techno"])
+                self.noter(f"Installé à bord : {C.TECHNOLOGIES[t['techno']]['nom']}.")
             return
         ancienne = self._appliquer(self.vaisseau, t)
         if ancienne:  # on récupère la moitié du matériau
@@ -278,11 +353,11 @@ class Carriere:
         chef, savant = 1 + 0.2 * self.talent("machines"), 1 + 0.5 * self.talent("science")
         for nom in sorted(self.equipage, key=lambda n: (-self.equipage[n]["technique"], n)):
             personne = self.equipage[nom]
-            reste = heures
+            reste = heures if personne.get("repos", 0) <= self.jour else 0
             for t in list(self.travaux):
                 if reste <= 0:
                     break
-                if (en_route and t["action"] != "etudier") or occupes.get(id(t), 0) >= PAR_TACHE:
+                if (en_route and not self._en_route(t)) or occupes.get(id(t), 0) >= PAR_TACHE:
                     continue
                 occupes[id(t)] = occupes.get(id(t), 0) + 1
                 efficacite = personne["technique"] / 1000 * (0.6 + 0.8 * personne["confiance"] / 1000) * rendement * (savant if t["action"] == "etudier" else chef)
@@ -347,7 +422,7 @@ class Carriere:
     def etudier(self, techno):
         if self.technos.get(techno) != C.UTILISE:
             raise Interdit("On étudie une technologie acquise et pas encore comprise.")
-        if any(t.get("techno") == techno for t in self.travaux):
+        if any(t["action"] == "etudier" and t["techno"] == techno for t in self.travaux):
             raise Interdit("L'étude est déjà en cours.")
         self.travaux.append({"action": "etudier", "techno": techno, "reste": C.TECHNOLOGIES[techno]["etude"]})
 
@@ -513,6 +588,8 @@ class Carriere:
         avant = self.rang
         self.service += e.get("service", 0)
         self.credits = max(0, self.credits + e.get("credits", 0))
+        for p in self.equipage.values() if "confiance_tous" in e else ():
+            p["confiance"] = min(1000, max(0, p["confiance"] + e["confiance_tous"]))
         if "confiance" in e:
             nom, delta = e["confiance"]
             if nom in self.equipage:

@@ -4,6 +4,8 @@ Version 0.5, 24 décembre 2026. Ce sont des propositions à discuter ; rien n'es
 
 En 2155, vous commandez un vaisseau et son équipage. La partie suit cet équipage, et lui seul. Les machines savent fabriquer n'importe quelle nouvelle, image ou voix. Ce qu'un humain a vu lui-même, et accepte de répéter devant vous, est donc devenu rare et cher. Vous gardez le vaisseau en état, vous gagnez de quoi le faire évoluer, et vous décidez qui croire.
 
+**Pourquoi un vaisseau habité ?** La plupart des vaisseaux sont des drones. Ils supportent des accélérations qui tueraient un humain et réagissent bien plus vite. Un équipage apporte deux choses qu'ils n'ont pas : une **autorité**, que l'on reconnaît et qui répond de ses actes, et un bord qui **ne peut pas être entièrement piraté**, car quelqu'un peut couper les réseaux et prendre les commandes. Le vaisseau emploie lui-même des drones. La guerre spatiale reste rare au début.
+
 **« Jeu double » veut dire deux jeux en un :**
 
 - **le mode Vaisseau**, une gestion à la *Dwarf Fortress*, à l'heure ;

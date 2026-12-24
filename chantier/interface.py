@@ -16,8 +16,9 @@ BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           promouvoir NOM | nommer POSTE NOM   sous-officier, puis poste d'officier
 MONDE     monde | pourquoi N                  les faits récents, et la chaîne de leurs causes
 ÉVOLUER   dotation N                          N crédits relationnels ONU contre de l'acier
-          acquerir TECHNO | etudier TECHNO
+          acquerir TECHNO | etudier TECHNO | installer TECHNO
 SERVIR    partir | 1, 2, 3                    part en mission, puis répond aux évènements
+          sortie                              une journée de réparations dans l'espace, en mission
           reporter                            fait un courrier avant une longue mission, ou la reprend
 AUTRE     sauver FICHIER | charger FICHIER | aide | quitter"""
 
@@ -81,11 +82,12 @@ def ecran_etat(c):
 def ecran_catalogue(c):
     lignes = [f"{'TUILE':14} {'S':2} {'MASSE*':>7} {'PRIX*':>6} {'HEURES':>6} NIV  EFFET"]
     noms = {"energie": "énergie", "chaleur": "chaleur", "evacue": "évacue", "air": "air pour", "couchages": "couchages",
-            "passagers": "passager", "rations": "rations", "poussee": "poussée", "poussee_jours": "jours d'ergols", "nourrit": "nourrit"}
+            "passagers": "passager", "rations": "rations", "poussee": "poussée", "poussee_jours": "jours d'ergols", "nourrit": "nourrit", "pilote": "machines pilotées", "drones": "drones"}
     for k, t in C.TUILES.items():
         m = t["materiaux"][0]
         tonnes, comp = recette(k, m)
         effets = ", ".join(f"{n} {t[e]:+}" if e == "energie" else f"{n} {t[e]}" for e, n in noms.items() if t.get(e))
+        effets += (", " if effets else "") + "marche sans air" if t.get("vide") else ""
         verrou = " [technologie requise]" if t.get("techno") and not c.technos[t["techno"]] else ""
         lignes.append(f"{k:14} {t['symbole']:2} {tonnes + comp * .5:7.1f} {tonnes * c.prix(m) + comp * C.PRIX_COMPOSANT:6.0f} "
                       f"{t['heures']:6} {t['niveau']:3}  {effets}{verrou}")
@@ -139,7 +141,9 @@ def ecran_technos(c):
     lignes = []
     for k, t in C.TECHNOLOGIES.items():
         cout = " + ".join(f"{n} {f}" for f, n in t["cout"].items())
-        lignes.append(f"{k:12} {t['nom']:22} {C.ETATS_TECHNO[c.technos[k]]:10} coût : {cout:20} {C.GRADES[t['rang']]['nom']}")
+        i = t.get("installation")
+        pose = "" if not i else "  installée" if k in c.vaisseau.ameliorations else f"  à installer : {C.INSTALLATIONS[i['type']][0]}, {i['champ']} x{i['facteur']}"
+        lignes.append(f"{k:18} {t['nom']:24} {C.ETATS_TECHNO[c.technos[k]]:10} coût : {cout:20} {C.GRADES[t['rang']]['nom']}{pose}")
     return "\n".join(lignes)
 
 
@@ -263,6 +267,12 @@ def executer(c, ligne):
             if not 0 <= n < len(c.monde["faits"]):
                 raise Interdit("Ce fait n'existe pas. Tapez monde.")
             return c, "\n".join(H.pourquoi(c.monde, n)), True
+        if cmd == "installer":
+            r = c.installer(argument())
+            return c, f"{H.maj(r['nom'])} : {r['taches']} tâche(s), {r['heures']} heures, {r['cout']} crédits.", True
+        if cmd == "sortie":
+            c.sortir()
+            return c, apres(c, avant), True
         if cmd == "reporter":
             c.reporter()
             return c, ecran_mission(c), True
