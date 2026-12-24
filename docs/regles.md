@@ -1,6 +1,6 @@
 # Le vaisseau : règles du jeu
 
-Version 0.4, 24 décembre 2026. Ce sont des propositions à discuter ; rien n'est encore codé.
+Version 0.5, 24 décembre 2026. Ce sont des propositions à discuter ; rien n'est encore codé.
 
 En 2155, vous commandez un vaisseau et son équipage. La partie suit cet équipage, et lui seul. Les machines savent fabriquer n'importe quelle nouvelle, image ou voix. Ce qu'un humain a vu lui-même, et accepte de répéter devant vous, est donc devenu rare et cher. Vous gardez le vaisseau en état, vous gagnez de quoi le faire évoluer, et vous décidez qui croire.
 
@@ -165,6 +165,8 @@ Chaque faction garde la mémoire de vos actes, ou de ce qu'on lui en a rapporté
 
 Les lieux sont la Terre, la Lune, Vénus, Mars et la Ceinture, avec Proxima du Centaure à l'horizon. Leur politique évolue de façon procédurale : voir [Le monde autour du vaisseau](monde.md).
 
+**Évoluer.** Le vaisseau, l'équipage, l'IA et le monde changent au fil de la partie, et les missions avec eux. Voir [Évolution](evolution.md).
+
 **Faire évoluer le vaisseau.** Un module s'obtient par achat, récupération, alliance ou dette. Il prend de la place, de l'énergie et des postes. Accepter celui d'une faction, c'est aussi accepter ses techniciens, ses conditions ou ses portes dérobées.
 
 *Repris : monnaie, transferts, prêts, contrats d'embauche, institution avec succession et légitimité. À créer : escales, marchés, factions, réputation, installation de modules.*
@@ -177,6 +179,8 @@ Les lieux sont la Terre, la Lune, Vénus, Mars et la Ceinture, avec Proxima du C
 4. **Autorité** : proposition, le joueur incarne le capitaine, qui peut être trompé, blessé ou destitué.
 5. **Mort** : proposition, définitive, sans retour à une sauvegarde antérieure.
 6. **Technique** : proposition, partir du moteur Python existant et n'envisager Nim que si la vitesse l'exige.
+7. **Corps modifiés** : proposition, possibles pour tous, mais une mémoire assistée affaiblit la valeur du témoignage.
+8. **IA** : proposition, le jeu ne tranche jamais si elle est une personne.
 
 ## Premier prototype proposé
 

@@ -1,6 +1,6 @@
 # Le monde autour du vaisseau
 
-Complète les [règles du jeu](regles.md). Version 0.4, 24 décembre 2026. Propositions à discuter ; rien n'est encore codé.
+Complète les [règles du jeu](regles.md). Version 0.5, 24 décembre 2026. Propositions à discuter ; rien n'est encore codé.
 
 La partie suit **un seul équipage**. Le monde extérieur reste donc volontairement simple : il sert à créer des trajets, des besoins, des pressions et des nouvelles. Seules les personnes à bord sont simulées en détail.
 
