@@ -46,9 +46,9 @@ C-T1 à C-T7 et l'essentiel de C-T8 sont **fusionnés dans `main`** (`0bf3fc6`, 
 - **État :** en cours. Mis à jour le 24/12 à 23 h 00.
 - **But :** le temps avance minute par minute dans le vaisseau en tuiles ; le joueur met en pause, donne ses ordres à chacun, déplace le capitaine ou appelle quelqu'un. Combat spatial depuis la même page, avec les officiers à leur poste. Décisions C-D55 à C-D57, C-D65 et C-D66.
 - **Branche :** `claude/project-thread-h44rwo`.
-- **Fichiers réservés :** nouveau `chantier/quarts.py`, `vaisseau/`. Dans `chantier/carriere.py`, les fonctions `_avancer()` et `etape()`. Dans `chantier/vie.py`, la fonction `couverture()` ; le reste de ce fichier est réservé par X-T2.
+- **Fichiers réservés :** nouveaux `chantier/quarts.py`, `vaisseau/espace.py`, `vaisseau/jeu.py`, `vaisseau/jeu.html` ; le reste de `vaisseau/`. Dans `chantier/carriere.py`, les fonctions `_avancer()`, `etape()` et la nouvelle `_parvenir()`. Dans `chantier/vie.py`, la fonction `couverture()` ; le reste de ce fichier est réservé par X-T2.
 - **Ce qui change pour les autres :** chacun a une position (une case) et une file d'ordres. L'état est rangé dans `c.vie["quarts"]`, sans nouveau numéro de sauvegarde. Une interface ne montre d'une personne que ce que rend `c.dossier(nom)` (C-T13).
-- **Dépend de :** C-T10, dont la branche sert de base. X-T2 fournira le coût d'un déplacement en apesanteur : `chantier.gravite.cout_pas(vaisseau, case, bottes=True)`, en secondes.
+- **Dépend de :** C-T10 et C-T11, déjà réunis sur sa branche. Sa pull request passera après les leurs. X-T2 fournira le coût d'un déplacement en apesanteur : `chantier.gravite.cout_pas(vaisseau, case, bottes=True)`, en secondes. Il sera branché dans `quarts.cout_case(vaisseau, case)`.
 
 ## C-T13 · Dossiers de l'équipage
 - **État :** à venir, juste après C-T10. Mis à jour le 24/12 à 23 h 07.
