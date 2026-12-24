@@ -5,6 +5,7 @@ from technologies.catalogue import TECHNOS
 from technologies.principes import PRINCIPES, heurts
 
 from . import ames as A
+from . import arsenal as W
 from . import communautes as C
 from . import depeches as D
 from . import habitats as B
@@ -341,6 +342,24 @@ def querelles(s, lieu=None):
     return "\n".join(lignes if len(lignes) > 1 else [*lignes, "  Rien pour l'instant."])
 
 
+def arsenaux(s, lieu=None):
+    """Qui détient ce qu'aucun marchand ne suffit à vendre. Les secrets n'y sont pas."""
+    lignes = ["Ces armes demandent un titre, en plus d'une technique et d'un vendeur. On ne voit ici que ce qui est connu."]
+    for g, (nom, *_) in W.REGIMES.items():
+        signes = [org(s, o).nom for o in s["armes"]["traites"].get(g, ()) if o in s["orgs"]]
+        lignes.append(f"{nom.upper()} : " + (f"traité signé par {', '.join(signes)}" if signes else "aucun traité"))
+        for o in W.detenteurs(s, g):
+            x = W.titre(s, o, g)
+            if lieu in (None, W._lieu(s, o)):
+                fermes = W.ports_fermes(s, o)
+                lignes.append(f"  {H.maj(W._nom(s, o))} ({W._lieu(s, o)}) : {W.DIT[x['voie']]}, depuis {H.date(x['depuis'])}" + (f" ; ports fermés : {', '.join(fermes)}" if fermes else ""))
+        for cle, p in s["armes"]["programmes"].items():
+            o, regime = cle.split("|")
+            if p["connu"] and regime == g and o in s["orgs"] and lieu in (None, org(s, o).lieu):
+                lignes.append(f"  {H.maj(org(s, o).nom)} : programme en cours")
+    return "\n".join(lignes)
+
+
 def communautes(s, lieu=None):
     """Ceux qui sont partis vivre entre eux."""
     corps, lignes = generer(s["graine"]), ["Ceux qui sont partis vivre selon leurs principes. Détail : habitat NOM."]
@@ -446,7 +465,7 @@ def depeches(s, lieu=None):
 
 
 # Ce que la partie et python3 -m societe savent montrer.
-LISTES = {"organisations": organisations, "personnalites": personnalites, "astres": astres, "habitats": habitats, "ondes": ondes, "depeches": depeches, "evenements": evenements, "populations": populations, "politiques": politiques, "querelles": querelles, "communautes": communautes}
+LISTES = {"organisations": organisations, "personnalites": personnalites, "astres": astres, "habitats": habitats, "ondes": ondes, "depeches": depeches, "evenements": evenements, "populations": populations, "politiques": politiques, "querelles": querelles, "communautes": communautes, "arsenaux": arsenaux}
 FICHES = {"organisation": organisation, "personnalite": personnalite, "astre": astre, "habitat": habitat, "concevoir": concevoir_un_habitat, "politique": politique}
 
 
