@@ -1,6 +1,7 @@
 """L'abordage : des automates entrent dans le vaisseau en tuiles, l'équipage les arrête ou non.
 
-On joue par pas d'une minute, compartiment par compartiment. Le plan vient du chantier : ses
+On joue par pas d'une minute, compartiment par compartiment. Le capitaine donne des objectifs ; ses
+gens les conduisent : voir section.py. Le plan vient du chantier : ses
 portes, ses sas, ses parois. Les assaillants sont presque tous des machines. Ils savent ce que l'on
 porte, et leur but décide de ce qu'ils font une fois sur place. Toutes les valeurs sont des
 conventions de jeu. Rien ici n'écrit dans la partie : voir campagne.appliquer_abordage.
@@ -9,17 +10,17 @@ conventions de jeu. Rien ici n'écrit dans la partie : voir campagne.appliquer_a
 from collections import deque
 
 from .combat import CYBERS
-from .moteur import ECHELLE, OrdreInvalide, clamp, pct
+from .moteur import ECHELLE, OrdreInvalide
 from .sauvegarde import EN_MARCHE
+from .section import AIDE_ORDRES, TIR_ROBOT, Section, executer_ordre
 
 DUREE = 14             # minutes avant que leur navette ne puisse plus rentrer
-EQUIPES, PAR_EQUIPE = 6, 5  # armes et scaphandres du bord
 PV = 2                 # coups pour arrêter un automate
 TIR_AUTOMATE = 300
 ABRI = 600             # part de leurs chances contre une équipe retranchée
 DECOUPE = 2            # minutes pour ouvrir une porte verrouillée
 BROUILLAGE = {"aucun": 0, "hacker": 550, "equipe_rouge": 800}
-ARMES = {"securite": 1000, "armement": 800}  # part de la compétence utile au combat ; un tiers pour les autres
+BOUCLIER = 800         # part de leurs chances contre une équipe qui porte des boucliers
 VOISINS = ((1, 0), (-1, 0), (0, 1), (0, -1))
 
 # tenir : minutes seuls sur place pour réussir. sort : ce que devient la dépêche.
@@ -29,20 +30,23 @@ BUTS = {
     "changer": {"nom": "atteindre la dépêche", "tenir": 3, "sort": "changee", "fin": "Ils repartent sans rien emporter. C'est ce qui devrait vous inquiéter."},
     "prendre": {"nom": "prendre la passerelle", "tenir": 3, "sort": None, "fin": "Ils tiennent la passerelle. Le vaisseau est à eux, le temps de vider la soute."},
 }
-AIDE = """COMMANDES D'ABORDAGE (un pas : une minute)
-  A 3                  l'équipe A va au compartiment 3, un compartiment par minute
-  porter A             l'équipe A prend la dépêche avec elle
+AIDE = AIDE_ORDRES + """
+  A proteger           le groupe A reste auprès de la dépêche, ou de la passerelle
+  A porter 5           le groupe A emporte la dépêche au compartiment 5
+
+DEPUIS LA PASSERELLE (une action par minute)
   verrouiller 3        ferme les portes de 3 : deux minutes de découpe pour eux
   ouvrir 3             les rouvre
   brouiller 3          votre hacker fige les automates du compartiment 3
   detruire             brûler vous-même la dépêche
   rendre               cesser le combat
-  fin                  jouer une minute
-Le poste central ne fait qu'une chose par minute : verrouiller, ouvrir ou brouiller.
+  fin                  jouer une minute ; « fin 3 » en joue trois
 Vos équipes passent les portes verrouillées. Une équipe qui n'a pas bougé est à l'abri."""
 
 
-class Abordage:
+class Abordage(Section):
+    PREMIER_ORDRE = "proteger"
+
     def __init__(self, d, but="voler", force=0, graine="exercice", cyber="aucun", personne=False):
         """d : Carriere.exporter(). force : 0 à 3. cyber : comme en combat. personne : on protège quelqu'un, pas un pli."""
         self.personne = personne
@@ -51,8 +55,10 @@ class Abordage:
         self.but, self.force, self.graine, self.cyber = but, force, graine, cyber
         self._lire_plan(d["vaisseau"])
         self._former(d)
+        self._placer()
         self.depeche = None if but == "prendre" else self._piece("archive", "pilotage")
         self.porteur = None
+        self.explores, self.connu = set(self.noms), {}  # chez soi, on connaît les lieux ; reste à savoir qui s'y trouve
         self.commandement = self._piece("pilotage")
         self.pas, self.tenue, self.fin, self.sort, self.lue = 0, 0, None, None, False
         self.central = None            # ordre du poste central pour cette minute
@@ -60,6 +66,7 @@ class Abordage:
         self.percees = []              # tuiles de coque découpées
         self.journal = []
         self._debarquer()
+        self._observer()
 
     def _de(self, *adresse):
         from chantier.histoire import tirage
@@ -129,28 +136,14 @@ class Abordage:
         return route[::-1]
 
     # --- Les gens et les machines ------------------------------------------------------
-    def _former(self, d):
-        jour, fatigue = d.get("jour", 0), d.get("vie", {}).get("fatigue", 20)
-        self.gens = {}
-        for nom, q in d["equipage"].items():
-            if q.get("repos", 0) > jour:
-                continue
-            utile = q["competence"] * ARMES.get(q["specialite"], 333) // ECHELLE
-            self.gens[nom] = {"tir": (300 + utile * 45 // 100) * (200 - fatigue) // 200, "sante": ECHELLE}
-        rang = sorted(self.gens, key=lambda n: (-self.gens[n]["tir"], n))
-        n = max(1, min(EQUIPES, (len(rang) + 1) // 3))
-        rang = rang[:n * PAR_EQUIPE]
-        # Une équipe auprès de ce que l'on défend, une au sas, une à la passerelle ; les autres se lèvent.
-        self.equipes = {"ABCDEF"[i]: {"gens": rang[i::n], "bouge": False, "but": None} for i in range(n)}
+    def _placer(self):
+        """Une équipe auprès de ce que l'on défend, une au sas, une à la passerelle ; les autres se lèvent."""
         cible = self._piece("pilotage") if self.but == "prendre" else self._piece("archive", "pilotage")
         entrees = [l for _, l in self.sas] or [cible]
         dortoir = self._piece("couchette", "dortoir")
-        places = [cible, entrees[0], self._piece("pilotage"), dortoir, dortoir, dortoir]
-        for e, lieu in zip(self.equipes.values(), places):
-            e["lieu"] = lieu
-
-    def debout(self, equipe):
-        return [n for n in self.equipes[equipe]["gens"] if self.gens[n]["sante"] > 400]
+        places = [cible, entrees[0], self._piece("pilotage")]
+        for i, e in enumerate(self.equipes.values()):
+            e["lieu"] = places[i] if i < len(places) else dortoir
 
     def _debarquer(self):
         n = 4 + 2 * self.force + sum(len(e["gens"]) for e in self.equipes.values()) // 4  # ils savent qui les attend
@@ -184,8 +177,15 @@ class Abordage:
         """Automates connus ici ; None si personne ne peut le dire."""
         if self.portes_en_marche:
             return self.intrus(lieu)
-        proches = {lieu, *self.voisins(lieu)}
-        return self.intrus(lieu) if any(e["lieu"] in proches and self.debout(k) for k, e in self.equipes.items()) else None
+        return self.intrus(lieu) if any(e["lieu"] == lieu and self.debout(k) for k, e in self.equipes.items()) else None
+
+    def refuge(self):
+        return self._piece("medical", "pilotage")
+
+    def _etape(self, e):
+        """Le prochain compartiment d'une équipe en marche."""
+        route = self.chemin(e["lieu"], e["but"]) if e["but"] is not None and e["but"] != e["lieu"] else None
+        return route[0] if route else None
 
     # --- Ordres ------------------------------------------------------------------------
     def _verifier(self):
@@ -200,27 +200,6 @@ class Abordage:
         if mot and trouves:
             return trouves[0]
         raise OrdreInvalide(f"Compartiment inconnu : de 1 à {max(self.noms) + 1}.")
-
-    def envoyer(self, equipe, lieu):
-        self._verifier()
-        if equipe not in self.equipes:
-            raise OrdreInvalide("Équipes : " + ", ".join(self.equipes) + ".")
-        if not self.debout(equipe):
-            raise OrdreInvalide(f"L'équipe {equipe} n'a plus personne debout.")
-        e = self.equipes[equipe]
-        if self.chemin(e["lieu"], lieu) is None:
-            raise OrdreInvalide("Aucune porte n'y mène.")
-        e["but"] = lieu if lieu != e["lieu"] else None
-
-    def porter(self, equipe):
-        self._verifier()
-        if self.but == "prendre":
-            raise OrdreInvalide("Vous ne portez pas de dépêche.")
-        if equipe not in self.equipes or not self.debout(equipe):
-            raise OrdreInvalide("Cette équipe ne peut rien porter.")
-        if self.equipes[equipe]["lieu"] != self.cible():
-            raise OrdreInvalide(f"La dépêche est ailleurs : {self.nom(self.cible())}.")
-        self.porteur = equipe
 
     def ordre_central(self, action, lieu):
         self._verifier()
@@ -277,12 +256,16 @@ class Abordage:
                         g["fige"] = self._de("brouille", self.pas, g["id"]) < BROUILLAGE[self.cyber]
                         self._noter(f"Brouillage : les automates de {self.nom(lieu)} " + ("se figent." if g["fige"] else "changent de canal."))
             self.central = None
+        self._conduire()
+        self._eclairer()
         for k, e in self.equipes.items():
-            e["bouge"] = False
-            if e["but"] is not None and self.debout(k):
-                e["lieu"], e["bouge"] = self.chemin(e["lieu"], e["but"])[0], True
-                if e["lieu"] == e["but"]:
+            suivant = self._etape(e) if self.debout(k) else None
+            e["bouge"] = suivant is not None and suivant != e["vu"]
+            if suivant is not None:
+                e["lieu"] = suivant
+                if suivant == e["but"]:
                     e["but"] = None
+        self._observer()
         cible = self.cible()
         for g in self.groupes:
             if g["pv"] and not g["fige"]:
@@ -292,6 +275,8 @@ class Abordage:
         if self.porteur and not self.debout(self.porteur):
             self.depeche, self.porteur = self.equipes[self.porteur]["lieu"], None
             self._noter(f"La dépêche tombe : {self.nom(self.depeche)}.")
+        self._soigner()
+        self._observer()
         self._juger()
 
     def _avancer(self, g, cible):
@@ -318,7 +303,9 @@ class Abordage:
         if not presents:
             return
         tireurs = sum(len(g["pv"]) for g in groupes if not g["fige"])
-        coups = sum(self._de("tir", self.pas, n) < self.gens[n]["tir"] * (13 if all(g["fige"] for g in groupes) else 10) // 10 for _, n in presents)
+        coups = sum(self._de("tir", self.pas, n) < self.gens[n]["tir"] * (13 if all(g["fige"] for g in groupes) else 10) * self.elan(k) // 10_000 for k, n in presents)
+        robots = [(e, i) for e in self.equipes.values() if e["lieu"] == lieu for i in range(len(e["robots"]))]
+        coups += sum(self._de("robot", self.pas, lieu, i) < TIR_ROBOT for i in range(len(robots)))
         abattus = 0
         for g in groupes:
             while coups and g["pv"]:
@@ -327,16 +314,24 @@ class Abordage:
                 if not g["pv"][0]:
                     g["pv"].pop(0)
                     abattus += 1
-        blesses = []
+        blesses, casses = [], 0
         for i in range(tireurs):
+            if robots and self._de("leurre", self.pas, lieu, i) < 500:  # les robots marchent devant
+                e = robots[i % len(robots)][0]
+                if e["robots"] and self._de("touche", self.pas, lieu, i) < TIR_AUTOMATE:
+                    e["robots"][0] -= 1
+                    if not e["robots"][0]:
+                        e["robots"].pop(0)
+                        casses += 1
+                continue
             k, n = presents[self._de("vise", self.pas, lieu, i) % len(presents)]
             chance = TIR_AUTOMATE if self.equipes[k]["bouge"] else TIR_AUTOMATE * ABRI // ECHELLE
-            if self._de("touche", self.pas, lieu, i) < chance:
-                q = self.gens[n]
-                q["sante"] = clamp(q["sante"] - 250 - self._de("gravite", self.pas, lieu, i) * 45 // 100)
-                blesses.append(f"{n} " + (f"{pct(q['sante'])}" if q["sante"] else "mort·e"))
+            if self.equipes[k].get("bouclier"):
+                chance = chance * BOUCLIER // ECHELLE
+            if self.gens[n]["sante"] and self._de("touche", self.pas, lieu, i) < chance:
+                blesses.append(self._blesser(lieu, i, n))
         self._noter(f"{self.nom(lieu)} : {abattus} automate(s) arrêté(s), il en reste {self.intrus(lieu)}."
-                    + (" Touché·e : " + ", ".join(blesses) + "." if blesses else ""))
+                    + (" Touché·e : " + ", ".join(blesses) + "." if blesses else "") + (f" Robots perdus : {casses}." if casses else ""))
 
     def _juger(self):
         cible = self.cible()
@@ -357,12 +352,12 @@ class Abordage:
 
     # --- Écran -------------------------------------------------------------------------------
     def carte(self):
-        """Le plan du chantier : numéro de chaque compartiment, « ! » pour les automates, A à F pour les équipes, « * » pour la dépêche."""
+        """Le plan du chantier : numéro de chaque compartiment, « ! » pour les automates, la lettre du groupe pour ses équipes, « * » pour la dépêche."""
         v = self.plan
         g = [[" "] * v["largeur"] for _ in range(v["hauteur"])]
         for (x, y), t in self.types.items():
             s = t.get("structure")
-            g[y][x] = "." if (x, y) in self.ou else s["symbole"] if s else (t["equipement"]["symbole"])
+            g[y][x] = ("." if self.ou[x, y] in self.explores else "?") if (x, y) in self.ou else s["symbole"] if s else (t["equipement"]["symbole"])
         for c in self.verrous:
             g[c[1]][c[0]] = "="
         for c in self.ouvertes:
@@ -371,7 +366,7 @@ class Abordage:
             g[c[1]][c[0]] = "x"
         for k in self.noms:
             cases = sorted((c for c, l in self.ou.items() if l == k), key=lambda c: (c[1], c[0]))
-            marques = [k2 for k2, e in self.equipes.items() if e["lieu"] == k and self.debout(k2)]
+            marques = [k2[0] for k2, e in self.equipes.items() if e["lieu"] == k and self.debout(k2)]
             if self.but != "prendre" and self.cible() == k:
                 marques.append("*")
             marques += ["!"] * (self.vus(k) or 0)
@@ -384,19 +379,16 @@ class Abordage:
         return "\n".join(l for l in ("  " + "".join(l).rstrip() for l in g) if l.strip())
 
     def tableaux(self):
-        lieux = sorted({self.cible(), *(e["lieu"] for e in self.equipes.values()), *(k for k in self.noms if self.vus(k) or len(self.noms) <= 8)})
+        lieux = sorted({self.cible(), *self.menaces(), *(e["lieu"] for e in self.equipes.values()), *(k for k in self.noms if len(self.noms) <= 8)})
         lignes = []
         for k in lieux:
-            n = self.vus(k)
+            n, quand = self.connu.get(k, (None, 0))
             portes = [p for l in self.voisins(k).values() for p in l]
             fermees = sum(p in self.verrous for p in portes)
-            lignes.append([str(k + 1), self.noms[k], "?" if n is None else str(n), ", ".join(e for e in self.equipes if self.equipes[e]["lieu"] == k and self.debout(e)),
-                           "verrouillées" if portes and fermees == len(portes) else f"{fermees} sur {len(portes)}" if fermees else "libres",
+            lignes.append([str(k + 1), self.nom(k).rsplit(" (", 1)[0], "?" if n is None else str(n) if quand == self.pas else f"{n}, vu il y a {self.pas - quand} min", ", ".join(e for e in self.equipes if self.equipes[e]["lieu"] == k and self.debout(e)),
+                           "?" if k not in self.explores else "verrouillées" if portes and fermees == len(portes) else f"{fermees} sur {len(portes)}" if fermees else "libres",
                            "leur but" if k == self.cible() else ""])
-        equipes = [[k, ", ".join(f"{n} {pct(self.gens[n]['sante'])}" for n in e["gens"]), self.nom(e["lieu"]),
-                    self.nom(e["but"]) if e["but"] is not None else "", ("personne" if self.personne else "dépêche") if self.porteur == k else ""] for k, e in self.equipes.items()]
-        return [{"titre": "Compartiments", "colonnes": ["N°", "Nom", "Automates", "Équipes", "Portes", ""], "lignes": lignes},
-                {"titre": "Équipes", "colonnes": ["", "Qui", "Où", "Va vers", "Porte"], "lignes": equipes}]
+        return [{"titre": "Compartiments", "colonnes": ["N°", "Nom", "Automates", "Équipes", "Portes", ""], "lignes": lignes}, *self.tableaux_du_bord()]
 
 
 def tableau(t):
@@ -410,7 +402,15 @@ def texte_abordage(a):
     lignes = ["", f"ABORDAGE  minute {a.pas} sur {DUREE}   automates : {n}   ils veulent {a.dire(BUTS[a.but]['nom'])}   {CYBERS[a.cyber]['nom'].lower()} contre leurs liaisons", "", a.carte()]
     for t in a.tableaux():
         lignes += ["", *tableau(t)]
-    return "\n".join(lignes)
+    return "\n".join([*lignes, "", a.ligne_materiel()])
+
+
+def avancer(a, valeur):
+    """Joue une minute, ou plusieurs ; s'arrête dès qu'une question se pose."""
+    for _ in range(max(1, min(9, int(valeur))) if valeur.isdecimal() else 1):
+        a.jouer()
+        if a.fin or getattr(a, "question", None):
+            return
 
 
 def executer_abordage(a, mots):
@@ -419,24 +419,20 @@ def executer_abordage(a, mots):
     cle, valeur = mots[0], mots[1] if len(mots) > 1 else ""
     debut = len(a.journal)
     if cle in ("fin", "f"):
-        a.jouer()
+        avancer(a, valeur)
     elif cle == "rendre":
         a.rendre()
     elif cle == "detruire":
         a.bruler()
-    elif cle == "porter":
-        a.porter(valeur.upper())
-        return a.dire(f"L'équipe {a.porteur} prend la dépêche.")
     elif cle in ("verrouiller", "ouvrir", "brouiller"):
         lieu = a.lieu(valeur)
         a.ordre_central(cle, lieu)
         return f"Poste central : {cle} {a.nom(lieu)}, à la prochaine minute."
-    elif cle.upper() in a.equipes:
-        lieu = a.lieu(valeur)
-        a.envoyer(cle.upper(), lieu)
-        return f"Équipe {cle.upper()} vers {a.nom(lieu)}."
     else:
-        raise OrdreInvalide("Commande inconnue. Tapez « aide ».")
+        reponse = executer_ordre(a, mots)
+        if reponse is None:
+            raise OrdreInvalide("Commande inconnue. Tapez « aide ».")
+        return reponse
     return "\n".join(f"{m:>2} min  {texte}" for m, texte in a.journal[debut:])
 
 

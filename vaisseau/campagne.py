@@ -10,11 +10,12 @@ except ImportError:
     personnel = None
 
 from .abordage import BUTS, Abordage, jouer_abordage
-from .assaut import Assaut, executer_assaut, texte_assaut
+from .assaut import mener
 from .combat import ADVERSAIRES, Combat, jouer_combat, rencontre
 from .moteur import ECHELLE, clamp
 from .objectifs import OBJECTIFS, SCENES, conclure, conclure_assaut, conclure_scene, renfort
 from .sauvegarde import DRONE, TUILE_DU_MODULE, equiper
+from .section import PAR_ARMURERIE, ROBOT
 
 FORCE_IMPACT = 700      # choc d'un missile sur la coque ; moitié pour les tuiles voisines
 JOURS_BRECHE = 2
@@ -78,9 +79,21 @@ def _soigner(c, pertes):
     return morts, lignes
 
 
+def _frapper(c, graine, impacts):
+    """Un point de la coque touché par missile ou par obus reçu."""
+    v = c.vaisseau
+    coques = sorted(k for k, d in v.cases.items() if d["structure"] and d["structure"]["type"] == "coque")
+    for i in range(impacts):
+        x, y = coques[tirage(graine, "coque", i) % len(coques)]
+        v.frapper((x, y), FORCE_IMPACT)
+        for voisine in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            v.frapper(voisine, FORCE_IMPACT // 2)
+    return [f"Coque touchée {impacts} fois."] if impacts else []
+
+
 def appliquer(c, combat):
     """Écrit les conséquences d'un combat terminé dans la carrière. Renvoie le compte rendu."""
-    v, p, lignes = c.vaisseau, combat.p, []
+    v, p, lignes, avant = c.vaisseau, combat.p, [], _fuites(c)
     c.decouvrir("attaque")
     # Modules : leurs tuiles suivent ce que le combat leur a fait, en mal ou en bien.
     for module, type_ in TUILE_DU_MODULE.items():
@@ -90,16 +103,7 @@ def appliquer(c, combat):
                 t["etat"] = clamp(t["etat"] + ecart)
         if ecart <= -10:
             lignes.append(f"{C.TUILES[type_]['nom']} : -{-ecart // 10} %.")
-    # Coque : un point touché par missile reçu.
-    avant = _fuites(c)
-    coques = sorted(k for k, d in v.cases.items() if d["structure"] and d["structure"]["type"] == "coque")
-    for i in range(combat.impacts):
-        x, y = coques[tirage(p.graine, "coque", i) % len(coques)]
-        v.frapper((x, y), FORCE_IMPACT)
-        for voisine in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
-            v.frapper(voisine, FORCE_IMPACT // 2)
-    if combat.impacts:
-        lignes.append(f"Coque touchée {combat.impacts} fois.")
+    lignes += _frapper(c, p.graine, combat.impacts)
     retard = 0
     if _fuites(c) > avant:
         retard += JOURS_BRECHE
@@ -148,25 +152,54 @@ def aborder(c, but, force):
 
 
 def assaillir(c, choix, lire, ecrire):
-    """Une étape de guerre ou d'otages : l'équipage entre. Écrit c.mission["assaut"] et c.mission["civils"]."""
+    """Une étape de guerre ou d'otages : parler, approcher, entrer. Écrit c.mission["assaut"] et c.mission["civils"]."""
     e = c.etape()
-    a = Assaut(c.exporter(), max(0, min(3, e.get("force", 0))), f"{c.graine}|{c.jour}", equiper(c.exporter())[1]["cyber"], bool(e.get("otages")))
+    force, otages, graine = max(0, min(3, e.get("force", 0))), bool(e.get("otages")), f"{c.graine}|{c.jour}"
     ecrire(f"{choix['texte']}." + (f" Cible : {e['cible']}." if isinstance(e.get("cible"), str) else ""))
-    jouer_abordage(a, lire, ecrire, quittable=False, montrer=texte_assaut, executer=executer_assaut, titre="ASSAUT")
+
+    def combattre():
+        combat = engager(c, "drones", renfort=force // 2)
+        _livrer(c, combat, lire, ecrire)
+        return combat, c.exporter()
+    fin, civils, impacts, a = mener(c.exporter(), equiper(c.exporter())[1], force, graine, otages, combattre, lire, ecrire)
     c.decouvrir("attaque")
-    morts, lignes = _soigner(c, {n: (ECHELLE - q["sante"], q["sante"] == 0) for n, q in a.gens.items()})
-    c.vie["fatigue"] = min(100, c.vie["fatigue"] + a.pas)
+    lignes = _frapper(c, graine + "|batteries", impacts)
+    morts = []
+    if a:
+        morts, blesses = _soigner(c, {n: (ECHELLE - q["sante"], q["sante"] == 0) for n, q in a.gens.items()})
+        lignes += blesses + _apres(c, a)
     for q in c.equipage.values():
         q["confiance"] = clamp(q["confiance"] - 60 * len(morts))
-    if a.morts_civils:
-        lignes.insert(0, f"{'Otages' if a.otages else 'Civils'} morts : {a.morts_civils}.")
-    c.mission.update(assaut=a.fin, civils=a.morts_civils)
+    if civils:
+        lignes.insert(0, f"{'Otages' if otages else 'Civils'} morts : {civils}.")
+    c.mission.update(assaut=fin, civils=civils)
     fins = {"prise": "place prise", "rendue": "la place se rend", "repoussee": "assaut repoussé", "abandonnee": "repli"}
-    c.noter(f"Assaut : {fins[a.fin]}." + (f" {len(morts)} mort(s) des nôtres." if morts else "") + (f" {a.morts_civils} mort(s) parmi {'les otages' if a.otages else 'les civils'}." if a.morts_civils else ""))
+    c.noter(f"Assaut : {fins[fin]}." + (f" {len(morts)} mort(s) des nôtres." if morts else "") + (f" {civils} mort(s) parmi {'les otages' if otages else 'les civils'}." if civils else ""))
     ecrire("\nCE QUI RESTE\n  " + "\n  ".join(lignes or ["Tout le monde est rentré."]) + "\n")
-    conclure_assaut(choix, a)
+    conclure_assaut(choix, fin, civils)
     if "client" not in c.mission["contenu"]:
         choix["effets"].pop("contact")
+
+
+def _apres(c, a):
+    """Ce qu'un combat à bord laisse à ceux qui en reviennent, et ce qu'il coûte aux armureries."""
+    c.vie["fatigue"] = min(100, c.vie["fatigue"] + a.pas)
+    for e in a.equipes.values():
+        for nom in e["gens"]:
+            if nom in c.equipage:
+                q = c.equipage[nom]
+                q["feu"] = q.get("feu", 0) + 1
+                if q["specialite"] == "combat":
+                    q["competence"] = max(q["competence"], min(900, q["competence"] + 15))
+    perdus = 2 * a.dotation["robots"] - a.materiel["eclaireurs"] - sum(len(e["robots"]) for e in a.equipes.values()) if a.equipes else 0
+    if not perdus:
+        return []
+    ligne = f"Robots perdus : {perdus}. Réparer les armureries les remplace."
+    for _, t in c.vaisseau.tuiles():
+        if t["type"] == "armurerie" and t["etat"] >= ROBOT // 2 and perdus > 0:
+            n = min(perdus, 2 * PAR_ARMURERIE)
+            t["etat"], perdus = clamp(t["etat"] - n * ROBOT // 2), perdus - n
+    return [ligne]
 
 
 def appliquer_abordage(c, a):
@@ -182,7 +215,7 @@ def appliquer_abordage(c, a):
         lignes.append(f"La coque est percée. Colmater coûte {JOURS_BRECHE} jours.")
         if c.mission:
             c.mission["duree"] += JOURS_BRECHE
-    c.vie["fatigue"] = min(100, c.vie["fatigue"] + a.pas)
+    lignes += _apres(c, a)
     perdu = a.fin in ("pris", "reddition")
     if a.but == "prendre" and perdu:
         pris = c.credits // 2

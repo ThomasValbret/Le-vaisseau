@@ -2,11 +2,11 @@ import argparse
 import secrets
 
 from .abordage import BUTS, Abordage, jouer_abordage
-from .assaut import Assaut, executer_assaut, texte_assaut
+from .assaut import mener
 from .combat import ADVERSAIRES, CYBERS, IAS, TECHNOS, Combat, jouer_combat
 from .interface import jouer
 from .moteur import Partie
-from .sauvegarde import SauvegardeIllisible, armer, lire_plan, ouvrir
+from .sauvegarde import SauvegardeIllisible, armer, equiper, lire_plan, ouvrir
 
 
 def main():
@@ -38,7 +38,14 @@ def main():
         from .serveur import EXEMPLE
         d, cyber = ouvrir(o.vaisseau or EXEMPLE), bord[1]["cyber"] if bord else o.cyber
         if o.assaut:
-            jouer_abordage(Assaut(d, o.force, graine, cyber, o.assaut == "otages"), montrer=texte_assaut, executer=executer_assaut, titre="ASSAUT")
+            options = {**equiper(d)[1], "cyber": cyber}
+
+            def drones():
+                combat = Combat(equiper(d)[0], o.techno, o.ia, "drones", **options)
+                jouer_combat(combat, quittable=False)
+                return combat, d
+            fin, civils, impacts, _ = mener(d, options, o.force, graine, o.assaut == "otages", drones)
+            print({"prise": "Place prise", "rendue": "La place s'est rendue", "repoussee": "Assaut repoussé", "abandonnee": "Repli"}[fin] + f". Civils morts : {civils}. Impacts des batteries : {impacts}.")
         else:
             jouer_abordage(Abordage(d, o.abordage, o.force, graine, cyber))
     elif o.combat and bord:

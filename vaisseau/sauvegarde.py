@@ -51,7 +51,7 @@ def verifier(d, fichier="partie"):
                     and t["couche"] in ("structure", "equipement") and (c is None or 0 <= c < len(pieces))
                     and 0 <= t["etat"] <= 1000 and all(isinstance(t[k], str) for k in ("type", "nom", "materiau"))):
                 raise SauvegardeIllisible(f"Tuile illisible en {t['x']}, {t['y']}.")
-        postes = {nom: poste for poste, nom in d.get("postes", {}).items()}
+        postes = {nom: poste for poste, nom in sorted(d.get("postes", {}).items(), key=lambda e: e[0] != "abordage")}  # le vrai poste passe avant la charge d'abordage
         equipage = [{"nom": n, "grade": str(q.get("grade", "")), "specialite": str(q.get("specialite", "")), "poste": postes.get(n, "")}
                     for n, q in d.get("equipage", {}).items()]
     except SauvegardeIllisible:

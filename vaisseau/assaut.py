@@ -7,22 +7,26 @@ Un silence est une réponse. Rien ici n'écrit dans la partie : voir campagne.as
 
 from chantier.vaisseau import Vaisseau
 
-from .abordage import BROUILLAGE, DECOUPE, PV, Abordage, tableau
+from .abordage import BROUILLAGE, DECOUPE, PV, Abordage, avancer, jouer_abordage, tableau
+from .approche import Approche, Pourparlers, approcher, parlementer
 from .combat import CYBERS
 from .moteur import OrdreInvalide
+from .section import AIDE_ORDRES, dotation, executer_ordre
 
 DUREE = 14              # minutes d'air dans les scaphandres
 TENIR = 2               # minutes seuls dans la centrale
 CIVILS = 12             # par degré de force, et autant d'office
 OTAGES = 8
+DRONES_DES = 1          # force à partir de laquelle une station a des drones de défense
 TRONCON = 9             # largeur d'un tronçon de la station, cloison comprise
-AIDE = """COMMANDES D'ASSAUT (un pas : une minute)
-  A 3                  l'équipe A va au compartiment 3 ; elle découpe les portes verrouillées
+AIDE = AIDE_ORDRES + """
+
+DEPUIS LE VAISSEAU
   pirater 3            votre hacker ouvre les portes de 3
   brouiller 3          votre hacker fige les automates du compartiment 3
   repondre 1           répondre à la question en attente ; se taire est aussi une réponse
   replier              rentrer au vaisseau
-  fin                  jouer une minute
+  fin                  jouer une minute ; « fin 3 » en joue trois, sauf si une question se pose
 Il faut tenir seuls la centrale deux minutes. Tirer là où vivent des gens en tue.
 Vos équipes évitent leurs quartiers, sauf si vous les y envoyez : ce chemin n'a pas de porte verrouillée."""
 
@@ -68,29 +72,39 @@ def station(troncons):
 
 
 class Assaut(Abordage):
-    def __init__(self, d, force=0, graine="exercice", cyber="aucun", otages=False):
-        """d : Carriere.exporter(), pour l'équipage. otages : un vaisseau pris, sans population ni ordre de la Terre."""
+    PREMIER_ORDRE = "tenir"
+
+    def __init__(self, d, force=0, graine="exercice", cyber="aucun", otages=False, renfort=0, evacues=False):
+        """d : Carriere.exporter(), pour l'équipage. otages : un vaisseau pris, sans population ni ordre de la Terre.
+
+        renfort : automates de plus. evacues : les civils sont déjà sortis, voir approche.py."""
+        self.renfort = renfort
         self.otages = otages
-        self.civils, self.morts_civils = OTAGES if otages else CIVILS * (1 + force), 0
+        self.civils, self.morts_civils = 0 if evacues else OTAGES if otages else CIVILS * (1 + force), 0
         self.question, self.posees, self.reponses = None, {}, {}
-        super().__init__({**d, "vaisseau": station(3 if force < 2 else 4).exporter()}, "prendre", force, graine, cyber)
+        super().__init__({**d, "dotation": dotation(d), "vaisseau": station(3 if force < 2 else 4).exporter()}, "prendre", force, graine, cyber)
 
     def _debarquer(self):
         """Ici, ceux qui débarquent sont les nôtres ; les automates tiennent la station."""
         entree = self.sas[self._de("sas") % len(self.sas)][1]
         for e in self.equipes.values():
-            e.update(lieu=entree, coupe=0)
+            e["lieu"] = entree
+        self.entree = entree
         noms = {"Passerelle": "Centrale", "Local vide": "Coursive", **({"Quartiers": "Otages"} if self.otages else {})}
         self.noms = {k: next((n.replace(a, b) for a, b in noms.items() if n.startswith(a)), n) for k, n in self.noms.items()}
         self.quartiers = self._piece("couchette")
-        n = 6 + 3 * self.force + sum(len(e["gens"]) for e in self.equipes.values()) * 2 // 3
+        self.explores = {entree}  # on a les plans de la station, mais pas ce qui s'y trouve
+        for s in self.sections.values():
+            s["lieu"] = self.commandement
+        n = 6 + 3 * self.force + self.renfort + sum(len(e["gens"]) for e in self.equipes.values()) * 2 // 3
         coursives = self.chemin(entree, self.commandement, lambda portes: 1 if any(self._droite(p) for p in portes) else 9)
         postes = [self.commandement, coursives[1], self.quartiers, self.commandement]  # le dernier groupe viendra à votre rencontre
         self.groupes = [{"id": i + 1, "lieu": l, "pv": [PV] * (n // 4 + (i < n % 4)), "coupe": 0, "fige": False, "garde": i < 2} for i, l in enumerate(postes)]
         self.effectif = self.intrus()
         self.verrous = {c for c in self.portes if self._droite(c)}
-        self._noter(f"Vos équipes entrent par {self.nom(entree)}. {self.effectif} automates défendent les lieux. {self.civils} {'otages sont' if self.otages else 'personnes vivent'} là : {self.nom(self.quartiers)}. "
-                    f"Au bout, derrière des portes verrouillées, {self.nom(self.commandement)}.")
+        self._noter(f"Vos équipes entrent par {self.nom(entree)}. {self.effectif} automates défendent les lieux. "
+                    + (f"{self.civils} {'otages sont' if self.otages else 'personnes vivent'} là : {self.nom(self.quartiers)}. " if self.civils else "Il n'y a plus personne d'autre à bord. ")
+                    + f"Au bout, derrière des portes verrouillées, {self.nom(self.commandement)}.")
 
     def _droite(self, porte):
         """Les portes de la coursive, d'un tronçon à l'autre, sont verrouillées ; celles des pièces, non."""
@@ -100,10 +114,15 @@ class Assaut(Abordage):
         return self.commandement
 
     def vus(self, lieu):
-        """Personne ne nous ouvre les caméras de la station : on voit autour de ses équipes, ou tout avec une équipe rouge."""
-        proches = {lieu, *self.voisins(lieu)}
-        vu = self.cyber == "equipe_rouge" or any(e["lieu"] in proches and self.debout(k) for k, e in self.equipes.items())
+        """Personne ne nous ouvre les caméras de la station : on voit où l'on est, ou tout avec une équipe rouge."""
+        vu = self.cyber == "equipe_rouge" or any(e["lieu"] == lieu and self.debout(k) for k, e in self.equipes.items())
         return self.intrus(lieu) if vu else None
+
+    def nom(self, lieu):
+        return super().nom(lieu) if lieu in {*self.explores, self.commandement, self.quartiers} else f"Zone inconnue ({lieu + 1})"
+
+    def refuge(self):
+        return self.entree
 
     # --- Ordres ---------------------------------------------------------------------------
     def ordre_central(self, action, lieu):
@@ -177,10 +196,13 @@ class Assaut(Abordage):
             self._noter(f"{'Piratage' if action == 'pirater' else 'Brouillage'} de {self.nom(lieu)} : " + ("réussi." if reussi else "sans effet."))
             self.central = None
         treve = self.pas <= self.pause
+        self._conduire()
+        self._eclairer()
         for k, e in self.equipes.items():
             e["bouge"] = False
-            if e["but"] is not None and self.debout(k):
+            if self.debout(k) and self._etape(e) is not None:
                 self._progresser(k, e)
+        self._observer()
         if not treve:
             for g in self.groupes:
                 proies = [e["lieu"] for k, e in self.equipes.items() if self.debout(k)]
@@ -188,24 +210,35 @@ class Assaut(Abordage):
                     self._avancer(g, min(proies, key=lambda l: (len(self.chemin(g["lieu"], l) or ()), l)))
             for lieu in sorted({g["lieu"] for g in self.groupes if g["pv"]}):
                 self._combattre(lieu)
+        self._soigner()
+        self._observer()
         self._demander()
         if not self.fin:
             self._juger()
 
-    def _progresser(self, k, e):
+    def _etape(self, e):
+        if e["but"] is None or e["but"] == e["lieu"]:
+            return None
+
         def prix(portes):
             habite = any(self.quartiers in self.portes[p] for p in portes) and self.quartiers not in (e["but"], e["lieu"])
-            return 1 + DECOUPE * all(p in self.verrous for p in portes) + 9 * habite  # on ne passe chez les gens que sur ordre
-        suivant = self.chemin(e["lieu"], e["but"], prix)[0]
+            return 1 + DECOUPE * all(p in self.verrous and self.explores & {*self.portes[p]} for p in portes) + 9 * habite  # on ne passe chez les gens que sur ordre
+        return self.chemin(e["lieu"], e["but"], prix)[0]
+
+    def _progresser(self, k, e):
+        suivant = self._etape(e)
         portes = self.voisins(e["lieu"])[suivant]
         if all(p in self.verrous for p in portes):
             e["coupe"] += 1
-            if e["coupe"] < DECOUPE:
+            if self.materiel["charges"] and e["coupe"] == 1:
+                self.materiel["charges"] -= 1
+                self._noter(f"L'équipe {k} fait sauter la porte vers {self.nom(suivant)}.")
+            elif e["coupe"] < DECOUPE:
                 self._noter(f"L'équipe {k} découpe la porte vers {self.nom(suivant)}.")
                 return
             self.verrous.discard(portes[0])
             self.ouvertes.add(portes[0])
-        e.update(lieu=suivant, bouge=True, coupe=0)
+        e.update(lieu=suivant, bouge=suivant != e["vu"], coupe=0)
         if suivant == e["but"]:
             e["but"] = None
 
@@ -235,6 +268,7 @@ def texte_assaut(a):
     lignes = ["", f"ASSAUT  minute {a.pas} sur {DUREE}   but : {a.nom(a.commandement)}   civils : {a.civils}   {CYBERS[a.cyber]['nom'].lower()} contre leurs machines", "", a.carte()]
     for t in a.tableaux():
         lignes += ["", *tableau(t)]
+    lignes += ["", a.ligne_materiel()]
     if a.question:
         q = QUESTIONS[a.question]
         reste = a.posees[a.question] + q["delai"] - a.pas
@@ -248,7 +282,7 @@ def executer_assaut(a, mots):
     cle, valeur = mots[0], mots[1] if len(mots) > 1 else ""
     debut = len(a.journal)
     if cle in ("fin", "f"):
-        a.jouer()
+        avancer(a, valeur)
     elif cle in ("replier", "rendre"):
         a.replier()
     elif cle == "repondre":
@@ -257,10 +291,37 @@ def executer_assaut(a, mots):
         lieu = a.lieu(valeur)
         a.ordre_central(cle, lieu)
         return f"Votre hacker : {cle} {a.nom(lieu)}, à la prochaine minute."
-    elif cle.upper() in a.equipes:
-        lieu = a.lieu(valeur)
-        a.envoyer(cle.upper(), lieu)
-        return f"Équipe {cle.upper()} vers {a.nom(lieu)}."
     else:
-        raise OrdreInvalide("Commande inconnue. Tapez « aide ».")
+        reponse = executer_ordre(a, mots)
+        if reponse is None:
+            raise OrdreInvalide("Commande inconnue. Tapez « aide ».")
+        return reponse
     return "\n".join(f"{m:>2} min  {texte}" for m, texte in a.journal[debut:])
+
+
+def mener(d, options, force, graine, otages, combattre, lire=input, ecrire=print):
+    """Tout ce qui sépare la vue d'une station de sa prise : parler, passer les drones, passer les batteries, entrer.
+
+    options : celles de sauvegarde.equiper. combattre() livre le combat contre les drones et renvoie (combat, exporter à jour).
+    Renvoie (fin, civils morts, impacts des batteries, assaut ou None)."""
+    p = parlementer(Pourparlers(d, force, graine, otages), lire, ecrire)
+    if p.fin == "rendue":
+        return "rendue", 0, 0, None
+    renfort, missiles = int(p.fin == "rompus" and p.tours > 0), options["missiles"]
+    if force >= DRONES_DES and not otages:
+        ecrire("Des drones de défense se détachent de la station. Il faut les battre à distance avant d'approcher.")
+        combat, d = combattre()
+        if combat.fin in ("perdu", "reddition"):
+            return "repoussee", 0, 0, None
+        missiles = combat.stocks["missiles"]
+        if combat.fin not in ("detruit", "retourne"):
+            renfort += 2
+            ecrire("Les drones qui restent rentrent à la station. Vous les retrouverez à l'intérieur.")
+    a = Approche(d, force, graine, options["cyber"], missiles, options["tourelles"], options["effets"], otages)
+    if a.batteries:
+        approcher(a, lire, ecrire)
+        if a.fin != "amarre":
+            return {"desempare": "repoussee", "renonce": "abandonnee"}[a.fin], a.civils, a.impacts, None
+    x = Assaut(d, force, graine, options["cyber"], otages, renfort + a.alerte, p.fin == "canots")
+    jouer_abordage(x, lire, ecrire, quittable=False, montrer=texte_assaut, executer=executer_assaut, titre="ASSAUT")
+    return x.fin, a.civils + x.morts_civils, a.impacts, x

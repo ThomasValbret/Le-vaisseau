@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from chantier.carriere import Carriere
+from vaisseau import assaut as module
 from vaisseau import campagne
 from vaisseau.assaut import DUREE, QUESTIONS, Assaut, executer_assaut, station, texte_assaut
 from vaisseau.campagne import _promise, tour
@@ -17,9 +18,6 @@ def foncer(a, reponse=2):
         if a.question:
             a.repondre(reponse)
             continue
-        for k, e in a.equipes.items():
-            if a.debout(k) and e["lieu"] != a.commandement:
-                a.envoyer(k, a.commandement)
         a.jouer()
     return a
 
@@ -34,6 +32,7 @@ class Regles(unittest.TestCase):
 
     def test_ne_rien_faire_ne_prend_rien(self):
         a = assaut()
+        a.ordonner("A", "reculer")
         while not a.fin:
             texte_assaut(a)
             a.jouer()
@@ -52,8 +51,7 @@ class Regles(unittest.TestCase):
         morts = 0
         for i in range(12):
             a = assaut(2, str(i))
-            for k in a.equipes:
-                a.envoyer(k, a.quartiers)
+            a.ordonner("A", "tenir", a.quartiers)
             while not a.fin and a.pas < 4:
                 a.jouer()
             morts += a.morts_civils
@@ -116,7 +114,7 @@ class Regles(unittest.TestCase):
 
     def test_commandes(self):
         a = assaut()
-        for mots in (["a"], ["a", "99"], ["repondre", "1"], ["pirater", "1"], ["verrouiller", "1"], ["porter", "a"], ["detruire"]):
+        for mots in (["a"], ["a", "99"], ["repondre", "1"], ["pirater", "1"], ["verrouiller", "1"], ["a", "porter", "1"], ["a", "proteger"], ["detruire"]):
             with self.assertRaises(OrdreInvalide, msg=mots):
                 executer_assaut(a, mots)
         self.assertIn("rappelez", executer_assaut(a, ["replier"]))
@@ -136,10 +134,20 @@ class EnCarriere(unittest.TestCase):
 
         def joue(a, *_, **__):
             self.otages = a.otages
+            self.assertFalse(a.civils)  # les canots sont partis avant
             a.gens[next(iter(a.gens))]["sante"] = 0
             a.morts_civils = civils
             a._finir(fin, "")
-        with patch.object(campagne, "jouer_abordage", joue):
+        def parle(p, *_):
+            p.fin = "canots"
+            return p
+
+        def approche(a, *_):
+            a.fin = "amarre"
+
+        def drones(combat, *_, **__):
+            combat._finir("detruit", "")
+        with patch.object(module, "jouer_abordage", joue), patch.object(module, "parlementer", parle), patch.object(module, "approcher", approche), patch.object(campagne, "jouer_combat", drones):
             tour(c, "1", None, ecrans.append)
         self.assertIsNone(c.mission)
         return c, fiche, "\n".join(ecrans)

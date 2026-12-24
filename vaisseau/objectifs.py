@@ -110,16 +110,16 @@ SUITES_ASSAUT = {
 }
 
 
-def conclure_assaut(choix, a):
+def conclure_assaut(choix, fin, civils):
     """La paie est l'affaire de la mission : ici, la réputation et ce que l'équipage a vu."""
     effets = {k: v for k, v in choix["effets"].items() if k not in ("choc", "eclat", "manque", "contact", "confiance_tous")}
-    pris = a.fin in ("prise", "rendue")
+    pris = fin in ("prise", "rendue")
     effets["contact"] = 5 if pris else -4
-    if pris and not a.morts_civils:
+    if pris and not civils:
         effets.update(eclat=True, service=max(5, effets.get("service", 0)))
-    elif a.morts_civils:
-        effets["confiance_tous"] = -min(80, 10 + 5 * a.morts_civils)
-    choix.update(effets=effets, suite=SUITES_ASSAUT[a.fin])
+    elif civils:
+        effets["confiance_tous"] = -min(80, 10 + 5 * civils)
+    choix.update(effets=effets, suite=SUITES_ASSAUT[fin])
     for cle in ("exige", "poste", "combat"):
         choix.pop(cle, None)
 

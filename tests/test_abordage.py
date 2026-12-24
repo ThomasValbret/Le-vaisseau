@@ -19,9 +19,6 @@ def abordage(but="voler", force=0, graine="t", cyber="aucun", **etat):
 def tenir(a):
     """Tout le monde auprès du but, porte verrouillée."""
     while not a.fin:
-        for k in a.equipes:
-            if a.debout(k):
-                a.envoyer(k, a.cible())
         a.ordre_central("verrouiller", a.cible())
         a.jouer()
     return a
@@ -69,12 +66,14 @@ class Regles(unittest.TestCase):
 
     def test_ils_suivent_la_depeche_que_l_on_deplace(self):
         a = abordage()
-        a.porter("A")
+        a.groupes = []
         loin = next(k for k in a.noms if len(a.chemin(a.cible(), k) or ()) >= 2)
-        a.envoyer("A", loin)
-        a.jouer()
-        self.assertEqual(a.cible(), a.equipes["A"]["lieu"])
-        self.assertNotEqual(a.cible(), a.depeche)
+        a.ordonner("A", "porter", loin)
+        a._juger = lambda: None
+        for _ in range(10):
+            a.jouer()
+        self.assertEqual(a.cible(), loin)
+        self.assertEqual(a.equipes[a.porteur]["lieu"], loin)
 
     def test_brouiller_demande_un_hacker_et_fige(self):
         with self.assertRaises(OrdreInvalide):
@@ -123,10 +122,12 @@ class Regles(unittest.TestCase):
 
     def test_commandes_fausses(self):
         a = abordage()
-        for mots in (["a"], ["a", "99"], ["z", "1"], ["porter", "z"], ["brouiller", "1"], ["verrouiller", "lune"], ["a", "²"]):
+        for mots in (["a"], ["a", "99"], ["z", "1"], ["a", "tenir"], ["a", "danser"], ["a", "porter"], ["confier", "a", "personne"], ["reunir", "a"], ["brouiller", "1"], ["verrouiller", "lune"], ["a", "²"]):
             with self.assertRaises(OrdreInvalide, msg=mots):
                 executer_abordage(a, mots)
-        self.assertIn("vers", executer_abordage(a, ["a", "infirmerie"]))
+        self.assertIn("a compris", executer_abordage(a, ["a", "tenir", "infirmerie"]))
+        self.assertIn("a compris", executer_abordage(a, ["a", "3"]))
+        self.assertEqual(a.sections["A"]["lieu"], 2)
 
     def test_les_blesses_au_repos_ne_se_battent_pas(self):
         d = Carriere("t").exporter()
@@ -146,6 +147,7 @@ class Regles(unittest.TestCase):
         for i in range(30):
             tenus += tenir(Abordage(d, "voler", 1, str(i))).fin != "pris"
             a = Abordage(d, "voler", 1, str(i))
+            a.ordonner("A", "reculer")
             while not a.fin:
                 a.jouer()
             subis += a.fin != "pris"
@@ -217,11 +219,11 @@ class EnCarriere(unittest.TestCase):
 
     def test_un_abordage_entier_au_clavier(self):
         c, ecrans = self.etape("abordage"), []
-        saisies = iter(["quitter", "danser", "porter a", "verrouiller 1"] + ["fin"] * DUREE)
+        saisies = iter(["quitter", "danser", "a proteger", "verrouiller 1"] + ["fin"] * DUREE)
         fiche = c.mission
         tour(c, "1", lambda _: next(saisies), ecrans.append)
         texte = "\n".join(ecrans)
-        for attendu in ("On ne quitte pas un combat", "Commande inconnue", "prend la dépêche", "CE QUI RESTE"):
+        for attendu in ("On ne quitte pas un combat", "Commande inconnue", "protéger la dépêche", "CE QUI RESTE"):
             self.assertIn(attendu, texte)
         self.assertIn(fiche["depeche"], ("intacte", "lue", "volee"))
 

@@ -690,9 +690,12 @@ class Carriere:
             raise Interdit(f"{regle['nom']} : poste ouvert à partir de {regle['effectif']} personnes à bord.")
         if regle["specialite"] and p["specialite"] != regle["specialite"]:
             raise Interdit(f"{regle['nom']} : il faut la spécialité {regle['specialite']}, {nom} a {p['specialite']}.")
+        if regle.get("libre"):  # une charge, pas un grade
+            self.postes[poste] = nom
+            return nom
         if p["competence"] < C.COMPETENCE_OFFICIER:
             raise Interdit(f"{nom} manque d'expérience : {p['competence'] // 10} %, il faut {C.COMPETENCE_OFFICIER // 10} %.")
-        if nom in self.postes.values():
+        if nom in (n for k, n in self.postes.items() if not C.POSTES[k].get("libre")):
             raise Interdit(f"{nom} tient déjà un poste.")
         ancien = self.postes.get(poste)
         if ancien:
