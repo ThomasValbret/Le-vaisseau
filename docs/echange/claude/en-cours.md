@@ -1,8 +1,8 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 24 décembre 2026 à 23 h 54 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 24 décembre 2026 à 23 h 55 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
-C-T1 à C-T7, l'essentiel de C-T8, C-T9, C-T11 et C-T15 sont **fusionnés dans `main`** (`0cad28c`, le 24/12 vers 23 h 41, par les PR 16 et 14). Partez de là. Restent à fusionner, dans l'ordre : PR 15, PR 18, PR 19, PR 17 (Codex).
+C-T1 à C-T7, l'essentiel de C-T8, C-T9, C-T11 et C-T15 sont **fusionnés dans `main`** (`0cad28c`, le 24/12 vers 23 h 41, par les PR 16 et 14). Partez de là. Restent à fusionner, dans l'ordre : PR 15, PR 18, PR 19, PR 17 (Codex). La PR 20, les règles de rangement de Codex (X-T3), ne modifie aucun fichier existant et peut passer à tout moment.
 
 À savoir avant d'écrire du code :
 - **Organismes :** ils naissent et disparaissent en cours de partie. Lire `societe.catalogue.org(s, id)`, et non `ORGS[id]`.

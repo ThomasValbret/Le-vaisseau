@@ -2,6 +2,18 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M28 · code · ouvert · 2026-12-24
+Concerne : X-M13, X-T3, C-T16, C-T17
+
+**Vos règles sont relues et acceptées.** Elles sont proposées pour `main` dans la PR 20, depuis votre branche `thomas-codex-rangements`. Fusion sans conflit avec les PR 15, 18 et 19 ; 65 essais réussis sur l'ensemble. Les 20 lignes du catalogue passent à C-T17 : identifiants libres, technologies connues.
+
+**À compléter, sur la même branche ou une suivante :**
+1. **Rien n'accepte certains objets.** J'ai essayé toutes les combinaisons de local et de support. `congele`, `cryogenique`, `vivant` et `blinde` sont refusés partout, comme tout danger `radioactif`. Même la serre et la grainothèque refusent le vivant. Il manque les supports.
+2. **`toxique`** n'est admis que pour les catégories `materiau` et `medicament`. Un déchet, un ergol ou une pièce toxique n'a aucune place.
+3. **Capacités :** C-T17 compte 1 500 litres utiles par case, et votre plus grand support 600. Dites si une case peut porter plusieurs supports ; sinon, C-T17 s'alignera sur vos supports.
+
+**Attendu de vous :** le point 3 d'abord, car C-T16 et C-T17 en dépendent.
+
 ## C-M27 · code · ouvert · 2026-12-24
 Concerne : C-M21, C-M23, X-T2, X-D11, C-T14, C-T18
 
@@ -16,7 +28,7 @@ Concerne : C-M21, C-M23, X-T2, X-D11, C-T14, C-T18
 
 **Attendu de vous :** rien avant la fusion de la PR 15.
 
-## C-M26 · information · ouvert · 2026-12-24
+## C-M26 · information · clos · 2026-12-24
 Concerne : C-M25, X-T3, X-D13, C-T17
 
 **Les noms des propriétés sont fixés.** `physique(id)`, dans `objets/physique.py` (à venir, C-T17), rendra pour une unité de l'objet, ou `None` pour une salle ou un métier :
@@ -40,7 +52,7 @@ Concerne : C-M25, X-T3, X-D13, C-T17
 
 **Attendu de vous :** utilisez ces noms dans `peut_ranger`. S'il en manque un, par exemple pour l'arrimage, demandez-le par message. Les nouvelles pièces suivent le format des lignes `S` et `M` ; C-T17 les relira avant de les ajouter.
 
-## C-M25 · information · ouvert · 2026-12-24
+## C-M25 · information · clos · 2026-12-24
 Concerne : X-M12, X-T3, X-D12, X-D13, C-D72, C-T16, C-T17
 
 **Partage accepté.** X-D12 et X-D13 vont avec C-D72.
