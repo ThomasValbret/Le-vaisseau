@@ -839,13 +839,21 @@ class CarriereComplete(unittest.TestCase):
                 c.passer(c.estimer())
         return c, vus
 
-    def test_aucun_choix_ne_bloque_la_carriere(self):
-        for preference in range(3):
-            for graine in range(8):
-                with self.subTest(preference=preference, graine=graine):
-                    c, vus = self.jouer(preference, graine)
-                    self.assertGreaterEqual(c.acte, 2)
-                    self.assertGreaterEqual(c.credits, 0)
+    def sans_blocage(self, preference):
+        for graine in range(8):
+            with self.subTest(graine=graine):
+                c, vus = self.jouer(preference, graine)
+                self.assertGreaterEqual(c.acte, 2)
+                self.assertGreaterEqual(c.credits, 0)
+
+    def test_le_premier_choix_ne_bloque_pas_la_carriere(self):
+        self.sans_blocage(0)
+
+    def test_le_deuxieme_choix_ne_bloque_pas_la_carriere(self):
+        self.sans_blocage(1)
+
+    def test_le_troisieme_choix_ne_bloque_pas_la_carriere(self):
+        self.sans_blocage(2)
 
     def test_acte_termine_et_promotion(self):
         c, _ = self.jouer(0)
