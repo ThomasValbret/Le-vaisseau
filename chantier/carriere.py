@@ -11,6 +11,7 @@ from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS
 from technologies.partie import REVELATIONS
 
 from . import allegeance as A
+from . import besoins as B
 from . import contenu as C
 from . import dossiers as D
 from . import evenements as EV
@@ -535,6 +536,7 @@ class Carriere:
             self._un_jour()
             self.quai += 1
             V.a_quai(self)
+            B.a_quai(self)
             P.journee(self)
             self._travailler(HEURES_QUAI, False)
             self._rechercher(HEURES_QUAI / 2)
@@ -1093,6 +1095,7 @@ class Carriere:
             self._travailler(HEURES_ROUTE, True)
             self._rechercher(HEURES_ROUTE)
             V.journee(self)
+            B.journee(self)
             P.journee(self)
 
     def _avancer(self):

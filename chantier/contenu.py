@@ -40,6 +40,9 @@ TUILES = {
     "dortoir": {"symbole": "D", "nom": "Dortoir (6)", "volume": 0.2, "heures": 10, "niveau": 1, "couchages": 6, "energie": -1, "chaleur": 1, "materiaux": PAROIS},
     "cabine": {"symbole": "X", "nom": "Cabine de passager", "volume": 0.2, "composants": 1, "heures": 12, "niveau": 1, "passagers": 1, "energie": -2, "chaleur": 1, "materiaux": PAROIS},
     "cuisine": {"symbole": "Z", "nom": "Cuisine", "volume": 0.2, "composants": 1, "heures": 10, "niveau": 1, "energie": -5, "chaleur": 3, "materiaux": METAUX},
+    "sanitaires": {"symbole": "w", "nom": "Toilettes et douches", "volume": 0.2, "composants": 2, "heures": 12, "niveau": 1, "energie": -2, "chaleur": 1, "hygiene": 12, "materiaux": METAUX},
+    "carre": {"symbole": "c", "nom": "Carré commun", "volume": 0.1, "heures": 8, "niveau": 1, "energie": -1, "chaleur": 1, "reunit": 20, "materiaux": PAROIS},
+    "alcove": {"symbole": "i", "nom": "Alcôve fermée", "volume": 0.2, "heures": 8, "niveau": 1, "energie": -1, "chaleur": 0, "intimite": 8, "materiaux": PAROIS},
     "medical": {"symbole": "L", "nom": "Lit médical", "volume": 0.1, "composants": 3, "heures": 12, "niveau": 2, "energie": -3, "chaleur": 1, "materiaux": METAUX},
     "cuve_g": {"symbole": "U", "nom": "Cuves d'immersion (4)", "volume": 0.3, "composants": 6, "heures": 24, "niveau": 2, "energie": -3, "chaleur": 1, "immersion": 4, "techno": "endurance_g", "materiaux": METAUX},
     "recycleur": {"symbole": "V", "nom": "Recycleur d'air", "volume": 0.4, "composants": 4, "heures": 24, "niveau": 2, "energie": -10, "chaleur": 5, "air": 12, "materiaux": METAUX},
@@ -227,7 +230,7 @@ PLAN_DEPART = """\
 ...#P..+C....%..K.%R.E#M..
 ...#...%+%%%+%....+...#...
 ...#G..%.....+..K.%.A.#M..
-...#...%L.X.Z%..K.%...#M..
+...#...%LwX.Z%..K.%...#M..
 ...############S#######...
 ..........................
 """.splitlines()

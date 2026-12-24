@@ -182,6 +182,25 @@ def phase(plan, f):
     return "freinage", plan["acceleration"]
 
 
+# Vitesse à gagner pour quitter l'orbite du port, et à perdre pour s'y poser, en km/s. Une faible poussée met des jours à en sortir en spirale.
+ORBITES = {"Terre": 3.1, "Lune": 1.0, "Vénus": 4.0, "Mars": 1.5, "Ceinture": 0.1}
+ACCOSTAGE = 4      # heures de manœuvres, à chaque bout
+
+
+def manoeuvre(lieu, a):
+    """Jours pour quitter ce port ou s'y amarrer, avec cette accélération (m/s2)."""
+    return (ORBITES.get(lieu, 0.1) * 1000 / max(a, 1e-6) / 3600 + ACCOSTAGE) / 24
+
+
+def phases(plan):
+    """Le voyage en morceaux : [{"nom", "jours", "acceleration"}]. Leur somme fait la durée du plan."""
+    a, (sortie, entree) = plan["acceleration"], plan["orbites"]
+    vol = max(0.0, plan["jours"] - sortie - entree)
+    demi = vol * (1 - plan["derive"]) / 2
+    r = [("départ d'orbite", sortie, a), ("accélération", demi, a), ("dérive", vol * plan["derive"], 0.0), ("freinage", demi, a), ("mise en orbite", entree, a)]
+    return [{"nom": n, "jours": round(j, 3), "acceleration": x} for n, j, x in r if j > 0]
+
+
 # --- Un voyage ---------------------------------------------------------------------------
 def _tuiles(vaisseau, moteur):
     return [t["type"] for _, t in vaisseau.tuiles() if t["type"] in PROPULSIONS[moteur]["tuiles"] and t["etat"] >= SEUIL_MARCHE]
@@ -285,7 +304,9 @@ def plans(c, mission):
             if not all(vols) or allure == "reserves" and not any(z["derive"] for z in vols):
                 continue  # rien à brûler, ou assez pour pousser tout le long : c'est la poussée continue
             manque = [_refus(c, mission, x, allure)]
-            jours, bord = (max(1, round(sum(z[q] for z in vols) * pilote)) * fois for q in ("jours", "jours_bord"))
+            pousse = max(vols[0]["acceleration"], fusion["poussee"] / m)  # on quitte le port avec le plus fort des deux
+            sortie, entree = manoeuvre(mission.get("de", c.lieu), pousse), manoeuvre(mission.get("vers", c.lieu), pousse)
+            jours, bord = (max(1, round(sum(z[q] for z in vols) * pilote + sortie + entree)) * fois for q in ("jours", "jours_bord"))
             brule = sum(z["carburant"] for z in vols) * fois / fourni
             sorte = "fusion" if allure == "relais" else y["carburant"]
             if brule > pleins.get(sorte, 0):
@@ -296,7 +317,7 @@ def plans(c, mission):
             if bord // fourni > vivres:
                 manque.append(f"vivres pour {vivres} jours, il en faut {bord // fourni}")
             r.append({"moteur": k, "allure": allure, "jours": jours, "jours_bord": bord, "tonnes": {sorte: round(brule, 1)} if brule else {}, "derive": round(long["derive"], 3), "acceleration": forte["acceleration"],
-                      "vitesse": long["vitesse"], "allumage": y["allumage"], "premier": vols[0]["jours"] / sum(z["jours"] for z in vols) / fois, "bridee": forte["acceleration"] < 0.98 * a,
+                      "vitesse": long["vitesse"], "allumage": y["allumage"], "orbites": (round(sortie, 2), round(entree, 2)), "premier": vols[0]["jours"] / sum(z["jours"] for z in vols) / fois, "bridee": forte["acceleration"] < 0.98 * a,
                       "refus": " ; ".join(x for x in manque if x) or None})
     return sorted(r, key=lambda p: (p["jours"], sum(p["tonnes"].values())))
 
