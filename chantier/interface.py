@@ -5,8 +5,7 @@ from pathlib import Path
 
 from societe import ecrans as E
 from societe import reseau as SO
-from societe.catalogue import FACTION, LIEUX, OU
-from societe.catalogue import ORGS as LES_ORGS
+from societe.catalogue import FACTION, OU, org
 from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS, libelle_effet, MONDE
 
 from . import allegeance as A
@@ -39,6 +38,9 @@ FLOTTE    vaisseaux | vaisseau MODÈLE         ce que l'on peut obtenir, et à q
 MONDE     monde | pourquoi N                  les faits récents, et la chaîne de leurs causes
           nouvelles | flux                    ce que l'on entend ici, et ce qui circule
           organisations [LIEU] | organisation NOM
+          personnalites [LIEU] | personnalite NOM   qui compte, et ce qui les pousse
+          astres [LIEU] | astre NOM           le système solaire, ses gisements, ses propriétaires
+          habitats [LIEU] | habitat NOM       où l'on vit, sous quelles règles, dans quelles pièces
 ÉVOLUER   dotation N                          N crédits relationnels ONU contre de l'acier
           port                                ce que l'on peut acquérir ici, aujourd'hui
           technos | technos CHAMP | techno NOM
@@ -305,7 +307,7 @@ def ecran_contrats(c):
 def ecran_mission(c):
     m = c.mission["contenu"] if c.mission else c.mission_suivante()
     duree = c.trajet(m)
-    lignes = [f"{'ORDRE' if c.onu else 'TRAVAIL'} : {m['titre']} ({m['de']} -> {m.get('limite', m['vers'])}{', aller et retour' if m.get('ua') else ''}, {duree or '?'} jours)", m["ordre"], f"Indemnité : {m['indemnite']} crédits." + (f" Influence : {m['influence']}." if m.get("influence") else "") + ("" if c.statut()["ravitaille"] or c.mission else f" Vivres, ergols et quais : {c.frais(m)} crédits.")]
+    lignes = [f"{'ORDRE' if c.onu else 'TRAVAIL'} : {m['titre']} ({m['de']} -> {m['etape']['nom'] + ' -> ' if 'etape' in m else ''}{m.get('limite', m['vers'])}{', aller et retour' if m.get('ua') else ''}, {duree or '?'} jours)", m["ordre"], f"Indemnité : {m['indemnite']} crédits." + (f" Influence : {m['influence']}." if m.get("influence") else "") + ("" if c.statut()["ravitaille"] or c.mission else f" Vivres, ergols et quais : {c.frais(m)} crédits.")]
     if not c.mission:
         obstacles = c.empechements()
         lignes += ["Départ impossible :", *("  - " + o for o in obstacles)] + (["Pour un courrier en attendant : reporter"] if m.get("reportable") else []) if obstacles else ["Le vaisseau est prêt : partir"]
@@ -321,8 +323,8 @@ def ecran_missions(c):
         return "Vous êtes déjà en mission."
     lignes = [f"{c.lieu} propose :"]
     for i, m in enumerate(T.offres(c), 1):
-        o = LES_ORGS[m["client"]]
-        lignes.append(f"  {i}. {m['titre']:22} {m['vers']:9} {c.trajet(m) or '?':>3} j  {_gain(m)}  niveau {m['niveau'] + 1}  {o.nom} ({T.contact(c, m['client']):+})" + ("  [quête]" if "quete" in T.TYPES[m["type"]] else "")
+        o = org(c.societe, m["client"])
+        lignes.append(f"  {i}. {m['titre']:22} {m['vers']:9} {m['etape']['nom'] if 'etape' in m else '':20} {c.trajet(m) or '?':>3} j  {_gain(m)}  niveau {m['niveau'] + 1}  {o.nom} ({T.contact(c, m['client']):+})" + ("  [quête]" if "quete" in T.TYPES[m["type"]] else "")
                       + (f"  [il manque {manque} cabine(s)]" if (manque := m.get("passagers", 0) - c.vaisseau.somme("passagers")) > 0 else ""))
     if len(lignes) == 1:
         lignes = ["Personne ne propose rien ici."]
@@ -353,7 +355,7 @@ def ecran_vaisseau(c, k):
         raise Interdit("Modèles connus : " + ", ".join(F.connus(c)) + ".")
     m, v = F.MODELES[k], F.composer(k)
     b, (n, monnaie), manque = v.bilan(personnes=m["equipage"]), F.prix(c, k), F.obstacles(c, k)
-    o = LES_ORGS[m["origine"]]
+    o = org(c.societe, m["origine"])
     lignes = [f"{m['nom']}. {m['texte']}", f"Origine : {o.nom}, {OU[o.lieu]}.", "", plan(v), "",
               f"Équipage {m['equipage']}, au moins {ceil(m['equipage'] * F.EQUIPAGE_MINIMAL)}. Masse {b['masse']:.0f} t. Vivres {b['autonomie']} jours, ergols {b['ergols']} jours. Terre-Mars en {v.duree_trajet('Terre', 'Mars')} jours.",
               f"Prix : {n} " + (f"crédits relationnels ({FACTION[o.lieu]}). Il vous est attribué : on le rend quand on en change." if monnaie == "influence" else "crédits. Il est à vous.")]
@@ -491,14 +493,13 @@ def executer(c, ligne):
             return c, E.nouvelles(c.societe, c.monde), True
         if cmd == "flux":
             return c, E.flux(c.societe, c.monde, c.lieu), True
-        if cmd == "organisations":
-            lieu = next((l for l in LIEUX if args and l.lower() == args[0].lower()), None)
-            if args and not lieu:
-                raise Interdit("Lieux : " + ", ".join(LIEUX) + ".")
-            return c, E.organisations(c.societe, lieu), True
-        if cmd == "organisation":
-            argument()
-            return c, E.organisation(c.societe, c.monde, " ".join(args)), True
+        if cmd in E.LISTES or cmd in E.FICHES:
+            if cmd in E.FICHES:
+                argument()
+            try:
+                return c, E.ecran(c.societe, c.monde, cmd, " ".join(args)), True
+            except ValueError as e:
+                raise Interdit(str(e))
         if cmd == "rythme":
             c.regler_rythme(argument())
             return c, ecran_vie(c), True

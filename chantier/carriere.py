@@ -175,7 +175,11 @@ class Carriere:
 
     def trajet(self, mission):
         """Jours de mission ; une escorte (« ua ») compte l'aller et le retour."""
-        jours = self.vaisseau.duree_trajet(mission["de"], mission["vers"], self.charge(), mission.get("ua"))
+        if "troncons" in mission:  # on s'arrête en chemin : accélérer et freiner à chaque fois
+            jours = [self.vaisseau.duree_trajet(None, None, self.charge(), ua) for ua in mission["troncons"]]
+            jours = sum(jours) if all(jours) else None
+        else:
+            jours = self.vaisseau.duree_trajet(mission["de"], mission["vers"], self.charge(), mission.get("ua"))
         jours = jours and max(1, round(jours * (1 - 0.1 * self.talent("navigation"))))
         return jours and jours * (2 if mission.get("ua") else 1)
 

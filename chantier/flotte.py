@@ -194,7 +194,7 @@ def obstacles(c, modele):
         p.append(f"grade : {C.GRADES[m['grade']]['nom'].lower()}")
     if c.allegeance["statut"] not in m.get("pavillon", C.STATUTS):
         p.append("réservé aux " + ("vaisseaux de l'ONU" if m["pavillon"] == ("onu",) else "corsaires et aux pirates"))
-    if T.contact(c, m["origine"]) < m.get("contact", 0):
+    if "contact" in m and T.contact(c, m["origine"]) < m["contact"]:
         p.append(f"confiance {O.de(m['origine'])} : {T.contact(c, m['origine'])} sur {m['contact']}")
     if "quete" in m and not quete_faite(c, m["quete"]):
         p.append(f"quête : {QUETES[m['quete']]}")

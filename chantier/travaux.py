@@ -6,6 +6,7 @@ grade : plus haut, elle paie mieux et fait plus mal. L'influence est le crédit 
 """
 
 from societe import catalogue as O
+from societe import habitats as B
 from societe import reseau as SO
 
 from . import allegeance as A
@@ -160,7 +161,8 @@ def lier(c, o, points):
     """Un client satisfait devient un contact. Ses pires ennemis le remarquent."""
     c.contacts[o] = max(-100, min(100, contact(c, o) + points))
     if points > 0:
-        for x in list(c.contacts):
+        vivants = c.societe["orgs"]  # une organisation peut disparaître pendant la mission
+        for x in [x for x in c.contacts if x in vivants and o in vivants]:
             if x != o and SO.entente(c.societe, o, x) <= -50:
                 c.contacts[x] = max(-100, c.contacts[x] - 2)
 
@@ -169,17 +171,32 @@ def _tirage(c, *cles):
     return H.tirage(c.graine, "offre", c.lieu, c.jour - c.quai, *cles)
 
 
+def _genre(c, o):
+    g = O.org(c.societe, o).genre
+    return "etat" if g == "cite" else g  # une cité devenue indépendante commande comme un État
+
+
+def _habitat(c, type_, client, vers):
+    """Une mission sur deux passe par un habitat de la région du port d'arrivée, celui du client s'il en a un. Les Confins sont loin : on en revient par la Ceinture."""
+    if _tirage(c, type_, "habitat") % 2:
+        return None
+    regions = (vers, "Confins") if vers == "Ceinture" and c.rang else (vers,)
+    lieux = [h for h in B.escales(c.societe) if h["region"] in regions]
+    lieux = [h for h in lieux if h["proprio"] == client] or lieux
+    return lieux[_tirage(c, type_, "lequel") % len(lieux)] if lieux else None
+
+
 def _clients(c, t):
-    ici = [o for o in O.AU[c.lieu] if contact(c, o) > -15]
+    ici = [o for o in O.au(c.societe, c.lieu) if contact(c, o) > -15]
     if "client" in t:
         return [t["client"]] if t["client"] in ici and contact(c, t["client"]) >= t["contact"] and t["quete"] not in c.quetes else []
-    return [o for o in ici if O.ORGS[o].genre in t["clients"]]
+    return [o for o in ici if _genre(c, o) in t["clients"]]
 
 
-def gains(type_, niveau, vers, de):
+def gains(type_, niveau, vers, de, ua=None):
     """(crédits, influence) d'une offre. Un long trajet paie plus ; la Lune, à côté, paie moins."""
-    t, ua = TYPES[type_], C.DISTANCES.get((de, vers)) or C.DISTANCES[vers, de]
-    distance = 0.35 + 0.4 * min(2.8, ua)
+    t, ua = TYPES[type_], ua or C.DISTANCES.get((de, vers)) or C.DISTANCES[vers, de]
+    distance = 0.35 + 0.4 * min(2.8, ua) + 0.1 * max(0, ua - 2.8)
     proche = 0.5 if ua < 0.1 else 1  # d'un quai à l'autre, personne ne s'en souvient longtemps
     return round(t["credits"] * (1 + PAR_NIVEAU * niveau) * distance / 10) * 10, round(t["influence"] * (1 + PAR_NIVEAU * niveau / 2) * proche)
 
@@ -189,7 +206,12 @@ def _offre(c, type_, client):
     ports = [l for l in A.ouverts(c) if l != c.lieu]
     vers = ports[_tirage(c, type_, "vers") % len(ports)]
     niveau = max(t["grade"], c.rang - _tirage(c, type_, "niveau") % 2)
-    credits_, influence = gains(type_, niveau, vers, c.lieu)
+    h = _habitat(c, type_, client, vers)
+    troncons = [max(0.003, B.trajet(c.societe, a, b, c.monde["mois"])) for a, b in ((c.lieu, h["id"]), (h["id"], vers))] if h else None
+    portee = min(c.autonomie(), c.vaisseau.bilan()["ergols"])
+    if h and (c.trajet({"troncons": troncons}) or 999) > portee:
+        h = None  # trop loin pour ce vaisseau : on ne lui propose pas ce détour
+    credits_, influence = gains(type_, niveau, vers, c.lieu, sum(troncons) if h else None)
     choix = []
     for x in t["choix"]:
         e = dict(x["effets"])
@@ -199,10 +221,18 @@ def _offre(c, type_, client):
             e["butin"] = round(e["butin"] * (1 + PAR_NIVEAU * niveau))
         e["service"] = 5 + 2 * niveau if e.get("eclat") else 2
         choix.append({**x, "effets": e})
-    nom = O.ORGS[client].nom
-    return {"id": "contrat", "type": type_, "client": client, "niveau": niveau, "titre": t["nom"], "de": c.lieu, "vers": vers, "delai": 60,
+    nom = O.org(c.societe, client).nom
+    detour, ou = {}, ""
+    chef = c.societe["ames"].get(c.societe["orgs"][client]["dirigeant"])
+    if chef:
+        nom += f", par la voix de {chef['nom']}"
+    if h:
+        astre = B.lieu(B.generer(c.societe["graine"])[h["corps"]], h["nature"])
+        detour = {"etape": {"id": h["id"], "nom": h["nom"]}, "troncons": troncons}
+        ou = f" Arrêt prévu {O.a_ville(h['nom'])}, {B.NATURES[h['nature']].nom} {astre}."
+    return {"id": "contrat", **detour, "type": type_, "client": client, "niveau": niveau, "titre": t["nom"], "de": c.lieu, "vers": vers, "delai": 60,
             "indemnite": round(credits_ * c.statut()["indemnite"]), "influence": influence, **({"passagers": t["passagers"]} if "passagers" in t else {}),
-            "ordre": f"Client : {nom}. {t['ordre']}", "etapes": [{"moment": "route", "texte": t["texte"], "choix": choix}]}
+            "ordre": f"Client : {nom}.{ou} {t['ordre']}", "etapes": [{"moment": "route", "texte": t["texte"], "choix": choix}]}
 
 
 def offres(c):
@@ -225,7 +255,7 @@ def offres(c):
 def terminer(c, m):
     """Ce que l'on gagne à l'arrivée, en plus de l'indemnité. Renvoie l'influence obtenue par faction."""
     part = max(0, 1 - c.mission.get("manque", 0))
-    f, servi = O.FACTION[O.ORGS[m["client"]].lieu], A.servi(c)
+    f, servi = O.FACTION[O.org(c.societe, m["client"]).lieu], A.servi(c)
     n = round(m["influence"] * min(1, part))
     recu = {f: n}
     if servi != f:
