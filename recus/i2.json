@@ -1,0 +1,77 @@
+{
+  "increment": 2,
+  "date": "2026-12-24T18:45:51.071Z",
+  "commit": "2b8636af025fd5baea702d083429255ecb01eff3",
+  "sourcesModifieesDepuisCeCommit": false,
+  "node": "v22.24.0",
+  "demo": {
+    "fichier": "demo/le-vaisseau-i2.html",
+    "octets": 302565,
+    "sha256": "39b2ba8cefdd3a2ac78a4544eeea944f94357e0cd96bc67727361e57b07c60c8"
+  },
+  "construction": {
+    "reussie": true
+  },
+  "tests": {
+    "reussis": 31,
+    "echoues": 0,
+    "total": 31,
+    "secondes": 8.061
+  },
+  "robots": {
+    "reussi": true,
+    "partiesParRobot": 40,
+    "resultats": {
+      "prudent": {
+        "parties": 40,
+        "bloquees": 0,
+        "fins": {
+          "Le capitaine est mort": 3,
+          "Affaire classée": 34,
+          "Le doute reste": 3
+        },
+        "heuresMoyennes": 3.6,
+        "mortsMoyens": 0.08
+      },
+      "négligent": {
+        "parties": 40,
+        "bloquees": 0,
+        "fins": {
+          "Le doute reste": 26,
+          "Affaire classée": 13,
+          "Le vaisseau est perdu": 1
+        },
+        "heuresMoyennes": 11.4,
+        "mortsMoyens": 0.83
+      },
+      "hasardeux": {
+        "parties": 40,
+        "bloquees": 0,
+        "fins": {
+          "Le doute reste": 22,
+          "Affaire classée": 7,
+          "Le capitaine est mort": 1,
+          "Le vaisseau est perdu": 10
+        },
+        "heuresMoyennes": 12.8,
+        "mortsMoyens": 5.55
+      }
+    },
+    "secondes": 16.713
+  },
+  "boutEnBout": {
+    "reussi": true,
+    "etapes": [
+      "l'ouverture montre deux versions contraires",
+      "l'eau est affichée comme contredite",
+      "parler à un officier",
+      "marcher jusqu'au réservoir et sonder",
+      "afficher le réseau électrique et sceller un lieu",
+      "commander des pièces à l'atelier",
+      "signer une conclusion juste et fixer un sort",
+      "atteindre le bilan"
+    ],
+    "erreurs": [],
+    "secondes": 11.961
+  }
+}
