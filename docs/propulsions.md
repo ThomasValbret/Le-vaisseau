@@ -37,7 +37,7 @@ Sans choix de votre part, La Parole essaie la longue dérive, puis la demi-déri
 | Nucléaire thermique | 800 kN | 8,8 km/s | 3 h | 20 min | hydrogène |
 | Effet Hall | 3 kN | 60 km/s | sans limite | 2 min | gaz rares |
 | Ionique | 1 kN | 200 km/s | sans limite | 5 min | gaz rares |
-| Magnétoplasma | 8 kN | 300 km/s | sans limite | 5 min | gaz rares |
+| Magnétoplasma | 3 kN | 300 km/s | sans limite | 5 min | gaz rares |
 | Fragments de fission | 6 kN | 15 000 km/s | sans limite | 1 h | 2 t, dans la tuile |
 | Voile solaire | 1 kN près de la Terre | | sans limite | 10 h | aucun ; faiblit loin du Soleil |
 | Voile laser | 25 kN | | sans limite | 2 h | aucun ; un laser à Terre, Lune, Vénus ou Mars |
@@ -81,7 +81,49 @@ Trois autres ne se montent pas sur votre vaisseau : la **voile à micro-ondes**,
 
 **Aux deux bouts**, il faut quitter l'orbite du port, puis se mettre en orbite à l'arrivée. Avec la fusion, cela prend une dizaine d'heures. Un moteur très faible sort en spirale pendant des semaines : l'ionique seul demande plus d'un mois pour quitter la Terre.
 
-## 5. Ce que les corps supportent
+**La date du départ compte.** Les astres tournent vraiment. La Terre et Mars sont à 0,5 ua au plus près, à 2,5 ua au plus loin. `vol` donne la distance du jour et le prochain bon moment, quand attendre raccourcit nettement la route.
+
+## 5. Changer en route
+
+Pendant le voyage, `vol` montre où l'on en est : phase, vitesse, carburant restant, et toutes les façons de finir. `vol MOTEUR ALLURE` en change.
+
+- **La vitesse acquise reste.** Accélérer de nouveau part de là. Couper les moteurs laisse filer.
+- **Il faut pouvoir s'arrêter.** Si la distance qui reste est trop courte pour freiner, le choix est refusé, et l'écran donne les deux distances.
+- **Allumer prend du temps.** Le vaisseau file pendant qu'un autre moteur chauffe.
+- **Le carburant brûlé ne revient pas**, et un laser ne porte plus au-delà d'une unité astronomique.
+
+**Quand un moteur faiblit**, l'équipage recalcule tout seul la meilleure façon de finir et vous prévient. S'il est trop tard pour freiner, on dépasse la destination et l'on revient. Sans aucun moteur, on attend un remorqueur.
+
+## 6. Ce qu'il faut autour d'un moteur
+
+`moteurs` donne la fiche de chacun, et une ligne « À revoir » pour chaque défaut.
+
+**L'énergie.** La puissance d'un jet vaut la poussée multipliée par la vitesse d'éjection, divisée par deux.
+
+| Source | Moteurs | Ce que cela change |
+|---|---|---|
+| Son propre réacteur, ou son carburant | fusion, chimiques, poudre, nucléaires | le réacteur du bord n'alimente que les aimants |
+| Le réacteur du bord | Hall, ionique, magnétoplasma | ils prennent ce que le reste ne consomme pas ; en combat, les armes passent avant |
+| Une chambre dédiée | fusion pulsée (banc de condensateurs), antimatière et fusée photonique (cœur à antimatière) | sans elle, ils ne poussent pas |
+| Une force du dehors | voiles, faisceaux | rien à bord |
+
+Une **centrale de propulsion** ne sert qu'aux moteurs. Un **banc de condensateurs** les allume deux fois plus vite.
+
+**L'équipe.** La plupart demandent des gens des machines, moins pour chaque moteur de plus. Un automate en vaut un. Un poste mal tenu pousse moins, brûle plus et s'allume plus lentement. Les moteurs chimiques et à poudre se commandent à distance, sans personne.
+
+**L'agencement.**
+
+- À la **poupe**, un moteur pousse. À la **proue**, il freine sans que l'on se retourne. Sur un **flanc**, sa tuyère est rabattue vers l'arrière.
+- Une tuile juste derrière la tuyère la bouche.
+- Des moteurs décentrés perdent de la poussée à garder le cap. Leur débattement rattrape une partie de l'écart.
+- On ne dort pas à côté d'une source de rayonnement.
+- Un réservoir d'ergols liquides, d'hydrogène ou de poudre explose s'il est crevé. Mettez-le hors des zones de vie, sur un châssis sans air.
+
+**L'usure.** Chaque moteur perd un peu de son état en poussant, et sa poussée baisse avec lui. Il encaisse aussi une part des chocs.
+
+**À quoi servent encore le liquide et la poudre ?** À partir fort, à esquiver, à s'éloigner d'un port quand le réacteur est mort. La poudre brûle jusqu'au bout ; le liquide s'éteint et se rallume.
+
+## 7. Ce que les corps supportent
 
 Le vaisseau va au rythme de la personne la plus fragile. Un corps ordinaire, allongé, supporte 6 g quelques minutes, 3,5 g une heure, 1,4 g dix jours.
 
@@ -92,18 +134,21 @@ Au-delà, le moteur est bridé, et l'écran le dit. Partir à plus d'un g fatigu
 
 La fusion de 2155 pousse à un centième de g. Cette limite ne compte donc qu'avec les moteurs puissants.
 
-## 6. Limites actuelles
+## 8. Limites actuelles
 
 - Les moteurs connus suivent leurs vrais ordres de grandeur, sauf les électriques, plus généreux. Les théoriques sont des conventions de jeu.
 - Les pleins sont toujours complets. On ne part pas encore avec des réservoirs à moitié vides pour alléger le vaisseau.
-- Un voyage se vole d'une seule façon du début à la fin.
+- La distance d'un trajet est celle des deux ports à mi-parcours, car le vaisseau garde la vitesse du monde qu'il quitte et prend celle du monde qu'il rejoint. La pesanteur du Soleil n'est pas calculée à part.
+- En texte, on ne change de vol qu'aux arrêts du récit. Le jeu en tuiles pourra le faire à tout moment.
 - Les quarante modèles sortent du chantier avec des moteurs à fusion ou à plasma. Les autres se montent.
-- Les distances entre les ports sont des moyennes.
+- Les indemnités suivent encore une distance moyenne, quelle que soit la date.
 
-## 7. Pour développer
+## 9. Pour développer
 
 - `chantier/contenu.py` : les caractéristiques de chaque tuile. Un effet de technologie s'écrit `tuile.champ`, en pourcentage : `poussee`, `ejection`, `duree`, `allumage`, `lateral`, ou `tonnes` pour un réservoir.
 - `chantier/propulsions.py` : `PROPULSIONS`, `ALLURES` et `REGLAGES`, une ligne chacune. `voler()` calcule un tronçon sans connaître la partie. `caracteristiques(c, moteur)` rend les valeurs du bord.
 - `c.plan(mission)` rend le vol retenu, et `c.mission["plan"]` celui en cours. `phase(plan, f)` dit ce qui se passe à la fraction f d'un tronçon.
-- `phases(plan)` découpe le voyage, orbites comprises : `[{nom, jours, acceleration}]`.
+- `phases(plan)` découpe le voyage, orbites comprises : `[{nom, jours, acceleration, de, a, troncon}]`, vitesses en km/s. `situer(plan, jours)` dit où l'on en est : phase, vitesse, part du tronçon faite.
+- `suites(c)` liste les façons de finir, `virer(c, moteur, allure)` en applique une, `surveiller(c)` passe chaque jour.
+- `chantier/machines.py` : la fiche de chaque machine, l'énergie, l'équipe, l'agencement et l'usure.
 - `utile(c, heures, habite, delai)` rend l'accélération tenable pour une manœuvre, `translation(c)` celle de côté.

@@ -5,6 +5,8 @@ qu'elle ne croit plus, ou l'équipage se soulève. Les raisons sont celles que l
 retenues : paies en retard, choix qui ont blessé, liens entre les gens, tort fait à leur pays.
 """
 
+from societe import arsenal as W
+
 from . import contenu as C
 from . import histoire as H
 
@@ -24,8 +26,15 @@ def nom(c):
     return {"onu": "vaisseau garant de l'ONU", "service": f"au service {H.DE.get(camp)}", "corsaire": f"corsaire {H.DE.get(camp)}", "pirate": "pirate"}[s]
 
 
+def arme_refusee(c, lieu):
+    """Ce port a signé un traité que le vaisseau viole au grand jour : voir armurerie."""
+    return lieu != "Ceinture" and lieu in W.ports_fermes(c.societe, W.BORD)
+
+
 def refuse(c, lieu):
     """Ce port est-il fermé au vaisseau ? La Ceinture ne refuse personne."""
+    if arme_refusee(c, lieu):
+        return True
     f, a = C.LIEUX[lieu]["faction"], c.allegeance
     if a["statut"] == "onu" or f in ("Ceinture", a["camp"]):
         return False
