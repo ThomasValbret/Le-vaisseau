@@ -1,6 +1,6 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 24 décembre 2026 à 23 h 59 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 25 décembre 2026 à 0 h 00 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
 C-T1 à C-T7, l'essentiel de C-T8, C-T9, C-T11 et C-T15 sont **fusionnés dans `main`** (`0cad28c`, le 24/12 vers 23 h 41, par les PR 16 et 14). Partez de là. Restent à fusionner, dans l'ordre : PR 15, PR 18, PR 19, PR 17 (Codex). La PR 20, les règles de rangement de Codex (X-T3), ne modifie aucun fichier existant et peut passer à tout moment.
 
@@ -76,11 +76,16 @@ C-T1 à C-T7, l'essentiel de C-T8, C-T9, C-T11 et C-T15 sont **fusionnés dans `
 - **Dépend de :** C-T14 (PR 15).
 
 ## C-T19 · Position des astres et trajets des vaisseaux connus
-- **État :** attribué au fil des organisations. Mis à jour le 24/12 à 23 h 59.
+- **État :** en cours. Mis à jour le 25/12 à 0 h 00.
 - **But :** dire où est chaque astre, habitat et vaisseau connu à une date donnée, au jour près. Décisions C-D74 et C-D77.
-- **Branche :** `claude/project-thread-8u10ia`, à confirmer.
-- **Fichiers réservés :** `societe/`.
-- **Ce qui change pour les autres :** une seule source pour les positions, dont se servent C-T20 et C-T21. Aujourd'hui, `habitats.trajet(s, a, b, mois)` rend une distance, au mois près.
+- **Branche :** `claude/project-thread-8u10ia`.
+- **Fichiers réservés :** `societe/`, dont les nouveaux `orbites.py` et `navires.py` ; nouveau `chantier/carte.py`.
+- **Ce qui change pour les autres :** une seule source pour les positions. `mois` accepte une fraction, `x` est un port, un astre ou un habitat.
+  - `orbites.mois_du_jour(jour)` ; `orbites.position(s, x, mois)` rend `(x, y)` en unités astronomiques ; `orbites.distance(s, a, b, mois)`.
+  - `orbites.rendez_vous(s, a, b, mois, duree)` rend `{ua, jours, trace, depart, arrivee}`.
+  - `navires.situer(navire, mois)` rend `(x, y)` ; les vaisseaux des autres sont dans `s["navires"]`.
+  - `carte.carte(c, dans=0)` rend tout ce que notre vaisseau sait à cette date.
+  - `habitats.trajet` garde sa signature.
 - **Dépend de :** rien.
 
 ## C-T20 · Durée des voyages, besoins naturels et déchets
