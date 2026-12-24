@@ -1,6 +1,6 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 24 décembre 2026 à 22 h 24 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 24 décembre 2026 à 22 h 34 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
 C-T1 à C-T6 sont **fusionnés dans `main`** (`465f3d0`, le 24/12 à 22 h 14). Les deux derniers : C-T5 (missions, grades, vaisseaux) et C-T6 (système solaire, personnalités, habitats). Partez de là.
 
@@ -27,11 +27,11 @@ C-T1 à C-T6 sont **fusionnés dans `main`** (`465f3d0`, le 24/12 à 22 h 14). L
 - **Dépend de :** C-T7.
 
 ## C-T9 · Information saturée et liaisons entre mondes
-- **État :** en cours. Mis à jour le 24/12 à 22 h 24.
+- **État :** terminé, attend l'accord de notre responsable pour la fusion (PR 14). Mis à jour le 24/12 à 22 h 34.
 - **But :** information surabondante, réseaux saturés, liaisons entre planètes limitées, piratées ou détournées. Dépêches de premier ordre et leurs opposants, côté monde. Décisions C-D46 et C-D47.
 - **Branche :** `claude/project-thread-8u10ia`, repartie de `main`.
-- **Fichiers réservés :** tout `societe/`, dont les nouveaux `ondes.py` et `depeches.py` ; `tests/test_societe.py`, `tests/test_volontes.py`, nouveau `tests/test_ondes.py` ; `docs/organisations_et_flux.md`, nouveau `docs/information.md`. Une ou deux lignes à la fin de `chantier/interface.py`.
-- **Ce qui change pour les autres :** les dépêches se liront par `societe/depeches.py`. Forme proposée à C-T10, pas encore confirmée.
+- **Fichiers réservés :** tout `societe/`, dont les nouveaux `ondes.py` et `depeches.py` ; `tests/test_societe.py`, `tests/test_volontes.py`, nouveau `tests/test_ondes.py` ; `docs/organisations_et_flux.md`, nouveau `docs/information.md`. Une ligne d'aide dans `chantier/interface.py`.
+- **Ce qui change pour les autres :** les dépêches se lisent par `societe/depeches.py`, les liaisons par `societe/ondes.py`. L'état de `societe` a de nouvelles clés (`ondes`, `depeches`, `scelles`) : les anciennes sauvegardes ne se chargent plus correctement. Nouveaux types de faits : `depeche`, `depeche_perdue`, `faux_pli`, `essaim`, `piratage`, `detournement`.
 - **Dépend de :** rien.
 
 ## C-T10 · Missions de dépêches officielles
