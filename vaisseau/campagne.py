@@ -23,6 +23,7 @@ from .espace import Bataille, armes_du_bord
 from .materiel import ARMEMENTS, armement, groupe
 from .moteur import ECHELLE, clamp
 from .objectifs import OBJECTIFS, SCENES, conclure, conclure_assaut, conclure_scene, renfort
+from .pesee import Pesee
 from .sauvegarde import DRONE, TUILE_DU_MODULE, equiper
 from .section import PAR_ARMURERIE, ROBOT
 
@@ -61,14 +62,14 @@ def engager(c, adversaire, lire=None, **mission):
     d = c.exporter()
     regles = {**options, **mission, "profil": groupe(d, options["drones"])}
     if hasattr(lire, "bataille"):
-        d["acceleration"], moteur = PR.utile(c, delai=10)     # un moteur plus lent à allumer ne sert pas dans un combat
+        d["acceleration"], moteur = PR.utile(c, habite=False, delai=10)     # un moteur plus lent à allumer ne sert pas ; les corps, eux, sont comptés par pesee.py
         if moteur:
             route, combat = PR.caracteristiques(c, moteur), PR.caracteristiques(c, moteur, True)     # les armes se servent d'abord en énergie
             d["acceleration"] *= combat["poussee"] / route["poussee"] if route["poussee"] else 1
             d["proue"] = combat["freinage"] / combat["poussee"] if combat["poussee"] else 0
         d["demi_tour"] = 60 * M.retournement(c.vaisseau, PR.masse(c))
         d["translation"] = PR.translation(c)
-        d["tolere"] = PR.limite(c)(1)        # ce que l'IA de bord accepte pendant une heure
+        d["pesee"] = Pesee(c)        # ce que les corps et la structure supportent
         bord = {**armes_du_bord(d, SA.titres(c.societe, SA.BORD)), "flotte": embarques(d)}
         return Bataille(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, bord=bord, noms=c.postes, **regles)
     return Combat(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, **regles)
@@ -145,6 +146,8 @@ def appliquer(c, combat):
     """Écrit les conséquences d'un combat terminé dans la carrière. Renvoie le compte rendu."""
     v, p, lignes, avant = c.vaisseau, combat.p, [], _fuites(c)
     c.decouvrir("attaque")
+    if getattr(combat, "pesee", None):
+        lignes += combat.pesee.solder()
     # Modules : leurs tuiles suivent ce que le combat leur a fait, en mal ou en bien.
     for module, type_ in TUILE_DU_MODULE.items():
         ecart = p.modules[module] - combat.depart["modules"][module]

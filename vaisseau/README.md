@@ -81,6 +81,7 @@ Il se joue seconde par seconde, en kilomètres. Rien ne freine sans poussée : o
 - **Missiles** : en sprint ils arrivent vite mais n'ont plus de réserve pour corriger. En croisière ils suivent une cible qui esquive. À froid ils attendent, pour partir avec la salve suivante et saturer la défense.
 - **Armes à vue** : un obus manque une cible lointaine qui manœuvre, un laser non, mais il s'étale avec la distance. Chaque arme sert à l'attaque ou contre les missiles.
 - **Chaleur** : tout tir chauffe. Rentrer les radiateurs les protège et empêche de refroidir.
+- **Accélération** : l'IA de bord retient les moteurs à 0,8 fois ce qu'une personne moyenne supporte. Chaque g de plus demande votre accord ; la page dit d'abord qui ne tiendrait pas et ce qui s'arracherait. Qui faiblit tient moins bien son pupitre. Si vous perdez connaissance, l'IA revient à sa limite et vos officiers décident sans vous. En vol, le même accord se donne dans l'onglet Mission. Le vaisseau de départ n'a pas des moteurs assez forts pour que la question se pose.
 - **Voir et se cacher** : on ne tire que sur ce que l'on suit. « Faire silence » coupe les moteurs, rentre les radiateurs et se tait : on nous voit de bien moins loin, mais la chaleur monte. Tirer nous trahit. Une cible perdue continue tout droit sur la carte, et les missiles la cherchent là. Ces règles arrivent peu à peu avec vos technologies : d'abord voir et être vu, puis la discrétion, le choix des détecteurs, les leurres, enfin l'IA adverse qui apprend à les trier.
 - **Ce que l'on sait** : les échos ne sont pas tous vrais. L'état et la portée adverses restent inconnus tant que les capteurs ne les ont pas lus.
 
@@ -238,6 +239,7 @@ Trois choses à savoir. L'adversaire arrête trois ou quatre missiles par salve 
 - `objectifs.py` : ce que chaque mission de combat demande, et ce que son issue rapporte.
 - `plan.py` : le plan du pont, une lettre par tuile, traduit au format du chantier.
 - `vue.py` : ce que la page a le droit de savoir.
+- `pesee.py` : l'accélération pendant un combat : qui faiblit, ce qui s'arrache, ce que le capitaine valide. Les règles viennent de `chantier/acceleration.py`.
 - `campagne.py` : rencontres, missions et abordages pendant la carrière du chantier, et ce qu'ils y laissent.
 - `sauvegarde.py` : lit les sauvegardes du chantier.
 - `serveur.py`, `page.html` et `plan.html` : les pages graphiques, sans dépendance.

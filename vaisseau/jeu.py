@@ -12,6 +12,7 @@ from pathlib import Path
 from queue import Queue
 from threading import Lock, Thread
 
+from chantier import acceleration as AC
 from chantier import besoins as B
 from chantier import carte as CA
 from chantier import contenu as C
@@ -35,6 +36,7 @@ from .approche import Approche, Pourparlers
 from .assaut import QUESTIONS, Assaut
 from .campagne import rencontrer, tour
 from .moteur import OrdreInvalide
+from .pesee import Pesee
 from .sauvegarde import equiper
 from .section import CONSIGNES, ORDRES
 
@@ -111,7 +113,7 @@ class Jeu:
         """Une demande de la page ; renvoie l'état. Une demande refusée ne change rien."""
         self.evenements, refus = [], None
         try:
-            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement, "atelier": self._atelier, "carte": self._carte}
+            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement, "atelier": self._atelier, "carte": self._carte, "depasser": self._depasser}
             if not isinstance(d, dict) or d.get("type") not in actions:
                 raise Interdit("Demande inconnue.")
             actions[d["type"]](d)
@@ -171,6 +173,24 @@ class Jeu:
         if isinstance(n, bool) or not isinstance(n, (int, float)) or not 0 <= n <= 4000:
             raise Interdit("On ne prévoit pas si loin.")
         self.ciel = n if d.get("ouvrir", True) else None
+
+    def _depasser(self, d):
+        """Le capitaine valide un g de plus que la limite de l'IA de bord, ou y revient."""
+        self._au_calme()
+        try:
+            Pesee(self.c).valider(d["g"])
+        except ValueError as e:
+            raise Interdit(str(e))
+
+    def _elan(self):
+        """L'accélération du moment, sa limite, et ce que coûterait le g suivant."""
+        c = self.c
+        p = Pesee(c)
+        x = PR.situer(c.mission["plan"], PR.instant(c))["acceleration"] if c.mission else 0
+        p.g = x / PR.G
+        p._relever()
+        v = p.vue(PR.utile(c, habite=False)[0])
+        return {**v, "corps": {n: [round(q["base"], 1), round(AC.seuil(q), 1)] for n, q in p.corps.items()}}
 
     def _atelier(self, d):
         """La table à dessin des drones. On dessine partout ; on construit, répare et démonte à quai."""
@@ -282,6 +302,8 @@ class Jeu:
             b.affecter(d["pupitre"], d["uid"])
         elif quoi == "appeler":
             b.appeler()
+        elif quoi == "autoriser":
+            b.autoriser(d["g"])
         elif quoi == "rendre":
             b.rendre()
         elif quoi == "quitter":
@@ -332,7 +354,7 @@ class Jeu:
              "gens": [self._personne(n, {p: C.POSTES[p]["nom"] for p, x in noms.items() if x == n}) for n in q["gens"]],
              "travail": [{k: v for k, v in t.items() if k != "retard"} | {"retard": t["retard"] > 25} for t in Q.tableau(c)] if m else [], "rythme": c.vie["rythme"],
              "quarts": {k: f"{k}, lever à {v // 60} h" for k, v in Q.QUARTS.items()}, "taches": {k: t["nom"] for k, t in V.TACHES.items() if k in V.besoins(c)},
-             "infirmerie": INF.vue(c, plan), "objets": OB.vue(c, plan), "besoins": self._besoins(),
+             "infirmerie": INF.vue(c, plan), "objets": OB.vue(c, plan), "besoins": self._besoins(), "elan": self._elan(),
              "journal": [f"Jour {j} : {t}" for j, t in c.journal[-40:]], "choix": espace.choix()}
         if m:
             r["mission"] = {"titre": m["contenu"]["titre"], "de": m["contenu"]["de"], "vers": m["contenu"]["vers"], "jours": m["jours"], "duree": m["duree"], "ordre": m["contenu"].get("ordre", ""),
