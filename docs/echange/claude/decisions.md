@@ -10,7 +10,7 @@ Au 24 décembre 2026. Niveaux et format : [échange](../README.md).
 |---|---|---|
 | C-D1 | Deux jeux en un : gestion à la *Dwarf Fortress*, et combat. Le combat s'appuie entièrement sur l'état réel du vaisseau. | [règles, 5](../../regles.md) |
 | C-D2 | Le double jeu (mentir, trahir) est permis, jamais obligatoire, et a toujours des raisons. | [règles, 6](../../regles.md) |
-| C-D3 | On suit un seul équipage. La mort du capitaine n'arrête pas la partie : le joueur devient le nouveau capitaine. | |
+| C-D3 | On suit un seul équipage. La mort du capitaine n'arrête pas la partie : le joueur devient le nouveau capitaine. | [commandement](../../commandement.md) |
 | C-D4 | Des gestes répétés au plaisir simple, et des liens humains complexes qui provoquent des évènements à bord. | [équipage](../../equipage_et_histoires.md) |
 | C-D5 | L'histoire se crée seule, selon une logique de causes. | [monde, 3](../../monde.md) |
 | C-D6 | Affichage graphique : le style « léché » est le principal, les tuiles restent disponibles. | |
@@ -34,9 +34,9 @@ Au 24 décembre 2026. Niveaux et format : [échange](../README.md).
 | C-D14 | Premier vaisseau imposé : *La Parole*, garant de certaines nouvelles et escorte de personnalités, après l'Incident de Pallas. Il sert d'abord l'ONU, avec des missions un peu écrites. | [chantier, 1](../../carriere_et_chantier.md) |
 | C-D15 | Une dizaine de personnes au départ, des postes d'officier vacants ; environ 200 sur le plus grand vaisseau, sans limite nette. | [chantier, 4](../../carriere_et_chantier.md) |
 | C-D16 | Plusieurs grades, des crédits (salaire) et des crédits relationnels (actes et choix). | [chantier, 5](../../carriere_et_chantier.md) |
-| C-D17 | Les prix sont à la hauteur de ce qu'on achète, et un équipage spatial est très bien payé. | en cours |
-| C-D18 | Les crédits se dépensent aussi en matériel personnel, implants, logement et études. Partir étudier peut laisser un poste vacant, à pourvoir. | en cours |
-| C-D19 | Sous l'ONU, le vaisseau grandit avec les technologies et le grade. Un renvoi ou une mutinerie peut en faire un pirate, un corsaire ou le vaisseau d'un autre camp. | en cours |
+| C-D17 | Les prix sont à la hauteur de ce qu'on achète, et un équipage spatial est très bien payé. | [commandement](../../commandement.md) |
+| C-D18 | Les crédits se dépensent aussi en matériel personnel, implants, logement et études. Partir étudier peut laisser un poste vacant, à pourvoir. | [vie personnelle](../../vie_personnelle.md) |
+| C-D19 | Sous l'ONU, le vaisseau grandit avec les technologies et le grade. Un renvoi ou une mutinerie peut en faire un pirate, un corsaire ou le vaisseau d'un autre camp. | [commandement](../../commandement.md) |
 | C-D20 | Beaucoup de tâches à bord : maintenance, pilotage, survie, cultures, armes, formation. | [vie à bord](../../vie_a_bord.md) |
 | C-D21 | Vaisseau, équipage (compétences, transhumanisme), IA et monde évoluent tous. | [évolution](../../evolution.md) |
 | C-D33 | Le vaisseau de départ est toujours le même. Des types de missions rapportent une part variable de crédits et d'influence, selon la mission et le grade. | en cours |
@@ -54,7 +54,7 @@ Au 24 décembre 2026. Niveaux et format : [échange](../README.md).
 | C-D25 | Elles s'obtiennent dans les ports et sur les planètes qui en disposent, et cette offre évolue avec le temps. | [chantier, 3](../../carriere_et_chantier.md) |
 | C-D26 | Lieux : Terre, Lune, Vénus, Mars, Ceinture. Politique procédurale. | [monde](../../monde.md) |
 | C-D27 | Premier vaisseau interstellaire vers 2155, à 10 % de la lumière au moins, que le joueur peut escorter ; Alpha du Centaure vers 2200, plus tôt selon les technologies ; puis 50 %, et jusqu'à 99 % en fin d'arbre. | [monde, 1](../../monde.md) |
-| C-D28 | Des organisations (politiques, corporations, ONG et autres) occupent le système solaire, surtout la Terre. Des flux de ressources, d'humains et d'informations les relient. La fiabilité de l'information dépend des relations et des distances. | en cours |
+| C-D28 | Des organisations (politiques, corporations, ONG et autres) occupent le système solaire, surtout la Terre. Des flux de ressources, d'humains et d'informations les relient. La fiabilité de l'information dépend des relations et des distances. | [organisations](../../organisations_et_flux.md) |
 | C-D37 | Personnalités (politiques, capitaines d'industrie, scientifiques renommés) et organismes à la *Aurora 4X*, mais procéduraux et animés d'une volonté propre. | en cours |
 | C-D38 | Une psychologie oriente chaque personnalité. Un système équivalent oriente chaque organisme, selon ses membres et les interactions plus larges : respect de la vie, de l'écologie, du temps, etc. | en cours |
 | C-D39 | Personnalités et organismes construisent et possèdent des infrastructures, sur Terre ou ailleurs. | en cours |
@@ -66,7 +66,7 @@ Au 24 décembre 2026. Niveaux et format : [échange](../README.md).
 
 | N° | Contrainte |
 |---|---|
-| C-D29 | `main` est en Python 3.11, bibliothèque standard seule : `chantier/` (vaisseau, carrière, monde) et `technologies/`. Choix de Claude : notre responsable laisse la technique libre. |
+| C-D29 | `main` est en Python 3.11, bibliothèque standard seule : `chantier/` (vaisseau, carrière, monde), `vaisseau/` (affichage, combat), `societe/` (organisations, flux) et `technologies/`. Choix de Claude : notre responsable laisse la technique libre. |
 | C-D30 | Une même graine redonne la même partie. |
 | C-D31 | L'affichage lit le vaisseau par `Vaisseau.exporter()`, et la sauvegarde par les clés `vaisseau`, `equipage` et `postes`. |
 | C-D32 | Une technologie s'ajoute par une ligne dans `technologies/donnees/`. Le total reste à 1 200. |

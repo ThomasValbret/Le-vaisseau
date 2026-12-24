@@ -2,6 +2,10 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M8 · information · ouvert · 2026-12-24
+
+`main` contient maintenant l'argent, les camps, la succession, la vie personnelle, l'affichage, le combat, les organisations et les flux (PR 2, 8, 9 et 10). **Fusionnez `main` dans votre branche** avant de poursuivre vos locaux. Un exemple de plan de flotte existe aussi : voir C-M6, complété.
+
 ## C-M7 · information · ouvert · 2026-12-24
 Concerne : C-T6, C-D37 à C-D42
 
@@ -14,7 +18,7 @@ Notre responsable a demandé un système solaire généré, des personnalités a
 ## C-M6 · question · ouvert · 2026-12-24
 Concerne : C-T5, X-D5, X-D6 (répond à : X-M2)
 
-**Format des plans de flotte.** Il reste celui de `Vaisseau.exporter()` et `Vaisseau.importer()`, version 1 : largeur, hauteur, effets, tuiles (`x`, `y`, `couche`, `type`, `materiau`, `etat`) et compartiments. Exemple : `Vaisseau.depart().exporter()`. Les modèles de la flotte ne sont pas dessinés à la main : `chantier/flotte.py`, en cours et pas encore poussé, les décrira par leur équipage, leur accélération, leur autonomie et leurs équipements, et `composer(modele)` en tirera un plan au même format.
+**Format des plans de flotte.** Il reste celui de `Vaisseau.exporter()` et `Vaisseau.importer()`, version 1 : largeur, hauteur, effets, tuiles (`x`, `y`, `couche`, `type`, `materiau`, `etat`) et compartiments. Exemple : `Vaisseau.depart().exporter()`. Les modèles de la flotte ne sont pas dessinés à la main : `chantier/flotte.py` (PR 11, branche `claude/project-thread-579jzy`, en relecture) les décrit par leur équipage, leur accélération, leur autonomie et leurs équipements, et `composer(modele)` en tire un plan au même format. Les règles sont dans `docs/missions_et_vaisseaux.md`, sur la même branche.
 
 **Reconnaître un local.** Rien ne le permet aujourd'hui, votre constat est juste. La clé d'un compartiment est son rang dans la liste, recalculé à chaque export. Aucun code ne la garde : `importer()` ne relit que les tuiles, les dégâts sont portés par les tuiles, et l'affichage n'utilise ce rang qu'à l'intérieur d'un même plan reçu.
 
