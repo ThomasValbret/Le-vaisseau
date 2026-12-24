@@ -18,8 +18,17 @@ BESOINS = {
     "livrer": "apporter ce qui manque", "escorter": "protéger un convoi", "evacuer": "sortir des gens de là", "soigner": "amener des soignants", "enqueter": "établir ce qui s'est passé", "negocier": "faire se parler les gens",
     "transporter": "conduire quelqu'un en personne", "inspecter": "aller voir sur place", "proteger": "tenir un lieu", "attaquer": "prendre ou détruire un lieu", "saboter": "faire échouer sans être vu", "convoyer_fonds": "porter de l'argent ou des titres", "reparer": "remettre en état",
 }
+APAISE = {"livrer": {"aisance": 6, "espoir": 2}, "soigner": {"sante": 8, "espoir": 3}, "enqueter": {"information": 6}, "transporter": {"information": 3}, "negocier": {"espoir": 5, "repression": -4}, "evacuer": {"espoir": 2}, "reparer": {"espoir": 4}}
 # Fait du monde : (famille, mois qu'il dure, gravité, qui paie, besoins, besoins de ceux d'en face)
 FAITS = {
+    "loi": ("politique", 6, 40, "qui", ("transporter", "negocier", "proteger"), ("negocier", "enqueter", "evacuer")), "mesure": ("industriel", 5, 36, "qui", ("transporter", "proteger"), ("enqueter", "negocier", "saboter")),
+    "abrogation": ("politique", 4, 34, "qui", ("transporter", "negocier"), ("enqueter",)), "interdiction": ("politique", 8, 50, "qui", ("inspecter", "transporter"), ("livrer", "negocier", "evacuer")),
+    "querelle": ("politique", 9, 52, "qui", ("proteger", "negocier", "escorter"), ("enqueter", "saboter", "transporter")), "attentat": ("militaire", 6, 66, "contre", ("soigner", "enqueter", "proteger"), ("evacuer", "negocier")),
+    "soulevement": ("social", 8, 78, "pouvoir", ("negocier", "proteger", "evacuer"), ("livrer", "transporter", "soigner")), "emeute": ("social", 5, 56, "pouvoir", ("negocier", "proteger", "soigner"), ("transporter", "enqueter")),
+    "purge": ("social", 7, 62, "aide", ("evacuer", "enqueter", "transporter"), ("proteger", "inspecter")), "epidemie": ("social", 7, 70, "aide", ("soigner", "livrer", "evacuer"), ("inspecter", "negocier")),
+    "exode": ("social", 7, 54, "aide", ("evacuer", "livrer", "transporter"), ("negocier",)), "panique": ("social", 4, 46, "pouvoir", ("transporter", "livrer", "enqueter"), ("saboter",)),
+    "fuite_cerveaux": ("social", 6, 40, "pouvoir", ("negocier", "transporter", "livrer"), ("evacuer", "transporter")), "renouveau": ("social", 6, 28, "pouvoir", ("transporter", "livrer"), ("inspecter", "saboter")),
+    "communaute": ("social", 8, 34, "qui", ("livrer", "transporter", "escorter"), ("inspecter", "negocier")), "scandale": ("politique", 9, 64, "contre", ("inspecter", "enqueter", "evacuer"), ("saboter", "transporter", "negocier")),
     "majorite": ("politique", 5, 42, "pouvoir", ("transporter", "negocier", "proteger"), ("enqueter", "transporter")), "chute": ("politique", 6, 70, "pouvoir", ("proteger", "negocier", "evacuer"), ("transporter", "saboter")),
     "traite": ("politique", 4, 45, "pouvoir", ("transporter", "negocier"), ("enqueter", "saboter")), "accusation": ("politique", 5, 55, "pouvoir", ("enqueter", "negocier"), ("transporter", "negocier")),
     "embargo": ("politique", 8, 65, "pouvoir", ("livrer", "negocier", "escorter"), ("inspecter", "attaquer")), "independance": ("politique", 10, 70, "proprio", ("negocier", "livrer", "proteger"), ("negocier", "saboter", "attaquer")),
@@ -81,11 +90,12 @@ def _d_un_fait(s, m, n):
     if n.get("habitat") and not h:
         return None
     qui, proprio = _maison(s, n.get("qui")), h and _maison(s, s["habitats"][h]["proprio"])
-    pour = {"pouvoir": _tete(s, lieu), "aide": _genre(s, lieu, "ong", "onu"), "syndicat": _genre(s, lieu, "syndicat"), "qui": qui, "proprio": proprio}[paie] or _tete(s, lieu)
-    if qui == pour and paie not in ("qui", "proprio"):  # on ne demande pas au coupable de payer l'enquête
+    vise = _maison(s, n.get("contre"))
+    pour = {"contre": vise, "pouvoir": _tete(s, lieu), "aide": _genre(s, lieu, "ong", "onu"), "syndicat": _genre(s, lieu, "syndicat"), "qui": qui, "proprio": proprio}[paie] or _tete(s, lieu)
+    if qui == pour and paie not in ("qui", "proprio", "contre"):  # on ne demande pas au coupable de payer l'enquête
         pour = _genre(s, lieu, "ong", "onu", "media")
     en_face = _maison(s, s["pouvoir"].get(n["g"])) if n.get("g") in s["pouvoir"] else None
-    contre = next((o for o in (qui, en_face, _tete(s, lieu) if paie in ("syndicat", "proprio") else None) if o and o != pour), None) or _contre(s, pour, lieu)
+    contre = next((o for o in (qui, vise, en_face, _tete(s, lieu) if paie in ("syndicat", "proprio") else None) if o and o != pour), None) or _contre(s, pour, lieu)
     morts = n.get("morts", 0)
     return _evenement(s, m, f"f{n['id']}", famille, n["type"], lieu, pour, contre, gravite + min(25, morts / 20) - 12 * (n.get("reussi") is False), n["mois"], duree, H.texte(m, n), besoins, contraires, h, n.get("corps"), n.get("ressource"), n["id"])
 
@@ -133,6 +143,19 @@ def _des_lieux(s, m, lieu):
             yield _evenement(s, m, f"garde|{id_}", "militaire", "garde", lieu, o, _contre(s, o, lieu), B.menace(m, lieu) * 0.7, m["mois"], 6, f"{H.maj(ou)}, les défenses vieillissent alors que la guerre approche.", ("livrer", "reparer", "proteger"), ("inspecter", "saboter"), **cles)
 
 
+def _des_gens(s, m, lieu):
+    """La colère qui monte, avant qu'elle n'éclate : il est encore temps de faire quelque chose."""
+    corps = generer(s["graine"])
+    for y in (None, *(y for y in s["habitats"].values() if y["region"] == lieu and not y.get("secret") and y["population"] >= 2)):
+        p = y["peuple"] if y and "peuple" in y else s["peuples"][lieu]
+        if p["colere"] < (70 if y else 64):
+            continue
+        o = y and _maison(s, y["proprio"]) or _tete(s, lieu)
+        ou = f"{a_ville(y['nom'])}, {B.lieu(corps[y['corps']], y['nature'])}" if y else OU[lieu]
+        quoi = "on a peur de parler, et l'on se tait de moins en moins" if p["repression"] > 60 else "on compte ceux qui ont tout" if p["inegalites"] > 65 else "plus personne ne croit que cela ira mieux"
+        yield _evenement(s, m, f"colere|{y['id'] if y else lieu}", "social", "colere", lieu, o, _genre(s, lieu, "syndicat", "ong"), p["colere"] * 0.8, m["mois"], 6, f"{H.maj(ou)}, {quoi}.", ("negocier", "livrer", "proteger"), ("transporter", "enqueter", "evacuer"), habitat=y and y["id"])
+
+
 def _des_chantiers(s, m, lieu):
     corps = generer(s["graine"])
     for p in s["chantiers"]:
@@ -160,7 +183,7 @@ def en_cours(s, m, lieu=None):
         if n["type"] in FAITS and not n.get("secret"):
             liste.append(_d_un_fait(s, m, n))
     for l in [lieu] if lieu else LIEUX:
-        for source in (_des_stocks, _des_votes, _des_lieux, _des_chantiers, _des_caisses):
+        for source in (_des_stocks, _des_votes, _des_lieux, _des_gens, _des_chantiers, _des_caisses):
             liste += source(s, m, l)
     garde = []
     for e in sorted((e for e in liste if e and lieu in (None, e["lieu"])), key=lambda e: (-e["gravite"], e["id"])):
@@ -188,6 +211,13 @@ def resoudre(s, m, id_, besoin, reussi, camp="pour"):
         elif f:
             H.modifier(m, f"{f}.soutien", round(n / 4), cause)
 
+    p = y["peuple"] if y and "peuple" in y else s["peuples"][lieu]
+    for cle, n in APAISE.get(besoin, {}).items():  # ceux qui vivent là s'en souviennent
+        p[cle] = round(A.borne(p[cle] + n * k * (1 if y else 0.4), 0, 100), 1)
+    if e["type"] in ("querelle", "attentat", "interdiction") and besoin == "negocier":
+        for q in s["querelles"].values():
+            if {client, autre} == {q["pour"], q["contre"]}:
+                q["tension"] = A.borne(q["tension"] - 25 * k, 0, 100)
     if besoin == "livrer":
         stock = s["stocks"].get(lieu, {})
         q = e["ressource"] if e["ressource"] in stock else min(stock, key=stock.get, default=None)

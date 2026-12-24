@@ -45,6 +45,8 @@ def natures_possibles(c):
     n = []
     if c.radiation >= 80:
         return n  # Io et la surface d'Europe tuent en un jour
+    if c.genre == "géante":
+        return ["anneau", "orbitale"]  # aucun sol : on tourne autour, et l'on y puise
     if "nuages" in c.traits:
         return ["nuages", "orbitale"]
     if c.pression > 0.5:
@@ -57,11 +59,11 @@ def natures_possibles(c):
         n.append("cratere")
     if c.glace >= 60 and c.g > 0.01:
         n.append("sous_glace")
-    if c.g < 0.05 and c.rayon >= 0.4 and c.ua < 12:
+    if c.g < 0.05 and c.rayon >= 0.4:
         n.append("roche_creuse")
-    if c.g < 0.2 and c.rayon >= 5 and c.ua < 12:
+    if c.g < 0.2 and c.rayon >= 5:
         n.append("anneau")
-    if c.genre in ("planète", "lune") and c.ua < 12:
+    if c.genre in ("planète", "lune"):
         n.append("orbitale")
     return n
 
@@ -125,7 +127,10 @@ def part_de_defense(objectif, camp, genre, menace):
     return max(0.01, min(0.65, p))
 
 
-def armer(r, points, camp, genre, nature, machines=True, defenses=None):
+PACIFIQUES = ("blindage", "bouclier")  # tout ce qu'accepte qui refuse de blesser
+
+
+def armer(r, points, camp, genre, nature, machines=True, defenses=None, pacifique=False):
     """Dépense des points de défense : ({genre: nombre}, drones, automates, gens d'armes). Chacun se défend selon ce qu'il croit."""
     gouts = {"canon": 5, "laser": 4, "antimissile": 5, "leurre": 3, "bouclier": 2, "blindage": 3, "durcissement": 3, "garde_ia": 3, "missiles": 3, "brouilleur": 2, "mines": 2, "drones": 4, "automates": 3, "gardes": 4}
     for k, n in {"Sécuritaires": {"canon": 3, "gardes": 3, "missiles": 3}, "Transhumanistes": {"garde_ia": 5, "drones": 2}, "Compagnies": {"drones": 4, "antimissile": 2}, "Humanistes": {"gardes": 5, "blindage": 2},
@@ -138,7 +143,10 @@ def armer(r, points, camp, genre, nature, machines=True, defenses=None):
         gouts["mines"] += 3
     if nature in ("tunnel", "sous_glace", "roche_creuse", "abri"):
         gouts["blindage"] = 1  # des mètres de roche ou de glace le font déjà
-    if not machines:
+    if pacifique:
+        gouts = {"blindage": 3, "bouclier": 4}
+        points = min(points, 14)
+    elif not machines:
         gouts["garde_ia"] = gouts["drones"] = gouts["automates"] = 0
     a = dict(defenses or {})
     n = {"drones": 0, "automates": 0, "gardes": 0}
@@ -163,7 +171,7 @@ def choisir_la_nature(c, objectif, budget, camp):
     return max(payables, key=lambda n: (0.4 * NATURES[n].confort + 22 * (camp in NATURES[n].camps) + 30 * (n in OBJECTIFS[objectif].natures), n), default=None)
 
 
-def concevoir(r, c, objectif, budget, camp, genre, valeurs, nature=None, menace=30, auto=50, machines=True, activites=(), population=None, loge=None):
+def concevoir(r, c, objectif, budget, camp, genre, valeurs, nature=None, menace=30, auto=50, machines=True, activites=(), population=None, loge=None, pacifique=False):
     """Un plan d'habitat, ou None si rien de vivable n'est possible à ce prix. population et loge sont en milliers."""
     o, nature = OBJECTIFS[objectif], nature or choisir_la_nature(c, objectif, budget, camp)
     if nature is None:
@@ -180,7 +188,7 @@ def concevoir(r, c, objectif, budget, camp, genre, valeurs, nature=None, menace=
     outils = max(0.3, min(1, 0.45 + aisance * travail))
     pieces = programme(c, nature, valeurs, population, activites, auto, objectif)
     equipements = {k: round(55 + 40 * outils) if k in TRAVAIL else 70 for k in equipements_voulus(c, nature, pieces, activites) if r.random() < (0.4 + 0.6 * outils if k in TRAVAIL else soin - 0.2)}
-    defenses, drones, automates, gardes = armer(r, budget * defense, camp, genre, nature, machines)
+    defenses, drones, automates, gardes = armer(r, budget * defense, camp, genre, nature, machines, None, pacifique)
     return {"nature": nature, "objectif": objectif, "budget": round(budget, 1), "parts": {k: round(budget * p, 1) for k, p in parts.items()}, "loge": round(loge, 1), "population": round(population, 2),
             "soin": round(soin - soin_du_sejour(valeurs), 2), "pieces": pieces, "equipements": equipements, "defenses": defenses, "garde": 100.0, "drones": drones, "automates": automates, "garnison": gardes}
 
