@@ -16,6 +16,7 @@ from technologies.catalogue import TECHNOS
 from technologies.monde import DIFFUSION
 from technologies.monde import LIEUX as PORTS
 
+from . import arsenal as W
 from . import communautes as C
 from . import depeches as D
 from . import marches as M
@@ -42,6 +43,8 @@ SUITES = {"accident": "On parle de centaines de morts.", "penurie": "Il y aurait
           "catastrophe": "On cacherait dix fois plus de morts.", "germe": "Des gens vivraient déjà là, et l'on n'en dirait rien.", "silence": "Les machines auraient reçu un autre ordre.", "independance": "On y aurait déjà distribué des armes.",
           "fondation": "Les habitants n'auraient pas choisi d'y aller.", "ecart": "Tout serait à refaire.", "gisement": "Il y en aurait pour mille ans.", "deuil": "Ce ne serait pas une mort naturelle.",
           "depeche": "Le garant aurait lu autre chose.", "depeche_perdue": "On l'aurait fait disparaître.", "faux_pli": "Tous les plis seraient faux.", "piratage": "Toutes les lignes seraient écoutées.", "detournement": "Toutes les lignes seraient triées.",
+          "vol_arme": "Une ville aurait déjà reçu des menaces.", "titre_arme": "Il y en aurait dix fois plus que promis.", "proliferation": "Elles seraient déjà pointées sur une ville.", "programme_arme": "Tout serait prêt depuis des mois.",
+          "essai": "L'essai aurait tué.", "demantelement": "On en aurait caché la moitié.", "traite_armes": "Personne ne compterait le respecter.", "traite_rompu": "On en construirait déjà partout.", "frappe": "D'autres frappes suivraient dans l'heure.",
           "scandale": "Il y en aurait d'autres, partout.", "cache": "Des gens y seraient encore enfermés.", "loi": "Une clause secrète irait bien plus loin.", "mesure": "On y aurait mis des vies en gage.", "abrogation": "On l'aurait fait sous la menace.",
           "soulevement": "On aurait tiré sur la foule.", "emeute": "On compterait des dizaines de morts.", "purge": "Certains ne seraient jamais revenus.", "epidemie": "Le mal serait sorti d'un laboratoire.", "exode": "Il ne resterait presque personne.",
           "panique": "On se battrait pour de l'eau.", "fuite_cerveaux": "On les aurait enlevés.", "renouveau": "Tout serait payé par quelqu'un qui n'en dit rien.", "querelle": "La technique aurait déjà tué.", "interdiction": "On fouillerait les maisons.",
@@ -147,6 +150,7 @@ def nouveau(m, monde=None):
     G.nouveau(s, m)
     G.poser(s, m)
     Q.nouveau(s, m, r, monde)
+    W.nouveau(s, m, r)
     for _ in range(30):  # assez de voyages passés pour que des témoins existent
         _voyager(s, m, [])
     s["population"] = {l: float(x[3]) for l, x in LIEUX.items()}
@@ -393,6 +397,7 @@ def _embargo(m, source, lieu, ressource):
 
 def _commercer(s, m, r):
     s["cargaisons"] = []
+    fermes = {o: W.ports_fermes(s, o) for g in s["armes"]["detenteurs"].values() for o in g if o in s["orgs"]}
     for ressource, besoins in BESOINS.items():
         for lieu, besoin in besoins.items():
             f = FACTION.get(lieu)
@@ -410,6 +415,8 @@ def _commercer(s, m, r):
                     part = 0.35 if x.genre == "reseau" else 0
                 if s["greves"].get(source, 0) > m["mois"]:
                     part *= 0.5
+                if lieu in fermes.get(v, ()):
+                    part *= 0.4  # on n'achète guère à qui détient une arme hors la loi
                 offres.append((part, min(1.0, 0.42 * puissance / demande), v, clandestin, source))
             livre, voulu = 0, M.appetit(s["stocks"][lieu][ressource])
             for part, force, v, clandestin, source in sorted(offres, reverse=True):  # les plus sûrs d'abord, d'autres pour compléter
@@ -547,6 +554,7 @@ def avancer(s, m, monde=None, lieu=None):
     G.avancer(s, m, r)
     Q.avancer(s, m, r)
     C.avancer(s, m, r)
+    W.avancer(s, m, r, monde)
     M.avancer(s, m, r)
     O.avancer(s, m, r)
     D.avancer(s, m, r)

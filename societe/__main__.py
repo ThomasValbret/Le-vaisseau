@@ -14,6 +14,7 @@ python3 -m societe 7 5 populations Mars     comment vont les gens : santé, conf
 python3 -m societe 7 5 politiques Mars      lois et mesures en place ; puis politique [NOM] pour les deux arbres
 python3 -m societe 7 5 querelles            les techniques qui divisent
 python3 -m societe 7 5 communautes          ceux qui sont partis vivre selon leurs principes
+python3 -m societe 7 5 arsenaux             les armes qu'aucun marchand ne suffit à vendre, et qui en détient
 python3 -m societe 7 5 concevoir Compagnies extraire Cérès 80   un habitat sur mesure
 python3 -m societe 7 5 chronique Mars       tout ce qui s'est passé, et ce que Mars en a entendu
 """
