@@ -1,9 +1,16 @@
 """La carrière du capitaine : grades, crédits, chantier en station et missions."""
 import json
+from collections import defaultdict
+from copy import copy, deepcopy
 from hashlib import sha256
+
+from technologies.bord import Refus
+from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS
+from technologies.partie import REVELATIONS
 
 from . import contenu as C
 from . import histoire as H
+from . import savoir as S
 from . import vie as V
 from .missions import COURRIERS, MISSIONS
 from .vaisseau import Interdit, Vaisseau, recette
@@ -11,7 +18,7 @@ from .vaisseau import Interdit, Vaisseau, recette
 HEURES_QUAI = 8      # par personne et par jour de chantier
 HEURES_ROUTE = 3     # temps libre en route, pour étudier
 PAR_TACHE = 2        # deux personnes au plus sur une tuile
-SAUVEGARDE = 4
+SAUVEGARDE = 5
 
 
 class Carriere:
@@ -22,13 +29,15 @@ class Carriere:
         self.credits, self.service = 150, 0
         self.relations = {f: 0 for f in C.FACTIONS} | {"ONU": 10}
         self.stock = {m: 0.0 for m in C.MATERIAUX} | {"acier": 20.0}
-        self.technos = {t: C.INCONNU for t in C.TECHNOLOGIES}
-        self.poses = {t: 0 for t in C.TECHNOLOGIES}
+        self.poses = {}                       # technologie -> tuiles posées par l'équipage
         self.equipage = {n: dict(p, confiance=500) for n, p in C.EQUIPAGE.items()}
         self.monde = H.nouveau(self.graine)
         self.vie = V.nouvelle()
+        self.bord = S.nouveau(self.graine, self.equipage)  # l'arbre des technologies, vu du bord
         self.postes = dict(C.POSTES_DEPART)   # poste d'officier -> nom
         self.recrues = 0                      # engagées pendant cette escale
+        self.contrats = ["service_onu"]
+        self.vecus, self.prochain_champ = [], 0  # faits qui révèleront un champ de l'arbre, et quand
         self.travaux, self.drapeaux = [], []
         self.acte, self.courriers = 0, 0   # missions écrites puis courriers terminés
         self.reportee = False
@@ -37,6 +46,11 @@ class Carriere:
         self.journal = []
 
     # --- Lecture ----------------------------------------------------------------
+    @property
+    def technos(self):
+        """technologie -> INCONNU, UTILISE, COMPRIS ou MAITRISE."""
+        return defaultdict(int, self.bord.etats)
+
     @property
     def rang(self):
         return max(i for i, g in enumerate(C.GRADES) if self.service >= g["service"])
@@ -65,7 +79,12 @@ class Carriere:
         ecrite = MISSIONS[self.acte] if self.acte < len(MISSIONS) else None
         pret = ecrite and self.rang >= ecrite.get("grade", 0)
         if pret and self.lieu == ecrite["de"] and not self.reportee:
-            return ecrite
+            if ecrite["id"] != "escorte_aurore":
+                return ecrite
+            nef = S.nef(self.bord)
+            arrivee = nef["arrivee"] + max(0, H.PARTIE + self.jour / 365 - nef["depart"])
+            return {**ecrite, "ordre": f"{ecrite['ordre']} Moteur : {TECHNOS[nef['techno']].nom.lower()}. Vitesse prévue : {nef['vitesse']:.0%} de celle de la lumière. "
+                                       f"Arrivée vers {arrivee:.0f}, après {nef['a_bord']:.0f} ans à bord."}
         ailleurs = ecrite["de"] if pret and self.lieu != ecrite["de"] else None
         nee = H.mission(self.monde, self.lieu, self.mois(self.jour - self.quai), self.equipage, ailleurs)
         if nee:
@@ -85,8 +104,16 @@ class Carriere:
         """Le temps passe pour le bord et, chaque mois, pour le monde."""
         self.jour += 1
         while self.monde["mois"] < self.mois(self.jour):
+            self._primes()
+            self._murir()
+            for quoi, id_ in self.bord.monde.avancer(1):
+                if quoi == "découverte" and TECHNOS[id_].palier >= 3 and not TECHNOS[id_].generique and self.bord.vue(id_) != "cachée":
+                    self.noter(f"Découverte : {TECHNOS[id_].nom}.")
+            H.entrer_dans_l_ere(self.monde, self.bord.monde.effets())
             for n in H.avancer(self.monde):
                 self.noter(f"Nouvelle [{n['id']}] : {H.texte(self.monde, n)}")
+                if n["type"] == "chute":
+                    self.decouvrir("crise_politique")
                 if n["type"] == "decouvert":
                     self.relations[n["g"]] -= 8
 
@@ -156,7 +183,7 @@ class Carriere:
     def connue(self, type_):
         """Les équipements avancés se découvrent avec les grades et les technologies."""
         t = C.TUILES[type_]
-        return self.rang >= t.get("rang", 0) and (not t.get("techno") or self.rang >= C.TECHNOLOGIES[t["techno"]]["rang"])
+        return self.rang >= t.get("rang", 0) and (not t.get("techno") or self.bord.vue(t["techno"]) == "visible")
 
     def _verifier_moyens(self, type_, materiau):
         if self.rang < C.TUILES[type_].get("rang", 0):
@@ -164,9 +191,9 @@ class Carriere:
         t, m, niveau = C.TUILES[type_], C.MATERIAUX[materiau], C.LIEUX[self.lieu]["niveau"]
         for techno in (t.get("techno"), m["techno"]):
             if techno and self.technos[techno] == C.INCONNU:
-                raise Interdit(f"Technologie inconnue : {C.TECHNOLOGIES[techno]['nom']}.")
+                raise Interdit(f"Technologie inconnue : {TECHNOS[techno].nom}.")
             if techno and self.technos[techno] == C.UTILISE and niveau < 3:
-                raise Interdit(f"{C.TECHNOLOGIES[techno]['nom']} : l'équipage ne la comprend pas encore, il faut un chantier de niveau 3.")
+                raise Interdit(f"{TECHNOS[techno].nom} : l'équipage ne la comprend pas encore, il faut un chantier de niveau 3.")
         requis = max(t["niveau"], m["niveau"])
         if niveau < requis:
             raise Interdit(f"Chantier de niveau {requis} nécessaire ; {self.lieu} est au niveau {niveau}.")
@@ -201,7 +228,7 @@ class Carriere:
             t["reste"] = self._heures(type_, materiau)
         tonnes, composants = (n * len(taches) for n in recette(type_, materiau))
         manque = max(0.0, tonnes - self.stock[materiau])
-        cout = round(manque * self.prix(materiau) + composants * C.PRIX_COMPOSANT + 0.499)
+        cout = round(manque * self.prix(materiau) + composants * self.prix_composant() + 0.499)
         if cout > self.credits:
             raise Interdit(f"Il faut {cout} crédits, vous en avez {self.credits}.")
         self.credits -= cout
@@ -227,9 +254,11 @@ class Carriere:
             if t["etat"] < 1000 and (*c, couche) not in deja:
                 part = (1000 - t["etat"]) / 1000
                 tonnes, composants = recette(t["type"], t["materiau"])
-                cout += part * (tonnes * self.prix(t["materiau"]) + composants * C.PRIX_COMPOSANT)
+                cout += part * (tonnes * self.prix(t["materiau"]) + composants * self.prix_composant())
                 taches.append({"action": "reparer", "couche": couche, "x": c[0], "y": c[1],
                                "reste": round(C.TUILES[t["type"]]["heures"] * part, 1)})
+        if "assurance_coque" in self.contrats:
+            cout *= C.CONTRATS["assurance_coque"]["reparations"]
         cout = round(cout + 0.499)
         # L'ONU paie ce qui manque : un garant ne reste pas bloqué à quai.
         avance = max(0, cout - self.credits)
@@ -247,39 +276,68 @@ class Carriere:
             if t["action"] == "poser":
                 tonnes, composants = recette(t["type"], t["materiau"])
                 self.stock[t["materiau"]] = round(self.stock[t["materiau"]] + tonnes, 3)
-                self.credits += composants * C.PRIX_COMPOSANT
+                self.credits += round(composants * self.prix_composant())
             rendus += 1
         return rendus
 
     @staticmethod
     def _en_route(t):
         """Travail qui avance aussi pendant un voyage."""
-        return t["action"] == "etudier" or t["action"] == "installer" and C.INSTALLATIONS[C.TECHNOLOGIES[t["techno"]]["installation"]["type"]][1]
+        return t["action"] == "installer" and INSTALLATIONS[TECHNOS[t["techno"]].installation][1]
 
     def installer(self, techno):
-        """Une technologie d'amélioration ne sert qu'une fois installée sur ce vaisseau."""
-        i = C.TECHNOLOGIES.get(techno, {}).get("installation")
-        if not i:
-            raise Interdit("Rien à installer : cette technologie permet de poser une tuile ou un matériau." if techno in C.TECHNOLOGIES else f"Technologie inconnue : {techno}.")
-        nom, en_route, niveau = C.INSTALLATIONS[i["type"]]
-        if self.technos[techno] == C.INCONNU:
-            raise Interdit("Il faut d'abord l'acquérir.")
-        if techno in self.vaisseau.ameliorations or any(t["action"] == "installer" and t["techno"] == techno for t in self.travaux):
-            raise Interdit("C'est déjà installé, ou en cours.")
-        if not en_route:
-            self._a_quai()
-            if C.LIEUX[self.lieu]["niveau"] < niveau:
-                raise Interdit(f"{nom[0].upper() + nom[1:]} : chantier de niveau {niveau} nécessaire.")
-        n = 1 if i["type"] in ("logiciel", "equipage") else sum(t["type"] == i["cible"] for _, t in self.vaisseau.tuiles())
-        if not n:
-            raise Interdit(f"Aucune tuile concernée : {C.TUILES[i['cible']]['nom'].lower()}.")
-        cout = n * i.get("composants", 0) * C.PRIX_COMPOSANT
+        """Une technologie ne sert qu'une fois installée sur ce vaisseau."""
+        t = TECHNOS.get(techno)
+        if not t:
+            raise Interdit(f"Technologie inconnue : {techno}.")
+        if t.installation == "monde":
+            raise Interdit("Rien à installer : ses effets viennent du monde.")
+        if any(x["action"] == "installer" and x["techno"] == techno for x in self.travaux):
+            raise Interdit("L'installation est déjà commandée.")
+        niveau = S.NIVEAUX.get(t.installation, 0)
+        if niveau and not self.mission and C.LIEUX[self.lieu]["niveau"] < niveau:
+            raise Interdit(f"Chantier de niveau {niveau} nécessaire ; {self.lieu} est au niveau {C.LIEUX[self.lieu]['niveau']}.")
+        cibles = S.CIBLES.get(t.cible, (t.cible,)) if t.cible else ()
+        if cibles and not any(self.vaisseau.nombre(x) for x in cibles):
+            raise Interdit(f"Il faut d'abord à bord : {' ou '.join(C.TUILES[x]['nom'].lower() for x in cibles)}.")
+        cout = round(S.composants(techno) * self.prix_composant())
         if cout > self.credits:
             raise Interdit(f"Il faut {cout} crédits, vous en avez {self.credits}.")
+        try:
+            r = self.bord.installer(techno, not self.mission)
+        except Refus as e:
+            raise Interdit(str(e)) from None
+        self.bord.installees.discard(techno)  # seulement une fois le travail fini
         self.credits -= cout
-        heures = i["heures"] * (2 if self.technos[techno] == C.UTILISE else 1)
-        self.travaux += [{"action": "installer", "techno": techno, "reste": heures} for _ in range(n)]
-        return {"nom": nom, "taches": n, "cout": cout, "heures": n * heures}
+        heures = r["heures"] * (2 if self.technos[techno] == C.UTILISE else 1)
+        n = 6 if t.installation == "carlingue" else 2 if niveau else 1  # plusieurs équipes sur les grands travaux
+        self.travaux += [{"action": "installer", "techno": techno, "reste": heures / n} for _ in range(n)]
+        return {"nom": INSTALLATIONS[t.installation][0], "taches": n, "cout": cout, "heures": heures}
+
+    def prix_composant(self):
+        """Les pièces suivent les coûts du monde et le savoir du bord."""
+        return C.PRIX_COMPOSANT * (1 + self.effet("couts_pieces")) * H.cout_de_l_ere(self.monde)
+
+    def effet(self, cle):
+        """Part gagnée ou perdue grâce aux technologies du bord : 0.1 pour +10 %."""
+        return self.vaisseau.effets.get(cle, 0) / 100
+
+    def decouvrir(self, *faits):
+        """Un fait vécu peut révéler un champ entier de l'arbre. Il faut du temps pour en prendre la mesure : un à la fois."""
+        utiles = {fait for b, (_, fait) in REVELATIONS.items() if b not in self.bord.branches}
+        self.vecus += [f for f in dict.fromkeys(faits) if f in utiles and f not in self.vecus]
+        self._murir()
+
+    def _murir(self):
+        if self.vecus and self.jour >= self.prochain_champ:
+            ouverts = self.bord.evenement(self.vecus.pop(0))
+            for b in ouverts:
+                self.noter(f"Un nouveau champ s'ouvre : {DOMAINES[b].lower()}.")
+            if ouverts:
+                self.prochain_champ = self.jour + C.DELAI_CHAMP
+
+    def _actualiser(self):
+        self.vaisseau.effets = S.effets(self.bord)
 
     def sortir(self):
         """Une journée de réparations dans l'espace, à deux, pendant une mission."""
@@ -296,15 +354,17 @@ class Carriere:
         reparables = [(c, t) for _, c, couche in abimees if self.stock[(t := self.vaisseau.cases[c][couche])["materiau"]] > 0]
         if not reparables:
             raise Interdit("La soute n'a plus le matériau nécessaire.")
+        self.decouvrir("sortie")
         self.mission["duree"] += 1
         drones = self.vaisseau.somme("drones") > 0  # ils portent et éclairent : moins de risque, plus de travail
         habilete = sum(self.equipage[n]["technique"] for n in valides) / 2000
-        entrainement = self.vaisseau.facteur(None, "sortie") * (2 if drones else 1)
+        entrainement = max(0.5, 1 - self.effet("heures") + self.effet("securite") + self.effet("metier.sortie")) * (2 if drones else 1)
         self._route(1)
         if H.tirage(self.graine, "sortie", self.jour) % 1000 < (120 - 80 * habilete) / entrainement:
             blesse = valides[H.tirage(self.graine, "blesse", self.jour) % 2]
             repos = C.REPOS_BLESSURE // (2 if self.postes.get("medecin") else 1)
             self.equipage[blesse]["repos"] = self.jour + repos
+            self.decouvrir("amputation")
             self.noter(f"Sortie interrompue : {blesse} se blesse, {repos} jours de repos.")
             return self.journal[-1][1]
         heures, faites = 2 * C.HEURES_SORTIE * habilete * entrainement, 0
@@ -335,31 +395,30 @@ class Carriere:
         return None
 
     def _finir(self, t):
-        if t["action"] == "etudier":
-            self.technos[t["techno"]] = max(self.technos[t["techno"]], C.COMPRIS)
-            self.noter(f"L'équipage comprend maintenant : {C.TECHNOLOGIES[t['techno']]['nom']}.")
-            return
         if t["action"] == "installer":
             if not any(u["action"] == "installer" and u["techno"] == t["techno"] for u in self.travaux):
-                self.vaisseau.ameliorations.append(t["techno"])
-                self.noter(f"Installé à bord : {C.TECHNOLOGIES[t['techno']]['nom']}.")
+                if self.bord:  # absent d'une simple estimation
+                    self.bord.installees.add(t["techno"])
+                    self._actualiser()
+                    self.noter(f"Installé à bord : {TECHNOS[t['techno']].nom}.")
             return
         ancienne = self._appliquer(self.vaisseau, t)
         if ancienne:  # on récupère la moitié du matériau
             tonnes, _ = recette(ancienne["type"], ancienne["materiau"])
             self.stock[ancienne["materiau"]] = round(self.stock[ancienne["materiau"]] + tonnes / 2, 3)
-        if t["action"] == "poser":
+        if t["action"] == "poser" and self.bord:
+            self.decouvrir("chantier")
             for techno in {C.TUILES[t["type"]].get("techno"), C.MATERIAUX[t["materiau"]]["techno"]} - {None}:
-                self.poses[techno] += 1
+                self.poses[techno] = self.poses.get(techno, 0) + 1
                 if self.technos[techno] == C.COMPRIS and self.poses[techno] >= C.POSES_POUR_MAITRISER:
-                    self.technos[techno] = C.MAITRISE
-                    self.noter(f"L'équipage maîtrise : {C.TECHNOLOGIES[techno]['nom']}.")
+                    self.bord.pratiquer(techno)
+                    self.noter(f"L'équipage maîtrise : {TECHNOS[techno].nom}.")
 
     def _travailler(self, heures, en_route):
         """Un jour : chacun prend la première tâche libre, les plus habiles d'abord."""
         occupes = {}
         rendement = self.encadrement()[2]
-        chef, savant = 1 + 0.2 * self.talent("machines"), 1 + 0.5 * self.talent("science")
+        chef = (1 + 0.2 * self.talent("machines")) * (1 + self.effet("fabrication")) / max(0.4, 1 + self.effet("heures"))
         for nom in sorted(self.equipage, key=lambda n: (-self.equipage[n]["technique"], n)):
             personne = self.equipage[nom]
             reste = heures if personne.get("repos", 0) <= self.jour else 0
@@ -369,7 +428,7 @@ class Carriere:
                 if (en_route and not self._en_route(t)) or occupes.get(id(t), 0) >= PAR_TACHE:
                     continue
                 occupes[id(t)] = occupes.get(id(t), 0) + 1
-                efficacite = personne["technique"] / 1000 * (0.6 + 0.8 * personne["confiance"] / 1000) * rendement * (savant if t["action"] == "etudier" else chef)
+                efficacite = personne["technique"] / 1000 * (0.6 + 0.8 * personne["confiance"] / 1000) * rendement * chef
                 passe = min(reste, t["reste"] / efficacite)
                 t["reste"] -= passe * efficacite
                 t["commence"] = True
@@ -390,13 +449,16 @@ class Carriere:
             self.quai += 1
             V.a_quai(self)
             self._travailler(HEURES_QUAI, False)
+            self._rechercher(HEURES_QUAI / 2)
             if self.quai > delai and (self.quai - delai) % 5 == 1:
                 self.relations["ONU"] -= 1
                 self.noter("L'ONU s'impatiente : 1 crédit relationnel perdu.")
 
     def estimer(self):
         """Jours de chantier restants, calculés avec les vraies règles."""
-        essai = Carriere.importer(self.exporter())
+        essai = copy(self)
+        essai.bord, essai.journal, essai.vaisseau = None, [], self.vaisseau.copie()
+        essai.travaux, essai.equipage, essai.stock, essai.poses = (deepcopy(x) for x in (self.travaux, self.equipage, self.stock, self.poses))
         jours = 0
         while essai.travaux and jours < 400:
             essai._travailler(HEURES_QUAI, False)
@@ -415,26 +477,96 @@ class Carriere:
 
     def acquerir(self, techno):
         self._a_quai()
-        if techno not in C.TECHNOLOGIES:
+        if techno not in TECHNOS:
             raise Interdit(f"Technologie inconnue : {techno}.")
-        t = C.TECHNOLOGIES[techno]
         if self.technos[techno]:
             raise Interdit("Vous l'avez déjà.")
-        if self.rang < t["rang"]:
-            raise Interdit(f"Grade requis : {C.GRADES[t['rang']]['nom']}.")
-        for f, n in t["cout"].items():
-            if self.relations[f] < n:
+        if self.rang < S.rang(techno):
+            raise Interdit(f"Grade requis : {C.GRADES[S.rang(techno)]['nom']}.")
+        f, n, licence = C.LIEUX[self.lieu]["faction"], S.prix(techno), S.prix_licence(techno)
+        try:
+            self.bord._verifier(techno)
+            if licence and self.credits < licence:
+                raise Interdit(f"Il faut {licence} crédits, vous en avez {self.credits}.")
+            if not licence and self.relations[f] < n:
                 raise Interdit(f"Il faut {n} crédits relationnels ({f}), vous en avez {self.relations[f]}.")
-        for f, n in t["cout"].items():
+            if not S.en_vente(self.bord, techno, self.lieu):
+                raise Interdit(f"{self.lieu} n'en dispose pas aujourd'hui. Un autre port peut-être, ou plus tard.")
+            self.bord.acquerir(techno, self.lieu)
+        except Refus as e:
+            raise Interdit(str(e)) from None
+        if licence:
+            self.credits -= licence
+        else:
             self.relations[f] -= n
-        self.technos[techno] = C.UTILISE
+        self._actualiser()
+        return f"{licence} crédits" if licence else f"{n} crédits relationnels ({f})"
+
+    def contrat(self, cle):
+        """Signe un contrat, ou le résilie. Seule sa clause fait arriver des mises à jour."""
+        self._a_quai()
+        if cle not in C.CONTRATS:
+            raise Interdit("Contrats : " + ", ".join(C.CONTRATS) + ".")
+        if cle == "service_onu":
+            raise Interdit("C'est votre contrat de travail : il ne se résilie pas pendant le premier acte.")
+        if cle in self.contrats:
+            self.contrats.remove(cle)
+            return False
+        prime = C.CONTRATS[cle]["prime"]
+        if self.credits < prime:
+            raise Interdit(f"Il faut {prime} crédits pour le premier mois, vous en avez {self.credits}.")
+        self.credits -= prime
+        self.contrats.append(cle)
+        return True
+
+    def _primes(self):
+        """Chaque mois. Une prime impayée met fin au contrat."""
+        for cle in list(self.contrats):
+            prime = C.CONTRATS[cle]["prime"]
+            if prime > self.credits:
+                self.contrats.remove(cle)
+                self.noter(f"{C.CONTRATS[cle]['nom']} : prime impayée, contrat rompu.")
+            else:
+                self.credits -= prime
+
+    def _mises_a_jour(self):
+        """En accostant, chaque contrat livre au plus une mise à jour informatique."""
+        for cle in self.contrats:
+            techno = S.au_contrat(self.bord, C.CONTRATS[cle]["domaines"], self.lieu)
+            if techno:
+                S.mettre_a_jour(self.bord, techno)
+                self.noter(f"Mise à jour comprise dans : {C.CONTRATS[cle]['nom'].lower().replace('onu', 'ONU')}. {TECHNOS[techno].nom} ({techno}).")
+        self._actualiser()
 
     def etudier(self, techno):
-        if self.technos.get(techno) != C.UTILISE:
-            raise Interdit("On étudie une technologie acquise et pas encore comprise.")
-        if any(t["action"] == "etudier" and t["techno"] == techno for t in self.travaux):
-            raise Interdit("L'étude est déjà en cours.")
-        self.travaux.append({"action": "etudier", "techno": techno, "reste": C.TECHNOLOGIES[techno]["etude"]})
+        """Met en file d'étude, avec tout ce qu'il faut comprendre avant."""
+        if techno not in TECHNOS:
+            raise Interdit(f"Technologie inconnue : {techno}.")
+        if techno in self.bord.file:
+            raise Interdit("L'étude est déjà en file.")
+        try:
+            return self.bord.ajouter(techno)
+        except Refus as e:
+            raise Interdit(str(e)) from None
+
+    def _rechercher(self, heures):
+        """Les esprits les plus compétents font avancer la file ; deux au départ, plus à mesure que le bord grandit."""
+        if not self.bord or not self.bord.file:
+            return
+        n = 2 + len(self.equipage) // 20
+        valides = sorted((k for k, p in self.equipage.items() if p.get("repos", 0) <= self.jour), key=lambda k: (-self.equipage[k]["competence"], k))[:n]
+        if not valides:
+            return
+        travail = heures * sum(self.equipage[k]["competence"] for k in valides) / 1000 * (1 + 0.5 * self.talent("science")) * (1 + self.effet("apprentissage"))
+        qui = valides[self.jour % len(valides)]
+        for quoi, id_ in self.bord.etudier(travail, qui):
+            if quoi == "comprise":
+                self.noter(f"{qui} comprend maintenant : {TECHNOS[id_].nom} ({id_}).")
+            elif quoi == "impasse":
+                self.noter(f"Impasse : {TECHNOS[id_].nom}. Le temps est perdu, mais une piste voisine s'éclaire.")
+            else:
+                self.noter(f"Un nouveau champ s'ouvre : {DOMAINES[id_].lower()}.")
+        self._actualiser()
 
     # --- Équipage --------------------------------------------------------------------
     def places(self):
@@ -515,6 +647,10 @@ class Carriere:
     def _quitter(self, nom):
         self.postes = {k: v for k, v in self.postes.items() if v != nom}
         del self.equipage[nom]
+        perdues = self.bord.perdre(nom)
+        if perdues:
+            self.noter(f"{nom} emporte ce que personne d'autre ne savait : {TECHNOS[perdues[0]].nom}" + (f" et {len(perdues) - 1} autres." if len(perdues) > 1 else "."))
+        self._actualiser()
 
     # --- Vie à bord ------------------------------------------------------------------
     def regler_rythme(self, rythme):
@@ -564,6 +700,8 @@ class Carriere:
             etapes = list(m["etapes"])
             i = next((i for i, e in enumerate(etapes) if e["moment"] == "arrivee"), len(etapes))
             m = {**m, "etapes": [*etapes[:i], affaire, *etapes[i:]]}
+        if m.get("passagers"):
+            self.decouvrir("personnalite")
         self.mission = {"contenu": m, "etape": -1, "duree": duree, "jours": 0}
         if "fait" in m:
             H.fait(self.monde, m["fait"])["porte"] = True
@@ -593,6 +731,7 @@ class Carriere:
             self.mission["jours"] += 1
             self.credits = max(0, self.credits + self.solde_nette())
             self._travailler(HEURES_ROUTE, True)
+            self._rechercher(HEURES_ROUTE)
             V.journee(self)
 
     def _avancer(self):
@@ -617,6 +756,7 @@ class Carriere:
         choix, obstacle = options[numero - 1]
         if obstacle:
             raise Interdit(f"Impossible : {obstacle}.")
+        self.decouvrir(*self.etape().get("decouvre", ()))
         e, resultat = choix["effets"], [choix["suite"]]
         for f, n in e.get("rel", {}).items():
             self.relations[f] += n
@@ -652,6 +792,7 @@ class Carriere:
         coques = sorted(c for c, d in self.vaisseau.cases.items() if d["structure"] and d["structure"]["type"] == "coque")
         n = int.from_bytes(sha256(f"{self.graine}|choc|{self.jour}|{self.service}".encode()).digest()[:4], "big")
         x, y = coques[n % len(coques)]
+        self.decouvrir("attaque")
         protege = 0.6 if self.vaisseau.nombre("bouclier") else 1  # il dévie la part ionisée du souffle
         avant = sum(not e for _, e in self.vaisseau.compartiments())
         protege *= 0.85 if self.postes.get("armement") else 1
@@ -670,7 +811,12 @@ class Carriere:
         m = self.mission["contenu"]
         self.lieu, self.quai, self.recrues, self.reportee = m["vers"], 0, 0, False
         self._agrandir_cale()
-        self.credits += m["indemnite"]
+        self.credits += round(m["indemnite"] * (1 + self.effet("commerce")))
+        self.decouvrir(*{"Mars": ("escale_mars",), "Ceinture": ("escale_ceinture",), "Vénus": ("laboratoire",)}.get(self.lieu, ()))
+        self._mises_a_jour()
+        entendues = self.bord.escale(self.lieu)
+        if entendues:
+            self.noter("On parle au port de : " + ", ".join(TECHNOS[t].nom.lower() for t in entendues) + ".")
         for p in self.equipage.values():  # l'expérience d'une mission, de moins en moins forte
             p["competence"] += (1000 - p["competence"]) // 40
         if m["id"] in ("courrier", "histoire"):
@@ -686,16 +832,18 @@ class Carriere:
             self.acte += 1
             if m["id"] == "escorte_aurore":
                 H.ajouter(self.monde, "parole", H.PAROLE, "ONU", texte="L'Aurore quitte le Système solaire, escortée par La Parole")
+                S.retarder_nef(self.bord, H.PARTIE + (self.jour - self.mission["duree"]) / 365)
+                self.decouvrir("escorte_nef", "colons")
         self.noter(f"Arrivée : {m['vers']}. Mission accomplie, {m['indemnite']} crédits d'indemnité.")
         self.mission = None
 
     # --- Sauvegarde -------------------------------------------------------------------
-    CHAMPS = ("graine", "jour", "lieu", "credits", "service", "relations", "stock", "technos", "poses", "equipage", "monde", "vie", "postes", "recrues",
+    CHAMPS = ("graine", "jour", "lieu", "credits", "service", "relations", "stock", "poses", "equipage", "contrats", "vecus", "prochain_champ", "monde", "vie", "postes", "recrues",
               "travaux", "drapeaux", "acte", "courriers", "reportee", "mission", "quai", "journal")
 
     def exporter(self):
         d = {k: getattr(self, k) for k in self.CHAMPS}
-        return json.loads(json.dumps({"version": SAUVEGARDE, "vaisseau": self.vaisseau.exporter(), **d}))
+        return json.loads(json.dumps({"version": SAUVEGARDE, "vaisseau": self.vaisseau.exporter(), "savoir": S.exporter(self.bord), **d}))
 
     @classmethod
     def importer(cls, d):
@@ -706,4 +854,5 @@ class Carriere:
         for k in cls.CHAMPS:
             setattr(p, k, d[k])
         p.vaisseau = Vaisseau.importer(d["vaisseau"])
+        p.bord = S.importer(d["graine"], d["savoir"])
         return p

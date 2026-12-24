@@ -58,6 +58,35 @@ def fait(m, i):
     return m["faits"][i]
 
 
+# --- L'époque : ce que les technologies changent au monde -----------------------------------
+def _douce(v, plafond):
+    """Un cumul qui grandit toute la partie, ramené à un effet borné."""
+    return plafond * v / (abs(v) + 100)
+
+
+def entrer_dans_l_ere(m, effets):
+    """effets : {variable de civilisation: points depuis 2155}, venus de l'arbre des technologies."""
+    m["ere"] = {k: round(v, 1) for k, v in effets.items() if v}
+
+
+def _ere(m, **poids):
+    return sum(p * m.get("ere", {}).get(k, 0) for k, p in poids.items())
+
+
+def cout_de_l_ere(m):
+    return 1 + _douce(_ere(m, couts=1), 0.5)
+
+
+def equilibre(m, cle):
+    """Niveau vers lequel tendent réserves, soutien et hostilité, selon l'époque."""
+    if "|" in cle:
+        separes = "ONU" in cle and ("Mars" in cle or "Ceinture" in cle)
+        return min(95, max(5, round(m["rancunes"][cle] + _douce(_ere(m, conflits=2), 25) + _douce(_ere(m, autonomie=2), 20) * separes)))
+    if cle == "reserve":
+        return round(50 + _douce(_ere(m, prosperite=1, ressources=-2, ecologie=1), 25))
+    return round(50 + _douce(_ere(m, sante=2, demographie=1, inegalites=-3, surveillance=-1), 25))
+
+
 def ajouter(m, type_, f, g=None, causes=(), **plus):
     n = {"id": len(m["faits"]), "mois": m["mois"], "type": type_, "f": f, "g": g, "causes": sorted(set(causes)), **plus}
     m["faits"].append(n)
@@ -167,8 +196,8 @@ def avancer(m):
         a_sec = m["factions"][vendeur]["reserve"] < 20  # un vendeur en crise livre mal : la pénurie se propage
         if a_sec and m["sources"].get(f"{vendeur}.reserve") is not None:
             m["sources"][f"{f}.reserve"] = m["sources"][f"{vendeur}.reserve"]
-        modifier(m, f"{f}.reserve", (-7 if f in m["embargos"] else -2 if a_sec else 2 * (e["reserve"] < 50) - (e["reserve"] > 50)) + hasard % 5 - 2)
-        modifier(m, f"{f}.soutien", -2 if e["reserve"] < 20 else (e["soutien"] < 50) - (e["soutien"] > 50))
+        modifier(m, f"{f}.reserve", (-7 if f in m["embargos"] else (-2 if e["reserve"] > 25 else 1) if a_sec else 2 * (e["reserve"] < equilibre(m, "reserve")) - (e["reserve"] > equilibre(m, "reserve"))) + hasard % 5 - 2)
+        modifier(m, f"{f}.soutien", -2 if e["reserve"] < 20 else (e["soutien"] < equilibre(m, "soutien")) - (e["soutien"] > equilibre(m, "soutien")))
         modifier(m, f"{f}.credit", (e["credit"] < 60) - (e["credit"] > 60))
         if hasard // 10 % 1000 < 12:
             agir(m, "accident", f)
@@ -183,7 +212,7 @@ def avancer(m):
                 fait(m, causes[0])["secret"] = False
                 fait(m, causes[0])["su"] = True
     for h, v in m["hostilite"].items():
-        modifier(m, h, (v < m["rancunes"][h]) - (v > m["rancunes"][h]) if m["mois"] % 2 else 0)
+        modifier(m, h, (v < equilibre(m, h)) - (v > equilibre(m, h)) if m["mois"] % 2 else 0)
     for n in list(m["faits"][:avant]):  # les mensonges du capitaine peuvent aussi se savoir
         if n["type"] == "mensonge" and n["secret"] and m["mois"] - n["mois"] >= 3 and tirage(g0, "parole", n["id"], m["mois"]) % 100 < 6:
             n["secret"] = False
@@ -333,7 +362,7 @@ def _verifier(n):
               "Tout concorde. Pour une fois, l'accusation repose sur quelque chose.") if n["type"] == "accusation" else \
         f"La même faute revient dans deux codes. Elle désigne un bureau précis : l'ordre venait {DE[n['f']]}."
     savoir = {"savoir": n["id"], "drapeau": f"su_{n['id']}"} if n.get("secret") else {}
-    return [{"moment": "route", "texte": "Le dossier scellé tient en quelques pages. Tomas y trouve une signature qui lui rappelle quelque chose.",
+    return [{"moment": "route", "decouvre": ["message_douteux"], "texte": "Le dossier scellé tient en quelques pages. Tomas y trouve une signature qui lui rappelle quelque chose.",
              "choix": [{"texte": "Comparer avec l'archive du bord", "exige": "archive", "effets": {"jours": 3, "service": 2, **savoir}, "suite": preuve},
                        {"texte": "Porter le dossier tel quel", "effets": {}, "suite": "Vous n'êtes pas juge. C'est ce que vous vous dites."}]}]
 
@@ -377,7 +406,7 @@ def _rencontre(m, n):
         return []
     if sort == 1 or n["type"] not in EPAVES:
         savoir = {"savoir": n["id"], "drapeau": f"su_{n['id']}"} if n.get("secret") else {}
-        return [{"moment": "route",
+        return [{"moment": "route", "decouvre": ["drone_croise", "piratage_subi"],
                  "texte": "Un drone se cale dans votre sillage, à une accélération qui tuerait un humain. Puis les écrans du bord changent de cap tout seuls.",
                  "choix": [{"texte": "Couper les réseaux et piloter à la main", "effets": {"jours": 2, "service": 4},
                             "suite": "Le vaisseau redevient lent, sourd, et à vous. C'est pour cela qu'il y a quelqu'un à bord."},
@@ -386,7 +415,9 @@ def _rencontre(m, n):
                             "suite": "L'équipe rouge lui montre un faux vaisseau. " + (f"Elle suit ses ordres jusqu'à leur source : {LE[n['f']]}." if savoir else "Elle remonte jusqu'à un relais abandonné.")},
                            {"texte": "Lancer vos drones", "exige": "hangar", "effets": {"service": 4, "choc": 250}, "suite": "Tout se joue en deux secondes. Les vôtres reviennent, sauf un éclat."}]}]
     situation, trouve = EPAVES[n["type"]]
-    return [{"moment": "route", "texte": situation,
+    vecu = {"faux_message": ["epave", "message_douteux"], "embargo": ["ia_rencontree", "drone_croise"], "penurie": ["ia_rencontree"], "refugies": ["colons", "epave"],
+            "chute": ["personnalite"]}.get(n["type"], ["epave"])
+    return [{"moment": "route", "decouvre": vecu, "texte": situation,
              "choix": [{"texte": "Accoster par le sas", "exige": "sas", "effets": {"jours": 3, "service": 5, "confiance_tous": 20, "choc": 200}, "suite": "La manœuvre racle la coque. " + trouve},
                        {"texte": "Envoyer la navette", "exige": "navette", "effets": {"jours": 1, "service": 6, "confiance_tous": 20}, "suite": trouve},
                        {"texte": "Envoyer un drone, sans ralentir", "exige": "hangar", "effets": {"service": 2}, "suite": "Le drone fait ce qu'il peut. Il n'a pas de visage à montrer."},

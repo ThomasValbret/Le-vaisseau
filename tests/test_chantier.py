@@ -4,8 +4,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from technologies.catalogue import DOMAINES, TECHNOS
+from technologies.partie import REVELATIONS
+
 from chantier import histoire as H
 from chantier import contenu as C
+from chantier import savoir as S
 from chantier import vie as V
 from chantier.carriere import Carriere
 from chantier.interface import executer
@@ -18,9 +22,14 @@ class Contenu(unittest.TestCase):
         self.assertEqual(len({t["symbole"] for t in C.TUILES.values()}), len(C.TUILES))
         for t in C.TUILES.values():
             self.assertLessEqual(set(t["materiaux"]), set(C.MATERIAUX))
-            self.assertIn(t.get("techno"), {None, *C.TECHNOLOGIES})
-        for t in C.TECHNOLOGIES.values():
-            self.assertLessEqual(set(t["cout"]), set(C.FACTIONS))
+            self.assertIn(t.get("techno"), {None, *TECHNOS})
+        for m in C.MATERIAUX.values():
+            self.assertIn(m["techno"], {None, *TECHNOS})
+        for t in TECHNOS.values():
+            self.assertLessEqual(set(S.CIBLES.get(t.cible, (t.cible,))), {None, *C.TUILES})
+        for x in C.CONTRATS.values():
+            self.assertLessEqual(set(x["domaines"]), set(DOMAINES))
+        self.assertEqual(set(S.PORTS), set(C.LIEUX))
         for a, b in itertools.combinations(C.LIEUX, 2):
             self.assertTrue((a, b) in C.DISTANCES or (b, a) in C.DISTANCES)
 
@@ -113,13 +122,17 @@ class Chantier(unittest.TestCase):
             self.c.poser("moteur", [(23, 5)])
 
     def test_technologie_acquise_etudiee_maitrisee(self):
+        with self.assertRaisesRegex(Interdit, "entendu parler"):
+            self.c.acquerir("titane")
+        self.c.bord.apercues.add("titane")
         self.c.acquerir("titane")
-        self.assertEqual(self.c.relations["ONU"], 2)
+        self.assertEqual(self.c.relations["ONU"], 5)
         self.c.credits = 9999
         lent = self.c.poser("coque", [(3, 3)], "titane")["heures"]
         self.finir()
-        self.c.etudier("titane")
-        self.finir()
+        self.assertEqual(self.c.etudier("titane")[-1], "titane")
+        while self.c.bord.file:
+            self.c.passer(1)
         self.assertEqual(self.c.technos["titane"], C.COMPRIS)
         self.c.poser("coque", [(3, y) for y in range(4, 8)], "titane")
         self.finir()
@@ -251,6 +264,15 @@ class Histoire(unittest.TestCase):
             self.assertTrue(all(0 <= v <= 100 for v in m["hostilite"].values()))
         self.assertLess(orphelins / total, 0.05)
 
+    def test_le_monde_ne_s_effondre_pas(self):
+        for graine in range(20):
+            m = H.nouveau(graine)
+            vides = 0
+            for _ in range(240):
+                H.avancer(m)
+                vides += all(e["reserve"] < 10 for e in m["factions"].values())
+            self.assertLess(vides, 12, graine)
+
     def test_missions_nees_du_monde(self):
         """Chaque mission possible est complète, et chaque choix s'applique."""
         types = set()
@@ -307,18 +329,24 @@ class Histoire(unittest.TestCase):
 class MisesAJour(unittest.TestCase):
     def prete(self, techno, lieu="Terre"):
         c = Carriere()
-        c.credits, c.lieu, c.technos[techno] = 5000, lieu, C.COMPRIS
+        c.credits, c.lieu = 5000, lieu
+        c.bord._savoir(techno, C.COMPRIS, ["Maud"])
         return c
 
     def test_une_technologie_ne_sert_qu_une_fois_installee(self):
-        for k, champ in (("ergols_optimises", "ergols"), ("membranes_air", "air"), ("fluide_caloporteur", "evacuation")):
+        for k, champ in (("membranes_air", "air"), ("fluide_caloporteur", "evacuation"), ("titane", None)):
             with self.subTest(techno=k):
                 c = self.prete(k)
-                avant = c.vaisseau.bilan()[champ]
+                avant, effets = c.vaisseau.bilan(), dict(c.vaisseau.effets)
+                self.assertEqual(effets, {})
                 c.installer(k)
-                self.assertEqual(c.vaisseau.bilan()[champ], avant)
+                self.assertEqual(c.vaisseau.bilan(), avant)
+                with self.assertRaisesRegex(Interdit, "déjà"):
+                    c.installer(k)
                 c.passer(c.estimer())
-                self.assertGreater(c.vaisseau.bilan()[champ], avant)
+                self.assertTrue(c.vaisseau.effets)
+                if champ:
+                    self.assertGreater(c.vaisseau.bilan()[champ], avant[champ])
                 self.assertEqual(Carriere.importer(c.exporter()).vaisseau.bilan(), c.vaisseau.bilan())
                 with self.assertRaisesRegex(Interdit, "déjà"):
                     c.installer(k)
@@ -334,10 +362,90 @@ class MisesAJour(unittest.TestCase):
         with self.assertRaisesRegex(Interdit, "niveau 3"):
             c.installer("coque_alveolee")
 
-    def test_coque_alveolee_encaisse_mieux(self):
+    def test_coque_renforcee_encaisse_mieux(self):
         a, b = Vaisseau.depart(), Vaisseau.depart()
-        b.ameliorations = ["coque_alveolee"]
+        b.effets = {"resistance": 20}
         self.assertLess(a.frapper((3, 2), 800)["etat"], b.frapper((3, 2), 800)["etat"])
+
+    def test_rien_n_arrive_seul_a_bord(self):
+        """Le monde découvre pendant vingt ans ; sans contrat ni achat, le bord ne gagne rien."""
+        c = Carriere()
+        c.contrats, etats = [], dict(c.bord.etats)
+        c.bord.monde.avancer(240)
+        c._mises_a_jour()
+        self.assertEqual(c.bord.etats, etats)
+        self.assertEqual(c.vaisseau.effets, {})
+
+    def test_un_contrat_ne_livre_que_des_logiciels(self):
+        c = Carriere()
+        c.credits = 5000
+        for k in C.CONTRATS:
+            if k != "service_onu":
+                c.contrat(k)
+        etats = dict(c.bord.etats)
+        c._mises_a_jour()
+        nouvelles = set(c.bord.etats) - set(etats)
+        self.assertGreaterEqual(len(nouvelles), 2)
+        for k in nouvelles:
+            self.assertEqual((TECHNOS[k].installation, c.bord.etats[k]), ("logiciel", C.UTILISE))
+            self.assertIn(k, c.bord.installees)
+        with self.assertRaisesRegex(Interdit, "contrat de travail"):
+            c.contrat("service_onu")
+        c.credits = 0
+        c._primes()
+        self.assertEqual(c.contrats, ["service_onu"])
+
+    def test_l_offre_depend_du_port_et_grandit(self):
+        c = Carriere()
+        connues = [k for k in TECHNOS if c.bord.monde.connue(k) and TECHNOS[k].palier]
+        offre = {l: {k for k in connues if S.en_vente(c.bord, k, l)} for l in C.LIEUX}
+        self.assertGreater(len(offre["Terre"]), len(offre["Ceinture"]))
+        self.assertTrue(offre["Ceinture"] - offre["Terre"])
+        c.bord.monde.avancer(240)
+        for l in C.LIEUX:
+            self.assertGreater(len({k for k in connues if S.en_vente(c.bord, k, l)}), len(offre[l]))
+        k = next(k for k in connues if k not in offre["Terre"])
+        c.bord.monde.mois = 0
+        c.bord.apercues.add(k)
+        c.credits, c.service = 9999, 100
+        c.relations["ONU"] = 999
+        with self.assertRaisesRegex(Interdit, "dispose pas"):
+            c.acquerir(k)
+
+    def test_un_logiciel_s_achete_en_credits(self):
+        c = Carriere()
+        k = next(k for k, t in TECHNOS.items() if t.installation == "logiciel" and t.palier == 1 and S.en_vente(c.bord, k, "Terre"))
+        c.bord.apercues.add(k)
+        c.acquerir(k)
+        self.assertEqual((c.credits, c.relations["ONU"]), (150 - S.prix_licence(k), 10))
+
+    def test_les_champs_s_ouvrent_un_a_la_fois(self):
+        c = Carriere()
+        avant = len(c.bord.branches)
+        c.decouvrir("sortie", "epidemie", "attaque")
+        self.assertEqual(len(c.bord.branches), avant + 1)
+        c.passer(C.DELAI_CHAMP + 31)
+        self.assertGreater(len(c.bord.branches), avant + 1)
+
+    def test_chaque_fait_de_decouverte_peut_arriver(self):
+        import re
+        code = "".join(Path("chantier", f).read_text(encoding="utf-8") for f in ("carriere.py", "histoire.py", "vie.py"))
+        for _, fait in REVELATIONS.values():
+            self.assertRegex(code, re.escape(f'"{fait}"'))
+
+    def test_le_savoir_part_avec_les_gens(self):
+        c = self.prete("titane")
+        c.bord.detenteurs["titane"] = {"Lin"}
+        c._quitter("Lin")
+        self.assertEqual(c.technos["titane"], C.UTILISE)
+
+    def test_l_epoque_pese_sur_le_monde(self):
+        m = H.nouveau("parole")
+        H.entrer_dans_l_ere(m, {"prosperite": 200, "conflits": 60, "autonomie": 60, "couts": -60, "inegalites": 60})
+        self.assertGreater(H.equilibre(m, "reserve"), 50)
+        self.assertLess(H.equilibre(m, "soutien"), 50)
+        self.assertGreater(H.equilibre(m, "Mars|ONU"), m["rancunes"]["Mars|ONU"])
+        self.assertLess(H.cout_de_l_ere(m), 1)
 
     def test_zone_automatisee(self):
         c = Carriere()
@@ -373,6 +481,7 @@ class MisesAJour(unittest.TestCase):
             etat, acier, duree = c.vaisseau.cases[3, 2]["structure"]["etat"], c.stock["acier"], c.mission["duree"]
             c.sortir()
             self.assertEqual(c.mission["duree"], duree + 1)
+            self.assertIn("eva", c.bord.branches)
             if c.vaisseau.cases[3, 2]["structure"]["etat"] > etat:
                 self.assertLess(c.stock["acier"], acier)
                 issues.add("repare")
@@ -516,10 +625,13 @@ class CarriereComplete(unittest.TestCase):
         self.assertEqual(c.mission["jours"], c.mission["duree"] // 2)
         c.choisir(1)
         self.assertNotIn("Lin", c.equipage)
+        depart = S.nef(c.bord)["depart"]
         while c.mission:
             c = Carriere.importer(c.exporter())
             c.choisir(2 if len(c.choix()) == 3 else 1)
         self.assertEqual((c.lieu, c.acte), ("Terre", len(MISSIONS)))
+        self.assertGreaterEqual(S.nef(c.bord)["depart"], depart)
+        self.assertTrue("interstellaire" in c.bord.branches or "escorte_nef" in c.vecus)
 
     def test_un_local_porte_le_nom_de_ce_qu_il_contient(self):
         v = Vaisseau.depart()
@@ -551,7 +663,7 @@ class Interface(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = str(Path(d) / "partie.json")
             for ligne in ("aide", "plan", "etat", "catalogue", "materiaux", "technos", "mission", "journal", "monde", "pourquoi 0", "vie", "liens", "rythme calme", "priorite cuisine haute", "priorite machines basse", "quart cuisine", "fiche 3,3",
-                          "poser coque 3,3 3,5 aluminium", "plan", "finir", "acquerir titane", "etudier titane", "installer ergols_optimises", "sortie", "retirer 4,3", "annuler",
+                          "poser coque 3,3 3,5 aluminium", "plan", "finir", "acquerir titane", "etudier titane", "installer ergols_optimises", "technos chaleur", "contrats", "contrat suivi_medical", "port", "sortie", "retirer 4,3", "annuler",
                           "equipage", "postes", "partir", "1", "etat", f"sauver {f}", f"charger {f}", "dotation 1", "reparer", "jours 2"):
                 c, texte, suite = executer(c, ligne)
                 self.assertTrue(suite and texte, ligne)
@@ -562,7 +674,7 @@ class Interface(unittest.TestCase):
     def test_erreurs_sans_plantage(self):
         c = Carriere()
         for ligne in ("", "poser", "poser coque", "poser coque a,b", "poser zzz 3,3", "poser coque 3,3 zzz", "jours", "jours x", "jours 0",
-                      "9", "fiche", "charger /nexiste/pas", "zzz", "poser coque 0,0 9999,9999", "acquerir zzz", "etudier zzz", "dotation 999", "pourquoi", "pourquoi x", "rythme", "rythme zzz", "priorite", "priorite cuisine", "priorite zzz haute", "quart zzz", "installer", "installer zzz", "installer titane", "pourquoi 99999", "recruter", "recruter zzz", "recruter machines 99", "recruter a b c",
+                      "9", "fiche", "charger /nexiste/pas", "zzz", "poser coque 0,0 9999,9999", "acquerir zzz", "etudier zzz", "dotation 999", "pourquoi", "pourquoi x", "technos zzz", "techno zzz", "contrat zzz", "techno", "rythme", "rythme zzz", "priorite", "priorite cuisine", "priorite zzz haute", "quart zzz", "installer", "installer zzz", "installer titane", "pourquoi 99999", "recruter", "recruter zzz", "recruter machines 99", "recruter a b c",
                       "nommer", "nommer second", "promouvoir", "promouvoir Maud", "debarquer", "debarquer Jun"):
             avant = c.exporter()
             c, _, suite = executer(c, ligne)

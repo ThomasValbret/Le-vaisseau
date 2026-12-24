@@ -56,6 +56,7 @@ TUILES = {
     "radiateur": {"symbole": "r", "nom": "Radiateur", "lieu": "exterieur", "volume": 0.4, "heures": 10, "niveau": 1, "evacue": 50, "materiaux": ("acier", "aluminium", "composite")},
     "moteur": {"symbole": "M", "nom": "Moteur à fusion", "lieu": "exterieur", "volume": 1.2, "composants": 8, "heures": 60, "niveau": 3, "energie": -15, "chaleur": 10, "poussee": 20, "materiaux": ("acier", "titane")},
     "moteur_plasma": {"symbole": "W", "nom": "Moteur à plasma dense", "lieu": "exterieur", "volume": 1.2, "composants": 14, "heures": 90, "niveau": 3, "energie": -25, "chaleur": 25, "poussee": 34, "techno": "plasma", "materiaux": ("titane",)},
+    "arme": {"symbole": "t", "nom": "Tourelle", "lieu": "exterieur", "volume": 0.6, "composants": 8, "heures": 36, "niveau": 3, "energie": -8, "chaleur": 4, "techno": "tir_rapproche", "materiaux": METAUX},
     "antimissile": {"symbole": "a", "nom": "Antimissiles", "lieu": "exterieur", "volume": 0.5, "composants": 6, "heures": 30, "niveau": 3, "energie": -6, "chaleur": 3, "techno": "antimissile", "materiaux": METAUX},
 }
 for _t in TUILES.values():
@@ -68,33 +69,16 @@ INCONNU, UTILISE, COMPRIS, MAITRISE = range(4)
 ETATS_TECHNO = ("inconnue", "utilisée", "comprise", "maîtrisée")
 POSES_POUR_MAITRISER = 4
 
-# cout : crédits relationnels ; rang : grade minimal ; etude : heures d'équipage.
-TECHNOLOGIES = {
-    "titane": {"nom": "Soudure du titane", "cout": {"ONU": 8}, "rang": 0, "etude": 60},
-    "serre": {"nom": "Serre embarquée", "cout": {"Mars": 8}, "rang": 0, "etude": 80},
-    "antimissile": {"nom": "Antimissiles", "cout": {"ONU": 14}, "rang": 1, "etude": 100},
-    "composite": {"nom": "Composites carbone", "cout": {"Lune": 10}, "rang": 1, "etude": 120},
-    "bouclier": {"nom": "Bouclier magnétique", "cout": {"ONU": 20}, "rang": 2, "etude": 160},
-    "plasma": {"nom": "Plasma dense", "cout": {"Ceinture": 12, "ONU": 10}, "rang": 2, "etude": 200},
-    # Celles-ci améliorent ce qui existe, mais seulement une fois installées à bord.
-    "ergols_optimises": {"nom": "Poussée optimisée", "cout": {"ONU": 5}, "rang": 0, "etude": 40,
-                         "installation": {"type": "logiciel", "heures": 30, "cible": "reservoir", "champ": "poussee_jours", "facteur": 1.15}},
-    "membranes_air": {"nom": "Membranes à air", "cout": {"Vénus": 5}, "rang": 0, "etude": 50,
-                      "installation": {"type": "reglage", "heures": 10, "composants": 1, "cible": "recycleur", "champ": "air", "facteur": 1.25}},
-    "sorties_entrainees": {"nom": "Entraînement aux sorties", "cout": {"Ceinture": 5}, "rang": 0, "etude": 40,
-                           "installation": {"type": "equipage", "heures": 60, "cible": None, "champ": "sortie", "facteur": 1.5}},
-    "fluide_caloporteur": {"nom": "Fluide caloporteur", "cout": {"Vénus": 8}, "rang": 1, "etude": 80,
-                           "installation": {"type": "reseau", "heures": 8, "composants": 1, "cible": "radiateur", "champ": "evacue", "facteur": 1.3}},
-    "coque_alveolee": {"nom": "Coque alvéolée", "cout": {"Lune": 10, "ONU": 6}, "rang": 1, "etude": 120,
-                       "installation": {"type": "carlingue", "heures": 6, "composants": 0, "cible": "coque", "champ": "resistance", "facteur": 1.3}},
+# Rien n'arrive seul à bord. Un contrat peut toutefois comprendre des mises à jour
+# informatiques dans certains domaines, livrées en accostant. prime : crédits par mois.
+CONTRATS = {
+    "service_onu": {"nom": "Contrat de garant (ONU)", "prime": 0, "domaines": ("transmissions", "cryptographie", "temoignage")},
+    "assurance_coque": {"nom": "Assurance de coque", "prime": 15, "domaines": ("structure", "materiaux", "defense", "eva"), "reparations": 0.7},
+    "maintenance_moteurs": {"nom": "Contrat de maintenance des moteurs", "prime": 20, "domaines": ("energie", "propulsion", "chaleur")},
+    "suivi_medical": {"nom": "Suivi médical à distance", "prime": 12, "domaines": ("medecine", "survie", "genetique")},
+    "licence_calcul": {"nom": "Licence de calcul", "prime": 25, "domaines": ("calcul", "ia", "capteurs", "geologie")},
 }
-
-# type d'installation : (nom, faisable en voyage, niveau de chantier). Vocabulaire commun avec l'arbre des technologies.
-# heures et composants se comptent par tuile visée.
-INSTALLATIONS = {
-    "logiciel": ("mise à jour informatique", True, 0), "reglage": ("réglage physique", True, 0), "equipage": ("formation de l'équipage", True, 0),
-    "reseau": ("réseau du vaisseau", False, 2), "carlingue": ("refonte de la coque", False, 3),
-}
+DELAI_CHAMP = 75       # jours au moins entre deux champs révélés par ce que l'on vit
 HEURES_SORTIE = 6      # par personne et par sortie dans l'espace, à deux
 REPOS_BLESSURE = 10    # jours ; moitié moins avec un médecin en poste
 

@@ -84,7 +84,7 @@ def besoins(c):
         tuiles, effectif = t["quand"]
         presentes = sum(compte.get(x, 0) for x in tuiles)
         if n >= effectif and (presentes or not tuiles):
-            b[k] = t["base"] + t["tuile"] * presentes + t["personne"] * n
+            b[k] = (t["base"] + t["tuile"] * presentes + t["personne"] * n) * (max(0.4, 1 + c.effet("entretien")) if t["service"] == "machines" else 1)
     return b
 
 
@@ -133,10 +133,11 @@ def couverture(c):
 def journee(c):
     """Un jour de voyage."""
     v = c.vie
-    v["fatigue"] = min(100, max(0, v["fatigue"] + {"calme": -1, "normal": (v["fatigue"] < 20) - (v["fatigue"] > 20), "force": 1}[v["rythme"]]))
+    repos = round(20 * (1 + c.effet("fatigue")))  # ce que laisse un rythme normal
+    v["fatigue"] = min(100, max(0, v["fatigue"] + {"calme": -1, "normal": (v["fatigue"] < repos) - (v["fatigue"] > repos), "force": 1}[v["rythme"]]))
     if c.jour % 10 == 0:  # les faveurs et les rancœurs s'estompent
         for p in c.equipage.values():
-            p["confiance"] += round((500 - p["confiance"]) / 40)
+            p["confiance"] += round((min(900, 500 * (1 + c.effet("moral"))) - p["confiance"]) / 40)
     fetes = {}
     for k, (besoin, fait) in couverture(c).items():
         if k not in v["retards"]:
@@ -194,7 +195,9 @@ def _negligence(c, k):
                 tuile["etat"] = max(0, tuile["etat"] - 150)
     elif sorte == "malade":
         nom = sorted(c.equipage)[n % len(c.equipage)]
-        c.equipage[nom]["repos"] = c.jour + (x + 1) // 2 if c.postes.get("medecin") else c.jour + x
+        jours = x / (2 if c.postes.get("medecin") else 1) / max(0.5, 1 + c.effet("soin"))
+        c.equipage[nom]["repos"] = c.jour + max(1, round(jours))
+        c.decouvrir("epidemie")
     elif sorte == "jours":
         c.mission["duree"] += x
     elif sorte == "credits":
@@ -256,7 +259,8 @@ def _former(c):
     for i in range(1 + len(c.equipage) // 20) if services else ():
         g = services[tirage(c.graine, "service", c.jour, i) % len(services)]
         maitre, eleve = g[0], g[1 + tirage(c.graine, "eleve", c.jour, i) % (len(g) - 1)]
-        gain = (c.equipage[maitre]["competence"] - c.equipage[eleve]["competence"]) // 60
+        gain = (c.equipage[maitre]["competence"] - c.equipage[eleve]["competence"]) * (1 + c.effet("apprentissage")) // 60
+        gain = int(gain)
         c.equipage[eleve]["competence"] += gain
         if gain:
             lier(c, maitre, eleve, 1, "formation")

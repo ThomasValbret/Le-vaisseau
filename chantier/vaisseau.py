@@ -32,7 +32,7 @@ def recette(type_, materiau):
 class Vaisseau:
     def __init__(self, cases, largeur, hauteur):
         self.largeur, self.hauteur = largeur, hauteur
-        self.ameliorations = []  # technologies installées à bord
+        self.effets = {}  # {grandeur: %} des technologies installées, voir savoir.py
         self.cases = cases  # {(x, y): {"structure": tuile|None, "equipement": tuile|None}}
 
     @classmethod
@@ -66,17 +66,17 @@ class Vaisseau:
     def copie(self):
         v = Vaisseau({c: {k: dict(t) if t else None for k, t in d.items()} for c, d in self.cases.items()},
                      self.largeur, self.hauteur)
-        v.ameliorations = list(self.ameliorations)
+        v.effets = dict(self.effets)
         return v
 
     def facteur(self, type_, champ):
-        """Effet des améliorations installées sur une capacité ; type_ vaut None pour l'équipage."""
-        f = 1
-        for k in self.ameliorations:
-            i = C.TECHNOLOGIES[k]["installation"]
-            if (i["cible"], i["champ"]) == (type_, champ):
-                f *= i["facteur"]
-        return f
+        """Effet des technologies installées sur une capacité d'un type de tuile."""
+        cles = {"poussee_jours": "autonomie_ergols"}.get(champ, champ), f"{type_}.{champ}"
+        return 1 + sum(self.effets.get(k, 0) for k in cles) / 100
+
+    def _matiere(self, materiau, champ):
+        """Propriété d'un matériau, technologies comprises."""
+        return C.MATERIAUX[materiau][champ] * (1 + self.effets.get(f"{materiau}.{champ}", 0) / 100)
 
     # --- Modifications ------------------------------------------------------
     def placer(self, c, type_, materiau):
@@ -138,7 +138,7 @@ class Vaisseau:
         tuile = self.dessus(c)
         if not tuile:
             return None
-        resistance = min(950, C.MATERIAUX[tuile["materiau"]]["resistance"] * self.facteur(tuile["type"], "resistance"))
+        resistance = min(950, self._matiere(tuile["materiau"], "resistance") * self.facteur(tuile["type"], "resistance"))
         perte = int(force * (1000 - resistance) / 1000)
         tuile["etat"] = max(0, tuile["etat"] - perte)
         return tuile
@@ -220,11 +220,14 @@ class Vaisseau:
         return {c for c, d in self.cases.items() if d["structure"] and d["structure"]["type"] == "pont"} - vus
 
     def masse(self):
-        return sum(recette(t["type"], t["materiau"])[0] + C.TUILES[t["type"]]["composants"] * 0.5 for _, t in self.tuiles())
+        return sum(recette(t["type"], t["materiau"])[0] * (1 + self.effets.get(f"{t['materiau']}.densite", 0) / 100) + C.TUILES[t["type"]]["composants"] * 0.5
+                   for _, t in self.tuiles()) * self.facteur(None, "masse")
 
     def bilan(self, charge=0.0, personnes=10):
         actifs = [t for _, t in self.tuiles() if t["etat"] >= SEUIL_MARCHE]
-        energie = [C.TUILES[t["type"]].get("energie", 0) for t in actifs]
+        produite = sum(C.TUILES[t["type"]].get("energie", 0) * self.facteur(t["type"], "energie") for t in actifs if C.TUILES[t["type"]].get("energie", 0) > 0)
+        # « energie » seul parle de production ; « capteur.energie », de ce que la tuile consomme.
+        utilisee = -sum(C.TUILES[t["type"]].get("energie", 0) * (1 + self.effets.get(f"{t['type']}.energie", 0) / 100) for t in actifs if C.TUILES[t["type"]].get("energie", 0) < 0)
         masse = self.masse() + charge
         poussee = self.somme("poussee")
         nourris = min(personnes, self.somme("nourrit"))
@@ -232,9 +235,9 @@ class Vaisseau:
         return {
             "masse": round(masse, 1), "poussee": poussee,
             "acceleration": poussee / masse if masse else 0,  # kN / t = m/s2
-            "energie_produite": sum(e for e in energie if e > 0), "energie_utilisee": -sum(e for e in energie if e < 0),
+            "energie_produite": round(produite), "energie_utilisee": round(utilisee),
             "chaleur": self.somme("chaleur"),
-            "evacuation": round(sum(C.TUILES[t["type"]].get("evacue", 0) * self.facteur(t["type"], "evacue") * C.MATERIAUX[t["materiau"]]["conduction"] for t in actifs)),
+            "evacuation": round(sum(C.TUILES[t["type"]].get("evacue", 0) * self.facteur(t["type"], "evacue") * self._matiere(t["materiau"], "conduction") for t in actifs) * self.facteur(None, "conduction")),
             "air": self.somme("air"), "couchages": self.somme("couchages"), "passagers": self.somme("passagers"),
             "autonomie": rations // max(1, personnes - nourris) if personnes > nourris else 999,
             "ergols": self.somme("poussee_jours"),
@@ -297,13 +300,13 @@ class Vaisseau:
                            "symbole": f["symbole"], "materiau": t["materiau"], "etat": t["etat"],
                            "compartiment": numero.get(c),
                            "franchissable": bool(f.get("passage") or (f["couche"] == "equipement" and f["lieu"] == "interieur" and self.cases[c]["structure"]["type"] == "pont"))})
-        return {"version": 1, "largeur": self.largeur, "hauteur": self.hauteur, "ameliorations": list(self.ameliorations),
+        return {"version": 1, "largeur": self.largeur, "hauteur": self.hauteur, "effets": dict(self.effets),
                 "tuiles": tuiles, "compartiments": compartiments}
 
     @classmethod
     def importer(cls, d):
         v = cls({}, d["largeur"], d["hauteur"])
-        v.ameliorations = list(d.get("ameliorations", ()))
+        v.effets = dict(d.get("effets", {}))
         for t in d["tuiles"]:
             v.placer((t["x"], t["y"]), t["type"], t["materiau"])
             v.cases[t["x"], t["y"]][t["couche"]]["etat"] = t["etat"]
