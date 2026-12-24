@@ -6,7 +6,6 @@ from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS, libelle_eff
 
 from . import contenu as C
 from . import histoire as H
-from . import personnel as P
 from . import savoir as S
 from . import vie as V
 from .carriere import Carriere
@@ -32,7 +31,6 @@ MONDE     monde | pourquoi N                  les faits récents, et la chaîne 
 SERVIR    partir | 1, 2, 3                    part en mission, puis répond aux évènements
           sortie                              une journée de réparations dans l'espace, en mission
           reporter                            fait un courrier avant une longue mission, ou la reprend
-""" + P.AIDE + """
 AUTRE     sauver FICHIER | charger FICHIER | aide | quitter"""
 
 
@@ -320,9 +318,6 @@ def executer(c, ligne):
             return c, ("Signé" if signe else "Résilié") + f" : {C.CONTRATS[args[0]]['nom']}.", True
         if cmd in ecrans:
             return c, ecrans[cmd](c), True
-        texte = P.commande(c, cmd, args)
-        if texte is not None:
-            return c, texte, True
         if cmd == "quitter":
             return c, "Au revoir, capitaine.", False
         if cmd.isdigit():

@@ -6,7 +6,6 @@ puis abîme quelque chose de réel. Travailler ensemble rapproche, ou use.
 """
 
 from . import contenu as C
-from . import personnel as P
 from .histoire import tirage
 
 # service : la spécialité qui s'en charge. base, tuile, personne : heures par jour.
@@ -100,7 +99,7 @@ def _heures(c):
     h = {}
     for p in c.equipage.values():
         if p.get("repos", 0) <= c.jour:
-            h[p["specialite"]] = h.get(p["specialite"], 0) + base * (0.5 + p["competence"] / 2000) * (0.6 + 0.8 * p["confiance"] / 1000) * P.rendement(p)
+            h[p["specialite"]] = h.get(p["specialite"], 0) + base * (0.5 + p["competence"] / 2000) * (0.6 + 0.8 * p["confiance"] / 1000)
     return h
 
 
@@ -116,7 +115,7 @@ def couverture(c):
     actives = sorted((k for k in b if priorite(c, k)), key=ordre)
     fait = dict.fromkeys(b, 0.0)
     if c.vie["quart"] in fait:
-        fait[c.vie["quart"]] = min(b[c.vie["quart"]], P.quart(c))  # le capitaine y prend sa part
+        fait[c.vie["quart"]] = min(b[c.vie["quart"]], 6.0)  # le capitaine y prend sa part
     for k in actives:
         s = TACHES[k]["service"]
         if s in h:
@@ -197,7 +196,7 @@ def _negligence(c, k):
     elif sorte == "malade":
         nom = sorted(c.equipage)[n % len(c.equipage)]
         jours = x / (2 if c.postes.get("medecin") else 1) / max(0.5, 1 + c.effet("soin"))
-        c.equipage[nom]["repos"] = c.jour + P.repos(c, nom, jours)
+        c.equipage[nom]["repos"] = c.jour + max(1, round(jours))
         c.decouvrir("epidemie")
     elif sorte == "jours":
         c.mission["duree"] += x
@@ -274,8 +273,6 @@ def etape(c):
     if not v["affaires"]:
         return None
     affaire = v["affaires"].pop(0)
-    if affaire["type"] == "etudes":
-        return P.affaire(c, affaire)
     a, b = affaire["noms"]
     nom = TACHES[affaire["tache"]]["nom"].lower()
     if affaire["type"] == "dispute":

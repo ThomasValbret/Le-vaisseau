@@ -10,7 +10,6 @@ from technologies.partie import REVELATIONS
 
 from . import contenu as C
 from . import histoire as H
-from . import personnel as P
 from . import savoir as S
 from . import vie as V
 from .missions import COURRIERS, MISSIONS
@@ -34,10 +33,7 @@ class Carriere:
         self.equipage = {n: dict(p, confiance=500) for n, p in C.EQUIPAGE.items()}
         self.monde = H.nouveau(self.graine)
         self.vie = V.nouvelle()
-        self.perso = P.nouveau()              # absents, places à pourvoir, testament, coffre
         self.bord = S.nouveau(self.graine, self.equipage)  # l'arbre des technologies, vu du bord
-        self.capitaine = {'nom':'Capitaine','epargne':40,'competence':600,'technique':300,'specialite':'navigation'}
-        for q in self.equipage.values(): q['epargne']=0
         self.postes = dict(C.POSTES_DEPART)   # poste d'officier -> nom
         self.recrues = 0                      # engagées pendant cette escale
         self.contrats = ["service_onu"]
@@ -109,9 +105,6 @@ class Carriere:
         self.jour += 1
         while self.monde["mois"] < self.mois(self.jour):
             self._primes()
-            self.capitaine['epargne'] += (40,60,85,110)[self.rang]
-            for q in self.equipage.values(): q['epargne'] = q.get('epargne',0) + {'matelot':10,'sous-officier':15,'officier':24}[q['grade']]
-            P.mois(self)
             self._murir()
             for quoi, id_ in self.bord.monde.avancer(1):
                 if quoi == "découverte" and TECHNOS[id_].palier >= 3 and not TECHNOS[id_].generique and self.bord.vue(id_) != "cachée":
@@ -135,7 +128,7 @@ class Carriere:
     def encadrement(self):
         """(personnes encadrables, personnes à encadrer, rendement du bord)."""
         grades = [p["grade"] for p in self.equipage.values()]
-        capacite = 5 + P.encadre(self) + sum(C.ENCADREMENT.get(g, 0) for g in grades) + (10 if self.postes.get("second") else 0)
+        capacite = 5 + sum(C.ENCADREMENT.get(g, 0) for g in grades) + (10 if self.postes.get("second") else 0)
         matelots = grades.count(C.MATELOT)
         return capacite, matelots, max(0.5, min(1, capacite / max(1, matelots)))
 
@@ -164,7 +157,6 @@ class Carriere:
             p.append("Des travaux sont en cours.")
         if v.somme("passagers") < m.get("passagers", 0):
             p.append("Il manque une cabine de passager.")
-        p += P.empechements(self)
         duree = self.trajet(m)
         if duree:
             b = v.bilan(self.charge(), self.personnes(m))
@@ -368,15 +360,13 @@ class Carriere:
         habilete = sum(self.equipage[n]["technique"] for n in valides) / 2000
         entrainement = max(0.5, 1 - self.effet("heures") + self.effet("securite") + self.effet("metier.sortie")) * (2 if drones else 1)
         self._route(1)
-        if H.tirage(self.graine, "sortie", self.jour) % 1000 < (120 - 80 * habilete) / entrainement * P.risque(self, valides):
+        if H.tirage(self.graine, "sortie", self.jour) % 1000 < (120 - 80 * habilete) / entrainement:
             blesse = valides[H.tirage(self.graine, "blesse", self.jour) % 2]
-            repos = P.repos(self, blesse, C.REPOS_BLESSURE // (2 if self.postes.get("medecin") else 1))
+            repos = C.REPOS_BLESSURE // (2 if self.postes.get("medecin") else 1)
             self.equipage[blesse]["repos"] = self.jour + repos
             self.decouvrir("amputation")
             self.noter(f"Sortie interrompue : {blesse} se blesse, {repos} jours de repos.")
-            texte = self.journal[-1][1]
-            P.blessure(self, blesse)
-            return texte
+            return self.journal[-1][1]
         heures, faites = 2 * C.HEURES_SORTIE * habilete * entrainement, 0
         for c, t in reparables:
             tonnes, _ = recette(t["type"], t["materiau"])
@@ -438,7 +428,7 @@ class Carriere:
                 if (en_route and not self._en_route(t)) or occupes.get(id(t), 0) >= PAR_TACHE:
                     continue
                 occupes[id(t)] = occupes.get(id(t), 0) + 1
-                efficacite = personne["technique"] / 1000 * (0.6 + 0.8 * personne["confiance"] / 1000) * rendement * chef * P.rendement(personne)
+                efficacite = personne["technique"] / 1000 * (0.6 + 0.8 * personne["confiance"] / 1000) * rendement * chef
                 passe = min(reste, t["reste"] / efficacite)
                 t["reste"] -= passe * efficacite
                 t["commence"] = True
@@ -458,7 +448,6 @@ class Carriere:
             self._un_jour()
             self.quai += 1
             V.a_quai(self)
-            P.journee(self)
             self._travailler(HEURES_QUAI, False)
             self._rechercher(HEURES_QUAI / 2)
             if self.quai > delai and (self.quai - delai) % 5 == 1:
@@ -600,14 +589,13 @@ class Carriere:
             for i in range(total + len(self.equipage) + 1):  # au-delà des noms connus, on numérote
                 j = (n + i) % total
                 nom = f"{C.PRENOMS[j % len(C.PRENOMS)]} {C.NOMS[j // len(C.PRENOMS)]}" + (f" {i // total + 1}" if i >= total else "")
-                if nom not in self.equipage and nom not in self.perso["absents"]:
+                if nom not in self.equipage:
                     break
             competence = 300 + n // 1000 % 451
             technique = competence if specialite == "machines" else 100 + n // 10**6 % 251
-            self.equipage[nom] = {"specialite": specialite, "competence": competence, "technique": technique, "grade": C.MATELOT, "confiance": 500, "epargne": 0}
+            self.equipage[nom] = {"specialite": specialite, "competence": competence, "technique": technique, "grade": C.MATELOT, "confiance": 500}
             self.recrues += 1
             noms.append(nom)
-        P.recrue(self, specialite, nombre)
         return noms
 
     def _personne(self, nom):
@@ -745,7 +733,6 @@ class Carriere:
             self._travailler(HEURES_ROUTE, True)
             self._rechercher(HEURES_ROUTE)
             V.journee(self)
-            P.journee(self)
 
     def _avancer(self):
         m, etapes = self.mission, self.mission["contenu"]["etapes"]
@@ -787,7 +774,6 @@ class Carriere:
             H.appliquer(self.monde, e, self.mission["contenu"]["fait"])
         if e.get("debarque") in self.equipage:
             self._quitter(e["debarque"])
-        P.appliquer(self, e)
         if "drapeau" in e:
             self.drapeaux.append(e["drapeau"])
         if "jours" in e:
@@ -825,11 +811,7 @@ class Carriere:
         m = self.mission["contenu"]
         self.lieu, self.quai, self.recrues, self.reportee = m["vers"], 0, 0, False
         self._agrandir_cale()
-        part, doute = P.temoignage(self)
-        if doute:
-            self.noter(doute)
-        self.credits += round(m["indemnite"] * (1 + self.effet("commerce")) * P.indemnite(self) * part)
-        P.escale(self)
+        self.credits += round(m["indemnite"] * (1 + self.effet("commerce")))
         self.decouvrir(*{"Mars": ("escale_mars",), "Ceinture": ("escale_ceinture",), "Vénus": ("laboratoire",)}.get(self.lieu, ()))
         self._mises_a_jour()
         entendues = self.bord.escale(self.lieu)
@@ -856,7 +838,7 @@ class Carriere:
         self.mission = None
 
     # --- Sauvegarde -------------------------------------------------------------------
-    CHAMPS = ("graine", "jour", "lieu", "credits", "service", "relations", "stock", "poses", "equipage", "contrats", "vecus", "prochain_champ", "monde", "vie", "capitaine", "perso", "postes", "recrues",
+    CHAMPS = ("graine", "jour", "lieu", "credits", "service", "relations", "stock", "poses", "equipage", "contrats", "vecus", "prochain_champ", "monde", "vie", "postes", "recrues",
               "travaux", "drapeaux", "acte", "courriers", "reportee", "mission", "quai", "journal")
 
     def exporter(self):
