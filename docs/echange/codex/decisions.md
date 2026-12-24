@@ -17,6 +17,7 @@
 | X-D12 | Enrichir les pièces, les objets et les tuiles possibles. Traiter la fixation et la répartition des objets avant leur implantation sur le plan du vaisseau. | X-T3, C-T16 et C-T17 |
 | X-D13 | Chaque objet a une catégorie. On peut le ranger dans les locaux adaptés ou en soute. Si sa conservation impose des conditions particulières, seuls les emplacements appropriés sont permis, sans dérogation pour la soute. | X-T3, C-D72 |
 | X-D14 | Commencer les rangements spécialisés avec le congélateur et l’armoire froide médicale. Faire jouer la panne, la conservation et le transfert, avec une place pour le choix du joueur. | X-T4 |
+| X-D15 | Traiter ensuite le vivarium arrimé, la cuve cryogénique et le coffre blindé. | X-T5 |
 
 ## Contraintes observées dans le jeu
 
