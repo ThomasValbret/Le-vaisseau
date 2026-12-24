@@ -110,6 +110,17 @@ class Regles(unittest.TestCase):
         with self.assertRaises(OrdreInvalide):
             a.jouer()
 
+    def test_une_personne_protegee_ne_se_brule_pas(self):
+        a = Abordage(Carriere("t").exporter(), "voler", personne=True)
+        with self.assertRaises(OrdreInvalide):
+            a.bruler()
+        desarmer(a)
+        while not a.fin:
+            a.jouer()
+        texte = texte_abordage(a) + " ".join(t for _, t in a.journal)
+        self.assertIn("la personne protégée", texte)
+        self.assertNotIn("dépêche", texte)
+
     def test_commandes_fausses(self):
         a = abordage()
         for mots in (["a"], ["a", "99"], ["z", "1"], ["porter", "z"], ["brouiller", "1"], ["verrouiller", "lune"], ["a", "²"]):
@@ -210,7 +221,7 @@ class EnCarriere(unittest.TestCase):
         fiche = c.mission
         tour(c, "1", lambda _: next(saisies), ecrans.append)
         texte = "\n".join(ecrans)
-        for attendu in ("On ne quitte pas un abordage", "Commande inconnue", "prend la dépêche", "CE QUI RESTE"):
+        for attendu in ("On ne quitte pas un combat", "Commande inconnue", "prend la dépêche", "CE QUI RESTE"):
             self.assertIn(attendu, texte)
         self.assertIn(fiche["depeche"], ("intacte", "lue", "volee"))
 

@@ -43,8 +43,9 @@ Vos équipes passent les portes verrouillées. Une équipe qui n'a pas bougé es
 
 
 class Abordage:
-    def __init__(self, d, but="voler", force=0, graine="exercice", cyber="aucun"):
-        """d : Carriere.exporter(). force : 0 à 3. cyber : comme en combat."""
+    def __init__(self, d, but="voler", force=0, graine="exercice", cyber="aucun", personne=False):
+        """d : Carriere.exporter(). force : 0 à 3. cyber : comme en combat. personne : on protège quelqu'un, pas un pli."""
+        self.personne = personne
         if but not in BUTS:
             raise OrdreInvalide("But inconnu. Choix : " + ", ".join(BUTS) + ".")
         self.but, self.force, self.graine, self.cyber = but, force, graine, cyber
@@ -234,7 +235,7 @@ class Abordage:
 
     def bruler(self):
         self._verifier()
-        if self.but == "prendre":
+        if self.but == "prendre" or self.personne:
             raise OrdreInvalide("Vous ne portez pas de dépêche.")
         if not any(e["lieu"] == self.cible() and self.debout(k) for k, e in self.equipes.items()):
             raise OrdreInvalide("Personne n'est auprès de la dépêche.")
@@ -246,7 +247,10 @@ class Abordage:
 
     # --- Une minute ----------------------------------------------------------------------
     def _noter(self, texte):
-        self.journal.append((self.pas, texte))
+        self.journal.append((self.pas, self.dire(texte)))
+
+    def dire(self, texte):
+        return texte.replace("la dépêche", "la personne protégée").replace("La dépêche", "La personne protégée") if self.personne else texte
 
     def _finir(self, issue, texte, sort=None):
         self.fin = issue
@@ -390,18 +394,22 @@ class Abordage:
                            "verrouillées" if portes and fermees == len(portes) else f"{fermees} sur {len(portes)}" if fermees else "libres",
                            "leur but" if k == self.cible() else ""])
         equipes = [[k, ", ".join(f"{n} {pct(self.gens[n]['sante'])}" for n in e["gens"]), self.nom(e["lieu"]),
-                    self.nom(e["but"]) if e["but"] is not None else "", "dépêche" if self.porteur == k else ""] for k, e in self.equipes.items()]
+                    self.nom(e["but"]) if e["but"] is not None else "", ("personne" if self.personne else "dépêche") if self.porteur == k else ""] for k, e in self.equipes.items()]
         return [{"titre": "Compartiments", "colonnes": ["N°", "Nom", "Automates", "Équipes", "Portes", ""], "lignes": lignes},
                 {"titre": "Équipes", "colonnes": ["", "Qui", "Où", "Va vers", "Porte"], "lignes": equipes}]
 
 
+def tableau(t):
+    """Un tableau aligné pour le terminal."""
+    largeurs = [max([len(col)] + [len(l[i]) for l in t["lignes"]]) for i, col in enumerate(t["colonnes"])]
+    return [t["titre"].upper()] + ["  " + "  ".join(x.ljust(n) for x, n in zip(l, largeurs)).rstrip() for l in (t["colonnes"], *t["lignes"])]
+
+
 def texte_abordage(a):
     n = "?" if not a.portes_en_marche else a.intrus()
-    lignes = ["", f"ABORDAGE  minute {a.pas} sur {DUREE}   automates : {n}   ils veulent {BUTS[a.but]['nom']}   {CYBERS[a.cyber]['nom'].lower()} contre leurs liaisons", "", a.carte()]
+    lignes = ["", f"ABORDAGE  minute {a.pas} sur {DUREE}   automates : {n}   ils veulent {a.dire(BUTS[a.but]['nom'])}   {CYBERS[a.cyber]['nom'].lower()} contre leurs liaisons", "", a.carte()]
     for t in a.tableaux():
-        largeurs = [max([len(col)] + [len(l[i]) for l in t["lignes"]]) for i, col in enumerate(t["colonnes"])]
-        lignes += ["", t["titre"].upper(), "  " + "  ".join(x.ljust(n) for x, n in zip(t["colonnes"], largeurs)).rstrip()]
-        lignes += ["  " + "  ".join(x.ljust(n) for x, n in zip(l, largeurs)).rstrip() for l in t["lignes"]]
+        lignes += ["", *tableau(t)]
     return "\n".join(lignes)
 
 
@@ -418,7 +426,7 @@ def executer_abordage(a, mots):
         a.bruler()
     elif cle == "porter":
         a.porter(valeur.upper())
-        return f"L'équipe {a.porteur} prend la dépêche."
+        return a.dire(f"L'équipe {a.porteur} prend la dépêche.")
     elif cle in ("verrouiller", "ouvrir", "brouiller"):
         lieu = a.lieu(valeur)
         a.ordre_central(cle, lieu)
@@ -432,12 +440,12 @@ def executer_abordage(a, mots):
     return "\n".join(f"{m:>2} min  {texte}" for m, texte in a.journal[debut:])
 
 
-def jouer_abordage(a, lire=input, ecrire=print, quittable=True):
-    """Boucle du terminal, sur le modèle de jouer_combat."""
+def jouer_abordage(a, lire=input, ecrire=print, quittable=True, montrer=texte_abordage, executer=executer_abordage, titre="ABORDAGE"):
+    """Boucle du terminal, sur le modèle de jouer_combat. L'assaut s'en sert aussi."""
     from .interface import simplifier
-    ecrire(("EXERCICE D'ABORDAGE." if quittable else "ABORDAGE. Ce n'est pas un exercice.") + " Tapez « aide » pour les commandes.")
+    ecrire(titre + (". C'est un exercice." if quittable else ". Ce n'est pas un exercice.") + " Tapez « aide » pour les commandes.")
     ecrire("\n".join(texte for _, texte in a.journal))
-    ecrire(texte_abordage(a))
+    ecrire(montrer(a))
     while not a.fin:
         try:
             mots = simplifier(lire("\n> ")).split()
@@ -450,12 +458,12 @@ def jouer_abordage(a, lire=input, ecrire=print, quittable=True):
         if mots and mots[0] in ("quitter", "q"):
             if quittable:
                 return
-            ecrire("On ne quitte pas un abordage. « rendre » peut y mettre fin.")
+            ecrire("On ne quitte pas un combat à bord. « rendre » peut y mettre fin.")
             continue
         try:
-            ecrire(executer_abordage(a, mots))
+            ecrire(executer(a, mots))
         except OrdreInvalide as erreur:
             ecrire(f"Impossible : {erreur} Rien n'a changé.")
             continue
         if mots and mots[0] in ("fin", "f") and not a.fin:
-            ecrire(texte_abordage(a))
+            ecrire(montrer(a))

@@ -99,6 +99,14 @@ L'abordage se joue par minutes, dans votre vaisseau : ses compartiments, ses por
 
 Portes découpées, coque percée, blessés et morts restent dans la partie. Une dépêche changée ne se voit pas tout de suite. Pour s'exercer : `python3 -m vaisseau --abordage voler --force 1`, avec `--vaisseau partie.json` pour votre propre vaisseau.
 
+**L'assaut.** Pour prendre une station ou libérer des otages, c'est votre équipage qui entre, avec les mêmes équipes. Il faut tenir seuls la centrale deux minutes, avant que l'air ne manque au bout de quatorze.
+
+- La coursive est coupée de portes verrouillées : deux minutes de découpe chacune, ou `pirater 4` avec un hacker. Passer par les quartiers évite une porte, mais on s'y bat au milieu des gens. Vos équipes n'y vont que sur ordre.
+- **Des questions se posent pendant l'assaut**, et la Terre est trop loin pour répondre : une trêve, un technicien prêt à trahir, un ordre parti avant que tout ne change, une reddition. `repondre 1` ou `repondre 2`, en deux minutes de jeu au plus. Se taire vaut un refus.
+- Aucun civil mort : c'est une action d'éclat. Sinon, l'équipage s'en souvient. `replier` ramène tout le monde.
+
+Pour s'exercer : `python3 -m vaisseau --assaut station --force 1`, ou `--assaut otages`.
+
 Remplissez les cases encadrées, ou tapez une commande : `missiles 6`, `antimissiles 8`, `leurres 1`, `laser oui`, `bouclier oui`, `radiateurs rentres`, `flanc infirmerie`, `reparer reacteur`, `drones interception`, `piratage proteger`. `ia` recopie les ordres proposés, `brut` fait calculer l'équipage sans l'IA, `appeler` négocie, `rendre` se rend, `fin` joue deux minutes.
 
 **L'adversaire** (`--adversaire`) est un `chasseur` sans équipage, plus vif, qui ne négocie pas mais dont on peut prendre le contrôle, ou un `corsaire` habité, plus rare, qui peut renoncer et reprend la main si on le pirate. On peut aussi s'exercer contre ceux des missions : `drones`, `pirate` et `barrage`.
@@ -128,6 +136,7 @@ Trois choses à savoir. L'adversaire arrête trois ou quatre missiles par salve 
 - `interface.py` : l'écran et les commandes du terminal.
 - `combat.py` : le combat et ses tableaux, communs au terminal et à la page.
 - `abordage.py` : l'abordage, compartiment par compartiment.
+- `assaut.py` : l'assaut d'une station, ses plans et ses questions.
 - `objectifs.py` : ce que chaque mission de combat demande, et ce que son issue rapporte.
 - `plan.py` : le plan du pont, une lettre par tuile, traduit au format du chantier.
 - `vue.py` : ce que la page a le droit de savoir.

@@ -2,6 +2,7 @@ import argparse
 import secrets
 
 from .abordage import BUTS, Abordage, jouer_abordage
+from .assaut import Assaut, executer_assaut, texte_assaut
 from .combat import ADVERSAIRES, CYBERS, IAS, TECHNOS, Combat, jouer_combat
 from .interface import jouer
 from .moteur import Partie
@@ -14,7 +15,8 @@ def main():
     a.add_argument("--texte", action="store_true", help="joue dans le terminal, sans page graphique")
     a.add_argument("--combat", action="store_true", help="exercice de combat dans le terminal")
     a.add_argument("--abordage", choices=BUTS, help="exercice d'abordage dans le terminal : ce que veulent les assaillants")
-    a.add_argument("--force", type=int, choices=range(4), default=0, help="force des assaillants pour --abordage")
+    a.add_argument("--assaut", choices=("station", "otages"), help="exercice d'assaut dans le terminal : c'est vous qui entrez")
+    a.add_argument("--force", type=int, choices=range(4), default=0, help="force des automates pour --abordage et --assaut")
     a.add_argument("--techno", choices=TECHNOS, default="fusion", help="technologie de bord pour --combat")
     a.add_argument("--ia", choices=IAS, default="militaire", help="IA de bord pour --combat")
     a.add_argument("--adversaire", choices=ADVERSAIRES, default="chasseur", help="vaisseau rencontré pour --combat")
@@ -32,9 +34,13 @@ def main():
         except SauvegardeIllisible as erreur:
             a.error(str(erreur))
     graine = o.graine or secrets.token_hex(3)
-    if o.abordage:
+    if o.abordage or o.assaut:
         from .serveur import EXEMPLE
-        jouer_abordage(Abordage(ouvrir(o.vaisseau or EXEMPLE), o.abordage, o.force, graine, bord[1]["cyber"] if bord else o.cyber))
+        d, cyber = ouvrir(o.vaisseau or EXEMPLE), bord[1]["cyber"] if bord else o.cyber
+        if o.assaut:
+            jouer_abordage(Assaut(d, o.force, graine, cyber, o.assaut == "otages"), montrer=texte_assaut, executer=executer_assaut, titre="ASSAUT")
+        else:
+            jouer_abordage(Abordage(d, o.abordage, o.force, graine, cyber))
     elif o.combat and bord:
         print(f"{bord[2]['nom']} : {bord[2]['resume']}.")
         jouer_combat(Combat(bord[0], o.techno, o.ia, o.adversaire, **bord[1]))

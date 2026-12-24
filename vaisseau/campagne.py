@@ -10,9 +10,10 @@ except ImportError:
     personnel = None
 
 from .abordage import BUTS, Abordage, jouer_abordage
+from .assaut import Assaut, executer_assaut, texte_assaut
 from .combat import ADVERSAIRES, Combat, jouer_combat, rencontre
 from .moteur import ECHELLE, clamp
-from .objectifs import OBJECTIFS, SCENES, conclure, conclure_scene, renfort
+from .objectifs import OBJECTIFS, SCENES, conclure, conclure_assaut, conclure_scene, renfort
 from .sauvegarde import DRONE, TUILE_DU_MODULE, equiper
 
 FORCE_IMPACT = 700      # choc d'un missile sur la coque ; moitié pour les tuiles voisines
@@ -136,9 +137,36 @@ def appliquer(c, combat):
     return lignes or ["Aucun dégât."]
 
 
+def _protege(c):
+    """Vrai si l'on porte quelqu'un, et non un pli."""
+    return bool(c.mission) and c.mission["contenu"].get("type") == "personnalite"
+
+
 def aborder(c, but, force):
     """Un abordage du vaisseau tel qu'il est."""
-    return Abordage(c.exporter(), but, force, f"{c.graine}|{c.jour}", equiper(c.exporter())[1]["cyber"])
+    return Abordage(c.exporter(), but, force, f"{c.graine}|{c.jour}", equiper(c.exporter())[1]["cyber"], but != "prendre" and _protege(c))
+
+
+def assaillir(c, choix, lire, ecrire):
+    """Une étape de guerre ou d'otages : l'équipage entre. Écrit c.mission["assaut"] et c.mission["civils"]."""
+    e = c.etape()
+    a = Assaut(c.exporter(), max(0, min(3, e.get("force", 0))), f"{c.graine}|{c.jour}", equiper(c.exporter())[1]["cyber"], bool(e.get("otages")))
+    ecrire(f"{choix['texte']}." + (f" Cible : {e['cible']}." if isinstance(e.get("cible"), str) else ""))
+    jouer_abordage(a, lire, ecrire, quittable=False, montrer=texte_assaut, executer=executer_assaut, titre="ASSAUT")
+    c.decouvrir("attaque")
+    morts, lignes = _soigner(c, {n: (ECHELLE - q["sante"], q["sante"] == 0) for n, q in a.gens.items()})
+    c.vie["fatigue"] = min(100, c.vie["fatigue"] + a.pas)
+    for q in c.equipage.values():
+        q["confiance"] = clamp(q["confiance"] - 60 * len(morts))
+    if a.morts_civils:
+        lignes.insert(0, f"{'Otages' if a.otages else 'Civils'} morts : {a.morts_civils}.")
+    c.mission.update(assaut=a.fin, civils=a.morts_civils)
+    fins = {"prise": "place prise", "rendue": "la place se rend", "repoussee": "assaut repoussé", "abandonnee": "repli"}
+    c.noter(f"Assaut : {fins[a.fin]}." + (f" {len(morts)} mort(s) des nôtres." if morts else "") + (f" {a.morts_civils} mort(s) parmi {'les otages' if a.otages else 'les civils'}." if a.morts_civils else ""))
+    ecrire("\nCE QUI RESTE\n  " + "\n  ".join(lignes or ["Tout le monde est rentré."]) + "\n")
+    conclure_assaut(choix, a)
+    if "client" not in c.mission["contenu"]:
+        choix["effets"].pop("contact")
 
 
 def appliquer_abordage(c, a):
@@ -168,7 +196,7 @@ def appliquer_abordage(c, a):
         # Un garant qui n'est ni le capitaine ni de l'équipage est un passager : il ne se bat pas, il reste auprès du pli.
         if garant and garant != c.capitaine["nom"] and garant not in a.gens and garant not in c.equipage and a.fin == "pris" and a.sort != "changee" and a._de("garant") < 333:
             c.mission["garant_mort"] = True
-            lignes.append(f"{garant} est mort·e en refusant de lâcher la dépêche.")
+            lignes.append(f"{garant} est mort·e en refusant de lâcher prise.")
     fins = {"repousse": "repoussé", "retrait": "les assaillants manquent de temps", "brulee": "dépêche brûlée par le bord", "reddition": "vous cessez le combat"}
     c.noter(f"Abordage : {fins.get(a.fin, BUTS[a.but]['fin'])}" + ("" if a.fin == "pris" else ".") + (f" {len(morts)} mort(s)." if morts else ""))
     return lignes + blesses or ["Aucun dégât."]
@@ -189,7 +217,7 @@ def scene(c, choix, lire, ecrire):
     gagne = True
     if choix["combat"] == "interception":
         combat = engager(c, "chasseur", renfort=force // 2)
-        ecrire(f"{choix['texte']}. Un chasseur sans équipage vous attend sur votre route{qui}. Il sait ce que vous portez, et il veut {BUTS[but]['nom']}.\n"
+        ecrire(f"{choix['texte']}. Un chasseur sans équipage vous attend sur votre route{qui}. Il sait ce que vous portez, et il veut {BUTS[but]['nom'].replace('la dépêche', 'la personne protégée') if _protege(c) else BUTS[but]['nom']}.\n"
                "Tenez jusqu'à ce que les trajectoires s'écartent. Un vaisseau désemparé sera abordé.")
         _livrer(c, combat, lire, ecrire)
         c.mission["depeche"] = "intacte"
@@ -201,7 +229,7 @@ def scene(c, choix, lire, ecrire):
     else:
         ecrire(f"{choix['texte']}. Des automates s'amarrent{qui}.")
         gagne = _livrer_abordage(c, but, force, lire, ecrire).fin in ("repousse", "retrait")
-    conclure_scene(choix, c.mission["depeche"], gagne)
+    conclure_scene(choix, c.mission["depeche"], gagne, _protege(c))
     if "client" not in c.mission["contenu"]:
         choix["effets"].pop("contact")
 
@@ -217,7 +245,8 @@ def objectif(c, ligne):
 
 def _promise(c):
     """La mission qui attend au départ contient déjà un combat : la route n'en ajoute pas un autre."""
-    return any("combat" in x for e in c.mission_suivante()["etapes"] for x in e["choix"])
+    m = c.mission_suivante()  # les étapes d'une dépêche ne s'écrivent qu'au départ
+    return m.get("type") in ("depeche", "personnalite") or any("combat" in x for e in m["etapes"] for x in e["choix"])
 
 
 def _livrer(c, combat, lire, ecrire):
@@ -228,11 +257,13 @@ def _livrer(c, combat, lire, ecrire):
 def tour(c, ligne, lire=input, ecrire=print):
     """Une commande de la carrière, avec le combat que provoque un départ ou un choix de mission."""
     choix = objectif(c, ligne)
-    if choix and choix["combat"] in SCENES:
+    if choix and choix["combat"] == "assaut":
+        assaillir(c, choix, lire, ecrire)
+    elif choix and choix["combat"] in SCENES:
         scene(c, choix, lire, ecrire)
     elif choix:
         m, but = c.mission["contenu"], OBJECTIFS[choix["combat"]]
-        combat = engager(c, but["adversaire"], renfort=renfort(m), **but["options"])
+        combat = engager(c, but["adversaire"], renfort=c.etape().get("force", renfort(m)), **but["options"])
         ecrire(f"{choix['texte']}. Face à vous, un {combat.lui['nom']}, {combat.lui['texte']}.\n{but['but']}")
         _livrer(c, combat, lire, ecrire)
         conclure(choix, combat, m["niveau"])

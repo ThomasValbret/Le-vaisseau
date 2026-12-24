@@ -4,7 +4,7 @@ Un choix de `chantier/travaux.py` qui porte la clé « combat » nomme un object
 remplace alors le choc écrit : ses dégâts sont réels, et son issue décide de la paie et de l'éclat.
 """
 
-SCENES = ("interception", "abordage")  # étapes d'une dépêche, jouées par campagne.scene
+SCENES = ("interception", "abordage", "assaut")  # étapes d'une dépêche, jouées par campagne.scene
 VAINCU = ("reddition", "perdu")
 CARGOS = 4
 TENUE = 700              # état moyen des modules sous lequel le port vous croit vaincu
@@ -67,7 +67,7 @@ ISSUES = {"escorte": _escorte, "bouclier": _escorte, "arraisonner": _arraisonner
 def renfort(mission):
     """Force ajoutée à l'adversaire, d'après le niveau de l'offre au-delà du plus bas proposé."""
     from chantier.travaux import TYPES
-    return max(0, min(3, mission["niveau"] - TYPES[mission["type"]]["grade"]))
+    return max(0, min(3, mission["niveau"] - TYPES.get(mission["type"], {"grade": 0})["grade"]))
 
 
 def conclure(choix, combat, niveau):
@@ -95,12 +95,41 @@ SUITES = {
 }
 
 
-def conclure_scene(choix, sort, gagne):
+SUITES_PERSONNE = {
+    "intacte": "La personne protégée est à table, et demande si c'est toujours comme cela.",
+    "lue": "La personne protégée est à bord. Ils ont vu son visage, et savent que c'est bien elle.",
+    "volee": "La cabine est vide. Quelqu'un d'autre dira bientôt ce que cette personne aurait dit.",
+    "changee": "La personne protégée est dans sa cabine. Elle dit que tout va bien.",
+    "detruite": "On ferme la cabine.",
+}
+SUITES_ASSAUT = {
+    "prise": "La place est à vous. On compte les vivants, puis les autres.",
+    "rendue": "La place s'est rendue à un humain, sur sa parole.",
+    "repoussee": "La place tient. On soigne, et l'on ne parle pas.",
+    "abandonnee": "Vous rentrez avec tous ceux qui pouvaient rentrer.",
+}
+
+
+def conclure_assaut(choix, a):
+    """La paie est l'affaire de la mission : ici, la réputation et ce que l'équipage a vu."""
+    effets = {k: v for k, v in choix["effets"].items() if k not in ("choc", "eclat", "manque", "contact", "confiance_tous")}
+    pris = a.fin in ("prise", "rendue")
+    effets["contact"] = 5 if pris else -4
+    if pris and not a.morts_civils:
+        effets.update(eclat=True, service=max(5, effets.get("service", 0)))
+    elif a.morts_civils:
+        effets["confiance_tous"] = -min(80, 10 + 5 * a.morts_civils)
+    choix.update(effets=effets, suite=SUITES_ASSAUT[a.fin])
+    for cle in ("exige", "poste", "combat"):
+        choix.pop(cle, None)
+
+
+def conclure_scene(choix, sort, gagne, personne=False):
     """La paie se décide à la lecture : ici, seulement la réputation. Une dépêche changée ne se voit pas."""
     effets = {k: v for k, v in choix["effets"].items() if k not in ("choc", "eclat", "manque", "contact")}
     effets["contact"] = {"intacte": 4, "volee": -4, "detruite": -4}.get(sort, 0)
     if sort == "intacte" and gagne:
         effets.update(eclat=True, service=max(5, effets.get("service", 0)))
-    choix.update(effets=effets, suite=SUITES[sort])
+    choix.update(effets=effets, suite=(SUITES_PERSONNE if personne else SUITES)[sort])
     for cle in ("exige", "poste", "combat"):
         choix.pop(cle, None)
