@@ -11,6 +11,7 @@ from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS, libelle_eff
 from . import allegeance as A
 from . import contenu as C
 from . import flotte as F
+from . import gravite as G
 from . import histoire as H
 from . import personnel as P
 from . import savoir as S
@@ -30,6 +31,7 @@ BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           rythme calme|normal|force           heures de service par jour, contre la fatigue
           priorite TÂCHE|SERVICE NIVEAU       haute, normale, basse ou arret
           quart TÂCHE                         la tâche que vous partagez avec l'équipage
+          gravite [vol 0..100] [X,Y]          appuis, sangles, pression et prévision de vol
 COMMANDER capitaine | verser N                vous, votre épargne, et ce que vous en donnez au vaisseau
           camp | rallier CAMP                 pour qui l'on navigue : onu, service, corsaire ou pirate
           agrandir                            achète une cale plus grande, quand l'ONU ne la donne plus
@@ -206,7 +208,7 @@ def ecran_monde(c):
 
 
 def ecran_vie(c):
-    v, couv = c.vie, V.couverture(c)
+    v, couv = c.vie, V.travail_effectif(c)
     besoin, fait = (sum(x[i] for x in couv.values()) for i in (0, 1))
     lignes = [f"Rythme {v['rythme']} ({V.RYTHMES[v['rythme']]} h par jour), fatigue {v['fatigue']:.0f} %. Travail du jour : {fait:.0f} h faites sur {besoin:.0f}.",
               f"Votre quart : {V.TACHES[v['quart']]['nom'].lower() if v['quart'] else 'aucun (quart TÂCHE)'}."]
@@ -413,6 +415,8 @@ def executer(c, ligne):
         ecrans = {"plan": ecran_plan, "capitaine": ecran_capitaine, "camp": ecran_camp, "etat": ecran_etat, "catalogue": ecran_catalogue, "materiaux": ecran_materiaux,
                   "technos": ecran_technos, "contrats": ecran_contrats, "port": ecran_port, "equipage": ecran_equipage, "postes": ecran_postes, "monde": ecran_monde, "vie": ecran_vie, "liens": ecran_liens, "mission": ecran_mission, "missions": ecran_missions, "vaisseaux": ecran_vaisseaux,
                   "journal": lambda c: "\n".join(f"[jour {j}] {t}" for j, t in c.journal) or "Rien encore.", "aide": lambda c: AIDE}
+        if cmd == "gravite":
+            return c, G.commande(c, args), True
         if cmd == "technos" and args:
             return c, ecran_champ(c, " ".join(args).lower()), True
         if cmd == "techno":
