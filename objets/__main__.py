@@ -45,7 +45,7 @@ def plan(p):
         noms.setdefault(q["id"], "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[len(noms)])
     b = p.bilan()
     lignes = ["  " + " ".join((noms[q["id"]] if (q := p.piece_en((x, y))) else ".") if (x, y) in p.forme else " " for x in range(p.largeur)) for y in range(p.hauteur)]
-    lignes += [f"  {l} {OBJETS[k].nom}" for k, l in noms.items()] + [f"  {b['acceleration']} g, demi-tour en {b['demi_tour']} s, {b['perte'] / 10:g} % de poussée perdue, {b['prix']} crédits"]
+    lignes += [f"  {l} {OBJETS[k].nom}" for k, l in noms.items()] + [f"  {b['acceleration']} g, demi-tour en {b['demi_tour']} s, {b['perte'] / 10:g} % de poussée perdue, {b['prix']} crédits", f"  tient {b['limite']} g, d'abord limité par : {b['fragile']}"]
     return "\n".join([p.nom, *lignes, *(f"  tire vers {', '.join(c)} : {a['nom']}, {armes.MEDIATIONS[a['mediation']]['nom']}" for a, c in p.armes()), *(f"  attention : {x}" for x in p.avertissements())])
 
 

@@ -79,6 +79,8 @@ MAXIMUM = 1400
 CHAMPS_MOTEUR = {
     "poussee": ("de poussée", 1), "ejection": ("de vitesse d'éjection", 1), "duree": ("de durée de poussée", 1),
     "allumage": ("de temps d'allumage et de coupure", -1), "lateral": ("de poussée latérale", 1), "tonnes": ("de carburant contenu", 1),
+    "angle": ("de débattement du jet", 1), "usure": ("d'usure en poussée", -1), "servants": ("de personnes nécessaires", -1), "rayonnement": ("de distance de sécurité", -1),
+    "energie_moteurs": ("de courant pour les moteurs", 1),
 }
 # ce qu'une avancée théorique autorise, lu par chantier/propulsions.py : « agencement.inversion » vaut 1 ou rien
 AGENCEMENTS = {
@@ -98,7 +100,7 @@ def _mecanismes():
             moteurs[tuile] = complement, ouverture, lignes
         elif ligne and not ligne.startswith("#"):
             nom, genre, effets, *liees = (x.strip() for x in ligne.split("|"))
-            effets = {champ: int(v) for champ, v in re.findall(r"([a-z]+)([+-]\d+)", effets)}
+            effets = {champ: int(v) for champ, v in re.findall(r"([a-z_]+)([+-]\d+)", effets)}
             lignes.append((nom, genre, effets, [tuple(x.split("/")) for x in liees]))
     return moteurs
 

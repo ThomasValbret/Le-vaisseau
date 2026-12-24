@@ -8,7 +8,10 @@ Un drone peut porter des munitions que l'on a dessinées, et d'autres drones fai
 
 from math import pi, sqrt
 
+from technologies.catalogue import TECHNOS
+
 from . import armes as A
+from . import tenue as S
 from .catalogue import OBJETS, permis
 from .drones import EMPORTS, MODELES, Drone, Refus
 from .munitions import Munition
@@ -60,7 +63,8 @@ class Plan:
         self.chassis, self.nom, self.sues = chassis, nom, frozenset(sues)
         self.forme = _cases_de(chassis)
         self.largeur, self.hauteur = len(FORMES[chassis][0]), len(FORMES[chassis])
-        self.pieces = []        # {"id", "cases", "etat", "conduite", "emports"}
+        self.pieces = []        # {"id", "cases", "etat", "conduite", "emports", "materiau", "qualite"}
+        self.materiau, self.qualite = S.materiau_habituel(chassis), S.qualite_de(nom, chassis)   # du châssis
 
     # --- Construire -------------------------------------------------------------------
     def piece_en(self, c):
@@ -89,10 +93,11 @@ class Plan:
         if not _tient(id_, cases, self):
             raise Interdit(o.nom + {"arriere": " : son jet doit sortir par l'arrière.", "bord": " doit toucher l'extérieur.", "axe": " se pose au milieu."}[regle(id_)])
 
-    def poser(self, id_, c, couche=False, conduite=0, emports=()):
-        """conduite : ce que l'on confie à l'IA quand la pièce tire, de 0 à 4 (voir armes.MEDIATIONS)."""
+    def poser(self, id_, c, couche=False, conduite=0, emports=(), materiau=None, qualite=None):
+        """conduite : ce que l'on confie à l'IA quand la pièce tire, de 0 à 4 (voir armes.MEDIATIONS). qualite : de -10 à +10 %, tirée si on ne la donne pas."""
         self.verifier_pose(id_, c, couche)
-        self.pieces.append({"id": id_, "cases": self.cases_de(id_, c, couche), "etat": 1000, "conduite": conduite, "emports": []})
+        self.pieces.append({"id": id_, "cases": self.cases_de(id_, c, couche), "etat": 1000, "conduite": conduite, "emports": [],
+                            "materiau": materiau or S.materiau_habituel(id_), "qualite": S.qualite_de(self.nom, id_, *c) if qualite is None else qualite})
         for x in emports:
             self.accrocher(c, x)
 
@@ -119,6 +124,17 @@ class Plan:
 
     def regler(self, c, conduite):
         self.piece_en(c)["conduite"] = conduite
+
+    def forger(self, materiau, c=None):
+        """Refait une pièce dans un autre matériau ; sans case, le châssis."""
+        if materiau not in S.MATERIAUX:
+            raise Interdit(f"« {materiau} » ne sert pas à faire des pièces de drone.")
+        if c is None:
+            self.materiau = materiau
+        elif p := self.piece_en(c):
+            p["materiau"] = materiau
+        else:
+            raise Interdit("Il n'y a rien ici.")
 
     # --- Lire -------------------------------------------------------------------------
     @property
@@ -159,6 +175,15 @@ class Plan:
             if famille in A.MONTURES[m]["pour"] and (not axial or q["cases"][0][0] in {x for x, _ in p["cases"]}):
                 return m
         return "fixe"
+
+    def masse_piece(self, p):
+        """kg, pleins et emports compris."""
+        return _masse_piece(p, self.sues)
+
+    def limite(self):
+        """(g, nom) de ce qui céderait en premier. Les drones portés comptent aussi."""
+        liste = [(S.chassis(self), OBJETS[self.chassis].nom), *((g, OBJETS[p["id"]].nom) for g, p in zip(S.tenues(self), self.actives))]
+        return min(liste + [(x.limite()[0], x.nom) for p in self.actives for x in p["emports"] if isinstance(x, Plan)], key=lambda x: x[0])
 
     def armes(self):
         """[(fiche d'arme, côtés où elle tire)]. Une tourelle tire de tous côtés sauf à travers le drone ; une munition part de partout."""
@@ -202,11 +227,12 @@ class Plan:
         inertie = sum(((x - cx) ** 2 + (y - cy) ** 2 + pas ** 2 / 6) * m for x, y, m in points)
         couple = d.total["couple"] + 200 * d.chassis["longueur"]
         return {"masse": d.masse, "centre": (round(cx / pas, 1), round(cy / pas, 1)), "ecart": round(ecart, 2), "perte": round(1000 * perte), "acceleration": round(d.acceleration * (1 - perte), 1),
-                "reserve": d.reserve, "demi_tour": round(2 * sqrt(pi * inertie / couple), 1), "ia": self.ia(), "prix": self.prix, "heures": d.heures}
+                "reserve": d.reserve, "demi_tour": round(2 * sqrt(pi * inertie / couple), 1), "ia": self.ia(), "prix": self.prix, "heures": d.heures,
+                **dict(zip(("limite", "fragile"), self.limite()))}
 
     @property
     def prix(self):
-        return OBJETS[self.chassis].prix + sum(OBJETS[p["id"]].prix + sum(x.prix for x in p["emports"]) for p in self.pieces)
+        return _prix(self.chassis, self.materiau) + sum(_prix(p["id"], p.get("materiau")) + sum(x.prix for x in p["emports"]) for p in self.pieces)
 
     def problemes(self, sues=None, titres=()):
         """Ce qui l'empêche de voler ou d'être construit, en clair."""
@@ -221,6 +247,8 @@ class Plan:
                     p.append(f"{OBJETS[x].nom} : technologie inconnue.")
                 if not permis(x, titres):
                     p.append(f"{OBJETS[x].nom} : aucun marchand ne le vend, il faut un titre.")
+            choisis = {m for x, m in [(self.chassis, self.materiau), *((q["id"], q.get("materiau")) for q in self.pieces)] if m and m != S.materiau_habituel(x)}
+            p += [f"{TECHNOS[t].nom} : matériau inconnu." for m in sorted(choisis) if (t := S.MATERIAUX[m][2]) and t not in sues]
             p += [f"{x.nom} : {e}" for q in self.pieces for x in q["emports"] if isinstance(x, Plan) for e in x.problemes(sues, titres)]
             if "autonome" in self.regimes() - set(titres):
                 p.append("Une arme décide seule du tir : il faut un titre, ou un humain.")
@@ -268,12 +296,13 @@ class Plan:
         """Pour les sauvegardes et l'écran. « tuiles » suit le format de Vaisseau.exporter(), au vocabulaire près."""
         tuiles = [{"x": x, "y": y, "couche": "structure", "type": "chassis", "nom": OBJETS[self.chassis].nom, "etat": 1000} for x, y in sorted(self.forme, key=lambda c: c[::-1])]
         tuiles += [{"x": x, "y": y, "couche": "equipement", "type": p["id"], "nom": OBJETS[p["id"]].nom, "etat": p["etat"]} for p in self.pieces for x, y in p["cases"]]
-        return {"version": 1, "chassis": self.chassis, "nom": self.nom, "largeur": self.largeur, "hauteur": self.hauteur, "sues": sorted(self.sues), "tuiles": tuiles,
+        return {"version": 1, "chassis": self.chassis, "materiau": self.materiau, "qualite": self.qualite, "nom": self.nom, "largeur": self.largeur, "hauteur": self.hauteur, "sues": sorted(self.sues), "tuiles": tuiles,
                 "pieces": [{**p, "cases": [list(c) for c in p["cases"]], "emports": [x.exporter() if isinstance(x, Plan) else {"munition": list(x.pieces), "nom": x.nom} for x in p["emports"]]} for p in self.pieces]}
 
     @classmethod
     def importer(cls, d):
         plan = cls(d["chassis"], d["nom"], d["sues"])
+        plan.materiau, plan.qualite = d.get("materiau", plan.materiau), d.get("qualite", 0)
         for p in d["pieces"]:
             emports = [Munition(x["munition"], d["sues"], x["nom"]) if "munition" in x else cls.importer(x) for x in p["emports"]]
             plan.pieces.append({**p, "cases": tuple(tuple(c) for c in p["cases"]), "emports": emports})
@@ -282,6 +311,12 @@ class Plan:
 
 def _drone(x):
     return x.drone() if isinstance(x, Plan) else x
+
+
+def _prix(id_, materiau):
+    """Un matériau plus cher que l'habituel se paie en proportion."""
+    m = S.MATERIAUX
+    return round(OBJETS[id_].prix * max(1, m[materiau][1] / m[S.materiau_habituel(id_)][1] if materiau else 1))
 
 
 def _masse(x):

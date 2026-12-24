@@ -5,7 +5,7 @@ import unittest
 
 from chantier import contenu, personnel
 from objets.catalogue import CANAUX, GENRES_ARME, GENRES_DEFENSE, OBJETS, SUPPORTS, TYPES, accessibles, arme, de_techno, defense, fabricables, parade
-from objets import armes, atelier, munitions
+from objets import armes, atelier, munitions, tenue
 from objets.detection import ETAPES, NIVEAUX, chance_detection, chance_impact, credibilite, distance_detection, emission, etape, etape_adverse, leurres, part_sur_le_vrai, signature
 from objets.drones import IA_SEULE, MODELES, PROFIL, Drone, Refus, assembler, gene, groupe, modele, montables
 from societe import pieces
@@ -323,7 +323,7 @@ class Armes(unittest.TestCase):
 
     def test_le_moment_change_d_une_partie_a_l_autre(self):
         suites = []
-        for g in range(6):
+        for g in range(10):
             m = Monde(Arbre(g))
             m.avancer(360)
             suites.append({k: max(0, m.connues[k][0]) for k in m.arbre.rythme if k in m.connues})
@@ -447,6 +447,44 @@ class Acceleration(unittest.TestCase):
         aide = [o for o in OBJETS.values() if o.valeurs.get("endurance_g")]
         self.assertGreaterEqual(sum(o.type == "outil" for o in aide), 3)
         self.assertGreaterEqual(sum(o.type in ("salle", "materiel") for o in aide), 4)
+
+
+class Tenue(unittest.TestCase):
+    def test_une_valeur_par_piece_active(self):
+        for k in MODELES:
+            p = atelier.modele(k)
+            g = tenue.tenues(p)
+            self.assertEqual(len(g), len(p.actives))
+            self.assertGreater(min(g), 5, k)
+            p.pieces[0]["etat"] = 100
+            self.assertEqual(len(tenue.tenues(p)), len(p.pieces) - 1)
+
+    def test_materiau_attaches_technologies_et_qualite(self):
+        r = tenue.resistance
+        self.assertEqual((r("pile_drone", qualite=10) / r("pile_drone", qualite=-10)) > 1.2, True)
+        self.assertEqual(r("pile_drone", qualite=50), r("pile_drone", qualite=10))
+        self.assertGreater(r("pile_drone", materiau="titane"), r("pile_drone"))
+        self.assertGreater(r("pile_drone", appui=1), r("pile_drone", appui=0.5))
+        self.assertGreater(r("pile_drone", charge=100), r("pile_drone", charge=1000))
+        self.assertGreater(r("pile_drone", ("jonctions_continues",)), r("pile_drone"))
+        self.assertGreater(r("pile_drone"), r("pile_drone", etat=400))
+        self.assertGreater(r("cerveau_simple"), r("ailettes_drone"))
+
+    def test_la_qualite_reste_celle_de_la_piece(self):
+        p = atelier.modele("chasseur")
+        q = [x["qualite"] for x in p.pieces]
+        self.assertTrue(all(-10 <= x <= 10 for x in q) and len(set(q)) > 2)
+        p.nom = "Autre nom"
+        copie = atelier.Plan.importer(json.loads(json.dumps(p.exporter())))
+        self.assertEqual((tenue.tenues(copie), copie.materiau, copie.qualite), (tenue.tenues(p), p.materiau, p.qualite))
+
+    def test_changer_de_materiau(self):
+        p = atelier.modele("eclaireur")
+        c, prix, avant = p.pieces[0]["cases"][0], p.prix, tenue.tenues(p)[0]
+        p.forger("nanotubes", c)
+        self.assertTrue(p.prix > prix and tenue.tenues(p)[0] > avant)
+        self.assertTrue(f"{TECHNOS['nanotubes'].nom} : matériau inconnu." in p.problemes({"composite"}))
+        self.assertRaises(atelier.Interdit, p.forger, "carton")
 
 
 if __name__ == "__main__":

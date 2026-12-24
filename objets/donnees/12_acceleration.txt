@@ -1,13 +1,13 @@
 # Supporter l'accélération : d'abord ce qui existe déjà, puis ce que l'on invente
-O | masque_g | Masque à pression positive | masque_pression, +respiration_assistee | l'air entre tout seul, il faut apprendre à le rendre [souffle_g+20] place=corps
+O | masque_g | Masque à pression positive | masque_pression, +respiration_assistee | l'air entre tout seul, il faut apprendre à le rendre [souffle_g+20] place=main
 O | antihypertenseur_g | Antihypertenseur de poussée | pharmacie_poussee, +antihypertenseur_cible | le cerveau à l'abri, les paupières plus lourdes [vaisseaux_g+25 conscience_g-10] place=poche
 O | vasopresseur_g | Vasopresseur de poussée | vasopresseurs, +injection_g | rester éveillé, et payer en migraines [conscience_g+20 vaisseaux_g-10] place=poche
 O | habit_g_integral | Habit compressif intégral | habit_integral, +tissus_techniques | une demi-seconde, et il serre partout [conscience_g+50 endurance_g+12] place=corps
 O | habit_g_eau | Habit d'eau | habit_liquide, +combinaison_climatisee | on clapote un peu en marchant [conscience_g+65 endurance_g+18 travail-3] place=corps
 O | habit_g_previent | Habit prévenant | habit_previent, +suivi_g | il serre, et l'on sait que le moteur va partir [conscience_g+90 endurance_g+22] place=corps
-O | gilet_souffle | Gilet et masque couplés | respiration_assistee, +masque_accorde | l'un pousse, l'autre retient [souffle_g+40] place=corps
-O | masque_g_accorde | Masque accordé | masque_accorde, +capture_caillots | respire avec vous, jamais contre vous [souffle_g+60 vaisseaux_g+10] place=corps
-O | exosquelette_poussee | Exosquelette de poussée | exosquelette_g, +exosquelettes, +mains_courantes_g | le seul à marcher quand tous sont couchés [mobilite_g+80 travail-2] place=corps
+O | gilet_souffle | Gilet et masque couplés | respiration_assistee, +masque_accorde | l'un pousse, l'autre retient [souffle_g+40] place=main
+O | masque_g_accorde | Masque accordé | masque_accorde, +capture_caillots | respire avec vous, jamais contre vous [souffle_g+60 vaisseaux_g+10] place=main
+O | exosquelette_poussee | Exosquelette de poussée | exosquelette_g, +exosquelettes, +mains_courantes_g | l'habit est cousu dedans, et l'on marche quand tous sont couchés [mobilite_g+80 conscience_g+40 travail-2] place=corps
 O | bracelet_g | Bracelet de seuil | suivi_g, +interfaces_peau | vert, orange, puis la voix de l'IA [endurance_g+6] place=poche
 M | vestiaire_g | Vestiaire de poussée | habit_integral, +habit_liquide, +habit_previent | chaque habit à la mesure de son porteur, réglé la veille [conscience_g+10] dans=pilotage
 M | sieges_poussee | Sièges couchés | siege_moule, +cabine_basculante | tout l'équipage regarde le plafond [endurance_g+15] dans=pilotage
@@ -29,6 +29,6 @@ M | soudeuse_jonctions | Soudeuse de jonctions | jonctions_continues, +coque_mon
 M | nerfs_coque | Nerfs de coque | tenue_active, +champ_tenue, +jumeau_structure | elle se crispe avant vous [tenue_g+35 energie-3] dans=coque
 S | four_cristal | Four à cristal géant | coque_monobloc, +solidification_microgravite | une poutre par mois, et sans éternuer [tenue_g+45 resistance+10]
 S | generateur_tenue | Générateur de cohésion | champ_tenue, +corps_porte | s'il s'arrête, on entend tout le vaisseau soupirer [tenue_g+60 energie-12]
-C | ossature_drone | Ossature à jonctions continues | jonctions_continues, +coque_monobloc | elle encaisse, le pilote un peu moins [masse=180 protection=250]
+C | ossature_drone | Ossature à jonctions continues | jonctions_continues, +coque_monobloc | elle encaisse, le pilote un peu moins [masse=180 solidite=25]
 H | clinique_arteres | Clinique des artères | vaisseaux_renforces, +antihypertenseur_cible, +capture_caillots | trois jours d'attente, dix ans de garantie [sante+3 inegalites+1] risque=rejet
 H | piscine_profonde | Piscine d'immersion totale | immersion_totale, +vaisseaux_renforces | certains demandent à y rester [sante+1 corps+2] risque=noyade

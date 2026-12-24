@@ -148,6 +148,21 @@ Neuf avancées permettent des manœuvres impossibles aujourd'hui, toujours sans 
 | `poussee_repartie` | 4 | pousser dans toutes les directions |
 | `corps_porte` | 5 | supporter dix fois la pesanteur, porté par un champ |
 
+### Ce que tient une pièce de drone
+
+`objets/tenue.py` donne, en g, ce que chaque pièce supporte avant d'être abîmée. Le drone vaut sa pièce la plus fragile. `effort.py` s'en sert pour arrêter le pilote automatique et pour compter les dégâts.
+
+| Ce qui compte | Effet |
+|---|---|
+| Nature de la pièce | de 9 g pour une voile à 30 g pour une plaque de blindage |
+| Matériau | aluminium 1, titane 1,2, graphène 1,4, nanotubes 1,55, diamant 1,8 ; plus cher, et il faut la technologie |
+| Attaches | une pièce lourde sur peu d'attaches, ou posée au bord, tient moins bien |
+| Technologies | celles qui donnent `tenue_g`, et celles qui améliorent la pièce |
+| Qualité | de -10 à +10 %, fixée à la fabrication et gardée par la pièce |
+| État | une pièce abîmée tient moins bien |
+
+`Plan.forger(materiau, case)` change le matériau, `Plan.limite()` nomme la pièce la plus fragile. L'ossature à jonctions continues renforce tout le drone de 25 %.
+
 ### Le corps et la coque sous accélération
 
 | Grandeur, en % | Ce qu'elle retarde |
