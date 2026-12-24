@@ -775,7 +775,7 @@ class Carriere:
                 self.equipage[nom]["confiance"] = min(1000, max(0, self.equipage[nom]["confiance"] + delta))
         if "fait" in self.mission["contenu"]:
             H.appliquer(self.monde, e, self.mission["contenu"]["fait"])
-            if "parole" in e:
+            if "parole" in e and self.mission["contenu"]["id"] == "histoire":  # une nouvelle livrée, pas un acte du bord
                 SO.temoigner(self.societe, self.monde, self.mission["contenu"]["fait"], H.LIEU[e["parole"]["g"]], e["parole"]["type"] == "parole")
         if e.get("debarque") in self.equipage:
             self._quitter(e["debarque"])

@@ -200,6 +200,16 @@ class Partie(unittest.TestCase):
             self.assertGreater(len(n["recues"]), len(AU["Mars"]) + 5)
             self.assertEqual(n["recues"][R.BORD][2], R.EXACTE)
 
+    def test_seule_une_nouvelle_livree_vaut_temoignage(self):
+        for id_, attendu in (("histoire", True), ("libre", False)):
+            c = Carriere("acte")
+            fait = c.monde["faits"][-1]["id"]
+            effets = {"parole": {"type": "parole", "g": "Mars", "texte": "Essai"}}
+            etape = {"moment": "arrivee", "texte": "", "choix": [{"texte": "Oui", "effets": effets, "suite": ""}]}
+            c.mission = {"contenu": {"id": id_, "fait": fait, "titre": "Essai", "de": "Terre", "vers": "Mars", "indemnite": 0, "etapes": [etape]}, "etape": 0, "duree": 0, "jours": 0}
+            c.choisir(1)
+            self.assertEqual(any(n["fait"] == fait for n in c.societe["nouvelles"]), attendu)
+
     def test_le_bord_ne_sait_pas_tout(self):
         c = Carriere("sourd")
         c.credits = 10 ** 6
