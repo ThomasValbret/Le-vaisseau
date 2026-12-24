@@ -13,6 +13,7 @@ from queue import Queue
 from threading import Lock, Thread
 
 from chantier import contenu as C
+from chantier import infirmerie as INF
 from chantier import interface as I
 from chantier import propulsions as PR
 from chantier import quarts as Q
@@ -229,6 +230,8 @@ class Jeu:
             Q.affecter(c, nom, d["taches"])
         elif quoi == "horaire":
             Q.horaire(c, nom, d["quart"])
+        elif quoi == "aliter":
+            Q.aliter(c, nom, bool(d.get("lit", True)), d.get("a_la_place"))
         elif quoi == "appeler":
             self._ecrire(Q.appeler(c, nom))
         elif quoi == "reunir":
@@ -305,6 +308,7 @@ class Jeu:
              "gens": [self._personne(n, {p: C.POSTES[p]["nom"] for p, x in noms.items() if x == n}) for n in q["gens"]],
              "travail": [{k: v for k, v in t.items() if k != "retard"} | {"retard": t["retard"] > 25} for t in Q.tableau(c)] if m else [], "rythme": c.vie["rythme"],
              "quarts": {k: f"{k}, lever à {v // 60} h" for k, v in Q.QUARTS.items()}, "taches": {k: t["nom"] for k, t in V.TACHES.items() if k in V.besoins(c)},
+             "infirmerie": INF.vue(c, Q.Plan(c)),
              "journal": [f"Jour {j} : {t}" for j, t in c.journal[-40:]], "choix": espace.choix()}
         if m:
             r["mission"] = {"titre": m["contenu"]["titre"], "de": m["contenu"]["de"], "vers": m["contenu"]["vers"], "jours": m["jours"], "duree": m["duree"], "ordre": m["contenu"].get("ordre", ""),
@@ -359,7 +363,7 @@ def _phase(p, f):
 def dire_ordre(o):
     x = tuple(o.get("case", ()))
     return {"aller": f"aller en {x}", "reparer": f"réparer en {x}", "tache": "faire : " + V.TACHES[o["tache"]]["nom"].lower() if o["quoi"] == "tache" else "",
-            "soigner": f"soigner {o.get('cible')}", "parler": f"parler à {o.get('cible')}", "etudier": "étudier", "repos": "se reposer"}[o["quoi"]].replace("(", "").replace(")", "")
+            "soigner": f"soigner {o.get('cible')}", "porter": f"porter {o.get('cible')}", "parler": f"parler à {o.get('cible')}", "etudier": "étudier", "repos": "se reposer"}[o["quoi"]].replace("(", "").replace(")", "")
 
 
 def vue_scene(a):

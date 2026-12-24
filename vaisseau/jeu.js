@@ -42,7 +42,7 @@ function recevoir(e) {
   if (e.refus) noter(e.refus, "mal");
   for (const x of e.evenements) if (e.mode === "bord" || x.type !== "bataille") noter(x.texte, x.pause ? "mal" : "");
   if (e.evenements.some(x => x.pause) || avant && avant.mode !== e.mode || e.scene?.question && e.scene.question.texte !== avant?.scene?.question?.texte) vitesse = 0;
-  if (e.gens) for (const g of e.gens) { const p = gens[g.nom]; if (!p) gens[g.nom] = {x: g.case[0], y: g.case[1], route: []}; else { p.route.push(...g.trace); if (p.route.length > 90 || calme) { p.route = []; [p.x, p.y] = g.case; } } }
+  if (e.gens) for (const g of e.gens) { metiers[g.nom] = g.specialite; const p = gens[g.nom]; if (!p) gens[g.nom] = {x: g.case[0], y: g.case[1], route: []}; else { p.route.push(...g.trace); if (p.route.length > 90 || calme) { p.route = []; [p.x, p.y] = g.case; } } }
   if (e.gens && (!choisi || !e.gens.some(g => g.nom === choisi))) choisi = e.capitaine;
   if (avant?.mode !== e.mode) { vus.clear(); $("menu").hidden = true; }
   afficher();
@@ -101,7 +101,7 @@ function afficherBord() {
   $("titre").textContent = e.vaisseau; $("heure").textContent = `Jour ${e.jour}, ${heure(e.minute)}`;
   $("resume").textContent = m ? `${m.titre} : ${m.de} vers ${m.vers}, jour ${m.jours} sur ${m.duree}` : `À quai : ${e.lieu}. ${e.credits.toLocaleString("fr")} crédits`;
   maj("onglets", [onglet, !!m], () => [["equipage", "Équipage"], ["dossier", "Dossier et ordres"], ["travail", "Travail"], ["port", m ? "Mission" : "Port"]].map(([k, t]) => bouton(t, () => { onglet = k; afficher(); }, {"aria-pressed": onglet === k})));
-  if (onglet === "equipage") maj("panneau", [onglet, choisi, e.gens.map(g => [g.nom, g.fait, g.postes, g.repos])], listeEquipage);
+  if (onglet === "equipage") maj("panneau", [onglet, choisi, e.infirmerie, e.gens.map(g => [g.nom, g.fait, g.postes, g.repos])], listeEquipage);
   else if (onglet === "dossier") { const g = personne(choisi); maj("panneau", [onglet, {...g, case: 0, trace: 0}, e.taches], () => dossier(g)); }
   else if (onglet === "travail") maj("panneau", [onglet, e.travail, e.rythme], travail);
   else maj("panneau", [onglet, m, e.port], m ? mission : port);
@@ -109,17 +109,24 @@ function afficherBord() {
   fil("fil", [...e.journal.slice(-12).map(t => [t, "doux"]), ...notes.slice(-40)]);
 }
 const choisir = (nom, voir = true) => { choisi = nom; if (voir) onglet = "dossier"; $("menu").hidden = true; sale = true; afficher(); };
+function infirmerie() {
+  const i = etat.infirmerie; if (!i.patients.length) return [];
+  const alites = i.patients.filter(p => p.lit), r = [el("h2", {textContent: `Infirmerie : ${alites.length} sur ${i.lits} lit${i.lits > 1 ? "s" : ""}` + (i.poses > i.lits ? `, ${i.poses - i.lits} hors service` : "")})];
+  for (const p of i.patients) r.push(el("div", {className: "ligne"}, el("span", {style: "flex:1"}, el("b", {textContent: p.nom}), ` ${p.jours} jours, ${p.arrive ? "sur" : "attendu sur"} ${p.ou.replace(/^à même /, "")}. `, el("span", {className: p.vu ? "doux" : "mal", textContent: p.vu ? "Soigné·e aujourd'hui." : "Sans soin aujourd'hui."}), p.infection ? el("span", {className: "mal", textContent: ` Infection, ${pct(p.infection)}.`}) : ""),
+    p.lit ? bouton("Libérer le lit", () => homme("aliter", p.nom, {lit: false})) : alites.length < i.lits ? bouton("Donner un lit", () => homme("aliter", p.nom)) : alites.map(x => bouton(`Prendre le lit de ${x.nom}`, () => homme("aliter", p.nom, {a_la_place: x.nom})))));
+  return [...r, el("p", {className: "doux", textContent: "Le médecin fait sa tournée seul. Pour envoyer quelqu'un d'autre, ouvrez son dossier."})];
+}
 function listeEquipage() {
-  return [el("p", {className: "doux", textContent: `${etat.gens.length} personnes. Cliquez pour ouvrir un dossier et donner des ordres.`}),
+  return [...infirmerie(), el("p", {className: "doux", textContent: `${etat.gens.length} personnes. Cliquez pour ouvrir un dossier et donner des ordres.`}),
     el("table", {}, el("tr", {}, ["Nom", "Métier", "Moyenne", "En ce moment"].map(t => el("th", {textContent: t}))), etat.gens.map(g => {
       const r = el("tr", {className: "clic", tabIndex: 0, onclick: () => choisir(g.nom), onkeydown: ev => { if (ev.key === "Enter") choisir(g.nom); }, "aria-selected": g.nom === choisi},
-        el("td", {}, el("span", {className: "pastille", style: `background:${METIERS[g.specialite] || "#999"}`}), el("b", {textContent: g.nom}), el("br"), el("span", {className: "doux", textContent: g.nom === etat.capitaine ? "capitaine" : g.postes[0] || g.grade})),
+        el("td", {}, el("div", {className: "qui"}, buste(g, g.nom === etat.capitaine), el("div", {}, el("b", {textContent: g.nom}), el("br"), el("span", {className: "doux", textContent: g.nom === etat.capitaine ? "capitaine" : g.postes[0] || g.grade})))),
         el("td", {textContent: dire(g.specialite)}), el("td", {textContent: g.dossier.moyenne != null ? note(g.dossier.moyenne) : ""}), el("td", {textContent: g.fait, className: g.repos ? "mal" : ""})); return r; }))];
 }
 function dossier(g) {
   if (!g) return [];
   const d = g.dossier, moi = g.nom === etat.capitaine, malade = g.repos > 0, r = [];
-  r.push(el("h2", {textContent: `${g.nom}, ${moi ? "capitaine" : g.grade}`}), el("p", {textContent: [d.age && `${d.age} ans`, d.origine, dire(g.specialite), ...g.postes].filter(Boolean).join(", ")}),
+  r.push(el("div", {className: "qui"}, buste(g, moi, 60), el("h2", {textContent: `${g.nom}, ${moi ? "capitaine" : g.grade}`})), el("p", {textContent: [d.age && `${d.age} ans`, d.origine, dire(g.specialite), ...g.postes].filter(Boolean).join(", ")}),
     el("p", {}, el("b", {textContent: g.fait}), malade ? el("span", {className: "mal", textContent: ` (encore ${g.repos} jours)`}) : ""));
   if (!moi) r.push(el("div", {className: "ligne"}, bouton(g.canal === "de vive voix" ? "Parler" : "Appeler", () => homme("appeler", g.nom), {disabled: malade}), bouton("Aller le voir", () => homme("ordonner", etat.capitaine, {ordre: {quoi: "parler", cible: g.nom}}), {title: "Le capitaine se déplace"}),
     el("span", {className: "doux", textContent: {"de vive voix": "dans la même pièce", intercom: "joignable à l'intercom", messager: `il faut envoyer quelqu'un : ${g.delai} min`}[g.canal]})));
@@ -188,7 +195,7 @@ function animer(dt, t) {
   if (etat.mode === "bataille") { if (sale) { sale = false; tactique(); } return; }
   if (!rendu.plan) return;
   const pas = dt / 1000 * Math.max(8, Math.min(60, vitesse * 14)) * (etat.mode === "bord" ? 1 : .4);
-  for (const g of Object.values(gens)) { let reste = g.route.length > 40 ? pas * 3 : pas; while (g.route.length && reste > 0) { const [a, b] = g.route[0], d = Math.hypot(a - g.x, b - g.y); sale = true; if (d <= reste) { g.x = a; g.y = b; g.route.shift(); reste -= d; } else { g.x += (a - g.x) / d * reste; g.y += (b - g.y) / d * reste; reste = 0; } } }
+  for (const g of Object.values(gens)) { let reste = g.route.length > 40 ? pas * 3 : pas; while (g.route.length && reste > 0) { const [a, b] = g.route[0], d = Math.hypot(a - g.x, b - g.y); sale = true; if (a !== g.x || b !== g.y) g.sens = Math.abs(a - g.x) > Math.abs(b - g.y) ? a > g.x ? "droite" : "gauche" : b > g.y ? "bas" : "haut"; if (d <= reste) { g.x = a; g.y = b; g.route.shift(); reste -= d; } else { g.x += (a - g.x) / d * reste; g.y += (b - g.y) / d * reste; reste = 0; } } }
   if (sale && t - dessine > 30) { sale = false; dessine = t; etat.mode === "bord" ? dessinerBord() : dessinerScene(); }
 }
 function jeton(x, y, couleur, lettres, marque, n = 1) {
@@ -197,11 +204,21 @@ function jeton(x, y, couleur, lettres, marque, n = 1) {
   disque(g, a, b + r * .15, r, "#0008"); disque(g, a, b, r, couleur); g.strokeStyle = "#14161c"; g.lineWidth = Math.max(1, r * .12); g.beginPath(); g.arc(a, b, r, 0, 7); g.stroke();
   if (r > 6) { g.fillStyle = "#14161c"; g.font = `700 ${Math.round(r * (lettres.length > 2 ? .8 : 1))}px system-ui,sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(lettres, a, b + r * .06); }
 }
+function silhouette(q, p, n) {
+  const g = rendu.g, T = rendu.T, X = rendu.px(p.x + .5 + n * .3), Y = rendu.py(p.y + 1 - n * .14), marque = q.nom === choisi ? "#ffffff" : q.repos ? "#ff7d5c" : q.nom === etat.capitaine ? "#f0c75e" : null;
+  if (T < LOIN * rendu.dpr) return jeton(p.x + n * .28, p.y - n * .22, METIERS[q.specialite] || "#999", "", marque);
+  const couche = !p.route.length && allonge(q.fait), lit = /infirmerie/.test(q.fait), pas = p.route.length ? (Math.floor((p.x + p.y) * 2.2) & 1 ? "marche1" : "marche2") : "debout";
+  g.lineJoin = "round"; if (marque) { g.strokeStyle = marque; g.lineWidth = Math.max(2, T * .07); g.beginPath(); g.ellipse(X, Y - T * .06, T * .46, T * .2, 0, 0, 7); g.stroke(); }
+  const [, haut] = dessinerPersonne(g, q.nom, q.specialite, X, Y, T, {sens: p.sens || "bas", pose: couche ? "couche" : pas, lit, chef: q.nom === etat.capitaine, blesse: q.repos > 0, age: q.dossier.age || 35});
+  const signe = /^dort/i.test(q.fait) ? "z" : /^(bavarde|parle)/i.test(q.fait) ? "…" : /^(répare|bricole)/i.test(q.fait) ? "⚒" : /^(soigne|porte) /i.test(q.fait) ? "+" : null;
+  if (signe && !p.route.length) { g.font = `700 ${Math.round(T * .5)}px system-ui,sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.lineWidth = T * .1; g.strokeStyle = "#14161c"; g.strokeText(signe, X + T * .42, haut + T * .12); g.fillStyle = signe === "+" ? "#ff7d5c" : "#f5f1e8"; g.fillText(signe, X + T * .42, haut + T * .12); }
+  if (q.nom === choisi || T > 46 * rendu.dpr) { g.font = `600 ${Math.max(11 * rendu.dpr, T * .3)}px system-ui,sans-serif`; g.textAlign = "center"; g.textBaseline = "top"; g.lineWidth = 3 * rendu.dpr; g.strokeStyle = "#14161c"; g.strokeText(q.nom, X, Y + T * .08); g.fillStyle = "#f5f1e8"; g.fillText(q.nom, X, Y + T * .08); }
+}
 function dessinerBord() {
   if (!rendu.T) taille(); if (!rendu.T) return; rendu.fond(); if (!etat.gens) return;
   const pile = new Map();
-  for (const g of [...etat.gens].reverse()) { const p = gens[g.nom]; if (!p) continue; const cle = Math.round(p.x) + "," + Math.round(p.y), n = pile.get(cle) || 0; pile.set(cle, n + 1);
-    jeton(p.x + n * .28, p.y - n * .22, METIERS[g.specialite] || "#999", g.nom.slice(0, 2), g.nom === choisi ? "#ffffff" : g.nom === etat.capitaine ? "#f0c75e" : g.repos ? "#ff7d5c" : null); }
+  for (const g of [...etat.gens].sort((a, b) => (gens[a.nom]?.y || 0) - (gens[b.nom]?.y || 0))) { const p = gens[g.nom]; if (!p) continue; const cle = Math.round(p.x) + "," + Math.round(p.y), n = pile.get(cle) || 0; pile.set(cle, n + 1);
+    silhouette(g, p, n); }
   for (const p of rendu.pieces) if (!p.automatise && p.cases.length > 5) rendu.etiquette(p, [p.nom]);
 }
 function cliquer(x, y) {
@@ -239,6 +256,8 @@ function ordresScene(s) {
   r.push(el("div", {className: "ligne", style: "margin-top:12px"}, bouton(s.genre === "assaut" ? "Replier tout le monde" : "Cesser le combat", () => taper("rendre"))));
   return r;
 }
+const metiers = {}, metierDe = nom => metiers[nom];
+const petit = (c, couleur, dessin) => rendu.T < LOIN * rendu.dpr ? jeton(c.x, c.y, couleur, "") : dessin(rendu.px(c.x + .5), rendu.py(c.y + 1));
 function dessinerScene() {
   if (!rendu.T) taille(); if (!rendu.T) return; rendu.fond(); const s = etat.scene, g = rendu.g, T = rendu.T; if (!s.lieux) return;
   for (const l of s.lieux) { const p = rendu.pieces[l.cle]; if (!p) continue;
@@ -246,8 +265,8 @@ function dessinerScene() {
     if (l.but) { g.strokeStyle = "#f0c75e"; rendu.contour(p); }
     if (l.cle === viseScene) rendu.contour(p);
     const cases = p.cases.filter(c => rendu.franchissable(c.x, c.y)); let i = 0; const rang = cases.map((c, k) => [bruit(c.x, c.y, 11), k]).sort((a, b) => a[0] - b[0]), place = () => cases[rang[i++ % (rang.length || 1)]?.[1]] || p.cases[0];
-    for (const q of s.equipes) if (q.lieu === l.cle && q.gens.some(x => x.sante > 400)) { for (const x of q.gens) { const c = place(); jeton(c.x, c.y, x.sante > 400 ? "#6fb7ff" : "#6b7080", q.id); } for (let k = 0; k < q.robots; k++) { const c = place(); jeton(c.x, c.y, "#74c9b4", "R"); } }
-    for (let k = 0; k < (l.automates || 0); k++) { const c = place(); jeton(c.x, c.y, l.age ? "#7d4a42" : "#ff6b57", l.age ? "?" : "!"); }
+    for (const q of s.equipes) if (q.lieu === l.cle && q.gens.some(x => x.sante > 400)) { for (const x of q.gens) { const c = place(), f = metierDe(x.nom); petit(c, "#6fb7ff", (X, Y) => dessinerPersonne(g, x.nom, f, X, Y, T, {pose: x.sante > 400 ? "debout" : "couche", blesse: x.sante < 700})); } for (let k = 0; k < q.robots; k++) { const c = place(); petit(c, "#74c9b4", (X, Y) => dessinerRobot(g, X, Y, T, "#74c9b4", "#e8fbf8")); } }
+    for (let k = 0; k < (l.automates || 0); k++) { const c = place(); petit(c, l.age ? "#7d4a42" : "#ff6b57", (X, Y) => dessinerRobot(g, X, Y, T, "#7d2f28", "#ffd05c", l.age)); }
     rendu.etiquette(p, [l.nom], l.automates > 0); }
   for (const [c, x] of [["#ff6b57", s.ouvertes], ["#f0c75e", s.verrous], ["#ffffff", s.percees]]) for (const [a, b] of x) { g.strokeStyle = c; g.lineWidth = Math.max(2, T * .12); g.strokeRect(rendu.px(a) + 2, rendu.py(b) + 2, T - 4, T - 4); }
 }

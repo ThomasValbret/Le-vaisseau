@@ -165,7 +165,7 @@ class Page(unittest.TestCase):
         Thread(target=s.serve_forever, daemon=True).start()
         try:
             base = f"http://127.0.0.1:{s.server_address[1]}"
-            for chemin in ("/", "/jeu.js", "/atelier.js", "/rendu.js"):
+            for chemin in ("/", "/jeu.js", "/atelier.js", "/personnages.js", "/rendu.js"):
                 self.assertEqual(urlopen(base + chemin).status, 200)
             r = urlopen(Request(base + "/commande", json.dumps({"type": "temps", "n": 5}).encode(), {"Content-Type": "application/json"}))
             self.assertEqual(json.loads(r.read())["minute"], 365)

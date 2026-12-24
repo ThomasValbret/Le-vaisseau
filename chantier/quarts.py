@@ -9,6 +9,7 @@ Tout tient dans c.vie["quarts"]. Sans cette clé, la carrière se joue par jours
 
 from heapq import heappop, heappush
 
+from . import infirmerie as INF
 from . import personnel as P
 from . import vie as V
 from .contenu import TUILES
@@ -17,13 +18,14 @@ from .vaisseau import VOISINS, Interdit
 
 HEURE, JOUR = 60, 1440
 PAS = 25                 # cases parcourues en une minute
+CHARGE = 10              # et en portant quelqu'un
 MARCHE = 300             # état sous lequel une tuile ne sert plus
 FORTUNE = 600            # une réparation de route ne remet pas à neuf
 REPARER = 90             # état rendu par heure de travail, pour quelqu'un de pratique moyenne
 REPAS = 30
 SOMMEIL = 8 * HEURE
 QUARTS = {"matin": 6 * HEURE, "soir": 14 * HEURE, "nuit": 22 * HEURE}   # heure du lever
-ORDRES = ("aller", "tache", "reparer", "soigner", "etudier", "repos", "parler")
+ORDRES = ("aller", "tache", "reparer", "soigner", "etudier", "repos", "parler", "porter")
 DUREES = {"aller": 30, "soigner": 60, "etudier": 120, "repos": SOMMEIL, "parler": 15}
 # Où se fait ce qui n'est attaché à aucune tuile.
 LIEUX = {
@@ -32,7 +34,9 @@ LIEUX = {
     "veillee": ("cuisine", "couchette", "dortoir"), "semences": ("serre",), "ecole": ("couchette",), "rondes": ("porte", "sas"), "alertes": ("sas",),
     "abordage": ("sas",), "tir": ("pilotage",), "mesures": ("pilotage",), "reseaux": ("transmissions",), "formation": ("atelier", "pilotage"),
 }
-MANGER, DORMIR, SOINS = ("cuisine", "soute", "couchette"), ("couchette", "dortoir", "cabine"), ("medical", "couchette", "dortoir")
+MANGER, DORMIR = ("cuisine", "soute", "couchette"), ("couchette", "dortoir", "cabine")
+# Où l'on va quand on a fini, et ce qu'on y fait : (tuiles, mots). Rien de tout cela n'est un ordre.
+LOISIRS = ((("cuisine", "soute"), "traîne à la cuisine"), (("serre", "cuisine"), "regarde pousser les plantes"), (("sas", "pilotage"), "regarde dehors"), (("atelier", "soute"), "bricole"), (("soute", "couchette"), "fait de l'exercice"))
 
 
 def cout_case(vaisseau, case):
@@ -61,7 +65,10 @@ class Plan:
         self.tuiles = {}
         for k, t in c.vaisseau.tuiles():
             self.tuiles.setdefault(t["type"], []).append((k, t))
-        self.piece = {k: i for i, (cs, _) in enumerate(c.vaisseau.compartiments()) for k in cs}
+        volumes = c.vaisseau.compartiments()
+        self.piece = {k: i for i, (cs, _) in enumerate(volumes) for k in cs}
+        self.air = {k for cs, etanche in volumes if etanche for k in cs}
+        self.libres = sorted(k for k in self.sol if not cases[k]["equipement"] and cases[k]["structure"]["type"] == "pont")
         self._pres = {}
 
     def pres(self, case):
@@ -259,11 +266,11 @@ def _verifier(c, nom, ordre, plan):
                 raise Interdit(f"{TUILES[t['type']]['nom']} : {t['etat'] // 10} %. En route, on ne fait pas mieux que {FORTUNE // 10} %.")
         if plan.chemin(tuple(c.vie["quarts"]["gens"][nom]["case"]), plan.pres(case)) is None:
             raise Interdit("Aucun passage n'y mène.")
-    elif quoi in ("soigner", "parler"):
+    elif quoi in ("soigner", "parler", "porter"):
         cible = o["cible"] = _personne(c, str(ordre.get("cible", "")))
         if cible == nom:
             raise Interdit("Il faut quelqu'un d'autre.")
-        if quoi == "soigner" and _fiche(c, cible).get("repos", 0) <= c.jour:
+        if quoi in ("soigner", "porter") and not INF.malade(c, cible):
             raise Interdit(f"{cible} n'a pas besoin de soins.")
     elif quoi == "tache":
         if ordre.get("tache") not in V.besoins(c):
@@ -361,7 +368,7 @@ def decrire(c, nom):
 
 
 # --- Le temps ------------------------------------------------------------------------------------------
-def _aller(plan, g, cases):
+def _aller(plan, g, cases, allure=PAS):
     """Avance d'une minute vers la plus proche de ces cases. Vrai une fois sur place."""
     ici = tuple(g["case"])
     if ici in cases:
@@ -369,7 +376,7 @@ def _aller(plan, g, cases):
         return True
     if not g["chemin"] or tuple(g["chemin"][-1]) not in cases or tuple(g["chemin"][0]) not in plan.sol:
         g["chemin"] = [list(k) for k in plan.chemin(ici, cases) or ()]
-    pas, g["chemin"] = g["chemin"][:PAS], g["chemin"][PAS:]
+    pas, g["chemin"] = g["chemin"][:allure], g["chemin"][allure:]
     if pas:
         g["trace"] += pas
         g["case"] = pas[-1]
@@ -383,8 +390,8 @@ def _place(c, plan, nom, types, cle=""):
 
 
 def _travailler(c, plan, nom, g, k):
-    t = V.TACHES[k]
-    g["fait"] = "va travailler : " + t["nom"].lower() if not _aller(plan, g, _place(c, plan, nom, t["quand"][0] or LIEUX.get(k, ("pilotage",)), k)) else t["nom"].lower()
+    t, poste = V.TACHES[k], f"{k}{c.vie['quarts']['minute'] // 45}"  # on passe d'un poste à l'autre
+    g["fait"] = "va travailler : " + t["nom"].lower() if not _aller(plan, g, _place(c, plan, nom, t["quand"][0] or LIEUX.get(k, ("pilotage",)), poste)) else t["nom"].lower()
     if g["fait"].startswith("va "):
         return
     faits = c.vie["quarts"]["faits"]
@@ -423,6 +430,8 @@ def _executer(c, plan, nom, g, evenements):
             evenements.append(_evenement("fait", f"{nom} a remis en état : {TUILES[t['type']]['nom'].lower()}, {FORTUNE // 10} %.", nom, g))
             return True
         return False
+    elif quoi == "porter":
+        return _porter(c, plan, nom, g, o)
     elif quoi in ("soigner", "parler"):
         if o["cible"] not in c.vie["quarts"]["gens"]:
             return True
@@ -441,7 +450,7 @@ def _executer(c, plan, nom, g, evenements):
             return False
         g["fait"] = "étudie"
     else:
-        if not _aller(plan, g, _place(c, plan, nom, DORMIR, "lit")):
+        if not _aller(plan, g, _lit(c, plan, nom)):
             g["fait"] = "va se coucher"
             return False
         g["fait"] = "dort"
@@ -450,10 +459,9 @@ def _executer(c, plan, nom, g, evenements):
         return False
     if quoi == "etudier":
         c._rechercher(1)
-    elif quoi == "soigner" and o["cible"] in c.equipage and c.equipage[o["cible"]].get("repos", 0) > c.jour:
+    elif quoi == "soigner" and INF.malade(c, o["cible"]):
         medecin = _fiche(c, nom)["specialite"] == "medecine"
-        if medecin or tirage(c.graine, "soin", nom, c.jour) % 3 == 0:
-            c.equipage[o["cible"]]["repos"] -= 1
+        INF.soigner(c, nom, o["cible"])
         evenements.append(_evenement("fait", f"{nom} a soigné {o['cible']}." + ("" if medecin else " Ce n'est pas son métier."), nom, g))
     elif quoi == "parler":
         a, b = nom, o["cible"]
@@ -471,21 +479,101 @@ def _courant(c, plan, nom, g):
     """Sans ordre particulier : l'horaire, et ce que le capitaine a confié."""
     quand = moment(c, nom)
     if quand == "travailler":
+        if _fiche(c, nom)["specialite"] == "medecine" and (patients := INF.a_soigner(c)):
+            g["ordre"] = {"quoi": "soigner", "cible": patients[0], "reste": DUREES["soigner"]}  # la tournée du médecin
+            return
         if not c.mission:
-            g["fait"] = "à quai, à disposition"
+            _flaner(c, plan, nom, g)
             return
         tache = next((k for k in g["taches"] if restant(c, k) > 0), None)
         if tache:
             _travailler(c, plan, nom, g, tache)
             return
-        g["fait"] = "a fini son travail" if g["taches"] else "sans affectation"
+        _flaner(c, plan, nom, g)
+        g["fait"] = ("a fini son travail" if g["taches"] else "sans affectation") + ", " + g["fait"]
     elif quand == "manger":
         g["fait"] = "mange" if _aller(plan, g, _place(c, plan, nom, MANGER, "table")) else "va manger"
     elif quand == "dormir":
-        g["fait"] = "dort" if _aller(plan, g, _place(c, plan, nom, DORMIR, "lit")) else "va se coucher"
+        g["fait"] = "dort" if _aller(plan, g, _lit(c, plan, nom)) else "va se coucher"
     else:
-        _aller(plan, g, _place(c, plan, nom, MANGER if tirage(c.graine, "loisir", nom, c.jour) % 2 else DORMIR, "loisir"))
-        g["fait"] = "libre"
+        _flaner(c, plan, nom, g)
+
+
+def _lit(c, plan, nom):
+    """Chacun sa couchette. S'il en manque, on dort où l'on peut."""
+    b = INF.bannette(c, plan, nom)
+    return {b} if b else _place(c, plan, nom, DORMIR, "lit")
+
+
+def _flaner(c, plan, nom, g):
+    """Le temps libre : on va et vient, on s'arrête, on parle à quelqu'un."""
+    gens = c.vie["quarts"]["gens"]
+    duree = 8 + tirage(c.graine, "allure", nom) % 9
+    n = tirage(c.graine, "flane", nom, c.jour, c.vie["quarts"]["minute"] // duree)
+    quoi, n = n % 10, n // 10
+    if quoi < 5:
+        types, mots = LOISIRS[quoi]
+        g["fait"] = mots if _aller(plan, g, _place(c, plan, nom, types, str(n % 7))) else "se promène"
+        return
+    if quoi < 7:
+        autres = [x for x in gens if x != nom and not gens[x]["ordre"] and not INF.malade(c, x) and moment(c, x) == "libre"]
+        if autres:
+            autre = autres[n % len(autres)]
+            x, y = gens[autre]["case"]
+            if _aller(plan, g, {(x + dx, y + dy) for dx, dy in VOISINS} & plan.sol or {(x, y)}):
+                g["fait"] = f"bavarde avec {autre}"
+                return
+    elif plan.libres:
+        _aller(plan, g, {plan.libres[n % len(plan.libres)]})
+    g["fait"] = "se promène"
+
+
+def _porter(c, plan, nom, g, o):
+    """Une minute à aller chercher quelqu'un, puis à le porter jusqu'à sa place. Vrai quand c'est fini."""
+    autre = c.vie["quarts"]["gens"].get(o["cible"])
+    s = autre and autre.get("soin")
+    if not s or autre["case"] == s["case"]:
+        return True
+    if not o.get("porte"):
+        g["fait"] = "va chercher " + o["cible"]
+        if not _aller(plan, g, {tuple(autre["case"])}):
+            return not g["chemin"]
+        o["porte"] = True
+        g["chemin"] = []
+    g["fait"], autre["fait"], depuis = "porte " + o["cible"], "est porté·e par " + nom, len(g["trace"])
+    fini = _aller(plan, g, {tuple(s["case"])}, CHARGE)
+    autre["trace"] += g["trace"][depuis:]
+    autre.update(case=list(g["case"]), chemin=[])
+    return fini or not g["chemin"]
+
+
+def _patient(c, plan, nom, g):
+    """Une minute de quelqu'un qui ne travaille plus. Gravement atteint, il attend qu'on le porte."""
+    gens, s = c.vie["quarts"]["gens"], g["soin"]
+    g.update(ordre=None, file=[])
+    if g["case"] == s["case"]:
+        g["fait"] = "guérit" + {"lit": " sur un lit de l'infirmerie", "couchette": " sur sa couchette", "pont": ", à même le pont"}[s["ou"]]
+        return
+    if INF.jours(c, nom) >= INF.GRAVE:
+        if any(x["ordre"] and x["ordre"]["quoi"] == "porter" and x["ordre"]["cible"] == nom for x in gens.values()):
+            if not g["fait"].startswith("est porté"):
+                g["fait"] = "à terre, on arrive"
+            return
+        aide = [n for n, x in gens.items() if n != c.capitaine["nom"] and not x["ordre"] and not INF.malade(c, n) and plan.chemin(tuple(x["case"]), [tuple(g["case"])]) is not None]
+        if aide:
+            pres = min(aide, key=lambda n: (moment(c, n) == "dormir", abs(gens[n]["case"][0] - g["case"][0]) + abs(gens[n]["case"][1] - g["case"][1]), n))
+            gens[pres].update(ordre={"quoi": "porter", "cible": nom, "reste": None}, chemin=[])
+            g["fait"] = "à terre, on arrive"
+            return
+    g["fait"] = "va s'allonger"
+    _aller(plan, g, {tuple(s["case"])}, CHARGE)
+
+
+def aliter(c, nom, lit=True, a_la_place=None):
+    activer(c)
+    nom = _personne(c, nom)
+    INF.aliter(c, Plan(c), nom, lit, a_la_place and _personne(c, a_la_place))
+    return nom
 
 
 def _evenement(type_, texte, qui=None, g=None, pause=False):
@@ -501,15 +589,17 @@ def avancer(c, minutes=1):
     for g in q["gens"].values():
         g["trace"] = []
     for _ in range(minutes):
+        if any(INF.malade(c, n) or "soin" in g for n, g in q["gens"].items()):
+            for nom in INF.placer(c, plan):
+                evenements.append(_evenement("lits", f"Plus de lit pour {nom}, qui guérira moins bien sur sa couchette. À vous de dire qui garde l'infirmerie.", nom, q["gens"][nom], pause=True))
         for nom, g in q["gens"].items():
             for m in g["messages"]:
                 m["dans"] -= 1
                 if m["dans"] <= 0:
                     _recevoir(c, nom, m["ordre"], m["ensuite"])
             g["messages"] = [m for m in g["messages"] if m["dans"] > 0]
-            if _fiche(c, nom).get("repos", 0) > c.jour:
-                g.update(ordre=None, file=[])
-                g["fait"] = "se repose, blessé·e ou malade" if _aller(plan, g, _place(c, plan, nom, SOINS, "soin")) else "va s'allonger"
+            if "soin" in g:
+                _patient(c, plan, nom, g)
                 continue
             if g["ordre"]:
                 if _executer(c, plan, nom, g, evenements):
@@ -531,7 +621,7 @@ def avancer(c, minutes=1):
 def _jour(c):
     """Minuit : le moteur de la carrière compte ce qui a été fait."""
     q, avant, r = c.vie["quarts"], len(c.journal), []
-    voyage, blesses = q["voyage"], {n for n, p in c.equipage.items() if p.get("repos", 0) > c.jour}
+    hier, voyage, blesses = c.jour, q["voyage"], {n for n, p in c.equipage.items() if p.get("repos", 0) > c.jour}
     if c.mission and voyage:
         c._route(1)
         voyage["jours"] -= 1
@@ -540,6 +630,8 @@ def _jour(c):
             c._parvenir()
     elif not c.mission:
         c.passer(1)
+    if c.jour > hier:
+        r += [_evenement("soin", t, n, c.vie["quarts"]["gens"].get(n), pause) for n, t, pause in INF.nuit(c, hier)]
     r += [_evenement("journal", t) for _, t in c.journal[avant:]]
     for n, p in c.equipage.items():
         if p.get("repos", 0) > c.jour and n not in blesses:

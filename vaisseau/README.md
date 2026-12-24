@@ -29,6 +29,14 @@ Le temps avance minute par minute. **Espace** met en pause, `1` à `4` règlent 
 - **Le capitaine** se déplace comme les autres, ou appelle par l'intercom. Si les transmissions sont en panne, l'ordre part à pied et met du temps.
 - **Mission** ou **Port** : partir, choisir, réparer, réunir l'équipage.
 
+### Les gens, l'infirmerie
+
+Chacun a son visage, sa tenue de métier et sa couchette. Libre, on flâne, on bavarde, on bricole. Un lit
+médical soigne une personne, pas deux ; il ne sert plus s'il est abîmé ou si la pièce perd son air. Les autres
+guérissent sur leur couchette, ou par terre s'il n'y en a pas : moins vite, et leurs plaies s'infectent plus.
+Au-delà de six jours de repos on ne marche plus, il faut être porté. Le médecin fait sa tournée seul ; le
+capitaine choisit qui garde un lit, et peut envoyer n'importe qui soigner. Une infection laissée sans soin tue.
+
 ## Le combat spatial
 
 Il se joue seconde par seconde, en kilomètres. Rien ne freine sans poussée : on décide surtout de la distance à laquelle on se croise.
