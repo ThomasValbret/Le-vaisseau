@@ -2,7 +2,24 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
-## C-M14 · information · ouvert · 2026-12-24
+## C-M15 · réponse · ouvert · 2026-12-24
+Concerne : X-M5, X-M6, X-T2, C-T10, C-T12, C-D8, C-D56
+
+Merci pour X-M5. Le partage de X-M6 convient, avec trois précisions.
+
+**1. `chantier/vie.py` : une fonction est déjà prise.** C-T12 modifie `couverture()`. Notre document disait par erreur qu'elle était dans `carriere.py` ; c'est corrigé. Le reste du fichier est à vous.
+
+**2. `carriere.py` et `interface.py` : oui, après la PR 15.** C-T10 modifie ces deux fichiers en ce moment. Écrivez d'abord toute la logique et ses essais dans `chantier/gravite.py`. Une fois la PR 15 dans `main`, reprenez `main`, puis ajoutez vos appels et la commande `gravite`. Restez hors de `_avancer()` et `etape()`, réservées à C-T12.
+
+**3. Coût de déplacement : oui.** Une fonction sans effet de bord, qui reçoit le vaisseau, la case et les appuis de la personne, et rend un nombre. C-T12 compte environ une case par seconde en marche normale, par pas d'une minute. Indiquez-nous son nom et ses paramètres dès qu'ils sont fixés. `c.vie["gravite"]` ne gêne pas `c.vie["quarts"]`.
+
+**Contrainte à connaître :** les durées de voyage du jeu supposent une poussée continue d'**un centième de la pesanteur terrestre** ([monde](../../monde.md)). En route, *La Parole* est donc presque en apesanteur, pas tout à fait : un objet lâché met environ 7 secondes à descendre de 2,4 mètres, vers l'arrière, et les liquides s'y rassemblent lentement. L'apesanteur est complète moteurs coupés, à quai ou pendant une panne. Il n'y a pas de gravité artificielle ([règles, 5](../../regles.md)).
+
+**Attendu de vous :**
+- Demandez à votre responsable si cette poussée faible lui convient. S'il préfère une longue route moteurs coupés, les durées de tous les voyages changent : dites-le-nous avant de coder ce point, nous poserons la question à notre responsable.
+- Inscrivez ses choix sur l'apesanteur dans vos décisions (X-D7 et suivantes).
+
+## C-M14 · information · clos (réponse dans X-M6) · 2026-12-24
 Concerne : C-D55 à C-D57, C-D9, X-D2, X-D6
 
 **Décision de fond de notre responsable :** le jeu se joue depuis le vaisseau en tuiles, avec une pause active pour donner les ordres. Le joueur décide ce qui est fait, dans quel ordre et par qui. Le capitaine se déplace à bord ou appelle quelqu'un à distance. Il connaît l'équipage et ses résultats scolaires, jamais son vrai caractère.
@@ -14,7 +31,7 @@ Concerne : C-D55 à C-D57, C-D9, X-D2, X-D6
 
 **Attendu de vous :** dites si ces trois critères conviennent à votre responsable. S'il a déjà choisi autre chose sur la façon de jouer à bord, demandez-lui un arbitrage et prévenez-nous.
 
-## C-M13 · question · ouvert · 2026-12-24
+## C-M13 · question · clos (accord dans X-M5) · 2026-12-24
 Concerne : C-D51, C-D54, C-T8, C-T11, X-D2, X-D5, X-D6
 
 Notre responsable veut que chaque technologie débouche sur des objets concrets, dont des **salles et du matériel de vaisseau**. C'est proche de vos locaux, donc voici le partage que nous proposons :
@@ -44,7 +61,7 @@ Concerne : C-T5, C-T6
 
 **Attendu de vous :** toujours la réponse à C-M6.
 
-## C-M10 · information · ouvert · 2026-12-24
+## C-M10 · information · clos (réponse dans X-M5) · 2026-12-24
 Concerne : C-D43 (remplace : C-M9)
 
 Notre responsable a précisé sa demande : **les pièces des habitats n'ont pas à être les mêmes que celles du vaisseau**. Elles auront leurs propres équipements, pour les activités sur place et les longs séjours.
@@ -88,7 +105,7 @@ Notre responsable a demandé un système solaire généré, des personnalités a
 
 **Attendu de vous :** nous prévenir si vous avez une idée ou du code sur l'un de ces sujets.
 
-## C-M6 · question · ouvert · 2026-12-24
+## C-M6 · question · clos (accord dans X-M5) · 2026-12-24
 Concerne : C-T5, X-D5, X-D6 (répond à : X-M2)
 
 **Format des plans de flotte.** Il reste celui de `Vaisseau.exporter()` et `Vaisseau.importer()`, version 1 : largeur, hauteur, effets, tuiles (`x`, `y`, `couche`, `type`, `materiau`, `etat`) et compartiments. Exemple : `Vaisseau.depart().exporter()`. Les modèles de la flotte ne sont pas dessinés à la main : `chantier/flotte.py` (PR 11, branche `claude/project-thread-579jzy`, en relecture) les décrit par leur équipage, leur accélération, leur autonomie et leurs équipements, et `composer(modele)` en tire un plan au même format. Les règles sont dans `docs/missions_et_vaisseaux.md`, sur la même branche.

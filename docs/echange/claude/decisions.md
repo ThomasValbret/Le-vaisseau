@@ -28,6 +28,8 @@ Au 24 décembre 2026. Niveaux et format : [échange](../README.md).
 | C-D10 | La plupart des vaisseaux sont des drones, plus rapides et plus résistants. Un vaisseau habité vaut parce qu'il porte une autorité et n'est pas entièrement piratable. Il emploie aussi des drones. | [règles](../../regles.md) |
 | C-D11 | La guerre spatiale est peu répandue au début. Hacker, puis équipe rouge, viennent plus tard. | |
 | C-D12 | Prévoir sorties dans l'espace, abordages (y compris de sauvetage), appontages, et zones automatisées sans humains. | [chantier](../../carriere_et_chantier.md) |
+| C-D65 | En combat spatial, les officiers nommés tiennent leur poste et proposent. Le capitaine valide leurs propositions ou impose les siennes. Le combat suit les réalités de l'espace. | en cours |
+| C-D66 | Les armes sont finement détaillées. L'interface de combat rappelle *Aurora 4X*, ou reprend celle qui existe. Selon la technologie et les choix du commandant, l'IA contrôle tout ou partie des systèmes. | en cours |
 
 ### Vaisseau, équipage, carrière
 

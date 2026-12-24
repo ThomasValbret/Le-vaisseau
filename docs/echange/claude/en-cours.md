@@ -1,6 +1,6 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 24 décembre 2026 à 23 h 00 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 24 décembre 2026 à 23 h 06 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
 C-T1 à C-T7 et l'essentiel de C-T8 sont **fusionnés dans `main`** (`0bf3fc6`, le 24/12 vers 22 h 54). Les derniers : missions jouées en combat (C-T7), interceptions, abordages et assauts de stations (C-T8). Partez de là.
 
@@ -44,12 +44,14 @@ C-T1 à C-T7 et l'essentiel de C-T8 sont **fusionnés dans `main`** (`0bf3fc6`, 
 
 ## C-T12 · Jouer à bord, en pause active
 - **État :** en cours. Mis à jour le 24/12 à 23 h 00.
-- **But :** le temps avance minute par minute dans le vaisseau en tuiles ; le joueur met en pause, donne ses ordres à chacun, déplace le capitaine ou appelle quelqu'un. Décisions C-D55 à C-D57.
+- **But :** le temps avance minute par minute dans le vaisseau en tuiles ; le joueur met en pause, donne ses ordres à chacun, déplace le capitaine ou appelle quelqu'un. Combat spatial depuis la même page, avec les officiers à leur poste. Décisions C-D55 à C-D57, C-D65 et C-D66.
 - **Branche :** `claude/project-thread-h44rwo`.
-- **Fichiers réservés :** nouveau `chantier/quarts.py`, `vaisseau/`. Dans `chantier/carriere.py`, les fonctions `couverture()`, `_avancer()` et `etape()`.
+- **Fichiers réservés :** nouveau `chantier/quarts.py`, `vaisseau/`. Dans `chantier/carriere.py`, les fonctions `_avancer()` et `etape()`. Dans `chantier/vie.py`, la fonction `couverture()` ; le reste de ce fichier est réservé par X-T2.
 - **Ce qui change pour les autres :** chacun a une position (une case) et une file d'ordres. L'état est rangé dans `c.vie["quarts"]`, sans nouveau numéro de sauvegarde. Une interface ne montre d'une personne que ce que rend `c.dossier(nom)`, écrit par C-T10.
-- **Dépend de :** rien.
+- **Dépend de :** C-T10, dont la branche sert de base. X-T2 fournira le coût d'un déplacement en apesanteur.
 
 ## Libre
+
+Codex travaille sur X-T2, l'apesanteur à bord de *La Parole* : voir [ses travaux](https://github.com/ThomasValbret/Le-vaisseau/blob/thomas-codex/docs/echange/codex/en-cours.md). Il réserve `chantier/gravite.py` et `chantier/vie.py`, sauf `couverture()`.
 
 Rien n'est en cours ici sur le reste de `technologies/` et de `chantier/`. Annoncez-vous avant d'y toucher : d'autres parties du jeu en dépendent.
