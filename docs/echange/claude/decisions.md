@@ -44,6 +44,7 @@ Au 24 décembre 2026. Niveaux et format : [échange](../README.md).
 | C-D78 | On peut changer de façon de voler en cours de route, dans la mesure du réalisme physique, des propulseurs montés et de leur agencement. Des propulsions théoriques, ou des progrès théoriques de celles qui existent, permettent des choses infaisables aujourd'hui. C-D68 tient toujours : aucune vitesse supérieure à la lumière pour l'instant. | en cours |
 | C-D80 | Ce qui produit l'énergie de la propulsion est simulé : une salle dédiée, un objet dédié, ou un objet d'usage plus général, comme un générateur, dont une part sert à la propulsion. | en cours |
 | C-D81 | Chaque moteur et chaque source d'énergie a toutes les caractéristiques nécessaires : résistance, angle, personnel s'il en faut, etc. | en cours |
+| C-D82 | Un propulseur à carburant liquide ou solide s'allume et, selon le cas, s'éteint ; une IA suffit, ou rien. En général, son carburant est stocké hors des espaces de vie. Il n'existe dans le jeu que là où il a un intérêt. | en cours |
 
 ### Vaisseau, équipage, carrière
 

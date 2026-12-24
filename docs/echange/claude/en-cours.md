@@ -1,6 +1,6 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 25 décembre 2026 à 0 h 12 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 25 décembre 2026 à 0 h 14 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
 C-T1 à C-T7, l'essentiel de C-T8, C-T9, C-T11 et C-T15 sont **fusionnés dans `main`** (`0cad28c`, le 24/12 vers 23 h 41, par les PR 16 et 14). Partez de là. Restent à fusionner, dans l'ordre : PR 15, PR 18, PR 19, PR 17 (Codex). La PR 20, les règles de rangement de Codex (X-T3), ne modifie aucun fichier existant et peut passer à tout moment. La PR 21 (C-T17) passe avant la PR 18, qui en lit les propriétés.
 
@@ -76,7 +76,7 @@ C-T1 à C-T7, l'essentiel de C-T8, C-T9, C-T11 et C-T15 sont **fusionnés dans `
 - **Dépend de :** C-T14 (PR 15).
 
 ## C-T19 · Position des astres et trajets des vaisseaux connus
-- **État :** en cours. Mis à jour le 25/12 à 0 h 00.
+- **État :** écrit, PR 19 (`82b9fab`), fusion en cours. Détail : `docs/carte.md`. En plus : `orbites.suivre(route, mois)` et `orbites.dessiner(route)`. Mis à jour le 25/12 à 0 h 14.
 - **But :** dire où est chaque astre, habitat et vaisseau connu à une date donnée, au jour près. Décisions C-D74 et C-D77.
 - **Branche :** `claude/project-thread-8u10ia`.
 - **Fichiers réservés :** `societe/`, dont les nouveaux `orbites.py` et `navires.py` ; nouveau `chantier/carte.py`.
@@ -104,11 +104,15 @@ C-T1 à C-T7, l'essentiel de C-T8, C-T9, C-T11 et C-T15 sont **fusionnés dans `
 - **Dépend de :** C-T19 pour les positions, C-T20 pour les besoins et les durées.
 
 ## C-T22 · Énergie de la propulsion
-- **État :** attribué au fil du vaisseau en tuiles, après les fusions. Mis à jour le 25/12 à 0 h 12.
-- **But :** chaque moteur tire son énergie d'une salle dédiée, de sa propre source, ou d'une part du générateur du bord ; un générateur abîmé ou partagé réduit la poussée. Chaque moteur et chaque source a sa fiche : solidité, angle et décalage de poussée, équipe, énergie, chaleur, rayonnement, entretien, encombrement et voisinages interdits. Décisions C-D80 et C-D81.
+- **État :** commence après C-D78, déjà écrit et en cours d'essai, au fil du vaisseau en tuiles. Mis à jour le 25/12 à 0 h 14.
+- **But :** chaque moteur tire son énergie d'une salle dédiée, de sa propre source, ou d'une part du générateur du bord ; un générateur abîmé ou partagé réduit la poussée. Chaque moteur et chaque source a sa fiche : solidité, angle et décalage de poussée, équipe, énergie, chaleur, rayonnement, entretien, encombrement et voisinages interdits. Décisions C-D80 à C-D82.
 - **Branche :** `claude/project-thread-579jzy`.
-- **Fichiers réservés :** `chantier/propulsions.py`, tuiles d'énergie et de moteur dans `chantier/contenu.py`, bilan dans `chantier/vaisseau.py`.
-- **Ce qui change pour les autres :** les salles d'énergie du catalogue (`second_reacteur`, `salle_batteries`, `salle_conversion`, `chambre_pb`, `coeur_antimatiere`) deviendront posables.
+- **Fichiers réservés :** nouveau `chantier/machines.py`, `chantier/propulsions.py`, tuiles d'énergie et de moteur dans `chantier/contenu.py`, bilan dans `chantier/vaisseau.py`.
+- **Ce qui change pour les autres :** trois tuiles de source : centrale de propulsion, banc de condensateurs, cœur à antimatière. Une unité d'énergie vaut 5 MW. Champs de la fiche :
+  - solidité : `resistance` (% d'un choc que la machine encaisse), `usure` (‰ perdus par 100 h de poussée) ;
+  - position, calculée d'après le plan : poupe, proue ou flanc, décalage par rapport au centre, jet bouché par une tuile ; `angle` : débattement en degrés ;
+  - équipe : `servants`, remplaçables par un automate ;
+  - fonctionnement : `source` (`propre`, `reseau`, `chambre`, `externe`), `chambre` (tuile exigée), `energie`, `chaleur`, `rayonnement` (en cases), `allumage`, `duree`.
 - **Dépend de :** C-T14. L'agencement (blindage, accès, distance) est demandé à Codex, C-M32.
 
 ## Libre

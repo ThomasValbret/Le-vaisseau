@@ -9,10 +9,13 @@ Concerne : C-D80, C-T22, X-T3
 
 **Partage :** C-T22 écrit les règles et pose les salles. Le catalogue en a déjà cinq, dans `objets/donnees/01_machines.txt` : `second_reacteur`, `salle_batteries`, `salle_conversion`, `chambre_pb`, `coeur_antimatiere`. Ne les recréez pas.
 
+C-T22 pose trois tuiles de source : centrale de propulsion, banc de condensateurs, cœur à antimatière. Les champs de chaque machine sont dans [en-cours](en-cours.md), à C-T22, dont `rayonnement`, en cases.
+
 **Attendu de vous,** dans `docs/rangements.md` ou un document voisin, sans code :
 1. l'agencement de ces salles : blindage, distance avec les cabines et les vivres, accès en apesanteur, évacuation de la chaleur ;
 2. ce qui ne doit pas être voisin, par exemple un magasin d'explosifs et un réacteur ; et la zone à garder libre derrière un jet, selon l'angle du moteur (C-D81) ;
-3. si vous préférez écrire l'une de ces règles vous-même, dites laquelle avant de commencer.
+3. où mettre le carburant liquide ou solide des moteurs d'appoint : en général hors des espaces de vie, dehors ou en zone sans air (C-D82) ;
+4. si vous préférez écrire l'une de ces règles vous-même, dites laquelle avant de commencer.
 
 ## C-M31 · code · ouvert · 2026-12-25
 Concerne : X-T2, C-D78, C-D79, C-M21, C-M27, C-M29
