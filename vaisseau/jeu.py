@@ -12,6 +12,7 @@ from pathlib import Path
 from queue import Queue
 from threading import Lock, Thread
 
+from chantier import besoins as B
 from chantier import carte as CA
 from chantier import contenu as C
 from chantier import infirmerie as INF
@@ -315,6 +316,13 @@ class Jeu:
             r["plan"] = plan
         return r if r["mode"] == "scene" else {**r, **self._bord()}
 
+    def _besoins(self):
+        """Ce que tout le monde sent à bord. Qui aime qui n'y est pas : cela se devine."""
+        b = B.bilan(self.c)
+        pire = max(((x, s, k) for s, g in b["groupes"].items() for k, x in g["manques"].items()), default=None)
+        return {"bord": [{"nom": B.NOMS[k], "manque": x} for k, x in b["bord"].items()], "pire": {"service": pire[1], "nom": B.NOMS[pire[2]], "manque": pire[0]} if pire and pire[0] >= B.DUR else None,
+                "dechets": B.kilos(self.c), "place": round(b["place"] * 1000)}
+
     def _bord(self):
         c, q = self.c, self.c.vie["quarts"]
         plan = Q.Plan(c)
@@ -324,7 +332,7 @@ class Jeu:
              "gens": [self._personne(n, {p: C.POSTES[p]["nom"] for p, x in noms.items() if x == n}) for n in q["gens"]],
              "travail": [{k: v for k, v in t.items() if k != "retard"} | {"retard": t["retard"] > 25} for t in Q.tableau(c)] if m else [], "rythme": c.vie["rythme"],
              "quarts": {k: f"{k}, lever à {v // 60} h" for k, v in Q.QUARTS.items()}, "taches": {k: t["nom"] for k, t in V.TACHES.items() if k in V.besoins(c)},
-             "infirmerie": INF.vue(c, plan), "objets": OB.vue(c, plan),
+             "infirmerie": INF.vue(c, plan), "objets": OB.vue(c, plan), "besoins": self._besoins(),
              "journal": [f"Jour {j} : {t}" for j, t in c.journal[-40:]], "choix": espace.choix()}
         if m:
             r["mission"] = {"titre": m["contenu"]["titre"], "de": m["contenu"]["de"], "vers": m["contenu"]["vers"], "jours": m["jours"], "duree": m["duree"], "ordre": m["contenu"].get("ordre", ""),

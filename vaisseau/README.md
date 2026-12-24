@@ -44,6 +44,14 @@ route, à l'heure du bord. « Prévoir » montre où ils seront dans quelques mo
 sait : une flèche creuse vient d'un transpondeur, qui peut mentir ; une flèche pleine, de vos capteurs ou d'un allié.
 Le cercle autour de vous est la portée de vos capteurs. Les règles sont dans [docs/carte.md](../docs/carte.md).
 
+### Les besoins de chacun
+
+Boire, manger, se laver, aller aux toilettes, voir du monde, être seul ou à deux : quand l'envie presse, on y va.
+Une douche ou une alcôve sert à une personne à la fois, ou à un couple ; les autres attendent leur tour. Au travail
+et la nuit, on ne se lève que pour l'essentiel. Un ordre passe avant tout. Au-delà de dix minutes par pas, on ne
+suit plus ces gestes : les journées se comptent d'un bloc, avec les mêmes conséquences. L'onglet Équipage dit ce
+qui manque aux gens, et la Cale ce qu'il y a de déchets, que l'on peut larguer en route.
+
 ### Les gens, l'infirmerie
 
 Chacun a son visage, sa tenue de métier et sa couchette. Libre, on flâne, on bavarde, on bricole. Un lit
@@ -55,7 +63,7 @@ capitaine choisit qui garde un lit, et peut envoyer n'importe qui soigner. Une i
 ### Ce qu'il y a à bord
 
 Vivres, médicaments, pièces, outils, extincteurs, livres et linge sont des piles posées sur des cases. Chacune
-pèse, prend de la place (1 500 litres par case), s'use ou se gâte hors de sa place, et brûle plus ou moins bien.
+pèse, prend de la place (600 litres et 500 kg par soute, un casier ailleurs), s'use ou se gâte hors de sa place, et brûle plus ou moins bien.
 On va chercher ses outils avant de réparer et un médicament avant de soigner ; sans eux on fait moins bien. Qui
 n'a rien à faire range ce qui traîne. En route on mange une ration par jour et par personne ; le port complète.
 

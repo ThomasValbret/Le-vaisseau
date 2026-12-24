@@ -13,6 +13,7 @@ Tout tient dans c.vie["quarts"]. Sans cette clé, la carrière se joue par jours
 from heapq import heappop, heappush
 from math import ceil
 
+from . import besoins as B
 from . import infirmerie as INF
 from . import objets_bord as OB
 from . import personnel as P
@@ -24,6 +25,7 @@ from .vaisseau import VOISINS, Interdit
 HEURE, JOUR = 60, 1440
 PAS = 25                 # cases parcourues en une minute
 PAS_MAX = 30             # minutes d'un seul coup, au plus
+PAS_GESTES = 10          # au-delà de ce pas, on ne suit plus les gestes de chacun : besoins.py compte les journées
 CHARGE = 10              # et en portant quelqu'un
 MARCHE = 300             # état sous lequel une tuile ne sert plus
 FORTUNE = 600            # une réparation de route ne remet pas à neuf
@@ -41,9 +43,9 @@ LIEUX = {
     "veillee": ("cuisine", "couchette", "dortoir"), "semences": ("serre",), "ecole": ("couchette",), "rondes": ("porte", "sas"), "alertes": ("sas",),
     "abordage": ("sas",), "tir": ("pilotage",), "mesures": ("pilotage",), "reseaux": ("transmissions",), "formation": ("atelier", "pilotage"),
 }
-MANGER, DORMIR = ("cuisine", "soute", "couchette"), ("couchette", "dortoir", "cabine")
+MANGER, DORMIR = ("carre", "cuisine", "soute", "couchette"), ("couchette", "dortoir", "cabine")
 # Où l'on va quand on a fini, et ce qu'on y fait : (tuiles, mots). Rien de tout cela n'est un ordre.
-LOISIRS = ((("cuisine", "soute"), "traîne à la cuisine"), (("serre", "cuisine"), "regarde pousser les plantes"), (("sas", "pilotage"), "regarde dehors"), (("atelier", "soute"), "bricole"), (("soute", "couchette"), "fait de l'exercice"))
+LOISIRS = ((("carre", "cuisine", "soute"), "traîne avec les autres"), (("serre", "cuisine"), "regarde pousser les plantes"), (("sas", "pilotage"), "regarde dehors"), (("atelier", "soute"), "bricole"), (("soute", "couchette"), "fait de l'exercice"))
 
 
 def cout_case(vaisseau, case):
@@ -64,6 +66,11 @@ def activer(c):
         OB.ravitailler(c, plan, payer=False)
     _accorder(c, plan)
     return c.vie["quarts"]
+
+# Un besoin pressant, dit simplement. Au travail ou au lit, on ne se lève que pour les premiers ; le reste attend d'être libre.
+GESTES = {"boire": "boit", "toilettes": "aux toilettes", "jeter": "jette ses déchets", "manger": "grignote", "se laver": "se lave", "dormir": "somnole", "se retrouver": "passe un moment avec les autres", "s'isoler": "a fermé sa porte"}
+BREFS, SEUL = ("boire", "toilettes", "jeter"), ("toilettes", "se laver", "s'isoler")   # SEUL : une personne, ou un couple, par tuile
+SIESTE = 30
 
 
 class Plan:
@@ -569,11 +576,87 @@ def _courant(c, plan, nom, g):
         _flaner(c, plan, nom, g)
         g["fait"] = ("a fini son travail" if g["taches"] else "sans affectation") + ", " + g["fait"]
     elif quand == "manger":
-        g["fait"] = "mange" if _aller(plan, g, _place(c, plan, nom, MANGER, "table")) else "va manger"
+        a_table = _aller(plan, g, _place(c, plan, nom, MANGER, "table"))
+        g["fait"] = "mange" if a_table else "va manger"
+        if a_table and plan.dt <= PAS_GESTES:
+            B.satisfaire(c, nom, "manger", 2 * plan.dt)
+            B.satisfaire(c, nom, "boire", plan.dt / 5)
     elif quand == "dormir":
         g["fait"] = "dort" if _aller(plan, g, _lit(c, plan, nom)) else "va se coucher"
     else:
         _flaner(c, plan, nom, g)
+
+
+def _envies(c, plan):
+    """Toutes les dix minutes, les envies montent."""
+    if plan.dt > PAS_GESTES or c.vie["quarts"]["minute"] % PAS_GESTES:
+        return
+    for nom in c.vie["quarts"]["gens"]:
+        B.avancer(c, nom, PAS_GESTES, "dormir" if moment(c, nom) == "dormir" else "libre")
+
+
+def _besoin(c, plan, nom, g):
+    """Un besoin pressant passe avant l'horaire. Vrai si cette minute lui est prise."""
+    if plan.dt > PAS_GESTES:
+        g.pop("besoin", None)
+        return False
+    quand, b = moment(c, nom), g.get("besoin")
+    if not b:
+        if c.vie["quarts"]["minute"] % PAS_GESTES or not (p := B.pressant(c, nom, {"manger": "travailler"}.get(quand, quand))):
+            return False
+        quoi, gens = p["quoi"], c.vie["quarts"]["gens"]
+        if quoi not in BREFS and quand != "libre" or not p["tuiles"] and quoi != "dormir":
+            B.satisfaire(c, nom, quoi, B.GESTES[quoi]["minutes"] * 0.3)   # ce n'est pas le moment : on se retient
+            return False
+        b = g["besoin"] = {"quoi": quoi, "reste": SIESTE if quoi == "dormir" else p["minutes"], "tuiles": p["tuiles"], "avec": None, "meneur": True}
+        autre = gens.get(p["avec"])
+        if autre and not autre["ordre"] and "soin" not in autre and not autre.get("besoin") and moment(c, p["avec"]) == "libre":
+            b["avec"] = p["avec"]
+            autre["besoin"] = {**b, "avec": nom, "meneur": False}
+            autre["chemin"] = []
+        g["chemin"] = []
+    if b["avec"] and (c.vie["quarts"]["gens"].get(b["avec"], {}).get("besoin") or {}).get("avec") != nom:
+        g.pop("besoin")   # l'autre a été appelé ailleurs
+        return False
+    if "case" not in b:
+        b["case"] = _coin(c, plan, nom, b)
+        if not b["case"]:
+            del b["case"]
+            g["fait"] = "attend son tour"
+            return True
+        if b["avec"]:
+            c.vie["quarts"]["gens"][b["avec"]]["besoin"]["case"] = b["case"]
+    if not _aller(plan, g, {tuple(b["case"])}):
+        if not g["chemin"]:
+            B.satisfaire(c, nom, b["quoi"], b["reste"])   # on ne peut pas y aller
+            g.pop("besoin")
+            return False
+        g["fait"] = "va boire" if b["quoi"] == "boire" else "s'éclipse un instant" if b["quoi"] in SEUL else "va et vient"
+        return True
+    g["fait"] = GESTES[b["quoi"]]
+    if b["avec"] and tuple(c.vie["quarts"]["gens"][b["avec"]]["case"]) != tuple(b["case"]):
+        return True
+    b["reste"] -= plan.dt
+    if b["reste"] <= 0 and b["meneur"]:
+        B.satisfaire(c, nom, b["quoi"], SIESTE * 4 if b["quoi"] == "dormir" else B.GESTES[b["quoi"]]["minutes"], b["avec"])
+        g.pop("besoin")
+        if b["avec"]:
+            c.vie["quarts"]["gens"][b["avec"]].pop("besoin", None)
+    return True
+
+
+def _coin(c, plan, nom, b):
+    """La case où satisfaire ce besoin. None quand tout est pris : on attend."""
+    if b["quoi"] == "dormir" or b["tuiles"][0] == "couchette":
+        return list(min(_lit(c, plan, nom), default=c.vie["quarts"]["gens"][nom]["case"]))
+    cases = plan.postes(b["tuiles"])
+    if b["quoi"] in SEUL:
+        pris = {tuple(x["besoin"]["case"]) for x in c.vie["quarts"]["gens"].values() if "case" in (x.get("besoin") or {})}
+        cases = [k for k in cases if k not in pris]
+    x, y = c.vie["quarts"]["gens"][nom]["case"]
+    if b["quoi"] in SEUL or b["quoi"] in BREFS:
+        return list(min(cases, key=lambda k: (abs(k[0] - x) + abs(k[1] - y), k))) if cases else None
+    return list(cases[tirage(c.graine, "coin", nom, c.jour) % len(cases)])
 
 
 def _lit(c, plan, nom):
@@ -801,6 +884,7 @@ def avancer(c, minutes=1, pas=1):
         if any(INF.malade(c, n) or "soin" in g for n, g in q["gens"].items()):
             for nom in INF.placer(c, plan):
                 evenements.append(_evenement("lits", f"Plus de lit pour {nom}, qui guérira moins bien sur sa couchette. À vous de dire qui garde l'infirmerie.", nom, q["gens"][nom], pause=True))
+        _envies(c, plan)
         for nom, g in q["gens"].items():
             for m in g["messages"]:
                 m["dans"] -= dt
@@ -808,6 +892,7 @@ def avancer(c, minutes=1, pas=1):
                     _recevoir(c, nom, m["ordre"], m["ensuite"])
             g["messages"] = [m for m in g["messages"] if m["dans"] > 0]
             if "soin" in g:
+                g.pop("besoin", None)
                 _lacher(c, g)
                 _patient(c, plan, nom, g)
                 continue
@@ -816,7 +901,8 @@ def avancer(c, minutes=1, pas=1):
             if g["ordre"]:
                 if _executer(c, plan, nom, g, evenements):
                     g.update(ordre=g["file"].pop(0) if g["file"] else None, chemin=[])
-            else:
+                g.pop("besoin", None)
+            elif not _besoin(c, plan, nom, g):
                 _courant(c, plan, nom, g)
         if OB.etat(c)["feux"]:
             _incendie(c, plan, evenements)

@@ -1,9 +1,11 @@
 import json
 import unittest
 
+from chantier import besoins as B
 from chantier import infirmerie as INF
 from chantier import objets_bord as OB
 from chantier import quarts as Q
+from chantier import rangements as R
 from chantier.carriere import Carriere
 from chantier.vaisseau import Interdit
 
@@ -30,7 +32,10 @@ class Ranger(unittest.TestCase):
             self.assertTrue(OB.range_(c, p), p)
         cases = {tuple(p["case"]) for p in OB.etat(c)["piles"]}
         for k in cases:
-            self.assertLessEqual(sum(p["nombre"] * OB.fiche(p["objet"]).litres for p in OB.etat(c)["piles"] if tuple(p["case"]) == k), OB.LITRES)
+            la = [p for p in OB.etat(c)["piles"] if tuple(p["case"]) == k and p["objet"] not in OB.AU_MUR]
+            s = R.SUPPORTS["rack_arrimage" if c.vaisseau.cases[k]["equipement"]["type"] == "soute" else "casier_sec"]
+            self.assertLessEqual(sum(p["nombre"] * OB.fiche(p["objet"]).litres for p in la), s.volume_l)
+            self.assertLessEqual(sum(p["nombre"] * OB.fiche(p["objet"]).masse for p in la), s.charge_kg)
         avant = json.dumps(OB.etat(c))
         OB.ravitailler(c, Q.Plan(c))
         self.assertEqual(json.dumps(OB.etat(c)), avant)                 # rien ne manque : rien ne change
@@ -172,7 +177,12 @@ class Voyager(unittest.TestCase):
         avant = OB.nombre(c, "rations")
         self.assertEqual([x for x in OB.nuit(c, plan) if x[1]], [])
         self.assertLess(OB.nombre(c, "rations"), avant)
-        self.assertTrue(OB.nombre(c, "dechets"))
+        B.jeter(c, 12)
+        OB.nuit(c, plan)
+        self.assertEqual(OB.nombre(c, "dechets"), 12)                   # les sacs suivent le compte de besoins.py
+        B.larguer(c)
+        OB.nuit(c, plan)
+        self.assertEqual(OB.nombre(c, "dechets"), 0)
         OB.consommer(c, "rations", 9999)
         self.assertTrue(any(pause for _, pause in OB.nuit(c, plan)))
 

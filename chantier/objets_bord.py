@@ -5,9 +5,12 @@ qu'elle craint viennent de objets/physique.py. L'état tient dans q["objets"] = 
 [x, y, force], la force allant de 0 à 1000.
 """
 
-from objets.physique import CASE as LITRES
+from types import SimpleNamespace
+
 from objets.physique import abime, physique
 
+from . import besoins as B
+from . import rangements as R
 from .contenu import TUILES
 from .histoire import tirage
 from .vaisseau import VOISINS, Interdit
@@ -17,6 +20,7 @@ SEUIL = 300
 # Où chaque chose a sa place, du meilleur endroit au pire ; la soute accepte tout.
 PLACES = {"rations": ("soute", "cuisine"), "medicaments": ("medical",), "composants": ("atelier",), "outils": ("atelier",), "extincteur": ("recycleur", "pilotage", "cuisine"),
           "combinaison": ("armurerie",), "livres": ("couchette", "dortoir"), "tissus": ("couchette", "dortoir"), "dechets": ()}
+AU_MUR = {"extincteur": 1, "combinaison": 2}   # accrochés près de là où ils servent : combien par tuile
 PRIX = {"medicaments": 8, "composants": 10, "outils": 20, "extincteur": 10, "combinaison": 60, "tissus": 2}
 
 
@@ -48,22 +52,43 @@ def poids(c):
 
 
 # --- Ranger -----------------------------------------------------------------------------------
-def peut_ranger(vaisseau, objet, case):
-    """None si cet objet a sa place sur cette case, sinon pourquoi. Règle provisoire, en attendant chantier/rangements."""
-    t = (vaisseau.cases.get(tuple(case)) or {}).get("equipement")
+def _support(objet, type_):
+    """Le support de chantier/rangements.py où va cet objet sur cette tuile, ou None s'il se pend au mur, sans support."""
+    return "rack_arrimage" if type_ == "soute" else None if objet in AU_MUR else "casier_sec"
+
+
+def _rangement(objet):
+    """La fiche, comme la lit chantier/rangements.py : les déchets sont en sacs scellés, les livres sont à quelqu'un."""
+    f = fiche(objet)
+    return {"categorie": {"livres": "souvenir"}.get(objet, f.categorie), "conservation": f.conservation, "danger": "" if objet == "dechets" else f.danger, "masse": f.masse, "litres": f.litres}
+
+
+def peut_ranger(vaisseau, objet, case, kg=0, litres=0):
+    """None si cet objet a sa place sur cette case, sinon pourquoi. kg, litres : ce qui s'y trouve déjà."""
+    case = tuple(case)
+    d = vaisseau.cases.get(case) or {}
+    t = d.get("equipement")
     if not t:
         return "Il n'y a rien ici pour ranger."
     if t["etat"] < SEUIL:
         return "Ce rangement est hors d'usage."
     if t["type"] != "soute" and t["type"] not in PLACES.get(objet, ()):
         return f"{TUILES[t['type']]['nom']} : ce n'est pas la place de ça."
-    return None
+    support = _support(objet, t["type"])
+    # L'air d'une pièce change vite et la nuit en tient compte ; ici on ne regarde que le rangement.
+    return support and R.peut_ranger(SimpleNamespace(cases={case: d}, compartiments=lambda: [((case,), True)]), _rangement(objet), case, emplacement=R.Emplacement("tuile:" + t["type"], support, kg, litres))
 
 
 def libre(c, case, objet):
-    """Unités de cet objet qui tiennent encore sur cette case."""
-    pris = sum(p["nombre"] * fiche(p["objet"]).litres for p in etat(c)["piles"] if tuple(p["case"]) == tuple(case))
-    return max(0, int((LITRES - pris) // fiche(objet).litres))
+    """Unités de cet objet qui tiennent encore sur cette case, en poids et en volume."""
+    f, case = fiche(objet), tuple(case)
+    la = [(p["nombre"], fiche(p["objet"]), p["objet"]) for p in etat(c)["piles"] if tuple(p["case"]) == case]
+    type_ = ((c.vaisseau.cases.get(case) or {}).get("equipement") or {}).get("type")
+    support = _support(objet, type_)
+    if not support:
+        return max(0, AU_MUR[objet] - sum(n for n, _, x in la if x == objet))
+    la, s = [(n, g) for n, g, x in la if _support(x, type_)], R.SUPPORTS[support]
+    return max(0, int(min((s.volume_l - sum(n * g.litres for n, g in la)) / f.litres, (s.charge_kg - sum(n * g.masse for n, g in la)) / f.masse) + 1e-9))
 
 
 def places(c, plan, objet):
@@ -121,7 +146,7 @@ def une_charge(objet):
 def ravitailler(c, plan, payer=True):
     """Le port complète ce qui manque et reprend les déchets. L'ONU paie pour les siens. Renvoie le prix."""
     o, cout = etat(c), 0
-    o["piles"] = [p for p in o["piles"] if p["objet"] != "dechets"]
+    o["piles"], o["sacs"] = [p for p in o["piles"] if p["objet"] != "dechets"], 0
     for objet, voulu in dotation(c).items():
         manque = voulu - nombre(c, objet)
         if payer and not c.onu and PRIX.get(objet):
@@ -155,6 +180,17 @@ def user(c, porte, jours):
     return porte["etat"] <= 0
 
 
+def _sacs(c, plan):
+    """Met en sacs ce que besoins.py a compté depuis hier, et reprend ce que l'on a largué."""
+    o, kg = etat(c), B.kilos(c)
+    n = kg - o.get("sacs", 0)
+    if n < 0:
+        consommer(c, "dechets", -n)
+    elif n and (cases := places(c, plan, "dechets") or plan.libres):
+        poser(c, "dechets", n, cases[-1])
+    o["sacs"] = kg
+
+
 def nuit(c, plan):
     """Une journée de plus : on mange, on jette, et ce qui traîne se gâte. Renvoie [(texte, pause)]."""
     r, bouches = [], len(c.equipage) + 1
@@ -164,8 +200,7 @@ def nuit(c, plan):
         if eu < bouches:
             c.vie["fatigue"] = min(100, c.vie["fatigue"] + 6)
             r.append((f"Il n'y a plus à manger pour tout le monde : {eu} rations pour {bouches} personnes.", True))
-        if eu and (cases := places(c, plan, "dechets") or plan.libres):
-            poser(c, "dechets", max(1, bouches // 2), cases[-1])
+        _sacs(c, plan)
     for p in list(etat(c)["piles"]):
         f = fiche(p["objet"])
         dehors = tuple(p["case"]) not in plan.air
@@ -175,7 +210,11 @@ def nuit(c, plan):
             if p["etat"] <= 0:
                 r.append((f"{f.nom} : {p['nombre']} de perdus, à traîner au mauvais endroit.", False))
                 etat(c)["piles"].remove(p)
-                poser(c, "dechets", max(1, round(p["nombre"] * f.masse)), p["case"])
+                kg = max(1, round(p["nombre"] * f.masse))
+                poser(c, "dechets", kg, p["case"])
+                if c.mission:
+                    B.jeter(c, kg)
+                    etat(c)["sacs"] = B.kilos(c)
     # Une machine abîmée peut prendre feu.
     for k, t in plan.tuiles_electriques():
         if k in plan.air and SEUIL // 3 < t["etat"] < 500 and tirage(c.graine, "feu", *k, c.jour) % 1000 < (500 - t["etat"]) // 12:
@@ -261,4 +300,4 @@ def vue(c, plan):
         f = fiche(p["objet"])
         piles.append({"id": p["id"], "objet": p["objet"], "nom": f.nom, "case": p["case"], "nombre": p["nombre"], "kg": round(p["nombre"] * f.masse, 1), "litres": round(p["nombre"] * f.litres), "etat": p["etat"],
                       "inflammable": f.inflammable, "danger": f.danger, "range": range_(c, p)})
-    return {"piles": piles, "feux": o["feux"], "tonnes": poids(c), "jours": nombre(c, "rations") // max(1, len(c.equipage) + 1 - c.vaisseau.somme("nourrit")), "litres": LITRES}
+    return {"piles": piles, "feux": o["feux"], "tonnes": poids(c), "jours": nombre(c, "rations") // max(1, len(c.equipage) + 1 - c.vaisseau.somme("nourrit")), "litres": R.SUPPORTS["rack_arrimage"].volume_l, "charge": R.SUPPORTS["rack_arrimage"].charge_kg}
