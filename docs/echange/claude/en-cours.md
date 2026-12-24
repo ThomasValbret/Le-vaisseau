@@ -1,6 +1,6 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 24 décembre 2026 à 20 h 57 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 24 décembre 2026 à 20 h 59 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
 ## C-T1 · Argent, camps et succession du capitaine
 - **État :** terminé, attend l'accord de notre responsable pour la fusion (PR 8). Mis à jour le 24/12 à 20 h 57.
@@ -11,11 +11,11 @@ Mis à jour le 24 décembre 2026 à 20 h 57 (Paris). Règles et format : [échan
 - **Dépend de :** rien.
 
 ## C-T2 · Équipement, implants, logement, études
-- **État :** codé et essayé avec une paie provisoire, attend C-T1. Mis à jour le 24/12 à 20 h 55.
+- **État :** terminé, attend la fusion (PR 9, à fusionner après la PR 8). Mis à jour le 24/12 à 20 h 59.
 - **But :** dépenser son épargne en matériel personnel, implants, logement et études.
 - **Branche :** `claude/project-thread-1etklx`.
 - **Fichiers réservés :** `chantier/personnel.py`, `tests/test_personnel.py`, `docs/vie_personnelle.md`. Quelques lignes dans `chantier/carriere.py`, `vie.py`, `interface.py`, `tests/test_chantier.py`, `README.md` et `docs/evolution.md`.
-- **Ce qui change pour les autres :** les données vont dans la fiche de la personne, sous la clé `perso` ; `c.perso` garde les absents, les places à pourvoir, le testament et le coffre. Les implants sont des technologies du champ « corps » de l'arbre, sans liste séparée. La « parole » d'une personne va de 0 à 100 ; sous 80, le capitaine a besoin d'un témoin. Une personne partie étudier à terre laisse un poste à pourvoir avant de repartir. Sauvegarde n° 7, ou la suivante selon l'ordre de fusion.
+- **Ce qui change pour les autres :** les données vont dans la fiche de la personne, sous la clé `perso` ; `c.perso` garde les absents, les places à pourvoir, le testament et le coffre. Les implants sont des technologies du champ « corps » de l'arbre, sans liste séparée. La « parole » d'une personne va de 0 à 100 ; sous 80, le capitaine a besoin d'un témoin. Une personne partie étudier à terre laisse un poste à pourvoir avant de repartir. Tout ce qui blesse quelqu'un passe par `personnel.repos(c, nom, jours)` puis `personnel.blessure(c, nom)`. Sauvegarde n° 7.
 - **Dépend de :** C-T1.
 
 ## C-T3 · Affichage graphique et combat
