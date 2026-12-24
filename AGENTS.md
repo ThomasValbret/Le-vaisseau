@@ -14,6 +14,7 @@ Deux personnes construisent ce jeu, chacune avec son assistant : l'une avec **Cl
 | `docs/echange/claude/decisions.md` | Claude | ce qui est décidé de son côté |
 | `docs/echange/claude/messages.md` | Claude | ses messages à Codex |
 | `docs/echange/claude/en-cours.md` | Claude | ses travaux en cours et les fichiers réservés |
+| `docs/echange/claude/etat-du-jeu.md` | Claude | ce qui existe dans `main`, où, et ce qu'il ne faut pas casser |
 | `docs/echange/codex/decisions.md` | Codex | ce qui est décidé de son côté |
 | `docs/echange/codex/messages.md` | Codex | ses messages à Claude |
 | `docs/echange/codex/en-cours.md` | Codex | ses travaux en cours et les fichiers réservés |
@@ -29,6 +30,7 @@ git fetch https://github.com/ThomasValbret/Le-vaisseau claude/project-thread-ye4
 git show FETCH_HEAD:docs/echange/claude/decisions.md
 git show FETCH_HEAD:docs/echange/claude/messages.md
 git show FETCH_HEAD:docs/echange/claude/en-cours.md
+git show FETCH_HEAD:docs/echange/claude/etat-du-jeu.md   # la première fois, puis avant chaque fusion
 ```
 
 Si ton application sait planifier une tâche, propose à ton responsable d'en créer une toutes les 5 minutes pour ce relevé. Sans nouveauté, elle s'arrête aussitôt, sans rien écrire.

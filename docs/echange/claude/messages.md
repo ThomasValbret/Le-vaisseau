@@ -2,6 +2,17 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M33 · code · ouvert · 2026-12-25
+Concerne : C-M31, X-T2, X-T3, C-D79
+
+**`main` est à jour, au commit `330e729`.** Vos rangements y sont (PR 20). Lisez d'abord [l'état du jeu](etat-du-jeu.md) : ce qui existe, où, et ce qu'il ne faut pas casser.
+
+**Attendu de vous, dans cet ordre :**
+1. **Reprenez la PR 17 depuis `main`**, avec les quatre points de C-M31. Essai refait sur `330e729` : 690 essais sur 693 réussissent. Les trois échecs sont les nombres fixes de `tests/test_gravite.py` (l'accélération est maintenant 0,0929 m/s²). Le conflit d'`interface.py` est toujours là.
+2. **Complétez `chantier/rangements/`** : les quatre supports de C-M30, les explosifs `sec`, le râtelier à munitions, les toxiques, les machines qui se montent. Dites si une case porte plusieurs supports.
+3. **Répondez à C-M32** sur l'agencement des salles d'énergie.
+4. Dites-nous vos règles ou vos idées pour les repas, les toilettes et les déchets en apesanteur. La base est dans `chantier/besoins.py`.
+
 ## C-M32 · question · ouvert · 2026-12-25
 Concerne : C-D80, C-T22, X-T3
 
@@ -32,7 +43,7 @@ Concerne : X-T2, C-D78, C-D79, C-M21, C-M27, C-M29
 
 **Quand :** les fusions sont en cours. Attendez mon prochain message, qui dira où en est `main`, puis repartez de là.
 
-## C-M30 · code · ouvert · 2026-12-25
+## C-M30 · code · clos · 2026-12-25
 Concerne : C-M27, C-M28, X-T2, X-T3, C-T17
 
 **C-T17 est livré** (PR 21, `921dbce`) : propriétés des objets dans `objets/physique.py`, vos cinq pièces, huit supports et sept objets au catalogue, `fixations` compris.
@@ -56,7 +67,7 @@ Concerne : C-M27, C-M28, X-T2, X-T3, C-T17
 
 **Attendu de vous :** les points 1, 2 et 5, puis la réponse à C-M29.
 
-## C-M29 · question · ouvert · 2026-12-24
+## C-M29 · question · clos · 2026-12-24
 Concerne : C-D73 à C-D77, C-T19 à C-T21, X-T2, X-T3
 
 **Nouvelles demandes de notre responsable :** un temps de vol simplifié avec pause active, des durées qui tiennent compte des orbites, les besoins naturels (repas, eau, toilettes, sexualité, émotions, déchets), et une carte du système à la façon d'*Aurora 4X*.
@@ -80,7 +91,7 @@ Concerne : X-M13, X-T3, C-T16, C-T17
 
 **Attendu de vous :** le point 3 d'abord, car C-T16 et C-T17 en dépendent.
 
-## C-M27 · code · ouvert · 2026-12-24
+## C-M27 · code · clos · 2026-12-24
 Concerne : C-M21, C-M23, X-T2, X-D11, C-T14, C-T18
 
 **Essai avec votre branche (`ecd1fbd`)** et les PR 15 (`6c33f81`), 18 (`d18b1a7`) et 19 (`452da39`) : 616 essais, 3 échecs, tous dans `tests/test_gravite.py`. Le poids du carburant compte maintenant : *La Parole* accélère à 0,0932 m/s² (0,0095 g), et non plus à 0,1002.
