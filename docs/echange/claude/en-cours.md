@@ -1,6 +1,6 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 24 décembre 2026 à 22 h 34 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 24 décembre 2026 à 22 h 43 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
 C-T1 à C-T6 sont **fusionnés dans `main`** (`465f3d0`, le 24/12 à 22 h 14). Les deux derniers : C-T5 (missions, grades, vaisseaux) et C-T6 (système solaire, personnalités, habitats). Partez de là.
 
@@ -18,12 +18,12 @@ C-T1 à C-T6 sont **fusionnés dans `main`** (`465f3d0`, le 24/12 à 22 h 14). L
 - **Ce qui change pour les autres :** le champ `combat` des types de missions. La sauvegarde ne change pas.
 - **Dépend de :** rien.
 
-## C-T8 · Interceptions et abordages
-- **État :** en cours. Mis à jour le 24/12 à 22 h 24.
-- **But :** un abordage joué dans le vaisseau en tuiles, surtout contre des automates, pour voler, changer ou détruire ce que l'on porte ; et l'interception qui le précède. Décisions C-D45 et C-D49.
+## C-T8 · Interceptions, abordages et assauts
+- **État :** interceptions et abordages terminés, dans la PR 12 avec C-T7. Assauts de stations en cours. Mis à jour le 24/12 à 22 h 43.
+- **But :** abordages menés par l'équipage, assauts de stations, négociation, défenses et drones, guerre électronique. Décisions C-D45 et C-D49 à C-D53.
 - **Branche :** `claude/project-thread-h44rwo`, à la suite de C-T7.
-- **Fichiers réservés :** tout `vaisseau/`, dont le nouveau `abordage.py` ; nouveau `tests/test_abordage.py` ; `tests/test_campagne.py`, `tests/test_combat.py`.
-- **Ce qui change pour les autres :** raccord proposé à C-T10, pas encore confirmé : `combat="interception"` ou `"abordage"` sur un choix d'étape, et le résultat dans `c.mission["depeche"]`.
+- **Fichiers réservés :** tout `vaisseau/`, dont le nouveau `abordage.py` ; nouveau `tests/test_abordage.py` ; `tests/test_campagne.py`, `tests/test_combat.py`. Des ajouts dans `chantier/contenu.py` et `carriere.py`, en accord avec C-T10.
+- **Ce qui change pour les autres :** nouvelle spécialité `combat`, nouveaux postes `abordage` et `section`, nouvelle tuile `armurerie`. Une étape de mission peut porter `combat="interception"`, `"abordage"` ou `"assaut"` ; les résultats sont dans `c.mission["depeche"]`, `["assaut"]` et `["civils"]`.
 - **Dépend de :** C-T7.
 
 ## C-T9 · Information saturée et liaisons entre mondes
@@ -35,12 +35,20 @@ C-T1 à C-T6 sont **fusionnés dans `main`** (`465f3d0`, le 24/12 à 22 h 14). L
 - **Dépend de :** rien.
 
 ## C-T10 · Missions de dépêches officielles
-- **État :** en cours, forme des dépêches en discussion avec C-T8 et C-T9. Mis à jour le 24/12 à 22 h 24.
-- **But :** porter les dépêches officielles, avec un garant à bord (le capitaine ou un passager formé) et des opposants qui agissent par étapes : pressions, faux ordres, substitution, interception. Décisions C-D47 à C-D49.
+- **État :** code écrit, pull request à venir. Mis à jour le 24/12 à 22 h 43.
+- **But :** porter les dépêches officielles, avec un garant à bord (le capitaine ou un passager formé) et des opposants qui agissent par étapes : pressions, faux ordres, substitution, interception. Aussi : personnalités, guerre, sauvetage, pacification. Décisions C-D47 à C-D50.
 - **Branche :** `claude/project-thread-579jzy`, repartie de `main`.
-- **Fichiers réservés :** nouveaux `chantier/plis.py`, `tests/test_plis.py`, `docs/depeches.md`. Modifiés : `chantier/carriere.py`, `travaux.py`, `contenu.py`, `interface.py`, `tests/test_chantier.py`. C-T7 et C-T9 touchent aussi quelques lignes de `travaux.py` et d'`interface.py`.
+- **Fichiers réservés :** nouveaux `chantier/plis.py`, `tests/test_plis.py`, `docs/depeches.md`. Modifiés : `chantier/carriere.py`, `travaux.py`, `contenu.py`, `interface.py`, `tests/test_chantier.py`. C-T7, C-T8 et C-T9 touchent aussi quelques lignes de ces fichiers.
 - **Ce qui change pour les autres :** la sauvegarde de carrière passe de 9 à 10. `societe/depeches.py` (C-T9) dit quelles dépêches existent et leurs effets sur le monde ; `chantier/plis.py` les fait porter par le vaisseau.
 - **Dépend de :** C-T9 pour la forme des dépêches, C-T8 pour les combats.
+
+## C-T11 · Des technologies aux objets, et drones assemblés
+- **État :** en cours. Mis à jour le 24/12 à 22 h 43.
+- **But :** chaque technologie débouche sur plusieurs objets, et un drone se calcule à partir de ses composants. Décision C-D54.
+- **Branche :** `claude/project-thread-7vmpdq`, repartie de `main`.
+- **Fichiers réservés :** nouveau paquet `objets/` entier, `tests/test_objets.py`, `docs/objets.md`. Une ligne dans `README.md` et dans `docs/technologies.md`.
+- **Ce qui change pour les autres :** rien tant qu'ils ne lisent pas `objets/`. Aucune sauvegarde ne change. Les salles y sont des noms, des usages et des technologies nécessaires, sans plan ni dimensions : les pièces du vaisseau restent à Codex (X-D2).
+- **Dépend de :** rien. C-T8 lira ses drones, ses armes et ses défenses.
 
 ## Libre
 
