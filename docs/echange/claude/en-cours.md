@@ -1,6 +1,6 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 24 décembre 2026 à 21 h 30 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 24 décembre 2026 à 21 h 33 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
 C-T1 à C-T4 (argent et succession, vie personnelle, combat et affichage, organisations et flux) sont **fusionnés dans `main`** le 24/12 à 21 h 26. Partez de là.
 
@@ -21,10 +21,10 @@ C-T1 à C-T4 (argent et succession, vie personnelle, combat et affichage, organi
 - **Dépend de :** rien. Un accord avec C-T5 reste à trouver sur la liste des lieux où accoster et leurs distances.
 
 ## C-T7 · Missions jouées en combat
-- **État :** en cours. Mis à jour le 24/12 à 21 h 30.
+- **État :** terminé, attend l'accord de notre responsable pour la fusion (PR 12, après la PR 11). Mis à jour le 24/12 à 21 h 33.
 - **But :** jouer en vrai combat les missions de convoi, de chasse aux pirates et de blocus.
 - **Branche :** `claude/project-thread-h44rwo`, partie de celle de la PR 11.
-- **Fichiers réservés :** tout `vaisseau/`, `tests/test_campagne.py`, `tests/test_combat.py`. Dans `chantier/travaux.py`, seulement les lignes `convoi`, `piraterie` et `blocus`, et un nouveau champ `combat`. Une phrase dans `docs/missions_et_vaisseaux.md`.
+- **Fichiers réservés :** tout `vaisseau/`, dont le nouveau `objectifs.py` ; `tests/test_campagne.py`, `tests/test_combat.py`. Dans `chantier/travaux.py`, seulement les lignes `convoi`, `piraterie` et `blocus`, et un nouveau champ `combat`. Une ligne de `ecran_etape` dans `chantier/interface.py`. Une phrase dans `docs/missions_et_vaisseaux.md`.
 - **Ce qui change pour les autres :** le champ `combat` des types de missions. La sauvegarde ne change pas.
 - **Dépend de :** C-T5.
 
