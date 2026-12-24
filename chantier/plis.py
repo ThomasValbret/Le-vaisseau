@@ -80,12 +80,6 @@ def _dit(g):
     return "le cogitateur" if g == COGITATEUR else g
 
 
-def bilan(c):
-    """Avant la paie : un assaut manqué ne vaut presque rien."""
-    if c.mission.get("assaut") in ("repoussee", "abandonnee"):
-        c.mission["manque"] = max(0.8, c.mission.get("manque", 0))
-
-
 def temoignage(c):
     """Comme pour toute nouvelle, sauf si quelqu'un d'autre que le capitaine s'est porté garant."""
     g = c.mission["contenu"].get("garant")

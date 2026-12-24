@@ -377,9 +377,15 @@ def offres(c):
     return r
 
 
+def manque(c):
+    """La part du gain perdue en route. Un assaut manqué ne vaut presque rien."""
+    n = c.mission.get("manque", 0)
+    return max(0.8, n) if c.mission.get("assaut") in ("repoussee", "abandonnee") else n
+
+
 def terminer(c, m):
     """Ce que l'on gagne à l'arrivée, en plus de l'indemnité. Renvoie l'influence obtenue par faction."""
-    part = max(0, 1 - c.mission.get("manque", 0))
+    part = max(0, 1 - manque(c))
     civils = c.mission.get("civils", 0)
     if civils:
         lier(c, m["client"], -min(20, civils))

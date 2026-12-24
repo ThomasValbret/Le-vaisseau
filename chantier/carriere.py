@@ -1179,11 +1179,10 @@ class Carriere:
         m = self.mission["contenu"]
         self.lieu, self.quai, self.recrues, self.reportee = m["vers"], 0, 0, False
         self._promouvoir_vaisseau()
-        PL.bilan(self)
         part, doute = PL.temoignage(self)
         if doute:
             self.noter(doute)
-        gagne = round(m["indemnite"] * (1 + self.effet("commerce")) * P.indemnite(self) * part * (1 - self.mission.get("manque", 0)))
+        gagne = round(m["indemnite"] * (1 + self.effet("commerce")) * P.indemnite(self) * part * (1 - T.manque(self)))
         self.encaisser(gagne)
         P.escale(self)
         F.controler(self)

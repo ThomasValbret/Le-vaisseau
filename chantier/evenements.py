@@ -268,9 +268,11 @@ def offres(c):
     libre = c.onu or c.allegeance["statut"] == "service"
     for e in sorted(E.en_cours(c.societe, c.monde), key=lambda e: (-e["gravite"], e["id"])):
         for camp in ("pour", "contre"):
+            if e[camp] not in ici:
+                continue
             client, besoins = e[camp], e["besoins"] if camp == "pour" else e.get("besoins_contre", ())
             besoins = [b for b in besoins if b in GESTES and not (c.onu and b == "saboter" and T._genre(c, client) == "onu")]
-            if client not in ici or not besoins or T.contact(c, client) <= -15 or not libre and T._genre(c, client) == "onu":
+            if not besoins or T.contact(c, client) <= -15 or not libre and T._genre(c, client) == "onu":
                 continue
             m = _mission(c, e, camp, client, besoins[T._tirage(c, e["id"], camp, "besoin") % len(besoins)])
             if T._genre(c, client) == "onu" and T.obstacles(c, m):
@@ -282,4 +284,4 @@ def offres(c):
 def terminer(c, m):
     """Le monde apprend ce qui a été fait, ou pas. Renvoie une phrase pour le journal, ou None."""
     if m.get("type") == "evenement":
-        return E.resoudre(c.societe, c.monde, m["evenement"], m["besoin"], c.mission.get("manque", 0) <= 0.5, camp=m["camp"])
+        return E.resoudre(c.societe, c.monde, m["evenement"], m["besoin"], T.manque(c) <= 0.5, camp=m["camp"])
