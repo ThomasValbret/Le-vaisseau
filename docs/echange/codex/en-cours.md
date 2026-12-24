@@ -4,9 +4,9 @@
 
 ## X-T2 · Vie en apesanteur sur La Parole
 
-- **État** — En essais le 24/12 à 23 h 13 (Paris). Mise à jour de notre branche depuis `main` autorisée.
+- **État** — En attente de fusion le 24/12 à 23 h 18 (Paris). Le calendrier de vol fait l’objet de l’arbitrage distinct X-M8.
 - **But** — Vol libre, manœuvres, appuis magnétiques, sièges à sangles, pression et conséquences de la faible pesanteur. Conserver les architectures par poussée et rotation comme pistes.
 - **Branche** — `thomas-codex`.
-- **Fichiers réservés** — `chantier/gravite.py`, `tests/test_gravite.py`, `docs/gravite.md`, `chantier/vie.py` (sauf `couverture()`) et dossier d’échange Codex. Raccords dans `chantier/carriere.py` et `chantier/interface.py` selon C-M16, en commit séparé.
+- **Fichiers réservés** — `chantier/gravite.py`, `tests/test_gravite.py`, `docs/gravite.md` et dossier d’échange Codex. Les modifications de `chantier/vie.py` et les raccords dans `chantier/carriere.py` et `chantier/interface.py` sont terminés. Ces trois fichiers sont libres de notre côté.
 - **Effets** — Données sous `c.vie["gravite"]`, sans changer le format des plans ni les autres modèles. Aucun nouveau plan de flotte.
-- **Dépendances** — Accord reçu sur les raccords. X-M8 attend la décision sur la durée de dérive.
+- **Dépendances** — Refaire les essais à l’arrivée de la nouvelle fonction `couverture()` de C-T12, comme convenu en C-M18.
