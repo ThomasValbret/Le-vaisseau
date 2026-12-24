@@ -6,7 +6,6 @@ c.perso ne garde que ce qui n'appartient à personne à bord : les absents, les 
 pourvoir, le testament et le coffre.
 """
 
-import re
 from copy import deepcopy
 
 from technologies.bord import COMPRISE
@@ -15,7 +14,6 @@ from technologies.catalogue import TECHNOS
 from . import contenu as C
 from . import savoir as S
 from .histoire import tirage
-from .missions import MISSIONS
 from .vaisseau import Interdit
 
 # Prix en crédits d'épargne, un crédit valant environ 1 000 euros d'aujourd'hui.
@@ -322,8 +320,8 @@ def blessure(c, nom):
 
 
 def temoignage(c):
-    """À l'arrivée : (part de l'indemnité et des appuis versée, ligne du journal ou None)."""
-    if parole(c, c.capitaine) >= TEMOIN:
+    """À l'arrivée : (part de l'indemnité versée, ligne du journal ou None). Hors de l'ONU, personne ne paie pour vous croire."""
+    if not c.onu or parole(c, c.capitaine) >= TEMOIN:
         return 1, None
     temoins = sorted((-parole(c, f), n) for n, f in c.equipage.items())
     if temoins and -temoins[0][0] >= TEMOIN:
@@ -399,11 +397,6 @@ def _peut_apprendre(fiche, id_):
         raise Interdit("Ce diplôme est déjà obtenu.")
 
 
-def retenu(c, nom):
-    """On ne laisse pas à terre quelqu'un que les missions écrites du premier acte citent encore. Tomas, lui, garde les sceaux."""
-    return nom == "Tomas" or nom in C.EQUIPAGE and any(re.search(rf"\b{nom}\b", str(m)) for m in MISSIONS[c.acte:4])
-
-
 def former(c, id_, mode, nom=""):
     """mode : « distance » (depuis le vaisseau) ou « place » (à terre, et le poste devient vacant)."""
     c._a_quai()
@@ -416,8 +409,6 @@ def former(c, id_, mode, nom=""):
         raise Interdit(f"{f['nom']} s'enseigne ailleurs : {', '.join(f['lieux'])}.")
     if mode == "distance" and not f["distance"]:
         raise Interdit(f"{f['nom']} : cela s'apprend avec les mains, sur place.")
-    if mode == "place" and fiche is not c.capitaine and retenu(c, nom):
-        raise Interdit(f"Le bord a encore besoin de {nom} pour les missions à venir.")
     # Chacun paie ses études ; s'il ne peut pas, le capitaine offre.
     offert = fiche is not c.capitaine and fiche["epargne"] < f["prix"]
     _payer(c.capitaine if offert else fiche, f["prix"])
@@ -560,7 +551,7 @@ def escale(c):
     _rentrer(c)
     for nom, f in list(c.equipage.items()):
         id_ = f.get("perso") and f["perso"].get("depart")
-        if id_ and _a_l_affiche(c, id_) and not retenu(c, nom) and f["epargne"] >= FORMATIONS[id_]["prix"]:
+        if id_ and _a_l_affiche(c, id_) and f["epargne"] >= FORMATIONS[id_]["prix"]:
             f["epargne"] -= FORMATIONS[id_]["prix"]
             del f["perso"]["depart"]
             _partir(c, nom, id_)
@@ -623,11 +614,9 @@ def _projet(c, i):
 def affaire(c, a):
     """Une demande d'études devient un choix du capitaine, pendant le voyage."""
     nom, f = a["noms"][0], FORMATIONS[a["formation"]]
-    place = [] if retenu(c, nom) else [
-        {"texte": "Accorder un congé : le poste sera vacant", "effets": {"perso": ["place", nom, a["formation"]], "confiance": [nom, 100]},
-         "suite": f"{nom} partira au prochain port qui l'enseigne ({', '.join(f['lieux'])}). Il faudra recruter."}]
     return {"moment": "route", "texte": f"{nom} a mis de l'argent de côté et veut étudier : {f['nom'].lower()}, {f['jours']} jours à terre. « Je reviendrai meilleur que je ne pars. »",
-            "choix": [*place,
+            "choix": [{"texte": "Accorder un congé : le poste sera vacant", "effets": {"perso": ["place", nom, a["formation"]], "confiance": [nom, 100]},
+                       "suite": f"{nom} partira au prochain port qui l'enseigne ({', '.join(f['lieux'])}). Il faudra recruter."},
                       {"texte": "Proposer des études à distance", "effets": {"perso": ["distance", nom, a["formation"]], "confiance": [nom, 20]},
                        "suite": f"{nom} étudiera après son quart. Deux fois plus long, et un peu moins de bras."},
                       {"texte": "Refuser : le bord a besoin de vous", "effets": {"confiance": [nom, -100], "service": 1}, "suite": f"{nom} range ses papiers sans un mot."}]}
@@ -649,11 +638,22 @@ def appliquer(c, effets):
         p["etude"] = {"id": id_, "faits": 0, "mode": "distance", "lieu": c.lieu}
 
 
-# --- Succession -------------------------------------------------------------------------
+# --- Succession et deuil -------------------------------------------------------------------------
 def tester(c, nom):
     """Désigne un héritier à bord ; sans nom, tout ira à la famille."""
     c.perso["testament"] = c._personne(nom) if nom else None
     return c.perso["testament"]
+
+
+def deuil(c, nom):
+    """Avant qu'un mort quitte le bord : ce qu'il portait va au coffre."""
+    _au_coffre(c, nom, c.equipage[nom])
+
+
+def _au_coffre(c, nom, fiche):
+    for o in vie(fiche)["objets"].values():
+        o["histoire"].append(f"a appartenu à {nom}, jusqu'au jour {c.jour}")
+        c.perso["coffre"].append(o)
 
 
 def succession(c, ancien):
@@ -661,9 +661,7 @@ def succession(c, ancien):
     moins trois dixièmes de droits, ou à la famille à terre s'il n'y a pas de testament."""
     p, heritier = vie(ancien), c.perso["testament"]
     c.perso["testament"] = None
-    for o in p["objets"].values():
-        o["histoire"].append(f"a appartenu à {ancien['nom']}, jusqu'au jour {c.jour}")
-        c.perso["coffre"].append(o)
+    _au_coffre(c, ancien["nom"], ancien)
     fiche = c.capitaine if heritier == c.capitaine["nom"] else c.equipage.get(heritier)
     if not fiche:
         c.noter(f"{ancien['nom']} ne laisse pas de testament à bord : son épargne et ses murs vont à sa famille. Ses objets restent au coffre.")

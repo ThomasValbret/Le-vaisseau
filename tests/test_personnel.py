@@ -93,6 +93,8 @@ class Corps(unittest.TestCase):
         for f in c.equipage.values():
             P.vie(f)["traces"] = 60
         self.assertLess(P.temoignage(c)[0], 1)
+        c.allegeance["statut"] = "pirate"
+        self.assertEqual(P.temoignage(c), (1, None))
 
     def test_retirer_laisse_un_doute(self):
         c = riche()
@@ -175,7 +177,6 @@ class Logement(unittest.TestCase):
 class Etudes(unittest.TestCase):
     def setUp(self):
         self.c = riche()
-        self.c.acte = 4  # les missions écrites ne retiennent plus personne
 
     def test_partir_libere_le_poste_et_oblige_a_recruter(self):
         c = self.c
@@ -227,13 +228,6 @@ class Etudes(unittest.TestCase):
         self.assertEqual(c.encadrement()[0], capacite + 5)
         self.assertLess(c.relations["ONU"], 10)  # l'ONU s'impatiente
 
-    def test_les_missions_retiennent_leurs_personnages(self):
-        c = self.c
-        c.acte = 0
-        with self.assertRaises(Interdit):
-            P.former(c, "brevet", "place", "Jun")
-        self.assertTrue(P.retenu(c, "Tomas"))
-
     def test_une_demande_devient_un_choix(self):
         c = self.c
         etape = P.affaire(c, {"type": "etudes", "noms": ["Maud"], "formation": "brevet"})
@@ -245,14 +239,6 @@ class Etudes(unittest.TestCase):
 
 
 class Succession(unittest.TestCase):
-    def ancien(self, c):
-        """Le capitaine meurt, Solène prend sa place."""
-        ancien = c.capitaine
-        fiche = c.equipage["Solène"]
-        c._quitter("Solène")
-        c.capitaine = {**fiche, "nom": "Solène"}
-        return ancien
-
     def test_avec_testament(self):
         c = riche(somme=1000)
         P.loger(c, "appartement")
@@ -260,7 +246,7 @@ class Succession(unittest.TestCase):
         reste = c.capitaine["epargne"]
         P.tester(c, "Solène")
         deja = c.equipage["Solène"]["epargne"]
-        self.assertEqual(P.succession(c, self.ancien(c)), "Solène")
+        c.succeder("Solène", "mort au combat")
         self.assertEqual(c.capitaine["epargne"], deja + round(reste * 0.7))
         self.assertEqual(P.vie(c.capitaine)["foyer"]["type"], "appartement")
         self.assertIn("a appartenu à", c.perso["coffre"][0]["histoire"][-1])
@@ -269,22 +255,27 @@ class Succession(unittest.TestCase):
         c = riche()
         P.acheter(c, "montre")
         deja = c.equipage["Solène"]["epargne"]
-        self.assertIsNone(P.succession(c, self.ancien(c)))
+        c.succeder("Solène", "mort au combat")
         self.assertEqual(c.capitaine["epargne"], deja)
         self.assertEqual(len(c.perso["coffre"]), 1)
+
+    def test_les_objets_d_un_mort_vont_au_coffre(self):
+        c = riche()
+        P.acheter(c, "montre", "Jun")
+        c.mourir("Jun")
+        self.assertIn("a appartenu à Jun", c.perso["coffre"][0]["histoire"][-1])
 
     def test_le_nouveau_capitaine_garde_son_corps(self):
         c = riche()
         with partout():
             P._poser_implant(c, "Solène", c.equipage["Solène"], "implant_cortical")
-        P.succession(c, self.ancien(c))
+        c.succeder("Solène", "mort au combat")
         self.assertLess(P.parole(c, c.capitaine), 100)
 
 
 class Partie(unittest.TestCase):
     def test_sauvegarde(self):
         c = riche()
-        c.acte = 4
         P.acheter(c, "montre")
         P.loger(c, "appartement")
         P.former(c, "brevet", "place", "Maud")

@@ -9,3 +9,5 @@ Le vaisseau : 2155-2255
 - [Annexe : ce que nimGen_pyGen peut apporter](docs/annexe_nimgen.md)
 - [Carrière et chantier](docs/carriere_et_chantier.md) : première partie jouable, `python3 -m chantier`
 - [La vie personnelle](docs/vie_personnelle.md) : matériel, implants, logement, études
+- [Le commandement](docs/commandement.md) : pavillons, révoltes et succession
+- [Échange entre Claude et Codex](docs/echange/README.md) : décisions et messages des deux équipes

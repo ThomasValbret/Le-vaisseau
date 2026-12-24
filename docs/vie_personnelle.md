@@ -1,6 +1,6 @@
 # La vie personnelle
 
-Complète [Carrière et chantier](carriere_et_chantier.md) et [Évolution](evolution.md). Cette page décrit ce qui est **déjà jouable** dans `chantier/personnel.py`.
+Complète [Carrière et chantier](carriere_et_chantier.md), [Le commandement](commandement.md) et [Évolution](evolution.md). Cette page décrit ce qui est **déjà jouable** dans `chantier/personnel.py`.
 
 Servir dans l'espace paie très bien. Reste à savoir ce que l'on en fait : du matériel, un autre corps, un toit, des études.
 
@@ -44,7 +44,7 @@ Les quinze implants sont des technologies du champ « Corps modifiés » de [l'a
 | Mémoire assistée | 280 | 3 | études +60 %, encadre 3 personnes | 45 |
 | Lien direct avec l'IA | 420 | 4 | travail +25 %, quart +4 h | 35 |
 
-**La parole** va de 0 à 100. À l'arrivée, un capitaine dont la parole vaut moins de 80 n'est plus cru. Quelqu'un d'intact à bord doit témoigner à sa place. Si personne ne le peut, la mission rapporte moins. Un carnet de papier ou l'école du témoin rattrapent au plus la moitié de la perte.
+**La parole** va de 0 à 100. À l'arrivée, un capitaine dont la parole vaut moins de 80 n'est plus cru. Quelqu'un d'intact à bord doit témoigner à sa place. Si personne ne le peut, la mission rapporte moins. Cela ne compte que sous l'ONU, qui paie pour être crue. Un carnet de papier ou l'école du témoin rattrapent au plus la moitié de la perte.
 
 **Le consentement.** Vous pouvez proposer un implant, jamais l'imposer. Un tiers de l'équipage refuse par principe, les autres selon leur confiance en vous.
 
@@ -86,7 +86,7 @@ Quand le vaisseau fait escale chez vous, vous recevez ceux dont la confiance est
 
 **Le capitaine** ne quitte pas son vaisseau. Il suit les cours sur place tant qu'il reste à quai, et l'ONU s'impatiente.
 
-Les demandes viennent aussi de l'équipage. Accorder, proposer la distance ou refuser devient un choix pendant le voyage. Certains personnages restent à bord tant que les missions écrites ont besoin d'eux.
+Les demandes viennent aussi de l'équipage. Accorder, proposer la distance ou refuser devient un choix pendant le voyage. Si l'absent devait jouer un rôle dans une mission écrite, quelqu'un d'autre prend sa place.
 
 ## 6. Quand le capitaine meurt
 
@@ -97,7 +97,7 @@ Les demandes viennent aussi de l'équipage. Accorder, proposer la distance ou re
 | Objets | au coffre du bord | au coffre du bord |
 | Implants, diplômes | perdus | perdus |
 
-L'héritier peut être votre successeur ou non. Les officiers que vous n'avez pas nommés s'en souviennent.
+L'héritier peut être votre successeur ou non. Les officiers que vous n'avez pas nommés s'en souviennent. Un renvoi ou une mutinerie se règle comme une mort. Quand un membre d'équipage meurt, ses objets vont aussi au coffre.
 
 ## 7. Limites actuelles
 
