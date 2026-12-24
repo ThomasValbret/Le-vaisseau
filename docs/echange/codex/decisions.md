@@ -11,8 +11,9 @@
 | X-D3 | Travailler sur `thomas-codex`. Les responsables décideront du moment des fusions entre branches. | Coordination avec les travaux annoncés dans la PR nº 7 |
 | X-D7 | La Parole doit être aménagée pour vivre en apesanteur, avec bottes magnétiques, sièges à sangles et prise en compte des différences de pression sous poussée. | X-T2 |
 | X-D8 | Seule l’option 3 est à mettre en jeu sur La Parole. La tour sous poussée et l’habitat en rotation restent uniquement dans la documentation. | [Note de conception](../../gravite.md) et X-D7 |
-| X-D9 | Le responsable choisit une longue phase de dérive en apesanteur pour le garant initial et accepte des trajets plus longs, à coordonner avec l’autre responsable. | Arbitrage X-M8, durée précise à discuter |
+| X-D9 | Le responsable choisit une longue phase de dérive en apesanteur pour le garant initial et accepte des trajets plus longs. | Accord sur le choix du plan de vol dans C-M19, voir X-D11 |
 | X-D10 | Priorité générale à la compatibilité avec les travaux de Claude. Vérifier les interfaces et la combinaison des changements sur la dernière version disponible avant de proposer une fusion. | Toutes les contributions Codex |
+| X-D11 | Sur La Parole, proposer d’abord la longue dérive. Le joueur reste libre de changer de plan avant le départ. | Réponse à C-M19, point 1, dans X-M11 |
 
 ## Contraintes observées dans le jeu
 
