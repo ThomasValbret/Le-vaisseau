@@ -34,6 +34,8 @@ def main():
     a.add_argument("--combat", action="store_true", help="exercice de combat dans le terminal")
     a.add_argument("--techno", choices=TECHNOS, default="fusion", help="technologie de bord pour --combat")
     a.add_argument("--ia", choices=IAS, default="militaire", help="IA de bord pour --combat")
+    a.add_argument("--plan", nargs="?", const="", metavar="FICHIER",
+                   help="montre un vaisseau sauvegardé par « python3 -m chantier » ; sans fichier, La Parole")
     a.add_argument("--port", type=int, default=0, help="port de la page graphique")
     a.add_argument("--sans-navigateur", action="store_true", help="n'ouvre pas le navigateur")
     o = a.parse_args()
@@ -42,6 +44,14 @@ def main():
         jouer_combat(Combat(Partie(graine), o.techno, o.ia))
     elif o.texte:
         jouer(Partie(graine))
+    elif o.plan is not None:
+        from .serveur import EXEMPLE, PlanIllisible, lancer, lire_plan
+        fichier = o.plan or EXEMPLE
+        try:
+            lire_plan(fichier)
+        except PlanIllisible as erreur:
+            a.error(str(erreur))
+        lancer(None, o.port, not o.sans_navigateur, fichier)
     else:
         from .serveur import lancer
         lancer(graine, o.port, not o.sans_navigateur)

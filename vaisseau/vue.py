@@ -6,14 +6,13 @@ from . import scenario as S
 from .combat import IAS, MINUTES, TECHNOS
 from .interface import decrire_effets, decrire_liens, decrire_ordre, epilogue
 from .moteur import OrdreInvalide, pct
-from .plan import GRILLE, SALLES, places
+from .plan import SALLES, exporter, places
 
 LIEU = {"tenir": "passerelle", "verifier": "com", "confirmer": "com", "soigner": "infirmerie", "veiller": "infirmerie"}
 
 
 def plan():
-    return {"grille": GRILLE, "salles": {k: {**s, "nom": S.MODULES.get(k, "Quartiers"), "places": places(k)}
-                                         for k, s in SALLES.items()}}
+    return {**exporter(S.MODULES), "salles": {k: {"nom": S.MODULES.get(k, "Quartiers"), "places": places(k)} for k in SALLES}}
 
 
 def lieu(p, uid):

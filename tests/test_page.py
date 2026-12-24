@@ -1,14 +1,17 @@
 import json
 import unittest
+from copy import deepcopy
 from collections import deque
 from http.client import HTTPConnection
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import Thread
 
 from tests.strategies import jouer_auto
 from vaisseau.moteur import Partie
 from vaisseau.plan import GRILLE, SALLES, places
-from vaisseau.serveur import Session, creer_serveur
-from vaisseau.vue import vue_vaisseau
+from vaisseau.serveur import EXEMPLE, PlanIllisible, Session, creer_serveur, lire_plan
+from vaisseau.vue import plan, vue_vaisseau
 
 
 class Plan(unittest.TestCase):
@@ -24,6 +27,33 @@ class Plan(unittest.TestCase):
         for cle in SALLES:
             self.assertEqual(len(set(places(cle))), 6)
             self.assertLessEqual(set(places(cle)), vus, cle)
+
+    def test_le_pont_a_le_format_d_un_vaisseau_construit(self):
+        with TemporaryDirectory() as dossier:
+            fichier = Path(dossier) / "pont.json"
+            fichier.write_text(json.dumps(plan()), encoding="utf-8")
+            pont = lire_plan(fichier)["plan"]
+        self.assertEqual({t["compartiment"] for t in pont["tuiles"]} - {None}, set(range(len(pont["compartiments"]))))
+        champs = set(lire_plan(EXEMPLE)["plan"]["tuiles"][0]) - {"symbole"}
+        self.assertEqual(set(pont["tuiles"][0]), champs)
+
+    def test_un_fichier_abime_est_refuse_en_clair(self):
+        bon = json.loads(EXEMPLE.read_text(encoding="utf-8"))
+        def tuile(cle, valeur):
+            return lambda d: d["vaisseau"]["tuiles"][0].update({cle: valeur})
+        cas = [tuile("x", 9999), tuile("couche", "cave"), tuile("compartiment", 99), tuile("etat", "neuf"), tuile("nom", None),
+               lambda d: d["vaisseau"].update(version=2), lambda d: d["vaisseau"].pop("tuiles"), lambda d: d.update(vaisseau=[])]
+        with TemporaryDirectory() as dossier:
+            fichier = Path(dossier) / "v.json"
+            for i, casser in enumerate(cas):
+                d = deepcopy(bon)
+                casser(d)
+                fichier.write_text(json.dumps(d), encoding="utf-8")
+                with self.assertRaises(PlanIllisible, msg=i):
+                    lire_plan(fichier)
+            fichier.write_text("{", encoding="utf-8")
+            self.assertRaises(PlanIllisible, lire_plan, fichier)
+            self.assertRaises(PlanIllisible, lire_plan, Path(dossier) / "absent.json")
 
 
 class Vue(unittest.TestCase):
@@ -78,6 +108,8 @@ class Serveur(unittest.TestCase):
 
     def test_page_etat_et_commande(self):
         self.assertIn("<canvas", self.demander("GET", "/")[1])
+        self.assertIn("class Rendu", self.demander("GET", "/rendu.js")[1])
+        self.assertEqual(self.demander("GET", "/plan")[0], 404)
         self.assertEqual(json.loads(self.demander("GET", "/etat")[1])["vaisseau"]["quart"], 1)
         code, corps = self.demander("POST", "/commande", json.dumps({"ligne": "fin"}))
         self.assertEqual((code, json.loads(corps)["vaisseau"]["quart"]), (200, 2))
@@ -89,6 +121,33 @@ class Serveur(unittest.TestCase):
         for corps in ("", "{", "[]", '{"ligne": 3}', "x" * 5000):
             self.assertEqual(self.demander("POST", "/commande", corps)[0], 400, corps[:20])
         self.assertEqual(json.loads(self.demander("GET", "/etat")[1])["vaisseau"]["quart"], 1)
+
+
+class ServeurDePlan(Serveur):
+    """Mêmes gardes, sans partie : la page suit le fichier."""
+    test_page_etat_et_commande = test_refuse_les_autres_sites_et_les_requetes_illisibles = None
+
+    def setUp(self):
+        dossier = TemporaryDirectory()
+        self.addCleanup(dossier.cleanup)
+        self.fichier = Path(dossier.name) / "essai.json"
+        self.fichier.write_bytes(EXEMPLE.read_bytes())
+        self.serveur = creer_serveur(0, fichier=self.fichier)
+        self.port = self.serveur.server_address[1]
+        Thread(target=self.serveur.serve_forever, daemon=True).start()
+        self.addCleanup(self.serveur.server_close)
+        self.addCleanup(self.serveur.shutdown)
+
+    def test_le_plan_est_relu_et_aucune_commande_ne_passe(self):
+        d = json.loads(self.demander("GET", "/plan")[1])
+        self.assertEqual((d["nom"], bool(d["equipage"])), ("La Parole", True))
+        self.assertEqual(self.demander("GET", "/etat")[0], 404)
+        self.assertEqual(self.demander("POST", "/commande", '{"ligne": "fin"}')[0], 403)
+        self.assertEqual(self.demander("GET", "/plan", Host="exemple.fr")[0], 403)
+        self.fichier.write_text("{", encoding="utf-8")
+        code, corps = self.demander("GET", "/plan")
+        self.assertEqual(code, 422)
+        self.assertIn("n'est pas un vaisseau", json.loads(corps)["erreur"])
 
 
 if __name__ == "__main__":

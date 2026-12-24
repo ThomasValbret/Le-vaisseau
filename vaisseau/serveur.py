@@ -13,7 +13,8 @@ from .interface import executer, simplifier
 from .moteur import OrdreInvalide, Partie
 from .vue import options_combat, plan, vue_combat, vue_vaisseau
 
-PAGE = Path(__file__).with_name("page.html")
+DOSSIER = Path(__file__).parent
+EXEMPLE = DOSSIER / "exemples" / "la-parole.json"
 TAILLE_MAX = 4096
 
 
@@ -50,8 +51,45 @@ class Session:
             return self.etat(f"Impossible : {erreur} Rien n'a changé.", True)
 
 
-def creer_serveur(port=0, graine=None):
-    session = Session(graine)
+class PlanIllisible(ValueError):
+    """Le fichier n'est pas un vaisseau construit au chantier."""
+
+
+def lire_plan(fichier):
+    """Lit un vaisseau exporté, seul ou dans une sauvegarde du chantier, et vérifie ce que la page en dessine."""
+    try:
+        d = json.loads(Path(fichier).read_text(encoding="utf-8"))
+        v = d.get("vaisseau", d)
+        if v["version"] != 1:
+            raise PlanIllisible(f"Version de vaisseau inconnue : {v['version']}.")
+        largeur, hauteur, pieces = v["largeur"], v["hauteur"], v["compartiments"]
+        if not (0 < largeur <= 1000 and 0 < hauteur <= 1000):
+            raise PlanIllisible("Dimensions du vaisseau impossibles.")
+        for i, c in enumerate(pieces):
+            if c["cle"] != i or not isinstance(c["nom"], str) or not isinstance(c["modules"], list):
+                raise PlanIllisible(f"Compartiment {i} illisible.")
+        for t in v["tuiles"]:
+            c = t["compartiment"]
+            if not (isinstance(t["x"], int) and isinstance(t["y"], int) and 0 <= t["x"] < largeur and 0 <= t["y"] < hauteur
+                    and t["couche"] in ("structure", "equipement") and (c is None or 0 <= c < len(pieces))
+                    and 0 <= t["etat"] <= 1000 and all(isinstance(t[k], str) for k in ("type", "nom", "materiau"))):
+                raise PlanIllisible(f"Tuile illisible en {t['x']}, {t['y']}.")
+        postes = {nom: poste for poste, nom in d.get("postes", {}).items()}
+        equipage = [{"nom": n, "grade": str(q.get("grade", "")), "specialite": str(q.get("specialite", "")), "poste": postes.get(n, "")}
+                    for n, q in d.get("equipage", {}).items()]
+    except OSError as e:
+        raise PlanIllisible(f"Impossible de lire {fichier} : {e.strerror}.") from e
+    except PlanIllisible:
+        raise
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
+        raise PlanIllisible(f"{fichier} n'est pas un vaisseau du chantier.") from e
+    return {"plan": v, "equipage": equipage, "nom": str(d.get("nom") or Path(fichier).stem)}
+
+
+def creer_serveur(port=0, graine=None, fichier=None):
+    """Sert la partie, ou le plan contenu dans un fichier."""
+    session = None if fichier else Session(graine)
+    pages = {"/": ("plan.html" if fichier else "page.html", "text/html"), "/rendu.js": ("rendu.js", "text/javascript")}
 
     class Requete(BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -76,15 +114,21 @@ def creer_serveur(port=0, graine=None):
         def do_GET(self):
             if not self._local():
                 return self._repondre(403, {"erreur": "accès local seulement"})
-            if self.path == "/":
-                return self._repondre(200, PAGE.read_bytes(), "text/html")
-            if self.path == "/etat":
+            if self.path in pages:
+                nom, nature = pages[self.path]
+                return self._repondre(200, (DOSSIER / nom).read_bytes(), nature)
+            if fichier and self.path == "/plan":
+                try:  # relu à chaque demande : la page suit les sauvegardes du chantier
+                    return self._repondre(200, lire_plan(fichier))
+                except PlanIllisible as erreur:
+                    return self._repondre(422, {"erreur": str(erreur)})
+            if session and self.path == "/etat":
                 with session.verrou:
                     return self._repondre(200, {**session.etat(), "plan": plan(), "options": options_combat()})
             return self._repondre(404, {"erreur": "inconnu"})
 
         def do_POST(self):
-            if not self._local() or self.path != "/commande":
+            if not self._local() or not session or self.path != "/commande":
                 return self._repondre(403, {"erreur": "refusé"})
             try:
                 taille = int(self.headers.get("Content-Length", 0))
@@ -103,8 +147,8 @@ def creer_serveur(port=0, graine=None):
     return serveur
 
 
-def lancer(graine=None, port=0, ouvrir=True):
-    serveur = creer_serveur(port, graine)
+def lancer(graine=None, port=0, ouvrir=True, fichier=None):
+    serveur = creer_serveur(port, graine, fichier)
     adresse = f"http://127.0.0.1:{serveur.server_address[1]}/"
     print(f"Le vaisseau est ouvert sur {adresse}\nCtrl+C pour quitter.", flush=True)
     if ouvrir:

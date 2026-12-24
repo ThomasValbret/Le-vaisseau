@@ -27,6 +27,7 @@ header .jauge{min-width:170px}header .fin{margin-left:auto;display:flex;gap:8px;
 main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;padding:14px 16px 24px;max-width:1680px;margin:auto}
 .bloc{background:var(--bloc);border-radius:8px;padding:12px 14px;margin-bottom:12px}
 #carte{display:block;width:100%;background:var(--plan);border-radius:8px;cursor:pointer}
+.plan{position:relative}.zoom{position:absolute;right:10px;bottom:10px;display:flex;gap:4px}.zoom button{padding:3px 10px;background:#211d28e6}
 .gens{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:10px 0 12px}
 .gens button{display:flex;flex-direction:column;align-items:flex-start;padding:7px 9px;font-size:13px;line-height:1.35}.gens b{display:block;font-size:15px}.gens .o{display:block;margin-top:4px}
 .gens .alerte .o{color:var(--vif)}.gens [aria-pressed=true] .o{color:inherit}
@@ -56,7 +57,7 @@ dialog{background:var(--bloc);color:var(--encre);border:1px solid var(--trait);b
 dialog fieldset{border:0;padding:0;margin:0 0 14px;display:grid;gap:6px}dialog label{display:flex;gap:10px;padding:7px 10px;background:#322e3a;border-radius:6px;cursor:pointer}
 pre{white-space:pre-wrap;font:13px/1.45 ui-monospace,Menlo,Consolas,"DejaVu Sans Mono",monospace;margin:0 0 14px;max-height:60vh;overflow:auto}
 @media(max-width:1000px){main{grid-template-columns:minmax(0,1fr)}.gens{grid-template-columns:repeat(3,minmax(0,1fr))}.tableurs>*{grid-column:1/-1}}
-@media(max-width:620px){.deux{grid-template-columns:minmax(0,1fr)}.gens{grid-template-columns:repeat(2,minmax(0,1fr))}header .fin{margin-left:0}}
+@media(max-width:620px){.zoom{position:static;margin-top:6px;justify-content:flex-end}.deux{grid-template-columns:minmax(0,1fr)}.gens{grid-template-columns:repeat(2,minmax(0,1fr))}header .fin{margin-left:0}}
 </style>
 </head>
 <body>
@@ -71,7 +72,8 @@ pre{white-space:pre-wrap;font:13px/1.45 ui-monospace,Menlo,Consolas,"DejaVu Sans
 </header>
 <main id="vaisseau">
   <section aria-label="Plan et équipage">
-    <canvas id="carte" tabindex="-1" role="img" aria-label="Plan du vaisseau : cinq modules et les quartiers autour d'un couloir"></canvas>
+    <div class="plan"><canvas id="carte" tabindex="0" role="img" aria-label="Plan du vaisseau : cinq modules et les quartiers autour d'un couloir. Plus et moins pour zoomer, flèches pour se déplacer"></canvas>
+      <div class="zoom"><button id="zoomMoins" type="button" aria-label="Dézoomer">−</button><button id="zoomPlus" type="button" aria-label="Zoomer">+</button><button id="zoomTout" type="button">Tout voir</button></div></div>
     <div id="gens" class="gens"></div>
     <div class="deux"><div id="message" class="bloc"></div>
       <div class="bloc"><h2>Journal</h2><div id="journal" class="journal" role="log">Choisissez une personne, puis un ordre. Son effet est annoncé avant de jouer.</div></div></div>
@@ -85,6 +87,7 @@ pre{white-space:pre-wrap;font:13px/1.45 ui-monospace,Menlo,Consolas,"DejaVu Sans
     <form id="saisie"><input id="commande" autocomplete="off" aria-label="Commande" placeholder="Commande : missiles 6, flanc reacteur, brut, aide"><button>Envoyer</button></form></div>
 </section>
 <dialog id="boite"></dialog>
+<script src="/rendu.js"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -92,7 +95,7 @@ const el = (nom, props = {}, ...enfants) => { if (typeof props.textContent === "
 const pct = v => Math.round(v / 10) + " %";
 const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let etat, plan, options, choisi = 1, salle = null, occupe = false, formule = "";
-let style = "tuiles";
+let style = "leche";
 try { style = localStorage.getItem("vaisseau-style") || style; } catch {}
 
 /* ---------- Échanges avec le moteur ---------- */
@@ -175,23 +178,25 @@ function epilogue() {
       el("button", {textContent: "Rejouer la même situation", onclick: () => { fermer(); envoyer("nouvelle " + etat.vaisseau.graine); }}), el("button", {textContent: "Fermer", onclick: fermer})));
 }
 
-/* ---------- Plan : tuiles ou léché ---------- */
-const carte = $("carte"), cx = carte.getContext("2d"), fond = document.createElement("canvas"), fx = fond.getContext("2d");
-const M = 2; let T = 16, L = 51, H = 20;
-const TEINTE = {com: "#5b7fa6", passerelle: "#9a6fa8", infirmerie: "#6fae9f", reacteur: "#c0694a", vie: "#7d9a4e", quartiers: "#b08a50"};
-const HABIT = {1: "#e08a3c", 2: "#d2503f", 3: "#a779c9", 4: "#4f8fd0", 5: "#e9e4d8", 6: "#d9c04a"}, PEAU = {1: "#e2b48f", 2: "#8a5a3c", 3: "#f0c9a8", 4: "#c99470", 5: "#6e4630", 6: "#e6bd94"}, CHEVEUX = {1: "#7a3420", 2: "#1d1512", 3: "#d8b46a", 4: "#2b201a", 5: "#18110e", 6: "#22181a"};
-const bruit = (x, y, k = 0) => { let h = (x * 374761393 + y * 668265263 + k * 982451653) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-const tuile = (x, y) => plan.grille[y]?.[x] ?? " ";
-const salleDe = (x, y) => Object.keys(plan.salles).find(k => { const s = plan.salles[k]; return x >= s.x && x < s.x + s.l && y >= s.y && y < s.y + s.h; });
+/* ---------- Plan ---------- */
+const carte = $("carte"), rendu = new Rendu(carte, {style, clic: cliquer, change: () => dessiner(performance.now()), molette: () => scrollY === 0});
 const module = k => etat.vaisseau.modules.find(m => m.cle === k);
-const libre = (x, y) => ".+s".includes(tuile(x, y)) && tuile(x, y) !== "";
+const cle = p => p?.modules[0];
 const gens = {};
+let vus = "";
 function chemin(de, vers) {
-  const cle = (x, y) => x + "," + y, vu = {[cle(...de)]: null}, file = [de];
+  const id = (x, y) => x + "," + y, vu = {[id(...de)]: null}, file = [de];
   while (file.length) { const [x, y] = file.shift(); if (x === vers[0] && y === vers[1]) break;
-    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = [x + a, y + b]; if (libre(...n) && !(cle(...n) in vu)) { vu[cle(...n)] = [x, y]; file.push(n); } } }
-  if (!(cle(...vers) in vu)) return [vers];
-  const r = []; for (let p = vers; p; p = vu[cle(...p)]) r.unshift(p); return r;
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = [x + a, y + b]; if (rendu.franchissable(...n) && !(id(...n) in vu)) { vu[id(...n)] = [x, y]; file.push(n); } } }
+  if (!(id(...vers) in vu)) return [vers];
+  const r = []; for (let p = vers; p; p = vu[id(...p)]) r.unshift(p); return r;
+}
+/* Le moteur connaît l'état d'un module ; on le répartit sur les tuiles de sa salle. */
+function abimer() {
+  const etats = etat.vaisseau.modules.map(m => m.etat).join(); if (etats === vus) return; vus = etats;
+  for (const p of rendu.pieces) { const m = module(cle(p)); p.lumiere = m ? m.etat / 1000 : .8;
+    for (const {x, y} of p.cases) for (const t of [rendu.s(x, y), rendu.e(x, y)]) if (t) t.etat = m && bruit(x, y, 7) < Math.max(0, 800 - m.etat) / 2000 ? 200 : 1000; }
+  rendu.oublier();
 }
 function majScene() {
   for (const q of etat.vaisseau.equipage) {
@@ -200,99 +205,23 @@ function majScene() {
     if (!g) gens[q.uid] = {x: but[0], y: but[1], route: []};
     else { const fin = g.route.at(-1) || [Math.round(g.x), Math.round(g.y)]; if (fin[0] !== but[0] || fin[1] !== but[1]) g.route = calme ? [but] : chemin([Math.round(g.x), Math.round(g.y)], but); if (calme) { [g.x, g.y] = but; g.route = []; } }
   }
-  taille(); 
+  rendu.style = style; abimer(); taille();
 }
 function taille() {
   if (!plan || !carte.clientWidth) return;
-  const d = Math.min(3, devicePixelRatio || 1); T = Math.max(6, Math.floor(carte.clientWidth * d / L));
-  if (carte.width !== T * L) { carte.width = fond.width = T * L; carte.height = fond.height = T * H; }
-  fx.setTransform(1, 0, 0, 1, 0, 0); fx.clearRect(0, 0, fond.width, fond.height); (style === "tuiles" ? fondTuiles : fondLeche)(fx); dessiner(performance.now());
-}
-const abime = (x, y) => { const k = salleDe(x, y), m = k && module(k); return m ? bruit(x, y, 7) < Math.max(0, 800 - m.etat) / 800 * .4 : false; };
-
-const GLYPHES = {"#": ["▓", "#6d6875"], "+": ["┼", "#d9a066"], c: ["╤", "#8ecbd6"], A: ["¥", "#7fb0e6"], b: ["Θ", "#c9995a"], m: ["≡", "#eef0ea"], R: ["☼", "#ff9d5c"], p: ["○", "#c98b7a"], t: ["O", "#79b9c9"], f: ["♣", "#7fbf4d"], s: ["╥", "#b9a0c4"], k: ["■", "#a9824c"]};
-function glyphe(g, c, x, y, couleur, gras) { g.fillStyle = couleur; g.font = `${gras ? 700 : 400} ${Math.round(T * .98)}px "DejaVu Sans Mono",Menlo,Consolas,"Courier New",monospace`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(c, (x + M + .5) * T, (y + M + .54) * T); }
-function fondTuiles(g) {
-  g.fillStyle = "#000"; g.fillRect(0, 0, fond.width, fond.height);
-  for (let y = -M; y < H - M; y++) for (let x = -M; x < L - M; x++) {
-    const c = tuile(x, y);
-    if (c === " ") { if (bruit(x, y) > .9) glyphe(g, bruit(x, y, 2) > .7 ? "*" : "·", x, y, "#77727f"); continue; }
-    const k = salleDe(x, y), casse = k && abime(x, y);
-    if (k) { g.fillStyle = TEINTE[k] + "26"; g.fillRect((x + M) * T, (y + M) * T, T, T); }
-    if (casse) glyphe(g, c === "." ? "≈" : GLYPHES[c][0], x, y, "#ff6a48", true);
-    else if (c === "." ) { glyphe(g, [".", ",", "·", "'"][Math.floor(bruit(x, y) * 4)], x, y, k ? TEINTE[k] + "99" : "#5c5763"); }
-    else if (c === "#") { g.fillStyle = "#2c2932"; g.fillRect((x + M) * T, (y + M) * T, T, T); glyphe(g, "▓", x, y, "#6d6875"); }
-    else glyphe(g, GLYPHES[c][0], x, y, GLYPHES[c][1], true);
-  }
-}
-const rond = (g, x, y, l, h, r, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, l, h, r); g.fill(); };
-const disque = (g, x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
-function fondLeche(g) {
-  const t = T, W = fond.width, Y = fond.height;
-  const ciel = g.createLinearGradient(0, 0, W, Y); ciel.addColorStop(0, "#17131f"); ciel.addColorStop(1, "#0c0b12"); g.fillStyle = ciel; g.fillRect(0, 0, W, Y);
-  for (let i = 0; i < 150; i++) disque(g, bruit(i, 1) * W, bruit(i, 2) * Y, (.03 + bruit(i, 3) * .07) * t, `rgba(255,240,225,${.25 + bruit(i, 4) * .6})`);
-  // Coque
-  rond(g, .55 * t, .75 * t, W - 1.1 * t, Y - 1.3 * t, 2.2 * t, "#3a3542"); rond(g, .75 * t, .8 * t, W - 1.5 * t, Y - 1.7 * t, 2 * t, "#86808f"); rond(g, .95 * t, 1.05 * t, W - 1.9 * t, Y - 2.1 * t, 1.8 * t, "#57515f");
-  g.strokeStyle = "#00000038"; g.lineWidth = Math.max(1, t * .05); for (let i = 5; i < L - 3; i += 6) { g.beginPath(); g.moveTo(i * t, .85 * t); g.lineTo(i * t, 1.9 * t); g.moveTo(i * t, Y - 1.9 * t); g.lineTo(i * t, Y - 1 * t); g.stroke(); }
-  g.save(); g.translate(M * t, M * t);
-  const G = plan.grille, larg = G[0].length;
-  G.forEach((l, y) => { for (let x = 0; x < larg; x++) { const k = salleDe(x, y), c = l[x], X = x * t, Yy = y * t;
-    if (c === "#") continue;
-    g.fillStyle = k ? {com: "#46566b", passerelle: "#574a63", infirmerie: "#94aca5", reacteur: "#5e4a44", vie: "#575f45", quartiers: "#80674a"}[k] : "#5a5562"; g.fillRect(X, Yy, t + 1, t + 1);
-    if (k === "quartiers") { g.fillStyle = "#00000020"; g.fillRect(X, Yy + t * .47, t + 1, t * .05); g.fillRect(X + (y % 2 ? .3 : .75) * t, Yy, t * .05, t * .5); }
-    else { g.fillStyle = "#ffffff12"; g.fillRect(X, Yy, t, t * .05); g.fillRect(X, Yy, t * .05, t); g.fillStyle = "#00000024"; g.fillRect(X, Yy + t * .95, t, t * .05); }
-    if (bruit(x, y, 4) > .8) { g.fillStyle = "#0000000f"; g.fillRect(X, Yy, t, t); } } });
-  // Murs : dessus clair, face sombre, ombre portée sur le sol
-  G.forEach((l, y) => { for (let x = 0; x < larg; x++) if (l[x] === "#") { const X = x * t, Yy = y * t, sous = G[y + 1]?.[x];
-    g.fillStyle = "#8d8796"; g.fillRect(X, Yy, t + 1, t + 1); g.fillStyle = "#a9a3b1"; g.fillRect(X, Yy, t + 1, t * .12);
-    if (sous && sous !== "#") { g.fillStyle = "#4b4654"; g.fillRect(X, Yy + t * .5, t + 1, t * .52); g.fillStyle = "#0000003d"; g.fillRect(X, Yy + t, t + 1, t * .28); }
-    if (l[x + 1] && l[x + 1] !== "#") { g.fillStyle = "#00000030"; g.fillRect(X + t, Yy, t * .16, t); } }
-    else if (l[x] === "+") { const X = x * t, Yy = y * t; g.fillStyle = "#37323d"; g.fillRect(X, Yy, t, t); g.fillStyle = "#e0a25a"; g.fillRect(X, Yy, t * .12, t); g.fillRect(X + t * .88, Yy, t * .12, t); } });
-  G.forEach((l, y) => { for (let x = 0; x < larg; x++) if (!"#.+".includes(l[x])) meuble(g, l[x], x, y, t); });
-  G.forEach((l, y) => { for (let x = 0; x < larg; x++) if (salleDe(x, y) && abime(x, y)) { const a = (x + .5) * t, b = (y + .5) * t; g.fillStyle = "#1a0f0c99"; g.beginPath(); g.ellipse(a, b, t * .46, t * .34, bruit(x, y) * 3, 0, 7); g.fill(); g.strokeStyle = "#ff7d5c"; g.lineWidth = t * .07; g.beginPath(); g.moveTo(a - t * .3, b - t * .1); g.lineTo(a - t * .05, b + t * .08); g.lineTo(a + t * .06, b - t * .12); g.lineTo(a + t * .3, b + t * .12); g.stroke(); } });
-  // Éclairage : il baisse avec le module
-  for (const [k, s] of Object.entries(plan.salles)) { const m = module(k), force = m ? m.etat / 1000 : .8, X = (s.x + s.l / 2) * t, Yy = (s.y + s.h / 2) * t;
-    g.save(); g.beginPath(); g.rect(s.x * t, s.y * t, s.l * t, s.h * t); g.clip();
-    g.fillStyle = `rgba(12,8,18,${(1 - force) * .6})`; g.fillRect(s.x * t, s.y * t, s.l * t, s.h * t);
-    const r = g.createRadialGradient(X, Yy, t, X, Yy, s.l * t * .6), c = k === "reacteur" ? "255,150,90" : "255,236,205"; r.addColorStop(0, `rgba(${c},${.3 * force})`); r.addColorStop(1, `rgba(${c},0)`); g.fillStyle = r; g.fillRect(s.x * t, s.y * t, s.l * t, s.h * t); g.restore(); }
-  g.restore();
-}
-function meuble(g, c, x, y, t) {
-  const X = x * t, Y = y * t, a = X + t / 2, b = Y + t / 2, meme = (i, j) => tuile(x + i, y + j) === c, O = "#0000004d";
-  if (c === "c") { rond(g, X + t * .02, Y + t * .22, t * .98, t * .74, t * .1, O); rond(g, X + t * .03, Y + t * .1, t * .94, t * .74, t * .1, "#37404d"); rond(g, X + t * .12, Y + t * .17, t * .76, t * .36, t * .05, "#79d0d6"); g.fillStyle = "#e8fbf8"; g.fillRect(X + t * .2, Y + t * .25, t * (.2 + bruit(x, y) * .35), t * .05); g.fillRect(X + t * .2, Y + t * .37, t * (.15 + bruit(x, y, 1) * .4), t * .05); disque(g, X + t * .3, Y + t * .69, t * .06, "#ff7d5c"); disque(g, X + t * .5, Y + t * .69, t * .06, "#f0c75e"); }
-  if (c === "A") { rond(g, X + t * .06, Y + t * .12, t * .92, t * .88, t * .06, O); rond(g, X + t * .06, Y + t * .02, t * .86, t * .9, t * .06, "#2f3a4b"); for (let i = 0; i < 3; i++) { g.fillStyle = "#4d6382"; g.fillRect(X + t * .15, Y + t * (.13 + i * .26), t * .68, t * .16); disque(g, X + t * .72, Y + t * (.21 + i * .26), t * .045, bruit(x, y, i) > .4 ? "#74e0b0" : "#ffb457"); } }
-  if ((c === "b" || c === "m") && !meme(0, -1)) { const drap = c === "b" ? ["#a4573f", "#4f7480", "#8a7a3c"][x % 3] : "#e8efea"; rond(g, X + t * .05, Y + t * .12, t * .96, t * 1.9, t * .12, O); rond(g, X + t * .05, Y + t * .03, t * .9, t * 1.88, t * .12, "#3f3a43"); rond(g, X + t * .13, Y + t * .1, t * .74, t * 1.72, t * .1, drap); rond(g, X + t * .2, Y + t * .16, t * .6, t * .38, t * .1, "#f5f1e8"); if (c === "m") { g.fillStyle = "#d9583f"; g.fillRect(a - t * .05, Y + t * 1, t * .1, t * .34); g.fillRect(a - t * .17, Y + t * 1.12, t * .34, t * .1); } else { g.fillStyle = "#00000022"; g.fillRect(X + t * .13, Y + t * .68, t * .74, t * .07); } }
-  if (c === "R" && !meme(-1, 0) && !meme(0, -1)) { const C = X + 2 * t, D = Y + 1.5 * t; disque(g, C + t * .1, D + t * .22, t * 1.62, O); disque(g, C, D, t * 1.55, "#4a4046"); disque(g, C, D, t * 1.32, "#84757a"); disque(g, C, D, t * 1.1, "#33262a"); const r = g.createRadialGradient(C, D, 0, C, D, t); r.addColorStop(0, "#fff3d0"); r.addColorStop(.45, "#ffab5e"); r.addColorStop(1, "#c84a2c"); disque(g, C, D, t * .88, r); for (let i = 0; i < 8; i++) disque(g, C + Math.cos(i * .785) * t * 1.43, D + Math.sin(i * .785) * t * 1.43, t * .08, "#c9bcc0"); }
-  if (c === "p") { disque(g, a + t * .05, b + t * .12, t * .44, O); disque(g, a, b, t * .42, "#7a6a68"); disque(g, a, b, t * .28, "#c08a6a"); g.fillStyle = "#4a3a36"; g.fillRect(a - t * .24, b - t * .04, t * .48, t * .08); g.fillRect(a - t * .04, b - t * .24, t * .08, t * .48); }
-  if (c === "t") { disque(g, a + t * .04, b + t * .12, t * .46, O); disque(g, a, b, t * .45, "#5f8791"); disque(g, a, b, t * .34, "#9cc7cd"); disque(g, a - t * .1, b - t * .12, t * .1, "#e4f6f6"); }
-  if (c === "f") { rond(g, X, Y + t * .14, t, t * .82, t * .04, "#2f2a20"); for (let i = 0; i < 6; i++) { const u = X + t * (.18 + .32 * (i % 3)), w = Y + t * (.36 + .32 * (i > 2)); disque(g, u, w + t * .05, t * .17, "#35502a"); disque(g, u, w, t * .15, bruit(x, y, i) > .4 ? "#86b84e" : "#6a9f45"); if (bruit(x, y, i + 9) > .8) disque(g, u, w, t * .06, "#ff7d5c"); } }
-  if (c === "s") { disque(g, a, b + t * .1, t * .38, O); rond(g, a - t * .3, b - t * .3, t * .6, t * .6, t * .16, "#4a3d55"); rond(g, a - t * .22, b - t * .16, t * .44, t * .4, t * .12, "#8f74a3"); }
-  if (c === "k") { rond(g, X + t * .08, Y + t * .14, t * .9, t * .86, t * .05, O); rond(g, X + t * .06, Y + t * .04, t * .88, t * .88, t * .05, "#a27b47"); rond(g, X + t * .13, Y + t * .11, t * .74, t * .74, t * .03, "#c59b5f"); g.fillStyle = "#7d5c33"; g.fillRect(X + t * .13, Y + t * .42, t * .74, t * .11); }
-}
-function bonhomme(g, uid, x, y, marche, t) {
-  const T1 = T, X = (x + M + .5) * T1, Y = (y + M + .5) * T1 - (marche ? Math.abs(Math.sin(t / 90)) * T1 * .08 : 0), p = marche ? Math.sin(t / 90) * T1 * .1 : 0;
-  if (uid === choisi) { g.strokeStyle = "#ffe3b8"; g.lineWidth = T1 * .09; g.beginPath(); g.ellipse(X, Y + T1 * .42, T1 * .5, T1 * .24, 0, 0, 7); g.stroke(); }
-  g.fillStyle = "#0000005c"; g.beginPath(); g.ellipse(X, Y + T1 * .44, T1 * .36, T1 * .14, 0, 0, 7); g.fill();
-  rond(g, X - T1 * .2 + p, Y + T1 * .18, T1 * .16, T1 * .28, T1 * .05, "#2a2630"); rond(g, X + T1 * .04 - p, Y + T1 * .18, T1 * .16, T1 * .28, T1 * .05, "#2a2630");
-  rond(g, X - T1 * .31, Y - T1 * .2, T1 * .62, T1 * .5, T1 * .18, HABIT[uid]); rond(g, X + T1 * .1, Y - T1 * .2, T1 * .21, T1 * .5, T1 * .12, "#0000002b");
-  disque(g, X, Y - T1 * .38, T1 * .27, PEAU[uid]); g.fillStyle = CHEVEUX[uid]; g.beginPath(); g.arc(X, Y - T1 * .43, T1 * .28, Math.PI, 0); g.fill(); if (uid % 2) { g.fillRect(X - T1 * .28, Y - T1 * .44, T1 * .11, T1 * .22); g.fillRect(X + T1 * .17, Y - T1 * .44, T1 * .11, T1 * .22); }
-  disque(g, X - T1 * .09, Y - T1 * .34, T1 * .035, "#1c1518"); disque(g, X + T1 * .09, Y - T1 * .34, T1 * .035, "#1c1518");
+  const l = plan.largeur + 2 * rendu.marge, h = plan.hauteur + 2 * rendu.marge, T = Math.max(6, Math.floor(carte.clientWidth * rendu.dpr / l));
+  rendu.taille(T * l, T * h);
 }
 function dessiner(t) {
-  if (!plan || !etat || etat.combat) return;
-  cx.setTransform(1, 0, 0, 1, 0, 0); cx.drawImage(fond, 0, 0);
-  const tuiles = style === "tuiles", panne = etat.vaisseau.modules.find(m => m.panne);
-  if (salle) { const s = plan.salles[salle]; cx.strokeStyle = "#ffe3b8"; cx.lineWidth = Math.max(2, T * .1); cx.strokeRect((s.x + M) * T, (s.y + M) * T, s.l * T, s.h * T); }
-  if (panne) { const s = plan.salles[panne.cle], n = calme ? 0 : Math.floor(t / 180);
-    for (let i = 0; i < 7; i++) { const x = s.x + Math.floor(bruit(i, n % 40, 1) * s.l), y = s.y + Math.floor(bruit(i, n % 40, 2) * s.h);
-      if (tuiles) glyphe(cx, "*≈'"[i % 3], x, y, i % 2 ? "#ffd05c" : "#ff6a48", true); else { disque(cx, (x + M + .5) * T, (y + M + .5) * T, T * (.08 + bruit(i, n) * .1), i % 2 ? "#ffd98a" : "#ff8a5c"); disque(cx, (x + M + .3) * T, (y + M + .1) * T, T * .35, "#d8d0cc1f"); } } }
-  for (const [uid, g] of Object.entries(gens).sort((a, b) => a[1].y - b[1].y)) {
-    if (tuiles) { cx.fillStyle = +uid === choisi ? "#f1ece2" : "#000"; cx.fillRect((g.x + M) * T, (g.y + M) * T, T, T); glyphe(cx, "☺", g.x, g.y, +uid === choisi ? "#19171d" : HABIT[uid], true); }
-    else bonhomme(cx, +uid, g.x, g.y, g.route.length > 1, t); }
-  // Noms des salles, dans la coque
-  cx.textBaseline = "middle"; cx.textAlign = "left"; const taillePx = Math.max(T * .82, 11 * Math.min(3, devicePixelRatio || 1)); cx.font = `600 ${taillePx}px ${tuiles ? '"DejaVu Sans Mono",Menlo,Consolas,monospace' : '"Segoe UI",system-ui,"Noto Sans",sans-serif'}`;
-  for (const [k, s] of Object.entries(plan.salles)) { const m = module(k), y = (s.y < 5 ? 1.35 : H - 1.35) * T, complet = m ? `${s.nom} ${pct(m.etat)}` : s.nom, nom = cx.measureText(complet).width + T > s.l * T ? s.nom : complet; const l = cx.measureText(nom).width;
-    rond(cx, (s.x + M) * T, y - taillePx * .72, l + T * .8, taillePx * 1.44, tuiles ? 0 : T * .25, tuiles ? "#000" : "#211d28"); cx.fillStyle = m && (m.panne || m.etat < 400) ? "#ff8a68" : "#f1ece2"; cx.fillText(nom, (s.x + M + .4) * T, y); }
+  if (!plan || !etat || etat.combat || !rendu.T) return;
+  rendu.fond(); $("zoomTout").disabled = rendu.entier;
+  const {T, g: cx} = rendu, panne = etat.vaisseau.modules.find(m => m.panne);
+  if (salle) rendu.contour(rendu.pieces.find(p => cle(p) === salle));
+  if (panne) { const cases = rendu.pieces.find(p => cle(p) === panne.cle).cases, n = calme ? 0 : Math.floor(t / 180);
+    for (let i = 0; i < 7; i++) { const {x, y} = cases[Math.floor(bruit(i, n % 40, 1) * cases.length)];
+      if (style === "tuiles") rendu.signe("*≈'"[i % 3], x, y, i % 2 ? "#ffd05c" : "#ff6a48", true); else { disque(cx, rendu.px(x + .5), rendu.py(y + .5), T * (.08 + bruit(i, n) * .1), i % 2 ? "#ffd98a" : "#ff8a5c"); disque(cx, rendu.px(x + .3), rendu.py(y + .1), T * .35, "#d8d0cc1f"); } } }
+  for (const [uid, g] of Object.entries(gens).sort((a, b) => a[1].y - b[1].y)) rendu.personne(+uid, g.x, g.y, +uid === choisi, g.route.length > 1, t);
+  for (const p of rendu.pieces) if (cle(p)) { const m = module(cle(p)); rendu.etiquette(p, m ? [`${p.nom} ${pct(m.etat)}`, p.nom] : [p.nom], m && (m.panne || m.etat < 400)); }
 }
 let avant = 0, dessine = 0;
 function boucle(t) {
@@ -303,12 +232,12 @@ function boucle(t) {
   }
   requestAnimationFrame(boucle);
 }
-carte.onclick = e => {
-  const r = carte.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * L - M, y = (e.clientY - r.top) / r.height * H - M;
+function cliquer(x, y) {
   const qui = Object.entries(gens).map(([u, g]) => [+u, Math.hypot(g.x + .5 - x, g.y + .5 - y)]).sort((a, b) => a[1] - b[1])[0];
   if (qui && qui[1] < .9) return choisir(qui[0]);
-  salle = salleDe(Math.floor(x), Math.floor(y)) || null; afficher();
-};
+  salle = cle(rendu.piece(Math.floor(x), Math.floor(y))) || null; afficher();
+}
+$("zoomPlus").onclick = () => rendu.zoomer(1.4); $("zoomMoins").onclick = () => rendu.zoomer(1 / 1.4); $("zoomTout").onclick = () => rendu.toutVoir();
 new ResizeObserver(() => { if (etat && !etat.combat) taille(); }).observe(carte);
 
 /* ---------- Combat : tableur ---------- */
@@ -358,7 +287,7 @@ $("fin").onclick = () => etat.combat ? (etat.combat.fin ? finCombat() : envoyer(
 $("versCombat").onclick = () => etat.combat ? envoyer("retour") : choisirCombat();
 $("style").onclick = () => { style = style === "tuiles" ? "leche" : "tuiles"; try { localStorage.setItem("vaisseau-style", style); } catch {} afficher(); };
 $("saisie").onsubmit = e => { e.preventDefault(); const v = $("commande").value.trim(); if (v) { $("commande").value = ""; envoyer(v); } };
-fetch("/etat").then(r => r.json()).then(e => { etat = e; plan = e.plan; options = e.options; L = plan.grille[0].length + 2 * M; H = plan.grille.length + 2 * M; afficher(); requestAnimationFrame(boucle); }).catch(() => { $("journal").textContent = "Impossible de charger la partie."; });
+fetch("/etat").then(r => r.json()).then(e => { etat = e; plan = e.plan; options = e.options; rendu.charger(plan); afficher(); requestAnimationFrame(boucle); }).catch(() => { $("journal").textContent = "Impossible de charger la partie."; });
 </script>
 </body>
 </html>

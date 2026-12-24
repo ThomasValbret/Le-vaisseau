@@ -9,6 +9,7 @@ Il faut Python 3.11 ou plus récent, et rien d'autre. Depuis la racine du dépô
 ```sh
 python3 -m vaisseau              # page graphique, situation tirée au sort
 python3 -m vaisseau --graine 2   # rejoue toujours la même situation
+python3 -m vaisseau --plan       # visite La Parole, le vaisseau en tuiles
 python3 -m vaisseau --texte      # dans le terminal, sans graphisme
 python3 -m vaisseau --combat     # exercice de combat dans le terminal
 ```
@@ -19,8 +20,15 @@ La page s'ouvre dans votre navigateur, à une adresse visible de votre seul ordi
 
 - Cliquez sur une personne, sur le plan ou dans la liste, puis sur un ordre. Elle s'y rend.
 - Cliquez sur une salle pour ne voir que les ordres qui s'y donnent.
-- Le bouton en haut change de style : **tuiles**, à la Dwarf Fortress, ou **léché**. Ce sont les mêmes tuiles, dessinées autrement.
+- Molette, `+` et `-` zooment. Faites glisser le plan pour vous déplacer, ou utilisez les flèches. « Tout voir » recadre.
+- Le bouton en haut change de style : **léché**, ou **tuiles** à la Dwarf Fortress. Ce sont les mêmes tuiles, dessinées autrement.
 - Les tuiles abîmées et la lumière d'une salle suivent l'état réel du module.
+
+## Voir un vaisseau construit
+
+`python3 -m vaisseau --plan partie.json` dessine un vaisseau sauvegardé depuis le chantier (`python3 -m chantier`, puis `sauver partie.json`). Le fichier est relu toutes les deux secondes : gardez la page ouverte, sauvez, le plan change.
+
+Survolez une tuile pour lire son matériau et son état. Cliquez sur un compartiment pour le cadrer. La liste d'équipage se filtre par nom, grade, spécialité ou poste. Cette page montre le vaisseau, elle ne permet pas encore de le construire.
 
 ## Jouer un quart dans le terminal
 
@@ -88,9 +96,11 @@ Trois choses à savoir. L'adversaire arrête jusqu'à trois missiles par salve :
 - `moteur.py` : les règles, sans affichage.
 - `interface.py` : l'écran et les commandes du terminal.
 - `combat.py` : le combat et ses tableaux, communs au terminal et à la page.
-- `plan.py` : le plan du pont, une lettre par tuile.
+- `plan.py` : le plan du pont, une lettre par tuile, traduit au format du chantier.
 - `vue.py` : ce que la page a le droit de savoir.
-- `serveur.py` et `page.html` : la page graphique, sans dépendance.
+- `serveur.py`, `page.html` et `plan.html` : les pages graphiques, sans dépendance.
+- `rendu.js` : dessine tout vaisseau au format `Vaisseau.exporter()`. Un nouvel équipement s'ajoute dans `EQUIPEMENTS` et `_meuble` ; sans cela, il apparaît comme une caisse.
+- `exemples/la-parole.json` : copie du vaisseau de départ du chantier.
 
 ```sh
 python3 -m unittest
