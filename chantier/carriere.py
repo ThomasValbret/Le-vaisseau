@@ -11,6 +11,7 @@ from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS
 from technologies.partie import REVELATIONS
 
 from . import allegeance as A
+from . import amenagement as AME
 from . import armurerie as AM
 from . import besoins as B
 from . import contenu as C
@@ -428,7 +429,7 @@ class Carriere:
                 self.prochain_champ = self.jour + C.DELAI_CHAMP
 
     def _actualiser(self):
-        self.vaisseau.effets = S.effets(self.bord)
+        self.vaisseau.effets = AME.tous_effets(self)
 
     def sortir(self):
         """Une journée de réparations dans l'espace, à deux, pendant une mission."""
