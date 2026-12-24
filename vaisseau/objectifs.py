@@ -4,6 +4,7 @@ Un choix de `chantier/travaux.py` qui porte la clé « combat » nomme un object
 remplace alors le choc écrit : ses dégâts sont réels, et son issue décide de la paie et de l'éclat.
 """
 
+SCENES = ("interception", "abordage")  # étapes d'une dépêche, jouées par campagne.scene
 VAINCU = ("reddition", "perdu")
 CARGOS = 4
 TENUE = 700              # état moyen des modules sous lequel le port vous croit vaincu
@@ -82,4 +83,24 @@ def conclure(choix, combat, niveau):
         effets["confiance_tous"] = -40
     choix.update(effets=effets, suite=suite)
     for cle in ("exige", "poste", "combat"):  # la tourelle a pu être arrachée depuis : le choix, lui, est fait
+        choix.pop(cle, None)
+
+
+SUITES = {
+    "intacte": "La dépêche n'a pas quitté son coffre. Le sceau est entier.",
+    "lue": "La dépêche est à bord, mais quelqu'un, quelque part, en connaît le contenu.",
+    "volee": "Le coffre est vide. Il vous reste ce que votre garant en a retenu.",
+    "changee": "Le coffre est fermé, le sceau est en place. Rien ne manque.",  # au garant de relire
+    "detruite": "Il reste de la cendre, et ce que votre garant en a retenu.",
+}
+
+
+def conclure_scene(choix, sort, gagne):
+    """La paie se décide à la lecture : ici, seulement la réputation. Une dépêche changée ne se voit pas."""
+    effets = {k: v for k, v in choix["effets"].items() if k not in ("choc", "eclat", "manque", "contact")}
+    effets["contact"] = {"intacte": 4, "volee": -4, "detruite": -4}.get(sort, 0)
+    if sort == "intacte" and gagne:
+        effets.update(eclat=True, service=max(5, effets.get("service", 0)))
+    choix.update(effets=effets, suite=SUITES[sort])
+    for cle in ("exige", "poste", "combat"):
         choix.pop(cle, None)

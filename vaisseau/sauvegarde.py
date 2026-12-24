@@ -65,6 +65,13 @@ def armer(fichier):
     return equiper(_charger(fichier), Path(fichier).stem)
 
 
+def ouvrir(fichier):
+    """La sauvegarde entière, vérifiée, avec un équipage : pour l'abordage."""
+    d = _charger(fichier)
+    equiper(d, Path(fichier).stem)
+    return d
+
+
 def equiper(d, fichier="partie"):
     """(partie, options de Combat, résumé) pour s'exercer avec un vaisseau sauvegardé."""
     lu = verifier(d, fichier)

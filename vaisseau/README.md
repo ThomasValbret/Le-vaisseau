@@ -88,6 +88,17 @@ Les combats sont rares, et la plupart des vaisseaux de guerre n'ont personne à 
 
 Chaque cargo perdu retire un cinquième du gain. À moitié du gain ou moins, le client juge la mission ratée. Le niveau de l'offre renforce l'adversaire. Une IA militaire conseille de tirer, même quand la mission l'interdit. Les autres choix de ces missions évitent le combat.
 
+**Les interceptions et les abordages.** Tout le monde sait ce que vous portez avant votre arrivée. Une étape de dépêche peut ouvrir une interception par un chasseur sans équipage : tenez jusqu'à ce que les trajectoires s'écartent. Un vaisseau désemparé est abordé. Un corsaire qui vous désempare aborde aussi, pour vider la soute.
+
+L'abordage se joue par minutes, dans votre vaisseau : ses compartiments, ses portes et son sas viennent du chantier. Les assaillants sont des automates. Ils veulent `detruire`, `voler` ou `changer` la dépêche, ou `prendre` la passerelle. Ils réussissent s'ils restent seuls sur place une à trois minutes.
+
+- `A 3` envoie l'équipe A au compartiment 3. Une équipe qui n'a pas bougé est à l'abri et reçoit moins de coups.
+- `porter A` fait bouger la dépêche avec l'équipe A. Son sceau émet : les automates la suivent.
+- `verrouiller 3`, `ouvrir 3` et `brouiller 3` sont des ordres du poste central : un seul par minute. Brouiller demande un hacker, verrouiller des transmissions en marche. Sans elles, on ne voit plus que ce que les équipes voient.
+- `detruire` brûle la dépêche, `rendre` arrête le combat, `fin` joue une minute.
+
+Portes découpées, coque percée, blessés et morts restent dans la partie. Une dépêche changée ne se voit pas tout de suite. Pour s'exercer : `python3 -m vaisseau --abordage voler --force 1`, avec `--vaisseau partie.json` pour votre propre vaisseau.
+
 Remplissez les cases encadrées, ou tapez une commande : `missiles 6`, `antimissiles 8`, `leurres 1`, `laser oui`, `bouclier oui`, `radiateurs rentres`, `flanc infirmerie`, `reparer reacteur`, `drones interception`, `piratage proteger`. `ia` recopie les ordres proposés, `brut` fait calculer l'équipage sans l'IA, `appeler` négocie, `rendre` se rend, `fin` joue deux minutes.
 
 **L'adversaire** (`--adversaire`) est un `chasseur` sans équipage, plus vif, qui ne négocie pas mais dont on peut prendre le contrôle, ou un `corsaire` habité, plus rare, qui peut renoncer et reprend la main si on le pirate. On peut aussi s'exercer contre ceux des missions : `drones`, `pirate` et `barrage`.
@@ -106,7 +117,6 @@ Remplissez les cases encadrées, ou tapez une commande : `missiles 6`, `antimiss
 |---|---|---|
 | `aucune` | rien | vous calculez vous-même |
 | `militaire` | bonnes salves | pousse à l'affrontement, chauffe le vaisseau |
-| `fret` | bonne défense | ne tire pas |
 | `faction` | très sûre d'elle | sert aussi son donateur ; `brut` révèle l'écart |
 
 Trois choses à savoir. L'adversaire arrête trois ou quatre missiles par salve : une salve maigre ne passe pas. La chaleur verrouille les armes à 100 %. Un équipage épuisé ou des transmissions abîmées visent moins bien.
@@ -117,11 +127,12 @@ Trois choses à savoir. L'adversaire arrête trois ou quatre missiles par salve 
 - `moteur.py` : les règles, sans affichage.
 - `interface.py` : l'écran et les commandes du terminal.
 - `combat.py` : le combat et ses tableaux, communs au terminal et à la page.
+- `abordage.py` : l'abordage, compartiment par compartiment.
 - `campagne.py` : les combats de la carrière et leurs traces.
 - `objectifs.py` : ce que chaque mission de combat demande, et ce que son issue rapporte.
 - `plan.py` : le plan du pont, une lettre par tuile, traduit au format du chantier.
 - `vue.py` : ce que la page a le droit de savoir.
-- `campagne.py` : rencontres pendant la carrière du chantier, et ce que le combat y laisse.
+- `campagne.py` : rencontres, missions et abordages pendant la carrière du chantier, et ce qu'ils y laissent.
 - `sauvegarde.py` : lit les sauvegardes du chantier.
 - `serveur.py`, `page.html` et `plan.html` : les pages graphiques, sans dépendance.
 - `rendu.js` : dessine tout vaisseau au format `Vaisseau.exporter()`. Un nouvel équipement s'ajoute dans `EQUIPEMENTS` et `_meuble` ; sans cela, il apparaît comme une caisse.

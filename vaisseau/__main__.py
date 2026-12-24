@@ -1,10 +1,11 @@
 import argparse
 import secrets
 
+from .abordage import BUTS, Abordage, jouer_abordage
 from .combat import ADVERSAIRES, CYBERS, IAS, TECHNOS, Combat, jouer_combat
 from .interface import jouer
 from .moteur import Partie
-from .sauvegarde import SauvegardeIllisible, armer, lire_plan
+from .sauvegarde import SauvegardeIllisible, armer, lire_plan, ouvrir
 
 
 def main():
@@ -12,6 +13,8 @@ def main():
     a.add_argument("--graine", help="rejoue une situation précise ; sinon elle est tirée au sort")
     a.add_argument("--texte", action="store_true", help="joue dans le terminal, sans page graphique")
     a.add_argument("--combat", action="store_true", help="exercice de combat dans le terminal")
+    a.add_argument("--abordage", choices=BUTS, help="exercice d'abordage dans le terminal : ce que veulent les assaillants")
+    a.add_argument("--force", type=int, choices=range(4), default=0, help="force des assaillants pour --abordage")
     a.add_argument("--techno", choices=TECHNOS, default="fusion", help="technologie de bord pour --combat")
     a.add_argument("--ia", choices=IAS, default="militaire", help="IA de bord pour --combat")
     a.add_argument("--adversaire", choices=ADVERSAIRES, default="chasseur", help="vaisseau rencontré pour --combat")
@@ -29,7 +32,10 @@ def main():
         except SauvegardeIllisible as erreur:
             a.error(str(erreur))
     graine = o.graine or secrets.token_hex(3)
-    if o.combat and bord:
+    if o.abordage:
+        from .serveur import EXEMPLE
+        jouer_abordage(Abordage(ouvrir(o.vaisseau or EXEMPLE), o.abordage, o.force, graine, bord[1]["cyber"] if bord else o.cyber))
+    elif o.combat and bord:
         print(f"{bord[2]['nom']} : {bord[2]['resume']}.")
         jouer_combat(Combat(bord[0], o.techno, o.ia, o.adversaire, **bord[1]))
     elif o.combat:
