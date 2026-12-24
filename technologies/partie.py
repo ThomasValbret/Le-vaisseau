@@ -118,8 +118,8 @@ class Arbre:
             self.aides[id_] = tuple(r.sample(aides, min(len(aides), r.randint(0, 2)))) if t.palier else ()
             self.heures[id_] = round(HEURES[t.palier] * r.uniform(0.8, 1.25) * (0.4 if t.generique else 1))
             if t.generique:
-                ampleur = r.choice((1, 2, 2, 3))
-                t = replace(t, vaisseau={k: ampleur if v > 0 else -ampleur for k, v in t.vaisseau.items()})
+                ampleur = r.choice((1, 2, 2, 3))  # les effets de base sont pairs
+                t = replace(t, vaisseau={k: v * ampleur // 2 for k, v in t.vaisseau.items()})
             else:
                 par_domaine.setdefault(t.domaine, []).append(id_)
             self.technos[id_] = t

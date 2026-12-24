@@ -5,6 +5,7 @@ Une ligne de donnees/ : identifiant | nom | palier | prérequis | vaisseau | civ
 - palier : 0 (connu de tous en 2155) à 5 (horizon). « ? » : la piste peut être une impasse.
 - prérequis : « a, b/c, !d » veut dire a, et b ou c (la partie tranche), et jamais à bord avec d.
 - vaisseau et civilisation : une phrase, puis des effets entre crochets, en %, ou en points pour le monde.
+  « moteur_ionique.duree+16 » ne touche qu'une tuile ; ses caractéristiques sont dans donnees/mecanismes.cfg.
 """
 
 from dataclasses import dataclass, field
@@ -95,7 +96,7 @@ def _effets(texte):
     phrase, _, codes = texte.partition("[")
     effets = {}
     for code in codes.rstrip("] ").split():
-        cle, valeur = re.fullmatch(r"([a-z_]+)=?([+-]?\d+)", code).groups()
+        cle, valeur = re.fullmatch(r"([a-z_.]+)=?([+-]?\d+)", code).groups()
         effets[cle] = int(valeur)
     return phrase.strip(), effets
 

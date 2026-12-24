@@ -54,7 +54,7 @@ def _partie(graine, rang):
             etat, annee = DECOUVERTE, 2155 + mois // 12
         else:
             etat = IGNOREE
-        ampleur = max(map(abs, a.technos[id_].vaisseau.values()), default=0) if TECHNOS[id_].generique else 0
+        ampleur = next((v / TECHNOS[id_].vaisseau[k] for k, v in a.technos[id_].vaisseau.items()), 1)
         lignes.append(_js([[rang[x] for x in a.requis[id_]], a.heures[id_], etat, annee, lieu, ampleur]))
     revelations = {d: [rang[x] for x in cles] for d, cles in a.revelations.items()}
     tete = _js({"graine": a.graine, "filiere": TECHNOS[a.filiere].nom, "nefs": m.nefs, "revelations": revelations})

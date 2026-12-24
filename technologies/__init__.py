@@ -1,1 +1,1 @@
-"""L'arbre des technologies : 1 200 nœuds, tirés autrement à chaque partie."""
+"""L'arbre des technologies : 1 400 nœuds, tirés autrement à chaque partie."""
