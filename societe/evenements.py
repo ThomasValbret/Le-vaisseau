@@ -21,6 +21,10 @@ BESOINS = {
 APAISE = {"livrer": {"aisance": 6, "espoir": 2}, "soigner": {"sante": 8, "espoir": 3}, "enqueter": {"information": 6}, "transporter": {"information": 3}, "negocier": {"espoir": 5, "repression": -4}, "evacuer": {"espoir": 2}, "reparer": {"espoir": 4}}
 # Fait du monde : (famille, mois qu'il dure, gravité, qui paie, besoins, besoins de ceux d'en face)
 FAITS = {
+    "programme_arme": ("militaire", 12, 80, "pouvoir", ("enqueter", "saboter", "negocier"), ("proteger", "transporter", "livrer")), "essai": ("militaire", 8, 78, "aide", ("negocier", "transporter", "inspecter"), ("proteger", "transporter")),
+    "proliferation": ("militaire", 9, 80, "pouvoir", ("inspecter", "negocier", "saboter"), ("transporter", "proteger")), "vol_arme": ("militaire", 12, 90, "contre", ("enqueter", "attaquer", "proteger"), ("transporter", "proteger")),
+    "titre_arme": ("militaire", 6, 50, "qui", ("escorter", "transporter", "proteger"), ("inspecter", "enqueter")), "demantelement": ("militaire", 6, 45, "aide", ("inspecter", "escorter", "transporter"), ("saboter",)),
+    "traite_armes": ("politique", 8, 55, "qui", ("transporter", "inspecter", "negocier"), ("saboter",)), "traite_rompu": ("politique", 8, 70, "aide", ("negocier", "transporter"), ()), "frappe": ("militaire", 12, 100, "aide", ("soigner", "evacuer", "livrer", "enqueter"), ("negocier",)),
     "loi": ("politique", 6, 40, "qui", ("transporter", "negocier", "proteger"), ("negocier", "enqueter", "evacuer")), "mesure": ("industriel", 5, 36, "qui", ("transporter", "proteger"), ("enqueter", "negocier", "saboter")),
     "abrogation": ("politique", 4, 34, "qui", ("transporter", "negocier"), ("enqueter",)), "interdiction": ("politique", 8, 50, "qui", ("inspecter", "transporter"), ("livrer", "negocier", "evacuer")),
     "querelle": ("politique", 9, 52, "qui", ("proteger", "negocier", "escorter"), ("enqueter", "saboter", "transporter")), "attentat": ("militaire", 6, 66, "contre", ("soigner", "enqueter", "proteger"), ("evacuer", "negocier")),

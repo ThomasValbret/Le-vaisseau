@@ -75,3 +75,23 @@ Une entreprise qui perd sa façade et son protecteur voit ses livres s'ouvrir le
 - `s["querelles"][technologie]` : pour, contre, principe, tension. `s["interdits"][lieu]` : techniques fermées.
 - `habitat["communaute"]` : clé de `communautes.COMMUNAUTES`. `habitat["branche"]` : but et contrat.
 - Nouveaux types de faits : loi, mesure, abrogation, interdiction, querelle, attentat, soulevement, emeute, purge, epidemie, exode, panique, fuite_cerveaux, renouveau, communaute, scandale. Nouvel évènement sans fait : colere.
+
+## 8. Les armes politiques
+
+Code : `societe/arsenal.py`. Quatre familles : nucléaires, à antimatière, relativistes, et autonomes (qui tuent sans demander). Une technique et un vendeur ne suffisent pas : il faut un **titre**. La règle est la même pour le vaisseau, un État ou une société secrète.
+
+| Voie | Condition | Ce qu'elle laisse |
+|---|---|---|
+| autorisation | la confiance de l'ONU ou de son propre gouvernement | rien à cacher |
+| partage | une alliance avec un État détenteur | l'allié la reprend si l'on se brouille |
+| parrain | être utile à un détenteur peu regardant | un secret, et une dette |
+| vol | réussir le coup | un secret, et un propriétaire qui cherche |
+| programme | des années, de l'argent, la technique (États seulement) | un secret que l'on peut découvrir à temps |
+
+- En 2155, quelques États de la Terre ont déjà des armes nucléaires.
+- Des gouvernements signent des traités. Ceux qui en détenaient avant 2155 restent en règle ; les autres voient les ports des signataires se fermer et vendent moins.
+- Un secret finit souvent par tomber. Chacun s'en méfie alors davantage, et le parrain perd sa réputation.
+- Un détenteur connu est moins souvent pillé. Un voisin qui en a peur en veut aussi.
+- La loi de désarmement les fait démonter. Une frappe reste très rare, et met son auteur au ban de tous.
+
+Pour le code : `titres(s, qui)`, `voies(s, m, qui, regime, credit)`, `obtenir(...)`, `reveler`, `rendre`, `employer`, `ports_fermes(s, qui)`, `reactions(s, qui, regime)`. `qui` vaut `"Parole"` pour le vaisseau, et `credit` est alors la fonction qui donne sa relation à chaque organisme. L'écran `arsenaux` ne montre que ce qui est connu.

@@ -218,7 +218,13 @@ def tirer_des_astres(s, r, a, combien, seul=None):
     """Quelques astres auxquels on pense, les proches plus souvent que les lointains."""
     corps, d = generer(s["graine"]), LIEUX[org(s, maison(s, a)).lieu][0]
     seul = solitude(s, a) if seul is None else seul
-    return sorted(corps, key=lambda c: -(r.random() ** (1 / portee(abs(corps[c].ua - d), seul))))[:combien]
+    return sorted(corps, key=dict(zip(corps, [-(r.random() ** k) for k in _exposants(s["graine"], d, seul)])).get)[:combien]
+
+
+@lru_cache(maxsize=2048)
+def _exposants(graine, d, seul):
+    """Pour un tirage pondéré sans remise : un par astre. Mémorisés, car on y pense des milliers de fois par partie."""
+    return [1 / portee(abs(c.ua - d), seul) for c in generer(graine).values()]
 
 
 def a_decouvert(s, o):
@@ -838,6 +844,11 @@ def _scandale(s, m, id_, y, c, qui):
     return fait(s, m, "scandale", y["region"], f"{org(s, qui).nom} {A.verbe(s, qui, 'révèle', 'révèlent')} {lieu(c, y['nature'])} {BRANCHES[b['but']]}, que {org(s, o).nom} {A.verbe(s, o, 'cachait', 'cachaient')}{commande}", qui=o, habitat=id_, contre=qui)
 
 
+def _dissuade(s, o):
+    """On évite de piller qui possède de quoi raser une ville, quand on le sait."""
+    return any(o in g and not g[o]["secret"] for g in s.get("armes", {}).get("detenteurs", {}).values())
+
+
 def _razzia(s, m, r, corps):
     """Un réseau clandestin attaque ce qui vaut la peine et se défend mal."""
     pillards = [o for o in s["orgs"] if org(s, o).genre == "reseau"]
@@ -848,7 +859,7 @@ def _razzia(s, m, r, corps):
     proies = [(k, y) for k, y in s["habitats"].items() if y["region"] != "Terre" and not y.get("secret") and maison(s, y["proprio"]) != o and (not bases or r.random() < 0.3 or y["region"] in [b["region"] for b in bases])]
     if not proies:
         return
-    k, y = max(r.sample(proies, min(5, len(proies))), key=lambda x: OBJECTIFS[x[1]["objectif"]].parts[1] * 600 - defense(s, x[0])["force"])
+    k, y = max(r.sample(proies, min(5, len(proies))), key=lambda x: OBJECTIFS[x[1]["objectif"]].parts[1] * 600 - defense(s, x[0])["force"] - 500 * _dissuade(s, maison(s, x[1]["proprio"])))
     attaque = 120 + 3 * s["orgs"][o]["influence"] + sum(force(b["defenses"], b["drones"], b["automates"], b["garnison"], b["garde"]) for b in bases) / 3
     pris = r.random() < attaque / (attaque + defense(s, k)["force"])
     for b in bases:
