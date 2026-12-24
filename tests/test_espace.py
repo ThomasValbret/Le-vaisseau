@@ -55,6 +55,12 @@ class Elan(unittest.TestCase):
         self.assertEqual((b.nous.vx, b.nous.vy), vitesse)
 
 
+    def test_les_corps_bornent_la_manoeuvre(self):
+        fort = {**BORD, "acc": 5}
+        self.assertAlmostEqual(bataille(bord={**fort, "tolere": 20}).acc, .02)
+        self.assertGreater(bataille(bord={**fort, "tolere": 300}).acc, .05)
+
+
 class Missiles(unittest.TestCase):
     def arrivee(self, regime, esquive):
         """(durée du vol, écart au passage) d'un tir de loin contre une cible qui pousse en travers."""

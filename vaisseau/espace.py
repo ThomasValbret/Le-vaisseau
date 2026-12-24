@@ -22,6 +22,7 @@ PAS = 120                # secondes d'un pas du combat par tableaux : ses cadenc
 DEPART, CROISEMENT, VITESSE = 60_000, 5_000, 25.0    # km, km, km/s
 ECART = 30_000           # au-delà, et en s'éloignant, on ne se peut plus rien
 LIMITE = 6_000           # secondes
+POUSSEE_MAX = 60          # m/s² : au-delà, la structure cède
 POUSSEE_COMBAT = 30      # le régime de combat, rapporté à la poussée de route
 RAYON = 0.4              # km : ce qu'un missile rattrape en arrivant
 SILENCE = 600             # secondes : ce que tient un ordre de silence, si rien ne le rompt
@@ -82,7 +83,7 @@ DEFAUT = {"manoeuvre": "valider", "tir": "valider", "defense": "officier", "elec
 FICHES = {
     "chasseur": {"acc": 9, "missiles": 16, "tubes": 4, "recharge": 300, "contre": 14, "canaux": 3, "rapprochee": 1, "montures": ("canon_rail",), "cap": "approche"},
     "corsaire": {"acc": 3, "missiles": 14, "tubes": 3, "recharge": 300, "contre": 12, "canaux": 2, "rapprochee": 1, "montures": ("faisceau_ions",), "cap": "approche"},
-    "drones": {"acc": 9, "missiles": 15, "tubes": 4, "recharge": 320, "contre": 6, "canaux": 2, "rapprochee": 1, "montures": ("canon_court",), "cap": "approche"},
+    "drones": {"acc": 20, "missiles": 15, "tubes": 4, "recharge": 320, "contre": 6, "canaux": 2, "rapprochee": 1, "montures": ("canon_court",), "cap": "approche"},
     "pirate": {"acc": 2, "missiles": 12, "tubes": 3, "recharge": 340, "contre": 10, "canaux": 2, "rapprochee": 1, "montures": ("canon_court",), "cap": "balistique"},
     "barrage": {"acc": 1, "missiles": 24, "tubes": 6, "recharge": 320, "contre": 20, "canaux": 4, "rapprochee": 2, "montures": ("canon_rail", "canon_rail"), "cap": "balistique"},
 }
@@ -112,7 +113,7 @@ def armes_du_bord(d):
     poussee = 20 * n.get("moteur", 0) + 34 * n.get("moteur_plasma", 0)
     return {"tubes": 2 + 3 * lanceurs, "montures": montures, "canaux": 2 + 2 * n.get("antimissile", 0) + n.get("capteur", 0) // 2,
             "rapprochee": n.get("antimissile", 0), "charges": [k for k, m in MISSILES.items() if m["techno"] is None or m["techno"] in sues],
-            "acc": d.get("acceleration") or poussee / max(1, 5 * masse), "vision": equipement(sues, n.get("capteur", 0))}
+            "acc": d.get("acceleration") or poussee / max(1, 5 * masse), "vision": equipement(sues, n.get("capteur", 0)), "tolere": d.get("tolere", 34)}
 
 
 def soute(total, charges):
@@ -234,7 +235,7 @@ class Bataille(Regards, Combat):
         v = VITESSE * (850 + self._de("vitesse") % 300) / 1000
         self.nous = Mobile(0.0, 0.0, v * .5, 0.0)
         self.eux = Mobile(sqrt(DEPART ** 2 - passe ** 2), passe * cote, -v * .5, 0.0)
-        self.acc = max(.5, min(12.0, bord["acc"] * POUSSEE_COMBAT * self._part("poussee", "manoeuvre") / ECHELLE)) / 1000    # km/s²
+        self.acc = max(.5, min(bord.get("tolere", 34), POUSSEE_MAX, bord["acc"] * POUSSEE_COMBAT * self._part("poussee", "manoeuvre") / ECHELLE)) / 1000    # km/s²
         self.cap = {"mode": "balistique", "poussee": 0, "angle": 0}
         self.cap_lui = f["cap"]
         self.posture = "batteries"

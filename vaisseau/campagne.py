@@ -1,6 +1,7 @@
 """La carrière du chantier, avec de rares combats en route dont les traces restent."""
 
 from chantier import contenu as C
+from chantier import propulsions as PR
 from chantier.histoire import tirage
 from chantier.interface import AIDE, ecran_etat, ecran_mission, ecran_plan, executer
 
@@ -54,7 +55,8 @@ def engager(c, adversaire, lire=None, **mission):
     d = c.exporter()
     regles = {**options, **mission, "profil": groupe(d, options["drones"])}
     if hasattr(lire, "bataille"):
-        d["acceleration"] = c.vaisseau.bilan(c.charge())["acceleration"]
+        d["acceleration"] = PR.utile(c)[0]
+        d["tolere"] = PR.limite(c)(1)        # ce que le corps le plus fragile du bord supporte pendant une heure
         return Bataille(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, bord=armes_du_bord(d), noms=c.postes, **regles)
     return Combat(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, **regles)
 

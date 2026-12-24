@@ -14,6 +14,7 @@ from threading import Lock, Thread
 
 from chantier import contenu as C
 from chantier import interface as I
+from chantier import propulsions as PR
 from chantier import quarts as Q
 from chantier import travaux as T
 from chantier import vie as V
@@ -232,15 +233,23 @@ class Jeu:
              "quarts": {k: f"{k}, lever à {v // 60} h" for k, v in Q.QUARTS.items()}, "taches": {k: t["nom"] for k, t in V.TACHES.items() if k in V.besoins(c)},
              "journal": [f"Jour {j} : {t}" for j, t in c.journal[-40:]], "choix": espace.choix()}
         if m:
-            r["mission"] = {"titre": m["contenu"]["titre"], "de": m["contenu"]["de"], "vers": m["contenu"]["vers"], "jours": m["jours"], "duree": m["duree"], "ordre": m["contenu"].get("ordre", "")}
+            r["mission"] = {"titre": m["contenu"]["titre"], "de": m["contenu"]["de"], "vers": m["contenu"]["vers"], "jours": m["jours"], "duree": m["duree"], "ordre": m["contenu"].get("ordre", ""),
+                            "vol": dire_vol(m["plan"]), "phase": _phase(m["plan"], (m["jours"] + (q["minute"] / 1440 if voyage else 0)) / max(1, m["duree"]))}
             if e:
                 r["decision"] = {"texte": e["texte"], "choix": [{"n": i, "texte": o["texte"], "combat": "combat" in o, "obstacle": x} for i, (o, x) in enumerate(c.choix(), 1)]}
         else:
             attend = c.mission_suivante()
             r["port"] = {"missions": [{"n": i, "titre": o["titre"], "vers": o["vers"], "ordre": o.get("ordre", ""), "paie": o.get("indemnite", 0), "delai": o.get("delai", 0)} for i, o in enumerate(T.offres(c), 1)],
-                         "attend": {"titre": attend["titre"], "vers": attend["vers"], "ordre": attend.get("ordre", ""), "choisie": bool(c.choisie)}, "obstacles": c.empechements(), "travaux": len(c.travaux)}
+                         "attend": {"titre": attend["titre"], "vers": attend["vers"], "ordre": attend.get("ordre", ""), "choisie": bool(c.choisie)}, "obstacles": c.empechements(), "travaux": len(c.travaux), **self._vols(attend)}
         r["en_route"] = bool(voyage)
         return r
+
+    def _vols(self, mission):
+        """Les façons de faire le prochain voyage. Le joueur choisit ; sinon le pilote décide."""
+        c, choisi = self.c, self.c.plan(mission)
+        nom, _ = PR.fragile(c)
+        return {"vols": [{"cle": f"{p['moteur']} {p['allure']}", "texte": dire_vol(p), "refus": p["refus"], "choisi": p == choisi} for p in PR.plans(c, mission)],
+                "auto": not c.vol, "fragile": f"Le corps le plus fragile est celui de {nom} : {_g(PR.limite(c, mission)(1))} pendant une heure."}
 
     def _personne(self, nom, postes):
         """Ce que le capitaine sait de quelqu'un : son dossier et ce qu'il voit. Jamais ce que la personne pense."""
@@ -254,6 +263,20 @@ class Jeu:
         return {"nom": nom, "grade": f["grade"], "specialite": f["specialite"], "postes": list(postes.values()), "dossier": dossier, "case": g["case"], "trace": g["trace"], "fait": Q.decrire(c, nom),
                 "ordre": g["ordre"] and dire_ordre(g["ordre"]), "file": [dire_ordre(o) for o in g["file"]], "en_chemin": [dire_ordre(m["ordre"]) for m in g["messages"]],
                 "taches": g["taches"], "quart": g["quart"], "moment": Q.moment(c, nom), "repos": max(0, f.get("repos", 0) - c.jour), "canal": moyen, "delai": delai}
+
+
+def _g(a):
+    return f"{float(f'{a / PR.G:.2g}'):g} g".replace(".", ",")
+
+
+def dire_vol(p):
+    ergols = f"{p['ergols']:g} jours d'ergols".replace(".", ",") if p["ergols"] else "sans ergols"
+    return f"{PR.PROPULSIONS[p['moteur']]['nom']}, {PR.ALLURES[p['allure']]['nom'].lower()} : {p['jours']} jour{'s' if p['jours'] > 1 else ''}, {ergols}, {_g(p['acceleration'])}" + (", bridée pour l'équipage" if p["bridee"] else "")
+
+
+def _phase(p, f):
+    nom, a = PR.phase(p, max(0, min(1, f)))
+    return f"{nom}, {_g(a)}"
 
 
 def dire_ordre(o):

@@ -149,12 +149,14 @@ function travail() {
   return [...r, el("p", {className: "doux", style: "margin-top:8px", textContent: "Heures d'aujourd'hui. En rouge, ce qui s'accumule ou que personne ne fait."}),
     table(["Travail", "Fait", "Demandé", "Confié à"], etat.travail.map(t => { const l = ligne(t.nom, String(t.fait).replace(".", ","), String(t.besoin).replace(".", ","), t.qui.join(", ") || "personne"); if (t.retard || !t.qui.length) l.className = "mal"; return l; }))];
 }
-function mission() { const m = etat.mission; return [el("h2", {textContent: m.titre}), el("p", {textContent: `${m.de} vers ${m.vers}, jour ${m.jours} sur ${m.duree}.`}), el("p", {textContent: m.ordre})]; }
+function mission() { const m = etat.mission; return [el("h2", {textContent: m.titre}), el("p", {textContent: `${m.de} vers ${m.vers}, jour ${m.jours} sur ${m.duree}.`}), el("p", {textContent: m.ordre}), el("h3", {textContent: "Le vol"}), el("p", {textContent: m.vol}), el("p", {textContent: `En ce moment : ${m.phase}.`})]; }
 function port() {
   const p = etat.port;
   return [el("h2", {textContent: p.attend.choisie ? "Mission acceptée" : "Ordre en cours"}), el("p", {}, el("b", {textContent: p.attend.titre}), ` vers ${p.attend.vers}. `, p.attend.ordre),
     p.obstacles.length ? el("p", {className: "mal", textContent: "Départ impossible : " + p.obstacles.join(" ")}) : null,
     el("div", {className: "ligne"}, bouton("Partir", () => taper("partir"), {className: "fort", disabled: !!p.obstacles.length}), p.attend.choisie ? bouton("Rendre la mission", () => taper("renoncer")) : null, bouton("Réparer le vaisseau", () => taper("reparer")), bouton(`Finir les travaux (${p.travaux})`, () => taper("finir"), {disabled: !p.travaux})),
+    el("h3", {textContent: "Façon de voler"}), liste(p.auto ? "auto" : (p.vols.find(v => v.choisi) || {}).cle, {auto: "laisser faire le pilote", ...Object.fromEntries(p.vols.filter(v => !v.refus).map(v => [v.cle, v.texte]))}, v => taper("vol " + v), "Façon de voler"),
+    p.auto && p.vols.some(v => v.choisi) ? el("p", {className: "doux", textContent: `Le pilote propose : ${p.vols.find(v => v.choisi).texte}.`}) : null, el("p", {className: "doux", textContent: p.fragile}), ...p.vols.filter(v => v.refus).map(v => el("p", {className: "doux", textContent: `Impossible : ${v.texte}. Il manque : ${v.refus}.`})),
     el("h3", {textContent: "Proposé par ce port"}), ...p.missions.map(m => el("div", {style: "margin-bottom:9px"}, el("div", {className: "ligne"}, el("b", {style: "flex:1", textContent: `${m.titre}, vers ${m.vers}`}), bouton("Accepter", () => taper("accepter " + m.n), {disabled: p.attend.choisie})), el("span", {className: "doux", textContent: `${m.paie} crédits, ${m.delai} jours. ${m.ordre}`})))];
 }
 function decision() {

@@ -24,6 +24,17 @@ class Bord(unittest.TestCase):
         e = j.agir({"type": "ligne", "ligne": "1"})
         self.assertIsNone(e["refus"])
 
+    def test_choisir_sa_facon_de_voler(self):
+        j = Jeu()
+        p = j.etat()["port"]
+        self.assertTrue(p["auto"])
+        autre = next(v for v in p["vols"] if not v["refus"] and not v["choisi"])
+        e = j.agir({"type": "ligne", "ligne": "vol " + autre["cle"]})
+        self.assertEqual(next(v for v in e["port"]["vols"] if v["choisi"])["cle"], autre["cle"])
+        e = j.agir({"type": "ligne", "ligne": "partir"})
+        self.assertEqual(e["mission"]["vol"], autre["texte"])
+        self.assertIn("accélération", e["mission"]["phase"])
+
     def test_le_plan_ne_revient_que_s_il_change(self):
         j = Jeu()
         e = j.etat()
