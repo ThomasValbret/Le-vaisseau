@@ -143,7 +143,9 @@ Un médecin de bord divise ces repos par deux.
 
 **L'IA de bord s'arrête à 0,8 fois la moyenne du bord**, passagers compris. Les plus fragiles peuvent donc souffrir avant : l'écran `vol` les nomme. `depasser 2` autorise deux g de plus, jusqu'à la prochaine arrivée. Les personnes blessées par cet ordre vous font moins confiance.
 
-**Le vaisseau souffre aussi**, du moins fixé au plus fixé : meubles (8 g), équipements extérieurs (10 g), machines (12 g), moteurs (18 g), ponts, portes, cloisons, puis coque (30 g). Ces valeurs valent pour l'acier. Une tuile s'abîme, puis s'arrache avec ce qu'elle porte. Quand un tiers de la structure est parti, tout se disloque.
+**Le vaisseau souffre aussi**, du moins fixé au plus fixé : meubles (8 g), équipements extérieurs (10 g), machines (12 g), moteurs (18 g), ponts, portes, cloisons, puis coque (30 g). Ces valeurs valent pour l'acier. Rien ne casse d'un coup : une tuile fatigue d'abord (vingt secondes à 1,1 fois sa limite, deux au double), puis elle se fissure, s'abîme et s'arrache avec ce qu'elle porte. Quand un tiers de la structure est parti, tout se disloque.
+
+**Les drones n'ont pas de corps à ménager.** Leur IA s'arrête à 0,9 fois la limite de leur pièce la plus fragile. On peut la forcer : le drone pousse alors à fond, et ses pièces cèdent après le même délai, la plus fragile d'abord.
 
 **S'équiper** : combinaison anti-g, implant d'endurance, cuves d'immersion (+60 % s'il y a une place pour chacun). Les technologies améliorent chaque point : endurance, conscience, souffle, vaisseaux sanguins, mouvements, fixations.
 
@@ -180,4 +182,5 @@ Certaines technologies permettent ce que la science actuelle ne sait pas faire :
 - `suites(c)` liste les façons de finir, `virer(c, moteur, allure)` en applique une, `surveiller(c)` passe chaque jour.
 - `chantier/machines.py` : la fiche de chaque machine, l'énergie, l'équipe, l'agencement et l'usure.
 - `chantier/acceleration.py` : `profils(c)` une fois, puis `subir(profil, etat, g, secondes)` et `stade(profil, etat, g)`. `contraindre(c, g, secondes, essai)` pour la coque, `limite_ia`, `permise` et `en_danger` pour la limite. Champs lus chez les personnes et dans les technologies : `endurance_g`, `conscience_g`, `souffle_g`, `vaisseaux_g`, `mobilite_g` ; pour la coque, `tenue_g`. Les avancées théoriques s'écrivent `agencement.NOM`.
+- `objets/effort.py` : la même règle pour une pièce de drone. `limite(tenues)`, `permise(tenues, moteur, force)`, `subir(tenues, efforts, g, secondes)`, `menacees(tenues, g)`.
 - `utile(c, heures, habite, delai)` rend l'accélération tenable pour une manœuvre, `translation(c)` celle de côté.

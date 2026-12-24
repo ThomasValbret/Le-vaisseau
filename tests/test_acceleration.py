@@ -90,7 +90,7 @@ class Structure(unittest.TestCase):
         c = Carriere(3)
         couches = []
         for g in (5, 12, 22, 45):
-            r = A.contraindre(c, g, 5, essai=True)
+            r = A.contraindre(c, g, 15, essai=True)
             couches.append(len(r["arrachees"]) + len(r["abimees"]))
             tenues = [A.tenue(c.vaisseau, c.vaisseau.cases[p][C.TUILES[k]["couche"]]) for p, k in r["arrachees"]]
             self.assertEqual(tenues, sorted(tenues))
@@ -101,11 +101,11 @@ class Structure(unittest.TestCase):
     def test_l_essai_ne_change_rien_et_les_pas_se_valent(self):
         a, b = Carriere(3), Carriere(3)
         avant = json.dumps(a.vaisseau.exporter(), sort_keys=True)
-        A.contraindre(a, 25, 2, essai=True)
+        A.contraindre(a, 25, 8, essai=True)
         self.assertEqual(json.dumps(a.vaisseau.exporter(), sort_keys=True), avant)
-        A.contraindre(a, 25, 2)
-        for _ in range(20):
-            A.contraindre(b, 25, 0.1)
+        A.contraindre(a, 25, 8)
+        for _ in range(40):
+            A.contraindre(b, 25, 0.2)
         etats = lambda c: {(p, t["type"]): t["etat"] for p, t in c.vaisseau.tuiles()}
         self.assertEqual(set(etats(a)), set(etats(b)))
         self.assertTrue(all(abs(n - etats(b)[k]) <= 1 for k, n in etats(a).items()))
