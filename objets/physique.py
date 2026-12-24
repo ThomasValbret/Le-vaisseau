@@ -67,6 +67,28 @@ class Physique:
         return CONSERVATIONS[self.conservation][1] and self.danger != "explosif"
 
 
+    # Se lit aussi comme un dictionnaire, grandeurs déduites comprises : p["masse"], p.get("mains"), {**p}.
+    def keys(self):
+        return (*self.__dataclass_fields__, "mains", "pile", "cases", "fixations", "soute")
+
+    def __getitem__(self, cle):
+        if cle not in self.keys():
+            raise KeyError(cle)
+        return getattr(self, cle)
+
+    def __contains__(self, cle):
+        return cle in self.keys()
+
+    def __iter__(self):
+        return iter(self.keys())
+
+    def get(self, cle, defaut=None):
+        return self[cle] if cle in self else defaut
+
+    def items(self):
+        return [(k, self[k]) for k in self.keys()]
+
+
 # type du catalogue : (catégorie, litres par kg, inflammable, usure, craintes, usage)
 DEDUITS = {
     "arme": ("arme", 1.6, 10, 2500, ("eau",), "monter"), "defense": ("arme", 1.8, 10, 2500, ("eau",), "monter"), "composant": ("piece", 1.5, 10, 2000, ("eau",), "monter"),

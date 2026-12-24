@@ -156,7 +156,7 @@ Ces valeurs sont des conventions de jeu. Les règles à bord (qui porte, où l'o
 | `objets.catalogue.fabricables(monde, lieu, titres)` | ce qu'un lieu sait faire aujourd'hui |
 | `objets.catalogue.arme(id, sues)`, `defense(id, sues)` | valeurs de combat |
 | `objets.catalogue.parade(genre, defenses)` | part arrêtée, sur 1000 |
-| `objets.physique.physique(id)` | poids, litres, conservation, inflammabilité, usure, mains, pile ; None pour une salle ou un métier |
+| `objets.physique.physique(id)` | une fiche, lisible aussi comme un dictionnaire : poids, litres, conservation, inflammabilité, usure, mains, pile ; None pour une salle ou un métier |
 | `objets.physique.abime`, `prend_feu`, `fumee` | l'état après quelques jours, le feu |
 | `objets.armes.fiche(arme, monture, conduite, sues)` | portée, recharge, dégâts, chaleur, vitesse, étalement |
 | `objets.armes.chance_toucher`, `degats` | pour ce qui se pointe ; les munitions chercheuses passent par `detection.chance_impact` |
