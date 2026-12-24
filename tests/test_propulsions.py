@@ -147,7 +147,8 @@ class Voyages(unittest.TestCase):
 
     def test_le_capitaine_choisit_et_le_pilote_rattrape(self):
         c = Carriere(3)
-        self.assertEqual(c.plan(MARS)["allure"], "derive")  # l'habitude de La Parole
+        self.assertEqual(c.plan(MARS)["allure"], "derive")  # la longue dérive demande trop de vivres
+        self.assertEqual(c.plan(c.mission_suivante())["allure"], "longue_derive")  # vers la Lune, elle passe
         c.modele = "cargo"
         self.assertEqual(c.plan(MARS)["allure"], "continue")
         c.voler("fusion", "derive")
