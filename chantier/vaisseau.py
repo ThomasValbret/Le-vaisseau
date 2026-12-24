@@ -45,7 +45,7 @@ class Vaisseau:
                 continue
             dehors.add(c)
             file.extend((c[0] + dx, c[1] + dy) for dx, dy in VOISINS)
-        v = cls({}, *C.CALE)
+        v = cls({}, *C.GRADES[0]["cale"])
         for c, type_ in cases.items():
             if c in dehors and type_ == "pont":
                 continue
@@ -180,7 +180,7 @@ class Vaisseau:
     def masse(self):
         return sum(recette(t["type"], t["materiau"])[0] + C.TUILES[t["type"]]["composants"] * 0.5 for _, t in self.tuiles())
 
-    def bilan(self, charge=0.0, personnes=7):
+    def bilan(self, charge=0.0, personnes=10):
         actifs = [t for _, t in self.tuiles() if t["etat"] >= SEUIL_MARCHE]
         energie = [C.TUILES[t["type"]].get("energie", 0) for t in actifs]
         masse = self.masse() + charge
@@ -206,7 +206,7 @@ class Vaisseau:
         ua = C.DISTANCES.get((de, vers)) or C.DISTANCES[vers, de]
         return max(1, round(2 * sqrt(ua * UA / a) / 86400))
 
-    def problemes(self, personnes=7):
+    def problemes(self, personnes=10, equipage=None):
         """Ce qui empêche de quitter le quai, en clair."""
         b, p = self.bilan(personnes=personnes), []
         fuites = sum(not etanche for _, etanche in self.compartiments())
@@ -225,8 +225,9 @@ class Vaisseau:
             p.append(f"Surchauffe : {b['chaleur']} à évacuer, {b['evacuation']} possibles.")
         if b["air"] < personnes:
             p.append(f"Air pour {b['air']} personnes, il en faut {personnes}.")
-        if b["couchages"] < 7:
-            p.append(f"{b['couchages']} couchages pour 7 membres d'équipage.")
+        equipage = equipage or personnes
+        if b["couchages"] < equipage:
+            p.append(f"{b['couchages']} couchages pour {equipage} membres d'équipage.")
         return p
 
     def exporter(self):

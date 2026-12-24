@@ -46,44 +46,74 @@ L'équipage bâtit lui-même, à quai. Chacun travaille huit heures par jour sel
 
 Une technologie passe par trois états utiles : **utilisée** (chantier de niveau 3 obligatoire, deux fois plus long), **comprise** après étude, puis **maîtrisée** après quatre poses (un quart plus rapide). L'étude avance aussi en route.
 
-## 4. Deux monnaies
+## 4. L'équipage et ses postes
+
+*La Parole* part avec **10 personnes**, vous compris. Trois postes d'officier sur dix sont tenus : chef mécanicien, chef navigateur, médecin de bord.
+
+**Grandir.** On recrute en station, par spécialité, pour 5 crédits par personne. La taille n'a pas de limite fixe : il faut des couchages, de l'air, des vivres, de l'encadrement et de quoi payer. L'ONU paie un effectif qui dépend du grade, jusqu'à 200 personnes. Au-delà, chaque personne coûte 1 crédit par jour de mission.
+
+**Encadrer.** Vous encadrez 5 matelots, un sous-officier 10, un officier 5. S'il manque des cadres, tout le chantier ralentit, jusqu'à deux fois.
+
+| Pour devenir | Il faut |
+|---|---|
+| Sous-officier | 45 % de compétence dans sa spécialité |
+| Officier | 60 %, un poste ouvert et la bonne spécialité |
+
+Chaque mission fait progresser tout le bord.
+
+| Poste d'officier | Ouvert dès | Effet |
+|---|---|---|
+| Chef mécanicien | le départ | chantier jusqu'à 20 % plus rapide |
+| Chef navigateur | le départ | trajets jusqu'à 10 % plus courts |
+| Médecin de bord | le départ | rend possibles certains soins |
+| Second | 10 personnes | encadre 10 personnes de plus |
+| Officier des transmissions | 10 | l'ONU patiente 10 jours de plus |
+| Intendant | 20 | 15 % d'autonomie en plus |
+| Chef de la sécurité | 30 | une brèche coûte un jour de moins |
+| Officier scientifique | 40 | études jusqu'à 50 % plus rapides |
+| Officier d'armement | 50 | impacts réduits de 15 % |
+| Officier de renseignement | 60 | annonce l'effet probable des choix sur les factions |
+
+## 5. Deux monnaies
 
 | | Crédits | Crédits relationnels |
 |---|---|---|
 | **Origine** | la solde, versée chaque jour de mission, et l'indemnité | les missions et les choix, faction par faction |
-| **Usage** | matériaux et composants | technologies, dotations d'acier de l'ONU |
-| **Peut baisser ?** | seulement en dépensant | oui, si l'on déçoit |
+| **Usage** | matériaux, composants, recrues | technologies, dotations d'acier de l'ONU |
+| **Peut baisser ?** | en dépensant, ou si l'équipage dépasse l'effectif payé | oui, si l'on déçoit |
 
-## 5. Les grades
+## 6. Les grades
 
 Le **service** mesure l'avancement. Il ne se dépense pas.
 
-| Grade | Service | Solde par jour | Ouvre |
-|---|---|---|---|
-| Capitaine de liaison | 0 | 8 | titane, serre |
-| Capitaine garant | 20 | 12 | antimissiles, composites, missions 3 et 4 |
-| Capitaine d'escorte | 50 | 18 | bouclier magnétique, plasma dense |
-| Commodore de la Parole | 100 | 28 | dotations d'acier doublées |
+| Grade | Service | Solde par jour | Effectif payé | Cale (tuiles) | Ouvre |
+|---|---|---|---|---|---|
+| Capitaine de liaison | 0 | 8 | 10 | 34 × 18 | titane, serre |
+| Capitaine garant | 20 | 12 | 30 | 48 × 24 | antimissiles, composites, missions 3 et 4 |
+| Capitaine d'escorte | 50 | 18 | 80 | 72 × 34 | bouclier magnétique, plasma dense |
+| Commodore de la Parole | 100 | 28 | 200 | 110 × 50 | dotations d'acier doublées |
 
-## 6. Le premier acte
+## 7. Le premier acte
 
 Quatre missions écrites, avec des choix qui se répondent : *Première parole* (Terre, Lune), *La passagère* (Lune, Mars), *Deux versions* (Mars, Ceinture) et *Le témoin* (Ceinture, Terre). Entre elles, ou ensuite, des courriers scellés permettent de gagner du service et des crédits.
 
 Certains choix demandent un équipement en état de marche. Bâtir le vaisseau ouvre donc aussi des issues.
 
-## 7. Limites actuelles
+## 8. Limites actuelles
 
 - Les impacts remplacent le combat, qui n'est pas encore relié.
 - Le vaisseau s'affiche en lettres. La vue graphique lira le même plan, fourni par `Vaisseau.exporter()`.
+- Un vaisseau de 200 personnes est vérifié par un test qui part avec de l'argent illimité. Personne n'y est encore arrivé en jouant normalement.
+- Les sous-officiers encadrent tout le bord, pas encore un service précis.
 - Les personnalités, les liens et les besoins de l'équipage ne jouent pas encore sur le chantier.
 - Les prix et les gains n'ont été essayés que par des parties automatiques. L'argent devient sans doute trop facile après le premier acte.
 
-## 8. Pour développer
+## 9. Pour développer
 
-- `chantier/contenu.py` : matériaux, tuiles, technologies, lieux, grades, plan de départ.
+- `chantier/contenu.py` : matériaux, tuiles, technologies, lieux, grades, équipage, postes, plan de départ.
 - `chantier/missions.py` : les missions et leurs choix.
 - `chantier/vaisseau.py` : la grille, l'étanchéité et les bilans, sans affichage.
-- `chantier/carriere.py` : le chantier, les monnaies, les missions, la sauvegarde.
+- `chantier/carriere.py` : le chantier, l'équipage, les monnaies, les missions, la sauvegarde.
 
 ```sh
 python3 -m unittest

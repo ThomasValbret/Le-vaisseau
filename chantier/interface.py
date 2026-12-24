@@ -11,6 +11,8 @@ VOIR      plan | etat | fiche X,Y | catalogue | materiaux | technos | mission | 
 BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           retirer X,Y | reparer | annuler     deux coins = un rectangle
           jours N | finir                     passe N jours, ou finit les travaux
+ÉQUIPAGE  equipage | postes | recruter SPÉCIALITÉ N | debarquer NOM
+          promouvoir NOM | nommer POSTE NOM   sous-officier, puis poste d'officier
 ÉVOLUER   dotation N                          N crédits relationnels ONU contre de l'acier
           acquerir TECHNO | etudier TECHNO
 SERVIR    partir | 1, 2, 3                    part en mission, puis répond aux évènements
@@ -65,7 +67,7 @@ def ecran_etat(c):
         f"Jour {c.jour}, {'en route' if c.mission else 'à quai : ' + c.lieu}   {c.grade['nom']}, service {c.service}" + (f"/{suivant}" if suivant else ""),
         f"Crédits {c.credits} (solde {c.grade['solde']} par jour de mission)   Relationnels : {rel}",
         f"Masse {b['masse']} t   Énergie {b['energie_utilisee']}/{b['energie_produite']}   Chaleur {b['chaleur']}/{b['evacuation']}"
-        f"   Vivres {b['autonomie']} j   Ergols {b['ergols']} j",
+        f"   Vivres {c.autonomie(c.mission_suivante())} j   Ergols {b['ergols']} j",
         f"Stock : {stock}",
     ]
     if c.travaux:
@@ -95,6 +97,30 @@ def ecran_materiaux(c):
     return "\n".join(lignes)
 
 
+def ecran_equipage(c):
+    capacite, matelots, rendement = c.encadrement()
+    grades = [p["grade"] for p in c.equipage.values()]
+    lignes = [f"{c.personnes()} personnes à bord, vous compris. L'ONU en paie {c.grade['effectif']} ; au-delà, {C.SOLDE_RECRUE} crédit par jour et par personne.",
+              f"Officiers {grades.count(C.OFFICIER)}, sous-officiers {grades.count(C.SOUS_OFFICIER)}, matelots {matelots}. "
+              f"Encadrement pour {capacite} : rendement {rendement:.0%}."]
+    ordre = (C.OFFICIER, C.SOUS_OFFICIER, C.MATELOT)
+    postes = {n: C.POSTES[k]["nom"] for k, n in c.postes.items()}
+    tries = sorted(c.equipage.items(), key=lambda e: (ordre.index(e[1]["grade"]), e[1]["specialite"], -e[1]["competence"]))
+    for nom, p in tries[:40]:
+        lignes.append(f"  {nom:18} {p['grade']:14} {p['specialite']:13} {p['competence'] // 10:3} %  chantier {int(p['technique']) // 10:3} %  {postes.get(nom, '')}".rstrip())
+    if len(tries) > 40:
+        lignes.append(f"  … et {len(tries) - 40} autres.")
+    return "\n".join(lignes)
+
+
+def ecran_postes(c):
+    lignes = []
+    for k, p in C.POSTES.items():
+        qui = c.postes.get(k) or ("vacant" if c.personnes() >= p["effectif"] else f"dès {p['effectif']} personnes")
+        lignes.append(f"  {k:14} {p['nom']:27} {qui:18} {p['effet']}")
+    return "\n".join(lignes)
+
+
 def ecran_technos(c):
     lignes = []
     for k, t in C.TECHNOLOGIES.items():
@@ -105,7 +131,7 @@ def ecran_technos(c):
 
 def ecran_mission(c):
     m = c.mission["contenu"] if c.mission else c.mission_suivante()
-    duree = c.vaisseau.duree_trajet(m["de"], m["vers"], c.charge())
+    duree = c.trajet(m)
     lignes = [f"ORDRE DE L'ONU : {m['titre']} ({m['de']} -> {m['vers']}, {duree or '?'} jours)", m["ordre"], f"Indemnité : {m['indemnite']} crédits."]
     if not c.mission:
         obstacles = c.empechements()
@@ -117,6 +143,9 @@ def ecran_etape(c):
     lignes = [f"--- Jour {c.jour} ---", c.etape()["texte"], ""]
     for i, (o, obstacle) in enumerate(c.choix(), 1):
         lignes.append(f"  {i}. {o['texte']}" + (f"  [{obstacle}]" if obstacle else ""))
+        effets = o["effets"].get("rel")
+        if effets and c.postes.get("renseignement"):
+            lignes.append("     probable : " + ", ".join(f"{f} {'+' if n > 0 else '-'}" for f, n in effets.items()))
     return "\n".join(lignes)
 
 
@@ -157,7 +186,7 @@ def executer(c, ligne):
 
     try:
         ecrans = {"plan": ecran_plan, "etat": ecran_etat, "catalogue": ecran_catalogue, "materiaux": ecran_materiaux,
-                  "technos": ecran_technos, "mission": ecran_mission,
+                  "technos": ecran_technos, "equipage": ecran_equipage, "postes": ecran_postes, "mission": ecran_mission,
                   "journal": lambda c: "\n".join(f"[jour {j}] {t}" for j, t in c.journal) or "Rien encore.", "aide": lambda c: AIDE}
         if cmd in ecrans:
             return c, ecrans[cmd](c), True
@@ -203,6 +232,18 @@ def executer(c, ligne):
         if cmd == "etudier":
             c.etudier(argument())
             return c, "Étude commencée. Elle avance à quai et en route.", True
+        if cmd == "recruter":
+            if len(args) > 2 or (len(args) == 2 and not args[1].isdigit()):
+                raise Interdit("Exemple : recruter machines 3")
+            noms = c.recruter(argument(), int(args[1]) if len(args) == 2 else 1)
+            return c, "À bord : " + ", ".join(noms) + ".", True
+        if cmd == "promouvoir":
+            return c, f"{c.promouvoir(' '.join(args))} devient sous-officier.", True
+        if cmd == "nommer":
+            nom = c.nommer(argument(), " ".join(args[1:]))
+            return c, f"{nom} : {C.POSTES[args[0]]['nom'].lower()}.", True
+        if cmd == "debarquer":
+            return c, f"{c.debarquer(' '.join(args))} quitte le bord.", True
         if cmd == "partir":
             c.partir()
             return c, apres(c, avant), True

@@ -47,6 +47,8 @@ Chaque module a un **état** (0 à 1000), une **consommation**, une **chaleur** 
 
 **Liens et histoires.** Les gestes quotidiens (réparer, cultiver, composer les quarts) créent des liens, et ces liens créent des événements, même sans menace extérieure. Voir [Équipage et histoires](equipage_et_histoires.md).
 
+**Grades.** Matelots, sous-officiers et officiers. Des postes s'ouvrent quand l'équipage grandit. Voir [Carrière et chantier](carriere_et_chantier.md).
+
 ## 4. Dégâts
 
 **Matériels.** Un impact touche un module précis. Il peut percer la coque, couper un réseau, déclencher un incendie ou détruire un équipement. Réparer demande une personne, du temps et des pièces.
@@ -175,7 +177,7 @@ Les lieux sont la Terre, la Lune, Vénus, Mars et la Ceinture, avec Proxima du C
 
 1. **Proxima** : proposition, un horizon qu'on n'atteint pas, mais qui divise les factions et l'équipage.
 2. **Fin de partie** : proposition, l'aventure d'un équipage dure quelques années de jeu ; 2255 reste la date vers laquelle le monde tend.
-3. **Taille de l'équipage** : proposition, 8 personnes au départ et 30 au plus.
+3. **Taille de l'équipage** : **décidé**, une dizaine de personnes au départ, avec des postes d'officier vacants. Le plus grand vaisseau est prévu pour environ 200 personnes, sans limite fixe.
 4. **Autorité** : proposition, le joueur incarne le capitaine, qui peut être trompé, blessé ou destitué.
 5. **Mort** : proposition, définitive, sans retour à une sauvegarde antérieure.
 6. **Technique** : libre. nimGen_pyGen sert d'aide et d'inspiration, sans obligation de le reprendre ([annexe](annexe_nimgen.md)).

@@ -33,11 +33,12 @@ TUILES = {
     "transmissions": {"symbole": "T", "nom": "Transmissions", "volume": 0.2, "composants": 4, "heures": 16, "niveau": 2, "energie": -5, "chaleur": 2, "materiaux": METAUX},
     "archive": {"symbole": "G", "nom": "Archive scellée", "volume": 0.4, "composants": 5, "heures": 30, "niveau": 3, "energie": -5, "chaleur": 2, "materiaux": METAUX},
     "couchette": {"symbole": "C", "nom": "Couchettes (2)", "volume": 0.1, "composants": 0, "heures": 6, "niveau": 1, "couchages": 2, "materiaux": PAROIS},
+    "dortoir": {"symbole": "D", "nom": "Dortoir (6)", "volume": 0.2, "heures": 10, "niveau": 1, "couchages": 6, "energie": -1, "chaleur": 1, "materiaux": PAROIS},
     "cabine": {"symbole": "X", "nom": "Cabine de passager", "volume": 0.2, "composants": 1, "heures": 12, "niveau": 1, "passagers": 1, "energie": -2, "chaleur": 1, "materiaux": PAROIS},
     "cuisine": {"symbole": "Z", "nom": "Cuisine", "volume": 0.2, "composants": 1, "heures": 10, "niveau": 1, "energie": -5, "chaleur": 3, "materiaux": METAUX},
     "medical": {"symbole": "L", "nom": "Lit médical", "volume": 0.1, "composants": 3, "heures": 12, "niveau": 2, "energie": -3, "chaleur": 1, "materiaux": METAUX},
-    "recycleur": {"symbole": "V", "nom": "Recycleur d'air", "volume": 0.4, "composants": 4, "heures": 24, "niveau": 2, "energie": -10, "chaleur": 5, "air": 9, "materiaux": METAUX},
-    "soute": {"symbole": "K", "nom": "Soute à vivres", "volume": 0.1, "heures": 4, "niveau": 1, "rations": 120, "materiaux": PAROIS},
+    "recycleur": {"symbole": "V", "nom": "Recycleur d'air", "volume": 0.4, "composants": 4, "heures": 24, "niveau": 2, "energie": -10, "chaleur": 5, "air": 12, "materiaux": METAUX},
+    "soute": {"symbole": "K", "nom": "Soute à vivres", "volume": 0.1, "heures": 4, "niveau": 1, "rations": 160, "materiaux": PAROIS},
     "atelier": {"symbole": "A", "nom": "Atelier", "volume": 0.5, "composants": 3, "heures": 20, "niveau": 2, "energie": -8, "chaleur": 4, "materiaux": METAUX},
     "reservoir": {"symbole": "E", "nom": "Réservoir d'ergols", "volume": 0.5, "composants": 1, "heures": 14, "niveau": 2, "poussee_jours": 40, "materiaux": METAUX},
     "reacteur": {"symbole": "R", "nom": "Réacteur à fusion", "volume": 2.0, "composants": 12, "heures": 80, "niveau": 3, "energie": 100, "chaleur": 60, "materiaux": ("acier", "titane")},
@@ -88,23 +89,58 @@ DISTANCES = {
 }
 
 # service : points de service nécessaires ; solde : crédits par jour ;
-# dotation : tonnes d'acier qu'un crédit relationnel obtient de l'ONU.
+# dotation : tonnes d'acier qu'un crédit relationnel obtient de l'ONU ;
+# effectif : personnes payées par l'ONU, sans être une limite ; cale : place pour bâtir.
 GRADES = (
-    {"nom": "Capitaine de liaison", "service": 0, "solde": 8, "dotation": 20},
-    {"nom": "Capitaine garant", "service": 20, "solde": 12, "dotation": 25},
-    {"nom": "Capitaine d'escorte", "service": 50, "solde": 18, "dotation": 30},
-    {"nom": "Commodore de la Parole", "service": 100, "solde": 28, "dotation": 40},
+    {"nom": "Capitaine de liaison", "service": 0, "solde": 8, "dotation": 20, "effectif": 10, "cale": (34, 18)},
+    {"nom": "Capitaine garant", "service": 20, "solde": 12, "dotation": 25, "effectif": 30, "cale": (48, 24)},
+    {"nom": "Capitaine d'escorte", "service": 50, "solde": 18, "dotation": 30, "effectif": 80, "cale": (72, 34)},
+    {"nom": "Commodore de la Parole", "service": 100, "solde": 28, "dotation": 40, "effectif": 200, "cale": (110, 50)},
 )
 
-# Même équipage que le prototype vaisseau/. Le capitaine s'ajoute : 7 personnes.
+# --- Équipage ---------------------------------------------------------------------
+SPECIALITES = ("machines", "navigation", "transmissions", "medecine", "securite", "intendance", "armement", "science")
+MATELOT, SOUS_OFFICIER, OFFICIER = "matelot", "sous-officier", "officier"
+
+# Équipage de départ : neuf personnes et le capitaine. competence : dans sa
+# spécialité ; technique : sur un chantier. Les missions citent certains noms.
 EQUIPAGE = {
-    "Maud": {"role": "mécanicienne", "technique": 850},
-    "Idriss": {"role": "ingénieur réacteur", "technique": 700},
-    "Solène": {"role": "pilote", "technique": 250},
-    "Tomas": {"role": "opérateur radio", "technique": 350},
-    "Awa": {"role": "médecin", "technique": 150},
-    "Jun": {"role": "apprenti", "technique": 400},
+    "Maud": {"specialite": "machines", "competence": 850, "technique": 850, "grade": OFFICIER},
+    "Idriss": {"specialite": "machines", "competence": 750, "technique": 700, "grade": SOUS_OFFICIER},
+    "Solène": {"specialite": "navigation", "competence": 850, "technique": 250, "grade": OFFICIER},
+    "Tomas": {"specialite": "transmissions", "competence": 850, "technique": 350, "grade": MATELOT},
+    "Awa": {"specialite": "medecine", "competence": 850, "technique": 150, "grade": OFFICIER},
+    "Jun": {"specialite": "machines", "competence": 400, "technique": 400, "grade": MATELOT},
+    "Pavel": {"specialite": "intendance", "competence": 600, "technique": 200, "grade": MATELOT},
+    "Nour": {"specialite": "securite", "competence": 650, "technique": 200, "grade": MATELOT},
+    "Lin": {"specialite": "machines", "competence": 500, "technique": 500, "grade": MATELOT},
 }
+POSTES_DEPART = {"machines": "Maud", "navigation": "Solène", "medecin": "Awa"}
+
+# Postes d'officier. effectif : taille du bord, capitaine compris, qui ouvre le poste.
+POSTES = {
+    "second": {"nom": "Second", "specialite": None, "effectif": 10, "effet": "encadre 10 personnes de plus"},
+    "machines": {"nom": "Chef mécanicien", "specialite": "machines", "effectif": 1, "effet": "chantier jusqu'à 20 % plus rapide"},
+    "navigation": {"nom": "Chef navigateur", "specialite": "navigation", "effectif": 1, "effet": "trajets jusqu'à 10 % plus courts"},
+    "medecin": {"nom": "Médecin de bord", "specialite": "medecine", "effectif": 1, "effet": "rend possibles certains soins"},
+    "transmissions": {"nom": "Officier des transmissions", "specialite": "transmissions", "effectif": 10, "effet": "l'ONU patiente 10 jours de plus"},
+    "intendance": {"nom": "Intendant", "specialite": "intendance", "effectif": 20, "effet": "vivres : 15 % d'autonomie en plus"},
+    "securite": {"nom": "Chef de la sécurité", "specialite": "securite", "effectif": 30, "effet": "une brèche coûte un jour de moins"},
+    "science": {"nom": "Officier scientifique", "specialite": "science", "effectif": 40, "effet": "études jusqu'à 50 % plus rapides"},
+    "armement": {"nom": "Officier d'armement", "specialite": "armement", "effectif": 50, "effet": "impacts réduits de 15 %"},
+    "renseignement": {"nom": "Officier de renseignement", "specialite": None, "effectif": 60, "effet": "annonce l'effet probable des choix sur les factions"},
+}
+COMPETENCE_OFFICIER, COMPETENCE_SOUS_OFFICIER = 600, 450
+# Personnes que chacun peut encadrer. Au-delà, le bord travaille moins bien.
+ENCADREMENT = {OFFICIER: 5, SOUS_OFFICIER: 10}
+PRIX_RECRUE = 5
+SOLDE_RECRUE = 1       # par jour de mission, pour chaque personne au-delà de l'effectif payé par l'ONU
+RECRUES_PAR_NIVEAU = 10
+
+PRENOMS = ("Aïssa", "Bruno", "Chen", "Dalia", "Emeka", "Farah", "Goran", "Hana", "Ilse", "Joao", "Kenji", "Leïla", "Mateo", "Nils", "Oumar",
+           "Priya", "Quang", "Rosa", "Samir", "Tala", "Ugo", "Vera", "Wanda", "Yann", "Zoé")
+NOMS = ("Abadi", "Berg", "Costa", "Diallo", "Eriksen", "Ferri", "Gupta", "Haddad", "Ito", "Jansen", "Keita", "Lopez", "Moreau", "Novak", "Okafor",
+        "Petit", "Rahimi", "Silva", "Tanaka", "Weber")
 
 NOM_VAISSEAU = "La Parole"
 PROLOGUE = """\
@@ -123,12 +159,10 @@ PLAN_DEPART = """\
 ......o....rrrr...........
 ...####################...
 ...#P.T%C.CCC%V.K.%R.E#M..
-...#P..+.....%..K.%R.E#M..
+...#P..+C....%..K.%R.E#M..
 ...#...%+%%%+%....+...#...
 ...#G..%.....+..K.%.A.#M..
 ...#...%L.X.Z%..K.%...#M..
 ...############S#######...
 ..........................
 """.splitlines()
-# Le plan laisse de la place dans la cale, à droite et dessous, pour agrandir.
-CALE = (34, 18)

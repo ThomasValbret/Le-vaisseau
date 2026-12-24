@@ -2,7 +2,7 @@
 
 Effets d'un choix : rel (crédits relationnels par faction), service (avancement),
 credits, jours (retard), choc (force d'un impact), drapeau (souvenir pour la suite).
-« exige » nomme une tuile en état de marche ; « si » un drapeau déjà acquis.
+« exige » nomme une tuile en état de marche ; « poste » un officier en poste ; « si » un drapeau déjà acquis.
 """
 
 MISSIONS = (
@@ -37,7 +37,7 @@ MISSIONS = (
             {"moment": "route",
              "texte": "Elle s'effondre au dîner. Awa reconnaît un poison lent. Le remède existe sur Mars, mais il faut tenir jusque-là.",
              "choix": (
-                {"texte": "La maintenir en vie sur le lit médical", "exige": "medical", "effets": {"rel": {"ONU": 4, "Mars": 3}, "service": 6, "drapeau": "mediatrice_sauve"},
+                {"texte": "La maintenir en vie sur le lit médical", "exige": "medical", "poste": "medecin", "effets": {"rel": {"ONU": 4, "Mars": 3}, "service": 6, "drapeau": "mediatrice_sauve"},
                  "suite": "Awa ne quitte pas son chevet. À l'approche de Mars, la médiatrice ouvre les yeux."},
                 {"texte": "Demander le remède par radio, au risque de révéler sa présence", "exige": "transmissions",
                  "effets": {"rel": {"Mars": 4}, "service": 3, "choc": 700, "drapeau": "mediatrice_sauve"},

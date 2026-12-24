@@ -88,13 +88,13 @@ class Chantier(unittest.TestCase):
         self.assertEqual(self.c.travaux, [])
 
     def test_pose_payee_puis_batie_par_l_equipage(self):
-        self.c.credits, avant = 500, dict(self.c.technique)
+        self.c.credits, avant = 500, self.c.equipage["Jun"]["technique"]
         r = self.c.poser("coque", [(3, y) for y in range(3, 8)], "aluminium")
         self.assertEqual(self.c.credits, 500 - r["cout"])
         self.assertEqual(self.c.vaisseau.cases[3, 4]["structure"]["materiau"], "acier")
         self.finir()
         self.assertEqual(self.c.vaisseau.cases[3, 4]["structure"]["materiau"], "aluminium")
-        self.assertGreater(self.c.technique["Jun"], avant["Jun"])
+        self.assertGreater(self.c.equipage["Jun"]["technique"], avant)
         self.assertGreater(self.c.stock["acier"], 20)
 
     def test_refus_ne_change_rien(self):
@@ -142,6 +142,85 @@ class Chantier(unittest.TestCase):
         self.c.poser("cloison", [(5, 5)])
         self.assertEqual(self.c.annuler(), 1)
         self.assertEqual(self.c.stock["acier"], avant)
+
+
+class Equipage(unittest.TestCase):
+    def test_depart_dix_personnes_et_des_postes_vacants(self):
+        c = Carriere()
+        self.assertEqual(c.personnes(), 10)
+        self.assertEqual(set(c.postes), {"machines", "navigation", "medecin"})
+        self.assertEqual(c.empechements(), [])
+
+    def test_nominations(self):
+        c = Carriere()
+        c.nommer("transmissions", "tomas")
+        self.assertEqual(c.equipage["Tomas"]["grade"], C.OFFICIER)
+        for poste, nom, raison in (("intendance", "Pavel", "20 personnes"), ("machines", "Awa", "spécialité"), ("second", "Jun", "expérience"),
+                                   ("second", "Maud", "déjà un poste"), ("second", "Personne", "correspond"), ("cuistot", "Jun", "Postes")):
+            with self.subTest(poste=poste), self.assertRaisesRegex(Interdit, raison):
+                c.nommer(poste, nom)
+        c.nommer("machines", "Idriss")
+        self.assertEqual(c.equipage["Maud"]["grade"], C.SOUS_OFFICIER)
+
+    def test_medecin_vacant_ferme_un_choix(self):
+        c = Carriere()
+        del c.postes["medecin"]
+        c.partir()
+        c.choisir(1)
+        c.partir()
+        self.assertIn("vacant", c.choix()[0][1])
+        self.assertIsNone(c.choix()[-1][1])
+
+    def test_recruter_exige_des_couchages(self):
+        c = Carriere()
+        self.assertEqual(len(c.recruter("machines", 2)), 2)
+        self.assertTrue(any("couchages" in p for p in c.empechements()))
+        c.poser("dortoir", [(4, 5)])
+        c.passer(c.estimer())
+        self.assertFalse(any("couchages" in p for p in c.empechements()))
+
+    def test_sans_sous_officiers_le_bord_travaille_moins(self):
+        c = Carriere()
+        c.credits = 9999
+        c.recruter("machines", 40)
+        self.assertLess(c.encadrement()[2], 1)
+        for nom in [n for n, p in c.equipage.items() if p["grade"] == C.MATELOT and p["competence"] >= 450][:5]:
+            c.promouvoir(nom)
+        self.assertEqual(c.encadrement()[2], 1)
+
+    def test_grand_vaisseau_de_deux_cents_personnes(self):
+        """Tout passe par les vraies commandes : aile, recrues, départ."""
+        c = Carriere()
+        c.service, c.credits, c.lieu = 100, 10**6, "Terre"
+        c._agrandir_cale()
+        x0, x1, y1 = 3, 54, 24
+        c.poser("coque", [(x, y1) for x in range(x0, x1 + 1)] + [(x, y) for y in range(9, y1) for x in (x0, x1)] + [(x, 8) for x in range(23, x1 + 1)])
+        interieur = [(x, y) for y in range(9, y1) for x in range(x0 + 1, x1)]
+        c.poser("pont", interieur)
+        c.poser("porte", [(6, 8)])
+        c.poser("sas", [(40, 8)])
+        libres = iter(interieur)
+        for type_, n in (("dortoir", 34), ("recycleur", 17), ("soute", 66), ("reacteur", 4), ("reservoir", 1), ("cuisine", 3), ("medical", 4)):
+            c.poser(type_, [next(libres) for _ in range(n)])
+        c.poser("radiateur", [(x, y1 + 1) for x in range(x0, x0 + 20)])
+        c.poser("moteur", [(x1 + 1, y) for y in range(9, 24)])
+        while c.travaux:
+            c.passer(min(c.estimer(), 100))
+        while c.personnes() < 200:
+            c.recrues = 0
+            c.recruter(C.SPECIALITES[c.personnes() % 8], 5)
+        for poste, p in C.POSTES.items():
+            if poste not in c.postes:
+                c.nommer(poste, next(n for n, q in c.equipage.items() if q["competence"] >= 600 and n not in c.postes.values()
+                                     and p["specialite"] in (None, q["specialite"])))
+        for nom in [n for n, q in c.equipage.items() if q["grade"] == C.MATELOT and q["competence"] >= 450][:16]:
+            c.promouvoir(nom)
+        self.assertEqual(c.empechements(), [])
+        self.assertEqual(len(c.postes), len(C.POSTES))
+        self.assertEqual(c.encadrement()[2], 1)
+        c.partir()
+        self.assertIsNotNone(c.etape())
+        self.assertEqual(Carriere.importer(c.exporter()).exporter(), c.exporter())
 
 
 class CarriereComplete(unittest.TestCase):
@@ -194,7 +273,7 @@ class Interface(unittest.TestCase):
             f = str(Path(d) / "partie.json")
             for ligne in ("aide", "plan", "etat", "catalogue", "materiaux", "technos", "mission", "journal", "fiche 3,3",
                           "poser coque 3,3 3,5 aluminium", "plan", "finir", "acquerir titane", "etudier titane", "retirer 4,3", "annuler",
-                          "partir", "1", "etat", f"sauver {f}", f"charger {f}", "dotation 1", "reparer", "jours 2"):
+                          "equipage", "postes", "partir", "1", "etat", f"sauver {f}", f"charger {f}", "dotation 1", "reparer", "jours 2"):
                 c, texte, suite = executer(c, ligne)
                 self.assertTrue(suite and texte, ligne)
                 self.assertNotIn("inconnue. Tapez", texte)
@@ -204,7 +283,8 @@ class Interface(unittest.TestCase):
     def test_erreurs_sans_plantage(self):
         c = Carriere()
         for ligne in ("", "poser", "poser coque", "poser coque a,b", "poser zzz 3,3", "poser coque 3,3 zzz", "jours", "jours x", "jours 0",
-                      "9", "fiche", "charger /nexiste/pas", "zzz", "poser coque 0,0 9999,9999", "acquerir zzz", "etudier zzz", "dotation 999"):
+                      "9", "fiche", "charger /nexiste/pas", "zzz", "poser coque 0,0 9999,9999", "acquerir zzz", "etudier zzz", "dotation 999", "recruter", "recruter zzz", "recruter machines 99", "recruter a b c",
+                      "nommer", "nommer second", "promouvoir", "promouvoir Maud", "debarquer", "debarquer Jun"):
             avant = c.exporter()
             c, _, suite = executer(c, ligne)
             self.assertTrue(suite)
