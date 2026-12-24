@@ -212,9 +212,9 @@ banc_collecteur | 50000 | 120000 | 0 |
 banc_moteurs | 45000 | 80000 | 30 | danger=explosif
 cuve_hydrogene | 30000 | 300000 | 100 | cons=cryogenique danger=explosif craint=chaud
 
-# Ce que l'on embarque sans que ce soit un objet du catalogue : une unité, telle qu'on la porte.
+# Ce que l'on embarque sans que ce soit un objet du catalogue : à l'unité, comme le vaisseau les compte.
 [marchandise]
-rations | Rations sèches (10 repas) | 8 | 16 | 40 | cat=vivres cons=sec garde=1500 craint=eau usages=manger
+rations | Rations | 0.9 | 2 | 30 | cat=vivres cons=sec garde=120 craint=eau usages=manger
 poche_repas | Poche repas à valve | 0.5 | 0.6 | 15 | cat=vivres garde=700 craint=chaud usages=manger
 portion_fraiche | Portion repas réfrigérée | 0.45 | 0.7 | 10 | cat=vivres cons=froid garde=4 craint=chaud usages=manger
 legumes | Légumes de la serre | 10 | 25 | 10 | cat=vivres cons=froid garde=14 craint=chaud,froid usages=manger
@@ -226,7 +226,7 @@ alcool | Alcool de cuve | 5 | 6 | 90 | cat=vivres garde=0 craint=chaud usages=ma
 boite_pansements | Boîte de pansements scellée | 1 | 4 | 70 | cat=medicament garde=1800 craint=eau usages=soigner
 kit_reactifs_froids | Kit de réactifs de diagnostic | 0.8 | 2 | 20 | cat=medicament cons=froid garde=15 craint=chaud usages=soigner
 cartouche_diagnostic_volatile | Cartouche de diagnostic volatile | 0.4 | 1 | 60 | cat=medicament cons=froid garde=10 danger=toxique craint=chaud usages=soigner
-medicaments | Médicaments | 2 | 5 | 25 | cat=medicament cons=sec garde=900 craint=chaud,eau usages=soigner
+medicaments | Médicaments | 0.2 | 1 | 20 | cat=medicament cons=sec garde=40 craint=chaud,eau usages=soigner
 antibiotiques | Antibiotiques et vaccins | 1 | 3 | 15 | cat=medicament cons=froid garde=20 craint=chaud usages=soigner
 sang | Poches de sang | 3 | 4 | 0 | cat=medicament cons=froid garde=2 craint=chaud usages=soigner
 oxygene | Bouteille d'oxygène | 18 | 25 | 0 | cat=ergol danger=explosif craint=chaud usages=porter,soigner
@@ -234,7 +234,12 @@ tissu | Rouleau de tissu | 9 | 40 | 80 | cat=materiau garde=0 craint=eau usages=
 vetements | Vêtements de bord | 3 | 15 | 75 | cat=vetement usure=400 garde=0 usages=porter,bruler
 papier | Rame de papier | 5 | 6 | 95 | cat=document cons=sec garde=0 craint=eau usages=lire,bruler
 bois | Planches de bois | 25 | 40 | 85 | cat=materiau garde=0 craint=eau usages=reparer,bruler
-composants | Caisse de composants | 15 | 25 | 15 | cat=piece cons=sec garde=0 craint=eau,rayons usages=reparer
+composants | Pièces de rechange | 2 | 3 | 10 | cat=piece cons=sec garde=400 craint=eau,rayons usages=reparer
+outils | Caisse à outils | 12 | 30 | 5 | cat=outil usure=120 garde=900 craint=eau usages=porter,reparer
+extincteur | Extincteur | 9 | 15 | 0 | cat=outil usure=1 craint=chaud usages=porter
+combinaison | Combinaison | 40 | 180 | 20 | cat=vetement usure=60 garde=500 craint=chaud usages=porter
+livres | Livres | 0.5 | 1 | 90 | cat=document usure=900 garde=200 craint=eau usages=lire,bruler
+tissus | Linge et couvertures | 1.5 | 8 | 80 | cat=vetement usure=300 garde=300 craint=eau usages=porter,bruler
 electronique | Cartes électroniques | 4 | 8 | 20 | cat=electronique cons=sec garde=0 craint=eau,rayons usages=reparer
 batterie | Batterie portable | 12 | 8 | 60 | cat=electronique usure=1200 garde=0 danger=toxique craint=eau,chaud usages=porter,reparer
 filtres | Filtres à air | 4 | 20 | 45 | cat=piece cons=sec usure=90 garde=0 craint=eau usages=reparer
@@ -252,7 +257,7 @@ antimatiere | Piège à antimatière | 400 | 300 | 0 | cat=explosif cons=blinde 
 echantillons | Échantillons biologiques | 1 | 3 | 10 | cat=vivant cons=congele garde=2 craint=chaud,rayons usages=soigner
 souvenirs | Affaires personnelles | 6 | 25 | 55 | cat=souvenir garde=0 craint=eau usages=porter
 corps | Dépouille | 75 | 250 | 15 | cat=vivant cons=congele garde=4 danger=toxique craint=chaud usages=porter
-dechets | Sac de déchets | 8 | 40 | 60 | cat=dechet garde=0 danger=toxique usages=bruler
+dechets | Déchets | 1 | 4 | 50 | cat=dechet danger=toxique usages=bruler
 ferraille | Ferraille | 40 | 30 | 0 | cat=dechet garde=0 usages=reparer
 
 # Matériaux de l'atelier, par unité de 100 kg
