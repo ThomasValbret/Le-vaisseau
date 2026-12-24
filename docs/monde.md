@@ -1,6 +1,6 @@
 # Le monde autour du vaisseau
 
-Complète les [règles du jeu](regles.md). Version 0.5, 24 décembre 2026. Propositions à discuter ; rien n'est encore codé.
+Complète les [règles du jeu](regles.md). Version 0.6, 24 décembre 2026. La section 3 décrit ce qui est jouable ; le reste guide la suite.
 
 La partie suit **un seul équipage**. Le monde extérieur reste donc volontairement simple : il sert à créer des trajets, des besoins, des pressions et des nouvelles. Seules les personnes à bord sont simulées en détail.
 
@@ -13,13 +13,23 @@ La partie suit **un seul équipage**. Le monde extérieur reste donc volontairem
 | **Vénus** | chimie, recherche, habitats dans les nuages | métaux, pièces | petite, savante, dépendante | 2 à 14 minutes | 2 à 5 semaines |
 | **Mars** | industrie, serres, main-d'œuvre | azote, pièces fines | veut décider seule | 3 à 22 minutes | 2 à 7 semaines |
 | **Ceinture** | métaux, glace | vivres, soins, équipages | stations dispersées, peu de lois | 13 à 33 minutes | 5 à 8 semaines |
-| **Proxima du Centaure** | rien encore | tout | l'horizon | 4,2 ans | hors de portée |
+| **Alpha du Centaure** | rien avant 2200 | tout | la première colonie d'une autre étoile | 4,4 ans | environ 45 ans |
 
 Les délais de message viennent de la vitesse de la lumière. Les trajets supposent une poussée continue d'un centième de la pesanteur terrestre, ce qui demande des moteurs à fusion bien meilleurs que tout ce que l'on sait faire. Ils varient avec la position des planètes : partir au bon moment est une décision.
 
 Ces semaines de route sont le cœur du jeu. C'est là que l'équipage vit.
 
-**Proxima à l'horizon.** Personne ne l'atteint dans cette version. Même à un dixième de la vitesse de la lumière, il faudrait plus de quarante ans. Elle existe comme promesse : une expédition se prépare, des factions s'en disputent la place, des membres de l'équipage en rêvent ou s'en moquent. Une nouvelle venue de Proxima a au moins quatre ans, et personne ne peut la vérifier.
+**Vers les étoiles.** La civilisation ensemence les étoiles. Le premier vaisseau interstellaire, *L'Aurore*, part vers 2155. La Parole peut l'escorter jusqu'à l'orbite de Neptune : c'est la cinquième mission écrite.
+
+| Étape | Vitesse, après la poussée | Durée du voyage | Date possible |
+|---|---|---|---|
+| L'Aurore, vers Alpha du Centaure | au moins 10 % de la lumière | 44 ans, plus l'élan et le freinage | départ vers 2155, arrivée vers 2200 |
+| Premières exoplanètes, jusqu'à 10 années-lumière d'Alpha | 50 % | 20 ans au plus | à partir de 2220 environ |
+| Fin des technologies | jusqu'à 99 % | 10 ans pour 10 années-lumière, mais un an et demi à bord | selon les technologies |
+
+Les technologies tirées au départ peuvent rendre L'Aurore plus rapide. L'arbre des technologies fixera les vitesses et les dates.
+
+Une nouvelle d'Alpha a plus de quatre ans quand elle arrive. L'arrivée de 2200 ne sera donc connue sur Terre que vers 2204, et personne n'ira vérifier. C'est le problème de l'Incident, à l'échelle des étoiles.
 
 ## 2. Les factions
 
@@ -27,7 +37,7 @@ Chaque lieu abrite une à trois factions, créées au début de la partie à par
 
 | Élément | Question |
 |---|---|
-| **Doctrine** | que veut-elle ? (ordre, profit, autonomie, foi, savoir, départ vers Proxima) |
+| **Doctrine** | que veut-elle ? (ordre, profit, autonomie, foi, savoir, départ vers les étoiles) |
 | **Soutien** | ses habitants la suivent-ils ? |
 | **Caisse** | peut-elle payer ? |
 | **Dépendances** | de quoi manque-t-elle, et qui le lui vend ? |
@@ -36,26 +46,37 @@ Chaque lieu abrite une à trois factions, créées au début de la partie à par
 
 Chaque faction a un **dirigeant nommé** et un **contact** que l'équipage peut connaître. Un membre du bord peut avoir de la famille chez elle.
 
-## 3. La politique procédurale
+## 3. L'histoire se crée seule
 
-Une fois par mois, chaque faction regarde sa situation et choisit une action. Elle suit la même logique qu'une personne : ce qu'elle veut, ce qu'elle craint, ce que cela coûte.
+Aucun événement n'est tiré d'une liste. Chaque mois, chaque faction regarde sa situation et agit. Son acte change la situation des autres, qui agissent à leur tour.
 
-| Situation | Actions possibles | Effet pour le vaisseau |
-|---|---|---|
-| Une ressource vitale manque | acheter, rationner, saisir | prix en hausse, cargaison réquisitionnée |
-| Le soutien baisse | réformer, réprimer, accuser un ennemi | contrôles, propagande, réfugiés à bord |
-| Le dirigeant meurt ou tombe | succession, coup de force, scission | contrat annulé, nouveaux papiers |
-| Une dette arrive à terme | payer, renégocier, faire défaut | monnaie refusée, mission de recouvrement |
-| Un voisin inquiète | traité, embargo, blocus | route fermée, contrebande rentable |
-| Une nouvelle choque | vérifier, démentir, exploiter | votre témoin vaut une fortune |
+**Ce que le jeu suit** : pour chaque faction, le soutien, le crédit (la confiance qu'on lui accorde) et les réserves de ce qui lui manque ; entre deux factions, l'hostilité ; et tous les embargos.
 
-Trois règles évitent l'arbitraire :
+| Situation | Acte |
+|---|---|
+| les réserves s'épuisent | pénurie, puis départ de familles vers un voisin |
+| le vendeur est en crise | la pénurie se propage à ses clients |
+| le soutien baisse | accuser un ennemi, souvent sans preuve |
+| l'hostilité monte | embargo |
+| l'hostilité devient extrême | **faux message meurtrier**, comme à Pallas |
+| le soutien s'effondre | chute du gouvernement |
+| un embargo fait trop mal | traité |
+| un voisin apprécié souffre | secours |
+| un secret vieillit | il peut être révélé |
 
-1. **Toute action a une cause** que l'on peut découvrir.
-2. **Une crise ne clignote pas** : elle s'ouvre à un seuil et se ferme à un autre, plus bas.
-3. **La loi n'est pas son application.** Un embargo voté sur Terre peut être ignoré dans la Ceinture.
+**Tout a une cause.** Chaque fait retient ceux qui l'ont rendu possible. Seuls les accidents viennent du hasard. La commande `pourquoi N` remonte la chaîne, sauf si l'auteur d'un faux est encore caché.
 
-**Le retard compte.** Un ordre met du temps à arriver. On peut accoster dans un port dont le gouvernement est tombé pendant le trajet, avec un contrat signé par l'ancien.
+**L'Incident lui-même.** Chaque partie simule dix ans d'histoire, de 2145 à 2155. L'Incident de Pallas a toujours lieu en janvier 2151, avec 1 312 morts. Son auteur et ses causes changent d'une partie à l'autre. On peut le découvrir.
+
+**Les missions naissent des faits.** Après les missions écrites, ou entre elles, l'ONU vous confie la nouvelle la plus lourde du moment. Vous pouvez :
+
+- **vérifier** le dossier, et découvrir qu'une accusation est fabriquée ;
+- **dire vrai, adoucir ou négocier** à l'arrivée ;
+- **prévenir ou non** la personne du bord que la nouvelle concerne.
+
+**Vos choix entrent dans l'histoire.** Une vérité ou un mensonge devient un fait, avec ses suites. Un mensonge peut être découvert des mois plus tard : il faut alors aller s'expliquer. Un silence envers quelqu'un du bord revient aussi, et la confiance change la qualité de son travail.
+
+*Limites actuelles :* onze sortes de faits, un texte par sorte. Les nouvelles arrivent à bord sans délai. Les liens nés du travail à bord ne pèsent pas encore sur les factions.
 
 ## 4. Le monde entre à bord
 
@@ -68,4 +89,4 @@ L'inverse est vrai, à petite échelle : un témoignage livré au bon endroit pe
 
 ## 5. Grandir plus tard
 
-Le monde s'enrichira une couche à la fois, et seulement si elle change une décision du joueur : d'abord les prix, puis les successions, puis les traités, puis les guerres, et enfin Proxima.
+Le monde s'enrichira une couche à la fois, et seulement si elle change une décision du joueur : d'abord les prix, puis les successions, puis les traités, puis les guerres, et enfin les autres étoiles.

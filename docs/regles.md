@@ -4,6 +4,8 @@ Version 0.5, 24 décembre 2026. Ce sont des propositions à discuter ; rien n'es
 
 En 2155, vous commandez un vaisseau et son équipage. La partie suit cet équipage, et lui seul. Les machines savent fabriquer n'importe quelle nouvelle, image ou voix. Ce qu'un humain a vu lui-même, et accepte de répéter devant vous, est donc devenu rare et cher. Vous gardez le vaisseau en état, vous gagnez de quoi le faire évoluer, et vous décidez qui croire.
 
+**Pourquoi un vaisseau habité ?** La plupart des vaisseaux sont des drones. Ils supportent des accélérations qui tueraient un humain et réagissent bien plus vite. Un équipage apporte deux choses qu'ils n'ont pas : une **autorité**, que l'on reconnaît et qui répond de ses actes, et un bord qui **ne peut pas être entièrement piraté**, car quelqu'un peut couper les réseaux et prendre les commandes. Le vaisseau emploie lui-même des drones. La guerre spatiale reste rare au début.
+
 **« Jeu double » veut dire deux jeux en un :**
 
 - **le mode Vaisseau**, une gestion à la *Dwarf Fortress*, à l'heure ;
@@ -46,6 +48,8 @@ Chaque module a un **état** (0 à 1000), une **consommation**, une **chaleur** 
 **Attentes.** Chacun attend quelque chose du bord : une paie, du repos, de la sécurité, la vérité, une escale, un proche à protéger. Une promesse du capitaine est datée. Tenue, elle renforce la confiance ; rompue, elle l'abîme. Les attentes déçues mènent, dans l'ordre, à la plainte, au travail bâclé, au refus, puis au départ ou à la mutinerie.
 
 **Liens et histoires.** Les gestes quotidiens (réparer, cultiver, composer les quarts) créent des liens, et ces liens créent des événements, même sans menace extérieure. Voir [Équipage et histoires](equipage_et_histoires.md).
+
+**Grades.** Matelots, sous-officiers et officiers. Des postes s'ouvrent quand l'équipage grandit. Voir [Carrière et chantier](carriere_et_chantier.md).
 
 ## 4. Dégâts
 
@@ -165,7 +169,7 @@ On gagne sa vie en transportant du fret, des passagers et des **témoignages**. 
 
 Chaque faction garde la mémoire de vos actes, ou de ce qu'on lui en a rapporté. Elle peut ouvrir un port, un crédit, une technologie, ou les fermer.
 
-Les lieux sont la Terre, la Lune, Vénus, Mars et la Ceinture, avec Proxima du Centaure à l'horizon. Leur politique évolue de façon procédurale : voir [Le monde autour du vaisseau](monde.md).
+Les lieux sont la Terre, la Lune, Vénus, Mars et la Ceinture, avec Alpha du Centaure à l'horizon. Leur politique évolue de façon procédurale : voir [Le monde autour du vaisseau](monde.md).
 
 **Évoluer.** Le vaisseau, l'équipage, l'IA et le monde changent au fil de la partie, et les missions avec eux. Voir [Évolution](evolution.md).
 
@@ -173,14 +177,16 @@ Les lieux sont la Terre, la Lune, Vénus, Mars et la Ceinture, avec Proxima du C
 
 ## 8. Choix ouverts
 
-1. **Proxima** : proposition, un horizon qu'on n'atteint pas, mais qui divise les factions et l'équipage.
-2. **Fin de partie** : proposition, l'aventure d'un équipage dure quelques années de jeu ; 2255 reste la date vers laquelle le monde tend.
-3. **Taille de l'équipage** : proposition, 8 personnes au départ et 30 au plus.
+1. **Les étoiles** : **décidé**, un premier vaisseau part vers 2155 et atteint Alpha du Centaure vers 2200, puis viennent les exoplanètes.
+2. **Fin de partie** : proposition, la partie va jusqu'en 2255. Pour garder un seul équipage, l'ONU fait dormir ses témoins entre deux époques : ils se réveillent pour dire ce qu'ils ont vu. À confirmer.
+3. **Taille de l'équipage** : **décidé**, une dizaine de personnes au départ, avec des postes d'officier vacants. Le plus grand vaisseau est prévu pour environ 200 personnes, sans limite fixe.
 4. **Autorité** : proposition, le joueur incarne le capitaine, qui peut être trompé, blessé ou destitué.
 5. **Mort** : proposition, définitive, sans retour à une sauvegarde antérieure.
 6. **Technique** : libre. nimGen_pyGen sert d'aide et d'inspiration, sans obligation de le reprendre ([annexe](annexe_nimgen.md)).
 7. **Corps modifiés** : proposition, possibles pour tous, mais une mémoire assistée affaiblit la valeur du témoignage.
 8. **IA** : proposition, le jeu ne tranche jamais si elle est une personne.
+
+Le premier vaisseau, les grades, les crédits et le chantier sont décrits dans [Carrière et chantier](carriere_et_chantier.md).
 
 ## Premier prototype proposé
 

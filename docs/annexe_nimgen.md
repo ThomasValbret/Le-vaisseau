@@ -54,7 +54,7 @@ Repris : monnaie, transferts, prêts, contrats d'embauche, institution avec succ
 |---|---|
 | **Repris** | une institution avec caisse, règles modifiables, légitimité et dirigeant ; succession selon la confiance reçue, le sens du devoir et la compétence ; seuils d'entrée et de sortie ; délais de message |
 | **À adapter** | il n'existe qu'une institution, un village ; il en faut plusieurs, qui négocient entre elles |
-| **À créer** | lieux, trajets, factions, marchés, traités, Proxima |
+| **À créer** | lieux, trajets, factions, marchés, traités, Alpha du Centaure |
 
 Le catalogue du dépôt décrit déjà un monde bien plus vaste : 71 variables pour les colonies et 76 pour l'espèce. **Ce sont des noms, sans règles de calcul.** Ils donnent un plan pour plus tard. Cette version n'en retient que l'utile :
 
