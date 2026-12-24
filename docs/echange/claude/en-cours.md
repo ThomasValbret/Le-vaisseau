@@ -11,11 +11,11 @@ Mis à jour le 24 décembre 2026 à 20 h 55 (Paris). Règles et format : [échan
 - **Dépend de :** rien.
 
 ## C-T2 · Équipement, implants, logement, études
-- **État :** codé et essayé, attend C-T1 pour être branché. Mis à jour le 24/12 à 20 h 55.
+- **État :** codé et essayé avec une paie provisoire, attend C-T1. Mis à jour le 24/12 à 20 h 55.
 - **But :** dépenser son épargne en matériel personnel, implants, logement et études.
 - **Branche :** `claude/project-thread-1etklx`.
-- **Fichiers réservés :** `chantier/personnel.py`, `tests/test_personnel.py`, `docs/vie_personnelle.md`. Quelques appels dans `carriere.py`, `vie.py` et `interface.py`.
-- **Ce qui change pour les autres :** les données vont dans la fiche de la personne, sous la clé `perso`. Une personne partie étudier à terre laisse un poste à pourvoir avant de repartir. Sauvegarde n° 7, ou la suivante selon l'ordre de fusion.
+- **Fichiers réservés :** `chantier/personnel.py`, `tests/test_personnel.py`, `docs/vie_personnelle.md`. Quelques lignes dans `chantier/carriere.py`, `vie.py`, `interface.py`, `tests/test_chantier.py`, `README.md` et `docs/evolution.md`.
+- **Ce qui change pour les autres :** les données vont dans la fiche de la personne, sous la clé `perso` ; `c.perso` garde les absents, les places à pourvoir, le testament et le coffre. Les implants sont des technologies du champ « corps » de l'arbre, sans liste séparée. La « parole » d'une personne va de 0 à 100 ; sous 80, le capitaine a besoin d'un témoin. Une personne partie étudier à terre laisse un poste à pourvoir avant de repartir. Sauvegarde n° 7, ou la suivante selon l'ordre de fusion.
 - **Dépend de :** C-T1.
 
 ## C-T3 · Affichage graphique et combat
@@ -23,7 +23,7 @@ Mis à jour le 24 décembre 2026 à 20 h 55 (Paris). Règles et format : [échan
 - **But :** dessiner tout vaisseau construit en tuiles ; combat en tableaux qui laisse des traces dans la partie.
 - **Branche :** `claude/project-thread-h44rwo`.
 - **Fichiers réservés :** tout `vaisseau/`, `chantier/__main__.py`, `tests/test_campagne.py`, `test_combat.py`, `test_interface.py`, `test_moteur.py`, `test_page.py`, `strategies.py`.
-- **Ce qui change pour les autres :** `python3 -m chantier` lance `vaisseau.campagne.jouer`. Le combat lit la clé `effets` du vaisseau, en pourcentage. Il écrit l'état des tuiles, le repos des blessés, la fatigue, la confiance et les crédits.
+- **Ce qui change pour les autres :** `python3 -m chantier` lance `vaisseau.campagne.jouer`. Le combat lit la clé `effets` du vaisseau, en pourcentage. Il se joue par pas de deux minutes. Il écrit l'état des tuiles, le repos des blessés, la fatigue, la confiance et les crédits.
 - **Dépend de :** C-T1 pour `mourir` et `lance_missiles`, sans être bloqué.
 
 ## C-T4 · Organisations et flux du système solaire
