@@ -14,6 +14,7 @@ from . import flotte as F
 from . import histoire as H
 from . import personnel as P
 from . import savoir as S
+from . import plis as PL
 from . import travaux as T
 from . import vie as V
 from .carriere import Carriere
@@ -41,12 +42,17 @@ MONDE     monde | pourquoi N                  les faits récents, et la chaîne 
           personnalites [LIEU] | personnalite NOM   qui compte, et ce qui les pousse
           astres [LIEU] | astre NOM           le système solaire, ses gisements, ses propriétaires
           habitats [LIEU] | habitat NOM       où l'on vit, sous quelles règles, dans quelles pièces
+          ondes [LIEU] | depeches [LIEU]      les réseaux saturés, et ce qui attend un garant humain
+          evenements [LIEU]                   ce qui se passe, qui paierait, qui s'y oppose
+          concevoir CAMP OBJECTIF ASTRE BUDGET   un habitat sur mesure, sur le papier
 ÉVOLUER   dotation N                          N crédits relationnels ONU contre de l'acier
           port                                ce que l'on peut acquérir ici, aujourd'hui
           technos | technos CHAMP | techno NOM
           acquerir NOM | etudier NOM | installer NOM
           contrats | contrat NOM              signe ou résilie ; certains livrent des mises à jour
 SERVIR    missions | accepter N | renoncer    ce que ce port propose, au lieu de l'ordre en cours
+          regulariser                         paie le propriétaire d'une coque volée
+          garant NOM | cogitateur | capitaine  qui répond des dépêches : vous, une personne formée, ou un passager
           promotion                           achète le grade suivant avec votre influence
           partir | 1, 2, 3                    part en mission, puis répond aux évènements
           sortie                              une journée de réparations dans l'espace, en mission
@@ -308,6 +314,12 @@ def ecran_mission(c):
     m = c.mission["contenu"] if c.mission else c.mission_suivante()
     duree = c.trajet(m)
     lignes = [f"{'ORDRE' if c.onu else 'TRAVAIL'} : {m['titre']} ({m['de']} -> {m['etape']['nom'] + ' -> ' if 'etape' in m else ''}{m.get('limite', m['vers'])}{', aller et retour' if m.get('ua') else ''}, {duree or '?'} jours)", m["ordre"], f"Indemnité : {m['indemnite']} crédits." + (f" Influence : {m['influence']}." if m.get("influence") else "") + ("" if c.statut()["ravitaille"] or c.mission else f" Vivres, ergols et quais : {c.frais(m)} crédits.")]
+    if m.get("type") == "depeche":
+        g = m.get("garant") or PL.garant(c)
+        lignes.append(f"Garant : {g}, dont la parole vaut {PL.foi(c, g)} sur 100." + ("" if c.mission else " Pour en changer : garant NOM, garant cogitateur, garant capitaine."))
+    if not c.mission and c.en_attente():
+        ecrite, manque = c.en_attente()
+        lignes.append(f"L'ONU vous garde une mission, « {ecrite['titre']} », pour le jour où le vaisseau pourra la faire : {', '.join(manque)}.")
     if not c.mission:
         obstacles = c.empechements()
         lignes += ["Départ impossible :", *("  - " + o for o in obstacles)] + (["Pour un courrier en attendant : reporter"] if m.get("reportable") else []) if obstacles else ["Le vaisseau est prêt : partir"]
@@ -322,10 +334,12 @@ def ecran_missions(c):
     if c.mission:
         return "Vous êtes déjà en mission."
     lignes = [f"{c.lieu} propose :"]
-    for i, m in enumerate(T.offres(c), 1):
-        o = org(c.societe, m["client"])
-        lignes.append(f"  {i}. {m['titre']:22} {m['vers']:9} {m['etape']['nom'] if 'etape' in m else '':20} {c.trajet(m) or '?':>3} j  {_gain(m)}  niveau {m['niveau'] + 1}  {o.nom} ({T.contact(c, m['client']):+})" + ("  [quête]" if "quete" in T.TYPES[m["type"]] else "")
-                      + (f"  [il manque {manque} cabine(s)]" if (manque := m.get("passagers", 0) - c.vaisseau.somme("passagers")) > 0 else ""))
+    for i, m in enumerate(c.offres(), 1):
+        manque = T.obstacles(c, m)
+        lignes.append(f"  {i}. {m['titre']:26} {m['vers']:9} {m['etape']['nom'] if 'etape' in m else '':20} {c.trajet(m) or '?':>3} j  {_gain(m)}  niveau {m['niveau'] + 1}  {org(c.societe, m['client']).nom} ({T.contact(c, m['client']):+})"
+                      + ("  [quête]" if "quete" in T.TYPES.get(m["type"], {}) else "") + f"  [{T.difficulte(c, m)}" + (f" : {', '.join(manque)}" if manque else "") + "]")
+        if "objet" in m:
+            lignes.append(f"       {m['objet']}")
     if len(lignes) == 1:
         lignes = ["Personne ne propose rien ici."]
     lignes.append("L'influence va à la faction du client, et pour moitié à celle que vous servez.")
@@ -346,14 +360,18 @@ def ecran_vaisseaux(c):
     for k in F.connus(c):
         n, monnaie = F.prix(c, k)
         manque = F.obstacles(c, k)
-        lignes.append(f"  {k:14} {F.nom(k):28} {F.MODELES[k]['equipage']:3} pers.  {n:6} {'influence' if monnaie == 'influence' else 'crédits  '}  " + (f"il manque {len(manque)} condition(s)" if manque else "disponible ici"))
+        lignes.append(f"  {k:14} {F.nom(k):30} {F.MODELES[k]['equipage']:3} pers.  {n:6} {'influence' if monnaie == 'influence' else 'crédits  '}  " + (f"il manque {len(manque)} condition(s)" if manque else "disponible ici"))
+    for k in F.occasions(c):
+        n, _ = F.prix(c, k)
+        manque = F.obstacles(c, k)
+        lignes.append(f"  À voix basse : {k:22} {F.nom(k)}, {n} crédits, " + (" ; ".join(manque) if manque else "disponible ici"))
     return "\n".join(lignes + ["vaisseau MODÈLE pour le plan et les conditions."])
 
 
 def ecran_vaisseau(c, k):
-    if k not in F.MODELES or k not in F.connus(c):
+    if k not in (*F.connus(c), *F.occasions(c)):
         raise Interdit("Modèles connus : " + ", ".join(F.connus(c)) + ".")
-    m, v = F.MODELES[k], F.composer(k)
+    m, v = F.fiche(k), F.composer(k)
     b, (n, monnaie), manque = v.bilan(personnes=m["equipage"]), F.prix(c, k), F.obstacles(c, k)
     o = org(c.societe, m["origine"])
     lignes = [f"{m['nom']}. {m['texte']}", f"Origine : {o.nom}, {OU[o.lieu]}.", "", plan(v), "",
@@ -523,6 +541,11 @@ def executer(c, ligne):
             return c, f"Cale de {c.vaisseau.largeur} sur {c.vaisseau.hauteur}, pour {prix} crédits.", True
         if cmd == "vaisseau":
             return c, ecran_vaisseau(c, argument().lower()), True
+        if cmd == "regulariser":
+            return c, f"{F.regulariser(c)} crédits au propriétaire. La coque retrouve son nom.", True
+        if cmd == "garant":
+            g = PL.nommer(c, " ".join(args) or "capitaine")
+            return c, f"Le garant des prochaines dépêches : {g}. Sa parole vaut {PL.foi(c, g)} sur 100.", True
         if cmd == "accepter":
             c.accepter(nombre())
             return c, ecran_mission(c), True

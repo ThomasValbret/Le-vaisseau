@@ -855,11 +855,9 @@ class CarriereComplete(unittest.TestCase):
     def test_escorte_de_l_aurore(self):
         c = Carriere()
         c.acte, c.rang, c.credits = 4, 2, 30000
-        self.assertTrue(any("retour" in p for p in c.empechements()))
-        c.reporter()
-        self.assertNotEqual(c.mission_suivante()["id"], "escorte_aurore")
-        self.assertNotEqual(c.mission_suivante()["vers"], "Terre")
-        c.reporter()
+        self.assertNotEqual(c.mission_suivante()["id"], "escorte_aurore")  # l'ONU ne demande que le faisable
+        self.assertEqual(c.en_attente()[0]["id"], "escorte_aurore")
+        self.assertEqual(c.empechements(), [])
         c._agrandir_cale()  # une aile sous la passerelle, bâtie comme le ferait un joueur
         c.poser("coque", [(x, 11) for x in range(3, 15)] + [(x, y) for y in (9, 10) for x in (3, 14)])
         cale = [(x, y) for y in (9, 10) for x in range(4, 14)]

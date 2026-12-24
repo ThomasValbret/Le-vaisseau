@@ -202,7 +202,7 @@ def _article(nom, le, la, les, l_, sans):
 
 
 def de(x):
-    return _article(_fiche(x).nom, "du ", "de la ", "des ", "de l'", lambda n: ("d'" if n[0] in "AEÉHIOUaeéiou" else "de ") + n)
+    return _article(_fiche(x).nom, "du ", "de la ", "des ", "de l'", lambda n: ("d'" if n[0] in "AEÉHIOUaeéiou" and not n.startswith("Haut") else "de ") + n)
 
 
 def a(x):

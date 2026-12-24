@@ -5,12 +5,15 @@ Le vaisseau : 2155-2255
 - [Équipage et histoires](docs/equipage_et_histoires.md)
 - [Le monde autour du vaisseau](docs/monde.md)
 - [Organisations et flux](docs/organisations_et_flux.md) : `python3 -m societe`
+- [L'information](docs/information.md) : réseaux saturés, lignes piratées et dépêches officielles, `python3 -m societe 7 5 ondes`
+- [Habitats sur mesure et évènements du monde](docs/habitats_et_evenements.md) : origine, objectif, budget, défenses ; ce dont naissent les missions
 - [Système solaire, personnalités et habitats](docs/systeme_et_volontes.md)
 - [Évolution](docs/evolution.md)
 - [Arbre des technologies](docs/technologies.md)
 - [Objets et drones](docs/objets.md) : ce que les technologies permettent, `python3 -m objets`
 - [Annexe : ce que nimGen_pyGen peut apporter](docs/annexe_nimgen.md)
 - [Carrière et chantier](docs/carriere_et_chantier.md) : première partie jouable, `python3 -m chantier`
+- [Dépêches et garants](docs/depeches.md) : porter un acte officiel, et ceux qui veulent l'arrêter
 - [Missions, grades et vaisseaux](docs/missions_et_vaisseaux.md) : ce que l'on gagne et ce que cela ouvre
 - [La vie personnelle](docs/vie_personnelle.md) : matériel, implants, logement, études
 - [Le commandement](docs/commandement.md) : pavillons, révoltes et succession

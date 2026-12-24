@@ -12,6 +12,8 @@ from societe import reseau as SO
 from . import allegeance as A
 from . import contenu as C
 from . import histoire as H
+from .conversions import version
+from .conversions import choix as _c
 
 ECLAT = 8          # service gagné en un seul choix : à partir de là, c'est une action d'éclat
 OFFRES = 5         # par port, en plus de l'ordre en cours
@@ -19,13 +21,9 @@ PAR_NIVEAU = 0.5   # gain de plus par niveau
 CONTACT = 5        # ce que rapporte une mission tenue ; un abandon coûte autant
 
 
-def _c(texte, suite, eclat=False, exige=None, poste=None, combat=None, **effets):
-    r = {"texte": texte, "suite": suite, "effets": ({"eclat": True} if eclat else {}) | effets}
-    return r | ({"exige": exige} if exige else {}) | ({"poste": poste} if poste else {}) | ({"combat": combat} if combat else {})
-
-
 # grade : à partir duquel on la propose. credits, influence : au niveau 0, pour un trajet moyen.
 # clients : genres d'organisations. libre : proposée aussi à un vaisseau sans l'ONU. quete : unique, laisse ce souvenir.
+# requis : tuiles sans lesquelles on ne part pas. suites : étapes de plus, quand il faut décider plusieurs fois.
 # Dans les effets, « contact » s'ajoute au client, « manque » retire cette part du gain, « choc » grandit avec le niveau.
 # « combat » nomme un objectif de vaisseau/objectifs.py : le combat joué remplace alors le choc et décide de l'issue.
 TYPES = {
@@ -131,6 +129,62 @@ TYPES = {
                   _c("Le prendre en remorque", "Il vous suit au bout d'un câble, lentement, comme un animal blessé.", exige="sas", jours=8, epave=True, confiance_tous=10),
                   _c("Démonter ce qui se vend", "Trois jours de clés et de lampes frontales.", jours=3, butin=2200),
                   _c("Relever la position, et laisser les morts en paix", "Le client enverra un prêtre avant un remorqueur.", contact=6))},
+    "repris": {"nom": "Vaisseau volé à reprendre", "grade": 1, "credits": 2200, "influence": 4, "clients": ("corporation", "etat", "onu", "syndicat"), "libre": True, "rare": 3,
+               "ordre": "On a volé un vaisseau, et l'on sait où il dort. Rapportez-le, sans demander comment il a été perdu.",
+               "texte": "Il est à quai dans un port sans nom, avec une peinture fraîche. Une seule personne le garde, et elle dort.", "choix": (
+                   _c("Entrer, réveiller le garde, et partir avec", "Il vous demande un reçu. Vous en écrivez un.", eclat=True, exige="sas", jours=2, contact=6),
+                   _c("Racheter le vaisseau aux voleurs", "Ils comptent deux fois. Le client rembourse, en partie.", manque=0.5, contact=3),
+                   _c("Le reprendre, et le garder", "Au client, vous direz que vous êtes arrivé trop tard.", exige="sas", jours=2, prise=True, manque=1, contact=-15, confiance_tous=-15),
+                   _c("Repartir sans lui", "La peinture était encore humide.", manque=0.9, contact=-4))},
+    # Guerre, secours et maintien de la paix. L'ordre met des minutes ou des heures à venir : on décide sans lui.
+    "mine": {"nom": "Galerie effondrée", "grade": 0, "credits": 600, "influence": 6, "clients": ("syndicat", "corporation", "ong", "onu"), "libre": True,
+             "ordre": "Des mineurs sont coincés sous la glace. Les robots de secours attendent une autorisation qui ne vient pas.",
+             "texte": "Vingt-six personnes, quatre heures d'air. Le robot de forage refuse de creuser : son modèle prévoit deux morts, et il lui faut un humain pour signer.", "choix": (
+                 _c("Signer, et descendre avec le robot", "Il creuse à l'endroit que vous montrez. Vingt-six remontent. Vous relisez longtemps votre signature.", eclat=True, choc=200, confiance_tous=30, contact=8),
+                 _c("Percer d'abord un conduit d'air", "Cela prend deux jours, et tout le monde respire.", exige="atelier", jours=2, contact=5),
+                 _c("Attendre l'autorisation", "Elle arrive au bout de cinq heures. Elle est complète, et bien écrite.", manque=0.7, contact=-8, confiance_tous=-30))},
+    "otages": {"nom": "Prise d'otages", "grade": 1, "credits": 1500, "influence": 9, "clients": ("onu", "etat", "corporation"), "libre": True,
+               "ordre": "Un équipage tient sa propre station, et ses passagers avec. On veut quelqu'un qui puisse parler sans délai de transmission.",
+               "suite": {"otages": True, "cible": "la station"},
+               "texte": "Une voix fatiguée répond. Elle demande de l'air, un avocat et des excuses. Derrière elle, un enfant chante.", "choix": (
+                   _c("Donner l'air tout de suite, sans rien demander", "Deux bouteilles dans le sas. Six passagers sortent en échange, sans qu'on l'ait demandé.", contact=2, confiance_tous=10),
+                   _c("Faire traîner, le temps d'écouter les cloisons", "On sait désormais où sont les gens, et qui dort.", poste="renseignement", jours=1),
+                   _c("Poser un ultimatum", "La voix se tait. L'enfant aussi.", contact=-2, confiance_tous=-10)),
+               "suites": (("Un coup de feu. La liaison est bonne, l'ordre d'intervenir est à trente minutes-lumière. Vous avez environ une minute.", (
+                   _c("Entrer, tout de suite", "Quarante secondes, trois portes. Le coup était parti tout seul, et l'homme pleurait déjà.", eclat=True, exige="sas", poste="securite", combat="assaut", choc=150, contact=8),
+                   _c("Rester en ligne, et parler", "Vous parlez du chant de l'enfant. Au bout d'une heure, la porte s'ouvre de l'intérieur.", eclat=True, poste="transmissions", contact=6),
+                   _c("Attendre l'ordre", "L'ordre est d'intervenir. Il a une heure de retard.", manque=0.6, contact=-6, confiance_tous=-30))),)},
+    "pacification": {"nom": "Maintien de la paix", "grade": 1, "credits": 1200, "influence": 10, "clients": ("onu", "ong", "etat"), "libre": True,
+                     "ordre": "Un cessez-le-feu tient depuis neuf jours. Il faut quelqu'un entre les deux lignes, et que ce quelqu'un ne soit pas une machine.",
+                     "texte": "Au matin, chaque camp accuse l'autre d'avoir déplacé une balise de quarante mètres.", "choix": (
+                         _c("Mesurer vous-même, à pied, avec un délégué de chaque camp", "Onze mètres. Une erreur de cadastre. On rit, puis on se souvient qu'on ne se parle pas.", jours=1, contact=4),
+                         _c("Trancher d'après l'archive", "Les deux cartes sont justes : elles n'ont pas la même année.", exige="archive", contact=3),
+                         _c("Donner raison au plus fort", "Le calme dure le temps de le dire.", contact=-4)),
+                     "suites": (("La nuit, un groupe armé avance vers la ligne. Ils sont jeunes, et ne savent pas que vous les voyez.", (
+                         _c("Allumer tous vos feux, et marcher vers eux", "Ils s'arrêtent. Un seul homme, bras levés, c'est plus difficile à viser qu'un vaisseau.", eclat=True, choc=200, confiance_tous=20, contact=8),
+                         _c("Tirer un coup de semonce", "Ils courent. L'autre camp a tout entendu, et double ses gardes.", exige="arme", contact=1),
+                         _c("Ne rien voir", "Au matin, il manque deux balises et un homme.", manque=0.5, contact=-7, confiance_tous=-20))),)},
+    "ligne": {"nom": "Tenir une ligne", "grade": 2, "credits": 3000, "influence": 9, "clients": ("onu", "etat"), "requis": ("antimissile",),
+              "ordre": "Une flotte de machines avance. Les vôtres aussi. Les états-majors sont à une heure-lumière, et veulent un humain sur place pour dire quand.",
+              "texte": "Vos machines demandent la permission de tirer les premières. Elles donnent soixante et onze chances sur cent, et onze secondes pour répondre.", "choix": (
+                  _c("Refuser : tant que personne n'a tiré, rien n'est commencé", "Onze secondes passent. En face, quelqu'un a répondu la même chose.", choc=200, contact=2),
+                  _c("Accorder la permission", "La première salve part avant la fin de votre phrase.", choc=350, confiance_tous=-10),
+                  _c("Demander confirmation à l'état-major", "Deux heures. La question n'a plus de sens quand la réponse arrive.", choc=600, manque=0.3, contact=-4)),
+              "suites": (("Un transport civil traverse la ligne, transpondeur allumé. Votre système le classe comme un leurre. Votre veilleur dit avoir vu quelqu'un au hublot.", (
+                  _c("Croire votre veilleur, et couvrir le transport", "Quatre cents personnes passent sous votre ventre. Aucune ne saura ce que cela a coûté.", eclat=True, choc=450, confiance_tous=30, contact=6),
+                  _c("Le faire suivre par vos drones", "C'était bien un transport. L'un des drones y a laissé une aile.", exige="hangar", contact=4),
+                  _c("Croire le système", "Ce n'était pas un leurre.", manque=0.5, contact=-10, confiance_tous=-60))),)},
+    "assaut": {"nom": "Assaut d'une station", "grade": 3, "credits": 5200, "influence": 11, "clients": ("etat", "onu", "corporation"), "requis": ("arme", "sas"),
+               "etape": {"cible": "la station"}, "suite": {"scene": "reddition"},
+               "ordre": "Une station armée ferme un couloir entier. Elle abrite des soldats, et ceux qui leur font la cuisine.",
+               "texte": "La station vous accroche avec quatre radars. Son commandant vous donne le nombre de civils à bord. Vous n'avez aucun moyen de vérifier.", "choix": (
+                   _c("Lui laisser une heure pour évacuer", "Neuf navettes sortent. Il en profite pour réparer une tourelle.", choc=300, contact=2, confiance_tous=10),
+                   _c("Viser les radars et les tourelles, rien d'autre", "La station est aveugle, et entière.", exige="arme", combat="assaut", choc=400, contact=4),
+                   _c("Tirer avant qu'elle ne soit prête", "Elle ne le sera jamais.", choc=150, confiance_tous=-50, contact=-2)),
+               "suites": (("La station ne tire plus. Un sas s'ouvre. On vous fait signe, ou l'on vous tend un piège. L'ordre est à quarante minutes.", (
+                   _c("Entrer, arme basse", "Le commandant vous tend une liste : les noms de tous ceux qui sont encore en vie. Elle est exacte.", eclat=True, choc=250, contact=8),
+                   _c("Exiger qu'ils sortent un par un", "Cela prend trois jours. Personne ne tire.", jours=3, contact=4),
+                   _c("Vous retirer", "Le couloir reste fermé.", manque=0.7, contact=-8))),)},
     # Quêtes : une seule fois, pour qui a gagné la confiance du client.
     "noms_de_pallas": {"nom": "Les voix de Pallas", "grade": 1, "credits": 800, "influence": 9, "client": "pallas", "contact": 15, "quete": "quete_pallas",
                        "ordre": "L'enregistreur de la station est retrouvé. Les familles ne le confieront ni à un réseau, ni à un drone, ni à l'ONU.",
@@ -167,6 +221,50 @@ def lier(c, o, points):
                 c.contacts[x] = max(-100, c.contacts[x] - 2)
 
 
+# --- La difficulté --------------------------------------------------------------------
+# Une offre qui n'est pas de l'ONU ignore qui vous êtes : trop simple, juste, ou hors de portée.
+ECARTS = (-2, -1, -1, 0, 0, 1, 2)
+NIVEAU_MAX = 5
+EQUIPAGES = (0, 11, 18, 40, 90, 140)  # à bord, pour une offre au-dessus de votre grade
+
+
+def niveau(c, type_, onu, plancher=0):
+    n = _tirage(c, type_, "niveau")
+    return max(plancher, c.rang - n % 2 if onu else min(NIVEAU_MAX, c.rang + ECARTS[n % len(ECARTS)]))
+
+
+def exiger(c, m):
+    """Au-dessus de votre grade, le client veut du monde à bord."""
+    if m["niveau"] > c.rang:
+        m["personnes"] = EQUIPAGES[m["niveau"]]
+    return m
+
+
+def obstacles(c, m):
+    """Ce qui met une mission hors de portée du vaisseau tel qu'il est, même en parfait état."""
+    p = []
+    cabines = m.get("passagers", 0) - c.vaisseau.somme("passagers")
+    if cabines > 0:
+        p.append(f"il manque {cabines} cabine(s)")
+    if m.get("personnes", 0) > c.personnes():
+        p.append(f"il faut {m['personnes']} personnes à bord")
+    p += [f"il faut : {C.TUILES[x]['nom'].lower()}" for x in m.get("requis", ()) if not c.vaisseau.nombre(x)]
+    jours = c.trajet(m)
+    portee = min(c.autonomie(m), c.vaisseau.bilan(c.charge(), c.personnes(m))["ergols"])
+    if jours and m.get("ravitaille"):
+        jours //= 2  # l'aller est fourni
+    if not jours or jours > portee:
+        p.append("trop loin pour vos réserves")
+    return p
+
+
+def difficulte(c, m):
+    if obstacles(c, m):
+        return "hors de portée"
+    ecart = m["niveau"] - c.rang
+    return "ambitieuse" if ecart > 0 else "à votre mesure" if ecart > -2 else "très simple"
+
+
 def _tirage(c, *cles):
     return H.tirage(c.graine, "offre", c.lieu, c.jour - c.quai, *cles)
 
@@ -176,9 +274,9 @@ def _genre(c, o):
     return "etat" if g == "cite" else g  # une cité devenue indépendante commande comme un État
 
 
-def _habitat(c, type_, client, vers):
-    """Une mission sur deux passe par un habitat de la région du port d'arrivée, celui du client s'il en a un. Les Confins sont loin : on en revient par la Ceinture."""
-    if _tirage(c, type_, "habitat") % 2:
+def _habitat(c, type_, client, vers, cadre):
+    """Une mission en vol sur deux, et toute mission d'habitat, passe par un habitat de la région du port d'arrivée, celui du client s'il en a un. Les Confins sont loin : on en revient par la Ceinture."""
+    if cadre != "habitat" and _tirage(c, type_, "habitat") % 2:
         return None
     regions = (vers, "Confins") if vers == "Ceinture" and c.rang else (vers,)
     lieux = [h for h in B.escales(c.societe) if h["region"] in regions]
@@ -194,34 +292,52 @@ def _clients(c, t):
 
 
 def gains(type_, niveau, vers, de, ua=None):
-    """(crédits, influence) d'une offre. Un long trajet paie plus ; la Lune, à côté, paie moins."""
-    t, ua = TYPES[type_], ua or C.DISTANCES.get((de, vers)) or C.DISTANCES[vers, de]
+    """(crédits, influence) d'une offre."""
+    return gain(TYPES[type_]["credits"], TYPES[type_]["influence"], niveau, ua or C.DISTANCES.get((de, vers)) or C.DISTANCES[vers, de])
+
+
+def gain(credits_, influence, niveau, ua):
+    """Un long trajet paie plus ; la Lune, à côté, paie moins."""
     distance = 0.35 + 0.4 * min(2.8, ua) + 0.1 * max(0, ua - 2.8)
     proche = 0.5 if ua < 0.1 else 1  # d'un quai à l'autre, personne ne s'en souvient longtemps
-    return round(t["credits"] * (1 + PAR_NIVEAU * niveau) * distance / 10) * 10, round(t["influence"] * (1 + PAR_NIVEAU * niveau / 2) * proche)
+    return round(credits_ * (1 + PAR_NIVEAU * niveau) * distance / 10) * 10, round(influence * (1 + PAR_NIVEAU * niveau / 2) * proche)
 
 
-def _offre(c, type_, client):
-    t = TYPES[type_]
-    ports = [l for l in A.ouverts(c) if l != c.lieu]
-    vers = ports[_tirage(c, type_, "vers") % len(ports)]
-    niveau = max(t["grade"], c.rang - _tirage(c, type_, "niveau") % 2)
-    h = _habitat(c, type_, client, vers)
-    troncons = [max(0.003, B.trajet(c.societe, a, b, c.monde["mois"])) for a, b in ((c.lieu, h["id"]), (h["id"], vers))] if h else None
-    portee = min(c.autonomie(), c.vaisseau.bilan()["ergols"])
-    if h and (c.trajet({"troncons": troncons}) or 999) > portee:
-        h = None  # trop loin pour ce vaisseau : on ne lui propose pas ce détour
-    credits_, influence = gains(type_, niveau, vers, c.lieu, sum(troncons) if h else None)
-    choix = []
-    for x in t["choix"]:
+def _etape(texte, choix, niveau, force=None, **plus):
+    """Les chocs, les butins et le service grandissent avec le niveau."""
+    r = []
+    for x in choix:
         e = dict(x["effets"])
         if "choc" in e:
             e["choc"] = round(e["choc"] * (1 + 0.25 * niveau))
         if "butin" in e:
             e["butin"] = round(e["butin"] * (1 + PAR_NIVEAU * niveau))
         e["service"] = 5 + 2 * niveau if e.get("eclat") else 2
-        choix.append({**x, "effets": e})
-    nom = O.org(c.societe, client).nom
+        r.append({**x, "effets": e})
+    if any("combat" in x for x in r):
+        plus = {"but": "voler", "force": min(3, niveau) if force is None else force, **plus}
+    return {"moment": "route", "texte": texte, "choix": r, **plus}
+
+
+def force(c, niveau, onu):
+    """De 0 à 3, pour un combat. L'ONU tient compte de ceux que vous avez à bord."""
+    return min(3, niveau, *([0 if c.personnes() < 15 else 1 if c.personnes() < 40 else 2 if c.personnes() < 80 else 3] if onu else []))
+
+
+def _offre(c, type_, client):
+    t, onu = TYPES[type_], _genre(c, client) == "onu"
+    cadre = ("vaisseau", "habitat")[_tirage(c, type_, "cadre") % 2]
+    t = version(type_, t, cadre)
+    ports = [l for l in A.ouverts(c) if l != c.lieu]
+    vers = ports[_tirage(c, type_, "vers") % len(ports)]
+    rang = niveau(c, type_, onu or "quete" in t, t["grade"])
+    h = _habitat(c, type_, client, vers, cadre)
+    troncons = [max(0.003, B.trajet(c.societe, a, b, c.monde["mois"])) for a, b in ((c.lieu, h["id"]), (h["id"], vers))] if h else None
+    portee = min(c.autonomie(), c.vaisseau.bilan()["ergols"])
+    if h and (c.trajet({"troncons": troncons}) or 999) > portee:
+        h = None  # trop loin pour ce vaisseau : on ne lui propose pas ce détour
+    credits_, influence = gains(type_, rang, vers, c.lieu, sum(troncons) if h else None)
+    nom, f = O.org(c.societe, client).nom, force(c, rang, onu)
     detour, ou = {}, ""
     chef = c.societe["ames"].get(c.societe["orgs"][client]["dirigeant"])
     if chef:
@@ -230,9 +346,9 @@ def _offre(c, type_, client):
         astre = B.lieu(B.generer(c.societe["graine"])[h["corps"]], h["nature"])
         detour = {"etape": {"id": h["id"], "nom": h["nom"]}, "troncons": troncons}
         ou = f" Arrêt prévu {O.a_ville(h['nom'])}, {B.NATURES[h['nature']].nom} {astre}."
-    return {"id": "contrat", **detour, "type": type_, "client": client, "niveau": niveau, "titre": t["nom"], "de": c.lieu, "vers": vers, "delai": 60,
-            "indemnite": round(credits_ * c.statut()["indemnite"]), "influence": influence, **({"passagers": t["passagers"]} if "passagers" in t else {}),
-            "ordre": f"Client : {nom}.{ou} {t['ordre']}", "etapes": [{"moment": "route", "texte": t["texte"], "choix": choix}]}
+    return exiger(c, {"id": "contrat", **detour, "type": type_, "client": client, "niveau": rang, "titre": t["nom"], "de": c.lieu, "vers": vers, "delai": 60,
+            "indemnite": round(credits_ * c.statut()["indemnite"]), "influence": influence, **{k: t[k] for k in ("passagers", "requis") if k in t},
+            "ordre": f"Client : {nom}.{ou} {t['ordre']}", "etapes": [_etape(t["texte"], t["choix"], rang, f, **t.get("etape", {})), *(_etape(x, choix, rang, f, **t.get("suite", {})) for x, choix in t.get("suites", ()))]})
 
 
 def offres(c):
@@ -241,21 +357,42 @@ def offres(c):
         return []
     possibles = []
     for k, t in TYPES.items():
-        if c.rang < t["grade"] or not (c.onu or c.allegeance["statut"] == "service" or t.get("libre") or "quete" in t):
+        if c.rang + max(ECARTS) < t["grade"] or not (c.onu or c.allegeance["statut"] == "service" or t.get("libre") or "quete" in t):
             continue
         if "rare" in t and _tirage(c, k, "rare") % t["rare"]:
             continue
-        clients = _clients(c, t)
+        clients = [o for o in _clients(c, t) if c.rang >= t["grade"] or "client" not in t and _genre(c, o) != "onu"]
         if clients:
             client = max(clients, key=lambda o: (contact(c, o) // 5 + _tirage(c, k, o) % 10, o))  # un contact pense à vous plus souvent
             possibles.append(("quete" not in t, -t["grade"] if _tirage(c, k) % 2 else 0, _tirage(c, k, "ordre"), k, client))
-    return [_offre(c, k, client) for *_, k, client in sorted(possibles)[:OFFRES]]
+    r, reste = [], [_offre(c, k, client) for *_, k, client in sorted(possibles)]
+    for m in reste:
+        if _genre(c, m["client"]) == "onu" and obstacles(c, m):
+            continue  # l'ONU ne demande que ce que ce vaisseau peut faire
+        r.append(m)
+    faisables = [m for m in r[OFFRES:] if not obstacles(c, m)]
+    r = r[:OFFRES]
+    if faisables and all(obstacles(c, m) for m in r):
+        r[-1] = faisables[0]
+    return r
+
+
+def manque(c):
+    """La part du gain perdue en route. Un assaut manqué ne vaut presque rien."""
+    n = c.mission.get("manque", 0)
+    return max(0.8, n) if c.mission.get("assaut") in ("repoussee", "abandonnee") else n
 
 
 def terminer(c, m):
     """Ce que l'on gagne à l'arrivée, en plus de l'indemnité. Renvoie l'influence obtenue par faction."""
-    part = max(0, 1 - c.mission.get("manque", 0))
-    f, servi = O.FACTION[O.org(c.societe, m["client"]).lieu], A.servi(c)
+    part = max(0, 1 - manque(c))
+    civils = c.mission.get("civils", 0)
+    if civils:
+        lier(c, m["client"], -min(20, civils))
+        for p in c.equipage.values():
+            p["confiance"] = max(0, p["confiance"] - min(150, 5 * civils))
+        c.noter(f"{civils} civils sont morts. À bord, on connaît le chiffre exact.")
+    f, servi = O.FACTION.get(O.org(c.societe, m["client"]).lieu, "ONU"), A.servi(c)
     n = round(m["influence"] * min(1, part))
     recu = {f: n}
     if servi != f:
@@ -263,7 +400,7 @@ def terminer(c, m):
     for k, v in recu.items():
         c.relations[k] += v
     lier(c, m["client"], CONTACT if part > 0.5 else -CONTACT)
-    q = TYPES[m["type"]].get("quete")
+    q = TYPES.get(m["type"], {}).get("quete")
     if q:
         c.quetes.append(q)
     return {k: v for k, v in recu.items() if v}
