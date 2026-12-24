@@ -17,8 +17,9 @@ const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let choixCombat = null, etat, empreinte = null, choisi = null, onglet = "equipage", vitesse = 0, derniere = 1, occupe = false, enfonce = false, attente = false, style = "leche";
 try { style = localStorage.getItem("vaisseau-style") || style; } catch {}
 const gens = {};              // positions affichées
-const VITESSES = {bord: [1, 5, 20, 60], bataille: [1, 10, 30, 60], scene: [1, 2, 4]};
+const VITESSES = {bord: [1, 10, 60, 360, 1440, 4320], bataille: [1, 10, 30, 60], scene: [1, 2, 4]};
 const UNITES = {bord: "minutes de bord par seconde", bataille: "secondes de combat par seconde", scene: "minutes par trois secondes"};
+const DITES = {1: "1 min/s", 10: "10 min/s", 60: "1 h/s", 360: "6 h/s", 1440: "1 jour/s", 4320: "3 jours/s"};
 
 /* ---------- Échanges ---------- */
 async function demander(d) {
@@ -42,9 +43,9 @@ function recevoir(e) {
   if (e.refus) noter(e.refus, "mal");
   for (const x of e.evenements) if (e.mode === "bord" || x.type !== "bataille") noter(x.texte, x.pause ? "mal" : "");
   if (e.evenements.some(x => x.pause) || avant && avant.mode !== e.mode || e.scene?.question && e.scene.question.texte !== avant?.scene?.question?.texte) vitesse = 0;
-  if (e.gens) for (const g of e.gens) { metiers[g.nom] = g.specialite; const p = gens[g.nom]; if (!p) gens[g.nom] = {x: g.case[0], y: g.case[1], route: []}; else { p.route.push(...g.trace); if (p.route.length > 90 || calme) { p.route = []; [p.x, p.y] = g.case; } } }
+  if (e.gens) for (const g of e.gens) { metiers[g.nom] = g.specialite; const p = gens[g.nom]; if (!p) gens[g.nom] = {x: g.case[0], y: g.case[1], route: []}; else { p.but = g.case; if (calme) { p.route = []; [p.x, p.y] = g.case; } else if (!p.route.length && g.trace.length && Math.abs(g.trace[0][0] - p.x) + Math.abs(g.trace[0][1] - p.y) <= 1) p.route = [...g.trace]; } }
   if (e.gens && (!choisi || !e.gens.some(g => g.nom === choisi))) choisi = e.capitaine;
-  if (avant?.mode !== e.mode) { vus.clear(); $("menu").hidden = true; }
+  if (avant?.mode !== e.mode) { derniere = 1; vus.clear(); $("menu").hidden = true; }
   afficher();
 }
 const notes = [];
@@ -57,7 +58,7 @@ function horloge(t) {
   if (vitesse && etat && !occupe && !document.hidden) {
     compte += dt / 1000 * vitesse / (etat.mode === "scene" ? 3 : 1);
     if (etat.mode === "scene") { if (compte >= 1 && etat.scene.auto) { compte = 0; taper(etat.scene.auto); } }
-    else if (compte >= 1 && (vitesse === 1 || t - envoi > 200)) { const n = Math.min(120, Math.floor(compte)); compte -= n; envoi = t; etat.mode === "bataille" ? combat("avancer", {n}) : demander({type: "temps", n}); }
+    else if (compte >= 1 && (vitesse === 1 || t - envoi > 200)) { const n = Math.min(etat.mode === "bord" ? 1440 : 120, Math.floor(compte)); compte -= n; envoi = t; etat.mode === "bataille" ? combat("avancer", {n}) : demander({type: "temps", n}); }
   } else if (!vitesse) compte = 0;
   animer(dt, t); requestAnimationFrame(horloge);
 }
@@ -66,7 +67,7 @@ function regler(v) { if (v) derniere = v; vitesse = v; compte = v ? 1 : 0; vus.d
 document.addEventListener("keydown", e => {
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || !$("atelier").hidden) return;
   if (e.code === "Space") { e.preventDefault(); regler(vitesse ? 0 : derniere); }
-  else if (/^[1-4]$/.test(e.key) && etat) { const v = VITESSES[etat.mode][e.key - 1]; if (v) regler(v); }
+  else if (/^[1-6]$/.test(e.key) && etat) { const v = VITESSES[etat.mode][e.key - 1]; if (v) regler(v); }
   else if (e.key === "Escape") $("menu").hidden = true;
 });
 // Rien n'est redessiné sous le doigt : un bouton remplacé pendant l'appui perdrait le clic.
@@ -89,7 +90,7 @@ function afficher() {
   if (table_) { vitesse = 0; $("temps").hidden = true; return afficherAtelier(); } $("temps").hidden = false;
   const temps = VITESSES[m], peut = m === "scene" ? !!etat.scene.auto : m === "bataille" ? !etat.bataille.fin : !etat.decision;
   if (!peut) vitesse = 0;
-  maj("temps", [m, vitesse, peut], () => [bouton("❚❚", () => regler(0), {"aria-pressed": !vitesse, title: "Pause (espace)", "aria-label": "Pause"}), ...temps.map((v, i) => bouton("×" + v, () => regler(v), {"aria-pressed": vitesse === v, disabled: !peut, title: `${v} ${UNITES[m]} (${i + 1})`}))]);
+  maj("temps", [m, vitesse, peut], () => [bouton("❚❚", () => regler(0), {"aria-pressed": !vitesse, title: "Pause (espace)", "aria-label": "Pause"}), ...temps.map((v, i) => bouton(m === "bord" ? DITES[v] : m === "bataille" && v === 1 ? "Temps réel" : "×" + v, () => regler(v), {"aria-pressed": vitesse === v, disabled: !peut, title: `${v} ${UNITES[m]} (touche ${i + 1})`}))]);
   $("sauver").disabled = m !== "bord"; $("style").hidden = m === "bataille"; $("style").textContent = style === "tuiles" ? "Style léché" : "Style tuiles";
   if (m === "bord") afficherBord(); else if (m === "scene") afficherScene(); else afficherCombat();
 }
@@ -209,8 +210,9 @@ function animer(dt, t) {
   if (!etat) return;
   if (etat.mode === "bataille") { if (sale) { sale = false; tactique(); } return; }
   if (!rendu.plan) return;
-  const pas = dt / 1000 * Math.max(8, Math.min(60, vitesse * 14)) * (etat.mode === "bord" ? 1 : .4);
-  for (const g of Object.values(gens)) { let reste = g.route.length > 40 ? pas * 3 : pas; while (g.route.length && reste > 0) { const [a, b] = g.route[0], d = Math.hypot(a - g.x, b - g.y); sale = true; if (a !== g.x || b !== g.y) g.sens = Math.abs(a - g.x) > Math.abs(b - g.y) ? a > g.x ? "droite" : "gauche" : b > g.y ? "bas" : "haut"; if (d <= reste) { g.x = a; g.y = b; g.route.shift(); reste -= d; } else { g.x += (a - g.x) / d * reste; g.y += (b - g.y) / d * reste; reste = 0; } } }
+  // Les gens marchent toujours à leur pas : quand les heures défilent, on ne montre qu'une partie de leurs trajets.
+  const pas = dt / 1000 * (vitesse > 10 ? 7 : 5);
+  for (const g of Object.values(gens)) { if (!g.route.length && g.but && (g.but[0] !== g.x || g.but[1] !== g.y)) { g.route = trajet(g, g.but); if (!g.route.length) { [g.x, g.y] = g.but; sale = true; } } let reste = pas; while (g.route.length && reste > 0) { const [a, b] = g.route[0], d = Math.hypot(a - g.x, b - g.y); sale = true; if (a !== g.x || b !== g.y) g.sens = Math.abs(a - g.x) > Math.abs(b - g.y) ? a > g.x ? "droite" : "gauche" : b > g.y ? "bas" : "haut"; if (d <= reste) { g.x = a; g.y = b; g.route.shift(); reste -= d; } else { g.x += (a - g.x) / d * reste; g.y += (b - g.y) / d * reste; reste = 0; } } }
   if (etat.mode === "bord" && etat.objets.feux.length && !calme && t - dessine > 60) sale = true;
   if (sale && t - dessine > 30) { sale = false; dessine = t; etat.mode === "bord" ? dessinerBord() : dessinerScene(); }
 }
@@ -219,6 +221,11 @@ function jeton(x, y, couleur, lettres, marque, n = 1) {
   if (marque) { g.strokeStyle = marque; g.lineWidth = Math.max(2, r * .22); g.beginPath(); g.arc(a, b, r * 1.3, 0, 7); g.stroke(); }
   disque(g, a, b + r * .15, r, "#0008"); disque(g, a, b, r, couleur); g.strokeStyle = "#14161c"; g.lineWidth = Math.max(1, r * .12); g.beginPath(); g.arc(a, b, r, 0, 7); g.stroke();
   if (r > 6) { g.fillStyle = "#14161c"; g.font = `700 ${Math.round(r * (lettres.length > 2 ? .8 : 1))}px system-ui,sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(lettres, a, b + r * .06); }
+}
+function trajet(de, [bx, by]) {
+  const l = rendu.plan.largeur, passe = (x, y) => rendu.s(x, y)?.franchissable, a = Math.round(de.x) + Math.round(de.y) * l, b = bx + by * l, avant = new Map([[a, -1]]), file = [a];
+  for (let i = 0; i < file.length && !avant.has(b); i++) { const k = file[i], x = k % l, y = (k - x) / l; for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (passe(x + u, y + v) && !avant.has(k + u + v * l)) { avant.set(k + u + v * l, k); file.push(k + u + v * l); } }
+  const r = []; if (avant.has(b)) for (let k = b; k !== a; k = avant.get(k)) r.push([k % l, Math.floor(k / l)]); return r.reverse();
 }
 function silhouette(q, p, n) {
   const g = rendu.g, T = rendu.T, X = rendu.px(p.x + .5 + n * .3), Y = rendu.py(p.y + 1 - n * .14), marque = q.nom === choisi ? "#ffffff" : q.repos ? "#ff7d5c" : q.nom === etat.capitaine ? "#f0c75e" : null;

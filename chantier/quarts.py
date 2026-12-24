@@ -4,10 +4,14 @@ Le capitaine décide de tout ce qui n'est pas courant : qui s'occupe de quoi, da
 fait autre chose sur-le-champ. Manger, dormir et tenir ce qui a été confié se font seuls. Rien ici
 n'affiche ni ne lit d'horloge : avancer() joue des minutes, et s'arrête quand il faut décider.
 
+En voyage, on avance par pas de plusieurs minutes : chacun fait en un pas ce que ce temps permet, sans que
+l'on suive chacun de ses gestes. Un feu ou un blessé que l'on porte ramène à la minute.
+
 Tout tient dans c.vie["quarts"]. Sans cette clé, la carrière se joue par jours entiers, comme avant.
 """
 
 from heapq import heappop, heappush
+from math import ceil
 
 from . import infirmerie as INF
 from . import objets_bord as OB
@@ -19,6 +23,7 @@ from .vaisseau import VOISINS, Interdit
 
 HEURE, JOUR = 60, 1440
 PAS = 25                 # cases parcourues en une minute
+PAS_MAX = 30             # minutes d'un seul coup, au plus
 CHARGE = 10              # et en portant quelqu'un
 MARCHE = 300             # état sous lequel une tuile ne sert plus
 FORTUNE = 600            # une réparation de route ne remet pas à neuf
@@ -65,6 +70,7 @@ class Plan:
     """Le vaisseau tel qu'on y marche. À refaire quand il change."""
 
     def __init__(self, c):
+        self.dt = 1              # minutes que dure le pas en cours
         self.vaisseau, cases = c.vaisseau, c.vaisseau.cases
         self.sol = {k for k, d in cases.items() if d["structure"] and TUILES[d["structure"]["type"]].get("passage")}
         self.tuiles = {}
@@ -74,7 +80,7 @@ class Plan:
         self.piece = {k: i for i, (cs, _) in enumerate(volumes) for k in cs}
         self.air = {k for cs, etanche in volumes if etanche for k in cs}
         self.libres = sorted(k for k in self.sol if not cases[k]["equipement"] and cases[k]["structure"]["type"] == "pont")
-        self._pres = {}
+        self._pres, self._ilot = {}, {}
 
     def tuiles_electriques(self):
         return [(k, t) for type_, l in sorted(self.tuiles.items()) if TUILES[type_].get("energie") for k, t in l]
@@ -86,6 +92,19 @@ class Plan:
             # Une tuile extérieure se règle depuis l'endroit du bord le plus proche.
             self._pres[case] = r or sorted(self.sol, key=lambda k: (abs(k[0] - case[0]) + abs(k[1] - case[1]), k))[:1]
         return self._pres[case]
+
+    def ilot(self, case):
+        """Toutes les cases que l'on peut rejoindre à pied depuis celle-ci."""
+        if case not in self._ilot:
+            vues, file = {case}, [case]
+            while file:
+                x, y = file.pop()
+                for dx, dy in VOISINS:
+                    if (b := (x + dx, y + dy)) in self.sol and b not in vues:
+                        vues.add(b)
+                        file.append(b)
+            self._ilot.update(dict.fromkeys(vues, vues))
+        return self._ilot[case]
 
     def postes(self, types):
         """Cases de travail du premier type de tuile présent à bord."""
@@ -402,9 +421,15 @@ def _aller(plan, g, cases, allure=PAS):
     if ici in cases:
         g["chemin"] = []
         return True
+    if plan.dt * allure >= 200:  # en tant de minutes on traverse n'importe quel vaisseau : le trajet exact ne compte plus
+        la = [k for k in cases if k in plan.ilot(ici)]
+        g["chemin"] = []
+        if la:
+            g["case"] = list(min(la, key=lambda k: (abs(k[0] - ici[0]) + abs(k[1] - ici[1]), k)))
+        return bool(la)
     if not g["chemin"] or tuple(g["chemin"][-1]) not in cases or tuple(g["chemin"][0]) not in plan.sol:
         g["chemin"] = [list(k) for k in plan.chemin(ici, cases) or ()]
-    pas, g["chemin"] = g["chemin"][:allure], g["chemin"][allure:]
+    pas, g["chemin"] = g["chemin"][:allure * plan.dt], g["chemin"][allure * plan.dt:]
     if pas:
         g["trace"] += pas
         g["case"] = pas[-1]
@@ -417,13 +442,13 @@ def _place(c, plan, nom, types, cle=""):
     return {cases[tirage(c.graine, "place", nom, cle, c.jour) % len(cases)]} if cases else set()
 
 
-def _travailler(c, plan, nom, g, k):
+def _travailler(c, plan, nom, g, k, minutes=None):
     t, poste = V.TACHES[k], f"{k}{c.vie['quarts']['minute'] // 45}"  # on passe d'un poste à l'autre
     g["fait"] = "va travailler : " + t["nom"].lower() if not _aller(plan, g, _place(c, plan, nom, t["quand"][0] or LIEUX.get(k, ("pilotage",)), poste)) else t["nom"].lower()
     if g["fait"].startswith("va "):
         return
     faits = c.vie["quarts"]["faits"]
-    faits[k] = faits.get(k, 0) + allure(c, nom, k) / HEURE
+    faits[k] = faits.get(k, 0) + allure(c, nom, k) * (minutes or plan.dt) / HEURE
 
 
 def _executer(c, plan, nom, g, evenements):
@@ -454,9 +479,9 @@ def _executer(c, plan, nom, g, evenements):
             return not g["chemin"]
         g["fait"] = "répare : " + TUILES[t["type"]]["nom"].lower()
         outille = _tient(g, "outils")
-        o["points"] = o.get("points", 0) + REPARER * (0.4 + _fiche(c, nom)["technique"] / 1000) / HEURE * (1 if outille else 0.4)
+        o["points"] = o.get("points", 0) + REPARER * (0.4 + _fiche(c, nom)["technique"] / 1000) / HEURE * (1 if outille else 0.4) * plan.dt
         entier = int(o["points"])
-        if outille and OB.user(c, g["porte"], 1 / JOUR):
+        if outille and OB.user(c, g["porte"], plan.dt / JOUR):
             g["porte"] = None
         if entier and t["etat"] // 100 != min(FORTUNE, t["etat"] + entier) // 100 and not OB.consommer(c, "composants", 1):  # une pièce tous les dix pour cent
             evenements.append(_evenement("bloque", f"{nom} n'a plus de pièces de rechange.", nom, g, pause=True))
@@ -496,7 +521,7 @@ def _executer(c, plan, nom, g, evenements):
             g["fait"] = "va se coucher"
             return False
         g["fait"] = "dort"
-    o["reste"] -= 1
+    o["reste"] -= plan.dt
     if o["reste"] > 0:
         return False
     if quoi == "etudier":
@@ -529,9 +554,15 @@ def _courant(c, plan, nom, g):
             if not _menage(c, plan, g):
                 _flaner(c, plan, nom, g)
             return
-        tache = next((k for k in g["taches"] if restant(c, k) > 0), None)
-        if tache:
-            _travailler(c, plan, nom, g, tache)
+        reste = plan.dt
+        for tache in g["taches"]:
+            if (r := restant(c, tache)) > 0:
+                minutes = min(reste, max(1, ceil(r / allure(c, nom, tache) * HEURE)))
+                _travailler(c, plan, nom, g, tache, minutes)
+                reste -= minutes
+                if reste <= 0:
+                    return
+        if reste < plan.dt:
             return
         if _menage(c, plan, g):
             return
@@ -624,7 +655,8 @@ def _ranger(c, plan, g, o):
         _ramasser(c, g, pile, n)
         o.update(charge=True, vers=list(cases[0]))
         g.update(chemin=[], fait="charge : " + OB.fiche(pile["objet"])["nom"].lower())
-        return False
+        if plan.dt == 1:
+            return False
     g["fait"] = "range : " + OB.fiche(g["porte"]["objet"])["nom"].lower()
     if not _aller(plan, g, set(plan.pres(tuple(o["vers"]))), CHARGE if OB.fiche(g["porte"]["objet"])["mains"] > 1 else PAS):
         return not g["chemin"]
@@ -749,21 +781,29 @@ def _evenement(type_, texte, qui=None, g=None, pause=False):
     return {"type": type_, "texte": texte, "qui": qui, "case": g and g["case"], "pause": pause}
 
 
-def avancer(c, minutes=1):
-    """Joue des minutes. S'arrête à la première qui demande une décision. Renvoie les évènements."""
+def _pressant(c):
+    """Vrai quand chaque minute compte : un feu, quelqu'un que l'on porte ou qui attend qu'on le porte."""
+    gens = c.vie["quarts"]["gens"]
+    return bool(OB.etat(c)["feux"]) or any(g["ordre"] and g["ordre"]["quoi"] in ("porter", "eteindre") or INF.jours(c, n) >= INF.GRAVE and g["case"] != (g.get("soin") or {}).get("case") for n, g in gens.items())
+
+
+def avancer(c, minutes=1, pas=1):
+    """Joue des minutes, par pas de `pas` au plus. S'arrête quand il faut décider. Renvoie les évènements."""
     q = activer(c)
     if c.mission and c.etape():
         return [_evenement("decision", "On attend votre décision.", pause=True)]
     plan, evenements = Plan(c), []
     for g in q["gens"].values():
         g["trace"] = []
-    for _ in range(minutes):
+    while minutes > 0:
+        dt = plan.dt = 1 if pas == 1 or _pressant(c) else min(pas - q["minute"] % pas, minutes, JOUR - q["minute"])
+        minutes -= dt
         if any(INF.malade(c, n) or "soin" in g for n, g in q["gens"].items()):
             for nom in INF.placer(c, plan):
                 evenements.append(_evenement("lits", f"Plus de lit pour {nom}, qui guérira moins bien sur sa couchette. À vous de dire qui garde l'infirmerie.", nom, q["gens"][nom], pause=True))
         for nom, g in q["gens"].items():
             for m in g["messages"]:
-                m["dans"] -= 1
+                m["dans"] -= dt
                 if m["dans"] <= 0:
                     _recevoir(c, nom, m["ordre"], m["ensuite"])
             g["messages"] = [m for m in g["messages"] if m["dans"] > 0]
@@ -780,7 +820,7 @@ def avancer(c, minutes=1):
                 _courant(c, plan, nom, g)
         if OB.etat(c)["feux"]:
             _incendie(c, plan, evenements)
-        q["minute"] += 1
+        q["minute"] += dt
         if q["minute"] >= JOUR:
             q["minute"] = 0
             evenements += _jour(c)

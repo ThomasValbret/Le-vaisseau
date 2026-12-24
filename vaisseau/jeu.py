@@ -36,7 +36,7 @@ from .moteur import OrdreInvalide
 from .sauvegarde import equiper
 from .section import CONSIGNES, ORDRES
 
-MINUTES_MAX, SECONDES_MAX = 240, 120
+MINUTES_MAX, SECONDES_MAX = 2880, 120
 CONSOLE = 60       # derniers textes gardés
 
 
@@ -127,7 +127,7 @@ class Jeu:
         if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= MINUTES_MAX:
             raise Interdit("Durée impossible.")
         self._au_calme()
-        self.evenements = Q.avancer(self.c, n)
+        self.evenements = Q.avancer(self.c, n, 1 if n <= 30 else 10 if n <= 120 else Q.PAS_MAX)   # de près, à la minute ; en voyage, par pas
         q = self.c.vie["quarts"]
         if q.get("rencontre") and (self.c.jour >= q["rencontre"][1] or not q["voyage"]):
             adversaire = q.pop("rencontre")[0]

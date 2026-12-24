@@ -178,6 +178,25 @@ class Voyager(unittest.TestCase):
             Q.avancer(c, 500)
         self.assertEqual(json.dumps(a.exporter(), sort_keys=True), json.dumps(b.exporter(), sort_keys=True))
 
+    def test_par_pas_ou_minute_par_minute_le_travail_est_le_meme(self):
+        def faire(pas):
+            c = neuve()
+            c.partir()
+            Q.avancer(c, 1439 - Q.QUARTS["matin"], pas)
+            return c
+        fin, gros = faire(1), faire(30)
+        self.assertEqual(fin.vie["quarts"]["minute"], gros.vie["quarts"]["minute"])
+        a, b = ({t["tache"]: t["fait"] for t in Q.tableau(c)} for c in (fin, gros))
+        self.assertGreater(sum(a.values()), 5)
+        self.assertAlmostEqual(sum(a.values()), sum(b.values()), delta=0.1 * sum(a.values()))
+
+    def test_un_feu_ramene_a_la_minute(self):
+        c = neuve()
+        Q.OB.allumer(c, next(k for k, t in c.vaisseau.tuiles() if t["type"] == "cuisine"))
+        self.assertTrue(Q._pressant(c))
+        Q.avancer(c, 1, 30)
+        self.assertTrue(any(g["ordre"] and g["ordre"]["quoi"] == "eteindre" for g in c.vie["quarts"]["gens"].values()))
+
     def test_sans_quarts_rien_ne_change(self):
         c = Carriere()
         c.partir()
