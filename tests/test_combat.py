@@ -167,6 +167,40 @@ class DronesEtPiratage(unittest.TestCase):
         self.assertLess(compte(100)[1], compte(100)[0] / 5)
 
 
+class Technologies(unittest.TestCase):
+    def test_chaque_effet_du_chantier_change_le_combat_dans_le_bon_sens(self):
+        def avec(**effets):
+            c = Combat(Partie("t", "vie", "debris", True), "optique", "militaire", "chasseur", effets=effets)
+            c.ordonner("leurres", 2)
+            c.ordonner("drones", "eclairage")
+            return c
+        nu = avec()
+        for cle in ("tir", "leurres", "brouillage", "energie_tir", "chiffrement", "piratage", "discretion", "manoeuvre", "capteurs"):
+            with self.subTest(cle=cle):
+                def mesure(c):
+                    bas, haut = c._intervalle(8000, "x")
+                    p = c.chances()
+                    return {"tir": p["missile"], "leurres": c.leurrage(), "brouillage": -p["impact"], "discretion": -p["impact"],
+                            "manoeuvre": -p["impact"], "energie_tir": p["laser"], "chiffrement": -c.bilan_piratage()[1],
+                            "piratage": -c.bilan_piratage()[1], "capteurs": bas - haut}[cle]
+                self.assertLess(mesure(avec(**{cle: -60})), mesure(nu))
+                self.assertLess(mesure(nu), mesure(avec(**{cle: 150})))
+        extreme = avec(**dict.fromkeys(nu.ordres, 150), tir=150, energie_tir=150, manoeuvre=150)
+        self.assertTrue(all(0 <= v <= 950 for v in extreme.chances().values()))
+
+    def test_sans_bouclier_l_ordre_est_refuse_et_l_ia_le_sait(self):
+        c = Combat(Partie("t"), bouclier=False)
+        with self.assertRaises(OrdreInvalide):
+            c.ordonner("bouclier", True)
+        suivre_ia(c)
+
+    def test_les_tourelles_arretent_des_missiles(self):
+        def impacts(n):
+            return sum(t.startswith("Impact") for g in range(30)
+                       for _, t in tenir(Combat(Partie(g), tourelles=n), 5, laser=True).journal)
+        self.assertLess(impacts(3), impacts(0))
+
+
 class Ecran(unittest.TestCase):
     def test_la_technologie_remplit_les_cases(self):
         vrais = {t: tableau(combat(t), "vols")["lignes"][0][3] for t in TECHNOS}

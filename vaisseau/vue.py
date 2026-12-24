@@ -112,7 +112,7 @@ def vue_combat(c):
             "chaleur": c.chaleur, "surchauffe": c.surchauffe(), "journal": c.journal, "fin": c.fin,
             "adversaire": c.lui["nom"],
             "choix": {"radiateurs": {"sortis": "sortis", "rentres": "rentrés"}, "laser": {"non": "non", "oui": "oui"},
-                      "bouclier": {"non": "non", "oui": "oui"}, "flanc": S.MODULES, "reparer": {"rien": "rien", **S.MODULES},
+                      "bouclier": {"non": "non", "oui": "oui"} if c.bouclier else {"non": "aucun"}, "flanc": S.MODULES, "reparer": {"rien": "rien", **S.MODULES},
                       "drones": {k: m["nom"] for k, m in MISSIONS.items() if c.drones or k == "bord"},
                       "piratage": {k: v for k, v in PIRATAGES.items() if c.cyber != "aucun" or k == "rien"}}, "retour": c.retour() if c.fin else None}
 

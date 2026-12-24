@@ -7,10 +7,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 
+from chantier.carriere import Carriere
 from tests.strategies import jouer_auto
 from vaisseau.moteur import Partie
 from vaisseau.plan import GRILLE, SALLES, places
-from vaisseau.serveur import EXEMPLE, PlanIllisible, Session, creer_serveur, lire_plan
+from vaisseau.sauvegarde import SauvegardeIllisible, armer, lire_plan
+from vaisseau.serveur import EXEMPLE, Session, creer_serveur
 from vaisseau.vue import plan, vue_vaisseau
 
 
@@ -49,11 +51,11 @@ class Plan(unittest.TestCase):
                 d = deepcopy(bon)
                 casser(d)
                 fichier.write_text(json.dumps(d), encoding="utf-8")
-                with self.assertRaises(PlanIllisible, msg=i):
+                with self.assertRaises(SauvegardeIllisible, msg=i):
                     lire_plan(fichier)
             fichier.write_text("{", encoding="utf-8")
-            self.assertRaises(PlanIllisible, lire_plan, fichier)
-            self.assertRaises(PlanIllisible, lire_plan, Path(dossier) / "absent.json")
+            self.assertRaises(SauvegardeIllisible, lire_plan, fichier)
+            self.assertRaises(SauvegardeIllisible, lire_plan, Path(dossier) / "absent.json")
 
 
 class Vue(unittest.TestCase):
@@ -121,6 +123,55 @@ class Serveur(unittest.TestCase):
         for corps in ("", "{", "[]", '{"ligne": 3}', "x" * 5000):
             self.assertEqual(self.demander("POST", "/commande", corps)[0], 400, corps[:20])
         self.assertEqual(json.loads(self.demander("GET", "/etat")[1])["vaisseau"]["quart"], 1)
+
+
+class VaisseauAuCombat(unittest.TestCase):
+    def setUp(self):
+        dossier = TemporaryDirectory()
+        self.addCleanup(dossier.cleanup)
+        self.fichier = Path(dossier.name) / "partie.json"
+
+    def sauver(self, tuiles=(), effets=None, postes=None):
+        """Une vraie sauvegarde du chantier, à laquelle on ajoute de l'équipement."""
+        c = Carriere("combat")
+        d = c.exporter()
+        d["vaisseau"]["tuiles"] += [{"x": 0, "y": i, "couche": "equipement", "type": t, "nom": t, "symbole": "?", "materiau": "acier",
+                                     "etat": 1000, "compartiment": None, "franchissable": False} for i, t in enumerate(tuiles)]
+        d["vaisseau"]["effets"] = effets or {}
+        d["postes"].update(postes or {})
+        self.fichier.write_text(json.dumps(d), encoding="utf-8")
+        return c
+
+    def test_le_vaisseau_de_depart_arrive_tel_quel(self):
+        c = self.sauver()
+        p, options, _ = armer(self.fichier)
+        self.assertEqual([q["nom"] for q in p.equipage.values()], list(c.equipage))
+        self.assertEqual(set(p.modules.values()), {1000})
+        self.assertEqual((options["drones"], options["cyber"], options["bouclier"], options["tourelles"]), (0, "aucun", False, 0))
+
+    def test_l_equipement_et_les_postes_comptent(self):
+        self.sauver(["hangar", "hangar", "arme", "bouclier", "antimissile"], postes={"equipe_rouge": "Tomas"})
+        o = armer(self.fichier)[1]
+        self.assertEqual((o["drones"], o["tourelles"], o["bouclier"], o["antimissiles"], o["cyber"]), (4, 1, True, 20, "hacker"))
+        self.sauver(["baie_intrusion"], postes={"equipe_rouge": "Tomas"})
+        self.assertEqual(armer(self.fichier)[1]["cyber"], "equipe_rouge")
+
+    def test_l_exercice_va_au_bout_et_ne_touche_pas_la_sauvegarde(self):
+        self.sauver(effets={"tir": 40, "manoeuvre": -60})
+        avant = self.fichier.read_bytes()
+        s = Session("ex", self.fichier)
+        etat = s.commander("combat fusion militaire chasseur")
+        while not etat["combat"]["fin"]:
+            self.assertFalse(s.commander("ia")["erreur"])
+            etat = s.commander("fin")
+        self.assertEqual(self.fichier.read_bytes(), avant)
+        self.assertTrue(s.commander("combat fusion militaire lune")["erreur"])
+        self.fichier.write_text("{", encoding="utf-8")
+        self.assertTrue(s.commander("combat")["erreur"])
+
+    def test_un_plan_sans_equipage_est_refuse(self):
+        self.fichier.write_text(json.dumps(plan()), encoding="utf-8")
+        self.assertRaises(SauvegardeIllisible, armer, self.fichier)
 
 
 class ServeurDePlan(Serveur):

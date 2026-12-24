@@ -1,0 +1,90 @@
+"""Lit les sauvegardes du chantier, sans dépendre de son code : pour les dessiner ou les emmener au combat."""
+
+import json
+from pathlib import Path
+
+from .moteur import Partie, clamp
+
+# Tuile dont l'état moyen donne celui d'un module du combat.
+TUILE_DU_MODULE = {"reacteur": "reacteur", "vie": "recycleur", "passerelle": "pilotage", "com": "transmissions", "infirmerie": "medical"}
+METIERS = {"signal": ("transmissions", "piratage", "armement"), "pilotage": ("navigation",), "soin": ("medecine",)}
+PROFANE = 150        # compétence hors de son métier
+EN_MARCHE = 300      # sous cet état, une tuile ne sert plus, comme au chantier
+ANTIMISSILES = (12, 8)   # réserve de base, puis par tuile « antimissile »
+
+
+class SauvegardeIllisible(ValueError):
+    """Le fichier n'est pas un vaisseau construit au chantier."""
+
+
+def lire_plan(fichier):
+    """Lit un vaisseau exporté, seul ou dans une sauvegarde du chantier, et vérifie ce que la page en dessine."""
+    try:
+        d = json.loads(Path(fichier).read_text(encoding="utf-8"))
+        v = d.get("vaisseau", d)
+        if v["version"] != 1:
+            raise SauvegardeIllisible(f"Version de vaisseau inconnue : {v['version']}.")
+        largeur, hauteur, pieces = v["largeur"], v["hauteur"], v["compartiments"]
+        if not (0 < largeur <= 1000 and 0 < hauteur <= 1000):
+            raise SauvegardeIllisible("Dimensions du vaisseau impossibles.")
+        for i, c in enumerate(pieces):
+            if c["cle"] != i or not isinstance(c["nom"], str) or not isinstance(c["modules"], list):
+                raise SauvegardeIllisible(f"Compartiment {i} illisible.")
+        for t in v["tuiles"]:
+            c = t["compartiment"]
+            if not (isinstance(t["x"], int) and isinstance(t["y"], int) and 0 <= t["x"] < largeur and 0 <= t["y"] < hauteur
+                    and t["couche"] in ("structure", "equipement") and (c is None or 0 <= c < len(pieces))
+                    and 0 <= t["etat"] <= 1000 and all(isinstance(t[k], str) for k in ("type", "nom", "materiau"))):
+                raise SauvegardeIllisible(f"Tuile illisible en {t['x']}, {t['y']}.")
+        postes = {nom: poste for poste, nom in d.get("postes", {}).items()}
+        equipage = [{"nom": n, "grade": str(q.get("grade", "")), "specialite": str(q.get("specialite", "")), "poste": postes.get(n, "")}
+                    for n, q in d.get("equipage", {}).items()]
+    except OSError as e:
+        raise SauvegardeIllisible(f"Impossible de lire {fichier} : {e.strerror}.") from e
+    except SauvegardeIllisible:
+        raise
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
+        raise SauvegardeIllisible(f"{fichier} n'est pas un vaisseau du chantier.") from e
+    return {"plan": v, "equipage": equipage, "nom": str(d.get("nom") or Path(fichier).stem)}
+
+
+def armer(fichier):
+    """(partie, options de Combat, résumé) pour s'exercer avec un vaisseau sauvegardé."""
+    lu = lire_plan(fichier)
+    d = json.loads(Path(fichier).read_text(encoding="utf-8"))
+    tuiles = lu["plan"]["tuiles"]
+    effets = d.get("vaisseau", d).get("effets", {})
+    if not isinstance(effets, dict) or not all(isinstance(v, (int, float)) for v in effets.values()):
+        raise SauvegardeIllisible(f"{fichier} : effets des technologies illisibles.")
+    if not lu["equipage"]:
+        raise SauvegardeIllisible(f"{fichier} ne contient pas d'équipage : il faut une partie sauvegardée au chantier.")
+
+    def nombre(type_):
+        return sum(t["type"] == type_ and t["etat"] >= EN_MARCHE for t in tuiles)
+
+    p = Partie(d.get("graine", "exercice"))
+    for module, type_ in TUILE_DU_MODULE.items():
+        etats = [t["etat"] for t in tuiles if t["type"] == type_]
+        p.modules[module] = sum(etats) // len(etats) if etats else 0
+    try:
+        fatigue = clamp(int(10 * d.get("vie", {}).get("fatigue", 20)))
+        modele = p.equipage[1]
+        p.equipage = {}
+        for uid, (nom, q) in enumerate(d["equipage"].items(), 1):
+            metier, talent = q["specialite"], clamp(int(q["competence"]))
+            p.equipage[uid] = {**modele, "nom": nom, "role": metier, "fatigue": fatigue, "confiance": clamp(int(q.get("confiance", 550))),
+                               "competences": {"technique": clamp(int(q["technique"])),
+                                               **{k: talent if metier in m else PROFANE for k, m in METIERS.items()}}}
+    except (KeyError, TypeError, ValueError, AttributeError) as e:
+        raise SauvegardeIllisible(f"{fichier} : équipage illisible.") from e
+    p.ordres = {uid: ("repos", None, False) for uid in p.equipage}
+    p.liens = {(a, b): 500 for a in p.equipage for b in p.equipage if a != b}
+    postes = d.get("postes", {})
+    cyber = "equipe_rouge" if postes.get("equipe_rouge") and nombre("baie_intrusion") else "hacker" if postes.get("hacker") or postes.get("equipe_rouge") else "aucun"
+    options = {"cyber": cyber, "drones": 2 * nombre("hangar"), "effets": effets, "bouclier": bool(nombre("bouclier")),
+               "antimissiles": ANTIMISSILES[0] + ANTIMISSILES[1] * nombre("antimissile"), "tourelles": nombre("arme"),
+               "armement": bool(postes.get("armement"))}
+    resume = [f"{len(p.equipage)} personnes", f"{options['drones']} drones" if options["drones"] else "aucun drone (il faut un hangar)",
+              f"{options['antimissiles']} antimissiles", f"tourelles : {options['tourelles']}", "bouclier magnétique" if options["bouclier"] else "pas de bouclier",
+              {"aucun": "aucun hacker", "hacker": "un hacker", "equipe_rouge": "une équipe rouge"}[cyber]]
+    return p, options, {"nom": lu["nom"], "resume": ", ".join(resume)}

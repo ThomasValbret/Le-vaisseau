@@ -83,6 +83,8 @@ Remplissez les cases encadrées, ou tapez une commande : `missiles 6`, `antimiss
 
 **Le piratage** (`--cyber`) demande quelqu'un à bord : `aucun`, `hacker` ou `equipe_rouge`. `proteger` défend drones et IA. `attaquer` gêne l'adversaire dès 40 % de contrôle, et une équipe rouge peut retourner un chasseur entier, au prix d'une liaison ouverte vers vous.
 
+**Avec votre vaisseau.** `python3 -m vaisseau --vaisseau partie.json` fait l'exercice avec une sauvegarde du chantier, sans jamais la modifier ; ajoutez `--combat` pour le terminal. L'état des tuiles, l'équipage, la fatigue, les hangars, tourelles, antimissiles et bouclier comptent, ainsi que les postes de hacker, d'équipe rouge (avec une baie d'intrusion) et d'armement. Les technologies installées améliorent tir, leurres, brouillage, armes à énergie, liaisons, discrétion, manœuvre et capteurs. Le vaisseau de départ n'a ni drones ni bouclier. Le chantier n'a pas encore de tubes lance-missiles : chaque vaisseau en reçoit huit et 24 missiles pour l'exercice.
+
 **La technologie décide de ce que les tableaux contiennent** (`--techno`) : `optique` laisse des cases vides et des fourchettes larges, `fusion` resserre les mesures, `reseau` démasque les faux missiles.
 
 **L'IA décide de ce qu'elle en fait** (`--ia`) :
@@ -104,6 +106,7 @@ Trois choses à savoir. L'adversaire arrête trois ou quatre missiles par salve 
 - `combat.py` : le combat et ses tableaux, communs au terminal et à la page.
 - `plan.py` : le plan du pont, une lettre par tuile, traduit au format du chantier.
 - `vue.py` : ce que la page a le droit de savoir.
+- `sauvegarde.py` : lit les sauvegardes du chantier.
 - `serveur.py`, `page.html` et `plan.html` : les pages graphiques, sans dépendance.
 - `rendu.js` : dessine tout vaisseau au format `Vaisseau.exporter()`. Un nouvel équipement s'ajoute dans `EQUIPEMENTS` et `_meuble` ; sans cela, il apparaît comme une caisse.
 - `exemples/la-parole.json` : copie du vaisseau de départ du chantier.

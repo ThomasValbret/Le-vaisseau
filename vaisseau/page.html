@@ -94,7 +94,7 @@ const $ = id => document.getElementById(id);
 const el = (nom, props = {}, ...enfants) => { if (typeof props.textContent === "string") props = {...props, textContent: props.textContent.replace(/ %/g, "\u00a0%")}; const e = Object.assign(document.createElement(nom), props); e.append(...enfants.filter(x => x != null)); return e; };
 const pct = v => Math.round(v / 10) + " %";
 const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
-let etat, plan, options, choisi = 1, salle = null, occupe = false, formule = "";
+let etat, plan, options, bord, choisi = 1, salle = null, occupe = false, formule = "";
 let style = "leche";
 try { style = localStorage.getItem("vaisseau-style") || style; } catch {}
 
@@ -275,9 +275,9 @@ function finCombat() { const c = etat.combat; boite(el("h2", {textContent: ISSUE
   el("div", {className: "ligne"}, el("button", {className: "fort", textContent: "Retour au vaisseau", onclick: () => { fermer(); envoyer("retour"); }}), el("button", {textContent: "Autre combat", onclick: choisirCombat}), el("button", {textContent: "Fermer", onclick: fermer}))); }
 function choisirCombat() {
   const groupe = (nom, titre, liste, defaut) => el("fieldset", {}, el("h2", {textContent: titre}), ...liste.map(o => el("label", {}, el("input", {type: "radio", name: nom, value: o.cle, checked: o.cle === defaut}), el("span", {}, el("b", {textContent: o.nom}), " : " + o.texte))));
-  const f = el("form", {onsubmit: e => { e.preventDefault(); const d = new FormData(f); fermer(); formule = ""; envoyer(`combat ${["techno", "ia", "adversaire", "cyber"].map(k => d.get(k)).join(" ")}`); }},
-    el("p", {textContent: "Les combats sont rares, alors on s'exerce. L'exercice part de l'état réel du vaisseau, sur une copie."}),
-    groupe("adversaire", "Adversaire", options.adversaires, "chasseur"), groupe("cyber", "Piratage : qui s'en charge à bord", options.cybers, "hacker"),
+  const f = el("form", {onsubmit: e => { e.preventDefault(); const d = new FormData(f); fermer(); formule = ""; envoyer(`combat ${["techno", "ia", "adversaire", "cyber"].map(k => d.get(k) || "").join(" ").trim()}`); }},
+    el("p", {textContent: bord ? `Exercice avec ${bord.nom} : ${bord.resume}. Votre sauvegarde n'est jamais modifiée.` : "Les combats sont rares, alors on s'exerce. L'exercice part de l'état réel du vaisseau, sur une copie."}),
+    groupe("adversaire", "Adversaire", options.adversaires, "chasseur"), bord ? null : groupe("cyber", "Piratage : qui s'en charge à bord", options.cybers, "hacker"),
     groupe("techno", "Technologie : ce que les tableaux contiennent", options.technos, "fusion"), groupe("ia", "IA de bord : ce qu'elle prévoit et propose", options.ias, "militaire"),
     el("div", {className: "ligne"}, el("button", {className: "fort", textContent: "Engager"}), el("button", {type: "button", textContent: "Annuler", onclick: fermer})));
   boite(f);
@@ -288,7 +288,7 @@ $("fin").onclick = () => etat.combat ? (etat.combat.fin ? finCombat() : envoyer(
 $("versCombat").onclick = () => etat.combat ? envoyer("retour") : choisirCombat();
 $("style").onclick = () => { style = style === "tuiles" ? "leche" : "tuiles"; try { localStorage.setItem("vaisseau-style", style); } catch {} afficher(); };
 $("saisie").onsubmit = e => { e.preventDefault(); const v = $("commande").value.trim(); if (v) { $("commande").value = ""; envoyer(v); } };
-fetch("/etat").then(r => r.json()).then(e => { etat = e; plan = e.plan; options = e.options; rendu.charger(plan); afficher(); requestAnimationFrame(boucle); }).catch(() => { $("journal").textContent = "Impossible de charger la partie."; });
+fetch("/etat").then(r => r.json()).then(e => { etat = e; plan = e.plan; options = e.options; bord = e.bord; rendu.charger(plan); afficher(); requestAnimationFrame(boucle); }).catch(() => { $("journal").textContent = "Impossible de charger la partie."; });
 </script>
 </body>
 </html>
