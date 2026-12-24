@@ -1,12 +1,12 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 24 décembre 2026 à 20 h 55 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 24 décembre 2026 à 20 h 57 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
 ## C-T1 · Argent, camps et succession du capitaine
-- **État :** essais, pull request à venir. Mis à jour le 24/12 à 20 h 55.
+- **État :** terminé, attend l'accord de notre responsable pour la fusion (PR 8). Mis à jour le 24/12 à 20 h 57.
 - **But :** paie et prix équilibrés ; vaisseau qui grandit sous l'ONU ; renvoi, mutinerie, changement de camp ; partie qui continue avec le nouveau capitaine.
-- **Branche :** `claude/project-thread-579jzy` (travail pas encore poussé).
-- **Fichiers réservés :** `chantier/carriere.py`, `contenu.py`, `interface.py`, `missions.py`, `vie.py`, `histoire.py`, `savoir.py`, `tests/test_chantier.py`, `docs/carriere_et_chantier.md`, `docs/monde.md`, et les nouveaux `chantier/allegeance.py` et `docs/commandement.md`. Les autres travaux n'y ajoutent que quelques lignes d'appel.
+- **Branche :** `claude/project-thread-579jzy`.
+- **Fichiers réservés :** `chantier/carriere.py`, `contenu.py`, `interface.py`, `missions.py`, `vie.py`, `histoire.py`, `savoir.py`, `tests/test_chantier.py`, `docs/carriere_et_chantier.md`, `docs/monde.md`, `docs/regles.md`, `README.md`, et les nouveaux `chantier/allegeance.py` et `docs/commandement.md`. Les autres travaux n'y ajoutent que quelques lignes d'appel.
 - **Ce qui change pour les autres :** `c.credits` devient la caisse du vaisseau, et chacun a son `epargne` ; `c.capitaine` est une fiche ; `c.allegeance` = `{statut, camp}`, avec le statut `onu`, `service`, `corsaire` ou `pirate` ; on ne quitte l'ONU que par renvoi ou mutinerie ; `c.succeder()`, `c.mourir(nom, cause)`, `c._butin(montant)` ; tuile `lance_missiles` (lettre `m`) ; sauvegarde n° 6. Un crédit vaut environ 1 000 euros, et les prix du vaisseau sont multipliés par 10 : un composant vaut 100, une paie de matelot 10 par mois.
 - **Dépend de :** rien.
 
