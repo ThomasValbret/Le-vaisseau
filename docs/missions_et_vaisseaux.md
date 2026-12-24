@@ -84,7 +84,7 @@ La technologie doit être connue de celui que l'on sert ou du port d'origine. Il
 
 ## 4. Limites actuelles
 
-- Les missions se jouent en un choix chacune. Le combat tactique n'y est pas encore relié.
+- Les missions se jouent en un choix chacune. L'escorte, la chasse aux pirates et la levée de blocus ouvrent un vrai combat sur les choix marqués `[combat]` : voir `vaisseau/README.md`.
 - L'équilibre n'a été essayé que par des parties automatiques. Un capitaine qui cherche l'éclat atteint le dernier grade en trois à six ans. Un capitaine qui ne cherche que l'argent met deux à cinq ans à passer le premier.
 - On s'arrête dans les habitats pendant une mission, mais on ne peut acheter, recruter et réparer que dans les cinq ports.
 - Les plans des modèles sont composés par une règle commune. Ils se ressemblent.
