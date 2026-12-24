@@ -7,7 +7,7 @@ L'état est un simple dictionnaire, sauvegardé tel quel. Les cinq factions rest
 ici on les lit, et l'on n'agit sur elles que par H.modifier et H.ajouter.
 """
 
-from functools import partial
+from functools import lru_cache, partial
 from math import ceil, sqrt
 from random import Random
 
@@ -107,10 +107,16 @@ def brancher(s, monde):
 
 
 # --- Création ----------------------------------------------------------------------------
+@lru_cache(maxsize=65536)
+def _affinite(graine, a, b):
+    """Ce qui ne s'explique pas entre deux organisations, et ne change jamais."""
+    return H.tirage(graine, "entente", a, b) % 31 - 15
+
+
 def _base(s, m, a, b):
     """L'entente vers laquelle deux organisations reviennent : idées, métier, lieu, factions."""
     x, y = org(s, a), org(s, b)
-    v = 45 * ACCORD[x.camp, y.camp] + AFFINITES.get(tuple(sorted((x.genre, y.genre))), 0) + H.tirage(s["graine"], "entente", *sorted((a, b))) % 31 - 15
+    v = 45 * ACCORD[x.camp, y.camp] + AFFINITES.get(tuple(sorted((x.genre, y.genre))), 0) + _affinite(s["graine"], *sorted((a, b)))
     fa, fb = FACTION.get(x.lieu), FACTION.get(y.lieu)
     if x.lieu == y.lieu:
         v += 8

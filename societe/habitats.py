@@ -218,7 +218,13 @@ def tirer_des_astres(s, r, a, combien, seul=None):
     """Quelques astres auxquels on pense, les proches plus souvent que les lointains."""
     corps, d = generer(s["graine"]), LIEUX[org(s, maison(s, a)).lieu][0]
     seul = solitude(s, a) if seul is None else seul
-    return sorted(corps, key=lambda c: -(r.random() ** (1 / portee(abs(corps[c].ua - d), seul))))[:combien]
+    return sorted(corps, key=dict(zip(corps, [-(r.random() ** k) for k in _exposants(s["graine"], d, seul)])).get)[:combien]
+
+
+@lru_cache(maxsize=2048)
+def _exposants(graine, d, seul):
+    """Pour un tirage pondéré sans remise : un par astre. Mémorisés, car on y pense des milliers de fois par partie."""
+    return [1 / portee(abs(c.ua - d), seul) for c in generer(graine).values()]
 
 
 def a_decouvert(s, o):
