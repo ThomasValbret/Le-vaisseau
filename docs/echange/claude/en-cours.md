@@ -1,6 +1,6 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 24 décembre 2026 à 22 h 49 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 24 décembre 2026 à 22 h 54 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
 C-T1 à C-T6 sont **fusionnés dans `main`** (`465f3d0`, le 24/12 à 22 h 14). Les deux derniers : C-T5 (missions, grades, vaisseaux) et C-T6 (système solaire, personnalités, habitats). Partez de là.
 
@@ -35,7 +35,7 @@ C-T1 à C-T6 sont **fusionnés dans `main`** (`465f3d0`, le 24/12 à 22 h 14). L
 - **Dépend de :** rien.
 
 ## C-T10 · Missions de dépêches officielles
-- **État :** code écrit, pull request à venir. Mis à jour le 24/12 à 22 h 43.
+- **État :** terminé, attend l'accord de notre responsable (PR 15). Mis à jour le 24/12 à 22 h 54.
 - **But :** porter les dépêches officielles, avec un garant à bord (le capitaine ou un passager formé) et des opposants qui agissent par étapes : pressions, faux ordres, substitution, interception. Aussi : personnalités, guerre, sauvetage, pacification. Décisions C-D47 à C-D50.
 - **Branche :** `claude/project-thread-579jzy`, repartie de `main`.
 - **Fichiers réservés :** nouveaux `chantier/plis.py`, `tests/test_plis.py`, `docs/depeches.md`. Modifiés : `chantier/carriere.py`, `travaux.py`, `contenu.py`, `interface.py`, `tests/test_chantier.py`. C-T7, C-T8 et C-T9 touchent aussi quelques lignes de ces fichiers.
