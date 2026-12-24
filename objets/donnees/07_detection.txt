@@ -1,0 +1,47 @@
+# Détection : yeux, ombres et leurres. portee : km, contre une signature de 500 (un vaisseau ordinaire)
+S | central_detection | Central de détection | fusion_donnees, +infrarouge_froid, +ecoute_emissions, +discrimination_ia, +radar_multistatique | dix écrans, une seule réponse : combien sont-ils ? [capteurs+10 tir+3]
+S | poste_leurres | Poste de conduite des leurres | leurres_calibres, +leurres_algorithmes, +signature_mouvante, +alerte_illumination | on y joue six vaisseaux à la fois [leurres+12]
+S | module_ombre | Local du module de furtivité | module_furtif, +signature_mouvante, +radiateurs_orientables | un grand interrupteur, et le silence [discretion+12]
+M | banc_signature | Banc de mesure des signatures | analyse_signaux, +leurres_calibres, +polarimetrie | se regarder comme l'ennemi nous voit [leurres+6 discretion+3] dans=poste_leurres
+M | calculateur_leurres | Calculateur de rôles | leurres_algorithmes, +signature_mouvante, +calcul_neuromorphique | tire au sort qui sera le vaisseau [leurres+10] dans=poste_leurres
+M | trieur_echos | Trieur d'échos | discrimination_ia, +polarimetrie, +detecteur_sillage | attend que le faux se trompe [capteurs+8] dans=central_detection
+M | sirene_illumination | Sirène d'illumination | alerte_illumination, +ecoute_emissions, +contre_autodirecteur | trois notes : radar, laser, munition [securite+5] dans=pilotage
+P | detecteur_humain | Opérateur de détection | infrarouge_froid, +radar_balayage, +ecoute_emissions, +maser_poursuite, +detecteur_sillage | distingue un cargo d'un menteur [capteurs+8] specialite=navigation
+P | maitre_leurres | Maître des leurres | leurres_calibres, +leurres_algorithmes, +deception_tactique | ment avec des chiffres exacts [leurres+9] specialite=transmissions
+P | peintre_coque | Peintre de coque | peinture_absorbante, +revetement_large_bande, +polarimetrie | une rayure, et tout le radar la voit [discretion+5 entretien-2] specialite=machines
+O | cape_sortie | Cape de sortie | peinture_absorbante, +metamateriaux, +combinaison_blindee | froide au radar, tiède dedans [sortie+10] place=corps
+O | detecteur_poche | Détecteur d'illumination de poche | alerte_illumination, +ecoute_emissions | vibre quand on vous vise [sortie+9] place=poche
+H | ceinture_veille | Ceinture de veille | radar_multistatique, +infrarouge_froid, +radar_balayage, +detecteur_sillage | mille petites oreilles autour d'un monde [surveillance+3 conflits-1] risque=aveuglement
+H | polygone | Polygone de discrétion | revetement_large_bande, +module_furtif, +missile_antiradar, +autodirecteur_multimode | on y apprend à ne pas exister [conflits+2 verite+1] risque=espionnage
+E | oeil_port | Œil de port | infrarouge_froid, +polarimetrie, +maser_poursuite | nomme un vaisseau à sa seule chaleur [surveillance+1] dans=gare
+T | radar_veille | Radar de veille | fusion_donnees, +radar_balayage | voit tout ce qui renvoie un écho, et se fait entendre deux fois plus loin [canal=radar mode=actif portee=9000 precision=350 emet=500 masse=300 kw=80 sur=dbs]
+T | radar_plan | Radar à balayage | radar_balayage, +antenne_reseau, +capteurs_coque | saute de cible en cible [canal=radar mode=actif portee=16000 precision=550 emet=450 masse=500 kw=150 sur=dbs]
+T | maser | Maser de poursuite | maser_poursuite, +cryogenie_embarquee | un trait fin, presque inaudible de côté [canal=radar mode=actif portee=24000 precision=750 emet=120 masse=900 kw=250 sur=bs]
+T | lidar_poursuite | Laser de télémétrie | lidar, +polarimetrie, +fusion_donnees | la distance exacte, si l'on sait déjà où regarder [canal=optique mode=actif portee=9000 precision=950 emet=80 masse=150 kw=30 sur=dbs]
+T | polarimetre | Polarimètre laser | polarimetrie, +detecteurs_quantiques | voit la peinture sous la peinture [canal=optique mode=actif portee=6000 precision=900 emet=80 masse=180 kw=35 tri=250 sur=dbs]
+T | radar_correle | Radar à photons corrélés | radar_quantique, +source_photons | reconnaît ses propres photons dans le bruit [canal=radar mode=actif portee=30000 precision=800 emet=60 masse=1500 kw=400 tri=200 sur=bs]
+T | veille_froide | Veille infrarouge | infrarouge_froid, +detecteurs_quantiques, +pompe_magnetocalorique | la chaleur ne ment pas, elle se cache [canal=thermique mode=passif portee=60000 precision=300 masse=200 kw=12 sur=dbs]
+T | grand_oeil | Télescope de veille | veille_optique, +interferometrie, +vision_artificielle | une étoile qui s'éteint, c'est quelqu'un [canal=optique mode=passif portee=15000 precision=450 masse=250 kw=5 sur=dbs]
+T | gonio | Goniomètre | ecoute_emissions, +antenne_reseau, +detecteurs_quantiques | entend tout ce qui parle, et rien d'autre [canal=emissions mode=passif portee=80000 precision=250 masse=60 kw=5 sur=dbs]
+T | radar_echos | Radar passif | radar_passif, +radar_multistatique | se sert des ondes des autres [canal=radar mode=passif portee=6000 precision=300 masse=80 kw=6 sur=dbs]
+T | recepteurs_disperses | Récepteurs dispersés | radar_multistatique, +reseau_sondes | ce qui dévie l'écho le dévie vers eux [canal=radar mode=passif portee=14000 precision=500 masse=400 kw=20 perce=850 sur=bs]
+T | nez_sillage | Pisteur de sillage | detecteur_sillage, +spectrometrie_distance | suit une trace froide depuis des heures [canal=sillage mode=passif portee=30000 precision=250 masse=120 kw=10 sur=dbs]
+T | oeil_neutrinos | Détecteur de neutrinos | imagerie_neutrinos, +accelerateurs_compacts | aucun réacteur ne se cache, à moins de l'éteindre [canal=neutrinos mode=passif portee=20000 precision=200 masse=12000 kw=300 sur=bs]
+F | coque_peinte | Peinture absorbante | peinture_absorbante, +films_minces | à refaire après chaque combat [radar=-45 optique=-10 thermique=5 signature=-30 masse=40 kw=0 sur=dbs]
+F | coque_large_bande | Revêtement à large bande | revetement_large_bande, +metamateriaux | le laser et le radar y perdent presque tout [radar=-70 optique=-35 thermique=5 signature=-60 masse=110 kw=2 sur=dbs]
+F | volets_radiateurs | Volets de radiateurs | radiateurs_deployables, +puits_thermiques | tout rentrer, et compter les minutes [thermique=-15 signature=-10 masse=80 kw=1 sur=dbs]
+F | cardans_radiateurs | Cardans de radiateurs | radiateurs_orientables, +modele_thermique, +camouflage_thermique | garde toujours la tranche vers l'ennemi [thermique=-20 signature=-20 masse=130 kw=4 sur=dbs]
+F | ecran_froid | Écran froid | camouflage_thermique, +refroidissement_laser, +nappe_magnetique | la face vue est à la température du ciel [thermique=-45 signature=-80 masse=260 kw=25 sur=dbs]
+F | tuyere_diluee | Tuyère diluée | sillage_masque, +moteur_plasma_poussiereux | le jet se perd avant d'être vu [sillage=-60 thermique=-10 signature=-20 masse=150 kw=5 sur=dbs]
+F | antennes_muettes | Antennes muettes | emission_furtive, +silence_total, +liaison_laser | ne parle qu'à celui qui doit entendre [emissions=-60 signature=-15 masse=20 kw=1 sur=dbs]
+F | manteau_metamateriaux | Manteau de métamatériaux | metamateriaux, +coque_mimetique | l'onde contourne, et repart [radar=-55 optique=-20 signature=-40 masse=180 kw=6 sur=dbs]
+F | module_furtivite | Module de furtivité | module_furtif, +signature_mouvante | tout se tait sur un seul ordre [radar=-50 optique=-30 thermique=-40 emissions=-70 sillage=-40 signature=-120 masse=900 kw=60 sur=dbs]
+F | cage_neutrinos | Réacteur en veille froide | demarrage_froid, +batteries_solides, +silence_total | le seul moyen de cacher un réacteur : l'éteindre [neutrinos=-90 thermique=-25 signature=-30 masse=300 kw=0 sur=bs]
+D | leurres_mesures | Leurres calibrés | leurres_calibres, +analyse_signaux, +radiateurs_orientables | la bonne chaleur, le bon écho, la bonne voix [genre=leurre niveau=calibre nombre=4 missile=550 faisceau=200 essaim=400 masse=160 kw=12 sur=dbs]
+D | leurres_acteurs | Leurres acteurs | leurres_algorithmes, +calcul_neuromorphique | échangent leur rôle avec le vôtre [genre=leurre niveau=algorithme nombre=5 missile=620 faisceau=300 essaim=450 masse=200 kw=25 sur=dbs]
+D | leurres_changeants | Leurres changeants | signature_mouvante, +champ_mimetique | plus personne n'a de visage, vous non plus [genre=leurre niveau=mouvant nombre=6 missile=700 faisceau=400 essaim=500 masse=260 kw=45 sur=dbs]
+D | trouble_munitions | Brouilleur d'autodirecteurs | contre_autodirecteur, +alerte_illumination, +analyse_signaux | la munition passe à côté, convaincue d'avoir raison [genre=leurre missile=500 essaim=350 masse=90 kw=40 brouillage=60 sur=dbs]
+A | missile_chaleur | Missile infrarouge | autodirecteur_infrarouge, +infrarouge_froid | n'émet rien, suit le plus chaud [genre=missile famille=missile chercheur=thermique vue=900 degats=300 portee=15000 cadence=2 munitions=4 chaleur=5 masse=600 kw=2 sur=dbs]
+A | missile_radar | Missile à radar actif | autodirecteur_radar, +radar_balayage | s'annonce, puis arrive [genre=missile famille=missile chercheur=radar vue=450 degats=320 portee=25000 cadence=2 munitions=4 chaleur=5 masse=650 kw=4 sur=dbs]
+A | missile_silence | Missile antiradar | missile_antiradar, +ecoute_emissions | éteignez tout, ou recevez-le [genre=missile famille=missile chercheur=emissions vue=3000 degats=350 portee=30000 cadence=1 munitions=4 chaleur=5 masse=650 kw=2 sur=dbs]
+A | missile_multimode | Missile à plusieurs sens | autodirecteur_multimode, +discrimination_ia, +polarimetrie | compare avant de mordre [genre=missile famille=missile chercheur=thermique+radar+optique vue=450 tri=500 degats=380 portee=30000 cadence=1 munitions=4 chaleur=6 masse=750 kw=5 sur=dbs]

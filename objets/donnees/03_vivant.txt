@@ -1,0 +1,94 @@
+# Vivant : survie, agronomie, médecine, génétique, corps
+X | tuile:recycleur | Recycleur d'air | membranes_air, +epuration_catalytique, +cycle_carbone |
+X | tuile:serre | Serre | serre, +aeroponie, +agronomie_precision, +photosynthese_amelioree |
+X | tuile:medical | Lit médical | reanimation, +telemedecine, +medecine_personnalisee |
+X | objet:trousse_secours | Trousse de secours | colle_tissulaire, +sang_synthetique |
+X | objet:jardin | Jardin sous cloche | jardin_commun, +signaux_vegetaux |
+X | objet:exosquelette | Exosquelette de travail | exosquelettes, +prothese_sensible |
+X | implant:prothese_sensible | Prothèse sensible | prothese_sensible, +consentement_corps |
+X | implant:interface_nerveuse | Interface nerveuse | interface_nerveuse, +consentement_corps |
+X | implant:neuromodulation | Neuromodulation | neuromodulation, +douleur_ciblee |
+X | implant:endurance_g | Endurance aux accélérations | endurance_g, +facteurs_croissance |
+X | implant:langage_silencieux | Langage silencieux | langage_silencieux, +imagerie_neuronale |
+X | implant:sens_magnetique | Sens magnétique | sens_magnetique, +retour_corps |
+X | implant:sommeil_reduit | Sommeil réduit | sommeil_reduit, +retour_corps |
+X | implant:retine_artificielle | Rétine artificielle | retine_artificielle, +retour_corps |
+X | implant:implant_cortical | Implant cortical | implant_cortical, +imagerie_neuronale |
+X | implant:memoire_assistee | Mémoire assistée | memoire_assistee, +corps_temoin |
+X | implant:lien_ia | Lien avec une IA | lien_ia, +empathie_assistee |
+X | implant:sang_oxygene | Sang à haute réserve | sang_oxygene, +sang_synthetique |
+X | implant:peau_blindee | Peau blindée | peau_blindee, +regeneration_tissus |
+X | piece:poumon | Poumon de quartier | bassins_algues, +cycle_carbone, +epuration_catalytique |
+X | piece:citerne | Citerne et recyclerie d'eau | purification_membranaire, +recycleur_solide |
+X | piece:ferme | Ferme étagée | aeroponie, +sol_martien, +agronomie_precision, +pollinisateurs |
+X | piece:soins | Maison de soins et maternité | medecine_personnalisee, +diagnostic_souffle, +vaccins_minute |
+X | piece:clinique | Clinique des corps | consentement_corps, +prothese_sensible, +retour_corps, +esthetique_corps |
+X | piece:sauvage | Jardin sauvage | symbioses_racinaires, +lichens_pionniers, +pollinisateurs |
+X | equipement:oncologie | Salle de thérapie des cancers | therapie_genique, +antidote_radiation |
+X | equipement:couveuses | Couveuses à pesanteur | natalite_espace, +ectogenese |
+S | abri_tempete | Abri à tempête | abri_tempete, +bouclier_eau, +polyethylene | trois jours à dix dans un placard [radiation+15 securite+4]
+S | salle_algues | Bassins d'algues | bassins_algues, +cycle_carbone | l'air a un goût de vase [air+10 nourrit+3 moral-1]
+S | dortoir_froid | Dortoir d'hibernation | hibernation_partielle, +cryoprotecteurs, +cryogenie_medicale | la moitié du bord dort trois mois [rations+20 fatigue-5 moral-3]
+S | caveau_cryo | Caveau cryogénique | cryopreservation, +cryoprotecteurs | on n'y est ni mort ni vivant [rations+10 soin+8]
+S | jardin_clos | Jardin en circuit clos | ecosysteme_clos, +microbiome_bord, +pollinisateurs, +ecologie_ensemencement | un petit monde qui se nourrit seul [air+15 eau+10 nourrit+12 moral+5]
+S | cuves_viande | Cuves à viande | viande_cultivee, +proteines_cellulaires, +gout_reconstitue | du poulet sans poulet [rations+8 moral+3]
+S | elevage | Élevage d'insectes | elevage_insectes | croustillant, dit le cuisinier [rations+6 moral-1]
+S | grainetheque | Graineterie | banque_semences, +bibliotheque_genomes, +cereales_perennes | la Terre dans des enveloppes [nourrit+4 appuis+2]
+S | bloc_operatoire | Bloc opératoire | chirurgie_robotisee, +telemedecine, +chirurgie_sas | opérer pendant une manœuvre [soin+12]
+S | salle_organes | Salle des organes | organes_imprimes, +regeneration_tissus, +biofabrication | un foie en neuf jours [soin+15]
+S | laboratoire_genes | Laboratoire de génétique | enzymes_dessinees, +vecteurs_surs, +repliement_proteines, +biosecurite | derrière deux portes et un serment [soin+5 apprentissage+6]
+S | cabinet_corps | Cabinet des corps | consentement_corps, +retour_corps, +implant_cortical | poser, régler, et surtout retirer [soin+4]
+S | salle_partage | Salle de l'esprit commun | esprit_collectif, +empathie_assistee, +lien_ia | dix personnes, une seule décision [apprentissage+15 autorite-10 temoignage-10]
+S | crypte_copies | Crypte des copies | copie_partielle, +transfert_esprit, +memoire_adn | les voix de ceux qui sont partis [moral+3 temoignage-8]
+M | nez_air | Nez à fuites | detection_fuites, +odorat_artificiel, +biocapteurs | sent la panne avant nous [securite+5 air+2] dans=recycleur
+M | brumisateur | Brumisateur d'incendie | brouillard_fin, +extinction_vide | éteint sans noyer l'électronique [securite+6] dans=cloison
+M | lampes_jour | Lampes de jour | lumiere_circadienne, +air_personnalise | six heures du matin existe encore [fatigue-5 moral+2] dans=dortoir
+M | cuve_eau | Ceinture d'eau | bouclier_eau, +purification_membranaire | boire son bouclier [radiation+8 eau+4 masse+3] dans=couchette
+M | composteur | Composteur | recycleur_solide, +microbiome_bord | plus rien ne part dans l'espace [nourrit+4 eau+3] dans=serre
+M | bras_jardinier | Bras jardinier | ia_jardiniere, +agronomie_precision, +maladies_serre, +physiologie_vegetale | sait quelle feuille va jaunir [nourrit+8] dans=serre
+M | rampe_led | Rampe à photosynthèse | photosynthese_amelioree, +signaux_vegetaux | le blé pousse la nuit [nourrit+10 energie-3] dans=serre
+M | bac_simples | Bac à simples | plantes_medicinales, +symbioses_racinaires | une pharmacie en pot [soin+4 moral+1] dans=serre
+M | synthetiseur_amidon | Synthétiseur d'amidon | amidon_synthetique, +chimie_robotisee | du pain avec du gaz carbonique [rations+15] dans=cuisine
+M | imprimante_repas | Imprimante à repas | impression_nourriture, +nutrition_personnelle, +gout_reconstitue | le goût de chez soi, à peu près [moral+4 rations+3] dans=cuisine
+M | verger_flottant | Verger sans pesanteur | arbres_apesanteur, +bois_ingenierie | un arbre en boule, au milieu du vaisseau [moral+8 air+4] dans=serre
+M | analyseur_souffle | Analyseur de souffle | diagnostic_souffle, +biocapteurs, +genomique_predictive | soufflez, vous êtes malade [soin+5] dans=medical
+M | medecin_machine | Médecin automatique | medecin_automatique, +chirurgie_robotisee, +nanomedecine | soigne sans juger, et sans comprendre [soin+12 autorite-2] dans=medical
+M | poche_sang | Fabrique de sang | sang_synthetique, +facteurs_croissance | tous les groupes, à volonté [soin+6] dans=medical
+M | incubateur_vaccins | Incubateur à vaccins | vaccins_minute, +antibiotiques_adaptatifs, +phagotherapie, +immunite_programmee | la réponse avant l'épidémie [soin+8 securite+3] dans=medical
+M | cuve_jouvence | Cuve de jouvence | senescence, +nanomedecine, +regeneration_tissus | dix ans de moins, un an d'attente [soin+8 moral+3] dans=salle_organes
+M | archive_adn | Archive en ADN | memoire_adn, +genome_ouvert | toute une bibliothèque dans une goutte [temoignage+4] dans=laboratoire_genes
+M | sequenceur | Séquenceur de bord | bibliotheque_genomes, +diagnostic_ancetres, +genealogie_risques, +genes_assistes | lit une maladie, ou un ancêtre [soin+5] dans=laboratoire_genes
+M | casque_empathie | Cercle d'empathie | empathie_assistee, +imagerie_neuronale | plus personne ne peut dire « ça va » [moral+6 temoignage+4] dans=cabinet_corps
+P | botaniste | Botaniste | physiologie_vegetale, +signaux_vegetaux, +plantes_medicinales, +cereales_perennes | parle aux tomates, et note les réponses [nourrit+8] specialite=science
+P | ecologue | Écologue | ecosysteme_clos, +ecologie_ensemencement, +genome_ecosysteme, +plantes_metallophiles | pense en siècles [air+4 nourrit+4] specialite=science
+P | cuisinier_cellules | Cuisinier en cuves | proteines_cellulaires, +viande_cultivee, +impression_nourriture | refuse le mot « usine » [moral+4 rations+4] specialite=intendance
+P | infirmier_urgence | Infirmier de combat | colle_tissulaire, +reanimation, +triage_combat, +douleur_ciblee | trois minutes par blessé [soin+8] specialite=medecine
+P | geneticien | Généticien | therapie_genique, +evolution_dirigee, +vecteurs_surs, +genes_assistes | corrige une lettre à la fois [soin+6 apprentissage+3] specialite=medecine
+P | ethicien | Éthicien des corps | consentement_corps, +selection_embryons, +lignees_amendees, +humains_dessines_ia | celui qui a le droit de dire non [temoignage+3 moral+2] specialite=medecine
+P | veilleur_froid | Veilleur des dormeurs | hibernation_partielle, +sommeil_nef, +cryogenie_medicale | parle à ceux qui n'entendent pas [soin+4 rations+4] specialite=medecine
+P | medecin_distance | Médecin des longs voyages | medecine_long_cours, +telemedecine, +adaptation_gravite, +antidote_radiation | connaît vos os mieux que vous [soin+7] specialite=medecine
+O | injecteur | Injecteur antirayons | antidote_radiation, +adaptation_radiation | à prendre avant, pas après [sortie+12 soin+5] place=poche
+O | masque_perso | Masque à air réglé | air_personnalise, +combinaison_souple | respire selon votre fatigue [travail+4 sortie+6] place=corps
+O | biosphere_dos | Biosphère dorsale | biosphere_portable, +symbiotes, +bassins_algues | une semaine dehors, avec un jardin [sortie+30] place=corps
+O | ouies | Branchies | branchies, +sang_oxygene | plonger sous la glace d'Europe [sortie+15] place=corps
+O | tatouage_marqueur | Tatouage vivant | marqueur_vivant, +biocapteurs, +esthetique_corps | change de couleur si l'air est mauvais [sortie+8 humeur+1] place=corps
+O | greffon | Greffon symbiotique | symbiotes, +immunite_programmee | un locataire qui paie son loyer [soin+15 humeur-1] place=corps
+O | carnet_corps | Journal du corps | corps_temoin, +medecine_personnalisee | le corps dépose comme un témoin [parole+8] place=poche
+H | serre_monde | Serre géante | serres_geantes, +sol_martien, +plantes_basse_pression, +arbres_apesanteur | un champ dont on ne voit pas le bout [demographie+2 ecologie+1] risque=maladie des plantes
+H | desert_vert | Champ pionnier | lichens_pionniers, +plantes_basse_pression, +plantes_metallophiles, +terraformation_locale | des plantes qui mangent la rouille [ecologie+2 colonisation+1] risque=espèce échappée
+H | scierie | Scierie vivante | bois_ingenierie, +mycomateriaux | des maisons en bois, sur Mars [ecologie+1 prosperite+1] risque=incendie
+H | institut_genes | Institut des génomes | genome_ouvert, +genome_brevete, +genealogie_risques, +selection_embryons | à qui est votre génome ? [sante+3 inegalites+1] risque=vol de données
+H | matrices | Maison des naissances | ectogenese, +lignees_amendees, +humains_dessines_ia | des enfants sans grossesse [demographie+4 corps+3] risque=scandale
+H | arche | Arche des espèces | desextinction, +genome_synthetique, +genome_ecosysteme, +memoire_adn | le mammouth est un projet politique [ecologie+3] risque=espèce échappée
+H | labo_origines | Laboratoire des origines | chimie_prebiotique, +vie_non_terrestre, +genome_synthetique | faire naître autre chose que nous [verite+2 proxima+1] risque=contamination
+H | hospice_longue_vie | Maison de très longue vie | senescence, +villes_longevives, +societe_longue | cent vingt ans, et des projets [sante+3 inegalites+3] risque=révolte des jeunes
+H | temple_esprits | Maison des esprits transférés | transfert_esprit, +copie_partielle, +esprit_collectif | on y rend visite à ses morts [corps+4 verite+2] risque=panne définitive
+E | biosas | Sas de biosécurité | biosecurite, +quarantaine_sas | rien ne sort vivant sans papiers [sante+1] dans=terrain
+E | lampadaires_jour | Ciel de jour réglé | lumiere_circadienne | des matins pour cent mille personnes [sante+1] dans=place
+E | centre_vaccins | Fontaine à vaccins | vaccins_minute, +phagotherapie, +antibiotiques_adaptatifs | une épidémie dure trois jours [sante+3] dans=soins
+E | piste_adaptation | Unité d'adaptation | adaptation_gravite, +adaptation_radiation, +evolution_dirigee | changer l'homme plutôt que la planète [corps+3 colonisation+1] dans=clinique
+E | generateur_amidon | Colonnes à amidon | amidon_synthetique, +photosynthese_amelioree | nourrir sans champ [demographie+1 couts-1] dans=ferme
+E | table_nutrition | Cantine personnalisée | nutrition_personnelle, +elevage_insectes | chacun son assiette [sante+1] dans=place
+E | station_oracle | Conseil de prévention | genomique_predictive, +diagnostic_ancetres | votre maladie de 2190 [sante+2 inegalites+1] dans=soins
+C | neurones_culture | Cerveau en culture | implant_cortical, +calcul_neuromorphique, +repliement_proteines | apprend vite, et inquiète tout le monde [masse=90 ia=420 autonomie=6 kw=3 protection=150]
+C | capsule_medicale | Capsule médicale | sauvetage_capsule, +medecin_automatique, +reanimation | ramène un blessé vivant [masse=350 passagers=1 kw=8 prises=2]

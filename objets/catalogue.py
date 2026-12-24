@@ -1,0 +1,176 @@
+"""Le catalogue d'objets : lit donnees/*.txt et relie chaque objet à ses technologies.
+
+Une ligne de donnees/ : type | identifiant | nom | technologies | usage [valeurs]
+
+- type : voir TYPES. « X » cite un objet qui existe déjà ailleurs dans le jeu, sous la forme source:identifiant.
+- technologies : « a, b/c, +d » veut dire a, et b ou c ; d n'est pas nécessaire, mais l'améliore.
+- valeurs : des grandeurs du bord (technologies.catalogue.VAISSEAU, en %), du monde (MONDE, en points),
+  d'une personne (chantier.personnel) ou d'un drone (drones.py), selon le type.
+"""
+
+from dataclasses import dataclass, field
+from functools import lru_cache
+from pathlib import Path
+import re
+
+from technologies.bord import COMPRISE, UTILISEE
+from technologies.catalogue import TECHNOS
+
+DONNEES = Path(__file__).parent / "donnees"
+# type : (nom, prix de base en crédits, composants, heures). Conventions de jeu, multipliées selon le palier.
+TYPES = {
+    "salle": ("salle du vaisseau", 600, 6, 40), "materiel": ("matériel de salle", 150, 2, 12), "personnel": ("métier", 30, 0, 0), "outil": ("outil personnel", 10, 0, 2),
+    "salle_station": ("salle de station", 20000, 100, 2000), "materiel_station": ("matériel de station", 1500, 10, 120),
+    "arme": ("arme", 400, 4, 24), "defense": ("défense", 300, 4, 20), "composant": ("composant de drone", 80, 1, 6), "detecteur": ("détecteur", 350, 5, 20), "furtivite": ("furtivité", 300, 3, 24),
+    "munition": ("pièce de munition", 25, 1, 3), "existant": ("déjà dans le jeu", 0, 0, 0),
+}
+LETTRES = dict(zip("SMPOHEADCTFUX", TYPES))
+GENRES_ARME = ("cinetique", "faisceau", "missile", "essaim", "brouilleur", "intrusion")
+GENRES_DEFENSE = ("canon", "laser", "antimissile", "leurre", "bouclier", "blindage", "durcissement", "garde_ia")
+SUPPORTS = {"d": "drone", "b": "bord", "s": "station"}
+TEXTES = ("dans", "specialite", "place", "genre", "sur", "risque", "canal", "mode", "niveau", "chercheur", "famille", "politique")   # valeurs qui ne sont pas des nombres
+GAIN_VERSION, VERSION_MAX = 0.08, 5
+# Ce qu'une version n'améliore pas : poids, besoins, et ce qui décrit l'objet.
+FIXES = {"masse", "kw", "chaleur", "prises", "attaches", "longueur", "g_max", "passagers", "cadence", "portee", "munitions", "signature", "nombre", "vue", "emet", "porte", "emports", "places", "ergols_munition", "tetes", "vol"}
+CANAUX = ("thermique", "optique", "radar", "emissions", "sillage", "neutrinos")   # par où l'on se trahit, voir detection.py
+
+
+@dataclass(frozen=True)
+class Objet:
+    id: str
+    nom: str
+    type: str
+    requis: tuple          # chaque élément est un tuple d'alternatives
+    aides: tuple           # technologies qui en font une meilleure version
+    usage: str = ""
+    valeurs: dict = field(default_factory=dict)
+    details: dict = field(default_factory=dict)   # salle où il se pose, spécialité, genre, supports…
+
+    @property
+    def palier(self):
+        return max(min(TECHNOS[x].palier for x in g) for g in self.requis)
+
+    @property
+    def prix(self):
+        base = TYPES[self.type][1]
+        return round(base * (1 + self.palier) ** 1.5 * max(1, self.valeurs.get("masse", 0) / 1000)) if base else 0
+
+    @property
+    def composants(self):
+        return round(TYPES[self.type][2] * (1 + self.palier / 2))
+
+    @property
+    def heures(self):
+        return round(TYPES[self.type][3] * (1 + self.palier / 2))
+
+    def ouvert(self, sues):
+        """Les technologies nécessaires sont-elles toutes dans sues ?"""
+        return all(any(x in sues for x in g) for g in self.requis)
+
+    def version(self, sues):
+        """1 pour l'objet de base, une de plus par technologie qui l'améliore."""
+        return 1 + min(VERSION_MAX, sum(x in sues for x in self.aides))
+
+    def ameliorees(self, sues):
+        """Les valeurs de l'objet pour qui connaît ces technologies : les avantages montent, les défauts restent."""
+        gain = 1 + GAIN_VERSION * (self.version(sues) - 1)
+
+        def mieux(k, v):
+            if self.type == "furtivite" and k in CANAUX and v < 0:
+                return max(-90, round(v * gain))          # on ne disparaît jamais tout à fait
+            if k == "portee" and "canal" in self.details:
+                return round(v * gain)                    # voir plus loin est le progrès d'un détecteur
+            return v if k in FIXES or v < 0 else round(v * gain)
+
+        return {k: mieux(k, v) for k, v in self.valeurs.items()}
+
+    def sur(self, support):
+        """L'arme ou la défense se monte-t-elle sur un « drone », le « bord » ou une « station » ?"""
+        return any(SUPPORTS[x] == support for x in self.details.get("sur", ""))
+
+
+def _valeurs(texte):
+    nombres, details = {}, {}
+    usage, _, codes = texte.partition("[")
+    codes, _, reste = codes.partition("]")
+    for cle, valeur in re.findall(r"([a-z_]+)=?([+-]?\d+)(?!\S)", codes):
+        nombres[cle] = int(valeur)
+    for cle in TEXTES:  # « risque=perte de contact » se lit jusqu'au bout de la ligne
+        if m := re.search(rf"\b{cle}=([^=\]]+?)(?=\s+[a-z_]+=|$)", codes) or re.search(rf"\b{cle}=([^=]+?)(?=\s+[a-z_]+=|$)", reste):
+            details[cle] = m[1].strip()
+    return usage.strip(), nombres, details
+
+
+def _lire():
+    objets = {}
+    for fichier in sorted(DONNEES.glob("0*.txt")):
+        for ligne in fichier.read_text(encoding="utf-8").splitlines():
+            if not ligne.strip() or ligne.startswith("#"):
+                continue
+            lettre, id_, nom, technos, texte = (x.strip() for x in ligne.split("|"))
+            if id_ in objets:
+                raise ValueError(f"objet en double : {id_}")
+            technos = [x.strip() for x in technos.split(",")]
+            usage, nombres, details = _valeurs(texte)
+            objets[id_] = [id_, nom, LETTRES[lettre], tuple(tuple(x.split("/")) for x in technos if x[0] != "+"), [x[1:] for x in technos if x[0] == "+"], usage, nombres, details]
+    for ligne in (DONNEES / "liens.txt").read_text(encoding="utf-8").splitlines():
+        if ligne and not ligne.startswith("#"):
+            techno, cibles = (x.strip() for x in ligne.split("|"))
+            for id_ in cibles.split(","):
+                objets[id_.strip()][4].append(techno)
+    return {k: Objet(*v[:4], tuple(dict.fromkeys(v[4])), *v[5:]) for k, v in objets.items()}
+
+
+OBJETS = _lire()
+
+
+@lru_cache(maxsize=None)
+def de_techno(id_):
+    """(objets qu'elle ouvre, objets qu'elle améliore)"""
+    return (tuple(k for k, o in OBJETS.items() if any(id_ in g for g in o.requis)), tuple(k for k, o in OBJETS.items() if id_ in o.aides))
+
+
+def sues(bord, etat=UTILISEE):
+    """Les technologies que ce bord connaît au moins à cet état."""
+    return {k for k, e in bord.etats.items() if e >= etat}
+
+
+def permis(id_, titres=()):
+    """Une arme politique ne s'obtient ni par le savoir ni par l'argent : il faut un titre, voir societe/. titres : régimes détenus."""
+    regime = OBJETS[id_].details.get("politique")
+    return regime is None or regime in titres
+
+
+def accessibles(bord, titres=()):
+    """{objet: « fabriquer » ou « acheter »} pour un bord. On ne fabrique que ce que l'on comprend."""
+    utilisees, comprises = sues(bord), sues(bord, COMPRISE)
+    return {k: "fabriquer" if o.ouvert(comprises) else "acheter" for k, o in OBJETS.items() if not o.type.endswith("station") and o.ouvert(utilisees) and permis(k, titres)}
+
+
+def fabricables(monde, lieu, titres=()):
+    """Ce qu'un lieu sait faire à la date du monde, et a le droit de faire."""
+    ici = {k for k in monde.connues if monde.disponible(k, lieu)}
+    return [k for k, o in OBJETS.items() if o.ouvert(ici) and permis(k, titres)]
+
+
+def arme(id_, sues=()):
+    """Une arme telle que le combat la lit."""
+    o = OBJETS[id_]
+    v = o.ameliorees(sues)
+    return {"id": id_, "nom": o.nom, "genre": o.details["genre"], **{k: v.get(k, 0) for k in ("degats", "portee", "cadence", "munitions", "chaleur")}}
+
+
+def defense(id_, sues=()):
+    """Une défense telle que le combat la lit. efficacite : sur 1000, contre chaque genre d'arme."""
+    o = OBJETS[id_]
+    v = o.ameliorees(sues)
+    return {"id": id_, "nom": o.nom, "genre": o.details["genre"], "efficacite": {g: min(950, v.get(g, 0)) for g in GENRES_ARME},
+            **{k: v.get(k, 0) for k in ("degats", "portee", "cadence", "munitions", "protection")}}
+
+
+def parade(genre, defenses):
+    """Part arrêtée, sur 1000, d'une attaque de ce genre par plusieurs défenses : chacune agit sur ce que les autres laissent passer."""
+    reste = 1.0
+    for d in defenses:
+        reste *= 1 - d["efficacite"].get(genre, 0) / 1000
+    return round(1000 * (1 - reste))
