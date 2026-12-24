@@ -577,6 +577,8 @@ class CarriereComplete(unittest.TestCase):
         for _ in range(tours):
             if c.mission_suivante().get("reportable") and c.empechements():
                 c.reporter()
+            for x in list(c.perso["a_pourvoir"]):  # quelqu'un est parti étudier
+                c.recruter(x["specialite"])
             self.assertEqual(c.empechements(), [])
             c.partir()
             while c.mission:
