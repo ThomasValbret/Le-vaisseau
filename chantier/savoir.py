@@ -38,6 +38,12 @@ def _depart(graine):
     return Bord(Monde(_arbre(graine))).effets()
 
 
+@lru_cache(maxsize=64)
+def installees_au_depart(graine):
+    """Ce que tout vaisseau de 2155 porte déjà."""
+    return frozenset(Bord(Monde(_arbre(graine))).installees)
+
+
 def nouveau(graine, equipage):
     return Bord(Monde(_arbre(graine)), sorted(equipage))
 
