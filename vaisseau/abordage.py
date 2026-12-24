@@ -439,6 +439,8 @@ def executer_abordage(a, mots):
 def jouer_abordage(a, lire=input, ecrire=print, quittable=True, montrer=texte_abordage, executer=executer_abordage, titre="ABORDAGE"):
     """Boucle du terminal, sur le modèle de jouer_combat. L'assaut s'en sert aussi."""
     from .interface import simplifier
+    if hasattr(lire, "scene"):
+        lire.scene(a)
     ecrire(titre + (". C'est un exercice." if quittable else ". Ce n'est pas un exercice.") + " Tapez « aide » pour les commandes.")
     ecrire("\n".join(texte for _, texte in a.journal))
     ecrire(montrer(a))

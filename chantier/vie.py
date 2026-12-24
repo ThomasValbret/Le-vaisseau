@@ -106,7 +106,11 @@ def _heures(c):
 
 def couverture(c):
     """{tâche: (heures demandées, heures faites)}. Un officier en poste traite d'abord les retards de son service."""
-    b, h = besoins(c), _heures(c)
+    b = besoins(c)
+    if "quarts" in c.vie:  # le temps continu compte ce qui a vraiment été fait, voir quarts.py
+        faits = c.vie["quarts"]["faits"]
+        return {k: (b[k], min(b[k], faits.get(k, 0))) for k in b}
+    h = _heures(c)
     rang = {k: i for i, k in enumerate(TACHES)}
 
     def ordre(k):

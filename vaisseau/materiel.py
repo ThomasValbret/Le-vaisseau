@@ -48,9 +48,16 @@ def armement(graine):
 def groupe(d, n, modele="polyvalent"):
     """Le profil moyen des n drones du bord. d["drones"] : profils assemblés au chantier, un par drone ; sinon un modèle par défaut."""
     profils = d.get("drones")
+    if not profils and (((d.get("vie") or {}).get("quarts") or {}).get("atelier") or {}).get("drones"):
+        from .escadrille import embarques
+        profils = [p.drone().profil() for p in embarques(d)]
     if not isinstance(profils, list) or not profils:
         return {**MODELES[modele], "nombre": n}
-    profils = profils[:n] or profils[:1]
+    return moyenne(profils[:n] or profils[:1], n)
+
+
+def moyenne(profils, n):
+    """Le profil d'une escadrille de drones construits."""
     r = {k: sum(int(p.get(k, 0)) for p in profils) // len(profils) for k in CAPACITES}
     total = sum(p.get("attaque", 0) for p in profils) or 1
     r["genres"] = {g: sum(p.get("genres", {}).get(g, 0) * p.get("attaque", 0) for p in profils) // total for g in GENRES}
