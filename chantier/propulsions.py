@@ -9,6 +9,8 @@ Rien ne dépasse la lumière : pousser plus longtemps rapproche de c sans l'atte
 """
 from math import asinh, ceil, inf, sinh, sqrt
 
+from societe import arsenal as AR
+
 from . import contenu as C
 from . import histoire as H
 from . import personnel as P
@@ -26,14 +28,16 @@ ALLURES = {
     "longue_derive": {"nom": "Longue dérive", "phi": 0.9, "texte": "Un élan, un long silence, un freinage."},
     "reserves": {"nom": "Selon les réserves", "phi": None, "texte": "Brûler presque tous les ergols, dériver le reste du temps."},
     "voile_frein": {"nom": "Freinage à la voile magnétique", "phi": 0.5, "brule": 0.5, "exige": "voile_magnetique", "texte": "Accélérer, dériver, puis freiner sur le vent solaire sans ergols."},
-    "relais": {"nom": "Freinage à la fusion", "phi": 0, "exige": "moteur", "texte": "Un laser vous lance, vos propres moteurs vous arrêtent. Un seul laser suffit, au départ."},
+    "relais": {"nom": "Freinage à la fusion", "phi": 0, "exige": "moteur", "texte": "Un émetteur vous lance, vos propres moteurs vous arrêtent."},
     "survol": {"nom": "Survol sans freinage", "phi": 0, "texte": "Accélérer jusqu'au bout et passer sans s'arrêter. Sondes et drones seulement."},
 }
 THERMIQUE = ("continue", "derive", "longue_derive", "reserves", "voile_frein", "survol")
 BREF = ("continue", "reserves", "voile_frein", "survol")  # poussée trop forte et trop courte pour choisir sa dérive
 
+LASERS = ("Terre", "Lune", "Vénus", "Mars")
 # tuiles : ce qui la porte ; la poussée de chacune, en kN, est dans C.TUILES. conso : jours d'ergols brûlés par jour de pleine poussée.
 # soleil : la poussée baisse avec l'éloignement. ports : là où un laser peut la pousser, donc aussi l'arrêter. sale : crédits relationnels perdus au départ.
+# frein : elle porte déjà le champ qui freine sur le vent solaire. titre : régime d'armes politiques exigé. route : la seule liaison préparée d'avance.
 PROPULSIONS = {
     "fusion": {"nom": "Fusion continue", "tuiles": ("moteur", "moteur_plasma"), "conso": 1, "allures": THERMIQUE},
     "chimique": {"nom": "Chimique", "tuiles": ("moteur_chimique",), "conso": 20000, "allures": BREF},
@@ -41,9 +45,23 @@ PROPULSIONS = {
     "ionique": {"nom": "Ionique", "tuiles": ("moteur_ionique",), "conso": 0.05, "allures": THERMIQUE},
     "fragments": {"nom": "Fragments de fission", "tuiles": ("moteur_fragments",), "conso": 0.1, "allures": THERMIQUE, "sale": 3},
     "voile_solaire": {"nom": "Voile solaire", "tuiles": ("voile_solaire",), "conso": 0, "allures": ("continue", "survol"), "soleil": True},
-    "voile_laser": {"nom": "Voile laser", "tuiles": ("voile_laser",), "conso": 0, "allures": ("continue", "derive", "voile_frein", "relais", "survol"), "ports": ("Terre", "Lune", "Vénus", "Mars")},
+    "voile_laser": {"nom": "Voile laser", "tuiles": ("voile_laser",), "conso": 0, "allures": ("continue", "derive", "voile_frein", "relais", "survol"), "ports": LASERS},
     "pulsee": {"nom": "Fusion pulsée", "tuiles": ("moteur_pulse",), "conso": 8, "allures": THERMIQUE},
+    "sel": {"nom": "Eau salée nucléaire", "tuiles": ("moteur_sel",), "conso": 6, "allures": ("continue", "derive", "reserves"), "sale": 5},
+    "explosions": {"nom": "Explosions extérieures", "tuiles": ("plateau_impulsion",), "conso": 4, "allures": ("continue", "derive", "reserves"), "sale": 6, "titre": "nucleaire"},
+    "voile_fragments": {"nom": "Voile à fragments de fission", "tuiles": ("voile_fragments",), "conso": 0.05, "allures": ("continue", "longue_derive")},
+    "photons": {"nom": "Laser à photons recyclés", "tuiles": ("miroir_photons",), "conso": 0, "allures": ("continue", "relais"), "ports": LASERS},
+    "faisceau": {"nom": "Voile magnétique poussée par faisceau", "tuiles": ("magnetovoile",), "conso": 0, "allures": ("relais", "voile_frein"), "ports": LASERS, "frein": True},
+    "projectiles": {"nom": "Chapelet de projectiles", "tuiles": ("anneau_projectiles",), "conso": 0, "allures": ("relais", "voile_frein"), "ports": ("Lune", "Mars"), "frein": True},
+    "piste": {"nom": "Piste d'ergols", "tuiles": ("ramasseur",), "conso": 0.2, "allures": ("derive", "longue_derive"), "route": ("Terre", "Mars")},
+    "photonique": {"nom": "Fusée photonique", "tuiles": ("miroir_annihilation",), "conso": 0.02, "allures": ("continue", "derive"), "sale": 4},
     "antimatiere": {"nom": "Antimatière", "tuiles": ("moteur_antimatiere",), "conso": 40, "allures": THERMIQUE},
+}
+# Trop fortes, trop lourdes ou trop lentes à prendre pour un vaisseau qui revient au port : (technologie, m/s2, consommation, allures, pourquoi).
+SANS_PORT = {
+    "micro_ondes": ("voile_micro_ondes", 250 * G, 0, ("survol",), "des centaines de g : des sondes, jamais personne"),
+    "collecteur": ("collecteur_interstellaire", 0.3, 0, ("longue_derive", "voile_frein"), "ne prend qu'au-delà de 3 % de la vitesse de la lumière"),
+    "trou_noir": ("moteur_trou_noir", 0.5, 0, ("continue",), "une masse de montagne qui ne s'éteint pas : aucun port n'en veut"),
 }
 SOLEIL = {"Vénus": 0.72, "Terre": 1, "Lune": 1, "Mars": 1.52, "Ceinture": 2.7}  # en unités astronomiques
 
@@ -73,7 +91,7 @@ def limite(c, mission=None):
     if (mission or {}).get("passagers"):
         n = min(n, 0.8)
     places = c.vaisseau.somme("immersion")
-    aide = 1 + c.effet("endurance_g") + 0.8 * min(1, places / c.personnes(mission))
+    aide = 1 + c.effet("endurance_g") + 0.6 * min(1, places / c.personnes(mission))
     return lambda heures: G * endurance(heures) * n * aide
 
 
@@ -160,8 +178,14 @@ def _refus(c, mission, x, allure):
     if "ports" in x:
         bouts = [mission.get("de", c.lieu)] + [mission.get("vers", c.lieu)] * (allure in ("continue", "derive"))
         if not set(bouts) <= set(x["ports"]) or "troncons" in mission or mission.get("ua"):
-            return "il faut un laser de poussée " + ("au départ" if len(bouts) == 1 else "aux deux bouts")
+            return "il faut un émetteur " + ("au départ" if len(bouts) == 1 else "aux deux bouts")
+    if "route" in x and {mission.get("de"), mission.get("vers")} != set(x["route"]) or "route" in x and "troncons" in mission:
+        return "la piste ne relie que {} et {}".format(*x["route"])
+    if "titre" in x and not AR.titre(c.societe, "Parole", x["titre"]):
+        return "il faut un titre pour détenir des charges nucléaires"
     exige = ALLURES[allure].get("exige")
+    if x.get("frein") and exige == "voile_magnetique":
+        exige = None
     if exige and not c.vaisseau.nombre(exige):
         return f"il faut : {C.TUILES[exige]['nom'].lower()}"
     return None
