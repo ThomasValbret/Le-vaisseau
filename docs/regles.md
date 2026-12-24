@@ -19,7 +19,7 @@ Les besoins, les soins et les choix viennent de `worldfit/game_core.py` ; les ob
 
 ## 1. Déroulement
 
-Le temps avance par heures. Le joueur donne des ordres et des priorités ; les membres d'équipage décident ensuite de leurs actes selon leurs besoins, leurs liens et leur devoir. Un ordre peut échouer si la personne n'est pas en état ou pas sur place.
+En mode Vaisseau, le temps avance par heures. Le joueur donne des ordres et des priorités ; les membres d'équipage décident ensuite de leurs actes selon leurs besoins, leurs liens et leur devoir. Un ordre peut échouer si la personne n'est pas en état ou pas sur place.
 
 La partie s'arrête quand plus personne ne peut piloter le vaisseau. Il n'y a pas de victoire imposée.
 
@@ -37,6 +37,7 @@ Le vaisseau est un ensemble de modules reliés par des portes et des réseaux (�
 | Propulsion | manœuvrer, fuir | trajectoire subie |
 | Radiateurs | évacuer la chaleur | armes et réacteur bridés |
 | Capteurs et transmissions | voir, parler, brouiller | on décide sans savoir |
+| IA de bord | conseiller, calculer (section 5) | tout repose sur l'équipage |
 | Infirmerie | soigner | les blessures durent |
 | Atelier | réparer, fabriquer | les dégâts s'accumulent |
 | Quartiers | dormir, se retrouver | fatigue et tensions |
