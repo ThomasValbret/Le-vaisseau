@@ -4,10 +4,12 @@ Version 0.5, 24 décembre 2026. Ce sont des propositions à discuter ; rien n'es
 
 En 2155, vous commandez un vaisseau et son équipage. La partie suit cet équipage, et lui seul. Les machines savent fabriquer n'importe quelle nouvelle, image ou voix. Ce qu'un humain a vu lui-même, et accepte de répéter devant vous, est donc devenu rare et cher. Vous gardez le vaisseau en état, vous gagnez de quoi le faire évoluer, et vous décidez qui croire.
 
-**« Jeu double » a deux sens ici :**
+**« Jeu double » veut dire deux jeux en un :**
 
-- **Double jeu.** Équipage, factions et capitaine peuvent mentir ou trahir, toujours pour des raisons (section 6).
-- **Deux jeux en un.** Le mode Vaisseau, à l'heure, et le mode Combat, à la minute, partagent le même vaisseau et le même équipage (section 5).
+- **le mode Vaisseau**, une gestion à la *Dwarf Fortress*, à l'heure ;
+- **le mode Combat**, à la minute, avec le même vaisseau et le même équipage (section 5).
+
+Le **double jeu**, au sens de mentir ou trahir, est permis sans être obligatoire. Une partie peut se dérouler sans aucun traître (section 6).
 
 **Origine des règles.** Chaque section indique ce qui vient du moteur [nimGen_pyGen](https://github.com/ThomasValbret/nimGen_pyGen) :
 
@@ -141,7 +143,7 @@ Le jeu sépare trois choses :
 
 Toute information affichée porte sa source et sa date. L'écran montre ce que le bord croit, pas la vérité.
 
-**Le double jeu a des raisons.** Personne ne trahit au hasard. Un mensonge ou une trahison exige trois choses, enregistrées avant l'acte :
+**Le double jeu est possible, et il a des raisons.** Aucune partie n'impose un traître, et personne ne trahit au hasard. Un mensonge ou une trahison exige trois choses, enregistrées avant l'acte :
 
 - **un mobile** : dette, peur, proche menacé, promesse rompue, conviction, ambition ou loyauté plus ancienne ;
 - **une occasion** : un accès, un moment, un interlocuteur ;
@@ -184,4 +186,4 @@ Les lieux sont la Terre, la Lune, Vénus, Mars et la Ceinture, avec Proxima du C
 
 ## Premier prototype proposé
 
-Quatre modules, quatre personnes, une IA, un membre d'équipage qui a une raison de mentir et une seule rencontre hostile. Le test : les gestes quotidiens sont agréables à répéter, une négligence en mode Vaisseau doit se payer en combat, et une blessure en combat doit peser au retour.
+Quatre modules, quatre personnes, une IA, un membre d'équipage qui peut avoir une raison de mentir et une seule rencontre hostile. Le test : les gestes quotidiens sont agréables à répéter, une négligence en mode Vaisseau doit se payer en combat, et une blessure en combat doit peser au retour.
