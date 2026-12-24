@@ -44,7 +44,7 @@ Trois conditions pour poser une tuile :
 
 L'équipage bâtit lui-même, à quai. Chacun travaille huit heures par jour selon sa compétence, à deux au plus par tuile, et progresse en travaillant. Démonter rend la moitié du matériau. Si l'on traîne trop, l'ONU s'impatiente.
 
-**Les technologies.** Le jeu utilise les 1 200 technologies de [l'arbre](technologies.md). Une technologie passe par trois états utiles : **utilisée** (la moitié des avantages, une installation deux fois plus longue), **comprise** après étude, puis **maîtrisée** après quatre poses.
+**Les technologies.** Le jeu utilise les 1 400 technologies de [l'arbre](technologies.md). Une technologie passe par trois états utiles : **utilisée** (la moitié des avantages, une installation deux fois plus longue), **comprise** après étude, puis **maîtrisée** après quatre poses.
 
 **Rien n'arrive seul à bord.** Ce que le monde découvre reste au port tant que vous ne l'avez pas obtenu.
 
@@ -108,6 +108,14 @@ Chaque mission fait progresser tout le bord.
 | Officier d'armement | 50 | impacts réduits de 15 % |
 | Officier de renseignement | 60 | annonce l'effet probable des choix sur les factions |
 
+**Ce que le capitaine sait de ses gens.** `equipage` donne la liste complète. `dossier NOM` ouvre une fiche : école, notes sur 20, évaluations, états de service. Les notes datent de l'école et ne changent plus ; l'évaluation suit l'expérience.
+
+Le caractère reste caché. Aucun écran ne dit la confiance que chacun vous porte, ni ce qui lie deux personnes. Vous avez trois indices :
+
+- **L'avis du second**, une phrase revue tous les deux mois. Il ménage ses amis et se trompe parfois. S'il ne vous est plus loyal, il ne vous alerte pas.
+- **`liens`** : ce qui se voit à table. Une paire sur trois passe inaperçue.
+- **`camp`** : un second loyal prévient quand une révolte se prépare. Sans second, personne ne le fait.
+
 ## 5. L'argent
 
 Un crédit vaut à peu près mille euros d'aujourd'hui. Il y a deux bourses, et une troisième monnaie qui ne s'achète pas.
@@ -158,12 +166,15 @@ Certains choix demandent un équipement en état de marche. Bâtir le vaisseau o
 
 - `chantier/contenu.py` : matériaux, tuiles, technologies, lieux, grades, équipage, postes, plan de départ.
 - `chantier/missions.py` : les missions et leurs choix.
-- `chantier/travaux.py` : les missions proposées dans les ports.
+- `chantier/travaux.py` : les missions proposées dans les ports, et leur difficulté.
+- `chantier/plis.py` : les dépêches, leur garant, et les personnes à conduire.
 - `chantier/flotte.py` : les vaisseaux que l'on peut obtenir.
 - `chantier/histoire.py` : l'histoire du monde, ses causes et les missions qui en naissent.
 - `chantier/savoir.py` : le lien avec l'arbre des technologies, l'offre des ports et les contrats.
 - `chantier/allegeance.py` : pour qui l'on navigue, les révoltes, le renvoi et le travail sans l'ONU.
+- `chantier/dossiers.py` : ce que le capitaine peut lire sur quelqu'un. Tout affichage passe par `c.dossier(nom)`, jamais par la fiche.
 - `chantier/vie.py` : les tâches du voyage, la fatigue et les liens.
+- `chantier/propulsions.py` : les moteurs, les façons de voler et ce que les corps supportent, voir [Propulsions](propulsions.md).
 - `chantier/vaisseau.py` : la grille, l'étanchéité et les bilans, sans affichage.
 - `chantier/carriere.py` : le chantier, l'équipage, les monnaies, les missions, la sauvegarde.
 

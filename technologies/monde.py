@@ -116,7 +116,8 @@ class Monde:
         self.connues[id_] = (self.mois, lieu or self._lieu(id_))
         vitesse = TECHNOS[id_].monde.get("croisiere")
         if vitesse and vitesse / 100 > max(n["vitesse"] for n in self.nefs):
-            self.nefs.append(self._nef_suivante(vitesse / 100, r))
+            suivante = self._nef_suivante(vitesse / 100, r)  # peut remplacer la liste : les nefs encore à quai sont abandonnées
+            self.nefs.append(suivante)
         self._eligibles = self._calculer_eligibles()
 
     def avancer(self, mois=1):

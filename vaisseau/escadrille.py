@@ -1,0 +1,256 @@
+"""Les drones que l'on construit : ceux que la carrière possède, et ce qu'ils font en bataille.
+
+Un drone est un plan de objets/atelier.py. Il porte ses propres armes, tire de ses propres côtés, et se fait
+toucher pièce par pièce. Il revient abîmé, et reste abîmé tant qu'on ne l'a pas remis en état.
+"""
+
+from math import hypot
+
+from objets import armes as A
+from objets.atelier import COTES, FORMES, Plan
+from objets.atelier import Interdit as PoseInterdite
+from objets.atelier import modele as plan_modele
+from objets.atelier import pieces, regle
+from objets.catalogue import OBJETS
+from objets.drones import MODELES, montables
+from objets.munitions import MODELES as MUNITIONS
+from objets.munitions import assemblables
+from objets.munitions import modele as munition
+
+from .arsenal import MISSILES, enregistrer
+from .moteur import ECHELLE
+
+PLACES_HANGAR = 2          # places de drone par tuile de hangar
+DEGATS_DRONE = .12         # millièmes de vaisseau par point : un drone vise bien, mais n'a pas l'énergie d'un vaisseau
+TIR_LUI = 10               # secondes entre deux tirs de sa défense sur nos drones
+ZONE = 2500                # km autour de lui où nos drones risquent sa défense
+
+
+# --- La carrière ----------------------------------------------------------------------------------------
+def atelier(d):
+    """{plans: {nom: plan exporté}, drones: [plan exporté]} d'une carrière exportée, ou de c.vie."""
+    a = ((d.get("vie") or {}).get("quarts") or {}).get("atelier") or {}
+    return {"plans": a.get("plans", {}), "drones": a.get("drones", [])}
+
+
+def places(p):
+    """Places de hangar, même pour un drone trop abîmé pour voler."""
+    n = OBJETS[p.chassis].valeurs["longueur"]
+    return .1 if n <= 1 else 1 if n <= 8 else 2
+
+
+def places_du_bord(d):
+    return PLACES_HANGAR * sum(t["type"] == "hangar" and t["etat"] >= 300 for t in d["vaisseau"]["tuiles"])
+
+
+def embarques(d):
+    """Les drones construits, en état de voler, qui tiennent dans les hangars."""
+    r, reste = [], places_du_bord(d)
+    for x in atelier(d)["drones"]:
+        p = Plan.importer(x)
+        if not p.problemes() and places(p) <= reste:
+            r.append(p)
+            reste -= places(p)
+    return r
+
+
+def etat(p):
+    """Part des pièces encore bonnes, sur 1000."""
+    return round(sum(x["etat"] for x in p.pieces) / len(p.pieces)) if p.pieces else 0
+
+
+def cout_reparation(p):
+    return sum(round(OBJETS[x["id"]].prix * (ECHELLE - x["etat"]) / ECHELLE) for x in p.pieces)
+
+
+# --- L'écran de construction --------------------------------------------------------------------------------
+def dessiner(plan, faire, d, sues, titres):
+    """Une action de l'écran de construction ; rend le plan sur la table. Lève Interdit, avec une phrase à montrer, si rien ne doit changer."""
+    if faire == "nouveau":
+        if d["chassis"] not in pieces(sues, titres)["chassis"]:
+            raise PoseInterdite("Ce châssis nous est inconnu.")
+        return Plan(d["chassis"], str(d.get("nom") or "Drone")[:24], sues)
+    if faire == "modele":
+        if d["id"] not in montables(sues):
+            raise PoseInterdite("Nous ne savons pas construire ce modèle.")
+        return plan_modele(d["id"], sues)
+    if not plan:
+        raise PoseInterdite("Il n'y a pas de plan sur la table.")
+    if faire == "nommer":
+        nom = str(d["nom"]).strip()[:24]
+        if not nom:
+            raise PoseInterdite("Il faut un nom.")
+        plan.nom = nom
+        return plan
+    c = int(d["x"]), int(d["y"])
+    if faire == "poser":
+        if not any(d["id"] in v for k, v in pieces(sues, titres).items() if k not in ("chassis", "munition")):
+            raise PoseInterdite("Cette pièce nous est inconnue.")
+        plan.poser(d["id"], c, bool(d.get("couche")), 1)
+    elif faire == "retirer":
+        plan.retirer(c)
+    elif faire == "accrocher":
+        if d["id"] not in assemblables(sues, titres):
+            raise PoseInterdite("Cette munition nous est inconnue.")
+        plan.accrocher(c, munition(d["id"], sues))
+    elif faire == "decrocher":
+        p = plan.piece_en(c)
+        if not p or not p["emports"]:
+            raise PoseInterdite("Rien n'y est accroché.")
+        p["emports"].pop()
+    elif faire == "regler":
+        n = int(d["conduite"])
+        if not plan.piece_en(c) or not 0 <= n < len(A.MEDIATIONS):
+            raise PoseInterdite("Réglage impossible.")
+        plan.regler(c, n)
+    else:
+        raise PoseInterdite("Demande inconnue.")
+    return plan
+
+
+def _utile(o, sues):
+    """Ce qu'une pièce apporte, en quelques mots."""
+    v = o.ameliorees(sues)
+    noms = {"poussee": "poussée {} N", "ergols": "ergols {} kg", "energie": "fournit {} kW", "kw": "demande {} kW", "chaleur": "chauffe {} kW", "evacue": "évacue {} kW", "ia": "IA {}", "liaison": "liaison {}",
+            "degats": "dégâts {}", "portee": "portée {} km", "emports": "{} emports", "blindage": "blindage {}", "couple": "pivote {}", "masse": "{} kg", "prises": "{} cases"}
+    return ", ".join(t.format(f"{v[k]:,}".replace(",", "\u202f")) for k, t in noms.items() if v.get(k))
+
+
+def table_a_dessin(plan, d, sues, titres, credits):
+    """Tout ce que l'écran de construction montre."""
+    a, stock = atelier(d), []
+    for i, x in enumerate(a["drones"]):
+        p = Plan.importer(x)
+        stock.append({"n": i, "nom": p.nom, "etat": etat(p), "reparer": cout_reparation(p), "places": places(p)})
+    pal = pieces(sues, titres)
+    r = {"places": places_du_bord(d), "drones": stock, "plans": sorted(a["plans"]), "modeles": [{"id": k, "nom": MODELES[k][0]} for k in montables(sues)],
+         "chassis": [{"id": k, "nom": OBJETS[k].nom, "utile": _utile(OBJETS[k], sues), "usage": OBJETS[k].usage} for k in pal["chassis"]],
+         "pieces": {t: [{"id": k, "nom": OBJETS[k].nom, "regle": regle(k), "prises": OBJETS[k].valeurs.get("prises", 1), "prix": OBJETS[k].prix, "utile": _utile(OBJETS[k], sues), "usage": OBJETS[k].usage} for k in pal[t]]
+                    for t in ("composant", "arme", "defense", "detecteur", "furtivite")},
+         "munitions": [{"id": k, "nom": MUNITIONS[k][0], "utile": f"{munition(k, sues).masse} kg"} for k in assemblables(sues, titres)], "plan": None}
+    if plan:
+        pb = plan.problemes(sues, titres)
+        r["plan"] = {**plan.exporter(), "types": {p["id"]: OBJETS[p["id"]].type for p in plan.pieces}, "problemes": pb, "avertissements": plan.avertissements(), "prix": plan.prix,
+                     "conduites": [{"n": n, "nom": A.MEDIATIONS[n]["nom"]} for n in plan.conduites()], "bilan": plan.bilan() if not _refuse(plan) else None,
+                     "armes": [{"nom": f["nom"], "portee": f["portee"], "degats": f["degats"], "cotes": [{"arriere": "arrière"}.get(x, x) for x in cotes]} for f, cotes in plan.armes()],
+                     "constructible": not pb and plan.prix <= credits}
+    return r
+
+
+def _refuse(plan):
+    try:
+        plan.drone()
+    except ValueError as e:
+        return str(e)
+    return None
+
+
+# --- La bataille ------------------------------------------------------------------------------------------------
+class Escadrille:
+    """La part de Bataille qui fait voler des drones construits. Sans eux, l'escadrille ordinaire de Combat."""
+
+    def _armer_flotte(self, bord):
+        self.flotte = [Plan.importer(x) if isinstance(x, dict) else x for x in bord.get("flotte", ())][:self.drones] if self.drones else []
+        self._construite = bool(self.flotte)
+        self._prets_drones, self._coups = {}, {}
+        if self.flotte:
+            self.drones = len(self.flotte)
+            self._recompter()
+
+    def _recompter(self):
+        """Le profil et les armes de ce qui vole encore."""
+        from .materiel import moyenne
+        self.drones = len(self.flotte)
+        if self.flotte:
+            self.profil = moyenne([p.drone().profil() for p in self.flotte], self.drones)
+        self._armes = [[(f, cotes, enregistrer(f["id"], p) if "chercheur" in f else None) for f, cotes in p.armes()] for p in self.flotte]
+
+    def poussee_drones(self):
+        """km/s² du plus lent : l'escadrille reste ensemble."""
+        return min(p.drone().acceleration for p in self.flotte) * 9.81 / 1000 if self.flotte else .06
+
+    def _frapper_drone(self, p, force, *adresse):
+        n = self._de("angle", *adresse)
+        cote = list(COTES)[n % 4]
+        rang = n // 4 % (plan_largeur(p) if cote in ("avant", "arriere") else p.hauteur)
+        mortes = p.frapper(cote, rang, force)
+        if _refuse(p) or not any(OBJETS[x["id"]].valeurs.get("poussee") for x in p.actives):
+            self.flotte.remove(p)
+            self._noter(f"{p.nom} : perdu.")
+        elif mortes:
+            self._noter(f"{p.nom} touché : {', '.join(OBJETS[x].nom.lower() for x in mortes)} hors service.")
+        if mortes or p not in self.flotte:
+            self._recompter()
+        if not self.flotte:
+            self.ordres["drones"] = "bord"
+
+    def _jouer_drones(self, o):
+        if not self._construite:
+            return super()._jouer_drones(o)
+        for i, p in enumerate(list(self.flotte)):
+            if o["drones"] not in ("bord", "attaque") and self._reussit(self.risque(o["drones"]) * 2, "drone", self.pas, i):
+                self._frapper_drone(p, 700, self.pas, i)
+        self.eclaire = o["drones"] == "eclairage" and self.drones > 0
+
+    def _jouer_piratage(self, gain, variation):
+        """Seul un drone qui obéit à une liaison peut changer de camp. Celui qui pense seul n'écoute personne, nous compris.
+        L'intrus les prend un par un, le moins protégé d'abord."""
+        lies = sorted((p for p in self.flotte if p.drone().total["liaison"]), key=lambda p: p.drone().total["protection"])[:1]
+        if self._construite and not lies and self.ordres["piratage"] != "attaquer":
+            variation = min(variation, -50)
+        avant = self.drones
+        if self._construite:
+            self.drones = len(lies)
+        super()._jouer_piratage(gain, variation)
+        if self._construite and lies and not self.drones:
+            self.flotte = [p for p in self.flotte if p not in lies]
+        self.drones = len(self.flotte) if self._construite else self.drones
+        if self._construite and self.drones != avant and self.flotte:
+            self._recompter()
+
+    def _drones_combattent(self):
+        if not self._construite or not self.flotte or self.ordres["drones"] != "attaque" or self.piste_lui:
+            return
+        d = self.escadrille.distance(self.eux)
+        dx, dy, vx, vy = self.escadrille.vers(self.eux)
+        travers = abs(dx * vy - dy * vx) / (hypot(dx, dy) or 1)
+        for i, p in enumerate(self.flotte):
+            for j, (f, cotes, missile) in enumerate(self._armes[i]):
+                cle = id(p), j, f["id"]
+                if self._prets_drones.get(cle, 0) > self.t or f["munitions"] and self._coups.get(cle, 0) >= f["munitions"]:
+                    continue
+                if missile:
+                    if d > f["portee"] / 2:
+                        continue
+                    self._lancer_du_drone(missile, p)
+                elif f["famille"] not in A.TIRS or d > f["portee"]:
+                    continue
+                elif "avant" in cotes or len(cotes) > 2:       # le drone se tourne vers sa cible : une arme arrière ne la voit pas
+                    chance = A.chance_toucher(f, d, travers, min(ECHELLE, self.acc_lui * 1e3 / 30 * ECHELLE))
+                    if self._reussit(chance, "drone tire", i, j, self.t):
+                        self._blesser_lui(self._coup_de_drone(f, d))
+                self._coups[cle] = self._coups.get(cle, 0) + 1
+                self._prets_drones[cle] = self.t + max(1, round(f["recharge"]))
+        if d < ZONE and self.t % TIR_LUI == 0 and self.ennemi:
+            p = self.flotte[self._de("vise", self.t) % len(self.flotte)]
+            if self._reussit(max(80, 420 * self.f["rapprochee"] - p.drone().profil()["esquive"] // 3), "contre drone", self.t):
+                self._frapper_drone(p, 500, "defense", self.t)
+
+    def _coup_de_drone(self, f, d):
+        from .espace import BLINDAGE, _effets
+        return _effets(f["famille"], f["degats"], d / f["portee"], 0, ECHELLE - BLINDAGE[self.adversaire], DEGATS_DRONE)
+
+    def _lancer_du_drone(self, missile, p):
+        from .espace import Salve
+        self._salves_drones = getattr(self, "_salves_drones", 0) + 1
+        s = Salve(f"D{self._salves_drones}", "nous", self.escadrille, {missile: 1}, "croisiere", self.chances()["missile"], 1)
+        self.salves.append(s)
+        self._noter(f"{p.nom} tire : {MISSILES[missile]['nom']}.")
+
+    def vue_drones(self):
+        return [{"nom": p.nom, "etat": etat(p), "armes": [f["nom"] for f, _ in p.armes()], "mortes": [OBJETS[x["id"]].nom for x in p.pieces if x["etat"] < 300]} for p in self.flotte]
+
+
+def plan_largeur(p):
+    return len(FORMES[p.chassis][0])
+

@@ -1,0 +1,174 @@
+import json
+import unittest
+
+from chantier import infirmerie as INF
+from chantier import quarts as Q
+from chantier.carriere import Carriere
+from chantier.vaisseau import Interdit
+
+
+def blesser(c, **jours):
+    for nom, j in jours.items():
+        c.equipage[nom]["repos"] = c.jour + j
+
+
+def neuve(lits=1, **jours):
+    c = Carriere()
+    Q.activer(c)
+    Q.accepter(c)
+    reste = lits
+    for _, t in c.vaisseau.tuiles():
+        if t["type"] == "medical":
+            t["etat"] = 1000 if reste > 0 else 100
+            reste -= 1
+    blesser(c, **jours)
+    return c
+
+
+def gens(c):
+    return c.vie["quarts"]["gens"]
+
+
+class Lits(unittest.TestCase):
+    def test_un_lit_un_patient_le_plus_atteint_d_abord(self):
+        c = neuve(1, Tomas=4, Lin=12)
+        r = Q.avancer(c)
+        self.assertEqual((gens(c)["Lin"]["soin"]["ou"], gens(c)["Tomas"]["soin"]["ou"]), ("lit", "couchette"))
+        self.assertTrue(any(e["type"] == "lits" and e["pause"] for e in r))
+        self.assertFalse(any(e["type"] == "lits" for e in Q.avancer(c, 5)))      # on ne le dit qu'une fois
+
+    def test_le_capitaine_choisit_qui_garde_le_lit(self):
+        c = neuve(1, Tomas=4, Lin=12)
+        Q.avancer(c)
+        with self.assertRaises(Interdit):
+            Q.aliter(c, "Tomas")
+        with self.assertRaises(Interdit):
+            Q.aliter(c, "Maud")
+        Q.aliter(c, "Tomas", a_la_place="Lin")
+        Q.avancer(c, 30)
+        self.assertEqual((gens(c)["Tomas"]["soin"]["ou"], gens(c)["Lin"]["soin"]["ou"]), ("lit", "couchette"))
+
+    def test_un_lit_sans_air_ne_sert_plus(self):
+        c = neuve(9, Tomas=4)
+        plan = Q.Plan(c)
+        self.assertTrue(INF.lits(plan))
+        plan.air = set()
+        self.assertEqual(INF.lits(plan), [])
+
+    def test_sans_couchette_on_guerit_par_terre(self):
+        c = neuve(0, Tomas=4)
+        for _, t in c.vaisseau.tuiles():
+            if t["type"] in INF.COUCHAGES:
+                t["etat"] = 0
+        Q.avancer(c)
+        self.assertEqual(gens(c)["Tomas"]["soin"]["ou"], "pont")
+
+    def test_deux_patients_ne_partagent_jamais_un_lit(self):
+        c = neuve(9, **{n: 5 for n in Carriere().equipage})
+        Q.avancer(c)
+        lits = [tuple(g["soin"]["case"]) for g in gens(c).values() if g.get("soin") and g["soin"]["ou"] == "lit"]
+        self.assertEqual(len(lits), len(set(lits)))
+
+
+class Porter(unittest.TestCase):
+    def test_on_porte_qui_ne_peut_pas_marcher(self):
+        c = neuve(1)
+        gens(c)["Lin"]["case"] = list(max(Q.Plan(c).sol))
+        blesser(c, Lin=12)
+        faits = set()
+        for _ in range(60):
+            Q.avancer(c)
+            faits |= {g["fait"] for g in gens(c).values()}
+        self.assertIn("porte Lin", faits)
+        self.assertEqual(gens(c)["Lin"]["case"], gens(c)["Lin"]["soin"]["case"])
+        self.assertFalse(any(g["ordre"] and g["ordre"]["quoi"] == "porter" for g in gens(c).values()))
+
+    def test_seul_a_bord_on_se_traine(self):
+        c = neuve(1)
+        gens(c)["Lin"]["case"] = list(max(Q.Plan(c).sol))
+        blesser(c, **{n: 12 for n in c.equipage})
+        for _ in range(60):
+            Q.avancer(c)
+        self.assertEqual(gens(c)["Lin"]["case"], gens(c)["Lin"]["soin"]["case"])
+
+
+class Guerir(unittest.TestCase):
+    def reste(self, c, nom, jours, chaque=lambda c: None):
+        for _ in range(jours):
+            Q.activer(c)
+            INF.placer(c, Q.Plan(c))
+            chaque(c)
+            hier = c.jour
+            c.jour += 1
+            INF.nuit(c, hier)
+        return INF.jours(c, nom)
+
+    def test_le_lit_et_le_soin_font_gagner_des_jours(self):
+        seul = self.reste(neuve(0, Tomas=20), "Tomas", 5)
+        lit = self.reste(neuve(1, Tomas=20), "Tomas", 5)
+
+        def visite(c):
+            for n in c.equipage:
+                if c.equipage[n]["specialite"] == "medecine":
+                    INF.soigner(c, n, "Tomas")
+        soigne = self.reste(neuve(1, Tomas=20), "Tomas", 5, visite)
+        self.assertLess(soigne, lit)
+        self.assertLess(lit, seul)
+
+    def test_une_petite_blessure_se_passe_d_infirmerie(self):
+        self.assertEqual(self.reste(neuve(0, Tomas=2), "Tomas", 2), 0)
+
+    def test_une_infection_oubliee_tue_et_soignee_recule(self):
+        c = neuve(0, Tomas=20)
+        INF.placer(c, Q.Plan(c))
+        gens(c)["Tomas"]["soin"]["infection"] = 250
+        for _ in range(4):
+            hier = c.jour
+            c.jour += 1
+            INF.nuit(c, hier)
+        self.assertNotIn("Tomas", c.equipage)
+        c = neuve(1, Tomas=20)
+        INF.placer(c, Q.Plan(c))
+        gens(c)["Tomas"]["soin"].update(infection=250, jour=c.jour, qualite=700)
+        c.jour += 1
+        INF.nuit(c, c.jour - 1)
+        self.assertLess(gens(c)["Tomas"]["soin"]["infection"], 250)
+
+    def test_le_medecin_fait_sa_tournee_seul(self):
+        c = neuve(1, Tomas=8)
+        for _ in range(40):
+            if gens(c)["Tomas"].get("soin", {}).get("jour"):
+                break
+            Q.avancer(c, 30)
+        self.assertGreater(gens(c)["Tomas"]["soin"]["qualite"], 200)
+
+
+class Flaner(unittest.TestCase):
+    def test_les_gens_libres_se_promenent(self):
+        c = neuve()
+        faits, cases = set(), {}
+        for _ in range(96):
+            Q.avancer(c, 15)
+            for n, g in gens(c).items():
+                faits.add(g["fait"].split(" avec ")[0])
+                cases.setdefault(n, set()).add(tuple(g["case"]))
+        self.assertTrue({"bavarde", "se promène", "dort", "mange"} <= faits, faits)
+        self.assertTrue(all(len(x) > 5 for x in cases.values()), {n: len(x) for n, x in cases.items()})
+
+    def test_chacun_sa_couchette(self):
+        c = neuve()
+        plan = Q.Plan(c)
+        places = INF.bannettes(plan)
+        pris = [INF.bannette(c, plan, n) for n in gens(c)]
+        self.assertTrue(all(pris.count(b) <= places.count(b) for b in pris if b))
+
+    def test_la_suite_est_la_meme_apres_une_sauvegarde(self):
+        c = neuve(1, Tomas=4, Lin=12)
+        Q.avancer(c, 100)
+        d = Carriere.importer(json.loads(json.dumps(c.exporter())))
+        self.assertEqual(Q.avancer(c, 200), Q.avancer(d, 200))
+        self.assertEqual(c.exporter(), d.exporter())
+
+
+if __name__ == "__main__":
+    unittest.main()

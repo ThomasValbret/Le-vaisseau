@@ -62,10 +62,10 @@ class Session:
             return self.etat(f"Impossible : {erreur} Rien n'a changé.", True)
 
 
-def creer_serveur(port=0, graine=None, fichier=None, bord=None):
+def creer_serveur(port=0, graine=None, fichier=None, bord=None, jeu=None):
     """Sert la partie, ou le plan contenu dans un fichier."""
-    session = None if fichier else Session(graine, bord)
-    pages = {"/": ("plan.html" if fichier else "page.html", "text/html"), "/rendu.js": ("rendu.js", "text/javascript")}
+    session = jeu or (None if fichier else Session(graine, bord))
+    pages = {"/": ("plan.html" if fichier else "jeu.html" if jeu else "page.html", "text/html"), "/rendu.js": ("rendu.js", "text/javascript"), "/jeu.js": ("jeu.js", "text/javascript"), "/personnages.js": ("personnages.js", "text/javascript"), "/carte.js": ("carte.js", "text/javascript"), "/atelier.js": ("atelier.js", "text/javascript")}
 
     class Requete(BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -100,6 +100,8 @@ def creer_serveur(port=0, graine=None, fichier=None, bord=None):
                     return self._repondre(422, {"erreur": str(erreur)})
             if session and self.path == "/etat":
                 with session.verrou:
+                    if jeu:
+                        return self._repondre(200, jeu.etat())
                     return self._repondre(200, {**session.etat(), "plan": plan(), "options": options_combat(), "bord": session.decrire_bord()})
             return self._repondre(404, {"erreur": "inconnu"})
 
@@ -110,21 +112,22 @@ def creer_serveur(port=0, graine=None, fichier=None, bord=None):
                 taille = int(self.headers.get("Content-Length", 0))
                 if not 0 < taille <= TAILLE_MAX:
                     raise ValueError
-                ligne = json.loads(self.rfile.read(taille))["ligne"]
-                if not isinstance(ligne, str):
+                demande = json.loads(self.rfile.read(taille))
+                ligne = demande if jeu else demande["ligne"]
+                if not isinstance(ligne, dict if jeu else str):
                     raise ValueError
             except (ValueError, KeyError, TypeError):
                 return self._repondre(400, {"erreur": "commande illisible"})
             with session.verrou:
-                return self._repondre(200, session.commander(ligne))
+                return self._repondre(200, jeu.agir(ligne) if jeu else session.commander(ligne))
 
     serveur = ThreadingHTTPServer(("127.0.0.1", port), Requete)
     serveur.daemon_threads = True
     return serveur
 
 
-def lancer(graine=None, port=0, ouvrir=True, fichier=None, bord=None):
-    serveur = creer_serveur(port, graine, fichier, bord)
+def lancer(graine=None, port=0, ouvrir=True, fichier=None, bord=None, jeu=None):
+    serveur = creer_serveur(port, graine, fichier, bord, jeu)
     adresse = f"http://127.0.0.1:{serveur.server_address[1]}/"
     print(f"Le vaisseau est ouvert sur {adresse}\nCtrl+C pour quitter.", flush=True)
     if ouvrir:

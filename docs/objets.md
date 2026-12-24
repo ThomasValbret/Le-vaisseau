@@ -15,18 +15,18 @@ python3 -m objets drone chassis_leger tuyere_chimique reservoir_drone pile_drone
 
 | Type | Nombre |
 |---|---|
-| Salles du vaisseau | 91 |
-| Matériel de salle | 95 |
-| Métiers | 56 |
+| Salles du vaisseau | 99 |
+| Matériel de salle | 115 |
+| Métiers | 58 |
 | Outils personnels | 36 |
-| Salles de station | 68 |
-| Matériel de station | 39 |
+| Salles de station | 70 |
+| Matériel de station | 41 |
 | Armes | 41 |
 | Défenses, leurres compris | 26 |
-| Composants de drone | 73 |
+| Composants de drone | 82 |
 | Détecteurs | 13 |
 | Furtivité | 10 |
-| Pièces de munition | 25 |
+| Pièces de munition | 26 |
 | Objets déjà dans le jeu, reliés à leurs technologies | 88 |
 
 Une technologie qui améliore un objet en donne une meilleure version : 8 % d'avantages en plus, cinq fois au maximum. Les poids, les besoins et les défauts ne changent pas. Les objets déjà présents dans `chantier/` et `societe/` sont cités par leur identifiant, sans être redéfinis.
@@ -130,9 +130,22 @@ Les adversaires ont des plans faits de la même façon : `atelier.modele(id)`.
 
 ## Propulsions et accélération
 
-Onze propulsions s'ajoutent à la fusion, chacune avec son principe : eau salée nucléaire, explosions extérieures, voile à micro-ondes, laser à photons recyclés, voile à fragments, piste d'ergols, voile magnétique poussée par des ions, chapelet de projectiles, collecteur interstellaire, fusée photonique, trou noir. Aucune ne dépasse la lumière. Les cinq dernières ont une date plancher, entre 2180 et 2250. La nef à 99 % de la lumière peut venir de quatre voies différentes selon la partie.
+Les propulsions d'appoint et de translation sont solides (propergol, hybride, poudre à commande électrique), liquides (hydrogène, méthane, ergols hypergoliques, détonation tournante), à gaz froid ou électriques (effet Hall, magnétoplasma, gouttelettes, arc). Leurs améliorations sont décrites dans [technologies.md](technologies.md).
+
+Onze propulsions théoriques s'ajoutent à la fusion, chacune avec son principe : eau salée nucléaire, explosions extérieures, voile à micro-ondes, laser à photons recyclés, voile à fragments, piste d'ergols, voile magnétique poussée par des ions, chapelet de projectiles, collecteur interstellaire, fusée photonique, trou noir. Aucune ne dépasse la lumière. Les cinq dernières ont une date plancher, entre 2180 et 2250. La nef à 99 % de la lumière peut venir de quatre voies différentes selon la partie.
 
 `endurance_g`, en %, dit ce qu'une salle, un matériel, un métier ou un outil ajoute à l'accélération qu'un corps supporte : siège moulé, cuve d'immersion, respiration liquide, injection, combinaison. Un vaisseau sans équipage n'en a pas besoin. Les voyages se calculent dans `chantier/propulsions.py`.
+
+## Poids, encombrement, feu, usure
+
+Tout ce qui se porte ou se range a une fiche physique : les objets du catalogue, les objets personnels, une quarantaine de marchandises (rations, sang, bouteilles, papier, ferraille) et les matériaux de l'atelier. Les valeurs sont dans `objets/donnees/physique.txt` ; celles des armes et des pièces de drone se déduisent de leur type et de leur masse. `python3 -m objets physique sang` affiche une fiche.
+
+- **Porter** : jusqu'à 25 kg et 60 litres, une main suffit. Au-delà, il faut une personne de plus tous les 50 kg.
+- **Ranger** : une case offre 1 500 litres. `conservation` dit ce que l'objet exige : ambiant, sec, froid, congelé, cryogénique, vivant ou blindé. La soute ordinaire ne convient qu'aux deux premiers, et jamais aux explosifs. `fixations` dit comment l'arrimer : casier, sangle ou berceau. Les locaux et les supports viennent de Codex, voir `11_rangements.txt`.
+- **S'abîmer** : l'usage use (`usure`, en jours), le mauvais endroit gâte (`garde`, en jours), et chaque objet a ce qu'il craint : froid, chaud, vide, eau, rayons.
+- **Brûler** : `inflammable` va de 0 à 100. `prend_feu` donne la chance par minute, `fumee` la chaleur dégagée et la toxicité.
+
+Ces valeurs sont des conventions de jeu. Les règles à bord (qui porte, où l'on range, comment le feu se propage) sont dans `chantier/`.
 
 ## Pour les autres parties du jeu
 
@@ -143,6 +156,8 @@ Onze propulsions s'ajoutent à la fusion, chacune avec son principe : eau salée
 | `objets.catalogue.fabricables(monde, lieu, titres)` | ce qu'un lieu sait faire aujourd'hui |
 | `objets.catalogue.arme(id, sues)`, `defense(id, sues)` | valeurs de combat |
 | `objets.catalogue.parade(genre, defenses)` | part arrêtée, sur 1000 |
+| `objets.physique.physique(id)` | une fiche, lisible aussi comme un dictionnaire : poids, litres, conservation, inflammabilité, usure, mains, pile ; None pour une salle ou un métier |
+| `objets.physique.abime`, `prend_feu`, `fumee` | l'état après quelques jours, le feu |
 | `objets.armes.fiche(arme, monture, conduite, sues)` | portée, recharge, dégâts, chaleur, vitesse, étalement |
 | `objets.armes.chance_toucher`, `degats` | pour ce qui se pointe ; les munitions chercheuses passent par `detection.chance_impact` |
 | `objets.munitions.Munition(pieces, sues)` | une munition ; `.objet` s'emploie comme une arme |

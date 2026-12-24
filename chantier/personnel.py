@@ -30,6 +30,7 @@ OBJETS = {
     "scaphandre_ajuste": {"nom": "Scaphandre ajusté", "place": "corps", "prix": 25, "effets": {"sortie": 30}, "lieux": ("Terre", "Lune", "Ceinture")},
     "scaphandre_mineur": {"nom": "Scaphandre de mineur", "place": "corps", "prix": 60, "effets": {"sortie": 55, "travail": -3}, "lieux": ("Ceinture",)},
     "exosquelette": {"nom": "Exosquelette de travail", "place": "corps", "prix": 45, "effets": {"travail": 15}, "techno": "exosquelettes"},
+    "combinaison_g": {"nom": "Combinaison anti-g", "place": "corps", "prix": 30, "effets": {"endurance_g": 25}, "lieux": ("Terre", "Lune", "Mars")},
     "trousse_secours": {"nom": "Trousse de secours", "place": "poche", "prix": 4, "effets": {"soin": 20}},
     "carnet": {"nom": "Carnet de papier numéroté", "place": "poche", "prix": 5, "effets": {"parole": 10}, "lieux": ("Terre", "Mars")},
     "montre": {"nom": "Montre mécanique", "place": "poche", "prix": 15, "effets": {"quart": 1}, "lieux": ("Terre", "Vénus")},
@@ -48,7 +49,7 @@ IMPLANTS = {
     "interfaces_peau": {"prix": 8, "entretien": 0, "parole": 0, "repos": 1, "effets": {"soin": 10}},
     "interface_nerveuse": {"prix": 45, "entretien": 1, "parole": 4, "repos": 8, "effets": {"travail": 8}},
     "neuromodulation": {"prix": 40, "entretien": 1, "parole": 8, "repos": 5, "effets": {"sortie": 15, "humeur": 4}},
-    "endurance_g": {"prix": 70, "entretien": 1, "parole": 0, "repos": 15, "effets": {"soin": 15, "sortie": 15}},
+    "endurance_g": {"prix": 70, "entretien": 1, "parole": 0, "repos": 15, "effets": {"soin": 15, "sortie": 15, "endurance_g": 40}},
     "langage_silencieux": {"prix": 50, "entretien": 1, "parole": 6, "repos": 6, "effets": {"sortie": 25}},
     "sens_magnetique": {"prix": 65, "entretien": 1, "parole": 8, "repos": 8, "effets": {"travail": 12, "humeur": -1}},
     "sommeil_reduit": {"prix": 90, "entretien": 1, "parole": 2, "repos": 10, "effets": {"travail": 20, "quart": 3, "humeur": -5}},
@@ -694,7 +695,7 @@ PERSONNEL perso | perso NOM                   épargne, matériel, corps, logeme
 
 LIBELLES = {"travail": "travail {:+} %", "etude": "études {:+} %", "soin": "guérison {:+} %", "sortie": "sécurité dehors {:+} %", "parole": "parole {:+}",
             "quart": "quart du capitaine {:+} h", "encadre": "encadre {:+} personnes", "moral": "moral du bord {:+}", "humeur": "humeur {:+}",
-            "indemnite": "indemnités {:+} %", "soin_bord": "guérison du bord {:+} %"}
+            "indemnite": "indemnités {:+} %", "soin_bord": "guérison du bord {:+} %", "endurance_g": "accélération supportée {:+} %"}
 
 
 def libelle(effets):

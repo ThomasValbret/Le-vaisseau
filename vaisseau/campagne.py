@@ -1,6 +1,7 @@
 """La carrière du chantier, avec de rares combats en route dont les traces restent."""
 
 from chantier import contenu as C
+from chantier import propulsions as PR
 from chantier.histoire import tirage
 from chantier.interface import AIDE, ecran_etat, ecran_mission, ecran_plan, executer
 
@@ -9,9 +10,13 @@ try:
 except ImportError:
     personnel = None
 
+from societe import arsenal as SA
+
 from .abordage import BUTS, Abordage, jouer_abordage
 from .assaut import mener
 from .combat import ADVERSAIRES, Combat, jouer_combat, rencontre
+from .escadrille import embarques
+from .espace import Bataille, armes_du_bord
 from .materiel import ARMEMENTS, armement, groupe
 from .moteur import ECHELLE, clamp
 from .objectifs import OBJECTIFS, SCENES, conclure, conclure_assaut, conclure_scene, renfort
@@ -41,14 +46,24 @@ def croiser(c):
     return rencontre(tirage(c.graine, "combat", c.jour, c.acte, c.courriers) % 1000, tension(c))
 
 
-def engager(c, adversaire, **mission):
-    """Le combat du vaisseau tel qu'il est : ses tuiles, son équipage, ses technologies."""
+def engager(c, adversaire, lire=None, **mission):
+    """Le combat du vaisseau tel qu'il est : ses tuiles, son équipage, ses technologies.
+
+    lire : si elle sait montrer un combat spatial (voir jeu.py), il se joue en temps réel ; sinon, par tableaux."""
     p, options, _ = equiper(c.exporter())
     p.graine = f"{c.graine}|{c.jour}"
 
     def niveau(cle, paliers, defaut):
         return next((nom for seuil, nom in paliers if options["effets"].get(cle, 0) >= seuil), defaut)
-    return Combat(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, **options, **mission, profil=groupe(c.exporter(), options["drones"]))
+    d = c.exporter()
+    regles = {**options, **mission, "profil": groupe(d, options["drones"])}
+    if hasattr(lire, "bataille"):
+        d["acceleration"] = PR.utile(c, delai=10)[0]     # un moteur plus lent à allumer ne sert pas dans un combat
+        d["translation"] = PR.translation(c)
+        d["tolere"] = PR.limite(c)(1)        # ce que le corps le plus fragile du bord supporte pendant une heure
+        bord = {**armes_du_bord(d, SA.titres(c.societe, SA.BORD)), "flotte": embarques(d)}
+        return Bataille(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, bord=bord, noms=c.postes, **regles)
+    return Combat(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, **regles)
 
 
 def _fuites(c):
@@ -92,10 +107,24 @@ def _frapper(c, graine, impacts):
     return [f"Coque touchée {impacts} fois."] if impacts else []
 
 
+def _drones_rentres(c, combat):
+    """Les drones construits rentrent comme ils sont : abîmés, ou pas du tout. Ceux restés au hangar n'ont pas bougé."""
+    a, n = c.vie["quarts"]["atelier"], combat.depart["drones"]
+    for x in [p.exporter() for p in embarques(c.exporter())]:
+        a["drones"].remove(x)
+    a["drones"] = [p.exporter() for p in combat.flotte] + a["drones"]
+    perdus = n - len(combat.flotte)
+    return [f"Drones perdus : {perdus}. Il faudra les reconstruire."] if perdus else []
+
+
 def _drones_perdus(c, perdus):
     """Un hangar vide se regarnit en le réparant. Des drones assemblés, eux, sont à refaire."""
     if not perdus:
         return []
+    construits = ((c.vie.get("quarts") or {}).get("atelier") or {}).get("drones")
+    if construits:
+        del construits[-perdus:]
+        return [f"Drones perdus : {perdus}. Il faudra les reconstruire."]
     ligne = f"Drones perdus : {perdus}. Réparer les hangars les remplace."
     for _, t in c.vaisseau.tuiles():
         if t["type"] == "hangar" and t["etat"] >= DRONE // 2 and perdus:
@@ -121,9 +150,12 @@ def appliquer(c, combat):
     if _fuites(c) > avant:
         retard += JOURS_BRECHE
         lignes.append(f"Un compartiment s'ouvre sur le vide. Colmater coûte {JOURS_BRECHE} jours.")
-    lignes += _drones_perdus(c, combat.depart["drones"] - combat.drones)
+    if getattr(combat, "_construite", False):
+        lignes += _drones_rentres(c, combat)
+    else:
+        lignes += _drones_perdus(c, combat.depart["drones"] - combat.drones)
     # Équipage
-    c.vie["fatigue"] = min(100, c.vie["fatigue"] + 2 * combat.pas)
+    c.vie["fatigue"] = min(100, c.vie["fatigue"] + min(24, 2 * combat.pas))
     morts, blesses = _soigner(c, {q["nom"]: (combat.depart["sante"][uid] - q["sante"], q["sante"] == 0) for uid, q in p.equipage.items()})
     lignes += blesses
     for q in c.equipage.values():
@@ -164,7 +196,7 @@ def assaillir(c, choix, lire, ecrire):
     ecrire(f"{choix['texte']}." + (f" Cible : {e['cible']}." if isinstance(e.get("cible"), str) else ""))
 
     def combattre():
-        combat = engager(c, "drones", renfort=force // 2, armes=armement(graine))
+        combat = engager(c, "drones", lire, renfort=force // 2, armes=armement(graine))
         ecrire(f"Ils portent {ARMEMENTS[combat.armes]['texte']}.")
         _livrer(c, combat, lire, ecrire)
         return combat, c.exporter()
@@ -256,7 +288,7 @@ def scene(c, choix, lire, ecrire):
     qui = f", pour le compte de {e['opposant']}" if isinstance(e.get("opposant"), str) else ""
     gagne = True
     if choix["combat"] == "interception":
-        combat = engager(c, "chasseur", renfort=force // 2)
+        combat = engager(c, "chasseur", lire, renfort=force // 2)
         ecrire(f"{choix['texte']}. Un chasseur sans équipage vous attend sur votre route{qui}. Il sait ce que vous portez, et il veut {BUTS[but]['nom'].replace('la dépêche', 'la personne protégée') if _protege(c) else BUTS[but]['nom']}.\n"
                "Tenez jusqu'à ce que les trajectoires s'écartent. Un vaisseau désemparé sera abordé.")
         _livrer(c, combat, lire, ecrire)
@@ -286,12 +318,25 @@ def objectif(c, ligne):
 def _promise(c):
     """La mission qui attend au départ contient déjà un combat : la route n'en ajoute pas un autre."""
     m = c.mission_suivante()  # les étapes d'une dépêche ne s'écrivent qu'au départ
-    return m.get("type") in ("depeche", "personnalite") or any("combat" in x for e in m["etapes"] for x in e["choix"])
+    return m.get("type") in ("depeche", "personnalite", "evenement") or any("combat" in x for e in m["etapes"] for x in e["choix"])
 
 
 def _livrer(c, combat, lire, ecrire):
-    jouer_combat(combat, lire, ecrire, quittable=False)
+    if hasattr(lire, "bataille"):
+        lire.bataille(combat)
+    else:
+        jouer_combat(combat, lire, ecrire, quittable=False)
     ecrire("\nCE QUI RESTE\n  " + "\n  ".join(appliquer(c, combat)) + "\n")
+
+
+def rencontrer(c, adversaire, lire=input, ecrire=print):
+    """Un combat en route, et ce qu'il laisse."""
+    ecrire(f"En route, un vaisseau coupe votre trajectoire : un {adversaire}, {ADVERSAIRES[adversaire]['texte']}.")
+    combat = engager(c, adversaire, lire)
+    _livrer(c, combat, lire, ecrire)
+    if combat.fin == "perdu" and adversaire == "corsaire":  # un chasseur seul ne prend rien, un corsaire vit de ses prises
+        ecrire("Le corsaire revient, et s'amarre.")
+        _livrer_abordage(c, "prendre", 0, lire, ecrire)
 
 
 def tour(c, ligne, lire=input, ecrire=print):
@@ -303,7 +348,7 @@ def tour(c, ligne, lire=input, ecrire=print):
         scene(c, choix, lire, ecrire)
     elif choix:
         m, but = c.mission["contenu"], OBJECTIFS[choix["combat"]]
-        combat = engager(c, but["adversaire"], renfort=c.etape().get("force", renfort(m)), **but["options"])
+        combat = engager(c, but["adversaire"], lire, renfort=c.etape().get("force", renfort(m)), **but["options"])
         ecrire(f"{choix['texte']}. Face à vous, un {combat.lui['nom']}, {combat.lui['texte']}.\n{but['but']}")
         _livrer(c, combat, lire, ecrire)
         conclure(choix, combat, m["niveau"])
@@ -312,12 +357,10 @@ def tour(c, ligne, lire=input, ecrire=print):
     fait = len(c.journal)
     c, texte, continuer = executer(c, ligne)
     if adversaire and any(t.startswith("Départ de") for _, t in c.journal[fait:]):
-        ecrire(f"En route, un vaisseau coupe votre trajectoire : un {adversaire}, {ADVERSAIRES[adversaire]['texte']}.")
-        combat = engager(c, adversaire)
-        _livrer(c, combat, lire, ecrire)
-        if combat.fin == "perdu" and adversaire == "corsaire":  # un chasseur seul ne prend rien, un corsaire vit de ses prises
-            ecrire("Le corsaire revient, et s'amarre.")
-            _livrer_abordage(c, "prendre", 0, lire, ecrire)
+        if "quarts" in c.vie:  # le voyage dure vraiment : la rencontre attend son heure, voir rencontrer()
+            c.vie["quarts"]["rencontre"] = [adversaire, c.jour + (c.vie["quarts"].get("voyage") or {"jours": 0})["jours"] // 2]
+        else:
+            rencontrer(c, adversaire, lire, ecrire)
     ecrire(texte)
     return c, continuer
 

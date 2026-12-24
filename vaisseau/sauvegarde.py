@@ -108,6 +108,9 @@ def equiper(d, fichier="partie"):
                "missiles": round((MISSILES[0] + MISSILES[1] * nombre("lance_missiles")) * (1 + max(-60, effets.get("missiles", 0)) / 100)),
                "antimissiles": ANTIMISSILES[0] + ANTIMISSILES[1] * nombre("antimissile"), "tourelles": nombre("arme"),
                "armement": bool(postes.get("armement"))}
+    if (((d.get("vie") or {}).get("quarts") or {}).get("atelier") or {}).get("drones"):
+        from .escadrille import embarques
+        options["drones"] = len(embarques(d))
     resume = [f"{len(p.equipage)} personnes", f"{options['drones']} drones" if options["drones"] else "aucun drone (il faut un hangar)",
               f"{options['missiles']} missiles", f"{options['antimissiles']} antimissiles", f"tourelles : {options['tourelles']}", "bouclier magnétique" if options["bouclier"] else "pas de bouclier",
               {"aucun": "aucun hacker", "hacker": "un hacker", "equipe_rouge": "une équipe rouge"}[cyber]]

@@ -11,10 +11,23 @@ from technologies.catalogue import TECHNOS
 from technologies.monde import Monde
 from technologies.partie import Arbre
 
+from . import contenu as C
 from .histoire import tirage
 
 # Tuile visée par une installation, quand son nom diffère ici.
-CIBLES = {"arme": ("arme", "antimissile"), "baie": ("hangar",), "combinaison": ("sas",), "moteur": ("moteur", "moteur_plasma")}
+CIBLES = {"arme": ("arme", "antimissile"), "baie": ("hangar",), "combinaison": ("sas",), "moteur": tuple(k for k, t in C.TUILES.items() if t.keys() & {"poussee", "jet", "lateral"}),
+          "reservoir": tuple(k for k, t in C.TUILES.items() if k.startswith("reservoir"))}
+
+
+def cibles(techno):
+    """Les tuiles dont une suffit pour installer. Un effet « tuile.champ » désigne la sienne."""
+    t = TECHNOS[techno]
+    if not t.cible:
+        return ()
+    exactes = {k.partition(".")[0] for k in t.vaisseau if "." in k} & set(C.TUILES)
+    return tuple(sorted(exactes)) or CIBLES.get(t.cible, (t.cible,))
+
+
 NIVEAUX = {"equipement": 2, "reseau": 2, "carlingue": 3}   # chantier nécessaire
 # Port : (part de l'offre mondiale que l'on y trouve en 2155, en %, champs dont il est spécialiste).
 PORTS = {

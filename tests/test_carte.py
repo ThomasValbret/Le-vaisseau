@@ -1,0 +1,163 @@
+import json
+import unittest
+from math import dist, hypot
+from time import perf_counter
+
+from chantier import carte as CA
+from chantier import histoire as H
+from chantier.carriere import Carriere
+from chantier.interface import executer
+from societe import catalogue as K
+from societe import habitats as B
+from societe import navires as N
+from societe import orbites as R
+from societe.systeme import generer
+
+
+class Orbites(unittest.TestCase):
+    def setUp(self):
+        self.c = Carriere("carte")
+        self.s = self.c.societe
+
+    def test_les_ports_sont_ou_le_reste_du_monde_les_croit(self):
+        for mois in (120, 133.4):
+            for a, b in (("Terre", "Mars"), ("Vénus", "Ceinture"), ("Terre", "Lune")):
+                self.assertAlmostEqual(R.distance(self.s, a, b, mois), K.distance(a, b, mois), places=2)
+        self.assertEqual(R.distance(self.s, "Mars", "Mars", 120), 0)
+
+    def test_chaque_astre_garde_son_orbite(self):
+        corps = generer(self.s["graine"])
+        for k, x in corps.items():
+            o, autour = R.orbite(x), R.parent(k)
+            for mois in (0, 120.5, 997):
+                p = R.position(self.s, k, mois)
+                r = dist(p, R.position(self.s, autour, mois)) if autour else hypot(*p)
+                self.assertLessEqual(o["a"] * (1 - o["e"]) * 0.999, r, k)
+                self.assertGreaterEqual(o["a"] * (1 + o["e"]) * 1.001, r, k)
+        self.assertTrue(all(corps[k].genre == "lune" for k in R.LUNES))
+        self.assertEqual(set(R.LUNES), {k for k, x in corps.items() if x.genre == "lune"})
+        self.assertLess({*R.ALLONGEES, *R.TROYENS, *R.CALES}, set(corps))
+
+    def test_rien_ne_saute_d_un_jour_a_l_autre(self):
+        for k in generer(self.s["graine"]):
+            a, b, d = (R.position(self.s, k, R.mois_du_jour(j)) for j in (30, 31, 30.999999))
+            self.assertLess(dist(b, d), 1e-5, k)
+            self.assertLess(dist(a, b), 0.06, k)
+        self.assertAlmostEqual(R.jour_du_mois(R.mois_du_jour(77.25)), 77.25)
+
+    def test_le_rendez_vous_tombe_juste(self):
+        for mois in range(120, 150, 3):
+            for de, vers in (("Terre", "Mars"), ("Mars", "Vénus"), ("Terre", "Ceinture"), ("Lune", "titan")):
+                v = R.rendez_vous(self.s, de, vers, mois, K.jours)
+                self.assertLess(dist(v["trace"][2], R.position(self.s, vers, v["arrivee"])), 0.005)
+                self.assertAlmostEqual(v["jours"], K.jours(v["ua"]), delta=0.1)
+                self.assertGreater(min(hypot(*R.sur(v["trace"], i / 40)) for i in range(41)), 0.27)
+        v = R.rendez_vous(self.s, "Terre", "Mars", 120, lambda ua: None)
+        self.assertEqual((v["jours"], v["arrivee"]), (None, None))
+        self.assertAlmostEqual(v["ua"], R.distance(self.s, "Terre", "Mars", 120))
+
+    def test_on_accelere_puis_on_freine(self):
+        for derive in (0, 0.5, 0.9, 1):
+            v = [R.avancee(i / 20, derive) for i in range(21)]
+            self.assertEqual(v, sorted(v))
+            self.assertAlmostEqual(v[0], 0)
+            self.assertAlmostEqual(v[10], 0.5)
+            self.assertAlmostEqual(v[20], 1)
+        self.assertLess(R.avancee(0.1), 0.03)
+
+
+class Carte(unittest.TestCase):
+    def setUp(self):
+        self.c = Carriere("carte")
+        self.s = self.c.societe
+
+    def _navire(self, **plus):
+        n = {"id": "x", "nom": "X", "genre": "cargo", "proprio": next(iter(self.s["orgs"])), "de": "Mars", "vers": "Ceinture", "depart": 119.0, "arrivee": 122.0, "charge": None, "clandestin": False}
+        n |= plus
+        n["trace"] = [list(p) for p in R.tracer(R.position(self.s, n["de"], n["depart"]), R.position(self.s, n["vers"], n["arrivee"]))[1]]
+        n["elans"] = [R.vitesse(self.s, n["de"], n["depart"]), R.vitesse(self.s, n["vers"], n["arrivee"])]
+        self.s["navires"] = [n]
+        return n
+
+    def test_elle_ne_change_rien_et_se_transmet(self):
+        avant = json.dumps(self.c.exporter())
+        x = CA.carte(self.c, 0.5)
+        CA.ecran(self.c)
+        self.assertEqual(json.loads(json.dumps(x)), json.loads(json.dumps(CA.carte(self.c, 0.5))))
+        self.assertEqual(avant, json.dumps(self.c.exporter()))
+        debut = perf_counter()
+        for i in range(10):
+            CA.carte(self.c, i)
+        self.assertLess(perf_counter() - debut, 0.5)
+        self.assertIn("NAVIRES CONNUS", executer(self.c, "carte")[1])
+
+    def test_les_secrets_n_y_sont_pas(self):
+        k = next(iter(self.s["habitats"]))
+        self.s["habitats"][k]["secret"] = True
+        self.assertNotIn(k, [h["id"] for h in CA.carte(self.c)["habitats"]])
+        self.assertEqual(len(CA.carte(self.c)["habitats"]), len(B.escales(self.s)))
+        for a in CA.carte(self.c)["astres"]:
+            self.assertEqual(a["gisements"], self.s["astres"][a["id"]]["annonce"])
+
+    def test_une_patrouille_ne_se_montre_que_de_pres_ou_a_ses_amis(self):
+        n = self._navire(genre="patrouille")
+        self.assertEqual(CA.carte(self.c)["navires"], [])
+        self.c.contacts[n["proprio"]] = 40
+        self.assertEqual(CA.carte(self.c)["navires"][0]["vu"], "allié")
+        self.c.contacts[n["proprio"]] = 0
+        n["trace"], n["elans"] = [list(R.position(self.s, "Terre", 120))] * 3, [[0, 0], [0, 0]]
+        self.assertEqual(CA.carte(self.c)["navires"][0]["vu"], "capteurs")
+
+    def test_un_contrebandier_ment(self):
+        n = self._navire(clandestin=True, annonce="Vénus")
+        vu = CA.carte(self.c)["navires"][0]
+        self.assertEqual((vu["vers"], vu["douteux"], vu["vu"]), ("Vénus", False, "transpondeur"))
+        self.assertNotIn("clandestin", vu)
+        n["trace"], n["elans"] = [list(R.position(self.s, "Terre", 120))] * 3, [[0, 0], [0, 0]]
+        vu = CA.carte(self.c)["navires"][0]
+        self.assertEqual((vu["vers"], vu["douteux"], vu["vu"]), ("Ceinture", True, "capteurs"))
+
+    def test_le_monde_reste_peuple_de_navires(self):
+        self.assertGreater(len(N.en_route(self.s, 120)), 15)
+        self.c.passer(200)
+        mois = self.c.monde["mois"]
+        self.assertTrue(10 < len(self.s["navires"]) < 400)
+        self.assertTrue(all(n["arrivee"] > mois for n in self.s["navires"]))
+        self.assertEqual(len({n["id"] for n in self.s["navires"]}), len(self.s["navires"]))
+        genres = {n["genre"] for n in self.s["navires"]}
+        self.assertLess({"cargo", "passagers"}, genres | {"exil"})
+
+    def _suivre(self, contenu, duree=40):
+        self.c.mission = {"contenu": {"titre": "?", "etapes": [], **contenu}, "etape": 0, "duree": duree, "jours": 0, "plan": {"derive": 0.5}}
+        debut, points = self.c.jour, []
+        for j in range(duree + 1):
+            self.c.jour, self.c.mission["jours"] = debut + j, j
+            points += [CA.notre_position(self.c, d / 4) for d in range(4)]
+        fin = R.position(self.s, contenu["vers"], R.mois_du_jour(debut + duree))
+        self.assertLess(dist(points[0], R.position(self.s, contenu["de"], R.mois_du_jour(debut))), 1e-9)
+        self.assertLess(dist(points[4 * duree], fin), 1e-9)
+        return points
+
+    def test_notre_vaisseau_va_d_un_port_a_l_autre(self):
+        points = self._suivre({"de": "Terre", "vers": "Mars"})
+        self.assertLess(max(dist(a, b) for a, b in zip(points, points[1:])), 0.03)
+        self.assertAlmostEqual(dist(points[0], points[1]) * 4 * CA.KM_S, 30, delta=4)  # on quitte la Terre à la vitesse de la Terre
+        b = CA.carte(self.c)["bord"]
+        self.assertEqual((b["port"], b["de"], b["vers"], len(b["trace"])), (None, "Terre", "Mars", 25))
+
+    def test_une_etape_et_une_escorte(self):
+        h = next(h for h in B.escales(self.s) if h["region"] == "Mars")
+        self._suivre({"de": "Terre", "vers": "Vénus", "etape": {"id": h["id"], "nom": h["nom"]}, "troncons": [1.0, 1.5]})
+        self.assertEqual(len(CA.route(self.c)), 2)
+        points = self._suivre({"de": "Terre", "vers": "Terre", "ua": 30})
+        self.assertAlmostEqual(max(hypot(*p) for p in points), 31, delta=1)
+
+    def test_a_quai_on_suit_son_port(self):
+        b = CA.carte(self.c)["bord"]
+        self.assertEqual((b["port"], b["trace"]), ("Terre", []))
+        self.assertAlmostEqual(b["vitesse"], 30, delta=1)
+        self.assertTrue(CA.carte(self.c)["date"].endswith(H.date(120)))
+
+
+if __name__ == "__main__":
+    unittest.main()
