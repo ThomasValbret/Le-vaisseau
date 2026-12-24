@@ -286,7 +286,7 @@ def objectif(c, ligne):
 def _promise(c):
     """La mission qui attend au départ contient déjà un combat : la route n'en ajoute pas un autre."""
     m = c.mission_suivante()  # les étapes d'une dépêche ne s'écrivent qu'au départ
-    return m.get("type") in ("depeche", "personnalite") or any("combat" in x for e in m["etapes"] for x in e["choix"])
+    return m.get("type") in ("depeche", "personnalite", "evenement") or any("combat" in x for e in m["etapes"] for x in e["choix"])
 
 
 def _livrer(c, combat, lire, ecrire):

@@ -15,57 +15,28 @@ from . import contenu as C
 from . import histoire as H
 from . import savoir as S
 from . import travaux as T
+from .modeles import MODELES, VARIANTES
 from .vaisseau import Interdit, Vaisseau, recette
 
-# origine : l'organisation qui le construit ou le cède, dans son port.
-# influence : crédits relationnels demandés, pour un vaisseau attribué. Sinon il s'achète en crédits, au prix de ses tuiles.
-# grade ; contact : confiance de l'origine ; technos : il en faut une, connue dans le camp que l'on sert ; quete ; pavillon : qui y a droit.
-# equipage, acceleration (m/s2), jours (autonomie), et tuiles en plus.
-MODELES = {
-    "aviso": {"nom": "Aviso de liaison", "origine": "garantie", "influence": 30, "grade": 1, "pavillon": ("onu",),
-              "texte": "Petit, nerveux, sans défense. Il arrive avant les rumeurs.",
-              "equipage": 16, "acceleration": 0.22, "jours": 60, "plus": {"archive": 1, "cabine": 2, "capteur": 2}},
-    "cargo": {"nom": "Cargo de régolithe", "origine": "regolithe", "grade": 0, "contact": 10,
-              "texte": "Une soute avec un équipage autour. La coque est lunaire, et cela se voit.", "parois": "regolithe",
-              "equipage": 14, "acceleration": 0.08, "jours": 130, "plus": {"soute": 14, "atelier": 2, "cabine": 1}},
-    "prospecteur": {"nom": "Prospecteur des glaces", "origine": "glaciers", "grade": 1, "contact": 12,
-                    "texte": "Fait pour rester dehors longtemps, et pour réparer seul.",
-                    "equipage": 22, "acceleration": 0.09, "jours": 200, "plus": {"atelier": 3, "hangar": 2, "capteur": 4, "serre": 2}},
-    "hopital": {"nom": "Navire-hôpital", "origine": "frontieres", "influence": 45, "grade": 1, "contact": 20, "quete": "quete_blanche",
-                "texte": "Blanc, lent à vieillir. Peu de gens osent tirer dessus.", "parois": "aluminium",
-                "equipage": 34, "acceleration": 0.13, "jours": 100, "plus": {"medical": 12, "cabine": 8, "navette": 1, "recycleur": 2}},
-    "temoin": {"nom": "Témoin de Pallas", "origine": "pallas", "influence": 25, "grade": 1, "contact": 20, "quete": "quete_pallas",
-               "texte": "Bâti par les familles, avec 1 312 rivets gravés. Aucun réseau ne relie sa passerelle à ses moteurs.",
-               "equipage": 24, "acceleration": 0.16, "jours": 110, "plus": {"archive": 3, "cabine": 3, "capteur": 3, "baie_intrusion": 1}},
-    "contrebandier": {"nom": "Coureur de la Dérive", "origine": "derive", "grade": 1, "contact": 15, "pavillon": ("corsaire", "pirate"),
-                      "texte": "Trois numéros de coque, dont aucun n'est le bon.",
-                      "equipage": 20, "acceleration": 0.24, "jours": 80, "plus": {"arme": 2, "soute": 4, "baie_intrusion": 1}},
-    "fregate": {"nom": "Frégate d'escorte", "origine": "garantie", "influence": 80, "grade": 2, "technos": ("antimissile",), "pavillon": ("onu",),
-                "texte": "Assez armée pour ne pas avoir à tirer.",
-                "equipage": 45, "acceleration": 0.18, "jours": 90, "plus": {"arme": 3, "antimissile": 4, "lance_missiles": 2, "hangar": 1, "navette": 1, "cabine": 2, "archive": 1, "medical": 2}},
-    "tharsis": {"nom": "Croiseur de Tharsis", "origine": "usines", "grade": 2, "contact": 20, "quete": "quete_tharsis", "technos": ("plasma",),
-                "texte": "Des moteurs d'avance sur leur époque, et le reste construit autour.", "moteur": "moteur_plasma",
-                "equipage": 60, "acceleration": 0.3, "jours": 100, "plus": {"arme": 4, "antimissile": 3, "lance_missiles": 2, "hangar": 2, "navette": 1, "atelier": 2, "medical": 2}},
-    "ishtar": {"nom": "Nef d'étude d'Ishtar", "origine": "ishtar", "influence": 70, "grade": 2, "contact": 20, "technos": ("composite",),
-               "texte": "Un laboratoire qui a appris à voler. On y parle bas.", "parois": "composite",
-               "equipage": 48, "acceleration": 0.15, "jours": 220, "plus": {"capteur": 6, "atelier": 4, "serre": 6, "cabine": 4, "bouclier": 1, "medical": 3}},
-    "porte_drones": {"nom": "Porte-drones Tessel", "origine": "tessel", "grade": 3, "contact": 25, "technos": ("essaim_garde", "pilote_embarque", "usine_drones", "drones_affranchis"),
-                     "texte": "Quatre-vingt-dix personnes pour décider, vingt-quatre machines pour agir.",
-                     "equipage": 90, "acceleration": 0.16, "jours": 110, "plus": {"hangar": 12, "antimissile": 6, "baie_intrusion": 2, "atelier": 4, "capteur": 6, "medical": 4, "navette": 1}},
-    "croiseur": {"nom": "Croiseur garant", "origine": "garantie", "influence": 160, "grade": 3, "technos": ("bouclier",), "pavillon": ("onu",),
-                 "texte": "On l'envoie quand la parole de l'ONU doit aussi peser son poids.", "parois": "titane",
-                 "equipage": 120, "acceleration": 0.17, "jours": 120, "plus": {"arme": 6, "antimissile": 6, "lance_missiles": 4, "hangar": 4, "navette": 2, "bouclier": 2, "archive": 2, "baie_intrusion": 1, "medical": 6, "cabine": 6}},
-    "amiral": {"nom": "Vaisseau amiral de la Parole", "origine": "garantie", "influence": 260, "grade": 3, "quete": "escorte", "pavillon": ("onu",),
-               "technos": ("fusion_compacte", "fusion_inertielle", "fusion_d_he3", "magnetosphere_artificielle", "bouclier_module"),
-               "texte": "Deux cents personnes, et une salle où des ennemis peuvent dîner ensemble.", "parois": "titane", "moteur": "moteur_plasma",
-               "equipage": 200, "acceleration": 0.2, "jours": 200,
-               "plus": {"arme": 8, "antimissile": 10, "lance_missiles": 6, "hangar": 6, "navette": 4, "bouclier": 3, "archive": 4, "baie_intrusion": 3, "medical": 10, "cabine": 16, "serre": 12, "atelier": 5}},
-}
 QUETES = {"quete_blanche": "la flotte blanche", "quete_pallas": "les voix de Pallas", "quete_tharsis": "l'essai d'un moteur", "escorte": "l'escorte de L'Aurore"}
 ORIGINE = "garant"                # le premier vaisseau, toujours le même
-EPAVES = (("cargo", "prospecteur"), ("cargo", "prospecteur", "contrebandier"), ("hopital", "fregate", "contrebandier"), ("fregate", "tharsis", "ishtar"))  # par grade
 REVENTE = 0.5
+AMENDE = 0.1                      # du prix neuf, quand on reconnaît une coque volée
 EQUIPAGE_MINIMAL = 0.4            # part de l'équipage prévu sans laquelle on ne quitte pas le quai
+
+
+def fiche(id_):
+    """Les caractéristiques d'un modèle, ou d'une variante écrite « modèle:variante »."""
+    modele, _, variante = id_.partition(":")
+    if not variante:
+        return MODELES[modele]
+    m, x = MODELES[modele], VARIANTES[variante]
+    plus = {k: n for k, n in m["plus"].items() if k not in x.get("sans", ())}
+    for k, n in x.get("plus", {}).items():
+        plus[k] = plus.get(k, 0) + n
+    garde = {k: v for k, v in m.items() if k not in ("influence", "contact", "quete", "technos", "pavillon")}  # rien de tout cela ne se demande à un receleur
+    return {**garde, "nom": f"{m['nom']}, {x['nom']}", "texte": f"{m['texte']} {x['texte']}", "plus": plus, "acceleration": m["acceleration"] * x.get("acceleration", 1),
+            "jours": round(m["jours"] * x.get("jours", 1)), **{k: x[k] for k in ("parois", "pavillon") if k in x}}
 
 
 # --- Dessiner -------------------------------------------------------------------------------
@@ -90,7 +61,8 @@ def _dessiner(n, parois):
         largeur = max(2, ceil(len(p) / (h - 1)))
         rangee = haut if sum(x for _, x in haut) + len(haut) <= sum(x for _, x in bas) + len(bas) else bas
         rangee.append([p, largeur])
-    longueur = max(sum(x for _, x in r) + len(r) - 1 for r in (haut, bas))
+    dehors = sum(n.get(t, 0) for t in ("capteur", "arme", "antimissile", "lance_missiles", "radiateur")) + max(0, n.get("moteur", 0) + n.get("moteur_plasma", 0) - 2 * h - 2)
+    longueur = max(ceil(dehors / 2), *(sum(x for _, x in r) + len(r) - 1 for r in (haut, bas)))  # la coque doit porter tout ce qui se pose dehors
     for r in (haut, bas):  # la dernière pièce s'étire jusqu'à la poupe
         r[-1][1] += longueur - (sum(x for _, x in r) + len(r) - 1)
     x0, y0 = 3, 3
@@ -140,7 +112,7 @@ def composer(modele):
     if modele == ORIGINE:
         return Vaisseau.depart()
     if modele not in _plans:
-        m = MODELES[modele]
+        m = fiche(modele)
         gens, moteur, parois = m["equipage"], m.get("moteur", "moteur"), m.get("parois", "acier")
         n = {"pilotage": 2 + gens // 60, "transmissions": 1 + gens // 80, "archive": 1, "cuisine": 1 + gens // 50, "medical": 1, "atelier": 1, "capteur": 1,
              "dortoir": ceil(gens / 6), "reacteur": 1, "radiateur": 2, moteur: 2}
@@ -178,16 +150,18 @@ def cout(v):
 
 def prix(c, modele):
     """(montant, monnaie) : l'influence d'un vaisseau attribué, ou les crédits d'un vaisseau vendu."""
-    m = MODELES[modele]
+    m, variante = fiche(modele), modele.partition(":")[2]
     if "influence" in m:
         return m["influence"], "influence"
-    return round(cout(composer(modele)) * 1.2 * c.statut()["pieces"] * H.cout_de_l_ere(c.monde) / 100) * 100, "credits"
+    return round(cout(composer(modele)) * 1.2 * (VARIANTES[variante]["prix"] if variante else 1) * c.statut()["pieces"] * H.cout_de_l_ere(c.monde) / 100) * 100, "credits"
 
 
 # --- Obtenir ---------------------------------------------------------------------------------
 def obstacles(c, modele):
     """Tout ce qui manque pour l'obtenir, en clair."""
-    m, p = MODELES[modele], []
+    m, p = fiche(modele), []
+    if ":" in modele and modele not in occasions(c):
+        return ["personne n'en vend ici aujourd'hui"]
     o = O.ORGS[m["origine"]]
     faction = O.FACTION[o.lieu]
     if c.rang < m["grade"]:
@@ -200,7 +174,7 @@ def obstacles(c, modele):
         p.append(f"quête : {QUETES[m['quete']]}")
     if "technos" in m and not any(c.bord.monde.disponible(t, H.LIEU[f]) for t in m["technos"] for f in {A.servi(c), faction}):
         p.append("technologie : " + " ou ".join(TECHNOS[t].nom.lower() for t in m["technos"]))
-    if c.lieu != o.lieu:
+    if c.lieu != o.lieu and ":" not in modele:
         p.append(f"se trouve {O.OU[o.lieu]}")
     n, monnaie = prix(c, modele)
     if monnaie == "influence" and c.relations[faction] < n:
@@ -214,6 +188,53 @@ def quete_faite(c, q):
     return c.acte >= 5 if q == "escorte" else q in c.drapeaux
 
 
+def occasions(c):
+    """Ce que l'on propose à voix basse pendant cette escale : un ou deux vaisseaux sans papiers, parfois aucun."""
+    r = []
+    for i in range(2):
+        n = H.tirage(c.graine, "receleur", c.lieu, c.jour - c.quai, i)
+        choix = [f"{k}:{v}" for k, m in MODELES.items() if m["grade"] <= c.rang + 1 and k != "amiral"
+                 for v, x in VARIANTES.items() if c.allegeance["statut"] in x.get("pavillon", C.STATUTS)]
+        if n % 5 < 2:
+            r.append(choix[n // 5 % len(choix)])
+    return list(dict.fromkeys(r))
+
+
+def user(v, bornes, *cles):
+    """Donne à chaque tuile l'état d'un vaisseau qui a vécu."""
+    bas, haut = bornes
+    for (x, y), t in list(v.tuiles()):
+        t["etat"] = bas + H.tirage(*cles, x, y, t["type"]) % (haut - bas)
+    return v
+
+
+def controler(c):
+    """À l'arrivée : dans le port qui l'a construit, une coque volée se reconnaît une fois sur trois."""
+    modele, _, variante = c.modele.partition(":")
+    if variante != "vole" or c.lieu != O.ORGS[MODELES[modele]["origine"]].lieu or H.tirage(c.graine, "coque", c.jour) % 3:
+        return
+    n = min(c.credits, round(cout(composer(modele)) * AMENDE / 10) * 10)
+    c.credits -= n
+    c.relations[C.LIEUX[c.lieu]["faction"]] -= 4
+    T.lier(c, MODELES[modele]["origine"], -8)
+    c.noter(f"Un mécanicien du port a reconnu la coque. Amende : {n} crédits. Pour en finir : regulariser.")
+
+
+def regulariser(c):
+    """On paie au propriétaire ce que le receleur n'a pas demandé, et la coque retrouve son nom."""
+    c._a_quai()
+    modele, _, variante = c.modele.partition(":")
+    if variante != "vole":
+        raise Interdit("Ce vaisseau n'a rien à se reprocher.")
+    n = round(cout(composer(modele)) * (1 - VARIANTES["vole"]["prix"]) / 100) * 100
+    if n > c.credits:
+        raise Interdit(f"Le propriétaire demande {n} crédits, vous en avez {c.credits}.")
+    c.credits -= n
+    c.modele = modele
+    T.lier(c, MODELES[modele]["origine"], 6)
+    return n
+
+
 def connus(c):
     """Ceux dont on parle à quelqu'un de votre grade."""
     return [k for k, m in MODELES.items() if m["grade"] <= c.rang + 1 and c.allegeance["statut"] in m.get("pavillon", C.STATUTS)]
@@ -221,18 +242,21 @@ def connus(c):
 
 def obtenir(c, modele):
     c._a_quai()
-    if modele not in MODELES:
+    if modele not in MODELES and modele not in occasions(c):
         raise Interdit("Modèles : " + ", ".join(connus(c)) + ".")
     manque = obstacles(c, modele)
     if manque:
         raise Interdit("Il vous manque :\n- " + "\n- ".join(manque))
     n, monnaie = prix(c, modele)
     if monnaie == "influence":
-        c.relations[O.FACTION[O.ORGS[MODELES[modele]["origine"]].lieu]] -= n
+        c.relations[O.FACTION[O.ORGS[fiche(modele)["origine"]].lieu]] -= n
     else:
         c.credits -= n
-    ranger(c, modele, composer(modele), "attribue" if monnaie == "influence" else "bord")
-    c.noter(f"{MODELES[modele]['nom']}, à quai, contre {n} crédits{' relationnels' if monnaie == 'influence' else ''}.")
+    v, variante = composer(modele), modele.partition(":")[2]
+    if variante:
+        user(v, VARIANTES[variante]["etat"], c.graine, "occasion", modele, c.jour)
+    ranger(c, modele, v, "attribue" if monnaie == "influence" else "bord")
+    c.noter(f"{nom(modele)}, à quai, contre {n} crédits{' relationnels' if monnaie == 'influence' else ''}.")
     return n, monnaie
 
 
@@ -242,7 +266,7 @@ def ranger(c, modele, v, propriete):
 
 
 def nom(modele):
-    return MODELES[modele]["nom"] if modele in MODELES else "Vaisseau garant"
+    return "Vaisseau garant" if modele == ORIGINE else fiche(modele)["nom"]
 
 
 def _ici(c, modele):
@@ -337,15 +361,20 @@ def vendre(c, modele):
 
 
 def equipage_minimal(c):
-    return ceil(MODELES[c.modele]["equipage"] * EQUIPAGE_MINIMAL) if c.modele in MODELES else 0
+    return 0 if c.modele == ORIGINE else ceil(fiche(c.modele)["equipage"] * EQUIPAGE_MINIMAL)
 
 
 def epave(c):
     """Un vaisseau trouvé éventré. Le réparer coûte moins cher que l'acheter, mais ce n'est pas rien."""
-    choix = EPAVES[c.rang]
     n = H.tirage(c.graine, "epave", c.jour)
-    modele = choix[n % len(choix)]
-    v = composer(modele)
-    for (x, y), t in list(v.tuiles()):
-        t["etat"] = H.tirage(c.graine, "epave", c.jour, x, y, t["type"]) % 600
-    return modele, v
+    choix = [k for k, m in MODELES.items() if c.rang - 1 <= m["grade"] <= c.rang and k != "amiral"]
+    modele = choix[n % len(choix)] + ("", "", ":pirate", ":rebelle")[n // 100 % 4]
+    return modele, user(composer(modele), (0, 600), c.graine, "epave", c.jour)
+
+
+def prise(c):
+    """Un vaisseau volé que l'on reprend, à peine abîmé."""
+    n = H.tirage(c.graine, "prise", c.jour)
+    choix = [k for k, m in MODELES.items() if c.rang - 1 <= m["grade"] <= c.rang and k != "amiral"]
+    modele = choix[n % len(choix)] + ":vole"
+    return modele, user(composer(modele), (400, 1000), c.graine, "prise", c.jour)

@@ -1,6 +1,7 @@
 """Missions proposées, grades et vaisseaux que l'on obtient."""
 import json
 import unittest
+from unittest.mock import patch
 
 from chantier import allegeance as A
 from chantier import contenu as C
@@ -33,6 +34,12 @@ def riche(modele, **etat):
     return c
 
 
+def prendre(c, type_, client):
+    with patch("chantier.travaux.version", lambda cle, t, cadre: t):  # la version de la table
+        c.choisie = json.loads(json.dumps(T._offre(c, type_, client)))
+    return c.choisie
+
+
 class Missions(unittest.TestCase):
     def test_la_table_est_complete(self):
         genres = {o.genre for o in O.ORGS.values()}
@@ -40,8 +47,9 @@ class Missions(unittest.TestCase):
             with self.subTest(k):
                 self.assertTrue(t.get("client") in O.ORGS or set(t["clients"]) <= genres)
                 self.assertGreaterEqual(len(t["choix"]), 3)
-                self.assertTrue(any(not x.get("exige") and not x.get("poste") for x in t["choix"]))  # jamais d'impasse
-                for x in t["choix"]:
+                for choix in (t["choix"], *(x for _, x in t.get("suites", ()))):
+                    self.assertTrue(any(not x.get("exige") and not x.get("poste") for x in choix))  # jamais d'impasse
+                for x in [*t["choix"], *(y for _, x in t.get("suites", ()) for y in x)]:
                     self.assertIn(x.get("exige", "coque"), C.TUILES)
                     self.assertIn(x.get("poste", "second"), C.POSTES)
         obtenues = {x["effets"].get("drapeau") for t in T.TYPES.values() for x in t["choix"]}
@@ -64,17 +72,20 @@ class Missions(unittest.TestCase):
                 c = Carriere(graine)
                 c.rang = rang
                 offres = T.offres(c)
+                self.assertTrue(any(not T.obstacles(c, m) for m in offres), (rang, graine))
                 self.assertTrue(1 <= len(offres) <= T.OFFRES)
-                self.assertTrue(all(T.TYPES[m["type"]]["grade"] <= m["niveau"] <= rang for m in offres))
+                self.assertTrue(all(T.TYPES[m["type"]]["grade"] <= m["niveau"] <= rang + 2 for m in offres))
+                for m in offres:
+                    if T._genre(c, m["client"]) == "onu":
+                        self.assertEqual((m["niveau"] <= rang, T.obstacles(c, m)), (True, []))
                 vues[rang] |= {m["type"] for m in offres}
-        self.assertNotIn("sommet", vues[2])
+        self.assertNotIn("sommet", vues[0])
         self.assertIn("sommet", vues[3])
 
     def test_accepter_partir_et_etre_paye(self):
         c = Carriere()
         self.assertEqual(T.offres(c), T.offres(Carriere()))
-        i = next(i for i, m in enumerate(T.offres(c), 1) if m["type"] == "vaccins")
-        m, avant = c.accepter(i), dict(c.relations)
+        m, avant = prendre(c, "vaccins", "garantie"), dict(c.relations)
         with self.assertRaisesRegex(Interdit, "déjà"):
             c.accepter(1)
         self.assertEqual(Carriere.importer(c.exporter()).exporter(), c.exporter())
@@ -93,7 +104,7 @@ class Missions(unittest.TestCase):
         c.renoncer()
         self.assertEqual((c.choisie, T.contact(c, client)), (None, -T.CONTACT))
         c = Carriere()
-        m = c.accepter(next(i for i, m in enumerate(T.offres(c), 1) if m["type"] == "vaccins"))
+        m = prendre(c, "vaccins", "garantie")
         caisse = c.credits
         c.partir()
         c.choisir(3)
@@ -107,7 +118,7 @@ class Missions(unittest.TestCase):
         self.assertNotIn("noms_de_pallas", [m["type"] for m in T.offres(c)])
         c.contacts["pallas"] = 20
         self.assertEqual(T.offres(c)[0]["type"], "noms_de_pallas")
-        c.accepter(1)
+        c.accepter(1 + next(i for i, m in enumerate(c.offres()) if m["type"] == "noms_de_pallas"))
         c.partir()
         c.choisir(1)
         self.assertIn("quete_pallas", c.drapeaux)
@@ -127,7 +138,8 @@ class Missions(unittest.TestCase):
                         continue
                     h = habitats[m["etape"]["id"]]
                     vus += 1
-                    self.assertLessEqual(c.trajet(m), min(c.autonomie(), c.vaisseau.bilan()["ergols"]))
+                    self.assertIsNone(c.plan(m)["refus"])
+                    self.assertLessEqual(c.trajet(m), T.DETOUR)
                     confins += h["region"] == "Confins"
                     self.assertIn(m["vers"], C.LIEUX)  # on finit toujours dans un port
                     self.assertIn(h["region"], (m["vers"], "Confins"))
@@ -179,7 +191,7 @@ class Grades(unittest.TestCase):
     def test_un_exploit_trop_facile_ne_compte_plus(self):
         for rang, attendu in ((1, 1), (2, 0)):
             c = Carriere()
-            c.accepter(next(i for i, m in enumerate(T.offres(c), 1) if m["type"] == "vaccins"))
+            prendre(c, "vaccins", "garantie")
             c.rang = rang
             c.partir()
             c.choisir(1)
@@ -312,7 +324,7 @@ class Flotte(unittest.TestCase):
     def test_ecrans(self):
         c = Carriere()
         for ligne, mot in (("missions", "propose"), ("vaisseaux", "aviso"), ("vaisseau aviso", "Il manque"), ("vaisseau amiral", "Modèles connus"), ("capitaine", "Grade suivant"),
-                           ("accepter 1", "Client"), ("missions", "Acceptée"), ("renoncer", "rendue"), ("promotion", "il faut"), ("obtenir cargo", "Il vous manque"), ("embarquer cargo", "aucun autre"),
+                           ("accepter 1", "Garant"), ("missions", "Acceptée"), ("renoncer", "rendue"), ("promotion", "il faut"), ("obtenir cargo", "Il vous manque"), ("embarquer cargo", "aucun autre"),
                            ("restaurer cargo", "aucun autre"), ("vendre cargo", "aucun autre")):
             self.assertIn(mot, executer(c, ligne)[1], ligne)
         c = riche("aviso")

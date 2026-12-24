@@ -259,9 +259,9 @@ class Vaisseau:
             p.append(f"{fuites} compartiment(s) ouvert(s) sur le vide.")
         if self.inaccessibles():
             p.append(f"{len(self.inaccessibles())} case(s) de pont sans accès depuis un sas.")
-        for type_ in ("pilotage", "sas", "moteur", "reacteur", "archive", "transmissions", "cuisine"):
-            if type_ == "moteur" and self.nombre("moteur_plasma"):
-                continue
+        if not any(C.TUILES[t["type"]].get("poussee") or C.TUILES[t["type"]].get("jet") for _, t in self.tuiles()):
+            p.append("Il manque : moteur.")
+        for type_ in ("pilotage", "sas", "reacteur", "archive", "transmissions", "cuisine"):
             if not self.nombre(type_):
                 p.append(f"Il manque : {C.TUILES[type_]['nom'].lower()}.")
         if b["energie_utilisee"] > b["energie_produite"]:
