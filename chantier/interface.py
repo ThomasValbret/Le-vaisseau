@@ -42,6 +42,8 @@ MONDE     monde | pourquoi N                  les faits récents, et la chaîne 
           astres [LIEU] | astre NOM           le système solaire, ses gisements, ses propriétaires
           habitats [LIEU] | habitat NOM       où l'on vit, sous quelles règles, dans quelles pièces
           ondes [LIEU] | depeches [LIEU]      les réseaux saturés, et ce qui attend un garant humain
+          evenements [LIEU]                   ce qui se passe, qui paierait, qui s'y oppose
+          concevoir CAMP OBJECTIF ASTRE BUDGET   un habitat sur mesure, sur le papier
 ÉVOLUER   dotation N                          N crédits relationnels ONU contre de l'acier
           port                                ce que l'on peut acquérir ici, aujourd'hui
           technos | technos CHAMP | techno NOM

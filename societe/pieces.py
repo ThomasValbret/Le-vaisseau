@@ -59,7 +59,12 @@ PIECES = {
     "assemblee": Piece("salle d'assemblée", "décider ensemble", 0), "poste": Piece("poste de contrôle", "surveiller et filtrer", 8000, ("émeute",)),
     "clinique": Piece("clinique des corps", "s'adapter à l'astre plutôt que l'inverse", 15000, ("rejet de greffes",)), "temoins": Piece("salle des témoins", "garder ce que des humains ont vu", 0),
     "sauvage": Piece("jardin sauvage", "laisser pousser sans rien récolter", 12000), "comptoir": Piece("comptoir", "acheter, vendre, parier", 15000), "cale": Piece("cale de départ", "préparer la prochaine colonie", 0),
+    # Selon ce que l'on est venu y faire
+    "arsenal": Piece("arsenal", "garder et entretenir les défenses", 0, ("explosion de l'arsenal",)), "caserne": Piece("caserne", "loger la garnison à part", 10000, ("mutinerie",)),
+    "halle": Piece("halle franche", "vendre sans poser de questions", 20000, ("incendie",)), "quai_cache": Piece("quai dérobé", "accoster sans figurer sur aucun registre", 0, ("collision au port",)),
+    "dortoirs": Piece("dortoirs d'accueil", "un lit le premier soir, avant tout papier", 1500, ("épidémie",)), "cloitre": Piece("cloître", "se taire ensemble", 5000), "atelier": Piece("grand atelier", "fabriquer pour vendre ailleurs", 15000, ("incendie",)),
 }
+DU_BUT = {"garder": ("arsenal", "caserne", "poste"), "commercer": ("halle", "comptoir"), "cacher": ("quai_cache", "arsenal"), "accueillir": ("dortoirs",), "prier": ("cloitre",), "produire": ("atelier",), "partir": ("cale",), "etudier": ("terrain",)}
 
 # Là où les machines travaillent seules, il y a des pièces aussi, mais elles ne sont pas faites pour nous.
 FERMEES = {"pile": "machines", "manteau": "trappe", "miroirs": "scaphandre", "pilotis": "trappe", "flotteur": "trappe", "peau": "scaphandre", "verriere": "scaphandre", "couronne": "trappe",
@@ -164,7 +169,7 @@ TRAVAIL = {k for k, e in EQUIPEMENTS.items() if e.sert in ACTIVITES}
 DEDANS = ("nuages", "orbitale", "marine", "arcologie")  # aucun sol à parcourir
 
 
-def programme(corps, nature, valeurs, population, activites=(), auto=0):
+def programme(corps, nature, valeurs, population, activites=(), auto=0, objectif=None):
     """{pièce: nombre} qu'il faudrait à cet endroit. population est en milliers d'habitants."""
     gens, ailleurs = max(50, population * 1000), corps.id != "terre"
     liste = ["ilot", "soins", "ecole", "place", "anciens", "adieux", "fabrique"]
@@ -186,6 +191,7 @@ def programme(corps, nature, valeurs, population, activites=(), auto=0):
     for piece, cle, sens in (("assemblee", "liberte", 1), ("poste", "liberte", -1), ("clinique", "corps", 1), ("temoins", "verite", 1), ("sauvage", "ecologie", 1), ("comptoir", "partage", -1), ("cale", "essor", 1)):
         if sens * valeurs[cle] > 25:
             liste.append(piece)
+    liste += [p for p in DU_BUT.get(objectif, ()) if p not in liste]
     besoin = {p: ceil(gens / PIECES[p].pour) if PIECES[p].pour else 1 for p in liste}
     # Une ville qui confie son entretien aux machines leur laisse aussi de la place.
     return besoin | {p: ceil(gens / 20000) for p in (("gaines", "nid", "cerveau") if auto >= 60 else ("gaines",) if auto >= 30 else ())}

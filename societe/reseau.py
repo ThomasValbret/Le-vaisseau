@@ -17,6 +17,7 @@ from technologies.monde import DIFFUSION
 from technologies.monde import LIEUX as PORTS
 
 from . import depeches as D
+from . import marches as M
 from . import ondes as O
 from . import volontes as V
 from .ames import verbe
@@ -124,6 +125,8 @@ def nouveau(m, monde=None):
         s["pouvoir"][f] = max(pretendants(s, f), key=lambda o: s["orgs"][o]["influence"])
     V.animer(s, m, r)
     O.nouveau(s, m, r)
+    s["regles"] = {}  # évènements déjà réglés par le vaisseau : voir evenements.py
+    M.nouveau(s, r)
     for _ in range(30):  # assez de voyages passés pour que des témoins existent
         _voyager(s, m, [])
     s["population"] = {l: float(x[3]) for l, x in LIEUX.items()}
@@ -387,9 +390,9 @@ def _commercer(s, m, r):
                 if s["greves"].get(source, 0) > m["mois"]:
                     part *= 0.5
                 offres.append((part, min(1.0, 0.42 * puissance / demande), v, clandestin, source))
-            livre = 0
+            livre, voulu = 0, M.appetit(s["stocks"][lieu][ressource])
             for part, force, v, clandestin, source in sorted(offres, reverse=True):  # les plus sûrs d'abord, d'autres pour compléter
-                pris = min(part * force, 1.3 - livre)
+                pris = min(part * force, voulu - livre)
                 if pris < 0.05:
                     continue
                 if r.random() < 0.04 / part:
@@ -397,7 +400,7 @@ def _commercer(s, m, r):
                 livre += pris
                 s["cargaisons"].append({"quoi": ressource, "de": v, "depuis": source, "vers": lieu, "tonnes": round(besoin * demande * pris, 2), "clandestin": clandestin})
             stock = s["stocks"][lieu]
-            stock[ressource] = min(100, max(0, stock[ressource] + 7 * (livre - 1) + (60 - stock[ressource]) * 0.05))
+            stock[ressource] = min(100, max(0, stock[ressource] + 7 * (livre - s["marche"]["demande"][lieu][ressource]) + (60 - stock[ressource]) * 0.05))
             if f and H.BESOINS[f][0] == ressource and f not in m["embargos"]:
                 H.modifier(m, f"{f}.reserve", (stock[ressource] > 75) - (stock[ressource] < 35))
 
@@ -519,6 +522,7 @@ def avancer(s, m, monde=None, lieu=None):
     _gouverner(s, m, r, monde, nouveaux)
     _agir(s, m, r)
     V.avancer(s, m, r, monde)
+    M.avancer(s, m, r)
     O.avancer(s, m, r)
     D.avancer(s, m, r)
     if m["mois"] % 3 == 0:
