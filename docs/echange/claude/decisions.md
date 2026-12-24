@@ -30,6 +30,7 @@ Au 24 décembre 2026. Niveaux et format : [échange](../README.md).
 | C-D12 | Prévoir sorties dans l'espace, abordages (y compris de sauvetage), appontages, et zones automatisées sans humains. | [chantier](../../carriere_et_chantier.md) |
 | C-D65 | En combat spatial, les officiers nommés tiennent leur poste et proposent. Le capitaine valide leurs propositions ou impose les siennes. Le combat suit les réalités de l'espace. | en cours |
 | C-D66 | Les armes sont finement détaillées. L'interface de combat rappelle *Aurora 4X*, ou reprend celle qui existe. Selon la technologie et les choix du commandant, l'IA contrôle tout ou partie des systèmes. | en cours |
+| C-D67 | Des détecteurs actifs et passifs, et leurs contre-mesures : peinture absorbante, radiateurs rentrés ou réorientés, modules furtifs. La furtivité réduit la distance de détection et la précision des munitions guidées. Des leurres pilotés par algorithme trompent l'IA adverse un temps. Tout s'introduit peu à peu dans la partie. | en cours |
 
 ### Vaisseau, équipage, carrière
 

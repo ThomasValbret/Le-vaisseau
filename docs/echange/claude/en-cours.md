@@ -1,6 +1,6 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 24 décembre 2026 à 23 h 10 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 24 décembre 2026 à 23 h 18 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
 C-T1 à C-T7 et l'essentiel de C-T8 sont **fusionnés dans `main`** (`0bf3fc6`, le 24/12 vers 22 h 54). Les derniers : missions jouées en combat (C-T7), interceptions, abordages et assauts de stations (C-T8). Partez de là.
 
@@ -35,26 +35,26 @@ C-T1 à C-T7 et l'essentiel de C-T8 sont **fusionnés dans `main`** (`0bf3fc6`, 
 - **Dépend de :** C-T9.
 
 ## C-T11 · Des technologies aux objets, et drones assemblés
-- **État :** terminé, attend l'accord de notre responsable (PR 16). Mis à jour le 24/12 à 23 h 00.
-- **But :** chaque technologie débouche sur plusieurs objets ; un drone se calcule à partir de ses composants ; certaines technologies divisent. Décisions C-D53, C-D54 et C-D62.
+- **État :** terminé, attend l'accord de notre responsable (PR 16, à fusionner en premier). Mis à jour le 24/12 à 23 h 18.
+- **But :** chaque technologie débouche sur plusieurs objets ; un drone se calcule à partir de ses composants ; certaines technologies divisent ; détecteurs, furtivité et leurres. Décisions C-D53, C-D54, C-D62 et C-D67.
 - **Branche :** `claude/project-thread-7vmpdq`.
-- **Fichiers réservés :** tout `objets/`, `tests/test_objets.py`, `docs/objets.md` ; `technologies/principes.py`, `technologies/donnees/principes.cfg`, `technologies/page.py`, `technologies/page.html`, `tests/test_technologies.py`, `docs/technologies.md`.
+- **Fichiers réservés :** tout `objets/`, dont `detection.py`, `tests/test_objets.py`, `docs/objets.md` ; `technologies/principes.py`, `technologies/donnees/principes.cfg`, `technologies/page.py`, `technologies/page.html`, `tests/test_technologies.py`, `docs/technologies.md` ; plusieurs listes de `technologies/donnees/`.
 - **Ce qui change pour les autres :** rien tant qu'ils ne lisent pas `objets/`. Aucune sauvegarde ne change. Les salles du vaisseau sont les lignes `S` d'`objets/donnees/*.txt` : un nom, des technologies, un usage et des effets, sans dimensions. Elles ne sont pas encore posées dans le jeu.
 - **Dépend de :** rien.
 
 ## C-T12 · Jouer à bord, en pause active
 - **État :** en cours. Mis à jour le 24/12 à 23 h 00.
-- **But :** le temps avance minute par minute dans le vaisseau en tuiles ; le joueur met en pause, donne ses ordres à chacun, déplace le capitaine ou appelle quelqu'un. Combat spatial depuis la même page, avec les officiers à leur poste. Décisions C-D55 à C-D57, C-D65 et C-D66.
+- **But :** le temps avance minute par minute dans le vaisseau en tuiles ; le joueur met en pause, donne ses ordres à chacun, déplace le capitaine ou appelle quelqu'un. Combat spatial depuis la même page, avec les officiers à leur poste, puis détection et furtivité. Décisions C-D55 à C-D57, C-D65 à C-D67.
 - **Branche :** `claude/project-thread-h44rwo`.
 - **Fichiers réservés :** nouveaux `chantier/quarts.py`, `vaisseau/espace.py`, `vaisseau/jeu.py`, `vaisseau/jeu.html` ; le reste de `vaisseau/`. Dans `chantier/carriere.py`, les fonctions `_avancer()`, `etape()` et la nouvelle `_parvenir()`. Dans `chantier/vie.py`, la fonction `couverture()` ; le reste de ce fichier est réservé par X-T2.
 - **Ce qui change pour les autres :** chacun a une position (une case) et une file d'ordres. L'état est rangé dans `c.vie["quarts"]`, sans nouveau numéro de sauvegarde. Une interface ne montre d'une personne que ce que rend `c.dossier(nom)` (C-T13).
-- **Dépend de :** C-T10 et C-T11, déjà réunis sur sa branche. Sa pull request passera après les leurs. X-T2 fournira le coût d'un déplacement en apesanteur : `chantier.gravite.cout_pas(vaisseau, case, bottes=True)`, en secondes. Il sera branché dans `quarts.cout_case(vaisseau, case)`.
+- **Dépend de :** C-T10 et C-T11, déjà réunis sur sa branche. Sa pull request passera après les leurs. X-T2 fournira le coût d'un déplacement en apesanteur : `chantier.gravite.cout_pas(vaisseau, case, bottes=True)`, en secondes (écrit, commit `f25583e` de `thomas-codex`). Il sera branché dans `quarts.cout_case(vaisseau, case)`.
 
 ## C-T13 · Dossiers de l'équipage
-- **État :** à venir, juste après C-T10. Mis à jour le 24/12 à 23 h 07.
+- **État :** écrit, dans la PR 15 avec C-T10. Mis à jour le 24/12 à 23 h 18.
 - **But :** `c.dossier(nom)` rend ce que le capitaine a le droit de savoir : identité, grade, poste, diplômes, notes, états de service, avis du second. Les écrans ne montrent plus ni confiance, ni traits, ni liens. Décision C-D57.
 - **Branche :** `claude/project-thread-579jzy`.
-- **Fichiers réservés :** `chantier/carriere.py`, écrans d'équipage de `chantier/interface.py`.
+- **Fichiers réservés :** nouveau `chantier/dossiers.py` ; `chantier/carriere.py`, écrans d'équipage de `chantier/interface.py`.
 - **Ce qui change pour les autres :** tout affichage d'un membre d'équipage doit passer par `c.dossier(nom)`.
 - **Dépend de :** C-T10.
 
