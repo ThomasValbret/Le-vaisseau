@@ -1,0 +1,247 @@
+# Ce que pèse, contient et craint chaque objet. Le reste se déduit de son type, voir physique.py.
+# identifiant | kg | litres | inflammable (0 à 100) | ce qui diffère du cas général
+# cat=catégorie  cons=conservation  danger=…  craint=a,b  usure=jours d'usage  garde=jours au mauvais endroit  usages=a,b
+
+[materiel]
+volant | 420 | 300 | 0 | craint=eau
+banc_supercondensateurs | 260 | 220 | 25 | cat=electronique craint=eau,chaud
+pile_isotope | 90 | 60 | 0 | cons=blinde danger=radioactif usure=9000
+echangeur_cogeneration | 180 | 160 | 0 |
+chargeur_tritium | 350 | 200 | 20 | cons=blinde danger=radioactif
+injecteur_he3 | 140 | 110 | 0 |
+cibleur_fusion | 160 | 140 | 5 | craint=eau
+amortisseurs | 600 | 400 | 5 |
+boucle_sodium | 380 | 260 | 70 | danger=toxique craint=eau
+bac_froid | 300 | 320 | 0 |
+cryostat | 240 | 350 | 0 | craint=chaud
+diode_chaleur | 45 | 30 | 0 |
+radiateur_gouttes | 320 | 450 | 5 | craint=froid
+jumeau_thermique | 25 | 30 | 10 | cat=electronique craint=eau,rayons
+masque_sillage | 220 | 380 | 0 |
+paroi_camouflee | 160 | 300 | 10 | craint=chaud
+imprimante_metal | 480 | 700 | 5 | craint=eau
+imprimante_puces | 350 | 600 | 10 | cons=sec craint=eau,rayons
+scanner_pieces | 210 | 500 | 5 | craint=eau,rayons
+extrudeuse_basalte | 290 | 450 | 0 |
+nid_reparateurs | 60 | 120 | 20 | cat=electronique craint=eau,rayons
+cuve_mycelium | 180 | 250 | 15 | cat=vivant cons=vivant garde=12 craint=froid,chaud
+jumeau_coque | 25 | 30 | 10 | cat=electronique craint=eau,rayons
+portes_savantes | 110 | 180 | 5 |
+isolateurs | 90 | 80 | 15 |
+panneaux_aerogel | 12 | 400 | 0 | craint=eau
+bouclier_polyethylene | 350 | 380 | 75 | craint=chaud
+nez_air | 6 | 8 | 10 | cat=electronique
+brumisateur | 55 | 70 | 0 | craint=froid
+lampes_jour | 14 | 30 | 10 | usure=1800
+cuve_eau | 2100 | 2100 | 0 | craint=froid
+composteur | 160 | 280 | 20 | cons=vivant craint=froid
+bras_jardinier | 75 | 160 | 10 |
+rampe_led | 22 | 60 | 10 | usure=2500
+bac_simples | 90 | 180 | 25 | cat=vivant cons=vivant garde=10 craint=froid,chaud
+synthetiseur_amidon | 230 | 380 | 15 |
+imprimante_repas | 85 | 160 | 15 |
+verger_flottant | 260 | 1300 | 45 | cat=vivant cons=vivant garde=15 craint=froid,chaud
+analyseur_souffle | 9 | 14 | 10 | cat=electronique
+medecin_machine | 320 | 900 | 15 | craint=eau,rayons
+poche_sang | 70 | 110 | 15 | cons=froid garde=20 craint=chaud
+incubateur_vaccins | 85 | 140 | 15 | cons=froid garde=20 craint=chaud
+cuve_jouvence | 480 | 650 | 10 | cons=vivant craint=froid
+archive_adn | 40 | 50 | 10 | cat=document cons=froid garde=3000 craint=chaud,rayons
+sequenceur | 60 | 120 | 10 | craint=eau
+casque_empathie | 18 | 90 | 25 | cat=electronique
+table_tactique | 80 | 260 | 10 | cat=electronique
+navigateur_etoiles | 30 | 45 | 10 | cat=electronique
+conseiller_traites | 15 | 20 | 10 | cat=electronique
+boite_ia | 45 | 40 | 0 | cat=electronique usure=0
+arret_ia | 8 | 10 | 0 | usure=0
+veilleuse | 6 | 10 | 10 | cat=electronique
+borne_langage | 12 | 20 | 10 | cat=electronique
+detecteur_faux | 20 | 30 | 10 | cat=electronique
+laser_com | 65 | 90 | 5 | cat=electronique
+grande_oreille | 130 | 500 | 5 |
+cadre_holo | 9 | 25 | 15 | cat=electronique
+radar_q | 280 | 400 | 5 | cat=electronique craint=chaud,rayons
+lidar_bord | 40 | 60 | 5 | cat=electronique
+peau_sensible | 110 | 350 | 15 | cat=electronique
+horloge_atomique | 55 | 80 | 5 | cat=electronique
+memoire_cristal | 30 | 40 | 0 | cat=document usure=0 garde=0
+console_blanche | 20 | 45 | 10 | cat=electronique
+verrou_logiciel | 5 | 6 | 10 | cat=electronique
+double_fond | 60 | 220 | 5 | usure=0
+tourelles_coursive | 95 | 130 | 15 | cat=arme danger=explosif
+pieges_numeriques | 10 | 14 | 10 | cat=electronique
+banc_failles | 30 | 60 | 10 | cat=electronique
+agent_double | 4 | 5 | 10 | cat=electronique
+cage_durcie | 170 | 600 | 0 |
+bouclier_mental | 6 | 10 | 10 | cat=electronique
+plasma_regule | 190 | 240 | 5 |
+robot_guide | 32 | 90 | 20 | cat=electronique
+second_corps | 85 | 220 | 25 | cat=electronique
+nuee_nano | 8 | 12 | 5 | cons=froid garde=60 craint=chaud,rayons danger=toxique
+micro_mecaniciens | 18 | 40 | 15 | cat=electronique
+rail_sortie | 120 | 260 | 0 |
+sas_poussiere | 45 | 120 | 5 |
+tomographe | 260 | 420 | 5 | cat=electronique
+tableau_embargos | 5 | 8 | 10 | cat=document
+banc_signature | 150 | 380 | 10 | cat=electronique
+calculateur_leurres | 25 | 35 | 10 | cat=electronique
+trieur_echos | 35 | 50 | 10 | cat=electronique
+sirene_illumination | 7 | 10 | 10 | cat=electronique
+veto | 14 | 18 | 5 | cat=electronique
+banc_munitions | 260 | 420 | 15 | cons=sec danger=explosif
+coffre_deux_cles | 380 | 200 | 0 | usure=0
+condensateurs_bord | 340 | 280 | 25 | cat=electronique craint=eau,chaud
+fauteuil_moule | 60 | 350 | 30 |
+cuve_pilotage | 650 | 700 | 5 | craint=froid
+poste_injection | 28 | 60 | 15 |
+respirateur_liquide | 90 | 130 | 5 | craint=froid
+catalyseur_antiprotons | 900 | 700 | 0 | cons=blinde danger=radioactif craint=chaud
+anneau_plasma | 1200 | 1400 | 0 | craint=chaud
+ramasseur | 400 | 900 | 0 |
+banc_cathodes | 70 | 90 | 5 |
+lance_particules | 420 | 180 | 0 | cons=blinde danger=radioactif
+boite_relance | 95 | 80 | 20 | cat=electronique
+coupe_jet | 40 | 45 | 5 |
+allumeur_laser | 30 | 40 | 10 | cat=electronique
+cryostat_ergols | 210 | 300 | 5 | craint=chaud
+vessie_gel | 45 | 160 | 40 |
+miroir_solaire | 70 | 500 | 5 |
+
+[outil]
+combinaison_fraiche | 14 | 45 | 25 | cat=vetement usure=700
+testeur_reseau | 1 | 2 | 15 | cat=electronique
+scellant | 3 | 5 | 55 | usure=120 danger=toxique craint=froid
+decoupeur_diamant | 5 | 8 | 5 |
+loupe_provenance | 1 | 1 | 10 | cat=electronique
+gilet_verre | 7 | 20 | 5 | cat=vetement
+injecteur | 1 | 1 | 15 | cat=medicament cons=froid usure=1 garde=300 craint=chaud
+masque_perso | 2 | 5 | 30 | cat=vetement usure=500
+biosphere_dos | 18 | 50 | 15 | cat=vivant cons=vivant garde=8 craint=froid,chaud
+ouies | 1 | 1 | 10 | cat=vivant cons=vivant garde=5 craint=chaud
+tatouage_marqueur | 0 | 1 | 5 | cat=medicament cons=froid usure=1 garde=200
+greffon | 1 | 2 | 10 | cat=vivant cons=vivant garde=4 craint=chaud,rayons
+carnet_corps | 1 | 1 | 85 | cat=document usages=porter,lire,bruler
+cristal_perso | 0 | 1 | 0 | cat=souvenir usure=0
+badge_unique | 0 | 1 | 15 | cat=document
+brouilleur_visage | 1 | 2 | 15 | cat=electronique
+lunettes_faits | 0 | 1 | 15 | cat=electronique
+casque_immersif | 1 | 7 | 20 | cat=electronique
+compagnon | 6 | 40 | 20 | cat=vivant cons=vivant usure=0 garde=3 craint=froid,chaud,vide
+sceau_personnel | 0 | 1 | 0 | cat=document usure=0
+fusil_filet | 4 | 12 | 15 | cat=arme
+charge_porte | 5 | 4 | 60 | cat=explosif usure=1 danger=explosif craint=chaud
+brouilleur_poche | 1 | 1 | 15 | cat=electronique
+cle_intrusion | 0 | 1 | 15 | cat=electronique
+armure_assaut | 28 | 90 | 10 | cat=vetement
+propulseur | 24 | 60 | 30 | danger=explosif
+visiere | 1 | 3 | 15 | cat=electronique
+seconde_peau | 2 | 6 | 35 | cat=vetement usure=300
+robot_binome | 35 | 110 | 20 | cat=electronique
+bourse_heures | 0 | 1 | 10 | cat=document usure=0
+passeport | 0 | 1 | 60 | cat=document usure=0 usages=porter,lire,bruler
+cape_sortie | 5 | 25 | 35 | cat=vetement
+detecteur_poche | 1 | 1 | 15 | cat=electronique
+combinaison_g | 9 | 40 | 30 | cat=vetement
+gouttiere | 1 | 4 | 40 | cat=vetement
+seringue_g | 0 | 1 | 15 | cat=medicament cons=froid usure=1 garde=250 craint=chaud
+trousse_outils | 9 | 18 | 10 |
+outil_precision | 4 | 9 | 10 | craint=eau
+scaphandre_ajuste | 60 | 220 | 15 | cat=vetement
+scaphandre_mineur | 95 | 300 | 10 | cat=vetement
+exosquelette | 24 | 130 | 15 |
+trousse_secours | 3 | 9 | 35 | cat=medicament cons=sec usure=30 garde=700 craint=chaud,eau usages=porter,soigner
+carnet | 0 | 1 | 90 | cat=document usages=porter,lire,bruler craint=eau
+montre | 0 | 1 | 0 | cat=souvenir usure=9000
+liseuse | 1 | 1 | 15 | cat=electronique usages=porter,lire
+couchette_silence | 45 | 500 | 45 | cat=machine usages=poser
+instrument | 3 | 25 | 70 | cat=souvenir craint=eau,chaud
+jardin | 6 | 30 | 30 | cat=vivant cons=vivant usure=0 garde=12 craint=froid,chaud
+
+[materiel_station]
+pile_quartier | 90000 | 120000 | 0 | cons=blinde danger=radioactif
+mur_accumulateurs | 14000 | 9000 | 35 |
+rail_guide | 60000 | 90000 | 0 |
+table_gravite | 25000 | 60000 | 5 |
+cuves_bacteries | 18000 | 22000 | 10 | cons=vivant
+tri_total | 12000 | 30000 | 10 |
+gabarits | 4000 | 9000 | 5 |
+cellules_lithium | 9000 | 6000 | 60 | danger=toxique craint=eau
+biosas | 3000 | 14000 | 10 |
+lampadaires_jour | 1500 | 4000 | 10 |
+centre_vaccins | 6000 | 18000 | 20 | cons=froid
+piste_adaptation | 8000 | 60000 | 20 |
+generateur_amidon | 7000 | 12000 | 15 |
+table_nutrition | 400 | 1200 | 20 |
+station_oracle | 5000 | 11000 | 15 |
+affiche_rumeurs | 80 | 300 | 25 |
+bureau_sources | 350 | 1500 | 45 |
+anneau_photons | 2500 | 8000 | 5 |
+sonde_veille | 900 | 2500 | 10 |
+batterie_laser | 30000 | 40000 | 10 |
+faux_ports | 6000 | 25000 | 10 |
+urne_mondes | 120 | 400 | 20 |
+memorial | 15000 | 9000 | 0 |
+caisse_commune | 700 | 600 | 0 |
+comptoir_charte | 900 | 4000 | 40 |
+panneau_attention | 60 | 250 | 20 |
+bibliotheque_commune | 3000 | 7000 | 85 |
+forage | 80000 | 90000 | 5 |
+table_climat | 500 | 1800 | 10 |
+boucle_dechets | 20000 | 35000 | 25 |
+berceau_commun | 900 | 5000 | 30 |
+marche_temoins | 600 | 4000 | 40 |
+grille_embargo | 2000 | 5000 | 5 |
+relais_courrier | 1800 | 4000 | 10 |
+cuve_froide_nef | 9000 | 11000 | 5 | cons=cryogenique craint=chaud
+canons_plasma_froid | 40000 | 50000 | 5 |
+veille_etoiles | 12000 | 30000 | 5 |
+oeil_port | 3000 | 9000 | 5 |
+banc_collecteur | 50000 | 120000 | 0 |
+banc_moteurs | 45000 | 80000 | 30 | danger=explosif
+cuve_hydrogene | 30000 | 300000 | 100 | cons=cryogenique danger=explosif craint=chaud
+
+# Ce que l'on embarque sans que ce soit un objet du catalogue : une unité, telle qu'on la porte.
+[marchandise]
+rations | Rations sèches (10 repas) | 8 | 16 | 40 | cat=vivres cons=sec garde=1500 craint=eau usages=manger
+repas | Repas préparés (10) | 6 | 14 | 15 | cat=vivres cons=froid garde=4 craint=chaud usages=manger
+legumes | Légumes de la serre | 10 | 25 | 10 | cat=vivres cons=froid garde=14 craint=chaud,froid usages=manger
+viande | Protéines fraîches | 10 | 12 | 15 | cat=vivres cons=congele garde=3 craint=chaud usages=manger
+graines | Graines sous sachet | 2 | 4 | 35 | cat=vivant cons=froid garde=1000 craint=chaud,eau,rayons usages=manger
+eau | Bidon d'eau | 20 | 20 | 0 | cat=eau garde=0 craint=froid usages=manger
+sel_epices | Sel et épices | 2 | 3 | 20 | cat=vivres cons=sec garde=2500 craint=eau usages=manger
+alcool | Alcool de cuve | 5 | 6 | 90 | cat=vivres garde=0 craint=chaud usages=manger,bruler
+pansements | Pansements | 2 | 10 | 70 | cat=medicament cons=sec garde=1800 craint=eau usages=soigner
+medicaments | Médicaments | 2 | 5 | 25 | cat=medicament cons=sec garde=900 craint=chaud,eau usages=soigner
+antibiotiques | Antibiotiques et vaccins | 1 | 3 | 15 | cat=medicament cons=froid garde=20 craint=chaud usages=soigner
+sang | Poches de sang | 3 | 4 | 0 | cat=medicament cons=froid garde=2 craint=chaud usages=soigner
+oxygene | Bouteille d'oxygène | 18 | 25 | 0 | cat=ergol danger=explosif craint=chaud usages=porter,soigner
+tissu | Rouleau de tissu | 9 | 40 | 80 | cat=materiau garde=0 craint=eau usages=reparer,bruler
+vetements | Vêtements de bord | 3 | 15 | 75 | cat=vetement usure=400 garde=0 usages=porter,bruler
+papier | Rame de papier | 5 | 6 | 95 | cat=document cons=sec garde=0 craint=eau usages=lire,bruler
+bois | Planches de bois | 25 | 40 | 85 | cat=materiau garde=0 craint=eau usages=reparer,bruler
+composants | Caisse de composants | 15 | 25 | 15 | cat=piece cons=sec garde=0 craint=eau,rayons usages=reparer
+electronique | Cartes électroniques | 4 | 8 | 20 | cat=electronique cons=sec garde=0 craint=eau,rayons usages=reparer
+batterie | Batterie portable | 12 | 8 | 60 | cat=electronique usure=1200 garde=0 danger=toxique craint=eau,chaud usages=porter,reparer
+filtres | Filtres à air | 4 | 20 | 45 | cat=piece cons=sec usure=90 garde=0 craint=eau usages=reparer
+joints_colles | Joints et colles | 5 | 7 | 75 | cat=piece garde=700 danger=toxique craint=chaud,froid usages=reparer
+lubrifiant | Bidon de lubrifiant | 18 | 20 | 70 | cat=piece garde=0 craint=froid usages=reparer,bruler
+methane | Bouteille de méthane | 25 | 40 | 100 | cat=ergol danger=explosif craint=chaud usages=bruler
+hydrogene | Bouteille d'hydrogène froid | 30 | 90 | 100 | cat=ergol cons=cryogenique garde=5 danger=explosif craint=chaud usages=bruler
+hypergolique | Fût d'ergol hypergolique | 45 | 40 | 100 | cat=ergol garde=0 danger=toxique craint=chaud,froid usages=bruler
+poudre | Pain de poudre | 30 | 18 | 95 | cat=explosif cons=sec garde=4000 danger=explosif craint=chaud,eau usages=bruler
+munitions | Caisse de munitions | 25 | 15 | 65 | cat=explosif cons=sec garde=0 danger=explosif craint=chaud,eau usages=monter
+combustible | Château de combustible | 90 | 30 | 0 | cat=piece cons=blinde garde=0 danger=radioactif usages=monter
+antimatiere | Piège à antimatière | 400 | 300 | 0 | cat=explosif cons=blinde garde=1 danger=explosif craint=chaud,eau usages=monter
+echantillons | Échantillons biologiques | 1 | 3 | 10 | cat=vivant cons=congele garde=2 craint=chaud,rayons usages=soigner
+souvenirs | Affaires personnelles | 6 | 25 | 55 | cat=souvenir garde=0 craint=eau usages=porter
+corps | Dépouille | 75 | 250 | 15 | cat=vivant cons=congele garde=4 danger=toxique craint=chaud usages=porter
+dechets | Sac de déchets | 8 | 40 | 60 | cat=dechet garde=0 danger=toxique usages=bruler
+ferraille | Ferraille | 40 | 30 | 0 | cat=dechet garde=0 usages=reparer
+
+# Matériaux de l'atelier, par unité de 100 kg
+[materiau]
+acier | Acier | 100 | 13 | 0 |
+aluminium | Aluminium | 100 | 37 | 5 |
+regolithe | Régolithe fritté | 100 | 50 | 0 |
+titane | Titane | 100 | 22 | 5 |
+composite | Composite carbone | 100 | 63 | 35 | craint=chaud,rayons

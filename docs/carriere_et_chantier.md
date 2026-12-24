@@ -44,7 +44,7 @@ Trois conditions pour poser une tuile :
 
 L'équipage bâtit lui-même, à quai. Chacun travaille huit heures par jour selon sa compétence, à deux au plus par tuile, et progresse en travaillant. Démonter rend la moitié du matériau. Si l'on traîne trop, l'ONU s'impatiente.
 
-**Les technologies.** Le jeu utilise les 1 200 technologies de [l'arbre](technologies.md). Une technologie passe par trois états utiles : **utilisée** (la moitié des avantages, une installation deux fois plus longue), **comprise** après étude, puis **maîtrisée** après quatre poses.
+**Les technologies.** Le jeu utilise les 1 400 technologies de [l'arbre](technologies.md). Une technologie passe par trois états utiles : **utilisée** (la moitié des avantages, une installation deux fois plus longue), **comprise** après étude, puis **maîtrisée** après quatre poses.
 
 **Rien n'arrive seul à bord.** Ce que le monde découvre reste au port tant que vous ne l'avez pas obtenu.
 

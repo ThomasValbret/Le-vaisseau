@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Arbre des technologies 2155</title>
-<meta name="claude:search" content="Carte interactive de l'arbre des technologies d'un jeu spatial situé entre 2155 et 2255 : 1 200 technologies en 34 branches et 6 paliers. On change de partie, on avance l'année, on cherche et on ouvre une technologie pour voir son chemin, ses effets et les objets qu'elle permet. Fond bleu pétrole, points clairs et corail, comme un atlas du ciel. Tech tree explorer.">
+<meta name="claude:search" content="Carte interactive de l'arbre des technologies d'un jeu spatial situé entre 2155 et 2255 : 1 400 technologies en 34 branches et 6 paliers. On change de partie, on avance l'année, on cherche et on ouvre une technologie pour voir son chemin, ses effets et les objets qu'elle permet. Fond bleu pétrole, points clairs et corail, comme un atlas du ciel. Tech tree explorer.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;700&display=swap">
 <style>
@@ -47,7 +47,7 @@ aside{background:var(--deep);padding:20px;position:sticky;top:0;max-height:100vh
 <body>
 <header>
 <h1>Arbre des technologies</h1>
-<p>1 200 technologies, tirées autrement à chaque partie. Touchez un point pour voir son chemin, ou un nom de branche pour la parcourir.</p>
+<p>1 400 technologies, tirées autrement à chaque partie. Touchez un point pour voir son chemin, ou un nom de branche pour la parcourir.</p>
 <div class="tools">
 <div><label for="partie">Partie</label><select id="partie"></select></div>
 <div><label for="annee">Le monde en <span id="an"></span></label><input id="annee" type="range" min="2155" max="2255" value="2200"></div>
@@ -118,7 +118,7 @@ function fiche() {
     return $('fiche').innerHTML = `<h2>${esc(d[1])}</h2><p>${cles ? `Cachée au départ. Elle se révèle par ${esc(d[2])}, ou en comprenant l'une de ces deux technologies :` : 'Ouverte dès la prise de commandement.'}</p>${cles ? cles.map(nom).join('') : ''}` +
       PALIERS.map((p, k) => { const x = l.filter(i => T[i].palier == k); return x.length ? `<h3>${p}</h3>${x.map(nom).join('')}` : ''; }).join('');
   }
-  const t = T[choix], [requis, heures, e, a, lieu, ampleur] = P.t[choix], ev = t.ev.map(([x, bon]) => `<li class="${bon ? '' : 'bad'}">${esc(ampleur ? x.replace(/\d+/, ampleur) : x)}</li>`).join('');
+  const t = T[choix], [requis, heures, e, a, lieu, ampleur] = P.t[choix], ev = t.ev.map(([x, bon]) => `<li class="${bon ? '' : 'bad'}">${esc(x.replace(/\d+/, n => n * ampleur))}</li>`).join('');
   const sort = ['Connue du monde dès 2155.', `Découverte en ${a} (${esc(lieu)}).`, 'Toujours inconnue en 2255.', `Impasse dans cette partie${a ? `, reconnue en ${a}` : ''}.`, 'Fermée dans cette partie : aucun chemin n\'y mène.'][e];
   $('fiche').innerHTML = `<h2>${esc(t.nom)}</h2><p>${esc(DOMAINES[t.dom][1])}, palier ${t.palier} (${PALIERS[t.palier].toLowerCase()})${t.gen ? ', générique' : ''}. ${sort}</p>` +
     `<h3>Pour le vaisseau</h3><p>${esc(t.tv)}</p><ul class="fx">${ev}</ul>` +

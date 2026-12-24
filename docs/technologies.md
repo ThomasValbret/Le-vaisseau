@@ -1,6 +1,6 @@
 # L'arbre des technologies
 
-1 200 technologies en 34 branches et 6 paliers : 883 écrites une par une, 317 génériques. Le code est dans [`technologies/`](../technologies), sans dépendance.
+1 400 technologies en 34 branches et 6 paliers : 911 écrites une par une, 489 génériques, dont 166 améliorations de moteurs et de réservoirs. Le code est dans [`technologies/`](../technologies), sans dépendance.
 
 ```
 python3 -m technologies 7                 # résumé de la partie n° 7
@@ -114,7 +114,20 @@ identifiant | nom | palier | prérequis | vaisseau [effets] | civilisation [effe
 - prérequis `a, b/c, !d` : a, et b ou c selon la partie, et jamais à bord avec d ;
 - effets `[poussee+30 discretion-15]`, dont la liste est dans `catalogue.py`.
 
-L'installation vient de `installations.cfg`. Le total reste à 1 200 : une technologie propre en plus retire une générique.
+L'installation vient de `installations.cfg`. Le total reste à 1 400 : une technologie propre en plus retire une générique.
+
+**Améliorer un moteur.** Les mécanismes propres à chaque propulsion sont dans `mecanismes.cfg` : réflecteurs ioniques, puis réflecteurs ioniques améliorés, puis de troisième génération. Chaque moteur en a plusieurs, sur des caractéristiques différentes, et chaque rang demande une technologie liée, souvent d'une autre branche. Des technologies écrites une par une agissent sur les mêmes caractéristiques, par exemple `[moteur_ionique.duree+16]` : il y a donc toujours plus d'une façon de progresser.
+
+| Caractéristique | Sens |
+|---|---|
+| `poussee` | force |
+| `ejection` | vitesse du jet, donc moins de carburant pour le même élan |
+| `duree` | temps de poussée sans arrêt |
+| `allumage` | temps pour allumer ou couper, à réduire |
+| `lateral` | poussée de côté, pour les tuyères de translation |
+| `tonnes` | carburant contenu dans un réservoir |
+
+Quand une propulsion est une impasse dans la partie, ses améliorations le sont aussi.
 
 ## Sources et conventions
 
