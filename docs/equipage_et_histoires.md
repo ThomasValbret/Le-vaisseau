@@ -50,10 +50,6 @@ Aucune histoire n'est tirée au sort toute faite. Elle suit une chaîne dont cha
 
 La trace est ce que les autres peuvent voir. L'interprétation peut être fausse : beaucoup d'histoires viennent d'une personne qui a mal compris.
 
-**Preuve que cela fonctionne.** Dans nimGen_pyGen, une simulation de 30 jours part d'un couple et d'un nouveau collègue. Au jour 5 naît une attirance, au jour 8 un premier rendez-vous, au jour 11 un témoin parle, au jour 12 la personne ment sur ses horaires. En tout, 17 rendez-vous et 5 confrontations. Si le collègue refuse la relation au départ, il n'y a ni rendez-vous ni confrontation : l'histoire venait bien de ses causes.
-
-**Sa limite.** Les trois graines essayées donnent presque la même histoire, limitée au couple. Il faut plus de types de situations, de personnes et de contraintes pour approcher la richesse de *Dwarf Fortress*.
-
 ## 5. Les situations de départ
 
 | Situation | Tension | Peut mener à |
@@ -96,15 +92,7 @@ Payer la dette au jour 3, reposer Marek au jour 11 ou recouper le journal au jou
 - **Le joueur agit par des gestes humains** : écouter, promettre, séparer, réunir, enquêter, sanctionner, pardonner. Il ne règle jamais un sentiment directement.
 - **Une chronique** relate toute la vérité en fin de partie.
 
-## 8. Ce qui vient de nimGen_pyGen
-
-| | Éléments |
-|---|---|
-| **Repris** | dix valeurs pondérées, relations dirigées, promesses, souvenirs récents, projets personnels, secrets, deuil, rupture de coopération quand la confiance tombe, causes enregistrées |
-| **À adapter** | attirance, témoignage, soupçon, enquête et confrontation, écrits pour un couple, à étendre à tout sujet ; journal limité à ce que chacun a vu ; souvenirs effacés après 96 événements, alors qu'un acte marquant doit rester |
-| **À créer** | dette morale, rivalité, autorité, clans, passé, situations de départ, gestes du joueur, lien avec les modules |
-
-## 9. Comment savoir si c'est réussi
+## 8. Comment savoir si c'est réussi
 
 1. Dix parties de même départ, avec des graines différentes, donnent des histoires qu'on raconte différemment.
 2. Retirer la cause supposée d'un événement change la suite.

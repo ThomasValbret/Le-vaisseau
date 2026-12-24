@@ -117,13 +117,3 @@ On n'est jamais obligé de monter. Un petit cargo tranquille reste une vraie par
 4. Le combat est gagné grâce à ce lien.
 5. À l'arrivée, le tribunal refuse le témoignage d'Ines : sa mémoire est passée par une machine.
 6. Il ne reste que Marek, qui n'a pas pardonné.
-
-## 7. Ce qui vient de nimGen_pyGen
-
-| | Éléments |
-|---|---|
-| **Repris** | étude, formation par une personne présente, oubli ; protections contre radiations, toxines et chaleur ; consentement daté |
-| **À adapter** | la pratique : un arrondi annule presque toujours son gain, si bien que travailler ne fait souvent pas progresser et que l'oubli l'emporte |
-| **À créer** | évolution du vaisseau, états d'une technologie, styles, modifications du corps, IA, tensions du monde, missions |
-
-**À corriger avant toute partie longue.** Laissés seuls avec les réglages d'origine, la plupart des habitants meurent de privation en moins de 20 jours : sur dix essais de 30 jours à 4 ou 8 personnes, 11 survivants sur 60. L'argent leur manque alors que la réserve de nourriture reste pleine. À bord, la nourriture doit être un droit de l'équipage, pas un achat.

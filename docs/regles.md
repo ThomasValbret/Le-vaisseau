@@ -11,21 +11,11 @@ En 2155, vous commandez un vaisseau et son équipage. La partie suit cet équipa
 
 Le **double jeu**, au sens de mentir ou trahir, est permis sans être obligatoire. Une partie peut se dérouler sans aucun traître (section 6).
 
-**Origine des règles.** Chaque section indique ce qui vient du moteur [nimGen_pyGen](https://github.com/ThomasValbret/nimGen_pyGen) :
-
-- **Repris** : la règle existe et sert telle quelle.
-- **À adapter** : la base existe, mais elle ne suffit pas.
-- **À créer** : rien n'existe.
-
-Les besoins, les soins et les choix viennent de `worldfit/game_core.py` ; les observations, déclarations et enquêtes de `worldfit/social_life.py`. Ces deux modes ne tournent pas encore ensemble : le second remplace le libre choix des actes par des routines et refuse les ordres. Les réunir est le premier travail technique.
-
 ## 1. Déroulement
 
 En mode Vaisseau, le temps avance par heures. Le joueur donne des ordres et des priorités ; les membres d'équipage décident ensuite de leurs actes selon leurs besoins, leurs liens et leur devoir. Un ordre peut échouer si la personne n'est pas en état ou pas sur place.
 
 La partie s'arrête quand plus personne ne peut piloter le vaisseau. Il n'y a pas de victoire imposée.
-
-*Repris : pas d'une heure, ordres (`assign`), choix pondéré des actes, même graine et mêmes ordres donnant la même partie. À adapter : dans le moteur, un ordre faisable est toujours suivi ; le refus d'obéir est à créer.*
 
 ## 2. Modules
 
@@ -47,8 +37,6 @@ Le vaisseau est un ensemble de modules reliés par des portes et des réseaux (�
 
 Chaque module a un **état** (0 à 1000), une **consommation**, une **chaleur** produite et des **postes** à tenir. Son rendement est celui de son facteur le plus faible : état, énergie reçue ou compétence de l'opérateur.
 
-*Repris : lieux ayant leur propre pression, oxygène, température et bruit ; stocks où rien n'apparaît ni ne disparaît sans trace ; règle du facteur le plus faible. À créer : modules, réseaux, chaleur, pannes et réparations.*
-
 ## 3. Équipage
 
 **Besoins.** Boire, manger, dormir. Un besoin non satisfait pèse sur les décisions, puis abîme le corps.
@@ -59,8 +47,6 @@ Chaque module a un **état** (0 à 1000), une **consommation**, une **chaleur** 
 
 **Liens et histoires.** Les gestes quotidiens (réparer, cultiver, composer les quarts) créent des liens, et ces liens créent des événements, même sans menace extérieure. Voir [Équipage et histoires](equipage_et_histoires.md).
 
-*Repris : besoins, fatigue, stress, compétences, relations dirigées, promesses, vol. À adapter : le moteur calcule la compétence et la capacité séparément ; aujourd'hui, ni la fatigue ni le stress ne réduisent la qualité du travail. À créer : attentes, refus, départ, mutinerie.*
-
 ## 4. Dégâts
 
 **Matériels.** Un impact touche un module précis. Il peut percer la coque, couper un réseau, déclencher un incendie ou détruire un équipement. Réparer demande une personne, du temps et des pièces.
@@ -68,8 +54,6 @@ Chaque module a un **état** (0 à 1000), une **consommation**, une **chaleur** 
 **Organiques.** Une blessure a un endroit, une gravité et une évolution : saignement, brûlure, fracture, infection. Soigner demande un soignant présent, du temps et des doses. Un patient conscient peut refuser.
 
 **Les deux se répondent.** Une brèche vide le module de son air ; fermer la porte sauve le vaisseau et condamne peut-être ceux qui restent derrière.
-
-*Repris : infection, contagion, soins, doses, refus de soin, mort et deuil des proches. À adapter : le corps n'a qu'une intégrité globale et quelques fonctions d'organes, sans plaie localisée ; dans le vide total, un habitant du moteur survit 138 heures, il faut une règle d'asphyxie en minutes. À créer : tous les dégâts matériels.*
 
 ## 5. Combat
 
@@ -151,8 +135,6 @@ IA   : salve de 6 sur C1 dès la portée, dans 22 min
 
 Une IA peu franche peut taire un doute, et une IA piratée peut fausser une case. Le joueur peut toujours demander la mesure brute.
 
-*À créer entièrement : mouvement, armes, IA de bord et passage de l'heure à la minute. Repris : l'état des personnes que le combat lira.*
-
 ## 6. Information et guerre électronique
 
 Le jeu sépare trois choses :
@@ -177,8 +159,6 @@ Les factions suivent la même règle avec leurs intérêts. Le capitaine aussi p
 
 **La valeur de l'humain.** Un témoin direct vaut plus qu'un message, quel que soit le nombre de copies de ce message. Le témoignage s'achète, se protège et se perd avec la personne. Un témoin peut aussi mentir, se tromper ou être acheté.
 
-*Repris : causes enregistrées pour chaque événement, choix pesant gains, liens et risques ; observations avec source, date et fiabilité ; témoins ; questions et enquêtes ; identité prétendue. À adapter : le mensonge n'existe que pour cacher une liaison, il faut l'étendre à tout sujet ; répéter un message finit par convaincre (croyance de 529 après un envoi, 791 après dix, sur 1000) ; il faudra remonter à la source d'origine pour ne la compter qu'une fois. À créer : mobiles, indices, capteurs, brouillage, leurres, piratage.*
-
 ## 7. Commerce et diplomatie
 
 On gagne sa vie en transportant du fret, des passagers et des **témoignages**. Les prix dépendent de ce que chaque escale croit manquer : une fausse pénurie rapporte, jusqu'à ce qu'elle soit découverte.
@@ -191,8 +171,6 @@ Les lieux sont la Terre, la Lune, Vénus, Mars et la Ceinture, avec Proxima du C
 
 **Faire évoluer le vaisseau.** Un module s'obtient par achat, récupération, alliance ou dette. Il prend de la place, de l'énergie et des postes. Accepter celui d'une faction, c'est aussi accepter ses techniciens, ses conditions ou ses portes dérobées.
 
-*Repris : monnaie, transferts, prêts, contrats d'embauche, institution avec succession et légitimité. À créer : escales, marchés, factions, réputation, installation de modules.*
-
 ## 8. Choix ouverts
 
 1. **Proxima** : proposition, un horizon qu'on n'atteint pas, mais qui divise les factions et l'équipage.
@@ -200,7 +178,7 @@ Les lieux sont la Terre, la Lune, Vénus, Mars et la Ceinture, avec Proxima du C
 3. **Taille de l'équipage** : proposition, 8 personnes au départ et 30 au plus.
 4. **Autorité** : proposition, le joueur incarne le capitaine, qui peut être trompé, blessé ou destitué.
 5. **Mort** : proposition, définitive, sans retour à une sauvegarde antérieure.
-6. **Technique** : proposition, partir du moteur Python existant et n'envisager Nim que si la vitesse l'exige.
+6. **Technique** : libre. nimGen_pyGen sert d'aide et d'inspiration, sans obligation de le reprendre ([annexe](annexe_nimgen.md)).
 7. **Corps modifiés** : proposition, possibles pour tous, mais une mémoire assistée affaiblit la valeur du témoignage.
 8. **IA** : proposition, le jeu ne tranche jamais si elle est une personne.
 

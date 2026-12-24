@@ -66,21 +66,6 @@ Trois règles évitent l'arbitraire :
 
 L'inverse est vrai, à petite échelle : un témoignage livré au bon endroit peut faire tomber un dirigeant. Un vaisseau seul ne gagne pas une guerre.
 
-## 5. Ce qui vient de nimGen_pyGen
-
-| | Éléments |
-|---|---|
-| **Repris** | une institution avec caisse, règles modifiables, légitimité et dirigeant ; succession selon la confiance reçue, le sens du devoir et la compétence ; seuils d'entrée et de sortie ; délais de message |
-| **À adapter** | il n'existe qu'une institution, un village ; il en faut plusieurs, qui négocient entre elles |
-| **À créer** | lieux, trajets, factions, marchés, traités, Proxima |
-
-Le catalogue du dépôt décrit déjà un monde bien plus vaste : 71 variables pour les colonies et 76 pour l'espèce. **Ce sont des noms, sans règles de calcul.** Ils donnent un plan pour plus tard. Cette version n'en retient que l'utile :
-
-- traités actifs, dettes, tarifs douaniers ;
-- âge des ordres reçus, écart entre loi et application ;
-- soutien à la succession, dépendances extérieures ;
-- fenêtres de transfert, carburant embarqué.
-
-## 6. Grandir plus tard
+## 5. Grandir plus tard
 
 Le monde s'enrichira une couche à la fois, et seulement si elle change une décision du joueur : d'abord les prix, puis les successions, puis les traités, puis les guerres, et enfin Proxima.
