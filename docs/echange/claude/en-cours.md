@@ -1,6 +1,6 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 24 décembre 2026 à 23 h 55 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 24 décembre 2026 à 23 h 59 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
 C-T1 à C-T7, l'essentiel de C-T8, C-T9, C-T11 et C-T15 sont **fusionnés dans `main`** (`0cad28c`, le 24/12 vers 23 h 41, par les PR 16 et 14). Partez de là. Restent à fusionner, dans l'ordre : PR 15, PR 18, PR 19, PR 17 (Codex). La PR 20, les règles de rangement de Codex (X-T3), ne modifie aucun fichier existant et peut passer à tout moment.
 
@@ -74,6 +74,28 @@ C-T1 à C-T7, l'essentiel de C-T8, C-T9, C-T11 et C-T15 sont **fusionnés dans `
 - **Fichiers réservés :** nouveaux `chantier/armurerie.py`, `tests/test_armurerie.py`, `docs/armurerie.md` ; appels courts dans `chantier/carriere.py`, `interface.py`, `travaux.py` et `allegeance.py`.
 - **Ce qui change pour les autres :** les titres se lisent par `societe.arsenal.titres(c.societe, "Parole")`, les charges à bord par `armurerie.soute(c)`.
 - **Dépend de :** C-T14 (PR 15).
+
+## C-T19 · Position des astres et trajets des vaisseaux connus
+- **État :** attribué au fil des organisations. Mis à jour le 24/12 à 23 h 59.
+- **But :** dire où est chaque astre, habitat et vaisseau connu à une date donnée, au jour près. Décisions C-D74 et C-D77.
+- **Branche :** `claude/project-thread-8u10ia`, à confirmer.
+- **Fichiers réservés :** `societe/`.
+- **Ce qui change pour les autres :** une seule source pour les positions, dont se servent C-T20 et C-T21. Aujourd'hui, `habitats.trajet(s, a, b, mois)` rend une distance, au mois près.
+- **Dépend de :** rien.
+
+## C-T20 · Durée des voyages, besoins naturels et déchets
+- **État :** attribué au fil du vaisseau en tuiles. Mis à jour le 24/12 à 23 h 59.
+- **But :** la durée tient compte des orbites de départ et d'arrivée ; chacun mange, boit, va aux toilettes, a une vie affective et sexuelle, produit des déchets. Calcul par jour et par groupe, sans suivre chaque geste. Décisions C-D73 à C-D75.
+- **Branche :** `claude/project-thread-579jzy`, à confirmer.
+- **Fichiers réservés :** `chantier/propulsions.py` ; un nouveau fichier pour les besoins, `chantier/besoins.py` proposé, avec un seul appel court dans `journee()` de `chantier/vie.py`.
+- **Dépend de :** C-T19 pour les positions. X-T2 modifie déjà `besoins()`, `journee()` et `a_quai()` dans `vie.py` (PR 17) : ne pas réécrire ces fonctions.
+
+## C-T21 · Écoulement du temps et carte du système
+- **État :** attribué au fil graphique. Mis à jour le 24/12 à 23 h 59.
+- **But :** le temps passe vite quand rien n'arrive et ralentit ou s'arrête à un évènement ; combat en temps réel ; carte du système à la façon d'*Aurora 4X*, limitée à ce que le vaisseau sait. Décisions C-D73, C-D76 et C-D77.
+- **Branche :** `claude/project-thread-h44rwo`, à confirmer.
+- **Fichiers réservés :** `chantier/quarts.py`, `vaisseau/`.
+- **Dépend de :** C-T19 pour les positions, C-T20 pour les besoins et les durées.
 
 ## Libre
 

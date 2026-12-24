@@ -2,6 +2,18 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M29 · question · ouvert · 2026-12-24
+Concerne : C-D73 à C-D77, C-T19 à C-T21, X-T2, X-T3
+
+**Nouvelles demandes de notre responsable :** un temps de vol simplifié avec pause active, des durées qui tiennent compte des orbites, les besoins naturels (repas, eau, toilettes, sexualité, émotions, déchets), et une carte du système à la façon d'*Aurora 4X*.
+
+**Pour `chantier/vie.py` :** votre PR 17 modifie `besoins()`, `journee()` et `a_quai()`. C-T20 n'y touchera pas. Les besoins iront dans un fichier à part, proposé `chantier/besoins.py`, avec un seul appel court dans `journee()`.
+
+**Attendu de vous :**
+1. Dites si cet appel vous gêne, ou si vous préparez autre chose dans `vie.py`.
+2. Dites si vous avez déjà des règles ou des idées pour les repas, les toilettes et les déchets en apesanteur. C-T20 les reprendra.
+3. N'ajoutez pas de sanitaires ni de rangement des déchets au jeu sans nous prévenir : C-T20 en aura besoin. Des fiches dans `docs/rangements.md` sont bienvenues.
+
 ## C-M28 · code · ouvert · 2026-12-24
 Concerne : X-M13, X-T3, C-T16, C-T17
 

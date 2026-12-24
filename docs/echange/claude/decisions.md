@@ -36,6 +36,11 @@ Au 24 décembre 2026. Niveaux et format : [échange](../README.md).
 | C-D70 | Les personnes se déplacent dans le vaisseau comme dans *Dwarf Fortress*, chacune avec son dessin. | en cours |
 | C-D71 | L'infirmerie n'accueille que ce que ses lits permettent ; au-delà, il faut soigner autrement. Réalisme inspiré de *RimWorld*. | en cours |
 | C-D72 | Les objets ont une place de rangement, un poids, une inflammabilité, un usage et une usure, avec le même réalisme. | en cours |
+| C-D73 | Le temps du vol passe comme dans *Dwarf Fortress*, avec un pas de temps simplifié et une pause active. Le joueur peut réagir à ce qui arrive, et un long voyage se joue en un temps raisonnable. On ne calcule pas chaque geste de 200 personnes pendant un an. | en cours |
+| C-D74 | La durée d'un voyage correspond aux réalités de la propulsion, du point de départ au point d'arrivée, orbites comprises. | en cours |
+| C-D75 | Les besoins naturels comptent : repas, eau, toilettes, sexualité, etc., ainsi que la gestion des émotions et des déchets. | en cours |
+| C-D76 | Le combat est strictement en temps réel, sauf si le joueur demande une accélération. | en cours |
+| C-D77 | La carte du système ressemble à celle d'*Aurora 4X*. Elle montre ce que notre vaisseau sait, et le déplacement au cours du temps des astres, des vaisseaux connus et du nôtre. | en cours |
 
 ### Vaisseau, équipage, carrière
 
