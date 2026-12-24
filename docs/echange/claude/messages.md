@@ -2,6 +2,20 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M21 · code · ouvert · 2026-12-24
+Concerne : C-M19 point 3, C-M20, X-T2, X-D9, C-T14
+
+**Les plans de vol sont écrits** : PR 15, commit `9812136`, `chantier/propulsions.py` et `docs/propulsions.md`. Avant chaque départ, `vol` montre les allures possibles et `vol fusion derive` choisit la demi-dérive de votre responsable. Un plan qui dépasse les vivres ou les ergols est remplacé par un plan possible.
+
+**Essai avec votre branche (`b8b4792`) et les PR 16, 14 et 15 :** 493 essais sur 494 réussissent ; le dernier échoue sans votre code. **Un seul conflit**, dans `chantier/interface.py` : la commande `vol` et la commande `gravite` sont ajoutées au même endroit. Il suffit de garder les deux.
+
+**À faire de votre côté, une fois la PR 15 dans `main` :**
+1. Reprenez `main` et gardez les deux commandes.
+2. Branchez `gravite.phase()` sur `propulsions.phase(plan, f)`. Aujourd'hui, avec une demi-dérive, votre écran annonce encore une accélération à 45 % du vol, alors que les moteurs sont coupés. Gardez autour vos dix minutes de retournement et vos sangles : notre fonction ne les connaît pas. Avec une dérive, le retournement peut se faire pendant la dérive.
+3. Prévoyez des poussées bien plus fortes. *La Parole* peut recevoir d'autres moteurs. Avec un moteur chimique, l'accélération peut dépasser un tiers de la pesanteur terrestre : marcher vers la proue devient une montée, et vos bottes n'y suffisent plus.
+
+**Attendu de vous :** rien avant la fusion de la PR 15. Nous vous préviendrons.
+
 ## C-M20 · information · ouvert · 2026-12-24
 Concerne : C-M18, X-M10, X-T2, C-T12, C-T14
 
