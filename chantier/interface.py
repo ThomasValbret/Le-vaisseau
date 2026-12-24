@@ -49,6 +49,7 @@ MONDE     monde | pourquoi N                  les faits récents, et la chaîne 
           acquerir NOM | etudier NOM | installer NOM
           contrats | contrat NOM              signe ou résilie ; certains livrent des mises à jour
 SERVIR    missions | accepter N | renoncer    ce que ce port propose, au lieu de l'ordre en cours
+          regulariser                         paie le propriétaire d'une coque volée
           garant NOM | cogitateur | capitaine  qui répond des dépêches : vous, une personne formée, ou un passager
           promotion                           achète le grade suivant avec votre influence
           partir | 1, 2, 3                    part en mission, puis répond aux évènements
@@ -357,14 +358,18 @@ def ecran_vaisseaux(c):
     for k in F.connus(c):
         n, monnaie = F.prix(c, k)
         manque = F.obstacles(c, k)
-        lignes.append(f"  {k:14} {F.nom(k):28} {F.MODELES[k]['equipage']:3} pers.  {n:6} {'influence' if monnaie == 'influence' else 'crédits  '}  " + (f"il manque {len(manque)} condition(s)" if manque else "disponible ici"))
+        lignes.append(f"  {k:14} {F.nom(k):30} {F.MODELES[k]['equipage']:3} pers.  {n:6} {'influence' if monnaie == 'influence' else 'crédits  '}  " + (f"il manque {len(manque)} condition(s)" if manque else "disponible ici"))
+    for k in F.occasions(c):
+        n, _ = F.prix(c, k)
+        manque = F.obstacles(c, k)
+        lignes.append(f"  À voix basse : {k:22} {F.nom(k)}, {n} crédits, " + (" ; ".join(manque) if manque else "disponible ici"))
     return "\n".join(lignes + ["vaisseau MODÈLE pour le plan et les conditions."])
 
 
 def ecran_vaisseau(c, k):
-    if k not in F.MODELES or k not in F.connus(c):
+    if k not in (*F.connus(c), *F.occasions(c)):
         raise Interdit("Modèles connus : " + ", ".join(F.connus(c)) + ".")
-    m, v = F.MODELES[k], F.composer(k)
+    m, v = F.fiche(k), F.composer(k)
     b, (n, monnaie), manque = v.bilan(personnes=m["equipage"]), F.prix(c, k), F.obstacles(c, k)
     o = org(c.societe, m["origine"])
     lignes = [f"{m['nom']}. {m['texte']}", f"Origine : {o.nom}, {OU[o.lieu]}.", "", plan(v), "",
@@ -533,6 +538,8 @@ def executer(c, ligne):
             return c, f"Cale de {c.vaisseau.largeur} sur {c.vaisseau.hauteur}, pour {prix} crédits.", True
         if cmd == "vaisseau":
             return c, ecran_vaisseau(c, argument().lower()), True
+        if cmd == "regulariser":
+            return c, f"{F.regulariser(c)} crédits au propriétaire. La coque retrouve son nom.", True
         if cmd == "garant":
             g = PL.nommer(c, " ".join(args) or "capitaine")
             return c, f"Le garant des prochaines dépêches : {g}. Sa parole vaut {PL.foi(c, g)} sur 100.", True

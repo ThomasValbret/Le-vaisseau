@@ -19,7 +19,7 @@ from . import contenu as C
 from . import histoire as H
 from . import personnel as P
 from . import travaux as T
-from .travaux import _c
+from .conversions import choix as _c
 from .vaisseau import Interdit
 
 COGITATEUR = "cogitateur"
@@ -186,8 +186,8 @@ def _de(c, o):
     return B.de_qui(c.societe, o["qui"])
 
 
-def _force(m, o):
-    return min(3, m["niveau"], o["force"] // 25)
+def _force(c, m, o):
+    return min(T.force(c, m["niveau"], True), o["force"] // 25)
 
 
 def _somme(m, o):
@@ -241,7 +241,7 @@ def _piratage(c, m, o):
 
 def _interception(c, m, o):
     but = "detruire" if o["veut"] == "arreter" else "changer" if o["veut"] == "changer" else "voler"
-    force = _force(m, o)
+    force = _force(c, m, o)
     texte = {"detruire": "Il ne demande rien. Il accélère.", "changer": "Il veut monter à bord, une heure, et promet que personne ne sera blessé.", "voler": "Il exige le pli, et vous laissera repartir ensuite."}[but]
     sas = [] if but == "detruire" else [
         _c("Le laisser s'amarrer, et tenir le sas", "Ils entrent à huit. Ils ressortent à trois, sans le coffre.", poste="securite", combat="abordage", eclat=True, choc=120 + 60 * force, confiance_tous=10, service=5 + 2 * m["niveau"], hostile=o["qui"])]
@@ -338,7 +338,7 @@ def _etapes_personne(c, m):
     jumeau = {"moment": "route", "texte": f"Un vaisseau s'annonce à {m['vers']} sous votre nom, avec votre signal. Il dit porter {nom}, et il a deux jours d'avance.", "choix": [
         _c("Publier votre journal de bord signé, heure par heure", "Il n'y a qu'un vaisseau qui ait pu voir ce que vous avez vu. L'autre éteint son signal.", eclat=True, exige="transmissions", choc=100, service=5 + 2 * m["niveau"]),
         _c("L'aborder avant qu'il n'accoste", "À l'intérieur : personne. Une voix enregistrée, et un fauteuil chaud.", exige="sas", poste="securite", combat="abordage", choc=200, jours=1, service=4),
-        _c("Continuer sans rien dire", "Il accoste sans vous. On l'applaudit.", double=True)]} | {"but": "voler", "force": min(3, m["niveau"]), "opposant": "le faux vaisseau"}
+        _c("Continuer sans rien dire", "Il accoste sans vous. On l'applaudit.", double=True)]} | {"but": "voler", "force": T.force(c, m["niveau"], True), "opposant": "le faux vaisseau"}
     n = H.tirage(c.graine, "voyage", p["id"], c.jour)
     route = [{"moment": "route", "scene": "cabine", "texte": "", "choix": []}, jumeau]
     return [{"moment": "depart", "texte": f"{nom} arrive avec une escorte, et un visage que tout le monde connaît. C'est à vous de dire qui monte à bord.", "choix": [

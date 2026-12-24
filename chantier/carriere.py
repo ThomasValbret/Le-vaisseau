@@ -12,6 +12,7 @@ from technologies.partie import REVELATIONS
 
 from . import allegeance as A
 from . import contenu as C
+from . import evenements as EV
 from . import flotte as F
 from . import histoire as H
 from . import personnel as P
@@ -147,8 +148,8 @@ class Carriere:
         return (ecrite, manque) if manque else None
 
     def offres(self):
-        """Tout ce que ce port propose : les actes à garantir, puis le reste."""
-        return PL.offres(self) + T.offres(self)
+        """Tout ce que ce port propose : les actes à garantir, ce que le monde provoque, puis le reste."""
+        return PL.offres(self) + EV.offres(self) + T.offres(self)
 
     @staticmethod
     def mois(jour):
@@ -1112,8 +1113,8 @@ class Carriere:
             self.mission["manque"] = e["manque"]
         if "contact" in e:
             T.lier(self, self.mission["contenu"]["client"], e["contact"])
-        if e.get("epave"):
-            modele, epave = F.epave(self)
+        if e.get("epave") or e.get("prise"):
+            modele, epave = F.epave(self) if e.get("epave") else F.prise(self)
             self.mission["epave"] = [modele, epave.exporter()]
         self.credits = max(0, self.credits + e.get("credits", 0))
         for p in self.equipage.values() if "confiance_tous" in e else ():
@@ -1182,6 +1183,7 @@ class Carriere:
         gagne = round(m["indemnite"] * (1 + self.effet("commerce")) * P.indemnite(self) * part * (1 - self.mission.get("manque", 0)))
         self.encaisser(gagne)
         P.escale(self)
+        F.controler(self)
         self.decouvrir(*{"Mars": ("escale_mars",), "Ceinture": ("escale_ceinture",), "Vénus": ("laboratoire",)}.get(self.lieu, ()))
         self._mises_a_jour()
         entendues = self.bord.escale(self.lieu)
@@ -1202,6 +1204,9 @@ class Carriere:
         elif m["id"] == "contrat":
             self.courriers += 1
             self.service += 3
+            phrase = EV.terminer(self, m)
+            if phrase:
+                self.noter(phrase)
             recu = T.terminer(self, m)
             if recu:
                 self.noter("Influence gagnée : " + ", ".join(f"{f} {n:+}" for f, n in recu.items()) + ".")
@@ -1215,7 +1220,7 @@ class Carriere:
         if "epave" in self.mission:
             modele, epave = self.mission["epave"]
             F.ranger(self, modele, Vaisseau.importer(epave), "bord")
-            self.noter(f"Épave amarrée : {F.nom(modele).lower()}. Elle est à vous, et tout y est à réparer.")
+            self.noter(f"Amarré à quai : {F.nom(modele).lower()}. Il est à vous, et il y a de quoi réparer.")
         eclat = self.mission.get("eclat") and m.get("niveau", self.rang) >= self.rang - 1  # un exploit trop facile ne compte plus
         self.mission = None
         if eclat:

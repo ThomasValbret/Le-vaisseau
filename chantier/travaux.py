@@ -12,16 +12,13 @@ from societe import reseau as SO
 from . import allegeance as A
 from . import contenu as C
 from . import histoire as H
+from .conversions import version
+from .conversions import choix as _c
 
 ECLAT = 8          # service gagné en un seul choix : à partir de là, c'est une action d'éclat
 OFFRES = 5         # par port, en plus de l'ordre en cours
 PAR_NIVEAU = 0.5   # gain de plus par niveau
 CONTACT = 5        # ce que rapporte une mission tenue ; un abandon coûte autant
-
-
-def _c(texte, suite, eclat=False, exige=None, poste=None, combat=None, **effets):
-    r = {"texte": texte, "suite": suite, "effets": ({"eclat": True} if eclat else {}) | effets}
-    return r | ({"exige": exige} if exige else {}) | ({"poste": poste} if poste else {}) | ({"combat": combat} if combat else {})
 
 
 # grade : à partir duquel on la propose. credits, influence : au niveau 0, pour un trajet moyen.
@@ -131,6 +128,13 @@ TYPES = {
                   _c("Le prendre en remorque", "Il vous suit au bout d'un câble, lentement, comme un animal blessé.", exige="sas", jours=8, epave=True, confiance_tous=10),
                   _c("Démonter ce qui se vend", "Trois jours de clés et de lampes frontales.", jours=3, butin=2200),
                   _c("Relever la position, et laisser les morts en paix", "Le client enverra un prêtre avant un remorqueur.", contact=6))},
+    "repris": {"nom": "Vaisseau volé à reprendre", "grade": 1, "credits": 2200, "influence": 4, "clients": ("corporation", "etat", "onu", "syndicat"), "libre": True, "rare": 3,
+               "ordre": "On a volé un vaisseau, et l'on sait où il dort. Rapportez-le, sans demander comment il a été perdu.",
+               "texte": "Il est à quai dans un port sans nom, avec une peinture fraîche. Une seule personne le garde, et elle dort.", "choix": (
+                   _c("Entrer, réveiller le garde, et partir avec", "Il vous demande un reçu. Vous en écrivez un.", eclat=True, exige="sas", jours=2, contact=6),
+                   _c("Racheter le vaisseau aux voleurs", "Ils comptent deux fois. Le client rembourse, en partie.", manque=0.5, contact=3),
+                   _c("Le reprendre, et le garder", "Au client, vous direz que vous êtes arrivé trop tard.", exige="sas", jours=2, prise=True, manque=1, contact=-15, confiance_tous=-15),
+                   _c("Repartir sans lui", "La peinture était encore humide.", manque=0.9, contact=-4))},
     # Guerre, secours et maintien de la paix. L'ordre met des minutes ou des heures à venir : on décide sans lui.
     "mine": {"nom": "Galerie effondrée", "grade": 0, "credits": 600, "influence": 6, "clients": ("syndicat", "corporation", "ong", "onu"), "libre": True,
              "ordre": "Des mineurs sont coincés sous la glace. Les robots de secours attendent une autorisation qui ne vient pas.",
@@ -269,9 +273,9 @@ def _genre(c, o):
     return "etat" if g == "cite" else g  # une cité devenue indépendante commande comme un État
 
 
-def _habitat(c, type_, client, vers):
-    """Une mission sur deux passe par un habitat de la région du port d'arrivée, celui du client s'il en a un. Les Confins sont loin : on en revient par la Ceinture."""
-    if _tirage(c, type_, "habitat") % 2:
+def _habitat(c, type_, client, vers, cadre):
+    """Une mission en vol sur deux, et toute mission d'habitat, passe par un habitat de la région du port d'arrivée, celui du client s'il en a un. Les Confins sont loin : on en revient par la Ceinture."""
+    if cadre != "habitat" and _tirage(c, type_, "habitat") % 2:
         return None
     regions = (vers, "Confins") if vers == "Ceinture" and c.rang else (vers,)
     lieux = [h for h in B.escales(c.societe) if h["region"] in regions]
@@ -298,7 +302,7 @@ def gain(credits_, influence, niveau, ua):
     return round(credits_ * (1 + PAR_NIVEAU * niveau) * distance / 10) * 10, round(influence * (1 + PAR_NIVEAU * niveau / 2) * proche)
 
 
-def _etape(texte, choix, niveau, **plus):
+def _etape(texte, choix, niveau, force=None, **plus):
     """Les chocs, les butins et le service grandissent avec le niveau."""
     r = []
     for x in choix:
@@ -310,22 +314,29 @@ def _etape(texte, choix, niveau, **plus):
         e["service"] = 5 + 2 * niveau if e.get("eclat") else 2
         r.append({**x, "effets": e})
     if any("combat" in x for x in r):
-        plus = {"but": "voler", "force": min(3, niveau), **plus}
+        plus = {"but": "voler", "force": min(3, niveau) if force is None else force, **plus}
     return {"moment": "route", "texte": texte, "choix": r, **plus}
+
+
+def force(c, niveau, onu):
+    """De 0 à 3, pour un combat. L'ONU tient compte de ceux que vous avez à bord."""
+    return min(3, niveau, *([0 if c.personnes() < 15 else 1 if c.personnes() < 40 else 2 if c.personnes() < 80 else 3] if onu else []))
 
 
 def _offre(c, type_, client):
     t, onu = TYPES[type_], _genre(c, client) == "onu"
+    cadre = ("vaisseau", "habitat")[_tirage(c, type_, "cadre") % 2]
+    t = version(type_, t, cadre)
     ports = [l for l in A.ouverts(c) if l != c.lieu]
     vers = ports[_tirage(c, type_, "vers") % len(ports)]
     rang = niveau(c, type_, onu or "quete" in t, t["grade"])
-    h = _habitat(c, type_, client, vers)
+    h = _habitat(c, type_, client, vers, cadre)
     troncons = [max(0.003, B.trajet(c.societe, a, b, c.monde["mois"])) for a, b in ((c.lieu, h["id"]), (h["id"], vers))] if h else None
     portee = min(c.autonomie(), c.vaisseau.bilan()["ergols"])
     if h and (c.trajet({"troncons": troncons}) or 999) > portee:
         h = None  # trop loin pour ce vaisseau : on ne lui propose pas ce détour
     credits_, influence = gains(type_, rang, vers, c.lieu, sum(troncons) if h else None)
-    nom = O.org(c.societe, client).nom
+    nom, f = O.org(c.societe, client).nom, force(c, rang, onu)
     detour, ou = {}, ""
     chef = c.societe["ames"].get(c.societe["orgs"][client]["dirigeant"])
     if chef:
@@ -336,7 +347,7 @@ def _offre(c, type_, client):
         ou = f" Arrêt prévu {O.a_ville(h['nom'])}, {B.NATURES[h['nature']].nom} {astre}."
     return exiger(c, {"id": "contrat", **detour, "type": type_, "client": client, "niveau": rang, "titre": t["nom"], "de": c.lieu, "vers": vers, "delai": 60,
             "indemnite": round(credits_ * c.statut()["indemnite"]), "influence": influence, **{k: t[k] for k in ("passagers", "requis") if k in t},
-            "ordre": f"Client : {nom}.{ou} {t['ordre']}", "etapes": [_etape(t["texte"], t["choix"], rang, **t.get("etape", {})), *(_etape(x, choix, rang, **t.get("suite", {})) for x, choix in t.get("suites", ()))]})
+            "ordre": f"Client : {nom}.{ou} {t['ordre']}", "etapes": [_etape(t["texte"], t["choix"], rang, f, **t.get("etape", {})), *(_etape(x, choix, rang, f, **t.get("suite", {})) for x, choix in t.get("suites", ()))]})
 
 
 def offres(c):
