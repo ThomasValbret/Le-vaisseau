@@ -249,11 +249,8 @@ def obstacles(c, m):
     if m.get("personnes", 0) > c.personnes():
         p.append(f"il faut {m['personnes']} personnes à bord")
     p += [f"il faut : {C.TUILES[x]['nom'].lower()}" for x in m.get("requis", ()) if not c.vaisseau.nombre(x)]
-    jours = c.trajet(m)
-    portee = min(c.autonomie(m), c.vaisseau.bilan(c.charge(), c.personnes(m))["ergols"])
-    if jours and m.get("ravitaille"):
-        jours //= 2  # l'aller est fourni
-    if not jours or jours > portee:
+    vol = c.plan(m)
+    if not vol or vol["refus"]:
         p.append("trop loin pour vos réserves")
     return p
 
@@ -324,6 +321,9 @@ def force(c, niveau, onu):
     return min(3, niveau, *([0 if c.personnes() < 15 else 1 if c.personnes() < 40 else 2 if c.personnes() < 80 else 3] if onu else []))
 
 
+DETOUR = 240     # jours : au-delà, personne ne confie un travail ordinaire
+
+
 def _offre(c, type_, client):
     t, onu = TYPES[type_], _genre(c, client) == "onu"
     cadre = ("vaisseau", "habitat")[_tirage(c, type_, "cadre") % 2]
@@ -333,8 +333,7 @@ def _offre(c, type_, client):
     rang = niveau(c, type_, onu or "quete" in t, t["grade"])
     h = _habitat(c, type_, client, vers, cadre)
     troncons = [max(0.003, B.trajet(c.societe, a, b, c.monde["mois"])) for a, b in ((c.lieu, h["id"]), (h["id"], vers))] if h else None
-    portee = min(c.autonomie(), c.vaisseau.bilan()["ergols"])
-    if h and (c.trajet({"troncons": troncons}) or 999) > portee:
+    if h and ((c.plan({"de": c.lieu, "vers": vers, "troncons": troncons}) or {"refus": True})["refus"] or c.trajet({"de": c.lieu, "vers": vers, "troncons": troncons}) > DETOUR):
         h = None  # trop loin pour ce vaisseau : on ne lui propose pas ce détour
     credits_, influence = gains(type_, rang, vers, c.lieu, sum(troncons) if h else None)
     nom, f = O.org(c.societe, client).nom, force(c, rang, onu)

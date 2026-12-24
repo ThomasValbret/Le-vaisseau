@@ -909,8 +909,8 @@ class CarriereComplete(unittest.TestCase):
         for coord, t in list(c.vaisseau.tuiles()):
             if t["type"] in ("soute", "reservoir"):
                 c.vaisseau.retirer(coord)
-        self.assertTrue(any("Vivres" in p for p in c.empechements()))
-        self.assertTrue(any("Ergols" in p for p in c.empechements()))
+        self.assertTrue(any("vivres" in p for p in c.empechements()))
+        self.assertTrue(any("ergols" in p for p in c.empechements()))
 
 
 class Interface(unittest.TestCase):

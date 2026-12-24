@@ -18,6 +18,7 @@ from . import flotte as F
 from . import histoire as H
 from . import personnel as P
 from . import plis as PL
+from . import propulsions as PR
 from . import savoir as S
 from . import travaux as T
 from . import vie as V
@@ -40,6 +41,7 @@ class Carriere:
         self.rang, self.eclats = 0, 0         # grade, et missions d'éclat depuis la dernière promotion
         self.contacts, self.quetes = {}, []   # confiance de chaque organisation ; quêtes terminées
         self.choisie = None                   # mission acceptée au port
+        self.vol = None                       # [moteur, allure] voulus par le capitaine, ou None : le pilote choisit
         self.garant = ""                      # qui répond des dépêches : « » pour le capitaine, un nom, ou « cogitateur »
         self.credits, self.service = 1500, 0   # la caisse du vaisseau ; l'argent de chacun est dans son épargne
         self.relations = {f: 0 for f in C.FACTIONS} | {"ONU": 10}
@@ -198,15 +200,22 @@ class Carriere:
         matelots = grades.count(C.MATELOT)
         return capacite, matelots, max(0.5, min(1, capacite / max(1, matelots)))
 
+    def plan(self, mission):
+        """Moteur, allure, durée et ergols du voyage tel qu'on le ferait : voir propulsions.plans."""
+        return PR.plan(self, mission)
+
     def trajet(self, mission):
         """Jours de mission ; une escorte (« ua ») compte l'aller et le retour."""
-        if "troncons" in mission:  # on s'arrête en chemin : accélérer et freiner à chaque fois
-            jours = [self.vaisseau.duree_trajet(None, None, self.charge(), ua) for ua in mission["troncons"]]
-            jours = sum(jours) if all(jours) else None
-        else:
-            jours = self.vaisseau.duree_trajet(mission["de"], mission["vers"], self.charge(), mission.get("ua"))
-        jours = jours and max(1, round(jours * (1 - 0.1 * self.talent("navigation"))))
-        return jours and jours * (2 if mission.get("ua") else 1)
+        p = self.plan(mission)
+        return p and p["jours"]
+
+    def voler(self, moteur=None, allure="continue"):
+        """Choisit la façon de voler des prochains voyages. Sans moteur, le pilote décide."""
+        if moteur and (moteur not in PR.moteurs(self.vaisseau) or allure not in PR.PROPULSIONS[moteur]["allures"]):
+            raise Interdit("Cette propulsion n'est pas montée, ou ne permet pas cette allure. Tapez vol.")
+        if allure == "survol":
+            raise Interdit("Sans freinage, on ne s'arrête pas : pas avec un équipage.")
+        self.vol = [moteur, allure] if moteur else None
 
     def autonomie(self, mission=None):
         jours = self.vaisseau.bilan(self.charge(), self.personnes(mission))["autonomie"]
@@ -228,15 +237,9 @@ class Carriere:
         if v.somme("passagers") < m.get("passagers", 0):
             p.append("Il manque une cabine de passager.")
         p += P.empechements(self)
-        duree = self.trajet(m)
-        if duree:
-            b = v.bilan(self.charge(), self.personnes(m))
-            seul = duree // 2 if m.get("ravitaille") else duree  # le vaisseau escorté fournit l'aller
-            trajet = "retour" if m.get("ravitaille") else "trajet"
-            if self.autonomie(m) < seul:
-                p.append(f"Vivres pour {self.autonomie(m)} jours, le {trajet} en demande {seul}.")
-            if b["ergols"] < seul:
-                p.append(f"Ergols pour {b['ergols']} jours, le {trajet} en demande {seul}.")
+        vol = self.plan(m)
+        if vol and vol["refus"]:
+            p.append(f"Trajet impossible, {vol['refus']}.")
         return p
 
     # --- Chantier -----------------------------------------------------------------
@@ -1031,7 +1034,8 @@ class Carriere:
         if obstacles:
             raise Interdit("Départ refusé :\n- " + "\n- ".join(obstacles))
         m = PL.embarquer(self, self.mission_suivante())
-        duree = self.trajet(m)
+        vol = self.plan(m)
+        duree = vol["jours"]
         if not self.statut()["ravitaille"]:
             frais = self.frais(m)
             paye = min(frais, self.credits)
@@ -1052,7 +1056,8 @@ class Carriere:
         if m.get("passagers"):
             self.decouvrir("personnalite")
         self.choisie = None
-        self.mission = {"contenu": m, "etape": -1, "duree": duree, "jours": 0}
+        self.mission = {"contenu": m, "etape": -1, "duree": duree, "jours": 0, "plan": vol}
+        PR.partir(self, vol)
         if "fait" in m:
             H.fait(self.monde, m["fait"])["porte"] = True
         self.noter(f"Départ de {m['de']} vers {m['vers']} : {m['titre']}.")
@@ -1253,7 +1258,7 @@ class Carriere:
 
     # --- Sauvegarde -------------------------------------------------------------------
     CHAMPS = ("graine", "jour", "lieu", "credits", "service", "relations", "stock", "poses", "equipage", "contrats", "vecus", "prochain_champ", "monde", "societe", "vie", "perso", "postes", "recrues",
-              "travaux", "drapeaux", "modele", "propriete", "quais", "rang", "eclats", "contacts", "quetes", "choisie", "garant", "capitaine", "anciens", "allegeance", "griefs", "arrieres", "dus", "dette", "promu", "acte", "courriers", "reportee", "mission", "quai", "journal")
+              "travaux", "drapeaux", "modele", "propriete", "quais", "rang", "eclats", "contacts", "quetes", "choisie", "vol", "garant", "capitaine", "anciens", "allegeance", "griefs", "arrieres", "dus", "dette", "promu", "acte", "courriers", "reportee", "mission", "quai", "journal")
 
     def exporter(self):
         d = {k: getattr(self, k) for k in self.CHAMPS}
