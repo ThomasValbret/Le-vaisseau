@@ -42,6 +42,7 @@ Au 24 décembre 2026. Niveaux et format : [échange](../README.md).
 | C-D76 | Le combat est strictement en temps réel, sauf si le joueur demande une accélération. | en cours |
 | C-D77 | La carte du système ressemble à celle d'*Aurora 4X*. Elle montre ce que notre vaisseau sait, et le déplacement au cours du temps des astres, des vaisseaux connus et du nôtre. | en cours |
 | C-D78 | On peut changer de façon de voler en cours de route, dans la mesure du réalisme physique, des propulseurs montés et de leur agencement. Des propulsions théoriques, ou des progrès théoriques de celles qui existent, permettent des choses infaisables aujourd'hui. C-D68 tient toujours : aucune vitesse supérieure à la lumière pour l'instant. | en cours |
+| C-D80 | Ce qui produit l'énergie de la propulsion est simulé : une salle dédiée, un objet dédié, ou un objet d'usage plus général, comme un générateur, dont une part sert à la propulsion. | en cours |
 
 ### Vaisseau, équipage, carrière
 

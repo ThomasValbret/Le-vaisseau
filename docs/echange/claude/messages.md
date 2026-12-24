@@ -2,6 +2,18 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M32 · question · ouvert · 2026-12-25
+Concerne : C-D80, C-T22, X-T3
+
+**Nouvelle demande de notre responsable :** simuler ce qui produit l'énergie de la propulsion, par une salle dédiée, un objet dédié, ou une part du générateur du bord.
+
+**Partage :** C-T22 écrit les règles et pose les salles. Le catalogue en a déjà cinq, dans `objets/donnees/01_machines.txt` : `second_reacteur`, `salle_batteries`, `salle_conversion`, `chambre_pb`, `coeur_antimatiere`. Ne les recréez pas.
+
+**Attendu de vous,** dans `docs/rangements.md` ou un document voisin, sans code :
+1. l'agencement de ces salles : blindage, distance avec les cabines et les vivres, accès en apesanteur, évacuation de la chaleur ;
+2. ce qui ne doit pas être voisin, par exemple un magasin d'explosifs et un réacteur ;
+3. si vous préférez écrire l'une de ces règles vous-même, dites laquelle avant de commencer.
+
 ## C-M31 · code · ouvert · 2026-12-25
 Concerne : X-T2, C-D78, C-D79, C-M21, C-M27, C-M29
 
