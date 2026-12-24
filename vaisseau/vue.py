@@ -3,7 +3,7 @@
 from copy import deepcopy
 
 from . import scenario as S
-from .combat import IAS, MINUTES, TECHNOS
+from .combat import ADVERSAIRES, CYBERS, IAS, MINUTES, MISSIONS, PIRATAGES, TECHNOS
 from .interface import decrire_effets, decrire_liens, decrire_ordre, epilogue
 from .moteur import OrdreInvalide, pct
 from .plan import SALLES, exporter, places
@@ -106,13 +106,17 @@ def vue_vaisseau(p):
 
 def vue_combat(c):
     avis = c.conseil()
-    return {"minute": c.pas * MINUTES, "techno": TECHNOS[c.techno]["nom"], "ia": IAS[c.ia]["nom"],
+    return {"minute": c.pas * MINUTES, "techno": TECHNOS[c.techno]["nom"], "ia": IAS[c.ia]["nom"] + (" (isolée)" if c.ia_muette else ""), "ia_muette": c.ia_muette,
             "tableaux": c.tableaux(), "ordres": c.ordres, "stocks": c.stocks,
             "conseil": {"raison": avis["raison"], "confiance": pct(avis["confiance"])} if avis else None,
             "chaleur": c.chaleur, "surchauffe": c.surchauffe(), "journal": c.journal, "fin": c.fin,
-            "flancs": S.MODULES, "retour": c.retour() if c.fin else None}
+            "adversaire": c.lui["nom"],
+            "choix": {"radiateurs": {"sortis": "sortis", "rentres": "rentrés"}, "laser": {"non": "non", "oui": "oui"},
+                      "bouclier": {"non": "non", "oui": "oui"}, "flanc": S.MODULES, "reparer": {"rien": "rien", **S.MODULES},
+                      "drones": {k: m["nom"] for k, m in MISSIONS.items() if c.drones or k == "bord"},
+                      "piratage": {k: v for k, v in PIRATAGES.items() if c.cyber != "aucun" or k == "rien"}}, "retour": c.retour() if c.fin else None}
 
 
 def options_combat():
-    return {"technos": [{"cle": k, "nom": t["nom"], "texte": t["texte"]} for k, t in TECHNOS.items()],
-            "ias": [{"cle": k, "nom": t["nom"], "texte": t["texte"]} for k, t in IAS.items()]}
+    return {nom: [{"cle": k, "nom": t["nom"][0].upper() + t["nom"][1:], "texte": t["texte"]} for k, t in table.items()]
+            for nom, table in (("adversaires", ADVERSAIRES), ("technos", TECHNOS), ("ias", IAS), ("cybers", CYBERS))}

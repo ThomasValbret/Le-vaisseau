@@ -73,9 +73,15 @@ L'épilogue révèle si le message était vrai. Il rejoue aussi vos mêmes ordre
 
 ## Le combat
 
-Un corsaire croise votre route. Tout se lit dans des tableaux et se joue par pas de deux minutes. C'est encore un **exercice** : il part de l'état réel du vaisseau, mais sur une copie, et ne change pas la partie.
+Les combats sont rares, et la plupart des vaisseaux de guerre n'ont personne à bord. Tout se lit dans des tableaux et se joue par pas de deux minutes. C'est encore un **exercice** : il part de l'état réel du vaisseau, mais sur une copie, et ne change pas la partie.
 
-Remplissez les cases encadrées, ou tapez une commande : `missiles 6`, `antimissiles 8`, `leurres 1`, `laser oui`, `bouclier oui`, `radiateurs rentres`, `flanc infirmerie`, `reparer reacteur`. `ia` recopie les ordres proposés, `brut` fait calculer l'équipage sans l'IA, `appeler` négocie, `rendre` se rend, `fin` joue deux minutes.
+Remplissez les cases encadrées, ou tapez une commande : `missiles 6`, `antimissiles 8`, `leurres 1`, `laser oui`, `bouclier oui`, `radiateurs rentres`, `flanc infirmerie`, `reparer reacteur`, `drones interception`, `piratage proteger`. `ia` recopie les ordres proposés, `brut` fait calculer l'équipage sans l'IA, `appeler` négocie, `rendre` se rend, `fin` joue deux minutes.
+
+**L'adversaire** (`--adversaire`) est un `chasseur` sans équipage, plus vif, qui ne négocie pas mais dont on peut prendre le contrôle, ou un `corsaire` habité, plus rare, qui peut renoncer et reprend la main si on le pirate.
+
+**Vos quatre drones** partent en mission : `eclairage` améliore vos mesures au pas suivant, `interception` vise des missiles, `attaque` occupe sa défense. Dehors, leur liaison peut être piratée. À 100 % d'intrusion, ils se retournent contre vous et votre IA est isolée. L'équipage garde toujours les commandes : c'est l'intérêt d'un vaisseau habité. `drones bord` coupe la liaison.
+
+**Le piratage** (`--cyber`) demande quelqu'un à bord : `aucun`, `hacker` ou `equipe_rouge`. `proteger` défend drones et IA. `attaquer` gêne l'adversaire dès 40 % de contrôle, et une équipe rouge peut retourner un chasseur entier, au prix d'une liaison ouverte vers vous.
 
 **La technologie décide de ce que les tableaux contiennent** (`--techno`) : `optique` laisse des cases vides et des fourchettes larges, `fusion` resserre les mesures, `reseau` démasque les faux missiles.
 
@@ -88,7 +94,7 @@ Remplissez les cases encadrées, ou tapez une commande : `missiles 6`, `antimiss
 | `fret` | bonne défense | ne tire pas |
 | `faction` | très sûre d'elle | sert aussi son donateur ; `brut` révèle l'écart |
 
-Trois choses à savoir. L'adversaire arrête jusqu'à trois missiles par salve : une salve maigre ne passe pas. La chaleur verrouille les armes à 100 %. Un équipage épuisé ou des transmissions abîmées visent moins bien.
+Trois choses à savoir. L'adversaire arrête trois ou quatre missiles par salve : une salve maigre ne passe pas. La chaleur verrouille les armes à 100 %. Un équipage épuisé ou des transmissions abîmées visent moins bien.
 
 ## Pour développer
 

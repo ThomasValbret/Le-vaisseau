@@ -244,8 +244,8 @@ new ResizeObserver(() => { if (etat && !etat.combat) taille(); }).observe(carte)
 function champ(cle, c) {
   const v = c.ordres[cle], id = "c-" + cle; let e;
   if (cle in c.stocks) e = el("input", {type: "number", min: 0, max: cle === "missiles" ? Math.min(8, c.stocks[cle]) : c.stocks[cle], value: v});
-  else { const opts = cle === "radiateurs" ? {sortis: "sortis", rentres: "rentrés"} : cle === "laser" || cle === "bouclier" ? {non: "non", oui: "oui"} : cle === "reparer" ? {rien: "rien", ...c.flancs} : c.flancs;
-    e = el("select", {}, ...Object.entries(opts).map(([k, t]) => el("option", {value: k, textContent: t}))); e.value = typeof v === "boolean" ? (v ? "oui" : "non") : v ?? "rien"; }
+  else {
+    e = el("select", {}, ...Object.entries(c.choix[cle]).map(([k, t]) => el("option", {value: k, textContent: t}))); e.value = typeof v === "boolean" ? (v ? "oui" : "non") : v ?? "rien"; }
   e.id = id; e.disabled = !!c.fin; e.onchange = () => envoyer(`${cle} ${e.value === "" ? 0 : e.value}`); return e;
 }
 function afficherCombat(c) {
@@ -264,19 +264,20 @@ function afficherCombat(c) {
       return td; })));
     if (!lignes.length) lignes.push(el("tr", {}, el("td", {className: "num", textContent: "2"}), el("td", {colSpan: t.colonnes.length, className: "doux", textContent: "Rien en vol."})));
     const d = el("div", {className: "tableur t-" + t.cle}, el("h2", {textContent: t.titre, style: "margin-bottom:8px"}), el("table", {}, lettres, tete, ...lignes));
-    if (t.cle === "ordres") d.append(el("div", {className: "ligne", style: "padding:10px 12px"}, c.conseil ? el("span", {style: "color:var(--ia);flex:1 1 240px", textContent: `IA, sûre à ${c.conseil.confiance} : « ${c.conseil.raison} »`}) : el("span", {className: "doux", style: "flex:1 1 240px", textContent: "Aucune IA à bord : personne ne propose d'ordres."}),
+    if (t.cle === "ordres") d.append(el("div", {className: "ligne", style: "padding:10px 12px"}, c.conseil ? el("span", {style: "color:var(--ia);flex:1 1 240px", textContent: `IA, sûre à ${c.conseil.confiance} : « ${c.conseil.raison} »`}) : el("span", {className: "doux", style: "flex:1 1 240px", textContent: c.ia_muette ? "IA isolée après un piratage : l'équipage tient les commandes à la main." : "Aucune IA à bord : personne ne propose d'ordres."}),
       c.conseil ? el("button", {id: "b-ia", textContent: "Suivre l'IA", disabled: !!c.fin, onclick: () => envoyer("ia")}) : null, el("button", {id: "b-brut", textContent: "Calculer sans l'IA", onclick: () => envoyer("brut")}),
       el("button", {id: "b-appeler", textContent: "Négocier", disabled: !!c.fin, onclick: () => envoyer("appeler")}), el("button", {id: "b-rendre", textContent: "Se rendre", disabled: !!c.fin, onclick: () => envoyer("rendre")})));
     return d; }));
   const j = $("journalCombat"); j.textContent = c.journal.map(([m, x]) => `T+${m} min  ${x}`).join("\n"); j.scrollTop = j.scrollHeight;
 }
-const ISSUES = {rupture: "Le corsaire rompt le combat", detruit: "Le corsaire est détruit", croisement: "Vous êtes passés", treve: "Cessez-le-feu", reddition: "Vous vous êtes rendus", perdu: "Vaisseau perdu"};
+const ISSUES = {rupture: "L'adversaire rompt le combat", detruit: "L'adversaire est détruit", retourne: "L'adversaire vous obéit", croisement: "Vous êtes passés", treve: "Cessez-le-feu", reddition: "Vous vous êtes rendus", perdu: "Vaisseau perdu"};
 function finCombat() { const c = etat.combat; boite(el("h2", {textContent: ISSUES[c.fin]}), el("p", {textContent: "Ce que le combat laisserait au vaisseau :"}), el("pre", {textContent: c.retour.join("\n")}),
   el("div", {className: "ligne"}, el("button", {className: "fort", textContent: "Retour au vaisseau", onclick: () => { fermer(); envoyer("retour"); }}), el("button", {textContent: "Autre combat", onclick: choisirCombat}), el("button", {textContent: "Fermer", onclick: fermer}))); }
 function choisirCombat() {
   const groupe = (nom, titre, liste, defaut) => el("fieldset", {}, el("h2", {textContent: titre}), ...liste.map(o => el("label", {}, el("input", {type: "radio", name: nom, value: o.cle, checked: o.cle === defaut}), el("span", {}, el("b", {textContent: o.nom}), " : " + o.texte))));
-  const f = el("form", {onsubmit: e => { e.preventDefault(); const d = new FormData(f); fermer(); formule = ""; envoyer(`combat ${d.get("techno")} ${d.get("ia")}`); }},
-    el("p", {textContent: "Un corsaire croise votre route. L'exercice part de l'état réel du vaisseau, sur une copie."}),
+  const f = el("form", {onsubmit: e => { e.preventDefault(); const d = new FormData(f); fermer(); formule = ""; envoyer(`combat ${["techno", "ia", "adversaire", "cyber"].map(k => d.get(k)).join(" ")}`); }},
+    el("p", {textContent: "Les combats sont rares, alors on s'exerce. L'exercice part de l'état réel du vaisseau, sur une copie."}),
+    groupe("adversaire", "Adversaire", options.adversaires, "chasseur"), groupe("cyber", "Piratage : qui s'en charge à bord", options.cybers, "hacker"),
     groupe("techno", "Technologie : ce que les tableaux contiennent", options.technos, "fusion"), groupe("ia", "IA de bord : ce qu'elle prévoit et propose", options.ias, "militaire"),
     el("div", {className: "ligne"}, el("button", {className: "fort", textContent: "Engager"}), el("button", {type: "button", textContent: "Annuler", onclick: fermer})));
   boite(f);

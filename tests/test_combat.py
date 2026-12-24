@@ -2,17 +2,17 @@ import unittest
 from copy import deepcopy
 
 from vaisseau import scenario as S
-from vaisseau.combat import IAS, TECHNOS, Combat, executer_combat, texte_combat
+from vaisseau.combat import ADVERSAIRES, CYBERS, IAS, MISSIONS, TECHNOS, Combat, executer_combat, rencontre, texte_combat
 from vaisseau.moteur import OrdreInvalide, Partie
 
 
-def combat(techno="fusion", ia="militaire", graine="test"):
-    return Combat(Partie(graine, "vie", "debris", True), techno, ia)
+def combat(techno="fusion", ia="militaire", graine="test", adversaire="corsaire", cyber="aucun", drones=4):
+    return Combat(Partie(graine, "vie", "debris", True), techno, ia, adversaire, cyber, drones)
 
 
 def suivre_ia(c):
     while not c.fin:
-        if c.ia != "aucune":
+        if c.ia_active():
             c.accepter_ia()
         c.jouer()
     return c
@@ -26,9 +26,10 @@ class Deroulement(unittest.TestCase):
     def test_toutes_les_combinaisons_vont_au_bout(self):
         for techno in TECHNOS:
             for ia in IAS:
-                for graine in range(5):
-                    with self.subTest(techno=techno, ia=ia, graine=graine):
-                        c = suivre_ia(combat(techno, ia, graine))
+                for n in range(6):
+                    adversaire, cyber = list(ADVERSAIRES)[n % 2], list(CYBERS)[n % 3]
+                    with self.subTest(techno=techno, ia=ia, adversaire=adversaire, cyber=cyber):
+                        c = suivre_ia(combat(techno, ia, n, adversaire, cyber))
                         self.assertTrue(all(v >= 0 for v in c.stocks.values()))
                         self.assertTrue(c.retour())
                         self.assertTrue(texte_combat(c))
@@ -86,6 +87,86 @@ class Deroulement(unittest.TestCase):
         self.assertEqual((c.fin, c.p.pieces), ("reddition", 0))
 
 
+def tenir(c, tours=12, **ordres):
+    """Garde les mêmes ordres, sans l'IA, jusqu'à la fin."""
+    for _ in range(tours):
+        if c.fin:
+            break
+        for cle, valeur in ordres.items():
+            if cle != "drones" or c.drones:
+                c.ordonner(cle, valeur)
+        c.jouer()
+    return c
+
+
+class DronesEtPiratage(unittest.TestCase):
+    def test_l_equipe_rouge_retourne_un_vaisseau_sans_equipage_seulement(self):
+        self.assertEqual(tenir(combat(adversaire="chasseur", cyber="equipe_rouge"), piratage="attaquer").fin, "retourne")
+        c = tenir(combat(adversaire="corsaire", cyber="equipe_rouge"), piratage="attaquer")
+        self.assertEqual((c.controle, c.fin), (500, "croisement"))
+        self.assertTrue(any("manuel" in t for _, t in c.journal))
+
+    def test_le_piratage_prend_drones_et_ia_mais_pas_les_commandes(self):
+        c = combat()
+        while not c.ia_muette:
+            c.ordonner("drones", "eclairage")
+            c.jouer()
+        self.assertEqual((c.drones, c.ordres["drones"], c.conseil(), c.prevision()), (0, "bord", None, None))
+        self.assertFalse(c.fin)
+        for cle, valeur in (("missiles", 1), ("laser", True), ("flanc", "vie")):
+            c.ordonner(cle, valeur)
+        for mots in (["ia"], ["drones", "attaque"]):
+            with self.assertRaises(OrdreInvalide):
+                executer_combat(c, mots)
+        c.jouer()
+        self.assertIn("sans l'IA", c.calcul_equipage())
+
+    def test_drones_a_bord_rien_a_pirater(self):
+        c = tenir(combat(adversaire="chasseur"))
+        self.assertEqual((c.intrusion, c.drones, c.ia_muette), (0, 4, False))
+
+    def test_un_hacker_garde_les_drones_plus_longtemps(self):
+        def restants(cyber, piratage):
+            return sum(tenir(combat(graine=g, cyber=cyber), 6, drones="eclairage", piratage=piratage).drones for g in range(20))
+        self.assertGreater(restants("hacker", "proteger"), restants("aucun", "rien") + 20)
+
+    def test_les_missions_ont_l_effet_annonce(self):
+        c = combat("optique", adversaire="chasseur")
+        self.assertEqual(tableau(c, "vols")["lignes"][0][3], "?")
+        avant = c.defense()
+        c.ordonner("drones", "attaque")
+        self.assertEqual(c.defense(), avant - 2)
+        c.ordonner("drones", "eclairage")
+        self.assertEqual(c.mesures()["niveau"], 1, "ils ne voient rien avant d'être partis")
+        c.jouer()
+        self.assertEqual(c.mesures()["niveau"], 2)
+
+        def impacts(mission):
+            return sum(t.startswith("Impact") for g in range(30) for _, t in tenir(combat(graine=g), 5, drones=mission).journal)
+        self.assertLess(impacts("interception"), impacts("bord"))
+
+    def test_un_chasseur_ne_negocie_pas(self):
+        c = combat(adversaire="chasseur")
+        c.ennemi = 100
+        c.appeler()
+        self.assertIsNone(c.fin)
+
+    def test_sans_hacker_ni_drones(self):
+        c = combat(drones=0)
+        for cle, valeur in (("drones", "attaque"), ("piratage", "proteger"), ("drones", "lune")):
+            with self.assertRaises(OrdreInvalide):
+                c.ordonner(cle, valeur)
+        suivre_ia(c)
+
+    def test_les_combats_sont_rares_en_paix(self):
+        def compte(conflits):
+            tirages = [rencontre(t, conflits) for t in range(1000)]
+            return 1000 - tirages.count(None), tirages.count("corsaire")
+        self.assertEqual(compte(0), (20, 3))
+        self.assertGreater(compte(100)[0], 300)
+        self.assertLess(compte(100)[1], compte(100)[0] / 5)
+
+
 class Ecran(unittest.TestCase):
     def test_la_technologie_remplit_les_cases(self):
         vrais = {t: tableau(combat(t), "vols")["lignes"][0][3] for t in TECHNOS}
@@ -123,7 +204,7 @@ class Ecran(unittest.TestCase):
         c = combat()
         avant = dict(c.ordres)
         for mots in (["missiles", "9"], ["missiles", "-1"], ["missiles", "²"], ["missiles"], ["leurres", "5"], ["laser", "peut-etre"],
-                     ["flanc", "soute"], ["flanc", "rien"], ["reparer", "soute"], ["radiateurs", "casses"], ["danser", "1"]):
+                     ["flanc", "soute"], ["flanc", "rien"], ["reparer", "soute"], ["radiateurs", "casses"], ["drones", "3"], ["piratage", "attaquer"], ["danser", "1"]):
             with self.subTest(mots=mots), self.assertRaises(OrdreInvalide):
                 executer_combat(c, mots)
         self.assertEqual(c.ordres, avant)
@@ -133,6 +214,10 @@ class Ecran(unittest.TestCase):
         for cle, valeur in (("missiles", "6"), ("antimissiles", "4"), ("leurres", "1"), ("laser", "oui"), ("bouclier", "oui"),
                             ("radiateurs", "rentres"), ("flanc", "reacteur"), ("reparer", "survie"), ("reparer", "rien")):
             self.assertGreater(len(executer_combat(c, [cle, valeur])), 15)
+        c = combat(cyber="hacker")
+        for cle, valeur in [("drones", m) for m in MISSIONS] + [("piratage", x) for x in ("rien", "proteger", "attaquer")]:
+            self.assertGreater(len(executer_combat(c, [cle, valeur])), 15)
+        c.ordonner("flanc", "reacteur")
         self.assertEqual(c.ordres["reparer"], None)
         self.assertEqual(c.ordres["flanc"], "reacteur")
         self.assertIn("reacteur", S.MODULES)

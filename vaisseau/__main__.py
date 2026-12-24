@@ -1,7 +1,7 @@
 import argparse
 import secrets
 
-from .combat import IAS, TECHNOS, Combat, executer_combat, texte_combat
+from .combat import ADVERSAIRES, CYBERS, IAS, TECHNOS, Combat, executer_combat, texte_combat
 from .interface import jouer, simplifier
 from .moteur import OrdreInvalide, Partie
 
@@ -34,6 +34,8 @@ def main():
     a.add_argument("--combat", action="store_true", help="exercice de combat dans le terminal")
     a.add_argument("--techno", choices=TECHNOS, default="fusion", help="technologie de bord pour --combat")
     a.add_argument("--ia", choices=IAS, default="militaire", help="IA de bord pour --combat")
+    a.add_argument("--adversaire", choices=ADVERSAIRES, default="chasseur", help="vaisseau rencontré pour --combat")
+    a.add_argument("--cyber", choices=CYBERS, default="hacker", help="spécialistes du piratage à bord pour --combat")
     a.add_argument("--plan", nargs="?", const="", metavar="FICHIER",
                    help="montre un vaisseau sauvegardé par « python3 -m chantier » ; sans fichier, La Parole")
     a.add_argument("--port", type=int, default=0, help="port de la page graphique")
@@ -41,7 +43,7 @@ def main():
     o = a.parse_args()
     graine = o.graine or secrets.token_hex(3)
     if o.combat:
-        jouer_combat(Combat(Partie(graine), o.techno, o.ia))
+        jouer_combat(Combat(Partie(graine), o.techno, o.ia, o.adversaire, o.cyber))
     elif o.texte:
         jouer(Partie(graine))
     elif o.plan is not None:

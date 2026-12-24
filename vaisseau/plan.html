@@ -38,26 +38,27 @@ h1{font-size:20px;margin:0 0 4px;overflow-wrap:anywhere}h2{font-size:16px;margin
 "use strict";
 const $ = id => document.getElementById(id);
 const el = (nom, props = {}, ...enfants) => { const e = Object.assign(document.createElement(nom), props); e.append(...enfants.filter(x => x != null)); return e; };
+const breche = p => !p.etanche && !p.automatise;  // une zone automatisée est sans air par nature
 const simple = x => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 let style = "leche", choisie = null, recu = "", donnees = null, demande = false;
 try { style = localStorage.getItem("vaisseau-style") || style; } catch {}
 const dessiner = () => { if (demande) return; demande = true; requestAnimationFrame(() => { demande = false; if (!donnees || !rendu.T) return; rendu.fond();
   if (choisie != null && rendu.pieces[choisie]) rendu.contour(rendu.pieces[choisie]);
-  for (const p of rendu.pieces) rendu.etiquette(p, [p.nom], !p.etanche);
+  for (const p of rendu.pieces) rendu.etiquette(p, [p.nom], breche(p));
   $("tout").disabled = rendu.entier; }); };
 const rendu = new Rendu($("carte"), {style, clic: (x, y) => choisir(rendu.piece(Math.floor(x), Math.floor(y))?.cle ?? null), survol, change: dessiner});
 
 function choisir(i, viser) { choisie = i; if (viser) rendu.viser(rendu.pieces[i]); for (const b of $("pieces").children) b.setAttribute("aria-pressed", +b.dataset.cle === i); dessiner(); }
 function survol(x, y, e) {
   const b = $("bulle"), i = Math.floor(x), j = Math.floor(y), t = x == null || !donnees ? null : rendu.e(i, j) || rendu.s(i, j); b.hidden = !t; if (!t) return;
-  const p = rendu.piece(i, j); b.textContent = `${t.nom}, ${(MATERIAUX[t.materiau]?.nom || t.materiau).toLowerCase()}\nÉtat ${Math.round(t.etat / 10)}\u00a0%${p ? "\n" + p.nom + (p.etanche ? "" : ", ouvert sur le vide") : ""}`;
+  const p = rendu.piece(i, j); b.textContent = `${t.nom}, ${(MATERIAUX[t.materiau]?.nom || t.materiau).toLowerCase()}\nÉtat ${Math.round(t.etat / 10)}\u00a0%${p ? "\n" + p.nom + (breche(p) ? ", ouvert sur le vide" : p.automatise ? ", sans air" : "") : ""}`;
   const r = $("scene").getBoundingClientRect(), g = e.clientX - r.left, h = e.clientY - r.top; b.style.left = Math.min(g + 16, r.width - b.offsetWidth - 8) + "px"; b.style.top = Math.min(h + 16, r.height - b.offsetHeight - 8) + "px";
 }
 function afficher() {
   const {plan, nom, equipage} = donnees, [a, b, c, d] = rendu.bornes, abimees = plan.tuiles.filter(t => t.etat < 1000).length;
   $("nom").textContent = document.title = nom.replace(/[-_]+/g, " ").replace(/^./, x => x.toUpperCase());
   $("faits").textContent = `${(c - a) * 2} m sur ${(d - b) * 2} m, ${plan.tuiles.length} tuiles${abimees ? `, dont ${abimees} abîmées` : ""}.`;
-  $("pieces").replaceChildren(...rendu.pieces.map(p => { const x = el("button", {onclick: () => choisir(p.cle, true)}, el("span", {textContent: p.nom}), el("span", {className: p.etanche ? "" : "mal", textContent: p.etanche ? `${p.cases.length * 4} m²` : "ouvert sur le vide"})); x.dataset.cle = p.cle; x.setAttribute("aria-pressed", p.cle === choisie); return x; }));
+  $("pieces").replaceChildren(...rendu.pieces.map(p => { const x = el("button", {onclick: () => choisir(p.cle, true)}, el("span", {textContent: p.nom}), el("span", {className: breche(p) ? "mal" : "", textContent: breche(p) ? "ouvert sur le vide" : `${p.cases.length * 4} m²`})); x.dataset.cle = p.cle; x.setAttribute("aria-pressed", p.cle === choisie); return x; }));
   const comptes = {}; for (const t of plan.tuiles) if (t.couche === "structure") comptes[t.materiau] = (comptes[t.materiau] || 0) + 1;
   $("materiaux").replaceChildren(...Object.entries(comptes).sort((x, y) => y[1] - x[1]).map(([k, n]) => { const m = MATERIAUX[k] || {nom: k, mur: MATERIAUX.acier.mur}, i = el("i"); i.style.background = m.mur[0]; i.style.borderBottomColor = m.mur[2]; return el("div", {className: "mat"}, i, `${m.nom}, ${n} tuiles`); }));
   $("equipage").hidden = !equipage.length; afficherGens();

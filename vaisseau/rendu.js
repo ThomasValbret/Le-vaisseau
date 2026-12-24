@@ -22,10 +22,11 @@ const EQUIPEMENTS = {
   console: ["#79d0d6", "╤"], antenne: ["#7fb0e6", "¥"], siege: ["#8f74a3", "╥"], pompe: ["#c08a6a", "○"], couchette: ["#a4573f", "Θ"], medical: ["#e8efea", "≡"],
   reacteur: ["#ffab5e", "☼"], reservoir: ["#9cc7cd", "O"], serre: ["#86b84e", "♣"], soute: ["#c59b5f", "■"], pilotage: ["#79d0d6", "╤"], transmissions: ["#7fb0e6", "¥"],
   archive: ["#e6c66a", "◊"], cabine: ["#c98f7a", "∩"], dortoir: ["#7f8fb0", "D"], cuisine: ["#e0a25a", "≈"], recycleur: ["#a5c9b4", "§"], atelier: ["#d99a4e", "Π"], bouclier: ["#8f9dff", "◎"],
-  capteur: ["#d9e6ee", "¤"], radiateur: ["#d6cfd9", "‖"], moteur: ["#ff9d5c", "◄"], moteur_plasma: ["#a78bff", "◄"], antimissile: ["#ff7d5c", "↑"],
+  capteur: ["#d9e6ee", "¤"], hangar: ["#8fc7a0", "Y"], navette: ["#e9e4d8", "N"], automate: ["#79d0d6", "I"], baie_intrusion: ["#ff5c7a", "Q"], radiateur: ["#d6cfd9", "‖"], moteur: ["#ff9d5c", "◄"], moteur_plasma: ["#a78bff", "◄"], antimissile: ["#ff7d5c", "↑"],
 };
 const HABIT = {1: "#e08a3c", 2: "#d2503f", 3: "#a779c9", 4: "#4f8fd0", 5: "#e9e4d8", 6: "#d9c04a"}, PEAU = {1: "#e2b48f", 2: "#8a5a3c", 3: "#f0c9a8", 4: "#c99470", 5: "#6e4630", 6: "#e6bd94"}, CHEVEUX = {1: "#7a3420", 2: "#1d1512", 3: "#d8b46a", 4: "#2b201a", 5: "#18110e", 6: "#22181a"};
 
+const SOL = new Set(["pont", "chassis"]);
 const HORS_USAGE = 300, ABIME = 700, LOIN = 9;  // LOIN : sous cette taille en pixels, dessin simplifié
 
 class Rendu {
@@ -54,7 +55,7 @@ class Rendu {
   }
   s(x, y) { return x < 0 || y < 0 || x >= this.plan.largeur || y >= this.plan.hauteur ? undefined : this.structure[y * this.plan.largeur + x]; }
   e(x, y) { return x < 0 || y < 0 || x >= this.plan.largeur || y >= this.plan.hauteur ? undefined : this.equipement[y * this.plan.largeur + x]; }
-  mur(x, y) { const t = this.s(x, y); return !!t && t.type !== "pont"; }
+  mur(x, y) { const t = this.s(x, y); return !!t && !SOL.has(t.type); }
   piece(x, y) { const i = this.s(x, y)?.compartiment; return i == null ? null : this.pieces[i]; }
   franchissable(x, y) { const e = this.e(x, y); return !!this.s(x, y)?.franchissable && (!e || e.franchissable); }
   oublier() { this.morceaux.clear(); }
@@ -162,13 +163,13 @@ class Rendu {
     const bord = [...this._cases(zone)].filter(([x, y, s]) => s && (!this.s(x - 1, y) || !this.s(x + 1, y) || !this.s(x, y - 1) || !this.s(x, y + 1)));
     for (const [d, c] of [[.62, "#2f2b37"], [.5, "#86808f"], [.34, "#57515f"]]) for (const [x, y] of bord) rond(g, (x - d) * t, (y - d) * t, (1 + 2 * d) * t, (1 + 2 * d) * t, d * t, c);
   }
-  _sol(p, s) { return p ? SOLS[p.modules[0]] || "#5a5562" : "#5a5562"; }
+  _sol(p, s) { return s.type === "chassis" ? "#2b2833" : p ? SOLS[p.modules[0]] || "#5a5562" : "#5a5562"; }
   _materiau(s) { return MATERIAUX[s.materiau] || MATERIAUX.acier; }
 
   _loin(g, zone, t) {
     this._coque(g, zone, t);
     for (const [x, y, s, e] of this._cases(zone)) {
-      if (s) { const m = this._materiau(s); carre(g, x * t, y * t, t, t, s.type === "pont" ? this._sol(this.piece(x, y), s) : s.type === "porte" || s.type === "sas" ? "#e0a25a" : m.mur[0]); }
+      if (s) { const m = this._materiau(s); carre(g, x * t, y * t, t, t, SOL.has(s.type) ? this._sol(this.piece(x, y), s) : s.type === "porte" || s.type === "sas" ? "#e0a25a" : m.mur[0]); }
       if (e) { const r = Math.max(1, Math.floor(t * .14)); carre(g, x * t + r, y * t + r, t - 2 * r, t - 2 * r, (EQUIPEMENTS[e.type] || ["#c59b5f"])[0]); }
       if ((e || s).etat < ABIME) carre(g, x * t, y * t, t, t, (e || s).etat < HORS_USAGE ? "#ff4a2ccc" : "#ff7d5c66");
     }
@@ -180,7 +181,7 @@ class Rendu {
       if (p) { g.globalAlpha = .4; carre(g, X, Y, t, t, this._sol(p, s)); g.globalAlpha = 1; }
       const casse = v.etat < HORS_USAGE;
       if (e) signe((EQUIPEMENTS[e.type] || [0, "■"])[1], x, y, casse ? "#ff6a48" : (EQUIPEMENTS[e.type] || ["#c59b5f"])[0], true);
-      else if (s.type === "pont") signe(casse ? "≈" : [".", ",", "·", "'"][Math.floor(bruit(x, y) * 4)], x, y, casse ? "#ff6a48" : "#8f8896", casse);
+      else if (SOL.has(s.type)) signe(casse ? "≈" : s.type === "chassis" ? "," : [".", ",", "·", "'"][Math.floor(bruit(x, y) * 4)], x, y, casse ? "#ff6a48" : "#8f8896", casse);
       else if (s.type === "porte" || s.type === "sas") signe(s.type === "sas" ? "╬" : "┼", x, y, casse ? "#ff6a48" : "#d9a066", true);
       else { carre(g, X, Y, t, t, this._materiau(s).mur[2]); signe("▓", x, y, casse ? "#ff6a48" : this._materiau(s).mur[0]); }
     }
@@ -188,15 +189,16 @@ class Rendu {
   _leche(g, zone, t) {
     this._coque(g, zone, t); const cases = [...this._cases(zone)];
     // Sols
-    for (const [x, y, s] of cases) { if (!s || s.type !== "pont") continue; const X = x * t, Y = y * t, p = this.piece(x, y), m = this._materiau(s);
-      carre(g, X, Y, t, t, this._sol(p, s)); if (m.sol) carre(g, X, Y, t, t, m.sol);
+    for (const [x, y, s] of cases) { if (!s || !SOL.has(s.type)) continue; const X = x * t, Y = y * t, p = this.piece(x, y), m = this._materiau(s);
+      carre(g, X, Y, t, t, this._sol(p, s)); if (s.type === "chassis") { for (let i = 0; i < 3; i++) { carre(g, X, Y + t * (.1 + i * .33), t, t * .08, m.mur[2]); carre(g, X + t * (.1 + i * .33), Y, t * .08, t, m.mur[2]); } continue; }
+      if (m.sol) carre(g, X, Y, t, t, m.sol);
       if (p?.modules[0] === "quartiers" && s.materiau !== "regolithe") { carre(g, X, Y + t * .47, t, t * .05, "#00000020"); carre(g, X + (y & 1 ? .3 : .75) * t, Y, t * .05, t * .5, "#00000020"); }
       else if (s.materiau === "regolithe") for (let i = 0; i < 4; i++) disque(g, X + bruit(x, y, i + 20) * t, Y + bruit(x, y, i + 30) * t, t * (.03 + bruit(x, y, i) * .05), i & 1 ? "#00000026" : "#ffe6c52b");
       else if (s.materiau === "composite") { g.strokeStyle = "#ffffff12"; g.lineWidth = t * .05; g.beginPath(); for (let i = 0; i < 4; i++) { g.moveTo(X + i * t / 4, Y + t); g.lineTo(X + (i + 1) * t / 4, Y); } g.stroke(); }
       else { carre(g, X, Y, t, t * .05, "#ffffff12"); carre(g, X, Y, t * .05, t, "#ffffff12"); carre(g, X, Y + t * .95, t, t * .05, "#00000024"); }
       if (bruit(x, y, 4) > .8) carre(g, X, Y, t, t, "#0000000f"); }
     // Parois : dessus clair, face sombre, ombre portée sur le sol
-    for (const [x, y, s] of cases) { if (!s || s.type === "pont") continue; const X = x * t, Y = y * t, [haut, reflet, face] = this._materiau(s).mur, passe = s.type === "porte" || s.type === "sas";
+    for (const [x, y, s] of cases) { if (!s || SOL.has(s.type)) continue; const X = x * t, Y = y * t, [haut, reflet, face] = this._materiau(s).mur, passe = s.type === "porte" || s.type === "sas";
       if (passe) { const v = this.mur(x, y - 1) && this.mur(x, y + 1), c = s.type === "sas" ? "#f0c75e" : "#e0a25a"; carre(g, X, Y, t, t, "#37323d"); if (v) { carre(g, X, Y, t, t * .14, c); carre(g, X, Y + t * .86, t, t * .14, c); carre(g, X + t * .46, Y + t * .14, t * .08, t * .72, "#1f1b25"); } else { carre(g, X, Y, t * .14, t, c); carre(g, X + t * .86, Y, t * .14, t, c); if (s.type === "sas") carre(g, X + t * .14, Y + t * .46, t * .72, t * .08, "#1f1b25"); }
         if (s.type === "sas") { g.fillStyle = "#f0c75e"; for (let i = 0; i < 3; i++) g.fillRect(X + t * (.2 + i * .23), Y + t * .2, t * .12, t * .12); } continue; }
       carre(g, X, Y, t, t, haut); if (!this.mur(x, y - 1)) carre(g, X, Y, t, t * .12, reflet);
@@ -215,7 +217,7 @@ class Rendu {
     // Lumière : elle baisse avec l'état de la pièce, et suit sa forme
     const [a, b, c, d] = zone;
     for (const p of this.pieces) { const q = p.boite; if (q[0] >= c || q[2] <= a || q[1] >= d || q[3] <= b) continue;
-      const force = p.lumiere ?? 1; g.save(); g.beginPath();
+      const force = p.lumiere ?? (p.automatise ? .35 : 1); g.save(); g.beginPath();
       for (const k of p.cases) if (k.x >= a && k.x < c && k.y >= b && k.y < d) g.rect(k.x * t, k.y * t, t, t);
       g.clip(); if (force < 1) carre(g, a * t, b * t, (c - a) * t, (d - b) * t, `rgba(12,8,18,${(1 - force) * .6})`);
       const teinte = p.modules[0] === "reacteur" ? "255,150,90" : "255,236,205";
@@ -238,6 +240,10 @@ class Rendu {
       case "couchette": case "medical": { const soin = type === "medical", drap = soin ? "#e8efea" : ["#a4573f", "#4f7480", "#8a7a3c"][x % 3], H = h - .12; rond(g, X + t * .05, Y + t * .12, t * .94, t * H, t * .12, O); rond(g, X + t * .05, Y + t * .03, t * .9, t * H, t * .12, "#3f3a43"); rond(g, X + t * .13, Y + t * .1, t * .74, t * (H - .16), t * .1, drap); rond(g, X + t * .2, Y + t * .15, t * .6, t * (h > 1 ? .38 : .24), t * .1, "#f5f1e8");
         if (soin) { const m = Y + t * (h > 1 ? 1.17 : .62); carre(g, a - t * .05, m - t * .16, t * .1, t * .32, "#d9583f"); carre(g, a - t * .16, m - t * .05, t * .32, t * .1, "#d9583f"); } else carre(g, X + t * .13, Y + t * (h > 1 ? .68 : .46), t * .74, t * .07, "#00000022"); break; }
       case "dortoir": rond(g, X + t * .04, Y + t * .1, t * .94, t * .88, t * .08, O); rond(g, X + t * .04, Y + t * .04, t * .92, t * .88, t * .08, "#3f3a43"); for (let i = 0; i < 6; i++) { const u = X + t * (.09 + .29 * (i % 3)), v = Y + t * (.09 + .41 * (i > 2)); rond(g, u, v, t * .25, t * .37, t * .04, ["#a4573f", "#4f7480", "#8a7a3c"][(i + x) % 3]); rond(g, u + t * .03, v + t * .03, t * .19, t * .09, t * .03, "#f5f1e8"); } break;
+      case "hangar": socle("#3d4a44", .08); carre(g, X + t * .12, Y + t * .1, t * .76, t * .06, "#f0c75e"); for (const u of [.31, .69]) { const c = X + t * u, d = Y + t * .52; g.strokeStyle = "#8fc7a0"; g.lineWidth = t * .06; g.beginPath(); g.moveTo(c - t * .13, d - t * .17); g.lineTo(c + t * .13, d + t * .17); g.moveTo(c + t * .13, d - t * .17); g.lineTo(c - t * .13, d + t * .17); g.stroke(); disque(g, c, d, t * .1, "#d9e6ee"); disque(g, c, d - t * .02, t * .04, "#ff7d5c"); } break;
+      case "navette": socle("#37404d", .08); g.fillStyle = "#e9e4d8"; g.beginPath(); g.moveTo(a, Y + t * .1); g.lineTo(a + t * .2, Y + t * .42); g.lineTo(a + t * .36, Y + t * .82); g.lineTo(a - t * .36, Y + t * .82); g.lineTo(a - t * .2, Y + t * .42); g.fill(); rond(g, a - t * .09, Y + t * .28, t * .18, t * .16, t * .05, "#4f8fd0"); carre(g, a - t * .2, Y + t * .82, t * .12, t * .07, "#ff9d5c"); carre(g, a + t * .08, Y + t * .82, t * .12, t * .07, "#ff9d5c"); break;
+      case "automate": socle("#2f3a4b", .1); ecran(.18, .14, .64, .28); carre(g, X + t * .24, Y + t * .56, t * .52, t * .06, "#74e0b0"); carre(g, X + t * .24, Y + t * .68, t * .34, t * .06, "#f0c75e"); break;
+      case "baie_intrusion": socle("#2a1c26", .06); ecran(.12, .1, .36, .3, "#ff5c7a"); ecran(.52, .1, .36, .3, "#ff5c7a"); rond(g, X + t * .16, Y + t * .5, t * .68, t * .14, t * .04, "#5a3a4c"); for (let i = 0; i < 5; i++) disque(g, X + t * (.22 + i * .14), Y + t * .76, t * .04, bruit(x, y, i) > .5 ? "#ff5c7a" : "#74e0b0"); break;
       case "cabine": rond(g, X + t * .04, Y + t * .06, t * .92, t * .9, t * .1, "#4b3a34"); rond(g, X + t * .1, Y + t * .12, t * .46, t * .76, t * .08, "#c98f7a"); rond(g, X + t * .15, Y + t * .16, t * .36, t * .2, t * .06, "#f5f1e8"); rond(g, X + t * .64, Y + t * .14, t * .24, t * .3, t * .04, "#8a6a48"); disque(g, X + t * .76, Y + t * .68, t * .1, "#ffe3a8"); break;
       case "cuisine": socle(metal[0]); rond(g, X + t * .12, Y + t * .1, t * .76, t * .76, t * .04, "#d8d2c6"); for (const [i, j] of [[.32, .3], [.68, .3]]) { disque(g, X + t * i, Y + t * j, t * .13, "#33292a"); disque(g, X + t * i, Y + t * j, t * .07, "#ff8a4c"); } rond(g, X + t * .2, Y + t * .52, t * .6, t * .24, t * .08, "#7f8b90"); break;
       case "recycleur": socle("#4d6a5e", .1); disque(g, a, b - t * .02, t * .34, "#2c3f38"); g.strokeStyle = "#a5c9b4"; g.lineWidth = t * .09; g.lineCap = "round"; for (let i = 0; i < 4; i++) { const r = i * Math.PI / 2 + .3; g.beginPath(); g.moveTo(a + Math.cos(r) * t * .08, b + Math.sin(r) * t * .08); g.lineTo(a + Math.cos(r + .6) * t * .26, b + Math.sin(r + .6) * t * .26); g.stroke(); } break;

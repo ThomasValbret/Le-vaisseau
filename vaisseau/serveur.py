@@ -39,7 +39,7 @@ class Session:
             if mots and mots[0] == "combat":
                 if not self.partie.vivants():
                     raise OrdreInvalide("Il n'y a plus personne pour combattre.")
-                self.combat = Combat(deepcopy(self.partie), *mots[1:3])
+                self.combat = Combat(deepcopy(self.partie), *mots[1:5])
                 return self.etat("Exercice de combat : il se joue sur une copie de votre vaisseau.")
             if mots and mots[0] == "retour":
                 self.combat = None
