@@ -10,7 +10,7 @@ SANS_FICHE = {"salle", "salle_station", "personnel", "existant"}
 
 
 class Fiches(unittest.TestCase):
-    def test_tout_ce_qui_se_range_a_une_fiche(self):
+    def test_tout_ce_qui_se_range_a_une_physique(self):
         for o in OBJETS.values():
             self.assertEqual(physique(o.id) is None, o.type in SANS_FICHE and o.id.removeprefix("objet:") not in FICHES, o.id)
         for k in [*personnel.OBJETS, *contenu.MATERIAUX]:
@@ -38,6 +38,12 @@ class Fiches(unittest.TestCase):
             self.assertFalse(physique(k).soute, k)
         for k in ("rations", "carnet", "acier", "trousse_outils"):
             self.assertTrue(physique(k).soute, k)
+
+    def test_se_lit_aussi_comme_un_dictionnaire(self):
+        p = physique("sang")
+        self.assertEqual((p["masse"], p.get("mains"), p.get("absent", 7), {**p}["fixations"]), (p.masse, p.mains, 7, p.fixations))
+        self.assertEqual(dict(p.items()), {**p})
+        self.assertIsNone(physique("inconnu"))
 
     def test_porter(self):
         self.assertEqual(physique("carnet").mains, 1)
