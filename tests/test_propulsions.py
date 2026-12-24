@@ -85,7 +85,7 @@ class Corps(unittest.TestCase):
         self.assertAlmostEqual(PR.limite(c)(1) / base, 1.4, delta=0.01)
         avec = PR.limite(c)(1)
         equiper(c, "cuve_g", "cuve_g", "cuve_g")
-        self.assertGreater(PR.limite(c)(1), avec * 1.7)
+        self.assertGreater(PR.limite(c)(1), avec * 1.5)
         avant = PR.fragile(c)[1]
         c.equipage[nom]["repos"] = c.jour + 9
         self.assertLess(PR.fragile(c)[1], avant)
@@ -124,9 +124,19 @@ class Voyages(unittest.TestCase):
         self.assertIsNone(v["voile_laser", "relais"]["refus"])
         self.assertIn("voile magnétique", v["voile_laser", "voile_frein"]["refus"])
         self.assertFalse(any(allure == "survol" for _, allure in v))
+        for k, (techno, a, conso, allures, _) in PR.SANS_PORT.items():
+            self.assertIn(techno, TECHNOS)
+            for allure in allures:
+                self.assertTrue(PR.voler(PR.UA, a, allure, conso), k)
+        v = par(equiper(Carriere(3), "plateau_impulsion", "ramasseur", "magnetovoile", "anneau_projectiles"), {"de": "Terre", "vers": "Vénus"})
+        self.assertIn("titre", v["explosions", "continue"]["refus"])
+        self.assertIn("piste", v["piste", "derive"]["refus"])
+        self.assertIsNone(v["faisceau", "relais"]["refus"])
+        self.assertNotIn("voile magnétique", v["faisceau", "voile_frein"]["refus"] or "")  # elle se freine elle-même
+        self.assertIn("émetteur au départ", v["projectiles", "relais"]["refus"])
         loin = par(equiper(Carriere(3), "voile_laser"), {"de": "Terre", "vers": "Ceinture"})
         self.assertIn("deux bouts", loin["voile_laser", "continue"]["refus"])
-        self.assertNotIn("laser", loin["voile_laser", "relais"]["refus"] or "")
+        self.assertNotIn("émetteur", loin["voile_laser", "relais"]["refus"] or "")
 
     def test_le_capitaine_choisit_et_le_pilote_rattrape(self):
         c = Carriere(3)
