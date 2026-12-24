@@ -4,12 +4,12 @@
 
 ## X-T4 · Chaîne du froid et rangement en cas de panne
 
-- **État** — Commence le 25/12. X-T3 est fusionné par la PR 20.
+- **État** — Règles et essais publiés le 25/12. Raccord après les PR 22 et 24. X-T3 est fusionné par la PR 20.
 - **But** — Congélateur et armoire froide médicale posables, rangement par support et conservation après panne. Départager les rangements valides et vérifier les transferts existants.
 - **Branche** — `thomas-codex-froid`, depuis `main` (`330e729`).
-- **Fichiers réservés** — `chantier/rangements/`, `docs/rangements.md`, nouveau `tests/test_rangements_froids.py`. Raccord à coordonner dans `chantier/objets_bord.py` et dans les tuiles intérieures de `chantier/contenu.py`.
+- **Fichiers réservés** — `chantier/rangements/`, `docs/rangements.md`, nouveau `tests/test_rangements_froids.py`. Raccord dans `_support()`, `_rangement()` et `peut_ranger()` de `chantier/objets_bord.py`. Deux fiches à ajouter dans `chantier/contenu.py`.
 - **Effets** — Utilise le catalogue physique commun. Essai sur une copie de La Parole. L’inventaire du jeu garde sa structure actuelle.
-- **Dépendances** — Raccord de l’inventaire après la PR 22, ajout des tuiles après la PR 24. Partage C-M35. Proposition de raccord supplémentaire dans X-M15.
+- **Dépendances** — Raccord de l’inventaire après la PR 22, ajout des tuiles après la PR 24. Partage C-M35 et C-M36. `places()`, `libre()` et les gardes de `quarts.py` reviennent au fil graphique.
 
 ## X-T2 · Vie en apesanteur sur La Parole
 
