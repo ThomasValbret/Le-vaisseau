@@ -310,13 +310,16 @@ def appoints(c):
     return [k for k in moteurs(c.vaisseau) if PROPULSIONS[k].get("appoint") and ("titre" not in PROPULSIONS[k] or AR.titre(c.societe, "Parole", PROPULSIONS[k]["titre"]))]
 
 
+PATIENCE = 240    # jours : au-delà, on n'économise plus, on se dépêche
+
+
 def plan(c, mission):
-    """Celui que le capitaine a choisi s'il est possible, sinon l'habitude du bord (demi-dérive sur La Parole, poussée continue ailleurs), sinon le plus rapide possible, sinon le choix du capitaine et ce qui l'empêche."""
+    """Celui que le capitaine a choisi s'il est possible, sinon l'habitude du bord (sur La Parole la plus économe qui passe, ailleurs la poussée continue), sinon le plus rapide possible, sinon le choix du capitaine et ce qui l'empêche."""
     tous = plans(c, mission)
     moteur, allure, appoint = [*(c.vol or ()), None, None, None][:3]
     voulu = [p for p in tous if (p["moteur"], p["allure"]) == (moteur, allure)]
-    habitude = ("derive", "continue") if c.modele == F.ORIGINE else ("continue",)  # sur La Parole, on se tait la moitié du chemin
-    simple = [p for q in habitude for p in tous if (p["moteur"], p["allure"]) == ("fusion", q)]
+    habitude = ("longue_derive", "derive", "continue") if c.modele == F.ORIGINE else ("continue",)  # La Parole économise d'abord
+    simple = [p for q in habitude for p in tous if (p["moteur"], p["allure"]) == ("fusion", q) and (q == "continue" or p["jours"] <= PATIENCE)]
     p = next(iter([*(p for p in [*voulu, *simple, *tous] if not p["refus"]), *voulu, *simple, *tous]), None)
     if p and appoint in appoints(c) and appoint != p["moteur"]:
         p = _accelere(p, c, appoint, limite(c, mission))
