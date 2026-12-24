@@ -1,0 +1,231 @@
+"""Interface de terminal : affichage et commandes."""
+import json
+from pathlib import Path
+
+from . import contenu as C
+from .carriere import Carriere
+from .vaisseau import Interdit, recette
+
+AIDE = """\
+VOIR      plan | etat | fiche X,Y | catalogue | materiaux | technos | mission | journal
+BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
+          retirer X,Y | reparer | annuler     deux coins = un rectangle
+          jours N | finir                     passe N jours, ou finit les travaux
+ÉVOLUER   dotation N                          N crédits relationnels ONU contre de l'acier
+          acquerir TECHNO | etudier TECHNO
+SERVIR    partir | 1, 2, 3                    part en mission, puis répond aux évènements
+AUTRE     sauver FICHIER | charger FICHIER | aide | quitter"""
+
+
+def case(texte):
+    try:
+        x, y = texte.split(",")
+        return int(x), int(y)
+    except ValueError:
+        raise Interdit(f"Case attendue sous la forme X,Y : « {texte} ».") from None
+
+
+def plan(v, prevu=None):
+    """Le plan en lettres ; les tuiles commandées mais pas finies sont en minuscule ou « : »."""
+    lignes = ["    " + "".join(str(x // 10) if x % 10 == 0 else " " for x in range(v.largeur)),
+              "    " + "".join(str(x % 10) for x in range(v.largeur))]
+    for y in range(v.hauteur):
+        rangee = ""
+        for x in range(v.largeur):
+            t = v.dessus((x, y))
+            futur = prevu.dessus((x, y)) if prevu else t
+            if futur != t and not (t and futur and (t["type"], t["materiau"]) == (futur["type"], futur["materiau"])):
+                rangee += ":"
+            elif not t:
+                rangee += " "
+            else:
+                rangee += C.TUILES[t["type"]]["symbole"] if t["etat"] >= 300 else "x"
+        lignes.append(f"{y:3} {rangee}")
+    return "\n".join(lignes)
+
+
+def ecran_plan(c):
+    v = c.vaisseau
+    presents = {t["type"] for _, t in v.tuiles()}
+    legende = "  ".join(f"{t['symbole']} {t['nom'].lower()}" for k, t in C.TUILES.items() if k in presents)
+    mots, lignes = legende.split("  "), [""]
+    for m in mots:
+        if len(lignes[-1]) + len(m) > 74:
+            lignes.append("")
+        lignes[-1] += m + "   "
+    return "\n".join([plan(v, c.prevu()), "", *lignes, ": travaux commandés   x hors d'usage"])
+
+
+def ecran_etat(c):
+    b = c.vaisseau.bilan(c.charge(), c.personnes(c.mission_suivante()))
+    rel = ", ".join(f"{f} {n}" for f, n in c.relations.items())
+    suivant = C.GRADES[c.rang + 1]["service"] if c.rang + 1 < len(C.GRADES) else None
+    stock = ", ".join(f"{n:.1f} t {m}" for m, n in c.stock.items() if n) or "vide"
+    lignes = [
+        f"Jour {c.jour}, {'en route' if c.mission else 'à quai : ' + c.lieu}   {c.grade['nom']}, service {c.service}" + (f"/{suivant}" if suivant else ""),
+        f"Crédits {c.credits} (solde {c.grade['solde']} par jour de mission)   Relationnels : {rel}",
+        f"Masse {b['masse']} t   Énergie {b['energie_utilisee']}/{b['energie_produite']}   Chaleur {b['chaleur']}/{b['evacuation']}"
+        f"   Vivres {b['autonomie']} j   Ergols {b['ergols']} j",
+        f"Stock : {stock}",
+    ]
+    if c.travaux:
+        lignes.append(f"Travaux : {len(c.travaux)} tâche(s), environ {c.estimer()} jour(s).")
+    return "\n".join(lignes)
+
+
+def ecran_catalogue(c):
+    lignes = [f"{'TUILE':14} {'S':2} {'MASSE*':>7} {'PRIX*':>6} {'HEURES':>6} NIV  EFFET"]
+    noms = {"energie": "énergie", "chaleur": "chaleur", "evacue": "évacue", "air": "air pour", "couchages": "couchages",
+            "passagers": "passager", "rations": "rations", "poussee": "poussée", "poussee_jours": "jours d'ergols", "nourrit": "nourrit"}
+    for k, t in C.TUILES.items():
+        m = t["materiaux"][0]
+        tonnes, comp = recette(k, m)
+        effets = ", ".join(f"{n} {t[e]:+}" if e == "energie" else f"{n} {t[e]}" for e, n in noms.items() if t.get(e))
+        verrou = " [technologie requise]" if t.get("techno") and not c.technos[t["techno"]] else ""
+        lignes.append(f"{k:14} {t['symbole']:2} {tonnes + comp * .5:7.1f} {tonnes * c.prix(m) + comp * C.PRIX_COMPOSANT:6.0f} "
+                      f"{t['heures']:6} {t['niveau']:3}  {effets}{verrou}")
+    return "\n".join(lignes + [f"* avec le premier matériau possible, aux prix de {c.lieu}."])
+
+
+def ecran_materiaux(c):
+    lignes = [f"{'MATÉRIAU':12} {'t/m3':>5} {'RÉSIST.':>7} {'CONDUCT.':>8} {'PRIX/t':>7}"]
+    for k, m in C.MATERIAUX.items():
+        verrou = " [technologie requise]" if m["techno"] and not c.technos[m["techno"]] else ""
+        lignes.append(f"{k:12} {m['densite']:5} {m['resistance'] // 10:6} % {m['conduction']:8} {c.prix(k):7.1f}{verrou}")
+    return "\n".join(lignes)
+
+
+def ecran_technos(c):
+    lignes = []
+    for k, t in C.TECHNOLOGIES.items():
+        cout = " + ".join(f"{n} {f}" for f, n in t["cout"].items())
+        lignes.append(f"{k:12} {t['nom']:22} {C.ETATS_TECHNO[c.technos[k]]:10} coût : {cout:20} {C.GRADES[t['rang']]['nom']}")
+    return "\n".join(lignes)
+
+
+def ecran_mission(c):
+    m = c.mission["contenu"] if c.mission else c.mission_suivante()
+    duree = c.vaisseau.duree_trajet(m["de"], m["vers"], c.charge())
+    lignes = [f"ORDRE DE L'ONU : {m['titre']} ({m['de']} -> {m['vers']}, {duree or '?'} jours)", m["ordre"], f"Indemnité : {m['indemnite']} crédits."]
+    if not c.mission:
+        obstacles = c.empechements()
+        lignes += ["Départ impossible :", *("  - " + o for o in obstacles)] if obstacles else ["Le vaisseau est prêt : partir"]
+    return "\n".join(lignes)
+
+
+def ecran_etape(c):
+    lignes = [f"--- Jour {c.jour} ---", c.etape()["texte"], ""]
+    for i, (o, obstacle) in enumerate(c.choix(), 1):
+        lignes.append(f"  {i}. {o['texte']}" + (f"  [{obstacle}]" if obstacle else ""))
+    return "\n".join(lignes)
+
+
+def ecran_fiche(c, coord):
+    t = c.vaisseau.dessus(coord)
+    if not t:
+        return "Le vide."
+    f, masse = C.TUILES[t["type"]], recette(t["type"], t["materiau"])[0]
+    return f"{f['nom']} en {C.MATERIAUX[t['materiau']]['nom'].lower()}, état {t['etat'] // 10} %, {masse + f['composants'] * .5:.1f} t."
+
+
+def apres(c, avant):
+    """Ce que le journal a gagné, puis l'évènement en attente ou l'état à quai."""
+    lignes = [f"[jour {j}] {t}" for j, t in c.journal[avant:]]
+    lignes += ["", ecran_etape(c)] if c.mission else ["", ecran_etat(c)]
+    return "\n".join(lignes)
+
+
+def executer(c, ligne):
+    """Exécute une commande ; renvoie (carrière, texte, continuer)."""
+    mots = ligne.split()
+    if not mots:
+        return c, "", True
+    cmd, args = mots[0].lower(), mots[1:]
+    avant = len(c.journal)
+
+    def nombre(defaut=None):
+        if not args and defaut is not None:
+            return defaut
+        if not args or not args[0].isdigit():
+            raise Interdit("Un nombre est attendu.")
+        return int(args[0])
+
+    def argument():
+        if not args:
+            raise Interdit("Il manque un mot après la commande. Tapez aide.")
+        return args[0]
+
+    try:
+        ecrans = {"plan": ecran_plan, "etat": ecran_etat, "catalogue": ecran_catalogue, "materiaux": ecran_materiaux,
+                  "technos": ecran_technos, "mission": ecran_mission,
+                  "journal": lambda c: "\n".join(f"[jour {j}] {t}" for j, t in c.journal) or "Rien encore.", "aide": lambda c: AIDE}
+        if cmd in ecrans:
+            return c, ecrans[cmd](c), True
+        if cmd == "quitter":
+            return c, "Au revoir, capitaine.", False
+        if cmd.isdigit():
+            texte = "\n".join(c.choisir(int(cmd)))
+            return c, texte + "\n" + apres(c, avant), True
+        if cmd == "fiche":
+            return c, ecran_fiche(c, case(argument())), True
+        if cmd == "poser":
+            type_, coins = argument(), [case(a) for a in args[1:] if "," in a]
+            reste = [a for a in args[1:] if "," not in a]
+            if not 1 <= len(coins) <= 2 or len(reste) > 1:
+                raise Interdit("Exemple : poser coque 3,2 8,2 titane")
+            (x0, y0), (x1, y1) = coins[0], coins[-1]
+            if (abs(x1 - x0) + 1) * (abs(y1 - y0) + 1) > 400:
+                raise Interdit("Rectangle trop grand.")
+            r = c.poser(type_, [(x, y) for y in range(min(y0, y1), max(y0, y1) + 1) for x in range(min(x0, x1), max(x0, x1) + 1)], *reste)
+            return c, f"{r['tuiles']} tuile(s), {r['tonnes']} t, {r['cout']} crédits. Fin des travaux dans {c.estimer()} jour(s).", True
+        if cmd == "retirer":
+            t = c.retirer(case(argument()))
+            return c, f"Démontage commandé : {C.TUILES[t['type']]['nom'].lower()}. La moitié du matériau sera récupérée.", True
+        if cmd == "reparer":
+            r = c.reparer()
+            aide = f" L'ONU avance {r['avance']} crédits, contre des crédits relationnels." if r["avance"] else ""
+            return c, f"{r['tuiles']} réparation(s), {r['cout']} crédits.{aide}" if r["tuiles"] else "Rien à réparer.", True
+        if cmd == "annuler":
+            return c, f"{c.annuler()} travail(aux) annulé(s) et remboursé(s) en matériau.", True
+        if cmd in ("jours", "finir"):
+            n = nombre() if cmd == "jours" else c.estimer()
+            if not n:
+                raise Interdit("Aucun travail en cours.")
+            if n > 400:
+                raise Interdit("400 jours au plus.")
+            c.passer(n)
+            return c, apres(c, avant), True
+        if cmd == "dotation":
+            return c, f"L'ONU livre {c.dotation(nombre())} t d'acier.", True
+        if cmd == "acquerir":
+            c.acquerir(argument())
+            return c, "Technologie acquise. Seul un chantier de niveau 3 sait la poser tant que l'équipage ne l'a pas étudiée.", True
+        if cmd == "etudier":
+            c.etudier(argument())
+            return c, "Étude commencée. Elle avance à quai et en route.", True
+        if cmd == "partir":
+            c.partir()
+            return c, apres(c, avant), True
+        if cmd == "sauver":
+            Path(argument()).write_text(json.dumps(c.exporter(), ensure_ascii=False), encoding="utf-8")
+            return c, "Partie sauvegardée.", True
+        if cmd == "charger":
+            c = Carriere.importer(json.loads(Path(argument()).read_text(encoding="utf-8")))
+            return c, apres(c, len(c.journal)), True
+        return c, "Commande inconnue. Tapez aide.", True
+    except Interdit as e:
+        return c, str(e), True
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        return c, f"Fichier illisible : {e}", True
+
+
+def jouer(c):
+    print(C.PROLOGUE, "", ecran_plan(c), "", ecran_etat(c), "", ecran_mission(c), "", AIDE, sep="\n")
+    continuer = True
+    while continuer:
+        try:
+            ligne = input("\n> ")
+        except (EOFError, KeyboardInterrupt):
+            break
+        c, texte, continuer = executer(c, ligne)
+        print(texte)

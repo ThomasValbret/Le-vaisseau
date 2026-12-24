@@ -6,3 +6,4 @@ Le vaisseau : 2155-2255
 - [Le monde autour du vaisseau](docs/monde.md)
 - [Évolution](docs/evolution.md)
 - [Annexe : ce que nimGen_pyGen peut apporter](docs/annexe_nimgen.md)
+- [Carrière et chantier](docs/carriere_et_chantier.md) : première partie jouable, `python3 -m chantier`

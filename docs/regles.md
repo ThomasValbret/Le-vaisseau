@@ -182,6 +182,8 @@ Les lieux sont la Terre, la Lune, Vénus, Mars et la Ceinture, avec Proxima du C
 7. **Corps modifiés** : proposition, possibles pour tous, mais une mémoire assistée affaiblit la valeur du témoignage.
 8. **IA** : proposition, le jeu ne tranche jamais si elle est une personne.
 
+Le premier vaisseau, les grades, les crédits et le chantier sont décrits dans [Carrière et chantier](carriere_et_chantier.md).
+
 ## Premier prototype proposé
 
 Quatre modules, quatre personnes, une IA, un membre d'équipage qui peut avoir une raison de mentir et une seule rencontre hostile. Le test : les gestes quotidiens sont agréables à répéter, une négligence en mode Vaisseau doit se payer en combat, et une blessure en combat doit peser au retour.
