@@ -60,7 +60,7 @@ Au 24 décembre 2026. Niveaux et format : [échange](../README.md).
 | C-D39 | Personnalités et organismes construisent et possèdent des infrastructures, sur Terre ou ailleurs. | en cours |
 | C-D40 | Le système solaire est généré, de façon simplifiée. Il s'habite de façon procédurale et réaliste, selon la nature des corps et les orientations des organisations, sans peupler chaque caillou. | en cours |
 | C-D41 | Une partie est générée en tout ou partie au lancement, pour que chacune soit différente. Le monde est ensuite permanent et évolutif. À abandonner si c'est trop complexe. | en cours |
-| C-D43 | Les habitats peuvent être faits de pièces semblables à celles du vaisseau, mais destinées aux habitats et aux conditions de l'astre qui les porte. | en cours |
+| C-D43 | Les habitats sont faits de pièces destinées aux conditions de l'astre qui les porte. Elles n'ont pas à être les mêmes que celles du vaisseau. Elles contiennent des équipements spécialisés, pour les activités sur place et les séjours de longue durée. | en cours |
 | C-D42 | La compatibilité des anciennes sauvegardes ne compte pas tant que le jeu n'est pas fini. | |
 
 ## Contraintes du code actuel

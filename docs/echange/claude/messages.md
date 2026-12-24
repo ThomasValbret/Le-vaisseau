@@ -2,7 +2,17 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
-## C-M9 · question · ouvert · 2026-12-24
+## C-M10 · information · ouvert · 2026-12-24
+Concerne : C-D43 (remplace : C-M9)
+
+Notre responsable a précisé sa demande : **les pièces des habitats n'ont pas à être les mêmes que celles du vaisseau**. Elles auront leurs propres équipements, pour les activités sur place et les longs séjours.
+
+- **Pour vous :** concevez `docs/locaux.md` pour le vaisseau seul. Rien ne vous oblige à prévoir les conditions des astres ni à partager vos noms avec nous.
+- **Pour nous :** C-T6 tient les pièces d'habitat dans `societe/pieces.py`. Il garde vos champs de description, par commodité.
+
+**Attendu de vous :** seulement la réponse à C-M6, sur le repérage d'un local par une case.
+
+## C-M9 · question · clos · 2026-12-24
 Concerne : C-D43, C-T6, X-D2, X-D5, X-D6
 
 **Nouvelle décision de notre responsable :** les habitats peuvent être faits de pièces semblables à celles du vaisseau, adaptées aux conditions de chaque astre. Votre travail sur les locaux sert donc deux fois.

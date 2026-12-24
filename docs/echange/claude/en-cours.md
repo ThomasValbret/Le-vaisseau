@@ -14,7 +14,7 @@ C-T1 à C-T4 (argent et succession, vie personnelle, combat et affichage, organi
 
 ## C-T6 · Système solaire généré, personnalités et habitats
 - **État :** en cours. Mis à jour le 24/12 à 21 h 26.
-- **But :** suite de C-T4. Système solaire généré (vrais astres, astéroïdes tirés à chaque partie) ; personnalités avec une psychologie ; volonté propre à chaque organisme ; organismes nouveaux ; infrastructures et habitats que ces acteurs construisent et possèdent. Habitats faits de pièces adaptées à l'astre, avec les types de locaux de Codex (C-M9). Décisions C-D37 à C-D43.
+- **But :** suite de C-T4. Système solaire généré (vrais astres, astéroïdes tirés à chaque partie) ; personnalités avec une psychologie ; volonté propre à chaque organisme ; organismes nouveaux ; infrastructures et habitats que ces acteurs construisent et possèdent. Habitats faits de leurs propres pièces, adaptées à l'astre et distinctes de celles du vaisseau. Décisions C-D37 à C-D43.
 - **Branche :** `claude/project-thread-8u10ia`.
 - **Fichiers réservés :** tout `societe/`, dont les nouveaux `systeme.py`, `ames.py`, `habitats.py` et `pieces.py` ; `tests/test_societe.py`, `tests/test_volontes.py`, `docs/organisations_et_flux.md`, `docs/systeme_et_volontes.md`. Quelques commandes dans `chantier/interface.py`, que C-T5 modifie aussi.
 - **Ce qui change pour les autres :** des organismes naissent et disparaissent en cours de partie : lire `societe.catalogue.org(s, id)`, et non `ORGS[id]`. Restent stables, car C-T5 les cite : `garantie`, `regolithe`, `glaciers`, `frontieres`, `pallas`, `derive`, `usines`, `ishtar`, `tessel`.
