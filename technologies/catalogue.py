@@ -41,7 +41,8 @@ VAISSEAU = {
     "ia": ("compétence de l'IA", True), "franchise": ("franchise de l'IA", True),
     "missiles": ("missiles", True), "energie_tir": ("armes à énergie", True), "tir": ("précision du tir", True),
     "antimissile": ("défense antimissile", True), "bouclier": ("bouclier", True),
-    "endurance_g": ("accélération que le corps supporte", True),
+    "endurance_g": ("accélération que le corps supporte", True), "conscience_g": ("résistance à la perte de conscience", True), "souffle_g": ("souffle sous accélération", True),
+    "vaisseaux_g": ("protection du cerveau sous accélération", True), "mobilite_g": ("mobilité sous accélération", True), "tenue_g": ("tenue des fixations sous accélération", True),
 }
 
 # Effets sur la civilisation, en points. Les six premiers sont les tensions de docs/evolution.md.

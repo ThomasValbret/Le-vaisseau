@@ -148,6 +148,19 @@ Neuf avancées permettent des manœuvres impossibles aujourd'hui, toujours sans 
 | `poussee_repartie` | 4 | pousser dans toutes les directions |
 | `corps_porte` | 5 | supporter dix fois la pesanteur, porté par un champ |
 
+### Le corps et la coque sous accélération
+
+| Grandeur, en % | Ce qu'elle retarde |
+|---|---|
+| `endurance_g` | tous les effets à la fois |
+| `conscience_g` | la paralysie et la perte de conscience |
+| `souffle_g` | la gêne à respirer et l'embolie pulmonaire |
+| `vaisseaux_g` | l'accident cérébral |
+| `mobilite_g` | l'impossibilité de se déplacer et de travailler |
+| `tenue_g` | l'arrachement des équipements et de la structure |
+
+Les technologies de palier 0 font l'état de départ du vaisseau : leur effet n'est pas ajouté, ce sont les objets portés ou posés qui comptent. Existent dès 2155 : habit compressif, siège couché, masque à pression positive, manœuvre de contraction, antihypertenseurs, vasopresseurs, fixations certifiées. L'antihypertenseur protège le cerveau mais fait s'évanouir plus tôt ; le vasopresseur fait l'inverse. Chaque voie a ensuite ses niveaux : habit intégral, à couches d'eau, puis qui devance la poussée ; respiration assistée, puis masque accordé ; antihypertenseur ciblé, puis chasseurs de caillots ; cadre de poussée, jonctions continues, structure qui se raidit, coque d'un seul cristal. Les moyens exotiques viennent en dernier : cœur auxiliaire, sommeil sous poussée, immersion totale, corps portés par le champ, champ de cohésion.
+
 `endurance_g`, en %, dit ce qu'une salle, un matériel, un métier ou un outil ajoute à l'accélération qu'un corps supporte : siège moulé, cuve d'immersion, respiration liquide, injection, combinaison. Un vaisseau sans équipage n'en a pas besoin. Les voyages se calculent dans `chantier/propulsions.py`.
 
 ## Poids, encombrement, feu, usure

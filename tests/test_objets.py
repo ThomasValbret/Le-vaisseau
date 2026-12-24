@@ -16,7 +16,7 @@ from technologies.partie import Arbre
 
 SOURCES = {"tuile": contenu.TUILES, "objet": personnel.OBJETS, "implant": personnel.IMPLANTS, "poste": contenu.POSTES,
            "piece": {**pieces.PIECES, **pieces.MACHINES}, "equipement": pieces.EQUIPEMENTS}
-D_UNE_PERSONNE = {"travail", "etude", "soin", "sortie", "parole", "quart", "encadre", "moral", "humeur", "indemnite", "soin_bord", "endurance_g"}
+D_UNE_PERSONNE = {"travail", "etude", "soin", "sortie", "parole", "quart", "encadre", "moral", "humeur", "indemnite", "soin_bord", "endurance_g", "conscience_g", "souffle_g", "vaisseaux_g", "mobilite_g"}
 BASE = ("chassis_leger", "tuyere_chimique", "reservoir_drone", "pile_drone", "cerveau_simple")
 
 

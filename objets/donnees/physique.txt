@@ -106,6 +106,19 @@ allumeur_laser | 30 | 40 | 10 | cat=electronique
 cryostat_ergols | 210 | 300 | 5 | craint=chaud
 vessie_gel | 45 | 160 | 40 |
 miroir_solaire | 70 | 500 | 5 |
+vestiaire_g | 55 | 500 | 30 |
+sieges_poussee | 45 | 420 | 35 |
+armoire_poussee | 30 | 90 | 20 | cat=medicament cons=froid garde=300 craint=chaud
+rail_marcheur | 85 | 140 | 5 |
+injecteur_caillots | 12 | 25 | 10 | cat=medicament cons=froid garde=60 craint=chaud
+banc_coeur | 70 | 180 | 10 | cat=electronique
+berceaux_sommeil | 95 | 700 | 25 |
+moniteur_g | 6 | 12 | 10 | cat=electronique
+boulonnerie | 160 | 60 | 0 | cat=piece usure=0
+cadre_moteur | 1400 | 900 | 0 |
+berceaux_souples | 70 | 200 | 35 |
+soudeuse_jonctions | 210 | 260 | 5 |
+nerfs_coque | 130 | 180 | 5 | cat=electronique
 table_trajets | 40 | 160 | 10 | cat=electronique craint=eau
 aiguillage_jets | 260 | 220 | 10 | cat=electronique craint=eau
 bobines_jet | 700 | 500 | 0 | craint=chaud
@@ -160,6 +173,16 @@ passeport | 0 | 1 | 60 | cat=document usure=0 usages=porter,lire,bruler
 cape_sortie | 5 | 25 | 35 | cat=vetement
 detecteur_poche | 1 | 1 | 15 | cat=electronique
 combinaison_g | 9 | 40 | 30 | cat=vetement
+masque_g | 1 | 4 | 35 | cat=vetement usure=500
+antihypertenseur_g | 0 | 1 | 20 | cat=medicament cons=sec usure=30 garde=700 craint=chaud,eau usages=porter,soigner
+vasopresseur_g | 0 | 1 | 20 | cat=medicament cons=sec usure=30 garde=700 craint=chaud,eau usages=porter,soigner
+habit_g_integral | 7 | 32 | 30 | cat=vetement usure=900
+habit_g_eau | 22 | 45 | 10 | cat=vetement usure=700 craint=froid
+habit_g_previent | 11 | 38 | 25 | cat=vetement usure=900 craint=chaud
+gilet_souffle | 4 | 14 | 30 | cat=vetement usure=700
+masque_g_accorde | 1 | 5 | 25 | cat=vetement usure=900
+exosquelette_poussee | 34 | 170 | 15 | cat=vetement usure=1200
+bracelet_g | 0 | 1 | 15 | cat=electronique
 gouttiere | 1 | 4 | 40 | cat=vetement
 seringue_g | 0 | 1 | 15 | cat=medicament cons=froid usure=1 garde=250 craint=chaud
 trousse_outils | 9 | 18 | 10 |

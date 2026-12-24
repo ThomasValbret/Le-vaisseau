@@ -381,5 +381,25 @@ class Page(unittest.TestCase):
             self.assertIn("donnees.js", (Path(d) / "index.html").read_text(encoding="utf-8"))
 
 
+class Acceleration(unittest.TestCase):
+    ACTUELLES = ("combinaison_anti_g", "siege_moule", "masque_pression", "pharmacie_poussee", "vasopresseurs", "contraction_g", "fixations_certifiees")
+
+    def test_le_materiel_actuel_est_connu_au_depart(self):
+        m, b = partie(3)
+        for k in self.ACTUELLES:
+            self.assertEqual(TECHNOS[k].palier, 0, k)
+            self.assertIn(k, m.connues, k)
+            self.assertTrue(k in b.installees and b.etats[k] == COMPRISE, k)
+
+    def test_chaque_grandeur_a_plusieurs_niveaux(self):
+        for champ in ("endurance_g", "conscience_g", "souffle_g", "vaisseaux_g", "tenue_g"):
+            paliers = {t.palier for t in TECHNOS.values() if dict(t.vaisseau).get(champ, 0) > 0}
+            self.assertGreaterEqual(len(paliers), 3, champ)
+
+    def test_les_deux_medicaments_s_opposent(self):
+        a, b = dict(TECHNOS["pharmacie_poussee"].vaisseau), dict(TECHNOS["vasopresseurs"].vaisseau)
+        self.assertTrue(a["vaisseaux_g"] > 0 > a["conscience_g"] and b["conscience_g"] > 0 > b["vaisseaux_g"])
+
+
 if __name__ == "__main__":
     unittest.main()
