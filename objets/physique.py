@@ -1,6 +1,6 @@
 """Ce que pèse, contient et craint chaque objet : de quoi le porter, le ranger, le perdre dans un incendie.
 
-physique(id) rend un dictionnaire, pour les objets du catalogue, les objets personnels de chantier/, les marchandises (rations, sang,
+physique(id) vaut pour les objets du catalogue, les objets personnels de chantier/, les marchandises (rations, sang,
 bouteilles) et les matériaux de l'atelier. Une salle, un métier ou un implant ne se rangent pas : None.
 Les valeurs écrites sont dans donnees/physique.txt ; le reste se déduit du type.
 """
@@ -67,6 +67,28 @@ class Physique:
         return CONSERVATIONS[self.conservation][1] and self.danger != "explosif"
 
 
+    # Se lit aussi comme un dictionnaire, grandeurs déduites comprises : p["masse"], p.get("mains"), {**p}.
+    def keys(self):
+        return (*self.__dataclass_fields__, "mains", "pile", "cases", "fixations", "soute")
+
+    def __getitem__(self, cle):
+        if cle not in self.keys():
+            raise KeyError(cle)
+        return getattr(self, cle)
+
+    def __contains__(self, cle):
+        return cle in self.keys()
+
+    def __iter__(self):
+        return iter(self.keys())
+
+    def get(self, cle, defaut=None):
+        return self[cle] if cle in self else defaut
+
+    def items(self):
+        return [(k, self[k]) for k in self.keys()]
+
+
 # type du catalogue : (catégorie, litres par kg, inflammable, usure, craintes, usage)
 DEDUITS = {
     "arme": ("arme", 1.6, 10, 2500, ("eau",), "monter"), "defense": ("arme", 1.8, 10, 2500, ("eau",), "monter"), "composant": ("piece", 1.5, 10, 2000, ("eau",), "monter"),
@@ -122,8 +144,8 @@ FICHES = _lire()
 
 
 @lru_cache(maxsize=None)
-def fiche(id_):
-    """La Physique d'un objet, ou None s'il ne se range pas. « objet:carnet » et « carnet » désignent le même."""
+def physique(id_):
+    """La fiche d'un objet, ou None s'il ne se range pas. « objet:carnet » et « carnet » désignent le même."""
     p = FICHES.get(id_.removeprefix("objet:"))
     if p and not p.nom:
         o = OBJETS.get(id_) or OBJETS.get("objet:" + p.id)
@@ -131,26 +153,20 @@ def fiche(id_):
     return p
 
 
-def physique(id_):
-    """La même fiche en dictionnaire, grandeurs déduites comprises : c'est ce que lit chantier/."""
-    p = fiche(id_)
-    return p and {**vars(p), **{k: getattr(p, k) for k in ("mains", "pile", "cases", "fixations", "soute")}}
-
-
 def abime(p, etat, jours, conserve=True, usage=0.0, subit=()):
     """L'état (0 à 1000) après ces jours. conserve : est-il au bon endroit ? usage : part du temps où il sert. subit : ce qu'il endure, parmi CRAINTES."""
-    perte = jours * usage * 1000 / p["usure"] if p["usure"] else 0
-    if p["garde"] and not conserve:
-        perte += jours * 1000 / p["garde"]
-    perte += jours * 40 * len(set(subit) & set(p["craint"]))      # vingt-cinq jours de ce qu'il craint le plus le détruisent
+    perte = jours * usage * 1000 / p.usure if p.usure else 0
+    if p.garde and not conserve:
+        perte += jours * 1000 / p.garde
+    perte += jours * 40 * len(set(subit) & set(p.craint))      # vingt-cinq jours de ce qu'il craint le plus le détruisent
     return max(0, round(etat - perte))
 
 
 def prend_feu(p, chaleur):
     """Chance, sur 1000 et par minute, de s'enflammer. chaleur : de 0, tiède, à 1000, les flammes le touchent."""
-    return min(1000, round(p["inflammable"] * chaleur / 100))
+    return min(1000, round(p.inflammable * chaleur / 100))
 
 
 def fumee(p, nombre=1):
     """(chaleur dégagée en mégajoules, toxique ?) si la pile brûle en entier."""
-    return round(p["masse"] * nombre * p["inflammable"] * 0.3), p["danger"] == "toxique" or p["categorie"] in ("electronique", "piece")
+    return round(p.masse * nombre * p.inflammable * 0.3), p.danger == "toxique" or p.categorie in ("electronique", "piece")
