@@ -3,6 +3,9 @@
 python3 -m societe 7 5                      les organisations après 5 ans
 python3 -m societe 7 5 organisations Mars   celles d'un lieu
 python3 -m societe 7 5 organisation Miroir  une fiche
+python3 -m societe 7 5 personnalites Mars   capitaines d'industrie, savants, élus ; puis personnalite NOM
+python3 -m societe 7 5 astres               le système solaire et ses gisements ; puis astre NOM
+python3 -m societe 7 5 habitats             où l'on vit, et chez qui ; puis habitat NOM
 python3 -m societe 7 5 flux Ceinture        ressources, humains et fiabilité, vus d'un lieu
 python3 -m societe 7 5 chronique Mars       tout ce qui s'est passé, et ce que Mars en a entendu
 """
@@ -22,7 +25,7 @@ def principal(args):
     graine, annees, commande, *reste = args + ["1", "5", "organisations"][len(args):]
     mots = " ".join(reste)
     lieu = mots if mots in LIEUX else None
-    if not annees.isdigit() or int(annees) > 100 or commande not in ("organisations", "organisation", "flux", "chronique") or mots and commande != "organisation" and not lieu:
+    if not annees.isdigit() or int(annees) > 100 or commande not in (*E.LISTES, *E.FICHES, "flux", "chronique") or mots and commande not in E.FICHES and not lieu:
         sys.exit(__doc__)
     m, monde = H.nouveau(graine), Monde(Arbre(graine))
     s = R.nouveau(m, monde)
@@ -40,7 +43,7 @@ def principal(args):
             for _, texte in entendu:
                 print(f"  entendu · {texte}")
     if commande != "chronique":
-        print({"organisations": lambda: E.organisations(s, lieu), "organisation": lambda: E.organisation(s, m, mots), "flux": lambda: E.flux(s, m, lieu or "Terre")}[commande]())
+        print(E.flux(s, m, lieu or "Terre") if commande == "flux" else E.ecran(s, m, commande, mots))
 
 
 if __name__ == "__main__":

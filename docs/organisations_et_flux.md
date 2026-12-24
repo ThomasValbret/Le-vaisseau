@@ -2,7 +2,7 @@
 
 Complète [le monde autour du vaisseau](monde.md). Version 1, 24 décembre 2026. Tout ce qui suit est jouable, sauf la section 6.
 
-Le système solaire est occupé par **66 organisations inventées**, dont 37 sur Terre. Entre elles circulent des ressources, des humains et des informations.
+Le système solaire est occupé par une centaine d'organisations inventées, surtout sur Terre. Elles changent à chaque partie et ont une volonté propre : voir [système et volontés](systeme_et_volontes.md). Entre elles circulent des ressources, des humains et des informations.
 
 ## 1. L'idée
 
@@ -11,6 +11,8 @@ Le système solaire est occupé par **66 organisations inventées**, dont 37 sur
 La valeur de l'humain ne vient donc pas d'une règle à part : elle se voit dans ces flux.
 
 ## 2. Les organisations
+
+Le tableau donne les 66 organisations écrites à la main. Chaque partie en garde une partie, et en invente d'autres.
 
 | Lieu | Nombre | Qui |
 |---|---|---|
@@ -53,7 +55,7 @@ Dans les essais, environ une organisation sur cinq n'a toujours rien appris apr�
 
 **Ressources.** Huit ressources : métaux, eau, pièces, azote, vivres, médicaments, énergie, carburant. Un acheteur commande peu à un vendeur qu'il ne croit pas. Un embargo arrête la livraison, sauf la contrebande. Une grève divise les chargements par deux. Une pénurie durable use les réserves de la faction.
 
-**Humains.** On voyage pour le travail, les études, la foi ou l'exil. Un voyageur sur cinquante reste.
+**Humains.** On voyage pour le travail, les études, la foi ou l'exil. Un voyageur sur cinquante reste. Hors de la Terre, la population suit la place dans les habitats et leur santé.
 
 **Informations.** Politiques, humanitaires, militaires, marchandes et techniques.
 

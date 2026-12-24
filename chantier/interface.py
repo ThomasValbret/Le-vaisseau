@@ -4,7 +4,6 @@ from pathlib import Path
 
 from societe import ecrans as E
 from societe import reseau as SO
-from societe.catalogue import LIEUX
 from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS, libelle_effet, MONDE
 
 from . import allegeance as A
@@ -33,6 +32,9 @@ COMMANDER capitaine | verser N                vous, votre épargne, et ce que vo
 MONDE     monde | pourquoi N                  les faits récents, et la chaîne de leurs causes
           nouvelles | flux                    ce que l'on entend ici, et ce qui circule
           organisations [LIEU] | organisation NOM
+          personnalites [LIEU] | personnalite NOM   qui compte, et ce qui les pousse
+          astres [LIEU] | astre NOM           le système solaire, ses gisements, ses propriétaires
+          habitats [LIEU] | habitat NOM       où l'on vit, sous quelles règles, dans quelles pièces
 ÉVOLUER   dotation N                          N crédits relationnels ONU contre de l'acier
           port                                ce que l'on peut acquérir ici, aujourd'hui
           technos | technos CHAMP | techno NOM
@@ -430,14 +432,13 @@ def executer(c, ligne):
             return c, E.nouvelles(c.societe, c.monde), True
         if cmd == "flux":
             return c, E.flux(c.societe, c.monde, c.lieu), True
-        if cmd == "organisations":
-            lieu = next((l for l in LIEUX if args and l.lower() == args[0].lower()), None)
-            if args and not lieu:
-                raise Interdit("Lieux : " + ", ".join(LIEUX) + ".")
-            return c, E.organisations(c.societe, lieu), True
-        if cmd == "organisation":
-            argument()
-            return c, E.organisation(c.societe, c.monde, " ".join(args)), True
+        if cmd in E.LISTES or cmd in E.FICHES:
+            if cmd in E.FICHES:
+                argument()
+            try:
+                return c, E.ecran(c.societe, c.monde, cmd, " ".join(args)), True
+            except ValueError as e:
+                raise Interdit(str(e))
         if cmd == "rythme":
             c.regler_rythme(argument())
             return c, ecran_vie(c), True
