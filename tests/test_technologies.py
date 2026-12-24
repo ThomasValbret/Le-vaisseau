@@ -8,6 +8,7 @@ from technologies.bord import APERCU_DEPART, COMPRISE, UTILISEE, Bord, Refus
 from technologies.catalogue import DOMAINES, INSTALLATIONS, MONDE, SPECIFIQUES, TECHNOS, VAISSEAU, libelle_effet
 from technologies.monde import Monde
 from technologies.page import ecrire
+from technologies.principes import CONFLIT, PRINCIPES, accepte, chance_conflit, conflictuelles, heurts, objets_refuses
 from technologies.partie import BRANCHES_DEPART, FILIERES, ORDRE, REVELATIONS, Arbre
 
 GRAINES = range(30)
@@ -304,6 +305,25 @@ class Civilisation(unittest.TestCase):
         self.assertFalse(m.disponible(id_, "Lune"))
         m.mois += 18
         self.assertTrue(m.disponible(id_, "Lune"))
+
+
+class Principes(unittest.TestCase):
+    def test_chaque_principe_a_ses_conflits(self):
+        for p in PRINCIPES:
+            self.assertTrue([t for t in conflictuelles() if heurts(t).get(p) == CONFLIT], p)
+        self.assertTrue(40 < len(conflictuelles()) < 120)
+
+    def test_le_conflit_est_presque_certain_la_ou_quelqu_un_y_tient(self):
+        self.assertGreaterEqual(chance_conflit("selection_embryons", {"naissance"}), 90)
+        self.assertEqual(chance_conflit("selection_embryons", {"partage"}), 0)
+        self.assertEqual(chance_conflit("titane", set(PRINCIPES)), 0)
+
+    def test_une_communaute_non_violente_n_a_pas_d_armes(self):
+        refus = objets_refuses({"non_violence"})
+        self.assertIn("laser_leger", refus)
+        self.assertIn("missile_leger", refus)
+        self.assertNotIn("tuile:serre", refus)
+        self.assertTrue(accepte({"non_violence"}, "antimissile"), "se protéger reste permis")
 
 
 class Page(unittest.TestCase):

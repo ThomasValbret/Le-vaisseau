@@ -1,0 +1,107 @@
+# Combat : armes, défenses, guerre électronique, drones, équipe rouge, abordage
+X | tuile:arme | Tourelle | tir_rapproche, +munitions_atelier, +controle_vibrations |
+X | tuile:lance_missiles | Lance-missiles | guidage_autonome, +salve_coordonnee, +munitions_atelier |
+X | tuile:antimissile | Antimissiles | antimissile, +detection_precoce |
+X | tuile:bouclier | Bouclier magnétique | bouclier, +magnetosphere_artificielle, +bouclier_module, +controle_plasma |
+X | tuile:hangar | Hangar à drones | baie_drones, +drone_escorte, +drone_ravitailleur |
+X | tuile:baie_intrusion | Baie d'intrusion | equipe_rouge, +outils_specialises, +empreinte_attaquant |
+X | tuile:navette | Baie de navette | navette_bord, +appontage_mouvant, +collier_universel |
+X | poste:hacker | Hacker de bord | poste_hacker, +veille_reseau, +hygiene_numerique |
+X | poste:equipe_rouge | Chef de l'équipe rouge | equipe_rouge, +centre_rouge |
+X | poste:armement | Officier d'armement | doctrine_retenue, +doctrine_choc, +doctrine_defensive |
+X | piece:nid | Nid de drones | baie_drones, +usine_drones, +drones_mineurs |
+S | salle_tir | Central de tir | salve_coordonnee, +doctrine_choc, +doctrine_retenue, +ia_tactique | une seule personne dit « feu » [tir+8 missiles+4]
+S | soute_munitions | Atelier à munitions | munitions_atelier, +cibles_fusion | faire ses obus pendant le voyage [missiles+10 securite-3]
+S | salle_lentille | Salle du laser lourd | laser_combat, +lentille_plasma, +miroirs_adaptatifs | tout le vaisseau vise [energie_tir+15 chaleur+6]
+S | poste_triage | Poste de triage | triage_combat, +survivabilite, +chirurgie_sas | qui d'abord ? [soin+8 securite+4]
+S | central_secours | Central de secours | redondance, +survivabilite, +ligne_analogique | un second cerveau, à l'autre bout [securite+8 piratage+4]
+S | poste_brouillage | Poste de guerre électronique | analyse_signaux, +brouillage_cible, +deception_tactique, +defense_mobile | écouter, mentir, se taire [brouillage+12 leurres+5]
+S | chambre_silence | Chambre du silence | silence_total, +emission_furtive, +champ_mimetique | le vaisseau retient son souffle [discretion+15 transmission-8]
+S | salle_isolee | Salle isolée | salle_isolee, +systeme_cloisonne, +sanctuaire_humain, +ligne_analogique | aucun câble n'en sort [piratage+15 autorite+3]
+S | centre_rouge | Centre rouge | centre_rouge, +ia_rouge, +failles_inedites, +cyber_autonome | attaquer, avec un avocat dans la pièce [piratage+12 brouillage+15]
+S | atelier_drones | Atelier d'assemblage de drones | drone_haute_acceleration, +usine_drones, +atelier_flexible | on y monte un drone comme un fusil [fabrication+5 heures-3]
+S | berceau_essaim | Berceau à essaim | essaims, +essaim_garde, +microrobotique | deux cents petites choses qui dorment [antimissile+8 leurres+6]
+S | poste_pilotes | Poste des pilotes à distance | teleoperation, +ordre_humain, +corps_distant, +mains_partagees | être là-bas sans y être [manoeuvre+4 autorite+2]
+S | vestibule_accueil | Sas d'accueil | protocole_accueil, +quarantaine_sas, +chantier_accueil, +collier_universel | recevoir une ambassadrice, ou un malade [appuis+5 securite+4]
+S | tunnel | Tunnel d'accostage | tunnel_souple, +appontage_mouvant, +collier_universel | relier deux coques qui bougent [securite+3 heures-2]
+S | cellule | Cellules | mandat_visite, +armes_non_letales, +defense_coursives | un prisonnier vivant vaut un procès [autorite+4 securite+3]
+M | tourelles_coursive | Tourelles de coursive | defense_coursives, +armes_non_letales, +portes_intelligentes | tirent des filets, par défaut [securite+8 surveillance_bord+3] dans=porte
+M | pieges_numeriques | Pots de miel | piege_numerique, +retour_envoyeur, +empreinte_attaquant | un faux vaisseau dans le vrai [piratage+8] dans=baie_intrusion
+M | banc_failles | Banc de failles | failles_inedites, +divulgation, +preuve_vulnerabilite, +audit_materiel | publier ou garder ? [piratage+6 brouillage+6] dans=baie_intrusion
+M | agent_double | Agent double logiciel | double_agent_logiciel, +infiltration_drone, +porte_derobee | leur drone travaille pour nous [brouillage+12] dans=centre_rouge
+M | cage_durcie | Cage durcie | durcissement, +impulsion_electromagnetique, +redondance | survit à l'éclair [piratage+4 securite+5] dans=salle_calcul
+M | bouclier_mental | Filtre à récits | bouclier_cognitif, +vaccin_rumeur, +guerre_recits | l'équipage doute au bon moment [moral+3 securite+4] dans=salle_commune
+M | plasma_regule | Régulateur de plasma | controle_plasma, +bouclier_plasma, +bouclier_module | tient un voile de feu à distance [bouclier+12 chaleur+4] dans=bouclier
+P | tireur_laser | Pointeur laser | laser_combat, +lentille_plasma, +laser_rayons_x | attend que ça chauffe [energie_tir+8 tir+4] specialite=armement
+P | artilleur | Artilleur | tir_rapproche, +projectiles_relativistes, +munitions_atelier | calcule où vous serez [tir+7] specialite=armement
+P | brouilleur_humain | Officier de guerre électronique | brouillage_cible, +analyse_signaux, +echo_fantome, +brouillage_capteurs_laser | fait croire à six vaisseaux [brouillage+10 leurres+6] specialite=transmissions
+P | pilote_drones | Chef d'escadrille | drone_escorte, +ordre_humain, +flotte_mixte, +essaims | mène douze machines, garde le dernier mot [manoeuvre+4 tir+4] specialite=armement
+P | mecano_drones | Mécanicien de drones | baie_drones, +robots_entretien, +usine_drones | leur donne des noms [entretien-5 fabrication+3] specialite=machines
+P | pilote_navette | Pilote d'appontage | appontage_mouvant, +navette_bord, +appontage_furtif | se pose sur une toupie [manoeuvre+3 securite+3] specialite=navigation
+P | negociant_failles | Chasseur de failles | failles_inedites, +ingenierie_sociale, +ia_rouge | entre par la porte, avec un sourire [piratage+8] specialite=piratage
+P | analyste_attaque | Analyste d'attaques | empreinte_attaquant, +veille_reseau, +retour_envoyeur, +divulgation | reconnaît une main à ses fautes [piratage+7 temoignage+3] specialite=piratage
+P | secouriste_espace | Secouriste de l'espace | sauvetage_epave, +exfiltration, +sauvetage_capsule, +drone_secours | va chercher ceux qui ne répondent plus [appuis+4 soin+4] specialite=securite
+P | sapeur | Sapeur d'abordage | decoupe_coque, +abordage_eva, +tunnel_souple, +equipe_abordage | ouvre un vaisseau sans tuer personne [securite+5] specialite=securite
+O | fusil_filet | Fusil à filet | armes_non_letales, +equipe_abordage | sans recul, ou presque [sortie+8] place=main
+O | charge_porte | Charge de découpe | decoupe_coque, +tungstene | dix secondes, puis courir [sortie+6] place=main
+O | brouilleur_poche | Brouilleur de poche | brouillage_cible, +brouillage_capteurs_laser | les tourelles hésitent [sortie+12] place=poche
+O | cle_intrusion | Clé d'intrusion | intrusion_materielle, +outils_specialises, +prise_controle | une seule prise suffit [travail+5 sortie+8] place=poche
+O | armure_assaut | Armure d'assaut | combinaison_blindee, +blindage_reactif, +exosquelettes | lourde, donc on l'aime [sortie+25 travail-4] place=corps
+H | arsenal | Arsenal orbital | desarmement, +munitions_atelier, +missile_fusion_etage, +verification_traites | on y compte les bombes, ou on en fait [conflits+3] risque=explosion
+H | usine_drones | Usine de drones | usine_drones, +robots_reproducteurs, +flotte_mixte, +drones_affranchis | cent par jour, sans lumière [conflits+2 ia+2 prosperite+1] risque=prise de contrôle
+H | centre_cyber | Centre de défense numérique | cyber_autonome, +centre_rouge, +ia_rouge, +hygiene_numerique | la guerre y est déjà commencée [surveillance+2 conflits+1] risque=retournement
+H | base_sauvetage | Base de sauvetage | stations_refuges, +drone_secours, +sauvetage_epave, +exfiltration | la seule base que tous saluent [conflits-2 sante+1] risque=afflux
+E | batterie_laser | Batterie laser | defense_laser_ponctuelle, +laser_combat | arrête un essaim, pas une armée [conflits+1] dans=arsenal
+E | faux_ports | Balises trompeuses | echo_fantome, +essaim_leurre, +usurpation_identite, +champ_mimetique | trois ports, dont un vrai [conflits+1 verite+1] dans=poste
+A | canon_court | Canon à tir rapide | tir_rapproche, +munitions_atelier | un mur de plomb [genre=cinetique degats=90 portee=300 cadence=30 munitions=600 chaleur=20 masse=250 kw=10 sur=dbs]
+A | canon_rail | Canon électromagnétique | aimants_haute_temperature, tir_rapproche, +supercondensateurs, +tungstene | dix kilomètres par seconde [genre=cinetique degats=260 portee=2500 cadence=6 munitions=120 chaleur=60 masse=1400 kw=300 sur=dbs prises=2]
+A | canon_relativiste | Lanceur relativiste | projectiles_relativistes, +fusion_pulsee | on tire hier ce qui touche demain [genre=cinetique degats=900 portee=60000 cadence=1 munitions=12 chaleur=400 masse=40000 kw=4000 sur=bs]
+A | missile_leger | Missile à guidage autonome | guidage_autonome, +salve_coordonnee, +ergols_denses | pense tout seul pendant quatre minutes [genre=missile degats=300 portee=20000 cadence=2 munitions=4 chaleur=5 masse=600 kw=2 sur=dbs]
+A | missile_lourd | Missile à étage de fusion | missile_fusion_etage, +fusion_compacte | trop rapide pour être discuté [genre=missile degats=650 portee=90000 cadence=1 munitions=2 chaleur=10 masse=3500 kw=4 sur=dbs prises=2]
+A | essaim_munitions | Nuée de rôdeurs | essaims, guidage_autonome, +microrobotique, +decision_machine | cent insectes et une idée fixe [genre=essaim degats=120 portee=5000 cadence=10 munitions=100 chaleur=10 masse=700 kw=10 sur=dbs]
+A | laser_leger | Laser de drone | laser_combat, +films_minces, +thermophotovoltaique | aveugle d'abord, perce ensuite [genre=faisceau degats=80 portee=1500 cadence=10 munitions=0 chaleur=120 masse=300 kw=150 sur=dbs]
+A | laser_lourd | Laser lourd | laser_combat, +lentille_plasma, +miroirs_adaptatifs | fond un radiateur à neuf mille kilomètres [genre=faisceau degats=260 portee=9000 cadence=6 munitions=0 chaleur=500 masse=6000 kw=1500 sur=bs]
+A | laser_x | Laser à rayons X | laser_rayons_x, +accelerateurs_compacts | aucun miroir ne l'arrête [genre=faisceau degats=520 portee=30000 cadence=3 munitions=0 chaleur=700 masse=15000 kw=3000 sur=bs]
+A | faisceau_ions | Faisceau de particules | faisceau_particules, +accelerateurs_compacts, +grilles_electrostatiques | brûle l'électronique avant la coque [genre=faisceau degats=200 portee=4000 cadence=4 munitions=0 chaleur=250 masse=2500 kw=500 sur=dbs prises=2]
+A | faisceau_neutre | Faisceau neutre | faisceau_neutre, +source_muons | ignore les boucliers magnétiques [genre=faisceau degats=340 portee=9000 cadence=3 munitions=0 chaleur=400 masse=9000 kw=1200 sur=bs]
+A | canon_plasma | Canon à plasma | canon_plasma, +controle_plasma, +plasma_non_thermique | court, laid, efficace [genre=cinetique degats=420 portee=120 cadence=4 munitions=0 chaleur=350 masse=1800 kw=450 sur=dbs prises=2]
+A | bombe_impulsion | Tête à impulsion | impulsion_electromagnetique, +missile_fusion_etage | tout s'éteint, sauf les gens [genre=brouilleur degats=500 portee=8000 cadence=1 munitions=2 chaleur=5 masse=500 kw=3 sur=dbs]
+A | brouilleur_actif | Brouilleur offensif | brouillage_cible, +analyse_signaux, +brouilleur_quantique | coupe la parole aux drones d'en face [genre=brouilleur degats=120 portee=6000 cadence=6 munitions=0 chaleur=60 masse=220 kw=90 brouillage=300 sur=dbs]
+A | aveugleur | Laser aveuglant | brouillage_capteurs_laser, +liaison_laser | plus d'yeux, mais personne n'est mort [genre=brouilleur degats=60 portee=9000 cadence=12 munitions=0 chaleur=40 masse=120 kw=50 brouillage=120 sur=dbs]
+A | mines | Mines en orbite | mines_orbitales, +drones_mineurs, +guidage_autonome | posées ce soir, oubliées dans vingt ans [genre=missile degats=450 portee=200 cadence=1 munitions=8 chaleur=0 masse=1200 kw=1 sur=dbs prises=2]
+A | harpon | Harpon | harpon, +capture_drones, +nanotubes | attraper plutôt que détruire [genre=cinetique degats=40 portee=20 cadence=1 munitions=6 chaleur=5 masse=300 kw=10 sur=db]
+A | charge_antimatiere | Charge à antimatière | arme_antimatiere, +piegeage_antimatiere | une arme que chacun jure ne pas avoir [genre=missile degats=1000 portee=90000 cadence=1 munitions=1 chaleur=5 masse=2000 kw=40 sur=dbs prises=2]
+A | module_frappe | Frappe sur module | frappe_module, +imagerie_neutrinos, +ia_tactique | vise le réacteur, épargne les dortoirs [genre=missile degats=380 portee=20000 cadence=1 munitions=3 chaleur=5 masse=800 kw=6 sur=dbs]
+A | charge_intrusion | Charge d'intrusion | infiltration_drone, +intrusion_materielle, +ia_rouge | se colle à la coque et tape à la porte [genre=intrusion degats=80 portee=50 cadence=1 munitions=3 chaleur=2 masse=90 kw=5 brouillage=350 sur=d]
+D | canon_ponctuel | Canon antimissile | antimissile, +detection_precoce, +tungstene | dernière chance, à trente kilomètres [genre=canon degats=90 portee=300 cadence=12 missile=550 cinetique=50 essaim=600 masse=400 kw=20 sur=dbs]
+D | laser_ponctuel | Laser antimissile | defense_laser_ponctuelle, +laser_combat, +veille_optique | un missile à la fois, très vite [genre=laser degats=80 portee=2000 cadence=8 missile=650 essaim=450 masse=350 kw=180 chaleur=140 sur=dbs]
+D | contre_missile | Contre-missile | antimissile, +interception_relativiste, +salve_coordonnee | un missile qui n'aime pas les missiles [genre=antimissile degats=250 portee=8000 cadence=4 munitions=16 missile=700 essaim=150 masse=900 kw=5 sur=dbs]
+D | garde_essaim | Essaim de garde | essaim_garde, +essaims, +ecran_debris | se jette devant [genre=antimissile degats=60 portee=100 cadence=10 missile=500 cinetique=250 essaim=600 masse=500 kw=15 sur=dbs]
+D | champ_mines | Champ de mines veilleuses | mines_orbitales, +detection_precoce, +decision_machine | personne n'approche sans être invité [genre=antimissile degats=450 portee=500 cadence=1 missile=50 essaim=150 masse=8000 kw=5 sur=s]
+D | leurres | Leurres actifs | leurres_actifs, +echo_fantome, +essaim_leurre | six vaisseaux, un seul saigne [genre=leurre missile=450 faisceau=100 essaim=300 masse=120 kw=10 sur=dbs]
+D | nuage | Nuage ablatif | nuage_ablatif, +refroidissement_sacrificiel | de la poussière entre le laser et nous [genre=blindage faisceau=550 cinetique=80 brouilleur=200 masse=600 kw=0 sur=dbs]
+D | miroirs | Miroirs adaptatifs | miroirs_adaptatifs, +films_minces | renvoient la lumière, sauf les rayons X [genre=blindage faisceau=650 brouilleur=150 masse=450 kw=20 sur=dbs]
+D | blindage_explosif | Blindage réactif | blindage_reactif, +blindage_gradue, +tungstene | explose le premier [genre=blindage cinetique=500 missile=250 masse=900 kw=0 blindage=150 sur=dbs]
+D | ecran | Écran à débris | ecran_debris, +bouclier_poussiere, +ancrage_impact | une tôle, un vide, une tôle [genre=blindage cinetique=350 essaim=250 masse=500 blindage=80 kw=0 sur=dbs]
+D | voile_magnetique_defense | Bouclier de zone | magnetosphere_artificielle, +bouclier, +supraconducteur_ambiant | dévie ce qui porte une charge [genre=bouclier brouilleur=600 cinetique=150 masse=12000 kw=2500 sur=bs]
+D | voile_plasma | Voile de plasma | bouclier_plasma, +controle_plasma, +bouclier_thermique_actif | un soleil mince autour du vaisseau [genre=bouclier faisceau=500 brouilleur=400 missile=200 essaim=400 masse=15000 kw=4000 sur=bs]
+D | cage_faraday | Durcissement | durcissement, +redondance, +survivabilite | l'éclair passe, la machine reste [genre=durcissement brouilleur=600 masse=120 kw=0 protection=250 sur=dbs]
+D | garde_numerique | Garde numérique | cyber_autonome, +ia_tactique, +logiciel_prouve, +mise_a_jour_sure | une IA qui ne garde qu'une porte [genre=garde_ia intrusion=650 masse=20 kw=8 protection=350 sur=dbs]
+D | saut_frequence | Liaison mouvante | defense_mobile, +codes_correcteurs, +veille_reseau | change de voix mille fois par seconde [genre=durcissement intrusion=350 brouilleur=150 masse=10 kw=4 protection=250 sur=dbs]
+D | contre_brouilleur | Contre-brouilleur | analyse_signaux, +deception_tactique, +retour_envoyeur | écoute celui qui brouille, et vise [genre=durcissement degats=60 portee=6000 cadence=4 brouilleur=350 intrusion=200 masse=160 kw=60 brouillage=200 protection=150 sur=dbs]
+D | silence | Mode silence | silence_total, +camouflage_thermique, +champ_mimetique | ce que l'on ne voit pas, on ne le vise pas [genre=leurre missile=350 faisceau=350 cinetique=350 essaim=300 masse=60 kw=5 signature=-120 sur=db]
+D | coupe_circuit | Coupe-liaison | liaison_fragile, +arret_urgence, +ordre_humain | plutôt sourd que retourné [genre=garde_ia intrusion=500 masse=5 kw=0 protection=150 autonomie=2 sur=d]
+D | intercepteur_lointain | Intercepteur relativiste | interception_relativiste, +frappe_module, +essaim_garde | défendre avant l'horizon [genre=antimissile degats=700 portee=60000 cadence=1 munitions=8 missile=850 cinetique=500 masse=9000 kw=200 sur=bs]
+C | gyroscopes | Roues d'inertie | volants_inertie, +drone_haute_acceleration | font tourner la masse sans ergols [masse=120 couple=4000 kw=15]
+C | tuyeres_attitude | Tuyères d'attitude | manoeuvre_evasive, +vectorisation, +drone_haute_acceleration | brusques, et gourmandes [masse=80 couple=20000 poussee=3000 ejection=2500 kw=2]
+C | gyroscopes_supra | Gyroscopes supraconducteurs | supraconducteur_ambiant, +aimants_haute_temperature | demi-tour en deux secondes [masse=300 couple=60000 kw=50]
+C | cabine_pilote | Cabine à pilote | pilote_embarque, +endurance_g, +ordre_humain | quelqu'un à qui l'on peut demander des comptes [masse=900 ia=600 autonomie=20 kw=15 protection=500 passagers=1 g_max=9 prises=2]
+C | meneur | Meneur d'essaim | essaims, +flotte_mixte, +drones_combat | un cerveau pour vingt [masse=120 ia=350 liaison=300 autonomie=4 kw=20 mene=20]
+C | berceau_leurres | Lance-leurres | leurres_actifs, +essaim_leurre | se multiplie par six [masse=150 leurres=6 kw=5]
+C | bras_capture | Bras de capture | capture_drones, +robots_mous, +harpon | rapporte l'ennemi à la maison [masse=260 kw=20 capture=1]
+C | relais_drone | Relais de drones | drone_relais, +antenne_reseau, +relais_prives | allonge la voix de l'escadrille [masse=140 liaison=500 kw=30 signature=40]
+C | perche_ravitaillement | Perche de ravitaillement | drone_ravitailleur, +ravitaillement_vol | ce qu'il porte n'est pas pour lui [masse=130 kw=5 donne=1]
+C | outils_mineurs | Outils de mine | drones_mineurs, +extraction_autonome, +decoupe_coque | un ouvrier que l'on peut armer [masse=400 kw=60 outils=1 prises=2]
+C | trousse_secours_drone | Treuil de secours | drone_secours, +sauvetage_epave, +ligne_vie_intelligente | ramasse les naufragés [masse=180 kw=10 secours=1]
+C | voix_affranchie | Module d'affranchissement | drones_affranchis, +droits_ia | peut refuser un ordre [masse=10 kw=1 autonomie=15 protection=300]
+C | faux_visage | Signature empruntée | usurpation_identite, +appontage_furtif, +vaisseau_fantome | s'annonce comme un cargo [masse=40 kw=8 signature=-90 brouillage=80]

@@ -1,0 +1,91 @@
+# Esprit : équipage, capteurs, transmissions, secret, calcul, IA, témoignage
+X | tuile:pilotage | Poste de pilotage | simulateur_bord, +fusion_donnees, +interface_naturelle |
+X | tuile:transmissions | Transmissions | antenne_reseau, +codes_correcteurs, +priorite_vitale |
+X | tuile:archive | Archive scellée | registre_scelle, +journal_scelle, +chaine_garde |
+X | tuile:capteur | Capteurs | radar_passif, +interferometrie, +spectrometrie_distance, +capteurs_quantiques |
+X | tuile:automate | Automate de zone | pont_automatise, +systeme_cloisonne, +logiciel_prouve |
+X | tuile:couchette | Couchettes | espace_intime, +espace_garanti |
+X | objet:liseuse | Bibliothèque d'étude | compagnonnage, +apprentissage_sommeil |
+X | objet:carnet | Carnet de papier numéroté | protocole_temoin, +memoire_entrainee |
+X | objet:instrument | Instrument de musique | langue_bord, +deuil_bord |
+X | objet:couchette_silence | Couchette silencieuse | espace_intime, +lumiere_circadienne |
+X | piece:temoins | Salle des témoins | protocole_temoin, +double_temoin, +institut_verite |
+X | piece:ecole | École | education_critique, +culture_generation |
+X | piece:cerveau | Salle des calculateurs | calculateurs_massifs, +calcul_reparti, +calcul_optique |
+X | equipement:correspondance | Cabine de correspondance | accuse_reception, +transmission_holographique |
+S | simulateur | Simulateur de bord | simulateur_bord, +realite_immersive, +simulation_multiphysique | mourir dix fois avant la vraie manœuvre [apprentissage+10 tir+3]
+S | salle_commune | Salle commune | mediation, +bord_transparent, +animal_bord, +langue_bord | là où les disputes finissent [moral+8 fatigue-3]
+S | quartier_familles | Quartier des familles | familles_bord, +culture_generation, +droits_parentaux | des enfants qui courent dans le couloir [moral+10 masse+3 securite-3]
+S | chambre_deuil | Chambre du souvenir | deuil_bord, +memoire_equipage, +recuperation_corps | une porte que l'on ferme doucement [moral+5]
+S | observatoire | Observatoire | interferometrie, +spectrometrie_distance, +gravimetrie, +veille_optique | voir avant d'être vu [capteurs+12 apprentissage+3]
+S | poste_ondes | Chambre à ondes de gravité | ondes_gravitationnelles, +detecteurs_quantiques | entend passer une masse que rien ne montre [capteurs+15]
+S | chambre_neutrinos | Chambre à neutrinos | imagerie_neutrinos, +neutrinos_message | voit un réacteur à travers une lune [capteurs+18 masse+6]
+S | relais_quantique | Salle quantique | repeteurs_quantiques, +intrication_distribuee, +memoire_quantique | un secret que la physique garde [chiffrement+20 transmission+4]
+S | coffre_cles | Coffre des clés | partage_secret, +cles_uniques, +cles_vivantes, +testament_numerique | trois personnes pour l'ouvrir [chiffrement+8 temoignage+4]
+S | chambre_sceaux | Chambre des sceaux | sceau_quantique, +sceaux_physiques, +objets_non_clonables | un pli dont on prouve qu'il est resté clos [temoignage+15 appuis+3]
+S | salle_calcul | Salle de calcul | calculateurs_massifs, +calcul_optique, +calcul_approche, +calcul_reparti | la pièce la plus chaude après le réacteur [apprentissage+8 ia+6 chaleur+4]
+S | coeur_quantique | Cœur quantique | calcul_quantique, +calcul_quantique_corrige, +simulation_quantique, +cassage_quantique | ouvre ce que l'on croyait fermé [piratage+5 apprentissage+10 ia+4]
+S | matiere_pensante | Mur de matière calculante | matiere_calculante, +calcul_exa_bas, +calcul_reversible | la cloison réfléchit [ia+20 apprentissage+15]
+S | chambre_ia | Chambre de l'IA | ia_specialisee, +ia_locale_stricte, +memoire_ia_locale, +ia_bridee | elle ne sort pas de cette pièce [ia+8 franchise+5]
+S | parloir_ia | Parloir de l'IA | personnalite_ia, +droits_ia, +ia_explicable, +conscience_mesuree | lui demander pourquoi, et noter la réponse [franchise+12 moral+3]
+S | sanctuaire_superieur | Enceinte de l'intelligence bornée | superintelligence, ia_bridee, +ia_generale_bornee | on lui pose une question par jour [ia+35 autorite-12 franchise-5]
+S | salle_preuves | Cabinet des preuves | reconstruction_scene, +detection_mensonge, +provenance_totale, +detection_synthese | refaire la scène, sans la réinventer [temoignage+12]
+S | tribunal_bord | Salle du tribunal | tribunal_faits, +ia_droit, +arbitrage | juger loin de tout juge [temoignage+8 appuis+5]
+S | poste_messagers | Bureau des messagers | messagers_physiques, +serment, +secret_source, +double_temoin | ceux qui portent une nouvelle, et la disent [temoignage+6 autorite+4]
+M | table_tactique | Table tactique | ia_tactique, +fusion_donnees, +reseau_sondes | tout le combat sur deux mètres [tir+6 capteurs+3] dans=pilotage
+M | navigateur_etoiles | Navigateur à pulsars | navigation_pulsars, +ia_navigation, +atomes_froids | sait où l'on est, sans personne [manoeuvre+3 securite+3] dans=pilotage
+M | conseiller_traites | Conseiller diplomatique | ia_diplomatique, +ia_droit, +ia_explicable | lit les silences d'un ambassadeur [appuis+6 franchise-2] dans=transmissions
+M | boite_ia | Coffret noir de l'IA | ia_boite_noire, +ia_explicable, +journal_scelle | ce qu'elle savait, et quand [franchise+8] dans=chambre_ia
+M | arret_ia | Levier d'arrêt | arret_urgence, +ia_bridee, +logiciel_prouve | un vrai levier, rouge, sans logiciel [securite+6 piratage+4] dans=pilotage
+M | veilleuse | IA veilleuse | ia_veilleuse, +ia_specialisee | tient le quart de nuit, sans rien décider [fatigue-6 ia+3] dans=pilotage
+M | borne_langage | Interphone naturel | interface_naturelle, +langue_bord | on lui parle comme à quelqu'un [heures-2 moral+1] dans=salle_commune
+M | detecteur_faux | Détecteur de faux | detection_synthese, +marquage_images, +faux_adaptatifs, +verite_statistique | toujours une année de retard [temoignage+6] dans=transmissions
+M | laser_com | Laser de liaison | liaison_laser, +codes_correcteurs, +emission_furtive | un fil de lumière que l'on n'intercepte pas [transmission+10 discretion+4] dans=transmissions
+M | grande_oreille | Antenne dépliable | grande_antenne, +antenne_reseau, +interception_optique | entend un murmure depuis Jupiter [transmission+12 capteurs+4 discretion-3] dans=transmissions
+M | cadre_holo | Cadre de présence | transmission_holographique, +presence_reelle, +accuse_reception | presque là, et c'est le problème [moral+4 appuis+2] dans=salle_commune
+M | radar_q | Radar quantique | radar_quantique, +capteurs_quantiques, +source_photons | un écho que l'on ne peut pas imiter [capteurs+14] dans=capteur
+M | lidar_bord | Lidar d'approche | lidar, +capteurs_coque | mesure un écrou à dix kilomètres [capteurs+4 securite+2] dans=capteur
+M | peau_sensible | Coque sensible | capteurs_coque, +films_minces | le vaisseau sent qu'on le touche [capteurs+8 securite+5] dans=coque
+M | horloge_atomique | Horloge à atomes froids | atomes_froids, +balises_communes, +synchronisation_mondes | tout le secret tient à l'heure juste [transmission+3 capteurs+3] dans=transmissions
+M | memoire_cristal | Bibliothèque de cristal | memoire_cristal, +memoire_equipage, +histoire_quantitative | dix mille ans de garantie [temoignage+5] dans=archive
+M | console_blanche | Console sans mouchard | audit_materiel, +calcul_confidentiel, +porte_derobee, +bus_ouvert | chaque puce a été ouverte [piratage+8] dans=salle_calcul
+M | verrou_logiciel | Mises à jour prouvées | mise_a_jour_sure, +logiciel_prouve, +bus_proprietaire | rien ne s'installe sans preuve [piratage+6] dans=salle_calcul
+M | double_fond | Double fond | double_fond, +caches_contrebande | ce que la douane ne trouvera pas [commerce+4 autorite-2] dans=soute
+P | temoin | Témoin assermenté | protocole_temoin, +memoire_entrainee, +serment, +temoins_libres | a vu, et peut le dire sous serment [temoignage+12] specialite=securite
+P | mediateur | Médiateur | mediation, +commandement_partage, +bord_transparent, +ethique_partagee | écoute les deux, puis le troisième [moral+6 appuis+3] specialite=intendance
+P | instructeur | Instructeur | compagnonnage, +polyvalence, +specialisation, +apprentissage_sommeil | celui qui laisse faire l'erreur [apprentissage+10] specialite=intendance
+P | cryptographe | Cryptographe | crypto_post_quantique, +preuve_sans_revelation, +crypto_quantique, +cles_vivantes | ne dit jamais tout [chiffrement+10] specialite=transmissions
+P | precepteur_ia | Précepteur d'IA | ia_generale_bornee, +personnalite_ia, +conscience_mesuree, +ia_partagee | l'élève dépasse le maître, et le sait [ia+8 franchise+8] specialite=science
+P | scientifique_ia | Chercheur assisté | ia_scientifique, +simulation_quantique, +ia_partagee | formule la question, vérifie la réponse [apprentissage+12] specialite=science
+P | saboteur_modeles | Empoisonneur de modèles | sabotage_modeles, +faux_adaptatifs, +usurpation_identite | apprend de fausses choses aux machines d'en face [brouillage+8] specialite=piratage
+P | astronome | Astronome de quart | veille_optique, +telescopes_exoplanetes, +lentille_solaire, +spectrometrie_distance | connaît le ciel par cœur, et ses trous [capteurs+7] specialite=science
+P | quartier_maitre | Maître de discipline | discipline_navale, +serment, +commandement_partage | on lui obéit parce qu'il obéit aussi [autorite+5 securite+5 moral-2] specialite=securite
+O | cristal_perso | Cristal de mémoire | memoire_cristal, +testament_numerique | une vie entière dans la poche [parole+6 humeur+2] place=poche
+O | badge_unique | Badge impossible à copier | objets_non_clonables, +cles_uniques, +identite_anonyme | c'est vraiment vous [parole+4 sortie+2] place=poche
+O | brouilleur_visage | Brouilleur d'identité | brouilleur_identite, +identite_anonyme, +anonymat_public | la foule vous oublie [sortie+6 parole-6] place=corps
+O | lunettes_faits | Lunettes d'aide au constat | marquage_images, +reconstruction_scene, +affichage_visiere | horodate ce que l'on regarde [parole+10] place=corps
+O | casque_immersif | Casque d'immersion | realite_immersive, +presence_reelle, +apprentissage_sommeil | s'entraîner dans sa couchette [etude+20 humeur+1] place=cabine
+O | compagnon | Compagnon animal | animal_bord, +espace_garanti | un chat, dans un vaisseau de guerre [humeur+6 moral+2] place=cabine
+O | sceau_personnel | Sceau personnel | sceaux_physiques, +chaine_garde, +registre_scelle | de la cire, à l'âge des machines [parole+8] place=poche
+H | institut_faits | Institut de la vérité | institut_verite, +verite_statistique, +provenance_totale, +detection_mensonge | on y établit les faits, et l'on en rit parfois [verite-3 conflits-1] risque=prise de contrôle
+H | cour_faits | Cour des faits | tribunal_faits, +oubli_droit, +droits_parentaux, +ia_droit | le procès d'une image [verite-3] risque=partialité
+H | relais_monde | Relais de Lagrange | relais_lagrange, +relais_prives, +balises_communes, +intrication_distribuee | la voix d'un monde entier passe ici [prosperite+2 surveillance+1] risque=coupure
+H | oeil_solaire | Télescope à lentille solaire | lentille_solaire, +telescopes_exoplanetes, +ondes_gravitationnelles | voir les nuages d'un autre monde [proxima+5] risque=perte de contact
+H | antenne_etoiles | Antenne des étoiles | reseau_interstellaire, +neutrinos_message, +grande_antenne, +synchronisation_mondes | on y attend une réponse de huit ans [proxima+4] risque=faux message
+H | ferme_calcul | Ferme de calcul froide | calcul_exa_bas, +calcul_reversible, +calcul_reparti, +superintelligence | posée à l'ombre d'une lune [ia+4 prosperite+3] risque=surchauffe
+H | maison_ia | Maison des IA | droits_ia, +conscience_mesuree, +ia_partagee, +personnalite_ia | des citoyens sans visage [ia+4] risque=émeute
+H | banque_quantique | Banque quantique | monnaie_quantique, +crypto_quantique, +memoire_quantique | une monnaie que personne ne copie [prosperite+2 surveillance-1] risque=panne générale
+E | affiche_rumeurs | Carte des rumeurs | cartographie_rumeur, +education_critique, +temoins_libres | on suit un mensonge comme un orage [verite-2] dans=place
+E | bureau_sources | Bureau des sources | secret_source, +marche_temoignage, +oubli_droit | parler sans mourir [verite-1 surveillance-1] dans=temoins
+E | anneau_photons | Anneau à photons | optique_quantique, +source_photons, +crypto_quantique | le secret d'une ville [surveillance-1] dans=relais_monde
+E | sonde_veille | Bouées de veille | reseau_sondes, +sondes_eclaireuses, +detection_precoce | prévient trois heures avant [conflits-1] dans=gare
+C | cerveau_simple | Pilote automatique | ia_specialisee, +guidage_autonome, +calcul_approche | fait ce qu'on lui a dit, une fois [masse=20 ia=250 autonomie=4 kw=2]
+C | cerveau_tactique | IA tactique embarquée | ia_tactique, +calcul_neuromorphique, +decision_machine | choisit sa cible et son moment [masse=45 ia=550 autonomie=10 kw=8]
+C | cerveau_borne | IA générale bornée | ia_generale_bornee, +ia_explicable, +calcul_exa_bas | comprend l'ordre, et parfois le discute [masse=80 ia=850 autonomie=20 kw=20]
+C | cerveau_isole | IA hermétique | ia_locale_stricte, +logiciel_prouve, +systeme_cloisonne | aucune prise pour la pirater, ni pour la rappeler [masse=60 ia=450 autonomie=30 kw=8 protection=350]
+C | liaison_radio | Liaison radio | antenne_reseau, +codes_correcteurs, +priorite_vitale | simple, bavarde, facile à brouiller [masse=15 liaison=300 kw=3 signature=30]
+C | liaison_lumiere | Liaison laser | liaison_laser, +emission_furtive, +capteurs_quantiques | tant que l'on se voit, on se parle [masse=25 liaison=700 kw=4 protection=200]
+C | liaison_quantique | Liaison à clé quantique | crypto_quantique, +intrication_distribuee | peut être coupée, jamais imitée [masse=60 liaison=600 kw=10 protection=400]
+C | yeux_optiques | Boule optique | radar_passif, +veille_optique, +interferometrie | regarde sans émettre [masse=40 capteurs=300 kw=3]
+C | yeux_lidar | Lidar de poursuite | lidar, +fusion_donnees | précis, mais on le voit regarder [masse=60 capteurs=480 kw=12 signature=50]
+C | yeux_quantiques | Capteurs quantiques | capteurs_quantiques, +radar_quantique, +detecteurs_quantiques, +gravimetrie | démasque les leurres [masse=110 capteurs=750 kw=25]

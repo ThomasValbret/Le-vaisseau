@@ -1,0 +1,135 @@
+"""Les missions du port qui se règlent en combat : ce qu'il faut y réussir, et ce qu'en retient le client.
+
+Un choix de `chantier/travaux.py` qui porte la clé « combat » nomme un objectif d'ici. Le combat
+remplace alors le choc écrit : ses dégâts sont réels, et son issue décide de la paie et de l'éclat.
+"""
+
+SCENES = ("interception", "abordage", "assaut")  # étapes d'une dépêche, jouées par campagne.scene
+VAINCU = ("reddition", "perdu")
+CARGOS = 4
+TENUE = 700              # état moyen des modules sous lequel le port vous croit vaincu
+
+# adversaire et options : passés au combat. but : ce que l'équipage entend avant le premier pas.
+OBJECTIFS = {
+    "escorte": {"adversaire": "drones", "options": {"cargos": CARGOS, "couverture": 500},
+                "but": "Quatre cargos vous suivent. Un missile sur deux qui passe votre défense est pour eux, et chaque cargo perdu coûte un cinquième du gain."},
+    "bouclier": {"adversaire": "drones", "options": {"cargos": CARGOS, "couverture": 200},
+                 "but": "Vous volez au milieu des cargos. Un missile sur cinq seulement leur est destiné : les autres sont pour vous."},
+    "arraisonner": {"adversaire": "pirate", "options": {},
+                    "but": "Le client le veut arrêté, pas détruit. Abîmez-le jusqu'à ce qu'il cède, ou appelez-le quand il faiblit. Son équipage est jeune."},
+    "passer": {"adversaire": "barrage", "options": {},
+               "but": "Tenez jusqu'à ce que les trajectoires s'écartent, sans tirer sur lui : ni missiles, ni drones en attaque, ni laser sous 9 000 km. Vos modules doivent rester à 70 % en moyenne : personne ne suit une épave."},
+    "percer": {"adversaire": "barrage", "options": {},
+               "but": "Ouvrez la ligne : il faut lui prendre la moitié de ses moyens avant que les trajectoires s'écartent."},
+}
+
+
+def _escorte(combat):
+    n = CARGOS - combat.cargos
+    if combat.fin in VAINCU:
+        return 0.8, False, -6, "Sans vous, le convoi n'avait plus de témoin. On retrouve deux cargos, vides."
+    if not n:
+        return 0, True, 5, "Les quatre cargos arrivent. Ils n'ont pas dévié d'un degré."
+    return n / 5, False, 2 if n == 1 else -3, f"{['', 'Un cargo ne répond', 'Deux cargos ne répondent', 'Trois cargos ne répondent', 'Aucun cargo ne répond'][n]} plus à l'appel."
+
+
+def _arraisonner(combat):
+    if combat.fin in VAINCU:
+        return 1, False, -6, "Le pirate s'éloigne sans se presser. Il prendra un autre cargo le mois prochain."
+    if combat.fin == "detruit":
+        return 0, False, 1, "Il n'y a plus rien à aborder. Dans les débris, on trouve des registres, et des vêtements d'enfants."
+    if combat.fin == "croisement":
+        return 0.5, False, -3, "Il vous échappe, touché peut-être. Le client paie la moitié, et ne vous remercie pas."
+    return 0, True, 5, "Il coupe ses moteurs. On trouve des enfants dans la cale, vivants, et des registres."
+
+
+def _passer(combat):
+    if combat.fin in VAINCU:
+        return 0.9, False, -8, "La ligne se referme derrière un vaisseau que l'on remorque. Le port reste clos."
+    if sum(combat.p.modules.values()) < TENUE * len(combat.p.modules):
+        return 0.6, False, 0, "Vous passez, mais en épave. Le port regarde, et n'ouvre pas."
+    if combat.tirs:
+        return 0.3, False, 2, "Le port se rouvre, mais les images montrent que vous avez tiré. Chacun racontera la sienne."
+    return 0, True, 10, "La ligne s'ouvre devant un équipage que tout le monde regarde, et qui n'a pas tiré."
+
+
+def _percer(combat):
+    if combat.fin in VAINCU:
+        return 0.9, False, -8, "La ligne se referme derrière un vaisseau que l'on remorque. Le port reste clos."
+    if combat.fin == "croisement" and combat.ennemi > 500:
+        return 0.4, False, -2, "Vous passez, et la ligne se referme derrière vous. Personne ne vous suit."
+    return 0, True, 5, "Le port se rouvre, et quelqu'un comptera les morts."
+
+
+ISSUES = {"escorte": _escorte, "bouclier": _escorte, "arraisonner": _arraisonner, "passer": _passer, "percer": _percer}
+
+
+def renfort(mission):
+    """Force ajoutée à l'adversaire, d'après le niveau de l'offre au-delà du plus bas proposé."""
+    from chantier.travaux import TYPES
+    return max(0, min(3, mission["niveau"] - TYPES.get(mission["type"], {"grade": 0})["grade"]))
+
+
+def conclure(choix, combat, niveau):
+    """Récrit le choix d'après l'issue : c'est ensuite la carrière qui l'applique, comme tout autre choix."""
+    manque, eclat, contact, suite = ISSUES[choix["combat"]](combat)
+    effets = {k: v for k, v in choix["effets"].items() if k not in ("choc", "eclat")}
+    effets.update(manque=manque, contact=contact, service=5 + 2 * niveau if eclat else 2)
+    if eclat:
+        effets["eclat"] = True
+    elif manque or combat.fin == "detruit":
+        effets.pop("confiance_tous", None)  # personne n'est fier
+    if choix["combat"] == "arraisonner" and combat.fin == "detruit":
+        effets["confiance_tous"] = -40
+    choix.update(effets=effets, suite=suite)
+    for cle in ("exige", "poste", "combat"):  # la tourelle a pu être arrachée depuis : le choix, lui, est fait
+        choix.pop(cle, None)
+
+
+SUITES = {
+    "intacte": "La dépêche n'a pas quitté son coffre. Le sceau est entier.",
+    "lue": "La dépêche est à bord, mais quelqu'un, quelque part, en connaît le contenu.",
+    "volee": "Le coffre est vide. Il vous reste ce que votre garant en a retenu.",
+    "changee": "Le coffre est fermé, le sceau est en place. Rien ne manque.",  # au garant de relire
+    "detruite": "Il reste de la cendre, et ce que votre garant en a retenu.",
+}
+
+
+SUITES_PERSONNE = {
+    "intacte": "La personne protégée est à table, et demande si c'est toujours comme cela.",
+    "lue": "La personne protégée est à bord. Ils ont vu son visage, et savent que c'est bien elle.",
+    "volee": "La cabine est vide. Quelqu'un d'autre dira bientôt ce que cette personne aurait dit.",
+    "changee": "La personne protégée est dans sa cabine. Elle dit que tout va bien.",
+    "detruite": "On ferme la cabine.",
+}
+SUITES_ASSAUT = {
+    "prise": "La place est à vous. On compte les vivants, puis les autres.",
+    "rendue": "La place s'est rendue à un humain, sur sa parole.",
+    "repoussee": "La place tient. On soigne, et l'on ne parle pas.",
+    "abandonnee": "Vous rentrez avec tous ceux qui pouvaient rentrer.",
+}
+
+
+def conclure_assaut(choix, fin, civils):
+    """La paie est l'affaire de la mission : ici, la réputation et ce que l'équipage a vu."""
+    effets = {k: v for k, v in choix["effets"].items() if k not in ("choc", "eclat", "manque", "contact", "confiance_tous")}
+    pris = fin in ("prise", "rendue")
+    effets["contact"] = 5 if pris else -4
+    if pris and not civils:
+        effets.update(eclat=True, service=max(5, effets.get("service", 0)))
+    elif civils:
+        effets["confiance_tous"] = -min(80, 10 + 5 * civils)
+    choix.update(effets=effets, suite=SUITES_ASSAUT[fin])
+    for cle in ("exige", "poste", "combat"):
+        choix.pop(cle, None)
+
+
+def conclure_scene(choix, sort, gagne, personne=False):
+    """La paie se décide à la lecture : ici, seulement la réputation. Une dépêche changée ne se voit pas."""
+    effets = {k: v for k, v in choix["effets"].items() if k not in ("choc", "eclat", "manque", "contact")}
+    effets["contact"] = {"intacte": 4, "volee": -4, "detruite": -4}.get(sort, 0)
+    if sort == "intacte" and gagne:
+        effets.update(eclat=True, service=max(5, effets.get("service", 0)))
+    choix.update(effets=effets, suite=(SUITES_PERSONNE if personne else SUITES)[sort])
+    for cle in ("exige", "poste", "combat"):
+        choix.pop(cle, None)
