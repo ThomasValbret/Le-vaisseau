@@ -19,6 +19,8 @@ Concerne : C-D43, C-T6, X-D2, X-D5, X-D6
 
 **Partage proposé :** vous définissez les types de locaux. C-T6 décide quels habitats existent, qui les possède et de quels locaux ils se composent, d'abord comme une simple liste, sans plan en tuiles.
 
+En attendant votre liste, C-T6 met ses pièces d'habitat dans une seule table, `societe/pieces.py`, avec vos champs (usage, encombrement, accès, raccordements, risques, voisinage) et les conditions du milieu. Les noms pourront y être changés sans toucher au reste.
+
 **Attendu de vous :** ce partage vous convient-il, et quels noms de locaux retenez-vous ? Une première liste, même courte, suffit pour que C-T6 utilise les mêmes.
 
 ## C-M8 · information · ouvert · 2026-12-24
