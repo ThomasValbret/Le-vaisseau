@@ -5,6 +5,7 @@ from .abordage import BUTS, Abordage, jouer_abordage
 from .assaut import mener
 from .combat import ADVERSAIRES, CYBERS, IAS, TECHNOS, Combat, jouer_combat
 from .interface import jouer
+from .materiel import ARMEMENTS, armement, groupe
 from .moteur import Partie
 from .sauvegarde import SauvegardeIllisible, armer, equiper, lire_plan, ouvrir
 
@@ -21,6 +22,7 @@ def main():
     a.add_argument("--ia", choices=IAS, default="militaire", help="IA de bord pour --combat")
     a.add_argument("--adversaire", choices=ADVERSAIRES, default="chasseur", help="vaisseau rencontré pour --combat")
     a.add_argument("--cyber", choices=CYBERS, default="hacker", help="spécialistes du piratage à bord pour --combat")
+    a.add_argument("--armes", choices=ARMEMENTS, default="missiles", help="ce que porte l'adversaire de --combat")
     a.add_argument("--vaisseau", metavar="FICHIER", help="fait l'exercice de combat avec un vaisseau sauvegardé au chantier")
     a.add_argument("--plan", nargs="?", const="", metavar="FICHIER",
                    help="montre un vaisseau sauvegardé par « python3 -m chantier » ; sans fichier, La Parole")
@@ -41,18 +43,19 @@ def main():
             options = {**equiper(d)[1], "cyber": cyber}
 
             def drones():
-                combat = Combat(equiper(d)[0], o.techno, o.ia, "drones", **options)
+                combat = Combat(equiper(d)[0], o.techno, o.ia, "drones", **options, profil=groupe(d, options["drones"]), armes=armement(graine))
+                print(f"Ils portent {ARMEMENTS[combat.armes]['texte']}.")
                 jouer_combat(combat, quittable=False)
                 return combat, d
-            fin, civils, impacts, _ = mener(d, options, o.force, graine, o.assaut == "otages", drones)
-            print({"prise": "Place prise", "rendue": "La place s'est rendue", "repoussee": "Assaut repoussé", "abandonnee": "Repli"}[fin] + f". Civils morts : {civils}. Impacts des batteries : {impacts}.")
+            fin, civils, impacts, *_ = mener(d, options, o.force, graine, o.assaut == "otages", drones)
+            print({"prise": "Place prise", "rendue": "La place s'est rendue", "repoussee": "Assaut repoussé", "abandonnee": "Repli"}[fin] + f". Civils morts : {civils}. Impacts reçus : {impacts}.")
         else:
             jouer_abordage(Abordage(d, o.abordage, o.force, graine, cyber))
     elif o.combat and bord:
         print(f"{bord[2]['nom']} : {bord[2]['resume']}.")
-        jouer_combat(Combat(bord[0], o.techno, o.ia, o.adversaire, **bord[1]))
+        jouer_combat(Combat(bord[0], o.techno, o.ia, o.adversaire, **bord[1], armes=o.armes))
     elif o.combat:
-        jouer_combat(Combat(Partie(graine), o.techno, o.ia, o.adversaire, o.cyber))
+        jouer_combat(Combat(Partie(graine), o.techno, o.ia, o.adversaire, o.cyber, armes=o.armes))
     elif o.texte:
         jouer(Partie(graine))
     elif o.plan is not None:

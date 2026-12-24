@@ -92,14 +92,37 @@ Chaque cargo perdu retire un cinquième du gain. À moitié du gain ou moins, le
 
 L'abordage se joue par minutes, dans votre vaisseau : ses compartiments, ses portes et son sas viennent du chantier. Les assaillants sont des automates. Ils veulent `detruire`, `voler` ou `changer` la dépêche, ou `prendre` la passerelle. Ils réussissent s'ils restent seuls sur place une à trois minutes.
 
-- `A 3` envoie l'équipe A au compartiment 3. Une équipe qui n'a pas bougé est à l'abri et reçoit moins de coups.
-- `porter A` fait bouger la dépêche avec l'équipe A. Son sceau émet : les automates la suivent.
+**Vous ne conduisez pas les équipes : vous donnez des objectifs.** Avant le départ, `nommer abordage Nour` désigne qui mène ces moments-là, officier ou non. Le chef répartit ses équipes, chacune suit son propre chef, et tous décident d'après ce qu'ils ont vu.
+
+- `A proteger`, `A tenir 3`, `A nettoyer`, `A porter 5` ou `A reculer` : l'objectif du groupe A. `porter` emporte la dépêche ; son sceau émet, les automates la suivent.
+- `A prudent`, `A normal`, `A coute` : quand une équipe touchée a le droit de se retirer.
+- `diviser A Nour` forme un second groupe, `confier A Nour` change de chef, `reunir B` les rassemble.
+- **Le chef compte.** Au-dessus de 50 % en commandement, il garde ses équipes groupées ; en dessous, elles courent au bruit. Un bon chef mène plus d'équipes, est suivi plus vite et fait mieux tirer. Métier, grade, confiance et combats vécus s'additionnent. S'il tombe, un autre prend sa place après une minute de flottement.
+- **Le brouillard.** On ne sait que ce que quelqu'un, un robot ou une caméra a vu, et cela vieillit.
+- **Une armurerie** donne deux robots d'exploration, qui passent devant, deux robots de combat, qui prennent des coups, des charges pour les portes et des boucliers. Un soignant remet les blessés debout, et peut retenir une vie.
+- **Des combattants** : `recruter combat 2`, puis `promouvoir`, puis `nommer section`. Soldat, sergent, lieutenant.
 - `verrouiller 3`, `ouvrir 3` et `brouiller 3` sont des ordres du poste central : un seul par minute. Brouiller demande un hacker, verrouiller des transmissions en marche. Sans elles, on ne voit plus que ce que les équipes voient.
 - `detruire` brûle la dépêche, `rendre` arrête le combat, `fin` joue une minute.
 
 Portes découpées, coque percée, blessés et morts restent dans la partie. Une dépêche changée ne se voit pas tout de suite. Pour s'exercer : `python3 -m vaisseau --abordage voler --force 1`, avec `--vaisseau partie.json` pour votre propre vaisseau.
 
-**L'assaut.** Pour prendre une station ou libérer des otages, c'est votre équipage qui entre, avec les mêmes équipes. Il faut tenir seuls la centrale deux minutes, avant que l'air ne manque au bout de quatorze.
+**L'assaut.** Pour prendre une station ou libérer des otages, c'est votre équipage qui entre, après trois temps.
+
+1. **Parler.** `voix Tomas` ou `voix capitaine` choisit qui parle ; un poste de négociateur existe à partir de dix personnes. La même règle vaut pour tous. `promettre`, `prouver` ou `menacer` : l'un touche leur chef, l'autre le heurte, et un bon négociateur l'entend. Trois échanges : il se rend, met les civils dans les canots, ou coupe.
+2. **Battre les drones à distance**, dès la force 1. C'est le combat ordinaire, face à des drones armés de missiles, de faisceaux, d'un essaim ou de brouilleurs. Ceux qui restent rentrent défendre la station.
+3. **Passer les défenses.** Chacune ne couvre qu'un côté : `tourner est` cherche l'angle mort, `avancer` encaisse, `tirer` détruit. Trop attendre renforce la garnison.
+
+| Défense | Ce qu'elle fait | Ce qui marche |
+|---|---|---|
+| canon | tire dès 20 000 km | esquiver, escorter avec des drones |
+| laser | tire de près, rien ne l'esquive | le frapper avec des drones, plutôt qu'avec des missiles |
+| lance-missiles | porte partout | vos antimissiles |
+| brouilleur | ne tire pas, soutient tous les autres | le frapper |
+| mines | n'attaquent que ce qui bouge | les faire sauter par des drones |
+
+**La guerre électronique joue dans les deux sens.** Un hacker peut `brouiller` une défense deux minutes, ou la `pirater` pour de bon si une IA la dirige. Celles que des gens servent à la main ne se piratent pas. En face, on retourne vos drones et l'on vous montre des côtés vides qui ne le sont pas : un côté « libre ? » n'a été vu que par vos capteurs. Avec des drones : `armer frappe` avant de les lancer, puis `drones eclairer`, `frapper`, `brouiller` ou `escorter`.
+
+Vient l'assaut lui-même. Il faut tenir seuls la centrale deux minutes, avant que l'air ne manque au bout de quatorze.
 
 - La coursive est coupée de portes verrouillées : deux minutes de découpe chacune, ou `pirater 4` avec un hacker. Passer par les quartiers évite une porte, mais on s'y bat au milieu des gens. Vos équipes n'y vont que sur ordre.
 - **Des questions se posent pendant l'assaut**, et la Terre est trop loin pour répondre : une trêve, un technicien prêt à trahir, un ordre parti avant que tout ne change, une reddition. `repondre 1` ou `repondre 2`, en deux minutes de jeu au plus. Se taire vaut un refus.
@@ -109,9 +132,9 @@ Pour s'exercer : `python3 -m vaisseau --assaut station --force 1`, ou `--assaut 
 
 Remplissez les cases encadrées, ou tapez une commande : `missiles 6`, `antimissiles 8`, `leurres 1`, `laser oui`, `bouclier oui`, `radiateurs rentres`, `flanc infirmerie`, `reparer reacteur`, `drones interception`, `piratage proteger`. `ia` recopie les ordres proposés, `brut` fait calculer l'équipage sans l'IA, `appeler` négocie, `rendre` se rend, `fin` joue deux minutes.
 
-**L'adversaire** (`--adversaire`) est un `chasseur` sans équipage, plus vif, qui ne négocie pas mais dont on peut prendre le contrôle, ou un `corsaire` habité, plus rare, qui peut renoncer et reprend la main si on le pirate. On peut aussi s'exercer contre ceux des missions : `drones`, `pirate` et `barrage`.
+**L'adversaire** (`--adversaire`) est un `chasseur` sans équipage, plus vif, qui ne négocie pas mais dont on peut prendre le contrôle, ou un `corsaire` habité, plus rare, qui peut renoncer et reprend la main si on le pirate. On peut aussi s'exercer contre ceux des missions : `drones`, `pirate` et `barrage`, armés autrement avec `--armes faisceaux`, `essaim` ou `brouilleurs`.
 
-**Vos quatre drones** partent en mission : `eclairage` améliore vos mesures au pas suivant, `interception` vise des missiles, `attaque` occupe sa défense. Dehors, leur liaison peut être piratée. À 100 % d'intrusion, ils se retournent contre vous et votre IA est isolée. L'équipage garde toujours les commandes : c'est l'intérêt d'un vaisseau habité. `drones bord` coupe la liaison.
+**Vos quatre drones** partent en mission : `eclairage` améliore vos mesures au pas suivant, `interception` vise des missiles, `attaque` occupe sa défense, `brouillage` détourne une part de ses missiles. Leur profil compte : attaque, interception, esquive, blindage, protection. Dehors, leur liaison peut être piratée. À 100 % d'intrusion, ils se retournent contre vous et votre IA est isolée. L'équipage garde toujours les commandes : c'est l'intérêt d'un vaisseau habité. `drones bord` coupe la liaison.
 
 **Le piratage** (`--cyber`) demande quelqu'un à bord : `aucun`, `hacker` ou `equipe_rouge`. `proteger` défend drones et IA. `attaquer` gêne l'adversaire dès 40 % de contrôle, et une équipe rouge peut retourner un chasseur entier, au prix d'une liaison ouverte vers vous.
 
@@ -136,6 +159,9 @@ Trois choses à savoir. L'adversaire arrête trois ou quatre missiles par salve 
 - `interface.py` : l'écran et les commandes du terminal.
 - `combat.py` : le combat et ses tableaux, communs au terminal et à la page.
 - `abordage.py` : l'abordage, compartiment par compartiment.
+- `section.py` : le commandement à bord : groupes, chefs, brouillard, robots et soins.
+- `approche.py` : la négociation, puis les défenses d'une station.
+- `materiel.py` : profils de drones, armements adverses et types de défenses. C'est ici que se branche le catalogue des technologies.
 - `assaut.py` : l'assaut d'une station, ses plans et ses questions.
 - `objectifs.py` : ce que chaque mission de combat demande, et ce que son issue rapporte.
 - `plan.py` : le plan du pont, une lettre par tuile, traduit au format du chantier.

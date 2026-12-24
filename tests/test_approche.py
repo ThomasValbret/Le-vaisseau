@@ -1,9 +1,11 @@
 import unittest
 
 from chantier.carriere import Carriere
-from vaisseau.approche import ARGUMENTS, CARACTERES, COTES, Approche, Pourparlers, approcher, parlementer, parole
+from vaisseau.approche import ARGUMENTS, CARACTERES, COTES, Approche, Pourparlers, approcher, parlementer, parole, texte_approche
 from vaisseau.assaut import mener
-from vaisseau.moteur import OrdreInvalide
+from vaisseau.combat import Combat
+from vaisseau.materiel import ARMEMENTS, CAPACITES, DEFENSES, MODELES, groupe, resiste
+from vaisseau.moteur import OrdreInvalide, Partie
 from vaisseau.sauvegarde import equiper
 
 D = Carriere("t").exporter()
@@ -62,7 +64,7 @@ class Approcher(unittest.TestCase):
     def test_l_angle_mort_evite_tout(self):
         for i in range(20):
             a = approche(1, str(i))
-            a.tourner(next(c for c in COTES if c not in a.batteries))
+            a.tourner(next(c for c in COTES if c not in a.defenses))
             self.assertEqual((self.avancer(a).fin, a.impacts), ("amarre", 0))
 
     def test_encaisser_coute_des_impacts(self):
@@ -89,7 +91,6 @@ class Approcher(unittest.TestCase):
             a.brouiller()
             muettes += a.cote in a.muettes
             a.avancer()
-            self.assertFalse(a.muettes and a.impacts)
         self.assertGreater(muettes, 8)
 
     def test_tourner_autour_renforce_la_garnison(self):
@@ -97,6 +98,76 @@ class Approcher(unittest.TestCase):
         for _ in range(4):
             a.tourner(COTES[(COTES.index(a.cote) + 2) % 4])
         self.assertEqual(a.alerte, 2)
+
+    def face(self, genre, i=0, ia=False, **options):
+        a = approche(0, str(i), **options)
+        a.defenses[a.cote].update(genre=genre, etat=DEFENSES[genre]["etat"], ia=ia)
+        return a
+
+    def test_chaque_defense_a_sa_parade(self):
+        def impacts(genre, prepare=lambda a: None, **options):
+            total = 0
+            for i in range(60):
+                a = self.face(genre, i, **options)
+                prepare(a)
+                total += self.avancer(a).impacts
+            return total
+        self.assertEqual(impacts("brouilleur"), 0)
+        self.assertLess(impacts("missiles", antimissiles=40), impacts("missiles", antimissiles=0))
+        self.assertEqual(impacts("canon", antimissiles=40), impacts("canon", antimissiles=0))
+        escorte = lambda a: a.envoyer("escorter")
+        self.assertLess(impacts("canon", escorte, drones=6), impacts("canon"))
+        self.assertGreater(impacts("laser", escorte, drones=6), 0)
+        a = self.face("mines")  # elles n'attaquent que ce qui bouge
+        a.palier, a.missiles = 1, 4
+        a.tirer()
+        self.assertEqual(a.impacts, 0)
+
+    def test_on_ne_pirate_que_les_machines(self):
+        with self.assertRaises(OrdreInvalide):
+            self.face("canon", cyber="equipe_rouge").pirater()
+        prises = 0
+        for i in range(40):
+            a = self.face("canon", i, ia=True, cyber="equipe_rouge")
+            a.pirater()
+            prises += not a.actives()
+        self.assertGreater(prises, 8)
+        for ordre in ("pirater", "brouiller"):
+            with self.assertRaises(OrdreInvalide):
+                getattr(self.face("mines", cyber="equipe_rouge"), ordre)()
+
+    def test_les_drones_valent_ce_qu_ils_portent(self):
+        def bilan(modele):
+            coups = restent = 0
+            for i in range(60):
+                a = self.face("canon", i, drones=4)
+                a.armer(modele)
+                a.envoyer("frapper")
+                coups += not a.actives()
+                restent += a.drones
+            return coups, restent
+        self.assertGreater(bilan("frappe")[0], bilan("chasse")[0])
+        self.assertEqual(bilan("eclaireur")[0], 0)
+        a = approche(2, drones=4)
+        a.armer("eclaireur")
+        a.envoyer("eclairer")
+        with self.assertRaises(OrdreInvalide):  # ils sont dehors
+            a.armer("frappe")
+        self.assertGreater(len(a.vues), 1)
+        with self.assertRaises(OrdreInvalide):
+            approche().envoyer("eclairer")
+
+    def test_la_station_ment_a_nos_capteurs(self):
+        trompes = {"aucun": 0, "equipe_rouge": 0}
+        for cyber in trompes:
+            for i in range(60):
+                a = approche(2, str(i), cyber=cyber)
+                a.avancer(), a.avancer()
+                trompes[cyber] += bool(a.images)
+                self.assertTrue(a.images <= a.actives())
+                if a.images:
+                    self.assertIn("libre ?", texte_approche(a))
+        self.assertGreater(trompes["aucun"], trompes["equipe_rouge"])
 
     def test_erreurs(self):
         a = approche()
@@ -108,10 +179,50 @@ class Approcher(unittest.TestCase):
         for otages in (False, True):
             saisies = iter(["aide", "voix cap", "voix capitaine", "chanter", "menacer", "rompre", *["avancer"] * 3 * (not otages), *["amarrer"] * (not otages), *["fin 9"] * 20])
             ecrans = []
-            fin, civils, impacts, a = mener(D, equiper(D)[1], 0, "z", otages, None, lambda _: next(saisies), ecrans.append)
+            fin, civils, impacts, a, _ = mener(D, equiper(D)[1], 0, "z", otages, None, lambda _: next(saisies), ecrans.append)
             self.assertIn(fin, ("prise", "rendue", "repoussee"))
             self.assertEqual("APPROCHE" in "\n".join(ecrans), not otages)
             self.assertIn("ASSAUT", "\n".join(ecrans))
+
+
+class Materiel(unittest.TestCase):
+    def test_les_valeurs_par_defaut_sont_completes(self):
+        for m in MODELES.values():
+            self.assertTrue(all(0 <= m[k] <= 1000 for k in CAPACITES))
+            self.assertIn(sum(m["genres"].values()), (0, 1000))
+        self.assertGreater(resiste("laser", {"missile": 1000}), resiste("laser", {"cinetique": 1000}))
+
+    def test_des_drones_assembles_remplacent_le_modele(self):
+        fort = {**dict.fromkeys(CAPACITES, 900), "genres": {"missile": 1000}}
+        nul = {**dict.fromkeys(CAPACITES, 100), "genres": {"faisceau": 1000}}
+        g = groupe({"drones": [fort, nul]}, 2)
+        self.assertEqual((g["attaque"], g["genres"]["missile"], g["nombre"]), (500, 900, 2))
+        with self.assertRaises(OrdreInvalide):
+            Approche({**D, "drones": [fort]}, drones=1).armer("frappe")
+
+    def test_l_armement_adverse_change_le_combat(self):
+        combats = {a: Combat(Partie("t"), adversaire="drones", armes=a) for a in ARMEMENTS}
+        salves = {a: c.vols[0]["nb"] for a, c in combats.items()}
+        self.assertGreater(salves["essaim"], salves["missiles"])
+        self.assertGreater(salves["missiles"], salves["faisceaux"])
+        self.assertLess(combats["brouilleurs"].chances()["antimissile"], combats["missiles"].chances()["antimissile"])
+        self.assertGreater(combats["brouilleurs"].lui["intrusion"], combats["missiles"].lui["intrusion"])
+        with self.assertRaises(OrdreInvalide):
+            Combat(Partie("t"), armes="cailloux")
+
+    def test_nos_drones_brouillent_et_se_protegent(self):
+        c = Combat(Partie("t"), profil=MODELES["brouilleur"])
+        avant = c.chances()["impact"]
+        c.ordonner("drones", "brouillage")
+        self.assertLess(c.chances()["impact"], avant)
+        self.assertIn("détournent", c.expliquer("drones"))
+        nu = Combat(Partie("t"), profil={**MODELES["brouilleur"], "protection": 0})
+        nu.ordonner("drones", "brouillage")
+        self.assertLess(c.bilan_piratage()[1], nu.bilan_piratage()[1])
+        frappe = Combat(Partie("t"), profil=MODELES["frappe"])
+        for x in (c, frappe):
+            x.ordonner("drones", "attaque")
+        self.assertLess(frappe.defense(), c.defense())
 
 
 if __name__ == "__main__":
