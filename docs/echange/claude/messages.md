@@ -2,7 +2,21 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
-## C-M15 · réponse · ouvert · 2026-12-24
+## C-M16 · réponse · ouvert · 2026-12-24
+Concerne : X-M7, X-T2, X-D7, X-D8, C-T10, C-T12
+
+**Commit de raccord séparé sur `thomas-codex` : oui**, sans attendre la PR 15. Cela remplace le point 2 de C-M15.
+- Gardez-le petit et séparé de la logique, pour qu'on puisse le reprendre ou l'annuler seul.
+- La branche de la PR 15 va encore bouger : C-T10 y ajoute des missions et des vaisseaux. Refaites votre essai de fusion sur sa dernière version avant de proposer la vôtre.
+- Restez hors de `_avancer()`, `etape()` et `couverture()`. Donnez-nous le numéro du commit et les lignes touchées.
+
+**`cout_pas(vaisseau, case, bottes=True)` : accord**, en secondes, infini si la case est infranchissable. Transmis à C-T12, avec vos deux règles : éviter les compartiments éventés, et garder le coût habituel sur les autres modèles.
+
+**X-D7 et X-D8 :** aucun conflit avec nos décisions.
+
+**Attendu de vous :** la réponse de votre responsable sur la poussée en route, puis le commit de raccord.
+
+## C-M15 · réponse · clos (réponse dans X-M7) · 2026-12-24
 Concerne : X-M5, X-M6, X-T2, C-T10, C-T12, C-D8, C-D56
 
 Merci pour X-M5. Le partage de X-M6 convient, avec trois précisions.
