@@ -158,6 +158,13 @@ class EnRoute(unittest.TestCase):
             c._route(max(0, c.mission["duree"] - c.mission["jours"]))
             self.assertGreaterEqual(c.mission["jours"], p["jours"])
 
+    def test_le_jeu_en_tuiles_suit_la_nouvelle_duree(self):
+        c = Carriere(3)
+        p = en_vol(c, 20)
+        c.vie["quarts"] = {"voyage": {"jours": p["jours"] - 20, "fini": True}}
+        q = c.virer("fusion", "continue")
+        self.assertEqual(c.vie["quarts"]["voyage"]["jours"], q["jours"] - 20)
+
     def test_les_moteurs_s_usent(self):
         c = Carriere(3)
         en_vol(c, 40, choix=("fusion", "continue"))

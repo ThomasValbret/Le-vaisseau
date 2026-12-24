@@ -574,6 +574,17 @@ def _passe(plan, jours, vrais):
     return r
 
 
+def _decaler(c, duree):
+    """La nouvelle durée du voyage. Rend les jours à ajouter à la route en cours de calcul ; le jeu en tuiles, lui, compte à mesure."""
+    m, voyage = c.mission, (c.vie.get("quarts") or {}).get("voyage")
+    n, m["duree"] = duree - m["duree"], duree
+    if not voyage:
+        return n
+    if voyage["jours"] >= m["duree"] - n - m["jours"]:  # la dernière partie du trajet, jusqu'à l'arrivée
+        voyage["jours"] = max(1, voyage["jours"] + n)
+    return 0
+
+
 def virer(c, moteur, allure, discret=False):
     """Applique une des suites() et rend le nouveau plan."""
     if not c.mission:
@@ -595,9 +606,10 @@ def virer(c, moteur, allure, discret=False):
     passe[ici]["phases"] += [ralentir(x) for x in morceaux]
     p["vol"] = passe + [{**t, "phases": [ralentir(x) for x in t["phases"]]} for t in loins]
     p["pousse"] = caracteristiques(c, moteur)["poussee"]
-    m["plan"], m["duree"] = p, p["jours"]
+    m["plan"], retard = p, _decaler(c, p["jours"])
     m["effort"] = situer(p, m["jours"])["effort"]
     if discret:
+        m["retard"] = m.get("retard", 0) + retard
         return p
     c.noter(f"En route, on change : {PROPULSIONS[moteur]['nom'].lower()}, {ALLURES[allure]['nom'].lower()}. Arrivée dans {reste_jours} jour{'s' * (reste_jours > 1)}.")
     return p
@@ -630,15 +642,13 @@ def surveiller(c):
         avant = m["duree"]
         p = virer(c, *((meme or possibles)[0][k] for k in ("moteur", "allure")), discret=True)
         c.noter(f"{PROPULSIONS[plan['moteur']]['nom']} : {perte}. " + (f"On finit avec : {PROPULSIONS[p['moteur']]['nom'].lower()}. " if p["moteur"] != plan["moteur"] else "") + (f"Arrivée retardée de {p['jours'] - avant} jour(s)." if p["jours"] > avant else "L'arrivée ne change pas."))
-        m["retard"] = m.get("retard", 0) + p["jours"] - avant
         return
     plan["pousse"] = force  # on ne peut plus s'arrêter à temps : on dépasse, on freine, on revient
     x = max((caracteristiques(c, k)["poussee"] for k in moteurs(c.vaisseau)), default=0.0) / masse(c)
     v = ici["vitesse"] * 1000
     jours = min(200, ceil((v / x + 2 * sqrt(max(0.0, v * v / 2 / x - ici["reste"] * UA) / x)) / JOUR)) if x else 60
     retard = max(1, jours - (m["duree"] - m["jours"]))
-    m["duree"] += retard
-    m["retard"] = m.get("retard", 0) + retard
+    m["retard"] = m.get("retard", 0) + _decaler(c, m["duree"] + retard)
     c.noter(f"{PROPULSIONS[plan['moteur']]['nom']} : {perte}. " + (f"On passera devant {m['contenu']['vers']} sans pouvoir s'arrêter, puis il faudra revenir : {retard} jour(s) de plus." if x else f"On dérive. Un remorqueur arrive, dans {retard} jour(s)."))
 
 
