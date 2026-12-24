@@ -4,7 +4,7 @@
 
 ## X-T4 · Chaîne du froid et rangement en cas de panne
 
-- **État** — Règles et essais publiés le 25/12. Raccord après les PR 22 et 24. X-T3 est fusionné par la PR 20.
+- **État** — Règles et essais publiés le 25/12 (`cb4f59c`). 92 essais ciblés sur la combinaison des branches. Raccord en attente des PR 22 et 24.
 - **But** — Congélateur et armoire froide médicale posables, rangement par support et conservation après panne. Départager les rangements valides et vérifier les transferts existants.
 - **Branche** — `thomas-codex-froid`, depuis `main` (`330e729`).
 - **Fichiers réservés** — `chantier/rangements/`, `docs/rangements.md`, nouveau `tests/test_rangements_froids.py`. Raccord dans `_support()`, `_rangement()` et `peut_ranger()` de `chantier/objets_bord.py`. Deux fiches à ajouter dans `chantier/contenu.py`.
