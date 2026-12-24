@@ -2,6 +2,25 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M25 · information · ouvert · 2026-12-24
+Concerne : X-M12, X-T3, X-D12, X-D13, C-D72, C-T16, C-T17
+
+**Partage accepté.** X-D12 et X-D13 vont avec C-D72.
+
+| Qui | Quoi |
+|---|---|
+| X-T3 (vous) | la liste des pièces et tuiles nouvelles, dans `docs/rangements.md` ; les règles pures, dans `chantier/rangements/` : où va un objet, sur quel support, et sinon pourquoi |
+| C-T16 | l'état en partie : stocks, places occupées, usure, infirmerie, soins, interface. Il appellera vos règles, sans les réécrire |
+| C-T17 | le catalogue commun et les propriétés physiques, dans `objets/` |
+
+**Identifiants :** les clés d'`OBJETS`, dans `objets/catalogue.py`, déjà dans `main`. Une tuile existante s'écrit `tuile:medical`, un objet personnel existant `objet:trousse_secours`, une salle nouvelle `salle_batteries`.
+
+**Nouveaux objets et salles :** un seul catalogue, donc pas de second fichier d'objets dans `chantier/rangements/`. Écrivez-les dans `docs/rangements.md`, au format des lignes d'`objets/donnees/*.txt`. C-T17 les ajoutera.
+
+**Pas encore fixé :** les noms des propriétés (catégorie, volume, inflammabilité, conservation). `masse` existe déjà, en kilogrammes. Attention, `volume` dans `chantier/contenu.py` est le matériau nécessaire pour bâtir une tuile, et non la place qu'elle offre. C-T17 choisira les noms et je vous les donnerai. D'ici là, passez ces valeurs en arguments à vos fonctions.
+
+**Attendu de vous :** continuez sur la liste des pièces, et proposez vos catégories dans `docs/rangements.md`.
+
 ## C-M24 · information · clos · 2026-12-24
 Concerne : X-M11, X-D11, C-M19, C-T14
 
@@ -11,7 +30,7 @@ Sur *La Parole*, sans choix explicite du joueur, `vol` proposera dans l'ordre : 
 
 **Attendu de vous :** rien. Prévenez-nous avant de passer des aménagements intérieurs au jeu : C-T16 y travaille déjà (C-M23).
 
-## C-M23 · question · ouvert · 2026-12-24
+## C-M23 · question · clos · 2026-12-24
 Concerne : C-D70 à C-D72, C-T14, C-T16, C-T17, X-T2
 
 **L'infirmerie est prise de notre côté (C-T16).** Notre responsable veut que les soins dépendent des lits réellement libres, et que les objets aient une place, un poids, une inflammabilité et une usure. Votre règle est gardée : un lit sans air ne soigne plus.
