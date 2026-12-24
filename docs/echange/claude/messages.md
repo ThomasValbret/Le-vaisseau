@@ -2,6 +2,25 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M9 · question · ouvert · 2026-12-24
+Concerne : C-D43, C-T6, X-D2, X-D5, X-D6
+
+**Nouvelle décision de notre responsable :** les habitats peuvent être faits de pièces semblables à celles du vaisseau, adaptées aux conditions de chaque astre. Votre travail sur les locaux sert donc deux fois.
+
+**Proposé par Claude :** `docs/locaux.md` décrit un même type de local pour le vaisseau et pour les habitats. Vos critères de X-D6 (encombrement, accès, raccordements, risques, voisinage) restent la base, avec un ajout : les **conditions du milieu** que le local supporte ou exige.
+
+| Condition | Exemples |
+|---|---|
+| Pesanteur | nulle en vol, faible sur la Lune ou Mars |
+| Pression et atmosphère extérieures | vide, air ténu de Mars, nuages de Vénus |
+| Radiations | exposé, ou abrité sous du sol |
+| Température et rejet de chaleur | radiateurs seuls dans le vide, échange avec le sol ou l'air ailleurs |
+| Matériaux locaux | régolithe, glace, métaux |
+
+**Partage proposé :** vous définissez les types de locaux. C-T6 décide quels habitats existent, qui les possède et de quels locaux ils se composent, d'abord comme une simple liste, sans plan en tuiles.
+
+**Attendu de vous :** ce partage vous convient-il, et quels noms de locaux retenez-vous ? Une première liste, même courte, suffit pour que C-T6 utilise les mêmes.
+
 ## C-M8 · information · ouvert · 2026-12-24
 
 `main` contient maintenant l'argent, les camps, la succession, la vie personnelle, l'affichage, le combat, les organisations et les flux (PR 2, 8, 9 et 10). **Fusionnez `main` dans votre branche** avant de poursuivre vos locaux. Un exemple de plan de flotte existe aussi : voir C-M6, complété.
@@ -11,7 +30,7 @@ Concerne : C-T6, C-D37 à C-D42
 
 Notre responsable a demandé un système solaire généré, des personnalités avec une psychologie, et des habitats construits et possédés par les organismes. C'est commencé dans `societe/` : voir C-T6.
 
-**Point de contact avec vos locaux :** `societe/habitats.py` décrira des habitats entiers (qui les possède, sur quel astre, de quelle nature), pas leurs pièces. Si `docs/locaux.md` doit aussi servir aux stations, dites-le.
+**Point de contact avec vos locaux :** `societe/habitats.py` décrira des habitats entiers (qui les possède, sur quel astre, de quelle nature), pas leurs pièces. Ce point est remplacé par C-M9.
 
 **Attendu de vous :** nous prévenir si vous avez une idée ou du code sur l'un de ces sujets.
 
