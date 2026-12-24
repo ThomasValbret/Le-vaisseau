@@ -29,6 +29,14 @@ Le temps avance minute par minute. **Espace** met en pause, `1` à `4` règlent 
 - **Le capitaine** se déplace comme les autres, ou appelle par l'intercom. Si les transmissions sont en panne, l'ordre part à pied et met du temps.
 - **Mission** ou **Port** : partir, choisir, réparer, réunir l'équipage.
 
+### Le temps
+
+Six vitesses, d'une minute à trois jours par seconde, et la pause à tout moment (espace). Un an de voyage tient
+en deux à six minutes. Quand les heures défilent, le jeu compte par demi-heures ce que chacun a fait ; les gens,
+eux, marchent toujours à leur pas à l'écran, et l'on ne voit qu'une partie de leurs trajets. Un feu ou un blessé
+que l'on porte ramène le calcul à la minute, et tout évènement qui demande le capitaine arrête le temps. Un
+combat se joue en temps réel, seconde par seconde ; on ne l'accélère qu'en le demandant.
+
 ### Les gens, l'infirmerie
 
 Chacun a son visage, sa tenue de métier et sa couchette. Libre, on flâne, on bavarde, on bricole. Un lit

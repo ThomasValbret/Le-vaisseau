@@ -86,12 +86,13 @@ const heure = m => `${String(Math.floor(m / 60)).padStart(2, "0")} h ${String(m 
 function fil(id, lignes) { const d = $(id), p = d.parentElement, bas = p.scrollHeight - p.scrollTop - p.clientHeight < 40; const cle = JSON.stringify(lignes); if (vus.get(id) === cle) return; vus.set(id, cle); d.replaceChildren(...lignes.map(([t, c]) => /\S {2,}\S/.test(t) && t.includes("\n") ? el("pre", {textContent: t}) : el("p", {textContent: t, className: c || ""}))); if (bas) p.scrollTop = p.scrollHeight; }
 function afficher() {
   if (!etat) return; if (enfonce) { attente = true; return; }
-  const m = etat.mode, table_ = m === "bord" && ouvert && !!etat.atelier; $("atelier").hidden = !table_; for (const [id, x] of [["bord", "bord"], ["scene", "scene"], ["combat", "bataille"]]) $(id).hidden = m !== x || table_;
+  const m = etat.mode, table_ = m === "bord" && ouvert && !!etat.atelier, ciel = m === "bord" && surCarte && !!etat.carte; $("systeme").hidden = !ciel; $("versCarte").hidden = m !== "bord"; $("versCarte").textContent = ciel ? "Revenir à bord" : "Carte du système"; $("atelier").hidden = !table_; for (const [id, x] of [["bord", "bord"], ["scene", "scene"], ["combat", "bataille"]]) $(id).hidden = m !== x || table_ || ciel;
   if (table_) { vitesse = 0; $("temps").hidden = true; return afficherAtelier(); } $("temps").hidden = false;
   const temps = VITESSES[m], peut = m === "scene" ? !!etat.scene.auto : m === "bataille" ? !etat.bataille.fin : !etat.decision;
   if (!peut) vitesse = 0;
   maj("temps", [m, vitesse, peut], () => [bouton("❚❚", () => regler(0), {"aria-pressed": !vitesse, title: "Pause (espace)", "aria-label": "Pause"}), ...temps.map((v, i) => bouton(m === "bord" ? DITES[v] : m === "bataille" && v === 1 ? "Temps réel" : "×" + v, () => regler(v), {"aria-pressed": vitesse === v, disabled: !peut, title: `${v} ${UNITES[m]} (touche ${i + 1})`}))]);
-  $("sauver").disabled = m !== "bord"; $("style").hidden = m === "bataille"; $("style").textContent = style === "tuiles" ? "Style léché" : "Style tuiles";
+  $("sauver").disabled = m !== "bord"; $("style").hidden = m === "bataille" || ciel; $("style").textContent = style === "tuiles" ? "Style léché" : "Style tuiles";
+  if (ciel) { $("carteAlerte").hidden = !etat.decision; maj("carteAlerte", [etat.decision], () => [el("p", {textContent: etat.decision?.texte || ""}), bouton("Décider", () => basculerCarte(false), {className: "fort"})]); fil("carteFil", [...etat.journal.slice(-12).map(t => [t, "doux"]), ...notes.slice(-40)]); return afficherCarte(); }
   if (m === "bord") afficherBord(); else if (m === "scene") afficherScene(); else afficherCombat();
 }
 
@@ -209,6 +210,7 @@ document.querySelectorAll("[data-zoom]").forEach(b => b.onclick = () => b.datase
 function animer(dt, t) {
   if (!etat) return;
   if (etat.mode === "bataille") { if (sale) { sale = false; tactique(); } return; }
+  if (surCarte && etat.carte && etat.mode === "bord") return animerCarte(dt);
   if (!rendu.plan) return;
   // Les gens marchent toujours à leur pas : quand les heures défilent, on ne montre qu'une partie de leurs trajets.
   const pas = dt / 1000 * (vitesse > 10 ? 7 : 5);
@@ -222,6 +224,8 @@ function jeton(x, y, couleur, lettres, marque, n = 1) {
   disque(g, a, b + r * .15, r, "#0008"); disque(g, a, b, r, couleur); g.strokeStyle = "#14161c"; g.lineWidth = Math.max(1, r * .12); g.beginPath(); g.arc(a, b, r, 0, 7); g.stroke();
   if (r > 6) { g.fillStyle = "#14161c"; g.font = `700 ${Math.round(r * (lettres.length > 2 ? .8 : 1))}px system-ui,sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(lettres, a, b + r * .06); }
 }
+$("versCarte").onclick = () => basculerCarte(!surCarte);
+document.querySelectorAll("[data-ciel]").forEach(b => b.onclick = () => ({"+": () => zoomerCarte(1.5), "-": () => zoomerCarte(1 / 1.5), voyage: cadrerVoyage, 0: cadrerTout})[b.dataset.ciel]());
 function trajet(de, [bx, by]) {
   const l = rendu.plan.largeur, passe = (x, y) => rendu.s(x, y)?.franchissable, a = Math.round(de.x) + Math.round(de.y) * l, b = bx + by * l, avant = new Map([[a, -1]]), file = [a];
   for (let i = 0; i < file.length && !avant.has(b); i++) { const k = file[i], x = k % l, y = (k - x) / l; for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (passe(x + u, y + v) && !avant.has(k + u + v * l)) { avant.set(k + u + v * l, k); file.push(k + u + v * l); } }

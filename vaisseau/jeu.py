@@ -36,6 +36,11 @@ from .moteur import OrdreInvalide
 from .sauvegarde import equiper
 from .section import CONSIGNES, ORDRES
 
+try:
+    from chantier import carte as CA
+except ImportError:  # la carte arrive avec une autre branche
+    CA = None
+
 MINUTES_MAX, SECONDES_MAX = 2880, 120
 CONSOLE = 60       # derniers textes gardés
 
@@ -71,6 +76,7 @@ class Jeu:
         self.console = [C.PROLOGUE] if neuf and not existe else []
         self.evenements = []
         self.plan, self.dessin = None, False      # le drone sur la table à dessin, et si l'écran est ouvert
+        self.ciel = None                          # jours d'avance de la carte du système, ou None si elle est fermée
 
     # --- Le fil des scènes ----------------------------------------------------------------------
     def _lancer(self, quoi):
@@ -108,7 +114,7 @@ class Jeu:
         """Une demande de la page ; renvoie l'état. Une demande refusée ne change rien."""
         self.evenements, refus = [], None
         try:
-            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement, "atelier": self._atelier}
+            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement, "atelier": self._atelier, "carte": self._carte}
             if not isinstance(d, dict) or d.get("type") not in actions:
                 raise Interdit("Demande inconnue.")
             actions[d["type"]](d)
@@ -161,6 +167,15 @@ class Jeu:
             raise Interdit("On ne change d'armes qu'à quai.")
         nombre, total, sues, titres, voulu = self._armer()
         self.c.vie["quarts"]["armement"] = arsenal.verifier({**voulu, **{k: d[k] for k in ("tourelles", "soute") if k in d}}, nombre, total, sues, titres)
+
+    def _carte(self, d):
+        """Ouvre ou ferme la carte du système ; dans : jours d'avance, pour voir où seront les astres."""
+        if not CA:
+            raise Interdit("La carte du système n'est pas encore à bord.")
+        n = d.get("dans", 0)
+        if isinstance(n, bool) or not isinstance(n, (int, float)) or not 0 <= n <= 4000:
+            raise Interdit("On ne prévoit pas si loin.")
+        self.ciel = n if d.get("ouvrir", True) else None
 
     def _atelier(self, d):
         """La table à dessin des drones. On dessine partout ; on construit, répare et démonte à quai."""
@@ -327,6 +342,8 @@ class Jeu:
             r["port"] = {"missions": [{"n": i, "titre": o["titre"], "vers": o["vers"], "ordre": o.get("ordre", ""), "paie": o.get("indemnite", 0), "delai": o.get("delai", 0)} for i, o in enumerate(T.offres(c), 1)],
                          "attend": {"titre": attend["titre"], "vers": attend["vers"], "ordre": attend.get("ordre", ""), "choisie": bool(c.choisie)}, "obstacles": c.empechements(), "travaux": len(c.travaux), **self._vols(attend), "armement": arsenal.vitrine(*self._armer())}
         r["en_route"] = bool(voyage)
+        if self.ciel is not None:
+            r["carte"] = CA.carte(c, self.ciel + q["minute"] / Q.JOUR)
         if self.dessin:
             d = c.exporter()
             r["atelier"] = {**escadrille.table_a_dessin(self.plan, d, espace.connues(d), SA.titres(c.societe, SA.BORD), c.credits), "a_quai": not m}
