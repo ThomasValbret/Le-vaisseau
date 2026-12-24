@@ -101,15 +101,15 @@ DISTANCES = {
     ("Vénus", "Mars"): 1.6, ("Vénus", "Ceinture"): 2.8, ("Mars", "Ceinture"): 1.9,
 }
 
-# service : points de service nécessaires ; solde : paie personnelle du capitaine, par mois ;
+# influence : crédits relationnels qui l'achètent, auprès de celui que l'on sert ; eclats : missions d'éclat qui le donnent ; solde : paie personnelle du capitaine, par mois ;
 # budget : ce que l'ONU verse chaque mois à la caisse du vaisseau ; refonte : versé une fois, à la promotion ;
 # dotation : tonnes d'acier qu'un crédit relationnel obtient de l'ONU ;
 # effectif : personnes payées par l'ONU, sans être une limite ; cale : place pour bâtir.
 GRADES = (
-    {"nom": "Capitaine de liaison", "service": 0, "solde": 40, "budget": 300, "refonte": 0, "dotation": 20, "effectif": 10, "cale": (34, 18)},
-    {"nom": "Capitaine garant", "service": 20, "solde": 55, "budget": 500, "refonte": 4000, "dotation": 25, "effectif": 30, "cale": (48, 24)},
-    {"nom": "Capitaine d'escorte", "service": 60, "solde": 75, "budget": 900, "refonte": 12000, "dotation": 30, "effectif": 80, "cale": (72, 34)},
-    {"nom": "Commodore de la Parole", "service": 200, "solde": 110, "budget": 1500, "refonte": 30000, "dotation": 40, "effectif": 200, "cale": (110, 50)},
+    {"nom": "Capitaine de liaison", "influence": 0, "eclats": 0, "solde": 40, "budget": 300, "refonte": 0, "dotation": 20, "effectif": 10, "cale": (34, 18)},
+    {"nom": "Capitaine garant", "influence": 30, "eclats": 4, "solde": 55, "budget": 500, "refonte": 4000, "dotation": 25, "effectif": 30, "cale": (48, 24)},
+    {"nom": "Capitaine d'escorte", "influence": 90, "eclats": 7, "solde": 75, "budget": 900, "refonte": 12000, "dotation": 30, "effectif": 80, "cale": (72, 34)},
+    {"nom": "Commodore de la Parole", "influence": 200, "eclats": 10, "solde": 110, "budget": 1500, "refonte": 30000, "dotation": 40, "effectif": 200, "cale": (110, 50)},
 )
 
 # --- Équipage ---------------------------------------------------------------------

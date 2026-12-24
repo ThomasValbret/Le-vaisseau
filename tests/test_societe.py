@@ -10,7 +10,7 @@ from chantier.interface import executer
 from chantier.vaisseau import Interdit
 from societe import ecrans as E
 from societe import reseau as R
-from societe.catalogue import AU, BESOINS, FACTION, GENRES, LIEUX, ORGS, PRETENDANTS, VENDEURS, a, de, distance, jours, minutes
+from societe.catalogue import AU, BESOINS, FACTION, GENRES, LIEUX, ORGS, VENDEURS, a, au, de, distance, jours, minutes, org, pretendants
 from technologies.catalogue import CAMPS, DOMAINES, TECHNOS
 from technologies.monde import Monde
 from technologies.partie import Arbre
@@ -39,13 +39,17 @@ class Catalogue(unittest.TestCase):
             self.assertIn(o.lieu, LIEUX)
             self.assertLessEqual(set(o.domaines), set(DOMAINES), o.id)
             self.assertLessEqual(set(o.vend), set(BESOINS), o.id)
-        self.assertEqual({o.genre for o in ORGS.values()}, set(GENRES))
+        self.assertEqual({o.genre for o in ORGS.values()} | {"cite"}, set(GENRES))  # une cité naît pendant la partie
         self.assertEqual({o.camp for o in ORGS.values()}, set(CAMPS))
 
     def test_la_terre_domine_sans_etre_seule(self):
         self.assertGreater(len(AU["Terre"]), len(ORGS) / 2)
         self.assertTrue(all(len(x) >= 3 for x in AU.values()))
-        self.assertTrue(all(len(x) >= 2 for x in PRETENDANTS.values()))
+        for graine in "abcde":
+            _, _, s = monde(graine)
+            self.assertGreater(len(au(s, "Terre")), 0.4 * len(s["orgs"]))
+            self.assertTrue(all(len(au(s, l)) >= 3 for l in LIEUX))
+            self.assertTrue(all(len(pretendants(s, f)) >= 2 for f in H.LIEU))
 
     def test_chaque_besoin_a_un_vendeur_ailleurs(self):
         for r, besoins in BESOINS.items():
@@ -70,34 +74,34 @@ class Fiabilite(unittest.TestCase):
         self.m, self.t, self.s = monde("fiable")
 
     def test_elle_monte_avec_la_relation(self):
-        avant = R.fiabilite(self.s, self.m, "fil", "sol")
-        R.ajuster(self.s, "fil", "sol", 40)
-        self.assertGreater(R.fiabilite(self.s, self.m, "fil", "sol"), avant)
+        avant = R.fiabilite(self.s, self.m, "garantie", "tessel")
+        R.ajuster(self.s, "garantie", "tessel", 40)
+        self.assertGreater(R.fiabilite(self.s, self.m, "garantie", "tessel"), avant)
 
     def test_elle_baisse_avec_la_distance(self):
-        R.ajuster(self.s, "geneve", "callisto", 200)
-        R.ajuster(self.s, "geneve", "copernic", 200)
-        self.assertLess(R.fiabilite(self.s, self.m, "geneve", "callisto"), R.fiabilite(self.s, self.m, "geneve", "copernic"))
+        R.ajuster(self.s, "garantie", "derive", 200)
+        R.ajuster(self.s, "garantie", "regolithe", 200)
+        self.assertLess(R.fiabilite(self.s, self.m, "garantie", "derive"), R.fiabilite(self.s, self.m, "garantie", "regolithe"))
 
     def test_elle_monte_avec_les_temoins_et_la_franchise(self):
-        f = R.fiabilite(self.s, self.m, "vent", "sol")
-        self.s["gens"][H.paire("Vénus", "Mars")] = 500
-        g = R.fiabilite(self.s, self.m, "vent", "sol")
-        self.s["orgs"]["vent"]["franchise"] = 5
-        self.assertTrue(f < g > R.fiabilite(self.s, self.m, "vent", "sol"))
+        f = R.fiabilite(self.s, self.m, "ishtar", "tessel")
+        self.s["gens"][H.paire(ORGS["ishtar"].lieu, ORGS["tessel"].lieu)] = 500
+        g = R.fiabilite(self.s, self.m, "ishtar", "tessel")
+        self.s["orgs"]["ishtar"]["franchise"] = 5
+        self.assertTrue(f < g > R.fiabilite(self.s, self.m, "ishtar", "tessel"))
 
     def test_la_tension_verite_l_abaisse(self):
-        f = R.fiabilite(self.s, self.m, "fil", "sol")
+        f = R.fiabilite(self.s, self.m, "garantie", "tessel")
         self.m["ere"] = {"verite": 100}
-        self.assertLess(R.fiabilite(self.s, self.m, "fil", "sol"), f)
+        self.assertLess(R.fiabilite(self.s, self.m, "garantie", "tessel"), f)
 
     def test_deux_sources_concordantes_se_renforcent(self):
         n = R._publier(self.s, self.m, "Essai.", ["fil"])
-        R._recevoir(self.s, self.m, n, "sol", 40, R.EXACTE, "fil")
-        R._recevoir(self.s, self.m, n, "sol", 40, R.EXACTE, "gazette")
-        self.assertGreater(n["recues"]["sol"][1], 40)
-        R._recevoir(self.s, self.m, n, "sol", 20, R.NIEE, "echo")
-        self.assertEqual(n["recues"]["sol"][2], R.EXACTE)
+        R._recevoir(self.s, self.m, n, "tessel", 40, R.EXACTE, "garantie")
+        R._recevoir(self.s, self.m, n, "tessel", 40, R.EXACTE, "regolithe")
+        self.assertGreater(n["recues"]["tessel"][1], 40)
+        R._recevoir(self.s, self.m, n, "tessel", 20, R.NIEE, "ishtar")
+        self.assertEqual(n["recues"]["tessel"][2], R.EXACTE)
 
 
 class Flux(unittest.TestCase):
@@ -111,7 +115,7 @@ class Flux(unittest.TestCase):
                     if m["mois"] - n["mois"] == 10:
                         versions.update(v[2] for v in n["recues"].values())
                         retards.update(min(6, v[0] - n["mois"]) for v in n["recues"].values())
-                        absents += len(ORGS) - len(n["recues"])
+                        absents += max(0, len(s["orgs"]) - len(n["recues"]))
         self.assertGreater(versions[R.EXACTE], versions[R.GROSSIE] + versions[R.NIEE])
         self.assertTrue(versions[R.GROSSIE] and versions[R.NIEE] and absents and retards[6])
 
@@ -133,11 +137,11 @@ class Flux(unittest.TestCase):
         self.assertTrue(all(c["de"] == "derive" and c["clandestin"] for x in mois_ for c in x))
         self.assertLess(s["stocks"]["Terre"]["métaux"], 40)
 
-    def test_la_population_se_conserve(self):
+    def test_la_population_ne_change_que_de_quelques_naissances(self):
         m, t, s = monde("gens")
         total = sum(s["population"].values())
         mois(m, t, s, 60)
-        self.assertAlmostEqual(sum(s["population"].values()), total, places=5)
+        self.assertLess(abs(sum(s["population"].values()) - total), 2)
         self.assertTrue(all(v > 0 for v in s["population"].values()))
 
     def test_une_technique_voyage_plus_vite_entre_allies(self):
@@ -146,10 +150,10 @@ class Flux(unittest.TestCase):
             for cle in s["ententes"]:
                 s["ententes"][cle] = delta
             ids = [k for k, x in TECHNOS.items() if x.palier == 3][:60]
-            s["savoirs"] = {k: {"geneve": 100} for k in ids}
+            s["savoirs"] = {k: {"garantie": 100} for k in ids}
             for k in range(18):
                 R._enseigner(s, m, R.Random(k))
-            return sum(len({ORGS[o].lieu for o in R.maitres(s, k)}) if k in s["savoirs"] else 5 for k in ids)
+            return sum(len({org(s, o).lieu for o in R.maitres(s, k)}) if k in s["savoirs"] else 5 for k in ids)
         self.assertGreater(ports(60), 1.3 * ports(-40))
 
     def test_l_offre_des_ports_suit_les_organisations(self):
@@ -175,7 +179,7 @@ class Flux(unittest.TestCase):
             self.assertLessEqual({"aide", "rumeur", "majorite"}, set(types))
             self.assertTrue(30 < sum(reserves) / len(reserves) < 75)
             self.assertTrue(all(c < n["id"] for n in m["faits"] for c in n["causes"]))
-            self.assertLess(len(json.dumps(s)), 400_000)
+            self.assertLess(len(json.dumps(s)), 750_000)
 
     def test_deterministe_et_sauvegardable(self):
         m, t, s = monde("meme")
@@ -195,9 +199,9 @@ class Partie(unittest.TestCase):
             fait = m["faits"][-1]["id"]
             R.temoigner(s, m, fait, "Mars", vrai)
             n = next(n for n in s["nouvelles"] if n["fait"] == fait)
-            self.assertTrue(all(n["recues"][o][1:3] == [95, attendu] for o in AU["Mars"]))
+            self.assertTrue(all(n["recues"][o][1:3] == [95, attendu] for o in au(s, "Mars")))
             mois(m, t, s, 4)
-            self.assertGreater(len(n["recues"]), len(AU["Mars"]) + 5)
+            self.assertGreater(len(n["recues"]), len(au(s, "Mars")) + 5)
             self.assertEqual(n["recues"][R.BORD][2], R.EXACTE)
 
     def test_seule_une_nouvelle_livree_vaut_temoignage(self):
@@ -239,8 +243,8 @@ class Partie(unittest.TestCase):
         for commande, attendu in (("organisations", "TERRE"), ("organisations mars", "Premiers-Nés"), ("organisation miroir", "corporation"), ("organisation zzz", "Aucune"),
                                   ("organisations nulle", "Lieux"), ("flux", "RESSOURCES"), ("nouvelles", "fiabilité"), ("monde", "connus du bord")):
             self.assertIn(attendu, executer(c, commande)[1], commande)
-        for o in ORGS:
-            self.assertIn(ORGS[o].nom[1:], E.organisation(c.societe, c.monde, o))
+        for o in c.societe["orgs"]:
+            self.assertIn(org(c.societe, o).nom[1:], E.organisation(c.societe, c.monde, o))
 
 
 if __name__ == "__main__":

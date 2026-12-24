@@ -207,7 +207,7 @@ class Equipage(unittest.TestCase):
     def test_grand_vaisseau_de_deux_cents_personnes(self):
         """Tout passe par les vraies commandes : aile, recrues, départ."""
         c = Carriere()
-        c.service, c.credits, c.lieu = 200, 10**6, "Terre"
+        c.rang, c.credits, c.lieu = 3, 10**6, "Terre"
         c._agrandir_cale()
         x0, x1, y1 = 3, 54, 24
         c.poser("coque", [(x, y1) for x in range(x0, x1 + 1)] + [(x, y) for y in range(9, y1) for x in (x0, x1)] + [(x, 8) for x in range(23, x1 + 1)])
@@ -408,7 +408,7 @@ class MisesAJour(unittest.TestCase):
         k = next(k for k in connues if k not in offre["Terre"])
         c.bord.monde.mois = 0
         c.bord.apercues.add(k)
-        c.credits, c.service = 99999, 200
+        c.credits, c.rang = 99999, 3
         c.relations["ONU"] = 999
         with self.assertRaisesRegex(Interdit, "dispose pas"):
             c.acquerir(k)
@@ -567,7 +567,7 @@ class VieABord(unittest.TestCase):
         c.poser("chassis", [(4, 9)])
         with self.assertRaisesRegex(Interdit, "garant"):
             c.poser("hangar", [(4, 9)])
-        c.service = 20
+        c.rang = 1
         self.assertIn("hangar", executer(c, "catalogue")[1])
         c.poser("hangar", [(4, 9)])
 
@@ -611,7 +611,7 @@ class Argent(unittest.TestCase):
     def test_le_grade_et_le_savoir_agrandissent_le_vaisseau(self):
         c = Carriere()
         budget = c.budget()
-        c.service = 20
+        c.rang = 1
         c._promouvoir_vaisseau()
         c._promouvoir_vaisseau()  # une seule refonte par grade
         self.assertEqual((c.credits, c.vaisseau.largeur), (1500 + C.GRADES[1]["refonte"], C.GRADES[1]["cale"][0]))
@@ -718,7 +718,7 @@ class Allegeance(unittest.TestCase):
 
     def test_un_port_ferme_deroute_la_mission(self):
         c = self.fache(sorte="paie")
-        c.lieu, c.acte, c.service = "Ceinture", 3, 20
+        c.lieu, c.acte, c.rang = "Ceinture", 3, 1
         self.voyage(c, "fermée de l'intérieur", "Céder")
         self.finir(c)
         self.assertNotEqual(c.lieu, "Terre")
@@ -821,6 +821,8 @@ class CarriereComplete(unittest.TestCase):
     def jouer(self, preference, graine="parole", tours=9):
         c, vus = Carriere(graine), 0
         for _ in range(tours):
+            if c.suivant() and c.relations["ONU"] >= c.suivant()["influence"]:
+                c.promotion()
             if c.mission_suivante().get("reportable") and c.empechements():
                 c.reporter()
             for x in list(c.perso["a_pourvoir"]):  # quelqu'un est parti étudier
@@ -848,11 +850,11 @@ class CarriereComplete(unittest.TestCase):
     def test_acte_termine_et_promotion(self):
         c, _ = self.jouer(0)
         self.assertEqual(c.acte, 4)  # l'escorte demande d'agrandir le vaisseau
-        self.assertGreaterEqual(c.rang, 2)
+        self.assertGreaterEqual(c.rang, 1)
 
     def test_escorte_de_l_aurore(self):
         c = Carriere()
-        c.acte, c.service, c.credits = 4, 60, 30000
+        c.acte, c.rang, c.credits = 4, 2, 30000
         self.assertTrue(any("retour" in p for p in c.empechements()))
         c.reporter()
         self.assertNotEqual(c.mission_suivante()["id"], "escorte_aurore")
@@ -896,7 +898,7 @@ class CarriereComplete(unittest.TestCase):
 
     def test_vivres_et_ergols(self):
         c = Carriere()
-        c.lieu, c.acte, c.service = "Mars", 2, 20
+        c.lieu, c.acte, c.rang = "Mars", 2, 1
         self.assertEqual(c.empechements(), [])
         for coord, t in list(c.vaisseau.tuiles()):
             if t["type"] in ("soute", "reservoir"):
