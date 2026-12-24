@@ -29,7 +29,7 @@ def _m(source, servants, angle, resistance, usure, rayonnement=0, chambre=None):
 
 
 FICHES = {
-    "moteur": _m("propre", 1, 8, 20, 1, 1), "moteur_plasma": _m("propre", 1.5, 6, 10, 2, 1),
+    "moteur": _m("propre", 1, 8, 20, 0.3, 1), "moteur_plasma": _m("propre", 1.5, 6, 10, 0.5, 1),
     "moteur_chimique": _m("propre", 0, 10, 30, 400), "propulseur_solide": _m("propre", 0, 3, 40, 0),
     "moteur_nucleaire": _m("propre", 2, 5, 20, 60, 3),
     "moteur_hall": _m("reseau", 0.3, 0, 0, 2), "moteur_ionique": _m("reseau", 0.3, 2, 0, 1), "moteur_magnetoplasma": _m("reseau", 1.5, 6, 10, 2),
