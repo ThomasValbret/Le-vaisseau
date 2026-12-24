@@ -16,9 +16,9 @@ from .catalogue import FACTION, OU, org
 STATS = {  # clé courte : (clé, nom, ce qu'on lit quand c'est haut, quand c'est bas)
     "s": ("sante", "santé", "on vit vieux", "on meurt de peu"), "e": ("espoir", "confiance en l'avenir", "on fait des projets", "on n'attend plus rien"), "b": ("bonheur", "bonheur", "on s'y plaît", "on s'y morfond"),
     "a": ("aisance", "niveau de vie", "personne ne compte", "on compte tout"), "t": ("technique", "accès aux techniques", "les outils sont là", "on répare avec rien"),
-    "i": ("information", "accès à l'information", "on sait ce qui se passe", "on n'apprend que des bruits"), "r": ("repression", "répression", "on baisse la voix", "on dit ce qu'on veut"), "g": ("inegalites", "inégalités", "deux villes dans une", "peu d'écart entre les gens"),
+    "i": ("information", "accès à l'information", "on sait ce qui se passe", "on n'apprend que des bruits"), "r": ("repression", "répression", "on baisse la voix", "on dit ce qu'on veut"), "c": ("education", "éducation", "les enfants savent plus que leurs parents", "on apprend sur le tas"), "g": ("inegalites", "inégalités", "deux villes dans une", "peu d'écart entre les gens"),
 }
-SENS = {"s": 1, "e": 1, "b": 1, "a": 1, "t": 1, "i": 1, "r": -1, "g": -1}  # ce que les gens voudraient voir monter ou baisser
+SENS = {"s": 1, "e": 1, "b": 1, "a": 1, "t": 1, "i": 1, "c": 1, "r": -1, "g": -1}  # ce que les gens voudraient voir monter ou baisser
 
 
 @dataclass(frozen=True)
@@ -41,6 +41,7 @@ soins | soins gratuits | | | s+10 g-4 | partage+1 vie+1 | on soigne avant de dem
 prevention | suivi médical à vie | soins | | s+8 r+2 | vie+1 temps+0.5 | chacun est examiné, qu'il le veuille ou non
 quarantaine | quarantaine obligatoire | soins | | s+6 r+5 b-2 | vie+0.6 liberte-0.8 | on enferme les malades, et ceux qu'ils ont croisés
 corps_libre | liberté de modifier son corps | soins | corps_intact | t+6 b+4 g+3 | corps+1.4 liberte+0.4 | les cliniques ouvrent sans autorisation
+naissances | naissances sans grossesse | soins | corps_intact | s+4 e+3 r+2 | corps+1.2 essor+0.4 | des enfants naissent à date fixe, sous les yeux de leurs parents
 corps_intact | interdiction des corps modifiés | | corps_libre | t-6 r+6 | corps-1.5 | les greffés doivent se déclarer
 # Libertés et ordre
 assemblees | assemblées de quartier | | | b+6 e+4 r-6 | liberte+1.2 partage+0.4 | les décisions se prennent debout, dans la rue
@@ -48,6 +49,8 @@ amnistie | amnistie | assemblees | | r-10 e+4 | liberte+0.8 vie+0.8 | les prison
 autonomie | villes libres de leurs lois | assemblees | etat_urgence | r-6 b+5 e+5 | liberte+1.5 | chaque ville écrit ses propres règles
 fichage | identité vérifiée partout | | | r+8 b-2 | liberte-1.2 | chaque porte retient qui l'a passée
 prediction | police prédictive | fichage | | r+12 b-6 e-2 | liberte-1.3 vie-0.3 | on arrête des gens pour ce qu'ils feraient
+notation | citoyens notés | fichage | | r+11 b-7 i-3 | liberte-1.4 verite-0.4 | une mauvaise note ferme les portes, au sens propre
+prevision | gouverner par la prévision | prediction | | r+6 e+3 a+3 | liberte-0.9 temps+0.7 | on vote ce que la machine a déjà calculé
 etat_urgence | état d'urgence | prediction | autonomie | r+16 b-9 e-7 i-10 | liberte-1.6 | l'assemblée ne se réunit plus
 # Information
 presse | presse protégée | | censure | i+10 r-3 | verite+1.2 liberte+0.4 | on ne poursuit plus ceux qui publient
@@ -62,11 +65,16 @@ communs | air et eau en commun | impot | air_payant | s+5 g-6 b+4 | partage+1.3 
 marche | marché sans entraves | | impot | a+8 g+9 t+4 | partage-1.2 | tout se vend, et vite
 privatisation | services vendus | marche | | a+5 g+10 s-6 | partage-1.4 temps-0.3 | l'hôpital a un actionnaire
 air_payant | air au compteur | privatisation | communs | g+12 b-10 s-6 a+4 | partage-1.8 vie-0.8 | qui ne paie plus dort en scaphandre
+# École
+ecole | école gratuite partout | | | c+10 e+3 g-2 | partage+0.9 temps+0.7 | une classe dans chaque quartier, même au fond d'une mine
+etudes | études payées | ecole | | c+9 t+4 e+2 | temps+0.8 essor+0.4 partage+0.5 | on est payé pour apprendre jusqu'à vingt-cinq ans
+manuel_unique | manuel unique | | | c-2 i-6 r+4 | liberte-1 verite-0.8 | l'histoire tient en un seul livre, et l'examen aussi
 # Machines et savoir
 recherche | recherche publique | | | t+8 e+4 | temps+0.8 essor+0.5 verite+0.4 | des laboratoires sans client
 brevets_ouverts | techniques ouvertes à tous | recherche | | t+10 g-4 | partage+1 verite+0.7 | on ne peut plus cacher ce que l'on sait faire
 ia_service | IA dans les services publics | | arret_ia | t+6 a+5 r+3 | corps+0.4 verite-0.3 essor+0.4 | une machine répond, à toute heure
 ia_juge | juges artificiels | ia_service | | r+6 b-5 i-3 a+3 | corps+0.8 liberte-0.6 | on est jugé en une seconde
+planification | économie planifiée par IA | ia_service | marche | a+5 g-6 r+4 | partage+0.9 liberte-0.6 corps+0.4 | une machine sait ce que chacun recevra demain
 arret_ia | aucune machine ne décide | | ia_service | t-6 b+4 e+3 | corps-1.1 verite+0.5 | il faut une signature humaine partout
 # Départs et armes
 colonies | colonies aidées | | moratoire | e+8 a-3 | essor+1.3 | on paie ceux qui partent
@@ -86,7 +94,7 @@ MESURES = """
 # Travail
 salaires | salaires hauts | | journees | a+7 g-5 b+4 | partage+1 vie+0.4 | on se bat pour y entrer
 parts | parts aux salariés | salaires | | g-8 b+6 e+4 | partage+1.4 temps+0.4 | ceux qui travaillent votent
-journees | journées de quatorze heures | | salaires | a+3 b-8 s-6 | vie-1 partage-0.6 | on dort au poste
+journees | journées de quatorze heures | | salaires | a+3 b-8 s-6 c-4 | vie-1 partage-0.6 | on dort au poste
 dette | dette d'embauche | journees | | g+10 r+8 e-9 | partage-1.5 liberte-0.5 | on naît en devant déjà quelque chose
 ville_maison | ville de l'entreprise | | | a+4 r+5 g+2 | liberte-0.8 temps+0.3 | l'employeur est aussi le maire
 # Machines
@@ -97,6 +105,8 @@ main_humaine | fait main | | robots | b+5 e+3 a-2 | corps-1 vie+0.5 | un nom est
 surete | sûreté des chantiers | | sous_traitance | s+7 b+2 | vie+1.3 temps+0.5 | on arrête tout au moindre doute
 sous_traitance | sous-traitance en cascade | | surete | s-7 g+5 a+2 | vie-1.1 verite-0.5 | nul ne sait qui employait les morts
 # Savoir
+ecole_maison | école de l'entreprise | | | c+7 r+3 e+1 | temps+0.8 liberte-0.3 essor+0.3 | on y apprend un métier, et un seul
+memoire | savoirs implantés | ecole_maison | | c+6 t+4 r+4 b-3 | corps+1.2 vie-0.3 | la formation dure une nuit, et l'on ne sait plus ce que l'on a appris soi-même
 recherche_maison | laboratoire maison | | | t+7 e+2 | temps+0.7 verite+0.4 essor+0.4 | on paie des gens pour se tromper
 licences | licences ouvertes | recherche_maison | secret | t+7 g-3 | partage+0.8 verite+0.7 | les plans sont en libre accès
 secret | secret industriel absolu | | licences | t-6 i-4 | verite-1 partage-0.6 | on fouille à la sortie
@@ -126,6 +136,8 @@ def _lire(texte, privee):
 
 
 POLITIQUES = {p.id: p for texte, privee in ((LOIS, False), (MESURES, True)) for p in _lire(texte, privee)}
+# Certaines politiques attendent une découverte.
+TECHNIQUES = {"planification": "planification_ia", "notation": "credit_social", "prevision": "previsions_sociales", "naissances": "ectogenese", "memoire": "memoire_assistee"}
 ENTREPRISES = ("corporation", "banque", "media", "laboratoire")
 AU_PLUS = 9
 
@@ -142,6 +154,8 @@ def gouverne(s, o):
 def peut(s, o, id_):
     """Rien d'incompatible n'est en place, et la marche précédente est montée."""
     p, siennes = POLITIQUES[id_], s["orgs"][o]["politiques"]
+    if TECHNIQUES.get(id_, id_) not in (id_, *s["sues"]):
+        return False
     if id_ in siennes or p.requis and p.requis not in siennes or p.privee and org(s, o).genre not in ENTREPRISES or not p.privee and not gouverne(s, o):
         return False
     return not any(q in p.exclut or id_ in POLITIQUES[q].exclut for q in siennes) and (id_ not in ("credit", "usure") or org(s, o).genre == "banque")

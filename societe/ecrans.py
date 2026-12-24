@@ -13,6 +13,7 @@ from . import evenements as V
 from . import ondes as O
 from . import politiques as P
 from . import querelles as Q
+from . import recherche as K
 from . import reseau as R
 from .catalogue import DEPUIS, FACTION, GENRES, LIEUX, OU, au, chercher, de, distance, jours, minutes, org, trouver
 from .pieces import ACTIVITES, EQUIPEMENTS, MACHINES, PIECES, TRAVAIL, USURES, acces, equipements_voulus, pieces_d_installation
@@ -324,6 +325,7 @@ def politique(s, m, mots):
     suites, exclus = [q.nom for q in P.POLITIQUES.values() if q.requis == i], sorted({*p.exclut, *(q.id for q in P.POLITIQUES.values() if i in q.exclut)})
     lignes = [f"{H.maj(p.nom)} ({p.branche}) : {p.texte}.", "  Effets : " + ", ".join(f"{P.STATS[k][1]} {n:+d}" for k, n in p.effets.items()) + "."]
     lignes += [f"  Suppose : {P.POLITIQUES[p.requis].nom}."] if p.requis else []
+    lignes += [f"  Attend une découverte : {TECHNOS[P.TECHNIQUES[i]].nom}{'' if P.TECHNIQUES[i] not in s['sues'] else ', déjà faite'}."] if i in P.TECHNIQUES else []
     lignes += [f"  Ouvre : {', '.join(suites)}."] if suites else []
     lignes += [f"  Impossible avec : {', '.join(P.POLITIQUES[q].nom for q in exclus)}."] if exclus else []
     qui = [org(s, o).nom for o in s["orgs"] if i in s["orgs"][o].get("politiques", ())]
@@ -358,6 +360,22 @@ def arsenaux(s, lieu=None):
             if p["connu"] and regime == g and o in s["orgs"] and lieu in (None, org(s, o).lieu):
                 lignes.append(f"  {H.maj(org(s, o).nom)} : programme en cours")
     return "\n".join(lignes)
+
+
+def recherche(s, lieu=None):
+    """Ce qui presse ou freine les découvertes."""
+    x = s["recherche"]
+    lignes = [f"On découvre à {x['vitesse']:.0%} de l'allure ordinaire. " + ", ".join(f"{k} {v:.0%}" for k, v in x["causes"].items()) + ("  Un krach récent vide les laboratoires." if x["krach"] else "")]
+    total = {d: v["part"] for d, v in x["domaines"].items()}
+    ordre = sorted(total, key=lambda d: -total[d])
+    for titre, liste in (("LES PLUS POUSSÉS", ordre[:8]), ("LES PLUS FREINÉS", ordre[:-7:-1])):
+        lignes.append(titre)
+        lignes += [f"  {K.NOMS[d]:26} {total[d]:5.0%}   " + ", ".join(f"{k} {v:.0%}" for k, v in x["domaines"][d].items() if k != "part") for d in liste]
+    force = sum(x["lieux"].values()) or 1
+    lignes.append("OÙ L'ON TROUVE : " + ", ".join(f"{l} {n / force:.0%}" for l, n in sorted(x["lieux"].items(), key=lambda y: -y[1])))
+    lignes.append("QUI PAIE LES IDÉES : " + ", ".join(f"{c} {n:.0%}" for c, n in sorted(x["camps"].items(), key=lambda y: -y[1])[:4]))
+    portes = [f"  {s['ames'][q]['nom']} : {TECHNOS[t].nom}" for t, q in s["recherches"].items() if q in s["ames"] and lieu in (None, s["ames"][q]["lieu"])]
+    return "\n".join(lignes + (["ILS CHERCHENT", *portes] if portes else []))
 
 
 def communautes(s, lieu=None):
@@ -465,7 +483,7 @@ def depeches(s, lieu=None):
 
 
 # Ce que la partie et python3 -m societe savent montrer.
-LISTES = {"organisations": organisations, "personnalites": personnalites, "astres": astres, "habitats": habitats, "ondes": ondes, "depeches": depeches, "evenements": evenements, "populations": populations, "politiques": politiques, "querelles": querelles, "communautes": communautes, "arsenaux": arsenaux}
+LISTES = {"organisations": organisations, "personnalites": personnalites, "astres": astres, "habitats": habitats, "ondes": ondes, "depeches": depeches, "evenements": evenements, "populations": populations, "politiques": politiques, "querelles": querelles, "communautes": communautes, "arsenaux": arsenaux, "recherche": recherche}
 FICHES = {"organisation": organisation, "personnalite": personnalite, "astre": astre, "habitat": habitat, "concevoir": concevoir_un_habitat, "politique": politique}
 
 

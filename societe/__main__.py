@@ -15,6 +15,7 @@ python3 -m societe 7 5 politiques Mars      lois et mesures en place ; puis poli
 python3 -m societe 7 5 querelles            les techniques qui divisent
 python3 -m societe 7 5 communautes          ceux qui sont partis vivre selon leurs principes
 python3 -m societe 7 5 arsenaux             les armes qu'aucun marchand ne suffit à vendre, et qui en détient
+python3 -m societe 7 5 recherche            ce qui presse ou freine les découvertes
 python3 -m societe 7 5 concevoir Compagnies extraire Cérès 80   un habitat sur mesure
 python3 -m societe 7 5 chronique Mars       tout ce qui s'est passé, et ce que Mars en a entendu
 """
