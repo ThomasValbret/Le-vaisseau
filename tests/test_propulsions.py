@@ -1,5 +1,5 @@
 import unittest
-from math import inf, sqrt
+from math import exp, inf, sqrt
 from unittest.mock import patch
 
 from chantier import contenu as C
@@ -25,25 +25,30 @@ def par(c, mission=MARS):
 
 class Vols(unittest.TestCase):
     def test_la_mecanique(self):
-        d, a = 1.5 * PR.UA, 0.1
-        plein = PR.voler(d, a, "continue", 1)
+        d, a, jet = 1.5 * PR.UA, 0.1, 1e7
+        plein = PR.voler(d, a, "continue", jet, 1000)
         self.assertAlmostEqual(plein["jours"], 2 * sqrt(d / a) / PR.JOUR, delta=0.01)
-        demi, longue = PR.voler(d, a, "derive", 1), PR.voler(d, a, "longue_derive", 1)
+        self.assertAlmostEqual(plein["carburant"], 1000 * (1 - exp(-2 * sqrt(d * a) / jet)), delta=0.1)  # l'équation des fusées
+        demi, longue = PR.voler(d, a, "derive", jet, 1000), PR.voler(d, a, "longue_derive", jet, 1000)
         self.assertAlmostEqual(demi["jours"] / plein["jours"], 1.155, delta=0.01)
-        self.assertAlmostEqual(demi["ergols"] / plein["ergols"], 0.577, delta=0.01)
+        self.assertAlmostEqual(demi["dv"] / plein["dv"], 0.577, delta=0.01)
         self.assertGreater(longue["jours"], demi["jours"])
-        self.assertLess(longue["ergols"], demi["ergols"])
+        self.assertLess(longue["carburant"], demi["carburant"])
+        self.assertAlmostEqual(PR.voler(d, a, "continue", 2 * jet, 1000)["carburant"] / plein["carburant"], 0.5, delta=0.02)
+        self.assertEqual(PR.voler(d, a, "continue")["carburant"], 0)
 
     def test_les_reserves_reglent_la_derive(self):
-        d = 1.5 * PR.UA
-        avant = inf
-        for ergols in (2, 5, 10, 20):
-            v = PR.voler(d, 0.1, "reserves", 1, ergols)
-            self.assertAlmostEqual(v["ergols"], ergols, delta=0.05)
+        d, avant = 1.5 * PR.UA, inf
+        for tonnes in (2, 5, 10, 15):
+            v = PR.voler(d, 0.1, "reserves", 1e7, 1000, tonnes)
+            self.assertAlmostEqual(v["carburant"], tonnes, delta=0.05)
             self.assertLess(v["jours"], avant)
             avant = v["jours"]
-        self.assertEqual(PR.voler(d, 0.1, "reserves", 1, 500)["derive"], 0)
-        self.assertIsNone(PR.voler(d, 0.1, "reserves", 1, 0))
+        self.assertEqual(PR.voler(d, 0.1, "reserves", 1e7, 1000, 500)["derive"], 0)
+        self.assertIsNone(PR.voler(d, 0.1, "reserves", 1e7, 1000, 0))
+        court = PR.voler(d, 5, "reserves", 1e7, 1000, 500, None, (0, 0), 2)  # un moteur qui ne tient que deux heures
+        self.assertAlmostEqual(court["poussee"], 2, delta=0.01)
+        self.assertGreater(court["derive"], 0.5)
 
     def test_rien_ne_depasse_la_lumiere(self):
         d = 4.25 * 365.25 * PR.JOUR * PR.LUMIERE  # Proxima
@@ -57,7 +62,7 @@ class Vols(unittest.TestCase):
                 self.assertLess(v["vitesse"], 1)
                 self.assertGreater(v["jours"], 4.25 * 365.25)
                 self.assertLess(v["jours_bord"], v["jours"])
-        relais = PR.voler(d, 5, "relais", 0, inf, None, 5)
+        relais = PR.voler(d, 5, "relais", frein=(5, 1e7))
         self.assertAlmostEqual(relais["jours"], PR.voler(d, 5, "continue")["jours"], delta=1)
 
     def test_les_phases_se_suivent(self):
@@ -92,17 +97,18 @@ class Corps(unittest.TestCase):
 
     def test_sans_equipage_seule_la_structure_compte(self):
         d, a = 0.00257 * PR.UA, 200
-        habite = PR.voler(d, a, "continue", 0, inf, PR.limite(Carriere(3)))
+        habite = PR.voler(d, a, "continue", tolere=PR.limite(Carriere(3)))
         vide = PR.voler(d, a, "continue")
         self.assertEqual(vide["acceleration"], 200)
         self.assertLess(habite["acceleration"], 30)
         self.assertLess(vide["jours"], habite["jours"])
-        self.assertIsNone(PR.voler(d, a, "survol", 0, inf, PR.limite(Carriere(3))))
+        self.assertIsNone(PR.voler(d, a, "survol", tolere=PR.limite(Carriere(3))))
         self.assertLess(PR.voler(d, a, "survol")["jours"], vide["jours"])
         c = Carriere(3)
-        with patch.object(PR, "poussee", return_value=1e6):
+        with patch.object(PR, "caracteristiques", return_value={"poussee": 1e6, "ejection": 1e5, "duree": 1e4, "allumage": 5, "carburant": "fusion", "tonnes": 60}):
             self.assertEqual(PR.utile(c, 1, False)[0], PR.STRUCTURE)
             self.assertEqual(PR.utile(c, 1)[0], PR.limite(c)(1))
+            self.assertEqual(PR.utile(c, 1, True, 4), (0.0, None))
 
 
 class Voyages(unittest.TestCase):
@@ -119,15 +125,16 @@ class Voyages(unittest.TestCase):
         self.assertIsNone(v["fusion", "continue"]["refus"])
         self.assertIsNone(v["fusion", "derive"]["refus"])
         self.assertIn("ergols", v["chimique", "continue"]["refus"])
+        self.assertIn("d'affilée", v["chimique", "continue"]["refus"])
         self.assertIn("vivres", v["voile_solaire", "continue"]["refus"])
-        self.assertEqual(v["voile_laser", "continue"]["ergols"], 0)
+        self.assertEqual(v["voile_laser", "continue"]["tonnes"], {})
         self.assertIsNone(v["voile_laser", "relais"]["refus"])
         self.assertIn("voile magnétique", v["voile_laser", "voile_frein"]["refus"])
         self.assertFalse(any(allure == "survol" for _, allure in v))
-        for k, (techno, a, conso, allures, _) in PR.SANS_PORT.items():
+        for k, (techno, a, allures, _) in PR.SANS_PORT.items():
             self.assertIn(techno, TECHNOS)
             for allure in allures:
-                self.assertTrue(PR.voler(PR.UA, a, allure, conso), k)
+                self.assertTrue(PR.voler(PR.UA, a, allure), k)
         v = par(equiper(Carriere(3), "plateau_impulsion", "ramasseur", "magnetovoile", "anneau_projectiles"), {"de": "Terre", "vers": "Vénus"})
         self.assertIn("titre", v["explosions", "continue"]["refus"])
         self.assertIn("piste", v["piste", "derive"]["refus"])
@@ -140,6 +147,8 @@ class Voyages(unittest.TestCase):
 
     def test_le_capitaine_choisit_et_le_pilote_rattrape(self):
         c = Carriere(3)
+        self.assertEqual(c.plan(MARS)["allure"], "derive")  # l'habitude de La Parole
+        c.modele = "cargo"
         self.assertEqual(c.plan(MARS)["allure"], "continue")
         c.voler("fusion", "derive")
         self.assertEqual(c.plan(MARS)["allure"], "derive")
@@ -153,6 +162,70 @@ class Voyages(unittest.TestCase):
         for faux in (("antimatiere", "continue"), ("fusion", "survol"), ("fusion", "x")):
             with self.assertRaises(Interdit):
                 Carriere(3).voler(*faux)
+
+    def test_chaque_caracteristique_vient_des_tuiles_et_des_technologies(self):
+        champs = {"poussee": "poussee", "ejection": "ejection", "duree": "duree", "allumage": "allumage"}
+        for k, x in PR.PROPULSIONS.items():
+            c = equiper(Carriere(3), x["tuiles"][-1])
+            for champ in champs:
+                avant = PR.caracteristiques(c, k)[champ]
+                for t in x["tuiles"]:
+                    c.vaisseau.effets[f"{t}.{champ}"] = 10
+                self.assertAlmostEqual(PR.caracteristiques(c, k)[champ], avant * 1.1, delta=avant * 0.001 + 1e-9, msg=(k, champ))
+        c = Carriere(3)
+        c.vaisseau.effets["reservoir.tonnes"] = 10
+        self.assertAlmostEqual(c.vaisseau.carburants()["fusion"], 66)
+
+    def test_le_carburant_pese(self):
+        c = Carriere(3)
+        avant = c.plan(MARS)
+        m = PR.masse(c)
+        equiper(c, *["reservoir_liquide"] * 4)
+        self.assertGreater(PR.masse(c), m + 240)
+        self.assertGreater(c.plan(MARS)["jours"], avant["jours"])
+
+    def test_un_appoint_lance_le_vaisseau(self):
+        lune = {"de": "Terre", "vers": "Lune"}
+        c = equiper(Carriere(3), "propulseur_solide", "plateau_impulsion")
+        self.assertEqual(PR.appoints(c), ["solide"])  # sans titre, pas de charges
+        c.voler("fusion", "derive")
+        seul = c.plan(MARS)
+        c.voler("fusion", "derive", "solide")
+        self.assertEqual(c.plan(MARS)["appoint"], "solide")
+        self.assertEqual(c.plan(lune)["tonnes"]["propulseur_solide"], 14)
+        with patch.object(PR, "elan", return_value=(80000, 5)):
+            p = c.plan(MARS)
+        self.assertLess(p["jours"], seul["jours"])
+        self.assertLess(p["tonnes"]["fusion"], seul["tonnes"]["fusion"])
+        self.assertIn("lancée par", executer(c, "vol")[1])
+        with self.assertRaises(Interdit):
+            c.voler("fusion", "derive", "chimique")
+
+    def test_regler_un_moteur(self):
+        c = Carriere(3)
+        avant, jour = PR.caracteristiques(c, "fusion"), c.jour
+        executer(c, "regler fusion economie")
+        apres = PR.caracteristiques(c, "fusion")
+        self.assertEqual(c.jour, jour + 2)
+        self.assertGreater(apres["ejection"], avant["ejection"])
+        self.assertLess(apres["poussee"], avant["poussee"])
+        self.assertEqual(Carriere.importer(c.exporter()).reglages, {"fusion": "economie"})
+        for faux in (("fusion", "x"), ("hall", "economie")):
+            with self.assertRaises(Interdit):
+                c.regler(*faux)
+        for p in c.equipage.values():
+            p["technique"] = 100
+        with self.assertRaises(Interdit):
+            c.regler("fusion", "standard")
+        self.assertIn("economie", executer(c, "moteurs")[1])
+
+    def test_glisser_de_cote_evite_des_chocs(self):
+        c = Carriere(3)
+        self.assertEqual(PR.esquive(c), 0)
+        equiper(c, "tuyeres_liquides", "tuyeres_froides")
+        self.assertGreater(PR.esquive(c), 0.1)
+        equiper(c, *["tuyeres_liquides"] * 30)
+        self.assertEqual(PR.esquive(c), 0.4)
 
     def test_un_depart_sale_ou_brutal_se_paie(self):
         c = Carriere(3)

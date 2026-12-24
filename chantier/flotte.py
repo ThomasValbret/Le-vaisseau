@@ -121,8 +121,8 @@ def composer(modele):
         bord = gens + n.get("cabine", 0)
         n["recycleur"] = n.get("recycleur", 0) + ceil(bord / C.TUILES["recycleur"]["air"])
         n["soute"] = n.get("soute", 0) + ceil(bord * m["jours"] / C.TUILES["soute"]["rations"])
-        n["reservoir"] = ceil(m["jours"] / C.TUILES["reservoir"]["poussee_jours"])
-        for _ in range(200):
+        n["reservoir"] = 1
+        for _ in range(300):
             v = _dessiner(n, parois)
             b = v.bilan(personnes=bord)
             if b["energie_utilisee"] > 0.95 * b["energie_produite"]:
@@ -130,7 +130,9 @@ def composer(modele):
             elif b["chaleur"] > 0.95 * b["evacuation"]:
                 n["radiateur"] += 1
             elif b["acceleration"] < m["acceleration"]:
-                n[moteur] += 1
+                n[moteur] += max(1, int((m["acceleration"] - b["acceleration"]) * b["masse"] / C.TUILES[moteur]["poussee"] / 2))
+            elif b["ergols"] < m["jours"]:
+                n["reservoir"] += max(1, int((m["jours"] - b["ergols"]) * v.debit() / C.TUILES["reservoir"]["tonnes"]))
             else:
                 break
         else:
