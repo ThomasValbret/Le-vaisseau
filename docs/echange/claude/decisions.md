@@ -55,6 +55,12 @@ Au 24 décembre 2026. Niveaux et format : [échange](../README.md).
 | C-D26 | Lieux : Terre, Lune, Vénus, Mars, Ceinture. Politique procédurale. | [monde](../../monde.md) |
 | C-D27 | Premier vaisseau interstellaire vers 2155, à 10 % de la lumière au moins, que le joueur peut escorter ; Alpha du Centaure vers 2200, plus tôt selon les technologies ; puis 50 %, et jusqu'à 99 % en fin d'arbre. | [monde, 1](../../monde.md) |
 | C-D28 | Des organisations (politiques, corporations, ONG et autres) occupent le système solaire, surtout la Terre. Des flux de ressources, d'humains et d'informations les relient. La fiabilité de l'information dépend des relations et des distances. | en cours |
+| C-D37 | Personnalités (politiques, capitaines d'industrie, scientifiques renommés) et organismes à la *Aurora 4X*, mais procéduraux et animés d'une volonté propre. | en cours |
+| C-D38 | Une psychologie oriente chaque personnalité. Un système équivalent oriente chaque organisme, selon ses membres et les interactions plus larges : respect de la vie, de l'écologie, du temps, etc. | en cours |
+| C-D39 | Personnalités et organismes construisent et possèdent des infrastructures, sur Terre ou ailleurs. | en cours |
+| C-D40 | Le système solaire est généré, de façon simplifiée. Il s'habite de façon procédurale et réaliste, selon la nature des corps et les orientations des organisations, sans peupler chaque caillou. | en cours |
+| C-D41 | Une partie est générée en tout ou partie au lancement, pour que chacune soit différente. Le monde est ensuite permanent et évolutif. À abandonner si c'est trop complexe. | en cours |
+| C-D42 | La compatibilité des anciennes sauvegardes ne compte pas tant que le jeu n'est pas fini. | |
 
 ## Contraintes du code actuel
 

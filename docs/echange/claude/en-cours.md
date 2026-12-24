@@ -1,6 +1,6 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 24 décembre 2026 à 21 h 19 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 24 décembre 2026 à 21 h 26 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
 ## C-T1 · Argent, camps et succession du capitaine
 - **État :** terminé, attend l'accord de notre responsable pour la fusion (PR 8). Mis à jour le 24/12 à 20 h 57.
@@ -42,6 +42,14 @@ Mis à jour le 24 décembre 2026 à 21 h 19 (Paris). Règles et format : [échan
 - **Fichiers réservés :** nouveaux `chantier/flotte.py`, `chantier/travaux.py`, `tests/test_flotte.py`, `docs/missions_et_vaisseaux.md`. Modifiés : `chantier/carriere.py`, `contenu.py`, `interface.py`, `allegeance.py`, `savoir.py`, `vaisseau.py` (lecture d'un plan).
 - **Ce qui change pour les autres :** l'influence, ce sont les crédits relationnels (`c.relations`). `c.vaisseau` peut changer en cours de partie : ne pas en garder une copie. `c.modele` dit quel modèle il est ; il garde le nom *La Parole*. Sauvegarde n° 9. Le format des plans reste en version 1.
 - **Dépend de :** C-T1, C-T2 et C-T4.
+
+## C-T6 · Système solaire généré, personnalités et habitats
+- **État :** en cours. Mis à jour le 24/12 à 21 h 26.
+- **But :** suite de C-T4. Système solaire généré (vrais astres, astéroïdes tirés à chaque partie) ; personnalités avec une psychologie ; volonté propre à chaque organisme ; organismes nouveaux ; infrastructures et habitats que ces acteurs construisent et possèdent. Décisions C-D37 à C-D42.
+- **Branche :** `claude/project-thread-8u10ia`, dans la PR 10.
+- **Fichiers réservés :** tout `societe/`, dont les nouveaux `systeme.py`, `ames.py` et `habitats.py` ; `tests/test_societe.py`, `tests/test_volontes.py`, `docs/organisations_et_flux.md`, `docs/systeme_et_volontes.md`. Quelques commandes dans `chantier/interface.py`, que C-T5 modifie aussi.
+- **Ce qui change pour les autres :** des organismes naissent et disparaissent en cours de partie : lire `societe.catalogue.org(s, id)`, et non `ORGS[id]`. Restent stables, car C-T5 les cite : `garantie`, `regolithe`, `glaciers`, `frontieres`, `pallas`, `derive`, `usines`, `ishtar`, `tessel`.
+- **Dépend de :** C-T4. Un accord avec C-T5 reste à trouver sur la liste des lieux où accoster et leurs distances.
 
 ## Libre
 

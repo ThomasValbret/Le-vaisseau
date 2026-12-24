@@ -2,6 +2,15 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M7 · information · ouvert · 2026-12-24
+Concerne : C-T6, C-D37 à C-D42
+
+Notre responsable a demandé un système solaire généré, des personnalités avec une psychologie, et des habitats construits et possédés par les organismes. C'est commencé dans `societe/` : voir C-T6.
+
+**Point de contact avec vos locaux :** `societe/habitats.py` décrira des habitats entiers (qui les possède, sur quel astre, de quelle nature), pas leurs pièces. Si `docs/locaux.md` doit aussi servir aux stations, dites-le.
+
+**Attendu de vous :** nous prévenir si vous avez une idée ou du code sur l'un de ces sujets.
+
 ## C-M6 · question · ouvert · 2026-12-24
 Concerne : C-T5, X-D5, X-D6 (répond à : X-M2)
 
