@@ -5,7 +5,8 @@ import tempfile
 import unittest
 
 from technologies.bord import APERCU_DEPART, COMPRISE, UTILISEE, Bord, Refus
-from technologies.catalogue import DOMAINES, INSTALLATIONS, MONDE, SPECIFIQUES, TECHNOS, VAISSEAU, libelle_effet
+from technologies.catalogue import DOMAINES, INSTALLATIONS, MONDE, SPECIFIQUES, TECHNOS, VAISSEAU, favorable, libelle_effet
+from technologies.generiques import MOTEURS
 from technologies.monde import PAS_AVANT, Monde
 from technologies.page import ecrire
 from technologies.principes import CONFLIT, PRINCIPES, accepte, chance_conflit, conflictuelles, heurts, objets_refuses
@@ -26,10 +27,10 @@ def comprendre(bord, id_):
 
 
 class Catalogue(unittest.TestCase):
-    def test_mille_deux_cents_technologies(self):
-        self.assertEqual(len(TECHNOS), 1200)
+    def test_mille_quatre_cents_technologies(self):
+        self.assertEqual(len(TECHNOS), 1400)
         self.assertGreater(len(SPECIFIQUES), 800)
-        self.assertEqual(len({t.nom for t in TECHNOS.values()}), 1200)
+        self.assertEqual(len({t.nom for t in TECHNOS.values()}), 1400)
 
     def test_references_valides(self):
         for t in TECHNOS.values():
@@ -64,6 +65,24 @@ class Catalogue(unittest.TestCase):
             if t.palier >= 4 and t.texte_vaisseau and t.texte_monde:
                 self.assertNotEqual(t.texte_vaisseau, t.texte_monde, t.id)
 
+    def test_chaque_moteur_progresse_par_plusieurs_voies(self):
+        for tuile, (_, ouverture, lignes) in MOTEURS.items():
+            siennes = [t for t in TECHNOS.values() if t.id.startswith("gen_meca_") and t.id[9:].rsplit("_", 2)[0] == tuile]
+            self.assertEqual(len(siennes), sum(len(liees) for *_, liees in lignes), tuile)
+            premiers = [t for t in siennes if (ouverture,) in t.requis]
+            self.assertEqual(len(premiers), len(lignes))
+            if not tuile.startswith(("reservoir", "tuyeres")):
+                self.assertGreaterEqual(len({k for t in premiers for k in t.vaisseau}), 2, tuile)
+            for t in siennes:
+                self.assertEqual(len(t.requis), 2, t.id)   # le rang d'avant, et une technologie liée
+                for k, v in t.vaisseau.items():
+                    self.assertEqual((v % 2, favorable(k, v)), (0, True), t.id)
+
+    def test_des_technologies_propres_agissent_aussi_sur_les_moteurs(self):
+        for champ in ("poussee", "ejection", "duree", "allumage", "lateral", "tonnes"):
+            propres = [t for t in SPECIFIQUES.values() if any(k.endswith("." + champ) for k in t.vaisseau)]
+            self.assertGreaterEqual(len(propres), 3, champ)
+
 
 class Tirage(unittest.TestCase):
     def test_meme_graine_meme_partie(self):
@@ -97,7 +116,7 @@ class Tirage(unittest.TestCase):
         for g in GRAINES:
             a = Arbre(g)
             self.assertEqual({f for f in FILIERES if f not in a.fermees}, {a.filiere})
-            self.assertLess(len(a.impasses | a.fermees), 60)
+            self.assertLess(sum(not TECHNOS[t].generique for t in a.impasses | a.fermees), 60)  # une piste morte emporte les améliorations de son moteur
 
 
 class Decouverte(unittest.TestCase):

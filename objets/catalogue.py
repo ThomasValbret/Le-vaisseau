@@ -103,7 +103,7 @@ def _valeurs(texte):
 
 def _lire():
     objets = {}
-    for fichier in sorted(DONNEES.glob("0*.txt")):
+    for fichier in sorted(DONNEES.glob("[0-9]*.txt")):
         for ligne in fichier.read_text(encoding="utf-8").splitlines():
             if not ligne.strip() or ligne.startswith("#"):
                 continue

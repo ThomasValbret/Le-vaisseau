@@ -1,9 +1,12 @@
-"""Les technologies génériques : de petits pourcentages, déclinés par matériau, par tuile, par métier et par lieu.
+"""Les technologies génériques : de petits pourcentages, déclinés par matériau, par tuile, par moteur, par métier et par lieu.
 
 Une série compte trois rangs. Chaque rang exige le précédent, plus un nœud que la partie
 tire au sort parmi des voisins plausibles. Le pourcentage affiché ici est la moyenne ; la partie
-tire de 1 à 3 %.
+tire de la moitié à une fois et demie. Les mécanismes d'un moteur (donnees/mecanismes.cfg) sont plus forts,
+et chaque rang demande en plus une technologie liée.
 """
+from pathlib import Path
+import re
 
 # matériau : (complément de nom, technologie qui l'ouvre). Les cinq premiers sont ceux de chantier/.
 MATERIAUX = {
@@ -71,7 +74,31 @@ SECTEURS = {
     "transport": ("Coût du fret", "couts", -1, "conteneurs"), "naissances": ("Soutien aux familles", "demographie", 1, "demographie_colonies"),
 }
 RANGS_LIEU = (", plan local", ", plan élargi", ", plan général")
-MAXIMUM = 1200
+MAXIMUM = 1400
+# caractéristique d'une propulsion ou d'un réservoir : (libellé, signe voulu)
+CHAMPS_MOTEUR = {
+    "poussee": ("de poussée", 1), "ejection": ("de vitesse d'éjection", 1), "duree": ("de durée de poussée", 1),
+    "allumage": ("de temps d'allumage et de coupure", -1), "lateral": ("de poussée latérale", 1), "tonnes": ("de carburant contenu", 1),
+}
+RANGS_MOTEUR = {"m": ("", " améliorés", " de troisième génération"), "f": ("", " améliorées", " de troisième génération")}
+
+
+def _mecanismes():
+    """{tuile: (complément, technologie d'ouverture, [(nom, genre, effets, technologies liées par rang)])}"""
+    moteurs, lignes = {}, None
+    for ligne in (Path(__file__).parent / "donnees" / "mecanismes.cfg").read_text(encoding="utf-8").splitlines():
+        if ligne.startswith("["):
+            tuile, complement, ouverture = (x.strip() for x in ligne.strip("[]").split("|"))
+            lignes = []
+            moteurs[tuile] = complement, ouverture, lignes
+        elif ligne and not ligne.startswith("#"):
+            nom, genre, effets, *liees = (x.strip() for x in ligne.split("|"))
+            effets = {champ: int(v) for champ, v in re.findall(r"([a-z]+)([+-]\d+)", effets)}
+            lignes.append((nom, genre, effets, [tuple(x.split("/")) for x in liees]))
+    return moteurs
+
+
+MOTEURS = _mecanismes()
 
 
 def _champ(cle):
@@ -82,7 +109,10 @@ def _champ(cle):
     if objet in MATERIAUX and champ in CHAMPS_MATERIAU:
         libelle, signe, _ = CHAMPS_MATERIAU[champ]
         return f"{libelle} {MATERIAUX[objet][0]}", signe
-    complement, _, _, champs = TUILES[objet]
+    if objet in TUILES and champ in TUILES[objet][3]:
+        complement, champs = TUILES[objet][0], TUILES[objet][3]
+    else:
+        complement, champs = MOTEURS[objet][0], CHAMPS_MOTEUR
     return f"{champs[champ][0]} {complement}", champs[champ][1]
 
 
@@ -115,9 +145,24 @@ def _series(specifiques):
             yield f"{l}_{s}", "colonies", ouverture, "monde", None, [f"{nom} {ou}{r}" for r in RANGS_LIEU], {}, {effet: signe}, "Rien à bord ; les prix et l'accueil du port changent.", f"Un progrès discret {ou}."
 
 
+def _ameliorations(specifiques, Techno):
+    """Les mécanismes propres à chaque moteur. Un rang exige le précédent et une technologie liée, souvent d'une autre branche."""
+    for tuile, (_, ouverture, lignes) in MOTEURS.items():
+        for n, (nom, genre, effets, liees) in enumerate(lignes, 1):
+            champ, precedent, palier = next(iter(effets)), ouverture, specifiques[ouverture].palier
+            for rang, liee in enumerate(liees):
+                id_ = f"gen_meca_{tuile}_{n}_{rang + 1}"
+                palier = max(rang + 1, palier, *(specifiques[x].palier for x in liee))
+                yield Techno(id_, nom + RANGS_MOTEUR[genre][rang], "propulsion", palier, ((precedent,), liee), (), False, True, {f"{tuile}.{k}": v for k, v in effets.items()},
+                             {"couts": -1} if rang == len(liees) - 1 else {}, "Une pièce du moteur, changée au port." if champ != "allumage" else "Un réglage, que l'on peut faire en voyage.",
+                             "Les autres vaisseaux finissent par l'avoir aussi.", "reglage" if champ == "allumage" else "equipement", "reservoir" if tuile.startswith("reservoir") else "moteur")
+                precedent = id_
+
+
 def generer(specifiques, Techno):
-    """Les génériques, rang par rang, jusqu'à compléter le catalogue à 1 200."""
+    """Les améliorations de moteur, puis les autres génériques, rang par rang, jusqu'à compléter le catalogue."""
     series, technos = list(_series(specifiques)), {}
+    technos.update((t.id, t) for t in _ameliorations(specifiques, Techno))
     for rang in range(3):
         for cle, domaine, ouverture, installation, cible, noms, vaisseau, monde, tv, tm in series:
             if rang >= len(noms) or len(specifiques) + len(technos) >= MAXIMUM:

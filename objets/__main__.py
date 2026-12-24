@@ -9,6 +9,7 @@ python3 -m objets drone chassis_leger tuyere_chimique reservoir_drone pile_drone
 python3 -m objets plan ligne            le plan d'un drone, case par case
 python3 -m objets arme canon_rail tourelle 2   une arme, sa monture, et la part laissée à l'IA (0 à 4)
 python3 -m objets missiles              les munitions assemblées
+python3 -m objets physique sang         ce que pèse et craint un objet
 """
 
 import sys
@@ -18,6 +19,7 @@ from technologies.catalogue import TECHNOS
 from . import armes, atelier, munitions
 from .catalogue import OBJETS, TYPES, de_techno
 from .drones import MODELES, PROFIL, Refus, assembler, modele
+from .physique import physique
 
 
 def ligne(o):
@@ -59,6 +61,8 @@ def principal(args):
             print(titre, *(ligne(OBJETS[x]) for x in ids), sep="\n")
     elif commande == "fiche" and reste and reste[0] in OBJETS:
         print(fiche(OBJETS[reste[0]]))
+    elif commande == "physique" and reste and physique(reste[0]):
+        print("\n".join(f"  {k} : {v if v != () else 'rien'}" for k, v in physique(reste[0]).items() if v != ""))
     elif commande == "modeles":
         print("\n".join(drone(modele(k)) for k in MODELES))
     elif commande == "plan" and reste and reste[0] in MODELES:
