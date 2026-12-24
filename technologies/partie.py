@@ -1,0 +1,156 @@
+"""Une partie : la même matière, un arbre différent.
+
+Ce qui ne bouge jamais : les prérequis écrits dans donnees/.
+Ce que la graine décide : laquelle des voies possibles mène à une technologie, quelques détours en
+plus, ce qui aide la recherche, son coût, les impasses, ce que le monde sait déjà en 2155, la
+filière de la première nef, et la façon dont les branches cachées se révèlent.
+"""
+
+from dataclasses import replace
+from functools import cached_property
+from random import Random
+
+from .catalogue import SPECIFIQUES, TECHNOS
+from .generiques import MAXIMUM  # noqa: F401  (réexporté pour les tests)
+
+HEURES = (20, 60, 120, 220, 400, 800)
+CHANCE_IMPASSE = 0.35
+CHANCE_DETOUR = 0.25
+CHANCE_CONNUE = 0.2          # une technologie récente (palier 3) est déjà connue du monde en 2155
+CHANCE_GENERIQUE = 0.5       # un générique de premier rang est déjà courant en 2155
+FILIERES = ("nef_fusion", "nef_laser", "nef_fragments", "nef_hybride")
+
+# Branches ouvertes à la prise de commandement ; les autres se découvrent.
+BRANCHES_DEPART = ("energie", "propulsion", "chaleur", "materiaux", "structure", "fabrication", "survie", "medecine", "equipage", "capteurs", "transmissions", "calcul", "commerce")
+# branche cachée : (technologies qui peuvent la révéler, fait de jeu qui la révèle aussi).
+# La partie retient deux technologies de chaque liste.
+REVELATIONS = {
+    "eva": (("coque_modulaire", "sauvetage_capsule", "double_coque", "ancrage_impact"), "sortie"),
+    "cryptographie": (("balises_communes", "conteneurs", "relais_lagrange", "assurance_risque"), "message_douteux"),
+    "temoignage": (("horloges_atomiques", "relais_lagrange", "balises_communes", "telemedecine"), "message_douteux"),
+    "robotique": (("atelier_flexible", "titane", "impression_metal", "coque_modulaire"), "chantier"),
+    "ia": (("simulateur_bord", "calculateurs_massifs", "simulation_multiphysique", "delestage"), "ia_rencontree"),
+    "agronomie": (("compagnonnage", "sauvetage_capsule", "cryogenie_medicale", "colle_tissulaire"), "escale_mars"),
+    "extraction": (("alliage_refractaire", "titane", "recyclage_metaux", "structures_treillis"), "escale_ceinture"),
+    "geologie": (("capture_asteroide", "extraction_glace", "raffinage_solaire", "extraction_regolithe"), "escale_ceinture"),
+    "diplomatie": (("assurance_risque", "ports_francs", "entrepots_orbitaux", "relais_prives"), "personnalite"),
+    "societe": (("compagnonnage", "mediation", "protocole", "polyvalence"), "crise_politique"),
+    "abordage": (("coque_modulaire", "sauvetage_capsule", "propulseur_dorsal", "sas_rapide"), "epave"),
+    "defense": (("ancrage_impact", "double_coque", "delestage", "polyvalence"), "attaque"),
+    "armement": (("tir_rapproche", "blindage_reactif", "manoeuvre_evasive", "ecran_debris", "discipline_navale"), "attaque"),
+    "guerre_electronique": (("signature_numerique", "crypto_post_quantique", "antenne_reseau", "emission_furtive"), "attaque"),
+    "physique": (("films_minces", "graphene", "interferometrie", "terres_rares"), "laboratoire"),
+    "genetique": (("medecine_personnalisee", "agronomie_precision", "colle_tissulaire", "serre"), "epidemie"),
+    "corps": (("reanimation", "medecine_long_cours", "chirurgie_robotisee", "realite_immersive"), "amputation"),
+    "colonies": (("droit_commercial", "credit_distant", "entrepots_orbitaux", "coque_gonflable"), "colons"),
+    "drones": (("robots_entretien", "sondes_eclaireuses", "guidage_autonome", "salve_coordonnee", "pont_automatise"), "drone_croise"),
+    "equipe_rouge": (("piege_numerique", "systeme_cloisonne", "logiciel_prouve", "leurres_actifs"), "piratage_subi"),
+    "interstellaire": (("voile_solaire", "assistance_gravitationnelle", "interferometrie", "migration_organisee"), "escorte_nef"),
+}
+# Déjà à bord en 2155, mais personne ne sait vraiment les refaire.
+A_BORD = ("fusion", "moteur_fusion", "tuyere_magnetique", "amarrage_automatique")
+
+
+def _ordre():
+    """Tous les identifiants, chacun après tout ce dont il pourrait dépendre. Refuse les cycles."""
+    vus, ordre = {}, []
+
+    def visiter(t):
+        if vus.get(t) == 1:
+            raise ValueError(f"cycle de prérequis autour de {t}")
+        if t in vus:
+            return
+        vus[t] = 1
+        for groupe in TECHNOS[t].requis:
+            for r in groupe:
+                visiter(r)
+        vus[t] = 2
+        ordre.append(t)
+
+    for t in sorted(TECHNOS, key=lambda t: (TECHNOS[t].palier, t)):
+        visiter(t)
+    return ordre
+
+
+ORDRE = _ordre()
+
+
+class Arbre:
+    def __init__(self, graine):
+        self.graine = str(graine)
+        r = Random(f"arbre|{graine}")
+        self.filiere = r.choice(FILIERES)
+        self.technos = {}        # id : Techno, avec des prérequis tranchés
+        self.requis = {}         # id : prérequis de cette partie
+        self.detours = {}        # id : prérequis ajouté par la partie
+        self.aides = {}          # id : technologies qui raccourcissent l'étude
+        self.heures = {}
+        self.impasses = set()    # la piste ne mène nulle part, on ne l'apprend qu'en essayant
+        self.fermees = set()     # plus aucun chemin n'y mène dans ce monde
+        par_domaine = {}
+        for id_ in ORDRE:
+            t = TECHNOS[id_]
+            if t.impasse_possible and r.random() < CHANCE_IMPASSE:
+                self.impasses.add(id_)
+            perdues = self.impasses | self.fermees
+            choisis, sans_issue = [], id_ in FILIERES and id_ != self.filiere
+            for groupe in t.requis:
+                libres = [x for x in groupe if x not in perdues]
+                sans_issue |= not libres
+                choisis.append(r.choice(libres or groupe))
+            choisis = list(dict.fromkeys(choisis))
+            if sans_issue:
+                self.fermees.add(id_)
+                self.impasses.discard(id_)
+            voisins = [x for x in par_domaine.get(t.domaine, ()) if x not in choisis and x not in perdues and TECHNOS[x].palier]
+            plus_simples = [x for x in voisins if TECHNOS[x].palier < t.palier and not set(TECHNOS[x].exclut)]
+            if plus_simples and (t.generique and t.palier > 1 or not t.generique and t.palier > 1 and r.random() < CHANCE_DETOUR):
+                self.detours[id_] = r.choice(plus_simples)
+                choisis.append(self.detours[id_])
+            self.requis[id_] = tuple(choisis)
+            aides = [x for x in voisins if x not in choisis]
+            self.aides[id_] = tuple(r.sample(aides, min(len(aides), r.randint(0, 2)))) if t.palier else ()
+            self.heures[id_] = round(HEURES[t.palier] * r.uniform(0.8, 1.25) * (0.4 if t.generique else 1))
+            if t.generique:
+                ampleur = r.choice((1, 2, 2, 3))
+                t = replace(t, vaisseau={k: ampleur if v > 0 else -ampleur for k, v in t.vaisseau.items()})
+            else:
+                par_domaine.setdefault(t.domaine, []).append(id_)
+            self.technos[id_] = t
+        self.revelations = {b: tuple(r.sample(candidats, 2)) for b, (candidats, _) in REVELATIONS.items()}
+        self.connues_2155 = self._connues(r)
+
+    def _connues(self, r):
+        connues = set()
+        for id_ in ORDRE:
+            t = self.technos[id_]
+            if id_ in self.fermees | self.impasses or not set(self.requis[id_]) <= connues:
+                continue
+            if t.generique:
+                su = t.palier == 1 and r.random() < CHANCE_GENERIQUE
+            else:
+                su = t.palier < 3 or t.palier == 3 and t.domaine != "interstellaire" and r.random() < CHANCE_CONNUE
+            if su:
+                connues.add(id_)
+        return frozenset(connues)
+
+    @cached_property
+    def suites(self):
+        """id : ce que la technologie ouvre dans cette partie."""
+        s = {t: [] for t in TECHNOS}
+        for t, requis in self.requis.items():
+            for x in requis:
+                s[x].append(t)
+        return s
+
+    def ancetres(self, id_):
+        vus, a_voir = set(), [id_]
+        while a_voir:
+            for x in self.requis[a_voir.pop()]:
+                if x not in vus:
+                    vus.add(x)
+                    a_voir.append(x)
+        return vus
+
+
+__all__ = ["Arbre", "SPECIFIQUES", "TECHNOS"]

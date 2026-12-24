@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Arbre des technologies 2155</title>
+<meta name="claude:search" content="Carte interactive de l'arbre des technologies d'un jeu spatial situé entre 2155 et 2255 : 1 200 technologies en 34 branches et 6 paliers. On change de partie, on avance l'année, on cherche et on ouvre une technologie pour voir son chemin, ses effets à bord et dans le monde. Fond bleu pétrole, points clairs et corail, comme un atlas du ciel. Tech tree explorer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0f3a43;--deep:#0a2b33;--line:#2c5f68;--ink:#f6f1e3;--soft:#a9d3d0;--hot:#ff7a62}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Jost,Futura,"Century Gothic",sans-serif;overflow-x:clip}
+header,main,footer{max-width:1240px;margin:auto;padding:0 max(16px,3vw)}
+header{padding-top:22px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 6px;font-weight:700}
+h2{font-size:26px;line-height:1.15;margin:0 0 8px}
+h3{font-size:16px;margin:18px 0 4px;color:var(--soft);font-weight:500}
+p{margin:0 0 8px;max-width:68ch}
+.tools{display:grid;grid-template-columns:150px minmax(0,1fr) minmax(0,1.4fr);gap:10px 20px;align-items:end;margin:14px 0 10px}
+label{display:block;font-size:15px;color:var(--soft)}
+select,input[type=search]{width:100%;height:44px;font:inherit;color:var(--ink);background:var(--deep);border:1px solid var(--line);border-radius:4px;padding:0 10px}
+input[type=range]{width:100%;height:44px;accent-color:var(--hot);margin:0;display:block}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+button{font:inherit;color:var(--ink);background:none;border:0;border-bottom:1px solid var(--soft);padding:9px 0;margin:0 16px 0 0;min-height:44px;text-align:left;cursor:pointer}
+button:hover{color:var(--hot);border-color:var(--hot)}
+.count{display:flex;flex-wrap:wrap;gap:4px 22px;margin:0 0 6px;padding:0;list-style:none}
+.count b{font-size:20px}
+.count i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px}
+main{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:26px;align-items:start}
+svg{display:block;width:100%;cursor:pointer}
+svg text{font:14px Jost,Futura,sans-serif;fill:var(--ink)}
+svg .dim{fill:var(--soft)}
+aside{background:var(--deep);padding:20px;position:sticky;top:0;max-height:100vh;overflow-y:auto}
+.fx{list-style:none;margin:0;padding:0}
+.bad{color:var(--hot)}
+.nefs{grid-column:1/-1;padding:12px 0 40px}
+.nef{display:grid;grid-template-columns:190px minmax(0,1fr);gap:12px;padding:8px 0;border-top:1px solid var(--line);align-items:center}
+.nef b{display:block;font-size:22px;line-height:1.1}
+.way{position:relative;height:46px}
+.way span{position:absolute;top:0;height:14px;background:var(--hot);border-radius:7px;min-width:6px}
+.way em{position:absolute;top:18px;font-style:normal;font-size:15px;white-space:nowrap}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}aside{position:static;max-height:none}}
+@media(max-width:560px){.tools{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}.tools div:last-child{grid-column:1/-1}.nef{grid-template-columns:minmax(0,1fr);gap:4px}svg text{font-size:13px}}
+</style>
+</head>
+<body>
+<header>
+<h1>Arbre des technologies</h1>
+<p>1 200 technologies, tirées autrement à chaque partie. Touchez un point pour voir son chemin, ou un nom de branche pour la parcourir.</p>
+<div class="tools">
+<div><label for="partie">Partie</label><select id="partie"></select></div>
+<div><label for="annee">Le monde en <span id="an"></span></label><input id="annee" type="range" min="2155" max="2255" value="2200"></div>
+<div><label for="cherche">Chercher</label><input id="cherche" type="search" placeholder="fusion, titane, piratage…" autocomplete="off"></div>
+</div>
+<ul class="count" id="compte"></ul>
+</header>
+<main>
+<div><svg id="carte" role="img" aria-label="Les technologies par branche et par palier"></svg></div>
+<aside id="fiche" aria-live="polite"></aside>
+<section class="nefs"><h2 id="titrenefs"></h2><div id="nefs"></div></section>
+</main>
+<script src="donnees.js"></script>
+<script>
+{
+const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
+const nb = n => n.toLocaleString('fr-FR'), PALIERS = ['Acquis', 'Courant', 'Récent', 'De pointe', 'Frontière', 'Horizon'];
+const T = TECHNOS.map(([id, nom, dom, palier, gen, tv, ev, tm, em, inst, h, camps, exclut]) => ({id, nom, dom, palier, gen, tv, ev, tm, em, inst, h, camps, exclut}));
+const rang = Object.fromEntries(T.map((t, i) => [t.id, i]));
+let P = PARTIES[0], an = 2200, choix = rang.fusion_pulsee, vue = 'techno', suites, pos = [], rangees = [];
+const nom = i => `<button data-t="${i}">${esc(T[i].nom)}</button>`;
+const liste = l => l.length ? l.map(nom).join('') : '<p>Rien.</p>';
+// 0 connue en 2155, 1 découverte depuis, 2 pas encore, 3 impasse reconnue, 4 fermée
+const etat = i => { const [, , e, a] = P.t[i]; return e == 1 ? (a <= an ? 1 : 2) : e == 3 ? (a && a <= an ? 3 : 2) : e; };
+
+function chemin(i) {
+  const vus = new Set(), pile = [i], liens = [];
+  while (pile.length) { const x = pile.pop(); for (const r of P.t[x][0]) { liens.push([r, x]); if (!vus.has(r)) { vus.add(r); pile.push(r); } } }
+  return {vus, liens};
+}
+
+function dessine() {
+  const svg = $('carte'), W = svg.clientWidth; if (!W) return;
+  const etroit = W < 560, gauche = etroit ? 0 : 214, col = (W - gauche) / 6, pas = etroit ? 8 : 9.5, r = etroit ? 2.7 : 3.3;
+  const cases = DOMAINES.map(() => [[], [], [], [], [], []]);
+  T.forEach((t, i) => cases[t.dom][t.palier].push(i));
+  const parLigne = Math.max(3, Math.floor((col - 10) / pas));
+  let y = 26, s = PALIERS.map((p, k) => `<text class="dim" x="${gauche + k * col}" y="14">${etroit ? k : p}</text>`).join('');
+  pos = []; rangees = [];
+  cases.forEach((c, d) => {
+    const lignes = Math.max(...c.map(x => Math.ceil(x.length / parLigne))), haut = etroit ? 20 : 0, H = Math.max(lignes * pas + 9, etroit ? 0 : 22) + haut;
+    s += `<path d="M0 ${y}H${W}" stroke="var(--line)"/><text class="${DOMAINES[d][2] ? 'dim' : ''}" x="0" y="${y + 16}">${esc(DOMAINES[d][1])}</text>`;
+    rangees.push([y, y + H, gauche]);
+    c.forEach((x, p) => x.forEach((i, k) => pos[i] = [gauche + p * col + r + (k % parLigne) * pas, y + haut + 11 + Math.floor(k / parLigne) * pas]));
+    y += H;
+  });
+  const q = $('cherche').value.trim(), trouves = q ? new Set(resultats(q)) : null, ch = vue == 'techno' && !q ? chemin(choix) : {vus: new Set(), liens: []};
+  T.forEach((t, i) => {
+    const [a, b] = pos[i], e = etat(i), vif = trouves ? trouves.has(i) : vue == 'branche' ? t.dom == choix : ch.vus.has(i) || i == choix;
+    const o = trouves || vue == 'branche' ? (vif ? 1 : .22) : 1;
+    if (e == 3) s += `<path d="M${a - r} ${b - r}l${2 * r} ${2 * r}m0 ${-2 * r}l${-2 * r} ${2 * r}" stroke="var(--hot)" stroke-width="1.6" opacity="${o}"/>`;
+    else s += `<circle cx="${a}" cy="${b}" r="${e == 4 ? 1.3 : r}" fill="${['var(--ink)', 'var(--hot)', 'none', '', 'var(--soft)'][e]}" ${e == 2 ? 'stroke="var(--soft)"' : ''} opacity="${o}"/>`;
+  });
+  s += ch.liens.map(([a, b]) => { const [x, y] = pos[a], [u, v] = pos[b], m = (x + u) / 2; return `<path d="M${x} ${y}C${m} ${y} ${m} ${v} ${u} ${v}" fill="none" stroke="var(--ink)" stroke-width="1" opacity=".55"/>`; }).join('');
+  if (vue == 'techno' && !q) s += [...ch.vus].map(i => `<circle cx="${pos[i][0]}" cy="${pos[i][1]}" r="${r + 2}" fill="none" stroke="var(--ink)"/>`).join('') + `<circle cx="${pos[choix][0]}" cy="${pos[choix][1]}" r="${r + 5}" fill="none" stroke="var(--hot)" stroke-width="3"/>`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${y + 6}`); svg.style.height = y + 6 + 'px'; svg.innerHTML = s;
+}
+
+const plat = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const index = T.map(t => plat([t.nom, DOMAINES[t.dom][1], t.tv, t.tm, ...t.ev.map(e => e[0]), ...t.em].join(' ')));
+const resultats = q => { const mots = plat(q).split(/\s+/); return T.map((_, i) => i).filter(i => mots.every(m => index[i].includes(m))).sort((a, b) => plat(T[b].nom).includes(mots[0]) - plat(T[a].nom).includes(mots[0]) || T[a].gen - T[b].gen); };
+
+function fiche() {
+  const q = $('cherche').value.trim();
+  if (q) { const l = resultats(q); return $('fiche').innerHTML = `<h2>${nb(l.length)} résultat${l.length > 1 ? 's' : ''}</h2>${l.slice(0, 40).map(nom).join('')}${l.length > 40 ? '<p>Les 40 premiers sont affichés.</p>' : ''}`; }
+  if (vue == 'branche') {
+    const l = T.map((_, i) => i).filter(i => T[i].dom == choix), d = DOMAINES[choix], cles = P.revelations[d[0]];
+    return $('fiche').innerHTML = `<h2>${esc(d[1])}</h2><p>${cles ? `Cachée au départ. Elle se révèle par ${esc(d[2])}, ou en comprenant l'une de ces deux technologies :` : 'Ouverte dès la prise de commandement.'}</p>${cles ? cles.map(nom).join('') : ''}` +
+      PALIERS.map((p, k) => { const x = l.filter(i => T[i].palier == k); return x.length ? `<h3>${p}</h3>${x.map(nom).join('')}` : ''; }).join('');
+  }
+  const t = T[choix], [requis, heures, e, a, lieu, ampleur] = P.t[choix], ev = t.ev.map(([x, bon]) => `<li class="${bon ? '' : 'bad'}">${esc(ampleur ? x.replace(/\d+/, ampleur) : x)}</li>`).join('');
+  const sort = ['Connue du monde dès 2155.', `Découverte en ${a} (${esc(lieu)}).`, 'Toujours inconnue en 2255.', `Impasse dans cette partie${a ? `, reconnue en ${a}` : ''}.`, 'Fermée dans cette partie : aucun chemin n\'y mène.'][e];
+  $('fiche').innerHTML = `<h2>${esc(t.nom)}</h2><p>${esc(DOMAINES[t.dom][1])}, palier ${t.palier} (${PALIERS[t.palier].toLowerCase()})${t.gen ? ', générique' : ''}. ${sort}</p>` +
+    `<h3>Pour le vaisseau</h3><p>${esc(t.tv)}</p><ul class="fx">${ev}</ul>` +
+    `<h3>Pour la civilisation</h3><p>${esc(t.tm || (t.em.length ? '' : 'Rien de notable.'))}</p><ul class="fx">${t.em.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` +
+    `<h3>Installation</h3><p>${esc(t.inst[0].toUpperCase() + t.inst.slice(1))}${t.h ? `, ${nb(t.h)} h de travail` : ''}. Étude : ${nb(heures)} h si le monde la connaît, cinq fois plus sinon.</p>` +
+    (t.camps.length ? `<h3>Camps</h3><p>${t.camps.map(([c, v]) => `${esc(c)} ${v > 0 ? '+' : ''}${v}`).join(', ')}</p>` : '') +
+    (t.exclut.length ? `<h3>Incompatible à bord avec</h3>${t.exclut.map(x => nom(rang[x])).join('')}` : '') +
+    `<h3>Il faut d'abord (${chemin(choix).vus.size} étapes en tout)</h3>${liste(requis)}<h3>Elle ouvre</h3>${liste(suites[choix])}`;
+}
+
+function compte() {
+  const n = [0, 0, 0, 0, 0]; T.forEach((_, i) => n[etat(i)]++);
+  $('an').textContent = an;
+  $('compte').innerHTML = [['connues dès 2155', 'background:var(--ink)'], ['découvertes depuis', 'background:var(--hot)'], ['encore inconnues', 'border:1.5px solid var(--soft)'], ['impasses reconnues (croix)', 'display:none'], ['fermées', 'background:var(--soft);width:5px;height:5px;vertical-align:middle']]
+    .map(([l, s], k) => `<li><i style="${s}"></i><b>${nb(n[k])}</b> ${l}</li>`).join('');
+}
+
+function nefs() {
+  const a0 = 2155, a1 = Math.max(...P.nefs.map(n => n.arrivee)) + 2, x = a => (a - a0) / (a1 - a0) * 100;
+  $('titrenefs').textContent = `Première nef arrivée en ${Math.floor(P.nefs[0].arrivee)}, ${P.filiere[0].toLowerCase() + P.filiere.slice(1)}`;
+  $('nefs').innerHTML = P.nefs.map(n => { const g = x(n.depart), d = x(n.arrivee), t = `${Math.floor(n.depart)} à ${Math.floor(n.arrivee)}, ${n.a_bord.toLocaleString('fr-FR')} ans vécus à bord`;
+    return `<div class="nef"><div><b>${Math.round(n.vitesse * 100)} % de c</b>vers ${esc(n.but)}</div><div class="way"><span style="left:${g}%;width:${d - g}%"></span><em style="${d > 55 ? `right:${100 - d}%` : `left:${g}%`}">${t}</em></div></div>`; }).join('');
+}
+
+function partie() { suites = T.map(() => []); P.t.forEach(([r], i) => r.forEach(x => suites[x].push(i))); compte(); nefs(); dessine(); fiche(); }
+function ouvre(i, v = 'techno') { choix = i; vue = v; $('cherche').value = ''; dessine(); fiche(); $('fiche').scrollTop = 0; }
+
+$('partie').innerHTML = PARTIES.map((p, i) => `<option value="${i}">Graine ${esc(p.graine)}</option>`).join('');
+$('partie').onchange = e => { P = PARTIES[e.target.value]; partie(); };
+$('annee').oninput = e => { an = +e.target.value; compte(); dessine(); };
+$('cherche').oninput = () => { dessine(); fiche(); };
+$('fiche').onclick = e => { const b = e.target.closest('[data-t]'); if (b) ouvre(+b.dataset.t); };
+$('carte').onclick = e => {
+  const b = $('carte').getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+  const d = rangees.findIndex(([h, f, g]) => y >= h && y < f && (g ? x < g - 6 : y < h + 20));
+  if (d >= 0) ouvre(d, 'branche');
+  else { let m = 0, best = 1e9; pos.forEach(([u, v], i) => { const k = (u - x) ** 2 + (v - y) ** 2; if (k < best) { best = k; m = i; } }); if (best > 900) return; ouvre(m); }
+  if (innerWidth <= 860) $('fiche').scrollIntoView({block: 'start'});
+};
+partie();
+const ro = new ResizeObserver(dessine); ro.observe($('carte').parentElement);
+document.fonts?.ready.then(dessine);
+}
+</script>
+</body>
+</html>
