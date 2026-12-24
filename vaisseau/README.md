@@ -1,0 +1,125 @@
+# Mode d'emploi du prototype
+
+Vous commandez un cargo qui doit freiner pour se mettre en orbite de Cérès, en 2155. Un module tombe en panne, puis un message arrive. Il est peut-être faux. Une partie dure de 8 à 10 quarts de 6 heures.
+
+## Lancer
+
+Il faut Python 3.11 ou plus récent, et rien d'autre. Depuis la racine du dépôt :
+
+```sh
+python3 -m vaisseau              # page graphique, situation tirée au sort
+python3 -m vaisseau --graine 2   # rejoue toujours la même situation
+python3 -m vaisseau --plan       # visite La Parole, le vaisseau en tuiles
+python3 -m vaisseau --texte      # dans le terminal, sans graphisme
+python3 -m vaisseau --combat     # exercice de combat dans le terminal
+```
+
+La page s'ouvre dans votre navigateur, à une adresse visible de votre seul ordinateur. Ctrl+C dans le terminal arrête le jeu. Sous Windows, remplacez `python3` par `py`.
+
+## La page graphique
+
+- Cliquez sur une personne, sur le plan ou dans la liste, puis sur un ordre. Elle s'y rend.
+- Cliquez sur une salle pour ne voir que les ordres qui s'y donnent.
+- Molette, `+` et `-` zooment. Faites glisser le plan pour vous déplacer, ou utilisez les flèches. « Tout voir » recadre.
+- Le bouton en haut change de style : **léché**, ou **tuiles** à la Dwarf Fortress. Ce sont les mêmes tuiles, dessinées autrement.
+- Les tuiles abîmées et la lumière d'une salle suivent l'état réel du module.
+
+## Voir un vaisseau construit
+
+`python3 -m vaisseau --plan partie.json` dessine un vaisseau sauvegardé depuis le chantier (`python3 -m chantier`, puis `sauver partie.json`). Le fichier est relu toutes les deux secondes : gardez la page ouverte, sauvez, le plan change.
+
+Survolez une tuile pour lire son matériau et son état. Cliquez sur un compartiment pour le cadrer. La liste d'équipage se filtre par nom, grade, spécialité ou poste. Cette page montre le vaisseau, elle ne permet pas encore de le construire.
+
+## Jouer un quart dans le terminal
+
+Les règles sont les mêmes que dans la page.
+
+1. Lisez l'écran. `->` indique la valeur prévue à la fin du quart avec vos ordres actuels.
+2. Donnez vos ordres. Chaque ordre affiche aussitôt son effet : `1 reparer vie`.
+3. Tapez `fin`. Le rapport dit ce que chacun a réellement fait, et pourquoi.
+
+| Commande | Effet |
+|---|---|
+| `1 reparer vie` | Maud répare la survie. Modules : `reacteur`, `vie`, `passerelle`, `com`, `infirmerie` |
+| `1 reparer vie piece` | pareil, avec une des trois pièces de rechange |
+| `3 tenir passerelle` | Solène pilote, le freinage avance plus vite |
+| `5 soigner 2` | Awa soigne Idriss |
+| `4 verifier` | Tomas contrôle le message : immédiat, mais il peut se tromper |
+| `4 confirmer` | Tomas interroge le vrai expéditeur : sûr, réponse deux quarts plus tard |
+| `2 repos` | Idriss dort |
+| `suivre`, `ignorer`, `attendre` | votre décision sur le message, modifiable jusqu'à `fin` |
+| `fin`, `aide`, `quitter` | |
+
+Raccourcis : `r`, `t`, `v`, `c`, `s`, `d` (dormir). Exemple : `1 r vie p`. Les accents sont facultatifs. Les ordres restent d'un quart à l'autre, sauf la pièce de rechange. Il n'y a pas de sauvegarde.
+
+## Gagner ou perdre
+
+- **Arrivée** : le freinage est terminé avant la fin du quart 10.
+- **Dérive** : le quart 10 s'achève trop tôt, Cérès est manquée.
+- **Silence** : tout l'équipage est mort.
+
+L'épilogue révèle si le message était vrai. Il rejoue aussi vos mêmes ordres avec la décision inverse, pour comparer les deux issues.
+
+## Ce qu'il faut savoir
+
+- **Air.** Il dépend de la survie, qui a besoin du réacteur. Sous 25 %, on suffoque. À zéro, on meurt en un quart.
+- **Panne.** Le module perd 9 % par quart tant qu'il n'est pas remonté à 60 %.
+- **Fatigue.** Elle réduit le travail. À 85 %, la personne refuse et va dormir.
+- **Confiance.** Sous 40 %, le travail est bâclé. Sous 20 %, vos ordres sont refusés.
+- **Attentes.** Chacun attend quelque chose avant une date. La tenir ou la décevoir change la confiance.
+- **Liens.** Deux personnes en froid qui réparent le même module se disputent et avancent moins vite, mais finissent par vider leur querelle. Deux proches travaillent mieux ensemble. Un proche quitte son poste pour veiller un blessé grave.
+- **Message.** L'écran sépare ce qu'une personne *déclare*, avec sa fiabilité, et ce qui est *confirmé*. Attendre augmente le freinage à faire si vous suivez ensuite. Sans décision à la fin du quart 4, le message est ignoré.
+- **Mensonge.** Un faux a toujours un auteur, un mobile, une occasion et un calcul, fixés avant l'envoi et révélés après votre décision.
+
+## Le combat
+
+Les combats sont rares, et la plupart des vaisseaux de guerre n'ont personne à bord. Tout se lit dans des tableaux et se joue par pas de deux minutes. Depuis la page et `--combat`, c'est un **exercice** : il part de l'état réel du vaisseau, mais sur une copie, et ne change pas la partie.
+
+**En carrière, c'est pour de vrai.** `python3 -m chantier` peut ouvrir un combat pendant un trajet, dans le terminal. C'est rare : jamais au premier voyage, puis environ 2 % des départs, davantage si les factions se haïssent. Il en reste des traces : tuiles et coque abîmées, brèches, blessés au repos, morts, drones à remplacer, crédits pris si vous vous rendez. Un vaisseau désemparé dérive vingt jours avant d'être remorqué. Vos capteurs et votre IA viennent alors de vos technologies : au départ, optique ancienne et aucune IA.
+
+Remplissez les cases encadrées, ou tapez une commande : `missiles 6`, `antimissiles 8`, `leurres 1`, `laser oui`, `bouclier oui`, `radiateurs rentres`, `flanc infirmerie`, `reparer reacteur`, `drones interception`, `piratage proteger`. `ia` recopie les ordres proposés, `brut` fait calculer l'équipage sans l'IA, `appeler` négocie, `rendre` se rend, `fin` joue deux minutes.
+
+**L'adversaire** (`--adversaire`) est un `chasseur` sans équipage, plus vif, qui ne négocie pas mais dont on peut prendre le contrôle, ou un `corsaire` habité, plus rare, qui peut renoncer et reprend la main si on le pirate.
+
+**Vos quatre drones** partent en mission : `eclairage` améliore vos mesures au pas suivant, `interception` vise des missiles, `attaque` occupe sa défense. Dehors, leur liaison peut être piratée. À 100 % d'intrusion, ils se retournent contre vous et votre IA est isolée. L'équipage garde toujours les commandes : c'est l'intérêt d'un vaisseau habité. `drones bord` coupe la liaison.
+
+**Le piratage** (`--cyber`) demande quelqu'un à bord : `aucun`, `hacker` ou `equipe_rouge`. `proteger` défend drones et IA. `attaquer` gêne l'adversaire dès 40 % de contrôle, et une équipe rouge peut retourner un chasseur entier, au prix d'une liaison ouverte vers vous.
+
+**Avec votre vaisseau.** `python3 -m vaisseau --vaisseau partie.json` fait l'exercice avec une sauvegarde du chantier, sans jamais la modifier ; ajoutez `--combat` pour le terminal. L'état des tuiles, l'équipage, la fatigue, les hangars, tourelles, antimissiles et bouclier comptent, ainsi que les postes de hacker, d'équipe rouge (avec une baie d'intrusion) et d'armement. Les technologies installées améliorent tir, leurres, brouillage, armes à énergie, liaisons, discrétion, manœuvre et capteurs. Le vaisseau de départ n'a ni drones ni bouclier. Chaque vaisseau emporte 12 missiles, et 12 de plus par tuile `lance_missiles`, que la prochaine version du chantier apporte.
+
+**La technologie décide de ce que les tableaux contiennent** (`--techno`) : `optique` laisse des cases vides et des fourchettes larges, `fusion` resserre les mesures, `reseau` démasque les faux missiles.
+
+**L'IA décide de ce qu'elle en fait** (`--ia`) :
+
+| IA | Aide | Risque |
+|---|---|---|
+| `aucune` | rien | vous calculez vous-même |
+| `militaire` | bonnes salves | pousse à l'affrontement, chauffe le vaisseau |
+| `fret` | bonne défense | ne tire pas |
+| `faction` | très sûre d'elle | sert aussi son donateur ; `brut` révèle l'écart |
+
+Trois choses à savoir. L'adversaire arrête trois ou quatre missiles par salve : une salve maigre ne passe pas. La chaleur verrouille les armes à 100 %. Un équipage épuisé ou des transmissions abîmées visent moins bien.
+
+## Pour développer
+
+- `scenario.py` : équipage, liens, pannes, messages et réglages. C'est ici qu'on ajoute du contenu.
+- `moteur.py` : les règles, sans affichage.
+- `interface.py` : l'écran et les commandes du terminal.
+- `combat.py` : le combat et ses tableaux, communs au terminal et à la page.
+- `plan.py` : le plan du pont, une lettre par tuile, traduit au format du chantier.
+- `vue.py` : ce que la page a le droit de savoir.
+- `campagne.py` : rencontres pendant la carrière du chantier, et ce que le combat y laisse.
+- `sauvegarde.py` : lit les sauvegardes du chantier.
+- `serveur.py`, `page.html` et `plan.html` : les pages graphiques, sans dépendance.
+- `rendu.js` : dessine tout vaisseau au format `Vaisseau.exporter()`. Un nouvel équipement s'ajoute dans `EQUIPEMENTS` et `_meuble` ; sans cela, il apparaît comme une caisse.
+- `exemples/la-parole.json` : copie du vaisseau de départ du chantier.
+
+```sh
+python3 -m unittest
+```
+
+Même graine et mêmes ordres donnent la même partie. Les valeurs sont des conventions de jeu, pas des mesures.
+
+**Origine.** Le besoin de repos, la capacité, le stress et le hasard reproductible sont adaptés de `worldfit/game_core.py` ; la séparation entre fait, déclaration et croyance vient de `worldfit/social_life.py`. Les deux fichiers sont dans [nimGen_pyGen](https://github.com/ThomasValbret/nimGen_pyGen), branche `product/lost-humanity`, licence MIT.
+
+**Absent de ce prototype.** Le commerce, l'installation d'une technologie ou d'une IA en cours de partie, la page graphique pour les combats de la carrière, et un membre d'équipage qui ment. Un équipier peut se tromper, mais de bonne foi.
