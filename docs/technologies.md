@@ -74,6 +74,8 @@ Aucun effet à bord sans installation :
 
 Les technologies qui remplacent des humains par des machines retirent de l'autorité, du témoignage ou de la résistance au piratage : c'est la raison d'être d'un vaisseau habité.
 
+Ce que chaque technologie permet de poser, de fabriquer ou d'engager est dans [Objets et drones](objets.md).
+
 ## Dans le monde
 
 Le monde cherche de son côté. Une découverte se vend d'abord là où elle est née, puis se diffuse, et met trois ans à produire tous ses effets sur les six tensions, la colonisation, la démographie, les coûts, la santé, les inégalités, la surveillance, les conflits et l'écologie. Huit camps politiques en sont renforcés ou affaiblis.

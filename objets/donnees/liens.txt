@@ -1,0 +1,155 @@
+# Améliorations de plus : technologie | objets qu'elle améliore
+metamateriaux | paroi_camouflee, miroirs, silence, peau_froide
+coque_mimetique | paroi_camouflee, silence, faux_visage
+fusion | centrale_orbite, thermicien
+delestage | condensateurs_drone, salle_isolee
+faisceau_puissance | mat_voile, laser_lourd, relais_nefs
+fusion_catalysee | tuyere_pulsee, reacteur_drone
+fusion_p_bore | second_reacteur, chantier_nefs
+moteur_fusion | chantier_nefs, amortisseurs
+assistance_gravitationnelle | navigateur_etoiles, base_jovienne
+striction_magnetique | tuyere_pulsee, chambre_pulsee
+moteur_plasma_poussiereux | tuyere_plasma
+sillage_masque | tuyere_plasma, silence
+radiateurs_deployables | ailettes_drone
+cryogenie_embarquee | laser_x, yeux_quantiques
+pompe_magnetocalorique | coeur_quantique, ferme_calcul
+diode_thermique | peau_froide
+recuperation_basse_temperature | salle_conversion
+refroidissement_laser | coeur_quantique, yeux_quantiques
+superradiance | laser_lourd, tuyere_antimatiere
+demon_quantique | ferme_calcul
+combinaison_climatisee | armure_assaut, scaphandrier
+zones_froides | salle_calcul, thermicien
+fluide_caloporteur | boucle_sodium, laser_lourd
+aerogel | module_gonflable, chassis_micro
+coque_gonflable | base_jovienne, maison_migrants
+citadelle | poste_triage, central_secours
+coque_ouverte | berceau_essaim, pont_vide
+ancrage_impact | citadelle_bord, tourelles_coursive
+chantier_mobile | remorque, chantier_nefs
+ascenseur_spatial | entrepot
+habitat_cylindrique | ville_ceinture, cale_generations
+jumeau_structure | sapeur, module_frappe
+fabrication_moleculaire | bureau_plan, nuee_nano
+extraction_glace | bloc_glace, base_jovienne
+separation_isotopique | chargeur_tritium, pile_isotope
+mine_mercure | centrale_orbite
+demantelement_planetoide | cylindre, mine_asteroide
+detection_fuites | portes_savantes, masque_perso
+extinction_vide | portes_savantes, citadelle_bord
+brouillard_fin | tourelles_coursive
+abri_tempete | base_jovienne, citadelle_bord
+biosphere_portable | scaphandrier, desert_vert
+membranes_air | masque_perso, nez_air
+serre | cuisinier_cellules, jardin_clos
+maladies_serre | botaniste
+banque_semences | berceau_graines, arche
+ia_jardiniere | serre_monde
+jardin_commun | salle_commune, maison_migrants
+organes_imprimes | medecin_machine, infirmier_urgence
+medecine_long_cours | piste_adaptation, chantier_nefs
+marqueur_vivant | badge_unique, loupe_provenance
+desextinction | institut_genes
+vie_non_terrestre | cuve_coque, arche
+retine_artificielle | temoin, tireur_laser
+sens_magnetique | pilote_navette, scaphandrier
+sommeil_reduit | astronome, infirmier_urgence
+neuromodulation | instructeur, veilleur_froid
+memoire_assistee | temoin, cryptographe
+peau_blindee | sapeur, armure_assaut
+langage_silencieux | sapeur, agent_renseignement
+polyvalence | mecano_drones, central_secours
+specialisation | artilleur, neutronicien
+discipline_navale | salle_tir, vestibule_accueil
+familles_bord | cale_generations, dortoir_froid
+sondes_eclaireuses | yeux_optiques, pilote_drones
+odorat_artificiel | robot_guide, analyseur_souffle
+messagers_physiques | relais_courrier, cale_express
+relais_lagrange | relais_drone
+repeteurs_quantiques | liaison_quantique, antenne_etoiles
+interception_optique | agent_renseignement, contre_brouilleur
+crypto_post_quantique | liaison_radio, verrou_logiciel
+partage_secret | tribunal_bord, palais_federal
+calcul_confidentiel | banque_quantique, chambre_ia
+preuve_sans_revelation | bureau_sources, verificateur
+cassage_quantique | centre_cyber, negociant_failles
+monnaie_quantique | comptoir_bord
+double_fond | cale_express, agent_renseignement
+brouilleur_identite | faux_visage, bureau_sources
+sceau_quantique | coffre_cles, liaison_quantique
+calcul_quantique | cryptographe, laboratoire_genes
+calcul_quantique_corrige | ferme_calcul, banque_quantique
+bus_ouvert | atelier_drones, bibliotheque_commune
+bus_proprietaire | comptoir_charte
+matiere_calculante | cerveau_borne, sanctuaire_superieur
+ia_navigation | cerveau_simple
+ia_diplomatique | attache
+ia_boite_noire | tribunal_bord
+ia_scientifique | labo_physique, laboratoire_genes
+memoire_ia_locale | cerveau_isole
+sabotage_modeles | agent_double, brouilleur_actif
+ia_veilleuse | robot_guide, sonde_veille
+drones_combat | chassis_lourd, atelier_drones, cerveau_tactique
+remorqueurs_autonomes | entrepot, chantier_nomade
+nanorobots | nid_reparateurs, greffon
+piege_numerique | leurres, garde_numerique
+bouclier_cognitif | detecteur_faux, ethicien
+vaccin_rumeur | affiche_rumeurs, institut_faits
+brouilleur_quantique | poste_brouillage, aveugleur
+faisceau_particules | faisceau_neutre, canon_plasma
+faisceau_neutre | laser_x
+canon_plasma | voile_plasma
+arme_antimatiere | arsenal
+doctrine_defensive | citadelle_bord, garde_essaim
+bouclier_thermique_actif | bac_froid, nuage
+nuage_ablatif | berceau_leurres
+manoeuvre_evasive | cabine_pilote, pilote_drones
+villes_ceinture | mine_asteroide
+serres_geantes | cylindre
+lunes_joviennes | ouies
+titan | mine_he3
+terraformation | desert_vert
+villes_longevives | hospice_longue_vie, maison_migrants
+entrepots_orbitaux | cale_express, station_deviation
+planification_ia | usine_semence
+autodetermination | urne_mondes, ville_ceinture
+renseignement | grande_oreille
+optique_quantique | laser_com, relais_quantique
+production_antimatiere | artificier_antimatiere
+chimie_prebiotique | laboratoire_genes
+nef_ensemencement | cuve_froide_nef, berceau_graines
+nef_fusion | relais_nefs, veille_etoiles
+nef_laser | relais_nefs, faisceau_central
+nef_fragments | relais_nefs, second_reacteur
+nef_hybride | relais_nefs, veille_etoiles
+freinage_interstellaire | voile_drone
+graines_autonomes | mine_asteroide, desert_vert
+relais_poussee | faisceau_central
+deuxieme_vague | chantier_nefs
+nef_antimatiere | ferme_antimatiere
+porte_faisceaux | centrale_orbite
+usine_centaure | berceau_graines
+moteur_faisceau_antimatiere | tuyere_antimatiere, piege_propulsif
+sas_rapide | rail_sortie, vestiaire_vide
+combinaison_blindee | scaphandrier
+abri_externe | vestiaire_vide
+abordage_eva | armure_assaut, propulseur
+recuperation_corps | trousse_secours_drone, secouriste_espace
+autonomie_locale | urne_mondes, colon
+compagnies_charte | bourse, negociant
+communs_spatiaux | bibliotheque_commune, maison_migrants
+memoire_incident | chambre_sceaux, instructeur
+mouvement_essaimeurs | cale_generations, veilleur_etoiles
+drone_relais | liaison_lumiere, sonde_veille
+liaison_fragile | meneur, cerveau_isole
+pilote_embarque | poste_pilotes, chassis_repliable
+poste_hacker | salle_isolee, analyste_attaque
+salle_isolee | chambre_ia, centre_cyber
+ingenierie_sociale | mediateur, agent_renseignement
+sanctuaire_humain | sanctuaire_superieur, arret_ia
+double_agent_logiciel | charge_intrusion, saboteur_modeles
+preuve_vulnerabilite | console_blanche, analyste_attaque
+mandat_visite | verificateur, sapeur
+prise_controle | charge_intrusion, bras_capture
+chantier_accueil | ferrailleur, tunnel

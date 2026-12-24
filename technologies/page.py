@@ -3,6 +3,8 @@
 from json import dumps
 from pathlib import Path
 
+from objets.catalogue import OBJETS, TYPES, de_techno
+
 from .catalogue import DOMAINES, INSTALLATIONS, MONDE, TECHNOS, favorable, libelle_effet
 from .monde import Monde
 from .partie import REVELATIONS, Arbre
@@ -24,9 +26,10 @@ def _js(x):
 def _techno(t, domaines):
     effets = [[libelle_effet(k, v), int(favorable(k, v))] for k, v in t.vaisseau.items()]
     monde = [f"nefs à {v} % de la lumière" if k == "croisiere" else f"{MONDE[k]} {v:+d}" for k, v in t.monde.items()]
+    objets = [[OBJETS[k].nom, TYPES[OBJETS[k].type][0], n] for n, ids in enumerate(de_techno(t.id)) for k in ids]
     camps = sorted(t.camps().items(), key=lambda x: -x[1])
     return [t.id, t.nom, domaines.index(t.domaine), t.palier, int(t.generique), t.texte_vaisseau, effets, t.texte_monde, monde,
-            INSTALLATIONS[t.installation][0], t.heures_installation(), camps, list(t.exclut)]
+            INSTALLATIONS[t.installation][0], t.heures_installation(), camps, list(t.exclut), objets]
 
 
 def _partie(graine, rang):
