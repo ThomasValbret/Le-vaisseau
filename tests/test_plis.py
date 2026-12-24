@@ -78,7 +78,7 @@ class Depeches(unittest.TestCase):
         genes = [opposant(c, moyens=[k]) for k in ("interception", "pression", "faux_ordre")]
         e = depart(genes).mission["contenu"]["etapes"]
         self.assertEqual([x["moment"] for x in e], ["depart", "route", "route", "arrivee", "arrivee"])
-        self.assertEqual((e[2]["but"], e[2]["force"], e[2]["choix"][0]["combat"]), ("changer", 2, "interception"))
+        self.assertEqual((e[2]["but"], e[2]["force"], e[2]["choix"][0]["combat"]), ("changer", 0, "interception"))  # dix personnes à bord : rien de plus fort
 
     def substitution(self, garant=""):
         c = depart([opposant(Carriere(), moyens=["pression"])], garant)

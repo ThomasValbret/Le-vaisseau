@@ -198,7 +198,8 @@ SUITES = {
             _c("Faire dégager le quai", "C'est rapide. Quelqu'un filme.", poste="securite", contact=-3, confiance_tous=-20)))),
 }
 AVEU = _c("Accepter l'offre {contre}, et renoncer", "Votre client l'apprendra par d'autres.", butin=1400, manque=1, contact=-15, confiance_tous=-20)
-DEFENSES = 25  # points de défense d'un habitat pour un point de force
+DEFENSES = 250   # points de défense d'un habitat pour un point de force
+AU_MOINS = 2     # par port : au-delà des clients présents, d'autres écrivent
 
 
 # --- Proposer -------------------------------------------------------------------------------
@@ -208,13 +209,9 @@ def _cadre(c, e, besoin):
 
 
 def _force(c, e, niveau, onu):
-    h = c.societe["habitats"].get(e.get("habitat"))
-    dur = min(3, _points(h.get("defenses", 0)) // DEFENSES) if h else 3
+    """Celle du lieu, si c'est un habitat : ses armes, leur entretien, ses machines et ses soldats."""
+    dur = B.defense(c.societe, e["habitat"])["force"] // DEFENSES if e["habitat"] in c.societe["habitats"] else 3
     return min(T.force(c, niveau, onu), dur)
-
-
-def _points(d):
-    return sum(d.values()) if isinstance(d, dict) else d
 
 
 def _mission(c, e, camp, client, besoin):
@@ -239,7 +236,7 @@ def _mission(c, e, camp, client, besoin):
     f = _force(c, e, niveau, onu)
     cible = {"cible": h["nom"] if h else "la cible"} if besoin == "attaquer" else {}
     m = {"id": "contrat", "type": "evenement", "evenement": e["id"], "besoin": besoin, "camp": camp, "cadre": cadre, **detour, "client": client, "niveau": niveau,
-         "titre": f"{titre} : {NOMS.get(e['type'], e['famille'])}", "de": c.lieu, "vers": vers, "delai": 60, "indemnite": round(argent * c.statut()["indemnite"]), "influence": credit,
+         "titre": f"{titre} : {NOMS.get(e['type'], E.FAMILLES[e['famille']].lower())}", "de": c.lieu, "vers": vers, "delai": 60, "indemnite": round(argent * c.statut()["indemnite"]), "influence": credit,
          "ordre": f"Client : {O.org(c.societe, client).nom}. {e['texte'].rstrip('.')}. {DEMANDES[besoin]}", "objet": e["texte"].rstrip(".") + ".",
          "etapes": [T._etape(scene, choix, niveau, f, **cible), T._etape(texte, choix2, niveau, f)]}
     if besoin == "attaquer":
@@ -253,10 +250,13 @@ DEMANDES = {
     "transporter": "On vous confie des passagers.", "inspecter": "On vous demande d'aller vérifier.", "proteger": "On vous demande de tenir la nuit.", "attaquer": "On vous demande d'y mettre fin, par la force s'il le faut.",
     "saboter": "On vous demande quelque chose qui ne s'écrit pas.", "convoyer_fonds": "On vous confie de l'argent, et le silence qui va avec.", "reparer": "On vous demande de remettre en marche ce qui s'est arrêté.",
 }
-NOMS = {
-    "election": "élection", "chute": "changement de pouvoir", "embargo": "embargo", "greve": "grève", "independance": "indépendance", "faillite": "faillite", "krach": "krach", "rachat": "rachat", "penurie": "pénurie",
-    "surplus": "surplus", "epuisement": "gisement épuisé", "accaparement": "accaparement", "chantier": "grand chantier", "catastrophe": "catastrophe", "silence": "habitat muet", "raid": "raid", "cache": "cache",
-    "refugies": "réfugiés", "sante": "crise sanitaire",
+NOMS = {  # ce que dit le titre, selon le type d'évènement
+    "election": "élection", "majorite": "changement de majorité", "chute": "gouvernement tombé", "traite": "traité", "accusation": "accusation", "embargo": "embargo", "independance": "indépendance",
+    "renversement": "direction renversée", "saisie": "saisie", "opposition": "opposition", "revelation": "révélation", "agitation": "habitat rétif", "krach": "krach", "fin": "faillite", "rachat": "rachat",
+    "accaparement": "accaparement", "dette": "dette", "epuisement": "gisement épuisé", "gisement": "nouveau gisement", "mirage": "gisement douteux", "penurie": "pénurie", "surplus": "surplus",
+    "germe": "premier module", "fondation": "fondation", "ecart": "accident caché", "silence": "habitat muet", "catastrophe": "catastrophe", "accident": "accident", "chantier": "grand chantier",
+    "raid": "raid", "cache": "cache", "piratage": "piratage", "garde": "défenses à refaire", "greve": "grève", "refugies": "réfugiés", "usure": "habitat usé", "abandon": "habitat abandonné",
+    "deuil": "deuil", "detresse": "habitat en détresse",
 }
 
 
@@ -264,21 +264,21 @@ def offres(c):
     """Ce que les évènements du moment font naître dans ce port, du plus grave au moins grave."""
     if c.mission or len(A.ouverts(c)) < 2:
         return []
-    ici, r = set(O.au(c.societe, c.lieu)), []
+    ici, r, loin = set(O.au(c.societe, c.lieu)), [], []
     libre = c.onu or c.allegeance["statut"] == "service"
     for e in sorted(E.en_cours(c.societe, c.monde), key=lambda e: (-e["gravite"], e["id"])):
         for camp in ("pour", "contre"):
-            if e[camp] not in ici:
+            if not e[camp]:
                 continue
-            client, besoins = e[camp], e["besoins"] if camp == "pour" else e.get("besoins_contre", ())
+            client, besoins = e[camp], e["besoins"] if camp == "pour" else e["besoins_contre"]
             besoins = [b for b in besoins if b in GESTES and not (c.onu and b == "saboter" and T._genre(c, client) == "onu")]
             if not besoins or T.contact(c, client) <= -15 or not libre and T._genre(c, client) == "onu":
                 continue
             m = _mission(c, e, camp, client, besoins[T._tirage(c, e["id"], camp, "besoin") % len(besoins)])
             if T._genre(c, client) == "onu" and T.obstacles(c, m):
                 continue
-            r.append(m)
-    return r[:PAR_PORT]
+            (r if client in ici else loin).append(m)
+    return r[:PAR_PORT] if len(r) >= AU_MOINS else (r + loin)[:AU_MOINS]
 
 
 def terminer(c, m):

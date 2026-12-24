@@ -392,7 +392,7 @@ def terminer(c, m):
         for p in c.equipage.values():
             p["confiance"] = max(0, p["confiance"] - min(150, 5 * civils))
         c.noter(f"{civils} civils sont morts. À bord, on connaît le chiffre exact.")
-    f, servi = O.FACTION[O.org(c.societe, m["client"]).lieu], A.servi(c)
+    f, servi = O.FACTION.get(O.org(c.societe, m["client"]).lieu, "ONU"), A.servi(c)
     n = round(m["influence"] * min(1, part))
     recu = {f: n}
     if servi != f:

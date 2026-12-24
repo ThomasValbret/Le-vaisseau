@@ -1,6 +1,7 @@
 """Missions proposées, grades et vaisseaux que l'on obtient."""
 import json
 import unittest
+from unittest.mock import patch
 
 from chantier import allegeance as A
 from chantier import contenu as C
@@ -34,7 +35,8 @@ def riche(modele, **etat):
 
 
 def prendre(c, type_, client):
-    c.choisie = json.loads(json.dumps(T._offre(c, type_, client)))
+    with patch("chantier.travaux.version", lambda cle, t, cadre: t):  # la version de la table
+        c.choisie = json.loads(json.dumps(T._offre(c, type_, client)))
     return c.choisie
 
 
