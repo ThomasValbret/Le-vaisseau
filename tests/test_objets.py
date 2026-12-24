@@ -1,9 +1,11 @@
 """Le catalogue d'objets et les drones : python3 -m unittest"""
 
+import json
 import unittest
 
 from chantier import contenu, personnel
 from objets.catalogue import CANAUX, GENRES_ARME, GENRES_DEFENSE, OBJETS, SUPPORTS, TYPES, accessibles, arme, de_techno, defense, fabricables, parade
+from objets import armes, atelier, munitions
 from objets.detection import ETAPES, NIVEAUX, chance_detection, chance_impact, credibilite, distance_detection, emission, etape, etape_adverse, leurres, part_sur_le_vrai, signature
 from objets.drones import IA_SEULE, MODELES, PROFIL, Drone, Refus, assembler, gene, groupe, modele, montables
 from societe import pieces
@@ -14,7 +16,7 @@ from technologies.partie import Arbre
 
 SOURCES = {"tuile": contenu.TUILES, "objet": personnel.OBJETS, "implant": personnel.IMPLANTS, "poste": contenu.POSTES,
            "piece": {**pieces.PIECES, **pieces.MACHINES}, "equipement": pieces.EQUIPEMENTS}
-D_UNE_PERSONNE = {"travail", "etude", "soin", "sortie", "parole", "quart", "encadre", "moral", "humeur", "indemnite", "soin_bord"}
+D_UNE_PERSONNE = {"travail", "etude", "soin", "sortie", "parole", "quart", "encadre", "moral", "humeur", "indemnite", "soin_bord", "endurance_g"}
 BASE = ("chassis_leger", "tuyere_chimique", "reservoir_drone", "pile_drone", "cerveau_simple")
 
 
@@ -254,6 +256,191 @@ class Detection(unittest.TestCase):
         self.assertLess(signature(peint.etat())["radar"], signature(nu.etat())["radar"])
         self.assertGreater(peint.profil()["discretion"], nu.profil()["discretion"])
         self.assertEqual(modele("eclaireur").detecteurs(), ["yeux_optiques"])
+
+
+class Armes(unittest.TestCase):
+    TOUT = set(TECHNOS)
+
+    def test_fiches_completes(self):
+        self.assertEqual({o.details["famille"] for o in par_type("arme")} | {o.details["famille"] for o in par_type("munition") if "famille" in o.details}, set(armes.FAMILLES))
+        for o in par_type("arme"):
+            a = armes.fiche(o.id)
+            self.assertGreater(a["recharge"], 0)
+            if o.details["genre"] == "missile":
+                self.assertTrue(set(a["chercheur"]) <= set(CANAUX) and a["vue"], o.id)
+
+    def test_chaque_famille_a_son_caractere(self):
+        def coup(id_, *cible):
+            return armes.degats(armes.fiche(id_), *cible)
+        self.assertLess(coup("laser_lourd", 9000)["coque"], coup("laser_lourd")["coque"])
+        self.assertEqual(coup("lance_ions", 26000), coup("lance_ions"))
+        self.assertEqual(coup("canon_muons_bord", 0, 500, 900)["bouclier"], 0)
+        self.assertGreater(coup("canon_muons_bord", 0, 500, 900)["modules"], 100)
+        self.assertGreater(coup("canon_micro_ondes", 0, 1000)["bouclier"], coup("laser_lourd", 0, 1000)["bouclier"])
+        self.assertGreater(coup("torpille_rayonnement", 0, 0, 800)["equipage"], 400)
+
+    def test_esquiver_un_obus_pas_un_laser(self):
+        rail, laser = armes.fiche("canon_rail"), armes.fiche("laser_lourd")
+        self.assertLess(armes.chance_toucher(rail, 5000, esquive=600), armes.chance_toucher(rail, 5000) / 2)
+        self.assertEqual(armes.chance_toucher(laser, 5000, esquive=600), armes.chance_toucher(laser, 5000))
+        self.assertEqual(armes.chance_toucher(rail, 7000), 0)
+        with self.assertRaises(ValueError):
+            armes.chance_toucher(armes.fiche("missile_leger"), 10)
+
+    def test_montures(self):
+        fixe, tourelle, axe = (armes.fiche("canon_rail", m) for m in ("fixe", "tourelle", "axiale"))
+        self.assertGreater(armes.chance_toucher(tourelle, 1000, vitesse=60), armes.chance_toucher(fixe, 1000, vitesse=60))
+        self.assertGreater(axe["degats"], fixe["degats"])
+        self.assertTrue(armes.manque("missile_leger", "tourelle", sues=self.TOUT))
+
+    def test_plus_l_ia_decide_plus_on_risque(self):
+        n = [armes.fiche("canon_rail", mediation=k) for k in range(len(armes.MEDIATIONS))]
+        for cle in ("pointage", "prise"):
+            self.assertEqual([x[cle] for x in n], sorted(x[cle] for x in n))
+        self.assertGreater(n[3]["erreur"], n[1]["erreur"])
+        self.assertLess(n[3]["reaction"], n[0]["reaction"])
+
+    def test_une_arme_politique_ne_s_achete_ni_ne_se_fabrique(self):
+        m = Monde(Arbre(1))
+        b = Bord(m)
+        b.etats = dict.fromkeys(TECHNOS, COMPRISE)
+        self.assertIn("charge_fission", m.connues)
+        politiques = {k for k, o in OBJETS.items() if "politique" in o.details}
+        self.assertEqual({OBJETS[k].details["politique"] for k in politiques}, set(armes.REGIMES))
+        self.assertFalse(politiques & set(accessibles(b)))
+        self.assertIn("torpille_fission", accessibles(b, ("nucleaire",)))
+        for lieu in ("Terre", "Mars"):
+            self.assertFalse(politiques & set(fabricables(m, lieu)))
+        self.assertTrue(armes.manque("canon_rail", mediation=3, sues=self.TOUT))
+        self.assertFalse(armes.manque("canon_rail", mediation=3, sues=self.TOUT, titres=("autonome",)))
+        self.assertNotIn("serment", munitions.assemblables(self.TOUT))
+
+    def test_le_moment_change_d_une_partie_a_l_autre(self):
+        suites = []
+        for g in range(6):
+            m = Monde(Arbre(g))
+            m.avancer(360)
+            suites.append({k: max(0, m.connues[k][0]) for k in m.arbre.rythme if k in m.connues})
+            self.assertTrue({"antimissile", "guidage_autonome", "tir_rapproche"} <= m.arbre.connues_2155)
+        for k in ("laser_ultraviolet", "tetes_multiples", "reseau_tir", "drone_porteur"):
+            self.assertGreaterEqual(len({s.get(k) for s in suites}), 3, k)
+
+    def test_munitions_assemblees(self):
+        for k in munitions.MODELES:
+            m = munitions.modele(k)
+            self.assertGreater(armes.fiche(m)["portee"], 5000, k)
+            self.assertGreater(chance_impact(m, signature({**PLEIN_FEU, "actif": True})), 200, k)
+        nu, lourd = (munitions.Munition(("corps_long", "moteur_liquide", "nez_thermique", c)) for c in ("charge_eclats", "charge_percante"))
+        self.assertGreater(nu.reserve, lourd.reserve)
+        for pieces_ in (("corps_court", "moteur_poudre", "charge_eclats"), ("corps_court", "moteur_poudre", "nez_radar"), ("corps_court", "moteur_poudre", "charge_fusion_petite", "nez_radar", "fantomes"),
+                        ("corps_lourd", "moteur_liquide", "charge_fission_petite", "distributeur", "nez_radar")):
+            with self.assertRaises(Refus):
+                munitions.Munition(pieces_)
+
+    def test_une_seconde_chance_aide(self):
+        base = ("corps_long", "moteur_liquide", "charge_eclats", "nez_radar")
+        s = signature({})
+        self.assertGreater(chance_impact(munitions.Munition((*base, "cerveau_tenace")), s, 600), chance_impact(munitions.Munition(base), s, 600))
+
+
+class Atelier(unittest.TestCase):
+    def plan(self):
+        p = atelier.Plan("chassis_leger")
+        for id_, c in (("tuyere_chimique", (1, 2)), ("reservoir_drone", (1, 1)), ("pile_drone", (0, 1)), ("cerveau_simple", (2, 1)), ("canon_court", (1, 0))):
+            p.poser(id_, c)
+        return p
+
+    def test_formes(self):
+        self.assertEqual(set(atelier.FORMES), {k for k, o in OBJETS.items() if "attaches" in o.valeurs})
+        for k in atelier.FORMES:
+            self.assertEqual(len(atelier.Plan(k).forme), OBJETS[k].valeurs["attaches"], k)
+
+    def test_poser_a_la_main(self):
+        p = self.plan()
+        self.assertEqual(p.problemes(), [])
+        self.assertEqual(p.armes()[0][1], ["avant", "gauche", "droite"])
+        for id_, c in (("tuyere_chimique", (0, 0)), ("canon_court", (1, 0)), ("tuyere_chimique", (0, 1)), ("laser_lourd", (0, 2)), ("chassis_leger", (0, 2)), ("salle_tir", (0, 2))):
+            with self.assertRaises(atelier.Interdit):
+                p.poser(id_, c)
+        q = atelier.Plan("chassis_leger")
+        with self.assertRaisesRegex(atelier.Interdit, "arrière"):
+            q.poser("tuyere_chimique", (1, 1))
+        with self.assertRaisesRegex(atelier.Interdit, "extérieur"):
+            q.poser("yeux_optiques", (1, 1))
+        self.assertTrue(q.problemes())
+
+    def test_la_place_des_pieces_compte(self):
+        droit, tordu = self.plan(), self.plan()
+        tordu.retirer((1, 2))
+        tordu.poser("tuyere_chimique", (0, 2))
+        self.assertGreater(tordu.bilan()["perte"], droit.bilan()["perte"])
+        self.assertLess(tordu.bilan()["acceleration"], droit.bilan()["acceleration"])
+
+    def test_tous_les_modeles_ont_un_plan(self):
+        for k, (_, c) in MODELES.items():
+            p = atelier.modele(k)
+            self.assertEqual(sorted(p.drone().composants), sorted(c), k)
+            self.assertEqual(p.problemes(), [], k)
+            self.assertLess(p.bilan()["perte"], 150, k)
+
+    def test_un_porteur_porte_des_drones_qui_portent(self):
+        p = atelier.modele("porteur")
+        self.assertEqual(len(p.drone().embarques), 3)
+        ligne = atelier.modele("ligne")
+        self.assertEqual(sum(a["famille"] == "missile" for a, _ in ligne.armes()), 4)
+        porteur = atelier.composer(MODELES["porteur"][1], emports=[atelier.modele("garde")])
+        self.assertEqual(porteur.drone().etages, 2)
+        p = self.plan()
+        with self.assertRaises(atelier.Interdit):
+            p.accrocher((1, 0), munitions.modele("aiguille"))
+
+    def test_regimes(self):
+        p = self.plan()
+        p.poser("point_emport", (0, 2))
+        p.accrocher((0, 2), munitions.modele("serment"))
+        self.assertEqual(p.regimes(), {"nucleaire"})
+        self.assertTrue(p.problemes(set(TECHNOS)))
+        self.assertEqual(p.problemes(set(TECHNOS), ("nucleaire",)), [])
+
+    def test_conduite_de_tir(self):
+        p = atelier.composer(("chassis_leger", "tuyere_chimique", "reservoir_drone", "pile_drone", "cerveau_tactique", "canon_court"), sues=set(TECHNOS), conduite=3)
+        self.assertEqual(p.armes()[0][0]["mediation"], 3)
+        self.assertEqual(p.regimes(), {"autonome"})
+        self.assertNotIn(4, p.conduites())
+        self.assertEqual(self.plan().conduites(), [0])
+
+    def test_frapper(self):
+        p = self.plan()
+        self.assertEqual(p.frapper("avant", 1, 900), ["canon_court"])
+        self.assertFalse(p.armes())
+        self.assertFalse(p.problemes())
+        self.assertIn("tuyere_chimique", p.frapper("arriere", 1, 900))
+        self.assertTrue(p.problemes())
+        blinde = atelier.modele("brute")
+        x = next(c[0] for q in blinde.pieces if q["id"] == "plaque_tungstene" for c in q["cases"])
+        self.assertLessEqual(len(blinde.frapper("avant", x, 900)), 1)
+
+    def test_aller_retour(self):
+        for k in ("porteur", "ligne", "garde"):
+            p = atelier.modele(k)
+            d = p.exporter()
+            q = atelier.Plan.importer(json.loads(json.dumps(d)))
+            self.assertEqual((q.exporter(), q.bilan()), (d, p.bilan()))
+
+    def test_les_pieces_evoluent(self):
+        m = Monde(Arbre(2))
+        avant = atelier.pieces(set(m.connues))
+        m.avancer(600)
+        apres = atelier.pieces(set(m.connues))
+        self.assertGreater(sum(map(len, apres.values())), sum(map(len, avant.values())))
+        self.assertGreater(len(apres["chassis"]), 3)
+
+
+class Acceleration(unittest.TestCase):
+    def test_du_materiel_et_des_outils(self):
+        aide = [o for o in OBJETS.values() if o.valeurs.get("endurance_g")]
+        self.assertGreaterEqual(sum(o.type == "outil" for o in aide), 3)
+        self.assertGreaterEqual(sum(o.type in ("salle", "materiel") for o in aide), 4)
 
 
 if __name__ == "__main__":

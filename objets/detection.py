@@ -137,12 +137,14 @@ def part_sur_le_vrai(lot, credit):
 def chance_impact(munition, sig, distance=300, lot=None, secondes=0, ia=0, gene=0, calcul=500, sues=()):
     """Chance de guidage d'une munition chercheuse, sur 1000. Ni l'esquive, ni les ergols, ni les tirs de défense ne comptent ici.
 
-    distance : là où elle ouvre les yeux. ia : celle du tireur, qui trie les leurres. gene : brouillage visant l'autodirecteur."""
-    o = OBJETS[munition]
+    distance : là où elle ouvre les yeux. ia : celle du tireur, qui trie les leurres. gene : brouillage visant l'autodirecteur. munition : identifiant du catalogue ou munition assemblée."""
+    o = OBJETS[munition] if isinstance(munition, str) else getattr(munition, "objet", munition)
     v, sens = o.ameliorees(sues), o.details["chercheur"].split("+")
     rate = 1.0
     for c in sens:
         portee = v["vue"] * (max(0, sig[c]) / REFERENCE) ** (0.25 if c == "radar" else 0.5) * (1 - 0.6 * gene / 1000)
         rate *= 1 - (1 / (1 + (distance / portee) ** 4) if portee else 0)
     vrai = part_sur_le_vrai(lot, credibilite(lot, secondes, ia, len(sens), calcul, v.get("tri", 0))) if lot else 1000
-    return round(PISTAGE * (1 - rate) * vrai / 1000)
+    une = min(0.95, PISTAGE / 1000 * (1 + v.get("pointage", 0) / 100)) * (1 - rate) * vrai / 1000
+    # Une munition à seconde chance revient, mais la cible l'a vue : le second passage vaut la moitié du premier.
+    return round(1000 * (1 - (1 - une) * (1 - une / 2) ** (v.get("passes", 1) - 1)))

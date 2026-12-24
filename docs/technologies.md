@@ -1,6 +1,6 @@
 # L'arbre des technologies
 
-1 200 technologies en 34 branches et 6 paliers : 839 écrites une par une, 361 génériques. Le code est dans [`technologies/`](../technologies), sans dépendance.
+1 200 technologies en 34 branches et 6 paliers : 883 écrites une par une, 317 génériques. Le code est dans [`technologies/`](../technologies), sans dépendance.
 
 ```
 python3 -m technologies 7                 # résumé de la partie n° 7
@@ -18,9 +18,9 @@ Les prérequis écrits ne bougent jamais. La graine de la partie décide du rest
 
 - laquelle des voies possibles mène à une technologie, et parfois un détour en plus ;
 - ce qui aide la recherche, et combien d'heures elle demande ;
-- les **impasses** (14 à 29 pistes selon la partie), que l'on ne reconnaît qu'en ayant payé 40 % de l'étude ; l'échec éclaire une piste voisine ;
+- les **impasses** (19 à 31 pistes selon la partie), que l'on ne reconnaît qu'en ayant payé 40 % de l'étude ; l'échec éclaire une piste voisine ;
 - les technologies **fermées**, qu'aucun chemin n'atteint dans ce monde ;
-- ce que le monde sait déjà en 2155, soit environ 710 technologies ;
+- ce que le monde sait déjà en 2155, soit environ 700 technologies, avec des trous différents dans l'armement, la défense, la guerre électronique et les drones ;
 - la filière de la première nef interstellaire ;
 - la façon dont les branches cachées se révèlent.
 
@@ -80,6 +80,8 @@ Ce que chaque technologie permet de poser, de fabriquer ou d'engager est dans [O
 
 Le monde cherche de son côté. Une découverte se vend d'abord là où elle est née, puis se diffuse, et met trois ans à produire tous ses effets sur les six tensions, la colonisation, la démographie, les coûts, la santé, les inégalités, la surveillance, les conflits et l'écologie. Huit camps politiques en sont renforcés ou affaiblis.
 
+La politique, les finances, l'éducation et les idées pressent ou freinent chaque recherche par `Monde.elan(id)`, et décident du lieu où elle aboutit par `Monde.berceau(id, hasard)`. `societe/` remplit ces deux crochets. Rien ne remplace un prérequis.
+
 ## Les technologies qui divisent
 
 `technologies/principes.py` décrit dix-sept principes, comme la non-violence, le refus du sang reçu ou « ni maître ni capitale ». Une technologie peut heurter plusieurs d'entre eux, avec une force de 1 (gêne), 2 (opposition) ou 3 (conflit presque à chaque fois). Une communauté tient à une liste de principes, et n'emploie pas ce qui les heurte à 2 ou plus.
@@ -96,9 +98,9 @@ La liste est dans `donnees/principes.cfg`. Les forces sont des choix de jeu.
 
 ## Les nefs
 
-Sur les 30 parties vérifiées, la première nef part en 2155 à 10 % de la lumière au moins, plus vite si le tirage de 2155 l'aide, et arrive à Alpha du Centaure entre 2189 et 2202. Le système solaire l'apprend 4,3 ans plus tard. Les nefs à 50 % partent seulement ensuite, vers des étoiles à 6,5 à 10,4 années-lumière d'Alpha du Centaure. Viennent 80, 90, puis 99 % en fin d'arbre.
+Sur les 30 parties vérifiées, la première nef part en 2155 à 10 % de la lumière au moins, plus vite si le tirage de 2155 l'aide, et arrive à Alpha du Centaure entre 2187 et 2202. Le système solaire l'apprend 4,3 ans plus tard. Les nefs à 50 % partent seulement ensuite, vers des étoiles à 6,5 à 10,4 années-lumière d'Alpha du Centaure. Viennent 80, 90, puis 99 % en fin d'arbre. Selon la partie, les 99 % viennent d'une annihilation dirigée, d'un faisceau de particules, d'un chapelet de projectiles ou d'une fusée photonique.
 
-Sur ces 30 parties, le monde trouve seul les 50 % entre 2196 et 2215. Il trouve seul les 99 % dans 23 parties sur 30 avant 2255 ; dans les autres, il faut que quelqu'un l'aide.
+Sur ces 30 parties, le monde trouve seul les 50 % entre 2196 et 2218. Il trouve seul les 99 % dans 25 parties sur 30 avant 2255 ; dans les autres, il faut que quelqu'un l'aide.
 
 ## Ajouter une technologie
 

@@ -40,6 +40,7 @@ VAISSEAU = {
     "ia": ("compétence de l'IA", True), "franchise": ("franchise de l'IA", True),
     "missiles": ("missiles", True), "energie_tir": ("armes à énergie", True), "tir": ("précision du tir", True),
     "antimissile": ("défense antimissile", True), "bouclier": ("bouclier", True),
+    "endurance_g": ("accélération que le corps supporte", True),
 }
 
 # Effets sur la civilisation, en points. Les six premiers sont les tensions de docs/evolution.md.
