@@ -6,6 +6,7 @@ puis abîme quelque chose de réel. Travailler ensemble rapproche, ou use.
 """
 
 from . import contenu as C
+from . import gravite as G
 from . import personnel as P
 from .histoire import tirage
 
@@ -40,7 +41,7 @@ TACHES = {
     "archive": _t("Contrôle des sceaux", "transmissions", ("rel", 1), "Un sceau n'a pas été contrôlé. L'ONU le remarque.", "vérifier chaque sceau à la loupe", tuile=0.8, quand=(("archive",), 0)),
     # Médecine
     "visites": _t("Visites médicales", "medecine", ("malade", 6), "Une fièvre aurait pu être vue plus tôt.", "demander comment on dort", base=0.5, personne=0.08),
-    "exercice": _t("Exercice physique", "medecine", ("fatigue", 8), "Les muscles fondent et les dos se plaignent.", "courir en rond dans la soute", personne=0.12),
+    "exercice": _t("Exercice physique", "medecine", ("fatigue", 8), "Les muscles fondent et les dos se plaignent.", "travailler contre résistance, le harnais fixé au pont", personne=0.12),
     "pharmacie": _t("Tenue de l'infirmerie", "medecine", ("malade", 3), "Un médicament est périmé.", "ranger la pharmacie par ordre d'urgence", tuile=0.5, quand=(("medical",), 0)),
     # Intendance
     "cuisine": _t("Cuisine", "intendance", ("moral", 6), "Trois jours de rations froides.", "tenter une sauce avec ce qui reste", base=0.5, personne=0.25),
@@ -86,6 +87,7 @@ def besoins(c):
         presentes = sum(compte.get(x, 0) for x in tuiles)
         if n >= effectif and (presentes or not tuiles):
             b[k] = (t["base"] + t["tuile"] * presentes + t["personne"] * n) * (max(0.4, 1 + c.effet("entretien")) if t["service"] == "machines" else 1)
+    G.ajuster_taches(c, b)
     return b
 
 
@@ -131,16 +133,26 @@ def couverture(c):
     return {k: (b[k], fait[k]) for k in b}
 
 
+def travail_effectif(c):
+    """Part du travail prévu encore réalisable après les avaries."""
+    travail = couverture(c)
+    G.limiter_travail(c, travail)
+    return travail
+
+
 def journee(c):
     """Un jour de voyage."""
     v = c.vie
-    repos = round(20 * (1 + c.effet("fatigue")))  # ce que laisse un rythme normal
+    repos = round(20 * (1 + c.effet("fatigue"))) + G.surcroit_fatigue(c)  # ce que laisse un rythme normal
     v["fatigue"] = min(100, max(0, v["fatigue"] + {"calme": -1, "normal": (v["fatigue"] < repos) - (v["fatigue"] > repos), "force": 1}[v["rythme"]]))
     if c.jour % 10 == 0:  # les faveurs et les rancœurs s'estompent
         for p in c.equipage.values():
             p["confiance"] += round((min(900, 500 * (1 + c.effet("moral"))) - p["confiance"]) / 40)
     fetes = {}
-    for k, (besoin, fait) in couverture(c).items():
+    travail = travail_effectif(c)
+    exercice, fait = travail["exercice"]
+    G.journee(c, fait / exercice)
+    for k, (besoin, fait) in travail.items():
         if k not in v["retards"]:
             v["retards"][k] = 0
             if c.jour > 40:
@@ -171,6 +183,7 @@ def journee(c):
 def a_quai(c):
     """La station prend le relais : on rattrape les retards et l'on dort."""
     v = c.vie
+    G.repos(c)
     v["fatigue"] = max(0, v["fatigue"] - 3)
     v["retards"] = {k: max(0, r - 10) for k, r in v["retards"].items()}
 
