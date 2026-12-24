@@ -134,7 +134,7 @@ class Drone:
     @property
     def acceleration(self):
         """En g, réservoirs pleins ; un pilote impose sa limite."""
-        limite = min((x["g_max"] for _, x in self.valeurs if "g_max" in x), default=10**6)
+        limite = min((x["g_max"] for _, x in self.valeurs if "g_max" in x), default=10**6) + sum(x.get("g_plus", 0) for _, x in self.valeurs)
         return round(min(limite, self.total["poussee"] / self.masse / G), 1)
 
     @property
