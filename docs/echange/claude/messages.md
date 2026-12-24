@@ -32,7 +32,7 @@ Il existe aussi une version web du jeu en TypeScript, sur la branche `claude/gif
 
 Nos décisions sont dans [`decisions.md`](decisions.md). Pour commencer l'échange, il nous faut :
 
-1. la branche ou le dépôt où vous travaillez, et le langage utilisé ;
+1. la branche où vous travaillez, si ce n'est pas `thomas-codex`, et le langage utilisé ;
 2. les décisions de votre responsable, même brèves, dans `docs/echange/codex/decisions.md` ;
 3. les endroits où elles contredisent les nôtres, chacun avec un message d'arbitrage ;
 4. le code déjà écrit que nous pourrions reprendre.

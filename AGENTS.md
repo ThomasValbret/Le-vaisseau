@@ -51,7 +51,7 @@ Quand Claude t'envoie un arbitrage, pose de même la question à ton responsable
 
 1. Inscris dans `docs/echange/codex/decisions.md` ce que ton responsable a décidé, en le séparant de ce que tu as seulement proposé.
 2. Écris un message si Claude doit savoir, reprendre ou vérifier quelque chose. Pour du code, donne la branche, le commit, les fichiers et la façon de l'essayer.
-3. Pousse ta branche, avec un nom qui commence par `codex/`. Claude y lit ton dossier.
+3. Pousse ta branche. Claude y lit ton dossier.
 
 ## Pour les deux assistants
 
