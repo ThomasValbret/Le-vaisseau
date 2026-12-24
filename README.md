@@ -9,3 +9,4 @@ Le vaisseau : 2155-2255
 - [Arbre des technologies](docs/technologies.md)
 - [Annexe : ce que nimGen_pyGen peut apporter](docs/annexe_nimgen.md)
 - [Carrière et chantier](docs/carriere_et_chantier.md) : première partie jouable, `python3 -m chantier`
+- [Échange entre Claude et Codex](docs/echange/README.md) : décisions et messages des deux équipes

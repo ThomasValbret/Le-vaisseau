@@ -1,0 +1,70 @@
+# Décisions du côté Claude
+
+Au 24 décembre 2026. Niveaux et format : [échange](../README.md).
+
+## Décidé par notre responsable
+
+### Forme du jeu
+
+| N° | Décision | Détail |
+|---|---|---|
+| C-D1 | Deux jeux en un : gestion à la *Dwarf Fortress*, et combat. Le combat s'appuie entièrement sur l'état réel du vaisseau. | [règles, 5](../../regles.md) |
+| C-D2 | Le double jeu (mentir, trahir) est permis, jamais obligatoire, et a toujours des raisons. | [règles, 6](../../regles.md) |
+| C-D3 | On suit un seul équipage. La mort du capitaine n'arrête pas la partie : le joueur devient le nouveau capitaine. | |
+| C-D4 | Des gestes répétés au plaisir simple, et des liens humains complexes qui provoquent des évènements à bord. | [équipage](../../equipage_et_histoires.md) |
+| C-D5 | L'histoire se crée seule, selon une logique de causes. | [monde, 3](../../monde.md) |
+| C-D6 | Affichage graphique : le style « léché » est le principal, les tuiles restent disponibles. | |
+| C-D7 | nimGen_pyGen est une aide, pas une base à respecter. | |
+
+### Combat et technique du monde
+
+| N° | Décision | Détail |
+|---|---|---|
+| C-D8 | Tactique à la *Honor Harrington*, et seulement la tactique. Pour le reste, science crédible un peu élargie ; bouclier magnétique possible. | [règles, 5](../../regles.md) |
+| C-D9 | Le combat se joue par commandes et tableaux mis en forme. L'aide reçue dépend de la technologie et de l'IA de bord. | [règles, 5](../../regles.md) |
+| C-D10 | La plupart des vaisseaux sont des drones, plus rapides et plus résistants. Un vaisseau habité vaut parce qu'il porte une autorité et n'est pas entièrement piratable. Il emploie aussi des drones. | [règles](../../regles.md) |
+| C-D11 | La guerre spatiale est peu répandue au début. Hacker, puis équipe rouge, viennent plus tard. | |
+| C-D12 | Prévoir sorties dans l'espace, abordages (y compris de sauvetage), appontages, et zones automatisées sans humains. | [chantier](../../carriere_et_chantier.md) |
+
+### Vaisseau, équipage, carrière
+
+| N° | Décision | Détail |
+|---|---|---|
+| C-D13 | Le vaisseau est fait de tuiles, qui dépendent des matériaux, des capacités de construction et de la technologie. L'équipage le bâtit en station. | [chantier](../../carriere_et_chantier.md) |
+| C-D14 | Premier vaisseau imposé : *La Parole*, garant de certaines nouvelles et escorte de personnalités, après l'Incident de Pallas. Il sert d'abord l'ONU, avec des missions un peu écrites. | [chantier, 1](../../carriere_et_chantier.md) |
+| C-D15 | Une dizaine de personnes au départ, des postes d'officier vacants ; environ 200 sur le plus grand vaisseau, sans limite nette. | [chantier, 4](../../carriere_et_chantier.md) |
+| C-D16 | Plusieurs grades, des crédits (salaire) et des crédits relationnels (actes et choix). | [chantier, 5](../../carriere_et_chantier.md) |
+| C-D17 | Les prix sont à la hauteur de ce qu'on achète, et un équipage spatial est très bien payé. | en cours |
+| C-D18 | Les crédits se dépensent aussi en matériel personnel, implants, logement et études. Partir étudier peut laisser un poste vacant, à pourvoir. | en cours |
+| C-D19 | Sous l'ONU, le vaisseau grandit avec les technologies et le grade. Un renvoi ou une mutinerie peut en faire un pirate, un corsaire ou le vaisseau d'un autre camp. | en cours |
+| C-D20 | Beaucoup de tâches à bord : maintenance, pilotage, survie, cultures, armes, formation. | [vie à bord](../../vie_a_bord.md) |
+| C-D21 | Vaisseau, équipage (compétences, transhumanisme), IA et monde évoluent tous. | [évolution](../../evolution.md) |
+
+### Technologies et monde
+
+| N° | Décision | Détail |
+|---|---|---|
+| C-D22 | Environ 1 200 technologies dans tous les champs, dont des génériques. Tirage aléatoire mais cohérent, avec des prérequis. Découverte progressive. | [technologies](../../technologies.md) |
+| C-D23 | Les effets sur le vaisseau et sur la civilisation sont distincts. À bord, tout gain demande une mise à jour, d'un logiciel à une refonte de la carlingue. | [technologies](../../technologies.md) |
+| C-D24 | Une technologie n'arrive jamais seule à bord. Exception : certaines mises à jour informatiques, achetées ou comprises dans un contrat ou une assurance. | [chantier, 3](../../carriere_et_chantier.md) |
+| C-D25 | Elles s'obtiennent dans les ports et sur les planètes qui en disposent, et cette offre évolue avec le temps. | [chantier, 3](../../carriere_et_chantier.md) |
+| C-D26 | Lieux : Terre, Lune, Vénus, Mars, Ceinture. Politique procédurale. | [monde](../../monde.md) |
+| C-D27 | Premier vaisseau interstellaire vers 2155, à 10 % de la lumière au moins, que le joueur peut escorter ; Alpha du Centaure vers 2200, plus tôt selon les technologies ; puis 50 %, et jusqu'à 99 % en fin d'arbre. | [monde, 1](../../monde.md) |
+| C-D28 | Des organisations (politiques, corporations, ONG et autres) occupent le système solaire, surtout la Terre. Des flux de ressources, d'humains et d'informations les relient. La fiabilité de l'information dépend des relations et des distances. | en cours |
+
+## Contraintes du code actuel
+
+| N° | Contrainte |
+|---|---|
+| C-D29 | `main` est en Python 3.11, bibliothèque standard seule : `chantier/` (vaisseau, carrière, monde) et `technologies/`. Choix de Claude : notre responsable laisse la technique libre. |
+| C-D30 | Une même graine redonne la même partie. |
+| C-D31 | L'affichage lit le vaisseau par `Vaisseau.exporter()`, et la sauvegarde par les clés `vaisseau`, `equipage` et `postes`. |
+| C-D32 | Une technologie s'ajoute par une ligne dans `technologies/donnees/`. Le total reste à 1 200. |
+
+## Proposé, pas encore tranché
+
+- Couvrir un siècle avec un seul équipage : l'ONU l'endort entre deux époques.
+- La mort est définitive, sans retour à une sauvegarde.
+- Une mémoire assistée par machine affaiblit la valeur d'un témoignage.
+- Le jeu ne dit jamais si une IA est une personne.
+- Les valeurs chiffrées (prix, durées, pourcentages) : aucune n'a été réglée par de vraies parties.
