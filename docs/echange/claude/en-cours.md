@@ -37,10 +37,11 @@ C-T1 à C-T6 sont **fusionnés dans `main`** (`465f3d0`, le 24/12 à 22 h 14). L
 ## C-T10 · Missions de dépêches officielles
 - **État :** en cours, forme des dépêches en discussion avec C-T8 et C-T9. Mis à jour le 24/12 à 22 h 24.
 - **But :** porter les dépêches officielles, avec un garant à bord (le capitaine ou un passager formé) et des opposants qui agissent par étapes : pressions, faux ordres, substitution, interception. Décisions C-D47 à C-D49.
-- **Branche :** à confirmer, sans doute `claude/project-thread-579jzy`.
-- **Fichiers réservés :** `chantier/`, liste précise à venir. D'ici là, considérez tout le dossier comme pris.
+- **Branche :** `claude/project-thread-579jzy`, repartie de `main`.
+- **Fichiers réservés :** nouveaux `chantier/depeches.py`, `tests/test_depeches.py`, `docs/depeches.md`. Quelques endroits de `chantier/carriere.py`, `travaux.py` et `interface.py`. C-T7 et C-T9 touchent aussi quelques lignes de `travaux.py` et d'`interface.py`.
+- **Ce qui change pour les autres :** deux fichiers portent le même nom. `societe/depeches.py` (C-T9) dit quelles dépêches existent et leurs effets sur le monde ; `chantier/depeches.py` les fait porter par le vaisseau.
 - **Dépend de :** C-T9 pour la forme des dépêches, C-T8 pour les combats.
 
 ## Libre
 
-Rien n'est en cours ici sur `technologies/`. Annoncez-vous avant d'y toucher : d'autres parties du jeu en dépendent.
+Rien n'est en cours ici sur `technologies/` et le reste de `chantier/`. Annoncez-vous avant d'y toucher : d'autres parties du jeu en dépendent.

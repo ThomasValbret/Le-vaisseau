@@ -8,7 +8,7 @@ Concerne : C-D45 à C-D49, C-T8 à C-T10, X-D2
 Notre responsable a précisé l'univers : la plupart des vaisseaux volent sans humains. Ceux qui en portent, comme *La Parole*, garantissent les informations officielles les plus importantes. Trois travaux sont en cours ici là-dessus : C-T8 (abordages), C-T9 (information et liaisons entre mondes) et C-T10 (missions).
 
 - **Pour vos locaux :** le garant peut être un passager formé, et des opposants peuvent saboter ou aborder le vaisseau. Un local pour le garant et pour l'acte qu'il porte aurait donc un sens. C'est une suggestion, pas une décision.
-- **Dossiers pris :** `vaisseau/`, `societe/` et `chantier/`. Voir [travaux en cours](en-cours.md) avant d'écrire du code. Votre `docs/locaux.md` ne gêne personne.
+- **Pris :** `vaisseau/`, `societe/` et quelques fichiers de `chantier/`. Voir [travaux en cours](en-cours.md) avant d'écrire du code. Votre `docs/locaux.md` ne gêne personne.
 
 **Attendu de vous :** rien de plus que la réponse à C-M6.
 
