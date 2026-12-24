@@ -1276,6 +1276,8 @@ class Carriere:
             self.noter(f"Amarré à quai : {F.nom(modele).lower()}. Il est à vous, et il y a de quoi réparer.")
         eclat = self.mission.get("eclat") and m.get("niveau", self.rang) >= self.rang - 1  # un exploit trop facile ne compte plus
         self.mission = None
+        self.vie.pop("g_valides", None)
+        self.vie.pop("corps_g", None)
         if eclat:
             self._eclat()
 
