@@ -11,6 +11,7 @@ except ImportError:
 
 from .combat import ADVERSAIRES, Combat, jouer_combat, rencontre
 from .moteur import ECHELLE, clamp
+from .objectifs import OBJECTIFS, conclure, renfort
 from .sauvegarde import DRONE, TUILE_DU_MODULE, equiper
 
 FORCE_IMPACT = 700      # choc d'un missile sur la coque ; moitié pour les tuiles voisines
@@ -36,14 +37,14 @@ def croiser(c):
     return rencontre(tirage(c.graine, "combat", c.jour, c.acte, c.courriers) % 1000, tension(c))
 
 
-def engager(c, adversaire):
+def engager(c, adversaire, **mission):
     """Le combat du vaisseau tel qu'il est : ses tuiles, son équipage, ses technologies."""
     p, options, _ = equiper(c.exporter())
     p.graine = f"{c.graine}|{c.jour}"
 
     def niveau(cle, paliers, defaut):
         return next((nom for seuil, nom in paliers if options["effets"].get(cle, 0) >= seuil), defaut)
-    return Combat(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, **options)
+    return Combat(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, **options, **mission)
 
 
 def _fuites(c):
@@ -128,17 +129,41 @@ def appliquer(c, combat):
     return lignes or ["Aucun dégât."]
 
 
+def objectif(c, ligne):
+    """Le choix de mission que cette commande retient, s'il ouvre un combat et reste possible."""
+    if not (c.mission and ligne.strip().isdecimal()):
+        return None
+    options, n = c.choix(), int(ligne)
+    choix, obstacle = options[n - 1] if 1 <= n <= len(options) else (None, None)
+    return choix if choix and not obstacle and choix.get("combat") in OBJECTIFS else None
+
+
+def _promise(c):
+    """La mission qui attend au départ contient déjà un combat : la route n'en ajoute pas un autre."""
+    return any("combat" in x for e in c.mission_suivante()["etapes"] for x in e["choix"])
+
+
+def _livrer(c, combat, lire, ecrire):
+    jouer_combat(combat, lire, ecrire, quittable=False)
+    ecrire("\nCE QUI RESTE\n  " + "\n  ".join(appliquer(c, combat)) + "\n")
+
+
 def tour(c, ligne, lire=input, ecrire=print):
-    """Une commande de la carrière, suivie du combat si le départ en provoque un."""
+    """Une commande de la carrière, avec le combat que provoque un départ ou un choix de mission."""
+    choix = objectif(c, ligne)
+    if choix:
+        m, but = c.mission["contenu"], OBJECTIFS[choix["combat"]]
+        combat = engager(c, but["adversaire"], renfort=renfort(m), **but["options"])
+        ecrire(f"{choix['texte']}. Face à vous, un {combat.lui['nom']}, {combat.lui['texte']}.\n{but['but']}")
+        _livrer(c, combat, lire, ecrire)
+        conclure(choix, combat, m["niveau"])
     a_quai = c.mission is None
-    adversaire = croiser(c) if a_quai and ligne.split()[:1] and ligne.split()[0].lower() == "partir" else None
+    adversaire = croiser(c) if a_quai and ligne.split()[:1] and ligne.split()[0].lower() == "partir" and not _promise(c) else None
     fait = len(c.journal)
     c, texte, continuer = executer(c, ligne)
     if adversaire and any(t.startswith("Départ de") for _, t in c.journal[fait:]):
         ecrire(f"En route, un vaisseau coupe votre trajectoire : un {adversaire}, {ADVERSAIRES[adversaire]['texte']}.")
-        combat = engager(c, adversaire)
-        jouer_combat(combat, lire, ecrire, quittable=False)
-        ecrire("\nCE QUI RESTE\n  " + "\n  ".join(appliquer(c, combat)) + "\n")
+        _livrer(c, engager(c, adversaire), lire, ecrire)
     ecrire(texte)
     return c, continuer
 

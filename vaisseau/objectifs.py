@@ -1,0 +1,85 @@
+"""Les missions du port qui se règlent en combat : ce qu'il faut y réussir, et ce qu'en retient le client.
+
+Un choix de `chantier/travaux.py` qui porte la clé « combat » nomme un objectif d'ici. Le combat
+remplace alors le choc écrit : ses dégâts sont réels, et son issue décide de la paie et de l'éclat.
+"""
+
+VAINCU = ("reddition", "perdu")
+CARGOS = 4
+TENUE = 700              # état moyen des modules sous lequel le port vous croit vaincu
+
+# adversaire et options : passés au combat. but : ce que l'équipage entend avant le premier pas.
+OBJECTIFS = {
+    "escorte": {"adversaire": "drones", "options": {"cargos": CARGOS, "couverture": 500},
+                "but": "Quatre cargos vous suivent. Un missile sur deux qui passe votre défense est pour eux, et chaque cargo perdu coûte un cinquième du gain."},
+    "bouclier": {"adversaire": "drones", "options": {"cargos": CARGOS, "couverture": 200},
+                 "but": "Vous volez au milieu des cargos. Un missile sur cinq seulement leur est destiné : les autres sont pour vous."},
+    "arraisonner": {"adversaire": "pirate", "options": {},
+                    "but": "Le client le veut arrêté, pas détruit. Abîmez-le jusqu'à ce qu'il cède, ou appelez-le quand il faiblit. Son équipage est jeune."},
+    "passer": {"adversaire": "barrage", "options": {},
+               "but": "Tenez jusqu'à ce que les trajectoires s'écartent, sans tirer sur lui : ni missiles, ni drones en attaque, ni laser sous 9 000 km. Vos modules doivent rester à 70 % en moyenne : personne ne suit une épave."},
+    "percer": {"adversaire": "barrage", "options": {},
+               "but": "Ouvrez la ligne : il faut lui prendre la moitié de ses moyens avant que les trajectoires s'écartent."},
+}
+
+
+def _escorte(combat):
+    n = CARGOS - combat.cargos
+    if combat.fin in VAINCU:
+        return 0.8, False, -6, "Sans vous, le convoi n'avait plus de témoin. On retrouve deux cargos, vides."
+    if not n:
+        return 0, True, 5, "Les quatre cargos arrivent. Ils n'ont pas dévié d'un degré."
+    return n / 5, False, 2 if n == 1 else -3, f"{['', 'Un cargo ne répond', 'Deux cargos ne répondent', 'Trois cargos ne répondent', 'Aucun cargo ne répond'][n]} plus à l'appel."
+
+
+def _arraisonner(combat):
+    if combat.fin in VAINCU:
+        return 1, False, -6, "Le pirate s'éloigne sans se presser. Il prendra un autre cargo le mois prochain."
+    if combat.fin == "detruit":
+        return 0, False, 1, "Il n'y a plus rien à aborder. Dans les débris, on trouve des registres, et des vêtements d'enfants."
+    if combat.fin == "croisement":
+        return 0.5, False, -3, "Il vous échappe, touché peut-être. Le client paie la moitié, et ne vous remercie pas."
+    return 0, True, 5, "Il coupe ses moteurs. On trouve des enfants dans la cale, vivants, et des registres."
+
+
+def _passer(combat):
+    if combat.fin in VAINCU:
+        return 0.9, False, -8, "La ligne se referme derrière un vaisseau que l'on remorque. Le port reste clos."
+    if sum(combat.p.modules.values()) < TENUE * len(combat.p.modules):
+        return 0.6, False, 0, "Vous passez, mais en épave. Le port regarde, et n'ouvre pas."
+    if combat.tirs:
+        return 0.3, False, 2, "Le port se rouvre, mais les images montrent que vous avez tiré. Chacun racontera la sienne."
+    return 0, True, 10, "La ligne s'ouvre devant un équipage que tout le monde regarde, et qui n'a pas tiré."
+
+
+def _percer(combat):
+    if combat.fin in VAINCU:
+        return 0.9, False, -8, "La ligne se referme derrière un vaisseau que l'on remorque. Le port reste clos."
+    if combat.fin == "croisement" and combat.ennemi > 500:
+        return 0.4, False, -2, "Vous passez, et la ligne se referme derrière vous. Personne ne vous suit."
+    return 0, True, 5, "Le port se rouvre, et quelqu'un comptera les morts."
+
+
+ISSUES = {"escorte": _escorte, "bouclier": _escorte, "arraisonner": _arraisonner, "passer": _passer, "percer": _percer}
+
+
+def renfort(mission):
+    """Force ajoutée à l'adversaire, d'après le niveau de l'offre au-delà du plus bas proposé."""
+    from chantier.travaux import TYPES
+    return max(0, min(3, mission["niveau"] - TYPES[mission["type"]]["grade"]))
+
+
+def conclure(choix, combat, niveau):
+    """Récrit le choix d'après l'issue : c'est ensuite la carrière qui l'applique, comme tout autre choix."""
+    manque, eclat, contact, suite = ISSUES[choix["combat"]](combat)
+    effets = {k: v for k, v in choix["effets"].items() if k not in ("choc", "eclat")}
+    effets.update(manque=manque, contact=contact, service=5 + 2 * niveau if eclat else 2)
+    if eclat:
+        effets["eclat"] = True
+    elif manque or combat.fin == "detruit":
+        effets.pop("confiance_tous", None)  # personne n'est fier
+    if choix["combat"] == "arraisonner" and combat.fin == "detruit":
+        effets["confiance_tous"] = -40
+    choix.update(effets=effets, suite=suite)
+    for cle in ("exige", "poste", "combat"):  # la tourelle a pu être arrachée depuis : le choix, lui, est fait
+        choix.pop(cle, None)

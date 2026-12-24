@@ -28,7 +28,7 @@ BROUILLE = 400           # piratage à partir duquel l'adversaire est gêné
 
 # defense : missiles engagés par salve ; esquive : part de nos chances de toucher qui
 # reste ; degats : perte par coup au but ; avance : pas gagnés par ses missiles ;
-# rupture : état sous lequel il renonce ; piratable : contrôle maximal qu'on peut
+# rupture : état sous lequel il renonce ; salve : missiles de plus par tir ; piratable : contrôle maximal qu'on peut
 # prendre ; intrusion : sa pression sur nos liaisons, par pas.
 ADVERSAIRES = {
     "chasseur": {"nom": "chasseur", "defense": 4, "esquive": 800, "degats": 170, "avance": 1, "rupture": 0,
@@ -37,6 +37,16 @@ ADVERSAIRES = {
     "corsaire": {"nom": "corsaire", "defense": 3, "esquive": 1000, "degats": 100, "avance": 0, "rupture": 400,
                  "piratable": 500, "intrusion": 200,
                  "texte": "habité, rare : il peut renoncer ou négocier, et reprend la main si on le pirate"},
+    # Ceux des missions du port, voir objectifs.py.
+    "drones": {"nom": "groupe de drones", "defense": 2, "esquive": 800, "degats": 170, "avance": 1, "rupture": 0,
+               "piratable": ECHELLE, "intrusion": 270,
+               "texte": "sans marque ni équipage : fragile, mais il vise aussi ceux que vous escortez"},
+    "pirate": {"nom": "pirate", "defense": 3, "salve": 1, "esquive": 1000, "degats": 110, "avance": 0, "rupture": 500,
+               "piratable": 500, "intrusion": 120, "cede": "coupe ses moteurs et se rend",
+               "texte": "habité, mal armé : il se rend avant d'être détruit, si vos salves restent mesurées"},
+    "barrage": {"nom": "barrage", "defense": 5, "salve": 2, "esquive": 850, "degats": 110, "avance": 1, "rupture": 0,
+                "piratable": ECHELLE, "intrusion": 270,
+                "texte": "une ligne de drones qui ferme un port : dense, patiente, et regardée par tous"},
 }
 CYBERS = {
     "aucun": {"nom": "Personne", "force": 0, "texte": "vos liaisons ne sont pas défendues"},
@@ -103,8 +113,12 @@ def rencontre(tirage, conflits=0):
 
 class Combat:
     def __init__(self, partie, techno="fusion", ia="militaire", adversaire="chasseur", cyber="aucun", drones=DRONES,
-                 effets=None, bouclier=True, antimissiles=28, missiles=24, tourelles=0, armement=False):
-        """effets : {grandeur: %} des technologies installées, comme au chantier. Les options suivantes décrivent l'équipement."""
+                 effets=None, bouclier=True, antimissiles=28, missiles=24, tourelles=0, armement=False,
+                 renfort=0, cargos=0, couverture=500):
+        """effets : {grandeur: %} des technologies installées, comme au chantier. Les options suivantes décrivent l'équipement.
+
+        renfort : défense et missiles par salve en plus chez l'adversaire. cargos : vaisseaux à protéger ;
+        couverture : part, sur 1000, des missiles non arrêtés qui leur est destinée."""
         if adversaire not in ADVERSAIRES:
             raise OrdreInvalide("Adversaire inconnu. Choix : " + ", ".join(ADVERSAIRES) + ".")
         if cyber not in CYBERS:
@@ -121,6 +135,9 @@ class Combat:
         self.effets, self.bouclier, self.tourelles, self.armement = effets or {}, bouclier, tourelles, armement
         self.chaleur, self.radiateurs = 200, 1000
         self.adversaire, self.lui = adversaire, ADVERSAIRES[adversaire]
+        self.renfort, self.cargos, self.couverture = renfort, cargos, couverture
+        self.escorte = cargos      # au départ
+        self.tirs = 0              # pas où l'on a ouvert le feu sur lui
         self.cyber, self.drones = cyber, drones
         self.eclaire = False       # des drones éclaireurs sont en place
         self.controle = 0          # ce que nous tenons des systèmes adverses
@@ -170,7 +187,7 @@ class Combat:
     def defense(self):
         """Missiles que l'adversaire peut engager par salve. Drones d'attaque et piratage l'occupent."""
         occupee = self.drones // 2 if self.ordres["drones"] == "attaque" else 0
-        return max(0, self.lui["defense"] - occupee - (self.controle >= BROUILLE))
+        return max(0, self.lui["defense"] + self.renfort - occupee - (self.controle >= BROUILLE))
 
     def bilan_piratage(self):
         """(gain de contrôle, variation de l'intrusion) pour ce pas."""
@@ -418,9 +435,9 @@ class Combat:
         if self.lui["rupture"] == 0:
             self._noter("Aucune réponse : il n'y a personne à bord, et son propriétaire est loin.")
         elif self.ennemi <= 650:
-            self._finir("treve", "Le corsaire accepte de cesser le feu.")
+            self._finir("treve", f"Le {self.lui['nom']} accepte de cesser le feu.")
         else:
-            self._noter("Le corsaire refuse : il croit encore pouvoir gagner.")
+            self._noter(f"Le {self.lui['nom']} refuse : il croit encore pouvoir gagner.")
 
     def rendre(self):
         if self.fin:
@@ -442,7 +459,7 @@ class Combat:
     def _tir_ennemi(self):
         if self.pas in self._plan:
             nb, faux = self._plan[self.pas]
-            nb -= self.controle >= BROUILLE
+            nb += self.lui.get("salve", 0) + self.renfort - (self.controle >= BROUILLE)
             self.vols.append({"id": f"E{self.pas // 2 + 1}", "camp": "ennemi", "nb": nb, "faux": faux,
                               "arrive": self.pas + max(1, self._vol(self.pas) - self.lui["avance"])})
             self._noter(f"Le {self.lui['nom']} tire : salve E{self.pas // 2 + 1}.")
@@ -460,6 +477,7 @@ class Combat:
             self.vols.append({"id": f"V{t + 1}", "camp": "nous", "nb": o["missiles"], "faux": 0,
                               "chance": c["missile"], "arrive": t + self._vol(t)})
             self._noter(f"Salve V{t + 1} : {o['missiles']} missiles partis.")
+        self.tirs += bool(o["missiles"] or (o["drones"] == "attaque" and self.drones) or (o["laser"] and self.distance(t) < PORTEE_LASER))
         self.pas += 1
         arrivees = [v for v in self.vols if v["arrive"] <= self.pas]
         for v in arrivees:
@@ -545,6 +563,13 @@ class Combat:
         reste = [i for i in ordre if i in reels - leurres - abattus]
         if o["laser"]:
             reste = [i for k, i in enumerate(reste) if k > 1 + self.tourelles or not self._reussit(c["laser"], "laser", nom, i)]
+        if self.cargos:
+            pour_eux = [i for i in reste if self._reussit(self.couverture, "cargo", nom, i)]
+            reste = [i for i in reste if i not in pour_eux]
+            perdus = min(self.cargos, sum(self._reussit(600, "coule", nom, i) for i in pour_eux))
+            self.cargos -= perdus
+            if perdus:
+                self._noter(f"{perdus} cargo{'s perdus' if perdus > 1 else ' perdu'}, il en reste {self.cargos}.")
         touches = [i for i in reste if self._reussit(c["impact"], "impact", nom, i)]
         self._noter(f"Salve {nom} : {nb} vrais missiles et {faux} faux, {len(touches)} au but.")
         self.impacts += len(touches)
@@ -573,7 +598,7 @@ class Combat:
         elif self.controle == ECHELLE:
             self._finir("retourne", f"Le {self.lui['nom']} vous obéit : il coupe ses feux et attend vos ordres.")
         elif self.ennemi <= self.lui["rupture"]:
-            self._finir("rupture", "Le corsaire, trop abîmé, coupe ses feux et s'éloigne.")
+            self._finir("rupture", f"Le {self.lui['nom']}, trop abîmé, {self.lui.get('cede', "coupe ses feux et s'éloigne")}.")
         elif self.pas >= DUREE:
             self._finir("croisement", "Les trajectoires s'écartent : vous êtes hors de portée.")
         else:
@@ -629,6 +654,8 @@ class Combat:
                        "annoncé par l'IA, pour ce pas" if prev else "à estimer vous-même"],
                       ["Intrusion chez vous", pct(self.intrusion), pct(clamp(self.intrusion + self.bilan_piratage()[1])),
                        "à 100 %, elle prend drones sortis et IA"]]
+        if self.escorte:
+            previsions.append(["Cargos à protéger", f"{self.cargos} sur {self.escorte}", "", f"visés par {pct(self.couverture)} des missiles non arrêtés"])
         noms = {"signal": ("Tir et détection", "com"), "pilotage": ("Esquive", "passerelle"),
                 "technique": ("Réparations", "reacteur")}
         postes = []
