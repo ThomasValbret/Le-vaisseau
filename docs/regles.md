@@ -1,6 +1,6 @@
 # Le vaisseau : règles du jeu
 
-Version 0.2, 24 décembre 2026. Ce sont des propositions à discuter ; rien n'est encore codé.
+Version 0.3, 24 décembre 2026. Ce sont des propositions à discuter ; rien n'est encore codé.
 
 En 2155, vous commandez un vaisseau et son équipage. Les machines savent fabriquer n'importe quelle nouvelle, image ou voix. Ce qu'un humain a vu lui-même, et accepte de répéter devant vous, est donc devenu rare et cher. Vous gardez le vaisseau en état, vous gagnez de quoi le faire évoluer, et vous décidez qui croire.
 
@@ -55,7 +55,7 @@ Chaque module a un **état** (0 à 1000), une **consommation**, une **chaleur** 
 
 **Attentes.** Chacun attend quelque chose du bord : une paie, du repos, de la sécurité, la vérité, une escale, un proche à protéger. Une promesse du capitaine est datée. Tenue, elle renforce la confiance ; rompue, elle l'abîme. Les attentes déçues mènent, dans l'ordre, à la plainte, au travail bâclé, au refus, puis au départ ou à la mutinerie.
 
-**Liens.** Confiance et attachement vont d'une personne vers une autre et ne sont pas forcément réciproques.
+**Liens et histoires.** Les gestes quotidiens (réparer, cultiver, composer les quarts) créent des liens, et ces liens créent des événements, même sans menace extérieure. Voir [Équipage et histoires](equipage_et_histoires.md).
 
 *Repris : besoins, fatigue, stress, compétences, relations dirigées, promesses, vol. À adapter : le moteur calcule la compétence et la capacité séparément ; aujourd'hui, ni la fatigue ni le stress ne réduisent la qualité du travail. À créer : attentes, refus, départ, mutinerie.*
 
@@ -83,7 +83,7 @@ Chaque module a un **état** (0 à 1000), une **consommation**, une **chaleur** 
 
 Au retour, les brèches, les blessés, les morts, les stocks vides et les rancunes restent.
 
-**L'esprit : une bataille navale dans l'espace**, à la manière des romans *Honor Harrington*. La poursuite dure des heures, les échanges de tirs quelques minutes. On gagne surtout par la position, la préparation et le sang-froid.
+**L'esprit : une bataille navale dans l'espace**, à la manière des romans *Honor Harrington*, dont on ne reprend que la tactique. La poursuite dure des heures, les échanges de tirs quelques minutes. On gagne surtout par la position, la préparation et le sang-froid.
 
 1. **Approcher.** Un vaisseau garde son élan : freiner prend autant de temps qu'accélérer. Le cap choisi tôt décide de qui pourra tirer, et de qui pourra encore fuir.
 2. **Identifier.** Les signaux mettent du temps à arriver. On voit l'ennemi là où il était, et il peut se faire passer pour un autre.
@@ -93,6 +93,17 @@ Au retour, les brèches, les blessés, les morts, les stocks vides et les rancun
 6. **Rompre ou se rendre.** Fuir, négocier et se rendre sont de vraies issues, avec des suites diplomatiques.
 
 Le temps passe à la minute et s'arrête à chaque décision.
+
+**Technologie : une science crédible, un peu élargie.** Les lois physiques connues tiennent toujours ; seule l'ingénierie a progressé. Pas de gravité artificielle, de bouclier gravitique ni de vitesse supérieure à la lumière. Trois limites pèsent sur tout : la masse à éjecter pour accélérer, l'énergie disponible, la chaleur à évacuer. L'accélération est aussi bornée par ce que les corps supportent.
+
+| Équipement | Protège ou agit contre | Ne peut rien contre | Coût |
+|---|---|---|---|
+| Bouclier magnétique | plasma, faisceaux de particules chargées, une partie des radiations | lasers, missiles, débris neutres | énergie, chaleur, gêne pour les capteurs |
+| Blindage | débris, éclats, un peu les lasers | impact direct à grande vitesse | masse |
+| Antimissiles et tir rapproché | missiles | lasers | munitions, chaleur |
+| Leurres et brouillage | capteurs ennemis | un observateur assez proche | énergie, stock |
+
+Le bouclier magnétique est donc une couche de défense parmi d'autres, pas une bulle qui arrête tout.
 
 **Assistance IA, selon l'IA.** L'aide reçue dépend de l'IA installée à bord. C'est un module : elle s'achète, s'use, se pirate et a une origine. Quatre traits la décrivent :
 
@@ -158,14 +169,13 @@ Chaque faction garde la mémoire de vos actes, ou de ce qu'on lui en a rapporté
 
 ## 8. Choix ouverts
 
-1. **Technologie de combat** : proposition, garder la tactique navale d'*Honor Harrington* mais pas sa propulsion ni ses boucliers gravitiques, pour rester crédible en 2155.
-2. **Durée** : le README annonce 2155-2255. Un siècle suppose plusieurs générations d'équipage ; sinon 2155 est seulement la date de départ.
-3. **Taille de l'équipage** : proposition, 8 personnes au départ et 30 au plus.
-4. **Lieu** : proposition, le système solaire, sans voyage plus rapide que la lumière.
-5. **Autorité** : proposition, le joueur incarne le capitaine, qui peut être trompé, blessé ou destitué.
-6. **Mort** : proposition, définitive, sans retour à une sauvegarde antérieure.
-7. **Technique** : proposition, partir du moteur Python existant et n'envisager Nim que si la vitesse l'exige.
+1. **Durée** : le README annonce 2155-2255. Un siècle suppose plusieurs générations d'équipage ; sinon 2155 est seulement la date de départ.
+2. **Taille de l'équipage** : proposition, 8 personnes au départ et 30 au plus.
+3. **Lieu** : proposition, le système solaire, puisque rien ne dépasse la lumière.
+4. **Autorité** : proposition, le joueur incarne le capitaine, qui peut être trompé, blessé ou destitué.
+5. **Mort** : proposition, définitive, sans retour à une sauvegarde antérieure.
+6. **Technique** : proposition, partir du moteur Python existant et n'envisager Nim que si la vitesse l'exige.
 
 ## Premier prototype proposé
 
-Quatre modules, quatre personnes, une IA, un membre d'équipage qui a une raison de mentir et une seule rencontre hostile. Le test : une négligence en mode Vaisseau doit se payer en combat, et une blessure en combat doit peser au retour.
+Quatre modules, quatre personnes, une IA, un membre d'équipage qui a une raison de mentir et une seule rencontre hostile. Le test : les gestes quotidiens sont agréables à répéter, une négligence en mode Vaisseau doit se payer en combat, et une blessure en combat doit peser au retour.
