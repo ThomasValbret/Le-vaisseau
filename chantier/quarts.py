@@ -1,0 +1,544 @@
+"""Le temps du bord, minute par minute : chacun marche, travaille, mange et dort dans le vaisseau en tuiles.
+
+Le capitaine décide de tout ce qui n'est pas courant : qui s'occupe de quoi, dans quel ordre, et qui
+fait autre chose sur-le-champ. Manger, dormir et tenir ce qui a été confié se font seuls. Rien ici
+n'affiche ni ne lit d'horloge : avancer() joue des minutes, et s'arrête quand il faut décider.
+
+Tout tient dans c.vie["quarts"]. Sans cette clé, la carrière se joue par jours entiers, comme avant.
+"""
+
+from collections import deque
+
+from . import personnel as P
+from . import vie as V
+from .contenu import TUILES
+from .histoire import tirage
+from .vaisseau import VOISINS, Interdit
+
+HEURE, JOUR = 60, 1440
+PAS = 25                 # cases parcourues en une minute
+MARCHE = 300             # état sous lequel une tuile ne sert plus
+FORTUNE = 600            # une réparation de route ne remet pas à neuf
+REPARER = 90             # état rendu par heure de travail, pour quelqu'un de pratique moyenne
+REPAS = 30
+SOMMEIL = 8 * HEURE
+QUARTS = {"matin": 6 * HEURE, "soir": 14 * HEURE, "nuit": 22 * HEURE}   # heure du lever
+ORDRES = ("aller", "tache", "reparer", "soigner", "etudier", "repos", "parler")
+DUREES = {"aller": 30, "soigner": 60, "etudier": 120, "repos": SOMMEIL, "parler": 15}
+# Où se fait ce qui n'est attaché à aucune tuile.
+LIEUX = {
+    "eau": ("recycleur",), "pilotage": ("pilotage",), "trajectoire": ("pilotage",), "radio": ("transmissions",), "visites": ("medical",),
+    "exercice": ("soute", "couchette"), "cuisine": ("cuisine", "soute"), "menage": ("couchette", "dortoir", "cuisine"), "inventaire": ("soute",),
+    "veillee": ("cuisine", "couchette", "dortoir"), "semences": ("serre",), "ecole": ("couchette",), "rondes": ("porte", "sas"), "alertes": ("sas",),
+    "abordage": ("sas",), "tir": ("pilotage",), "mesures": ("pilotage",), "reseaux": ("transmissions",), "formation": ("atelier", "pilotage"),
+}
+MANGER, DORMIR, SOINS = ("cuisine", "soute", "couchette"), ("couchette", "dortoir", "cabine"), ("medical", "couchette", "dortoir")
+
+
+def actif(c):
+    return "quarts" in c.vie
+
+
+def activer(c):
+    """Passe la carrière au temps continu. Sans effet si c'est déjà fait."""
+    if not actif(c):
+        c.vie["quarts"] = {"minute": QUARTS["matin"], "gens": {}, "faits": {}, "voyage": None, "reunion": 0}
+    _accorder(c, Plan(c))
+    return c.vie["quarts"]
+
+
+class Plan:
+    """Le vaisseau tel qu'on y marche. À refaire quand il change."""
+
+    def __init__(self, c):
+        cases = c.vaisseau.cases
+        self.sol = {k for k, d in cases.items() if d["structure"] and TUILES[d["structure"]["type"]].get("passage")}
+        self.tuiles = {}
+        for k, t in c.vaisseau.tuiles():
+            self.tuiles.setdefault(t["type"], []).append((k, t))
+        self.piece = {k: i for i, (cs, _) in enumerate(c.vaisseau.compartiments()) for k in cs}
+        self._pres = {}
+
+    def pres(self, case):
+        """Les cases où se tenir pour toucher cette tuile."""
+        if case not in self._pres:
+            r = [case] if case in self.sol else [k for dx, dy in VOISINS if (k := (case[0] + dx, case[1] + dy)) in self.sol]
+            # Une tuile extérieure se règle depuis l'endroit du bord le plus proche.
+            self._pres[case] = r or sorted(self.sol, key=lambda k: (abs(k[0] - case[0]) + abs(k[1] - case[1]), k))[:1]
+        return self._pres[case]
+
+    def postes(self, types):
+        """Cases de travail du premier type de tuile présent à bord."""
+        for t in types:
+            if t in self.tuiles:
+                return [k for case, _ in self.tuiles[t] for k in self.pres(case)]
+        return sorted(self.sol)[:1]
+
+    def chemin(self, de, vers):
+        """Cases à parcourir jusqu'à la plus proche de vers, sans le départ ; None si l'on ne peut pas."""
+        vers = {*vers}
+        if de in vers:
+            return []
+        avant, file = {de: None}, deque([de])
+        while file:
+            a = file.popleft()
+            for dx, dy in VOISINS:
+                b = a[0] + dx, a[1] + dy
+                if b in self.sol and b not in avant:
+                    avant[b] = a
+                    if b in vers:
+                        r = []
+                        while b != de:
+                            r.append(b)
+                            b = avant[b]
+                        return r[::-1]
+                    file.append(b)
+        return None
+
+
+def _nouveau(case):
+    return {"case": list(case), "chemin": [], "trace": [], "ordre": None, "file": [], "taches": [], "quart": "matin", "fait": "libre", "messages": []}
+
+
+def _accorder(c, plan):
+    """Les arrivées, les départs, et ceux que des travaux ont laissés dans un mur."""
+    q = c.vie["quarts"]
+    noms = [c.capitaine["nom"], *c.equipage]
+    q["gens"] = {n: q["gens"][n] for n in noms if n in q["gens"]}
+    lits = plan.postes(DORMIR)
+    for i, n in enumerate(noms):
+        if n not in q["gens"]:
+            q["gens"][n] = _nouveau(lits[i % len(lits)] if lits else (0, 0))
+        g = q["gens"][n]
+        if tuple(g["case"]) not in plan.sol and plan.sol:
+            g.update(case=list(min(plan.sol, key=lambda k: (abs(k[0] - g["case"][0]) + abs(k[1] - g["case"][1]), k))), chemin=[])
+
+
+# --- Ce que chacun doit faire ------------------------------------------------------------------
+def _personne(c, nom):
+    if nom.lower() in ("moi", "capitaine", c.capitaine["nom"].lower()):
+        return c.capitaine["nom"]
+    return c._personne(nom)
+
+
+def _fiche(c, nom):
+    return c.capitaine if nom == c.capitaine["nom"] else c.equipage[nom]
+
+
+def allure(c, nom, tache):
+    """Heures utiles par heure passée à cette tâche."""
+    if nom == c.capitaine["nom"]:
+        return 1.0
+    p, fatigue = c.equipage[nom], c.vie["fatigue"]
+    base = (1.1 if fatigue < 10 else 1 - max(0, fatigue - 30) / 200) * c.encadrement()[2]
+    r = base * (0.5 + p["competence"] / 2000) * (0.6 + 0.8 * p["confiance"] / 1000) * P.rendement(p)
+    return r if p["specialite"] == V.TACHES[tache]["service"] else r * 0.6
+
+
+def moment(c, nom):
+    """Ce que l'horaire prévoit : « manger », « travailler », « libre » ou « dormir »."""
+    q = c.vie["quarts"]
+    t = (q["minute"] - QUARTS[q["gens"][nom]["quart"]]) % JOUR
+    fin = 2 * REPAS + V.RYTHMES[c.vie["rythme"]] * HEURE
+    if t >= JOUR - SOMMEIL:
+        return "dormir"
+    if t < REPAS or (fin - REPAS) // 2 <= t - REPAS // 2 < (fin - REPAS) // 2 + REPAS or fin + HEURE <= t < fin + HEURE + REPAS:
+        return "manger"
+    return "travailler" if t < fin else "libre"
+
+
+def restant(c, tache):
+    """Heures encore demandées aujourd'hui."""
+    return max(0.0, V.besoins(c).get(tache, 0) - c.vie["quarts"]["faits"].get(tache, 0))
+
+
+def tableau(c):
+    """Le travail du jour : [{tache, nom, service, besoin, fait, retard, qui}]. C'est ce que voit le capitaine."""
+    q = c.vie["quarts"]
+    return [{"tache": k, "nom": V.TACHES[k]["nom"], "service": V.TACHES[k]["service"], "besoin": round(b, 1), "fait": round(min(b, q["faits"].get(k, 0)), 1),
+             "retard": round(c.vie["retards"].get(k, 0)), "qui": [n for n, g in q["gens"].items() if k in g["taches"]]} for k, b in V.besoins(c).items()]
+
+
+# --- Décisions du capitaine -----------------------------------------------------------------------
+def affecter(c, nom, taches):
+    """Confie à quelqu'un une liste de tâches, dans l'ordre. Elles se font ensuite chaque jour, jusqu'à nouvel ordre."""
+    activer(c)
+    nom, connues = _personne(c, nom), V.besoins(c)
+    inconnue = next((k for k in taches if k not in connues), None)
+    if inconnue is not None:
+        raise Interdit(f"Aucun travail de ce nom à bord : {inconnue}.")
+    c.vie["quarts"]["gens"][nom]["taches"] = list(dict.fromkeys(taches))
+    return nom
+
+
+def horaire(c, nom, quart):
+    activer(c)
+    if quart not in QUARTS:
+        raise Interdit("Quarts : " + ", ".join(QUARTS) + ".")
+    nom = _personne(c, nom)
+    c.vie["quarts"]["gens"][nom]["quart"] = quart
+    return nom
+
+
+def proposer(c):
+    """Ce que le second suggère : {nom: [tâches]}. Ne change rien : au capitaine d'accepter."""
+    activer(c)
+    b, heures = V.besoins(c), V.RYTHMES[c.vie["rythme"]]
+    libre = {n: float(heures) for n, p in c.equipage.items() if p.get("repos", 0) <= c.jour}
+    r = {n: [] for n in c.equipage}
+    ordre = sorted(b, key=lambda k: (-V.priorite(c, k), -c.vie["retards"].get(k, 0), -b[k]))
+    for metier in (True, False):  # les gens du métier d'abord, puis qui a du temps
+        for k in ordre:
+            if not V.priorite(c, k):
+                continue
+            while b[k] > 0.05:
+                noms = [n for n, h in libre.items() if h > 0.1 and k not in r[n] and (not metier or c.equipage[n]["specialite"] == V.TACHES[k]["service"])]
+                if not noms:
+                    break
+                n = max(noms, key=lambda n: (libre[n], c.equipage[n]["competence"]))
+                a = allure(c, n, k)
+                h = min(libre[n], b[k] / a)
+                libre[n] -= h
+                b[k] -= h * a
+                r[n].append(k)
+    return r
+
+
+def accepter(c):
+    """Le capitaine suit la proposition du second, et répartit les quarts pour que le bord ne dorme jamais."""
+    for nom, taches in proposer(c).items():
+        affecter(c, nom, taches)
+    rangs = {}
+    for nom, p in c.equipage.items():
+        i = rangs[p["specialite"]] = rangs.get(p["specialite"], -1) + 1
+        c.vie["quarts"]["gens"][nom]["quart"] = list(QUARTS)[i % 3]
+
+
+def canal(c, nom, plan=None):
+    """Comment le capitaine atteint quelqu'un : (« lui-même », « de vive voix », « intercom » ou « messager », minutes)."""
+    plan, q = plan or Plan(c), activer(c)
+    nom, chef = _personne(c, nom), c.capitaine["nom"]
+    if nom == chef:
+        return "lui-même", 0
+    a, b = (tuple(q["gens"][n]["case"]) for n in (chef, nom))
+    if a == b or plan.piece.get(a) is not None and plan.piece.get(a) == plan.piece.get(b):
+        return "de vive voix", 0
+    if c.vaisseau.nombre("transmissions"):
+        return "intercom", 0
+    route = plan.chemin(a, [b])
+    return "messager", 5 + len(route or ()) // PAS
+
+
+def _verifier(c, nom, ordre, plan):
+    quoi = ordre.get("quoi")
+    if quoi not in ORDRES:
+        raise Interdit("Ordres : " + ", ".join(ORDRES) + ".")
+    o = {"quoi": quoi, "reste": DUREES.get(quoi)}
+    if quoi in ("aller", "reparer"):
+        try:
+            x, y = ordre["case"]
+            case = int(x), int(y)
+        except (KeyError, TypeError, ValueError):
+            raise Interdit("Il faut une case.") from None
+        o["case"] = list(case)
+        if quoi == "aller":
+            if case not in plan.sol:
+                raise Interdit("On ne peut pas se tenir là.")
+        else:
+            t = c.vaisseau.dessus(case)
+            if not t:
+                raise Interdit("Il n'y a rien à réparer ici.")
+            if t["etat"] >= FORTUNE:
+                raise Interdit(f"{TUILES[t['type']]['nom']} : {t['etat'] // 10} %. En route, on ne fait pas mieux que {FORTUNE // 10} %.")
+        if plan.chemin(tuple(c.vie["quarts"]["gens"][nom]["case"]), plan.pres(case)) is None:
+            raise Interdit("Aucun passage n'y mène.")
+    elif quoi in ("soigner", "parler"):
+        cible = o["cible"] = _personne(c, str(ordre.get("cible", "")))
+        if cible == nom:
+            raise Interdit("Il faut quelqu'un d'autre.")
+        if quoi == "soigner" and _fiche(c, cible).get("repos", 0) <= c.jour:
+            raise Interdit(f"{cible} n'a pas besoin de soins.")
+    elif quoi == "tache":
+        if ordre.get("tache") not in V.besoins(c):
+            raise Interdit("Aucun travail de ce nom à bord.")
+        o["tache"] = ordre["tache"]
+    return o
+
+
+def ordonner(c, nom, ordre, ensuite=False):
+    """Un ordre immédiat, ou à la suite de la file. Renvoie (nom, moyen, minutes avant qu'il arrive)."""
+    q, plan = activer(c), Plan(c)
+    nom = _personne(c, nom)
+    if _fiche(c, nom).get("repos", 0) > c.jour:
+        raise Interdit(f"{nom} est blessé·e ou malade, et ne peut pas se lever.")
+    o = _verifier(c, nom, ordre, plan)
+    moyen, delai = canal(c, nom, plan)
+    if delai:
+        q["gens"][nom]["messages"].append({"dans": delai, "ordre": o, "ensuite": bool(ensuite)})
+    else:
+        _recevoir(c, nom, o, ensuite)
+    return nom, moyen, delai
+
+
+def _recevoir(c, nom, o, ensuite):
+    g = c.vie["quarts"]["gens"][nom]
+    if ensuite and g["ordre"]:
+        g["file"].append(o)
+        return
+    if nom in c.equipage and moment(c, nom) == "dormir" and o["quoi"] != "repos" and not g["ordre"]:
+        V._confiance(c, [nom], -3)  # on ne réveille pas les gens pour rien
+    if not ensuite:
+        g["file"] = []
+    g.update(ordre=o, chemin=[])
+
+
+def annuler(c, nom, i=None):
+    """Retire un ordre de la file, ou tout : la personne reprend son horaire."""
+    q = activer(c)
+    nom = _personne(c, nom)
+    g = q["gens"][nom]
+    if i is None:
+        g.update(ordre=None, file=[], chemin=[], messages=[])
+    elif 0 <= i < len(g["file"]):
+        del g["file"][i]
+    else:
+        raise Interdit("Cet ordre n'existe pas.")
+    return nom
+
+
+def deplacer(c, nom, i, j):
+    f = activer(c)["gens"][_personne(c, nom)]["file"]
+    if not (0 <= i < len(f) and 0 <= j < len(f)):
+        raise Interdit("Cet ordre n'existe pas.")
+    f.insert(j, f.pop(i))
+
+
+def appeler(c, nom):
+    """Le capitaine fait venir quelqu'un. Renvoie ce qu'il entend."""
+    q = activer(c)
+    nom = _personne(c, nom)
+    if nom == c.capitaine["nom"]:
+        raise Interdit("Vous êtes déjà là.")
+    occupe = decrire(c, nom)
+    _, moyen, delai = ordonner(c, nom, {"quoi": "parler", "cible": c.capitaine["nom"]})
+    if moyen == "de vive voix":
+        return f"{nom} lève la tête et vous écoute."
+    if moyen == "intercom":
+        return f"À l'intercom, {nom} répond : « {occupe}. J'arrive. »"
+    return f"L'intercom est muet. Quelqu'un part chercher {nom} : {delai} minutes."
+
+
+def reunir(c):
+    """Tout le monde auprès du capitaine, une demi-heure. Une fois par jour au plus."""
+    q, chef = activer(c), c.capitaine["nom"]
+    if q["reunion"] == c.jour:
+        raise Interdit("Vous avez déjà réuni l'équipage aujourd'hui.")
+    q["reunion"] = c.jour
+    n = 0
+    for nom, p in c.equipage.items():
+        if p.get("repos", 0) <= c.jour:
+            ordonner(c, nom, {"quoi": "aller", "case": q["gens"][chef]["case"]})
+            n += 1
+    if c.jour - q.get("derniere", -9) >= 5:  # trop de réunions lassent
+        V._confiance(c, c.equipage, 4)
+    else:
+        V._confiance(c, c.equipage, -2)
+    q["derniere"] = c.jour
+    return n
+
+
+def decrire(c, nom):
+    """Ce que la personne est en train de faire, tel qu'on peut le voir."""
+    g = c.vie["quarts"]["gens"][nom]
+    return g["fait"][0].upper() + g["fait"][1:]
+
+
+# --- Le temps ------------------------------------------------------------------------------------------
+def _aller(plan, g, cases):
+    """Avance d'une minute vers la plus proche de ces cases. Vrai une fois sur place."""
+    ici = tuple(g["case"])
+    if ici in cases:
+        g["chemin"] = []
+        return True
+    if not g["chemin"] or tuple(g["chemin"][-1]) not in cases or tuple(g["chemin"][0]) not in plan.sol:
+        g["chemin"] = [list(k) for k in plan.chemin(ici, cases) or ()]
+    pas, g["chemin"] = g["chemin"][:PAS], g["chemin"][PAS:]
+    if pas:
+        g["trace"] += pas
+        g["case"] = pas[-1]
+    return tuple(g["case"]) in cases
+
+
+def _place(c, plan, nom, types, cle=""):
+    """Une case de travail, toujours la même pour cette personne aujourd'hui."""
+    cases = plan.postes(types)
+    return {cases[tirage(c.graine, "place", nom, cle, c.jour) % len(cases)]} if cases else set()
+
+
+def _travailler(c, plan, nom, g, k):
+    t = V.TACHES[k]
+    g["fait"] = "va travailler : " + t["nom"].lower() if not _aller(plan, g, _place(c, plan, nom, t["quand"][0] or LIEUX.get(k, ("pilotage",)), k)) else t["nom"].lower()
+    if g["fait"].startswith("va "):
+        return
+    faits = c.vie["quarts"]["faits"]
+    faits[k] = faits.get(k, 0) + allure(c, nom, k) / HEURE
+
+
+def _executer(c, plan, nom, g, evenements):
+    """Une minute d'un ordre du capitaine. Vrai quand il est rempli."""
+    o, quoi = g["ordre"], g["ordre"]["quoi"]
+    if quoi == "tache":
+        if restant(c, o["tache"]) <= 0:
+            return True
+        _travailler(c, plan, nom, g, o["tache"])
+        return False
+    if quoi == "aller":
+        if not _aller(plan, g, {tuple(o["case"])}):
+            g["fait"] = "en chemin"
+            if not g["chemin"]:
+                evenements.append(_evenement("bloque", f"{nom} ne trouve pas de passage.", nom, g))
+                return True
+            return False
+        g["fait"] = "attend vos ordres" if nom != c.capitaine["nom"] else "sur place"
+    elif quoi == "reparer":
+        case = tuple(o["case"])
+        t = c.vaisseau.dessus(case)
+        if not t or t["etat"] >= FORTUNE:
+            return True
+        if not _aller(plan, g, set(plan.pres(case))):
+            g["fait"] = "va réparer"
+            return not g["chemin"]
+        g["fait"] = "répare : " + TUILES[t["type"]]["nom"].lower()
+        o["points"] = o.get("points", 0) + REPARER * (0.4 + _fiche(c, nom)["technique"] / 1000) / HEURE
+        entier = int(o["points"])
+        t["etat"], o["points"] = min(FORTUNE, t["etat"] + entier), o["points"] - entier
+        if t["etat"] >= FORTUNE:
+            evenements.append(_evenement("fait", f"{nom} a remis en état : {TUILES[t['type']]['nom'].lower()}, {FORTUNE // 10} %.", nom, g))
+            return True
+        return False
+    elif quoi in ("soigner", "parler"):
+        if o["cible"] not in c.vie["quarts"]["gens"]:
+            return True
+        autre = c.vie["quarts"]["gens"][o["cible"]]
+        if not _aller(plan, g, set(plan.pres(tuple(autre["case"]))) | {(autre["case"][0] + dx, autre["case"][1] + dy) for dx, dy in VOISINS} & plan.sol):
+            g["fait"] = "va voir " + o["cible"]
+            return not g["chemin"]
+        g["fait"] = ("soigne " if quoi == "soigner" else "parle avec ") + o["cible"]
+        if quoi == "parler" and not o.get("arrive"):
+            o["arrive"] = True
+            if c.capitaine["nom"] in (nom, o["cible"]):
+                evenements.append(_evenement("rencontre", f"{o['cible'] if nom == c.capitaine['nom'] else nom} est devant vous.", nom, g, pause=True))
+    elif quoi == "etudier":
+        if not _aller(plan, g, _place(c, plan, nom, DORMIR, "etude")):
+            g["fait"] = "va étudier"
+            return False
+        g["fait"] = "étudie"
+    else:
+        if not _aller(plan, g, _place(c, plan, nom, DORMIR, "lit")):
+            g["fait"] = "va se coucher"
+            return False
+        g["fait"] = "dort"
+    o["reste"] -= 1
+    if o["reste"] > 0:
+        return False
+    if quoi == "etudier":
+        c._rechercher(1)
+    elif quoi == "soigner" and o["cible"] in c.equipage and c.equipage[o["cible"]].get("repos", 0) > c.jour:
+        medecin = _fiche(c, nom)["specialite"] == "medecine"
+        if medecin or tirage(c.graine, "soin", nom, c.jour) % 3 == 0:
+            c.equipage[o["cible"]]["repos"] -= 1
+        evenements.append(_evenement("fait", f"{nom} a soigné {o['cible']}." + ("" if medecin else " Ce n'est pas son métier."), nom, g))
+    elif quoi == "parler":
+        a, b = nom, o["cible"]
+        if c.capitaine["nom"] in (a, b):
+            autre = b if a == c.capitaine["nom"] else a
+            if c.vie["quarts"].setdefault("entretiens", {}).get(autre) != c.jour:
+                c.vie["quarts"]["entretiens"][autre] = c.jour
+                V._confiance(c, [autre], 5)
+        else:
+            V.lier(c, a, b, 2 if tirage(c.graine, "parler", a, b, c.jour) % 4 else -3, "veillee")
+    return True
+
+
+def _courant(c, plan, nom, g):
+    """Sans ordre particulier : l'horaire, et ce que le capitaine a confié."""
+    quand = moment(c, nom)
+    if quand == "travailler":
+        if not c.mission:
+            g["fait"] = "à quai, à disposition"
+            return
+        tache = next((k for k in g["taches"] if restant(c, k) > 0), None)
+        if tache:
+            _travailler(c, plan, nom, g, tache)
+            return
+        g["fait"] = "a fini son travail" if g["taches"] else "sans affectation"
+    elif quand == "manger":
+        g["fait"] = "mange" if _aller(plan, g, _place(c, plan, nom, MANGER, "table")) else "va manger"
+    elif quand == "dormir":
+        g["fait"] = "dort" if _aller(plan, g, _place(c, plan, nom, DORMIR, "lit")) else "va se coucher"
+    else:
+        _aller(plan, g, _place(c, plan, nom, MANGER if tirage(c.graine, "loisir", nom, c.jour) % 2 else DORMIR, "loisir"))
+        g["fait"] = "libre"
+
+
+def _evenement(type_, texte, qui=None, g=None, pause=False):
+    return {"type": type_, "texte": texte, "qui": qui, "case": g and g["case"], "pause": pause}
+
+
+def avancer(c, minutes=1):
+    """Joue des minutes. S'arrête à la première qui demande une décision. Renvoie les évènements."""
+    q = activer(c)
+    if c.mission and c.etape():
+        return [_evenement("decision", "On attend votre décision.", pause=True)]
+    plan, evenements = Plan(c), []
+    for g in q["gens"].values():
+        g["trace"] = []
+    for _ in range(minutes):
+        for nom, g in q["gens"].items():
+            for m in g["messages"]:
+                m["dans"] -= 1
+                if m["dans"] <= 0:
+                    _recevoir(c, nom, m["ordre"], m["ensuite"])
+            g["messages"] = [m for m in g["messages"] if m["dans"] > 0]
+            if _fiche(c, nom).get("repos", 0) > c.jour:
+                g.update(ordre=None, file=[])
+                g["fait"] = "se repose, blessé·e ou malade" if _aller(plan, g, _place(c, plan, nom, SOINS, "soin")) else "va s'allonger"
+                continue
+            if g["ordre"]:
+                if _executer(c, plan, nom, g, evenements):
+                    g.update(ordre=g["file"].pop(0) if g["file"] else None, chemin=[])
+            else:
+                _courant(c, plan, nom, g)
+        q["minute"] += 1
+        if q["minute"] >= JOUR:
+            q["minute"] = 0
+            evenements += _jour(c)
+            q = c.vie["quarts"]
+            plan = Plan(c)
+            _accorder(c, plan)
+        if any(e["pause"] for e in evenements):
+            break
+    return evenements
+
+
+def _jour(c):
+    """Minuit : le moteur de la carrière compte ce qui a été fait."""
+    q, avant, r = c.vie["quarts"], len(c.journal), []
+    voyage, blesses = q["voyage"], {n for n, p in c.equipage.items() if p.get("repos", 0) > c.jour}
+    if c.mission and voyage:
+        c._route(1)
+        voyage["jours"] -= 1
+        q["faits"] = {}
+        if voyage["jours"] <= 0:
+            c._parvenir()
+    elif not c.mission:
+        c.passer(1)
+    r += [_evenement("journal", t) for _, t in c.journal[avant:]]
+    for n, p in c.equipage.items():
+        if p.get("repos", 0) > c.jour and n not in blesses:
+            r.append(_evenement("blesse", f"{n} est blessé·e ou malade.", n, q["gens"].get(n), pause=True))
+    if c.mission and c.etape():
+        r.append(_evenement("decision", "On attend votre décision.", pause=True))
+    elif voyage and not c.mission:
+        r.append(_evenement("arrivee", f"Arrivée : {c.lieu}.", pause=True))
+    return r
