@@ -49,6 +49,7 @@ TUILES = {
     "automate": {"vide": True, "symbole": "I", "nom": "Automate de zone", "volume": 0.1, "composants": 6, "heures": 16, "niveau": 2, "energie": -4, "chaleur": 1, "pilote": 8, "materiaux": METAUX},
     "hangar": {"rang": 1, "vide": True, "symbole": "Y", "nom": "Hangar à drones (2)", "volume": 0.6, "composants": 10, "heures": 40, "niveau": 3, "energie": -8, "chaleur": 4, "drones": 2, "materiaux": METAUX},
     "navette": {"rang": 1, "vide": True, "symbole": "N", "nom": "Baie de navette", "volume": 0.8, "composants": 12, "heures": 50, "niveau": 3, "energie": -3, "chaleur": 1, "materiaux": METAUX},
+    "armurerie": {"symbole": "J", "nom": "Armurerie (4 robots)", "volume": 0.4, "composants": 8, "heures": 30, "niveau": 2, "energie": -3, "chaleur": 1, "materiaux": METAUX},
     "baie_intrusion": {"rang": 2, "symbole": "Q", "nom": "Baie d'intrusion", "volume": 0.3, "composants": 14, "heures": 40, "niveau": 3, "energie": -12, "chaleur": 8, "materiaux": METAUX},
     "serre": {"symbole": "H", "nom": "Serre", "volume": 0.3, "composants": 3, "heures": 24, "niveau": 2, "energie": -12, "chaleur": 4, "nourrit": 1, "techno": "serre", "materiaux": PAROIS},
     "bouclier": {"vide": True, "symbole": "B", "nom": "Bouclier magnétique", "volume": 0.8, "composants": 10, "heures": 60, "niveau": 3, "energie": -40, "chaleur": 20, "techno": "bouclier", "materiaux": ("aluminium", "titane")},
@@ -113,8 +114,9 @@ GRADES = (
 )
 
 # --- Équipage ---------------------------------------------------------------------
-SPECIALITES = ("machines", "navigation", "transmissions", "medecine", "securite", "intendance", "armement", "science", "piratage")
+SPECIALITES = ("machines", "navigation", "transmissions", "medecine", "securite", "intendance", "armement", "science", "piratage", "combat", "negociation")
 MATELOT, SOUS_OFFICIER, OFFICIER = "matelot", "sous-officier", "officier"
+RANGS_COMBAT = {MATELOT: "soldat", SOUS_OFFICIER: "sergent", OFFICIER: "lieutenant"}  # les mêmes grades, dits par les combattants
 
 # Équipage de départ : neuf personnes et le capitaine. competence : dans sa
 # spécialité ; technique : sur un chantier. Les missions citent certains noms.
@@ -132,6 +134,7 @@ EQUIPAGE = {
 POSTES_DEPART = {"machines": "Maud", "navigation": "Solène", "medecin": "Awa"}
 
 # Postes d'officier. effectif : taille du bord, capitaine compris, qui ouvre le poste.
+# libre : ouvert à tous, sans grade ni compétence, et se cumule avec un autre poste.
 POSTES = {
     "second": {"nom": "Second", "specialite": None, "effectif": 10, "effet": "encadre 10 personnes de plus"},
     "machines": {"nom": "Chef mécanicien", "specialite": "machines", "effectif": 1, "effet": "chantier jusqu'à 20 % plus rapide"},
@@ -145,6 +148,9 @@ POSTES = {
     "science": {"nom": "Officier scientifique", "specialite": "science", "effectif": 40, "effet": "études jusqu'à 50 % plus rapides"},
     "armement": {"nom": "Officier d'armement", "specialite": "armement", "effectif": 50, "effet": "impacts réduits de 15 %"},
     "renseignement": {"nom": "Officier de renseignement", "specialite": None, "effectif": 60, "effet": "annonce l'effet probable des choix sur les factions"},
+    "abordage": {"nom": "Responsable d'abordage", "specialite": None, "effectif": 1, "libre": True, "effet": "mène les équipes dans un abordage ou un assaut"},
+    "section": {"nom": "Lieutenant de section", "specialite": "combat", "effectif": 20, "effet": "commande les combattants du bord"},
+    "negociateur": {"nom": "Négociateur", "specialite": "negociation", "effectif": 10, "effet": "parle en votre nom avant un assaut"},
 }
 COMPETENCE_OFFICIER, COMPETENCE_SOUS_OFFICIER = 600, 450
 # Personnes que chacun peut encadrer. Au-delà, le bord travaille moins bien.

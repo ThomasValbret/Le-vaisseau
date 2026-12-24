@@ -25,6 +25,7 @@ CONTACT = 5        # ce que rapporte une mission tenue ; un abandon coûte autan
 # clients : genres d'organisations. libre : proposée aussi à un vaisseau sans l'ONU. quete : unique, laisse ce souvenir.
 # requis : tuiles sans lesquelles on ne part pas. suites : étapes de plus, quand il faut décider plusieurs fois.
 # Dans les effets, « contact » s'ajoute au client, « manque » retire cette part du gain, « choc » grandit avec le niveau.
+# « combat » nomme un objectif de vaisseau/objectifs.py : le combat joué remplace alors le choc et décide de l'issue.
 TYPES = {
     "fret": {"nom": "Fret urgent", "grade": 0, "credits": 1400, "influence": 0, "clients": ("corporation", "syndicat", "etat"), "libre": True,
              "ordre": "La cargaison ne supporte pas l'attente. On vous paie pour la vitesse, pas pour les questions.",
@@ -71,8 +72,8 @@ TYPES = {
     "convoi": {"nom": "Escorte de convoi", "grade": 1, "credits": 2000, "influence": 3, "clients": ("corporation", "onu", "etat", "syndicat"), "libre": True,
                "ordre": "Quatre cargos partent ce soir. Restez avec eux jusqu'au bout.",
                "texte": "Des drones sans marque se glissent entre les cargos. Ils n'ont pas encore tiré.", "choix": (
-                   _c("Les abattre les premiers", "Neuf éclairs. Les cargos n'ont pas dévié d'un degré.", eclat=True, exige="antimissile", choc=250, contact=5),
-                   _c("Se placer au milieu, transpondeur allumé", "Tirer sur vous, c'est tirer sur un témoin. Ils hésitent, puis un seul ose.", choc=500, contact=3),
+                   _c("Les abattre les premiers", "Neuf éclairs. Les cargos n'ont pas dévié d'un degré.", eclat=True, exige="antimissile", combat="escorte", choc=250, contact=5),
+                   _c("Se placer au milieu, transpondeur allumé", "Tirer sur vous, c'est tirer sur un témoin. Ils hésitent, puis un seul ose.", combat="bouclier", choc=500, contact=3),
                    _c("Disperser le convoi", "Trois arrivent. Le quatrième est retrouvé vide.", manque=0.3, contact=-3))},
     "inspection": {"nom": "Inspection", "grade": 1, "credits": 900, "influence": 7, "clients": ("onu", "ong"),
                    "ordre": "Une inspection, dans une station qui jure que tout va bien. Une machine s'est déjà laissé convaincre.",
@@ -107,14 +108,14 @@ TYPES = {
     "piraterie": {"nom": "Chasse aux pirates", "grade": 2, "credits": 3400, "influence": 5, "clients": ("etat", "corporation", "onu"),
                   "ordre": "Un vaisseau sans pavillon prend un cargo par mois. On veut que cela cesse.",
                   "texte": "Vous le trouvez, moteurs froids. Son équipage est plus jeune que le vôtre, et sa soute est pleine de vivres.", "choix": (
-                      _c("Le désarmer d'un tir, puis l'aborder", "La tourelle parle une fois. On trouve des enfants dans la cale, et des registres.", eclat=True, exige="arme", choc=350, contact=5),
+                      _c("Le désarmer d'un tir, puis l'aborder", "La tourelle parle une fois. On trouve des enfants dans la cale, et des registres.", eclat=True, exige="arme", combat="arraisonner", choc=350, contact=5),
                       _c("Négocier leur reddition", "Ils se rendent à un humain, pas à une machine. C'est écrit dans le rapport.", jours=2, choc=200, contact=2),
                       _c("Les laisser filer", "Vous n'avez rien vu. Le client non plus, donc.", manque=0.8, contact=-6, confiance_tous=10))},
     "blocus": {"nom": "Levée de blocus", "grade": 3, "credits": 4200, "influence": 12, "clients": ("onu", "etat"),
                "ordre": "Un port est fermé depuis onze semaines. On vous demande d'y entrer le premier, au vu de tous.",
                "texte": "La ligne de drones s'allume. Une voix calme vous donne une minute pour faire demi-tour.", "choix": (
-                   _c("Avancer, transpondeur allumé, sans tirer", "La minute passe. Puis une autre. La ligne s'ouvre devant un équipage que tout le monde regarde.", eclat=True, choc=900, confiance_tous=30, contact=10),
-                   _c("Percer avec vos drones", "Onze secondes de lumière. Le port se rouvre, et quelqu'un comptera les morts.", eclat=True, exige="hangar", choc=400, contact=5),
+                   _c("Avancer, transpondeur allumé, sans tirer", "La minute passe. Puis une autre. La ligne s'ouvre devant un équipage que tout le monde regarde.", eclat=True, combat="passer", choc=900, confiance_tous=30, contact=10),
+                   _c("Percer avec vos drones", "Onze secondes de lumière. Le port se rouvre, et quelqu'un comptera les morts.", eclat=True, exige="hangar", combat="percer", choc=400, contact=5),
                    _c("Faire demi-tour", "La voix vous remercie.", manque=0.9, contact=-8))},
     "sommet": {"nom": "Sommet à bord", "grade": 3, "credits": 3600, "influence": 16, "passagers": 4, "clients": ("onu", "etat"),
                "ordre": "Quatre dirigeants acceptent de se voir, mais dans aucun port. On leur a proposé votre bord.",
