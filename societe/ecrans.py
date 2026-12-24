@@ -6,10 +6,12 @@ from technologies.catalogue import TECHNOS
 from . import ames as A
 from . import depeches as D
 from . import habitats as B
+from . import evenements as V
 from . import ondes as O
 from . import reseau as R
 from .catalogue import DEPUIS, FACTION, GENRES, LIEUX, OU, au, chercher, distance, jours, minutes, org, trouver
 from .pieces import ACTIVITES, EQUIPEMENTS, MACHINES, PIECES, TRAVAIL, USURES, acces, equipements_voulus, pieces_d_installation
+from .plans import DEFENSES, OBJECTIFS, concevoir, force
 from .systeme import generer, lieu as sur
 
 
@@ -59,20 +61,25 @@ def _site(s, g):
     return f"{nom}, pour {a} : les machines annoncent {fini} pièces sur {total}, non vérifiées. Consigne : {B.DOCTRINES[g['doctrine']][0]}"
 
 
+def _connus(s):
+    """Les habitats dont l'existence est publique."""
+    return [h for h in s["habitats"].values() if not h.get("secret")]
+
+
 def _biens(s, a):
     """Tout ce que possède quelqu'un, une ligne par astre."""
     corps, par = generer(s["graine"]), {}
-    for h in s["habitats"].values():
+    for h in _connus(s):
         if h["proprio"] == a:
             par.setdefault(h["corps"], []).append(f"{h['nom']} ({B.NATURES[h['nature']].nom})")
     for i in s["infras"].values():
         if i["proprio"] == a:
             par.setdefault(i["corps"], []).append(B.nommer(i))
     for g in s["sites"].values():
-        if g["proprio"] == a:
+        if g["proprio"] == a and not g.get("secret"):
             par.setdefault(g["corps"], []).append("un site en cours d'aménagement")
     for p in s["chantiers"]:
-        if p["proprio"] == a:
+        if p["proprio"] == a and p.get("objectif") != "cacher":
             par.setdefault(p["corps"], []).append(f"{_projet(p)} en chantier jusqu'en {H.date(p['fin'])}")
     return [f"    {sur(corps[c])} : {', '.join(x)}" for c, x in par.items()]
 
@@ -157,7 +164,7 @@ def astres(s, lieu=None):
     lignes = ["Gisements annoncés, de 0 à 100. Une annonce peut être fausse. Détail : astres LIEU, astre NOM."]
     for l in [lieu] if lieu else LIEUX:
         siens = [c for c in generer(s["graine"]).values() if c.region == l]
-        n = {c.id: (sum(h["corps"] == c.id for h in s["habitats"].values()), sum(i["corps"] == c.id for i in s["infras"].values())) for c in siens}
+        n = {c.id: (sum(h["corps"] == c.id for h in _connus(s)), sum(i["corps"] == c.id for i in s["infras"].values())) for c in siens}
         vus = sorted((c for c in siens if any(n[c.id]) or c.rayon > 100 or lieu and s["astres"][c.id]["annonce"]), key=lambda c: (-n[c.id][0], -c.rayon))
         lignes.append(f"{l.upper()} : {len(siens)} astre{'s' * (len(siens) > 1)}, {sum(n[c.id][0] > 0 for c in siens)} habité(s)")
         for c in vus:
@@ -181,7 +188,7 @@ def astre(s, m, mots):
               f"  Gisements annoncés : {_gisements(s, id_)}." + (f" Sondé par {org(s, x['auteur']).nom}." if x["auteur"] else ""), f"  Intact à {x['intact']:.0f} %." + (" Réserve intégrale : on n'y creuse plus." if x["statut"] == "réserve" else "") + (" Une vie y est possible, ou l'a été." if "vivant" in c.traits and id_ != "terre" else "")]
     possibles = B.natures_possibles(c)
     lignes.append("  On peut y vivre ainsi : " + ", ".join(B.NATURES[n].nom for n in possibles) + "." if possibles else "  On ne peut pas y vivre.")
-    ici = [h for h in s["habitats"].values() if h["corps"] == id_]
+    ici = [h for h in _connus(s) if h["corps"] == id_]
     if ici:
         lignes += ["  Habitats :", *(_ligne_habitat(s, h, "    ") for h in sorted(ici, key=lambda h: -h["population"]))]
     if infras := [i for i in s["infras"].values() if i["corps"] == id_]:
@@ -189,9 +196,9 @@ def astre(s, m, mots):
         lignes.append("  Ce qu'elles contiennent :")
         for k, i in {(i["type"], i["auto"] // 35): i for i in infras if i["type"] not in ("reserve", "relais")}.items():
             lignes.append(f"    {B.INFRAS[k[0]][0]}, {_machines(i['auto'])} : " + ", ".join(f"{(PIECES.get(p) or MACHINES[p]).nom}{ENTREE[acces(p)].replace('   ', ' ')}" for p in pieces_d_installation(i["type"], i["auto"])))
-    if sites := [g for g in s["sites"].values() if g["corps"] == id_]:
+    if sites := [g for g in s["sites"].values() if g["corps"] == id_ and not g.get("secret")]:
         lignes += ["  En cours d'aménagement :", *("    " + _site(s, g) for g in sites)]
-    if chantiers := [p for p in s["chantiers"] if p["corps"] == id_]:
+    if chantiers := [p for p in s["chantiers"] if p["corps"] == id_ and p.get("objectif") != "cacher"]:
         lignes += ["  Chantiers :", *(f"    {_projet(p):34} fini en {H.date(p['fin'])}, pour {B.nom_de(s, p['proprio'])}" for p in chantiers)]
     return "\n".join(lignes)
 
@@ -203,19 +210,65 @@ def _ligne_habitat(s, h, marge="  "):
 def habitats(s, lieu=None):
     corps, lignes = generer(s["graine"]), ["Détail : habitats LIEU, habitat NOM."]
     for l in [lieu] if lieu else LIEUX:
-        siens = sorted((h for h in s["habitats"].values() if h["region"] == l), key=lambda h: -h["population"])
+        siens = sorted((h for h in _connus(s) if h["region"] == l), key=lambda h: -h["population"])
         lignes.append(f"{l.upper()} : {len(siens)} habitats" + (" bâtis hors des villes anciennes" if l == "Terre" else ""))
         lignes += [_ligne_habitat(s, h) + f", {sur(corps[h['corps']], h['nature'])}" for h in siens[:None if lieu else 5]]
     return "\n".join(lignes)
 
 
+def _budget(h):
+    return f"Mise {h['budget']:.0f} : " + ", ".join(f"{nom} {h['parts'][k]:.0f}" for k, nom in (("logement", "logement"), ("travail", "travail"), ("sejour", "long séjour"), ("defense", "défense")))
+
+
+def _defense(d):
+    gens = [f"{x['nombre']} × {x['nom']}" for x in d["defenses"]] + [f"{d[k]} {nom}" for k, nom in (("drones", "drones"), ("automates", "automates"), ("garnison", "gens d'armes")) if d[k]]
+    return ", ".join(gens) or "presque rien"
+
+
+def concevoir_un_habitat(s, m, mots):
+    """concevoir CAMP OBJECTIF ASTRE BUDGET : un plan, sans rien bâtir."""
+    aide = f"concevoir CAMP OBJECTIF ASTRE BUDGET. Camps : {', '.join(A.CAMP)}. Objectifs : {', '.join(OBJECTIFS)}. Budget de 20 à 200."
+    morceaux = mots.split()
+    if len(morceaux) < 4 or not morceaux[-1].isdigit() or not 20 <= int(morceaux[-1]) <= 200:
+        return aide
+    camp, but = trouver({c: c for c in A.CAMP}, morceaux[0]), trouver({o: o for o in OBJECTIFS}, morceaux[1])
+    corps = generer(s["graine"])
+    id_ = trouver({k: c.nom for k, c in corps.items()}, " ".join(morceaux[2:-1]))
+    if not (camp and but and id_):
+        return aide
+    c, valeurs = corps[id_], {v: A.CAMP[camp].get(v, 0) for v in A.VALEURS}
+    genre = "reseau" if but == "cacher" else (OBJECTIFS[but].genres or ("corporation",))[0]
+    machines = camp != "Humanistes"
+    p = concevoir(A.generateur(s, "plan", mots), c, but, int(morceaux[-1]), camp, genre, valeurs, None, B.menace(m, c.region), 60 if machines else 5, machines, B.activites(s, id_))
+    if p is None:
+        return f"Rien de vivable {sur(c)} à ce prix."
+    d = {"defenses": [{"nom": DEFENSES[k].nom, "nombre": n} for k, n in p["defenses"].items()], **{k: p[k] for k in ("drones", "automates", "garnison")}}
+    return "\n".join([f"{H.maj(OBJECTIFS[but].nom)}, {B.NATURES[p['nature']].nom} {sur(c, p['nature'])}, pour {OBJECTIFS[but].idee}.", f"  {_budget(p)}.", f"  Places : {_gens(p['loge'])}.",
+                      f"  Pièces : {', '.join(f'{n} {(PIECES.get(k) or MACHINES[k]).nom}' for k, n in p['pieces'].items())}.", f"  Équipements : {', '.join(EQUIPEMENTS[k].nom for k in p['equipements'])}.",
+                      f"  Défense {force(p['defenses'], p['drones'], p['automates'], p['garnison'])} sur 1000 : {_defense(d)}."])
+
+
+def evenements(s, lieu=None, m=None):
+    """Ce dont une mission peut naître."""
+    lignes = []
+    for f, nom in V.FAMILLES.items():
+        siens = [e for e in V.en_cours(s, m, lieu) if e["famille"] == f]
+        if siens:
+            lignes.append(nom.upper())
+        for e in siens[:None if lieu else 5]:
+            lignes.append(f"  {e['gravite']:3}  {e['texte']}")
+            lignes.append(f"       {H.maj(org(s, e['pour']).nom)} {A.verbe(s, e['pour'], 'cherche', 'cherchent')} un vaisseau pour {', '.join(V.BESOINS[b] for b in e['besoins'])}." + (f" En face : {org(s, e['contre']).nom}." if e["contre"] else ""))
+    return "\n".join(["Gravité de 0 à 100.", *lignes])
+
+
 def habitat(s, m, mots):
-    i = trouver({k: h["nom"] for k, h in s["habitats"].items()}, mots)
+    i = trouver({h["id"]: h["nom"] for h in _connus(s)}, mots)
     if not i:
         return "Aucun habitat, ou plusieurs, ne correspondent. Tapez habitats."
     h = s["habitats"][i]
     n, c = B.NATURES[h["nature"]], generer(s["graine"])[h["corps"]]
     humeur = "veut décider seule" if h["autonomie"] >= 70 else "discute les ordres" if h["autonomie"] >= 40 else "suit sans discuter"
+    but, d = OBJECTIFS[h["objectif"]], B.defense(s, i)
     lignes = [f"{h['nom']}, {n.nom} {sur(c, h['nature'])} : {n.idees}.", f"  Fondée en {H.date(h['ne'])} par {h['fondateur']}. Appartient {B.a_qui(s, h['proprio'])}, et {humeur}.",
               f"  {_gens(h['population'])} pour {_gens(h['loge']).split(' habitants')[0].split(' d')[0]} places. État {h['etat']:.0f} %, confort {n.confort} sur 100.", f"  Règles : {' ; '.join(B.regles(h))}.", "  Pièces :"]
     voulus = equipements_voulus(c, h["nature"], h["pieces"], B.activites(s, h["corps"]))
@@ -229,9 +282,11 @@ def habitat(s, m, mots):
     vie = "on y vit bien toute une vie" if h["sante"] >= 70 else "on y tient quelques années" if h["sante"] >= 45 else "on s'y abîme"
     lignes.insert(3, f"  Santé de ceux qui restent : {h['sante']:.0f} sur 100, {vie}. Ce qui les use le plus : {USURES[h['use']][0]}.")
     lignes.insert(4, f"  Travail : {_machines(h['auto'])}." + (" Ici, on refuse que des machines décident." if h["auto"] < 25 else ""))
+    lignes.insert(5, f"  {H.maj(but.nom)}, pour {but.idee}. Origine : {h['origine']['camp']}{', en rupture avec ses fondateurs' if h['origine'].get('statut') == 'rebelle' else ', clandestine' if h['origine'].get('statut') == 'clandestin' else ''}. " + _budget(h))
+    lignes.insert(6, f"  Défense {d['force']} sur 1000 : {_defense(d)}.")
     if "livraison" in h:
-        d = h["livraison"]
-        lignes.insert(5, f"  Livrée avec {d['promis']} pièces promises" + (f", dont {sum(d['manque'].values())} jamais finies." if d["avoue"] and d["manque"] else ", déclarées conformes."))
+        x = h["livraison"]
+        lignes.insert(5, f"  Livrée avec {x['promis']} pièces promises" + (f", dont {sum(x['manque'].values())} jamais finies." if x["avoue"] and x["manque"] else ", déclarées conformes."))
     if h["manque"]:
         lignes.append(f"  Manque : {PIECES[h['manque']].nom}. Tout le reste s'use plus vite.")
     return "\n".join(lignes)
@@ -293,8 +348,8 @@ def depeches(s, lieu=None):
 
 
 # Ce que la partie et python3 -m societe savent montrer.
-LISTES = {"organisations": organisations, "personnalites": personnalites, "astres": astres, "habitats": habitats, "ondes": ondes, "depeches": depeches}
-FICHES = {"organisation": organisation, "personnalite": personnalite, "astre": astre, "habitat": habitat}
+LISTES = {"organisations": organisations, "personnalites": personnalites, "astres": astres, "habitats": habitats, "ondes": ondes, "depeches": depeches, "evenements": evenements}
+FICHES = {"organisation": organisation, "personnalite": personnalite, "astre": astre, "habitat": habitat, "concevoir": concevoir_un_habitat}
 
 
 def ecran(s, m, commande, mots):
@@ -304,4 +359,4 @@ def ecran(s, m, commande, mots):
     l = trouver({l: l for l in LIEUX}, mots) if mots else None
     if mots and not l:
         raise ValueError("Lieux : " + ", ".join(LIEUX) + ".")
-    return LISTES[commande](s, l)
+    return evenements(s, l, m) if commande == "evenements" else LISTES[commande](s, l)

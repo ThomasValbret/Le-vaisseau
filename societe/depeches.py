@@ -126,7 +126,7 @@ def _etat_civil(s, m, r, lieu=None):
         ailleurs = r.choice([l for l in FACTION if l != n["ou"]])
         proche = max(au(s, ailleurs), key=lambda o: s["orgs"][o]["culture"]["vie"])
         return _sceller(s, m, r, "etat_civil", f"la liste nominative des morts {OU[n['ou']]} en {H.date(n['mois'])}, {n['morts']} noms", temoin, proche, n["qui"], 40 + min(45, n["morts"] / 12), n["id"], opinion=[n["qui"], -8])
-    lieux = [(k, h) for k, h in s["habitats"].items() if h["region"] != "Terre" and lieu in (None, h["region"])]
+    lieux = [(k, h) for k, h in s["habitats"].items() if h["region"] != "Terre" and not h.get("secret") and lieu in (None, h["region"])]
     if not lieux:
         return None
     h_id, h = r.choice(lieux)

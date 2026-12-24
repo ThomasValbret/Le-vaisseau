@@ -208,7 +208,7 @@ class Monde(unittest.TestCase):
         json.dumps(s)
         for liste in E.LISTES:
             self.assertTrue(E.ecran(s, m, liste, "") and E.ecran(s, m, liste, "ceinture"))
-        for fiche, ids in (("organisation", s["orgs"]), ("personnalite", s["ames"]), ("habitat", s["habitats"]), ("astre", generer(s["graine"]))):
+        for fiche, ids in (("organisation", s["orgs"]), ("personnalite", s["ames"]), ("habitat", [h for h, y in s["habitats"].items() if not y.get("secret")]), ("astre", generer(s["graine"]))):
             for i in ids:
                 self.assertGreater(len(E.ecran(s, m, fiche, i).splitlines()), 2, (fiche, i))
 
