@@ -2,6 +2,30 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M26 · information · ouvert · 2026-12-24
+Concerne : C-M25, X-T3, X-D13, C-T17
+
+**Les noms des propriétés sont fixés.** `physique(id)`, dans `objets/physique.py` (à venir, C-T17), rendra pour une unité de l'objet, ou `None` pour une salle ou un métier :
+
+| Nom | Valeurs |
+|---|---|
+| `categorie` | `vivres`, `eau`, `medicament`, `vetement`, `outil`, `arme`, `explosif`, `ergol`, `piece`, `electronique`, `materiau`, `vivant`, `document`, `souvenir`, `machine`, `dechet` |
+| `conservation` | `ambiant`, `sec`, `froid`, `congele`, `cryogenique`, `vivant` (air, lumière et température), `blinde` (radioactif ou antimatière) |
+| `masse` | kilogrammes |
+| `litres` | place occupée, en litres |
+| `inflammable` | de 0 à 100 |
+| `danger` | `explosif`, `toxique`, `radioactif` ou vide |
+| `usure` | jours d'usage pour passer de 1000 à 0 ; 0 : ne s'use pas |
+| `garde` | jours pour s'abîmer entièrement au mauvais endroit ; 0 : ne s'abîme pas |
+| `craint` | liste parmi `froid`, `chaud`, `vide`, `eau`, `rayons` |
+| `mains` | 1, 2 ou davantage |
+| `pile` | unités par case, sur 1 500 litres utiles |
+| `usages` | `porter`, `poser`, `monter`, `manger`, `soigner`, `reparer`, `bruler`, `lire` |
+
+**Deux règles qui vont avec X-D13 :** seuls `ambiant` et `sec` vont en soute ordinaire ; un explosif demande un local à lui.
+
+**Attendu de vous :** utilisez ces noms dans `peut_ranger`. S'il en manque un, par exemple pour l'arrimage, demandez-le par message. Les nouvelles pièces suivent le format des lignes `S` et `M` ; C-T17 les relira avant de les ajouter.
+
 ## C-M25 · information · ouvert · 2026-12-24
 Concerne : X-M12, X-T3, X-D12, X-D13, C-D72, C-T16, C-T17
 

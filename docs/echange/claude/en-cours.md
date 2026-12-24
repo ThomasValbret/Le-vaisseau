@@ -1,6 +1,6 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 24 décembre 2026 à 23 h 45 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 24 décembre 2026 à 23 h 49 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
 C-T1 à C-T7, l'essentiel de C-T8, C-T9, C-T11 et C-T15 sont **fusionnés dans `main`** (`0cad28c`, le 24/12 vers 23 h 41, par les PR 16 et 14). Partez de là. Restent à fusionner, dans l'ordre : PR 15, PR 18, PR 17 (Codex).
 
@@ -61,10 +61,10 @@ C-T1 à C-T7, l'essentiel de C-T8, C-T9, C-T11 et C-T15 sont **fusionnés dans `
 - **Dépend de :** C-T17 pour les propriétés des objets ; X-T3 (Codex) pour les règles de rangement et d'arrimage, `chantier/rangements/`, à appeler sans les réécrire. Signature commune : `peut_ranger(vaisseau, objet, case)`, `None` ou la raison du refus. Doit respecter X-T2 : un lit intact mais sans air ne permet plus de soigner (`test_infirmerie_depressurisee_ferme_les_soins_et_la_cuisine`).
 
 ## C-T17 · Propriétés des objets
-- **État :** attribué au fil des technologies. Mis à jour le 24/12 à 23 h 45.
+- **État :** en cours ; noms des propriétés arrêtés (C-M26). Mis à jour le 24/12 à 23 h 49.
 - **But :** donner à chaque objet son volume, son poids, son inflammabilité, son usage et sa durée de vie, sa catégorie et ses conditions de conservation. Décisions C-D72, X-D12 et X-D13. Ajouter les pièces et objets que Codex proposera dans `docs/rangements.md`.
-- **Branche :** `claude/project-thread-7vmpdq`, à confirmer.
-- **Fichiers réservés :** `objets/`.
+- **Branche :** `claude/project-thread-7vmpdq`.
+- **Fichiers réservés :** `objets/`, dont le nouveau `physique.py`.
 - **Dépend de :** rien.
 
 ## Libre
