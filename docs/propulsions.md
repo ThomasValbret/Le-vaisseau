@@ -149,7 +149,20 @@ Un médecin de bord divise ces repos par deux.
 
 La fusion de 2155 pousse à un centième de g. Tout ceci ne compte donc qu'avec les moteurs puissants, et en combat.
 
+### Avancées théoriques des moteurs
+
+Certaines technologies permettent ce que la science actuelle ne sait pas faire :
+
+- **relais direct** : passer d'un moteur à l'autre sans attendre l'allumage ;
+- **jet inversé** : freiner sans se retourner ;
+- **jet orientable** : pousser de côté avec le moteur principal, et ignorer un moteur mal centré ;
+- **moteurs accordés** : deux propulsions ensemble pour une manœuvre, si l'énergie et l'équipe suffisent ;
+- **voile vive** : passer au freinage à la voile en plein vol, même sans l'avoir prévu au départ ;
+- **appui interstellaire** : freiner sans voile, au-delà de 3 % de la vitesse de la lumière.
+
 ## 8. Limites actuelles
+
+- En route, l'accélération arrache des éléments, mais seule une bataille peut disloquer tout le vaisseau.
 
 - Les moteurs connus suivent leurs vrais ordres de grandeur, sauf les électriques, plus généreux. Les théoriques sont des conventions de jeu.
 - Les pleins sont toujours complets. On ne part pas encore avec des réservoirs à moitié vides pour alléger le vaisseau.
@@ -166,4 +179,5 @@ La fusion de 2155 pousse à un centième de g. Tout ceci ne compte donc qu'avec 
 - `phases(plan)` découpe le voyage, orbites comprises : `[{nom, jours, acceleration, de, a, troncon}]`, vitesses en km/s. `situer(plan, jours)` dit où l'on en est : phase, vitesse, part du tronçon faite.
 - `suites(c)` liste les façons de finir, `virer(c, moteur, allure)` en applique une, `surveiller(c)` passe chaque jour.
 - `chantier/machines.py` : la fiche de chaque machine, l'énergie, l'équipe, l'agencement et l'usure.
+- `chantier/acceleration.py` : `profils(c)` une fois, puis `subir(profil, etat, g, secondes)` et `stade(profil, etat, g)`. `contraindre(c, g, secondes, essai)` pour la coque, `limite_ia`, `permise` et `en_danger` pour la limite. Champs lus chez les personnes et dans les technologies : `endurance_g`, `conscience_g`, `souffle_g`, `vaisseaux_g`, `mobilite_g` ; pour la coque, `tenue_g`. Les avancées théoriques s'écrivent `agencement.NOM`.
 - `utile(c, heures, habite, delai)` rend l'accélération tenable pour une manœuvre, `translation(c)` celle de côté.

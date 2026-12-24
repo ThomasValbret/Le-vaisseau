@@ -164,6 +164,7 @@ def voler(d, a, allure, ejection=0.0, masse=1.0, carburant=inf, tolere=None, fre
 # Vitesse à gagner pour quitter l'orbite du port, et à perdre pour s'y poser, en km/s. Une faible poussée met des jours à en sortir en spirale.
 ORBITES = {"Terre": 3.1, "Lune": 1.0, "Vénus": 4.0, "Mars": 1.5, "Ceinture": 0.1}
 PROCHE = 0.0026    # ua : la plus courte route, d'une orbite à l'autre
+MILIEU = 0.03      # part de la vitesse de la lumière au-delà de laquelle le milieu interstellaire freine vraiment
 PORTEE = 1.0       # ua : au-delà, le faisceau d'un émetteur s'étale trop
 JEU = 1.25         # le plan est arrondi au jour, et un bon navigateur gagne un peu : on ne crie pas au danger pour si peu
 ACCOSTAGE = 4      # heures de manœuvres, à chaque bout
@@ -252,10 +253,12 @@ def caracteristiques(c, moteur, combat=False):
     total, avant = (sum(n for _, n in vers[k]) * M.equilibre(v, vers[k]) * force for k in ("poupe", "proue"))
     if not vers["poupe"] and montes:  # tout est à la proue : on vole à reculons
         total, avant = avant, 0.0
+    if M.avancee(v, "inversion"):  # le champ renvoie le jet vers l'avant
+        avant = max(avant, total)
     moyenne = sum(kn[t] for t in actifs)
     debit = sum(kn[t] / lire(t, "ejection") for t in actifs if C.TUILES[t].get("ejection"))
     carburant = next((C.TUILES[t].get("carburant") for t in actifs), None)
-    return {"poussee": total, "freinage": avant, "energie": courant, "tenue": tenue, "ejection": moyenne / debit * (0.8 + 0.2 * tenue) if debit else 0.0, "duree": min((lire(t, "duree") for t in actifs), default=0), "allumage": max((lire(t, "allumage") for t in actifs), default=0) * (2 - tenue) * (0.5 if v.nombre("condensateurs") else 1),
+    return {"poussee": total, "freinage": avant, "energie": courant, "tenue": tenue, "ejection": moyenne / debit * (0.8 + 0.2 * tenue) if debit else 0.0, "duree": min((lire(t, "duree") for t in actifs), default=0), "allumage": max((lire(t, "allumage") for t in actifs), default=0) * (2 - tenue) * (0 if M.avancee(v, "relais_direct") else 0.5 if v.nombre("condensateurs") else 1),
             "carburant": carburant, "tonnes": v.carburants().get(carburant, 0.0) if carburant else 0.0}
 
 
@@ -302,7 +305,7 @@ def _panne(c, moteur):
     return f"il faut : {C.TUILES[manque]['nom'].lower()}" if manque else "l'énergie manque" if not M.alimentation(c.vaisseau, types) else "la tuyère est bouchée"
 
 
-def _refus(c, mission, x, allure):
+def _refus(c, mission, x, allure, vitesse=0.0):
     if "ports" in x:
         bouts = [mission.get("de", c.lieu)] + [mission.get("vers", c.lieu)] * (allure in ("continue", "derive"))
         if not set(bouts) <= set(x["ports"]) or "troncons" in mission or mission.get("ua"):
@@ -314,6 +317,8 @@ def _refus(c, mission, x, allure):
     exige = ALLURES[allure].get("exige")
     if x.get("frein") and exige == "voile_magnetique":
         exige = None
+    if exige == "voile_magnetique" and vitesse > MILIEU and M.avancee(c.vaisseau, "appui"):
+        exige = None  # à cette vitesse, le gaz entre les étoiles suffit à freiner
     if exige and not c.vaisseau.nombre(exige):
         return f"il faut : {C.TUILES[exige]['nom'].lower()}"
     return None
@@ -380,7 +385,7 @@ def plans(c, mission):
                 vols = essayer(ua)
             if not all(vols) or allure == "reserves" and not any(z["derive"] for z in vols):
                 continue  # rien à brûler, ou assez pour pousser tout le long : c'est la poussée continue
-            manque = [_refus(c, mission, x, allure)]
+            manque = [_refus(c, mission, x, allure, max(z["vitesse"] for z in vols))]
             pousse = max(vols[0]["acceleration"], fusion["poussee"] / m)  # on quitte le port avec le plus fort des deux
             sortie, entree = manoeuvre(mission.get("de", c.lieu), pousse), manoeuvre(mission.get("vers", c.lieu), pousse)
             jours, bord = (max(1, round(sum(z[q] for z in vols) * pilote + sortie + entree)) * fois for q in ("jours", "jours_bord"))
@@ -429,7 +434,10 @@ def plan(c, mission):
 def translation(c):
     """Accélération de côté (m/s2), pour accoster, tourner et s'écarter d'un débris."""
     v = c.vaisseau
-    return sum(C.TUILES[t["type"]]["lateral"] * v.facteur(t["type"], "lateral") for _, t in v.tuiles() if "lateral" in C.TUILES[t["type"]] and t["etat"] >= SEUIL_MARCHE) / masse(c)
+    kn = sum(C.TUILES[t["type"]]["lateral"] * v.facteur(t["type"], "lateral") for _, t in v.tuiles() if "lateral" in C.TUILES[t["type"]] and t["etat"] >= SEUIL_MARCHE)
+    if M.avancee(v, "orientable"):  # le plus fort moteur pousse aussi de côté
+        kn += max((caracteristiques(c, k)["poussee"] for k in moteurs(v)), default=0.0)
+    return kn / masse(c)
 
 
 def esquive(c):
@@ -449,6 +457,10 @@ def utile(c, heures=1, habite=True, delai=inf):
         tient = min(1, x["duree"] / heures) * x["poussee"] / m  # au-delà de sa durée, en moyenne
         reserve = x["ejection"] * 1000 * log(m / (m - x["tonnes"])) / (heures * 3600)
         r.append((min(tient, reserve, tolere), k))
+    if len(r) > 1 and M.avancee(c.vaisseau, "ensemble"):  # les deux plus forts à la fois, si l'énergie et l'équipe suffisent
+        (a, k), (b, q) = sorted(r, reverse=True)[:2]
+        types = set(_tuiles(c.vaisseau, k)) | set(_tuiles(c.vaisseau, q))
+        r.append((min(tolere, max(a, (a + b) * M.alimentation(c.vaisseau, types) * (0.85 + 0.15 * M.tenue(c, types)))), k))
     return max(r, default=(0.0, None))
 
 
@@ -528,7 +540,9 @@ def suites(c):
         for allure in x["allures"]:
             if allure not in ("continue", "derive", "longue_derive", "voile_frein"):
                 continue  # les autres se décident au départ
-            manque, a = [_refus(c, mission, x, allure)], min(pleine, tolere(1e-3))
+            manque, a = [_refus(c, mission, x, allure, v / LUMIERE)], min(pleine, tolere(1e-3))
+            if allure == "voile_frein" and plan["allure"] != allure and not M.avancee(c.vaisseau, "voile_vive"):
+                manque.append("on ne sait pas déployer la voile à pleine vitesse, il fallait la prévoir au départ")
             if "ports" in x and fait > PORTEE:
                 manque.append("l'émetteur est hors de portée")
             loin = d - v * attente

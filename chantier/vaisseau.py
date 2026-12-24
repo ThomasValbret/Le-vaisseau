@@ -153,7 +153,7 @@ class Vaisseau:
         if not tuile:
             return None
         resistance = min(950, self._matiere(tuile["materiau"], "resistance") * self.facteur(tuile["type"], "resistance"))
-        perte = int(force * (1000 - resistance) / 1000 * (1 - C.TUILES[tuile["type"]].get("resistance", 0) / 100))
+        perte = int(force * (1000 - resistance) / 1000 * (1 - min(95, C.TUILES[tuile["type"]].get("resistance", 0) * self.facteur(tuile["type"], "resistance")) / 100))
         tuile["etat"] = max(0, tuile["etat"] - perte)
         return tuile
 
