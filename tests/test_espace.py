@@ -3,6 +3,7 @@ import unittest
 
 from vaisseau import espace as E
 from vaisseau.moteur import OrdreInvalide, Partie
+from vaisseau.regards import equipement
 
 BORD = {"tubes": 5, "montures": ["laser_lourd", "canon_rail"], "canaux": 4, "rapprochee": 1, "charges": list(E.MISSILES), "acc": .1}
 
@@ -182,6 +183,88 @@ class Pupitres(unittest.TestCase):
     def test_un_pupitre_ne_commande_que_ses_affaires(self):
         with self.assertRaises(OrdreInvalide):
             bataille().forcer("drones", {"bouclier": False})
+
+
+class Regarder(unittest.TestCase):
+    SUES = ({"peinture_absorbante", "radiateurs_deployables"}, {"infrarouge_froid", "radar_balayage"}, {"leurres_calibres", "radiateurs_orientables"}, {"discrimination_ia"})
+
+    def avec(self, etape, graine="g", **k):
+        return bataille(graine, bord={**BORD, "vision": equipement(set().union(*self.SUES[:etape]), 1)}, **k)
+
+    def test_les_regles_arrivent_une_a_une(self):
+        for n in range(5):
+            self.assertEqual(self.avec(n).vision["etape"], n)
+        self.assertEqual(self.avec(1).vision_lui["leurres"], None)
+        b = E.derouler(self.avec(0))
+        self.assertIsNone(b.piste_nous)
+
+    def test_le_silence_raccourcit_la_distance_et_chauffe(self):
+        b = self.avec(1)
+        b.forcer("manoeuvre", {"mode": "ecart", "poussee": 100})
+        avant, chaleur = b.distance_vus(), b.chaleur
+        b.forcer("machines", {"silence": True})
+        self.assertLess(b.distance_vus(), avant / 2)
+        for _ in range(500):
+            b._seconde()
+        self.assertGreater(b.chaleur, chaleur)
+
+    def test_on_ne_tire_pas_sur_ce_que_l_on_a_perdu(self):
+        b = self.avec(1)
+        b.piste_lui = b._trace_lui
+        with self.assertRaises(OrdreInvalide):
+            b.forcer("tir", {"charge": {"penetrant": 1}})
+        self.assertEqual(b.tableau()["lui"]["etat"], "perdu de vue")
+
+    def test_tirer_nous_trahit(self):
+        b = self.avec(1)
+        b.piste_nous = b._trace_nous
+        b.forcer("tir", {"charge": {"penetrant": 1}, "regime": "froid"})
+        self.assertIsNotNone(b.piste_nous)
+        b._seconde()
+        b.forcer("tir", {"charge": {"penetrant": 1}})
+        self.assertIsNone(b.piste_nous)
+
+    def test_une_salve_cherche_la_ou_l_on_n_est_plus(self):
+        b = self.avec(1)
+        b.piste_nous = b._trace_nous
+        self.assertGreater(b._tete(b.nous, b.piste_nous, b.signature()), 300)
+        b.nous.y += 5000
+        self.assertLess(b._tete(b.nous, b.piste_nous, b.signature()), 5)
+
+    def test_un_point_n_est_pas_une_piste(self):
+        b = self.avec(1)
+        b.piste_nous = b._trace_nous
+        b._reussit = lambda chance, *a: a[0] == "vus"
+        b.t = 30
+        b._regarder()
+        self.assertIsNotNone(b.piste_nous)
+        b.t = 60
+        b._regarder()
+        self.assertIsNone(b.piste_nous)
+
+    def test_l_ia_apprend_a_trier_les_leurres(self):
+        for etape, use in ((3, False), (4, True)):
+            b = self.avec(etape)
+            b.forcer("defense", {"leurres": True})
+            debut = b.leurre()
+            b.t += 240
+            self.assertEqual(b.leurre() < debut, use)
+            b.t += 120
+            self.assertEqual(b.leurre(), 0)
+
+    def test_orienter_ses_radiateurs_s_apprend(self):
+        with self.assertRaises(OrdreInvalide):
+            self.avec(1).forcer("machines", {"radiateurs": "orientes"})
+        b = self.avec(3)
+        b.forcer("machines", {"radiateurs": "orientes"})
+        self.assertEqual(b.ordres["radiateurs"], "orientes")
+
+    def test_toutes_les_etapes_finissent(self):
+        for n in range(1, 5):
+            for adversaire in E.FICHES:
+                b = E.derouler(self.avec(n, adversaire, adversaire=adversaire, renfort=2))
+                self.assertIsNotNone(b.fin)
+                json.dumps(b.tableau())
 
 
 class Derouler(unittest.TestCase):

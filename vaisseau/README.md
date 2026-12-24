@@ -38,6 +38,7 @@ Il se joue seconde par seconde, en kilomètres. Rien ne freine sans poussée : o
 - **Missiles** : en sprint ils arrivent vite mais n'ont plus de réserve pour corriger. En croisière ils suivent une cible qui esquive. À froid ils attendent, pour partir avec la salve suivante et saturer la défense.
 - **Armes à vue** : un obus manque une cible lointaine qui manœuvre, un laser non, mais il s'étale avec la distance. Chaque arme sert à l'attaque ou contre les missiles.
 - **Chaleur** : tout tir chauffe. Rentrer les radiateurs les protège et empêche de refroidir.
+- **Voir et se cacher** : on ne tire que sur ce que l'on suit. « Faire silence » coupe les moteurs, rentre les radiateurs et se tait : on nous voit de bien moins loin, mais la chaleur monte. Tirer nous trahit. Une cible perdue continue tout droit sur la carte, et les missiles la cherchent là. Ces règles arrivent peu à peu avec vos technologies : d'abord voir et être vu, puis la discrétion, le choix des détecteurs, les leurres, enfin l'IA adverse qui apprend à les trier.
 - **Ce que l'on sait** : les échos ne sont pas tous vrais. L'état et la portée adverses restent inconnus tant que les capteurs ne les ont pas lus.
 
 Les abordages et les assauts se jouent sur le plan, avec un brouillard : vous donnez les objectifs, les officiers conduisent leurs groupes.
