@@ -1,6 +1,6 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 24 décembre 2026 à 23 h 07 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 24 décembre 2026 à 23 h 10 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
 C-T1 à C-T7 et l'essentiel de C-T8 sont **fusionnés dans `main`** (`0bf3fc6`, le 24/12 vers 22 h 54). Les derniers : missions jouées en combat (C-T7), interceptions, abordages et assauts de stations (C-T8). Partez de là.
 
@@ -19,12 +19,12 @@ C-T1 à C-T7 et l'essentiel de C-T8 sont **fusionnés dans `main`** (`0bf3fc6`, 
 - **Dépend de :** C-T9 et C-T11.
 
 ## C-T9 · Information, habitats, évènements et populations
-- **État :** première partie terminée (information et dépêches), PR 14 en attente de l'accord de notre responsable. La suite s'écrit sur la même branche. Mis à jour le 24/12 à 23 h 00.
-- **But :** information saturée et liaisons entre mondes ; habitats créés selon leur origine, leur lieu, leur objectif et leur budget, défenses comprises ; évènements du monde lisibles par les missions ; puis état des populations, politiques publiques et d'entreprise, communautés, reste du système solaire. Décisions C-D46, C-D47, C-D59, C-D61 à C-D64.
+- **État :** terminé, attend l'accord de notre responsable (PR 14, après la PR 16). Mis à jour le 24/12 à 23 h 10.
+- **But :** information saturée et liaisons entre mondes ; habitats créés selon leur origine, leur lieu, leur objectif et leur budget, défenses comprises ; évènements du monde lisibles par les missions ; état des populations, politiques publiques et d'entreprise, communautés, reste du système solaire. Décisions C-D46, C-D47, C-D59, C-D61 à C-D64.
 - **Branche :** `claude/project-thread-8u10ia`.
-- **Fichiers réservés :** tout `societe/`, dont les nouveaux `ondes.py`, `depeches.py` et `evenements.py` ; `tests/test_societe.py`, `test_volontes.py`, `test_ondes.py` ; `docs/organisations_et_flux.md`, `docs/information.md`. Une ligne d'aide dans `chantier/interface.py`.
+- **Fichiers réservés :** tout `societe/`, dont les nouveaux `ondes.py`, `depeches.py`, `plans.py`, `marches.py`, `evenements.py`, `politiques.py`, `populations.py`, `querelles.py`, `communautes.py` ; `tests/test_societe.py`, `test_volontes.py`, `test_ondes.py`, `test_habitats.py`, `test_populations.py` ; `docs/organisations_et_flux.md`, `information.md`, `habitats_et_evenements.md`, `populations_et_politiques.md`. L'aide de `chantier/interface.py` et le `README.md`.
 - **Ce qui change pour les autres :** les anciennes sauvegardes ne se chargent plus correctement. À lire : `societe/depeches.py`, `societe/ondes.py`, `evenements.en_cours(s, m, lieu)`, `habitats.defense(s, id)`. Certains habitats sont secrets : passer par `habitats.escales(s)`, jamais par la liste brute.
-- **Dépend de :** C-T11 pour les technologies qui divisent.
+- **Dépend de :** C-T11 (PR 16), pour les technologies qui divisent.
 
 ## C-T10 · Missions nées du monde et flotte de 40 vaisseaux
 - **État :** dépêches officielles terminées, PR 15 en attente de l'accord de notre responsable, après la PR 14. La suite s'écrit sur la même branche. Mis à jour le 24/12 à 23 h 00.
