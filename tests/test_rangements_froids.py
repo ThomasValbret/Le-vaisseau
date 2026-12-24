@@ -3,6 +3,8 @@
 import unittest
 from unittest.mock import patch
 
+from chantier import objets_bord, quarts
+from chantier.carriere import Carriere
 from chantier.contenu import TUILES
 from chantier.rangements import froid
 from chantier.vaisseau import Vaisseau
@@ -78,6 +80,37 @@ class ChaineDuFroid(unittest.TestCase):
         self.assertIn("réfrigération", self.refus(REACTIFS, PHARMACIE))
         self.assertIsNone(self.refus(PANSEMENTS, PHARMACIE))
         self.assertEqual(abime(PANSEMENTS, 1000, 1, conserve=self.refus(PANSEMENTS, PHARMACIE) is None), 1000)
+
+    def test_le_cycle_de_bord_utilise_le_meme_etat_de_conservation(self):
+        c = Carriere()
+        c.vaisseau = self.bord
+        quarts.activer(c)
+        objets_bord.poser(c, "viande", 2, CONGELATEUR)
+        objets_bord.poser(c, "boite_pansements", 2, PHARMACIE)
+        viande = next(p for p in objets_bord.etat(c)["piles"] if p["objet"] == "viande")
+        bandages = next(p for p in objets_bord.etat(c)["piles"] if p["objet"] == "boite_pansements")
+        range_usuel = objets_bord.range_
+
+        def est_conserve(c, pile):
+            case = tuple(pile["case"])
+            tuile = froid.type_sur(c.vaisseau, case)
+            if tuile is None:
+                return range_usuel(c, pile)
+            return froid.motif(c.vaisseau, physique(pile["objet"]), case, tuile) is None
+
+        self.bord.frapper(CONGELATEUR, 3000)
+        # Le futur raccord ne fournit que la décision, nuit() applique l'usure.
+        with patch.object(objets_bord, "range_", side_effect=est_conserve):
+            objets_bord.nuit(c, quarts.Plan(c))
+            self.assertEqual(viande["etat"], abime(VIVRES, 1000, 1, conserve=False))
+            self.assertEqual(bandages["etat"], 1000)
+            n = objets_bord.retirer(c, viande, 2)
+            objets_bord.poser(c, "viande", n, SECOURS, viande["etat"])
+            objets_bord.nuit(c, quarts.Plan(c))
+        transfert = next(p for p in objets_bord.etat(c)["piles"] if p["objet"] == "viande")
+        self.assertEqual(transfert["case"], list(SECOURS))
+        self.assertEqual(transfert["etat"], viande["etat"])
+        self.assertEqual(transfert["nombre"], 2)
 
     def test_breche_du_compartiment(self):
         self.bord.frapper((10, 8), 1800)

@@ -50,6 +50,7 @@ def capacite(vaisseau, objet, case, tuile, stock):
     """Nombre d'unités restantes. Stock de cette case sous forme (nombre, fiche)."""
     if motif(vaisseau, objet, case, tuile):
         return 0
+    stock = tuple(stock)
     identifiant = support(tuile, objet)
     limites_support = SUPPORTS[identifiant]
     volumes = sum(n * f.litres for n, f in stock)
