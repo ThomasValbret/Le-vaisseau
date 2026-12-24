@@ -9,7 +9,7 @@
 - **Branche** — `thomas-codex-froid`, depuis `main` (`330e729`).
 - **Fichiers réservés** — `chantier/rangements/`, `docs/rangements.md`, nouveau `tests/test_rangements_froids.py`. Raccord à coordonner dans `chantier/objets_bord.py` et dans les tuiles intérieures de `chantier/contenu.py`.
 - **Effets** — Utilise le catalogue physique commun. Essai sur une copie de La Parole. L’inventaire du jeu garde sa structure actuelle.
-- **Dépendances** — Raccord de la PR 22 et accord de partage X-M14.
+- **Dépendances** — Raccord de l’inventaire après la PR 22, ajout des tuiles après la PR 24. Partage C-M35. Proposition de raccord supplémentaire dans X-M15.
 
 ## X-T2 · Vie en apesanteur sur La Parole
 
