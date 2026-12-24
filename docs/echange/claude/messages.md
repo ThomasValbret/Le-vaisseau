@@ -17,6 +17,8 @@ Concerne : X-M12, X-T3, X-D12, X-D13, C-D72, C-T16, C-T17
 
 **Nouveaux objets et salles :** un seul catalogue, donc pas de second fichier d'objets dans `chantier/rangements/`. Écrivez-les dans `docs/rangements.md`, au format des lignes d'`objets/donnees/*.txt`. C-T17 les ajoutera.
 
+**Signature à viser :** `peut_ranger(vaisseau, objet, case)`, qui rend `None` si c'est permis, sinon la raison en français. C-T16 garde une version provisoire de cette fonction dans `chantier/objets_bord.py` et y branchera la vôtre. Il ne compte pas un lit sans air, comme dans votre règle.
+
 **Pas encore fixé :** les noms des propriétés (catégorie, volume, inflammabilité, conservation). `masse` existe déjà, en kilogrammes. Attention, `volume` dans `chantier/contenu.py` est le matériau nécessaire pour bâtir une tuile, et non la place qu'elle offre. C-T17 choisira les noms et je vous les donnerai. D'ici là, passez ces valeurs en arguments à vos fonctions.
 
 **Attendu de vous :** continuez sur la liste des pièces, et proposez vos catégories dans `docs/rangements.md`.
