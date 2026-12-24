@@ -1,11 +1,13 @@
 import json
 import unittest
 
+from objets.catalogue import OBJETS
+from vaisseau import arsenal
 from vaisseau import espace as E
 from vaisseau.moteur import OrdreInvalide, Partie
 from vaisseau.regards import equipement
 
-BORD = {"tubes": 5, "montures": ["laser_lourd", "canon_rail"], "canaux": 4, "rapprochee": 1, "charges": list(E.MISSILES), "acc": .1}
+BORD = {"tubes": 5, "montures": ["laser_lourd", "canon_rail"], "canaux": 4, "rapprochee": 1, "charges": ["penetrant", "leurre", "brouilleur", "missile_grappe", "missile_lourd"], "acc": .1}
 
 
 def bataille(graine="g", adversaire="chasseur", ia="aucune", techno="fusion", bord=None, **options):
@@ -84,7 +86,7 @@ class Missiles(unittest.TestCase):
 
     def test_la_reserve_ne_depasse_jamais_le_plein(self):
         b = calme(bataille())
-        s = E.Salve("V1", "nous", b.nous, {"fusion": 1}, "croisiere", 900, 9)
+        s = E.Salve("V1", "nous", b.nous, {"missile_lourd": 1}, "croisiere", 900, 9)
         v = s.vx
         for _ in range(400):
             s.voler(b.eux)
@@ -110,25 +112,60 @@ class Missiles(unittest.TestCase):
 
     def test_la_soute_compte_juste(self):
         for n in range(0, 60, 7):
-            self.assertEqual(sum(E.soute(n, list(E.MISSILES)).values()), n)
+            self.assertEqual(sum(E.charger(n, list(E.MISSILES)).values()), n)
 
 
 class Armes(unittest.TestCase):
-    def test_l_obus_manque_ce_qui_manoeuvre_la_lumiere_non(self):
+    def tir(self, arme, d, acc):
         b = bataille()
-        loin = 2400
-        self.assertLess(b._toucher("canon_rail", loin, .005, 800, 0)[0], b._toucher("canon_rail", loin, 0, 800, 0)[0] / 5)
-        self.assertGreater(b._toucher("laser_lourd", loin, .005, 800, .5)[0], 400)
+        b.nous.x = b.nous.y = b.eux.y = 0
+        b.eux.x, b.eux.vy = d, b.nous.vy
+        return b._toucher(arsenal.arme(arme), d, acc, 800)
 
-    def test_un_faisceau_s_etale(self):
+    def test_l_obus_manque_ce_qui_manoeuvre_la_lumiere_non(self):
+        self.assertLess(self.tir("canon_rail", 5500, .02), self.tir("canon_rail", 5500, 0) / 5)
+        self.assertEqual(self.tir("laser_lourd", 5500, .02), self.tir("laser_lourd", 5500, 0))
+
+    def test_un_laser_s_etale_un_faisceau_de_particules_non(self):
+        coup = lambda f, part: sum(E._effets(f, 200, part, 0, 0, 1).values())  # noqa: E731
+        self.assertLess(coup("laser", 1), coup("laser", .1) / 2)
+        self.assertEqual(coup("particules", 1), coup("particules", .1))
+
+    def test_les_particules_rendent_sourd_avant_de_tuer(self):
         b = bataille()
-        self.assertLess(b._toucher("laser_lourd", 8900, 0, 800, 0)[1], b._toucher("laser_lourd", 2000, 0, 800, 0)[1])
+        b._blesser_lui(E._effets("particules", 400, .5, 0, 200, 1))
+        self.assertGreater(b.sourd, 1000 - b.ennemi)
+
+    def test_les_statistiques_viennent_du_catalogue(self):
+        for k in arsenal.CANONS:
+            self.assertEqual(arsenal.arme(k)["portee"], OBJETS[k].valeurs["portee"])
+        self.assertGreater(len(arsenal.CANONS), 12)
+
+    def test_une_arme_lourde_prend_plusieurs_tourelles(self):
+        sues = {x for k in ("laser_x", "canon_rail") for g in OBJETS[k].requis for x in g}
+        self.assertNotIn("laser_x", arsenal.choisir_tourelles(2, sues))
+        self.assertIn("laser_x", arsenal.choisir_tourelles(3, sues))
+        self.assertEqual(arsenal.choisir_tourelles(2, sues, voulu=["canon_rail", "canon_rail"]), ["canon_rail"] * 2)
+
+    def test_une_arme_politique_demande_un_titre_et_un_ordre(self):
+        sues = {x for g in OBJETS["torpille_fission"].requis for x in g}
+        d = {"vaisseau": {"tuiles": []}, "savoir": {"etats": dict.fromkeys(sues, 2)}, "vie": {"quarts": {"armement": {"soute": {"torpille_fission": 2}}}}}
+        self.assertNotIn("torpille_fission", E.armes_du_bord(d)["charges"])
+        bord = E.armes_du_bord(d, ["nucleaire"])
+        self.assertEqual(arsenal.charger(12, bord["charges"], bord["soute"])["torpille_fission"], 2)
+        self.assertNotIn("torpille_fission", arsenal.charger(12, bord["charges"]))
+
+    def test_la_tete_qui_ecoute_ne_voit_pas_qui_se_tait(self):
+        b = bataille()
+        self.assertEqual(b._nez("missile_silence", b.signature()), 0)
+        b.actif = True
+        self.assertGreater(b._nez("missile_silence", b.signature()), 500)
 
     def test_les_tourelles_du_bord_ne_sont_pas_toutes_pareilles(self):
         d = {"vaisseau": {"tuiles": [{"type": "arme", "etat": 1000}] * 2 + [{"type": "moteur", "etat": 1000}]}, "savoir": {"etats": {"laser_combat": 1, "aimants_haute_temperature": 2, "essaims": 0}}}
         bord = E.armes_du_bord(d)
         self.assertEqual(len(set(bord["montures"])), 2)
-        self.assertNotIn("essaim", bord["charges"])
+        self.assertNotIn("missile_lourd", bord["charges"])
 
 
 class Pupitres(unittest.TestCase):

@@ -35,6 +35,20 @@ class Bord(unittest.TestCase):
         self.assertEqual(e["mission"]["vol"], autre["texte"])
         self.assertIn("accélération", e["mission"]["phase"])
 
+    def test_choisir_ses_missiles_a_quai(self):
+        j = Jeu()
+        a = j.etat()["port"]["armement"]
+        self.assertEqual(sum(m["nombre"] for m in a["missiles"]), a["total"])
+        e = j.agir({"type": "armement", "soute": {"leurre": 5}})
+        self.assertIsNone(e["refus"])
+        self.assertEqual({m["cle"]: m["nombre"] for m in e["port"]["armement"]["missiles"]}, {"penetrant": a["total"] - 5, "leurre": 5})
+        for faux in ({"soute": {"leurre": 99}}, {"soute": {"torpille_fission": 1}}, {"tourelles": ["canon_court"]}, {"tourelles": "x"}, {"soute": {"leurre": True}}, {"soute": {"x": 1}}):
+            self.assertIsNotNone(j.agir({"type": "armement", **faux})["refus"], faux)
+        j.agir({"type": "ligne", "ligne": "partir"})
+        self.assertIsNotNone(j.agir({"type": "armement", "soute": {}})["refus"])
+        j._lancer(lambda lire, ecrire: campagne.rencontrer(j.c, "chasseur", lire, ecrire))
+        self.assertEqual({m["cle"]: m["nombre"] for m in j.etat()["bataille"]["soute"]}["leurre"], 5)
+
     def test_le_plan_ne_revient_que_s_il_change(self):
         j = Jeu()
         e = j.etat()

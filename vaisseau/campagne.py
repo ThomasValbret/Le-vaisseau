@@ -10,6 +10,8 @@ try:
 except ImportError:
     personnel = None
 
+from societe import arsenal as SA
+
 from .abordage import BUTS, Abordage, jouer_abordage
 from .assaut import mener
 from .combat import ADVERSAIRES, Combat, jouer_combat, rencontre
@@ -57,7 +59,7 @@ def engager(c, adversaire, lire=None, **mission):
     if hasattr(lire, "bataille"):
         d["acceleration"] = PR.utile(c)[0]
         d["tolere"] = PR.limite(c)(1)        # ce que le corps le plus fragile du bord supporte pendant une heure
-        return Bataille(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, bord=armes_du_bord(d), noms=c.postes, **regles)
+        return Bataille(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, bord=armes_du_bord(d, SA.titres(c.societe, SA.BORD)), noms=c.postes, **regles)
     return Combat(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, **regles)
 
 

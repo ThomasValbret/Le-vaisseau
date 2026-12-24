@@ -20,13 +20,15 @@ from chantier import travaux as T
 from chantier import vie as V
 from chantier.carriere import Carriere
 from chantier.vaisseau import Interdit
+from societe import arsenal as SA
 
-from . import espace
+from . import arsenal, espace
 from .abordage import DUREE
 from .approche import Approche, Pourparlers
 from .assaut import QUESTIONS, Assaut
 from .campagne import rencontrer, tour
 from .moteur import OrdreInvalide
+from .sauvegarde import equiper
 from .section import CONSIGNES, ORDRES
 
 MINUTES_MAX, SECONDES_MAX = 240, 120
@@ -100,7 +102,7 @@ class Jeu:
         """Une demande de la page ; renvoie l'état. Une demande refusée ne change rien."""
         self.evenements, refus = [], None
         try:
-            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver}
+            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement}
             if not isinstance(d, dict) or d.get("type") not in actions:
                 raise Interdit("Demande inconnue.")
             actions[d["type"]](d)
@@ -139,6 +141,20 @@ class Jeu:
         def jouer(lire, ecrire):
             self.c, _ = tour(self.c, ligne, lire, ecrire)
         self._lancer(jouer)
+
+    def _armer(self):
+        """(tuiles de tourelle, missiles en soute, technologies, titres, ce que le capitaine a choisi)."""
+        d = self.c.exporter()
+        options = equiper(d)[1]
+        return sum(t["type"] == "arme" and t["etat"] >= 300 for t in d["vaisseau"]["tuiles"]), options["missiles"], espace.connues(d), SA.titres(self.c.societe, SA.BORD), espace.armement(d)
+
+    def _armement(self, d):
+        """Monter d'autres armes, charger d'autres missiles. On ne le fait qu'à quai."""
+        self._au_calme()
+        if self.c.mission:
+            raise Interdit("On ne change d'armes qu'à quai.")
+        nombre, total, sues, titres, voulu = self._armer()
+        self.c.vie["quarts"]["armement"] = arsenal.verifier({**voulu, **{k: d[k] for k in ("tourelles", "soute") if k in d}}, nombre, total, sues, titres)
 
     def _homme(self, d):
         self._au_calme()
@@ -240,7 +256,7 @@ class Jeu:
         else:
             attend = c.mission_suivante()
             r["port"] = {"missions": [{"n": i, "titre": o["titre"], "vers": o["vers"], "ordre": o.get("ordre", ""), "paie": o.get("indemnite", 0), "delai": o.get("delai", 0)} for i, o in enumerate(T.offres(c), 1)],
-                         "attend": {"titre": attend["titre"], "vers": attend["vers"], "ordre": attend.get("ordre", ""), "choisie": bool(c.choisie)}, "obstacles": c.empechements(), "travaux": len(c.travaux), **self._vols(attend)}
+                         "attend": {"titre": attend["titre"], "vers": attend["vers"], "ordre": attend.get("ordre", ""), "choisie": bool(c.choisie)}, "obstacles": c.empechements(), "travaux": len(c.travaux), **self._vols(attend), "armement": arsenal.vitrine(*self._armer())}
         r["en_route"] = bool(voyage)
         return r
 
