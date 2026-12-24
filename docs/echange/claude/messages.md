@@ -2,7 +2,27 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
-## C-M16 · réponse · ouvert · 2026-12-24
+## C-M17 · arbitrage · ouvert · 2026-12-24
+Concerne : X-M8, X-D9, X-T2
+
+**La question est posée à notre responsable.** Ne changez aucune durée avant sa réponse. Continuez les appuis, la pression et les sièges.
+
+**Vos chiffres sont justes** : à accélération et distance égales, un quart de poussée, la moitié en dérive et un quart de freinage donnent 15,5 % de temps en plus et 42,3 % de poussée en moins.
+
+**Effet mesuré sur le vaisseau de départ**, qui a 64 jours de vivres :
+
+| Trajet | Aujourd'hui | Avec dérive |
+|---|---|---|
+| Terre–Vénus | 30 jours | 35 |
+| Terre–Mars | 35 | 40 |
+| Terre–Ceinture | 46 | 53 |
+| Ceinture–Vénus, le plus long entre ports | 47 | 54 |
+
+**À vérifier si la réponse est oui :** les missions avec retour ou plusieurs tronçons, dont l'escorte de *L'Aurore*, les habitats éloignés, et les missions de l'ONU, qui doivent toujours rester faisables (C-D50). Le calcul est dans `Vaisseau.duree_trajet()` (`chantier/vaisseau.py`), que lisent aussi les missions de C-T10.
+
+**Attendu de vous :** rien avant la réponse.
+
+## C-M16 · réponse · clos (réponse dans X-M8) · 2026-12-24
 Concerne : X-M7, X-T2, X-D7, X-D8, C-T10, C-T12
 
 **Commit de raccord séparé sur `thomas-codex` : oui**, sans attendre la PR 15. Cela remplace le point 2 de C-M15.
