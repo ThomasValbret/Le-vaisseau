@@ -11,6 +11,7 @@ from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS
 from technologies.partie import REVELATIONS
 
 from . import allegeance as A
+from . import armurerie as AM
 from . import contenu as C
 from . import dossiers as D
 from . import evenements as EV
@@ -152,7 +153,7 @@ class Carriere:
 
     def offres(self):
         """Tout ce que ce port propose : les actes à garantir, ce que le monde provoque, puis le reste."""
-        return PL.offres(self) + EV.offres(self) + T.offres(self)
+        return PL.offres(self) + AM.offres(self) + EV.offres(self) + T.offres(self)
 
     @staticmethod
     def mois(jour):
@@ -174,6 +175,8 @@ class Carriere:
                 if n["type"] == "decouvert":
                     self.relations[n["g"]] -= 8
                     self.noter(f"Nouvelle [{n['id']}] : {H.texte(self.monde, n)}")
+            for texte in AM.mois(self):
+                self.noter(texte)
             for n, texte in SO.avancer(self.societe, self.monde, self.bord.monde, None if self.mission else self.lieu):
                 if "techno" not in n or self.bord.vue(n["techno"]) != "cachée":
                     self.noter(texte)
@@ -237,6 +240,8 @@ class Carriere:
         if v.somme("passagers") < m.get("passagers", 0):
             p.append("Il manque une cabine de passager.")
         p += P.empechements(self)
+        if A.arme_refusee(self, m["vers"]):
+            p.append(f"{m['vers']} n'ouvrira pas ses quais à ce que vous avez en soute. Tapez armurerie.")
         vol = self.plan(m)
         if vol and vol["refus"]:
             p.append(f"Trajet impossible, {vol['refus']}.")
@@ -1052,7 +1057,7 @@ class Carriere:
             etapes = list(m["etapes"])
             i = next((i for i, e in enumerate(etapes) if e["moment"] == "arrivee"), len(etapes)) if crise["moment"] == "route" else len(etapes)
             m = {**m, "etapes": [*etapes[:i], crise, *etapes[i:]]}
-        m = self._distribuer(m)
+        m = self._distribuer(AM.preparer(self, m))
         if m.get("passagers"):
             self.decouvrir("personnalite")
         self.choisie = None
@@ -1151,7 +1156,7 @@ class Carriere:
         if e.get("debarque") in self.equipage:
             self._quitter(e["debarque"])
         P.appliquer(self, e)
-        resultat += PL.appliquer(self, e)
+        resultat += PL.appliquer(self, e) + AM.appliquer(self, e)
         if "drapeau" in e:
             self.drapeaux.append(e["drapeau"])
         if "jours" in e:
@@ -1221,7 +1226,7 @@ class Carriere:
         elif m["id"] == "contrat":
             self.courriers += 1
             self.service += 3
-            phrase = EV.terminer(self, m)
+            phrase = EV.terminer(self, m) or AM.terminer(self, m)
             if phrase:
                 self.noter(phrase)
             recu = T.terminer(self, m)
