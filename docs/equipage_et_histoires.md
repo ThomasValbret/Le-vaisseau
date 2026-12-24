@@ -1,6 +1,6 @@
 # Équipage et histoires
 
-Complète les [règles du jeu](regles.md). Version 0.5, 24 décembre 2026. Propositions à discuter ; rien n'est encore codé.
+Complète les [règles du jeu](regles.md). Version 0.6, 24 décembre 2026. Une première partie est jouable : voir [La vie à bord](vie_a_bord.md). Le reste guide la suite.
 
 Le jeu repose sur deux plaisirs qui se nourrissent :
 

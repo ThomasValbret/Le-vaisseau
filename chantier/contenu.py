@@ -46,9 +46,9 @@ TUILES = {
     "reservoir": {"vide": True, "symbole": "E", "nom": "Réservoir d'ergols", "volume": 0.5, "composants": 1, "heures": 14, "niveau": 2, "poussee_jours": 40, "materiaux": METAUX},
     "reacteur": {"vide": True, "symbole": "R", "nom": "Réacteur à fusion", "volume": 2.0, "composants": 12, "heures": 80, "niveau": 3, "energie": 100, "chaleur": 60, "materiaux": ("acier", "titane")},
     "automate": {"vide": True, "symbole": "I", "nom": "Automate de zone", "volume": 0.1, "composants": 6, "heures": 16, "niveau": 2, "energie": -4, "chaleur": 1, "pilote": 8, "materiaux": METAUX},
-    "hangar": {"vide": True, "symbole": "Y", "nom": "Hangar à drones (2)", "volume": 0.6, "composants": 10, "heures": 40, "niveau": 3, "energie": -8, "chaleur": 4, "drones": 2, "materiaux": METAUX},
-    "navette": {"vide": True, "symbole": "N", "nom": "Baie de navette", "volume": 0.8, "composants": 12, "heures": 50, "niveau": 3, "energie": -3, "chaleur": 1, "materiaux": METAUX},
-    "baie_intrusion": {"symbole": "Q", "nom": "Baie d'intrusion", "volume": 0.3, "composants": 14, "heures": 40, "niveau": 3, "energie": -12, "chaleur": 8, "materiaux": METAUX},
+    "hangar": {"rang": 1, "vide": True, "symbole": "Y", "nom": "Hangar à drones (2)", "volume": 0.6, "composants": 10, "heures": 40, "niveau": 3, "energie": -8, "chaleur": 4, "drones": 2, "materiaux": METAUX},
+    "navette": {"rang": 1, "vide": True, "symbole": "N", "nom": "Baie de navette", "volume": 0.8, "composants": 12, "heures": 50, "niveau": 3, "energie": -3, "chaleur": 1, "materiaux": METAUX},
+    "baie_intrusion": {"rang": 2, "symbole": "Q", "nom": "Baie d'intrusion", "volume": 0.3, "composants": 14, "heures": 40, "niveau": 3, "energie": -12, "chaleur": 8, "materiaux": METAUX},
     "serre": {"symbole": "H", "nom": "Serre", "volume": 0.3, "composants": 3, "heures": 24, "niveau": 2, "energie": -12, "chaleur": 4, "nourrit": 1, "techno": "serre", "materiaux": PAROIS},
     "bouclier": {"vide": True, "symbole": "B", "nom": "Bouclier magnétique", "volume": 0.8, "composants": 10, "heures": 60, "niveau": 3, "energie": -40, "chaleur": 20, "techno": "bouclier", "materiaux": ("aluminium", "titane")},
 

@@ -76,7 +76,7 @@ Aucun événement n'est tiré d'une liste. Chaque mois, chaque faction regarde s
 
 **Vos choix entrent dans l'histoire.** Une vérité ou un mensonge devient un fait, avec ses suites. Un mensonge peut être découvert des mois plus tard : il faut alors aller s'expliquer. Un silence envers quelqu'un du bord revient aussi, et la confiance change la qualité de son travail.
 
-*Limites actuelles :* onze sortes de faits, un texte par sorte. Les nouvelles arrivent à bord sans délai. Les liens entre membres d'équipage ne sont pas encore simulés.
+*Limites actuelles :* onze sortes de faits, un texte par sorte. Les nouvelles arrivent à bord sans délai. Les liens nés du travail à bord ne pèsent pas encore sur les factions.
 
 ## 4. Le monde entre à bord
 

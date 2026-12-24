@@ -6,6 +6,7 @@ from pathlib import Path
 
 from chantier import histoire as H
 from chantier import contenu as C
+from chantier import vie as V
 from chantier.carriere import Carriere
 from chantier.interface import executer
 from chantier.missions import MISSIONS
@@ -381,6 +382,86 @@ class MisesAJour(unittest.TestCase):
         self.assertEqual(issues, {"repare", "blesse"})
 
 
+class VieABord(unittest.TestCase):
+    def voyage(self, jours=120, **reglages):
+        c = Carriere()
+        c.vie.update(reglages)
+        c.mission = {"contenu": {"etapes": []}, "etape": 0, "duree": jours, "jours": 0}
+        c._route(jours)
+        return c
+
+    def test_chaque_tache_est_complete(self):
+        self.assertGreaterEqual(len(V.TACHES), 30)
+        for k, t in V.TACHES.items():
+            with self.subTest(tache=k):
+                self.assertIn(t["service"], (None, *C.SPECIALITES))
+                self.assertLessEqual(set(t["quand"][0]), set(C.TUILES))
+                self.assertTrue(t["geste"] and t["base"] + t["tuile"] + t["personne"] > 0)
+                if t["suite"]:
+                    c = self.voyage(1)
+                    if t["suite"][0] == "use":
+                        c.vaisseau.placer((4, 5) if C.TUILES[t["quand"][0][0]]["lieu"] == "interieur" else (0, 0), t["quand"][0][0], "acier")
+                    c.vie["retards"][k] = 100
+                    avant = c.exporter()
+                    V._negligence(c, k)
+                    apres = c.exporter()
+                    self.assertEqual(c.vie["retards"][k], 75)
+                    self.assertTrue(any(avant[x] != apres[x] for x in ("vaisseau", "equipage", "mission", "credits", "relations"))
+                                    or avant["vie"]["fatigue"] != apres["vie"]["fatigue"])
+
+    def test_un_rythme_normal_suffit_au_depart(self):
+        c = self.voyage()
+        self.assertTrue(all(r < V.ALERTE for r in c.vie["retards"].values()))
+        self.assertTrue(any("30 jours sans faute" in t for _, t in c.journal))
+
+    def test_negliger_abime_le_vaisseau(self):
+        c = self.voyage(priorites={"reacteur": "arret"})
+        etats = [t["etat"] for _, t in c.vaisseau.tuiles() if t["type"] == "reacteur"]
+        self.assertLess(min(etats), 1000)
+        self.assertEqual(c.vie["series"]["cuisine"], 120)
+
+    def test_forcer_fatigue_et_fache(self):
+        calme, force = self.voyage(200, rythme="normal"), self.voyage(200, rythme="force")
+        self.assertGreater(force.vie["fatigue"], calme.vie["fatigue"])
+        self.assertLess(sum(force.vie["liens"].values()), sum(calme.vie["liens"].values()))
+        self.assertIn("dispute", {a["type"] for a in force.vie["affaires"]})
+
+    def test_une_affaire_devient_un_choix(self):
+        c = Carriere()
+        c.vie["affaires"] = [{"type": "dispute", "noms": ["Awa", "Jun"], "tache": "cuisine"}]
+        c.vie["liens"]["Awa|Jun"] = -30
+        c.partir()
+        while "ne se parlent plus" not in c.etape()["texte"]:
+            c.choisir(1)
+        c.choisir(1)
+        self.assertGreater(c.vie["liens"]["Awa|Jun"], 0)
+        self.assertEqual(c.vie["affaires"], [])
+
+    def test_deux_cents_personnes_dirigees_par_service(self):
+        c = Carriere()
+        for i in range(190):
+            c.equipage[f"P{i}"] = {"specialite": C.SPECIALITES[i % 9], "competence": 500, "technique": 300, "confiance": 500,
+                                   "grade": C.SOUS_OFFICIER if i % 10 == 0 else C.MATELOT}
+        c.regler_priorite("machines", "haute")
+        self.assertIn("ecole", V.besoins(c))
+        c.mission = {"contenu": {"etapes": []}, "etape": 0, "duree": 60, "jours": 0}
+        c._route(60)
+        self.assertTrue(all(r < V.ALERTE for r in c.vie["retards"].values()))
+
+    def test_decouverte_progressive(self):
+        c = Carriere()
+        self.assertNotIn("hangar", executer(c, "catalogue")[1])
+        self.assertNotIn("quipe rouge", executer(c, "postes")[1])
+        self.assertNotIn("cultures", V.besoins(c))
+        c.credits = 9999
+        c.poser("chassis", [(4, 9)])
+        with self.assertRaisesRegex(Interdit, "garant"):
+            c.poser("hangar", [(4, 9)])
+        c.service = 20
+        self.assertIn("hangar", executer(c, "catalogue")[1])
+        c.poser("hangar", [(4, 9)])
+
+
 class CarriereComplete(unittest.TestCase):
     def jouer(self, preference, graine="parole", tours=9):
         c, vus = Carriere(graine), 0
@@ -469,7 +550,7 @@ class Interface(unittest.TestCase):
         c = Carriere()
         with tempfile.TemporaryDirectory() as d:
             f = str(Path(d) / "partie.json")
-            for ligne in ("aide", "plan", "etat", "catalogue", "materiaux", "technos", "mission", "journal", "monde", "pourquoi 0", "fiche 3,3",
+            for ligne in ("aide", "plan", "etat", "catalogue", "materiaux", "technos", "mission", "journal", "monde", "pourquoi 0", "vie", "liens", "rythme calme", "priorite cuisine haute", "priorite machines basse", "quart cuisine", "fiche 3,3",
                           "poser coque 3,3 3,5 aluminium", "plan", "finir", "acquerir titane", "etudier titane", "installer ergols_optimises", "sortie", "retirer 4,3", "annuler",
                           "equipage", "postes", "partir", "1", "etat", f"sauver {f}", f"charger {f}", "dotation 1", "reparer", "jours 2"):
                 c, texte, suite = executer(c, ligne)
@@ -481,7 +562,7 @@ class Interface(unittest.TestCase):
     def test_erreurs_sans_plantage(self):
         c = Carriere()
         for ligne in ("", "poser", "poser coque", "poser coque a,b", "poser zzz 3,3", "poser coque 3,3 zzz", "jours", "jours x", "jours 0",
-                      "9", "fiche", "charger /nexiste/pas", "zzz", "poser coque 0,0 9999,9999", "acquerir zzz", "etudier zzz", "dotation 999", "pourquoi", "pourquoi x", "installer", "installer zzz", "installer titane", "pourquoi 99999", "recruter", "recruter zzz", "recruter machines 99", "recruter a b c",
+                      "9", "fiche", "charger /nexiste/pas", "zzz", "poser coque 0,0 9999,9999", "acquerir zzz", "etudier zzz", "dotation 999", "pourquoi", "pourquoi x", "rythme", "rythme zzz", "priorite", "priorite cuisine", "priorite zzz haute", "quart zzz", "installer", "installer zzz", "installer titane", "pourquoi 99999", "recruter", "recruter zzz", "recruter machines 99", "recruter a b c",
                       "nommer", "nommer second", "promouvoir", "promouvoir Maud", "debarquer", "debarquer Jun"):
             avant = c.exporter()
             c, _, suite = executer(c, ligne)

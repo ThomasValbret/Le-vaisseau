@@ -4,13 +4,14 @@ from hashlib import sha256
 
 from . import contenu as C
 from . import histoire as H
+from . import vie as V
 from .missions import COURRIERS, MISSIONS
 from .vaisseau import Interdit, Vaisseau, recette
 
 HEURES_QUAI = 8      # par personne et par jour de chantier
 HEURES_ROUTE = 3     # temps libre en route, pour étudier
 PAR_TACHE = 2        # deux personnes au plus sur une tuile
-SAUVEGARDE = 3
+SAUVEGARDE = 4
 
 
 class Carriere:
@@ -25,6 +26,7 @@ class Carriere:
         self.poses = {t: 0 for t in C.TECHNOLOGIES}
         self.equipage = {n: dict(p, confiance=500) for n, p in C.EQUIPAGE.items()}
         self.monde = H.nouveau(self.graine)
+        self.vie = V.nouvelle()
         self.postes = dict(C.POSTES_DEPART)   # poste d'officier -> nom
         self.recrues = 0                      # engagées pendant cette escale
         self.travaux, self.drapeaux = [], []
@@ -151,7 +153,14 @@ class Carriere:
         etats = [self.technos[k] for k in (C.TUILES[type_].get("techno"), C.MATERIAUX[materiau]["techno"]) if k]
         return C.TUILES[type_]["heures"] * {C.UTILISE: 2, C.COMPRIS: 1, C.MAITRISE: 0.75}[min(etats, default=C.COMPRIS)]
 
+    def connue(self, type_):
+        """Les équipements avancés se découvrent avec les grades et les technologies."""
+        t = C.TUILES[type_]
+        return self.rang >= t.get("rang", 0) and (not t.get("techno") or self.rang >= C.TECHNOLOGIES[t["techno"]]["rang"])
+
     def _verifier_moyens(self, type_, materiau):
+        if self.rang < C.TUILES[type_].get("rang", 0):
+            raise Interdit(f"{C.TUILES[type_]['nom']} : l'ONU ne confie cet équipement qu'à un {C.GRADES[C.TUILES[type_]['rang']]['nom'].lower()}.")
         t, m, niveau = C.TUILES[type_], C.MATERIAUX[materiau], C.LIEUX[self.lieu]["niveau"]
         for techno in (t.get("techno"), m["techno"]):
             if techno and self.technos[techno] == C.INCONNU:
@@ -379,6 +388,7 @@ class Carriere:
         for _ in range(jours):
             self._un_jour()
             self.quai += 1
+            V.a_quai(self)
             self._travailler(HEURES_QUAI, False)
             if self.quai > delai and (self.quai - delai) % 5 == 1:
                 self.relations["ONU"] -= 1
@@ -506,6 +516,25 @@ class Carriere:
         self.postes = {k: v for k, v in self.postes.items() if v != nom}
         del self.equipage[nom]
 
+    # --- Vie à bord ------------------------------------------------------------------
+    def regler_rythme(self, rythme):
+        if rythme not in V.RYTHMES:
+            raise Interdit("Rythmes : " + ", ".join(V.RYTHMES) + ".")
+        self.vie["rythme"] = rythme
+
+    def regler_priorite(self, cible, niveau):
+        """cible : une tâche, ou tout un service. À 200 personnes, on dirige par service."""
+        if cible not in V.besoins(self) and cible not in C.SPECIALITES:
+            raise Interdit("Donnez une tâche ou un service, comme dans l'écran vie.")
+        if niveau not in V.PRIORITES:
+            raise Interdit("Niveaux : " + ", ".join(V.PRIORITES) + ".")
+        self.vie["priorites"][cible] = niveau
+
+    def prendre_quart(self, tache):
+        if tache not in V.besoins(self):
+            raise Interdit("Cette tâche n'existe pas à bord. Tapez vie.")
+        self.vie["quart"] = tache
+
     # --- Missions -------------------------------------------------------------------
     def _agrandir_cale(self):
         """Un grade plus élevé donne accès à une cale plus grande ; elle ne rétrécit jamais."""
@@ -530,6 +559,11 @@ class Carriere:
             raise Interdit("Départ refusé :\n- " + "\n- ".join(obstacles))
         m = self.mission_suivante()
         duree = self.trajet(m)
+        affaire = V.etape(self)
+        if affaire:  # après les évènements de la route, avant l'arrivée
+            etapes = list(m["etapes"])
+            i = next((i for i, e in enumerate(etapes) if e["moment"] == "arrivee"), len(etapes))
+            m = {**m, "etapes": [*etapes[:i], affaire, *etapes[i:]]}
         self.mission = {"contenu": m, "etape": -1, "duree": duree, "jours": 0}
         if "fait" in m:
             H.fait(self.monde, m["fait"])["porte"] = True
@@ -559,6 +593,7 @@ class Carriere:
             self.mission["jours"] += 1
             self.credits = max(0, self.credits + self.solde_nette())
             self._travailler(HEURES_ROUTE, True)
+            V.journee(self)
 
     def _avancer(self):
         m, etapes = self.mission, self.mission["contenu"]["etapes"]
@@ -590,8 +625,9 @@ class Carriere:
         self.credits = max(0, self.credits + e.get("credits", 0))
         for p in self.equipage.values() if "confiance_tous" in e else ():
             p["confiance"] = min(1000, max(0, p["confiance"] + e["confiance_tous"]))
-        if "confiance" in e:
-            nom, delta = e["confiance"]
+        if "lien" in e and all(n in self.equipage for n in e["lien"][:2]):
+            V.lier(self, *e["lien"], "veillee")
+        for nom, delta in [*e.get("confiances", ()), *([e["confiance"]] if "confiance" in e else ())]:
             if nom in self.equipage:
                 self.equipage[nom]["confiance"] = min(1000, max(0, self.equipage[nom]["confiance"] + delta))
         if "fait" in self.mission["contenu"]:
@@ -654,7 +690,7 @@ class Carriere:
         self.mission = None
 
     # --- Sauvegarde -------------------------------------------------------------------
-    CHAMPS = ("graine", "jour", "lieu", "credits", "service", "relations", "stock", "technos", "poses", "equipage", "monde", "postes", "recrues",
+    CHAMPS = ("graine", "jour", "lieu", "credits", "service", "relations", "stock", "technos", "poses", "equipage", "monde", "vie", "postes", "recrues",
               "travaux", "drapeaux", "acte", "courriers", "reportee", "mission", "quai", "journal")
 
     def exporter(self):

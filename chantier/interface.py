@@ -4,6 +4,7 @@ from pathlib import Path
 
 from . import contenu as C
 from . import histoire as H
+from . import vie as V
 from .carriere import Carriere
 from .vaisseau import Interdit, recette
 
@@ -14,6 +15,10 @@ BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           jours N | finir                     passe N jours, ou finit les travaux
 ÉQUIPAGE  equipage | postes | recruter SPÉCIALITÉ N | debarquer NOM
           promouvoir NOM | nommer POSTE NOM   sous-officier, puis poste d'officier
+À BORD    vie | liens                         les tâches du voyage, et qui s'entend avec qui
+          rythme calme|normal|force           heures de service par jour, contre la fatigue
+          priorite TÂCHE|SERVICE NIVEAU       haute, normale, basse ou arret
+          quart TÂCHE                         la tâche que vous partagez avec l'équipage
 MONDE     monde | pourquoi N                  les faits récents, et la chaîne de leurs causes
 ÉVOLUER   dotation N                          N crédits relationnels ONU contre de l'acier
           acquerir TECHNO | etudier TECHNO | installer TECHNO
@@ -83,7 +88,11 @@ def ecran_catalogue(c):
     lignes = [f"{'TUILE':14} {'S':2} {'MASSE*':>7} {'PRIX*':>6} {'HEURES':>6} NIV  EFFET"]
     noms = {"energie": "énergie", "chaleur": "chaleur", "evacue": "évacue", "air": "air pour", "couchages": "couchages",
             "passagers": "passager", "rations": "rations", "poussee": "poussée", "poussee_jours": "jours d'ergols", "nourrit": "nourrit", "pilote": "machines pilotées", "drones": "drones"}
+    inconnues = 0
     for k, t in C.TUILES.items():
+        if not c.connue(k):
+            inconnues += 1
+            continue
         m = t["materiaux"][0]
         tonnes, comp = recette(k, m)
         effets = ", ".join(f"{n} {t[e]:+}" if e == "energie" else f"{n} {t[e]}" for e, n in noms.items() if t.get(e))
@@ -91,6 +100,8 @@ def ecran_catalogue(c):
         verrou = " [technologie requise]" if t.get("techno") and not c.technos[t["techno"]] else ""
         lignes.append(f"{k:14} {t['symbole']:2} {tonnes + comp * .5:7.1f} {tonnes * c.prix(m) + comp * C.PRIX_COMPOSANT:6.0f} "
                       f"{t['heures']:6} {t['niveau']:3}  {effets}{verrou}")
+    if inconnues:
+        lignes.append(f"… {inconnues} équipements restent à découvrir.")
     return "\n".join(lignes + [f"* avec le premier matériau possible, aux prix de {c.lieu}."])
 
 
@@ -129,21 +140,55 @@ def ecran_monde(c):
     return "\n".join(lignes)
 
 
+def ecran_vie(c):
+    v, couv = c.vie, V.couverture(c)
+    besoin, fait = (sum(x[i] for x in couv.values()) for i in (0, 1))
+    lignes = [f"Rythme {v['rythme']} ({V.RYTHMES[v['rythme']]} h par jour), fatigue {v['fatigue']:.0f} %. Travail du jour : {fait:.0f} h faites sur {besoin:.0f}.",
+              f"Votre quart : {V.TACHES[v['quart']]['nom'].lower() if v['quart'] else 'aucun (quart TÂCHE)'}."]
+    for s in (*C.SPECIALITES, None):
+        taches = [k for k in couv if V.TACHES[k]["service"] == s]
+        if taches:
+            chef = c.postes.get(V.CHEFS.get(s, ""))
+            lignes.append(f"{(s or 'tous').upper()}" + (f", dirigé par {chef}" if chef else ""))
+        for k in taches:
+            r = v["retards"].get(k, 0)
+            etat = "négligé" if r >= V.ALERTE else "en retard" if r >= 20 else "à jour"
+            p = v["priorites"].get(k) or v["priorites"].get(s) or ""
+            lignes.append(f"  {k:12} {V.TACHES[k]['nom']:28} {couv[k][1]:5.1f}/{couv[k][0]:<5.1f} h  {etat:9} {v['series'].get(k, 0):4} j  {p}".rstrip())
+    return "\n".join(lignes)
+
+
+def ecran_liens(c):
+    forts = sorted(((n, k) for k, n in c.vie["liens"].items() if abs(n) >= 10), key=lambda x: -abs(x[0]))[:20]
+    mots = lambda n: "proches" if n >= V.AMIS else "s'entendent" if n > 0 else "s'évitent" if n > V.FACHES else "fâchés"
+    return "\n".join(f"  {k.replace('|', ' et '):36} {n:+4}  {mots(n)}" for n, k in forts) or "Personne ne se connaît encore vraiment."
+
+
 def ecran_postes(c):
-    lignes = []
+    lignes, caches = [], 0
     for k, p in C.POSTES.items():
+        if k not in c.postes and p["effectif"] > c.personnes() * 2:
+            caches += 1
+            continue
         qui = c.postes.get(k) or ("vacant" if c.personnes() >= p["effectif"] else f"dès {p['effectif']} personnes")
         lignes.append(f"  {k:14} {p['nom']:27} {qui:18} {p['effet']}")
+    if caches:
+        lignes.append(f"  … {caches} autres postes apparaîtront quand le bord grandira.")
     return "\n".join(lignes)
 
 
 def ecran_technos(c):
     lignes = []
     for k, t in C.TECHNOLOGIES.items():
+        if t["rang"] > c.rang and not c.technos[k]:
+            continue
         cout = " + ".join(f"{n} {f}" for f, n in t["cout"].items())
         i = t.get("installation")
         pose = "" if not i else "  installée" if k in c.vaisseau.ameliorations else f"  à installer : {C.INSTALLATIONS[i['type']][0]}, {i['champ']} x{i['facteur']}"
         lignes.append(f"{k:18} {t['nom']:24} {C.ETATS_TECHNO[c.technos[k]]:10} coût : {cout:20} {C.GRADES[t['rang']]['nom']}{pose}")
+    caches = sum(t["rang"] > c.rang and not c.technos[k] for k, t in C.TECHNOLOGIES.items())
+    if caches:
+        lignes.append(f"… {caches} autres technologies restent à découvrir.")
     return "\n".join(lignes)
 
 
@@ -204,7 +249,7 @@ def executer(c, ligne):
 
     try:
         ecrans = {"plan": ecran_plan, "etat": ecran_etat, "catalogue": ecran_catalogue, "materiaux": ecran_materiaux,
-                  "technos": ecran_technos, "equipage": ecran_equipage, "postes": ecran_postes, "monde": ecran_monde, "mission": ecran_mission,
+                  "technos": ecran_technos, "equipage": ecran_equipage, "postes": ecran_postes, "monde": ecran_monde, "vie": ecran_vie, "liens": ecran_liens, "mission": ecran_mission,
                   "journal": lambda c: "\n".join(f"[jour {j}] {t}" for j, t in c.journal) or "Rien encore.", "aide": lambda c: AIDE}
         if cmd in ecrans:
             return c, ecrans[cmd](c), True
@@ -267,6 +312,15 @@ def executer(c, ligne):
             if not 0 <= n < len(c.monde["faits"]):
                 raise Interdit("Ce fait n'existe pas. Tapez monde.")
             return c, "\n".join(H.pourquoi(c.monde, n)), True
+        if cmd == "rythme":
+            c.regler_rythme(argument())
+            return c, ecran_vie(c), True
+        if cmd == "priorite":
+            c.regler_priorite(argument(), args[1] if len(args) > 1 else "")
+            return c, ecran_vie(c), True
+        if cmd == "quart":
+            c.prendre_quart(argument())
+            return c, f"Vous prenez votre part : {V.TACHES[args[0]]['geste']}.", True
         if cmd == "installer":
             r = c.installer(argument())
             return c, f"{H.maj(r['nom'])} : {r['taches']} tâche(s), {r['heures']} heures, {r['cout']} crédits.", True

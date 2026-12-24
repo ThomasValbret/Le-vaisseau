@@ -63,6 +63,8 @@ Une technologie passe par trois états utiles : **utilisée** (chantier de nivea
 
 **Drones, navette, équipe rouge.** Une rencontre peut survenir en route : épave à secourir, personnalité à recueillir, drone de blocus, intrusion dans les réseaux. On peut toujours accoster par le sas, ou couper les réseaux et piloter à la main. Un hangar à drones, une navette, un hacker ou une équipe rouge ouvrent de meilleures issues.
 
+**Découvrir peu à peu.** Le catalogue, les technologies et les postes ne montrent que ce qui est proche. Le hangar et la navette demandent le grade de capitaine garant, la baie d'intrusion celui de capitaine d'escorte.
+
 ## 4. L'équipage et ses postes
 
 *La Parole* part avec **10 personnes**, vous compris. Trois postes d'officier sur douze sont tenus : chef mécanicien, chef navigateur, médecin de bord.
@@ -126,7 +128,7 @@ Certains choix demandent un équipement en état de marche. Bâtir le vaisseau o
 - Le vaisseau s'affiche en lettres. La vue graphique lira le même plan, fourni par `Vaisseau.exporter()`.
 - Un vaisseau de 200 personnes est vérifié par un test qui part avec de l'argent illimité. Personne n'y est encore arrivé en jouant normalement.
 - Les sous-officiers encadrent tout le bord, pas encore un service précis.
-- Les personnalités, les liens et les besoins de l'équipage ne jouent pas encore sur le chantier.
+- Les liens jouent en voyage, voir [La vie à bord](vie_a_bord.md), mais pas encore sur le chantier.
 - Les prix et les gains n'ont été essayés que par des parties automatiques. L'argent devient sans doute trop facile après le premier acte.
 
 ## 9. Pour développer
@@ -134,6 +136,7 @@ Certains choix demandent un équipement en état de marche. Bâtir le vaisseau o
 - `chantier/contenu.py` : matériaux, tuiles, technologies, lieux, grades, équipage, postes, plan de départ.
 - `chantier/missions.py` : les missions et leurs choix.
 - `chantier/histoire.py` : l'histoire du monde, ses causes et les missions qui en naissent.
+- `chantier/vie.py` : les tâches du voyage, la fatigue et les liens.
 - `chantier/vaisseau.py` : la grille, l'étanchéité et les bilans, sans affichage.
 - `chantier/carriere.py` : le chantier, l'équipage, les monnaies, les missions, la sauvegarde.
 
