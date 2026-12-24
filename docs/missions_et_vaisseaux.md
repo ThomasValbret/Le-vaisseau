@@ -82,16 +82,16 @@ Une mission ne compte que pour un éclat. Une mission trop facile pour votre gra
 
 | Modèle | Origine | Équipage | Prix | Grade | Autres conditions |
 |---|---|---|---|---|---|
-| `cargo` | Fonderies de Régolithe | 14 | 18 900 crédits | liaison | confiance 10 |
+| `cargo` | Fonderies de Régolithe | 14 | 19 400 crédits | liaison | confiance 10 |
 | `aviso` | Bureau des garants | 16 | 30 influence | garant | ONU |
-| `contrebandier` | la Dérive | 20 | 57 100 crédits | garant | confiance 15, corsaire ou pirate |
-| `prospecteur` | Coopérative des glaciers | 22 | 44 300 crédits | garant | confiance 12 |
+| `contrebandier` | la Dérive | 20 | 57 700 crédits | garant | confiance 15, corsaire ou pirate |
+| `prospecteur` | Coopérative des glaciers | 22 | 44 800 crédits | garant | confiance 12 |
 | `temoin` | Familles de Pallas | 24 | 25 influence | garant | confiance 20, *Les voix de Pallas* |
 | `hopital` | Équipages sans pavillon | 34 | 45 influence | garant | confiance 20, *La flotte blanche* |
 | `fregate` | Bureau des garants | 45 | 80 influence | escorte | ONU, antimissiles |
 | `ishtar` | École d'Ishtar | 48 | 70 influence | escorte | confiance 20, composite |
-| `tharsis` | Compagnie de Tharsis | 60 | 113 200 crédits | escorte | confiance 20, *Essai d'un moteur*, plasma |
-| `porte_drones` | Tessel | 90 | 110 200 crédits | commodore | confiance 25, une technologie de drones |
+| `tharsis` | Compagnie de Tharsis | 60 | 122 600 crédits | escorte | confiance 20, *Essai d'un moteur*, plasma |
+| `porte_drones` | Tessel | 90 | 114 400 crédits | commodore | confiance 25, une technologie de drones |
 | `croiseur` | Bureau des garants | 120 | 160 influence | commodore | ONU, bouclier |
 | `amiral` | Bureau des garants | 200 | 260 influence | commodore | ONU, escorte de *L'Aurore*, une technologie de fusion ou de champ |
 | `patrouilleur` | Bureau des garants | 28 | 35 influence | garant | ONU |
@@ -100,27 +100,27 @@ Une mission ne compte que pour un éclat. Une mission trop facile pour votre gra
 | `briseur` | Bureau des garants | 85 | 150 influence | commodore | ONU, une technologie |
 | `ambulance` | Équipages sans pavillon | 12 | 18 influence | liaison | confiance 10 |
 | `arche` | Équipages sans pavillon | 40 | 60 influence | escorte | confiance 20 |
-| `chroniqueur` | Gazette des témoins | 12 | 46 900 crédits | liaison | confiance 8 |
-| `solidaire` | Mains nues | 14 | 31 900 crédits | liaison | confiance 10 |
-| `veilleur` | Veilleurs | 20 | 53 500 crédits | garant | confiance 12 |
-| `sentinelle` | Tessel | 30 | 62 000 crédits | escorte | confiance 15, une technologie |
-| `muet` | Tessel | 24 | 63 000 crédits | escorte | confiance 20, une technologie |
-| `eclaireur` | Société Proxima | 36 | 69 400 crédits | escorte | confiance 15 |
-| `vedette` | Régie de la Lune | 10 | 52 200 crédits | liaison | confiance 6 |
+| `chroniqueur` | Gazette des témoins | 12 | 47 400 crédits | liaison | confiance 8 |
+| `solidaire` | Mains nues | 14 | 32 400 crédits | liaison | confiance 10 |
+| `veilleur` | Veilleurs | 20 | 54 100 crédits | garant | confiance 12 |
+| `sentinelle` | Tessel | 30 | 68 400 crédits | escorte | confiance 15, une technologie |
+| `muet` | Tessel | 24 | 63 600 crédits | escorte | confiance 20, une technologie |
+| `eclaireur` | Société Proxima | 36 | 71 400 crédits | escorte | confiance 15 |
+| `vedette` | Régie de la Lune | 10 | 52 700 crédits | liaison | confiance 6 |
 | `douanier` | Régie de la Lune | 24 | 30 influence | garant | confiance 10 |
-| `grue` | Fonderies de Régolithe | 30 | 25 200 crédits | garant | confiance 12 |
-| `monolithe` | Fonderies de Régolithe | 100 | 62 900 crédits | commodore | confiance 25, une technologie |
-| `vraquier` | Azote et Acides | 16 | 31 300 crédits | liaison | confiance 10 |
-| `haut_vent` | Azote et Acides | 18 | 52 500 crédits | garant | confiance 14, une technologie |
-| `jardin` | École d'Ishtar | 26 | 55 000 crédits | garant | confiance 12 |
+| `grue` | Fonderies de Régolithe | 30 | 26 400 crédits | garant | confiance 12 |
+| `monolithe` | Fonderies de Régolithe | 100 | 68 500 crédits | commodore | confiance 25, une technologie |
+| `vraquier` | Azote et Acides | 16 | 31 800 crédits | liaison | confiance 10 |
+| `haut_vent` | Azote et Acides | 18 | 53 000 crédits | garant | confiance 14, une technologie |
+| `jardin` | École d'Ishtar | 26 | 55 800 crédits | garant | confiance 12 |
 | `clinique` | École d'Ishtar | 28 | 35 influence | garant | confiance 15 |
-| `remorqueur` | Compagnie de Tharsis | 12 | 52 000 crédits | liaison | confiance 8 |
-| `usine` | Compagnie de Tharsis | 70 | 65 500 crédits | escorte | confiance 18 |
-| `cuirasse` | Compagnie de Tharsis | 150 | 242 700 crédits | commodore | confiance 30, sans l'ONU, une technologie |
-| `citerne` | Coopérative des glaciers | 12 | 27 700 crédits | liaison | confiance 8 |
-| `foreur` | Mines de Cérès | 30 | 44 600 crédits | garant | confiance 12 |
-| `fourgon` | Mines de Cérès | 34 | 99 900 crédits | escorte | confiance 15, une technologie |
-| `loup` | Dérive | 40 | 117 700 crédits | escorte | confiance 20, corsaire ou pirate |
+| `remorqueur` | Compagnie de Tharsis | 12 | 52 200 crédits | liaison | confiance 8 |
+| `usine` | Compagnie de Tharsis | 70 | 70 100 crédits | escorte | confiance 18 |
+| `cuirasse` | Compagnie de Tharsis | 150 | 260 500 crédits | commodore | confiance 30, sans l'ONU, une technologie |
+| `citerne` | Coopérative des glaciers | 12 | 28 200 crédits | liaison | confiance 8 |
+| `foreur` | Mines de Cérès | 30 | 50 300 crédits | garant | confiance 12 |
+| `fourgon` | Mines de Cérès | 34 | 107 300 crédits | escorte | confiance 15, une technologie |
+| `loup` | Dérive | 40 | 128 600 crédits | escorte | confiance 20, corsaire ou pirate |
 
 La technologie doit être connue de celui que l'on sert ou du port d'origine. Il faut aussi se trouver dans ce port. Les prix en crédits suivent les coûts de l'époque.
 

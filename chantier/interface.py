@@ -10,6 +10,7 @@ from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS, libelle_eff
 
 from . import allegeance as A
 from . import armurerie as AM
+from . import besoins as B
 from . import carte as CA
 from . import contenu as C
 from . import dossiers as D
@@ -33,6 +34,7 @@ BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           dossier NOM                         études, notes, états de service, et l'avis du second
           promouvoir NOM | nommer POSTE NOM   sous-officier, puis poste d'officier ; « abordage » est ouvert à tous
 À BORD    vie | liens                         les tâches du voyage, et ce que l'on voit à table
+          besoins                            repas, eau, toilettes, sommeil, compagnie, intimité et déchets ; larguer
           rythme calme|normal|force           heures de service par jour, contre la fatigue
           priorite TÂCHE|SERVICE NIVEAU       haute, normale, basse ou arret
           quart TÂCHE                         la tâche que vous partagez avec l'équipage
@@ -244,6 +246,21 @@ def ecran_vie(c):
             p = v["priorites"].get(k) or v["priorites"].get(s) or ""
             lignes.append(f"  {k:12} {V.TACHES[k]['nom']:28} {couv[k][1]:5.1f}/{couv[k][0]:<5.1f} h  {etat:9} {v['series'].get(k, 0):4} j  {p}".rstrip())
     return "\n".join(lignes)
+
+
+def ecran_besoins(c):
+    b = B.bilan(c)
+
+    def dire(x):
+        return "comblé" if x < 25 else "correct" if x < 45 else "manque" if x < B.DUR else "GRAVE"
+    lignes = ["Le bord : " + " ; ".join(f"{B.NOMS[k].lower()} {dire(x)}" for k, x in b["bord"].items()) + ".",
+              *(f"  {s:14} {len(g['noms']):3} pers.  humeur {g['humeur']:3} %  le plus dur : {B.NOMS[max(g['manques'], key=g['manques'].get)].lower()}" for s, g in b["groupes"].items()),
+              f"Déchets : {_virgule(b['dechets'])} t, place pour {_virgule(b['place'])} t. En route, larguer les jette dans l'espace."]
+    return "\n".join(lignes + [f"{a} et {z} vivent ensemble." for a, z in b["couples"]])
+
+
+def _virgule(x):
+    return f"{x:.2f}".replace(".", ",")
 
 
 def ecran_liens(c):
@@ -513,7 +530,7 @@ def executer(c, ligne):
 
     try:
         ecrans = {"plan": ecran_plan, "carte": CA.ecran, "capitaine": ecran_capitaine, "camp": ecran_camp, "etat": ecran_etat, "catalogue": ecran_catalogue, "materiaux": ecran_materiaux,
-                  "technos": ecran_technos, "contrats": ecran_contrats, "port": ecran_port, "equipage": ecran_equipage, "postes": ecran_postes, "monde": ecran_monde, "vie": ecran_vie, "liens": ecran_liens, "mission": ecran_mission, "missions": ecran_missions, "vol": ecran_vol, "moteurs": ecran_moteurs, "vaisseaux": ecran_vaisseaux,
+                  "technos": ecran_technos, "contrats": ecran_contrats, "port": ecran_port, "equipage": ecran_equipage, "postes": ecran_postes, "monde": ecran_monde, "vie": ecran_vie, "besoins": ecran_besoins, "liens": ecran_liens, "mission": ecran_mission, "missions": ecran_missions, "vol": ecran_vol, "moteurs": ecran_moteurs, "vaisseaux": ecran_vaisseaux,
                   "journal": lambda c: "\n".join(f"[jour {j}] {t}" for j, t in c.journal) or "Rien encore.", "aide": lambda c: AIDE}
         if cmd == "regler":
             c.regler(argument().lower(), args[1].lower() if len(args) > 1 else "")
@@ -611,6 +628,8 @@ def executer(c, ligne):
                 return c, E.ecran(c.societe, c.monde, cmd, " ".join(args)), True
             except ValueError as e:
                 raise Interdit(str(e))
+        if cmd == "larguer":
+            return c, f"{_virgule(B.larguer(c))} t larguées.", True
         if cmd == "rythme":
             c.regler_rythme(argument())
             return c, ecran_vie(c), True

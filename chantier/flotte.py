@@ -48,7 +48,7 @@ def _pieces(n):
     quartiers = [dortoirs[i:i + 12] for i in range(0, len(dortoirs), 12)]
     soutes = lot("soute")
     reste += [soutes[i:i + 16] for i in range(0, len(soutes), 16)]
-    return [p for p in ([*lot("pilotage", "transmissions")], lot("archive", "baie_intrusion"), *quartiers, lot("cuisine"), lot("cabine"), lot("medical"), lot("serre"),
+    return [p for p in ([*lot("pilotage", "transmissions")], lot("archive", "baie_intrusion"), *quartiers, lot("cuisine", "carre", "sanitaires"), lot("alcove", "cabine"), lot("medical"), lot("serre"),
                         lot("recycleur"), *reste, lot("atelier"), lot("navette", "hangar"), lot("bouclier"), lot("reservoir"), lot("reacteur")) if p]
 
 
@@ -121,6 +121,9 @@ def composer(modele):
         bord = gens + n.get("cabine", 0)
         n["recycleur"] = n.get("recycleur", 0) + ceil(bord / C.TUILES["recycleur"]["air"])
         n["soute"] = n.get("soute", 0) + ceil(bord * m["jours"] / C.TUILES["soute"]["rations"])
+        n["sanitaires"] = n.get("sanitaires", 0) + ceil(bord / C.TUILES["sanitaires"]["hygiene"])
+        n["carre"] = n.get("carre", 0) + bord // C.TUILES["carre"]["reunit"]
+        n["alcove"] = n.get("alcove", 0) + bord // 30
         n["reservoir"] = 1
         for _ in range(300):
             v = _dessiner(n, parois)

@@ -22,7 +22,7 @@ Sans choix de votre part, La Parole essaie la longue dérive, puis la demi-déri
 
 **Les améliorer.** Il y a trois voies :
 
-- **les technologies**, qui agissent chacune sur une caractéristique d'un moteur ;
+- **les technologies**, qui agissent chacune sur une caractéristique d'un moteur. Chaque moteur a plusieurs mécanismes, en plusieurs générations : pour l'ionique, les réflecteurs ioniques, puis les réflecteurs ioniques améliorés, mais aussi les grilles en carbone ou les faisceaux jumelés ;
 - **le réglage**, `regler MOTEUR RÉGLAGE`, deux jours à quai avec un bon mécanicien. Il prend d'un côté ce qu'il donne de l'autre : `poussee`, `economie`, `endurance`, `nerveux` ou `standard` ;
 - **le chantier** : plus de moteurs, d'autres réservoirs, une coque plus légère.
 
@@ -79,6 +79,8 @@ Trois autres ne se montent pas sur votre vaisseau : la **voile à micro-ondes**,
 | `relais` | un émetteur lance, les moteurs à fusion arrêtent | un seul émetteur suffit, au départ |
 | `survol` | ne jamais freiner | sondes et drones seulement |
 
+**Aux deux bouts**, il faut quitter l'orbite du port, puis se mettre en orbite à l'arrivée. Avec la fusion, cela prend une dizaine d'heures. Un moteur très faible sort en spirale pendant des semaines : l'ionique seul demande plus d'un mois pour quitter la Terre.
+
 ## 5. Ce que les corps supportent
 
 Le vaisseau va au rythme de la personne la plus fragile. Un corps ordinaire, allongé, supporte 6 g quelques minutes, 3,5 g une heure, 1,4 g dix jours.
@@ -103,4 +105,5 @@ La fusion de 2155 pousse à un centième de g. Cette limite ne compte donc qu'av
 - `chantier/contenu.py` : les caractéristiques de chaque tuile. Un effet de technologie s'écrit `tuile.champ`, en pourcentage : `poussee`, `ejection`, `duree`, `allumage`, `lateral`, ou `tonnes` pour un réservoir.
 - `chantier/propulsions.py` : `PROPULSIONS`, `ALLURES` et `REGLAGES`, une ligne chacune. `voler()` calcule un tronçon sans connaître la partie. `caracteristiques(c, moteur)` rend les valeurs du bord.
 - `c.plan(mission)` rend le vol retenu, et `c.mission["plan"]` celui en cours. `phase(plan, f)` dit ce qui se passe à la fraction f d'un tronçon.
+- `phases(plan)` découpe le voyage, orbites comprises : `[{nom, jours, acceleration}]`.
 - `utile(c, heures, habite, delai)` rend l'accélération tenable pour une manœuvre, `translation(c)` celle de côté.
