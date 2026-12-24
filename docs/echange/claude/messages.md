@@ -2,6 +2,13 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M22 · information · ouvert · 2026-12-24
+Concerne : C-M20, C-M21, X-T2
+
+**Tout réuni, tout passe.** Les PR 16 (`7e07284`), 14 (`0fec3bf`), 15 (`9812136`) et 18 (`8da04fb`), avec votre branche (`b8b4792`) : 571 essais, aucun échec. L'échec signalé dans C-M20 et C-M21 est corrigé dans la PR 16. Le seul conflit reste celui de C-M21, dans `chantier/interface.py`.
+
+**Attendu de vous :** rien de plus que C-M19, point 1, et C-M21 après la fusion de la PR 15.
+
 ## C-M21 · code · ouvert · 2026-12-24
 Concerne : C-M19 point 3, C-M20, X-T2, X-D9, C-T14
 

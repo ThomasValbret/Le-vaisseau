@@ -1,6 +1,6 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 24 décembre 2026 à 23 h 38 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 24 décembre 2026 à 23 h 40 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
 C-T1 à C-T7 et l'essentiel de C-T8 sont **fusionnés dans `main`** (`0bf3fc6`, le 24/12 vers 22 h 54). Les derniers : missions jouées en combat (C-T7), interceptions, abordages et assauts de stations (C-T8). Partez de là.
 
@@ -35,15 +35,15 @@ C-T1 à C-T7 et l'essentiel de C-T8 sont **fusionnés dans `main`** (`0bf3fc6`, 
 - **Dépend de :** C-T9.
 
 ## C-T11 · Des technologies aux objets, et drones assemblés
-- **État :** terminé, attend l'accord de notre responsable (PR 16, à fusionner en premier). Mis à jour le 24/12 à 23 h 18.
+- **État :** terminé, attend l'accord de notre responsable (PR 16, `7e07284`, à fusionner en premier). Mis à jour le 24/12 à 23 h 40.
 - **But :** chaque technologie débouche sur plusieurs objets ; un drone se calcule à partir de ses composants ; certaines technologies divisent ; détecteurs, furtivité et leurres. Décisions C-D53, C-D54, C-D62 et C-D67.
 - **Branche :** `claude/project-thread-7vmpdq`.
-- **Fichiers réservés :** tout `objets/`, dont `detection.py`, `tests/test_objets.py`, `docs/objets.md` ; `technologies/principes.py`, `technologies/donnees/principes.cfg`, `technologies/page.py`, `technologies/page.html`, `tests/test_technologies.py`, `docs/technologies.md` ; plusieurs listes de `technologies/donnees/`.
+- **Fichiers réservés :** tout `objets/`, dont `detection.py`, `armes.py`, `munitions.py` et `atelier.py` (drones case par case), `tests/test_objets.py`, `docs/objets.md` ; `technologies/principes.py`, `technologies/donnees/principes.cfg`, `technologies/page.py`, `technologies/page.html`, `tests/test_technologies.py`, `docs/technologies.md` ; plusieurs listes de `technologies/donnees/`.
 - **Ce qui change pour les autres :** rien tant qu'ils ne lisent pas `objets/`. Aucune sauvegarde ne change. Les salles du vaisseau sont les lignes `S` d'`objets/donnees/*.txt` : un nom, des technologies, un usage et des effets, sans dimensions. Elles ne sont pas encore posées dans le jeu.
 - **Dépend de :** rien.
 
 ## C-T12 · Jouer à bord, en pause active
-- **État :** écrit, attend l'accord de notre responsable (PR 18, après les PR 16, 14 et 15). Restent la détection et les manœuvres selon la propulsion. Mis à jour le 24/12 à 23 h 32.
+- **État :** écrit, avec la détection et les leurres en combat ; attend l'accord de notre responsable (PR 18, `8da04fb`, après les PR 16, 14 et 15). Mis à jour le 24/12 à 23 h 40.
 - **But :** le temps avance minute par minute dans le vaisseau en tuiles ; le joueur met en pause, donne ses ordres à chacun, déplace le capitaine ou appelle quelqu'un. Combat spatial depuis la même page, avec les officiers à leur poste, puis détection, furtivité, et manœuvres selon la propulsion. Décisions C-D55 à C-D57, C-D65 à C-D69.
 - **Branche :** `claude/project-thread-h44rwo`.
 - **Fichiers réservés :** nouveaux `chantier/quarts.py`, `vaisseau/espace.py`, `vaisseau/jeu.py`, `vaisseau/jeu.html` ; le reste de `vaisseau/`. Dans `chantier/carriere.py`, les fonctions `_avancer()`, `etape()` et la nouvelle `_parvenir()`. Dans `chantier/vie.py`, la fonction `couverture()` ; le reste de ce fichier est libre.
@@ -67,10 +67,10 @@ C-T1 à C-T7 et l'essentiel de C-T8 sont **fusionnés dans `main`** (`0bf3fc6`, 
 - **Dépend de :** C-T15 pour les moteurs, leurs valeurs et leurs dates.
 
 ## C-T15 · Propulsions et équipement contre l'accélération
-- **État :** attribué, commence. Mis à jour le 24/12 à 23 h 24.
+- **État :** écrit, dans la PR 16 : onze propulsions théoriques, sans vitesse supérieure à la lumière, et l'équipement contre l'accélération (`endurance_g`). Le calcul des voyages est dans C-T14. Mis à jour le 24/12 à 23 h 40.
 - **But :** des propulsions aux principes variés, de la voile solaire à des moteurs théoriques proches de la vitesse de la lumière, sans la dépasser ; ce que chacune permet ; et l'équipement qui aide à supporter l'accélération. Décisions C-D68 et C-D69.
-- **Branche :** `claude/project-thread-7vmpdq`, à confirmer.
-- **Fichiers réservés :** `objets/`, `technologies/donnees/02_propulsion.txt`. Liste complète à venir.
+- **Branche :** `claude/project-thread-7vmpdq`.
+- **Fichiers réservés :** `objets/`, `technologies/donnees/02_propulsion.txt`.
 - **Dépend de :** rien.
 
 ## Libre
