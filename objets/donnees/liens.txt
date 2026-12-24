@@ -153,3 +153,15 @@ preuve_vulnerabilite | console_blanche, analyste_attaque
 mandat_visite | verificateur, sapeur
 prise_controle | charge_intrusion, bras_capture
 chantier_accueil | ferrailleur, tunnel
+radar_balayage | tourelles_coursive, canon_ponctuel
+maser_poursuite | canon_rail, laser_ponctuel
+autodirecteur_infrarouge | missile_leger, contre_missile
+autodirecteur_radar | contre_missile, missile_lourd
+missile_antiradar | module_frappe
+contre_autodirecteur | poste_brouillage
+autodirecteur_multimode | intercepteur_lointain
+leurres_calibres | berceau_leurres
+leurres_algorithmes | berceau_leurres, meneur
+revetement_large_bande | silence, peau_froide
+module_furtif | chambre_silence
+radiateurs_orientables | paroi_camouflee, radiateur_gouttes

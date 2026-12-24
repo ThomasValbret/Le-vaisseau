@@ -21,16 +21,18 @@ DONNEES = Path(__file__).parent / "donnees"
 TYPES = {
     "salle": ("salle du vaisseau", 600, 6, 40), "materiel": ("matériel de salle", 150, 2, 12), "personnel": ("métier", 30, 0, 0), "outil": ("outil personnel", 10, 0, 2),
     "salle_station": ("salle de station", 20000, 100, 2000), "materiel_station": ("matériel de station", 1500, 10, 120),
-    "arme": ("arme", 400, 4, 24), "defense": ("défense", 300, 4, 20), "composant": ("composant de drone", 80, 1, 6), "existant": ("déjà dans le jeu", 0, 0, 0),
+    "arme": ("arme", 400, 4, 24), "defense": ("défense", 300, 4, 20), "composant": ("composant de drone", 80, 1, 6), "detecteur": ("détecteur", 350, 5, 20), "furtivite": ("furtivité", 300, 3, 24),
+    "munition": ("pièce de munition", 25, 1, 3), "existant": ("déjà dans le jeu", 0, 0, 0),
 }
-LETTRES = dict(zip("SMPOHEADCX", TYPES))
+LETTRES = dict(zip("SMPOHEADCTFUX", TYPES))
 GENRES_ARME = ("cinetique", "faisceau", "missile", "essaim", "brouilleur", "intrusion")
 GENRES_DEFENSE = ("canon", "laser", "antimissile", "leurre", "bouclier", "blindage", "durcissement", "garde_ia")
 SUPPORTS = {"d": "drone", "b": "bord", "s": "station"}
-TEXTES = ("dans", "specialite", "place", "genre", "sur", "risque")   # valeurs qui ne sont pas des nombres
+TEXTES = ("dans", "specialite", "place", "genre", "sur", "risque", "canal", "mode", "niveau", "chercheur", "famille", "politique")   # valeurs qui ne sont pas des nombres
 GAIN_VERSION, VERSION_MAX = 0.08, 5
 # Ce qu'une version n'améliore pas : poids, besoins, et ce qui décrit l'objet.
-FIXES = {"masse", "kw", "chaleur", "prises", "attaches", "longueur", "g_max", "passagers", "cadence", "portee", "munitions", "signature"}
+FIXES = {"masse", "kw", "chaleur", "prises", "attaches", "longueur", "g_max", "passagers", "cadence", "portee", "munitions", "signature", "nombre", "vue", "emet", "porte", "emports", "places", "ergols_munition", "tetes", "vol"}
+CANAUX = ("thermique", "optique", "radar", "emissions", "sillage", "neutrinos")   # par où l'on se trahit, voir detection.py
 
 
 @dataclass(frozen=True)
@@ -72,7 +74,15 @@ class Objet:
     def ameliorees(self, sues):
         """Les valeurs de l'objet pour qui connaît ces technologies : les avantages montent, les défauts restent."""
         gain = 1 + GAIN_VERSION * (self.version(sues) - 1)
-        return {k: v if k in FIXES or v < 0 else round(v * gain) for k, v in self.valeurs.items()}
+
+        def mieux(k, v):
+            if self.type == "furtivite" and k in CANAUX and v < 0:
+                return max(-90, round(v * gain))          # on ne disparaît jamais tout à fait
+            if k == "portee" and "canal" in self.details:
+                return round(v * gain)                    # voir plus loin est le progrès d'un détecteur
+            return v if k in FIXES or v < 0 else round(v * gain)
+
+        return {k: mieux(k, v) for k, v in self.valeurs.items()}
 
     def sur(self, support):
         """L'arme ou la défense se monte-t-elle sur un « drone », le « bord » ou une « station » ?"""
@@ -125,16 +135,22 @@ def sues(bord, etat=UTILISEE):
     return {k for k, e in bord.etats.items() if e >= etat}
 
 
-def accessibles(bord):
+def permis(id_, titres=()):
+    """Une arme politique ne s'obtient ni par le savoir ni par l'argent : il faut un titre, voir societe/. titres : régimes détenus."""
+    regime = OBJETS[id_].details.get("politique")
+    return regime is None or regime in titres
+
+
+def accessibles(bord, titres=()):
     """{objet: « fabriquer » ou « acheter »} pour un bord. On ne fabrique que ce que l'on comprend."""
     utilisees, comprises = sues(bord), sues(bord, COMPRISE)
-    return {k: "fabriquer" if o.ouvert(comprises) else "acheter" for k, o in OBJETS.items() if not o.type.endswith("station") and o.ouvert(utilisees)}
+    return {k: "fabriquer" if o.ouvert(comprises) else "acheter" for k, o in OBJETS.items() if not o.type.endswith("station") and o.ouvert(utilisees) and permis(k, titres)}
 
 
-def fabricables(monde, lieu):
-    """Ce qu'un lieu sait faire à la date du monde."""
+def fabricables(monde, lieu, titres=()):
+    """Ce qu'un lieu sait faire à la date du monde, et a le droit de faire."""
     ici = {k for k in monde.connues if monde.disponible(k, lieu)}
-    return [k for k, o in OBJETS.items() if o.ouvert(ici)]
+    return [k for k, o in OBJETS.items() if o.ouvert(ici) and permis(k, titres)]
 
 
 def arme(id_, sues=()):

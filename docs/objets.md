@@ -7,20 +7,26 @@ python3 -m objets                       # combien d'objets de chaque type
 python3 -m objets techno fusion_pulsee  # ce sur quoi débouche une technologie
 python3 -m objets fiche laser_leger     # un objet
 python3 -m objets modeles               # les drones courants
+python3 -m objets plan ligne            # le plan d'un drone, case par case
+python3 -m objets arme canon_rail tourelle 2
+python3 -m objets missiles              # les munitions assemblées
 python3 -m objets drone chassis_leger tuyere_chimique reservoir_drone pile_drone cerveau_simple canon_court
 ```
 
 | Type | Nombre |
 |---|---|
-| Salles du vaisseau | 78 |
-| Matériel de salle | 80 |
-| Métiers | 48 |
-| Outils personnels | 31 |
-| Salles de station | 59 |
-| Matériel de station | 37 |
-| Armes | 20 |
-| Défenses | 19 |
-| Composants de drone | 55 |
+| Salles du vaisseau | 91 |
+| Matériel de salle | 95 |
+| Métiers | 56 |
+| Outils personnels | 36 |
+| Salles de station | 68 |
+| Matériel de station | 39 |
+| Armes | 41 |
+| Défenses, leurres compris | 26 |
+| Composants de drone | 73 |
+| Détecteurs | 13 |
+| Furtivité | 10 |
+| Pièces de munition | 25 |
 | Objets déjà dans le jeu, reliés à leurs technologies | 88 |
 
 Une technologie qui améliore un objet en donne une meilleure version : 8 % d'avantages en plus, cinq fois au maximum. Les poids, les besoins et les défauts ne changent pas. Les objets déjà présents dans `chantier/` et `societe/` sont cités par leur identifiant, sans être redéfinis.
@@ -28,6 +34,72 @@ Une technologie qui améliore un objet en donne une meilleure version : 8 % d'av
 ## Armes et défenses
 
 Six genres d'armes : cinétique, faisceau, missile, essaim, brouilleur, intrusion. Huit genres de défenses : canon, laser, antimissile, leurre, bouclier, blindage, durcissement, garde IA. Chaque défense a une efficacité de 0 à 1000 contre chaque genre d'arme. Aucune ne pare tout. Plusieurs défenses se complètent : chacune agit sur ce que les autres laissent passer.
+
+### Familles
+
+Les familles d'armes et leurs défauts s'inspirent d'Aurora 4X. Les chiffres sont à nous.
+
+| Famille | Force | Faiblesse |
+|---|---|---|
+| Laser | touche aussitôt, perce, ignore le bouclier magnétique | faiblit avec la distance |
+| Canon électromagnétique | frappe aussi fort de loin | un obus s'esquive |
+| Obus guidé | corrige sa route | cher, frappe moins fort |
+| Canon à cadence rapide, grenaille | arrêtent missiles et essaims | ne percent rien, portée courte |
+| Plasma | dévastateur | de tout près seulement |
+| Faisceau de particules | même force au bout de sa course, grille l'électronique | arrêté par un bouclier |
+| Muons | ignorent bouclier et blindage | peu de dégâts, arme lourde et tardive |
+| Micro-ondes | trois fois plus efficaces contre un bouclier, endorment les machines | rien contre la coque |
+| Missiles | portée, choix de la charge | se comptent, s'interceptent, se trompent de cible |
+
+La même arme se monte **fixe**, **en tourelle** (suit une cible rapide), **jumelée**, **quadruple**, **dans l'axe** (plus forte, une seule, droit devant), **compacte** (légère et lente) ou **en caisson** (tout part d'un coup).
+
+### Qui décide du tir
+
+| Conduite | Précision | Avant de tirer | Risque |
+|---|---|---|---|
+| À la main | normale | 10 s | l'erreur humaine |
+| Assistée | +15 % | 5 s | faible |
+| Sous veto : la machine tire si personne ne dit non | +25 % | 3 s | un intrus peut s'en servir |
+| Autonome | +35 % | 1 s | se trompe plus, se pirate mieux, demande un titre |
+| En réseau | +50 % | 1 s | toute l'escadrille se trompe ensemble, demande un titre |
+
+### Armes politiques
+
+Quatre régimes : `nucleaire`, `antimatiere`, `relativiste`, `autonome`. La technologie et l'argent ne suffisent pas, pour personne : ni le bord, ni un port, ni un tiers. Il faut un titre, que donne `societe/arsenal.py` : autorisation, partage, parrain ou vol. La fission militaire est connue de tous dès 2155 ; seul le titre manque.
+
+### Assembler une munition
+
+Un corps, un moteur, une charge, un nez, et ce qui tient encore dedans : réservoir, tri des leurres, guidage final, seconde chance, leurres, peau furtive, têtes multiples. Chaque pièce prend de la place et du poids. Le résultat s'emploie partout où l'on attend une arme.
+
+### Quand une arme arrive
+
+Une partie des technologies militaires de paliers 1 et 2 manque encore au monde en 2155, et chaque filière avance à son rythme, de trois fois plus lent à trois fois plus rapide. Sur seize parties, le laser ultraviolet arrive entre 2155 et 2223, les têtes multiples entre 2155 et 2214. Les antimissiles, le guidage autonome et le tir rapproché sont toujours connus.
+
+## Voir et se cacher
+
+On se trahit par six canaux : la chaleur, la lumière renvoyée, l'écho radar, les émissions, le sillage du moteur et les neutrinos du réacteur. Un détecteur n'en lit qu'un.
+
+- **Passifs** : infrarouge, télescope, goniomètre, radar passif, récepteurs dispersés, pisteur de sillage, neutrinos. Ils ne se montrent pas.
+- **Actifs** : radar, maser, laser, polarimètre, radar à photons corrélés. Ils éclairent, et on les entend de plus loin qu'ils ne voient.
+
+La portée d'un détecteur passif suit la racine carrée de la signature, celle d'un actif sa racine quatrième. Un vaisseau moteur allumé se voit à 60 000 km. Froid, peint et de profil, il reste incertain vers 20 000 km. Il ne disparaît jamais.
+
+| Contre-mesure | Ce qu'elle cache | Son prix |
+|---|---|---|
+| Radiateurs rentrés | la chaleur, de partout | elle s'accumule |
+| Radiateurs orientés | la chaleur, d'un seul côté | on brille davantage de l'autre |
+| Peinture absorbante, revêtements | radar, un peu la lumière | la coque chauffe un peu plus |
+| Antennes muettes | les émissions | on parle moins |
+| Tuyère diluée | le sillage | de la masse et de l'énergie |
+| Module de furtivité | presque tout, à moitié | lourd, tardif, gourmand |
+
+Les munitions chercheuses suivent la chaleur, l'écho radar, les émissions, ou les trois premiers sens à la fois. La furtivité baisse leur guidage. Contre un missile antiradar, il suffit de se taire.
+
+**Leurres.** Une IA compare et finit par trouver le vrai vaisseau, d'autant plus vite qu'elle lit plusieurs canaux. Au bout de deux minutes face à une bonne IA, un leurre simple ne vaut presque plus rien, un leurre calibré par ordinateur tient à moitié. Un leurre conduit par algorithme échange son rôle avec le vaisseau et tient dix minutes, si le bord a la puissance de calcul.
+
+**Par étapes.** Le jeu montre ces règles une à une, selon ce que le bord connaît : voir et être vu, se faire discret, choisir ses yeux, tromper, tromper une machine. Un adversaire n'a jamais plus d'une étape d'avance.
+
+Dans `objets/detection.py` : `signature(etat)`, `distance_detection`, `chance_detection`, `chance_impact`, `credibilite`, `etape(sues)`, `etape_adverse`. Distances en km, temps en secondes, chances sur 1000. Les mêmes fonctions servent aux deux camps. Les portées sont réglées pour le combat du jeu, pas pour le réalisme.
 
 ## Un drone
 
@@ -43,20 +115,43 @@ Un drone est refusé, avec la raison, s'il manque d'attaches, de charge utile, d
 
 Les adversaires sont faits des mêmes composants. La guerre électronique marche donc dans les deux sens : on y résiste en se protégeant, ou avec une IA capable de finir seule.
 
+### L'atelier : construire case par case
+
+`objets/atelier.py` construit un drone comme `chantier/vaisseau.py` construit un vaisseau, avec ses propres pièces. Le châssis donne une grille, de 4 à 40 cases, l'avant en haut.
+
+- Un moteur se pose là où son jet peut sortir. Armes, yeux et radiateurs touchent l'extérieur.
+- Une arme ne tire que des côtés où elle voit le vide. Un affût voisin en fait une tourelle ou une arme axiale.
+- Une masse mal répartie coûte de l'accélération. L'inertie suit la place réelle des pièces.
+- Un cerveau collé à un réacteur chauffe et perd un quart de ses moyens.
+- Un coup touche d'abord ce qui est devant. Une plaque encaisse pour ce qu'elle cache, une soute à munitions touchée blesse ses voisines.
+- **Un drone porte des armes et d'autres drones**, eux-mêmes construits ici. Trois étages au plus, avec les systèmes gigognes.
+
+Les adversaires ont des plans faits de la même façon : `atelier.modele(id)`.
+
+## Propulsions et accélération
+
+Onze propulsions s'ajoutent à la fusion, chacune avec son principe : eau salée nucléaire, explosions extérieures, voile à micro-ondes, laser à photons recyclés, voile à fragments, piste d'ergols, voile magnétique poussée par des ions, chapelet de projectiles, collecteur interstellaire, fusée photonique, trou noir. Aucune ne dépasse la lumière. Les cinq dernières ont une date plancher, entre 2180 et 2250. La nef à 99 % de la lumière peut venir de quatre voies différentes selon la partie.
+
+`endurance_g`, en %, dit ce qu'une salle, un matériel, un métier ou un outil ajoute à l'accélération qu'un corps supporte : siège moulé, cuve d'immersion, respiration liquide, injection, combinaison. Un vaisseau sans équipage n'en a pas besoin. Les voyages se calculent dans `chantier/propulsions.py`.
+
 ## Pour les autres parties du jeu
 
 | Appel | Rend |
 |---|---|
 | `objets.catalogue.de_techno(id)` | objets ouverts, objets améliorés |
-| `objets.catalogue.accessibles(bord)` | `{objet: "fabriquer" ou "acheter"}` |
-| `objets.catalogue.fabricables(monde, lieu)` | ce qu'un lieu sait faire aujourd'hui |
+| `objets.catalogue.accessibles(bord, titres)` | `{objet: "fabriquer" ou "acheter"}` |
+| `objets.catalogue.fabricables(monde, lieu, titres)` | ce qu'un lieu sait faire aujourd'hui |
 | `objets.catalogue.arme(id, sues)`, `defense(id, sues)` | valeurs de combat |
 | `objets.catalogue.parade(genre, defenses)` | part arrêtée, sur 1000 |
+| `objets.armes.fiche(arme, monture, conduite, sues)` | portée, recharge, dégâts, chaleur, vitesse, étalement |
+| `objets.armes.chance_toucher`, `degats` | pour ce qui se pointe ; les munitions chercheuses passent par `detection.chance_impact` |
+| `objets.munitions.Munition(pieces, sues)` | une munition ; `.objet` s'emploie comme une arme |
+| `objets.atelier.Plan`, `composer`, `modele`, `pieces` | construire un drone |
 | `objets.drones.assembler(composants, sues)`, `modele(id, sues)` | un drone ; `.profil()` pour le combat |
 | `objets.drones.groupe(drones)` | profil d'une escadrille |
 | `objets.drones.gene(profil_a, profil_b)` | ce que A retire à B par brouillage |
 
-`sues` est l'ensemble des technologies connues, donné par `objets.catalogue.sues(bord)`.
+`sues` est l'ensemble des technologies connues, donné par `objets.catalogue.sues(bord)`. `titres` est l'ensemble des régimes politiques détenus.
 
 Les salles, le matériel, les métiers et les outils ne sont pas encore posés dans `chantier/` ni dans `societe/`. Les noms des salles du vaisseau peuvent changer avec le travail de Codex sur les locaux.
 
@@ -68,4 +163,4 @@ Une ligne dans `objets/donnees/` :
 type | identifiant | nom | technologies | usage [valeurs]
 ```
 
-Types : S salle, M matériel, P métier, O outil, H salle de station, E matériel de station, A arme, D défense, C composant de drone, X objet existant. Dans les technologies, `a, b/c, +d` veut dire a, et b ou c, et d l'améliore. Toutes les valeurs sont des conventions de jeu, à régler en jouant.
+Types : S salle, M matériel, P métier, O outil, H salle de station, E matériel de station, A arme, D défense, C composant de drone, T détecteur, F furtivité, U pièce de munition, X objet existant. Dans les technologies, `a, b/c, +d` veut dire a, et b ou c, et d l'améliore. Toutes les valeurs sont des conventions de jeu, à régler en jouant.
