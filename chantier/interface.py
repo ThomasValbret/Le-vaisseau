@@ -10,6 +10,7 @@ from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS, libelle_eff
 
 from . import allegeance as A
 from . import contenu as C
+from . import dossiers as D
 from . import flotte as F
 from . import histoire as H
 from . import personnel as P
@@ -26,8 +27,9 @@ BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           retirer X,Y | reparer | annuler     deux coins = un rectangle
           jours N | finir                     passe N jours, ou finit les travaux
 ÉQUIPAGE  equipage | postes | recruter SPÉCIALITÉ N | debarquer NOM
+          dossier NOM                         études, notes, états de service, et l'avis du second
           promouvoir NOM | nommer POSTE NOM   sous-officier, puis poste d'officier ; « abordage » est ouvert à tous
-À BORD    vie | liens                         les tâches du voyage, et qui s'entend avec qui
+À BORD    vie | liens                         les tâches du voyage, et ce que l'on voit à table
           rythme calme|normal|force           heures de service par jour, contre la fatigue
           priorite TÂCHE|SERVICE NIVEAU       haute, normale, basse ou arret
           quart TÂCHE                         la tâche que vous partagez avec l'équipage
@@ -146,6 +148,10 @@ def ecran_materiaux(c):
     return "\n".join(lignes)
 
 
+def _note(n):
+    return f"{n:g}".replace(".", ",")
+
+
 def ecran_equipage(c):
     capacite, matelots, rendement = c.encadrement()
     grades = [p["grade"] for p in c.equipage.values()]
@@ -156,7 +162,7 @@ def ecran_equipage(c):
     postes = {n: ", ".join(C.POSTES[k]["nom"] for k, x in c.postes.items() if x == n) for n in c.postes.values()}
     tries = sorted(c.equipage.items(), key=lambda e: (ordre.index(e[1]["grade"]), e[1]["specialite"], -e[1]["competence"]))
     for nom, p in tries[:40]:
-        lignes.append(f"  {nom:18} {C.RANGS_COMBAT[p['grade']] if p['specialite'] == 'combat' else p['grade']:14} {p['specialite']:13} {p['competence'] // 10:3} %  chantier {int(p['technique']) // 10:3} %  confiance {p['confiance'] // 10:3} %  épargne {p['epargne']:5}  {postes.get(nom, '')}".rstrip())
+        lignes.append(f"  {nom:18} {C.RANGS_COMBAT[p['grade']] if p['specialite'] == 'combat' else p['grade']:14} {p['specialite']:13} {p['competence'] // 10:3} %  chantier {int(p['technique']) // 10:3} %  école {_note(c.dossier(nom)['moyenne']):>4}/20  épargne {p['epargne']:5}  {postes.get(nom, '')}".rstrip())
     if len(tries) > 40:
         lignes.append(f"  … et {len(tries) - 40} autres.")
     return "\n".join(lignes)
@@ -189,8 +195,8 @@ def ecran_camp(c):
     for statut, camp, refus in A.offres(c):
         lignes.append(f"  rallier {statut:9} {H.LE[camp] if camp else ''}".rstrip() + (f"   [{refus}]" if refus else ""))
     meneur, bande = A.mutins(c)
-    if bande:
-        lignes.append(f"À bord, {len(bande)} personne(s) ne vous suivent plus.")
+    if D.murmures(c, bande):
+        lignes.append(f"{c.postes['second']} vous prévient : on parle bas dans les coursives, et l'on se tait quand vous entrez.")
     return "\n".join(lignes)
 
 
@@ -230,9 +236,20 @@ def ecran_vie(c):
 
 
 def ecran_liens(c):
-    forts = sorted(((n, k) for k, n in c.vie["liens"].items() if abs(n) >= 10), key=lambda x: -abs(x[0]))[:20]
-    mots = lambda n: "proches" if n >= V.AMIS else "s'entendent" if n > 0 else "s'évitent" if n > V.FACHES else "fâchés"
-    return "\n".join(f"  {k.replace('|', ' et '):36} {n:+4}  {mots(n)}" for n, k in forts) or "Personne ne se connaît encore vraiment."
+    vus = D.vus(c)
+    return "\n".join(f"  {a} et {b} " + ("sont toujours à la même table." if amis else "ne se parlent plus.") for a, b, amis in vus[:20]) or "Rien ne vous a frappé à table."
+
+
+def ecran_dossier(c, nom=""):
+    d = c.dossier(nom)
+    s, grade = d["service"], C.RANGS_COMBAT[d["grade"]] if d["specialite"] == "combat" else d["grade"]
+    postes = [p.lower() for p in d["postes"]]
+    lignes = [f"{d['nom']}, {d['age']} ans, {', '.join([grade, *postes])}. A grandi {H.SUR[d['origine']]}." + (" Au repos." if d["au_repos"] else ""),
+              *(f"  {x}" for x in d["diplomes"]),
+              f"Notes sur 20, moyenne {_note(d['moyenne'])} : " + " ; ".join(f"{k.lower()} {_note(n)}" for k, n in d["notes"].items()) + ".",
+              f"Dernière évaluation : {d['specialite']} {d['evaluation']} %, chantier {d['chantier']} %.",
+              f"À bord depuis {s['jours']} jour(s). Missions : {s['missions']}, dont {s['eclats']} d'éclat. Blessures : {s['blessures']}."]
+    return "\n".join(lignes + [d["avis"]] * bool(d["avis"]))
 
 
 def ecran_postes(c):
@@ -435,6 +452,8 @@ def executer(c, ligne):
             return c, ecran_champ(c, " ".join(args).lower()), True
         if cmd == "techno":
             return c, ecran_techno(c, argument()), True
+        if cmd == "dossier":
+            return c, ecran_dossier(c, " ".join(args)), True
         if cmd == "contrat":
             signe = c.contrat(argument())
             return c, ("Signé" if signe else "Résilié") + f" : {C.CONTRATS[args[0]]['nom']}.", True

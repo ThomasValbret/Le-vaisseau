@@ -12,6 +12,7 @@ from technologies.partie import REVELATIONS
 
 from . import allegeance as A
 from . import contenu as C
+from . import dossiers as D
 from . import evenements as EV
 from . import flotte as F
 from . import histoire as H
@@ -44,10 +45,10 @@ class Carriere:
         self.relations = {f: 0 for f in C.FACTIONS} | {"ONU": 10}
         self.stock = {m: 0.0 for m in C.MATERIAUX} | {"acier": 20.0}
         self.poses = {}                       # technologie -> tuiles posées par l'équipage
-        self.equipage = {n: dict(p, confiance=500, **self._etat_civil(n, 24, 22)) for n, p in C.EQUIPAGE.items()}
+        self.equipage = {n: D.entree(dict(p, confiance=500, **self._etat_civil(n, 24, 22)), 1) for n, p in C.EQUIPAGE.items()}
         n = H.tirage(self.graine, "capitaine")
         nom = f"{C.PRENOMS[n % len(C.PRENOMS)]} {C.NOMS[n // 100 % len(C.NOMS)]}"
-        self.capitaine = {"nom": nom, "specialite": "navigation", "competence": 700, "technique": 200, "grade": C.OFFICIER, **self._etat_civil(nom, 34, 12), "epargne": 120}
+        self.capitaine = D.entree({"nom": nom, "specialite": "navigation", "competence": 700, "technique": 200, "grade": C.OFFICIER, **self._etat_civil(nom, 34, 12), "epargne": 120}, 1)
         self.anciens = []                     # capitaines précédents : nom, jour, cause
         self.allegeance = A.nouvelle()
         self.griefs = []                      # ce que l'on reproche au capitaine
@@ -177,6 +178,10 @@ class Carriere:
             if self.choisie and self.choisie["type"] == "depeche" and self.societe["depeches"].get(self.choisie["pli"], {}).get("etat") != "attend":
                 self.choisie = None
                 self.noter("La dépêche n'a pas attendu : un autre vaisseau garant l'a emportée.")
+
+    def dossier(self, nom=""):
+        """Ce que le capitaine peut lire sur quelqu'un : jamais sa confiance ni ses liens."""
+        return D.dossier(self, nom)
 
     def personnes(self, mission=None):
         return len(self.equipage) + 1 + (mission or {}).get("passagers", 0)
@@ -430,6 +435,7 @@ class Carriere:
             blesse = valides[H.tirage(self.graine, "blesse", self.jour) % 2]
             repos = P.repos(self, blesse, C.REPOS_BLESSURE // (2 if self.postes.get("medecin") else 1))
             self.equipage[blesse]["repos"] = self.jour + repos
+            D.compter(self.equipage[blesse], "blessures")
             self.decouvrir("amputation")
             self.noter(f"Sortie interrompue : {blesse} se blesse, {repos} jours de repos.")
             texte = self.journal[-1][1]
@@ -668,7 +674,7 @@ class Carriere:
             nom = self._nom_libre(n)
             competence = 300 + n // 1000 % 451
             technique = competence if specialite == "machines" else 100 + n // 10**6 % 251
-            self.equipage[nom] = {"specialite": specialite, "competence": competence, "technique": technique, "grade": C.MATELOT, "confiance": 500, **self._etat_civil(nom, 20, 22)}
+            self.equipage[nom] = D.entree({"specialite": specialite, "competence": competence, "technique": technique, "grade": C.MATELOT, "confiance": 500, **self._etat_civil(nom, 20, 22)}, self.jour)
             self.recrues += 1
             noms.append(nom)
         P.recrue(self, specialite, nombre)
@@ -893,7 +899,7 @@ class Carriere:
             self.postes = {k: v for k, v in self.postes.items() if v != nom}
         else:  # plus personne : le prochain port envoie quelqu'un
             nom = self._nom_libre("capitaine")
-            fiche = {"specialite": "navigation", "competence": 600, "technique": 200, **self._etat_civil(nom, 30, 12)}
+            fiche = D.entree({"specialite": "navigation", "competence": 600, "technique": 200, **self._etat_civil(nom, 30, 12)}, self.jour)
         self.capitaine = {**fiche, "nom": nom, "grade": C.OFFICIER}
         P.succession(self, ancien)
         for n, p in self.equipage.items():  # chacun regarde le nouveau capitaine selon ce qu'ils ont vécu ensemble
@@ -1206,6 +1212,10 @@ class Carriere:
             self.noter("On parle au port de : " + ", ".join(TECHNOS[t].nom.lower() for t in entendues) + ".")
         for p in self.equipage.values():  # l'expérience d'une mission, de moins en moins forte
             p["competence"] += (1000 - p["competence"]) // 40
+        for p in (self.capitaine, *self.equipage.values()):
+            D.compter(p, "missions")
+            if self.mission.get("eclat"):
+                D.compter(p, "eclats")
         if m["id"] == "libre" or not self.onu and m["id"] in ("courrier", "histoire"):
             self.courriers += 1
             self.service += 3
