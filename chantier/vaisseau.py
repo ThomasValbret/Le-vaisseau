@@ -13,7 +13,7 @@ MODULES = {
     "serre": ("vie", "Serre"), "soute": ("soute", "Soute"),
 }
 # Compartiments sans module du prototype : seul le nom compte.
-AUTRES_NOMS = {"archive": "Archive", "dortoir": "Quartiers", "cabine": "Cabine", "cuisine": "Cuisine", "reservoir": "Réservoirs",
+AUTRES_NOMS = {"archive": "Archive", "dortoir": "Quartiers", "cabine": "Cabine", "cuisine": "Cuisine", "sanitaires": "Sanitaires", "carre": "Carré", "alcove": "Alcôves", "reservoir": "Réservoirs",
                "atelier": "Atelier", "bouclier": "Bouclier",
                "baie_intrusion": "Équipe rouge", "navette": "Navette", "hangar": "Hangar", "armurerie": "Armurerie"}
 VOISINS = ((1, 0), (-1, 0), (0, 1), (0, -1))
@@ -71,8 +71,22 @@ class Vaisseau:
 
     def facteur(self, type_, champ):
         """Effet des technologies installées sur une capacité d'un type de tuile."""
-        cles = {"poussee_jours": "autonomie_ergols"}.get(champ, champ), f"{type_}.{champ}"
+        cles = ("autonomie_ergols", "reservoir.poussee_jours" if type_ == "reservoir" else None, f"{type_}.tonnes") if champ == "tonnes" else (champ, f"{type_}.{champ}")
         return 1 + sum(self.effets.get(k, 0) for k in cles) / 100
+
+    def carburants(self):
+        """Tonnes de chaque carburant, les pleins faits."""
+        r = {}
+        for _, t in self.tuiles():
+            k = C.TUILES[t["type"]].get("carburant")
+            if k and "tonnes" in C.TUILES[t["type"]] and t["etat"] >= SEUIL_MARCHE:
+                r[k] = r.get(k, 0) + C.TUILES[t["type"]]["tonnes"] * self.facteur(t["type"], "tonnes")
+        return r
+
+    def debit(self):
+        """Tonnes de deutérium brûlées par jour quand les moteurs à fusion poussent à fond."""
+        return sum(C.TUILES[t["type"]]["poussee"] * self.facteur(t["type"], "poussee") / C.TUILES[t["type"]]["ejection"] / self.facteur(t["type"], "ejection") * 86.4
+                   for _, t in self.tuiles() if t["etat"] >= SEUIL_MARCHE and "poussee" in C.TUILES[t["type"]])
 
     def _matiere(self, materiau, champ):
         """Propriété d'un matériau, technologies comprises."""
@@ -228,7 +242,8 @@ class Vaisseau:
         produite = sum(C.TUILES[t["type"]].get("energie", 0) * self.facteur(t["type"], "energie") for t in actifs if C.TUILES[t["type"]].get("energie", 0) > 0)
         # « energie » seul parle de production ; « capteur.energie », de ce que la tuile consomme.
         utilisee = -sum(C.TUILES[t["type"]].get("energie", 0) * (1 + self.effets.get(f"{t['type']}.energie", 0) / 100) for t in actifs if C.TUILES[t["type"]].get("energie", 0) < 0)
-        masse = self.masse() + charge
+        carburants = self.carburants()
+        masse, debit = self.masse() + charge + sum(carburants.values()), self.debit()
         poussee = self.somme("poussee")
         nourris = min(personnes, self.somme("nourrit"))
         rations = self.somme("rations")
@@ -240,7 +255,8 @@ class Vaisseau:
             "evacuation": round(sum(C.TUILES[t["type"]].get("evacue", 0) * self.facteur(t["type"], "evacue") * self._matiere(t["materiau"], "conduction") for t in actifs) * self.facteur(None, "conduction")),
             "air": self.somme("air"), "couchages": self.somme("couchages"), "passagers": self.somme("passagers"),
             "autonomie": rations // max(1, personnes - nourris) if personnes > nourris else 999,
-            "ergols": self.somme("poussee_jours"),
+            "carburants": {k: round(n, 1) for k, n in carburants.items()},
+            "ergols": int(carburants.get("fusion", 0) / debit) if debit else 0,  # jours de poussée continue à la fusion
         }
 
     def duree_trajet(self, de, vers, charge=0.0, ua=None):
@@ -259,9 +275,9 @@ class Vaisseau:
             p.append(f"{fuites} compartiment(s) ouvert(s) sur le vide.")
         if self.inaccessibles():
             p.append(f"{len(self.inaccessibles())} case(s) de pont sans accès depuis un sas.")
-        for type_ in ("pilotage", "sas", "moteur", "reacteur", "archive", "transmissions", "cuisine"):
-            if type_ == "moteur" and self.nombre("moteur_plasma"):
-                continue
+        if not any(C.TUILES[t["type"]].get("poussee") or C.TUILES[t["type"]].get("jet") for _, t in self.tuiles()):
+            p.append("Il manque : moteur.")
+        for type_ in ("pilotage", "sas", "reacteur", "archive", "transmissions", "cuisine"):
             if not self.nombre(type_):
                 p.append(f"Il manque : {C.TUILES[type_]['nom'].lower()}.")
         if b["energie_utilisee"] > b["energie_produite"]:

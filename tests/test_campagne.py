@@ -135,8 +135,9 @@ class Missions(unittest.TestCase):
         """Un vaisseau armé, au moment du choix de cette mission."""
         c = carriere(["antimissile", "arme", "hangar"])
         c.rang = travaux.TYPES[type_]["grade"]
-        offre = travaux._offre(c, type_, "garantie")
-        offre["niveau"] = travaux.TYPES[type_]["grade"] if niveau is None else niveau
+        with patch("chantier.travaux.version", lambda cle, t, cadre: t), patch("chantier.travaux.niveau", lambda *_: travaux.TYPES[type_]["grade"] if niveau is None else niveau), \
+                patch("chantier.travaux.force", lambda c, n, onu: n):
+            offre = travaux._offre(c, type_, "garantie")
         c.choisie = offre
         c.empechements = lambda: []
         with patch("chantier.vie.etape", lambda c: None), patch("chantier.allegeance.etape", lambda c: None):
@@ -158,7 +159,7 @@ class Missions(unittest.TestCase):
 
     def test_chaque_choix_de_combat_a_son_objectif(self):
         cles = {x["combat"] for t in travaux.TYPES.values() for x in t["choix"] if "combat" in x}
-        self.assertEqual(cles, set(OBJECTIFS))
+        self.assertEqual(cles - {"assaut", "abordage", "interception"}, set(OBJECTIFS))  # ces trois-là ont leur propre jeu
         for t in travaux.TYPES.values():
             if any("combat" in x for x in t["choix"]):
                 self.assertTrue(any("combat" not in x and "exige" not in x for x in t["choix"]), "on peut éviter le combat")

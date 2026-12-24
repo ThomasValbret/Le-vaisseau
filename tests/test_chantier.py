@@ -839,13 +839,21 @@ class CarriereComplete(unittest.TestCase):
                 c.passer(c.estimer())
         return c, vus
 
-    def test_aucun_choix_ne_bloque_la_carriere(self):
-        for preference in range(3):
-            for graine in range(8):
-                with self.subTest(preference=preference, graine=graine):
-                    c, vus = self.jouer(preference, graine)
-                    self.assertGreaterEqual(c.acte, 2)
-                    self.assertGreaterEqual(c.credits, 0)
+    def sans_blocage(self, preference):
+        for graine in range(8):
+            with self.subTest(graine=graine):
+                c, vus = self.jouer(preference, graine)
+                self.assertGreaterEqual(c.acte, 2)
+                self.assertGreaterEqual(c.credits, 0)
+
+    def test_le_premier_choix_ne_bloque_pas_la_carriere(self):
+        self.sans_blocage(0)
+
+    def test_le_deuxieme_choix_ne_bloque_pas_la_carriere(self):
+        self.sans_blocage(1)
+
+    def test_le_troisieme_choix_ne_bloque_pas_la_carriere(self):
+        self.sans_blocage(2)
 
     def test_acte_termine_et_promotion(self):
         c, _ = self.jouer(0)
@@ -855,11 +863,9 @@ class CarriereComplete(unittest.TestCase):
     def test_escorte_de_l_aurore(self):
         c = Carriere()
         c.acte, c.rang, c.credits = 4, 2, 30000
-        self.assertTrue(any("retour" in p for p in c.empechements()))
-        c.reporter()
-        self.assertNotEqual(c.mission_suivante()["id"], "escorte_aurore")
-        self.assertNotEqual(c.mission_suivante()["vers"], "Terre")
-        c.reporter()
+        self.assertNotEqual(c.mission_suivante()["id"], "escorte_aurore")  # l'ONU ne demande que le faisable
+        self.assertEqual(c.en_attente()[0]["id"], "escorte_aurore")
+        self.assertEqual(c.empechements(), [])
         c._agrandir_cale()  # une aile sous la passerelle, bâtie comme le ferait un joueur
         c.poser("coque", [(x, 11) for x in range(3, 15)] + [(x, y) for y in (9, 10) for x in (3, 14)])
         cale = [(x, y) for y in (9, 10) for x in range(4, 14)]
@@ -903,8 +909,8 @@ class CarriereComplete(unittest.TestCase):
         for coord, t in list(c.vaisseau.tuiles()):
             if t["type"] in ("soute", "reservoir"):
                 c.vaisseau.retirer(coord)
-        self.assertTrue(any("Vivres" in p for p in c.empechements()))
-        self.assertTrue(any("Ergols" in p for p in c.empechements()))
+        self.assertTrue(any("vivres" in p for p in c.empechements()))
+        self.assertTrue(any("ergols" in p for p in c.empechements()))
 
 
 class Interface(unittest.TestCase):

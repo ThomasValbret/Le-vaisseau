@@ -40,7 +40,28 @@ Chaque jour, des paires partagent une tâche, souvent les mêmes. Selon les cara
 
 La formation se fait à deux : le plus habile d'un service montre, l'autre progresse, et un lien naît.
 
-## 5. Limites actuelles
+## 5. Les besoins de chacun
+
+`besoins` dit comment va le bord. Six besoins montent ou baissent un peu chaque jour, service par service.
+
+| Besoin | Ce qui le comble | S'il manque |
+|---|---|---|
+| **Repas** | des cuisines, un cuisinier, une serre pour le frais | le moral baisse |
+| **Eau** | le recyclage de l'eau tenu à jour | quelqu'un tombe malade |
+| **Toilettes et lavage** | des sanitaires (12 personnes chacun), le nettoyage, peu de déchets | une infection |
+| **Sommeil** | un rythme qui laisse dormir | on s'endort pendant son quart |
+| **Compagnie** | la veillée, un carré commun au-delà d'une petite équipe | les gens se heurtent |
+| **Intimité** | des couchettes à deux plutôt qu'un dortoir, des alcôves fermées | les gens se heurtent |
+
+Le métier compte : les machines salissent, les quarts de nuit fatiguent, les rondes isolent. Les longs voyages usent tout le monde. À quai, on se refait en quelques jours.
+
+**Les couples.** Deux personnes très proches peuvent se mettre ensemble. Personne ne le décide pour elles. Elles se séparent si leur lien se défait.
+
+**Les déchets.** Chacun en laisse un kilo et demi par jour. Un bord propre en recycle ou en compacte plus des deux tiers. Les soutes gardent le reste jusqu'au port, qui le reprend. En route, `larguer` les jette dans l'espace, ce qui déplaît à l'ONU.
+
+**Le temps accéléré.** Les conséquences se calculent par jour et par service, même pour 200 personnes pendant un an. Les envies de chacun, d'heure en heure, disent seulement où il marche à l'écran. Regarder le bord ou accélérer donne donc la même partie.
+
+## 6. Limites actuelles
 
 - Un lien n'a qu'une dimension, de fâché à proche. Les clans, les secrets et les projets personnels restent à faire.
 - Les réglages se font avant un voyage ou lors d'un évènement. On ne joue pas encore chaque geste un par un.
