@@ -48,6 +48,16 @@ for _t, _f in FICHES.items():
     C.TUILES[_t].update(_f)
 
 
+def lire(v, type_, champ):
+    """Une valeur de la fiche, technologies du bord comprises."""
+    return max(0.0, C.TUILES[type_].get(champ, 0) * v.facteur(type_, champ))
+
+
+def avancee(v, nom):
+    """Une avancée théorique de propulsion dont le bord dispose, même à moitié comprise."""
+    return v.effets.get(f"agencement.{nom}", 0) > 0
+
+
 # --- La place ------------------------------------------------------------------------------
 def _coque(v, c):
     d = v.cases.get(c)
@@ -94,13 +104,13 @@ def _longueur(v):
 def equilibre(v, actifs):
     """Part de la poussée gardée quand les moteurs ne sont pas centrés. actifs : [(case, kN)]. Leur débattement rattrape une partie de l'écart."""
     total = sum(n for _, n in actifs)
-    if not total:
+    if not total or avancee(v, "orientable"):  # le jet se courbe : il passe toujours par le centre
         return 1.0
     milieu, demi = _hauteur(v)
     if any(abs(c[1] - milieu) > demi + 2 for c, _ in actifs):
         return 1.0  # posé loin de la coque : un plan d'essai
     ecart = abs(sum((c[1] - milieu) * n for c, n in actifs)) / total / demi
-    angle = min(C.TUILES[v.cases[c]["equipement"]["type"]].get("angle", 0) for c, _ in actifs)
+    angle = min(lire(v, v.cases[c]["equipement"]["type"], "angle") for c, _ in actifs)
     return 1 - 0.6 * max(0.0, min(1.0, ecart) - DESAXE - sin(radians(angle)))
 
 
@@ -112,7 +122,7 @@ def energie(v, types, combat=False):
         if t["etat"] < SEUIL_MARCHE:
             continue
         f, n = C.TUILES[t["type"]], C.TUILES[t["type"]].get("energie", 0)
-        dediee += f.get("energie_moteurs", 0) * v.facteur(t["type"], "energie")
+        dediee += lire(v, t["type"], "energie_moteurs") * v.facteur(t["type"], "energie")
         if n > 0:
             libre += n * v.facteur(t["type"], "energie")
         elif t["type"] in types:
@@ -133,7 +143,7 @@ def alimentation(v, types, combat=False):
 # --- Les gens ------------------------------------------------------------------------------
 def equipe(c, types):
     """(demandés, tenus) : le poste des moteurs. Une personne très habile en vaut une et demie, une débutante une demie."""
-    n = [C.TUILES[t["type"]].get("servants", 0) for _, t in c.vaisseau.tuiles() if t["type"] in types and t["etat"] >= SEUIL_MARCHE]
+    n = [lire(c.vaisseau, t["type"], "servants") for _, t in c.vaisseau.tuiles() if t["type"] in types and t["etat"] >= SEUIL_MARCHE]
     demande = max(n, default=0) + MONTAGE * (sum(n) - max(n, default=0))
     tenus = sum(0.5 + p["competence"] / 1000 for p in c.equipage.values() if p["specialite"] == "machines" and p.get("repos", 0) <= c.jour) + c.vaisseau.nombre("automate")
     return demande, tenus
@@ -150,14 +160,14 @@ def retournement(v, masse, kn=None):
     force = sum(C.TUILES[t["type"]]["lateral"] * v.facteur(t["type"], "lateral") for _, t in v.tuiles() if "lateral" in C.TUILES[t["type"]] and t["etat"] >= SEUIL_MARCHE)
     for _, t, _ in montes(v, [k for k, f in C.TUILES.items() if f.keys() & {"poussee", "jet"}]):
         f = C.TUILES[t["type"]]
-        force += min(500, f.get("poussee") or f.get("jet", 0)) * sin(radians(f.get("angle", 0)))
+        force += min(500, f.get("poussee") or f.get("jet", 0)) * sin(radians(90 if avancee(v, "orientable") else min(90, lire(v, t["type"], "angle"))))
     return 2 * sqrt(pi * masse * _longueur(v) / 6 / force) / 60 if force else inf
 
 
 # --- Avertir ---------------------------------------------------------------------------------
 def irradies(v):
     """Couchages trop près d'une source, sans blindage. Un bouclier magnétique en arrête la moitié."""
-    sources = [(c, C.TUILES[t["type"]]["rayonnement"] / (2 if v.nombre("bouclier") else 1)) for c, t in v.tuiles() if C.TUILES[t["type"]].get("rayonnement") and t["etat"] >= SEUIL_MARCHE]
+    sources = [(c, lire(v, t["type"], "rayonnement") / (2 if v.nombre("bouclier") else 1)) for c, t in v.tuiles() if C.TUILES[t["type"]].get("rayonnement") and t["etat"] >= SEUIL_MARCHE]
     return sum(C.TUILES[t["type"]]["couchages"] for (x, y), t in v.tuiles() if C.TUILES[t["type"]].get("couchages") and any(max(abs(x - a), abs(y - b)) <= r for (a, b), r in sources))
 
 
@@ -212,6 +222,6 @@ def exploser(v, touchees):
 def user(c, types, jours, part=1.0):
     """L'état que perdent ces moteurs en poussant tant de jours."""
     for i, (_, t, _) in enumerate(montes(c.vaisseau, types)):
-        perte = C.TUILES[t["type"]].get("usure", 0) * jours * 24 / 100 * part
+        perte = lire(c.vaisseau, t["type"], "usure") * jours * 24 / 100 * part
         reste = perte - int(perte)
         t["etat"] = max(0, t["etat"] - int(perte) - (tirage(c.graine, "usure", c.jour, i) % 1000 < reste * 1000))

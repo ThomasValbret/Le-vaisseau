@@ -165,6 +165,32 @@ class EnRoute(unittest.TestCase):
         q = c.virer("fusion", "continue")
         self.assertEqual(c.vie["quarts"]["voyage"]["jours"], q["jours"] - 20)
 
+    def test_les_avancees_theoriques(self):
+        c = Carriere(3)
+        v = c.vaisseau
+        avant, cote = PR.caracteristiques(c, "fusion"), PR.translation(c)
+        self.assertEqual(avant["freinage"], 0)
+        v.effets.update({"agencement.inversion": 0.5, "agencement.relais_direct": 1, "agencement.orientable": 1})
+        apres = PR.caracteristiques(c, "fusion")
+        self.assertEqual(apres["freinage"], apres["poussee"])
+        self.assertEqual(apres["allumage"], 0)
+        self.assertGreater(PR.translation(c), cote)
+        self.assertEqual(M.equilibre(v, [((5, 0), 10)]), 1)
+
+    def test_deux_moteurs_ensemble(self):
+        c = Carriere(3)
+        for x, t in enumerate(("moteur_chimique", "reservoir_liquide", "moteur_hall", "reservoir_gaz")):
+            c.vaisseau.placer((50 + 3 * x, 50), t, "acier")
+        seul = PR.utile(c, 0.05, False)[0]
+        c.vaisseau.effets["agencement.ensemble"] = 1
+        self.assertGreater(PR.utile(c, 0.05, False)[0], seul)
+
+    def test_les_technologies_touchent_chaque_champ(self):
+        c = Carriere(3)
+        avant = M.equipe(c, {"moteur"})[0]
+        c.vaisseau.effets["moteur.servants"] = -50
+        self.assertAlmostEqual(M.equipe(c, {"moteur"})[0], avant / 2)
+
     def test_les_moteurs_s_usent(self):
         c = Carriere(3)
         en_vol(c, 40, choix=("fusion", "continue"))

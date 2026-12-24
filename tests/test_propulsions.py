@@ -93,16 +93,16 @@ class Corps(unittest.TestCase):
         self.assertLessEqual(g[0], 6)
         self.assertLess(g[-1], 1.2)
 
-    def test_le_plus_fragile_decide_et_l_equipement_aide(self):
+    def test_l_equipement_releve_la_limite(self):
         c = Carriere(3)
-        nom, n = PR.fragile(c)
+        nom, _ = PR.fragile(c)
         base = PR.limite(c)(1)
         for f in (c.capitaine, *c.equipage.values()):
             P.vie(f)["implants"]["endurance_g"] = {"actif": True}
         self.assertAlmostEqual(PR.limite(c)(1) / base, 1.4, delta=0.01)
         avec = PR.limite(c)(1)
         equiper(c, "cuve_g", "cuve_g", "cuve_g")
-        self.assertGreater(PR.limite(c)(1), avec * 1.5)
+        self.assertGreater(PR.limite(c)(1), avec * 1.3)
         avant = PR.fragile(c)[1]
         c.equipage[nom]["repos"] = c.jour + 9
         self.assertLess(PR.fragile(c)[1], avant)

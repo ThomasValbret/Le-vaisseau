@@ -358,7 +358,7 @@ class Jeu:
         c, choisi = self.c, self.c.plan(mission)
         nom, _ = PR.fragile(c)
         return {"vols": [{"cle": f"{p['moteur']} {p['allure']}", "texte": dire_vol(p), "refus": p["refus"], "choisi": p == choisi} for p in PR.plans(c, mission)],
-                "auto": not c.vol, "fragile": f"Le corps le plus fragile est celui de {nom} : {_g(PR.limite(c, mission)(1))} pendant une heure."}
+                "auto": not c.vol, "fragile": f"L'IA de bord accepte {_g(PR.limite(c, mission)(1))} pendant une heure. Le corps le plus fragile est celui de {nom}."}
 
     def _personne(self, nom, postes):
         """Ce que le capitaine sait de quelqu'un : son dossier et ce qu'il voit. Jamais ce que la personne pense."""

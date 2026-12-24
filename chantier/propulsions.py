@@ -4,7 +4,7 @@ Chaque moteur a cinq caractéristiques, lues dans C.TUILES : la poussée, la vit
 la durée d'une poussée, le temps pour allumer ou couper, et le carburant. Les pleins pèsent, et le vaisseau les traîne.
 Technologies et réglages de l'équipage changent chacune. Une allure dit quand on pousse et quand on dérive.
 Le reste est de la mécanique : on accélère, on dérive peut-être, on se retourne, on freine.
-Les corps décident de la limite. Sans équipage, seule la structure compte.
+La limite vient des corps, voir acceleration.py. Sans équipage, seule la structure compte.
 
 d : distance (m) ; a : accélération ressentie à bord (m/s2) ; phi : part du temps passée moteurs coupés.
 Rien ne dépasse la lumière : pousser plus longtemps rapproche de c sans l'atteindre, et le temps du bord ralentit.
@@ -14,6 +14,7 @@ from math import asinh, ceil, exp, inf, log, sinh, sqrt
 from societe import arsenal as AR
 from societe import orbites as O
 
+from . import acceleration as AC
 from . import contenu as C
 from . import flotte as F
 from . import histoire as H
@@ -91,27 +92,15 @@ def endurance(heures):
     return min(6, 1 + 2.5 * max(heures, 1e-3) ** -0.35)
 
 
-def resistance(c, nom, fiche):
-    """Facteur propre à une personne : où elle a grandi, son âge, ses blessures, ce qu'elle porte."""
-    n = 1.0 if H.origine(c.monde, nom) in ("ONU", "Vénus") else 0.75  # un corps qui a grandi sous une faible pesanteur
-    n *= 1 - 0.01 * max(0, c.age(fiche) - 45)
-    n *= 0.6 if fiche.get("repos", 0) > c.jour else 1
-    return max(0.2, n * (1 + P.effet(fiche, "endurance_g") / 100))
-
-
 def fragile(c):
-    """(nom, facteur) de qui supportera le moins. Le vaisseau va au rythme de cette personne."""
-    return min(((n, resistance(c, n, f)) for n, f in [(c.capitaine["nom"], c.capitaine), *c.equipage.items()]), key=lambda x: (x[1], x[0]))
+    """(nom, g supportés pendant une heure) de qui tiendra le moins."""
+    return min(((p["nom"], AC.seuil(p, 1)) for p in AC.profils(c)), key=lambda x: (x[1], x[0]))
 
 
 def limite(c, mission=None):
-    """Fonction heures -> m/s2 pour ce bord, ses passagers et son équipement."""
-    n = fragile(c)[1]
-    if (mission or {}).get("passagers"):
-        n = min(n, 0.8)
-    places = c.vaisseau.somme("immersion")
-    aide = 1 + c.effet("endurance_g") + 0.6 * min(1, places / c.personnes(mission))
-    return lambda heures: G * endurance(heures) * n * aide
+    """Fonction heures -> m/s2 : ce que l'IA de bord accepte pour ce bord et ses passagers, plus ce que le capitaine a validé."""
+    en_g = AC.limiteur(c, mission)
+    return lambda heures: G * en_g(heures)
 
 
 # --- Un tronçon --------------------------------------------------------------------------
@@ -175,6 +164,7 @@ def voler(d, a, allure, ejection=0.0, masse=1.0, carburant=inf, tolere=None, fre
 # Vitesse à gagner pour quitter l'orbite du port, et à perdre pour s'y poser, en km/s. Une faible poussée met des jours à en sortir en spirale.
 ORBITES = {"Terre": 3.1, "Lune": 1.0, "Vénus": 4.0, "Mars": 1.5, "Ceinture": 0.1}
 PROCHE = 0.0026    # ua : la plus courte route, d'une orbite à l'autre
+MILIEU = 0.03      # part de la vitesse de la lumière au-delà de laquelle le milieu interstellaire freine vraiment
 PORTEE = 1.0       # ua : au-delà, le faisceau d'un émetteur s'étale trop
 JEU = 1.25         # le plan est arrondi au jour, et un bon navigateur gagne un peu : on ne crie pas au danger pour si peu
 ACCOSTAGE = 4      # heures de manœuvres, à chaque bout
@@ -263,10 +253,12 @@ def caracteristiques(c, moteur, combat=False):
     total, avant = (sum(n for _, n in vers[k]) * M.equilibre(v, vers[k]) * force for k in ("poupe", "proue"))
     if not vers["poupe"] and montes:  # tout est à la proue : on vole à reculons
         total, avant = avant, 0.0
+    if M.avancee(v, "inversion"):  # le champ renvoie le jet vers l'avant
+        avant = max(avant, total)
     moyenne = sum(kn[t] for t in actifs)
     debit = sum(kn[t] / lire(t, "ejection") for t in actifs if C.TUILES[t].get("ejection"))
     carburant = next((C.TUILES[t].get("carburant") for t in actifs), None)
-    return {"poussee": total, "freinage": avant, "energie": courant, "tenue": tenue, "ejection": moyenne / debit * (0.8 + 0.2 * tenue) if debit else 0.0, "duree": min((lire(t, "duree") for t in actifs), default=0), "allumage": max((lire(t, "allumage") for t in actifs), default=0) * (2 - tenue) * (0.5 if v.nombre("condensateurs") else 1),
+    return {"poussee": total, "freinage": avant, "energie": courant, "tenue": tenue, "ejection": moyenne / debit * (0.8 + 0.2 * tenue) if debit else 0.0, "duree": min((lire(t, "duree") for t in actifs), default=0), "allumage": max((lire(t, "allumage") for t in actifs), default=0) * (2 - tenue) * (0 if M.avancee(v, "relais_direct") else 0.5 if v.nombre("condensateurs") else 1),
             "carburant": carburant, "tonnes": v.carburants().get(carburant, 0.0) if carburant else 0.0}
 
 
@@ -313,7 +305,7 @@ def _panne(c, moteur):
     return f"il faut : {C.TUILES[manque]['nom'].lower()}" if manque else "l'énergie manque" if not M.alimentation(c.vaisseau, types) else "la tuyère est bouchée"
 
 
-def _refus(c, mission, x, allure):
+def _refus(c, mission, x, allure, vitesse=0.0):
     if "ports" in x:
         bouts = [mission.get("de", c.lieu)] + [mission.get("vers", c.lieu)] * (allure in ("continue", "derive"))
         if not set(bouts) <= set(x["ports"]) or "troncons" in mission or mission.get("ua"):
@@ -325,6 +317,8 @@ def _refus(c, mission, x, allure):
     exige = ALLURES[allure].get("exige")
     if x.get("frein") and exige == "voile_magnetique":
         exige = None
+    if exige == "voile_magnetique" and vitesse > MILIEU and M.avancee(c.vaisseau, "appui"):
+        exige = None  # à cette vitesse, le gaz entre les étoiles suffit à freiner
     if exige and not c.vaisseau.nombre(exige):
         return f"il faut : {C.TUILES[exige]['nom'].lower()}"
     return None
@@ -391,7 +385,7 @@ def plans(c, mission):
                 vols = essayer(ua)
             if not all(vols) or allure == "reserves" and not any(z["derive"] for z in vols):
                 continue  # rien à brûler, ou assez pour pousser tout le long : c'est la poussée continue
-            manque = [_refus(c, mission, x, allure)]
+            manque = [_refus(c, mission, x, allure, max(z["vitesse"] for z in vols))]
             pousse = max(vols[0]["acceleration"], fusion["poussee"] / m)  # on quitte le port avec le plus fort des deux
             sortie, entree = manoeuvre(mission.get("de", c.lieu), pousse), manoeuvre(mission.get("vers", c.lieu), pousse)
             jours, bord = (max(1, round(sum(z[q] for z in vols) * pilote + sortie + entree)) * fois for q in ("jours", "jours_bord"))
@@ -440,7 +434,10 @@ def plan(c, mission):
 def translation(c):
     """Accélération de côté (m/s2), pour accoster, tourner et s'écarter d'un débris."""
     v = c.vaisseau
-    return sum(C.TUILES[t["type"]]["lateral"] * v.facteur(t["type"], "lateral") for _, t in v.tuiles() if "lateral" in C.TUILES[t["type"]] and t["etat"] >= SEUIL_MARCHE) / masse(c)
+    kn = sum(C.TUILES[t["type"]]["lateral"] * v.facteur(t["type"], "lateral") for _, t in v.tuiles() if "lateral" in C.TUILES[t["type"]] and t["etat"] >= SEUIL_MARCHE)
+    if M.avancee(v, "orientable"):  # le plus fort moteur pousse aussi de côté
+        kn += max((caracteristiques(c, k)["poussee"] for k in moteurs(v)), default=0.0)
+    return kn / masse(c)
 
 
 def esquive(c):
@@ -460,7 +457,27 @@ def utile(c, heures=1, habite=True, delai=inf):
         tient = min(1, x["duree"] / heures) * x["poussee"] / m  # au-delà de sa durée, en moyenne
         reserve = x["ejection"] * 1000 * log(m / (m - x["tonnes"])) / (heures * 3600)
         r.append((min(tient, reserve, tolere), k))
+    if len(r) > 1 and M.avancee(c.vaisseau, "ensemble"):  # les deux plus forts à la fois, si l'énergie et l'équipe suffisent
+        (a, k), (b, q) = sorted(r, reverse=True)[:2]
+        types = set(_tuiles(c.vaisseau, k)) | set(_tuiles(c.vaisseau, q))
+        r.append((min(tolere, max(a, (a + b) * M.alimentation(c.vaisseau, types) * (0.85 + 0.15 * M.tenue(c, types)))), k))
     return max(r, default=(0.0, None))
+
+
+def _affilee(p):
+    """Heures de la plus longue poussée sans pause."""
+    return max((x["jours"] * 24 for x in phases(p) if x["acceleration"]), default=0) if p.get("vol") else p.get("jours", 0) * 24
+
+
+def efforts(plan, debut, fin):
+    """[(g, secondes)] ressentis entre deux jours du plan."""
+    r, t = [], 0.0
+    for p in phases(plan):
+        n = min(fin, t + p["jours"]) - max(debut, t)
+        if n > 0:
+            r.append((p["acceleration"] / G, n * JOUR))
+        t += p["jours"]
+    return r
 
 
 def partir(c, p):
@@ -474,6 +491,9 @@ def partir(c, p):
     if g > 1:
         c.vie["fatigue"] = min(100, c.vie["fatigue"] + round(8 * (g - 1)))
         c.noter(f"{g:.1f} g au départ. ".replace(".", ",", 1) + f"{fragile(c)[0]} serre les dents plus que les autres.")
+        risque = AC.en_danger(c, g, _affilee(p))
+        if risque:
+            c.noter(f"L'IA de bord vous prévient : {', '.join(n for n, _ in risque)} ne tiendra pas jusqu'au bout." if len(risque) == 1 else f"L'IA de bord vous prévient : {', '.join(n for n, _ in risque)} ne tiendront pas jusqu'au bout.")
 
 
 # --- Changer en route --------------------------------------------------------------------
@@ -520,7 +540,9 @@ def suites(c):
         for allure in x["allures"]:
             if allure not in ("continue", "derive", "longue_derive", "voile_frein"):
                 continue  # les autres se décident au départ
-            manque, a = [_refus(c, mission, x, allure)], min(pleine, tolere(1e-3))
+            manque, a = [_refus(c, mission, x, allure, v / LUMIERE)], min(pleine, tolere(1e-3))
+            if allure == "voile_frein" and plan["allure"] != allure and not M.avancee(c.vaisseau, "voile_vive"):
+                manque.append("on ne sait pas déployer la voile à pleine vitesse, il fallait la prévoir au départ")
             if "ports" in x and fait > PORTEE:
                 manque.append("l'émetteur est hors de portée")
             loin = d - v * attente
@@ -621,6 +643,7 @@ def surveiller(c):
     if not (m and m.get("plan") and m["plan"].get("vol")):
         return
     plan = m["plan"]
+    AC.traverser(c, efforts(plan, (m["jours"] - 1) * min(1, plan["jours"] / max(1, m["duree"])), instant(c)))
     ici, types = situer(plan, instant(c)), PROPULSIONS[plan["moteur"]]["tuiles"]
     if ici["acceleration"]:
         M.user(c, types, 1)

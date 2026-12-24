@@ -30,7 +30,7 @@ OBJETS = {
     "scaphandre_ajuste": {"nom": "Scaphandre ajusté", "place": "corps", "prix": 25, "effets": {"sortie": 30}, "lieux": ("Terre", "Lune", "Ceinture")},
     "scaphandre_mineur": {"nom": "Scaphandre de mineur", "place": "corps", "prix": 60, "effets": {"sortie": 55, "travail": -3}, "lieux": ("Ceinture",)},
     "exosquelette": {"nom": "Exosquelette de travail", "place": "corps", "prix": 45, "effets": {"travail": 15}, "techno": "exosquelettes"},
-    "combinaison_g": {"nom": "Combinaison anti-g", "place": "corps", "prix": 30, "effets": {"endurance_g": 25}, "lieux": ("Terre", "Lune", "Mars")},
+    "combinaison_g": {"nom": "Combinaison anti-g", "place": "corps", "prix": 30, "effets": {"conscience_g": 40, "endurance_g": 5}, "lieux": ("Terre", "Lune", "Mars")},
     "trousse_secours": {"nom": "Trousse de secours", "place": "poche", "prix": 4, "effets": {"soin": 20}},
     "carnet": {"nom": "Carnet de papier numéroté", "place": "poche", "prix": 5, "effets": {"parole": 10}, "lieux": ("Terre", "Mars")},
     "montre": {"nom": "Montre mécanique", "place": "poche", "prix": 15, "effets": {"quart": 1}, "lieux": ("Terre", "Vénus")},
@@ -695,7 +695,7 @@ PERSONNEL perso | perso NOM                   épargne, matériel, corps, logeme
 
 LIBELLES = {"travail": "travail {:+} %", "etude": "études {:+} %", "soin": "guérison {:+} %", "sortie": "sécurité dehors {:+} %", "parole": "parole {:+}",
             "quart": "quart du capitaine {:+} h", "encadre": "encadre {:+} personnes", "moral": "moral du bord {:+}", "humeur": "humeur {:+}",
-            "indemnite": "indemnités {:+} %", "soin_bord": "guérison du bord {:+} %", "endurance_g": "accélération supportée {:+} %"}
+            "indemnite": "indemnités {:+} %", "soin_bord": "guérison du bord {:+} %", "endurance_g": "accélération supportée {:+} %", "conscience_g": "conscience sous accélération {:+} %", "souffle_g": "souffle sous accélération {:+} %", "vaisseaux_g": "protection contre les embolies {:+} %", "mobilite_g": "mouvements sous accélération {:+} %"}
 
 
 def libelle(effets):

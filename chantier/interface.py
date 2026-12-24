@@ -11,6 +11,7 @@ from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS, libelle_eff
 
 from . import allegeance as A
 from . import armurerie as AM
+from . import acceleration as AC
 from . import besoins as B
 from . import carte as CA
 from . import contenu as C
@@ -70,6 +71,7 @@ SERVIR    missions | accepter N | renoncer    ce que ce port propose, au lieu de
           garant NOM | cogitateur | capitaine  qui répond des dépêches : vous, une personne formée, ou un passager
           promotion                           achète le grade suivant avec votre influence
           vol | vol MOTEUR ALLURE [APPOINT] | vol auto   quel moteur, quand le couper, ce qui le lance
+          depasser G                          autorise G de plus que la limite de l'IA de bord, à vos risques
           moteurs | regler MOTEUR RÉGLAGE     poussée, sobriété, durée, allumage
           partir | 1, 2, 3                    part en mission, puis répond aux évènements
           sortie                              une journée de réparations dans l'espace, en mission
@@ -424,7 +426,12 @@ def ecran_vol(c):
             lignes.append(f"La route fait {_note(round(choisi['ua'], 2))} ua aujourd'hui. Elle se raccourcit jusqu'à {_note(round(ua, 2))} ua dans {attente} jours.")
     nom, n = PR.fragile(c)
     heure, dix = (_note(round(PR.limite(c, m)(h) / PR.G, 1)) for h in (1, 240))
-    lignes.append(f"Le corps le plus fragile est celui de {nom}. Le bord supporte {heure} g pendant une heure, {dix} g pendant dix jours.")
+    lignes.append(f"L'IA de bord accepte {heure} g pendant une heure, {dix} g pendant dix jours. Le corps le plus fragile, celui de {nom}, tient {_note(round(n, 1))} g pendant une heure.")
+    plus = c.vie.get("g_valides", 0)
+    lignes.append(f"Vous avez validé {plus} g de plus, jusqu'à la prochaine arrivée. Revenir à la limite : depasser 0." if plus else "Aller au-delà est votre décision : depasser G.")
+    if choisi and choisi.get("vol"):
+        risque = AC.en_danger(c, choisi["acceleration"] / PR.G, PR._affilee(choisi), m)
+        lignes += [f"En danger pendant ce vol : {', '.join(f'{q} (tient {_note(round(s, 1))} g)' for q, s in risque)}."] if risque else []
     return "\n".join(lignes)
 
 
@@ -657,6 +664,12 @@ def executer(c, ligne):
                 return c, E.ecran(c.societe, c.monde, cmd, " ".join(args)), True
             except ValueError as e:
                 raise Interdit(str(e))
+        if cmd == "depasser":
+            try:
+                AC.valider(c, int(argument()))
+            except ValueError as e:
+                raise Interdit(f"{e} Exemple : depasser 2, ou depasser 0 pour revenir à la limite.")
+            return c, ecran_vol(c), True
         if cmd == "larguer":
             return c, f"{_virgule(B.larguer(c))} t larguées.", True
         if cmd == "rythme":

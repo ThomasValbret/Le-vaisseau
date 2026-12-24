@@ -68,7 +68,7 @@ def engager(c, adversaire, lire=None, **mission):
             d["proue"] = combat["freinage"] / combat["poussee"] if combat["poussee"] else 0
         d["demi_tour"] = 60 * M.retournement(c.vaisseau, PR.masse(c))
         d["translation"] = PR.translation(c)
-        d["tolere"] = PR.limite(c)(1)        # ce que le corps le plus fragile du bord supporte pendant une heure
+        d["tolere"] = PR.limite(c)(1)        # ce que l'IA de bord accepte pendant une heure
         bord = {**armes_du_bord(d, SA.titres(c.societe, SA.BORD)), "flotte": embarques(d)}
         return Bataille(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, bord=bord, noms=c.postes, **regles)
     return Combat(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, **regles)

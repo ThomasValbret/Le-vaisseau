@@ -123,18 +123,46 @@ Une **centrale de propulsion** ne sert qu'aux moteurs. Un **banc de condensateur
 
 **À quoi servent encore le liquide et la poudre ?** À partir fort, à esquiver, à s'éloigner d'un port quand le réacteur est mort. La poudre brûle jusqu'au bout ; le liquide s'éteint et se rallume.
 
-## 7. Ce que les corps supportent
+## 7. Les fortes accélérations
 
-Le vaisseau va au rythme de la personne la plus fragile. Un corps ordinaire, allongé, supporte 6 g quelques minutes, 3,5 g une heure, 1,4 g dix jours.
+**Chaque corps a son seuil**, de 4 à 6 g sans équipement. Il dépend de la constitution, du monde d'enfance, de l'âge, du métier et de l'entraînement, qui se perd en quatre semaines. Une blessure l'abaisse. Le siège couché, le pantalon anti-g et le masque de 2155 ajoutent 20 % à tout l'équipage.
 
-- **Moins** : avoir grandi sur la Lune, sur Mars ou dans la Ceinture, avoir plus de 45 ans, être blessé. Un passager compte aussi.
-- **Plus** : l'implant d'endurance (+40 %), la combinaison anti-g (+25 %), et les cuves d'immersion (+60 % s'il y a une place pour chacun).
+**Le temps compte autant que la force.** Au seuil, on tient environ huit minutes. À 1,2 fois le seuil, douze secondes. Pendant dix jours, on ne supporte guère plus de 1,5 g.
 
-Au-delà, le moteur est bridé, et l'écran le dit. Partir à plus d'un g fatigue tout le bord. Sans équipage, seule la structure limite : 30 g.
+| Stade | Effet |
+|---|---|
+| Se déplace avec peine | la personne travaille moins vite |
+| Respire difficilement | idem, et elle s'épuise |
+| Ne peut plus bouger | elle ne fait plus rien |
+| Perd connaissance | se réveille en quelques secondes si la poussée cesse, un jour de repos |
+| Embolie pulmonaire | vingt jours de repos |
+| Embolie cérébrale | soixante jours de repos |
+| Mort | |
 
-La fusion de 2155 pousse à un centième de g. Cette limite ne compte donc qu'avec les moteurs puissants.
+Un médecin de bord divise ces repos par deux.
+
+**L'IA de bord s'arrête à 0,8 fois la moyenne du bord**, passagers compris. Les plus fragiles peuvent donc souffrir avant : l'écran `vol` les nomme. `depasser 2` autorise deux g de plus, jusqu'à la prochaine arrivée. Les personnes blessées par cet ordre vous font moins confiance.
+
+**Le vaisseau souffre aussi**, du moins fixé au plus fixé : meubles (8 g), équipements extérieurs (10 g), machines (12 g), moteurs (18 g), ponts, portes, cloisons, puis coque (30 g). Ces valeurs valent pour l'acier. Une tuile s'abîme, puis s'arrache avec ce qu'elle porte. Quand un tiers de la structure est parti, tout se disloque.
+
+**S'équiper** : combinaison anti-g, implant d'endurance, cuves d'immersion (+60 % s'il y a une place pour chacun). Les technologies améliorent chaque point : endurance, conscience, souffle, vaisseaux sanguins, mouvements, fixations.
+
+La fusion de 2155 pousse à un centième de g. Tout ceci ne compte donc qu'avec les moteurs puissants, et en combat.
+
+### Avancées théoriques des moteurs
+
+Certaines technologies permettent ce que la science actuelle ne sait pas faire :
+
+- **relais direct** : passer d'un moteur à l'autre sans attendre l'allumage ;
+- **jet inversé** : freiner sans se retourner ;
+- **jet orientable** : pousser de côté avec le moteur principal, et ignorer un moteur mal centré ;
+- **moteurs accordés** : deux propulsions ensemble pour une manœuvre, si l'énergie et l'équipe suffisent ;
+- **voile vive** : passer au freinage à la voile en plein vol, même sans l'avoir prévu au départ ;
+- **appui interstellaire** : freiner sans voile, au-delà de 3 % de la vitesse de la lumière.
 
 ## 8. Limites actuelles
+
+- En route, l'accélération arrache des éléments, mais seule une bataille peut disloquer tout le vaisseau.
 
 - Les moteurs connus suivent leurs vrais ordres de grandeur, sauf les électriques, plus généreux. Les théoriques sont des conventions de jeu.
 - Les pleins sont toujours complets. On ne part pas encore avec des réservoirs à moitié vides pour alléger le vaisseau.
@@ -151,4 +179,5 @@ La fusion de 2155 pousse à un centième de g. Cette limite ne compte donc qu'av
 - `phases(plan)` découpe le voyage, orbites comprises : `[{nom, jours, acceleration, de, a, troncon}]`, vitesses en km/s. `situer(plan, jours)` dit où l'on en est : phase, vitesse, part du tronçon faite.
 - `suites(c)` liste les façons de finir, `virer(c, moteur, allure)` en applique une, `surveiller(c)` passe chaque jour.
 - `chantier/machines.py` : la fiche de chaque machine, l'énergie, l'équipe, l'agencement et l'usure.
+- `chantier/acceleration.py` : `profils(c)` une fois, puis `subir(profil, etat, g, secondes)` et `stade(profil, etat, g)`. `contraindre(c, g, secondes, essai)` pour la coque, `limite_ia`, `permise` et `en_danger` pour la limite. Champs lus chez les personnes et dans les technologies : `endurance_g`, `conscience_g`, `souffle_g`, `vaisseaux_g`, `mobilite_g` ; pour la coque, `tenue_g`. Les avancées théoriques s'écrivent `agencement.NOM`.
 - `utile(c, heures, habite, delai)` rend l'accélération tenable pour une manœuvre, `translation(c)` celle de côté.
