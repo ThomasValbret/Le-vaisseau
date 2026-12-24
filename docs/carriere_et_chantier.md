@@ -44,18 +44,31 @@ Trois conditions pour poser une tuile :
 
 L'équipage bâtit lui-même, à quai. Chacun travaille huit heures par jour selon sa compétence, à deux au plus par tuile, et progresse en travaillant. Démonter rend la moitié du matériau. Si l'on traîne trop, l'ONU s'impatiente.
 
-Une technologie passe par trois états utiles : **utilisée** (chantier de niveau 3 obligatoire, deux fois plus long), **comprise** après étude, puis **maîtrisée** après quatre poses (un quart plus rapide). L'étude avance aussi en route.
+**Les technologies.** Le jeu utilise les 1 200 technologies de [l'arbre](technologies.md). Une technologie passe par trois états utiles : **utilisée** (la moitié des avantages, une installation deux fois plus longue), **comprise** après étude, puis **maîtrisée** après quatre poses.
+
+**Rien n'arrive seul à bord.** Ce que le monde découvre reste au port tant que vous ne l'avez pas obtenu.
+
+| Voie | Pour quoi | Prix |
+|---|---|---|
+| **Acquérir au port** (`port`, `acquerir`) | ce dont ce port dispose à cette date | crédits pour un logiciel, crédits relationnels pour le reste |
+| **Étudier à bord** (`etudier`) | tout ce dont on a entendu parler | du temps ; cinq fois plus si le monde l'ignore encore |
+| **Contrat ou assurance** (`contrats`) | seulement des mises à jour informatiques, dans certains domaines, une au plus par contrat et par escale | une prime chaque mois |
+
+Votre contrat de travail avec l'ONU comprend les mises à jour des transmissions, du secret et du témoignage. Les autres contrats se signent et se résilient à quai. Une prime impayée rompt le contrat.
+
+**L'offre dépend du port et du temps.** La Terre vend beaucoup, la Ceinture peu, mais chacun a ses spécialités : l'extraction et les drones dans la Ceinture, l'agronomie sur Mars, la recherche sur Vénus. L'offre s'élargit avec les années.
+
+**La découverte est progressive.** Treize champs sont ouverts au départ, sur trente-quatre. Les autres se révèlent en étudiant, ou en vivant quelque chose : une sortie, une épave, un piratage. Un évènement n'ouvre un champ que tous les 75 jours au plus.
 
 **Mettre à jour le vaisseau.** Acquérir une technologie ne suffit pas : elle ne sert qu'une fois installée (`installer`).
 
-| Installation | Où | Exemple |
-|---|---|---|
-| Mise à jour informatique | à quai ou en route | poussée optimisée |
-| Réglage physique | à quai ou en route | membranes à air |
-| Formation de l'équipage | à quai ou en route | entraînement aux sorties |
-| Nouvelle tuile | à quai | remplacer un moteur : retirer, puis poser |
-| Réseau du vaisseau | chantier de niveau 2 | fluide caloporteur |
-| Refonte de la coque | chantier de niveau 3 | coque alvéolée |
+| Installation | Où |
+|---|---|
+| Mise à jour informatique, réglage physique, formation de l'équipage | à quai ou en route |
+| Équipement ou circuit du vaisseau | chantier de niveau 2 |
+| Refonte de la carlingue | chantier de niveau 3 |
+
+Si la seule personne qui comprenait une technologie quitte le bord, elle redevient seulement utilisée.
 
 **Les zones automatisées.** Un châssis est un sol sans air. Il coûte peu et un impact n'y ouvre aucun compartiment. On y pose réacteur, réservoirs, soutes, hangar, navette ou bouclier. Un automate pilote huit machines.
 
@@ -100,7 +113,7 @@ Chaque mission fait progresser tout le bord.
 | | Crédits | Crédits relationnels |
 |---|---|---|
 | **Origine** | la solde, versée chaque jour de mission, et l'indemnité | les missions et les choix, faction par faction |
-| **Usage** | matériaux, composants, recrues | technologies, dotations d'acier de l'ONU |
+| **Usage** | matériaux, composants, recrues, logiciels, primes | équipements et procédés, dotations d'acier de l'ONU |
 | **Peut baisser ?** | en dépensant, ou si l'équipage dépasse l'effectif payé | oui, si l'on déçoit |
 
 ## 6. Les grades
@@ -109,10 +122,10 @@ Le **service** mesure l'avancement. Il ne se dépense pas.
 
 | Grade | Service | Solde par jour | Effectif payé | Cale (tuiles) | Ouvre |
 |---|---|---|---|---|---|
-| Capitaine de liaison | 0 | 8 | 10 | 34 × 18 | titane, serre |
-| Capitaine garant | 20 | 12 | 30 | 48 × 24 | antimissiles, composites, missions 3 et 4 |
-| Capitaine d'escorte | 50 | 18 | 80 | 72 × 34 | bouclier magnétique, plasma dense |
-| Commodore de la Parole | 100 | 28 | 200 | 110 × 50 | dotations d'acier doublées |
+| Capitaine de liaison | 0 | 8 | 10 | 34 × 18 | paliers 0 et 1 |
+| Capitaine garant | 20 | 12 | 30 | 48 × 24 | palier 2, hangar, navette, missions 3 et 4 |
+| Capitaine d'escorte | 50 | 18 | 80 | 72 × 34 | palier 3, baie d'intrusion, escorte de L'Aurore |
+| Commodore de la Parole | 100 | 28 | 200 | 110 × 50 | paliers 4 et 5, dotations d'acier doublées |
 
 ## 7. Le premier acte
 
@@ -129,13 +142,15 @@ Certains choix demandent un équipement en état de marche. Bâtir le vaisseau o
 - Un vaisseau de 200 personnes est vérifié par un test qui part avec de l'argent illimité. Personne n'y est encore arrivé en jouant normalement.
 - Les sous-officiers encadrent tout le bord, pas encore un service précis.
 - Les liens jouent en voyage, voir [La vie à bord](vie_a_bord.md), mais pas encore sur le chantier.
-- Les prix et les gains n'ont été essayés que par des parties automatiques. L'argent devient sans doute trop facile après le premier acte.
+- Les prix et les gains n'ont été essayés que par des parties automatiques. L'argent est trop facile après le premier acte : une partie automatique finit avec environ 30 000 crédits en trois ans.
+- Les effets liés au combat (tir, leurres, brouillage) sont calculés et sauvegardés, mais aucun combat ne les lit encore.
 
 ## 9. Pour développer
 
 - `chantier/contenu.py` : matériaux, tuiles, technologies, lieux, grades, équipage, postes, plan de départ.
 - `chantier/missions.py` : les missions et leurs choix.
 - `chantier/histoire.py` : l'histoire du monde, ses causes et les missions qui en naissent.
+- `chantier/savoir.py` : le lien avec l'arbre des technologies, l'offre des ports et les contrats.
 - `chantier/vie.py` : les tâches du voyage, la fatigue et les liens.
 - `chantier/vaisseau.py` : la grille, l'étanchéité et les bilans, sans affichage.
 - `chantier/carriere.py` : le chantier, l'équipage, les monnaies, les missions, la sauvegarde.
