@@ -424,7 +424,7 @@ def former(c, id_, mode, nom=""):
 def _partir(c, nom, id_):
     """Quitte le bord pour étudier : le poste est vacant et il faut recruter."""
     fiche = c.equipage[nom]
-    poste = next((k for k, n in c.postes.items() if n == nom), None)
+    poste = next((k for k, n in c.postes.items() if n == nom and not C.POSTES[k].get("libre")), None)
     savoirs = sorted(k for k, qui in c.bord.detenteurs.items() if nom in qui)
     copie = deepcopy(fiche)
     c._quitter(nom)
