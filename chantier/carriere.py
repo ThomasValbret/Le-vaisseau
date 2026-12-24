@@ -42,7 +42,8 @@ class Carriere:
         self.rang, self.eclats = 0, 0         # grade, et missions d'éclat depuis la dernière promotion
         self.contacts, self.quetes = {}, []   # confiance de chaque organisation ; quêtes terminées
         self.choisie = None                   # mission acceptée au port
-        self.vol = None                       # [moteur, allure] voulus par le capitaine, ou None : le pilote choisit
+        self.reglages = {}                    # propulsion -> réglage des mécaniciens
+        self.vol = None                       # [moteur, allure, appoint] voulus par le capitaine, ou None : le pilote choisit
         self.garant = ""                      # qui répond des dépêches : « » pour le capitaine, un nom, ou « cogitateur »
         self.credits, self.service = 1500, 0   # la caisse du vaisseau ; l'argent de chacun est dans son épargne
         self.relations = {f: 0 for f in C.FACTIONS} | {"ONU": 10}
@@ -212,13 +213,18 @@ class Carriere:
         p = self.plan(mission)
         return p and p["jours"]
 
-    def voler(self, moteur=None, allure="continue"):
-        """Choisit la façon de voler des prochains voyages. Sans moteur, le pilote décide."""
+    def voler(self, moteur=None, allure="continue", appoint=None):
+        """Choisit la façon de voler des prochains voyages, et l'appoint qui lance le vaisseau. Sans moteur, le pilote décide."""
         if moteur and (moteur not in PR.moteurs(self.vaisseau) or allure not in PR.PROPULSIONS[moteur]["allures"]):
             raise Interdit("Cette propulsion n'est pas montée, ou ne permet pas cette allure. Tapez vol.")
         if allure == "survol":
             raise Interdit("Sans freinage, on ne s'arrête pas : pas avec un équipage.")
-        self.vol = [moteur, allure] if moteur else None
+        if appoint and (appoint not in PR.appoints(self) or appoint == moteur):
+            raise Interdit("Appoints montés : " + (", ".join(PR.appoints(self)) or "aucun") + ".")
+        self.vol = [moteur, allure, appoint] if moteur else None
+
+    def regler(self, moteur, reglage):
+        PR.regler(self, moteur, reglage)
 
     def autonomie(self, mission=None):
         jours = self.vaisseau.bilan(self.charge(), self.personnes(mission))["autonomie"]
@@ -376,9 +382,9 @@ class Carriere:
         niveau = S.NIVEAUX.get(t.installation, 0)
         if niveau and not self.mission and C.LIEUX[self.lieu]["niveau"] < niveau:
             raise Interdit(f"Chantier de niveau {niveau} nécessaire ; {self.lieu} est au niveau {C.LIEUX[self.lieu]['niveau']}.")
-        cibles = S.CIBLES.get(t.cible, (t.cible,)) if t.cible else ()
+        cibles = S.cibles(techno)
         if cibles and not any(self.vaisseau.nombre(x) for x in cibles):
-            raise Interdit(f"Il faut d'abord à bord : {' ou '.join(C.TUILES[x]['nom'].lower() for x in cibles)}.")
+            raise Interdit(f"Il faut d'abord à bord : {' ou '.join(C.TUILES[x]['nom'].lower() for x in cibles[:3])}{' ou une autre propulsion' if len(cibles) > 3 else ''}.")
         cout = round(S.composants(techno) * self.prix_composant())
         if cout > self.credits:
             raise Interdit(f"Il faut {cout} crédits, vous en avez {self.credits}.")
@@ -1187,7 +1193,7 @@ class Carriere:
         n = int.from_bytes(sha256(f"{self.graine}|choc|{self.jour}|{self.service}".encode()).digest()[:4], "big")
         x, y = coques[n % len(coques)]
         self.decouvrir("attaque")
-        protege = 0.6 if self.vaisseau.nombre("bouclier") else 1  # il dévie la part ionisée du souffle
+        protege = (0.6 if self.vaisseau.nombre("bouclier") else 1) * (1 - PR.esquive(self))  # il dévie la part ionisée du souffle
         avant = sum(not e for _, e in self.vaisseau.compartiments())
         protege *= 0.85 if self.postes.get("armement") else 1
         touchees = [self.vaisseau.frapper((x, y), int(force * protege))]
@@ -1263,7 +1269,7 @@ class Carriere:
 
     # --- Sauvegarde -------------------------------------------------------------------
     CHAMPS = ("graine", "jour", "lieu", "credits", "service", "relations", "stock", "poses", "equipage", "contrats", "vecus", "prochain_champ", "monde", "societe", "vie", "perso", "postes", "recrues",
-              "travaux", "drapeaux", "modele", "propriete", "quais", "rang", "eclats", "contacts", "quetes", "choisie", "vol", "garant", "capitaine", "anciens", "allegeance", "griefs", "arrieres", "dus", "dette", "promu", "acte", "courriers", "reportee", "mission", "quai", "journal")
+              "travaux", "drapeaux", "modele", "propriete", "quais", "rang", "eclats", "contacts", "quetes", "choisie", "vol", "reglages", "garant", "capitaine", "anciens", "allegeance", "griefs", "arrieres", "dus", "dette", "promu", "acte", "courriers", "reportee", "mission", "quai", "journal")
 
     def exporter(self):
         d = {k: getattr(self, k) for k in self.CHAMPS}

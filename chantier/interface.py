@@ -63,7 +63,8 @@ SERVIR    missions | accepter N | renoncer    ce que ce port propose, au lieu de
           regulariser                         paie le propriétaire d'une coque volée
           garant NOM | cogitateur | capitaine  qui répond des dépêches : vous, une personne formée, ou un passager
           promotion                           achète le grade suivant avec votre influence
-          vol | vol MOTEUR ALLURE | vol auto   quel moteur, et quand le couper
+          vol | vol MOTEUR ALLURE [APPOINT] | vol auto   quel moteur, quand le couper, ce qui le lance
+          moteurs | regler MOTEUR RÉGLAGE     poussée, sobriété, durée, allumage
           partir | 1, 2, 3                    part en mission, puis répond aux évènements
           sortie                              une journée de réparations dans l'espace, en mission
           reporter                            fait un courrier avant une longue mission, ou la reprend
@@ -130,7 +131,7 @@ def ecran_etat(c):
 def ecran_catalogue(c):
     lignes = [f"{'TUILE':14} {'S':2} {'MASSE*':>7} {'PRIX*':>6} {'HEURES':>6} NIV  EFFET"]
     noms = {"energie": "énergie", "chaleur": "chaleur", "evacue": "évacue", "air": "air pour", "couchages": "couchages",
-            "passagers": "passager", "rations": "rations", "poussee": "poussée", "poussee_jours": "jours d'ergols", "nourrit": "nourrit", "pilote": "machines pilotées", "drones": "drones", "missiles": "missiles"}
+            "passagers": "passager", "rations": "rations", "poussee": "poussée", "tonnes": "t de carburant", "jet": "kN de poussée", "lateral": "kN de côté", "nourrit": "nourrit", "pilote": "machines pilotées", "drones": "drones", "missiles": "missiles"}
     inconnues = 0
     for k, t in C.TUILES.items():
         if not c.connue(k):
@@ -357,10 +358,14 @@ def _g(a):
     return _note(float(f"{a / PR.G:.2g}")) + " g"
 
 
+def _tonnes(p):
+    return ", ".join(f"{_note(n)} t {PR.nom_carburant(k)}" for k, n in p["tonnes"].items()) or "sans ergols"
+
+
 def _vol(p):
     jours = f"{p['jours']} jour{'s' * (p['jours'] > 1)}" + (f" ({p['jours_bord']} à bord)" if p["jours_bord"] != p["jours"] else "")
-    ergols = f"{_note(round(p['ergols'], 1))} jours d'ergols" if p["ergols"] else "sans ergols"
-    return f"{PR.PROPULSIONS[p['moteur']]['nom']}, {PR.ALLURES[p['allure']]['nom'].lower()} : {jours}, {ergols}, {_g(p['acceleration'])}"
+    lance = f", lancée par : {PR.PROPULSIONS[p['appoint']]['nom'].lower()}" if p.get("appoint") else ""
+    return f"{PR.PROPULSIONS[p['moteur']]['nom']}, {PR.ALLURES[p['allure']]['nom'].lower()}{lance} : {jours}, {_tonnes(p)}, {_g(p['acceleration'])}"
 
 
 def ecran_vol(c):
@@ -370,14 +375,36 @@ def ecran_vol(c):
         return f"{_vol(p)}.\nEn ce moment : {phase}, {_g(a)}."
     m = c.mission_suivante()
     choisi, tous = c.plan(m), PR.plans(c, m)
-    lignes = [f"De {m['de']} à {m['vers']}. Choisir : vol MOTEUR ALLURE. Laisser faire le pilote : vol auto."]
-    lignes += [f" {'>' if p == choisi else ' '} {p['moteur'] + ' ' + p['allure']:24} {_vol(p)}" + (", bridée pour l'équipage" if p["bridee"] else "") for p in tous if not p["refus"]]
-    fermes = [p for p in tous if p["refus"]]
+    memes = lambda p: (p["moteur"], p["allure"]) == (choisi["moteur"], choisi["allure"])
+    lignes = [f"De {m['de']} à {m['vers']}. Choisir : vol MOTEUR ALLURE [APPOINT]. Laisser faire le pilote : vol auto."]
+    lignes += [f" {'>' if memes(p) else ' '} {p['moteur'] + ' ' + p['allure']:24} {_vol(choisi if memes(p) else p)}" + (", bridée pour l'équipage" if p["bridee"] else "") for p in tous if not p["refus"]]
+    ouverts, fermes = {p["moteur"] for p in tous if not p["refus"]}, {}
+    for p in sorted(tous, key=lambda p: len(p["refus"] or "")):
+        if p["moteur"] not in ouverts or p["allure"] == "voile_frein" and p["refus"]:
+            fermes.setdefault(p["moteur"], p)  # pour chaque moteur, ce qui manque le moins
     if fermes:
-        lignes += ["Impossible pour ce voyage :", *(f"   {p['moteur'] + ' ' + p['allure']:24} {p['refus']}" for p in fermes)]
+        lignes += ["Impossible pour ce voyage :", *(f"   {p['moteur'] + ' ' + p['allure']:24} {p['refus']}" for p in fermes.values())]
+    for k in PR.appoints(c):
+        dv, tonnes = PR.elan(c, k, PR.limite(c, m))
+        lignes.append(f"Appoint {k} : {_note(round(dv / 1000, 2))} km/s gagnés au départ, {_note(round(tonnes, 1))} t brûlées.")
     nom, n = PR.fragile(c)
     heure, dix = (_note(round(PR.limite(c, m)(h) / PR.G, 1)) for h in (1, 240))
     lignes.append(f"Le corps le plus fragile est celui de {nom}. Le bord supporte {heure} g pendant une heure, {dix} g pendant dix jours.")
+    return "\n".join(lignes)
+
+
+def ecran_moteurs(c):
+    lignes = [f"Masse au départ {PR.masse(c):.0f} t, dont {sum(c.vaisseau.carburants().values()):.0f} t de carburant.",
+              f"  {'':14}{'poussée':>10}{'éjection':>14}{'dure':>13}{'s’allume en':>13}{'plein':>8}  réglage"]
+    for k in PR.moteurs(c.vaisseau):
+        x = PR.caracteristiques(c, k)
+        minutes = x["allumage"]
+        dure = "sans limite" if x["duree"] > 9000 else PR._heures(x["duree"])
+        jet = f"{_note(round(x['ejection'], 1 if x['ejection'] < 10 else None))} km/s" if x["ejection"] else "sans ergols"
+        lignes.append(f"  {k:14}{x['poussee']:7.0f} kN{jet:>14}{dure:>13}{f'{minutes * 60:.0f} s' if minutes < 1 else f'{minutes:.0f} min':>13}{x['tonnes']:6.0f} t  {c.reglages.get(k, 'standard')}")
+    a = PR.translation(c)
+    lignes.append(f"Translation : {_note(round(a, 3))} m/s², {PR.esquive(c):.0%} des chocs évités." if a else "Aucune tuyère de translation : on tourne avec les moteurs principaux.")
+    lignes.append("Changer un réglage, deux jours à quai : regler MOTEUR RÉGLAGE. " + " ; ".join(f"{k} ({', '.join(f'{q} {n:+} %' for q, n in x.items())})" for k, x in PR.REGLAGES.items() if x) + ".")
     return "\n".join(lignes)
 
 
@@ -486,10 +513,13 @@ def executer(c, ligne):
 
     try:
         ecrans = {"plan": ecran_plan, "capitaine": ecran_capitaine, "camp": ecran_camp, "etat": ecran_etat, "catalogue": ecran_catalogue, "materiaux": ecran_materiaux,
-                  "technos": ecran_technos, "contrats": ecran_contrats, "port": ecran_port, "equipage": ecran_equipage, "postes": ecran_postes, "monde": ecran_monde, "vie": ecran_vie, "liens": ecran_liens, "mission": ecran_mission, "missions": ecran_missions, "vol": ecran_vol, "vaisseaux": ecran_vaisseaux,
+                  "technos": ecran_technos, "contrats": ecran_contrats, "port": ecran_port, "equipage": ecran_equipage, "postes": ecran_postes, "monde": ecran_monde, "vie": ecran_vie, "liens": ecran_liens, "mission": ecran_mission, "missions": ecran_missions, "vol": ecran_vol, "moteurs": ecran_moteurs, "vaisseaux": ecran_vaisseaux,
                   "journal": lambda c: "\n".join(f"[jour {j}] {t}" for j, t in c.journal) or "Rien encore.", "aide": lambda c: AIDE}
+        if cmd == "regler":
+            c.regler(argument().lower(), args[1].lower() if len(args) > 1 else "")
+            return c, ecran_moteurs(c), True
         if cmd == "vol" and args:
-            c.voler(*([None] if args[0].lower() == "auto" else [a.lower() for a in args[:2]]))
+            c.voler(*([None] if args[0].lower() == "auto" else [a.lower() for a in args[:3]]))
             return c, ecran_vol(c), True
         if cmd == "technos" and args:
             return c, ecran_champ(c, " ".join(args).lower()), True
