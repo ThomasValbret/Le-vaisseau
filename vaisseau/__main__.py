@@ -1,31 +1,10 @@
 import argparse
 import secrets
 
-from .combat import ADVERSAIRES, CYBERS, IAS, TECHNOS, Combat, executer_combat, texte_combat
-from .interface import jouer, simplifier
-from .moteur import OrdreInvalide, Partie
+from .combat import ADVERSAIRES, CYBERS, IAS, TECHNOS, Combat, jouer_combat
+from .interface import jouer
+from .moteur import Partie
 from .sauvegarde import SauvegardeIllisible, armer, lire_plan
-
-
-def jouer_combat(combat, lire=input, ecrire=print):
-    ecrire("EXERCICE DE COMBAT. Tapez « aide » pour les commandes.")
-    ecrire(texte_combat(combat))
-    while not combat.fin:
-        try:
-            mots = simplifier(lire("\n> ")).split()
-        except (EOFError, KeyboardInterrupt):
-            ecrire("\nCombat interrompu.")
-            return
-        if mots and mots[0] in ("quitter", "q"):
-            return
-        try:
-            ecrire(executer_combat(combat, mots))
-        except OrdreInvalide as erreur:
-            ecrire(f"Impossible : {erreur} Rien n'a changé.")
-            continue
-        if mots and mots[0] in ("fin", "f", "ia") and not combat.fin:
-            ecrire(texte_combat(combat))
-    ecrire("\nAU RETOUR\n  " + "\n  ".join(combat.retour()))
 
 
 def main():

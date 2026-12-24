@@ -10,6 +10,7 @@ TUILE_DU_MODULE = {"reacteur": "reacteur", "vie": "recycleur", "passerelle": "pi
 METIERS = {"signal": ("transmissions", "piratage", "armement"), "pilotage": ("navigation",), "soin": ("medecine",)}
 PROFANE = 150        # compétence hors de son métier
 EN_MARCHE = 300      # sous cet état, une tuile ne sert plus, comme au chantier
+DRONE = 500          # état d'un hangar que représente chacun de ses deux drones
 ANTIMISSILES = (12, 8)   # réserve de base, puis par tuile « antimissile »
 
 
@@ -18,9 +19,22 @@ class SauvegardeIllisible(ValueError):
 
 
 def lire_plan(fichier):
+    """Lit un vaisseau sur le disque. Voir verifier()."""
+    return verifier(_charger(fichier), Path(fichier).stem)
+
+
+def _charger(fichier):
+    try:
+        return json.loads(Path(fichier).read_text(encoding="utf-8"))
+    except OSError as e:
+        raise SauvegardeIllisible(f"Impossible de lire {fichier} : {e.strerror}.") from e
+    except ValueError as e:
+        raise SauvegardeIllisible(f"{fichier} n'est pas un vaisseau du chantier.") from e
+
+
+def verifier(d, fichier="partie"):
     """Lit un vaisseau exporté, seul ou dans une sauvegarde du chantier, et vérifie ce que la page en dessine."""
     try:
-        d = json.loads(Path(fichier).read_text(encoding="utf-8"))
         v = d.get("vaisseau", d)
         if v["version"] != 1:
             raise SauvegardeIllisible(f"Version de vaisseau inconnue : {v['version']}.")
@@ -39,19 +53,20 @@ def lire_plan(fichier):
         postes = {nom: poste for poste, nom in d.get("postes", {}).items()}
         equipage = [{"nom": n, "grade": str(q.get("grade", "")), "specialite": str(q.get("specialite", "")), "poste": postes.get(n, "")}
                     for n, q in d.get("equipage", {}).items()]
-    except OSError as e:
-        raise SauvegardeIllisible(f"Impossible de lire {fichier} : {e.strerror}.") from e
     except SauvegardeIllisible:
         raise
     except (ValueError, KeyError, TypeError, AttributeError) as e:
         raise SauvegardeIllisible(f"{fichier} n'est pas un vaisseau du chantier.") from e
-    return {"plan": v, "equipage": equipage, "nom": str(d.get("nom") or Path(fichier).stem)}
+    return {"plan": v, "equipage": equipage, "nom": str(d.get("nom") or fichier)}
 
 
 def armer(fichier):
+    return equiper(_charger(fichier), Path(fichier).stem)
+
+
+def equiper(d, fichier="partie"):
     """(partie, options de Combat, résumé) pour s'exercer avec un vaisseau sauvegardé."""
-    lu = lire_plan(fichier)
-    d = json.loads(Path(fichier).read_text(encoding="utf-8"))
+    lu = verifier(d, fichier)
     tuiles = lu["plan"]["tuiles"]
     effets = d.get("vaisseau", d).get("effets", {})
     if not isinstance(effets, dict) or not all(isinstance(v, (int, float)) for v in effets.values()):
@@ -81,7 +96,7 @@ def armer(fichier):
     p.liens = {(a, b): 500 for a in p.equipage for b in p.equipage if a != b}
     postes = d.get("postes", {})
     cyber = "equipe_rouge" if postes.get("equipe_rouge") and nombre("baie_intrusion") else "hacker" if postes.get("hacker") or postes.get("equipe_rouge") else "aucun"
-    options = {"cyber": cyber, "drones": 2 * nombre("hangar"), "effets": effets, "bouclier": bool(nombre("bouclier")),
+    options = {"cyber": cyber, "drones": sum(min(2, (t["etat"] + DRONE // 2) // DRONE) for t in tuiles if t["type"] == "hangar" and t["etat"] >= EN_MARCHE), "effets": effets, "bouclier": bool(nombre("bouclier")),
                "antimissiles": ANTIMISSILES[0] + ANTIMISSILES[1] * nombre("antimissile"), "tourelles": nombre("arme"),
                "armement": bool(postes.get("armement"))}
     resume = [f"{len(p.equipage)} personnes", f"{options['drones']} drones" if options["drones"] else "aucun drone (il faut un hangar)",

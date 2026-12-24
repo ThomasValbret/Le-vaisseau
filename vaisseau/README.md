@@ -73,7 +73,9 @@ L'épilogue révèle si le message était vrai. Il rejoue aussi vos mêmes ordre
 
 ## Le combat
 
-Les combats sont rares, et la plupart des vaisseaux de guerre n'ont personne à bord. Tout se lit dans des tableaux et se joue par pas de deux minutes. C'est encore un **exercice** : il part de l'état réel du vaisseau, mais sur une copie, et ne change pas la partie.
+Les combats sont rares, et la plupart des vaisseaux de guerre n'ont personne à bord. Tout se lit dans des tableaux et se joue par pas de deux minutes. Depuis la page et `--combat`, c'est un **exercice** : il part de l'état réel du vaisseau, mais sur une copie, et ne change pas la partie.
+
+**En carrière, c'est pour de vrai.** `python3 -m chantier` peut ouvrir un combat pendant un trajet, dans le terminal. C'est rare : jamais au premier voyage, puis environ 2 % des départs, davantage si les factions se haïssent. Il en reste des traces : tuiles et coque abîmées, brèches, blessés au repos, morts, drones à remplacer, crédits pris si vous vous rendez. Un vaisseau désemparé dérive vingt jours avant d'être remorqué. Vos capteurs et votre IA viennent alors de vos technologies : au départ, optique ancienne et aucune IA.
 
 Remplissez les cases encadrées, ou tapez une commande : `missiles 6`, `antimissiles 8`, `leurres 1`, `laser oui`, `bouclier oui`, `radiateurs rentres`, `flanc infirmerie`, `reparer reacteur`, `drones interception`, `piratage proteger`. `ia` recopie les ordres proposés, `brut` fait calculer l'équipage sans l'IA, `appeler` négocie, `rendre` se rend, `fin` joue deux minutes.
 
@@ -106,6 +108,7 @@ Trois choses à savoir. L'adversaire arrête trois ou quatre missiles par salve 
 - `combat.py` : le combat et ses tableaux, communs au terminal et à la page.
 - `plan.py` : le plan du pont, une lettre par tuile, traduit au format du chantier.
 - `vue.py` : ce que la page a le droit de savoir.
+- `campagne.py` : rencontres pendant la carrière du chantier, et ce que le combat y laisse.
 - `sauvegarde.py` : lit les sauvegardes du chantier.
 - `serveur.py`, `page.html` et `plan.html` : les pages graphiques, sans dépendance.
 - `rendu.js` : dessine tout vaisseau au format `Vaisseau.exporter()`. Un nouvel équipement s'ajoute dans `EQUIPEMENTS` et `_meuble` ; sans cela, il apparaît comme une caisse.
@@ -119,4 +122,4 @@ Même graine et mêmes ordres donnent la même partie. Les valeurs sont des conv
 
 **Origine.** Le besoin de repos, la capacité, le stress et le hasard reproductible sont adaptés de `worldfit/game_core.py` ; la séparation entre fait, déclaration et croyance vient de `worldfit/social_life.py`. Les deux fichiers sont dans [nimGen_pyGen](https://github.com/ThomasValbret/nimGen_pyGen), branche `product/lost-humanity`, licence MIT.
 
-**Absent de ce prototype.** Le commerce, l'installation d'une technologie ou d'une IA en cours de partie, un combat qui laisse ses traces dans la partie, et un membre d'équipage qui ment. Un équipier peut se tromper, mais de bonne foi.
+**Absent de ce prototype.** Le commerce, l'installation d'une technologie ou d'une IA en cours de partie, la page graphique pour les combats de la carrière, et un membre d'équipage qui ment. Un équipier peut se tromper, mais de bonne foi.

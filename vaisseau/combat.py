@@ -128,6 +128,7 @@ class Combat:
         self.ia_muette = False
         self.ennemi = 1000
         self.vols = []             # salves en route, des deux camps
+        self.impacts = 0           # missiles reçus, pour les dégâts de coque
         self.journal = []
         self.fin = None
         # Le plan de tir adverse est fixé avant le combat : rien ne s'adapte en secret.
@@ -546,6 +547,7 @@ class Combat:
             reste = [i for k, i in enumerate(reste) if k > 1 + self.tourelles or not self._reussit(c["laser"], "laser", nom, i)]
         touches = [i for i in reste if self._reussit(c["impact"], "impact", nom, i)]
         self._noter(f"Salve {nom} : {nb} vrais missiles et {faux} faux, {len(touches)} au but.")
+        self.impacts += len(touches)
         for i in touches:
             exposes = sorted(S.MODULES)
             module = o["flanc"] if self._reussit(650, "ou", nom, i) else exposes[self._de("autre", nom, i) % 5]
@@ -556,8 +558,8 @@ class Combat:
             if self.p.vivants() and self._reussit(350, "blesse", nom, i):
                 vivants = self.p.vivants()
                 uid = vivants[self._de("qui", nom, i) % len(vivants)]
-                self.p.equipage[uid]["sante"] = clamp(self.p.equipage[uid]["sante"] - 250)
-                self._noter(f"{self.p.nom(uid)} est touché·e : santé {pct(self.p.equipage[uid]['sante'])}.")
+                self.p.equipage[uid]["sante"] = clamp(self.p.equipage[uid]["sante"] - 150 - self._de("gravite", nom, i) % 500)
+                self._noter(f"{self.p.nom(uid)} est touché·e : " + (f"santé {pct(self.p.equipage[uid]['sante'])}." if self.p.equipage[uid]["sante"] else "mort·e."))
 
     def _abimer(self, module, perte, cause):
         self.p.modules[module] = clamp(self.p.modules[module] - perte)
@@ -708,3 +710,33 @@ def texte_combat(c):
     if avis:
         lignes += ["", f"IA, sûre à {pct(avis['confiance'])} : « {avis['raison']} »"]
     return "\n".join(lignes)
+
+
+def jouer_combat(combat, lire=input, ecrire=print, quittable=True):
+    """Boucle du terminal. Un vrai combat ne se quitte pas : sans commande, l'équipage garde ses ordres."""
+    from .interface import simplifier
+    ecrire("EXERCICE DE COMBAT. Tapez « aide » pour les commandes." if quittable else "COMBAT. Ce n'est pas un exercice. Tapez « aide » pour les commandes.")
+    ecrire(texte_combat(combat))
+    while not combat.fin:
+        try:
+            mots = simplifier(lire("\n> ")).split()
+        except (EOFError, KeyboardInterrupt):
+            ecrire("\nCombat interrompu.")
+            if quittable:
+                return
+            while not combat.fin:
+                combat.jouer()
+            break
+        if mots and mots[0] in ("quitter", "q"):
+            if quittable:
+                return
+            ecrire("On ne quitte pas un combat. « rendre » ou « appeler » peuvent y mettre fin.")
+            continue
+        try:
+            ecrire(executer_combat(combat, mots))
+        except OrdreInvalide as erreur:
+            ecrire(f"Impossible : {erreur} Rien n'a changé.")
+            continue
+        if mots and mots[0] in ("fin", "f", "ia") and not combat.fin:
+            ecrire(texte_combat(combat))
+    ecrire("\nAU RETOUR\n  " + "\n  ".join(combat.retour()))
