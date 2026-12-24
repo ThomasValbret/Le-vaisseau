@@ -80,6 +80,20 @@ Ce que chaque technologie permet de poser, de fabriquer ou d'engager est dans [O
 
 Le monde cherche de son côté. Une découverte se vend d'abord là où elle est née, puis se diffuse, et met trois ans à produire tous ses effets sur les six tensions, la colonisation, la démographie, les coûts, la santé, les inégalités, la surveillance, les conflits et l'écologie. Huit camps politiques en sont renforcés ou affaiblis.
 
+## Les technologies qui divisent
+
+`technologies/principes.py` décrit dix-sept principes, comme la non-violence, le refus du sang reçu ou « ni maître ni capitale ». Une technologie peut heurter plusieurs d'entre eux, avec une force de 1 (gêne), 2 (opposition) ou 3 (conflit presque à chaque fois). Une communauté tient à une liste de principes, et n'emploie pas ce qui les heurte à 2 ou plus.
+
+| Appel | Rend |
+|---|---|
+| `heurts(id)` | `{principe: force}` |
+| `conflictuelles()` | les technologies de force 3 |
+| `chance_conflit(id, principes)` | chances sur cent d'un conflit : 5, 35 ou 95 |
+| `accepte(principes, id)` | la communauté l'emploierait-elle ? |
+| `objets_refuses(principes)` | les objets qu'elle n'aura pas |
+
+La liste est dans `donnees/principes.cfg`. Les forces sont des choix de jeu.
+
 ## Les nefs
 
 Sur les 30 parties vérifiées, la première nef part en 2155 à 10 % de la lumière au moins, plus vite si le tirage de 2155 l'aide, et arrive à Alpha du Centaure entre 2189 et 2202. Le système solaire l'apprend 4,3 ans plus tard. Les nefs à 50 % partent seulement ensuite, vers des étoiles à 6,5 à 10,4 années-lumière d'Alpha du Centaure. Viennent 80, 90, puis 99 % en fin d'arbre.
