@@ -25,7 +25,7 @@ BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           retirer X,Y | reparer | annuler     deux coins = un rectangle
           jours N | finir                     passe N jours, ou finit les travaux
 ÉQUIPAGE  equipage | postes | recruter SPÉCIALITÉ N | debarquer NOM
-          promouvoir NOM | nommer POSTE NOM   sous-officier, puis poste d'officier
+          promouvoir NOM | nommer POSTE NOM   sous-officier, puis poste d'officier ; « abordage » est ouvert à tous
 À BORD    vie | liens                         les tâches du voyage, et qui s'entend avec qui
           rythme calme|normal|force           heures de service par jour, contre la fatigue
           priorite TÂCHE|SERVICE NIVEAU       haute, normale, basse ou arret
@@ -147,10 +147,10 @@ def ecran_equipage(c):
               f"Officiers {grades.count(C.OFFICIER)}, sous-officiers {grades.count(C.SOUS_OFFICIER)}, matelots {matelots}. "
               f"Encadrement pour {capacite} : rendement {rendement:.0%}."]
     ordre = (C.OFFICIER, C.SOUS_OFFICIER, C.MATELOT)
-    postes = {n: C.POSTES[k]["nom"] for k, n in c.postes.items()}
+    postes = {n: ", ".join(C.POSTES[k]["nom"] for k, x in c.postes.items() if x == n) for n in c.postes.values()}
     tries = sorted(c.equipage.items(), key=lambda e: (ordre.index(e[1]["grade"]), e[1]["specialite"], -e[1]["competence"]))
     for nom, p in tries[:40]:
-        lignes.append(f"  {nom:18} {p['grade']:14} {p['specialite']:13} {p['competence'] // 10:3} %  chantier {int(p['technique']) // 10:3} %  confiance {p['confiance'] // 10:3} %  épargne {p['epargne']:5}  {postes.get(nom, '')}".rstrip())
+        lignes.append(f"  {nom:18} {C.RANGS_COMBAT[p['grade']] if p['specialite'] == 'combat' else p['grade']:14} {p['specialite']:13} {p['competence'] // 10:3} %  chantier {int(p['technique']) // 10:3} %  confiance {p['confiance'] // 10:3} %  épargne {p['epargne']:5}  {postes.get(nom, '')}".rstrip())
     if len(tries) > 40:
         lignes.append(f"  … et {len(tries) - 40} autres.")
     return "\n".join(lignes)
@@ -367,7 +367,7 @@ def ecran_vaisseau(c, k):
 def ecran_etape(c):
     lignes = [f"--- Jour {c.jour} ---", c.etape()["texte"], ""]
     for i, (o, obstacle) in enumerate(c.choix(), 1):
-        lignes.append(f"  {i}. {o['texte']}" + (f"  [{obstacle}]" if obstacle else ""))
+        lignes.append(f"  {i}. {o['texte']}" + ("  [combat]" if "combat" in o else "") + (f"  [{obstacle}]" if obstacle else ""))
         effets = o["effets"].get("rel")
         if effets and c.postes.get("renseignement"):
             lignes.append("     probable : " + ", ".join(f"{f} {'+' if n > 0 else '-'}" for f, n in effets.items()))
@@ -473,7 +473,8 @@ def executer(c, ligne):
             noms = c.recruter(argument(), int(args[1]) if len(args) == 2 else 1)
             return c, "À bord : " + ", ".join(noms) + ".", True
         if cmd == "promouvoir":
-            return c, f"{c.promouvoir(' '.join(args))} devient sous-officier.", True
+            nom = c.promouvoir(" ".join(args))
+            return c, f"{nom} devient {'sergent' if c.equipage[nom]['specialite'] == 'combat' else 'sous-officier'}.", True
         if cmd == "nommer":
             nom = c.nommer(argument(), " ".join(args[1:]))
             return c, f"{nom} : {C.POSTES[args[0]]['nom'].lower()}.", True
