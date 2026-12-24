@@ -1,0 +1,105 @@
+# L'arbre des technologies
+
+1 200 technologies en 34 branches et 6 paliers : 818 écrites une par une, 382 génériques. Le code est dans [`technologies/`](../technologies), sans dépendance.
+
+```
+python3 -m technologies 7                 # résumé de la partie n° 7
+python3 -m technologies 7 fiche titane    # une technologie en détail
+python3 -m technologies 7 siecle          # la chronique du monde, de 2155 à 2255
+python3 -m technologies page dossier      # la page pour parcourir l'arbre
+python3 -m unittest                       # les tests
+```
+
+« File de technologie » a été compris dans les deux sens : un arbre où certaines choses ne se découvrent pas avant d'autres, et une file d'attente de recherche à bord.
+
+## Ce qui est fixe, ce qui est tiré
+
+Les prérequis écrits ne bougent jamais. La graine de la partie décide du reste :
+
+- laquelle des voies possibles mène à une technologie, et parfois un détour en plus ;
+- ce qui aide la recherche, et combien d'heures elle demande ;
+- les **impasses** (14 à 29 pistes selon la partie), que l'on ne reconnaît qu'en ayant payé 40 % de l'étude ; l'échec éclaire une piste voisine ;
+- les technologies **fermées**, qu'aucun chemin n'atteint dans ce monde ;
+- ce que le monde sait déjà en 2155, soit environ 710 technologies ;
+- la filière de la première nef interstellaire ;
+- la façon dont les branches cachées se révèlent.
+
+La même graine redonne toujours la même partie.
+
+## Découverte progressive
+
+Treize branches sont ouvertes à la prise de commandement : énergie, propulsion, chaleur, matériaux, structure, fabrication, survie, médecine, équipage, capteurs, transmissions, calcul, commerce. Dans ces branches, le bord ne connaît de nom que huit nouveautés au départ.
+
+Les vingt et une autres sont cachées. Chacune se révèle de deux façons : en comprenant l'une des deux technologies tirées pour elle, ou par un fait de jeu.
+
+| Fait de jeu | Branches révélées |
+|---|---|
+| `sortie` | sorties dans le vide |
+| `message_douteux` | cryptographie, témoignage |
+| `chantier` | robotique |
+| `ia_rencontree` | intelligence artificielle |
+| `escale_mars` | agronomie |
+| `escale_ceinture` | extraction, géologie |
+| `personnalite` | diplomatie |
+| `crise_politique` | sciences sociales |
+| `epave` | appontage et abordage |
+| `attaque` | défense, armement, guerre électronique |
+| `laboratoire` | physique |
+| `epidemie` | génétique |
+| `amputation` | corps modifiés |
+| `colons` | colonies |
+| `drone_croise` | drones |
+| `piratage_subi` | équipe rouge |
+| `escorte_nef` | voie interstellaire |
+
+On apprend ensuite de nouveaux noms en comprenant une technologie (ses suites) et à chaque escale.
+
+## À bord
+
+Une technologie est inconnue, **utilisée** (achetée, on ne sait pas la réparer), **comprise** ou **maîtrisée** (on peut l'enseigner). Utilisée seulement, elle donne la moitié de ses avantages et tous ses défauts. Si la seule personne qui la comprenait s'en va, elle redevient utilisée.
+
+Chercher ce que le monde ignore encore coûte cinq fois plus cher.
+
+Aucun effet à bord sans installation :
+
+| Type | Ce que c'est | En voyage |
+|---|---|---|
+| `logiciel` | mise à jour informatique | oui |
+| `reglage` | petite intervention physique | oui |
+| `equipage` | formation ou acte médical | oui |
+| `equipement` | arme, réacteur, système à poser ou à remplacer | au chantier |
+| `reseau` | circuit qui traverse le vaisseau | au chantier |
+| `carlingue` | refonte de la carlingue | au chantier |
+| `monde` | rien à poser, l'effet vient des ports | sans objet |
+
+Les technologies qui remplacent des humains par des machines retirent de l'autorité, du témoignage ou de la résistance au piratage : c'est la raison d'être d'un vaisseau habité.
+
+## Dans le monde
+
+Le monde cherche de son côté. Une découverte se vend d'abord là où elle est née, puis se diffuse, et met trois ans à produire tous ses effets sur les six tensions, la colonisation, la démographie, les coûts, la santé, les inégalités, la surveillance, les conflits et l'écologie. Huit camps politiques en sont renforcés ou affaiblis.
+
+## Les nefs
+
+Sur les 30 parties vérifiées, la première nef part en 2155 à 10 % de la lumière au moins, plus vite si le tirage de 2155 l'aide, et arrive à Alpha du Centaure entre 2189 et 2202. Le système solaire l'apprend 4,3 ans plus tard. Les nefs à 50 % partent seulement ensuite, vers des étoiles à 6,5 à 10,4 années-lumière d'Alpha du Centaure. Viennent 80, 90, puis 99 % en fin d'arbre.
+
+Sur ces 30 parties, le monde trouve seul les 50 % entre 2196 et 2215. Il trouve seul les 99 % dans 23 parties sur 30 avant 2255 ; dans les autres, il faut que quelqu'un l'aide.
+
+## Ajouter une technologie
+
+Une ligne dans `technologies/donnees/`, dans le fichier de sa branche :
+
+```
+identifiant | nom | palier | prérequis | vaisseau [effets] | civilisation [effets]
+```
+
+- palier de 0 à 5, suivi de `?` si la piste peut être une impasse ;
+- prérequis `a, b/c, !d` : a, et b ou c selon la partie, et jamais à bord avec d ;
+- effets `[poussee+30 discretion-15]`, dont la liste est dans `catalogue.py`.
+
+L'installation vient de `installations.cfg`. Le total reste à 1 200 : une technologie propre en plus retire une générique.
+
+## Sources et conventions
+
+- Idées reprises de nimGen_pyGen, y compris non retenues là-bas : la page « 35i, Arbre technologique 2026-2226 » (prérequis stricts ou souples, accélérateurs, opposants, impasses, savoir perdu avec son porteur, diffusion) et la génération procédurale de nœuds, qui y avait été écartée.
+- Étoiles proches et planètes connues : [List of nearest exoplanets](https://en.wikipedia.org/wiki/List_of_nearest_exoplanets). Les distances depuis Alpha du Centaure sont calculées à partir des positions des étoiles.
+- Tous les pourcentages, durées et chances de découverte sont des conventions de jeu, à régler en jouant.

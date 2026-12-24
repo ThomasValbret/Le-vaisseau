@@ -1,0 +1,574 @@
+import itertools
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from chantier import histoire as H
+from chantier import contenu as C
+from chantier import vie as V
+from chantier.carriere import Carriere
+from chantier.interface import executer
+from chantier.missions import MISSIONS
+from chantier.vaisseau import Interdit, Vaisseau
+
+
+class Contenu(unittest.TestCase):
+    def test_references(self):
+        self.assertEqual(len({t["symbole"] for t in C.TUILES.values()}), len(C.TUILES))
+        for t in C.TUILES.values():
+            self.assertLessEqual(set(t["materiaux"]), set(C.MATERIAUX))
+            self.assertIn(t.get("techno"), {None, *C.TECHNOLOGIES})
+        for t in C.TECHNOLOGIES.values():
+            self.assertLessEqual(set(t["cout"]), set(C.FACTIONS))
+        for a, b in itertools.combinations(C.LIEUX, 2):
+            self.assertTrue((a, b) in C.DISTANCES or (b, a) in C.DISTANCES)
+
+    def test_missions(self):
+        lieu, drapeaux = "Terre", set()
+        for m in MISSIONS:
+            self.assertEqual(m["de"], lieu)
+            lieu = m["vers"]
+            for e in m["etapes"]:
+                self.assertIn(e.get("si"), {None, *drapeaux})
+                self.assertTrue(any(not c.get("exige") and not c.get("si") for c in e["choix"]), "toujours une issue")
+                for c in e["choix"]:
+                    self.assertIn(c.get("exige"), {None, *C.TUILES})
+                    self.assertLessEqual(set(c["effets"].get("rel", {})), set(C.FACTIONS))
+                drapeaux |= {c["effets"]["drapeau"] for c in e["choix"] if "drapeau" in c["effets"]}
+
+
+class Tuiles(unittest.TestCase):
+    def setUp(self):
+        self.v = Vaisseau.depart()
+
+    def test_depart_pret(self):
+        self.assertEqual(self.v.problemes(), [])
+        self.assertEqual(len(self.v.compartiments()), 5)
+
+    def test_breche_limitee_par_les_cloisons(self):
+        self.v.cases[3, 4]["structure"]["etat"] = 0
+        self.assertEqual([e for _, e in self.v.compartiments()].count(False), 1)
+        self.assertIn("1 compartiment(s) ouvert(s) sur le vide.", self.v.problemes())
+
+    def test_materiau_change_masse_trajet_et_resistance(self):
+        t = Vaisseau.depart()
+        for c, x in list(t.tuiles()):
+            if x["type"] == "coque":
+                t.placer(c, "coque", "titane")
+        self.assertLess(t.masse(), self.v.masse())
+        self.assertLess(t.duree_trajet("Terre", "Mars"), self.v.duree_trajet("Terre", "Mars"))
+        self.assertGreater(t.frapper((3, 4), 800)["etat"], self.v.frapper((3, 4), 800)["etat"])
+
+    def test_poses_refusees(self):
+        for c, type_, mat in (((0, 0), "coque", "acier"), ((4, 4), "radiateur", "acier"), ((3, 3), "couchette", "acier"),
+                              ((4, 3), "couchette", "acier"), ((3, 3), "reacteur", "aluminium"), ((99, 0), "pont", "acier")):
+            with self.subTest(type_=type_, c=c), self.assertRaises(Interdit):
+                self.v.verifier_pose(c, type_, mat)
+
+    def test_sans_radiateur_surchauffe(self):
+        self.v.retirer((11, 1))
+        self.assertTrue(any("Surchauffe" in p for p in self.v.problemes()))
+
+    def test_export(self):
+        e = json.loads(json.dumps(self.v.exporter()))
+        self.assertEqual(Vaisseau.importer(e).exporter(), e)
+        par_type = {t["type"]: t for t in e["tuiles"]}
+        self.assertFalse(par_type["coque"]["franchissable"])
+        self.assertTrue(par_type["porte"]["franchissable"])
+        self.assertIsNone(par_type["moteur"]["compartiment"])
+        self.assertLessEqual({"passerelle", "com", "reacteur", "vie", "infirmerie", "quartiers"},
+                             {m for k in e["compartiments"] for m in k["modules"]})
+
+
+class Chantier(unittest.TestCase):
+    def setUp(self):
+        self.c = Carriere()
+
+    def finir(self):
+        self.c.passer(self.c.estimer())
+        self.assertEqual(self.c.travaux, [])
+
+    def test_pose_payee_puis_batie_par_l_equipage(self):
+        self.c.credits, avant = 500, self.c.equipage["Jun"]["technique"]
+        r = self.c.poser("coque", [(3, y) for y in range(3, 8)], "aluminium")
+        self.assertEqual(self.c.credits, 500 - r["cout"])
+        self.assertEqual(self.c.vaisseau.cases[3, 4]["structure"]["materiau"], "acier")
+        self.finir()
+        self.assertEqual(self.c.vaisseau.cases[3, 4]["structure"]["materiau"], "aluminium")
+        self.assertGreater(self.c.equipage["Jun"]["technique"], avant)
+        self.assertGreater(self.c.stock["acier"], 20)
+
+    def test_refus_ne_change_rien(self):
+        avant = self.c.exporter()
+        for args in (("coque", [(3, 3), (0, 0)], "acier"), ("coque", [(3, 3)], "titane"), ("bouclier", [(4, 4)]),
+                     ("coque", [(x, 2) for x in range(3, 23)], "aluminium")):
+            with self.subTest(args=args), self.assertRaises(Interdit):
+                self.c.poser(*args)
+            self.assertEqual(self.c.exporter(), avant)
+
+    def test_niveau_du_chantier(self):
+        self.c.lieu, self.c.credits = "Ceinture", 9999
+        with self.assertRaisesRegex(Interdit, "niveau 3"):
+            self.c.poser("moteur", [(23, 5)])
+
+    def test_technologie_acquise_etudiee_maitrisee(self):
+        self.c.acquerir("titane")
+        self.assertEqual(self.c.relations["ONU"], 2)
+        self.c.credits = 9999
+        lent = self.c.poser("coque", [(3, 3)], "titane")["heures"]
+        self.finir()
+        self.c.etudier("titane")
+        self.finir()
+        self.assertEqual(self.c.technos["titane"], C.COMPRIS)
+        self.c.poser("coque", [(3, y) for y in range(4, 8)], "titane")
+        self.finir()
+        self.assertEqual(self.c.technos["titane"], C.MAITRISE)
+        rapide = self.c.poser("coque", [(4, 2)], "titane")["heures"]
+        self.assertEqual((lent, rapide), (20, 7.5))
+
+    def test_agrandir_le_vaisseau(self):
+        """Une salle de plus sous la soute, reliée par une porte, sans fuite."""
+        c = self.c
+        c.credits = 9999
+        c.poser("coque", [(x, 9) for x in (4, 8)] + [(x, 10) for x in range(4, 9)])
+        c.poser("pont", [(5, 9), (6, 9), (7, 9)])
+        c.poser("porte", [(6, 8)])
+        c.poser("couchette", [(5, 9)])
+        self.finir()
+        self.assertEqual(c.vaisseau.problemes(), [])
+        self.assertEqual(len(c.vaisseau.compartiments()), 6)
+
+    def test_annuler_rembourse(self):
+        avant = self.c.stock["acier"]
+        self.c.poser("cloison", [(5, 5)])
+        self.assertEqual(self.c.annuler(), 1)
+        self.assertEqual(self.c.stock["acier"], avant)
+
+
+class Equipage(unittest.TestCase):
+    def test_depart_dix_personnes_et_des_postes_vacants(self):
+        c = Carriere()
+        self.assertEqual(c.personnes(), 10)
+        self.assertEqual(set(c.postes), {"machines", "navigation", "medecin"})
+        self.assertEqual(c.empechements(), [])
+
+    def test_nominations(self):
+        c = Carriere()
+        c.nommer("transmissions", "tomas")
+        self.assertEqual(c.equipage["Tomas"]["grade"], C.OFFICIER)
+        for poste, nom, raison in (("intendance", "Pavel", "20 personnes"), ("machines", "Awa", "spécialité"), ("second", "Jun", "expérience"),
+                                   ("second", "Maud", "déjà un poste"), ("second", "Personne", "correspond"), ("cuistot", "Jun", "Postes")):
+            with self.subTest(poste=poste), self.assertRaisesRegex(Interdit, raison):
+                c.nommer(poste, nom)
+        c.nommer("machines", "Idriss")
+        self.assertEqual(c.equipage["Maud"]["grade"], C.SOUS_OFFICIER)
+
+    def test_medecin_vacant_ferme_un_choix(self):
+        c = Carriere()
+        del c.postes["medecin"]
+        c.partir()
+        c.choisir(1)
+        c.partir()
+        self.assertIn("vacant", c.choix()[0][1])
+        self.assertIsNone(c.choix()[-1][1])
+
+    def test_recruter_exige_des_couchages(self):
+        c = Carriere()
+        self.assertEqual(len(c.recruter("machines", 2)), 2)
+        self.assertTrue(any("couchages" in p for p in c.empechements()))
+        c.poser("dortoir", [(4, 5)])
+        c.passer(c.estimer())
+        self.assertFalse(any("couchages" in p for p in c.empechements()))
+
+    def test_sans_sous_officiers_le_bord_travaille_moins(self):
+        c = Carriere()
+        c.credits = 9999
+        c.recruter("machines", 40)
+        self.assertLess(c.encadrement()[2], 1)
+        for nom in [n for n, p in c.equipage.items() if p["grade"] == C.MATELOT and p["competence"] >= 450][:5]:
+            c.promouvoir(nom)
+        self.assertEqual(c.encadrement()[2], 1)
+
+    def test_grand_vaisseau_de_deux_cents_personnes(self):
+        """Tout passe par les vraies commandes : aile, recrues, départ."""
+        c = Carriere()
+        c.service, c.credits, c.lieu = 100, 10**6, "Terre"
+        c._agrandir_cale()
+        x0, x1, y1 = 3, 54, 24
+        c.poser("coque", [(x, y1) for x in range(x0, x1 + 1)] + [(x, y) for y in range(9, y1) for x in (x0, x1)] + [(x, 8) for x in range(23, x1 + 1)])
+        interieur = [(x, y) for y in range(9, y1) for x in range(x0 + 1, x1)]
+        c.poser("pont", interieur)
+        c.poser("porte", [(6, 8)])
+        c.poser("sas", [(40, 8)])
+        libres = iter(interieur)
+        for type_, n in (("dortoir", 34), ("recycleur", 17), ("soute", 66), ("reacteur", 4), ("reservoir", 1), ("cuisine", 3), ("medical", 4)):
+            c.poser(type_, [next(libres) for _ in range(n)])
+        c.poser("radiateur", [(x, y1 + 1) for x in range(x0, x0 + 20)])
+        c.poser("moteur", [(x1 + 1, y) for y in range(9, 24)])
+        while c.travaux:
+            c.passer(min(c.estimer(), 100))
+        while c.personnes() < 200:
+            c.recrues = 0
+            c.recruter(C.SPECIALITES[c.personnes() % len(C.SPECIALITES)], 5)
+        for poste, p in C.POSTES.items():
+            if poste not in c.postes:
+                c.nommer(poste, next(n for n, q in c.equipage.items() if q["competence"] >= 600 and n not in c.postes.values()
+                                     and p["specialite"] in (None, q["specialite"])))
+        for nom in [n for n, q in c.equipage.items() if q["grade"] == C.MATELOT and q["competence"] >= 450][:16]:
+            c.promouvoir(nom)
+        self.assertEqual(c.empechements(), [])
+        self.assertEqual(len(c.postes), len(C.POSTES))
+        self.assertEqual(c.encadrement()[2], 1)
+        c.partir()
+        self.assertIsNotNone(c.etape())
+        self.assertEqual(Carriere.importer(c.exporter()).exporter(), c.exporter())
+
+
+class Histoire(unittest.TestCase):
+    def test_l_incident_est_impose_mais_pas_son_auteur(self):
+        auteurs = set()
+        for graine in range(40):
+            m = H.nouveau(graine)
+            pallas = [n for n in m["faits"] if n.get("lieu") == "Pallas"]
+            self.assertEqual([(n["morts"], n["g"], H.date(n["mois"])) for n in pallas], [(1312, "Ceinture", "janvier 2151")])
+            self.assertIn("auteur inconnu", H.texte(m, pallas[0]))
+            self.assertEqual(len(H.pourquoi(m, pallas[0]["id"])), 2)
+            auteurs.add(pallas[0]["f"])
+        self.assertGreaterEqual(len(auteurs), 3)
+
+    def test_tout_fait_a_une_cause_anterieure(self):
+        total = orphelins = 0
+        for graine in range(25):
+            m = H.nouveau(graine)
+            for _ in range(120):
+                H.avancer(m)
+            for n in m["faits"]:
+                self.assertTrue(all(c < n["id"] for c in n["causes"]))
+                self.assertTrue(H.texte(m, n) and H.pourquoi(m, n["id"]))
+                total += 1
+                orphelins += not n["causes"] and n["type"] != "accident"
+            self.assertTrue(all(0 <= v <= 100 for v in m["hostilite"].values()))
+        self.assertLess(orphelins / total, 0.05)
+
+    def test_missions_nees_du_monde(self):
+        """Chaque mission possible est complète, et chaque choix s'applique."""
+        types = set()
+        for graine in range(25):
+            for ici in C.LIEUX:
+                m = H.nouveau(graine)
+                H.ajouter(m, "decouvert", H.PAROLE, "Mars")
+                while mission := H.mission(m, ici, m["mois"], C.EQUIPAGE):
+                    n = H.fait(m, mission["fait"])
+                    types.add(n["type"])
+                    n["porte"] = True
+                    self.assertNotEqual(mission["vers"], ici)
+                    self.assertNotIn("{", json.dumps(mission["ordre"]))
+                    for e in mission["etapes"]:
+                        self.assertTrue(any(not {"exige", "poste", "si"} & set(o) for o in e["choix"]))
+                        for o in e["choix"]:
+                            self.assertIn(o.get("exige"), {None, *C.TUILES})
+                            self.assertIn(o.get("poste"), {None, *C.POSTES})
+                            H.appliquer(json.loads(json.dumps(m)), {**o["effets"]} if "echo_clos" not in o["effets"] else {}, n["id"])
+        self.assertEqual(types, set(H.RECITS))
+
+    def test_rencontres_en_route(self):
+        """Abordages et intrusions : toujours une issue sans équipement, et une de plus avec."""
+        vus = set()
+        for i in range(40):
+            for type_ in H.EPAVES:
+                for e in H._rencontre({"graine": "x"}, {"id": i, "type": type_, "f": "Mars", "g": "Lune"}):
+                    libres = [o for o in e["choix"] if not o.get("poste") and o.get("exige") in (None, "sas")]
+                    self.assertTrue(libres and len(libres) < len(e["choix"]))
+                    vus.add(e["texte"])
+        self.assertEqual(len(vus), len(H.EPAVES) + 1)
+
+    def test_un_mensonge_entre_dans_l_histoire(self):
+        m = H.nouveau("parole")
+        source = m["faits"][-1]["id"]
+        H.appliquer(m, {"parole": {"type": "mensonge", "g": "Mars", "texte": "La Parole ment"}, "monde": {"Mars.reserve": -60}}, source)
+        mensonge = m["faits"][-1]["id"]
+        for _ in range(100):
+            H.avancer(m)
+        suites = [n for n in m["faits"] if mensonge in n["causes"]]
+        self.assertIn("decouvert", {n["type"] for n in suites})
+        self.assertGreater(len(suites), 1)
+
+    def test_un_silence_revient(self):
+        c = Carriere()
+        H.appliquer(c.monde, {"echo": "Maud"}, 0)
+        c.monde["mois"] += 1
+        etape = H._bord(c.monde, c.monde["faits"][0], "Mars", c.equipage)[0]
+        self.assertIn("Maud", etape["texte"])
+        H.appliquer(c.monde, etape["choix"][0]["effets"], 0)
+        self.assertEqual(c.monde["echos"], [])
+
+
+class MisesAJour(unittest.TestCase):
+    def prete(self, techno, lieu="Terre"):
+        c = Carriere()
+        c.credits, c.lieu, c.technos[techno] = 5000, lieu, C.COMPRIS
+        return c
+
+    def test_une_technologie_ne_sert_qu_une_fois_installee(self):
+        for k, champ in (("ergols_optimises", "ergols"), ("membranes_air", "air"), ("fluide_caloporteur", "evacuation")):
+            with self.subTest(techno=k):
+                c = self.prete(k)
+                avant = c.vaisseau.bilan()[champ]
+                c.installer(k)
+                self.assertEqual(c.vaisseau.bilan()[champ], avant)
+                c.passer(c.estimer())
+                self.assertGreater(c.vaisseau.bilan()[champ], avant)
+                self.assertEqual(Carriere.importer(c.exporter()).vaisseau.bilan(), c.vaisseau.bilan())
+                with self.assertRaisesRegex(Interdit, "déjà"):
+                    c.installer(k)
+
+    def test_logiciel_en_route_mais_pas_la_carlingue(self):
+        c = self.prete("ergols_optimises")
+        c.installer("ergols_optimises")
+        self.assertEqual(c.empechements(), [])
+        c = self.prete("coque_alveolee")
+        c.installer("coque_alveolee")
+        self.assertTrue(any("travaux" in p for p in c.empechements()))
+        c = self.prete("coque_alveolee", "Ceinture")
+        with self.assertRaisesRegex(Interdit, "niveau 3"):
+            c.installer("coque_alveolee")
+
+    def test_coque_alveolee_encaisse_mieux(self):
+        a, b = Vaisseau.depart(), Vaisseau.depart()
+        b.ameliorations = ["coque_alveolee"]
+        self.assertLess(a.frapper((3, 2), 800)["etat"], b.frapper((3, 2), 800)["etat"])
+
+    def test_zone_automatisee(self):
+        c = Carriere()
+        c.credits = 5000
+        c.poser("chassis", [(x, y) for x in range(4, 9) for y in (9, 10)])
+        with self.assertRaisesRegex(Interdit, "besoin d'air"):
+            c.poser("couchette", [(4, 9)])
+        c.poser("soute", [(4, 9), (5, 9)])
+        c.passer(c.estimer())
+        self.assertTrue(any("automates" in p for p in c.empechements()))
+        c.poser("automate", [(6, 9)])
+        c.passer(c.estimer())
+        self.assertEqual(c.empechements(), [])
+        zone = [k for k in c.vaisseau.exporter()["compartiments"] if k["automatise"]]
+        self.assertEqual([k["nom"] for k in zone], ["Zone automatisée"])
+        self.assertFalse(any(t["franchissable"] for t in c.vaisseau.exporter()["tuiles"] if (t["x"], t["y"]) == (4, 9)))
+
+    def test_un_pont_ouvert_sur_un_chassis_perd_son_air(self):
+        v = Vaisseau.depart()
+        v.placer((4, 8), "chassis", "acier")
+        self.assertTrue(any("ouvert" in p for p in v.problemes()))
+
+    def test_sorties_dans_l_espace(self):
+        issues = set()
+        for graine in range(60):
+            c = Carriere(graine)
+            with self.assertRaises(Interdit):
+                c.sortir()
+            c.partir()
+            with self.assertRaisesRegex(Interdit, "Rien"):
+                c.sortir()
+            c.vaisseau.frapper((3, 2), 1000)
+            etat, acier, duree = c.vaisseau.cases[3, 2]["structure"]["etat"], c.stock["acier"], c.mission["duree"]
+            c.sortir()
+            self.assertEqual(c.mission["duree"], duree + 1)
+            if c.vaisseau.cases[3, 2]["structure"]["etat"] > etat:
+                self.assertLess(c.stock["acier"], acier)
+                issues.add("repare")
+            else:
+                self.assertTrue(any(p.get("repos") for p in c.equipage.values()))
+                issues.add("blesse")
+        self.assertEqual(issues, {"repare", "blesse"})
+
+
+class VieABord(unittest.TestCase):
+    def voyage(self, jours=120, **reglages):
+        c = Carriere()
+        c.vie.update(reglages)
+        c.mission = {"contenu": {"etapes": []}, "etape": 0, "duree": jours, "jours": 0}
+        c._route(jours)
+        return c
+
+    def test_chaque_tache_est_complete(self):
+        self.assertGreaterEqual(len(V.TACHES), 30)
+        for k, t in V.TACHES.items():
+            with self.subTest(tache=k):
+                self.assertIn(t["service"], (None, *C.SPECIALITES))
+                self.assertLessEqual(set(t["quand"][0]), set(C.TUILES))
+                self.assertTrue(t["geste"] and t["base"] + t["tuile"] + t["personne"] > 0)
+                if t["suite"]:
+                    c = self.voyage(1)
+                    if t["suite"][0] == "use":
+                        c.vaisseau.placer((4, 5) if C.TUILES[t["quand"][0][0]]["lieu"] == "interieur" else (0, 0), t["quand"][0][0], "acier")
+                    c.vie["retards"][k] = 100
+                    avant = c.exporter()
+                    V._negligence(c, k)
+                    apres = c.exporter()
+                    self.assertEqual(c.vie["retards"][k], 75)
+                    self.assertTrue(any(avant[x] != apres[x] for x in ("vaisseau", "equipage", "mission", "credits", "relations"))
+                                    or avant["vie"]["fatigue"] != apres["vie"]["fatigue"])
+
+    def test_un_rythme_normal_suffit_au_depart(self):
+        c = self.voyage()
+        self.assertTrue(all(r < V.ALERTE for r in c.vie["retards"].values()))
+        self.assertTrue(any("30 jours sans faute" in t for _, t in c.journal))
+
+    def test_negliger_abime_le_vaisseau(self):
+        c = self.voyage(priorites={"reacteur": "arret"})
+        etats = [t["etat"] for _, t in c.vaisseau.tuiles() if t["type"] == "reacteur"]
+        self.assertLess(min(etats), 1000)
+        self.assertEqual(c.vie["series"]["cuisine"], 120)
+
+    def test_forcer_fatigue_et_fache(self):
+        calme, force = self.voyage(200, rythme="normal"), self.voyage(200, rythme="force")
+        self.assertGreater(force.vie["fatigue"], calme.vie["fatigue"])
+        self.assertLess(sum(force.vie["liens"].values()), sum(calme.vie["liens"].values()))
+        self.assertIn("dispute", {a["type"] for a in force.vie["affaires"]})
+
+    def test_une_affaire_devient_un_choix(self):
+        c = Carriere()
+        c.vie["affaires"] = [{"type": "dispute", "noms": ["Awa", "Jun"], "tache": "cuisine"}]
+        c.vie["liens"]["Awa|Jun"] = -30
+        c.partir()
+        while "ne se parlent plus" not in c.etape()["texte"]:
+            c.choisir(1)
+        c.choisir(1)
+        self.assertGreater(c.vie["liens"]["Awa|Jun"], 0)
+        self.assertEqual(c.vie["affaires"], [])
+
+    def test_deux_cents_personnes_dirigees_par_service(self):
+        c = Carriere()
+        for i in range(190):
+            c.equipage[f"P{i}"] = {"specialite": C.SPECIALITES[i % 9], "competence": 500, "technique": 300, "confiance": 500,
+                                   "grade": C.SOUS_OFFICIER if i % 10 == 0 else C.MATELOT}
+        c.regler_priorite("machines", "haute")
+        self.assertIn("ecole", V.besoins(c))
+        c.mission = {"contenu": {"etapes": []}, "etape": 0, "duree": 60, "jours": 0}
+        c._route(60)
+        self.assertTrue(all(r < V.ALERTE for r in c.vie["retards"].values()))
+
+    def test_decouverte_progressive(self):
+        c = Carriere()
+        self.assertNotIn("hangar", executer(c, "catalogue")[1])
+        self.assertNotIn("quipe rouge", executer(c, "postes")[1])
+        self.assertNotIn("cultures", V.besoins(c))
+        c.credits = 9999
+        c.poser("chassis", [(4, 9)])
+        with self.assertRaisesRegex(Interdit, "garant"):
+            c.poser("hangar", [(4, 9)])
+        c.service = 20
+        self.assertIn("hangar", executer(c, "catalogue")[1])
+        c.poser("hangar", [(4, 9)])
+
+
+class CarriereComplete(unittest.TestCase):
+    def jouer(self, preference, graine="parole", tours=9):
+        c, vus = Carriere(graine), 0
+        for _ in range(tours):
+            if c.mission_suivante().get("reportable") and c.empechements():
+                c.reporter()
+            self.assertEqual(c.empechements(), [])
+            c.partir()
+            while c.mission:
+                copie = Carriere.importer(c.exporter())
+                self.assertEqual(copie.exporter(), c.exporter())
+                libres = [i for i, (_, r) in enumerate(c.choix(), 1) if not r]
+                c.choisir(libres[preference % len(libres)])
+                vus += 1
+            if c.reparer()["tuiles"]:
+                c.passer(c.estimer())
+        return c, vus
+
+    def test_aucun_choix_ne_bloque_la_carriere(self):
+        for preference in range(3):
+            for graine in range(8):
+                with self.subTest(preference=preference, graine=graine):
+                    c, vus = self.jouer(preference, graine)
+                    self.assertGreaterEqual(c.acte, 2)
+                    self.assertGreaterEqual(c.credits, 0)
+
+    def test_acte_termine_et_promotion(self):
+        c, _ = self.jouer(0)
+        self.assertEqual(c.acte, 4)  # l'escorte demande d'agrandir le vaisseau
+        self.assertGreaterEqual(c.rang, 2)
+
+    def test_escorte_de_l_aurore(self):
+        c = Carriere()
+        c.acte, c.service, c.credits = 4, 50, 3000
+        self.assertTrue(any("retour" in p for p in c.empechements()))
+        c.reporter()
+        self.assertNotEqual(c.mission_suivante()["id"], "escorte_aurore")
+        self.assertNotEqual(c.mission_suivante()["vers"], "Terre")
+        c.reporter()
+        c._agrandir_cale()  # une aile sous la passerelle, bâtie comme le ferait un joueur
+        c.poser("coque", [(x, 11) for x in range(3, 15)] + [(x, y) for y in (9, 10) for x in (3, 14)])
+        cale = [(x, y) for y in (9, 10) for x in range(4, 14)]
+        c.poser("pont", cale)
+        c.poser("porte", [(6, 8)])
+        c.poser("reservoir", cale[:3])
+        c.poser("soute", cale[3:])
+        c.passer(c.estimer())
+        self.assertEqual(c.empechements(), [])
+        c.partir()
+        self.assertEqual(c.mission["jours"], 0)
+        c.choisir(1)
+        self.assertEqual(c.mission["jours"], c.mission["duree"] // 2)
+        c.choisir(1)
+        self.assertNotIn("Lin", c.equipage)
+        while c.mission:
+            c = Carriere.importer(c.exporter())
+            c.choisir(2 if len(c.choix()) == 3 else 1)
+        self.assertEqual((c.lieu, c.acte), ("Terre", len(MISSIONS)))
+
+    def test_un_local_porte_le_nom_de_ce_qu_il_contient(self):
+        v = Vaisseau.depart()
+        for coord, t in list(v.tuiles()):
+            if C.TUILES[t["type"]]["couche"] == "equipement":
+                v.retirer(coord)
+        for (x, y), type_ in zip([(4, 3), (8, 3), (16, 3)], ("archive", "dortoir", "atelier")):
+            v.placer((x, y), type_, "acier")
+        noms = {k["nom"] for k in v.exporter()["compartiments"]}
+        self.assertLessEqual({"Archive", "Quartiers", "Atelier"}, noms)
+
+    def test_reproductible(self):
+        self.assertEqual(self.jouer(1)[0].exporter(), self.jouer(1)[0].exporter())
+
+    def test_vivres_et_ergols(self):
+        c = Carriere()
+        c.lieu, c.acte, c.service = "Mars", 2, 20
+        self.assertEqual(c.empechements(), [])
+        for coord, t in list(c.vaisseau.tuiles()):
+            if t["type"] in ("soute", "reservoir"):
+                c.vaisseau.retirer(coord)
+        self.assertTrue(any("Vivres" in p for p in c.empechements()))
+        self.assertTrue(any("Ergols" in p for p in c.empechements()))
+
+
+class Interface(unittest.TestCase):
+    def test_commandes(self):
+        c = Carriere()
+        with tempfile.TemporaryDirectory() as d:
+            f = str(Path(d) / "partie.json")
+            for ligne in ("aide", "plan", "etat", "catalogue", "materiaux", "technos", "mission", "journal", "monde", "pourquoi 0", "vie", "liens", "rythme calme", "priorite cuisine haute", "priorite machines basse", "quart cuisine", "fiche 3,3",
+                          "poser coque 3,3 3,5 aluminium", "plan", "finir", "acquerir titane", "etudier titane", "installer ergols_optimises", "sortie", "retirer 4,3", "annuler",
+                          "equipage", "postes", "partir", "1", "etat", f"sauver {f}", f"charger {f}", "dotation 1", "reparer", "jours 2"):
+                c, texte, suite = executer(c, ligne)
+                self.assertTrue(suite and texte, ligne)
+                self.assertNotIn("inconnue. Tapez", texte)
+                self.assertNotIn("illisible", texte)
+        self.assertEqual(c.lieu, "Lune")
+
+    def test_erreurs_sans_plantage(self):
+        c = Carriere()
+        for ligne in ("", "poser", "poser coque", "poser coque a,b", "poser zzz 3,3", "poser coque 3,3 zzz", "jours", "jours x", "jours 0",
+                      "9", "fiche", "charger /nexiste/pas", "zzz", "poser coque 0,0 9999,9999", "acquerir zzz", "etudier zzz", "dotation 999", "pourquoi", "pourquoi x", "rythme", "rythme zzz", "priorite", "priorite cuisine", "priorite zzz haute", "quart zzz", "installer", "installer zzz", "installer titane", "pourquoi 99999", "recruter", "recruter zzz", "recruter machines 99", "recruter a b c",
+                      "nommer", "nommer second", "promouvoir", "promouvoir Maud", "debarquer", "debarquer Jun"):
+            avant = c.exporter()
+            c, _, suite = executer(c, ligne)
+            self.assertTrue(suite)
+            self.assertEqual(c.exporter(), avant, ligne)
+
+
+if __name__ == "__main__":
+    unittest.main()
