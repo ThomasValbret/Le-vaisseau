@@ -28,7 +28,7 @@ MODELES = {
                 "equipage": 45, "acceleration": 0.18, "jours": 90, "plus": {"arme": 3, "antimissile": 4, "lance_missiles": 2, "hangar": 1, "navette": 1, "cabine": 2, "archive": 1, "medical": 2}},
     "tharsis": {"nom": "Croiseur de Tharsis", "origine": "usines", "grade": 2, "contact": 20, "quete": "quete_tharsis", "technos": ("plasma",),
                 "texte": "Des moteurs d'avance sur leur époque, et le reste construit autour.", "moteur": "moteur_plasma",
-                "equipage": 60, "acceleration": 0.3, "jours": 100, "plus": {"arme": 4, "antimissile": 3, "lance_missiles": 2, "hangar": 2, "navette": 1, "atelier": 2, "medical": 2}},
+                "equipage": 60, "acceleration": 0.3, "jours": 60, "plus": {"arme": 4, "antimissile": 3, "lance_missiles": 2, "hangar": 2, "navette": 1, "atelier": 2, "medical": 2}},
     "ishtar": {"nom": "Nef d'étude d'Ishtar", "origine": "ishtar", "influence": 70, "grade": 2, "contact": 20, "technos": ("composite",),
                "texte": "Un laboratoire qui a appris à voler. On y parle bas.", "parois": "composite",
                "equipage": 48, "acceleration": 0.15, "jours": 220, "plus": {"capteur": 6, "atelier": 4, "serre": 6, "cabine": 4, "bouclier": 1, "medical": 3}},

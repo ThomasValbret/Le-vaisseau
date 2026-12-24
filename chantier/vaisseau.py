@@ -71,8 +71,22 @@ class Vaisseau:
 
     def facteur(self, type_, champ):
         """Effet des technologies installées sur une capacité d'un type de tuile."""
-        cles = {"poussee_jours": "autonomie_ergols"}.get(champ, champ), f"{type_}.{champ}"
+        cles = ("autonomie_ergols", "reservoir.poussee_jours" if type_ == "reservoir" else None, f"{type_}.tonnes") if champ == "tonnes" else (champ, f"{type_}.{champ}")
         return 1 + sum(self.effets.get(k, 0) for k in cles) / 100
+
+    def carburants(self):
+        """Tonnes de chaque carburant, les pleins faits."""
+        r = {}
+        for _, t in self.tuiles():
+            k = C.TUILES[t["type"]].get("carburant")
+            if k and "tonnes" in C.TUILES[t["type"]] and t["etat"] >= SEUIL_MARCHE:
+                r[k] = r.get(k, 0) + C.TUILES[t["type"]]["tonnes"] * self.facteur(t["type"], "tonnes")
+        return r
+
+    def debit(self):
+        """Tonnes de deutérium brûlées par jour quand les moteurs à fusion poussent à fond."""
+        return sum(C.TUILES[t["type"]]["poussee"] * self.facteur(t["type"], "poussee") / C.TUILES[t["type"]]["ejection"] / self.facteur(t["type"], "ejection") * 86.4
+                   for _, t in self.tuiles() if t["etat"] >= SEUIL_MARCHE and "poussee" in C.TUILES[t["type"]])
 
     def _matiere(self, materiau, champ):
         """Propriété d'un matériau, technologies comprises."""
@@ -228,7 +242,8 @@ class Vaisseau:
         produite = sum(C.TUILES[t["type"]].get("energie", 0) * self.facteur(t["type"], "energie") for t in actifs if C.TUILES[t["type"]].get("energie", 0) > 0)
         # « energie » seul parle de production ; « capteur.energie », de ce que la tuile consomme.
         utilisee = -sum(C.TUILES[t["type"]].get("energie", 0) * (1 + self.effets.get(f"{t['type']}.energie", 0) / 100) for t in actifs if C.TUILES[t["type"]].get("energie", 0) < 0)
-        masse = self.masse() + charge
+        carburants = self.carburants()
+        masse, debit = self.masse() + charge + sum(carburants.values()), self.debit()
         poussee = self.somme("poussee")
         nourris = min(personnes, self.somme("nourrit"))
         rations = self.somme("rations")
@@ -240,7 +255,8 @@ class Vaisseau:
             "evacuation": round(sum(C.TUILES[t["type"]].get("evacue", 0) * self.facteur(t["type"], "evacue") * self._matiere(t["materiau"], "conduction") for t in actifs) * self.facteur(None, "conduction")),
             "air": self.somme("air"), "couchages": self.somme("couchages"), "passagers": self.somme("passagers"),
             "autonomie": rations // max(1, personnes - nourris) if personnes > nourris else 999,
-            "ergols": self.somme("poussee_jours"),
+            "carburants": {k: round(n, 1) for k, n in carburants.items()},
+            "ergols": int(carburants.get("fusion", 0) / debit) if debit else 0,  # jours de poussée continue à la fusion
         }
 
     def duree_trajet(self, de, vers, charge=0.0, ua=None):
