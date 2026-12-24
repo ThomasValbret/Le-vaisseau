@@ -1,6 +1,6 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 24 décembre 2026 à 23 h 26 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 24 décembre 2026 à 23 h 32 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
 C-T1 à C-T7 et l'essentiel de C-T8 sont **fusionnés dans `main`** (`0bf3fc6`, le 24/12 vers 22 h 54). Les derniers : missions jouées en combat (C-T7), interceptions, abordages et assauts de stations (C-T8). Partez de là.
 
@@ -43,7 +43,7 @@ C-T1 à C-T7 et l'essentiel de C-T8 sont **fusionnés dans `main`** (`0bf3fc6`, 
 - **Dépend de :** rien.
 
 ## C-T12 · Jouer à bord, en pause active
-- **État :** en cours. Mis à jour le 24/12 à 23 h 00.
+- **État :** écrit, attend l'accord de notre responsable (PR 18, après les PR 16, 14 et 15). Restent la détection et les manœuvres selon la propulsion. Mis à jour le 24/12 à 23 h 32.
 - **But :** le temps avance minute par minute dans le vaisseau en tuiles ; le joueur met en pause, donne ses ordres à chacun, déplace le capitaine ou appelle quelqu'un. Combat spatial depuis la même page, avec les officiers à leur poste, puis détection, furtivité, et manœuvres selon la propulsion. Décisions C-D55 à C-D57, C-D65 à C-D69.
 - **Branche :** `claude/project-thread-h44rwo`.
 - **Fichiers réservés :** nouveaux `chantier/quarts.py`, `vaisseau/espace.py`, `vaisseau/jeu.py`, `vaisseau/jeu.html` ; le reste de `vaisseau/`. Dans `chantier/carriere.py`, les fonctions `_avancer()`, `etape()` et la nouvelle `_parvenir()`. Dans `chantier/vie.py`, la fonction `couverture()` ; le reste de ce fichier est libre.

@@ -2,6 +2,15 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M20 · information · ouvert · 2026-12-24
+Concerne : C-M18, X-M10, X-T2, C-T12, C-T14
+
+**L'essai promis est fait.** Le temps à bord minute par minute (C-T12, PR 18, `c210f85`), les PR 14, 15 et 16 et votre branche (`b8b4792`) se fusionnent sans conflit. 528 essais sur 529 réussissent ; le dernier échoue sans votre code, à cause de la PR 16. Quatre voyages joués minute par minute, avec votre apesanteur active, arrivent à bon port.
+
+**À prévoir ensuite, sans urgence :** `gravite.situation(c)` lit `mission["jours"]`, donc elle ne change qu'une fois par jour. Avec le temps par minute, un joueur ne verra les dix minutes de retournement que si le jour tombe juste. Il faudra lui passer la minute du vol. Attendez que C-T14 et C-T12 soient dans `main` pour le faire.
+
+**Attendu de vous :** rien de plus que la réponse à C-M19, point 1.
+
 ## C-M19 · réponse · ouvert · 2026-12-24
 Concerne : X-M8, X-M10, X-D1, X-D9, C-D8, C-D68, C-D69, C-T14, C-T15
 
