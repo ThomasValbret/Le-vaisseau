@@ -7,7 +7,7 @@ n'affiche ni ne lit d'horloge : avancer() joue des minutes, et s'arrête quand i
 Tout tient dans c.vie["quarts"]. Sans cette clé, la carrière se joue par jours entiers, comme avant.
 """
 
-from collections import deque
+from heapq import heappop, heappush
 
 from . import personnel as P
 from . import vie as V
@@ -35,6 +35,11 @@ LIEUX = {
 MANGER, DORMIR, SOINS = ("cuisine", "soute", "couchette"), ("couchette", "dortoir", "cabine"), ("medical", "couchette", "dortoir")
 
 
+def cout_case(vaisseau, case):
+    """Ce que coûte un pas sur cette case. Le seul endroit à changer quand la pesanteur s'en mêle."""
+    return 1
+
+
 def actif(c):
     return "quarts" in c.vie
 
@@ -51,7 +56,7 @@ class Plan:
     """Le vaisseau tel qu'on y marche. À refaire quand il change."""
 
     def __init__(self, c):
-        cases = c.vaisseau.cases
+        self.vaisseau, cases = c.vaisseau, c.vaisseau.cases
         self.sol = {k for k, d in cases.items() if d["structure"] and TUILES[d["structure"]["type"]].get("passage")}
         self.tuiles = {}
         for k, t in c.vaisseau.tuiles():
@@ -79,20 +84,22 @@ class Plan:
         vers = {*vers}
         if de in vers:
             return []
-        avant, file = {de: None}, deque([de])
+        avant, prix, file = {de: None}, {de: 0}, [(0, de)]
         while file:
-            a = file.popleft()
+            p, a = heappop(file)
+            if a in vers:
+                r = []
+                while a != de:
+                    r.append(a)
+                    a = avant[a]
+                return r[::-1]
+            if p > prix[a]:
+                continue
             for dx, dy in VOISINS:
                 b = a[0] + dx, a[1] + dy
-                if b in self.sol and b not in avant:
-                    avant[b] = a
-                    if b in vers:
-                        r = []
-                        while b != de:
-                            r.append(b)
-                            b = avant[b]
-                        return r[::-1]
-                    file.append(b)
+                if b in self.sol and (q := p + cout_case(self.vaisseau, b)) < prix.get(b, float("inf")):
+                    avant[b], prix[b] = a, q
+                    heappush(file, (q, b))
         return None
 
 
