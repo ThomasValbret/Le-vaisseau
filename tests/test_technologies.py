@@ -6,7 +6,7 @@ import unittest
 
 from technologies.bord import APERCU_DEPART, COMPRISE, UTILISEE, Bord, Refus
 from technologies.catalogue import DOMAINES, INSTALLATIONS, MONDE, SPECIFIQUES, TECHNOS, VAISSEAU, libelle_effet
-from technologies.monde import Monde
+from technologies.monde import PAS_AVANT, Monde
 from technologies.page import ecrire
 from technologies.principes import CONFLIT, PRINCIPES, accepte, chance_conflit, conflictuelles, heurts, objets_refuses
 from technologies.partie import BRANCHES_DEPART, FILIERES, ORDRE, REVELATIONS, Arbre
@@ -288,6 +288,26 @@ class Civilisation(unittest.TestCase):
         m.avancer(240)
         self.assertGreater(len(m.effets()), 10)
         self.assertGreater(len({round(v) for v in m.camps().values()}), 2)
+
+    def test_la_societe_presse_ou_freine_la_recherche(self):
+        m, _ = partie(1)
+        id_, bloquee = m._eligibles[0], next(t for t in ORDRE if t not in m.connues and t not in m._eligibles)
+        c = m.chance(id_)
+        m.elan = lambda t: 3
+        self.assertAlmostEqual(m.chance(id_), min(1, 3 * c))
+        self.assertEqual(m.chance(bloquee), 0, "aucun élan ne remplace un prérequis")
+        m.berceau = lambda t, r: "Vénus"
+        m.decouvrir(id_)
+        self.assertEqual(m.connues[id_][1], "Vénus")
+
+    def test_les_propulsions_theoriques_attendent_leur_siecle(self):
+        for id_, annee in PAS_AVANT.items():
+            m, _ = partie(1)
+            m.elan = lambda t: 5
+            m.connues |= {x: (0, "Terre") for x in m.arbre.requis[id_]}
+            self.assertEqual(m.chance(id_), 0)
+            m.mois = (annee - 2155) * 12
+            self.assertGreater(m.chance(id_), 0)
 
     def test_adoption_progressive(self):
         m, _ = partie(1)

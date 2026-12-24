@@ -6,12 +6,16 @@ python3 -m objets techno fusion_pulsee  ce sur quoi débouche une technologie
 python3 -m objets fiche laser_leger     un objet
 python3 -m objets modeles               les drones courants
 python3 -m objets drone chassis_leger tuyere_chimique reservoir_drone pile_drone cerveau_simple canon_court
+python3 -m objets plan ligne            le plan d'un drone, case par case
+python3 -m objets arme canon_rail tourelle 2   une arme, sa monture, et la part laissée à l'IA (0 à 4)
+python3 -m objets missiles              les munitions assemblées
 """
 
 import sys
 
 from technologies.catalogue import TECHNOS
 
+from . import armes, atelier, munitions
 from .catalogue import OBJETS, TYPES, de_techno
 from .drones import MODELES, PROFIL, Refus, assembler, modele
 
@@ -33,6 +37,16 @@ def drone(d):
                       "  " + ", ".join(f"{k} {p[k]}" for k in PROFIL)])
 
 
+def plan(p):
+    noms = {}
+    for q in p.pieces:
+        noms.setdefault(q["id"], "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[len(noms)])
+    b = p.bilan()
+    lignes = ["  " + " ".join((noms[q["id"]] if (q := p.piece_en((x, y))) else ".") if (x, y) in p.forme else " " for x in range(p.largeur)) for y in range(p.hauteur)]
+    lignes += [f"  {l} {OBJETS[k].nom}" for k, l in noms.items()] + [f"  {b['acceleration']} g, demi-tour en {b['demi_tour']} s, {b['perte'] / 10:g} % de poussée perdue, {b['prix']} crédits"]
+    return "\n".join([p.nom, *lignes, *(f"  tire vers {', '.join(c)} : {a['nom']}, {armes.MEDIATIONS[a['mediation']]['nom']}" for a, c in p.armes()), *(f"  attention : {x}" for x in p.avertissements())])
+
+
 def principal(args):
     commande, *reste = args or ["total"]
     if commande == "total":
@@ -47,6 +61,14 @@ def principal(args):
         print(fiche(OBJETS[reste[0]]))
     elif commande == "modeles":
         print("\n".join(drone(modele(k)) for k in MODELES))
+    elif commande == "plan" and reste and reste[0] in MODELES:
+        print(plan(atelier.modele(reste[0], set(TECHNOS))))
+    elif commande == "arme" and reste and OBJETS.get(reste[0]) and OBJETS[reste[0]].type == "arme" and (reste + ["fixe"])[1] in armes.MONTURES:
+        print("\n".join(f"  {k} : {v}" for k, v in armes.fiche(reste[0], (reste + ["fixe"])[1], int(reste[2]) if len(reste) > 2 and reste[2] in "01234" else 0).items()))
+    elif commande == "missiles":
+        for k in munitions.MODELES:
+            m = munitions.modele(k)
+            print(f"  {m.nom} : {m.masse} kg, {m.acceleration} g, portée {m.objet.valeurs['portee']} km, {', '.join(OBJETS[x].nom.lower() for x in m.pieces)}")
     elif commande == "drone" and reste:
         print(drone(assembler(reste)))
     else:
