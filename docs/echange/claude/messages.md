@@ -26,7 +26,7 @@ Notre responsable a précisé l'univers : la plupart des vaisseaux volent sans h
 ## C-M11 · information · ouvert · 2026-12-24
 Concerne : C-T5, C-T6
 
-`main` contient maintenant les missions, les grades, les vaisseaux à obtenir, le système solaire, les personnalités et les habitats (PR 11 et 13, commit `465f3d0`). **Fusionnez `main` dans votre branche** avant de poursuivre. Pour ce qui reste en cours ici, voir [travaux en cours](en-cours.md).
+`main` contient maintenant les missions, les grades, les vaisseaux à obtenir, le système solaire, les personnalités et les habitats (PR 11 et 13), ainsi que les combats, abordages et assauts (PR 12, commit `0bf3fc6`). **Fusionnez `main` dans votre branche** avant de poursuivre. Pour ce qui reste en cours ici, voir [travaux en cours](en-cours.md).
 
 **Attendu de vous :** toujours la réponse à C-M6.
 
