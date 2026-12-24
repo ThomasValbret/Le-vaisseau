@@ -7,13 +7,24 @@ Vous commandez un cargo qui doit freiner pour se mettre en orbite de Cérès, en
 Il faut Python 3.11 ou plus récent, et rien d'autre. Depuis la racine du dépôt :
 
 ```sh
-python3 -m vaisseau              # situation tirée au sort
+python3 -m vaisseau              # page graphique, situation tirée au sort
 python3 -m vaisseau --graine 2   # rejoue toujours la même situation
+python3 -m vaisseau --texte      # dans le terminal, sans graphisme
+python3 -m vaisseau --combat     # exercice de combat dans le terminal
 ```
 
-Sous Windows, remplacez `python3` par `py`.
+La page s'ouvre dans votre navigateur, à une adresse visible de votre seul ordinateur. Ctrl+C dans le terminal arrête le jeu. Sous Windows, remplacez `python3` par `py`.
 
-## Jouer un quart
+## La page graphique
+
+- Cliquez sur une personne, sur le plan ou dans la liste, puis sur un ordre. Elle s'y rend.
+- Cliquez sur une salle pour ne voir que les ordres qui s'y donnent.
+- Le bouton en haut change de style : **tuiles**, à la Dwarf Fortress, ou **léché**. Ce sont les mêmes tuiles, dessinées autrement.
+- Les tuiles abîmées et la lumière d'une salle suivent l'état réel du module.
+
+## Jouer un quart dans le terminal
+
+Les règles sont les mêmes que dans la page.
 
 1. Lisez l'écran. `->` indique la valeur prévue à la fin du quart avec vos ordres actuels.
 2. Donnez vos ordres. Chaque ordre affiche aussitôt son effet : `1 reparer vie`.
@@ -52,11 +63,34 @@ L'épilogue révèle si le message était vrai. Il rejoue aussi vos mêmes ordre
 - **Message.** L'écran sépare ce qu'une personne *déclare*, avec sa fiabilité, et ce qui est *confirmé*. Attendre augmente le freinage à faire si vous suivez ensuite. Sans décision à la fin du quart 4, le message est ignoré.
 - **Mensonge.** Un faux a toujours un auteur, un mobile, une occasion et un calcul, fixés avant l'envoi et révélés après votre décision.
 
+## Le combat
+
+Un corsaire croise votre route. Tout se lit dans des tableaux et se joue par pas de deux minutes. C'est encore un **exercice** : il part de l'état réel du vaisseau, mais sur une copie, et ne change pas la partie.
+
+Remplissez les cases encadrées, ou tapez une commande : `missiles 6`, `antimissiles 8`, `leurres 1`, `laser oui`, `bouclier oui`, `radiateurs rentres`, `flanc infirmerie`, `reparer reacteur`. `ia` recopie les ordres proposés, `brut` fait calculer l'équipage sans l'IA, `appeler` négocie, `rendre` se rend, `fin` joue deux minutes.
+
+**La technologie décide de ce que les tableaux contiennent** (`--techno`) : `optique` laisse des cases vides et des fourchettes larges, `fusion` resserre les mesures, `reseau` démasque les faux missiles.
+
+**L'IA décide de ce qu'elle en fait** (`--ia`) :
+
+| IA | Aide | Risque |
+|---|---|---|
+| `aucune` | rien | vous calculez vous-même |
+| `militaire` | bonnes salves | pousse à l'affrontement, chauffe le vaisseau |
+| `fret` | bonne défense | ne tire pas |
+| `faction` | très sûre d'elle | sert aussi son donateur ; `brut` révèle l'écart |
+
+Trois choses à savoir. L'adversaire arrête jusqu'à trois missiles par salve : une salve maigre ne passe pas. La chaleur verrouille les armes à 100 %. Un équipage épuisé ou des transmissions abîmées visent moins bien.
+
 ## Pour développer
 
 - `scenario.py` : équipage, liens, pannes, messages et réglages. C'est ici qu'on ajoute du contenu.
 - `moteur.py` : les règles, sans affichage.
-- `interface.py` : l'écran et les commandes.
+- `interface.py` : l'écran et les commandes du terminal.
+- `combat.py` : le combat et ses tableaux, communs au terminal et à la page.
+- `plan.py` : le plan du pont, une lettre par tuile.
+- `vue.py` : ce que la page a le droit de savoir.
+- `serveur.py` et `page.html` : la page graphique, sans dépendance.
 
 ```sh
 python3 -m unittest
@@ -66,4 +100,4 @@ Même graine et mêmes ordres donnent la même partie. Les valeurs sont des conv
 
 **Origine.** Le besoin de repos, la capacité, le stress et le hasard reproductible sont adaptés de `worldfit/game_core.py` ; la séparation entre fait, déclaration et croyance vient de `worldfit/social_life.py`. Les deux fichiers sont dans [nimGen_pyGen](https://github.com/ThomasValbret/nimGen_pyGen), branche `product/lost-humanity`, licence MIT.
 
-**Absent de ce prototype.** Le combat, l'IA de bord, le commerce, et un membre d'équipage qui ment. Un équipier peut se tromper, mais de bonne foi.
+**Absent de ce prototype.** Le commerce, l'installation d'une technologie ou d'une IA en cours de partie, un combat qui laisse ses traces dans la partie, et un membre d'équipage qui ment. Un équipier peut se tromper, mais de bonne foi.

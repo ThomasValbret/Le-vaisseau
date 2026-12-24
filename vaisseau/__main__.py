@@ -1,15 +1,50 @@
 import argparse
 import secrets
 
-from .interface import jouer
-from .moteur import Partie
+from .combat import IAS, TECHNOS, Combat, executer_combat, texte_combat
+from .interface import jouer, simplifier
+from .moteur import OrdreInvalide, Partie
+
+
+def jouer_combat(combat, lire=input, ecrire=print):
+    ecrire("EXERCICE DE COMBAT. Tapez « aide » pour les commandes.")
+    ecrire(texte_combat(combat))
+    while not combat.fin:
+        try:
+            mots = simplifier(lire("\n> ")).split()
+        except (EOFError, KeyboardInterrupt):
+            ecrire("\nCombat interrompu.")
+            return
+        if mots and mots[0] in ("quitter", "q"):
+            return
+        try:
+            ecrire(executer_combat(combat, mots))
+        except OrdreInvalide as erreur:
+            ecrire(f"Impossible : {erreur} Rien n'a changé.")
+            continue
+        if mots and mots[0] in ("fin", "f", "ia") and not combat.fin:
+            ecrire(texte_combat(combat))
+    ecrire("\nAU RETOUR\n  " + "\n  ".join(combat.retour()))
 
 
 def main():
     a = argparse.ArgumentParser(prog="python3 -m vaisseau", description="Le vaisseau, prototype jouable.")
     a.add_argument("--graine", help="rejoue une situation précise ; sinon elle est tirée au sort")
-    options = a.parse_args()
-    jouer(Partie(options.graine or secrets.token_hex(3)))
+    a.add_argument("--texte", action="store_true", help="joue dans le terminal, sans page graphique")
+    a.add_argument("--combat", action="store_true", help="exercice de combat dans le terminal")
+    a.add_argument("--techno", choices=TECHNOS, default="fusion", help="technologie de bord pour --combat")
+    a.add_argument("--ia", choices=IAS, default="militaire", help="IA de bord pour --combat")
+    a.add_argument("--port", type=int, default=0, help="port de la page graphique")
+    a.add_argument("--sans-navigateur", action="store_true", help="n'ouvre pas le navigateur")
+    o = a.parse_args()
+    graine = o.graine or secrets.token_hex(3)
+    if o.combat:
+        jouer_combat(Combat(Partie(graine), o.techno, o.ia))
+    elif o.texte:
+        jouer(Partie(graine))
+    else:
+        from .serveur import lancer
+        lancer(graine, o.port, not o.sans_navigateur)
 
 
 if __name__ == "__main__":

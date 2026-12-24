@@ -44,7 +44,7 @@ class PartieAuClavier(unittest.TestCase):
     def test_partie_complete_en_ligne_de_commande(self):
         for graine in ("1", "2", "3", "4"):
             with self.subTest(graine=graine):
-                r = subprocess.run([sys.executable, "-m", "vaisseau", "--graine", graine], input=COMMANDES,
+                r = subprocess.run([sys.executable, "-m", "vaisseau", "--texte", "--graine", graine], input=COMMANDES,
                                    text=True, encoding="utf-8", capture_output=True, cwd=RACINE, timeout=30)
                 self.assertEqual((r.returncode, r.stderr), (0, ""))
                 self.assertIn("ARRIVÉE", r.stdout)
@@ -60,7 +60,7 @@ class PartieAuClavier(unittest.TestCase):
         self.assertGreaterEqual(sum("Rien n'a changé" in s for s in sorties), 9)
 
     def test_fin_d_entree_quitte_proprement(self):
-        r = subprocess.run([sys.executable, "-m", "vaisseau"], input="", text=True, encoding="utf-8",
+        r = subprocess.run([sys.executable, "-m", "vaisseau", "--texte"], input="", text=True, encoding="utf-8",
                            capture_output=True, cwd=RACINE, timeout=30)
         self.assertEqual(r.returncode, 0)
         self.assertIn("interrompue", r.stdout)
