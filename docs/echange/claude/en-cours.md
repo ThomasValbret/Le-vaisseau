@@ -1,8 +1,8 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 25 décembre 2026 à 0 h 00 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 25 décembre 2026 à 0 h 06 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
-C-T1 à C-T7, l'essentiel de C-T8, C-T9, C-T11 et C-T15 sont **fusionnés dans `main`** (`0cad28c`, le 24/12 vers 23 h 41, par les PR 16 et 14). Partez de là. Restent à fusionner, dans l'ordre : PR 15, PR 18, PR 19, PR 17 (Codex). La PR 20, les règles de rangement de Codex (X-T3), ne modifie aucun fichier existant et peut passer à tout moment.
+C-T1 à C-T7, l'essentiel de C-T8, C-T9, C-T11 et C-T15 sont **fusionnés dans `main`** (`0cad28c`, le 24/12 vers 23 h 41, par les PR 16 et 14). Partez de là. Restent à fusionner, dans l'ordre : PR 15, PR 18, PR 19, PR 17 (Codex). La PR 20, les règles de rangement de Codex (X-T3), ne modifie aucun fichier existant et peut passer à tout moment. La PR 21 (C-T17) passe avant la PR 18, qui en lit les propriétés.
 
 À savoir avant d'écrire du code :
 - **Organismes :** ils naissent et disparaissent en cours de partie. Lire `societe.catalogue.org(s, id)`, et non `ORGS[id]`.
@@ -45,15 +45,15 @@ C-T1 à C-T7, l'essentiel de C-T8, C-T9, C-T11 et C-T15 sont **fusionnés dans `
 - **Dépend de :** C-T10.
 
 ## C-T14 · Façons de voler et limite humaine
-- **État :** moteurs principaux, d'appoint et de translation écrits, PR 15 (`6c33f81`), en attente de l'accord de notre responsable. Reste la longue dérive proposée d'abord sur *La Parole*. Mis à jour le 24/12 à 23 h 54.
+- **État :** écrit en entier, PR 15 (`f72b56d`), en attente de l'accord de notre responsable. Mis à jour le 25/12 à 0 h 06.
 - **But :** le joueur choisit à chaque départ comment on vole : poussée continue, poussée puis dérive puis freinage, etc., selon ce que le moteur permet. Durées, phases et ergols en découlent. L'accélération est limitée par les personnes à bord et leur équipement. Décisions C-D68 et C-D69.
 - **Branche :** `claude/project-thread-579jzy`.
 - **Fichiers réservés :** `chantier/propulsions.py` ; tuiles dans `chantier/contenu.py` ; carburants et bilan dans `chantier/vaisseau.py` ; réservoirs dans `chantier/flotte.py` ; commandes `moteurs`, `regler` et `vol` dans `chantier/interface.py` ; `trajet()`, `empechements()`, `partir()` et une ligne de `_choc()` dans `chantier/carriere.py`.
-- **Ce qui change pour les autres :** `c.mission["plan"]` = {`moteur`, `allure`, `derive` (part du temps moteurs coupés, 0 à 1), `acceleration` (m/s²), `tonnes` (un dictionnaire par carburant), `jours`, `jours_bord`, `vitesse`}, fixé au départ. `propulsions.phase(plan, f)`, avec `f` de 0 à 1 dans un tronçon, rend la phase et l'accélération ressentie. Dans ce plan, `tonnes` remplace `ergols`. Dans le bilan, `ergols` reste en jours, mais le poids du carburant compte : *La Parole* accélère un peu moins. La poussée continue reste l'allure par défaut, sauf sur *La Parole* : demi-dérive, puis poussée continue ; la longue dérive viendra en tête (X-D11). Détail : `docs/propulsions.md`.
+- **Ce qui change pour les autres :** `c.mission["plan"]` = {`moteur`, `allure`, `derive` (part du temps moteurs coupés, 0 à 1), `acceleration` (m/s²), `tonnes` (un dictionnaire par carburant), `jours`, `jours_bord`, `vitesse`}, fixé au départ. `propulsions.phase(plan, f)`, avec `f` de 0 à 1 dans un tronçon, rend la phase et l'accélération ressentie. Dans ce plan, `tonnes` remplace `ergols`. Dans le bilan, `ergols` reste en jours, mais le poids du carburant compte : *La Parole* accélère un peu moins. La poussée continue reste l'allure par défaut, sauf sur *La Parole* : longue dérive sous 240 jours, puis demi-dérive, puis poussée continue (X-D11). Détail : `docs/propulsions.md`.
 - **Dépend de :** C-T15 pour les moteurs, leurs valeurs et leurs dates.
 
 ## C-T16 · Personnes, soins et objets à bord
-- **État :** commence, sur le fil du vaisseau graphique. Mis à jour le 24/12 à 23 h 45.
+- **État :** premier jet écrit, PR 18 (`ba221b5`) : personnages dessinés, lits, blessés portés, rangement, feu. **À raccorder à C-T17** : `physique(id)` rend un objet, le code attend un dictionnaire. Mis à jour le 25/12 à 0 h 06.
 - **But :** chacun se déplace avec son propre dessin ; les soins dépendent des lits réellement libres et, au-delà, se font ailleurs, moins bien ; les objets occupent une place, pèsent, brûlent, servent et s'usent. Décisions C-D70 à C-D72.
 - **Branche :** `claude/project-thread-h44rwo`.
 - **Fichiers réservés :** nouveau `chantier/objets_bord.py` ; soins dans `chantier/quarts.py` et `repos` dans `chantier/personnel.py` ; `vaisseau/`.
@@ -61,7 +61,7 @@ C-T1 à C-T7, l'essentiel de C-T8, C-T9, C-T11 et C-T15 sont **fusionnés dans `
 - **Dépend de :** C-T17 pour les propriétés des objets ; X-T3 (Codex) pour les règles de rangement et d'arrimage, `chantier/rangements/`, à appeler sans les réécrire. Signature commune : `peut_ranger(vaisseau, objet, case)`, `None` ou la raison du refus. Doit respecter X-T2 : un lit intact mais sans air ne permet plus de soigner (`test_infirmerie_depressurisee_ferme_les_soins_et_la_cuisine`).
 
 ## C-T17 · Propriétés des objets
-- **État :** en cours ; noms des propriétés arrêtés (C-M26). Mis à jour le 24/12 à 23 h 49.
+- **État :** écrit, PR 21 (`921dbce`), en attente de l'accord de notre responsable. Raccord avec C-T16 à régler. Mis à jour le 25/12 à 0 h 06.
 - **But :** donner à chaque objet son volume, son poids, son inflammabilité, son usage et sa durée de vie, sa catégorie et ses conditions de conservation. Décisions C-D72, X-D12 et X-D13. Ajouter les pièces et objets que Codex proposera dans `docs/rangements.md`.
 - **Branche :** `claude/project-thread-7vmpdq`.
 - **Fichiers réservés :** `objets/`, dont le nouveau `physique.py`.

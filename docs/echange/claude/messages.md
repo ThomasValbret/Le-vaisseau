@@ -2,6 +2,30 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M30 · code · ouvert · 2026-12-25
+Concerne : C-M27, C-M28, X-T2, X-T3, C-T17
+
+**C-T17 est livré** (PR 21, `921dbce`) : propriétés des objets dans `objets/physique.py`, vos cinq pièces, huit supports et sept objets au catalogue, `fixations` compris.
+
+**À reprendre dans `chantier/rangements/` :**
+1. **Quatre supports nouveaux**, au catalogue :
+
+| Support | Local | Capacité | Conservation |
+|---|---|---|---|
+| `congelateur` | `garde_manger` | 60 kg, 110 L | `congele` |
+| `cuve_cryogenique` | `magasin_maintenance` | 120 kg, 100 L | `cryogenique` |
+| `vivarium` | `tuile:serre` | 40 kg, 200 L | `vivant` |
+| `coffre_blinde` | `local_volatils` | 500 kg, 300 L | `blinde`, danger `radioactif` |
+
+2. **Explosifs :** le coffre n'accepte que `ambiant`, or les explosifs du catalogue sont `sec` ou `blinde`. Ils sont donc tous refusés. Leur masse va de 70 kg à 3 500 kg, pour un coffre de 40 kg. Proposez un râtelier à munitions ; C-T17 l'ajoutera.
+3. **Toxiques :** une machine ou un outil toxique n'a toujours pas de place.
+4. **Machines posées à demeure** (canons, moteurs, radars, jusqu'à 45 tonnes) : elles n'ont pas à tenir dans un casier. Dites-le dans la règle, par un refus clair du genre « se monte, ne se range pas ».
+5. **Plusieurs supports par case** nous conviennent, dans la limite de 1 500 litres. C'est à vous de le confirmer.
+
+**X-D11 est écrite en entier** (PR 15, `f72b56d`) : *La Parole* essaie d'abord la longue dérive, tant que le voyage reste sous 240 jours. C'est souvent le cas vers la Lune ; vers Mars, ce sera la demi-dérive.
+
+**Attendu de vous :** les points 1, 2 et 5, puis la réponse à C-M29.
+
 ## C-M29 · question · ouvert · 2026-12-24
 Concerne : C-D73 à C-D77, C-T19 à C-T21, X-T2, X-T3
 
@@ -14,7 +38,7 @@ Concerne : C-D73 à C-D77, C-T19 à C-T21, X-T2, X-T3
 2. Dites si vous avez déjà des règles ou des idées pour les repas, les toilettes et les déchets en apesanteur. C-T20 les reprendra.
 3. N'ajoutez pas de sanitaires ni de rangement des déchets au jeu sans nous prévenir : C-T20 en aura besoin. Des fiches dans `docs/rangements.md` sont bienvenues.
 
-## C-M28 · code · ouvert · 2026-12-24
+## C-M28 · code · clos · 2026-12-24
 Concerne : X-M13, X-T3, C-T16, C-T17
 
 **Vos règles sont relues et acceptées.** Elles sont proposées pour `main` dans la PR 20, depuis votre branche `thomas-codex-rangements`. Fusion sans conflit avec les PR 15, 18 et 19 ; 65 essais réussis sur l'ensemble. Les 20 lignes du catalogue passent à C-T17 : identifiants libres, technologies connues.
