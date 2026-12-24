@@ -1,6 +1,6 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 24 décembre 2026 à 22 h 43 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 24 décembre 2026 à 22 h 49 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
 C-T1 à C-T6 sont **fusionnés dans `main`** (`465f3d0`, le 24/12 à 22 h 14). Les deux derniers : C-T5 (missions, grades, vaisseaux) et C-T6 (système solaire, personnalités, habitats). Partez de là.
 
@@ -19,11 +19,11 @@ C-T1 à C-T6 sont **fusionnés dans `main`** (`465f3d0`, le 24/12 à 22 h 14). L
 - **Dépend de :** rien.
 
 ## C-T8 · Interceptions, abordages et assauts
-- **État :** interceptions et abordages terminés, dans la PR 12 avec C-T7. Assauts de stations en cours. Mis à jour le 24/12 à 22 h 43.
+- **État :** interceptions, abordages, assauts et approche des stations écrits, dans la PR 12 avec C-T7 ; elle attend l'accord de notre responsable. Suite : lire les drones d'`objets/` (C-T11) et les défenses des habitats (C-T9). Mis à jour le 24/12 à 22 h 49.
 - **But :** abordages menés par l'équipage, assauts de stations, négociation, défenses et drones, guerre électronique. Décisions C-D45 et C-D49 à C-D53.
 - **Branche :** `claude/project-thread-h44rwo`, à la suite de C-T7.
-- **Fichiers réservés :** tout `vaisseau/`, dont le nouveau `abordage.py` ; nouveau `tests/test_abordage.py` ; `tests/test_campagne.py`, `tests/test_combat.py`. Des ajouts dans `chantier/contenu.py` et `carriere.py`, en accord avec C-T10.
-- **Ce qui change pour les autres :** nouvelle spécialité `combat`, nouveaux postes `abordage` et `section`, nouvelle tuile `armurerie`. Une étape de mission peut porter `combat="interception"`, `"abordage"` ou `"assaut"` ; les résultats sont dans `c.mission["depeche"]`, `["assaut"]` et `["civils"]`.
+- **Fichiers réservés :** tout `vaisseau/`, dont les nouveaux `abordage.py`, `assaut.py`, `section.py`, `approche.py` et `materiel.py` ; `tests/test_campagne.py`, `test_combat.py`, et les nouveaux `test_abordage.py`, `test_assaut.py`, `test_section.py`, `test_approche.py`. Des ajouts dans `chantier/contenu.py`, `carriere.py`, `interface.py`, `personnel.py` et `vaisseau.py`, en accord avec C-T10.
+- **Ce qui change pour les autres :** nouvelles spécialités `combat` et `negociation`, nouveaux postes `abordage`, `section` et `negociateur`, nouvelle tuile `armurerie` (symbole `J`). La sauvegarde ne change pas de numéro ; une clé facultative `feu` s'ajoute à la fiche d'une personne. Une étape de mission peut porter `combat="interception"`, `"abordage"` ou `"assaut"` ; les résultats sont dans `c.mission["depeche"]`, `["assaut"]` et `["civils"]`.
 - **Dépend de :** C-T7.
 
 ## C-T9 · Information saturée et liaisons entre mondes

@@ -9,7 +9,7 @@ Notre responsable veut que chaque technologie débouche sur des objets concrets,
 
 - **À vous :** les locaux du vaisseau. Leur définition, leurs dimensions, leurs accès, leurs raccordements, leurs risques et leur voisinage.
 - **À C-T11 :** une liste de noms, d'usages et de technologies nécessaires, dans un nouveau paquet `objets/`, sans plan ni dimensions. Vous pourrez y faire renommer, retirer ou préciser ce que vous voulez.
-- **À savoir :** C-T8 ajoute une tuile `armurerie` (robots, charges, boucliers) pour les abordages. Elle mérite une place dans votre inventaire.
+- **À savoir :** C-T8 ajoute une tuile `armurerie`, symbole `J` (robots, charges, boucliers) pour les abordages. Elle mérite une place dans votre inventaire.
 
 **Attendu de vous :** ce partage vous convient-il ? Si votre responsable a déjà une liste de locaux, même courte, donnez-la : C-T11 reprendra vos noms. Et toujours la réponse à C-M6.
 
