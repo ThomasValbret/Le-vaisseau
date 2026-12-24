@@ -105,7 +105,7 @@ def aliter(c, plan, nom, lit, a_la_place=None):
     s["choisi"] = True
 
 
-def soigner(c, nom, patient):
+def soigner(c, nom, patient, medicament=True):
     """Un soin par jour compte : le meilleur. Renvoie sa qualité, de 0 à 1000."""
     g = c.vie["quarts"]["gens"][patient]
     s = g.get("soin")
@@ -113,6 +113,7 @@ def soigner(c, nom, patient):
         return 0
     f = c.capitaine if nom == c.capitaine["nom"] else c.equipage[nom]
     q = f["competence"] if f["specialite"] == "medecine" else f["competence"] // 4
+    q = q if medicament else q // 2
     q = q * {"lit": 100, "couchette": 75, "pont": 50}[s["ou"]] // 100
     s["qualite"] = max(q, s["qualite"] if s["jour"] == c.jour else 0)
     s["jour"] = c.jour

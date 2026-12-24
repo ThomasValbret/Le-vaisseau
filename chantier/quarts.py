@@ -10,6 +10,7 @@ Tout tient dans c.vie["quarts"]. Sans cette clé, la carrière se joue par jours
 from heapq import heappop, heappush
 
 from . import infirmerie as INF
+from . import objets_bord as OB
 from . import personnel as P
 from . import vie as V
 from .contenu import TUILES
@@ -25,7 +26,8 @@ REPARER = 90             # état rendu par heure de travail, pour quelqu'un de p
 REPAS = 30
 SOMMEIL = 8 * HEURE
 QUARTS = {"matin": 6 * HEURE, "soir": 14 * HEURE, "nuit": 22 * HEURE}   # heure du lever
-ORDRES = ("aller", "tache", "reparer", "soigner", "etudier", "repos", "parler", "porter")
+ORDRES = ("aller", "tache", "reparer", "soigner", "etudier", "repos", "parler", "porter", "ranger", "eteindre")
+OUTILS = {"reparer": "outils", "soigner": "medicaments", "eteindre": "extincteur"}   # ce que l'on va prendre avant de commencer
 DUREES = {"aller": 30, "soigner": 60, "etudier": 120, "repos": SOMMEIL, "parler": 15}
 # Où se fait ce qui n'est attaché à aucune tuile.
 LIEUX = {
@@ -52,7 +54,10 @@ def activer(c):
     """Passe la carrière au temps continu. Sans effet si c'est déjà fait."""
     if not actif(c):
         c.vie["quarts"] = {"minute": QUARTS["matin"], "gens": {}, "faits": {}, "voyage": None, "reunion": 0}
-    _accorder(c, Plan(c))
+    plan = Plan(c)
+    if "objets" not in c.vie["quarts"]:
+        OB.ravitailler(c, plan, payer=False)
+    _accorder(c, plan)
     return c.vie["quarts"]
 
 
@@ -70,6 +75,9 @@ class Plan:
         self.air = {k for cs, etanche in volumes if etanche for k in cs}
         self.libres = sorted(k for k in self.sol if not cases[k]["equipement"] and cases[k]["structure"]["type"] == "pont")
         self._pres = {}
+
+    def tuiles_electriques(self):
+        return [(k, t) for type_, l in sorted(self.tuiles.items()) if TUILES[type_].get("energie") for k, t in l]
 
     def pres(self, case):
         """Les cases où se tenir pour toucher cette tuile."""
@@ -272,6 +280,26 @@ def _verifier(c, nom, ordre, plan):
             raise Interdit("Il faut quelqu'un d'autre.")
         if quoi in ("soigner", "porter") and not INF.malade(c, cible):
             raise Interdit(f"{cible} n'a pas besoin de soins.")
+    elif quoi == "ranger":
+        pile = OB.trouver(c, ordre.get("pile"))
+        o["pile"] = pile["id"]
+        if ordre.get("case") is not None:
+            try:
+                x, y = ordre["case"]
+                o["case"] = [int(x), int(y)]
+            except (TypeError, ValueError):
+                raise Interdit("Il faut une case.") from None
+            if tuple(o["case"]) not in plan.sol:
+                raise Interdit("On ne peut rien poser là.")
+            if o["case"] == pile["case"]:
+                raise Interdit("C'est déjà là.")
+        elif OB.range_(c, pile):
+            raise Interdit("C'est déjà à sa place.")
+        elif not OB.places(c, plan, pile["objet"]):
+            raise Interdit("Il n'y a plus de place pour ranger ça.")
+    elif quoi == "eteindre":
+        if not OB.etat(c)["feux"]:
+            raise Interdit("Il n'y a pas de feu.")
     elif quoi == "tache":
         if ordre.get("tache") not in V.besoins(c):
             raise Interdit("Aucun travail de ce nom à bord.")
@@ -419,12 +447,20 @@ def _executer(c, plan, nom, g, evenements):
         t = c.vaisseau.dessus(case)
         if not t or t["etat"] >= FORTUNE:
             return True
+        if not _prendre(c, plan, g, o):
+            return False
         if not _aller(plan, g, set(plan.pres(case))):
             g["fait"] = "va réparer"
             return not g["chemin"]
         g["fait"] = "répare : " + TUILES[t["type"]]["nom"].lower()
-        o["points"] = o.get("points", 0) + REPARER * (0.4 + _fiche(c, nom)["technique"] / 1000) / HEURE
+        outille = _tient(g, "outils")
+        o["points"] = o.get("points", 0) + REPARER * (0.4 + _fiche(c, nom)["technique"] / 1000) / HEURE * (1 if outille else 0.4)
         entier = int(o["points"])
+        if outille and OB.user(c, g["porte"], 1 / JOUR):
+            g["porte"] = None
+        if entier and t["etat"] // 100 != min(FORTUNE, t["etat"] + entier) // 100 and not OB.consommer(c, "composants", 1):  # une pièce tous les dix pour cent
+            evenements.append(_evenement("bloque", f"{nom} n'a plus de pièces de rechange.", nom, g, pause=True))
+            return True
         t["etat"], o["points"] = min(FORTUNE, t["etat"] + entier), o["points"] - entier
         if t["etat"] >= FORTUNE:
             evenements.append(_evenement("fait", f"{nom} a remis en état : {TUILES[t['type']]['nom'].lower()}, {FORTUNE // 10} %.", nom, g))
@@ -432,10 +468,16 @@ def _executer(c, plan, nom, g, evenements):
         return False
     elif quoi == "porter":
         return _porter(c, plan, nom, g, o)
+    elif quoi == "ranger":
+        return _ranger(c, plan, g, o)
+    elif quoi == "eteindre":
+        return _eteindre(c, plan, nom, g, o)
     elif quoi in ("soigner", "parler"):
         if o["cible"] not in c.vie["quarts"]["gens"]:
             return True
         autre = c.vie["quarts"]["gens"][o["cible"]]
+        if quoi == "soigner" and not _prendre(c, plan, g, o):
+            return False
         if not _aller(plan, g, set(plan.pres(tuple(autre["case"]))) | {(autre["case"][0] + dx, autre["case"][1] + dy) for dx, dy in VOISINS} & plan.sol):
             g["fait"] = "va voir " + o["cible"]
             return not g["chemin"]
@@ -461,7 +503,8 @@ def _executer(c, plan, nom, g, evenements):
         c._rechercher(1)
     elif quoi == "soigner" and INF.malade(c, o["cible"]):
         medecin = _fiche(c, nom)["specialite"] == "medecine"
-        INF.soigner(c, nom, o["cible"])
+        INF.soigner(c, nom, o["cible"], _tient(g, "medicaments"))
+        g["porte"] = None if _tient(g, "medicaments") else g.get("porte")
         evenements.append(_evenement("fait", f"{nom} a soigné {o['cible']}." + ("" if medecin else " Ce n'est pas son métier."), nom, g))
     elif quoi == "parler":
         a, b = nom, o["cible"]
@@ -483,11 +526,14 @@ def _courant(c, plan, nom, g):
             g["ordre"] = {"quoi": "soigner", "cible": patients[0], "reste": DUREES["soigner"]}  # la tournée du médecin
             return
         if not c.mission:
-            _flaner(c, plan, nom, g)
+            if not _menage(c, plan, g):
+                _flaner(c, plan, nom, g)
             return
         tache = next((k for k in g["taches"] if restant(c, k) > 0), None)
         if tache:
             _travailler(c, plan, nom, g, tache)
+            return
+        if _menage(c, plan, g):
             return
         _flaner(c, plan, nom, g)
         g["fait"] = ("a fini son travail" if g["taches"] else "sans affectation") + ", " + g["fait"]
@@ -526,6 +572,117 @@ def _flaner(c, plan, nom, g):
     elif plan.libres:
         _aller(plan, g, {plan.libres[n % len(plan.libres)]})
     g["fait"] = "se promène"
+
+
+# --- Les choses que l'on prend et que l'on range ------------------------------------------------
+def _tient(g, objet):
+    return bool(g.get("porte")) and g["porte"]["objet"] == objet
+
+
+def _lacher(c, g):
+    if g.get("porte"):
+        OB.poser(c, g["porte"]["objet"], g["porte"]["nombre"], g["case"], g["porte"]["etat"])
+    g["porte"] = None
+
+
+def _ramasser(c, g, pile, n):
+    _lacher(c, g)
+    g["porte"] = {"objet": pile["objet"], "etat": pile["etat"], "nombre": OB.retirer(c, pile, n)}
+
+
+def _prendre(c, plan, g, o):
+    """Va chercher ce qu'il faut pour cet ordre. Vrai quand on l'a, ou qu'il n'y en a plus à portée."""
+    objet = OUTILS[o["quoi"]]
+    if _tient(g, objet) or o.get("sans"):
+        return True
+    piles = [p for p in OB.etat(c)["piles"] if p["objet"] == objet]
+    route = plan.chemin(tuple(g["case"]), {k for p in piles for k in plan.pres(tuple(p["case"]))}) if piles else None
+    if route is None:
+        o["sans"] = True
+        return True
+    but = tuple(route[-1]) if route else tuple(g["case"])
+    g["fait"] = "va chercher : " + OB.fiche(objet)["nom"].lower()
+    if _aller(plan, g, {but}):
+        _ramasser(c, g, next(p for p in piles if but in plan.pres(tuple(p["case"]))), 1)
+        return True
+    return False
+
+
+def _ranger(c, plan, g, o):
+    """Des allers et retours, jusqu'à ce que la pile ait changé de place."""
+    if not o.get("charge"):
+        pile = next((p for p in OB.etat(c)["piles"] if p["id"] == o["pile"]), None)
+        if not pile:
+            return True
+        g["fait"] = "va chercher : " + OB.fiche(pile["objet"])["nom"].lower()
+        if not _aller(plan, g, set(plan.pres(tuple(pile["case"])))):
+            return not g["chemin"]
+        cases = [tuple(o["case"])] if "case" in o else OB.places(c, plan, pile["objet"])
+        n = min(OB.une_charge(pile["objet"]), min(max(1, OB.libre(c, k, pile["objet"])) for k in cases[:1]) if cases else 0)
+        if not cases or not n:
+            return True
+        _ramasser(c, g, pile, n)
+        o.update(charge=True, vers=list(cases[0]))
+        g.update(chemin=[], fait="charge : " + OB.fiche(pile["objet"])["nom"].lower())
+        return False
+    g["fait"] = "range : " + OB.fiche(g["porte"]["objet"])["nom"].lower()
+    if not _aller(plan, g, set(plan.pres(tuple(o["vers"]))), CHARGE if OB.fiche(g["porte"]["objet"])["mains"] > 1 else PAS):
+        return not g["chemin"]
+    OB.poser(c, g["porte"]["objet"], g["porte"]["nombre"], o["vers"], g["porte"]["etat"])
+    g["porte"] = None
+    o["charge"] = False
+    return not any(p["id"] == o["pile"] for p in OB.etat(c)["piles"])
+
+
+def _menage(c, plan, g):
+    """Qui n'a rien à faire range ce qui traîne. Une personne par pile."""
+    pris = {x["ordre"]["pile"] for x in c.vie["quarts"]["gens"].values() if x["ordre"] and x["ordre"]["quoi"] == "ranger"}
+    for p in OB.etat(c)["piles"]:
+        if p["id"] not in pris and not p.get("laisse") and not OB.range_(c, p) and OB.places(c, plan, p["objet"]):
+            g.update(ordre={"quoi": "ranger", "pile": p["id"], "reste": None}, chemin=[])
+            return True
+    return False
+
+
+def _eteindre(c, plan, nom, g, o):
+    feux = OB.etat(c)["feux"]
+    if not feux:
+        return True
+    if not _prendre(c, plan, g, o):
+        return False
+    en_feu = {(x, y) for x, y, _ in feux}
+    bords = {(x + dx, y + dy): f for f in feux for x, y in [f[:2]] for dx, dy in VOISINS if (x + dx, y + dy) in plan.sol and (x + dx, y + dy) not in en_feu}
+    if not bords:
+        return True
+    g["fait"] = "court au feu"
+    if not _aller(plan, g, set(bords)):
+        return not g["chemin"]
+    g["fait"], f = "combat le feu", bords[tuple(g["case"])]
+    if _tient(g, "extincteur"):
+        f[2] -= 80
+        if OB.user(c, g["porte"], 0.05):
+            g["porte"] = None
+            o.pop("sans", None)
+    else:
+        f[2] -= 20
+    if tirage(c.graine, "brulure", nom, c.jour, c.vie["quarts"]["minute"]) % 1000 < f[2] // 12:
+        p = _fiche(c, nom)
+        p["repos"] = max(p.get("repos", 0), c.jour) + P.repos(c, nom, 3) if nom in c.equipage else p.get("repos", 0)
+    return False
+
+
+def _incendie(c, plan, evenements):
+    """Le feu avance, et les plus proches lâchent tout pour lui, sauf ceux qui suivent un ordre."""
+    for texte, case in OB.bruler(c, plan):
+        evenements.append({**_evenement("feu", texte), "case": list(case)})
+    feux, gens = OB.etat(c)["feux"], c.vie["quarts"]["gens"]
+    if not feux:
+        return
+    x, y, _ = max(feux, key=lambda f: f[2])
+    deja = sum(bool(g["ordre"]) and g["ordre"]["quoi"] == "eteindre" for g in gens.values())
+    prets = sorted((n for n, g in gens.items() if n != c.capitaine["nom"] and not g["ordre"] and not INF.malade(c, n)), key=lambda n: (abs(gens[n]["case"][0] - x) + abs(gens[n]["case"][1] - y), n))
+    for n in prets[:max(0, 2 + len(feux) // 2 - deja)]:
+        gens[n].update(ordre={"quoi": "eteindre", "reste": None}, chemin=[])
 
 
 def _porter(c, plan, nom, g, o):
@@ -569,6 +726,18 @@ def _patient(c, plan, nom, g):
     _aller(plan, g, {tuple(s["case"])}, CHARGE)
 
 
+def purger(c, case):
+    """Vider l'air d'une pièce, pour y tuer le feu."""
+    activer(c)
+    OB.purger(c, Plan(c), tuple(case))
+
+
+def laisser(c, id_, laisse=True):
+    """Dit de ne plus ranger une pile, ou de la ranger à nouveau."""
+    activer(c)
+    OB.trouver(c, id_)["laisse"] = bool(laisse)
+
+
 def aliter(c, nom, lit=True, a_la_place=None):
     activer(c)
     nom = _personne(c, nom)
@@ -599,13 +768,18 @@ def avancer(c, minutes=1):
                     _recevoir(c, nom, m["ordre"], m["ensuite"])
             g["messages"] = [m for m in g["messages"] if m["dans"] > 0]
             if "soin" in g:
+                _lacher(c, g)
                 _patient(c, plan, nom, g)
                 continue
+            if g.get("porte") and (not g["ordre"] or not g["ordre"].get("charge") and not _tient(g, OUTILS.get(g["ordre"]["quoi"]))):
+                _lacher(c, g)  # l'ordre a changé : on pose ce que l'on tenait
             if g["ordre"]:
                 if _executer(c, plan, nom, g, evenements):
                     g.update(ordre=g["file"].pop(0) if g["file"] else None, chemin=[])
             else:
                 _courant(c, plan, nom, g)
+        if OB.etat(c)["feux"]:
+            _incendie(c, plan, evenements)
         q["minute"] += 1
         if q["minute"] >= JOUR:
             q["minute"] = 0
@@ -632,6 +806,10 @@ def _jour(c):
         c.passer(1)
     if c.jour > hier:
         r += [_evenement("soin", t, n, c.vie["quarts"]["gens"].get(n), pause) for n, t, pause in INF.nuit(c, hier)]
+        plan = Plan(c)
+        r += [_evenement("objets", t, pause=pause) for t, pause in OB.nuit(c, plan)]
+        if not c.mission:
+            OB.ravitailler(c, plan)
     r += [_evenement("journal", t) for _, t in c.journal[avant:]]
     for n, p in c.equipage.items():
         if p.get("repos", 0) > c.jour and n not in blesses:

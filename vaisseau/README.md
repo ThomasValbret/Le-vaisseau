@@ -37,6 +37,18 @@ guérissent sur leur couchette, ou par terre s'il n'y en a pas : moins vite, et 
 Au-delà de six jours de repos on ne marche plus, il faut être porté. Le médecin fait sa tournée seul ; le
 capitaine choisit qui garde un lit, et peut envoyer n'importe qui soigner. Une infection laissée sans soin tue.
 
+### Ce qu'il y a à bord
+
+Vivres, médicaments, pièces, outils, extincteurs, livres et linge sont des piles posées sur des cases. Chacune
+pèse, prend de la place (1 500 litres par case), s'use ou se gâte hors de sa place, et brûle plus ou moins bien.
+On va chercher ses outils avant de réparer et un médicament avant de soigner ; sans eux on fait moins bien. Qui
+n'a rien à faire range ce qui traîne. En route on mange une ration par jour et par personne ; le port complète.
+
+Une machine sous la moitié de son état peut prendre feu. Le feu grandit avec ce qu'il trouve, gagne les cases
+voisines et abîme tout. Les plus proches courent l'éteindre ; le capitaine peut aussi vider la pièce de son air,
+une fois tout le monde sorti. Les caractéristiques viennent d'`objets/physique.py`, les règles de rangement
+passent par `peut_ranger` dans `chantier/objets_bord.py`.
+
 ## Le combat spatial
 
 Il se joue seconde par seconde, en kilomètres. Rien ne freine sans poussée : on décide surtout de la distance à laquelle on se croise.

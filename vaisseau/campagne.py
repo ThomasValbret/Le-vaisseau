@@ -58,7 +58,8 @@ def engager(c, adversaire, lire=None, **mission):
     d = c.exporter()
     regles = {**options, **mission, "profil": groupe(d, options["drones"])}
     if hasattr(lire, "bataille"):
-        d["acceleration"] = PR.utile(c)[0]
+        d["acceleration"] = PR.utile(c, delai=10)[0]     # un moteur plus lent à allumer ne sert pas dans un combat
+        d["translation"] = PR.translation(c)
         d["tolere"] = PR.limite(c)(1)        # ce que le corps le plus fragile du bord supporte pendant une heure
         bord = {**armes_du_bord(d, SA.titres(c.societe, SA.BORD)), "flotte": embarques(d)}
         return Bataille(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, bord=bord, noms=c.postes, **regles)

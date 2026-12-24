@@ -15,6 +15,7 @@ from threading import Lock, Thread
 from chantier import contenu as C
 from chantier import infirmerie as INF
 from chantier import interface as I
+from chantier import objets_bord as OB
 from chantier import propulsions as PR
 from chantier import quarts as Q
 from chantier import travaux as T
@@ -230,6 +231,11 @@ class Jeu:
             Q.affecter(c, nom, d["taches"])
         elif quoi == "horaire":
             Q.horaire(c, nom, d["quart"])
+        elif quoi == "purger":
+            Q.purger(c, d["case"])
+            self._ecrire("La pièce est vide d'air. Le feu s'éteint faute de rien avoir à respirer.")
+        elif quoi == "laisser":
+            Q.laisser(c, d["pile"], d.get("laisse", True))
         elif quoi == "aliter":
             Q.aliter(c, nom, bool(d.get("lit", True)), d.get("a_la_place"))
         elif quoi == "appeler":
@@ -302,13 +308,14 @@ class Jeu:
 
     def _bord(self):
         c, q = self.c, self.c.vie["quarts"]
+        plan = Q.Plan(c)
         voyage, m, e = q["voyage"], c.mission, c.etape() if c.mission else None
         noms = c.postes
         r = {"jour": c.jour, "minute": q["minute"], "lieu": c.lieu, "credits": c.credits, "capitaine": c.capitaine["nom"], "vaisseau": C.NOM_VAISSEAU,
              "gens": [self._personne(n, {p: C.POSTES[p]["nom"] for p, x in noms.items() if x == n}) for n in q["gens"]],
              "travail": [{k: v for k, v in t.items() if k != "retard"} | {"retard": t["retard"] > 25} for t in Q.tableau(c)] if m else [], "rythme": c.vie["rythme"],
              "quarts": {k: f"{k}, lever à {v // 60} h" for k, v in Q.QUARTS.items()}, "taches": {k: t["nom"] for k, t in V.TACHES.items() if k in V.besoins(c)},
-             "infirmerie": INF.vue(c, Q.Plan(c)),
+             "infirmerie": INF.vue(c, plan), "objets": OB.vue(c, plan),
              "journal": [f"Jour {j} : {t}" for j, t in c.journal[-40:]], "choix": espace.choix()}
         if m:
             r["mission"] = {"titre": m["contenu"]["titre"], "de": m["contenu"]["de"], "vers": m["contenu"]["vers"], "jours": m["jours"], "duree": m["duree"], "ordre": m["contenu"].get("ordre", ""),
@@ -343,7 +350,8 @@ class Jeu:
         moyen, delai = Q.canal(c, nom)
         return {"nom": nom, "grade": f["grade"], "specialite": f["specialite"], "postes": list(postes.values()), "dossier": dossier, "case": g["case"], "trace": g["trace"], "fait": Q.decrire(c, nom),
                 "ordre": g["ordre"] and dire_ordre(g["ordre"]), "file": [dire_ordre(o) for o in g["file"]], "en_chemin": [dire_ordre(m["ordre"]) for m in g["messages"]],
-                "taches": g["taches"], "quart": g["quart"], "moment": Q.moment(c, nom), "repos": max(0, f.get("repos", 0) - c.jour), "canal": moyen, "delai": delai}
+                "taches": g["taches"], "quart": g["quart"], "moment": Q.moment(c, nom), "repos": max(0, f.get("repos", 0) - c.jour), "canal": moyen, "delai": delai,
+                "porte": g.get("porte") and {"objet": g["porte"]["objet"], "nom": OB.fiche(g["porte"]["objet"])["nom"], "nombre": g["porte"]["nombre"]}}
 
 
 def _g(a):
@@ -351,8 +359,7 @@ def _g(a):
 
 
 def dire_vol(p):
-    ergols = f"{p['ergols']:g} jours d'ergols".replace(".", ",") if p["ergols"] else "sans ergols"
-    return f"{PR.PROPULSIONS[p['moteur']]['nom']}, {PR.ALLURES[p['allure']]['nom'].lower()} : {p['jours']} jour{'s' if p['jours'] > 1 else ''}, {ergols}, {_g(p['acceleration'])}" + (", bridée pour l'équipage" if p["bridee"] else "")
+    return I._vol(p) + (", bridée pour l'équipage" if p["bridee"] else "")
 
 
 def _phase(p, f):
@@ -363,7 +370,7 @@ def _phase(p, f):
 def dire_ordre(o):
     x = tuple(o.get("case", ()))
     return {"aller": f"aller en {x}", "reparer": f"réparer en {x}", "tache": "faire : " + V.TACHES[o["tache"]]["nom"].lower() if o["quoi"] == "tache" else "",
-            "soigner": f"soigner {o.get('cible')}", "porter": f"porter {o.get('cible')}", "parler": f"parler à {o.get('cible')}", "etudier": "étudier", "repos": "se reposer"}[o["quoi"]].replace("(", "").replace(")", "")
+            "soigner": f"soigner {o.get('cible')}", "eteindre": "éteindre le feu", "ranger": "ranger" + (f" en {x}" if x else " ce qui traîne"), "porter": f"porter {o.get('cible')}", "parler": f"parler à {o.get('cible')}", "etudier": "étudier", "repos": "se reposer"}[o["quoi"]].replace("(", "").replace(")", "")
 
 
 def vue_scene(a):

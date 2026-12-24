@@ -105,7 +105,7 @@ def armes_du_bord(d, titres=()):
     poussee = 20 * n.get("moteur", 0) + 34 * n.get("moteur_plasma", 0)
     return {"tubes": 2 + 3 * lanceurs, "montures": choisir_tourelles(tourelles, sues, titres, voulu["tourelles"]), "soute": voulu["soute"], "sues": sorted(sues), "titres": sorted(titres), "canaux": 2 + 2 * n.get("antimissile", 0) + n.get("capteur", 0) // 2,
             "rapprochee": n.get("antimissile", 0), "charges": [k for k in MISSILES if permis(k, sues, titres)],
-            "acc": d.get("acceleration") or poussee / max(1, 5 * masse), "vision": equipement(sues, n.get("capteur", 0)), "tolere": d.get("tolere", 34)}
+            "acc": d.get("acceleration") or poussee / max(1, 5 * masse), "vision": equipement(sues, n.get("capteur", 0)), "tolere": d.get("tolere", 34), "translation": d.get("translation", 0)}
 
 
 class Mobile:
@@ -216,6 +216,7 @@ class Bataille(Regards, Escadrille, Combat):
         self.nous = Mobile(0.0, 0.0, v * .5, 0.0)
         self.eux = Mobile(sqrt(DEPART ** 2 - passe ** 2), passe * cote, -v * .5, 0.0)
         self.acc = max(.5, min(bord.get("tolere", 34), POUSSEE_MAX, bord["acc"] * POUSSEE_COMBAT * self._part("poussee", "manoeuvre") / ECHELLE)) / 1000    # km/s²
+        self.cote = bord.get("translation", 0) / 1000   # ce que les tuyères ajoutent pour s'écarter d'un tir, moteurs coupés ou non
         self.cap = {"mode": "balistique", "poussee": 0, "angle": 0}
         self.cap_lui = f["cap"]
         self.posture = "batteries"
@@ -933,7 +934,7 @@ class Bataille(Regards, Escadrille, Combat):
             if x["pret"] > self.t or d >= a["portee"] or not self.ennemi:
                 continue
             x["pret"] = self.t + a["cadence"] * CADENCE_LUI
-            chance = self._toucher(a, d, self.acc_nous, 500, self.sourd)
+            chance = self._toucher(a, d, self.acc_nous + self.cote, 500, self.sourd)
             if chance < 60 or not self._reussit(chance * (6 if self.posture == "profil" else 10) // 10, "lui", i, self.t):
                 continue
             e = _effets(a["famille"], a["fiche"]["degats"], d / a["portee"], 200 if self.ordres["bouclier"] else 0, 0, DEGATS)
