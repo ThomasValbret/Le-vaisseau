@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>À bord</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:dark;--fond:#14161c;--plan:#0a0b0f;--bloc:#1d2028;--champ:#262a34;--trait:#383d4a;--encre:#e9e6df;--doux:#a3a8b5;--vif:#ff7d5c;--bon:#74c9b4;--ia:#b9a3f2;--or:#f0c75e;--eux:#ff6b57;--nous:#6fb7ff}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--fond);color:var(--encre);font:14px/1.42 "Segoe UI",system-ui,-apple-system,"Noto Sans",sans-serif;display:flex;flex-direction:column}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--champ);border:1px solid var(--trait);border-radius:5px;padding:5px 10px;cursor:pointer;text-align:left}
+button:hover:not(:disabled){background:#323745}button:disabled{opacity:.45;cursor:default}
+:is(button,input,select,canvas):focus-visible{outline:2px solid var(--or);outline-offset:1px}
+button[aria-pressed=true]{background:var(--encre);border-color:var(--encre);color:#14161c}
+button.fort{background:var(--vif);border-color:var(--vif);color:#200e08;font-weight:650}button.fort:hover:not(:disabled){background:#ff9579}
+select,input{background:var(--champ);border:1px solid var(--trait);border-radius:5px;padding:4px 7px}
+input[type=number]{width:62px}
+h1{font-size:16px;margin:0;font-weight:650}h2{font-size:14px;margin:0 0 6px;font-weight:650}h3{font-size:13px;margin:10px 0 4px;color:var(--doux);font-weight:600}p{margin:0 0 7px}
+header{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--trait);background:var(--bloc)}
+header .heure{font-variant-numeric:tabular-nums;font-size:17px;font-weight:650}
+.temps{display:flex;gap:4px}.temps button{min-width:44px;text-align:center}.droite{margin-left:auto;display:flex;gap:6px}
+.doux{color:var(--doux)}.mal{color:var(--vif)}.bon{color:var(--bon)}.ia{color:var(--ia)}
+.ligne{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ecran{flex:1;display:grid;gap:8px;padding:8px;min-height:0}
+#bord,#scene{grid-template-columns:minmax(0,1fr) 430px;grid-template-rows:minmax(0,1fr) 210px}
+.bloc{background:var(--bloc);border:1px solid var(--trait);border-radius:7px;padding:9px 11px;overflow:auto}
+.vue{position:relative;background:var(--plan);border:1px solid var(--trait);border-radius:7px;overflow:hidden}
+.vue canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.vue .zoom{position:absolute;right:8px;bottom:8px;display:flex;gap:4px}
+#menu{position:absolute;z-index:3;display:grid;gap:3px;background:var(--bloc);border:1px solid var(--trait);border-radius:7px;padding:7px;box-shadow:0 6px 24px #000a;width:230px}
+#vue,#vueScene{grid-area:1/1}.bas{grid-area:2/1}.cote{grid-area:1/2/3/3;display:flex;flex-direction:column;gap:8px;min-height:0}.cote>.bloc{flex:1}
+.onglets{display:flex;gap:4px;flex-wrap:wrap}
+.bas{display:grid;grid-template-columns:3fr 2fr;gap:8px;min-height:0}
+.fil{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}.fil p{margin:0 0 5px}
+.prose{white-space:pre-wrap}pre{white-space:pre;overflow:auto;font:12px/1.4 ui-monospace,Menlo,Consolas,"DejaVu Sans Mono",monospace;margin:0 0 8px}
+form.saisie{display:flex;gap:6px;position:sticky;bottom:-9px;background:var(--bloc);padding:6px 0 2px}form.saisie input{flex:1}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:3px 7px;border-bottom:1px solid #2c303b;font-variant-numeric:tabular-nums;vertical-align:middle}th{color:var(--doux);font-weight:600;font-size:12px;position:sticky;top:-9px;background:var(--bloc)}
+tr.clic{cursor:pointer}tr.clic:hover{background:#262a34}tr[aria-selected=true]{background:#33394a}
+td.n,th.n{text-align:right}
+.choix{display:grid;gap:5px;margin-top:6px}.choix button{padding:8px 10px}
+.pastille{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.alerte{border-color:var(--vif)}
+.barre{display:inline-block;width:70px;height:7px;border-radius:4px;background:#343946;vertical-align:middle;overflow:hidden}.barre i{display:block;height:100%;background:var(--bon)}.barre.mal i{background:var(--vif)}
+/* Combat */
+#combat td,#combat th{padding:2px 6px}#combat td :is(select,input){padding:1px 4px;font-size:13px}#combat .bloc{padding:7px 10px}#combat td select{max-width:170px}
+#combat{grid-template-columns:minmax(0,1fr) minmax(0,1.02fr);grid-template-rows:minmax(0,1fr) auto}
+#combat .gauche{display:grid;grid-template-rows:minmax(0,1fr) auto minmax(0,190px);gap:8px;min-height:0}
+#combat .panneaux{overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start}
+#combat .panneaux>.large{grid-column:1/-1}#combat .panneaux .bloc{overflow:visible}#combat th{position:static}
+.prop{display:grid;grid-template-columns:1fr auto;gap:2px 10px;border-left:3px solid var(--or);padding:5px 9px;background:var(--champ);border-radius:0 5px 5px 0;margin-bottom:5px}.prop .ligne{grid-row:1/3;grid-column:2}
+@media(max-width:1000px){html,body{height:auto}#bord,#scene,#combat{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.vue{height:56vh}#vue,#vueScene,.bas,.cote{grid-area:auto}.bas{grid-template-columns:1fr}.bas .bloc,.cote>.bloc{max-height:60vh}#combat .gauche{grid-template-rows:auto}#combat .panneaux{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="titre">À bord</h1><span class="heure" id="heure"></span>
+  <div class="temps" id="temps" role="group" aria-label="Écoulement du temps"></div>
+  <span id="resume"></span>
+  <div class="droite"><button id="style" type="button">Style tuiles</button><button id="sauver" type="button">Sauvegarder</button></div>
+</header>
+<main id="bord" class="ecran">
+  <div class="vue" id="vue"><canvas id="carte" tabindex="0" role="img" aria-label="Plan du vaisseau et position de chacun"></canvas><div id="menu" hidden></div>
+    <div class="zoom"><button type="button" data-zoom="-" aria-label="Dézoomer">−</button><button type="button" data-zoom="+" aria-label="Zoomer">+</button><button type="button" data-zoom="0">Tout voir</button></div></div>
+  <aside class="cote"><div class="onglets" id="onglets"></div><div class="bloc" id="panneau"></div></aside>
+  <div class="bas"><div class="bloc" id="decision"></div><div class="bloc"><h2>Fil du bord</h2><div class="fil" id="fil" role="log"></div></div></div>
+</main>
+<main id="scene" class="ecran" hidden>
+  <div class="vue" id="vueScene"></div>
+  <aside class="cote"><div class="bloc" id="ordresScene"></div></aside>
+  <div class="bas"><div class="bloc"><h2>Ce que l'on entend</h2><div class="fil" id="filScene" role="log"></div></div><div class="bloc" id="commandesScene"></div></div>
+</main>
+<main id="combat" class="ecran" hidden>
+  <section class="gauche"><div class="vue"><canvas id="tactique" tabindex="0" role="img" aria-label="Carte tactique : positions, élans et portées"></canvas><div class="zoom"><button type="button" data-tac="-" aria-label="Dézoomer">−</button><button type="button" data-tac="+" aria-label="Zoomer">+</button><button type="button" data-tac="0">Cadrer</button></div></div>
+    <div class="bloc" id="propositions"></div><div class="bloc"><h2>Journal de passerelle</h2><div class="fil" id="filCombat" role="log"></div></div></section>
+  <section class="panneaux" id="panneaux"></section>
+</main>
+<script src="/rendu.js"></script>
+<script src="/jeu.js"></script>
+</body>
+</html>

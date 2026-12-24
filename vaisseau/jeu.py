@@ -73,6 +73,7 @@ class Jeu:
                 self._ecrire(f"Impossible : {e}")
             except Exception as e:  # le fil ne doit jamais laisser la page attendre
                 self.erreur = e
+            Q.activer(self.c)  # des gens ont pu mourir, partir ou monter à bord
             self.fil = self.a = self.b = None
             self.sorties.put("fini")
         self.fil = Thread(target=fil, daemon=True)
@@ -136,7 +137,6 @@ class Jeu:
 
         def jouer(lire, ecrire):
             self.c, _ = tour(self.c, ligne, lire, ecrire)
-            Q.activer(self.c)
         self._lancer(jouer)
 
     def _homme(self, d):
@@ -210,7 +210,7 @@ class Jeu:
         """connu : empreinte du plan que la page a déjà ; il n'est renvoyé que s'il a changé."""
         r = {"refus": refus, "evenements": self.evenements, "console": self.console, "mode": "bataille" if self.b else "scene" if self.a and self.fil else "bord"}
         if self.b:
-            return {**r, "bataille": self.b.tableau()}
+            return {**r, "bataille": self.b.tableau(), "choix": espace.choix()}
         plan = self.c.vaisseau.exporter()
         if r["mode"] == "scene":
             scene = vue_scene(self.a)

@@ -190,7 +190,10 @@ class Salve(Mobile):
     def voler(self, cible):
         dx, dy, vx, vy = self.vers(cible)
         d = hypot(dx, dy) or 1e-6
-        t = self.arrivee(cible) or 1e9
+        t = self.arrivee(cible)
+        if t is None:  # elle s'éloigne : plus rien à corriger
+            return self.avancer()
+        t = max(t, .01)
         # Où il sera par rapport à nous, sur nos élans : c'est cet écart qu'il faut annuler.
         zx, zy = dx + vx * t, dy + vy * t
         ux, uy = dx / d, dy / d
@@ -483,8 +486,9 @@ class Bataille(Combat):
             for x in self.montures:
                 arme = MONTURES[x["type"]]
                 emploi = "defense" if proche < 240 and arme["defense"] >= 300 else "attaque" if d < arme["portee"] and not self.surchauffe() else "defense" if arme["defense"] >= 300 else "cesse"
-                if x["emploi"] != emploi and x["etat"] >= 300:
-                    return {"monture": x["id"], "emploi": emploi}, f"{arme['nom']} {x['id'] + 1} : {EMPLOIS[emploi]}", "Il est à portée." if emploi == "attaque" else "Des missiles arrivent." if proche < 240 else "Rien à sa portée."
+                ordre = {"monture": x["id"], "emploi": emploi}
+                if x["emploi"] != emploi and x["etat"] >= 300 and self._refus.get(k, (0, None))[1] != ordre:
+                    return ordre, f"{arme['nom']} {x['id'] + 1} : {EMPLOIS[emploi]}", "Il est à portée." if emploi == "attaque" else "Des missiles arrivent." if proche < 240 else "Rien à sa portée."
             prets = sum(x <= self.t for x in self.tubes)
             utiles = {c: n for c, n in self.soute.items() if n and MISSILES[c]["degats"]}
             if not prets or not utiles or self.chaleur > 800 or d > OUVERTURE or (t == 0 and d > 25_000):
@@ -560,7 +564,7 @@ class Bataille(Combat):
             limite, refuse = self._refus.get(k, (-1, None))
             if self.t < limite and refuse == ordre:
                 continue
-            if mode == "valider":
+            if mode == "valider" and ordre.get("emploi") not in ("defense", "cesse"):  # se protéger ne demande pas d'accord
                 if deja and deja["ordre"] == ordre:
                     continue
                 if deja:
@@ -646,7 +650,7 @@ class Bataille(Combat):
             cible = self.eux if s.camp == "nous" else self.nous
             avant = s.distance(cible)
             s.voler(cible)
-            if s.regime != "froid" and self._arrive(s, cible, avant):
+            if self._arrive(s, cible, avant) and (s.regime != "froid" or s.distance(cible) > 2 * ECART):
                 self.salves.remove(s)
                 self._impact(s)
                 if self.fin:

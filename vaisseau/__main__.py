@@ -33,7 +33,11 @@ def main():
     if o.jouer is not None:
         from .jeu import Jeu
         from .serveur import lancer
-        return lancer(None, o.port, not o.sans_navigateur, jeu=Jeu(o.jouer or None, o.graine or "parole"))
+        try:
+            jeu = Jeu(o.jouer or None, o.graine or "parole")
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as erreur:
+            a.error(f"{o.jouer} n'est pas une partie que l'on puisse reprendre. {erreur}")
+        return lancer(None, o.port, not o.sans_navigateur, jeu=jeu)
     bord = None
     if o.vaisseau:
         try:

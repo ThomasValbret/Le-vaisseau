@@ -1,0 +1,114 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from threading import Thread
+from urllib.request import Request, urlopen
+
+from vaisseau import campagne
+from vaisseau.jeu import Jeu
+from vaisseau.serveur import creer_serveur
+
+
+class Bord(unittest.TestCase):
+    def test_partir_marcher_arriver(self):
+        j = Jeu()
+        j.agir({"type": "homme", "action": "accepter"})
+        e = j.agir({"type": "ligne", "ligne": "partir"})
+        self.assertTrue(e["en_route"])
+        for _ in range(400):
+            e = j.agir({"type": "temps", "n": 60})
+            if e.get("decision"):
+                break
+        self.assertTrue(e["decision"]["choix"])
+        e = j.agir({"type": "ligne", "ligne": "1"})
+        self.assertIsNone(e["refus"])
+
+    def test_le_plan_ne_revient_que_s_il_change(self):
+        j = Jeu()
+        e = j.etat()
+        self.assertIn("plan", e)
+        self.assertNotIn("plan", j.agir({"type": "temps", "n": 1, "plan": e["empreinte"]}))
+
+    def test_les_vrais_caracteres_restent_caches(self):
+        j = Jeu()
+        j.agir({"type": "ligne", "ligne": "partir"})
+        texte = json.dumps(j.etat()["gens"], ensure_ascii=False)
+        for secret in ("confiance", "traits", "liens", "epargne", "rancune"):
+            self.assertNotIn(f'"{secret}"', texte)
+
+    def test_une_demande_absurde_est_refusee_sans_degat(self):
+        j = Jeu()
+        for d in ({}, [], {"type": "x"}, {"type": "temps", "n": -1}, {"type": "temps", "n": True}, {"type": "temps"}, {"type": "homme", "action": "ordonner", "nom": "Personne", "ordre": {}},
+                  {"type": "homme", "action": "ordonner", "nom": "Lin", "ordre": 3}, {"type": "bataille", "action": "avancer", "n": 1}, {"type": "ligne", "ligne": "quitter"}):
+            avant = json.dumps(j.c.exporter())
+            self.assertIsNotNone(j.agir(d)["refus"], d)
+            self.assertEqual(json.dumps(j.c.exporter()), avant, d)
+
+    def test_sauver_et_reprendre(self):
+        with tempfile.TemporaryDirectory() as dossier:
+            f = Path(dossier) / "partie.json"
+            j = Jeu(f)
+            j.agir({"type": "ligne", "ligne": "partir"})
+            j.agir({"type": "temps", "n": 90})
+            j.agir({"type": "sauver"})
+            self.assertEqual(Jeu(f).etat()["minute"], j.etat()["minute"])
+
+
+class Combats(unittest.TestCase):
+    def test_une_rencontre_se_joue_puis_laisse_ses_traces(self):
+        j = Jeu()
+        j.agir({"type": "ligne", "ligne": "partir"})
+        j._lancer(lambda lire, ecrire: campagne.rencontrer(j.c, "chasseur", lire, ecrire))
+        e = j.etat()
+        self.assertEqual(e["mode"], "bataille")
+        self.assertIsNotNone(j.agir({"type": "temps", "n": 1})["refus"])
+        self.assertIsNotNone(j.agir({"type": "bataille", "action": "quitter"})["refus"])
+        while not e["bataille"]["fin"]:
+            p = e["bataille"]["propositions"]
+            e = j.agir({"type": "bataille", "action": "valider", "id": p[0]["id"]} if p else {"type": "bataille", "action": "avancer", "n": 120})
+        e = j.agir({"type": "bataille", "action": "quitter"})
+        self.assertEqual(e["mode"], "bord")
+        self.assertIn("CE QUI RESTE", "\n".join(e["console"]))
+        self.assertIn("Combat contre un chasseur", e["journal"][-1])
+
+    def test_un_abordage_se_joue_sur_le_plan(self):
+        j = Jeu()
+        j._lancer(lambda lire, ecrire: campagne._livrer_abordage(j.c, "prendre", 0, lire, ecrire))
+        e = j.etat()
+        self.assertEqual((e["mode"], e["scene"]["genre"]), ("scene", "abordage"))
+        e = j.agir({"type": "ligne", "ligne": "A tenir 1"})
+        for _ in range(40):
+            if e["mode"] == "bord":
+                break
+            e = j.agir({"type": "ligne", "ligne": "fin"})
+        self.assertEqual(e["mode"], "bord")
+
+    def test_l_assaut_cache_ce_que_l_on_n_a_pas_vu(self):
+        from vaisseau.assaut import Assaut
+        from vaisseau.jeu import vue_scene
+        a = Assaut(Jeu().c.exporter(), 1)
+        v = vue_scene(a)
+        connus = {*a.explores, a.commandement, a.quartiers}
+        self.assertTrue(all(t["compartiment"] in connus for t in v["plan"]["tuiles"] if t["couche"] == "equipement" and t["compartiment"] is not None))
+        self.assertTrue(all(l["automates"] is None or l["cle"] in a.connu for l in v["lieux"]))
+        json.dumps(v)
+
+
+class Page(unittest.TestCase):
+    def test_la_page_sert_le_jeu(self):
+        s = creer_serveur(jeu=Jeu())
+        Thread(target=s.serve_forever, daemon=True).start()
+        try:
+            base = f"http://127.0.0.1:{s.server_address[1]}"
+            for chemin in ("/", "/jeu.js", "/rendu.js"):
+                self.assertEqual(urlopen(base + chemin).status, 200)
+            r = urlopen(Request(base + "/commande", json.dumps({"type": "temps", "n": 5}).encode(), {"Content-Type": "application/json"}))
+            self.assertEqual(json.loads(r.read())["minute"], 365)
+        finally:
+            s.shutdown()
+            s.server_close()
+
+
+if __name__ == "__main__":
+    unittest.main()
