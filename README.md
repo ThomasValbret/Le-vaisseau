@@ -7,6 +7,7 @@ Le vaisseau : 2155-2255
 - [Organisations et flux](docs/organisations_et_flux.md) : `python3 -m societe`
 - [L'information](docs/information.md) : réseaux saturés, lignes piratées et dépêches officielles, `python3 -m societe 7 5 ondes`
 - [Habitats sur mesure et évènements du monde](docs/habitats_et_evenements.md) : origine, objectif, budget, défenses ; ce dont naissent les missions
+- [Populations, politiques et communautés](docs/populations_et_politiques.md) : comment vont les gens, ce que l'on décide pour eux, ce qui les divise, `python3 -m societe 7 5 populations`
 - [Système solaire, personnalités et habitats](docs/systeme_et_volontes.md)
 - [Évolution](docs/evolution.md)
 - [Arbre des technologies](docs/technologies.md)

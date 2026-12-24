@@ -16,9 +16,13 @@ from technologies.catalogue import TECHNOS
 from technologies.monde import DIFFUSION
 from technologies.monde import LIEUX as PORTS
 
+from . import communautes as C
 from . import depeches as D
 from . import marches as M
 from . import ondes as O
+from . import politiques as P
+from . import populations as G
+from . import querelles as Q
 from . import volontes as V
 from .ames import verbe
 from .catalogue import ACCORD, AFFINITES, BESOINS, FACTION, GENRES, LIEUX, OU, au, distance, jours, org, pretendants
@@ -38,7 +42,10 @@ SUITES = {"accident": "On parle de centaines de morts.", "penurie": "Il y aurait
           "catastrophe": "On cacherait dix fois plus de morts.", "germe": "Des gens vivraient déjà là, et l'on n'en dirait rien.", "silence": "Les machines auraient reçu un autre ordre.", "independance": "On y aurait déjà distribué des armes.",
           "fondation": "Les habitants n'auraient pas choisi d'y aller.", "ecart": "Tout serait à refaire.", "gisement": "Il y en aurait pour mille ans.", "deuil": "Ce ne serait pas une mort naturelle.",
           "depeche": "Le garant aurait lu autre chose.", "depeche_perdue": "On l'aurait fait disparaître.", "faux_pli": "Tous les plis seraient faux.", "piratage": "Toutes les lignes seraient écoutées.", "detournement": "Toutes les lignes seraient triées.",
-          "essaim": "Presque plus personne de vrai ne parlerait."}
+          "scandale": "Il y en aurait d'autres, partout.", "cache": "Des gens y seraient encore enfermés.", "loi": "Une clause secrète irait bien plus loin.", "mesure": "On y aurait mis des vies en gage.", "abrogation": "On l'aurait fait sous la menace.",
+          "soulevement": "On aurait tiré sur la foule.", "emeute": "On compterait des dizaines de morts.", "purge": "Certains ne seraient jamais revenus.", "epidemie": "Le mal serait sorti d'un laboratoire.", "exode": "Il ne resterait presque personne.",
+          "panique": "On se battrait pour de l'eau.", "fuite_cerveaux": "On les aurait enlevés.", "renouveau": "Tout serait payé par quelqu'un qui n'en dit rien.", "querelle": "La technique aurait déjà tué.", "interdiction": "On fouillerait les maisons.",
+          "attentat": "D'autres bombes attendraient.", "communaute": "On n'en sortirait pas quand on veut.", "essaim": "Presque plus personne de vrai ne parlerait."}
 
 
 # --- Lecture -----------------------------------------------------------------------------
@@ -79,6 +86,8 @@ def credit(lien):
 
 def acces(s, id_, lieu, mois):
     """Pour technologies/monde.py : ce port a-t-il reçu de quoi refaire cette technique ? mois : sa découverte."""
+    if Q.interdite(s, id_, lieu):
+        return False
     if id_ not in s["savoirs"]:
         return mois < s["mois_techno"]  # assez ancienne pour être partout, ou encore inconnue de tous
     return any(org(s, o).lieu == lieu for o in maitres(s, id_))
@@ -124,9 +133,14 @@ def nouveau(m, monde=None):
     for f in H.LIEU:
         s["pouvoir"][f] = max(pretendants(s, f), key=lambda o: s["orgs"][o]["influence"])
     V.animer(s, m, r)
+    C.nouveau(s, m, r)
+    P.nouveau(s, r)
     O.nouveau(s, m, r)
     s["regles"] = {}  # évènements déjà réglés par le vaisseau : voir evenements.py
     M.nouveau(s, r)
+    G.nouveau(s, m)
+    G.poser(s, m)
+    Q.nouveau(s, m, r, monde)
     for _ in range(30):  # assez de voyages passés pour que des témoins existent
         _voyager(s, m, [])
     s["population"] = {l: float(x[3]) for l, x in LIEUX.items()}
@@ -350,10 +364,11 @@ def _enseigner(s, m, r):
             connus[b] = round(100 - (100 - connus.get(b, 0)) * (1 - min(0.9, gain)))
 
 
-def _decouvertes(s, m, monde):
-    for id_, (mois, lieu) in monde.connues.items():
+def _decouvertes(s, m, r, monde):
+    for id_, (mois, lieu) in list(monde.connues.items()):
         if mois >= s["mois_techno"] and id_ not in s["savoirs"] and DIFFUSION[TECHNOS[id_].palier]:
             _inventer(s, id_, lieu)
+            Q.ouvrir(s, m, r, id_, next(iter(s["savoirs"][id_])))
             if TECHNOS[id_].palier >= 3 and not TECHNOS[id_].generique:
                 o = next(iter(s["savoirs"][id_]))
                 qui = s["inventeurs"][id_][1] if id_ in s["inventeurs"] else org(s, o).nom
@@ -522,6 +537,10 @@ def avancer(s, m, monde=None, lieu=None):
     _gouverner(s, m, r, monde, nouveaux)
     _agir(s, m, r)
     V.avancer(s, m, r, monde)
+    P.decider(s, m, r)
+    G.avancer(s, m, r)
+    Q.avancer(s, m, r)
+    C.avancer(s, m, r)
     M.avancer(s, m, r)
     O.avancer(s, m, r)
     D.avancer(s, m, r)
@@ -535,5 +554,5 @@ def avancer(s, m, monde=None, lieu=None):
     _circuler(s, m, r)
     if monde:
         _enseigner(s, m, r)
-        _decouvertes(s, m, monde)
+        _decouvertes(s, m, r, monde)
     return _a_bord(s, m, lieu)

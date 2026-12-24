@@ -15,7 +15,7 @@ EXTRAITS = ("métaux", "eau", "azote", "carburant")
 class Corps:
     id: str
     nom: str
-    genre: str          # planète, lune, naine, astéroïde, comète
+    genre: str          # planète, géante (on ne s'y pose pas), lune, naine, astéroïde, comète
     region: str         # le lieu de catalogue.LIEUX auquel il est rattaché
     ua: float           # distance au Soleil
     rayon: float        # kilomètres
@@ -58,13 +58,46 @@ titania | Titania | lune | Confins | 19.2 | 789 | 0.039 | -203 | 0 | 16 | 70 | |
 oberon | Obéron | lune | Confins | 19.2 | 761 | 0.035 | -200 | 0 | 16 | 70 | | eau=75
 triton | Triton | lune | Confins | 30.1 | 1353 | 0.079 | -235 | 0 | 16 | 80 | | azote=95 eau=70
 pluton | Pluton | naine | Confins | 39.5 | 1188 | 0.063 | -229 | 0 | 20 | 85 | | azote=95 eau=70
+junon | Junon | astéroïde | Ceinture | 2.67 | 127 | 0.012 | -110 | 0 | 28 | 2 | | métaux=50
+interamnia | Interamnia | astéroïde | Ceinture | 3.06 | 166 | 0.009 | -115 | 0 | 28 | 45 | | eau=60 azote=15
+eros | Éros | astéroïde | Mars | 1.46 | 8 | 0.0006 | -46 | 0 | 28 | 0 | | métaux=60
+jupiter | Jupiter | géante | Confins | 5.2 | 69911 | 2.5 | -110 | 1000 | 60 | 0 | | carburant=80
+amalthee | Amalthée | lune | Confins | 5.2 | 84 | 0.002 | -150 | 0 | 100 | 40 | | eau=40
+himalia | Himalia | lune | Confins | 5.2 | 70 | 0.006 | -150 | 0 | 25 | 35 | | eau=40 métaux=15
+hector | Hector | astéroïde | Confins | 5.2 | 112 | 0.006 | -150 | 0 | 26 | 60 | | eau=60 azote=15
+patrocle | Patrocle | astéroïde | Confins | 5.2 | 56 | 0.002 | -150 | 0 | 26 | 70 | | eau=75
+saturne | Saturne | géante | Confins | 9.58 | 58232 | 1.06 | -140 | 1000 | 8 | 0 | | carburant=95
+mimas | Mimas | lune | Confins | 9.58 | 198 | 0.006 | -200 | 0 | 30 | 95 | | eau=90
+tethys | Téthys | lune | Confins | 9.58 | 531 | 0.015 | -187 | 0 | 20 | 97 | | eau=95
+dione | Dioné | lune | Confins | 9.58 | 561 | 0.024 | -186 | 0 | 16 | 85 | | eau=88
+hyperion | Hypérion | lune | Confins | 9.58 | 135 | 0.002 | -180 | 0 | 14 | 80 | | eau=80
+phebe | Phébé | lune | Confins | 9.58 | 107 | 0.004 | -198 | 0 | 14 | 60 | | eau=65 azote=20
+halley | la comète de Halley | comète | Confins | 17.8 | 5.5 | 0.0003 | -200 | 0 | 20 | 90 | | eau=85 azote=20
+chariklo | Chariklo | astéroïde | Confins | 15.8 | 125 | 0.006 | -200 | 0 | 20 | 65 | | eau=65 azote=20
+chiron | Chiron | astéroïde | Confins | 13.7 | 98 | 0.005 | -198 | 0 | 20 | 70 | | eau=70 azote=25
+uranus | Uranus | géante | Confins | 19.2 | 25362 | 0.9 | -197 | 1000 | 10 | 0 | | carburant=95
+miranda | Miranda | lune | Confins | 19.2 | 236 | 0.008 | -187 | 0 | 18 | 80 | | eau=80
+ariel | Ariel | lune | Confins | 19.2 | 579 | 0.027 | -213 | 0 | 16 | 72 | vivant | eau=78 azote=20
+umbriel | Umbriel | lune | Confins | 19.2 | 585 | 0.024 | -198 | 0 | 16 | 72 | | eau=76
+neptune | Neptune | géante | Confins | 30.1 | 24622 | 1.14 | -201 | 1000 | 8 | 0 | | carburant=95
+protee | Protée | lune | Confins | 30.1 | 210 | 0.008 | -222 | 0 | 16 | 60 | | eau=62
+nereide | Néréide | lune | Confins | 30.1 | 170 | 0.007 | -222 | 0 | 16 | 75 | | eau=72
+charon | Charon | lune | Confins | 39.5 | 606 | 0.029 | -220 | 0 | 20 | 80 | | eau=85 azote=30
+orcus | Orcus | naine | Confins | 39.2 | 455 | 0.02 | -229 | 0 | 20 | 75 | | eau=78 azote=25
+haumea | Hauméa | naine | Confins | 43.1 | 780 | 0.04 | -241 | 0 | 20 | 75 | | eau=85
+quaoar | Quaoar | naine | Confins | 43.7 | 545 | 0.03 | -230 | 0 | 20 | 75 | | eau=78 azote=25
+arrokoth | Arrokoth | astéroïde | Confins | 44.6 | 9 | 0.0001 | -231 | 0 | 20 | 70 | | eau=50 azote=30
+makemake | Makémaké | naine | Confins | 45.4 | 715 | 0.05 | -239 | 0 | 20 | 85 | | azote=80 eau=60
+gonggong | Gonggong | naine | Confins | 67 | 615 | 0.03 | -243 | 0 | 22 | 75 | | eau=75 azote=30
+eris | Éris | naine | Confins | 67.9 | 1163 | 0.084 | -231 | 0 | 22 | 85 | | azote=90 eau=65
+sedna | Sedna | naine | Confins | 84 | 500 | 0.03 | -240 | 0 | 24 | 80 | | azote=70 eau=60
 """
 NOMS = ("Adria", "Baïkal", "Calypso", "Dione-la-Petite", "Elpis", "Fjord", "Garance", "Hécube", "Ixion", "Jonque", "Kalliste", "Lyre", "Mélusine", "Nausicaa", "Ondine", "Pirogue", "Quetzal", "Roxane",
         "Sirocco", "Tamaris", "Ulysse", "Vigie", "Wakan", "Xanthe", "Yamina", "Zéphyr", "Amarante", "Boréale", "Cendre", "Dakini", "Ébène", "Falaise", "Goémon", "Harmattan", "Isba", "Jade", "Kora", "Lagune",
         "Mistral", "Nacre", "Oriflamme", "Palabre", "Querelle", "Ressac", "Solstice", "Toundra", "Utopia", "Verveine", "Yourte", "Zibeline")
 # composition : (part de la Ceinture, rayon le plus grand en km, glace, gisements possibles)
 CLASSES = {"C": (55, 90, (30, 75), {"eau": (35, 80), "azote": (5, 30), "métaux": (5, 25)}), "S": (32, 70, (0, 10), {"métaux": (25, 60), "eau": (0, 10)}), "M": (13, 45, (0, 2), {"métaux": (60, 95)})}
-PETITS = {"Ceinture": 46, "Lune": 12, "Confins": 14}  # la Ceinture, les géocroiseurs, puis troyens et centaures
+PETITS = {"Ceinture": 46, "Lune": 12, "Confins": 34}  # la Ceinture, les géocroiseurs, puis troyens, centaures et objets de Kuiper
 
 
 def _lire():
@@ -86,7 +119,7 @@ def generer(graine):
         for i in range(combien):
             classe = r.choices(list(CLASSES), [x[0] for x in CLASSES.values()])[0]
             _, grand, glace, mines = CLASSES[classe]
-            ua = {"Ceinture": r.uniform(2.1, 3.3), "Lune": r.uniform(0.9, 1.4), "Confins": r.choice((5.2, 5.2, r.uniform(8, 25)))}[region]
+            ua = {"Ceinture": r.uniform(2.1, 3.3), "Lune": r.uniform(0.9, 1.4), "Confins": r.choice((5.2, r.uniform(8, 25), r.uniform(30, 48), r.uniform(30, 48), r.uniform(50, 140)))}[region]
             glace = r.randint(60, 95) if region == "Confins" else r.randint(*glace)
             mines = {"eau": glace, "azote": r.randint(5, 40)} if region == "Confins" else {k: r.randint(*v) for k, v in mines.items()}
             rayon = min(grand, 0.4 * r.paretovariate(0.9)) * (0.03 if region == "Lune" else 1)  # beaucoup de petits, très peu de gros
@@ -100,8 +133,8 @@ def generer(graine):
 def lieu(corps, nature=""):
     """« sur Mars », « à Lyre », « autour de Titan » pour ce qui tourne sans s'y poser."""
     n = corps.nom
-    if nature in ("anneau", "orbitale") and corps.rayon >= 100:
-        return f"autour {"d'" if n[0] in "AEÉHIO" else "de "}{n}"
+    if corps.genre == "géante" or nature in ("anneau", "orbitale") and corps.rayon >= 100:
+        return f"autour {"d'" if n[0] in "AEÉHIOU" else "de "}{n}"
     if corps.id == "terre":
         return "sur Terre"
     return f"sur {n}" if corps.genre in ("planète", "lune", "naine") else f"dans {n}" if corps.rayon >= 100 else f"à {n}"

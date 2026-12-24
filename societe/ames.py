@@ -157,6 +157,8 @@ def refuse_les_machines(s, a):
         p = s["ames"][a]
         return "garder l'humain tel quel" in p["directions"] or p["org"] in s["orgs"] and refuse_les_machines(s, p["org"])
     x = org(s, a)
+    if "principes" in s["orgs"][a]:  # une communauté a dit ce qu'elle refuse
+        return bool({"machine_juge", "sobriete"} & set(s["orgs"][a]["principes"]))
     return x.camp == "Humanistes" or x.genre == "culte" and x.camp != "Transhumanistes"
 
 
