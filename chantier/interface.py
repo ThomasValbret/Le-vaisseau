@@ -12,6 +12,7 @@ from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS, libelle_eff
 from . import allegeance as A
 from . import armurerie as AM
 from . import acceleration as AC
+from . import amenagement as AME
 from . import besoins as B
 from . import carte as CA
 from . import contenu as C
@@ -33,6 +34,7 @@ VOIR      plan | etat | fiche X,Y | catalogue | materiaux | technos | mission | 
 BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           retirer X,Y | reparer | annuler     deux coins = un rectangle
           jours N | finir                     passe N jours, ou finit les travaux
+          amenagements | amenager OBJET | debarrasser OBJET   salles et matériel posés à bord
 ÉQUIPAGE  equipage | postes | recruter SPÉCIALITÉ N | debarquer NOM
           dossier NOM                         études, notes, états de service, et l'avis du second
           promouvoir NOM | nommer POSTE NOM   sous-officier, puis poste d'officier ; « abordage » est ouvert à tous
@@ -563,7 +565,7 @@ def executer(c, ligne):
 
     try:
         ecrans = {"plan": ecran_plan, "carte": CA.ecran, "capitaine": ecran_capitaine, "camp": ecran_camp, "etat": ecran_etat, "catalogue": ecran_catalogue, "materiaux": ecran_materiaux,
-                  "technos": ecran_technos, "contrats": ecran_contrats, "port": ecran_port, "equipage": ecran_equipage, "postes": ecran_postes, "monde": ecran_monde, "vie": ecran_vie, "besoins": ecran_besoins, "liens": ecran_liens, "mission": ecran_mission, "missions": ecran_missions, "vol": ecran_vol, "moteurs": ecran_moteurs, "vaisseaux": ecran_vaisseaux,
+                  "technos": ecran_technos, "contrats": ecran_contrats, "port": ecran_port, "equipage": ecran_equipage, "postes": ecran_postes, "monde": ecran_monde, "vie": ecran_vie, "besoins": ecran_besoins, "liens": ecran_liens, "mission": ecran_mission, "missions": ecran_missions, "vol": ecran_vol, "moteurs": ecran_moteurs, "amenagements": AME.ecran, "vaisseaux": ecran_vaisseaux,
                   "journal": lambda c: "\n".join(f"[jour {j}] {t}" for j, t in c.journal) or "Rien encore.", "aide": lambda c: AIDE}
         if cmd == "regler":
             c.regler(argument().lower(), args[1].lower() if len(args) > 1 else "")
@@ -670,6 +672,9 @@ def executer(c, ligne):
             except ValueError as e:
                 raise Interdit(f"{e} Exemple : depasser 2, ou depasser 0 pour revenir à la limite.")
             return c, ecran_vol(c), True
+        if cmd in ("amenager", "debarrasser"):
+            {"amenager": AME.installer, "debarrasser": AME.retirer}[cmd](c, argument())
+            return c, AME.ecran(c), True
         if cmd == "larguer":
             return c, f"{_virgule(B.larguer(c))} t larguées.", True
         if cmd == "rythme":

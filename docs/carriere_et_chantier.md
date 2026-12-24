@@ -78,6 +78,10 @@ Si la seule personne qui comprenait une technologie quitte le bord, elle redevie
 
 **Découvrir peu à peu.** Le catalogue, les technologies et les postes ne montrent que ce qui est proche. Le hangar et la navette demandent le grade de capitaine garant, la baie d'intrusion celui de capitaine d'escorte.
 
+### Salles et matériel
+
+`amenagements` montre ce que le bord sait faire installer. `amenager OBJET` le pose à quai, contre des crédits et quelques jours. Une salle prend six cases de pont libres. Un matériel demande sa salle, ou une machine précise : si elle tombe en panne, il ne sert plus. Les effets s'ajoutent à ceux des technologies. Pour l'accélération, dans une même salle, seul le meilleur équipement compte. `debarrasser OBJET` rend la moitié du prix de l'objet.
+
 ## 4. L'équipage et ses postes
 
 *La Parole* part avec **10 personnes**, vous compris. Trois postes d'officier sur douze sont tenus : chef mécanicien, chef navigateur, médecin de bord.
