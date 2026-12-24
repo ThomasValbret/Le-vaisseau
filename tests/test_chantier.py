@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from chantier import histoire as H
 from chantier import contenu as C
 from chantier.carriere import Carriere
 from chantier.interface import executer
@@ -223,10 +224,79 @@ class Equipage(unittest.TestCase):
         self.assertEqual(Carriere.importer(c.exporter()).exporter(), c.exporter())
 
 
+class Histoire(unittest.TestCase):
+    def test_l_incident_est_impose_mais_pas_son_auteur(self):
+        auteurs = set()
+        for graine in range(40):
+            m = H.nouveau(graine)
+            pallas = [n for n in m["faits"] if n.get("lieu") == "Pallas"]
+            self.assertEqual([(n["morts"], n["g"], H.date(n["mois"])) for n in pallas], [(1312, "Ceinture", "janvier 2151")])
+            self.assertIn("auteur inconnu", H.texte(m, pallas[0]))
+            self.assertEqual(len(H.pourquoi(m, pallas[0]["id"])), 2)
+            auteurs.add(pallas[0]["f"])
+        self.assertGreaterEqual(len(auteurs), 3)
+
+    def test_tout_fait_a_une_cause_anterieure(self):
+        total = orphelins = 0
+        for graine in range(25):
+            m = H.nouveau(graine)
+            for _ in range(120):
+                H.avancer(m)
+            for n in m["faits"]:
+                self.assertTrue(all(c < n["id"] for c in n["causes"]))
+                self.assertTrue(H.texte(m, n) and H.pourquoi(m, n["id"]))
+                total += 1
+                orphelins += not n["causes"] and n["type"] != "accident"
+            self.assertTrue(all(0 <= v <= 100 for v in m["hostilite"].values()))
+        self.assertLess(orphelins / total, 0.05)
+
+    def test_missions_nees_du_monde(self):
+        """Chaque mission possible est complète, et chaque choix s'applique."""
+        types = set()
+        for graine in range(25):
+            for ici in C.LIEUX:
+                m = H.nouveau(graine)
+                H.ajouter(m, "decouvert", H.PAROLE, "Mars")
+                while mission := H.mission(m, ici, m["mois"], C.EQUIPAGE):
+                    n = H.fait(m, mission["fait"])
+                    types.add(n["type"])
+                    n["porte"] = True
+                    self.assertNotEqual(mission["vers"], ici)
+                    self.assertNotIn("{", json.dumps(mission["ordre"]))
+                    for e in mission["etapes"]:
+                        self.assertTrue(any(not {"exige", "poste", "si"} & set(o) for o in e["choix"]))
+                        for o in e["choix"]:
+                            H.appliquer(json.loads(json.dumps(m)), {**o["effets"]} if "echo_clos" not in o["effets"] else {}, n["id"])
+        self.assertEqual(types, set(H.RECITS))
+
+    def test_un_mensonge_entre_dans_l_histoire(self):
+        m = H.nouveau("parole")
+        source = m["faits"][-1]["id"]
+        H.appliquer(m, {"parole": {"type": "mensonge", "g": "Mars", "texte": "La Parole ment"}, "monde": {"Mars.reserve": -60}}, source)
+        mensonge = m["faits"][-1]["id"]
+        for _ in range(100):
+            H.avancer(m)
+        suites = [n for n in m["faits"] if mensonge in n["causes"]]
+        self.assertIn("decouvert", {n["type"] for n in suites})
+        self.assertGreater(len(suites), 1)
+
+    def test_un_silence_revient(self):
+        c = Carriere()
+        H.appliquer(c.monde, {"echo": "Maud"}, 0)
+        c.monde["mois"] += 1
+        etape = H._bord(c.monde, c.monde["faits"][0], "Mars", c.equipage)[0]
+        self.assertIn("Maud", etape["texte"])
+        H.appliquer(c.monde, etape["choix"][0]["effets"], 0)
+        self.assertEqual(c.monde["echos"], [])
+
+
 class CarriereComplete(unittest.TestCase):
     def jouer(self, preference, graine="parole", tours=9):
         c, vus = Carriere(graine), 0
         for _ in range(tours):
+            if c.mission_suivante().get("reportable") and c.empechements():
+                c.reporter()
+            self.assertEqual(c.empechements(), [])
             c.partir()
             while c.mission:
                 copie = Carriere.importer(c.exporter())
@@ -236,7 +306,6 @@ class CarriereComplete(unittest.TestCase):
                 vus += 1
             if c.reparer()["tuiles"]:
                 c.passer(c.estimer())
-            self.assertEqual(c.empechements(), [])
         return c, vus
 
     def test_aucun_choix_ne_bloque_la_carriere(self):
@@ -249,8 +318,46 @@ class CarriereComplete(unittest.TestCase):
 
     def test_acte_termine_et_promotion(self):
         c, _ = self.jouer(0)
-        self.assertEqual(c.acte, len(MISSIONS))
+        self.assertEqual(c.acte, 4)  # l'escorte demande d'agrandir le vaisseau
         self.assertGreaterEqual(c.rang, 2)
+
+    def test_escorte_de_l_aurore(self):
+        c = Carriere()
+        c.acte, c.service, c.credits = 4, 50, 3000
+        self.assertTrue(any("retour" in p for p in c.empechements()))
+        c.reporter()
+        self.assertNotEqual(c.mission_suivante()["id"], "escorte_aurore")
+        self.assertNotEqual(c.mission_suivante()["vers"], "Terre")
+        c.reporter()
+        c._agrandir_cale()  # une aile sous la passerelle, bâtie comme le ferait un joueur
+        c.poser("coque", [(x, 11) for x in range(3, 15)] + [(x, y) for y in (9, 10) for x in (3, 14)])
+        cale = [(x, y) for y in (9, 10) for x in range(4, 14)]
+        c.poser("pont", cale)
+        c.poser("porte", [(6, 8)])
+        c.poser("reservoir", cale[:3])
+        c.poser("soute", cale[3:])
+        c.passer(c.estimer())
+        self.assertEqual(c.empechements(), [])
+        c.partir()
+        self.assertEqual(c.mission["jours"], 0)
+        c.choisir(1)
+        self.assertEqual(c.mission["jours"], c.mission["duree"] // 2)
+        c.choisir(1)
+        self.assertNotIn("Lin", c.equipage)
+        while c.mission:
+            c = Carriere.importer(c.exporter())
+            c.choisir(2 if len(c.choix()) == 3 else 1)
+        self.assertEqual((c.lieu, c.acte), ("Terre", len(MISSIONS)))
+
+    def test_un_local_porte_le_nom_de_ce_qu_il_contient(self):
+        v = Vaisseau.depart()
+        for coord, t in list(v.tuiles()):
+            if C.TUILES[t["type"]]["couche"] == "equipement":
+                v.retirer(coord)
+        for (x, y), type_ in zip([(4, 3), (8, 3), (16, 3)], ("archive", "dortoir", "atelier")):
+            v.placer((x, y), type_, "acier")
+        noms = {k["nom"] for k in v.exporter()["compartiments"]}
+        self.assertLessEqual({"Archive", "Quartiers", "Atelier"}, noms)
 
     def test_reproductible(self):
         self.assertEqual(self.jouer(1)[0].exporter(), self.jouer(1)[0].exporter())
@@ -271,7 +378,7 @@ class Interface(unittest.TestCase):
         c = Carriere()
         with tempfile.TemporaryDirectory() as d:
             f = str(Path(d) / "partie.json")
-            for ligne in ("aide", "plan", "etat", "catalogue", "materiaux", "technos", "mission", "journal", "fiche 3,3",
+            for ligne in ("aide", "plan", "etat", "catalogue", "materiaux", "technos", "mission", "journal", "monde", "pourquoi 0", "fiche 3,3",
                           "poser coque 3,3 3,5 aluminium", "plan", "finir", "acquerir titane", "etudier titane", "retirer 4,3", "annuler",
                           "equipage", "postes", "partir", "1", "etat", f"sauver {f}", f"charger {f}", "dotation 1", "reparer", "jours 2"):
                 c, texte, suite = executer(c, ligne)
@@ -283,7 +390,7 @@ class Interface(unittest.TestCase):
     def test_erreurs_sans_plantage(self):
         c = Carriere()
         for ligne in ("", "poser", "poser coque", "poser coque a,b", "poser zzz 3,3", "poser coque 3,3 zzz", "jours", "jours x", "jours 0",
-                      "9", "fiche", "charger /nexiste/pas", "zzz", "poser coque 0,0 9999,9999", "acquerir zzz", "etudier zzz", "dotation 999", "recruter", "recruter zzz", "recruter machines 99", "recruter a b c",
+                      "9", "fiche", "charger /nexiste/pas", "zzz", "poser coque 0,0 9999,9999", "acquerir zzz", "etudier zzz", "dotation 999", "pourquoi", "pourquoi x", "pourquoi 99999", "recruter", "recruter zzz", "recruter machines 99", "recruter a b c",
                       "nommer", "nommer second", "promouvoir", "promouvoir Maud", "debarquer", "debarquer Jun"):
             avant = c.exporter()
             c, _, suite = executer(c, ligne)

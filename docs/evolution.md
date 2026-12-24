@@ -96,7 +96,7 @@ Le monde évolue sans attendre le joueur, une fois par mois.
 | **Autonomie** | la Terre décide | Mars et la Ceinture rompent |
 | **Corps modifiés** | tolérance | lois, ghettos, fierté |
 | **Pouvoir des IA** | outils surveillés | IA influentes, ou chassées |
-| **Départ vers Proxima** | un rêve | une course qui vide les caisses |
+| **Départ vers les étoiles** | un seul vaisseau | une course qui vide les caisses |
 
 **Les missions suivent les enjeux.** Elles ne sortent pas d'une liste fixe : chacune répond au manque ou à la peur de quelqu'un.
 

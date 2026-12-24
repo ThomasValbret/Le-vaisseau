@@ -1,4 +1,4 @@
-"""Premier acte : quatre missions écrites, au service de l'ONU, puis des courriers.
+"""Missions écrites au service de l'ONU : quatre pour le premier acte, puis l'escorte de l'Aurore. Ensuite, des courriers.
 
 Effets d'un choix : rel (crédits relationnels par faction), service (avancement),
 credits, jours (retard), choc (force d'un impact), drapeau (souvenir pour la suite).
@@ -102,6 +102,47 @@ MISSIONS = (
                  "suite": "Il parle quarante minutes. Personne ne l'applaudit, et personne ne le condamne."},
                 {"texte": "Lui conseiller de taire son geste", "effets": {"rel": {"ONU": 11}, "service": 10, "drapeau": "heros_pallas"},
                  "suite": "On lui remet une médaille. Il vous la donne le soir même."})},
+        ),
+    },
+    {
+        # Un aller-retour : « ua » est la distance de la limite, l'orbite de Neptune.
+        "id": "escorte_aurore", "titre": "Jusqu'au bord", "de": "Terre", "vers": "Terre", "ua": 30, "limite": "l'orbite de Neptune",
+        "delai": 150, "indemnite": 800, "grade": 2, "reportable": True, "ravitaille": True,
+        "ordre": "L'Aurore part pour Alpha du Centaure. À bord, neuf mille personnes, dont aucune ne reviendra. Escortez-la jusqu'à "
+                 "l'orbite de Neptune, puis revenez dire à la Terre ce que vous avez vu. Elle vous ravitaille à l'aller ; le retour est à votre charge.",
+        "etapes": (
+            {"moment": "depart",
+             "texte": "Au quai, le manifeste de l'Aurore porte 9 000 noms. Solène en compte 9 001. Quelqu'un est monté sans le dire.",
+             "choix": (
+                {"texte": "Prévenir l'Aurore et l'ONU", "effets": {"service": 6, "rel": {"ONU": 3}},
+                 "suite": "C'est un père de Pallas, refusé à la sélection. On le débarque devant les caméras."},
+                {"texte": "Chercher qui c'est, puis vous taire", "effets": {"service": 3, "rel": {"Ceinture": 5}, "drapeau": "passager_tu"},
+                 "suite": "Un père de Pallas, refusé à la sélection. Il vous remercie d'un signe, et disparaît dans la foule."})},
+            {"moment": "route",
+             "texte": "Orbite de Neptune. Le Soleil n'est plus qu'une étoile trop vive. L'Aurore a encore une place. "
+                      "Lin la demande : elle est à elle si vous signez, et c'est un départ sans retour.",
+             "choix": (
+                {"texte": "Signer", "effets": {"service": 6, "rel": {"ONU": 3}, "debarque": "Lin", "drapeau": "lin_partie"},
+                 "suite": "Lin laisse ses outils à Jun, étiquetés un par un."},
+                {"texte": "Refuser : le bord a besoin de Lin", "effets": {"service": 6, "drapeau": "lin_retenue"},
+                 "suite": "Lin retourne à son poste sans un mot. Personne ne s'assied à côté de vous ce soir-là."})},
+            {"moment": "route",
+             "texte": "L'Aurore allume son moteur principal. Avant de se taire, son capitaine vous transmet une mesure : "
+                      "un réservoir fuit, l'arrivée pourrait prendre dix ans de plus. Il vous laisse juge de ce qu'il faut en dire.",
+             "choix": (
+                {"texte": "Lui céder vos pièces de rechange", "exige": "atelier", "effets": {"service": 12, "credits": -150, "rel": {"ONU": 4}, "drapeau": "aurore_reparee"},
+                 "suite": "Six jours de travail à deux équipages, puis la fuite s'arrête. Idriss a gravé vos noms à l'intérieur.", },
+                {"texte": "Promettre de tout dire à la Terre", "effets": {"service": 6, "drapeau": "fuite_connue"},
+                 "suite": "« Merci. Qu'ils sachent, même s'ils ne peuvent rien. »"},
+                {"texte": "Promettre de n'en parler à personne", "effets": {"service": 3, "drapeau": "fuite_tue"},
+                 "suite": "« Laissez-leur le départ qu'ils ont payé. » La lumière du moteur met une heure à faiblir."})},
+            {"moment": "arrivee",
+             "texte": "Sur Terre, des milliards de gens attendent. Des images du départ circulent déjà, presque toutes fabriquées. On vous tend le micro.",
+             "choix": (
+                {"texte": "Dire tout ce que vous avez vu", "effets": {"service": 16, "rel": {"ONU": 2, "Lune": 4, "Mars": 4, "Ceinture": 4}, "drapeau": "depart_vrai"},
+                 "suite": "On vous croit. Dans quarante-cinq ans, il faudra quelqu'un pour s'en souvenir."},
+                {"texte": "Dire seulement que le départ fut beau", "effets": {"service": 12, "rel": {"ONU": 9}, "drapeau": "depart_beau"},
+                 "suite": "C'est vrai aussi. Le reste vous appartient désormais."})},
         ),
     },
 )

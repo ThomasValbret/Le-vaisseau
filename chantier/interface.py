@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 from . import contenu as C
+from . import histoire as H
 from .carriere import Carriere
 from .vaisseau import Interdit, recette
 
@@ -13,9 +14,11 @@ BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           jours N | finir                     passe N jours, ou finit les travaux
 ÉQUIPAGE  equipage | postes | recruter SPÉCIALITÉ N | debarquer NOM
           promouvoir NOM | nommer POSTE NOM   sous-officier, puis poste d'officier
+MONDE     monde | pourquoi N                  les faits récents, et la chaîne de leurs causes
 ÉVOLUER   dotation N                          N crédits relationnels ONU contre de l'acier
           acquerir TECHNO | etudier TECHNO
 SERVIR    partir | 1, 2, 3                    part en mission, puis répond aux évènements
+          reporter                            fait un courrier avant une longue mission, ou la reprend
 AUTRE     sauver FICHIER | charger FICHIER | aide | quitter"""
 
 
@@ -107,9 +110,20 @@ def ecran_equipage(c):
     postes = {n: C.POSTES[k]["nom"] for k, n in c.postes.items()}
     tries = sorted(c.equipage.items(), key=lambda e: (ordre.index(e[1]["grade"]), e[1]["specialite"], -e[1]["competence"]))
     for nom, p in tries[:40]:
-        lignes.append(f"  {nom:18} {p['grade']:14} {p['specialite']:13} {p['competence'] // 10:3} %  chantier {int(p['technique']) // 10:3} %  {postes.get(nom, '')}".rstrip())
+        lignes.append(f"  {nom:18} {p['grade']:14} {p['specialite']:13} {p['competence'] // 10:3} %  chantier {int(p['technique']) // 10:3} %  confiance {p['confiance'] // 10:3} %  {postes.get(nom, '')}".rstrip())
     if len(tries) > 40:
         lignes.append(f"  … et {len(tries) - 40} autres.")
+    return "\n".join(lignes)
+
+
+def ecran_monde(c):
+    m = c.monde
+    lignes = [f"Le monde en {H.date(m['mois'])}", f"  {'':10}{'DIRECTION':12}{'SOUTIEN':>8}{'CRÉDIT':>8}{'RÉSERVES':>10}"]
+    for f, e in m["factions"].items():
+        coupe = f"  embargo : manque {H.BESOINS[f][2]}" if f in m["embargos"] else ""
+        lignes.append(f"  {f:10}{e['chef']:12}{e['soutien']:8}{e['credit']:8}{e['reserve']:10}{coupe}")
+    lignes += ["", "Derniers faits (pourquoi N remonte aux causes) :"]
+    lignes += [f"  [{n['id']}] {H.date(n['mois'])}. {H.texte(m, n)}" for n in m["faits"][-12:]]
     return "\n".join(lignes)
 
 
@@ -132,10 +146,10 @@ def ecran_technos(c):
 def ecran_mission(c):
     m = c.mission["contenu"] if c.mission else c.mission_suivante()
     duree = c.trajet(m)
-    lignes = [f"ORDRE DE L'ONU : {m['titre']} ({m['de']} -> {m['vers']}, {duree or '?'} jours)", m["ordre"], f"Indemnité : {m['indemnite']} crédits."]
+    lignes = [f"ORDRE DE L'ONU : {m['titre']} ({m['de']} -> {m.get('limite', m['vers'])}{', aller et retour' if m.get('ua') else ''}, {duree or '?'} jours)", m["ordre"], f"Indemnité : {m['indemnite']} crédits."]
     if not c.mission:
         obstacles = c.empechements()
-        lignes += ["Départ impossible :", *("  - " + o for o in obstacles)] if obstacles else ["Le vaisseau est prêt : partir"]
+        lignes += ["Départ impossible :", *("  - " + o for o in obstacles)] + (["Pour un courrier en attendant : reporter"] if m.get("reportable") else []) if obstacles else ["Le vaisseau est prêt : partir"]
     return "\n".join(lignes)
 
 
@@ -186,7 +200,7 @@ def executer(c, ligne):
 
     try:
         ecrans = {"plan": ecran_plan, "etat": ecran_etat, "catalogue": ecran_catalogue, "materiaux": ecran_materiaux,
-                  "technos": ecran_technos, "equipage": ecran_equipage, "postes": ecran_postes, "mission": ecran_mission,
+                  "technos": ecran_technos, "equipage": ecran_equipage, "postes": ecran_postes, "monde": ecran_monde, "mission": ecran_mission,
                   "journal": lambda c: "\n".join(f"[jour {j}] {t}" for j, t in c.journal) or "Rien encore.", "aide": lambda c: AIDE}
         if cmd in ecrans:
             return c, ecrans[cmd](c), True
@@ -244,6 +258,14 @@ def executer(c, ligne):
             return c, f"{nom} : {C.POSTES[args[0]]['nom'].lower()}.", True
         if cmd == "debarquer":
             return c, f"{c.debarquer(' '.join(args))} quitte le bord.", True
+        if cmd == "pourquoi":
+            n = nombre()
+            if not 0 <= n < len(c.monde["faits"]):
+                raise Interdit("Ce fait n'existe pas. Tapez monde.")
+            return c, "\n".join(H.pourquoi(c.monde, n)), True
+        if cmd == "reporter":
+            c.reporter()
+            return c, ecran_mission(c), True
         if cmd == "partir":
             c.partir()
             return c, apres(c, avant), True

@@ -12,6 +12,9 @@ MODULES = {
     "medical": ("infirmerie", "Infirmerie"), "couchette": ("quartiers", "Quartiers"), "recycleur": ("vie", "Survie et soute"),
     "serre": ("vie", "Serre"), "soute": ("soute", "Soute"),
 }
+# Compartiments sans module du prototype : seul le nom compte.
+AUTRES_NOMS = {"archive": "Archive", "dortoir": "Quartiers", "cabine": "Cabine", "cuisine": "Cuisine", "reservoir": "Réservoirs",
+               "atelier": "Atelier", "bouclier": "Bouclier"}
 VOISINS = ((1, 0), (-1, 0), (0, 1), (0, -1))
 
 
@@ -198,12 +201,12 @@ class Vaisseau:
             "ergols": self.somme("poussee_jours"),
         }
 
-    def duree_trajet(self, de, vers, charge=0.0):
+    def duree_trajet(self, de, vers, charge=0.0, ua=None):
         """Jours de route : accélérer la moitié du trajet, freiner l'autre."""
         a = self.bilan(charge)["acceleration"]
         if a <= 0:
             return None
-        ua = C.DISTANCES.get((de, vers)) or C.DISTANCES[vers, de]
+        ua = ua or C.DISTANCES.get((de, vers)) or C.DISTANCES[vers, de]
         return max(1, round(2 * sqrt(ua * UA / a) / 86400))
 
     def problemes(self, personnes=10, equipage=None):
@@ -241,7 +244,7 @@ class Vaisseau:
             numero.update(dict.fromkeys(cases, i))
             types = {t["type"] for c in cases for t in self.cases[c].values() if t}
             modules = [m for type_, (m, _) in MODULES.items() if type_ in types]
-            noms = [n for type_, (_, n) in MODULES.items() if type_ in types]
+            noms = [n for type_, (_, n) in MODULES.items() if type_ in types] + [n for type_, n in AUTRES_NOMS.items() if type_ in types]
             compartiments.append({"cle": i, "nom": noms[0] if noms else "Local vide", "modules": modules, "etanche": etanche})
         tuiles = []
         for c, t in sorted(self.tuiles(), key=lambda p: (p[0][1], p[0][0], C.TUILES[p[1]["type"]]["couche"] == "equipement")):

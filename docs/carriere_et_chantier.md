@@ -14,7 +14,7 @@ En 2151, un faux ordre d'évacuation, parfaitement signé, tue 1 312 personnes s
 
 Le premier vaisseau est imposé : **La Parole**, garant de la transmission de ces nouvelles et bâtiment d'escorte de personnalités. Le capitaine sert d'abord l'ONU, avec des missions écrites.
 
-*Le nom du vaisseau, celui de la station et le détail de l'Incident sont des propositions.*
+L'Incident est imposé, mais son auteur change à chaque partie : voir [Le monde](monde.md).
 
 ## 2. Des tuiles
 
@@ -95,7 +95,9 @@ Le **service** mesure l'avancement. Il ne se dépense pas.
 
 ## 7. Le premier acte
 
-Quatre missions écrites, avec des choix qui se répondent : *Première parole* (Terre, Lune), *La passagère* (Lune, Mars), *Deux versions* (Mars, Ceinture) et *Le témoin* (Ceinture, Terre). Entre elles, ou ensuite, des courriers scellés permettent de gagner du service et des crédits.
+Quatre missions écrites, avec des choix qui se répondent : *Première parole* (Terre, Lune), *La passagère* (Lune, Mars), *Deux versions* (Mars, Ceinture) et *Le témoin* (Ceinture, Terre). Entre elles, ou ensuite, les missions naissent de l'histoire du monde.
+
+Une cinquième mission écrite, *Jusqu'au bord*, s'ouvre au grade de capitaine d'escorte. On accompagne *L'Aurore*, le premier vaisseau interstellaire, jusqu'à l'orbite de Neptune. L'aller-retour dure environ 280 jours. Il faut agrandir le vaisseau pour porter les vivres et les ergols du retour. La commande `reporter` propose une autre mission en attendant.
 
 Certains choix demandent un équipement en état de marche. Bâtir le vaisseau ouvre donc aussi des issues.
 
@@ -112,6 +114,7 @@ Certains choix demandent un équipement en état de marche. Bâtir le vaisseau o
 
 - `chantier/contenu.py` : matériaux, tuiles, technologies, lieux, grades, équipage, postes, plan de départ.
 - `chantier/missions.py` : les missions et leurs choix.
+- `chantier/histoire.py` : l'histoire du monde, ses causes et les missions qui en naissent.
 - `chantier/vaisseau.py` : la grille, l'étanchéité et les bilans, sans affichage.
 - `chantier/carriere.py` : le chantier, l'équipage, les monnaies, les missions, la sauvegarde.
 

@@ -167,7 +167,7 @@ On gagne sa vie en transportant du fret, des passagers et des **témoignages**. 
 
 Chaque faction garde la mémoire de vos actes, ou de ce qu'on lui en a rapporté. Elle peut ouvrir un port, un crédit, une technologie, ou les fermer.
 
-Les lieux sont la Terre, la Lune, Vénus, Mars et la Ceinture, avec Proxima du Centaure à l'horizon. Leur politique évolue de façon procédurale : voir [Le monde autour du vaisseau](monde.md).
+Les lieux sont la Terre, la Lune, Vénus, Mars et la Ceinture, avec Alpha du Centaure à l'horizon. Leur politique évolue de façon procédurale : voir [Le monde autour du vaisseau](monde.md).
 
 **Évoluer.** Le vaisseau, l'équipage, l'IA et le monde changent au fil de la partie, et les missions avec eux. Voir [Évolution](evolution.md).
 
@@ -175,8 +175,8 @@ Les lieux sont la Terre, la Lune, Vénus, Mars et la Ceinture, avec Proxima du C
 
 ## 8. Choix ouverts
 
-1. **Proxima** : proposition, un horizon qu'on n'atteint pas, mais qui divise les factions et l'équipage.
-2. **Fin de partie** : proposition, l'aventure d'un équipage dure quelques années de jeu ; 2255 reste la date vers laquelle le monde tend.
+1. **Les étoiles** : **décidé**, un premier vaisseau part vers 2155 et atteint Alpha du Centaure vers 2200, puis viennent les exoplanètes.
+2. **Fin de partie** : proposition, la partie va jusqu'en 2255. Pour garder un seul équipage, l'ONU fait dormir ses témoins entre deux époques : ils se réveillent pour dire ce qu'ils ont vu. À confirmer.
 3. **Taille de l'équipage** : **décidé**, une dizaine de personnes au départ, avec des postes d'officier vacants. Le plus grand vaisseau est prévu pour environ 200 personnes, sans limite fixe.
 4. **Autorité** : proposition, le joueur incarne le capitaine, qui peut être trompé, blessé ou destitué.
 5. **Mort** : proposition, définitive, sans retour à une sauvegarde antérieure.

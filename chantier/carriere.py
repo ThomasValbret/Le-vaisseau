@@ -3,13 +3,14 @@ import json
 from hashlib import sha256
 
 from . import contenu as C
+from . import histoire as H
 from .missions import COURRIERS, MISSIONS
 from .vaisseau import Interdit, Vaisseau, recette
 
 HEURES_QUAI = 8      # par personne et par jour de chantier
 HEURES_ROUTE = 3     # temps libre en route, pour étudier
 PAR_TACHE = 2        # deux personnes au plus sur une tuile
-SAUVEGARDE = 1
+SAUVEGARDE = 2
 
 
 class Carriere:
@@ -22,12 +23,14 @@ class Carriere:
         self.stock = {m: 0.0 for m in C.MATERIAUX} | {"acier": 20.0}
         self.technos = {t: C.INCONNU for t in C.TECHNOLOGIES}
         self.poses = {t: 0 for t in C.TECHNOLOGIES}
-        self.equipage = {n: dict(p) for n, p in C.EQUIPAGE.items()}
+        self.equipage = {n: dict(p, confiance=500) for n, p in C.EQUIPAGE.items()}
+        self.monde = H.nouveau(self.graine)
         self.postes = dict(C.POSTES_DEPART)   # poste d'officier -> nom
         self.recrues = 0                      # engagées pendant cette escale
         self.travaux, self.drapeaux = [], []
         self.acte, self.courriers = 0, 0   # missions écrites puis courriers terminés
-        self.mission = None                # {"n" ou "courrier", "etape", "retard", "duree"}
+        self.reportee = False
+        self.mission = None                # {"contenu", "etape", "duree", "jours"}
         self.quai = 0                      # jours passés à quai depuis la dernière mission
         self.journal = []
 
@@ -51,19 +54,39 @@ class Carriere:
         return v
 
     def prix(self, materiau):
-        return C.MATERIAUX[materiau]["prix"] * C.LIEUX[self.lieu]["prix"].get(materiau, 1)
+        penurie = 1.25 if C.LIEUX[self.lieu]["faction"] in self.monde["embargos"] else 1
+        return C.MATERIAUX[materiau]["prix"] * C.LIEUX[self.lieu]["prix"].get(materiau, 1) * penurie
 
     def mission_suivante(self):
-        """La mission écrite si le grade et le lieu conviennent, sinon un courrier qui en rapproche."""
+        """La mission écrite si le grade et le lieu conviennent, sinon une histoire du monde, sinon un courrier.
+        Si une mission écrite attend ailleurs, on ne propose que ce qui en rapproche."""
         ecrite = MISSIONS[self.acte] if self.acte < len(MISSIONS) else None
         pret = ecrite and self.rang >= ecrite.get("grade", 0)
-        if pret and self.lieu == ecrite["de"]:
+        if pret and self.lieu == ecrite["de"] and not self.reportee:
             return ecrite
+        ailleurs = ecrite["de"] if pret and self.lieu != ecrite["de"] else None
+        nee = H.mission(self.monde, self.lieu, self.mois(self.jour - self.quai), self.equipage, ailleurs)
+        if nee:
+            return nee
         n = int.from_bytes(sha256(f"{self.graine}|courrier|{self.courriers}".encode()).digest()[:4], "big")
         autres = [l for l in C.LIEUX if l != self.lieu]
-        vers = ecrite["de"] if pret else autres[n % len(autres)]
+        vers = ailleurs or autres[n % len(autres)]
         return {"id": "courrier", "titre": "Courrier scellé", "de": self.lieu, "vers": vers, "delai": 60, "indemnite": 60,
                 "ordre": COURRIERS[n // 7 % len(COURRIERS)], "etapes": ()}
+
+    @staticmethod
+    def mois(jour):
+        """Mois du monde pour un jour de la partie, qui commence en janvier 2155."""
+        return (H.PARTIE - H.DEBUT) * 12 + (jour - 1) // H.MOIS
+
+    def _un_jour(self):
+        """Le temps passe pour le bord et, chaque mois, pour le monde."""
+        self.jour += 1
+        while self.monde["mois"] < self.mois(self.jour):
+            for n in H.avancer(self.monde):
+                self.noter(f"Nouvelle [{n['id']}] : {H.texte(self.monde, n)}")
+                if n["type"] == "decouvert":
+                    self.relations[n["g"]] -= 8
 
     def personnes(self, mission=None):
         return len(self.equipage) + 1 + (mission or {}).get("passagers", 0)
@@ -81,8 +104,10 @@ class Carriere:
         return capacite, matelots, max(0.5, min(1, capacite / max(1, matelots)))
 
     def trajet(self, mission):
-        jours = self.vaisseau.duree_trajet(mission["de"], mission["vers"], self.charge())
-        return jours and max(1, round(jours * (1 - 0.1 * self.talent("navigation"))))
+        """Jours de mission ; une escorte (« ua ») compte l'aller et le retour."""
+        jours = self.vaisseau.duree_trajet(mission["de"], mission["vers"], self.charge(), mission.get("ua"))
+        jours = jours and max(1, round(jours * (1 - 0.1 * self.talent("navigation"))))
+        return jours and jours * (2 if mission.get("ua") else 1)
 
     def autonomie(self, mission=None):
         jours = self.vaisseau.bilan(self.charge(), self.personnes(mission))["autonomie"]
@@ -108,10 +133,12 @@ class Carriere:
             b = v.bilan(self.charge(), self.personnes(m))
             if self.credits + duree * self.solde_nette() < 0:
                 p.append(f"Paie de l'équipage : {-duree * self.solde_nette()} crédits nécessaires, vous en avez {self.credits}.")
-            if self.autonomie(m) < duree:
-                p.append(f"Vivres pour {self.autonomie(m)} jours, le trajet en demande {duree}.")
-            if b["ergols"] < duree:
-                p.append(f"Ergols pour {b['ergols']} jours, le trajet en demande {duree}.")
+            seul = duree // 2 if m.get("ravitaille") else duree  # le vaisseau escorté fournit l'aller
+            trajet = "retour" if m.get("ravitaille") else "trajet"
+            if self.autonomie(m) < seul:
+                p.append(f"Vivres pour {self.autonomie(m)} jours, le {trajet} en demande {seul}.")
+            if b["ergols"] < seul:
+                p.append(f"Ergols pour {b['ergols']} jours, le {trajet} en demande {seul}.")
         return p
 
     # --- Chantier -----------------------------------------------------------------
@@ -258,7 +285,7 @@ class Carriere:
                 if (en_route and t["action"] != "etudier") or occupes.get(id(t), 0) >= PAR_TACHE:
                     continue
                 occupes[id(t)] = occupes.get(id(t), 0) + 1
-                efficacite = personne["technique"] / 1000 * rendement * (savant if t["action"] == "etudier" else chef)
+                efficacite = personne["technique"] / 1000 * (0.6 + 0.8 * personne["confiance"] / 1000) * rendement * (savant if t["action"] == "etudier" else chef)
                 passe = min(reste, t["reste"] / efficacite)
                 t["reste"] -= passe * efficacite
                 t["commence"] = True
@@ -275,7 +302,7 @@ class Carriere:
             raise Interdit("Il faut au moins un jour.")
         delai = self.delai()
         for _ in range(jours):
-            self.jour += 1
+            self._un_jour()
             self.quai += 1
             self._travailler(HEURES_QUAI, False)
             if self.quai > delai and (self.quai - delai) % 5 == 1:
@@ -349,7 +376,7 @@ class Carriere:
                     break
             competence = 300 + n // 1000 % 451
             technique = competence if specialite == "machines" else 100 + n // 10**6 % 251
-            self.equipage[nom] = {"specialite": specialite, "competence": competence, "technique": technique, "grade": C.MATELOT}
+            self.equipage[nom] = {"specialite": specialite, "competence": competence, "technique": technique, "grade": C.MATELOT, "confiance": 500}
             self.recrues += 1
             noms.append(nom)
         return noms
@@ -397,9 +424,12 @@ class Carriere:
         nom = self._personne(nom)
         if nom in C.EQUIPAGE:
             raise Interdit(f"{nom} fait partie de l'équipage d'origine et ne débarque pas pendant le premier acte.")
+        self._quitter(nom)
+        return nom
+
+    def _quitter(self, nom):
         self.postes = {k: v for k, v in self.postes.items() if v != nom}
         del self.equipage[nom]
-        return nom
 
     # --- Missions -------------------------------------------------------------------
     def _agrandir_cale(self):
@@ -410,6 +440,14 @@ class Carriere:
     def noter(self, texte):
         self.journal.append([self.jour, texte])
 
+    def reporter(self):
+        """Remet une mission trop ambitieuse à plus tard, le temps d'un courrier ; un second appel la reprend."""
+        self._a_quai()
+        if not self.reportee and not self.mission_suivante().get("reportable"):
+            raise Interdit("Cette mission ne se reporte pas.")
+        self.reportee = not self.reportee
+        return self.reportee
+
     def partir(self):
         self._a_quai()
         obstacles = self.empechements()
@@ -418,6 +456,8 @@ class Carriere:
         m = self.mission_suivante()
         duree = self.trajet(m)
         self.mission = {"contenu": m, "etape": -1, "duree": duree, "jours": 0}
+        if "fait" in m:
+            H.fait(self.monde, m["fait"])["porte"] = True
         self.noter(f"Départ de {m['de']} vers {m['vers']} : {m['titre']}.")
         self._avancer()
 
@@ -430,6 +470,8 @@ class Carriere:
         def obstacle(c):
             if c.get("exige") and not self.vaisseau.nombre(c["exige"]):
                 return f"il faut : {C.TUILES[c['exige']]['nom'].lower()}"
+            if -c["effets"].get("credits", 0) > self.credits:
+                return f"il faut {-c['effets']['credits']} crédits"
             if c.get("poste") and not self.postes.get(c["poste"]):
                 return f"poste vacant : {C.POSTES[c['poste']]['nom'].lower()}"
             return None
@@ -438,7 +480,7 @@ class Carriere:
 
     def _route(self, jours):
         for _ in range(jours):
-            self.jour += 1
+            self._un_jour()
             self.mission["jours"] += 1
             self.credits = max(0, self.credits + self.solde_nette())
             self._travailler(HEURES_ROUTE, True)
@@ -451,7 +493,7 @@ class Carriere:
         fini = m["etape"] >= len(etapes)
         if fini or etapes[m["etape"]]["moment"] == "arrivee":
             self._route(max(0, m["duree"] - m["jours"]))
-        elif m["jours"] == 0:
+        elif m["jours"] == 0 and etapes[m["etape"]]["moment"] == "route":
             self._route(m["duree"] // 2)
         if fini:
             self._terminer()
@@ -470,7 +512,15 @@ class Carriere:
             self.relations[f] += n
         avant = self.rang
         self.service += e.get("service", 0)
-        self.credits += e.get("credits", 0)
+        self.credits = max(0, self.credits + e.get("credits", 0))
+        if "confiance" in e:
+            nom, delta = e["confiance"]
+            if nom in self.equipage:
+                self.equipage[nom]["confiance"] = min(1000, max(0, self.equipage[nom]["confiance"] + delta))
+        if "fait" in self.mission["contenu"]:
+            H.appliquer(self.monde, e, self.mission["contenu"]["fait"])
+        if e.get("debarque") in self.equipage:
+            self._quitter(e["debarque"])
         if "drapeau" in e:
             self.drapeaux.append(e["drapeau"])
         if "jours" in e:
@@ -505,12 +555,12 @@ class Carriere:
 
     def _terminer(self):
         m = self.mission["contenu"]
-        self.lieu, self.quai, self.recrues = m["vers"], 0, 0
+        self.lieu, self.quai, self.recrues, self.reportee = m["vers"], 0, 0, False
         self._agrandir_cale()
         self.credits += m["indemnite"]
         for p in self.equipage.values():  # l'expérience d'une mission, de moins en moins forte
             p["competence"] += (1000 - p["competence"]) // 40
-        if m["id"] == "courrier":
+        if m["id"] in ("courrier", "histoire"):
             self.courriers += 1
             avant = self.rang
             self.service += 4
@@ -521,17 +571,17 @@ class Carriere:
             self._agrandir_cale()
         else:
             self.acte += 1
+            if m["id"] == "escorte_aurore":
+                H.ajouter(self.monde, "parole", H.PAROLE, "ONU", texte="L'Aurore quitte le Système solaire, escortée par La Parole")
         self.noter(f"Arrivée : {m['vers']}. Mission accomplie, {m['indemnite']} crédits d'indemnité.")
         self.mission = None
 
     # --- Sauvegarde -------------------------------------------------------------------
-    CHAMPS = ("graine", "jour", "lieu", "credits", "service", "relations", "stock", "technos", "poses", "equipage", "postes", "recrues",
-              "travaux", "drapeaux", "acte", "courriers", "mission", "quai", "journal")
+    CHAMPS = ("graine", "jour", "lieu", "credits", "service", "relations", "stock", "technos", "poses", "equipage", "monde", "postes", "recrues",
+              "travaux", "drapeaux", "acte", "courriers", "reportee", "mission", "quai", "journal")
 
     def exporter(self):
         d = {k: getattr(self, k) for k in self.CHAMPS}
-        if self.mission:  # le contenu se retrouve à partir de l'avancement
-            d["mission"] = {k: v for k, v in self.mission.items() if k != "contenu"}
         return json.loads(json.dumps({"version": SAUVEGARDE, "vaisseau": self.vaisseau.exporter(), **d}))
 
     @classmethod
@@ -543,6 +593,4 @@ class Carriere:
         for k in cls.CHAMPS:
             setattr(p, k, d[k])
         p.vaisseau = Vaisseau.importer(d["vaisseau"])
-        if p.mission:
-            p.mission["contenu"] = p.mission_suivante()
         return p
