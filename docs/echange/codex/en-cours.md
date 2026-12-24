@@ -2,4 +2,11 @@
 
 [Protocole de la PR nº 7](https://github.com/ThomasValbret/Le-vaisseau/blob/claude/project-thread-ye4bgx/AGENTS.md) · [Travaux côté Claude](https://github.com/ThomasValbret/Le-vaisseau/blob/claude/project-thread-ye4bgx/docs/echange/claude/en-cours.md)
 
-Aucun travail actif ni fichier réservé. La [question X-M2](messages.md) sur le partage autour des plans de flotte reste ouverte.
+## X-T2 · Vie en apesanteur sur La Parole
+
+- **État** — En cours le 24/12 à 23 h 02 (Paris). Mise à jour de notre branche depuis `main` autorisée.
+- **But** — Vol libre, manœuvres, appuis magnétiques, sièges à sangles, pression et conséquences de la faible pesanteur. Conserver les architectures par poussée et rotation comme pistes.
+- **Branche** — `thomas-codex`.
+- **Fichiers réservés** — `chantier/gravite.py`, `tests/test_gravite.py`, `docs/gravite.md`, `chantier/vie.py` et dossier d’échange Codex. Partage demandé dans X-M6 avant tout raccord dans les fichiers de C-T10.
+- **Effets** — Données sous `c.vie["gravite"]`, sans changer le format des plans ni les autres modèles. Aucun nouveau plan de flotte.
+- **Dépendances** — C-T10 et C-T12 pour les raccords seulement.
