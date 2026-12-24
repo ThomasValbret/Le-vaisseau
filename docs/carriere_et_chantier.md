@@ -158,7 +158,8 @@ Certains choix demandent un équipement en état de marche. Bâtir le vaisseau o
 
 - `chantier/contenu.py` : matériaux, tuiles, technologies, lieux, grades, équipage, postes, plan de départ.
 - `chantier/missions.py` : les missions et leurs choix.
-- `chantier/travaux.py` : les missions proposées dans les ports.
+- `chantier/travaux.py` : les missions proposées dans les ports, et leur difficulté.
+- `chantier/plis.py` : les dépêches, leur garant, et les personnes à conduire.
 - `chantier/flotte.py` : les vaisseaux que l'on peut obtenir.
 - `chantier/histoire.py` : l'histoire du monde, ses causes et les missions qui en naissent.
 - `chantier/savoir.py` : le lien avec l'arbre des technologies, l'offre des ports et les contrats.

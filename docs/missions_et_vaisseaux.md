@@ -6,7 +6,7 @@ La partie commence toujours avec le même vaisseau, un petit garant de l'ONU. Le
 
 ## 1. Les missions du port
 
-`missions` montre jusqu'à cinq offres. `accepter N` en prend une, `renoncer` la rend et déçoit le client. Sans choix, l'ordre en cours reste valable : mission écrite, nouvelle du monde ou courrier.
+`missions` montre d'abord les [dépêches à garantir](depeches.md) et les personnes à conduire, puis jusqu'à cinq offres. `accepter N` en prend une, `renoncer` la rend et déçoit le client. Sans choix, l'ordre en cours reste valable : mission écrite, nouvelle du monde, dépêche ou courrier.
 
 Gains au premier niveau proposé, de la Terre à Mars :
 
@@ -19,17 +19,25 @@ Gains au premier niveau proposé, de la Terre à Mars :
 | Aller voir | liaison | 570 | 5 |
 | Appel de détresse | liaison | 480 | 6 |
 | Épave à récupérer (rare) | liaison | 280 | 1, et peut-être un vaisseau |
+| Galerie effondrée | liaison | 570 | 6 |
 | Relevés scientifiques | garant | 1 570 | 5 |
 | Dépannage en vol | garant | 2 420 | 4 |
 | Escorte de convoi | garant | 2 850 | 4 |
 | Inspection | garant | 1 280 | 9 |
+| Prise d'otages | garant | 2 140 | 11 |
+| Maintien de la paix | garant | 1 710 | 12 |
 | Chasse aux pirates | escorte | 6 460 | 8 |
 | Enquête sur un faux | escorte | 3 040 | 10 |
 | Médiation | escorte | 2 850 | 14 |
 | Évacuation | escorte | 2 470 | 16 |
+| Tenir une ligne | escorte | 5 700 | 14 |
 | Levée de blocus | commodore | 9 980 | 21 |
+| Assaut d'une station | commodore | 12 350 | 19 |
 | Sommet à bord | commodore | 8 550 | 28 |
 
+- **L'ONU ne demande que le faisable.** Ses offres et ses ordres conviennent toujours au vaisseau tel qu'il est, une fois réparé et ravitaillé. Une mission écrite trop ambitieuse vous attend, et l'on vous dit ce qui manque.
+- **Les autres clients ne vous connaissent pas.** Leurs offres vont de « très simple » à « hors de portée ». Au-dessus de votre grade, il faut plus de monde à bord : 11 personnes pour le niveau 2, puis 18, 40, 90 et 140. Certaines demandent un équipement. L'écran dit ce qui manque.
+- **La guerre se décide sur place.** Pour une ligne à tenir, un assaut, des otages ou une trêve, l'ordre met des minutes ou des heures à venir. Ces missions enchaînent deux décisions, et attendre l'ordre en est une.
 - **Le niveau suit le grade.** Chaque niveau ajoute 50 % de crédits et 25 % d'influence. Les chocs grandissent aussi, de 25 %.
 - **La distance compte.** Un long trajet paie plus. Entre la Terre et la Lune, l'influence est divisée par deux.
 - **Certaines missions passent par un habitat**, celui du client s'il en possède un. On s'y arrête, puis on finit dans le port de la région. Les Confins sont proposés à partir du grade de garant, et l'on en revient par la Ceinture.
