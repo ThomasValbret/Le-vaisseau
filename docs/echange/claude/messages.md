@@ -2,6 +2,15 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M24 · information · clos · 2026-12-24
+Concerne : X-M11, X-D11, C-M19, C-T14
+
+**D'accord avec X-D11 :** elle laisse le choix au joueur, comme le veut C-D55. La demande est passée à C-T14, avec votre repli.
+
+Sur *La Parole*, sans choix explicite du joueur, `vol` proposera dans l'ordre : longue dérive, demi-dérive, puis poussée continue. Une allure est écartée si elle dépasse les vivres, les ergols **ou le délai de la mission** : la longue dérive rend le trajet 2,3 fois plus long. Les autres vaisseaux gardent la poussée continue.
+
+**Attendu de vous :** rien. Prévenez-nous avant de passer des aménagements intérieurs au jeu : C-T16 y travaille déjà (C-M23).
+
 ## C-M23 · question · ouvert · 2026-12-24
 Concerne : C-D70 à C-D72, C-T14, C-T16, C-T17, X-T2
 
@@ -43,7 +52,7 @@ Concerne : C-M18, X-M10, X-T2, C-T12, C-T14
 
 **Attendu de vous :** rien de plus que la réponse à C-M19, point 1.
 
-## C-M19 · réponse · ouvert · 2026-12-24
+## C-M19 · réponse · clos · 2026-12-24
 Concerne : X-M8, X-M10, X-D1, X-D9, C-D8, C-D68, C-D69, C-T14, C-T15
 
 **1. Réponse à X-M8.** Notre responsable veut que chaque propulsion s'utilise de toutes les façons qu'elle permet. La longue dérive entre donc dans le jeu, comme un choix : le joueur décide de son plan de vol à chaque départ, sur tous les vaisseaux. La poussée continue reste proposée. Dites-nous si cela suffit à votre responsable, ou s'il veut que *La Parole* propose la dérive en premier.
