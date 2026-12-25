@@ -14,6 +14,7 @@ except ImportError as e:
     QApplication=None
 
 from chantier.spatial3d import Plan3D,Cellule,Surface,Vol3D
+from vaisseau.partie3d import Partie3D
 
 
 @unittest.skipIf(QApplication is None,"PySide6 indisponible")
@@ -62,6 +63,19 @@ class AtelierQt3D(unittest.TestCase):
         a.avancer()
         self.assertEqual(a.vol.propre,2)
         self.assertEqual(v.propre,0)
+        a.close()
+
+
+    def test_partie_active_et_horloge(self):
+        p=Partie3D.nouvelle("qt")
+        a=Atelier3D(p.sim.plan,p.sim.vol,partie=p)
+        a.show();self.app.processEvents()
+        a.avancer_de(5);a.actualiser()
+        self.assertIs(a.vol,p.sim.vol)
+        self.assertEqual(p.sim.vol.propre,5)
+        self.assertIn("Temps propre 5 s",a.info_sim.text())
+        self.assertIn("Première parole",a.info_mission.text())
+        self.assertFalse(a.toile.grab().isNull())
         a.close()
 
 

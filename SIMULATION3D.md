@@ -1,0 +1,30 @@
+# Le Vaisseau — moteur actif 3D
+
+Décision du responsable (25 décembre 2026) : le moteur historique est archivé, les nouvelles fonctionnalités sont développées pour le moteur 3D. Ne pas introduire de double simulation de la vie à bord.
+
+- Branche active de développement : quentin/playtest-3d.
+- Référence historique : archive/moteur-2d (ac622ed), ainsi que quentin/playtest-desktop.
+- Les évolutions de main jusqu'à ac622ed sont conservées dans l'arbre de la branche 3D. Leur présence ne signifie pas que tous leurs comportements sont déjà adaptés au moteur spatial.
+- Lancement : python -m pip install -r requirements-desktop.txt puis python -m vaisseau. Les aliases --desktop et --jouer ouvrent le même client natif. Aucun navigateur, aucun appel au moteur 2D pour une nouvelle partie.
+- Sans interface : python -m vaisseau --texte --secondes 60 --sortie partie-3d.json.
+- La sauvegarde du jeu est unique (format le-vaisseau-3d). Elle contient la simulation, les équipements avec identifiants stables, l'équipage, les stocks, les gaz, les incendies, les portes, la consigne de vol, le temps propre et les informations de mission. Reprendre par python -m vaisseau partie-3d.json.
+
+## Simulation
+
+Partie3D est le propriétaire de Simulation3D ; le client Qt envoie des commandes à cet état, il ne simule pas indépendamment. Le modèle autonome effectue des pas de temps propre communs pour le vol, l'atmosphère, les ressources, les besoins et les incidents. Les services sont choisis en fonction des capacités des objets, des réserves, de leur alimentation, de la géométrie, des appuis et des chemins accessibles. Les limites de protection bloquent une poussée qui mettrait en danger l'équipage.
+
+Le nouveau garant possède trois ponts axiaux, des passages, des locaux équipés et des jets d'attitude. Les dimensions, les masses, les prix et les seuils de jeu restent provisoires. L'enveloppe des nouvelles constructions doit être fermée et l'air fourni par des stocks et des équipements opérationnels.
+
+Un équipement peut être ajouté depuis le catalogue ou par une déclaration JSON dans l'interface. Exemple : {"nom":"Distributeur","masse":20,"prix":50,"capacites":{"services":{"soif":1},"energie":-1}}. Les capacités connues sont reconnues sans modifier la boucle de simulation. Les champs inconnus sont refusés ; un nouveau comportement physique nécessite encore une règle de moteur. Les recettes génériques utilisent production, consommation et stockage en unités par heure. Energie et chaleur sont exprimées en unités de jeu ; la pression et les trajectoires restent en SI. Les stocks sont encore globaux. Les équipements incomplets sont signalés ; aucune promesse de support universel.
+
+## Commandement et migration
+
+La première mission canonique Première parole utilise désormais une distance, une position et une vitesse réellement calculées. La navigation automatique vise le point de rendez-vous en commandant les propulseurs et la rotation ; elle ne téléporte pas le vaisseau. La décision lunaire modifie les relations et le service. Les courriers de liaison suivants sont provisoires. Le guidage utilise les distances moyennes du catalogue, un référentiel local et des cibles fixes, et non une véritable navigation entre éphémérides mobiles. Le trajet complet à longue durée reste à éprouver.
+
+Les sauvegardes 2D à quai sont importables comme tranche spatiale, avec conservation du document initial dans l'archive interne. Les états stratégiques non portés ne sont pas exécutés. La migration d'une partie en vol est refusée : sa trajectoire ne peut être reconstruite fidèlement. Les anciennes commandes restent accessibles seulement dans la référence historique, non dans le lancement actif.
+
+## Non encore portés intégralement
+
+Le détail des repas/nutrition, des objets localisés et du rangement, la médecine anatomique, les relations, la hiérarchie et la communication, les événements politiques et l'économie du monde, les autres missions, la carte du système complète, les batailles et abordages 3D doivent encore être raccordés au modèle. Aucune exécution silencieuse du moteur 2D ne supplée ces manques. Le moteur 3D ne garantit pas la parité de toutes les mécaniques anciennes.
+
+Les essais actifs sont tests.test_spatial3d, tests.test_simulation3d et tests.test_desktop_3d. La suite historique reste exécutée dans un job non bloquant : les anciennes vues Qt 2D divergent du format actuel des coordonnées de carte et du test des repas. Les échecs de cette référence ne valident pas la 3D.

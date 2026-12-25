@@ -1,0 +1,148 @@
+"""Contrats du moteur actif : aucun recours à la simulation 2D."""
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from chantier.spatial3d import Plan3D,Vol3D,Objet,Surface,Cellule,Personne,AXES,G,ZERO,add,mul,norme
+from chantier.simulation3d import Simulation3D,P_NOM
+from vaisseau.partie3d import Partie3D
+
+
+def plan(*coords):
+    p=Plan3D();p.budget=10000
+    for c in coords:p.cases[c]=Cellule()
+    for c,cell in p.cases.items():
+        cell.surfaces=[Surface(mul(d,-1)) for d in AXES if add(c,d) not in p.cases]
+    return p
+
+
+class SimulationAutonome(unittest.TestCase):
+    def test_decouverte_ressources_et_delestage(self):
+        c=(0,0,0);p=plan(c)
+        s=Simulation3D(p,Vol3D(1000),{"matiere":2})
+        o=Objet("Convertisseur",(-1,0,0),10,"arrime","extension",20,
+                capacites={"energie":-4,"production":{"produit":360},"consommation":{"matiere":720}})
+        s.poser(c,o);s.avancer(5)
+        self.assertEqual(s.stock("produit"),0)
+        self.assertEqual(s.machines[o.uid].service,0)
+        self.assertEqual(s.vol.masse_seche,1020)
+        s.poser(c,Objet("Source",(1,0,0),10,"arrime","extension",10,capacites={"energie":4,"vide":True}))
+        s.avancer(10)
+        self.assertAlmostEqual(s.stock("produit"),1)
+        self.assertAlmostEqual(s.stock("matiere"),0)
+        s.avancer(5);self.assertAlmostEqual(s.stock("produit"),1)
+        o.actif=False;s.reconcilier();s.alimenter()
+        self.assertEqual(s.machines[o.uid].service,0)
+
+    def test_depressurisation_et_reparation(self):
+        c=(0,0,0);p=plan(c)
+        s=Simulation3D(p,Vol3D(1000),{"air":100,"composants":2})
+        self.assertAlmostEqual(s.p(c),P_NOM)
+        s.breche(c,(1,0,0));s.avancer(5)
+        self.assertLess(s.p(c),P_NOM*.5)
+        self.assertTrue(s.alertes)
+        avant=s.p(c);s.colmater(c,(1,0,0));self.assertEqual(s.stock("composants"),1)
+        s.poser(c,Objet("Recycleur autonome",(-1,0,0),0,"arrime","extension",1,
+                       capacites={"air":12,"vide":True}))
+        s.avancer(10)
+        self.assertGreater(s.p(c),avant)
+        self.assertLess(s.stock("air"),100)
+
+    def test_equipage_ordre_et_services(self):
+        a,b,c=(0,0,0),(0,1,0),(0,2,0);p=plan(a,b,c)
+        p.gens["A"]=Personne("A",a);s=Simulation3D(p,Vol3D(1000),{"rations":2})
+        o=Objet("Cuisine nouvelle",(0,-1,0),0,"arrime","extension",1,capacites={"services":{"faim":1}})
+        s.poser(c,o);s.vies["A"].faim=.8
+        s.ordonner("A",c);s.avancer(1)
+        self.assertEqual(p.gens["A"].case,a)
+        s.avancer(4)
+        self.assertEqual(p.gens["A"].case,c)
+        avant=s.stock("rations");s.avancer(10)
+        self.assertLess(s.stock("rations"),avant)
+        self.assertEqual(s.vies["A"].tache,"faim")
+
+    def _poussee(self,protection):
+        c=(0,0,0);p=plan(c);p.gens["A"]=Personne("A",c)
+        if protection:
+            p.cases[c].objets.append(Objet("Siège test",(1,0,0),0,"renforce","extension",1,
+                                             capacites={"retenue_g":3}))
+        s=Simulation3D(p,Vol3D(1000,{"essai":1000}))
+        s.poser(c,Objet("Moteur",(1,0,0),0,"arrime","extension",1,
+                         capacites={"lieu":"exterieur","vide":True,"poussee":60,"ejection":100,"carburant":"essai"}))
+        s.tenir((2*G,0,0))
+        return s
+
+    def test_mise_en_securite_automatique(self):
+        s=self._poussee(True);s.avancer(10)
+        self.assertEqual(s.plan.gens["A"].protection,"extension")
+        self.assertGreater(norme(s.vol.acceleration),1.2*G)
+        self.assertLess(s.vol.ergols["essai"],1000)
+
+    def test_pas_de_poussee_sans_protection(self):
+        s=self._poussee(False);s.avancer(10)
+        self.assertEqual(norme(s.vol.vitesse),0)
+        self.assertTrue(any("Poussée suspendue" in x for x in s.alertes))
+        self.assertEqual(s.vol.ergols["essai"],1000)
+
+    def test_incendie_et_extinction(self):
+        c=(0,0,0);p=plan(c);p.gens["A"]=Personne("A",c)
+        s=Simulation3D(p,Vol3D(1000),{"extincteur":2})
+        s.allumer(c);s.avancer(30)
+        self.assertLess(s.stock("extincteur"),2)
+        self.assertFalse(s.feux)
+
+    def test_sauvegarde_et_reprise(self):
+        s=self._poussee(True);s.avancer(5)
+        d=json.loads(json.dumps(s.exporter()));r=Simulation3D.importer(d)
+        self.assertEqual(r.commandes,s.commandes)
+        self.assertEqual(r.mode,s.mode)
+        self.assertEqual(r.plan.gens["A"].protection,s.plan.gens["A"].protection)
+        self.assertAlmostEqual(r.vol.propre,s.vol.propre)
+        self.assertEqual(set(r.machines),set(s.machines))
+        r.avancer(5);s.avancer(5)
+        self.assertAlmostEqual(r.vol.ergols["essai"],s.vol.ergols["essai"],places=7)
+
+
+class PartieActive(unittest.TestCase):
+    def test_nouvelle_partie_et_mission(self):
+        with patch("chantier.quarts.avancer",side_effect=AssertionError("2D interdit")):
+            p=Partie3D.nouvelle("test")
+            self.assertEqual(len(p.sim.plan.gens),10)
+            self.assertEqual(p.sim.plan.bornes()[0],(-1,3))
+            self.assertTrue(all(p.sim.respirable(g.case) for g in p.sim.plan.gens.values()))
+            self.assertGreater(len(p.sim.vol.propulseurs),4)
+            self.assertEqual(p.offre()["id"],"premiere_parole")
+            p.partir();d=p.distance();p.avancer(5)
+            self.assertAlmostEqual(p.distance(),d)
+            self.assertEqual(p.mission["phase"],"route")
+            # Fixture : au point d'arrivée, vitesse nulle.
+            p.sim.vol.position=tuple(p.mission["cible"])
+            p.avancer(5)
+            self.assertEqual(p.mission["phase"],"decision")
+            p.choisir(0)
+            self.assertEqual(p.lieu,"Lune")
+            self.assertEqual(p.acte,1)
+            self.assertIn("parole_tenue",p.drapeaux)
+            self.assertIsNone(p.mission)
+
+    def test_partie_persistante(self):
+        p=Partie3D.nouvelle("test");p.partir();p.navigation(True);p.avancer(5)
+        with tempfile.TemporaryDirectory() as d:
+            f=Path(d)/"partie.json";p.sauver(f);q=Partie3D.charger(f)
+        self.assertEqual(q.mission["contenu"]["id"],p.mission["contenu"]["id"])
+        self.assertEqual(q.mission["auto"],True)
+        self.assertAlmostEqual(q.sim.vol.propre,p.sim.vol.propre)
+        self.assertEqual(q.capitaine,p.capitaine)
+
+    def test_cli_sans_qt(self):
+        r=subprocess.run([sys.executable,"-m","vaisseau","--texte","--secondes","5"],capture_output=True,text=True,check=True)
+        d=json.loads(r.stdout)
+        self.assertEqual(d["temps"],5)
+        self.assertEqual(len(d["equipage"]),10)
+
+
+if __name__=="__main__":unittest.main()
