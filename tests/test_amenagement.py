@@ -57,7 +57,7 @@ class Amenagements(unittest.TestCase):
         un = A.limite_ia(c, 1)
         self.assertGreater(un, avant)
         c.vaisseau.amenagements = ["fauteuil_moule", "cuve_pilotage"]
-        self.assertEqual(AME.effets(c)["endurance_g"], max(OBJETS[k].ameliorees(sues(c.bord))["endurance_g"] for k in c.vaisseau.amenagements))
+        self.assertEqual(AME.effets(c)["endurance_g"], OBJETS["cuve_pilotage"].ameliorees(sues(c.bord))["endurance_g"])
         for p, t in c.vaisseau.tuiles():
             if t["type"] == "pilotage":
                 t["etat"] = 0
