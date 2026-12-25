@@ -412,7 +412,9 @@ class Liaison(unittest.TestCase):
             if not j.b.fin and not j.b.pesee.capitaine_absent():
                 j.b.forcer("manoeuvre", {"mode": "cap", "angle": 0, "poussee": 100})
             j.b.avancer(10)
-        self.assertAlmostEqual(j.b.pesee.g, j.b.pesee.limite, places=3)
+        obtenue = j.b.acc_nous * 1000 / G
+        self.assertLess(obtenue, j.b.pesee.limite)
+        self.assertAlmostEqual(j.b.pesee.g, obtenue, places=3)
 
     def test_le_voyage_suit_la_carte_sans_changer_l_arrivee(self):
         from chantier import carte as CA

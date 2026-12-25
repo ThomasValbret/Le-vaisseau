@@ -91,10 +91,14 @@ Sur la révision `0c2d4e0` :
 
 La suite complète n'a pas été relancée. Le résultat CI de `0c2d4e0` n'est pas encore repris dans ce registre.
 
+## Lot suivant, pesée de combat
+
+La pesée suit la poussée obtenue du volume. `tests.test_campagne.Accelerations`, le combat de page, la manœuvre de combat et `tests.test_espace` : succès. La suite complète n'a pas été relancée.
+
 ## Non vérifié
 
 - Playtest humain.
 - Voyage de carrière minute par minute sur plusieurs années.
 - Un même combat sur la page et dans `--desktop`.
 - Suite complète sur la révision candidate.
-- `Combat3D` sous la même limite d'accélération que le combat de la page.
+- La poussée de combat obtenue reste sous la poussée historique : les tuyères converties ne donnent pas les g du catalogue.

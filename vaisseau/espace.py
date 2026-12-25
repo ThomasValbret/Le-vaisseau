@@ -772,6 +772,8 @@ class Bataille(Regards, Escadrille, Combat):
         elan = self._orienter(*self._pousser(self.nous, self.eux, self.cap["mode"], acc, self.cap["angle"]))
         self.acc_nous = acc = min(acc, hypot(*elan)) if self.demi_tour else acc
         self._mouvement_bord(elan)
+        # Le volume, s'il porte le combat, a déjà remplacé acc_nous par la poussée obtenue.
+        acc = self.acc_nous
         if self.pesee and self.t % P.PAS == 0 and self._peser(acc * 1000 / G):
             return
         force = 0 if self.controle >= BROUILLE and self.lui["piratable"] == ECHELLE else self.f["acc"] / 1000 * (.3 + .7 * self.ennemi / ECHELLE)

@@ -2,7 +2,7 @@
 
 - L'arrivée exige l'enveloppe de 1 km et 2 m/s. Les jours du contrat restent une estimation : le voyage continue tant que le rendez-vous n'est pas tenu.
 - La trajectoire solaire et le vol local de `Vol3D` décrivent encore deux référentiels. La poussée solaire suit l'accélération obtenue, sans dépasser la poussée du bord.
-- La poussée 3D de *La Parole* reste un peu sous la poussée historique (tuyères déséquilibrées, débattement borné). L'essai hybride tolère 0,01 g.
+- La poussée 3D de *La Parole* reste celle des tuyères et de la masse, environ 0,09 m/s², sous la poussée historique de combat. La pesée du combat suit cette poussée obtenue, pas la consigne.
 - Avec le volume ouvert, le trajet des quarts suit le chemin 3D et le coût des prises. Sans volume, la grille historique demeure.
 - Un feu sur une case non praticable est montré sur la case accessible la plus proche.
 - `python3 -m vaisseau` sans option ouvre la carrière hybride. `--texte`, `--combat`, `--abordage`, `--assaut` et `--plan` restent des exercices hors carrière, encore joignables.
