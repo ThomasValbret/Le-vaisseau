@@ -33,3 +33,4 @@ lichens_pionniers | Lichens pionniers | 2 | botanique, edition_genomique, geochi
 plantes_basse_pression | Plantes de basse pression | 3 | lichens_pionniers, photosynthese_amelioree | Une serre dans un module presque sans air [nourrit+7 air+4 masse-2] | Des champs sous simple bâche [colonisation+5 couts-2 demographie+2]
 plantes_metallophiles | Plantes qui concentrent les métaux | 2 | botanique, geochimie | Récolter du cuivre en taillant des feuilles [fabrication+5 nourrit-1] | Friches minières dépolluées [ecologie+4 ressources-1]
 bois_ingenierie | Bois densifié de bord | 2 | botanique, chimie_industrielle, physiologie_vegetale | Un matériau tiède, réparable au couteau [moral+5 fabrication+4 securite-1] | Maisons qui stockent du carbone [ecologie+2]
+viande_vivante | Chair nourricière qui ne pense pas | 3 | viande_cultivee, genome_ecosysteme | Des vivres sans serre ni élevage [rations+25 nourrit+10 moral-4] | La faim recule, le dégoût reste [ressources-3 corps+3]

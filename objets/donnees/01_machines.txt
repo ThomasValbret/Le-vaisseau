@@ -1,12 +1,12 @@
 # Machines : énergie, propulsion, chaleur
-X | tuile:reacteur | Réacteur à fusion | fusion, +fusion_compacte, +couverture_tritium, +fusion_d_he3 |
-X | tuile:moteur | Moteur à fusion | moteur_fusion, +tuyere_magnetique, +vectorisation, +striction_magnetique |
+X | tuile:reacteur | Réacteur à fusion | fusion, +fusion_compacte, +couverture_tritium, +fusion_d_he3, +reacteur_surcritique_actinides |
+X | tuile:moteur | Moteur à fusion | moteur_fusion, +tuyere_magnetique, +vectorisation, +striction_magnetique, +aimants_terres_rares |
 X | tuile:moteur_plasma | Moteur à plasma dense | plasma, +postcombustion_plasma, +moteur_plasma_poussiereux |
 X | tuile:reservoir | Réservoir d'ergols | ergols_optimises, +ergols_denses |
 X | tuile:radiateur | Radiateur | caloducs, +radiateurs_carbone, +peinture_emissive, +ailettes_autoreparantes, +fluide_caloporteur |
 S | salle_batteries | Salle des batteries | batteries_solides, +supercondensateurs, +stockage_smes | tenir une heure réacteur éteint [energie+4 securite+3]
 S | tableau_electrique | Tableau de délestage | delestage, +disjoncteurs_rapides, +reseau_maille | décider quoi éteindre en premier [energie+3 securite+4]
-S | second_reacteur | Réacteur de secours | fission_compacte, demarrage_froid | redémarrer un vaisseau mort [energie+8 securite+6 masse+4]
+S | second_reacteur | Réacteur de secours | fission_compacte, demarrage_froid, +reacteur_surcritique_actinides | redémarrer un vaisseau mort [energie+8 securite+6 masse+4]
 S | salle_conversion | Salle de conversion | conversion_directe, +cycle_brayton, +thermophotovoltaique | tirer du courant sans vapeur [energie+12 chaleur-5]
 S | chambre_pb | Chambre à proton-bore | fusion_p_bore, +fusion_catalysee | un réacteur sans blindage lourd [energie+20 radiation+10 masse-4]
 S | coeur_antimatiere | Cœur à antimatière | reacteur_antimatiere, piegeage_antimatiere | une énergie que l'on n'a pas le droit de lâcher [energie+50 securite-15]
@@ -14,8 +14,8 @@ M | volant | Volant d'inertie | volants_inertie, +stockage_smes | encaisse une p
 M | banc_supercondensateurs | Banc de supercondensateurs | supercondensateurs, +supraconducteur_ambiant | une salve laser d'un coup [energie_tir+7] dans=salle_batteries
 M | pile_isotope | Pile à isotope | batterie_nucleaire | éclaire une salle pendant trente ans [securite+3] dans=tableau_electrique
 M | echangeur_cogeneration | Échangeur de cogénération | cogeneration, +recuperation_basse_temperature, +thermoelectriques | chauffe le bord avec les pertes [energie+3 chaleur-3] dans=reacteur
-M | chargeur_tritium | Couverture à tritium | couverture_tritium, +metallurgie_lithium | le réacteur fait son propre combustible [autonomie_ergols+8] dans=reacteur
-M | injecteur_he3 | Injecteur d'hélium 3 | fusion_d_he3, extraction_he3 | moins de neutrons, moins de blindage [radiation+8 energie+6] dans=reacteur
+M | chargeur_tritium | Couverture à tritium | couverture_tritium, +metallurgie_lithium, +reacteur_he3_pur | le réacteur fait son propre combustible [autonomie_ergols+8] dans=reacteur
+M | injecteur_he3 | Injecteur d'hélium 3 | fusion_d_he3, extraction_he3, +reacteur_he3_pur | moins de neutrons, moins de blindage [radiation+8 energie+6] dans=reacteur
 M | cibleur_fusion | Cibleur de billes | cibles_fusion, +fusion_inertielle | place une bille au micron près [poussee+5] dans=reacteur
 M | amortisseurs | Amortisseurs de poussée | amortisseurs_poussee, +fusion_pulsee | rendent supportable une explosion par seconde [fatigue-6 poussee+3] dans=moteur
 M | boucle_sodium | Boucle à sodium | boucle_sodium, +fluides_vide | sort la chaleur du cœur [evacue+8] dans=reacteur
@@ -41,16 +41,16 @@ H | centrale_orbite | Centrale en orbite | centrale_orbitale, +essaim_solaire, +
 H | faisceau_central | Tour à faisceau | faisceau_puissance, +voile_laser, +centrale_orbitale | envoie de l'énergie à un vaisseau, ou le brûle [prosperite+2 conflits+2] risque=détournement
 H | catapulte | Catapulte de lancement | catapulte_electromagnetique, +lanceur_reutilisable, +supraconducteur_ambiant | lance le fret sans fusée [couts-4 colonisation+2] risque=déraillement
 H | port_fusees | Pas de tir réutilisable | lanceur_reutilisable, +nucleaire_thermique | dix départs par jour [couts-2 colonisation+1] risque=explosion
-H | ferme_antimatiere | Ferme à antimatière | production_antimatiere_masse, +reacteur_antimatiere, +essaim_solaire | on la bâtit loin de tout [proxima+4 conflits+3] risque=annihilation
+H | ferme_antimatiere | Ferme à antimatière | production_antimatiere_masse, +reacteur_antimatiere, +essaim_solaire, +usine_antimatiere_autonome | on la bâtit loin de tout [proxima+4 conflits+3] risque=annihilation
 H | cale_generations | Cale des générations | vaisseau_generation, +ecosysteme_clos | bâtir un monde qui part [proxima+5 demographie+1] risque=abandon du chantier
 E | pile_quartier | Pile de quartier | fission_compacte, +cogeneration | chauffe et éclaire dix mille personnes [prosperite+1] dans=chaufferie
 E | mur_accumulateurs | Mur d'accumulateurs | batteries_solides, +volants_inertie, +stockage_smes | passe la nuit lunaire [prosperite+1] dans=pile
 E | rail_guide | Rail à lévitation | catapulte_electromagnetique, +aimants_haute_temperature | accélère sans contact [couts-1] dans=catapulte
 E | table_gravite | Table des assistances | assistance_gravitationnelle, +navigation_pulsars | quel monde passe quand, pour cent ans [couts-1] dans=gare
 C | tuyere_chimique | Moteur chimique vif | vectorisation, +ergols_denses | poussée brutale, réserve courte [masse=160 poussee=120000 ejection=4500 chaleur=40 kw=2]
-C | tuyere_nucleaire | Moteur nucléaire thermique | nucleaire_thermique, +alliage_refractaire | deux fois plus sobre, bien plus lourd [masse=1800 poussee=220000 ejection=9000 chaleur=250 kw=5]
+C | tuyere_nucleaire | Moteur nucléaire thermique | nucleaire_thermique, +alliage_refractaire, +moteur_eau_lourde_ouvert | deux fois plus sobre, bien plus lourd [masse=1800 poussee=220000 ejection=9000 chaleur=250 kw=5]
 C | tuyere_plasma | Moteur à plasma de drone | plasma, +tuyere_magnetique, +postcombustion_plasma | endurance avant tout [masse=300 poussee=9000 ejection=30000 chaleur=350 kw=150]
-C | tuyere_pulsee | Micro-moteur pulsé | fusion_pulsee, +fusion_inertielle, +cibles_fusion | aucun corps humain n'y survivrait [masse=1500 poussee=400000 ejection=60000 chaleur=900 kw=60]
+C | tuyere_pulsee | Micro-moteur pulsé | fusion_pulsee, +fusion_inertielle, +cibles_fusion, +fusion_pilotee_ia | aucun corps humain n'y survivrait [masse=1500 poussee=400000 ejection=60000 chaleur=900 kw=60]
 C | tuyere_antimatiere | Moteur amorcé à l'antimatière | propulsion_antimatiere, +piegeage_antimatiere | un drone que rien ne rattrape [masse=700 poussee=500000 ejection=120000 chaleur=1100 kw=80 signature=200]
 C | voile_drone | Voile de freinage | voile_magnetique | freine sans ergols, se voit de loin [masse=180 poussee=300 ejection=900000 chaleur=5 kw=30 signature=80]
 C | reservoir_drone | Réservoir de drone | ergols_optimises, +ergols_denses | tout est là, ou rien [masse=60 ergols=700]

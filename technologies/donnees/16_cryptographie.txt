@@ -22,3 +22,4 @@ testament_numerique | Secrets à échéance | 2 | registre_scelle, partage_secre
 brouilleur_identite | Fabrique de fausses identités | 2 | synthese_medias, sequencage_rapide | Changer de nom à chaque port [leurres+9 temoignage-4] | Des millions de gens qui n'existent pas [verite+4]
 sceau_quantique | Sceau quantique | 4? | crypto_quantique, sceaux_physiques, memoire_quantique | Un pli dont l'ouverture se prouve par les lois physiques [temoignage+18 heures+2] | La preuve matérielle renaît, pour ceux qui savent la lire [verite-6]
 chaine_garde | Chaîne de garde | 1 | registre_scelle, serment | Chaque main qui a touché la preuve a signé [temoignage+7] | Tribunaux entre planètes [verite-2]
+casse_codes_ia | Casse des codes par IA | 3 | calcul_quantique, sabotage_modeles | Les messages adverses s'ouvrent [piratage+10 chiffrement-8 brouillage+8] | Plus aucun secret n'est sûr [surveillance+5 verite+3 conflits+2]

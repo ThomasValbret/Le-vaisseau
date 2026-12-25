@@ -65,7 +65,7 @@ aside{background:var(--deep);padding:20px;position:sticky;top:0;max-height:100vh
 {
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const nb = n => n.toLocaleString('fr-FR'), PALIERS = ['Acquis', 'Courant', 'Récent', 'De pointe', 'Frontière', 'Horizon'];
-const T = TECHNOS.map(([id, nom, dom, palier, gen, tv, ev, tm, em, inst, h, camps, exclut, objets]) => ({id, nom, dom, palier, gen, tv, ev, tm, em, inst, h, camps, exclut, objets}));
+const T = TECHNOS.map(([id, nom, dom, palier, gen, tv, ev, tm, em, inst, h, camps, exclut, objets, cond]) => ({id, nom, dom, palier, gen, tv, ev, tm, em, inst, h, camps, exclut, objets, cond}));
 const rang = Object.fromEntries(T.map((t, i) => [t.id, i]));
 let P = PARTIES[0], an = 2200, choix = rang.fusion_pulsee, vue = 'techno', suites, pos = [], rangees = [];
 const nom = i => `<button data-t="${i}">${esc(T[i].nom)}</button>`;
@@ -121,6 +121,7 @@ function fiche() {
   const t = T[choix], [requis, heures, e, a, lieu, ampleur] = P.t[choix], ev = t.ev.map(([x, bon]) => `<li class="${bon ? '' : 'bad'}">${esc(x.replace(/\d+/, n => n * ampleur))}</li>`).join('');
   const sort = [`Connue du monde dès 2155${lieu ? `, née : ${esc(lieu)}` : ''}.`, `Découverte en ${a} (${esc(lieu)}).`, 'Toujours inconnue en 2255.', `Impasse dans cette partie${a ? `, reconnue en ${a}` : ''}.`, 'Fermée dans cette partie : aucun chemin n\'y mène.'][e];
   $('fiche').innerHTML = `<h2>${esc(t.nom)}</h2><p>${esc(DOMAINES[t.dom][1])}, palier ${t.palier} (${PALIERS[t.palier].toLowerCase()})${t.gen ? ', générique' : ''}. ${sort}</p>` +
+    (t.cond ? `<h3>Pour la découvrir</h3><p>${esc(t.cond[0].toUpperCase() + t.cond.slice(1))}. Une fois inventée, plus rien n'est exigé.</p>` : '') +
     `<h3>Pour le vaisseau</h3><p>${esc(t.tv)}</p><ul class="fx">${ev}</ul>` +
     `<h3>Pour la civilisation</h3><p>${esc(t.tm || (t.em.length ? '' : 'Rien de notable.'))}</p><ul class="fx">${t.em.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` +
     ['Débouche sur', 'Améliore'].map((x, n) => { const l = t.objets.filter(o => o[2] == n); return l.length ? `<h3>${x}</h3><ul class="fx">${l.map(([a, b]) => `<li>${esc(a)} <span class="type">${esc(b)}</span></li>`).join('')}</ul>` : ''; }).join('') +

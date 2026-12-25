@@ -7,6 +7,7 @@ chance d'être découverte. Ses effets sur le monde montent ensuite avec son ado
 from math import sqrt
 from random import Random
 
+from .conditions import CADRES, CONDITIONS, remplies
 from .catalogue import CAMPS, TECHNOS
 from .partie import ORDRE
 
@@ -54,6 +55,7 @@ class Monde:
         self.soutiens = set()
         self.elan = None         # (id) -> multiplicateur : politique, finances, éducation et idées pressent ou freinent une recherche, voir societe/
         self.berceau = None      # (id, hasard) -> lieu où la découverte se fait, voir societe/
+        self.cadre = None        # (lieu) -> lois et ressources qui y valent, voir conditions.py et societe/
         self.acces = None        # (id, lieu, mois de découverte) -> bool : les organisations décident, voir societe/
         r = Random(f"monde|{arbre.graine}")
         for id_ in ORDRE:
@@ -94,11 +96,21 @@ class Monde:
     def _lieu(self, id_):
         """Où elle est née. Un tirage par technologie : en ajouter une au catalogue ne déplace pas les autres."""
         r = Random(f"{self.arbre.graine}|naissance|{id_}")
-        return self.berceau(id_, r) if self.berceau else r.choices(LIEUX, FOYERS)[0]
+        lieu = self.berceau(id_, r) if self.berceau else r.choices(LIEUX, FOYERS)[0]
+        if id_ in self.arbre.connues_2155:
+            return lieu
+        permis = self.lieux_permis(id_)
+        return lieu if lieu in permis or not permis else r.choices(permis, [FOYERS[LIEUX.index(x)] for x in permis])[0]
+
+    def lieux_permis(self, id_):
+        """Là où les lois et les ressources permettent de la découvrir."""
+        if id_ not in CONDITIONS:
+            return list(LIEUX)
+        return [x for x in LIEUX if remplies(id_, self.cadre(x) if self.cadre else CADRES[x])]
 
     def chance(self, id_):
         """Chance d'être découverte ce mois-ci. Rien ne remplace un prérequis, ni n'avance une date plancher."""
-        if not all(x in self.connues for x in self.arbre.requis[id_]) or self.annee < PAS_AVANT.get(id_, 0) or id_ in ATTEND_ARRIVEE and self.annee < self.nouvelle_arrivee():
+        if not all(x in self.connues for x in self.arbre.requis[id_]) or self.annee < PAS_AVANT.get(id_, 0) or id_ in ATTEND_ARRIVEE and self.annee < self.nouvelle_arrivee() or not self.lieux_permis(id_):
             return 0
         t = TECHNOS[id_]
         c = 1 / (ATTENTE_ETOILES.get(t.palier, ATTENTE_ETOILES_PROCHE) if id_ in self._vers_les_etoiles else ATTENTE[t.palier]) * self.arbre.rythme.get(id_, 1)

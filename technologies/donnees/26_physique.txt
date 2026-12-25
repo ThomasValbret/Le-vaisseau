@@ -19,3 +19,4 @@ vide_quantique | Ingénierie du vide quantique | 5? | optique_quantique, metamat
 theorie_unifiee | Théorie unifiée testée | 5? | ondes_gravitationnelles, matiere_noire, ia_scientifique | Rien à visser ; tout à relire [apprentissage+20 moral+5] | La lumière reste la limite, on sait enfin pourquoi [prosperite+3 verite-3]
 chimie_prebiotique | Chimie des origines | 3 | chimie_robotisee, geochimie, microbiologie | Reconnaître une trace de vie d'une trace de rouille [apprentissage+6] | Si la vie naît facilement, nous ne sommes sans doute pas seuls [proxima+3 verite+1]
 modele_standard | Physique des particules | 0 | | Lire un détecteur [radiation+1] | Grands instruments communs [conflits-1]
+usine_antimatiere_autonome | Usine d'antimatière sans surveillance | 5 | production_antimatiere, centrale_orbitale | Des ergols d'annihilation en quantité [autonomie_ergols+20 securite-6] | Une arme capable de raser une ville, sans gardien [proxima+5 conflits+6]

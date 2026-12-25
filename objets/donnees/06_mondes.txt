@@ -17,7 +17,7 @@ X | piece:cale | Cale de départ | migration_organisee, +mouvement_essaimeurs, +
 X | piece:anciens | Maison des anciens | mobilite_retour, +societe_longue |
 X | piece:refuge | Refuge de passage | stations_refuges, +prefabriques |
 X | equipement:rampants | Véhicules pressurisés | tunnels_lave, +teleoperation |
-X | equipement:carottier | Carottier stérile | carottage, +biosignatures |
+X | equipement:carottier | Carottier stérile | carottage, +biosignatures, +ia_prospectrice |
 X | equipement:submersible | Submersible stérile | vie_europe, +tectonique_glace |
 S | vestiaire_vide | Vestiaire du vide | combinaison_accolee, +seconde_peau, +sortie_longue, +prerespiration | dehors en quatre minutes [heures-5 securite+3]
 S | abri_coque | Abri de coque | abri_externe, +sortie_longue, +sortie_urgence | dormir dehors, à deux, contre la tôle [heures-6 securite+3]
@@ -30,9 +30,9 @@ S | cale_express | Cale à courrier | courrier_express, +pistage_cargaison, +rou
 S | labo_physique | Laboratoire de physique | accelerateurs_compacts, +source_muons, +information_quantique, +physique_solide_avancee | une découverte ou un trou dans la cloison [apprentissage+12 energie-3]
 S | chapelle_partage | Salle des délibérations | deliberation, +ethique_partagee, +commandement_partage | voter avant d'obéir [moral+6 autorite-2]
 M | robot_guide | Robot de compagnie d'équipe | robots_guides_animal, +robots_mous, +animal_bord | mi-chien, mi-lampe [moral+4 securite+3] dans=garage_robots
-M | second_corps | Corps distant | corps_distant, +teleoperation, +interface_nerveuse | sentir la coque à cent kilomètres [heures-6] dans=garage_robots
-M | nuee_nano | Nuée de nanorobots | nanorobots, +nanofabrication, +nanomedecine | on en respire un peu [resistance+6 soin+6 securite-3] dans=garage_robots
-M | micro_mecaniciens | Micro-mécaniciens | microrobotique, +essaim_reparation, +robots_entretien | dans les tuyaux, là où l'on n'ira jamais [entretien-6] dans=garage_robots
+M | second_corps | Corps distant | corps_distant, +teleoperation, +interface_nerveuse, +corps_machines_vivants | sentir la coque à cent kilomètres [heures-6] dans=garage_robots
+M | nuee_nano | Nuée de nanorobots | nanorobots, +nanofabrication, +nanomedecine, +nanites_prospecteurs | on en respire un peu [resistance+6 soin+6 securite-3] dans=garage_robots
+M | micro_mecaniciens | Micro-mécaniciens | microrobotique, +essaim_reparation, +robots_entretien, +essaims_autonomes_libres | dans les tuyaux, là où l'on n'ira jamais [entretien-6] dans=garage_robots
 M | rail_sortie | Rail de sortie | ligne_vie_intelligente, +binome_robot, +sorties_entrainees | on ne dérive plus [securite+5 heures-2] dans=sas
 M | sas_poussiere | Rideau à poussière | grilles_electrostatiques, +poussiere_lunaire | laisse dehors ce qui coupe les poumons [entretien-4 soin+2] dans=sas
 M | tomographe | Tomographe de mondes | tomographie_mondes, +prospection_neutrons, +gravimetrie | voit les cavernes depuis l'orbite [capteurs+5 commerce+3] dans=capteur
