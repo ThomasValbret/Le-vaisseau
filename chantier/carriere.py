@@ -15,6 +15,7 @@ from technologies.partie import REVELATIONS
 
 from . import allegeance as A
 from . import bord3d as B3
+from . import infirmerie as INF
 from . import pesanteur as PS
 from . import amenagement as AME
 from . import intendance as INT
@@ -506,7 +507,7 @@ class Carriere:
         abimees = sorted((t["etat"], c, C.TUILES[t["type"]]["couche"]) for c, t in self.vaisseau.tuiles() if t["etat"] < 980 and self.vaisseau.dehors(c, t))  # on ne sort pas pour une usure ordinaire
         if not abimees:
             raise Interdit("Rien à réparer dehors.")
-        valides = sorted((n for n, p in self.equipage.items() if p.get("repos", 0) <= self.jour), key=lambda n: (-self.equipage[n]["technique"], n))[:2]
+        valides = sorted((n for n in self.equipage if not INF.malade(self, n)), key=lambda n: (-self.equipage[n]["technique"], n))[:2]
         if len(valides) < 2:
             raise Interdit("Il faut deux personnes valides.")
         reparables = [(c, t) for _, c, couche in abimees if self.stock[(t := self.vaisseau.cases[c][couche])["materiau"]] > 0]
@@ -521,7 +522,7 @@ class Carriere:
         if H.tirage(self.graine, "sortie", self.jour) % 1000 < (120 - 80 * habilete) / entrainement * P.risque(self, valides) * (1.3 - sum(PE.aptitude(self, "agilite", n) for n in valides) / 4):
             blesse = valides[H.tirage(self.graine, "blesse", self.jour) % 2]
             repos = P.repos(self, blesse, C.REPOS_BLESSURE // (2 if self.postes.get("medecin") else 1))
-            self.equipage[blesse]["repos"] = self.jour + repos
+            INF.marquer(self, blesse, repos)
             D.compter(self.equipage[blesse], "blessures")
             self.decouvrir("amputation")
             self.noter(f"Sortie interrompue : {blesse} se blesse, {repos} jours de repos.")
@@ -590,7 +591,7 @@ class Carriere:
         chef = COM.efficacite(self, "machines") * (0.9 + 0.15 * PE.aptitude(self, "mecanique")) * (1 + self.effet("fabrication")) / max(0.4, 1 + self.effet("heures"))
         for nom in sorted(self.equipage, key=lambda n: (-self.equipage[n]["technique"], n)):
             personne = self.equipage[nom]
-            reste = heures if personne.get("repos", 0) <= self.jour else 0
+            reste = heures if not INF.malade(self, nom) else 0
             for t in list(self.travaux):
                 if reste <= 0:
                     break
@@ -731,7 +732,7 @@ class Carriere:
         if not self.bord or not self.bord.file:
             return
         n = 2 + len(self.equipage) // 20
-        valides = sorted((k for k, p in self.equipage.items() if p.get("repos", 0) <= self.jour), key=lambda k: (-self.equipage[k]["competence"], k))[:n]
+        valides = sorted((k for k in self.equipage if not INF.malade(self, k)), key=lambda k: (-self.equipage[k]["competence"], k))[:n]
         if not valides:
             return
         travail = heures * sum(self.equipage[k]["competence"] for k in valides) / 1000 * (1 + 0.5 * self.talent("science")) * (0.9 + 0.15 * PE.aptitude(self, "recherche")) * (1 + self.effet("apprentissage"))

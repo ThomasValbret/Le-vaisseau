@@ -18,6 +18,7 @@ from . import acceleration as AC
 from . import contenu as C
 from . import flotte as F
 from . import histoire as H
+from . import infirmerie as INF
 from . import machines as M
 from . import personnel as P
 from . import personnes as PE
@@ -651,7 +652,7 @@ def surveiller(c):
     if c.jour % 30 == 0 and M.irradies(c.vaisseau) and H.tirage(c.graine, "rayons", c.jour) % 4 == 0:
         nom = sorted(c.equipage)[H.tirage(c.graine, "irradie", c.jour) % len(c.equipage)] if c.equipage else None
         if nom:
-            c.equipage[nom]["repos"] = max(c.equipage[nom].get("repos", 0), c.jour + P.repos(c, nom, 5))
+            INF.marquer(c, nom, P.repos(c, nom, 5))
             c.noter(f"{nom} dort trop près d'une machine qui rayonne. Quelques jours à l'infirmerie.")
     prevu = plan.setdefault("pousse", caracteristiques(c, plan["moteur"])["poussee"])
     force = caracteristiques(c, plan["moteur"])["poussee"] if _tuiles(c.vaisseau, plan["moteur"]) else 0.0

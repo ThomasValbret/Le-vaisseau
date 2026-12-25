@@ -11,14 +11,14 @@ from .sauvegarde import SauvegardeIllisible, armer, equiper, lire_plan, ouvrir
 
 
 def main():
-    a = argparse.ArgumentParser(prog="python3 -m vaisseau", description="Le vaisseau, prototype jouable.")
+    a = argparse.ArgumentParser(prog="python3 -m vaisseau", description="Le vaisseau : la carrière, et des exercices hors carrière.")
     a.add_argument("--graine", help="rejoue une situation précise ; sinon elle est tirée au sort")
     a.add_argument("--jouer", nargs="?", const="", metavar="FICHIER", help="joue la carrière dans la page, avec pause active ; FICHIER : la partie à reprendre, ou à créer")
     a.add_argument("--desktop", nargs="?", const="", metavar="FICHIER", help="ouvre la vue 3D de la même carrière ; Qt est requis")
-    a.add_argument("--texte", action="store_true", help="joue dans le terminal, sans page graphique")
-    a.add_argument("--combat", action="store_true", help="exercice de combat dans le terminal")
-    a.add_argument("--abordage", choices=BUTS, help="exercice d'abordage dans le terminal : ce que veulent les assaillants")
-    a.add_argument("--assaut", choices=("station", "otages"), help="exercice d'assaut dans le terminal : c'est vous qui entrez")
+    a.add_argument("--texte", action="store_true", help="exercice hors carrière : l'ancienne partie au clavier")
+    a.add_argument("--combat", action="store_true", help="exercice de combat hors carrière, dans le terminal")
+    a.add_argument("--abordage", choices=BUTS, help="exercice d'abordage hors carrière : ce que veulent les assaillants")
+    a.add_argument("--assaut", choices=("station", "otages"), help="exercice d'assaut hors carrière : c'est vous qui entrez")
     a.add_argument("--force", type=int, choices=range(4), default=0, help="force des automates pour --abordage et --assaut")
     a.add_argument("--techno", choices=TECHNOS, default="fusion", help="technologie de bord pour --combat")
     a.add_argument("--ia", choices=IAS, default="militaire", help="IA de bord pour --combat")
@@ -27,7 +27,7 @@ def main():
     a.add_argument("--armes", choices=ARMEMENTS, default="missiles", help="ce que porte l'adversaire de --combat")
     a.add_argument("--vaisseau", metavar="FICHIER", help="fait l'exercice de combat avec un vaisseau sauvegardé au chantier")
     a.add_argument("--plan", nargs="?", const="", metavar="FICHIER",
-                   help="montre un vaisseau sauvegardé par « python3 -m chantier » ; sans fichier, La Parole")
+                   help="banc hors carrière : montre un vaisseau sauvegardé ; sans fichier, La Parole")
     a.add_argument("--port", type=int, default=0, help="port de la page graphique")
     a.add_argument("--sans-navigateur", action="store_true", help="n'ouvre pas le navigateur")
     o = a.parse_args()

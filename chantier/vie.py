@@ -7,6 +7,7 @@ puis abîme quelque chose de réel. Travailler ensemble rapproche, ou use.
 
 from . import contenu as C
 from . import gravite as G
+from . import infirmerie as INF
 from . import personnel as P
 from . import personnes as PE
 from . import pesanteur as PS
@@ -105,8 +106,8 @@ def _heures(c):
     """Heures utiles par service, selon la compétence, la confiance et la fatigue."""
     base = RYTHMES[c.vie["rythme"]] * (1.1 if c.vie["fatigue"] < 10 else 1 - max(0, c.vie["fatigue"] - 30) / 200) * c.encadrement()[2]
     h = {}
-    for p in c.equipage.values():
-        if p.get("repos", 0) <= c.jour:
+    for nom, p in c.equipage.items():
+        if not INF.malade(c, nom):
             h[p["specialite"]] = h.get(p["specialite"], 0) + base * (0.5 + p["competence"] / 2000) * (0.6 + 0.8 * p["confiance"] / 1000) * P.rendement(p) * PE.ardeur(p)
     from . import commandement as COM  # il a besoin d'une partie de ce fichier
     return {s: n * COM.efficacite(c, s) for s, n in h.items()}
@@ -224,7 +225,7 @@ def _negligence(c, k):
     elif sorte == "malade":
         nom = sorted(c.equipage)[n % len(c.equipage)]
         jours = x / (2 if c.postes.get("medecin") else 1) / max(0.5, 1 + c.effet("soin"))
-        c.equipage[nom]["repos"] = c.jour + P.repos(c, nom, jours)
+        INF.marquer(c, nom, P.repos(c, nom, jours))
         c.decouvrir("epidemie")
     elif sorte == "jours":
         c.mission["duree"] += x

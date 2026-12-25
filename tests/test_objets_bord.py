@@ -133,7 +133,7 @@ class User(unittest.TestCase):
 
     def test_un_soin_prend_un_medicament(self):
         c = neuve()
-        c.equipage["Tomas"]["repos"] = c.jour + 5
+        INF.marquer(c, "Tomas", 5)
         Q.avancer(c)
         medecin = next(n for n, p in c.equipage.items() if p["specialite"] == "medecine")
         avant = total(c, "medicaments")

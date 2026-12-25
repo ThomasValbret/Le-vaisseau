@@ -6,6 +6,6 @@
 - Le client Qt refuse le chantier, les brèches d'essai et les livraisons d'essai. Le combat de la page reste le combat historique ; `--desktop` peut ouvrir `Combat3D`.
 - La page et `--desktop` n'ont pas encore le même tableau de combat. `Combat3D` ne retient pas encore les moteurs à la limite de pesée des essais de carrière.
 - Un feu sur une case non praticable est montré sur la case accessible la plus proche.
-- `python3 -m vaisseau` sans option ouvre encore le prototype de combat historique, pas la carrière.
+- `python3 -m vaisseau` sans option ouvre la carrière. `--texte`, `--combat`, `--abordage`, `--assaut` et `--plan` restent des exercices hors carrière.
 - Pendant un combat non clos, l'accueil refuse : « Pas maintenant : on se bat. » Il faut d'abord reprendre la route.
 - Le scénario d'abordage d'essai peut finir en croisement. L'abordage à bord ne commence que si le corsaire l'emporte.

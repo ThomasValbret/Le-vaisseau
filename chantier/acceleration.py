@@ -13,6 +13,7 @@ from objets import configurations as CF
 
 from . import contenu as C
 from . import histoire as H
+from . import infirmerie as INF
 from . import personnel as P
 from . import personnes as PE
 from . import pesanteur as PS
@@ -249,8 +250,7 @@ def consequences(c, avant, apres):
             continue
         c.noter(f"{nom} : {TEXTES[rang][0].lower() + TEXTES[rang][1:]}")
         if not capitaine:
-            f = c.equipage[nom]
-            f["repos"] = max(f.get("repos", 0), c.jour + P.repos(c, nom, max(1, JOURS[rang] // medecin)))
+            INF.marquer(c, nom, P.repos(c, nom, max(1, JOURS[rang] // medecin)))
             touches.append(nom)
     touches = [n for n in touches if n in c.equipage]
     if touches and c.vie.get("g_valides"):  # le capitaine l'avait ordonné

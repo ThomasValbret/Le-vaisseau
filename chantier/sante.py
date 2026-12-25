@@ -1139,6 +1139,154 @@ def journee(c, jours=1):
     return avancer(c, jours * JOUR)
 
 
+def presente(c):
+    """Vrai quand les corps anatomiques tiennent déjà le bord. N'ouvre pas la santé."""
+    gens = ((getattr(c, "vie", None) or {}).get("sante") or {}).get("gens")
+    return bool(gens)
+
+
+def corps(c, nom):
+    return (((getattr(c, "vie", None) or {}).get("sante") or {}).get("gens") or {}).get(nom)
+
+
+def charge(p):
+    """Charge encore ouverte : tissus atteints et infections non résolues."""
+    if not p or p.get("decede"):
+        return 10000.0 if p and p.get("decede") else 0.0
+    total = 0.0
+    for lesion in p.get("lesions", ()):
+        total += sum(t["vivant"] + t["necrose"] for t in lesion["tissus"].values())
+    for infection in p.get("infections", ()):
+        if not infection.get("resolue"):
+            total += float(infection.get("charge", 0))
+    return total
+
+
+def vivant(p):
+    """Dommage encore réversible. La nécrose reste, mais elle ne tient pas le repos à elle seule."""
+    if not p or p.get("decede"):
+        return 0.0
+    total = 0.0
+    for lesion in p.get("lesions", ()):
+        total += sum(t["vivant"] for t in lesion["tissus"].values())
+    for infection in p.get("infections", ()):
+        if not infection.get("resolue"):
+            total += float(infection.get("charge", 0))
+    return total
+
+
+def atteint(c, nom):
+    """Indisponible dès qu'un corps suivi n'est plus en état de servir."""
+    p = corps(c, nom)
+    if not p:
+        return False
+    if p.get("decede"):
+        return True
+    if vivant(p) >= 20:
+        return True
+    cap = _capacites(p)
+    return min(cap["conscience"], cap["mobilite"], cap["manipulation"]) < 700
+
+
+def jours_projetes(c, nom):
+    """Lecture du repos, tirée du corps. Ce n'est pas un second registre."""
+    p = corps(c, nom)
+    if not p or p.get("decede"):
+        return 0
+    reste = vivant(p)
+    if reste < 20 and not atteint(c, nom):
+        return 0
+    return max(1, int(round(reste / 135)))
+
+
+def projeter_repos(c, nom):
+    """Écrit le repos comme simple reflet du corps, pour les écrans qui le lisent encore."""
+    f = c.capitaine if nom == c.capitaine["nom"] else c.equipage.get(nom)
+    if not f:
+        return 0
+    jours = jours_projetes(c, nom)
+    if jours:
+        f["repos"] = c.jour + jours
+        f["repos_corps"] = True
+    elif f.pop("repos_corps", False):
+        f["repos"] = min(int(f.get("repos", 0) or 0), c.jour)
+    return jours
+
+
+def blesser_jours(c, nom, jours, cle=None):
+    """Ouvre une lésion de bord dont le dommage réversible se lit ensuite en jours de repos.
+
+    Ce n'est pas un trauma de combat : la lésion ne saigne pas, pour que le repos suive la cicatrisation.
+    """
+    jours = max(1, int(jours))
+    minute = int((corps(c, nom) or {}).get("minute") or ((c.vie.get("quarts") or {}).get("minute") or 0))
+    manque = max(0, jours - jours_projetes(c, nom))
+    base = cle or f"repos|{c.jour}|{nom}|{jours}|{minute}"
+    n = 0
+    while manque > 0 and n < 6:
+        part = min(manque, 19)
+        gravite = min(1000, max(1, int(round(part * 51))))
+        lesion = evenement(c, nom, f"{base}|{n}", "thorax", "contondant", gravite, "muscle", minute, etiologie="bord")
+        if lesion:
+            lesion["hemorragie_interne"] = 0.0
+            lesion["hemorragie_externe"] = 0.0
+        manque = max(0, jours - jours_projetes(c, nom))
+        n += 1
+        if not lesion:
+            break
+    return projeter_repos(c, nom)
+
+
+def absorber_repos(c):
+    """Un repos encore écrit sans lésion devient une atteinte du corps, puis le repos n'est plus qu'une projection."""
+    if not presente(c):
+        return
+    noms = [c.capitaine["nom"], *c.equipage]
+    for nom in noms:
+        f = c.capitaine if nom == c.capitaine["nom"] else c.equipage[nom]
+        reste = max(0, int(f.get("repos", 0) or 0) - c.jour)
+        if reste and not atteint(c, nom) and not (corps(c, nom) or {}).get("decede"):
+            blesser_jours(c, nom, reste, cle=f"repos|{c.jour}|{nom}|{reste}")
+        else:
+            projeter_repos(c, nom)
+
+
+def assister_cicatrisation(c, nom, jours):
+    """Le lit et le soin retirent une part de dommage réversible, lue ensuite en jours."""
+    p = corps(c, nom)
+    if not p or p.get("decede"):
+        return
+    reste = max(0.0, float(jours)) * 135
+    for lesion in p.get("lesions", ()):
+        for etat in lesion["tissus"].values():
+            if reste <= 0:
+                break
+            pris = min(etat["vivant"], reste)
+            etat["vivant"] -= pris
+            reste -= pris
+    projeter_repos(c, nom)
+
+
+def avancer_nuit_si_besoin(c):
+    """Une nuit d'infirmerie fait avancer les corps qui n'ont pas déjà vécu la journée."""
+    if not presente(c):
+        return
+    etat = c.vie["sante"]
+    gens = etat.get("gens") or {}
+    if not gens:
+        return
+    p = next(iter(gens.values()))
+    deja = etat.get("minute_nuit")
+    depart = p.get("arrivee", p["minute"])
+    if deja is None:
+        manque = p["minute"] < depart + 1000
+    else:
+        manque = p["minute"] < deja + 1000
+    if manque:
+        avancer(c, JOUR)
+    etat["minute_nuit"] = next(iter(etat["gens"].values()))["minute"]
+
+
 # ---------------------------------------------------------------------------
 # Étiologies, maladies chroniques, expositions et interactions
 # ---------------------------------------------------------------------------

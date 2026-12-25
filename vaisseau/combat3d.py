@@ -171,6 +171,11 @@ class Combat3D(Bataille):
         # En carrière, les modules, les corps et la limite d'accélération restent ceux du combat historique.
         # Le volume reçoit ensuite les pertes, sans réécrire le tableau de combat.
         if getattr(self.carriere,"c",None) is not None:
+            # Une arme déjà convertie garde l'état du volume, même détruite.
+            s=self.sim
+            for x,u in zip(self.montures,self.ids_montures):
+                m=s.machines.get(u)
+                x["etat"]=clamp(m.objet.etat) if m else 0
             return
         s=self.sim
         for k in self.p.modules:self.p.modules[k]=self._module(k)

@@ -111,7 +111,12 @@ def _soigner(c, pertes):
         if personnel:
             jours = personnel.repos(c, nom, jours)
             personnel.blessure(c, nom)
-        c.equipage[nom]["repos"] = max(c.equipage[nom].get("repos", 0), c.jour + jours)
+        if corps is not None:
+            # Le corps porte déjà la lésion. Le repos n'est plus qu'une lecture.
+            SANTE.projeter_repos(c, nom)
+            jours = max(jours, SANTE.jours_projetes(c, nom))
+        else:
+            c.equipage[nom]["repos"] = max(c.equipage[nom].get("repos", 0), c.jour + jours)
         lignes.append(f"{nom} est blessé·e : {jours} jours de repos.")
     for nom in morts:
         if hasattr(c, "mourir"):

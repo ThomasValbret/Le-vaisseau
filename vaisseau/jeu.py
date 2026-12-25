@@ -532,7 +532,7 @@ class Jeu:
         c = self.c
         if c.mission or not c.acte:
             return None
-        repos = [n for n, f in c.equipage.items() if f.get("repos", 0) > c.jour]
+        repos = [n for n in c.equipage if INF.malade(c, n)]
         return {"lieu": c.lieu, "jour": c.jour, "credits": c.credits, "actes": c.acte, "grade": c.grade["nom"],
                 "equipage": len(c.equipage) + 1, "repos": repos, "journal": [t for _, t in c.journal[-8:]]}
 
@@ -562,7 +562,7 @@ class Jeu:
         moyen, delai = Q.canal(c, nom)
         r = {"nom": nom, "grade": f["grade"], "specialite": f["specialite"], "postes": list(postes.values()), "dossier": dossier, "gestion": passerelle.personne(c, nom), "case": g["case"], "trace": g["trace"], "fait": Q.decrire(c, nom),
                 "ordre": g["ordre"] and dire_ordre(g["ordre"]), "file": [dire_ordre(o) for o in g["file"]], "en_chemin": [dire_ordre(m["ordre"]) for m in g["messages"]],
-                "taches": g["taches"], "quart": g["quart"], "moment": Q.moment(c, nom), "repos": max(0, f.get("repos", 0) - c.jour), "canal": moyen, "delai": delai,
+                "taches": g["taches"], "quart": g["quart"], "moment": Q.moment(c, nom), "repos": INF.jours(c, nom), "canal": moyen, "delai": delai,
                 "porte": g.get("porte") and {"objet": g["porte"]["objet"], "nom": OB.fiche(g["porte"]["objet"]).nom, "nombre": g["porte"]["nombre"]}, "vu": None}
         if vu:   # hors de vue : on garde la dernière image, et rien de ce qui se passe depuis
             quand = f"{vu['minute'] // 60:02} h {vu['minute'] % 60:02}" + ("" if vu["jour"] == c.jour else f", jour {vu['jour']}")

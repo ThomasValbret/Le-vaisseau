@@ -624,6 +624,8 @@ def executer(c, ligne):
         if cmd == "gravite":
             if args[:2] == ["bottes", "oui"] and not c.technos["bottes_magnetiques"]:
                 raise Interdit("Personne ne sait encore faire des bottes magnétiques : il faut le découvrir.")
+            if args[:2] == ["bottes", "oui"] and G.paires_bottes(c) <= 0:
+                raise Interdit("Il faut d'abord fabriquer des bottes. Le drapeau du bord ne suffit pas.")
             return c, G.commande(c, args), True
         if cmd == "repas":
             return c, INT.commande(c, args), True

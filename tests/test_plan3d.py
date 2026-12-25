@@ -88,6 +88,9 @@ class Bottes(unittest.TestCase):
         self.assertIn("découvrir", executer(c, "gravite bottes oui")[1])
         c.bord.etats["bottes_magnetiques"] = 2
         PS.equiper(c)
+        self.assertFalse(PS.bottes(c))
+        PS.fabriquer_bottes(c, 1)
+        c.vie.setdefault("gravite", {})["bottes"] = True
         self.assertTrue(PS.bottes(c))
 
 

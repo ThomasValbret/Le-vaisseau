@@ -25,9 +25,26 @@ def malade(c, nom):
     return jours(c, nom) > 0
 
 
+def marquer(c, nom, jours):
+    """Inscrit une atteinte. Quand le corps est suivi, c'est lui qui porte la blessure."""
+    jours = max(1, int(round(jours)))
+    if SA.presente(c):
+        return SA.blesser_jours(c, nom, jours)
+    f = c.capitaine if nom == c.capitaine["nom"] else c.equipage[nom]
+    f["repos"] = max(f.get("repos", 0), c.jour + jours)
+    return jours
+
+
 def jours(c, nom):
     f = c.capitaine if nom == c.capitaine["nom"] else c.equipage[nom]
-    return max(0, f.get("repos", 0) - c.jour)
+    histo = max(0, f.get("repos", 0) - c.jour)
+    if SA.presente(c) and SA.corps(c, nom):
+        # Le corps décide de la blessure. Un repos plus long ne reste que s'il n'y a plus d'atteinte, pour une sanction.
+        anatomie = SA.jours_projetes(c, nom)
+        if anatomie:
+            return anatomie
+        return 0 if f.get("repos_corps") else histo
+    return histo
 
 
 def lits(plan):
@@ -139,6 +156,9 @@ def a_soigner(c):
 def nuit(c, hier):
     """À minuit, une fois le jour compté : ce que chacun a vraiment guéri. Renvoie [(nom, texte, pause)]."""
     r = []
+    anatomie = SA.presente(c)
+    if anatomie:
+        SA.avancer_nuit_si_besoin(c)
     for nom, g in list(c.vie["quarts"]["gens"].items()):
         s = g.get("soin")
         if not s or nom != c.capitaine["nom"] and nom not in c.equipage:
@@ -149,26 +169,48 @@ def nuit(c, hier):
         if s["ou"] == "couchette" and reste <= LEGER and not s["infection"]:
             base = 1.0
         f = c.capitaine if nom == c.capitaine["nom"] else c.equipage[nom]
-        s["avance"] += base + plus * q - 1
-        n = int(s["avance"])
-        s["avance"] -= n
-        f["repos"] = max(c.jour, f.get("repos", 0) - n)
+        if anatomie:
+            # Le repos ne guérit plus à côté du corps : le lit et le soin retirent du dommage réversible.
+            SA.assister_cicatrisation(c, nom, base + plus * q)
+        else:
+            s["avance"] += base + plus * q - 1
+            n = int(s["avance"])
+            s["avance"] -= n
+            f["repos"] = max(c.jour, f.get("repos", 0) - n)
         if s["infection"]:
             s["infection"] += 220 - round((300 + (100 if s["ou"] == "lit" else 0)) * (0.5 + q) if soigne else 0)
+            corps = SA.corps(c, nom) if anatomie else None
+            if corps and not corps.get("decede") and not any(i.get("source") == "infirmerie" and not i.get("resolue") for i in corps.get("infections", ())):
+                try:
+                    SA.infecter(c, nom, "bacterie", max(1, int(s["infection"])), int(corps.get("minute", 0)), source="infirmerie")
+                except ValueError:
+                    pass
             if s["infection"] <= 0:
                 s["infection"] = 0
+                if corps:
+                    for infection in corps.get("infections", ()):
+                        if infection.get("source") == "infirmerie":
+                            infection["resolue"] = True
+                            infection["charge"] = 0
                 r.append((nom, f"L'infection de {nom} est vaincue.", False))
             elif s["infection"] >= MORTELLE and nom in c.equipage:
+                if anatomie:
+                    SA.declarer_deces(c, nom, "une infection que personne n'a arrêtée")
                 c.mourir(nom, "une infection que personne n'a arrêtée")
                 r.append((nom, f"{nom} est mort·e de son infection.", True))
                 continue
             else:
-                f["repos"] = max(f["repos"], c.jour + 3)
+                if not anatomie:
+                    f["repos"] = max(f["repos"], c.jour + 3)
+                elif SA.corps(c, nom):
+                    SA.projeter_repos(c, nom)
                 if s["infection"] >= 600:
                     r.append((nom, f"L'infection de {nom} gagne. Sans soins, c'est une affaire de jours.", True))
         elif reste >= GRAVE and tirage(c.graine, "infection", nom, c.jour) % 100 < INFECTION[s["ou"]] * (1 - q):
             s["infection"] = 250
             r.append((nom, f"La plaie de {nom} s'infecte.", True))
+        elif anatomie:
+            SA.projeter_repos(c, nom)
     return r
 
 

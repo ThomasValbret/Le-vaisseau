@@ -14,6 +14,7 @@ from chantier import quarts as Q
 from chantier import repas as RP
 from chantier import savoir as S
 from chantier import contenu as C
+from chantier import infirmerie as INF
 from chantier import sante as SA
 from chantier import vie as V
 from chantier.carriere import Carriere
@@ -683,9 +684,8 @@ class Pesanteur(unittest.TestCase):
         self.assertEqual(len(lesions), 1)
         _soigner(c, {nom: (220, False)})
         self.assertEqual(len(c.vie["sante"]["gens"][nom]["lesions"]), 1)
-        c.equipage[nom]["repos"] = c.jour + 8
+        INF.marquer(c, nom, 8)
         Q.avancer(c, 1, 1)
-        from chantier import infirmerie as INF
         INF.soigner(c, c.capitaine["nom"], nom, True)
         self.assertTrue(c.vie["sante"]["gens"][nom].get("analgesie") or lesions)
 
@@ -705,8 +705,10 @@ class Pesanteur(unittest.TestCase):
         nom = next(iter(c.equipage))
         autre = next(n for n in c.equipage if n != nom)
         c.bord.etats["bottes_magnetiques"] = 2
-        c.technos["bottes_magnetiques"] = C.COMPRIS
         PS.equiper(c)
+        self.assertFalse(PS.bottes(c))
+        PS.fabriquer_bottes(c, 1)
+        c.vie.setdefault("gravite", {})["bottes"] = True
         self.assertTrue(PS.bottes(c))
         self.assertFalse(PS.bottes_de(c, nom))
         PS.porter_bottes(c, nom, True)
@@ -771,6 +773,53 @@ class Pesanteur(unittest.TestCase):
         with self.assertRaises(ValueError):
             p.entretenir_drone("d2")
         self.assertEqual(p.drones_3d["d2"]["statut"], "perdu")
+
+    def test_une_tourelle_detruite_ne_revient_pas_du_catalogue(self):
+        c = Carriere("trace")
+        c.bord.etats["tir_rapproche"] = C.COMPRIS
+        pose = None
+        for x in range(c.vaisseau.largeur):
+            for y in range(c.vaisseau.hauteur):
+                try:
+                    c.vaisseau.verifier_pose((x, y), "arme", "acier")
+                except Interdit:
+                    continue
+                pose = (x, y)
+                break
+            if pose:
+                break
+        self.assertIsNotNone(pose)
+        c.vaisseau.placer(pose, "arme", "acier")
+        Q.activer(c)
+        B3.ouvrir(c)
+        armes = [m for m in c.bord3d.machines.values() if m.objet.type == "arme"]
+        self.assertTrue(armes)
+        for m in armes:
+            m.objet.etat = 0
+        for _, t in c.vaisseau.tuiles():
+            if t["type"] == "arme":
+                t["etat"] = 0
+        combat = Combat3D(PartieHybride(c), "chasseur")
+        self.assertEqual(len(combat.ids_montures), len(armes))
+        self.assertTrue(all(c.bord3d.machines[u].objet.etat == 0 for u in combat.ids_montures))
+        self.assertTrue(combat.montures)
+        self.assertTrue(all(x["etat"] == 0 for x in combat.montures))
+
+    def test_le_repos_ne_guérit_plus_a_cote_du_corps(self):
+        c = Carriere("trace")
+        Q.activer(c)
+        nom = next(iter(c.equipage))
+        INF.marquer(c, nom, 6)
+        self.assertTrue(INF.malade(c, nom))
+        c.equipage[nom]["repos"] = c.jour
+        self.assertTrue(INF.malade(c, nom))
+        self.assertGreater(SA.vivant(SA.corps(c, nom)), 20)
+
+    def test_une_commande_de_carriere_passe_par_la_vue(self):
+        p = PartieHybride.nouvelle("trace")
+        texte = p.commande("journal")
+        self.assertTrue(texte)
+        self.assertIn("Terre", p.commande("etat"))
 
     def test_une_reparation_ne_change_pas_la_geometrie(self):
         c = self._bord()

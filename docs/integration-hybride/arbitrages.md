@@ -18,11 +18,11 @@ Le catalogue (`fixe`, `sanglee`, …) fait foi. Sur *La Parole*, qui vit en apes
 
 ## La Parole à trois ponts
 
-Le dossier `docs/a-faire` dit que les trois ponts conviennent, à condition de remettre cabine, capteur, soutes et masse du catalogue. Le plan `la_parole()` du banc 3D pèse 314 t contre 841 t. Tant que ces écarts ne sont pas corrigés, la carrière garde le plan historique de *La Parole*, converti sans l'aplatir.
+Le dossier `docs/a-faire` dit que les trois ponts conviennent, à condition de remettre cabine, capteur, soutes et masse du catalogue. Le plan `la_parole()` du banc 3D a maintenant une cabine, un capteur et quatre soutes, et pèse 339 t contre 861 t pour le départ converti. Accorder la masse reviendrait à redessiner ce plan ou le départ. La carrière garde le plan historique de *La Parole*, converti sans l'aplatir.
 
 ## Santé
 
-`thomas-kimi-santé` n'apporte pas de second système de blessures utilisable. La santé historique reste en place. Pas de second modèle anatomique.
+En quarts, `chantier/sante.py` porte la blessure. Une lésion de bord ne saigne pas : le repos se lit sur le dommage réversible, et le lit ou le soin accélèrent cette cicatrisation. Une carrière encore en jours, sans corps suivis, garde le repos historique. Une sanction peut encore écrire un repos sans lésion.
 
 ## TypeScript
 

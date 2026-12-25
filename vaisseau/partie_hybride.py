@@ -17,6 +17,7 @@ from chantier import quarts as Q
 from chantier import repas as RP
 from chantier import savoir as S
 from chantier.carriere import Carriere
+from chantier.interface import executer
 from chantier.histoire import tirage
 from chantier.spatial3d import add, mul
 from chantier.vaisseau import Interdit
@@ -352,11 +353,13 @@ class PartieHybride:
         if nom:
             voulu = not PS.bottes_de(self.c, nom)
             if voulu and not PS.bottes(self.c):
-                self.c.vie.setdefault("gravite", {})["bottes"] = True
+                raise Interdit("Il faut des bottes fabriquées et l'accord du bord. Le drapeau seul ne suffit pas.")
             PS.porter_bottes(self.c, nom, voulu)
             B3.synchroniser(self.c)
             return voulu
         voulu = not PS.bottes(self.c)
+        if voulu and PS.paires(self.c) <= 0:
+            raise Interdit("Aucune paire à bord. Fabriquez des bottes avant de les autoriser.")
         self.c.vie.setdefault("gravite", {})["bottes"] = voulu
         B3.synchroniser(self.c)
         return voulu
@@ -366,6 +369,13 @@ class PartieHybride:
 
     def nouvelles_monde(self):
         return [t for _, t in self.c.journal[-8:]]
+
+    def commande(self, ligne):
+        """Une commande de carrière, la même que la page et le terminal."""
+        self.c, texte, _ = executer(self.c, ligne)
+        if getattr(self.c, "bord3d", None) is not None:
+            B3.actualiser(self.c)
+        return texte
 
     def actualiser_commandement(self):
         return None

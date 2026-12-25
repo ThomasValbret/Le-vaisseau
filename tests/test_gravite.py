@@ -119,7 +119,13 @@ class VieEnVol(unittest.TestCase):
         self.assertFalse(G.bottes(self.c))
         self.c.bord.etats["bottes_magnetiques"] = 2
         PS.equiper(self.c)
+        self.c.vie.setdefault("gravite", {})["bottes"] = True
+        self.assertFalse(G.bottes(self.c))  # le drapeau seul n'autorise rien
+        sans = vie.besoins(self.c)
+        PS.fabriquer_bottes(self.c, 1)
+        self.lire("bottes oui")
         normal = vie.besoins(self.c)
+        self.assertLess(normal["pieces"], sans["pieces"])
         self.lire("bottes non")
         self.assertGreater(vie.besoins(self.c)["pieces"], normal["pieces"])
         self.assertEqual(vie.besoins(self.c)["radio"], normal["radio"])

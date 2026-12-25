@@ -15,6 +15,7 @@ from objets import configurations as CF
 
 from . import contenu as C
 from . import gravite as GR
+from . import objets_bord as OB
 from .vaisseau import COTE, SEUIL_MARCHE, Interdit, etage
 
 G = 9.80665
@@ -119,39 +120,79 @@ def adherence(v):
 
 
 def bottes(c):
-    """Des bottes aux pieds : il faut d'abord savoir les faire."""
-    return bool(c.technos["bottes_magnetiques"]) and GR.bottes(c)
+    """Des bottes utilisables : technique, paires possédées, et accord du bord. Le drapeau seul ne suffit pas."""
+    return GR.bottes(c)
+
+
+def paires(c):
+    return GR.paires_bottes(c)
+
+
+def surface_compatible(c, nom=None):
+    """Les bottes ne tiennent que sur un sol qui les prend. Sans case, on regarde le pont moyen."""
+    if nom and "quarts" in getattr(c, "vie", {}):
+        g = c.vie["quarts"]["gens"].get(nom)
+        if g:
+            sol = c.vaisseau.cases.get(tuple(g["case"]), {}).get("structure")
+            if sol:
+                return prise(sol) > 0
+    return adherence(c.vaisseau) > 0
 
 
 def bottes_de(c, nom):
-    """Une personne ne marche en bottes que si le bord les a et qu'elle les porte."""
-    if not bottes(c):
+    """Une personne ne marche en bottes que si le bord les a, qu'elle les porte, et que le sol les prend."""
+    if not bottes(c) or not surface_compatible(c, nom):
         return False
     portees = c.vie.get("bottes_portees") or {}
-    if nom in portees:
-        return bool(portees[nom])
-    return False
+    return bool(portees.get(nom))
 
 
 def porter_bottes(c, nom, oui=True):
-    """Chausse ou retire les bottes d'une personne. Sans la technique, personne n'en a."""
+    """Chausse ou retire les bottes d'une personne. Il faut une paire libre."""
     if not bottes(c):
-        raise ValueError("Personne ne sait encore faire des bottes magnétiques.")
-    c.vie.setdefault("bottes_portees", {})[nom] = bool(oui)
+        raise ValueError("Il faut la technique, des bottes à bord, et l'accord de les porter.")
+    portees = c.vie.setdefault("bottes_portees", {})
+    if oui:
+        deja = sum(1 for v in portees.values() if v)
+        if not portees.get(nom) and deja >= paires(c):
+            raise ValueError("Il n'y a pas assez de paires pour tout le monde.")
+        if not surface_compatible(c, nom):
+            raise ValueError("Ces bottes ne tiennent pas sur ce sol.")
+    portees[nom] = bool(oui)
     return bool(oui)
 
 
+def fabriquer_bottes(c, n=1):
+    """Fabrique des paires contre des composants. Rien n'est donné à la découverte."""
+    if not c.technos["bottes_magnetiques"]:
+        raise Interdit("Personne ne sait encore faire des bottes magnétiques.")
+    n = max(1, int(n))
+    cout = 2 * n
+    if "quarts" in c.vie:
+        if OB.nombre(c, "composants") < cout:
+            raise Interdit("Il faut des composants pour fabriquer des bottes.")
+        OB.consommer(c, "composants", cout)
+    elif c.credits < 20 * n:
+        raise Interdit("Il faut des crédits pour fabriquer des bottes.")
+    else:
+        c.credits -= 20 * n
+    stock = c.vie.setdefault("bottes", {"paires": 0})
+    stock["paires"] = paires(c) + n
+    return stock["paires"]
+
+
 def equiper(c):
-    """La Parole suit gravite.py, qui suppose des bottes : on les lui ôte tant qu'on ne sait pas les faire, on les rend ensuite."""
+    """La découverte n'accorde pas les bottes. On les retire tant qu'elles ne sont pas sues, possédées et autorisées."""
     if not GR.actif(c):
         g = c.vie.get("gravite")
         if g and set(g) <= {"bottes", "sans_bottes"}:
             del c.vie["gravite"]
         return
-    if not c.technos["bottes_magnetiques"]:
-        c.vie.setdefault("gravite", {}).update(bottes=False, sans_bottes=True)
-    elif c.vie.get("gravite", {}).pop("sans_bottes", False):
-        c.vie["gravite"]["bottes"] = True
+    g = c.vie.setdefault("gravite", {})
+    if not c.technos["bottes_magnetiques"] or paires(c) <= 0:
+        g.update(bottes=False, sans_bottes=True)
+    else:
+        g.pop("sans_bottes", None)
 
 
 def couches(v):
@@ -224,7 +265,7 @@ def ecran(c):
         if t["tours_minute"]:
             tete = t["g"] * 1.8 / t["rayon"]
             lignes.append(f"  On y pèse {tete:.2f} g de moins à la tête qu'aux pieds. Au-delà de {TOURS_CONFORT:.0f} tours, tout le monde a la nausée.")
-    lignes.append(f"Bottes magnétiques : elles tiennent sur {adherence(v):.0%} des ponts, ceux en acier." + ("" if GR.bottes(c) else " Elles sont coupées."))
+    lignes.append(f"Bottes magnétiques : {paires(c)} paire(s), prise sur {adherence(v):.0%} des ponts." + ("" if GR.bottes(c) else " Elles ne sont pas en service."))
     usure = max((fonte(f) for f in (c.capitaine, *c.equipage.values())), default=0)
     if usure > 0.05:
         lignes.append(f"À force de flotter, le plus atteint a perdu {usure:.1f} g de tolérance.")

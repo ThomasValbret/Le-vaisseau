@@ -14,7 +14,7 @@ from PySide6.QtCore import Qt, QPointF, QRectF, Signal, QTimer
 from PySide6.QtGui import QPainter, QColor, QPen, QBrush, QPolygonF, QPixmap, QRadialGradient, QPainterPath
 from PySide6.QtWidgets import (QDialog,QWidget,QVBoxLayout,QHBoxLayout,QGridLayout,
     QPushButton,QLabel,QComboBox,QSpinBox,QDoubleSpinBox,QCheckBox,QSplitter,
-    QScrollArea,QFileDialog,QMessageBox,QInputDialog,QGroupBox,QFormLayout,QApplication,QPlainTextEdit,QTabWidget)
+    QScrollArea,QFileDialog,QMessageBox,QInputDialog,QGroupBox,QFormLayout,QApplication,QPlainTextEdit,QTabWidget,QLineEdit)
 
 from chantier import bord3d as B3
 from chantier import contenu as CT, machines
@@ -591,6 +591,26 @@ class Atelier3D(QDialog):
         self.bouton(l,"Nommer / relever un officier",self.nommer_officier)
         self.bouton(l,"Réparer à quai",lambda:self.partie.reparer_a_quai())
         self.bouton(l,"Passer un jour à quai",lambda:self.partie.passer_a_quai(1))
+        self.bouton(l,"Journal",lambda:self.lire_commande("journal"))
+        self.bouton(l,"Équipage et postes",lambda:self.lire_commande("equipage"))
+        self.bouton(l,"État du bord",lambda:self.lire_commande("etat"))
+        self.saisie=QLineEdit();self.saisie.setPlaceholderText("Commande de carrière : port, journal, personnel, chantier…")
+        self.saisie.returnPressed.connect(self.executer_saisie)
+        l.addWidget(self.saisie)
+        self.bouton(l,"Exécuter la commande",self.executer_saisie)
+        self.reponse_commande=QPlainTextEdit();self.reponse_commande.setReadOnly(True);self.reponse_commande.setMaximumHeight(140)
+        l.addWidget(self.reponse_commande)
+
+    def lire_commande(self,ligne):
+        commande=getattr(self.partie,"commande",None)
+        if not commande:
+            raise ValueError("Cette vue ne tient pas la carrière.")
+        self.reponse_commande.setPlainText(commande(ligne) or "")
+
+    def executer_saisie(self):
+        ligne=self.saisie.text().strip()
+        if ligne:
+            self.lire_commande(ligne)
 
     def technologies(self):
         self.horloge.stop()

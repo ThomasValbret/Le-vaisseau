@@ -294,7 +294,7 @@ def proposer(c):
     """Ce que le second suggère : {nom: [tâches]}. Ne change rien : au capitaine d'accepter."""
     activer(c)
     b, heures = V.besoins(c), V.RYTHMES[c.vie["rythme"]]
-    libre = {n: float(heures) for n, p in c.equipage.items() if p.get("repos", 0) <= c.jour}
+    libre = {n: float(heures) for n, p in c.equipage.items() if not INF.malade(c, n)}
     r = {n: [] for n in c.equipage}
     ordre = sorted(b, key=lambda k: (-V.priorite(c, k), -c.vie["retards"].get(k, 0), -b[k]))
     for metier in (True, False):  # les gens du métier d'abord, puis qui a du temps
@@ -399,7 +399,7 @@ def ordonner(c, nom, ordre, ensuite=False):
     """Un ordre immédiat, ou à la suite de la file. Renvoie (nom, moyen, minutes avant qu'il arrive)."""
     q, plan = activer(c), Plan(c)
     nom = _personne(c, nom)
-    if _fiche(c, nom).get("repos", 0) > c.jour:
+    if INF.malade(c, nom):
         raise Interdit(f"{nom} est blessé·e ou malade, et ne peut pas se lever.")
     o = _verifier(c, nom, ordre, plan)
     moyen, delai = canal(c, nom, plan)
@@ -505,7 +505,7 @@ def reunir(c):
     q["reunion"] = c.jour
     n = 0
     for nom, p in c.equipage.items():
-        if p.get("repos", 0) <= c.jour:
+        if not INF.malade(c, nom):
             ordonner(c, nom, {"quoi": "aller", "case": q["gens"][chef]["case"]})
             n += 1
     if c.jour - q.get("derniere", -9) >= 5:  # trop de réunions lassent
@@ -904,7 +904,11 @@ def _eteindre(c, plan, nom, g, o):
         f[-1] -= 20
     if tirage(c.graine, "brulure", nom, c.jour, c.vie["quarts"]["minute"]) % 1000 < f[-1] // 12:
         p = _fiche(c, nom)
-        p["repos"] = max(p.get("repos", 0), c.jour) + P.repos(c, nom, 3) if nom in c.equipage else p.get("repos", 0)
+        jours = P.repos(c, nom, 3) if nom in c.equipage else 0
+        if SA.presente(c) and nom in c.equipage:
+            SA.blesser_jours(c, nom, max(1, int(round(jours))), cle=f"brulure|{c.jour}|{nom}|{c.vie['quarts']['minute']}")
+        elif nom in c.equipage:
+            p["repos"] = max(p.get("repos", 0), c.jour) + jours
     return False
 
 
@@ -1055,7 +1059,7 @@ def avancer(c, minutes=1, pas=1):
 def _jour(c):
     """Minuit : le moteur de la carrière compte ce qui a été fait."""
     q, avant, r = c.vie["quarts"], len(c.journal), []
-    hier, voyage, blesses = c.jour, q["voyage"], {n for n, p in c.equipage.items() if p.get("repos", 0) > c.jour}
+    hier, voyage, blesses = c.jour, q["voyage"], {n for n in c.equipage if INF.malade(c, n)}
     if c.mission and voyage:
         c._route(1)
         voyage["jours"] -= 1
@@ -1079,7 +1083,7 @@ def _jour(c):
             OB.ravitailler(c, plan)
     r += [_evenement("journal", t) for _, t in c.journal[avant:]]
     for n, p in c.equipage.items():
-        if p.get("repos", 0) > c.jour and n not in blesses:
+        if INF.malade(c, n) and n not in blesses:
             r.append(_evenement("blesse", f"{n} est blessé·e ou malade.", n, q["gens"].get(n), pause=True))
     if c.mission and c.etape():
         r.append(_evenement("decision", "On attend votre décision.", pause=True))

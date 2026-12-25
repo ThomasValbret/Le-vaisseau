@@ -9,7 +9,7 @@ from chantier.vaisseau import Interdit
 
 def blesser(c, **jours):
     for nom, j in jours.items():
-        c.equipage[nom]["repos"] = c.jour + j
+        INF.marquer(c, nom, j)
 
 
 def neuve(lits=1, **jours):

@@ -142,8 +142,15 @@ def empechements(c, mission):
     return []
 
 
+def paires_bottes(c):
+    return int(((getattr(c, "vie", None) or {}).get("bottes") or {}).get("paires", 0))
+
+
 def bottes(c):
-    return c.vie.get("gravite", {}).get("bottes", True)
+    """Le drapeau du bord n'autorise plus rien seul : il faut la technique, des paires, puis l'accord."""
+    if not c.technos["bottes_magnetiques"] or paires_bottes(c) <= 0:
+        return False
+    return bool(c.vie.get("gravite", {}).get("bottes", False))
 
 
 def ajuster_taches(c, besoins):
@@ -361,7 +368,14 @@ def commande(c, args):
     """Commande 'gravite' du terminal. Seul le réglage des bottes change la partie."""
     if not actif(c):
         return "Ce modèle n’a pas encore de profil de pesanteur. Le garant initial en dispose."
+    if args[:2] == ["bottes", "fabriquer"]:
+        n = int(args[2]) if len(args) > 2 and args[2].isdigit() else 1
+        from . import pesanteur as PS
+        faites = PS.fabriquer_bottes(c, n)
+        return f"{faites} paire(s) de bottes magnétiques à bord. Chacun les chausse à part."
     if len(args) == 2 and args[0] == "bottes" and args[1] in ("oui", "non"):
+        if args[1] == "oui" and (not c.technos["bottes_magnetiques"] or paires_bottes(c) <= 0):
+            raise Interdit("Il faut la technique et des bottes vraiment à bord. Le seul ordre ne suffit pas.")
         c.vie.setdefault("gravite", {})["bottes"] = args[1] == "oui"
         return "Bottes magnétiques actives sur acier." if bottes(c) else "Bottes désactivées. Déplacement par mains courantes."
     if args == ["sieges"]:
