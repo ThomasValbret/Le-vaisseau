@@ -18,6 +18,8 @@ from . import carte as CA
 from . import contenu as C
 from . import dossiers as D
 from . import flotte as F
+from . import gravite as G
+from . import intendance as INT
 from . import histoire as H
 from . import machines as M
 from . import personnel as P
@@ -43,6 +45,9 @@ BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           rythme calme|normal|force           heures de service par jour, contre la fatigue
           priorite TÂCHE|SERVICE NIVEAU       haute, normale, basse ou arret
           quart TÂCHE                         la tâche que vous partagez avec l'équipage
+          gravite [vol 0..100] [X,Y]          appuis, sangles, pression et prévision de vol
+          repas | repas collectif|personnel | repas matin oui|non
+          repas attribuer NOM N               service, faim et rations supplémentaires
 COMMANDER capitaine | verser N                vous, votre épargne, et ce que vous en donnez au vaisseau
           camp | rallier CAMP                 pour qui l'on navigue : onu, service, corsaire ou pirate
           agrandir                            achète une cale plus grande, quand l'ONU ne la donne plus
@@ -237,7 +242,7 @@ def ecran_monde(c):
 
 
 def ecran_vie(c):
-    v, couv = c.vie, V.couverture(c)
+    v, couv = c.vie, V.travail_effectif(c)
     besoin, fait = (sum(x[i] for x in couv.values()) for i in (0, 1))
     lignes = [f"Rythme {v['rythme']} ({V.RYTHMES[v['rythme']]} h par jour), fatigue {v['fatigue']:.0f} %. Travail du jour : {fait:.0f} h faites sur {besoin:.0f}.",
               f"Votre quart : {V.TACHES[v['quart']]['nom'].lower() if v['quart'] else 'aucun (quart TÂCHE)'}."]
@@ -262,6 +267,8 @@ def ecran_besoins(c):
     lignes = ["Le bord : " + " ; ".join(f"{B.NOMS[k].lower()} {dire(x)}" for k, x in b["bord"].items()) + ".",
               *(f"  {s:14} {len(g['noms']):3} pers.  humeur {g['humeur']:3} %  le plus dur : {B.NOMS[max(g['manques'], key=g['manques'].get)].lower()}" for s, g in b["groupes"].items()),
               f"Déchets : {_virgule(b['dechets'])} t, place pour {_virgule(b['place'])} t. En route, larguer les jette dans l'espace."]
+    if INT.actif(c) or c.vie.get("repas"):
+        lignes.append(INT.commande(c, []))
     return "\n".join(lignes + [f"{a} et {z} vivent ensemble." for a, z in b["couples"]])
 
 
@@ -412,6 +419,12 @@ def ecran_vol(c):
     choisi, tous = c.plan(m), PR.plans(c, m)
     memes = lambda p: (p["moteur"], p["allure"]) == (choisi["moteur"], choisi["allure"])
     lignes = [f"De {m['de']} à {m['vers']}. Choisir : vol MOTEUR ALLURE [APPOINT]. Laisser faire le pilote : vol auto."]
+    nav = c.postes.get("navigation")
+    rapide = next((p for p in tous if not p["refus"]), None)
+    if nav and choisi and rapide and rapide.get("jours") and choisi.get("jours") and rapide["jours"] < choisi["jours"]:
+        lignes.append(f"{nav} recommande {_vol(rapide)}. Le choix reste le vôtre.")
+    elif nav:
+        lignes.append(f"{nav} n'a pas de trajet plus court que celui retenu.")
     lignes += [f" {'>' if memes(p) else ' '} {p['moteur'] + ' ' + p['allure']:24} {_vol(choisi if memes(p) else p)}" + (", bridée pour l'équipage" if p["bridee"] else "") for p in tous if not p["refus"]]
     ouverts, fermes = {p["moteur"] for p in tous if not p["refus"]}, {}
     for p in sorted(tous, key=lambda p: len(p["refus"] or "")):
@@ -576,6 +589,10 @@ def executer(c, ligne):
         if cmd == "vol" and args:
             c.voler(*([None] if args[0].lower() == "auto" else [a.lower() for a in args[:3]]))
             return c, ecran_vol(c), True
+        if cmd == "gravite":
+            return c, G.commande(c, args), True
+        if cmd == "repas":
+            return c, INT.commande(c, args), True
         if cmd == "technos" and args:
             return c, ecran_champ(c, " ".join(args).lower()), True
         if cmd == "techno":

@@ -12,12 +12,14 @@ from technologies.partie import REVELATIONS
 
 from . import allegeance as A
 from . import amenagement as AME
+from . import intendance as INT
 from . import armurerie as AM
 from . import besoins as B
 from . import contenu as C
 from . import dossiers as D
 from . import evenements as EV
 from . import flotte as F
+from . import gravite as G
 from . import histoire as H
 from . import machines as MA
 from . import personnel as P
@@ -254,6 +256,7 @@ class Carriere:
             p.append(f"Ce vaisseau demande au moins {F.equipage_minimal(self)} personnes à bord, vous en avez {self.personnes()}.")
         if v.somme("passagers") < m.get("passagers", 0):
             p.append("Il manque une cabine de passager.")
+        p += G.empechements(self, m)
         p += P.empechements(self)
         if A.arme_refusee(self, m["vers"]):
             p.append(f"{m['vers']} n'ouvrira pas ses quais à ce que vous avez en soute. Tapez armurerie.")
@@ -552,6 +555,7 @@ class Carriere:
             V.a_quai(self)
             B.a_quai(self)
             P.journee(self)
+            INT.journee(self)
             self._travailler(HEURES_QUAI, False)
             self._rechercher(HEURES_QUAI / 2)
             if self.onu and self.quai > delai and (self.quai - delai) % 5 == 1:
@@ -1083,6 +1087,7 @@ class Carriere:
         if "fait" in m:
             H.fait(self.monde, m["fait"])["porte"] = True
         self.noter(f"Départ de {m['de']} vers {m['vers']} : {m['titre']}.")
+        G.depart(self)
         self._avancer()
 
     def etape(self):
@@ -1096,6 +1101,8 @@ class Carriere:
         def obstacle(c):
             if c.get("exige") and not self.vaisseau.nombre(c["exige"]):
                 return f"il faut : {C.TUILES[c['exige']]['nom'].lower()}"
+            if G.poste_sous_vide(self, c.get("exige")):
+                return f"{C.TUILES[c['exige']]['nom']} en compartiment dépressurisé"
             if -c["effets"].get("credits", 0) > self.credits:
                 return f"il faut {-c['effets']['credits']} crédits"
             if c.get("poste") and not self.postes.get(c["poste"]):
@@ -1116,6 +1123,7 @@ class Carriere:
             V.journee(self)
             B.journee(self)
             P.journee(self)
+            INT.journee(self)
 
     def _avancer(self):
         m, etapes = self.mission, self.mission["contenu"]["etapes"]

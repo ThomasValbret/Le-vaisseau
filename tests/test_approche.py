@@ -1,6 +1,9 @@
 import unittest
 
 from chantier.carriere import Carriere
+from societe import catalogue as O
+from societe import habitats as HAB
+from vaisseau import campagne
 from vaisseau.approche import ARGUMENTS, CARACTERES, COTES, Approche, Pourparlers, approcher, parlementer, parole, texte_approche
 from vaisseau.assaut import mener
 from vaisseau.combat import Combat
@@ -223,6 +226,57 @@ class Materiel(unittest.TestCase):
         for x in (c, frappe):
             x.ordonner("drones", "attaque")
         self.assertLess(frappe.defense(), c.defense())
+
+
+class PlacesFortes(unittest.TestCase):
+    """Chaque station se défend avec ce qu'elle possède vraiment."""
+
+    def place(self, etat=80, **defenses):
+        c = Carriere("t")
+        k, y = next(iter(c.societe["habitats"].items()))
+        y.update(defenses=defenses, garde=etat, drones=0, automates=10, garnison=20)
+        return c, {**HAB.defense(c.societe, k), "id": k, "pertes": {}}
+
+    def test_les_cotes_portent_ce_que_la_station_possede(self):
+        _, p = self.place(canon=2, laser=1, garde_ia=1)
+        a = approche(place=p)
+        self.assertEqual(sorted(x["genre"] for x in a.defenses.values()), ["canon", "canon", "laser"])
+        self.assertTrue(all(x["ia"] for x in a.defenses.values()))
+        self.assertIn(p["nom"], a.journal[0][1])
+
+    def test_ce_qui_deborde_renforce(self):
+        a = approche(place=self.place(canon=6)[1])
+        self.assertEqual(len(a.defenses), 4)
+        self.assertEqual(sum(x["unites"] for x in a.defenses.values()), 6)
+
+    def test_mal_entretenue_elle_cede_plus_tot(self):
+        forte, faible = (approche(place=self.place(etat, canon=1)[1]) for etat in (80, 20))
+        self.assertLess(sum(x["etat"] for x in faible.defenses.values()), sum(x["etat"] for x in forte.defenses.values()))
+
+    def test_sans_arme_on_entre_tout_droit(self):
+        self.assertFalse(approche(place=self.place(leurre=2)[1]).defenses)
+
+    def test_antimissiles_et_leurres_arretent_nos_missiles(self):
+        def coups(**plus):
+            r = 0
+            for i in range(60):
+                a = approche(graine=str(i), place=self.place(canon=1, blindage=1, **plus)[1])
+                avant = a.defenses[a.cote]["etat"]
+                a.palier = 1
+                a.tirer()
+                r += avant - a.defenses[a.cote]["etat"]
+            return r
+        self.assertLess(coups(antimissile=2, leurre=2), coups())
+
+    def test_le_monde_garde_les_degats(self):
+        c, p = self.place(canon=1, laser=1)
+        contrat = {"client": next(o for o in c.societe["orgs"] if O.org(c.societe, o).genre == "etat"), "etape": {"id": p["id"], "nom": p["nom"]}}
+        c.mission = {"contenu": contrat}
+        self.assertEqual(campagne._place_forte(c)["id"], p["id"])
+        contrat["client"] = next(o for o in c.societe["orgs"] if O.org(c.societe, o).genre == "onu")
+        self.assertIsNone(campagne._place_forte(c))
+        HAB.endommager(c.societe, c.monde, p["id"], {"canon": 1}, 5)
+        self.assertEqual(c.societe["habitats"][p["id"]]["defenses"], {"laser": 1})
 
 
 if __name__ == "__main__":

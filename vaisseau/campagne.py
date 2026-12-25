@@ -1,6 +1,7 @@
 """La carrière du chantier, avec de rares combats en route dont les traces restent."""
 
 from chantier import contenu as C
+from chantier import machines as M
 from chantier import propulsions as PR
 from chantier.histoire import tirage
 from chantier.interface import AIDE, ecran_etat, ecran_mission, ecran_plan, executer
@@ -11,6 +12,8 @@ except ImportError:
     personnel = None
 
 from societe import arsenal as SA
+from societe import catalogue as O
+from societe import habitats as HAB
 
 from .abordage import BUTS, Abordage, jouer_abordage
 from .assaut import mener
@@ -20,6 +23,7 @@ from .espace import Bataille, armes_du_bord
 from .materiel import ARMEMENTS, armement, groupe
 from .moteur import ECHELLE, clamp
 from .objectifs import OBJECTIFS, SCENES, conclure, conclure_assaut, conclure_scene, renfort
+from .pesee import Pesee
 from .sauvegarde import DRONE, TUILE_DU_MODULE, equiper
 from .section import PAR_ARMURERIE, ROBOT
 
@@ -58,9 +62,14 @@ def engager(c, adversaire, lire=None, **mission):
     d = c.exporter()
     regles = {**options, **mission, "profil": groupe(d, options["drones"])}
     if hasattr(lire, "bataille"):
-        d["acceleration"] = PR.utile(c, delai=10)[0]     # un moteur plus lent à allumer ne sert pas dans un combat
+        d["acceleration"], moteur = PR.utile(c, habite=False, delai=10)     # un moteur plus lent à allumer ne sert pas ; les corps, eux, sont comptés par pesee.py
+        if moteur:
+            route, combat = PR.caracteristiques(c, moteur), PR.caracteristiques(c, moteur, True)     # les armes se servent d'abord en énergie
+            d["acceleration"] *= combat["poussee"] / route["poussee"] if route["poussee"] else 1
+            d["proue"] = combat["freinage"] / combat["poussee"] if combat["poussee"] else 0
+        d["demi_tour"] = 60 * M.retournement(c.vaisseau, PR.masse(c))
         d["translation"] = PR.translation(c)
-        d["tolere"] = PR.limite(c)(1)        # ce que l'IA de bord accepte pendant une heure
+        d["pesee"] = Pesee(c)        # ce que les corps et la structure supportent
         bord = {**armes_du_bord(d, SA.titres(c.societe, SA.BORD)), "flotte": embarques(d)}
         return Bataille(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, bord=bord, noms=c.postes, **regles)
     return Combat(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, **regles)
@@ -137,6 +146,8 @@ def appliquer(c, combat):
     """Écrit les conséquences d'un combat terminé dans la carrière. Renvoie le compte rendu."""
     v, p, lignes, avant = c.vaisseau, combat.p, [], _fuites(c)
     c.decouvrir("attaque")
+    if getattr(combat, "pesee", None):
+        lignes += combat.pesee.solder()
     # Modules : leurs tuiles suivent ce que le combat leur a fait, en mal ou en bien.
     for module, type_ in TUILE_DU_MODULE.items():
         ecart = p.modules[module] - combat.depart["modules"][module]
@@ -189,6 +200,15 @@ def aborder(c, but, force):
     return Abordage(c.exporter(), but, force, f"{c.graine}|{c.jour}", equiper(c.exporter())[1]["cyber"], but != "prendre" and _protege(c))
 
 
+def _place_forte(c):
+    """La station du monde où cette mission s'arrête, avec ce qui la défend. None pour un lieu d'histoire, et pour l'ONU, qui n'envoie que là où l'on peut réussir."""
+    m = c.mission["contenu"]
+    id_, client = (m.get("etape") or {}).get("id"), c.societe["orgs"].get(m.get("client"), {})
+    if id_ not in c.societe["habitats"] or not client or O.org(c.societe, m["client"]).genre == "onu":
+        return None
+    return {**HAB.defense(c.societe, id_), "id": id_, "pertes": {}}
+
+
 def assaillir(c, choix, lire, ecrire):
     """Une étape de guerre ou d'otages : parler, approcher, entrer. Écrit c.mission["assaut"] et c.mission["civils"]."""
     e = c.etape()
@@ -200,7 +220,11 @@ def assaillir(c, choix, lire, ecrire):
         ecrire(f"Ils portent {ARMEMENTS[combat.armes]['texte']}.")
         _livrer(c, combat, lire, ecrire)
         return combat, c.exporter()
-    fin, civils, impacts, a, drones = mener(c.exporter(), equiper(c.exporter())[1], force, graine, otages, combattre, lire, ecrire)
+    place = None if otages else _place_forte(c)
+    fin, civils, impacts, a, drones = mener(c.exporter(), equiper(c.exporter())[1], force, graine, otages, combattre, lire, ecrire, place)
+    if place and fin != "rendue":
+        pris = fin == "prise"
+        HAB.endommager(c.societe, c.monde, place["id"], place["pertes"], 15 if pris else 5, civils, place["drones"] // (1 if pris else 2), place["automates"] // 2 * pris, place["garnison"] // 2 * pris, c.mission["contenu"].get("client"))
     c.decouvrir("attaque")
     lignes = _frapper(c, graine + "|batteries", impacts) + _drones_perdus(c, drones)
     morts = []

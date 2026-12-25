@@ -7,6 +7,8 @@ from chantier.carriere import Carriere
 from chantier.interface import ecran_etape
 from vaisseau import campagne
 from vaisseau.campagne import appliquer, croiser, engager, objectif, tour
+from vaisseau.jeu import Jeu
+from vaisseau.moteur import OrdreInvalide
 from vaisseau.objectifs import OBJECTIFS
 
 
@@ -128,6 +130,84 @@ class Rencontres(unittest.TestCase):
             c, _ = tour(c, "partir", coupe, lambda _: None)
         self.assertTrue(any("Combat contre" in t for _, t in c.journal))
 
+
+
+class Accelerations(unittest.TestCase):
+    """Ce que l'accélération fait aux gens et au vaisseau pendant un combat."""
+
+    def setUp(self):
+        self.j = Jeu()
+        self.j._lancer(lambda lire, ecrire: campagne.rencontrer(self.j.c, "chasseur", lire, ecrire))
+        self.b, self.c = self.j.b, self.j.c
+        self.b.moteur, self.b.acc, self.b.demi_tour = 300, .3, 0     # des moteurs bien plus forts que ceux du départ
+
+    def pousser(self, secondes):
+        for _ in range(secondes // 10):
+            if not self.b.fin and not self.b.pesee.capitaine_absent():
+                self.b.forcer("manoeuvre", {"mode": "cap", "angle": 0, "poussee": 100})
+            self.b.avancer(10)
+
+    def valider(self, n):
+        for g in range(1, n + 1):
+            self.b.autoriser(g)
+
+    def test_l_ia_retient_les_moteurs_a_sa_limite(self):
+        self.pousser(60)
+        self.assertAlmostEqual(self.b.pesee.g, self.b.pesee.limite, places=3)
+        self.assertFalse([n for n in self.b.pesee.etats if self.b.pesee.rang(n) >= 4])
+
+    def test_chaque_g_demande_un_accord(self):
+        r = self.j.agir({"type": "bataille", "action": "autoriser", "g": 3})
+        self.assertIn("à la fois", r["refus"])
+        for faux in (None, -1, 1.5, True, "2"):
+            self.assertTrue(self.j.agir({"type": "bataille", "action": "autoriser", "g": faux})["refus"], faux)
+        r = self.j.agir({"type": "bataille", "action": "autoriser", "g": 1})
+        self.assertFalse(r["refus"])
+        self.assertEqual(r["bataille"]["pesee"]["plus"], 1)
+        self.assertTrue(r["bataille"]["pesee"]["prochain"]["gens"])     # avant d'aller plus loin, on sait qui ne tiendra pas
+
+    def test_un_capitaine_evanoui_ne_commande_plus(self):
+        self.valider(6)
+        for _ in range(60):
+            if self.b.pesee.capitaine_absent():
+                break
+            self.pousser(10)
+        self.assertTrue(self.b.pesee.capitaine_absent())
+        self.assertEqual(self.b.pesee.plus, 0)
+        with self.assertRaises(OrdreInvalide):
+            self.b.forcer("manoeuvre", {"poussee": 100})
+        with self.assertRaises(OrdreInvalide):
+            self.b.autoriser(1)
+
+    def test_qui_faiblit_tient_moins_bien_son_poste(self):
+        avant = self.b.aisance("tir")
+        self.valider(3)
+        self.pousser(40)
+        self.assertLess(self.b.aisance("tir"), avant)
+
+    def test_la_structure_cede_et_la_carriere_le_garde_une_seule_fois(self):
+        self.b.pesee.corps, self.b.pesee.etats, self.b.pesee.stades = {}, {}, {}
+        cases = len(self.c.vaisseau.cases)
+        self.valider(9)
+        self.pousser(20)
+        self.assertEqual(len(self.c.vaisseau.cases), cases)     # rien ne casse tout de suite
+        self.pousser(180)
+        self.assertLess(len(self.c.vaisseau.cases), cases)
+        reste = {k: t["etat"] for k, t in self.c.vaisseau.tuiles()}
+        self.b.p.modules.update({m: v for m, v in self.b.depart["modules"].items()})     # rien d'autre n'a touché le bord
+        self.b.fin = "croisement"
+        campagne.appliquer(self.c, self.b)
+        self.assertEqual({k: t["etat"] for k, t in self.c.vaisseau.tuiles()}, reste)
+
+    def test_les_morts_du_combat_le_sont_pour_de_bon(self):
+        self.valider(8)
+        nom = next(n for n in self.c.equipage if n != self.c.capitaine["nom"])
+        self.b.pesee.etats[nom] = {"u": 100.0, "pire": 7}
+        self.b.pesee._relever()
+        self.b.fin = "croisement"
+        campagne.appliquer(self.c, self.b)
+        self.assertNotIn(nom, self.c.equipage)
+        self.assertNotIn(nom, self.c.vie["corps_g"])
 
 
 class Missions(unittest.TestCase):

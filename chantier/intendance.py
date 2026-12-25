@@ -1,0 +1,98 @@
+"""Raccord du service des repas au stock, aux quarts et aux journées sans affichage.
+
+Le moteur des repas décide qui mange. Ici, on retire les paquets, on range la
+récolte, et l'on évite de compter deux fois la ration du soir.
+"""
+
+from . import besoins as B
+from . import objets_bord as OB
+from . import repas as RP
+from .vaisseau import Interdit
+
+JOUR = RP.JOUR
+
+
+def minute(c):
+    """Minute absolue du bord. Le jour 1 commence à 0, comme les essais du moteur."""
+    q = c.vie.get("quarts") or {}
+    return (c.jour - 1) * JOUR + q.get("minute", 0)
+
+
+def actif(c):
+    """Vrai dès que le service a déjà avancé, y compris après une sauvegarde."""
+    return "jusque" in c.vie.get("repas", {})
+
+
+def _prendre(c):
+    def prendre(n):
+        if not n:
+            return 0
+        if c.vie.get("quarts"):
+            return OB.consommer(c, "rations", n)
+        return n
+    return prendre
+
+
+def _deposer(c):
+    def deposer(n):
+        if n <= 0 or not c.vie.get("quarts"):
+            return max(0, n) if not c.vie.get("quarts") else 0
+        from .quarts import Plan
+        plan, pose = Plan(c), 0
+        cases = OB.places(c, plan, "rations") or list(plan.libres)
+        while pose < n and cases:
+            case = cases[0]
+            libre = OB.libre(c, case, "rations") if (c.vaisseau.cases.get(tuple(case)) or {}).get("equipement") else n - pose
+            k = min(n - pose, max(0, libre))
+            if k <= 0:
+                cases.pop(0)
+                continue
+            OB.poser(c, "rations", k, case)
+            pose += k
+        return pose
+    return deposer
+
+
+def avancer(c, debut, minutes):
+    """Même service que repas.avancer, branché sur le stock réel."""
+    return RP.avancer(c, debut, minutes, _prendre(c), deposer_production=_deposer(c))
+
+
+def pas(c, debut, minutes):
+    """Avance le service pendant un pas des quarts."""
+    return avancer(c, debut, minutes)
+
+
+def journee(c):
+    """Un jour entier, pour la carrière sans quarts. Les quarts ont déjà servi le jour."""
+    if c.vie.get("quarts"):
+        return []
+    jusque = c.vie.get("repas", {}).get("jusque", 0)
+    return RP.journee(c, jusque // JOUR, _prendre(c), deposer_production=_deposer(c))
+
+
+def accorder_faim(c, nom):
+    """Une seule faim : l'envie de manger suit le calcul par créneau."""
+    if nom not in (c.vie.get("quarts") or {}).get("gens", {}) and nom != c.capitaine["nom"] and nom not in c.equipage:
+        return
+    if "repas" not in c.vie:
+        return
+    B._envies(c, nom)["manger"] = RP.faim(c, nom, minute(c))
+
+
+def couvert(c):
+    """Vrai si le service a déjà compté le jour qui vient de s'achever."""
+    return actif(c) and c.vie["repas"].get("jusque", 0) >= (c.jour - 1) * JOUR
+
+
+def commande(c, args):
+    return RP.commande(c, args, minute(c))
+
+
+def vue(c):
+    """Ce que la page peut montrer sans révéler le caractère de personne."""
+    if not actif(c) and "repas" not in c.vie:
+        return None
+    b = RP.resume(c, minute(c))
+    gens = b.pop("personnes")
+    return {**b, "faims": {n: p["faim"] for n, p in gens.items()}}

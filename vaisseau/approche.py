@@ -125,21 +125,23 @@ class Pourparlers:
 
 # --- S'approcher -------------------------------------------------------------------------------------
 class Approche:
-    def __init__(self, d, force=0, graine="exercice", cyber="aucun", missiles=12, tourelles=0, effets=None, otages=False, antimissiles=12, drones=0):
-        """fin : « amarre », « desempare » ou « renonce »."""
+    def __init__(self, d, force=0, graine="exercice", cyber="aucun", missiles=12, tourelles=0, effets=None, otages=False, antimissiles=12, drones=0, place=None):
+        """fin : « amarre », « desempare » ou « renonce ». place : la station réelle, voir societe.habitats.defense ; sans elle, on en tire une au sort."""
         self.graine, self.cyber, self.missiles, self.otages, self.force = graine, cyber, missiles, otages, force
         self.antimissiles, self.drones, self.d = antimissiles, drones, d
         self.profil = groupe(d, drones)
         effets = effets or {}
         n = min(4, force if otages else force + 1)
         depart = self._de("cotes") % 4
-        self.defenses = {}
-        for i in range(n):  # d'abord face à face, puis les flancs
+        self.defenses, self.ecran, self.leurres = {}, 0, 0
+        if place:
+            self._fortifier(place, depart)
+        for i in range(0 if place else n):  # d'abord face à face, puis les flancs
             choix = ("canon", "missiles") if i == 0 else ("laser", "mines", "canon", "missiles", "brouilleur")
             genre = choix[self._de("genre", i) % len(choix)]
             # Une IA vise mieux et se pirate ; des servants visent moins bien, et personne ne les pirate.
             self.defenses[COTES[(depart + i * 2 + i // 2) % 4]] = {"genre": genre, "etat": DEFENSES[genre]["etat"], "ia": genre != "mines" and self._de("ia", i) < 400 + 150 * force}
-        self.protection = 100 + 130 * force  # ce que vaut leur chiffrement
+        self.protection = 100 + (place["protection"] if place else 130 * force)  # ce que vaut leur chiffrement
         pilotes = [q["competence"] for q in d["equipage"].values() if q["specialite"] == "navigation" and q.get("repos", 0) <= d.get("jour", 0)]
         # Tourelles, capteurs et pilote font manquer une part des tirs ; jamais tous.
         self.parade = min(600, max(pilotes, default=150) * 3 // 10 + 60 * tourelles + 4 * max(0, effets.get("capteurs", 0)))
@@ -149,7 +151,29 @@ class Approche:
         self.vues, self.muettes, self.images = {self.cote}, {}, set()  # images : côtés que leur guerre électronique vous montre vides
         self.impacts, self.civils, self.fin, self.journal = 0, 0, None, []
         self.escorte = False
-        self._noter(f"La station grandit. {AU[self.cote].capitalize()}, {self._decrire(self.cote)}.")
+        self._noter(f"{place['nom'] if place else 'La station'} grandit. {AU[self.cote].capitalize()}, {self._decrire(self.cote)}." + (f" Elle a aussi {', '.join(self.moyens)}." if self.moyens else ""))
+
+    def _fortifier(self, place, depart):
+        """Répartit sur les quatre côtés ce que cette station possède vraiment. Ce qui ne tient pas sur un côté renforce les autres."""
+        d = {x["genre"]: x["nombre"] for x in place["defenses"]}
+        rangs = [g for i in range(max(d.values(), default=0)) for g in ("canon", "missiles", "laser", "mines", "brouilleur") if d.get(g, 0) > i]
+        for i, genre in enumerate(rangs):
+            memes = [x for x in self.defenses.values() if x["genre"] == genre]
+            if i < 4:
+                self.defenses[COTES[(depart + i * 2 + i // 2) % 4]] = {"genre": genre, "etat": DEFENSES[genre]["etat"], "ia": genre != "mines" and d.get("garde_ia", 0) > 0, "unites": 1}
+            elif memes:
+                x = min(memes, key=lambda x: x["etat"])
+                x["etat"] += 1
+                x["unites"] += 1
+        murs = [x for x in self.defenses.values() if x["genre"] != "mines"]
+        for x in murs:
+            x["etat"] += d.get("bouclier", 0)
+        for x in murs[:d.get("blindage", 0)]:
+            x["etat"] += 1
+        for x in self.defenses.values():  # mal entretenue, une batterie lâche plus tôt
+            x["etat"] = max(1, min(5, x["etat"]) - (x["etat"] > 1 and any(y["etat"] < 50 for y in place["defenses"])))
+        self.ecran, self.leurres = min(700, 200 * d.get("antimissile", 0)), min(500, 150 * d.get("leurre", 0))
+        self.moyens = [t for g, t in (("antimissile", "des antimissiles"), ("leurre", "des leurres"), ("bouclier", "un bouclier")) if d.get(g)]
 
     def _de(self, *adresse):
         from chantier.histoire import tirage
@@ -231,6 +255,7 @@ class Approche:
         self.missiles -= SALVE
         chance = 180 * (len(PALIERS) - self.palier)  # de loin, ses antimissiles ont le temps
         chance = chance * (ECHELLE - DEFENSES[x["genre"]]["tient"]["missile"]) // ECHELLE * (600 if self.brouilleur() else 1000) // ECHELLE
+        chance = chance * (ECHELLE - self.ecran) // ECHELLE * (ECHELLE - self.leurres) // ECHELLE
         self._entamer(sum(self._de("salve", self.minute, i) < chance for i in range(SALVE)), f"{SALVE} missiles")
         self._minute()
 
@@ -246,7 +271,7 @@ class Approche:
             raise OrdreInvalide("Modèles : " + ", ".join(MODELES) + ".")
         self.profil = groupe(self.d, self.drones, modele)
 
-    lances = False
+    lances, moyens = False, ()
 
     def envoyer(self, mission):
         """Une mission de drones, pour une minute ; l'escorte dure jusqu'au prochain ordre."""
@@ -265,7 +290,7 @@ class Approche:
             self._noter("Vos drones font le tour. " + (" ".join(f"{AU[c].capitalize()}, {self._decrire(c)}." for c in vus) or "Ils ne ramènent que du bruit."))
             self._perdre(1000 - p["discretion"], 120)
         elif mission == "frapper":
-            passe = p["attaque"] * (ECHELLE - resiste(x["genre"], p["genres"])) // ECHELLE * (1000, 1000, 1000, 700, 450)[self.palier] // ECHELLE  # de loin, on les voit venir
+            passe = p["attaque"] * (ECHELLE - resiste(x["genre"], p["genres"])) // ECHELLE * (1000, 1000, 1000, 700, 450)[self.palier] // ECHELLE * (ECHELLE - self.leurres) // ECHELLE  # de loin, on les voit venir
             self._entamer(sum(self._de("frappe", self.minute, i) < passe for i in range(self.drones)), "Vos drones")
             self._perdre(1500 - (p["esquive"] + p["blindage"]) // 2, 250)
         elif mission == "brouiller":
