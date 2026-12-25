@@ -77,5 +77,5 @@ def en_route(s, mois):
 
 
 def situer(n, mois):
-    """(x, y) d'un navire à une date. Avant le départ et après l'arrivée, il est au bout de sa route."""
+    """(x, y, z) d'un navire à une date. Avant le départ et après l'arrivée, il est au bout de sa route."""
     return R.suivre(n, mois)

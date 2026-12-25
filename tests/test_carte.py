@@ -1,6 +1,6 @@
 import json
 import unittest
-from math import dist, hypot
+from math import cos, dist, hypot, pi, radians, sin
 from time import perf_counter
 
 from chantier import carte as CA
@@ -37,6 +37,43 @@ class Orbites(unittest.TestCase):
         self.assertTrue(all(corps[k].genre == "lune" for k in R.LUNES))
         self.assertEqual(set(R.LUNES), {k for k, x in corps.items() if x.genre == "lune"})
         self.assertLess({*R.ALLONGEES, *R.TROYENS, *R.CALES}, set(corps))
+
+    def test_les_orbites_sont_inclinees(self):
+        corps = generer(self.s["graine"])
+        for k, degres in {"terre": 0, "mars": 1.85, "ceres": 10.59, "pallas": 34.8, "pluton": 17.16}.items():
+            o = R.orbite(corps[k])
+            self.assertAlmostEqual(o["i"], radians(degres), places=3)
+            hauteurs, bouts = zip(*((p[2], hypot(*p)) for p in (R.position(self.s, k, 12 * o["periode"] * j / 200) for j in range(200))))
+            self.assertAlmostEqual(max(abs(z) / r for z, r in zip(hauteurs, bouts)), sin(radians(degres)), places=2)  # une moitié au nord, l'autre au sud
+        self.assertTrue(all(0 <= R.orbite(x)["i"] <= pi for x in corps.values()))
+
+    def test_les_elements_suffisent_a_retrouver_la_place(self):
+        """L'écran trace les orbites avec ces nombres : ils doivent dire la même chose que position()."""
+        corps = generer(self.s["graine"])
+        for k in ("mars", "pallas", "eris", "io", "triton"):
+            o, p = R.orbite(corps[k]), R.position(self.s, k, 133.3)
+            if R.parent(k):
+                p = [a - b for a, b in zip(p, R.position(self.s, R.parent(k), 133.3))]
+            normale = sin(o["i"]) * sin(o["noeud"]), -sin(o["i"]) * cos(o["noeud"]), cos(o["i"])
+            self.assertAlmostEqual(sum(a * b for a, b in zip(p, normale)) / hypot(*p), 0, places=6)
+            axe = R.incliner(cos(o["angle"]), sin(o["angle"]), o["i"], o["noeud"])
+            v = sum(a * b for a, b in zip(p, axe)) / hypot(*p)
+            self.assertAlmostEqual(hypot(*p), o["a"] * (1 - o["e"] ** 2) / (1 + o["e"] * v), places=5)
+
+    def test_la_carte_a_trois_axes(self):
+        x = CA.carte(self.c)
+        for y in (*x["astres"], *x["habitats"], *x["ports"], *x["navires"], x["bord"]):
+            self.assertIn("z", y)
+        self.assertTrue(all(len(p) == 3 for n in x["navires"] for p in n["trace"]))
+        self.assertGreater(max(abs(y["z"]) for y in x["astres"]), 1)
+        droit, courbe = R.tracer((1, 0, 0.2), (-1, 0, -0.2))
+        self.assertGreater(droit, 2.03)
+        self.assertGreater(min(hypot(*R.sur(courbe, i / 40)) for i in range(41)), 0.27)
+
+    def test_une_route_d_avant_n_a_que_deux_axes(self):
+        n = {"trace": [[1, 0], [1, 1], [0, 1]], "elans": [[0, 0.1], [0.1, 0]], "depart": 120, "arrivee": 122}
+        self.assertEqual(len(R.suivre(n, 121)), 3)
+        self.assertEqual({p[2] for p in R.dessiner(n)}, {0})
 
     def test_rien_ne_saute_d_un_jour_a_l_autre(self):
         for k in generer(self.s["graine"]):
@@ -105,7 +142,7 @@ class Carte(unittest.TestCase):
         self.c.contacts[n["proprio"]] = 40
         self.assertEqual(CA.carte(self.c)["navires"][0]["vu"], "allié")
         self.c.contacts[n["proprio"]] = 0
-        n["trace"], n["elans"] = [list(R.position(self.s, "Terre", 120))] * 3, [[0, 0], [0, 0]]
+        n["trace"], n["elans"] = [list(R.position(self.s, "Terre", 120))] * 3, [[0, 0, 0], [0, 0, 0]]
         self.assertEqual(CA.carte(self.c)["navires"][0]["vu"], "capteurs")
 
     def test_un_contrebandier_ment(self):
@@ -113,7 +150,7 @@ class Carte(unittest.TestCase):
         vu = CA.carte(self.c)["navires"][0]
         self.assertEqual((vu["vers"], vu["douteux"], vu["vu"]), ("Vénus", False, "transpondeur"))
         self.assertNotIn("clandestin", vu)
-        n["trace"], n["elans"] = [list(R.position(self.s, "Terre", 120))] * 3, [[0, 0], [0, 0]]
+        n["trace"], n["elans"] = [list(R.position(self.s, "Terre", 120))] * 3, [[0, 0, 0], [0, 0, 0]]
         vu = CA.carte(self.c)["navires"][0]
         self.assertEqual((vu["vers"], vu["douteux"], vu["vu"]), ("Ceinture", True, "capteurs"))
 

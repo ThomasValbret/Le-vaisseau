@@ -72,8 +72,8 @@ def estime(c, o):
     return max(-100, min(100, T.contact(c, o) + max(-40, min(30, c.relations[f] // 2))))
 
 
-def _delai(c, x, y, nous):
-    return round(O.minutes(dist(nous, (x, y))), 1)
+def _delai(place, nous):
+    return round(O.minutes(dist(nous, place)), 1)
 
 
 def interlocuteurs(c, aussi=None):
@@ -86,7 +86,7 @@ def interlocuteurs(c, aussi=None):
 
     def ajouter(id_, nom, lieu, genre, o, place):
         camp = O.org(s, o).camp if o in s["orgs"] else ""
-        r.append({"id": id_, "nom": nom, "lieu": lieu, "camp": camp, "genre": genre, "delai_min": 0.0 if place is None else _delai(c, *place, nous), "humeur": _humeur(estime(c, o)), "org": o})
+        r.append({"id": id_, "nom": nom, "lieu": lieu, "camp": camp, "genre": genre, "delai_min": 0.0 if place is None else _delai(place, nous), "humeur": _humeur(estime(c, o)), "org": o})
 
     if m and _combat(c):
         o = _adverse(c)
@@ -112,8 +112,8 @@ def interlocuteurs(c, aussi=None):
         if f"org:{o}" not in vus:
             ajouter(f"org:{o}", O.org(s, o).nom, l, O.org(s, o).genre, o, None if l == port else R.position(s, l, quand))
     navires = [n for n in CA.carte(c)["navires"] if n.get("proprio") in s["orgs"]]
-    for n in sorted(navires, key=lambda n: (dist(nous, (n["x"], n["y"])), n["id"]))[:3]:
-        ajouter(f"nav:{n['id']}", n["nom"], "en route", "navire", n["proprio"], (n["x"], n["y"]))
+    for n in sorted(navires, key=lambda n: (dist(nous, (n["x"], n["y"], n["z"])), n["id"]))[:3]:
+        ajouter(f"nav:{n['id']}", n["nom"], "en route", "navire", n["proprio"], (n["x"], n["y"], n["z"]))
     return r
 
 
