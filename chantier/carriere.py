@@ -18,10 +18,13 @@ from . import besoins as B
 from . import contenu as C
 from . import dossiers as D
 from . import evenements as EV
+from . import communications as CO
+from . import fautes as FA
 from . import flotte as F
 from . import gravite as G
 from . import histoire as H
 from . import machines as MA
+from . import occasions as OC
 from . import personnel as P
 from . import plis as PL
 from . import propulsions as PR
@@ -68,6 +71,7 @@ class Carriere:
         self.perso = P.nouveau()              # absents, places à pourvoir, testament, coffre
         self.bord = S.nouveau(self.graine, self.equipage)  # l'arbre des technologies, vu du bord
         self.societe = SO.nouveau(self.monde, self.bord.monde)  # les organisations et ce qui circule entre elles
+        FA.etat(self)
         self.postes = dict(C.POSTES_DEPART)   # poste d'officier -> nom
         self.recrues = 0                      # engagées pendant cette escale
         self.contrats = ["service_onu"]
@@ -90,7 +94,7 @@ class Carriere:
         return C.GRADES[self.rang]
 
     def charge(self):
-        return sum(self.stock.values())
+        return sum(self.stock.values()) + CO.tonnage(self)
 
     def prevu(self):
         """Le vaisseau une fois tous les travaux finis."""
@@ -181,7 +185,7 @@ class Carriere:
                 if n["type"] == "decouvert":
                     self.relations[n["g"]] -= 8
                     self.noter(f"Nouvelle [{n['id']}] : {H.texte(self.monde, n)}")
-            for texte in AM.mois(self):
+            for texte in (*AM.mois(self), *FA.mois(self), *CO.garder(self), *OC.rentes(self)):
                 self.noter(texte)
             for n, texte in SO.avancer(self.societe, self.monde, self.bord.monde, None if self.mission else self.lieu):
                 if "techno" not in n or self.bord.vue(n["techno"]) != "cachée":
@@ -189,6 +193,9 @@ class Carriere:
             if self.choisie and self.choisie["type"] == "depeche" and self.societe["depeches"].get(self.choisie["pli"], {}).get("etat") != "attend":
                 self.choisie = None
                 self.noter("La dépêche n'a pas attendu : un autre vaisseau garant l'a emportée.")
+        proposition = OC.jour(self)
+        if proposition:
+            self.noter(proposition)
 
     def dossier(self, nom=""):
         """Ce que le capitaine peut lire sur quelqu'un : jamais sa confiance ni ses liens."""
@@ -1075,7 +1082,7 @@ class Carriere:
             etapes = list(m["etapes"])
             i = next((i for i, e in enumerate(etapes) if e["moment"] == "arrivee"), len(etapes)) if crise["moment"] == "route" else len(etapes)
             m = {**m, "etapes": [*etapes[:i], crise, *etapes[i:]]}
-        m = self._distribuer(AM.preparer(self, m))
+        m = self._distribuer(OC.preparer(self, AM.preparer(self, m)))
         if m.get("passagers"):
             self.decouvrir("personnalite")
         self.choisie = None
@@ -1192,6 +1199,7 @@ class Carriere:
             H.appliquer(self.monde, e, source)
             if "parole" in e and self.mission["contenu"]["id"] == "histoire":  # une nouvelle livrée, pas un acte du bord
                 SO.temoigner(self.societe, self.monde, source, H.LIEU[e["parole"]["g"]], e["parole"]["type"] == "parole")
+        OC.apres_choix(self, e)
         if e.get("debarque") in self.equipage:
             self._quitter(e["debarque"])
         P.appliquer(self, e)
@@ -1266,9 +1274,9 @@ class Carriere:
         elif m["id"] == "contrat":
             self.courriers += 1
             self.service += 3
-            phrase = EV.terminer(self, m) or AM.terminer(self, m)
-            if phrase:
-                self.noter(phrase)
+            for phrase in (EV.terminer(self, m) or AM.terminer(self, m), CO.captures(self, m)):
+                if phrase:
+                    self.noter(phrase)
             recu = T.terminer(self, m)
             if recu:
                 self.noter("Influence gagnée : " + ", ".join(f"{f} {n:+}" for f, n in recu.items()) + ".")
