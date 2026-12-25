@@ -26,6 +26,9 @@ from . import personnel as P
 from . import savoir as S
 from . import plis as PL
 from . import propulsions as PR
+from . import communications as CO
+from . import fautes as FA
+from . import occasions as OC
 from . import travaux as T
 from . import vie as V
 from .carriere import Carriere
@@ -65,6 +68,7 @@ MONDE     carte                               où sont les ports, notre vaisseau
           populations [LIEU] | communautes [LIEU]   comment vont les gens, et ceux qui vivent à part
           politiques [LIEU] | politique [NOM]   lois et mesures ; sans nom, les deux arbres
           querelles [LIEU]                    les techniques qui divisent
+          servitude                           ceux qui ne peuvent pas partir, et qui les tient
           arsenaux [LIEU]                     les armes politiques, et qui en détient
           recherche                           ce qui presse ou freine les découvertes
           concevoir CAMP OBJECTIF ASTRE BUDGET   un habitat sur mesure, sur le papier
@@ -83,7 +87,7 @@ SERVIR    missions | accepter N | renoncer    ce que ce port propose, au lieu de
           partir | 1, 2, 3                    part en mission, puis répond aux évènements
           sortie                              une journée de réparations dans l'espace, en mission
           reporter                            fait un courrier avant une longue mission, ou la reprend
-""" + P.AIDE + "\n" + AM.AIDE + """
+""" + "\n".join(x.AIDE for x in (P, AM, CO, OC, FA)) + """
 AUTRE     sauver FICHIER | charger FICHIER | aide | quitter"""
 
 
@@ -604,7 +608,7 @@ def executer(c, ligne):
             return c, ("Signé" if signe else "Résilié") + f" : {C.CONTRATS[args[0]]['nom']}.", True
         if cmd in ecrans:
             return c, ecrans[cmd](c), True
-        texte = P.commande(c, cmd, args) or AM.commande(c, cmd, args)
+        texte = next((r for x in (P, AM, CO, OC, FA) if (r := x.commande(c, cmd, args))), None)
         if texte is not None:
             return c, texte, True
         if cmd == "quitter":

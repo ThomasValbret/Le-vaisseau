@@ -2,20 +2,22 @@
 
 `carte` dit, en mots, où sont les ports et les vaisseaux connus. Pour un affichage, `chantier/carte.py` donne tout en un appel : `carte(c, dans=0)`, « dans » en jours à partir de minuit, fractions comprises. L'appel ne change rien à la partie.
 
-Distances en unités astronomiques (ua), Soleil en (0, 0), vu du dessus. Dates en jours de la partie.
+Distances en unités astronomiques (ua), Soleil en (0, 0, 0). `x` et `y` sont dans le plan de l'orbite terrestre, l'écliptique ; `z` compte vers le nord. Chaque point d'une `trace` a ses trois nombres. Dates en jours de la partie.
 
 | Clé | Contenu |
 |---|---|
 | `date`, `jour` | la date en clair, et le jour de la partie |
-| `astres` | `id`, `nom`, `genre`, `region`, `rayon` (km), `x`, `y`, `parent` pour une lune, `orbite` {`a`, `e`, `angle`, `periode` en années}, `sonde`, `gisements` annoncés |
-| `habitats` | `id`, `nom`, `corps`, `nature`, `population` (milliers), `proprio`, `nom_proprio`, `x`, `y` |
-| `ports` | `nom`, `corps`, `x`, `y`, `ferme` |
-| `navires` | `id`, `nom`, `genre`, `nom_genre`, `proprio`, `nom_proprio`, `charge`, `de`, `vers`, `x`, `y`, `vitesse` (km/s), `distance`, `delai` (minutes de lumière), `trace`, `depart`, `arrivee`, `vu`, `fiabilite`, `douteux` |
-| `bord` | `x`, `y`, `vitesse`, `port` ou bien `de`, `vers`, `etape`, `trace`, `depart`, `arrivee`, et `portee` des capteurs |
+| `astres` | `id`, `nom`, `genre`, `region`, `rayon` (km), `x`, `y`, `z`, `parent` pour une lune, `orbite` {`a`, `e`, `angle`, `i`, `noeud`, `periode` en années}, `sonde`, `gisements` annoncés |
+| `habitats` | `id`, `nom`, `corps`, `nature`, `population` (milliers), `proprio`, `nom_proprio`, `x`, `y`, `z` |
+| `ports` | `nom`, `corps`, `x`, `y`, `z`, `ferme` |
+| `navires` | `id`, `nom`, `genre`, `nom_genre`, `proprio`, `nom_proprio`, `charge`, `de`, `vers`, `x`, `y`, `z`, `vitesse` (km/s), `distance`, `delai` (minutes de lumière), `trace`, `depart`, `arrivee`, `vu`, `fiabilite`, `douteux` |
+| `bord` | `x`, `y`, `z`, `vitesse`, `port` ou bien `de`, `vers`, `etape`, `trace`, `depart`, `arrivee`, et `portee` des capteurs |
 
 ## Les orbites
 
-`societe/orbites.py` calcule tout à partir d'une date. Les tailles, les formes et les durées des orbites sont les vraies : Mercure, Pluton ou la comète de Halley suivent de vraies ellipses, chaque lune tourne autour de sa planète. Les positions de départ sont inventées, les mêmes dans toutes les parties. Le monde compte des mois de 30 jours. Tout est dans un même plan.
+`societe/orbites.py` calcule tout à partir d'une date. Les tailles, les formes, les inclinaisons et les durées des orbites sont les vraies : Mercure, Pluton ou la comète de Halley suivent de vraies ellipses, chaque lune tourne autour de sa planète. Les positions de départ sont inventées, les mêmes dans toutes les parties. Le monde compte des mois de 30 jours.
+
+Écrire une orbite : le point à la distance `r` et à l'angle `v` du point le plus proche est à Rz(`noeud`) · Rx(`i`) · Rz(`angle` - `noeud`) · (r cos v, r sin v, 0), angles en radians, autour du Soleil, ou de la planète pour une lune. Mars s'écarte peu du plan (1,85°), Cérès davantage (10,6°), Pallas beaucoup (34,8°), et les lunes d'Uranus tournent presque debout (97,7°). Les distances, les délais radio, la portée des capteurs et les routes comptent les trois axes. Entre les ports, cela change peu : au plus 1 % sur la distance.
 
 - `position(s, x, mois)` : un port, un astre ou un habitat, à une date en mois ; `mois_du_jour(jour)` convertit un jour de partie.
 - `distance(s, a, b, mois)` : de la Terre à Mars, elle va de 0,5 à 2,5 ua.
