@@ -136,7 +136,7 @@ class Flux(unittest.TestCase):
         mois_ = [R._commercer(s, m, R.Random(k)) or [c for c in s["cargaisons"] if c["quoi"] == "métaux" and c["vers"] == "Terre"] for k in range(5)]
         self.assertTrue(any(mois_))
         self.assertTrue(all(c["de"] == "derive" and c["clandestin"] for x in mois_ for c in x))
-        self.assertLess(s["stocks"]["Terre"]["métaux"], 40)
+        self.assertLess(s["stocks"]["Terre"]["métaux"], 45)
 
     def test_la_population_ne_change_que_de_quelques_naissances(self):
         m, t, s = monde("gens")

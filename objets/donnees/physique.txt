@@ -27,6 +27,15 @@ cam_mur | 8 | 12 | 20 | usure=2500
 cam_peau | 2 | 3 | 20 | usure=2000
 
 [materiel]
+guide_fils | 30 | 60 | 10 |
+recup_gouttes | 18 | 40 | 5 |
+table_cardan | 45 | 180 | 30 |
+lit_cardan | 80 | 500 | 40 |
+baie_integrale | 160 | 700 | 10 | cat=electronique
+etabli_integral | 190 | 400 | 5 |
+verins_tambour | 420 | 260 | 5 |
+paliers_jumeaux | 600 | 300 | 0 |
+rails_parois | 230 | 120 | 5 |
 volant | 420 | 300 | 0 | craint=eau
 banc_supercondensateurs | 260 | 220 | 25 | cat=electronique craint=eau,chaud
 pile_isotope | 90 | 60 | 0 | cons=blinde danger=radioactif usure=9000
@@ -163,6 +172,10 @@ vivarium | 40 | 220 | 15 | craint=froid
 coffre_blinde | 900 | 260 | 0 | usure=0
 
 [outil]
+bottes_mag | 3 | 8 | 10 | cat=vetement usure=900
+bottes_commandees | 3.5 | 8 | 15 | cat=vetement usure=700 craint=eau
+bottes_poilues | 2 | 8 | 20 | cat=vetement usure=300 craint=chaud
+chaussons_collants | 0.4 | 2 | 40 | cat=vetement usure=200 craint=chaud
 combinaison_fraiche | 14 | 45 | 25 | cat=vetement usure=700
 testeur_reseau | 1 | 2 | 15 | cat=electronique
 scellant | 3 | 5 | 55 | usure=120 danger=toxique craint=froid
