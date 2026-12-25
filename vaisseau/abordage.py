@@ -101,6 +101,8 @@ class Abordage(Section):
             elif s["type"] == "coque" and len(autour) == 1:
                 self.coques[autour[0]].append(c)
         self.portes_en_marche = any(t["type"] == "transmissions" and t["etat"] >= EN_MARCHE for t in v["tuiles"])
+        filment = v.get("cameras")                  # None : un plan qui n'en dit rien, où l'on voit tout
+        self.filmes = set(self.noms) if filment is None else {ou[x] for k in filment if not k["coupee"] and (x := tuple(k["case"])) in ou}
 
     def _piece(self, *types):
         for type_ in types:
@@ -175,7 +177,7 @@ class Abordage(Section):
 
     def vus(self, lieu):
         """Automates connus ici ; None si personne ne peut le dire."""
-        if self.portes_en_marche:
+        if self.portes_en_marche and lieu in self.filmes:
             return self.intrus(lieu)
         return self.intrus(lieu) if any(e["lieu"] == lieu and self.debout(k) for k, e in self.equipes.items()) else None
 

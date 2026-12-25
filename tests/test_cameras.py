@@ -1,0 +1,122 @@
+import json
+import unittest
+
+from chantier import cameras as K
+from chantier import objets_bord as OB
+from chantier import quarts as Q
+from chantier.carriere import Carriere
+from chantier.vaisseau import Interdit
+from vaisseau.jeu import Jeu
+
+
+def neuve():
+    c = Carriere("cameras")
+    Q.activer(c)
+    return c
+
+
+def cacher(c, nom):
+    """Met quelqu'un là où rien ne le montre."""
+    vues, formes, _ = K.regard(c)
+    case = next(k for k in sorted(Q.Plan(c).sol) if k not in vues and k not in formes)
+    c.vie["quarts"]["gens"][nom]["case"] = list(case)
+    return case
+
+
+class Cameras(unittest.TestCase):
+    def test_le_constructeur_ne_filme_pas_ou_l_on_vit(self):
+        c = neuve()
+        self.assertTrue(K.de(c.vaisseau))
+        self.assertFalse(any(e["intime"] for e in K.regard(c)[2]))
+
+    def test_un_mur_arrete_le_regard(self):
+        c = neuve()
+        k = K.de(c.vaisseau)[0]
+        piece = Q.Plan(c).piece
+        ici = piece[tuple(k["case"])]
+        vues = K.champ(tuple(k["case"]), 9, 90, k["vers"], K._murs(c.vaisseau), K._bord(c.vaisseau))
+        self.assertEqual({piece[x] for x in vues if x in piece}, {ici})
+
+    def test_hors_de_vue_on_garde_la_derniere_image(self):
+        c = neuve()
+        K.suivre(c)
+        nom = next(iter(c.equipage))
+        avant = c.vie["vues"][nom]["case"]
+        case = cacher(c, nom)
+        vu = K.suivre(c)
+        self.assertEqual(vu["gens"][nom]["case"], avant)
+        K.retenir(c, nom)
+        self.assertEqual(K.suivre(c)["gens"][nom]["case"], list(case))
+
+    def test_le_thermique_voit_sans_reconnaitre(self):
+        c = neuve()
+        K.suivre(c)
+        nom = next(iter(c.equipage))
+        case = cacher(c, nom)
+        c.vaisseau.cameras = [{"case": list(case), "type": "camera_thermique", "vers": 0, "coupee": False}]
+        if "camera_thermique" not in K.types():
+            self.skipTest("autre catalogue")
+        vu = K.suivre(c)
+        self.assertIn(list(case), vu["chaleurs"])
+        self.assertIsNotNone(vu["gens"][nom])
+
+    def test_sans_courant_plus_d_images(self):
+        c = neuve()
+        avant = len(K.regard(c)[0])
+        for _, t in c.vaisseau.tuiles():
+            if t["type"] in K.COURANT:
+                t["etat"] = 0
+        vues, _, etats = K.regard(c)
+        self.assertLess(len(vues), avant)
+        self.assertTrue(all(e["panne"] for e in etats))
+
+    def test_filmer_les_couchettes_coute_la_confiance(self):
+        c = neuve()
+        type_ = next(iter(K.connus(c)))
+        lit = next(k for k, t in c.vaisseau.tuiles() if t["type"] == "couchette")
+        nom = next(iter(c.equipage))
+        avant, credits = c.equipage[nom]["confiance"], c.credits
+        K.poser(c, type_, lit)
+        self.assertLess(c.equipage[nom]["confiance"], avant)
+        self.assertLess(c.credits, credits)
+        n = len(K.de(c.vaisseau)) - 1
+        with self.assertRaises(Interdit):
+            K.poser(c, type_, lit)
+        K.couper(c, n)
+        self.assertEqual(K.regard(c)[2][n]["panne"], "coupée sur votre ordre")
+
+    def test_le_feu_cache_ne_donne_que_l_alarme(self):
+        c = neuve()
+        K.suivre(c)
+        c.vaisseau.cameras = []
+        vues, _, _ = K.regard(c)
+        case = next(k for k in sorted(Q.Plan(c).piece) if k not in vues)
+        OB.etat(c)["feux"] = [[*case, 200]]
+        vu = K.suivre(c)
+        self.assertEqual(vu["feux"], [])
+        self.assertEqual(vu["alarmes"], [Q.Plan(c).piece[case]])
+
+    def test_la_page_ne_recoit_pas_la_vraie_place(self):
+        j = Jeu(graine="cameras")
+        j.etat()
+        nom = next(iter(j.c.equipage))
+        case = cacher(j.c, nom)
+        g = next(g for g in j.etat()["gens"] if g["nom"] == nom)
+        self.assertTrue(g["vu"])
+        self.assertNotEqual(tuple(g["case"]), case)
+        self.assertEqual(g["trace"], [])
+        e = j.agir({"type": "homme", "action": "appeler", "nom": nom})
+        self.assertIsNone(e["refus"])
+        self.assertEqual(tuple(next(g for g in e["gens"] if g["nom"] == nom)["case"]), case)
+
+    def test_se_sauvegarde(self):
+        c = neuve()
+        K.suivre(c)
+        K.couper(c, 0)
+        d = Carriere.importer(json.loads(json.dumps(c.exporter())))
+        self.assertEqual(d.vaisseau.cameras, c.vaisseau.cameras)
+        self.assertEqual(d.vie["vues"], c.vie["vues"])
+
+
+if __name__ == "__main__":
+    unittest.main()

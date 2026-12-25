@@ -64,9 +64,13 @@ def pas(c, debut, minutes):
 
 
 def journee(c):
-    """Un jour entier, pour la carrière sans quarts. Les quarts ont déjà servi le jour."""
+    """Un jour entier. Les quarts ont servi ce qu'ils ont joué ; un jour passé à quai d'un coup, c'est le port qui le sert."""
     if c.vie.get("quarts"):
-        return []
+        fin = minute(c)
+        debut = max(c.vie.get("repas", {}).get("jusque", 0), fin - JOUR)
+        if c.mission or fin <= debut:
+            return []
+        return RP.avancer(c, debut, fin - debut, lambda n: n, deposer_production=lambda n: 0)
     jusque = c.vie.get("repas", {}).get("jusque", 0)
     return RP.journee(c, jusque // JOUR, _prendre(c), deposer_production=_deposer(c))
 
