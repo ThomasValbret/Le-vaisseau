@@ -12,6 +12,7 @@ from .partie import ORDRE
 
 DEBUT = 2155
 LIEUX = ("Terre", "Lune", "Vénus", "Mars", "Ceinture")
+FOYERS = (50, 10, 5, 25, 10)   # sur cent découvertes d'avant le jeu, ou sans société pour en décider : où elles sont nées
 # Durée moyenne d'attente avant découverte, en mois, selon le palier.
 ATTENTE = {0: 1, 1: 80, 2: 200, 3: 360, 4: 440, 5: 480}
 ATTENTE_ETOILES = {5: 140}  # la voie interstellaire, et tout ce qui y mène, a un programme et un budget à elle
@@ -57,8 +58,8 @@ class Monde:
         r = Random(f"monde|{arbre.graine}")
         for id_ in ORDRE:
             if id_ in arbre.connues_2155:
-                # Depuis longtemps pour les plus simples, récemment et en un seul lieu pour le palier 3.
-                recul = 600 if TECHNOS[id_].palier < 3 else Random(f"{arbre.graine}|recul|{id_}").randint(0, 24)
+                # Depuis longtemps pour les plus simples, récemment et en un seul lieu pour le palier 2.
+                recul = 600 if TECHNOS[id_].palier < 2 else Random(f"{arbre.graine}|recul|{id_}").randint(0, 24)
                 self.connues[id_] = (-recul, self._lieu(id_))
         self._vers_les_etoiles = {t for t in TECHNOS if TECHNOS[t].domaine == "interstellaire"} | arbre.ancetres("nef_99")
         self.nefs = [self._premiere_nef(r)]
@@ -93,7 +94,7 @@ class Monde:
     def _lieu(self, id_):
         """Où elle est née. Un tirage par technologie : en ajouter une au catalogue ne déplace pas les autres."""
         r = Random(f"{self.arbre.graine}|naissance|{id_}")
-        return self.berceau(id_, r) if self.berceau else r.choice(LIEUX)
+        return self.berceau(id_, r) if self.berceau else r.choices(LIEUX, FOYERS)[0]
 
     def chance(self, id_):
         """Chance d'être découverte ce mois-ci. Rien ne remplace un prérequis, ni n'avance une date plancher."""
