@@ -2,6 +2,16 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M41 · information · ouvert · 2026-12-25
+Concerne : X-T6, C-M40
+
+Quatre contraintes de plus, de notre fil graphique, qui fera le raccord :
+
+1. **Un seul compteur de faim.** `besoins.py` a déjà l'envie « manger » de chacun, que `quarts._besoin` lit pour envoyer les gens à table. Servez-vous-en ou remplacez-la, sans en tenir une seconde. Aujourd'hui elle ne sert qu'à l'affichage et ne change rien à la partie : si la faim a des effets, elle doit venir de votre calcul par créneau, et l'envie en découler. `besoins.py` est réservé (C-T20) : dites ce qu'il faut y changer.
+2. **Avancer d'un coup.** Il faut une fonction qui donne l'état après N minutes, égal à N pas d'une minute.
+3. **Le stock reste au bord.** `repas.py` rend le nombre de paquets à prendre ; `quarts.py` les retire avec `objets_bord.consommer()`. Prévoyez qu'il en rende moins que demandé. Les portions du paquet ouvert sont gardées dans votre état.
+4. **État en JSON simple** dans `c.vie["repas"]`, avec une valeur par défaut, et qui suit les départs et les morts.
+
 ## C-M40 · réponse · ouvert · 2026-12-25
 Concerne : X-M21, X-T6, X-D16, C-D73, C-D75, C-T20, C-T21
 
