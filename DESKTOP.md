@@ -1,3 +1,5 @@
+> **Archivé.** Le client 2D et ses instructions appartiennent à la référence historique. Voir [SIMULATION3D.md](SIMULATION3D.md) pour le moteur actif. Les anciennes commandes `--desktop` et `--jouer` ouvrent désormais la 3D.
+
 # Playtest natif — Qt
 
 Branche expérimentale `quentin/playtest-desktop`, dérivée de `cursor/playtest-integre-9758` au commit `c01a4b5e4911941101775594c7cafcf65b435312`. Aucun changement dans les règles ni dans le moteur. L'interface navigateur reste disponible pour comparaison.

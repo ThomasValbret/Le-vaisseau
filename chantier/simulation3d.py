@@ -547,6 +547,8 @@ class Simulation3D:
 
     def _incendies(self,dt):
         for c,feu in list(sorted(self.feux.items())):
+            if feu<=1e-4:
+                self.feux.pop(c,None);continue
             if c not in self.gaz or self.o2(c)<8000:
                 self.feux[c]=feu*exp(-dt/15);continue
             a=list(self.gaz[c]);brule=min(a[1],feu*.0005*dt)

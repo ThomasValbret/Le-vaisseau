@@ -49,6 +49,8 @@ def la_parole(graine):
     # Une cage d'échelle relie les trois ponts. Les deux côtés des trappes sont ouverts.
     for x in (0,1):
         p.cases[x,0,0].surfaces=[s for s in p.cases[x,0,0].surfaces if s.normale!=(-1,0,0)]
+    p.cases[0,0,0].type="porte"
+    p.cases[1,0,0].type="porte"
     montage={
         (0,1,1):"pilotage",(0,2,1):"pilotage",(0,3,1):"transmissions",(0,4,1):"archive",
         (0,1,2):"medical",(0,2,2):"sanitaires",(0,3,2):"recycleur",

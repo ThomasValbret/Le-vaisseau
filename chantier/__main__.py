@@ -1,10 +1,5 @@
-import argparse
+"""Le chantier actif est intégré à la partie 3D ; l'ancien CLI est archivé."""
+from vaisseau.desktop_3d import main
 
-from .carriere import Carriere
-
-if __name__ == "__main__":
-    from vaisseau.campagne import jouer  # la carrière, avec ses rares combats
-
-    a = argparse.ArgumentParser(prog="python3 -m chantier", description="Bâtir et commander La Parole, vaisseau garant de l'ONU.")
-    a.add_argument("--graine", default="parole", help="change les courriers et les impacts")
-    jouer(Carriere(a.parse_args().graine))
+if __name__=="__main__":
+    raise SystemExit(main())

@@ -1,3 +1,5 @@
+> **Référence historique du prototype.** Ce document décrit l'atelier 3D initial. Le moteur actif, son lancement et le périmètre actuel sont décrits dans [SIMULATION3D.md](SIMULATION3D.md). Les instructions de lancement anciennes ci-dessous sont remplacées.
+
 # Chantier spatial 3D — première tranche jouable
 
 Branche expérimentale : quentin/playtest-3d. Ne remplace pas encore le moteur de carrière 2D.
