@@ -18,6 +18,7 @@ from . import carte as CA
 from . import contenu as C
 from . import dossiers as D
 from . import flotte as F
+from . import gravite as G
 from . import histoire as H
 from . import machines as M
 from . import personnel as P
@@ -43,6 +44,7 @@ BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           rythme calme|normal|force           heures de service par jour, contre la fatigue
           priorite TÂCHE|SERVICE NIVEAU       haute, normale, basse ou arret
           quart TÂCHE                         la tâche que vous partagez avec l'équipage
+          gravite [vol 0..100] [X,Y]          appuis, sangles, pression et prévision de vol
 COMMANDER capitaine | verser N                vous, votre épargne, et ce que vous en donnez au vaisseau
           camp | rallier CAMP                 pour qui l'on navigue : onu, service, corsaire ou pirate
           agrandir                            achète une cale plus grande, quand l'ONU ne la donne plus
@@ -237,7 +239,7 @@ def ecran_monde(c):
 
 
 def ecran_vie(c):
-    v, couv = c.vie, V.couverture(c)
+    v, couv = c.vie, V.travail_effectif(c)
     besoin, fait = (sum(x[i] for x in couv.values()) for i in (0, 1))
     lignes = [f"Rythme {v['rythme']} ({V.RYTHMES[v['rythme']]} h par jour), fatigue {v['fatigue']:.0f} %. Travail du jour : {fait:.0f} h faites sur {besoin:.0f}.",
               f"Votre quart : {V.TACHES[v['quart']]['nom'].lower() if v['quart'] else 'aucun (quart TÂCHE)'}."]
@@ -576,6 +578,8 @@ def executer(c, ligne):
         if cmd == "vol" and args:
             c.voler(*([None] if args[0].lower() == "auto" else [a.lower() for a in args[:3]]))
             return c, ecran_vol(c), True
+        if cmd == "gravite":
+            return c, G.commande(c, args), True
         if cmd == "technos" and args:
             return c, ecran_champ(c, " ".join(args).lower()), True
         if cmd == "techno":
