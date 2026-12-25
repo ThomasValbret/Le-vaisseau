@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 
+from chantier import commandement as COM
 from chantier import contenu as C
 from chantier import flotte as F
 from chantier.vaisseau import Interdit, recette
@@ -59,7 +60,7 @@ def _comparer(avant, apres):
 def chantier(c):
     """La palette, ce qui est commandé, et ce que cela change."""
     prevu, estime = c.prevu(), c.estimer() if c.travaux else None
-    return {"niveau": C.LIEUX[c.lieu]["niveau"], "lieu": c.lieu, "palette": _palette(c), "cale": [prevu.largeur, prevu.hauteur],
+    return {"refus": COM.droit(c, "chantier"), "niveau": C.LIEUX[c.lieu]["niveau"], "lieu": c.lieu, "palette": _palette(c), "cale": [prevu.largeur, prevu.hauteur],
             "travaux": [{"case": [t["x"], t["y"]], "action": t["action"], "nom": C.TUILES[t["type"]]["nom"] if t.get("type") else ""} for t in c.travaux if "x" in t],
             "nombre": len(c.travaux), "jours": estime, "bilan": _comparer(_bilan(c, c.vaisseau), _bilan(c, prevu)), "problemes": prevu.problemes(c.personnes(c.mission_suivante())) if c.travaux else [],
             "stock": {C.MATERIAUX[k]["nom"]: round(n, 1) for k, n in c.stock.items() if n}}

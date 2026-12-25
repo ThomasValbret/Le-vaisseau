@@ -163,8 +163,8 @@ def _renvoi(c):
     menti = [n for n in c.monde["faits"] if n["type"] == "decouvert"]
     motif = f"Motif : {c.vie['renvoi']}." if c.vie.get("renvoi") else f"Le dossier cite un mensonge : {H.texte(c.monde, menti[-1])}" if menti else "Le dossier énumère des ordres mal suivis et des quais trop longtemps occupés."
     amis = sorted((f for f in C.FACTIONS if f != "ONU"), key=lambda f: (-c.relations[f], f))
-    from . import commandement as CO  # il a besoin d'une partie de ce fichier
-    choix = [{"texte": f"Rendre le commandement, et le confier à {n}", "effets": {"renvoi": n}, "suite": f"Vous signez. La clé de la passerelle passe dans la main de {n}, qui commence lieutenant."} for n in CO.pretendants(c)[:4]]
+    from . import commandement as COM  # il a besoin d'une partie de ce fichier
+    choix = [{"texte": f"Rendre le commandement, et le confier à {n}", "effets": {"renvoi": n}, "suite": f"Vous signez. La clé de la passerelle passe dans la main de {n}, qui commence lieutenant."} for n in COM.pretendants(c)[:4]]
     choix = choix or [{"texte": "Rendre le commandement", "effets": {"renvoi": True}, "suite": "Vous signez. La clé de la passerelle passe dans une autre main."}]
     signer = len(choix)
     choix += [{"texte": "Refuser, et naviguer sans pavillon", "effets": {"allegeance": ["libre", None]}, "suite": "Vous coupez les amarres avant la fin de la lecture. On efface l'emblème de la coque."},

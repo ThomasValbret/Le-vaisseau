@@ -74,7 +74,7 @@ td.n,th.n{text-align:right}
 </header>
 <main id="bord" class="ecran">
   <div class="vue" id="vue"><canvas id="carte" tabindex="0" role="img" aria-label="Plan du vaisseau et position de chacun"></canvas><div id="menu" hidden></div>
-    <div class="zoom"><button type="button" data-zoom="-" aria-label="Dézoomer">−</button><button type="button" data-zoom="+" aria-label="Zoomer">+</button><button type="button" data-zoom="0">Tout voir</button></div></div>
+    <div class="zoom"><div id="etages" class="ligne" hidden><button type="button" data-etage="-1" aria-label="Étage du dessous">▼</button><span></span><button type="button" data-etage="1" aria-label="Étage du dessus">▲</button></div><button type="button" data-zoom="-" aria-label="Dézoomer">−</button><button type="button" data-zoom="+" aria-label="Zoomer">+</button><button type="button" data-zoom="0">Tout voir</button></div></div>
   <aside class="cote"><div class="onglets" id="onglets"></div><div class="bloc" id="panneau"></div></aside>
   <div class="bas"><div class="bloc" id="decision"></div><div class="bloc"><h2>Fil du bord</h2><div class="fil" id="fil" role="log"></div></div></div>
 </main>
@@ -101,6 +101,7 @@ td.n,th.n{text-align:right}
 <script src="/quai.js"></script>
 <script src="/cameras.js"></script>
 <script src="/ondes.js"></script>
+<script src="/passerelle.js"></script>
 <script src="/jeu.js"></script>
 </body>
 </html>

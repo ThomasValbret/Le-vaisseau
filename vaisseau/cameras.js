@@ -8,13 +8,13 @@ let couverture = null, couvertureDe = null;
 function vuIci() { if (couvertureDe !== etat.cameras) { couvertureDe = etat.cameras; const c = etat.cameras; couverture = {net: new Set(c.cases.map(String)), chaud: new Set(c.formes.map(String))}; } return couverture; }
 function dessinerVoile() {   // le plan reste connu ; ce qui s'y passe, non
   if (!etat.cameras) return; const {g, T} = rendu, {net, chaud} = vuIci(), l = rendu.plan.largeur, taille = Math.ceil(T) + 1;
-  for (let i = 0; i < rendu.structure.length; i++) { const t = rendu.structure[i]; if (!t || /coque|cloison/.test(t.type)) continue; const cle = t.x + "," + t.y; if (net.has(cle)) continue;
+  for (let i = 0; i < rendu.structure.length; i++) { const t = rendu.structure[i]; if (!t || /coque|cloison/.test(t.type)) continue; const cle = caseIci(t.x, t.y).join(); if (net.has(cle)) continue;
     g.fillStyle = chaud.has(cle) ? "#3a1f4a99" : "#0b0d13a8"; g.fillRect(Math.floor(rendu.px(t.x)), Math.floor(rendu.py(t.y)), taille, taille); }
-  for (const [x, y] of etat.cameras.chaleurs) { const a = rendu.px(x + .5), b = rendu.py(y + .5), d = g.createRadialGradient(a, b, 0, a, b, T * .6); d.addColorStop(0, "#ffd27a"); d.addColorStop(.5, "#ff7d3c"); d.addColorStop(1, "#ff7d3c00"); g.fillStyle = d; g.fillRect(a - T * .6, b - T * .6, T * 1.2, T * 1.2); }
+  for (const [x, y] of etat.cameras.chaleurs.filter(surEtage)) { const a = rendu.px(x + .5), b = rendu.py(y + .5), d = g.createRadialGradient(a, b, 0, a, b, T * .6); d.addColorStop(0, "#ffd27a"); d.addColorStop(.5, "#ff7d3c"); d.addColorStop(1, "#ff7d3c00"); g.fillStyle = d; g.fillRect(a - T * .6, b - T * .6, T * 1.2, T * 1.2); }
 }
 function dessinerCameras() {
   if (!etat.cameras) return; const {g, T} = rendu, ouvert = onglet === "cameras"; if (!ouvert && T < 16 * rendu.dpr) return;
-  for (const c of etat.cameras.liste) { if (!c.case) continue; const a = rendu.px(c.case[0] + .5), b = rendu.py(c.case[1] + (ouvert ? .5 : .2)), r = T * (ouvert ? .3 : .16), ton = c.panne ? "#ff7d5c" : c.malvenue ? "#f0c75e" : "#7fd8ff", v = c.vers * Math.PI / 180, m = Math.min(c.angle, 360) * Math.PI / 360;
+  for (const c of etat.cameras.liste) { if (!c.case || !surEtage(c.case)) continue; const a = rendu.px(c.case[0] + .5), b = rendu.py(c.case[1] + (ouvert ? .5 : .2)), r = T * (ouvert ? .3 : .16), ton = c.panne ? "#ff7d5c" : c.malvenue ? "#f0c75e" : "#7fd8ff", v = c.vers * Math.PI / 180, m = Math.min(c.angle, 360) * Math.PI / 360;
     if (ouvert && !c.panne) { g.fillStyle = ton + (c.n === camera.choisie ? "55" : "26"); g.beginPath(); if (c.angle < 360) g.moveTo(a, b); g.arc(a, b, T * 2.2, v - m, v + m); g.closePath(); g.fill(); }
     disque(g, a, b, r, "#14161c"); g.strokeStyle = c.n === camera.choisie && ouvert ? "#fff" : ton; g.lineWidth = Math.max(1.5, r * .3); g.beginPath(); g.arc(a, b, r, 0, 7); g.stroke(); disque(g, a, b, r * .42, ton); }
 }
@@ -33,5 +33,5 @@ function panneauCameras() {
 }
 function poserCamera(x, y) {
   if (onglet !== "cameras" || !camera.modele || etat.mission) return false;
-  const modele = camera.modele; camera.modele = null; vus.delete("panneau"); surCamera({faire: "poser", modele, case: [x, y]}); return true;
+  const modele = camera.modele; camera.modele = null; vus.delete("panneau"); surCamera({faire: "poser", modele, case: caseIci(x, y)}); return true;
 }

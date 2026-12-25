@@ -9,6 +9,7 @@ from chantier import quarts as Q
 from chantier import vie as V
 from chantier.carriere import Carriere
 from chantier.vaisseau import Interdit
+from tests.aide import officiers
 
 from .aide import officiers
 

@@ -90,5 +90,4 @@ Quand une faute est apprise, sa gravité décide : un blâme, une perte d'influe
 
 ## 9. Limites actuelles
 
-- Les écrans de la page web ne montrent pas encore le vivier, les punitions ni les entraînements : tout passe par les commandes.
 - L'équilibre a été réglé sur douze carrières automatiques de cinq ans. Un capitaine qui néglige son bord connaît souvent une mutinerie dès la troisième année.

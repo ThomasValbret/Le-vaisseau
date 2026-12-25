@@ -19,7 +19,7 @@ function panneauChantier() {
   const c = etat.chantier; if (!c) return [el("p", {className: "doux", textContent: "Le chantier ouvre ses portes…"})];
   const t = tuileDe(c) || c.palette[0].tuiles[0], m = matiereDe(t), changer = plus => { Object.assign(pose, plus, {coin: null}); sale = true; afficher(); };
   const ouverte = pose.famille ?? c.palette.find(f => f.tuiles.includes(t)).nom, retire = pose.outil === "retirer";
-  return [el("h2", {textContent: `Chantier, ${c.lieu}, niveau ${c.niveau}`}), el("p", {}, el("b", {textContent: `${etat.credits.toLocaleString("fr")} crédits. `}), `Cale de ${c.cale[0]} cases sur ${c.cale[1]}.`),
+  return [el("h2", {textContent: `Chantier, ${c.lieu}, niveau ${c.niveau}`}), el("p", {}, el("b", {textContent: `${etat.credits.toLocaleString("fr")} crédits. `}), `Cale de ${c.cale[0]} cases sur ${c.cale[1]}.`), c.refus ? el("p", {className: "mal", textContent: c.refus}) : null,
     el("div", {className: "ligne"}, bouton("Poser", () => changer({outil: "poser"}), {"aria-pressed": !retire}), bouton("Démonter", () => changer({outil: "retirer"}), {"aria-pressed": retire}), bouton("Défaire", () => surQuai({faire: "defaire"}), {disabled: !c.nombre}), bouton("Tout annuler", () => surQuai({faire: "annuler"}), {disabled: !c.nombre})),
     el("p", {className: "doux", textContent: "Cliquez une case, puis la case opposée pour remplir un rectangle. Deux clics au même endroit : une seule case."}),
     retire ? null : el("div", {className: "prop plat"}, el("b", {textContent: t.nom}), el("span", {className: "doux", textContent: [t.effet, "se pose " + (t.place.startsWith("sur") ? t.place : `: ${t.place}`)].filter(Boolean).join(", ") + "."}),
@@ -34,7 +34,7 @@ function poserIci(a, b) {
   if (!etat.chantier || a < 0 || b < 0 || a >= rendu.plan.largeur || b >= rendu.plan.hauteur) return;
   if (!pose.coin) { pose.coin = [a, b]; pose.sous = [a, b]; sale = true; return; }
   const de = pose.coin, t = tuileDe(etat.chantier); pose.coin = null; sale = true;
-  surQuai(pose.outil === "retirer" ? {faire: "retirer", de, vers: [a, b]} : {faire: "poser", de, vers: [a, b], tuile: t.cle, materiau: matiereDe(t).cle});
+  const bouts = {de: caseIci(...de), vers: caseIci(a, b)}; surQuai(pose.outil === "retirer" ? {faire: "retirer", ...bouts} : {faire: "poser", ...bouts, tuile: t.cle, materiau: matiereDe(t).cle});
 }
 function survoler(x, y) {
   if (etat?.vitrine !== "chantier" || etat.mode !== "bord") return;
@@ -46,7 +46,7 @@ function dessinerChantier() {
   g.strokeStyle = "#8fb4d022"; g.lineWidth = 1; g.beginPath();
   for (let i = 0; i <= l; i++) { g.moveTo(X(i) + .5, Y(0)); g.lineTo(X(i) + .5, Y(h)); } for (let j = 0; j <= h; j++) { g.moveTo(X(0), Y(j) + .5); g.lineTo(X(l), Y(j) + .5); } g.stroke();
   g.strokeStyle = "#8fb4d088"; g.lineWidth = Math.max(1, rendu.dpr); g.strokeRect(X(0), Y(0), l * T, h * T);
-  for (const t of c.travaux) { const teinte = {poser: "#7fd8a0", retirer: "#ff7d5c", reparer: "#f0c75e"}[t.action]; if (!teinte) continue; const [x, y] = t.case; g.fillStyle = teinte + "40"; g.fillRect(X(x), Y(y), T, T); g.strokeStyle = teinte; g.strokeRect(X(x) + 1, Y(y) + 1, T - 2, T - 2); }
+  for (const t of c.travaux.filter(t => surEtage(t.case))) { const teinte = {poser: "#7fd8a0", retirer: "#ff7d5c", reparer: "#f0c75e"}[t.action]; if (!teinte) continue; const [x, y] = t.case; g.fillStyle = teinte + "40"; g.fillRect(X(x), Y(y), T, T); g.strokeStyle = teinte; g.strokeRect(X(x) + 1, Y(y) + 1, T - 2, T - 2); }
   const s = pose.sous, p = pose.coin || s; if (!s || !p) return;
   const [a, b, x, y] = [Math.min(s[0], p[0]), Math.min(s[1], p[1]), Math.max(s[0], p[0]) + 1, Math.max(s[1], p[1]) + 1], couleur = pose.outil === "retirer" ? "#ff7d5c" : "#f5f1e8";
   g.fillStyle = couleur + "30"; g.fillRect(X(a), Y(b), (x - a) * T, (y - b) * T); g.strokeStyle = couleur; g.lineWidth = 2 * rendu.dpr; g.strokeRect(X(a), Y(b), (x - a) * T, (y - b) * T);
