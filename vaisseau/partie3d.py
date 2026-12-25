@@ -43,7 +43,7 @@ def inertie(plan,masse):
 
 def la_parole(graine):
     """Refonte provisoire du garant : trois ponts axiaux, pas une extrusion 2D."""
-    p=Plan3D();p.budget=1500
+    p=Plan3D();p.budget=1500;p.sol=(-1,0,0)
     for x in range(3):
         for y in range(6):
             for z in range(4):

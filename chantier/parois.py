@@ -13,6 +13,9 @@ SORTES = ("coque", "cloison", "pont")
 STRUCTURE = ("coque", "cloison", "pont", "porte", "sas", "echelle", "chassis")
 HABITABLES = ("pont", "porte", "sas")
 PAROI_CASE = ("coque", "cloison", "sas")
+FACE_M2 = 4.0  # une case de 2 m × 2 m
+MASSE_PERSONNE_KG = 80.0
+MIGRATION = 1
 # Direction du chantier, du volume vers la face.
 VERS_FACE = {
     "sol": (0, 0, -1),
@@ -32,6 +35,7 @@ def fiche(sorte, materiau):
         raise Interdit(f"Matériau inconnu : {materiau}.")
     tonnes, composants = recette(sorte, materiau)
     tuile, matiere = C.TUILES[sorte], C.MATERIAUX[materiau]
+    face = fiche_face(sorte, materiau)
     return {
         "sorte": sorte,
         "materiau": materiau,
@@ -42,11 +46,53 @@ def fiche(sorte, materiau):
         "etanche": bool(tuile.get("etanche")),
         "cout": tonnes * matiere["prix"] + composants * C.PRIX_COMPOSANT,
         "volume": tuile["volume"],
+        "surface_m2": face["surface_m2"],
+        "epaisseur_m": face["epaisseur_m"],
+        "masse_surfacique": face["masse_surfacique"],
+    }
+
+
+def fiche_face(sorte, materiau, surface_m2=FACE_M2):
+    """Paroi définie par sa surface, l'épaisseur déjà portée par la tuile, et le matériau.
+
+    La tuile historique donne un volume pour une face de case. L'épaisseur
+    équivalente est ce volume divisé par 4 m² : 0,25 m pour une coque,
+    0,10 m pour une cloison, 0,075 m pour un pont. Ce n'est pas une
+    épaisseur choisie pour retrouver une masse.
+    """
+    if sorte not in C.TUILES or C.TUILES[sorte]["couche"] != "structure":
+        raise Interdit(f"Structure inconnue : {sorte}.")
+    if materiau not in C.MATERIAUX:
+        raise Interdit(f"Matériau inconnu : {materiau}.")
+    surface_m2 = float(surface_m2)
+    if surface_m2 <= 0:
+        raise Interdit("Surface de paroi invalide.")
+    tuile, matiere = C.TUILES[sorte], C.MATERIAUX[materiau]
+    epaisseur = tuile["volume"] / FACE_M2
+    volume = surface_m2 * epaisseur
+    tonnes = volume * matiere["densite"]
+    composants = tuile.get("composants", 0) * (surface_m2 / FACE_M2)
+    return {
+        "sorte": sorte,
+        "materiau": materiau,
+        "surface_m2": surface_m2,
+        "epaisseur_m": epaisseur,
+        "volume": volume,
+        "tonnes": tonnes,
+        "composants": composants,
+        "masse": (tonnes + composants * 0.5) * 1000,
+        "masse_surfacique": (tonnes + composants * 0.5) * 1000 / surface_m2,
+        "resistance": matiere["resistance"],
+        "etanche": bool(tuile.get("etanche")),
     }
 
 
 def masse_tuile_kg(sorte, materiau):
     return fiche(sorte, materiau)["masse"]
+
+
+def masse_face_kg(sorte, materiau, surface_m2=FACE_M2):
+    return fiche_face(sorte, materiau, surface_m2)["masse"]
 
 
 def voisin(case, normale):
@@ -111,79 +157,110 @@ def surfaces_uniques(plan):
     return vues
 
 
+def sol_de(plan, case):
+    """Normale du sol de cette case. Le nom « sol » et l'axe Z ne décident pas seuls."""
+    sols = getattr(plan, "sols", None) or {}
+    if tuple(case) in sols:
+        return tuple(sols[tuple(case)])
+    cases = _cases(plan)
+    cell = cases.get(tuple(case)) if hasattr(cases, "get") else None
+    if cell is not None:
+        for surface in _surfaces(cell):
+            if _sorte(surface) == "pont":
+                return _normale(surface)
+    gens = getattr(plan, "gens", None) or {}
+    for personne in gens.values():
+        lieu = personne.case if hasattr(personne, "case") else personne.get("case")
+        if tuple(lieu) == tuple(case):
+            face = personne.face if hasattr(personne, "face") else personne.get("face")
+            if face:
+                return tuple(face)
+    return tuple(getattr(plan, "sol", (0, 0, 1)))
+
+
 def _representee_par_case(plan, case, surface):
-    """Vrai si une case de structure porte déjà cette paroi."""
+    """Vrai si une tuile déjà pesée porte cette paroi. La surface n'est alors pas recomptée."""
     cases = _cases(plan)
     cell = cases[case]
-    sorte = _sorte(surface)
-    if sorte == "pont" and _type(cell) in HABITABLES + ("echelle",):
+    normale = _normale(surface)
+    if _type(cell) in HABITABLES + ("echelle",) and normale == sol_de(plan, case):
         return True
     if _type(cell) in PAROI_CASE:
         return True
-    autre = voisin(case, _normale(surface))
+    autre = voisin(case, normale)
     voisine = cases.get(autre)
     return bool(voisine) and _type(voisine) in PAROI_CASE
 
 
-def _plan_du_chantier(plan):
-    """Un plan converti a déjà des cases de coque ou de cloison : les tuiles font foi."""
-    return any(_type(cell) in PAROI_CASE for cell in _cases(plan).values())
+def id_paroi(cle):
+    return "|".join(",".join(str(x) for x in case) for case in cle)
 
 
-def masse_enveloppe_inventee_kg(plan):
-    """Surfaces de coque sans tuile, par exemple le plafond d'un plan à un étage."""
-    if not _plan_du_chantier(plan):
-        return 0.0
+def masse_parois_creees_kg(plan):
+    """Parois réelles sans tuile, pesées par surface, épaisseur et matériau."""
     total = 0.0
     for case, surface in surfaces_uniques(plan).values():
-        if _sorte(surface) != "coque" or _representee_par_case(plan, case, surface):
+        if _representee_par_case(plan, case, surface):
             continue
-        total += masse_tuile_kg("coque", _materiau_surface(surface))
+        total += masse_face_kg(_sorte(surface), _materiau_surface(surface))
     return total
 
 
+def masse_enveloppe_inventee_kg(plan):
+    """Ancien nom. Les parois créées sans tuile pèsent désormais dans la structure."""
+    return masse_parois_creees_kg(plan)
+
+
+def oublier_masse(plan):
+    """Le cache de masse ne survit pas à une tuile, une paroi, une prise ou un plein."""
+    if hasattr(plan, "_masse_structure"):
+        plan._masse_structure = None
+    if hasattr(plan, "_masses_volume"):
+        plan._masses_volume = None
+
+
 def masse_structure_kg(plan):
-    """Masse sèche de structure et d'objets. Les cases du chantier comptent déjà leurs tuiles."""
+    """Masse sèche : tuiles de structure, objets, et chaque paroi réelle une seule fois."""
+    cache = getattr(plan, "_masse_structure", None)
+    if cache is not None:
+        return cache
     cases = _cases(plan)
     total = 0.0
-    chantier = _plan_du_chantier(plan)
     for cell in cases.values():
         if _type(cell) in STRUCTURE:
             total += masse_tuile_kg(_type(cell), _materiau(cell))
         for objet in _objets(cell):
             total += _masse_objet(objet)
-    if chantier:
-        return total
-    for case, surface in surfaces_uniques(plan).values():
-        if _representee_par_case(plan, case, surface):
-            continue
-        sorte = _sorte(surface)
-        if sorte == "pont" and _type(cases[case]) in HABITABLES:
-            continue
-        total += masse_tuile_kg(sorte, _materiau_surface(surface))
+    total += masse_parois_creees_kg(plan)
+    if hasattr(plan, "__dict__"):
+        plan._masse_structure = total
     return total
 
 
 def masses_volume(plan):
     """Masse attribuée à chaque case, pour le centre. Une paroi partagée va au premier volume."""
+    cache = getattr(plan, "_masses_volume", None)
+    if cache is not None:
+        return cache
     cases = _cases(plan)
     poids = {tuple(c): 0.0 for c in cases}
-    chantier = _plan_du_chantier(plan)
     for case, cell in cases.items():
         case = tuple(case)
         if _type(cell) in STRUCTURE:
             poids[case] += masse_tuile_kg(_type(cell), _materiau(cell))
         for objet in _objets(cell):
             poids[case] += _masse_objet(objet)
-    if chantier:
-        return poids
     for case, surface in surfaces_uniques(plan).values():
         if _representee_par_case(plan, case, surface):
             continue
-        sorte = _sorte(surface)
-        if sorte == "pont" and _type(cases[case]) in HABITABLES:
-            continue
-        poids[case] += masse_tuile_kg(sorte, _materiau_surface(surface))
+        poids[case] += masse_face_kg(_sorte(surface), _materiau_surface(surface))
+    gens = getattr(plan, "gens", None) or {}
+    for personne in gens.values():
+        lieu = tuple(personne.case if hasattr(personne, "case") else personne.get("case"))
+        if lieu in poids:
+            poids[lieu] += MASSE_PERSONNE_KG
+    if hasattr(plan, "__dict__"):
+        plan._masses_volume = poids
     return poids
 
 
@@ -193,36 +270,192 @@ def origine(plan, pas=2.0):
     return tuple(sum(c[i] * pas * poids[c] for c in poids) / total for i in range(3))
 
 
+def ergols_presents_t(carriere):
+    """Ergols réellement présents. La fiche dit la capacité ; `vie["reserves"]` dit le reste."""
+    reste = ((getattr(carriere, "vie", None) or {}).get("reserves") or {}).get("ergols")
+    if reste:
+        return {k: max(0.0, float(v)) for k, v in reste.items()}
+    return {k: float(v) for k, v in carriere.vaisseau.carburants().items()}
+
+
+def _empreinte_materielle(carriere):
+    tuiles = tuple(sorted(
+        (tuple(c) if isinstance(c, tuple) else c, t.get("type"), t.get("materiau"), t.get("etat"))
+        for c, t in carriere.vaisseau.tuiles()))
+    prises = tuple(sorted(
+        (str(p.get("case")), str(p.get("face")), p.get("etat", 1000))
+        for p in (carriere.vie.get("prises") or [])))
+    return (MIGRATION, tuiles, prises, round(float(carriere.charge()), 6), int(carriere.personnes()))
+
+
+def migrer_materiel(carriere):
+    """Migration matérielle explicite : parois créées, persistées, reproductibles.
+
+    Elle ne dépend pas de l'ouverture du volume ni du client. Une tuile déjà
+    pesée reste la masse de sa paroi. Une face sans tuile reçoit la masse de
+    sa surface, de l'épaisseur du catalogue et de son matériau.
+    """
+    vie = carriere.vie
+    empreinte = _empreinte_materielle(carriere)
+    deja = vie.get("migration_materielle") or {}
+    if deja.get("version") == MIGRATION and deja.get("empreinte") == empreinte:
+        return deja
+    from .plan3d import convertir
+    from .spatial3d import Plan3D
+    plan_d, _ = convertir(carriere.vaisseau)
+    plan = Plan3D.importer(plan_d)
+    unifier_parois(plan)
+    parois = []
+    for cle, (case, surface) in surfaces_uniques(plan).items():
+        representee = _representee_par_case(plan, case, surface)
+        face = fiche_face(_sorte(surface), _materiau_surface(surface))
+        parois.append({
+            "id": id_paroi(cle),
+            "cases": [list(cle[0]), list(cle[1])],
+            "sorte": _sorte(surface),
+            "materiau": _materiau_surface(surface),
+            "surface_m2": face["surface_m2"],
+            "epaisseur_m": face["epaisseur_m"],
+            "masse_surfacique": face["masse_surfacique"],
+            "masse_kg": 0.0 if representee else face["masse"],
+            "tuile": representee,
+            "etat": surface.etat if hasattr(surface, "etat") else surface.get("etat", 1000),
+        })
+    prises = vie.get("prises")
+    if prises:
+        prises_kg = 30.0 * len(prises)
+    else:
+        prises_kg = 30.0 * sum(1 for _, t in carriere.vaisseau.tuiles() if t["type"] in HABITABLES)
+    fiche_m = {
+        "version": MIGRATION,
+        "empreinte": empreinte,
+        "parois": parois,
+        "parois_creees_kg": sum(p["masse_kg"] for p in parois),
+        "prises_kg": prises_kg,
+        "personnes_kg": MASSE_PERSONNE_KG * carriere.personnes(),
+    }
+    vie["migration_materielle"] = fiche_m
+    carriere._masse_seche = None
+    return fiche_m
+
+
+def masse_seche_carriere_t(carriere):
+    """Masse à sec : tuiles, parois migrées, poignées, charge, personnes. Indépendante du client."""
+    cache = getattr(carriere, "_masse_seche", None)
+    mig = migrer_materiel(carriere)
+    cle = (mig["empreinte"], mig["parois_creees_kg"], mig["prises_kg"], mig["personnes_kg"])
+    if cache and cache[0] == cle:
+        return cache[1]
+    seche = (carriere.vaisseau.masse() + mig["parois_creees_kg"] / 1000.0 + mig["prises_kg"] / 1000.0
+             + float(carriere.charge()) + mig["personnes_kg"] / 1000.0)
+    carriere._masse_seche = (cle, seche)
+    return seche
+
+
 def masse_carriere_t(carriere):
-    """Tonnes du vaisseau, de la charge et des ergols. Navigation, combat et vol lisent ceci."""
-    return carriere.vaisseau.masse() + carriere.charge() + sum(carriere.vaisseau.carburants().values())
+    """Masse sèche plus les ergols réellement présents. Les ergols se relisent sans repeser la coque."""
+    return masse_seche_carriere_t(carriere) + sum(ergols_presents_t(carriere).values())
+
+
+def unifier_parois(plan):
+    """Une paroi physique, un état. Les deux faces référencent le même enregistrement."""
+    registre = {}
+    cases = _cases(plan)
+    for case, cell in cases.items():
+        for surface in _surfaces(cell):
+            cle = cle_paroi(tuple(case), _normale(surface))
+            pid = id_paroi(cle)
+            if hasattr(surface, "paroi"):
+                surface.paroi = pid
+            else:
+                surface["paroi"] = pid
+            if pid not in registre:
+                registre[pid] = {
+                    "id": pid,
+                    "sorte": _sorte(surface),
+                    "materiau": _materiau_surface(surface),
+                    "etat": surface.etat if hasattr(surface, "etat") else surface.get("etat", 1000),
+                    "ouverture": surface.ouverture if hasattr(surface, "ouverture") else surface.get("ouverture", False),
+                }
+    for case, cell in cases.items():
+        for surface in _surfaces(cell):
+            pid = surface.paroi if hasattr(surface, "paroi") else surface.get("paroi")
+            rec = registre.get(pid)
+            if not rec:
+                continue
+            if hasattr(surface, "etat"):
+                surface.etat = rec["etat"]
+                surface.materiau = rec["materiau"]
+                surface.ouverture = rec["ouverture"]
+                surface.sorte = rec["sorte"]
+            else:
+                surface["etat"] = rec["etat"]
+                surface["materiau"] = rec["materiau"]
+                surface["ouverture"] = rec["ouverture"]
+                surface["sorte"] = rec["sorte"]
+    if hasattr(plan, "parois"):
+        plan.parois = registre
+    oublier_masse(plan)
+    return registre
+
+
+def appliquer_etat_paroi(plan, case, normale, etat=None, ouverture=None):
+    """Écrit l'état unique de la paroi, des deux côtés s'ils existent."""
+    unifier_parois(plan)
+    pid = id_paroi(cle_paroi(tuple(case), tuple(normale)))
+    rec = getattr(plan, "parois", {}).get(pid)
+    if rec is None:
+        return None
+    if etat is not None:
+        rec["etat"] = etat
+    if ouverture is not None:
+        rec["ouverture"] = ouverture
+    cases = _cases(plan)
+    for cell in cases.values():
+        for surface in _surfaces(cell):
+            autre = surface.paroi if hasattr(surface, "paroi") else surface.get("paroi")
+            if autre != pid:
+                continue
+            if hasattr(surface, "etat"):
+                surface.etat = rec["etat"]
+                surface.ouverture = rec["ouverture"]
+            else:
+                surface["etat"] = rec["etat"]
+                surface["ouverture"] = rec["ouverture"]
+    oublier_masse(plan)
+    return rec
+
+
+def centre_vol(plan):
+    """Centre de masse dans le repère du vol. Une paroi partagée n'est pesée qu'une fois."""
+    o = origine(plan)
+    origine_plan = getattr(plan, "origine", (0.0, 0.0, 0.0))
+    return tuple(o[i] - origine_plan[i] for i in range(3))
 
 
 def masse_seche_banc(plan, personnes=0, reserves_kg=0.0):
     """Masse sèche d'un plan sans chantier : structure, objets, équipage, réserves."""
-    return masse_structure_kg(plan) + 80.0 * personnes + reserves_kg
+    return masse_structure_kg(plan) + MASSE_PERSONNE_KG * personnes + reserves_kg
 
 
-def marquer(plan, sol=(0, 0, 1)):
+def marquer(plan, sol=None):
     """Donne à chaque surface la sorte du chantier, sans ajouter de seconde coque."""
     cases = _cases(plan)
     for case, cell in cases.items():
         if _type(cell) not in HABITABLES:
             continue
+        plancher = tuple(sol) if sol is not None else sol_de(plan, case)
+        plafond = tuple(-x for x in plancher)
         for surface in _surfaces(cell):
             n = _normale(surface)
             autre = voisin(tuple(case), n)
             voisine = cases.get(autre)
             dehors = voisine is None or _type(voisine) == "exterieur"
+            sorte = "coque" if dehors else ("pont" if n in (plancher, plafond) else "cloison")
             if hasattr(surface, "sorte"):
-                if dehors:
-                    surface.sorte = "coque"
-                elif n in (sol, tuple(-x for x in sol)) or n[2]:
-                    surface.sorte = "pont"
-                else:
-                    surface.sorte = "cloison"
+                surface.sorte = sorte
             else:
-                surface["sorte"] = "coque" if dehors else ("pont" if n in (sol, tuple(-x for x in sol)) or n[2] else "cloison")
+                surface["sorte"] = sorte
     return plan
 
 
@@ -255,14 +488,27 @@ def completer_planchers(plan, sol=(0, 0, 1), ouvertures=()):
 
 
 def sorte_pour_face(plan, case, normale):
+    """La sorte suit le voisinage : vide, volume voisin, ouverture. L'axe Z ne décide pas."""
     cases = _cases(plan)
-    autre = voisin(tuple(case), tuple(normale))
+    normale = tuple(normale)
+    autre = voisin(tuple(case), normale)
     voisine = cases.get(autre)
     if voisine is None or _type(voisine) == "exterieur":
         return "coque"
-    if normale[2] != 0:
+    plancher = sol_de(plan, case)
+    if normale == plancher or normale == tuple(-x for x in plancher):
         return "pont"
     return "cloison"
+
+
+def _dessous_chantier(vaisseau, case):
+    """Case sous le sol, dans le repère du chantier. Une tour monte selon son axe."""
+    c = tuple(case) if not isinstance(case, str) else case
+    if isinstance(c, tuple) and len(c) == 2:
+        c = (*c, 0)
+    if vaisseau.axe[2]:
+        return decaler(c, -1, 0, 0)
+    return decaler(c, 0, 0, -1)
 
 
 def case_de_face(c, face):
@@ -301,8 +547,12 @@ def commander(carriere, action, case, face, type_=None, materiau=None):
         raise Interdit("La face reçoit une coque, une cloison ou un pont.")
     if action == "changer" and not actuelle:
         raise Interdit("Aucune structure à changer sur cette face.")
-    if face == "sol" and type_ != "pont":
-        raise Interdit("Le sol d'un volume est un pont.")
+    if face == "sol" and type_ == "cloison":
+        raise Interdit("Le sol d'un volume est un pont, ou une coque s'il donne sur le vide.")
+    if face == "sol" and type_ == "coque":
+        dessous = _dessous_chantier(carriere.vaisseau, case)
+        if dessous in prevu.cases:
+            raise Interdit("Ce sol ouvre sur un volume : posez un pont.")
     if face != "sol" and type_ == "pont" and face != "plafond":
         raise Interdit("Un pont se pose au sol ou au plafond.")
     if face != "sol" and actuelle and actuelle["type"] in HABITABLES and type_ != "pont":

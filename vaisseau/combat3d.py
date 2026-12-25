@@ -15,6 +15,7 @@ from .regards import equipement
 from chantier.spatial3d import G,ZERO,qrot,unit,dot,cross,sub,add,mul,norme
 from chantier.personnes import au_combat, de
 from chantier import bord3d as B3
+from chantier import capacites3d as CAP
 from chantier import machines as M
 from chantier import propulsions as PR
 from chantier import sante as SANTE
@@ -47,9 +48,9 @@ class Combat3D(Bataille):
                 "competences":{"technique":clamp(au_combat(f,"technique",int(f.get("technique",150)))*facteur),
                     **{k:clamp(au_combat(f,k,talent if metier in ms else PROFANE)*facteur) for k,ms in METIERS.items()}}}
         p.pieces=int(s.stock("composants"))
-        self.ids_montures=[m.uid for m in s.machines.values() if m.objet.type=="arme"]
-        self.ids_tubes=[m.uid for m in s.machines.values() if m.objet.type=="lance_missiles" for _ in range(3)]
-        self.ids_radiateurs=[m.uid for m in s.machines.values() if m.objet.type=="radiateur"]
+        self.ids_montures=[m.uid for m in s.machines.values() if CAP.porte(m.fiche,"arme",m.objet.type,("arme",))]
+        self.ids_tubes=[m.uid for m in s.machines.values() if CAP.porte(m.fiche,"missiles",m.objet.type,("lance_missiles",)) for _ in range(3)]
+        self.ids_radiateurs=[m.uid for m in s.machines.values() if m.fiche.get("evacue")]
         def n(k):return sum(m.capable and m.objet.type==k for m in s.machines.values())
         p.modules={k:self._module(k) for k in TUILE_DU_MODULE}
         sues=frozenset(k for k,v in (partie.bord.etats.items() if partie.bord else ()) if v>=1)
@@ -71,9 +72,9 @@ class Combat3D(Bataille):
             # La carrière porte déjà ses tubes, sa soute et ses drones. Le volume 3D
             # ne les remplace pas quand la conversion n'a pas encore de machine d'arme.
             hist=armes_du_bord(carriere.exporter(),SA.titres(carriere.societe,SA.BORD))
-            armes_migrees=any(m.objet.type=="arme" for m in s.machines.values())
-            tubes_migres=any(m.objet.type=="lance_missiles" for m in s.machines.values())
-            hangars_migres=any(m.objet.type=="hangar" for m in s.machines.values())
+            armes_migrees=any(CAP.porte(m.fiche,"arme",m.objet.type,("arme",)) for m in s.machines.values())
+            tubes_migres=any(CAP.porte(m.fiche,"missiles",m.objet.type,("lance_missiles",)) for m in s.machines.values())
+            hangars_migres=any(CAP.porte(m.fiche,"drones",m.objet.type,("hangar",)) for m in s.machines.values())
             # Une machine absente n'est pas une machine détruite. On ne reprend
             # le catalogue historique que tant que le volume n'a pas encore l'arme.
             if not montures and not armes_migrees:
@@ -204,11 +205,11 @@ class Combat3D(Bataille):
             m=s.machines.get(u);x["etat"]=clamp(m.objet.etat) if m and m.capable else 0
         for i,u in enumerate(self.ids_tubes):
             if u not in s.machines or not s.machines[u].capable:self.tubes[i]=max(self.tubes[i],self.t+2)
-        self.rapprochee=sum(m.capable and m.objet.type=="antimissile" for m in s.machines.values())
-        self.canaux=2+2*self.rapprochee+sum(m.capable and m.objet.type=="capteur" for m in s.machines.values())//2
-        self.bouclier=any(m.capable and m.objet.type=="bouclier" for m in s.machines.values())
+        self.rapprochee=sum(m.capable and CAP.porte(m.fiche,"antimissile",m.objet.type,("antimissile",)) for m in s.machines.values())
+        self.canaux=2+2*self.rapprochee+sum(m.capable and CAP.porte(m.fiche,"detection",m.objet.type,("capteur",)) for m in s.machines.values())//2
+        self.bouclier=any(m.capable and CAP.porte(m.fiche,"bouclier",m.objet.type,("bouclier",)) for m in s.machines.values())
         if not self.bouclier:self.ordres["bouclier"]=False
-        if self.ia!="aucune" and not any(m.capable and m.objet.type=="automate" for m in s.machines.values()):self.ia_muette=True
+        if self.ia!="aucune" and not any(m.capable and CAP.porte(m.fiche,"pilote",m.objet.type,("automate",)) for m in s.machines.values()):self.ia_muette=True
         self.chaleur=clamp(s.chaleur*10)
 
     def _present(self):

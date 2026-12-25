@@ -1,6 +1,7 @@
 """Le commandant traite les intentions et les rapports ; le bord exécute."""
 from copy import deepcopy
 from chantier import contenu as CT
+from chantier.capacites3d import porte
 from chantier.spatial3d import norme
 
 SERVICES={"navigation":("Navigation","navigation"),"machines":("Machines et avaries","machines"),
@@ -37,7 +38,7 @@ class Commandement3D:
         self.actualiser_commandement()
 
     def automate_actif(self):
-        return any(m.capable and m.objet.type=="automate" for m in self.sim.machines.values())
+        return any(m.capable and porte(m.fiche,"pilote",m.objet.type,("automate",)) for m in self.sim.machines.values())
 
     def autoriser_navigation(self,mode):
         if mode not in ("prudent","rapide","derive"):raise ValueError("Plan de vol inconnu")

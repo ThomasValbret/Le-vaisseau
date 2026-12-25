@@ -74,12 +74,12 @@ TUILES = {
     "armurerie": {"symbole": "J", "nom": "Armurerie (4 robots)", "volume": 0.4, "composants": 8, "heures": 30, "niveau": 2, "energie": -3, "chaleur": 1, "materiaux": METAUX},
     "baie_intrusion": {"rang": 2, "symbole": "Q", "nom": "Baie d'intrusion", "volume": 0.3, "composants": 14, "heures": 40, "niveau": 3, "energie": -12, "chaleur": 8, "materiaux": METAUX},
     "serre": {"symbole": "H", "nom": "Serre", "volume": 0.3, "composants": 3, "heures": 24, "niveau": 2, "energie": -12, "chaleur": 4, "nourrit": 1, "techno": "serre", "materiaux": PAROIS},
-    "bouclier": {"vide": True, "symbole": "B", "nom": "Bouclier magnétique", "volume": 0.8, "composants": 10, "heures": 60, "niveau": 3, "energie": -40, "chaleur": 20, "techno": "bouclier", "materiaux": ("aluminium", "titane")},
+    "bouclier": {"vide": True, "symbole": "B", "nom": "Bouclier magnétique", "volume": 0.8, "composants": 10, "heures": 60, "niveau": 3, "energie": -40, "chaleur": 20, "techno": "bouclier", "bouclier": 1, "materiaux": ("aluminium", "titane")},
 
-    "capteur": {"symbole": "o", "nom": "Capteurs", "lieu": "exterieur", "volume": 0.2, "composants": 4, "heures": 16, "niveau": 2, "energie": -5, "chaleur": 0, "materiaux": METAUX},
+    "capteur": {"symbole": "o", "nom": "Capteurs", "lieu": "exterieur", "volume": 0.2, "composants": 4, "heures": 16, "niveau": 2, "energie": -5, "chaleur": 0, "detection": 1, "materiaux": METAUX},
     "radiateur": {"symbole": "r", "nom": "Radiateur", "lieu": "exterieur", "volume": 0.4, "heures": 10, "niveau": 1, "evacue": 50, "materiaux": ("acier", "aluminium", "composite")},
-    "moteur": {"symbole": "M", "nom": "Moteur à fusion", "lieu": "exterieur", "volume": 1.2, "composants": 8, "heures": 60, "niveau": 3, "energie": -15, "chaleur": 10, "poussee": 20, "ejection": 10000, "duree": 100000, "allumage": 30, "carburant": "fusion", "materiaux": ("acier", "titane")},
-    "moteur_plasma": {"symbole": "W", "nom": "Moteur à plasma dense", "lieu": "exterieur", "volume": 1.2, "composants": 14, "heures": 90, "niveau": 3, "energie": -25, "chaleur": 25, "poussee": 34, "techno": "plasma", "ejection": 8000, "duree": 100000, "allumage": 20, "carburant": "fusion", "materiaux": ("titane",)},
+    "moteur": {"symbole": "M", "nom": "Moteur à fusion", "lieu": "exterieur", "volume": 1.2, "composants": 8, "heures": 60, "niveau": 3, "energie": -15, "chaleur": 10, "poussee": 20, "ejection": 10000, "duree": 100000, "allumage": 30, "carburant": "fusion", "regime": 30, "materiaux": ("acier", "titane")},
+    "moteur_plasma": {"symbole": "W", "nom": "Moteur à plasma dense", "lieu": "exterieur", "volume": 1.2, "composants": 14, "heures": 90, "niveau": 3, "energie": -25, "chaleur": 25, "poussee": 34, "techno": "plasma", "ejection": 8000, "duree": 100000, "allumage": 20, "carburant": "fusion", "regime": 30, "materiaux": ("titane",)},
     # « jet » : poussée en kN des autres propulsions, qui ne s'ajoute pas à celle de la fusion. Voir propulsions.py.
     "moteur_chimique": {"symbole": "^", "nom": "Moteur chimique", "lieu": "exterieur", "volume": 0.8, "composants": 4, "heures": 30, "niveau": 2, "energie": 0, "chaleur": 0, "jet": 2500, "techno": "propergols", "ejection": 4.4, "duree": 0.5, "allumage": 0.1, "carburant": "liquide", "materiaux": ("acier", "titane")},
     "moteur_nucleaire": {"symbole": "&", "nom": "Moteur nucléaire thermique", "lieu": "exterieur", "volume": 1.0, "composants": 10, "heures": 50, "niveau": 3, "energie": 0, "chaleur": 5, "jet": 800, "techno": "nucleaire_thermique", "ejection": 8.8, "duree": 3, "allumage": 20, "carburant": "hydrogene", "materiaux": ("acier", "titane")},
@@ -105,9 +105,9 @@ TUILES = {
     "anneau_projectiles": {"symbole": "6", "nom": "Anneau à projectiles", "lieu": "exterieur", "volume": 0.8, "composants": 18, "heures": 80, "niveau": 3, "energie": -15, "chaleur": 10, "jet": 40, "techno": "poussee_projectiles", "duree": 100000, "allumage": 240, "materiaux": ("titane",)},
     "ramasseur": {"symbole": "7", "nom": "Ramasseur d'ergols", "lieu": "exterieur", "volume": 0.8, "composants": 16, "heures": 70, "niveau": 3, "energie": -10, "chaleur": 10, "jet": 20, "techno": "piste_ergols", "duree": 100000, "allumage": 30, "materiaux": ("titane",)},
     "miroir_annihilation": {"symbole": "8", "nom": "Miroir d'annihilation", "lieu": "exterieur", "volume": 1.6, "composants": 60, "heures": 200, "niveau": 3, "energie": -25, "chaleur": 50, "jet": 20, "techno": "fusee_photonique", "ejection": 299792, "duree": 100000, "allumage": 60, "carburant": "miroir_annihilation", "tonnes": 0.5, "materiaux": ("titane",)},
-    "arme": {"symbole": "t", "nom": "Tourelle", "lieu": "exterieur", "volume": 0.6, "composants": 8, "heures": 36, "niveau": 3, "energie": -8, "chaleur": 4, "techno": "tir_rapproche", "materiaux": METAUX},
+    "arme": {"symbole": "t", "nom": "Tourelle", "lieu": "exterieur", "volume": 0.6, "composants": 8, "heures": 36, "niveau": 3, "energie": -8, "chaleur": 4, "techno": "tir_rapproche", "arme": 1, "materiaux": METAUX},
     "lance_missiles": {"rang": 1, "symbole": "m", "nom": "Lance-missiles (12)", "lieu": "exterieur", "volume": 0.8, "composants": 10, "heures": 40, "niveau": 3, "energie": -4, "chaleur": 2, "missiles": 12, "materiaux": METAUX},
-    "antimissile": {"symbole": "a", "nom": "Antimissiles", "lieu": "exterieur", "volume": 0.5, "composants": 6, "heures": 30, "niveau": 3, "energie": -6, "chaleur": 3, "techno": "antimissile", "materiaux": METAUX},
+    "antimissile": {"symbole": "a", "nom": "Antimissiles", "lieu": "exterieur", "volume": 0.5, "composants": 6, "heures": 30, "niveau": 3, "energie": -6, "chaleur": 3, "techno": "antimissile", "antimissile": 1, "materiaux": METAUX},
 }
 for _t in TUILES.values():
     _t.setdefault("couche", "equipement")
@@ -252,6 +252,28 @@ charge à bord d'un vaisseau, et un équipage humain vient les dire en personne.
 Il porte des nouvelles, et ceux dont la vie en dépend."""
 
 # Plan imposé du premier vaisseau. Proue à gauche, moteurs à droite.
+def _declarer_regimes():
+    """Chaque famille de propulseurs déclare ses régimes. Le facteur 30 n'est qu'une migration de la fusion."""
+    for fiche in TUILES.values():
+        if not any(k in fiche for k in ("poussee", "jet", "lateral")):
+            continue
+        route = {
+            "facteur": 1.0,
+            "duree": float(fiche.get("duree") or 0.0),
+            "chaleur": float(fiche.get("chaleur") or 0.0),
+            "energie": float(fiche.get("energie") or fiche.get("energie_moteurs") or 0.0),
+            "consommation": 1.0,
+            "usure": 1.0,
+        }
+        regimes = {"route": route}
+        if fiche.get("regime"):
+            facteur = float(fiche["regime"])
+            regimes["combat"] = {**route, "facteur": facteur, "consommation": facteur, "usure": facteur}
+        fiche["regimes"] = regimes
+
+
+_declarer_regimes()
+
 PLAN_DEPART = """\
 ..........................
 ......o....rrrr...........

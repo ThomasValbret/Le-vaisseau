@@ -2,6 +2,7 @@
 from types import SimpleNamespace
 from math import dist
 from chantier import contenu as CT,histoire as H
+from chantier.capacites3d import porte
 from chantier.carte import _vu,_nom
 from chantier.spatial3d import add,mul,sub,norme
 from societe import orbites as R,navires as N
@@ -32,7 +33,7 @@ def carte(partie,dans=0):
         nous=mul(add(v.position,mul(v.vitesse,dans*86400)),1/UA)
     else:
         nous=None
-    oeil=.02+.06*sum(x.service for x in partie.sim.machines.values() if x.objet.type=="capteur")+(0.05 if partie.amarre else 0)
+    oeil=.02+.06*sum(x.service for x in partie.sim.machines.values() if porte(x.fiche,"detection",x.objet.type,("capteur",)))+(0.05 if partie.amarre else 0)
     astres=[{"id":k,"nom":x.nom,"genre":x.genre,"rayon":x.rayon,"region":x.region,
              **xyz(places[k]),"parent":R.parent(k),"orbite":R.orbite(x),
              "gisements":dict(s.get("astres",{}).get(k,{}).get("annonce",{}))}

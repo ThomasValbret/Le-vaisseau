@@ -13,7 +13,7 @@ from heapq import heappop,heappush
 
 from .spatial3d import (G,C,PAS,ZERO,AXES,VARIANTES,PROTECTIONS,Plan3D,Vol3D,
     Propulseur,Effort,Objet,Surface,add,sub,mul,dot,cross,unit,norme,pesanteur,dans_cone,montage_compatible)
-from .capacites3d import fiche,priorite,passif,propulsion,effort,valider,facteur_regime
+from .capacites3d import fiche,priorite,passif,propulsion,effort,valider,facteur_regime,maintien
 from . import nutrition3d as N
 from . import parois as PA
 
@@ -323,7 +323,7 @@ class Simulation3D:
         if q in self.plan.cases and self.plan.cases[q].type not in ("coque","exterieur"):
             raise ValueError("La face ne donne pas sur l'extérieur")
         s=cell.surface(n)
-        if s:s.etat=0
+        if s:PA.appliquer_etat_paroi(self.plan,c,n,etat=0)
         else:cell.surfaces.append(Surface(n,cell.materiau,etat=0,sorte="coque"))
         if q in self.plan.cases and self.plan.cases[q].type=="coque":self.plan.cases[q].etat=0
         self.noter(f"Brèche en {c}, face {n}");self.reconcilier()
@@ -355,7 +355,7 @@ class Simulation3D:
         if not surface or surface.etat>=300:raise ValueError("Aucune brèche sur cette face")
         if self.stock("composants")<1:raise ValueError("Il faut un composant")
         q=add(c,mul(n,-1))
-        self.prendre("composants",1);surface.etat=1000;surface.ouverture=False
+        self.prendre("composants",1);PA.appliquer_etat_paroi(self.plan,c,n,etat=1000,ouverture=False)
         if q in self.plan.cases and self.plan.cases[q].type=="coque":
             self.plan.cases[q].etat=1000
         apres=getattr(self,"apres_colmater",None)
@@ -472,7 +472,7 @@ class Simulation3D:
         return True
 
     def _prise(self,q):
-        return any(o.etat>=300 and (o.type=="guide_fils" or o.capacites.get("maintien",0)>0) for o in self.plan.cases[q].objets)
+        return any(maintien(o) for o in self.plan.cases[q].objets)
 
     def _cout_prise(self,q,bottes=False,prehension=1000):
         """En apesanteur, une poignée installée aide. Une paroi nue ne vaut pas une prise."""

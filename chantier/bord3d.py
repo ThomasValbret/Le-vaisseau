@@ -18,6 +18,9 @@ from . import propulsions as PR
 from . import quarts as Q
 from math import acos, sqrt
 
+from objets.catalogue import OBJETS
+from objets.physique import physique
+
 from .spatial3d import AXES, G, Objet, Personne, Plan3D, Vol3D, add, cross, dot, mul, norme, qrot, sub, unit
 from .simulation3d import Simulation3D
 from societe import orbites as R
@@ -165,10 +168,11 @@ def delegation_navigation(c):
 
 
 def regime_poussee(c, facteur):
-    """Régime demandé. 1 en croisière. En combat, seuls les moteurs à `poussee` prennent le facteur.
+    """Régime demandé. 1 en croisière. Seule une fiche qui déclare `regime` peut le prendre.
 
-    Un `jet` et un propulseur latéral gardent la poussée de leur fiche. La
-    consommation suit la poussée obtenue ; la chaleur aussi.
+    Le facteur est borné par ce champ. Durée, chaleur, consommation et usure
+    restent celles de la fiche ; la consommation et la chaleur suivent la
+    poussée obtenue. Un moteur sans `regime` garde sa poussée nominale.
     """
     sim = getattr(c, "bord3d", None)
     if sim is None:
@@ -349,17 +353,30 @@ def integrer_vol(c, secondes):
 
 
 def _vol(c, plan):
-    bilan = c.vaisseau.bilan(c.charge(), c.personnes())
-    ergols = {k: max(0.0, float(v) * 1000) for k, v in bilan["carburants"].items()}
-    # Le chantier compte déjà chaque tuile. Les poignées s'ajoutent ; les surfaces converties ne se rajoutent pas.
-    masse = max(1.0, round(PA.masse_carriere_t(c), 1) * 1000 + float(plan.masse_ajoutee))
-    seche = max(1.0, masse - sum(ergols.values()))
+    ergols = {k: max(0.0, float(v) * 1000) for k, v in PA.ergols_presents_t(c).items()}
+    # Même masse que la navigation : tuiles, parois migrées, poignées, charge, personnes.
+    seche = max(1.0, PA.masse_seche_carriere_t(c) * 1000.0)
     xs = [c3[0] for c3 in plan.cases] or [0]
     ys = [c3[1] for c3 in plan.cases] or [0]
     zs = [c3[2] for c3 in plan.cases] or [0]
     dx, dy, dz = ((max(a) - min(a) + 1) * 2 for a in (xs, ys, zs))
-    inertie = tuple(max(1.0, seche * d / 12) for d in (dy * dy + dz * dz, dx * dx + dz * dz, dx * dx + dy * dy))
-    return Vol3D(seche, ergols, inertie)
+    masse = seche + sum(ergols.values())
+    inertie = tuple(max(1.0, masse * d / 12) for d in (dy * dy + dz * dz, dx * dx + dz * dz, dx * dx + dy * dy))
+    return Vol3D(seche, ergols, inertie, centre_masse=PA.centre_vol(plan))
+
+
+def rafraichir_masse(c):
+    """Met à jour masse, centre et inertie après un chargement, une poignée ou un plein."""
+    sim = getattr(c, "bord3d", None)
+    if sim is None:
+        return
+    PA.oublier_masse(sim.plan)
+    vol = _vol(c, sim.plan)
+    sim.vol.masse_seche = vol.masse_seche
+    sim.vol.inertie = vol.inertie
+    sim.vol.centre_masse = vol.centre_masse
+    sim.masse_plan = sim.plan.masse_ajoutee
+    _poser_ergols(c, sim)
 
 
 PROTOTYPE = {"pont": "fixe", "arrime": "sanglee", "renforce": "renforcee", "haute_g": "integrale"}
@@ -374,13 +391,21 @@ def _accorder_montages(c, plan):
                 o.variante = "sanglee"
 
 
-PRISES = "guide_fils"  # câbles et poignées de traversée, équipement du chantier
-PRISE_MASSE = 30
+PRISES = "guide_fils"  # câbles et poignées de traversée, objet du catalogue
 PRISE_COMPOSANTS = 1
 
 
+def _fiche_prise():
+    return CAP.definition(PRISES)
+
+
+def _masse_prise():
+    phys = physique(PRISES)
+    return float(phys.masse) if phys is not None else 30.0
+
+
 def _prise_utile(o):
-    return o.type == PRISES and o.etat >= 300
+    return CAP.maintien(o)
 
 
 def _prises_presentes(plan):
@@ -388,10 +413,12 @@ def _prises_presentes(plan):
 
 
 def _objet_prise(face, etat=1000, payee=False):
-    capacites = {"maintien": 1}
+    fiche_ = _fiche_prise()
+    capacites = {"maintien": fiche_.get("maintien", 1)}
     if payee:
         capacites["payee"] = 1
-    return Objet("Câbles et poignées de traversée", face, 0, "arrime", PRISES, PRISE_MASSE, etat, capacites=capacites)
+    # Le prix du catalogue sert à l'achat. La pose dans le volume ne repasse pas par le devis d'essai.
+    return Objet(fiche_["nom"], face, 0, "arrime", PRISES, _masse_prise(), etat, capacites=capacites)
 
 
 def _case_chantier(case):
@@ -432,7 +459,7 @@ def _poser_prises(c, plan):
         if face is None:
             continue
         cell.objets.append(_objet_prise(face.normale))
-        plan.masse_ajoutee += PRISE_MASSE
+        plan.masse_ajoutee += _masse_prise()
     c.vie["prises_posees"] = True
 
 
@@ -469,7 +496,7 @@ def _projeter_prises(c, plan, tours=None):
         if surface is None or not surface.ferme:
             continue
         cell.objets.append(_objet_prise(face, int(prise.get("etat", 1000)), bool(prise.get("payee"))))
-        plan.masse_ajoutee += PRISE_MASSE
+        plan.masse_ajoutee += _masse_prise()
 
 
 def _face_volume(c, case, face):
@@ -509,6 +536,7 @@ def poser_prise(c, case, face, payer=False):
     objet = _objet_prise(face, payee=payer)
     sim.plan.poser(tuple(volume), objet)
     _noter_prises(c)
+    rafraichir_masse(c)
     return objet
 
 
@@ -527,7 +555,8 @@ def retirer_prise(c, case, face):
     if objet is None:
         raise ValueError("Aucune poignée sur cette face")
     cell.objets.remove(objet)
-    c.bord3d.plan.masse_ajoutee = max(0, c.bord3d.plan.masse_ajoutee - PRISE_MASSE)
+    c.bord3d.plan.masse_ajoutee = max(0, c.bord3d.plan.masse_ajoutee - objet.masse)
+    rafraichir_masse(c)
     if objet.etat >= 300 and objet.capacites.get("payee"):
         piles = [tuple(p["case"]) for p in OB.etat(c)["piles"] if p["objet"] == "composants"]
         ou = piles[0] if piles else next(iter(c.vaisseau.cases))
@@ -651,6 +680,8 @@ def reconstruire(c, tours=None):
         _noter_prises(c, ancien)
     plan_d, _jets = P3.convertir(c.vaisseau, _gens(c), tours=tours)
     plan = Plan3D.importer(plan_d)
+    PA.unifier_parois(plan)
+    PA.migrer_materiel(c)
     _accorder_montages(c, plan)
     _reprendre_prises(plan, ancien)
     if c.vie.get("prises"):
@@ -663,6 +694,9 @@ def reconstruire(c, tours=None):
     sim = Simulation3D(plan, vol, _stocks(c) if ancien is None else dict(ancien.stocks))
     sim.besoins_externes = True
     sim.pas_max = PAS_CALME
+    effets = dict(getattr(c.vaisseau, "effets", None) or {})
+    if effets:
+        sim.appliquer_technologies(effets)
     _ouvrir_portes_interieures(sim)
     _reprendre_vol(sim, ancien)
     if ancien is None:
@@ -706,6 +740,9 @@ def ouvrir(c, sauve=None):
         c.empreinte3d = empreinte_plan(c)
         brancher(c)
         _reprendre_ergols(c)
+        effets = dict(getattr(c.vaisseau, "effets", None) or {})
+        if effets and not sim.effets_techno:
+            sim.appliquer_technologies(effets)
         if not _prises_presentes(sim.plan):
             _poser_prises(c, sim.plan)
         elif not c.vie.get("prises_posees"):
@@ -874,6 +911,7 @@ def synchroniser(c):
     if sim.gaz:
         sim.stocks["air"] = _air_du_volume(sim)
     _reprendre_ergols(c)
+    rafraichir_masse(c)
     placer_solaire(c)
     _consigne(c)
     _noter_prises(c)

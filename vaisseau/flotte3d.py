@@ -7,6 +7,7 @@ from objets.atelier import Plan,modele
 from objets.drones import MODELES,montables
 from objets.catalogue import OBJETS
 from .escadrille import places,etat,cout_reparation
+from chantier.capacites3d import porte
 from chantier.spatial3d import norme
 
 
@@ -19,7 +20,7 @@ class Flotte3D:
         return frozenset(k for k,v in (self.bord.etats.items() if self.bord else ()) if v>=1)
 
     def hangars(self):
-        return [m for m in self.sim.machines.values() if m.objet.type=="hangar" and m.objet.etat>=300]
+        return [m for m in self.sim.machines.values() if porte(m.fiche,"drones",m.objet.type,("hangar",)) and m.objet.etat>=300]
 
     def place_libre(self,plan):
         for m in self.hangars():

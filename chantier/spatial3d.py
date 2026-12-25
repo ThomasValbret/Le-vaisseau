@@ -379,6 +379,7 @@ class Surface:
     ouverture: bool=False
     etat: int=1000
     sorte: str="coque"
+    paroi: str=""
     def __post_init__(self):
         self.normale=tuple(self.normale)
         if self.normale not in AXES: raise ValueError("Face invalide")
@@ -447,6 +448,9 @@ class Plan3D:
         self.budget=0.
         self.masse_ajoutee=0.
         self.axe=(-1,0,0)
+        self.sol=(0,0,1)
+        self.sols={}
+        self.parois={}
         self.modele="garant_3d"
 
     @classmethod
@@ -473,7 +477,7 @@ class Plan3D:
             elif t["type"].startswith("moteur"):
                 caps={"axe":list(p.axe)}
             if cell.accessible and not cell.surface(face):
-                sorte="pont" if face[2] else "cloison"
+                sorte="pont" if tuple(face)==(0,0,1) or tuple(face)==(0,0,-1) else "cloison"
                 cell.surfaces.append(Surface(face,t["materiau"],sorte=sorte))
             cell.objets.append(Objet(t["nom"],face,0,config,t["type"],0,t["etat"],materiau=t["materiau"],capacites=caps))
         # La coupe historique n\'avait aucune épaisseur : fermeture explicite
@@ -505,6 +509,8 @@ class Plan3D:
         self._bornes=None
         self._jets={}
         self._cases_n=len(self.cases)
+        self._masse_structure=None
+        self._masses_volume=None
     def bornes(self):
         n=len(self.cases)
         if getattr(self,"_bornes",None) is None or getattr(self,"_cases_n",-1)!=n:
@@ -523,7 +529,8 @@ class Plan3D:
             if c[axe]!=source or cell.type=="exterieur": continue
             q=list(c); q[axe]=niveau
             n=tuple(sens if i==axe else 0 for i in range(3))
-            sorte="pont" if axe==2 else "cloison"
+            sol=tuple(getattr(self,"sol",(0,0,1)))
+            sorte="pont" if n==sol or n==tuple(-x for x in sol) else "cloison"
             lot[tuple(q)]=Cellule(cell.type,cell.materiau,cell.nom,1000,cell.compartiment,
                                    [Surface(n,cell.materiau,sorte=sorte)] if cell.type=="pont" else [])
         if not lot: raise ValueError("Tranche vide")
@@ -538,7 +545,8 @@ class Plan3D:
         if any(o.face==n for o in cell.objets): raise ValueError("Face déjà équipée")
         if sorte is None:
             q=add(c,mul(n,-1)); voisin=self.cases.get(q)
-            sorte="coque" if voisin is None or voisin.type=="exterieur" else ("pont" if n[2] else "cloison")
+            sol=tuple(getattr(self,"sols",{}).get(c, getattr(self,"sol",(0,0,1))))
+            sorte="coque" if voisin is None or voisin.type=="exterieur" else ("pont" if n==sol or n==tuple(-x for x in sol) else "cloison")
         cell.surfaces=[s for s in cell.surfaces if s.normale!=n]+[Surface(n,materiau,ouverture,sorte=sorte)]
 
     def poser(self,c,o):
@@ -670,7 +678,7 @@ class Plan3D:
         return r
 
     def exporter(self):
-        return {"version":1,"origine":self.origine,"budget":self.budget,"masse_ajoutee":self.masse_ajoutee,"axe":self.axe,"modele":self.modele,
+        return {"version":1,"origine":self.origine,"budget":self.budget,"masse_ajoutee":self.masse_ajoutee,"axe":self.axe,"sol":getattr(self,"sol",(0,0,1)),"sols":{str(k):list(v) for k,v in getattr(self,"sols",{}).items()},"parois":dict(getattr(self,"parois",{})),"modele":self.modele,
                 "cases":[{"case":c,**asdict(t)} for c,t in sorted(self.cases.items())],
                 "gens":[asdict(g) for g in self.gens.values()],
                 "tambour":asdict(self.tambour) if self.tambour else None}
@@ -680,6 +688,13 @@ class Plan3D:
         if d.get("version")!=1: raise ValueError("Version 3D inconnue")
         p=cls(); p.origine=vec(d["origine"]); p.budget=float(d["budget"]); p.masse_ajoutee=float(d.get("masse_ajoutee",0))
         p.axe=unit(tuple(d.get("axe",(-1,0,0))));p.modele=d.get("modele","garant_3d")
+        p.sol=tuple(d.get("sol",(0,0,1)))
+        p.sols={}
+        p.parois=dict(d.get("parois") or {})
+        for cle, normale in (d.get("sols") or {}).items():
+            if isinstance(cle,str):
+                cle=tuple(int(x) for x in cle.strip("()").split(","))
+            p.sols[tuple(cle)]=tuple(normale)
         for item in d["cases"]:
             item=dict(item); c=tuple(item.pop("case"))
             item["surfaces"]=[Surface(**{**s,"sorte":s.get("sorte","coque")}) for s in item["surfaces"]]

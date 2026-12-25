@@ -91,7 +91,8 @@ class Parois(unittest.TestCase):
     def test_la_conversion_nomme_coque_cloison_et_pont(self):
         plan, _ = P3.convertir(Carriere().vaisseau)
         sortes = {s.get("sorte") for case in plan["cases"] for s in case["surfaces"]}
-        self.assertTrue({"coque", "pont"} <= sortes)
+        self.assertIn("coque", sortes)
+        self.assertTrue(sortes <= {"coque", "cloison", "pont"})
         if MOTEUR:
             from chantier.spatial3d import Plan3D
             p = Plan3D.importer(plan)
@@ -108,6 +109,15 @@ class Parois(unittest.TestCase):
         pont = PA.masse_tuile_kg("pont", "acier")
         cloison = PA.masse_tuile_kg("cloison", "acier")
         self.assertAlmostEqual(masse, 2 * pont + cloison)
+
+    def test_une_face_se_pese_par_surface_et_epaisseur(self):
+        face = PA.fiche_face("coque", "acier")
+        self.assertAlmostEqual(face["surface_m2"], 4.0)
+        self.assertAlmostEqual(face["epaisseur_m"], 0.25)
+        self.assertAlmostEqual(face["masse"], 7850.0)
+        self.assertAlmostEqual(face["masse"], PA.masse_tuile_kg("coque", "acier"))
+        self.assertAlmostEqual(PA.fiche_face("cloison", "acier")["epaisseur_m"], 0.10)
+        self.assertAlmostEqual(PA.fiche_face("pont", "acier")["epaisseur_m"], 0.075)
 
     def test_la_fiche_lit_le_catalogue(self):
         f = PA.fiche("coque", "acier")

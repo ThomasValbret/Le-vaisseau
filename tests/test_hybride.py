@@ -57,9 +57,11 @@ class Liaison(unittest.TestCase):
         self.assertEqual((comptes.get("cabine"), comptes.get("capteur"), comptes.get("soute")), (1, 1, 4))
         sim, _, _ = la_parole("banc")
         self.assertAlmostEqual(sim.vol.masse_seche, PA.masse_seche_banc(sim.plan, len(sim.plan.gens), 3000))
+        avant = PR.masse(c)
         B3.ouvrir(c)
-        self.assertAlmostEqual(c.bord3d.vol.masse, bilan["masse"] * 1000 + c.bord3d.plan.masse_ajoutee, delta=1)
-        self.assertAlmostEqual(PR.masse(c), bilan["masse"], places=1)
+        self.assertAlmostEqual(PR.masse(c), avant, places=3)
+        self.assertAlmostEqual(c.bord3d.vol.masse, avant * 1000, delta=1)
+        self.assertGreater(avant, bilan["masse"])
         self.assertNotAlmostEqual(sim.vol.masse / 1000, 861, delta=1)
 
     def test_le_chantier_se_commande_sans_dessin(self):
@@ -1222,7 +1224,8 @@ class Pesanteur(unittest.TestCase):
         self.assertGreater(pointe, 0)
         self.assertGreater(pointe, croisiere)
         self.assertAlmostEqual(p.sim.facteur_poussee, 30.0)
-        self.assertEqual(facteur_regime({"poussee": 20, "ejection": 10000, "carburant": "fusion"}, 30), 30)
+        self.assertEqual(facteur_regime({"poussee": 20, "ejection": 10000, "carburant": "fusion", "regime": 30}, 30), 30)
+        self.assertEqual(facteur_regime({"poussee": 20, "ejection": 10000, "carburant": "fusion"}, 30), 1)
         self.assertEqual(facteur_regime({"jet": 2500, "ejection": 4.4, "carburant": "liquide"}, 30), 1)
         self.assertEqual(facteur_regime({"lateral": 40}, 30), 1)
         fusion = next(x for x in p.sim.vol.propulseurs if p.sim.machines[x.source].fiche.get("poussee"))

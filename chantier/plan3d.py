@@ -163,11 +163,15 @@ def convertir(v, gens=(), tours=None):
         b.rayons(etages)
     # Les planchers, ouverts au-dessus d'une échelle.
     trappes = {(*c[:2], etage(c) + 1) for c in echelles}
+    sols = {}
     for c, d in v.cases.items():
         s = d["structure"]
         if s and (s["type"] in HABITABLES or s["type"] == "echelle"):
             normale = b.direction(c, PAROIS["sol"])
-            b.paroi(b.ou[c], normale, _metal(s), c in trappes, s["etat"], "pont")
+            sols[b.ou[c]] = normale
+            dessous = b.cases.get(_plus(b.ou[c], _fois(normale, -1)))
+            sorte = "coque" if dessous is None or dessous["type"] == "exterieur" else "pont"
+            b.paroi(b.ou[c], normale, _metal(s), c in trappes, s["etat"], sorte)
     # La coque : une paroi partout où le volume donne sur le vide.
     for p, cellule in b.cases.items():
         if cellule["type"] not in HABITABLES:
@@ -187,10 +191,11 @@ def convertir(v, gens=(), tours=None):
             face = b.direction(c, PAROIS["sol"])  # un passage, pas une paroi
         if b.cases[p]["type"] in HABITABLES:
             derriere_face = b.cases.get(_plus(p, _fois(face, -1)))
-            if face == b.direction(c, PAROIS["sol"]) or face == b.direction(c, PAROIS["plafond"]):
-                sorte = "pont"
-            elif derriere_face is None or derriere_face["type"] == "exterieur":
+            plancher = b.direction(c, PAROIS["sol"])
+            if derriere_face is None or derriere_face["type"] == "exterieur":
                 sorte = "coque"
+            elif face == plancher or face == tuple(-n for n in plancher):
+                sorte = "pont"
             else:
                 sorte = "cloison"
             b.paroi(p, face, _metal(d["structure"]) if d["structure"] else e["materiau"], sorte=sorte)
@@ -221,7 +226,10 @@ def convertir(v, gens=(), tours=None):
         if c in b.ou and b.cases[b.ou[c]]["type"] in HABITABLES:
             personnes.append({"nom": g["nom"], "case": b.ou[c], "face": b.direction(c, PAROIS["sol"]), "bottes": bool(g.get("bottes")), "protection": ""})
     axe = b.direction(next(iter(v.cases)), tuple(v.axe))
+    premier = next(iter(v.cases))
     plan = {"version": 1, "origine": origine, "budget": 0.0, "masse_ajoutee": 0.0, "axe": list(axe),
+            "sol": list(b.direction(premier, PAROIS["sol"])),
+            "sols": {str(p): list(n) for p, n in sols.items()},
             "cases": [{"case": p, **cellule} for p, cellule in sorted(b.cases.items())], "gens": personnes, "tambour": tambour}
     return plan, propulseurs(v, b, origine)
 
@@ -234,7 +242,7 @@ def propulseurs(v, b, origine):
             c = tuple(x["case"])
             t = v.cases[c]["equipement"]
             f = C.TUILES[t["type"]]
-            lu = CAP.propulsion(f, lambda k, type_=t["type"]: v.facteur(type_, k))
+            lu = CAP.propulsion(f)
             if lu is None or not lu["complet"] or not any(x[champ]) or t["etat"] < 300:
                 continue
             p = b.ou[c]

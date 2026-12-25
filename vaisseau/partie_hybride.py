@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 
 from chantier import bord3d as B3
+from chantier import capacites3d as CAP
 from chantier import contenu as C
 from chantier import infirmerie as INF
 from chantier import intendance as INT
@@ -561,7 +562,7 @@ class PartieHybride:
         return {"plans": {}, "drones": []} | self.c.vie["quarts"].get("atelier", {})
 
     def hangars(self):
-        return [m for m in self.sim.machines.values() if m.objet.type == "hangar" and m.objet.etat >= 300]
+        return [m for m in self.sim.machines.values() if CAP.porte(m.fiche, "drones", m.objet.type, ("hangar",)) and m.objet.etat >= 300]
 
     def vue_flotte(self):
         r = []
