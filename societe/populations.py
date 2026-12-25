@@ -8,6 +8,7 @@ une émeute vient de la colère, une épidémie de la mauvaise santé, un exode 
 from chantier import histoire as H
 
 from . import ames as A
+from . import doctrines as DO
 from . import habitats as B
 from . import ondes as O
 from . import politiques as P
@@ -38,7 +39,8 @@ def _lois(s, bilans, l, o=None, rebelle=False):
         parts.append((bilans[tete], 0.35 if o else 0.8))
     patrons = [bilans[x] for x in au(s, l) if org(s, x).genre in P.ENTREPRISES]
     parts += [(b, 0.3 / len(patrons)) for b in patrons]
-    return {k: sum(b[k] * n for b, n in parts) for k in P.STATS}
+    regle = DO.bilan(s, tete or o or DO.maitre(s, l))
+    return {k: sum(b[k] * n for b, n in parts) + regle[k] for k in P.STATS}
 
 
 def _causes(s, m, l, y=None):

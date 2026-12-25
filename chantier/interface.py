@@ -68,6 +68,7 @@ MONDE     carte                               où sont les ports, notre vaisseau
           evenements [LIEU]                   ce qui se passe, qui paierait, qui s'y oppose
           populations [LIEU] | communautes [LIEU]   comment vont les gens, et ceux qui vivent à part
           politiques [LIEU] | politique [NOM]   lois et mesures ; sans nom, les deux arbres
+          doctrines [LIEU] | doctrine [NOM]   la ligne de chacun, domaine par domaine
           querelles [LIEU]                    les techniques qui divisent
           servitude                           ceux qui ne peuvent pas partir, et qui les tient
           arsenaux [LIEU]                     les armes politiques, et qui en détient

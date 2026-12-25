@@ -13,6 +13,7 @@ python3 -m societe 7 5 enjeux               ce qui compte en ce moment, et jusqu
 python3 -m societe 7 5 evenements Mars      ce qui s'y passe, qui paierait, et qui s'y oppose
 python3 -m societe 7 5 populations Mars     comment vont les gens : santé, confiance, colère
 python3 -m societe 7 5 politiques Mars      lois et mesures en place ; puis politique [NOM] pour les deux arbres
+python3 -m societe 7 5 doctrines Mars        la ligne de qui gouverne ; puis doctrine [NOM] pour savoir qui se tient où
 python3 -m societe 7 5 querelles            les techniques qui divisent
 python3 -m societe 7 5 communautes          ceux qui sont partis vivre selon leurs principes
 python3 -m societe 7 5 arsenaux             les armes qu'aucun marchand ne suffit à vendre, et qui en détient

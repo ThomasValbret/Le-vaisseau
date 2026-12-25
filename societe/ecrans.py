@@ -12,6 +12,7 @@ from . import habitats as B
 from . import enjeux as J
 from . import evenements as V
 from . import ondes as O
+from . import doctrines as DO
 from . import politiques as P
 from . import servitude as SV
 from . import querelles as Q
@@ -123,6 +124,8 @@ def organisation(s, m, mots):
         lignes += ["  Possède :", *biens]
     if e.get("politiques"):
         lignes += ["  Politiques :", *(f"    {P.POLITIQUES[p].nom} : {P.POLITIQUES[p].texte}" for p in e["politiques"])]
+    if e.get("doctrines"):
+        lignes += ["  Sa ligne" + (f" (régime {DO.regime(s, o)})" if DO.regime(s, o) else "") + " :", *DO.fiche(s, o)]
     if tient := Q.principes(s, o):
         lignes.append("  Ne cède pas sur : " + ", ".join(PRINCIPES[p]["nom"][0].lower() + PRINCIPES[p]["nom"][1:] for p in tient) + ".")
     for q in s["querelles"].values():
@@ -334,6 +337,14 @@ def politique(s, m, mots):
     return "\n".join([*lignes, f"  Appliquée par : {', '.join(qui) or 'personne'}."])
 
 
+def doctrine(s, m, mots):
+    """Un axe et qui se tient où ; sans nom, la liste des axes."""
+    if not mots:
+        return "\n".join(f"  {f} : " + ", ".join(a.nom for a in DO.AXES.values() if a.famille == f) for f in dict.fromkeys(a.famille for a in DO.AXES.values()))
+    i = trouver({k: a.nom for k, a in DO.AXES.items()}, mots)
+    return DO.detail(s, i) if i else "Aucun sujet, ou plusieurs, ne correspondent. Tapez doctrine."
+
+
 def querelles(s, lieu=None):
     """Les techniques qui divisent en ce moment."""
     lignes = ["Techniques qui divisent. Tension de 0 à 100."]
@@ -485,8 +496,8 @@ def depeches(s, lieu=None):
 
 
 # Ce que la partie et python3 -m societe savent montrer.
-LISTES = {"organisations": organisations, "personnalites": personnalites, "astres": astres, "habitats": habitats, "ondes": ondes, "depeches": depeches, "evenements": evenements, "populations": populations, "politiques": politiques, "querelles": querelles, "communautes": communautes, "arsenaux": arsenaux, "recherche": recherche, "enjeux": None, "servitude": lambda s, l=None: SV.ecran(s)}
-FICHES = {"organisation": organisation, "personnalite": personnalite, "astre": astre, "habitat": habitat, "concevoir": concevoir_un_habitat, "politique": politique}
+LISTES = {"organisations": organisations, "personnalites": personnalites, "astres": astres, "habitats": habitats, "ondes": ondes, "depeches": depeches, "evenements": evenements, "populations": populations, "politiques": politiques, "doctrines": lambda s, l=None: DO.ecran(s, l), "querelles": querelles, "communautes": communautes, "arsenaux": arsenaux, "recherche": recherche, "enjeux": None, "servitude": lambda s, l=None: SV.ecran(s)}
+FICHES = {"organisation": organisation, "personnalite": personnalite, "astre": astre, "habitat": habitat, "concevoir": concevoir_un_habitat, "politique": politique, "doctrine": doctrine}
 
 
 def ecran(s, m, commande, mots):
