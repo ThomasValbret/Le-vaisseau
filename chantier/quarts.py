@@ -82,6 +82,7 @@ class Plan:
 
     def __init__(self, c):
         self.dt = 1              # minutes que dure le pas en cours
+        self.c = c
         self.vaisseau, cases = c.vaisseau, c.vaisseau.cases
         self.sol = {k for k, d in cases.items() if d["structure"] and TUILES[d["structure"]["type"]].get("passage")}
         self.tuiles = {}
@@ -104,12 +105,21 @@ class Plan:
             self._pres[case] = r or sorted(self.sol, key=lambda k: (ecart(k, case), k))[:1]
         return self._pres[case]
 
+    def voisines(self, case):
+        """Les cases d'un pas. Quand le volume 3D est ouvert, ce sont ses ouvertures qui décident."""
+        if getattr(self.c, "bord3d", None) is not None:
+            # Import tardif : bord3d lit les quarts.
+            from . import bord3d as B3
+            pas = B3.pas_volume(self.c, case)
+            return pas if pas is not None else []
+        return self.vaisseau.voisines(case)
+
     def ilot(self, case):
         """Toutes les cases que l'on peut rejoindre à pied depuis celle-ci."""
         if case not in self._ilot:
             vues, file = {case}, [case]
             while file:
-                for b in self.vaisseau.voisines(file.pop()):
+                for b in self.voisines(file.pop()):
                     if b in self.sol and b not in vues:
                         vues.add(b)
                         file.append(b)
@@ -139,7 +149,7 @@ class Plan:
                 return r[::-1]
             if p > prix[a]:
                 continue
-            for b in self.vaisseau.voisines(a):
+            for b in self.voisines(a):
                 if b in self.sol and (q := p + cout_case(self.vaisseau, b) * (MONTEE if etage(a) != etage(b) else 1)) < prix.get(b, float("inf")):
                     avant[b], prix[b] = a, q
                     heappush(file, (q, b))

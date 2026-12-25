@@ -1,5 +1,6 @@
 """La carrière du chantier, avec de rares combats en route dont les traces restent."""
 
+from chantier import bord3d as B3
 from chantier import contenu as C
 from chantier import machines as M
 from chantier import propulsions as PR
@@ -188,6 +189,8 @@ def appliquer(c, combat):
         c.mission["duree"] += retard
     c.noter(f"Combat contre un {combat.lui['nom']} : {ISSUES[combat.fin]}. "
             + (f"{combat.impacts} impacts" if combat.impacts else "Aucun impact") + (f", {len(morts)} mort(s)." if morts else "."))
+    if getattr(c, "bord3d", None) is not None:
+        B3.reconstruire(c)
     return lignes or ["Aucun dégât."]
 
 
@@ -296,6 +299,8 @@ def appliquer_abordage(c, a):
             lignes.append(f"{garant} est mort·e en refusant de lâcher prise.")
     fins = {"repousse": "repoussé", "retrait": "les assaillants manquent de temps", "brulee": "dépêche brûlée par le bord", "reddition": "vous cessez le combat"}
     c.noter(f"Abordage : {fins.get(a.fin, BUTS[a.but]['fin'])}" + ("" if a.fin == "pris" else ".") + (f" {len(morts)} mort(s)." if morts else ""))
+    if getattr(c, "bord3d", None) is not None:
+        B3.reconstruire(c)
     return lignes + blesses or ["Aucun dégât."]
 
 

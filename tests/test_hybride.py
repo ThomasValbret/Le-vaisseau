@@ -21,6 +21,20 @@ from vaisseau.jeu import Jeu
 from vaisseau.partie_hybride import PartieHybride
 
 
+def _fermer(sim, p, q):
+    """Ferme le passage entre deux cases du volume. `libre` lit la face −d de p et la face +d de q."""
+    from chantier.spatial3d import Surface
+    d = tuple(q[i] - p[i] for i in range(3))
+    for case, n in ((p, tuple(-x for x in d)), (q, d)):
+        cell = sim.plan.cases[case]
+        s = cell.surface(n)
+        if s is None:
+            cell.surfaces.append(Surface(n, "acier"))
+        else:
+            s.ouverture = False
+            s.etat = 1000
+
+
 class Liaison(unittest.TestCase):
     def test_la_parole_est_un_volume_et_l_equipage_y_est(self):
         c = Carriere()
@@ -171,6 +185,117 @@ class Liaison(unittest.TestCase):
         self.assertIsNotNone(case3d)
         p.deplacer(nom, case3d)
         self.assertEqual(p.c.vie["quarts"]["gens"][nom]["ordre"]["quoi"], "aller")
+
+    def test_la_marche_suit_les_ouvertures_du_volume(self):
+        c = Carriere()
+        Q.activer(c)
+        B3.ouvrir(c)
+        plan = Q.Plan(c)
+        depart = tuple(c.vie["quarts"]["gens"][c.capitaine["nom"]]["case"])
+        volume = {b for b in plan.voisines(depart) if b in plan.sol}
+        self.assertTrue(volume)
+        but = next(k for k in plan.sol if k != depart and plan.chemin(depart, [k]) is not None)
+        route = plan.chemin(depart, [but])
+        ici = depart
+        for case in route:
+            self.assertIn(case, plan.voisines(ici))
+            ici = case
+        self.assertEqual(ici, but)
+
+    def test_un_passage_ferme_dans_le_volume_arrete_la_marche(self):
+        c = Carriere()
+        Q.activer(c)
+        B3.ouvrir(c)
+        plan = Q.Plan(c)
+        depart = tuple(c.vie["quarts"]["gens"]["Tomas"]["case"])
+        voisin = next(b for b in plan.voisines(depart) if b in plan.sol)
+        _fermer(c.bord3d, B3.case_volume(c, depart), B3.case_volume(c, voisin))
+        plan = Q.Plan(c)
+        self.assertNotIn(voisin, plan.voisines(depart))
+        self.assertNotEqual(plan.chemin(depart, [voisin]), [voisin])
+
+    def test_le_feu_ne_gagne_que_par_une_ouverture_du_volume(self):
+        c = Carriere()
+        Q.activer(c)
+        B3.ouvrir(c)
+        plan = Q.Plan(c)
+        case = next(k for k, t in c.vaisseau.tuiles() if t["type"] == "cuisine")
+        OB.allumer(c, case, 1000)
+        for voisin in list(B3.pas_volume(c, case) or ()):
+            _fermer(c.bord3d, B3.case_volume(c, case), B3.case_volume(c, voisin))
+        avant = {tuple(f[:-1]) for f in OB.etat(c)["feux"]}
+        for _ in range(30):
+            OB.bruler(c, plan)
+        apres = {tuple(f[:-1]) for f in OB.etat(c)["feux"]}
+        self.assertEqual(apres, avant)
+
+    def test_un_combat_reconstruit_le_volume(self):
+        from vaisseau.campagne import appliquer, engager
+        c = Carriere("trace")
+        Q.activer(c)
+        B3.ouvrir(c)
+        combat = engager(c, "chasseur")
+        while not combat.fin:
+            combat.jouer()
+        appliquer(c, combat)
+        self.assertIsNotNone(c.bord3d)
+        coques = [t["etat"] for _, t in c.vaisseau.tuiles() if t["type"] == "coque"]
+        if combat.impacts:
+            self.assertLess(min(coques), 1000)
+            etats = [cell.etat for cell in c.bord3d.plan.cases.values()]
+            self.assertLess(min(etats), 1000)
+
+    def test_colmater_prend_un_composant_de_la_carriere(self):
+        from chantier.spatial3d import add
+        c = Carriere()
+        Q.activer(c)
+        p = PartieHybride(c)
+        cible = None
+        for case, cell in p.sim.plan.cases.items():
+            if not cell.accessible:
+                continue
+            for s in cell.surfaces:
+                q = add(case, s.normale)
+                if s.ferme and (q not in p.sim.plan.cases or p.sim.plan.cases[q].type == "exterieur"):
+                    cible = (case, s.normale)
+                    break
+            if cible:
+                break
+        self.assertIsNotNone(cible)
+        p.sim.breche(*cible)
+        avant = OB.nombre(c, "composants")
+        p.colmater(*cible)
+        self.assertEqual(OB.nombre(c, "composants"), avant - 1)
+        self.assertAlmostEqual(c.bord3d.stock("composants"), float(OB.nombre(c, "composants")))
+
+    def test_le_client_3d_joue_le_combat_de_la_carriere(self):
+        p = PartieHybride.nouvelle("trace")
+        p.c.choisie = p.c.mission_suivante()
+        p.partir()
+        p.engager_combat("chasseur")
+        self.assertIsNotNone(p.combat)
+        self.assertTrue(p.combat.pause)
+        p.combat.rendre()
+        lignes = p.terminer_combat()
+        self.assertTrue(lignes)
+        self.assertIsNone(p.combat)
+        self.assertIsNotNone(p.c.bord3d)
+
+    def test_un_abordage_expose_le_volume_converti(self):
+        from vaisseau.abordage import Abordage
+        from vaisseau.jeu import vue_scene
+        c = Carriere()
+        vue = vue_scene(Abordage(c.exporter(), "voler", 0, "essai"))
+        self.assertGreater(vue["volume"]["cases"], 40)
+        self.assertGreaterEqual(vue["volume"]["niveaux"], 1)
+
+    def test_la_page_lit_les_etages_du_plan_de_carriere(self):
+        from pathlib import Path
+        texte = Path("vaisseau/jeu.js").read_text(encoding="utf-8")
+        self.assertIn("e.plan.etages || 1", texte)
+        self.assertNotIn('e.vitrine === "chantier" ? e.plan.etages', texte)
+        self.assertGreater(F.composer("aviso").etages, 1)
+        self.assertEqual(F.composer("aviso").exporter()["etages"], F.composer("aviso").etages)
 
 
 class ConversionToujours(unittest.TestCase):

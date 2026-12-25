@@ -4,16 +4,25 @@ Les essais se lancent par `python3 -m unittest`.
 
 ## Suite complète
 
-Après la réunion de `origin/main` (`2a2eb22`) et les corrections du client Qt, `QT_QPA_PLATFORM=offscreen python3 -u -m unittest` :
+Après les lots de marche, de feu, de stocks et de combat 3D sur la carrière, `QT_QPA_PLATFORM=offscreen python3 -u -m unittest` :
 
 ```
-Ran 1011 tests in 1274.060s
+Ran 1019 tests in 1270.927s
 OK
 ```
 
-Passe précédente, avant cette fusion : 1004 essais, succès, en 1279,091 s.
+Passe précédente, après la réunion de `origin/main` (`2a2eb22`) : 1011 essais, succès, en 1274,060 s.
 
-Essais ciblés après fusion : `tests.test_desktop`, `tests.test_desktop_3d`, `tests.test_hybride`, `tests.test_simulation3d`, `tests.test_jeu`, `tests.test_playtest`, `tests.test_carte`, `tests.test_espace`, `tests.test_quarts`, `tests.test_gravite` : 170 essais, succès.
+Essais ciblés de ces lots : `tests.test_hybride`, `tests.test_simulation3d`, `tests.test_campagne`, `tests.test_abordage`, `tests.test_jeu`, `tests.test_desktop`, `tests.test_desktop_3d`, `tests.test_quarts`, `tests.test_objets_bord` : 137 essais, succès.
+
+Preuves nouvelles :
+
+- un passage fermé dans le volume retire le voisin de la marche ;
+- un feu entouré de parois fermées ne gagne aucune case ;
+- colmater depuis la carrière retire un composant des piles ;
+- `Combat3D` s'ouvre sur la carrière en route, une reddition s'écrit par `campagne.appliquer` ;
+- un abordage expose le nombre de cases du volume converti ;
+- un aviso déclare plus d'un étage, et la page lit `plan.etages`.
 
 ## Comparaison du monde
 
@@ -32,3 +41,5 @@ Parcours automatique sur `python3 -m vaisseau --jouer` : accueil, commandement �
 - Playtest humain.
 - Arrivée physique.
 - Voyage de carrière minute par minute sur plusieurs années.
+- Un même combat sur la page et dans `--desktop`.
+- Marche 3D avec pression, portes et bottes (`Simulation3D.chemin`).

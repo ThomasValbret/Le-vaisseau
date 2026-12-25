@@ -125,6 +125,9 @@ class Simulation3D:
 
     def stock(self,k):return self.stocks.get(k,0.)
     def prendre(self,k,n):
+        hook=getattr(self,"prendre_carriere",None)
+        if hook:
+            return hook(k,n)
         n=min(self.stock(k),max(0.,n))
         self.stocks[k]=self.stock(k)-n
         return n
@@ -313,6 +316,8 @@ class Simulation3D:
         self.prendre("composants",1);surface.etat=1000;surface.ouverture=False
         if q in self.plan.cases and self.plan.cases[q].type=="coque":
             self.plan.cases[q].etat=1000
+        apres=getattr(self,"apres_colmater",None)
+        if apres:apres(c,n)
         self.reconcilier();self.noter("Colmatage : "+str(c))
 
     def fermer_enveloppe(self):

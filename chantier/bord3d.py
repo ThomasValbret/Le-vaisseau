@@ -13,7 +13,7 @@ from . import plan3d as P3
 from . import quarts as Q
 from math import cos, radians, sin
 
-from .spatial3d import G, Personne, Plan3D, Vol3D, add, cross, mul, norme, sub
+from .spatial3d import AXES, G, Personne, Plan3D, Vol3D, add, cross, mul, norme, sub
 from .simulation3d import Simulation3D
 
 PAS_CALME = 300.0  # secondes : hors incendie et fuite, un pas de cinq minutes de jeu
@@ -130,6 +130,7 @@ def reconstruire(c, tours=None):
     c.bord3d = sim
     c.cases3d = correspondance(c.vaisseau, tours=tours)
     c.cases_chantier = {tuple(p): tuple(k) if isinstance(k, tuple) else k for k, p in c.cases3d.items()}
+    brancher(c)
     synchroniser(c)
     return sim
 
@@ -155,11 +156,91 @@ def ouvrir(c, sauve=None):
             c.bord3d = sim
             c.cases3d = correspondance(c.vaisseau)
             c.cases_chantier = {tuple(p): k for k, p in c.cases3d.items()}
+            brancher(c)
             synchroniser(c)
             return sim
         except (KeyError, TypeError, ValueError):
             pass
     return reconstruire(c)
+
+
+PILES = ("rations", "medicaments", "composants", "extincteur", "outils", "combinaison", "livres", "tissus", "dechets")
+
+
+def brancher(c):
+    """Le moteur 3D prélève les piles de la carrière, pas un second stock."""
+    sim = c.bord3d
+    sim.prendre_carriere = lambda k, n: _prendre_carriere(c, k, n)
+    sim.apres_colmater = lambda case, n: _colmater_carriere(c, case, n)
+
+
+def _prendre_carriere(c, k, n):
+    sim = c.bord3d
+    n = max(0.0, float(n))
+    if k not in PILES or not _quarts(c):
+        eu = min(sim.stock(k), n)
+        sim.stocks[k] = sim.stock(k) - eu
+        return eu
+    q = c.vie["quarts"]
+    acc = q.setdefault("prelevements3d", {})
+    dispo = float(OB.nombre(c, k)) - float(acc.get(k, 0.0))
+    eu = min(max(0.0, dispo), n)
+    acc[k] = float(acc.get(k, 0.0)) + eu
+    while acc[k] >= 1 and OB.nombre(c, k):
+        case = getattr(sim, "case_prelevement", None)
+        if case is not None:
+            OB.prendre_case(c, k, 1, case)
+        else:
+            OB.consommer(c, k, 1)
+        acc[k] -= 1
+    sim.stocks[k] = max(0.0, float(OB.nombre(c, k)) - float(acc.get(k, 0.0)))
+    return eu
+
+
+def _colmater_carriere(c, case3d, normale):
+    """Le colmatage 3D remet aussi la tuile de la carrière."""
+    inverse = getattr(c, "cases_chantier", {})
+    q = add(tuple(case3d), tuple(-x for x in normale))
+    c.bord3d.case_prelevement = inverse.get(q) or inverse.get(tuple(case3d))
+    for p in (tuple(case3d), q):
+        k = inverse.get(p)
+        if k is None:
+            continue
+        for tuile in (c.vaisseau.cases.get(k) or {}).values():
+            if tuile:
+                tuile["etat"] = 1000
+    c.bord3d.case_prelevement = None
+
+
+def case_volume(c, case):
+    """Case 3D d'une case du chantier, sans repli vers une case voisine."""
+    if getattr(c, "bord3d", None) is None:
+        return None
+    if not getattr(c, "cases3d", None) or set(c.cases3d) != set(c.vaisseau.cases):
+        c.cases3d = correspondance(c.vaisseau)
+        c.cases_chantier = {tuple(p): k for k, p in c.cases3d.items()}
+    case = tuple(case)
+    if len(case) == 2:
+        case = (*case, 0)
+    return c.cases3d.get(case) or c.cases3d.get(tuple(case[:2]))
+
+
+def pas_volume(c, case):
+    """Cases du chantier joignables d'un pas, selon les ouvertures du volume 3D."""
+    p = case_volume(c, case)
+    sim = getattr(c, "bord3d", None)
+    if p is None or sim is None:
+        return None
+    inverse = getattr(c, "cases_chantier", {})
+    voisines = []
+    for d in AXES:
+        q = add(p, d)
+        if not sim.plan.libre(p, q):
+            continue
+        k = inverse.get(tuple(q))
+        if k is not None:
+            voisines.append(k)
+    return voisines
 
 
 def _case_volume(c, case):

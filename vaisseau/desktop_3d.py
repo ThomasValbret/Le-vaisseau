@@ -534,6 +534,10 @@ class Atelier3D(QDialog):
         self.sim.breche(self.case(),self.face(self.face_montage))
 
     def colmater(self):
+        colmater=getattr(self.partie,"colmater",None)
+        if colmater:
+            colmater(self.case(),self.face(self.face_montage))
+            return
         self._refuser_banc("Le colmatage")
         self.sim.colmater(self.case(),self.face(self.face_montage))
 

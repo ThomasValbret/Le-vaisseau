@@ -10,7 +10,7 @@
 | Étages, pesanteur, tambours, montages | PR 35 | Conversion 3D du plan de chantier. |
 | Vol, air, chaleur, portes | `spatial3d`, `simulation3d` | Branchés par `chantier/bord3d.py`. |
 | Faim et rations | `besoins`, `repas`, piles | Un seul compteur. Le moteur 3D ne mange pas à part. |
-| Feux | `objets_bord` | Autorité de carrière, reportés sur le volume. |
-| Combat, abordage, drones | carrière historique | Jouables sur la page. Le client 3D renvoie vers la carrière. |
+| Feux | `objets_bord` | Autorité de carrière, reportés sur le volume. Propagation par les ouvertures 3D quand le volume est ouvert. |
+| Combat, abordage, drones | carrière historique | Page : combat historique. `--desktop` : `Combat3D` sur la même carrière, suites écrites par `campagne.appliquer`. Abordage : volume converti exposé, marche encore historique. |
 | Santé anatomique | `thomas-kimi-santé` | Laissée de côté. Blessures historiques seulement. |
 | *La Parole* à trois ponts | banc `Partie3D` | Non retenu : masse et locaux non accordés au catalogue. |

@@ -16,9 +16,13 @@ from chantier import quarts as Q
 from chantier import repas as RP
 from chantier import savoir as S
 from chantier.carriere import Carriere
+from chantier.histoire import tirage
+from chantier.spatial3d import add, mul
 from chantier.vaisseau import Interdit
 from objets.atelier import Plan
 from technologies.catalogue import INSTALLATIONS, TECHNOS
+from vaisseau.campagne import appliquer
+from vaisseau.combat3d import Combat3D
 from vaisseau.escadrille import etat as etat_drone
 
 
@@ -54,6 +58,10 @@ class PartieHybride:
     @property
     def sim(self):
         return self.c.bord3d
+
+    @property
+    def bord(self):
+        return self.c.bord
 
     @property
     def profils(self):
@@ -152,6 +160,13 @@ class PartieHybride:
         return d
 
     def avancer(self, dt):
+        if self.combat:
+            if self.combat.fin:
+                self.combat.rappel_apres_combat(max(1, min(60, int(dt))))
+                return self.sim.tableau()
+            r = self.combat.avancer(max(1, min(60, int(dt))))
+            self.combat.pause = r["pause"]
+            return self.sim.tableau()
         minutes = max(1, int(round(dt / 60.0))) if dt >= 30 else 1
         Q.avancer(self.c, minutes, 1 if minutes <= 30 else 10)
         return self.sim.tableau()
@@ -254,6 +269,16 @@ class PartieHybride:
     def porte(self, case, ouvrir):
         self.sim.porte(tuple(case), ouvrir)
 
+    def colmater(self, case, face):
+        avant = OB.nombre(self.c, "composants")
+        q = add(tuple(case), tuple(-x for x in face))
+        self.sim.case_prelevement = getattr(self.c, "cases_chantier", {}).get(q) or getattr(self.c, "cases_chantier", {}).get(tuple(case))
+        self.sim.colmater(tuple(case), tuple(face))
+        self.sim.case_prelevement = None
+        if OB.nombre(self.c, "composants") >= avant:
+            raise Interdit("Il faut un composant de la carrière pour colmater.")
+        B3.synchroniser(self.c)
+
     def deplacer(self, nom, case3d):
         case = getattr(self.c, "cases_chantier", {}).get(tuple(case3d))
         if case is None:
@@ -296,10 +321,73 @@ class PartieHybride:
         return bool(self.c.postes.get(poste))
 
     def engager_combat(self, adversaire="chasseur"):
-        raise ValueError("Le combat se joue dans la carrière, sur l'état réel du vaisseau.")
+        if self.combat:
+            raise ValueError("Combat déjà engagé")
+        if not self.c.mission:
+            raise ValueError("Combat spatial : il faut être en route.")
+        self._preparer_drones()
+        self.sim.arreter()
+        self.combat = Combat3D(self, adversaire)
+        self.sim.noter("Branle-bas de combat : " + adversaire)
 
     def terminer_combat(self):
-        raise ValueError("Le combat se clôt dans la carrière.")
+        if not self.combat or not self.combat.fin:
+            raise ValueError("Combat non terminé")
+        self.combat.solder_drones()
+        lignes = appliquer(self.c, self.combat)
+        self.sim.arreter()
+        self.combat = None
+        B3.synchroniser(self.c)
+        return lignes
+
+    def choc_narratif(self, intensite):
+        """Un impact de combat touche une paroi du volume. La carrière reçoit les mêmes impacts à la clôture."""
+        candidates = []
+        for case, cell in self.sim.plan.cases.items():
+            if not cell.accessible:
+                continue
+            for surface in cell.surfaces:
+                q = add(case, mul(surface.normale, -1))
+                if surface.ferme and (q not in self.sim.plan.cases or self.sim.plan.cases[q].type == "exterieur"):
+                    candidates.append((case, surface))
+        if not candidates:
+            return
+        i = tirage(self.graine, "impact", self.acte, len(self.sim.journal)) % len(candidates)
+        case, surface = candidates[i]
+        surface.etat = max(0, surface.etat - intensite)
+        for o in self.sim.plan.cases[case].objets:
+            o.etat = max(0, o.etat - intensite * 0.25)
+        self.sim.reconcilier()
+        self.sim.noter(f"Impact : case {case}, paroi {surface.normale}, état {surface.etat:.0f}/1000.")
+
+    def _preparer_drones(self):
+        self._drones_3d = {}
+        hangars = self.hangars()
+        for i, brut in enumerate(self._atelier()["drones"]):
+            plan = Plan.importer(brut)
+            try:
+                reserve = float(plan.drone().reserve)
+            except (ValueError, AttributeError):
+                reserve = 0.0
+            hangar = hangars[i % len(hangars)].uid if hangars else None
+            self._drones_3d[str(i)] = {"plan": brut, "hangar": hangar, "statut": "bord", "reserve": reserve, "coups": {}, "travail": 0.0}
+
+    @property
+    def drones_3d(self):
+        if not hasattr(self, "_drones_3d"):
+            self._preparer_drones()
+        return self._drones_3d
+
+    def drones_embarquables(self):
+        actifs = {m.uid for m in self.hangars() if m.capable}
+        ret = []
+        for uid, d in self.drones_3d.items():
+            if d["statut"] != "bord" or d["hangar"] not in actifs or d["reserve"] <= 0:
+                continue
+            p = Plan.importer(d["plan"])
+            if not p.problemes():
+                ret.append((uid, p))
+        return ret
 
     def _atelier(self):
         Q.activer(self.c)

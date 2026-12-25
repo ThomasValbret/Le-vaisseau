@@ -164,6 +164,17 @@ def consommer(c, objet, n):
     return eu
 
 
+def prendre_case(c, objet, n, case):
+    """Prend d'abord sur cette case, puis ailleurs. Renvoie ce que l'on a vraiment eu."""
+    eu = 0
+    pile = next((p for p in etat(c)["piles"] if p["objet"] == objet and tuple(p["case"]) == tuple(case)), None)
+    if pile:
+        eu += retirer(c, pile, n)
+    if eu < n:
+        eu += consommer(c, objet, n - eu)
+    return eu
+
+
 def une_charge(objet):
     return max(1, int(CHARGE // fiche(objet).masse))
 
@@ -297,10 +308,16 @@ def bruler(c, plan):
                 o["piles"].remove(p)
                 r.append((f"{x.nom} : {p['nombre']} partis en fumée.", case))
         n = tirage(c.graine, "gagne", *case, c.jour, minute)
-        b = decaler(case, *VOISINS[n // 1000 % 4])
-        if n // 4000 % 8 == 0 and plan.vaisseau.monte(case):  # par la trappe, il monte
-            b = decaler(case, 0, 0, 1)
-        if n % 1000 < f[-1] // 12 and b in plan.sol and combustible(c, b) and not any(tuple(x[:-1]) == b for x in o["feux"]):
+        if getattr(c, "bord3d", None) is not None:
+            # Import tardif : le volume 3D lit les feux de la carrière.
+            from . import bord3d as B3
+            voisins = [k for k in (B3.pas_volume(c, case) or ()) if k in plan.sol]
+            b = voisins[n % len(voisins)] if voisins else None
+        else:
+            b = decaler(case, *VOISINS[n // 1000 % 4])
+            if n // 4000 % 8 == 0 and plan.vaisseau.monte(case):  # par la trappe, il monte
+                b = decaler(case, 0, 0, 1)
+        if b is not None and n % 1000 < f[-1] // 12 and b in plan.sol and combustible(c, b) and not any(tuple(x[:-1]) == b for x in o["feux"]):
             o["feux"].append([*b, 60])
             r.append(("Le feu gagne.", b))
     return r

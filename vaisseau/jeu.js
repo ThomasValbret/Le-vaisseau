@@ -41,7 +41,7 @@ const forcer = (pupitre, ordre) => combat("forcer", {pupitre, ordre});
 function recevoir(e) {
   const avant = etat; etat = e; sale = true;
   if (e.choix) choixCombat = e.choix;
-  if (e.plan) { empreinte = e.empreinte; planRecu = e.plan; etages = Math.max(e.vitrine === "chantier" ? e.plan.etages || 1 : 1, ...e.plan.tuiles.map(t => (t.z || 0) + 1)); if (etage >= etages) etage = 0; rendu.charger(e.plan, etage); montrerEtage(); const l = e.vitrine === "chantier" ? 1 : 2; if (l === 1) rendu.bornes = [0, 0, e.plan.largeur, e.plan.hauteur]; if (rendu.marge !== l || vueDe !== e.vitrine) { rendu.marge = l; vueDe = e.vitrine; if (rendu.T) rendu.toutVoir(); } }
+  if (e.plan) { empreinte = e.empreinte; planRecu = e.plan; etages = Math.max(e.plan.etages || 1, ...e.plan.tuiles.map(t => (t.z || 0) + 1)); if (etage >= etages) etage = 0; rendu.charger(e.plan, etage); montrerEtage(); const l = e.vitrine === "chantier" ? 1 : 2; if (l === 1) rendu.bornes = [0, 0, e.plan.largeur, e.plan.hauteur]; if (rendu.marge !== l || vueDe !== e.vitrine) { rendu.marge = l; vueDe = e.vitrine; if (rendu.T) rendu.toutVoir(); } }
   if (e.refus && !e.accueil) noter(e.refus, "mal");
   for (const x of e.evenements) if (e.mode === "bord" || x.type !== "bataille") noter(x.texte, x.pause ? "mal" : "");
   if (e.evenements.some(x => x.pause) || avant && avant.mode !== e.mode || e.scene?.question && e.scene.question.texte !== avant?.scene?.question?.texte) vitesse = 0;

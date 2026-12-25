@@ -13,6 +13,7 @@ from queue import Queue
 from threading import Lock, Thread
 
 from chantier import bord3d as B3
+from chantier import plan3d as P3
 from chantier import acceleration as AC
 from chantier import amenagement as AME
 from chantier import besoins as B
@@ -30,7 +31,7 @@ from chantier import quarts as Q
 from chantier import travaux as T
 from chantier import vie as V
 from chantier.carriere import Carriere
-from chantier.vaisseau import AUTRES_NOMS, MODULES, Interdit
+from chantier.vaisseau import AUTRES_NOMS, MODULES, Vaisseau, Interdit
 from objets.atelier import Interdit as PoseInterdite
 from objets.atelier import Plan
 from objets.catalogue import OBJETS, sues
@@ -608,10 +609,27 @@ def vue_scene(a):
     if assaut:
         r["civils"] = a.civils
         r["plan"] = _masquer(a)
+        volume = _volume_scene(a.plan)
+        if volume:
+            r["volume"] = volume
         if a.question:
             q = QUESTIONS[a.question]
             r["question"] = {"texte": q["texte"], "reponses": list(q["reponses"]), "reste": a.posees[a.question] + q["delai"] - a.pas}
+    elif getattr(a, "plan", None):
+        volume = _volume_scene(a.plan)
+        if volume:
+            r["volume"] = volume
     return r
+
+
+def _volume_scene(plan):
+    """Le plan d'abordage ou d'assaut, converti en volume 3D. La marche de la scène reste celle du plan historique."""
+    try:
+        converti, _ = P3.convertir(Vaisseau.importer(plan))
+    except (KeyError, TypeError, ValueError):
+        return None
+    cases = converti.get("cases") or []
+    return {"cases": len(cases), "niveaux": int(plan.get("etages") or 1)}
 
 
 def _masquer(a):
