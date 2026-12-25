@@ -39,7 +39,7 @@ const forcer = (pupitre, ordre) => combat("forcer", {pupitre, ordre});
 function recevoir(e) {
   const avant = etat; etat = e;
   if (e.choix) choixCombat = e.choix;
-  if (e.plan) { empreinte = e.empreinte; rendu.charger(e.plan); }
+  if (e.plan) { empreinte = e.empreinte; rendu.charger(e.plan); const l = e.vitrine === "chantier" ? 1 : 2; if (l === 1) rendu.bornes = [0, 0, e.plan.largeur, e.plan.hauteur]; if (rendu.marge !== l || vueDe !== e.vitrine) { rendu.marge = l; vueDe = e.vitrine; if (rendu.T) rendu.toutVoir(); } }
   if (e.refus) noter(e.refus, "mal");
   for (const x of e.evenements) if (e.mode === "bord" || x.type !== "bataille") noter(x.texte, x.pause ? "mal" : "");
   if (e.evenements.some(x => x.pause) || avant && avant.mode !== e.mode || e.scene?.question && e.scene.question.texte !== avant?.scene?.question?.texte) vitesse = 0;
@@ -68,7 +68,7 @@ document.addEventListener("keydown", e => {
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || !$("atelier").hidden) return;
   if (e.code === "Space") { e.preventDefault(); regler(vitesse ? 0 : derniere); }
   else if (/^[1-6]$/.test(e.key) && etat) { const v = VITESSES[etat.mode][e.key - 1]; if (v) regler(v); }
-  else if (e.key === "Escape") $("menu").hidden = true;
+  else if (e.key === "Escape") { $("menu").hidden = true; if (pose.coin) { pose.coin = null; sale = true; } }
 });
 // Rien n'est redessiné sous le doigt : un bouton remplacé pendant l'appui perdrait le clic.
 addEventListener("pointerdown", () => enfonce = true, true);
@@ -102,8 +102,11 @@ function afficherBord() {
   const e = etat, m = e.mission; placerCarte($("vue"));
   $("titre").textContent = e.vaisseau; $("heure").textContent = `Jour ${e.jour}, ${heure(e.minute)}`;
   $("resume").textContent = m ? `${m.titre} : ${m.de} vers ${m.vers}, jour ${m.jours} sur ${m.duree}` : `À quai : ${e.lieu}. ${e.credits.toLocaleString("fr")} crédits`;
-  maj("onglets", [onglet, !!m], () => [["equipage", "Équipage"], ["dossier", "Dossier et ordres"], ["travail", "Travail"], ["cale", "Cale"], ["port", m ? "Mission" : "Port"]].map(([k, t]) => bouton(t, () => { onglet = k; afficher(); }, {"aria-pressed": onglet === k})));
-  if (onglet === "equipage") maj("panneau", [onglet, choisi, e.infirmerie, e.besoins, e.gens.map(g => [g.nom, g.fait, g.postes, g.repos])], listeEquipage);
+  maj("onglets", [onglet, !!m], () => [["equipage", "Équipage"], ["dossier", "Dossier et ordres"], ["travail", "Travail"], ["cale", "Cale"], ["port", m ? "Mission" : "Port"], ...(m ? [] : [["chantier", "Chantier"], ["flotte", "Vaisseaux"]])].map(([k, t]) => bouton(t, () => ouvrirOnglet(k), {"aria-pressed": onglet === k})));
+  if (m && ["chantier", "flotte"].includes(onglet)) onglet = "port";
+  if (onglet === "chantier") maj("panneau", [onglet, e.chantier, e.credits, pose], panneauChantier);
+  else if (onglet === "flotte") maj("panneau", [onglet, e.flotte, e.vitrine], panneauFlotte);
+  else if (onglet === "equipage") maj("panneau", [onglet, choisi, e.infirmerie, e.besoins, e.gens.map(g => [g.nom, g.fait, g.postes, g.repos])], listeEquipage);
   else if (onglet === "dossier") { const g = personne(choisi); maj("panneau", [onglet, {...g, case: 0, trace: 0}, e.taches, e.elan.gens], () => dossier(g)); }
   else if (onglet === "travail") maj("panneau", [onglet, e.travail, e.rythme], travail);
   else if (onglet === "cale") maj("panneau", [onglet, e.objets, e.besoins, !!m, choisi], cale);
@@ -233,7 +236,7 @@ function decision() {
 }
 
 /* ---------- Plan ---------- */
-const carte = $("carte"), rendu = new Rendu(carte, {style, clic: cliquer, change: () => { $("menu").hidden = true; sale = true; }});
+const carte = $("carte"), rendu = new Rendu(carte, {style, clic: cliquer, survol: survoler, change: () => { $("menu").hidden = true; sale = true; }});
 let sale = true, dessine = 0, viseScene = null;
 function taille() { const p = carte.parentElement; if (!p.clientWidth || !rendu.plan) return; const f = rendu.dpr; rendu.taille(Math.round(p.clientWidth * f), Math.round(p.clientHeight * f)); sale = true; }
 new ResizeObserver(taille).observe(carte); addEventListener("resize", taille);
@@ -276,6 +279,7 @@ function silhouette(q, p, n) {
 }
 function dessinerBord() {
   if (!rendu.T) taille(); if (!rendu.T) return; rendu.fond(); if (!etat.gens) return;
+  if (etat.vitrine && etat.vitrine !== "flotte") return dessinerChantier();
   const {g, T} = rendu, loin = T < LOIN * rendu.dpr;
   if (!loin) { const vues = {}; for (const p of etat.objets.piles) { const c = p.case.join(), n = vues[c] = (vues[c] || 0) + 1; if (p.range && n > 2) continue; dessinerObjet(g, p.objet, rendu.px(p.case[0] + (p.range ? .28 + .44 * (n - 1) : .5)), rendu.py(p.case[1] + (p.range ? .97 : .9)), p.range ? T * .52 : T, p.nombre); } }
   const pile = new Map();
@@ -286,6 +290,7 @@ function dessinerBord() {
 }
 function cliquer(x, y) {
   if (etat.mode === "scene") { const p = rendu.piece(Math.floor(x), Math.floor(y)); if (p) { viseScene = p.cle; vus.delete("ordresScene"); sale = true; afficher(); } return; }
+  if (etat.vitrine === "chantier") return poserIci(Math.floor(x), Math.floor(y)); if (etat.vitrine && etat.vitrine !== "flotte") return;
   const a = Math.floor(x), b = Math.floor(y), menu = $("menu"), ici = etat.gens.filter(g => Math.hypot(gens[g.nom].x + .5 - x, gens[g.nom].y + .5 - y) < .95), t = rendu.e(a, b) || rendu.s(a, b);
   if (!t && !ici.length) { menu.hidden = true; return; }
   if (deplace != null) { const id = deplace; deplace = null; menu.hidden = true; ranger(id, {case: [a, b]}); return; }

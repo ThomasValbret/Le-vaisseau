@@ -362,10 +362,10 @@ class Carriere:
         self.travaux += taches
         return {"tuiles": len(taches), "cout": cout, "avance": avance}
 
-    def annuler(self):
-        """Abandonne les chantiers non commencés, du dernier au premier ; rend le matériau."""
+    def annuler(self, combien=None):
+        """Abandonne les chantiers non commencés, du dernier au premier ; rend le matériau. combien : au plus, sinon tous."""
         rendus = 0
-        while self.travaux and self.travaux[-1]["action"] in ("poser", "retirer") and not self.travaux[-1].get("commence"):
+        while rendus != combien and self.travaux and self.travaux[-1]["action"] in ("poser", "retirer") and not self.travaux[-1].get("commence"):
             t = self.travaux.pop()
             if t["action"] == "poser":
                 tonnes, composants = recette(t["type"], t["materiau"])

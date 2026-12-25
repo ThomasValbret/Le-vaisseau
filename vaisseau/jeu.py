@@ -32,7 +32,7 @@ from objets.catalogue import OBJETS, sues
 from objets.drones import Refus
 from societe import arsenal as SA
 
-from . import arsenal, escadrille, espace
+from . import arsenal, escadrille, espace, quai
 from .abordage import DUREE
 from .approche import Approche, Pourparlers
 from .assaut import QUESTIONS, Assaut
@@ -82,6 +82,8 @@ class Jeu:
         self.console = [C.PROLOGUE] if neuf and not existe else []
         self.evenements = []
         self.plan, self.dessin = None, False      # le drone sur la table à dessin, et si l'écran est ouvert
+        self.vitrine = None                       # « chantier », « flotte », ou le modèle de vaisseau dont on regarde le plan
+        self.dernier = 1                          # tuiles du dernier ordre au chantier, pour le défaire d'un coup
         self.ciel = None                          # jours d'avance de la carte du système, ou None si elle est fermée
 
     # --- Le fil des scènes ----------------------------------------------------------------------
@@ -120,7 +122,7 @@ class Jeu:
         """Une demande de la page ; renvoie l'état. Une demande refusée ne change rien."""
         self.evenements, refus = [], None
         try:
-            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement, "atelier": self._atelier, "carte": self._carte, "depasser": self._depasser}
+            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement, "atelier": self._atelier, "carte": self._carte, "depasser": self._depasser, "quai": self._quai}
             if not isinstance(d, dict) or d.get("type") not in actions:
                 raise Interdit("Demande inconnue.")
             actions[d["type"]](d)
@@ -188,6 +190,26 @@ class Jeu:
             Pesee(self.c).valider(d["g"])
         except ValueError as e:
             raise Interdit(str(e))
+
+    def _quai(self, d):
+        """Le chantier spatial et les vaisseaux que l'on regarde. Rien de cela ne se fait en route."""
+        self._au_calme()
+        self.c._a_quai()
+        if d["faire"] == "montrer":
+            quoi = d.get("quoi")
+            if quoi not in (None, "chantier", "flotte"):
+                quai.apercu(self.c, quoi)
+            self.vitrine = quoi
+            return
+        avant = len(self.c.travaux)
+        self._ecrire(quai.travailler(self.c, {**d, "nombre": self.dernier}))
+        self.dernier = max(1, len(self.c.travaux) - avant)
+
+    def _visible(self, modele):
+        try:
+            return bool(quai.apercu(self.c, modele))
+        except Interdit:
+            return False
 
     def _elan(self):
         """L'accélération du moment, sa limite, et ce que coûterait le g suivant."""
@@ -336,7 +358,10 @@ class Jeu:
         r = {"refus": refus, "evenements": self.evenements, "console": self.console, "mode": "bataille" if self.b else "scene" if self.a and self.fil else "bord"}
         if self.b:
             return {**r, "bataille": self.b.tableau(), "choix": espace.choix()}
-        plan = self.c.vaisseau.exporter()
+        if self.vitrine and (self.c.mission or self.fil or self.vitrine not in ("chantier", "flotte") and not self._visible(self.vitrine)):
+            self.vitrine = None
+        plan = (self.c.prevu().exporter() if self.vitrine == "chantier" else quai.apercu(self.c, self.vitrine)) if self.vitrine not in (None, "flotte") else self.c.vaisseau.exporter()
+        r["vitrine"] = self.vitrine
         if r["mode"] == "scene":
             scene = vue_scene(self.a)
             plan = scene.pop("plan", None) or plan
@@ -374,6 +399,10 @@ class Jeu:
                 r["decision"] = {"texte": e["texte"], "choix": [{"n": i, "texte": o["texte"], "combat": "combat" in o, "obstacle": x} for i, (o, x) in enumerate(c.choix(), 1)]}
         else:
             attend = c.mission_suivante()
+            if self.vitrine == "chantier":
+                r["chantier"] = quai.chantier(c)
+            elif self.vitrine:
+                r["flotte"] = quai.flotte(c)
             r["port"] = {"missions": [{"n": i, "titre": o["titre"], "vers": o["vers"], "ordre": o.get("ordre", ""), "paie": o.get("indemnite", 0), "delai": o.get("delai", 0)} for i, o in enumerate(T.offres(c), 1)],
                          "attend": {"titre": attend["titre"], "vers": attend["vers"], "ordre": attend.get("ordre", ""), "choisie": bool(c.choisie)}, "obstacles": c.empechements(), "travaux": len(c.travaux), **self._vols(attend), "amenagements": self._amenagements(), "armement": arsenal.vitrine(*self._armer())}
         r["en_route"] = bool(voyage)
