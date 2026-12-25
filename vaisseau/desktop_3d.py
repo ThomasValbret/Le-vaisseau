@@ -13,12 +13,13 @@ from PySide6.QtCore import Qt, QPointF, QRectF, Signal, QTimer
 from PySide6.QtGui import QPainter, QColor, QPen, QBrush, QPolygonF
 from PySide6.QtWidgets import (QDialog,QWidget,QVBoxLayout,QHBoxLayout,QGridLayout,
     QPushButton,QLabel,QComboBox,QSpinBox,QDoubleSpinBox,QCheckBox,QSplitter,
-    QScrollArea,QFileDialog,QMessageBox,QInputDialog,QGroupBox,QFormLayout,QApplication,QPlainTextEdit)
+    QScrollArea,QFileDialog,QMessageBox,QInputDialog,QGroupBox,QFormLayout,QApplication,QPlainTextEdit,QTabWidget)
 
 from chantier import contenu as CT, machines
 from chantier.simulation3d import Simulation3D
 from chantier.capacites3d import valider, fiche
 from .partie3d import Partie3D
+from .desktop_commandement3d import PanneauServices,ToileTactique,PanneauTactique,PanneauDrones
 from chantier.spatial3d import (G,C,PAS,ZERO,AXES,NOMS_AXES,VARIANTES,PROTECTIONS,
     Plan3D,Vol3D,Propulseur,Tambour,ChampCentral,Objet,Cellule,Surface,add,sub,mul,dot,cross,unit,norme,pesanteur)
 
@@ -327,25 +328,38 @@ class Atelier3D(QDialog):
         self.bouton(bar,"Ouvrir un projet",self.ouvrir)
         self.bouton(bar,"Quitter",self.accept)
         split=QSplitter();l.addWidget(split,1)
-        self.toile=Toile3D(self.plan,self.vol);self.toile.sim=self.sim;split.addWidget(self.toile)
+        gauche=QSplitter(Qt.Orientation.Vertical);split.addWidget(gauche)
+        self.toile=Toile3D(self.plan,self.vol);self.toile.sim=self.sim;gauche.addWidget(self.toile)
+        self.toile_tactique=ToileTactique();gauche.addWidget(self.toile_tactique);self.toile_tactique.hide()
+        gauche.setSizes([580,300])
         self.toile.change.connect(self.actualiser)
         self.toile.selection.connect(lambda c:self.actualiser())
-        scroll=QScrollArea();scroll.setWidgetResizable(True)
-        panneau=QWidget();self.pan=QVBoxLayout(panneau);scroll.setWidget(panneau);split.addWidget(scroll)
-        split.setSizes([850,490])
-        self.info=QLabel();self.info.setWordWrap(True);self.pan.addWidget(self.info)
+        self.onglets=QTabWidget();split.addWidget(self.onglets);split.setSizes([850,530])
+        self._combat_affiche=None
+        self._onglet("Commandement")
         self.autonomie()
         self.commandement()
-        self.construction()
-        self.equipage()
-        self.repas()
-        self.propulsion()
-        self.gravite()
-        self.orbites()
+        self.panneau_services=PanneauServices(self);self.pan.addWidget(self.panneau_services)
         self.pan.addStretch()
+        self._onglet("Combat")
+        self.panneau_tactique=PanneauTactique(self);self.pan.addWidget(self.panneau_tactique);self.pan.addStretch()
+        self._onglet("Drones")
+        self.panneau_drones=PanneauDrones(self);self.pan.addWidget(self.panneau_drones);self.pan.addStretch()
+        self._onglet("Équipage")
+        self.equipage();self.repas();self.pan.addStretch()
+        self._onglet("Inspection")
+        self.info=QLabel();self.info.setWordWrap(True);self.pan.addWidget(self.info)
+        self.propulsion();self.gravite();self.orbites();self.pan.addStretch()
+        self._onglet("Atelier")
+        self.construction();self.incidents();self.pan.addStretch()
         self.message=QLabel();self.message.setWordWrap(True);l.addWidget(self.message)
         self.actualiser()
         self.toile.setFocus()
+
+    def _onglet(self,nom):
+        scroll=QScrollArea();scroll.setWidgetResizable(True)
+        panneau=QWidget();self.pan=QVBoxLayout(panneau);scroll.setWidget(panneau)
+        self.onglets.addTab(scroll,nom)
 
     def bouton(self,l,t,f):
         b=QPushButton(t);b.clicked.connect(lambda _:self.executer(f));l.addWidget(b);return b
@@ -399,6 +413,8 @@ class Atelier3D(QDialog):
         self.bouton(rang,"Pas +5 s",lambda:self.avancer_de(5))
         self.info_sim=QLabel();self.info_sim.setWordWrap(True);l.addWidget(self.info_sim)
         self.journal_sim=QPlainTextEdit();self.journal_sim.setReadOnly(True);self.journal_sim.setMaximumHeight(155);l.addWidget(self.journal_sim)
+    def incidents(self):
+        l=self.groupe("Interventions et exercices")
         self.bouton(l,"Ouvrir / fermer la porte",lambda:self.sim.porte(self.case(),not self.sim.portes.get(self.case(),False)))
         self.bouton(l,"Incident : incendie",lambda:self.sim.allumer(self.case()))
         self.bouton(l,"Incident : brèche sur la face",lambda:self.sim.breche(self.case(),self.face(self.face_montage)))
@@ -418,6 +434,7 @@ class Atelier3D(QDialog):
         except (ValueError,KeyError,OverflowError) as e:
             self.horloge.stop();self.synchroniser();self.message.setText(str(e))
         if self.partie.mission and self.partie.mission["phase"]=="decision":self.horloge.stop()
+        if self.partie.combat and self.partie.combat.pause:self.horloge.stop()
 
     def avancer_de(self,dt):
         try:self.partie.avancer(dt)
@@ -432,7 +449,7 @@ class Atelier3D(QDialog):
         l=self.groupe("Commandement · mission")
         self.info_mission=QLabel();self.info_mission.setWordWrap(True);l.addWidget(self.info_mission)
         self.bouton(l,"Appareiller pour la mission proposée",self.partie_partir)
-        self.bouton(l,"Déléguer la navigation",lambda:self.partie.navigation(True))
+        self.bouton(l,"Déléguer la navigation",lambda:self.partie.autoriser_navigation("prudent"))
         self.bouton(l,"Reprendre la main",lambda:self.partie.navigation(False))
         self.bouton(l,"Larguer les amarres (vol libre)",lambda:self.partie.liberer())
         self.bouton(l,"Accoster au port actuel",lambda:self.partie.accoster())
@@ -839,6 +856,18 @@ class Atelier3D(QDialog):
             self._signature_choix=choix;self.choix_mission.clear()
             for lib,k in choix:self.choix_mission.addItem(lib,k)
         self.afficher_prix()
+        if hasattr(self,"panneau_services"):
+            self.partie.actualiser_commandement()
+            self.panneau_services.actualiser()
+            b=self.partie.combat
+            d=b.tableau() if b else None
+            self.toile_tactique.donnees=d or {};self.toile_tactique.setVisible(bool(b));self.toile_tactique.update()
+            self.panneau_tactique.actualiser(d)
+            self.panneau_drones.actualiser()
+            for i in (3,4,5):self.onglets.setTabEnabled(i,not bool(b))
+            if b is not self._combat_affiche:
+                self._combat_affiche=b
+                if b:self.onglets.setCurrentIndex(1)
 
     def sauver(self):
         self.horloge.stop()
