@@ -15,8 +15,10 @@ from threading import Lock, Thread
 from chantier import acceleration as AC
 from chantier import amenagement as AME
 from chantier import besoins as B
+from chantier import cameras as CAM
 from chantier import carte as CA
 from chantier import contenu as C
+from chantier import dossiers as D
 from chantier import gravite as G
 from chantier import infirmerie as INF
 from chantier import intendance as INT
@@ -27,14 +29,14 @@ from chantier import quarts as Q
 from chantier import travaux as T
 from chantier import vie as V
 from chantier.carriere import Carriere
-from chantier.vaisseau import Interdit
+from chantier.vaisseau import AUTRES_NOMS, MODULES, Interdit
 from objets.atelier import Interdit as PoseInterdite
 from objets.atelier import Plan
 from objets.catalogue import OBJETS, sues
 from objets.drones import Refus
 from societe import arsenal as SA
 
-from . import arsenal, escadrille, espace, scenarios
+from . import arsenal, escadrille, espace, ondes, quai, scenarios
 from .abordage import DUREE
 from .approche import Approche, Pourparlers
 from .assaut import QUESTIONS, Assaut
@@ -84,11 +86,16 @@ class Jeu:
         self.c = Carriere.importer(json.loads(self.fichier.read_text(encoding="utf-8"))) if existe else Carriere(graine)
         neuf = not Q.actif(self.c)
         Q.activer(self.c)
+        CAM.suivre(self.c)                        # l'appel de la prise de commandement : on sait où est chacun
         self.entrees, self.sorties = Queue(), Queue()
         self.fil = self.b = self.a = self.erreur = None
         self.console = [C.PROLOGUE] if neuf and not existe else []
         self.evenements = []
         self.plan, self.dessin = None, False      # le drone sur la table à dessin, et si l'écran est ouvert
+        self.vitrine = None                       # « chantier », « flotte », ou le modèle de vaisseau dont on regarde le plan
+        self.dernier = 1                          # tuiles du dernier ordre au chantier, pour le défaire d'un coup
+        self.onde = None                          # à qui l'on parle à la radio, « » si l'on n'a choisi personne, None si elle est fermée
+        self.dit = ""                             # ce qu'a donné la dernière occasion saisie
         self.ciel = None                          # jours d'avance de la carte du système, ou None si elle est fermée
 
     # --- Le fil des scènes ----------------------------------------------------------------------
@@ -127,7 +134,7 @@ class Jeu:
         """Une demande de la page ; renvoie l'état. Une demande refusée ne change rien."""
         self.evenements, refus = [], None
         try:
-            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement, "atelier": self._atelier, "carte": self._carte, "depasser": self._depasser, "partie": self._partie}
+            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement, "atelier": self._atelier, "carte": self._carte, "depasser": self._depasser, "partie": self._partie, "quai": self._quai, "camera": self._camera, "radio": self._radio}
             if not isinstance(d, dict) or d.get("type") not in actions:
                 raise Interdit("Demande inconnue.")
             if self.accueil and d.get("type") != "partie":
@@ -148,7 +155,9 @@ class Jeu:
         if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= MINUTES_MAX:
             raise Interdit("Durée impossible.")
         self._au_calme()
+        avant = ondes.ouvertes(self.c)
         self.evenements = Q.avancer(self.c, n, 1 if n <= 30 else 10 if n <= 120 else Q.PAS_MAX)   # de près, à la minute ; en voyage, par pas
+        self.evenements += ondes.nouvelles(self.c, avant)
         q = self.c.vie["quarts"]
         if q.get("rencontre") and (self.c.jour >= q["rencontre"][1] or not q["voyage"]):
             adversaire = q.pop("rencontre")[0]
@@ -197,6 +206,46 @@ class Jeu:
             Pesee(self.c).valider(d["g"])
         except ValueError as e:
             raise Interdit(str(e))
+
+    def _quai(self, d):
+        """Le chantier spatial et les vaisseaux que l'on regarde. Rien de cela ne se fait en route."""
+        self._au_calme()
+        self.c._a_quai()
+        if d["faire"] == "montrer":
+            quoi = d.get("quoi")
+            if quoi not in (None, "chantier", "flotte"):
+                quai.apercu(self.c, quoi)
+            self.vitrine = quoi
+            return
+        avant = len(self.c.travaux)
+        self._ecrire(quai.travailler(self.c, {**d, "nombre": self.dernier}))
+        self.dernier = max(1, len(self.c.travaux) - avant)
+
+    def _camera(self, d):
+        """Poser et déposer se fait à quai ; couper et tourner, de partout."""
+        self._au_calme()
+        faire, n = d["faire"], d.get("n")
+        self._ecrire(CAM.poser(self.c, d["modele"], d.get("case"), d.get("porteur")) if faire == "poser" else CAM.retirer(self.c, n) if faire == "retirer" else CAM.tourner(self.c, n) if faire == "tourner"
+                     else CAM.couper(self.c, n, {"couper": True, "rallumer": False}[faire]))
+
+    def _radio(self, d):
+        """Ouvrir et fermer la radio, parler, répondre à une occasion, avouer ou étouffer une faute."""
+        self._au_calme()
+        faire = d["faire"]
+        if faire in ("ouvrir", "fermer"):
+            self.onde = str(d.get("qui") or "") if faire == "ouvrir" else None
+            return
+        texte = ondes.agir(self.c, d)
+        self._ecrire(texte)
+        if faire in ("saisir", "avouer", "etouffer"):
+            self.dit = texte
+        Q.activer(self.c)   # quelqu'un a pu monter à bord ou en partir
+
+    def _visible(self, modele):
+        try:
+            return bool(quai.apercu(self.c, modele))
+        except Interdit:
+            return False
 
     def _elan(self):
         """L'accélération du moment, sa limite, et ce que coûterait le g suivant."""
@@ -269,6 +318,11 @@ class Jeu:
             nom, moyen, delai = Q.ordonner(c, nom, d["ordre"], bool(d.get("ensuite")))
             if moyen == "messager":
                 self._ecrire(f"L'intercom est muet : l'ordre atteindra {nom} dans {delai} minutes.")
+        elif quoi == "ordonner_a_tous":
+            poste = d.get("poste") or None
+            ordre = d["ordre"] if d["ordre"].get("quoi") != "rassembler" else {"quoi": "aller", "case": c.vie["quarts"]["gens"][c.capitaine["nom"]]["case"]}
+            noms = Q.ordonner_a_tous(c, ordre, poste, bool(d.get("ensuite")))
+            self._ecrire((f"{c.postes[poste]} transmet : " if poste else "À tout le bord : ") + dire_ordre(ordre).lower() + ". " + (", ".join(noms) if poste else f"{len(noms)} personnes obéissent") + ".")
         elif quoi == "annuler":
             Q.annuler(c, nom, d.get("i"))
         elif quoi == "deplacer":
@@ -286,6 +340,8 @@ class Jeu:
             Q.aliter(c, nom, bool(d.get("lit", True)), d.get("a_la_place"))
         elif quoi == "appeler":
             self._ecrire(Q.appeler(c, nom))
+            if Q.canal(c, nom)[0] != "messager":
+                CAM.retenir(c, Q._personne(c, nom))   # il répond, et dit d'où
         elif quoi == "reunir":
             self._ecrire(f"{Q.reunir(c)} personnes viennent à vous.")
         elif quoi == "accepter":
@@ -372,7 +428,10 @@ class Jeu:
         r = {"refus": refus, "evenements": self.evenements, "console": self.console, "mode": "bataille" if self.b else "scene" if self.a and self.fil else "bord"}
         if self.b:
             return {**r, "bataille": self.b.tableau(), "choix": espace.choix()}
-        plan = self.c.vaisseau.exporter()
+        if self.vitrine and (self.c.mission or self.fil or self.vitrine not in ("chantier", "flotte") and not self._visible(self.vitrine)):
+            self.vitrine = None
+        plan = (self.c.prevu().exporter() if self.vitrine == "chantier" else quai.apercu(self.c, self.vitrine)) if self.vitrine not in (None, "flotte") else self.c.vaisseau.exporter()
+        r["vitrine"] = self.vitrine
         if r["mode"] == "scene":
             scene = vue_scene(self.a)
             plan = scene.pop("plan", None) or plan
@@ -394,13 +453,13 @@ class Jeu:
         c, q = self.c, self.c.vie["quarts"]
         plan = Q.Plan(c)
         voyage, m, e = q["voyage"], c.mission, c.etape() if c.mission else None
-        noms = c.postes
+        noms, vu, lieux = c.postes, CAM.suivre(c), self._lieux()
         r = {"jour": c.jour, "minute": q["minute"], "lieu": c.lieu, "credits": c.credits, "capitaine": c.capitaine["nom"], "grade": c.grade["nom"], "vaisseau": C.NOM_VAISSEAU,
              "repas": INT.vue(c), "gravite": G.situation(c)[0] if G.actif(c) else None, "bilan": self._bilan(),
-             "gens": [self._personne(n, {p: C.POSTES[p]["nom"] for p, x in noms.items() if x == n}) for n in q["gens"]],
+             "gens": [self._personne(n, {p: C.POSTES[p]["nom"] for p, x in noms.items() if x == n}, vu["gens"][n], lieux) for n in q["gens"]],
              "travail": [{k: v for k, v in t.items() if k != "retard"} | {"retard": t["retard"] > 25} for t in Q.tableau(c)] if m else [], "rythme": c.vie["rythme"],
              "quarts": {k: f"{k}, lever à {v // 60} h" for k, v in Q.QUARTS.items()}, "taches": {k: t["nom"] for k, t in V.TACHES.items() if k in V.besoins(c)},
-             "infirmerie": INF.vue(c, plan), "objets": OB.vue(c, plan), "besoins": self._besoins(), "elan": self._elan(),
+             "infirmerie": INF.vue(c, plan), "objets": self._objets(plan, vu), "cameras": self._cameras(vu, lieux), "officiers": [{"poste": p, "titre": C.POSTES[p]["nom"], "nom": n, "gens": len(Q.service(c, p))} for p, n in noms.items() if n in c.equipage], "besoins": self._besoins(), "elan": self._elan(),
              "journal": [f"Jour {j} : {t}" for j, t in c.journal[-40:]], "choix": espace.choix()}
         if m:
             r["mission"] = {"titre": m["contenu"]["titre"], "de": m["contenu"]["de"], "vers": m["contenu"]["vers"], "jours": m["jours"], "duree": m["duree"], "ordre": m["contenu"].get("ordre", ""),
@@ -411,9 +470,16 @@ class Jeu:
                 r["decision"] = {"texte": e["texte"], "choix": [{"n": i, "texte": o["texte"], "combat": "combat" in o, "obstacle": x} for i, (o, x) in enumerate(c.choix(), 1)]}
         else:
             attend = c.mission_suivante()
+            if self.vitrine == "chantier":
+                r["chantier"] = quai.chantier(c)
+            elif self.vitrine:
+                r["flotte"] = quai.flotte(c)
             r["port"] = {"missions": [{"n": i, "titre": o["titre"], "vers": o["vers"], "ordre": o.get("ordre", ""), "paie": o.get("indemnite", 0), "delai": o.get("delai", 0)} for i, o in enumerate(T.offres(c), 1)],
                          "attend": {"titre": attend["titre"], "vers": attend["vers"], "ordre": attend.get("ordre", ""), "choisie": bool(c.choisie)}, "obstacles": c.empechements(), "travaux": len(c.travaux), **self._vols(attend), "amenagements": self._amenagements(), "armement": arsenal.vitrine(*self._armer())}
         r["en_route"] = bool(voyage)
+        r["occasions"] = {**ondes.tentations(c), "reponse": self.dit}
+        if self.onde is not None:
+            r["radio"] = ondes.radio(c, self.onde)
         if self.ciel is not None:
             r["carte"] = CA.carte(c, self.ciel + q["minute"] / Q.JOUR)
         if self.dessin:
@@ -458,19 +524,38 @@ class Jeu:
         return {"lieu": c.lieu, "jour": c.jour, "credits": c.credits, "actes": c.acte, "grade": c.grade["nom"],
                 "equipage": len(c.equipage) + 1, "repos": repos, "journal": [t for _, t in c.journal[-8:]]}
 
-    def _personne(self, nom, postes):
+    def _objets(self, plan, vu):
+        """Le registre des rangements est sûr. Ce qui traîne, il faut l'avoir vu ; le feu, l'alarme le dit partout."""
+        o = OB.vue(self.c, plan)
+        return {**o, "piles": [p for p in o["piles"] if p["id"] in vu["piles"]], "feux": vu["feux"], "alarmes": vu["alarmes"]}
+
+    def _cameras(self, vu, lieux):
+        return {"cases": vu["cases"], "formes": vu["formes"], "chaleurs": vu["chaleurs"], "liste": [{**k, "lieu": f"Sur {k['porteur']}" if k["porteur"] else lieux.get(tuple(k["case"]), "Dans une porte")} for k in vu["cameras"]],
+                "choix": [] if self.c.mission else CAM.vitrine(self.c)}
+
+    def _lieux(self):
+        """{case: nom de sa pièce}"""
+        v, r = self.c.vaisseau, {}
+        for cases, _ in v.compartiments():
+            types = {t["type"] for k in cases for t in v.cases[k].values() if t}
+            nom = next((n for k, (_, n) in MODULES.items() if k in types), None) or next((n for k, n in AUTRES_NOMS.items() if k in types), "Local vide")
+            r.update(dict.fromkeys(cases, nom))
+        return r
+
+    def _personne(self, nom, postes, vu=None, lieux=None):
         """Ce que le capitaine sait de quelqu'un : son dossier et ce qu'il voit. Jamais ce que la personne pense."""
         c, q = self.c, self.c.vie["quarts"]
         f, g = Q._fiche(c, nom), q["gens"][nom]
-        if hasattr(c, "dossier"):
-            dossier = c.dossier(nom)
-        else:  # en attendant le dossier complet
-            dossier = {"age": max(0, 2155 + c.jour // 365 - f["naissance"]) if "naissance" in f else None, "notes": {"Brevet de " + f["specialite"]: round(f["competence"] / 50), "Travaux pratiques": round(f["technique"] / 50)}, "diplomes": []}
+        dossier = D.lisible(c, nom)
         moyen, delai = Q.canal(c, nom)
-        return {"nom": nom, "grade": f["grade"], "specialite": f["specialite"], "postes": list(postes.values()), "dossier": dossier, "case": g["case"], "trace": g["trace"], "fait": Q.decrire(c, nom),
+        r = {"nom": nom, "grade": f["grade"], "specialite": f["specialite"], "postes": list(postes.values()), "dossier": dossier, "case": g["case"], "trace": g["trace"], "fait": Q.decrire(c, nom),
                 "ordre": g["ordre"] and dire_ordre(g["ordre"]), "file": [dire_ordre(o) for o in g["file"]], "en_chemin": [dire_ordre(m["ordre"]) for m in g["messages"]],
                 "taches": g["taches"], "quart": g["quart"], "moment": Q.moment(c, nom), "repos": max(0, f.get("repos", 0) - c.jour), "canal": moyen, "delai": delai,
-                "porte": g.get("porte") and {"objet": g["porte"]["objet"], "nom": OB.fiche(g["porte"]["objet"]).nom, "nombre": g["porte"]["nombre"]}}
+                "porte": g.get("porte") and {"objet": g["porte"]["objet"], "nom": OB.fiche(g["porte"]["objet"]).nom, "nombre": g["porte"]["nombre"]}, "vu": None}
+        if vu:   # hors de vue : on garde la dernière image, et rien de ce qui se passe depuis
+            quand = f"{vu['minute'] // 60:02} h {vu['minute'] % 60:02}" + ("" if vu["jour"] == c.jour else f", jour {vu['jour']}")
+            r.update(case=vu["case"], trace=[], porte=None, vu=quand, fait=f"Hors de vue depuis {quand}. Dernière image : {lieux.get(tuple(vu['case']), 'une porte').lower()}")
+        return r
 
 
 def _g(a):

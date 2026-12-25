@@ -1,4 +1,4 @@
-"""Ce que le capitaine sait de ses gens : l'état civil, l'école, les états de service et ce que le second en dit.
+"""Ce que le capitaine sait de ses gens : l'état civil, les formations, une appréciation, les états de service, ce que le second en dit et ce que l'on a découvert.
 
 Il ne lit ni la confiance que chacun lui porte, ni les liens entre deux personnes : ces nombres restent
 dans la partie. Le second donne son avis. Il ménage ses amis, il se trompe, et il se tait s'il vous a lâché.
@@ -6,6 +6,7 @@ dans la partie. Le second donne son avis. Il ménage ses amis, il se trompe, et 
 from . import contenu as C
 from . import histoire as H
 from . import personnel as P
+from . import personnes as PE
 from . import vie as V
 
 ECOLES = {"ONU": "Académie de l'ONU, Genève", "Lune": "Institut de Tycho, Lune", "Vénus": "École d'Ishtar, Vénus", "Mars": "École technique de Tharsis, Mars", "Ceinture": "École des équipages de Cérès"}
@@ -32,7 +33,7 @@ def compter(fiche, quoi):
 
 
 def notes(c, nom, fiche):
-    """Les notes de l'école, sur 20. Elles disent le niveau de l'époque, à un point et demi près."""
+    """Les notes de l'école, sur 20. Le dossier n'en garde que la mention."""
     metier, atelier = fiche.get("ecole") or (fiche["competence"], fiche["technique"])
 
     def note(matiere, niveau):
@@ -43,6 +44,14 @@ def notes(c, nom, fiche):
 
 def moyenne(n):
     return round(sum(n.values()) / len(n), 1)
+
+
+def formations(c, nom, fiche):
+    """Ce qui est validé, et que chacun peut lire : l'école, le pilotage, les brevets, les diplômes."""
+    origine, m = H.origine(c.monde, nom), moyenne(notes(c, nom, fiche))
+    brevet = "Brevet d'officier" if fiche["competence"] >= C.COMPETENCE_OFFICIER else "Brevet de sous-officier" if fiche["competence"] >= C.COMPETENCE_SOUS_OFFICIER else None
+    return [f"{ECOLES[origine]}, spécialité {fiche['specialite']}, promotion {fiche['naissance'] + 20}, mention {next(t for seuil, t in MENTIONS if m >= seuil)}",
+            PE.FORMATION_G[PE.de(c, nom, fiche)["vol"]][0], *([brevet] if brevet else []), *(P.FORMATIONS[k]["nom"] for k in fiche.get("perso", {}).get("diplomes", ()))]
 
 
 def avis(c, nom):
@@ -63,14 +72,19 @@ def avis(c, nom):
 def dossier(c, nom=""):
     """Tout ce que le capitaine peut lire sur quelqu'un, et rien de plus."""
     nom, p = P.trouver(c, nom)
-    n, origine = notes(c, nom, p), H.origine(c.monde, nom)
+    fiche, origine = PE.de(c, nom, p), H.origine(c.monde, nom)
     s = p.get("service", {"depuis": 1, "missions": 0, "eclats": 0, "blessures": 0})
-    m = moyenne(n)
-    ecole = f"{ECOLES[origine]}, spécialité {p['specialite']}, promotion {p['naissance'] + 20}, mention {next(t for seuil, t in MENTIONS if m >= seuil)}"
     return {"nom": nom, "age": c.age(p), "origine": origine, "grade": p["grade"], "specialite": p["specialite"], "postes": [C.POSTES[k]["nom"] for k, x in c.postes.items() if x == nom],
-            "diplomes": [ecole, *(P.FORMATIONS[k]["nom"] for k in p.get("perso", {}).get("diplomes", ()))],
-            "notes": n, "moyenne": m, "evaluation": p["competence"] // 10, "chantier": int(p["technique"]) // 10, "service": {"jours": c.jour - s["depuis"], **{k: s[k] for k in ("missions", "eclats", "blessures")}},
+            "diplomes": formations(c, nom, p), "appreciation": PE.appreciation(fiche), "decouvert": [{k: d[k] for k in ("sujet", "texte", "par", "jour")} for d in fiche["decouvert"]],
+            "service": {"jours": c.jour - s["depuis"], **{k: s[k] for k in ("missions", "eclats", "blessures")}},
             "au_repos": p.get("repos", 0) > c.jour, "avis": avis(c, nom)}
+
+
+def lisible(c, nom):
+    """Ce que l'écran en montre : les formations validées et une appréciation. Aucune note, aucun chiffre de compétence."""
+    d = dossier(c, nom)
+    return {"age": d["age"], "origine": d["origine"], "formations": [x.split(", mention")[0] for x in d.get("formations", d.get("diplomes", ()))],
+            "appreciation": d.get("appreciation") or next(t for seuil, t in MENTIONS if d["moyenne"] >= seuil).capitalize(), "service": d["service"], "avis": d["avis"], "decouvert": d.get("decouvert", [])}
 
 
 def vus(c):

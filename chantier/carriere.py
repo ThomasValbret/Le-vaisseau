@@ -4,6 +4,7 @@ import re
 from collections import defaultdict
 from copy import copy, deepcopy
 from hashlib import sha256
+from math import ceil
 
 from societe import reseau as SO
 from technologies.bord import Refus
@@ -15,16 +16,22 @@ from . import amenagement as AME
 from . import intendance as INT
 from . import armurerie as AM
 from . import besoins as B
+from . import commandement as COM
 from . import contenu as C
 from . import dossiers as D
 from . import evenements as EV
+from . import communications as CO
+from . import fautes as FA
 from . import flotte as F
 from . import gravite as G
 from . import histoire as H
 from . import machines as MA
+from . import occasions as OC
 from . import personnel as P
+from . import personnes as PE
 from . import plis as PL
 from . import propulsions as PR
+from . import relations as R
 from . import savoir as S
 from . import travaux as T
 from . import vie as V
@@ -44,7 +51,7 @@ class Carriere:
         self.vaisseau = Vaisseau.depart()
         self.modele, self.propriete = F.ORIGINE, "attribue"  # « attribue » : à rendre ; « bord » : à nous
         self.quais = []                       # vaisseaux laissés dans les ports
-        self.rang, self.eclats = 0, 0         # grade, et missions d'éclat depuis la dernière promotion
+        self.echelon, self.eclats = 0, 0      # grade dans C.CARRIERE, et missions d'éclat depuis la dernière promotion
         self.contacts, self.quetes = {}, []   # confiance de chaque organisation ; quêtes terminées
         self.choisie = None                   # mission acceptée au port
         self.reglages = {}                    # propulsion -> réglage des mécaniciens
@@ -68,6 +75,7 @@ class Carriere:
         self.perso = P.nouveau()              # absents, places à pourvoir, testament, coffre
         self.bord = S.nouveau(self.graine, self.equipage)  # l'arbre des technologies, vu du bord
         self.societe = SO.nouveau(self.monde, self.bord.monde)  # les organisations et ce qui circule entre elles
+        FA.etat(self)
         self.postes = dict(C.POSTES_DEPART)   # poste d'officier -> nom
         self.recrues = 0                      # engagées pendant cette escale
         self.contrats = ["service_onu"]
@@ -78,6 +86,7 @@ class Carriere:
         self.mission = None                # {"contenu", "etape", "duree", "jours"}
         self.quai = 0                      # jours passés à quai depuis la dernière mission
         self.journal = []
+        PE.toutes(self)                    # chacun est quelqu'un dès le premier jour
 
     # --- Lecture ----------------------------------------------------------------
     @property
@@ -86,11 +95,29 @@ class Carriere:
         return defaultdict(int, self.bord.etats)
 
     @property
+    def rang(self):
+        """De 0 à 3 : ce que l'on confie à ce grade, missions, vaisseaux et cale. Se déduit de l'échelon."""
+        return C.CARRIERE[self.echelon]["rang"]
+
+    @rang.setter
+    def rang(self, n):
+        self.echelon = next(i for i, g in enumerate(C.CARRIERE) if g["rang"] == n)
+
+    @staticmethod
+    def _grade(echelon):
+        g = C.CARRIERE[echelon]
+        return {**C.GRADES[g["rang"]], **g}
+
+    @property
     def grade(self):
-        return C.GRADES[self.rang]
+        return self._grade(self.echelon)
+
+    def effectif(self):
+        """Personnes que l'ONU paie : selon le grade, et au moins de quoi mener le vaisseau qu'elle confie."""
+        return max(self.grade["effectif"], F.equipage_minimal(self) if self.propriete == "attribue" else 0)
 
     def charge(self):
-        return sum(self.stock.values())
+        return sum(self.stock.values()) + CO.tonnage(self)
 
     def prevu(self):
         """Le vaisseau une fois tous les travaux finis."""
@@ -100,14 +127,15 @@ class Carriere:
         return v
 
     def statut(self):
-        return C.STATUTS[self.allegeance["statut"]]
+        s = C.STATUTS[self.allegeance["statut"]]
+        return {**s, "paie": 0.5, "budget": 0.5} if self.allegeance.get("masque") else s  # l'ONU paie encore, en retard et sans regarder
 
     @property
     def onu(self):
         return self.allegeance["statut"] == "onu"
 
     def titre(self):
-        return self.grade["nom"] if self.onu else "Capitaine " + {"service": "au service", "corsaire": "corsaire", "pirate": "pirate"}[self.allegeance["statut"]] + (f" {H.DE[self.allegeance['camp']]}" if self.allegeance["camp"] else "")
+        return self.grade["nom"] if self.onu or self.allegeance.get("masque") else "Capitaine " + {"service": "au service", "corsaire": "corsaire", "libre": "sans pavillon", "pirate": "pirate"}[self.allegeance["statut"]] + (f" {H.DE[self.allegeance['camp']]}" if self.allegeance["camp"] else "")
 
     def _etat_civil(self, nom, age, ecart):
         """Naissance et économies de départ, toujours les mêmes pour une même personne."""
@@ -183,7 +211,7 @@ class Carriere:
                 if n["type"] == "decouvert":
                     self.relations[n["g"]] -= 8
                     self.noter(f"Nouvelle [{n['id']}] : {H.texte(self.monde, n)}")
-            for texte in AM.mois(self):
+            for texte in (*AM.mois(self), *FA.mois(self), *CO.garder(self), *OC.rentes(self)):
                 self.noter(texte)
             for n, texte in SO.avancer(self.societe, self.monde, self.bord.monde, None if self.mission else self.lieu):
                 if "techno" not in n or self.bord.vue(n["techno"]) != "cachée":
@@ -191,6 +219,9 @@ class Carriere:
             if self.choisie and self.choisie["type"] == "depeche" and self.societe["depeches"].get(self.choisie["pli"], {}).get("etat") != "attend":
                 self.choisie = None
                 self.noter("La dépêche n'a pas attendu : un autre vaisseau garant l'a emportée.")
+        proposition = OC.jour(self)
+        if proposition:
+            self.noter(proposition)
 
     def dossier(self, nom=""):
         """Ce que le capitaine peut lire sur quelqu'un : jamais sa confiance ni ses liens."""
@@ -294,8 +325,12 @@ class Carriere:
             raise Interdit(f"Chantier de niveau {requis} nécessaire ; {self.lieu} est au niveau {niveau}.")
 
     def poser(self, type_, cases, materiau=None):
-        """Commande une ou plusieurs tuiles : tout est accepté, ou rien ne change."""
+        """Commande une ou plusieurs tuiles : tout est accepté, ou rien ne change. Ce qui a été arraché se remet sans rien demander."""
         self._a_quai()
+        perdues = self.vie.get("perdues", [])
+        neuves = [c for c in dict.fromkeys(map(tuple, cases)) if [*c, type_] not in perdues]
+        if neuves and (refus := COM.droit(self, "chantier")):
+            raise Interdit(refus)
         if type_ not in C.TUILES:
             raise Interdit(f"Tuile inconnue : {type_}.")
         materiau = materiau or C.TUILES[type_]["materiaux"][0]
@@ -326,16 +361,28 @@ class Carriere:
         cout = round(manque * self.prix(materiau) + composants * self.prix_composant() + 0.499)
         if cout > self.credits:
             raise Interdit(f"Il faut {cout} crédits, vous en avez {self.credits}.")
+        influence = self.influence_pieces(type_, len(neuves))
+        if influence > self.relations["ONU"]:
+            raise Interdit(f"Il faut {influence} crédits relationnels à l'ONU pour ces pièces, vous en avez {self.relations['ONU']}.")
+        self.relations["ONU"] -= influence
         self.credits -= cout
         self.stock[materiau] = round(self.stock[materiau] + manque - tonnes, 3)
         self.travaux += taches
-        return {"tuiles": len(taches), "tonnes": round(tonnes, 1), "cout": cout, "heures": sum(t["reste"] for t in taches)}
+        self.vie["perdues"] = [p for p in perdues if p[2] != type_ or tuple(p[:2]) not in {(t["x"], t["y"]) for t in taches}]
+        return {"tuiles": len(taches), "tonnes": round(tonnes, 1), "cout": cout, "influence": influence, "heures": sum(t["reste"] for t in taches)}
+
+    def influence_pieces(self, type_, nombre):
+        """Ce que l'ONU demande, en crédits relationnels, pour tant de pièces neuves. Ailleurs, l'argent suffit."""
+        t = C.TUILES[type_]
+        return ceil(nombre * (C.INFLUENCE_PIECE[t["couche"]] * (1 + t.get("rang", 0))) - 1e-9) if self.onu else 0
 
     def retirer(self, c):
         self._a_quai()
         tuile = self.prevu().dessus(c)
         if not tuile:
             raise Interdit("Il n'y a rien ici.")
+        if refus := COM.droit(self, "chantier"):
+            raise Interdit(refus)
         self.travaux.append({"action": "retirer", "x": c[0], "y": c[1], "reste": C.TUILES[tuile["type"]]["heures"] / 2})
         return tuile
 
@@ -365,10 +412,10 @@ class Carriere:
         self.travaux += taches
         return {"tuiles": len(taches), "cout": cout, "avance": avance}
 
-    def annuler(self):
-        """Abandonne les chantiers non commencés, du dernier au premier ; rend le matériau."""
+    def annuler(self, combien=None):
+        """Abandonne les chantiers non commencés, du dernier au premier ; rend le matériau. combien : au plus, sinon tous."""
         rendus = 0
-        while self.travaux and self.travaux[-1]["action"] in ("poser", "retirer") and not self.travaux[-1].get("commence"):
+        while rendus != combien and self.travaux and self.travaux[-1]["action"] in ("poser", "retirer") and not self.travaux[-1].get("commence"):
             t = self.travaux.pop()
             if t["action"] == "poser":
                 tonnes, composants = recette(t["type"], t["materiau"])
@@ -455,10 +502,10 @@ class Carriere:
         self.decouvrir("sortie")
         self.mission["duree"] += 1
         drones = self.vaisseau.somme("drones") > 0  # ils portent et éclairent : moins de risque, plus de travail
-        habilete = sum(self.equipage[n]["technique"] for n in valides) / 2000
+        habilete = sum(0.7 * self.equipage[n]["technique"] / 1000 + 0.3 * PE.aptitude(self, "reparation", n) for n in valides) / 2
         entrainement = max(0.5, 1 - self.effet("heures") + self.effet("securite") + self.effet("metier.sortie")) * (2 if drones else 1)
         self._route(1)
-        if H.tirage(self.graine, "sortie", self.jour) % 1000 < (120 - 80 * habilete) / entrainement * P.risque(self, valides):
+        if H.tirage(self.graine, "sortie", self.jour) % 1000 < (120 - 80 * habilete) / entrainement * P.risque(self, valides) * (1.3 - sum(PE.aptitude(self, "agilite", n) for n in valides) / 4):
             blesse = valides[H.tirage(self.graine, "blesse", self.jour) % 2]
             repos = P.repos(self, blesse, C.REPOS_BLESSURE // (2 if self.postes.get("medecin") else 1))
             self.equipage[blesse]["repos"] = self.jour + repos
@@ -523,7 +570,7 @@ class Carriere:
         """Un jour : chacun prend la première tâche libre, les plus habiles d'abord."""
         occupes = {}
         rendement = self.encadrement()[2]
-        chef = (1 + 0.2 * self.talent("machines")) * (1 + self.effet("fabrication")) / max(0.4, 1 + self.effet("heures"))
+        chef = COM.efficacite(self, "machines") * (0.9 + 0.15 * PE.aptitude(self, "mecanique")) * (1 + self.effet("fabrication")) / max(0.4, 1 + self.effet("heures"))
         for nom in sorted(self.equipage, key=lambda n: (-self.equipage[n]["technique"], n)):
             personne = self.equipage[nom]
             reste = heures if personne.get("repos", 0) <= self.jour else 0
@@ -555,6 +602,7 @@ class Carriere:
             V.a_quai(self)
             B.a_quai(self)
             P.journee(self)
+            COM.journee(self)
             INT.journee(self)
             self._travailler(HEURES_QUAI, False)
             self._rechercher(HEURES_QUAI / 2)
@@ -669,7 +717,7 @@ class Carriere:
         valides = sorted((k for k, p in self.equipage.items() if p.get("repos", 0) <= self.jour), key=lambda k: (-self.equipage[k]["competence"], k))[:n]
         if not valides:
             return
-        travail = heures * sum(self.equipage[k]["competence"] for k in valides) / 1000 * (1 + 0.5 * self.talent("science")) * (1 + self.effet("apprentissage"))
+        travail = heures * sum(self.equipage[k]["competence"] for k in valides) / 1000 * (1 + 0.5 * self.talent("science")) * (0.9 + 0.15 * PE.aptitude(self, "recherche")) * (1 + self.effet("apprentissage"))
         qui = valides[self.jour % len(valides)]
         for quoi, id_ in self.bord.etudier(travail, qui):
             if quoi == "comprise":
@@ -690,7 +738,7 @@ class Carriere:
             raise Interdit("Spécialités : " + ", ".join(C.SPECIALITES) + ".")
         if not 1 <= nombre <= self.places():
             raise Interdit(f"{self.lieu} propose encore {self.places()} candidat(s) pendant cette escale.")
-        payes = max(0, self.grade["effectif"] - self.personnes()) if self.onu else 0  # l'ONU engage à ses frais, dans la limite du grade
+        payes = max(0, self.effectif() - self.personnes()) if self.onu else 0  # l'ONU engage à ses frais, dans la limite du grade
         cout = max(0, nombre - payes) * C.PRIX_RECRUE
         if cout > self.credits and len(self.equipage) < 3:
             self.dette, self.credits = self.dette + cout - self.credits, cout  # un bord vide trouve toujours à s'endetter
@@ -703,11 +751,15 @@ class Carriere:
             nom = self._nom_libre(n)
             competence = 300 + n // 1000 % 451
             technique = competence if specialite == "machines" else 100 + n // 10**6 % 251
-            self.equipage[nom] = D.entree({"specialite": specialite, "competence": competence, "technique": technique, "grade": C.MATELOT, "confiance": 500, **self._etat_civil(nom, 20, 22)}, self.jour)
-            self.recrues += 1
+            self.embaucher(nom, {"specialite": specialite, "competence": competence, "technique": technique, "grade": C.MATELOT, "confiance": 500, **self._etat_civil(nom, 20, 22)})
             noms.append(nom)
-        P.recrue(self, specialite, nombre)
         return noms
+
+    def embaucher(self, nom, fiche):
+        """Une personne de plus à bord, du vivier ou d'une annonce."""
+        self.equipage[nom] = PE.de(self, nom, D.entree(fiche, self.jour))
+        self.recrues += 1
+        P.recrue(self, fiche["specialite"])
 
     def _nom_libre(self, cle):
         n, total = H.tirage(self.graine, "nom", self.jour, cle), len(C.PRENOMS) * len(C.NOMS)
@@ -731,8 +783,9 @@ class Carriere:
         if p["grade"] != C.MATELOT:
             raise Interdit(f"{nom} est déjà {p['grade']}.")
         if p["competence"] < C.COMPETENCE_SOUS_OFFICIER:
-            raise Interdit(f"{nom} manque d'expérience : {p['competence'] // 10} %, il faut {C.COMPETENCE_SOUS_OFFICIER // 10} %.")
+            raise Interdit(f"{nom} n'a pas le brevet de sous-officier.")
         p["grade"] = C.SOUS_OFFICIER
+        R.reagir(self, "promouvoir", nom)
         return nom
 
     def nommer(self, poste, nom):
@@ -741,15 +794,15 @@ class Carriere:
             raise Interdit("Postes : " + ", ".join(C.POSTES) + ".")
         nom, regle = self._personne(nom), C.POSTES[poste]
         p = self.equipage[nom]
-        if self.personnes() < regle["effectif"]:
-            raise Interdit(f"{regle['nom']} : poste ouvert à partir de {regle['effectif']} personnes à bord.")
+        if refus := COM.droit(self, f"poste:{poste}"):
+            raise Interdit(refus)
         if regle["specialite"] and p["specialite"] != regle["specialite"]:
             raise Interdit(f"{regle['nom']} : il faut la spécialité {regle['specialite']}, {nom} a {p['specialite']}.")
         if regle.get("libre"):  # une charge, pas un grade
             self.postes[poste] = nom
             return nom
         if p["competence"] < C.COMPETENCE_OFFICIER:
-            raise Interdit(f"{nom} manque d'expérience : {p['competence'] // 10} %, il faut {C.COMPETENCE_OFFICIER // 10} %.")
+            raise Interdit(f"{nom} n'a pas le brevet d'officier.")
         if nom in (n for k, n in self.postes.items() if not C.POSTES[k].get("libre")):
             raise Interdit(f"{nom} tient déjà un poste.")
         ancien = self.postes.get(poste)
@@ -757,15 +810,11 @@ class Carriere:
             self.equipage[ancien]["grade"] = C.SOUS_OFFICIER
         self.postes[poste] = nom
         p["grade"] = C.OFFICIER
+        R.reagir(self, "promouvoir", nom)
         return nom
 
     def debarquer(self, nom):
-        self._a_quai()
-        nom = self._personne(nom)
-        if nom in C.EQUIPAGE:
-            raise Interdit(f"{nom} fait partie de l'équipage d'origine et ne débarque pas pendant le premier acte.")
-        self._quitter(nom)
-        return nom
+        return COM.renvoyer(self, nom)
 
     def _quitter(self, nom):
         self.postes = {k: v for k, v in self.postes.items() if v != nom}
@@ -802,7 +851,7 @@ class Carriere:
     def paie_du_vaisseau(self):
         """Ce que la caisse doit payer chaque mois, une fois retirée la part prise en charge par l'ONU ou le camp."""
         soldes = list(self.soldes().values())
-        n = self.grade["effectif"]
+        n = self.effectif()
         return round(sum(soldes[:n]) * (1 - self.statut()["paie"]) + sum(soldes[n:]))
 
     def budget(self):
@@ -837,6 +886,7 @@ class Carriere:
             self.noter(f"La caisse ne peut pas payer l'équipage : {self.arrieres} crédits en retard.")
         P.mois(self)
         A.ceux_du_pays(self)
+        COM.mois(self)
         self._vieillir()
 
     def _butin(self, montant):
@@ -850,7 +900,7 @@ class Carriere:
 
     def suivant(self):
         """Le grade au-dessus, ou None."""
-        return C.GRADES[self.rang + 1] if self.rang + 1 < len(C.GRADES) else None
+        return self._grade(self.echelon + 1) if self.echelon + 1 < len(C.CARRIERE) else None
 
     def _eclat(self):
         """Une action d'éclat par mission. Assez d'éclats, et le grade vient seul."""
@@ -862,7 +912,7 @@ class Carriere:
             self.noter(f"Action d'éclat : {self.eclats} sur {g['eclats']} pour devenir {g['nom'].lower()}.")
 
     def _monter(self, comment):
-        self.rang += 1
+        self.echelon += 1
         self.eclats = 0
         self.noter(f"{comment}, vous êtes promu : {self.grade['nom']}.")
         self._promouvoir_vaisseau()
@@ -871,6 +921,8 @@ class Carriere:
         """Achète le grade suivant avec l'influence gagnée auprès de celui que l'on sert."""
         self._a_quai()
         g, f = self.suivant(), A.servi(self)
+        if self.onu and not self.echelon:
+            raise Interdit("Un sous-lieutenant passe lieutenant après sa première mission.")
         if not g:
             raise Interdit("Il n'y a pas de grade plus élevé.")
         if self.relations[f] < g["influence"]:
@@ -886,7 +938,7 @@ class Carriere:
             self.promu += 1
             if self.onu:
                 self.credits += C.GRADES[self.promu]["refonte"]
-                self.noter(f"L'ONU verse {C.GRADES[self.promu]['refonte']} crédits pour agrandir La Parole.")
+                self.noter(f"L'ONU verse {C.GRADES[self.promu]['refonte']} crédits pour l'avenir de La Parole : un autre vaisseau, ou son chantier.")
 
     # --- Commandement -------------------------------------------------------------------
     def _vieillir(self):
@@ -969,15 +1021,18 @@ class Carriere:
         return f"Le port prévu ne vous recevra plus. Cap sur {lieu}."
 
     def rallier(self, quoi):
-        """quoi : onu, service, corsaire ou pirate, depuis le port du camp voulu."""
+        """quoi : onu, service, corsaire, libre ou pirate, depuis le port du camp voulu. À l'ONU, on ne peut que signer en secret une lettre de course."""
         self._a_quai()
-        if self.onu:
-            raise Interdit("Vous servez l'ONU. Seuls un renvoi ou une mutinerie peuvent vous en faire partir.")
+        if self.onu and (quoi != "corsaire" or not A.offres(self)):
+            raise Interdit("Vous servez l'ONU. On ne la quitte que par un renvoi ou une mutinerie. Mais dans un port qui n'est pas le sien, une lettre de course peut se signer en secret.")
         offre = next((o for o in A.offres(self) if o[0] == quoi), None)
         if not offre:
             raise Interdit("Ici, vous pouvez rallier : " + ", ".join(o[0] for o in A.offres(self)) + ".")
         if offre[2]:
             raise Interdit(H.maj(offre[2]) + ".")
+        if self.onu:
+            COM.masquer(self, offre[1])
+            return [self.journal[-1][1]]
         return A.changer(self, *offre[:2])
 
     # --- Vie à bord ------------------------------------------------------------------
@@ -1078,7 +1133,7 @@ class Carriere:
             etapes = list(m["etapes"])
             i = next((i for i, e in enumerate(etapes) if e["moment"] == "arrivee"), len(etapes)) if crise["moment"] == "route" else len(etapes)
             m = {**m, "etapes": [*etapes[:i], crise, *etapes[i:]]}
-        m = self._distribuer(AM.preparer(self, m))
+        m = self._distribuer(OC.preparer(self, AM.preparer(self, m)))
         if m.get("passagers"):
             self.decouvrir("personnalite")
         self.choisie = None
@@ -1123,6 +1178,8 @@ class Carriere:
             V.journee(self)
             B.journee(self)
             P.journee(self)
+            COM.journee(self)
+            COM.imprevus(self)
             INT.journee(self)
 
     def _avancer(self):
@@ -1183,6 +1240,8 @@ class Carriere:
         blesses = [n for n, d in [*e.get("confiances", ()), *([e["confiance"]] if "confiance" in e else ())] if d < 0 and n in self.equipage]
         if blesses or e.get("confiance_tous", 0) < 0:
             A.grief(self, "choix", f"« {choix['texte']} »", blesses)
+        if e.get("butin") and self.allegeance.get("masque"):  # une prise fait des témoins
+            self.allegeance["soupcon"] = min(100, self.allegeance["soupcon"] + 8)
         if "butin" in e:
             resultat.append(self._butin(e["butin"]))
         if "lien" in e and all(n in self.equipage for n in e["lien"][:2]):
@@ -1190,11 +1249,13 @@ class Carriere:
         for nom, delta in [*e.get("confiances", ()), *([e["confiance"]] if "confiance" in e else ())]:
             if nom in self.equipage:
                 self.equipage[nom]["confiance"] = min(1000, max(0, self.equipage[nom]["confiance"] + delta))
+        R.juger_choix(self, e)
         source = self.mission["contenu"].get("fait", self.mission["contenu"].get("source"))
         if source is not None:
             H.appliquer(self.monde, e, source)
             if "parole" in e and self.mission["contenu"]["id"] == "histoire":  # une nouvelle livrée, pas un acte du bord
                 SO.temoigner(self.societe, self.monde, source, H.LIEU[e["parole"]["g"]], e["parole"]["type"] == "parole")
+        OC.apres_choix(self, e)
         if e.get("debarque") in self.equipage:
             self._quitter(e["debarque"])
         P.appliquer(self, e)
@@ -1237,6 +1298,7 @@ class Carriere:
     def _terminer(self):
         m = self.mission["contenu"]
         self.lieu, self.quai, self.recrues, self.reportee = m["vers"], 0, 0, False
+        self.vie["engages"] = []
         self._promouvoir_vaisseau()
         part, doute = PL.temoignage(self)
         if doute:
@@ -1269,9 +1331,9 @@ class Carriere:
         elif m["id"] == "contrat":
             self.courriers += 1
             self.service += 3
-            phrase = EV.terminer(self, m) or AM.terminer(self, m)
-            if phrase:
-                self.noter(phrase)
+            for phrase in (EV.terminer(self, m) or AM.terminer(self, m), CO.captures(self, m)):
+                if phrase:
+                    self.noter(phrase)
             recu = T.terminer(self, m)
             if recu:
                 self.noter("Influence gagnée : " + ", ".join(f"{f} {n:+}" for f, n in recu.items()) + ".")
@@ -1290,12 +1352,16 @@ class Carriere:
         self.mission = None
         self.vie.pop("g_valides", None)
         self.vie.pop("corps_g", None)
-        if eclat:
+        if self.onu and not self.echelon:
+            self._monter("Pour votre première mission")
+        elif eclat:
+            R.reagir(self, "exploit")
             self._eclat()
+        COM.examiner(self)
 
     # --- Sauvegarde -------------------------------------------------------------------
     CHAMPS = ("graine", "jour", "lieu", "credits", "service", "relations", "stock", "poses", "equipage", "contrats", "vecus", "prochain_champ", "monde", "societe", "vie", "perso", "postes", "recrues",
-              "travaux", "drapeaux", "modele", "propriete", "quais", "rang", "eclats", "contacts", "quetes", "choisie", "vol", "reglages", "garant", "capitaine", "anciens", "allegeance", "griefs", "arrieres", "dus", "dette", "promu", "acte", "courriers", "reportee", "mission", "quai", "journal")
+              "travaux", "drapeaux", "modele", "propriete", "quais", "echelon", "eclats", "contacts", "quetes", "choisie", "vol", "reglages", "garant", "capitaine", "anciens", "allegeance", "griefs", "arrieres", "dus", "dette", "promu", "acte", "courriers", "reportee", "mission", "quai", "journal")
 
     def exporter(self):
         d = {k: getattr(self, k) for k in self.CHAMPS}

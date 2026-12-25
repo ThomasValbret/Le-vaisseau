@@ -12,6 +12,7 @@ from . import habitats as B
 from . import evenements as V
 from . import ondes as O
 from . import politiques as P
+from . import servitude as SV
 from . import querelles as Q
 from . import recherche as K
 from . import reseau as R
@@ -483,7 +484,7 @@ def depeches(s, lieu=None):
 
 
 # Ce que la partie et python3 -m societe savent montrer.
-LISTES = {"organisations": organisations, "personnalites": personnalites, "astres": astres, "habitats": habitats, "ondes": ondes, "depeches": depeches, "evenements": evenements, "populations": populations, "politiques": politiques, "querelles": querelles, "communautes": communautes, "arsenaux": arsenaux, "recherche": recherche}
+LISTES = {"organisations": organisations, "personnalites": personnalites, "astres": astres, "habitats": habitats, "ondes": ondes, "depeches": depeches, "evenements": evenements, "populations": populations, "politiques": politiques, "querelles": querelles, "communautes": communautes, "arsenaux": arsenaux, "recherche": recherche, "servitude": lambda s, l=None: SV.ecran(s)}
 FICHES = {"organisation": organisation, "personnalite": personnalite, "astre": astre, "habitat": habitat, "concevoir": concevoir_un_habitat, "politique": politique}
 
 

@@ -2,7 +2,40 @@
 # identifiant | kg | litres | inflammable (0 à 100) | ce qui diffère du cas général
 # cat=catégorie  cons=conservation  danger=…  craint=a,b  usure=jours d'usage  garde=jours au mauvais endroit  usages=a,b
 
+[camera]
+cam_casque | 0.3 | 1 | 10 |
+cam_robot | 1.5 | 3 | 15 |
+cam_dome | 1 | 2 | 10 |
+cam_braquee | 1.2 | 2 | 10 |
+cam_volet | 1 | 2 | 10 |
+cam_voyant | 1 | 2 | 10 |
+cam_nuit | 1.5 | 3 | 10 |
+cam_incendie | 2 | 3 | 5 | craint=eau
+cam_porte | 0.3 | 1 | 10 |
+cam_pupitre | 0.3 | 1 | 10 |
+cam_infirmerie | 0.5 | 1 | 10 |
+cam_blindee | 6 | 5 | 0 | craint=rayons usure=9000
+cam_coffre | 9 | 7 | 0 | craint=rayons usure=9000
+cam_globe | 2 | 6 | 10 |
+cam_araignee | 0.3 | 1 | 20 | usure=700
+cam_mouche | 0.2 | 1 | 20 | usure=200
+cam_paroi | 14 | 20 | 10 |
+cam_porte_dense | 22 | 30 | 5 |
+cam_devineresse | 4 | 8 | 15 | craint=chaud,rayons
+cam_reflet | 3 | 5 | 10 |
+cam_mur | 8 | 12 | 20 | usure=2500
+cam_peau | 2 | 3 | 20 | usure=2000
+
 [materiel]
+guide_fils | 30 | 60 | 10 |
+recup_gouttes | 18 | 40 | 5 |
+table_cardan | 45 | 180 | 30 |
+lit_cardan | 80 | 500 | 40 |
+baie_integrale | 160 | 700 | 10 | cat=electronique
+etabli_integral | 190 | 400 | 5 |
+verins_tambour | 420 | 260 | 5 |
+paliers_jumeaux | 600 | 300 | 0 |
+rails_parois | 230 | 120 | 5 |
 volant | 420 | 300 | 0 | craint=eau
 banc_supercondensateurs | 260 | 220 | 25 | cat=electronique craint=eau,chaud
 pile_isotope | 90 | 60 | 0 | cons=blinde danger=radioactif usure=9000
@@ -139,6 +172,10 @@ vivarium | 40 | 220 | 15 | craint=froid
 coffre_blinde | 900 | 260 | 0 | usure=0
 
 [outil]
+bottes_mag | 3 | 8 | 10 | cat=vetement usure=900
+bottes_commandees | 3.5 | 8 | 15 | cat=vetement usure=700 craint=eau
+bottes_poilues | 2 | 8 | 20 | cat=vetement usure=300 craint=chaud
+chaussons_collants | 0.4 | 2 | 40 | cat=vetement usure=200 craint=chaud
 combinaison_fraiche | 14 | 45 | 25 | cat=vetement usure=700
 testeur_reseau | 1 | 2 | 15 | cat=electronique
 scellant | 3 | 5 | 55 | usure=120 danger=toxique craint=froid

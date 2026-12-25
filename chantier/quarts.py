@@ -20,7 +20,7 @@ from . import objets_bord as OB
 from . import personnel as P
 from . import repas as RP
 from . import vie as V
-from .contenu import TUILES
+from .contenu import POSTES, TUILES
 from .histoire import tirage
 from .vaisseau import VOISINS, Interdit
 
@@ -352,6 +352,45 @@ def ordonner(c, nom, ordre, ensuite=False):
     else:
         _recevoir(c, nom, o, ensuite)
     return nom, moyen, delai
+
+
+ENVOYES = 2              # ceux qu'un officier envoie réparer : le reste du service garde son travail
+COMMUNS = ("aller", "tache", "reparer", "repos", "eteindre")
+
+
+def service(c, poste):
+    """Ceux que commande cet officier, lui compris, les plus capables d'abord."""
+    metier, chef = POSTES[poste]["specialite"], c.postes.get(poste)
+    gens = [n for n, p in c.equipage.items() if n == chef or metier is None or p["specialite"] == metier]
+    return sorted(gens, key=lambda n: (-c.equipage[n]["competence"], n))
+
+
+def ordonner_a_tous(c, ordre, poste=None, ensuite=False):
+    """Un ordre à tout le bord, ou par l'officier qui tient ce poste. Renvoie [noms de ceux qui l'ont reçu].
+
+    À la voix du capitaine, tout le monde y va, même ceux qui dorment. Un officier choisit : il laisse dormir
+    ceux qui ne sont pas de quart, sauf au feu, et n'envoie réparer que ses meilleurs.
+    """
+    if not isinstance(ordre, dict) or ordre.get("quoi") not in COMMUNS:
+        raise Interdit("Cet ordre se donne à une seule personne.")
+    if poste is not None and not c.postes.get(poste):
+        raise Interdit("Personne ne tient ce poste.")
+    activer(c)
+    noms = service(c, poste) if poste else list(c.equipage)
+    if poste and ordre["quoi"] not in ("eteindre", "repos"):
+        noms = [n for n in noms if moment(c, n) != "dormir"]
+    if poste and ordre["quoi"] == "reparer":
+        noms = noms[:ENVOYES]
+    recus, raison = [], "Personne n'est en état d'obéir."
+    for n in noms:
+        try:
+            ordonner(c, n, ordre, ensuite)
+            recus.append(n)
+        except Interdit as e:
+            raison = str(e)
+    if not recus:
+        raise Interdit(raison)
+    return recus
 
 
 def _recevoir(c, nom, o, ensuite):

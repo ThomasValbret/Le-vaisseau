@@ -8,6 +8,7 @@ puis abîme quelque chose de réel. Travailler ensemble rapproche, ou use.
 from . import contenu as C
 from . import gravite as G
 from . import personnel as P
+from . import personnes as PE
 from .histoire import tirage
 
 # service : la spécialité qui s'en charge. base, tuile, personne : heures par jour.
@@ -78,7 +79,7 @@ def nouvelle():
 
 def besoins(c):
     """{tâche: heures par jour} pour ce vaisseau et cet équipage."""
-    n, compte = c.personnes(), {}
+    n, compte, savoir = c.personnes(), {}, PE.savoirs(c)
     for _, t in c.vaisseau.tuiles():
         compte[t["type"]] = compte.get(t["type"], 0) + 1
     b = {}
@@ -86,7 +87,7 @@ def besoins(c):
         tuiles, effectif = t["quand"]
         presentes = sum(compte.get(x, 0) for x in tuiles)
         if n >= effectif and (presentes or not tuiles):
-            b[k] = (t["base"] + t["tuile"] * presentes + t["personne"] * n) * (max(0.4, 1 + c.effet("entretien")) if t["service"] == "machines" else 1)
+            b[k] = (t["base"] + t["tuile"] * presentes + t["personne"] * n) * PE.facilite(savoir, k) * (max(0.4, 1 + c.effet("entretien")) if t["service"] == "machines" else 1)
     G.ajuster_taches(c, b)
     return b
 
@@ -102,8 +103,9 @@ def _heures(c):
     h = {}
     for p in c.equipage.values():
         if p.get("repos", 0) <= c.jour:
-            h[p["specialite"]] = h.get(p["specialite"], 0) + base * (0.5 + p["competence"] / 2000) * (0.6 + 0.8 * p["confiance"] / 1000) * P.rendement(p)
-    return h
+            h[p["specialite"]] = h.get(p["specialite"], 0) + base * (0.5 + p["competence"] / 2000) * (0.6 + 0.8 * p["confiance"] / 1000) * P.rendement(p) * PE.ardeur(p)
+    from . import commandement as CO  # il a besoin d'une partie de ce fichier
+    return {s: n * CO.efficacite(c, s) for s, n in h.items()}
 
 
 def couverture(c):
@@ -265,7 +267,7 @@ def _ensemble(c):
         if not voisins:
             return
         b = voisins[tirage(c.graine, "b", c.jour, i) % len(voisins)]
-        entente = tirage(c.graine, "entente", _cle(a, b)) % 100  # des caractères qui vont ensemble, ou non
+        entente = tirage(c.graine, "entente", _cle(a, b)) % 100 + PE.entente(c, a, b)  # des caractères qui vont ensemble, ou non
         tension = v["fatigue"] + v["retards"][k] / 2
         lier(c, a, b, 2 if entente > tension else -2, k)
 

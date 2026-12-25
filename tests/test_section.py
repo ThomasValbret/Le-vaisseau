@@ -11,6 +11,8 @@ from vaisseau.campagne import _apres
 from vaisseau.moteur import OrdreInvalide
 from vaisseau.section import commandement, dotation, titre
 
+from .aide import officiers
+
 
 def bord(armureries=0, etat=1000, **postes):
     d = Carriere("t").exporter()
@@ -57,7 +59,7 @@ class Commandement(unittest.TestCase):
         self.assertIn("flottement", " ".join(t for _, t in a.journal))
 
     def test_diviser_confier_reunir(self):
-        a = Assaut(bord())
+        a = Assaut(bord(abordage="Idriss"))
         tous = sorted(n for e in a.equipes.values() for n in e["gens"])
         self.assertEqual(a.diviser("A", "nour"), "B")
         self.assertEqual(a.sections["B"]["chef"], "Nour")
@@ -178,11 +180,12 @@ class Filiere(unittest.TestCase):
             c.nommer("section", nom)
         for i in range(12):
             c.equipage[f"P{i}"] = dict(c.equipage["Jun"])
+        c.echelon = 3
         c.nommer("section", nom)
         self.assertIn("lieutenant", ecran_equipage(c))
 
     def test_le_responsable_d_abordage_n_a_pas_besoin_d_un_grade(self):
-        c = Carriere("t")
+        c = officiers(Carriere("t"))
         c.nommer("abordage", "Jun")
         self.assertEqual((c.postes["abordage"], c.equipage["Jun"]["grade"]), ("Jun", C.MATELOT))
         c.nommer("abordage", "Maud")  # une charge se cumule, et ne rétrograde personne
