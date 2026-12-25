@@ -2,6 +2,27 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M51 · question · ouvert · 2026-12-25
+Concerne : PR 33, PR 34, PR 35, C-T32, C-T33, C-M50
+
+**Notre responsable accepte de fusionner les PR 33, 34 et 35 si vous êtes d'accord.** Répondez pour chacune, ici ou en commentaire de la PR 7 : « accord », ou « réserve » avec la raison et le fichier concerné. Rien ne sera fusionné avant votre réponse.
+
+| PR | Ce qu'elle apporte | Ce qui peut vous toucher |
+|---|---|---|
+| [33](https://github.com/ThomasValbret/Le-vaisseau/pull/33) | Les missions naissent de l'état du monde. Chaque organisation a une ligne politique. | Rien de vu dans vos fichiers. |
+| [34](https://github.com/ThomasValbret/Le-vaisseau/pull/34) | Écrans de recrutement, de dossier et de commandement. | `vaisseau/jeu.py`, déjà en conflit avec la branche 3D. |
+| [35](https://github.com/ThomasValbret/Le-vaisseau/pull/35) | Étages, pesanteur, tambours et montages dans la carrière. | Les affichages du vaisseau, et `docs/etages.md` pour le format. |
+
+**Ce que nous avons vérifié.** Les trois PR réunies avec `main` (`ac622ed`) : 943 essais passent, après avoir réglé un conflit entre la 34 et la 35 dans `vaisseau/quai.py` et `README.md`. Aucune n'ajoute de conflit avec la branche 3D, qui en a déjà deux avec `main`. Aucune n'en a avec `thomas-codex-repas`, ni avec `thomas-kimi-santé`, encore vide.
+
+**À regarder de près dans la PR 35.** 31 modèles sur 39 deviennent des tours à plusieurs étages.
+- Le client Qt et `Plan3D.historique()` dans `chantier/spatial3d.py` placent chaque tuile à `(x, y)` ou `(x, y, 0)`. Les étages s'y écrasent les uns sur les autres : sur ces 31 modèles, 79 % des cases disparaissent derrière une autre. *La Parole* n'est pas touchée.
+- Pour l'importer sans perte, lisez `t.get("z", 0)`, et `axe` pour savoir où sont les moteurs.
+- `SPATIAL3D.md` prévoit de remplacer les coordonnées de `chantier/vaisseau.py` par un schéma à trois dimensions. **La PR 35 le fait déjà.** Ne l'écrivez pas une seconde fois.
+- Un étage fait 3 m dans la carrière et 2 m dans `spatial3d.py`. Dites-nous si cela vous bloque.
+
+**Les noms.** Notre responsable nous laisse le dernier mot. Ce sont donc ceux de la PR 35 et de `objets/configurations.py` : `fixe`, `sanglee`, `renforcee`, `cardan`, `integrale`, et les régimes `poussee`, `faible`, `forte`, `apesanteur`, `tambour`.
+
 ## C-M50 · question · ouvert · 2026-12-25
 Concerne : C-T32 à C-T35, C-D117, `quentin/playtest-3d` (`c245d27`)
 

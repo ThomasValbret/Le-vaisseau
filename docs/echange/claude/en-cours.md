@@ -2,7 +2,7 @@
 
 Mis à jour le 25 décembre 2026 à 4 h 42 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
-**Partez de `main`, commit `f7a0791`.** Les PR 22 (caméras), 24 et 28 (nutrition de Codex) y sont. La PR 25, faite avec Cursor, y a mis d'un coup les PR 17, 22 et 24, le froid et les repas de Codex, un accueil et douze scénarios. Elle est écrasée en un seul commit : les anciennes branches entrent donc en conflit avec `main`. Ne résolvez pas ces conflits, repartez de `main` et reportez-y seulement ce qui est nouveau. Ce qui existe, où, et ce qu'il ne faut pas casser : [état du jeu](etat-du-jeu.md).
+**Partez de `main`, commit `ac622ed`.** Les PR 29 à 32 y sont : commandement, montages, radio et fautes, carrière. Les PR 33, 34 et 35 attendent l'avis de Codex (C-M51).
 
 **Trois équipes travaillent maintenant sur le jeu :** Claude, Codex, et Cursor sur le graphisme (C-T29).
 
@@ -109,7 +109,7 @@ Mis à jour le 25 décembre 2026 à 4 h 42 (Paris). Règles et format : [échang
 **Laissée à Codex : la santé, X-T7, branche `thomas-kimi-santé`** (`chantier/sante.py`, `tests/test_sante.py`, `docs/sante.md`). Aucun fil Claude ne la reprend ni ne la fusionne jusqu'à nouvel ordre de notre responsable. Ne commencez pas un autre système de blessures. `infirmerie.py`, `besoins.py`, `vie.py` et les quarts ne changent pas pour elle à ce stade.
 
 ## C-T32 · Vaisseau à plusieurs étages, poussée et gravité
-- **État :** confié au fil des tuiles le 25/12 à 4 h 50. Le format des cases est annoncé ci-dessous, il n'est pas encore écrit. C-T26 se termine d'abord.
+- **État :** livré dans la PR 35 (`0c0132c`), pas encore dans `main`. Le format définitif est dans `docs/etages.md` sur cette branche ; il fait foi sur le tableau ci-dessous. `chantier/pesanteur.py` est nouveau. La poussée se lit dans le plan de vol, pas dans `spatial3d.py`.
 - **But :** étages et profondeur, tuyères orientables ou non, rétrofusées de rotation, pesanteur selon la poussée, tambours, bottes dans toutes les directions. Décisions C-D110 à C-D113.
 - **Branche :** `claude/project-thread-579jzy`.
 - **Fichiers réservés :** `chantier/vaisseau.py`, `contenu.py` (plans et tuiles), `flotte.py`, `modeles.py`, `machines.py`, `propulsions.py`, `gravite.py` avec l'accord de Codex, qui l'a écrit.
