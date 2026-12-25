@@ -771,7 +771,7 @@ class Bataille(Regards, Escadrille, Combat):
             acc = min(acc, self.pesee.permise / 1000)
         elan = self._orienter(*self._pousser(self.nous, self.eux, self.cap["mode"], acc, self.cap["angle"]))
         self.acc_nous = acc = min(acc, hypot(*elan)) if self.demi_tour else acc
-        self.nous.avancer(*elan)
+        self._mouvement_bord(elan)
         if self.pesee and self.t % P.PAS == 0 and self._peser(acc * 1000 / G):
             return
         force = 0 if self.controle >= BROUILLE and self.lui["piratable"] == ECHELLE else self.f["acc"] / 1000 * (.3 + .7 * self.ennemi / ECHELLE)
@@ -796,6 +796,10 @@ class Bataille(Regards, Escadrille, Combat):
         if self.t % PAS == 0:
             self._toutes_les_deux_minutes()
         self._juger()
+
+    def _mouvement_bord(self,elan):
+        """Le mouvement historique ; le client 3D fournit le sien par cette interface."""
+        self.nous.avancer(*elan)
 
     def _arrive(self, s, cible, avant):
         d = s.distance(cible)

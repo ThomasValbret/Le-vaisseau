@@ -79,6 +79,8 @@ class Simulation3D:
         self.plan,self.vol=plan,vol
         self.stocks={k:float(v) for k,v in (stocks or {}).items()}
         self.effets_techno={}
+        self.mode_radiateurs="sortis"
+        self.priorite_reparation=""
         self.mode_repas="personnel"
         self.repas_fermes=[]
         if not all(isfinite(v) and v>=0 for v in self.stocks.values()):raise ValueError("Stocks invalides")
@@ -367,7 +369,7 @@ class Simulation3D:
             m.service=fraction*m.objet.etat/1000
             m.motif="en service" if fraction>=.999 else "délestage" if fraction==0 else "puissance réduite"
         chaleur=sum(m.service*m.fiche.get("chaleur",0) for m in disponibles if m.uid not in sources)
-        froid=sum(m.service*m.fiche.get("evacue",0) for m in disponibles)
+        froid=sum(m.service*m.fiche.get("evacue",0) for m in disponibles)*{"sortis":1.,"orientes":.7,"rentres":.2}.get(self.mode_radiateurs,1.)
         self.reseau={"production":prod,"demande":demande,"servie":servie,"dediee":dediee,
                      "chaleur":chaleur,"evacuation":froid,"reste":reste}
 
@@ -648,7 +650,7 @@ class Simulation3D:
                 for m in self.machines.values():
                     if m.objet.etat>=950 or m.uid in reserves:continue
                     ch=self.chemin(g.case,m.case)
-                    if ch:options.append((1,len(ch),m.uid,m.case,ch,"machine",m))
+                    if ch:options.append((1 if m.objet.type==self.priorite_reparation else 2,len(ch),m.uid,m.case,ch,"machine",m))
                 for c,cell in self.plan.cases.items():
                     if c in reserves or not cell.accessible:continue
                     s=next((s for s in cell.surfaces if s.etat<950),None)

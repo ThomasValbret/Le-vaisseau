@@ -82,6 +82,9 @@ def la_parole(graine):
                 o=objet("tuyeres_froides",n,{"axe":list(n),"angle":75,"ejection":.65,"carburant":"gaz"})
                 p.cases[c]=Cellule("exterieur",o.materiau,o.nom,1000,objets=[o])
     c=(0,-1,1);o=objet("capteur",(0,1,0));p.cases[c]=Cellule("exterieur",o.materiau,o.nom,1000,objets=[o])
+    # Équipement de série du playtest : stocks attachés à des installations réelles.
+    for c,k,face in (((0,-1,2),"lance_missiles",(0,1,0)),((2,6,2),"antimissile",(0,-1,0))):
+        o=objet(k,face);p.cases[c]=Cellule("exterieur",o.materiau,o.nom,1000,objets=[o])
     n=int.from_bytes(sha256(str(graine).encode()).digest()[:8],"big")
     capitaine=CT.PRENOMS[n%len(CT.PRENOMS)]+" "+CT.NOMS[n//100%len(CT.NOMS)]
     profils=deepcopy(CT.EQUIPAGE);profils[capitaine]={"grade":"sous-lieutenant","specialite":"navigation","competence":700,"technique":200}
@@ -105,7 +108,7 @@ def la_parole(graine):
     total=sum(m for _,m in poids)
     p.origine=tuple(sum(c[i]*PAS*m for c,m in poids)/total for i in range(3))
     v=Vol3D(sec,ergols,inertie(p,sec+sum(ergols.values())))
-    sim=Simulation3D(p,v,{"rations":480,"eau":960,"air":M_AIR*12,"medicaments":20,"composants":30,"extincteur":4})
+    sim=Simulation3D(p,v,{"rations":480,"eau":960,"air":M_AIR*12,"medicaments":20,"composants":30,"extincteur":4,"missile:penetrant":10,"missile:leurre":2,"antimissiles":12,"leurres":4})
     sim.noter("Prise de commandement du garant La Parole. Trois ponts axiaux ; démarrage à quai.")
     return sim,capitaine,profils
 
@@ -119,6 +122,9 @@ class Partie3D(Strategie3D,Navigation3D):
         self.mission=None;self.archive=None;self.fichier=None
         self.initialiser_strategie()
         self.initialiser_navigation()
+        self.combat=None
+        self.fin_partie=None
+        self.dernier_combat=None
 
     @classmethod
     def nouvelle(cls,graine="parole"):
@@ -151,6 +157,8 @@ class Partie3D(Strategie3D,Navigation3D):
                 "ordre":COURRIERS[(len(self.accomplies)+self.acte)%len(COURRIERS)],"indemnite":600,"etapes":[]}
 
     def partir(self):
+        if self.fin_partie:raise ValueError("Partie terminée")
+        if self.combat:raise ValueError("Combat en cours")
         if self.mission:raise ValueError("Mission déjà engagée")
         if self.repere=="solaire" and not self.amarre:raise ValueError("Accostez avant de prendre une mission")
         if self.repere=="local" and norme(self.sim.vol.vitesse)>2:raise ValueError("Stabilisez le vaisseau avant le départ")
@@ -177,8 +185,10 @@ class Partie3D(Strategie3D,Navigation3D):
                       "phase":"route","auto":False,"etape":0,"faites":[],"reprise":"route",
                       "passagers":passagers,"retour":False,"attente":0.,"distance_initiale":dist*UA,
                       "debut_propre":self.sim.vol.propre}
+        self.instructions.pop("navigation",None)
         self.sim.noter(f"Ordre de mission : {m['titre']} vers {m['vers']}. Distance actuelle {dist:g} UA.")
         self._decision("depart","route")
+        self.actualiser_commandement()
 
     def _etapes(self,moment):
         m=self.mission
@@ -224,7 +234,8 @@ class Partie3D(Strategie3D,Navigation3D):
         # Contrôle de rapprochement à freinage anticipé. La rotation est commandée
         # par les jets réels, jamais imposée gratuitement au quaternion.
         max_force=sum(p.poussee for p in v.propulseurs if p.carburant in v.ergols and v.ergols[p.carburant]>0 and dot(p.axe,self.sim.plan.axe)>.9)
-        a=min(.2*G,max_force/max(1.,v.masse)*.6)
+        plafond=.7*G if self.instructions.get("navigation")=="rapide" else .2*G
+        a=min(plafond,max_force/max(1.,v.masse)*.6)
         if a<1e-8:
             self.sim.arreter();return
         delta=sub(self.point_guidage(a),v.position);d=norme(delta)
@@ -272,6 +283,8 @@ class Partie3D(Strategie3D,Navigation3D):
         for f in self.profils.values():f["missions"]=f.get("missions",0)+1
         self.sim.reconcilier();self.sim.noter(f"Mission accomplie : {m['indemnite']} crédits.")
         self.mission=None
+        self.instructions.pop("navigation",None)
+        self.actualiser_commandement()
 
     def choisir(self,i):
         refus=self.refus_choix(i)
@@ -318,8 +331,35 @@ class Partie3D(Strategie3D,Navigation3D):
         else:
             if not self._decision("arrivee","arrivee"):self._terminer()
 
+    def engager_combat(self,adversaire="chasseur"):
+        from .combat3d import Combat3D
+        if self.combat:raise ValueError("Combat déjà engagé")
+        if self.amarre:raise ValueError("Combat spatial : appareillez d’abord")
+        if self.mission and self.mission["phase"]=="decision":raise ValueError("Décision de mission en attente")
+        if self.mission:self.mission["auto"]=False
+        self.sim.arreter();self.combat=Combat3D(self,adversaire)
+        self.sim.noter("Branle-bas de combat : "+adversaire)
+
+    def terminer_combat(self):
+        if not self.combat or not self.combat.fin:raise ValueError("Combat non terminé")
+        b=self.combat;self.dernier_combat={"issue":b.fin,"bilan":b.retour()}
+        self.sim.arreter();self.sim.mode_radiateurs="sortis";self.sim.priorite_reparation=""
+        if b.fin=="perdu":self.fin_partie="Vaisseau perdu"
+        if b.fin in ("perdu","reddition"):
+            self.mission=None;self.instructions.pop("navigation",None)
+        else:
+            self.instructions.pop("navigation",None)
+        self.combat=None;self.sim.noter("Fin du combat : "+b.fin)
+        self.actualiser_commandement()
+
     def avancer(self,dt):
         if not isfinite(dt) or not 0<dt<=3600:raise ValueError("Pas de temps invalide")
+        if self.fin_partie:raise ValueError(self.fin_partie)
+        if self.combat:
+            if self.combat.fin:return self.sim.tableau()
+            r=self.combat.avancer(max(1,min(60,int(dt))))
+            self.combat.pause=r["pause"];self.avancer_monde()
+            return self.sim.tableau()
         restant=dt
         while restant>1e-9:
             m=self.mission
@@ -349,15 +389,22 @@ class Partie3D(Strategie3D,Navigation3D):
             self.sim.avancer(h);restant-=h
             if self.amarre:self.placer_a_quai()
             self.avancer_monde();self.avancer_technologies(h);self.actualiser_cible()
+            self.actualiser_commandement()
+            if self.mission and self.mission["phase"]=="route" and self.acte>0 and not self.mission.get("rencontre_verifiee") and self.sim.vol.propre-self.mission.get("debut_propre",0)>=3600:
+                from .combat import rencontre
+                self.mission["rencontre_verifiee"]=True
+                adversaire=rencontre(H.tirage(self.graine,"rencontre3d",self.acte,int(self.sim.vol.propre//3600))%1000,0)
+                if adversaire:self.engager_combat(adversaire);break
             if self.mission and self.mission["phase"]=="route" and self.rendez_vous():
                 self._arriver();break
         return self.sim.tableau()
 
     def exporter(self):
+        if self.combat:raise ValueError("Terminez le combat avant de sauvegarder, comme dans le playtest historique.")
         return {"format":FORMAT,"version":VERSION,"simulation":self.sim.exporter(),"graine":self.graine,
                 "capitaine":self.capitaine,"profils":self.profils,"lieu":self.lieu,"relations":self.relations,
                 "acte":self.acte,"echelon":self.echelon,"service":self.service,"drapeaux":self.drapeaux,
-                "mission":self.mission,"archive":self.archive,"strategie":self.exporter_strategie(),"navigation":self.exporter_navigation()}
+                "mission":self.mission,"archive":self.archive,"strategie":self.exporter_strategie(),"navigation":self.exporter_navigation(),"fin_partie":self.fin_partie,"dernier_combat":self.dernier_combat}
 
     @classmethod
     def importer(cls,d):
@@ -368,6 +415,7 @@ class Partie3D(Strategie3D,Navigation3D):
             p.service=d["service"];p.drapeaux=d["drapeaux"];p.mission=d["mission"];p.archive=d.get("archive")
             p.importer_strategie(d.get("strategie",{}))
             p.importer_navigation(d.get("navigation",{}))
+            p.fin_partie=d.get("fin_partie");p.dernier_combat=d.get("dernier_combat")
             if p.mission:
                 p.mission.setdefault("faites",list(range(p.mission.get("etape",0))))
                 p.mission.setdefault("distance_initiale",norme(sub(p.mission["cible"],p.mission["depart"])))

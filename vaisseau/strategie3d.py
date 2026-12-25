@@ -10,9 +10,10 @@ from chantier import histoire as H, savoir as S, contenu as CT
 from societe import reseau as SO
 from chantier.spatial3d import norme
 from .technologies3d import Technologies3D
+from .commandement3d import Commandement3D
 
 
-class Strategie3D(Technologies3D):
+class Strategie3D(Technologies3D,Commandement3D):
     def initialiser_strategie(self):
         self.monde=None
         self.societe=None
@@ -24,6 +25,7 @@ class Strategie3D(Technologies3D):
         self.liens={}
         self.decouvertes=[]
         self.initialiser_technologies()
+        self.initialiser_commandement()
 
     def initialiser_monde(self):
         if self.monde is not None:return
@@ -56,7 +58,7 @@ class Strategie3D(Technologies3D):
                 "technologies":S.exporter(self.bord) if self.bord else None,
                 "postes":dict(self.postes),"eclats":self.eclats,
                 "accomplies":list(self.accomplies),"absents":deepcopy(self.absents),
-                "liens":dict(self.liens),"decouvertes":list(self.decouvertes),"travaux_techno":self.exporter_technologies()}
+                "liens":dict(self.liens),"decouvertes":list(self.decouvertes),"travaux_techno":self.exporter_technologies(),"commandement":self.exporter_commandement()}
 
     def importer_strategie(self,d):
         self.monde=d.get("monde")
@@ -69,6 +71,7 @@ class Strategie3D(Technologies3D):
         self.absents=deepcopy(d.get("absents",{}));self.liens=dict(d.get("liens",{}))
         self.decouvertes=list(d.get("decouvertes",[]))
         self.importer_technologies(d.get("travaux_techno",{}))
+        self.importer_commandement(d.get("commandement",{}))
 
     def nommer(self,poste,nom):
         if poste not in CT.POSTES:raise ValueError("Poste inconnu")
