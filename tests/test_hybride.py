@@ -1009,6 +1009,47 @@ class Pesanteur(unittest.TestCase):
         self.assertIn(nom, c.equipage)
         self.assertFalse(c.vie["sante"]["gens"][nom]["decede"])
 
+    def test_le_capitaine_blesse_au_combat_garde_une_lesion(self):
+        from vaisseau.campagne import _soigner
+        c = Carriere("trace")
+        Q.activer(c)
+        nom = c.capitaine["nom"]
+        self.assertNotIn(nom, c.equipage)
+        _soigner(c, {nom: (220, False)}, "combat|capitaine")
+        self.assertEqual(c.capitaine["nom"], nom)
+        self.assertEqual(len(c.vie["sante"]["gens"][nom]["lesions"]), 1)
+        _soigner(c, {nom: (220, False)}, "combat|capitaine")
+        self.assertEqual(len(c.vie["sante"]["gens"][nom]["lesions"]), 1)
+
+    def test_le_combat_avance_l_horloge_et_lit_la_poussee_restante(self):
+        from vaisseau.campagne import appliquer
+        p = PartieHybride(Carriere("trace"))
+        p.c.choisie = p.c.mission_suivante()
+        p.partir()
+        minute = p.c.vie["sante"]["gens"][p.c.capitaine["nom"]]["minute"]
+        quart = p.c.vie["quarts"]["minute"]
+        p.engager_combat("chasseur")
+        avant = p.combat.acc
+        self.assertGreater(avant, 0)
+        for machine in p.sim.machines.values():
+            if machine.objet.type == "moteur":
+                machine.objet.etat = 0
+        p.sim.alimenter()
+        p.combat._relire()
+        self.assertLess(p.combat.acc, avant)
+        while p.combat.t < 60 and not p.combat.fin:
+            p.combat.avancer(1)
+            if p.combat.pause and not p.combat.fin:
+                for proposition in list(p.combat.propositions):
+                    p.combat.valider(proposition["id"])
+        minutes = p.combat.t // 60
+        self.assertGreaterEqual(minutes, 1)
+        self.assertEqual(p.c.vie["sante"]["gens"][p.c.capitaine["nom"]]["minute"], minute + minutes)
+        self.assertEqual(p.c.vie["quarts"]["minute"], (quart + minutes) % 1440)
+        p.combat.fin = p.combat.fin or "croisement"
+        appliquer(p.c, p.combat)
+        self.assertEqual(p.c.vie["sante"]["gens"][p.c.capitaine["nom"]]["minute"], minute + minutes)
+
     def test_un_deces_physiologique_quitte_la_carriere(self):
         c = Carriere("trace")
         Q.activer(c)
