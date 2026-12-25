@@ -1,4 +1,6 @@
 # Le-vaisseau
+
+**Branche 3D active :** [documentation du moteur 3D](SIMULATION3D.md). Lancer `python -m vaisseau` après installation des dépendances Qt ; le client historique n'est plus le point d'entrée actif. Les anciennes documentations restent des références de migration.
 Le vaisseau : 2155-2255
 
 - [Règles du jeu (version 0.5)](docs/regles.md)

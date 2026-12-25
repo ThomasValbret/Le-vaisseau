@@ -1,3 +1,5 @@
+> **Moteur historique archivé.** Voir [SIMULATION3D.md](../SIMULATION3D.md) pour la partie native active. Le contenu ci-dessous sert à la migration des fonctionnalités.
+
 # Mode d'emploi du prototype
 
 Vous commandez un cargo qui doit freiner pour se mettre en orbite de Cérès, en 2155. Un module tombe en panne, puis un message arrive. Il est peut-être faux. Une partie dure de 8 à 10 quarts de 6 heures.

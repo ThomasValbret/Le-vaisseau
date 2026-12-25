@@ -1,0 +1,104 @@
+"""Tests Qt hors écran : vraie géométrie, navigation et import de la partie."""
+import os
+os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
+import unittest
+
+try:
+    from PySide6.QtWidgets import QApplication
+    from PySide6.QtCore import Qt, QPoint
+    from PySide6.QtTest import QTest
+    from vaisseau.desktop_3d import Atelier3D,Toile3D,importer_partie
+    from vaisseau.desktop_carte3d import FenetreCarte3D,COUCHES
+    from vaisseau.jeu import Jeu
+except ImportError as e:
+    if "PySide6" not in str(e): raise
+    QApplication=None
+
+from chantier.spatial3d import Plan3D,Cellule,Surface,Vol3D
+from vaisseau.partie3d import Partie3D
+
+
+@unittest.skipIf(QApplication is None,"PySide6 indisponible")
+class AtelierQt3D(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app=QApplication.instance() or QApplication([])
+
+    def test_import_et_vue(self):
+        j=Jeu(accueil=False);e=j.etat()
+        p,v=importer_partie(j,e)
+        self.assertTrue(p.cases)
+        self.assertTrue(v.propulseurs)
+        self.assertTrue(all(c[2]==0 for c in p.cases))
+        a=Atelier3D(p,v)
+        a.show();self.app.processEvents()
+        self.assertFalse(a.toile.grab().isNull())
+        a.toile.changer_angle(4)
+        a.ajouter_etage()
+        self.assertEqual(p.bornes()[2],(0,1))
+        self.assertEqual(a.toile.niveau,1)
+        a.toile.setFocus()
+        QTest.keyClick(a.toile,Qt.Key.Key_Down)
+        self.assertEqual(a.toile.niveau,0)
+        QTest.keyClick(a.toile,Qt.Key.Key_Right)
+        self.assertEqual(a.toile.angle,5)
+        self.assertEqual(a.toile.normale,(0,0,-1))
+        QTest.keyClick(a.toile,Qt.Key.Key_Up)
+        self.assertEqual(a.toile.niveau,0)
+        self.assertFalse(a.toile.grab().isNull())
+        a.toile.basculer("orbite")
+        avant=a.toile.azimut
+        point=a.toile.rect().center()
+        QTest.mousePress(a.toile,Qt.MouseButton.RightButton,pos=point)
+        QTest.mouseMove(a.toile,point+QPoint(40,12))
+        QTest.mouseRelease(a.toile,Qt.MouseButton.RightButton,pos=point+QPoint(40,12))
+        self.assertNotEqual(a.toile.azimut,avant)
+        self.assertFalse(a.toile.grab().isNull())
+        a.close()
+
+    def test_banc_independant(self):
+        p=Plan3D();p.cases[(0,0,0)]=Cellule(surfaces=[Surface((0,0,1))])
+        v=Vol3D(1000)
+        a=Atelier3D(p,v)
+        a.pas.setValue(2)
+        a.avancer()
+        self.assertEqual(a.vol.propre,2)
+        self.assertEqual(v.propre,0)
+        a.close()
+
+
+    def test_partie_active_et_horloge(self):
+        p=Partie3D.nouvelle("qt")
+        a=Atelier3D(p.sim.plan,p.sim.vol,partie=p)
+        a.show();self.app.processEvents()
+        a.avancer_de(5);a.actualiser()
+        self.assertIs(a.vol,p.sim.vol)
+        self.assertEqual(p.sim.vol.propre,5)
+        self.assertIn("Temps propre 5 s",a.info_sim.text())
+        self.assertIn("Première parole",a.info_mission.text())
+        self.assertIn("personnel",a.info_repas.text())
+        a.executer(lambda:p.sim.regler_repas("collectif"))
+        self.assertIn("collectif",a.info_repas.text())
+        self.assertFalse(a.toile.grab().isNull())
+        a.close()
+
+
+    def test_carte_native(self):
+        p=Partie3D.nouvelle("carte-qt")
+        d=FenetreCarte3D(p);d.show();self.app.processEvents()
+        self.assertEqual(len(COUCHES),7)
+        self.assertTrue(d.toile.donnees["astres"])
+        self.assertFalse(d.toile.grab().isNull())
+        d.toile.plan("XZ")
+        d.couche("orbites",False)
+        d.recherche.setText("Terre")
+        self.assertGreater(d.resultats.count(),0)
+        d.selectionner(d.resultats.item(0))
+        self.assertIn("UA",d.fiche.text())
+        d.jours.setValue(5);d.actualiser()
+        self.assertEqual(d.toile.donnees["projection"],5)
+        self.assertFalse(d.toile.grab().isNull())
+        d.close()
+
+
+if __name__=="__main__":unittest.main()

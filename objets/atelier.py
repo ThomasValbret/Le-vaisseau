@@ -190,9 +190,9 @@ class Plan:
         possibles, liste = self.conduites(), []
         for p in self.actives:
             n = max((x for x in possibles if x <= p["conduite"]), default=0)
-            for m in p["emports"]:
+            for i,m in enumerate(p["emports"]):
                 if isinstance(m, Munition):
-                    liste.append((A.fiche(m, mediation=n, sues=self.sues), list(COTES)))
+                    liste.append(({**A.fiche(m, mediation=n, sues=self.sues),"uid_arme":str(p["cases"][0])+":emport:"+str(i)}, list(COTES)))
             if OBJETS[p["id"]].type != "arme":
                 continue
             monture = self.monture(p)
@@ -201,7 +201,7 @@ class Plan:
                 cotes = ["avant"]
             elif monture == "tourelle":
                 cotes = [k for k in COTES if len(cotes) > 1 or k != {"avant": "arriere", "arriere": "avant", "gauche": "droite", "droite": "gauche"}[cotes[0]]]
-            liste.append((A.fiche(p["id"], monture, n, self.sues), cotes))
+            liste.append(({**A.fiche(p["id"], monture, n, self.sues),"uid_arme":str(p["cases"][0])+":"+p["id"]}, cotes))
         return liste
 
     def regimes(self):
