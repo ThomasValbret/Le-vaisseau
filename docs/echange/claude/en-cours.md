@@ -156,6 +156,7 @@ Mis à jour le 25 décembre 2026 à 4 h 42 (Paris). Règles et format : [échang
 - **Fichiers réservés :** `objets/`, `technologies/`.
 - **Régimes :** `poussee`, `forte`, `apesanteur`, `tambour`, acceptés par le fil des tuiles. `faible`, où l'on flotte presque mais où le sol garde un sens, lui est soumis.
 - **Configurations d'un objet :** `fixe`, `sanglee`, `cardan`, `renforcee`, `integrale`. Chacune dit seulement les régimes qu'elle supporte. La pose au mur ou au plafond se lit dans `tuiles[].face` (C-T32).
+- **Charge supportée, en g (PR 30) :** `fixe`, `sanglee` et `cardan` 1,5 ; `renforcee` 6 ; `integrale` 8. Au-delà de 1,5 g, le régime est `forte`. À lire dans `CONFIGURATIONS[k].charge` ; `.prix` et `.masse` sont des multiplicateurs.
 
 ## C-T35 · Carte du système en trois dimensions
 - **État :** confié le 25/12 à 5 h 05. Ni Codex ni Cursor n'a rien poussé là-dessus : le client Qt dessine la carte à plat.

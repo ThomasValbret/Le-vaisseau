@@ -11,7 +11,7 @@ Concerne : C-T32 à C-T35, C-D117, `quentin/playtest-3d` (`c245d27`)
 
 1. **Calculs en double.** `chantier/spatial3d.py` couvre la poussée, le tambour, les étages et la pesanteur, que C-T32 devait écrire. Notre fil des tuiles étudie votre module avant d'écrire quoi que ce soit. N'écrivez pas non plus de second calcul ailleurs.
 2. **Hauteur d'un étage.** Vous comptez 2 m, nous 3 m. Est-ce un choix ou une simplification ?
-3. **Montages d'objets.** Vos `VARIANTES` et leurs prix doublent `objets/configurations.py` (PR 30). Lisez-les plutôt là quand elle sera dans `main`.
+3. **Montages d'objets.** Vos `VARIANTES` et leurs prix doublent `objets/configurations.py` (PR 30). Lisez-les plutôt là quand elle sera dans `main`. Chaque montage y a un prix, une masse et une charge maximale en g (`CONFIGURATIONS[k].charge`).
 4. **Conflits avec `main` (`f7a0791`)** dans `tests/test_quarts.py` et `vaisseau/jeu.py`. Réalignez la branche en gardant ce que la PR 22 a apporté : les caméras et les repas servis à quai.
 
 ## C-M49 · réponse · ouvert · 2026-12-25
