@@ -398,7 +398,7 @@ class Simulation3D:
             gas[2]-=co2;gas[1]+=co2*(32/44)
             self.stocks["carbone"]=self.stock("carbone")+co2*(12/44)
             # Une réserve d'air en kg est nécessaire pour remplacer les fuites.
-            if recycle and not self.fuites[i]:
+            if recycle and not self.fuites[i] and not self.besoins_externes:
                 manque=max(0.,M_AIR*n-sum(gas))
                 x=self.prendre("air",min(manque,recycle*.005*dt))
                 gas=list(add(gas,melange(x)))
@@ -427,8 +427,23 @@ class Simulation3D:
             return False
         return True
 
-    def chemin(self,a,b,urgence=False):
-        """Dijkstra : voies pressurisées, portes verrouillées, gravité et appuis."""
+    def _prise(self,q):
+        return any(o.etat>=300 and (o.type=="guide_fils" or o.capacites.get("maintien",0)>0) for o in self.plan.cases[q].objets)
+
+    def _cout_prise(self,q,bottes=False,prehension=1000):
+        """En apesanteur, une poignée installée aide. Une paroi nue ne vaut pas une prise."""
+        grav=pesanteur(self.vol,self.plan.position(q),self.plan.tambour)
+        if norme(grav)>.3*G:return 0
+        if any(self.plan.appui_naturel(q,s.normale,grav) for s in self.plan.cases[q].surfaces):return 0
+        if bottes and any(s.magnetique for s in self.plan.cases[q].surfaces):return 0
+        if self._prise(q):
+            return 1 if prehension>=500 else 4
+        if any(s.ferme for s in self.plan.cases[q].surfaces):
+            return 4
+        return 8
+
+    def chemin(self,a,b,urgence=False,bottes=False,prehension=1000):
+        """Dijkstra : voies pressurisées, portes verrouillées, gravité, appuis et bottes."""
         if a not in self.gaz or b not in self.gaz:return None
         file=[(0.,a)];cout={a:0.};prev={a:None}
         while file:
@@ -441,7 +456,7 @@ class Simulation3D:
             for d in AXES:
                 q=add(c,d)
                 if q not in self.gaz or not self._pas_possible(c,q,urgence):continue
-                nouveau=t+2+(0 if self.respirable(q) else 12)+(2 if q in self.portes and not self.portes[q] else 0)
+                nouveau=t+2+(0 if self.respirable(q) else 12)+(2 if q in self.portes and not self.portes[q] else 0)+self._cout_prise(q,bottes,prehension)
                 if nouveau<cout.get(q,float("inf")):
                     cout[q]=nouveau;prev[q]=c;heappush(file,(nouveau,q))
         return None

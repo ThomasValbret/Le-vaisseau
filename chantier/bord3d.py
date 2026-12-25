@@ -6,15 +6,21 @@ Une seule valeur pour chaque stock : les piles de `objets_bord` et la cale de la
 Les compteurs de faim restent ceux de `besoins` et `repas`.
 """
 
+from . import contenu as CT
 from . import gravite as GR
+from . import histoire as H
 from . import objets_bord as OB
 from . import pesanteur as PS
 from . import plan3d as P3
+from . import propulsions as PR
 from . import quarts as Q
-from math import cos, radians, sin
+from math import cos, radians, sin, sqrt
 
-from .spatial3d import AXES, G, Personne, Plan3D, Vol3D, add, cross, mul, norme, sub
+from .spatial3d import AXES, G, Objet, Personne, Plan3D, Vol3D, add, cross, mul, norme, sub
 from .simulation3d import Simulation3D
+from societe import orbites as R
+
+UA = 149597870700.0
 
 PAS_CALME = 300.0  # secondes : hors incendie et fuite, un pas de cinq minutes de jeu
 
@@ -87,15 +93,126 @@ def _stocks(c):
     else:
         d = OB.dotation(c)
         stocks = {k: float(d.get(k, 0)) for k in ("rations", "medicaments", "composants", "extincteur", "outils")}
-    stocks["eau"] = max(0.0, float(c.vaisseau.somme("eau") or 0) + 40.0 * (len(c.equipage) + 1))
-    stocks["air"] = 80.0
+    stocks["eau"] = max(0.0, float(c.vaisseau.somme("eau") or 0))
+    sim = getattr(c, "bord3d", None)
+    if sim is not None and sim.gaz:
+        stocks["air"] = _air_du_volume(sim)
+    else:
+        stocks["air"] = float(len(c.vaisseau.cases))
     return stocks
+
+
+def _air_du_volume(sim):
+    """L'air affiché est la somme des pressions. Ce n'est pas une réserve que l'on remplit."""
+    return sum(sim.p(k) for k in sim.gaz) / 101325.0
+
+
+def _reserves(c):
+    """Ergols restants, en tonnes. Les réservoirs du chantier disent la capacité, pas le reste."""
+    r = c.vie.setdefault("reserves", {})
+    if "ergols" not in r:
+        r["ergols"] = {k: float(v) for k, v in c.vaisseau.carburants().items()}
+    return r
+
+
+def _poser_ergols(c, sim):
+    for k, tonnes in _reserves(c)["ergols"].items():
+        sim.vol.ergols[k] = max(0.0, float(tonnes) * 1000.0)
+
+
+def _reprendre_ergols(c):
+    if getattr(c, "bord3d", None) is None:
+        return
+    r = _reserves(c)["ergols"]
+    for k, kg in c.bord3d.vol.ergols.items():
+        r[k] = max(0.0, float(kg) / 1000.0)
+
+
+def _port(c, lieu, jour=None):
+    mois = R.mois_du_jour(c.jour if jour is None else jour)
+    position = [x * UA for x in R.position(c.societe, lieu, mois)]
+    vitesse = [x * UA / (H.MOIS * 86400) for x in R.vitesse(c.societe, lieu, mois)]
+    return position, vitesse
+
+
+def placer_solaire(c):
+    """Tient la position solaire. Une fois le voyage commencé, la carte ne replace plus le vaisseau."""
+    if not getattr(c, "societe", None) or not getattr(c, "lieu", None):
+        return None
+    actuel = c.vie.get("solaire")
+    if c.mission and actuel and actuel.get("integre"):
+        actuel["lieu"] = (c.mission.get("contenu") or {}).get("vers") or c.lieu
+        actuel["jour"] = c.jour
+        return actuel
+    if c.mission:
+        depart = (c.mission.get("contenu") or {}).get("de") or c.lieu
+        position, vitesse = _port(c, depart)
+        lieu = (c.mission.get("contenu") or {}).get("vers") or c.lieu
+        c.vie["solaire"] = {"repere": "solaire", "lieu": lieu, "jour": c.jour, "jour0": c.jour, "secondes": 0.0, "position": position, "vitesse": vitesse, "integre": True}
+        return c.vie["solaire"]
+    position, vitesse = _port(c, c.lieu)
+    c.vie["solaire"] = {"repere": "solaire", "lieu": c.lieu, "jour": c.jour, "position": position, "vitesse": vitesse, "integre": False}
+    return c.vie["solaire"]
+
+
+def integrer_vol(c, secondes):
+    """Avance la position solaire avec la poussée réellement disponible."""
+    if secondes <= 0 or not c.mission:
+        return
+    solaire = placer_solaire(c)
+    if not solaire:
+        return
+    vers = (c.mission.get("contenu") or {}).get("vers")
+    if not vers:
+        return
+    # Le plan historique peut couper la poussée en dérive. Le rendez-vous, lui, demande encore de freiner.
+    delegation = (c.vie.get("navigation") or {}).get("delegation") or "prudent"
+    poussee = 0.0
+    if delegation:
+        poussee = float(PR.utile(c)[0] or 0.0)
+    sim = getattr(c, "bord3d", None)
+    if sim is not None:
+        poussee = max(poussee, norme(sim.vol.acceleration))
+    moteurs = [t for _, t in c.vaisseau.tuiles() if "poussee" in CT.TUILES[t["type"]] and t["etat"] >= 300]
+    if not moteurs or sum(_reserves(c)["ergols"].values()) <= 1e-6 or not delegation:
+        poussee = 0.0
+    solaire["secondes"] = float(solaire.get("secondes") or 0.0)
+    jour = float(solaire.get("jour0") or c.jour) + solaire["secondes"] / 86400.0
+    dest, vdest = _port(c, vers, jour)
+    pos = list(solaire["position"])
+    vel = list(solaire["vitesse"])
+    reste = float(secondes)
+    while reste > 1e-9:
+        h = min(60.0, reste)
+        dest, vdest = _port(c, vers, float(solaire.get("jour0") or c.jour) + solaire["secondes"] / 86400.0)
+        rel = sub(tuple(dest), tuple(pos))
+        dist = norme(rel)
+        if poussee > 0 and dist > 1.0:
+            # Vitesse de rapprochement que l'on peut encore annuler avant le port.
+            vmax = sqrt(max(0.0, 2.0 * poussee * max(dist - 400.0, 0.0)))
+            if dist < 5000.0:
+                vmax = max(vmax, min(1.5, dist / 600.0))
+            voulu = add(tuple(vdest), mul(rel, min(vmax, dist / max(h, 1.0)) / dist))
+            ecart = sub(voulu, tuple(vel))
+            n = norme(ecart)
+            if n > 1e-6:
+                dv = min(poussee * h, n)
+                vel = list(add(tuple(vel), mul(ecart, dv / n)))
+        elif dist <= 1.0:
+            vel = list(vdest)
+        pos = list(add(tuple(pos), mul(tuple(vel), h)))
+        solaire["secondes"] += h
+        reste -= h
+    solaire["position"] = pos
+    solaire["vitesse"] = vel
+    solaire["jour"] = c.jour
+    solaire["delegation"] = delegation
 
 
 def _vol(c, plan):
     bilan = c.vaisseau.bilan(c.charge(), c.personnes())
     ergols = {k: max(0.0, float(v) * 1000) for k, v in bilan["carburants"].items()}
-    masse = max(1.0, float(bilan["masse"]) * 1000)
+    masse = max(1.0, float(bilan["masse"]) * 1000 + float(plan.masse_ajoutee))
     seche = max(1.0, masse - sum(ergols.values()))
     xs = [c3[0] for c3 in plan.cases] or [0]
     ys = [c3[1] for c3 in plan.cases] or [0]
@@ -117,21 +234,131 @@ def _accorder_montages(c, plan):
                 o.variante = "sanglee"
 
 
+PRISES = "guide_fils"  # câbles et poignées de traversée, déjà au catalogue
+
+
+def _prise_utile(o):
+    return o.type == PRISES and o.etat >= 300
+
+
+def _poser_prises(plan):
+    """Une poignée par volume habitable, sur une face libre. Ce n'est pas une propriété de la case."""
+    for cell in plan.cases.values():
+        if not cell.accessible or any(o.type == PRISES for o in cell.objets):
+            continue
+        occupees = {o.face for o in cell.objets}
+        face = next((s for s in cell.surfaces if s.ferme and s.etat >= 300 and s.normale not in occupees), None)
+        if face is None:
+            continue
+        cell.objets.append(Objet("Câbles et poignées de traversée", face.normale, 0, "arrime", PRISES, 2, 1000,
+                                 capacites={"maintien": 1}))
+        plan.masse_ajoutee += 2
+
+
+def _reprendre_prises(plan, ancien):
+    """Une reconstruction garde les poignées déjà posées, y compris celles qui sont détruites."""
+    if ancien is None:
+        return
+    for case, cell in plan.cases.items():
+        vieux = ancien.plan.cases.get(case)
+        if not vieux:
+            continue
+        cell.objets = [o for o in cell.objets if o.type != PRISES]
+        cell.objets.extend(o for o in vieux.objets if o.type == PRISES)
+
+
+def poser_prise(c, case, face):
+    """Installe une poignée. Refuse une face absente, ouverte, trop abîmée ou déjà prise."""
+    sim = c.bord3d
+    case, face = tuple(case), tuple(face)
+    cell = sim.plan.cases.get(case)
+    if cell is None or not cell.accessible:
+        raise ValueError("Volume non habitable")
+    surface = cell.surface(face)
+    if surface is None or not surface.ferme or surface.etat < 300:
+        raise ValueError("Face incompatible")
+    if any(o.face == face for o in cell.objets):
+        raise ValueError("Face occupée")
+    objet = Objet("Câbles et poignées de traversée", face, 0, "arrime", PRISES, 2, 1000, capacites={"maintien": 1})
+    sim.plan.poser(case, objet)
+    return objet
+
+
+def projeter_degats(c):
+    """Reporte l'état des tuiles sur le volume déjà ouvert, sans nouveau vol."""
+    sim = getattr(c, "bord3d", None)
+    if sim is None:
+        return
+    for case, d in c.vaisseau.cases.items():
+        p = case_volume(c, case)
+        if p is None or p not in sim.plan.cases:
+            continue
+        cell = sim.plan.cases[p]
+        tuile = d.get("structure") or d.get("equipement")
+        if tuile:
+            cell.etat = tuile["etat"]
+        equipement = d.get("equipement")
+        if not equipement:
+            continue
+        for machine in sim.machines.values():
+            if tuple(machine.case) == tuple(p) and machine.objet.type == equipement["type"]:
+                machine.objet.etat = equipement["etat"]
+    sim.reconcilier()
+
+
+def _reprendre_vol(sim, ancien):
+    """Une nouvelle géométrie garde le vol déjà commencé."""
+    if ancien is None:
+        return
+    vol, avant = sim.vol, ancien.vol
+    vol.position = tuple(avant.position)
+    vol._vitesse(tuple(avant.vitesse))
+    vol.attitude = tuple(avant.attitude)
+    vol.omega = tuple(avant.omega)
+    vol.alpha = tuple(avant.alpha)
+    vol.acceleration = tuple(avant.acceleration)
+    vol.propre = avant.propre
+    vol.temps = avant.temps
+    vol.ergols = dict(avant.ergols)
+    sim.chaleur = ancien.chaleur
+    for case, gaz in ancien.gaz.items():
+        if case in sim.gaz:
+            sim.gaz[case] = tuple(gaz)
+    for case, ouverte in ancien.portes.items():
+        if case in sim.portes:
+            sim.portes[case] = ouverte
+    for nom, vie in ancien.vies.items():
+        if nom in sim.vies:
+            sim.vies[nom].sante = vie.sante
+            sim.vies[nom].fatigue = vie.fatigue
+    sim.journal = list(ancien.journal)
+
+
 def reconstruire(c, tours=None):
-    """Ouvre ou rouvre le bord 3D à partir du vaisseau et des gens de la carrière."""
+    """Met à jour la géométrie. Le vol, l'air et les personnes déjà là ne repartent pas de zéro."""
+    ancien = getattr(c, "bord3d", None)
     plan_d, _jets = P3.convertir(c.vaisseau, _gens(c), tours=tours)
     plan = Plan3D.importer(plan_d)
     _accorder_montages(c, plan)
+    _reprendre_prises(plan, ancien)
+    if ancien is None or not any(o.type == PRISES for cell in plan.cases.values() for o in cell.objets):
+        _poser_prises(plan)
     vol = _vol(c, plan)
-    sim = Simulation3D(plan, vol, _stocks(c))
+    sim = Simulation3D(plan, vol, _stocks(c) if ancien is None else dict(ancien.stocks))
     sim.besoins_externes = True
     sim.pas_max = PAS_CALME
     _ouvrir_portes_interieures(sim)
+    _reprendre_vol(sim, ancien)
+    if ancien is None:
+        _poser_ergols(c, sim)
     c.bord3d = sim
     c.cases3d = correspondance(c.vaisseau, tours=tours)
     c.cases_chantier = {tuple(p): tuple(k) if isinstance(k, tuple) else k for k, p in c.cases3d.items()}
     brancher(c)
-    synchroniser(c)
+    if ancien is None:
+        synchroniser(c)
+    else:
+        _replacer_gens(c)
     return sim
 
 
@@ -147,20 +374,22 @@ def _ouvrir_portes_interieures(sim):
 
 
 def ouvrir(c, sauve=None):
-    """Reprend une simulation enregistrée, ou en construit une."""
+    """Reprend une simulation enregistrée, ou en construit une. Une sauvegarde illisible n'est pas remplacée en silence."""
     if sauve:
         try:
             sim = Simulation3D.importer(sauve)
-            sim.besoins_externes = True
-            sim.pas_max = PAS_CALME
-            c.bord3d = sim
-            c.cases3d = correspondance(c.vaisseau)
-            c.cases_chantier = {tuple(p): k for k, p in c.cases3d.items()}
-            brancher(c)
-            synchroniser(c)
-            return sim
-        except (KeyError, TypeError, ValueError):
-            pass
+        except (KeyError, TypeError, ValueError) as erreur:
+            raise ValueError("Le bord physique de cette sauvegarde est illisible : " + str(erreur)) from erreur
+        sim.besoins_externes = True
+        sim.pas_max = PAS_CALME
+        c.bord3d = sim
+        c.cases3d = correspondance(c.vaisseau)
+        c.cases_chantier = {tuple(p): k for k, p in c.cases3d.items()}
+        brancher(c)
+        _reprendre_ergols(c)
+        if not any(o.type == PRISES for cell in sim.plan.cases.values() for o in cell.objets):
+            _poser_prises(sim.plan)
+        return sim
     return reconstruire(c)
 
 
@@ -279,11 +508,9 @@ def _feux(c):
     sim.feux = feux
 
 
-def synchroniser(c):
-    """Les positions des quarts deviennent celles du plan 3D. Le plan reste la projection du chantier."""
-    sim = getattr(c, "bord3d", None)
-    if sim is None:
-        return
+def _replacer_gens(c):
+    """Les quarts restent l'autorité des ordres. Le volume reçoit seulement qui est où."""
+    sim = c.bord3d
     if not getattr(c, "cases3d", None) or set(c.cases3d) != set(c.vaisseau.cases):
         c.cases3d = correspondance(c.vaisseau)
         c.cases_chantier = {tuple(p): k for k, p in c.cases3d.items()}
@@ -308,11 +535,22 @@ def synchroniser(c):
             del sim.plan.gens[nom]
     sim.reconcilier()
     _feux(c)
+
+
+def synchroniser(c):
+    """Relie les ordres de carrière au volume, sans recréer le vol."""
+    sim = getattr(c, "bord3d", None)
+    if sim is None:
+        return
+    _replacer_gens(c)
     for k, n in _stocks(c).items():
+        if k in ("eau",) and k in sim.stocks:
+            continue
         sim.stocks[k] = n
-    bilan = c.vaisseau.bilan(c.charge(), c.personnes())
-    for k, v in bilan["carburants"].items():
-        sim.vol.ergols[k] = max(0.0, float(v) * 1000)
+    if sim.gaz:
+        sim.stocks["air"] = _air_du_volume(sim)
+    _reprendre_ergols(c)
+    placer_solaire(c)
     _consigne(c)
 
 
@@ -451,6 +689,20 @@ def _rapporter(c, avant):
     }
 
 
+def _oxygene(c):
+    """L'air de la case règle l'apport d'oxygène du corps anatomique."""
+    gens = (c.vie.get("sante") or {}).get("gens") or {}
+    if not gens or getattr(c, "bord3d", None) is None:
+        return
+    from . import sante as SA
+    for nom, p in list(gens.items()):
+        personne = c.bord3d.plan.gens.get(nom)
+        if personne is None:
+            continue
+        apport = 1000 if c.bord3d.respirable(personne.case) else 0
+        SA.regler_oxygene(c, nom, apport, int(p["minute"]))
+
+
 def avancer(c, minutes):
     """Avance le bord physique du même nombre de minutes que les quarts."""
     if minutes <= 0:
@@ -467,12 +719,18 @@ def avancer(c, minutes):
             _consigne(c)
         try:
             c.bord3d.avancer(h)
-        except ValueError:
-            # Un pas refusé (domaine physique) ne doit pas arrêter la carrière : on recale le vol.
-            c.bord3d.arreter()
-            break
+        except ValueError as erreur:
+            # Un pas refusé ne doit pas laisser la carrière avancer seule.
+            c.vie.setdefault("horloge", {})["physique_refusee"] = str(erreur)
+            c.noter("Pas physique refusé : " + str(erreur))
+            raise
         reste -= h
+        integrer_vol(c, h)
+    _reprendre_ergols(c)
+    if c.bord3d.gaz:
+        c.bord3d.stocks["air"] = _air_du_volume(c.bord3d)
     _rapporter(c, avant)
+    _oxygene(c)
 
 
 def vue(c):
@@ -490,13 +748,31 @@ def vue(c):
 
 
 def exporter(c):
+    """Sérialise le bord déjà ouvert. N'ouvre pas et ne synchronise pas : une sauvegarde ne change pas la partie."""
     if getattr(c, "bord3d", None) is None:
-        ouvrir(c)
-    synchroniser(c)
+        return None
     d = c.bord3d.exporter()
     d["besoins_externes"] = True
     d["pas_max"] = PAS_CALME
     return d
+
+
+def peut_arriver(c):
+    """Vrai si la position et la vitesse permettent le rendez-vous, ou si le vol n'est pas encore le référentiel d'arrivée."""
+    if not c.mission or not c.societe:
+        return True
+    solaire = c.vie.get("solaire")
+    if not solaire:
+        return True
+    vers = (c.mission.get("contenu") or {}).get("vers")
+    if not vers:
+        return True
+    secondes = float(solaire.get("secondes") or 0.0)
+    jour0 = float(solaire.get("jour0") or c.jour)
+    port, vport = _port(c, vers, jour0 + secondes / 86400.0)
+    dist = norme(sub(tuple(solaire["position"]), tuple(port)))
+    dv = norme(sub(tuple(solaire["vitesse"]), tuple(vport)))
+    return dist <= 1000.0 and dv <= 2.0
 
 
 def cases_habitables(c):

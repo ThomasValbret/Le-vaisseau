@@ -31,7 +31,8 @@ class PartieHybride:
         self.c = carriere
         self.fichier = fichier
         Q.activer(self.c)
-        B3.ouvrir(self.c, (self.c.vie.get("bord3d") if isinstance(self.c.vie, dict) else None))
+        if getattr(self.c, "bord3d", None) is None:
+            B3.ouvrir(self.c, (self.c.vie.get("bord3d") if isinstance(self.c.vie, dict) else None))
         self.combat = None
         self.fin_partie = None
         self.delegations = {}
@@ -167,8 +168,11 @@ class PartieHybride:
             r = self.combat.avancer(max(1, min(60, int(dt))))
             self.combat.pause = r["pause"]
             return self.sim.tableau()
-        minutes = max(1, int(round(dt / 60.0))) if dt >= 30 else 1
-        Q.avancer(self.c, minutes, 1 if minutes <= 30 else 10)
+        self._reste_s = getattr(self, "_reste_s", 0.0) + float(dt)
+        minutes = int(self._reste_s // 60)
+        self._reste_s -= minutes * 60
+        if minutes:
+            Q.avancer(self.c, minutes, 1 if minutes <= 30 else 10)
         return self.sim.tableau()
 
     def partir(self):
@@ -182,9 +186,7 @@ class PartieHybride:
     def promouvoir(self, merite=True):
         if merite:
             raise Interdit("Le grade se gagne par les missions d'éclat. Il n'y a pas de promotion au clic.")
-        nom = self.c.promotion()
-        B3.reconstruire(self.c)
-        return nom
+        return self.c.promotion()
 
     def nommer(self, poste, nom):
         self.c.nommer(poste, nom)
@@ -192,19 +194,59 @@ class PartieHybride:
     def liberer(self):
         if self.c.mission:
             raise ValueError("Mission en cours : le départ a déjà largué les amarres.")
-        raise ValueError("Le départ se décide dans la carrière, pas en larguant les amarres à part.")
+        if not self.c.choisie:
+            self.c.choisir(1)
+        self.c.partir()
+        B3.synchroniser(self.c)
+        self.autoriser_navigation("prudent")
 
     def accoster(self):
-        raise ValueError("L'arrivée se joue avec la carrière, quand le trajet est fait.")
+        if not self.c.mission:
+            return "Déjà à quai."
+        if not B3.peut_arriver(self.c):
+            raise ValueError("Hors enveloppe d'arrivée : il faut moins de 1 km et 2 m/s par rapport au port.")
+        voyage = (self.c.vie.get("quarts") or {}).get("voyage")
+        if voyage:
+            voyage["jours"] = 0
+        self.c._parvenir()
+        B3.synchroniser(self.c)
+        return "Accostage confirmé."
 
     def navigation(self, actif=True):
-        raise ValueError("La navigation se règle dans la carrière : plan de vol, allure et moteur.")
+        if actif:
+            return self.autoriser_navigation((self.c.vie.get("navigation") or {}).get("delegation") or "prudent")
+        self.c.vie.setdefault("navigation", {})["delegation"] = None
+        self.delegations["navigation"] = None
+        return None
 
     def autoriser_navigation(self, mode="prudent"):
-        raise ValueError("La délégation de navigation du banc 3D n'est pas le commandement de la carrière.")
+        if mode not in ("prudent", "rapide", "economique"):
+            raise ValueError("Navigation déléguée : prudent, rapide ou economique.")
+        self.c.vie.setdefault("navigation", {})["delegation"] = mode
+        self.delegations["navigation"] = mode
+        allure = {"prudent": "derive", "rapide": "continue", "economique": "longue_derive"}[mode]
+        if self.c.mission and self.c.vol:
+            try:
+                self.c.virer(self.c.vol[0], allure)
+            except Exception:
+                pass
+        elif not self.c.mission:
+            try:
+                self.c.voler(None, allure)
+            except Exception:
+                self.c.vie["navigation"]["allure"] = allure
+        return mode
 
     def distance(self):
-        return None
+        if not self.c.mission or not self.c.vie.get("solaire"):
+            return None
+        from chantier import bord3d as B3
+        from societe import orbites as R
+        vers = self.c.mission["contenu"].get("vers")
+        if not vers:
+            return None
+        port = [x * B3.UA for x in R.position(self.c.societe, vers, R.mois_du_jour(self.c.jour))]
+        return B3.norme(B3.sub(tuple(self.c.vie["solaire"]["position"]), tuple(port)))
 
     def jours_restants(self):
         if not self.c.mission:
@@ -312,7 +354,13 @@ class PartieHybride:
         return r
 
     def confier_service(self, service, mode):
-        raise ValueError("Les services se confient dans la carrière, par les postes et les ordres.")
+        """Confie un poste. `mode` est le nom de la personne, ou un mode qui désigne le titulaire déjà nommé."""
+        if mode in (None, "", "direct", "delegue"):
+            titulaire = self.c.postes.get(service)
+            if not titulaire:
+                raise ValueError("Nommez la personne à qui confier ce service.")
+            return titulaire
+        return self.c.nommer(service, mode)
 
     def repondre_avis(self, i, oui):
         raise ValueError("Les arbitrages de la carrière se décident sur la page de commandement.")
@@ -361,22 +409,36 @@ class PartieHybride:
         self.sim.noter(f"Impact : case {case}, paroi {surface.normale}, état {surface.etat:.0f}/1000.")
 
     def _preparer_drones(self):
-        self._drones_3d = {}
+        """Crée seulement les appareils encore inconnus. Un drone perdu ne renaît pas."""
+        connus = self.c.vie.setdefault("drones", {})
         hangars = self.hangars()
+        vus = set()
         for i, brut in enumerate(self._atelier()["drones"]):
+            uid = str(brut.get("id") or brut.get("nom") or i)
+            vus.add(uid)
+            if uid in connus and connus[uid].get("statut") in ("perdu", "abandonné", "détruit"):
+                continue
+            if uid in connus:
+                connus[uid]["plan"] = connus[uid].get("plan") or brut
+                continue
             plan = Plan.importer(brut)
             try:
                 reserve = float(plan.drone().reserve)
             except (ValueError, AttributeError):
                 reserve = 0.0
             hangar = hangars[i % len(hangars)].uid if hangars else None
-            self._drones_3d[str(i)] = {"plan": brut, "hangar": hangar, "statut": "bord", "reserve": reserve, "coups": {}, "travail": 0.0}
+            connus[uid] = {"id": uid, "plan": brut, "hangar": hangar, "statut": "bord", "reserve": reserve, "coups": {}, "travail": 0.0,
+                           "position": None, "vitesse": None, "mission": None}
+        for uid, d in connus.items():
+            if uid not in vus and d.get("statut") == "bord":
+                d["statut"] = "perdu"
+        self._drones_3d = connus
 
     @property
     def drones_3d(self):
-        if not hasattr(self, "_drones_3d"):
+        if "drones" not in self.c.vie:
             self._preparer_drones()
-        return self._drones_3d
+        return self.c.vie["drones"]
 
     def drones_embarquables(self):
         actifs = {m.uid for m in self.hangars() if m.capable}
@@ -397,20 +459,17 @@ class PartieHybride:
         return [m for m in self.sim.machines.values() if m.objet.type == "hangar" and m.objet.etat >= 300]
 
     def vue_flotte(self):
+        self._preparer_drones()
         r = []
-        for i, brut in enumerate(self._atelier()["drones"]):
-            p = Plan.importer(brut)
+        for uid, d in self.drones_3d.items():
+            p = Plan.importer(d["plan"])
             try:
                 bilan = p.bilan()
             except ValueError:
                 bilan = {}
-            reserve = 0.0
-            try:
-                reserve = float(p.drone().reserve)
-            except (ValueError, AttributeError):
-                pass
-            r.append({"id": str(i), "nom": p.nom, "statut": "bord", "etat": etat_drone(p), "reserve": reserve,
-                      "coups": 0, "hangar": None, "travail": 0.0, "bilan": bilan, "plan": brut})
+            r.append({"id": uid, "nom": p.nom, "statut": d["statut"], "etat": etat_drone(p), "reserve": d["reserve"],
+                      "coups": sum(d.get("coups", {}).values()), "hangar": d.get("hangar"), "travail": d.get("travail", 0.0),
+                      "bilan": bilan, "plan": d["plan"]})
         return r
 
     def catalogue_drones(self):

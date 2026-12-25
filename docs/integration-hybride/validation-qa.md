@@ -44,6 +44,26 @@ Le jour, les crédits, les relations, le hash du monde, le hash de la société 
 
 Écart expliqué : la physique 3D n'avance pas dans `_un_jour`. Elle suit les quarts. Cette comparaison ne dit donc pas qu'un voyage minute par minute de cinquante ans resterait identique.
 
+## Lot d'intégrité, santé et rectification
+
+Sur l'arbre local encore non poussé, avant les poignées et la soute persistante :
+
+```
+QT_QPA_PLATFORM=offscreen python3 -u -m unittest -q
+Ran 1127 tests in 1752.202s
+OK
+```
+
+Ce résultat ne couvre pas les changements suivants. Après les poignées, la soute migrée une fois et la clôture sans reconstruction :
+
+```
+python3 -m unittest -q tests.test_hybride tests.test_campagne tests.test_simulation3d
+Ran 87 tests in 30.244s
+OK
+```
+
+`tests.test_hybride` seul : 55 essais, succès. `tests.test_sante` avait déjà passé 87 essais avant ce lot. La suite complète n'a pas été relancée après ces corrections.
+
 ## Playtest de cette séance
 
 Parcours automatique sur `python3 -m vaisseau --jouer` : accueil, commandement à quai, port, départ, voyage, combat de corsaire fini en croisement. Vue 3D capturée à part. Pas de séance humaine. L'abordage n'a pas été atteint.

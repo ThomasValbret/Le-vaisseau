@@ -72,6 +72,14 @@ def engager(c, adversaire, lire=None, **mission):
         d["demi_tour"] = 60 * M.retournement(c.vaisseau, PR.masse(c))
         d["translation"] = PR.translation(c)
         d["pesee"] = Pesee(c)        # ce que les corps et la structure supportent
+        if getattr(c, "bord3d", None) is not None:
+            # Import tardif : partie_hybride écrit les suites par campagne.appliquer.
+            from .combat3d import Combat3D
+            from .partie_hybride import PartieHybride
+            hybride = PartieHybride(c)
+            hybride._preparer_drones()
+            hybride.sim.arreter()
+            return Combat3D(hybride, adversaire, techno=niveau("capteurs", CAPTEURS, "optique"), ia=niveau("ia", IAS_DE_BORD, "aucune"), cyber=regles["cyber"], effets=regles["effets"], bouclier=regles["bouclier"], armement=regles["armement"], **mission)
         bord = {**armes_du_bord(d, SA.titres(c.societe, SA.BORD)), "flotte": embarques(d)}
         return Bataille(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, bord=bord, noms=c.postes, **regles)
     return Combat(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, **regles)
@@ -189,8 +197,12 @@ def appliquer(c, combat):
         c.mission["duree"] += retard
     c.noter(f"Combat contre un {combat.lui['nom']} : {ISSUES[combat.fin]}. "
             + (f"{combat.impacts} impacts" if combat.impacts else "Aucun impact") + (f", {len(morts)} mort(s)." if morts else "."))
+    if getattr(c, "bord3d", None) is not None and getattr(combat, "stocks", None) is not None and "missiles" in combat.stocks:
+        c.vie["munitions"] = {"missiles": int(combat.stocks["missiles"]), "antimissiles": int(combat.stocks.get("antimissiles", 0)),
+                              "soute": dict(getattr(combat, "soute", {}) or {}), "leurres": int(combat.stocks.get("leurres", 0))}
     if getattr(c, "bord3d", None) is not None:
-        B3.reconstruire(c)
+        # Les tuiles ont changé. On reporte leurs états, sans reconstruire le vol.
+        B3.projeter_degats(c)
     return lignes or ["Aucun dégât."]
 
 
@@ -300,7 +312,7 @@ def appliquer_abordage(c, a):
     fins = {"repousse": "repoussé", "retrait": "les assaillants manquent de temps", "brulee": "dépêche brûlée par le bord", "reddition": "vous cessez le combat"}
     c.noter(f"Abordage : {fins.get(a.fin, BUTS[a.but]['fin'])}" + ("" if a.fin == "pris" else ".") + (f" {len(morts)} mort(s)." if morts else ""))
     if getattr(c, "bord3d", None) is not None:
-        B3.reconstruire(c)
+        B3.projeter_degats(c)
     return lignes + blesses or ["Aucun dégât."]
 
 

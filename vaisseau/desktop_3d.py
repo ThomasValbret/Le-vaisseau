@@ -507,12 +507,13 @@ class Atelier3D(QDialog):
         self.info_sim=QLabel();self.info_sim.setWordWrap(True);l.addWidget(self.info_sim)
         self.journal_sim=QPlainTextEdit();self.journal_sim.setReadOnly(True);self.journal_sim.setMaximumHeight(155);l.addWidget(self.journal_sim)
     def incidents(self):
-        l=self.groupe("Interventions et exercices")
+        l=self.groupe("Interventions" if not self._banc() else "Interventions et exercices")
         self.bouton(l,"Ouvrir / fermer la porte",self.basculer_porte)
-        self.bouton(l,"Incident : incendie",self.allumer_incendie)
-        self.bouton(l,"Incident : brèche sur la face",self.breche)
         self.bouton(l,"Colmater avec un composant",self.colmater)
-        self.bouton(l,"Livraison d'essai de ressources",self.livraison)
+        if self._banc():
+            self.bouton(l,"Incident : incendie",self.allumer_incendie)
+            self.bouton(l,"Incident : brèche sur la face",self.breche)
+            self.bouton(l,"Livraison d'essai de ressources",self.livraison)
 
     def _banc(self):
         return getattr(self.partie,"banc_seul",True)

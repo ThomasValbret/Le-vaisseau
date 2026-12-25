@@ -14,8 +14,10 @@ from chantier import quarts as Q
 from chantier import repas as RP
 from chantier import savoir as S
 from chantier import contenu as C
+from chantier import sante as SA
+from chantier import vie as V
 from chantier.carriere import Carriere
-from chantier.spatial3d import G, Plan3D, dot, norme
+from chantier.spatial3d import G, Plan3D, dot, norme, pesanteur
 from chantier.vaisseau import Interdit
 from vaisseau.combat3d import Combat3D
 from vaisseau.jeu import Jeu
@@ -63,10 +65,11 @@ class Liaison(unittest.TestCase):
         c = Carriere("jour")
         self.assertNotIn("quarts", c.vie)
         d = json.loads(json.dumps(c.exporter()))
-        self.assertIn("bord3d", d)
+        self.assertNotIn("bord3d", d)
+        self.assertNotIn("quarts", c.vie)
         q = Carriere.importer(d)
         self.assertNotIn("quarts", q.vie)
-        self.assertIsNotNone(q.bord3d)
+        self.assertIsNone(getattr(q, "bord3d", None))
 
     def test_sauvegarde_reprend_le_meme_bord(self):
         c = Carriere("suite")
@@ -345,13 +348,330 @@ class Liaison(unittest.TestCase):
         self.assertTrue(c.bord3d.respirable(B3.case_volume(c, depart)))
         self.assertNotIn(voisin, plan.voisines(depart))
 
+    def test_le_chemin_des_quarts_est_celui_du_volume(self):
+        c = Carriere()
+        Q.activer(c)
+        B3.ouvrir(c)
+        plan = Q.Plan(c)
+        depart = tuple(c.vie["quarts"]["gens"][c.capitaine["nom"]]["case"])
+        but = next(k for k in plan.sol if k != depart and plan.chemin(depart, [k]) is not None)
+        route = plan.chemin(depart, [but])
+        brut = c.bord3d.chemin(B3.case_volume(c, depart), B3.case_volume(c, but), False, PS.bottes(c))
+        self.assertTrue(brut)
+        cases = []
+        for p in brut[1:]:
+            k = c.cases_chantier.get(tuple(p))
+            if k is not None and (not cases or cases[-1] != k):
+                cases.append(k)
+        self.assertEqual(route, cases)
+        self.assertFalse(PS.bottes(c))
+        self.assertIsNotNone(plan.chemin(depart, [but]))
+
+    def test_la_page_joue_le_combat_3d_avec_la_pesee(self):
+        from vaisseau import campagne
+        j = Jeu()
+        j._lancer(lambda lire, ecrire: campagne.rencontrer(j.c, "chasseur", lire, ecrire))
+        self.assertIsInstance(j.b, Combat3D)
+        self.assertIsNotNone(j.b.pesee)
+        j.b.moteur, j.b.acc, j.b.demi_tour = 300, .3, 0
+        for _ in range(6):
+            if not j.b.fin and not j.b.pesee.capitaine_absent():
+                j.b.forcer("manoeuvre", {"mode": "cap", "angle": 0, "poussee": 100})
+            j.b.avancer(10)
+        self.assertAlmostEqual(j.b.pesee.g, j.b.pesee.limite, places=3)
+
+    def test_le_voyage_suit_la_carte_sans_changer_l_arrivee(self):
+        from chantier import carte as CA
+        c = Carriere("trace")
+        Q.activer(c)
+        B3.ouvrir(c)
+        c.choisie = c.mission_suivante()
+        c.partir()
+        B3.synchroniser(c)
+        duree = c.mission["duree"]
+        debut = list(c.vie["solaire"]["position"])
+        c.jour += 2
+        c.mission["jours"] += 2
+        B3.synchroniser(c)
+        self.assertEqual(c.mission["duree"], duree)
+        B3.integrer_vol(c, 3600)
+        self.assertNotEqual(c.vie["solaire"]["position"], debut)
+        self.assertTrue(c.vie["solaire"].get("integre"))
+        B3.integrer_vol(c, 3600)
+        self.assertNotEqual(c.vie["solaire"]["position"], debut)
+
+    def test_une_sauvegarde_ne_change_pas_la_partie(self):
+        c = Carriere("jour")
+        avant = json.dumps(c.exporter(), sort_keys=True)
+        self.assertEqual(avant, json.dumps(c.exporter(), sort_keys=True))
+        self.assertNotIn("quarts", c.vie)
+
+    def test_une_reparation_ne_reinitialise_pas_le_vol(self):
+        c = Carriere()
+        Q.activer(c)
+        B3.ouvrir(c)
+        Q.avancer(c, 8, 1)
+        propre = c.bord3d.vol.propre
+        vitesse = tuple(c.bord3d.vol.vitesse)
+        case = next(iter(c.vaisseau.cases))
+        tuile = next((t for k, t in c.vaisseau.tuiles() if k == case), None)
+        if tuile:
+            tuile["etat"] = max(300, tuile["etat"] - 50)
+        B3.reconstruire(c)
+        self.assertAlmostEqual(c.bord3d.vol.propre, propre)
+        self.assertEqual(tuple(c.bord3d.vol.vitesse), vitesse)
+
+    def test_l_arrivee_attend_l_enveloppe(self):
+        c = Carriere("trace")
+        Q.activer(c)
+        B3.ouvrir(c)
+        c.choisie = c.mission_suivante()
+        c.partir()
+        B3.synchroniser(c)
+        self.assertFalse(B3.peut_arriver(c))
+        c.vie["quarts"]["voyage"]["jours"] = 0
+        c.vie["quarts"]["voyage"]["fini"] = True
+        from chantier import quarts as QQ
+        QQ._jour(c)
+        self.assertIsNotNone(c.mission)
+
+    def test_une_case_sans_air_coupe_l_oxygene(self):
+        from chantier import sante as SA
+        c = Carriere()
+        Q.activer(c)
+        B3.ouvrir(c)
+        nom = c.capitaine["nom"]
+        for case in list(c.bord3d.gaz):
+            c.bord3d.gaz[case] = (0.0, 0.0, 0.0)
+        avant = c.vie["sante"]["gens"][nom]["oxygenation"]
+        Q.avancer(c, 30, 1)
+        self.assertFalse(c.bord3d.respirable(tuple(c.bord3d.plan.gens[nom].case)))
+        self.assertLess(c.vie["sante"]["gens"][nom]["oxygenation"], avant)
+
+    def test_le_lancement_sans_option_ouvre_la_carriere(self):
+        texte = Path("vaisseau/__main__.py").read_text(encoding="utf-8")
+        self.assertIn("accueil=True", texte)
+        self.assertNotIn("lancer(graine, o.port, not o.sans_navigateur, bord=o.vaisseau)", texte)
+
+    def test_l_air_3d_est_celui_du_volume(self):
+        c = Carriere()
+        Q.activer(c)
+        B3.ouvrir(c)
+        self.assertAlmostEqual(c.bord3d.stocks["air"], sum(c.bord3d.p(k) for k in c.bord3d.gaz) / 101325.0)
+        self.assertEqual(c.bord3d.stocks["eau"], max(0.0, float(c.vaisseau.somme("eau") or 0)))
+
     def test_la_page_lit_les_etages_du_plan_de_carriere(self):
         from pathlib import Path
         texte = Path("vaisseau/jeu.js").read_text(encoding="utf-8")
         self.assertIn("e.plan.etages || 1", texte)
+        self.assertIn("étage ${i}", texte)
         self.assertNotIn('e.vitrine === "chantier" ? e.plan.etages', texte)
         self.assertGreater(F.composer("aviso").etages, 1)
         self.assertEqual(F.composer("aviso").exporter()["etages"], F.composer("aviso").etages)
+
+    def test_hqa_01_pas_d_arrivee_hors_enveloppe(self):
+        c = Carriere("trace")
+        Q.activer(c)
+        B3.ouvrir(c)
+        c.choisie = c.mission_suivante()
+        c.partir()
+        B3.synchroniser(c)
+        self.assertFalse(B3.peut_arriver(c))
+        for _, t in c.vaisseau.tuiles():
+            if "poussee" in C.TUILES[t["type"]]:
+                t["etat"] = 0
+        B3.integrer_vol(c, 4 * 86400)
+        self.assertFalse(B3.peut_arriver(c))
+
+    def test_hqa_03_l_air_ne_revient_pas_a_la_synchronisation(self):
+        c = Carriere()
+        Q.activer(c)
+        B3.ouvrir(c)
+        for case in list(c.bord3d.gaz):
+            c.bord3d.gaz[case] = (0.0, 0.0, 0.0)
+        B3.synchroniser(c)
+        self.assertLess(c.bord3d.stocks["air"], 1.0)
+        self.assertFalse(any(c.bord3d.respirable(k) for k in c.bord3d.gaz))
+
+    def test_hqa_05_la_sauvegarde_garde_le_vol(self):
+        c = Carriere()
+        Q.activer(c)
+        B3.ouvrir(c)
+        Q.avancer(c, 5, 1)
+        sauve = json.loads(json.dumps(c.exporter()))
+        repris = Carriere.importer(sauve)
+        self.assertEqual(tuple(repris.bord3d.vol.vitesse), tuple(c.bord3d.vol.vitesse))
+        self.assertAlmostEqual(repris.bord3d.vol.propre, c.bord3d.vol.propre)
+        self.assertEqual(repris.bord3d.gaz, c.bord3d.gaz)
+
+    def test_hqa_08_un_drone_garde_ses_dommages(self):
+        p = PartieHybride(Carriere())
+        p.c.vie["quarts"]["atelier"] = {"drones": [{"nom": " guet", "id": "d1"}]}
+        try:
+            p._preparer_drones()
+        except Exception:
+            p.c.vie["drones"] = {"d1": {"id": "d1", "plan": {"nom": "guet"}, "statut": "bord", "reserve": 1.0, "coups": {"coque": 2}, "hangar": None, "travail": 0.0}}
+        p.drones_3d["d1"]["coups"] = {"coque": 2}
+        p.drones_3d["d1"]["reserve"] = 0.4
+        p._preparer_drones()
+        self.assertEqual(p.drones_3d["d1"]["coups"]["coque"], 2)
+        self.assertEqual(p.drones_3d["d1"]["reserve"], 0.4)
+
+    def test_hqa_09_un_drone_perdu_ne_revient_pas(self):
+        p = PartieHybride(Carriere())
+        p.c.vie["drones"] = {"d1": {"id": "d1", "plan": {"nom": "guet"}, "statut": "perdu", "reserve": 0.0, "coups": {}, "hangar": None, "travail": 0.0}}
+        p.c.vie["quarts"]["atelier"] = {"drones": [{"id": "d1", "nom": "guet"}]}
+        p._preparer_drones()
+        self.assertEqual(p.drones_3d["d1"]["statut"], "perdu")
+        self.assertFalse(p.drones_embarquables())
+
+    def test_hqa_13_un_blesse_travaille_moins(self):
+        c = Carriere()
+        Q.activer(c)
+        nom = next(iter(c.equipage))
+        tache = next(iter(V.TACHES))
+        avant = Q.allure(c, nom, tache)
+        minute = c.vie["sante"]["gens"][nom]["minute"]
+        SA.regler_oxygene(c, nom, 0, minute)
+        SA.avancer(c, 40)
+        apres = Q.allure(c, nom, tache)
+        self.assertLess(apres, avant)
+        self.assertLess(SA.capacites(c, nom)["respiration"], 1000)
+
+    def test_hqa_15_exporter_n_ouvre_pas_le_bord(self):
+        c = Carriere("jour")
+        self.assertIsNone(getattr(c, "bord3d", None))
+        sauve = c.exporter()
+        self.assertIsNone(getattr(c, "bord3d", None))
+        self.assertNotIn("bord3d", sauve)
+        self.assertNotIn("solaire", c.vie)
+
+    def test_hqa_16_un_pas_refuse_ne_decale_pas_les_quarts(self):
+        c = Carriere()
+        Q.activer(c)
+        B3.ouvrir(c)
+        minute = c.vie["quarts"]["minute"]
+        def refuse(*_a, **_k):
+            raise ValueError("pas impossible")
+        c.bord3d.avancer = refuse
+        with self.assertRaises(ValueError):
+            Q.avancer(c, 3, 1)
+        self.assertEqual(c.vie["quarts"]["minute"], minute)
+
+    def test_hqa_18_lancement_sans_option(self):
+        texte = Path("vaisseau/__main__.py").read_text(encoding="utf-8")
+        self.assertIn("accueil=True", texte)
+        self.assertIn("if o.jouer is not None", texte)
+
+
+class Pesanteur(unittest.TestCase):
+    def _bord(self):
+        c = Carriere("trace")
+        Q.activer(c)
+        B3.ouvrir(c)
+        c.bord3d.arreter()
+        c.bord3d.vol.acceleration = (0.0, 0.0, 0.0)
+        return c
+
+    def _case(self, sim):
+        return next(p for p, cell in sim.plan.cases.items() if cell.accessible and p in sim.gaz)
+
+    def test_pas_de_bottes_au_depart(self):
+        c = self._bord()
+        self.assertFalse(c.technos["bottes_magnetiques"])
+        self.assertFalse(PS.bottes(c))
+        self.assertFalse(any(g.bottes for g in c.bord3d.plan.gens.values()))
+
+    def test_apesanteur_sans_poussee(self):
+        c = self._bord()
+        case = self._case(c.bord3d)
+        g = pesanteur(c.bord3d.vol, c.bord3d.plan.position(case), c.bord3d.plan.tambour)
+        self.assertLess(norme(g), 0.02)
+
+    def test_la_poussee_fait_la_pesanteur(self):
+        c = self._bord()
+        case = self._case(c.bord3d)
+        c.bord3d.vol.acceleration = (0.4, 0.0, 0.0)
+        g = pesanteur(c.bord3d.vol, c.bord3d.plan.position(case), c.bord3d.plan.tambour)
+        self.assertGreater(norme(g), 0.3)
+
+    def test_une_poignee_est_un_objet_installe(self):
+        c = self._bord()
+        prises = [o for cell in c.bord3d.plan.cases.values() for o in cell.objets if o.type == "guide_fils"]
+        self.assertTrue(prises)
+        case = self._case(c.bord3d)
+        self.assertTrue(c.bord3d._prise(case) or any(o.type == "guide_fils" for o in c.bord3d.plan.cases[case].objets))
+
+    def test_une_face_occupee_refuse_la_poignee(self):
+        c = self._bord()
+        case = next(p for p, cell in c.bord3d.plan.cases.items() if cell.accessible and cell.objets)
+        face = c.bord3d.plan.cases[case].objets[0].face
+        with self.assertRaises(ValueError):
+            B3.poser_prise(c, case, face)
+
+    def test_on_avance_sans_bottes(self):
+        c = self._bord()
+        cases = [p for p, cell in c.bord3d.plan.cases.items() if cell.accessible and p in c.bord3d.gaz]
+        depart = cases[0]
+        arrivee = next(q for q in cases[1:] if c.bord3d.chemin(depart, q, bottes=False))
+        self.assertTrue(c.bord3d.chemin(depart, arrivee, bottes=False))
+
+    def test_une_prise_change_le_cout(self):
+        c = self._bord()
+        case = next(p for p, cell in c.bord3d.plan.cases.items()
+                    if cell.accessible and p in c.bord3d.gaz and c.bord3d._prise(p)
+                    and not any(c.bord3d.plan.appui_naturel(p, s.normale, (0, 0, 0)) for s in cell.surfaces))
+        avant = c.bord3d._cout_prise(case, bottes=False)
+        for o in c.bord3d.plan.cases[case].objets:
+            if o.type == "guide_fils":
+                o.etat = 0
+        self.assertGreater(c.bord3d._cout_prise(case, bottes=False), avant)
+        autre = next(q for q, cell in c.bord3d.plan.cases.items() if cell.accessible and q in c.bord3d.gaz and q != case)
+        self.assertTrue(c.bord3d.chemin(case, autre, bottes=False) or c.bord3d.chemin(autre, case, bottes=False))
+
+    def test_une_mauvaise_prehension_ralentit(self):
+        c = self._bord()
+        case = next(p for p in c.bord3d.gaz if c.bord3d._prise(p))
+        self.assertGreater(c.bord3d._cout_prise(case, prehension=200), c.bord3d._cout_prise(case, prehension=1000))
+
+    def test_changer_la_poussee_ne_deplace_personne(self):
+        c = self._bord()
+        avant = {n: tuple(g.case) for n, g in c.bord3d.plan.gens.items()}
+        c.bord3d.vol.acceleration = (0.3, 0.0, 0.0)
+        self.assertEqual({n: tuple(g.case) for n, g in c.bord3d.plan.gens.items()}, avant)
+
+    def test_les_poignees_survivent_a_la_sauvegarde(self):
+        c = self._bord()
+        n = sum(o.type == "guide_fils" for cell in c.bord3d.plan.cases.values() for o in cell.objets)
+        repris = Carriere.importer(json.loads(json.dumps(c.exporter())))
+        self.assertEqual(sum(o.type == "guide_fils" for cell in repris.bord3d.plan.cases.values() for o in cell.objets), n)
+
+    def test_l_equipage_rejoint_un_local_sans_bottes(self):
+        c = self._bord()
+        gens = list(c.bord3d.plan.gens.values())
+        self.assertGreaterEqual(len(gens), 2)
+        self.assertTrue(c.bord3d.chemin(gens[0].case, gens[1].case, bottes=False))
+
+    def test_une_soute_vide_ne_se_remplit_pas(self):
+        p = PartieHybride.nouvelle("trace")
+        p.c.choisie = p.c.mission_suivante()
+        p.partir()
+        p.c.vie["munitions"] = {"missiles": 0, "antimissiles": 0, "soute": {}, "leurres": 0}
+        p.engager_combat("chasseur")
+        self.assertEqual(p.combat.stocks["missiles"], 0)
+        self.assertEqual(p.combat.stocks["antimissiles"], 0)
+
+    def test_la_cloture_du_combat_garde_le_vol(self):
+        from vaisseau.campagne import appliquer, engager
+        c = Carriere("trace")
+        Q.activer(c)
+        B3.ouvrir(c)
+        propre = c.bord3d.vol.propre
+        combat = engager(c, "chasseur")
+        while not combat.fin:
+            combat.jouer()
+        appliquer(c, combat)
+        self.assertAlmostEqual(c.bord3d.vol.propre, propre)
 
 
 class ConversionToujours(unittest.TestCase):

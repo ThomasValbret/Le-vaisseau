@@ -39,7 +39,7 @@ const combat = (action, plus = {}) => demander({type: "bataille", action, ...plu
 const forcer = (pupitre, ordre) => combat("forcer", {pupitre, ordre});
 
 function recevoir(e) {
-  const avant = etat; etat = e; sale = true;
+  const avant = etat; etat = e; sale = true; if (etages > 1) montrerEtage();
   if (e.choix) choixCombat = e.choix;
   if (e.plan) { empreinte = e.empreinte; planRecu = e.plan; etages = Math.max(e.plan.etages || 1, ...e.plan.tuiles.map(t => (t.z || 0) + 1)); if (etage >= etages) etage = 0; rendu.charger(e.plan, etage); montrerEtage(); const l = e.vitrine === "chantier" ? 1 : 2; if (l === 1) rendu.bornes = [0, 0, e.plan.largeur, e.plan.hauteur]; if (rendu.marge !== l || vueDe !== e.vitrine) { rendu.marge = l; vueDe = e.vitrine; if (rendu.T) rendu.toutVoir(); } }
   if (e.refus && !e.accueil) noter(e.refus, "mal");
@@ -55,7 +55,7 @@ const notes = [];
 function noter(texte, classe = "") { const h = etat?.minute != null ? heure(etat.minute) + " " : ""; notes.push([h + texte, classe]); if (notes.length > 120) notes.shift(); }
 
 /* ---------- Étages ---------- */
-function montrerEtage() { const b = $("etages"); b.hidden = etages < 2; b.querySelector("span").textContent = `Étage ${etage} (de 0 à ${etages - 1})`; }
+function montrerEtage() { const b = $("etages"); b.hidden = etages < 2; const gens = etat?.gens || []; b.querySelector("span").textContent = Array.from({length: etages}, (_, i) => { const n = gens.filter(g => etageDe(g.case) === i).length; return i === etage ? `[étage ${i} : ${n}]` : `étage ${i} : ${n}`; }).join(" · "); }
 function changerEtage(n) {
   if (n === etage || n < 0 || n >= etages || !planRecu) return;
   etage = n; pose.coin = pose.sous = null; $("menu").hidden = true; rendu.charger(planRecu, etage); if (etat.vitrine === "chantier") rendu.bornes = [0, 0, planRecu.largeur, planRecu.hauteur]; montrerEtage(); sale = true;

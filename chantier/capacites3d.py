@@ -29,7 +29,7 @@ ROLES = {
 # Vitesses de jet de substitution NON inventées pour les jets historiques
 # incomplets : une fiche doit les fournir explicitement.
 NOMBRES = {"energie","energie_moteurs","chaleur","evacue","air","commande","protection",
-           "poussee","jet","ejection","angle","lateral","tonnes","priorite","retenue_g"}
+           "poussee","jet","ejection","angle","lateral","tonnes","priorite","retenue_g","maintien"}
 DICTIONNAIRES = {"services","production","consommation","stockage"}
 SCALAIRES = {"vide","lieu","carburant","source","axe","chambre"}
 INCONNUS = set()

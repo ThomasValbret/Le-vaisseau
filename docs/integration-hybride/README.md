@@ -5,14 +5,14 @@ Le jeu jouable est la carrière historique. Le moteur 3D en est la physique : pl
 ## Lancer
 
 ```sh
-python3 -m vaisseau --jouer              # accueil, prologue, carrière
+python3 -m vaisseau                      # accueil, prologue, carrière hybride
+python3 -m vaisseau --jouer              # même carrière
 python3 -m vaisseau --jouer partie.json  # reprendre
 python3 -m chantier                      # carrière dans le terminal
 python3 -m vaisseau --desktop            # vue 3D de la même carrière (Qt)
 python3 -m vaisseau.desktop              # client Qt 2D de la même carrière
+python3 -m vaisseau --combat             # exercice de combat, hors carrière
 ```
-
-`python3 -m vaisseau` sans option ouvre encore le prototype de combat du terminal graphique historique. Ce n'est pas la carrière.
 
 ## Socle
 

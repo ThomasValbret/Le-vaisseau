@@ -1397,5 +1397,8 @@ class Carriere:
         p.vaisseau = Vaisseau.importer(d["vaisseau"])
         p.bord = S.importer(d["graine"], d["savoir"])
         SO.brancher(p.societe, p.bord.monde)
-        B3.ouvrir(p, d.get("bord3d"))
+        if d.get("bord3d"):
+            B3.ouvrir(p, d["bord3d"])
+        elif "quarts" in p.vie:
+            B3.ouvrir(p)
         return p

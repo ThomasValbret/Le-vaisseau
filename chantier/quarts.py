@@ -16,6 +16,7 @@ from math import ceil
 from . import besoins as B
 from . import commandement as COM
 from . import infirmerie as INF
+from . import sante as SA
 from . import intendance as INT
 from . import objets_bord as OB
 from . import personnel as P
@@ -69,6 +70,9 @@ def activer(c):
     if "objets" not in c.vie["quarts"]:
         OB.ravitailler(c, plan, payer=False)
     _accorder(c, plan)
+    minute = c.vie["quarts"]["minute"]
+    for nom in (c.capitaine["nom"], *c.equipage):
+        SA.initialiser(c, nom, minute)
     return c.vie["quarts"]
 
 # Un besoin pressant, dit simplement. Au travail ou au lit, on ne se lève que pour les premiers ; le reste attend d'être libre.
@@ -138,6 +142,8 @@ class Plan:
         vers = {*vers}
         if de in vers:
             return []
+        if getattr(self.c, "bord3d", None) is not None:
+            return self._chemin_volume(de, vers)
         avant, prix, file = {de: None}, {de: 0}, [(0, de)]
         while file:
             p, a = heappop(file)
@@ -154,6 +160,38 @@ class Plan:
                     avant[b], prix[b] = a, q
                     heappush(file, (q, b))
         return None
+
+    def _chemin_volume(self, de, vers):
+        """Le trajet du moteur 3D, ramené aux cases du chantier. Sans chemin 3D, on ne passe pas."""
+        from . import bord3d as B3
+        sim = self.c.bord3d
+        depart = B3.case_volume(self.c, de)
+        if depart is None or depart not in sim.gaz:
+            return None
+        urgence = not sim.respirable(depart)
+        meilleur = None
+        inverse = getattr(self.c, "cases_chantier", {})
+        from . import pesanteur as PS
+        bottes = PS.bottes(self.c)
+        for but in vers:
+            arrivee = B3.case_volume(self.c, but)
+            if arrivee is None:
+                continue
+            brut = sim.chemin(depart, arrivee, urgence, bottes)
+            if not brut:
+                continue
+            route = []
+            ok = True
+            for p in brut[1:]:
+                k = inverse.get(tuple(p))
+                if k is None or k not in self.sol:
+                    ok = False
+                    break
+                if not route or route[-1] != k:
+                    route.append(k)
+            if ok and (meilleur is None or len(route) < len(meilleur)):
+                meilleur = route
+        return meilleur
 
 
 def _nouveau(case):
@@ -194,6 +232,12 @@ def allure(c, nom, tache):
     r = base * (0.5 + p["competence"] / 2000) * (0.6 + 0.8 * p["confiance"] / 1000) * P.rendement(p) * PE.ardeur(p) * COM.efficacite(c, p["specialite"])
     if INT.actif(c):
         r *= RP.rendement(c, nom)
+    corps = ((c.vie.get("sante") or {}).get("gens") or {}).get(nom)
+    if corps:
+        if corps.get("decede"):
+            return 0.0
+        cap = SA.capacites(c, nom)
+        r *= max(0.05, min(cap["mobilite"], cap["manipulation"], cap["cognition"], cap["respiration"]) / 1000)
     return r if p["specialite"] == V.TACHES[tache]["service"] else r * 0.6
 
 
@@ -948,6 +992,10 @@ def avancer(c, minutes=1, pas=1):
         g["trace"] = []
     while minutes > 0:
         dt = plan.dt = 1 if pas == 1 or _pressant(c) else min(pas - q["minute"] % pas, minutes, JOUR - q["minute"])
+        # La physique précède les gestes : un pas refusé ne laisse pas les quarts avancer seuls.
+        from . import bord3d as B3
+        B3.avancer(c, dt)
+        SA.avancer(c, int(dt))
         jouees += dt
         debut = INT.minute(c)
         minutes -= dt
@@ -990,9 +1038,6 @@ def avancer(c, minutes=1, pas=1):
             INT.accorder_faim(c, nom)
         if any(e["pause"] for e in evenements):
             break
-    # Import tardif : bord3d lit les quarts ; les quarts n'avancent le volume qu'ensuite.
-    from . import bord3d as B3
-    B3.avancer(c, jouees)
     return evenements
 
 
@@ -1005,7 +1050,14 @@ def _jour(c):
         voyage["jours"] -= 1
         q["faits"] = {}
         if voyage["jours"] <= 0:
-            c._parvenir()
+            from . import bord3d as B3
+            if B3.peut_arriver(c):
+                c._parvenir()
+            else:
+                voyage["jours"] = 1
+                if c.mission:
+                    c.mission["duree"] += 1
+                    c.noter("Rendez-vous manqué : le vaisseau n'est pas dans l'enveloppe d'arrivée.")
     elif not c.mission:
         c.passer(1)
     if c.jour > hier:

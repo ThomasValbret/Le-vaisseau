@@ -83,8 +83,10 @@ def main():
             a.error(str(erreur))
         lancer(None, o.port, not o.sans_navigateur, fichier)
     else:
+        from .jeu import Jeu
         from .serveur import lancer
-        lancer(graine, o.port, not o.sans_navigateur, bord=o.vaisseau)
+        jeu = Jeu(None, o.graine or "parole", accueil=True)
+        return lancer(None, o.port, not o.sans_navigateur, jeu=jeu)
 
 
 if __name__ == "__main__":
