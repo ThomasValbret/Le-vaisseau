@@ -1,7 +1,7 @@
 """Les salles et le matériel de objets/ que l'on installe à bord : sièges de poussée, tableau électrique, magasins…
 
 Une salle occupe quelques cases de pont libres. Un matériel se pose dans sa salle, ou sur la tuile du même nom.
-Chacun ne s'installe qu'une fois. Ses effets s'ajoutent à ceux des technologies, tant que son support existe.
+Chacun ne s'installe qu'une fois. Un objet qui a sa propre tuile dans contenu.py se pose au chantier, à sa case, et non ici. Ses effets s'ajoutent à ceux des technologies, tant que son support existe.
 """
 from math import ceil
 
@@ -10,12 +10,13 @@ from societe import arsenal as AR
 
 from . import contenu as C
 from . import savoir as S
-from .vaisseau import Interdit
+from .vaisseau import SEUIL_MARCHE, Interdit
 
 CASES = 6            # cases de pont libres que prend une salle
 EQUIPE = 40          # heures de travail faites en un jour
 REVENTE = 2          # on récupère la moitié du prix
 TYPES = ("salle", "materiel")
+DEJA = ("energie", "chaleur", "masse")  # comptés par la fiche de la tuile
 
 
 def _support(v, id_):
@@ -60,7 +61,7 @@ def refus(c, id_):
 def catalogue(c):
     """[identifiants] de ce que le bord sait faire installer, salles d'abord."""
     connus = accessibles(c.bord, AR.titres(c.societe, "Parole"))
-    return sorted((k for k in connus if OBJETS[k].type in TYPES), key=lambda k: (TYPES.index(OBJETS[k].type), OBJETS[k].nom))
+    return sorted((k for k in connus if OBJETS[k].type in TYPES and k not in C.TUILES), key=lambda k: (TYPES.index(OBJETS[k].type), OBJETS[k].nom))
 
 
 def installer(c, id_):
@@ -92,14 +93,21 @@ def retirer(c, id_):
     c.noter(f"Débarqué : {OBJETS[id_].nom.lower()}.")
 
 
+def actifs(v):
+    """Ce qui sert vraiment aujourd'hui : les aménagements dont le support marche, et les objets posés en tuiles."""
+    poses = {t["type"] for _, t in v.tuiles() if t["type"] in OBJETS and t["etat"] >= SEUIL_MARCHE and OBJETS[t["type"]].type in TYPES}
+    return tuple(k for k in v.amenagements if k not in C.TUILES and _support(v, k)), tuple(sorted(poses))
+
+
 def effets(c):
     """{grandeur: %} de ce qui est installé. Pour l'accélération, deux sièges ne valent pas mieux que le meilleur."""
     v, r, meilleurs = c.vaisseau, {}, {}
     connues = sues(c.bord)
-    for k in v.amenagements:
-        if not _support(v, k):
-            continue
+    installes, poses = actifs(v)
+    for k in installes + poses:
         for grandeur, n in OBJETS[k].ameliorees(connues).items():
+            if k in poses and grandeur in DEJA:
+                continue
             if grandeur.endswith("_g"):
                 cle = grandeur, OBJETS[k].details.get("dans") or k
                 meilleurs[cle] = max(meilleurs.get(cle, n), n)
