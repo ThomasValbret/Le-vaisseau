@@ -316,6 +316,7 @@ class Atelier3D(QDialog):
         bar=QHBoxLayout();l.addLayout(bar)
         self.bouton(bar,"Vue 3D",lambda:self.toile.basculer("orbite"))
         self.bouton(bar,"Vue par étage",lambda:self.toile.basculer("coupe"))
+        self.bouton(bar,"Carte du système",self.carte_systeme)
         self.bouton(bar,"← Angle",lambda:self.toile.changer_angle(self.toile.angle-1))
         self.bouton(bar,"Angle →",lambda:self.toile.changer_angle(self.toile.angle+1))
         self.bouton(bar,"↑ Étage",lambda:self.toile.etage(1))
@@ -422,12 +423,19 @@ class Atelier3D(QDialog):
         try:self.partie.avancer(dt)
         finally:self.synchroniser()
 
+    def carte_systeme(self):
+        from .desktop_carte3d import FenetreCarte3D
+        self.horloge.stop()
+        FenetreCarte3D(self.partie,self).exec()
+
     def commandement(self):
         l=self.groupe("Commandement · mission")
         self.info_mission=QLabel();self.info_mission.setWordWrap(True);l.addWidget(self.info_mission)
         self.bouton(l,"Appareiller pour la mission proposée",self.partie_partir)
         self.bouton(l,"Déléguer la navigation",lambda:self.partie.navigation(True))
         self.bouton(l,"Reprendre la main",lambda:self.partie.navigation(False))
+        self.bouton(l,"Larguer les amarres (vol libre)",lambda:self.partie.liberer())
+        self.bouton(l,"Accoster au port actuel",lambda:self.partie.accoster())
         self.choix_mission=self.liste(l,[])
         self.bouton(l,"Valider la décision",lambda:self.partie.choisir(self.choix_mission.currentData()))
         self._signature_choix=None
@@ -718,10 +726,16 @@ class Atelier3D(QDialog):
         self.normal_orbite=self.axe(l,"Normale du plan orbital")
         self.normal_orbite.setCurrentIndex(4)
         self.bouton(l,"Initialiser une orbite circulaire",self.orbite_circulaire)
-        self.bouton(l,"Retirer le champ extérieur",lambda:setattr(self.vol,"champ",None))
+        self.bouton(l,"Retirer le champ extérieur (projet local)",self.retirer_champ)
         self.info_orbite=QLabel();self.info_orbite.setWordWrap(True);l.addWidget(self.info_orbite)
 
+    def retirer_champ(self):
+        if self.partie.repere=="solaire":raise ValueError("Le champ solaire fait partie de la navigation active")
+        self.vol.champ=None
+
     def orbite_circulaire(self):
+        if self.partie.mission:raise ValueError("Impossible de réinitialiser une orbite pendant une mission")
+        if self.partie.repere=="solaire":raise ValueError("L’orbite d’essai est réservée aux projets locaux, pas à une carrière héliocentrique")
         mu,r=self.corps.currentData()
         self.couper()
         self.vol.orbite_circulaire(ChampCentral(mu,r),r+self.altitude.value()*1000,self.face(self.normal_orbite))
