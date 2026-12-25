@@ -209,7 +209,8 @@ def _nouveau(case):
 def _accorder(c, plan):
     """Les arrivées, les départs, et ceux que des travaux ont laissés dans un mur."""
     q = c.vie["quarts"]
-    noms = [c.capitaine["nom"], *c.equipage]
+    morts = {n for n, p in ((c.vie.get("sante") or {}).get("gens") or {}).items() if p.get("decede")}
+    noms = [n for n in (c.capitaine["nom"], *c.equipage) if n not in morts]
     q["gens"] = {n: q["gens"][n] for n in noms if n in q["gens"]}
     lits = plan.postes(DORMIR)
     for i, n in enumerate(noms):

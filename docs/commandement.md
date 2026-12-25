@@ -39,7 +39,7 @@ Le capitaine peut mourir d'une brèche, d'une mutinerie, d'un combat ou de vieil
 - Le grade du vaisseau reste, mais l'avancement dans ce grade repart de zéro.
 - Les crédits relationnels baissent de 40 %.
 
-L'équipage prend sa retraite à 67 ans. Si plus personne n'est à bord, le prochain port envoie quelqu'un, et vous recrutez.
+L'équipage prend sa retraite à 67 ans. Si plus personne n'est à bord, à quai, et seulement si l'on peut monter à bord, le port envoie quelqu'un, et vous recrutez. En vol, ou si le vaisseau n'a plus d'air, aucun capitaine n'apparaît.
 
 ## 4. Commandes
 

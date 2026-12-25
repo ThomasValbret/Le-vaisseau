@@ -482,9 +482,27 @@ class Liaison(unittest.TestCase):
         for case in list(c.bord3d.gaz):
             c.bord3d.gaz[case] = (0.0, 0.0, 0.0)
         avant = c.vie["sante"]["gens"][nom]["oxygenation"]
-        Q.avancer(c, 30, 1)
+        Q.avancer(c, 5, 1)
+        corps = c.vie["sante"]["gens"][nom]
+        self.assertLess(corps["oxygenation"], avant)
+        self.assertFalse(corps["decede"])
+        self.assertIn(nom, c.bord3d.plan.gens)
         self.assertFalse(c.bord3d.respirable(tuple(c.bord3d.plan.gens[nom].case)))
-        self.assertLess(c.vie["sante"]["gens"][nom]["oxygenation"], avant)
+        self.assertEqual(SA.signes(c, nom)["etat"], "obnubile")
+        Q.avancer(c, 3, 1)
+        self.assertEqual(SA.signes(c, nom)["etat"], "inconscient")
+        self.assertFalse(c.vie["sante"]["gens"][nom]["decede"])
+        self.assertIn(nom, c.bord3d.plan.gens)
+        Q.avancer(c, 12, 1)
+        corps = c.vie["sante"]["gens"][nom]
+        self.assertTrue(corps["decede"])
+        self.assertEqual(corps["cause"], "anoxie cérébrale prolongée")
+        self.assertTrue(corps.get("carriere"))
+        self.assertNotIn(nom, c.bord3d.plan.gens)
+        self.assertTrue(all(p.get("decede") for p in c.vie["sante"]["gens"].values()))
+        self.assertEqual(c.capitaine["nom"], nom)
+        self.assertFalse(c.equipage)
+        self.assertFalse(any("prend le commandement" in texte for _, texte in c.journal))
 
     def test_le_lancement_sans_option_ouvre_la_carriere(self):
         texte = Path("vaisseau/__main__.py").read_text(encoding="utf-8")

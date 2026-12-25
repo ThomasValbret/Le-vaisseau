@@ -983,23 +983,47 @@ class Carriere:
         self.noter(f"Le bord pleure la mort de {nom} : {cause}.")
         return [self.journal[-1][1]]
 
+    def _encore_la(self, nom):
+        """Un mort ne prend pas le commandement, même s'il figure encore au rôle."""
+        corps = ((self.vie.get("sante") or {}).get("gens") or {}).get(nom) or {}
+        return not corps.get("decede")
+
+    def _releve_du_port(self):
+        """Un port n'envoie quelqu'un que si l'on peut monter à bord. En vol, personne n'apparaît."""
+        if self.mission:
+            return False
+        sim = getattr(self, "bord3d", None)
+        if sim is not None and sim.gaz and not any(sim.respirable(case) for case in sim.gaz):
+            return False
+        return True
+
     def successeur(self):
-        """Le second, sinon le plus gradé, sinon le plus compétent."""
+        """Le second, sinon le plus gradé, sinon le plus compétent. Un mort n'est pas choisi."""
         ordre = (C.OFFICIER, C.SOUS_OFFICIER, C.MATELOT)
-        return self.postes.get("second") or min(self.equipage, key=lambda n: (ordre.index(self.equipage[n]["grade"]), -self.equipage[n]["competence"], n), default=None)
+        vivants = {n: p for n, p in self.equipage.items() if self._encore_la(n)}
+        second = self.postes.get("second")
+        if second in vivants:
+            return second
+        return min(vivants, key=lambda n: (ordre.index(vivants[n]["grade"]), -vivants[n]["competence"], n), default=None)
 
     def succeder(self, nom, cause):
         """Le commandement change de mains, et le joueur avec lui. Le nouveau garde ses liens, ses économies et ses rancunes."""
         ancien, nom = self.capitaine, nom or self.successeur()
+        if nom and not self._encore_la(nom):
+            nom = self.successeur()
         self.anciens.append({"nom": ancien["nom"], "jour": self.jour, "cause": cause})
         self.bord.perdre(ancien["nom"])
         self.dus.pop(ancien["nom"], None)
         if nom:
             fiche = self.equipage.pop(nom)
             self.postes = {k: v for k, v in self.postes.items() if v != nom}
-        else:  # plus personne : le prochain port envoie quelqu'un
+        elif self._releve_du_port():
+            # À quai, et seulement si l'on peut monter à bord : le port envoie quelqu'un.
             nom = self._nom_libre("capitaine")
             fiche = D.entree({"specialite": "navigation", "competence": 600, "technique": 200, **self._etat_civil(nom, 30, 12)}, self.jour)
+        else:
+            self.noter(f"{ancien['nom']} : {cause}. Plus personne ne peut prendre le commandement.")
+            return [self.journal[-1][1]]
         self.capitaine = {**fiche, "nom": nom, "grade": C.OFFICIER}
         P.succession(self, ancien)
         for n, p in self.equipage.items():  # chacun regarde le nouveau capitaine selon ce qu'ils ont vécu ensemble
