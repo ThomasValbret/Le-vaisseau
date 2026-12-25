@@ -44,6 +44,14 @@ route, à l'heure du bord. « Prévoir » montre où ils seront dans quelques mo
 sait : une flèche creuse vient d'un transpondeur, qui peut mentir ; une flèche pleine, de vos capteurs ou d'un allié.
 Le cercle autour de vous est la portée de vos capteurs. Les règles sont dans [docs/carte.md](../docs/carte.md).
 
+### Les besoins de chacun
+
+Boire, manger, se laver, aller aux toilettes, voir du monde, être seul ou à deux : quand l'envie presse, on y va.
+Une douche ou une alcôve sert à une personne à la fois, ou à un couple ; les autres attendent leur tour. Au travail
+et la nuit, on ne se lève que pour l'essentiel. Un ordre passe avant tout. Au-delà de dix minutes par pas, on ne
+suit plus ces gestes : les journées se comptent d'un bloc, avec les mêmes conséquences. L'onglet Équipage dit ce
+qui manque aux gens, et la Cale ce qu'il y a de déchets, que l'on peut larguer en route.
+
 ### Les gens, l'infirmerie
 
 Chacun a son visage, sa tenue de métier et sa couchette. Libre, on flâne, on bavarde, on bricole. Un lit
@@ -55,7 +63,7 @@ capitaine choisit qui garde un lit, et peut envoyer n'importe qui soigner. Une i
 ### Ce qu'il y a à bord
 
 Vivres, médicaments, pièces, outils, extincteurs, livres et linge sont des piles posées sur des cases. Chacune
-pèse, prend de la place (1 500 litres par case), s'use ou se gâte hors de sa place, et brûle plus ou moins bien.
+pèse, prend de la place (600 litres et 500 kg par soute, un casier ailleurs), s'use ou se gâte hors de sa place, et brûle plus ou moins bien.
 On va chercher ses outils avant de réparer et un médicament avant de soigner ; sans eux on fait moins bien. Qui
 n'a rien à faire range ce qui traîne. En route on mange une ration par jour et par personne ; le port complète.
 
@@ -73,6 +81,8 @@ Il se joue seconde par seconde, en kilomètres. Rien ne freine sans poussée : o
 - **Missiles** : en sprint ils arrivent vite mais n'ont plus de réserve pour corriger. En croisière ils suivent une cible qui esquive. À froid ils attendent, pour partir avec la salve suivante et saturer la défense.
 - **Armes à vue** : un obus manque une cible lointaine qui manœuvre, un laser non, mais il s'étale avec la distance. Chaque arme sert à l'attaque ou contre les missiles.
 - **Chaleur** : tout tir chauffe. Rentrer les radiateurs les protège et empêche de refroidir.
+- **Accélération** : l'IA de bord retient les moteurs à 0,8 fois ce qu'une personne moyenne supporte. Chaque g de plus demande votre accord ; la page dit d'abord qui ne tiendrait pas et ce qui s'arracherait. Qui faiblit tient moins bien son pupitre. Si vous perdez connaissance, l'IA revient à sa limite et vos officiers décident sans vous. En vol, le même accord se donne dans l'onglet Mission. Le vaisseau de départ n'a pas des moteurs assez forts pour que la question se pose.
+- **Drones poussés à fond** : l'IA d'un drone s'arrête à 0,9 fois ce que supporte sa pièce la plus fragile ; une pièce abîmée tient moins bien. Vous pouvez forcer un drone à passer outre. Il ne casse pas tout de suite : l'effort s'accumule, puis une pièce se fissure, puis s'arrache. Un drone qui pense seul ne reçoit cet ordre qu'avant son départ.
 - **Voir et se cacher** : on ne tire que sur ce que l'on suit. « Faire silence » coupe les moteurs, rentre les radiateurs et se tait : on nous voit de bien moins loin, mais la chaleur monte. Tirer nous trahit. Une cible perdue continue tout droit sur la carte, et les missiles la cherchent là. Ces règles arrivent peu à peu avec vos technologies : d'abord voir et être vu, puis la discrétion, le choix des détecteurs, les leurres, enfin l'IA adverse qui apprend à les trier.
 - **Ce que l'on sait** : les échos ne sont pas tous vrais. L'état et la portée adverses restent inconnus tant que les capteurs ne les ont pas lus.
 
@@ -149,6 +159,8 @@ Les combats sont rares, et la plupart des vaisseaux de guerre n'ont personne à 
 | Levée de blocus | percer | lui prendre la moitié de ses moyens |
 
 Chaque cargo perdu retire un cinquième du gain. À moitié du gain ou moins, le client juge la mission ratée. Le niveau de l'offre renforce l'adversaire. Une IA militaire conseille de tirer, même quand la mission l'interdit. Les autres choix de ces missions évitent le combat.
+
+**Les places fortes.** Un contrat qui passe par un habitat du monde se heurte à ce que cet habitat possède : ses canons, ses mines, son bouclier, ses drones, leur entretien, et l'IA qui les dirige ou non. Ce que vous détruisez reste détruit, et son propriétaire s'en souvient. L'ONU, elle, n'envoie que là où l'on peut réussir.
 
 **Les interceptions et les abordages.** Tout le monde sait ce que vous portez avant votre arrivée. Une étape de dépêche peut ouvrir une interception par un chasseur sans équipage : tenez jusqu'à ce que les trajectoires s'écartent. Un vaisseau désemparé est abordé. Un corsaire qui vous désempare aborde aussi, pour vider la soute.
 
@@ -228,6 +240,7 @@ Trois choses à savoir. L'adversaire arrête trois ou quatre missiles par salve 
 - `objectifs.py` : ce que chaque mission de combat demande, et ce que son issue rapporte.
 - `plan.py` : le plan du pont, une lettre par tuile, traduit au format du chantier.
 - `vue.py` : ce que la page a le droit de savoir.
+- `pesee.py` : l'accélération pendant un combat : qui faiblit, ce qui s'arrache, ce que le capitaine valide. Les règles viennent de `chantier/acceleration.py`.
 - `campagne.py` : rencontres, missions et abordages pendant la carrière du chantier, et ce qu'ils y laissent.
 - `sauvegarde.py` : lit les sauvegardes du chantier.
 - `serveur.py`, `page.html` et `plan.html` : les pages graphiques, sans dépendance.

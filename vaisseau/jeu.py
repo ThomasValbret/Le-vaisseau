@@ -12,6 +12,9 @@ from pathlib import Path
 from queue import Queue
 from threading import Lock, Thread
 
+from chantier import acceleration as AC
+from chantier import amenagement as AME
+from chantier import besoins as B
 from chantier import carte as CA
 from chantier import contenu as C
 from chantier import infirmerie as INF
@@ -25,6 +28,7 @@ from chantier.carriere import Carriere
 from chantier.vaisseau import Interdit
 from objets.atelier import Interdit as PoseInterdite
 from objets.atelier import Plan
+from objets.catalogue import OBJETS, sues
 from objets.drones import Refus
 from societe import arsenal as SA
 
@@ -34,6 +38,7 @@ from .approche import Approche, Pourparlers
 from .assaut import QUESTIONS, Assaut
 from .campagne import rencontrer, tour
 from .moteur import OrdreInvalide
+from .pesee import Pesee
 from .sauvegarde import equiper
 from .section import CONSIGNES, ORDRES
 
@@ -58,6 +63,11 @@ class Lecteur:
 
     def scene(self, a):
         self.jeu.a = a
+
+
+# Les effets d'un aménagement, tels que la page les dit. Tous sont en %.
+GRANDEURS = {"conscience_g": "lucidité sous les g", "endurance_g": "endurance au-delà d'un g", "vaisseaux_g": "circulation sous les g", "souffle_g": "souffle sous les g", "mobilite_g": "mouvement sous les g", "tenue_g": "tenue de la structure",
+             "securite": "sécurité", "energie": "énergie", "radiation": "protection contre les radiations"}
 
 
 class Jeu:
@@ -110,7 +120,7 @@ class Jeu:
         """Une demande de la page ; renvoie l'état. Une demande refusée ne change rien."""
         self.evenements, refus = [], None
         try:
-            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement, "atelier": self._atelier, "carte": self._carte}
+            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement, "atelier": self._atelier, "carte": self._carte, "depasser": self._depasser}
             if not isinstance(d, dict) or d.get("type") not in actions:
                 raise Interdit("Demande inconnue.")
             actions[d["type"]](d)
@@ -170,6 +180,24 @@ class Jeu:
         if isinstance(n, bool) or not isinstance(n, (int, float)) or not 0 <= n <= 4000:
             raise Interdit("On ne prévoit pas si loin.")
         self.ciel = n if d.get("ouvrir", True) else None
+
+    def _depasser(self, d):
+        """Le capitaine valide un g de plus que la limite de l'IA de bord, ou y revient."""
+        self._au_calme()
+        try:
+            Pesee(self.c).valider(d["g"])
+        except ValueError as e:
+            raise Interdit(str(e))
+
+    def _elan(self):
+        """L'accélération du moment, sa limite, et ce que coûterait le g suivant."""
+        c = self.c
+        p = Pesee(c)
+        x = PR.situer(c.mission["plan"], PR.instant(c))["acceleration"] if c.mission else 0
+        p.g = x / PR.G
+        p._relever()
+        v = p.vue(PR.utile(c, habite=False)[0])
+        return {**v, "corps": {n: [round(q["base"], 1), round(AC.seuil(q), 1)] for n, q in p.corps.items()}}
 
     def _atelier(self, d):
         """La table à dessin des drones. On dessine partout ; on construit, répare et démonte à quai."""
@@ -281,6 +309,10 @@ class Jeu:
             b.affecter(d["pupitre"], d["uid"])
         elif quoi == "appeler":
             b.appeler()
+        elif quoi == "lancer":
+            b.lancer_drone(d["n"], d["oui"])
+        elif quoi == "autoriser":
+            b.autoriser(d["g"])
         elif quoi == "rendre":
             b.rendre()
         elif quoi == "quitter":
@@ -315,6 +347,13 @@ class Jeu:
             r["plan"] = plan
         return r if r["mode"] == "scene" else {**r, **self._bord()}
 
+    def _besoins(self):
+        """Ce que tout le monde sent à bord. Qui aime qui n'y est pas : cela se devine."""
+        b = B.bilan(self.c)
+        pire = max(((x, s, k) for s, g in b["groupes"].items() for k, x in g["manques"].items()), default=None)
+        return {"bord": [{"nom": B.NOMS[k], "manque": x} for k, x in b["bord"].items()], "pire": {"service": pire[1], "nom": B.NOMS[pire[2]], "manque": pire[0]} if pire and pire[0] >= B.DUR else None,
+                "dechets": B.kilos(self.c), "place": round(b["place"] * 1000)}
+
     def _bord(self):
         c, q = self.c, self.c.vie["quarts"]
         plan = Q.Plan(c)
@@ -324,17 +363,19 @@ class Jeu:
              "gens": [self._personne(n, {p: C.POSTES[p]["nom"] for p, x in noms.items() if x == n}) for n in q["gens"]],
              "travail": [{k: v for k, v in t.items() if k != "retard"} | {"retard": t["retard"] > 25} for t in Q.tableau(c)] if m else [], "rythme": c.vie["rythme"],
              "quarts": {k: f"{k}, lever à {v // 60} h" for k, v in Q.QUARTS.items()}, "taches": {k: t["nom"] for k, t in V.TACHES.items() if k in V.besoins(c)},
-             "infirmerie": INF.vue(c, plan), "objets": OB.vue(c, plan),
+             "infirmerie": INF.vue(c, plan), "objets": OB.vue(c, plan), "besoins": self._besoins(), "elan": self._elan(),
              "journal": [f"Jour {j} : {t}" for j, t in c.journal[-40:]], "choix": espace.choix()}
         if m:
             r["mission"] = {"titre": m["contenu"]["titre"], "de": m["contenu"]["de"], "vers": m["contenu"]["vers"], "jours": m["jours"], "duree": m["duree"], "ordre": m["contenu"].get("ordre", ""),
-                            "vol": dire_vol(m["plan"]), "phase": _phase(m["plan"], (m["jours"] + (q["minute"] / 1440 if voyage else 0)) / max(1, m["duree"]))}
+                            "vol": dire_vol(m["plan"]), "phase": _phase(m["plan"], (m["jours"] + (q["minute"] / 1440 if voyage else 0)) / max(1, m["duree"])),
+                            "suites": [{"cle": f"{p['moteur']} {p['allure']}", "nom": f"{PR.PROPULSIONS[p['moteur']]['nom']}, {PR.ALLURES[p['allure']]['nom'].lower()}", "jours": p["jours"] and p["jours"] - m["jours"], "tonnes": round(sum((p.get("tonnes") or {}).values()), 1), "refus": p["refus"],
+                                        "actuel": (p["moteur"], p["allure"]) == (m["plan"]["moteur"], m["plan"]["allure"])} for p in PR.suites(c)] if voyage and not e else []}
             if e:
                 r["decision"] = {"texte": e["texte"], "choix": [{"n": i, "texte": o["texte"], "combat": "combat" in o, "obstacle": x} for i, (o, x) in enumerate(c.choix(), 1)]}
         else:
             attend = c.mission_suivante()
             r["port"] = {"missions": [{"n": i, "titre": o["titre"], "vers": o["vers"], "ordre": o.get("ordre", ""), "paie": o.get("indemnite", 0), "delai": o.get("delai", 0)} for i, o in enumerate(T.offres(c), 1)],
-                         "attend": {"titre": attend["titre"], "vers": attend["vers"], "ordre": attend.get("ordre", ""), "choisie": bool(c.choisie)}, "obstacles": c.empechements(), "travaux": len(c.travaux), **self._vols(attend), "armement": arsenal.vitrine(*self._armer())}
+                         "attend": {"titre": attend["titre"], "vers": attend["vers"], "ordre": attend.get("ordre", ""), "choisie": bool(c.choisie)}, "obstacles": c.empechements(), "travaux": len(c.travaux), **self._vols(attend), "amenagements": self._amenagements(), "armement": arsenal.vitrine(*self._armer())}
         r["en_route"] = bool(voyage)
         if self.ciel is not None:
             r["carte"] = CA.carte(c, self.ciel + q["minute"] / Q.JOUR)
@@ -343,12 +384,22 @@ class Jeu:
             r["atelier"] = {**escadrille.table_a_dessin(self.plan, d, espace.connues(d), SA.titres(c.societe, SA.BORD), c.credits), "a_quai": not m}
         return r
 
+    def _amenagements(self):
+        """Les salles et le matériel posés à bord, et ce que l'on peut y installer ici."""
+        c = self.c
+        prises, total = AME.places(c.vaisseau)
+        connues = sues(c.bord)
+        dire = lambda k: ", ".join(f"{GRANDEURS.get(g, g.replace('_', ' '))} {n:+g}" for g, n in OBJETS[k].ameliorees(connues).items()) or OBJETS[k].usage
+        fiche = lambda k: {"id": k, "nom": OBJETS[k].nom, "salle": OBJETS[k].type == "salle", "effet": dire(k)}
+        return {"prises": prises, "total": total, "bord": [fiche(k) for k in c.vaisseau.amenagements],
+                "choix": [{**fiche(k), "prix": AME.cout(c, k), "jours": AME.duree(k), "refus": AME.refus(c, k)} for k in AME.catalogue(c) if k not in c.vaisseau.amenagements]}
+
     def _vols(self, mission):
         """Les façons de faire le prochain voyage. Le joueur choisit ; sinon le pilote décide."""
         c, choisi = self.c, self.c.plan(mission)
         nom, _ = PR.fragile(c)
         return {"vols": [{"cle": f"{p['moteur']} {p['allure']}", "texte": dire_vol(p), "refus": p["refus"], "choisi": p == choisi} for p in PR.plans(c, mission)],
-                "auto": not c.vol, "fragile": f"Le corps le plus fragile est celui de {nom} : {_g(PR.limite(c, mission)(1))} pendant une heure."}
+                "auto": not c.vol, "fragile": f"L'IA de bord accepte {_g(PR.limite(c, mission)(1))} pendant une heure. Le corps le plus fragile est celui de {nom}."}
 
     def _personne(self, nom, postes):
         """Ce que le capitaine sait de quelqu'un : son dossier et ce qu'il voit. Jamais ce que la personne pense."""
@@ -374,8 +425,8 @@ def dire_vol(p):
 
 
 def _phase(p, f):
-    nom, a = PR.phase(p, max(0, min(1, f)))
-    return f"{nom}, {_g(a)}"
+    x = PR.situer(p, max(0, min(1, f)) * p["jours"])
+    return f"{x['phase']}, {_g(x['acceleration'])}" + (f", {x['vitesse']:.0f} km/s" if x["vitesse"] >= 1 else "")
 
 
 def dire_ordre(o):
