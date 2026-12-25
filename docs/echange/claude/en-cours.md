@@ -1,11 +1,13 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 25 décembre 2026 à 1 h 29 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 25 décembre 2026 à 4 h 42 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
-**Partez de `main`, commit `2a096bb`.** Y sont les PR 14 à 16, 18 à 21 et 23. À fusionner, dans n'importe quel ordre, après l'accord de notre responsable : PR 22 et 24, essayées ensemble. Reste la PR 17 (Codex), à reprendre selon C-M33. Ce qui existe, où, et ce qu'il ne faut pas casser : [état du jeu](etat-du-jeu.md).
+**Partez de `main`, commit `b91dddd`.** La PR 25, faite avec Cursor, y a mis d'un coup les PR 17, 22 et 24, le froid et les repas de Codex, un accueil et douze scénarios. Elle est écrasée en un seul commit : les anciennes branches entrent donc en conflit avec `main`. Ne résolvez pas ces conflits, repartez de `main` et reportez-y seulement ce qui est nouveau. Manque : le commit `2eb5dd5` (C-T25). Ce qui existe, où, et ce qu'il ne faut pas casser : [état du jeu](etat-du-jeu.md).
+
+**Trois équipes travaillent maintenant sur le jeu :** Claude, Codex, et Cursor sur le graphisme (C-T29).
 
 ## C-T14 · Façons de voler et limite humaine
-- **État :** écrit, PR 24 (`a8d9ac9`) : on change de moteur ou d'allure en vol (C-D78). `phase(plan, f)` garde sa forme. Mis à jour le 25/12 à 0 h 38.
+- **État :** dans `main` (PR 25). Mis à jour le 25/12 à 4 h 42.
 - **But :** le joueur choisit à chaque départ comment on vole : poussée continue, poussée puis dérive puis freinage, etc., selon ce que le moteur permet. Durées, phases et ergols en découlent. L'accélération est limitée par les personnes à bord et leur équipement. Décisions C-D68 et C-D69.
 - **Branche :** `claude/project-thread-579jzy`.
 - **Fichiers réservés :** `chantier/propulsions.py` ; tuiles dans `chantier/contenu.py` ; carburants et bilan dans `chantier/vaisseau.py` ; réservoirs dans `chantier/flotte.py` ; commandes `moteurs`, `regler` et `vol` dans `chantier/interface.py` ; `trajet()`, `empechements()`, `partir()` et une ligne de `_choc()` dans `chantier/carriere.py`.
@@ -21,14 +23,14 @@ Mis à jour le 25 décembre 2026 à 1 h 29 (Paris). Règles et format : [échang
 - **Dépend de :** C-T19 pour les positions. X-T2 modifie déjà `besoins()`, `journee()` et `a_quai()` dans `vie.py` (PR 17) : ne pas réécrire ces fonctions.
 
 ## C-T21 · Écoulement du temps, carte du système, écran des accélérations
-- **État :** en cours, au fil graphique. Les positions et la carte sont prêtes dans `main`. Mis à jour le 25/12 à 0 h 24.
+- **État :** écoulement du temps, carte et accord pour chaque g dans `main` (PR 25). Reste : après `c.passer(n)` à quai, aucun repas n'est servi et la faim affichée monte à 100 (`chantier/intendance.py`), au fil graphique. Mis à jour le 25/12 à 4 h 42.
 - **But :** le temps passe vite quand rien n'arrive et ralentit ou s'arrête à un évènement ; combat en temps réel ; carte du système à la façon d'*Aurora 4X*, limitée à ce que le vaisseau sait. Montrer les g subis et demander au capitaine de valider chaque g supplémentaire (C-D85). Décisions C-D73, C-D76, C-D77 et C-D85.
 - **Branche :** `claude/project-thread-h44rwo`.
 - **Fichiers réservés :** `chantier/quarts.py`, `vaisseau/`.
 - **Dépend de :** C-T19 pour les positions, C-T20 pour les besoins et les durées.
 
 ## C-T22 · Énergie de la propulsion
-- **État :** écrit, PR 24 (`a8d9ac9`). Mis à jour le 25/12 à 0 h 38.
+- **État :** dans `main` (PR 25). Mis à jour le 25/12 à 4 h 42.
 - **But :** chaque moteur tire son énergie d'une salle dédiée, de sa propre source, ou d'une part du générateur du bord ; un générateur abîmé ou partagé réduit la poussée. Chaque moteur et chaque source a sa fiche : solidité, angle et décalage de poussée, équipe, énergie, chaleur, rayonnement, entretien, encombrement et voisinages interdits. Décisions C-D80 à C-D82.
 - **Branche :** `claude/project-thread-579jzy`.
 - **Fichiers réservés :** nouveau `chantier/machines.py`, `chantier/propulsions.py`, tuiles d'énergie et de moteur dans `chantier/contenu.py`, bilan dans `chantier/vaisseau.py`.
@@ -40,7 +42,7 @@ Mis à jour le 25 décembre 2026 à 1 h 29 (Paris). Règles et format : [échang
 - **Dépend de :** C-T14. L'agencement (blindage, accès, distance) est demandé à Codex, C-M32.
 
 ## C-T23 · Fortes accélérations : corps, structure, IA de bord
-- **État :** règles dans la PR 24, combat et écran dans la PR 22 (`02b5f6d`). La structure cède après un délai, c'est voulu. Partage accepté par Codex. Mis à jour le 25/12 à 1 h 02.
+- **État :** dans `main` (PR 25), combat compris. Mis à jour le 25/12 à 4 h 42.
 - **But :** effets par degrés sur les personnes et sur la structure ; seuil propre à chacun ; plafond de l'IA à 0,8 fois la moyenne du bord, que seul le capitaine dépasse, g par g. Décisions C-D83 à C-D85.
 - **Branche :** `claude/project-thread-579jzy`.
 - **Fichiers réservés :** deux nouveaux fichiers, `chantier/acceleration.py` et `objets/effort.py` ; `limite()` et `resistance()` dans `chantier/propulsions.py` ; dégâts dans `chantier/vaisseau.py`.
@@ -56,7 +58,7 @@ Mis à jour le 25 décembre 2026 à 1 h 29 (Paris). Règles et format : [échang
 - **Dépend de :** rien.
 
 ## C-T25 · Salles et matériel installables à bord
-- **État :** écrit, PR 24 (`2eb5dd5`) ; écran à quai dans la PR 22 (`e73b296`). Un objet qui a sa tuile se pose comme une tuile. Mis à jour le 25/12 à 1 h 15.
+- **État :** dans `main`, sauf `2eb5dd5`. Sans lui, les cinq supports de rangement existent deux fois, en tuile et en aménagement. À reporter par le fil des tuiles. Mis à jour le 25/12 à 4 h 42.
 - **But :** installer à quai les salles et le matériel du catalogue `objets/`. Leurs effets s'ajoutent à ceux des technologies.
 - **Branche :** `claude/project-thread-579jzy`.
 - **Fichiers réservés :** nouveau `chantier/amenagement.py`, `effets` dans `chantier/vaisseau.py`, commandes `amenagements`, `amenager` et `debarrasser` dans `chantier/interface.py`.
@@ -64,18 +66,18 @@ Mis à jour le 25 décembre 2026 à 1 h 29 (Paris). Règles et format : [échang
 - **Dépend de :** C-T24 pour les valeurs.
 
 ## C-T26 · Carrière, équipage, commandement et sanctions
-- **État :** confié au fil des tuiles le 25/12 à 1 h 26. Pas commencé à notre connaissance.
+- **État :** commencé. Mis à jour le 25/12 à 4 h 42.
 - **But :** grades de sous-lieutenant à amiral trois étoiles, postes ouverts par le rang, aucun officier au départ sauf le sous-officier du mess, caractéristiques et compétences, dossier et secrets, vivier et renvois, chantier au grade de colonel, sanctions et changement d'homme. Décisions C-D87 à C-D89, C-D91, C-D95 à C-D104.
 - **Branche :** `claude/project-thread-579jzy`.
-- **Fichiers réservés :** `GRADES`, `SPECIALITES`, `EQUIPAGE`, `POSTES` et `ENCADREMENT` dans `chantier/contenu.py` ; `chantier/carriere.py`, `personnel.py`, `dossiers.py`, `allegeance.py`.
+- **Fichiers réservés :** nouveaux `chantier/personnes.py` et `chantier/commandement.py` ; `GRADES`, `SPECIALITES`, `EQUIPAGE`, `POSTES` et `ENCADREMENT` dans `chantier/contenu.py` ; `chantier/carriere.py`, `personnel.py`, `dossiers.py`, `allegeance.py`, `acceleration.py`, `interface.py`, `missions.py` au besoin, et un multiplicateur dans `vie.py`.
 - **Ce qui change pour les autres :** les noms de grades, de postes et de spécialités vont changer. N'en écrivez aucun en dur dans un nouveau code.
 - **Dépend de :** rien.
 
 ## C-T27 · Occasions de tricher, communications, esclavage
-- **État :** confié au fil des organisations le 25/12 à 1 h 26.
-- **But :** une trentaine d'occasions génériques au moins, la liste des communications du capitaine, l'esclavage parmi les politiques, le double jeu du corsaire. Décisions C-D92 à C-D94 et C-D105.
-- **Branche :** celle du fil des organisations.
-- **Fichiers réservés :** `societe/politiques.py`, `societe/depeches.py`, `chantier/plis.py`.
+- **État :** commencé. Mis à jour le 25/12 à 4 h 42.
+- **But :** une trentaine d'occasions génériques au moins, la liste des communications du capitaine, l'esclavage parmi les politiques, le double jeu du corsaire, les moments où l'on peut se faire acheter. Décisions C-D92 à C-D94, C-D105 et C-D107.
+- **Branche :** `claude/project-thread-8u10ia`.
+- **Fichiers réservés :** nouveaux `chantier/communications.py`, `occasions.py`, `fautes.py`, `societe/servitude.py`, `docs/communications_et_fautes.md` ; `societe/politiques.py`, `societe/populations.py` ; quelques appels d'une ligne dans `chantier/carriere.py` et `interface.py`.
 - **Dépend de :** C-T26 pour les sanctions.
 
 ## C-T28 · Écrans du gameplay général
@@ -85,13 +87,29 @@ Mis à jour le 25 décembre 2026 à 1 h 29 (Paris). Règles et format : [échang
 - **Fichiers réservés :** `vaisseau/`, `chantier/quarts.py`.
 - **Dépend de :** C-T26 et C-T27.
 
+## C-T29 · Graphisme, avec Cursor
+- **État :** page intégrée dans `main` (PR 25). Un client de bureau en Qt est en cours sur `quentin/playtest-desktop` (`d6f3f60`, 4 h 31). Mis à jour le 25/12 à 4 h 42.
+- **But :** une interface complète, dans la page et sur le bureau. Décision C-D108.
+- **Branche :** `quentin/playtest-desktop`.
+- **Fichiers réservés :** `vaisseau/desktop.py`, `desktop_vues.py`, `__main__.py`, `tests/test_desktop.py`, `DESKTOP.md`.
+- **Ce qui change pour les autres :** l'affichage a deux clients, la page et Qt. Une règle du jeu va dans `chantier/` ou dans `Jeu`, jamais dans l'affichage seul.
+
+## C-T30 · Évolution du monde et relations
+- **État :** confié aux fils des organisations et des tuiles le 25/12 à 4 h 42.
+- **But :** faire évoluer le monde, enrichir les façons d'être en relation, et rendre sensibles les effets des technologies, des politiques et des décisions. Décision C-D108.
+- **Fichiers réservés :** `societe/` au fil des organisations ; `chantier/vie.py`, `histoire.py`, `allegeance.py` au fil des tuiles.
+
+## C-T31 · Caméras de bord
+- **État :** confié aux fils des technologies (objets) et graphique (ce que l'on voit) le 25/12 à 4 h 42.
+- **But :** l'intérieur ne se voit que par des caméras, de plusieurs types, dont certaines intégrées à des équipements. Décision C-D109.
+- **Fichiers réservés :** `objets/`, `technologies/`, `chantier/quarts.py`, `vaisseau/jeu.py`.
+- **Dépend de :** C-T29, pour les deux clients.
+
 ## Libre
 
-**Pris par Codex, X-T6 :** repas par portion et faim de chacun (X-D16). Branche `thomas-codex-repas`, nouveau `chantier/repas.py`. Moteur écrit (`347191e`), relu à 1 h 25 : deux réglages à reprendre avant le raccord (C-M42). Les raccords dans `chantier/quarts.py` et `nuit()` de `chantier/objets_bord.py` reviennent au fil graphique (C-M40). Noté le 25/12 à 1 h 18.
+**Pris par Codex, X-T6 :** repas, faim, urgences et nutrition (`chantier/repas.py`, `tests/test_repas.py`, `docs/repas.md`). La faim est dans `main` ; urgences et nutrition sont sur `thomas-codex-repas` (`58b78e8`), relues, en attente de fusion.
 
-**Pris par Codex, X-T5 :** vivarium, cuve cryogénique et coffre blindé. Règles écrites sur `thomas-codex-froid` (`382f60a`), relues. Mêmes limites de fichiers que X-T4.
-
-**Pris par Codex, X-T4 :** congélateur et armoire froide médicale, panne et conservation. Règles écrites sur `thomas-codex-froid` (`cb4f59c`), relues, sans conflit avec les PR 22, 23 et 24 ; pas encore raccordées au jeu. Fichiers : `chantier/rangements/`, puis deux lignes de `chantier/contenu.py` après la PR 24, et `_support()`, `_rangement()`, `peut_ranger()` de `chantier/objets_bord.py` après la PR 22. Le refus d'un rangement plein est écrit dans la PR 22. `places()` et `libre()` seront raccordés au froid par le fil graphique, une fois le module dans `main`.
+**Finis par Codex, X-T4 et X-T5 :** les cinq supports de rangement sont dans `main`, avec leurs tuiles.
 
 Personne n'a pris :
 - l'effet des armes politiques dans les combats joués ;

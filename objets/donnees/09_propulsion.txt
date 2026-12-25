@@ -7,16 +7,16 @@ S | cage_trou_noir | Cage du trou noir | moteur_trou_noir, +magnetosphere_artifi
 S | salle_cuves | Salle des cuves | cuve_immersion, +respiration_liquide, +endurance_g | l'équipage flotte pendant que la coque gémit [endurance_g+60 masse+4]
 M | fauteuil_moule | Fauteuils moulés | siege_moule, +materiaux_memoire, +amortisseurs_poussee | le vôtre ne va à personne d'autre [endurance_g+25] dans=pilotage
 M | cuve_pilotage | Cuve de pilotage | cuve_immersion, +siege_moule, +interface_nerveuse | on commande du bout des doigts, sous l'eau [endurance_g+50 fatigue+2] dans=pilotage
-M | poste_injection | Poste d'injection | injection_g, +douleur_ciblee | une minute avant la poussée, jamais deux fois par jour [endurance_g+20 fatigue+4] dans=medical
-M | respirateur_liquide | Respirateur liquide | respiration_liquide, +sang_oxygene | la première gorgée est la pire [endurance_g+90 moral-3] dans=salle_cuves
+M | poste_injection | Poste d'injection | injection_g, +douleur_ciblee | une minute avant la poussée, jamais deux fois par jour [conscience_g+25 endurance_g+5 fatigue+4] dans=medical
+M | respirateur_liquide | Respirateur liquide | respiration_liquide, +sang_oxygene | la première gorgée est la pire [endurance_g+60 souffle_g+90 moral-3] dans=salle_cuves
 M | catalyseur_antiprotons | Piège à antiprotons | voile_fragments, +production_antimatiere, +propulsion_antimatiere | quelques milliardièmes de gramme, un camion autour [autonomie_ergols+12 securite-5] dans=reacteur
 M | anneau_plasma | Anneau de voile magnétique | magnetovoile_poussee, +voile_magnetique, +poussee_projectiles, +collecteur_interstellaire | un cerceau de cent kilomètres, replié dans une soute [autonomie_ergols+14 energie-4] dans=soute
 M | ramasseur | Ramasseur de capsules | piste_ergols, +ravitaillement_vol, +cibles_fusion | en rater une, passe encore ; en percuter une, non [autonomie_ergols+13 securite-2] dans=reservoir
 P | vigie_faisceau | Vigie de faisceau | photons_recycles, +voile_laser, +magnetovoile_poussee, +porte_faisceaux | parle chaque jour à ceux qui tiennent le laser [appuis+4 securite+4] specialite=navigation
 P | medecin_poussee | Médecin de poussée | injection_g, +endurance_g, +respiration_liquide, +cuve_immersion | dit combien de temps, et pour qui [endurance_g+15 soin+3] specialite=medecine
-O | combinaison_g | Combinaison anti-accélération | combinaison_anti_g, +tissus_techniques, +combinaison_climatisee | gonfle avant que vous compreniez pourquoi [endurance_g+25] place=corps
+O | combinaison_g | Habit compressif | combinaison_anti_g, +tissus_techniques, +combinaison_climatisee | gonfle avant que vous compreniez pourquoi [conscience_g+40 endurance_g+5] place=corps
 O | gouttiere | Gouttière et minerve | siege_moule, +combinaison_anti_g | ni dents cassées, ni nuque tordue [endurance_g+8] place=corps
-O | seringue_g | Seringue d'accélération | injection_g, +neuromodulation | un cœur emprunté sur la semaine prochaine [endurance_g+15 quart-5] place=poche
+O | seringue_g | Seringue d'accélération | injection_g, +neuromodulation | un cœur emprunté sur la semaine prochaine [conscience_g+20 quart-5] place=poche
 H | emetteur_voiles | Émetteur de voiles | voile_micro_ondes, +photons_recycles, +porte_faisceaux, +voile_laser | un phare qui pousse [proxima+3 conflits+2] risque=faisceau dérouté
 H | canon_ions_solaire | Accélérateur solaire | magnetovoile_poussee, +essaim_solaire, +faisceau_neutre | souffle sur des voiles que l'on ne voit pas [proxima+4 couts+2] risque=faisceau dérouté
 H | rampe_projectiles | Rampe à projectiles | poussee_projectiles, +catapulte_electromagnetique, +nanofabrication | tire droit pendant neuf ans [proxima+4 conflits+3] risque=tir dévié

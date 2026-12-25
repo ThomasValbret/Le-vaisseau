@@ -1,6 +1,9 @@
 import json
 import unittest
 
+from chantier import besoins as B
+from chantier import intendance as INT
+from chantier import repas as RP
 from chantier import quarts as Q
 from chantier import vie as V
 from chantier.carriere import Carriere
@@ -201,6 +204,65 @@ class Voyager(unittest.TestCase):
         c = Carriere()
         c.partir()
         self.assertIsNotNone(c.etape())
+
+
+class Besoins(unittest.TestCase):
+    def equiper(self, c, *types):
+        """Pose des tuiles neuves sur du pont libre."""
+        libres = Q.Plan(c).libres
+        for k, t in zip(libres[1::3], types):
+            c.vaisseau.cases[k]["equipement"] = {"type": t, "etat": 1000, "materiau": "acier"}
+
+    def test_une_personne_par_cabinet_et_chacun_son_tour(self):
+        c = neuve()
+        gens = c.vie["quarts"]["gens"]
+        for n in gens:
+            B._envies(c, n).update(dict.fromkeys(B.GESTES, 0), toilettes=100)
+        passes, attente = set(), False
+        for _ in range(180):
+            Q.avancer(c)
+            la = [n for n, g in gens.items() if g["fait"] == "aux toilettes" and "besoin" in g]
+            attente |= any(g["fait"] == "attend son tour" for g in gens.values())
+            self.assertEqual(len(la), len({tuple(gens[n]["case"]) for n in la}))
+            passes.update(la)
+        self.assertTrue(attente)
+        self.assertEqual(passes, set(gens))
+
+    def test_un_couple_s_isole_et_personne_n_en_dit_rien(self):
+        c = neuve()
+        self.equiper(c, "alcove")
+        gens, (a, b) = c.vie["quarts"]["gens"], sorted(c.equipage)[:2]
+        B._etat(c)["couples"] = [[a, b]]
+        gens[a]["quart"] = gens[b]["quart"] = "matin"
+        c.vie["quarts"]["minute"] = 1140
+        for n in gens:
+            B._envies(c, n).update(dict.fromkeys(B.GESTES, 0))
+        B._envies(c, a)["s'isoler"] = 90
+        ensemble = 0
+        for _ in range(120):
+            Q.avancer(c)
+            ensemble += gens[a]["fait"] == gens[b]["fait"] == "a fermé sa porte" and gens[a]["case"] == gens[b]["case"]
+        self.assertGreater(ensemble, 20)
+        self.assertNotIn("besoin", gens[a])
+        self.assertNotIn("besoin", gens[b])
+
+    def test_un_ordre_passe_avant_et_le_travail_continue(self):
+        c = neuve()
+        g = c.vie["quarts"]["gens"]["Tomas"]
+        g["besoin"] = {"quoi": "se laver", "reste": 15, "tuiles": ["couchette"], "avec": None, "meneur": True}
+        Q.ordonner(c, "Tomas", {"quoi": "aller", "case": max(Q.Plan(c).sol)})
+        for _ in range(20):
+            Q.avancer(c)
+        self.assertNotIn("besoin", g)
+
+    def test_en_accelere_on_ne_suit_plus_les_gestes(self):
+        c = neuve()
+        avant = {n: dict(B._envies(c, n)) for n in c.vie["quarts"]["gens"]}
+        Q.avancer(c, 1440, 30)
+        apres = {n: B._envies(c, n) for n in avant}
+        for n in avant:
+            self.assertEqual({k: v for k, v in avant[n].items() if k != "manger"}, {k: v for k, v in apres[n].items() if k != "manger"})
+            self.assertEqual(apres[n]["manger"], RP.faim(c, n, INT.minute(c)))
 
 
 if __name__ == "__main__":

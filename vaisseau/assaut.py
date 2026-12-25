@@ -299,17 +299,18 @@ def executer_assaut(a, mots):
     return "\n".join(f"{m:>2} min  {texte}" for m, texte in a.journal[debut:])
 
 
-def mener(d, options, force, graine, otages, combattre, lire=input, ecrire=print):
+def mener(d, options, force, graine, otages, combattre, lire=input, ecrire=print, place=None):
     """Tout ce qui sépare la vue d'une station de sa prise : parler, passer les drones, passer les batteries, entrer.
 
     options : celles de sauvegarde.equiper. combattre() livre le combat contre les drones et renvoie (combat, exporter à jour).
+    place : la station du monde que l'on attaque, voir societe.habitats.defense ; on y écrit « pertes », ses défenses détruites.
     Renvoie (fin, civils morts, impacts, assaut ou None, drones perdus devant la station)."""
     p = parlementer(Pourparlers(d, force, graine, otages), lire, ecrire)
     if p.fin == "rendue":
         return "rendue", 0, 0, None, 0
     renfort = int(p.fin == "rompus" and p.tours > 0)
     missiles, antimissiles, drones = (options[k] for k in ("missiles", "antimissiles", "drones"))
-    if force >= DRONES_DES and not otages:
+    if (place["drones"] > 0 if place else force >= DRONES_DES and not otages):
         ecrire("Des drones de défense se détachent de la station. Il faut les battre à distance avant d'approcher.")
         combat, d = combattre()
         if combat.fin in ("perdu", "reddition"):
@@ -318,11 +319,17 @@ def mener(d, options, force, graine, otages, combattre, lire=input, ecrire=print
         if combat.fin not in ("detruit", "retourne"):
             renfort += 2
             ecrire("Les drones qui restent rentrent à la station. Vous les retrouverez à l'intérieur.")
-    a = Approche(d, force, graine, options["cyber"], missiles, options["tourelles"], options["effets"], otages, antimissiles, drones)
+    a = Approche(d, force, graine, options["cyber"], missiles, options["tourelles"], options["effets"], otages, antimissiles, drones, place)
     if a.defenses:
         approcher(a, lire, ecrire)
+        if place:
+            for t in a.defenses.values():
+                if t["etat"] <= 0:
+                    place["pertes"][t["genre"]] = place["pertes"].get(t["genre"], 0) + t["unites"]
         if a.fin != "amarre":
             return {"desempare": "repoussee", "renonce": "abandonnee"}[a.fin], a.civils, a.impacts, None, drones - a.drones
+    if place:
+        renfort += min(4, (place["automates"] + place["garnison"]) // 10)
     x = Assaut(d, force, graine, options["cyber"], otages, renfort + a.alerte, p.fin == "canots")
     jouer_abordage(x, lire, ecrire, quittable=False, montrer=texte_assaut, executer=executer_assaut, titre="ASSAUT")
     return x.fin, a.civils + x.morts_civils, a.impacts, x, drones - a.drones

@@ -16,7 +16,7 @@ from .vue import options_combat, plan, vue_combat, vue_vaisseau
 
 DOSSIER = Path(__file__).parent
 EXEMPLE = DOSSIER / "exemples" / "la-parole.json"
-TAILLE_MAX = 4096
+TAILLE_MAX = 16384
 
 
 class Session:

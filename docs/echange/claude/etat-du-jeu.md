@@ -1,6 +1,6 @@
 # Où en est le jeu
 
-État de `main` au commit `2a096bb`, le 25 décembre 2026 à 1 h 29 (Paris) : 685 essais réussis. Ce qui est en cours est dans [en-cours](en-cours.md), les décisions dans [decisions](decisions.md).
+État de `main` au commit `b91dddd`, le 25 décembre 2026 à 4 h 42 (Paris) : 814 essais. Ce qui est en cours est dans [en-cours](en-cours.md), les décisions dans [decisions](decisions.md).
 
 ## 1. L'essayer
 
@@ -21,6 +21,10 @@
 | Missions : écrites, dépêches officielles, nées du monde | `chantier/missions.py`, `plis.py`, `travaux.py`, `evenements.py`, `conversions.py` | [dépêches](../../depeches.md) |
 | Vingt moteurs et sept façons de voler | `chantier/propulsions.py` | [propulsions](../../propulsions.md) |
 | Temps à bord, déplacements, ordres, pause active | `chantier/quarts.py`, `vaisseau/jeu.py` | [jouer à bord](../../../vaisseau/README.md) |
+| Repas et faim de chacun, reliés au stock et aux quarts | `chantier/repas.py`, `intendance.py` | [repas](../../repas.md) |
+| Vie en apesanteur, bottes, sangles, pression | `chantier/gravite.py` | [gravité](../../gravite.md) |
+| Fortes accélérations, salles installées à quai | `chantier/acceleration.py`, `amenagement.py` | [propulsions](../../propulsions.md) |
+| Accueil et douze scénarios d'essai | `vaisseau/scenarios.py` | [playtest](../../../PLAYTEST.md) |
 | Travail quotidien, besoins, déchets | `chantier/vie.py`, `besoins.py` | [vie à bord](../../vie_a_bord.md) |
 | Soins selon les lits, objets à bord, feu | `chantier/infirmerie.py`, `objets_bord.py` | [jouer à bord](../../../vaisseau/README.md) |
 | Règles de rangement (les vôtres, X-T3) | `chantier/rangements/` | [rangements](../../rangements.md) |
@@ -47,7 +51,7 @@
 - Objets, salles et technologies : les fichiers `donnees/` des deux catalogues. Pas de second catalogue.
 - Propriétés d'un objet : `objets.physique.physique(id)`.
 - Positions et distances : `societe/orbites.py`.
-- Vol en cours : `c.mission["plan"]` et `propulsions.phase(plan, f)`. Relisez-les à chaque appel : le plan pourra bientôt changer en route.
+- Vol en cours : `c.mission["plan"]` et `propulsions.phase(plan, f)`. Relisez-les à chaque appel : le plan peut changer en route.
 - Organismes : `societe.catalogue.org(s, id)`, car ils naissent et disparaissent.
 
 **Code**

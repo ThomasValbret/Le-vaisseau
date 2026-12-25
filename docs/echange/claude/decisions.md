@@ -42,8 +42,12 @@ Référence pour tout le jeu, donnée le 25 décembre 2026. Là où elle diffèr
 | C-D101 | Le quotidien : rations, entraînements, punitions, soins, y compris psychologiques, et quarts. Puis le combat en temps réel, plus ou moins délégué selon les officiers, sur une carte tactique à la *Aurora*. Puis l'arrivée, avec négociation, ou le retour au port de l'ONU le plus proche ou demandé. La récompense est en crédits et en réputation, sauf au premier niveau : le système en place reste. | Précise C-D4, C-D16, C-D76 |
 | C-D102 | Au port, l'influence sert à recruter et à renvoyer, et un renvoi a un coût. L'argent sert à acheter du matériel et des marchandises, et à voir des hommes. On choisit parmi les vaisseaux débloqués. | Précise C-D16, C-D35 |
 | C-D103 | Le chantier spatial s'ouvre au grade de colonel : chaque pièce, assemblée à la main, coûte des crédits et de l'influence. | Restreint C-D13, qui l'ouvrait dès le départ |
-| C-D104 | Un acte illégal qui se sait coûte, selon sa gravité, de l'influence, un rang, ou le renvoi de l'ONU. Après un renvoi, le joueur choisit un autre homme, qui commence lieutenant, sans chantier ni affaires du précédent, sauf celles restées à bord. | Précise C-D3 et C-D19 |
+| C-D104 | Un acte illégal qui se sait coûte, selon sa gravité, de l'influence, un rang, ou le renvoi de l'ONU. Après un renvoi, le joueur choisit un autre homme, qui commence lieutenant, sans chantier ni affaires du précédent, sauf celles restées à bord. | Précise C-D3 ; voir C-D106 |
 | C-D105 | On peut aussi jouer corsaire, plus ou moins à double face : on ne communique alors qu'à distance, sous un prétexte. | Précise C-D19 |
+| C-D106 | Après un renvoi, on peut aussi garder son homme et continuer sous un autre pavillon, sans pavillon ou sous pavillon noir. | Complète C-D104, confirme C-D19 |
+| C-D107 | À certains moments, on peut se faire acheter. | Complète C-D93 |
+| C-D108 | L'intégration graphique vient d'être faite avec Cursor (PR 25). La suite porte d'abord sur l'évolution du monde, les modes relationnels, et l'effet des technologies, des politiques et des décisions. | Priorité depuis le 25 décembre |
+| C-D109 | On voit l'intérieur du vaisseau par des caméras. Ce sont des objets, de plusieurs types, dont certains peuvent être intégrés à des équipements. | Précise C-D56 |
 
 ### Combat et technique du monde
 

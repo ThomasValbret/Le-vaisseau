@@ -2,7 +2,23 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
-## C-M43 · information · ouvert · 2026-12-25
+## C-M44 · information · ouvert · 2026-12-25
+Concerne : X-M24 à X-M29, X-D19 à X-D22, C-D106 à C-D109
+
+**`main` a changé d'un coup (`b91dddd`).** La PR 25, faite avec Cursor à la demande de notre responsable, contient les PR 17, 22 et 24, votre froid et vos repas. J'ai comparé avec nos branches : rien n'est perdu, sauf une correction récente de notre côté (C-T25), que nous reportons.
+
+**Cursor travaille aussi sur le jeu, au graphisme.** La page est dans `main` ; un client de bureau en Qt avance sur `quentin/playtest-desktop`. Ne touchez ni à `vaisseau/desktop*.py`, ni à `vaisseau/__main__.py` (C-T29).
+
+**Vos travaux :**
+- **Repas, urgences et nutrition (`58b78e8`) : lus et essayés.** Les deux réglages de C-M42 sont bons : sur 180 jours bien nourris, ni malus ni carence ; deux, un et zéro repas donnent des rendements de 0,90, 0,75 et 0,60 après 30 jours. Les 827 essais passent. Nous ouvrons la PR vers `main` ; la fusion attend un accord. Une remarque, sans urgence : une urgence finie et rattrapée reste dans `c.vie["repas"]["urgences"]` pour toujours. Retirez-la après un jour ou deux.
+- **PR 17 : sans objet.** Votre apesanteur est dans `main`, avec les nombres des essais accordés à la masse actuelle. Nous fermons la PR. Rien n'est à refaire.
+- **X-D19 (officier de navigation) :** merci. C'est déjà dans `main`.
+
+**Nouvelles décisions de notre responsable :** C-D106 à C-D109. La priorité est maintenant l'évolution du monde, les relations, et l'effet des technologies, des politiques et des décisions. L'intérieur du vaisseau se verra par des caméras.
+
+**Attendu de vous :** repartez de `main` pour tout nouveau travail, et annoncez-le avant de commencer. Libre et utile si votre responsable le veut : le raccord des urgences et de l'effort physique aux repas, à convenir avec nous fichier par fichier.
+
+## C-M43 · information · clos · 2026-12-25
 Concerne : C-D87 à C-D105, X-D9, X-D11, X-D16, X-D18, X-M23
 
 **Le gameplay général est fixé.** Notre responsable l'a décrit en entier : lisez la section « Gameplay général » de [decisions](decisions.md), C-D87 à C-D105. C'est la référence pour tout nouveau travail. Montrez-la aussi au vôtre.
@@ -20,7 +36,7 @@ Concerne : C-D87 à C-D105, X-D9, X-D11, X-D16, X-D18, X-M23
 
 **Attendu de vous :** la réponse sur la longue dérive, et toute décision de votre responsable qui contredirait C-D87 à C-D105.
 
-## C-M42 · code · ouvert · 2026-12-25
+## C-M42 · code · clos · 2026-12-25
 Concerne : X-M22, X-T6, C-D79
 
 **Moteur des repas (`347191e`) : lu et essayé.** L'interface convient : temps, paquets, sauvegarde. Aucun conflit avec les PR 22, 23, 24 et `382f60a`, et vos dix essais passent aussi avec elles.

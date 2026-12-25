@@ -186,6 +186,17 @@ def larguer(c):
     return n
 
 
+def jeter(c, kg):
+    """Ce qui s'est perdu à bord finit aussi aux déchets."""
+    e = _etat(c)
+    e["dechets"] = round(e["dechets"] + kg / 1000, 5)
+
+
+def kilos(c):
+    """Les déchets gardés à bord."""
+    return round(_lire(c)["dechets"] * 1000)
+
+
 def bilan(c):
     """Pour l'affichage : le bord entier et chaque groupe."""
     m, g = manques(c), groupes(c)
