@@ -56,8 +56,12 @@ class Desktop(unittest.TestCase):
             self.f.onglets.setCurrentIndex(i)
             self.app.processEvents()
             self.assertIsNotNone(self.f.scroll.widget())
-        self.assertIn("carte", self.f.e)
-        self.assertIn("atelier", self.f.e)
+            if i == 8:
+                self.assertIn("carte", self.f.e)
+                self.assertEqual(self.f.toile.genre, "carte")
+            if i == 9:
+                self.assertIn("atelier", self.f.e)
+                self.assertNotIn("carte", self.f.e)
 
     def test_repas_et_incendie(self):
         self.f.nouvelle("incendie")

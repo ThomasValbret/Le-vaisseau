@@ -15,6 +15,8 @@ python -m vaisseau.desktop
 
 Sous Windows, utiliser éventuellement `py -3` à la place de `python`. Sous Linux, Qt peut demander les bibliothèques système X11/XCB ou Wayland. Aucun navigateur, WebView, serveur HTTP ou accès réseau n'est utilisé par le client après installation.
 
+Point d’entrée équivalent : `python -m vaisseau --desktop`.
+
 Pour ouvrir une sauvegarde : `python -m vaisseau.desktop partie.json`.
 
 ## Usage
@@ -33,7 +35,7 @@ Il s'agit d'une première interface Qt fonctionnelle à valider, pas d'une repro
 
 Les silhouettes animées, l'interpolation des déplacements, les textures de tuiles et les portraits pixel art JavaScript ne sont pas repris ; les personnages sont figurés par des marqueurs. Le plan de scène est simplifié. La carte ne reproduit pas toutes les couches, orbites, échelles et filtres du navigateur. Les cartes tactiques ne reproduisent pas tous les effets, incertitudes de contact et indicateurs visuels.
 
-Le dossier ne reprend pas tous les raccourcis de gestion de file et de réordonnancement des tâches. Certaines actions d'atelier (munition, conduite de tir, effacement des plans), les salves mixtes et des réglages avancés du combat demandent encore des widgets dédiés. La fenêtre « Action avancée » accepte un objet JSON de l'API Jeu.agir ; ce n'est pas une console Python. Les commandes texte du jeu restent disponibles en navigation et en scène. Les arbres montrent uniquement les informations publiques déjà produites par le moteur.
+Le dossier ne reprend pas tous les raccourcis de gestion de file et de réordonnancement des tâches. Les salves mixtes et certains réglages avancés du combat demandent encore des widgets dédiés. La fenêtre « Action avancée » accepte un objet JSON de l'API Jeu.agir ; ce n'est pas une console Python. Les commandes texte du jeu restent disponibles en navigation et en scène. Les arbres montrent uniquement les informations publiques déjà produites par le moteur.
 
 Les anciens outils graphiques de chantier, de technologies et les exercices séparés n'ont pas été migrés : ils restent dans leurs interfaces d'origine. Le client natif porte la carrière intégrée, pas tout le dépôt.
 

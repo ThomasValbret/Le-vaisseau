@@ -7,7 +7,6 @@ import argparse
 import json
 import math
 import sys
-from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer, QRectF, Signal
 from PySide6.QtGui import QColor, QBrush, QPen, QFont, QShortcut, QKeySequence
@@ -20,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from .jeu import Jeu
+from .scenarios import liste as liste_scenarios
 
 TAILLE = 36
 VITESSES = (1, 5, 15, 60, 360, 1440)
@@ -128,6 +128,7 @@ class Toile(QGraphicsView):
         self.scene().setSceneRect(cadre)
         if nouveau or premier:
             self.cadrer()
+            QTimer.singleShot(0, self.cadrer)
 
     def _plan(self, e, genre):
         plan = (e.get("atelier", {}).get("plan") if genre == "atelier" else e.get("plan")) or {}
@@ -270,7 +271,13 @@ class Fenetre(QMainWindow):
         pause = QShortcut(QKeySequence("Space"), self)
         pause.activated.connect(lambda: self.regler(0 if self.vitesse else self.dernier) if not self.saisie.hasFocus() and not self.e.get("accueil") else None)
         self.raccourcis.append(pause)
+        QApplication.instance().focusChanged.connect(self._activer_raccourcis)
         self.afficher()
+
+    def _activer_raccourcis(self, ancien, nouveau):
+        actif = not isinstance(nouveau, (QLineEdit, QPlainTextEdit, QComboBox))
+        for r in self.raccourcis:
+            r.setEnabled(actif)
 
     def _label(self, layout, t, titre=False):
         l = QLabel(str(t))
@@ -310,7 +317,7 @@ class Fenetre(QMainWindow):
         scroll.setWidgetResizable(True)
         contenu = QWidget()
         v = QVBoxLayout(contenu)
-        for s in Jeu(accueil=True).etat()["scenarios"] if not self.e.get("accueil") else self.e["scenarios"]:
+        for s in liste_scenarios():
             self._bouton(v, s["nom"], lambda s=s: self.nouvelle(s["id"]))
             self._label(v, s["texte"])
         v.addStretch()
@@ -377,13 +384,21 @@ class Fenetre(QMainWindow):
             d["scenario"] = scenario
         self.choisi, self.cellule, self.pile, self.piece, self.cible_scene = "", None, None, None, None
         self.fil_alertes.clear()
+        self._onglet_initial()
         self.agir(d)
+
+    def _onglet_initial(self):
+        self.onglets.blockSignals(True)
+        self.onglets.setCurrentIndex(0)
+        self.onglets.blockSignals(False)
 
     def reprendre(self):
         self.regler(0)
         f, _ = QFileDialog.getOpenFileName(self, "Reprendre une partie", "", "Parties JSON (*.json);;Tous les fichiers (*)")
         if f:
             self.choisi = ""
+            self.cellule = self.pile = self.piece = self.cible_scene = None
+            self._onglet_initial()
             self.fil_alertes.clear()
             self.agir({"type": "partie", "faire": "reprendre", "fichier": f})
 
@@ -513,6 +528,10 @@ class Fenetre(QMainWindow):
         if not hasattr(self, "scroll") or self.e.get("mode") != "bord":
             return
         self.regler(0)
+        if i != 8 and "carte" in self.e:
+            self.agir({"type": "carte", "ouvrir": False})
+        if i != 9 and "atelier" in self.e:
+            self.atelier("fermer")
         if i == 8 and "carte" not in self.e:
             self.agir({"type": "carte", "ouvrir": True})
         elif i == 9 and "atelier" not in self.e:
@@ -585,7 +604,7 @@ class Fenetre(QMainWindow):
         if self.log.toPlainText() != journal:
             self.log.setPlainText(journal)
             self.log.verticalScrollBar().setValue(self.log.verticalScrollBar().maximum())
-        cle = json.dumps([mode, onglet, self.choisi, self.cellule, self.piece, self.cible_scene, e], sort_keys=True, ensure_ascii=False)
+        cle = json.dumps([mode, onglet, self.choisi, self.cellule, self.piece, self.cible_scene, e], ensure_ascii=False)
         if not force and cle == self._cache:
             return
         self._cache = cle
@@ -780,6 +799,7 @@ class Fenetre(QMainWindow):
         for m in a.get("modeles", []):
             self._bouton(l, m["nom"], lambda m=m: self.atelier("modele", id=m["id"]))
         self._bouton(l, "Ouvrir un plan", lambda: self.choix("Plan", [(k,k) for k in a.get("plans", [])], lambda k:self.atelier("ouvrir",nom=k)))
+        self._bouton(l, "Effacer un plan", lambda: self.choix("Plan", [(k,k) for k in a.get("plans", [])], lambda k:self.atelier("effacer",nom=k) if self.confirmer("Effacer ce plan ?") else None))
         p = a.get("plan")
         if p:
             self._label(l, p["nom"], True)
@@ -813,7 +833,23 @@ class Fenetre(QMainWindow):
             t = next((t for t in p.get("tuiles", []) if t["x"]==x and t["y"]==y and t["couche"]=="equipement"), None)
             if t:
                 options = [("retirer","Retirer")]
-                self.choix(t["nom"], options, lambda k:self.atelier(k,x=x,y=y))
+                a = self.e["atelier"]
+                piece = next((q for q in p.get("pieces", []) if [x,y] in q.get("cases", []) or (x,y) in q.get("cases", [])), None)
+                if piece:
+                    if p.get("types", {}).get(piece["id"]) == "arme" or piece.get("emports"):
+                        options.append(("regler","Conduite de tir"))
+                    if a.get("munitions"):
+                        options.append(("accrocher","Accrocher une munition"))
+                    if piece.get("emports"):
+                        options.append(("decrocher","Décrocher la dernière munition"))
+                def action(k):
+                    if k == "regler":
+                        self.choix("Conduite de tir", [(c["n"],c["nom"]) for c in p.get("conduites", [])], lambda n:self.atelier(k,x=x,y=y,conduite=n))
+                    elif k == "accrocher":
+                        self.choix("Munition", [(m["id"],m["nom"]) for m in a["munitions"]], lambda n:self.atelier(k,x=x,y=y,id=n))
+                    else:
+                        self.atelier(k,x=x,y=y)
+                self.choix(t["nom"], options, action)
             elif self.piece:
                 self.choix("Orientation", [(False,"Longitudinale"),(True,"Transversale")], lambda k:self.atelier("poser",id=self.piece,x=x,y=y,couche=k))
             return
@@ -926,6 +962,10 @@ class Fenetre(QMainWindow):
         self._bouton(l,"Brouillage marche / arrêt",lambda:self.forcer("electronique",brouiller=not b["electronique"]["brouiller"]))
         self._bouton(l,"Piratage",select("electronique","piratage",c["piratages"]),b["electronique"]["possible"])
         self._bouton(l,"Mission des drones",select("drones","drones",c["drones"]))
+        for d in b.get("drones", {}).get("liste", []):
+            if d.get("lance") or d.get("bride"):
+                self._bouton(l, f"{d['nom']} : {'rétablir la limite' if d.get('lance') else 'forcer au-delà'}",
+                    lambda d=d:self.combat("lancer",n=d["n"],oui=not d.get("lance")) if self.confirmer("Modifier la limite du drone ?") else None)
         self._acceleration(l,b.get("pesee",{}),lambda g:self.combat("autoriser",g=g))
         self._rang(l,[("Négocier",lambda:self.combat("appeler")),("Se rendre",lambda:self.combat("rendre") if self.confirmer("Confirmer la reddition ?") else None)])
         self._arbre(l,{k:v for k,v in b.items() if k!="journal"},"Situation tactique connue")
