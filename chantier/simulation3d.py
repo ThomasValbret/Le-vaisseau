@@ -14,6 +14,7 @@ from heapq import heappop,heappush
 from .spatial3d import (G,C,PAS,ZERO,AXES,VARIANTES,PROTECTIONS,Plan3D,Vol3D,
     Propulseur,Objet,Surface,add,sub,mul,dot,cross,unit,norme,pesanteur,dans_cone,montage_compatible)
 from .capacites3d import fiche,priorite,passif,valider
+from . import nutrition3d as N
 
 PAS_SIM=5.0
 VOLUME=PAS**3
@@ -50,6 +51,11 @@ class Vie:
     ordre: tuple|None=None
     avance: float=0.
     cible: str=""
+    reserves: dict=field(default_factory=N.reserves_initiales)
+    carences: dict=field(default_factory=N.carences_initiales)
+    diagnostics: dict=field(default_factory=dict)
+    traitements: dict=field(default_factory=dict)
+    dernier_traitement: int=-1
     def __post_init__(self):
         if self.destination is not None:self.destination=tuple(self.destination)
         if self.ordre is not None:self.ordre=tuple(self.ordre)
@@ -72,6 +78,8 @@ class Simulation3D:
     def __init__(self,plan,vol,stocks=None,pressuriser=True):
         self.plan,self.vol=plan,vol
         self.stocks={k:float(v) for k,v in (stocks or {}).items()}
+        self.mode_repas="personnel"
+        self.repas_fermes=[]
         if not all(isfinite(v) and v>=0 for v in self.stocks.values()):raise ValueError("Stocks invalides")
         self.vies={}
         self.gaz={}
@@ -438,8 +446,53 @@ class Simulation3D:
         if len(chemin)==1:v.avance=0.;return True
         return False
 
+    def regler_repas(self,mode):
+        if mode not in ("collectif","personnel"):raise ValueError("Mode de repas inconnu")
+        self.mode_repas=mode
+
+    def ouvrir_repas(self,creneau,ouvrir):
+        if creneau not in N.HORAIRES:raise ValueError("Créneau inconnu")
+        fermes=set(self.repas_fermes)
+        if ouvrir:fermes.discard(creneau)
+        else:fermes.add(creneau)
+        self.repas_fermes=sorted(fermes)
+
+    def repas_autorise(self):
+        return self.mode_repas=="personnel" or (N.creneau(self.vol.propre) is not None and N.creneau(self.vol.propre) not in self.repas_fermes)
+
+    def carences_connues(self,nom):
+        v=self.vies[nom]
+        return {k:{"nom":N.NUTRIMENTS[k]["nom"],"gravite":round(v.carences[k])} for k in v.diagnostics if v.carences.get(k,0)>0}
+
+    def diagnostiquer(self,nom):
+        g=self.plan.gens[nom];v=self.vies[nom]
+        if not any(m.case==g.case and m.capable and m.fiche.get("services",{}).get("soins") for m in self.machines.values()):
+            raise ValueError("Amenez la personne dans un local médical opérationnel")
+        for k,n in v.carences.items():
+            if n>=10:v.diagnostics[k]=round(n)
+        return self.carences_connues(nom)
+
+    def prescrire(self,nom,k,jours=7):
+        if k not in self.vies[nom].diagnostics:raise ValueError("Carence non diagnostiquée")
+        if not isinstance(jours,int) or not 1<=jours<=180:raise ValueError("Durée invalide")
+        self.vies[nom].traitements[k]=jours
+
+    def _nutrition(self,nom,g,v,dt):
+        N.bilan(v,dt)
+        jour=int(self.vol.propre//86400)
+        if v.dernier_traitement==jour or not v.traitements:return
+        if not any(m.case==g.case and m.capable and m.fiche.get("services",{}).get("soins") for m in self.machines.values()):return
+        v.dernier_traitement=jour
+        for k in list(v.traitements):
+            cle="supplement:"+k
+            if self.stock(cle)>=1:
+                self.prendre(cle,1);N.dose(v,k,1)
+                v.traitements[k]-=1
+                if v.traitements[k]<=0:del v.traitements[k]
+
     def _besoins(self,dt):
-        for _,g,v in self._vivants():
+        for nom,g,v in self._vivants():
+            self._nutrition(nom,g,v,dt)
             for k,duree in (("faim",JOUR),("soif",JOUR/3),("fatigue",JOUR*2/3),("hygiene",JOUR),("isolement",2*JOUR)):
                 setattr(v,k,clamp(getattr(v,k)+dt/duree,0.,2.))
             if not self.respirable(g.case):v.sante=max(0.,v.sante-dt/180)
@@ -520,7 +573,7 @@ class Simulation3D:
                 for service,places in m.fiche.get("services",{}).items():
                     if occupes[m.uid,service]>=max(1,int(places)) or places<=0:continue
                     score=besoins.get(service,0)
-                    if service=="faim" and self.stock("rations")<=0:continue
+                    if service=="faim" and (self.stock("rations")<=0 or not self.repas_autorise()):continue
                     if service in ("soif","hygiene") and self.stock("eau")<=0:continue
                     if service=="soins" and self.stock("medicaments")<=0:continue
                     if score<(.12 if service=="soins" else .25):continue
@@ -536,12 +589,13 @@ class Simulation3D:
     def _servir(self,v,m,service,dt):
         # Taux par heure ; eau en L, rations/soins en unités de jeu.
         debit={"faim":1.,"soif":1.5,"hygiene":3.,"soins":.25}
-        soulagement={"faim":.7,"soif":.9,"fatigue":.15,"hygiene":.8,"isolement":.4,"soins":.12}[service]
+        soulagement={"faim":1.,"soif":.9,"fatigue":.15,"hygiene":.8,"isolement":.4,"soins":.12}[service]
         temps=dt/3600*m.service
         k={"faim":"rations","soif":"eau","hygiene":"eau","soins":"medicaments"}.get(service)
         if k:temps=self.prendre(k,temps*debit[service])/debit[service]
         if service=="soins":v.sante=min(1.,v.sante+soulagement*temps)
         else:setattr(v,service,max(0.,getattr(v,service)-soulagement*temps))
+        if service=="faim":N.bilan(v,0.,temps*debit["faim"])
 
     def _incendies(self,dt):
         for c,feu in list(sorted(self.feux.items())):
@@ -770,7 +824,8 @@ class Simulation3D:
             "feux":[[c,f] for c,f in sorted(self.feux.items())],"vies":{n:asdict(v) for n,v in self.vies.items()},
             "chaleur":self.chaleur,"suite":self.suite,"journal":deepcopy(self.journal),"alertes":list(self.alertes),
             "commandes":deepcopy(self.commandes),"mode":self.mode,"cible_acc":self.cible_acc,
-            "cible_rotation":self.cible_rotation,"preparation":self.preparation}
+            "cible_rotation":self.cible_rotation,"preparation":self.preparation,
+            "mode_repas":self.mode_repas,"repas_fermes":list(self.repas_fermes)}
 
     @classmethod
     def importer(cls,d):
@@ -785,6 +840,7 @@ class Simulation3D:
         s.commandes={k:(v[0],tuple(v[1])) for k,v in d.get("commandes",{}).items()}
         s.mode=d.get("mode","manuel");s.cible_acc=tuple(d.get("cible_acc",ZERO));s.cible_rotation=tuple(d.get("cible_rotation",ZERO))
         s.preparation=d.get("preparation",True)
+        s.mode_repas=d.get("mode_repas","personnel");s.repas_fermes=list(d.get("repas_fermes",[]))
         s.reconcilier();s.alimenter();return s
 
     def _restaurer(self,d):

@@ -10,7 +10,9 @@ from copy import deepcopy
 from math import sqrt,isfinite
 
 from chantier import contenu as CT
-from chantier.missions import MISSIONS
+from chantier.missions import MISSIONS, COURRIERS
+from chantier import histoire as H
+from .strategie3d import Strategie3D
 from chantier.spatial3d import (Plan3D,Vol3D,Objet,Cellule,Surface,Personne,AXES,
     G,ZERO,PAS,add,sub,mul,dot,cross,unit,norme,qrot)
 from chantier.simulation3d import Simulation3D,M_AIR
@@ -53,11 +55,11 @@ def la_parole(graine):
     p.cases[1,0,0].type="porte"
     montage={
         (0,1,1):"pilotage",(0,2,1):"pilotage",(0,3,1):"transmissions",(0,4,1):"archive",
-        (0,1,2):"medical",(0,2,2):"sanitaires",(0,3,2):"recycleur",
+        (0,1,2):"medical",(0,2,2):"sanitaires",(0,3,2):"recycleur",(0,4,2):"cabine",
         (1,1,1):"couchette",(1,2,1):"couchette",(1,3,1):"couchette",
         (1,4,1):"couchette",(1,5,1):"couchette",(1,1,2):"cuisine",
         (1,2,2):"carre",(1,3,2):"sanitaires",(1,4,2):"recycleur",
-        (1,5,2):"soute",(1,5,3):"soute",(1,4,3):"soute",
+        (1,5,2):"soute",(1,5,3):"soute",(1,4,3):"soute",(1,3,3):"soute",(1,2,3):"couchette",
         (2,1,1):"reacteur",(2,4,2):"reacteur",(2,2,1):"reservoir",
         (2,3,2):"reservoir",(2,1,2):"atelier",(2,4,1):"recycleur",
         (2,2,2):"reservoir_gaz",
@@ -77,6 +79,7 @@ def la_parole(graine):
                 n=(0,1 if y==-1 else -1,0);c=(x,y,z)
                 o=objet("tuyeres_froides",n,{"axe":list(n),"angle":75,"ejection":.65,"carburant":"gaz"})
                 p.cases[c]=Cellule("exterieur",o.materiau,o.nom,1000,objets=[o])
+    c=(0,-1,1);o=objet("capteur",(0,1,0));p.cases[c]=Cellule("exterieur",o.materiau,o.nom,1000,objets=[o])
     n=int.from_bytes(sha256(str(graine).encode()).digest()[:8],"big")
     capitaine=CT.PRENOMS[n%len(CT.PRENOMS)]+" "+CT.NOMS[n//100%len(CT.NOMS)]
     profils=deepcopy(CT.EQUIPAGE);profils[capitaine]={"grade":"sous-lieutenant","specialite":"navigation","competence":700,"technique":200}
@@ -105,13 +108,14 @@ def la_parole(graine):
     return sim,capitaine,profils
 
 
-class Partie3D:
+class Partie3D(Strategie3D):
     def __init__(self,sim,graine="parole",capitaine="",profils=None,lieu="Terre",relations=None,acte=0,echelon=0):
         self.sim=sim;self.graine=str(graine);self.capitaine=capitaine
         self.profils=deepcopy(profils or {});self.lieu=lieu
         self.relations=dict(relations or {"ONU":10,"Lune":0})
         self.acte=int(acte);self.echelon=int(echelon);self.service=0;self.drapeaux=[]
         self.mission=None;self.archive=None;self.fichier=None
+        self.initialiser_strategie()
 
     @classmethod
     def nouvelle(cls,graine="parole"):
@@ -123,28 +127,75 @@ class Partie3D:
         return CT.CARRIERE[max(0,min(self.echelon,len(CT.CARRIERE)-1))]["nom"]
 
     def offre(self):
-        # Premier récit canonique ; les autres actes restent à porter.
-        m=MISSIONS[0]
-        if self.acte==0 and self.lieu==m["de"]:
+        # Les cinq missions écrites sont prioritaires, dans leur ordre.
+        m=MISSIONS[self.acte] if self.acte<len(MISSIONS) else None
+        if m and self.lieu==m["de"] and self.echelon>=m.get("grade",0):
             return deepcopy(m)
-        autres=[k for k in CT.LIEUX if k!=self.lieu and ((self.lieu,k) in CT.DISTANCES or (k,self.lieu) in CT.DISTANCES)]
-        if not autres:return None
-        vers=autres[self.acte%len(autres)]
+        if m and self.lieu!=m["de"] and ((self.lieu,m["de"]) in CT.DISTANCES or (m["de"],self.lieu) in CT.DISTANCES):
+            vers=m["de"]
+        else:
+            # Au-delà du premier acte, le monde produit ses propres missions.
+            if self.acte>=len(MISSIONS):
+                self.initialiser_monde()
+                h=H.mission(self.monde,self.lieu,self.monde["mois"],{n:f for n,f in self.profils.items() if n!=self.capitaine})
+                if h:return h
+            autres=[k for k in CT.LIEUX if k!=self.lieu and ((self.lieu,k) in CT.DISTANCES or (k,self.lieu) in CT.DISTANCES)]
+            if not autres:return None
+            vers=autres[(len(self.accomplies)+self.acte)%len(autres)]
         return {"id":"courrier_3d","titre":"Courrier de liaison","de":self.lieu,"vers":vers,
-                "ordre":"Rejoindre le point de rendez-vous en contrôlant réellement le vol.","indemnite":600,"etapes":[]}
+                "ordre":COURRIERS[(len(self.accomplies)+self.acte)%len(COURRIERS)],"indemnite":600,"etapes":[]}
 
     def partir(self):
         if self.mission:raise ValueError("Mission déjà engagée")
         if norme(self.sim.vol.vitesse)>2:raise ValueError("Stabilisez le vaisseau avant le départ")
         m=self.offre()
         if not m:raise ValueError("Aucune liaison disponible")
-        dist=CT.DISTANCES.get((m["de"],m["vers"]),CT.DISTANCES.get((m["vers"],m["de"])))
+        dist=m.get("ua") or CT.DISTANCES.get((m["de"],m["vers"]),CT.DISTANCES.get((m["vers"],m["de"])))
         if not dist:raise ValueError("Distance non définie")
+        passagers=[]
+        cabines=[x.case for x in self.sim.machines.values() if x.objet.type=="cabine" and x.capable]
+        if len(cabines)<m.get("passagers",0):raise ValueError("Cabines de passagers insuffisantes")
+        for i in range(m.get("passagers",0)):
+            nom={"la_passagere":"Inès Okonkwo","le_temoin":"Oskar Brandt"}.get(m["id"],f"passager/{i+1}")
+            self.sim.plan.gens[nom]=Personne(nom,cabines[i],self.sim.plan.axe)
+            passagers.append(nom)
+        self.sim.reconcilier()
         self.sim.vol.champ=None
         direction=qrot(self.sim.vol.attitude,self.sim.plan.axe)
         self.mission={"contenu":m,"depart":self.sim.vol.position,"cible":add(self.sim.vol.position,mul(direction,dist*UA)),
-                      "phase":"route","auto":False,"etape":0}
+                      "phase":"route","auto":False,"etape":0,"faites":[],"reprise":"route",
+                      "passagers":passagers,"retour":False,"attente":0.,"distance_initiale":dist*UA,
+                      "debut_propre":self.sim.vol.propre}
         self.sim.noter(f"Ordre de mission : {m['titre']} vers {m['vers']}. Distance moyenne {dist:g} UA.")
+        self._decision("depart","route")
+
+    def _etapes(self,moment):
+        m=self.mission
+        return [(i,e) for i,e in enumerate(m["contenu"].get("etapes",())) if e["moment"]==moment and i not in m.get("faites",[]) and (not e.get("si") or e["si"] in self.drapeaux)]
+
+    def _decision(self,moment,reprise):
+        candidats=self._etapes(moment)
+        if not candidats:return False
+        i,e=candidats[0];m=self.mission
+        m["etape"]=i;m["phase"]="decision";m["reprise"]=reprise
+        m["auto_avant"]=m.get("auto",False);m["auto"]=False
+        self.sim.arreter()
+        for d in e.get("decouvre",[]):
+            if d not in self.decouvertes:self.decouvertes.append(d)
+        self.sim.noter("Décision du capitaine : "+e["texte"])
+        return True
+
+    def refus_choix(self,i):
+        if not self.mission or self.mission["phase"]!="decision":return "Aucune décision"
+        choix=self.mission["contenu"]["etapes"][self.mission["etape"]]["choix"]
+        if not isinstance(i,int) or not 0<=i<len(choix):return "Choix inexistant"
+        o=choix[i]
+        if o.get("si") and o["si"] not in self.drapeaux:return "Condition narrative absente"
+        if o.get("poste") and not self.poste_actif(o["poste"]):return "Poste vacant : "+o["poste"]
+        k=o.get("exige")
+        if k and not (any(x.capable and x.objet.type==k for x in self.sim.machines.values()) or
+                      any(cell.type==k and cell.accessible for cell in self.sim.plan.cases.values())):return "Équipement indisponible : "+k
+        return ""
 
     def navigation(self,actif=True):
         if not self.mission or self.mission["phase"]!="route":raise ValueError("Aucune route active")
@@ -181,37 +232,101 @@ class Partie3D:
 
     def _arriver(self):
         self.sim.arreter();m=self.mission
+        # Tous les événements de route applicables doivent être traités,
+        # même si le joueur a rejoint directement le point de rendez-vous.
+        if self._decision("route","limite"):return
+        if m["contenu"].get("ua") and not m.get("retour"):
+            m["retour"]=True;m["cible"]=tuple(m["depart"]);m["phase"]="route"
+            self.sim.noter("Fin de l'escorte extérieure. Cap retour.")
+            return
         self.lieu=m["contenu"]["vers"];m["auto"]=False
-        m["phase"]="decision"
-        if not m["contenu"].get("etapes"):self._terminer()
-        else:self.sim.noter("Arrivée : décision du capitaine attendue.")
+        if not self._decision("arrivee","arrivee"):self._terminer()
 
     def _terminer(self):
-        m=self.mission["contenu"];self.sim.plan.budget+=m["indemnite"];self.acte+=1
-        if self.echelon==0:self.echelon=1
-        self.sim.noter(f"Mission accomplie : {m['indemnite']} crédits.")
+        m=self.mission["contenu"];self.sim.plan.budget+=m["indemnite"]
+        canonique=self.acte<len(MISSIONS) and m["id"]==MISSIONS[self.acte]["id"]
+        if canonique:self.acte+=1
+        self.accomplies.append(m["id"])
+        self.eclats+=1
+        if self.echelon==0 and canonique:self.echelon=1;self.eclats=max(0,self.eclats-1)
+        if m.get("fait") is not None and self.monde is not None:H.fait(self.monde,m["fait"])["porte"]=True
+        for n in self.mission.get("passagers",[]):
+            if n in self.sim.vies:
+                self.absents[n]={"lieu":self.lieu,"etat":"débarqué" if self.sim.vies[n].sante>0 else "décédé"}
+                self.sim.plan.gens.pop(n,None)
+        for f in self.profils.values():f["missions"]=f.get("missions",0)+1
+        self.sim.reconcilier();self.sim.noter(f"Mission accomplie : {m['indemnite']} crédits.")
         self.mission=None
 
     def choisir(self,i):
-        if not self.mission or self.mission["phase"]!="decision":raise ValueError("Aucune décision")
-        e=self.mission["contenu"]["etapes"][self.mission["etape"]]
-        if not 0<=i<len(e["choix"]):raise ValueError("Choix inexistant")
-        o=e["choix"][i];eff=o["effets"]
-        inconnus=set(eff)-{"rel","service","credits","drapeau"}
+        refus=self.refus_choix(i)
+        if refus:raise ValueError(refus)
+        m=self.mission;e=m["contenu"]["etapes"][m["etape"]];o=e["choix"][i];eff=o["effets"]
+        inconnus=set(eff)-{"rel","service","credits","drapeau","jours","choc","debarque","confiance","confiance_tous",
+                           "monde","parole","savoir","reveler","echo","echo_clos"}
         if inconnus:raise ValueError("Effets non portés : "+", ".join(sorted(inconnus)))
+        if self.sim.plan.budget+eff.get("credits",0)<0:raise ValueError("Crédits insuffisants pour cette décision")
         for k,v in eff.get("rel",{}).items():self.relations[k]=self.relations.get(k,0)+v
         self.service+=eff.get("service",0);self.sim.plan.budget+=eff.get("credits",0)
-        if eff.get("drapeau"):self.drapeaux.append(eff["drapeau"])
-        self.sim.noter(o["suite"]);self._terminer()
+        if eff.get("drapeau") and eff["drapeau"] not in self.drapeaux:self.drapeaux.append(eff["drapeau"])
+        if eff.get("choc"):self.choc_narratif(eff["choc"])
+        for n,f in self.profils.items():
+            delta=eff.get("confiance_tous",0)
+            if eff.get("confiance") and eff["confiance"][0]==n:delta+=eff["confiance"][1]
+            if delta:f["confiance"]=max(0,min(1000,f.get("confiance",600)+delta))
+        if m["contenu"].get("fait") is not None:
+            self.initialiser_monde();H.appliquer(self.monde,eff,m["contenu"]["fait"])
+        if eff.get("debarque"):
+            n=eff["debarque"]
+            if n!=self.capitaine and n in self.sim.plan.gens:
+                self.absents[n]={"lieu":"Aurore","profil":self.profils.pop(n,{}),"vie":self.sim.vies[n].__dict__.copy()}
+                del self.sim.plan.gens[n]
+                self.postes={k:v for k,v in self.postes.items() if v!=n}
+                if self.bord:self.bord.perdre(n)
+        if eff.get("drapeau")=="mediatrice_morte" and "Inès Okonkwo" in self.sim.vies:
+            self.sim.vies["Inès Okonkwo"].sante=0.
+        self.sim.reconcilier()
+        self.sim.noter(o["suite"]);m.setdefault("faites",[]).append(m["etape"])
+        m["attente"]=m.get("attente",0.)+eff.get("jours",0)*86400
+        m["phase"]="route"
+        m["auto"]=m.get("auto_avant",False)
+        if not m["attente"]:self._reprendre_decision(e["moment"],m.get("reprise","arrivee"))
+        else:
+            m["apres_attente"]=[e["moment"],m.get("reprise","arrivee")]
+            self.sim.arreter()
+
+    def _reprendre_decision(self,moment,reprise):
+        if reprise=="route":
+            if moment=="depart":self._decision("depart","route")
+        elif reprise=="limite":self._arriver()
+        else:
+            if not self._decision("arrivee","arrivee"):self._terminer()
 
     def avancer(self,dt):
         if not isfinite(dt) or not 0<dt<=3600:raise ValueError("Pas de temps invalide")
         restant=dt
         while restant>1e-9:
+            m=self.mission
+            if m and m["phase"]=="decision":break
+            h=min(5.,restant)
+            if m and m.get("attente",0)>0:
+                h=min(h,m["attente"]);self.sim.arreter();self.sim.avancer(h);restant-=h
+                m["attente"]-=h;self.avancer_monde()
+                if m["attente"]<=1e-9:
+                    moment,reprise=m.pop("apres_attente")
+                    self._reprendre_decision(moment,reprise)
+                continue
+            if m and not m["contenu"].get("ua"):
+                route=[(i,e) for i,e in enumerate(m["contenu"].get("etapes",())) if e["moment"]=="route"]
+                candidats=self._etapes("route")
+                if candidats:
+                    rang=next(j for j,(i,e) in enumerate(route) if i==candidats[0][0])
+                    seuil=(rang+1)/(len(route)+1)
+                    if 1-self.distance()/max(1.,m.get("distance_initiale",self.distance()))>=seuil:
+                        self._decision("route","route");break
+            self._guidage()
             if self.mission and self.mission["phase"]=="decision":break
-            h=min(5.,restant);self._guidage()
-            if self.mission and self.mission["phase"]=="decision":break
-            self.sim.avancer(h);restant-=h
+            self.sim.avancer(h);restant-=h;self.avancer_monde()
             if self.mission and self.mission["phase"]=="route" and self.distance()<1000 and norme(self.sim.vol.vitesse)<2:
                 self._arriver();break
         return self.sim.tableau()
@@ -220,7 +335,7 @@ class Partie3D:
         return {"format":FORMAT,"version":VERSION,"simulation":self.sim.exporter(),"graine":self.graine,
                 "capitaine":self.capitaine,"profils":self.profils,"lieu":self.lieu,"relations":self.relations,
                 "acte":self.acte,"echelon":self.echelon,"service":self.service,"drapeaux":self.drapeaux,
-                "mission":self.mission,"archive":self.archive}
+                "mission":self.mission,"archive":self.archive,"strategie":self.exporter_strategie()}
 
     @classmethod
     def importer(cls,d):
@@ -229,6 +344,10 @@ class Partie3D:
             p=cls(Simulation3D.importer(d["simulation"]),d["graine"],d["capitaine"],d["profils"],
                 d["lieu"],d["relations"],d["acte"],d["echelon"])
             p.service=d["service"];p.drapeaux=d["drapeaux"];p.mission=d["mission"];p.archive=d.get("archive")
+            p.importer_strategie(d.get("strategie",{}))
+            if p.mission:
+                p.mission.setdefault("faites",list(range(p.mission.get("etape",0))))
+                p.mission.setdefault("distance_initiale",norme(sub(p.mission["cible"],p.mission["depart"])))
             return p
         if d.get("format")=="vaisseau-3d":
             sim=Simulation3D.importer(d["simulation"]) if "simulation" in d else Simulation3D(Plan3D.importer(d["plan"]),Vol3D.importer(d["vol"]))
@@ -249,7 +368,7 @@ class Partie3D:
             f=CT.TUILES[t["type"]];sec+=masse_tuile(f,t["materiau"])
             if t["etat"]>=300 and f.get("tonnes") and f.get("carburant"):ergols[f["carburant"]]=ergols.get(f["carburant"],0)+f["tonnes"]*1000
             if t["couche"]=="equipement" and (f.get("poussee") or f.get("jet")):
-                c=(t["x"],t["y"],0)
+                c=(t["x"],t["y"],t.get("z",0))
                 for o in p3.cases[c].objets:
                     if o.type==t["type"]:o.capacites["axe"]=[-1,0,0]
         stocks={}
