@@ -63,6 +63,7 @@ class Propulseur:
     angle: float = 0.
     gaz: float = 0.
     direction: tuple | None = None
+    source: str = ""              # identifiant persistant de l'équipement
 
     def __post_init__(self):
         self.position=vec(self.position)
@@ -294,11 +295,14 @@ class Surface:
     normale: tuple
     materiau: str="acier"
     ouverture: bool=False
+    etat: int=1000
     def __post_init__(self):
         self.normale=tuple(self.normale)
         if self.normale not in AXES: raise ValueError("Face invalide")
     @property
-    def magnetique(self): return self.materiau=="acier" and not self.ouverture
+    def magnetique(self): return self.materiau=="acier" and not self.ouverture and self.etat>=300
+    @property
+    def ferme(self): return not self.ouverture and self.etat>=300
 
 
 @dataclass
@@ -309,9 +313,14 @@ class Objet:
     variante: str="pont"
     type: str="objet"
     masse: float=10.
+    etat: int=1000
+    actif: bool=True
+    uid: str=""
+    materiau: str="acier"
+    capacites: dict=field(default_factory=dict)
     def __post_init__(self):
         self.face=tuple(self.face)
-        if self.face not in AXES or self.variante not in VARIANTES or self.prix_base<0 or self.masse<0: raise ValueError("Objet invalide")
+        if self.face not in AXES or self.variante not in VARIANTES or self.prix_base<0 or self.masse<0 or not 0<=self.etat<=1000: raise ValueError("Objet invalide")
     @property
     def prix(self): return round(self.prix_base*VARIANTES[self.variante]["prix"],2)
     @property
@@ -368,7 +377,15 @@ class Plan3D:
             if t["couche"]!="equipement": continue
             c=(t["x"],t["y"],0)
             cell=p.cases.setdefault(c,Cellule("exterieur",t["materiau"],t["nom"],t["etat"]))
-            cell.objets.append(Objet(t["nom"],(0,0,1),0,"arrime",t["type"],0))
+            cell.objets.append(Objet(t["nom"],(0,0,1),0,"arrime",t["type"],0,t["etat"],materiau=t["materiau"]))
+        # La coupe historique n\'avait aucune épaisseur : fermeture explicite
+        # des faces vers le vide, sans refermer les passages dans le plan.
+        for c,cell in p.cases.items():
+            if not cell.accessible: continue
+            for d in AXES:
+                n=mul(d,-1)
+                if add(c,d) not in p.cases and not cell.surface(n):
+                    cell.surfaces.append(Surface(n,cell.materiau))
         if p.cases:
             p.origine=tuple((min(c[i] for c in p.cases)+max(c[i] for c in p.cases))*PAS/2 for i in range(3))
         for g in gens:
@@ -409,7 +426,7 @@ class Plan3D:
     def poser(self,c,o):
         cell=self.cases[c]
         s=cell.surface(o.face)
-        if not cell.accessible or not s or s.ouverture: raise ValueError("Surface de montage absente")
+        if not cell.accessible or not s or not s.ferme: raise ValueError("Surface de montage absente")
         if any(x.face==o.face for x in cell.objets): raise ValueError("Face occupée")
         if o.prix>self.budget: raise ValueError("Crédits insuffisants dans le devis d'essai")
         self.budget-=o.prix; self.masse_ajoutee+=o.masse; cell.objets.append(o)
@@ -421,7 +438,7 @@ class Plan3D:
         d=sub(b,a)
         if d not in AXES: return False
         sa=ca.surface(mul(d,-1)); sb=cb.surface(d)
-        return not any(s and not s.ouverture for s in (sa,sb))
+        return not any(s and s.ferme for s in (sa,sb))
 
     def chemin(self,a,b):
         if a not in self.cases or b not in self.cases or not self.cases[a].accessible or not self.cases[b].accessible:
@@ -441,7 +458,7 @@ class Plan3D:
     def appui_naturel(self,case,face,grav):
         s=self.cases[case].surface(face)
         support=dot(grav,mul(face,-1))
-        return bool(s and not s.ouverture and support>=.05*G
+        return bool(s and s.ferme and support>=.05*G
                     and norme(sub(grav,mul(face,-support)))<=.3*G)
 
     def appui(self,g,vol):
@@ -468,7 +485,7 @@ class Plan3D:
 
     def orienter(self,nom,n,vol):
         g=self.gens[nom]; n=tuple(n); s=self.cases[g.case].surface(n)
-        if not s or s.ouverture: raise ValueError("Pas de surface à cet endroit")
+        if not s or not s.ferme: raise ValueError("Pas de surface à cet endroit")
         grav=pesanteur(vol,self.position(g.case),self.tambour)
         # Les bottes ne créent pas de g ; elles offrent une prise limitée.
         support=dot(grav,mul(n,-1))
@@ -481,7 +498,7 @@ class Plan3D:
         if not type_: g.protection=""; return
         if type_ not in PROTECTIONS: raise ValueError("Protection inconnue")
         occupees={x.face for x in self.gens.values() if x is not g and x.case==g.case and x.protection}
-        o=next((o for o in self.cases[g.case].objets if o.type==type_ and o.face not in occupees),None)
+        o=next((o for o in self.cases[g.case].objets if o.type==type_ and o.etat>=300 and o.face not in occupees),None)
         if not o: raise ValueError("Aucun emplacement libre de ce type")
         g.protection=type_;g.face=o.face
 
@@ -491,7 +508,7 @@ class Plan3D:
             a=pesanteur(vol,self.position(g.case),self.tambour)
             charge=norme(a)/G
             if charge<=.3: continue
-            o=next((o for o in self.cases[g.case].objets if o.type==g.protection and o.face==g.face),None)
+            o=next((o for o in self.cases[g.case].objets if o.type==g.protection and o.face==g.face and o.etat>=300),None)
             if charge<=1.2 and not o and self.appui_naturel(g.case,g.face,a):continue
             if not o or min(o.retenue,VARIANTES[o.variante]["charge"])<charge:
                 detail="protection insuffisante" if charge>1.2 else "sol mal orienté ou absent"
