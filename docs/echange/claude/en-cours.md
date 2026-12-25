@@ -58,7 +58,7 @@ Mis à jour le 25 décembre 2026 à 4 h 42 (Paris). Règles et format : [échang
 - **Dépend de :** rien.
 
 ## C-T25 · Salles et matériel installables à bord
-- **État :** dans `main`, sauf `2eb5dd5`. Sans lui, les cinq supports de rangement existent deux fois, en tuile et en aménagement. À reporter par le fil des tuiles. Mis à jour le 25/12 à 4 h 42.
+- **État :** dans `main`, sauf `2eb5dd5`, reporté sur `claude/project-thread-579jzy` (`db0ef50`). Mis à jour le 25/12 à 4 h 43.
 - **But :** installer à quai les salles et le matériel du catalogue `objets/`. Leurs effets s'ajoutent à ceux des technologies.
 - **Branche :** `claude/project-thread-579jzy`.
 - **Fichiers réservés :** nouveau `chantier/amenagement.py`, `effets` dans `chantier/vaisseau.py`, commandes `amenagements`, `amenager` et `debarrasser` dans `chantier/interface.py`.
@@ -74,10 +74,10 @@ Mis à jour le 25 décembre 2026 à 4 h 42 (Paris). Règles et format : [échang
 - **Dépend de :** rien.
 
 ## C-T27 · Occasions de tricher, communications, esclavage
-- **État :** commencé. Mis à jour le 25/12 à 4 h 42.
+- **État :** première partie écrite, en cours d'essai. Mis à jour le 25/12 à 4 h 43.
 - **But :** une trentaine d'occasions génériques au moins, la liste des communications du capitaine, l'esclavage parmi les politiques, le double jeu du corsaire, les moments où l'on peut se faire acheter. Décisions C-D92 à C-D94, C-D105 et C-D107.
 - **Branche :** `claude/project-thread-8u10ia`.
-- **Fichiers réservés :** nouveaux `chantier/communications.py`, `occasions.py`, `fautes.py`, `societe/servitude.py`, `docs/communications_et_fautes.md` ; `societe/politiques.py`, `societe/populations.py` ; quelques appels d'une ligne dans `chantier/carriere.py` et `interface.py`.
+- **Fichiers réservés :** nouveaux `chantier/communications.py`, `occasions.py`, `fautes.py`, `societe/servitude.py`, `docs/communications_et_fautes.md` ; `societe/politiques.py`, `reseau.py`, `evenements.py`, `ecrans.py` ; `chantier/evenements.py`, `armurerie.py`, `plis.py` ; quelques appels dans `chantier/carriere.py` et `interface.py`, et une condition dans `allegeance.refuse()`.
 - **Dépend de :** C-T26 pour les sanctions.
 
 ## C-T28 · Écrans du gameplay général
@@ -95,12 +95,12 @@ Mis à jour le 25 décembre 2026 à 4 h 42 (Paris). Règles et format : [échang
 - **Ce qui change pour les autres :** l'affichage a deux clients, la page et Qt. Une règle du jeu va dans `chantier/` ou dans `Jeu`, jamais dans l'affichage seul.
 
 ## C-T30 · Évolution du monde et relations
-- **État :** confié aux fils des organisations et des tuiles le 25/12 à 4 h 42.
+- **État :** `societe/` pris par le fil des organisations, après C-T27. Relations à bord confiées au fil des tuiles, après C-T26. Mis à jour le 25/12 à 4 h 43.
 - **But :** faire évoluer le monde, enrichir les façons d'être en relation, et rendre sensibles les effets des technologies, des politiques et des décisions. Décision C-D108.
 - **Fichiers réservés :** `societe/` au fil des organisations ; `chantier/vie.py`, `histoire.py`, `allegeance.py` au fil des tuiles.
 
 ## C-T31 · Caméras de bord
-- **État :** confié aux fils des technologies (objets) et graphique (ce que l'on voit) le 25/12 à 4 h 42.
+- **État :** technologies et objets écrits, PR 27. Reste ce que l'on voit, au fil graphique. Mis à jour le 25/12 à 4 h 43.
 - **But :** l'intérieur ne se voit que par des caméras, de plusieurs types, dont certaines intégrées à des équipements. Décision C-D109.
 - **Fichiers réservés :** `objets/`, `technologies/`, `chantier/quarts.py`, `vaisseau/jeu.py`.
 - **Dépend de :** C-T29, pour les deux clients.
