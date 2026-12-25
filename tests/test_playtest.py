@@ -83,6 +83,14 @@ class Accueil(unittest.TestCase):
         e = j.agir({"type": "partie", "faire": "nouvelle", "graine": "parole"})
         self.assertEqual(e["mode"], "bord")
         self.assertEqual(e["capitaine"], j.c.capitaine["nom"])
+        self.assertEqual(e["grade"], "Capitaine de liaison")
+        e = j.agir({"type": "partie", "faire": "accueil"})
+        self.assertTrue(e["accueil"])
+        e = j.agir({"type": "partie", "faire": "reprendre", "fichier": "absent-playtest.json"})
+        self.assertTrue(e["accueil"])
+        self.assertIn("sauvegarde", e["refus"])
+        e = j.agir({"type": "partie", "faire": "nouvelle", "graine": "parole"})
+        self.assertEqual(e["mode"], "bord")
         with tempfile.TemporaryDirectory() as dossier:
             f = Path(dossier) / "partie.json"
             j.agir({"type": "sauver", "fichier": str(f)})
@@ -95,3 +103,57 @@ class Accueil(unittest.TestCase):
         e = j.agir({"type": "partie", "faire": "scenario", "scenario": "incendie", "graine": "parole"})
         self.assertTrue(e["en_route"])
         self.assertTrue(j.c.vie["quarts"]["objets"]["feux"])
+
+    def test_un_scenario_medical_place_un_patient_reel(self):
+        from chantier import infirmerie as INF
+        from chantier import quarts as Q
+        j = Jeu(accueil=True)
+        e = j.agir({"type": "partie", "faire": "scenario", "scenario": "medical", "graine": "parole"})
+        self.assertTrue(e["en_route"])
+        patients = [n for n in j.c.equipage if INF.malade(j.c, n)]
+        self.assertTrue(patients)
+        INF.placer(j.c, Q.Plan(j.c))
+        self.assertTrue(j.c.vie["quarts"]["gens"][patients[0]].get("soin"))
+        self.assertTrue(e["infirmerie"]["patients"])
+
+    def test_un_scenario_de_combat_ouvre_la_bataille_du_bord(self):
+        j = Jeu(accueil=True)
+        e = j.agir({"type": "partie", "faire": "scenario", "scenario": "combat", "graine": "parole"})
+        self.assertTrue(e["en_route"])
+        e = j.agir({"type": "temps", "n": 1})
+        self.assertEqual(e["mode"], "bataille")
+        self.assertTrue(e["bataille"]["adversaire"])
+        self.assertIsNone(e["bataille"].get("fin"))
+
+    def test_les_symboles_des_locaux_restent_uniques(self):
+        from chantier import contenu as C
+        self.assertEqual(len({t["symbole"] for t in C.TUILES.values()}), len(C.TUILES))
+        self.assertEqual(C.TUILES["coffre_blinde"]["symbole"], "k")
+
+    def test_l_officier_de_navigation_recommande_sans_imposer(self):
+        j = Jeu(graine="parole")
+        e = j.etat()
+        self.assertIn("recommande", e["port"]["recommandation"])
+        self.assertTrue(e["port"]["auto"])
+        self.assertEqual(j.c.plan(j.c.mission_suivante())["allure"], "longue_derive")
+        texte = executer(j.c, "vol")[1]
+        self.assertIn("recommande", texte)
+        self.assertIn("longue", texte.lower())
+
+    def test_le_monde_et_les_depeches_passent_par_la_page(self):
+        j = Jeu(graine="parole")
+        for cmd in ("monde", "depeches", "postes", "nouvelles"):
+            e = j.agir({"type": "ligne", "ligne": cmd})
+            self.assertIsNone(e["refus"], cmd)
+            self.assertTrue(e["console"][-1])
+        self.assertNotIn("caractère", e["console"][-1].lower())
+
+    def test_le_scenario_de_suite_ouvre_la_carriere_a_la_lune(self):
+        j = Jeu(accueil=True)
+        e = j.agir({"type": "partie", "faire": "scenario", "scenario": "suite", "graine": "parole"})
+        self.assertEqual(e["lieu"], "Lune")
+        self.assertFalse(e["en_route"])
+        self.assertEqual(e["credits"], 2100)
+        self.assertTrue(e["bilan"])
+        self.assertEqual(e["bilan"]["actes"], 1)
+        self.assertTrue(e["port"]["missions"])

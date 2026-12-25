@@ -342,8 +342,12 @@ class Jeu:
             self.accueil = False
             self._ouvrir(fichier)
             return
+        if faire == "accueil":
+            self._au_calme()
+            self.accueil = True
+            return
         if faire not in ("nouvelle", "scenario"):
-            raise Interdit("Indiquez nouvelle, reprendre ou scenario.")
+            raise Interdit("Indiquez nouvelle, reprendre, scenario ou accueil.")
         graine = str(d.get("graine") or "parole")[:40]
         fichier = d.get("fichier")
         self.accueil = False
@@ -391,8 +395,8 @@ class Jeu:
         plan = Q.Plan(c)
         voyage, m, e = q["voyage"], c.mission, c.etape() if c.mission else None
         noms = c.postes
-        r = {"jour": c.jour, "minute": q["minute"], "lieu": c.lieu, "credits": c.credits, "capitaine": c.capitaine["nom"], "grade": c.capitaine.get("grade", ""), "vaisseau": C.NOM_VAISSEAU,
-             "repas": INT.vue(c), "gravite": G.situation(c)[0] if G.actif(c) else None,
+        r = {"jour": c.jour, "minute": q["minute"], "lieu": c.lieu, "credits": c.credits, "capitaine": c.capitaine["nom"], "grade": c.grade["nom"], "vaisseau": C.NOM_VAISSEAU,
+             "repas": INT.vue(c), "gravite": G.situation(c)[0] if G.actif(c) else None, "bilan": self._bilan(),
              "gens": [self._personne(n, {p: C.POSTES[p]["nom"] for p, x in noms.items() if x == n}) for n in q["gens"]],
              "travail": [{k: v for k, v in t.items() if k != "retard"} | {"retard": t["retard"] > 25} for t in Q.tableau(c)] if m else [], "rythme": c.vie["rythme"],
              "quarts": {k: f"{k}, lever à {v // 60} h" for k, v in Q.QUARTS.items()}, "taches": {k: t["nom"] for k, t in V.TACHES.items() if k in V.besoins(c)},
@@ -432,7 +436,27 @@ class Jeu:
         c, choisi = self.c, self.c.plan(mission)
         nom, _ = PR.fragile(c)
         return {"vols": [{"cle": f"{p['moteur']} {p['allure']}", "texte": dire_vol(p), "refus": p["refus"], "choisi": p == choisi} for p in PR.plans(c, mission)],
-                "auto": not c.vol, "fragile": f"L'IA de bord accepte {_g(PR.limite(c, mission)(1))} pendant une heure. Le corps le plus fragile est celui de {nom}."}
+                "auto": not c.vol, "fragile": f"L'IA de bord accepte {_g(PR.limite(c, mission)(1))} pendant une heure. Le corps le plus fragile est celui de {nom}.",
+                "recommandation": self._recommandation(mission, choisi)}
+
+    def _recommandation(self, mission, choisi):
+        """L'officier de navigation, s'il y en a un, peut recommander un trajet plus court. Le capitaine choisit."""
+        nav = self.c.postes.get("navigation")
+        if not nav or not choisi:
+            return None
+        rapide = next((p for p in PR.plans(self.c, mission) if not p["refus"]), None)
+        if rapide and rapide.get("jours") and choisi.get("jours") and rapide["jours"] < choisi["jours"]:
+            return f"{nav} recommande {dire_vol(rapide)}. Le choix reste le vôtre."
+        return f"{nav} n'a pas de trajet plus court que celui retenu."
+
+    def _bilan(self):
+        """Faits connus après un voyage. Aucune note morale, aucun secret."""
+        c = self.c
+        if c.mission or not c.acte:
+            return None
+        repos = [n for n, f in c.equipage.items() if f.get("repos", 0) > c.jour]
+        return {"lieu": c.lieu, "jour": c.jour, "credits": c.credits, "actes": c.acte, "grade": c.grade["nom"],
+                "equipage": len(c.equipage) + 1, "repos": repos, "journal": [t for _, t in c.journal[-8:]]}
 
     def _personne(self, nom, postes):
         """Ce que le capitaine sait de quelqu'un : son dossier et ce qu'il voit. Jamais ce que la personne pense."""

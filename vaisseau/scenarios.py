@@ -1,5 +1,6 @@
 """Scénarios de playtest. Ils préparent un état réel du moteur, sans second simulateur."""
 
+from chantier import infirmerie as INF
 from chantier import objets_bord as OB
 from chantier import quarts as Q
 from chantier.vaisseau import Interdit
@@ -23,7 +24,7 @@ SCENARIOS = {
     },
     "incendie": {
         "nom": "Incendie",
-        "texte": "Un feu se déclare dans la cuisine après le départ.",
+        "texte": "Un feu se déclare dans la cuisine après le départ. Le temps est en pause. Ouvrez le dossier de quelqu'un, ou cliquez la case en feu, pour envoyer éteindre.",
         "graine": "parole",
     },
     "vide": {
@@ -33,7 +34,7 @@ SCENARIOS = {
     },
     "medical": {
         "nom": "Gestion médicale",
-        "texte": "Un membre d'équipage est blessé et doit être soigné.",
+        "texte": "Un membre d'équipage est blessé. Ouvrez Équipage : l'infirmerie place le patient, et le médecin fait sa tournée.",
         "graine": "parole",
     },
     "repas": {
@@ -48,12 +49,22 @@ SCENARIOS = {
     },
     "combat": {
         "nom": "Combat spatial",
-        "texte": "Après le départ, un vaisseau coupe la trajectoire. Ce n'est pas le premier voyage canonique.",
+        "texte": "Après le départ, laissez passer une minute : un vaisseau coupe la trajectoire. Ce n'est pas le premier voyage canonique.",
         "graine": "parole",
     },
     "abordage": {
         "nom": "Abordage",
-        "texte": "Un corsaire peut revenir après le combat. Scénario d'essai, pas le premier voyage.",
+        "texte": "Laissez passer une minute. Un corsaire coupe la trajectoire ; s'il l'emporte, il peut revenir. Scénario d'essai, pas le premier voyage.",
+        "graine": "parole",
+    },
+    "suite": {
+        "nom": "Après le premier voyage",
+        "texte": "La première mission est déjà rendue à la Lune. La carrière continue à quai.",
+        "graine": "parole",
+    },
+    "monde": {
+        "nom": "Monde connu et dépêches",
+        "texte": "À quai sur Terre. Les nouvelles, le monde et les dépêches se lisent depuis l'onglet Monde connu.",
         "graine": "parole",
     },
 }
@@ -81,7 +92,24 @@ def appliquer(jeu, nom):
     if nom not in SCENARIOS:
         raise Interdit("Scénario inconnu.")
     c = jeu.c
-    if nom == "commandement":
+    if nom in ("commandement", "monde"):
+        jeu.console.append(SCENARIOS[nom]["texte"])
+        return
+    if nom == "suite":
+        _partir(c)
+        Q.activer(c)
+        for _ in range(400):
+            if c.etape():
+                break
+            Q.avancer(c, 60, 10)
+        if not c.etape():
+            raise Interdit("Le premier voyage n'a pas atteint sa décision.")
+        c.choisir(1)
+        while c.mission and c.etape():
+            c.choisir(1)
+        if c.mission:
+            raise Interdit("La première mission n'est pas close.")
+        jeu.console.append(SCENARIOS[nom]["texte"])
         return
     if nom in ("voyage", "repas", "panne", "incendie", "vide", "medical", "froid", "combat", "abordage"):
         if nom == "panne":
@@ -109,6 +137,7 @@ def appliquer(jeu, nom):
     elif nom == "medical":
         nom_b = next(iter(c.equipage))
         c.equipage[nom_b]["repos"] = c.jour + 3
+        INF.placer(c, Q.Plan(c))
         c.noter(f"{nom_b} est blessé·e et doit être soigné·e.")
         jeu.evenements.append({"type": "blesse", "texte": f"{nom_b} est blessé·e ou malade.", "qui": nom_b, "case": None, "pause": True})
     elif nom in ("combat", "abordage"):

@@ -51,7 +51,7 @@ TUILES = {
     "armoire_froide_medicale": {"symbole": "f", "nom": "Armoire froide médicale", "volume": 0.2, "composants": 2, "heures": 12, "niveau": 2, "energie": -1, "chaleur": 1, "techno": "echangeurs_compacts", "materiaux": METAUX},
     "vivarium": {"symbole": "v", "nom": "Vivarium arrimé", "volume": 0.3, "composants": 2, "heures": 16, "niveau": 2, "energie": -1, "chaleur": 1, "techno": "hydroponie", "materiaux": PAROIS},
     "cuve_cryogenique": {"symbole": "y", "nom": "Cuve cryogénique", "volume": 0.3, "composants": 4, "heures": 20, "niveau": 3, "energie": -1, "chaleur": 1, "techno": "cryogenie_embarquee", "materiaux": METAUX},
-    "coffre_blinde": {"symbole": "b", "nom": "Coffre blindé", "volume": 0.4, "composants": 3, "heures": 18, "niveau": 3, "techno": "radioprotection", "materiaux": METAUX},
+    "coffre_blinde": {"symbole": "k", "nom": "Coffre blindé", "volume": 0.4, "composants": 3, "heures": 18, "niveau": 3, "techno": "radioprotection", "materiaux": METAUX},
     "atelier": {"symbole": "A", "nom": "Atelier", "volume": 0.5, "composants": 3, "heures": 20, "niveau": 2, "energie": -8, "chaleur": 4, "materiaux": METAUX},
     "reservoir": {"vide": True, "symbole": "E", "nom": "Réservoir de deutérium", "volume": 0.5, "composants": 1, "heures": 14, "niveau": 2, "carburant": "fusion", "tonnes": 30, "materiaux": METAUX},
     "reservoir_liquide": {"vide": True, "symbole": "{", "nom": "Réservoir de méthane et d'oxygène", "volume": 0.5, "composants": 1, "heures": 14, "niveau": 2, "energie": 0, "chaleur": 0, "techno": "propergols", "carburant": "liquide", "tonnes": 60, "materiaux": METAUX},

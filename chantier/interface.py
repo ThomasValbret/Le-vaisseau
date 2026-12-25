@@ -419,6 +419,12 @@ def ecran_vol(c):
     choisi, tous = c.plan(m), PR.plans(c, m)
     memes = lambda p: (p["moteur"], p["allure"]) == (choisi["moteur"], choisi["allure"])
     lignes = [f"De {m['de']} à {m['vers']}. Choisir : vol MOTEUR ALLURE [APPOINT]. Laisser faire le pilote : vol auto."]
+    nav = c.postes.get("navigation")
+    rapide = next((p for p in tous if not p["refus"]), None)
+    if nav and choisi and rapide and rapide.get("jours") and choisi.get("jours") and rapide["jours"] < choisi["jours"]:
+        lignes.append(f"{nav} recommande {_vol(rapide)}. Le choix reste le vôtre.")
+    elif nav:
+        lignes.append(f"{nav} n'a pas de trajet plus court que celui retenu.")
     lignes += [f" {'>' if memes(p) else ' '} {p['moteur'] + ' ' + p['allure']:24} {_vol(choisi if memes(p) else p)}" + (", bridée pour l'équipage" if p["bridee"] else "") for p in tous if not p["refus"]]
     ouverts, fermes = {p["moteur"] for p in tous if not p["refus"]}, {}
     for p in sorted(tous, key=lambda p: len(p["refus"] or "")):
