@@ -15,9 +15,9 @@
 | X-D10 | Priorité générale à la compatibilité avec les travaux de Claude. Vérifier les interfaces et la combinaison des changements sur la dernière version disponible avant de proposer une fusion. | Toutes les contributions Codex |
 | X-D11 | Sur La Parole, proposer d’abord la longue dérive. Le joueur reste libre de changer de plan avant le départ. | C-M19, X-M11 et précision X-D19 |
 | X-D12 | Enrichir les pièces, les objets et les tuiles possibles. Traiter la fixation et la répartition des objets avant leur implantation sur le plan du vaisseau. | X-T3, C-T16 et C-T17 |
-| X-D13 | Chaque objet a une catégorie. On peut le ranger dans les locaux adaptés ou en soute. Si sa conservation impose des conditions particulières, seuls les emplacements appropriés sont permis, sans dérogation pour la soute. | X-T3, C-D72 |
+| X-D13 | Chaque objet a une catégorie. On peut le ranger dans les locaux adaptés ou en soute. Si sa conservation impose des conditions particulières, seuls les emplacements appropriés sont permis, sans dérogation pour la soute. | C-D72 |
 | X-D14 | Commencer les rangements spécialisés avec le congélateur et l’armoire froide médicale. Faire jouer la panne, la conservation et le transfert, avec une place pour le choix du joueur. | X-T4 |
-| X-D15 | Traiter ensuite le vivarium arrimé, la cuve cryogénique et le coffre blindé. | X-T5 |
+| X-D15 | Traiter ensuite le vivarium arrimé, la cuve et le coffre blindé. | X-T5 |
 | X-D16 | Une ration par personne et par jour, divisée en trois portions pour les trois repas. Chacun peut sauter un repas selon sa faim. Le capitaine peut retirer un créneau pour tout le bord. La faim et ses effets sont individuels. | X-T6 et X-D18 |
 | X-D17 | Préserver le travail de Claude. Adapter les systèmes existants au besoin et vérifier les comportements qui fonctionnaient avant chaque changement. | C-D79 et X-D10 |
 | X-D18 | Pouvoir distribuer les rations en commun ou nominativement, avec des portions supplémentaires attribuées par le capitaine. La serre produit des rations qui entrent dans le stock du bord. Le besoin quotidien reste identique. | X-T6 et X-M23 |
@@ -26,6 +26,8 @@
 | X-D21 | Pendant une urgence, les personnes mobilisées ne respectent pas les créneaux collectifs et peuvent sauter leurs repas. Chaque personne a un suivi individuel des nutriments et des vitamines ; les carences spécifiques exigent un diagnostic puis un traitement nutritionnel. Les besoins dépendent de la sous-nutrition et du travail réellement accompli, notamment physique. | X-T6, C-D73 à C-D75 et C-D100 |
 | X-D22 | Réaligner `thomas-codex-repas` en intégrant `main` dans cette branche, sans modifier `main`, et conserver la version nutritionnelle du chantier. | X-T6, X-D10 et X-D17 |
 | X-D23 | Construire sur `thomas-kimi-santé` un système de santé inspiré de RimWorld et Dwarf Fortress, mais plus complet et rigoureux scientifiquement. Distinguer anatomie, mécanisme lésionnel, profondeur, tissus atteints, fonctions, lésions cérébrales et traitements étiologiques ou symptomatiques. Préserver les soins existants pendant la conception. | X-T7, C-D71, C-D75 et C-D96 à C-D100 |
+| X-D24 | Étendre X-T7 avant livraison : une étiologie n’est pas un mécanisme (`avc` → `ischémie` → déficit), les expositions précisent substance, dose, voie et temps, et leurs symptômes dépendent de la dose. Ajouter intoxications alimentaires, médicamenteuses, substances et agents chimiques, interactions toxiques et entre maladies. L’accès aux diagnostics dépend du consentement, de l’éthique, de l’automatisation et des compromissions informatiques. | X-T7, C-D98 à C-D100 |
+| X-D25 | La conception distingue le corps réel, le dossier médical limité aux examens et le rapport opérationnel transmis selon l’éthique. Les capacités physiques ne se confondent pas avec l’utilité professionnelle. Le service médical complet, le raccord nutritionnel progressif et les prothèses ou régénérations avancées restent des développements ultérieurs ; aucune fatigue alimentaire ne doit être comptée deux fois. | X-T7, X-D23, X-D24 et C-M49 |
 
 ## Contraintes observées dans le jeu
 
@@ -37,5 +39,5 @@
 
 | N° | Proposition |
 |---|---|
-| X-D5 | Distinguer une pièce par son usage, un compartiment par son étanchéité et un module par ses interfaces de raccordement. Plusieurs usages peuvent partager un compartiment. |
+| X-D5 | Distinguer une pièce par son usage, un compartiment par son étanchéité et un module par ses interfaces d’accès et de maintenance. Plusieurs usages peuvent partager un compartiment. |
 | X-D6 | Décrire chaque type de local par son encombrement, ses besoins en accès et en maintenance, ses raccordements, ses risques et ses contraintes de voisinage. La grille, le nombre de ponts et les dimensions restent à discuter. |
