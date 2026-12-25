@@ -95,9 +95,9 @@ La suite complète n'a pas été relancée. Le résultat CI de `0c2d4e0` n'est p
 
 Sur la révision `586a018`, la pesée suit la poussée obtenue du volume. `tests.test_campagne.Accelerations`, le combat de page, la manœuvre de combat et `tests.test_espace` : succès. La suite complète n'a pas été relancée.
 
-## Lot vol et poussée de combat
+## Lot `cabb6f0`
 
-Essais ciblés sur l'arbre de ce lot, avant le commit :
+Essais ciblés sur le code de `cabb6f0` :
 
 - le premier voyage Terre–Lune atteint l'enveloppe ;
 - la position solaire est celle de `Vol3D` ;
