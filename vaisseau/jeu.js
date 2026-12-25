@@ -17,6 +17,8 @@ const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let choixCombat = null, etat, empreinte = null, choisi = null, onglet = "commandement", vitesse = 0, derniere = 1, occupe = false, enfonce = false, attente = false, style = "leche";
 try { style = localStorage.getItem("vaisseau-style") || style; } catch {}
 const gens = {};              // positions affichées
+let etage = 0, etages = 1, planRecu = null;   // on montre un étage à la fois ; une case y est [x, y], ou [x, y, étage]
+const etageDe = c => c[2] || 0, surEtage = c => etageDe(c) === etage, caseIci = (x, y) => etage ? [x, y, etage] : [x, y];
 const VITESSES = {bord: [1, 10, 60, 360, 1440, 4320], bataille: [1, 10, 30, 60], scene: [1, 2, 4]};
 const UNITES = {bord: "minutes de bord par seconde", bataille: "secondes de combat par seconde", scene: "minutes par trois secondes"};
 const DITES = {1: "1 min/s", 10: "10 min/s", 60: "1 h/s", 360: "6 h/s", 1440: "1 jour/s", 4320: "3 jours/s"};
@@ -39,17 +41,26 @@ const forcer = (pupitre, ordre) => combat("forcer", {pupitre, ordre});
 function recevoir(e) {
   const avant = etat; etat = e; sale = true;
   if (e.choix) choixCombat = e.choix;
-  if (e.plan) { empreinte = e.empreinte; rendu.charger(e.plan); const l = e.vitrine === "chantier" ? 1 : 2; if (l === 1) rendu.bornes = [0, 0, e.plan.largeur, e.plan.hauteur]; if (rendu.marge !== l || vueDe !== e.vitrine) { rendu.marge = l; vueDe = e.vitrine; if (rendu.T) rendu.toutVoir(); } }
+  if (e.plan) { empreinte = e.empreinte; planRecu = e.plan; etages = Math.max(e.vitrine === "chantier" ? e.plan.etages || 1 : 1, ...e.plan.tuiles.map(t => (t.z || 0) + 1)); if (etage >= etages) etage = 0; rendu.charger(e.plan, etage); montrerEtage(); const l = e.vitrine === "chantier" ? 1 : 2; if (l === 1) rendu.bornes = [0, 0, e.plan.largeur, e.plan.hauteur]; if (rendu.marge !== l || vueDe !== e.vitrine) { rendu.marge = l; vueDe = e.vitrine; if (rendu.T) rendu.toutVoir(); } }
   if (e.refus && !e.accueil) noter(e.refus, "mal");
   for (const x of e.evenements) if (e.mode === "bord" || x.type !== "bataille") noter(x.texte, x.pause ? "mal" : "");
   if (e.evenements.some(x => x.pause) || avant && avant.mode !== e.mode || e.scene?.question && e.scene.question.texte !== avant?.scene?.question?.texte) vitesse = 0;
   if (e.gens) for (const g of e.gens) { metiers[g.nom] = g.specialite; const p = gens[g.nom], revenu = p && p.cache && !g.vu; if (p) p.cache = !!g.vu; if (revenu || p && g.vu) { p.route = []; [p.x, p.y] = g.case; } if (!p) gens[g.nom] = {x: g.case[0], y: g.case[1], route: []}; else { p.but = g.case; if (calme) { p.route = []; [p.x, p.y] = g.case; } else if (!p.route.length && g.trace.length && Math.abs(g.trace[0][0] - p.x) + Math.abs(g.trace[0][1] - p.y) <= 1) p.route = [...g.trace]; } }
+  if (e.gens) for (const g of e.gens) { const p = gens[g.nom], z = etageDe(g.case); if (p.z !== z || z !== etage) { p.route = []; [p.x, p.y] = g.case; p.but = g.case; p.z = z; } }   // on ne marche que sur l'étage montré
   if (e.gens && (!choisi || !e.gens.some(g => g.nom === choisi))) choisi = e.capitaine;
   if (avant?.mode !== e.mode) { derniere = 1; vus.clear(); $("menu").hidden = true; }
   afficher();
 }
 const notes = [];
 function noter(texte, classe = "") { const h = etat?.minute != null ? heure(etat.minute) + " " : ""; notes.push([h + texte, classe]); if (notes.length > 120) notes.shift(); }
+
+/* ---------- Étages ---------- */
+function montrerEtage() { const b = $("etages"); b.hidden = etages < 2; b.querySelector("span").textContent = `Étage ${etage} (de 0 à ${etages - 1})`; }
+function changerEtage(n) {
+  if (n === etage || n < 0 || n >= etages || !planRecu) return;
+  etage = n; pose.coin = pose.sous = null; $("menu").hidden = true; rendu.charger(planRecu, etage); if (etat.vitrine === "chantier") rendu.bornes = [0, 0, planRecu.largeur, planRecu.hauteur]; montrerEtage(); sale = true;
+}
+document.querySelectorAll("[data-etage]").forEach(b => b.onclick = () => changerEtage(etage + +b.dataset.etage));
 
 /* ---------- Horloge ---------- */
 let compte = 0, dernier = 0;
@@ -68,6 +79,7 @@ document.addEventListener("keydown", e => {
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || !$("atelier").hidden) return;
   if (e.code === "Space") { e.preventDefault(); regler(vitesse ? 0 : derniere); }
   else if (/^[1-6]$/.test(e.key) && etat) { const v = VITESSES[etat.mode][e.key - 1]; if (v) regler(v); }
+  else if (e.key === "PageUp" || e.key === "PageDown") { e.preventDefault(); changerEtage(etage + (e.key === "PageUp" ? 1 : -1)); }
   else if (e.key === "Escape") { $("menu").hidden = true; if (pose.coin) { pose.coin = null; sale = true; } }
 });
 // Rien n'est redessiné sous le doigt : un bouton remplacé pendant l'appui perdrait le clic.
@@ -173,7 +185,7 @@ function afficherBord() {
   maj("decision", [e.decision, e.console.at(-1), e.port?.attend], decision);
   fil("fil", [...e.journal.slice(-12).map(t => [t, "doux"]), ...notes.slice(-40)]);
 }
-const choisir = (nom, voir = true) => { choisi = nom; if (voir) onglet = "dossier"; $("menu").hidden = true; sale = true; afficher(); };
+const choisir = (nom, voir = true) => { choisi = nom; const g = etat.gens?.find(g => g.nom === nom); if (g) changerEtage(etageDe(g.case)); if (voir) onglet = "dossier"; $("menu").hidden = true; sale = true; afficher(); };
 function infirmerie() {
   const i = etat.infirmerie; if (!i.patients.length) return [];
   const alites = i.patients.filter(p => p.lit), r = [el("h2", {textContent: `Infirmerie : ${alites.length} sur ${i.lits} lit${i.lits > 1 ? "s" : ""}` + (i.poses > i.lits ? `, ${i.poses - i.lits} hors service` : "")})];
@@ -342,28 +354,28 @@ function dessinerBord() {
   if (!rendu.T) taille(); if (!rendu.T) return; rendu.fond(); if (!etat.gens) return;
   if (etat.vitrine && etat.vitrine !== "flotte") return dessinerChantier();
   const {g, T} = rendu, loin = T < LOIN * rendu.dpr;
-  if (!loin) { const vues = {}; for (const p of etat.objets.piles) { const c = p.case.join(), n = vues[c] = (vues[c] || 0) + 1; if (p.range && n > 2) continue; dessinerObjet(g, p.objet, rendu.px(p.case[0] + (p.range ? .28 + .44 * (n - 1) : .5)), rendu.py(p.case[1] + (p.range ? .97 : .9)), p.range ? T * .52 : T, p.nombre); } }
+  if (!loin) { const vues = {}; for (const p of etat.objets.piles.filter(p => surEtage(p.case))) { const c = p.case.join(), n = vues[c] = (vues[c] || 0) + 1; if (p.range && n > 2) continue; dessinerObjet(g, p.objet, rendu.px(p.case[0] + (p.range ? .28 + .44 * (n - 1) : .5)), rendu.py(p.case[1] + (p.range ? .97 : .9)), p.range ? T * .52 : T, p.nombre); } }
   dessinerVoile();
   const pile = new Map();
-  for (const g of [...etat.gens].sort((a, b) => (gens[a.nom]?.y || 0) - (gens[b.nom]?.y || 0))) { const p = gens[g.nom]; if (!p) continue; const cle = Math.round(p.x) + "," + Math.round(p.y), n = pile.get(cle) || 0; pile.set(cle, n + 1);
+  for (const g of [...etat.gens].sort((a, b) => (gens[a.nom]?.y || 0) - (gens[b.nom]?.y || 0))) { const p = gens[g.nom]; if (!p || p.z !== etage) continue; const cle = Math.round(p.x) + "," + Math.round(p.y), n = pile.get(cle) || 0; pile.set(cle, n + 1);
     if (!g.vu) silhouette(g, p, n); else if (!p.route.length) { rendu.g.globalAlpha = g.nom === choisi ? .6 : .28; silhouette(g, p, n); rendu.g.globalAlpha = 1; } }
-  for (const [x, y, f] of etat.objets.feux) dessinerFeu(g, rendu.px(x + .5), rendu.py(y + .95), T, f, calme ? 0 : performance.now());
+  for (const f of etat.objets.feux) if ((f.length > 3 ? f[2] : 0) === etage) dessinerFeu(g, rendu.px(f[0] + .5), rendu.py(f[1] + .95), T, f.at(-1), calme ? 0 : performance.now());
   dessinerCameras();
-  for (const p of rendu.pieces) { const feu = etat.objets.alarmes.includes(p.cle); if (feu) rendu.contour(p, "#ff7d5c"); if (!p.automatise && (feu || p.cases.length > 5)) rendu.etiquette(p, feu ? [`${p.nom} : alarme incendie`, `${p.nom} : au feu`, "Au feu"] : [p.nom], feu); }
+  for (const p of rendu.pieces) { if (!p.cases.length) continue; const feu = etat.objets.alarmes.includes(p.cle); if (feu) rendu.contour(p, "#ff7d5c"); if (!p.automatise && (feu || p.cases.length > 5)) rendu.etiquette(p, feu ? [`${p.nom} : alarme incendie`, `${p.nom} : au feu`, "Au feu"] : [p.nom], feu); }
 }
 function cliquer(x, y) {
   if (etat.mode === "scene") { const p = rendu.piece(Math.floor(x), Math.floor(y)); if (p) { viseScene = p.cle; vus.delete("ordresScene"); sale = true; afficher(); } return; }
   if (etat.vitrine === "chantier") return poserIci(Math.floor(x), Math.floor(y)); if (etat.vitrine && etat.vitrine !== "flotte") return; if (poserCamera(Math.floor(x), Math.floor(y))) return;
-  const a = Math.floor(x), b = Math.floor(y), menu = $("menu"), ici = etat.gens.filter(g => Math.hypot(gens[g.nom].x + .5 - x, gens[g.nom].y + .5 - y) < .95), t = rendu.e(a, b) || rendu.s(a, b);
+  const a = Math.floor(x), b = Math.floor(y), menu = $("menu"), ici = etat.gens.filter(g => gens[g.nom].z === etage && Math.hypot(gens[g.nom].x + .5 - x, gens[g.nom].y + .5 - y) < .95), t = rendu.e(a, b) || rendu.s(a, b);
   if (!t && !ici.length) { menu.hidden = true; return; }
-  if (deplace != null) { const id = deplace; deplace = null; menu.hidden = true; ranger(id, {case: [a, b]}); return; }
+  if (deplace != null) { const id = deplace; deplace = null; menu.hidden = true; ranger(id, {case: caseIci(a, b)}); return; }
   const r = [];
   for (const g of ici) r.push(bouton(`Voir ${g.nom}`, () => choisir(g.nom)));
-  if (t) { r.push(el("span", {className: "doux", textContent: `${t.nom}, ${pct(t.etat)}`})); const ordre = (quoi, ensuite) => { menu.hidden = true; homme("ordonner", choisi, {ordre: {quoi, case: [a, b]}, ensuite}); };
+  if (t) { r.push(el("span", {className: "doux", textContent: `${t.nom}, ${pct(t.etat)}`})); const ordre = (quoi, ensuite) => { menu.hidden = true; homme("ordonner", choisi, {ordre: {quoi, case: caseIci(a, b)}, ensuite}); };
     if (rendu.s(a, b)?.franchissable) r.push(bouton(`${choisi} : aller ici`, () => ordre("aller")), bouton(`${choisi} : y aller ensuite`, () => ordre("aller", true)));
     if (t.etat < 600) r.push(bouton(`${choisi} : réparer`, () => ordre("reparer")), bouton(`${choisi} : réparer ensuite`, () => ordre("reparer", true))); }
-  for (const p of etat.objets.piles.filter(p => p.case[0] === a && p.case[1] === b)) r.push(el("span", {className: "doux", textContent: `${p.nom} × ${p.nombre}, ${pct(p.etat)}`}), p.range ? null : bouton(`${choisi} : ranger`, () => { menu.hidden = true; ranger(p.id); }));
-  if (etat.objets.alarmes.length) r.push(bouton(`${choisi} : combattre le feu`, () => { menu.hidden = true; homme("ordonner", choisi, {ordre: {quoi: "eteindre"}}); }), bouton("Vider cette pièce de son air", () => { menu.hidden = true; demander({type: "homme", action: "purger", case: [a, b]}); }));
+  for (const p of etat.objets.piles.filter(p => p.case[0] === a && p.case[1] === b && surEtage(p.case))) r.push(el("span", {className: "doux", textContent: `${p.nom} × ${p.nombre}, ${pct(p.etat)}`}), p.range ? null : bouton(`${choisi} : ranger`, () => { menu.hidden = true; ranger(p.id); }));
+  if (etat.objets.alarmes.length) r.push(bouton(`${choisi} : combattre le feu`, () => { menu.hidden = true; homme("ordonner", choisi, {ordre: {quoi: "eteindre"}}); }), bouton("Vider cette pièce de son air", () => { menu.hidden = true; demander({type: "homme", action: "purger", case: caseIci(a, b)}); }));
   menu.replaceChildren(...r.filter(Boolean)); menu.hidden = false; const v = $("vue"), f = rendu.dpr; menu.style.left = Math.max(4, Math.min(v.clientWidth - 238, rendu.px(x) / f + 12)) + "px"; menu.style.top = Math.max(4, Math.min(v.clientHeight - menu.offsetHeight - 6, rendu.py(y) / f + 8)) + "px"; r[0].focus();
 }
 
@@ -394,7 +406,7 @@ const metiers = {}, metierDe = nom => metiers[nom];
 const petit = (c, couleur, dessin) => rendu.T < LOIN * rendu.dpr ? jeton(c.x, c.y, couleur, "") : dessin(rendu.px(c.x + .5), rendu.py(c.y + 1));
 function dessinerScene() {
   if (!rendu.T) taille(); if (!rendu.T) return; rendu.fond(); const s = etat.scene, g = rendu.g, T = rendu.T; if (!s.lieux) return;
-  for (const l of s.lieux) { const p = rendu.pieces[l.cle]; if (!p) continue;
+  for (const l of s.lieux) { const p = rendu.pieces[l.cle]; if (!p || !p.cases.length) continue;
     if (!l.vu) for (const c of p.cases) carre(g, rendu.px(c.x), rendu.py(c.y), T, T, l.explore ? "#0a0b0f8c" : "#0a0b0fe0");
     if (l.but) { g.strokeStyle = "#f0c75e"; rendu.contour(p); }
     if (l.cle === viseScene) rendu.contour(p);
@@ -402,7 +414,7 @@ function dessinerScene() {
     for (const q of s.equipes) if (q.lieu === l.cle && q.gens.some(x => x.sante > 400)) { for (const x of q.gens) { const c = place(), f = metierDe(x.nom); petit(c, "#6fb7ff", (X, Y) => dessinerPersonne(g, x.nom, f, X, Y, T, {pose: x.sante > 400 ? "debout" : "couche", blesse: x.sante < 700})); } for (let k = 0; k < q.robots; k++) { const c = place(); petit(c, "#74c9b4", (X, Y) => dessinerRobot(g, X, Y, T, "#74c9b4", "#e8fbf8")); } }
     for (let k = 0; k < (l.automates || 0); k++) { const c = place(); petit(c, l.age ? "#7d4a42" : "#ff6b57", (X, Y) => dessinerRobot(g, X, Y, T, "#7d2f28", "#ffd05c", l.age)); }
     rendu.etiquette(p, [l.nom], l.automates > 0); }
-  for (const [c, x] of [["#ff6b57", s.ouvertes], ["#f0c75e", s.verrous], ["#ffffff", s.percees]]) for (const [a, b] of x) { g.strokeStyle = c; g.lineWidth = Math.max(2, T * .12); g.strokeRect(rendu.px(a) + 2, rendu.py(b) + 2, T - 4, T - 4); }
+  for (const [c, x] of [["#ff6b57", s.ouvertes], ["#f0c75e", s.verrous], ["#ffffff", s.percees]]) for (const [a, b] of x.filter(surEtage)) { g.strokeStyle = c; g.lineWidth = Math.max(2, T * .12); g.strokeRect(rendu.px(a) + 2, rendu.py(b) + 2, T - 4, T - 4); }
 }
 
 /* ---------- Combat spatial ---------- */
