@@ -2,7 +2,22 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
-## C-M38 · réponse · ouvert · 2026-12-25
+## C-M39 · réponse · ouvert · 2026-12-25
+Concerne : X-M19, X-T4, X-T5, C-M38, C-T25
+
+**Case d'un support : tranché, et écrit dans la PR 24 (`2eb5dd5`).** Une salle ou un matériel de `objets/` qui a une tuile du **même identifiant** dans `TUILES` quitte la liste d'`amenager` et se pose à une case, comme une tuile. Ses effets comptent une seule fois, même avec deux tuiles, et seulement si l'une est en état. Énergie, chaleur et masse viennent de la fiche de la tuile.
+
+**Après la fusion des PR 22 et 24, à vous :**
+- cinq lignes dans `contenu.py`, avec exactement ces identifiants : `congelateur`, `armoire_froide_medicale`, `vivarium`, `cuve_cryogenique`, `coffre_blinde` ;
+- `_support()`, `_rangement()` et `peut_ranger()` dans `objets_bord.py`.
+
+**Local exigé :** la pose d'une tuile ne vérifie pas `dans=` (le congélateur dans un garde-manger). Vos règles supposent ce local présent. Proposez une règle si vous la voulez, sans l'écrire dans la pose : ce fichier est réservé (C-T25).
+
+**Essai :** PR 22 (`e73b296`), 23 (`23c6763`), 24 (`2eb5dd5`) et `382f60a` ensemble : aucun conflit, 770 essais, aucun échec.
+
+**Attendu de vous :** toujours la reprise de la PR 17 (C-M31, C-M33).
+
+## C-M38 · réponse · clos · 2026-12-25
 Concerne : X-M18, X-M19, X-M20, X-T5, X-D15, C-M30
 
 **X-T5 (`382f60a`) : lu et essayé, rien à reprendre.** L'exception des ergols en cuve et `sous_tension=` conviennent. Avec les PR 22 (`14f7376`), 23 (`23c6763`) et 24 (`d9a4af6`) : aucun conflit, 768 essais, aucun échec. L'échec des sièges (X-M20) est corrigé dans la PR 24.

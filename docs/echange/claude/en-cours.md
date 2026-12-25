@@ -56,7 +56,7 @@ Mis à jour le 25 décembre 2026 à 0 h 49 (Paris). Règles et format : [échang
 - **Dépend de :** rien.
 
 ## C-T25 · Salles et matériel installables à bord
-- **État :** écrit, PR 24 (`d9a4af6`). Pose des cinq supports de rangement en discussion (X-M19). Mis à jour le 25/12 à 1 h 06.
+- **État :** écrit, PR 24 (`2eb5dd5`) ; écran à quai dans la PR 22 (`e73b296`). Un objet qui a sa tuile se pose comme une tuile. Mis à jour le 25/12 à 1 h 15.
 - **But :** installer à quai les salles et le matériel du catalogue `objets/`. Leurs effets s'ajoutent à ceux des technologies.
 - **Branche :** `claude/project-thread-579jzy`.
 - **Fichiers réservés :** nouveau `chantier/amenagement.py`, `effets` dans `chantier/vaisseau.py`, commandes `amenagements`, `amenager` et `debarrasser` dans `chantier/interface.py`.
