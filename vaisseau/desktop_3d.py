@@ -5,17 +5,22 @@ une copie indépendante de la partie de carrière : il ne modifie pas sa sauvega
 """
 import json
 import math
+import sys
+import argparse
 from copy import deepcopy
 from pathlib import Path
 from itertools import product
 
-from PySide6.QtCore import Qt, QPointF, QRectF, Signal
+from PySide6.QtCore import Qt, QPointF, QRectF, Signal, QTimer
 from PySide6.QtGui import QPainter, QColor, QPen, QBrush, QPolygonF
 from PySide6.QtWidgets import (QDialog,QWidget,QVBoxLayout,QHBoxLayout,QGridLayout,
     QPushButton,QLabel,QComboBox,QSpinBox,QDoubleSpinBox,QCheckBox,QSplitter,
-    QScrollArea,QFileDialog,QMessageBox,QInputDialog,QGroupBox,QFormLayout)
+    QScrollArea,QFileDialog,QMessageBox,QInputDialog,QGroupBox,QFormLayout,QApplication,QPlainTextEdit)
 
 from chantier import contenu as CT, machines
+from chantier.simulation3d import Simulation3D
+from chantier.capacites3d import valider, fiche
+from .partie3d import Partie3D
 from chantier.spatial3d import (G,C,PAS,ZERO,AXES,NOMS_AXES,VARIANTES,PROTECTIONS,
     Plan3D,Vol3D,Propulseur,Tambour,ChampCentral,Objet,Cellule,Surface,add,sub,mul,dot,cross,unit,norme,pesanteur)
 
@@ -192,6 +197,8 @@ class Toile3D(QWidget):
             cell=self.plan.cases[c]
             couleur=COULEURS.get(cell.type,"#536677")
             if cell.etat<300: couleur="#844849"
+            if cell.accessible and hasattr(self,"sim") and not self.sim.respirable(c):couleur="#783a45"
+            if hasattr(self,"sim") and c in self.sim.feux:couleur="#a84a26"
             if self.mode=="coupe":
                 ajouter(face(c,n,0),c,couleur,"#28394a")
                 # Les six faces sont inspectables ; celles vues de côté ont un bord.
@@ -257,6 +264,10 @@ class Toile3D(QWidget):
             p.drawEllipse(q,4.5,4.5)
             if scale>22:
                 p.setPen(QColor("#eaf1f8")); p.drawText(q+QPointF(6,-3),g.nom)
+        if hasattr(self,"sim"):
+            for c,f in self.sim.feux.items():
+                if c not in visibles:continue
+                q=proj(c);p.setPen(QPen(QColor("#ffbc66"),2));p.setBrush(QColor("#e26b38"));p.drawEllipse(q,4+4*f,4+4*f)
         # Propulseurs et axes de force en 3D.
         for moteur in self.vol.propulseurs:
             pos=mul(add(moteur.position,self.plan.origine),1/PAS)
@@ -287,14 +298,21 @@ class Toile3D(QWidget):
 
 
 class Atelier3D(QDialog):
-    def __init__(self,plan,vol,parent=None):
+    def __init__(self,plan,vol,parent=None,partie=None):
         super().__init__(parent)
-        self.plan,self.vol=plan,vol
-        self.setWindowTitle("Le Vaisseau · atelier et banc de vol 3D expérimental")
+        self.partie=partie or Partie3D(Simulation3D(plan,vol))
+        self.sim=self.partie.sim
+        self.plan,self.vol=self.sim.plan,self.sim.vol
+        self.signature_moteurs=None
+        self.horloge=QTimer(self)
+        self.horloge.setInterval(500)
+        self.horloge.timeout.connect(self.tick)
+        self.finished.connect(lambda _:self.horloge.stop())
+        self.setWindowTitle("Le Vaisseau · commandement 3D")
         self.resize(1380,870)
         self.setStyleSheet("QWidget{background:#121c29;color:#e3eaf3} QGroupBox{border:1px solid #35495e;margin-top:12px;padding-top:8px} QGroupBox::title{subcontrol-origin:margin;left:8px} QPushButton,QComboBox,QSpinBox,QDoubleSpinBox{background:#223449;border:1px solid #435b72;padding:5px} QPushButton:hover{background:#36536c}")
         l=QVBoxLayout(self)
-        avis=QLabel("Banc d'essai indépendant : modifications, crédits, équipage et vol ne sont pas appliqués à la carrière.")
+        avis=QLabel("Moteur 3D actif · temps, ressources, équipage, construction et vol partagent le même état.")
         avis.setWordWrap(True); l.addWidget(avis)
         bar=QHBoxLayout();l.addLayout(bar)
         self.bouton(bar,"Vue 3D",lambda:self.toile.basculer("orbite"))
@@ -307,15 +325,17 @@ class Atelier3D(QDialog):
         self.coque.toggled.connect(self._coque)
         self.bouton(bar,"Sauver le projet",self.sauver)
         self.bouton(bar,"Ouvrir un projet",self.ouvrir)
-        self.bouton(bar,"Retour au jeu",self.accept)
+        self.bouton(bar,"Quitter",self.accept)
         split=QSplitter();l.addWidget(split,1)
-        self.toile=Toile3D(plan,vol);split.addWidget(self.toile)
+        self.toile=Toile3D(self.plan,self.vol);self.toile.sim=self.sim;split.addWidget(self.toile)
         self.toile.change.connect(self.actualiser)
         self.toile.selection.connect(lambda c:self.actualiser())
         scroll=QScrollArea();scroll.setWidgetResizable(True)
         panneau=QWidget();self.pan=QVBoxLayout(panneau);scroll.setWidget(panneau);split.addWidget(scroll)
         split.setSizes([850,490])
         self.info=QLabel();self.info.setWordWrap(True);self.pan.addWidget(self.info)
+        self.autonomie()
+        self.commandement()
         self.construction()
         self.equipage()
         self.propulsion()
@@ -331,9 +351,9 @@ class Atelier3D(QDialog):
     def executer(self,f):
         try:
             self.message.setText("")
-            f();self.actualiser();self.toile.update()
-        except (ValueError,KeyError,OSError,TypeError) as e:
-            self.message.setText(str(e))
+            f();self.synchroniser();self.actualiser();self.toile.update()
+        except (ValueError,KeyError,OSError,TypeError,OverflowError) as e:
+            self.horloge.stop();self.synchroniser();self.actualiser();self.message.setText(str(e))
     def groupe(self,t):
         b=QGroupBox(t);l=QVBoxLayout(b);self.pan.addWidget(b);return l
     def liste(self,l,items):
@@ -352,22 +372,81 @@ class Atelier3D(QDialog):
     def _coque(self,v):
         self.toile.coque=v;self.toile.update()
 
+    def synchroniser(self):
+        self.sim=self.partie.sim
+        self.sim.reconcilier();self.sim.alimenter()
+        self.plan,self.vol=self.sim.plan,self.sim.vol
+        self.toile.plan,self.toile.vol,self.toile.sim=self.plan,self.vol,self.sim
+        sig=tuple((p.source,p.nom) for p in self.vol.propulseurs)
+        if hasattr(self,"moteur") and sig!=self.signature_moteurs:
+            self.signature_moteurs=sig;self.liste_moteurs()
+
+    def autonomie(self):
+        l=self.groupe("Horloge · exploitation autonome")
+        self.vitesse_sim=self.liste(l,[("1 seconde / pas",1),("5 secondes / pas",5),("30 secondes / pas",30),("60 secondes / pas",60)])
+        self.vitesse_sim.setCurrentIndex(1)
+        rang=QHBoxLayout();l.addLayout(rang)
+        self.bouton(rang,"Démarrer",self.horloge.start)
+        self.bouton(rang,"Pause",self.horloge.stop)
+        self.bouton(rang,"Pas +5 s",lambda:self.avancer_de(5))
+        self.info_sim=QLabel();self.info_sim.setWordWrap(True);l.addWidget(self.info_sim)
+        self.journal_sim=QPlainTextEdit();self.journal_sim.setReadOnly(True);self.journal_sim.setMaximumHeight(155);l.addWidget(self.journal_sim)
+        self.bouton(l,"Ouvrir / fermer la porte",lambda:self.sim.porte(self.case(),not self.sim.portes.get(self.case(),False)))
+        self.bouton(l,"Incident : incendie",lambda:self.sim.allumer(self.case()))
+        self.bouton(l,"Incident : brèche sur la face",lambda:self.sim.breche(self.case(),self.face(self.face_montage)))
+        self.bouton(l,"Colmater avec un composant",lambda:self.sim.colmater(self.case(),self.face(self.face_montage)))
+        self.bouton(l,"Livraison d'essai de ressources",self.livraison)
+
+    def livraison(self):
+        k,ok=QInputDialog.getText(self,"Livraison explicite","Ressource (rations, eau, air, composants, médicaments…)")
+        if not ok or not k.strip():return
+        n,ok=QInputDialog.getDouble(self,"Quantité","Quantité livrée",10,0,1e9,2)
+        if ok:self.sim.ravitailler(k.strip(),n)
+
+    def tick(self):
+        try:
+            self.avancer_de(self.vitesse_sim.currentData())
+            self.actualiser();self.toile.update()
+        except (ValueError,KeyError,OverflowError) as e:
+            self.horloge.stop();self.synchroniser();self.message.setText(str(e))
+        if self.partie.mission and self.partie.mission["phase"]=="decision":self.horloge.stop()
+
+    def avancer_de(self,dt):
+        try:self.partie.avancer(dt)
+        finally:self.synchroniser()
+
+    def commandement(self):
+        l=self.groupe("Commandement · mission")
+        self.info_mission=QLabel();self.info_mission.setWordWrap(True);l.addWidget(self.info_mission)
+        self.bouton(l,"Appareiller pour la mission proposée",self.partie_partir)
+        self.bouton(l,"Déléguer la navigation",lambda:self.partie.navigation(True))
+        self.bouton(l,"Reprendre la main",lambda:self.partie.navigation(False))
+        self.choix_mission=self.liste(l,[])
+        self.bouton(l,"Valider la décision",lambda:self.partie.choisir(self.choix_mission.currentData()))
+        self._signature_choix=None
+
+    def partie_partir(self):
+        self.horloge.stop();self.partie.partir()
+
     def construction(self):
         l=self.groupe("Construction · étages et faces")
         self.bouton(l,"Ajouter un étage dans le sens de la vue",self.ajouter_etage)
         self.bouton(l,"Ajouter un volume adjacent",self.ajouter_volume)
+        self.bouton(l,"Fermer les faces manquantes",self.sim_enveloppe)
         self.face_montage=self.axe(l,"Normale intérieure de la surface")
         self.materiau=self.liste(l,[(v["nom"],k) for k,v in CT.MATERIAUX.items()])
         self.bouton(l,"Créer / modifier la paroi sur cette face",lambda:self.plan.ajouter_surface(self.case(),self.face(self.face_montage),self.materiau.currentData()))
         self.bouton(l,"Ouvrir un passage sur cette face",lambda:self.plan.ajouter_surface(self.case(),self.face(self.face_montage),self.materiau.currentData(),True))
         self.objet=self.liste(l,[("Fauteuil à accélération","fauteuil"),("Caisson de protection","caisson")]+
-            [(f["nom"],k) for k,f in CT.TUILES.items() if f["couche"]=="equipement" and f["lieu"]=="interieur"])
+            [(f["nom"],k) for k,f in CT.TUILES.items() if f["couche"]=="equipement"])
         self.variante=self.liste(l,[(v["nom"]+f" · ×{v['prix']:.2f}",k) for k,v in VARIANTES.items()])
         self.prix=QLabel();l.addWidget(self.prix)
         for w in (self.objet,self.variante,self.materiau):
             w.currentIndexChanged.connect(lambda _:self.afficher_prix())
         self.bouton(l,"Monter l'objet sur la face choisie",self.poser)
         self.bouton(l,"Retirer l'objet de la face choisie",self.retirer)
+        self.bouton(l,"Créer un équipement par capacités JSON",self.objet_personnalise)
+        self.bouton(l,"Activer / désactiver la machine de cette face",self.activer_machine)
 
     def fiche_objet(self):
         k=self.objet.currentData(); materiau=self.materiau.currentData()
@@ -383,7 +462,7 @@ class Atelier3D(QDialog):
             nom=f["nom"]
         variante=self.variante.currentData()
         masse*= {"pont":1.,"arrime":1.15,"renforce":1.35,"haute_g":1.7}[variante]
-        return Objet(nom,self.face(self.face_montage),prix,variante,k,masse)
+        return Objet(nom,self.face(self.face_montage),prix,variante,k,masse,materiau=materiau)
 
     def afficher_prix(self):
         try:
@@ -391,14 +470,28 @@ class Atelier3D(QDialog):
         except ValueError as e:self.prix.setText(str(e))
 
     def masse_change(self,avant,position=None):
-        delta=self.plan.masse_ajoutee-avant
-        # Centre de masse estimé à partir de la zone ajoutée ou modifiée.
-        ancien=self.vol.masse
-        c=self.toile.selectionnee
-        pos=position if position is not None else self.plan.position(c) if c in self.plan.cases else self.vol.centre_masse
-        self.vol.masse_seche=max(1.,self.vol.masse_seche+delta)
-        self.vol.centre_masse=mul(add(mul(self.vol.centre_masse,ancien),mul(pos,self.vol.masse-ancien)),1/self.vol.masse)
-        self.vol.inertie=masse_inertie(self.plan,self.vol.masse)
+        # La masse appartient à Simulation3D, pas au client graphique.
+        self.synchroniser()
+
+    def sim_enveloppe(self):
+        self.sim.fermer_enveloppe()
+
+    def objet_personnalise(self):
+        texte,ok=QInputDialog.getMultiLineText(self,"Équipement déclaratif","Nom, masse en kg, prix et capacités JSON", 
+            '{"nom":"Distributeur","masse":20,"prix":50,"capacites":{"services":{"soif":1},"energie":-1}}')
+        if not ok:return
+        d=json.loads(texte);caps=valider(d["capacites"])
+        nom=str(d["nom"]).strip()
+        if not nom:raise ValueError("Nom vide")
+        o=Objet(nom,self.face(self.face_montage),float(d["prix"]),self.variante.currentData(),
+                "personnalise",float(d["masse"]),materiau=self.materiau.currentData(),capacites=caps)
+        self.sim.poser(self.case(),o)
+
+    def activer_machine(self):
+        c=self.case();n=self.face(self.face_montage)
+        o=next((x for x in self.plan.cases[c].objets if x.face==n),None)
+        if not o:raise ValueError("Aucune machine sur cette face")
+        o.actif=not o.actif
 
     def ajouter_etage(self):
         t=self.toile;a=self.plan.masse_ajoutee
@@ -419,7 +512,7 @@ class Atelier3D(QDialog):
 
     def poser(self):
         a=self.plan.masse_ajoutee
-        self.plan.poser(self.case(),self.fiche_objet());self.masse_change(a)
+        c=self.sim.poser(self.case(),self.fiche_objet());self.toile.selectionnee=c;self.masse_change(a)
 
     def retirer(self):
         c=self.case();cell=self.plan.cases[c];n=self.face(self.face_montage)
@@ -429,12 +522,14 @@ class Atelier3D(QDialog):
             raise ValueError("Protection occupée")
         a=self.plan.masse_ajoutee
         cell.objets.remove(o); self.plan.budget+=o.prix; self.plan.masse_ajoutee-=o.masse
+        if cell.type=="exterieur" and not cell.objets:del self.plan.cases[c];self.toile.selectionnee=None
         self.masse_change(a)
 
     def equipage(self):
         l=self.groupe("Équipage · déplacements et appuis")
         self.personne=self.liste(l,[(n,n) for n in self.plan.gens])
-        self.bouton(l,"Déplacer vers le volume sélectionné",lambda:self.plan.déplacer(self.personne.currentData(),self.case(),self.vol))
+        self.bouton(l,"Ordonner le déplacement",lambda:self.sim.ordonner(self.personne.currentData(),self.case()))
+        self.bouton(l,"Annuler l’ordre",lambda:setattr(self.sim.vies[self.personne.currentData()],"ordre",None))
         self.bouton(l,"Orienter les pieds sur la face choisie",lambda:self.plan.orienter(self.personne.currentData(),self.face(self.face_montage),self.prevision()))
         self.bouton(l,"Activer / retirer les bottes",self.bottes)
         r=QHBoxLayout();l.addLayout(r)
@@ -460,13 +555,18 @@ class Atelier3D(QDialog):
         r=QHBoxLayout();l.addLayout(r)
         self.bouton(r,"Viser 1 g axial",self.un_g)
         self.bouton(r,"Couper les moteurs",self.couper)
+        self.axe_auto=self.axe(l,"Axe de poussée souhaité")
+        self.g_auto=self.nombre(l,"Accélération cible (g)",.05,0,12,3)
+        self.axe_rot=self.axe(l,"Axe de rotation souhaité")
+        self.omega_auto=self.nombre(l,"Rotation cible (rad/s)",0,0,.2,3)
+        self.bouton(l,"Appliquer le pilotage automatique 6D",self.pilotage_auto)
         self.force_axe=self.axe(l,"Direction de force de la nouvelle tuyère")
         self.force=self.nombre(l,"Poussée (kN)",20,.001,100000,3)
         self.angle_max=self.nombre(l,"Débattement maximal (°)",0,0,90,1)
         self.ejection=self.nombre(l,"Éjection (km/s)",3,.001,100000,3)
         self.carburant=self.liste(l,[(k,k) for k in sorted(self.vol.ergols)]+[("Gaz d'essai","essai")])
         self.bouton(l,"Monter un propulseur / une rétrofusée (essai)",self.ajouter_moteur)
-        self.bouton(l,"Ajouter des ergols au banc (essai)",self.ajouter_ergols)
+        self.bouton(l,"Livraison d’ergols (essai)",self.ajouter_ergols)
         self.pas=self.nombre(l,"Avancer (s propres)",10,.01,3600,2)
         self.bouton(l,"Vérifier puis exécuter le pas",self.avancer)
         self.info_vol=QLabel();self.info_vol.setWordWrap(True);l.addWidget(self.info_vol)
@@ -481,11 +581,11 @@ class Atelier3D(QDialog):
     def lire_moteur(self):
         i=self.moteur.currentData()
         if i is None or not hasattr(self,"gaz"):return
-        p=self.vol.propulseurs[i];self.gaz.setValue(p.gaz*100)
-        dev=math.degrees(math.acos(max(-1,min(1,dot(p.axe,p.direction)))))
+        p=self.vol.propulseurs[i];gaz,d=self.sim.commandes.get(p.source,(p.gaz,p.direction));self.gaz.setValue(gaz*100)
+        dev=math.degrees(math.acos(max(-1,min(1,dot(p.axe,d)))))
         self.deviation.setValue(dev)
         a,b=self.base_tuyere(p.axe)
-        self.azimut.setValue(math.degrees(math.atan2(dot(p.direction,b),dot(p.direction,a))) if dev>1e-6 else 0)
+        self.azimut.setValue(math.degrees(math.atan2(dot(d,b),dot(d,a))) if dev>1e-6 else 0)
         self.limite.setText(f"{p.poussee/1000:g} kN · débattement {p.angle:g}° · ergol {p.carburant}")
 
     @staticmethod
@@ -501,37 +601,31 @@ class Atelier3D(QDialog):
         direction=add(mul(p.axe,math.cos(d)),mul(add(mul(a,math.cos(z)),mul(b,math.sin(z))),math.sin(d)))
         if self.gaz.value() and not self.plan.jet_libre(p.position,direction):
             raise ValueError("Jet obstrué par la structure : orientation impossible")
-        p.regler(self.gaz.value()/100,direction);self.lire_moteur()
+        if self.partie.mission:self.partie.mission["auto"]=False
+        self.sim.manuel(p.source,self.gaz.value()/100,direction);self.lire_moteur()
 
     def couper(self):
-        for p in self.vol.propulseurs:p.regler(0,p.direction)
-        self.lire_moteur()
+        if self.partie.mission:self.partie.mission["auto"]=False
+        self.sim.arreter();self.lire_moteur()
 
     def un_g(self):
-        self.couper()
-        ps=[p for p in self.vol.propulseurs if p.axe==(-1.,0.,0.) and self.vol.ergols.get(p.carburant,0)>0 and self.plan.jet_libre(p.position,p.axe)]
-        f=sum(p.poussee for p in ps)
-        if not f:raise ValueError("Aucun moteur axial alimenté")
-        taux=min(1.,self.vol.masse*G/f)
-        for p in ps:p.regler(taux,p.axe)
-        self.lire_moteur()
-        if taux==1 and f<self.vol.masse*G:
-            self.message.setText(f"Puissance insuffisante pour 1 g : maximum axial {f/self.vol.masse/G:.3f} g.")
+        if self.partie.mission:self.partie.mission["auto"]=False
+        self.sim.tenir((-G,0,0),ZERO)
+
+    def pilotage_auto(self):
+        if self.partie.mission:self.partie.mission["auto"]=False
+        self.sim.tenir(mul(self.face(self.axe_auto),self.g_auto.value()*G),mul(self.face(self.axe_rot),self.omega_auto.value()))
 
     def ajouter_moteur(self):
-        c=self.case(); k=self.carburant.currentData()
-        p=Propulseur(f"Tuyère d'essai {len(self.vol.propulseurs)+1} {c}",self.plan.position(c),
-            self.face(self.force_axe),self.force.value()*1000,self.ejection.value()*1000,k,self.angle_max.value())
-        if not self.plan.jet_libre(p.position,p.axe): raise ValueError("Le jet de la tuyère traverse la coque")
-        # Prix et masse de prototype, affichés avant validation ; pas de cadeau caché.
+        c=self.case();k=self.carburant.currentData()
+        axe=self.face(self.force_axe)
         cout=100+5*self.force.value()+2*self.angle_max.value()
         masse=50+2*self.force.value()
-        if cout>self.plan.budget:raise ValueError(f"Devis insuffisant : {cout:.1f} crédits")
-        if QMessageBox.question(self,"Tuyère expérimentale",f"Coût {cout:.1f} crédits ; masse {masse:.0f} kg. Confirmer ?")!=QMessageBox.StandardButton.Yes:return
-        a=self.plan.masse_ajoutee
-        self.plan.budget-=cout;self.plan.masse_ajoutee+=masse
-        self.vol.propulseurs.append(p);self.masse_change(a)
-        self.liste_moteurs();self.moteur.setCurrentIndex(len(self.vol.propulseurs)-1)
+        caps={"lieu":"exterieur","vide":True,"poussee":self.force.value(),"angle":self.angle_max.value(),
+              "ejection":self.ejection.value(),"carburant":k,"axe":list(axe)}
+        o=Objet("Tuyère 3D",axe,cout,"arrime","propulseur_essai",masse,capacites=caps)
+        if QMessageBox.question(self,"Nouvelle tuyère",f"Coût {o.prix:.1f} crédits ; masse {masse:.0f} kg. Confirmer ?")!=QMessageBox.StandardButton.Yes:return
+        self.toile.selectionnee=self.sim.poser(c,o);self.synchroniser()
 
     def ajouter_ergols(self):
         k=self.carburant.currentData()
@@ -539,25 +633,10 @@ class Atelier3D(QDialog):
         if ok:self.vol.ergols[k]=self.vol.ergols.get(k,0)+n;self.vol.inertie=masse_inertie(self.plan,self.vol.masse)
 
     def prevision(self):
-        v=deepcopy(self.vol);f,m=v.resultante()
-        v.acceleration=mul(f,1/v.masse)
-        iw=tuple(i*w for i,w in zip(v.inertie,v.omega))
-        v.alpha=tuple(x/i for x,i in zip(sub(m,cross(v.omega,iw)),v.inertie))
-        return v
+        return self.sim.prevision(self.sim._consignes())
 
     def avancer(self):
-        for p in self.vol.propulseurs:
-            if p.gaz and not self.plan.jet_libre(p.position,p.direction): raise ValueError("Jet obstrué : "+p.nom)
-        v=self.prevision()
-        r=self.plan.risques(v)
-        if r:raise ValueError("Mise en sécurité nécessaire avant accélération : "+" ; ".join(r[:8]))
-        # Évite un pas qui deviendrait dangereux après consommation ou rotation.
-        essai=deepcopy(self.vol);reste=self.pas.value()
-        while reste>1e-9:
-            dt=min(2.,reste);essai.avancer(dt);reste-=dt
-            r=self.plan.risques(essai)
-            if r:raise ValueError("Pas refusé : "+" ; ".join(r[:8]))
-        self.vol=essai;self.toile.vol=essai
+        self.avancer_de(self.pas.value())
 
     def gravite(self):
         l=self.groupe("Pesanteur · tambour local")
@@ -616,23 +695,71 @@ class Atelier3D(QDialog):
         if hasattr(self,"info_orbite"):
             ch=self.vol.champ
             self.info_orbite.setText(f"Altitude : {(norme(sub(self.vol.position,ch.centre))-ch.rayon)/1000:,.2f} km · champ faible newtonien" if ch else "Vol en espace plat (pas de corps central).")
+        vpersonne=self.sim.vies.get(self.personne.currentData())
+        if vpersonne:
+            self.info_personne.setText(self.info_personne.text()+f"\n{vpersonne.tache} · santé {vpersonne.sante:.0%} · faim {vpersonne.faim:.0%} · soif {vpersonne.soif:.0%} · fatigue {vpersonne.fatigue:.0%}")
+        if c in self.sim.gaz:
+            self.info.setText(self.info.text()+f"\nPression {self.sim.p(c)/1000:.1f} kPa · O₂ {self.sim.o2(c)/1000:.1f} kPa")
+        if c in self.plan.cases:
+            self.info.setText(self.info.text()+"\n"+"\n".join(f"{m.objet.nom} : {m.motif}, {m.service:.0%}" for m in self.sim.machines.values() if m.case==c))
+        e=self.sim.reseau
+        self.info_sim.setText(f"Temps propre {self.vol.propre:.0f} s · {len(self.sim.zones)} zones · {sum(self.sim.fuites.values())} fuites\n"
+            f"Énergie {e['servie']:.1f}/{e['demande']:.1f} · production {e['production']:.1f} · chaleur {self.sim.chaleur:.1f}\n"
+            +" · ".join(f"{k} {v:.1f}" for k,v in sorted(self.sim.stocks.items()))+"\n"+"\n".join(self.sim.alertes[:7]))
+        journal="\n".join(f"{j['temps']:.0f} s — {j['texte']}" for j in self.sim.journal[-30:])
+        if self.journal_sim.toPlainText()!=journal:
+            self.journal_sim.setPlainText(journal)
+            self.journal_sim.verticalScrollBar().setValue(self.journal_sim.verticalScrollBar().maximum())
+        m=self.partie.mission;offre=m["contenu"] if m else self.partie.offre()
+        texte=f"{self.partie.grade} {self.partie.capitaine} · {self.partie.lieu}\n"
+        choix=[]
+        if offre:
+            texte+=offre["titre"]+" → "+offre["vers"]+"\n"+offre.get("ordre","")
+            if m:
+                texte+=f"\nDistance restante : {self.partie.distance()/1000:,.0f} km · {m['phase']} · navigation {'auto' if m['auto'] else 'manuelle'}"
+                if m["phase"]=="decision":
+                    etape=offre["etapes"][m["etape"]];texte+="\n"+etape["texte"]
+                    choix=[(x["texte"],i) for i,x in enumerate(etape["choix"])]
+        self.info_mission.setText(texte)
+        if choix!=self._signature_choix:
+            self._signature_choix=choix;self.choix_mission.clear()
+            for lib,k in choix:self.choix_mission.addItem(lib,k)
         self.afficher_prix()
 
     def sauver(self):
-        f,_=QFileDialog.getSaveFileName(self,"Sauvegarder le projet 3D","vaisseau-3d.json","Projet 3D (*.json)")
-        if f:Path(f).write_text(json.dumps({"format":"vaisseau-3d","plan":self.plan.exporter(),"vol":self.vol.exporter()},ensure_ascii=False,indent=2),encoding="utf-8")
+        self.horloge.stop()
+        f,_=QFileDialog.getSaveFileName(self,"Sauvegarder la partie 3D",self.partie.fichier or "partie-3d.json","Partie 3D (*.json)")
+        if f:self.partie.sauver(f)
     def ouvrir(self):
-        f,_=QFileDialog.getOpenFileName(self,"Ouvrir un projet 3D","","Projet 3D (*.json)")
+        self.horloge.stop()
+        f,_=QFileDialog.getOpenFileName(self,"Ouvrir une partie 3D ou importer une escale 2D","","Partie JSON (*.json)")
         if not f:return
-        d=json.loads(Path(f).read_text(encoding="utf-8"))
-        if d.get("format")!="vaisseau-3d":raise ValueError("Ce fichier n'est pas un projet 3D")
-        p=Plan3D.importer(d["plan"]);v=Vol3D.importer(d["vol"])
-        self.plan,self.vol=p,v;self.toile.plan,self.toile.vol=p,v
+        self.partie=Partie3D.charger(f);self.synchroniser()
         self.toile.selectionnee=None
-        self.toile.niveau=p.bornes()[self.toile.axe][0]
+        self.toile.niveau=self.plan.bornes()[self.toile.axe][0]
         self.personne.blockSignals(True);self.personne.clear()
-        for nom in p.gens:self.personne.addItem(nom,nom)
+        for nom in self.plan.gens:self.personne.addItem(nom,nom)
         self.personne.blockSignals(False)
         self.carburant.clear()
-        for k in sorted(set(v.ergols)|{"essai"}):self.carburant.addItem(k,k)
+        for k in sorted(set(self.vol.ergols)|{"essai"}):self.carburant.addItem(k,k)
         self.liste_moteurs()
+
+
+def main(argv=None):
+    p=argparse.ArgumentParser(description="Le Vaisseau — moteur 3D natif")
+    p.add_argument("fichier",nargs="?",help="partie JSON")
+    p.add_argument("--graine",default="parole")
+    o=p.parse_args(argv)
+    app=QApplication.instance() or QApplication([sys.argv[0]])
+    app.setApplicationName("Le Vaisseau 3D");app.setStyle("Fusion")
+    try:
+        partie=Partie3D.charger(o.fichier) if o.fichier else Partie3D.nouvelle(o.graine)
+    except (OSError,ValueError,KeyError,TypeError) as e:
+        p.error(str(e))
+    f=Atelier3D(partie.sim.plan,partie.sim.vol,partie=partie)
+    f.show()
+    return app.exec()
+
+
+if __name__=="__main__":
+    sys.exit(main())

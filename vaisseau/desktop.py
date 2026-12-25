@@ -1118,17 +1118,10 @@ class Fenetre(QMainWindow):
 
 
 def main(argv=None):
-    p=argparse.ArgumentParser(description="Le Vaisseau — client graphique natif")
-    p.add_argument("fichier",nargs="?",help="partie JSON à reprendre")
-    p.add_argument("--graine",default="parole")
-    o=p.parse_args(argv)
-    app=QApplication.instance() or QApplication([sys.argv[0]])
-    app.setApplicationName("Le Vaisseau")
-    app.setStyle("Fusion")
-    f=Fenetre(o.fichier,o.graine)
-    f.show()
-    return app.exec()
+    """Le client 2D reste une référence de migration, plus un point d'entrée actif."""
+    from .desktop_3d import main as lancer
+    return lancer(argv)
 
 
-if __name__=="__main__":
+if __name__ == "__main__":
     sys.exit(main())
