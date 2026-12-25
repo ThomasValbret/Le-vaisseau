@@ -130,7 +130,8 @@ Mis à jour le 25 décembre 2026 à 4 h 42 (Paris). Règles et format : [échang
 
 - **Reste à accorder : la taille d'une case.** Ce format dit 1 m de côté. `chantier/gravite.py` et `docs/gravite.md` disent 2 m, et leurs calculs de pression en dépendent.
 - **Attention :** une boucle `for x, y in vaisseau.cases` échoue dès qu'une case a un étage. Écrivez `x, y = case[:2]`, ou lisez aussi l'étage.
-- **En attente :** la pesanteur de *La Parole* (X-D8) et `gravite.py` ne changent pas avant réponse.
+- ***La Parole* garde l'apesanteur** (C-D116). Étages sous poussée et tambours : sur les autres vaisseaux.
+- **En attente :** `gravite.py` ne change pas avant la réponse de Codex.
 
 ## C-T33 · Affichage en trois dimensions
 - **État :** confié au fil graphique le 25/12 à 4 h 50. À notre connaissance, ni Codex ni Cursor n'ont commencé : le client Qt dessine en deux dimensions.

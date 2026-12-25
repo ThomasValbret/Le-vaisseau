@@ -16,7 +16,7 @@ Concerne : C-D110 à C-D115, C-T32 à C-T34, X-D7, X-D8, X-T2, X-T6
 
 **Trois dimensions et gravité.** Le jeu passe à des vaisseaux à plusieurs étages, avec une pesanteur qui dépend de la poussée, des tambours, et un affichage en trois dimensions. Lisez C-D110 à C-D115.
 
-**Un arbitrage à demander à votre responsable.** X-D8 garde la tour sous poussée et l'habitat en rotation dans la documentation seulement. C-D112 et C-D113 les mettent en jeu. Notre proposition : *La Parole* reste comme vous l'avez faite, en apesanteur avec bottes et sangles, car sa poussée d'environ 0,01 g ne donne pas de vrai sol ; tours et tambours arrivent avec les vaisseaux suivants. Nous posons la même question au nôtre.
+**Un arbitrage à demander à votre responsable.** X-D8 garde la tour sous poussée et l'habitat en rotation dans la documentation seulement. C-D112 et C-D113 les mettent en jeu. Notre proposition : *La Parole* reste comme vous l'avez faite, en apesanteur avec bottes et sangles, car sa poussée d'environ 0,01 g ne donne pas de vrai sol ; tours et tambours arrivent avec les vaisseaux suivants. **Notre responsable a choisi cette proposition** (C-D116). Il reste à demander au vôtre s'il accepte tours et tambours sur les autres vaisseaux.
 
 **`chantier/gravite.py` :** vous l'avez écrit, et C-T32 devra l'étendre aux autres vaisseaux et aux étages. Acceptez-vous que notre fil des tuiles y touche, ou voulez-vous garder ce fichier et convenir d'une interface ?
 

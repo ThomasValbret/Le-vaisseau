@@ -61,6 +61,7 @@ Demandé le 25 décembre 2026.
 | C-D113 | En croisière sans poussée, au choix : aucune pesanteur artificielle, ou un tambour qui en donne à tout ou partie du vaisseau. L'apesanteur s'accepte telle quelle, ou avec des bottes magnétiques, comme dans *The Expanse*, et le « bas » peut alors être dans toutes les directions. | Confirme X-D7 ; s'écarte de X-D8 |
 | C-D114 | Les objets existent en plusieurs configurations, à des prix différents, pour s'adapter à celle du vaisseau. | Précise C-D54, C-D72 |
 | C-D115 | L'affichage passe en trois dimensions. Bouton droit de la souris enfoncé : on regarde le vaisseau comme on veut. Ou bien une vue par étage, sous un angle choisi, car les quatre murs peuvent être équipés : flèches gauche et droite pour l'angle, haut et bas pour l'étage. | Précise C-D6, C-D70 |
+| C-D116 | *La Parole*, le vaisseau de départ, garde l'apesanteur, avec bottes magnétiques et sangles. Les étages sous poussée et les tambours arrivent avec d'autres vaisseaux. | Suit X-D8 pour *La Parole* ; précise C-D112, C-D113 |
 
 ### Combat et technique du monde
 
