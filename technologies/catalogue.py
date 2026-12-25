@@ -141,6 +141,18 @@ def _lire():
 
 
 SPECIFIQUES, DOMAINES = _lire()
+# On finance une filière ou un domaine : chaque domaine de l'arbre est dans une filière et une seule.
+FILIERES = {
+    "energie": ("Énergie et propulsion", ("energie", "propulsion", "chaleur", "interstellaire", "physique")),
+    "industrie": ("Matière et industrie", ("materiaux", "structure", "fabrication", "extraction", "geologie")),
+    "vivant": ("Vivant", ("agronomie", "medecine", "genetique", "corps")),
+    "habitat": ("Vie dans l'espace", ("survie", "equipage", "colonies", "eva")),
+    "information": ("Information et machines", ("capteurs", "transmissions", "cryptographie", "calcul", "ia", "robotique")),
+    "guerre": ("Guerre", ("armement", "defense", "guerre_electronique", "drones", "equipe_rouge", "abordage")),
+    "societe": ("Société", ("societe", "commerce", "diplomatie", "temoignage")),
+}
+FILIERE = {d: f for f, (_, ds) in FILIERES.items() for d in ds}
+assert sorted(d for _, ds in FILIERES.values() for d in ds) == sorted(DOMAINES)
 
 from .generiques import generer, libelle_cible, signe_voulu  # noqa: E402  (a besoin de Techno)
 

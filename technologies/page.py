@@ -48,7 +48,7 @@ def _partie(graine, rang):
         elif id_ in a.impasses:
             etat, annee = IMPASSE, reconnues.get(id_)
         elif id_ in a.connues_2155:
-            etat = CONNUE
+            etat, lieu = CONNUE, m.connues[id_][1]
         elif m.connue(id_):
             mois, lieu = m.connues[id_]
             etat, annee = DECOUVERTE, 2155 + mois // 12

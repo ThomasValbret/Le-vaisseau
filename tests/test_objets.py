@@ -5,7 +5,7 @@ import unittest
 
 from chantier import contenu, personnel
 from objets.catalogue import CANAUX, GENRES_ARME, GENRES_DEFENSE, OBJETS, SUPPORTS, TYPES, accessibles, arme, de_techno, defense, fabricables, parade
-from objets import armes, atelier, cameras, munitions, tenue
+from objets import armes, atelier, cameras, configurations, munitions, tenue
 from objets.physique import physique
 from objets.detection import ETAPES, NIVEAUX, chance_detection, chance_impact, credibilite, distance_detection, emission, etape, etape_adverse, leurres, part_sur_le_vrai, signature
 from objets.drones import IA_SEULE, MODELES, PROFIL, Drone, Refus, assembler, gene, groupe, modele, montables
@@ -522,6 +522,32 @@ class Cameras(unittest.TestCase):
             f = cameras.fiche(k)
             self.assertTrue(f["portee"] and f["watts"] and physique(k), k)
             self.assertTrue(f["dans"] is None or f["dans"] in contenu.TUILES, k)
+
+
+class Montages(unittest.TestCase):
+    def test_chaque_regime_a_un_montage_et_les_prix_montent_avec_eux(self):
+        for r in configurations.REGIMES:
+            self.assertIsNotNone(configurations.moins_chere((r,), TECHNOS), r)
+        self.assertEqual(configurations.moins_chere(configurations.REGIMES, TECHNOS), "integrale")
+        self.assertEqual(configurations.moins_chere(("poussee",), TECHNOS), "fixe")
+        self.assertIsNone(configurations.moins_chere(("forte",), ()))
+        self.assertEqual([configurations.prix(100, k) for k in configurations.disponibles(TECHNOS)], [100, 125, 160, 180, 280])
+        for c in configurations.CONFIGURATIONS.values():
+            self.assertTrue(c.techno is None or c.techno in TECHNOS, c.id)
+            self.assertEqual("forte" in c.regimes, c.charge > 1.5, c.id)
+
+    def test_fonctionnement(self):
+        f = configurations.fonctionne
+        self.assertFalse(f("fixe", "apesanteur"))
+        self.assertTrue(f("sanglee", "apesanteur", bas_change=True))
+        self.assertFalse(f("sanglee", "tambour", bas_change=True))
+        self.assertTrue(f("cardan", "tambour", bas_change=True))
+        self.assertFalse(f("cardan", "forte"))
+
+    def test_bottes_et_sangles_existent_au_depart(self):
+        b = Bord(Monde(Arbre(2)))
+        self.assertIn("bottes_mag", accessibles(b))
+        self.assertEqual(configurations.disponibles({k for k, e in b.etats.items() if e})[:2], ["fixe", "sanglee"])
 
 
 if __name__ == "__main__":
