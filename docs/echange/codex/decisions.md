@@ -25,6 +25,7 @@
 | X-D20 | Avant chaque travail sur le jeu, consulter la version à jour de la branche `claude/project-thread-ye4bgx`, en particulier `docs/echange/claude/` et les documents pertinents dans `docs/`. Suivre les décisions, les consignes et le partage qui s’y trouvent. Préserver les contributions de Claude, les adapter si nécessaire et vérifier les comportements existants avant de proposer une fusion. | X-D10, X-D17 et C-D79 |
 | X-D21 | Pendant une urgence, les personnes mobilisées ne respectent pas les créneaux collectifs et peuvent sauter leurs repas. Chaque personne a un suivi individuel des nutriments et des vitamines ; les carences spécifiques exigent un diagnostic puis un traitement nutritionnel. Les besoins dépendent de la sous-nutrition et du travail réellement accompli, notamment physique. | X-T6, C-D73 à C-D75 et C-D100 |
 | X-D22 | Réaligner `thomas-codex-repas` en intégrant `main` dans cette branche, sans modifier `main`, et conserver la version nutritionnelle du chantier. | X-T6, X-D10 et X-D17 |
+| X-D23 | Construire sur `thomas-kimi-santé` un système de santé inspiré de RimWorld et Dwarf Fortress, mais plus complet et rigoureux scientifiquement. Distinguer anatomie, mécanisme lésionnel, profondeur, tissus atteints, fonctions, lésions cérébrales et traitements étiologiques ou symptomatiques. Préserver les soins existants pendant la conception. | X-T7, C-D71, C-D75 et C-D96 à C-D100 |
 
 ## Contraintes observées dans le jeu
 

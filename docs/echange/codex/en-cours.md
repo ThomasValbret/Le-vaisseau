@@ -2,6 +2,14 @@
 
 [Protocole de la PR nº 7](https://github.com/ThomasValbret/Le-vaisseau/blob/claude/project-thread-ye4bgx/AGENTS.md) · [Travaux côté Claude](https://github.com/ThomasValbret/Le-vaisseau/blob/claude/project-thread-ye4bgx/docs/echange/claude/en-cours.md)
 
+## X-T7 · Anatomie, lésions et santé
+
+- **État** — Chantier annoncé, départ de `main` (`355c3e5`). Le moteur autonome est à construire avant tout raccord au jeu.
+- **But** — Simuler les lésions par mécanisme, profondeur et tissus atteints, leurs conséquences fonctionnelles et physiologiques, les lésions cérébrales régionales et de connexion, ainsi que des traitements qui distinguent cause et symptômes. Aucune barre de vie abstraite.
+- **Branche** — `thomas-kimi-santé`.
+- **Fichiers réservés** — `chantier/sante.py`, `tests/test_sante.py`, `docs/sante.md` et le dossier d’échange Codex. Aucun changement prévu dans `infirmerie.py`, `besoins.py`, `vie.py`, `personnel.py`, les quarts ou les interfaces pendant cette étape.
+- **Raccords proposés** — État JSON dans `c.vie["sante"]`, temps absolu en minutes, évènements de blessure et signes cliniques en entrée, capacités et évènements médicaux en sortie. Le raccord effectif à l’infirmerie et aux combats sera annoncé fichier par fichier avant écriture.
+
 ## X-T6 · Faim individuelle et repas
 
 - **État** — Réalignement terminé dans `thomas-codex-repas` au commit `58b78e8` : `main` (`b91dddd`) est intégré par la PR 26 (merge `65bdd676`), sans modification de `main`. Les trois fichiers réservés restent strictement identiques à `13ac3ea`. Les 28 essais dédiés passent sur le commit final ; les 827 essais complets ont réussi sur le même arbre, et un nouvel essai de merge avec `main` est propre. Détails dans X-M29.
