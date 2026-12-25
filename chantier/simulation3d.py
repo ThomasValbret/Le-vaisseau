@@ -493,6 +493,9 @@ class Simulation3D:
     def _besoins(self,dt):
         for nom,g,v in self._vivants():
             self._nutrition(nom,g,v,dt)
+            # Une carence énergétique ou protéique ralentit le rétablissement,
+            # sans ajouter de second système de blessures.
+            v.fatigue=clamp(v.fatigue+max(v.carences["energie"],v.carences["proteines"])/100*dt/JOUR,0.,2.)
             for k,duree in (("faim",JOUR),("soif",JOUR/3),("fatigue",JOUR*2/3),("hygiene",JOUR),("isolement",2*JOUR)):
                 setattr(v,k,clamp(getattr(v,k)+dt/duree,0.,2.))
             if not self.respirable(g.case):v.sante=max(0.,v.sante-dt/180)
@@ -813,7 +816,7 @@ class Simulation3D:
     def tableau(self):
         return {"temps":self.vol.propre,"zones":len(self.zones),"fuites":sum(self.fuites.values()),
             "energie":dict(self.reseau),"chaleur":self.chaleur,"stocks":dict(self.stocks),
-            "equipage":{n:{**asdict(v),"case":self.plan.gens[n].case} for n,v in self.vies.items()},
+            "equipage":{n:{**{k:x for k,x in asdict(v).items() if k not in ("reserves","carences")},"carences_connues":self.carences_connues(n),"case":self.plan.gens[n].case} for n,v in self.vies.items()},
             "machines":{k:{"nom":m.objet.nom,"case":m.case,"etat":m.objet.etat,"service":m.service,"motif":m.motif,
                 "passif":passif(m.fiche),"capacites":m.fiche} for k,m in self.machines.items()},
             "alertes":list(self.alertes),"journal":list(self.journal),"mode":self.mode}

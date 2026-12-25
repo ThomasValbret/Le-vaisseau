@@ -1,7 +1,5 @@
-"""Atelier natif de conception et d'essai spatial 3D ; aucun WebEngine.
-
-Projection orthographique de volumes réels, par QPainter. Le banc d'essai est
-une copie indépendante de la partie de carrière : il ne modifie pas sa sauvegarde.
+"""Client natif du moteur 3D actif ; projection orthographique par QPainter.
+La simulation et la carrière sont détenues par Partie3D, sans moteur web.
 """
 import json
 import math
@@ -304,6 +302,7 @@ class Atelier3D(QDialog):
         self.sim=self.partie.sim
         self.plan,self.vol=self.sim.plan,self.sim.vol
         self.signature_moteurs=None
+        self.signature_personnes=None
         self.horloge=QTimer(self)
         self.horloge.setInterval(500)
         self.horloge.timeout.connect(self.tick)
@@ -338,6 +337,7 @@ class Atelier3D(QDialog):
         self.commandement()
         self.construction()
         self.equipage()
+        self.repas()
         self.propulsion()
         self.gravite()
         self.orbites()
@@ -380,6 +380,13 @@ class Atelier3D(QDialog):
         sig=tuple((p.source,p.nom) for p in self.vol.propulseurs)
         if hasattr(self,"moteur") and sig!=self.signature_moteurs:
             self.signature_moteurs=sig;self.liste_moteurs()
+        noms=tuple(self.plan.gens)
+        if hasattr(self,"personne") and noms!=self.signature_personnes:
+            self.signature_personnes=noms;ancien=self.personne.currentData()
+            self.personne.blockSignals(True);self.personne.clear()
+            for n in noms:self.personne.addItem(n,n)
+            if ancien in noms:self.personne.setCurrentIndex(noms.index(ancien))
+            self.personne.blockSignals(False)
 
     def autonomie(self):
         l=self.groupe("Horloge · exploitation autonome")
@@ -424,6 +431,28 @@ class Atelier3D(QDialog):
         self.choix_mission=self.liste(l,[])
         self.bouton(l,"Valider la décision",lambda:self.partie.choisir(self.choix_mission.currentData()))
         self._signature_choix=None
+        self.bouton(l,"Rapport du monde et dépêches reçues",self.rapport_monde)
+        self.bouton(l,"Promotion au mérite",lambda:self.partie.promouvoir(True))
+        self.bouton(l,"Promotion par influence",lambda:self.partie.promouvoir(False))
+        self.bouton(l,"Nommer / relever un officier",self.nommer_officier)
+
+    def rapport_monde(self):
+        self.horloge.stop()
+        nouvelles=self.partie.nouvelles_monde()
+        texte="\n\n".join(f"{n['date']} — {n['texte']}\nSource : {n['source']} · fiabilité {n['fiabilite']}" for n in nouvelles[:40])
+        d=QDialog(self);d.setWindowTitle("Rapport du monde · dépêches reçues");d.resize(800,650)
+        l=QVBoxLayout(d);vue=QPlainTextEdit();vue.setReadOnly(True);vue.setPlainText(texte or "Aucune dépêche reçue.");l.addWidget(vue)
+        b=QPushButton("Fermer");b.clicked.connect(d.accept);l.addWidget(b);d.exec()
+
+    def nommer_officier(self):
+        self.horloge.stop()
+        postes=list(CT.POSTES)
+        lib=[CT.POSTES[k]["nom"]+(" · "+self.partie.postes[k] if k in self.partie.postes else " · vacant") for k in postes]
+        t,ok=QInputDialog.getItem(self,"Commandement","Poste",lib,0,False)
+        if not ok:return
+        noms=["Relever le titulaire"]+[n for n in self.partie.profils if n!=self.partie.capitaine and n in self.sim.vies]
+        n,ok=QInputDialog.getItem(self,"Commandement","Équipier",noms,0,False)
+        if ok:self.partie.nommer(postes[lib.index(t)],"" if n==noms[0] else n)
 
     def partie_partir(self):
         self.horloge.stop();self.partie.partir()
@@ -538,6 +567,35 @@ class Atelier3D(QDialog):
         self.bouton(r,"Détacher",lambda:self.plan.attacher(self.personne.currentData(),""))
         self.info_personne=QLabel();self.info_personne.setWordWrap(True);l.addWidget(self.info_personne)
         self.personne.currentIndexChanged.connect(lambda _:self.actualiser())
+        self.bouton(l,"Dossier de service",self.dossier_personne)
+
+    def dossier_personne(self):
+        n=self.personne.currentData();d=self.partie.dossier(n)
+        lignes=[f"{k.capitalize()} : {v}" for k,v in d.items()]
+        QMessageBox.information(self,"Dossier de service","\n".join(lignes))
+
+    def repas(self):
+        l=self.groupe("Intendance · repas et nutrition")
+        self.info_repas=QLabel();self.info_repas.setWordWrap(True);l.addWidget(self.info_repas)
+        self.bouton(l,"Repas collectifs (créneaux)",lambda:self.sim.regler_repas("collectif"))
+        self.bouton(l,"Repas personnels (à la demande)",lambda:self.sim.regler_repas("personnel"))
+        self.creneau=self.liste(l,[(x,x) for x in ("matin","midi","soir")])
+        self.bouton(l,"Ouvrir / fermer ce créneau",lambda:self.sim.ouvrir_repas(self.creneau.currentData(),self.creneau.currentData() in self.sim.repas_fermes))
+        self.bouton(l,"Examiner l’équipier sélectionné",self.diagnostic)
+        self.bouton(l,"Prescrire un complément",self.prescription)
+
+    def diagnostic(self):
+        n=self.personne.currentData();d=self.sim.diagnostiquer(n)
+        QMessageBox.information(self,"Examen nutritionnel","\n".join(f"{v['nom']} : {v['gravite']}/100" for v in d.values()) or "Aucune carence détectée.")
+
+    def prescription(self):
+        n=self.personne.currentData();d=self.sim.carences_connues(n)
+        if not d:raise ValueError("Aucune carence diagnostiquée")
+        ids=list(d);lib=[d[k]["nom"] for k in ids]
+        t,ok=QInputDialog.getItem(self,"Prescription","Nutriment",lib,0,False)
+        if not ok:return
+        j,ok=QInputDialog.getInt(self,"Prescription","Jours de traitement",7,1,180)
+        if ok:self.sim.prescrire(n,ids[lib.index(t)],j)
 
     def bottes(self):
         g=self.plan.gens[self.personne.currentData()];g.bottes=not g.bottes
@@ -698,6 +756,9 @@ class Atelier3D(QDialog):
         vpersonne=self.sim.vies.get(self.personne.currentData())
         if vpersonne:
             self.info_personne.setText(self.info_personne.text()+f"\n{vpersonne.tache} · santé {vpersonne.sante:.0%} · faim {vpersonne.faim:.0%} · soif {vpersonne.soif:.0%} · fatigue {vpersonne.fatigue:.0%}")
+        if hasattr(self,"info_repas"):
+            car=self.sim.carences_connues(g.nom) if g else {}
+            self.info_repas.setText(f"Mode {self.sim.mode_repas} · repas {'ouvert' if self.sim.repas_autorise() else 'fermé'} · rations {self.sim.stock('rations'):.1f}\nCréneaux fermés : {', '.join(self.sim.repas_fermes) or 'aucun'}\n"+("\n".join(f"{v['nom']} : {v['gravite']}/100" for v in car.values()) or "Aucune carence connue pour la sélection."))
         if c in self.sim.gaz:
             self.info.setText(self.info.text()+f"\nPression {self.sim.p(c)/1000:.1f} kPa · O₂ {self.sim.o2(c)/1000:.1f} kPa")
         if c in self.plan.cases:
@@ -711,7 +772,7 @@ class Atelier3D(QDialog):
             self.journal_sim.setPlainText(journal)
             self.journal_sim.verticalScrollBar().setValue(self.journal_sim.verticalScrollBar().maximum())
         m=self.partie.mission;offre=m["contenu"] if m else self.partie.offre()
-        texte=f"{self.partie.grade} {self.partie.capitaine} · {self.partie.lieu}\n"
+        texte=f"{self.partie.grade} {self.partie.capitaine} · {self.partie.lieu}\nJour monde {self.partie.jour_monde:.2f} · service {self.partie.service} · éclats {self.partie.eclats}\n"+" · ".join(f"{k} {v:+g}" for k,v in self.partie.relations.items())+"\n"
         choix=[]
         if offre:
             texte+=offre["titre"]+" → "+offre["vers"]+"\n"+offre.get("ordre","")
@@ -719,7 +780,8 @@ class Atelier3D(QDialog):
                 texte+=f"\nDistance restante : {self.partie.distance()/1000:,.0f} km · {m['phase']} · navigation {'auto' if m['auto'] else 'manuelle'}"
                 if m["phase"]=="decision":
                     etape=offre["etapes"][m["etape"]];texte+="\n"+etape["texte"]
-                    choix=[(x["texte"],i) for i,x in enumerate(etape["choix"])]
+                    choix=[(x["texte"]+(f" [refus : {refus}]" if (refus:=self.partie.refus_choix(i)) else ""),i) for i,x in enumerate(etape["choix"])]
+                if m.get("attente",0)>0:texte+=f"\nRetard restant : {m['attente']/86400:.2f} jours propres."
         self.info_mission.setText(texte)
         if choix!=self._signature_choix:
             self._signature_choix=choix;self.choix_mission.clear()

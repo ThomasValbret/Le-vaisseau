@@ -75,6 +75,9 @@ class AtelierQt3D(unittest.TestCase):
         self.assertEqual(p.sim.vol.propre,5)
         self.assertIn("Temps propre 5 s",a.info_sim.text())
         self.assertIn("Première parole",a.info_mission.text())
+        self.assertIn("personnel",a.info_repas.text())
+        a.executer(lambda:p.sim.regler_repas("collectif"))
+        self.assertIn("collectif",a.info_repas.text())
         self.assertFalse(a.toile.grab().isNull())
         a.close()
 

@@ -292,6 +292,7 @@ class Partie3D(Strategie3D):
         m["auto"]=m.get("auto_avant",False)
         if not m["attente"]:self._reprendre_decision(e["moment"],m.get("reprise","arrivee"))
         else:
+            m["phase"]="attente"
             m["apres_attente"]=[e["moment"],m.get("reprise","arrivee")]
             self.sim.arreter()
 
@@ -313,7 +314,7 @@ class Partie3D(Strategie3D):
                 h=min(h,m["attente"]);self.sim.arreter();self.sim.avancer(h);restant-=h
                 m["attente"]-=h;self.avancer_monde()
                 if m["attente"]<=1e-9:
-                    moment,reprise=m.pop("apres_attente")
+                    moment,reprise=m.pop("apres_attente");m["phase"]="route"
                     self._reprendre_decision(moment,reprise)
                 continue
             if m and not m["contenu"].get("ua"):
@@ -325,7 +326,7 @@ class Partie3D(Strategie3D):
                     if 1-self.distance()/max(1.,m.get("distance_initiale",self.distance()))>=seuil:
                         self._decision("route","route");break
             self._guidage()
-            if self.mission and self.mission["phase"]=="decision":break
+            if m is not None and (self.mission is not m or self.mission["phase"]=="decision"):break
             self.sim.avancer(h);restant-=h;self.avancer_monde()
             if self.mission and self.mission["phase"]=="route" and self.distance()<1000 and norme(self.sim.vol.vitesse)<2:
                 self._arriver();break
