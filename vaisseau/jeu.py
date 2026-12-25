@@ -36,7 +36,7 @@ from objets.catalogue import OBJETS, sues
 from objets.drones import Refus
 from societe import arsenal as SA
 
-from . import arsenal, escadrille, espace, quai, scenarios
+from . import arsenal, escadrille, espace, ondes, quai, scenarios
 from .abordage import DUREE
 from .approche import Approche, Pourparlers
 from .assaut import QUESTIONS, Assaut
@@ -94,6 +94,8 @@ class Jeu:
         self.plan, self.dessin = None, False      # le drone sur la table à dessin, et si l'écran est ouvert
         self.vitrine = None                       # « chantier », « flotte », ou le modèle de vaisseau dont on regarde le plan
         self.dernier = 1                          # tuiles du dernier ordre au chantier, pour le défaire d'un coup
+        self.onde = None                          # à qui l'on parle à la radio, « » si l'on n'a choisi personne, None si elle est fermée
+        self.dit = ""                             # ce qu'a donné la dernière occasion saisie
         self.ciel = None                          # jours d'avance de la carte du système, ou None si elle est fermée
 
     # --- Le fil des scènes ----------------------------------------------------------------------
@@ -132,7 +134,7 @@ class Jeu:
         """Une demande de la page ; renvoie l'état. Une demande refusée ne change rien."""
         self.evenements, refus = [], None
         try:
-            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement, "atelier": self._atelier, "carte": self._carte, "depasser": self._depasser, "partie": self._partie, "quai": self._quai, "camera": self._camera}
+            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement, "atelier": self._atelier, "carte": self._carte, "depasser": self._depasser, "partie": self._partie, "quai": self._quai, "camera": self._camera, "radio": self._radio}
             if not isinstance(d, dict) or d.get("type") not in actions:
                 raise Interdit("Demande inconnue.")
             if self.accueil and d.get("type") != "partie":
@@ -153,7 +155,9 @@ class Jeu:
         if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= MINUTES_MAX:
             raise Interdit("Durée impossible.")
         self._au_calme()
+        avant = ondes.ouvertes(self.c)
         self.evenements = Q.avancer(self.c, n, 1 if n <= 30 else 10 if n <= 120 else Q.PAS_MAX)   # de près, à la minute ; en voyage, par pas
+        self.evenements += ondes.nouvelles(self.c, avant)
         q = self.c.vie["quarts"]
         if q.get("rencontre") and (self.c.jour >= q["rencontre"][1] or not q["voyage"]):
             adversaire = q.pop("rencontre")[0]
@@ -223,6 +227,19 @@ class Jeu:
         faire, n = d["faire"], d.get("n")
         self._ecrire(CAM.poser(self.c, d["modele"], d.get("case"), d.get("porteur")) if faire == "poser" else CAM.retirer(self.c, n) if faire == "retirer" else CAM.tourner(self.c, n) if faire == "tourner"
                      else CAM.couper(self.c, n, {"couper": True, "rallumer": False}[faire]))
+
+    def _radio(self, d):
+        """Ouvrir et fermer la radio, parler, répondre à une occasion, avouer ou étouffer une faute."""
+        self._au_calme()
+        faire = d["faire"]
+        if faire in ("ouvrir", "fermer"):
+            self.onde = str(d.get("qui") or "") if faire == "ouvrir" else None
+            return
+        texte = ondes.agir(self.c, d)
+        self._ecrire(texte)
+        if faire in ("saisir", "avouer", "etouffer"):
+            self.dit = texte
+        Q.activer(self.c)   # quelqu'un a pu monter à bord ou en partir
 
     def _visible(self, modele):
         try:
@@ -460,6 +477,9 @@ class Jeu:
             r["port"] = {"missions": [{"n": i, "titre": o["titre"], "vers": o["vers"], "ordre": o.get("ordre", ""), "paie": o.get("indemnite", 0), "delai": o.get("delai", 0)} for i, o in enumerate(T.offres(c), 1)],
                          "attend": {"titre": attend["titre"], "vers": attend["vers"], "ordre": attend.get("ordre", ""), "choisie": bool(c.choisie)}, "obstacles": c.empechements(), "travaux": len(c.travaux), **self._vols(attend), "amenagements": self._amenagements(), "armement": arsenal.vitrine(*self._armer())}
         r["en_route"] = bool(voyage)
+        r["occasions"] = {**ondes.tentations(c), "reponse": self.dit}
+        if self.onde is not None:
+            r["radio"] = ondes.radio(c, self.onde)
         if self.ciel is not None:
             r["carte"] = CA.carte(c, self.ciel + q["minute"] / Q.JOUR)
         if self.dessin:
