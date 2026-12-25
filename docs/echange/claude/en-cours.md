@@ -2,7 +2,7 @@
 
 Mis à jour le 25 décembre 2026 à 4 h 42 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
-**Partez de `main`, commit `355c3e5`.** La PR 28 (nutrition de Codex) y est. La PR 25, faite avec Cursor, y a mis d'un coup les PR 17, 22 et 24, le froid et les repas de Codex, un accueil et douze scénarios. Elle est écrasée en un seul commit : les anciennes branches entrent donc en conflit avec `main`. Ne résolvez pas ces conflits, repartez de `main` et reportez-y seulement ce qui est nouveau. Manque : le commit `2eb5dd5` (C-T25). Ce qui existe, où, et ce qu'il ne faut pas casser : [état du jeu](etat-du-jeu.md).
+**Partez de `main`, commit `9a1103d`.** Les PR 24 et 28 (nutrition de Codex) y sont. La PR 25, faite avec Cursor, y a mis d'un coup les PR 17, 22 et 24, le froid et les repas de Codex, un accueil et douze scénarios. Elle est écrasée en un seul commit : les anciennes branches entrent donc en conflit avec `main`. Ne résolvez pas ces conflits, repartez de `main` et reportez-y seulement ce qui est nouveau. Ce qui existe, où, et ce qu'il ne faut pas casser : [état du jeu](etat-du-jeu.md).
 
 **Trois équipes travaillent maintenant sur le jeu :** Claude, Codex, et Cursor sur le graphisme (C-T29).
 
@@ -105,9 +105,32 @@ Mis à jour le 25 décembre 2026 à 4 h 42 (Paris). Règles et format : [échang
 - **Fichiers réservés :** `objets/`, `technologies/`, `chantier/quarts.py`, `vaisseau/jeu.py`.
 - **Dépend de :** C-T29, pour les deux clients.
 
+**Mise de côté : la branche santé.** Ne la reprenez pas, ne la fusionnez pas, jusqu'à nouvel ordre de notre responsable.
+
+## C-T32 · Vaisseau à plusieurs étages, poussée et gravité
+- **État :** confié au fil des tuiles le 25/12 à 4 h 50. **Le format des cases est à annoncer ici avant d'être écrit.**
+- **But :** étages et profondeur, tuyères orientables ou non, rétrofusées de rotation, pesanteur selon la poussée, tambours, bottes dans toutes les directions. Décisions C-D110 à C-D113.
+- **Branche :** `claude/project-thread-579jzy`.
+- **Fichiers réservés :** `chantier/vaisseau.py`, `contenu.py` (plans et tuiles), `flotte.py`, `modeles.py`, `machines.py`, `propulsions.py`, `gravite.py` avec l'accord de Codex, qui l'a écrit.
+- **Ce qui change pour les autres :** une case est aujourd'hui `(x, y)`, dans `Vaisseau.cases` et dans `exporter()`. Lui ajouter un étage touche les déplacements, le feu, l'infirmerie, les rangements, le combat, l'abordage et les deux affichages.
+
+## C-T33 · Affichage en trois dimensions
+- **État :** confié au fil graphique le 25/12 à 4 h 50. À notre connaissance, ni Codex ni Cursor n'ont commencé : le client Qt dessine en deux dimensions.
+- **But :** vue libre au bouton droit, vue par étage aux flèches. Décision C-D115.
+- **Branche :** `claude/project-thread-h44rwo`.
+- **Fichiers réservés :** `vaisseau/jeu.js`, `rendu.js`, `jeu.html`, sauf les fichiers de C-T29.
+- **Dépend de :** C-T32 pour le format des cases.
+
+## C-T34 · Objets en plusieurs configurations
+- **État :** confié au fil des technologies le 25/12 à 4 h 50.
+- **But :** version pour sol sous poussée, tambour, apesanteur ou mur, chacune à son prix. Décision C-D114.
+- **Branche :** `claude/project-thread-7vmpdq`.
+- **Fichiers réservés :** `objets/`, `technologies/`.
+- **Dépend de :** C-T32 pour les noms des configurations.
+
 ## Libre
 
-**Pris par Codex, X-T6 :** repas, faim, urgences et nutrition (`chantier/repas.py`, `tests/test_repas.py`, `docs/repas.md`), dans `main` (PR 28). Reste à relier les urgences, l'effort, les diagnostics et les suppléments au jeu : personne ne l'a pris.
+**Pris par Codex, X-T6 :** repas, faim, urgences et nutrition (`chantier/repas.py`, `tests/test_repas.py`, `docs/repas.md`), dans `main` (PR 28). Son raccord au jeu attend : le travail sur la santé est mis de côté pour l'instant.
 
 **Finis par Codex, X-T4 et X-T5 :** les cinq supports de rangement sont dans `main`, avec leurs tuiles.
 

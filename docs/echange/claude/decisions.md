@@ -49,6 +49,19 @@ Référence pour tout le jeu, donnée le 25 décembre 2026. Là où elle diffèr
 | C-D108 | L'intégration graphique vient d'être faite avec Cursor (PR 25). La suite porte d'abord sur l'évolution du monde, les modes relationnels, et l'effet des technologies, des politiques et des décisions. | Priorité depuis le 25 décembre |
 | C-D109 | On voit l'intérieur du vaisseau par des caméras. Ce sont des objets, de plusieurs types, dont certains peuvent être intégrés à des équipements. | Précise C-D56 |
 
+### Trois dimensions et gravité
+
+Demandé le 25 décembre 2026.
+
+| N° | Décision | Remplace ou précise |
+|---|---|---|
+| C-D110 | Un vaisseau a plusieurs étages et une profondeur : il se conçoit en trois dimensions. | Élargit C-D13 |
+| C-D111 | Selon le vaisseau, l'angle des tuyères se manœuvre ou non. Des rétrofusées servent aux mouvements de rotation. Tout respecte la physique newtonienne et relativiste. | Précise C-D78, C-D81 |
+| C-D112 | Sous poussée, un vaisseau bien conçu accélère à 1 g ou un peu plus : le sol est perpendiculaire à l'axe des moteurs. Bien au-delà, il faut d'abord rejoindre des fauteuils, voire des caissons. En dessous, la pesanteur est faible mais le sol garde un sens. | Précise C-D83 à C-D86 ; s'écarte de X-D8 |
+| C-D113 | En croisière sans poussée, au choix : aucune pesanteur artificielle, ou un tambour qui en donne à tout ou partie du vaisseau. L'apesanteur s'accepte telle quelle, ou avec des bottes magnétiques, comme dans *The Expanse*, et le « bas » peut alors être dans toutes les directions. | Confirme X-D7 ; s'écarte de X-D8 |
+| C-D114 | Les objets existent en plusieurs configurations, à des prix différents, pour s'adapter à celle du vaisseau. | Précise C-D54, C-D72 |
+| C-D115 | L'affichage passe en trois dimensions. Bouton droit de la souris enfoncé : on regarde le vaisseau comme on veut. Ou bien une vue par étage, sous un angle choisi, car les quatre murs peuvent être équipés : flèches gauche et droite pour l'angle, haut et bas pour l'étage. | Précise C-D6, C-D70 |
+
 ### Combat et technique du monde
 
 | N° | Décision | Détail |
