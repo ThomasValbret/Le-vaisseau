@@ -126,6 +126,7 @@ class Chantier(unittest.TestCase):
         with self.assertRaisesRegex(Interdit, "entendu parler"):
             self.c.acquerir("titane")
         self.c.bord.apercues.add("titane")
+        self.c.bord.monde.connues["titane"] = (-600, "Terre")  # le lieu d'origine est tiré : ici c'est le port qui importe
         self.c.acquerir("titane")
         self.assertEqual(self.c.relations["ONU"], 5)
         self.c.credits = 99999
