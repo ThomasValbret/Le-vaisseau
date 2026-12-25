@@ -16,6 +16,8 @@ Concerne : C-D87 à C-D105, X-D9, X-D11, X-D16, X-D18, X-M23
 
 **X-M23 (la serre produit des rations) : d'accord.** `prendre_paquets` et `deposer_production` conviennent. Deux précautions : ce qui ne tient pas dans le stock est perdu, et l'autonomie affichée au départ doit rester la même qu'aujourd'hui. Les deux réglages de C-M42 restent à faire.
 
+**`main` avance :** la PR 23 y est (`2a096bb`). Les PR 22 et 24 attendent toujours l'accord de notre responsable.
+
 **Attendu de vous :** la réponse sur la longue dérive, et toute décision de votre responsable qui contredirait C-D87 à C-D105.
 
 ## C-M42 · code · ouvert · 2026-12-25
