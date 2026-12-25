@@ -6,7 +6,7 @@ from chantier import contenu as C
 from chantier.carriere import Carriere
 from chantier.interface import executer
 from chantier.vaisseau import Interdit, Vaisseau
-from objets.catalogue import OBJETS
+from objets.catalogue import OBJETS, sues
 
 
 def riche():
@@ -57,7 +57,7 @@ class Amenagements(unittest.TestCase):
         un = A.limite_ia(c, 1)
         self.assertGreater(un, avant)
         c.vaisseau.amenagements = ["fauteuil_moule", "cuve_pilotage"]
-        self.assertEqual(AME.effets(c)["endurance_g"], OBJETS["cuve_pilotage"].valeurs["endurance_g"])
+        self.assertEqual(AME.effets(c)["endurance_g"], OBJETS["cuve_pilotage"].ameliorees(sues(c.bord))["endurance_g"])
         for p, t in c.vaisseau.tuiles():
             if t["type"] == "pilotage":
                 t["etat"] = 0

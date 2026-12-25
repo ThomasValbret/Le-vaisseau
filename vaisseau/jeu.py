@@ -13,6 +13,7 @@ from queue import Queue
 from threading import Lock, Thread
 
 from chantier import acceleration as AC
+from chantier import amenagement as AME
 from chantier import besoins as B
 from chantier import carte as CA
 from chantier import contenu as C
@@ -27,6 +28,7 @@ from chantier.carriere import Carriere
 from chantier.vaisseau import Interdit
 from objets.atelier import Interdit as PoseInterdite
 from objets.atelier import Plan
+from objets.catalogue import OBJETS, sues
 from objets.drones import Refus
 from societe import arsenal as SA
 
@@ -61,6 +63,11 @@ class Lecteur:
 
     def scene(self, a):
         self.jeu.a = a
+
+
+# Les effets d'un aménagement, tels que la page les dit. Tous sont en %.
+GRANDEURS = {"conscience_g": "lucidité sous les g", "endurance_g": "endurance au-delà d'un g", "vaisseaux_g": "circulation sous les g", "souffle_g": "souffle sous les g", "mobilite_g": "mouvement sous les g", "tenue_g": "tenue de la structure",
+             "securite": "sécurité", "energie": "énergie", "radiation": "protection contre les radiations"}
 
 
 class Jeu:
@@ -368,7 +375,7 @@ class Jeu:
         else:
             attend = c.mission_suivante()
             r["port"] = {"missions": [{"n": i, "titre": o["titre"], "vers": o["vers"], "ordre": o.get("ordre", ""), "paie": o.get("indemnite", 0), "delai": o.get("delai", 0)} for i, o in enumerate(T.offres(c), 1)],
-                         "attend": {"titre": attend["titre"], "vers": attend["vers"], "ordre": attend.get("ordre", ""), "choisie": bool(c.choisie)}, "obstacles": c.empechements(), "travaux": len(c.travaux), **self._vols(attend), "armement": arsenal.vitrine(*self._armer())}
+                         "attend": {"titre": attend["titre"], "vers": attend["vers"], "ordre": attend.get("ordre", ""), "choisie": bool(c.choisie)}, "obstacles": c.empechements(), "travaux": len(c.travaux), **self._vols(attend), "amenagements": self._amenagements(), "armement": arsenal.vitrine(*self._armer())}
         r["en_route"] = bool(voyage)
         if self.ciel is not None:
             r["carte"] = CA.carte(c, self.ciel + q["minute"] / Q.JOUR)
@@ -376,6 +383,16 @@ class Jeu:
             d = c.exporter()
             r["atelier"] = {**escadrille.table_a_dessin(self.plan, d, espace.connues(d), SA.titres(c.societe, SA.BORD), c.credits), "a_quai": not m}
         return r
+
+    def _amenagements(self):
+        """Les salles et le matériel posés à bord, et ce que l'on peut y installer ici."""
+        c = self.c
+        prises, total = AME.places(c.vaisseau)
+        connues = sues(c.bord)
+        dire = lambda k: ", ".join(f"{GRANDEURS.get(g, g.replace('_', ' '))} {n:+g}" for g, n in OBJETS[k].ameliorees(connues).items()) or OBJETS[k].usage
+        fiche = lambda k: {"id": k, "nom": OBJETS[k].nom, "salle": OBJETS[k].type == "salle", "effet": dire(k)}
+        return {"prises": prises, "total": total, "bord": [fiche(k) for k in c.vaisseau.amenagements],
+                "choix": [{**fiche(k), "prix": AME.cout(c, k), "jours": AME.duree(k), "refus": AME.refus(c, k)} for k in AME.catalogue(c) if k not in c.vaisseau.amenagements]}
 
     def _vols(self, mission):
         """Les façons de faire le prochain voyage. Le joueur choisit ; sinon le pilote décide."""

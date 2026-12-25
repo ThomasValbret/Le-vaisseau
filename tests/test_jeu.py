@@ -119,6 +119,19 @@ class Bord(unittest.TestCase):
             self.assertEqual(Jeu(f).etat()["minute"], j.etat()["minute"])
 
 
+class Amenager(unittest.TestCase):
+    def test_des_sieges_poses_a_quai_font_tenir_plus_longtemps(self):
+        j = Jeu()
+        e = j.etat()
+        sieges = next(x for x in e["port"]["amenagements"]["choix"] if x["id"] == "sieges_poussee")
+        self.assertIsNone(sieges["refus"])
+        self.assertIn("endurance au-delà d'un g +15", sieges["effet"])
+        j.agir({"type": "ligne", "ligne": "amenager sieges_poussee"})
+        apres = j.etat()
+        self.assertIn("sieges_poussee", [x["id"] for x in apres["port"]["amenagements"]["bord"]])
+        self.assertGreater(apres["elan"]["limite"], e["elan"]["limite"])
+
+
 class Combats(unittest.TestCase):
     def test_une_rencontre_se_joue_puis_laisse_ses_traces(self):
         j = Jeu()
