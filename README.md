@@ -18,6 +18,8 @@ Le vaisseau : 2155-2255
 - [Carrière et chantier](docs/carriere_et_chantier.md) : première partie jouable, `python3 -m chantier`
 - [Les gens du bord et le commandement](docs/equipage_et_commandement.md) : ce que chacun est, ce qui les lie, et qui relaie vos ordres
 - [Communications, occasions de tricher et fautes](docs/communications_et_fautes.md) : ce que dit le capitaine, ce qu'on lui offre, et ce qui finit par se savoir
+- [Ce qui compte, et les missions qui en naissent](docs/enjeux_et_missions.md) : les sujets de l'heure, leurs échéances, `python3 -m societe 7 5 enjeux`
+- [Les doctrines](docs/doctrines.md) : la ligne de chacun, domaine par domaine, `python3 -m societe 7 5 doctrines`
 - [Dépêches et garants](docs/depeches.md) : porter un acte officiel, et ceux qui veulent l'arrêter
 - [Moteurs et façons de voler](docs/propulsions.md) : quel moteur, quand le couper, ce qu'il brûle, et ce que les corps supportent
 - [Missions, grades et vaisseaux](docs/missions_et_vaisseaux.md) : ce que l'on gagne et ce que cela ouvre

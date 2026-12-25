@@ -180,7 +180,7 @@ class Flux(unittest.TestCase):
             self.assertLessEqual({"aide", "rumeur", "majorite"}, set(types))
             self.assertTrue(30 < sum(reserves) / len(reserves) < 75)
             self.assertTrue(all(c < n["id"] for n in m["faits"] for c in n["causes"]))
-            self.assertLess(len(json.dumps(s)), 750_000)
+            self.assertLess(len(json.dumps(s)), 1_000_000)  # la taille varie beaucoup avec le nombre de nouvelles en circulation
 
     def test_deterministe_et_sauvegardable(self):
         m, t, s = monde("meme")

@@ -17,7 +17,8 @@ from .conversions import version
 from .conversions import choix as _c
 
 ECLAT = 8          # service gagné en un seul choix : à partir de là, c'est une action d'éclat
-OFFRES = 5         # par port, en plus de l'ordre en cours
+OFFRES = 6         # par port, en plus de l'ordre en cours
+AU_MOINS = 2       # quand le monde ne demande rien
 PAR_NIVEAU = 0.5   # gain de plus par niveau
 CONTACT = 5        # ce que rapporte une mission tenue ; un abandon coûte autant
 
@@ -327,14 +328,15 @@ def force(c, niveau, onu):
 DETOUR = 240     # jours : au-delà, personne ne confie un travail ordinaire
 
 
-def _offre(c, type_, client):
+def _offre(c, type_, client, d=None):
+    """d : ce que le monde demande (demandes.py). Sans lui, la destination et le lieu sont tirés au sort."""
     t, onu = TYPES[type_], _genre(c, client) == "onu"
-    cadre = ("vaisseau", "habitat")[_tirage(c, type_, "cadre") % 2]
+    cadre = "habitat" if d and d["habitat"] else ("vaisseau", "habitat")[_tirage(c, type_, "cadre") % 2]
     t = version(type_, t, cadre)
     ports = [l for l in A.ouverts(c) if l != c.lieu]
-    vers = ports[_tirage(c, type_, "vers") % len(ports)]
-    rang = niveau(c, type_, onu or "quete" in t, t["grade"])
-    h = _habitat(c, type_, client, vers, cadre)
+    vers = d["vers"] if d else ports[_tirage(c, type_, "vers") % len(ports)]
+    rang = d["niveau"] if d else niveau(c, type_, onu or "quete" in t, t["grade"])
+    h = next((h for h in B.escales(c.societe) if h["id"] == d["habitat"]), None) if d and d["habitat"] else _habitat(c, type_, client, vers, cadre)
     troncons = [max(0.003, B.trajet(c.societe, a, b, c.monde["mois"])) for a, b in ((c.lieu, h["id"]), (h["id"], vers))] if h else None
     if h and ((c.plan({"de": c.lieu, "vers": vers, "troncons": troncons}) or {"refus": True})["refus"] or c.trajet({"de": c.lieu, "vers": vers, "troncons": troncons}) > DETOUR):
         h = None  # trop loin pour ce vaisseau : on ne lui propose pas ce détour
@@ -348,15 +350,30 @@ def _offre(c, type_, client):
         astre = B.lieu(B.generer(c.societe["graine"])[h["corps"]], h["nature"])
         detour = {"etape": {"id": h["id"], "nom": h["nom"]}, "troncons": troncons}
         ou = f" Arrêt prévu {O.a_ville(h['nom'])}, {B.NATURES[h['nature']].nom} {astre}."
+    ordre, plus = t["ordre"], {}
+    if d:
+        ordre = f"{d['raison']} {DE.DEMANDES[d['besoin']]}"
+        plus = {"cause": d["fait"], "objet": d["raison"], "delai": max(5, min(60, d["jour_limite"] - c.jour + c.quai)), **{k: d[k] for k in ("raison", "jour_limite", "evenement", "besoin", "camp", "sujet")}}
     return exiger(c, {"id": "contrat", **detour, "type": type_, "client": client, "niveau": rang, "titre": t["nom"], "de": c.lieu, "vers": vers, "delai": 60,
             "indemnite": round(credits_ * c.statut()["indemnite"]), "influence": influence, **{k: t[k] for k in ("passagers", "requis") if k in t},
-            "ordre": f"Client : {nom}.{ou} {t['ordre']}", "etapes": [_etape(t["texte"], t["choix"], rang, f, **t.get("etape", {})), *(_etape(x, choix, rang, f, **t.get("suite", {})) for x, choix in t.get("suites", ()))]})
+            "ordre": f"Client : {nom}.{ou} {ordre}", **plus, "etapes": [_etape(t["texte"], t["choix"], rang, f, **t.get("etape", {})), *(_etape(x, choix, rang, f, **t.get("suite", {})) for x, choix in t.get("suites", ()))]})
 
 
-def offres(c):
-    """Les missions que ce port propose aujourd'hui, les quêtes d'abord. Elles changent à chaque escale."""
+def offres(c, sauf=()):
+    """Les missions que ce port propose aujourd'hui : les quêtes, puis ce que le monde demande. Le hasard ne remplit que les ports où il ne se passe rien.
+    sauf : évènements pour lesquels on cherche déjà un vaisseau autrement (evenements.py)."""
     if c.mission or not A.ouverts(c):
         return []
+    monde = [m for d in DE.besoins_du_monde(c, sauf) for m in [_offre(c, d["type"], d["client"], d)] if _genre(c, d["client"]) != "onu" or not obstacles(c, m)][:OFFRES]
+    hasard = _au_hasard(c)
+    quetes = [m for m in hasard if "quete" in TYPES[m["type"]]]
+    autres = [m for m in hasard if m not in quetes and m["type"] not in {x["type"] for x in monde}]
+    r = quetes + monde + autres[:max(0, AU_MOINS - len(monde))]
+    faisables = [m for m in autres if not obstacles(c, m)]
+    return r if not faisables or any(not obstacles(c, m) for m in r) else r + faisables[:1]
+
+
+def _au_hasard(c):
     possibles = []
     for k, t in TYPES.items():
         if c.rang + max(ECARTS) < t["grade"] or not (c.onu or c.allegeance["statut"] == "service" or t.get("libre") or "quete" in t):
@@ -372,10 +389,6 @@ def offres(c):
         if _genre(c, m["client"]) == "onu" and obstacles(c, m):
             continue  # l'ONU ne demande que ce que ce vaisseau peut faire
         r.append(m)
-    faisables = [m for m in r[OFFRES:] if not obstacles(c, m)]
-    r = r[:OFFRES]
-    if faisables and all(obstacles(c, m) for m in r):
-        r[-1] = faisables[0]
     return r
 
 
@@ -405,4 +418,9 @@ def terminer(c, m):
     q = TYPES.get(m["type"], {}).get("quete")
     if q:
         c.quetes.append(q)
+    if "raison" in m:
+        c.noter(DE.issue_mission(c, m, part >= 0.5) or "Cette affaire s'était réglée sans vous.")
     return {k: v for k, v in recu.items() if v}
+
+
+from . import demandes as DE  # noqa: E402 : il lit TYPES
