@@ -16,6 +16,7 @@ from objets.catalogue import OBJETS, sues
 
 from . import contenu as C
 from . import histoire as H
+from . import infirmerie as INF
 from . import objets_bord as OB
 from . import quarts as Q
 from . import vie as V
@@ -211,7 +212,7 @@ def regard(c):
 def retenir(c, nom):
     """On sait à l'instant où est cette personne : on l'a vue, ou elle l'a dit."""
     q = c.vie["quarts"]
-    c.vie.setdefault("vues", {})[nom] = {"case": list(q["gens"][nom]["case"]), "jour": c.jour, "minute": q["minute"]}
+    c.vie.setdefault("vues", {})[nom] = {"case": list(q["gens"][nom]["case"]), "jour": c.jour, "minute": q["minute"], "repos": INF.jours(c, nom)}
 
 
 def suivre(c):

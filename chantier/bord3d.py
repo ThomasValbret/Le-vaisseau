@@ -251,8 +251,14 @@ def _prise_utile(o):
     return o.type == PRISES and o.etat >= 300
 
 
-def _poser_prises(plan):
-    """Une poignée par volume habitable, sur une face libre. Ce n'est pas une propriété de la case."""
+def _prises_presentes(plan):
+    return any(o.type == PRISES for cell in plan.cases.values() for o in cell.objets)
+
+
+def _poser_prises(c, plan):
+    """Une poignée par volume habitable, sur une face libre. Une pose déjà faite ne se refait pas."""
+    if c.vie.get("prises_posees"):
+        return
     for cell in plan.cases.values():
         if not cell.accessible or any(o.type == PRISES for o in cell.objets):
             continue
@@ -263,6 +269,7 @@ def _poser_prises(plan):
         cell.objets.append(Objet("Câbles et poignées de traversée", face.normale, 0, "arrime", PRISES, 30, 1000,
                                  capacites={"maintien": 1}))
         plan.masse_ajoutee += 30
+    c.vie["prises_posees"] = True
 
 
 def _reprendre_prises(plan, ancien):
@@ -385,8 +392,10 @@ def reconstruire(c, tours=None):
     plan = Plan3D.importer(plan_d)
     _accorder_montages(c, plan)
     _reprendre_prises(plan, ancien)
-    if ancien is None or not any(o.type == PRISES for cell in plan.cases.values() for o in cell.objets):
-        _poser_prises(plan)
+    if not _prises_presentes(plan):
+        _poser_prises(c, plan)
+    elif not c.vie.get("prises_posees"):
+        c.vie["prises_posees"] = True
     vol = _vol(c, plan)
     sim = Simulation3D(plan, vol, _stocks(c) if ancien is None else dict(ancien.stocks))
     sim.besoins_externes = True
@@ -433,8 +442,10 @@ def ouvrir(c, sauve=None):
         c.empreinte3d = empreinte_plan(c)
         brancher(c)
         _reprendre_ergols(c)
-        if not any(o.type == PRISES for cell in sim.plan.cases.values() for o in cell.objets):
-            _poser_prises(sim.plan)
+        if not _prises_presentes(sim.plan):
+            _poser_prises(c, sim.plan)
+        elif not c.vie.get("prises_posees"):
+            c.vie["prises_posees"] = True
         return sim
     return reconstruire(c)
 

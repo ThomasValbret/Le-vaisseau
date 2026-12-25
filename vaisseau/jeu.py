@@ -573,7 +573,8 @@ class Jeu:
                 "porte": g.get("porte") and {"objet": g["porte"]["objet"], "nom": OB.fiche(g["porte"]["objet"]).nom, "nombre": g["porte"]["nombre"]}, "vu": None}
         if vu:   # hors de vue : on garde la dernière image, et rien de ce qui se passe depuis
             quand = f"{vu['minute'] // 60:02} h {vu['minute'] % 60:02}" + ("" if vu["jour"] == c.jour else f", jour {vu['jour']}")
-            r.update(case=vu["case"], trace=[], porte=None, vu=quand, fait=f"Hors de vue depuis {quand}. Dernière image : {lieux.get(tuple(vu['case']), 'une porte').lower()}")
+            r.update(case=vu["case"], trace=[], porte=None, vu=quand, repos=vu.get("repos", r["repos"]),
+                     fait=f"Hors de vue depuis {quand}. Dernière image : {lieux.get(tuple(vu['case']), 'une porte').lower()}")
         return r
 
 

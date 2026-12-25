@@ -68,9 +68,9 @@ OK
 
 Parcours automatique sur `python3 -m vaisseau --jouer` : accueil, commandement à quai, port, départ, voyage, combat de corsaire fini en croisement. Vue 3D capturée à part. Pas de séance humaine. L'abordage n'a pas été atteint.
 
-## Lot `1ad31d6`
+## Lot `afd3134`
 
-Les essais ci-dessous ont été faits sur le code de `afd3134`. `1ad31d6` ne change que ce registre.
+Les essais ci-dessous ont été faits sur le code de `afd3134`. Les commits suivants de registre ne changent pas ce code.
 
 - `tests.test_quai.Chantier.test_un_rectangle_se_pose_se_voit_et_se_defait` : succès. L'estimation de chantier ne change plus la partie.
 - `tests.test_quai.Chantier`, `tests.test_hybride.Pesanteur`, lancement sans option : 45 essais, succès.
@@ -79,7 +79,17 @@ Les essais ci-dessous ont été faits sur le code de `afd3134`. `1ad31d6` ne cha
 - Un drone abîmé en combat revient à l'atelier avec ses dégâts et son identité.
 - Essais ciblés : chantier, voyage, modes de navigation, brouillard, durée des prises, `tests.test_jeu`, `tests.test_desktop_3d` : 28 essais, succès.
 
-La suite complète n'a pas été relancée sur cette révision. La CI de `bd6025c` avait échoué sur l'estimation de chantier ; ce défaut est corrigé dans `afd3134`. Le résultat de la CI de `1ad31d6` n'est pas encore repris dans ce registre.
+La suite complète n'a pas été relancée sur cette révision. La CI de `bd6025c` avait échoué sur l'estimation de chantier ; ce défaut est corrigé dans `afd3134`.
+
+## Lot suivant, brouillard de page et prises retirées
+
+Sur l'arbre au-dessus de `631edf5` :
+
+- Hors de vue, la page garde le dernier repos connu. Un repos qui change ensuite n'apparaît pas.
+- Une reprise ne repose pas les prises `guide_fils` retirées après la première pose.
+- Essais : `tests.test_cameras`, chantier du quai, `tests.test_jeu.Bord`, brouillard Qt, sauvegarde avec volume, rectangle de chantier : succès.
+
+La suite complète n'a pas été relancée. Le résultat CI de cette révision n'est pas encore repris dans ce registre.
 
 ## Non vérifié
 

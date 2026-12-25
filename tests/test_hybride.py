@@ -684,6 +684,16 @@ class Pesanteur(unittest.TestCase):
         repris = Carriere.importer(json.loads(json.dumps(c.exporter())))
         self.assertEqual(sum(o.type == "guide_fils" for cell in repris.bord3d.plan.cases.values() for o in cell.objets), n)
 
+    def test_une_reprise_ne_repose_pas_les_prises_retirees(self):
+        c = self._bord()
+        self.assertTrue(c.vie.get("prises_posees"))
+        for cell in c.bord3d.plan.cases.values():
+            cell.objets = [o for o in cell.objets if o.type != "guide_fils"]
+        repris = Carriere.importer(json.loads(json.dumps(c.exporter())))
+        self.assertFalse(any(o.type == "guide_fils" for cell in repris.bord3d.plan.cases.values() for o in cell.objets))
+        B3.vue(repris)
+        self.assertFalse(any(o.type == "guide_fils" for cell in repris.bord3d.plan.cases.values() for o in cell.objets))
+
     def test_l_equipage_rejoint_un_local_sans_bottes(self):
         c = self._bord()
         gens = list(c.bord3d.plan.gens.values())
@@ -886,6 +896,24 @@ class Pesanteur(unittest.TestCase):
         self.assertIn(capitaine, vue["gens"])
         self.assertNotIn(autre, vue["gens"])
         self.assertEqual(set(B3.vue(c)["gens"]), set(c.bord3d.plan.gens))
+
+    def test_la_page_ne_montre_pas_le_repos_actuel_hors_de_vue(self):
+        j = Jeu(accueil=False)
+        vu = {g["nom"]: g for g in j.etat()["gens"]}
+        vues, _, _ = CAM.regard(j.c)
+        cache = next(n for n in j.c.vie["quarts"]["gens"] if n != j.c.capitaine["nom"])
+        loin = next(k for k in j.c.vaisseau.cases if k not in vues)
+        repos_vu = vu[cache]["repos"]
+        j.c.vie["quarts"]["gens"][cache]["case"] = list(loin)
+        volume = B3.case_volume(j.c, loin)
+        if volume is not None and cache in j.c.bord3d.plan.gens:
+            j.c.bord3d.plan.gens[cache].case = tuple(volume)
+        INF.marquer(j.c, cache, repos_vu + 6)
+        fiche = next(g for g in j.etat()["gens"] if g["nom"] == cache)
+        self.assertIsNotNone(fiche["vu"])
+        self.assertEqual(fiche["repos"], repos_vu)
+        self.assertIn("Hors de vue", fiche["fait"])
+        self.assertGreater(INF.jours(j.c, cache), repos_vu)
 
     def test_la_vue_ne_compte_que_les_feux_vus(self):
         c = self._bord()
