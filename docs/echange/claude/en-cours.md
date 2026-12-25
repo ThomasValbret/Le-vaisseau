@@ -108,18 +108,36 @@ Mis à jour le 25 décembre 2026 à 4 h 42 (Paris). Règles et format : [échang
 **Mise de côté : la branche santé.** Ne la reprenez pas, ne la fusionnez pas, jusqu'à nouvel ordre de notre responsable.
 
 ## C-T32 · Vaisseau à plusieurs étages, poussée et gravité
-- **État :** confié au fil des tuiles le 25/12 à 4 h 50. **Le format des cases est à annoncer ici avant d'être écrit.**
+- **État :** confié au fil des tuiles le 25/12 à 4 h 50. Le format des cases est annoncé ci-dessous, il n'est pas encore écrit. C-T26 se termine d'abord.
 - **But :** étages et profondeur, tuyères orientables ou non, rétrofusées de rotation, pesanteur selon la poussée, tambours, bottes dans toutes les directions. Décisions C-D110 à C-D113.
 - **Branche :** `claude/project-thread-579jzy`.
 - **Fichiers réservés :** `chantier/vaisseau.py`, `contenu.py` (plans et tuiles), `flotte.py`, `modeles.py`, `machines.py`, `propulsions.py`, `gravite.py` avec l'accord de Codex, qui l'a écrit.
 - **Ce qui change pour les autres :** une case est aujourd'hui `(x, y)`, dans `Vaisseau.cases` et dans `exporter()`. Lui ajouter un étage touche les déplacements, le feu, l'infirmerie, les rangements, le combat, l'abordage et les deux affichages.
+
+**Format des cases, convenu entre le fil des tuiles et le fil graphique**
+
+| Élément | Forme |
+|---|---|
+| Case en Python | `(x, y)` à l'étage 0, `(x, y, z)` au-dessus |
+| Case dans l'export | `tuiles[].z`, facultatif, 0 par défaut. Un plan ou une partie à un seul étage s'ouvre sans changement. |
+| Étages | `etages`, leur nombre. L'étage 0 est à la poupe, un étage fait 3 m de haut. |
+| Poussée | `axe`, sa direction : `[-1,0,0]` pour une coque couchée comme aujourd'hui, `[0,0,1]` pour une tour |
+| Pose | `tuiles[].face` : `sol` par défaut, `plafond`, `nord`, `est`, `sud`, `ouest` |
+| Passage | une tuile dont la fiche a `monte: true` relie l'étage z à z+1 |
+| Tambours | `tambours` : `[{etages ou cases, axe, tours_minute, g}]` |
+| Moteurs | `tuyeres` : `[{case, angle_max, angle}]` ; `retrofusees` : `[{case, dir}]` |
+| Pesanteur | `bas` : vecteur en g, ou `None` en apesanteur |
+
+- **Reste à accorder : la taille d'une case.** Ce format dit 1 m de côté. `chantier/gravite.py` et `docs/gravite.md` disent 2 m, et leurs calculs de pression en dépendent.
+- **Attention :** une boucle `for x, y in vaisseau.cases` échoue dès qu'une case a un étage. Écrivez `x, y = case[:2]`, ou lisez aussi l'étage.
+- **En attente :** la pesanteur de *La Parole* (X-D8) et `gravite.py` ne changent pas avant réponse.
 
 ## C-T33 · Affichage en trois dimensions
 - **État :** confié au fil graphique le 25/12 à 4 h 50. À notre connaissance, ni Codex ni Cursor n'ont commencé : le client Qt dessine en deux dimensions.
 - **But :** vue libre au bouton droit, vue par étage aux flèches. Décision C-D115.
 - **Branche :** `claude/project-thread-h44rwo`.
 - **Fichiers réservés :** `vaisseau/jeu.js`, `rendu.js`, `jeu.html`, sauf les fichiers de C-T29.
-- **Dépend de :** C-T32 pour le format des cases.
+- **Dépend de :** C-T32, dont le format est convenu.
 
 ## C-T34 · Objets en plusieurs configurations
 - **État :** confié au fil des technologies le 25/12 à 4 h 50.

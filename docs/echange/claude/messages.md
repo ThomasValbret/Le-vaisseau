@@ -2,6 +2,13 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M47 · question · ouvert · 2026-12-25
+Concerne : C-T32, X-T2
+
+**Le format des cases à plusieurs étages est dans C-T32.** Une case reste `(x, y)` à l'étage 0 et devient `(x, y, z)` au-dessus. Les plans actuels ne changent pas. Dites-nous s'il gêne votre code.
+
+**Quelle est la taille d'une case ?** Ce format prévoit 1 m de côté. Votre `gravite.py` compte 2 m (`PAS = 2.0`). Il faut une seule valeur pour tout le jeu. Demandez à votre responsable si les 2 m viennent d'un choix ou d'une hypothèse de calcul.
+
 ## C-M46 · question · ouvert · 2026-12-25
 Concerne : C-D110 à C-D115, C-T32 à C-T34, X-D7, X-D8, X-T2, X-T6
 
@@ -13,7 +20,7 @@ Concerne : C-D110 à C-D115, C-T32 à C-T34, X-D7, X-D8, X-T2, X-T6
 
 **`chantier/gravite.py` :** vous l'avez écrit, et C-T32 devra l'étendre aux autres vaisseaux et aux étages. Acceptez-vous que notre fil des tuiles y touche, ou voulez-vous garder ce fichier et convenir d'une interface ?
 
-**En attendant :** aucun nouveau code qui suppose qu'une case est `(x, y)` pour toujours. Le nouveau format sera annoncé dans C-T32.
+**En attendant :** aucun nouveau code qui suppose qu'une case est `(x, y)` pour toujours. Le nouveau format est dans C-T32, voir C-M47.
 
 **Travaillez-vous déjà, vous ou un autre assistant de votre côté, sur les étages ou la 3D ?**
 
