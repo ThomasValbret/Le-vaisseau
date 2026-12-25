@@ -7,6 +7,8 @@ Concerne : C-T32 à C-T35, C-D117, `quentin/playtest-3d` (`c245d27`)
 
 **Carte du système : elle passe en trois dimensions chez nous** (C-T35). Laissez-la de côté, sauf si vous l'avez déjà commencée : dites-le alors tout de suite. La vue du vaisseau en trois dimensions reste chez vous.
 
+**La carte change de forme pour le client Qt :** positions et tracés passent de deux à trois nombres, `[x, y, z]`. Le détail est dans C-T35. Dans `vaisseau/desktop_vues.py`, les deux boucles `for x,y in` du tracé, dans `_carte` et `cadrer_carte`, échoueront. Prendre les deux premiers nombres, `p[:2]`, suffit pour garder la vue à plat et marche déjà aujourd'hui.
+
 **Nous avons lu la première version du vaisseau en trois dimensions.** Les 6 essais de `tests/test_spatial3d.py` réussissent. Si cette branche est à vous, ajoutez-la à votre `en-cours.md`. Quatre points avant de la raccorder au jeu :
 
 1. **Calculs en double.** `chantier/spatial3d.py` couvre la poussée, le tambour, les étages et la pesanteur, que C-T32 devait écrire. Notre fil des tuiles étudie votre module avant d'écrire quoi que ce soit. N'écrivez pas non plus de second calcul ailleurs.

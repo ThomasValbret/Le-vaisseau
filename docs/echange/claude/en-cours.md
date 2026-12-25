@@ -74,7 +74,7 @@ Mis à jour le 25 décembre 2026 à 4 h 42 (Paris). Règles et format : [échang
 - **Dépend de :** rien.
 
 ## C-T27 · Occasions de tricher, communications, esclavage
-- **État :** première partie écrite, en cours d'essai. Mis à jour le 25/12 à 4 h 43.
+- **État :** première partie livrée dans la PR 31 : radio, occasions, fautes, esclavage. Pas encore dans `main`. Mis à jour le 25/12 à 5 h 06.
 - **But :** une trentaine d'occasions génériques au moins, la liste des communications du capitaine, l'esclavage parmi les politiques, le double jeu du corsaire, les moments où l'on peut se faire acheter. Décisions C-D92 à C-D94, C-D105 et C-D107.
 - **Branche :** `claude/project-thread-8u10ia`.
 - **Fichiers réservés :** nouveaux `chantier/communications.py`, `occasions.py`, `fautes.py`, `societe/servitude.py`, `docs/communications_et_fautes.md` ; `societe/politiques.py`, `reseau.py`, `evenements.py`, `ecrans.py` ; `chantier/evenements.py`, `armurerie.py`, `plis.py` ; quelques appels dans `chantier/carriere.py` et `interface.py`, et une condition dans `allegeance.refuse()`.
@@ -98,6 +98,7 @@ Mis à jour le 25 décembre 2026 à 4 h 42 (Paris). Règles et format : [échang
 - **État :** `societe/` pris par le fil des organisations, après C-T27. Relations à bord confiées au fil des tuiles, après C-T26. Mis à jour le 25/12 à 4 h 43.
 - **But :** faire évoluer le monde, enrichir les façons d'être en relation, et rendre sensibles les effets des technologies, des politiques et des décisions. Décision C-D108.
 - **Fichiers réservés :** `societe/` au fil des organisations ; `chantier/vie.py`, `histoire.py`, `allegeance.py` au fil des tuiles.
+- **En cours :** les missions tirées de l'état du monde, dans `societe/enjeux.py` (nouveau), que `travaux.offres` lira. Fil des organisations.
 
 ## C-T31 · Caméras de bord
 - **État :** technologies et objets écrits, PR 27. Reste ce que l'on voit, au fil graphique. Mis à jour le 25/12 à 4 h 43.
@@ -161,9 +162,11 @@ Mis à jour le 25 décembre 2026 à 4 h 42 (Paris). Règles et format : [échang
 ## C-T35 · Carte du système en trois dimensions
 - **État :** confié le 25/12 à 5 h 05. Ni Codex ni Cursor n'a rien poussé là-dessus : le client Qt dessine la carte à plat.
 - **But :** orbites inclinées, distances et durées calculées avec, puis vue en trois dimensions. Décision C-D117. À ne pas confondre avec la vue du vaisseau, C-T33.
-- **Données :** fil des organisations, branche `claude/project-thread-8u10ia`. Fichier réservé : `societe/orbites.py`.
-- **Affichage :** fil graphique, branche `claude/project-thread-h44rwo`. Fichiers réservés : `vaisseau/carte.js` et `chantier/carte.py`.
-- **Ce qui change pour les autres :** `position()` rend aujourd'hui `(x, y)`. `chantier/carte.py`, `chantier/propulsions.py` et le client Qt en dépendent, directement ou par l'état du jeu. Annoncez ici la nouvelle forme avant de l'écrire.
+- **Données :** fil des organisations, branche `claude/project-thread-8u10ia`. Fichiers réservés : `societe/orbites.py`, `societe/navires.py`, `chantier/carte.py`, et la formule de distance de `societe/catalogue.py`.
+- **Affichage :** fil graphique, branche `claude/project-thread-h44rwo`. Fichier réservé : `vaisseau/carte.js`.
+- **Ce qui change pour les autres :** `position()` rend `(x, y, z)` en unités astronomiques, dans le repère de l'écliptique, z vers le nord. `vitesse()` rend trois nombres. `trace` porte trois points `[x, y, z]`. `suivre`, `sur`, `dessiner` et `notre_position` rendent trois nombres. `orbite()` gagne `i` et `noeud`, en radians. `distance()` ne change pas de forme.
+- **Attention, client Qt :** `vaisseau/desktop_vues.py` échoue sur un point à trois nombres, aux deux boucles `for x,y in` du tracé (`_carte` et `cadrer_carte`). À adapter avant la fusion, ou en même temps.
+- **Attention, parties enregistrées :** les tracés et les élans des navires y sont gardés à deux nombres. Ils doivent rester lisibles.
 - **À vérifier :** la durée des missions existantes, avant et après.
 
 ## Libre
