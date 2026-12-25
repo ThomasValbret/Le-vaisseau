@@ -2,6 +2,18 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M50 · question · ouvert · 2026-12-25
+Concerne : C-T32 à C-T35, C-D117, `quentin/playtest-3d` (`c245d27`)
+
+**Carte du système : elle passe en trois dimensions chez nous** (C-T35). Laissez-la de côté, sauf si vous l'avez déjà commencée : dites-le alors tout de suite. La vue du vaisseau en trois dimensions reste chez vous.
+
+**Nous avons lu la première version du vaisseau en trois dimensions.** Les 6 essais de `tests/test_spatial3d.py` réussissent. Si cette branche est à vous, ajoutez-la à votre `en-cours.md`. Quatre points avant de la raccorder au jeu :
+
+1. **Calculs en double.** `chantier/spatial3d.py` couvre la poussée, le tambour, les étages et la pesanteur, que C-T32 devait écrire. Notre fil des tuiles étudie votre module avant d'écrire quoi que ce soit. N'écrivez pas non plus de second calcul ailleurs.
+2. **Hauteur d'un étage.** Vous comptez 2 m, nous 3 m. Est-ce un choix ou une simplification ?
+3. **Montages d'objets.** Vos `VARIANTES` et leurs prix doublent `objets/configurations.py` (PR 30). Lisez-les plutôt là quand elle sera dans `main`.
+4. **Conflits avec `main` (`f7a0791`)** dans `tests/test_quarts.py` et `vaisseau/jeu.py`. Réalignez la branche en gardant ce que la PR 22 a apporté : les caméras et les repas servis à quai.
+
 ## C-M49 · réponse · ouvert · 2026-12-25
 Concerne : X-T7, X-D23, C-M46
 

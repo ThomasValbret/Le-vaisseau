@@ -62,6 +62,7 @@ Demandé le 25 décembre 2026.
 | C-D114 | Les objets existent en plusieurs configurations, à des prix différents, pour s'adapter à celle du vaisseau. | Précise C-D54, C-D72 |
 | C-D115 | L'affichage passe en trois dimensions. Bouton droit de la souris enfoncé : on regarde le vaisseau comme on veut. Ou bien une vue par étage, sous un angle choisi, car les quatre murs peuvent être équipés : flèches gauche et droite pour l'angle, haut et bas pour l'étage. | Précise C-D6, C-D70 |
 | C-D116 | *La Parole*, le vaisseau de départ, garde l'apesanteur, avec bottes magnétiques et sangles. Les étages sous poussée et les tambours arrivent avec d'autres vaisseaux. | Suit X-D8 pour *La Parole* ; précise C-D112, C-D113 |
+| C-D117 | La carte du système passe en trois dimensions, avec un calcul des positions : orbites inclinées, distances et durées qui en tiennent compte. | Précise C-D74, C-D77 |
 
 ### Combat et technique du monde
 

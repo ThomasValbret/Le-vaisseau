@@ -2,7 +2,7 @@
 
 Mis à jour le 25 décembre 2026 à 4 h 42 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
-**Partez de `main`, commit `9a1103d`.** Les PR 24 et 28 (nutrition de Codex) y sont. La PR 25, faite avec Cursor, y a mis d'un coup les PR 17, 22 et 24, le froid et les repas de Codex, un accueil et douze scénarios. Elle est écrasée en un seul commit : les anciennes branches entrent donc en conflit avec `main`. Ne résolvez pas ces conflits, repartez de `main` et reportez-y seulement ce qui est nouveau. Ce qui existe, où, et ce qu'il ne faut pas casser : [état du jeu](etat-du-jeu.md).
+**Partez de `main`, commit `f7a0791`.** Les PR 22 (caméras), 24 et 28 (nutrition de Codex) y sont. La PR 25, faite avec Cursor, y a mis d'un coup les PR 17, 22 et 24, le froid et les repas de Codex, un accueil et douze scénarios. Elle est écrasée en un seul commit : les anciennes branches entrent donc en conflit avec `main`. Ne résolvez pas ces conflits, repartez de `main` et reportez-y seulement ce qui est nouveau. Ce qui existe, où, et ce qu'il ne faut pas casser : [état du jeu](etat-du-jeu.md).
 
 **Trois équipes travaillent maintenant sur le jeu :** Claude, Codex, et Cursor sur le graphisme (C-T29).
 
@@ -134,12 +134,20 @@ Mis à jour le 25 décembre 2026 à 4 h 42 (Paris). Règles et format : [échang
 - ***La Parole* garde l'apesanteur** (C-D116). Étages sous poussée et tambours : sur les autres vaisseaux.
 - **En attente :** `gravite.py` ne change pas avant la réponse de Codex.
 
-## C-T33 · Affichage en trois dimensions : passé à Codex
-- **État :** notre responsable s'en occupe directement avec Codex, depuis le 25/12 à 4 h 53. **Aucun fil Claude n'y travaille.** Rien n'a été poussé de notre côté.
+## C-T33 · Vaisseau en trois dimensions : passé à Codex
+- **État :** notre responsable s'en occupe directement avec Codex, depuis le 25/12 à 4 h 53. Aucun fil Claude n'y travaille. **Une première version est poussée** sur `quentin/playtest-3d` (`c245d27`), lue le 25/12 à 5 h 05.
 - **But :** vue libre au bouton droit, vue par étage aux flèches. Décision C-D115.
-- **Chez nous :** les étages, la poussée et les règles de gravité (C-T32), et les configurations d'objets (C-T34).
-- **À annoncer par Codex dans son document avant de commencer :** sa branche et ses fichiers. `vaisseau/jeu.js` et `jeu.html` sont modifiés par la PR 22, et le client Qt par Cursor (C-T29).
-- **Format à lire :** celui de C-T32.
+- **Ce qu'elle contient :** `vaisseau/desktop_3d.py`, l'atelier dans le client Qt, et `chantier/spatial3d.py`, qui calcule le vol, les tuyères orientables, les étages, le tambour et la pesanteur locale. Il travaille sur une copie de la partie et ne modifie pas la carrière.
+- **À accorder avant de la raccorder au jeu, car C-T32 et C-T34 couvrent les mêmes règles :**
+
+| Sujet | `spatial3d.py` | Chez nous |
+|---|---|---|
+| Case | `(x, y, z)` toujours, étages possibles dans les trois axes | `(x, y)` à l'étage 0, `(x, y, z)` au-dessus |
+| Hauteur d'un étage | 2 m | 3 m |
+| Montages d'objets | `pont`, `arrime`, `renforce` ; prix × 1, 1,35 et 1,9 | `fixe`, `sanglee`, `renforcee`, `cardan`, `integrale` (C-T34, PR 30) |
+
+- **Conflits avec `main` (`f7a0791`) :** `tests/test_quarts.py` et `vaisseau/jeu.py`.
+- **Règle :** un seul calcul de la pesanteur et de la poussée dans le jeu. Le fil des tuiles étudie `spatial3d.py` avant d'écrire le sien.
 
 ## C-T34 · Objets en plusieurs configurations
 - **État :** confié au fil des technologies le 25/12 à 4 h 50.
@@ -148,6 +156,14 @@ Mis à jour le 25 décembre 2026 à 4 h 42 (Paris). Règles et format : [échang
 - **Fichiers réservés :** `objets/`, `technologies/`.
 - **Régimes :** `poussee`, `forte`, `apesanteur`, `tambour`, acceptés par le fil des tuiles. `faible`, où l'on flotte presque mais où le sol garde un sens, lui est soumis.
 - **Configurations d'un objet :** `fixe`, `sanglee`, `cardan`, `renforcee`, `integrale`. Chacune dit seulement les régimes qu'elle supporte. La pose au mur ou au plafond se lit dans `tuiles[].face` (C-T32).
+
+## C-T35 · Carte du système en trois dimensions
+- **État :** confié le 25/12 à 5 h 05. Ni Codex ni Cursor n'a rien poussé là-dessus : le client Qt dessine la carte à plat.
+- **But :** orbites inclinées, distances et durées calculées avec, puis vue en trois dimensions. Décision C-D117. À ne pas confondre avec la vue du vaisseau, C-T33.
+- **Données :** fil des organisations, branche `claude/project-thread-8u10ia`. Fichier réservé : `societe/orbites.py`.
+- **Affichage :** fil graphique, branche `claude/project-thread-h44rwo`. Fichiers réservés : `vaisseau/carte.js` et `chantier/carte.py`.
+- **Ce qui change pour les autres :** `position()` rend aujourd'hui `(x, y)`. `chantier/carte.py`, `chantier/propulsions.py` et le client Qt en dépendent, directement ou par l'état du jeu. Annoncez ici la nouvelle forme avant de l'écrire.
+- **À vérifier :** la durée des missions existantes, avant et après.
 
 ## Libre
 
