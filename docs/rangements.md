@@ -97,3 +97,21 @@ Le prototype suppose un réseau électrique commun. Si la production calculée e
 `chantier.rangements.froid.type_sur(vaisseau, case)` détecte l’équipement. `support(tuile, fiche)` identifie le compartiment occupé. `motif(vaisseau, fiche, case, tuile)` renvoie le refus d’y ranger l’objet, ou `None`. `capacite(vaisseau, fiche, case, tuile, stock)` compte les unités supplémentaires avec les couples `(quantité, fiche physique)` déjà sur la case.
 
 Pour rejouer le scénario hors partie, lancer `python3 -m unittest tests.test_rangements_froids`. Le plan d’essai contient deux congélateurs et une armoire froide. Une avarie du premier congélateur force à chercher une autre place. Une panne électrique touche les deux appareils froids sans empêcher le rangement des pansements dans le casier sec. Une brèche rend les supports du compartiment inaccessibles. Le raccord des commandes et des transferts à l’inventaire en partie dépend des PR 22 et 24.
+
+## Vivarium, cuve cryogénique et coffre blindé
+
+| Équipement | Local de référence | Charge et volume utiles | Exemple de cargaison |
+|---|---|---:|---|
+| Vivarium arrimé | Serre | 40 kg / 200 L | Six jardins sous cloche de 6 kg et 30 L chacun |
+| Cuve cryogénique | Magasin de maintenance en zone technique | 120 kg / 100 L | Une bouteille d’hydrogène froid de 30 kg et 90 L dans son berceau |
+| Coffre blindé | Local des produits volatils équipé | 500 kg / 300 L | Cinq châteaux de combustible de 90 kg et 30 L chacun |
+
+Le vivarium accueille les objets qui demandent de l’air, de l’éclairage et une température contrôlés. Le jardin sous cloche en bénéficie. Une graine qui demande de la réfrigération doit rejoindre un équipement qui assure cette autre condition.
+
+La cuve reçoit les ergols cryogéniques arrimés, selon les fiches du catalogue. Elle représente un rangement pour les bouteilles transportées en cargaison. L’alimentation des moteurs reste comptée dans leurs propres réservoirs. La compatibilité de la bouteille d’hydrogène est propre à ce support et à son local technique. Le magasin dédié reste la règle pour les autres objets classés explosifs.
+
+Le coffre accueille les objets exigeant un blindage compatibles avec son berceau, sa charge et son volume. La protection est passive. Une panne générale interrompt le vivarium et le froid de la cuve, tandis qu’une avarie du coffre ou l’absence de pression rend son emplacement indisponible. Le coffre ne diffuse aucune protection aux emplacements voisins dans ces règles.
+
+`chantier.rangements.specialises` rassemble les cinq supports spécialisés. `type_sur(vaisseau, case)` détecte l’un d’eux. `support(tuile, fiche)` donne un identifiant par objet. Le vivarium, la cuve et le coffre disposent chacun d’un seul compartiment. La capacité et les refus se lisent avec les mêmes arguments que pour les tuiles froides. Pour vérifier plusieurs cases ou lots sans recalculer le bilan, passer `sous_tension=reseau_disponible(vaisseau)` à `motif()` et `capacite()`. Recalculer l’état au prochain changement du réseau.
+
+Les essais se lancent avec `python3 -m unittest tests.test_rangements_specialises`. Ils utilisent les fiches physiques du jeu sur un plan d’essai. La pose en carrière et la recherche d’un support par l’équipage suivent le raccord convenu après les PR 22 et 24.
