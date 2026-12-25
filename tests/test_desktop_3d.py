@@ -8,6 +8,7 @@ try:
     from PySide6.QtCore import Qt, QPoint
     from PySide6.QtTest import QTest
     from vaisseau.desktop_3d import Atelier3D,Toile3D,importer_partie
+    from vaisseau.desktop_carte3d import FenetreCarte3D,COUCHES
     from vaisseau.jeu import Jeu
 except ImportError as e:
     if "PySide6" not in str(e): raise
@@ -80,6 +81,24 @@ class AtelierQt3D(unittest.TestCase):
         self.assertIn("collectif",a.info_repas.text())
         self.assertFalse(a.toile.grab().isNull())
         a.close()
+
+
+    def test_carte_native(self):
+        p=Partie3D.nouvelle("carte-qt")
+        d=FenetreCarte3D(p);d.show();self.app.processEvents()
+        self.assertEqual(len(COUCHES),7)
+        self.assertTrue(d.toile.donnees["astres"])
+        self.assertFalse(d.toile.grab().isNull())
+        d.toile.plan("XZ")
+        d.couche("orbites",False)
+        d.recherche.setText("Terre")
+        self.assertGreater(d.resultats.count(),0)
+        d.selectionner(d.resultats.item(0))
+        self.assertIn("UA",d.fiche.text())
+        d.jours.setValue(5);d.actualiser()
+        self.assertEqual(d.toile.donnees["projection"],5)
+        self.assertFalse(d.toile.grab().isNull())
+        d.close()
 
 
 if __name__=="__main__":unittest.main()

@@ -6,6 +6,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: moteur-3d-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   essais-3d:
     runs-on: ubuntu-latest
@@ -22,6 +25,7 @@ jobs:
       - run: python -m compileall -q chantier vaisseau tests
       - run: python -m unittest -v tests.test_spatial3d tests.test_simulation3d tests.test_campagne3d tests.test_navigation3d tests.test_carte3d tests.test_technologies3d tests.test_desktop_3d
   reference-2d:
+    if: github.event_name == 'workflow_dispatch'
     # Non bloquant : ce client est archivé et n'est plus le jeu actif.
     runs-on: ubuntu-latest
     timeout-minutes: 12

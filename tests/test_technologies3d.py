@@ -20,6 +20,8 @@ class Effets3D(unittest.TestCase):
         self.assertAlmostEqual(s.machines[o.uid].fiche["energie"],5)
         q=Simulation3D.importer(json.loads(json.dumps(s.exporter())))
         self.assertAlmostEqual(q.machines[o.uid].fiche["energie"],5)
+        q.appliquer_technologies({})
+        self.assertAlmostEqual(q.machines[o.uid].fiche["energie"],4)
 
     def test_travaux_persistants(self):
         p=Partie3D.nouvelle("tech");p.initialiser_monde()

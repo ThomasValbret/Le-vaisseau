@@ -184,7 +184,12 @@ class Simulation3D:
     def appliquer_technologies(self,effets):
         if not isinstance(effets,dict) or not all(isinstance(k,str) and isinstance(v,(int,float)) and isfinite(v) for k,v in effets.items()):
             raise ValueError("Effets technologiques invalides")
+        # Remet aussi les caractéristiques nominales si un bonus disparaît.
+        anciens=dict(self.effets_techno)
         self.effets_techno=dict(effets)
+        if anciens and not effets:
+            self.effets_techno={k:0. for k in anciens}
+            self.reconcilier();self.effets_techno={}
         self.reconcilier();self.alimenter()
 
     def _propulseurs(self):
