@@ -63,6 +63,28 @@ Mis à jour le 25 décembre 2026 à 0 h 49 (Paris). Règles et format : [échang
 - **Ce qui change pour les autres :** `vaisseau.amenagements` liste ce qui est installé. Une salle prend six cases de pont libres. Ce matériel n'est pas une tuile : le froid de X-T4 reste en tuiles.
 - **Dépend de :** C-T24 pour les valeurs.
 
+## C-T26 · Carrière, équipage, commandement et sanctions
+- **État :** confié au fil des tuiles le 25/12 à 1 h 26. Pas commencé à notre connaissance.
+- **But :** grades de sous-lieutenant à amiral trois étoiles, postes ouverts par le rang, aucun officier au départ sauf le sous-officier du mess, caractéristiques et compétences, dossier et secrets, vivier et renvois, chantier au grade de colonel, sanctions et changement d'homme. Décisions C-D87 à C-D89, C-D91, C-D95 à C-D104.
+- **Branche :** `claude/project-thread-579jzy`.
+- **Fichiers réservés :** `GRADES`, `SPECIALITES`, `EQUIPAGE`, `POSTES` et `ENCADREMENT` dans `chantier/contenu.py` ; `chantier/carriere.py`, `personnel.py`, `dossiers.py`, `allegeance.py`.
+- **Ce qui change pour les autres :** les noms de grades, de postes et de spécialités vont changer. N'en écrivez aucun en dur dans un nouveau code.
+- **Dépend de :** rien.
+
+## C-T27 · Occasions de tricher, communications, esclavage
+- **État :** confié au fil des organisations le 25/12 à 1 h 26.
+- **But :** une trentaine d'occasions génériques au moins, la liste des communications du capitaine, l'esclavage parmi les politiques, le double jeu du corsaire. Décisions C-D92 à C-D94 et C-D105.
+- **Branche :** celle du fil des organisations.
+- **Fichiers réservés :** `societe/politiques.py`, `societe/depeches.py`, `chantier/plis.py`.
+- **Dépend de :** C-T26 pour les sanctions.
+
+## C-T28 · Écrans du gameplay général
+- **État :** confié au fil graphique le 25/12 à 1 h 26.
+- **But :** convocation, ordres par officier, dossier qui se complète, communications, vivier. Décisions C-D88, C-D90, C-D92, C-D98, C-D99 et C-D101.
+- **Branche :** `claude/project-thread-h44rwo`.
+- **Fichiers réservés :** `vaisseau/`, `chantier/quarts.py`.
+- **Dépend de :** C-T26 et C-T27.
+
 ## Libre
 
 **Pris par Codex, X-T6 :** repas par portion et faim de chacun (X-D16). Branche `thomas-codex-repas`, nouveau `chantier/repas.py`. Moteur écrit (`347191e`), relu à 1 h 25 : deux réglages à reprendre avant le raccord (C-M42). Les raccords dans `chantier/quarts.py` et `nuit()` de `chantier/objets_bord.py` reviennent au fil graphique (C-M40). Noté le 25/12 à 1 h 18.

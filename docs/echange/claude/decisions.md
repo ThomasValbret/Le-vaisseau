@@ -1,6 +1,6 @@
 # Décisions du côté Claude
 
-Au 24 décembre 2026. Niveaux et format : [échange](../README.md).
+Au 25 décembre 2026. Niveaux et format : [échange](../README.md).
 
 ## Décidé par notre responsable
 
@@ -18,6 +18,32 @@ Au 24 décembre 2026. Niveaux et format : [échange](../README.md).
 | C-D55 | Le joueur choisit ce qui est fait, dans quel ordre et par qui. Seuls sont automatisés les évènements courants, et certains après une décision du joueur. | [jouer à bord](../../../vaisseau/README.md) |
 | C-D56 | Le jeu se joue depuis le vaisseau en tuiles, avec une pause active pour donner les ordres. Le capitaine se déplace à bord, ou appelle un membre d'équipage par un moyen technique. Cela précise C-D9. | [jouer à bord](../../../vaisseau/README.md) |
 | C-D57 | Le capitaine a la liste complète de l'équipage et ses résultats scolaires. Le vrai caractère de chacun lui est caché. | [equipage](../../equipage_et_histoires.md) |
+
+### Gameplay général
+
+Référence pour tout le jeu, donnée le 25 décembre 2026. Là où elle diffère d'une décision plus ancienne, elle l'emporte ; la ligne le dit.
+
+| N° | Décision | Remplace ou précise |
+|---|---|---|
+| C-D87 | On joue le capitaine d'un vaisseau. Il commence sous-lieutenant, pour une seule mission, et fait carrière à l'ONU jusqu'à amiral trois étoiles. | Remplace les quatre grades actuels ; C-D34 reste |
+| C-D88 | Il donne ses ordres à ses officiers, chacun pour sa spécialité, ou directement à tout le vaisseau. Les actions sont plus efficaces coordonnées par un officier, et plus encore avec des sous-officiers, qui dépendent toujours d'un officier. Un très mauvais officier ou sous-officier fait l'inverse. | Précise C-D55, C-D65 |
+| C-D89 | Aucun officier au départ, mais un sous-officier responsable du mess. Les ordres passent par des officiers quand le vaisseau dépasse dix hommes pour un officier. Le rang à l'ONU ouvre les postes : officier de navigation une fois lieutenant, navigation et communication une fois capitaine, etc. | Remplace les trois officiers de départ |
+| C-D90 | Il peut convoquer n'importe quel membre d'équipage, ou aller le voir à bord. | Confirme C-D56 |
+| C-D91 | Il ordonne le cap, que l'IA tient. L'officier de navigation, s'il y en a un, gère les imprévus avec l'IA et accélère le trajet en limitant les effets de l'accélération. | Précise C-D85 |
+| C-D92 | Il mène les communications : droit d'accostage, transfert de données, vente et achat de biens et de technologies, prise en charge ou remise de détenus, négociation d'otages, demande de reddition, discours politique, discours avant abordage, etc. | |
+| C-D93 | À l'ONU, on ne peut falsifier une information que si une occasion se présente. Plusieurs peuvent surgir seules : vendre un otage récupéré à une station esclavagiste, monnayer un faux prisonnier, compromettre une information, etc. Il en faut une trentaine de génériques au moins, à décliner selon l'univers, dans la forme et dans les effets politiques, scientifiques et économiques. | Précise C-D2 |
+| C-D94 | L'esclavage fait partie des politiques possibles d'un lieu. | Complète C-D61 |
+| C-D95 | L'équipage se choisit à quai, dans un vivier propre à chaque port. Tous ont un entraînement de pilote de chasse (+2 g), ou de vol spatial (+3 g). | Précise C-D84 |
+| C-D96 | Chacun a une constitution (g supportés, poids soulevé, résistance à la perte de sang et au manque d'oxygène), une intelligence, un charisme et une agilité. | |
+| C-D97 | Compétences : vol, informatique, propulsion, armement, recherche, combat au corps à corps et à distance, communication, réparation, survie, soins. Spécialités : drones, missiles, histoire terrienne, politique, mécanique, électronique, IA, lasers, armes à projectiles, furtivité, systèmes de survie, premiers secours, fusils, pistolets, négociation, médecine, chirurgie, propulsion spatiale, navigation spatiale, gestion de l'équipage, etc. | Élargit les onze spécialités actuelles |
+| C-D98 | Le dossier ne montre que les formations validées et une appréciation globale. | Précise C-D57 |
+| C-D99 | Restent cachés au départ : traits (loyal, félon, discipliné, dépravé, etc.), orientation politique, religion, santé détaillée, contacts, orientation sexuelle, etc. Le capitaine les ajoute au dossier au fil de ses découvertes, ou l'officier de pont une fois ce poste ouvert. Les contacts rendent quelqu'un difficile à renvoyer et embellissent son dossier. | Précise C-D57 |
+| C-D100 | Toutes les compétences et caractéristiques servent dans le jeu, même si une partie donnée ne les emploie pas. | |
+| C-D101 | Le quotidien : rations, entraînements, punitions, soins, y compris psychologiques, et quarts. Puis le combat en temps réel, plus ou moins délégué selon les officiers, sur une carte tactique à la *Aurora*. Puis l'arrivée, avec négociation, ou le retour au port de l'ONU le plus proche ou demandé. La récompense est en crédits et en réputation, sauf au premier niveau : le système en place reste. | Précise C-D4, C-D16, C-D76 |
+| C-D102 | Au port, l'influence sert à recruter et à renvoyer, et un renvoi a un coût. L'argent sert à acheter du matériel et des marchandises, et à voir des hommes. On choisit parmi les vaisseaux débloqués. | Précise C-D16, C-D35 |
+| C-D103 | Le chantier spatial s'ouvre au grade de colonel : chaque pièce, assemblée à la main, coûte des crédits et de l'influence. | Restreint C-D13, qui l'ouvrait dès le départ |
+| C-D104 | Un acte illégal qui se sait coûte, selon sa gravité, de l'influence, un rang, ou le renvoi de l'ONU. Après un renvoi, le joueur choisit un autre homme, qui commence lieutenant, sans chantier ni affaires du précédent, sauf celles restées à bord. | Précise C-D3 et C-D19 |
+| C-D105 | On peut aussi jouer corsaire, plus ou moins à double face : on ne communique alors qu'à distance, sous un prétexte. | Précise C-D19 |
 
 ### Combat et technique du monde
 

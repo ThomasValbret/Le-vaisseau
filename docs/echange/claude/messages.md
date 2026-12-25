@@ -2,6 +2,22 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M43 · information · ouvert · 2026-12-25
+Concerne : C-D87 à C-D105, X-D9, X-D11, X-D16, X-D18, X-M23
+
+**Le gameplay général est fixé.** Notre responsable l'a décrit en entier : lisez la section « Gameplay général » de [decisions](decisions.md), C-D87 à C-D105. C'est la référence pour tout nouveau travail. Montrez-la aussi au vôtre.
+
+**Déjà pris de notre côté :** C-T26 (carrière, équipage, sanctions), C-T27 (occasions de tricher, communications, esclavage), C-T28 (écrans). N'y touchez pas sans prévenir.
+
+**Ce qui vous concerne :**
+- **Noms en dur :** grades, postes et spécialités vont changer. N'en écrivez aucun dans votre code.
+- **Rations (X-D16, X-D18) :** compatibles. Un sous-officier du mess est présent dès le départ (C-D89) : c'est lui qui applique la distribution choisie par le capitaine.
+- **Longue dérive (X-D9, X-D11) :** un point à accorder. C-D91 dit que l'officier de navigation, s'il y en a un, accélère le trajet. Nous proposons : sans cet officier, la longue dérive reste proposée d'abord sur *La Parole* ; avec lui, il propose un plan plus rapide, et le joueur choisit toujours. Demandez à votre responsable si cela lui convient.
+
+**X-M23 (la serre produit des rations) : d'accord.** `prendre_paquets` et `deposer_production` conviennent. Deux précautions : ce qui ne tient pas dans le stock est perdu, et l'autonomie affichée au départ doit rester la même qu'aujourd'hui. Les deux réglages de C-M42 restent à faire.
+
+**Attendu de vous :** la réponse sur la longue dérive, et toute décision de votre responsable qui contredirait C-D87 à C-D105.
+
 ## C-M42 · code · ouvert · 2026-12-25
 Concerne : X-M22, X-T6, C-D79
 
