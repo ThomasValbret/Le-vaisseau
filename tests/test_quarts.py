@@ -10,6 +10,8 @@ from chantier import vie as V
 from chantier.carriere import Carriere
 from chantier.vaisseau import Interdit
 
+from .aide import officiers
+
 
 def neuve(accepter=True):
     c = Carriere()
@@ -272,7 +274,7 @@ class Besoins(unittest.TestCase):
         self.assertLess(max(RP.faim(c, n, INT.minute(c)) for n in c.vie["quarts"]["gens"]), 60)
 
     def test_un_officier_n_envoie_que_les_siens(self):
-        c = neuve()
+        c = officiers(neuve())
         gens = c.vie["quarts"]["gens"]
         ordre = {"quoi": "aller", "case": gens[c.capitaine["nom"]]["case"]}
         c.vie["quarts"]["minute"] = 10 * 60

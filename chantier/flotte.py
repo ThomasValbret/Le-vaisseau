@@ -304,6 +304,7 @@ def embarquer(c, modele):
         for techno in (C.TUILES[t["type"]].get("techno"), C.MATERIAUX[t["materiau"]]["techno"]):
             if techno and not c.technos[techno]:
                 c.bord.etats[techno] = C.UTILISE  # on s'en sert sans encore la comprendre
+    c.vie["perdues"] = []
     c._agrandir_cale()
     c._actualiser()
     c.noter(f"L'équipage quitte le {nom(ancien).lower()}" + (", rendu à son propriétaire" if rendu else ", laissé à quai") + f". La Parole est maintenant : {nom(modele).lower()}.")

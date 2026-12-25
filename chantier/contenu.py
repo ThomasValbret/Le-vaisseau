@@ -148,11 +148,25 @@ DISTANCES = {
 # dotation : tonnes d'acier qu'un crédit relationnel obtient de l'ONU ;
 # effectif : personnes payées par l'ONU, sans être une limite ; cale : place pour bâtir.
 GRADES = (
-    {"nom": "Capitaine de liaison", "influence": 0, "eclats": 0, "solde": 40, "budget": 300, "refonte": 0, "dotation": 20, "effectif": 10, "cale": (34, 18)},
-    {"nom": "Capitaine garant", "influence": 30, "eclats": 4, "solde": 55, "budget": 500, "refonte": 4000, "dotation": 25, "effectif": 30, "cale": (48, 24)},
-    {"nom": "Capitaine d'escorte", "influence": 90, "eclats": 7, "solde": 75, "budget": 900, "refonte": 12000, "dotation": 30, "effectif": 80, "cale": (72, 34)},
-    {"nom": "Commodore de la Parole", "influence": 200, "eclats": 10, "solde": 110, "budget": 1500, "refonte": 30000, "dotation": 40, "effectif": 200, "cale": (110, 50)},
+    {"nom": "Lieutenant", "solde": 40, "budget": 300, "refonte": 0, "dotation": 20, "effectif": 10, "cale": (34, 18)},
+    {"nom": "Capitaine", "solde": 55, "budget": 500, "refonte": 4000, "dotation": 25, "effectif": 30, "cale": (48, 24)},
+    {"nom": "Colonel", "solde": 75, "budget": 900, "refonte": 12000, "dotation": 30, "effectif": 80, "cale": (72, 34)},
+    {"nom": "Amiral une étoile", "solde": 110, "budget": 1500, "refonte": 30000, "dotation": 40, "effectif": 200, "cale": (110, 50)},
 )
+# Les huit grades d'une carrière à l'ONU. rang : ligne de GRADES dont ils dépendent. influence ou eclats : le prix de la promotion.
+# On n'est sous-lieutenant que le temps d'une mission.
+CARRIERE = (
+    {"nom": "Sous-lieutenant", "rang": 0, "influence": 0, "eclats": 0, "solde": 32},
+    {"nom": "Lieutenant", "rang": 0, "influence": 0, "eclats": 1, "solde": 40},
+    {"nom": "Capitaine", "rang": 1, "influence": 30, "eclats": 4, "solde": 55},
+    {"nom": "Commandant", "rang": 1, "influence": 40, "eclats": 3, "solde": 65},
+    {"nom": "Colonel", "rang": 2, "influence": 55, "eclats": 4, "solde": 80},
+    {"nom": "Amiral une étoile", "rang": 3, "influence": 180, "eclats": 8, "solde": 110},
+    {"nom": "Amiral deux étoiles", "rang": 3, "influence": 260, "eclats": 10, "solde": 140},
+    {"nom": "Amiral trois étoiles", "rang": 3, "influence": 350, "eclats": 12, "solde": 180},
+)
+CHANTIER = 4           # à partir de colonel, l'ONU ouvre son chantier spatial
+INFLUENCE_PIECE = {"structure": 0.1, "equipement": 0.5}  # par tuile posée, en plus des crédits ; un équipement avancé en demande davantage
 
 # --- Équipage ---------------------------------------------------------------------
 SPECIALITES = ("machines", "navigation", "transmissions", "medecine", "securite", "intendance", "armement", "science", "piratage", "combat", "negociation")
@@ -162,40 +176,40 @@ RANGS_COMBAT = {MATELOT: "soldat", SOUS_OFFICIER: "sergent", OFFICIER: "lieutena
 # Équipage de départ : neuf personnes et le capitaine. competence : dans sa
 # spécialité ; technique : sur un chantier. Les missions citent certains noms.
 EQUIPAGE = {
-    "Maud": {"specialite": "machines", "competence": 850, "technique": 850, "grade": OFFICIER},
-    "Idriss": {"specialite": "machines", "competence": 750, "technique": 700, "grade": SOUS_OFFICIER},
-    "Solène": {"specialite": "navigation", "competence": 850, "technique": 250, "grade": OFFICIER},
+    "Maud": {"specialite": "machines", "competence": 850, "technique": 850, "grade": MATELOT},
+    "Idriss": {"specialite": "machines", "competence": 750, "technique": 700, "grade": MATELOT},
+    "Solène": {"specialite": "navigation", "competence": 850, "technique": 250, "grade": MATELOT},
     "Tomas": {"specialite": "transmissions", "competence": 850, "technique": 350, "grade": MATELOT},
-    "Awa": {"specialite": "medecine", "competence": 850, "technique": 150, "grade": OFFICIER},
+    "Awa": {"specialite": "medecine", "competence": 850, "technique": 150, "grade": MATELOT},
     "Jun": {"specialite": "machines", "competence": 400, "technique": 400, "grade": MATELOT},
-    "Pavel": {"specialite": "intendance", "competence": 600, "technique": 200, "grade": MATELOT},
+    "Pavel": {"specialite": "intendance", "competence": 600, "technique": 200, "grade": SOUS_OFFICIER},
     "Nour": {"specialite": "securite", "competence": 650, "technique": 200, "grade": MATELOT},
     "Lin": {"specialite": "machines", "competence": 500, "technique": 500, "grade": MATELOT},
 }
-POSTES_DEPART = {"machines": "Maud", "navigation": "Solène", "medecin": "Awa"}
+POSTES_DEPART = {}  # aucun officier au départ ; Pavel, sous-officier, tient le mess
 
-# Postes d'officier. effectif : taille du bord, capitaine compris, qui ouvre le poste.
+# Postes d'officier. effectif : taille du bord, capitaine compris, qui ouvre le poste ; echelon : grade du capitaine à l'ONU, dans CARRIERE.
 # libre : ouvert à tous, sans grade ni compétence, et se cumule avec un autre poste.
 POSTES = {
-    "second": {"nom": "Second", "specialite": None, "effectif": 10, "effet": "encadre 10 personnes de plus"},
-    "machines": {"nom": "Chef mécanicien", "specialite": "machines", "effectif": 1, "effet": "chantier jusqu'à 20 % plus rapide"},
-    "navigation": {"nom": "Chef navigateur", "specialite": "navigation", "effectif": 1, "effet": "trajets jusqu'à 10 % plus courts"},
-    "medecin": {"nom": "Médecin de bord", "specialite": "medecine", "effectif": 1, "effet": "rend possibles certains soins"},
-    "transmissions": {"nom": "Officier des transmissions", "specialite": "transmissions", "effectif": 10, "effet": "l'ONU patiente 10 jours de plus"},
-    "intendance": {"nom": "Intendant", "specialite": "intendance", "effectif": 20, "effet": "vivres : 15 % d'autonomie en plus"},
-    "securite": {"nom": "Chef de la sécurité", "specialite": "securite", "effectif": 30, "effet": "une brèche coûte un jour de moins"},
-    "hacker": {"nom": "Hacker de bord", "specialite": "piratage", "effectif": 12, "effet": "repousse les intrusions sans perdre de temps"},
-    "equipe_rouge": {"nom": "Chef de l'équipe rouge", "specialite": "piratage", "effectif": 40, "effet": "remonte à l'auteur d'une intrusion, avec une baie d'intrusion"},
-    "science": {"nom": "Officier scientifique", "specialite": "science", "effectif": 40, "effet": "études jusqu'à 50 % plus rapides"},
-    "armement": {"nom": "Officier d'armement", "specialite": "armement", "effectif": 50, "effet": "impacts réduits de 15 %"},
-    "renseignement": {"nom": "Officier de renseignement", "specialite": None, "effectif": 60, "effet": "annonce l'effet probable des choix sur les factions"},
+    "second": {"nom": "Second", "specialite": None, "echelon": 3, "effectif": 10, "effet": "encadre 10 personnes de plus"},
+    "machines": {"nom": "Chef mécanicien", "specialite": "machines", "echelon": 2, "effectif": 1, "effet": "chantier jusqu'à 20 % plus rapide"},
+    "navigation": {"nom": "Chef navigateur", "specialite": "navigation", "echelon": 1, "effectif": 1, "effet": "trajets jusqu'à 10 % plus courts"},
+    "medecin": {"nom": "Médecin de bord", "specialite": "medecine", "echelon": 3, "effectif": 1, "effet": "rend possibles certains soins"},
+    "transmissions": {"nom": "Officier des transmissions", "specialite": "transmissions", "echelon": 2, "effectif": 10, "effet": "l'ONU patiente 10 jours de plus"},
+    "intendance": {"nom": "Intendant", "specialite": "intendance", "echelon": 4, "effectif": 20, "effet": "vivres : 15 % d'autonomie en plus"},
+    "securite": {"nom": "Chef de la sécurité", "specialite": "securite", "echelon": 3, "effectif": 30, "effet": "une brèche coûte un jour de moins"},
+    "hacker": {"nom": "Hacker de bord", "specialite": "piratage", "echelon": 4, "effectif": 12, "effet": "repousse les intrusions sans perdre de temps"},
+    "equipe_rouge": {"nom": "Chef de l'équipe rouge", "specialite": "piratage", "echelon": 5, "effectif": 40, "effet": "remonte à l'auteur d'une intrusion, avec une baie d'intrusion"},
+    "science": {"nom": "Officier scientifique", "specialite": "science", "echelon": 5, "effectif": 40, "effet": "études jusqu'à 50 % plus rapides"},
+    "armement": {"nom": "Officier d'armement", "specialite": "armement", "echelon": 4, "effectif": 50, "effet": "impacts réduits de 15 %"},
+    "renseignement": {"nom": "Officier de renseignement", "specialite": None, "echelon": 5, "effectif": 60, "effet": "annonce l'effet probable des choix sur les factions"},
     "abordage": {"nom": "Responsable d'abordage", "specialite": None, "effectif": 1, "libre": True, "effet": "mène les équipes dans un abordage ou un assaut"},
-    "section": {"nom": "Lieutenant de section", "specialite": "combat", "effectif": 20, "effet": "commande les combattants du bord"},
-    "negociateur": {"nom": "Négociateur", "specialite": "negociation", "effectif": 10, "effet": "parle en votre nom avant un assaut"},
+    "section": {"nom": "Lieutenant de section", "specialite": "combat", "echelon": 3, "effectif": 20, "effet": "commande les combattants du bord"},
+    "negociateur": {"nom": "Négociateur", "specialite": "negociation", "echelon": 3, "effectif": 10, "effet": "parle en votre nom avant un assaut"},
 }
 COMPETENCE_OFFICIER, COMPETENCE_SOUS_OFFICIER = 600, 450
 # Personnes que chacun peut encadrer. Au-delà, le bord travaille moins bien.
-ENCADREMENT = {OFFICIER: 5, SOUS_OFFICIER: 10}
+ENCADREMENT = {OFFICIER: 10, SOUS_OFFICIER: 10}
 PRIX_RECRUE = 30       # prime d'engagement
 # Paie par mois, versée à chacun. Un salaire moyen sur Terre vaut 3 : on paie cher ceux qui vivent dans le vide.
 SOLDES = {MATELOT: 10, SOUS_OFFICIER: 15, OFFICIER: 24}
@@ -209,6 +223,7 @@ RETRAITE = 67          # âge auquel on quitte le bord
 STATUTS = {
     "onu": {"paie": 1, "budget": 1, "pieces": 1, "indemnite": 1, "ravitaille": True, "camp": 0},
     "service": {"paie": 0.5, "budget": 0.5, "pieces": 1.1, "indemnite": 1.5, "ravitaille": True, "camp": 0},
+    "libre": {"paie": 0, "budget": 0, "pieces": 1.2, "indemnite": 1.25, "ravitaille": False, "camp": 0},
     "corsaire": {"paie": 0, "budget": 0, "pieces": 1.1, "indemnite": 1, "ravitaille": False, "camp": 0.2},
     "pirate": {"paie": 0, "budget": 0, "pieces": 1.4, "indemnite": 1, "ravitaille": False, "camp": 0},
 }

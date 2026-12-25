@@ -11,6 +11,7 @@ ou accélérer le temps donne la même partie.
 """
 
 from . import personnel as P
+from . import personnes as PE
 from . import vie as V
 from .histoire import tirage
 from .vaisseau import Interdit
@@ -166,7 +167,7 @@ def _couples(c):
     pris = {n for p in restent for n in p}
     for cle, x in sorted(liens.items()):
         a, b = cle.split("|")
-        if x >= COUPLE and not {a, b} & pris and a in c.equipage and b in c.equipage and tirage(c.graine, "attirance", cle) % 3 == 0 and tirage(c.graine, "couple", c.jour, cle) % 4 == 0:
+        if x >= COUPLE and not {a, b} & pris and a in c.equipage and b in c.equipage and PE.compatibles(c, a, b) and tirage(c.graine, "couple", c.jour, cle) % 4 == 0:
             restent.append([a, b])
             pris |= {a, b}
             c.noter(f"{a} et {b} ne se cachent plus : ils sont ensemble.")

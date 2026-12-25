@@ -4,6 +4,8 @@ import unittest
 from chantier.vaisseau import Vaisseau
 from vaisseau.jeu import Jeu
 
+from .aide import chantier_libre
+
 
 def ouvrir(quoi="chantier"):
     j = Jeu()
@@ -12,6 +14,9 @@ def ouvrir(quoi="chantier"):
 
 
 class Chantier(unittest.TestCase):
+    def setUp(self):
+        chantier_libre(self)
+
     def test_un_rectangle_se_pose_se_voit_et_se_defait(self):
         j, e = ouvrir()
         credits, plan = e["credits"], len(e["plan"]["tuiles"])
