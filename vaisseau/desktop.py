@@ -1,0 +1,953 @@
+"""Client Qt natif du playtest. Aucun serveur, HTML, JavaScript ou WebView.
+
+Toutes les décisions passent par Jeu.agir ; seuls les états publics de Jeu.etat
+sont dessinés. La pause et le cadrage relèvent uniquement de l'interface.
+"""
+import argparse
+import json
+import math
+import sys
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QTimer, QRectF, Signal
+from PySide6.QtGui import QColor, QBrush, QPen, QFont, QShortcut, QKeySequence
+from PySide6.QtWidgets import (
+    QApplication, QMainWindow, QWidget, QLabel, QPushButton, QLineEdit,
+    QVBoxLayout, QHBoxLayout, QGridLayout, QSplitter, QScrollArea,
+    QTabBar, QPlainTextEdit, QGraphicsView, QGraphicsScene, QGraphicsItem,
+    QComboBox, QInputDialog, QFileDialog, QMessageBox, QTreeWidget,
+    QTreeWidgetItem, QStackedWidget,
+)
+
+from .jeu import Jeu
+
+TAILLE = 36
+VITESSES = (1, 5, 15, 60, 360, 1440)
+FOND, BORD, ENCRE = "#10141c", "#344155", "#e7edf5"
+COULEURS = {"structure": "#36475a", "equipement": "#24605d"}
+STYLE = """
+QWidget { background: #171d28; color: #e7edf5; font-size: 13px; }
+QPushButton, QLineEdit, QComboBox { background: #29364a; border: 1px solid #495a70;
+    padding: 6px; border-radius: 3px; }
+QPushButton:hover { background: #3a526a; }
+QPushButton:disabled { color: #8992a1; background: #222936; }
+QTabBar::tab { background: #232d3b; padding: 7px; }
+QTabBar::tab:selected { background: #35566d; color: white; }
+QPlainTextEdit, QTreeWidget { background: #10141c; border: 1px solid #344155; }
+QLabel#titre { font-size: 18px; font-weight: bold; color: #85d8d1; }
+QLabel#alerte { color: #ffb585; }
+"""
+
+
+def texte(v):
+    if v is None:
+        return "—"
+    if isinstance(v, bool):
+        return "oui" if v else "non"
+    if isinstance(v, (list, tuple)):
+        return ", ".join(texte(x) for x in v)
+    if isinstance(v, dict):
+        return "; ".join(f"{k} : {texte(x)}" for k, x in v.items())
+    return str(v)
+
+
+def commandes(e):
+    """Le texte de bord, les événements reçus et les journaux publics."""
+    r = list(e.get("journal", [])) + list(e.get("console", []))
+    if e.get("scene"):
+        r += e["scene"].get("journal", [])
+    if e.get("bataille"):
+        r += [f"T+{t}s : {x}" for t, x in e["bataille"].get("journal", [])]
+    return "\n\n".join(map(str, r))
+
+
+class Toile(QGraphicsView):
+    case_cliquee = Signal(int, int)
+
+    def __init__(self):
+        super().__init__()
+        self.setScene(QGraphicsScene(self))
+        self.setBackgroundBrush(QColor(FOND))
+        self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
+        self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
+        self.genre = ""
+        self._depart = None
+        self._cadre = QRectF()
+
+    def wheelEvent(self, ev):
+        facteur = 1.18 if ev.angleDelta().y() > 0 else 1 / 1.18
+        if .025 < self.transform().m11() * facteur < 25:
+            self.scale(facteur, facteur)
+
+    def mousePressEvent(self, ev):
+        if ev.button() == Qt.MouseButton.LeftButton:
+            self._depart = ev.position().toPoint()
+        super().mousePressEvent(ev)
+
+    def mouseReleaseEvent(self, ev):
+        p = ev.position().toPoint()
+        clic = (ev.button() == Qt.MouseButton.LeftButton and self._depart is not None
+                and (p - self._depart).manhattanLength() < 5)
+        self._depart = None
+        super().mouseReleaseEvent(ev)
+        if clic and self.genre in ("bord", "scene", "atelier"):
+            xy = self.mapToScene(p)
+            self.case_cliquee.emit(math.floor(xy.x() / TAILLE), math.floor(xy.y() / TAILLE))
+
+    def cadrer(self):
+        if not self._cadre.isEmpty():
+            self.fitInView(self._cadre, Qt.AspectRatioMode.KeepAspectRatio)
+
+    def _texte(self, x, y, t, couleur=ENCRE, taille=8):
+        item = self.scene().addSimpleText(str(t), QFont("Sans Serif", taille))
+        item.setBrush(QBrush(QColor(couleur)))
+        item.setPos(x, y)
+        return item
+
+    def _rect(self, x, y, w, h, c, contour=BORD):
+        return self.scene().addRect(x, y, w, h, QPen(QColor(contour)), QBrush(QColor(c)))
+
+    def _point(self, x, y, c, r=5, nom=""):
+        self.scene().addEllipse(x-r, y-r, 2*r, 2*r, QPen(QColor(c)), QBrush(QColor(c)))
+        if nom:
+            self._texte(x+r+2, y-r, nom, c, 8)
+
+    def afficher(self, e, genre):
+        nouveau = genre != self.genre
+        self.genre = genre
+        self.scene().clear()
+        if genre == "carte":
+            self._carte(e)
+        elif genre == "bataille":
+            self._combat(e["bataille"])
+        else:
+            self._plan(e, genre)
+        cadre = self.scene().itemsBoundingRect().adjusted(-16, -16, 16, 16)
+        premier = self._cadre.isEmpty()
+        self._cadre = cadre
+        self.scene().setSceneRect(cadre)
+        if nouveau or premier:
+            self.cadrer()
+
+    def _plan(self, e, genre):
+        plan = (e.get("atelier", {}).get("plan") if genre == "atelier" else e.get("plan")) or {}
+        s = e.get("scene", {}) if genre == "scene" else {}
+        lieux = {l["cle"]: l for l in s.get("lieux", [])}
+        cellules = {}
+        for t in sorted(plan.get("tuiles", []), key=lambda t: t["couche"] != "structure"):
+            x, y = t["x"] * TAILLE, t["y"] * TAILLE
+            lieu = lieux.get(t.get("compartiment"))
+            inconnu = lieu is not None and not lieu.get("vu")
+            if inconnu and t["couche"] != "structure":
+                continue
+            c = "#20252e" if inconnu else COULEURS.get(t["couche"], "#41536a")
+            etat = t.get("etat", 1000)
+            if not inconnu and etat < 600:
+                c = "#803e39" if etat < 300 else "#88603c"
+            if t["couche"] == "structure":
+                item = self._rect(x, y, TAILLE, TAILLE, c)
+                cellules.setdefault(t.get("compartiment"), []).append((x, y))
+            else:
+                item = self._rect(x+3, y+3, TAILLE-6, TAILLE-6, c)
+                self._texte(x+5, y+4, t.get("symbole") or str(t.get("nom", "?"))[:3], taille=10)
+            if not inconnu:
+                item.setToolTip(f"{t.get('nom', t.get('type', ''))} — {etat / 10:g} %")
+        if genre == "bord":
+            for p in e.get("objets", {}).get("piles", []):
+                if not p.get("range") and p.get("case"):
+                    x, y = p["case"]
+                    self._point(x*TAILLE+29, y*TAILLE+29, "#d5b66e", 3)
+            comptes = {}
+            for g in e.get("gens", []):
+                if not g.get("case"):
+                    continue
+                x, y = g["case"]
+                n = comptes.get((x, y), 0)
+                comptes[x, y] = n+1
+                c = "#f4ce79" if g["nom"] == e.get("capitaine") else "#77c9f1"
+                self._point(x*TAILLE+9+(n%3)*9, y*TAILLE+24+(n//3)*8, c, 4)
+                self._texte(x*TAILLE+3, y*TAILLE+29+(n//3)*8, g["nom"][:8], c, 6)
+            for x, y, *_ in e.get("objets", {}).get("feux", []):
+                self._rect(x*TAILLE+2, y*TAILLE+2, TAILLE-4, TAILLE-4, "#a84625", "#ffae6c")
+                self._texte(x*TAILLE+4, y*TAILLE+8, "FEU", "#fff1bd", 9)
+        elif genre == "scene":
+            for cle, l in lieux.items():
+                cases = cellules.get(cle, [])
+                if not cases:
+                    continue
+                x, y = cases[len(cases)//2]
+                self._texte(x, y, f"{l['numero']} · {l['nom']}", "#f4ce79" if l.get("but") else ENCRE)
+                for i, g in enumerate(q for q in s.get("equipes", []) if q["lieu"] == cle):
+                    self._point(x+8+i*12, y+22, "#77c9f1", 5, g["id"])
+            for nom, c in (("verrous", "#f4ce79"), ("ouvertes", "#ff8566"), ("percees", "#ffffff")):
+                for x, y in s.get(nom, []):
+                    self.scene().addRect(x*TAILLE+2, y*TAILLE+2, TAILLE-4, TAILLE-4, QPen(QColor(c), 2))
+
+    def _positions(self, points, chemins=(), inverse=False):
+        """Normalise dans un repère de dessin, sans modifier les coordonnées du moteur."""
+        coords = [(p["x"], p["y"]) for p, _, _ in points]
+        coords += [tuple(xy) for ch in chemins for xy in ch]
+        if not coords:
+            return lambda x, y: (0, 0), 1
+        xmin, xmax = min(x for x, _ in coords), max(x for x, _ in coords)
+        ymin, ymax = min(y for _, y in coords), max(y for _, y in coords)
+        k = 680 / max(xmax-xmin, ymax-ymin, .001)
+        return lambda x, y: ((x-(xmin+xmax)/2)*k, (y-(ymin+ymax)/2)*k*(-1 if inverse else 1)), k
+
+    def _carte(self, e):
+        c = e.get("carte", {})
+        points = [(p, p.get("nom", ""), col) for cle, col in
+                  (("astres", "#e3d097"), ("ports", "#77d6b7"), ("habitats", "#9aa9c3"), ("navires", "#d0a6ed"))
+                  for p in c.get(cle, [])]
+        if c.get("bord"):
+            points.append((c["bord"], e.get("vaisseau", "Nous"), "#6fb7ff"))
+        chemins = [p.get("trace", []) for p, _, _ in points if p.get("trace")]
+        pos, _ = self._positions(points, chemins)
+        for ch in chemins:
+            for a, b in zip(ch, ch[1:]):
+                x, y = pos(*a)
+                u, v = pos(*b)
+                self.scene().addLine(x, y, u, v, QPen(QColor("#355e80"), 1))
+        for p, nom, col in points:
+            x, y = pos(p["x"], p["y"])
+            self._point(x, y, col, 5, nom)
+
+    def _combat(self, b):
+        points = [(b["nous"], "Nous", "#6fb7ff"), (b["lui"], b["adversaire"], "#ff8566")]
+        points += [(p, p["id"], "#9fd0ff" if p["camp"] == "nous" else "#ffb09f") for p in b.get("salves", [])]
+        pos, k = self._positions(points, inverse=True)
+        for p, nom, c in points:
+            x, y = pos(p["x"], p["y"])
+            self._point(x, y, c, 7, nom)
+            if "vx" in p and "vy" in p:
+                u, v = pos(p["x"]+p["vx"]*60, p["y"]+p["vy"]*60)
+                self.scene().addLine(x, y, u, v, QPen(QColor(c), 1))
+        x, y = pos(b["nous"]["x"], b["nous"]["y"])
+        for r in {b.get("defense", {}).get("engage", 0), *(m["portee"] for m in b.get("montures", []))}:
+            d = r*k
+            if 5 < d < 900:
+                self.scene().addEllipse(x-d, y-d, 2*d, 2*d, QPen(QColor("#365e77")))
+
+
+class Fenetre(QMainWindow):
+    ONGLETS = ("Commandement", "Équipage", "Dossier", "Travail", "Cale",
+               "Port / Mission", "Monde", "Rapports", "Carte", "Atelier")
+    def __init__(self, fichier=None, graine="parole"):
+        super().__init__()
+        self.jeu = Jeu(fichier, graine, accueil=not fichier)
+        self.e = self.jeu.etat()
+        self.vitesse = 0
+        self.dernier = 1
+        self.occupe = False
+        self.choisi = ""
+        self.cellule = None
+        self.pile = None
+        self.piece = None
+        self.cible_scene = None
+        self.fil_alertes = []
+        self._cache = None
+        self.setWindowTitle("Le Vaisseau — poste de commandement")
+        self.resize(1450, 900)
+        self.setMinimumSize(820, 560)
+        self.setStyleSheet(STYLE)
+        self.pile_ecrans = QStackedWidget()
+        self.setCentralWidget(self.pile_ecrans)
+        self.accueil = QWidget()
+        self.pile_ecrans.addWidget(self.accueil)
+        self._accueil()
+        self.bord = QWidget()
+        self.pile_ecrans.addWidget(self.bord)
+        self._bord()
+        self.horloge = QTimer(self)
+        self.horloge.setInterval(750)
+        self.horloge.timeout.connect(self.tick)
+        self.horloge.start()
+        self.raccourcis = []
+        for i, n in enumerate(VITESSES, 1):
+            raccourci = QShortcut(QKeySequence(str(i)), self)
+            raccourci.activated.connect(lambda n=n: self.regler(n) if not self.saisie.hasFocus() and not self.e.get("accueil") else None)
+            self.raccourcis.append(raccourci)
+        pause = QShortcut(QKeySequence("Space"), self)
+        pause.activated.connect(lambda: self.regler(0 if self.vitesse else self.dernier) if not self.saisie.hasFocus() and not self.e.get("accueil") else None)
+        self.raccourcis.append(pause)
+        self.afficher()
+
+    def _label(self, layout, t, titre=False):
+        l = QLabel(str(t))
+        l.setWordWrap(True)
+        l.setTextFormat(Qt.TextFormat.PlainText)
+        if titre:
+            l.setObjectName("titre")
+        layout.addWidget(l)
+        return l
+
+    def _bouton(self, layout, t, f, actif=True):
+        b = QPushButton(str(t))
+        b.setEnabled(bool(actif))
+        b.clicked.connect(lambda _=False: f())
+        layout.addWidget(b)
+        return b
+
+    def _rang(self, layout, actions):
+        r = QHBoxLayout()
+        layout.addLayout(r)
+        for t, f in actions:
+            self._bouton(r, t, f)
+        return r
+
+    def _accueil(self):
+        l = QVBoxLayout(self.accueil)
+        self._label(l, "LE VAISSEAU", True)
+        self._label(l, "2155 · Prenez le commandement de La Parole. La responsabilité demeure même lorsque le voyage est calme.")
+        self.graine = QLineEdit(self.e.get("graine", "parole"))
+        self.graine.setPlaceholderText("Graine de la partie")
+        l.addWidget(self.graine)
+        self._rang(l, [("Prendre le commandement", lambda: self.nouvelle()), ("Reprendre une sauvegarde…", self.reprendre)])
+        self.erreur_accueil = self._label(l, "")
+        self.erreur_accueil.setObjectName("alerte")
+        self._label(l, "Scénarios d'essai", True)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        contenu = QWidget()
+        v = QVBoxLayout(contenu)
+        for s in Jeu(accueil=True).etat()["scenarios"] if not self.e.get("accueil") else self.e["scenarios"]:
+            self._bouton(v, s["nom"], lambda s=s: self.nouvelle(s["id"]))
+            self._label(v, s["texte"])
+        v.addStretch()
+        scroll.setWidget(contenu)
+        l.addWidget(scroll, 1)
+
+    def _bord(self):
+        l = QVBoxLayout(self.bord)
+        self.titre = self._label(l, "", True)
+        self.resume = self._label(l, "")
+        r = QHBoxLayout()
+        l.addLayout(r)
+        self.b_pause = self._bouton(r, "Pause", lambda: self.regler(0))
+        self.b_vitesses = [self._bouton(r, str(n), lambda n=n: self.regler(n)) for n in VITESSES]
+        self._bouton(r, "Pas +1", lambda: self.pas(1))
+        self._bouton(r, "Sauvegarder…", self.sauver)
+        self._bouton(r, "Accueil", self.retour)
+        self._bouton(r, "Cadrer", lambda: self.toile.cadrer())
+        self.temps = QLabel("")
+        r.addWidget(self.temps)
+        self.alerte = self._label(l, "")
+        self.alerte.setObjectName("alerte")
+        split = QSplitter(Qt.Orientation.Horizontal)
+        self.toile = Toile()
+        self.toile.case_cliquee.connect(self.clic_case)
+        split.addWidget(self.toile)
+        panneau = QWidget()
+        p = QVBoxLayout(panneau)
+        self.onglets = QTabBar()
+        self.onglets.setExpanding(False)
+        self.onglets.setUsesScrollButtons(True)
+        for t in self.ONGLETS:
+            self.onglets.addTab(t)
+        self.onglets.currentChanged.connect(self.changer_onglet)
+        p.addWidget(self.onglets)
+        self.personnes = QComboBox()
+        self.personnes.currentTextChanged.connect(self.selectionner)
+        p.addWidget(self.personnes)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        p.addWidget(self.scroll, 1)
+        split.addWidget(panneau)
+        split.setSizes([850, 530])
+        vertical = QSplitter(Qt.Orientation.Vertical)
+        vertical.addWidget(split)
+        self.log = QPlainTextEdit()
+        self.log.setReadOnly(True)
+        vertical.addWidget(self.log)
+        vertical.setSizes([620, 160])
+        l.addWidget(vertical, 1)
+        bas = QHBoxLayout()
+        self.saisie = QLineEdit()
+        self.saisie.setPlaceholderText("Commande du bord : aide, etat, postes, repas, depeches…")
+        self.saisie.returnPressed.connect(self.envoyer)
+        bas.addWidget(self.saisie, 1)
+        self._bouton(bas, "Envoyer", self.envoyer)
+        self._bouton(bas, "Action avancée…", self.avancee)
+        l.addLayout(bas)
+
+    def nouvelle(self, scenario=None):
+        d = {"type": "partie", "faire": "scenario" if scenario else "nouvelle",
+             "graine": self.graine.text().strip() or "parole"}
+        if scenario:
+            d["scenario"] = scenario
+        self.choisi, self.cellule, self.pile, self.piece, self.cible_scene = "", None, None, None, None
+        self.fil_alertes.clear()
+        self.agir(d)
+
+    def reprendre(self):
+        self.regler(0)
+        f, _ = QFileDialog.getOpenFileName(self, "Reprendre une partie", "", "Parties JSON (*.json);;Tous les fichiers (*)")
+        if f:
+            self.choisi = ""
+            self.fil_alertes.clear()
+            self.agir({"type": "partie", "faire": "reprendre", "fichier": f})
+
+    def sauver(self):
+        self.regler(0)
+        f, _ = QFileDialog.getSaveFileName(self, "Sauvegarder", str(self.jeu.fichier or "partie.json"), "Parties JSON (*.json)")
+        if f:
+            self.agir({"type": "sauver", "fichier": f})
+
+    def retour(self):
+        self.regler(0)
+        if self.confirmer("Revenir à l'accueil ? Les modifications non sauvegardées ne seront pas reprises automatiquement."):
+            self.agir({"type": "partie", "faire": "accueil"})
+
+    def confirmer(self, t):
+        self.regler(0)
+        return QMessageBox.question(self, "Décision du capitaine", t) == QMessageBox.StandardButton.Yes
+
+    def regler(self, n):
+        self.vitesse = n
+        if n:
+            self.dernier = n
+        self.temps.setText("PAUSE" if not n else f"{n} {'s' if self.e.get('mode') == 'bataille' else 'min'} / pas")
+        self.b_pause.setEnabled(bool(n))
+        for b, v in zip(self.b_vitesses, VITESSES):
+            b.setEnabled(v != n)
+
+    def tick(self):
+        if self.vitesse and not self.occupe and QApplication.activeModalWidget() is None and not self.saisie.hasFocus():
+            self.pas(self.vitesse)
+
+    def pas(self, n):
+        mode = self.e.get("mode")
+        if mode == "bord":
+            self.agir({"type": "temps", "n": n})
+        elif mode == "bataille":
+            if self.e["bataille"].get("fin"):
+                self.regler(0)
+            else:
+                self.combat("avancer", n=min(n, 120))
+        elif mode == "scene":
+            self.regler(0)
+            if self.e["scene"].get("auto"):
+                self.ligne(self.e["scene"]["auto"])
+
+    def agir(self, d):
+        if self.occupe:
+            return
+        self.occupe = True
+        avant = self.e.get("mode")
+        try:
+            self.e = self.jeu.agir(d)
+            for ev in self.e.get("evenements", []):
+                self.fil_alertes.append(str(ev.get("texte", "")))
+            self.fil_alertes = self.fil_alertes[-100:]
+            if (self.e.get("refus") or self.e.get("decision") or avant != self.e.get("mode")
+                    or any(ev.get("pause") for ev in self.e.get("evenements", []))
+                    or self.e.get("bataille", {}).get("fin")):
+                self.regler(0)
+            if avant != self.e.get("mode"):
+                self.cellule = self.cible_scene = None
+            self.afficher()
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+            self.regler(0)
+            QMessageBox.warning(self, "Commande interrompue", str(exc))
+            self.e = self.jeu.etat()
+            self.afficher()
+        finally:
+            self.occupe = False
+
+    def ligne(self, t):
+        self.agir({"type": "ligne", "ligne": str(t)})
+
+    def envoyer(self):
+        t = self.saisie.text().strip()
+        if t:
+            self.saisie.clear()
+            self.ligne(t)
+
+    def homme(self, action, nom=None, **kw):
+        self.agir({"type": "homme", "action": action, "nom": nom or self.choisi, **kw})
+
+    def ordre(self, quoi, **kw):
+        suite = kw.pop("ensuite", False)
+        self.homme("ordonner", ordre={"quoi": quoi, **kw}, ensuite=suite)
+
+    def combat(self, action, **kw):
+        self.agir({"type": "bataille", "action": action, **kw})
+
+    def forcer(self, pupitre, **ordre):
+        self.combat("forcer", pupitre=pupitre, ordre=ordre)
+
+    def atelier(self, faire, **kw):
+        self.agir({"type": "atelier", "faire": faire, **kw})
+
+    def avancee(self):
+        self.regler(0)
+        t, ok = QInputDialog.getMultiLineText(self, "Action avancée du moteur",
+            "Objet JSON transmis directement à Jeu.agir (aucun code exécuté).", '{"type":"ligne","ligne":"aide"}')
+        if ok:
+            try:
+                d = json.loads(t)
+                if not isinstance(d, dict):
+                    raise ValueError("Un objet JSON est attendu.")
+            except ValueError as exc:
+                QMessageBox.warning(self, "JSON invalide", str(exc))
+                return
+            self.agir(d)
+
+    def choix(self, titre, options, f):
+        if not options:
+            return
+        self.regler(0)
+        # Numéro préfixé : deux libellés identiques restent distinguables.
+        noms = [f"{i+1}. {v}" for i, (_, v) in enumerate(options)]
+        t, ok = QInputDialog.getItem(self, titre, titre, noms, 0, False)
+        if ok:
+            f(options[noms.index(t)][0])
+
+    def entier(self, titre, f, v=0, maximum=100, minimum=0):
+        self.regler(0)
+        n, ok = QInputDialog.getInt(self, titre, titre, int(v), minimum, max(minimum, int(maximum)))
+        if ok:
+            f(n)
+
+    def changer_onglet(self, i):
+        if not hasattr(self, "scroll") or self.e.get("mode") != "bord":
+            return
+        self.regler(0)
+        if i == 8 and "carte" not in self.e:
+            self.agir({"type": "carte", "ouvrir": True})
+        elif i == 9 and "atelier" not in self.e:
+            self.atelier("montrer")
+        else:
+            self.afficher(force=True)
+
+    def selectionner(self, nom):
+        if nom:
+            self.choisi = nom
+            self.afficher(force=True)
+
+    def _arbre(self, l, data, titre="Détails"):
+        self._label(l, titre, True)
+        arbre = QTreeWidget()
+        arbre.setHeaderLabels(["Élément", "Valeur"])
+        arbre.setMinimumHeight(155)
+        def ajouter(parent, k, v):
+            if isinstance(v, (dict, list, tuple)):
+                n = QTreeWidgetItem(parent, [str(k), str(len(v)) + " éléments"])
+                items = v.items() if isinstance(v, dict) else enumerate(v, 1)
+                for a, b in items:
+                    ajouter(n, a, b)
+            else:
+                QTreeWidgetItem(parent, [str(k), texte(v)])
+        for k, v in (data.items() if isinstance(data, dict) else enumerate(data or [], 1)):
+            ajouter(arbre, k, v)
+        arbre.setColumnWidth(0, 175)
+        l.addWidget(arbre)
+
+    def afficher(self, force=False):
+        e = self.e
+        accueil = e.get("accueil", False)
+        self.pile_ecrans.setCurrentIndex(0 if accueil else 1)
+        if accueil:
+            self.erreur_accueil.setText(e.get("refus") or "")
+            return
+        mode = e["mode"]
+        bord = mode == "bord"
+        self.onglets.setVisible(bord)
+        self.personnes.setVisible(bord)
+        self.saisie.setEnabled(mode != "bataille")
+        if bord:
+            noms = [g["nom"] for g in e.get("gens", [])]
+            if self.choisi not in noms:
+                self.choisi = e.get("capitaine", "")
+            self.personnes.blockSignals(True)
+            if [self.personnes.itemText(i) for i in range(self.personnes.count())] != noms:
+                self.personnes.clear()
+                self.personnes.addItems(noms)
+            self.personnes.setCurrentText(self.choisi)
+            self.personnes.blockSignals(False)
+            m = e.get("mission")
+            self.titre.setText(f"{e['vaisseau']} · {e['grade']} {e['capitaine']}")
+            self.resume.setText(f"Jour {e['jour']} · {e['minute']//60:02d}:{e['minute']%60:02d} · "
+                + (f"{m['titre']} — {m['de']} → {m['vers']} ({m['jours']}/{m['duree']} j)" if m else f"À quai : {e['lieu']} · {e['credits']} crédits"))
+        elif mode == "bataille":
+            b = e["bataille"]
+            self.titre.setText(f"Combat · {b['adversaire']}")
+            self.resume.setText(f"T+{b['t']} s · {b['distance']} km · {b['vitesse']} km/s")
+        else:
+            self.titre.setText(e["scene"]["titre"])
+            self.resume.setText(texte(e["scene"].get("materiel", "")))
+        self.alerte.setText(e.get("refus") or "\n".join(self.fil_alertes[-2:]))
+        self.regler(self.vitesse)
+        onglet = self.onglets.currentIndex()
+        genre = ("carte" if onglet == 8 and "carte" in e else "atelier" if onglet == 9 and "atelier" in e else mode) if bord else mode
+        self.toile.afficher(e, genre)
+        journal = commandes(e) + "\n\n" + "\n".join(self.fil_alertes)
+        if self.log.toPlainText() != journal:
+            self.log.setPlainText(journal)
+            self.log.verticalScrollBar().setValue(self.log.verticalScrollBar().maximum())
+        cle = json.dumps([mode, onglet, self.choisi, self.cellule, self.piece, self.cible_scene, e], sort_keys=True, ensure_ascii=False)
+        if not force and cle == self._cache:
+            return
+        self._cache = cle
+        position = self.scroll.verticalScrollBar().value()
+        ancien = self.scroll.takeWidget()
+        if ancien:
+            ancien.deleteLater()
+        w = QWidget()
+        l = QVBoxLayout(w)
+        if mode == "bataille":
+            self._bataille(l)
+        elif mode == "scene":
+            self._scene(l)
+        else:
+            if e.get("decision"):
+                d = e["decision"]
+                self._label(l, "Décision du capitaine", True)
+                self._label(l, d["texte"])
+                for c in d["choix"]:
+                    self._bouton(l, c["texte"] + (f" — {c['obstacle']}" if c.get("obstacle") else ""),
+                                  lambda c=c: self.ligne(c["n"]), not c.get("obstacle"))
+            fonctions = (self._commandement, self._equipage, self._dossier, self._travail, self._cale,
+                         self._port, self._monde, self._rapports, self._carte, self._atelier)
+            fonctions[onglet](l)
+        l.addStretch()
+        self.scroll.setWidget(w)
+        self.scroll.verticalScrollBar().setValue(position)
+
+    def _cmds(self, l, cmds):
+        for i in range(0, len(cmds), 2):
+            self._rang(l, [(nom, lambda cmd=cmd: self.ligne(cmd)) for nom, cmd in cmds[i:i+2]])
+
+    def _commandement(self, l):
+        e = self.e
+        self._label(l, f"{e['grade']} · {e['capitaine']}", True)
+        m = e.get("mission") or e.get("port", {}).get("attend", {})
+        self._label(l, f"{m.get('titre', '')} — {m.get('ordre', '')}")
+        self._label(l, "Pesanteur : " + texte(e.get("gravite")))
+        if e.get("bilan"):
+            self._arbre(l, e["bilan"], "Bilan de commandement")
+        if e.get("repas"):
+            r = e["repas"]
+            self._label(l, f"Repas : {r['mode']} · {r['servis']} servis · {r['manques']} manquants")
+            self._cmds(l, [("Collectif", "repas collectif"), ("Personnel", "repas personnel"),
+                           ("Fermer déjeuner", "repas midi non"), ("Rouvrir déjeuner", "repas midi oui")])
+        self._cmds(l, [(x.capitalize(), x) for x in ("etat","postes","capitaine","promotion","camp",
+                    "besoins","repas","gravite","vie","equipage","technos","port","contrats","journal")])
+        self._acceleration(l, e.get("elan", {}), lambda g: self.agir({"type":"depasser","g":g}))
+
+    def _equipage(self, l):
+        e = self.e
+        inf = e.get("infirmerie", {})
+        self._label(l, f"Infirmerie · {inf.get('lits', 0)} lits", True)
+        alites = [p for p in inf.get("patients", []) if p.get("lit")]
+        for p in inf.get("patients", []):
+            self._label(l, f"{p['nom']} — {p['jours']} j · {p.get('ou','')} · {'soigné' if p.get('vu') else 'sans soin aujourd’hui'}")
+            if p.get("lit"):
+                self._bouton(l, "Libérer le lit", lambda p=p: self.homme("aliter", p["nom"], lit=False))
+            elif len(alites) < inf.get("lits", 0):
+                self._bouton(l, "Donner un lit", lambda p=p: self.homme("aliter", p["nom"]))
+            else:
+                self._bouton(l, "Réattribuer un lit", lambda p=p: self.choix("Lit de", [(x["nom"],x["nom"]) for x in alites],
+                    lambda n: self.homme("aliter", p["nom"], a_la_place=n)), bool(alites))
+        self._arbre(l, e.get("besoins", {}), "Besoins connus")
+        for g in e["gens"]:
+            self._bouton(l, f"{g['nom']} · {g['specialite']} · {g['fait']}", lambda g=g: self.ouvrir_dossier(g["nom"]))
+
+    def ouvrir_dossier(self, nom):
+        self.choisi = nom
+        self.onglets.setCurrentIndex(2)
+        self.afficher(force=True)
+
+    def _dossier(self, l):
+        e = self.e
+        g = next((g for g in e["gens"] if g["nom"] == self.choisi), None)
+        if not g:
+            return
+        self._label(l, f"{g['nom']} · {g['grade']}", True)
+        self._label(l, g["fait"])
+        self._rang(l, [("Appeler", lambda: self.homme("appeler")), ("Réunir ici", lambda: self.homme("reunir"))])
+        self._label(l, f"Ordre : {texte(g.get('ordre'))} · Messages : {texte(g.get('en_chemin'))}")
+        for i, o in enumerate(g.get("file", [])):
+            self._label(l, f"{i+1}. {o}")
+            self._rang(l, [("Annuler", lambda i=i: self.homme("annuler", i=i)),
+                           ("Remonter", lambda i=i: self.homme("deplacer", i=i, j=i-1) if i else None)])
+        self._rang(l, [("Repos", lambda: self.ordre("repos")), ("Étudier", lambda: self.ordre("etudier")),
+                       ("Annuler tout", lambda: self.homme("annuler"))])
+        taches = list(e.get("taches", {}).items())
+        self._bouton(l, "Donner une tâche", lambda: self.choix("Tâche", taches, lambda k: self.ordre("tache", tache=k)))
+        autres = [(x["nom"], x["nom"]) for x in e["gens"] if x["nom"] != g["nom"]]
+        for quoi in ("parler", "soigner"):
+            self._bouton(l, quoi.capitalize(), lambda quoi=quoi: self.choix("Personne", autres, lambda n: self.ordre(quoi, cible=n)))
+        self._label(l, "Tâches confiées : " + texte(g.get("taches")))
+        self._bouton(l, "Ajouter une tâche quotidienne", lambda: self.choix("Tâche", [(k,v) for k,v in taches if k not in g["taches"]],
+            lambda k: self.homme("affecter", taches=[*g["taches"], k])))
+        self._bouton(l, "Retirer une tâche", lambda: self.choix("Tâche", [(k,e["taches"].get(k,k)) for k in g["taches"]],
+            lambda k: self.homme("affecter", taches=[x for x in g["taches"] if x != k])))
+        self._bouton(l, "Changer le quart", lambda: self.choix("Quart", list(e["quarts"].items()), lambda k: self.homme("horaire", quart=k)))
+        self._arbre(l, g["dossier"], "Dossier individuel")
+
+    def _travail(self, l):
+        self._label(l, f"Rythme : {self.e['rythme']}", True)
+        self._bouton(l, "Accepter la répartition du second", lambda: self.homme("accepter"))
+        self._arbre(l, self.e["travail"], "Travail du jour")
+
+    def _cale(self, l):
+        o = self.e["objets"]
+        self._label(l, f"Vivres : {o.get('jours')} jours · {o.get('tonnes')} t", True)
+        self._cmds(l, [("Repas", "repas"), ("Besoins", "besoins")])
+        if self.e.get("mission"):
+            self._bouton(l, "Larguer les déchets", lambda: self.ligne("larguer") if self.confirmer("Larguer les déchets dans l'espace ?") else None)
+        piles = o.get("piles", [])
+        def choisir_pile(f):
+            self.choix("Pile", [(p["id"], f"{p['nom']} × {p['nombre']} · {texte(p['case'])}") for p in piles], f)
+        self._bouton(l, "Ranger une pile", lambda: choisir_pile(lambda k: self.ordre("ranger", pile=k)))
+        self._bouton(l, "Déplacer une pile sur le plan", lambda: choisir_pile(self.preparer_pile))
+        self._arbre(l, o, "Inventaire et dangers")
+
+    def preparer_pile(self, k):
+        self.pile = k
+        self.alerte.setText("Cliquez la destination de la pile sur le plan.")
+
+    def _acceleration(self, l, a, f):
+        if not a:
+            return
+        self._label(l, f"Accélération : {a.get('g')} g · limite IA {a.get('limite')} g")
+        if a.get("prochain"):
+            self._arbre(l, a["prochain"], "Conséquences du g suivant")
+            self._bouton(l, "Autoriser 1 g de plus", lambda: f(a.get("plus", 0)+1) if self.confirmer("Dépasser la limite de l'IA ?") else None)
+        if a.get("plus"):
+            self._bouton(l, "Revenir à la limite IA", lambda: f(0))
+
+    def _port(self, l):
+        e = self.e
+        m = e.get("mission")
+        if m:
+            self._label(l, m["titre"], True)
+            self._label(l, f"{m['ordre']}\n{m['vol']}\n{m['phase']}")
+            for v in m.get("suites", []):
+                self._bouton(l, f"{v['nom']} — {v.get('refus') or str(v['jours'])+' j'}",
+                    lambda v=v: self.ligne("vol "+v["cle"]), not v.get("refus") and not v.get("actuel"))
+        else:
+            p = e["port"]
+            self._label(l, f"{p['attend']['titre']} → {p['attend']['vers']}", True)
+            self._label(l, p["attend"]["ordre"])
+            self._label(l, texte(p.get("obstacles")) or "Départ possible.")
+            self._bouton(l, "Partir", lambda: self.ligne("partir"), not p.get("obstacles"))
+            self._cmds(l, [("Réparer", "reparer"), ("Finir travaux", "finir"), ("Renoncer", "renoncer")])
+            self._label(l, p.get("recommandation") or "")
+            self._label(l, p.get("fragile") or "")
+            vols = [("auto","Laisser faire le pilote")] + [(v["cle"],v["texte"]) for v in p["vols"] if not v.get("refus")]
+            self._bouton(l, "Choisir le plan de vol", lambda: self.choix("Plan de vol", vols, lambda k: self.ligne("vol "+k)))
+            self._arbre(l, p["vols"], "Plans de vol, restrictions et choix actuel")
+            for m in p["missions"]:
+                self._bouton(l, f"Accepter {m['titre']} · {m['paie']} crédits", lambda m=m: self.ligne(f"accepter {m['n']}"), not p["attend"]["choisie"])
+            a = p["amenagements"]
+            self._bouton(l, "Installer un aménagement", lambda: self.choix("Aménagement", [(x["id"],f"{x['nom']} · {x['prix']} crédits") for x in a["choix"] if not x["refus"] and x["prix"] <= e["credits"]], lambda k:self.ligne("amenager "+k)))
+            self._bouton(l, "Débarquer un aménagement", lambda: self.choix("Aménagement", [(x["id"],x["nom"]) for x in a["bord"]], lambda k:self.ligne("debarrasser "+k)))
+            self._arbre(l, a, "Aménagements")
+            arm = p["armement"]
+            self._bouton(l, "Laisser faire l'armurier", lambda: self.agir({"type":"armement","soute":{},"tourelles":[]}))
+            self._bouton(l, "Modifier la soute à missiles", lambda: self.choix("Missile", [(x["cle"],x["nom"]) for x in arm["missiles"]], lambda k: self._soute(arm,k)))
+            self._bouton(l, "Modifier une tourelle", lambda: self.choix("Tourelle", [(i,f"{i+1} · {k}") for i,k in enumerate(arm["montees"])], lambda i: self.choix("Canon", [(x["cle"],x["nom"]) for x in arm["canons"]], lambda k: self._tourelle(arm,i,k))))
+            self._arbre(l, arm, "Armement")
+        self._acceleration(l, e.get("elan", {}), lambda g: self.agir({"type":"depasser","g":g}))
+
+    def _soute(self, a, k):
+        soute = {x["cle"]: x["nombre"] for x in a["missiles"]}
+        self.entier("Nombre à charger", lambda n: self.agir({"type":"armement","soute":{**soute,k:n}}), soute[k], a["total"])
+
+    def _tourelle(self, a, i, k):
+        t = list(a["montees"])
+        t[i] = k
+        self.agir({"type":"armement","tourelles":t})
+
+    def _monde(self, l):
+        self._cmds(l, [(x.capitalize(),x) for x in ("monde","nouvelles","flux","carte","habitats","organisations","personnalites","populations","politiques","depeches","ondes","evenements","recherche")])
+
+    def _rapports(self, l):
+        self._label(l, "Les rapports sont affichés dans le journal inférieur. Ils ne révèlent pas les états cachés du moteur.")
+
+    def _carte(self, l):
+        self._label(l, "Carte du système · positions connues", True)
+        self._bouton(l, "Date de projection (jours)", lambda: self.entier("Jours d'avance", lambda n: self.agir({"type":"carte","ouvrir":True,"dans":n}), maximum=4000))
+        self._arbre(l, self.e.get("carte", {}), "Astres, ports, habitats et navires")
+
+    def _atelier(self, l):
+        a = self.e.get("atelier", {})
+        self._label(l, f"Atelier des drones · {a.get('places', 0)} places", True)
+        for c in a.get("chassis", []):
+            self._bouton(l, c["nom"], lambda c=c: self.atelier("nouveau", chassis=c["id"], nom="Drone"))
+        for m in a.get("modeles", []):
+            self._bouton(l, m["nom"], lambda m=m: self.atelier("modele", id=m["id"]))
+        self._bouton(l, "Ouvrir un plan", lambda: self.choix("Plan", [(k,k) for k in a.get("plans", [])], lambda k:self.atelier("ouvrir",nom=k)))
+        p = a.get("plan")
+        if p:
+            self._label(l, p["nom"], True)
+            self._rang(l, [("Enregistrer", lambda: self.atelier("enregistrer")), ("Renommer", self.renommer)])
+            pieces = [(c["id"], c["nom"]) for cs in a.get("pieces", {}).values() for c in cs]
+            self._bouton(l, "Choisir une pièce à poser", lambda: self.choix("Pièce", pieces, self.preparer_piece))
+            self._label(l, "Pièce en main : " + texte(self.piece))
+            self._bouton(l, "Construire", lambda: self.atelier("construire"), p.get("constructible") and a.get("a_quai"))
+            self._arbre(l, {k:v for k,v in p.items() if k != "tuiles"}, "Plan et bilan")
+        for d in a.get("drones", []):
+            self._label(l, d["nom"])
+            self._rang(l, [("Réparer", lambda d=d: self.atelier("reparer", n=d["n"])),
+                           ("Démonter", lambda d=d: self.atelier("demonter", n=d["n"]) if self.confirmer("Démonter ce drone ?") else None)])
+
+    def renommer(self):
+        self.regler(0)
+        t, ok = QInputDialog.getText(self, "Renommer le drone", "Nom")
+        if ok and t.strip():
+            self.atelier("nommer", nom=t.strip()[:24])
+
+    def preparer_piece(self, k):
+        self.piece = k
+        self.afficher(force=True)
+
+    def clic_case(self, x, y):
+        self.regler(0)
+        self.cellule = (x, y)
+        genre = self.toile.genre
+        if genre == "atelier":
+            p = self.e.get("atelier", {}).get("plan") or {}
+            t = next((t for t in p.get("tuiles", []) if t["x"]==x and t["y"]==y and t["couche"]=="equipement"), None)
+            if t:
+                options = [("retirer","Retirer")]
+                self.choix(t["nom"], options, lambda k:self.atelier(k,x=x,y=y))
+            elif self.piece:
+                self.choix("Orientation", [(False,"Longitudinale"),(True,"Transversale")], lambda k:self.atelier("poser",id=self.piece,x=x,y=y,couche=k))
+            return
+        tiles = [t for t in self.e.get("plan", {}).get("tuiles", []) if (t["x"],t["y"])==(x,y)]
+        if genre == "scene":
+            self.cible_scene = next((t.get("compartiment") for t in tiles if t.get("compartiment") is not None), None)
+            self.afficher(force=True)
+            return
+        if self.pile is not None:
+            k, self.pile = self.pile, None
+            self.ordre("ranger", pile=k, case=[x,y])
+            return
+        if not tiles:
+            return
+        options = []
+        for g in self.e["gens"]:
+            if g.get("case") and tuple(g["case"])==(x,y):
+                options.append((("voir",g["nom"]),f"Voir {g['nom']}"))
+        if any(t.get("franchissable") for t in tiles):
+            options.extend([(("aller",False),f"{self.choisi} : aller ici"),(("aller",True),"Y aller ensuite")])
+        if any(t.get("etat",1000)<600 for t in tiles):
+            options.extend([(("reparer",False),"Réparer"),(("reparer",True),"Réparer ensuite")])
+        if self.e["objets"].get("feux"):
+            options.extend([(("eteindre",False),"Combattre le feu"),(("purger",False),"Vider la pièce de son air")])
+        def envoyer(a):
+            k, v = a
+            if k=="voir":
+                self.ouvrir_dossier(v)
+            elif k=="purger":
+                if self.confirmer("Vider ce compartiment de son air ?"):
+                    self.homme("purger", case=[x,y])
+            elif k=="eteindre":
+                self.ordre(k)
+            else:
+                self.ordre(k, case=[x,y], ensuite=v)
+        self.choix(texte(tiles[-1].get("nom")),options,envoyer)
+
+    def _scene(self, l):
+        s = self.e["scene"]
+        genre = s["genre"]
+        self._label(l, s["titre"], True)
+        if genre == "pourparlers":
+            self._cmds(l, [(x.capitalize(),x) for x in ("promettre","prouver","menacer","rompre")])
+            self._bouton(l,"Choisir le porte-parole",lambda:self.choix("Voix",[(v,v) for v in s["voix"]],lambda v:self.ligne("voix "+v)))
+        elif genre == "approche":
+            self._cmds(l, [(x.capitalize(),x) for x in ("avancer","tirer","amarrer","tourner nord","tourner est","tourner sud","tourner ouest","renoncer")])
+            if s.get("hacker"):
+                self._cmds(l,[("Brouiller","brouiller"),("Pirater","pirater")])
+            if s.get("drones"):
+                self._cmds(l,[(x,"drones "+x) for x in ("eclairer","frapper","escorter")])
+        else:
+            if s.get("question"):
+                q=s["question"]
+                self._label(l,q["texte"])
+                for i,t in enumerate(q["reponses"],1):
+                    self._bouton(l,t,lambda i=i:self.ligne(f"repondre {i}"))
+            lieu=next((x for x in s["lieux"] if x["cle"]==self.cible_scene),None)
+            self._label(l,"Lieu visé : "+(lieu["nom"] if lieu else "aucun"))
+            self._bouton(l,"Viser un lieu",lambda:self.choix("Lieu",[(x["cle"],x["nom"]) for x in s["lieux"]],self.viser))
+            if lieu:
+                self._cmds(l,[(x,f"{x} {lieu['numero']}") for x in s["central"]])
+            for g in s["groupes"]:
+                self._label(l,f"Groupe {g['id']} · {g['chef']} · {g['ordre']}")
+                for k,t in s["ordres"].items():
+                    self._bouton(l,t,lambda k=k,g=g:self.ligne(f"{g['id']} {k}"+(f" {lieu['numero']}" if k in ("tenir","porter") and lieu else "")),k not in ("tenir","porter") or lieu is not None)
+                self._cmds(l,[(k,f"{g['id']} {k}") for k in s["consignes"]]+[("Diviser",f"diviser {g['id']}"),("Réunir",f"reunir {g['id']}")])
+            self._cmds(l,[("Fin de minute","fin"),("Cesser le combat","rendre")])
+        self._arbre(l,s,"Rapports de la scène")
+
+    def viser(self, cle):
+        self.cible_scene=cle
+        self.afficher(force=True)
+
+    def _bataille(self, l):
+        b, c = self.e["bataille"], self.e["choix"]
+        if b.get("fin"):
+            self._label(l,b["fin"],True)
+            self._label(l,texte(b.get("retour")))
+            self._bouton(l,"Reprendre la route",lambda:self.combat("quitter"))
+            return
+        self._label(l,"Propositions des officiers",True)
+        for p in b["propositions"]:
+            self._label(l,f"{p['qui']} : {p['texte']}\n{p['raison']}")
+            self._rang(l,[("Valider",lambda p=p:self.combat("valider",id=p["id"])),("Refuser",lambda p=p:self.combat("refuser",id=p["id"]))])
+        def select(pup, champ, opts, convert=lambda x:x):
+            return lambda:self.choix(champ,[(k,texte(v.get("nom",k) if isinstance(v,dict) else v)) for k,v in opts.items()],lambda k:self.forcer(pup,**{champ:convert(k)}))
+        self._label(l,"Pupitres",True)
+        for p in b["pupitres"]:
+            self._label(l,f"{p['nom']} · {p['qui']} · {p['mode']}")
+            self._rang(l,[("Consigne",lambda p=p:self.choix("Consigne",[(k,texte(v.get("nom",k) if isinstance(v,dict) else v)) for k,v in c["modes"].items() if k!="ia" or p["ia"]],lambda k:self.combat("confier",pupitre=p["cle"],mode=k))),
+                          ("Affecter",lambda p=p:self.choix("Officier",[(g["uid"],g["nom"]) for g in b["gens"] if g["valide"]],lambda k:self.combat("affecter",pupitre=p["cle"],uid=k)))])
+        self._label(l,"Manœuvre et tir",True)
+        self._bouton(l,"Route",lambda:self.choix("Route",[(k,v["nom"]) for k,v in c["caps"].items()],lambda k:self.forcer("manoeuvre",mode=k,poussee=0 if k=="balistique" else b["nous"]["cap"]["poussee"] or 100)))
+        self._bouton(l,"Cap en degrés",lambda:self.entier("Cap",lambda n:self.forcer("manoeuvre",mode="cap",angle=n,poussee=b["nous"]["cap"]["poussee"] or 100),maximum=359))
+        self._bouton(l,"Poussée",lambda:self.entier("Poussée %",lambda n:self.forcer("manoeuvre",poussee=n),b["nous"]["cap"]["poussee"],120))
+        self._bouton(l,"Posture",select("manoeuvre","posture",c["postures"]))
+        self._bouton(l,"Flanc",select("manoeuvre","flanc",c["modules"]))
+        self._bouton(l,"Tirer une salve",lambda:self.choix("Missile",[(m["cle"],m["nom"]) for m in b["soute"] if m["nombre"]],lambda k:self.tirer(b,c,k)))
+        self._bouton(l,"Allumer les salves à froid",lambda:self.forcer("tir",allumer=True))
+        self._bouton(l,"Emploi d'une monture",lambda:self.choix("Monture",[(m["id"],m["nom"]) for m in b["montures"]],lambda k:self.choix("Emploi",[(i,texte(v.get("nom",i) if isinstance(v,dict) else v)) for i,v in c["emplois"].items()],lambda i:self.forcer("tir",monture=k,emploi=i))))
+        self._label(l,"Défense et machines",True)
+        self._bouton(l,"Contre-missiles par écho",lambda:self.entier("Nombre",lambda n:self.forcer("defense",par_missile=n),1,3,1))
+        self._bouton(l,"Distance d'engagement",select("defense","engage",{8000:"8 000 km",5000:"5 000 km",2500:"2 500 km"}))
+        self._bouton(l,"Larguer des leurres",lambda:self.forcer("defense",leurres=True))
+        self._bouton(l,"Radiateurs",select("machines","radiateurs",b["regards"]["radiateurs"]))
+        self._bouton(l,"Réparer",select("machines","reparer",{"rien":"rien",**c["modules"]},lambda k:None if k=="rien" else k))
+        self._bouton(l,"Faire silence",lambda:self.forcer("machines",silence=True))
+        self._bouton(l,"Bouclier",lambda:self.forcer("machines",bouclier=not b["machines"].get("bouclier")),b["machines"].get("a_bouclier"))
+        self._bouton(l,"Capteurs actifs / passifs",lambda:self.forcer("electronique",actif=not b["electronique"]["actif"]))
+        self._bouton(l,"Brouillage marche / arrêt",lambda:self.forcer("electronique",brouiller=not b["electronique"]["brouiller"]))
+        self._bouton(l,"Piratage",select("electronique","piratage",c["piratages"]),b["electronique"]["possible"])
+        self._bouton(l,"Mission des drones",select("drones","drones",c["drones"]))
+        self._acceleration(l,b.get("pesee",{}),lambda g:self.combat("autoriser",g=g))
+        self._rang(l,[("Négocier",lambda:self.combat("appeler")),("Se rendre",lambda:self.combat("rendre") if self.confirmer("Confirmer la reddition ?") else None)])
+        self._arbre(l,{k:v for k,v in b.items() if k!="journal"},"Situation tactique connue")
+
+    def tirer(self,b,c,k):
+        maxi=min(next(m["nombre"] for m in b["soute"] if m["cle"]==k),sum(not x for x in b["tubes"]))
+        if maxi:
+            self.entier("Nombre de missiles",lambda n:self.choix("Régime",[(k,v["nom"]) for k,v in c["regimes"].items()],lambda r:self.forcer("tir",charge={k:n},regime=r)),1,maxi,1)
+
+
+def main(argv=None):
+    p=argparse.ArgumentParser(description="Le Vaisseau — client graphique natif")
+    p.add_argument("fichier",nargs="?",help="partie JSON à reprendre")
+    p.add_argument("--graine",default="parole")
+    o=p.parse_args(argv)
+    app=QApplication.instance() or QApplication([sys.argv[0]])
+    app.setApplicationName("Le Vaisseau")
+    app.setStyle("Fusion")
+    f=Fenetre(o.fichier,o.graine)
+    f.show()
+    return app.exec()
+
+
+if __name__=="__main__":
+    sys.exit(main())
