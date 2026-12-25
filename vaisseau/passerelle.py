@@ -1,0 +1,72 @@
+"""Commander, tel que la page le montre : le grade, qui relaie les ordres, le vivier du port, la discipline et les entraînements.
+
+Les règles sont dans chantier/commandement.py et chantier/personnes.py. Rien ici ne montre une compétence, un trait ou une confiance :
+seulement les formations, une appréciation, et ce que le capitaine a découvert.
+"""
+
+from chantier import commandement as CO
+from chantier import contenu as C
+from chantier import personnes as PE
+from chantier.vaisseau import Interdit
+
+
+def reproches(c):
+    """Ce que l'on peut encore punir. Regarder ne change rien à la partie."""
+    return [m for m in c.vie.get("manquements", ()) if m["nom"] in c.equipage and c.jour - m["jour"] <= PE.OUBLI]
+
+
+def vue(c):
+    r = {"grades": CO.grades(c), "domaines": [{"nom": d["nom"], "officier": d["officier"], "sous_officier": d["sous_officier"], "effet": effet(d)} for d in CO.domaines(c)],
+         "manquements": [{"nom": m["nom"], "texte": m["texte"], "jour": m["jour"]} for m in reproches(c)], "peines": {k: {"nom": p["nom"], "texte": p["texte"]} for k, p in CO.PEINES.items()},
+         "entrainements": PE.entrainements(), "places": PE.places_entrainement(c), "inscrits": len(PE.en_formation(c)), "masque": bool(c.allegeance.get("masque"))}
+    if not c.mission:
+        r["vivier"] = [{**{k: x[k] for k in ("id", "nom", "age", "grade", "specialite", "formations", "appreciation", "prix")}, "postes": {k: C.POSTES[k]["nom"] for k in x["postes_possibles"]}} for x in CO.vivier(c)]
+        r["engagements"], r["influence"] = c.places(), c.relations[r["grades"]["aupres"]]
+    return r
+
+
+def effet(d):
+    """L'efficacité d'un service, en mots : le capitaine n'a pas de compteur, il voit le travail avancer."""
+    if not d["officier"] and not d["sous_officier"]:
+        return "vous donnez l'ordre vous-même"
+    n = d["efficacite"]
+    return "les ordres se perdent en route" if n < 950 else "ni mieux ni moins bien que sans relais" if n < 1050 else "le travail avance mieux" if n < 1200 else "tout est fait avant qu'on le demande"
+
+
+def postes(c, nom):
+    """{poste: nom} : les postes libres que cette personne peut tenir."""
+    f, tient = c.equipage[nom], {k for k, n in c.postes.items() if n == nom}
+    officier = any(not C.POSTES[k].get("libre") for k in tient)
+    return {k: p["nom"] for k, p in C.POSTES.items() if k not in c.postes and p["specialite"] in (None, f["specialite"]) and (p.get("libre") or not officier and f["competence"] >= C.COMPETENCE_OFFICIER) and CO.droit(c, f"poste:{k}") is None}
+
+
+def personne(c, nom):
+    """Ce que l'on peut faire pour quelqu'un, ou contre."""
+    if nom not in c.equipage:
+        return None
+    e = c.equipage[nom].get("entraine")
+    return {"postes": postes(c, nom), "entraine": e and {"nom": PE.entrainements()[e["quoi"]], "reste": e["reste"]}, "manquements": [m["texte"] for m in reproches(c) if m["nom"] == nom], "renvoi": None if c.mission else CO.cout_renvoi(c, nom)}
+
+
+def agir(c, d):
+    """engager, renvoyer, nommer, punir, entrainer, cesser, ecouter. Renvoie ce qu'il faut dire."""
+    quoi, nom = d["faire"], d.get("nom")
+    if quoi == "engager":
+        return f"{CO.engager(c, d['id'], d.get('poste') or None, d.get('payer', 'influence'))} monte à bord."
+    if quoi == "renvoyer":
+        CO.renvoyer(c, nom)
+        return c.journal[-1][1]
+    if quoi == "nommer":
+        c.nommer(d["poste"], nom)
+        return f"{nom} : {C.POSTES[d['poste']]['nom'].lower()}."
+    if quoi == "punir":
+        return CO.punir(c, nom, d["peine"])
+    if quoi == "entrainer":
+        PE.entrainer(c, [nom], d["quoi"])
+        return f"{nom} commence un entraînement : {PE.entrainements()[d['quoi']].split(' (')[0].lower()}."
+    if quoi == "cesser":
+        PE.cesser(c, nom)
+        return f"{nom} arrête l'entraînement."
+    if quoi == "ecouter":
+        return CO.ecouter(c, nom)
+    raise Interdit("Demande inconnue.")

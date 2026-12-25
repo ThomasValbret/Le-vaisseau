@@ -76,7 +76,7 @@ Si la seule personne qui comprenait une technologie quitte le bord, elle redevie
 
 **Drones, navette, équipe rouge.** Une rencontre peut survenir en route : épave à secourir, personnalité à recueillir, drone de blocus, intrusion dans les réseaux. On peut toujours accoster par le sas, ou couper les réseaux et piloter à la main. Un hangar à drones, une navette, un hacker ou une équipe rouge ouvrent de meilleures issues.
 
-**Découvrir peu à peu.** Le catalogue, les technologies et les postes ne montrent que ce qui est proche. Le hangar et la navette demandent le grade de capitaine garant, la baie d'intrusion celui de capitaine d'escorte.
+**Découvrir peu à peu.** Le catalogue, les technologies et les postes ne montrent que ce qui est proche. Le hangar et la navette demandent le grade de capitaine, la baie d'intrusion celui de colonel.
 
 ### Salles et matériel
 
@@ -84,11 +84,11 @@ Si la seule personne qui comprenait une technologie quitte le bord, elle redevie
 
 ## 4. L'équipage et ses postes
 
-*La Parole* part avec **10 personnes**, vous compris. Trois postes d'officier sur douze sont tenus : chef mécanicien, chef navigateur, médecin de bord.
+*La Parole* part avec **10 personnes**, vous compris. Aucun officier n'est nommé. Pavel, sous-officier, tient le mess dès le premier jour.
 
-**Grandir.** On recrute en station, par spécialité, pour 30 crédits par personne, que l'ONU paie dans la limite de votre effectif. La taille n'a pas de limite fixe : il faut des couchages, de l'air, des vivres, de l'encadrement et de quoi payer. L'ONU paie un effectif qui dépend du grade, jusqu'à 200 personnes. Au-delà, les paies sortent de la caisse du vaisseau.
+**Grandir.** On choisit à quai, dans un vivier propre à chaque port (`vivier`, puis `engager N`), avec votre influence ou vos crédits. La taille n'a pas de limite fixe : il faut des couchages, de l'air, des vivres, de l'encadrement et de quoi payer. L'ONU paie un effectif qui dépend du grade, jusqu'à 200 personnes. Au-delà, les paies sortent de la caisse du vaisseau.
 
-**Encadrer.** Vous encadrez 5 matelots, un sous-officier 10, un officier 5. S'il manque des cadres, tout le chantier ralentit, jusqu'à deux fois.
+**Encadrer.** Vous encadrez 5 matelots, un officier ou un sous-officier 10. S'il manque des cadres, tout le chantier ralentit, jusqu'à deux fois.
 
 | Pour devenir | Il faut |
 |---|---|
@@ -97,22 +97,25 @@ Si la seule personne qui comprenait une technologie quitte le bord, elle redevie
 
 Chaque mission fait progresser tout le bord.
 
-| Poste d'officier | Ouvert dès | Effet |
-|---|---|---|
-| Chef mécanicien | le départ | chantier jusqu'à 20 % plus rapide |
-| Chef navigateur | le départ | trajets jusqu'à 10 % plus courts |
-| Médecin de bord | le départ | rend possibles certains soins |
-| Second | 10 personnes | encadre 10 personnes de plus |
-| Officier des transmissions | 10 | l'ONU patiente 10 jours de plus |
-| Hacker de bord | 12 | repousse les intrusions sans perdre de temps |
-| Intendant | 20 | 15 % d'autonomie en plus |
-| Chef de la sécurité | 30 | une brèche coûte un jour de moins |
-| Chef de l'équipe rouge | 40 | remonte à l'auteur d'une intrusion, avec une baie d'intrusion |
-| Officier scientifique | 40 | études jusqu'à 50 % plus rapides |
-| Officier d'armement | 50 | impacts réduits de 15 % |
-| Officier de renseignement | 60 | annonce l'effet probable des choix sur les factions |
+| Poste d'officier | Ouvert au grade de | Personnes à bord | Effet |
+|---|---|---|---|
+| Second | commandant | 10 | encadre 10 personnes de plus |
+| Chef mécanicien | capitaine |  | chantier jusqu'à 20 % plus rapide |
+| Chef navigateur | lieutenant |  | trajets jusqu'à 10 % plus courts |
+| Médecin de bord | commandant |  | rend possibles certains soins |
+| Officier des transmissions | capitaine | 10 | l'ONU patiente 10 jours de plus |
+| Intendant | colonel | 20 | vivres : 15 % d'autonomie en plus |
+| Chef de la sécurité | commandant | 30 | une brèche coûte un jour de moins |
+| Hacker de bord | colonel | 12 | repousse les intrusions sans perdre de temps |
+| Chef de l'équipe rouge | amiral une étoile | 40 | remonte à l'auteur d'une intrusion, avec une baie d'intrusion |
+| Officier scientifique | amiral une étoile | 40 | études jusqu'à 50 % plus rapides |
+| Officier d'armement | colonel | 50 | impacts réduits de 15 % |
+| Officier de renseignement | amiral une étoile | 60 | annonce l'effet probable des choix sur les factions |
+| Responsable d'abordage | sous-lieutenant |  | mène les équipes dans un abordage ou un assaut |
+| Lieutenant de section | commandant | 20 | commande les combattants du bord |
+| Négociateur | commandant | 10 | parle en votre nom avant un assaut |
 
-**Ce que le capitaine sait de ses gens.** `equipage` donne la liste complète. `dossier NOM` ouvre une fiche : école, notes sur 20, évaluations, états de service. Les notes datent de l'école et ne changent plus ; l'évaluation suit l'expérience.
+**Ce que le capitaine sait de ses gens.** `equipage` donne la liste complète. `dossier NOM` ouvre une fiche : formations validées, une appréciation globale, états de service, et ce que vous avez découvert. Le reste est dans [Les gens du bord et le commandement](equipage_et_commandement.md).
 
 Le caractère reste caché. Aucun écran ne dit la confiance que chacun vous porte, ni ce qui lie deux personnes. Vous avez trois indices :
 
@@ -137,22 +140,30 @@ Un crédit vaut à peu près mille euros d'aujourd'hui. Il y a deux bourses, et 
 
 ## 6. Les grades
 
-Un grade s'achète avec de l'**influence**, ou se mérite par des **actions d'éclat**. Le détail, les missions et les vaisseaux à obtenir sont dans [Missions, grades et vaisseaux](missions_et_vaisseaux.md).
+Vous commencez **sous-lieutenant**, pour une seule mission. Son retour vous fait lieutenant. Ensuite, un grade s'achète avec de l'**influence** ou se mérite par des **actions d'éclat**. Le détail, les missions et les vaisseaux à obtenir sont dans [Missions, grades et vaisseaux](missions_et_vaisseaux.md).
 
-| Grade | Influence | Paie par mois | Effectif payé | Budget par mois | Refonte | Cale (tuiles) | Ouvre |
-|---|---|---|---|---|---|---|---|
-| Capitaine de liaison | 0 | 40 | 10 | 300 | | 34 × 18 | paliers 0 et 1 |
-| Capitaine garant | 30 | 55 | 30 | 500 | 4 000 | 48 × 24 | palier 2, hangar, navette, lance-missiles, missions 3 et 4 |
-| Capitaine d'escorte | 90 | 75 | 80 | 900 | 12 000 | 72 × 34 | palier 3, baie d'intrusion, escorte de L'Aurore |
-| Commodore de la Parole | 200 | 110 | 200 | 1 500 | 30 000 | 110 × 50 | paliers 4 et 5 |
+| Grade | Influence | ou actions d'éclat | Paie par mois |
+|---|---|---|---|
+| Sous-lieutenant |  |  | 32 |
+| Lieutenant |  |  | 40 |
+| Capitaine | 30 | 4 | 55 |
+| Commandant | 40 | 3 | 65 |
+| Colonel | 55 | 4 | 80 |
+| Amiral une étoile | 180 | 8 | 110 |
+| Amiral deux étoiles | 260 | 10 | 140 |
+| Amiral trois étoiles | 350 | 12 | 180 |
 
-Tant que vous servez l'ONU, le vaisseau grandit avec le grade et les technologies. La **refonte** est versée une fois, à la promotion. Le **budget** peut doubler quand le bord comprend 200 technologies.
+**Le chantier spatial s'ouvre au grade de colonel.** Chaque pièce y coûte des crédits et un peu d'influence. Avant cela, on choisit parmi les vaisseaux débloqués, et l'on peut toujours réparer, ou reposer ce qui a été arraché. Sans l'ONU, le chantier ne demande ni grade ni influence.
+
+**Perdre un grade.** Une faute apprise coûte, selon sa gravité, un blâme, de l'influence, un grade, ou la place. Renvoyé, vous choisissez : un homme ou une femme du bord prend la suite, au grade de lieutenant et sans vos autres vaisseaux ; ou vous refusez, pour un autre pavillon, sans pavillon, ou sous pavillon noir.
+
+Le vaisseau grandit avec le grade et les technologies. Une **refonte** est versée à certaines promotions. Le **budget** peut doubler quand le bord comprend 200 technologies.
 
 ## 7. Le premier acte
 
 Quatre missions écrites, avec des choix qui se répondent : *Première parole* (Terre, Lune), *La passagère* (Lune, Mars), *Deux versions* (Mars, Ceinture) et *Le témoin* (Ceinture, Terre). Entre elles, ou ensuite, les missions naissent de l'histoire du monde.
 
-Une cinquième mission écrite, *Jusqu'au bord*, s'ouvre au grade de capitaine d'escorte. On accompagne *L'Aurore*, le premier vaisseau interstellaire, jusqu'à l'orbite de Neptune. L'aller-retour dure environ 280 jours. Il faut agrandir le vaisseau pour porter les vivres et les ergols du retour. La commande `reporter` propose une autre mission en attendant.
+Une cinquième mission écrite, *Jusqu'au bord*, s'ouvre au grade de colonel. On accompagne *L'Aurore*, le premier vaisseau interstellaire, jusqu'à l'orbite de Neptune. L'aller-retour dure environ 280 jours. Il faut agrandir le vaisseau pour porter les vivres et les ergols du retour. La commande `reporter` propose une autre mission en attendant.
 
 Certains choix demandent un équipement en état de marche. Bâtir le vaisseau ouvre donc aussi des issues.
 
@@ -169,6 +180,7 @@ Certains choix demandent un équipement en état de marche. Bâtir le vaisseau o
 ## 9. Pour développer
 
 - `chantier/contenu.py` : matériaux, tuiles, technologies, lieux, grades, équipage, postes, plan de départ.
+- `chantier/personnes.py`, `relations.py`, `commandement.py` : les gens, ce qui les lie, et ceux qui relaient vos ordres.
 - `chantier/missions.py` : les missions et leurs choix.
 - `chantier/travaux.py` : les missions proposées dans les ports, et leur difficulté.
 - `chantier/plis.py` : les dépêches, leur garant, et les personnes à conduire.

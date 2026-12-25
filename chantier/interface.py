@@ -22,11 +22,13 @@ from . import gravite as G
 from . import intendance as INT
 from . import histoire as H
 from . import machines as M
+from . import commandement as CO
 from . import personnel as P
+from . import personnes as PE
 from . import savoir as S
 from . import plis as PL
 from . import propulsions as PR
-from . import communications as CO
+from . import communications as COM
 from . import fautes as FA
 from . import occasions as OC
 from . import travaux as T
@@ -40,8 +42,8 @@ BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           retirer X,Y | reparer | annuler     deux coins = un rectangle
           jours N | finir                     passe N jours, ou finit les travaux
           amenagements | amenager OBJET | debarrasser OBJET   salles et matériel posés à bord
-ÉQUIPAGE  equipage | postes | recruter SPÉCIALITÉ N | debarquer NOM
-          dossier NOM                         études, notes, états de service, et l'avis du second
+ÉQUIPAGE  equipage | postes | recruter SPÉCIALITÉ N   une annonce, sans choisir
+          dossier NOM                         formations, appréciation, états de service, et ce que l'on a découvert
           promouvoir NOM | nommer POSTE NOM   sous-officier, puis poste d'officier ; « abordage » est ouvert à tous
 À BORD    vie | liens                         les tâches du voyage, et ce que l'on voit à table
           besoins                            repas, eau, toilettes, sommeil, compagnie, intimité et déchets ; larguer
@@ -87,7 +89,7 @@ SERVIR    missions | accepter N | renoncer    ce que ce port propose, au lieu de
           partir | 1, 2, 3                    part en mission, puis répond aux évènements
           sortie                              une journée de réparations dans l'espace, en mission
           reporter                            fait un courrier avant une longue mission, ou la reprend
-""" + "\n".join(x.AIDE for x in (P, AM, CO, OC, FA)) + """
+""" + "\n".join(x.AIDE for x in (P, AM, COM, OC, FA)) + CO.AIDE + """
 AUTRE     sauver FICHIER | charger FICHIER | aide | quitter"""
 
 
@@ -188,9 +190,9 @@ def ecran_equipage(c):
               f"Encadrement pour {capacite} : rendement {rendement:.0%}."]
     ordre = (C.OFFICIER, C.SOUS_OFFICIER, C.MATELOT)
     postes = {n: ", ".join(C.POSTES[k]["nom"] for k, x in c.postes.items() if x == n) for n in c.postes.values()}
-    tries = sorted(c.equipage.items(), key=lambda e: (ordre.index(e[1]["grade"]), e[1]["specialite"], -e[1]["competence"]))
+    tries = sorted(c.equipage.items(), key=lambda e: (ordre.index(e[1]["grade"]), e[1]["specialite"], e[0]))
     for nom, p in tries[:40]:
-        lignes.append(f"  {nom:18} {C.RANGS_COMBAT[p['grade']] if p['specialite'] == 'combat' else p['grade']:14} {p['specialite']:13} {p['competence'] // 10:3} %  chantier {int(p['technique']) // 10:3} %  école {_note(c.dossier(nom)['moyenne']):>4}/20  épargne {p['epargne']:5}  {postes.get(nom, '')}".rstrip())
+        lignes.append(f"  {nom:18} {C.RANGS_COMBAT[p['grade']] if p['specialite'] == 'combat' else p['grade']:14} {p['specialite']:13} {PE.appreciation(PE.de(c, nom)):20} épargne {p['epargne']:5}  {postes.get(nom, '')}".rstrip())
     if len(tries) > 40:
         lignes.append(f"  … et {len(tries) - 40} autres.")
     return "\n".join(lignes)
@@ -204,7 +206,7 @@ def ecran_capitaine(c):
     g = c.suivant()
     if g:
         f = A.servi(c)
-        lignes.append(f"Grade suivant : {g['nom']}. Contre {g['influence']} crédits relationnels ({f}), vous en avez {c.relations[f]}. Ou par {g['eclats']} missions d'éclat, vous en avez {c.eclats}.")
+        lignes.append(f"Grade suivant : {g['nom']}, après une première mission." if c.onu and not c.echelon else f"Grade suivant : {g['nom']}. Contre {g['influence']} crédits relationnels ({f}), vous en avez {c.relations[f]}. Ou par {g['eclats']} missions d'éclat, vous en avez {c.eclats}.")
     recents = list(dict.fromkeys(g["texte"] for g in reversed(c.griefs)))[:4]
     if recents:
         lignes.append("On vous reproche : " + " ; ".join(recents) + ".")
@@ -213,7 +215,7 @@ def ecran_capitaine(c):
 
 def ecran_camp(c):
     s = c.statut()
-    n = f"{s['paie']:.0%} des paies jusqu'à {c.grade['effectif']} personnes, {c.budget()} crédits de budget par mois"
+    n = f"{s['paie']:.0%} des paies jusqu'à {c.effectif()} personnes, {c.budget()} crédits de budget par mois"
     lignes = [f"La Parole est {A.nom(c)}, depuis le jour {c.allegeance['depuis']}.", f"Prise en charge : {n}." if s["paie"] else "Personne ne paie pour vous : paies, vivres et ergols sortent de la caisse."]
     if c.onu:
         lignes.append(f"L'ONU vous donne {c.relations['ONU']} crédits relationnels. À {A.RENVOI_ONU}, elle vous retire le vaisseau.")
@@ -291,8 +293,7 @@ def ecran_dossier(c, nom=""):
     postes = [p.lower() for p in d["postes"]]
     lignes = [f"{d['nom']}, {d['age']} ans, {', '.join([grade, *postes])}. A grandi {H.SUR[d['origine']]}." + (" Au repos." if d["au_repos"] else ""),
               *(f"  {x}" for x in d["diplomes"]),
-              f"Notes sur 20, moyenne {_note(d['moyenne'])} : " + " ; ".join(f"{k.lower()} {_note(n)}" for k, n in d["notes"].items()) + ".",
-              f"Dernière évaluation : {d['specialite']} {d['evaluation']} %, chantier {d['chantier']} %.",
+              f"Appréciation : {d['appreciation'].lower()}.", *(f"  {x['texte']} (jour {x['jour']}, par {x['par']})" for x in d["decouvert"]),
               f"À bord depuis {s['jours']} jour(s). Missions : {s['missions']}, dont {s['eclats']} d'éclat. Blessures : {s['blessures']}."]
     return "\n".join(lignes + [d["avis"]] * bool(d["avis"]))
 
@@ -303,8 +304,9 @@ def ecran_postes(c):
         if k not in c.postes and p["effectif"] > c.personnes() * 2:
             caches += 1
             continue
-        qui = c.postes.get(k) or ("vacant" if c.personnes() >= p["effectif"] else f"dès {p['effectif']} personnes")
-        lignes.append(f"  {k:14} {p['nom']:27} {qui:18} {p['effet']}")
+        refus = CO.droit(c, f"poste:{k}")
+        qui = c.postes.get(k) or ("vacant" if not refus else "fermé")
+        lignes.append(f"  {k:14} {p['nom']:27} {qui:18} {p['effet'] if qui != 'fermé' else refus.partition(' : ')[2]}")
     if caches:
         lignes.append(f"  … {caches} autres postes apparaîtront quand le bord grandira.")
     return "\n".join(lignes)
@@ -608,7 +610,9 @@ def executer(c, ligne):
             return c, ("Signé" if signe else "Résilié") + f" : {C.CONTRATS[args[0]]['nom']}.", True
         if cmd in ecrans:
             return c, ecrans[cmd](c), True
-        texte = next((r for x in (P, AM, CO, OC, FA) if (r := x.commande(c, cmd, args))), None)
+        # « pretexte » : sous une lettre de course cachée, on ment à l'ONU ; sinon, on change de nom à la radio
+        ordre = (P, AM, CO, COM, OC, FA) if cmd != "pretexte" or c.allegeance.get("masque") else (COM,)
+        texte = next((r for x in ordre if (r := x.commande(c, cmd, args))), None)
         if texte is not None:
             return c, texte, True
         if cmd == "quitter":
@@ -627,7 +631,7 @@ def executer(c, ligne):
             if (abs(x1 - x0) + 1) * (abs(y1 - y0) + 1) > 400:
                 raise Interdit("Rectangle trop grand.")
             r = c.poser(type_, [(x, y) for y in range(min(y0, y1), max(y0, y1) + 1) for x in range(min(x0, x1), max(x0, x1) + 1)], *reste)
-            return c, f"{r['tuiles']} tuile(s), {r['tonnes']} t, {r['cout']} crédits. Fin des travaux dans {c.estimer()} jour(s).", True
+            return c, f"{r['tuiles']} tuile(s), {r['tonnes']} t, {r['cout']} crédits{', ' + str(r['influence']) + ' crédits relationnels' if r['influence'] else ''}. Fin des travaux dans {c.estimer()} jour(s).", True
         if cmd == "retirer":
             t = c.retirer(case(argument()))
             return c, f"Démontage commandé : {C.TUILES[t['type']]['nom'].lower()}. La moitié du matériau sera récupérée.", True
@@ -664,8 +668,6 @@ def executer(c, ligne):
         if cmd == "nommer":
             nom = c.nommer(argument(), " ".join(args[1:]))
             return c, f"{nom} : {C.POSTES[args[0]]['nom'].lower()}.", True
-        if cmd == "debarquer":
-            return c, f"{c.debarquer(' '.join(args))} quitte le bord.", True
         if cmd == "pourquoi":
             n = nombre()
             if not 0 <= n < len(c.monde["faits"]):

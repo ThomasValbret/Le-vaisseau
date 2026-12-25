@@ -126,7 +126,7 @@ function commandement() {
     el("p", {className: "doux", textContent: "Ce bilan ne dit que ce que le bord sait. Il ne juge pas vos intentions."}));
   if (e.repas) r.push(el("h3", {textContent: "Service des repas"}), el("p", {textContent: `Distribution ${e.repas.mode}. Créneaux ouverts : ${e.repas.ouverts.join(", ") || "aucun"}. ${e.repas.servis} portions servies, ${e.repas.manques} manquantes.`}),
     el("div", {className: "ligne"}, bouton("Distribution collective", () => taper("repas collectif")), bouton("Paquets personnels", () => taper("repas personnel")), bouton("Fermer le déjeuner", () => taper("repas midi non")), bouton("Rouvrir le déjeuner", () => taper("repas midi oui"))));
-  r.push(...ordreCommun());
+  r.push(...ordreCommun(), ...carriere());
   r.push(el("h3", {textContent: "Ce que vous pouvez faire maintenant"}), el("div", {className: "ligne"},
     ...[["etat", "État du bord"], ["postes", "Postes"], ["capitaine", "Vous"], ["promotion", "Grade"], ["camp", "Pavillon"], ["besoins", "Besoins"], ["repas", "Repas"], ["gravite", "Pesanteur"], ["vie", "Vie à bord"], ["equipage", "Rôle"], ["technos", "Technologies"], ["port", "Offre du port"], ["contrats", "Contrats"], ["journal", "Journal"]].map(([cmd, nom]) => bouton(nom, () => taper(cmd)))));
   r.push(el("h3", {textContent: "Dernière réponse"}), ecrit(e.console.at(-1) || "Rien encore."));
@@ -154,13 +154,14 @@ function afficherBord() {
   const e = etat, m = e.mission; placerCarte($("vue"));
   $("titre").textContent = e.vaisseau; $("heure").textContent = `Jour ${e.jour}, ${heure(e.minute)}`;
   $("resume").textContent = `${e.capitaine}, ${e.grade || "capitaine"} · ` + (m ? `${m.titre} : ${m.de} vers ${m.vers}, jour ${m.jours} sur ${m.duree}` : `À quai : ${e.lieu}. ${e.credits.toLocaleString("fr")} crédits`);
-  maj("onglets", [onglet, !!m, e.occasions.ouvertes.length], () => [["commandement", "Commandement"], ["equipage", "Équipage"], ["dossier", "Dossier et ordres"], ["travail", "Travail"], ["cale", "Cale"], ["cameras", "Caméras"], ["radio", "Radio"], ["occasions", "Occasions" + (e.occasions.ouvertes.length ? ` (${e.occasions.ouvertes.length})` : "")], ["rapports", "Rapports"], ["monde", "Monde connu"], ["port", m ? "Mission" : "Port"], ...(m ? [] : [["chantier", "Chantier"], ["flotte", "Vaisseaux"]])].map(([k, t]) => bouton(t, () => ouvrirOnglet(k), {"aria-pressed": onglet === k})));
-  if (m && ["chantier", "flotte"].includes(onglet)) onglet = "port";
+  maj("onglets", [onglet, !!m, e.occasions.ouvertes.length], () => [["commandement", "Commandement"], ["equipage", "Équipage"], ["dossier", "Dossier et ordres"], ["travail", "Travail"], ["cale", "Cale"], ["cameras", "Caméras"], ["radio", "Radio"], ["occasions", "Occasions" + (e.occasions.ouvertes.length ? ` (${e.occasions.ouvertes.length})` : "")], ["rapports", "Rapports"], ["monde", "Monde connu"], ["port", m ? "Mission" : "Port"], ...(m ? [] : [["vivier", "Recruter"], ["chantier", "Chantier"], ["flotte", "Vaisseaux"]])].map(([k, t]) => bouton(t, () => ouvrirOnglet(k), {"aria-pressed": onglet === k})));
+  if (m && ["chantier", "flotte", "vivier"].includes(onglet)) onglet = "port";
   if (onglet === "chantier") maj("panneau", [onglet, e.chantier, e.credits, pose], panneauChantier);
   else if (onglet === "flotte") maj("panneau", [onglet, e.flotte, e.vitrine], panneauFlotte);
-  else if (onglet === "commandement") maj("panneau", [onglet, e.capitaine, e.grade, e.mission, e.port, e.repas, e.gravite, e.besoins, e.bilan, e.console.at(-1), e.officiers, e.objets.alarmes, commun], commandement);
+  else if (onglet === "commandement") maj("panneau", [onglet, e.capitaine, e.grade, e.mission, e.port, e.repas, e.gravite, e.besoins, e.bilan, e.console.at(-1), e.officiers, e.objets.alarmes, commun, e.passerelle], commandement);
   else if (onglet === "equipage") maj("panneau", [onglet, choisi, e.infirmerie, e.besoins, e.gens.map(g => [g.nom, g.fait, g.postes, g.repos, g.vu])], listeEquipage);
-  else if (onglet === "dossier") { const g = personne(choisi); maj("panneau", [onglet, {...g, case: 0, trace: 0}, e.taches, e.elan.gens], () => dossier(g)); }
+  else if (onglet === "dossier") { const g = personne(choisi); maj("panneau", [onglet, {...g, case: 0, trace: 0}, e.taches, e.elan.gens, {...e.passerelle, vivier: 0}], () => dossier(g)); }
+  else if (onglet === "vivier") maj("panneau", [onglet, e.passerelle, e.credits, e.lieu], panneauVivier);
   else if (onglet === "travail") maj("panneau", [onglet, e.travail, e.rythme], travail);
   else if (onglet === "cale") maj("panneau", [onglet, e.objets, e.besoins, e.repas, !!m, choisi], cale);
   else if (onglet === "cameras") maj("panneau", [onglet, e.cameras.liste, e.cameras.choix, e.credits, !!m, choisi], panneauCameras);
@@ -219,6 +220,7 @@ function dossier(g) {
   if (faible) r.push(el("h3", {textContent: "Accélération"}), el("p", {className: "mal", textContent: faible.texte}));
   r.push(el("h3", {textContent: "Formations validées"}), ...d.formations.map(x => el("p", {textContent: x + "."})), el("p", {}, "Appréciation : ", el("b", {textContent: d.appreciation.toLowerCase()}), "."),
     el("h3", {textContent: "Ce que vous avez découvert"}), ...(d.decouvert.length ? d.decouvert.map(x => el("p", {}, x.texte, el("span", {className: "doux", textContent: ` (${[x.par, x.jour && `jour ${x.jour}`].filter(Boolean).join(", ")})`}))) : [el("p", {className: "doux", textContent: moi ? "Vous vous connaissez." : "Rien encore. Parlez-lui, ou écoutez vos officiers."})]));
+  r.push(...gerer(g));
   if (d.service) r.push(el("p", {textContent: `Service : ${d.service.jours} jours, ${d.service.missions} missions, ${d.service.blessures} blessures.`}));
   if (d.avis) r.push(el("p", {className: "doux", textContent: `Le second : « ${d.avis} »`}));
   return r;

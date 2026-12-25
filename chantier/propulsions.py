@@ -20,6 +20,7 @@ from . import flotte as F
 from . import histoire as H
 from . import machines as M
 from . import personnel as P
+from . import personnes as PE
 from .vaisseau import SEUIL_MARCHE, Interdit
 
 G = 9.80665
@@ -362,7 +363,7 @@ def plans(c, mission):
     bouts, fixe = _bouts(c, mission)
     fois = 2 if mission.get("ua") and "troncons" not in mission else 1  # une escorte compte l'aller et le retour
     fourni = 2 if mission.get("ravitaille") else 1                      # le vaisseau escorté donne de quoi faire l'aller
-    tolere, pilote = limite(c, mission), 1 - 0.1 * c.talent("navigation")
+    tolere, pilote = limite(c, mission), 1 - 0.1 * c.talent("navigation") * (0.6 + 0.6 * PE.aptitude(c, "navigation_spatiale", c.postes.get("navigation")))
     fusion = caracteristiques(c, "fusion")
     for k in moteurs(v):
         x, y = PROPULSIONS[k], caracteristiques(c, k)
@@ -442,7 +443,7 @@ def translation(c):
 
 def esquive(c):
     """Part d'un choc que l'on évite en s'écartant à temps."""
-    return min(0.4, 1.5 * translation(c))
+    return min(0.4, 1.5 * translation(c) * (0.85 + 0.3 * PE.aptitude(c, "vol")))
 
 
 def utile(c, heures=1, habite=True, delai=inf):

@@ -36,7 +36,7 @@ from objets.catalogue import OBJETS, sues
 from objets.drones import Refus
 from societe import arsenal as SA
 
-from . import arsenal, escadrille, espace, ondes, quai, scenarios
+from . import arsenal, escadrille, espace, ondes, passerelle, quai, scenarios
 from .abordage import DUREE
 from .approche import Approche, Pourparlers
 from .assaut import QUESTIONS, Assaut
@@ -134,7 +134,7 @@ class Jeu:
         """Une demande de la page ; renvoie l'état. Une demande refusée ne change rien."""
         self.evenements, refus = [], None
         try:
-            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement, "atelier": self._atelier, "carte": self._carte, "depasser": self._depasser, "partie": self._partie, "quai": self._quai, "camera": self._camera, "radio": self._radio}
+            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement, "atelier": self._atelier, "carte": self._carte, "depasser": self._depasser, "partie": self._partie, "quai": self._quai, "camera": self._camera, "radio": self._radio, "commander": self._commander}
             if not isinstance(d, dict) or d.get("type") not in actions:
                 raise Interdit("Demande inconnue.")
             if self.accueil and d.get("type") != "partie":
@@ -240,6 +240,12 @@ class Jeu:
         if faire in ("saisir", "avouer", "etouffer"):
             self.dit = texte
         Q.activer(self.c)   # quelqu'un a pu monter à bord ou en partir
+
+    def _commander(self, d):
+        """Engager, renvoyer, nommer, punir, entraîner. Les règles disent si votre grade, votre influence et l'escale le permettent."""
+        self._au_calme()
+        self._ecrire(passerelle.agir(self.c, d))
+        Q.activer(self.c)
 
     def _visible(self, modele):
         try:
@@ -477,6 +483,7 @@ class Jeu:
             r["port"] = {"missions": [{"n": i, "titre": o["titre"], "vers": o["vers"], "ordre": o.get("ordre", ""), "paie": o.get("indemnite", 0), "delai": o.get("delai", 0)} for i, o in enumerate(T.offres(c), 1)],
                          "attend": {"titre": attend["titre"], "vers": attend["vers"], "ordre": attend.get("ordre", ""), "choisie": bool(c.choisie)}, "obstacles": c.empechements(), "travaux": len(c.travaux), **self._vols(attend), "amenagements": self._amenagements(), "armement": arsenal.vitrine(*self._armer())}
         r["en_route"] = bool(voyage)
+        r["passerelle"] = passerelle.vue(c)
         r["occasions"] = {**ondes.tentations(c), "reponse": self.dit}
         if self.onde is not None:
             r["radio"] = ondes.radio(c, self.onde)
@@ -548,7 +555,7 @@ class Jeu:
         f, g = Q._fiche(c, nom), q["gens"][nom]
         dossier = D.lisible(c, nom)
         moyen, delai = Q.canal(c, nom)
-        r = {"nom": nom, "grade": f["grade"], "specialite": f["specialite"], "postes": list(postes.values()), "dossier": dossier, "case": g["case"], "trace": g["trace"], "fait": Q.decrire(c, nom),
+        r = {"nom": nom, "grade": f["grade"], "specialite": f["specialite"], "postes": list(postes.values()), "dossier": dossier, "gestion": passerelle.personne(c, nom), "case": g["case"], "trace": g["trace"], "fait": Q.decrire(c, nom),
                 "ordre": g["ordre"] and dire_ordre(g["ordre"]), "file": [dire_ordre(o) for o in g["file"]], "en_chemin": [dire_ordre(m["ordre"]) for m in g["messages"]],
                 "taches": g["taches"], "quart": g["quart"], "moment": Q.moment(c, nom), "repos": max(0, f.get("repos", 0) - c.jour), "canal": moyen, "delai": delai,
                 "porte": g.get("porte") and {"objet": g["porte"]["objet"], "nom": OB.fiche(g["porte"]["objet"]).nom, "nombre": g["porte"]["nombre"]}, "vu": None}

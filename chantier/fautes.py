@@ -240,15 +240,8 @@ def etouffer(c, id_):
 
 def aptitude(c, competence):
     """De 0 à 1 : la meilleure personne du bord pour cela, capitaine compris."""
-    from . import personnel as P
-    if hasattr(P, "aptitude"):  # l'équipage détaillé, quand il est là
-        return P.aptitude(c, competence)
-    if competence == "charisme":
-        return 0.3 + (H.tirage(c.graine, "charisme", c.capitaine["nom"]) % 41) / 100
-    metiers = {"negociation": ("negociation", "intendance"), "communication": ("transmissions",), "politique": ("negociation",), "informatique": ("piratage", "transmissions"), "furtivite": ("piratage", "securite"),
-               "recherche": ("science",), "medecine": ("medecine",), "droit": ("negociation", "intendance"), "histoire_terrienne": ("science",)}.get(competence, (competence,))
-    gens = [p["competence"] / 1000 * (1 if p["specialite"] == metiers[0] else 0.7) for p in (c.capitaine, *c.equipage.values()) if p["specialite"] in metiers and p.get("repos", 0) <= c.jour]
-    return max(gens, default=0.15)
+    from . import personnes as PE
+    return PE.aptitude(c, competence)
 
 
 AIDE = """\

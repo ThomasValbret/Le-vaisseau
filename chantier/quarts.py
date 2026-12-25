@@ -14,10 +14,12 @@ from heapq import heappop, heappush
 from math import ceil
 
 from . import besoins as B
+from . import commandement as CO
 from . import infirmerie as INF
 from . import intendance as INT
 from . import objets_bord as OB
 from . import personnel as P
+from . import personnes as PE
 from . import repas as RP
 from . import vie as V
 from .contenu import POSTES, TUILES
@@ -181,7 +183,7 @@ def allure(c, nom, tache):
         return 1.0
     p, fatigue = c.equipage[nom], c.vie["fatigue"]
     base = (1.1 if fatigue < 10 else 1 - max(0, fatigue - 30) / 200) * c.encadrement()[2]
-    r = base * (0.5 + p["competence"] / 2000) * (0.6 + 0.8 * p["confiance"] / 1000) * P.rendement(p)
+    r = base * (0.5 + p["competence"] / 2000) * (0.6 + 0.8 * p["confiance"] / 1000) * P.rendement(p) * PE.ardeur(p) * CO.efficacite(c, p["specialite"])
     if INT.actif(c):
         r *= RP.rendement(c, nom)
     return r if p["specialite"] == V.TACHES[tache]["service"] else r * 0.6
@@ -562,7 +564,7 @@ def _executer(c, plan, nom, g, evenements):
         if quoi == "parler" and not o.get("arrive"):
             o["arrive"] = True
             if c.capitaine["nom"] in (nom, o["cible"]):
-                evenements.append(_evenement("rencontre", f"{o['cible'] if nom == c.capitaine['nom'] else nom} est devant vous.", nom, g, pause=True))
+                evenements.append(_evenement("rencontre", f"{o['cible'] if nom == c.capitaine['nom'] else nom} est devant vous. {PE.convoquer(c, o['cible'] if nom == c.capitaine['nom'] else nom)}", nom, g, pause=True))
     elif quoi == "etudier":
         if not _aller(plan, g, _place(c, plan, nom, DORMIR, "etude")):
             g["fait"] = "va étudier"

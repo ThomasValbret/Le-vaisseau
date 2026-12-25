@@ -12,6 +12,7 @@ from technologies.bord import COMPRISE
 from technologies.catalogue import TECHNOS
 
 from . import contenu as C
+from . import personnes as PE
 from . import savoir as S
 from .histoire import tirage
 from .vaisseau import Interdit
@@ -135,7 +136,7 @@ def encadre(c):
 
 def indemnite(c):
     """Le meilleur juriste du bord négocie pour tous."""
-    return 1 + max(effet(f, "indemnite") for f in _bord(c)) / 100
+    return 1 + max(effet(f, "indemnite") for f in _bord(c)) / 100 + 0.1 * max(0, PE.aptitude(c, "negociation") - 0.5)
 
 
 def quart(c):
@@ -146,7 +147,12 @@ def quart(c):
 def repos(c, nom, jours):
     """Jours de repos après une blessure ou une maladie."""
     aide = effet(c.equipage[nom], "soin") + max(effet(f, "soin_bord") for f in _bord(c))
-    return max(1, round(jours * max(0.3, 1 - aide / 100)))
+    return max(1, round(jours * max(0.3, 1 - aide / 100) * PE.convalescence(c, nom)))
+
+
+def aptitude(c, competence, qui=None):
+    """De 0 à 1 : ce que vaut une personne, ou la meilleure du bord. Attributs et compétences de personnes.py, « piratage », « droit »."""
+    return PE.aptitude(c, competence, qui)
 
 
 def risque(c, noms):
@@ -313,9 +319,9 @@ def retirer(c, id_, nom=""):
 
 
 def blessure(c, nom):
-    """Une blessure sur quatre laisse une séquelle, jusqu'à ce qu'une prothèse remplace le membre."""
+    """Sans chirurgien, plus d'une blessure sur trois laisse une séquelle, jusqu'à ce qu'une prothèse remplace le membre."""
     p = vie(c.equipage[nom])
-    if not p["sequelle"] and tirage(c.graine, "sequelle", c.jour, nom) % 4 == 0:
+    if not p["sequelle"] and tirage(c.graine, "sequelle", c.jour, nom) % 1000 < 370 - 250 * PE.aptitude(c, "chirurgie"):
         p["sequelle"] = True
         c.noter(f"{nom} perd l'usage d'une main. Une prothèse le lui rendrait.")
 

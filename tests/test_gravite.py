@@ -8,6 +8,8 @@ from chantier.carriere import Carriere
 from chantier.interface import executer
 from chantier.vaisseau import Interdit, Vaisseau
 
+from .aide import officiers
+
 
 class Physique(unittest.TestCase):
     def setUp(self):
@@ -124,7 +126,7 @@ class VieEnVol(unittest.TestCase):
         self.assertEqual(vie.besoins(self.c)["cuisine"], normal["cuisine"])
 
     def test_infirmerie_depressurisee_ferme_les_soins_et_la_cuisine(self):
-        c = self.c
+        c = officiers(self.c)
         c.partir()
         c.choisir(1)
         c.partir()

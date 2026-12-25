@@ -34,6 +34,10 @@ Les types viennent de `objets/` : certaines voient dans le noir, dans la fumée 
 
 Le constructeur ne filme que les locaux de travail. L'onglet Caméras permet d'en poser et d'en déposer à quai, de les tourner et de les couper partout. Filmer un lieu privé, où l'on dort, se lave ou se soigne, coûte la confiance de l'équipage. Sur un vaisseau militaire (l'ONU, ou au service d'un camp), filmer un lieu collectif ne gêne personne. Un équipage corsaire ou pirate le prend mal, moitié moins qu'un lieu privé, et le bord réagit le jour où il change de pavillon. Sans courant, ou sans passerelle ni transmissions, il n'y a plus d'images. Pendant un abordage, seuls les locaux filmés annoncent les automates.
 
+### Commander ses gens
+
+À quai, l'onglet Recruter montre le vivier du port : les formations, une appréciation et le prix, en influence ou en crédits. Le dossier de chacun permet de l'entraîner, de lui confier un poste que votre grade ouvre, de le punir ou de le renvoyer. L'appeler ou aller le voir, c'est lui parler : il peut alors se confier, et ce qu'il dit s'ajoute au dossier. L'onglet Commandement montre votre grade, le suivant, ce qui reste à punir et qui relaie vos ordres. Les règles sont dans [docs/equipage_et_commandement.md](../docs/equipage_et_commandement.md), l'affichage dans `passerelle.py` et `passerelle.js`.
+
 ### Radio et occasions
 
 L'onglet Radio liste ceux que l'on peut joindre, leur humeur et le délai de la lumière. On choisit quelqu'un, puis ce que l'on dit. La réponse n'arrive qu'après ce délai, à l'heure du bord, et le temps s'arrête quand elle arrive. L'onglet Occasions montre ce que l'on vous propose, ce que vous cachez et ce qui s'est su ; une nouvelle proposition arrête aussi le temps. Les règles sont dans [docs/communications_et_fautes.md](../docs/communications_et_fautes.md), l'affichage dans `ondes.py` et `ondes.js`.

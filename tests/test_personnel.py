@@ -11,6 +11,8 @@ from chantier.carriere import Carriere
 from chantier.interface import executer
 from chantier.vaisseau import Interdit
 
+from .aide import officiers
+
 
 def riche(graine="parole", somme=5000):
     c = Carriere(graine)
@@ -212,6 +214,7 @@ class Etudes(unittest.TestCase):
 
     def test_a_distance_on_garde_son_poste_mais_on_travaille_moins(self):
         c = self.c
+        officiers(c)
         P.former(c, "brevet", "distance", "Maud")
         self.assertEqual(c.postes["machines"], "Maud")
         self.assertLess(P.rendement(c.equipage["Maud"]), 1)
