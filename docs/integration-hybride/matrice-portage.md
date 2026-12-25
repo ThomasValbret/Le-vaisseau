@@ -11,3 +11,4 @@
 | Marche décidée par le chemin 3D | non | banc | non, quarts puis report |
 | Combat sur l'état 3D | non | banc partiel | non, combat historique |
 | Vue 3D de la carrière | non | banc | oui, `--desktop` |
+| Client Qt 2D de la carrière | playtest-desktop | lancement détourné vers le banc | oui, `python3 -m vaisseau.desktop` |

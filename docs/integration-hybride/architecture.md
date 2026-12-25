@@ -20,6 +20,6 @@ La conversion écrit l'axe de poussée sur chaque tuyère. Sans cette fiche, le 
 
 Les feux restent ceux de `objets_bord`. Ils sont reportés sur le volume pour l'affichage. Le moteur 3D ne les propage pas une seconde fois tant que `besoins_externes` est vrai.
 
-La page `--jouer` montre le bord physique (temps propre, chaleur, zones, fuites, feux, alertes). La vue `--desktop` ouvre la même carrière. Depuis cette vue, technologies, repas, portes, marche et bottes passent par la carrière. Le chantier, le combat 3D, les brèches et les livraisons d'essai du banc sont refusés : ils ne sont pas le commandement.
+La page `--jouer` montre le bord physique (temps propre, chaleur, zones, fuites, feux, alertes). La vue `--desktop` ouvre la même carrière. Le client Qt 2D (`python3 -m vaisseau.desktop`) lit le même `Jeu` ; son bouton Atelier 3D ouvre cette carrière, pas un `Partie3D` à part. Depuis la vue 3D, technologies, repas, portes, marche et bottes passent par la carrière. Le chantier, le combat 3D, les brèches et les livraisons d'essai du banc sont refusés : ils ne sont pas le commandement.
 
 Une sauvegarde de carrière reprend le `bord3d` enregistré ; une sauvegarde du seul banc 3D est refusée. Le champ `bord3d` est normalisé en JSON pour que tuples et listes restent relisibles.

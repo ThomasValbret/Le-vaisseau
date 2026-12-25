@@ -11,6 +11,7 @@ python3 -m vaisseau              # page graphique, situation tirée au sort
 python3 -m vaisseau --graine 2   # rejoue toujours la même situation
 python3 -m vaisseau --jouer partie.json   # joue la carrière à bord, en tuiles
 python3 -m vaisseau --desktop             # vue 3D de la même carrière
+python3 -m vaisseau.desktop               # client Qt 2D de la même carrière
 python3 -m vaisseau --plan       # visite La Parole, le vaisseau en tuiles
 python3 -m vaisseau --texte      # dans le terminal, sans graphisme
 python3 -m vaisseau --combat     # exercice de combat dans le terminal

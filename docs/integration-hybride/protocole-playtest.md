@@ -11,7 +11,8 @@ Parcours automatique de cette séance, code courant, `python3 -m vaisseau --joue
 3. Partir. Vérifier le panneau « Bord physique » et que le temps avance.
 4. Laisser le voyage jusqu'à une décision. Noter si l'arrivée ressemble encore à un compte de jours.
 5. `python3 -m vaisseau --desktop` : même carrière, coupe et orbite, un étage de tour si le vaisseau en a.
-6. Sauvegarder, reprendre, vérifier que le temps propre 3D n'est pas remis à zéro.
+6. `python3 -m vaisseau.desktop` : client Qt 2D de la même carrière ; le bouton Atelier 3D ouvre le même bord, pas un banc à part.
+7. Sauvegarder, reprendre, vérifier que le temps propre 3D n'est pas remis à zéro.
 
 ## À ne pas conclure
 

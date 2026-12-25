@@ -4,16 +4,16 @@ Les essais se lancent par `python3 -m unittest`.
 
 ## Suite complète
 
-Sur le code de cette séance, `QT_QPA_PLATFORM=offscreen python3 -u -m unittest` :
+Après la réunion de `origin/main` (`2a2eb22`) et les corrections du client Qt, `QT_QPA_PLATFORM=offscreen python3 -u -m unittest` :
 
 ```
-Ran 1004 tests in 1279.091s
+Ran 1011 tests in 1274.060s
 OK
 ```
 
-Une passe précédente, commencée avant le dernier nettoyage d'imports, avait donné 1003 essais, succès, en 1283,738 s.
+Passe précédente, avant cette fusion : 1004 essais, succès, en 1279,091 s.
 
-Essais ciblés : `tests.test_hybride` et `tests.test_desktop_3d`, 18 essais, succès.
+Essais ciblés après fusion : `tests.test_desktop`, `tests.test_desktop_3d`, `tests.test_hybride`, `tests.test_simulation3d`, `tests.test_jeu`, `tests.test_playtest`, `tests.test_carte`, `tests.test_espace`, `tests.test_quarts`, `tests.test_gravite` : 170 essais, succès.
 
 ## Comparaison du monde
 

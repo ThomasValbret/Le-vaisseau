@@ -11,6 +11,13 @@ from PySide6.QtGui import QColor, QBrush, QPen, QFont, QPainterPath, QPolygonF
 
 TAILLE = 36
 UA = 1000  # unités de scène par unité astronomique, indépendantes du zoom
+
+
+def _xy(p):
+    """La carte historique donne [x, y] ; une trace 3D peut ajouter une troisième coordonnée."""
+    return p[0], p[1]
+
+
 COUCHES_CARTE = {"orbites": "Orbites", "noms": "Noms", "habitats": "Habitats",
                  "ports": "Ports", "navires": "Vaisseaux", "trajets": "Trajets",
                  "gisements": "Gisements"}
@@ -293,7 +300,8 @@ class Vues:
                 for n,g in enumerate(q for q in s.get("equipes",[]) if q["lieu"]==cle):
                     self._point(i*TAILLE+8+n*12,j*TAILLE+22,"#77c9f1",5,g["id"])
             for nom,col in (("verrous","#f4ce79"),("ouvertes","#ff8566"),("percees","#ffffff")):
-                for x,y in s.get(nom,[]):
+                for q in s.get(nom,[]):
+                    x,y=_xy(q)
                     self.scene().addRect(x*TAILLE+2,y*TAILLE+2,TAILLE-4,TAILLE-4,QPen(QColor(col),2)).setZValue(12)
 
     def _carte(self,e):
@@ -326,8 +334,10 @@ class Vues:
             if genre=="bord" or (genre=="navire" and self.couches_carte["navires"] and (self.couches_carte["trajets"] or cle==self.carte_selection)):
                 trace = p.get("trace") or []
                 if len(trace)>1:
-                    chemin = QPainterPath(QPointF(trace[0][0]*UA,trace[0][1]*UA))
-                    for x,y in trace[1:]:
+                    x0,y0=_xy(trace[0])
+                    chemin = QPainterPath(QPointF(x0*UA,y0*UA))
+                    for q in trace[1:]:
+                        x,y=_xy(q)
                         chemin.lineTo(x*UA,y*UA)
                     pen = QPen(QColor("#f0c75e" if genre=="bord" else "#57758f"))
                     pen.setCosmetic(True)
@@ -448,7 +458,7 @@ class Vues:
         c=self._etat_carte
         if mode=="route" and c.get("bord",{}).get("trace"):
             p=c["bord"]["trace"]
-            xs,ys=[x for x,y in p],[y for x,y in p]
+            xs,ys=[_xy(q)[0] for q in p],[_xy(q)[1] for q in p]
             w,h=max(.02,max(xs)-min(xs)),max(.02,max(ys)-min(ys))
             cadre=QRectF((min(xs)+max(xs)-w*1.6)/2*UA,(min(ys)+max(ys)-h*1.6)/2*UA,w*1.6*UA,h*1.6*UA)
         elif mode in ("route","proche"):

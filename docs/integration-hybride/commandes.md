@@ -9,6 +9,7 @@ python3 -m vaisseau --jouer
 python3 -m chantier --help
 python3 -m chantier.plan3d /tmp/plans-3d
 QT_QPA_PLATFORM=offscreen python3 -m vaisseau --desktop
+QT_QPA_PLATFORM=offscreen python3 -m vaisseau.desktop
 ```
 
 Qt : `pip install -r requirements-desktop.txt`. Le jeu de carrière n'en a pas besoin.
