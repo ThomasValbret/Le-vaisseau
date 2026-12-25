@@ -18,6 +18,14 @@ class Physique3D(unittest.TestCase):
         self.assertAlmostEqual(v.position[0],10*C*math.sinh(1),places=5)
         self.assertEqual(v.acceleration,ZERO)
 
+    def test_boost_a_vitesse_relativiste(self):
+        p=Propulseur("essai mathématique",ZERO,(1,0,0),2e6*C*.01,C*(1-1e-10),"gaz",0,1)
+        v=Vol3D(1e6,{"gaz":1e6},propulseurs=[p])
+        v.avancer(20)
+        self.assertAlmostEqual(v.vitesse[0]/C,math.tanh(.2),places=5)
+        self.assertAlmostEqual(v.temps,math.sinh(.2)/.01,places=3)
+        self.assertLess(norme(v.vitesse),C)
+
     def test_poussee_et_ergols(self):
         p=Propulseur("moteur",ZERO,(-1,0,0),10000,3000,"gaz",0,1)
         v=Vol3D(1000,{"gaz":1000},propulseurs=[p])
@@ -83,6 +91,21 @@ class Chantier3D(unittest.TestCase):
         p.cases[(1,0,0)]=Cellule("coque")
         self.assertFalse(p.jet_libre((0,0,0),(-1,0,0)))
         self.assertTrue(p.jet_libre((0,0,0),(1,0,0)))
+
+    def test_sol_et_deplacement_sous_poussee(self):
+        p=Plan3D()
+        a,b=(0,0,0),(0,1,0)
+        p.cases[a]=Cellule(surfaces=[Surface((-1,0,0)),Surface((0,0,1))])
+        p.cases[b]=Cellule(surfaces=[Surface((-1,0,0))])
+        p.gens["A"]=Personne("A",a)
+        v=Vol3D(1000,acceleration=(-G,0,0))
+        self.assertTrue(p.risques(v))
+        p.orienter("A",(-1,0,0),v)
+        self.assertFalse(p.risques(v))
+        self.assertEqual(p.appui(p.gens["A"],v),"sol naturel")
+        p.déplacer("A",b,v)
+        v.acceleration=(-2*G,0,0)
+        with self.assertRaises(ValueError):p.déplacer("A",a,v)
 
     def test_protection(self):
         p=Plan3D(); p.budget=2000

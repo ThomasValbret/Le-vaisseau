@@ -438,10 +438,33 @@ class Plan3D:
                 if q not in prev and self.libre(c,q): prev[q]=c; file.append(q)
         raise ValueError("Pas de passage entre les volumes : prévoir des ouvertures")
 
-    def déplacer(self,nom,c):
+    def appui_naturel(self,case,face,grav):
+        s=self.cases[case].surface(face)
+        support=dot(grav,mul(face,-1))
+        return bool(s and not s.ouverture and support>=.05*G
+                    and norme(sub(grav,mul(face,-support)))<=.3*G)
+
+    def appui(self,g,vol):
+        if g.protection:return g.protection
+        a=pesanteur(vol,self.position(g.case),self.tambour)
+        s=self.cases[g.case].surface(g.face)
+        if self.appui_naturel(g.case,g.face,a): return "sol naturel"
+        if g.bottes and s and s.magnetique and norme(a)<=.3*G:return "bottes magnétiques"
+        return "flotte" if norme(a)<=.3*G else "appui insuffisant"
+
+    def déplacer(self,nom,c,vol=None):
         g=self.gens[nom]; chemin=self.chemin(g.case,c)
         if g.protection: raise ValueError("Détacher la personne avant déplacement")
-        g.case=c; return chemin
+        orientation=g.face
+        if vol is not None:
+            for q in chemin:
+                a=pesanteur(vol,self.position(q),self.tambour)
+                if norme(a)>1.2*G: raise ValueError("Déplacement interdit pendant la forte accélération")
+                if norme(a)>.3*G:
+                    surfaces=[s.normale for s in self.cases[q].surfaces if self.appui_naturel(q,s.normale,a)]
+                    if not surfaces:raise ValueError(f"Aucun sol compatible sur le passage {q}")
+                    if orientation not in surfaces:orientation=surfaces[0]
+        g.case=c;g.face=orientation;return chemin
 
     def orienter(self,nom,n,vol):
         g=self.gens[nom]; n=tuple(n); s=self.cases[g.case].surface(n)
@@ -467,10 +490,12 @@ class Plan3D:
         for g in self.gens.values():
             a=pesanteur(vol,self.position(g.case),self.tambour)
             charge=norme(a)/G
-            if charge<=1.2: continue
+            if charge<=.3: continue
             o=next((o for o in self.cases[g.case].objets if o.type==g.protection and o.face==g.face),None)
+            if charge<=1.2 and not o and self.appui_naturel(g.case,g.face,a):continue
             if not o or min(o.retenue,VARIANTES[o.variante]["charge"])<charge:
-                r.append(f"{g.nom} : {charge:.2f} g, protection insuffisante")
+                detail="protection insuffisante" if charge>1.2 else "sol mal orienté ou absent"
+                r.append(f"{g.nom} : {charge:.2f} g, {detail}")
             elif dot(a,mul(g.face,-1))<.8*norme(a):
                 r.append(f"{g.nom} : protection mal orientée par rapport à la charge")
         return r

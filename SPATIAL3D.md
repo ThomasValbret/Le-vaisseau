@@ -33,7 +33,7 @@ Champ local dans la coque : g_app = -a_propre - omega × (omega × r) - alpha ×
 
 Les bottes adhèrent à une surface ferromagnétique, ici acier par convention du jeu ; elles ne produisent pas de pesanteur et ne remplacent pas une protection de forte accélération. Le champ résulte des forces et rotations, jamais de la vitesse seule. Une dérive rectiligne sans rotation ni corps central ne produit aucun g.
 
-Seuils de jeu provisoires, NON médicaux : 1,2 g pour déclencher la mise en sécurité ; fauteuil 3 g ; caisson 8 g, à condition d'être correctement orienté et fixé. Variantes de montage : standard ×1, arrimé ×1,35, renforcé ×1,9, haute accélération ×2,8. Les masses, les prix et les seuils de tenue du prototype restent à équilibrer. Le budget 3D n'est pas la caisse de carrière. Les nouveaux propulseurs sont des fiches de banc d'essai, sans validation technologique/énergétique complète ; ajout d'ergols explicite. L'import utilise les moteurs existants avec une fiche d'éjection documentée, pas tous les jets spéciaux.
+Seuils de jeu provisoires, NON médicaux : au-delà de 0,3 g, vérification du sol orienté ou d’une protection ; au-delà de 1,2 g, mise en sécurité obligatoire et déplacements interdits ; fauteuil 3 g ; caisson 8 g, à condition d'être correctement orienté et fixé. Variantes de montage : standard ×1, arrimé ×1,35, renforcé ×1,9, haute accélération ×2,8. Les masses, les prix et les seuils de tenue du prototype restent à équilibrer. Le budget 3D n'est pas la caisse de carrière. Les nouveaux propulseurs sont des fiches de banc d'essai, sans validation technologique/énergétique complète ; ajout d'ergols explicite. L'import utilise les moteurs existants avec une fiche d'éjection documentée, pas tous les jets spéciaux.
 
 ## Ce qui reste à intégrer
 

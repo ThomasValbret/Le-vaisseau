@@ -377,12 +377,12 @@ class Atelier3D(QDialog):
             o=self.fiche_objet();self.prix.setText(f"Devis : {o.prix:,.1f} crédits · {o.masse:,.0f} kg".replace(","," "))
         except ValueError as e:self.prix.setText(str(e))
 
-    def masse_change(self,avant):
+    def masse_change(self,avant,position=None):
         delta=self.plan.masse_ajoutee-avant
         # Centre de masse estimé à partir de la zone ajoutée ou modifiée.
         ancien=self.vol.masse
         c=self.toile.selectionnee
-        pos=self.plan.position(c) if c in self.plan.cases else self.vol.centre_masse
+        pos=position if position is not None else self.plan.position(c) if c in self.plan.cases else self.vol.centre_masse
         self.vol.masse_seche=max(1.,self.vol.masse_seche+delta)
         self.vol.centre_masse=mul(add(mul(self.vol.centre_masse,ancien),mul(pos,self.vol.masse-ancien)),1/self.vol.masse)
         self.vol.inertie=masse_inertie(self.plan,self.vol.masse)
@@ -390,7 +390,10 @@ class Atelier3D(QDialog):
     def ajouter_etage(self):
         t=self.toile;a=self.plan.masse_ajoutee
         t.niveau=self.plan.ajouter_niveau(t.axe,t.niveau,t.sens)
-        t.selectionnee=None;t.mode="coupe";self.masse_change(a)
+        lot=[(self.plan.position(c),300 if cell.type=="pont" else 1000) for c,cell in self.plan.cases.items() if c[t.axe]==t.niveau]
+        total=sum(m for _,m in lot)
+        pos=tuple(sum(p[i]*m for p,m in lot)/total for i in range(3))
+        t.selectionnee=None;t.mode="coupe";self.masse_change(a,pos)
 
     def ajouter_volume(self):
         c=self.case();d=self.face(self.face_montage);q=add(c,d)
@@ -398,7 +401,7 @@ class Atelier3D(QDialog):
         mat=self.materiau.currentData()
         a=self.plan.masse_ajoutee
         self.plan.cases[q]=Cellule(materiau=mat,surfaces=[Surface(mul(d,-1),mat)])
-        self.plan.masse_ajoutee+=300.;self.masse_change(a)
+        self.plan.masse_ajoutee+=300.;self.masse_change(a,self.plan.position(q))
         self.toile.selectionnee=q;self.toile.niveau=q[self.toile.axe]
 
     def poser(self):
@@ -418,7 +421,7 @@ class Atelier3D(QDialog):
     def equipage(self):
         l=self.groupe("Équipage · déplacements et appuis")
         self.personne=self.liste(l,[(n,n) for n in self.plan.gens])
-        self.bouton(l,"Déplacer vers le volume sélectionné",lambda:self.plan.déplacer(self.personne.currentData(),self.case()))
+        self.bouton(l,"Déplacer vers le volume sélectionné",lambda:self.plan.déplacer(self.personne.currentData(),self.case(),self.vol))
         self.bouton(l,"Orienter les pieds sur la face choisie",lambda:self.plan.orienter(self.personne.currentData(),self.face(self.face_montage),self.prevision()))
         self.bouton(l,"Activer / retirer les bottes",self.bottes)
         r=QHBoxLayout();l.addLayout(r)
@@ -594,9 +597,9 @@ class Atelier3D(QDialog):
             f"γ {self.vol.gamma:.9f} · temps propre {self.vol.propre:.2f} s / inertiel {self.vol.temps:.2f} s\n"
             f"Ergols : {', '.join(k+' '+format(x,'.1f')+' kg' for k,x in self.vol.ergols.items()) or 'aucun'}\n"
             f"Objets incompatibles avec le champ prévu : {len(o)}\n"
-            +(f"ALERTE : {' ; '.join(r[:5])}" if r else "Protection des personnes : pas d'alerte au seuil de jeu."))
+            +(f"ALERTE : {' ; '.join(r[:5])}" if r else "Protection et appuis des personnes : pas d'alerte au seuil de jeu."))
         g=self.plan.gens.get(self.personne.currentData())
-        self.info_personne.setText(f"{g.nom} · case {g.case} · pieds {g.face} · bottes {'oui' if g.bottes else 'non'} · {g.protection or 'libre'}" if g else "Aucun équipier dans la copie.")
+        self.info_personne.setText(f"{g.nom} · case {g.case} · pieds {g.face} · bottes {'oui' if g.bottes else 'non'} · {self.plan.appui(g,self.vol)}" if g else "Aucun équipier dans la copie.")
         if hasattr(self,"info_orbite"):
             ch=self.vol.champ
             self.info_orbite.setText(f"Altitude : {(norme(sub(self.vol.position,ch.centre))-ch.rayon)/1000:,.2f} km · champ faible newtonien" if ch else "Vol en espace plat (pas de corps central).")

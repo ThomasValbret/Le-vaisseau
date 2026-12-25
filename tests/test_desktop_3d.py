@@ -5,6 +5,8 @@ import unittest
 
 try:
     from PySide6.QtWidgets import QApplication
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
     from vaisseau.desktop_3d import Atelier3D,Toile3D,importer_partie
     from vaisseau.jeu import Jeu
 except ImportError as e:
@@ -33,7 +35,13 @@ class AtelierQt3D(unittest.TestCase):
         a.ajouter_etage()
         self.assertEqual(p.bornes()[2],(0,1))
         self.assertEqual(a.toile.niveau,1)
-        a.toile.etage(-1)
+        a.toile.setFocus()
+        QTest.keyClick(a.toile,Qt.Key.Key_Down)
+        self.assertEqual(a.toile.niveau,0)
+        QTest.keyClick(a.toile,Qt.Key.Key_Right)
+        self.assertEqual(a.toile.angle,5)
+        self.assertEqual(a.toile.normale,(0,0,-1))
+        QTest.keyClick(a.toile,Qt.Key.Key_Up)
         self.assertEqual(a.toile.niveau,0)
         self.assertFalse(a.toile.grab().isNull())
         a.toile.basculer("orbite")
