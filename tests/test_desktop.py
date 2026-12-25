@@ -26,6 +26,9 @@ class Desktop(unittest.TestCase):
         self.f.show()
         self.app.processEvents()
         self.addCleanup(self.f.close)
+        avertissements = patch("vaisseau.desktop.QMessageBox.warning", side_effect=AssertionError("Erreur inattendue de l'interface"))
+        avertissements.start()
+        self.addCleanup(avertissements.stop)
 
     def test_accueil_depart_et_sauvegarde(self):
         self.assertTrue(self.f.e["accueil"])

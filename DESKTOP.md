@@ -13,7 +13,7 @@ python -m pip install -r requirements-desktop.txt
 python -m vaisseau.desktop
 ```
 
-Sous Windows, utiliser éventuellement `py -3` à la place de `python`. Sous Linux, Qt peut demander les bibliothèques système X11/XCB ou Wayland. Aucun navigateur, WebView, serveur HTTP ou accès réseau n'est utilisé par le client après installation.
+Sous Windows, utiliser éventuellement `py -3` à la place de `python`. Sous Linux, Qt peut demander les bibliothèques système EGL, GL, X11/XCB ou Wayland. Sous Ubuntu/Debian, installer au besoin `sudo apt install libegl1 libgl1 libfontconfig1 libdbus-1-3 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0`. Seul PySide6 Essentials est requis : le paquet WebEngine n'est pas installé. Aucun navigateur, WebView, serveur HTTP ou accès réseau n'est utilisé par le client après installation.
 
 Point d’entrée équivalent : `python -m vaisseau --desktop`.
 
