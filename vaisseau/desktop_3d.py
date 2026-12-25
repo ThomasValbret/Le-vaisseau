@@ -461,7 +461,7 @@ class Atelier3D(QDialog):
             prix=f["volume"]*m["densite"]*m["prix"]+f.get("composants",0)*CT.PRIX_COMPOSANT
             nom=f["nom"]
         variante=self.variante.currentData()
-        masse*= {"pont":1.,"arrime":1.15,"renforce":1.35,"haute_g":1.7}[variante]
+        masse*= VARIANTES[variante].get("masse",{"pont":1.,"arrime":1.15,"renforce":1.35,"haute_g":1.7}.get(variante,1.))
         return Objet(nom,self.face(self.face_montage),prix,variante,k,masse,materiau=materiau)
 
     def afficher_prix(self):
@@ -610,7 +610,7 @@ class Atelier3D(QDialog):
 
     def un_g(self):
         if self.partie.mission:self.partie.mission["auto"]=False
-        self.sim.tenir((-G,0,0),ZERO)
+        self.sim.tenir(mul(self.plan.axe,G),ZERO)
 
     def pilotage_auto(self):
         if self.partie.mission:self.partie.mission["auto"]=False

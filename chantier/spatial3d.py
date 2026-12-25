@@ -287,7 +287,24 @@ VARIANTES={
     "renforce": {"nom":"Renforcé (6 faces)", "prix":1.9, "fixe":True, "charge":6.},
     "haute_g": {"nom":"Haute accélération (6 faces)", "prix":2.8, "fixe":True, "charge":12.},
 }
+# Configurations de la PR #35. Les quatre identifiants du prototype restent
+# lisibles dans les sauvegardes déjà créées.
+from objets.configurations import CONFIGURATIONS as CONFIGS
+VARIANTES.update({k:{"nom":v.nom,"prix":v.prix,"charge":v.charge,"fixe":v.oriente,
+                       "masse":v.masse,"regimes":v.regimes,"techno":v.techno}
+                  for k,v in CONFIGS.items()})
 PROTECTIONS={"fauteuil":(300,3.),"caisson":(950,8.)}
+
+
+def montage_compatible(o,g,tambour=False):
+    v=VARIANTES[o.variante];charge=norme(g)/G
+    if charge>v["charge"]:return False
+    support=dot(g,mul(o.face,-1))
+    lateral=norme(sub(g,mul(o.face,-support)))
+    if "regimes" not in v:
+        return v["fixe"] or (support>=.05*G and lateral<=.2*G)
+    regime="forte" if charge>1.5 else "tambour" if tambour and charge>=.1 else "apesanteur" if charge<.002 else "faible" if charge<.1 else "poussee"
+    return regime in v["regimes"] and (v["fixe"] or regime=="apesanteur" or (support>=0 and lateral<=.2*G))
 
 
 @dataclass
@@ -362,22 +379,34 @@ class Plan3D:
         self.origine=ZERO
         self.budget=0.
         self.masse_ajoutee=0.
+        self.axe=(-1,0,0)
+        self.modele="garant_3d"
 
     @classmethod
     def historique(cls,plan,gens=(),budget=0):
         """Import non destructif : le dessin 2D est une coupe z=0, pas un vrai pont axial."""
         p=cls(); p.budget=budget
+        p.axe=unit(tuple(plan.get("axe",(-1,0,0))))
+        faces={"sol":(0,0,1),"plafond":(0,0,-1),"nord":(0,1,0),"sud":(0,-1,0),"est":(-1,0,0),"ouest":(1,0,0)}
+        jets={tuple(t["case"])+(0,)*(3-len(t["case"])):t for t in plan.get("tuyeres",[])}
         tuiles=plan.get("tuiles",[]); noms={x["cle"]:x["nom"] for x in plan.get("compartiments",[])}
         for t in tuiles:
             if t["couche"]!="structure": continue
-            c=(t["x"],t["y"],0)
-            p.cases[c]=Cellule(t["type"],t["materiau"],t["nom"],t["etat"],noms.get(t.get("compartiment"),""),
+            c=(t["x"],t["y"],t.get("z",0))
+            p.cases[c]=Cellule("pont" if t["type"]=="echelle" else t["type"],t["materiau"],t["nom"],t["etat"],noms.get(t.get("compartiment"),""),
                                 [Surface((0,0,1),t["materiau"])] if t["type"]=="pont" else [])
         for t in tuiles:
             if t["couche"]!="equipement": continue
-            c=(t["x"],t["y"],0)
+            c=(t["x"],t["y"],t.get("z",0))
             cell=p.cases.setdefault(c,Cellule("exterieur",t["materiau"],t["nom"],t["etat"]))
-            cell.objets.append(Objet(t["nom"],(0,0,1),0,"arrime",t["type"],0,t["etat"],materiau=t["materiau"]))
+            face=faces.get(t.get("face","sol"),(0,0,1));config=t.get("config","arrime")
+            caps={}
+            if c in jets:
+                j=jets[c];caps={"axe":list(mul(j["sens"],-1)),"angle":j["angle_max"]}
+            elif t["type"].startswith("moteur"):
+                caps={"axe":list(p.axe)}
+            if cell.accessible and not cell.surface(face):cell.surfaces.append(Surface(face,t["materiau"]))
+            cell.objets.append(Objet(t["nom"],face,0,config,t["type"],0,t["etat"],materiau=t["materiau"],capacites=caps))
         # La coupe historique n\'avait aucune épaisseur : fermeture explicite
         # des faces vers le vide, sans refermer les passages dans le plan.
         for c,cell in p.cases.items():
@@ -390,8 +419,16 @@ class Plan3D:
             p.origine=tuple((min(c[i] for c in p.cases)+max(c[i] for c in p.cases))*PAS/2 for i in range(3))
         for g in gens:
             if g.get("case") is None: continue
-            c=tuple(g["case"][:2])+(0,)
+            c=tuple(g["case"])+(0,)*(3-len(g["case"]))
             if c in p.cases and p.cases[c].accessible: p.gens[g["nom"]]=Personne(g["nom"],c)
+        # Les échelles du catalogue ouvrent réellement les deux tranches.
+        for t in tuiles:
+            if t["type"]!="echelle":continue
+            c=(t["x"],t["y"],t.get("z",0));q=add(c,(0,0,1))
+            for a,n in ((c,(0,0,-1)),(q,(0,0,1))):
+                if a in p.cases:p.cases[a].surfaces=[s for s in p.cases[a].surfaces if s.normale!=n]
+        # Le rayon et les bras d'un ancien tambour ne sont pas assimilés
+        # à un rayon réel si la géométrie importée ne le permet pas.
         return p
 
     def position(self,c): return sub(mul(c,PAS),self.origine)
@@ -541,7 +578,7 @@ class Plan3D:
         return r
 
     def exporter(self):
-        return {"version":1,"origine":self.origine,"budget":self.budget,"masse_ajoutee":self.masse_ajoutee,
+        return {"version":1,"origine":self.origine,"budget":self.budget,"masse_ajoutee":self.masse_ajoutee,"axe":self.axe,"modele":self.modele,
                 "cases":[{"case":c,**asdict(t)} for c,t in sorted(self.cases.items())],
                 "gens":[asdict(g) for g in self.gens.values()],
                 "tambour":asdict(self.tambour) if self.tambour else None}
@@ -550,6 +587,7 @@ class Plan3D:
     def importer(cls,d):
         if d.get("version")!=1: raise ValueError("Version 3D inconnue")
         p=cls(); p.origine=vec(d["origine"]); p.budget=float(d["budget"]); p.masse_ajoutee=float(d.get("masse_ajoutee",0))
+        p.axe=unit(tuple(d.get("axe",(-1,0,0))));p.modele=d.get("modele","garant_3d")
         for item in d["cases"]:
             item=dict(item); c=tuple(item.pop("case"))
             item["surfaces"]=[Surface(**s) for s in item["surfaces"]]

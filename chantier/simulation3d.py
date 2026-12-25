@@ -12,7 +12,7 @@ from math import exp,isfinite,cos,sin,radians,sqrt
 from heapq import heappop,heappush
 
 from .spatial3d import (G,C,PAS,ZERO,AXES,VARIANTES,PROTECTIONS,Plan3D,Vol3D,
-    Propulseur,Objet,Surface,add,sub,mul,dot,cross,unit,norme,pesanteur,dans_cone)
+    Propulseur,Objet,Surface,add,sub,mul,dot,cross,unit,norme,pesanteur,dans_cone,montage_compatible)
 from .capacites3d import fiche,priorite,passif,valider
 
 PAS_SIM=5.0
@@ -321,9 +321,7 @@ class Simulation3D:
             s=cell.surface(o.face)
             if not s or not s.ferme:return "support absent"
             g=pesanteur(vol or self.vol,self.plan.position(m.case),self.plan.tambour)
-            v=VARIANTES[o.variante];support=dot(g,mul(o.face,-1))
-            if norme(g)/G>v["charge"] or (not v["fixe"] and
-                (support<.05*G or norme(sub(g,mul(o.face,-support)))>.2*G)):
+            if not montage_compatible(o,g,bool(self.plan.tambour and self.plan.tambour.contient(self.plan.position(m.case)))):
                 return "orientation / tenue"
         return ""
 

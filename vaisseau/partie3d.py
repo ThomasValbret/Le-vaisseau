@@ -141,7 +141,7 @@ class Partie3D:
         dist=CT.DISTANCES.get((m["de"],m["vers"]),CT.DISTANCES.get((m["vers"],m["de"])))
         if not dist:raise ValueError("Distance non définie")
         self.sim.vol.champ=None
-        direction=qrot(self.sim.vol.attitude,(-1,0,0))
+        direction=qrot(self.sim.vol.attitude,self.sim.plan.axe)
         self.mission={"contenu":m,"depart":self.sim.vol.position,"cible":add(self.sim.vol.position,mul(direction,dist*UA)),
                       "phase":"route","auto":False,"etape":0}
         self.sim.noter(f"Ordre de mission : {m['titre']} vers {m['vers']}. Distance moyenne {dist:g} UA.")
@@ -162,7 +162,7 @@ class Partie3D:
         n=unit(delta) if d>1e-8 else (1,0,0)
         # Contrôle de rapprochement à freinage anticipé. La rotation est commandée
         # par les jets réels, jamais imposée gratuitement au quaternion.
-        max_force=sum(p.poussee for p in v.propulseurs if p.carburant in v.ergols and v.ergols[p.carburant]>0 and dot(p.axe,(-1,0,0))>.9)
+        max_force=sum(p.poussee for p in v.propulseurs if p.carburant in v.ergols and v.ergols[p.carburant]>0 and dot(p.axe,self.sim.plan.axe)>.9)
         a=min(.2*G,max_force/max(1.,v.masse)*.6)
         if a<1e-8:
             self.sim.arreter();return
@@ -172,9 +172,9 @@ class Partie3D:
         if norme(dv)<.05:
             self.sim.tenir(ZERO,ZERO);return
         inverse=(v.attitude[0],*mul(v.attitude[1:],-1))
-        corps=unit(qrot(inverse,dv));avant=(-1,0,0)
+        corps=unit(qrot(inverse,dv));avant=self.sim.plan.axe
         axe=cross(avant,corps)
-        if dot(avant,corps)<-.99 and norme(axe)<.01:axe=(0,0,1)
+        if dot(avant,corps)<-.99 and norme(axe)<.01:axe=unit(cross(avant,(0,0,1) if abs(avant[2])<.9 else (0,1,0)))
         omega=mul(axe,.035)
         accel=mul(avant,min(a,norme(dv)/10)) if dot(avant,corps)>.999 and norme(v.omega)<.01 else ZERO
         self.sim.tenir(accel,omega)
