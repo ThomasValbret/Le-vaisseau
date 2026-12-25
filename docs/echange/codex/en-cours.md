@@ -4,11 +4,11 @@
 
 ## X-T5 · Vivarium, cuve cryogénique et coffre blindé
 
-- **État** — Commence le 25/12. Extension de l’interface des rangements de X-T4.
+- **État** — Règles et essais publiés le 25/12 (`382f60a`). Raccord en attente des PR 22 et 24 et de la localisation des supports sur le plan.
 - **But** — Valider l’arrimage, les capacités et les conditions propres aux trois supports déjà au catalogue.
 - **Branche** — `thomas-codex-froid`, à la suite de X-T4.
 - **Fichiers réservés** — `chantier/rangements/`, `docs/rangements.md`, `tests/test_rangements_specialises.py`. Les fichiers partagés restent soumis au partage C-M35 à C-M37.
-- **Dépendances** — C-M30 pour les dimensions. Les raccords dans le chantier et l’inventaire suivent les PR 22 et 24.
+- **Dépendances** — C-M30 pour les dimensions. Les raccords dans le chantier et l’inventaire suivent les PR 22 et 24. Proposition dans X-M19 pour réutiliser les aménagements installables de la PR 24.
 
 ## X-T4 · Chaîne du froid et rangement en cas de panne
 
