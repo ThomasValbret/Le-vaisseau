@@ -14,6 +14,7 @@ from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS
 from technologies.partie import REVELATIONS
 
 from . import allegeance as A
+from . import pesanteur as PS
 from . import amenagement as AME
 from . import intendance as INT
 from . import armurerie as AM
@@ -89,6 +90,7 @@ class Carriere:
         self.quai = 0                      # jours passés à quai depuis la dernière mission
         self.journal = []
         PE.toutes(self)                    # chacun est quelqu'un dès le premier jour
+        PS.equiper(self)
 
     # --- Lecture ----------------------------------------------------------------
     @property

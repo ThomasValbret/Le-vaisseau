@@ -8,7 +8,7 @@ Ce que lit un affichage, et ce que le jeu en fait. Code : `chantier/vaisseau.py`
 |---|---|
 | Case en Python | `(x, y)` à l'étage 0, `(x, y, z)` au-dessus |
 | Case dans l'export | `tuiles[].x`, `.y`, et `.z` (absent à l'étage 0) |
-| Taille | une case fait 2 m de côté (`COTE`), un étage 3 m de haut (`HAUTEUR`) |
+| Taille | une case fait 2 m de côté (`COTE`), un étage 2 m de haut (`HAUTEUR`) |
 | Étages | `etages` : combien le chantier en permet. L'étage 0 est à la poupe. |
 | Poussée | `axe` : `[-1,0,0]` pour une coque couchée (la proue à gauche), `[0,0,1]` pour une tour |
 | Pose | `tuiles[].face` : `plafond`, `nord`, `est`, `sud`, `ouest` (absent pour le sol) |
@@ -45,3 +45,9 @@ Rien ne tire vers le sol : c'est le sol qui pousse. On pèse sous poussée, ou d
 - La page web dessine encore tous les étages les uns sur les autres. Les tours se jouent au terminal en attendant l'affichage en trois dimensions.
 - Les tuyères et les rétrofusées changent le temps de retournement et le centrage, pas une simulation du vol en trois dimensions.
 - Les bottes magnétiques n'ont pas de « sens » au choix : la direction dépend de l'affichage.
+
+## 6. Vers le moteur 3D
+
+`python3 -m chantier.plan3d DOSSIER` écrit les modèles au format de `Plan3D.importer` (version 1), `python3 -m chantier.plan3d PARTIE.json SORTIE.json` le vaisseau d'une partie. La case `(x, y, z)` d'une tour devient `(zmax−z, xmax−x, ymax−y)`, ce qui évite un vaisseau en miroir. Un tambour qui tourne est écrit comme un anneau de modules (quatre au plus par couronne) reliés au moyeu par des rayons.
+
+Les bottes sont à découvrir. Elles tiennent entièrement sur le matériau « magnetique », aux trois quarts sur l'acier et les portes. La Parole, réglée par `gravite.py`, ne connaît encore que l'acier.

@@ -620,6 +620,8 @@ def executer(c, ligne):
         if cmd == "plan" and args and args[0].isdigit():
             return c, ecran_plan(c, int(args[0])), True
         if cmd == "gravite":
+            if args[:2] == ["bottes", "oui"] and not c.technos["bottes_magnetiques"]:
+                raise Interdit("Personne ne sait encore faire des bottes magnétiques : il faut le découvrir.")
             return c, G.commande(c, args), True
         if cmd == "repas":
             return c, INT.commande(c, args), True

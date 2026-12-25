@@ -162,6 +162,7 @@ def journee(c):
     travail = travail_effectif(c)
     exercice, fait = travail["exercice"]
     G.journee(c, fait / exercice)
+    PS.equiper(c)
     PS.journee(c)
     for k, (besoin, fait) in travail.items():
         if k not in v["retards"]:
@@ -196,6 +197,7 @@ def a_quai(c):
     v = c.vie
     G.repos(c)
     PS.escale(c)
+    PS.equiper(c)
     v["fatigue"] = max(0, v["fatigue"] - 3)
     v["retards"] = {k: max(0, r - 10) for k, r in v["retards"].items()}
 

@@ -8,17 +8,22 @@ euros d'aujourd'hui.
 
 # densite : t/m3 ; resistance : part d'un choc absorbée ; conduction : rendement
 # d'un radiateur ; prix : crédits par tonne ; niveau : chantier minimal.
+from technologies.catalogue import TECHNOS
+
 MATERIAUX = {
     "acier": {"nom": "Acier", "densite": 7.85, "resistance": 500, "conduction": 0.6, "prix": 10, "niveau": 1, "techno": None},
     "aluminium": {"nom": "Aluminium", "densite": 2.7, "resistance": 250, "conduction": 1.0, "prix": 30, "niveau": 1, "techno": None},
     "regolithe": {"nom": "Régolithe fritté", "densite": 2.4, "resistance": 300, "conduction": 0.2, "prix": 10, "niveau": 2, "techno": None},
     "titane": {"nom": "Titane", "densite": 4.5, "resistance": 700, "conduction": 0.5, "prix": 80, "niveau": 2, "techno": "titane"},
     "composite": {"nom": "Composite carbone", "densite": 1.6, "resistance": 600, "conduction": 1.3, "prix": 140, "niveau": 3, "techno": "composite"},
+    # les bottes y tiennent mieux que sur l'acier ; à découvrir
+    "magnetique": {"nom": "Alliage magnétique", "densite": 7.9, "resistance": 450, "conduction": 0.6, "prix": 40, "niveau": 1,
+                   "techno": "sols_magnetiques" if "sols_magnetiques" in TECHNOS else "bottes_magnetiques"},
 }
 PRIX_COMPOSANT = 100
 
 METAUX = ("acier", "aluminium", "titane")
-PAROIS = ("acier", "aluminium", "regolithe", "titane", "composite")
+PAROIS = ("acier", "aluminium", "regolithe", "titane", "composite", "magnetique")
 
 # couche : « structure » (le sol et les parois) ou « equipement » (posé dessus).
 # lieu : « interieur » (sur un pont) ou « exterieur » (contre la coque).

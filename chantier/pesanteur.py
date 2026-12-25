@@ -105,10 +105,32 @@ def regimes(v, z, maximum):
     return tuple(dict.fromkeys((regime(v, c, 0), regime(v, c, maximum))))
 
 
+def prise(tuile):
+    """La prise qu'offre cette tuile à des bottes magnétiques : entière sur un sol fait pour, moindre sur l'acier et les portes."""
+    if tuile["materiau"] == "magnetique":
+        return 1.0
+    return PRISE_ORDINAIRE if tuile["materiau"] == "acier" or tuile["type"] in ("porte", "sas") else 0.0
+
+
 def adherence(v):
-    """Part des ponts où des bottes magnétiques tiennent : il faut de l'acier."""
-    ponts = [d["structure"] for d in v.cases.values() if d["structure"] and d["structure"]["type"] == "pont" and d["structure"]["etat"] >= SEUIL_MARCHE]
-    return sum(t["materiau"] == "acier" for t in ponts) / len(ponts) if ponts else 0.0
+    """La prise moyenne des ponts et des portes."""
+    sols = [d["structure"] for d in v.cases.values() if d["structure"] and d["structure"]["type"] in ("pont", "porte", "sas") and d["structure"]["etat"] >= SEUIL_MARCHE]
+    return sum(map(prise, sols)) / len(sols) if sols else 0.0
+
+
+def bottes(c):
+    """Des bottes aux pieds : il faut d'abord savoir les faire."""
+    return bool(c.technos["bottes_magnetiques"]) and GR.bottes(c)
+
+
+def equiper(c):
+    """La Parole suit gravite.py, qui suppose des bottes : on les lui ôte tant qu'on ne sait pas les faire, on les rend ensuite."""
+    if not GR.actif(c):
+        return
+    if not c.technos["bottes_magnetiques"]:
+        c.vie.setdefault("gravite", {}).update(bottes=False, sans_bottes=True)
+    elif c.vie.get("gravite", {}).pop("sans_bottes", False):
+        c.vie["gravite"]["bottes"] = True
 
 
 def couches(v):
@@ -119,6 +141,7 @@ def couches(v):
 
 # --- La vie à bord ---------------------------------------------------------------------------
 SANS_PRISE = 0.15       # travail perdu quand on flotte sans rien où tenir
+PRISE_ORDINAIRE = 0.75  # l'acier et les portes tiennent moins bien qu'un sol magnétique
 MAL_MONTE = 0.08        # travail perdu quand ce qui sert n'est pas monté pour flotter
 ATROPHIE = 240          # jours sans peser qui coûtent un g de tolérance, malgré l'exercice
 RETOUR = 3              # jours d'apesanteur effacés par jour où l'on pèse
@@ -138,7 +161,7 @@ def tenir(c):
     pese = sum(n for z, n in ponts.items() if tambour(v, z)) / max(1, sum(ponts.values()))
     poses = [(etage(k), t.get("config", "fixe")) for k, t in v.tuiles() if C.TUILES[t["type"]]["couche"] == "equipement" and C.TUILES[t["type"]]["lieu"] == "interieur"]
     libres = sum(not tambour(v, z) and not CF.fonctionne(x, "apesanteur") for z, x in poses) / max(1, len(poses))
-    return 1 - SANS_PRISE * (1 - pese) * (1 - adherence(v) * GR.bottes(c)) - MAL_MONTE * libres
+    return 1 - SANS_PRISE * (1 - pese) * (1 - adherence(v) * bottes(c)) - MAL_MONTE * libres
 
 
 def journee(c):

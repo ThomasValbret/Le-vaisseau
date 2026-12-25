@@ -333,3 +333,4 @@ aluminium | Aluminium | 100 | 37 | 5 |
 regolithe | Régolithe fritté | 100 | 50 | 0 |
 titane | Titane | 100 | 22 | 5 |
 composite | Composite carbone | 100 | 63 | 35 | craint=chaud,rayons
+magnetique | Alliage magnétique | 100 | 13 | 8 |

@@ -22,7 +22,7 @@ AUTRES_NOMS = {"archive": "Archive", "dortoir": "Quartiers", "cabine": "Cabine",
                "atelier": "Atelier", "bouclier": "Bouclier",
                "baie_intrusion": "Équipe rouge", "navette": "Navette", "hangar": "Hangar", "armurerie": "Armurerie"}
 VOISINS = ((1, 0), (-1, 0), (0, 1), (0, -1))
-COTE, HAUTEUR = 2, 3        # mètres : le côté d'une case, la hauteur d'un étage
+COTE, HAUTEUR = 2, 2        # mètres : le côté d'une case, la hauteur d'un étage
 COUCHE, TOUR = [-1, 0, 0], [0, 0, 1]  # axe de la poussée : vers la proue d'une coque couchée, ou vers le haut d'une tour
 FACES = ("sol", "plafond", "nord", "est", "sud", "ouest")  # la paroi de la case où un équipement est fixé
 MONTEE = 4                  # ce que vaut un étage dans une distance, en cases
