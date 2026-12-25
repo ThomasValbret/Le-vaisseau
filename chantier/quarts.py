@@ -15,8 +15,10 @@ from math import ceil
 
 from . import besoins as B
 from . import infirmerie as INF
+from . import intendance as INT
 from . import objets_bord as OB
 from . import personnel as P
+from . import repas as RP
 from . import vie as V
 from .contenu import TUILES
 from .histoire import tirage
@@ -180,6 +182,8 @@ def allure(c, nom, tache):
     p, fatigue = c.equipage[nom], c.vie["fatigue"]
     base = (1.1 if fatigue < 10 else 1 - max(0, fatigue - 30) / 200) * c.encadrement()[2]
     r = base * (0.5 + p["competence"] / 2000) * (0.6 + 0.8 * p["confiance"] / 1000) * P.rendement(p)
+    if INT.actif(c):
+        r *= RP.rendement(c, nom)
     return r if p["specialite"] == V.TACHES[tache]["service"] else r * 0.6
 
 
@@ -595,6 +599,7 @@ def _envies(c, plan):
         return
     for nom in c.vie["quarts"]["gens"]:
         B.avancer(c, nom, PAS_GESTES, "dormir" if moment(c, nom) == "dormir" else "libre")
+        INT.accorder_faim(c, nom)
 
 
 def _besoin(c, plan, nom, g):
@@ -896,6 +901,7 @@ def avancer(c, minutes=1, pas=1):
         g["trace"] = []
     while minutes > 0:
         dt = plan.dt = 1 if pas == 1 or _pressant(c) else min(pas - q["minute"] % pas, minutes, JOUR - q["minute"])
+        debut = INT.minute(c)
         minutes -= dt
         if any(INF.malade(c, n) or "soin" in g for n, g in q["gens"].items()):
             for nom in INF.placer(c, plan):
@@ -922,6 +928,9 @@ def avancer(c, minutes=1, pas=1):
                 _courant(c, plan, nom, g)
         if OB.etat(c)["feux"]:
             _incendie(c, plan, evenements)
+        for service in INT.pas(c, debut, dt):
+            if service.get("manques"):
+                evenements.append(_evenement("repas", f"Repas de {service['creneau']} : {len(service['manques'])} personne(s) n'ont pas été servies.", pause=True))
         q["minute"] += dt
         if q["minute"] >= JOUR:
             q["minute"] = 0
@@ -929,6 +938,8 @@ def avancer(c, minutes=1, pas=1):
             q = c.vie["quarts"]
             plan = Plan(c)
             _accorder(c, plan)
+        for nom in q["gens"]:
+            INT.accorder_faim(c, nom)
         if any(e["pause"] for e in evenements):
             break
     return evenements

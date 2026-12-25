@@ -36,7 +36,7 @@ header .heure{font-variant-numeric:tabular-nums;font-size:17px;font-weight:650}
 .onglets{display:flex;gap:4px;flex-wrap:wrap}
 .bas{display:grid;grid-template-columns:3fr 2fr;gap:8px;min-height:0}
 .fil{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}.fil p{margin:0 0 5px}
-.prose{white-space:pre-wrap}pre{white-space:pre;overflow:auto;font:12px/1.4 ui-monospace,Menlo,Consolas,"DejaVu Sans Mono",monospace;margin:0 0 8px}
+.prose{white-space:pre-wrap;overflow-wrap:anywhere}pre{white-space:pre;overflow:auto;font:12px/1.4 ui-monospace,Menlo,Consolas,"DejaVu Sans Mono",monospace;margin:0 0 8px}
 form.saisie{display:flex;gap:6px;position:sticky;bottom:-9px;background:var(--bloc);padding:6px 0 2px}form.saisie input{flex:1}
 table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:3px 7px;border-bottom:1px solid #2c303b;font-variant-numeric:tabular-nums;vertical-align:middle}th{color:var(--doux);font-weight:600;font-size:12px;position:sticky;top:-9px;background:var(--bloc)}
 tr.clic{cursor:pointer}tr.clic:hover{background:#262a34}tr[aria-selected=true]{background:#33394a}
@@ -48,6 +48,9 @@ td.n,th.n{text-align:right}
 /* Combat */
 #combat td,#combat th{padding:2px 6px}#combat td :is(select,input){padding:1px 4px;font-size:13px}#combat .bloc{padding:7px 10px}#combat td select{max-width:170px}
 #systeme{grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:minmax(0,1fr)}#systeme .cote{grid-area:auto}#systeme .cote>.bloc{flex:1 1 0}#systeme #carteAlerte{flex:none}.couches{position:absolute;left:8px;top:8px;right:8px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}.couches label{background:var(--bloc);border:1px solid var(--trait);border-radius:5px;padding:2px 8px}
+#accueil{max-width:920px;margin:24px auto;padding:0 16px 32px;display:grid;gap:12px}
+#accueil .carte{background:var(--bloc);border:1px solid var(--trait);border-radius:7px;padding:12px 14px}
+#accueil label{display:grid;gap:4px;margin:8px 0}
 #atelier{grid-template-columns:330px minmax(0,1fr) 390px}#atelier .bloc{overflow:auto}
 #atelier .piece{display:block;width:100%;text-align:left;margin-bottom:4px;padding:5px 8px}#atelier .piece small{display:block;opacity:.75;font-size:12px}
 .drone{display:grid;gap:4px;justify-content:center;margin:14px 0}.drone button{width:78px;height:78px;padding:3px;font-size:12px;line-height:1.15;overflow:hidden;border-width:2px;overflow-wrap:anywhere;hyphens:auto}.drone button.vide{background:#1b1f28;border-style:dashed;color:var(--doux)}
@@ -62,11 +65,12 @@ td.n,th.n{text-align:right}
 </style>
 </head>
 <body>
+<main id="accueil" hidden></main>
 <header>
   <h1 id="titre">À bord</h1><span class="heure" id="heure"></span>
   <div class="temps" id="temps" role="group" aria-label="Écoulement du temps"></div>
   <span id="resume"></span>
-  <div class="droite"><button id="versCarte" type="button">Carte du système</button><button id="style" type="button">Style tuiles</button><button id="sauver" type="button">Sauvegarder</button></div>
+  <div class="droite"><button id="versCarte" type="button">Carte du système</button><button id="style" type="button">Style tuiles</button><button id="sauver" type="button">Sauvegarder</button><button id="accueilBouton" type="button">Accueil</button></div>
 </header>
 <main id="bord" class="ecran">
   <div class="vue" id="vue"><canvas id="carte" tabindex="0" role="img" aria-label="Plan du vaisseau et position de chacun"></canvas><div id="menu" hidden></div>

@@ -23,6 +23,7 @@ const EQUIPEMENTS = {
   reacteur: ["#ffab5e", "☼"], reservoir: ["#9cc7cd", "O"], serre: ["#86b84e", "♣"], soute: ["#c59b5f", "■"], pilotage: ["#79d0d6", "╤"], transmissions: ["#7fb0e6", "¥"],
   archive: ["#e6c66a", "◊"], cabine: ["#c98f7a", "∩"], dortoir: ["#7f8fb0", "D"], cuisine: ["#e0a25a", "≈"], recycleur: ["#a5c9b4", "§"], atelier: ["#d99a4e", "Π"], bouclier: ["#8f9dff", "◎"],
   armurerie: ["#c9705c", "J"], capteur: ["#d9e6ee", "¤"], hangar: ["#8fc7a0", "Y"], navette: ["#e9e4d8", "N"], automate: ["#79d0d6", "I"], baie_intrusion: ["#ff5c7a", "Q"], radiateur: ["#d6cfd9", "‖"], moteur: ["#ff9d5c", "◄"], moteur_plasma: ["#a78bff", "◄"], antimissile: ["#ff7d5c", "↑"], lance_missiles: ["#ffb08a", "m"], arme: ["#ffd05c", "†"],
+  congelateur: ["#9cc7cd", "F"], armoire_froide_medicale: ["#e8efea", "f"], vivarium: ["#86b84e", "v"], cuve_cryogenique: ["#b9d9ff", "y"], coffre_blinde: ["#c59b5f", "▣"],
 };
 const HABIT = {1: "#e08a3c", 2: "#d2503f", 3: "#a779c9", 4: "#4f8fd0", 5: "#e9e4d8", 6: "#d9c04a"}, PEAU = {1: "#e2b48f", 2: "#8a5a3c", 3: "#f0c9a8", 4: "#c99470", 5: "#6e4630", 6: "#e6bd94"}, CHEVEUX = {1: "#7a3420", 2: "#1d1512", 3: "#d8b46a", 4: "#2b201a", 5: "#18110e", 6: "#22181a"};
 
