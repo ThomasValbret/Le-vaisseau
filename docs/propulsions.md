@@ -125,7 +125,7 @@ Une **centrale de propulsion** ne sert qu'aux moteurs. Un **banc de condensateur
 
 ## 7. Les fortes accélérations
 
-**Chaque corps a son seuil**, de 4 à 6 g sans équipement. Il dépend de la constitution, du monde d'enfance, de l'âge, du métier et de l'entraînement, qui se perd en quatre semaines. Une blessure l'abaisse. Le siège couché, le pantalon anti-g et le masque de 2155 ajoutent 20 % à tout l'équipage.
+**Chaque corps a son seuil**, de 4 à 6 g sans équipement. Il dépend d'abord de la formation : 2 g de plus pour un pilote de chasse, 3 g pour qui est entraîné au vol spatial. Tous ont au moins la première. Il dépend aussi de la constitution, du monde d'enfance, de l'âge, du métier et de l'entraînement, qui se perd en quatre semaines. Une blessure l'abaisse. Le siège couché, le pantalon anti-g et le masque de 2155 ajoutent 20 % à tout l'équipage.
 
 **Le temps compte autant que la force.** Au seuil, on tient environ huit minutes. À 1,2 fois le seuil, douze secondes. Pendant dix jours, on ne supporte guère plus de 1,5 g.
 

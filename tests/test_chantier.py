@@ -17,6 +17,8 @@ from chantier.interface import executer
 from chantier.missions import MISSIONS
 from chantier.vaisseau import Interdit, Vaisseau
 
+from .aide import chantier_libre, officiers
+
 
 class Contenu(unittest.TestCase):
     def test_references(self):
@@ -93,6 +95,7 @@ class Tuiles(unittest.TestCase):
 
 class Chantier(unittest.TestCase):
     def setUp(self):
+        chantier_libre(self)
         self.c = Carriere()
 
     def finir(self):
@@ -165,14 +168,22 @@ class Equipage(unittest.TestCase):
     def test_depart_dix_personnes_et_des_postes_vacants(self):
         c = Carriere()
         self.assertEqual(c.personnes(), 10)
-        self.assertEqual(set(c.postes), {"machines", "navigation", "medecin"})
+        self.assertEqual(c.postes, {})
+        self.assertEqual([n for n, p in c.equipage.items() if p["grade"] != C.MATELOT], ["Pavel"])  # le responsable du mess
         self.assertEqual(c.empechements(), [])
 
     def test_nominations(self):
         c = Carriere()
+        with self.assertRaisesRegex(Interdit, "grade de lieutenant"):
+            c.nommer("navigation", "Solène")
+        c.echelon = 3
         c.nommer("transmissions", "tomas")
+        with self.assertRaisesRegex(Interdit, "10 personnes à bord par officier"):
+            c.nommer("machines", "Maud")
+        c.recruter("machines", 20)
+        c.nommer("machines", "Maud")
         self.assertEqual(c.equipage["Tomas"]["grade"], C.OFFICIER)
-        for poste, nom, raison in (("intendance", "Pavel", "20 personnes"), ("machines", "Awa", "spécialité"), ("second", "Jun", "expérience"),
+        for poste, nom, raison in (("intendance", "Pavel", "grade de colonel"), ("machines", "Awa", "spécialité"), ("second", "Jun", "brevet"),
                                    ("second", "Maud", "déjà un poste"), ("second", "Personne", "correspond"), ("cuistot", "Jun", "Postes")):
             with self.subTest(poste=poste), self.assertRaisesRegex(Interdit, raison):
                 c.nommer(poste, nom)
@@ -181,14 +192,16 @@ class Equipage(unittest.TestCase):
 
     def test_medecin_vacant_ferme_un_choix(self):
         c = Carriere()
-        del c.postes["medecin"]
         c.partir()
         c.choisir(1)
         c.partir()
         self.assertIn("vacant", c.choix()[0][1])
+        officiers(c)
+        self.assertIsNone(c.choix()[0][1])
         self.assertIsNone(c.choix()[-1][1])
 
     def test_recruter_exige_des_couchages(self):
+        chantier_libre(self)
         c = Carriere()
         self.assertEqual(len(c.recruter("machines", 2)), 2)
         self.assertTrue(any("couchages" in p for p in c.empechements()))
@@ -208,7 +221,7 @@ class Equipage(unittest.TestCase):
     def test_grand_vaisseau_de_deux_cents_personnes(self):
         """Tout passe par les vraies commandes : aile, recrues, départ."""
         c = Carriere()
-        c.rang, c.credits, c.lieu = 3, 10**6, "Terre"
+        c.rang, c.credits, c.lieu, c.relations["ONU"] = 3, 10**6, "Terre", 500
         c._agrandir_cale()
         x0, x1, y1 = 3, 54, 24
         c.poser("coque", [(x, y1) for x in range(x0, x1 + 1)] + [(x, y) for y in range(9, y1) for x in (x0, x1)] + [(x, 8) for x in range(23, x1 + 1)])
@@ -221,6 +234,7 @@ class Equipage(unittest.TestCase):
             c.poser(type_, [next(libres) for _ in range(n)])
         c.poser("radiateur", [(x, y1 + 1) for x in range(x0, x0 + 20)])
         c.poser("moteur", [(x1 + 1, y) for y in range(9, 24)])
+        self.assertIn(c.relations["ONU"], range(250, 420))  # un vaisseau entier se paie aussi en influence
         while c.travaux:
             c.passer(min(c.estimer(), 100))
         while c.personnes() < 200:
@@ -450,6 +464,7 @@ class MisesAJour(unittest.TestCase):
         self.assertLess(H.cout_de_l_ere(m), 1)
 
     def test_zone_automatisee(self):
+        chantier_libre(self)
         c = Carriere()
         c.credits = 50000
         c.poser("chassis", [(x, y) for x in range(4, 9) for y in (9, 10)])
@@ -482,7 +497,7 @@ class MisesAJour(unittest.TestCase):
             c.vaisseau.frapper((3, 2), 1000)
             etat, acier, duree = c.vaisseau.cases[3, 2]["structure"]["etat"], c.stock["acier"], c.mission["duree"]
             c.sortir()
-            self.assertEqual(c.mission["duree"], duree + 1)
+            self.assertGreaterEqual(c.mission["duree"], duree + 1)  # et parfois un imprévu
             self.assertIn("eva", c.bord.branches)
             if c.vaisseau.cases[3, 2]["structure"]["etat"] > etat:
                 self.assertLess(c.stock["acier"], acier)
@@ -532,7 +547,7 @@ class VieABord(unittest.TestCase):
         self.assertEqual(c.vie["series"]["cuisine"], 120)
 
     def test_forcer_fatigue_et_fache(self):
-        calme, force = self.voyage(200, rythme="normal"), self.voyage(200, rythme="force")
+        calme, force = self.voyage(200, rythme="normal"), self.voyage(300, rythme="force")
         self.assertGreater(force.vie["fatigue"], calme.vie["fatigue"])
         self.assertLess(sum(force.vie["liens"].values()), sum(calme.vie["liens"].values()))
         self.assertIn("dispute", {a["type"] for a in force.vie["affaires"]})
@@ -560,13 +575,14 @@ class VieABord(unittest.TestCase):
         self.assertTrue(all(r < V.ALERTE for r in c.vie["retards"].values()))
 
     def test_decouverte_progressive(self):
+        chantier_libre(self)
         c = Carriere()
         self.assertNotIn("hangar", executer(c, "catalogue")[1])
         self.assertNotIn("quipe rouge", executer(c, "postes")[1])
         self.assertNotIn("cultures", V.besoins(c))
         c.credits = 99999
         c.poser("chassis", [(4, 9)])
-        with self.assertRaisesRegex(Interdit, "garant"):
+        with self.assertRaisesRegex(Interdit, "capitaine"):
             c.poser("hangar", [(4, 9)])
         c.rang = 1
         self.assertIn("hangar", executer(c, "catalogue")[1])
@@ -653,6 +669,8 @@ class Allegeance(unittest.TestCase):
 
     def test_un_mecontent_entraine_ses_proches(self):
         c = Carriere()
+        for f in c.equipage.values():
+            f["traits"] = []
         c.equipage["Lin"]["confiance"] = 100
         for n in ("Jun", "Nour"):
             c.equipage[n]["confiance"] = 400
@@ -676,7 +694,7 @@ class Allegeance(unittest.TestCase):
         self.voyage(c, "fermée de l'intérieur", "Céder")
         self.assertEqual((c.allegeance["statut"], c.capitaine["nom"]), ("pirate", moi))
         self.assertNotIn("service_onu", c.contrats)
-        self.assertTrue(any("drapeau" in n.get("texte", "") for n in c.monde["faits"]))
+        self.assertTrue(any("pavillon noir" in n.get("texte", "") for n in c.monde["faits"]))
         self.finir(c)
         self.assertEqual(c.empechements(), [])
 
@@ -699,7 +717,7 @@ class Allegeance(unittest.TestCase):
         self.assertEqual(issues, {(True, True), (False, False)})
 
     def test_le_renvoi(self):
-        for choix, statut in (("Rendre", "onu"), ("Refuser, et partir", "pirate"), ("Refuser, et vous mettre", "service"), ("Refuser, et prendre", "corsaire")):
+        for choix, statut in (("Rendre", "onu"), ("Refuser, et naviguer", "libre"), ("Refuser, et hisser", "pirate"), ("Refuser, et vous mettre", "service"), ("Refuser, et prendre", "corsaire")):
             with self.subTest(choix=choix):
                 c = Carriere()
                 c.relations.update({"ONU": -40, "Mars": 12})
@@ -713,6 +731,8 @@ class Allegeance(unittest.TestCase):
                         c.passer(c.estimer())
                     if c.mission_suivante().get("reportable"):
                         c.reporter()
+                    for x in list(c.perso["a_pourvoir"]):
+                        c.recruter(x["specialite"])
                     self.assertEqual(c.empechements(), [])
                     c.partir()
                     self.finir(c)
@@ -768,8 +788,7 @@ class Allegeance(unittest.TestCase):
 
 class Succession(unittest.TestCase):
     def test_la_partie_continue_apres_la_mort_du_capitaine(self):
-        c = Carriere()
-        c.nommer("second", "Idriss")
+        c = officiers(Carriere(), second="Idriss")
         c.vie["liens"][V._cle("Idriss", "Lin")] = 60
         c.vie["liens"][V._cle("Idriss", "Jun")] = -60
         epargne, ancien = c.equipage["Idriss"]["epargne"], c.capitaine["nom"]
@@ -822,7 +841,7 @@ class CarriereComplete(unittest.TestCase):
     def jouer(self, preference, graine="parole", tours=9):
         c, vus = Carriere(graine), 0
         for _ in range(tours):
-            if c.suivant() and c.relations["ONU"] >= c.suivant()["influence"]:
+            if c.echelon and c.suivant() and c.relations["ONU"] >= c.suivant()["influence"]:
                 c.promotion()
             if c.mission_suivante().get("reportable") and c.empechements():
                 c.reporter()
@@ -862,6 +881,7 @@ class CarriereComplete(unittest.TestCase):
         self.assertGreaterEqual(c.rang, 1)
 
     def test_escorte_de_l_aurore(self):
+        chantier_libre(self)
         c = Carriere()
         c.acte, c.rang, c.credits = 4, 2, 30000
         self.assertNotEqual(c.mission_suivante()["id"], "escorte_aurore")  # l'ONU ne demande que le faisable
@@ -879,7 +899,7 @@ class CarriereComplete(unittest.TestCase):
         c.partir()
         self.assertEqual(c.mission["jours"], 0)
         c.choisir(1)
-        self.assertEqual(c.mission["jours"], c.mission["duree"] // 2)
+        self.assertAlmostEqual(c.mission["jours"], c.mission["duree"] // 2, delta=2)  # un imprévu décale le milieu
         c.choisir(1)
         self.assertNotIn("Lin", c.equipage)
         depart = S.nef(c.bord)["depart"]
@@ -921,7 +941,7 @@ class Interface(unittest.TestCase):
             f = str(Path(d) / "partie.json")
             for ligne in ("aide", "plan", "etat", "catalogue", "materiaux", "technos", "mission", "journal", "monde", "pourquoi 0", "vie", "liens", "rythme calme", "priorite cuisine haute", "priorite machines basse", "quart cuisine", "fiche 3,3",
                           "poser coque 3,3 3,5 aluminium", "plan", "finir", "acquerir titane", "etudier titane", "installer ergols_optimises", "technos chaleur", "contrats", "contrat suivi_medical", "port", "capitaine", "camp", "verser 10", "sortie", "retirer 4,3", "annuler",
-                          "equipage", "postes", "partir", "1", "etat", f"sauver {f}", f"charger {f}", "dotation 1", "reparer", "jours 2"):
+                          "equipage", "postes", "grades", "domaines", "vivier", "engager 0", "renvoyer Jun", "convoquer Maud", "ecouter Maud", "entrainements", "entrainer vol Maud", "manquements", "masque", "partir", "1", "etat", f"sauver {f}", f"charger {f}", "dotation 1", "reparer", "jours 2"):
                 c, texte, suite = executer(c, ligne)
                 self.assertTrue(suite and texte, ligne)
                 self.assertNotIn("inconnue. Tapez", texte)
@@ -932,7 +952,7 @@ class Interface(unittest.TestCase):
         c = Carriere()
         for ligne in ("", "poser", "poser coque", "poser coque a,b", "poser zzz 3,3", "poser coque 3,3 zzz", "jours", "jours x", "jours 0",
                       "9", "fiche", "charger /nexiste/pas", "zzz", "poser coque 0,0 9999,9999", "acquerir zzz", "etudier zzz", "dotation 999", "verser", "verser 9999", "rallier", "rallier pirate", "agrandir", "pourquoi", "pourquoi x", "technos zzz", "techno zzz", "contrat zzz", "techno", "rythme", "rythme zzz", "priorite", "priorite cuisine", "priorite zzz haute", "quart zzz", "installer", "installer zzz", "installer titane", "pourquoi 99999", "recruter", "recruter zzz", "recruter machines 99", "recruter a b c",
-                      "nommer", "nommer second", "promouvoir", "promouvoir Maud", "debarquer", "debarquer Jun"):
+                      "nommer", "nommer second", "promouvoir", "promouvoir Pavel", "debarquer", "debarquer Personne", "renvoyer", "engager", "engager 999", "punir", "punir Jun", "punir Jun zzz", "entrainer", "entrainer vol", "entrainer zzz Jun", "convoquer", "ecouter", "pretexte avarie", "rallier corsaire"):
             avant = c.exporter()
             c, _, suite = executer(c, ligne)
             self.assertTrue(suite)

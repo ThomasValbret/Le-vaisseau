@@ -16,6 +16,7 @@ Le vaisseau : 2155-2255
 - [Annexe : ce que nimGen_pyGen peut apporter](docs/annexe_nimgen.md)
 - [Jouer à bord, avec pause active](vaisseau/README.md) : `python3 -m vaisseau --jouer partie.json`
 - [Carrière et chantier](docs/carriere_et_chantier.md) : première partie jouable, `python3 -m chantier`
+- [Les gens du bord et le commandement](docs/equipage_et_commandement.md) : ce que chacun est, ce qui les lie, et qui relaie vos ordres
 - [Communications, occasions de tricher et fautes](docs/communications_et_fautes.md) : ce que dit le capitaine, ce qu'on lui offre, et ce qui finit par se savoir
 - [Ce qui compte, et les missions qui en naissent](docs/enjeux_et_missions.md) : les sujets de l'heure, leurs échéances, `python3 -m societe 7 5 enjeux`
 - [Les doctrines](docs/doctrines.md) : la ligne de chacun, domaine par domaine, `python3 -m societe 7 5 doctrines`

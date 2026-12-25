@@ -12,29 +12,29 @@ Gains au premier niveau proposé, de la Terre à Mars :
 
 | Mission | À partir du grade | Crédits | Influence |
 |---|---|---|---|
-| Fret urgent | liaison | 1 330 | 0 |
-| Pli scellé | liaison | 570 | 3 |
-| Passager sous garde | liaison | 950 | 4 |
-| Remèdes à livrer | liaison | 660 | 5 |
-| Aller voir | liaison | 570 | 5 |
-| Appel de détresse | liaison | 480 | 6 |
-| Épave à récupérer (rare) | liaison | 280 | 1, et peut-être un vaisseau |
-| Galerie effondrée | liaison | 570 | 6 |
-| Relevés scientifiques | garant | 1 570 | 5 |
-| Dépannage en vol | garant | 2 420 | 4 |
-| Escorte de convoi | garant | 2 850 | 4 |
-| Inspection | garant | 1 280 | 9 |
-| Prise d'otages | garant | 2 140 | 11 |
-| Maintien de la paix | garant | 1 710 | 12 |
-| Chasse aux pirates | escorte | 6 460 | 8 |
-| Enquête sur un faux | escorte | 3 040 | 10 |
-| Médiation | escorte | 2 850 | 14 |
-| Évacuation | escorte | 2 470 | 16 |
-| Tenir une ligne | escorte | 5 700 | 14 |
-| Vaisseau volé à reprendre (rare) | garant | 3 140 | 5 |
-| Levée de blocus | commodore | 9 980 | 21 |
-| Assaut d'une station | commodore | 12 350 | 19 |
-| Sommet à bord | commodore | 8 550 | 28 |
+| Fret urgent | lieutenant | 1 330 | 0 |
+| Pli scellé | lieutenant | 570 | 3 |
+| Passager sous garde | lieutenant | 950 | 4 |
+| Remèdes à livrer | lieutenant | 660 | 5 |
+| Aller voir | lieutenant | 570 | 5 |
+| Appel de détresse | lieutenant | 480 | 6 |
+| Épave à récupérer (rare) | lieutenant | 280 | 1, et peut-être un vaisseau |
+| Galerie effondrée | lieutenant | 570 | 6 |
+| Relevés scientifiques | capitaine | 1 570 | 5 |
+| Dépannage en vol | capitaine | 2 420 | 4 |
+| Escorte de convoi | capitaine | 2 850 | 4 |
+| Inspection | capitaine | 1 280 | 9 |
+| Prise d'otages | capitaine | 2 140 | 11 |
+| Maintien de la paix | capitaine | 1 710 | 12 |
+| Chasse aux pirates | colonel | 6 460 | 8 |
+| Enquête sur un faux | colonel | 3 040 | 10 |
+| Médiation | colonel | 2 850 | 14 |
+| Évacuation | colonel | 2 470 | 16 |
+| Tenir une ligne | colonel | 5 700 | 14 |
+| Vaisseau volé à reprendre (rare) | capitaine | 3 140 | 5 |
+| Levée de blocus | amiral | 9 980 | 21 |
+| Assaut d'une station | amiral | 12 350 | 19 |
+| Sommet à bord | amiral | 8 550 | 28 |
 
 - **L'ONU ne demande que le faisable.** Ses offres et ses ordres conviennent toujours au vaisseau tel qu'il est, une fois réparé et ravitaillé. Une mission écrite trop ambitieuse vous attend, et l'on vous dit ce qui manque.
 - **Les autres clients ne vous connaissent pas.** Leurs offres vont de « très simple » à « hors de portée ». Au-dessus de votre grade, il faut plus de monde à bord : 11 personnes pour le niveau 2, puis 18, 40, 90 et 140. Certaines demandent un équipement. L'écran dit ce qui manque.
@@ -70,9 +70,14 @@ Deux chemins mènent au grade suivant :
 
 | Grade | Influence | Ou missions d'éclat |
 |---|---|---|
-| Capitaine garant | 30 | 4 |
-| Capitaine d'escorte | 90 | 7 |
-| Commodore de la Parole | 200 | 10 |
+| Capitaine | 30 | 4 |
+| Commandant | 40 | 3 |
+| Colonel | 55 | 4 |
+| Amiral une étoile | 180 | 8 |
+| Amiral deux étoiles | 260 | 10 |
+| Amiral trois étoiles | 350 | 12 |
+
+On reste sous-lieutenant le temps d'une seule mission. Dans les tableaux de cette page, « amiral » veut dire amiral une étoile.
 
 Une mission ne compte que pour un éclat. Une mission trop facile pour votre grade ne compte pas. Le compte repart de zéro à chaque promotion et à chaque changement de capitaine.
 
@@ -82,45 +87,45 @@ Une mission ne compte que pour un éclat. Une mission trop facile pour votre gra
 
 | Modèle | Origine | Équipage | Prix | Grade | Autres conditions |
 |---|---|---|---|---|---|
-| `cargo` | Fonderies de Régolithe | 14 | 19 400 crédits | liaison | confiance 10 |
-| `aviso` | Bureau des garants | 16 | 30 influence | garant | ONU |
-| `contrebandier` | la Dérive | 20 | 57 700 crédits | garant | confiance 15, corsaire ou pirate |
-| `prospecteur` | Coopérative des glaciers | 22 | 44 800 crédits | garant | confiance 12 |
-| `temoin` | Familles de Pallas | 24 | 25 influence | garant | confiance 20, *Les voix de Pallas* |
-| `hopital` | Équipages sans pavillon | 34 | 45 influence | garant | confiance 20, *La flotte blanche* |
-| `fregate` | Bureau des garants | 45 | 80 influence | escorte | ONU, antimissiles |
-| `ishtar` | École d'Ishtar | 48 | 70 influence | escorte | confiance 20, composite |
-| `tharsis` | Compagnie de Tharsis | 60 | 122 600 crédits | escorte | confiance 20, *Essai d'un moteur*, plasma |
-| `porte_drones` | Tessel | 90 | 114 400 crédits | commodore | confiance 25, une technologie de drones |
-| `croiseur` | Bureau des garants | 120 | 160 influence | commodore | ONU, bouclier |
-| `amiral` | Bureau des garants | 200 | 260 influence | commodore | ONU, escorte de *L'Aurore*, une technologie de fusion ou de champ |
-| `patrouilleur` | Bureau des garants | 28 | 35 influence | garant | ONU |
-| `greffe` | Bureau des garants | 26 | 40 influence | garant | ONU |
-| `casques` | Bureau des garants | 55 | 75 influence | escorte | ONU |
-| `briseur` | Bureau des garants | 85 | 150 influence | commodore | ONU, une technologie |
-| `ambulance` | Équipages sans pavillon | 12 | 18 influence | liaison | confiance 10 |
-| `arche` | Équipages sans pavillon | 40 | 60 influence | escorte | confiance 20 |
-| `chroniqueur` | Gazette des témoins | 12 | 47 400 crédits | liaison | confiance 8 |
-| `solidaire` | Mains nues | 14 | 32 400 crédits | liaison | confiance 10 |
-| `veilleur` | Veilleurs | 20 | 54 100 crédits | garant | confiance 12 |
-| `sentinelle` | Tessel | 30 | 68 400 crédits | escorte | confiance 15, une technologie |
-| `muet` | Tessel | 24 | 63 600 crédits | escorte | confiance 20, une technologie |
-| `eclaireur` | Société Proxima | 36 | 71 400 crédits | escorte | confiance 15 |
-| `vedette` | Régie de la Lune | 10 | 52 700 crédits | liaison | confiance 6 |
-| `douanier` | Régie de la Lune | 24 | 30 influence | garant | confiance 10 |
-| `grue` | Fonderies de Régolithe | 30 | 26 400 crédits | garant | confiance 12 |
-| `monolithe` | Fonderies de Régolithe | 100 | 68 500 crédits | commodore | confiance 25, une technologie |
-| `vraquier` | Azote et Acides | 16 | 31 800 crédits | liaison | confiance 10 |
-| `haut_vent` | Azote et Acides | 18 | 53 000 crédits | garant | confiance 14, une technologie |
-| `jardin` | École d'Ishtar | 26 | 55 800 crédits | garant | confiance 12 |
-| `clinique` | École d'Ishtar | 28 | 35 influence | garant | confiance 15 |
-| `remorqueur` | Compagnie de Tharsis | 12 | 52 200 crédits | liaison | confiance 8 |
-| `usine` | Compagnie de Tharsis | 70 | 70 100 crédits | escorte | confiance 18 |
-| `cuirasse` | Compagnie de Tharsis | 150 | 260 500 crédits | commodore | confiance 30, sans l'ONU, une technologie |
-| `citerne` | Coopérative des glaciers | 12 | 28 200 crédits | liaison | confiance 8 |
-| `foreur` | Mines de Cérès | 30 | 50 300 crédits | garant | confiance 12 |
-| `fourgon` | Mines de Cérès | 34 | 107 300 crédits | escorte | confiance 15, une technologie |
-| `loup` | Dérive | 40 | 128 600 crédits | escorte | confiance 20, corsaire ou pirate |
+| `cargo` | Fonderies de Régolithe | 14 | 19 400 crédits | lieutenant | confiance 10 |
+| `aviso` | Bureau des garants | 16 | 30 influence | capitaine | ONU |
+| `contrebandier` | la Dérive | 20 | 57 700 crédits | capitaine | confiance 15, corsaire ou pirate |
+| `prospecteur` | Coopérative des glaciers | 22 | 44 800 crédits | capitaine | confiance 12 |
+| `temoin` | Familles de Pallas | 24 | 25 influence | capitaine | confiance 20, *Les voix de Pallas* |
+| `hopital` | Équipages sans pavillon | 34 | 45 influence | capitaine | confiance 20, *La flotte blanche* |
+| `fregate` | Bureau des garants | 45 | 80 influence | colonel | ONU, antimissiles |
+| `ishtar` | École d'Ishtar | 48 | 70 influence | colonel | confiance 20, composite |
+| `tharsis` | Compagnie de Tharsis | 60 | 122 600 crédits | colonel | confiance 20, *Essai d'un moteur*, plasma |
+| `porte_drones` | Tessel | 90 | 114 400 crédits | amiral | confiance 25, une technologie de drones |
+| `croiseur` | Bureau des garants | 120 | 160 influence | amiral | ONU, bouclier |
+| `amiral` | Bureau des garants | 200 | 260 influence | amiral | ONU, escorte de *L'Aurore*, une technologie de fusion ou de champ |
+| `patrouilleur` | Bureau des garants | 28 | 35 influence | capitaine | ONU |
+| `greffe` | Bureau des garants | 26 | 40 influence | capitaine | ONU |
+| `casques` | Bureau des garants | 55 | 75 influence | colonel | ONU |
+| `briseur` | Bureau des garants | 85 | 150 influence | amiral | ONU, une technologie |
+| `ambulance` | Équipages sans pavillon | 12 | 18 influence | lieutenant | confiance 10 |
+| `arche` | Équipages sans pavillon | 40 | 60 influence | colonel | confiance 20 |
+| `chroniqueur` | Gazette des témoins | 12 | 47 400 crédits | lieutenant | confiance 8 |
+| `solidaire` | Mains nues | 14 | 32 400 crédits | lieutenant | confiance 10 |
+| `veilleur` | Veilleurs | 20 | 54 100 crédits | capitaine | confiance 12 |
+| `sentinelle` | Tessel | 30 | 68 400 crédits | colonel | confiance 15, une technologie |
+| `muet` | Tessel | 24 | 63 600 crédits | colonel | confiance 20, une technologie |
+| `eclaireur` | Société Proxima | 36 | 71 400 crédits | colonel | confiance 15 |
+| `vedette` | Régie de la Lune | 10 | 52 700 crédits | lieutenant | confiance 6 |
+| `douanier` | Régie de la Lune | 24 | 30 influence | capitaine | confiance 10 |
+| `grue` | Fonderies de Régolithe | 30 | 26 400 crédits | capitaine | confiance 12 |
+| `monolithe` | Fonderies de Régolithe | 100 | 68 500 crédits | amiral | confiance 25, une technologie |
+| `vraquier` | Azote et Acides | 16 | 31 800 crédits | lieutenant | confiance 10 |
+| `haut_vent` | Azote et Acides | 18 | 53 000 crédits | capitaine | confiance 14, une technologie |
+| `jardin` | École d'Ishtar | 26 | 55 800 crédits | capitaine | confiance 12 |
+| `clinique` | École d'Ishtar | 28 | 35 influence | capitaine | confiance 15 |
+| `remorqueur` | Compagnie de Tharsis | 12 | 52 200 crédits | lieutenant | confiance 8 |
+| `usine` | Compagnie de Tharsis | 70 | 70 100 crédits | colonel | confiance 18 |
+| `cuirasse` | Compagnie de Tharsis | 150 | 260 500 crédits | amiral | confiance 30, sans l'ONU, une technologie |
+| `citerne` | Coopérative des glaciers | 12 | 28 200 crédits | lieutenant | confiance 8 |
+| `foreur` | Mines de Cérès | 30 | 50 300 crédits | capitaine | confiance 12 |
+| `fourgon` | Mines de Cérès | 34 | 107 300 crédits | colonel | confiance 15, une technologie |
+| `loup` | Dérive | 40 | 128 600 crédits | colonel | confiance 20, corsaire ou pirate |
 
 La technologie doit être connue de celui que l'on sert ou du port d'origine. Il faut aussi se trouver dans ce port. Les prix en crédits suivent les coûts de l'époque.
 

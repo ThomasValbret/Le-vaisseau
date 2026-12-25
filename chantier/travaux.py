@@ -12,6 +12,7 @@ from societe import reseau as SO
 from . import allegeance as A
 from . import contenu as C
 from . import histoire as H
+from . import personnes as PE
 from .conversions import version
 from .conversions import choix as _c
 
@@ -407,7 +408,7 @@ def terminer(c, m):
             p["confiance"] = max(0, p["confiance"] - min(150, 5 * civils))
         c.noter(f"{civils} civils sont morts. À bord, on connaît le chiffre exact.")
     f, servi = O.FACTION.get(O.org(c.societe, m["client"]).lieu, "ONU"), A.servi(c)
-    n = round(m["influence"] * min(1, part))
+    n = round(m["influence"] * min(1, part) * (0.9 + 0.2 * PE.aptitude(c, "politique")))
     recu = {f: n}
     if servi != f:
         recu[servi] = (n + 1) // 2

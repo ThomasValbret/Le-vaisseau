@@ -13,6 +13,8 @@ from chantier.carriere import Carriere
 from chantier.interface import executer
 from vaisseau.jeu import Jeu
 
+from .aide import officiers
+
 
 class RepasRaccord(unittest.TestCase):
     def test_un_jour_de_quarts_retire_les_rations_une_seule_fois(self):
@@ -83,7 +85,7 @@ class Accueil(unittest.TestCase):
         e = j.agir({"type": "partie", "faire": "nouvelle", "graine": "parole"})
         self.assertEqual(e["mode"], "bord")
         self.assertEqual(e["capitaine"], j.c.capitaine["nom"])
-        self.assertEqual(e["grade"], "Capitaine de liaison")
+        self.assertEqual(e["grade"], "Sous-lieutenant")
         e = j.agir({"type": "partie", "faire": "accueil"})
         self.assertTrue(e["accueil"])
         e = j.agir({"type": "partie", "faire": "reprendre", "fichier": "absent-playtest.json"})
@@ -132,6 +134,7 @@ class Accueil(unittest.TestCase):
 
     def test_l_officier_de_navigation_recommande_sans_imposer(self):
         j = Jeu(graine="parole")
+        officiers(j.c)
         e = j.etat()
         self.assertIn("recommande", e["port"]["recommandation"])
         self.assertTrue(e["port"]["auto"])
