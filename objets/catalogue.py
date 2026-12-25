@@ -22,16 +22,16 @@ TYPES = {
     "salle": ("salle du vaisseau", 600, 6, 40), "materiel": ("matériel de salle", 150, 2, 12), "personnel": ("métier", 30, 0, 0), "outil": ("outil personnel", 10, 0, 2),
     "salle_station": ("salle de station", 20000, 100, 2000), "materiel_station": ("matériel de station", 1500, 10, 120),
     "arme": ("arme", 400, 4, 24), "defense": ("défense", 300, 4, 20), "composant": ("composant de drone", 80, 1, 6), "detecteur": ("détecteur", 350, 5, 20), "furtivite": ("furtivité", 300, 3, 24),
-    "munition": ("pièce de munition", 25, 1, 3), "existant": ("déjà dans le jeu", 0, 0, 0),
+    "munition": ("pièce de munition", 25, 1, 3), "existant": ("déjà dans le jeu", 0, 0, 0), "camera": ("caméra", 60, 1, 4),
 }
-LETTRES = dict(zip("SMPOHEADCTFUX", TYPES))
+LETTRES = dict(zip("SMPOHEADCTFUXK", TYPES))
 GENRES_ARME = ("cinetique", "faisceau", "missile", "essaim", "brouilleur", "intrusion")
 GENRES_DEFENSE = ("canon", "laser", "antimissile", "leurre", "bouclier", "blindage", "durcissement", "garde_ia")
 SUPPORTS = {"d": "drone", "b": "bord", "s": "station"}
-TEXTES = ("dans", "specialite", "place", "genre", "sur", "risque", "canal", "mode", "niveau", "chercheur", "famille", "politique")   # valeurs qui ne sont pas des nombres
+TEXTES = ("dans", "specialite", "place", "genre", "sur", "risque", "canal", "mode", "niveau", "chercheur", "famille", "politique", "support")   # valeurs qui ne sont pas des nombres
 GAIN_VERSION, VERSION_MAX = 0.08, 5
 # Ce qu'une version n'améliore pas : poids, besoins, et ce qui décrit l'objet.
-FIXES = {"masse", "kw", "chaleur", "prises", "attaches", "longueur", "g_max", "passagers", "cadence", "portee", "munitions", "signature", "nombre", "vue", "emet", "porte", "emports", "places", "ergols_munition", "tetes", "vol"}
+FIXES = {"masse", "kw", "chaleur", "prises", "attaches", "longueur", "g_max", "passagers", "cadence", "portee", "munitions", "signature", "nombre", "vue", "emet", "porte", "emports", "places", "ergols_munition", "tetes", "vol", "champ", "nuit", "fumee", "mur", "watts", "mobile", "intime", "suppose", "lit", "chaud"}
 CANAUX = ("thermique", "optique", "radar", "emissions", "sillage", "neutrinos")   # par où l'on se trahit, voir detection.py
 
 
@@ -101,6 +101,12 @@ def _valeurs(texte):
     return usage.strip(), nombres, details
 
 
+def _camera(v, d):
+    """Ce que lit l'écran du bord. support : « tuile » si un équipement la porte d'origine, sinon celui qu'on a écrit, ou « mur »."""
+    voit = ["visible", *(["thermique"] if v.get("chaud") else []), *(["noir"] if v.get("nuit") else [])]
+    return {"portee": v["portee"], "angle": v["champ"], "voit": voit, "lit": bool(v.get("lit")), "support": "tuile" if d.get("dans") else d.get("support", "mur")}
+
+
 def _lire():
     objets = {}
     for fichier in sorted(DONNEES.glob("[0-9]*.txt")):
@@ -112,6 +118,8 @@ def _lire():
                 raise ValueError(f"objet en double : {id_}")
             technos = [x.strip() for x in technos.split(",")]
             usage, nombres, details = _valeurs(texte)
+            if lettre == "K":
+                details["camera"] = _camera(nombres, details)
             objets[id_] = [id_, nom, LETTRES[lettre], tuple(tuple(x.split("/")) for x in technos if x[0] != "+"), [x[1:] for x in technos if x[0] == "+"], usage, nombres, details]
     for ligne in (DONNEES / "liens.txt").read_text(encoding="utf-8").splitlines():
         if ligne and not ligne.startswith("#"):

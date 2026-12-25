@@ -264,6 +264,12 @@ class Besoins(unittest.TestCase):
             self.assertEqual({k: v for k, v in avant[n].items() if k != "manger"}, {k: v for k, v in apres[n].items() if k != "manger"})
             self.assertEqual(apres[n]["manger"], RP.faim(c, n, INT.minute(c)))
 
+    def test_les_jours_passes_a_quai_d_un_coup_sont_servis(self):
+        c = neuve()
+        Q.avancer(c, 600, 30)
+        c.passer(10)
+        self.assertLess(max(RP.faim(c, n, INT.minute(c)) for n in c.vie["quarts"]["gens"]), 60)
+
 
 if __name__ == "__main__":
     unittest.main()
