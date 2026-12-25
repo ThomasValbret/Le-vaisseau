@@ -63,7 +63,7 @@ def valider(d):
     return d
 
 
-def fiche(o):
+def fiche(o,effets=None):
     f=CT.TUILES.get(o.type,{})
     r={k:v for k,v in f.items() if k in NOMBRES|SCALAIRES}
     r.update(ROLES.get(o.type,{}))
@@ -75,6 +75,19 @@ def fiche(o):
     if f.get("rations"):r["stockage"]={"rations":f["rations"]}
     # Les fiches personnalisées priment, y compris lorsqu'une capacité vaut 0.
     r.update(valider(o.capacites))
+    if effets:
+        for k in ("energie","energie_moteurs","chaleur","evacue","air","commande","poussee","jet","lateral","ejection","tonnes"):
+            if k not in r:continue
+            cles=(k,o.type+"."+k)
+            if k=="tonnes":cles=("autonomie_ergols",o.type+".tonnes")+(("reservoir.poussee_jours",) if o.type=="reservoir" else ())
+            r[k]*=max(.05,1+sum(effets.get(c,0) for c in cles)/100)
+        for k,champ in (("rations","rations"),):
+            if k in r.get("stockage",{}):
+                r["stockage"]=dict(r["stockage"])
+                r["stockage"][k]*=max(.05,1+(effets.get(champ,0)+effets.get(o.type+"."+champ,0))/100)
+        if "rations" in r.get("production",{}):
+            r["production"]=dict(r["production"])
+            r["production"]["rations"]*=max(.05,1+(effets.get("nourrit",0)+effets.get(o.type+".nourrit",0))/100)
     return r
 
 

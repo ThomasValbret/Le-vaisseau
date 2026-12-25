@@ -9,9 +9,10 @@ from math import floor
 from chantier import histoire as H, savoir as S, contenu as CT
 from societe import reseau as SO
 from chantier.spatial3d import norme
+from .technologies3d import Technologies3D
 
 
-class Strategie3D:
+class Strategie3D(Technologies3D):
     def initialiser_strategie(self):
         self.monde=None
         self.societe=None
@@ -22,6 +23,7 @@ class Strategie3D:
         self.absents={}
         self.liens={}
         self.decouvertes=[]
+        self.initialiser_technologies()
 
     def initialiser_monde(self):
         if self.monde is not None:return
@@ -54,7 +56,7 @@ class Strategie3D:
                 "technologies":S.exporter(self.bord) if self.bord else None,
                 "postes":dict(self.postes),"eclats":self.eclats,
                 "accomplies":list(self.accomplies),"absents":deepcopy(self.absents),
-                "liens":dict(self.liens),"decouvertes":list(self.decouvertes)}
+                "liens":dict(self.liens),"decouvertes":list(self.decouvertes),"travaux_techno":self.exporter_technologies()}
 
     def importer_strategie(self,d):
         self.monde=d.get("monde")
@@ -66,6 +68,7 @@ class Strategie3D:
         self.accomplies=list(d.get("accomplies",[]))
         self.absents=deepcopy(d.get("absents",{}));self.liens=dict(d.get("liens",{}))
         self.decouvertes=list(d.get("decouvertes",[]))
+        self.importer_technologies(d.get("travaux_techno",{}))
 
     def nommer(self,poste,nom):
         if poste not in CT.POSTES:raise ValueError("Poste inconnu")

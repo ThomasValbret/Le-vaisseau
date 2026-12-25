@@ -330,7 +330,7 @@ class Partie3D(Strategie3D,Navigation3D):
                 h=min(h,m["attente"]);self.sim.arreter();self.sim.avancer(h);restant-=h
                 if self.amarre:self.placer_a_quai()
                 self.actualiser_cible()
-                m["attente"]-=h;self.avancer_monde()
+                m["attente"]-=h;self.avancer_monde();self.avancer_technologies(h)
                 if m["attente"]<=1e-9:
                     moment,reprise=m.pop("apres_attente");m["phase"]="route"
                     self._reprendre_decision(moment,reprise)
@@ -348,7 +348,7 @@ class Partie3D(Strategie3D,Navigation3D):
             if m is not None and (self.mission is not m or self.mission["phase"]=="decision"):break
             self.sim.avancer(h);restant-=h
             if self.amarre:self.placer_a_quai()
-            self.avancer_monde();self.actualiser_cible()
+            self.avancer_monde();self.avancer_technologies(h);self.actualiser_cible()
             if self.mission and self.mission["phase"]=="route" and self.rendez_vous():
                 self._arriver();break
         return self.sim.tableau()

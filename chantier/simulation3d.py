@@ -78,6 +78,7 @@ class Simulation3D:
     def __init__(self,plan,vol,stocks=None,pressuriser=True):
         self.plan,self.vol=plan,vol
         self.stocks={k:float(v) for k,v in (stocks or {}).items()}
+        self.effets_techno={}
         self.mode_repas="personnel"
         self.repas_fermes=[]
         if not all(isfinite(v) and v>=0 for v in self.stocks.values()):raise ValueError("Stocks invalides")
@@ -167,7 +168,7 @@ class Simulation3D:
                         if u not in existants and u not in ids:break
                     o.uid=u
                 ids.add(o.uid)
-                f=fiche(o); m=Machine(o.uid,c,o,f)
+                f=fiche(o,self.effets_techno); m=Machine(o.uid,c,o,f)
                 ancien=anciens.get(o.uid)
                 if ancien:m.service,m.motif=ancien.service,ancien.motif
                 self.machines[o.uid]=m
@@ -179,6 +180,12 @@ class Simulation3D:
                 if self.fuites[i]:
                     for c in z:self.gaz[c]=ZERO
         self._melanger()
+
+    def appliquer_technologies(self,effets):
+        if not isinstance(effets,dict) or not all(isinstance(k,str) and isinstance(v,(int,float)) and isfinite(v) for k,v in effets.items()):
+            raise ValueError("Effets technologiques invalides")
+        self.effets_techno=dict(effets)
+        self.reconcilier();self.alimenter()
 
     def _propulseurs(self):
         anciens=list(self.vol.propulseurs)
@@ -200,6 +207,8 @@ class Simulation3D:
                         force*1000,f["ejection"]*1000,f["carburant"],min(90,f.get("angle",0)),source=m.uid)
                 except ValueError:continue
             p.source=m.uid;p.position=self.plan.position(m.case)
+            if self.effets_techno and f.get("ejection") and f.get("carburant"):
+                p.poussee=force*1000;p.ejection=min(C*.999,f["ejection"]*1000)
             nouveaux.append(p)
         # Anciennes tuyères d'essai libres, conservées mais explicitement signalées.
         for p in libres:
@@ -828,7 +837,7 @@ class Simulation3D:
             "chaleur":self.chaleur,"suite":self.suite,"journal":deepcopy(self.journal),"alertes":list(self.alertes),
             "commandes":deepcopy(self.commandes),"mode":self.mode,"cible_acc":self.cible_acc,
             "cible_rotation":self.cible_rotation,"preparation":self.preparation,
-            "mode_repas":self.mode_repas,"repas_fermes":list(self.repas_fermes)}
+            "mode_repas":self.mode_repas,"repas_fermes":list(self.repas_fermes),"effets_techno":dict(self.effets_techno)}
 
     @classmethod
     def importer(cls,d):
@@ -844,6 +853,7 @@ class Simulation3D:
         s.mode=d.get("mode","manuel");s.cible_acc=tuple(d.get("cible_acc",ZERO));s.cible_rotation=tuple(d.get("cible_rotation",ZERO))
         s.preparation=d.get("preparation",True)
         s.mode_repas=d.get("mode_repas","personnel");s.repas_fermes=list(d.get("repas_fermes",[]))
+        s.effets_techno=dict(d.get("effets_techno",{}))
         s.reconcilier();s.alimenter();return s
 
     def _restaurer(self,d):

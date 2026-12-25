@@ -440,9 +440,47 @@ class Atelier3D(QDialog):
         self.bouton(l,"Valider la décision",lambda:self.partie.choisir(self.choix_mission.currentData()))
         self._signature_choix=None
         self.bouton(l,"Rapport du monde et dépêches reçues",self.rapport_monde)
+        self.bouton(l,"Technologies et travaux",self.technologies)
         self.bouton(l,"Promotion au mérite",lambda:self.partie.promouvoir(True))
         self.bouton(l,"Promotion par influence",lambda:self.partie.promouvoir(False))
         self.bouton(l,"Nommer / relever un officier",self.nommer_officier)
+
+    def technologies(self):
+        self.horloge.stop()
+        d=QDialog(self);d.setWindowTitle("Technologies · acquisition, recherche et installation");d.resize(950,620)
+        l=QVBoxLayout(d);choix=QComboBox();l.addWidget(choix)
+        texte=QPlainTextEdit();texte.setReadOnly(True);l.addWidget(texte,1)
+        personnes=QComboBox()
+        for n in self.partie.profils:
+            if n in self.sim.vies:personnes.addItem(n,n)
+        l.addWidget(QLabel("Équipier chargé du travail"));l.addWidget(personnes)
+        def charger():
+            ancien=choix.currentData();choix.blockSignals(True);choix.clear()
+            for f in self.partie.technologies_visibles():
+                choix.addItem(f["nom"]+" · "+f["domaine"]+(" · installé" if f["installee"] else " · en vente" if f["vente"] else ""),f["id"])
+            i=choix.findData(ancien)
+            if i>=0:choix.setCurrentIndex(i)
+            choix.blockSignals(False);detail()
+        def detail(*_):
+            k=choix.currentData()
+            f=next((x for x in self.partie.technologies_visibles() if x["id"]==k),None)
+            if not f:texte.setPlainText("Aucune technologie visible.");return
+            travaux=[j for j in self.partie.installations_3d if j["id"]==k]
+            etats=("inconnue","utilisée","comprise","maîtrisée")
+            texte.setPlainText(f"{f['nom']}\n{f['effets']}\nSavoir : {etats[f['etat']]} · {f['installation']}\n"
+                + (f"Acquisition : {f['licence']} crédits" if f["licence"] else f"Acquisition : {f['influence']} influence")
+                +f"\nÉtude en file : {'oui' if f['etude'] else 'non'}"
+                +"\n"+"\n".join(f"Installation : {j['nom']} · {j['reste']:.1f} h restantes" for j in travaux))
+        def action(f):
+            try:f();charger()
+            except (ValueError,KeyError) as e:QMessageBox.warning(d,"Commande refusée",str(e))
+        choix.currentIndexChanged.connect(detail)
+        rang=QHBoxLayout();l.addLayout(rang)
+        for nom,f in (("Acquérir",lambda:self.partie.acheter_technologie(choix.currentData())),
+                      ("Étudier",lambda:self.partie.etudier_technologie(choix.currentData(),personnes.currentData())),
+                      ("Installer",lambda:self.partie.installer_technologie(choix.currentData(),personnes.currentData()))):
+            b=QPushButton(nom);b.clicked.connect(lambda _,f=f:action(f));rang.addWidget(b)
+        b=QPushButton("Fermer");b.clicked.connect(d.accept);rang.addWidget(b);charger();d.exec()
 
     def rapport_monde(self):
         self.horloge.stop()
