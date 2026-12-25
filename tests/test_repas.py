@@ -12,11 +12,17 @@ class Reserve:
     def __init__(self, paquets):
         self.paquets = paquets
         self.demandes = []
+        self.production = []
 
     def prendre(self, demande):
         self.demandes.append(demande)
         nombre = min(self.paquets, demande)
         self.paquets -= nombre
+        return nombre
+
+    def stocker(self, nombre):
+        self.production.append(nombre)
+        self.paquets += nombre
         return nombre
 
 
@@ -111,30 +117,99 @@ class Repas(unittest.TestCase):
         self.assertGreater(len({p["faim"] for p in bilan["personnes"].values()}), 1)
         self.assertEqual(repas.rendement(c, a), 1)
 
-    def test_la_serre_et_les_repas_a_quai_epargnent_les_stocks(self):
+    def test_trois_repas_ouverts_suffisent_a_tous_sur_90_jours(self):
+        for graine in range(12):
+            c = Carriere(graine)
+            c.mission = {"contenu": {}}
+            avant = {n: p["confiance"] for n, p in c.equipage.items()}
+            for jour in range(90):
+                repas.journee(c, jour, lambda n: n)
+            self.assertTrue(all(repas.fatigue(c, n) == 0 for n in avant), graine)
+            self.assertEqual({n: p["confiance"] for n, p in c.equipage.items()}, avant)
+
+    def test_moins_de_repas_aggrave_le_deficit_et_le_rendement(self):
+        pertes = []
+        for fermes in ((), ("midi",), ("matin", "midi"), repas.CRENEAUX):
+            c = en_route()
+            for nom in fermes:
+                repas.regler(c, nom, False)
+            for jour in range(90):
+                repas.journee(c, jour, lambda n: n)
+            pertes.append(sum(1 - repas.rendement(c, nom) for nom in c.equipage))
+        self.assertEqual(pertes[0], 0)
+        self.assertTrue(all(b - a > 0.5 for a, b in zip(pertes, pertes[1:])), pertes)
+
+    def test_la_serre_produit_des_paquets_et_ne_reduit_pas_les_besoins(self):
         c, reserve = en_route(), Reserve(0)
         for x in range(18, 24):
             for y in range(3, 6):
                 c.vaisseau.placer((x, y), "serre", "acier")
         self.assertGreaterEqual(c.vaisseau.somme("nourrit"), c.personnes())
-        services = repas.journee(c, 0, reserve.prendre)
+        production = c.vaisseau.somme("nourrit")
+        services = repas.journee(c, 0, reserve.prendre, deposer_production=reserve.stocker)
         self.assertTrue(any(s["servis"] for s in services))
-        self.assertEqual(reserve.demandes, [])
+        self.assertEqual(reserve.production, [production])
+        self.assertEqual(repas.PORTIONS_PAQUET * production - repas.portions_stock(c, reserve.paquets),
+                         sum(len(s["servis"]) for s in services))
+        repas.journee(c, 0, reserve.prendre, deposer_production=reserve.stocker)
+        self.assertEqual(reserve.production, [production])
+        avant = list(reserve.demandes)
         c.mission = None
         services = repas.journee(c, 1, reserve.prendre)
         self.assertTrue(any(s["servis"] for s in services))
-        self.assertEqual(reserve.demandes, [])
+        self.assertEqual(reserve.demandes, avant)
+
+    def test_recolte_non_stockee_ne_nourrit_personne(self):
+        c, reserve = en_route(), Reserve(0)
+        c.vaisseau.placer((18, 3), "serre", "acier")
+        resultats = repas.journee(c, 0, reserve.prendre, deposer_production=lambda n: 0)
+        self.assertEqual(repas.resume(c, 0)["recolte"]["stockees"], 0)
+        self.assertGreater(repas.resume(c, 0)["recolte"]["produites"], 0)
+        self.assertTrue(any(s["manques"] for s in resultats))
+        self.assertFalse(any(s["servis"] for s in resultats))
+
+    def test_la_ration_nominative_reste_a_la_personne(self):
+        c, reserve = en_route(), Reserve(1)
+        repas.regler(c, "matin", False)
+        repas.distribuer(c, "personnel")
+        repas.avancer(c, 0, repas.HORAIRES["midi"], reserve.prendre)
+        personnes, gens = repas._personnes(c, 0)
+        a, b = personnes[:2]
+        self.assertEqual(repas._distribuer_un(c, [a], gens, reserve.prendre, True), [a])
+        self.assertEqual(repas._distribuer_un(c, [b], gens, reserve.prendre, True), [])
+        self.assertEqual(repas._distribuer_un(c, [a], gens, reserve.prendre, True), [a])
+        self.assertEqual(repas.portions_stock(c, reserve.paquets), 1)
+
+    def test_le_supplement_est_nominatif_et_preleve_du_stock(self):
+        c, reserve = en_route(), Reserve(20)
+        debut = repas.HORAIRES["matin"]
+        capitaine = c.capitaine["nom"]
+        repas.attribuer(c, capitaine, 1)
+        repas.avancer(c, 0, debut, reserve.prendre)
+        _, gens = repas._personnes(c, 0)
+        for p in gens.values():
+            p.update(faim=100, minute=debut)
+        avant = repas.portions_stock(c, reserve.paquets)
+        service = repas.avancer(c, debut, 1, reserve.prendre)[0]
+        self.assertEqual(service["supplements"], [capitaine])
+        self.assertEqual(avant - repas.portions_stock(c, reserve.paquets), len(service["servis"]) + 1)
+        self.assertLess(repas.faim(c, capitaine, debut), repas.faim(c, next(iter(c.equipage)), debut))
 
     def test_meme_resultat_en_pas_de_une_minute_ou_en_journees(self):
         lent, rapide, groupe = en_route(), en_route(), en_route()
         stocks = [Reserve(13) for _ in range(3)]
         for c in (lent, rapide, groupe):
             c.mission["contenu"]["passagers"] = 1
+            c.vaisseau.placer((18, 3), "serre", "acier")
+            repas.distribuer(c, "personnel")
+            repas.attribuer(c, c.capitaine["nom"], 1)
             repas.regler(c, "midi", False)
         fin = 3 * repas.JOUR
-        a = repas.avancer(rapide, 0, fin, stocks[0].prendre)
-        b = [service for minute in range(fin) for service in repas.avancer(lent, minute, 1, stocks[1].prendre)]
-        d = [service for jour in range(3) for service in repas.journee(groupe, jour, stocks[2].prendre)]
+        a = repas.avancer(rapide, 0, fin, stocks[0].prendre, deposer_production=stocks[0].stocker)
+        b = [service for minute in range(fin)
+             for service in repas.avancer(lent, minute, 1, stocks[1].prendre, deposer_production=stocks[1].stocker)]
+        d = [service for jour in range(3)
+             for service in repas.journee(groupe, jour, stocks[2].prendre, deposer_production=stocks[2].stocker)]
         self.assertEqual(a, b)
         self.assertEqual(a, d)
         self.assertEqual(rapide.vie["repas"], lent.vie["repas"])
@@ -143,6 +218,8 @@ class Repas(unittest.TestCase):
         self.assertEqual(rapide.equipage, groupe.equipage)
         self.assertEqual(stocks[0].demandes, stocks[1].demandes)
         self.assertEqual(stocks[0].demandes, stocks[2].demandes)
+        self.assertEqual(stocks[0].production, stocks[1].production)
+        self.assertEqual(stocks[0].production, stocks[2].production)
 
     def test_lecture_sauvegarde_et_depart_ne_dupliquent_rien(self):
         c, reserve = en_route(), Reserve(15)
