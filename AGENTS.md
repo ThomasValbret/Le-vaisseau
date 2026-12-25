@@ -3,6 +3,7 @@
 Jeu de gestion d'un vaisseau, 2155-2255. Le jeu est en français : code, textes, documents et messages aussi.
 
 - Règles du jeu : `docs/regles.md`, qui renvoie aux autres pages.
+- Ce qui reste à faire, l'ordre des fusions et les pièges : `docs/a-faire/README.md`. À lire avant d'intégrer une branche ou de commencer un nouveau système.
 - Essais : `python3 -m unittest` (Python 3.11 ou plus récent, sans dépendance).
 
 ## Deux équipes, un seul jeu
