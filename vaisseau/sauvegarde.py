@@ -1,7 +1,9 @@
-"""Lit les sauvegardes du chantier, sans dépendre de son code : pour les dessiner ou les emmener au combat."""
+"""Lit les sauvegardes du chantier, sans dépendre de son code, sauf pour ce que valent les gens : pour les dessiner ou les emmener au combat."""
 
 import json
 from pathlib import Path
+
+from chantier.personnes import au_combat
 
 from .moteur import Partie, clamp
 
@@ -96,8 +98,8 @@ def equiper(d, fichier="partie"):
         for uid, (nom, q) in enumerate(d["equipage"].items(), 1):
             metier, talent = q["specialite"], clamp(int(q["competence"]))
             p.equipage[uid] = {**modele, "nom": nom, "role": metier, "fatigue": fatigue, "confiance": clamp(int(q.get("confiance", 550))),
-                               "competences": {"technique": clamp(int(q["technique"])),
-                                               **{k: talent if metier in m else PROFANE for k, m in METIERS.items()}}}
+                               "competences": {"technique": clamp(au_combat(q, "technique", int(q["technique"]))),
+                                               **{k: clamp(au_combat(q, k, talent if metier in m else PROFANE)) for k, m in METIERS.items()}}}
     except (KeyError, TypeError, ValueError, AttributeError) as e:
         raise SauvegardeIllisible(f"{fichier} : équipage illisible.") from e
     p.ordres = {uid: ("repos", None, False) for uid in p.equipage}
