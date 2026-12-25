@@ -1,5 +1,6 @@
 """Interface de terminal : affichage et commandes."""
 import json
+from collections import Counter
 from math import ceil
 from pathlib import Path
 
@@ -10,12 +11,17 @@ from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS, libelle_eff
 
 from . import allegeance as A
 from . import armurerie as AM
+from . import acceleration as AC
+from . import amenagement as AME
 from . import besoins as B
 from . import carte as CA
 from . import contenu as C
 from . import dossiers as D
 from . import flotte as F
+from . import gravite as G
+from . import intendance as INT
 from . import histoire as H
+from . import machines as M
 from . import personnel as P
 from . import savoir as S
 from . import plis as PL
@@ -30,6 +36,7 @@ VOIR      plan | etat | fiche X,Y | catalogue | materiaux | technos | mission | 
 BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           retirer X,Y | reparer | annuler     deux coins = un rectangle
           jours N | finir                     passe N jours, ou finit les travaux
+          amenagements | amenager OBJET | debarrasser OBJET   salles et matériel posés à bord
 ÉQUIPAGE  equipage | postes | recruter SPÉCIALITÉ N | debarquer NOM
           dossier NOM                         études, notes, états de service, et l'avis du second
           promouvoir NOM | nommer POSTE NOM   sous-officier, puis poste d'officier ; « abordage » est ouvert à tous
@@ -38,6 +45,9 @@ BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           rythme calme|normal|force           heures de service par jour, contre la fatigue
           priorite TÂCHE|SERVICE NIVEAU       haute, normale, basse ou arret
           quart TÂCHE                         la tâche que vous partagez avec l'équipage
+          gravite [vol 0..100] [X,Y]          appuis, sangles, pression et prévision de vol
+          repas | repas collectif|personnel | repas matin oui|non
+          repas attribuer NOM N               service, faim et rations supplémentaires
 COMMANDER capitaine | verser N                vous, votre épargne, et ce que vous en donnez au vaisseau
           camp | rallier CAMP                 pour qui l'on navigue : onu, service, corsaire ou pirate
           agrandir                            achète une cale plus grande, quand l'ONU ne la donne plus
@@ -68,6 +78,7 @@ SERVIR    missions | accepter N | renoncer    ce que ce port propose, au lieu de
           garant NOM | cogitateur | capitaine  qui répond des dépêches : vous, une personne formée, ou un passager
           promotion                           achète le grade suivant avec votre influence
           vol | vol MOTEUR ALLURE [APPOINT] | vol auto   quel moteur, quand le couper, ce qui le lance
+          depasser G                          autorise G de plus que la limite de l'IA de bord, à vos risques
           moteurs | regler MOTEUR RÉGLAGE     poussée, sobriété, durée, allumage
           partir | 1, 2, 3                    part en mission, puis répond aux évènements
           sortie                              une journée de réparations dans l'espace, en mission
@@ -231,7 +242,7 @@ def ecran_monde(c):
 
 
 def ecran_vie(c):
-    v, couv = c.vie, V.couverture(c)
+    v, couv = c.vie, V.travail_effectif(c)
     besoin, fait = (sum(x[i] for x in couv.values()) for i in (0, 1))
     lignes = [f"Rythme {v['rythme']} ({V.RYTHMES[v['rythme']]} h par jour), fatigue {v['fatigue']:.0f} %. Travail du jour : {fait:.0f} h faites sur {besoin:.0f}.",
               f"Votre quart : {V.TACHES[v['quart']]['nom'].lower() if v['quart'] else 'aucun (quart TÂCHE)'}."]
@@ -256,6 +267,8 @@ def ecran_besoins(c):
     lignes = ["Le bord : " + " ; ".join(f"{B.NOMS[k].lower()} {dire(x)}" for k, x in b["bord"].items()) + ".",
               *(f"  {s:14} {len(g['noms']):3} pers.  humeur {g['humeur']:3} %  le plus dur : {B.NOMS[max(g['manques'], key=g['manques'].get)].lower()}" for s, g in b["groupes"].items()),
               f"Déchets : {_virgule(b['dechets'])} t, place pour {_virgule(b['place'])} t. En route, larguer les jette dans l'espace."]
+    if INT.actif(c) or c.vie.get("repas"):
+        lignes.append(INT.commande(c, []))
     return "\n".join(lignes + [f"{a} et {z} vivent ensemble." for a, z in b["couples"]])
 
 
@@ -391,11 +404,27 @@ def ecran_vol(c):
     if c.mission:
         p = c.mission["plan"]
         phase, a = PR.phase(p, min(1, c.mission["jours"] / c.mission["duree"]))
-        return f"{_vol(p)}.\nEn ce moment : {phase}, {_g(a)}."
+        ici, m = PR.situer(p, PR.instant(c)), c.mission
+        lignes = [f"{_vol(p)}.", f"En ce moment : {phase}, {_g(a)}, {ici['vitesse']:.0f} km/s. Arrivée dans {max(0, m['duree'] - m['jours'])} jour(s)."]
+        restes = ", ".join(f"{_note(round(n, 1))} t {PR.nom_carburant(k)}" for k, n in PR.reste(c).items())
+        lignes += [f"Il reste {restes}."] if restes else []
+        suites = PR.suites(c)
+        if any(not s["refus"] for s in suites):
+            lignes.append("Changer de façon de voler : vol MOTEUR ALLURE.")
+        for s in suites:
+            nom = f"{s['moteur']} {s['allure']}"
+            lignes.append(f"   {nom:24} " + (f"impossible, {s['refus']}" if s["refus"] else f"arrivée dans {s['jours'] - m['jours']} jour(s)" + "".join(f", {_note(n)} t {PR.nom_carburant(k)}" for k, n in s["tonnes"].items())))
+        return "\n".join(lignes)
     m = c.mission_suivante()
     choisi, tous = c.plan(m), PR.plans(c, m)
     memes = lambda p: (p["moteur"], p["allure"]) == (choisi["moteur"], choisi["allure"])
     lignes = [f"De {m['de']} à {m['vers']}. Choisir : vol MOTEUR ALLURE [APPOINT]. Laisser faire le pilote : vol auto."]
+    nav = c.postes.get("navigation")
+    rapide = next((p for p in tous if not p["refus"]), None)
+    if nav and choisi and rapide and rapide.get("jours") and choisi.get("jours") and rapide["jours"] < choisi["jours"]:
+        lignes.append(f"{nav} recommande {_vol(rapide)}. Le choix reste le vôtre.")
+    elif nav:
+        lignes.append(f"{nav} n'a pas de trajet plus court que celui retenu.")
     lignes += [f" {'>' if memes(p) else ' '} {p['moteur'] + ' ' + p['allure']:24} {_vol(choisi if memes(p) else p)}" + (", bridée pour l'équipage" if p["bridee"] else "") for p in tous if not p["refus"]]
     ouverts, fermes = {p["moteur"] for p in tous if not p["refus"]}, {}
     for p in sorted(tous, key=lambda p: len(p["refus"] or "")):
@@ -406,9 +435,18 @@ def ecran_vol(c):
     for k in PR.appoints(c):
         dv, tonnes = PR.elan(c, k, PR.limite(c, m))
         lignes.append(f"Appoint {k} : {_note(round(dv / 1000, 2))} km/s gagnés au départ, {_note(round(tonnes, 1))} t brûlées.")
+    if "ua" not in m and "troncons" not in m and m["de"] != m["vers"] and choisi and choisi.get("ua"):
+        attente, ua = min(PR.fenetres(c, m["de"], m["vers"]), key=lambda x: x[1])
+        if ua < 0.75 * choisi["ua"]:
+            lignes.append(f"La route fait {_note(round(choisi['ua'], 2))} ua aujourd'hui. Elle se raccourcit jusqu'à {_note(round(ua, 2))} ua dans {attente} jours.")
     nom, n = PR.fragile(c)
     heure, dix = (_note(round(PR.limite(c, m)(h) / PR.G, 1)) for h in (1, 240))
-    lignes.append(f"Le corps le plus fragile est celui de {nom}. Le bord supporte {heure} g pendant une heure, {dix} g pendant dix jours.")
+    lignes.append(f"L'IA de bord accepte {heure} g pendant une heure, {dix} g pendant dix jours. Le corps le plus fragile, celui de {nom}, tient {_note(round(n, 1))} g pendant une heure.")
+    plus = c.vie.get("g_valides", 0)
+    lignes.append(f"Vous avez validé {plus} g de plus, jusqu'à la prochaine arrivée. Revenir à la limite : depasser 0." if plus else "Aller au-delà est votre décision : depasser G.")
+    if choisi and choisi.get("vol"):
+        risque = AC.en_danger(c, choisi["acceleration"] / PR.G, PR._affilee(choisi), m)
+        lignes += [f"En danger pendant ce vol : {', '.join(f'{q} (tient {_note(round(s, 1))} g)' for q, s in risque)}."] if risque else []
     return "\n".join(lignes)
 
 
@@ -421,6 +459,14 @@ def ecran_moteurs(c):
         dure = "sans limite" if x["duree"] > 9000 else PR._heures(x["duree"])
         jet = f"{_note(round(x['ejection'], 1 if x['ejection'] < 10 else None))} km/s" if x["ejection"] else "sans ergols"
         lignes.append(f"  {k:14}{x['poussee']:7.0f} kN{jet:>14}{dure:>13}{f'{minutes * 60:.0f} s' if minutes < 1 else f'{minutes:.0f} min':>13}{x['tonnes']:6.0f} t  {c.reglages.get(k, 'standard')}")
+        types = [t for t in PR.PROPULSIONS[k]["tuiles"] if c.vaisseau.nombre(t)]
+        demande, tenus = M.equipe(c, types)
+        besoin, dispo = M.energie(c.vaisseau, types)
+        ou = Counter(o for _, _, o in M.montes(c.vaisseau, types))
+        lignes.append(f"  {'':14}énergie : {M.SOURCES[C.TUILES[types[0]]['source']]}" + (f", {besoin:.0f} demandés au bord sur {dispo:.0f} libres" if besoin else "") + " ; équipe : " + (f"{_note(round(demande, 1))} demandé(s), {_note(round(tenus, 1))} tenu(s)" if demande else "personne, on commande à distance")
+                      + " ; " + ", ".join(f"{n} en {o}" for o, n in sorted(ou.items())))
+    tour = M.retournement(c.vaisseau, PR.masse(c))
+    lignes += [f"Se retourner pour freiner prend {_note(round(tour, 1))} minutes." if tour < 1e4 else "Rien ne permet de se retourner."] + [f"À revoir : {x}" for x in M.avis(c)]
     a = PR.translation(c)
     lignes.append(f"Translation : {_note(round(a, 3))} m/s², {PR.esquive(c):.0%} des chocs évités." if a else "Aucune tuyère de translation : on tourne avec les moteurs principaux.")
     lignes.append("Changer un réglage, deux jours à quai : regler MOTEUR RÉGLAGE. " + " ; ".join(f"{k} ({', '.join(f'{q} {n:+} %' for q, n in x.items())})" for k, x in PR.REGLAGES.items() if x) + ".")
@@ -532,14 +578,21 @@ def executer(c, ligne):
 
     try:
         ecrans = {"plan": ecran_plan, "carte": CA.ecran, "capitaine": ecran_capitaine, "camp": ecran_camp, "etat": ecran_etat, "catalogue": ecran_catalogue, "materiaux": ecran_materiaux,
-                  "technos": ecran_technos, "contrats": ecran_contrats, "port": ecran_port, "equipage": ecran_equipage, "postes": ecran_postes, "monde": ecran_monde, "vie": ecran_vie, "besoins": ecran_besoins, "liens": ecran_liens, "mission": ecran_mission, "missions": ecran_missions, "vol": ecran_vol, "moteurs": ecran_moteurs, "vaisseaux": ecran_vaisseaux,
+                  "technos": ecran_technos, "contrats": ecran_contrats, "port": ecran_port, "equipage": ecran_equipage, "postes": ecran_postes, "monde": ecran_monde, "vie": ecran_vie, "besoins": ecran_besoins, "liens": ecran_liens, "mission": ecran_mission, "missions": ecran_missions, "vol": ecran_vol, "moteurs": ecran_moteurs, "amenagements": AME.ecran, "vaisseaux": ecran_vaisseaux,
                   "journal": lambda c: "\n".join(f"[jour {j}] {t}" for j, t in c.journal) or "Rien encore.", "aide": lambda c: AIDE}
         if cmd == "regler":
             c.regler(argument().lower(), args[1].lower() if len(args) > 1 else "")
             return c, ecran_moteurs(c), True
+        if cmd == "vol" and args and c.mission:
+            c.virer(args[0].lower(), args[1].lower() if len(args) > 1 else "continue")
+            return c, ecran_vol(c), True
         if cmd == "vol" and args:
             c.voler(*([None] if args[0].lower() == "auto" else [a.lower() for a in args[:3]]))
             return c, ecran_vol(c), True
+        if cmd == "gravite":
+            return c, G.commande(c, args), True
+        if cmd == "repas":
+            return c, INT.commande(c, args), True
         if cmd == "technos" and args:
             return c, ecran_champ(c, " ".join(args).lower()), True
         if cmd == "techno":
@@ -630,6 +683,15 @@ def executer(c, ligne):
                 return c, E.ecran(c.societe, c.monde, cmd, " ".join(args)), True
             except ValueError as e:
                 raise Interdit(str(e))
+        if cmd == "depasser":
+            try:
+                AC.valider(c, int(argument()))
+            except ValueError as e:
+                raise Interdit(f"{e} Exemple : depasser 2, ou depasser 0 pour revenir à la limite.")
+            return c, ecran_vol(c), True
+        if cmd in ("amenager", "debarrasser"):
+            {"amenager": AME.installer, "debarrasser": AME.retirer}[cmd](c, argument())
+            return c, AME.ecran(c), True
         if cmd == "larguer":
             return c, f"{_virgule(B.larguer(c))} t larguées.", True
         if cmd == "rythme":

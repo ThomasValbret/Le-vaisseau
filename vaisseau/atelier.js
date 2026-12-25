@@ -38,7 +38,7 @@ function afficherAtelier() {
     const r = [], n = v => String(v).replace(".", ",");
     if (p) {
       r.push(el("h2", {textContent: p.nom}));
-      if (p.bilan) r.push(table(["", ""], [ligne("Masse", `${p.bilan.masse.toLocaleString("fr")} kg`), ligne("Accélération", `${n(p.bilan.acceleration)} g`), ligne("Réserve de vitesse", `${n(p.bilan.reserve)} km/s`), ligne("Demi-tour", `${n(p.bilan.demi_tour)} s`),
+      if (p.bilan) r.push(table(["", ""], [ligne("Masse", `${p.bilan.masse.toLocaleString("fr")} kg`), ligne("Accélération", `${n(p.bilan.acceleration)} g`), ligne("Limite de son IA", `${n(p.bilan.limite)} g, pour : ${p.bilan.fragile.toLowerCase()}`), ligne("Réserve de vitesse", `${n(p.bilan.reserve)} km/s`), ligne("Demi-tour", `${n(p.bilan.demi_tour)} s`),
         ligne("Cerveau", String(p.bilan.ia)), ligne("Poussée perdue à voler droit", pct(p.bilan.perte)), ligne("Prix", `${p.prix.toLocaleString("fr")} crédits`)]));
       if (p.armes.length) r.push(el("h2", {textContent: "Armes"}), table(["Arme", "Portée", "Dégâts", "Tire vers"], p.armes.map(x => ligne(x.nom, km(x.portee), String(x.degats), x.cotes.length === 4 ? "partout" : x.cotes.join(", ")))));
       r.push(...p.problemes.map(t => el("p", {className: "mal", textContent: t})), ...p.avertissements.map(t => el("p", {className: "doux", textContent: "Attention. " + t})),

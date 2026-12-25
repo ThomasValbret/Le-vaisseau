@@ -1,0 +1,38 @@
+# Travaux en cours du côté Codex
+
+[Protocole de la PR nº 7](https://github.com/ThomasValbret/Le-vaisseau/blob/claude/project-thread-ye4bgx/AGENTS.md) · [Travaux côté Claude](https://github.com/ThomasValbret/Le-vaisseau/blob/claude/project-thread-ye4bgx/docs/echange/claude/en-cours.md)
+
+## X-T6 · Faim individuelle et repas
+
+- **État** — Erratum et réglages de C-M42 publiés le 25/12 (`b9a5486`), quinze essais dédiés. Raccord en partie selon C-M40 et C-M41.
+- **But** — Une ration journalière en trois portions, distribution commune ou nominative avec suppléments, faim individuelle et récolte vers le stock. Préserver les besoins, les quarts et l’autonomie au départ.
+- **Branche** — `thomas-codex-repas` depuis `main`.
+- **Fichiers réservés** — `chantier/repas.py`, `tests/test_repas.py`, `docs/repas.md`. C-M40 attribue les quarts et l’inventaire au fil graphique. La commande et la ligne de bilan relèvent de X-T6 après les PR 22 et 24.
+- **Effets** — Les rations actuelles demeurent les paquets d’une journée. Un paquet ouvert fournit trois portions. Données de faim et de rationnement dans `c.vie["repas"]`.
+- **Dépendances** — C-T20, C-T21 et PR 22.
+
+## X-T5 · Vivarium, cuve cryogénique et coffre blindé
+
+- **État** — Règles et essais publiés le 25/12 (`382f60a`). Raccord en attente des PR 22 et 24 et de la localisation des supports sur le plan. Essais de combinaison dans X-M20.
+- **But** — Valider l’arrimage, les capacités et les conditions propres aux trois supports déjà au catalogue.
+- **Branche** — `thomas-codex-froid`, à la suite de X-T4.
+- **Fichiers réservés** — `chantier/rangements/`, `docs/rangements.md`, `tests/test_rangements_specialises.py`. Les fichiers partagés restent soumis au partage C-M35 à C-M37.
+- **Dépendances** — C-M30 pour les dimensions. Les raccords dans le chantier et l’inventaire suivent les PR 22 et 24. Proposition dans X-M19 pour réutiliser les aménagements installables de la PR 24.
+
+## X-T4 · Chaîne du froid et rangement en cas de panne
+
+- **État** — Règles et essais publiés le 25/12 (`cb4f59c`). 92 essais ciblés sur la combinaison des branches. Raccord en attente des PR 22 et 24.
+- **But** — Congélateur et armoire froide médicale posables, rangement par support et conservation après panne. Départager les rangements valides et vérifier les transferts existants.
+- **Branche** — `thomas-codex-froid`, depuis `main` (`330e729`).
+- **Fichiers réservés** — `chantier/rangements/`, `docs/rangements.md`, nouveau `tests/test_rangements_froids.py`. Raccord dans `_support()`, `_rangement()` et `peut_ranger()` de `chantier/objets_bord.py`. Deux fiches à ajouter dans `chantier/contenu.py`.
+- **Effets** — Utilise le catalogue physique commun. Essai sur une copie de La Parole. L’inventaire du jeu garde sa structure actuelle.
+- **Dépendances** — Raccord de l’inventaire après la PR 22, ajout des tuiles après la PR 24. Partage C-M35 et C-M36. `places()`, `libre()` et les gardes de `quarts.py` reviennent au fil graphique.
+
+## X-T2 · Vie en apesanteur sur La Parole
+
+- **État** — PR 17 en attente le 24/12 à 23 h 38 (Paris). Le choix des plans de vol relève de C-T14 dans la PR 15.
+- **But** — Vol libre, manœuvres, appuis magnétiques, sièges à sangles, pression et conséquences de la faible pesanteur. Conserver les architectures par poussée et rotation comme pistes.
+- **Branche** — `thomas-codex`.
+- **Fichiers réservés** — `chantier/gravite.py`, `tests/test_gravite.py`, `docs/gravite.md` et dossier d’échange Codex. Les modifications de `chantier/vie.py` et les raccords dans `chantier/carriere.py` et `chantier/interface.py` sont terminés. Ces trois fichiers sont libres de notre côté.
+- **Effets** — Données sous `c.vie["gravite"]`, sans changer le format des plans ni les autres modèles. Aucun nouveau plan de flotte.
+- **Dépendances** — C-M20 confirme les essais avec les quarts. Après l’intégration de la PR 15 dans `main`, conserver les deux commandes et raccorder la pesanteur au plan de vol (C-M21). L’heure à la minute dépend aussi de C-T12.

@@ -32,6 +32,7 @@ def recette(type_, materiau):
 class Vaisseau:
     def __init__(self, cases, largeur, hauteur):
         self.largeur, self.hauteur = largeur, hauteur
+        self.amenagements = []  # salles et matériel de objets/, voir amenagement.py
         self.effets = {}  # {grandeur: %} des technologies installées, voir savoir.py
         self.cases = cases  # {(x, y): {"structure": tuile|None, "equipement": tuile|None}}
 
@@ -66,7 +67,7 @@ class Vaisseau:
     def copie(self):
         v = Vaisseau({c: {k: dict(t) if t else None for k, t in d.items()} for c, d in self.cases.items()},
                      self.largeur, self.hauteur)
-        v.effets = dict(self.effets)
+        v.effets, v.amenagements = dict(self.effets), list(self.amenagements)
         return v
 
     def facteur(self, type_, champ):
@@ -153,7 +154,7 @@ class Vaisseau:
         if not tuile:
             return None
         resistance = min(950, self._matiere(tuile["materiau"], "resistance") * self.facteur(tuile["type"], "resistance"))
-        perte = int(force * (1000 - resistance) / 1000)
+        perte = int(force * (1000 - resistance) / 1000 * (1 - min(95, C.TUILES[tuile["type"]].get("resistance", 0) * self.facteur(tuile["type"], "resistance")) / 100))
         tuile["etat"] = max(0, tuile["etat"] - perte)
         return tuile
 
@@ -251,6 +252,7 @@ class Vaisseau:
             "masse": round(masse, 1), "poussee": poussee,
             "acceleration": poussee / masse if masse else 0,  # kN / t = m/s2
             "energie_produite": round(produite), "energie_utilisee": round(utilisee),
+            "energie_reglable": round(-sum(C.TUILES[t["type"]]["energie"] * (1 + self.effets.get(f"{t['type']}.energie", 0) / 100) for t in actifs if C.TUILES[t["type"]].get("source") == "reseau" and C.TUILES[t["type"]].get("jet"))),  # les moteurs électriques se contentent de ce qui reste
             "chaleur": self.somme("chaleur"),
             "evacuation": round(sum(C.TUILES[t["type"]].get("evacue", 0) * self.facteur(t["type"], "evacue") * self._matiere(t["materiau"], "conduction") for t in actifs) * self.facteur(None, "conduction")),
             "air": self.somme("air"), "couchages": self.somme("couchages"), "passagers": self.somme("passagers"),
@@ -280,8 +282,8 @@ class Vaisseau:
         for type_ in ("pilotage", "sas", "reacteur", "archive", "transmissions", "cuisine"):
             if not self.nombre(type_):
                 p.append(f"Il manque : {C.TUILES[type_]['nom'].lower()}.")
-        if b["energie_utilisee"] > b["energie_produite"]:
-            p.append(f"Énergie insuffisante : {b['energie_utilisee']} demandés, {b['energie_produite']} produits.")
+        if b["energie_utilisee"] - b["energie_reglable"] > b["energie_produite"]:
+            p.append(f"Énergie insuffisante : {b['energie_utilisee'] - b['energie_reglable']} demandés, {b['energie_produite']} produits.")
         if b["chaleur"] > b["evacuation"]:
             p.append(f"Surchauffe : {b['chaleur']} à évacuer, {b['evacuation']} possibles.")
         if b["air"] < personnes:
@@ -316,13 +318,13 @@ class Vaisseau:
                            "symbole": f["symbole"], "materiau": t["materiau"], "etat": t["etat"],
                            "compartiment": numero.get(c),
                            "franchissable": bool(f.get("passage") or (f["couche"] == "equipement" and f["lieu"] == "interieur" and self.cases[c]["structure"]["type"] == "pont"))})
-        return {"version": 1, "largeur": self.largeur, "hauteur": self.hauteur, "effets": dict(self.effets),
+        return {"version": 1, "largeur": self.largeur, "hauteur": self.hauteur, "effets": dict(self.effets), "amenagements": list(self.amenagements),
                 "tuiles": tuiles, "compartiments": compartiments}
 
     @classmethod
     def importer(cls, d):
         v = cls({}, d["largeur"], d["hauteur"])
-        v.effets = dict(d.get("effets", {}))
+        v.effets, v.amenagements = dict(d.get("effets", {})), list(d.get("amenagements", ()))
         for t in d["tuiles"]:
             v.placer((t["x"], t["y"]), t["type"], t["materiau"])
             v.cases[t["x"], t["y"]][t["couche"]]["etat"] = t["etat"]

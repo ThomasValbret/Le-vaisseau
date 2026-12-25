@@ -11,13 +11,17 @@ from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS
 from technologies.partie import REVELATIONS
 
 from . import allegeance as A
+from . import amenagement as AME
+from . import intendance as INT
 from . import armurerie as AM
 from . import besoins as B
 from . import contenu as C
 from . import dossiers as D
 from . import evenements as EV
 from . import flotte as F
+from . import gravite as G
 from . import histoire as H
+from . import machines as MA
 from . import personnel as P
 from . import plis as PL
 from . import propulsions as PR
@@ -224,6 +228,10 @@ class Carriere:
             raise Interdit("Appoints montés : " + (", ".join(PR.appoints(self)) or "aucun") + ".")
         self.vol = [moteur, allure, appoint] if moteur else None
 
+    def virer(self, moteur, allure):
+        """Change de moteur ou d'allure en plein vol, à partir de la vitesse et du carburant du moment."""
+        return PR.virer(self, moteur, allure)
+
     def regler(self, moteur, reglage):
         PR.regler(self, moteur, reglage)
 
@@ -246,6 +254,7 @@ class Carriere:
             p.append(f"Ce vaisseau demande au moins {F.equipage_minimal(self)} personnes à bord, vous en avez {self.personnes()}.")
         if v.somme("passagers") < m.get("passagers", 0):
             p.append("Il manque une cabine de passager.")
+        p += G.empechements(self, m)
         p += P.empechements(self)
         if A.arme_refusee(self, m["vers"]):
             p.append(f"{m['vers']} n'ouvrira pas ses quais à ce que vous avez en soute. Tapez armurerie.")
@@ -423,7 +432,7 @@ class Carriere:
                 self.prochain_champ = self.jour + C.DELAI_CHAMP
 
     def _actualiser(self):
-        self.vaisseau.effets = S.effets(self.bord)
+        self.vaisseau.effets = AME.tous_effets(self)
 
     def sortir(self):
         """Une journée de réparations dans l'espace, à deux, pendant une mission."""
@@ -431,7 +440,7 @@ class Carriere:
             raise Interdit("À quai, le chantier suffit : reparer.")
         if not self.vaisseau.nombre("sas"):
             raise Interdit("Aucun sas en état de marche.")
-        abimees = sorted((t["etat"], c, C.TUILES[t["type"]]["couche"]) for c, t in self.vaisseau.tuiles() if t["etat"] < 1000 and self.vaisseau.dehors(c, t))
+        abimees = sorted((t["etat"], c, C.TUILES[t["type"]]["couche"]) for c, t in self.vaisseau.tuiles() if t["etat"] < 980 and self.vaisseau.dehors(c, t))  # on ne sort pas pour une usure ordinaire
         if not abimees:
             raise Interdit("Rien à réparer dehors.")
         valides = sorted((n for n, p in self.equipage.items() if p.get("repos", 0) <= self.jour), key=lambda n: (-self.equipage[n]["technique"], n))[:2]
@@ -543,6 +552,7 @@ class Carriere:
             V.a_quai(self)
             B.a_quai(self)
             P.journee(self)
+            INT.journee(self)
             self._travailler(HEURES_QUAI, False)
             self._rechercher(HEURES_QUAI / 2)
             if self.onu and self.quai > delai and (self.quai - delai) % 5 == 1:
@@ -1074,6 +1084,7 @@ class Carriere:
         if "fait" in m:
             H.fait(self.monde, m["fait"])["porte"] = True
         self.noter(f"Départ de {m['de']} vers {m['vers']} : {m['titre']}.")
+        G.depart(self)
         self._avancer()
 
     def etape(self):
@@ -1087,6 +1098,8 @@ class Carriere:
         def obstacle(c):
             if c.get("exige") and not self.vaisseau.nombre(c["exige"]):
                 return f"il faut : {C.TUILES[c['exige']]['nom'].lower()}"
+            if G.poste_sous_vide(self, c.get("exige")):
+                return f"{C.TUILES[c['exige']]['nom']} en compartiment dépressurisé"
             if -c["effets"].get("credits", 0) > self.credits:
                 return f"il faut {-c['effets']['credits']} crédits"
             if c.get("poste") and not self.postes.get(c["poste"]):
@@ -1096,14 +1109,18 @@ class Carriere:
         return [(c, obstacle(c)) for c in self.etape()["choix"] if c.get("si") in (None, *self.drapeaux)]
 
     def _route(self, jours):
-        for _ in range(jours):
+        while jours > 0:
+            jours -= 1
             self._un_jour()
             self.mission["jours"] += 1
+            PR.surveiller(self)
+            jours += self.mission.pop("retard", 0)  # un moteur a faibli en route
             self._travailler(HEURES_ROUTE, True)
             self._rechercher(HEURES_ROUTE)
             V.journee(self)
             B.journee(self)
             P.journee(self)
+            INT.journee(self)
 
     def _avancer(self):
         m, etapes = self.mission, self.mission["contenu"]["etapes"]
@@ -1202,7 +1219,8 @@ class Carriere:
         touchees = [self.vaisseau.frapper((x, y), int(force * protege))]
         touchees += [self.vaisseau.frapper(c, int(force * protege) // 2) for c in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))]
         touchees = [t for t in touchees if t]
-        lignes = [f"Impact en {x},{y} : {len(touchees)} tuiles touchées, la pire à {min(t['etat'] for t in touchees) // 10} %."]
+        explosions = MA.exploser(self.vaisseau, [(x, y), (x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)])
+        lignes = [f"Impact en {x},{y} : {len(touchees)} tuiles touchées, la pire à {min(t['etat'] for t in touchees) // 10} %." + (" Un réservoir explose." if explosions else "")]
         if sum(not e for _, e in self.vaisseau.compartiments()) > avant:
             jours = 1 if self.postes.get("securite") else 2
             self.mission["duree"] += jours
@@ -1267,6 +1285,8 @@ class Carriere:
             self.noter(f"Amarré à quai : {F.nom(modele).lower()}. Il est à vous, et il y a de quoi réparer.")
         eclat = self.mission.get("eclat") and m.get("niveau", self.rang) >= self.rang - 1  # un exploit trop facile ne compte plus
         self.mission = None
+        self.vie.pop("g_valides", None)
+        self.vie.pop("corps_g", None)
         if eclat:
             self._eclat()
 
