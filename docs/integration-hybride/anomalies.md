@@ -1,11 +1,12 @@
 # Anomalies connues
 
-- L'arrivée de mission suit encore la durée en jours de la carrière. Le vol 3D avance, sans enveloppe 1 km / 2 m/s.
+- L'arrivée exige l'enveloppe de 1 km et 2 m/s. Les jours du contrat restent une estimation : le voyage continue tant que le rendez-vous n'est pas tenu.
+- La trajectoire solaire et le vol local de `Vol3D` décrivent encore deux référentiels. La poussée solaire suit l'accélération obtenue, sans dépasser la poussée du bord.
 - La poussée 3D de *La Parole* reste un peu sous la poussée historique (tuyères déséquilibrées, débattement borné). L'essai hybride tolère 0,01 g.
-- Les quarts bornent le pas par `_pas_possible`, mais le coût reste celui des quarts. Les bottes ne changent pas le trajet. `Simulation3D.chemin` n'est pas le Dijkstra des quarts.
-- Le client Qt refuse le chantier, les brèches d'essai et les livraisons d'essai. Le combat de la page reste le combat historique ; `--desktop` peut ouvrir `Combat3D`.
-- La page et `--desktop` n'ont pas encore le même tableau de combat. `Combat3D` ne retient pas encore les moteurs à la limite de pesée des essais de carrière.
+- Avec le volume ouvert, le trajet des quarts suit le chemin 3D et le coût des prises. Sans volume, la grille historique demeure.
 - Un feu sur une case non praticable est montré sur la case accessible la plus proche.
-- `python3 -m vaisseau` sans option ouvre la carrière. `--texte`, `--combat`, `--abordage`, `--assaut` et `--plan` restent des exercices hors carrière.
+- `python3 -m vaisseau` sans option ouvre la carrière hybride. `--texte`, `--combat`, `--abordage`, `--assaut` et `--plan` restent des exercices hors carrière, encore joignables.
+- La vue 3D de carrière ne dessine une personne que si le capitaine la voit. Le banc `Partie3D` montre encore tout l'équipage du volume.
 - Pendant un combat non clos, l'accueil refuse : « Pas maintenant : on se bat. » Il faut d'abord reprendre la route.
 - Le scénario d'abordage d'essai peut finir en croisement. L'abordage à bord ne commence que si le corsaire l'emporte.
+- *La Parole* de départ reste le plan historique à un étage, 861 t. Le banc à 339 t n'est pas adopté.

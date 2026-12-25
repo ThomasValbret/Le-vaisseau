@@ -35,6 +35,7 @@ class PartieHybride:
         Q.activer(self.c)
         if getattr(self.c, "bord3d", None) is None:
             B3.ouvrir(self.c, (self.c.vie.get("bord3d") if isinstance(self.c.vie, dict) else None))
+        self._preparer_drones()
         self.combat = None
         self.fin_partie = None
         self.delegations = {}
@@ -234,9 +235,11 @@ class PartieHybride:
 
     def navigation(self, actif=True):
         if actif:
-            return self.autoriser_navigation((self.c.vie.get("navigation") or {}).get("delegation") or "prudent")
+            return self.autoriser_navigation(B3.delegation_navigation(self.c) or "prudent")
         self.c.vie.setdefault("navigation", {})["delegation"] = None
         self.delegations["navigation"] = None
+        if getattr(self.c, "bord3d", None) is not None:
+            self.c.bord3d.arreter()
         return None
 
     def autoriser_navigation(self, mode="prudent"):
@@ -246,15 +249,9 @@ class PartieHybride:
         self.delegations["navigation"] = mode
         allure = {"prudent": "derive", "rapide": "continue", "economique": "longue_derive"}[mode]
         if self.c.mission and self.c.vol:
-            try:
-                self.c.virer(self.c.vol[0], allure)
-            except Exception:
-                pass
+            self.c.virer(self.c.vol[0], allure)
         elif not self.c.mission:
-            try:
-                self.c.voler(None, allure)
-            except Exception:
-                self.c.vie["navigation"]["allure"] = allure
+            self.c.voler(None, allure)
         return mode
 
     def distance(self):
@@ -449,8 +446,12 @@ class PartieHybride:
         connus = self.c.vie.setdefault("drones", {})
         hangars = self.hangars()
         vus = set()
-        for i, brut in enumerate(self._atelier()["drones"]):
-            uid = str(brut.get("id") or brut.get("nom") or i)
+        atelier = self.c.vie.setdefault("quarts", {}).setdefault("atelier", {"plans": {}, "drones": []})
+        for i, brut in enumerate(list(atelier.get("drones") or [])):
+            if not brut.get("id"):
+                self.c.vie["drone_seq"] = int(self.c.vie.get("drone_seq") or 0) + 1
+                brut["id"] = f"dr-{self.c.vie['drone_seq']}"
+            uid = str(brut["id"])
             vus.add(uid)
             if uid in connus and connus[uid].get("statut") in ("perdu", "abandonné", "détruit"):
                 continue
@@ -472,9 +473,7 @@ class PartieHybride:
 
     @property
     def drones_3d(self):
-        if "drones" not in self.c.vie:
-            self._preparer_drones()
-        return self.c.vie["drones"]
+        return self.c.vie.get("drones") or {}
 
     def drones_embarquables(self):
         actifs = {m.uid for m in self.hangars() if m.capable}
@@ -495,7 +494,6 @@ class PartieHybride:
         return [m for m in self.sim.machines.values() if m.objet.type == "hangar" and m.objet.etat >= 300]
 
     def vue_flotte(self):
-        self._preparer_drones()
         r = []
         for uid, d in self.drones_3d.items():
             p = Plan.importer(d["plan"])
@@ -519,7 +517,6 @@ class PartieHybride:
 
     def entretenir_drone(self, uid, nom=None):
         """Répare et recharge un appareil encore au registre. Un drone perdu ne revient pas."""
-        self._preparer_drones()
         d = self.drones_3d.get(str(uid))
         if d is None:
             raise ValueError("Cet appareil n'est pas au registre.")

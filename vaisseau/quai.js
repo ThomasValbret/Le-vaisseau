@@ -1,6 +1,7 @@
 "use strict";
 /* À quai : le chantier, où l'on pose le vaisseau case par case, et les vaisseaux que l'on peut obtenir. */
 const pose = {outil: "poser", tuile: "pont", materiau: {}, coin: null, sous: null, famille: null};
+const ordreChantier = {tuile: "pont", case: "2,2", coin: "", materiau: "acier"};
 let vueDe = null;
 const nombre = v => v.toLocaleString("fr", {maximumFractionDigits: 4});
 const surQuai = plus => demander({type: "quai", ...plus});
@@ -22,6 +23,7 @@ function panneauChantier() {
   return [el("h2", {textContent: `Chantier, ${c.lieu}, niveau ${c.niveau}`}), el("p", {}, el("b", {textContent: `${etat.credits.toLocaleString("fr")} crédits. `}), `Cale de ${c.cale[0]} cases sur ${c.cale[1]}.`), c.refus ? el("p", {className: "mal", textContent: c.refus}) : null,
     el("div", {className: "ligne"}, bouton("Poser", () => changer({outil: "poser"}), {"aria-pressed": !retire}), bouton("Démonter", () => changer({outil: "retirer"}), {"aria-pressed": retire}), bouton("Défaire", () => surQuai({faire: "defaire"}), {disabled: !c.nombre}), bouton("Tout annuler", () => surQuai({faire: "annuler"}), {disabled: !c.nombre})),
     el("p", {className: "doux", textContent: "Cliquez une case, puis la case opposée pour remplir un rectangle. Deux clics au même endroit : une seule case."}),
+    ...commandesChantier(),
     retire ? null : el("div", {className: "prop plat"}, el("b", {textContent: t.nom}), el("span", {className: "doux", textContent: [t.effet, "se pose " + (t.place.startsWith("sur") ? t.place : `: ${t.place}`)].filter(Boolean).join(", ") + "."}),
       el("div", {className: "ligne"}, liste(m.cle, Object.fromEntries(t.matieres.map(x => [x.cle, x.nom])), v => { pose.materiau[t.cle] = v; afficher(); }, "Matériau"), el("span", {textContent: `${m.prix.toLocaleString("fr")} crédits, ${nombre(m.tonnes)} t` + (m.heures ? `, ${nombre(m.heures)} h` : "")})), m.refus ? el("span", {className: "mal", textContent: m.refus}) : null),
     ...(retire ? [] : c.palette.map(f => el("details", {open: f.nom === ouverte, ontoggle: e => { if (e.target.open) pose.famille = f.nom; }}, el("summary", {textContent: f.nom}), el("div", {className: "palette"}, f.tuiles.map(x => bouton(x.nom, () => changer({tuile: x.cle, famille: f.nom}), {"aria-pressed": x === t, className: x.matieres.every(y => y.refus) ? "terne" : "", title: matiereDe(x).refus || x.effet || x.nom})))))),
@@ -29,6 +31,17 @@ function panneauChantier() {
     table(c.nombre ? ["", "Maintenant", "Ensuite"] : ["", ""], c.bilan.map(b => { const d = v => `${nombre(b.nom === "Accélération" ? v : Math.round(v))} ${b.unite}`; return ligne(b.nom, d(b.avant), ...(c.nombre ? [b.avant === b.apres ? el("span", {className: "doux", textContent: "="}) : el("b", {className: b.mal ? "mal" : "", textContent: d(b.apres)})] : [])); })),
     ...c.problemes.map(p => el("p", {className: "mal", textContent: p})), c.nombre ? bouton(`Faire les travaux (${c.jours} jours)`, () => taper("finir"), {className: "fort"}) : null,
     Object.keys(c.stock).length ? el("p", {className: "doux", textContent: "En soute : " + Object.entries(c.stock).map(([k, n]) => `${nombre(n)} t de ${k.toLowerCase()}`).join(", ") + ". Ce stock sert avant tout achat."}) : null];
+}
+function commandesChantier() {
+  const champ = (cle, nom) => el("label", {}, nom, el("input", {value: ordreChantier[cle], "aria-label": nom, oninput: e => { ordreChantier[cle] = e.target.value; }}));
+  const poser = () => {
+    const morceaux = [ordreChantier.tuile, ordreChantier.case, ordreChantier.coin, ordreChantier.materiau].map(s => String(s || "").trim()).filter(Boolean);
+    taper("poser " + morceaux.join(" "));
+  };
+  return [el("h3", {textContent: "Ordre sans dessin"}),
+    el("p", {className: "doux", textContent: "Le même chantier se commande par tuile et coordonnées. Le dessin du plan reste disponible."}),
+    el("div", {className: "ligne"}, champ("tuile", "Tuile"), champ("case", "Case"), champ("coin", "Coin opposé"), champ("materiau", "Matériau")),
+    el("div", {className: "ligne"}, bouton("Poser", poser), bouton("Démonter cette case", () => taper("retirer " + ordreChantier.case.trim())), bouton("Réparer", () => taper("reparer")), bouton("Finir les travaux", () => taper("finir")))];
 }
 function poserIci(a, b) {
   if (!etat.chantier || a < 0 || b < 0 || a >= rendu.plan.largeur || b >= rendu.plan.hauteur) return;

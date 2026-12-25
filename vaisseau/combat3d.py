@@ -213,18 +213,6 @@ class Combat3D(Bataille):
         return ax,ay
 
     def _mouvement_bord(self,elan):
-        if getattr(self.carriere,"c",None) is not None:
-            # En carrière, la pesée et la limite d'accélération sont celles du combat historique.
-            # Le volume continue d'avancer ; la position tactique suit l'ordre de combat.
-            self.nous.avancer(*elan)
-            self.sim.avancer(1)
-            self.acc_nous=hypot(*elan)
-            self._relire()
-            self._avant_sante={u:q["sante"] for u,q in self.p.equipage.items()}
-            self._avant_montures={x["id"]:x["etat"] for x in self.montures}
-            self._avant_radiateurs=self.radiateurs
-            self._avant_chaleur=self.chaleur
-            return
         s=self.sim;v=s.vol
         demande=mul(add(mul(self.ex,elan[0]),mul(self.ey,elan[1])),1000)
         inverse=(v.attitude[0],*mul(v.attitude[1:],-1))

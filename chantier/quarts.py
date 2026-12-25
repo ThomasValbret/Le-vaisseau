@@ -186,16 +186,20 @@ class Plan:
                 continue
             route = []
             ok = True
+            cout = 0.0
+            precedent = brut[0]
             for p in brut[1:]:
                 k = inverse.get(tuple(p))
                 if k is None or k not in self.sol:
                     ok = False
                     break
+                cout += 2 + (0 if sim.respirable(p) else 12) + (2 if p in sim.portes and not sim.portes[p] else 0) + sim._cout_prise(p, bottes, prehension)
+                precedent = p
                 if not route or route[-1] != k:
                     route.append(k)
-            if ok and (meilleur is None or len(route) < len(meilleur)):
-                meilleur = route
-        return meilleur
+            if ok and (meilleur is None or cout < meilleur[0]):
+                meilleur = (cout, route)
+        return None if meilleur is None else meilleur[1]
 
 
 def _nouveau(case):
@@ -527,24 +531,87 @@ def _nom_du_pas(plan, g):
     for nom, autre in plan.c.vie["quarts"]["gens"].items():
         if autre is g:
             return nom
-    return None
+    return getattr(plan, "marcheur", None)
+
+
+def _cout_pas(plan, case):
+    """Coût d'une case. Sans volume, une case vaut deux, comme le pas nominal."""
+    sim = getattr(plan.c, "bord3d", None)
+    if sim is None:
+        return 2.0
+    from . import bord3d as B3
+    from . import pesanteur as PS
+    p = B3.case_volume(plan.c, case)
+    if p is None or p not in sim.gaz:
+        return 8.0
+    nom = getattr(plan, "marcheur", None)
+    bottes = PS.bottes_de(plan.c, nom) if nom else False
+    prehension = 1000
+    if nom and nom in ((plan.c.vie.get("sante") or {}).get("gens") or {}):
+        cap = SA.capacites(plan.c, nom)
+        prehension = min(cap["prehension_gauche"], cap["prehension_droite"], cap["manipulation"])
+    return 2 + (0 if sim.respirable(p) else 12) + (2 if p in sim.portes and not sim.portes[p] else 0) + sim._cout_prise(p, bottes, prehension)
+
+
+def _trajet_calme(plan, g, cases):
+    """Une avance agrégée ne saute un danger encore présent sur le trajet."""
+    if OB.etat(plan.c)["feux"]:
+        return False
+    ici = tuple(g["case"])
+    route = [tuple(k) for k in g.get("chemin") or ()] or list(plan.chemin(ici, cases, getattr(plan, "marcheur", None)) or ())
+    sim = getattr(plan.c, "bord3d", None)
+    if sim is None:
+        return True
+    from . import bord3d as B3
+    for case in [ici, *route]:
+        p = B3.case_volume(plan.c, case)
+        if p is None or p not in sim.gaz or not sim.respirable(p):
+            return False
+        if p in sim.portes and not sim.portes[p]:
+            return False
+    return True
+
+
+def _pas_encore_possible(plan, depuis, vers):
+    if vers not in plan.sol:
+        return False
+    return vers in plan.voisines(depuis) or vers == depuis
 
 
 def _aller(plan, g, cases, allure=PAS):
-    """Avance d'une minute vers la plus proche de ces cases. Vrai une fois sur place."""
+    """Avance vers la plus proche de ces cases. Le coût physique règle la distance. Vrai une fois sur place."""
     ici = tuple(g["case"])
     if ici in cases:
         g["chemin"] = []
         return True
-    if plan.dt * allure >= 200:  # en tant de minutes on traverse n'importe quel vaisseau : le trajet exact ne compte plus
+    if plan.dt * allure >= 200 and _trajet_calme(plan, g, cases):
         la = [k for k in cases if k in plan.ilot(ici)]
         g["chemin"] = []
         if la:
             g["case"] = list(min(la, key=lambda k: (ecart(k, ici), k)))
         return bool(la)
+    if g["chemin"]:
+        suivant = tuple(g["chemin"][0])
+        if not _pas_encore_possible(plan, ici, suivant):
+            g["chemin"] = []
     if not g["chemin"] or tuple(g["chemin"][-1]) not in cases or tuple(g["chemin"][0]) not in plan.sol:
-        g["chemin"] = [list(k) for k in plan.chemin(ici, cases, _nom_du_pas(plan, g)) or ()]
-    pas, g["chemin"] = g["chemin"][:allure * plan.dt], g["chemin"][allure * plan.dt:]
+        g["chemin"] = [list(k) for k in plan.chemin(ici, cases, getattr(plan, "marcheur", None)) or ()]
+    budget = allure * plan.dt * 2
+    pas = []
+    while g["chemin"]:
+        suivant = tuple(g["chemin"][0])
+        if not _pas_encore_possible(plan, tuple(g["case"]) if not pas else tuple(pas[-1]), suivant):
+            g["chemin"] = []
+            break
+        cout = _cout_pas(plan, suivant)
+        if pas and cout > budget:
+            break
+        if not pas and cout > budget:
+            break
+        budget -= cout
+        pas.append(g["chemin"].pop(0))
+        if budget <= 0:
+            break
     if pas:
         g["trace"] += pas
         g["case"] = pas[-1]
@@ -990,6 +1057,19 @@ def _evenement(type_, texte, qui=None, g=None, pause=False):
     return {"type": type_, "texte": texte, "qui": qui, "case": g and g["case"], "pause": pause}
 
 
+def _constater_deces(c):
+    """Un décès physiologique devient un fait de carrière, une seule fois."""
+    gens = ((c.vie.get("sante") or {}).get("gens") or {})
+    morts = [nom for nom, p in gens.items() if p.get("decede") and not p.get("carriere") and (nom == c.capitaine["nom"] or nom in c.equipage)]
+    morts.sort(key=lambda nom: nom == c.capitaine["nom"])
+    for nom in morts:
+        cause = gens[nom].get("cause") or "des suites de ses blessures"
+        c.mourir(None if nom == c.capitaine["nom"] else nom, cause)
+        if nom in gens:
+            gens[nom]["carriere"] = True
+    return bool(morts)
+
+
 def _pressant(c):
     """Vrai quand chaque minute compte : un feu, quelqu'un que l'on porte ou qui attend qu'on le porte."""
     gens = c.vie["quarts"]["gens"]
@@ -1011,6 +1091,9 @@ def avancer(c, minutes=1, pas=1):
         from . import bord3d as B3
         B3.avancer(c, dt)
         SA.avancer(c, int(dt))
+        if _constater_deces(c):
+            plan = Plan(c)
+            _accorder(c, plan)
         jouees += dt
         debut = INT.minute(c)
         minutes -= dt
@@ -1019,6 +1102,9 @@ def avancer(c, minutes=1, pas=1):
                 evenements.append(_evenement("lits", f"Plus de lit pour {nom}, qui guérira moins bien sur sa couchette. À vous de dire qui garde l'infirmerie.", nom, q["gens"][nom], pause=True))
         _envies(c, plan)
         for nom, g in q["gens"].items():
+            plan.marcheur = nom
+            if ((c.vie.get("sante") or {}).get("gens") or {}).get(nom, {}).get("decede"):
+                continue
             for m in g["messages"]:
                 m["dans"] -= dt
                 if m["dans"] <= 0:

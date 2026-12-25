@@ -15,8 +15,12 @@ except ImportError as e:
         raise
     QApplication=None
 
+from chantier import bord3d as B3
+from chantier import cameras as CAM
 from chantier.spatial3d import Plan3D,Cellule,Surface,Vol3D
+from chantier.simulation3d import Simulation3D
 from vaisseau.partie3d import Partie3D
+from vaisseau.partie_hybride import PartieHybride
 
 
 @unittest.skipIf(QApplication is None,"PySide6 indisponible")
@@ -32,7 +36,7 @@ class AtelierQt3D(unittest.TestCase):
         self.assertTrue(v.propulseurs)
         self.assertTrue(p.cases)
         self.assertTrue(any(x.accessible for x in p.cases.values()))
-        a=Atelier3D(p,v)
+        a=Atelier3D(p,v,partie=Partie3D(Simulation3D(p,v)))
         a.show();self.app.processEvents()
         self.assertFalse(a.toile.grab().isNull())
         a.toile.changer_angle(4)
@@ -67,7 +71,6 @@ class AtelierQt3D(unittest.TestCase):
             volumes=[]
             meuble((0,0,0),Objet("Lit",n,0,"arrime","couchette"),n,lambda *x:volumes.append(x))
             self.assertGreater(len(volumes),10)
-        from vaisseau.partie_hybride import PartieHybride
         p=PartieHybride.nouvelle("decor");a=Atelier3D(p.sim.plan,p.sim.vol,partie=p)
         a.show();self.app.processEvents()
         self.assertEqual(a.toile.mode,"coupe")
@@ -91,10 +94,35 @@ class AtelierQt3D(unittest.TestCase):
         self.assertEqual(x,portrait("Maud","machines"))
         self.assertNotEqual(x,portrait("Maud","machines",blesse=True))
 
+    def test_la_carriere_ne_montre_que_ce_que_le_capitaine_voit(self):
+        p=PartieHybride.nouvelle("brouillard")
+        a=Atelier3D(p.sim.plan,p.sim.vol,partie=p)
+        self.assertIsNotNone(a.toile.connus)
+        self.assertIn(p.capitaine,a.toile.connus)
+        self.assertLessEqual(a.toile.connus,set(p.sim.plan.gens))
+        vues,_,_=CAM.regard(p.c)
+        cache=next(n for n in p.c.vie["quarts"]["gens"] if n!=p.capitaine)
+        loin=next(k for k in p.c.vaisseau.cases if k not in vues)
+        p.c.vie["quarts"]["gens"][cache]["case"]=list(loin)
+        volume=B3.case_volume(p.c,loin)
+        if volume is not None and cache in p.sim.plan.gens:
+            p.sim.plan.gens[cache].case=tuple(volume)
+        a.synchroniser();a.actualiser()
+        self.assertNotIn(cache,a.toile.connus)
+        a.personne.setCurrentText(cache)
+        self.assertIn("hors de vue",a.info_personne.text())
+        self.assertNotIn("santé",a.info_personne.text())
+        banc=Atelier3D(p.sim.plan,p.sim.vol,partie=Partie3D(p.sim))
+        self.assertIsNone(banc.toile.connus)
+        self.assertIsNone(banc.toile.cases_vues)
+        a.close();banc.close()
+
     def test_banc_independant(self):
         p=Plan3D();p.cases[(0,0,0)]=Cellule(surfaces=[Surface((0,0,1))])
         v=Vol3D(1000)
-        a=Atelier3D(p,v)
+        with self.assertRaises(ValueError):
+            Atelier3D(p,v)
+        a=Atelier3D(p,v,partie=Partie3D(Simulation3D(p,v)))
         a.pas.setValue(2)
         a.avancer()
         self.assertEqual(a.vol.propre,2)

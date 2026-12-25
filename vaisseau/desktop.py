@@ -403,7 +403,7 @@ class Fenetre(QMainWindow):
         l.addWidget(vertical, 1)
         bas = QHBoxLayout()
         self.saisie = QLineEdit()
-        self.saisie.setPlaceholderText("Commande du bord : aide, etat, postes, repas, depeches…")
+        self.saisie.setPlaceholderText("Commande du bord : aide, etat, postes, repas, poser, depeches…")
         self.saisie.returnPressed.connect(self.envoyer)
         bas.addWidget(self.saisie, 1)
         self._bouton(bas, "Envoyer", self.envoyer)
@@ -858,6 +858,10 @@ class Fenetre(QMainWindow):
             self._label(l, texte(p.get("obstacles")) or "Départ possible.")
             self._bouton(l, "Partir", lambda: self.ligne("partir"), not p.get("obstacles"))
             self._cmds(l, [("Réparer", "reparer"), ("Finir travaux", "finir"), ("Renoncer", "renoncer")])
+            self._label(l, "Chantier : le dessin n'est pas nécessaire. Une tuile se pose aussi par coordonnées.")
+            self._bouton(l, "Poser une tuile", self.poser_tuile)
+            self._bouton(l, "Démonter une case", self.demonter_case)
+            self._bouton(l, "Aménagements", lambda: self.ligne("amenagements"))
             self._label(l, p.get("recommandation") or "")
             self._label(l, p.get("fragile") or "")
             vols = [("auto","Laisser faire le pilote")] + [(v["cle"],v["texte"]) for v in p["vols"] if not v.get("refus")]
@@ -875,6 +879,16 @@ class Fenetre(QMainWindow):
             self._bouton(l, "Modifier une tourelle", lambda: self.choix("Tourelle", [(i,f"{i+1} · {k}") for i,k in enumerate(arm["montees"])], lambda i: self.choix("Canon", [(x["cle"],x["nom"]) for x in arm["canons"]], lambda k: self._tourelle(arm,i,k))))
             self._arbre(l, arm, "Armement")
         self._acceleration(l, e.get("elan", {}), lambda g: self.agir({"type":"depasser","g":g}))
+
+    def poser_tuile(self):
+        texte, ok = QInputDialog.getText(self, "Poser une tuile", "Tuile, case et matériau. Exemple : cloison 5,5")
+        if ok and texte.strip():
+            self.ligne("poser " + texte.strip())
+
+    def demonter_case(self):
+        texte, ok = QInputDialog.getText(self, "Démonter une case", "Case. Exemple : 5,5")
+        if ok and texte.strip():
+            self.ligne("retirer " + texte.strip())
 
     def _soute(self, a, k):
         soute = {x["cle"]: x["nombre"] for x in a["missiles"]}

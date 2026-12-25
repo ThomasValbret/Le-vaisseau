@@ -18,11 +18,13 @@ Le catalogue (`fixe`, `sanglee`, …) fait foi. Sur *La Parole*, qui vit en apes
 
 ## La Parole à trois ponts
 
-Le dossier `docs/a-faire` dit que les trois ponts conviennent, à condition de remettre cabine, capteur, soutes et masse du catalogue. Le plan `la_parole()` du banc 3D a maintenant une cabine, un capteur et quatre soutes, et pèse 339 t contre 861 t pour le départ converti. Accorder la masse reviendrait à redessiner ce plan ou le départ. La carrière garde le plan historique de *La Parole*, converti sans l'aplatir.
+Le dossier `docs/a-faire` dit que les trois ponts conviennent, à condition de remettre cabine, capteur, soutes et masse du catalogue. Le plan `la_parole()` du banc 3D a une cabine, un capteur et quatre soutes, et pèse 339 t contre 861 t pour le départ converti. Il n'est pas adopté.
+
+Un pliage du plan historique en trois ponts a été mesuré. Déplacer les cases garde la masse, mais ouvre 21 cases de passage sur le vide. Sceller ces coupes ajoute 22 coques, soit 173 t : le bilan passe de 861 t à 1 034 t, et les dix durées de voyage changent. Une seule tonne de plus suffit déjà à changer une durée. Empiler des salles au-dessus du plan actuel ajoute des ponts et fait passer le bilan à 899 t. Aucun de ces accords ne garde à la fois la masse, les locaux et les durées. La flotte n'est pas redessinée. La carrière garde le plan historique de *La Parole*, jouable, converti sans l'aplatir.
 
 ## Santé
 
-En quarts, `chantier/sante.py` porte la blessure. Une lésion de bord ne saigne pas : le repos se lit sur le dommage réversible, et le lit ou le soin accélèrent cette cicatrisation. Une carrière encore en jours, sans corps suivis, garde le repos historique. Une sanction peut encore écrire un repos sans lésion.
+En quarts, `chantier/sante.py` porte la blessure. Une lésion de bord ne saigne pas : le repos se lit sur le dommage réversible, et le lit ou le soin accélèrent cette cicatrisation. La carrière jouable ouvre les quarts et suit les corps : le repos en jours n'y est pas l'autorité. Une carrière encore en jours, sans corps suivis, garde le repos historique. Une sanction peut encore écrire un repos sans lésion ; le corps sain reste la lecture de la blessure.
 
 ## TypeScript
 

@@ -106,7 +106,7 @@ function afficherAccueil() {
         bouton("Reprendre", () => demander({type: "partie", faire: "reprendre", fichier: fichier.value.trim() || "partie.json"})))),
     el("div", {className: "carte"}, el("h2", {textContent: "Scénarios d'essai"}), el("p", {className: "doux", textContent: "Ils utilisent le même moteur. Ils ne remplacent pas la carrière."}),
       ...(e.scenarios || []).map(s => el("div", {className: "ligne", style: "margin:6px 0"}, el("span", {style: "flex:1"}, el("b", {textContent: s.nom}), el("br"), el("span", {className: "doux", textContent: s.texte})), bouton("Ouvrir", () => demander({type: "partie", faire: "scenario", scenario: s.id, graine: graine.value.trim() || s.graine, fichier: fichier.value.trim() || "partie.json"}))))),
-    el("div", {className: "carte"}, el("h2", {textContent: "Aide"}), el("p", {textContent: "Espace met en pause. Les touches 1 à 6 règlent l'allure. Le champ de commande accepte les ordres du bord : etat, postes, repas, gravite, monde, aide."}),
+    el("div", {className: "carte"}, el("h2", {textContent: "Aide"}), el("p", {textContent: "Espace met en pause. Les touches 1 à 6 règlent l'allure. Le champ de commande accepte les ordres du bord : etat, postes, repas, gravite, monde, poser, aide."}),
       el("p", {className: "doux", textContent: "Ce que vous ne savez pas encore n'est pas affiché. Un dossier montre les formations et une appréciation ; le reste se découvre."})));
 }
 function afficher() {
@@ -308,7 +308,7 @@ function port() {
     el("h3", {textContent: "Proposé par ce port"}), ...p.missions.map(m => el("div", {style: "margin-bottom:9px"}, el("div", {className: "ligne"}, el("b", {style: "flex:1", textContent: `${m.titre}, vers ${m.vers}`}), bouton("Accepter", () => taper("accepter " + m.n), {disabled: p.attend.choisie})), el("span", {className: "doux", textContent: `${m.paie} crédits, ${m.delai} jours. ${m.ordre}`})))];
 }
 function decision() {
-  const d = etat.decision, saisie = el("input", {placeholder: "Commande : etat, technos, nommer armement Nour, aide…", "aria-label": "Commande", autocomplete: "off"});
+  const d = etat.decision, saisie = el("input", {placeholder: "Commande : etat, technos, poser cloison 5,5, aide…", "aria-label": "Commande", autocomplete: "off"});
   const formulaire = el("form", {className: "saisie", onsubmit: ev => { ev.preventDefault(); const v = saisie.value.trim(); if (v) { saisie.value = ""; saisie.blur(); taper(v); } }}, saisie, bouton("Envoyer", null, {type: "submit"}));
   if (d) return [el("h2", {textContent: "Votre décision"}), el("p", {textContent: d.texte}), el("div", {className: "choix"}, d.choix.map(c => bouton(c.texte + (c.combat ? "  [combat]" : "") + (c.obstacle ? `  (${c.obstacle})` : ""), () => taper(String(c.n)), {disabled: !!c.obstacle}))), formulaire];
   return [el("h2", {textContent: "Dernière réponse"}), ecrit(etat.console.at(-1) || "Rien encore."), formulaire];

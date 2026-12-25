@@ -571,7 +571,7 @@ class Carriere:
                 F.restaurees(self, t)
             return
         ancienne = self._appliquer(self.vaisseau, t)
-        if getattr(self, "bord3d", None) is not None:
+        if self.bord and getattr(self, "bord3d", None) is not None:
             B3.actualiser(self)
         if ancienne:  # on récupère la moitié du matériau
             tonnes, _ = recette(ancienne["type"], ancienne["materiau"])
@@ -629,10 +629,11 @@ class Carriere:
                 self.noter("L'ONU s'impatiente : 1 crédit relationnel perdu.")
 
     def estimer(self):
-        """Jours de chantier restants, calculés avec les vraies règles."""
+        """Jours de chantier restants, sur une copie. La partie réelle, son volume et ses gens ne bougent pas."""
         essai = copy(self)
-        essai.bord, essai.journal, essai.vaisseau = None, [], self.vaisseau.copie()
-        essai.travaux, essai.equipage, essai.stock, essai.poses = (deepcopy(x) for x in (self.travaux, self.equipage, self.stock, self.poses))
+        essai.bord, essai.bord3d, essai.journal, essai.vaisseau = None, None, [], self.vaisseau.copie()
+        essai.travaux, essai.equipage, essai.stock, essai.poses, essai.vie, essai.capitaine = (
+            deepcopy(x) for x in (self.travaux, self.equipage, self.stock, self.poses, self.vie, self.capitaine))
         jours = 0
         while essai.travaux and jours < 400:
             essai._travailler(HEURES_QUAI, False)

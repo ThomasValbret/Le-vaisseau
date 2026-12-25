@@ -297,17 +297,23 @@ class Jeu:
                     if pris + escadrille.places(self.plan) > escadrille.places_du_bord(export):
                         raise Interdit("Il n'y a pas assez de place dans les hangars.")
                     cout, neuf = self.plan.prix, self.plan.exporter()
+                    c.vie["drone_seq"] = int(c.vie.get("drone_seq") or 0) + 1
+                    neuf["id"] = f"dr-{c.vie['drone_seq']}"
                     drones.append(neuf)
                 else:
                     n = d["n"]
                     if isinstance(n, bool) or not isinstance(n, int) or not 0 <= n < len(drones):
                         raise Interdit("Ce drone n'est pas au hangar.")
-                    p = Plan.importer(drones[n])
+                    brut = drones[n]
+                    p = Plan.importer(brut)
                     if faire == "reparer":
                         cout = escadrille.cout_reparation(p)
                         for x in p.pieces:
                             x["etat"] = 1000
-                        drones[n] = p.exporter()
+                        repare = p.exporter()
+                        if isinstance(brut, dict) and brut.get("id"):
+                            repare["id"] = brut["id"]
+                        drones[n] = repare
                     else:
                         cout = -p.prix * escadrille.etat(p) // 2000        # la moitié de ce qui vaut encore quelque chose
                         del drones[n]
@@ -470,7 +476,8 @@ class Jeu:
              "travail": [{k: v for k, v in t.items() if k != "retard"} | {"retard": t["retard"] > 25} for t in Q.tableau(c)] if m else [], "rythme": c.vie["rythme"],
              "quarts": {k: f"{k}, lever à {v // 60} h" for k, v in Q.QUARTS.items()}, "taches": {k: t["nom"] for k, t in V.TACHES.items() if k in V.besoins(c)},
              "infirmerie": INF.vue(c, plan), "objets": self._objets(plan, vu), "cameras": self._cameras(vu, lieux), "officiers": [{"poste": p, "titre": C.POSTES[p]["nom"], "nom": n, "gens": len(Q.service(c, p))} for p, n in noms.items() if n in c.equipage], "besoins": self._besoins(), "elan": self._elan(),
-             "bord3d": B3.vue(c),
+             "bord3d": B3.vue(c, {n for n, vu_g in vu["gens"].items() if vu_g is None or n == c.capitaine["nom"]},
+                              {tuple(p) for case in (*vu["cases"], *vu["formes"]) if (p := B3.case_volume(c, case)) is not None}),
              "journal": [f"Jour {j} : {t}" for j, t in c.journal[-40:]], "choix": espace.choix()}
         if m:
             r["mission"] = {"titre": m["contenu"]["titre"], "de": m["contenu"]["de"], "vers": m["contenu"]["vers"], "jours": m["jours"], "duree": m["duree"], "ordre": m["contenu"].get("ordre", ""),
