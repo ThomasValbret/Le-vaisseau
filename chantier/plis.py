@@ -318,7 +318,7 @@ def _lecture(c, etape):
     elif autre and g != COGITATEUR:  # un cogitateur ne récite que l'acte
         somme = 0 if autre is promis else _somme(m, autre)
         choix.append(_c(f"Lire la version voulue par {autre['nom']}", "Personne ne bronche. L'équipage, lui, avait lu l'autre.", livrer=["changee", autre["qui"]], tenir=True, confiance_tous=-25, **({"credits": somme} if somme else {})))
-    return {**etape, "texte": f"{m['vers']}. La salle est pleine. « {m['objet']} » : c'est ce que l'on attend de vous.{info}", "choix": [*choix, cote]}
+    return {**etape, "texte": f"{m['vers']}. La salle est pleine. « {m['objet']} » : c'est ce que l'on attend de vous.{info}", "choix": choix if c.onu and not promis and etat == "intacte" else [*choix, cote]}  # un garant ne ment que si on le lui a demandé
 
 
 def _vrai(c, m):

@@ -14,6 +14,7 @@ from societe.reseau import entente
 
 from . import allegeance as A
 from . import contenu as C
+from . import fautes as F
 from . import histoire as H
 from . import travaux as T
 from .conversions import choix as _c
@@ -237,6 +238,7 @@ def _reveler(c, g):
         return None
     _juger(c, g, 0.5, 12)
     A.grief(c, "arme", f"vous avez caché des {W.REGIMES[g][0]} à bord")
+    F.apprendre(c, F.commettre(c, "arme", 72, f"avoir caché des {W.REGIMES[g][0]} à bord"), "un contrôle de la soute", annoncer=False)
     fermes = [l for l in C.LIEUX if A.arme_refusee(c, l)]
     return f"{H.maj(n['texte'])}." + (f" Ports fermés : {', '.join(fermes)}. Pour y revenir : desarmer {g}." if fermes else "")
 

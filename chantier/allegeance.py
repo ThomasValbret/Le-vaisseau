@@ -35,6 +35,8 @@ def refuse(c, lieu):
     """Ce port est-il fermé au vaisseau ? La Ceinture ne refuse personne."""
     if arme_refusee(c, lieu):
         return True
+    if c.societe.get("capitaine", {}).get("acces", {}).get(lieu, -1) >= c.jour:  # accordé par radio, voir communications
+        return False
     f, a = C.LIEUX[lieu]["faction"], c.allegeance
     if a["statut"] == "onu" or f in ("Ceinture", a["camp"]):
         return False

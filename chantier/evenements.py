@@ -259,6 +259,7 @@ NOMS = {  # ce que dit le titre, selon le type d'évènement
     "deuil": "deuil", "detresse": "habitat en détresse",
     "loi": "nouvelle loi", "mesure": "mesure d'exception", "abrogation": "loi abrogée", "interdiction": "interdiction", "querelle": "querelle technique", "attentat": "attentat", "soulevement": "soulèvement",
     "emeute": "émeute", "purge": "purge", "epidemie": "épidémie", "exode": "exode", "panique": "panique", "fuite_cerveaux": "départ des savants", "renouveau": "renouveau", "communaute": "communauté",
+    "traite_humaine": "traite", "revolte_serfs": "révolte", "affranchissement": "affranchissement",
     "scandale": "scandale", "colere": "colère",
 }
 
