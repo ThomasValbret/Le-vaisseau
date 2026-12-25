@@ -4,7 +4,7 @@
 
 ## X-T5 · Vivarium, cuve cryogénique et coffre blindé
 
-- **État** — Règles et essais publiés le 25/12 (`382f60a`). Raccord en attente des PR 22 et 24 et de la localisation des supports sur le plan.
+- **État** — Règles et essais publiés le 25/12 (`382f60a`). Raccord en attente des PR 22 et 24 et de la localisation des supports sur le plan. Essais de combinaison dans X-M20.
 - **But** — Valider l’arrimage, les capacités et les conditions propres aux trois supports déjà au catalogue.
 - **Branche** — `thomas-codex-froid`, à la suite de X-T4.
 - **Fichiers réservés** — `chantier/rangements/`, `docs/rangements.md`, `tests/test_rangements_specialises.py`. Les fichiers partagés restent soumis au partage C-M35 à C-M37.
