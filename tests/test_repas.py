@@ -6,6 +6,7 @@ from copy import deepcopy
 
 from chantier import objets_bord, quarts, repas
 from chantier.carriere import Carriere
+from chantier.vaisseau import Interdit
 
 
 class Reserve:
@@ -235,3 +236,198 @@ class Repas(unittest.TestCase):
         del d.equipage[nom]
         repas.journee(d, 1, reserve.prendre)
         self.assertNotIn(nom, d.vie["repas"]["gens"])
+
+    def test_urgence_ne_saute_le_repas_que_des_personnes_mobilisees(self):
+        c, reserve = en_route(), Reserve(30)
+        mobilise = next(iter(c.equipage))
+        autre = c.capitaine["nom"]
+        repas.declarer_urgence(c, "feu-1", [mobilise], repas.HORAIRES["matin"], 600, "incendie")
+        repas.avancer(c, 0, repas.HORAIRES["matin"], reserve.prendre)
+        _, gens = repas._personnes(c, 0)
+        for p in gens.values():
+            p.update(faim=100, minute=repas.HORAIRES["matin"])
+        service = repas.avancer(c, repas.HORAIRES["matin"], 1, reserve.prendre)[0]
+        self.assertIn(mobilise, service["sautes_urgence"])
+        self.assertNotIn(mobilise, service["servis"])
+        self.assertIn(autre, service["servis"])
+        self.assertEqual(service["mobilises"], [mobilise])
+        self.assertEqual(c.vie["repas"]["urgences"]["feu-1"]["reports"][mobilise], ["0:matin"])
+
+    def test_reprise_hors_creneau_apres_urgence_et_prelevement_reel(self):
+        c, reserve = en_route(), Reserve(30)
+        mobilise = next(iter(c.equipage))
+        repas.declarer_urgence(c, "avarie-1", [mobilise], 360, 600, "avarie")
+        resultats = repas.avancer(c, 0, 601, reserve.prendre)
+        reprises = [s for s in resultats if s["creneau"] == "rattrapage"]
+        self.assertEqual(len(reprises), 1)
+        self.assertIn(mobilise, reprises[0]["servis"])
+        self.assertEqual(reprises[0]["urgence"], "avarie-1")
+        self.assertTrue(c.vie["repas"]["urgences"]["avarie-1"]["rattrape"])
+        self.assertEqual(repas.avancer(c, 0, 601, reserve.prendre), [])
+        self.assertEqual(repas.resume(c, 601)["rattrapages"], 1)
+
+    def test_urgence_ouverte_puis_levee_declenche_la_reprise(self):
+        c, reserve = en_route(), Reserve(30)
+        mobilise = next(iter(c.equipage))
+        repas.declarer_urgence(c, "abordage-sortant", [mobilise], 360, nature="abordage")
+        repas.avancer(c, 0, 361, reserve.prendre)
+        repas.lever_urgence(c, "abordage-sortant", 480)
+        resultats = repas.avancer(c, 361, 120, reserve.prendre)
+        self.assertTrue(any(s["creneau"] == "rattrapage" and s["urgence"] == "abordage-sortant" for s in resultats))
+        with self.assertRaises(Interdit):
+            repas.lever_urgence(c, "abordage-sortant", 500)
+
+    def test_urgence_finie_a_l_heure_du_collectif_ne_double_pas_le_repas(self):
+        c, reserve = en_route(), Reserve(30)
+        mobilise = next(iter(c.equipage))
+        repas.declarer_urgence(c, "combat-1", [mobilise], 360, repas.HORAIRES["midi"], "combat")
+        resultats = repas.avancer(c, 0, repas.HORAIRES["midi"] + 1, reserve.prendre)
+        self.assertFalse(any(s["creneau"] == "rattrapage" for s in resultats))
+        self.assertNotIn(mobilise, resultats[0]["servis"])
+        self.assertIn(mobilise, resultats[1]["servis"])
+
+    def test_effort_soutenu_augmente_les_besoins_et_provoque_une_carence(self):
+        actif, calme = en_route(), en_route()
+        nom = next(iter(actif.equipage))
+        for jour in range(10):
+            repas.enregistrer_effort(actif, nom, jour, 8 * 60, "intense")
+            repas.journee(actif, jour, lambda n: n)
+            repas.journee(calme, jour, lambda n: n)
+        a = actif.vie["repas"]["gens"][nom]
+        b = calme.vie["repas"]["gens"][nom]
+        self.assertGreater(a["carences"]["energie"], 0)
+        self.assertGreater(a["carences"]["sodium"], 0)
+        self.assertEqual(b["carences"]["energie"], 0)
+        self.assertEqual(b["carences"]["sodium"], 0)
+        self.assertEqual(a["carences"]["vitamine_c"], b["carences"]["vitamine_c"])
+
+    def test_effort_modere_ne_change_pas_le_besoin_en_vitamines(self):
+        c = en_route()
+        nom = c.capitaine["nom"]
+        repas.avancer(c, 0, 1, lambda n: n)
+        _, gens = repas._personnes(c, 0)
+        avant = repas._besoins_nutritionnels(c, nom, gens[nom], 0)
+        repas.enregistrer_effort(c, nom, 0, 240, "moderee")
+        apres = repas._besoins_nutritionnels(c, nom, gens[nom], 0)
+        self.assertGreater(apres["energie"], avant["energie"])
+        self.assertGreater(apres["proteines"], avant["proteines"])
+        self.assertEqual(apres["vitamine_c"], avant["vitamine_c"])
+        self.assertEqual(apres["vitamine_b12"], avant["vitamine_b12"])
+        with self.assertRaises(Interdit):
+            repas.enregistrer_effort(c, nom, 0, 60, "inventee")
+
+    def test_trois_repas_ne_carentent_pas_un_bord_bien_nourri(self):
+        c = en_route()
+        for jour in range(90):
+            repas.journee(c, jour, lambda n: n)
+        for p in c.vie["repas"]["gens"].values():
+            self.assertTrue(all(x == 0 for x in p["carences"].values()))
+            self.assertTrue(all(p["reserves"][k] > 0 for k in repas.NUTRIMENTS))
+
+    def test_carence_specifique_est_cachee_puis_diagnostiquee_selon_l_examen(self):
+        c = en_route()
+        nom = c.capitaine["nom"]
+        repas.avancer(c, 0, 1, lambda n: n)
+        _, gens = repas._personnes(c, 0)
+        gens[nom]["reserves"]["vitamine_c"] = 0
+        gens[nom]["carences"]["vitamine_c"] = 20
+        self.assertEqual(repas.resume(c, 1)["personnes"][nom]["carences"], {})
+        self.assertEqual(repas.diagnostiquer(c, nom, 0, 0), [])
+        trouves = repas.diagnostiquer(c, nom, 0, 1000)
+        self.assertEqual([x["nutriment"] for x in trouves], ["vitamine_c"])
+        self.assertIn("vitamine_c", repas.resume(c, 1)["personnes"][nom]["carences"])
+        self.assertIn("Vitamine C", repas.commande(c, [], 1))
+
+    def test_prescription_exige_un_diagnostic(self):
+        c = en_route()
+        nom = c.capitaine["nom"]
+        with self.assertRaises(Interdit):
+            repas.prescrire(c, nom, "vitamine_c", 0, doses=1, jours=2)
+        with self.assertRaises(Interdit):
+            repas.diagnostiquer(c, "inconnu", 0, 1000)
+
+    def test_traitement_cible_consomme_les_supplements_et_fait_regresser_la_carence(self):
+        c, reserve = en_route(), Reserve(20)
+        nom = c.capitaine["nom"]
+        repas.avancer(c, 0, 1, reserve.prendre)
+        _, gens = repas._personnes(c, 0)
+        gens[nom]["reserves"]["vitamine_c"] = 0
+        gens[nom]["carences"]["vitamine_c"] = 48
+        repas.diagnostiquer(c, nom, 0, 1000)
+        repas.prescrire(c, nom, "vitamine_c", 0, doses=3, jours=2)
+        appels = []
+
+        def fournir(personne, nutriment, nombre):
+            appels.append((personne, nutriment, nombre))
+            return nombre
+
+        repas.journee(c, 0, reserve.prendre, prendre_supplements=fournir)
+        repas.journee(c, 1, reserve.prendre, prendre_supplements=fournir)
+        self.assertEqual(appels, [(nom, "vitamine_c", 3), (nom, "vitamine_c", 3)])
+        self.assertEqual(gens[nom]["traitements"], {})
+        self.assertEqual(gens[nom]["carences"]["vitamine_c"], 0)
+        self.assertEqual(repas.carences(c, nom), {})
+        self.assertEqual(c.vie["repas"]["hier_traitements"][0]["recu"], 3)
+
+    def test_traitement_sans_stock_reste_a_faire_et_peut_etre_arrete(self):
+        c = en_route()
+        nom = c.capitaine["nom"]
+        repas.avancer(c, 0, 1, lambda n: n)
+        _, gens = repas._personnes(c, 0)
+        gens[nom]["carences"]["fer"] = 30
+        repas.diagnostiquer(c, nom, 0, 1000)
+        repas.prescrire(c, nom, "fer", 0, doses=1, jours=3)
+        repas.journee(c, 0, lambda n: n, prendre_supplements=lambda n, k, d: 0)
+        self.assertEqual(gens[nom]["traitements"]["fer"]["reste"], 3)
+        self.assertEqual(c.vie["repas"]["hier_traitements"], [{"nom": nom, "nutriment": "fer", "demande": 1, "recu": 0}])
+        repas.arreter_traitement(c, nom, "fer")
+        self.assertEqual(gens[nom]["traitements"], {})
+
+    def test_nutrition_suit_capitaine_equipage_et_passagers(self):
+        c = en_route()
+        c.mission["contenu"]["passagers"] = 2
+        repas.journee(c, 0, lambda n: n)
+        for nom in repas._presents(c):
+            p = c.vie["repas"]["gens"][nom]
+            self.assertEqual(set(p["reserves"]), set(repas.NUTRIMENTS))
+            self.assertEqual(set(p["carences"]), set(repas.NUTRIMENTS))
+
+    def test_urgences_nutrition_et_traitements_identiques_a_toutes_les_vitesses(self):
+        lent, rapide, groupe = en_route(), en_route(), en_route()
+        stocks = [Reserve(50) for _ in range(3)]
+        supplements = [[], [], []]
+        resultats = []
+        for i, c in enumerate((lent, rapide, groupe)):
+            nom = next(iter(c.equipage))
+            repas.declarer_urgence(c, "feu", [nom], 360, 600, "incendie")
+            repas.enregistrer_effort(c, nom, 0, 120, "intense")
+            repas.avancer(c, 0, 1, stocks[i].prendre)
+            _, gens = repas._personnes(c, 0)
+            gens[nom]["carences"]["vitamine_c"] = 20
+            repas.diagnostiquer(c, nom, 0, 1000)
+            repas.prescrire(c, nom, "vitamine_c", 0, doses=1, jours=2)
+
+        def fournir(i):
+            def stock(nom, nutriment, nombre):
+                supplements[i].append((nom, nutriment, nombre))
+                return nombre
+            return stock
+
+        resultats.append(repas.avancer(rapide, 1, 2 * repas.JOUR - 1, stocks[1].prendre,
+                                       prendre_supplements=fournir(1)))
+        resultats.append([s for minute in range(1, 2 * repas.JOUR)
+                          for s in repas.avancer(lent, minute, 1, stocks[0].prendre,
+                                                 prendre_supplements=fournir(0))])
+        resultats.append([s for jour in range(2)
+                          for s in repas.journee(groupe, jour, stocks[2].prendre,
+                                                 prendre_supplements=fournir(2))])
+        self.assertEqual(resultats[0], resultats[1])
+        self.assertEqual(resultats[0], resultats[2])
+        self.assertEqual(rapide.vie["repas"], lent.vie["repas"])
+        self.assertEqual(rapide.vie["repas"], groupe.vie["repas"])
+        self.assertEqual(supplements[0], supplements[1])
+        self.assertEqual(supplements[0], supplements[2])
+        json.dumps(rapide.exporter(), ensure_ascii=False)
+        d = Carriere.importer(json.loads(json.dumps(rapide.exporter())))
+        self.assertEqual(d.vie["repas"], rapide.vie["repas"])
+        self.assertEqual(repas.journee(d, 1, stocks[1].prendre), [])
