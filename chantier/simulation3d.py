@@ -89,6 +89,7 @@ class Simulation3D:
         self.cible_rotation=ZERO
         self.preparation=True
         self.machines={}
+        self.masse_plan=plan.masse_ajoutee
         self.zones=[]
         self.zone_case={}
         self.fuites={}
@@ -134,6 +135,12 @@ class Simulation3D:
 
     def reconcilier(self,initial=False):
         """Découverte déterministe des instances, conservation de l'état des anciennes."""
+        delta=self.plan.masse_ajoutee-self.masse_plan
+        if delta:
+            self.vol.masse_seche=max(1.,self.vol.masse_seche+delta)
+            x,y,z=[max(2.,(b-a+1)*PAS) for a,b in self.plan.bornes()]
+            self.vol.inertie=tuple(self.vol.masse*d/12 for d in (y*y+z*z,x*x+z*z,x*x+y*y))
+            self.masse_plan=self.plan.masse_ajoutee
         accessibles={c for c,v in self.plan.cases.items() if v.accessible}
         self.gaz={c:self.gaz.get(c,AIR if initial else ZERO) for c in sorted(accessibles)}
         self.vies={n:self.vies.get(n,Vie()) for n in self.plan.gens}
@@ -197,10 +204,10 @@ class Simulation3D:
     def _air_lie(self,a,b):
         return self.plan.libre(a,b) and not any(c in self.portes and not self.portes[c] for c in (a,b))
 
-    def _ouverture_vide(self,c,d):
+    def _ouverture_vide(self,c,d,ignorer_porte=False):
         q=add(c,d);v=self.plan.cases.get(q);s=self.plan.cases[c].surface(mul(d,-1))
         if s and s.ferme:return False
-        if c in self.portes and not self.portes[c]:return False
+        if not ignorer_porte and c in self.portes and not self.portes[c]:return False
         if v is None or v.type=="exterieur":return True
         return v.type in ("coque","chassis") and v.etat<300
 
@@ -228,7 +235,7 @@ class Simulation3D:
         if ouvrir:
             voisins=[add(c,d) for d in AXES if add(c,d) in self.gaz and self.plan.libre(c,add(c,d))]
             ps=[self.p(x) for x in [c,*voisins]]
-            if any(self._ouverture_vide(c,d) for d in AXES) or max(ps)-min(ps)>P_PORTE:
+            if any(self._ouverture_vide(c,d,True) for d in AXES) or max(ps)-min(ps)>P_PORTE:
                 raise ValueError("Sas/porte verrouillé par écart de pression")
             # Refus également si l'ouverture d'un sas expose directement le vide.
             for d in AXES:
@@ -247,6 +254,54 @@ class Simulation3D:
         else:cell.surfaces.append(Surface(n,cell.materiau,etat=0))
         if q in self.plan.cases and self.plan.cases[q].type=="coque":self.plan.cases[q].etat=0
         self.noter(f"Brèche en {c}, face {n}");self.reconcilier()
+
+    def poser(self,c,o):
+        """Montage intérieur ou extérieur ; enregistre aussitôt la machine."""
+        f=fiche(o)
+        if f.get("lieu")!="exterieur":
+            self.plan.poser(c,o);self.reconcilier();self.alimenter();return c
+        from .spatial3d import Cellule
+        cell=self.plan.cases[c]
+        if cell.etat<300:raise ValueError("Support endommagé")
+        q=add(c,mul(o.face,-1))
+        if q in self.plan.cases:raise ValueError("Face extérieure occupée")
+        if o.prix>self.plan.budget:raise ValueError("Crédits insuffisants")
+        direction=f.get("axe",o.face)
+        if (f.get("poussee") or f.get("jet") or f.get("lateral")) and not self.plan.jet_libre(self.plan.position(q),direction):
+            raise ValueError("Le jet traverse la coque")
+        if cell.accessible:
+            surface=cell.surface(o.face)
+            if not surface or not surface.ferme:raise ValueError("Monter la machine sur une paroi intacte")
+        self.plan.cases[q]=Cellule("exterieur",o.materiau,o.nom,1000,objets=[o])
+        self.plan.budget-=o.prix;self.plan.masse_ajoutee+=o.masse
+        self.reconcilier();self.alimenter()
+        return q
+
+    def colmater(self,c,n):
+        n=tuple(n);cell=self.plan.cases[c];surface=cell.surface(n)
+        if not surface or surface.etat>=300:raise ValueError("Aucune brèche sur cette face")
+        if self.stock("composants")<1:raise ValueError("Il faut un composant")
+        q=add(c,mul(n,-1))
+        self.prendre("composants",1);surface.etat=1000;surface.ouverture=False
+        if q in self.plan.cases and self.plan.cases[q].type=="coque":
+            self.plan.cases[q].etat=1000
+        self.reconcilier();self.noter("Colmatage : "+str(c))
+
+    def fermer_enveloppe(self):
+        """Ajoute uniquement les faces manquantes ; ne répare pas les brèches."""
+        lot=[]
+        for c,cell in self.plan.cases.items():
+            if not cell.accessible:continue
+            for d in AXES:
+                n=mul(d,-1);q=add(c,d)
+                if (q not in self.plan.cases or self.plan.cases[q].type=="exterieur") and not cell.surface(n):
+                    lot.append((cell,n))
+        cout=20*len(lot)
+        if cout>self.plan.budget:raise ValueError("Devis insuffisant : "+str(cout)+" crédits")
+        for cell,n in lot:cell.surfaces.append(Surface(n,cell.materiau))
+        self.plan.budget-=cout;self.plan.masse_ajoutee+=100*len(lot)
+        self.reconcilier();self.noter(f"Enveloppe : {len(lot)} faces ajoutées")
+        return len(lot)
 
     def allumer(self,c):
         if not self.respirable(c):raise ValueError("Atmosphère insuffisante")
@@ -372,7 +427,7 @@ class Simulation3D:
         v.avance+=dt
         while len(chemin)>1:
             q=chemin[1]
-            duree=2+(2 if q in self.portes and not self.portes[q] else 0)
+            duree=2+(0 if self.respirable(q) else 12)+(2 if q in self.portes and not self.portes[q] else 0)
             if v.avance<duree:break
             if not self._pas_possible(g.case,q,not self.respirable(g.case)):v.avance=0;break
             v.avance-=duree;g.case=q;chemin=chemin[1:]
@@ -399,7 +454,7 @@ class Simulation3D:
 
     def _protege(self,g,grav):
         for o in self.plan.cases[g.case].objets:
-            if o.type==g.protection and o.face==g.face and o.etat>=300 and min(o.retenue,VARIANTES[o.variante]["charge"])>=norme(grav)/G:
+            if o.type==g.protection and o.face==g.face and o.actif and o.etat>=300 and self.plan.cases[g.case].surface(o.face) and self.plan.cases[g.case].surface(o.face).ferme and min(o.retenue,VARIANTES[o.variante]["charge"])>=norme(grav)/G:
                 return dot(grav,mul(g.face,-1))>=.8*norme(grav)
         return False
 
@@ -419,7 +474,7 @@ class Simulation3D:
             candidats=[]
             for m in self.machines.values():
                 o=m.objet
-                if o.type not in PROTECTIONS or o.etat<300 or (m.case,o.face) in occupes or not self.respirable(m.case):continue
+                if not o.retenue or not o.actif or o.etat<300 or (m.case,o.face) in occupes or not self.respirable(m.case):continue
                 s=self.plan.cases[m.case].surface(o.face)
                 if not s or not s.ferme:continue
                 grav=pesanteur(prevu,self.plan.position(m.case),self.plan.tambour)
@@ -433,14 +488,14 @@ class Simulation3D:
                     g.face=m.objet.face;g.protection=m.objet.type;v.tache="attaché : prêt"
             else:v.tache="sécurité : aucune protection accessible"
 
-    def _services(self,dt,preparation,engages=()):
+    def _services(self,dt,preparation,engages=(),prevu=None):
         occupes=defaultdict(int)
         for nom,g,v in self._vivants():
             if nom in engages:continue
-            if preparation:
-                if g.protection or v.tache.startswith(("mise en sécurité","sécurité","préparation","attaché")):continue
+            if preparation and self.respirable(g.case):continue
             if g.protection:
                 if norme(pesanteur(self.vol,self.plan.position(g.case),self.plan.tambour))>1.2*G:continue
+                if prevu and self._protege(g,pesanteur(prevu,self.plan.position(g.case),self.plan.tambour)) and norme(pesanteur(prevu,self.plan.position(g.case),self.plan.tambour))>.3*G:continue
                 g.protection=""
             if norme(pesanteur(self.vol,self.plan.position(g.case),self.plan.tambour))>1.2*G:
                 v.tache="immobile : accélération";continue
@@ -511,7 +566,7 @@ class Simulation3D:
         """Interventions prioritaires, stock limité. Réparation locale, pas de téléportation."""
         reserves=set();engages=set()
         for nom,g,v in self._vivants():
-            if g.protection or v.ordre is not None or not self.respirable(g.case) or v.tache.startswith(("mise en sécurité","sécurité","préparation","attaché")):continue
+            if g.protection or v.ordre is not None or not self.respirable(g.case):continue
             options=[]
             if self.stock("extincteur")>0:
                 for c,feu in self.feux.items():
@@ -576,7 +631,9 @@ class Simulation3D:
         Une seule direction dans le cône de chaque tuyère et un gaz [0,1].
         """
         ps=self.vol.propulseurs
-        if not ps:return {}
+        if not ps:
+            self.erreur_pilotage=float(bool(norme(self.cible_acc) or norme(self.cible_rotation)))
+            return {}
         masse=self.vol.masse
         force=mul(self.cible_acc,masse)
         alpha=tuple(clamp((a-b)/5,-.05,.05) for a,b in zip(self.cible_rotation,self.vol.omega))
@@ -634,9 +691,10 @@ class Simulation3D:
     def _vol(self,dt,cmds,prevu,alertes):
         feu=any(f>.3 for f in self.feux.values())
         dangereux=[n for n,g,v in self._vivants() if not self._sur(g,prevu)]
-        if dangereux or feu:
+        atmos=any(not self.respirable(g.case) for n,g,v in self._vivants())
+        if dangereux or feu or atmos or self.chaleur>100:
             if any(g>0 for g,d in cmds.values()):
-                alertes.append("Poussée suspendue : "+("incendie" if feu else "équipage non prêt ("+", ".join(dangereux)+")"))
+                alertes.append("Poussée suspendue : "+("incendie" if feu else "atmosphère dangereuse" if atmos else "surchauffe" if self.chaleur>100 else "équipage non prêt ("+", ".join(dangereux)+")"))
             cmds={p.source:(0.,p.axe) for p in self.vol.propulseurs}
         essai=self.prevision(cmds)
         essai.avancer(dt)
@@ -655,7 +713,7 @@ class Simulation3D:
             self._securiser(prevu,dt,{(g.case,g.face) for n,g,v in self._vivants() if g.protection})
         engages=self._interventions(dt) if not preparation else set()
         # Les interventions et la préparation réservent les personnes pour ce pas.
-        self._services(dt,preparation,engages)
+        self._services(dt,preparation,engages,prevu)
         self._incendies(dt)
         alertes=[]
         if any(self.fuites.values()):alertes.append(f"Dépressurisation : {sum(bool(x) for x in self.fuites.values())} zone(s)")
@@ -665,6 +723,8 @@ class Simulation3D:
         if self.mode=="auto" and self.erreur_pilotage>.1:alertes.append("Consigne de vol hors capacité de l'agencement")
         for k in ("rations","eau"):
             if self.stock(k)<=1e-6:alertes.append("Stock épuisé : "+k)
+        self.alimenter()
+        cmds=self._consignes();prevu=self.prevision(cmds)
         self._vol(dt,cmds,prevu,alertes)
         # Bilan thermique de jeu, sans prétendre modéliser les watts de chaque local.
         h=self.reseau["chaleur"]+sum(self.machines[p.source].fiche.get("chaleur",0)*p.gaz for p in self.vol.propulseurs if p.source in self.machines)
@@ -677,6 +737,9 @@ class Simulation3D:
         for m in self.machines.values():
             if passif(m.fiche):continue
             if not m.capable and m.fiche.get("air"):alertes.append("Recycleur indisponible")
+        for m in self.machines.values():
+            if passif(m.fiche):alertes.append("Équipement sans service simulé : "+m.objet.nom)
+            elif any(m.fiche.get(k) for k in ("poussee","jet","lateral")) and not any(p.source==m.uid for p in self.vol.propulseurs):alertes.append("Propulseur sans fiche de jet complète : "+m.objet.nom)
         self._alerter(alertes)
 
     def avancer(self,dt):
@@ -688,7 +751,7 @@ class Simulation3D:
             # Un pas atomique : restaurer la simulation et ses ressources.
             avant=self.exporter()
             try:self._pas(h)
-            except (ValueError,OverflowError):
+            except Exception:
                 self._restaurer(avant);raise
             restant-=h
         return self.tableau()

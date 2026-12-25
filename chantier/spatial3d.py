@@ -324,7 +324,7 @@ class Objet:
     @property
     def prix(self): return round(self.prix_base*VARIANTES[self.variante]["prix"],2)
     @property
-    def retenue(self): return PROTECTIONS.get(self.type,(0,0))[1]
+    def retenue(self): return self.capacites.get("retenue_g",PROTECTIONS.get(self.type,(0,0))[1])
 
 
 @dataclass
@@ -384,7 +384,7 @@ class Plan3D:
             if not cell.accessible: continue
             for d in AXES:
                 n=mul(d,-1)
-                if add(c,d) not in p.cases and not cell.surface(n):
+                if (add(c,d) not in p.cases or p.cases[add(c,d)].type=="exterieur") and not cell.surface(n):
                     cell.surfaces.append(Surface(n,cell.materiau))
         if p.cases:
             p.origine=tuple((min(c[i] for c in p.cases)+max(c[i] for c in p.cases))*PAS/2 for i in range(3))

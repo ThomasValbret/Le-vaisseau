@@ -29,7 +29,7 @@ ROLES = {
 # Vitesses de jet de substitution NON inventées pour les jets historiques
 # incomplets : une fiche doit les fournir explicitement.
 NOMBRES = {"energie","energie_moteurs","chaleur","evacue","air","commande","protection",
-           "poussee","jet","ejection","angle","lateral","tonnes","priorite"}
+           "poussee","jet","ejection","angle","lateral","tonnes","priorite","retenue_g"}
 DICTIONNAIRES = {"services","production","consommation","stockage"}
 SCALAIRES = {"vide","lieu","carburant","source","axe","chambre"}
 INCONNUS = set()
@@ -85,4 +85,4 @@ def priorite(f):
 
 def passif(f):
     return not any(f.get(k) for k in ("energie","energie_moteurs","air","commande","protection",
-        "services","production","stockage","evacue","poussee","jet","lateral","tonnes"))
+        "services","production","stockage","evacue","poussee","jet","lateral","tonnes","retenue_g"))
