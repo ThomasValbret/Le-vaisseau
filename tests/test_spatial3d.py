@@ -1,0 +1,79 @@
+import json
+import math
+import unittest
+from chantier.spatial3d import *
+
+
+class Physique3D(unittest.TestCase):
+    def test_derivation_relativiste(self):
+        v=Vol3D(1e6,{"test":1e9})
+        # Test analytique du boost à accélération propre constante.
+        v.acceleration=(G,0,0)
+        v.u=(C*math.sinh(1),0,0)
+        self.assertAlmostEqual(v.gamma,math.cosh(1))
+        self.assertLess(norme(v.vitesse),C)
+        # Départ sans moteur : dérive, temps propre dilaté.
+        v.avancer(10)
+        self.assertAlmostEqual(v.temps,10*math.cosh(1),places=7)
+        self.assertAlmostEqual(v.position[0],10*C*math.sinh(1),places=5)
+        self.assertEqual(v.acceleration,ZERO)
+
+    def test_poussee_et_ergols(self):
+        p=Propulseur("moteur",ZERO,(-1,0,0),10000,3000,"gaz",0,1)
+        v=Vol3D(1000,{"gaz":1000},propulseurs=[p])
+        v.avancer(1)
+        self.assertLess(v.vitesse[0],0)
+        self.assertGreater(v.acceleration[0]*-1,5)
+        self.assertGreater(pesanteur(v,ZERO)[0],0)
+        self.assertLess(v.ergols["gaz"],1000)
+        with self.assertRaises(ValueError): p.regler(1,(0,1,0))
+
+    def test_couple_sans_translation(self):
+        p=Propulseur("gauche",(2,0,0),(0,1,0),100,1000,"gaz",0,1)
+        q=Propulseur("droite",(-2,0,0),(0,-1,0),100,1000,"gaz",0,1)
+        v=Vol3D(1000,{"gaz":100},(1e4,1e4,1e4),[p,q])
+        v.avancer(1)
+        self.assertAlmostEqual(norme(v.vitesse),0)
+        self.assertGreater(v.omega[2],0)
+        self.assertAlmostEqual(hypot(*v.attitude),1)
+
+    def test_tambour_et_bottes(self):
+        v=Vol3D(1000)
+        t=Tambour((1,0,0),ZERO,math.sqrt(G/10)*60/(2*math.pi),0,10,5)
+        self.assertAlmostEqual(pesanteur(v,(0,10,0),t)[1],G)
+        self.assertEqual(pesanteur(v,(6,10,0),t),ZERO)
+        p=Plan3D(); p.cases[(0,0,0)]=Cellule(surfaces=[Surface((1,0,0)),Surface((0,1,0),"aluminium")])
+        p.gens["A"]=Personne("A",(0,0,0))
+        p.orienter("A",(1,0,0),v)
+        with self.assertRaises(ValueError): p.orienter("A",(0,1,0),v)
+        self.assertEqual(pesanteur(v,ZERO),ZERO)
+
+
+class Chantier3D(unittest.TestCase):
+    def test_niveaux_passage_et_montage(self):
+        p=Plan3D(); p.budget=1000
+        p.cases[(0,0,0)]=Cellule(surfaces=[Surface((0,0,1))])
+        self.assertEqual(p.ajouter_niveau(2,0),1)
+        with self.assertRaises(ValueError): p.chemin((0,0,0),(0,0,1))
+        p.ajouter_surface((0,0,1),(0,0,1),ouverture=True)
+        self.assertEqual(len(p.chemin((0,0,0),(0,0,1))),2)
+        p.ajouter_surface((0,0,0),(1,0,0))
+        o=Objet("console",(1,0,0),100,"renforce")
+        p.poser((0,0,0),o)
+        self.assertEqual(p.budget,810)
+        with self.assertRaises(ValueError): p.poser((0,0,0),o)
+        copie=Plan3D.importer(json.loads(json.dumps(p.exporter())))
+        self.assertEqual(copie.exporter(),p.exporter())
+
+    def test_protection(self):
+        p=Plan3D(); p.budget=2000
+        c=(0,0,0); p.cases[c]=Cellule(surfaces=[Surface((1,0,0))])
+        p.gens["A"]=Personne("A",c)
+        v=Vol3D(1000,acceleration=(5*G,0,0))
+        self.assertTrue(p.risques(v))
+        p.poser(c,Objet("caisson",(1,0,0),950,"renforce","caisson"))
+        p.attacher("A","caisson")
+        self.assertFalse(p.risques(v))
+
+
+if __name__=="__main__": unittest.main()
