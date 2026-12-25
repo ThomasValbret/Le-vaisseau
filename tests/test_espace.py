@@ -189,6 +189,18 @@ class Armes(unittest.TestCase):
 
 
 class Pupitres(unittest.TestCase):
+    def test_sans_officier_nomme_un_pupitre_propose(self):
+        p = Partie("officiers")
+        nom = p.nom(p.vivants()[0])
+        b = E.Bataille(p, "fusion", "aucune", "chasseur", bord=BORD, noms={"securite": nom})
+        self.assertEqual(b.modes["defense"], "officier")
+        self.assertEqual(b.modes["machines"], "valider")
+        with self.assertRaises(OrdreInvalide):
+            b.confier("machines", "officier")
+        b.affecter("machines", b.postes["defense"])
+        self.assertEqual(b.modes["defense"], "valider")
+        b.confier("machines", "officier")
+
     def test_un_officier_nomme_prend_son_poste(self):
         p = Partie("g")
         nom = p.equipage[2]["nom"]
