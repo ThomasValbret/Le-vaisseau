@@ -33,6 +33,7 @@ class Vaisseau:
     def __init__(self, cases, largeur, hauteur):
         self.largeur, self.hauteur = largeur, hauteur
         self.amenagements = []  # salles et matériel de objets/, voir amenagement.py
+        self.servent = ((), ())  # aménagements en marche au dernier calcul des effets
         self.effets = {}  # {grandeur: %} des technologies installées, voir savoir.py
         self.cases = cases  # {(x, y): {"structure": tuile|None, "equipement": tuile|None}}
 

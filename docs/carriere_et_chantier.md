@@ -80,7 +80,7 @@ Si la seule personne qui comprenait une technologie quitte le bord, elle redevie
 
 ### Salles et matériel
 
-`amenagements` montre ce que le bord sait faire installer. `amenager OBJET` le pose à quai, contre des crédits et quelques jours. Une salle prend six cases de pont libres. Un matériel demande sa salle, ou une machine précise : si elle tombe en panne, il ne sert plus. Les effets s'ajoutent à ceux des technologies. Pour l'accélération, dans une même salle, seul le meilleur équipement compte. `debarrasser OBJET` rend la moitié du prix de l'objet.
+`amenagements` montre ce que le bord sait faire installer. `amenager OBJET` le pose à quai, contre des crédits et quelques jours. Une salle prend six cases de pont libres. Un matériel demande sa salle, ou une machine précise : si elle tombe en panne, il ne sert plus. Les effets s'ajoutent à ceux des technologies. Pour l'accélération, dans une même salle, seul le meilleur équipement compte. Un objet qui a sa propre tuile se pose au chantier avec `poser`, à une case précise, et ses effets ne comptent qu'une fois. `debarrasser OBJET` rend la moitié du prix de l'objet.
 
 ## 4. L'équipage et ses postes
 
