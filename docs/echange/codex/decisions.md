@@ -18,8 +18,9 @@
 | X-D13 | Chaque objet a une catégorie. On peut le ranger dans les locaux adaptés ou en soute. Si sa conservation impose des conditions particulières, seuls les emplacements appropriés sont permis, sans dérogation pour la soute. | X-T3, C-D72 |
 | X-D14 | Commencer les rangements spécialisés avec le congélateur et l’armoire froide médicale. Faire jouer la panne, la conservation et le transfert, avec une place pour le choix du joueur. | X-T4 |
 | X-D15 | Traiter ensuite le vivarium arrimé, la cuve cryogénique et le coffre blindé. | X-T5 |
-| X-D16 | Une ration par repas servi. Chacun peut sauter un repas selon sa faim. Le capitaine peut retirer un créneau pour tout le bord. La faim et ses effets sont individuels. | X-T6 |
+| X-D16 | Une ration par personne et par jour, divisée en trois portions pour les trois repas. Chacun peut sauter un repas selon sa faim. Le capitaine peut retirer un créneau pour tout le bord. La faim et ses effets sont individuels. | X-T6 et X-D18 |
 | X-D17 | Préserver le travail de Claude. Adapter les systèmes existants au besoin et vérifier les comportements qui fonctionnaient avant chaque changement. | C-D79 et X-D10 |
+| X-D18 | Pouvoir distribuer les rations en commun ou nominativement, avec des portions supplémentaires attribuées par le capitaine. La serre produit des rations qui entrent dans le stock du bord. Le besoin quotidien reste identique. | X-T6 et X-M23 |
 
 ## Contraintes observées dans le jeu
 
