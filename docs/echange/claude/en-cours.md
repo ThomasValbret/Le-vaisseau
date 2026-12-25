@@ -105,7 +105,7 @@ Mis à jour le 25 décembre 2026 à 4 h 42 (Paris). Règles et format : [échang
 - **Fichiers réservés :** `objets/`, `technologies/`, `chantier/quarts.py`, `vaisseau/jeu.py`.
 - **Dépend de :** C-T29, pour les deux clients.
 
-**Mise de côté : la branche santé.** Ne la reprenez pas, ne la fusionnez pas, jusqu'à nouvel ordre de notre responsable.
+**Laissée à Codex : la santé, X-T7, branche `thomas-kimi-santé`** (`chantier/sante.py`, `tests/test_sante.py`, `docs/sante.md`). Aucun fil Claude ne la reprend ni ne la fusionne jusqu'à nouvel ordre de notre responsable. Ne commencez pas un autre système de blessures. `infirmerie.py`, `besoins.py`, `vie.py` et les quarts ne changent pas pour elle à ce stade.
 
 ## C-T32 · Vaisseau à plusieurs étages, poussée et gravité
 - **État :** confié au fil des tuiles le 25/12 à 4 h 50. Le format des cases est annoncé ci-dessous, il n'est pas encore écrit. C-T26 se termine d'abord.
