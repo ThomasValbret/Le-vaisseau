@@ -56,6 +56,38 @@ class AtelierQt3D(unittest.TestCase):
         self.assertFalse(a.toile.grab().isNull())
         a.close()
 
+    def test_decor_detaille(self):
+        from vaisseau.desktop_decor3d import meuble,base_face
+        from chantier.spatial3d import AXES,Objet,dot
+        for n in AXES:
+            u,v=base_face(n)
+            self.assertEqual(dot(u,n),0);self.assertEqual(dot(v,n),0)
+            volumes=[]
+            meuble((0,0,0),Objet("Lit",n,0,"arrime","couchette"),n,lambda *x:volumes.append(x))
+            self.assertGreater(len(volumes),10)
+        p=Partie3D.nouvelle("decor");a=Atelier3D(p.sim.plan,p.sim.vol,partie=p)
+        a.show();self.app.processEvents()
+        self.assertEqual(a.toile.mode,"coupe")
+        detail=a.toile.grab().toImage()
+        a.toile.couche("detail",False);self.app.processEvents()
+        simple=a.toile.grab().toImage()
+        self.assertNotEqual(detail,simple)
+        a.toile.couche("detail",True)
+        a.toile.basculer("orbite");self.app.processEvents()
+        self.assertFalse(a.toile.grab().isNull())
+        a.close()
+
+    def test_textures_et_portraits(self):
+        from vaisseau.desktop_textures3d import texture
+        from vaisseau.desktop_sprites3d import portrait
+        a=texture("acier","#536677","sol",(0,0,0),10)
+        b=texture("regolithe","#536677","sol",(0,0,0),3)
+        self.assertNotEqual(a,b)
+        x=portrait("Maud","machines")
+        self.assertEqual((x.width(),x.height()),(12,16))
+        self.assertEqual(x,portrait("Maud","machines"))
+        self.assertNotEqual(x,portrait("Maud","machines",blesse=True))
+
     def test_banc_independant(self):
         p=Plan3D();p.cases[(0,0,0)]=Cellule(surfaces=[Surface((0,0,1))])
         v=Vol3D(1000)

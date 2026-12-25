@@ -24,6 +24,16 @@ jobs:
       - run: python -m pip install -r requirements-desktop.txt
       - run: python -m compileall -q chantier vaisseau tests
       - run: python -m unittest -v tests.test_spatial3d tests.test_simulation3d tests.test_campagne3d tests.test_navigation3d tests.test_carte3d tests.test_technologies3d tests.test_desktop_3d
+      - name: Captures réelles du client Qt
+        if: always()
+        run: python -m vaisseau.captures3d captures-3d
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vues-playtest-3d
+          path: captures-3d/
+          if-no-files-found: error
+          retention-days: 30
   reference-2d:
     if: github.event_name == 'workflow_dispatch'
     # Non bloquant : ce client est archivé et n'est plus le jeu actif.

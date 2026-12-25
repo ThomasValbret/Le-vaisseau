@@ -46,3 +46,22 @@ Le bouton Carte du système ouvre une carte Qt orientable : sept couches, vues X
 ## Recherche et équipement
 
 Le panneau Technologies reprend le catalogue, les prérequis, les offres par port et les états de savoir de technologies/Bord. Un achat consomme des crédits ou de l'influence ; une installation réserve des composants et du travail. Le travail avance seulement lorsqu'un équipier disponible rejoint un atelier opérationnel (ou l'archive pour les études et petites interventions). Le temps est celui du bord. Les effets effectivement mappés modifient les fiches du moteur 3D : énergie, chaleur, air, poussée, éjection, capacité des réservoirs et vivres. Les valeurs sont recalculées depuis les fiches de base, jamais cumulées à chaque tick. Les autres effets du catalogue restent à raccorder : la présence d'une technologie ne garantit pas encore que chacun de ses effets soit simulé. Les installations ne remplacent pas automatiquement une géométrie de coque, et les interventions extérieures sont encore traitées depuis l'atelier.
+
+
+## Poste de commandement, flotte et captures
+
+L'intérieur reste visible à gauche ; les onglets de commandement sont à droite. En combat, une vue tactique est ajoutée sous l'intérieur et lit le tableau public de Bataille. Les propulseurs, dommages, chaleur et munitions sont raccordés à Simulation3D. Le panneau Drones permet de commander un modèle connu ou un plan JSON, de suivre les travaux, et d'entretenir les appareils. La formation tactique partage encore une position ; les plans, dégâts, tirs et réserves sont individuels et persistants. Les abordages ne sont pas inclus.
+
+La commande `QT_QPA_PLATFORM=offscreen python -m vaisseau.captures3d captures-3d` produit les captures du client natif et une galerie HTML. Le workflow publie l'archive `vues-playtest-3d` ; son rapport indique les éventuelles vues qui n'ont pas pu être produites. Les hangars et appareils de démonstration sont des fixtures, pas des cadeaux dans la carrière.
+
+
+## Rétablissement du décor intérieur
+
+La vue par étage devient la vue initiale. Les silhouettes vectorielles détaillées du client Qt 2D (lits, consoles, réacteurs, réservoirs, sanitaires, cuisine, etc.) sont réutilisées par desktop_decor3d : leurs primitives sont extrudées sur la véritable face de montage dans le repère du vaisseau. Les fauteuils, caissons, hangars et équipements extérieurs ont également des motifs propres. Les couches Locaux, Équipage, Noms, Matériel, Dégâts et Détail sont indépendantes ; l'option Étage isolé rend la perspective d'un pont lisible. La coque opaque permet toujours l'inspection extérieure. Les personnages sont des silhouettes vectorielles, sans interpolation ni portraits pixel art ; les textures et le véritable tampon de profondeur restent à porter. Aucune règle ni géométrie physique n'a été changée par ce rendu.
+
+
+## Finition visuelle native
+
+Les textures procédurales de rendu.js (teintes de matériaux, rainures, rivets, régolithe, composite, ciel étoilé et lumière atténuée avec l'alimentation) sont adaptées aux polygones des surfaces réelles. Le pixel art 12×16 de personnages.js est porté dans desktop_sprites3d : mêmes palettes, graine et détails de visage, blessures et galons. Les mouvements adjacents observés sont interpolés sans traverser les cloisons ; les sauts de plusieurs cases et changements de tranche ne sont pas inventés par le rendu. Le feu possède un halo et des flammes animées. Les équipements spécialisés ont leurs propres formes ; le hangar reste une représentation de son emplacement, pas un inventaire visuel d'appareils qui ne sont pas réellement présents.
+
+Le rendu reste orthographique logiciel (tri de faces QPainter), pas un moteur GPU à tampon de profondeur. Les stocks de la simulation restent globaux, donc aucun objet de stockage local fictif n'est dessiné. Le décor ne modifie ni les caractéristiques des objets, ni les trajets, ni la géométrie physique.
