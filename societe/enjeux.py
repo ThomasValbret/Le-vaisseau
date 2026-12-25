@@ -1,0 +1,152 @@
+"""Ce qui compte en ce moment, et ce qui arrive si personne ne s'en occupe.
+
+evenements.py dit tout ce qui se passe. Ici, on en tire les grands sujets de l'heure, un par région : la guerre qui vient, ce qui
+manque, ce que l'on ne sait plus croire. Un sujet grandit tant qu'il est nourri, puis on l'oublie. Chaque organisme a ses soucis,
+qui viennent de son métier et de ses valeurs : c'est lui qui cherchera un vaisseau, même pour une affaire qui se passe loin de chez lui.
+
+Les situations les plus graves ont une échéance. Passé ce mois, un autre vaisseau s'en est chargé, ou personne n'est venu : le monde
+s'en souvient dans les deux cas. Les missions du port en découlent (chantier/demandes.py).
+"""
+
+from math import log2
+from random import Random
+
+from chantier import histoire as H
+
+from . import evenements as V
+from . import habitats as B
+from .catalogue import OU, org
+
+# Sujet : (son nom, évènements qui le nourrissent, genres qui s'en soucient, valeur qui y rend sensible, sens de cette valeur)
+SUJETS = {
+    "guerre": ("la guerre", "tension pirates programme_arme essai proliferation vol_arme titre_arme demantelement frappe raid garde cache", "onu etat cite", "vie", 1),
+    "verite": ("ce que l'on peut croire", "versions revelation accusation ecart silence mirage piratage scandale", "media laboratoire onu ong", "verite", 1),
+    "liberte": ("ceux qui ne sont pas libres", "servitude traite_humaine revolte_serfs affranchissement purge", "ong syndicat reseau", "liberte", 1),
+    "ordre": ("la colère", "colere emeute soulevement agitation independance greve attentat", "etat cite parti onu", "liberte", -1),
+    "vivres": ("ce qui manque", "penurie embargo accaparement surplus panique", "corporation syndicat ong", "partage", 1),
+    "sante": ("ceux qui souffrent", "epidemie detresse usure catastrophe accident refugies exode abandon", "ong onu laboratoire", "vie", 1),
+    "pouvoir": ("qui gouverne", "election majorite chute traite traite_armes traite_rompu renversement saisie opposition loi mesure abrogation interdiction deuil", "parti etat cite media", "verite", -1),
+    "argent": ("l'argent", "krach fin rachat dette", "banque corporation", "partage", -1),
+    "savoir": ("ce que l'on découvre", "querelle fuite_cerveaux", "laboratoire corporation culte", "temps", 1),
+    "essor": ("ce que l'on bâtit", "chantier germe fondation gisement epuisement communaute renouveau", "corporation etat syndicat", "essor", 1),
+}
+SUJET = {t: k for k, x in SUJETS.items() for t in x[1].split()}
+INERTIE = 0.6      # ce qu'un sujet garde d'un mois sur l'autre
+OUBLI = 8          # force au-dessous de laquelle on n'en parle plus
+SUIVIES = 14       # situations dont on attend l'issue en même temps
+AUTRES = 0.38      # chance qu'un autre vaisseau s'en charge à temps
+GENS = ("guerre", "liberte", "ordre", "vivres", "sante")  # ce que l'on se reproche de n'avoir pas empêché
+GRAVE = 55         # à partir de là, on parle de ceux qui ne sont pas venus
+
+
+def nouveau(s, m):
+    """pris : l'évènement dont notre vaisseau s'occupe, s'il est en route."""
+    s["enjeux"] = {"sujets": {}, "attendues": {}, "pris": None}
+    cours = V.en_cours(s, m)
+    _attendre(s, m, cours)
+    _mesurer(s, m, cours, 1)
+    for x in s["enjeux"]["sujets"].values():
+        x["avant"] = x["force"]
+
+
+def _attendre(s, m, cours):
+    x = s["enjeux"]["attendues"]
+    for e in cours:
+        if len(x) >= SUIVIES:
+            break
+        if e["id"] not in x and e["id"] not in s["regles"]:
+            x[e["id"]] = {"depuis": m["mois"], "limite": m["mois"] + 2 + (100 - e["gravite"]) // 25}
+
+
+def _cle(e):
+    return f"{SUJET[e['type']]}|{e['lieu']}"
+
+
+def _mesurer(s, m, evenements, part=1 - INERTIE):
+    bruts, x = {}, s["enjeux"]["sujets"]
+    for e in evenements:
+        bruts.setdefault(_cle(e), []).append(e["gravite"])
+    for cle in sorted({*bruts, *x}):
+        n = bruts.get(cle)
+        brut = min(100, max(n) + 5 * log2(len(n))) if n else 0
+        y = x.setdefault(cle, {"force": 0.0, "avant": 0.0, "depuis": m["mois"]})
+        y["avant"], y["force"] = y["force"], round((1 - part) * y["force"] + part * brut, 1)
+        if y["force"] < OUBLI and not n:
+            del x[cle]
+
+
+def avancer(s, m):
+    """Le mois passe : les sujets montent ou retombent, et les échéances tombent."""
+    r, x = Random(f"enjeux|{s['graine']}|{m['mois']}"), s["enjeux"]
+    cours = {e["id"]: e for e in V.en_cours(s, m)}
+    x["attendues"] = {i: a for i, a in x["attendues"].items() if i in cours}
+    for i, a in list(x["attendues"].items()):
+        if m["mois"] <= a["limite"] or i == x["pris"]:  # un vaisseau en route a encore le droit d'arriver
+            continue
+        _echeance(s, m, r, cours[i])
+        del x["attendues"][i]
+        s["regles"][i] = m["mois"]
+    _attendre(s, m, cours.values())
+    _mesurer(s, m, cours.values())
+
+
+def _echeance(s, m, r, e):
+    besoin, venu = r.choice(e["besoins"]), r.random() < AUTRES
+    V.resoudre(s, m, e["id"], besoin, venu)
+    if e["gravite"] >= GRAVE and SUJET[e["type"]] in GENS:
+        texte = suite(e["texte"])
+        B.fait(s, m, "reponse" if venu else "abandonnes", e["lieu"], f"un vaisseau a répondu à temps : {texte}" if venu else f"personne n'est venu à temps : {texte}", habitat=e["habitat"])
+
+
+def suite(texte):
+    """La même phrase, après deux points."""
+    texte = texte.rstrip(".")
+    return texte[0].lower() + texte[1:] if texte.startswith(("Le ", "La ", "Les ", "L'", "Un ", "Une ", "Des ", "À ", "On ", "Sur ", "Dans ", "Pénurie ", "Entre ")) else texte
+
+
+# --- Lire --------------------------------------------------------------------------------
+def souci(s, o, sujet):
+    """De -60 à 90 : combien ce sujet occupe cet organisme."""
+    _, _, genres, valeur, sens = SUJETS[sujet]
+    return 35 * (org(s, o).genre in genres.split()) + sens * s["orgs"][o]["culture"][valeur] / 2
+
+
+def force(s, e):
+    """Le poids d'un évènement dans l'esprit des gens : sa gravité, et celle du sujet dont il fait partie."""
+    return 0.6 * e["gravite"] + 0.4 * s.get("enjeux", {}).get("sujets", {}).get(_cle(e), {}).get("force", 0)
+
+
+def limite(s, e):
+    """Le dernier mois où un vaisseau peut encore changer quelque chose."""
+    a = s.get("enjeux", {}).get("attendues", {}).get(e["id"])
+    return a["limite"] if a else e["fin"]
+
+
+def principaux(s, m, lieu=None, combien=8):
+    """[{sujet, lieu, nom, force, monte, depuis, pire, evenements, concernes}], du plus fort au moins fort."""
+    par = {}
+    for e in V.en_cours(s, m, lieu):
+        par.setdefault(_cle(e), []).append(e)
+    r = []
+    for cle, x in s["enjeux"]["sujets"].items():
+        sujet, l = cle.split("|")
+        if cle in par:
+            la = sorted(s["orgs"], key=lambda o: (-souci(s, o, sujet) - s["orgs"][o]["influence"] / 5 - 30 * (org(s, o).lieu == l), o))[:3]
+            r.append({"sujet": sujet, "lieu": l, "nom": SUJETS[sujet][0], "force": x["force"], "monte": x["force"] - x["avant"], "depuis": x["depuis"], "pire": par[cle][0], "evenements": len(par[cle]), "concernes": la})
+    return sorted(r, key=lambda y: (-y["force"], y["sujet"], y["lieu"]))[:combien]
+
+
+def ecran(s, m, lieu=None):
+    """Ce dont on parle, et ce que l'on attend."""
+    lignes = ["CE QUI COMPTE EN CE MOMENT. Force de 0 à 100."]
+    for y in principaux(s, m, lieu):
+        sens = "monte" if y["monte"] > 3 else "retombe" if y["monte"] < -3 else "dure"
+        e = y["pire"]
+        lignes.append(f"  {y['force']:3.0f}  {H.maj(y['nom'])}, {OU[y['lieu']]} : cela {sens}, depuis {H.date(y['depuis'])}.")
+        lignes.append(f"       {e['texte'].rstrip('.')}. " + (f"On cherche un vaisseau jusqu'en {H.date(limite(s, e))}." if e["id"] in s["enjeux"]["attendues"] else ""))
+        lignes.append(f"       Cela occupe {', '.join(org(s, o).nom for o in y['concernes'])}.")
+    oublies = [n for n in m["faits"][-120:] if n["type"] == "abandonnes" and m["mois"] - n["mois"] <= 12 and lieu in (None, n.get("ou"))][-3:]
+    return "\n".join(lignes + (["", "PERSONNE N'EST VENU"] + [f"  {H.date(n['mois'])} : {n['texte']}." for n in oublies] if oublies else []) + ["Les missions de ce port en découlent : missions."])
+
+
+assert set(SUJET) == set(V.FAITS) | set(V.ETATS), set(SUJET) ^ (set(V.FAITS) | set(V.ETATS))

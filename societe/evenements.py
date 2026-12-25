@@ -8,9 +8,10 @@ from chantier import histoire as H
 
 from . import ames as A
 from . import habitats as B
+from . import servitude as SV
 from .catalogue import FACTION, LIEUX, OU, a_ville, au, de, org, pretendants
 from .plans import OBJECTIFS
-from .reseau import entente
+from .reseau import CROIRE, EXACTE, entente, temoigner
 from .systeme import generer
 
 FAMILLES = {"politique": "Politique", "financier": "Finance", "matiere": "Matières premières", "industriel": "Industrie", "militaire": "Sécurité", "social": "Vie des gens"}
@@ -49,6 +50,7 @@ FAITS = {
     "affranchissement": ("politique", 7, 42, "aide", ("transporter", "livrer", "evacuer"), ("negocier", "saboter")),
     "abandon": ("social", 5, 58, "aide", ("evacuer", "soigner"), ("inspecter",)), "deuil": ("social", 3, 34, "pouvoir", ("transporter", "proteger"), ("transporter",)),
 }
+ETATS = ("penurie", "surplus", "election", "agitation", "detresse", "garde", "colere", "chantier", "dette", "tension", "servitude", "versions", "pirates")  # ce qui se lit dans l'état du monde, sans qu'un fait l'annonce
 REPOS = 8  # mois pendant lesquels une situation que l'on vient de régler ne revient pas
 
 
@@ -180,6 +182,54 @@ def _des_caisses(s, m, lieu):
             yield _evenement(s, m, f"dette|{o}", "financier", "dette", lieu, o, _contre(s, o, lieu), 34 + s["orgs"][o]["influence"] / 2, m["mois"], 4, f"{H.maj(org(s, o).nom)} ne {A.verbe(s, o, 'peut', 'peuvent')} plus payer {A.verbe(s, o, 'ses', 'leurs')} créanciers.", ("convoyer_fonds", "negocier", "transporter"), ("convoyer_fonds", "enqueter"))
 
 
+def _des_tensions(s, m, lieu):
+    """Deux factions qui se comptent : on peut encore se parler."""
+    f = FACTION.get(lieu)
+    for cle, n in m["hostilite"].items():
+        a, b = cle.split("|")
+        if a != f or n < 48:
+            continue
+        durs = max((s["pouvoir"][x] for x in (a, b)), key=lambda o: (-s["orgs"][o]["culture"]["vie"], o))
+        quoi = "la guerre n'attend plus qu'un prétexte" if n >= 80 else "un seul tir par erreur suffirait" if n >= 62 else "on se compte, et l'on se tait"
+        yield _evenement(s, m, f"tension|{cle}", "militaire", "tension", lieu, _genre(s, lieu, "onu", "ong"), durs, 0.95 * n, m["mois"], 6, f"Entre {H.LE[a]} et {H.LE[b]}, {quoi}.", ("negocier", "inspecter", "transporter", *(("proteger",) if n >= 62 else ())), ("escorter", "proteger"))
+
+
+def _des_pirates(s, m, lieu):
+    """Un réseau qui a grandi se sert sur la route, et ceux dont c'est la cargaison cherchent quelqu'un."""
+    for o in au(s, lieu):
+        n = s["orgs"][o]["influence"]
+        if org(s, o).genre == "reseau" and n >= 28 and s["orgs"][o]["culture"]["partage"] < 40:
+            yield _evenement(s, m, f"pirates|{o}", "militaire", "pirates", lieu, _genre(s, lieu, "corporation"), o, 30 + 0.6 * n, m["mois"], 6, f"{H.maj(org(s, o).nom)} {A.verbe(s, o, 'prend', 'prennent')} un cargo par mois {OU[lieu]}, et {A.verbe(s, o, 'rend', 'rendent')} rarement l'équipage.",
+                             ("attaquer", "escorter", "enqueter"), ("transporter", "livrer"))
+
+
+def _de_la_servitude(s, m, lieu):
+    corps = generer(s["graine"])
+    for h in SV.comptoirs(s, region=lieu)[:2]:
+        y = s["habitats"][h]
+        o, n = _maison(s, y["proprio"]), SV.lies(s, h)
+        if o and n >= 100:
+            yield _evenement(s, m, f"servitude|{h}", "social", "servitude", lieu, _genre(s, lieu, "ong", "syndicat"), o, 44 + 8 * SV.degre(s, o) + min(15, n / 2000), m["mois"], 6,
+                             f"{H.maj(a_ville(y['nom']))}, {B.lieu(corps[y['corps']], y['nature'])}, {n:_} personnes n'ont pas le droit de partir.".replace("_", " "), ("enqueter", "evacuer", "transporter"), ("escorter", "proteger"), habitat=h)
+
+
+def _des_versions(s, m, lieu):
+    """Un même fait, deux récits, et des gens sérieux de chaque côté."""
+    vus = 0
+    for n in reversed(s["nouvelles"]):
+        if m["mois"] - n["mois"] > 4 or vus == 2:
+            return
+        if n.get("lieu") != lieu or n.get("fait") is None or n["type"] in ("reponse", "abandonnes", "discours", "faute"):
+            continue
+        ont = [(o, x) for o, x in n["recues"].items() if o in s["orgs"] and x[1] >= CROIRE]
+        faux, vrai = sorted(o for o, x in ont if x[2] != EXACTE), sorted(o for o, x in ont if x[2] == EXACTE)
+        if len(faux) >= 3 and len(vrai) >= 3:
+            vus += 1
+            poids = lambda o: (s["orgs"][o]["influence"], o)
+            yield _evenement(s, m, f"versions|{n['fait']}", "politique", "versions", lieu, max(vrai, key=poids), max(faux, key=poids), 36 + 3 * min(len(faux), len(vrai)), n["mois"], 5,
+                             f"Deux récits circulent, et l'on se bat pour le bon. {H.maj(n['texte'].rstrip('.'))} : {len(faux)} organismes sont certains que cela s'est passé autrement.", ("enqueter", "inspecter", "transporter"), ("transporter", "saboter"), fait=n["fait"])
+
+
 def en_cours(s, m, lieu=None):
     """Ce dont une mission peut naître, du plus grave au moins grave. Les secrets n'y sont pas."""
     liste, vus = [], set()
@@ -189,7 +239,7 @@ def en_cours(s, m, lieu=None):
         if n["type"] in FAITS and not n.get("secret"):
             liste.append(_d_un_fait(s, m, n))
     for l in [lieu] if lieu else LIEUX:
-        for source in (_des_stocks, _des_votes, _des_lieux, _des_gens, _des_chantiers, _des_caisses):
+        for source in (_des_stocks, _des_votes, _des_lieux, _des_gens, _des_chantiers, _des_caisses, _des_tensions, _des_pirates, _de_la_servitude, _des_versions):
             liste += source(s, m, l)
     garde = []
     for e in sorted((e for e in liste if e and lieu in (None, e["lieu"])), key=lambda e: (-e["gravite"], e["id"])):
@@ -249,9 +299,11 @@ def resoudre(s, m, id_, besoin, reussi, camp="pour"):
             H.modifier(m, H.paire(fa, fb), round(-5 * k), cause)
         if y:
             y["autonomie"] = A.borne(y["autonomie"] - 18 * k * (1 if camp == "pour" else -1), 0, 100)
+        if e["type"] == "tension":
+            H.modifier(m, id_.split("|", 1)[1], round(-9 * k), cause)
         if autre:
             c = H.paire(client, autre)
-            s["ententes"][c] = A.borne(s["ententes"][c] + 12 * k)
+            s["ententes"][c] = round(A.borne(s["ententes"][c] + 12 * k))
     elif autre and besoin == "enqueter" and reussi:
         z = s["orgs"][autre]
         z["franchise"], z["opinion"] = max(5, z["franchise"] - 3), max(0, z["opinion"] - 6)
@@ -263,6 +315,11 @@ def resoudre(s, m, id_, besoin, reussi, camp="pour"):
             B.endommager(s, m, e["habitat"], dict.fromkeys(list(y["defenses"])[:3], 2), 30, 0, y["drones"], y["automates"] // 2, y["garnison"] // 2, client)
         elif autre:
             B.bourse(s, autre, -12)
+            s["orgs"][autre]["influence"] = max(1, s["orgs"][autre]["influence"] - 8)
+    if e["type"] == "versions" and camp == "pour" and reussi:  # quelqu'un y est allé, et l'a dit
+        temoigner(s, m, cause, lieu, True)
+    if e["type"] == "servitude" and camp == "pour" and reussi and autre and s["orgs"][autre]["opinion"] < 38:
+        SV.abolir(s, m, autre, "quand tout le monde a su ce qui s'y passait", lieu)
     if reussi:
         s["regles"][id_] = m["mois"]
     s["regles"] = {a: n for a, n in s["regles"].items() if m["mois"] - n < 24}

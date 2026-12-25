@@ -9,6 +9,7 @@ python3 -m societe 7 5 habitats             où l'on vit, et chez qui ; puis hab
 python3 -m societe 7 5 flux Ceinture        ressources, humains et fiabilité, vus d'un lieu
 python3 -m societe 7 5 ondes                qui sature les réseaux, et ce qui passe entre les mondes
 python3 -m societe 7 5 depeches Mars        ce qui y attend un garant humain
+python3 -m societe 7 5 enjeux               ce qui compte en ce moment, et jusqu'à quand on peut agir
 python3 -m societe 7 5 evenements Mars      ce qui s'y passe, qui paierait, et qui s'y oppose
 python3 -m societe 7 5 populations Mars     comment vont les gens : santé, confiance, colère
 python3 -m societe 7 5 politiques Mars      lois et mesures en place ; puis politique [NOM] pour les deux arbres

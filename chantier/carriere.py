@@ -163,7 +163,8 @@ class Carriere:
 
     def offres(self):
         """Tout ce que ce port propose : les actes à garantir, ce que le monde provoque, puis le reste."""
-        return PL.offres(self) + AM.offres(self) + EV.offres(self) + T.offres(self)
+        nees = EV.offres(self)
+        return PL.offres(self) + AM.offres(self) + nees + T.offres(self, {m["evenement"] for m in nees})
 
     @staticmethod
     def mois(jour):
@@ -189,6 +190,7 @@ class Carriere:
                     self.noter(f"Nouvelle [{n['id']}] : {H.texte(self.monde, n)}")
             for texte in (*AM.mois(self), *FA.mois(self), *CO.garder(self), *OC.rentes(self)):
                 self.noter(texte)
+            self.societe["enjeux"]["pris"] = self.mission and self.mission["contenu"].get("evenement")
             for n, texte in SO.avancer(self.societe, self.monde, self.bord.monde, None if self.mission else self.lieu):
                 if "techno" not in n or self.bord.vue(n["techno"]) != "cachée":
                     self.noter(texte)

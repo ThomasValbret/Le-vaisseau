@@ -64,6 +64,7 @@ MONDE     carte                               où sont les ports, notre vaisseau
           astres [LIEU] | astre NOM           le système solaire, ses gisements, ses propriétaires
           habitats [LIEU] | habitat NOM       où l'on vit, sous quelles règles, dans quelles pièces
           ondes [LIEU] | depeches [LIEU]      les réseaux saturés, et ce qui attend un garant humain
+          enjeux [LIEU]                       ce qui compte en ce moment, et jusqu'à quand on peut agir
           evenements [LIEU]                   ce qui se passe, qui paierait, qui s'y oppose
           populations [LIEU] | communautes [LIEU]   comment vont les gens, et ceux qui vivent à part
           politiques [LIEU] | politique [NOM]   lois et mesures ; sans nom, les deux arbres

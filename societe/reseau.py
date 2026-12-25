@@ -170,6 +170,8 @@ def nouveau(m, monde=None):
         brancher(s, monde)
     s["depeches"], s["scelles"] = {}, []
     D.avancer(s, m, r)
+    from . import enjeux as J
+    J.nouveau(s, m)
     return s
 
 
@@ -580,4 +582,6 @@ def avancer(s, m, monde=None, lieu=None):
         _decouvertes(s, m, r, monde)
         E.appris(s, monde)
     E.mesurer(s, m)
+    from . import enjeux as J  # lit ce module
+    J.avancer(s, m)
     return _a_bord(s, m, lieu)
