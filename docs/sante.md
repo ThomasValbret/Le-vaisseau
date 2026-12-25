@@ -65,7 +65,7 @@ Le débridement met `necrotique` à zéro et réduit la contamination, mais cons
 
 ## 4. Sang, circulation, respiration et oxygène
 
-Le volume sanguin initial est paramétré à **70 mL/kg**. Chaque blessure possède deux débits indépendants en mL/min : `hemorragie_externe` et `hemorragie_interne`. Les pertes prélèvent le même volume sanguin total tout en restant comptabilisés séparément.
+Le volume sanguin initial est paramétré à **70 mL/kg**. Chaque blessure possède deux débits indépendants en mL/min : `hemorragie_externe` et `hemorragie_interne`. Les pertes prélèvent le même volume sanguin total tout en restant comptabilisées séparément.
 
 La circulation dépend du cœur, de la volémie, du choc inflammatoire, des maladies et des effets toxiques. La respiration dépend des deux poumons, des voies respiratoires et de la commande du tronc cérébral. L’oxygénation évolue progressivement vers une cible déterminée par l’apport en oxygène, la respiration, la circulation et le transport de l’oxygène. Le modèle sépare aussi l’oxygène disponible dans le sang de son utilisation cellulaire : le cyanure peut ainsi léser l’utilisation cellulaire sans être un simple équivalent du monoxyde de carbone.
 
@@ -416,4 +416,4 @@ python3 -m unittest
 
 La suite dédiée contient **87 essais** : mécanismes et profondeurs, fractures fermées ou ouvertes, flux sanguins, traitements ciblés, cerveau et causalité, dose et voie, inhalation concentration × durée, réservoir et élimination, antidotes immédiats ou différés, effets retardés, toxines contre infections, comorbidités, interactions, nerfs, amputations, prothèses, assistances, suspicion, confidentialité, cyberattaque, déterminisme et export/import JSON.
 
-Sur l’arbre réaligné sur `main` (`599685f`), la suite complète du dépôt a également réussi : **997 essais** avec `python3 -m unittest`. Ce résultat vérifie que les systèmes existants n’ont pas régressé ; toute proposition de fusion ultérieure reste soumise à une nouvelle validation et à l’accord du responsable.
+Sur l’arbre réaligné sur `main` (`2a2eb22`), les **87 essais dédiés** réussissent. La suite complète avec `python3 -m unittest` exécute **1 042 essais**, avec **5 échecs et 12 essais ignorés**. Les cinq échecs se situent dans `tests.test_interface` : ils sont strictement reproduits sur `main` seul à `2a2eb22`, sans les trois fichiers santé, et ne constituent donc pas une régression de ce chantier. La suite complète n’est cependant pas déclarée validée tant que ces échecs du socle subsistent. Toute proposition de fusion ultérieure reste soumise à une nouvelle validation et à l’accord du responsable.
