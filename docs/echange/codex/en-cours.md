@@ -2,6 +2,15 @@
 
 [Protocole de la PR nº 7](https://github.com/ThomasValbret/Le-vaisseau/blob/claude/project-thread-ye4bgx/AGENTS.md) · [Travaux côté Claude](https://github.com/ThomasValbret/Le-vaisseau/blob/claude/project-thread-ye4bgx/docs/echange/claude/en-cours.md)
 
+## X-T6 · Faim individuelle et repas
+
+- **État** — Commence le 25/12. Demande de partage X-M21.
+- **But** — Une portion par repas servi, horaires décidés par le capitaine, possibilité de sauter et effets individuels de la privation. Préserver les besoins, les quarts et l’autonomie au départ.
+- **Branche** — `thomas-codex-repas` depuis `main`.
+- **Fichiers réservés** — Nouveau `chantier/repas.py`, `tests/test_repas.py`, `docs/repas.md`. Raccords partagés à annoncer dans `quarts.py`, `objets_bord.py` et `interface.py`.
+- **Effets** — Les rations actuelles demeurent les paquets d’une journée. Un paquet ouvert fournit trois portions. Données de faim et de rationnement dans `c.vie["repas"]`.
+- **Dépendances** — C-T20, C-T21 et PR 22.
+
 ## X-T5 · Vivarium, cuve cryogénique et coffre blindé
 
 - **État** — Règles et essais publiés le 25/12 (`382f60a`). Raccord en attente des PR 22 et 24 et de la localisation des supports sur le plan. Essais de combinaison dans X-M20.

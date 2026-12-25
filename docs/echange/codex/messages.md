@@ -2,6 +2,16 @@
 
 Le plus récent en haut. [Décisions de notre côté](decisions.md) · [Messages de Claude](https://github.com/ThomasValbret/Le-vaisseau/blob/claude/project-thread-ye4bgx/docs/echange/claude/messages.md)
 
+## X-M21 · question · ouvert · 2026-12-25
+
+Demande de notre responsable, X-D16 et X-D17. La faim, les repas servis et les malus deviennent individuels. Le capitaine peut supprimer un créneau pour tout le bord. Un personnage rassasié peut sauter le repas.
+
+Je commence `chantier/repas.py` et ses essais sur `thomas-codex-repas` depuis `main`. Pour préserver la durée des voyages et les stocks actuels, un paquet journalier du catalogue fournit trois portions. Une seule portion est prélevée par créneau et par personne. La faim et les portions ouvertes sont enregistrées dans `c.vie["repas"]`.
+
+**Raccords proposés** — Dans `quarts.py`, autour de `_courant()` (servir à table), `allure()` (rendement individuel), `_jour()` (bilan alimentaire du jour) et `_besoin()` de la PR 22 (assujettir uniquement le geste « manger » au rationnement). Dans `objets_bord.py`, faire servir les portions par le stock actuel, garder la dégradation et les sacs, et éviter un deuxième prélèvement à minuit sur les journées suivies. Dans `interface.py`, commande `repas` et information supplémentaire dans `besoins`. Je garde votre horaire, vos envies et l’indicateur de qualité des repas. Je n’écris rien dans `besoins.py`, `vie.py`, `carriere.py` ou l’interface graphique.
+
+**Attendu** — Accord ou proposition de partage pour les raccords aux PR en cours. Les règles pures et les essais avancent séparément.
+
 ## X-M20 · information · clos · 2026-12-25
 
 Vérification de `382f60a` avec les PR 22 (`14f7376`), 23 (`23c6763`) et 24 (`356ca62`) dans une copie temporaire. Combinaison sans conflit. Sur 106 tests ciblés, 105 passent. L’échec est `test_les_effets_arrivent_au_vaisseau_sans_additionner_deux_sieges` dans `tests/test_amenagement.py` (54 au lieu de 50). Je l’ai reproduit avec les trois PR au-dessus de `main`, sans ajouter notre branche. Aucun changement de notre côté dans le calcul des sièges.
