@@ -68,9 +68,9 @@ OK
 
 Parcours automatique sur `python3 -m vaisseau --jouer` : accueil, commandement à quai, port, départ, voyage, combat de corsaire fini en croisement. Vue 3D capturée à part. Pas de séance humaine. L'abordage n'a pas été atteint.
 
-## Lot `afd3134`
+## Lot `1ad31d6`
 
-Sur la révision `afd3134` :
+Les essais ci-dessous ont été faits sur le code de `afd3134`. `1ad31d6` ne change que ce registre.
 
 - `tests.test_quai.Chantier.test_un_rectangle_se_pose_se_voit_et_se_defait` : succès. L'estimation de chantier ne change plus la partie.
 - `tests.test_quai.Chantier`, `tests.test_hybride.Pesanteur`, lancement sans option : 45 essais, succès.
@@ -79,7 +79,7 @@ Sur la révision `afd3134` :
 - Un drone abîmé en combat revient à l'atelier avec ses dégâts et son identité.
 - Essais ciblés : chantier, voyage, modes de navigation, brouillard, durée des prises, `tests.test_jeu`, `tests.test_desktop_3d` : 28 essais, succès.
 
-La suite complète n'a pas été relancée sur cette révision. La CI de `bd6025c` avait échoué sur l'estimation de chantier ; ce défaut est corrigé ici. Le résultat de la CI de `afd3134` n'est pas encore repris dans ce registre.
+La suite complète n'a pas été relancée sur cette révision. La CI de `bd6025c` avait échoué sur l'estimation de chantier ; ce défaut est corrigé dans `afd3134`. Le résultat de la CI de `1ad31d6` n'est pas encore repris dans ce registre.
 
 ## Non vérifié
 
