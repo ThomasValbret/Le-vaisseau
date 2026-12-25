@@ -148,6 +148,20 @@ Neuf avancées permettent des manœuvres impossibles aujourd'hui, toujours sans 
 | `poussee_repartie` | 4 | pousser dans toutes les directions |
 | `corps_porte` | 5 | supporter dix fois la pesanteur, porté par un champ |
 
+### Les montages selon la pesanteur
+
+Un même équipement existe en cinq montages (`objets/configurations.py`). Les régimes sont `poussee` (un sol face aux moteurs, jusqu'à 1,5 g), `faible`, `forte`, `apesanteur` et `tambour`.
+
+| Montage | Fonctionne en | Prix | Masse | Tient jusqu'à |
+|---|---|---:|---:|---:|
+| `fixe` | poussee, tambour | × 1 | × 1 | 1,5 g |
+| `sanglee` | poussee, faible, apesanteur, tambour | × 1,25 | × 1,1 | 1,5 g |
+| `renforcee` | poussee, forte, tambour | × 1,6 | × 1,5 | 6 g |
+| `cardan` | comme sanglé, et quand le bas change de côté | × 1,8 | × 1,3 | 1,5 g |
+| `integrale` | tout, dans toutes les directions | × 2,8 | × 1,7 | 8 g |
+
+`fonctionne(config, regime, bas_change)`, `disponibles(sues)`, `moins_chere(regimes, sues)`, `prix(base, config)`, `masse(base, config)`. La paroi de fixation est à part, dans le plan. Les bottes magnétiques et les sangles existent dès 2155.
+
 ### Les caméras
 
 Les objets de type `camera` sont les yeux de l'intérieur. Trois existent dès 2155 : la caméra de coursive, la caméra infrarouge et la caméra à volet. Ensuite viennent les caméras intégrées à une porte, un pupitre, un lit de soin ou un casque, les blindées à réserve propre, le champ total, les caméras de robot et les marcheuses, la vision à travers les cloisons, la reconstitution des angles morts et les parois voyantes.

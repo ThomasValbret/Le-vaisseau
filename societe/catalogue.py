@@ -8,7 +8,7 @@ des technologies : une découverte qui donne raison à un camp renforce donc ses
 
 from dataclasses import dataclass
 from functools import lru_cache
-from math import cos, pi, sqrt
+from math import cos, dist, pi, radians, sin, sqrt
 from unicodedata import combining, normalize
 
 from technologies.catalogue import CAMPS
@@ -22,6 +22,7 @@ FACTION = {"Terre": "ONU", "Lune": "Lune", "Vénus": "Vénus", "Mars": "Mars", "
 OU = {"Terre": "sur Terre", "Lune": "sur la Lune", "Vénus": "sur Vénus", "Mars": "sur Mars", "Ceinture": "dans la Ceinture", "Confins": "dans les Confins"}
 DEPUIS = {"Terre": "de la Terre", "Lune": "de la Lune", "Vénus": "de Vénus", "Mars": "de Mars", "Ceinture": "de la Ceinture", "Confins": "des Confins"}
 TERRE_LUNE = 0.00257
+PLANS = {"Vénus": (3.39, 76.7), "Mars": (1.85, 49.6), "Ceinture": (10.59, 80.3), "Confins": (1.30, 100.5)}  # inclinaison de l'orbite sur celle de la Terre, et où elle la croise, en degrés
 UA_M, POUSSEE = 1.496e11, 0.0981  # un centième de la pesanteur terrestre, comme docs/monde.md
 
 
@@ -31,9 +32,21 @@ def distance(a, b, mois):
         return 0
     if {a, b} == {"Terre", "Lune"}:
         return TERRE_LUNE
-    (ra, ta, pa, _), (rb, tb, pb, _) = LIEUX[a], LIEUX[b]
-    angle = 2 * pi * (pa - pb + mois / 12 * (1 / ta - 1 / tb))
-    return sqrt(ra ** 2 + rb ** 2 - 2 * ra * rb * cos(angle))
+    return dist(place(a, mois), place(b, mois))
+
+
+def incliner(x, y, i, noeud):
+    """Un point (x, y) du plan de son orbite, remis dans l'espace : plan de l'orbite terrestre, z vers le nord. Angles en radians."""
+    c, s = cos(noeud), sin(noeud)
+    u, v = x * c + y * s, y * c - x * s  # depuis la ligne où les deux plans se croisent
+    return u * c - v * cos(i) * s, u * s + v * cos(i) * c, v * sin(i)
+
+
+def place(lieu, mois):
+    """(x, y, z) d'un lieu sur son orbite ronde, le Soleil en (0, 0, 0)."""
+    a, ans, phase, _ = LIEUX[lieu]
+    t = 2 * pi * (phase + mois / 12 / ans)
+    return incliner(a * cos(t), a * sin(t), *map(radians, PLANS.get(lieu, (0, 0))))
 
 
 def minutes(ua):

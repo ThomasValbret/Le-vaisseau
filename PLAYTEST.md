@@ -63,3 +63,7 @@ Le chantier complet, une partie du monde et plusieurs catalogues restent plus ri
 ## Anomalies
 
 Noter la graine, le jour, l'heure de bord, la commande, et le texte affiché. Joindre la sauvegarde si elle existe.
+
+## Client de bureau expérimental
+
+Sur la branche `quentin/playtest-desktop`, voir [DESKTOP.md](DESKTOP.md) pour le lancement natif Qt et ses limites. Le point d'entrée web est conservé.

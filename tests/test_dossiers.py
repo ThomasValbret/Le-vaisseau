@@ -14,7 +14,7 @@ class Dossiers(unittest.TestCase):
     def test_un_dossier_ne_dit_rien_du_caractere(self):
         c = Carriere(3)
         d = c.dossier("Maud")
-        self.assertEqual(set(d), {"nom", "age", "origine", "grade", "specialite", "postes", "diplomes", "notes", "moyenne", "evaluation", "chantier", "service", "au_repos", "avis"})
+        self.assertEqual(set(d), {"nom", "age", "origine", "grade", "specialite", "postes", "diplomes", "appreciation", "decouvert", "service", "au_repos", "avis"})
         json.dumps(d)
         c.postes.pop("second", None)
         avant = c.dossier("Maud")
@@ -43,10 +43,10 @@ class Dossiers(unittest.TestCase):
                 self.assertTrue(all(0 <= x <= 20 for x in n.values()))
                 liste.append(D.moyenne(n))
         self.assertGreater(min(forts), sum(faibles) / 30)
-        avant = c.dossier("Jun")["notes"]
+        ecole = c.dossier("Jun")["diplomes"][0]
         c.equipage["Jun"]["competence"] = 990
-        self.assertEqual(c.dossier("Jun")["notes"], avant)
-        self.assertEqual(c.dossier("Jun")["evaluation"], 99)
+        self.assertEqual(c.dossier("Jun")["diplomes"][0], ecole)
+        self.assertIn("Brevet d'officier", c.dossier("Jun")["diplomes"])
 
     def test_le_second_menage_ses_amis_et_cache_une_mutinerie(self):
         c = Carriere(3)

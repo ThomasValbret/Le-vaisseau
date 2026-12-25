@@ -12,6 +12,7 @@ from objets import effort as E
 from . import contenu as C
 from . import histoire as H
 from . import personnel as P
+from . import personnes as PE
 from . import vie as V
 
 COURANT = 1.2           # siège couché, pantalon anti-g, masque à oxygène sous pression : tout équipage de 2155 en dispose
@@ -43,11 +44,12 @@ def entrainement(c, fiche):
 
 
 def constitution(c, nom, fiche):
-    """g supportés quelques minutes sans équipement, de 4 à 6 : naissance, monde d'enfance, âge, métier, entraînement."""
-    n = 4.6 + H.tirage(c.graine, "constitution", nom) % 1000 / 1000
+    """g supportés quelques minutes sans équipement, de 4 à 6 : naissance, formation, monde d'enfance, âge, santé, entraînement."""
+    f = PE.de(c, nom, fiche)
+    n = 1.75 + f["constitution"] / 60 + PE.FORMATION_G[f["vol"]][1]  # la formation de pilote de chasse apporte 2 g, celle de vol spatial 3 g
     n -= 0 if H.origine(c.monde, nom) in ("ONU", "Vénus") else 0.6  # un corps qui a grandi sous une faible pesanteur
     n -= 0.02 * max(0, c.age(fiche) - 45)
-    n += 0.4 * (fiche.get("specialite") == "navigation") + 0.6 * entrainement(c, fiche)
+    n = 1 + (n - 1) * (1 + PE.tenue_g(f) / 100) + 0.6 * entrainement(c, fiche)
     return min(6.0, max(4.0, n))
 
 
@@ -61,7 +63,8 @@ def profil(c, nom, fiche, cuve=None):
     if fiche.get("repos", 0) > c.jour:
         base = 1 + (base - 1) * 0.6
     cuve = _immersion(c) if cuve is None else cuve
-    return {"nom": nom, "base": round(base, 3), "aide": COURANT * max(0.3, 1 + apport("endurance_g") + cuve) * max(0.3, 1 + apport("conscience_g")),
+    pilote = 1 + 0.06 * c.talent("navigation")  # l'officier prévient avant chaque poussée : chacun est sanglé, et respire comme il faut
+    return {"nom": nom, "base": round(base, 3), "aide": pilote * COURANT * max(0.3, 1 + apport("endurance_g") + cuve) * max(0.3, 1 + apport("conscience_g")),
             **{k: max(0.3, 1 + apport(k + "_g")) for k in ("souffle", "vaisseaux", "mobilite")}}
 
 
@@ -220,6 +223,7 @@ def contraindre(c, g, secondes, essai=False):
             if not any(v.cases[case].values()):
                 del v.cases[case]
         c.vie["arrachees"] = (c.jour, perdues)
+        c.vie.setdefault("perdues", []).extend([*case, k] for _, case, k in arrachees)  # ce que l'on pourra remettre en place
     ordre = lambda l: [(case, k) for _, case, k in sorted(l)]
     return {"abimees": ordre(abimees), "arrachees": ordre(arrachees), "rupture": bool(perdues) and perdues * 3 >= total}
 

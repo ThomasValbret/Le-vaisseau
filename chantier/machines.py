@@ -14,6 +14,7 @@ Puissance du jet, en MW : poussée (kN) x éjection (km/s) / 2. Une unité d'én
 from math import inf, pi, radians, sin, sqrt
 
 from . import contenu as C
+from . import personnes as PE
 from .histoire import tirage
 from .vaisseau import SEUIL_MARCHE
 
@@ -222,6 +223,6 @@ def exploser(v, touchees):
 def user(c, types, jours, part=1.0):
     """L'état que perdent ces moteurs en poussant tant de jours."""
     for i, (_, t, _) in enumerate(montes(c.vaisseau, types)):
-        perte = lire(c.vaisseau, t["type"], "usure") * jours * 24 / 100 * part
+        perte = lire(c.vaisseau, t["type"], "usure") * jours * 24 / 100 * part * (1.1 - 0.2 * PE.aptitude(c, "propulsion_spatiale"))
         reste = perte - int(perte)
         t["etat"] = max(0, t["etat"] - int(perte) - (tirage(c.graine, "usure", c.jour, i) % 1000 < reste * 1000))

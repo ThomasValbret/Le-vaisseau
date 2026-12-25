@@ -23,6 +23,7 @@ from . import marches as M
 from . import navires as N
 from . import ondes as O
 from . import politiques as P
+from . import servitude as SV
 from . import populations as G
 from . import querelles as Q
 from . import recherche as E
@@ -562,6 +563,7 @@ def avancer(s, m, monde=None, lieu=None):
     C.avancer(s, m, r)
     W.avancer(s, m, r, monde)
     M.avancer(s, m, r)
+    SV.avancer(s, m)
     O.avancer(s, m, r)
     D.avancer(s, m, r)
     if m["mois"] % 3 == 0:

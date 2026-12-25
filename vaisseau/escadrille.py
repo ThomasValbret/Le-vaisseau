@@ -246,6 +246,9 @@ class Escadrille:
         if self._construite and self.drones != avant and self.flotte:
             self._recompter()
 
+    def _cle_coup(self,p,j,f):
+        return id(p),f.get("uid_arme",str(j)+":"+f["id"])
+
     def _drones_combattent(self):
         if not self._construite or not self.flotte or self.ordres["drones"] != "attaque" or self.piste_lui:
             return
@@ -254,7 +257,7 @@ class Escadrille:
         travers = abs(dx * vy - dy * vx) / (hypot(dx, dy) or 1)
         for i, p in enumerate(self.flotte):
             for j, (f, cotes, missile) in enumerate(self._armes[i]):
-                cle = id(p), j, f["id"]
+                cle = self._cle_coup(p,j,f)
                 if self._prets_drones.get(cle, 0) > self.t or f["munitions"] and self._coups.get(cle, 0) >= f["munitions"]:
                     continue
                 if missile:
