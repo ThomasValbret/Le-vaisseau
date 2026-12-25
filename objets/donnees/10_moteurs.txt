@@ -26,3 +26,15 @@ H | usine_methane | Usine à méthane | moteur_methane, +solaire_thermique, +erg
 H | presse_hydrogene | Presse à hydrogène métallique | hydrogene_metallique | deux diamants, et beaucoup de prudence [autonomie+3 conflits+2] risque=explosion
 E | banc_moteurs | Banc d'essai des moteurs | propulsion_hybride, +induction_pulsee, +coeur_gazeux, +detonation_rotative | on y perd ses sourcils [prosperite+2] dans=terrain
 E | cuve_hydrogene | Cuve à hydrogène de port | hydrogene_sans_perte, +hydrures, +moteur_hydrogene | tous les vaisseaux y passent [couts-1 prosperite+1] dans=terrain
+# Avancées théoriques : manœuvrer comme on ne sait pas le faire aujourd'hui
+M | table_trajets | Table des trajets | trajets_continus, +voile_vive, +appui_interstellaire | la ligne prévue, et toutes celles que l'on regrette [autonomie_ergols+3] dans=pilotage
+M | aiguillage_jets | Aiguillage de puissance | relais_moteurs, +moteurs_accordes, +freinage_recupere | d'un moteur à l'autre sans que les verres bougent [manoeuvre+3 entretien-2] dans=reacteur
+M | bobines_jet | Bobines de déviation | jet_courbe, +jets_opposes, +poussee_repartie | elles plient un soleil en miniature [manoeuvre+8 chaleur+2] dans=moteur
+M | banc_accord | Banc d'accord des moteurs | moteurs_accordes, +jets_opposes | cela s'écoute autant que cela se mesure [poussee+3 fatigue-2] dans=moteur
+M | treuil_voile | Treuil de voile vive | voile_vive, +appui_interstellaire, +freinage_recupere | trente kilomètres en onze secondes [autonomie_ergols+4 securite-2] dans=soute
+M | anneau_recharge | Anneau de recharge | freinage_recupere, +appui_interstellaire | il chante quand on ralentit [energie+7] dans=reacteur
+S | puits_champ | Puits de champ | corps_porte, +moteurs_accordes | aucun métal dans les poches, jamais [endurance_g+70 energie-10] 
+S | peau_poussante | Peau poussante | poussee_repartie, +jet_courbe | le pont vibre sous la main, partout pareil [manoeuvre+18 resistance-4]
+P | tacticien_vol | Tacticien de vol | trajets_continus, +relais_moteurs, +jet_courbe, +poussee_repartie | dit où l'on sera si l'on se trompe [manoeuvre+4] specialite=navigation
+C | tuyeres_jumelles | Moteurs tête-bêche | jets_opposes, +jet_courbe, +moteurs_accordes | il recule aussi vite qu'il avance [masse=420 poussee=110000 ejection=6000 couple=9000 chaleur=70 kw=8]
+C | berceau_champ | Berceau à champ | corps_porte | un pilote y survit à ce qui tuerait les autres [masse=700 kw=60 g_plus=10]

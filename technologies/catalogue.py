@@ -41,7 +41,8 @@ VAISSEAU = {
     "ia": ("compétence de l'IA", True), "franchise": ("franchise de l'IA", True),
     "missiles": ("missiles", True), "energie_tir": ("armes à énergie", True), "tir": ("précision du tir", True),
     "antimissile": ("défense antimissile", True), "bouclier": ("bouclier", True),
-    "endurance_g": ("accélération que le corps supporte", True),
+    "endurance_g": ("accélération que le corps supporte", True), "conscience_g": ("résistance à la perte de conscience", True), "souffle_g": ("souffle sous accélération", True),
+    "vaisseaux_g": ("protection du cerveau sous accélération", True), "mobilite_g": ("mobilité sous accélération", True), "tenue_g": ("tenue des fixations sous accélération", True),
 }
 
 # Effets sur la civilisation, en points. Les six premiers sont les tensions de docs/evolution.md.
@@ -148,6 +149,8 @@ TECHNOS = {**SPECIFIQUES, **generer(SPECIFIQUES, Techno)}
 
 def libelle_effet(cle, valeur):
     """« +2 % de résistance de l'acier », ou « moral +5 % » pour une grandeur du bord."""
+    if cle.startswith("agencement."):
+        return f"permet de {libelle_cible(cle)}"
     return f"{valeur:+d} % {libelle_cible(cle)}" if "." in cle else f"{VAISSEAU[cle][0]} {valeur:+d} %"
 
 

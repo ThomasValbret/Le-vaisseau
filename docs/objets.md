@@ -15,15 +15,15 @@ python3 -m objets drone chassis_leger tuyere_chimique reservoir_drone pile_drone
 
 | Type | Nombre |
 |---|---|
-| Salles du vaisseau | 99 |
-| Matériel de salle | 115 |
-| Métiers | 58 |
+| Salles du vaisseau | 101 |
+| Matériel de salle | 121 |
+| Métiers | 59 |
 | Outils personnels | 36 |
 | Salles de station | 70 |
 | Matériel de station | 41 |
 | Armes | 41 |
 | Défenses, leurres compris | 26 |
-| Composants de drone | 82 |
+| Composants de drone | 84 |
 | Détecteurs | 13 |
 | Furtivité | 10 |
 | Pièces de munition | 26 |
@@ -133,6 +133,48 @@ Les adversaires ont des plans faits de la même façon : `atelier.modele(id)`.
 Les propulsions d'appoint et de translation sont solides (propergol, hybride, poudre à commande électrique), liquides (hydrogène, méthane, ergols hypergoliques, détonation tournante), à gaz froid ou électriques (effet Hall, magnétoplasma, gouttelettes, arc). Leurs améliorations sont décrites dans [technologies.md](technologies.md).
 
 Onze propulsions théoriques s'ajoutent à la fusion, chacune avec son principe : eau salée nucléaire, explosions extérieures, voile à micro-ondes, laser à photons recyclés, voile à fragments, piste d'ergols, voile magnétique poussée par des ions, chapelet de projectiles, collecteur interstellaire, fusée photonique, trou noir. Aucune ne dépasse la lumière. Les cinq dernières ont une date plancher, entre 2180 et 2250. La nef à 99 % de la lumière peut venir de quatre voies différentes selon la partie.
+
+Neuf avancées permettent des manœuvres impossibles aujourd'hui, toujours sans dépasser la lumière. Six s'écrivent `agencement.CLE` et ouvrent une règle de vol dans `chantier/propulsions.py` : `relais_direct`, `ensemble`, `inversion`, `orientable`, `voile_vive`, `appui`. Changer de façon de voler en route n'en demande aucune.
+
+| Technologie | Palier | Ce qu'elle permet |
+|---|---|---|
+| `relais_moteurs` | 2 | passer d'un moteur à l'autre sans arrêt |
+| `jets_opposes` | 2 | freiner sans se retourner |
+| `moteurs_accordes` | 3 | allumer ensemble des moteurs différents |
+| `jet_courbe` | 3 | pousser de côté avec le moteur principal |
+| `voile_vive` | 3 | déployer une voile en pleine vitesse |
+| `appui_interstellaire` | 4 | freiner ou tourner en s'appuyant sur le milieu interstellaire |
+| `freinage_recupere` | 4 | recharger le bord en freinant |
+| `poussee_repartie` | 4 | pousser dans toutes les directions |
+| `corps_porte` | 5 | supporter dix fois la pesanteur, porté par un champ |
+
+### Ce que tient une pièce de drone
+
+`objets/tenue.py` donne, en g, ce que chaque pièce supporte avant d'être abîmée. Le drone vaut sa pièce la plus fragile. `effort.py` s'en sert pour arrêter le pilote automatique et pour compter les dégâts.
+
+| Ce qui compte | Effet |
+|---|---|
+| Nature de la pièce | de 9 g pour une voile à 30 g pour une plaque de blindage |
+| Matériau | aluminium 1, titane 1,2, graphène 1,4, nanotubes 1,55, diamant 1,8 ; plus cher, et il faut la technologie |
+| Attaches | une pièce lourde sur peu d'attaches, ou posée au bord, tient moins bien |
+| Technologies | celles qui donnent `tenue_g`, et celles qui améliorent la pièce |
+| Qualité | de -10 à +10 %, fixée à la fabrication et gardée par la pièce |
+| État | une pièce abîmée tient moins bien |
+
+`Plan.forger(materiau, case)` change le matériau, `Plan.limite()` nomme la pièce la plus fragile. L'ossature à jonctions continues renforce tout le drone de 25 %.
+
+### Le corps et la coque sous accélération
+
+| Grandeur, en % | Ce qu'elle retarde |
+|---|---|
+| `endurance_g` | tous les effets à la fois |
+| `conscience_g` | la paralysie et la perte de conscience |
+| `souffle_g` | la gêne à respirer et l'embolie pulmonaire |
+| `vaisseaux_g` | l'accident cérébral |
+| `mobilite_g` | l'impossibilité de se déplacer et de travailler |
+| `tenue_g` | l'arrachement des équipements et de la structure |
+
+Les technologies de palier 0 font l'état de départ du vaisseau : leur effet n'est pas ajouté, ce sont les objets portés ou posés qui comptent. Existent dès 2155 : habit compressif, siège couché, masque à pression positive, manœuvre de contraction, antihypertenseurs, vasopresseurs, fixations certifiées. L'antihypertenseur protège le cerveau mais fait s'évanouir plus tôt ; le vasopresseur fait l'inverse. Chaque voie a ensuite ses niveaux : habit intégral, à couches d'eau, puis qui devance la poussée ; respiration assistée, puis masque accordé ; antihypertenseur ciblé, puis chasseurs de caillots ; cadre de poussée, jonctions continues, structure qui se raidit, coque d'un seul cristal. Les moyens exotiques viennent en dernier : cœur auxiliaire, sommeil sous poussée, immersion totale, corps portés par le champ, champ de cohésion.
 
 `endurance_g`, en %, dit ce qu'une salle, un matériel, un métier ou un outil ajoute à l'accélération qu'un corps supporte : siège moulé, cuve d'immersion, respiration liquide, injection, combinaison. Un vaisseau sans équipage n'en a pas besoin. Les voyages se calculent dans `chantier/propulsions.py`.
 

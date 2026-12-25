@@ -6,7 +6,7 @@ import unittest
 
 from technologies.bord import APERCU_DEPART, COMPRISE, UTILISEE, Bord, Refus
 from technologies.catalogue import DOMAINES, INSTALLATIONS, MONDE, SPECIFIQUES, TECHNOS, VAISSEAU, favorable, libelle_effet
-from technologies.generiques import MOTEURS
+from technologies.generiques import AGENCEMENTS, MOTEURS
 from technologies.monde import PAS_AVANT, Monde
 from technologies.page import ecrire
 from technologies.principes import CONFLIT, PRINCIPES, accepte, chance_conflit, conflictuelles, heurts, objets_refuses
@@ -82,6 +82,12 @@ class Catalogue(unittest.TestCase):
         for champ in ("poussee", "ejection", "duree", "allumage", "lateral", "tonnes"):
             propres = [t for t in SPECIFIQUES.values() if any(k.endswith("." + champ) for k in t.vaisseau)]
             self.assertGreaterEqual(len(propres), 3, champ)
+
+    def test_chaque_agencement_a_sa_technologie(self):
+        for k, texte in AGENCEMENTS.items():
+            t, = [t for t in SPECIFIQUES.values() if f"agencement.{k}" in t.vaisseau]
+            self.assertEqual(libelle_effet(f"agencement.{k}", t.vaisseau[f"agencement.{k}"]), "permet de " + texte)
+            self.assertNotEqual(t.installation, "monde")
 
 
 class Tirage(unittest.TestCase):
@@ -373,6 +379,26 @@ class Page(unittest.TestCase):
             self.assertIn("const TECHNOS", donnees)
             self.assertGreater(donnees.count("\n"), 3600)
             self.assertIn("donnees.js", (Path(d) / "index.html").read_text(encoding="utf-8"))
+
+
+class Acceleration(unittest.TestCase):
+    ACTUELLES = ("combinaison_anti_g", "siege_moule", "masque_pression", "pharmacie_poussee", "vasopresseurs", "contraction_g", "fixations_certifiees")
+
+    def test_le_materiel_actuel_est_connu_au_depart(self):
+        m, b = partie(3)
+        for k in self.ACTUELLES:
+            self.assertEqual(TECHNOS[k].palier, 0, k)
+            self.assertIn(k, m.connues, k)
+            self.assertTrue(k in b.installees and b.etats[k] == COMPRISE, k)
+
+    def test_chaque_grandeur_a_plusieurs_niveaux(self):
+        for champ in ("endurance_g", "conscience_g", "souffle_g", "vaisseaux_g", "tenue_g"):
+            paliers = {t.palier for t in TECHNOS.values() if dict(t.vaisseau).get(champ, 0) > 0}
+            self.assertGreaterEqual(len(paliers), 3, champ)
+
+    def test_les_deux_medicaments_s_opposent(self):
+        a, b = dict(TECHNOS["pharmacie_poussee"].vaisseau), dict(TECHNOS["vasopresseurs"].vaisseau)
+        self.assertTrue(a["vaisseaux_g"] > 0 > a["conscience_g"] and b["conscience_g"] > 0 > b["vaisseaux_g"])
 
 
 if __name__ == "__main__":
