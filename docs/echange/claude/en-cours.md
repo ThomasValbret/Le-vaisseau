@@ -146,8 +146,8 @@ Mis à jour le 25 décembre 2026 à 4 h 42 (Paris). Règles et format : [échang
 - **But :** version pour sol sous poussée, tambour, apesanteur ou mur, chacune à son prix. Décision C-D114.
 - **Branche :** `claude/project-thread-7vmpdq`.
 - **Fichiers réservés :** `objets/`, `technologies/`.
-- **Noms proposés, à confirmer par le fil des tuiles :** régimes `poussee`, `forte`, `apesanteur`, `tambour` ; configurations d'un objet `fixe`, `sanglee`, `cardan`, `renforcee`, `integrale`.
-- **À préciser :** le régime d'une poussée faible, où le sol garde un sens (C-D112). La pose au mur ou au plafond se lit dans `tuiles[].face` (C-T32), pas dans la configuration.
+- **Régimes :** `poussee`, `forte`, `apesanteur`, `tambour`, acceptés par le fil des tuiles. `faible`, où l'on flotte presque mais où le sol garde un sens, lui est soumis.
+- **Configurations d'un objet :** `fixe`, `sanglee`, `cardan`, `renforcee`, `integrale`. Chacune dit seulement les régimes qu'elle supporte. La pose au mur ou au plafond se lit dans `tuiles[].face` (C-T32).
 
 ## Libre
 
