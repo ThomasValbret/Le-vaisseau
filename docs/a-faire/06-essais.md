@@ -41,7 +41,7 @@ Vingt graines et quatre conduites : prudente, avide, loyale, traîtresse. Releve
 
 **Signaux d'alerte :** tous les mondes finissent pareils ; un bord soigneux se mutine ; un choix gagne toujours ; plus de 100 000 crédits sans rien d'utile à acheter ; une dette sans issue ; dix minutes sans rien à décider ni à regarder.
 
-À surveiller d'abord : la dette de 42 000 et 78 000 crédits de deux carrières pirates avec les tours, et les mutineries de la troisième année.
+À surveiller d'abord : le prix des tours et des montages, la dette de 42 000 et 78 000 crédits de deux carrières pirates avec les tours, et les mutineries de la troisième année.
 
 ## 4. Séances avec des humains
 

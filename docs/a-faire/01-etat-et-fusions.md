@@ -7,7 +7,7 @@
 | `main` `ac622ed` | carrière, monde, combat, page web, 1 400 technologies | jouable par `python3 -m vaisseau --jouer` et `python3 -m chantier` |
 | [PR 33](https://github.com/ThomasValbret/Le-vaisseau/pull/33) `bac9e29` | missions nées du monde (`enjeux`), lignes politiques sur 37 sujets (`doctrines`) | sans conflit avec `main` |
 | [PR 34](https://github.com/ThomasValbret/Le-vaisseau/pull/34) `b44c4ab` | écrans : recruter, dossier, commandement ; un étage à la fois dans la page | sans conflit avec `main` |
-| [PR 35](https://github.com/ThomasValbret/Le-vaisseau/pull/35) `0c0132c` | étages, pesanteur, tambours, montages ; 31 modèles sur 39 deviennent des tours | sans conflit avec `main`, à garder pour la fin |
+| [PR 35](https://github.com/ThomasValbret/Le-vaisseau/pull/35) `1c42066` | étages, pesanteur, tambours, montages, conversion vers le moteur 3D ; 31 modèles sur 39 deviennent des tours | sans conflit avec `main`, à garder pour la fin |
 | [PR 36](https://github.com/ThomasValbret/Le-vaisseau/pull/36) `9af2809` | 45 technologies soumises à des ressources ou à des lois ; bottes et sols magnétiques à découvrir | sans conflit avec `main` |
 | [PR 17](https://github.com/ThomasValbret/Le-vaisseau/pull/17) | vie en apesanteur | en conflit et **dépassée** : son contenu est dans `main` depuis la PR 25. À fermer sans fusionner |
 | [PR 7](https://github.com/ThomasValbret/Le-vaisseau/pull/7) | échange Claude / Codex, décisions à jour | brouillon ; à fusionner pour que `main` ait les décisions |
@@ -42,10 +42,10 @@ Les choix de fond encore ouverts (fin de partie, mort, statut des IA) sont dans 
 |---|---|---|
 | 33 et 36 | `tests/test_societe.py`, limite de taille des données | garder la plus haute : 1 000 000 caractères (PR 33) |
 | 34 et 35 | `vaisseau/quai.py` | `chantier()` garde `refus` (34), `etages` et `de_tuile(t)` (35) |
-| 34 et 35 | `README.md` | garder les deux ajouts |
-| 35 et la branche 3D | aucun signalé par Git | **conflit de sens** : `Plan3D.historique()` écrase les étages. Voir [02](02-moteur-3d.md#2-un-seul-format-de-vaisseau) |
+| 33 ou 34, et 35 | `README.md` | garder tous les ajouts |
+| 35 et la branche 3D | aucun signalé par Git | **conflit de sens** : `Plan3D.historique()` écrase les étages ; employer `chantier/plan3d.py` de la 35. Voir [02](02-moteur-3d.md#2-un-seul-format-de-vaisseau) |
 
-Ordre : 33, 34, 36, puis 35. Une version antérieure de la 34, réunie avec la 33 et la 35, passait 943 essais. La 34 a changé depuis, et la 36 n'a jamais été essayée avec les autres : relancez tous les essais.
+Ordre : 33, 34, 36, puis 35. Une version antérieure de la 34, réunie avec la 33 et la 35, passait 943 essais. La 34 et la 35 ont changé depuis, et la 36 n'a jamais été essayée avec les autres : relancez tous les essais.
 
 Après la 35, vérifiez à l'écran qu'un modèle à étages se lit dans la page (la 34 affiche un étage à la fois) et dans le client Qt à plat, qui ne le fait pas.
 

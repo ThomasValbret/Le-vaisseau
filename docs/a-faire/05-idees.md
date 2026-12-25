@@ -103,6 +103,8 @@
 | antimatière | poussée, énergie | un seul défaut suffit, inspecteurs partout |
 | capteur de mensonge | interrogatoire plus sûr | croyance prise pour vérité |
 
+Autour des anneaux et des aimants : des techniques distinctes selon le rayon, des roulements qui se grippent, un arrêt d'urgence, des implants que les sols dérèglent.
+
 ## 6. L'IA de bord
 
 - Quatre traits : compétence, franchise, autonomie, loyauté. Ils changent selon ce que l'on récompense.

@@ -41,12 +41,19 @@ Une classe de liaison unique traduit dans les deux sens. Un stock ou un état n'
 
 **Manque.** Trois formats coexistent : `(x, y)` dans `main`, `(x, y, z)` dans la PR 35, `Plan3D` dans la branche 3D. `Plan3D.historique()` place tout à `z = 0` : 79 % des cases des 31 tours y disparaissent derrière une autre.
 
-**À faire :** convertir vers ce que lit `Plan3D.importer()`, version 1 : `origine`, `budget`, `masse_ajoutee`, `cases`, `gens`, `tambour`.
+**La conversion est écrite** dans la PR 35 (`1c42066`), avec ses essais : `chantier/plan3d.py` produit ce que lit `Plan3D.importer()`, version 1. Elle n'a pas encore été ouverte dans le client 3D par une personne.
+
+```sh
+python3 -m chantier.plan3d DOSSIER                  # les modèles
+python3 -m chantier.plan3d PARTIE.json SORTIE.json  # le vaisseau d'une partie
+```
+
+**À faire :** l'appeler à la place de `Plan3D.historique()` dans `Partie3D.importer()`, regarder chaque modèle dans le client, puis abandonner le double format. Correspondance suivie :
 
 | Chez nous | Dans le moteur 3D |
 |---|---|
 | coque couchée `(x, y)` | `(x, y, 0)`, sol de normale `(0, 0, 1)` |
-| tour `(x, y, z)`, z vers la proue | `(-z, y, x)`, sol de normale `(-1, 0, 0)` : cet ordre évite un vaisseau en miroir |
+| tour `(x, y, z)`, z vers la proue | `(zmax−z, xmax−x, ymax−y)`, sol de normale `(-1, 0, 0)` : cet ordre évite un vaisseau en miroir |
 | couche `structure` | `Cellule` et ses `surfaces` |
 | couche `equipement` | `Objet` dans `Cellule.objets` |
 | `face` | normale de la face portante |
@@ -65,11 +72,11 @@ Montages, d'après `objets/configurations.py`, qui a le dernier mot sur les noms
 
 Dans `main`, le jeu ne lit pas encore ces montages. La PR 35 les branche : prix, masse, tenue et régime.
 
-- **Hauteur d'un étage :** 2 m dans le moteur, 3 m dans la PR 35. **Proposé :** 2 m partout, car la grille est cubique ; une salle haute prend deux cases.
+- **Hauteur d'un étage :** 2 m partout depuis `1c42066`. Une salle haute peut prendre deux cases (proposé).
 - **Version 2 du format, proposée :** numéro de version, liste d'`ensembles` mobiles ([tambours et anneaux](#4-tambours-et-anneaux)), traitement magnétique des surfaces, identifiant stable de chaque pièce pour garder son histoire. Lire la version 1 reste possible.
 - Convertir aussi les variantes volées, pirates et rebelles, les épaves et les vaisseaux des parties enregistrées à quai.
 
-**Fait quand :** pour les 39 modèles et leurs variantes, un essai compare avant et après : nombre de pièces, masse, étanchéité, moteurs, couchettes ; tout compartiment habité est accessible ; aucun plan n'est en miroir ; aucun jet ne frappe la coque.
+**Fait quand :** pour les 39 modèles et leurs variantes, un essai compare le plan et sa conversion : nombre de pièces, masse, étanchéité, moteurs, couchettes ; tout compartiment habité est accessible ; aucun plan n'est en miroir ; aucun jet ne frappe la coque.
 
 ## 3. Vol, tuyères et rétrofusées
 
@@ -92,7 +99,7 @@ Dans `main`, le jeu ne lit pas encore ces montages. La PR 35 les branche : prix,
 
 ## 4. Tambours et anneaux
 
-**Demandé (C-D113, C-D118).** Plusieurs tambours, des habitacles en anneaux. **Manque :** `Plan3D.tambour` n'en accepte qu'un, décrit comme un volume autour d'un axe, dans une grille cubique.
+**Demandé (C-D113, C-D118).** Plusieurs tambours, des habitacles en anneaux. **Manque :** `Plan3D.tambour` n'en accepte qu'un, décrit comme un volume autour d'un axe, dans une grille cubique. La conversion actuelle écrit un anneau de quatre modules au plus par couronne, reliés au moyeu par des rayons : une étape, pas encore un vrai anneau.
 
 **Proposé : des ensembles mobiles.** Chacun a sa grille et son repère.
 
@@ -118,6 +125,7 @@ Ces valeurs viennent de g = ω²r. À 17 m, les pieds pèsent environ un dixièm
 **Ce que cela donne à jouer :**
 - arrêter l'anneau avant une forte poussée ou un combat : eau, malades et cuisine à préparer ;
 - usure des roulements et des joints, vibration, balourd quand tout le monde va dîner du même côté ;
+- le repli avant un combat comme moment de tension : qui est encore dehors ? Une brèche peut emporter un module entier ;
 - impact sur un anneau en rotation : débris projetés, freinage d'urgence, gens bloqués dans un rayon ;
 - place rare en pesanteur : qui y dort, les officiers ou les malades ? Une injustice, donc une histoire ;
 - sommeil, os, grossesse, plantes et animaux mieux portants dans l'anneau ; ateliers et télescopes mieux dans la partie fixe ;
@@ -132,18 +140,20 @@ Ces valeurs viennent de g = ω²r. À 17 m, les pieds pèsent environ un dixièm
 - **Technologies :** `bottes_magnetiques` (palier 3, inconnue au départ) et `sols_magnetiques` (palier 3, après les bottes). Les deux sont dans la PR 36, avec `bottes_asservies` au palier 4. Les `semelles_adhesives` (palier 2) n'en dépendent plus et tiennent sur le composite et le verre : une voie plus ancienne, plus lente, à jouer avant les bottes.
 - **Code :** `Personne.bottes` vaut `True` par défaut : passer à `False`, et lire l'équipement acquis. `Surface.magnetique` n'accepte que l'acier. La remplacer par une tenue graduée.
 
-| Surface, valeurs proposées | Tenue | Effet |
+La PR 35 (`1c42066`) crée le matériau `magnetique`, qui tient entièrement, l'acier et les portes aux trois quarts, et fait suivre aux bottes ce que le bord connaît. Restent *La Parole*, dont `gravite.py` ne connaît que l'acier, la pose en jeu et le moteur 3D.
+
+| Surface | Tenue | Effet |
 |---|---|---|
 | sol magnétisé en service | 1 | marche normale, travail à deux mains |
-| porte, plaque d'acier ou métal magnétique | 0,6 | marche lente, prise à vérifier |
-| surface magnétique abîmée ou encombrée | 0,3 | on glisse sous l'effort |
+| porte, plaque d'acier ou métal magnétique | 0,75 | marche lente, prise à vérifier |
+| surface magnétique abîmée ou encombrée | 0,3 (proposé) | on glisse sous l'effort |
 | aluminium, titane, composite, verre, ouverture | 0 | mains courantes, longe ou dérive |
 
 - **Le sens :** les six faces peuvent servir de sol. On choisit sa face en y posant les pieds ; changer prend un moment.
 - **Un couloir magnétisé** se trace en faisant glisser la souris, face par face. Il coûte de la masse, de l'argent et, s'il est alimenté, de l'énergie. **Proposé :** version permanente, lourde ; version alimentée, coupée par une panne.
 - **Ce que les bottes ne font pas :** elles ne donnent aucun poids. Les os et muscles s'usent, les liquides flottent, et elles ne protègent pas d'une forte poussée.
 - **Risques :** outils et copeaux attirés, capteurs et implants gênés, bruit, fatigue des hanches, pied resté collé pendant un départ d'urgence.
-- **À bord :** un adversaire coupe le sol pendant un abordage ; un blessé se tire plus vite sans bottes ; marcher au plafond d'une coursive pour prendre quelqu'un à revers.
+- **À bord :** les pas magnétiques s'entendent et trahissent une approche ; un adversaire coupe le sol pendant un abordage ; un blessé se tire plus vite sans bottes ; marcher au plafond d'une coursive pour prendre quelqu'un à revers.
 - **`chantier/gravite.py` suppose des bottes d'office :** exiger la technologie et l'équipement. Sans bottes, il double le temps d'un pas : vérifier que le premier voyage reste agréable.
 - **Niveaux à prévoir, proposés :** sol passif, sol alimenté, sol asservi qui suit le pied. Plus il tient, plus il consomme et brouille l'électronique proche ; cartes et sondes s'y abîment, et les objets ferreux y volent.
 
@@ -157,6 +167,8 @@ Ces valeurs viennent de g = ω²r. À 17 m, les pieds pèsent environ un dixièm
 - **Forte poussée :** effets par degrés de `acceleration.py`, plafond de l'IA à 0,8 fois la limite moyenne, accord du capitaine pour chaque g de plus.
 - **Objets mal fixés :** le moteur les signale mais ne les fait pas bouger. À faire : glissement, chute vers la paroi basse, casse, blessure, porte bloquée, du moins fixé au plus fixé.
 - **Meubles selon le régime :** lit sanglé, cuisine fermée, douche à aspiration, table à deux faces, plantes sur cardan. Une salle affiche les régimes où elle marche.
+- **Changer de poids fatigue :** nausée au passage du moyeu, corps habitué à un seul régime, équipage né sans poids, caissons et rêves étranges après une longue poussée.
+- **Déchets et piles** dérivent aussi ; une réserve mal fermée se répand dans la coursive.
 - **Fluides :** en apesanteur, pas de convection : chaleur, fumée et CO2 stagnent sans ventilation. L'eau forme des boules. Un feu y est lent et sournois ; il change dès que la poussée revient.
 - **Corps :** perte musculaire et osseuse, vertiges au retour, exercice obligatoire, tolérance aux g qui baisse après des mois sans poids.
 - **Échelles :** faciles sans poids, pénibles à 1 g, dangereuses à 2 g. Un ascenseur, une perche ou un filet de sécurité aident.
