@@ -66,6 +66,7 @@ class Amenagements(unittest.TestCase):
     def test_un_objet_qui_a_sa_tuile_se_pose_au_chantier(self):
         c = riche()
         k = "congelateur"
+        self.assertIn(k, C.TUILES)
         self.assertNotIn(k, AME.catalogue(c))
         for x in (50, 51):
             c.vaisseau.placer((x, 50), k, "acier")
