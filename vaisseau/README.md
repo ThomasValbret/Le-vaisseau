@@ -18,13 +18,29 @@ python3 -m vaisseau --combat     # exercice de combat dans le terminal
 La page s'ouvre dans votre navigateur, à une adresse visible de votre seul ordinateur. Ctrl+C dans le terminal arrête le jeu. Sous Windows, remplacez `python3` par `py`.
 
 
+## Commander
+
+L'onglet Commandement donne un ordre à tout le vaisseau, ou par un officier. À la voix du capitaine, tout le monde y va, même ceux qui dorment. Un officier n'engage que les siens, laisse dormir ceux qui ne sont pas de quart, sauf au feu, et n'envoie réparer que ses deux meilleurs.
+
+Un dossier montre les formations validées et une appréciation. Aucune note, aucun chiffre de compétence.
+
+En combat, seul un officier nommé peut décider seul à son pupitre. Sans lui, l'IA tient le pupitre si elle en est capable ; sinon, celui qui s'y trouve propose et le capitaine valide.
+
 ## Les caméras du bord
 
 Le capitaine ne voit de l'intérieur que ce que montrent les caméras, et ce qu'il a sous les yeux. Ailleurs, le plan garde la dernière image de chacun, avec son heure. Les murs, les portes et la fumée arrêtent le regard. Une caméra thermique voit à travers la fumée, mais ne reconnaît personne. L'état des machines et l'alarme incendie viennent de l'IA de bord : on sait quelle pièce brûle, pas où ni qui s'y trouve. Appeler quelqu'un à l'intercom dit où il est.
 
 Les types viennent de `objets/` : certaines voient dans le noir, dans la fumée ou à travers une cloison, tiennent sans courant, se logent dans une machine, ou suivent quelqu'un.
 
-Le constructeur ne filme que les locaux de travail. L'onglet Caméras permet d'en poser et d'en déposer à quai, de les tourner et de les couper partout. Filmer un endroit où l'on dort, se lave ou se soigne coûte la confiance de l'équipage. Sans courant, ou sans passerelle ni transmissions, il n'y a plus d'images. Pendant un abordage, seuls les locaux filmés annoncent les automates.
+Le constructeur ne filme que les locaux de travail. L'onglet Caméras permet d'en poser et d'en déposer à quai, de les tourner et de les couper partout. Filmer un lieu privé, où l'on dort, se lave ou se soigne, coûte la confiance de l'équipage. Sur un vaisseau militaire (l'ONU, ou au service d'un camp), filmer un lieu collectif ne gêne personne. Un équipage corsaire ou pirate le prend mal, moitié moins qu'un lieu privé, et le bord réagit le jour où il change de pavillon. Sans courant, ou sans passerelle ni transmissions, il n'y a plus d'images. Pendant un abordage, seuls les locaux filmés annoncent les automates.
+
+### Radio et occasions
+
+L'onglet Radio liste ceux que l'on peut joindre, leur humeur et le délai de la lumière. On choisit quelqu'un, puis ce que l'on dit. La réponse n'arrive qu'après ce délai, à l'heure du bord, et le temps s'arrête quand elle arrive. L'onglet Occasions montre ce que l'on vous propose, ce que vous cachez et ce qui s'est su ; une nouvelle proposition arrête aussi le temps. Les règles sont dans [docs/communications_et_fautes.md](../docs/communications_et_fautes.md), l'affichage dans `ondes.py` et `ondes.js`.
+
+### Carte du système
+
+La carte se regarde en trois dimensions. Le bouton gauche la fait glisser, le bouton droit la fait tourner, la molette rapproche. Trois boutons donnent la vue de dessus, inclinée ou de côté. Les traits verticaux relient chaque astre et chaque vaisseau au plan de l'écliptique. `carte.js` lit `z`, `orbite.i` et `orbite.noeud` ; ce qui manque vaut 0.
 
 Les règles sont dans `chantier/cameras.py` et ne dépendent d'aucun affichage. L'état public donne `gens[].vu` (heure de la dernière image, ou rien si la personne est en vue), `cameras` et `objets.alarmes`.
 
