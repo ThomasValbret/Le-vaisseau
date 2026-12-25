@@ -148,6 +148,12 @@ Neuf avancées permettent des manœuvres impossibles aujourd'hui, toujours sans 
 | `poussee_repartie` | 4 | pousser dans toutes les directions |
 | `corps_porte` | 5 | supporter dix fois la pesanteur, porté par un champ |
 
+### Les caméras
+
+Les objets de type `camera` sont les yeux de l'intérieur. Trois existent dès 2155 : la caméra de coursive, la caméra infrarouge et la caméra à volet. Ensuite viennent les caméras intégrées à une porte, un pupitre, un lit de soin ou un casque, les blindées à réserve propre, le champ total, les caméras de robot et les marcheuses, la vision à travers les cloisons, la reconstitution des angles morts et les parois voyantes.
+
+`objet.details["camera"]` donne à l'écran `portee` (cases), `angle` (degrés), `voit` (`visible`, `thermique`, `noir`), `lit` (reconnaît un visage) et `support` (`tuile`, `mur`, `casque`, `robot`, `drone`). `objets/cameras.py` répond à `voit(fiche, distance, ecart, noir, fumee, cloisons)`, `en_marche(fiche, etat, coupure)` et `integrees(tuile, sues)`. `intime` dit la gêne ressentie par l'équipage, de 0 à 5, et `suppose` la part de l'image qui est déduite et non vue.
+
 ### Ce que tient une pièce de drone
 
 `objets/tenue.py` donne, en g, ce que chaque pièce supporte avant d'être abîmée. Le drone vaut sa pièce la plus fragile. `effort.py` s'en sert pour arrêter le pilote automatique et pour compter les dégâts.

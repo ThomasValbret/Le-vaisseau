@@ -1,0 +1,26 @@
+# Les yeux de l'intérieur. champ : degrés. portee : cases. nuit, fumee : voit dans le noir, dans la fumée. mur : cloisons traversées.
+# robustesse : de 1 à 10, contre les coups. piratage : % de résistance à la prise de contrôle. watts : courant. reserve : heures sans courant.
+# mobile : se déplace. lit : assez nette pour reconnaître un visage. chaud : voit la chaleur. support : mur (par défaut), tuile, casque, robot ou drone.
+# intime : gêne de 0 à 5. suppose : part de ce qu'elle montre qui est déduite, en %. dans : tuile qui la porte d'origine.
+K | cam_dome | Caméra de coursive | cameras_bord, +cameras_panoramiques | le dôme que plus personne ne regarde [champ=110 portee=8 robustesse=2 watts=6 lit=1 intime=2]
+K | cam_braquee | Caméra braquée | cameras_bord, +cameras_blindees | voit loin, et rien à côté [champ=50 portee=16 robustesse=2 watts=5 lit=1 intime=1]
+K | cam_volet | Caméra à volet | volet_camera, +cameras_bord | on entend le volet claquer [champ=100 portee=6 robustesse=2 watts=5 lit=1 intime=0]
+K | cam_voyant | Caméra à voyant rouge | volet_camera, +cameras_integrees | elle ne peut pas filmer sans le dire [champ=100 portee=7 robustesse=3 piratage=20 watts=6 lit=1 intime=1]
+K | cam_nuit | Caméra infrarouge | cameras_nuit, +infrarouge_froid | la coursive en gris, feux éteints [champ=90 portee=8 nuit=1 robustesse=2 watts=9 intime=2]
+K | cam_incendie | Œil d'incendie | cameras_nuit, +cameras_blindees | voit les points chauds sous la fumée [champ=120 portee=5 nuit=1 fumee=1 robustesse=5 watts=8 chaud=1 intime=1]
+K | cam_porte | Judas de porte | cameras_integrees, +volet_camera | qui est devant, avant d'ouvrir [champ=120 portee=3 robustesse=4 watts=2 lit=1 intime=1] dans=porte
+K | cam_pupitre | Œil de pupitre | cameras_integrees, +cameras_panoramiques | compte les paupières de l'officier de quart [champ=70 portee=3 robustesse=2 watts=2 lit=1 intime=3] dans=pilotage
+K | cam_infirmerie | Œil de soin | cameras_integrees, +cameras_nuit | veille le blessé qui ne peut pas appeler [champ=140 portee=4 nuit=1 robustesse=2 watts=4 lit=1 intime=4] dans=medical
+K | cam_blindee | Caméra blindée | cameras_blindees, +cameras_nuit | trois coups de clé ne l'aveuglent pas [champ=80 portee=8 robustesse=8 piratage=30 watts=8 reserve=24 lit=1 intime=1]
+K | cam_coffre | Caméra scellée | cameras_blindees, +marquage_images | enregistre chez elle, personne n'efface [champ=90 portee=6 robustesse=7 piratage=60 watts=4 reserve=72 lit=1 intime=2]
+K | cam_globe | Globe à champ total | cameras_panoramiques, +cameras_nuit | un seul au plafond, tout autour [champ=360 portee=6 robustesse=2 watts=12 intime=3]
+K | cam_araignee | Caméra araignée | cameras_mobiles, +microrobotique | file dans les gaines, revient poussiéreuse [champ=100 portee=4 nuit=1 robustesse=1 watts=3 reserve=6 mobile=1 intime=3] support=robot
+K | cam_mouche | Mouche de coursive | cameras_mobiles, +essaimage | on la chasse de la main sans y penser [champ=60 portee=3 robustesse=1 watts=1 reserve=2 mobile=1 intime=5] support=drone
+K | cam_paroi | Scanneur de paroi | cameras_terahertz, +detecteurs_quantiques | des ombres derrière la cloison [champ=60 portee=4 nuit=1 mur=1 robustesse=3 watts=40 chaud=1 intime=4]
+K | cam_porte_dense | Cadre de sas voyant | cameras_terahertz, +cameras_integrees | rien ne passe la porte sous un manteau [champ=90 portee=2 nuit=1 mur=1 robustesse=5 watts=30 chaud=1 intime=4] dans=sas
+K | cam_devineresse | Veilleur d'angles morts | cameras_reconstitution, +ia_explicable | montre en pointillé ce qu'il suppose [champ=360 portee=10 robustesse=3 watts=60 suppose=35 lit=1 intime=3]
+K | cam_reflet | Lecteur de reflets | cameras_reconstitution, +polarimetrie | lit la pièce voisine dans une cuillère [champ=90 portee=6 mur=1 robustesse=2 watts=25 suppose=50 intime=4]
+K | cam_mur | Panneau de paroi voyante | parois_voyantes, +capteurs_coque | chaque panneau est un œil, et une oreille [champ=360 portee=8 nuit=1 fumee=1 robustesse=9 piratage=10 watts=20 chaud=1 intime=5]
+K | cam_peau | Peau voyante de machine | parois_voyantes, +cameras_blindees | la machine voit qui la touche [champ=360 portee=3 nuit=1 robustesse=7 watts=8 intime=3] dans=moteur
+K | cam_casque | Caméra de casque | cameras_integrees, +cameras_nuit | on voit ce que voit celui qui la porte [champ=90 portee=6 robustesse=4 watts=3 reserve=12 lit=1 intime=2] support=casque
+K | cam_robot | Caméra de robot | cameras_mobiles, +cameras_blindees | le robot tourne la tête avant d'entrer [champ=120 portee=6 nuit=1 robustesse=5 watts=6 reserve=10 mobile=1 intime=2] support=robot
