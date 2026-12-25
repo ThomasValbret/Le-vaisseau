@@ -19,6 +19,8 @@ from chantier import contenu as CT, machines
 from chantier.simulation3d import Simulation3D
 from chantier.capacites3d import valider, fiche
 from .partie3d import Partie3D
+from .desktop_decor3d import meuble,base_face,eclaircir
+from .desktop_vues import MURS,METIERS
 from .desktop_commandement3d import PanneauServices,ToileTactique,PanneauTactique,PanneauDrones
 from chantier.spatial3d import (G,C,PAS,ZERO,AXES,NOMS_AXES,VARIANTES,PROTECTIONS,
     Plan3D,Vol3D,Propulseur,Tambour,ChampCentral,Objet,Cellule,Surface,add,sub,mul,dot,cross,unit,norme,pesanteur)
@@ -76,11 +78,16 @@ class Toile3D(QWidget):
     def __init__(self,plan,vol,parent=None):
         super().__init__(parent)
         self.plan,self.vol=plan,vol
-        self.mode="orbite"
+        self.mode="coupe"
         self.azimut=-.82
         self.elevation=.66
-        self.angle=4  # +Z
+        axe=tuple(plan.axe)
+        indice=next(i for i,v in enumerate(axe) if v)
+        self.angle=AXES.index(axe) if plan.bornes()[indice][0]!=plan.bornes()[indice][1] else 4
         self.niveau=0
+        self.couches=dict.fromkeys(("locaux","equipage","noms","materiel","degats","detail"),True)
+        self.isoler=True
+        self.profils={};self.capitaine=""
         self.zoom=1.
         self.coque=False
         self.selectionnee=None
@@ -164,8 +171,11 @@ class Toile3D(QWidget):
         return n,droite,haut
 
     def _visible(self):
-        if self.mode=="orbite": return list(self.plan.cases)
+        if self.mode=="orbite" and (self.coque or not self.isoler): return list(self.plan.cases)
         return [c for c in self.plan.cases if c[self.axe]==self.niveau]
+
+    def couche(self,k,v):
+        self.couches[k]=v;self.update()
 
     def paintEvent(self,e):
         p=QPainter(self)
@@ -192,17 +202,25 @@ class Toile3D(QWidget):
         def ajouter(vertices,c,couleur,trait="#172330",priorite=0):
             z=sum(dot(v,n) for v in vertices)/len(vertices)+priorite
             primitives.append((z,poly(vertices),c,couleur,trait))
+        noms_locaux={}
+        traces=[]
         for c in visibles:
             cell=self.plan.cases[c]
+            if cell.accessible:noms_locaux.setdefault(cell.nom,[]).append(c)
             couleur=COULEURS.get(cell.type,"#536677")
-            if cell.etat<300: couleur="#844849"
-            if cell.accessible and hasattr(self,"sim") and not self.sim.respirable(c):couleur="#783a45"
-            if hasattr(self,"sim") and c in self.sim.feux:couleur="#a84a26"
+            if cell.accessible and self.couches["locaux"]:
+                cle=cell.nom.lower()
+                couleur=("#536b80" if "command" in cle else "#756b59" if "vie" in cle else "#575d69" if "machine" in cle else "#576574")
+            danger=self.couches["degats"] and (cell.etat<300 or cell.accessible and hasattr(self,"sim") and not self.sim.respirable(c))
+            if danger:couleur="#783a45"
+            if self.couches["degats"] and hasattr(self,"sim") and c in self.sim.feux:couleur="#a84a26"
             if self.mode=="coupe":
-                ajouter(face(c,n,0),c,couleur,"#28394a")
+                ajouter(face(c,n,-.49),c,couleur,"#28394a")
                 # Les six faces sont inspectables ; celles vues de côté ont un bord.
                 for s in cell.surfaces:
-                    if s.ouverture: continue
+                    if not s.ferme:
+                        if self.couches["degats"] and s.etat<300:traces.append((c,s.normale))
+                        continue
                     if dot(s.normale,n)==0:
                         # Bande le long de la vraie arête visible : les quatre
                         # parois latérales doivent rester lisibles dans chaque coupe.
@@ -212,16 +230,21 @@ class Toile3D(QWidget):
                         fin=add(milieu,mul(tangente,.44))
                         dedans=mul(s.normale,.08)
                         ajouter([debut,fin,add(fin,dedans),add(debut,dedans)],c,
-                                "#7dacc5" if s.magnetique else "#b1a68b",priorite=.01)
+                                MURS.get(s.materiau,"#95a1ad"),"#364657",priorite=.01)
                     elif dot(s.normale,n)>0:
-                        ajouter(face(c,n,.03,.43),c,"#405e73" if s.magnetique else "#655f54",priorite=.01)
+                        ajouter(face(c,n,-.47,.47),c,couleur if cell.accessible else MURS.get(s.materiau,couleur),priorite=.01)
             elif cell.accessible:
-                # Coque masquée par défaut : plaques et cloisons internes restent lisibles.
+                # Coupe ouverte : on ne dessine que le dos des parois
+                # regardées de l'intérieur. Coque opaque = inspection externe.
                 for s in cell.surfaces:
-                    if s.ouverture: continue
-                    ajouter(face(c,s.normale,-.47,.46),c,
-                            "#536f82" if s.magnetique else "#776d59","#34485a")
-                if not cell.surfaces: ajouter(face(c,(0,0,1),-.45),c,couleur)
+                    if not s.ferme:
+                        if self.couches["degats"] and s.etat<300:traces.append((c,s.normale))
+                        continue
+                    if not self.coque and dot(s.normale,n)<-.001:continue
+                    col=couleur if s.normale==tuple(self.plan.axe) else MURS.get(s.materiau,"#8793a0")
+                    if self.coque:col=MURS.get(s.materiau,"#8793a0")
+                    ajouter(face(c,s.normale,-.47,.48),c,col,"#34485a")
+                if not cell.surfaces: ajouter(face(c,tuple(self.plan.axe),-.45),c,couleur)
             elif self.coque or cell.type not in ("coque","cloison"):
                 for normal in AXES:
                     if dot(normal,n)>0: ajouter(face(c,normal),c,couleur)
@@ -229,15 +252,16 @@ class Toile3D(QWidget):
                 ajouter(face(c,(0,0,1),-.43),c,"#758493")
             if self.mode=="orbite" and cell.type=="coque" and not self.coque:
                 ajouter(face(c,(0,0,1),-.45),c,"#334858")
+            if not self.couches["materiel"] or self.mode=="orbite" and self.coque and cell.accessible:continue
             for o in cell.objets:
-                # Position du meuble dans le volume, sur sa vraie face de montage.
-                centre=add(c,mul(o.face,-.27))
-                col="#e1ae6b" if o.type in PROTECTIONS else "#89c5b7" if o.variante!="pont" else "#8bb0d0"
-                if self.mode=="coupe":
-                    ajouter(face(centre,n,.07,.22),c,col,"#1b2c37",.1)
+                if cell.accessible and self.mode=="coupe" and dot(o.face,n)<-.001:continue
+                if self.couches["detail"]:
+                    meuble(c,o,n,ajouter,CT.TUILES.get(o.type,{}).get("symbole","?"),.42)
                 else:
+                    centre=add(c,mul(o.face,-.27))
+                    col="#e1ae6b" if o.type in PROTECTIONS else "#89c5b7" if o.variante!="pont" else "#8bb0d0"
                     for normal in AXES:
-                        if dot(normal,n)>0: ajouter(face(centre,normal,.22,.22),c,col,"#28414a",.03)
+                        if dot(normal,n)>0:ajouter(face(centre,normal,.22,.22),c,col,"#28414a",.03)
         for _,q,c,col,trait in sorted(primitives,key=lambda x:x[0]):
             p.setBrush(QColor(col)); p.setPen(QPen(QColor(trait),1))
             p.drawPolygon(q); self._hit.append((q,c))
@@ -246,27 +270,64 @@ class Toile3D(QWidget):
             q=poly(face(c,n if self.mode=="coupe" else (0,0,1),.01,.5))
             p.setBrush(Qt.BrushStyle.NoBrush); p.setPen(QPen(QColor("#f7cd75"),2))
             p.drawPolygon(q)
-        # Les meubles sur les faces sont repérables en coupe par leur sigle,
-        # et leur nom intégral reste disponible dans la fiche de la case.
-        if self.mode=="coupe" and scale>29:
-            p.setPen(QColor("#0b2130"))
+        # Les trappes restent lisibles et reflètent le vrai état de porte.
+        if self.mode=="coupe" and self.couches["detail"]:
+            for c in visibles:
+                cell=self.plan.cases[c]
+                if cell.type not in ("porte","sas","echelle"):continue
+                q=proj(c);s=scale*.36
+                ouvert=getattr(self,"sim",None) and self.sim.portes.get(c,False)
+                p.setPen(QPen(QColor("#c8a572"),max(1,scale*.035)));p.setBrush(QColor("#28323b" if ouvert else "#8a7560"))
+                p.drawRect(QRectF(q.x()-s,q.y()-s,2*s,2*s))
+                p.setPen(QPen(QColor("#d1b18a"),1))
+                for i in (-.6,-.2,.2,.6):
+                    p.drawLine(QPointF(q.x()-s*.72,q.y()+i*s),QPointF(q.x()+s*.72,q.y()+i*s))
+                p.setPen(QColor("#f4e3ba"));p.drawText(QRectF(q.x()-s,q.y()+s*.35,2*s,s*.6),Qt.AlignmentFlag.AlignCenter,"OUV" if ouvert else "FER")
+        if self.couches["noms"] and self.couches["locaux"] and noms_locaux:
+            p.setPen(QColor("#cfdae4"))
+            p.drawText(14,46," · ".join(sorted(noms_locaux))[:100])
+        # Les meubles sont identifiables par leur silhouette et, à un zoom
+        # suffisant, leur nom. Les équipements d'une autre face ne se superposent pas.
+        if self.mode=="coupe" and self.couches["materiel"] and self.couches["noms"] and scale>43:
+            font=p.font();font.setPixelSize(max(8,min(12,int(scale*.13))));p.setFont(font)
             for c in visibles:
                 for o in self.plan.cases[c].objets:
-                    q=proj(add(c,mul(o.face,-.27)))
-                    signe=CT.TUILES.get(o.type,{}).get("symbole",o.nom[:2].upper())
-                    p.drawText(QRectF(q.x()-8,q.y()-8,16,16),Qt.AlignmentFlag.AlignCenter,signe)
-        for g in self.plan.gens.values():
-            if g.case not in visibles: continue
-            q=proj(add(g.case,mul(g.face,-.08)))
-            p.setPen(QPen(QColor("#101820"),1))
-            p.setBrush(QColor("#f5d276" if g.protection else "#d7e8f4"))
-            p.drawEllipse(q,4.5,4.5)
-            if scale>22:
-                p.setPen(QColor("#eaf1f8")); p.drawText(q+QPointF(6,-3),g.nom)
-        if hasattr(self,"sim"):
-            for c,f in self.sim.feux.items():
-                if c not in visibles:continue
-                q=proj(c);p.setPen(QPen(QColor("#ffbc66"),2));p.setBrush(QColor("#e26b38"));p.drawEllipse(q,4+4*f,4+4*f)
+                    if dot(o.face,n)<-.001:continue
+                    q=proj(c);w=scale*.98;h=max(12,scale*.19)
+                    lib=o.nom if scale>=85 else o.nom.split(" ")[0]
+                    rect=QRectF(q.x()-w/2,q.y()+scale*.27,w,h)
+                    p.fillRect(rect,QColor(11,20,30,200));p.setPen(QColor("#e4edf4"))
+                    p.drawText(rect,Qt.AlignmentFlag.AlignCenter,p.fontMetrics().elidedText(lib,Qt.TextElideMode.ElideRight,int(w-2)))
+        if self.couches["equipage"] and not (self.mode=="orbite" and self.coque):
+            comptes={}
+            for g in self.plan.gens.values():
+                if g.case not in visibles:continue
+                i=comptes.get(g.case,0);comptes[g.case]=i+1
+                q=proj(add(g.case,mul(g.face,-.08)))+QPointF((i%3-1)*scale*.2,(i//3)*scale*.15)
+                taille=max(4.,min(13.,scale*.15));x,y=q.x(),q.y()
+                col="#e7c56e" if g.nom==self.capitaine or g.protection else METIERS.get(self.profils.get(g.nom,{}).get("specialite"),"#a2c6de")
+                vie=getattr(self,"sim",None)
+                if vie and g.nom in vie.vies and vie.vies[g.nom].sante<=0:col="#7e7e85"
+                # Corps, tête, bras et bottes : plus un simple point blanc.
+                p.setPen(QPen(QColor("#172332"),max(1,taille*.12)));p.setBrush(QColor(col))
+                p.drawRoundedRect(QRectF(x-taille*.48,y-taille*.15,taille*.96,taille*1.05),taille*.2,taille*.2)
+                p.setBrush(QColor("#e6bc9d"));p.drawEllipse(QPointF(x,y-taille*.46),taille*.34,taille*.34)
+                p.setPen(QPen(QColor(col),max(2,taille*.22)))
+                p.drawLine(QPointF(x-taille*.42,y),QPointF(x-taille*.72,y+taille*.55))
+                p.drawLine(QPointF(x+taille*.42,y),QPointF(x+taille*.72,y+taille*.55))
+                p.setPen(QPen(QColor("#b7c3d1" if g.bottes else "#536477"),max(2,taille*.26)))
+                for a in (-.25,.25):p.drawLine(QPointF(x+a*taille,y+taille*.82),QPointF(x+a*taille,y+taille*1.17))
+                if self.couches["noms"] and scale>32:
+                    p.setPen(QColor("#f3eee1"));p.drawText(q+QPointF(taille+2,-taille*.35),g.nom)
+        if self.couches["degats"]:
+            p.setPen(QPen(QColor("#ff765e"),2))
+            for c,normal in traces:
+                q=proj(add(c,mul(normal,-.46)));s=max(4,scale*.15)
+                p.drawLine(q+QPointF(-s,-s),q+QPointF(s,s));p.drawLine(q+QPointF(s,-s),q+QPointF(-s,s))
+            if hasattr(self,"sim"):
+                for c,f in self.sim.feux.items():
+                    if c not in visibles:continue
+                    q=proj(c);p.setPen(QPen(QColor("#ffbc66"),2));p.setBrush(QColor("#e26b38"));p.drawEllipse(q,4+4*f,4+4*f)
         # Propulseurs et axes de force en 3D.
         for moteur in self.vol.propulseurs:
             pos=mul(add(moteur.position,self.plan.origine),1/PAS)
@@ -285,7 +346,7 @@ class Toile3D(QWidget):
             p.setBrush(QColor("#f7cd75")); p.drawEllipse(tip,3,3)
         p.setPen(QColor("#dce8f4"))
         titre="Perspective orthographique · bouton droit : rotation" if self.mode=="orbite" else f"Coupe {NOMS_AXES[self.angle]} · niveau {self.niveau}"
-        p.drawText(14,24,titre)
+        p.drawText(14,24,titre+(" · étage isolé" if self.mode=="orbite" and self.isoler and not self.coque else ""))
         p.setPen(QColor("#9db2c5")); p.drawText(14,self.height()-36,f"Case 2 m · zoom {self.zoom:.2f}× · {len(visibles)} volumes visibles")
         p.drawText(14,self.height()-15,f"Pesanteur locale prévue : {norme(grav)/G:.3f} g · vecteur {texte_vec(mul(grav,1/G),3)} g")
         # Trièdre du repère de coque dans la vue.
@@ -330,6 +391,12 @@ class Atelier3D(QDialog):
         split=QSplitter();l.addWidget(split,1)
         gauche=QSplitter(Qt.Orientation.Vertical);split.addWidget(gauche)
         self.toile=Toile3D(self.plan,self.vol);self.toile.sim=self.sim;gauche.addWidget(self.toile)
+        self.toile.profils=self.partie.profils;self.toile.capitaine=self.partie.capitaine
+        couches=QHBoxLayout();l.insertLayout(2,couches)
+        for k,nom in (("locaux","Locaux"),("equipage","Équipage"),("noms","Noms"),("materiel","Matériel"),("degats","Dégâts"),("detail","Détail")):
+            ch=QCheckBox(nom);ch.setChecked(True);ch.toggled.connect(lambda v,k=k:self.toile.couche(k,v));couches.addWidget(ch)
+        self.etage_isole=QCheckBox("Étage isolé en 3D");self.etage_isole.setChecked(True);couches.addWidget(self.etage_isole)
+        self.etage_isole.toggled.connect(self.isoler_etage);couches.addStretch()
         self.toile_tactique=ToileTactique();gauche.addWidget(self.toile_tactique);self.toile_tactique.hide()
         gauche.setSizes([580,300])
         self.toile.change.connect(self.actualiser)
@@ -355,6 +422,9 @@ class Atelier3D(QDialog):
         self.message=QLabel();self.message.setWordWrap(True);l.addWidget(self.message)
         self.actualiser()
         self.toile.setFocus()
+
+    def isoler_etage(self,actif):
+        self.toile.isoler=actif;self.toile.update()
 
     def _onglet(self,nom):
         scroll=QScrollArea();scroll.setWidgetResizable(True)
@@ -392,6 +462,7 @@ class Atelier3D(QDialog):
         self.sim.reconcilier();self.sim.alimenter()
         self.plan,self.vol=self.sim.plan,self.sim.vol
         self.toile.plan,self.toile.vol,self.toile.sim=self.plan,self.vol,self.sim
+        self.toile.profils=self.partie.profils;self.toile.capitaine=self.partie.capitaine
         sig=tuple((p.source,p.nom) for p in self.vol.propulseurs)
         if hasattr(self,"moteur") and sig!=self.signature_moteurs:
             self.signature_moteurs=sig;self.liste_moteurs()

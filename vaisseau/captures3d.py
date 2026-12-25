@@ -37,8 +37,10 @@ def main():
     a.toile.changer_angle(1);a.toile.niveau=0;a.actualiser()
     capture(a,"02-pont","Coupe axiale du pont de commandement")
     a.toile.niveau=1;a.actualiser();capture(a,"03-pont-vie","Coupe du pont de vie commune")
-    a.toile.basculer("orbite");a.coque.setChecked(True);a.toile.azimut=1.3;a.toile.elevation=.48
-    capture(a,"04-coque","Perspective extérieure")
+    a.toile.basculer("orbite");a.toile.azimut=1.3;a.toile.elevation=.48
+    capture(a,"04-interieur-relief","Intérieur du pont en relief, mobilier détaillé")
+    a.coque.setChecked(True)
+    capture(a,"04b-coque","Perspective extérieure")
     a.coque.setChecked(False)
     try:
         carte=FenetreCarte3D(p);capture(carte,"05-carte","Carte du système solaire");carte.close()
