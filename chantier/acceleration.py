@@ -9,10 +9,13 @@ from math import inf
 
 from objets import effort as E
 
+from objets import configurations as CF
+
 from . import contenu as C
 from . import histoire as H
 from . import personnel as P
 from . import personnes as PE
+from . import pesanteur as PS
 from . import vie as V
 
 COURANT = 1.2           # siège couché, pantalon anti-g, masque à oxygène sous pression : tout équipage de 2155 en dispose
@@ -50,7 +53,7 @@ def constitution(c, nom, fiche):
     n -= 0 if H.origine(c.monde, nom) in ("ONU", "Vénus") else 0.6  # un corps qui a grandi sous une faible pesanteur
     n -= 0.02 * max(0, c.age(fiche) - 45)
     n = 1 + (n - 1) * (1 + PE.tenue_g(f) / 100) + 0.6 * entrainement(c, fiche)
-    return min(6.0, max(4.0, n))
+    return min(6.0, max(4.0, n)) - PS.fonte(f)
 
 
 def _immersion(c, mission=None):
@@ -185,7 +188,8 @@ def tenue(v, tuile):
         n = DEHORS
     else:
         n = LEGER if t["volume"] <= 0.2 else LOURD
-    return n * (0.7 + 0.6 * C.MATERIAUX[tuile["materiau"]]["resistance"] / 1000) * v.facteur(tuile["type"], "tenue_g")
+    monture = max(1.0, CF.CONFIGURATIONS[tuile.get("config", "fixe")].charge / 4)  # un montage renforcé tient plus
+    return n * monture * (0.7 + 0.6 * C.MATERIAUX[tuile["materiau"]]["resistance"] / 1000) * v.facteur(tuile["type"], "tenue_g")
 
 
 def contraindre(c, g, secondes, essai=False):

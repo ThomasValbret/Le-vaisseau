@@ -4,6 +4,7 @@ from chantier import contenu as C
 from chantier import machines as M
 from chantier import propulsions as PR
 from chantier.histoire import tirage
+from chantier.vaisseau import contact
 from chantier.interface import AIDE, ecran_etat, ecran_mission, ecran_plan, executer
 
 try:
@@ -109,9 +110,9 @@ def _frapper(c, graine, impacts):
     v = c.vaisseau
     coques = sorted(k for k, d in v.cases.items() if d["structure"] and d["structure"]["type"] == "coque")
     for i in range(impacts):
-        x, y = coques[tirage(graine, "coque", i) % len(coques)]
-        v.frapper((x, y), FORCE_IMPACT)
-        for voisine in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+        ou = coques[tirage(graine, "coque", i) % len(coques)]
+        v.frapper(ou, FORCE_IMPACT)
+        for voisine in contact(ou):
             v.frapper(voisine, FORCE_IMPACT // 2)
     return [f"Coque touchée {impacts} fois."] if impacts else []
 

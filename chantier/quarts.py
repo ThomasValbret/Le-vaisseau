@@ -24,7 +24,7 @@ from . import repas as RP
 from . import vie as V
 from .contenu import POSTES, TUILES
 from .histoire import tirage
-from .vaisseau import VOISINS, Interdit
+from .vaisseau import MONTEE, Interdit, autour, contact, ecart, etage, lire_case
 
 HEURE, JOUR = 60, 1440
 PAS = 25                 # cases parcourues en une minute
@@ -99,9 +99,9 @@ class Plan:
     def pres(self, case):
         """Les cases où se tenir pour toucher cette tuile."""
         if case not in self._pres:
-            r = [case] if case in self.sol else [k for dx, dy in VOISINS if (k := (case[0] + dx, case[1] + dy)) in self.sol]
+            r = [case] if case in self.sol else [k for k in contact(case) if k in self.sol]
             # Une tuile extérieure se règle depuis l'endroit du bord le plus proche.
-            self._pres[case] = r or sorted(self.sol, key=lambda k: (abs(k[0] - case[0]) + abs(k[1] - case[1]), k))[:1]
+            self._pres[case] = r or sorted(self.sol, key=lambda k: (ecart(k, case), k))[:1]
         return self._pres[case]
 
     def ilot(self, case):
@@ -109,9 +109,8 @@ class Plan:
         if case not in self._ilot:
             vues, file = {case}, [case]
             while file:
-                x, y = file.pop()
-                for dx, dy in VOISINS:
-                    if (b := (x + dx, y + dy)) in self.sol and b not in vues:
+                for b in self.vaisseau.voisines(file.pop()):
+                    if b in self.sol and b not in vues:
                         vues.add(b)
                         file.append(b)
             self._ilot.update(dict.fromkeys(vues, vues))
@@ -140,9 +139,8 @@ class Plan:
                 return r[::-1]
             if p > prix[a]:
                 continue
-            for dx, dy in VOISINS:
-                b = a[0] + dx, a[1] + dy
-                if b in self.sol and (q := p + cout_case(self.vaisseau, b)) < prix.get(b, float("inf")):
+            for b in self.vaisseau.voisines(a):
+                if b in self.sol and (q := p + cout_case(self.vaisseau, b) * (MONTEE if etage(a) != etage(b) else 1)) < prix.get(b, float("inf")):
                     avant[b], prix[b] = a, q
                     heappush(file, (q, b))
         return None
@@ -163,7 +161,7 @@ def _accorder(c, plan):
             q["gens"][n] = _nouveau(lits[i % len(lits)] if lits else (0, 0))
         g = q["gens"][n]
         if tuple(g["case"]) not in plan.sol and plan.sol:
-            g.update(case=list(min(plan.sol, key=lambda k: (abs(k[0] - g["case"][0]) + abs(k[1] - g["case"][1]), k))), chemin=[])
+            g.update(case=list(min(plan.sol, key=lambda k: (ecart(k, g["case"]), k))), chemin=[])
 
 
 # --- Ce que chacun doit faire ------------------------------------------------------------------
@@ -290,8 +288,7 @@ def _verifier(c, nom, ordre, plan):
     o = {"quoi": quoi, "reste": DUREES.get(quoi)}
     if quoi in ("aller", "reparer"):
         try:
-            x, y = ordre["case"]
-            case = int(x), int(y)
+            case = lire_case(ordre["case"])
         except (KeyError, TypeError, ValueError):
             raise Interdit("Il faut une case.") from None
         o["case"] = list(case)
@@ -317,8 +314,7 @@ def _verifier(c, nom, ordre, plan):
         o["pile"] = pile["id"]
         if ordre.get("case") is not None:
             try:
-                x, y = ordre["case"]
-                o["case"] = [int(x), int(y)]
+                o["case"] = list(lire_case(ordre["case"]))
             except (TypeError, ValueError):
                 raise Interdit("Il faut une case.") from None
             if tuple(o["case"]) not in plan.sol:
@@ -479,7 +475,7 @@ def _aller(plan, g, cases, allure=PAS):
         la = [k for k in cases if k in plan.ilot(ici)]
         g["chemin"] = []
         if la:
-            g["case"] = list(min(la, key=lambda k: (abs(k[0] - ici[0]) + abs(k[1] - ici[1]), k)))
+            g["case"] = list(min(la, key=lambda k: (ecart(k, ici), k)))
         return bool(la)
     if not g["chemin"] or tuple(g["chemin"][-1]) not in cases or tuple(g["chemin"][0]) not in plan.sol:
         g["chemin"] = [list(k) for k in plan.chemin(ici, cases) or ()]
@@ -557,7 +553,7 @@ def _executer(c, plan, nom, g, evenements):
         autre = c.vie["quarts"]["gens"][o["cible"]]
         if quoi == "soigner" and not _prendre(c, plan, g, o):
             return False
-        if not _aller(plan, g, set(plan.pres(tuple(autre["case"]))) | {(autre["case"][0] + dx, autre["case"][1] + dy) for dx, dy in VOISINS} & plan.sol):
+        if not _aller(plan, g, set(plan.pres(tuple(autre["case"]))) | set(autour(autre["case"])) & plan.sol):
             g["fait"] = "va voir " + o["cible"]
             return not g["chemin"]
         g["fait"] = ("soigne " if quoi == "soigner" else "parle avec ") + o["cible"]
@@ -701,9 +697,9 @@ def _coin(c, plan, nom, b):
     if b["quoi"] in SEUL:
         pris = {tuple(x["besoin"]["case"]) for x in c.vie["quarts"]["gens"].values() if "case" in (x.get("besoin") or {})}
         cases = [k for k in cases if k not in pris]
-    x, y = c.vie["quarts"]["gens"][nom]["case"]
+    ici = c.vie["quarts"]["gens"][nom]["case"]
     if b["quoi"] in SEUL or b["quoi"] in BREFS:
-        return list(min(cases, key=lambda k: (abs(k[0] - x) + abs(k[1] - y), k))) if cases else None
+        return list(min(cases, key=lambda k: (ecart(k, ici), k))) if cases else None
     return list(cases[tirage(c.graine, "coin", nom, c.jour) % len(cases)])
 
 
@@ -727,8 +723,8 @@ def _flaner(c, plan, nom, g):
         autres = [x for x in gens if x != nom and not gens[x]["ordre"] and not INF.malade(c, x) and moment(c, x) == "libre"]
         if autres:
             autre = autres[n % len(autres)]
-            x, y = gens[autre]["case"]
-            if _aller(plan, g, {(x + dx, y + dy) for dx, dy in VOISINS} & plan.sol or {(x, y)}):
+            ou = gens[autre]["case"]
+            if _aller(plan, g, set(autour(ou)) & plan.sol or {tuple(ou)}):
                 g["fait"] = f"bavarde avec {autre}"
                 return
     elif plan.libres:
@@ -803,8 +799,7 @@ def _ranger(c, plan, g, o):
     if n < porte["nombre"]:  # la place a été prise pendant le trajet : ce qui ne tient pas reste par terre, à côté
         porte["nombre"] -= n
         c.noter(f"{OB.fiche(porte['objet']).nom} : {_minuscule(OB.refus(c, porte['objet'], o['vers']) or 'Il manque de la place.')} Le reste est posé à côté.")
-        x, y = g["case"]
-        OB.poser(c, porte["objet"], porte["nombre"], min(plan.libres or [(x, y)], key=lambda k: (abs(k[0] - x) + abs(k[1] - y), k)), porte["etat"])
+        OB.poser(c, porte["objet"], porte["nombre"], min(plan.libres or [tuple(g["case"])], key=lambda k: (ecart(k, g["case"]), k)), porte["etat"])
         g["porte"] = None
         return True
     g["porte"] = None
@@ -827,8 +822,8 @@ def _eteindre(c, plan, nom, g, o):
         return True
     if not _prendre(c, plan, g, o):
         return False
-    en_feu = {(x, y) for x, y, _ in feux}
-    bords = {(x + dx, y + dy): f for f in feux for x, y in [f[:2]] for dx, dy in VOISINS if (x + dx, y + dy) in plan.sol and (x + dx, y + dy) not in en_feu}
+    en_feu = {tuple(f[:-1]) for f in feux}
+    bords = {k: f for f in feux for k in autour(f[:-1]) if k in plan.sol and k not in en_feu}
     if not bords:
         return True
     g["fait"] = "court au feu"
@@ -836,13 +831,13 @@ def _eteindre(c, plan, nom, g, o):
         return not g["chemin"]
     g["fait"], f = "combat le feu", bords[tuple(g["case"])]
     if _tient(g, "extincteur"):
-        f[2] -= 80
+        f[-1] -= 80
         if OB.user(c, g["porte"], 0.05):
             g["porte"] = None
             o.pop("sans", None)
     else:
-        f[2] -= 20
-    if tirage(c.graine, "brulure", nom, c.jour, c.vie["quarts"]["minute"]) % 1000 < f[2] // 12:
+        f[-1] -= 20
+    if tirage(c.graine, "brulure", nom, c.jour, c.vie["quarts"]["minute"]) % 1000 < f[-1] // 12:
         p = _fiche(c, nom)
         p["repos"] = max(p.get("repos", 0), c.jour) + P.repos(c, nom, 3) if nom in c.equipage else p.get("repos", 0)
     return False
@@ -855,9 +850,9 @@ def _incendie(c, plan, evenements):
     feux, gens = OB.etat(c)["feux"], c.vie["quarts"]["gens"]
     if not feux:
         return
-    x, y, _ = max(feux, key=lambda f: f[2])
+    foyer = max(feux, key=lambda f: f[-1])[:-1]
     deja = sum(bool(g["ordre"]) and g["ordre"]["quoi"] == "eteindre" for g in gens.values())
-    prets = sorted((n for n, g in gens.items() if n != c.capitaine["nom"] and not g["ordre"] and not INF.malade(c, n)), key=lambda n: (abs(gens[n]["case"][0] - x) + abs(gens[n]["case"][1] - y), n))
+    prets = sorted((n for n, g in gens.items() if n != c.capitaine["nom"] and not g["ordre"] and not INF.malade(c, n)), key=lambda n: (ecart(gens[n]["case"], foyer), n))
     for n in prets[:max(0, 2 + len(feux) // 2 - deja)]:
         gens[n].update(ordre={"quoi": "eteindre", "reste": None}, chemin=[])
 
@@ -895,7 +890,7 @@ def _patient(c, plan, nom, g):
             return
         aide = [n for n, x in gens.items() if n != c.capitaine["nom"] and not x["ordre"] and not INF.malade(c, n) and plan.chemin(tuple(x["case"]), [tuple(g["case"])]) is not None]
         if aide:
-            pres = min(aide, key=lambda n: (moment(c, n) == "dormir", abs(gens[n]["case"][0] - g["case"][0]) + abs(gens[n]["case"][1] - g["case"][1]), n))
+            pres = min(aide, key=lambda n: (moment(c, n) == "dormir", ecart(gens[n]["case"], g["case"]), n))
             gens[pres].update(ordre={"quoi": "porter", "cible": nom, "reste": None}, chemin=[])
             g["fait"] = "à terre, on arrive"
             return

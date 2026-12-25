@@ -49,7 +49,7 @@ def verifier(d, fichier="partie"):
                 raise SauvegardeIllisible(f"Compartiment {i} illisible.")
         for t in v["tuiles"]:
             c = t["compartiment"]
-            if not (isinstance(t["x"], int) and isinstance(t["y"], int) and 0 <= t["x"] < largeur and 0 <= t["y"] < hauteur
+            if not (isinstance(t["x"], int) and isinstance(t["y"], int) and 0 <= t["x"] < largeur and 0 <= t["y"] < hauteur and isinstance(t.get("z", 0), int) and 0 <= t.get("z", 0) < v.get("etages", 1)
                     and t["couche"] in ("structure", "equipement") and (c is None or 0 <= c < len(pieces))
                     and 0 <= t["etat"] <= 1000 and all(isinstance(t[k], str) for k in ("type", "nom", "materiau"))):
                 raise SauvegardeIllisible(f"Tuile illisible en {t['x']}, {t['y']}.")

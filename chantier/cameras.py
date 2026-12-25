@@ -19,7 +19,8 @@ from . import histoire as H
 from . import objets_bord as OB
 from . import quarts as Q
 from . import vie as V
-from .vaisseau import Interdit
+from .vaisseau import Interdit, etage
+from .vaisseau import case as en_case
 
 SERIE = "cam_dome"                # celle que pose le constructeur
 YEUX = 14                         # cases que le capitaine voit lui-même
@@ -64,23 +65,24 @@ def _bord(v):
 
 def _ligne(a, b):
     """Les cases entre deux cases, sans elles."""
-    (x, y), (u, w) = a, b
+    (x, y), (u, w), z = a[:2], b[:2], etage(a)
     n = max(abs(u - x), abs(w - y))
-    return {(round(x + (u - x) * i / n), round(y + (w - y) * i / n)) for i in range(1, n)}
+    return {en_case(round(x + (u - x) * i / n), round(y + (w - y) * i / n), z) for i in range(1, n)}
 
 
 @lru_cache(maxsize=512)
 def champ(case, portee, angle, vers, murs, bord, traverse=0):
     """Les cases vues depuis celle-ci. Un mur se voit, mais rien derrière, sauf à travers `traverse` cases de mur."""
-    r, (x, y) = {case}, case
+    r, (x, y), z = {case}, case[:2], etage(case)  # le plancher arrête le regard
     for u in range(x - portee, x + portee + 1):
         for w in range(y - portee, y + portee + 1):
-            if (u, w) in r or (u, w) not in bord or (u - x) ** 2 + (w - y) ** 2 > portee ** 2:
+            la = en_case(u, w, z)
+            if la in r or la not in bord or (u - x) ** 2 + (w - y) ** 2 > portee ** 2:
                 continue
             if angle < 360 and max(abs(u - x), abs(w - y)) > 1 and abs((degrees(atan2(w - y, u - x)) - vers + 180) % 360 - 180) > angle / 2:
                 continue
-            if len(murs & _ligne(case, (u, w))) <= traverse:
-                r.add((u, w))
+            if len(murs & _ligne(case, la)) <= traverse:
+                r.add(la)
     return frozenset(r)
 
 
@@ -186,7 +188,7 @@ def regard(c):
     """({cases vues}, {cases où l'on ne voit que des formes}, [état de chaque caméra])."""
     v, murs, bord, su = c.vaisseau, _murs(c.vaisseau), _bord(c.vaisseau), sues(c.bord)
     gens = c.vie["quarts"]["gens"]
-    feux = {(x, y) for x, y, _ in OB.etat(c)["feux"]}
+    feux = {tuple(f[:-1]) for f in OB.etat(c)["feux"]}
     fumee, coupure = murs | feux, _coupure(c)
     central = any(v.nombre(k) for k in CENTRAL)
     vues = set(champ(tuple(gens[c.capitaine["nom"]]["case"]), YEUX, 360, 0, fumee, bord))
@@ -231,9 +233,9 @@ def suivre(c):
     objets, connues = OB.etat(c), c.vie.setdefault("piles_vues", [])
     ids = {p["id"] for p in objets["piles"] if OB.range_(c, p) or p["id"] in connues or tuple(p["case"]) in vues}
     c.vie["piles_vues"] = sorted(p["id"] for p in objets["piles"] if p["id"] in ids and not OB.range_(c, p))
-    feux = [list(f) for f in objets["feux"] if tuple(f[:2]) in vues | formes]
+    feux = [list(f) for f in objets["feux"] if tuple(f[:-1]) in vues | formes]
     piece = Q.Plan(c).piece if objets["feux"] else {}
-    alarmes = sorted({piece[x, y] for x, y, _ in objets["feux"] if (x, y) in piece})
+    alarmes = sorted({piece[k] for f in objets["feux"] if (k := tuple(f[:-1])) in piece})
     return {"cases": sorted(map(list, vues)), "formes": sorted(map(list, formes)), "cameras": etats, "chaleurs": silhouettes, "gens": gens, "piles": ids, "feux": feux, "alarmes": alarmes}
 
 
