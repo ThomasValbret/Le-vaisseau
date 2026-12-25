@@ -1,0 +1,54 @@
+"""Tests Qt hors écran : vraie géométrie, navigation et import de la partie."""
+import os
+os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
+import unittest
+
+try:
+    from PySide6.QtWidgets import QApplication
+    from vaisseau.desktop_3d import Atelier3D,Toile3D,importer_partie
+    from vaisseau.jeu import Jeu
+except ImportError as e:
+    if "PySide6" not in str(e): raise
+    QApplication=None
+
+from chantier.spatial3d import Plan3D,Cellule,Surface,Vol3D
+
+
+@unittest.skipIf(QApplication is None,"PySide6 indisponible")
+class AtelierQt3D(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app=QApplication.instance() or QApplication([])
+
+    def test_import_et_vue(self):
+        j=Jeu(accueil=False);e=j.etat()
+        p,v=importer_partie(j,e)
+        self.assertTrue(p.cases)
+        self.assertTrue(v.propulseurs)
+        self.assertTrue(all(c[2]==0 for c in p.cases))
+        a=Atelier3D(p,v)
+        a.show();self.app.processEvents()
+        self.assertFalse(a.toile.grab().isNull())
+        a.toile.changer_angle(4)
+        a.ajouter_etage()
+        self.assertEqual(p.bornes()[2],(0,1))
+        self.assertEqual(a.toile.niveau,1)
+        a.toile.etage(-1)
+        self.assertEqual(a.toile.niveau,0)
+        self.assertFalse(a.toile.grab().isNull())
+        a.toile.basculer("orbite")
+        self.assertFalse(a.toile.grab().isNull())
+        a.close()
+
+    def test_banc_independant(self):
+        p=Plan3D();p.cases[(0,0,0)]=Cellule(surfaces=[Surface((0,0,1))])
+        v=Vol3D(1000)
+        a=Atelier3D(p,v)
+        a.pas.setValue(2)
+        a.avancer()
+        self.assertEqual(a.vol.propre,2)
+        self.assertEqual(v.propre,0)
+        a.close()
+
+
+if __name__=="__main__":unittest.main()

@@ -307,6 +307,8 @@ class Fenetre(QMainWindow):
         self._bouton(r, "Sauvegarder…", self.sauver)
         self._bouton(r, "Accueil", self.retour)
         self.b_interieur = self._bouton(r, "Intérieur", self.voir_interieur)
+        self.b_3d = self._bouton(r, "Atelier 3D", self.ouvrir_3d)
+        self.dernier_projet_3d = None
         self.b_carte = self._bouton(r, "Carte du système", lambda: self.onglets.setCurrentIndex(8))
         self.temps = QLabel("")
         r.addWidget(self.temps)
@@ -406,6 +408,7 @@ class Fenetre(QMainWindow):
         l.addLayout(bas)
 
     def nouvelle(self, scenario=None):
+        self.dernier_projet_3d = None
         d = {"type": "partie", "faire": "scenario" if scenario else "nouvelle",
              "graine": self.graine.text().strip() or "parole"}
         if scenario:
@@ -428,6 +431,7 @@ class Fenetre(QMainWindow):
         self.regler(0)
         f, _ = QFileDialog.getOpenFileName(self, "Reprendre une partie", "", "Parties JSON (*.json);;Tous les fichiers (*)")
         if f:
+            self.dernier_projet_3d = None
             self.choisi = ""
             self.cellule = self.pile = self.piece = self.cible_scene = None
             self._onglet_initial()
@@ -576,6 +580,15 @@ class Fenetre(QMainWindow):
         else:
             self.afficher(force=True)
 
+    def ouvrir_3d(self):
+        from .desktop_3d import Atelier3D, importer_partie
+        self.regler(0)
+        if self.dernier_projet_3d is None:
+            self.dernier_projet_3d = importer_partie(self.jeu, self.e)
+        atelier = Atelier3D(*self.dernier_projet_3d, parent=self)
+        atelier.exec()
+        self.dernier_projet_3d = (atelier.plan, atelier.vol)
+
     def voir_interieur(self):
         self.onglets.setCurrentIndex(self.dernier_onglet_bord)
 
@@ -673,6 +686,7 @@ class Fenetre(QMainWindow):
         onglet = self.onglets.currentIndex()
         genre = ("carte" if onglet == 8 and "carte" in e else "atelier" if onglet == 9 and "atelier" in e else mode) if bord else mode
         self.b_interieur.setVisible(bord)
+        self.b_3d.setVisible(bord)
         self.b_carte.setVisible(bord)
         self.b_interieur.setEnabled(genre!="bord")
         self.b_carte.setEnabled(genre!="carte")
