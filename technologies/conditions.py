@@ -23,9 +23,9 @@ def _cadre(bio, techno, ia, **res):
 
 # Le plus permissif que l'on trouve en chaque lieu, loin des yeux compris.
 CADRES = {
-    "Terre": _cadre(1, 2, 1, biodiversite=2, terres_rares=1, deuterium=1, actinides=1),
+    "Terre": _cadre(1, 1, 1, biodiversite=2, terres_rares=1, deuterium=1, actinides=1),
     "Lune": _cadre(2, 1, 1, he3=2, regolithe=2, terres_rares=1, glace=1),
-    "Mars": _cadre(1, 1, 2, deuterium=2, glace=1, regolithe=1),
+    "Mars": _cadre(1, 1, 1, deuterium=2, glace=1, regolithe=1),
     "Vénus": _cadre(2, 2, 1),
     "Ceinture": _cadre(0, 0, 0, platinoides=2, glace=2, actinides=1),
 }
