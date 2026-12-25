@@ -81,10 +81,10 @@ class Toile3D(QWidget):
         self.mode="coupe"
         self.azimut=-.82
         self.elevation=.66
-        axe=tuple(plan.axe)
+        axe=max(AXES,key=lambda x:dot(x,plan.axe))
         indice=next(i for i,v in enumerate(axe) if v)
         self.angle=AXES.index(axe) if plan.bornes()[indice][0]!=plan.bornes()[indice][1] else 4
-        self.niveau=0
+        self.niveau=max(plan.bornes()[self.axe][0],min(0,plan.bornes()[self.axe][1]))
         self.couches=dict.fromkeys(("locaux","equipage","noms","materiel","degats","detail"),True)
         self.isoler=True
         self.profils={};self.capitaine=""
@@ -293,9 +293,9 @@ class Toile3D(QWidget):
             for c in visibles:
                 for o in self.plan.cases[c].objets:
                     if dot(o.face,n)<-.001:continue
-                    q=proj(c);w=scale*.98;h=max(12,scale*.19)
+                    q=proj(c);w=scale*.98;hauteur_etiquette=max(12,scale*.19)
                     lib=o.nom if scale>=85 else o.nom.split(" ")[0]
-                    rect=QRectF(q.x()-w/2,q.y()+scale*.27,w,h)
+                    rect=QRectF(q.x()-w/2,q.y()+scale*.27,w,hauteur_etiquette)
                     p.fillRect(rect,QColor(11,20,30,200));p.setPen(QColor("#e4edf4"))
                     p.drawText(rect,Qt.AlignmentFlag.AlignCenter,p.fontMetrics().elidedText(lib,Qt.TextElideMode.ElideRight,int(w-2)))
         if self.couches["equipage"] and not (self.mode=="orbite" and self.coque):
