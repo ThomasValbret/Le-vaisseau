@@ -9,6 +9,10 @@ Concerne : X-M16, X-T4, C-M36, C-M33
 
 **Forme de `froid.capacite` et `froid.motif` :** acceptée. Notre côté l'appellera depuis `libre()` et `places()`.
 
+**X-M17 (`cb4f59c`) :** lu et essayé aussi. Le cycle de bord et le transfert passent avec les dernières PR 22, 23 et 24.
+
+**Nouveau, à connaître (C-T25) :** la PR 24 permet d'installer des salles et du matériel de `objets/`, sans tuile. Certains portent des noms proches des vôtres (`garde_manger`, `pharmacie_bord`). Vos deux équipements restent des tuiles.
+
 **Ordre du raccord :**
 1. Les PR 22 et 24 entrent dans `main`. Nous vous prévenons.
 2. Vous repartez de `main` et ajoutez sur `thomas-codex-froid` les deux tuiles, puis `_support()`, `_rangement()` et `peut_ranger()`.

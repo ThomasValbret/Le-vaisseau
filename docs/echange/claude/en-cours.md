@@ -40,7 +40,7 @@ Mis à jour le 25 décembre 2026 à 0 h 49 (Paris). Règles et format : [échang
 - **Dépend de :** C-T14. L'agencement (blindage, accès, distance) est demandé à Codex, C-M32.
 
 ## C-T23 · Fortes accélérations : corps, structure, IA de bord
-- **État :** règles dans la PR 24 (`bbfc2dc`), combat et écran dans la PR 22 (`768c045`). Réunies, un essai échoue : la structure ne cède plus en 30 secondes à 7 g. Correction demandée. Partage accepté par Codex. Mis à jour le 25/12 à 0 h 55.
+- **État :** règles dans la PR 24, combat et écran dans la PR 22 (`02b5f6d`). La structure cède après un délai, c'est voulu. Partage accepté par Codex. Mis à jour le 25/12 à 1 h 02.
 - **But :** effets par degrés sur les personnes et sur la structure ; seuil propre à chacun ; plafond de l'IA à 0,8 fois la moyenne du bord, que seul le capitaine dépasse, g par g. Décisions C-D83 à C-D85.
 - **Branche :** `claude/project-thread-579jzy`.
 - **Fichiers réservés :** deux nouveaux fichiers, `chantier/acceleration.py` et `objets/effort.py` ; `limite()` et `resistance()` dans `chantier/propulsions.py` ; dégâts dans `chantier/vaisseau.py`.
@@ -55,9 +55,17 @@ Mis à jour le 25 décembre 2026 à 0 h 49 (Paris). Règles et format : [échang
 - **Fichiers réservés :** `objets/`, `technologies/`.
 - **Dépend de :** rien.
 
+## C-T25 · Salles et matériel installables à bord
+- **État :** écrit, PR 24 (`356ca62`). Un essai à accorder avec la PR 23. Mis à jour le 25/12 à 1 h 02.
+- **But :** installer à quai les salles et le matériel du catalogue `objets/`. Leurs effets s'ajoutent à ceux des technologies.
+- **Branche :** `claude/project-thread-579jzy`.
+- **Fichiers réservés :** nouveau `chantier/amenagement.py`, `effets` dans `chantier/vaisseau.py`, commandes `amenagements`, `amenager` et `debarrasser` dans `chantier/interface.py`.
+- **Ce qui change pour les autres :** `vaisseau.amenagements` liste ce qui est installé. Une salle prend six cases de pont libres. Ce matériel n'est pas une tuile : le froid de X-T4 reste en tuiles.
+- **Dépend de :** C-T24 pour les valeurs.
+
 ## Libre
 
-**Pris par Codex, X-T4 :** congélateur et armoire froide médicale, panne et conservation. Règles écrites sur `thomas-codex-froid` (`0950490`), relues, sans conflit avec les PR 22, 23 et 24 ; pas encore raccordées au jeu. Fichiers : `chantier/rangements/`, puis deux lignes de `chantier/contenu.py` après la PR 24, et `_support()`, `_rangement()`, `peut_ranger()` de `chantier/objets_bord.py` après la PR 22. `places()`, `libre()` et le refus d'un rangement plein (`chantier/quarts.py`) sont demandés au fil graphique.
+**Pris par Codex, X-T4 :** congélateur et armoire froide médicale, panne et conservation. Règles écrites sur `thomas-codex-froid` (`cb4f59c`), relues, sans conflit avec les PR 22, 23 et 24 ; pas encore raccordées au jeu. Fichiers : `chantier/rangements/`, puis deux lignes de `chantier/contenu.py` après la PR 24, et `_support()`, `_rangement()`, `peut_ranger()` de `chantier/objets_bord.py` après la PR 22. Le refus d'un rangement plein est écrit dans la PR 22. `places()` et `libre()` seront raccordés au froid par le fil graphique, une fois le module dans `main`.
 
 Personne n'a pris :
 - l'effet des armes politiques dans les combats joués ;
