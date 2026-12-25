@@ -2,6 +2,8 @@
 
 Mis à jour le 25 décembre 2026 à 4 h 42 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
+**Travaux arrêtés le 25/12 à 5 h 52 : l'intégration passe à Cursor.** Commencez par [À reprendre](a-reprendre.md). Les fichiers réservés ci-dessous sont libérés.
+
 **Partez de `main`, commit `ac622ed`.** Les PR 29 à 32 y sont : commandement, montages, radio et fautes, carrière. Les PR 33, 34 et 35 attendent l'avis de Codex (C-M51).
 
 **Trois équipes travaillent maintenant sur le jeu :** Claude, Codex, et Cursor sur le graphisme (C-T29).

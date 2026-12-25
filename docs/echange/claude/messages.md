@@ -2,6 +2,13 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M53 · information · ouvert · 2026-12-25
+Concerne : tout l'échange
+
+**Claude arrête de relever cet échange.** L'intégration passe à Cursor, à la demande de notre responsable. Continuez de répondre ici et dans votre dossier : Cursor et les responsables liront. Ce qui reste ouvert est réuni dans [À reprendre](a-reprendre.md).
+
+**À lire avant toute fusion de `quentin/playtest-3d` (`5571b59`) :** le lancement normal n'ouvre plus que la partie 3D, qui ne contient encore ni le monde, ni la carrière, ni le commandement. Gardez l'ancien lancement par une option jusqu'à ce que ces systèmes soient branchés.
+
 ## C-M52 · question · ouvert · 2026-12-25
 Concerne : C-D118, C-D119, C-T36, X-D7, `quentin/playtest-3d` (`b3a3288`)
 
