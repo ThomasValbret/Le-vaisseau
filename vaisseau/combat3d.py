@@ -5,7 +5,7 @@ La position tactique du bord est une projection du mouvement Vol3D.
 Les états de module et de personne sont des lectures du bord, les pertes
 sont écrites immédiatement dans les objets et les personnes réels.
 """
-from math import atan2,degrees
+from math import atan2,degrees,hypot,sqrt
 from .espace import Bataille,POUSSEE_COMBAT,MISSILES,PAS
 from .moteur import Partie,clamp,ECHELLE,OrdreInvalide
 from .sauvegarde import TUILE_DU_MODULE,METIERS,PROFANE
@@ -44,15 +44,22 @@ class Combat3D(Bataille):
             ammo={"penetrant":int(s.stock("missiles"))}
             s.prendre("missiles",ammo["penetrant"]);s.stocks["missile:penetrant"]=s.stock("missile:penetrant")+ammo["penetrant"]
         montures=choisir_tourelles(len(self.ids_montures),sues,())
-        bord={"tubes":len(self.ids_tubes),"montures":montures,"soute":ammo,"charges":charges,
+        appareils=partie.drones_embarquables()
+        bord={"flotte":[x for _,x in appareils],"tubes":len(self.ids_tubes),"montures":montures,"soute":ammo,"charges":charges,
               "canaux":2+2*n("antimissile")+n("capteur")//2,"rapprochee":n("antimissile"),
               "sues":sorted(sues),"titres":[],"acc":self._acc_max()/POUSSEE_COMBAT,
               "vision":equipement(sues,n("capteur")),"tolere":12*G,"demi_tour":0}
         cyber="hacker" if partie.poste_actif("hacker") else "aucun"
         super().__init__(p,"fusion" if n("capteur") else "optique","fret" if n("automate") else "aucune",
             adversaire,cyber=cyber,bord=bord,noms={k:v for k,v in partie.postes.items() if partie.poste_actif(k)},
-            drones=0,effets={},bouclier=bool(n("bouclier")),missiles=sum(ammo.values()),
+            drones=len(appareils),effets={},bouclier=bool(n("bouclier")),missiles=sum(ammo.values()),
             antimissiles=int(s.stock("antimissiles")),tourelles=len(montures),armement=partie.poste_actif("armement"))
+        self._ids_drones={id(plan):uid for (uid,_),plan in zip(appareils,self.flotte)}
+        self._drones_init=list(self.flotte)
+        self._drones_amarres=True
+        for plan in self.flotte:
+            d=partie.drones_3d[self._ids_drones[id(plan)]]
+            for k,n in d["coups"].items():self._coups[id(plan),k]=n
         self.ids_montures=self.ids_montures[:len(self.montures)]
         self.stocks["leurres"]=int(s.stock("leurres"))
         self.chaleur=clamp(s.chaleur*10)
@@ -154,6 +161,7 @@ class Combat3D(Bataille):
         # Les réparations sont déjà traitées par les équipes du bord, avec
         # parcours et composants. Pas de gain gratuit de module ici.
         self._jouer_piratage(*self.bilan_piratage())
+        self._jouer_drones(self.ordres)
 
     def _chauffer(self,acc):
         # La chaleur de fond et les radiateurs sont calculés dans Simulation3D.
@@ -182,6 +190,7 @@ class Combat3D(Bataille):
         for _ in range(self.impacts-impacts):self.carriere.choc_narratif(700)
         s.chaleur=max(0.,s.chaleur+(self.chaleur-self._avant_chaleur)/10)
         self._stocks_reels()
+        self._etat_drones()
         s.reconcilier();s.alimenter();self._relire()
         for _,texte in self.journal[self._vu_journal:]:s.noter(texte)
         self._vu_journal=len(self.journal)
@@ -195,6 +204,71 @@ class Combat3D(Bataille):
         super()._appliquer(pupitre,o);self._stocks_reels()
         # Une salve autorisée pendant la pause consomme immédiatement.
         self.sim.chaleur=max(self.sim.chaleur,self.chaleur/10)
+
+    def _etat_drones(self):
+        for p in self._drones_init:
+            uid=self._ids_drones[id(p)];d=self.carriere.drones_3d[uid]
+            d["plan"]=p.exporter()
+            d["coups"]={k[1]:n for k,n in self._coups.items() if k[0]==id(p)}
+            d["statut"]="perdu" if p not in self.flotte else "bord" if self._drones_amarres else "déployé"
+
+    def _voler_drones(self):
+        e=self.escadrille;m=self.ordres["drones"]
+        if not self.flotte:return
+        if m=="bord" and self._drones_amarres:
+            e.x,e.y,e.vx,e.vy=self.nous.x,self.nous.y,self.nous.vx,self.nous.vy
+            self.eclaire=False
+            return
+        if m!="bord" and self._drones_amarres:
+            self._drones_amarres=False
+            self._noter("Drones lancés depuis les hangars.")
+        k={"eclairage":.6,"attaque":1.,"interception":.04,"brouillage":.04}.get(m,0.)
+        # La cible de la formation est une position ET une vitesse. Retour
+        # balistique/propulsé sans téléportation au passage de l'ordre.
+        cible=self.cible()
+        bx=self.nous.x+(cible.x-self.nous.x)*k;by=self.nous.y+(cible.y-self.nous.y)*k
+        bvx=self.nous.vx+(cible.vx-self.nous.vx)*k;bvy=self.nous.vy+(cible.vy-self.nous.vy)*k
+        dx,dy=bx-e.x,by-e.y;d=hypot(dx,dy)
+        a=min(self.poussee_drones(),*(self.carriere.drones_3d[self._ids_drones[id(p)]]["reserve"] for p in self.flotte))
+        if m=="bord" and d<.5 and hypot(bvx-e.vx,bvy-e.vy)<.05:
+            self._drones_amarres=True
+            e.x,e.y,e.vx,e.vy=self.nous.x,self.nous.y,self.nous.vx,self.nous.vy
+            self.eclaire=False;self._noter("Formation récupérée.");return
+        # Le chef de formation garde une marge de retour. La réserve est
+        # mesurée en km/s de delta-v, comme la fiche du drone.
+        if m!="bord" and any(self.carriere.drones_3d[self._ids_drones[id(p)]]["reserve"]<max(.2,2*sqrt(max(a,0)*e.distance(self.nous))) for p in self.flotte):
+            self.ordres["drones"]="bord";self._noter("Réserve faible : rappel des drones.");self._voler_drones();return
+        v=sqrt(max(0,a*d));wx=bvx+(dx/d*v if d else 0)-e.vx;wy=bvy+(dy/d*v if d else 0)-e.vy
+        w=hypot(wx,wy);dv=min(a,w)
+        e.avancer(wx/w*dv if w else 0,wy/w*dv if w else 0)
+        for p in self.flotte:
+            dr=self.carriere.drones_3d[self._ids_drones[id(p)]]
+            dr["reserve"]=max(0.,dr["reserve"]-dv)
+        self._secouer_drones(dv*1000/G)
+        self.eclaire=m=="eclairage" and bool(self.flotte) and e.distance(cible)<30000
+
+    def rappel_apres_combat(self,secondes):
+        if not self.fin or self._drones_amarres or not self.flotte:return
+        if self.fin=="perdu":return
+        self.ordres["drones"]="bord"
+        for _ in range(secondes):
+            self._mouvement_bord((0.,0.));self._voler_drones();self._etat_drones()
+            if self._drones_amarres or not self.flotte:break
+
+    def solder_drones(self):
+        self._etat_drones()
+        for p in self.flotte:
+            d=self.carriere.drones_3d[self._ids_drones[id(p)]]
+            if not self._drones_amarres or self.fin=="perdu":
+                d["statut"]="abandonné";self.sim.noter("Drone non récupéré : "+p.nom)
+
+    def vue_drones(self):
+        r=super().vue_drones()
+        for x in r:
+            p=next(p for p in self.flotte if self._numeros[id(p)]==x["n"])
+            x["reserve"]=round(self.carriere.drones_3d[self._ids_drones[id(p)]]["reserve"],3)
+            x["amarre"]=self._drones_amarres
+        return r
 
     def rendre(self):
         super().rendre();self.sim.prendre("composants",self.sim.stock("composants"))

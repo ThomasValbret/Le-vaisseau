@@ -844,7 +844,7 @@ class Simulation3D:
             "chaleur":self.chaleur,"suite":self.suite,"journal":deepcopy(self.journal),"alertes":list(self.alertes),
             "commandes":deepcopy(self.commandes),"mode":self.mode,"cible_acc":self.cible_acc,
             "cible_rotation":self.cible_rotation,"preparation":self.preparation,
-            "mode_repas":self.mode_repas,"repas_fermes":list(self.repas_fermes),"effets_techno":dict(self.effets_techno)}
+            "mode_repas":self.mode_repas,"repas_fermes":list(self.repas_fermes),"effets_techno":dict(self.effets_techno),"mode_radiateurs":self.mode_radiateurs,"priorite_reparation":self.priorite_reparation}
 
     @classmethod
     def importer(cls,d):
@@ -861,6 +861,7 @@ class Simulation3D:
         s.preparation=d.get("preparation",True)
         s.mode_repas=d.get("mode_repas","personnel");s.repas_fermes=list(d.get("repas_fermes",[]))
         s.effets_techno=dict(d.get("effets_techno",{}))
+        s.mode_radiateurs=d.get("mode_radiateurs","sortis");s.priorite_reparation=d.get("priorite_reparation","")
         s.reconcilier();s.alimenter();return s
 
     def _restaurer(self,d):

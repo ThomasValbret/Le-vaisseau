@@ -342,6 +342,7 @@ class Partie3D(Strategie3D,Navigation3D):
 
     def terminer_combat(self):
         if not self.combat or not self.combat.fin:raise ValueError("Combat non terminé")
+        self.combat.solder_drones()
         b=self.combat;self.dernier_combat={"issue":b.fin,"bilan":b.retour()}
         self.sim.arreter();self.sim.mode_radiateurs="sortis";self.sim.priorite_reparation=""
         if b.fin=="perdu":self.fin_partie="Vaisseau perdu"
@@ -356,7 +357,9 @@ class Partie3D(Strategie3D,Navigation3D):
         if not isfinite(dt) or not 0<dt<=3600:raise ValueError("Pas de temps invalide")
         if self.fin_partie:raise ValueError(self.fin_partie)
         if self.combat:
-            if self.combat.fin:return self.sim.tableau()
+            if self.combat.fin:
+                self.combat.rappel_apres_combat(max(1,min(60,int(dt))))
+                return self.sim.tableau()
             r=self.combat.avancer(max(1,min(60,int(dt))))
             self.combat.pause=r["pause"];self.avancer_monde()
             return self.sim.tableau()
@@ -370,7 +373,7 @@ class Partie3D(Strategie3D,Navigation3D):
                 h=min(h,m["attente"]);self.sim.arreter();self.sim.avancer(h);restant-=h
                 if self.amarre:self.placer_a_quai()
                 self.actualiser_cible()
-                m["attente"]-=h;self.avancer_monde();self.avancer_technologies(h)
+                m["attente"]-=h;self.avancer_monde();self.avancer_technologies(h);self.avancer_drones(h)
                 if m["attente"]<=1e-9:
                     moment,reprise=m.pop("apres_attente");m["phase"]="route"
                     self._reprendre_decision(moment,reprise)
@@ -388,7 +391,7 @@ class Partie3D(Strategie3D,Navigation3D):
             if m is not None and (self.mission is not m or self.mission["phase"]=="decision"):break
             self.sim.avancer(h);restant-=h
             if self.amarre:self.placer_a_quai()
-            self.avancer_monde();self.avancer_technologies(h);self.actualiser_cible()
+            self.avancer_monde();self.avancer_technologies(h);self.avancer_drones(h);self.actualiser_cible()
             self.actualiser_commandement()
             if self.mission and self.mission["phase"]=="route" and self.acte>0 and not self.mission.get("rencontre_verifiee") and self.sim.vol.propre-self.mission.get("debut_propre",0)>=3600:
                 from .combat import rencontre
