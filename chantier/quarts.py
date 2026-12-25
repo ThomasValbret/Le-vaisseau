@@ -137,13 +137,13 @@ class Plan:
                 return [k for case, _ in self.tuiles[t] for k in self.pres(case)]
         return sorted(self.sol)[:1]
 
-    def chemin(self, de, vers):
+    def chemin(self, de, vers, nom=None):
         """Cases à parcourir jusqu'à la plus proche de vers, sans le départ ; None si l'on ne peut pas."""
         vers = {*vers}
         if de in vers:
             return []
         if getattr(self.c, "bord3d", None) is not None:
-            return self._chemin_volume(de, vers)
+            return self._chemin_volume(de, vers, nom)
         avant, prix, file = {de: None}, {de: 0}, [(0, de)]
         while file:
             p, a = heappop(file)
@@ -161,7 +161,7 @@ class Plan:
                     heappush(file, (q, b))
         return None
 
-    def _chemin_volume(self, de, vers):
+    def _chemin_volume(self, de, vers, nom=None):
         """Le trajet du moteur 3D, ramené aux cases du chantier. Sans chemin 3D, on ne passe pas."""
         from . import bord3d as B3
         sim = self.c.bord3d
@@ -172,12 +172,16 @@ class Plan:
         meilleur = None
         inverse = getattr(self.c, "cases_chantier", {})
         from . import pesanteur as PS
-        bottes = PS.bottes(self.c)
+        bottes = PS.bottes_de(self.c, nom) if nom else PS.bottes(self.c)
+        prehension = 1000
+        if nom and nom in ((self.c.vie.get("sante") or {}).get("gens") or {}):
+            cap = SA.capacites(self.c, nom)
+            prehension = min(cap["prehension_gauche"], cap["prehension_droite"], cap["manipulation"])
         for but in vers:
             arrivee = B3.case_volume(self.c, but)
             if arrivee is None:
                 continue
-            brut = sim.chemin(depart, arrivee, urgence, bottes)
+            brut = sim.chemin(depart, arrivee, urgence, bottes, prehension)
             if not brut:
                 continue
             route = []
@@ -355,7 +359,7 @@ def _verifier(c, nom, ordre, plan):
                 raise Interdit("Il n'y a rien à réparer ici.")
             if t["etat"] >= FORTUNE:
                 raise Interdit(f"{TUILES[t['type']]['nom']} : {t['etat'] // 10} %. En route, on ne fait pas mieux que {FORTUNE // 10} %.")
-        if plan.chemin(tuple(c.vie["quarts"]["gens"][nom]["case"]), plan.pres(case)) is None:
+        if plan.chemin(tuple(c.vie["quarts"]["gens"][nom]["case"]), plan.pres(case), nom) is None:
             raise Interdit("Aucun passage n'y mène.")
     elif quoi in ("soigner", "parler", "porter"):
         cible = o["cible"] = _personne(c, str(ordre.get("cible", "")))
@@ -519,6 +523,13 @@ def decrire(c, nom):
 
 
 # --- Le temps ------------------------------------------------------------------------------------------
+def _nom_du_pas(plan, g):
+    for nom, autre in plan.c.vie["quarts"]["gens"].items():
+        if autre is g:
+            return nom
+    return None
+
+
 def _aller(plan, g, cases, allure=PAS):
     """Avance d'une minute vers la plus proche de ces cases. Vrai une fois sur place."""
     ici = tuple(g["case"])
@@ -532,7 +543,7 @@ def _aller(plan, g, cases, allure=PAS):
             g["case"] = list(min(la, key=lambda k: (ecart(k, ici), k)))
         return bool(la)
     if not g["chemin"] or tuple(g["chemin"][-1]) not in cases or tuple(g["chemin"][0]) not in plan.sol:
-        g["chemin"] = [list(k) for k in plan.chemin(ici, cases) or ()]
+        g["chemin"] = [list(k) for k in plan.chemin(ici, cases, _nom_du_pas(plan, g)) or ()]
     pas, g["chemin"] = g["chemin"][:allure * plan.dt], g["chemin"][allure * plan.dt:]
     if pas:
         g["trace"] += pas
@@ -808,7 +819,7 @@ def _prendre(c, plan, g, o):
     if _tient(g, objet) or o.get("sans"):
         return True
     piles = [p for p in OB.etat(c)["piles"] if p["objet"] == objet]
-    route = plan.chemin(tuple(g["case"]), {k for p in piles for k in plan.pres(tuple(p["case"]))}) if piles else None
+    route = plan.chemin(tuple(g["case"]), {k for p in piles for k in plan.pres(tuple(p["case"]))}, _nom_du_pas(plan, g)) if piles else None
     if route is None:
         o["sans"] = True
         return True
@@ -942,7 +953,7 @@ def _patient(c, plan, nom, g):
             if not g["fait"].startswith("est porté"):
                 g["fait"] = "à terre, on arrive"
             return
-        aide = [n for n, x in gens.items() if n != c.capitaine["nom"] and not x["ordre"] and not INF.malade(c, n) and plan.chemin(tuple(x["case"]), [tuple(g["case"])]) is not None]
+        aide = [n for n, x in gens.items() if n != c.capitaine["nom"] and not x["ordre"] and not INF.malade(c, n) and plan.chemin(tuple(x["case"]), [tuple(g["case"])], n) is not None]
         if aide:
             pres = min(aide, key=lambda n: (moment(c, n) == "dormir", ecart(gens[n]["case"], g["case"]), n))
             gens[pres].update(ordre={"quoi": "porter", "cible": nom, "reste": None}, chemin=[])

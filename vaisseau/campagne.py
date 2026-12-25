@@ -2,6 +2,7 @@
 
 from chantier import bord3d as B3
 from chantier import contenu as C
+from chantier import sante as SANTE
 from chantier import machines as M
 from chantier import propulsions as PR
 from chantier.histoire import tirage
@@ -95,6 +96,14 @@ def _soigner(c, pertes):
     for nom, (perte, mort) in pertes.items():
         if perte <= 0 or nom not in c.equipage:
             continue
+        corps = ((c.vie.get("sante") or {}).get("gens") or {}).get(nom)
+        if corps is not None:
+            minute = int(corps.get("minute", 0))
+            SANTE.evenement(c, nom, f"combat|{c.jour}|{nom}", "thorax", "contondant",
+                            min(1000, max(80, int(perte))), "muscle", minute, etiologie="combat")
+            if mort or SANTE.capacites(c, nom)["conscience"] <= 0:
+                SANTE.declarer_deces(c, nom, "au combat")
+                mort = True
         if mort:
             morts.append(nom)
             continue

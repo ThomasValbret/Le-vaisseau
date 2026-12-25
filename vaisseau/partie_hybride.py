@@ -9,6 +9,7 @@ from pathlib import Path
 
 from chantier import bord3d as B3
 from chantier import contenu as C
+from chantier import infirmerie as INF
 from chantier import intendance as INT
 from chantier import objets_bord as OB
 from chantier import pesanteur as PS
@@ -191,6 +192,24 @@ class PartieHybride:
     def nommer(self, poste, nom):
         self.c.nommer(poste, nom)
 
+    def soigner(self, nom, patient):
+        """Ordonne un soin de carrière. L'infirmerie traite aussi la lésion anatomique."""
+        return Q.ordonner(self.c, nom, {"quoi": "soigner", "cible": patient})
+
+    def aliter(self, nom, lit=True, a_la_place=None):
+        return INF.aliter(self.c, Q.Plan(self.c), nom, lit, a_la_place)
+
+    def reparer_a_quai(self):
+        """Commande les réparations de chantier. Le volume ne se reconstruit qu'après, et seulement si les cases changent."""
+        rendu = self.c.reparer()
+        B3.actualiser(self.c)
+        return rendu
+
+    def passer_a_quai(self, jours=1):
+        self.c.passer(int(jours))
+        B3.actualiser(self.c)
+        return self.c.jour
+
     def liberer(self):
         if self.c.mission:
             raise ValueError("Mission en cours : le départ a déjà largué les amarres.")
@@ -327,9 +346,16 @@ class PartieHybride:
             raise Interdit("Cette case n'appartient pas au plan de la carrière.")
         return Q.ordonner(self.c, nom, {"quoi": "aller", "case": list(case)})
 
-    def basculer_bottes(self):
+    def basculer_bottes(self, nom=None):
         if not self.c.technos["bottes_magnetiques"]:
             raise Interdit("Personne ne sait encore faire des bottes magnétiques : il faut le découvrir.")
+        if nom:
+            voulu = not PS.bottes_de(self.c, nom)
+            if voulu and not PS.bottes(self.c):
+                self.c.vie.setdefault("gravite", {})["bottes"] = True
+            PS.porter_bottes(self.c, nom, voulu)
+            B3.synchroniser(self.c)
+            return voulu
         voulu = not PS.bottes(self.c)
         self.c.vie.setdefault("gravite", {})["bottes"] = voulu
         B3.synchroniser(self.c)
@@ -481,5 +507,26 @@ class PartieHybride:
     def construire_plan(self, plan, nom, technicien):
         raise ValueError("Les drones se construisent dans l'atelier de la carrière, à quai.")
 
-    def entretenir_drone(self, uid, nom):
-        raise ValueError("L'entretien des drones se fait dans l'atelier de la carrière, à quai.")
+    def entretenir_drone(self, uid, nom=None):
+        """Répare et recharge un appareil encore au registre. Un drone perdu ne revient pas."""
+        self._preparer_drones()
+        d = self.drones_3d.get(str(uid))
+        if d is None:
+            raise ValueError("Cet appareil n'est pas au registre.")
+        if d.get("statut") in ("perdu", "abandonné", "détruit"):
+            raise ValueError("Un drone perdu ne se répare pas.")
+        if self.c.mission:
+            raise ValueError("L'entretien des drones se fait à quai.")
+        besoin = 1 + sum(int(n) for n in (d.get("coups") or {}).values())
+        if OB.nombre(self.c, "composants") < besoin:
+            raise ValueError("Il faut des composants pour réparer ce drone.")
+        OB.consommer(self.c, "composants", besoin)
+        plan = Plan.importer(d["plan"])
+        for piece in plan.pieces:
+            piece["etat"] = 1000
+        d["plan"] = plan.exporter()
+        d["coups"] = {}
+        d["reserve"] = float(plan.drone().reserve)
+        d["travail"] = 0.0
+        d["statut"] = "bord"
+        return d

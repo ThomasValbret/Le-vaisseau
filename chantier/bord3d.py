@@ -73,17 +73,16 @@ def _gens(c):
     q = _quarts(c)
     if not q:
         return []
-    bottes = PS.bottes(c)
     gens = []
     for nom in (*c.equipage, c.capitaine["nom"]):
         g = q["gens"].get(nom)
         if not g:
             continue
-        gens.append({"nom": nom, "case": g["case"], "bottes": bottes})
+        gens.append({"nom": nom, "case": g["case"], "bottes": PS.bottes_de(c, nom)})
     connus = {x["nom"] for x in gens}
     for nom, g in q["gens"].items():
         if nom not in connus:
-            gens.append({"nom": nom, "case": g["case"], "bottes": bottes})
+            gens.append({"nom": nom, "case": g["case"], "bottes": PS.bottes_de(c, nom)})
     return gens
 
 
@@ -334,6 +333,16 @@ def _reprendre_vol(sim, ancien):
     sim.journal = list(ancien.journal)
 
 
+def actualiser(c):
+    """Réparation ou usure : on reporte les états. Un vrai changement de cases reconstruit, en gardant le vol."""
+    if getattr(c, "bord3d", None) is None:
+        return None
+    if not getattr(c, "cases3d", None) or set(c.cases3d) != set(c.vaisseau.cases):
+        return reconstruire(c)
+    projeter_degats(c)
+    return c.bord3d
+
+
 def reconstruire(c, tours=None):
     """Met à jour la géométrie. Le vol, l'air et les personnes déjà là ne repartent pas de zéro."""
     ancien = getattr(c, "bord3d", None)
@@ -514,7 +523,6 @@ def _replacer_gens(c):
     if not getattr(c, "cases3d", None) or set(c.cases3d) != set(c.vaisseau.cases):
         c.cases3d = correspondance(c.vaisseau)
         c.cases_chantier = {tuple(p): k for k, p in c.cases3d.items()}
-    bottes = PS.bottes(c)
     voulus = {}
     for nom, g in (_quarts(c) or {}).get("gens", {}).items():
         case = tuple(g["case"])
@@ -525,10 +533,10 @@ def _replacer_gens(c):
             continue
         personne = sim.plan.gens.get(nom)
         if personne is None:
-            sim.plan.gens[nom] = Personne(nom, p, bottes=bottes)
+            sim.plan.gens[nom] = Personne(nom, p, bottes=PS.bottes_de(c, nom))
         else:
             personne.case = p
-            personne.bottes = bottes
+            personne.bottes = PS.bottes_de(c, nom)
         voulus[nom] = sim.plan.gens[nom]
     for nom in list(sim.plan.gens):
         if nom not in voulus:

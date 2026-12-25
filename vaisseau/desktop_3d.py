@@ -589,6 +589,8 @@ class Atelier3D(QDialog):
         self.bouton(l,"Promotion au mérite",lambda:self.partie.promouvoir(True))
         self.bouton(l,"Promotion par influence",lambda:self.partie.promouvoir(False))
         self.bouton(l,"Nommer / relever un officier",self.nommer_officier)
+        self.bouton(l,"Réparer à quai",lambda:self.partie.reparer_a_quai())
+        self.bouton(l,"Passer un jour à quai",lambda:self.partie.passer_a_quai(1))
 
     def technologies(self):
         self.horloge.stop()
@@ -767,6 +769,20 @@ class Atelier3D(QDialog):
         self.info_personne=QLabel();self.info_personne.setWordWrap(True);l.addWidget(self.info_personne)
         self.personne.currentIndexChanged.connect(lambda _:self.actualiser())
         self.bouton(l,"Dossier de service",self.dossier_personne)
+        self.bouton(l,"Soigner l’équipier sélectionné",self.soigner_personne)
+        self.bouton(l,"Donner / libérer un lit",self.lit_personne)
+
+    def soigner_personne(self):
+        patient=self.personne.currentData()
+        medecin=self.partie.c.postes.get("medecin") or self.partie.capitaine
+        if medecin==patient:
+            medecin=next((n for n in self.partie.c.equipage if n!=patient),self.partie.capitaine)
+        self.partie.soigner(medecin,patient)
+
+    def lit_personne(self):
+        nom=self.personne.currentData()
+        soin=(self.partie.c.vie.get("quarts") or {}).get("gens",{}).get(nom,{}).get("soin") or {}
+        self.partie.aliter(nom,soin.get("ou")!="lit")
 
     def dossier_personne(self):
         n=self.personne.currentData();d=self.partie.dossier(n)
@@ -825,7 +841,8 @@ class Atelier3D(QDialog):
     def bottes(self):
         basculer=getattr(self.partie,"basculer_bottes",None)
         if basculer:
-            basculer()
+            nom=self.personne.currentData() if hasattr(self,"personne") else None
+            basculer(nom)
             return
         g=self.plan.gens[self.personne.currentData()];g.bottes=not g.bottes
 

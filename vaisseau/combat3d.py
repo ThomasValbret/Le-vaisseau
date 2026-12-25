@@ -13,9 +13,10 @@ from .sauvegarde import TUILE_DU_MODULE,METIERS,PROFANE,equiper
 from .arsenal import permis,choisir_tourelles
 from .regards import equipement
 from chantier.spatial3d import G,ZERO,qrot,unit,dot,cross,sub,add,mul,norme
-from chantier.personnes import au_combat
+from chantier.personnes import au_combat, de
 from chantier import machines as M
 from chantier import propulsions as PR
+from chantier import sante as SANTE
 from objets.atelier import Plan
 from societe import arsenal as SA
 
@@ -28,13 +29,22 @@ class Combat3D(Bataille):
         p=Partie(f"{partie.graine}|combat|{s.vol.propre:.0f}")
         modele=p.equipage[next(iter(p.equipage))]
         p.equipage={}
+        carriere_depart=getattr(partie,"c",None)
         for i,(nom,v) in enumerate(s.vies.items(),1):
             f=partie.profils.get(nom,{})
+            if carriere_depart is not None and (nom==carriere_depart.capitaine["nom"] or nom in carriere_depart.equipage):
+                f=de(carriere_depart,nom)
             metier=f.get("specialite","passager");talent=int(f.get("competence",150))
-            p.equipage[i]={**modele,"nom":nom,"role":metier,"sante":clamp(v.sante*1000),
+            facteur=1.0
+            sante=clamp(v.sante*1000)
+            if carriere_depart is not None and nom in ((carriere_depart.vie.get("sante") or {}).get("gens") or {}):
+                cap=SANTE.capacites(carriere_depart,nom)
+                facteur=min(cap["conscience"],cap["mobilite"],cap["manipulation"])/1000
+                sante=clamp(min(cap["conscience"],cap["respiration"],cap["circulation"]))
+            p.equipage[i]={**modele,"nom":nom,"role":metier,"sante":sante,
                 "fatigue":clamp(v.fatigue*1000),"confiance":clamp(f.get("confiance",550)),
-                "competences":{"technique":clamp(f.get("technique",150)),
-                    **{k:clamp(talent if metier in ms else PROFANE) for k,ms in METIERS.items()}}}
+                "competences":{"technique":clamp(au_combat(f,"technique",int(f.get("technique",150)))*facteur),
+                    **{k:clamp(au_combat(f,k,talent if metier in ms else PROFANE)*facteur) for k,ms in METIERS.items()}}}
         p.pieces=int(s.stock("composants"))
         self.ids_montures=[m.uid for m in s.machines.values() if m.objet.type=="arme"]
         self.ids_tubes=[m.uid for m in s.machines.values() if m.objet.type=="lance_missiles" for _ in range(3)]

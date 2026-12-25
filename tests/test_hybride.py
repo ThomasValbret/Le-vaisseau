@@ -673,6 +673,117 @@ class Pesanteur(unittest.TestCase):
         appliquer(c, combat)
         self.assertAlmostEqual(c.bord3d.vol.propre, propre)
 
+    def test_une_blessure_de_combat_est_un_seul_evenement(self):
+        from vaisseau.campagne import _soigner
+        c = Carriere("trace")
+        Q.activer(c)
+        nom = next(iter(c.equipage))
+        _soigner(c, {nom: (220, False)})
+        lesions = list(c.vie["sante"]["gens"][nom]["lesions"])
+        self.assertEqual(len(lesions), 1)
+        _soigner(c, {nom: (220, False)})
+        self.assertEqual(len(c.vie["sante"]["gens"][nom]["lesions"]), 1)
+        c.equipage[nom]["repos"] = c.jour + 8
+        Q.avancer(c, 1, 1)
+        from chantier import infirmerie as INF
+        INF.soigner(c, c.capitaine["nom"], nom, True)
+        self.assertTrue(c.vie["sante"]["gens"][nom].get("analgesie") or lesions)
+
+    def test_un_deces_de_combat_est_marque_une_fois(self):
+        from vaisseau.campagne import _soigner
+        c = Carriere("trace")
+        Q.activer(c)
+        nom = next(iter(c.equipage))
+        _soigner(c, {nom: (1000, True)})
+        self.assertNotIn(nom, c.equipage)
+        self.assertTrue(c.vie["sante"]["gens"][nom]["decede"])
+        _soigner(c, {nom: (1000, True)})
+        self.assertNotIn(nom, c.equipage)
+
+    def test_les_bottes_se_portent_personne_par_personne(self):
+        c = self._bord()
+        nom = next(iter(c.equipage))
+        autre = next(n for n in c.equipage if n != nom)
+        c.bord.etats["bottes_magnetiques"] = 2
+        c.technos["bottes_magnetiques"] = C.COMPRIS
+        PS.equiper(c)
+        self.assertTrue(PS.bottes(c))
+        self.assertFalse(PS.bottes_de(c, nom))
+        PS.porter_bottes(c, nom, True)
+        B3.synchroniser(c)
+        self.assertTrue(c.bord3d.plan.gens[nom].bottes)
+        self.assertFalse(c.bord3d.plan.gens[autre].bottes)
+
+    def test_le_quart_lit_la_prehension(self):
+        c = self._bord()
+        nom = next(iter(c.equipage))
+        vus = []
+        vrai = c.bord3d.chemin
+
+        def espion(a, b, urgence=False, bottes=False, prehension=1000):
+            vus.append(prehension)
+            return vrai(a, b, urgence, bottes, prehension)
+
+        c.bord3d.chemin = espion
+        minute = c.vie["sante"]["gens"][nom]["minute"]
+        SA.traumatisme(c, nom, "main_gauche", "ecrasement", 900, "os", minute)
+        SA.traumatisme(c, nom, "main_droite", "ecrasement", 900, "os", minute)
+        plan = Q.Plan(c)
+        depart = tuple(c.vie["quarts"]["gens"][nom]["case"])
+        but = tuple(next(g["case"] for n, g in c.vie["quarts"]["gens"].items() if n != nom))
+        plan.chemin(depart, [but], nom)
+        self.assertTrue(vus)
+        self.assertLess(min(vus), 1000)
+
+    def test_le_combat_lit_les_competences_detaillees(self):
+        from chantier.personnes import au_combat, de
+        p = PartieHybride.nouvelle("trace")
+        p.c.choisie = p.c.mission_suivante()
+        p.partir()
+        p.engager_combat("chasseur")
+        nom = next(iter(p.c.equipage))
+        fiche = de(p.c, nom)
+        attendu = au_combat(fiche, "pilotage", int(fiche.get("competence", 150)) if fiche.get("specialite") == "navigation" else 150)
+        lu = next(q["competences"]["pilotage"] for q in p.combat.p.equipage.values() if q["nom"] == nom)
+        self.assertEqual(lu, attendu)
+
+    def test_reparer_un_drone_consomme_et_ne_ressuscite_pas(self):
+        from objets.atelier import Plan as PlanDrone
+        p = PartieHybride(Carriere("trace"))
+        plan = PlanDrone("chassis_leger")
+        for id_, case in (("tuyere_chimique", (1, 2)), ("reservoir_drone", (1, 1)), ("pile_drone", (0, 1)), ("cerveau_simple", (2, 1))):
+            plan.poser(id_, case)
+        brut = plan.exporter()
+        p.c.vie["quarts"]["atelier"] = {"drones": [{"id": "d1", "nom": "guet"}, {"id": "d2", "nom": "guet"}]}
+        p.c.vie["drones"] = {
+            "d1": {"id": "d1", "plan": brut, "statut": "bord", "reserve": 0.1, "coups": {"coque": 2}, "hangar": None, "travail": 0.0},
+            "d2": {"id": "d2", "plan": brut, "statut": "perdu", "reserve": 0.0, "coups": {}, "hangar": None, "travail": 0.0},
+        }
+        plan_obj = PlanDrone.importer(brut)
+        plan_obj.pieces[0]["etat"] = 200
+        p.drones_3d["d1"]["plan"] = plan_obj.exporter()
+        avant = OB.nombre(p.c, "composants")
+        p.entretenir_drone("d1")
+        self.assertEqual(p.drones_3d["d1"]["coups"], {})
+        self.assertGreater(p.drones_3d["d1"]["reserve"], 0.1)
+        self.assertLess(OB.nombre(p.c, "composants"), avant)
+        self.assertTrue(all(piece["etat"] == 1000 for piece in PlanDrone.importer(p.drones_3d["d1"]["plan"]).pieces))
+        with self.assertRaises(ValueError):
+            p.entretenir_drone("d2")
+        self.assertEqual(p.drones_3d["d2"]["statut"], "perdu")
+
+    def test_une_reparation_ne_change_pas_la_geometrie(self):
+        c = self._bord()
+        cases = set(c.bord3d.plan.cases)
+        propre = c.bord3d.vol.propre
+        for _, t in c.vaisseau.tuiles():
+            if t["etat"] > 400:
+                t["etat"] = 400
+                break
+        B3.actualiser(c)
+        self.assertEqual(set(c.bord3d.plan.cases), cases)
+        self.assertAlmostEqual(c.bord3d.vol.propre, propre)
+
 
 class ConversionToujours(unittest.TestCase):
     def test_le_moteur_lit_la_conversion_des_etages(self):

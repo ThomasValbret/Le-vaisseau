@@ -539,6 +539,8 @@ class Carriere:
             heures -= part * C.TUILES[t["type"]]["heures"]
             self.stock[t["materiau"]] = round(max(0, self.stock[t["materiau"]] - part * tonnes), 3)
             faites += 1
+        if getattr(self, "bord3d", None) is not None:
+            B3.actualiser(self)
         self.noter(f"Sortie dans l'espace : {valides[0]} et {valides[1]} réparent {faites} tuile(s). Un jour de plus.")
         return self.journal[-1][1]
 
@@ -568,6 +570,8 @@ class Carriere:
                 F.restaurees(self, t)
             return
         ancienne = self._appliquer(self.vaisseau, t)
+        if getattr(self, "bord3d", None) is not None:
+            B3.actualiser(self)
         if ancienne:  # on récupère la moitié du matériau
             tonnes, _ = recette(ancienne["type"], ancienne["materiau"])
             self.stock[ancienne["materiau"]] = round(self.stock[ancienne["materiau"]] + tonnes / 2, 3)

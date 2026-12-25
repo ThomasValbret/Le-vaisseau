@@ -123,6 +123,24 @@ def bottes(c):
     return bool(c.technos["bottes_magnetiques"]) and GR.bottes(c)
 
 
+def bottes_de(c, nom):
+    """Une personne ne marche en bottes que si le bord les a et qu'elle les porte."""
+    if not bottes(c):
+        return False
+    portees = c.vie.get("bottes_portees") or {}
+    if nom in portees:
+        return bool(portees[nom])
+    return False
+
+
+def porter_bottes(c, nom, oui=True):
+    """Chausse ou retire les bottes d'une personne. Sans la technique, personne n'en a."""
+    if not bottes(c):
+        raise ValueError("Personne ne sait encore faire des bottes magnétiques.")
+    c.vie.setdefault("bottes_portees", {})[nom] = bool(oui)
+    return bool(oui)
+
+
 def equiper(c):
     """La Parole suit gravite.py, qui suppose des bottes : on les lui ôte tant qu'on ne sait pas les faire, on les rend ensuite."""
     if not GR.actif(c):

@@ -7,6 +7,7 @@ plutôt qu'à l'autre, ou envoyer quelqu'un d'autre soigner, c'est l'affaire du 
 L'état tient dans q["gens"][nom]["soin"] = {ou, case, choisi, jour, qualite, avance, infection}.
 """
 
+from . import sante as SA
 from .histoire import tirage
 from .vaisseau import Interdit
 
@@ -117,6 +118,15 @@ def soigner(c, nom, patient, medicament=True):
     q = q * {"lit": 100, "couchette": 75, "pont": 50}[s["ou"]] // 100
     s["qualite"] = max(q, s["qualite"] if s["jour"] == c.jour else 0)
     s["jour"] = c.jour
+    corps = ((c.vie.get("sante") or {}).get("gens") or {}).get(patient)
+    if corps and not corps.get("decede") and corps.get("lesions"):
+        lesion = max(corps["lesions"], key=lambda l: l.get("hemorragie_externe", 0) + l.get("hemorragie_interne", 0))
+        minute = int(corps.get("minute", 0))
+        action = "compression" if medicament and lesion.get("hemorragie_externe", 0) > 0 else "analgesie"
+        try:
+            SA.traiter(c, patient, None if action == "analgesie" else lesion["id"], action, minute, effet=max(200, q))
+        except (KeyError, ValueError):
+            pass
     return q
 
 

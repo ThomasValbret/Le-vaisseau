@@ -1096,6 +1096,28 @@ def _jusqua(c, nom, p, minute):
         p["minute"] += 1
 
 
+def evenement(c, nom, cle, partie, mecanisme, gravite, profondeur, minute, *, etiologie="indeterminee"):
+    """Applique une blessure une seule fois pour une clé d'évènement. Renvoie la fiche, ou None si déjà vue."""
+    vus = _etat(c).setdefault("evenements", [])
+    if cle in vus:
+        return None
+    vus.append(cle)
+    p = initialiser(c, nom, minute)
+    if p["decede"]:
+        return None
+    return traumatisme(c, nom, partie, mecanisme, gravite, profondeur, minute, etiologie=etiologie)
+
+
+def declarer_deces(c, nom, cause):
+    """Marque le décès anatomique. Renvoie vrai seulement à la première fois."""
+    p = initialiser(c, nom)
+    if p["decede"]:
+        return False
+    p["decede"] = True
+    p["cause"] = cause
+    return True
+
+
 def avancer(c, minutes=1):
     """Fait avancer chaque corps du même nombre de minutes, sans saut de calcul."""
     if isinstance(minutes, bool) or not isinstance(minutes, int) or minutes < 0:
