@@ -104,8 +104,8 @@ def _heures(c):
     for p in c.equipage.values():
         if p.get("repos", 0) <= c.jour:
             h[p["specialite"]] = h.get(p["specialite"], 0) + base * (0.5 + p["competence"] / 2000) * (0.6 + 0.8 * p["confiance"] / 1000) * P.rendement(p) * PE.ardeur(p)
-    from . import commandement as CO  # il a besoin d'une partie de ce fichier
-    return {s: n * CO.efficacite(c, s) for s, n in h.items()}
+    from . import commandement as COM  # il a besoin d'une partie de ce fichier
+    return {s: n * COM.efficacite(c, s) for s, n in h.items()}
 
 
 def couverture(c):

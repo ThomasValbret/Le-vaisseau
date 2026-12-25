@@ -80,7 +80,7 @@ Au départ, vous n'avez aucun officier, seulement Pavel, sous-officier, au mess.
 
 Quand une faute est apprise, sa gravité décide : un blâme, une perte d'influence, la perte d'un grade, ou le renvoi de l'ONU. Le renvoi laisse le choix : confier le vaisseau à quelqu'un du bord, qui commence lieutenant et ne garde que ce navire, ou refuser et continuer sous un autre pavillon, sans pavillon, ou sous pavillon noir.
 
-**Corsaire en secret.** On peut prendre une lettre de course et rester officier de l'ONU aux yeux de tous. Les soupçons montent. `pretexte MOTIF` invente une avarie ou une quarantaine pour ne parler qu'à distance ; un prétexte déjà servi ne prend plus. Démasqué, vous perdez l'ONU.
+**Corsaire en secret.** On peut prendre une lettre de course et rester officier de l'ONU aux yeux de tous. Les soupçons montent. `excuse MOTIF` invente une avarie ou une quarantaine pour ne parler qu'à distance ; un prétexte déjà servi ne prend plus. Démasqué, vous perdez l'ONU.
 
 ## 8. Pour développer
 

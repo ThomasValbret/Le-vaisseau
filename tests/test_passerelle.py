@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from chantier import commandement as CO
+from chantier import commandement as COM
 from chantier import personnes as PE
 from vaisseau.jeu import Jeu
 
@@ -55,7 +55,7 @@ class Passerelle(unittest.TestCase):
         self.c.echelon = 2
         self.assertIn("machines", postes())
         self.assertIsNone(self.agir("nommer", nom="Maud", poste="machines")["refus"])
-        self.assertEqual(CO.domaine(self.c, "machines")["officier"], "Maud")
+        self.assertEqual(COM.domaine(self.c, "machines")["officier"], "Maud")
 
     def test_convoquer_c_est_se_parler(self):
         self.j.agir({"type": "homme", "action": "appeler", "nom": "Jun"})

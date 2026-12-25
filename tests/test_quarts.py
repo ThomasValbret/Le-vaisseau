@@ -11,6 +11,8 @@ from chantier.carriere import Carriere
 from chantier.vaisseau import Interdit
 from tests.aide import officiers
 
+from .aide import officiers
+
 
 def neuve(accepter=True):
     c = Carriere()

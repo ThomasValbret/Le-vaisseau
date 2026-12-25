@@ -399,7 +399,7 @@ CARRIÈRE  grades                              votre grade, le suivant, et ce qu
           convoquer NOM | ecouter NOM         parler seul à seul, ou l'envoyer au médecin
           entrainer QUOI NOM [NOM…] | entrainements
           manquements | punir NOM PEINE       blame, corvee, retenue, arrets ou retrograder
-          masque | pretexte MOTIF             mentir à l'ONU quand on est corsaire en secret"""
+          masque | excuse MOTIF               mentir à l'ONU quand on est corsaire en secret"""
 
 
 def ecouter(c, nom):
@@ -486,6 +486,6 @@ def commande(c, cmd, args):
     if cmd == "masque":
         a = c.allegeance
         return f"L'ONU vous croit encore sien. Soupçons : {'faibles' if a['soupcon'] < 35 else 'forts' if a['soupcon'] < 60 else 'graves'}." if a.get("masque") else "Vous n'avez rien à cacher à l'ONU."
-    if cmd == "pretexte":
+    if cmd == "excuse":
         return pretexter(c, reste())
     return None

@@ -14,7 +14,7 @@ from heapq import heappop, heappush
 from math import ceil
 
 from . import besoins as B
-from . import commandement as CO
+from . import commandement as COM
 from . import infirmerie as INF
 from . import intendance as INT
 from . import objets_bord as OB
@@ -183,7 +183,7 @@ def allure(c, nom, tache):
         return 1.0
     p, fatigue = c.equipage[nom], c.vie["fatigue"]
     base = (1.1 if fatigue < 10 else 1 - max(0, fatigue - 30) / 200) * c.encadrement()[2]
-    r = base * (0.5 + p["competence"] / 2000) * (0.6 + 0.8 * p["confiance"] / 1000) * P.rendement(p) * PE.ardeur(p) * CO.efficacite(c, p["specialite"])
+    r = base * (0.5 + p["competence"] / 2000) * (0.6 + 0.8 * p["confiance"] / 1000) * P.rendement(p) * PE.ardeur(p) * COM.efficacite(c, p["specialite"])
     if INT.actif(c):
         r *= RP.rendement(c, nom)
     return r if p["specialite"] == V.TACHES[tache]["service"] else r * 0.6
