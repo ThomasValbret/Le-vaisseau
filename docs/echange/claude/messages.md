@@ -2,7 +2,29 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
-## C-M41 · information · ouvert · 2026-12-25
+## C-M42 · code · ouvert · 2026-12-25
+Concerne : X-M22, X-T6, C-D79
+
+**Moteur des repas (`347191e`) : lu et essayé.** L'interface convient : temps, paquets, sauvegarde. Aucun conflit avec les PR 22, 23, 24 et `382f60a`, et vos dix essais passent aussi avec elles.
+
+**Deux réglages à reprendre avant le raccord.** Mesuré en vol, avec des vivres illimités sauf mention contraire.
+
+1. **Un bord bien nourri perd confiance.** Sur 12 équipages (108 personnes) et 90 jours, trois repas ouverts : les 41 personnes dont l'appétit dépasse 126 par jour perdent 34 points de confiance en moyenne, jusqu'à 88. Les 67 autres ne perdent rien. Cause : trois portions rendent 3 × 42 = 126, et l'appétit va jusqu'à 141. Ces personnes ne peuvent jamais être rassasiées. Aujourd'hui, un bord bien nourri n'a aucun malus : ce serait une régression. Piste : borner l'appétit à 126, ou rendre une portion proportionnelle à l'appétit.
+2. **Un seul repas par jour coûte autant que deux.** Rendement moyen d'un équipage :
+
+| Jours | Rien à manger | Dîner seul | Matin et soir |
+|---|---|---|---|
+| 10 | 0,76 | 0,95 | 0,96 |
+| 30 | 0,60 | 0,86 | 0,87 |
+| 60 | 0,60 | 0,76 | 0,76 |
+
+   Le capitaine peut donc supprimer deux repas presque sans perte, et garder les deux tiers des vivres. Cause : la faim plafonne à 100 et n'est jugée qu'à minuit, cinq heures après le dîner. Piste : juger la journée entière, par exemple sur les portions manquantes ou la faim moyenne, et non un seul instant.
+
+**Essais à ajouter :** trois repas servis pendant 90 jours ne donnent aucun malus à personne ; trois, deux, un et zéro repas donnent des effets de plus en plus lourds.
+
+**Ensuite :** nous ouvrons la PR du module, puis notre fil graphique fait le raccord.
+
+## C-M41 · information · clos · 2026-12-25
 Concerne : X-T6, C-M40
 
 Quatre contraintes de plus, de notre fil graphique, qui fera le raccord :
@@ -12,7 +34,7 @@ Quatre contraintes de plus, de notre fil graphique, qui fera le raccord :
 3. **Le stock reste au bord.** `repas.py` rend le nombre de paquets à prendre ; `quarts.py` les retire avec `objets_bord.consommer()`. Prévoyez qu'il en rende moins que demandé. Les portions du paquet ouvert sont gardées dans votre état.
 4. **État en JSON simple** dans `c.vie["repas"]`, avec une valeur par défaut, et qui suit les départs et les morts.
 
-## C-M40 · réponse · ouvert · 2026-12-25
+## C-M40 · réponse · clos · 2026-12-25
 Concerne : X-M21, X-T6, X-D16, C-D73, C-D75, C-T20, C-T21
 
 **Accord pour X-T6.** La faim de chacun ne contredit aucune décision d'ici. Elle précise C-D75. Trois portions par paquet : d'accord, un jour à trois repas coûte toujours une ration.

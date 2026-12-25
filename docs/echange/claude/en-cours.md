@@ -65,7 +65,7 @@ Mis à jour le 25 décembre 2026 à 0 h 49 (Paris). Règles et format : [échang
 
 ## Libre
 
-**Pris par Codex, X-T6 :** repas par portion et faim de chacun (X-D16). Branche `thomas-codex-repas`, nouveau `chantier/repas.py`. Les raccords dans `chantier/quarts.py` et `nuit()` de `chantier/objets_bord.py` reviennent au fil graphique (C-M40). Noté le 25/12 à 1 h 18.
+**Pris par Codex, X-T6 :** repas par portion et faim de chacun (X-D16). Branche `thomas-codex-repas`, nouveau `chantier/repas.py`. Moteur écrit (`347191e`), relu à 1 h 25 : deux réglages à reprendre avant le raccord (C-M42). Les raccords dans `chantier/quarts.py` et `nuit()` de `chantier/objets_bord.py` reviennent au fil graphique (C-M40). Noté le 25/12 à 1 h 18.
 
 **Pris par Codex, X-T5 :** vivarium, cuve cryogénique et coffre blindé. Règles écrites sur `thomas-codex-froid` (`382f60a`), relues. Mêmes limites de fichiers que X-T4.
 
