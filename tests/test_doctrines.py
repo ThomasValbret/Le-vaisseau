@@ -2,6 +2,7 @@ import unittest
 
 from societe import doctrines as D
 from societe import ecrans as E
+from societe import recherche as R
 from societe.catalogue import LIEUX
 from tests.test_populations import partie
 
@@ -28,12 +29,32 @@ class Doctrines(unittest.TestCase):
         autre, _, _ = partie(8)
         self.assertNotEqual([D.ici(self.s, l, a) for l in LIEUX for a in D.AXES], [D.ici(autre, l, a) for l in LIEUX for a in D.AXES])
 
+    def test_sans_regles_on_va_plus_vite(self):
+        o = next(o for o in self.s["orgs"] if D.niveau(self.s, o, "bioethique") is not None)
+        avant = self.s["orgs"][o]["doctrines"]
+        vitesses = []
+        for cran in (0, 3):
+            D._garder(self.s, o, D.lignes_de(self.s, o) | {"bioethique": cran})
+            vitesses.append(R._ethique(self.s, o, "genetique"))
+        self.s["orgs"][o]["doctrines"] = avant
+        self.assertGreater(vitesses[0], vitesses[1])
+
+    def test_mars_a_sa_part(self):
+        parts = dict.fromkeys(R.PORTS, 0.0)
+        for d in R.DOMAINES:
+            w = R.chances(self.s, d)
+            for l, x in zip(R.PORTS, w):
+                parts[l] += x / sum(w) / len(R.DOMAINES)
+        self.assertTrue(0.12 < parts["Mars"] < 0.35, parts)
+        self.assertEqual(max(parts, key=parts.get), "Terre")
+
     def test_ecrans(self):
         for l in LIEUX:
             self.assertIn("bioéthique", E.ecran(self.s, self.m, "doctrines", l))
         self.assertIn("Qui fait la règle", E.ecran(self.s, self.m, "doctrines", ""))
         self.assertIn("aucune règle", E.ecran(self.s, self.m, "doctrine", "bioéthique"))
         self.assertIn("Guerre", E.ecran(self.s, self.m, "doctrine", ""))
+        self.assertIn("La règle sur Mars", E.ecran(self.s, self.m, "recherche", "Mars"))
 
 
 if __name__ == "__main__":

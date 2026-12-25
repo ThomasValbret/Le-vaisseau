@@ -124,7 +124,7 @@ def organisation(s, m, mots):
         lignes += ["  Possède :", *biens]
     if e.get("politiques"):
         lignes += ["  Politiques :", *(f"    {P.POLITIQUES[p].nom} : {P.POLITIQUES[p].texte}" for p in e["politiques"])]
-    if e.get("doctrines"):
+    if DO.lignes_de(s, o):
         lignes += ["  Sa ligne" + (f" (régime {DO.regime(s, o)})" if DO.regime(s, o) else "") + " :", *DO.fiche(s, o)]
     if tient := Q.principes(s, o):
         lignes.append("  Ne cède pas sur : " + ", ".join(PRINCIPES[p]["nom"][0].lower() + PRINCIPES[p]["nom"][1:] for p in tient) + ".")
@@ -375,6 +375,10 @@ def arsenaux(s, lieu=None):
     return "\n".join(lignes)
 
 
+def au_complet(s, lieu=None):
+    return [o for o in s["orgs"] if lieu in (None, org(s, o).lieu)]
+
+
 def recherche(s, lieu=None):
     """Ce qui presse ou freine les découvertes."""
     x = s["recherche"]
@@ -386,6 +390,15 @@ def recherche(s, lieu=None):
         lignes += [f"  {K.NOMS[d]:26} {total[d]:5.0%}   " + ", ".join(f"{k} {v:.0%}" for k, v in x["domaines"][d].items() if k != "part") for d in liste]
     force = sum(x["lieux"].values()) or 1
     lignes.append("OÙ L'ON TROUVE : " + ", ".join(f"{l} {n / force:.0%}" for l, n in sorted(x["lieux"].items(), key=lambda y: -y[1])))
+    for l in [lieu] if lieu in x["budgets"] else x["budgets"]:
+        b, tout = x["budgets"][l], x["lieux"][l] or 1
+        siens = sorted(b, key=lambda d: -b[d])[:8 if lieu else 3]
+        lignes.append(f"  {l:9} " + ", ".join(f"{K.NOMS[d]} {b[d] / tout:.0%}" for d in siens))
+    if lieu in x["budgets"]:
+        regles = ", ".join(f"{DO.AXES[a].nom} : {DO.AXES[a].crans[DO.ici(s, lieu, a)]}" for a in ("bioethique", "technoethique", "ia", "recherche"))
+        lignes.append(f"  La règle {OU[lieu]} : {regles}.")
+    if any(K._sans_scrupules(s, o) for o in au_complet(s, lieu)):
+        lignes.append("  On dit que certains cherchent sans le déclarer, là où personne ne regarde.")
     lignes.append("QUI PAIE LES IDÉES : " + ", ".join(f"{c} {n:.0%}" for c, n in sorted(x["camps"].items(), key=lambda y: -y[1])[:4]))
     portes = [f"  {s['ames'][q]['nom']} : {TECHNOS[t].nom}" for t, q in s["recherches"].items() if q in s["ames"] and lieu in (None, s["ames"][q]["lieu"])]
     return "\n".join(lignes + (["ILS CHERCHENT", *portes] if portes else []))

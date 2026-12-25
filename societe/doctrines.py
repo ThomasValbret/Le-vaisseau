@@ -96,9 +96,16 @@ AXES = {a.id: a for a in _lire()}
 _RANG = {a: i for i, a in enumerate(AXES)}
 
 
+def _ligne(s, o):
+    """La chaîne gardée ; une entité née depuis le dernier mois reçoit la sienne ici."""
+    if "doctrines" not in s["orgs"][o]:
+        _fixer(s, o)
+    return s["orgs"][o]["doctrines"]
+
+
 def lignes_de(s, o):
     """{axe: cran} pour une entité."""
-    return {a: int(c) for a, c in zip(AXES, s["orgs"][o].get("doctrines", "")) if c != "-"}
+    return {a: int(c) for a, c in zip(AXES, _ligne(s, o)) if c != "-"}
 
 
 def _garder(s, o, d):
@@ -172,8 +179,8 @@ def nouveau(s, m):
 
 def niveau(s, o, axe):
     """Le cran de 0 à 3 d'une entité sur un axe, ou rien si elle n'a pas de ligne là-dessus."""
-    c = s["orgs"][o].get("doctrines", "")[_RANG[axe]:][:1]
-    return int(c) if c not in ("", "-") else None
+    c = _ligne(s, o)[_RANG[axe]]
+    return int(c) if c != "-" else None
 
 
 def maitre(s, lieu):
@@ -218,8 +225,6 @@ def decider(s, m):
     r = Random(f"doctrines|{s['graine']}|{m['mois']}")
     peur = max(m["hostilite"].values(), default=0)
     for o, e in s["orgs"].items():
-        if "doctrines" not in e:
-            _fixer(s, o)
         d = {id_: _borner(s, o, id_, cran) for id_, cran in lignes_de(s, o).items()}
         _garder(s, o, d)
         if r.random() > (0.08 if o in s["pouvoir"].values() else 0.02):
