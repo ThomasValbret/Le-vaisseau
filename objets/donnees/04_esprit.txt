@@ -1,5 +1,5 @@
 # Esprit : équipage, capteurs, transmissions, secret, calcul, IA, témoignage
-X | tuile:pilotage | Poste de pilotage | simulateur_bord, +fusion_donnees, +interface_naturelle |
+X | tuile:pilotage | Poste de pilotage | simulateur_bord, +fusion_donnees, +interface_naturelle, +ia_sans_borne, +ia_commandement |
 X | tuile:transmissions | Transmissions | antenne_reseau, +codes_correcteurs, +priorite_vitale |
 X | tuile:archive | Archive scellée | registre_scelle, +journal_scelle, +chaine_garde |
 X | tuile:capteur | Capteurs | radar_passif, +interferometrie, +spectrometrie_distance, +capteurs_quantiques |
@@ -11,7 +11,7 @@ X | objet:instrument | Instrument de musique | langue_bord, +deuil_bord |
 X | objet:couchette_silence | Couchette silencieuse | espace_intime, +lumiere_circadienne |
 X | piece:temoins | Salle des témoins | protocole_temoin, +double_temoin, +institut_verite |
 X | piece:ecole | École | education_critique, +culture_generation |
-X | piece:cerveau | Salle des calculateurs | calculateurs_massifs, +calcul_reparti, +calcul_optique |
+X | piece:cerveau | Salle des calculateurs | calculateurs_massifs, +calcul_reparti, +calcul_optique, +ia_sans_borne |
 X | equipement:correspondance | Cabine de correspondance | accuse_reception, +transmission_holographique |
 S | simulateur | Simulateur de bord | simulateur_bord, +realite_immersive, +simulation_multiphysique | mourir dix fois avant la vraie manœuvre [apprentissage+10 tir+3]
 S | salle_commune | Salle commune | mediation, +bord_transparent, +animal_bord, +langue_bord | là où les disputes finissent [moral+8 fatigue-3]
@@ -23,31 +23,31 @@ S | chambre_neutrinos | Chambre à neutrinos | imagerie_neutrinos, +neutrinos_me
 S | relais_quantique | Salle quantique | repeteurs_quantiques, +intrication_distribuee, +memoire_quantique | un secret que la physique garde [chiffrement+20 transmission+4]
 S | coffre_cles | Coffre des clés | partage_secret, +cles_uniques, +cles_vivantes, +testament_numerique | trois personnes pour l'ouvrir [chiffrement+8 temoignage+4]
 S | chambre_sceaux | Chambre des sceaux | sceau_quantique, +sceaux_physiques, +objets_non_clonables | un pli dont on prouve qu'il est resté clos [temoignage+15 appuis+3]
-S | salle_calcul | Salle de calcul | calculateurs_massifs, +calcul_optique, +calcul_approche, +calcul_reparti | la pièce la plus chaude après le réacteur [apprentissage+8 ia+6 chaleur+4]
-S | coeur_quantique | Cœur quantique | calcul_quantique, +calcul_quantique_corrige, +simulation_quantique, +cassage_quantique | ouvre ce que l'on croyait fermé [piratage+5 apprentissage+10 ia+4]
-S | matiere_pensante | Mur de matière calculante | matiere_calculante, +calcul_exa_bas, +calcul_reversible | la cloison réfléchit [ia+20 apprentissage+15]
-S | chambre_ia | Chambre de l'IA | ia_specialisee, +ia_locale_stricte, +memoire_ia_locale, +ia_bridee | elle ne sort pas de cette pièce [ia+8 franchise+5]
+S | salle_calcul | Salle de calcul | calculateurs_massifs, +calcul_optique, +calcul_approche, +calcul_reparti, +ia_prospectrice, +coeur_calcul_he3 | la pièce la plus chaude après le réacteur [apprentissage+8 ia+6 chaleur+4]
+S | coeur_quantique | Cœur quantique | calcul_quantique, +calcul_quantique_corrige, +simulation_quantique, +cassage_quantique, +coeur_calcul_he3 | ouvre ce que l'on croyait fermé [piratage+5 apprentissage+10 ia+4]
+S | matiere_pensante | Mur de matière calculante | matiere_calculante, +calcul_exa_bas, +calcul_reversible, +esprit_cristal | la cloison réfléchit [ia+20 apprentissage+15]
+S | chambre_ia | Chambre de l'IA | ia_specialisee, +ia_locale_stricte, +memoire_ia_locale, +ia_bridee, +ia_juge_bord, +copies_travailleuses, +esprit_unique_equipage | elle ne sort pas de cette pièce [ia+8 franchise+5]
 S | parloir_ia | Parloir de l'IA | personnalite_ia, +droits_ia, +ia_explicable, +conscience_mesuree | lui demander pourquoi, et noter la réponse [franchise+12 moral+3]
 S | sanctuaire_superieur | Enceinte de l'intelligence bornée | superintelligence, ia_bridee, +ia_generale_bornee | on lui pose une question par jour [ia+35 autorite-12 franchise-5]
 S | salle_preuves | Cabinet des preuves | reconstruction_scene, +detection_mensonge, +provenance_totale, +detection_synthese | refaire la scène, sans la réinventer [temoignage+12]
-S | tribunal_bord | Salle du tribunal | tribunal_faits, +ia_droit, +arbitrage | juger loin de tout juge [temoignage+8 appuis+5]
+S | tribunal_bord | Salle du tribunal | tribunal_faits, +ia_droit, +arbitrage, +ia_juge_bord | juger loin de tout juge [temoignage+8 appuis+5]
 S | poste_messagers | Bureau des messagers | messagers_physiques, +serment, +secret_source, +double_temoin | ceux qui portent une nouvelle, et la disent [temoignage+6 autorite+4]
-M | table_tactique | Table tactique | ia_tactique, +fusion_donnees, +reseau_sondes | tout le combat sur deux mètres [tir+6 capteurs+3] dans=pilotage
+M | table_tactique | Table tactique | ia_tactique, +fusion_donnees, +reseau_sondes, +ia_commandement | tout le combat sur deux mètres [tir+6 capteurs+3] dans=pilotage
 M | navigateur_etoiles | Navigateur à pulsars | navigation_pulsars, +ia_navigation, +atomes_froids | sait où l'on est, sans personne [manoeuvre+3 securite+3] dans=pilotage
 M | conseiller_traites | Conseiller diplomatique | ia_diplomatique, +ia_droit, +ia_explicable | lit les silences d'un ambassadeur [appuis+6 franchise-2] dans=transmissions
 M | boite_ia | Coffret noir de l'IA | ia_boite_noire, +ia_explicable, +journal_scelle | ce qu'elle savait, et quand [franchise+8] dans=chambre_ia
 M | arret_ia | Levier d'arrêt | arret_urgence, +ia_bridee, +logiciel_prouve | un vrai levier, rouge, sans logiciel [securite+6 piratage+4] dans=pilotage
 M | veilleuse | IA veilleuse | ia_veilleuse, +ia_specialisee | tient le quart de nuit, sans rien décider [fatigue-6 ia+3] dans=pilotage
 M | borne_langage | Interphone naturel | interface_naturelle, +langue_bord | on lui parle comme à quelqu'un [heures-2 moral+1] dans=salle_commune
-M | detecteur_faux | Détecteur de faux | detection_synthese, +marquage_images, +faux_adaptatifs, +verite_statistique | toujours une année de retard [temoignage+6] dans=transmissions
+M | detecteur_faux | Détecteur de faux | detection_synthese, +marquage_images, +faux_adaptatifs, +verite_statistique, +faux_temoins_parfaits | toujours une année de retard [temoignage+6] dans=transmissions
 M | laser_com | Laser de liaison | liaison_laser, +codes_correcteurs, +emission_furtive | un fil de lumière que l'on n'intercepte pas [transmission+10 discretion+4] dans=transmissions
-M | grande_oreille | Antenne dépliable | grande_antenne, +antenne_reseau, +interception_optique | entend un murmure depuis Jupiter [transmission+12 capteurs+4 discretion-3] dans=transmissions
+M | grande_oreille | Antenne dépliable | grande_antenne, +antenne_reseau, +interception_optique, +ecoute_totale | entend un murmure depuis Jupiter [transmission+12 capteurs+4 discretion-3] dans=transmissions
 M | cadre_holo | Cadre de présence | transmission_holographique, +presence_reelle, +accuse_reception | presque là, et c'est le problème [moral+4 appuis+2] dans=salle_commune
 M | radar_q | Radar quantique | radar_quantique, +capteurs_quantiques, +source_photons | un écho que l'on ne peut pas imiter [capteurs+14] dans=capteur
 M | lidar_bord | Lidar d'approche | lidar, +capteurs_coque | mesure un écrou à dix kilomètres [capteurs+4 securite+2] dans=capteur
-M | peau_sensible | Coque sensible | capteurs_coque, +films_minces | le vaisseau sent qu'on le touche [capteurs+8 securite+5] dans=coque
+M | peau_sensible | Coque sensible | capteurs_coque, +films_minces, +ecoute_totale | le vaisseau sent qu'on le touche [capteurs+8 securite+5] dans=coque
 M | horloge_atomique | Horloge à atomes froids | atomes_froids, +balises_communes, +synchronisation_mondes | tout le secret tient à l'heure juste [transmission+3 capteurs+3] dans=transmissions
-M | memoire_cristal | Bibliothèque de cristal | memoire_cristal, +memoire_equipage, +histoire_quantitative | dix mille ans de garantie [temoignage+5] dans=archive
+M | memoire_cristal | Bibliothèque de cristal | memoire_cristal, +memoire_equipage, +histoire_quantitative, +esprit_cristal | dix mille ans de garantie [temoignage+5] dans=archive
 M | console_blanche | Console sans mouchard | audit_materiel, +calcul_confidentiel, +porte_derobee, +bus_ouvert | chaque puce a été ouverte [piratage+8] dans=salle_calcul
 M | verrou_logiciel | Mises à jour prouvées | mise_a_jour_sure, +logiciel_prouve, +bus_proprietaire | rien ne s'installe sans preuve [piratage+6] dans=salle_calcul
 M | double_fond | Double fond | double_fond, +caches_contrebande | ce que la douane ne trouvera pas [commerce+4 autorite-2] dans=soute

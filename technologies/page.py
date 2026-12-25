@@ -6,6 +6,7 @@ from pathlib import Path
 from objets.catalogue import OBJETS, TYPES, de_techno
 
 from .catalogue import DOMAINES, INSTALLATIONS, MONDE, TECHNOS, favorable, libelle_effet
+from .conditions import libelle
 from .monde import Monde
 from .partie import REVELATIONS, Arbre
 
@@ -29,7 +30,7 @@ def _techno(t, domaines):
     objets = [[OBJETS[k].nom, TYPES[OBJETS[k].type][0], n] for n, ids in enumerate(de_techno(t.id)) for k in ids]
     camps = sorted(t.camps().items(), key=lambda x: -x[1])
     return [t.id, t.nom, domaines.index(t.domaine), t.palier, int(t.generique), t.texte_vaisseau, effets, t.texte_monde, monde,
-            INSTALLATIONS[t.installation][0], t.heures_installation(), camps, list(t.exclut), objets]
+            INSTALLATIONS[t.installation][0], t.heures_installation(), camps, list(t.exclut), objets, libelle(t.id)]
 
 
 def _partie(graine, rang):

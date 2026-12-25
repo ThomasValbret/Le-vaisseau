@@ -8,8 +8,8 @@ C | tuyeres_gouttelettes | Tuyères à gouttelettes | electronebulisation, +cath
 C | tuyeres_arc | Tuyères à arc | electrothermique, +solaire_thermique | du gaz froid, un éclair, du gaz chaud [masse=40 couple=8000 poussee=600 ejection=8000 kw=20]
 C | reservoir_hydrures | Réservoir à hydrures | hydrures, +hydrogene_sans_perte, +reservoirs_tresses | percé, il ne fuit même pas [masse=150 ergols=1100]
 C | reservoir_tresse | Réservoir tressé | reservoirs_tresses, +ergols_gelifies | on le soulève d'une main tant qu'il est vide [masse=30 ergols=800]
-S | chambre_gazeuse | Chambre à cœur gazeux | coeur_gazeux, +coeur_particules, +postcombustion_nucleaire | un hublot de quartz, et personne ne regarde [poussee+20 autonomie_ergols+14 radiation-6]
-S | salle_injection | Salle d'injection | moteur_methane/moteur_hydrogene, +detonation_rotative, +rallumage_vide, +allumage_laser | dix mille soudures, une seule compte [manoeuvre+6 autonomie_ergols+3]
+S | chambre_gazeuse | Chambre à cœur gazeux | coeur_gazeux, +coeur_particules, +postcombustion_nucleaire, +moteur_eau_lourde_ouvert | un hublot de quartz, et personne ne regarde [poussee+20 autonomie_ergols+14 radiation-6]
+S | salle_injection | Salle d'injection | moteur_methane/moteur_hydrogene, +detonation_rotative, +rallumage_vide, +allumage_laser, +fusion_pilotee_ia | dix mille soudures, une seule compte [manoeuvre+6 autonomie_ergols+3]
 S | salle_ondes | Salle des antennes à plasma | plasma_ondes, +induction_pulsee, +magnetoplasma | deux manettes : fort, ou longtemps [autonomie_ergols+10 poussee+4 energie-4]
 M | banc_cathodes | Banc des cathodes | cathodes_durables, +ecran_magnetique_moteur, +propulsion_hall | on en change une en marche, si l'on ne tremble pas [autonomie_ergols+3 entretien-3] dans=moteur
 M | lance_particules | Lit de particules de rechange | coeur_particules, +postcombustion_nucleaire | des billes que l'on compte deux fois [poussee+7 radiation-2] dans=moteur

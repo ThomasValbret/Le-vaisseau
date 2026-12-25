@@ -23,3 +23,4 @@ calcul_reversible | Calcul réversible | 4? | calcul_optique, physique_solide_av
 calcul_exa_bas | Calcul massif embarqué | 3 | calcul_optique/calcul_neuromorphique, fab_puces_orbite | Une ville de calcul dans un placard [ia+14 energie-6 chaleur+6] | Une station vaut une capitale [autonomie+3 ia+2]
 matiere_calculante | Matière calculante | 5? | calcul_reversible, materiaux_programmables | La coque pense [ia+25 piratage-10 resistance+4] | On se demande où finit l'outil [ia+7 proxima+3]
 interface_naturelle | Commande par la parole | 1 | vision_artificielle, traduction_automatique | Parler au vaisseau, mains prises [heures-3 manoeuvre+3 surveillance_bord+3] | Machines accessibles, maisons bavardes [surveillance+2 prosperite+1]
+coeur_calcul_he3 | Calcul froid à l'hélium 3 | 4 | calcul_quantique_corrige, extraction_he3 | L'IA du bord pense beaucoup plus vite [ia+18 chaleur+6] | Les grands calculateurs s'installent près des mines [ia+6 inegalites+2]

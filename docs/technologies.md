@@ -1,6 +1,6 @@
 # L'arbre des technologies
 
-1 400 technologies en 34 branches et 6 paliers : 968 écrites une par une, 432 génériques, dont 188 améliorations de moteurs et de réservoirs. Le code est dans [`technologies/`](../technologies), sans dépendance.
+1 400 technologies en 34 branches et 6 paliers : 1 014 écrites une par une, 386 génériques, dont 188 améliorations de moteurs et de réservoirs. Le code est dans [`technologies/`](../technologies), sans dépendance.
 
 ```
 python3 -m technologies 7                 # résumé de la partie n° 7
@@ -16,6 +16,10 @@ python3 -m unittest                       # les tests
 ## La recherche par domaines
 
 Les 34 branches sont les domaines que l'on finance. Elles se rangent en sept filières (`catalogue.FILIERES`) : énergie et propulsion, matière et industrie, vivant, vie dans l'espace, information et machines, guerre, société. Ce qu'une technologie heurte en éthique est donné par `principes.heurts`. Qui finance, et avec quels scrupules, est décidé par `societe/`.
+
+## Les découvertes sous conditions
+
+45 technologies ne se découvrent que là où l'on a certaines ressources, des lois assez permissives en bioéthique, en technoéthique ou sur l'IA, ou plusieurs de ces choses à la fois : il y en a trois pour chacune des quinze combinaisons. Elles sont dans [`conditions.cfg`](../technologies/conditions.cfg). Une technologie déjà inventée n'exige plus rien. Les cadres de chaque lieu sont dans [`conditions.py`](../technologies/conditions.py) ; la société peut y mettre les siens avec `Monde.cadre(lieu)`.
 
 ## Ce qui est fixe, ce qui est tiré
 

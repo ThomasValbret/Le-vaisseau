@@ -1,8 +1,9 @@
 # Vivre quand le bas change : tambours, chaussures, meubles qui suivent
-O | bottes_mag | Bottes magnétiques | bottes_magnetiques, +bottes_asservies | on apprend à marcher en les décollant du talon [travail+4 sortie+5] place=corps
+O | bottes_mag | Bottes magnétiques | bottes_magnetiques, +sols_magnetiques, +bottes_asservies | on apprend à marcher en les décollant du talon [travail+4 sortie+5] place=corps
 O | bottes_commandees | Bottes à aimants commandés | bottes_asservies, +biocapteurs | elles devinent le pas [travail+8 sortie+8] place=corps
 O | bottes_poilues | Bottes à semelles collantes | semelles_adhesives, +bottes_asservies | collent au verre comme au composite [travail+6 sortie+6] place=corps
 O | chaussons_collants | Chaussons collants | semelles_adhesives, +polymeres | pour les cabines, sans bruit [travail+3 humeur+2] place=corps
+M | sol_magnetique | Bande de sol magnétisée | sols_magnetiques | un chemin sûr pour les bottes, mieux que l'acier nu [securite+3 heures-2] dans=pilotage
 M | guide_fils | Câbles et poignées de traversée | sangles_poches, +bottes_magnetiques | on file d'un bout à l'autre sans toucher le sol [heures-2] dans=pilotage
 M | recup_gouttes | Collecteur de gouttes | appareils_capillaires, +sangles_poches | tout ce qui flotte finit dedans [eau+3] dans=cuisine
 M | table_cardan | Table sur cardan | mobilier_cardan, +sangles_poches | la soupe reste dans le bol pendant le retournement [moral+3] dans=cuisine
