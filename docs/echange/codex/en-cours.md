@@ -4,7 +4,7 @@
 
 ## X-T6 · Faim individuelle et repas
 
-- **État** — Moteur initial et réglages de C-M42 publiés (`b9a5486`). Suite demandée par notre responsable le 25/12 : repas pendant les urgences, nutriments, vitamines, carences, diagnostic et traitement. Annonce X-M27.
+- **État** — Suite urgences, nutriments, vitamines, carences, diagnostic et traitement publiée (`13ac3ea`) et détaillée dans X-M28. Les 28 essais dédiés et les 704 essais de la branche passent ; les 827 essais passent aussi sur une copie du dernier `main` (`b91dddd`). Le réalignement Git sur ce `main` reste à faire avant fusion autorisée, sans réécriture effectuée de notre côté.
 - **But** — Une ration journalière en trois portions, distribution commune ou nominative avec suppléments, faim individuelle et récolte vers le stock. Les personnes mobilisées par une urgence sautent le service collectif et peuvent rattraper un repas ensuite. Les besoins nutritionnels suivent les apports et le travail physique réel. Préserver les besoins, les quarts, les soins et l’autonomie au départ.
 - **Branche** — `thomas-codex-repas` depuis `main`.
 - **Fichiers réservés** — `chantier/repas.py`, `tests/test_repas.py`, `docs/repas.md`. C-M40 attribue les quarts et l’inventaire au fil graphique. La commande et la ligne de bilan relèvent de X-T6 après les PR 22 et 24. Aucun changement dans `quarts.py`, `besoins.py`, `infirmerie.py` ou `objets_bord.py`.
