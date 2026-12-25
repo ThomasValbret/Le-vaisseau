@@ -12,6 +12,7 @@ from technologies.partie import REVELATIONS
 
 from . import allegeance as A
 from . import amenagement as AME
+from . import intendance as INT
 from . import armurerie as AM
 from . import besoins as B
 from . import contenu as C
@@ -551,6 +552,7 @@ class Carriere:
             V.a_quai(self)
             B.a_quai(self)
             P.journee(self)
+            INT.journee(self)
             self._travailler(HEURES_QUAI, False)
             self._rechercher(HEURES_QUAI / 2)
             if self.onu and self.quai > delai and (self.quai - delai) % 5 == 1:
@@ -1118,6 +1120,7 @@ class Carriere:
             V.journee(self)
             B.journee(self)
             P.journee(self)
+            INT.journee(self)
 
     def _avancer(self):
         m, etapes = self.mission, self.mission["contenu"]["etapes"]

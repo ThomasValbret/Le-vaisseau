@@ -2,6 +2,8 @@ import json
 import unittest
 
 from chantier import besoins as B
+from chantier import intendance as INT
+from chantier import repas as RP
 from chantier import quarts as Q
 from chantier import vie as V
 from chantier.carriere import Carriere
@@ -257,7 +259,10 @@ class Besoins(unittest.TestCase):
         c = neuve()
         avant = {n: dict(B._envies(c, n)) for n in c.vie["quarts"]["gens"]}
         Q.avancer(c, 1440, 30)
-        self.assertEqual(avant, {n: B._envies(c, n) for n in avant})
+        apres = {n: B._envies(c, n) for n in avant}
+        for n in avant:
+            self.assertEqual({k: v for k, v in avant[n].items() if k != "manger"}, {k: v for k, v in apres[n].items() if k != "manger"})
+            self.assertEqual(apres[n]["manger"], RP.faim(c, n, INT.minute(c)))
 
 
 if __name__ == "__main__":

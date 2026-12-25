@@ -32,11 +32,11 @@ Avec les quatre moteurs initiaux en état et le chargement du premier jour, on o
 
 | Grandeur | Calcul | Valeur |
 |---|---|---:|
-| Accélération axiale | 80 kN / 798,4 t | 0,1002 m/s², soit 0,0102 g |
-| Temps de chute depuis le repos, sur 2,4 m libres **le long de l’axe** | √(2 × 2,4 / a) | 6,9 s |
-| Effort sur une masse de 80 kg retenue au siège | m × a | 8 N |
-| Écart dans 2 m d’eau au repos | 1 000 × a × 2 | 200,4 Pa |
-| Écart dans la passerelle entre les centres des cases (4, 3) et (6, 3) | environ 1,2 × a × 4 | 0,48 Pa |
+| Accélération axiale | poussée / masse chargée, carburant compris | celle du bilan actuel du vaisseau, de l’ordre de 0,0095 g au premier jour |
+| Temps de chute depuis le repos, sur 2,4 m libres **le long de l’axe** | √(2 × 2,4 / a) | suit l’accélération du moment |
+| Effort sur une masse de 80 kg retenue au siège | m × a | suit l’accélération du moment |
+| Écart dans 2 m d’eau au repos | 1 000 × a × 2 | suit l’accélération du moment |
+| Écart dans la passerelle entre les centres des cases (4, 3) et (6, 3) | environ 1,2 × a × 4 | suit l’accélération du moment |
 
 Le temps de chute concerne l’axe de poussée, quelle que soit la hauteur sous plafond. Les 2,4 m sont une distance d’essai. À cette accélération un petit effort suffit à se déplacer, mais un objet lourd lancé trop vite est toujours difficile à arrêter.
 

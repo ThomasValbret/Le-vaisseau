@@ -17,7 +17,9 @@ from chantier import amenagement as AME
 from chantier import besoins as B
 from chantier import carte as CA
 from chantier import contenu as C
+from chantier import gravite as G
 from chantier import infirmerie as INF
+from chantier import intendance as INT
 from chantier import interface as I
 from chantier import objets_bord as OB
 from chantier import propulsions as PR
@@ -32,7 +34,7 @@ from objets.catalogue import OBJETS, sues
 from objets.drones import Refus
 from societe import arsenal as SA
 
-from . import arsenal, escadrille, espace
+from . import arsenal, escadrille, espace, scenarios
 from .abordage import DUREE
 from .approche import Approche, Pourparlers
 from .assaut import QUESTIONS, Assaut
@@ -71,8 +73,13 @@ GRANDEURS = {"conscience_g": "lucidité sous les g", "endurance_g": "endurance a
 
 
 class Jeu:
-    def __init__(self, fichier=None, graine="parole"):
-        self.verrou, self.fichier = Lock(), Path(fichier) if fichier else None
+    def __init__(self, fichier=None, graine="parole", accueil=False):
+        self.verrou = Lock()
+        self.accueil = bool(accueil) and not (fichier and Path(fichier).exists())
+        self._ouvrir(fichier, graine)
+
+    def _ouvrir(self, fichier=None, graine="parole"):
+        self.fichier = Path(fichier) if fichier else None
         existe = self.fichier and self.fichier.exists()
         self.c = Carriere.importer(json.loads(self.fichier.read_text(encoding="utf-8"))) if existe else Carriere(graine)
         neuf = not Q.actif(self.c)
@@ -120,9 +127,11 @@ class Jeu:
         """Une demande de la page ; renvoie l'état. Une demande refusée ne change rien."""
         self.evenements, refus = [], None
         try:
-            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement, "atelier": self._atelier, "carte": self._carte, "depasser": self._depasser}
+            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement, "atelier": self._atelier, "carte": self._carte, "depasser": self._depasser, "partie": self._partie}
             if not isinstance(d, dict) or d.get("type") not in actions:
                 raise Interdit("Demande inconnue.")
+            if self.accueil and d.get("type") != "partie":
+                raise Interdit("Choisissez d'abord une partie.")
             actions[d["type"]](d)
         except (Interdit, OrdreInvalide) as e:
             refus = str(e)
@@ -323,8 +332,29 @@ class Jeu:
         else:
             raise Interdit("Demande inconnue.")
 
+    def _partie(self, d):
+        """Nouvelle partie, reprise ou scénario, depuis l'accueil."""
+        faire = d.get("faire")
+        if faire == "reprendre":
+            fichier = Path(d.get("fichier") or "partie.json")
+            if not fichier.exists():
+                raise Interdit("Aucune sauvegarde à reprendre.")
+            self.accueil = False
+            self._ouvrir(fichier)
+            return
+        if faire not in ("nouvelle", "scenario"):
+            raise Interdit("Indiquez nouvelle, reprendre ou scenario.")
+        graine = str(d.get("graine") or "parole")[:40]
+        fichier = d.get("fichier")
+        self.accueil = False
+        self._ouvrir(fichier, graine)
+        if faire == "scenario":
+            scenarios.appliquer(self, d.get("scenario") or "commandement")
+
     def _sauver(self, d):
         self._au_calme()
+        if d.get("fichier"):
+            self.fichier = Path(str(d["fichier"]))
         if not self.fichier:
             self.fichier = Path("partie.json")
         self.fichier.write_text(json.dumps(self.c.exporter(), ensure_ascii=False), encoding="utf-8")
@@ -333,6 +363,8 @@ class Jeu:
     # --- Ce que la page montre ------------------------------------------------------------------------
     def etat(self, connu=None, refus=None):
         """connu : empreinte du plan que la page a déjà ; il n'est renvoyé que s'il a changé."""
+        if self.accueil:
+            return {"refus": refus, "accueil": True, "mode": "accueil", "scenarios": scenarios.liste(), "graine": self.c.graine, "version": "playtest", "console": [], "evenements": []}
         r = {"refus": refus, "evenements": self.evenements, "console": self.console, "mode": "bataille" if self.b else "scene" if self.a and self.fil else "bord"}
         if self.b:
             return {**r, "bataille": self.b.tableau(), "choix": espace.choix()}
@@ -359,7 +391,8 @@ class Jeu:
         plan = Q.Plan(c)
         voyage, m, e = q["voyage"], c.mission, c.etape() if c.mission else None
         noms = c.postes
-        r = {"jour": c.jour, "minute": q["minute"], "lieu": c.lieu, "credits": c.credits, "capitaine": c.capitaine["nom"], "vaisseau": C.NOM_VAISSEAU,
+        r = {"jour": c.jour, "minute": q["minute"], "lieu": c.lieu, "credits": c.credits, "capitaine": c.capitaine["nom"], "grade": c.capitaine.get("grade", ""), "vaisseau": C.NOM_VAISSEAU,
+             "repas": INT.vue(c), "gravite": G.situation(c)[0] if G.actif(c) else None,
              "gens": [self._personne(n, {p: C.POSTES[p]["nom"] for p, x in noms.items() if x == n}) for n in q["gens"]],
              "travail": [{k: v for k, v in t.items() if k != "retard"} | {"retard": t["retard"] > 25} for t in Q.tableau(c)] if m else [], "rythme": c.vie["rythme"],
              "quarts": {k: f"{k}, lever à {v // 60} h" for k, v in Q.QUARTS.items()}, "taches": {k: t["nom"] for k, t in V.TACHES.items() if k in V.besoins(c)},

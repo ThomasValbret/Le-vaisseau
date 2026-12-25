@@ -48,6 +48,9 @@ td.n,th.n{text-align:right}
 /* Combat */
 #combat td,#combat th{padding:2px 6px}#combat td :is(select,input){padding:1px 4px;font-size:13px}#combat .bloc{padding:7px 10px}#combat td select{max-width:170px}
 #systeme{grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:minmax(0,1fr)}#systeme .cote{grid-area:auto}#systeme .cote>.bloc{flex:1 1 0}#systeme #carteAlerte{flex:none}.couches{position:absolute;left:8px;top:8px;right:8px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}.couches label{background:var(--bloc);border:1px solid var(--trait);border-radius:5px;padding:2px 8px}
+#accueil{max-width:920px;margin:24px auto;padding:0 16px 32px;display:grid;gap:12px}
+#accueil .carte{background:var(--bloc);border:1px solid var(--trait);border-radius:7px;padding:12px 14px}
+#accueil label{display:grid;gap:4px;margin:8px 0}
 #atelier{grid-template-columns:330px minmax(0,1fr) 390px}#atelier .bloc{overflow:auto}
 #atelier .piece{display:block;width:100%;text-align:left;margin-bottom:4px;padding:5px 8px}#atelier .piece small{display:block;opacity:.75;font-size:12px}
 .drone{display:grid;gap:4px;justify-content:center;margin:14px 0}.drone button{width:78px;height:78px;padding:3px;font-size:12px;line-height:1.15;overflow:hidden;border-width:2px;overflow-wrap:anywhere;hyphens:auto}.drone button.vide{background:#1b1f28;border-style:dashed;color:var(--doux)}
@@ -62,6 +65,7 @@ td.n,th.n{text-align:right}
 </style>
 </head>
 <body>
+<main id="accueil" hidden></main>
 <header>
   <h1 id="titre">À bord</h1><span class="heure" id="heure"></span>
   <div class="temps" id="temps" role="group" aria-label="Écoulement du temps"></div>

@@ -12,6 +12,7 @@ from objets.physique import abime, physique
 from . import besoins as B
 from . import rangements as R
 from .contenu import TUILES
+from .rangements import froid, specialises
 from .histoire import tirage
 from .vaisseau import VOISINS, Interdit
 
@@ -54,6 +55,8 @@ def poids(c):
 # --- Ranger -----------------------------------------------------------------------------------
 def _support(objet, type_):
     """Le support de chantier/rangements.py où va cet objet sur cette tuile, ou None s'il se pend au mur, sans support."""
+    if type_ in specialises.LOCAUX:
+        return specialises.support(type_, fiche(objet))
     return "rack_arrimage" if type_ == "soute" else None if objet in AU_MUR else "casier_sec"
 
 
@@ -72,6 +75,8 @@ def peut_ranger(vaisseau, objet, case, kg=0, litres=0):
         return "Il n'y a rien ici pour ranger."
     if t["etat"] < SEUIL:
         return "Ce rangement est hors d'usage."
+    if t["type"] in specialises.LOCAUX:
+        return froid.motif(vaisseau, fiche(objet), case, t["type"])
     if t["type"] != "soute" and t["type"] not in PLACES.get(objet, ()):
         return f"{TUILES[t['type']]['nom']} : ce n'est pas la place de ça."
     support = _support(objet, t["type"])
@@ -84,6 +89,8 @@ def libre(c, case, objet):
     f, case = fiche(objet), tuple(case)
     la = [(p["nombre"], fiche(p["objet"]), p["objet"]) for p in etat(c)["piles"] if tuple(p["case"]) == case]
     type_ = ((c.vaisseau.cases.get(case) or {}).get("equipement") or {}).get("type")
+    if type_ in specialises.LOCAUX:
+        return specialises.capacite(c.vaisseau, f, case, type_, [(n, g) for n, g, _ in la])
     support = _support(objet, type_)
     if not support:
         return max(0, AU_MUR[objet] - sum(n for n, _, x in la if x == objet))
@@ -93,8 +100,9 @@ def libre(c, case, objet):
 
 def places(c, plan, objet):
     """Rangements où il reste de la place, les meilleurs d'abord."""
-    connus = {"soute"}.union(*PLACES.values())
-    types = dict.fromkeys((*PLACES.get(objet, ()), *sorted(set(plan.tuiles) - connus), "soute"))     # une tuile nouvelle passe avant la soute
+    connus = {"soute", *specialises.LOCAUX}.union(*PLACES.values())
+    speciaux = [t for t in specialises.LOCAUX if t in plan.tuiles]
+    types = dict.fromkeys((*speciaux, *PLACES.get(objet, ()), *sorted(set(plan.tuiles) - connus), "soute"))     # un local spécialisé, puis une tuile nouvelle, passe avant la soute
     return [k for t in types for k, _ in plan.tuiles.get(t, ()) if not peut_ranger(c.vaisseau, objet, k) and libre(c, k, objet)]
 
 
@@ -212,11 +220,17 @@ def nuit(c, plan):
     """Une journée de plus : on mange, on jette, et ce qui traîne se gâte. Renvoie [(texte, pause)]."""
     r, bouches = [], len(c.equipage) + 1
     if c.mission:
-        bouches -= min(bouches, c.vaisseau.somme("nourrit"))
-        eu = consommer(c, "rations", bouches)
-        if eu < bouches:
-            c.vie["fatigue"] = min(100, c.vie["fatigue"] + 6)
-            r.append((f"Il n'y a plus à manger pour tout le monde : {eu} rations pour {bouches} personnes.", True))
+        from . import intendance as INT
+        if INT.couvert(c):
+            manques = sum(len(s.get("manques", ())) for s in (c.vie.get("repas", {}).get("hier") or {}).values())
+            if manques:
+                r.append((f"Il n'y a plus à manger pour tout le monde : {manques} portion(s) ont manqué.", True))
+        else:
+            bouches -= min(bouches, c.vaisseau.somme("nourrit"))
+            eu = consommer(c, "rations", bouches)
+            if eu < bouches:
+                c.vie["fatigue"] = min(100, c.vie["fatigue"] + 6)
+                r.append((f"Il n'y a plus à manger pour tout le monde : {eu} rations pour {bouches} personnes.", True))
         _sacs(c, plan)
     for p in list(etat(c)["piles"]):
         f = fiche(p["objet"])

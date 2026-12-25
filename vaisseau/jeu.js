@@ -14,7 +14,7 @@ const METIERS = {machines: "#e08a3c", navigation: "#a779c9", transmissions: "#4f
 const dire = m => ({medecine: "médecine", securite: "sécurité", negociation: "négociation"})[m] || m;
 const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-let choixCombat = null, etat, empreinte = null, choisi = null, onglet = "equipage", vitesse = 0, derniere = 1, occupe = false, enfonce = false, attente = false, style = "leche";
+let choixCombat = null, etat, empreinte = null, choisi = null, onglet = "commandement", vitesse = 0, derniere = 1, occupe = false, enfonce = false, attente = false, style = "leche";
 try { style = localStorage.getItem("vaisseau-style") || style; } catch {}
 const gens = {};              // positions affichées
 const VITESSES = {bord: [1, 10, 60, 360, 1440, 4320], bataille: [1, 10, 30, 60], scene: [1, 2, 4]};
@@ -84,8 +84,23 @@ function maj(id, donnees, dessiner) {   // ne touche qu'à ce qui a changé, et 
 }
 const heure = m => `${String(Math.floor(m / 60)).padStart(2, "0")} h ${String(m % 60).padStart(2, "0")}`;
 function fil(id, lignes) { const d = $(id), p = d.parentElement, bas = p.scrollHeight - p.scrollTop - p.clientHeight < 40; const cle = JSON.stringify(lignes); if (vus.get(id) === cle) return; vus.set(id, cle); d.replaceChildren(...lignes.map(([t, c]) => /\S {2,}\S/.test(t) && t.includes("\n") ? el("pre", {textContent: t}) : el("p", {textContent: t, className: c || ""}))); if (bas) p.scrollTop = p.scrollHeight; }
+function afficherAccueil() {
+  const e = etat, graine = el("input", {id: "graine", value: e.graine || "parole", "aria-label": "Graine"}), fichier = el("input", {id: "fichier", value: "partie.json", "aria-label": "Fichier de sauvegarde"});
+  $("accueil").replaceChildren(
+    el("div", {className: "carte"}, el("h1", {textContent: "Le Vaisseau"}), el("p", {textContent: "Vous prenez le commandement d'un vaisseau habité. La version de playtest " + (e.version || "") + " s'ouvre ici, sans commande interne."}),
+      el("p", {className: "doux", textContent: "Le premier voyage peut être calme. Votre responsabilité commence avant tout incident : rapports, priorités, équipage, départ."})),
+    el("div", {className: "carte"}, el("h2", {textContent: "Nouvelle partie"}), el("label", {}, "Graine", graine), el("label", {}, "Sauvegarde", fichier),
+      el("div", {className: "ligne"}, bouton("Prendre le commandement", () => demander({type: "partie", faire: "nouvelle", graine: graine.value.trim() || "parole", fichier: fichier.value.trim() || "partie.json"}), {className: "fort"}),
+        bouton("Reprendre", () => demander({type: "partie", faire: "reprendre", fichier: fichier.value.trim() || "partie.json"})))),
+    el("div", {className: "carte"}, el("h2", {textContent: "Scénarios d'essai"}), el("p", {className: "doux", textContent: "Ils utilisent le même moteur. Ils ne remplacent pas la carrière."}),
+      ...(e.scenarios || []).map(s => el("div", {className: "ligne", style: "margin:6px 0"}, el("span", {style: "flex:1"}, el("b", {textContent: s.nom}), el("br"), el("span", {className: "doux", textContent: s.texte})), bouton("Ouvrir", () => demander({type: "partie", faire: "scenario", scenario: s.id, graine: graine.value.trim() || s.graine, fichier: fichier.value.trim() || "partie.json"}))))),
+    el("div", {className: "carte"}, el("h2", {textContent: "Aide"}), el("p", {textContent: "Espace met en pause. Les touches 1 à 6 règlent l'allure. Le champ de commande accepte les ordres du bord : etat, postes, repas, gravite, monde, aide."}),
+      el("p", {className: "doux", textContent: "Ce que vous ne savez pas encore n'est pas affiché. Un dossier montre l'avis du second, pas le caractère secret."})));
+}
 function afficher() {
   if (!etat) return; if (enfonce) { attente = true; return; }
+  const accueil = !!etat.accueil; $("accueil").hidden = !accueil; document.querySelector("header").hidden = accueil;
+  if (accueil) { vitesse = 0; for (const id of ["bord", "scene", "combat", "atelier", "systeme"]) $(id).hidden = true; return afficherAccueil(); }
   const m = etat.mode, table_ = m === "bord" && ouvert && !!etat.atelier, ciel = m === "bord" && surCarte && !!etat.carte; $("systeme").hidden = !ciel; $("versCarte").hidden = m !== "bord"; $("versCarte").textContent = ciel ? "Revenir à bord" : "Carte du système"; $("atelier").hidden = !table_; for (const [id, x] of [["bord", "bord"], ["scene", "scene"], ["combat", "bataille"]]) $(id).hidden = m !== x || table_ || ciel;
   if (table_) { vitesse = 0; $("temps").hidden = true; return afficherAtelier(); } $("temps").hidden = false;
   const temps = VITESSES[m], peut = m === "scene" ? !!etat.scene.auto : m === "bataille" ? !etat.bataille.fin : !etat.decision;
@@ -98,15 +113,38 @@ function afficher() {
 
 /* ---------- À bord ---------- */
 const personne = nom => etat.gens.find(g => g.nom === nom);
+function commandement() {
+  const e = etat, m = e.mission, p = e.port, r = [];
+  r.push(el("h2", {textContent: `${e.capitaine}, ${e.grade || "capitaine"}`}), el("p", {textContent: `Vous commandez ${e.vaisseau}. ${m ? "La mission est en cours : vous en répondez jusqu'à l'arrivée." : "À quai, vous préparez le départ, le bâtiment et l'équipage."}`}));
+  r.push(el("p", {textContent: m ? `${m.titre}. ${m.ordre || ""}` : `${p.attend.titre} vers ${p.attend.vers}. ${p.attend.ordre || ""}`}));
+  if (e.gravite) r.push(el("p", {textContent: `Pesanteur du moment : ${e.gravite}.`}));
+  if (e.repas) r.push(el("h3", {textContent: "Service des repas"}), el("p", {textContent: `Distribution ${e.repas.mode}. Créneaux ouverts : ${e.repas.ouverts.join(", ") || "aucun"}. ${e.repas.servis} portions servies, ${e.repas.manques} manquantes.`}),
+    el("div", {className: "ligne"}, bouton("Distribution collective", () => taper("repas collectif")), bouton("Paquets personnels", () => taper("repas personnel")), bouton("Fermer le déjeuner", () => taper("repas midi non")), bouton("Rouvrir le déjeuner", () => taper("repas midi oui"))));
+  r.push(el("h3", {textContent: "Ce que vous pouvez faire maintenant"}), el("div", {className: "ligne"},
+    ...[["etat", "État du bord"], ["postes", "Postes"], ["capitaine", "Vous"], ["besoins", "Besoins"], ["repas", "Repas"], ["gravite", "Pesanteur"], ["vie", "Vie à bord"], ["journal", "Journal"]].map(([cmd, nom]) => bouton(nom, () => taper(cmd)))));
+  r.push(el("p", {className: "doux", textContent: "Les officiers et l'horaire tiennent le courant. Un ordre particulier se donne depuis le dossier. La réponse s'affiche sous le plan."}));
+  return r;
+}
+function rapports() {
+  return [el("h2", {textContent: "Rapports et réponses"}), ...(etat.console.slice(-8).map(t => ecrit(t))), el("h3", {textContent: "Journal"}), ...etat.journal.slice(-20).map(t => el("p", {textContent: t}))];
+}
+function monde() {
+  return [el("h2", {textContent: "Monde connu"}), el("p", {textContent: `Vous êtes à ${etat.lieu}. Les nouvelles arrivent par les commandes du bord ; rien ici n'est la vérité cachée du moteur.`}),
+    el("div", {className: "ligne"}, ...[["monde", "Faits récents"], ["nouvelles", "Ce que l'on entend"], ["carte", "Carte"], ["habitats", "Habitats"], ["organisations", "Organisations"], ["depeches", "Dépêches"], ["evenements", "Événements"]].map(([cmd, nom]) => bouton(nom, () => taper(cmd)))),
+    el("p", {className: "doux", textContent: "La réponse de la dernière commande apparaît dans le panneau du bas."})];
+}
 function afficherBord() {
   const e = etat, m = e.mission; placerCarte($("vue"));
   $("titre").textContent = e.vaisseau; $("heure").textContent = `Jour ${e.jour}, ${heure(e.minute)}`;
-  $("resume").textContent = m ? `${m.titre} : ${m.de} vers ${m.vers}, jour ${m.jours} sur ${m.duree}` : `À quai : ${e.lieu}. ${e.credits.toLocaleString("fr")} crédits`;
-  maj("onglets", [onglet, !!m], () => [["equipage", "Équipage"], ["dossier", "Dossier et ordres"], ["travail", "Travail"], ["cale", "Cale"], ["port", m ? "Mission" : "Port"]].map(([k, t]) => bouton(t, () => { onglet = k; afficher(); }, {"aria-pressed": onglet === k})));
-  if (onglet === "equipage") maj("panneau", [onglet, choisi, e.infirmerie, e.besoins, e.gens.map(g => [g.nom, g.fait, g.postes, g.repos])], listeEquipage);
+  $("resume").textContent = `${e.capitaine}, ${e.grade || "capitaine"} · ` + (m ? `${m.titre} : ${m.de} vers ${m.vers}, jour ${m.jours} sur ${m.duree}` : `À quai : ${e.lieu}. ${e.credits.toLocaleString("fr")} crédits`);
+  maj("onglets", [onglet, !!m], () => [["commandement", "Commandement"], ["equipage", "Équipage"], ["dossier", "Dossier et ordres"], ["travail", "Travail"], ["cale", "Cale"], ["rapports", "Rapports"], ["monde", "Monde connu"], ["port", m ? "Mission" : "Port"]].map(([k, t]) => bouton(t, () => { onglet = k; afficher(); }, {"aria-pressed": onglet === k})));
+  if (onglet === "commandement") maj("panneau", [onglet, e.capitaine, e.grade, e.mission, e.port, e.repas, e.gravite, e.besoins], commandement);
+  else if (onglet === "equipage") maj("panneau", [onglet, choisi, e.infirmerie, e.besoins, e.gens.map(g => [g.nom, g.fait, g.postes, g.repos])], listeEquipage);
   else if (onglet === "dossier") { const g = personne(choisi); maj("panneau", [onglet, {...g, case: 0, trace: 0}, e.taches, e.elan.gens], () => dossier(g)); }
   else if (onglet === "travail") maj("panneau", [onglet, e.travail, e.rythme], travail);
-  else if (onglet === "cale") maj("panneau", [onglet, e.objets, e.besoins, !!m, choisi], cale);
+  else if (onglet === "cale") maj("panneau", [onglet, e.objets, e.besoins, e.repas, !!m, choisi], cale);
+  else if (onglet === "rapports") maj("panneau", [onglet, e.journal, e.console], rapports);
+  else if (onglet === "monde") maj("panneau", [onglet, e.lieu, e.journal], monde);
   else maj("panneau", [onglet, m, e.port, e.elan], m ? mission : port);
   maj("decision", [e.decision, e.console.at(-1), e.port?.attend], decision);
   fil("fil", [...e.journal.slice(-12).map(t => [t, "doux"]), ...notes.slice(-40)]);
@@ -177,6 +215,7 @@ function cale() {
   const b = etat.besoins, n = v => v.toLocaleString("fr");
   if (b.dechets) r.push(el("div", {className: "ligne"}, el("span", {style: "flex:1", className: b.dechets > b.place ? "mal" : "", textContent: `Déchets : ${n(b.dechets)} kg, place pour ${n(b.place)} kg.`}), etat.mission ? bouton("Larguer dans l'espace", () => demander({type: "ligne", ligne: "larguer"}), {title: "L'ONU n'aime pas les débris sur les routes."}) : ""));
   if (vrac.length) r.push(el("h3", {textContent: "Ce qui traîne"}), ...vrac.map(p => el("div", {className: "ligne"}, el("span", {style: "flex:1", textContent: `${p.nom} × ${p.nombre}, ${String(p.kg).replace(".", ",")} kg`}), bouton(`${choisi} : ranger`, () => ranger(p.id)))));
+  if (etat.repas) r.push(el("p", {textContent: `Repas : ${etat.repas.servis} portions servies, ${etat.repas.manques} manquantes, distribution ${etat.repas.mode}.`}));
   r.push(el("h3", {textContent: "Inventaire"}), table(["Objet", "Nombre", "Poids", "État", "Brûle"], Object.values(par).map(l => { const n = l.reduce((a, p) => a + p.nombre, 0), e = Math.round(l.reduce((a, p) => a + p.nombre * p.etat, 0) / n), kg = l.reduce((a, p) => a + p.kg, 0);
     return ligne(l[0].nom, String(n), `${Math.round(kg).toLocaleString("fr")} kg`, barre(e), l[0].danger || (l[0].inflammable > 60 ? "très bien" : l[0].inflammable > 15 ? "un peu" : "non")); })));
   const sel = el("select", {"aria-label": "Pile à déplacer"}, o.piles.map(p => el("option", {value: p.id, textContent: `${p.nom} × ${p.nombre}, en ${p.case.join(", ")}`})));

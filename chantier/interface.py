@@ -19,6 +19,7 @@ from . import contenu as C
 from . import dossiers as D
 from . import flotte as F
 from . import gravite as G
+from . import intendance as INT
 from . import histoire as H
 from . import machines as M
 from . import personnel as P
@@ -45,6 +46,8 @@ BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           priorite TÂCHE|SERVICE NIVEAU       haute, normale, basse ou arret
           quart TÂCHE                         la tâche que vous partagez avec l'équipage
           gravite [vol 0..100] [X,Y]          appuis, sangles, pression et prévision de vol
+          repas | repas collectif|personnel | repas matin oui|non
+          repas attribuer NOM N               service, faim et rations supplémentaires
 COMMANDER capitaine | verser N                vous, votre épargne, et ce que vous en donnez au vaisseau
           camp | rallier CAMP                 pour qui l'on navigue : onu, service, corsaire ou pirate
           agrandir                            achète une cale plus grande, quand l'ONU ne la donne plus
@@ -264,6 +267,8 @@ def ecran_besoins(c):
     lignes = ["Le bord : " + " ; ".join(f"{B.NOMS[k].lower()} {dire(x)}" for k, x in b["bord"].items()) + ".",
               *(f"  {s:14} {len(g['noms']):3} pers.  humeur {g['humeur']:3} %  le plus dur : {B.NOMS[max(g['manques'], key=g['manques'].get)].lower()}" for s, g in b["groupes"].items()),
               f"Déchets : {_virgule(b['dechets'])} t, place pour {_virgule(b['place'])} t. En route, larguer les jette dans l'espace."]
+    if INT.actif(c) or c.vie.get("repas"):
+        lignes.append(INT.commande(c, []))
     return "\n".join(lignes + [f"{a} et {z} vivent ensemble." for a, z in b["couples"]])
 
 
@@ -580,6 +585,8 @@ def executer(c, ligne):
             return c, ecran_vol(c), True
         if cmd == "gravite":
             return c, G.commande(c, args), True
+        if cmd == "repas":
+            return c, INT.commande(c, args), True
         if cmd == "technos" and args:
             return c, ecran_champ(c, " ".join(args).lower()), True
         if cmd == "techno":
