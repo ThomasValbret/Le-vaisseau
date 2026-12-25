@@ -12,6 +12,7 @@ from pathlib import Path
 from queue import Queue
 from threading import Lock, Thread
 
+from chantier import bord3d as B3
 from chantier import acceleration as AC
 from chantier import amenagement as AME
 from chantier import besoins as B
@@ -86,6 +87,8 @@ class Jeu:
         self.c = Carriere.importer(json.loads(self.fichier.read_text(encoding="utf-8"))) if existe else Carriere(graine)
         neuf = not Q.actif(self.c)
         Q.activer(self.c)
+        if getattr(self.c, "bord3d", None) is None:
+            B3.ouvrir(self.c)
         CAM.suivre(self.c)                        # l'appel de la prise de commandement : on sait où est chacun
         self.entrees, self.sorties = Queue(), Queue()
         self.fil = self.b = self.a = self.erreur = None
@@ -466,6 +469,7 @@ class Jeu:
              "travail": [{k: v for k, v in t.items() if k != "retard"} | {"retard": t["retard"] > 25} for t in Q.tableau(c)] if m else [], "rythme": c.vie["rythme"],
              "quarts": {k: f"{k}, lever à {v // 60} h" for k, v in Q.QUARTS.items()}, "taches": {k: t["nom"] for k, t in V.TACHES.items() if k in V.besoins(c)},
              "infirmerie": INF.vue(c, plan), "objets": self._objets(plan, vu), "cameras": self._cameras(vu, lieux), "officiers": [{"poste": p, "titre": C.POSTES[p]["nom"], "nom": n, "gens": len(Q.service(c, p))} for p, n in noms.items() if n in c.equipage], "besoins": self._besoins(), "elan": self._elan(),
+             "bord3d": B3.vue(c),
              "journal": [f"Jour {j} : {t}" for j, t in c.journal[-40:]], "choix": espace.choix()}
         if m:
             r["mission"] = {"titre": m["contenu"]["titre"], "de": m["contenu"]["de"], "vers": m["contenu"]["vers"], "jours": m["jours"], "duree": m["duree"], "ordre": m["contenu"].get("ordre", ""),

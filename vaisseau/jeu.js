@@ -131,6 +131,12 @@ function commandement() {
   r.push(el("h2", {textContent: `${e.capitaine}, ${e.grade || "capitaine"}`}), el("p", {textContent: `Vous commandez ${e.vaisseau}. ${m ? "La mission est en cours : vous en répondez jusqu'à l'arrivée." : "À quai, vous préparez le départ, le bâtiment et l'équipage."}`}));
   r.push(el("p", {textContent: m ? `${m.titre}. ${m.ordre || ""}` : `${p.attend.titre} vers ${p.attend.vers}. ${p.attend.ordre || ""}`}));
   if (e.gravite) r.push(el("p", {textContent: `Pesanteur du moment : ${e.gravite}.`}));
+  if (e.bord3d) {
+    const b = e.bord3d, gens = Object.keys(b.gens || {}).length;
+    r.push(el("h3", {textContent: "Bord physique"}),
+      el("p", {textContent: `Temps propre ${Math.round(b.temps)} s. Chaleur ${b.chaleur}. Zones ${b.zones}. Fuites ${b.fuites}. Feux ${b.feux || 0}. ${gens} personnes sur le volume.`}),
+      ...(b.alertes || []).slice(0, 6).map(t => el("p", {className: "mal", textContent: t})));
+  }
   if (e.bilan) r.push(el("h3", {textContent: "Bilan de commandement"}),
     el("p", {textContent: `À ${e.bilan.lieu}, jour ${e.bilan.jour}. ${e.bilan.actes} mission${e.bilan.actes > 1 ? "s" : ""} close${e.bilan.actes > 1 ? "s" : ""}. Caisse ${e.bilan.credits.toLocaleString("fr")} crédits. ${e.bilan.equipage} personnes à bord.`}),
     e.bilan.repos.length ? el("p", {className: "mal", textContent: `Encore au repos : ${e.bilan.repos.join(", ")}.`}) : el("p", {textContent: "Personne n'est porté au repos."}),
@@ -170,7 +176,7 @@ function afficherBord() {
   if (m && ["chantier", "flotte", "vivier"].includes(onglet)) onglet = "port";
   if (onglet === "chantier") maj("panneau", [onglet, e.chantier, e.credits, pose], panneauChantier);
   else if (onglet === "flotte") maj("panneau", [onglet, e.flotte, e.vitrine], panneauFlotte);
-  else if (onglet === "commandement") maj("panneau", [onglet, e.capitaine, e.grade, e.mission, e.port, e.repas, e.gravite, e.besoins, e.bilan, e.console.at(-1), e.officiers, e.objets.alarmes, commun, e.passerelle], commandement);
+  else if (onglet === "commandement") maj("panneau", [onglet, e.capitaine, e.grade, e.mission, e.port, e.repas, e.gravite, e.besoins, e.bilan, e.console.at(-1), e.officiers, e.objets.alarmes, commun, e.passerelle, e.bord3d], commandement);
   else if (onglet === "equipage") maj("panneau", [onglet, choisi, e.infirmerie, e.besoins, e.gens.map(g => [g.nom, g.fait, g.postes, g.repos, g.vu])], listeEquipage);
   else if (onglet === "dossier") { const g = personne(choisi); maj("panneau", [onglet, {...g, case: 0, trace: 0}, e.taches, e.elan.gens, {...e.passerelle, vivier: 0}], () => dossier(g)); }
   else if (onglet === "vivier") maj("panneau", [onglet, e.passerelle, e.credits, e.lieu], panneauVivier);
@@ -315,7 +321,7 @@ function taille() { const p = carte.parentElement; if (!p.clientWidth || !rendu.
 new ResizeObserver(taille).observe(carte); addEventListener("resize", taille);
 document.querySelectorAll("[data-zoom]").forEach(b => b.onclick = () => b.dataset.zoom === "0" ? rendu.toutVoir() : rendu.zoomer(b.dataset.zoom === "+" ? 1.4 : 1 / 1.4));
 function animer(dt, t) {
-  if (!etat) return;
+  if (!etat || etat.accueil) return;
   if (etat.mode === "bataille") { if (sale) { sale = false; tactique(); } return; }
   if (surCarte && etat.carte && etat.mode === "bord") return animerCarte(dt);
   if (!rendu.plan) return;
@@ -323,7 +329,7 @@ function animer(dt, t) {
   const pas = dt / 1000 * (vitesse > 10 ? 7 : 5);
   for (const g of Object.values(gens)) { if (!g.route.length && g.but && (g.but[0] !== g.x || g.but[1] !== g.y)) { g.route = trajet(g, g.but); if (!g.route.length) { [g.x, g.y] = g.but; sale = true; } } let reste = pas; while (g.route.length && reste > 0) { const [a, b] = g.route[0], d = Math.hypot(a - g.x, b - g.y); sale = true; if (a !== g.x || b !== g.y) g.sens = Math.abs(a - g.x) > Math.abs(b - g.y) ? a > g.x ? "droite" : "gauche" : b > g.y ? "bas" : "haut"; if (d <= reste) { g.x = a; g.y = b; g.route.shift(); reste -= d; } else { g.x += (a - g.x) / d * reste; g.y += (b - g.y) / d * reste; reste = 0; } } }
   if (etat.mode === "bord" && etat.objets.feux.length && !calme && t - dessine > 60) sale = true;
-  if (sale && t - dessine > 30) { sale = false; dessine = t; etat.mode === "bord" ? dessinerBord() : dessinerScene(); }
+  if (sale && t - dessine > 30) { sale = false; dessine = t; if (etat.mode === "bord") dessinerBord(); else if (etat.mode === "scene") dessinerScene(); }
 }
 function jeton(x, y, couleur, lettres, marque, n = 1) {
   const g = rendu.g, T = rendu.T, r = Math.max(5 * rendu.dpr, T * .42), a = rendu.px(x + .5), b = rendu.py(y + .5);
@@ -405,7 +411,7 @@ function ordresScene(s) {
 const metiers = {}, metierDe = nom => metiers[nom];
 const petit = (c, couleur, dessin) => rendu.T < LOIN * rendu.dpr ? jeton(c.x, c.y, couleur, "") : dessin(rendu.px(c.x + .5), rendu.py(c.y + 1));
 function dessinerScene() {
-  if (!rendu.T) taille(); if (!rendu.T) return; rendu.fond(); const s = etat.scene, g = rendu.g, T = rendu.T; if (!s.lieux) return;
+  if (!rendu.T) taille(); if (!rendu.T) return; rendu.fond(); const s = etat.scene, g = rendu.g, T = rendu.T; if (!s || !s.lieux) return;
   for (const l of s.lieux) { const p = rendu.pieces[l.cle]; if (!p || !p.cases.length) continue;
     if (!l.vu) for (const c of p.cases) carre(g, rendu.px(c.x), rendu.py(c.y), T, T, l.explore ? "#0a0b0f8c" : "#0a0b0fe0");
     if (l.but) { g.strokeStyle = "#f0c75e"; rendu.contour(p); }

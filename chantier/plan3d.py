@@ -25,7 +25,8 @@ from . import pesanteur as PS
 from .vaisseau import COTE, etage
 
 AXES = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
-VARIANTES = {"fixe": "pont", "sanglee": "arrime", "renforcee": "renforce", "cardan": "arrime", "integrale": "haute_g"}
+# Le moteur 3D lit désormais les montages du catalogue (fixe, sanglee, …).
+VARIANTES = {"fixe": "fixe", "sanglee": "sanglee", "renforcee": "renforcee", "cardan": "cardan", "integrale": "integrale"}
 # La paroi du chantier, comme direction (x, y, haut) pointant vers l'intérieur de la case.
 PAROIS = {"sol": (0, 0, 1), "plafond": (0, 0, -1), "nord": (0, 1, 0), "sud": (0, -1, 0), "ouest": (1, 0, 0), "est": (-1, 0, 0)}
 HABITABLES = ("pont", "porte", "sas")
@@ -190,6 +191,17 @@ def convertir(v, gens=(), tours=None):
         b.cases[p]["objets"].append({"nom": f["nom"], "face": face, "prix_base": 0, "variante": variante, "type": e["type"],
                                      "masse": round(CF.masse(masse, e.get("config", "fixe")) * 1000), "etat": e["etat"], "actif": True,
                                      "uid": "", "materiau": e["materiau"], "capacites": {}})
+    # Une trappe d'échelle n'ouvre que s'il y a un volume de l'autre côté.
+    # Anneau déployé : l'étage emporté laisse parfois la trappe face au vide.
+    for p, cellule in b.cases.items():
+        if cellule["type"] not in HABITABLES:
+            continue
+        for s in cellule["surfaces"]:
+            if not s["ouverture"]:
+                continue
+            voisine = b.cases.get(_plus(p, _fois(s["normale"], -1)))
+            if voisine is None or voisine["type"] == "exterieur":
+                s["ouverture"] = False
     xs, ys, zs = zip(*b.cases)
     origine = tuple((min(a) + max(a)) * COTE / 2 for a in (xs, ys, zs))
     if tambour:
@@ -200,7 +212,8 @@ def convertir(v, gens=(), tours=None):
         c = c[:2] if len(c) == 3 and not c[2] else c
         if c in b.ou and b.cases[b.ou[c]]["type"] in HABITABLES:
             personnes.append({"nom": g["nom"], "case": b.ou[c], "face": b.direction(c, PAROIS["sol"]), "bottes": bool(g.get("bottes")), "protection": ""})
-    plan = {"version": 1, "origine": origine, "budget": 0.0, "masse_ajoutee": 0.0,
+    axe = b.direction(next(iter(v.cases)), tuple(v.axe))
+    plan = {"version": 1, "origine": origine, "budget": 0.0, "masse_ajoutee": 0.0, "axe": list(axe),
             "cases": [{"case": p, **cellule} for p, cellule in sorted(b.cases.items())], "gens": personnes, "tambour": tambour}
     return plan, propulseurs(v, b, origine)
 
@@ -217,10 +230,16 @@ def propulseurs(v, b, origine):
             if not pousse or not f.get("ejection") or not f.get("carburant") or not any(x[champ]) or t["etat"] < 300:
                 continue
             p = b.ou[c]
+            axe = b.direction(c, tuple(-n for n in x[champ]))
+            angle = float(x.get("angle_max", 0.0))
             r.append({"nom": f"{f['nom']} ({','.join(map(str, c))})", "position": tuple(n * COTE - o for n, o in zip(p, origine)),
-                      "axe": b.direction(c, tuple(-n for n in x[champ])), "poussee": pousse * v.facteur(t["type"], "poussee") * 1000,
+                      "axe": axe, "poussee": pousse * v.facteur(t["type"], "poussee") * 1000,
                       "ejection": f["ejection"] * v.facteur(t["type"], "ejection") * 1000, "carburant": f["carburant"],
-                      "angle": x.get("angle_max", 0.0), "source": t["type"]})
+                      "angle": angle, "source": t["type"]})
+            # Simulation3D relit l'axe sur l'objet : sans cette fiche, il prendrait la face de pose.
+            for objet in b.cases[p]["objets"]:
+                if objet.get("type") == t["type"]:
+                    objet["capacites"] = {**objet.get("capacites", {}), "axe": list(axe), "angle": angle}
     return r
 
 

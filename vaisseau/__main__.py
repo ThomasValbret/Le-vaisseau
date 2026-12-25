@@ -14,6 +14,7 @@ def main():
     a = argparse.ArgumentParser(prog="python3 -m vaisseau", description="Le vaisseau, prototype jouable.")
     a.add_argument("--graine", help="rejoue une situation précise ; sinon elle est tirée au sort")
     a.add_argument("--jouer", nargs="?", const="", metavar="FICHIER", help="joue la carrière dans la page, avec pause active ; FICHIER : la partie à reprendre, ou à créer")
+    a.add_argument("--desktop", nargs="?", const="", metavar="FICHIER", help="ouvre la vue 3D de la même carrière ; Qt est requis")
     a.add_argument("--texte", action="store_true", help="joue dans le terminal, sans page graphique")
     a.add_argument("--combat", action="store_true", help="exercice de combat dans le terminal")
     a.add_argument("--abordage", choices=BUTS, help="exercice d'abordage dans le terminal : ce que veulent les assaillants")
@@ -30,6 +31,12 @@ def main():
     a.add_argument("--port", type=int, default=0, help="port de la page graphique")
     a.add_argument("--sans-navigateur", action="store_true", help="n'ouvre pas le navigateur")
     o = a.parse_args()
+    if o.desktop is not None:
+        from .desktop_3d import main as voir_3d
+        args = ["--graine", o.graine or "parole"]
+        if o.desktop:
+            args = [o.desktop, *args]
+        return voir_3d(args)
     if o.jouer is not None:
         from .jeu import Jeu
         from .serveur import lancer

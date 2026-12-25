@@ -933,10 +933,12 @@ def avancer(c, minutes=1, pas=1):
     if c.mission and c.etape():
         return [_evenement("decision", "On attend votre décision.", pause=True)]
     plan, evenements = Plan(c), []
+    jouees = 0
     for g in q["gens"].values():
         g["trace"] = []
     while minutes > 0:
         dt = plan.dt = 1 if pas == 1 or _pressant(c) else min(pas - q["minute"] % pas, minutes, JOUR - q["minute"])
+        jouees += dt
         debut = INT.minute(c)
         minutes -= dt
         if any(INF.malade(c, n) or "soin" in g for n, g in q["gens"].items()):
@@ -978,6 +980,9 @@ def avancer(c, minutes=1, pas=1):
             INT.accorder_faim(c, nom)
         if any(e["pause"] for e in evenements):
             break
+    # Import tardif : bord3d lit les quarts ; les quarts n'avancent le volume qu'ensuite.
+    from . import bord3d as B3
+    B3.avancer(c, jouees)
     return evenements
 
 

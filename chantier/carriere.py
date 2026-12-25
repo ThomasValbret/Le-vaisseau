@@ -14,6 +14,7 @@ from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS
 from technologies.partie import REVELATIONS
 
 from . import allegeance as A
+from . import bord3d as B3
 from . import pesanteur as PS
 from . import amenagement as AME
 from . import intendance as INT
@@ -1123,6 +1124,7 @@ class Carriere:
         return self.reportee
 
     def partir(self):
+        PS.equiper(self)
         self._a_quai()
         obstacles = self.empechements()
         if obstacles:
@@ -1378,7 +1380,11 @@ class Carriere:
 
     def exporter(self):
         d = {k: getattr(self, k) for k in self.CHAMPS}
-        return json.loads(json.dumps({"version": SAUVEGARDE, "vaisseau": self.vaisseau.exporter(), "savoir": S.exporter(self.bord), **d}))
+        sauve = json.loads(json.dumps({"version": SAUVEGARDE, "vaisseau": self.vaisseau.exporter(), "savoir": S.exporter(self.bord), **d}))
+        bord = B3.exporter(self)
+        if bord:
+            sauve["bord3d"] = json.loads(json.dumps(bord))
+        return sauve
 
     @classmethod
     def importer(cls, d):
@@ -1391,4 +1397,5 @@ class Carriere:
         p.vaisseau = Vaisseau.importer(d["vaisseau"])
         p.bord = S.importer(d["graine"], d["savoir"])
         SO.brancher(p.societe, p.bord.monde)
+        B3.ouvrir(p, d.get("bord3d"))
         return p

@@ -29,6 +29,9 @@ class Conversion(unittest.TestCase):
                 self.assertEqual(objets, sum(1 for _, d in v.cases.items() if d["equipement"]))
                 self.assertTrue(jets)
                 self.assertEqual(plan["tambour"] is not None, bool(tours))
+                axes = {tuple(o.get("capacites", {}).get("axe", ())) for x in plan["cases"] for o in x["objets"] if o.get("capacites", {}).get("axe")}
+                self.assertTrue(axes)
+                self.assertTrue(all(tuple(j["axe"]) in axes for j in jets))
 
     def test_une_tour_pousse_vers_la_proue(self):
         plan, jets = P3.convertir(F.composer("croiseur"), tours=0)
@@ -52,6 +55,15 @@ class Conversion(unittest.TestCase):
                             file.append(q)
                 lits = [c for c, x in p.cases.items() if x.accessible and any(o.type in ("couchette", "dortoir", "cabine") for o in x.objets)]
                 self.assertTrue(set(lits) <= atteintes)
+                for c, cell in p.cases.items():
+                    if not cell.accessible:
+                        continue
+                    for d in AXES:
+                        q = tuple(a + b for a, b in zip(c, d))
+                        voisin = p.cases.get(q)
+                        if voisin is None or voisin.type == "exterieur":
+                            s = cell.surface(tuple(-n for n in d))
+                            self.assertTrue(s and s.ferme, f"{k} : ouverture vers le vide en {c} {d}")
                 if tours:
                     vol = Vol3D(1e6)
                     tournent = [c for c in lits if p.tambour.contient(p.position(c))]

@@ -1,0 +1,183 @@
+"""La carrière et le moteur 3D partagent un seul état."""
+
+import json
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from chantier import bord3d as B3
+from chantier import flotte as F
+from chantier import objets_bord as OB
+from chantier import pesanteur as PS
+from chantier import plan3d as P3
+from chantier import quarts as Q
+from chantier import repas as RP
+from chantier import savoir as S
+from chantier import contenu as C
+from chantier.carriere import Carriere
+from chantier.spatial3d import G, Plan3D, dot, norme
+from chantier.vaisseau import Interdit
+from vaisseau.jeu import Jeu
+from vaisseau.partie_hybride import PartieHybride
+
+
+class Liaison(unittest.TestCase):
+    def test_la_parole_est_un_volume_et_l_equipage_y_est(self):
+        c = Carriere()
+        Q.activer(c)
+        B3.ouvrir(c)
+        self.assertGreaterEqual(B3.cases_habitables(c), 70)
+        self.assertEqual(set(c.bord3d.plan.gens), set(c.vie["quarts"]["gens"]))
+        p = Plan3D.importer(c.bord3d.plan.exporter())
+        self.assertEqual(len(p.cases), len(c.bord3d.plan.cases))
+
+    def test_un_seul_compteur_de_rations(self):
+        c = Carriere()
+        Q.activer(c)
+        avant = OB.nombre(c, "rations")
+        Q.avancer(c, 30, 1)
+        self.assertEqual(OB.nombre(c, "rations"), avant)  # pas de repas dans ces 30 minutes du matin, ou le stock reste celui des piles
+        self.assertAlmostEqual(c.bord3d.stock("rations"), float(OB.nombre(c, "rations")))
+        faims = [c.vie["besoins"][n]["faim"] for n in c.equipage if n in c.vie.get("besoins", {})]
+        if faims:
+            for nom, v in c.bord3d.vies.items():
+                if nom in c.vie.get("besoins", {}):
+                    self.assertLess(v.faim, 0.2)  # le moteur 3D n'a pas avancé une seconde faim
+
+    def test_une_sauvegarde_de_mode_jour_n_active_pas_les_quarts(self):
+        c = Carriere("jour")
+        self.assertNotIn("quarts", c.vie)
+        d = json.loads(json.dumps(c.exporter()))
+        self.assertIn("bord3d", d)
+        q = Carriere.importer(d)
+        self.assertNotIn("quarts", q.vie)
+        self.assertIsNotNone(q.bord3d)
+
+    def test_sauvegarde_reprend_le_meme_bord(self):
+        c = Carriere("suite")
+        Q.avancer(c, 5, 1)
+        cases = {n: tuple(g.case) for n, g in c.bord3d.plan.gens.items()}
+        propre = c.bord3d.vol.propre
+        d = json.loads(json.dumps(c.exporter()))
+        q = Carriere.importer(d)
+        self.assertEqual({n: tuple(g.case) for n, g in q.bord3d.plan.gens.items()}, cases)
+        self.assertAlmostEqual(q.bord3d.vol.propre, propre)
+        self.assertTrue(q.bord3d.besoins_externes)
+
+    def test_la_page_montre_le_bord_3d(self):
+        j = Jeu(accueil=False)
+        e = j.etat()
+        self.assertIn("bord3d", e)
+        self.assertEqual(len(e["bord3d"]["gens"]), len(e["gens"]))
+        j.agir({"type": "temps", "n": 2})
+        self.assertGreater(j.c.bord3d.vol.propre, 0)
+
+    def test_la_page_reprend_le_bord_enregistre(self):
+        j = Jeu(accueil=False)
+        j.agir({"type": "temps", "n": 4})
+        propre = j.c.bord3d.vol.propre
+        with TemporaryDirectory() as dossier:
+            fichier = Path(dossier) / "partie.json"
+            fichier.write_text(json.dumps(j.c.exporter()), encoding="utf-8")
+            repris = Jeu(str(fichier), accueil=False)
+        self.assertAlmostEqual(repris.c.bord3d.vol.propre, propre)
+
+    def test_un_feu_de_carriere_est_celui_du_volume(self):
+        c = Carriere()
+        Q.activer(c)
+        B3.ouvrir(c)
+        case = next(iter(c.vaisseau.cases))
+        OB.allumer(c, case)
+        B3.synchroniser(c)
+        self.assertTrue(c.bord3d.feux)
+        avant = dict(c.bord3d.feux)
+        c.bord3d.avancer(30)
+        self.assertEqual(set(c.bord3d.feux), set(avant))
+
+    def test_la_coupe_par_defaut_montre_un_pont(self):
+        c = Carriere()
+        B3.ouvrir(c)
+        angle, niveau = B3.coupe_du_pont(c.bord3d.plan)
+        visibles = [cell for case, cell in c.bord3d.plan.cases.items() if case[{0: 0, 4: 2}[angle]] == niveau and cell.accessible]
+        self.assertGreaterEqual(len(visibles), 40)
+        plan, _ = P3.convertir(F.composer("aviso"), tours=0)
+        tour = Plan3D.importer(plan)
+        angle, niveau = B3.coupe_du_pont(tour)
+        self.assertEqual(angle, 0)
+        self.assertGreater(sum(1 for case, cell in tour.cases.items() if case[0] == niveau and cell.accessible), 20)
+
+    def test_le_client_3d_lit_la_carriere(self):
+        p = PartieHybride.nouvelle("parole")
+        self.assertEqual(p.capitaine, p.c.capitaine["nom"])
+        self.assertTrue(p.sim.plan.gens)
+        texte = p.dossier(next(iter(p.c.equipage)))
+        self.assertTrue(texte)
+
+    def test_la_poussee_suit_l_axe_du_plan_sans_emballer_la_rotation(self):
+        c = Carriere()
+        Q.activer(c)
+        Q.affecter(c, "Pavel", ["menage", "cuisine"])
+        c.partir()
+        Q.avancer(c, 10)
+        sim = c.bord3d
+        self.assertTrue(any(p.gaz > 0 for p in sim.vol.propulseurs))
+        self.assertLess(norme(sim.vol.omega), 0.02)
+        self.assertTrue(all(dot(p.axe, sim.plan.axe) > 0.9 for p in sim.vol.propulseurs))
+        a = sim.vol.acceleration
+        self.assertGreater(dot(a, sim.plan.axe), 0.5 * norme(a))
+        self.assertLess(abs(norme(a) / G - PS.poussee(c)), 0.01)
+        Q.avancer(c, 80)
+        self.assertEqual(set(c.vie["quarts"]["faits"]), {"menage"})
+        self.assertGreater(sim.vol.propre, 60)
+        self.assertLess(norme(c.bord3d.vol.omega), 0.05)
+        self.assertTrue(any(p.gaz > 0 for p in c.bord3d.vol.propulseurs))
+
+    def test_les_portes_de_coursive_sont_ouvertes(self):
+        c = Carriere()
+        B3.ouvrir(c)
+        portes = [case for case, cell in c.bord3d.plan.cases.items() if cell.type == "porte"]
+        self.assertTrue(portes)
+        self.assertTrue(all(c.bord3d.portes[case] for case in portes))
+        sas = [case for case, cell in c.bord3d.plan.cases.items() if cell.type == "sas"]
+        self.assertTrue(sas)
+        self.assertFalse(any(c.bord3d.portes[case] for case in sas))
+
+    def test_le_client_achete_et_sert_comme_la_carriere(self):
+        p = PartieHybride.nouvelle("technos")
+        with self.assertRaises(Interdit):
+            p.promouvoir(True)
+        offres = [k for k in S.offre(p.c.bord, p.c.lieu) if not p.c.technos[k] and p.c.rang >= S.rang(k)]
+        if offres:
+            techno = offres[0]
+            licence = S.prix_licence(techno)
+            if licence:
+                p.c.credits = max(p.c.credits, licence)
+            else:
+                faction = C.LIEUX[p.c.lieu]["faction"]
+                p.c.relations[faction] = max(p.c.relations[faction], S.prix(techno))
+            p.acheter_technologie(techno)
+            self.assertTrue(p.c.technos[techno])
+        visibles = [f["id"] for f in p.technologies_visibles() if 0 < f["etat"] < C.COMPRIS and not f["etude"]]
+        if visibles:
+            p.etudier_technologie(visibles[0])
+            self.assertIn(visibles[0], p.c.bord.file)
+        p.regler_repas("personnel")
+        self.assertEqual(RP.resume(p.c, 0)["mode"], "personnel")
+        nom = next(iter(p.c.equipage))
+        depart = tuple(p.c.vie["quarts"]["gens"][nom]["case"])
+        plan = Q.Plan(p.c)
+        cible = next(c for c in plan.sol if c != depart and plan.chemin(depart, [c]) is not None)
+        case3d = p.c.cases3d.get(cible) or p.c.cases3d.get(tuple(cible)[:2])
+        self.assertIsNotNone(case3d)
+        p.deplacer(nom, case3d)
+        self.assertEqual(p.c.vie["quarts"]["gens"][nom]["ordre"]["quoi"], "aller")
+
+
+class ConversionToujours(unittest.TestCase):
+    def test_le_moteur_lit_la_conversion_des_etages(self):
+        plan, jets = P3.convertir(F.composer("croiseur"), tours=0)
+        p = Plan3D.importer(plan)
+        zs = {c[2] for c in p.cases}
+        xs = {c[0] for c in p.cases}
+        self.assertTrue(len(xs) > 1 or len(zs) > 1)
+        self.assertTrue(jets)

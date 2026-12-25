@@ -126,6 +126,9 @@ def bottes(c):
 def equiper(c):
     """La Parole suit gravite.py, qui suppose des bottes : on les lui ôte tant qu'on ne sait pas les faire, on les rend ensuite."""
     if not GR.actif(c):
+        g = c.vie.get("gravite")
+        if g and set(g) <= {"bottes", "sans_bottes"}:
+            del c.vie["gravite"]
         return
     if not c.technos["bottes_magnetiques"]:
         c.vie.setdefault("gravite", {}).update(bottes=False, sans_bottes=True)
