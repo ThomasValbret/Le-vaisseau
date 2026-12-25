@@ -169,6 +169,8 @@ class Carriere:
     def _un_jour(self):
         """Le temps passe pour le bord et, chaque mois, pour le monde."""
         self.jour += 1
+        if AME.actifs(self.vaisseau) != self.vaisseau.servent:  # une machine posée, cassée ou réparée
+            self._actualiser()
         while self.monde["mois"] < self.mois(self.jour):
             self._mensuel()
             self._primes()
@@ -433,6 +435,7 @@ class Carriere:
 
     def _actualiser(self):
         self.vaisseau.effets = AME.tous_effets(self)
+        self.vaisseau.servent = AME.actifs(self.vaisseau)
 
     def sortir(self):
         """Une journée de réparations dans l'espace, à deux, pendant une mission."""
