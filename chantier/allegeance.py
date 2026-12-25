@@ -9,9 +9,10 @@ from societe import arsenal as W
 
 from . import contenu as C
 from . import histoire as H
+from . import personnes as PE
 
 ALERTE_ONU, RENVOI_ONU = -5, -15   # crédits relationnels à l'ONU
-RALLIEMENT = {"onu": 10, "service": 5, "corsaire": 0}
+RALLIEMENT = {"onu": 10, "service": 5, "corsaire": 0, "libre": -999}
 MECONTENT, ENTRAINE = 300, 420     # confiance sous laquelle on se soulève, seul ou derrière un proche
 REPIT = 360                        # jours entre deux révoltes
 RANCUNE = -15                      # crédits relationnels sous lesquels un port vous ferme ses quais
@@ -23,7 +24,7 @@ def nouvelle():
 
 def nom(c):
     s, camp = c.allegeance["statut"], c.allegeance["camp"]
-    return {"onu": "vaisseau garant de l'ONU", "service": f"au service {H.DE.get(camp)}", "corsaire": f"corsaire {H.DE.get(camp)}", "pirate": "pirate"}[s]
+    return {"onu": "vaisseau garant de l'ONU", "service": f"au service {H.DE.get(camp)}", "corsaire": f"corsaire {H.DE.get(camp)}", "libre": "sans pavillon", "pirate": "pirate, sous pavillon noir"}[s] + (", sous le drapeau de l'ONU" if c.allegeance.get("masque") else "")
 
 
 def arme_refusee(c, lieu):
@@ -35,6 +36,8 @@ def refuse(c, lieu):
     """Ce port est-il fermé au vaisseau ? La Ceinture ne refuse personne."""
     if arme_refusee(c, lieu):
         return True
+    if c.allegeance.get("masque"):  # on vous croit encore de l'ONU
+        return False
     if c.societe.get("capitaine", {}).get("acces", {}).get(lieu, -1) >= c.jour:  # accordé par radio, voir communications
         return False
     f, a = C.LIEUX[lieu]["faction"], c.allegeance
@@ -50,6 +53,12 @@ def servi(c):
 
 def ouverts(c):
     return [l for l in C.LIEUX if l != c.lieu and not refuse(c, l)]
+
+
+def loyaute(c, nom):
+    """La confiance, et ce que le caractère y ajoute ou en retire : on se soulève aussi par nature."""
+    f = PE.de(c, nom)
+    return f["confiance"] + PE.somme(f, "loyaute") // 3
 
 
 # --- Les griefs --------------------------------------------------------------------------
@@ -75,7 +84,7 @@ def ceux_du_pays(c):
 
 def mutins(c):
     """(meneur, ceux qui suivent). Un mécontent entraîne ses proches."""
-    seuls = sorted((p["confiance"], n) for n, p in c.equipage.items() if p["confiance"] < MECONTENT)
+    seuls = sorted((loyaute(c, n), n) for n in c.equipage if loyaute(c, n) < MECONTENT)
     if not seuls:
         return None, []
     meneur = min(seuls, key=lambda x: (-c.equipage[x[1]]["competence"], x[1]))[1]
@@ -83,7 +92,7 @@ def mutins(c):
     for cle, lien in c.vie["liens"].items():
         a, b = cle.split("|")
         for x, y in ((a, b), (b, a)):
-            if x in bande and y in c.equipage and lien >= 20 and c.equipage[y]["confiance"] < ENTRAINE:
+            if x in bande and y in c.equipage and lien >= 20 and loyaute(c, y) < ENTRAINE:
                 bande.add(y)
     return meneur, sorted(bande)
 
@@ -122,7 +131,7 @@ def etape(c):
     if len(bande) >= max(3, len(c.equipage) / 4) and c.jour - a["revolte"] >= REPIT:
         a["revolte"] = c.jour
         return _mutinerie(c, meneur, bande)
-    if a["statut"] == "onu" and c.relations["ONU"] <= RENVOI_ONU:
+    if a["statut"] == "onu" and (c.relations["ONU"] <= RENVOI_ONU or c.vie.get("renvoi")):
         return _renvoi(c)
     return None
 
@@ -152,15 +161,19 @@ def _mutinerie(c, meneur, bande):
 
 def _renvoi(c):
     menti = [n for n in c.monde["faits"] if n["type"] == "decouvert"]
-    motif = f"Le dossier cite un mensonge : {H.texte(c.monde, menti[-1])}" if menti else "Le dossier énumère des ordres mal suivis et des quais trop longtemps occupés."
+    motif = f"Motif : {c.vie['renvoi']}." if c.vie.get("renvoi") else f"Le dossier cite un mensonge : {H.texte(c.monde, menti[-1])}" if menti else "Le dossier énumère des ordres mal suivis et des quais trop longtemps occupés."
     amis = sorted((f for f in C.FACTIONS if f != "ONU"), key=lambda f: (-c.relations[f], f))
-    choix = [{"texte": "Rendre le commandement", "effets": {"renvoi": True}, "suite": "Vous signez. La clé de la passerelle passe dans une autre main."},
-             {"texte": "Refuser, et partir sans pavillon", "effets": {"allegeance": ["pirate", None]}, "suite": "Vous coupez les amarres avant la fin de la lecture."}]
+    from . import commandement as CO  # il a besoin d'une partie de ce fichier
+    choix = [{"texte": f"Rendre le commandement, et le confier à {n}", "effets": {"renvoi": n}, "suite": f"Vous signez. La clé de la passerelle passe dans la main de {n}, qui commence lieutenant."} for n in CO.pretendants(c)[:4]]
+    choix = choix or [{"texte": "Rendre le commandement", "effets": {"renvoi": True}, "suite": "Vous signez. La clé de la passerelle passe dans une autre main."}]
+    signer = len(choix)
+    choix += [{"texte": "Refuser, et naviguer sans pavillon", "effets": {"allegeance": ["libre", None]}, "suite": "Vous coupez les amarres avant la fin de la lecture. On efface l'emblème de la coque."},
+              {"texte": "Refuser, et hisser le pavillon noir", "effets": {"allegeance": ["pirate", None]}, "suite": "Les deux officiers redescendent sans leurs papiers. Le vaisseau n'obéira plus à personne."}]
     f = amis[0]
     if c.relations[f] >= RALLIEMENT["service"]:
-        choix.insert(1, {"texte": f"Refuser, et vous mettre au service {H.DE[f]}", "effets": {"allegeance": ["service", f]}, "suite": "Un autre drapeau attendait déjà, plié dans une caisse."})
+        choix.insert(signer, {"texte": f"Refuser, et vous mettre au service {H.DE[f]}", "effets": {"allegeance": ["service", f]}, "suite": "Un autre drapeau attendait déjà, plié dans une caisse."})
     if c.relations[f] >= RALLIEMENT["corsaire"]:
-        choix.insert(-1, {"texte": f"Refuser, et prendre une lettre de course {H.DE[f]}", "effets": {"allegeance": ["corsaire", f]}, "suite": "Une page, un sceau, et des ennemis choisis par d'autres."})
+        choix.insert(-2, {"texte": f"Refuser, et prendre une lettre de course {H.DE[f]}", "effets": {"allegeance": ["corsaire", f]}, "suite": "Une page, un sceau, et des ennemis choisis par d'autres."})
     return {"moment": "arrivee", "texte": f"Deux officiers de l'ONU montent à bord avec un ordre de renvoi. {motif} Le vaisseau doit rester, et vous devez partir.", "choix": choix}
 
 
@@ -171,7 +184,12 @@ def appliquer(c, e):
         lignes += changer(c, *e["allegeance"])
     if e.get("renvoi"):
         c.relations["ONU"] = 5
-        lignes += c.succeder(None, "commandement retiré par l'ONU")
+        lignes += c.succeder(e["renvoi"] if e["renvoi"] in c.equipage else None, "commandement retiré par l'ONU")
+        c.relations["ONU"] = 5
+        c.echelon, c.quais = 1, []  # le nouveau commence lieutenant, sans les affaires de l'ancien, sauf ce qui est à bord
+        lignes.append("L'ONU vous nomme lieutenant. Les vaisseaux et les dossiers de l'ancien capitaine ne sont pas à vous.")
+    if "renvoi" in e or "allegeance" in e:
+        c.vie.pop("renvoi", None)
     if "mutinerie" in e:
         lignes += _issue(c, e["mutinerie"])
     return lignes
@@ -217,9 +235,9 @@ def changer(c, statut, camp):
     a, avant = c.allegeance, c.allegeance["statut"]
     ancien = a["camp"] or ("ONU" if avant == "onu" else None)
     causes = [n["id"] for n in c.monde["faits"] if n["f"] == H.PAROLE][-2:]
-    but = {"onu": "revient au service de l'ONU", "service": f"passe au service {H.DE.get(camp)}", "corsaire": f"prend une lettre de course {H.DE.get(camp)}", "pirate": "ne répond plus à aucun drapeau"}[statut]
+    but = {"onu": "revient au service de l'ONU", "service": f"passe au service {H.DE.get(camp)}", "corsaire": f"prend une lettre de course {H.DE.get(camp)}", "libre": "navigue sans pavillon", "pirate": "hisse le pavillon noir"}[statut]
     n = H.ajouter(c.monde, "parole", H.PAROLE, camp or ancien or "ONU", causes, texte=f"La Parole {but}")
-    a.update(statut=statut, camp=camp, depuis=c.jour, fait=n["id"], averti=False)
+    a.update(statut=statut, camp=camp, depuis=c.jour, fait=n["id"], averti=False, masque=False)
     c.reportee, c.choisie = False, None
     if avant == "onu":
         c.propriete = "bord"  # on part avec le vaisseau
@@ -259,13 +277,14 @@ def refuge(c):
 def offres(c):
     """[(statut, camp, raison du refus ou None)] : à qui l'on peut se rallier depuis ce port."""
     a = c.allegeance
-    if a["statut"] == "onu":
-        return []
     f = C.LIEUX[c.lieu]["faction"]
+    corsaire = None if c.relations[f] >= RALLIEMENT["corsaire"] else f"il faut {RALLIEMENT['corsaire']} crédits relationnels ({f}), vous en avez {c.relations[f]}"
+    if a["statut"] == "onu":  # une lettre de course se signe aussi en secret
+        return [("corsaire", f, corsaire)] if f != "ONU" and c.echelon else []
     r = [("onu", None, None if c.relations["ONU"] >= RALLIEMENT["onu"] else f"il faut {RALLIEMENT['onu']} crédits relationnels à l'ONU, vous en avez {c.relations['ONU']}")]
     if f != "ONU":
         r += [(s, f, None if c.relations[f] >= RALLIEMENT[s] else f"il faut {RALLIEMENT[s]} crédits relationnels ({f}), vous en avez {c.relations[f]}") for s in ("service", "corsaire")]
-    r.append(("pirate", None, None))
+    r += [("libre", None, None), ("pirate", None, None)]
     return [o for o in r if o[:2] != (a["statut"], a["camp"])]
 
 
@@ -286,7 +305,7 @@ def mission(c):
         nee = H.mission(c.monde, c.lieu, c.mois(c.jour - c.quai), c.equipage)
         if nee and not refuse(c, nee["vers"]):
             return {**nee, "indemnite": round(nee["indemnite"] * C.STATUTS[s]["indemnite"])}
-    genres = {"service": ("convoi", "contrebande"), "corsaire": ("prise", "prise", "convoi"), "pirate": ("prise", "contrebande")}[s]
+    genres = {"service": ("convoi", "contrebande"), "corsaire": ("prise", "prise", "convoi"), "libre": ("contrebande", "contrebande", "prise"), "pirate": ("prise", "contrebande")}[s]
     genre = genres[_tirage(c, "genre") % len(genres)]
     cibles = sorted((f for f in C.FACTIONS if f != camp), key=lambda f: (-(c.monde["hostilite"][H.paire(camp, f)] if camp else _tirage(c, f) % 100), f))
     cible, chose = cibles[0], CARGAISONS[_tirage(c, "chose") % len(CARGAISONS)]

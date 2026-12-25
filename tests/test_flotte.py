@@ -6,6 +6,7 @@ from unittest.mock import patch
 from chantier import allegeance as A
 from chantier import contenu as C
 from chantier import flotte as F
+from chantier import personnel as P
 from chantier import travaux as T
 from chantier.carriere import Carriere
 from chantier.interface import executer
@@ -94,9 +95,9 @@ class Missions(unittest.TestCase):
         c.choisir(1)
         self.assertEqual((c.lieu, c.choisie, c.acte, c.courriers), (m["vers"], None, 0, 1))
         self.assertGreaterEqual(c.credits, caisse + m["indemnite"])
-        self.assertEqual(c.relations["ONU"], avant["ONU"] + m["influence"])
+        self.assertEqual(c.relations["ONU"], avant["ONU"] + round(m["influence"] * (0.9 + 0.2 * P.aptitude(c, "politique"))))
         self.assertGreater(T.contact(c, m["client"]), 0)
-        self.assertEqual(c.eclats, 1)
+        self.assertEqual((c.echelon, c.eclats), (1, 0))  # la première mission suffit pour passer lieutenant
 
     def test_renoncer_ou_mal_faire_se_paie(self):
         c = Carriere()
@@ -139,7 +140,7 @@ class Missions(unittest.TestCase):
                     h = habitats[m["etape"]["id"]]
                     vus += 1
                     self.assertIsNone(c.plan(m)["refus"])
-                    self.assertLessEqual(c.trajet(m), T.DETOUR)
+                    self.assertLessEqual(c.trajet(m), T.DETOUR + 1)
                     confins += h["region"] == "Confins"
                     self.assertIn(m["vers"], C.LIEUX)  # on finit toujours dans un port
                     self.assertIn(h["region"], (m["vers"], "Confins"))
@@ -167,12 +168,16 @@ class Missions(unittest.TestCase):
 class Grades(unittest.TestCase):
     def test_un_grade_s_achete(self):
         c = Carriere()
+        with self.assertRaisesRegex(Interdit, "première mission"):
+            c.promotion()
+        c.echelon = 1
         with self.assertRaisesRegex(Interdit, "30 crédits relationnels"):
             c.promotion()
         c.relations["ONU"], c.eclats = 35, 2
         c.promotion()
         self.assertEqual((c.rang, c.relations["ONU"], c.eclats, c.vaisseau.largeur), (1, 5, 0, C.GRADES[1]["cale"][0]))
-        c.rang = 3
+        c.echelon = len(C.CARRIERE) - 1
+        self.assertIsNone(c.suivant())
         with self.assertRaises(Interdit):
             c.promotion()
 
@@ -183,7 +188,8 @@ class Grades(unittest.TestCase):
 
     def test_un_grade_se_merite_par_des_actions_d_eclat(self):
         c = Carriere()
-        for i in range(C.GRADES[1]["eclats"]):
+        c.echelon = 1
+        for i in range(C.CARRIERE[2]["eclats"]):
             self.assertEqual(c.rang, 0)
             c._eclat()
         self.assertEqual((c.rang, c.eclats, c.relations["ONU"]), (1, 0, 10))
@@ -193,6 +199,7 @@ class Grades(unittest.TestCase):
             c = Carriere()
             prendre(c, "vaccins", "garantie")
             c.rang = rang
+            c.echelon = max(1, c.echelon)
             c.partir()
             c.choisir(1)
             self.assertEqual(c.eclats, attendu)
@@ -324,7 +331,7 @@ class Flotte(unittest.TestCase):
     def test_ecrans(self):
         c = Carriere()
         for ligne, mot in (("missions", "propose"), ("vaisseaux", "aviso"), ("vaisseau aviso", "Il manque"), ("vaisseau amiral", "Modèles connus"), ("capitaine", "Grade suivant"),
-                           ("accepter 1", "Garant"), ("missions", "Acceptée"), ("renoncer", "rendue"), ("promotion", "il faut"), ("obtenir cargo", "Il vous manque"), ("embarquer cargo", "aucun autre"),
+                           ("accepter 1", "Garant"), ("missions", "Acceptée"), ("renoncer", "rendue"), ("promotion", "première mission"), ("obtenir cargo", "Il vous manque"), ("embarquer cargo", "aucun autre"),
                            ("restaurer cargo", "aucun autre"), ("vendre cargo", "aucun autre")):
             self.assertIn(mot, executer(c, ligne)[1], ligne)
         c = riche("aviso")

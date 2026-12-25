@@ -7,6 +7,7 @@ abordage.py et assaut.py disent ce qui leur arrive.
 """
 
 from chantier.contenu import RANGS_COMBAT
+from chantier.personnes import au_combat
 
 from .moteur import ECHELLE, OrdreInvalide, clamp, pct
 from .sauvegarde import EN_MARCHE
@@ -71,9 +72,10 @@ class Section:
         for nom, q in d["equipage"].items():
             if q.get("repos", 0) > jour:
                 continue
-            utile = q["competence"] * ARMES.get(q["specialite"], 333) // ECHELLE
-            self.gens[nom] = {"tir": (300 + utile * 45 // 100) * (200 - fatigue) // 200, "sante": ECHELLE, "commande": commandement(q),
-                              "titre": titre(q), "soin": q["competence"] if q["specialite"] == "medecine" else 0}
+            utile = max(au_combat(q, g, q["competence"] * ARMES.get(q["specialite"], 333) // ECHELLE) for g in ("tir", "melee"))
+            soin = au_combat(q, "soin", q["competence"] if q["specialite"] == "medecine" else 0)
+            self.gens[nom] = {"tir": (300 + utile * 45 // 100) * (200 - fatigue) // 200, "sante": ECHELLE, "dur": q.get("constitution", 60), "commande": commandement(q),
+                              "titre": titre(q), "soin": soin if soin >= 300 else 0}
         rang = sorted(self.gens, key=lambda n: (-self.gens[n]["tir"], n))
         nomme = d.get("postes", {}).get("abordage")
         self.nomme = nomme if nomme in self.gens else None
@@ -327,7 +329,7 @@ class Section:
     def _blesser(self, lieu, i, nom):
         """Un coup reçu. Un soignant présent peut retenir une vie. Renvoie de quoi le dire."""
         q = self.gens[nom]
-        q["sante"] = clamp(q["sante"] - 250 - self._de("gravite", self.pas, lieu, i) * 45 // 100)
+        q["sante"] = clamp(q["sante"] - (250 + self._de("gravite", self.pas, lieu, i) * 45 // 100) * (260 - q["dur"]) // 200)
         if q["sante"]:
             return f"{nom} {pct(q['sante'])}"
         soignant = next((n for k, e in self.equipes.items() if e["lieu"] == lieu for n in self.debout(k) if self.gens[n]["soin"] and n != nom), None)

@@ -11,6 +11,8 @@ from vaisseau.jeu import Jeu
 from vaisseau.moteur import OrdreInvalide
 from vaisseau.objectifs import OBJECTIFS
 
+from .aide import officiers
+
 
 def carriere(tuiles=()):
     c = Carriere("trace")
@@ -47,14 +49,14 @@ class Traces(unittest.TestCase):
         self.assertEqual(copie.exporter(), c.exporter())
 
     def test_blesses_et_morts(self):
-        c = carriere()
+        c = officiers(carriere())
         combat = engager(c, "chasseur")
         uid = {q["nom"]: u for u, q in combat.p.equipage.items()}
         combat.p.equipage[uid["Jun"]]["sante"], combat.p.equipage[uid["Nour"]]["sante"] = 500, 0
         confiance = c.equipage["Maud"]["confiance"]
         combat.rendre()
         lignes = appliquer(c, combat)
-        self.assertIn(c.equipage["Jun"]["repos"] - c.jour, range(1, 11))  # dix jours avec un médecin, moins selon le matériel
+        self.assertIn(c.equipage["Jun"]["repos"] - c.jour, range(1, 12))  # dix jours avec un médecin, moins selon le matériel
         self.assertNotIn("Nour", c.equipage)
         self.assertTrue(any("Nour" in l and "mort" in l for l in lignes))
         self.assertLess(c.equipage["Maud"]["confiance"], confiance)

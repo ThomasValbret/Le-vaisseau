@@ -112,7 +112,7 @@ class Depeches(unittest.TestCase):
             choisir(d, "Livrer le pli")
             self.assertEqual(d.mission["depeche"], "detruite")
             choisir(d, attendu)
-            self.assertEqual(d.eclats, int(garant == PL.COGITATEUR))
+            self.assertEqual(d.dossier()["service"]["eclats"], int(garant == PL.COGITATEUR))
 
     def test_l_archive_demasque_un_acte_qui_ment(self):
         for vrai, eclat in ((False, 1), (True, 0)):
@@ -120,7 +120,7 @@ class Depeches(unittest.TestCase):
             choisir(c, "Le confronter")
             self.assertEqual("l'acte lui-même ment" in ecran_etape(c), not vrai)
             choisir(c, "Le lire, puis dire")
-            self.assertEqual(c.eclats, eclat)
+            self.assertEqual(c.dossier()["service"]["eclats"], eclat)
 
     def test_une_promesse_se_tient_ou_se_paie(self):
         for lecture, signe in (("Lire la version", 1), ("Lire l'acte tel", -1)):
