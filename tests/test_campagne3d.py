@@ -10,7 +10,7 @@ from chantier import histoire as H
 
 def rejoindre(p):
     p.sim.vol.position=tuple(p.mission["cible"])
-    p.sim.vol.u=ZERO
+    p.sim.vol._vitesse(p.vitesse_cible())
     p.avancer(5)
 
 

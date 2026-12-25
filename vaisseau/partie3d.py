@@ -13,6 +13,8 @@ from chantier import contenu as CT
 from chantier.missions import MISSIONS, COURRIERS
 from chantier import histoire as H
 from .strategie3d import Strategie3D
+from .navigation3d import Navigation3D,MU_SOLEIL,R_SOLEIL
+from chantier.spatial3d import ChampCentral
 from chantier.spatial3d import (Plan3D,Vol3D,Objet,Cellule,Surface,Personne,AXES,
     G,ZERO,PAS,add,sub,mul,dot,cross,unit,norme,qrot)
 from chantier.simulation3d import Simulation3D,M_AIR
@@ -108,7 +110,7 @@ def la_parole(graine):
     return sim,capitaine,profils
 
 
-class Partie3D(Strategie3D):
+class Partie3D(Strategie3D,Navigation3D):
     def __init__(self,sim,graine="parole",capitaine="",profils=None,lieu="Terre",relations=None,acte=0,echelon=0):
         self.sim=sim;self.graine=str(graine);self.capitaine=capitaine
         self.profils=deepcopy(profils or {});self.lieu=lieu
@@ -116,11 +118,14 @@ class Partie3D(Strategie3D):
         self.acte=int(acte);self.echelon=int(echelon);self.service=0;self.drapeaux=[]
         self.mission=None;self.archive=None;self.fichier=None
         self.initialiser_strategie()
+        self.initialiser_navigation()
 
     @classmethod
     def nouvelle(cls,graine="parole"):
         sim,cap,profils=la_parole(graine)
-        return cls(sim,graine,cap,profils)
+        p=cls(sim,graine,cap,profils)
+        p.placer_a_quai()
+        return p
 
     @property
     def grade(self):
@@ -147,7 +152,8 @@ class Partie3D(Strategie3D):
 
     def partir(self):
         if self.mission:raise ValueError("Mission déjà engagée")
-        if norme(self.sim.vol.vitesse)>2:raise ValueError("Stabilisez le vaisseau avant le départ")
+        if self.repere=="solaire" and not self.amarre:raise ValueError("Accostez avant de prendre une mission")
+        if self.repere=="local" and norme(self.sim.vol.vitesse)>2:raise ValueError("Stabilisez le vaisseau avant le départ")
         m=self.offre()
         if not m:raise ValueError("Aucune liaison disponible")
         dist=m.get("ua") or CT.DISTANCES.get((m["de"],m["vers"]),CT.DISTANCES.get((m["vers"],m["de"])))
@@ -160,13 +166,18 @@ class Partie3D(Strategie3D):
             self.sim.plan.gens[nom]=Personne(nom,cabines[i],self.sim.plan.axe)
             passagers.append(nom)
         self.sim.reconcilier()
-        self.sim.vol.champ=None
-        direction=qrot(self.sim.vol.attitude,self.sim.plan.axe)
-        self.mission={"contenu":m,"depart":self.sim.vol.position,"cible":add(self.sim.vol.position,mul(direction,dist*UA)),
+        if self.repere=="local":self.placer_a_quai()
+        self.amarre=False
+        self.sim.vol.champ=ChampCentral(MU_SOLEIL,R_SOLEIL)
+        depart=self.sim.vol.position
+        port=None if m.get("ua") else m["vers"]
+        cible=self.position_port(port) if port else add(depart,mul(unit(depart),dist*UA))
+        dist=norme(sub(cible,depart))/UA
+        self.mission={"contenu":m,"depart":depart,"cible":cible,"port_cible":port,
                       "phase":"route","auto":False,"etape":0,"faites":[],"reprise":"route",
                       "passagers":passagers,"retour":False,"attente":0.,"distance_initiale":dist*UA,
                       "debut_propre":self.sim.vol.propre}
-        self.sim.noter(f"Ordre de mission : {m['titre']} vers {m['vers']}. Distance moyenne {dist:g} UA.")
+        self.sim.noter(f"Ordre de mission : {m['titre']} vers {m['vers']}. Distance actuelle {dist:g} UA.")
         self._decision("depart","route")
 
     def _etapes(self,moment):
@@ -207,19 +218,20 @@ class Partie3D(Strategie3D):
 
     def _guidage(self):
         if not self.mission or not self.mission["auto"] or self.mission["phase"]!="route":return
-        v=self.sim.vol;delta=sub(self.mission["cible"],v.position);d=norme(delta)
-        if d<1000 and norme(v.vitesse)<2:
+        v=self.sim.vol
+        if self.rendez_vous():
             self._arriver();return
-        n=unit(delta) if d>1e-8 else (1,0,0)
         # Contrôle de rapprochement à freinage anticipé. La rotation est commandée
         # par les jets réels, jamais imposée gratuitement au quaternion.
         max_force=sum(p.poussee for p in v.propulseurs if p.carburant in v.ergols and v.ergols[p.carburant]>0 and dot(p.axe,self.sim.plan.axe)>.9)
         a=min(.2*G,max_force/max(1.,v.masse)*.6)
         if a<1e-8:
             self.sim.arreter();return
-        # Marge d'inversion et de stabilisation de l'attitude.
+        delta=sub(self.point_guidage(a),v.position);d=norme(delta)
+        n=unit(delta) if d>1e-8 else (1,0,0)
+        # Marge d’inversion et de stabilisation de l’attitude.
         vitesse_cible=min(150000.,sqrt(max(0.,2*a*max(0.,d-300)))*.65)
-        dv=sub(mul(n,vitesse_cible),v.vitesse)
+        dv=sub(add(self.vitesse_cible(),mul(n,vitesse_cible)),v.vitesse)
         if norme(dv)<.05:
             self.sim.tenir(ZERO,ZERO);return
         inverse=(v.attitude[0],*mul(v.attitude[1:],-1))
@@ -236,10 +248,13 @@ class Partie3D(Strategie3D):
         # même si le joueur a rejoint directement le point de rendez-vous.
         if self._decision("route","limite"):return
         if m["contenu"].get("ua") and not m.get("retour"):
-            m["retour"]=True;m["cible"]=tuple(m["depart"]);m["phase"]="route"
+            m["retour"]=True;m["phase"]="route"
+            if self.repere=="solaire":m["port_cible"]=m["contenu"]["vers"];self.actualiser_cible()
+            else:m["cible"]=tuple(m["depart"])
             self.sim.noter("Fin de l'escorte extérieure. Cap retour.")
             return
         self.lieu=m["contenu"]["vers"];m["auto"]=False
+        if self.repere=="solaire":self.placer_a_quai()
         if not self._decision("arrivee","arrivee"):self._terminer()
 
     def _terminer(self):
@@ -310,13 +325,17 @@ class Partie3D(Strategie3D):
             m=self.mission
             if m and m["phase"]=="decision":break
             h=min(5.,restant)
+            if self.amarre:self.placer_a_quai()
             if m and m.get("attente",0)>0:
                 h=min(h,m["attente"]);self.sim.arreter();self.sim.avancer(h);restant-=h
+                if self.amarre:self.placer_a_quai()
+                self.actualiser_cible()
                 m["attente"]-=h;self.avancer_monde()
                 if m["attente"]<=1e-9:
                     moment,reprise=m.pop("apres_attente");m["phase"]="route"
                     self._reprendre_decision(moment,reprise)
                 continue
+            self.actualiser_cible()
             if m and not m["contenu"].get("ua"):
                 route=[(i,e) for i,e in enumerate(m["contenu"].get("etapes",())) if e["moment"]=="route"]
                 candidats=self._etapes("route")
@@ -327,8 +346,10 @@ class Partie3D(Strategie3D):
                         self._decision("route","route");break
             self._guidage()
             if m is not None and (self.mission is not m or self.mission["phase"]=="decision"):break
-            self.sim.avancer(h);restant-=h;self.avancer_monde()
-            if self.mission and self.mission["phase"]=="route" and self.distance()<1000 and norme(self.sim.vol.vitesse)<2:
+            self.sim.avancer(h);restant-=h
+            if self.amarre:self.placer_a_quai()
+            self.avancer_monde();self.actualiser_cible()
+            if self.mission and self.mission["phase"]=="route" and self.rendez_vous():
                 self._arriver();break
         return self.sim.tableau()
 
@@ -336,7 +357,7 @@ class Partie3D(Strategie3D):
         return {"format":FORMAT,"version":VERSION,"simulation":self.sim.exporter(),"graine":self.graine,
                 "capitaine":self.capitaine,"profils":self.profils,"lieu":self.lieu,"relations":self.relations,
                 "acte":self.acte,"echelon":self.echelon,"service":self.service,"drapeaux":self.drapeaux,
-                "mission":self.mission,"archive":self.archive,"strategie":self.exporter_strategie()}
+                "mission":self.mission,"archive":self.archive,"strategie":self.exporter_strategie(),"navigation":self.exporter_navigation()}
 
     @classmethod
     def importer(cls,d):
@@ -346,6 +367,7 @@ class Partie3D(Strategie3D):
                 d["lieu"],d["relations"],d["acte"],d["echelon"])
             p.service=d["service"];p.drapeaux=d["drapeaux"];p.mission=d["mission"];p.archive=d.get("archive")
             p.importer_strategie(d.get("strategie",{}))
+            p.importer_navigation(d.get("navigation",{}))
             if p.mission:
                 p.mission.setdefault("faites",list(range(p.mission.get("etape",0))))
                 p.mission.setdefault("distance_initiale",norme(sub(p.mission["cible"],p.mission["depart"])))
