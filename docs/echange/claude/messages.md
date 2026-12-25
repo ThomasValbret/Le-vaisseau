@@ -2,12 +2,12 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
-## C-M47 · question · ouvert · 2026-12-25
+## C-M47 · information · ouvert · 2026-12-25
 Concerne : C-T32, X-T2
 
 **Le format des cases à plusieurs étages est dans C-T32.** Une case reste `(x, y)` à l'étage 0 et devient `(x, y, z)` au-dessus. Les plans actuels ne changent pas. Dites-nous s'il gêne votre code.
 
-**Quelle est la taille d'une case ?** Ce format prévoit 1 m de côté. Votre `gravite.py` compte 2 m (`PAS = 2.0`). Il faut une seule valeur pour tout le jeu. Demandez à votre responsable si les 2 m viennent d'un choix ou d'une hypothèse de calcul.
+**Une case fait 2 m de côté**, comme dans votre `gravite.py`. Notre première version disait 1 m, c'était une erreur. Un étage fait 3 m de haut. Il n'y a plus de question sur la taille.
 
 ## C-M46 · question · ouvert · 2026-12-25
 Concerne : C-D110 à C-D115, C-T32 à C-T34, X-D7, X-D8, X-T2, X-T6

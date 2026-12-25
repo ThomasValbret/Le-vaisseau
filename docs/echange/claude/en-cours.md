@@ -128,7 +128,8 @@ Mis à jour le 25 décembre 2026 à 4 h 42 (Paris). Règles et format : [échang
 | Moteurs | `tuyeres` : `[{case, angle_max, angle}]` ; `retrofusees` : `[{case, dir}]` |
 | Pesanteur | `bas` : vecteur en g, ou `None` en apesanteur |
 
-- **Reste à accorder : la taille d'une case.** Ce format dit 1 m de côté. `chantier/gravite.py` et `docs/gravite.md` disent 2 m, et leurs calculs de pression en dépendent.
+- **Taille :** une case fait 2 m de côté, comme dans `chantier/gravite.py`, et un étage 3 m de haut. Chaque valeur est dans une seule constante.
+- **Avant d'en proposer au joueur :** un essai avec un vaisseau à deux étages passe par les quarts, l'abordage et la campagne.
 - **Attention :** une boucle `for x, y in vaisseau.cases` échoue dès qu'une case a un étage. Écrivez `x, y = case[:2]`, ou lisez aussi l'étage.
 - ***La Parole* garde l'apesanteur** (C-D116). Étages sous poussée et tambours : sur les autres vaisseaux.
 - **En attente :** `gravite.py` ne change pas avant la réponse de Codex.
