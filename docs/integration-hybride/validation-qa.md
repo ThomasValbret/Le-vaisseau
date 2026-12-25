@@ -91,9 +91,9 @@ Sur la révision `0c2d4e0` :
 
 La suite complète n'a pas été relancée. Le résultat CI de `0c2d4e0` n'est pas encore repris dans ce registre.
 
-## Lot suivant, pesée de combat
+## Lot `586a018`
 
-La pesée suit la poussée obtenue du volume. `tests.test_campagne.Accelerations`, le combat de page, la manœuvre de combat et `tests.test_espace` : succès. La suite complète n'a pas été relancée.
+Sur la révision `586a018`, la pesée suit la poussée obtenue du volume. `tests.test_campagne.Accelerations`, le combat de page, la manœuvre de combat et `tests.test_espace` : succès. La suite complète n'a pas été relancée.
 
 ## Non vérifié
 
