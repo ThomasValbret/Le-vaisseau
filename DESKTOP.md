@@ -22,9 +22,10 @@ Pour ouvrir une sauvegarde : `python -m vaisseau.desktop partie.json`.
 ## Usage
 
 - Accueil : nouvelle carrière, graine, reprise JSON et les douze scénarios du moteur.
-- Plan : coupe en tuiles, équipage, matériel non rangé, feu, état des locaux. Zoom à la molette, déplacement par glisser, clic pour choisir un ordre, sélectionner un dossier ou déplacer une pile.
+- **Intérieur** (bouton en haut, ou onglet Commandement) : coupe détaillée, sols par compartiment, murs, portes, meubles et machines dessinés, équipage, objets, feux et dégâts. Au-dessus du plan : style tuiles / vue détaillée, couches locaux, équipage, noms, matériel, dégâts ; zoom +/−, Tout voir et Centrer l'équipier. Molette, glisser et clic pour les ordres.
 - Commandement, équipage, infirmerie, dossier, travail, cale, port/mission, monde et rapports : panneaux Qt et commandes directes.
-- Carte du système et atelier : onglets natifs, carte des positions et routes connues ; palette de pièces, pose et retrait sur la grille.
+- **Carte du système** (bouton en haut, ou onglet Carte) : sept couches Orbites, Noms, Habitats, Ports, Vaisseaux, Trajets et Gisements ; les boutons Notre route, Jusqu'à Mars et Tout le système recadrent. Prévoir : saisir les jours et Appliquer (Maintenant réinitialise). La fiche et la recherche du panneau de droite ne montrent que les contacts connus. Cliquer sur la carte sélectionne un contact ; cliquer dans la liste le centre. La route de notre vaisseau reste visible même quand les trajets des autres sont masqués. Revenir avec Intérieur.
+- Atelier : palette de pièces, pose et retrait sur la grille.
 - Combat : propositions, pupitres, manœuvre, tir, défense, machines, guerre électronique, négociation et reddition ; scène tactique simplifiée. Abordage et autres scènes : objectifs, groupes, consignes et questions.
 - Pause au lancement. Les boutons 1 à 1440 représentent des minutes par pas en navigation, des secondes en combat (plafonnées à 120). Pas +1 avance manuellement. Espace bascule la pause, 1–6 sélectionnent les allures hors saisie. Pause sur événement bloquant, changement de mode, décision ou refus. En scène, pas manuel via les commandes du moteur.
 - Sauvegarde : dialogue natif. Format JSON identique au playtest web.
@@ -33,7 +34,7 @@ Pour ouvrir une sauvegarde : `python -m vaisseau.desktop partie.json`.
 
 Il s'agit d'une première interface Qt fonctionnelle à valider, pas d'une reproduction pixel pour pixel du client web. Le moteur, les scénarios, les sauvegardes et la documentation de couverture originale sont conservés sans prétendre résoudre les éléments non intégrés de Cursor.
 
-Les silhouettes animées, l'interpolation des déplacements, les textures de tuiles et les portraits pixel art JavaScript ne sont pas repris ; les personnages sont figurés par des marqueurs. Le plan de scène est simplifié. La carte ne reproduit pas toutes les couches, orbites, échelles et filtres du navigateur. Les cartes tactiques ne reproduisent pas tous les effets, incertitudes de contact et indicateurs visuels.
+Les équipements et les personnages sont dessinés en Qt avec des silhouettes vectorielles, et le plan offre deux styles. La carte reprend les sept couches, les cadrages, les orbites elliptiques, l'échelle et la sélection. Les textures, les portraits pixel art, l'éclairage du décor, l'interpolation animée des déplacements et le lissage des contacts du navigateur ne sont pas encore reproduits. Le plan de scène reste simplifié. Les cartes tactiques ne reproduisent pas tous les effets, incertitudes de contact et indicateurs visuels.
 
 Le dossier ne reprend pas tous les raccourcis de gestion de file et de réordonnancement des tâches. Les salves mixtes et certains réglages avancés du combat demandent encore des widgets dédiés. La fenêtre « Action avancée » accepte un objet JSON de l'API Jeu.agir ; ce n'est pas une console Python. Les commandes texte du jeu restent disponibles en navigation et en scène. Les arbres montrent uniquement les informations publiques déjà produites par le moteur.
 

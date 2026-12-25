@@ -14,14 +14,13 @@ from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QLabel, QPushButton, QLineEdit,
     QVBoxLayout, QHBoxLayout, QGridLayout, QSplitter, QScrollArea,
     QTabBar, QPlainTextEdit, QGraphicsView, QGraphicsScene, QGraphicsItem,
-    QComboBox, QInputDialog, QFileDialog, QMessageBox, QTreeWidget,
+    QComboBox, QInputDialog, QFileDialog, QMessageBox, QTreeWidget, QCheckBox, QSpinBox,
     QTreeWidgetItem, QStackedWidget,
 )
 
 from .jeu import Jeu
 from .scenarios import liste as liste_scenarios
-
-TAILLE = 36
+from .desktop_vues import Vues, TAILLE, COUCHES_CARTE, COUCHES_BORD, objets_carte, distance_ua, normaliser
 VITESSES = (1, 5, 15, 60, 360, 1440)
 FOND, BORD, ENCRE = "#10141c", "#344155", "#e7edf5"
 COULEURS = {"structure": "#36475a", "equipement": "#24605d"}
@@ -61,8 +60,9 @@ def commandes(e):
     return "\n\n".join(map(str, r))
 
 
-class Toile(QGraphicsView):
+class Toile(Vues, QGraphicsView):
     case_cliquee = Signal(int, int)
+    carte_cliquee = Signal(str)
 
     def __init__(self):
         super().__init__()
@@ -73,11 +73,18 @@ class Toile(QGraphicsView):
         self.genre = ""
         self._depart = None
         self._cadre = QRectF()
+        self.initialiser_vues()
+
+    def zoomer(self, facteur):
+        minimum, maximum = (.00001, 4000) if self.genre == "carte" else (.025, 25)
+        if minimum <= self.transform().m11()*facteur <= maximum:
+            self._auto_cadre = False
+            self.scale(facteur, facteur)
+            self.viewport().update()
 
     def wheelEvent(self, ev):
-        facteur = 1.18 if ev.angleDelta().y() > 0 else 1 / 1.18
-        if .025 < self.transform().m11() * facteur < 25:
-            self.scale(facteur, facteur)
+        self.zoomer(1.25 if ev.angleDelta().y() > 0 else .8)
+        ev.accept()
 
     def mousePressEvent(self, ev):
         if ev.button() == Qt.MouseButton.LeftButton:
@@ -88,15 +95,39 @@ class Toile(QGraphicsView):
         p = ev.position().toPoint()
         clic = (ev.button() == Qt.MouseButton.LeftButton and self._depart is not None
                 and (p - self._depart).manhattanLength() < 5)
+        if self._depart is not None and not clic:
+            self._auto_cadre = False
         self._depart = None
         super().mouseReleaseEvent(ev)
-        if clic and self.genre in ("bord", "scene", "atelier"):
+        if clic and self.genre == "carte":
+            proches = sorted(((q-p).manhattanLength(), cle) for cle,_,_,_,q in self.points_visibles()
+                             if (q-p).manhattanLength() <= 20)
+            cles = [k for _,k in proches]
+            self.carte_cliquee.emit(cles[(cles.index(self.carte_selection)+1)%len(cles)] if self.carte_selection in cles else cles[0] if cles else "")
+        elif clic and self.genre in ("bord", "scene", "atelier"):
             xy = self.mapToScene(p)
-            self.case_cliquee.emit(math.floor(xy.x() / TAILLE), math.floor(xy.y() / TAILLE))
+            self.case_cliquee.emit(math.floor(xy.x()/TAILLE),math.floor(xy.y()/TAILLE))
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        if getattr(self,"_auto_cadre",False):
+            QTimer.singleShot(0,self._recadrer_si_auto)
+
+    def _recadrer_si_auto(self):
+        if self._auto_cadre:
+            self.cadrer()
 
     def cadrer(self):
-        if not self._cadre.isEmpty():
+        if self.genre == "carte":
+            self.cadrer_carte(self._cadre_carte)
+        elif not self._cadre.isEmpty():
+            self._auto_cadre = True
             self.fitInView(self._cadre, Qt.AspectRatioMode.KeepAspectRatio)
+
+    def drawForeground(self, painter, rect):
+        super().drawForeground(painter,rect)
+        if self.genre=="carte":
+            self.dessiner_carte_avant(painter)
 
     def _texte(self, x, y, t, couleur=ENCRE, taille=8):
         item = self.scene().addSimpleText(str(t), QFont("Sans Serif", taille))
@@ -114,6 +145,8 @@ class Toile(QGraphicsView):
 
     def afficher(self, e, genre):
         nouveau = genre != self.genre
+        centre = self.mapToScene(self.viewport().rect().center())
+        premier = self._cadre.isEmpty()
         self.genre = genre
         self.scene().clear()
         if genre == "carte":
@@ -122,67 +155,20 @@ class Toile(QGraphicsView):
             self._combat(e["bataille"])
         else:
             self._plan(e, genre)
-        cadre = self.scene().itemsBoundingRect().adjusted(-16, -16, 16, 16)
-        premier = self._cadre.isEmpty()
+        cadre = self.scene().itemsBoundingRect().adjusted(-16,-16,16,16) if genre=="bataille" else self._cadre_plan
         self._cadre = cadre
         self.scene().setSceneRect(cadre)
         if nouveau or premier:
+            self._auto_cadre=True
+            if genre=="carte":
+                self._cadre_carte="route"
             self.cadrer()
-            QTimer.singleShot(0, self.cadrer)
-
-    def _plan(self, e, genre):
-        plan = (e.get("atelier", {}).get("plan") if genre == "atelier" else e.get("plan")) or {}
-        s = e.get("scene", {}) if genre == "scene" else {}
-        lieux = {l["cle"]: l for l in s.get("lieux", [])}
-        cellules = {}
-        for t in sorted(plan.get("tuiles", []), key=lambda t: t["couche"] != "structure"):
-            x, y = t["x"] * TAILLE, t["y"] * TAILLE
-            lieu = lieux.get(t.get("compartiment"))
-            inconnu = lieu is not None and not lieu.get("vu")
-            if inconnu and t["couche"] != "structure":
-                continue
-            c = "#20252e" if inconnu else COULEURS.get(t["couche"], "#41536a")
-            etat = t.get("etat", 1000)
-            if not inconnu and etat < 600:
-                c = "#803e39" if etat < 300 else "#88603c"
-            if t["couche"] == "structure":
-                item = self._rect(x, y, TAILLE, TAILLE, c)
-                cellules.setdefault(t.get("compartiment"), []).append((x, y))
-            else:
-                item = self._rect(x+3, y+3, TAILLE-6, TAILLE-6, c)
-                self._texte(x+5, y+4, t.get("symbole") or str(t.get("nom", "?"))[:3], taille=10)
-            if not inconnu:
-                item.setToolTip(f"{t.get('nom', t.get('type', ''))} — {etat / 10:g} %")
-        if genre == "bord":
-            for p in e.get("objets", {}).get("piles", []):
-                if not p.get("range") and p.get("case"):
-                    x, y = p["case"]
-                    self._point(x*TAILLE+29, y*TAILLE+29, "#d5b66e", 3)
-            comptes = {}
-            for g in e.get("gens", []):
-                if not g.get("case"):
-                    continue
-                x, y = g["case"]
-                n = comptes.get((x, y), 0)
-                comptes[x, y] = n+1
-                c = "#f4ce79" if g["nom"] == e.get("capitaine") else "#77c9f1"
-                self._point(x*TAILLE+9+(n%3)*9, y*TAILLE+24+(n//3)*8, c, 4)
-                self._texte(x*TAILLE+3, y*TAILLE+29+(n//3)*8, g["nom"][:8], c, 6)
-            for x, y, *_ in e.get("objets", {}).get("feux", []):
-                self._rect(x*TAILLE+2, y*TAILLE+2, TAILLE-4, TAILLE-4, "#a84625", "#ffae6c")
-                self._texte(x*TAILLE+4, y*TAILLE+8, "FEU", "#fff1bd", 9)
-        elif genre == "scene":
-            for cle, l in lieux.items():
-                cases = cellules.get(cle, [])
-                if not cases:
-                    continue
-                x, y = cases[len(cases)//2]
-                self._texte(x, y, f"{l['numero']} · {l['nom']}", "#f4ce79" if l.get("but") else ENCRE)
-                for i, g in enumerate(q for q in s.get("equipes", []) if q["lieu"] == cle):
-                    self._point(x+8+i*12, y+22, "#77c9f1", 5, g["id"])
-            for nom, c in (("verrous", "#f4ce79"), ("ouvertes", "#ff8566"), ("percees", "#ffffff")):
-                for x, y in s.get(nom, []):
-                    self.scene().addRect(x*TAILLE+2, y*TAILLE+2, TAILLE-4, TAILLE-4, QPen(QColor(c), 2))
+            QTimer.singleShot(0,self._recadrer_si_auto)
+        elif self._auto_cadre:
+            self.cadrer()
+        else:
+            self.centerOn(centre)
+        self.viewport().update()
 
     def _positions(self, points, chemins=(), inverse=False):
         """Normalise dans un repère de dessin, sans modifier les coordonnées du moteur."""
@@ -194,24 +180,6 @@ class Toile(QGraphicsView):
         ymin, ymax = min(y for _, y in coords), max(y for _, y in coords)
         k = 680 / max(xmax-xmin, ymax-ymin, .001)
         return lambda x, y: ((x-(xmin+xmax)/2)*k, (y-(ymin+ymax)/2)*k*(-1 if inverse else 1)), k
-
-    def _carte(self, e):
-        c = e.get("carte", {})
-        points = [(p, p.get("nom", ""), col) for cle, col in
-                  (("astres", "#e3d097"), ("ports", "#77d6b7"), ("habitats", "#9aa9c3"), ("navires", "#d0a6ed"))
-                  for p in c.get(cle, [])]
-        if c.get("bord"):
-            points.append((c["bord"], e.get("vaisseau", "Nous"), "#6fb7ff"))
-        chemins = [p.get("trace", []) for p, _, _ in points if p.get("trace")]
-        pos, _ = self._positions(points, chemins)
-        for ch in chemins:
-            for a, b in zip(ch, ch[1:]):
-                x, y = pos(*a)
-                u, v = pos(*b)
-                self.scene().addLine(x, y, u, v, QPen(QColor("#355e80"), 1))
-        for p, nom, col in points:
-            x, y = pos(p["x"], p["y"])
-            self._point(x, y, col, 5, nom)
 
     def _combat(self, b):
         points = [(b["nous"], "Nous", "#6fb7ff"), (b["lui"], b["adversaire"], "#ff8566")]
@@ -247,6 +215,9 @@ class Fenetre(QMainWindow):
         self.cible_scene = None
         self.fil_alertes = []
         self._cache = None
+        self.carte_filtre = ""
+        self.carte_jours = 0
+        self.dernier_onglet_bord = 0
         self.setWindowTitle("Le Vaisseau — poste de commandement")
         self.resize(1450, 900)
         self.setMinimumSize(820, 560)
@@ -335,7 +306,8 @@ class Fenetre(QMainWindow):
         self._bouton(r, "Pas +1", lambda: self.pas(1))
         self._bouton(r, "Sauvegarder…", self.sauver)
         self._bouton(r, "Accueil", self.retour)
-        self._bouton(r, "Cadrer", lambda: self.toile.cadrer())
+        self.b_interieur = self._bouton(r, "Intérieur", self.voir_interieur)
+        self.b_carte = self._bouton(r, "Carte du système", lambda: self.onglets.setCurrentIndex(8))
         self.temps = QLabel("")
         r.addWidget(self.temps)
         self.alerte = self._label(l, "")
@@ -343,8 +315,62 @@ class Fenetre(QMainWindow):
         split = QSplitter(Qt.Orientation.Horizontal)
         self.toile = Toile()
         self.toile.case_cliquee.connect(self.clic_case)
-        split.addWidget(self.toile)
+        self.toile.carte_cliquee.connect(self.selection_carte)
+        gauche = QWidget()
+        gauche.setMinimumWidth(280)
+        gl = QVBoxLayout(gauche)
+        gl.setContentsMargins(0,0,0,0)
+        controles=QHBoxLayout()
+        gl.addLayout(controles)
+        self._bouton(controles,"−",lambda:self.toile.zoomer(.8))
+        self._bouton(controles,"+",lambda:self.toile.zoomer(1.25))
+        self._bouton(controles,"Tout voir",lambda:self.toile.cadrer())
+        self.b_style=self._bouton(controles,"Style tuiles",self.basculer_style)
+        self.b_centrer=self._bouton(controles,"Centrer l'équipier",self.centrer_equipier)
+        controles.addStretch()
+        self.options_bord=QWidget()
+        ob=QGridLayout(self.options_bord)
+        ob.setContentsMargins(0,0,0,0)
+        self.boutons_bord={}
+        for i,(k,t) in enumerate(COUCHES_BORD.items()):
+            ch=QCheckBox(t)
+            ch.setChecked(self.toile.couches_bord[k])
+            ch.toggled.connect(lambda v,k=k:self.couche("bord",k,v))
+            ob.addWidget(ch,i//3,i%3)
+            self.boutons_bord[k]=ch
+        gl.addWidget(self.options_bord)
+        self.options_carte=QWidget()
+        mc=QVBoxLayout(self.options_carte)
+        mc.setContentsMargins(0,0,0,0)
+        couches=QGridLayout()
+        mc.addLayout(couches)
+        self.boutons_carte={}
+        for i,(k,t) in enumerate(COUCHES_CARTE.items()):
+            ch=QCheckBox(t)
+            ch.setChecked(self.toile.couches_carte[k])
+            ch.toggled.connect(lambda v,k=k:self.couche("carte",k,v))
+            couches.addWidget(ch,i//4,i%4)
+            self.boutons_carte[k]=ch
+        cadres=QHBoxLayout()
+        mc.addLayout(cadres)
+        for k,t in (("route","Notre route"),("proche","Jusqu'à Mars"),("systeme","Tout le système")):
+            self._bouton(cadres,t,lambda k=k:self.toile.cadrer_carte(k))
+        projection=QHBoxLayout()
+        mc.addLayout(projection)
+        projection.addWidget(QLabel("Prévoir :"))
+        self.projection=QSpinBox()
+        self.projection.setRange(0,4000)
+        self.projection.setSuffix(" j")
+        self.projection.setSingleStep(5)
+        projection.addWidget(self.projection)
+        self._bouton(projection,"Appliquer",lambda:self.projeter(self.projection.value()))
+        self._bouton(projection,"Maintenant",lambda:self.projeter(0))
+        projection.addStretch()
+        gl.addWidget(self.options_carte)
+        gl.addWidget(self.toile,1)
+        split.addWidget(gauche)
         panneau = QWidget()
+        panneau.setMinimumWidth(270)
         p = QVBoxLayout(panneau)
         self.onglets = QTabBar()
         self.onglets.setExpanding(False)
@@ -360,7 +386,9 @@ class Fenetre(QMainWindow):
         self.scroll.setWidgetResizable(True)
         p.addWidget(self.scroll, 1)
         split.addWidget(panneau)
-        split.setSizes([850, 530])
+        split.setStretchFactor(0,3)
+        split.setStretchFactor(1,2)
+        split.setSizes([920, 460])
         vertical = QSplitter(Qt.Orientation.Vertical)
         vertical.addWidget(split)
         self.log = QPlainTextEdit()
@@ -384,10 +412,14 @@ class Fenetre(QMainWindow):
             d["scenario"] = scenario
         self.choisi, self.cellule, self.pile, self.piece, self.cible_scene = "", None, None, None, None
         self.fil_alertes.clear()
+        self.carte_jours=0
+        self.projection.setValue(0)
+        self.toile.carte_selection=None
         self._onglet_initial()
         self.agir(d)
 
     def _onglet_initial(self):
+        self.dernier_onglet_bord=0
         self.onglets.blockSignals(True)
         self.onglets.setCurrentIndex(0)
         self.onglets.blockSignals(False)
@@ -399,6 +431,9 @@ class Fenetre(QMainWindow):
             self.choisi = ""
             self.cellule = self.pile = self.piece = self.cible_scene = None
             self._onglet_initial()
+            self.carte_jours=0
+            self.projection.setValue(0)
+            self.toile.carte_selection=None
             self.fil_alertes.clear()
             self.agir({"type": "partie", "faire": "reprendre", "fichier": f})
 
@@ -427,7 +462,7 @@ class Fenetre(QMainWindow):
             b.setEnabled(v != n)
 
     def tick(self):
-        if self.vitesse and not self.occupe and QApplication.activeModalWidget() is None and not self.saisie.hasFocus():
+        if self.vitesse and not self.occupe and QApplication.activeModalWidget() is None and not isinstance(QApplication.focusWidget(),(QLineEdit,QSpinBox)):
             self.pas(self.vitesse)
 
     def pas(self, n):
@@ -528,16 +563,54 @@ class Fenetre(QMainWindow):
         if not hasattr(self, "scroll") or self.e.get("mode") != "bord":
             return
         self.regler(0)
+        if i < 8:
+            self.dernier_onglet_bord=i
         if i != 8 and "carte" in self.e:
             self.agir({"type": "carte", "ouvrir": False})
         if i != 9 and "atelier" in self.e:
             self.atelier("fermer")
         if i == 8 and "carte" not in self.e:
-            self.agir({"type": "carte", "ouvrir": True})
+            self.agir({"type": "carte", "ouvrir": True, "dans": self.carte_jours})
         elif i == 9 and "atelier" not in self.e:
             self.atelier("montrer")
         else:
             self.afficher(force=True)
+
+    def voir_interieur(self):
+        self.onglets.setCurrentIndex(self.dernier_onglet_bord)
+
+    def basculer_style(self):
+        self.toile.style_bord="tuiles" if self.toile.style_bord=="detail" else "detail"
+        self.b_style.setText("Vue détaillée" if self.toile.style_bord=="tuiles" else "Style tuiles")
+        self.afficher(force=True)
+
+    def couche(self, genre, cle, visible):
+        couches=self.toile.couches_bord if genre=="bord" else self.toile.couches_carte
+        couches[cle]=visible
+        if self.toile.genre==genre or (genre=="bord" and self.toile.genre=="scene"):
+            self.afficher(force=True)
+
+    def centrer_equipier(self):
+        g=next((g for g in self.e.get("gens",[]) if g["nom"]==self.choisi),None)
+        if g and g.get("case"):
+            self.toile._auto_cadre=False
+            x,y=g["case"]
+            if self.toile.transform().m11()<1.3:
+                self.toile.resetTransform()
+                self.toile.scale(1.3,1.3)
+            self.toile.centerOn((x+.5)*TAILLE,(y+.5)*TAILLE)
+
+    def projeter(self,n):
+        self.regler(0)
+        self.carte_jours=n
+        self.projection.setValue(n)
+        self.agir({"type":"carte","ouvrir":True,"dans":n})
+
+    def selection_carte(self,cle,centrer=False):
+        self.toile.carte_selection=cle or None
+        if centrer:
+            self.toile.centrer_carte(cle)
+        self.afficher(force=True)
 
     def selectionner(self, nom):
         if nom:
@@ -599,6 +672,15 @@ class Fenetre(QMainWindow):
         self.regler(self.vitesse)
         onglet = self.onglets.currentIndex()
         genre = ("carte" if onglet == 8 and "carte" in e else "atelier" if onglet == 9 and "atelier" in e else mode) if bord else mode
+        self.b_interieur.setVisible(bord)
+        self.b_carte.setVisible(bord)
+        self.b_interieur.setEnabled(genre!="bord")
+        self.b_carte.setEnabled(genre!="carte")
+        self.options_bord.setVisible(genre in ("bord","scene"))
+        self.options_carte.setVisible(genre=="carte")
+        self.b_style.setVisible(genre in ("bord","scene"))
+        self.b_centrer.setVisible(genre=="bord")
+        self.toile.personne_selection=self.choisi
         self.toile.afficher(e, genre)
         journal = commandes(e) + "\n\n" + "\n".join(self.fil_alertes)
         if self.log.toPlainText() != journal:
@@ -787,9 +869,54 @@ class Fenetre(QMainWindow):
         self._label(l, "Les rapports sont affichés dans le journal inférieur. Ils ne révèlent pas les états cachés du moteur.")
 
     def _carte(self, l):
-        self._label(l, "Carte du système · positions connues", True)
-        self._bouton(l, "Date de projection (jours)", lambda: self.entier("Jours d'avance", lambda n: self.agir({"type":"carte","ouvrir":True,"dans":n}), maximum=4000))
-        self._arbre(l, self.e.get("carte", {}), "Astres, ports, habitats et navires")
+        c=self.e.get("carte",{})
+        self._label(l,"Carte du système · "+c.get("date",""),True)
+        self._label(l,"Cliquez un astre, un port ou un vaisseau. Molette : zoom ; glisser : déplacement.")
+        objets=objets_carte(self.e)
+        choix=next((x for x in objets if x[0]==self.toile.carte_selection),None)
+        b=c.get("bord",{})
+        if choix:
+            cle,genre,nom,o=choix
+            self._label(l,nom,True)
+            self._bouton(l,"Centrer sur "+nom,lambda:self.toile.centrer_carte(cle))
+            if genre!="bord" and b:
+                self._label(l,"Distance : "+distance_ua(math.hypot(o["x"]-b["x"],o["y"]-b["y"])))
+            fiches={"astre":("genre","region","orbite","gisements","sonde"),
+                    "port":("corps","ferme"),"habitat":("nature","population","nom_proprio","corps"),
+                    "navire":("nom_genre","nom_proprio","de","vers","charge","vitesse","arrivee","vu","fiabilite","delai","douteux"),
+                    "bord":("port","de","vers","vitesse","arrivee","portee")}
+            if genre=="navire" and o.get("douteux"):
+                self._label(l,"Nos capteurs ne confirment pas ce qu'il annonce.")
+            self._arbre(l,{k:o[k] for k in fiches[genre] if k in o and o[k] is not None},"Informations connues")
+        else:
+            self._label(l,"Aucun contact sélectionné.")
+        champ=QLineEdit(self.carte_filtre)
+        champ.setPlaceholderText("Chercher un astre, un port, un vaisseau…")
+        l.addWidget(champ)
+        liste=QTreeWidget()
+        liste.setHeaderLabels(["Nom","Genre","Distance"])
+        liste.setColumnWidth(0,165)
+        liste.setMinimumHeight(210)
+        l.addWidget(liste)
+        def remplir(f):
+            self.carte_filtre=f
+            liste.clear()
+            filtre=normaliser(f.strip())
+            resultats=[]
+            for cle,genre,nom,o in objets:
+                if (filtre and filtre not in normaliser(nom)) or (not filtre and genre!="navire"):
+                    continue
+                d=math.hypot(o["x"]-b.get("x",0),o["y"]-b.get("y",0))
+                resultats.append((d,cle,nom,o.get("nom_genre") or o.get("genre") or o.get("nature") or genre))
+            for d,cle,nom,genre in sorted(resultats)[:60]:
+                item=QTreeWidgetItem(liste,[nom,genre,distance_ua(d)])
+                item.setData(0,Qt.ItemDataRole.UserRole,cle)
+                if cle==self.toile.carte_selection:
+                    liste.setCurrentItem(item)
+        champ.textChanged.connect(remplir)
+        liste.itemClicked.connect(lambda item,col:self.selection_carte(item.data(0,Qt.ItemDataRole.UserRole),True))
+        remplir(self.carte_filtre)
+        self._bouton(l,"Notre vaisseau",lambda:self.selection_carte("bord",True))
 
     def _atelier(self, l):
         a = self.e.get("atelier", {})

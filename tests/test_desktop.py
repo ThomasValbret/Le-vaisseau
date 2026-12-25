@@ -85,5 +85,52 @@ class Desktop(unittest.TestCase):
         self.assertEqual(self.f.toile.genre, "bataille")
 
 
+    def test_vue_interieure_et_styles(self):
+        self.f.nouvelle()
+        self.app.processEvents()
+        t=self.f.toile
+        self.assertEqual(t.genre,"bord")
+        self.assertFalse(t.scene().itemsBoundingRect().isEmpty())
+        self.assertTrue(self.f.options_bord.isVisible())
+        self.assertGreater(t.viewport().width(),200)
+        self.assertGreater(t.transform().m11(),0)
+        self.f.b_style.click()
+        self.assertEqual(t.style_bord,"tuiles")
+        self.f.b_style.click()
+        self.assertEqual(t.style_bord,"detail")
+        self.f.boutons_bord["locaux"].click()
+        self.assertFalse(t.couches_bord["locaux"])
+        self.f.boutons_bord["locaux"].click()
+        self.assertTrue(t.couches_bord["locaux"])
+        self.assertFalse(t.grab().isNull())
+
+    def test_carte_couches_cadrages_projection_et_retour(self):
+        self.f.nouvelle("voyage")
+        self.f.b_carte.click()
+        self.app.processEvents()
+        t=self.f.toile
+        self.assertTrue(self.f.options_carte.isVisible())
+        self.assertEqual(len(self.f.boutons_carte),7)
+        self.assertTrue(any(i.data(0)=="orbites" for i in t.scene().items()))
+        self.f.boutons_carte["orbites"].click()
+        self.assertFalse(any(i.data(0)=="orbites" for i in t.scene().items()))
+        self.f.boutons_carte["orbites"].click()
+        t.cadrer_carte("systeme")
+        z=t.transform().m11()
+        t.cadrer_carte("proche")
+        self.assertGreater(t.transform().m11(),z)
+        t.cadrer_carte("route")
+        self.f.projeter(5)
+        self.assertEqual(self.f.carte_jours,5)
+        self.assertAlmostEqual(self.f.e["carte"]["jour"],self.f.e["jour"]+self.f.e["minute"]/1440+5)
+        self.f.selection_carte("bord",True)
+        self.assertEqual(t.carte_selection,"bord")
+        self.assertFalse(t.grab().isNull())
+        self.f.b_interieur.click()
+        self.assertEqual(t.genre,"bord")
+        self.assertNotIn("carte",self.f.e)
+        self.assertTrue(self.f.options_bord.isVisible())
+
+
 if __name__ == "__main__":
     unittest.main()
