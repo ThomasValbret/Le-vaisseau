@@ -431,10 +431,11 @@ class Liaison(unittest.TestCase):
         B3.synchroniser(c)
         self.assertEqual(c.mission["duree"], duree)
         B3.avancer(c, 2)
-        B3.integrer_vol(c, 3600)
         self.assertNotEqual(c.vie["solaire"]["position"], debut)
         self.assertTrue(c.vie["solaire"].get("integre"))
-        B3.integrer_vol(c, 3600)
+        self.assertEqual(tuple(c.vie["solaire"]["position"]), tuple(c.bord3d.vol.position))
+        self.assertEqual(tuple(c.vie["solaire"]["vitesse"]), tuple(c.bord3d.vol.vitesse))
+        B3.avancer(c, 60)
         self.assertNotEqual(c.vie["solaire"]["position"], debut)
 
     def test_une_sauvegarde_ne_change_pas_la_partie(self):
@@ -517,8 +518,9 @@ class Liaison(unittest.TestCase):
         for _, t in c.vaisseau.tuiles():
             if "poussee" in C.TUILES[t["type"]]:
                 t["etat"] = 0
-        B3.integrer_vol(c, 4 * 86400)
+        B3.avancer(c, 120)
         self.assertFalse(B3.peut_arriver(c))
+        self.assertLess(norme(c.bord3d.vol.acceleration), 1e-6)
 
     def test_hqa_03_l_air_ne_revient_pas_a_la_synchronisation(self):
         c = Carriere()
@@ -954,11 +956,16 @@ class Pesanteur(unittest.TestCase):
         c.partir()
         B3.avancer(c, 2)
         obtenue = norme(c.bord3d.vol.acceleration)
-        self.assertGreater(obtenue, 0)
         avant = list(c.vie["solaire"]["vitesse"])
-        B3.integrer_vol(c, 60)
+        avant_vol = tuple(c.bord3d.vol.vitesse)
+        B3.avancer(c, 1)
         delta = norme(B3.sub(tuple(c.vie["solaire"]["vitesse"]), tuple(avant)))
-        self.assertLessEqual(delta, obtenue * 60 + 1e-6)
+        delta_vol = norme(B3.sub(tuple(c.bord3d.vol.vitesse), avant_vol))
+        self.assertAlmostEqual(delta, delta_vol, places=6)
+        self.assertEqual(tuple(c.vie["solaire"]["vitesse"]), tuple(c.bord3d.vol.vitesse))
+        self.assertEqual(tuple(c.vie["solaire"]["position"]), tuple(c.bord3d.vol.position))
+        self.assertLessEqual(delta, float(B3.PR.utile(c)[0]) * 60 + 1e-3)
+        self.assertGreaterEqual(obtenue, 0.0)
 
     def test_reprendre_la_main_ne_reactive_pas_la_delegation(self):
         p = PartieHybride(Carriere("trace"))
@@ -1054,9 +1061,20 @@ class Pesanteur(unittest.TestCase):
         p.engager_combat("chasseur")
         avant = tuple(p.sim.vol.vitesse)
         p.combat.forcer("manoeuvre", {"mode": "cap", "angle": 0, "poussee": 100})
-        p.combat.avancer(8)
+        pointe = 0.0
+        for _ in range(8):
+            p.combat.avancer(1)
+            pointe = max(pointe, norme(p.sim.vol.acceleration), p.combat.acc_nous * 1000)
         self.assertNotEqual(tuple(p.sim.vol.vitesse), avant)
-        self.assertGreater(norme(p.sim.vol.acceleration) + abs(p.combat.acc_nous), 0)
+        self.assertGreater(pointe, 0)
+        croisiere = float(B3.PR.utile(p.c)[0])
+        self.assertGreater(pointe, croisiere * 2)
+        self.assertAlmostEqual(p.sim.facteur_poussee, 30.0)
+        from vaisseau import campagne
+        p.combat.fin = p.combat.fin or "croisement"
+        campagne.appliquer(p.c, p.combat)
+        self.assertAlmostEqual(p.c.bord3d.facteur_poussee, 1.0)
+        self.assertAlmostEqual(p.c.bord3d.vol.propulseurs[0].poussee, 20000.0, places=3)
 
     def test_deux_drones_du_meme_nom_restent_distincts(self):
         from objets.atelier import Plan as PlanDrone

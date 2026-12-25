@@ -14,6 +14,7 @@ from .arsenal import permis,choisir_tourelles
 from .regards import equipement
 from chantier.spatial3d import G,ZERO,qrot,unit,dot,cross,sub,add,mul,norme
 from chantier.personnes import au_combat, de
+from chantier import bord3d as B3
 from chantier import machines as M
 from chantier import propulsions as PR
 from chantier import sante as SANTE
@@ -147,6 +148,8 @@ class Combat3D(Bataille):
         if carriere is None:
             self.stocks["leurres"]=int(s.stock("leurres"))
             self.chaleur=clamp(s.chaleur*10)
+        if carriere is not None:
+            B3.regime_poussee(carriere, POUSSEE_COMBAT)
         self.origine=s.vol.position;self.temps_origine=s.vol.temps
         self.ex=unit(qrot(s.vol.attitude,s.plan.axe))
         ref=(0,0,1) if abs(self.ex[2])<.9 else (0,1,0)
@@ -224,10 +227,15 @@ class Combat3D(Bataille):
                 axe=unit(cross(avant,(0,0,1) if abs(avant[2])<.9 else (0,1,0)))
             omega=mul(axe,.035)
             if dot(avant,cible)>.999 and norme(v.omega)<.01:accel=mul(avant,min(norme(demande),12*G))
+        carriere=getattr(self.carriere,"c",None)
+        if carriere is not None:
+            B3.regime_poussee(carriere, POUSSEE_COMBAT)
         s.tenir(accel,omega)
         s.mode_radiateurs=self.ordres["radiateurs"]
         s.priorite_reparation=TUILE_DU_MODULE.get(self.ordres["reparer"],"")
         s.avancer(1)
+        if carriere is not None:
+            B3.suivre_vol(carriere, 1.0)
         v=s.vol
         d=sub(sub(v.position,self.origine),mul(self.vref,v.temps-self.temps_origine))
         dv=sub(v.vitesse,self.vref)

@@ -14,9 +14,9 @@ from . import pesanteur as PS
 from . import plan3d as P3
 from . import propulsions as PR
 from . import quarts as Q
-from math import cos, radians, sin, sqrt
+from math import acos, cos, radians, sin, sqrt
 
-from .spatial3d import AXES, G, Objet, Personne, Plan3D, Vol3D, add, cross, dot, mul, norme, sub
+from .spatial3d import AXES, G, Objet, Personne, Plan3D, Vol3D, add, cross, dot, mul, norme, qmul, qrot, sub, unit
 from .simulation3d import Simulation3D
 from societe import orbites as R
 
@@ -162,9 +162,132 @@ def delegation_navigation(c):
     return nav.get("delegation") or None
 
 
+def regime_poussee(c, facteur):
+    """Régime des tuyères. 1 en croisière ; le combat reprend le facteur historique."""
+    sim = getattr(c, "bord3d", None)
+    if sim is None:
+        return
+    facteur = float(facteur)
+    if float(getattr(sim, "facteur_poussee", 1.0) or 1.0) == facteur and all(
+        abs(p.poussee - _poussee_nominale(sim, p) * facteur) < 1e-6 for p in sim.vol.propulseurs if _poussee_nominale(sim, p)
+    ):
+        return
+    sim.facteur_poussee = facteur
+    sim._croisiere_force = None
+    for p in sim.vol.propulseurs:
+        base = _poussee_nominale(sim, p)
+        if base:
+            p.poussee = base * facteur
+
+
+def _poussee_nominale(sim, p):
+    m = sim.machines.get(p.source)
+    if m is None:
+        return 0.0
+    force = m.fiche.get("poussee") or m.fiche.get("jet") or m.fiche.get("lateral") or 0.0
+    return float(force) * 1000.0
+
+
+def placer_vol_solaire(c):
+    """Le vol 3D prend la position solaire déjà commencée. Il ne la recalcule pas à part."""
+    solaire = placer_solaire(c)
+    sim = getattr(c, "bord3d", None)
+    if not solaire or sim is None or not solaire.get("integre"):
+        return solaire
+    if solaire.get("vol_solaire"):
+        return solaire
+    sim.vol.position = tuple(solaire["position"])
+    sim.vol._vitesse(tuple(solaire["vitesse"]))
+    sim.vol.champ = None
+    solaire["vol_solaire"] = True
+    return solaire
+
+
+def suivre_vol(c, secondes):
+    """La position solaire est celle du vol. Un pas sans volume garde l'ancien calcul de jours."""
+    solaire = placer_vol_solaire(c)
+    sim = getattr(c, "bord3d", None)
+    if not solaire or sim is None or not solaire.get("vol_solaire"):
+        return False
+    solaire["secondes"] = float(solaire.get("secondes") or 0.0) + float(secondes)
+    solaire["position"] = list(sim.vol.position)
+    solaire["vitesse"] = list(sim.vol.vitesse)
+    solaire["jour"] = c.jour
+    solaire["delegation"] = delegation_navigation(c)
+    return True
+
+
+def direction_poussee(c):
+    """Direction inertielle de la poussée de rendez-vous, ou None si rien n'est à corriger."""
+    solaire = c.vie.get("solaire")
+    vers = (c.mission.get("contenu") or {}).get("vers") if c.mission else None
+    if not solaire or not vers or "position" not in solaire:
+        return None
+    secondes = float(solaire.get("secondes") or 0.0)
+    dest, vdest = _port(c, vers, float(solaire.get("jour0") or c.jour) + secondes / 86400.0)
+    rel = sub(tuple(dest), tuple(solaire["position"]))
+    dist = norme(rel)
+    if dist <= 5000.0:
+        # Près du port, on annule d'abord la vitesse relative.
+        ecart = sub(tuple(vdest), tuple(solaire["vitesse"]))
+        if norme(ecart) > 0.2:
+            return unit(ecart)
+        if dist <= 1.0:
+            return None
+    poussee = float(PR.utile(c)[0] or 0.0) or 1e-6
+    vmax = sqrt(max(0.0, 2.0 * poussee * max(dist - 400.0, 0.0)))
+    if dist < 5000.0:
+        vmax = max(vmax, min(1.5, dist / 600.0))
+    voulu = add(tuple(vdest), mul(rel, min(vmax, dist / 60.0) / dist))
+    ecart = sub(voulu, tuple(solaire["vitesse"]))
+    return unit(ecart) if norme(ecart) > 1e-6 else None
+
+
+def _viser(sim, direction, taux=0.035, pas=10.0):
+    """Tourne l'axe de poussée vers la direction, sans dépasser le taux de giration."""
+    axe = qrot(sim.vol.attitude, sim.plan.axe)
+    if norme(axe) < 1e-9 or norme(direction) < 1e-9:
+        return False
+    axe, direction = unit(axe), unit(direction)
+    align = max(-1.0, min(1.0, dot(axe, direction)))
+    seuil = 0.9995 if getattr(sim, "_approche", False) else 0.995
+    if align >= seuil:
+        sim.vol.omega = (0.0, 0.0, 0.0)
+        return True
+    angle = acos(align)
+    tour = min(angle, taux * pas)
+    pivot = cross(axe, direction)
+    if norme(pivot) < 1e-9:
+        pivot = cross(axe, (0.0, 0.0, 1.0) if abs(axe[2]) < 0.9 else (0.0, 1.0, 0.0))
+    pivot = unit(pivot)
+    # Rotation inertielle : le quaternion se compose à gauche.
+    demi = tour / 2.0
+    q = (cos(demi), *mul(pivot, sin(demi)))
+    attitude = qmul(q, sim.vol.attitude)
+    n = norme(attitude) or 1.0
+    sim.vol.attitude = tuple(x / n for x in attitude)
+    sim.vol.omega = (0.0, 0.0, 0.0)
+    axe = qrot(sim.vol.attitude, sim.plan.axe)
+    return norme(axe) > 1e-9 and dot(unit(axe), direction) >= seuil
+
+
+def _cap_a_prendre(c):
+    """Écart, en radians, entre l'axe de poussée et la direction de rendez-vous."""
+    sim = getattr(c, "bord3d", None)
+    direction = direction_poussee(c)
+    if sim is None or direction is None or consigne_poussee(c) < 0.002:
+        return 0.0
+    axe = qrot(sim.vol.attitude, sim.plan.axe)
+    if norme(axe) < 1e-9:
+        return 0.0
+    return max(0.0, 1.0 - dot(unit(axe), direction))
+
+
 def integrer_vol(c, secondes):
-    """Avance la position solaire avec la poussée réellement obtenue."""
+    """Enregistre le vol. Avec le volume, la position solaire est celle de Vol3D."""
     if secondes <= 0 or not c.mission:
+        return
+    if suivre_vol(c, secondes):
         return
     solaire = placer_solaire(c)
     if not solaire:
@@ -172,23 +295,13 @@ def integrer_vol(c, secondes):
     vers = (c.mission.get("contenu") or {}).get("vers")
     if not vers:
         return
-    # Le plan historique peut couper la poussée en dérive. Le rendez-vous, lui, demande encore de freiner.
+    # Sans volume, le plan historique peut encore estimer le trajet.
     delegation = delegation_navigation(c)
-    poussee = 0.0
-    limite = float(PR.utile(c)[0] or 0.0) if delegation else 0.0
-    sim = getattr(c, "bord3d", None)
-    if sim is not None:
-        # La poussée historique borne. Elle ne remplace pas la force obtenue.
-        obtenue = norme(sim.vol.acceleration)
-        poussee = min(limite, obtenue) if limite else 0.0
-    elif delegation:
-        poussee = limite
+    poussee = float(PR.utile(c)[0] or 0.0) if delegation else 0.0
     moteurs = [t for _, t in c.vaisseau.tuiles() if "poussee" in CT.TUILES[t["type"]] and t["etat"] >= 300]
     if not moteurs or sum(_reserves(c)["ergols"].values()) <= 1e-6 or not delegation:
         poussee = 0.0
     solaire["secondes"] = float(solaire.get("secondes") or 0.0)
-    jour = float(solaire.get("jour0") or c.jour) + solaire["secondes"] / 86400.0
-    dest, vdest = _port(c, vers, jour)
     pos = list(solaire["position"])
     vel = list(solaire["vitesse"])
     reste = float(secondes)
@@ -198,7 +311,6 @@ def integrer_vol(c, secondes):
         rel = sub(tuple(dest), tuple(pos))
         dist = norme(rel)
         if poussee > 0 and dist > 1.0:
-            # Vitesse de rapprochement que l'on peut encore annuler avant le port.
             vmax = sqrt(max(0.0, 2.0 * poussee * max(dist - 400.0, 0.0)))
             if dist < 5000.0:
                 vmax = max(vmax, min(1.5, dist / 600.0))
@@ -667,6 +779,16 @@ def _consigne(c):
     if g < 0.002:
         sim.arreter()
         return
+    placer_vol_solaire(c)
+    suivre_vol(c, 0.0)
+    etat = _rendez_vous(c)
+    sim._approche = bool(etat and etat[0] < 20000.0)
+    direction = direction_poussee(c)
+    if direction is not None and not _viser(sim, direction):
+        sim.arreter()
+        return
+    # Les tuyères converties ne tiennent pas le couple. La carrière garde l'attitude déjà visée.
+    sim.vol.omega = (0.0, 0.0, 0.0)
     axe = sim.plan.axe
     _croisiere(sim, tuple(a * g * G for a in axe))
     if sim.mode == "manuel" and not any(gaz > 0 for gaz, _ in sim.commandes.values()):
@@ -710,7 +832,7 @@ def _croisiere(sim, acc):
     masse = sim.vol.masse
     force = mul(acc, masse)
     deja = getattr(sim, "_croisiere_force", None)
-    if deja == force and sim.mode == "manuel" and sim.commandes and norme(sim.vol.omega) < 0.03 and any(g > 0 for g, _ in sim.commandes.values()):
+    if deja == force and sim.mode == "manuel" and sim.commandes and norme(sim.vol.omega) < 0.012 and any(g > 0 for g, _ in sim.commandes.values()):
         return
     colonnes = {}
     for p in sim.vol.propulseurs:
@@ -816,9 +938,15 @@ def avancer(c, minutes):
     synchroniser(c)
     avant = set(c.bord3d.alertes)
     reste = float(minutes) * 60.0
+    placer_vol_solaire(c)
     _consigne(c)
     while reste > 1e-9:
         h = min(PAS_CALME, reste)
+        if _cap_a_prendre(c) > 0.02:
+            h = min(h, 10.0)
+        etat = _rendez_vous(c)
+        if etat and (etat[0] < 20000.0 or etat[1] < 40.0):
+            h = min(h, 2.0)
         _consigne(c)
         try:
             c.bord3d.avancer(h)
@@ -828,6 +956,8 @@ def avancer(c, minutes):
             c.noter("Pas physique refusé : " + str(erreur))
             raise
         reste -= h
+        if c.mission and delegation_navigation(c):
+            c.bord3d.vol.omega = (0.0, 0.0, 0.0)
         integrer_vol(c, h)
     _reprendre_ergols(c)
     if c.bord3d.gaz:

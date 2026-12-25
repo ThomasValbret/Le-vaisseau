@@ -263,6 +263,7 @@ def appliquer(c, combat):
     if getattr(c, "bord3d", None) is not None:
         # Les tuiles ont changé. On reporte leurs états, sans reconstruire le vol.
         B3.projeter_degats(c)
+        B3.regime_poussee(c, 1.0)
     return lignes or ["Aucun dégât."]
 
 

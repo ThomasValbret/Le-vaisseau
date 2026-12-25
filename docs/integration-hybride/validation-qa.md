@@ -95,10 +95,21 @@ La suite complète n'a pas été relancée. Le résultat CI de `0c2d4e0` n'est p
 
 Sur la révision `586a018`, la pesée suit la poussée obtenue du volume. `tests.test_campagne.Accelerations`, le combat de page, la manœuvre de combat et `tests.test_espace` : succès. La suite complète n'a pas été relancée.
 
+## Lot vol et poussée de combat
+
+Essais ciblés sur l'arbre de ce lot, avant le commit :
+
+- le premier voyage Terre–Lune atteint l'enveloppe ;
+- la position solaire est celle de `Vol3D` ;
+- en combat, la poussée obtenue dépasse la croisière, puis les tuyères reviennent au régime de croisière ;
+- `tests.test_campagne.Accelerations`, le combat de page, l'axe de poussée, les modes de navigation et `tests.test_interface` : succès.
+
+La suite complète n'a pas été relancée.
+
 ## Non vérifié
 
 - Playtest humain.
 - Voyage de carrière minute par minute sur plusieurs années.
 - Un même combat sur la page et dans `--desktop`.
 - Suite complète sur la révision candidate.
-- La poussée de combat obtenue reste sous la poussée historique : les tuyères converties ne donnent pas les g du catalogue.
+- Retrait de `--texte` et du banc `Partie3D` : le lancement normal ouvre déjà la carrière ; ces exercices restent joignables.

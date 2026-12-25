@@ -104,6 +104,7 @@ class Simulation3D:
         self.cible_rotation=ZERO
         self.preparation=True
         self.machines={}
+        self.facteur_poussee=1.0
         self.masse_plan=plan.masse_ajoutee
         self.zones=[]
         self.zone_case={}
@@ -222,7 +223,9 @@ class Simulation3D:
                 except ValueError:continue
             p.source=m.uid;p.position=self.plan.position(m.case)
             if self.effets_techno and f.get("ejection") and f.get("carburant"):
-                p.poussee=force*1000;p.ejection=min(C*.999,f["ejection"]*1000)
+                p.poussee=force*1000*float(getattr(self,"facteur_poussee",1.0) or 1.0);p.ejection=min(C*.999,f["ejection"]*1000)
+            elif f.get("ejection") and f.get("carburant"):
+                p.poussee=force*1000*float(getattr(self,"facteur_poussee",1.0) or 1.0)
             nouveaux.append(p)
         # Anciennes tuyères d'essai libres, conservées mais explicitement signalées.
         for p in libres:
