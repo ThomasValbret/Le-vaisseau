@@ -37,6 +37,18 @@ class Physique3D(unittest.TestCase):
         self.assertGreater(v.omega[2],0)
         self.assertAlmostEqual(hypot(*v.attitude),1)
 
+    def test_orbite_et_chute_libre(self):
+        v=Vol3D(1000)
+        ch=ChampCentral(3.986004418e14,6371000)
+        rayon=6771000
+        v.orbite_circulaire(ch,rayon)
+        self.assertAlmostEqual(norme(v.vitesse),math.sqrt(ch.mu/rayon),places=6)
+        self.assertEqual(pesanteur(v,ZERO),ZERO)
+        v.avancer(120)
+        self.assertLess(abs(norme(v.position)-rayon),1)
+        self.assertEqual(v.acceleration,ZERO)
+        self.assertGreater(norme(pesanteur(v,(10,0,0))),0)
+
     def test_tambour_et_bottes(self):
         v=Vol3D(1000)
         t=Tambour((1,0,0),ZERO,math.sqrt(G/10)*60/(2*math.pi),0,10,5)
@@ -65,6 +77,13 @@ class Chantier3D(unittest.TestCase):
         copie=Plan3D.importer(json.loads(json.dumps(p.exporter())))
         self.assertEqual(copie.exporter(),p.exporter())
 
+    def test_jet_libre(self):
+        p=Plan3D()
+        p.cases[(0,0,0)]=Cellule()
+        p.cases[(1,0,0)]=Cellule("coque")
+        self.assertFalse(p.jet_libre((0,0,0),(-1,0,0)))
+        self.assertTrue(p.jet_libre((0,0,0),(1,0,0)))
+
     def test_protection(self):
         p=Plan3D(); p.budget=2000
         c=(0,0,0); p.cases[c]=Cellule(surfaces=[Surface((1,0,0))])
@@ -74,6 +93,8 @@ class Chantier3D(unittest.TestCase):
         p.poser(c,Objet("caisson",(1,0,0),950,"renforce","caisson"))
         p.attacher("A","caisson")
         self.assertFalse(p.risques(v))
+        v.acceleration=(0,5*G,0)
+        self.assertTrue(p.risques(v))
 
 
 if __name__=="__main__": unittest.main()

@@ -86,6 +86,23 @@ class Propulseur:
 
 
 @dataclass
+class ChampCentral:
+    """Champ de gravitation newtonien d'un corps sphérique, en champ faible."""
+    mu: float
+    rayon: float
+    centre: tuple = ZERO
+    def __post_init__(self):
+        self.centre=vec(self.centre)
+        if not (isfinite(self.mu) and isfinite(self.rayon) and self.mu>0 and self.rayon>0):
+            raise ValueError("Corps central invalide")
+    def acceleration(self,p):
+        d=sub(p,self.centre);r=norme(d)
+        if r<=self.rayon: raise ValueError("Collision avec le corps central")
+        if self.mu/(r*C*C)>1e-5: raise ValueError("Champ fort : modèle newtonien inapplicable")
+        return mul(d,-self.mu/r**3)
+
+
+@dataclass
 class Vol3D:
     masse_seche: float
     ergols: dict = field(default_factory=dict)
@@ -99,10 +116,13 @@ class Vol3D:
     acceleration: tuple = ZERO       # accélération propre, repère coque
     temps: float = 0.
     propre: float = 0.
+    centre_masse: tuple = ZERO
+    champ: ChampCentral | None = None
 
     def __post_init__(self):
         if not isfinite(self.masse_seche) or self.masse_seche<=0: raise ValueError("Masse sèche invalide")
         if not all(isfinite(v) and v>=0 for v in self.ergols.values()): raise ValueError("Ergols invalides")
+        self.centre_masse=vec(self.centre_masse)
         self.inertie=vec(self.inertie)
         if min(self.inertie)<=0: raise ValueError("Inertie invalide")
 
@@ -117,10 +137,32 @@ class Vol3D:
         f,m=ZERO,ZERO
         for p in self.propulseurs:
             fp=p.force() if self.ergols.get(p.carburant,0)>0 else ZERO
-            f=add(f,fp); m=add(m,cross(p.position,fp))
+            f=add(f,fp); m=add(m,cross(sub(p.position,self.centre_masse),fp))
         return f,m
 
+    def _vitesse(self,v):
+        b=norme(v)/C
+        if b>=1: raise ValueError("Vitesse supraluminique interdite")
+        self.u=mul(v,1/sqrt(1-b*b))
+
+    def orbite_circulaire(self,champ,rayon,normal=(0,0,1)):
+        """Conditions initiales d'une orbite circulaire, sans changer l'attitude."""
+        n=unit(normal)
+        if not isfinite(rayon) or rayon<=champ.rayon: raise ValueError("Orbite à l'intérieur du corps")
+        vitesse=sqrt(champ.mu/rayon)
+        if vitesse>=.01*C: raise ValueError("Orbite trop rapide pour le champ newtonien")
+        ref=(1,0,0) if abs(n[0])<.9 else (0,1,0)
+        radial=unit(sub(ref,mul(n,dot(ref,n))))
+        position=add(champ.centre,mul(radial,rayon))
+        champ.acceleration(position)
+        self.position=position; self._vitesse(mul(cross(n,radial),vitesse))
+        self.champ=champ
+
     def _pas(self,dt):
+        if self.champ:
+            if norme(self.vitesse)>=.01*C: raise ValueError("Gravitation extérieure : domaine newtonien dépassé")
+            self._vitesse(add(self.vitesse,mul(self.champ.acceleration(self.position),dt*self.gamma/2)))
+
         # Commande à poussée constante pendant un petit pas de temps propre.
         debits={}
         for p in self.propulseurs:
@@ -129,7 +171,7 @@ class Vol3D:
         f,m=ZERO,ZERO
         for p in self.propulseurs:
             fp=mul(p.force(),fractions[p.carburant])
-            f=add(f,fp); m=add(m,cross(p.position,fp))
+            f=add(f,fp); m=add(m,cross(sub(p.position,self.centre_masse),fp))
         masse_avant=self.masse
         for k,d in debits.items():
             self.ergols[k]=max(0.,self.ergols.get(k,0.)-d*dt*fractions[k])
@@ -164,6 +206,9 @@ class Vol3D:
         self.u=boost(du,u0)
         self.temps+=gamma*(dtemps+dot(v,dx)/C**2)
         self.propre+=dt
+        if self.champ:
+            if norme(self.vitesse)>=.01*C: raise ValueError("Gravitation extérieure : domaine newtonien dépassé")
+            self._vitesse(add(self.vitesse,mul(self.champ.acceleration(self.position),dt*self.gamma/2)))
 
     def avancer(self,dt):
         """dt en secondes propres ; sous-pas pour rotation et consommation."""
@@ -174,6 +219,9 @@ class Vol3D:
             a=norme(f)/self.masse
             alpha=norme(tuple(x/i for x,i in zip(m,self.inertie)))
             h=min(restant,2.,.05/max(norme(self.omega),1e-9),sqrt(.05/max(alpha,1e-9)),.005*C/max(a,1e-9))
+            if self.champ:
+                r=norme(sub(self.position,self.champ.centre))
+                h=min(h,.01*sqrt(r**3/self.champ.mu)/self.gamma)
             self._pas(h); restant-=h
 
     def exporter(self):
@@ -182,7 +230,8 @@ class Vol3D:
     @classmethod
     def importer(cls,d):
         d=dict(d); d["propulseurs"]=[Propulseur(**p) for p in d.get("propulseurs",[])]
-        for k in ("position","u","attitude","omega","alpha","acceleration","inertie"):
+        if d.get("champ"): d["champ"]=ChampCentral(**d["champ"])
+        for k in ("position","u","attitude","omega","alpha","acceleration","inertie","centre_masse"):
             if k in d: d[k]=tuple(d[k])
         return cls(**d)
 
@@ -217,8 +266,12 @@ def pesanteur(vol,p,tambour=None,v_rel=ZERO):
     contribution centrifuge + Coriolis et terme croisé avec la coque.
     Approximation de corps rigide à vitesses de rotation non relativistes.
     """
-    w=vol.omega; a=vol.alpha
-    g=mul(add(add(vol.acceleration,cross(w,cross(w,p))),add(cross(a,p),mul(cross(w,v_rel),2))),-1)
+    w=vol.omega; a=vol.alpha; r=sub(p,vol.centre_masse)
+    g=mul(add(add(vol.acceleration,cross(w,cross(w,r))),add(cross(a,r),mul(cross(w,v_rel),2))),-1)
+    if vol.champ:
+        local=add(vol.position,qrot(vol.attitude,r))
+        differentiel=sub(vol.champ.acceleration(local),vol.champ.acceleration(vol.position))
+        g=add(g,qrot((vol.attitude[0],*mul(vol.attitude[1:],-1)),differentiel))
     if tambour and tambour.contient(p):
         d=sub(p,tambour.centre); wd=tambour.omega
         g=add(g,sub(tambour.gravite(p),mul(cross(wd,v_rel),2)))
@@ -231,6 +284,7 @@ VARIANTES={
     "pont": {"nom":"Standard (pont)", "prix":1., "fixe":False, "charge":1.2},
     "arrime": {"nom":"Arrimé (6 faces)", "prix":1.35, "fixe":True, "charge":3.},
     "renforce": {"nom":"Renforcé (6 faces)", "prix":1.9, "fixe":True, "charge":6.},
+    "haute_g": {"nom":"Haute accélération (6 faces)", "prix":2.8, "fixe":True, "charge":12.},
 }
 PROTECTIONS={"fauteuil":(300,3.),"caisson":(950,8.)}
 
@@ -337,7 +391,7 @@ class Plan3D:
             if c[axe]!=source or cell.type=="exterieur": continue
             q=list(c); q[axe]=niveau
             n=tuple(sens if i==axe else 0 for i in range(3))
-            lot[tuple(q)]=Cellule(cell.type,cell.materiau,cell.nom,1000,cell.compartment if hasattr(cell,"compartment") else cell.compartiment,
+            lot[tuple(q)]=Cellule(cell.type,cell.materiau,cell.nom,1000,cell.compartiment,
                                    [Surface(n,cell.materiau)] if cell.type=="pont" else [])
         if not lot: raise ValueError("Tranche vide")
         self.cases.update(lot)
@@ -403,18 +457,35 @@ class Plan3D:
         g=self.gens[nom]
         if not type_: g.protection=""; return
         if type_ not in PROTECTIONS: raise ValueError("Protection inconnue")
-        if sum(o.type==type_ for o in self.cases[g.case].objets)<=sum(x.case==g.case and x.protection==type_ for x in self.gens.values() if x is not g):
-            raise ValueError("Aucun emplacement libre de ce type")
-        g.protection=type_
+        occupees={x.face for x in self.gens.values() if x is not g and x.case==g.case and x.protection}
+        o=next((o for o in self.cases[g.case].objets if o.type==type_ and o.face not in occupees),None)
+        if not o: raise ValueError("Aucun emplacement libre de ce type")
+        g.protection=type_;g.face=o.face
 
     def risques(self,vol):
         r=[]
         for g in self.gens.values():
             a=pesanteur(vol,self.position(g.case),self.tambour)
             charge=norme(a)/G
-            if charge>1.2 and PROTECTIONS.get(g.protection,(0,0))[1]<charge:
+            if charge<=1.2: continue
+            o=next((o for o in self.cases[g.case].objets if o.type==g.protection and o.face==g.face),None)
+            if not o or min(o.retenue,VARIANTES[o.variante]["charge"])<charge:
                 r.append(f"{g.nom} : {charge:.2f} g, protection insuffisante")
+            elif dot(a,mul(g.face,-1))<.8*norme(a):
+                r.append(f"{g.nom} : protection mal orientée par rapport à la charge")
         return r
+
+    def jet_libre(self,position,direction):
+        """Le jet est opposé à la force ; pas de mise à feu à travers la coque."""
+        c=mul(add(position,self.origine),1/PAS)
+        jet=mul(unit(direction),-1)
+        source=tuple(round(x) for x in c)
+        limites=self.bornes()
+        distance=2+sum(b-a+1 for a,b in limites)
+        for i in range(1,int(distance*8)):
+            q=tuple(int(x+.5) if x>=-.5 else -int(-x+.5) for x in add(c,mul(jet,i/8)))
+            if q!=source and q in self.cases: return False
+        return True
 
     def objets_incompatibles(self,vol):
         r=[]

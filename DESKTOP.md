@@ -48,3 +48,7 @@ python -m unittest tests.test_desktop
 ```
 
 Les tests Qt utilisent la plateforme offscreen et sont ignorés si PySide6 est absent. Le parcours humain et les mesures de performance restent à faire sur un bureau réel. Ne pas considérer l'existence des tests comme preuve de leur exécution.
+
+## Chantier expérimental 3D
+
+Sur la branche `quentin/playtest-3d`, ouvrir une partie puis cliquer **Atelier 3D** dans la barre supérieure. Voir [SPATIAL3D.md](SPATIAL3D.md) pour le périmètre, la physique, les commandes et les limites. La carrière est mise en pause ; l'atelier utilise une copie indépendante.

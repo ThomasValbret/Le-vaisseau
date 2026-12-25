@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (QDialog,QWidget,QVBoxLayout,QHBoxLayout,QGridLayo
 
 from chantier import contenu as CT, machines
 from chantier.spatial3d import (G,C,PAS,ZERO,AXES,NOMS_AXES,VARIANTES,PROTECTIONS,
-    Plan3D,Vol3D,Propulseur,Tambour,Objet,Cellule,Surface,add,sub,mul,dot,cross,unit,norme,pesanteur)
+    Plan3D,Vol3D,Propulseur,Tambour,ChampCentral,Objet,Cellule,Surface,add,sub,mul,dot,cross,unit,norme,pesanteur)
 
 FOND="#0c121c"
 COULEURS={"pont":"#526477","porte":"#d1a26d","sas":"#ad8154",
@@ -41,6 +41,13 @@ def importer_partie(jeu,e):
     carburants={k:max(0.,v*1000) for k,v in bilan["carburants"].items()}
     masse=max(1.,bilan["masse"]*1000)
     vol=Vol3D(max(1.,masse-sum(carburants.values())),carburants,masse_inertie(plan,masse))
+    poids=[]
+    for t in e["plan"]["tuiles"]:
+        f=CT.TUILES[t["type"]]
+        m=(f["volume"]*CT.MATERIAUX[t["materiau"]]["densite"]+f.get("composants",0)*.5)*1000
+        poids.append((m,plan.position((t["x"],t["y"],0))))
+    total=sum(m for m,p in poids)
+    if total: vol.centre_masse=tuple(sum(m*p[i] for m,p in poids)/total for i in range(3))
     for t in e["plan"]["tuiles"]:
         if t["couche"]!="equipement" or t["etat"]<300: continue
         f=CT.TUILES[t["type"]]
@@ -237,9 +244,17 @@ class Toile3D(QWidget):
             p.drawEllipse(q,4.5,4.5)
             if scale>22:
                 p.setPen(QColor("#eaf1f8")); p.drawText(q+QPointF(6,-3),g.nom)
+        # Propulseurs et axes de force en 3D.
+        for moteur in self.vol.propulseurs:
+            pos=mul(add(moteur.position,self.plan.origine),1/PAS)
+            if self.mode=="coupe" and abs(pos[self.axe]-self.niveau)>.51: continue
+            q=proj(pos); fin=proj(add(pos,mul(moteur.direction,.9)))
+            couleur="#ff9d67" if moteur.gaz else "#7491aa"
+            p.setPen(QPen(QColor(couleur),2)); p.drawLine(q,fin)
+            p.setBrush(QColor(couleur));p.drawEllipse(q,3,3)
         # Champ local dessiné comme un vecteur projeté, pas comme un faux sol.
         c=self.selectionnee if self.selectionnee in self.plan.cases else visibles[len(visibles)//2]
-        grav=pesanteur(self.vol,self.plan.position(c),self.plan.tambour)
+        grav=pesanteur(getattr(self,"prevu",self.vol),self.plan.position(c),self.plan.tambour)
         q=proj(c)
         if norme(grav)>.001:
             tip=proj(add(c,mul(unit(grav),1.25)))
@@ -249,7 +264,7 @@ class Toile3D(QWidget):
         titre="Perspective orthographique · bouton droit : rotation" if self.mode=="orbite" else f"Coupe {NOMS_AXES[self.angle]} · niveau {self.niveau}"
         p.drawText(14,24,titre)
         p.setPen(QColor("#9db2c5")); p.drawText(14,self.height()-36,f"Case 2 m · zoom {self.zoom:.2f}× · {len(visibles)} volumes visibles")
-        p.drawText(14,self.height()-15,f"Pesanteur locale : {norme(grav)/G:.3f} g · vecteur {texte_vec(mul(grav,1/G),3)} g")
+        p.drawText(14,self.height()-15,f"Pesanteur locale prévue : {norme(grav)/G:.3f} g · vecteur {texte_vec(mul(grav,1/G),3)} g")
         # Trièdre du repère de coque dans la vue.
         origine=QPointF(self.width()-61,self.height()-66)
         for v,col,nom in (((1,0,0),"#ee8b81","X"),((0,1,0),"#89d4a0","Y"),((0,0,1),"#85b9fa","Z")):
@@ -292,6 +307,7 @@ class Atelier3D(QDialog):
         self.equipage()
         self.propulsion()
         self.gravite()
+        self.orbites()
         self.pan.addStretch()
         self.message=QLabel();self.message.setWordWrap(True);l.addWidget(self.message)
         self.actualiser()
@@ -353,7 +369,7 @@ class Atelier3D(QDialog):
             prix=f["volume"]*m["densite"]*m["prix"]+f.get("composants",0)*CT.PRIX_COMPOSANT
             nom=f["nom"]
         variante=self.variante.currentData()
-        masse*=1 if variante=="pont" else 1.15 if variante=="arrime" else 1.35
+        masse*= {"pont":1.,"arrime":1.15,"renforce":1.35,"haute_g":1.7}[variante]
         return Objet(nom,self.face(self.face_montage),prix,variante,k,masse)
 
     def afficher_prix(self):
@@ -362,7 +378,13 @@ class Atelier3D(QDialog):
         except ValueError as e:self.prix.setText(str(e))
 
     def masse_change(self,avant):
-        self.vol.masse_seche=max(1.,self.vol.masse_seche+self.plan.masse_ajoutee-avant)
+        delta=self.plan.masse_ajoutee-avant
+        # Centre de masse estimé à partir de la zone ajoutée ou modifiée.
+        ancien=self.vol.masse
+        c=self.toile.selectionnee
+        pos=self.plan.position(c) if c in self.plan.cases else self.vol.centre_masse
+        self.vol.masse_seche=max(1.,self.vol.masse_seche+delta)
+        self.vol.centre_masse=mul(add(mul(self.vol.centre_masse,ancien),mul(pos,self.vol.masse-ancien)),1/self.vol.masse)
         self.vol.inertie=masse_inertie(self.plan,self.vol.masse)
 
     def ajouter_etage(self):
@@ -461,6 +483,8 @@ class Atelier3D(QDialog):
         p=self.vol.propulseurs[i];a,b=self.base_tuyere(p.axe)
         d=math.radians(self.deviation.value());z=math.radians(self.azimut.value())
         direction=add(mul(p.axe,math.cos(d)),mul(add(mul(a,math.cos(z)),mul(b,math.sin(z))),math.sin(d)))
+        if self.gaz.value() and not self.plan.jet_libre(p.position,direction):
+            raise ValueError("Jet obstrué par la structure : orientation impossible")
         p.regler(self.gaz.value()/100,direction);self.lire_moteur()
 
     def couper(self):
@@ -469,7 +493,7 @@ class Atelier3D(QDialog):
 
     def un_g(self):
         self.couper()
-        ps=[p for p in self.vol.propulseurs if p.axe==(-1.,0.,0.) and self.vol.ergols.get(p.carburant,0)>0]
+        ps=[p for p in self.vol.propulseurs if p.axe==(-1.,0.,0.) and self.vol.ergols.get(p.carburant,0)>0 and self.plan.jet_libre(p.position,p.axe)]
         f=sum(p.poussee for p in ps)
         if not f:raise ValueError("Aucun moteur axial alimenté")
         taux=min(1.,self.vol.masse*G/f)
@@ -482,6 +506,7 @@ class Atelier3D(QDialog):
         c=self.case(); k=self.carburant.currentData()
         p=Propulseur(f"Tuyère d'essai {len(self.vol.propulseurs)+1} {c}",self.plan.position(c),
             self.face(self.force_axe),self.force.value()*1000,self.ejection.value()*1000,k,self.angle_max.value())
+        if not self.plan.jet_libre(p.position,p.axe): raise ValueError("Le jet de la tuyère traverse la coque")
         # Prix et masse de prototype, affichés avant validation ; pas de cadeau caché.
         cout=100+5*self.force.value()+2*self.angle_max.value()
         masse=50+2*self.force.value()
@@ -505,6 +530,8 @@ class Atelier3D(QDialog):
         return v
 
     def avancer(self):
+        for p in self.vol.propulseurs:
+            if p.gaz and not self.plan.jet_libre(p.position,p.direction): raise ValueError("Jet obstrué : "+p.nom)
         v=self.prevision()
         r=self.plan.risques(v)
         if r:raise ValueError("Mise en sécurité nécessaire avant accélération : "+" ; ".join(r[:8]))
@@ -531,6 +558,21 @@ class Atelier3D(QDialog):
         self.plan.tambour=Tambour(self.face(self.tambour_axe),self.plan.position(c),self.rpm.value(),
             self.rayon_min.value(),self.rayon.value(),self.longueur.value())
 
+    def orbites(self):
+        l=self.groupe("Gravitation extérieure · orbite d'essai")
+        self.corps=self.liste(l,[("Terre",(3.986004418e14,6371000.)),("Lune",(4.9048695e12,1737400.)),("Mars",(4.282837e13,3389500.)),("Soleil",(1.3271244e20,695700000.))])
+        self.altitude=self.nombre(l,"Altitude (km)",400,.1,1e9,1)
+        self.normal_orbite=self.axe(l,"Normale du plan orbital")
+        self.normal_orbite.setCurrentIndex(4)
+        self.bouton(l,"Initialiser une orbite circulaire",self.orbite_circulaire)
+        self.bouton(l,"Retirer le champ extérieur",lambda:setattr(self.vol,"champ",None))
+        self.info_orbite=QLabel();self.info_orbite.setWordWrap(True);l.addWidget(self.info_orbite)
+
+    def orbite_circulaire(self):
+        mu,r=self.corps.currentData()
+        self.couper()
+        self.vol.orbite_circulaire(ChampCentral(mu,r),r+self.altitude.value()*1000,self.face(self.normal_orbite))
+
     def actualiser(self):
         if not hasattr(self,"info_vol"):return
         t=self.toile; c=t.selectionnee
@@ -538,6 +580,7 @@ class Atelier3D(QDialog):
         self.info.setText(f"{len(self.plan.cases)} volumes · {len(self.plan.gens)} personnes · devis {self.plan.budget:,.1f} crédits\n"
             f"{NOMS_AXES[t.angle]} : niveaux {a} à {b} · sélection {c if c is not None else 'aucune'}")
         v=self.prevision()
+        self.toile.prevu=v
         if c in self.plan.cases:
             cell=self.plan.cases[c];g=pesanteur(v,self.plan.position(c),self.plan.tambour)
             surfaces=", ".join(f"{s.normale} {s.materiau}{' ouvert' if s.ouverture else ''}" for s in cell.surfaces)
@@ -554,6 +597,9 @@ class Atelier3D(QDialog):
             +(f"ALERTE : {' ; '.join(r[:5])}" if r else "Protection des personnes : pas d'alerte au seuil de jeu."))
         g=self.plan.gens.get(self.personne.currentData())
         self.info_personne.setText(f"{g.nom} · case {g.case} · pieds {g.face} · bottes {'oui' if g.bottes else 'non'} · {g.protection or 'libre'}" if g else "Aucun équipier dans la copie.")
+        if hasattr(self,"info_orbite"):
+            ch=self.vol.champ
+            self.info_orbite.setText(f"Altitude : {(norme(sub(self.vol.position,ch.centre))-ch.rayon)/1000:,.2f} km · champ faible newtonien" if ch else "Vol en espace plat (pas de corps central).")
         self.afficher_prix()
 
     def sauver(self):
