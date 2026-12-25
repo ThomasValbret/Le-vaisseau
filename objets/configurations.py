@@ -23,10 +23,10 @@ class Configuration:
 
 
 CONFIGURATIONS = {c.id: c for c in (
-    Configuration("fixe", "Posé et vissé", ("poussee", "tambour", 1.5), 1.0, 1.0, None),
-    Configuration("sanglee", "Sanglé et fermé", ("poussee", "faible", "apesanteur", "tambour", 1.5), 1.25, 1.1, "sangles_poches"),
-    Configuration("renforcee", "Renforcé pour les fortes poussées", ("poussee", "forte", "tambour", 6.0), 1.6, 1.5, "cadre_poussee"),
-    Configuration("cardan", "Monté sur cardan", ("poussee", "faible", "apesanteur", "tambour", 1.5), 1.8, 1.3, "mobilier_cardan", True),
+    Configuration("fixe", "Posé et vissé", ("poussee", "tambour"), 1.0, 1.0, None, 1.5),
+    Configuration("sanglee", "Sanglé et fermé", ("poussee", "faible", "apesanteur", "tambour"), 1.25, 1.1, "sangles_poches", 1.5),
+    Configuration("renforcee", "Renforcé pour les fortes poussées", ("poussee", "forte", "tambour"), 1.6, 1.5, "cadre_poussee", 6.0),
+    Configuration("cardan", "Monté sur cardan", ("poussee", "faible", "apesanteur", "tambour"), 1.8, 1.3, "mobilier_cardan", 1.5, True),
     Configuration("integrale", "Pour toutes les pesanteurs", REGIMES, 2.8, 1.7, "mobilier_integral", 8.0, True),
 )}
 
