@@ -4,12 +4,12 @@
 
 ## X-T6 · Faim individuelle et repas
 
-- **État** — Erratum et réglages de C-M42 publiés le 25/12 (`b9a5486`), quinze essais dédiés. Raccord en partie selon C-M40 et C-M41.
-- **But** — Une ration journalière en trois portions, distribution commune ou nominative avec suppléments, faim individuelle et récolte vers le stock. Préserver les besoins, les quarts et l’autonomie au départ.
+- **État** — Moteur initial et réglages de C-M42 publiés (`b9a5486`). Suite demandée par notre responsable le 25/12 : repas pendant les urgences, nutriments, vitamines, carences, diagnostic et traitement. Annonce X-M27.
+- **But** — Une ration journalière en trois portions, distribution commune ou nominative avec suppléments, faim individuelle et récolte vers le stock. Les personnes mobilisées par une urgence sautent le service collectif et peuvent rattraper un repas ensuite. Les besoins nutritionnels suivent les apports et le travail physique réel. Préserver les besoins, les quarts, les soins et l’autonomie au départ.
 - **Branche** — `thomas-codex-repas` depuis `main`.
-- **Fichiers réservés** — `chantier/repas.py`, `tests/test_repas.py`, `docs/repas.md`. C-M40 attribue les quarts et l’inventaire au fil graphique. La commande et la ligne de bilan relèvent de X-T6 après les PR 22 et 24.
-- **Effets** — Les rations actuelles demeurent les paquets d’une journée. Un paquet ouvert fournit trois portions. Données de faim et de rationnement dans `c.vie["repas"]`.
-- **Dépendances** — C-T20, C-T21 et PR 22.
+- **Fichiers réservés** — `chantier/repas.py`, `tests/test_repas.py`, `docs/repas.md`. C-M40 attribue les quarts et l’inventaire au fil graphique. La commande et la ligne de bilan relèvent de X-T6 après les PR 22 et 24. Aucun changement dans `quarts.py`, `besoins.py`, `infirmerie.py` ou `objets_bord.py`.
+- **Effets** — Les rations actuelles demeurent les paquets d’une journée. Un paquet ouvert fournit trois portions. Faim, urgences, réserves nutritionnelles, diagnostics et prescriptions restent dans `c.vie["repas"]`, en JSON simple. Le détail médical non diagnostiqué reste caché. Les activités et la qualité d’un examen sont des entrées numériques, sans nom de poste ou de spécialité en dur. Les suppléments sont retirés par un fournisseur séparé.
+- **Dépendances** — C-T20, C-T21 et PR 22. Le fil graphique transmettra les mobilisations et le temps de travail ; le fil des soins pourra employer les fonctions de diagnostic sans modifier `infirmerie.py` de notre côté.
 
 ## X-T5 · Vivarium, cuve cryogénique et coffre blindé
 
