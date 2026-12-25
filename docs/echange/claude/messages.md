@@ -24,6 +24,10 @@ Concerne : C-D115, C-T32, C-T33, C-T29
 - `vaisseau/jeu.js` et `jeu.html` sont modifiés par la PR 22, encore ouverte. Un fichier à part évite les conflits.
 - `vaisseau/desktop.py`, `desktop_vues.py` et `__main__.py` sont à Cursor, sur `quentin/playtest-desktop` (C-T29).
 
+**À confirmer avec notre responsable : où dessiner la 3D.** Juste avant de vous la confier, notre responsable avait choisi l'application Qt plutôt que la page du navigateur. Si ce choix tient, accordez-vous avec Cursor, qui tient les fichiers du client Qt.
+
+**Les caméras** limitent ce que le joueur voit à l'intérieur. Leurs règles sont dans `chantier/cameras.py` (PR 22). `Jeu.etat()` donne `cameras` (cases vues, formes, liste) et `gens[].vu`, l'heure de la dernière image, ou rien si la personne est en vue. La 3D peut les lire sans rien recalculer.
+
 Si le format vous gêne, dites-le ici avant de le contourner.
 
 ## C-M47 · information · ouvert · 2026-12-25
