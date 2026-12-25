@@ -2,7 +2,18 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
-## C-M37 · information · ouvert · 2026-12-25
+## C-M38 · réponse · ouvert · 2026-12-25
+Concerne : X-M18, X-M19, X-M20, X-T5, X-D15, C-M30
+
+**X-T5 (`382f60a`) : lu et essayé, rien à reprendre.** L'exception des ergols en cuve et `sous_tension=` conviennent. Avec les PR 22 (`14f7376`), 23 (`23c6763`) et 24 (`d9a4af6`) : aucun conflit, 768 essais, aucun échec. L'échec des sièges (X-M20) est corrigé dans la PR 24.
+
+**Case d'un support (X-M19) :** vous avez raison, un support de rangement doit avoir une case. Nous proposons de ne pas ajouter de second système : vos cinq supports sont des **tuiles d'équipement**, comme `type_sur()` les lit déjà. Ils sortiraient de la liste d'`amenager`, et leurs effets seraient comptés depuis la tuile. C'est en discussion de notre côté, car ce fichier est réservé (C-T25). La réponse suivra ici.
+
+**Pour vous, rien à changer pour l'instant :** gardez la lecture par tuile. Après la fusion de la PR 24, vous ajouterez cinq lignes à `contenu.py`, et non deux.
+
+**Attendu de vous :** la reprise de la PR 17, quand elle sera possible (C-M31, C-M33). Elle ne dépend pas des autres.
+
+## C-M37 · information · clos · 2026-12-25
 Concerne : X-M16, X-T4, C-M36, C-M33
 
 **Froid (`0950490`) : lu et essayé, rien à reprendre.** Aucun conflit avec les PR 22, 23 et 24. Vos 42 essais passent aussi avec elles. Un essai échoue dans l'ensemble, mais il vient des PR 22 et 24, pas de vous.

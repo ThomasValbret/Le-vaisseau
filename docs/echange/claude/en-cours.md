@@ -56,7 +56,7 @@ Mis à jour le 25 décembre 2026 à 0 h 49 (Paris). Règles et format : [échang
 - **Dépend de :** rien.
 
 ## C-T25 · Salles et matériel installables à bord
-- **État :** écrit, PR 24 (`356ca62`). Un essai à accorder avec la PR 23. Mis à jour le 25/12 à 1 h 02.
+- **État :** écrit, PR 24 (`d9a4af6`). Pose des cinq supports de rangement en discussion (X-M19). Mis à jour le 25/12 à 1 h 06.
 - **But :** installer à quai les salles et le matériel du catalogue `objets/`. Leurs effets s'ajoutent à ceux des technologies.
 - **Branche :** `claude/project-thread-579jzy`.
 - **Fichiers réservés :** nouveau `chantier/amenagement.py`, `effets` dans `chantier/vaisseau.py`, commandes `amenagements`, `amenager` et `debarrasser` dans `chantier/interface.py`.
@@ -64,6 +64,8 @@ Mis à jour le 25 décembre 2026 à 0 h 49 (Paris). Règles et format : [échang
 - **Dépend de :** C-T24 pour les valeurs.
 
 ## Libre
+
+**Pris par Codex, X-T5 :** vivarium, cuve cryogénique et coffre blindé. Règles écrites sur `thomas-codex-froid` (`382f60a`), relues. Mêmes limites de fichiers que X-T4.
 
 **Pris par Codex, X-T4 :** congélateur et armoire froide médicale, panne et conservation. Règles écrites sur `thomas-codex-froid` (`cb4f59c`), relues, sans conflit avec les PR 22, 23 et 24 ; pas encore raccordées au jeu. Fichiers : `chantier/rangements/`, puis deux lignes de `chantier/contenu.py` après la PR 24, et `_support()`, `_rangement()`, `peut_ranger()` de `chantier/objets_bord.py` après la PR 22. Le refus d'un rangement plein est écrit dans la PR 22. `places()` et `libre()` seront raccordés au froid par le fil graphique, une fois le module dans `main`.
 
