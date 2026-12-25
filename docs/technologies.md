@@ -1,16 +1,21 @@
 # L'arbre des technologies
 
-1 400 technologies en 34 branches et 6 paliers : 958 écrites une par une, 442 génériques, dont 188 améliorations de moteurs et de réservoirs. Le code est dans [`technologies/`](../technologies), sans dépendance.
+1 400 technologies en 34 branches et 6 paliers : 968 écrites une par une, 432 génériques, dont 188 améliorations de moteurs et de réservoirs. Le code est dans [`technologies/`](../technologies), sans dépendance.
 
 ```
 python3 -m technologies 7                 # résumé de la partie n° 7
 python3 -m technologies 7 fiche titane    # une technologie en détail
+python3 -m technologies 7 depart          # ce qui existe en 2155 et ce qui reste à découvrir
 python3 -m technologies 7 siecle          # la chronique du monde, de 2155 à 2255
 python3 -m technologies page dossier      # la page pour parcourir l'arbre
 python3 -m unittest                       # les tests
 ```
 
 « File de technologie » a été compris dans les deux sens : un arbre où certaines choses ne se découvrent pas avant d'autres, et une file d'attente de recherche à bord.
+
+## La recherche par domaines
+
+Les 34 branches sont les domaines que l'on finance. Elles se rangent en sept filières (`catalogue.FILIERES`) : énergie et propulsion, matière et industrie, vivant, vie dans l'espace, information et machines, guerre, société. Ce qu'une technologie heurte en éthique est donné par `principes.heurts`. Qui finance, et avec quels scrupules, est décidé par `societe/`.
 
 ## Ce qui est fixe, ce qui est tiré
 
@@ -20,7 +25,8 @@ Les prérequis écrits ne bougent jamais. La graine de la partie décide du rest
 - ce qui aide la recherche, et combien d'heures elle demande ;
 - les **impasses** (19 à 31 pistes selon la partie), que l'on ne reconnaît qu'en ayant payé 40 % de l'étude ; l'échec éclaire une piste voisine ;
 - les technologies **fermées**, qu'aucun chemin n'atteint dans ce monde ;
-- ce que le monde sait déjà en 2155, soit environ 700 technologies, avec des trous différents dans l'armement, la défense, la guerre électronique et les drones ;
+- ce que le monde sait déjà en 2155, soit environ 620 technologies (tout ce qui est acquis ou courant, et 40 % du récent ; rien au-delà), avec des trous différents dans l'armement, la défense, la guerre électronique et les drones ;
+- où chacune est née : surtout sur Terre (50 %), puis Mars (25 %), la Lune et la Ceinture (10 % chacune) et Vénus (5 %). Ce qui est acquis ou courant s'est répandu partout, le récent n'est encore que dans son port d'origine ;
 - la filière de la première nef interstellaire ;
 - la façon dont les branches cachées se révèlent.
 

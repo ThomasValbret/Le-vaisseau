@@ -80,6 +80,13 @@ def dossier(c, nom=""):
             "au_repos": p.get("repos", 0) > c.jour, "avis": avis(c, nom)}
 
 
+def lisible(c, nom):
+    """Ce que l'écran en montre : les formations validées et une appréciation. Aucune note, aucun chiffre de compétence."""
+    d = dossier(c, nom)
+    return {"age": d["age"], "origine": d["origine"], "formations": [x.split(", mention")[0] for x in d.get("formations", d.get("diplomes", ()))],
+            "appreciation": d.get("appreciation") or next(t for seuil, t in MENTIONS if d["moyenne"] >= seuil).capitalize(), "service": d["service"], "avis": d["avis"], "decouvert": d.get("decouvert", [])}
+
+
 def vus(c):
     """Ce que tout le monde remarque à table, sans dire à quel point : (a, b, amis ou non)."""
     paires = []

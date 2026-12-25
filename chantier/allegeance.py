@@ -38,6 +38,8 @@ def refuse(c, lieu):
         return True
     if c.allegeance.get("masque"):  # on vous croit encore de l'ONU
         return False
+    if c.societe.get("capitaine", {}).get("acces", {}).get(lieu, -1) >= c.jour:  # accordé par radio, voir communications
+        return False
     f, a = C.LIEUX[lieu]["faction"], c.allegeance
     if a["statut"] == "onu" or f in ("Ceinture", a["camp"]):
         return False
@@ -260,6 +262,8 @@ def changer(c, statut, camp):
             grief(c, "drapeau", "vous avez quitté l'ONU sans leur demander", partent)
             lignes.append(f"{_liste(partent)} ne vous le {'pardonne' if len(partent) == 1 else 'pardonnent'} pas.")
     c.noter(lignes[0])
+    from . import cameras   # il lit les quarts, qui lisent ce module
+    cameras.changer_d_equipage(c, avant)
     if c.mission and refuse(c, c.mission["contenu"]["vers"]):
         lignes.append(c.detourner(refuge(c)))
     return lignes

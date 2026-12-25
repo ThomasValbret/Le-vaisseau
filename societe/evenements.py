@@ -45,6 +45,8 @@ FAITS = {
     "silence": ("industriel", 10, 55, "pouvoir", ("inspecter", "reparer"), ("saboter",)), "catastrophe": ("industriel", 6, 75, "aide", ("soigner", "evacuer", "reparer", "enqueter"), ("negocier", "saboter")), "accident": ("industriel", 4, 58, "aide", ("soigner", "evacuer", "reparer"), ("negocier",)),
     "raid": ("militaire", 7, 66, "proprio", ("proteger", "attaquer", "reparer"), ("escorter", "transporter")), "cache": ("militaire", 12, 60, "pouvoir", ("attaquer", "inspecter", "negocier"), ("evacuer", "livrer", "proteger")), "piratage": ("militaire", 5, 44, "pouvoir", ("enqueter", "proteger"), ("evacuer",)),
     "greve": ("social", 4, 52, "syndicat", ("transporter", "negocier", "livrer"), ("negocier", "livrer")), "refugies": ("social", 7, 64, "aide", ("evacuer", "soigner", "livrer"), ("inspecter",)), "usure": ("social", 9, 52, "aide", ("soigner", "livrer", "enqueter"), ("negocier",)),
+    "traite_humaine": ("social", 8, 60, "aide", ("enqueter", "evacuer", "transporter"), ("escorter", "proteger", "saboter")), "revolte_serfs": ("social", 9, 76, "aide", ("evacuer", "soigner", "negocier"), ("proteger", "attaquer", "negocier")),
+    "affranchissement": ("politique", 7, 42, "aide", ("transporter", "livrer", "evacuer"), ("negocier", "saboter")),
     "abandon": ("social", 5, 58, "aide", ("evacuer", "soigner"), ("inspecter",)), "deuil": ("social", 3, 34, "pouvoir", ("transporter", "proteger"), ("transporter",)),
 }
 REPOS = 8  # mois pendant lesquels une situation que l'on vient de régler ne revient pas

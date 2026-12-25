@@ -65,6 +65,11 @@ communs | air et eau en commun | impot | air_payant | s+5 g-6 b+4 | partage+1.3 
 marche | marché sans entraves | | impot | a+8 g+9 t+4 | partage-1.2 | tout se vend, et vite
 privatisation | services vendus | marche | | a+5 g+10 s-6 | partage-1.4 temps-0.3 | l'hôpital a un actionnaire
 air_payant | air au compteur | privatisation | communs | g+12 b-10 s-6 a+4 | partage-1.8 vie-0.8 | qui ne paie plus dort en scaphandre
+# Travail forcé
+travail_force | travail des prisonniers | | amnistie | a+3 r+7 e-4 g+4 | vie-1.1 liberte-0.9 | chaque prison a un carnet de commandes
+servitude | contrats de servitude | travail_force | affranchis assemblees | a+6 g+12 r+9 b-9 e-10 i-3 | vie-1.7 liberte-1.3 partage-0.9 | on signe pour sept ans, et personne n'a vu la fin d'un contrat
+marche_humain | vente des personnes | servitude | affranchis presse | a+6 g+15 r+13 b-13 e-15 s-6 i-5 | vie-2.3 liberte-1.8 partage-1.2 | les prix sont affichés sur le quai, entre l'eau et les pièces
+affranchis | nul n'appartient à personne | | servitude marche_humain | e+5 b+3 r-3 g-3 | vie+1.2 liberte+1.2 | qui pose le pied ici est libre, d'où qu'il vienne
 # École
 ecole | école gratuite partout | | | c+10 e+3 g-2 | partage+0.9 temps+0.7 | une classe dans chaque quartier, même au fond d'une mine
 etudes | études payées | ecole | | c+9 t+4 e+2 | temps+0.8 essor+0.4 partage+0.5 | on est payé pour apprendre jusqu'à vingt-cinq ans
@@ -96,6 +101,7 @@ salaires | salaires hauts | | journees | a+7 g-5 b+4 | partage+1 vie+0.4 | on se
 parts | parts aux salariés | salaires | | g-8 b+6 e+4 | partage+1.4 temps+0.4 | ceux qui travaillent votent
 journees | journées de quatorze heures | | salaires | a+3 b-8 s-6 c-4 | vie-1 partage-0.6 | on dort au poste
 dette | dette d'embauche | journees | | g+10 r+8 e-9 | partage-1.5 liberte-0.5 | on naît en devant déjà quelque chose
+dette_vendue | dettes revendues, avec ceux qui les doivent | dette | parts salaires | a+4 g+13 r+10 b-9 e-11 | vie-1.7 liberte-1.2 partage-1 | on change d'employeur sans l'apprendre, et de planète aussi
 ville_maison | ville de l'entreprise | | | a+4 r+5 g+2 | liberte-0.8 temps+0.3 | l'employeur est aussi le maire
 # Machines
 robots | machines à la place des gens | | main_humaine | a+6 g+6 b-4 | corps+0.4 vie-0.4 partage-0.5 | la relève n'arrive plus

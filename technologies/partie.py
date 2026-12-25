@@ -16,7 +16,7 @@ from .generiques import MAXIMUM  # noqa: F401  (réexporté pour les tests)
 HEURES = (20, 60, 120, 220, 400, 800)
 CHANCE_IMPASSE = 0.35
 CHANCE_DETOUR = 0.25
-CHANCE_CONNUE = 0.2          # une technologie récente (palier 3) est déjà connue du monde en 2155
+CHANCE_CONNUE = 0.4          # une technologie récente (palier 2) est déjà maîtrisée quelque part en 2155 ; au-delà, rien ne l'est
 CHANCE_GENERIQUE = 0.5       # un générique de premier rang est déjà courant en 2155
 # Les armes n'arrivent pas dans le même ordre d'une partie à l'autre : une partie de ce que l'on croirait acquis en 2155
 # manque encore, et chaque filière militaire avance à son rythme. Rien de tout cela ne touche la voie des étoiles.
@@ -144,7 +144,7 @@ class Arbre:
             if t.generique:
                 su = t.palier == 1 and r.random() < CHANCE_GENERIQUE
             else:
-                su = t.palier < 3 or t.palier == 3 and t.domaine != "interstellaire" and r.random() < CHANCE_CONNUE
+                su = t.palier < 2 or t.palier == 2 and t.domaine != "interstellaire" and r.random() < CHANCE_CONNUE
                 su = su and id_ not in self.en_retard
             if su:
                 connues.add(id_)
