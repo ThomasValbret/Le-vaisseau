@@ -10,25 +10,31 @@ ou force ; il peut aussi confier un pupitre à l'officier, ou à l'IA si elle en
 Bataille hérite de Combat : mêmes modules, même équipage, mêmes issues, donc mêmes conséquences.
 """
 
-from math import atan2, cos, degrees, hypot, radians, sin, sqrt
+from math import atan2, ceil, cos, degrees, hypot, radians, sin, sqrt
 
+from chantier.contenu import TUILES
+from chantier.propulsions import G
 from objets import armes as A
 from objets import detection as D
 from objets.catalogue import OBJETS
 
+from . import pesee as P
 from . import scenario as S
 from .arsenal import DEGATS, MISSILE, MISSILES, SERIE, arme, charger, choisir_tourelles, conduite, monture, permis
 from .combat import BROUILLE, CYBERS, IAS, MISSIONS, PIRATAGES, Combat
 from .escadrille import Escadrille
 from .moteur import ECHELLE, OrdreInvalide, clamp, pct
 from .regards import Regards, equipement
+from .sauvegarde import TUILE_DU_MODULE
 
 LUMIERE = 299_792        # km/s
 PAS = 120                # secondes d'un pas du combat par tableaux : ses cadences servent encore ici
 DEPART, CROISEMENT, VITESSE = 60_000, 5_000, 25.0    # km, km, km/s
 ECART = 30_000           # au-delà, et en s'éloignant, on ne se peut plus rien
 LIMITE = 6_000           # secondes
-POUSSEE_MAX = 60          # m/s² : au-delà, la structure cède
+POUSSEE_MAX = 60          # m/s², sans pesee.py pour dire ce que valent les corps et la structure
+DEMI_TOUR = 600          # s : un vaisseau sans tuyères finit toujours par tourner, sur ses gyroscopes
+ALIGNE = 15              # degrés : en deçà, le débattement des tuyères suffit
 POUSSEE_COMBAT = 30      # le régime de combat, rapporté à la poussée de route
 RAYON = 0.4              # km : ce qu'un missile rattrape en arrivant
 SILENCE = 600             # secondes : ce que tient un ordre de silence, si rien ne le rompt
@@ -105,7 +111,8 @@ def armes_du_bord(d, titres=()):
     poussee = 20 * n.get("moteur", 0) + 34 * n.get("moteur_plasma", 0)
     return {"tubes": 2 + 3 * lanceurs, "montures": choisir_tourelles(tourelles, sues, titres, voulu["tourelles"]), "soute": voulu["soute"], "sues": sorted(sues), "titres": sorted(titres), "canaux": 2 + 2 * n.get("antimissile", 0) + n.get("capteur", 0) // 2,
             "rapprochee": n.get("antimissile", 0), "charges": [k for k in MISSILES if permis(k, sues, titres)],
-            "acc": d.get("acceleration") or poussee / max(1, 5 * masse), "vision": equipement(sues, n.get("capteur", 0)), "tolere": d.get("tolere", 34), "translation": d.get("translation", 0)}
+            "acc": d.get("acceleration") or poussee / max(1, 5 * masse), "vision": equipement(sues, n.get("capteur", 0)), "tolere": d.get("tolere", 34), "translation": d.get("translation", 0),
+            "demi_tour": d.get("demi_tour", 0), "proue": d.get("proue", 0), "pesee": d.get("pesee")}
 
 
 class Mobile:
@@ -215,8 +222,14 @@ class Bataille(Regards, Escadrille, Combat):
         v = VITESSE * (850 + self._de("vitesse") % 300) / 1000
         self.nous = Mobile(0.0, 0.0, v * .5, 0.0)
         self.eux = Mobile(sqrt(DEPART ** 2 - passe ** 2), passe * cote, -v * .5, 0.0)
-        self.acc = max(.5, min(bord.get("tolere", 34), POUSSEE_MAX, bord["acc"] * POUSSEE_COMBAT * self._part("poussee", "manoeuvre") / ECHELLE)) / 1000    # km/s²
+        self.pesee = bord.get("pesee")               # les corps et la structure sous l'accélération, voir pesee.py
+        self.moteur = bord["acc"] * POUSSEE_COMBAT * self._part("poussee", "manoeuvre") / ECHELLE      # m/s² : ce que les machines savent donner
+        self.acc = max(.5, self.moteur if self.pesee else min(bord.get("tolere", 34), POUSSEE_MAX, self.moteur)) / 1000    # km/s²
+        self.arret = False                           # quelqu'un vient de tomber : on rend la main au capitaine
         self.cote = bord.get("translation", 0) / 1000   # ce que les tuyères ajoutent pour s'écarter d'un tir, moteurs coupés ou non
+        self.demi_tour, self.proue = min(DEMI_TOUR, bord.get("demi_tour", 0)), min(1, bord.get("proue", 0))   # secondes pour présenter la poupe à l'avant ; part de la poussée que donnent les moteurs de proue
+        self.nez = 0.0                               # degrés : où pointe la proue
+        self.tourne = 0                              # secondes avant de pouvoir pousser dans la direction voulue
         self.cap = {"mode": "balistique", "poussee": 0, "angle": 0}
         self.cap_lui = f["cap"]
         self.posture = "batteries"
@@ -281,7 +294,9 @@ class Bataille(Regards, Escadrille, Combat):
         if self.modes[k] == "ia" and self.ia_active():
             return IAS[self.ia]["competence"]
         u = self.postes.get(k)
-        return self.p.efficacite(u, PUPITRES[k]["competence"]) if u and self.p.equipage[u]["sante"] > 0 else 100
+        if not u or self.p.equipage[u]["sante"] <= 0:
+            return 100
+        return self.p.efficacite(u, PUPITRES[k]["competence"]) * (self.pesee.capacite(self.p.nom(u)) if self.pesee else ECHELLE) // ECHELLE
 
     def ia_sait(self, k):
         return self.ia_active() and IAS[self.ia]["competence"] >= PUPITRES[k]["seuil"]
@@ -317,6 +332,7 @@ class Bataille(Regards, Escadrille, Combat):
     def forcer(self, pupitre, ordre):
         """Un ordre direct du capitaine. L'officier s'y tient une minute avant de reprendre la main."""
         self._en_cours()
+        self._present()
         self._appliquer(pupitre, ordre)
         self.force[pupitre] = self.t + (SILENCE if "silence" in ordre else GARDE)
         self.propositions = [p for p in self.propositions if p["pupitre"] != pupitre]
@@ -642,6 +658,81 @@ class Bataille(Regards, Escadrille, Combat):
             acc = min(acc, 2 * z / t / t + z / t / 60)
         return signe * zx / z * acc, signe * zy / z * acc
 
+    def autoriser(self, g):
+        """Le capitaine valide g de plus que la limite de l'IA de bord, un par un."""
+        self._en_cours()
+        if not self.pesee:
+            raise OrdreInvalide("Rien à valider ici.")
+        self._present()
+        try:
+            self.pesee.valider(g)
+        except ValueError as e:
+            raise OrdreInvalide(str(e))
+        self._noter(f"Vous autorisez {g} g au-delà de la limite de l'IA de bord." if g else "L'IA de bord reprend sa limite d'accélération.")
+
+    def _present(self):
+        if self.pesee and self.pesee.capitaine_absent():
+            raise OrdreInvalide("Vous avez perdu connaissance. Vos officiers et l'IA de bord tiennent le vaisseau.")
+
+    def _peser(self, g):
+        """Les corps, puis le vaisseau. Vrai si le combat s'arrête là."""
+        p, groupes = self.pesee, {}
+        for nom, s in p.subir(g, P.PAS):
+            if s["rang"] >= 2:
+                groupes.setdefault(s["texte"], []).append(nom)
+            self.arret |= s["rang"] >= P.INCONSCIENT
+            if s["nom"] == "mort":
+                for u, q in self.p.equipage.items():
+                    if q["nom"] == nom:  # la carrière compte cette mort à part, voir pesee.solder
+                        q["sante"] = self.depart["sante"][u] = 0
+        for texte, noms in groupes.items():
+            self._noter(", ".join(noms[:5]) + (f" et {len(noms) - 5} autres" if len(noms) > 5 else "") + f" : {texte[0].lower() + texte[1:]}")
+        if p.capitaine_absent():
+            if p.plus:
+                p.valider(0)
+                self._noter("Vous perdez connaissance. L'IA de bord ramène la poussée à sa limite.")
+            for x in list(self.propositions):
+                self.valider(x["id"])
+        etats = lambda: {m: [t["etat"] for _, t in p.c.vaisseau.tuiles() if t["type"] == k] for m, k in TUILE_DU_MODULE.items()}
+        avant = etats()
+        r = p.contraindre(g, P.PAS)
+        if not r["abimees"] and not r["arrachees"]:
+            return False
+        for m, l in etats().items():  # les dégâts sont déjà sur les tuiles : le compte de départ baisse d'autant
+            if avant[m]:
+                perte = (sum(avant[m]) - sum(l)) // len(avant[m])
+                self.p.modules[m], self.depart["modules"][m] = clamp(self.p.modules[m] - perte), self.depart["modules"][m] - perte
+        noms = list(dict.fromkeys(TUILES[k]["nom"] for _, k in r["arrachees"]))
+        if noms:
+            self.arret = True
+            self._noter(f"À {g:.1f} g, le vaisseau perd des morceaux : ".replace(".", ",", 1) + ", ".join(noms[:4]).lower() + (f", et {len(noms) - 4} autres" if len(noms) > 4 else "") + ".")
+        elif self.t % 60 == 0:
+            self._noter(f"La structure gémit : {len(r['abimees'])} éléments souffrent.")
+        if r["rupture"]:
+            for u, q in self.p.equipage.items():
+                q["sante"] = clamp(q["sante"] - 400 - self._de("rupture", u) % 600)
+            self._finir("perdu", "La coque se déchire. Le vaisseau se disloque ; seul le plus gros morceau garde son air.")
+        return bool(self.fin)
+
+    def _orienter(self, ax, ay):
+        """On ne pousse que dans l'axe : il faut d'abord tourner la coque. Des moteurs de proue assez forts freinent sans se retourner."""
+        self.tourne = 0
+        if not (ax or ay):
+            return ax, ay
+        voulu = degrees(atan2(ay, ax))
+        ecart = (voulu - self.nez + 180) % 360 - 180
+        if not self.demi_tour:
+            self.nez = voulu
+            return ax, ay
+        if self.proue >= .5 and abs(ecart) > 180 - ALIGNE:
+            return ax * self.proue, ay * self.proue
+        pas = 180 / self.demi_tour
+        self.nez = (self.nez + max(-pas, min(pas, ecart))) % 360
+        if abs(ecart) <= ALIGNE:
+            return ax, ay
+        self.tourne = ceil((abs(ecart) - ALIGNE) / pas)
+        return 0.0, 0.0
+
     def avancer(self, secondes=1):
         """Joue le temps. Renvoie les évènements ; s'arrête s'il y en a un qui demande le capitaine."""
         if self.fin:
@@ -654,9 +745,10 @@ class Bataille(Regards, Escadrille, Combat):
             arrivees = [s for s in self.salves if s.camp == "ennemi" and s.id not in vues and self.vue(s)]
             for s in arrivees:
                 self._noter(f"Départ de missiles : {s.id}, {self._estime(s)} échos.")
-            if self.fin or nouvelles or arrivees:
+            if self.fin or nouvelles or arrivees or self.arret:
                 break
-        return {"journal": self.journal[debut:], "pause": bool(self.fin or [p for p in self.propositions if p["id"] not in connus]) or any(x.startswith("Départ de missiles") for _, x in self.journal[debut:])}
+        arret, self.arret = self.arret, False
+        return {"journal": self.journal[debut:], "pause": bool(self.fin or arret or [p for p in self.propositions if p["id"] not in connus]) or any(x.startswith("Départ de missiles") for _, x in self.journal[debut:])}
 
     def _seconde(self):
         self.t += 1
@@ -665,8 +757,13 @@ class Bataille(Regards, Escadrille, Combat):
         # Mouvements : seules les poussées changent les élans.
         pousse = min(self.cap["poussee"], 120) * self.p.modules["reacteur"] / ECHELLE / 100
         acc = self.acc * pousse * (1 if self.p.modules["passerelle"] >= 200 else .3)
-        self.acc_nous = acc
-        self.nous.avancer(*self._pousser(self.nous, self.eux, self.cap["mode"], acc, self.cap["angle"]))
+        if self.pesee:  # l'IA de bord retient les moteurs à la limite, plus ce que le capitaine a validé
+            acc = min(acc, self.pesee.permise / 1000)
+        elan = self._orienter(*self._pousser(self.nous, self.eux, self.cap["mode"], acc, self.cap["angle"]))
+        self.acc_nous = acc = min(acc, hypot(*elan)) if self.demi_tour else acc
+        self.nous.avancer(*elan)
+        if self.pesee and self.t % P.PAS == 0 and self._peser(acc * 1000 / G):
+            return
         force = 0 if self.controle >= BROUILLE and self.lui["piratable"] == ECHELLE else self.f["acc"] / 1000 * (.3 + .7 * self.ennemi / ECHELLE)
         self.acc_lui = force if self.cap_lui != "balistique" else force * .3
         self.eux.avancer(*self._pousser(self.eux, self.piste_nous or self.nous, "fuite" if self.ennemi < 500 and self.lui["rupture"] == 0 and self.cap_lui != "balistique" else self.cap_lui, force))
@@ -700,6 +797,7 @@ class Bataille(Regards, Escadrille, Combat):
         if m == "bord" or not self.drones:
             e.x, e.y, e.vx, e.vy = self.nous.x, self.nous.y, self.nous.vx, self.nous.vy
             self.eclaire = False
+            self._secouer_drones(0)
             return
         k = {"eclairage": .6, "attaque": 1.0}.get(m, .04)
         bx, by = self.nous.x + (self.eux.x - self.nous.x) * k, self.nous.y + (self.eux.y - self.nous.y) * k
@@ -710,6 +808,7 @@ class Bataille(Regards, Escadrille, Combat):
         wx, wy = bvx + dx / d * v - e.vx, bvy + dy / d * v - e.vy
         w = hypot(wx, wy) or 1
         e.avancer(wx / w * min(a, w), wy / w * min(a, w))
+        self._secouer_drones(min(a, w) * 1000 / 9.81)
         self.eclaire = m == "eclairage" and self.drones > 0 and e.distance(self.eux) < 30_000
 
     # --- Défense, des deux côtés ---------------------------------------------------------------------------------
@@ -1043,11 +1142,13 @@ class Bataille(Regards, Escadrille, Combat):
         produite, evacuee = self.bilan_chaleur()
         return {
             "t": self.t, "fin": self.fin, "adversaire": self.lui["nom"], "journal": self.journal[-80:],
-            "nous": {"x": self.nous.x, "y": self.nous.y, "vx": self.nous.vx, "vy": self.nous.vy, "acc": round(self.acc * 1e3, 2), "cap": self.cap, "posture": self.posture, "flanc": self.ordres["flanc"]},
+            "nous": {"x": self.nous.x, "y": self.nous.y, "vx": self.nous.vx, "vy": self.nous.vy, "acc": round(min(self.acc * 1e3, self.pesee.permise if self.pesee else 1e9), 2), "cap": self.cap, "posture": self.posture, "flanc": self.ordres["flanc"],
+                     "nez": round(self.nez) if self.demi_tour else None, "tourne": self.tourne, "demi_tour": round(self.demi_tour), "proue": round(100 * self.proue)},
+            "pesee": self.pesee and self.pesee.vue(self.moteur),
             "lui": {"x": lui.x, "y": lui.y, "vx": lui.vx, "vy": lui.vy, "flou": flou, "etat": "perdu de vue" if self.piste_lui else self._etat_lui(), "perdu": bool(self.piste_lui), "controle": self.controle,
                     "portee": max(self.arme_lui(x)["portee"] for x in self.montures_lui) if niveau > 1 else None, "defense": self.defense() if niveau > 1 else None, "texte": self.lui["texte"]},
             "distance": round(d), "vitesse": round(hypot(vx, vy), 1), "cap_lui": round(degrees(atan2(dy, dx))) % 360, "retard": round(d / LUMIERE, 2), "croisement": {"dans": round(t), "distance": round(passe)},
-            "salves": salves, "regards": self.vue_regards(), "drones": {"liste": self.vue_drones(), "nombre": self.drones, "mission": self.ordres["drones"], "x": self.escadrille.x, "y": self.escadrille.y},
+            "salves": salves, "regards": self.vue_regards(), "drones": {"g": round(self.g_drones, 1), "liste": self.vue_drones(), "nombre": self.drones, "mission": self.ordres["drones"], "x": self.escadrille.x, "y": self.escadrille.y},
             "soute": [{"cle": k, "nom": MISSILES[k]["nom"], "nombre": n, "texte": MISSILES[k]["texte"], **{c: MISSILES[k][c] for c in ("acc", "dv", "eclate", "degats", "tetes")}} for k, n in self.soute.items()],
             "tubes": [max(0, x - self.t) for x in self.tubes], "guides": self._guides(),
             "montures": [{**x, "nom": a["nom"], "texte": a["texte"], "vise": a["vise"], "attend": max(0, x["pret"] - self.t),

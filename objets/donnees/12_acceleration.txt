@@ -1,0 +1,34 @@
+# Supporter l'accélération : d'abord ce qui existe déjà, puis ce que l'on invente
+O | masque_g | Masque à pression positive | masque_pression, +respiration_assistee | l'air entre tout seul, il faut apprendre à le rendre [souffle_g+20] place=main
+O | antihypertenseur_g | Antihypertenseur de poussée | pharmacie_poussee, +antihypertenseur_cible | le cerveau à l'abri, les paupières plus lourdes [vaisseaux_g+25 conscience_g-10] place=poche
+O | vasopresseur_g | Vasopresseur de poussée | vasopresseurs, +injection_g | rester éveillé, et payer en migraines [conscience_g+20 vaisseaux_g-10] place=poche
+O | habit_g_integral | Habit compressif intégral | habit_integral, +tissus_techniques | une demi-seconde, et il serre partout [conscience_g+50 endurance_g+12] place=corps
+O | habit_g_eau | Habit d'eau | habit_liquide, +combinaison_climatisee | on clapote un peu en marchant [conscience_g+65 endurance_g+18 travail-3] place=corps
+O | habit_g_previent | Habit prévenant | habit_previent, +suivi_g | il serre, et l'on sait que le moteur va partir [conscience_g+90 endurance_g+22] place=corps
+O | gilet_souffle | Gilet et masque couplés | respiration_assistee, +masque_accorde | l'un pousse, l'autre retient [souffle_g+40] place=main
+O | masque_g_accorde | Masque accordé | masque_accorde, +capture_caillots | respire avec vous, jamais contre vous [souffle_g+60 vaisseaux_g+10] place=main
+O | exosquelette_poussee | Exosquelette de poussée | exosquelette_g, +exosquelettes, +mains_courantes_g | l'habit est cousu dedans, et l'on marche quand tous sont couchés [mobilite_g+80 conscience_g+40 travail-2] place=corps
+O | bracelet_g | Bracelet de seuil | suivi_g, +interfaces_peau | vert, orange, puis la voix de l'IA [endurance_g+6] place=poche
+M | vestiaire_g | Vestiaire de poussée | habit_integral, +habit_liquide, +habit_previent | chaque habit à la mesure de son porteur, réglé la veille [conscience_g+10] dans=pilotage
+M | sieges_poussee | Sièges couchés | siege_moule, +cabine_basculante | tout l'équipage regarde le plafond [endurance_g+15] dans=pilotage
+M | armoire_poussee | Armoire de poussée | pharmacie_poussee, vasopresseurs, +antihypertenseur_cible, +capture_caillots | ouverte une heure avant chaque départ [vaisseaux_g+15] dans=medical
+M | rail_marcheur | Mains courantes motorisées | mains_courantes_g, +exosquelette_g | on s'y accroche, elles avancent [mobilite_g+30] dans=pont
+M | injecteur_caillots | Injecteur de chasseurs | capture_caillots, +nanomedecine | un milliard de gardiens dans une ampoule [vaisseaux_g+45 souffle_g+10] dans=medical
+M | banc_coeur | Console des cœurs auxiliaires | coeur_auxiliaire, +vaisseaux_renforces | elle bat pour ceux qui ne battent plus [conscience_g+30] dans=medical
+M | berceaux_sommeil | Berceaux de poussée | sommeil_poussee, +hibernation_partielle | l'IA pilote, tout le monde dort [endurance_g+40 souffle_g+20 autorite-4] dans=dortoir
+M | moniteur_g | Moniteur de limite | suivi_g, +telemedecine, +sommeil_poussee | l'IA refuse au-delà, sauf ordre du capitaine [securite+5] dans=pilotage
+S | salle_basculante | Cabine basculante | cabine_basculante, +roulements_magnetiques | le plancher suit toujours le poids [endurance_g+25 mobilite_g+20 masse+2]
+S | centrifugeuse_bord | Centrifugeuse d'entraînement | centrifugeuse_g, +contraction_g, +gravite_rotation | dix minutes par semaine, et personne n'aime cela [endurance_g+15 fatigue+3 masse+2]
+S | bassin_total | Bassin d'immersion totale | immersion_totale, +respiration_liquide, +coeur_auxiliaire | ils ouvrent les yeux sous l'eau et font signe [endurance_g+110 souffle_g+90 moral-4 masse+5]
+P | instructeur_g | Instructeur de poussée | contraction_g, +centrifugeuse_g, +suivi_g | compte à voix haute, même évanoui [conscience_g+25 endurance_g+5] specialite=medecine
+P | calculiste_charges | Calculiste des charges | fixations_certifiees, +cadre_poussee, +jonctions_continues, +tenue_active | sait quelle pièce partira la première [tenue_g+8 securite+3] specialite=machines
+M | boulonnerie | Boulonnerie de structure | fixations_certifiees, +ancrages_souples | triée par charge, jamais par taille [tenue_g+5] dans=atelier
+M | cadre_moteur | Cadre de poussée | cadre_poussee, +jonctions_continues | le moteur pousse le squelette, pas la peau [tenue_g+18 masse+2] dans=moteur
+M | berceaux_souples | Berceaux souples | ancrages_souples, +tenue_active | l'armoire bouge d'un doigt, et reste là [tenue_g+12] dans=soute
+M | soudeuse_jonctions | Soudeuse de jonctions | jonctions_continues, +coque_monobloc | elle efface les coutures une par une [tenue_g+25] dans=atelier
+M | nerfs_coque | Nerfs de coque | tenue_active, +champ_tenue, +jumeau_structure | elle se crispe avant vous [tenue_g+35 energie-3] dans=coque
+S | four_cristal | Four à cristal géant | coque_monobloc, +solidification_microgravite | une poutre par mois, et sans éternuer [tenue_g+45 resistance+10]
+S | generateur_tenue | Générateur de cohésion | champ_tenue, +corps_porte | s'il s'arrête, on entend tout le vaisseau soupirer [tenue_g+60 energie-12]
+C | ossature_drone | Ossature à jonctions continues | jonctions_continues, +coque_monobloc | elle encaisse, le pilote un peu moins [masse=180 solidite=25]
+H | clinique_arteres | Clinique des artères | vaisseaux_renforces, +antihypertenseur_cible, +capture_caillots | trois jours d'attente, dix ans de garantie [sante+3 inegalites+1] risque=rejet
+H | piscine_profonde | Piscine d'immersion totale | immersion_totale, +vaisseaux_renforces | certains demandent à y rester [sante+1 corps+2] risque=noyade

@@ -28,7 +28,7 @@ PIECES = {
     "poste_triage": MEDICAL,
     "pharmacie_bord": MEDICAL,
     "tuile:atelier": MAINTENANCE,
-    "magasin_maintenance": MAINTENANCE,
+    "magasin_maintenance": MAINTENANCE | {"ergol"},
     "atelier_drones": MAINTENANCE,
     "tuile:cuisine": NOURRITURE,
     "garde_manger": NOURRITURE,
@@ -40,7 +40,7 @@ PIECES = {
     "tuile:archive": frozenset({"document"}),
     "chambre_sceaux": frozenset({"document"}),
     "tuile:armurerie": frozenset({"arme"}),
-    "local_volatils": frozenset({"materiau", "medicament"}),
+    "local_volatils": frozenset({"materiau", "medicament", "piece", "machine"}),
     "magasin_explosifs": frozenset({"explosif"}),
 }
 
@@ -56,6 +56,7 @@ CONSERVATION = {
 DANGERS = {
     "toxique": ("local_volatils", "un local de confinement"),
     "explosif": ("magasin_explosifs", "un magasin dédié aux explosifs"),
+    "radioactif": ("local_volatils", "un local équipé d’un coffre blindé"),
 }
 FIXATIONS = {
     "casier": "casier verrouillé avec calage",
@@ -81,6 +82,10 @@ SUPPORTS = {
     "rack_arrimage": Support("sangle", 500, 600, frozenset({"ambiant", "sec"})),
     "armoire_froide_medicale": Support("casier", 30, 50, frozenset({"froid"})),
     "armoire_froide_alimentaire": Support("casier", 60, 110, frozenset({"froid"})),
+    "congelateur": Support("casier", 60, 110, frozenset({"congele"})),
+    "vivarium": Support("casier", 40, 200, frozenset({"vivant"})),
+    "cuve_cryogenique": Support("berceau", 120, 100, frozenset({"cryogenique"}), frozenset({"explosif"})),
+    "coffre_blinde": Support("berceau", 500, 300, frozenset({"blinde"}), frozenset({"radioactif"})),
     "armoire_confinee": Support("berceau", 25, 30, dangers=frozenset({"toxique"})),
     "armoire_froide_confinee": Support("berceau", 20, 20, frozenset({"froid"}), frozenset({"toxique"})),
     "coffre_explosifs": Support("berceau", 40, 40, dangers=frozenset({"explosif"})),
@@ -88,9 +93,19 @@ SUPPORTS = {
 _SUPPORTS_PAR_PIECE = {
     "armoire_froide_medicale": frozenset({"tuile:medical", "pharmacie_bord", "bloc_operatoire"}),
     "armoire_froide_alimentaire": frozenset({"tuile:cuisine", "garde_manger"}),
+    "congelateur": frozenset({"garde_manger"}),
+    "vivarium": frozenset({"tuile:serre"}),
+    "cuve_cryogenique": frozenset({"magasin_maintenance"}),
+    "coffre_blinde": frozenset({"local_volatils"}),
     "armoire_confinee": frozenset({"local_volatils"}),
     "armoire_froide_confinee": frozenset({"local_volatils"}),
     "coffre_explosifs": frozenset({"magasin_explosifs"}),
+}
+_CATEGORIES_SPECIFIQUES = {
+    "vivarium": frozenset({"vivant"}),
+    "cuve_cryogenique": frozenset({"ergol"}),
+    "armoire_confinee": frozenset({"materiau", "medicament"}),
+    "armoire_froide_confinee": frozenset({"materiau", "medicament"}),
 }
 
 # Rangement d'essai sur une tuile existante, tant que les nouveaux supports ne
@@ -156,7 +171,15 @@ def peut_ranger(vaisseau, objet, case, *, emplacement=None):
         return "Catégorie de l’objet inconnue."
     if conservation not in CONSERVATION:
         return "Condition de conservation inconnue."
-    if danger in DANGERS and emplacement.piece != DANGERS[danger][0]:
+    # Une bouteille d'ergol cryogénique peut aller dans une cuve dédiée.
+    # Les autres objets classés explosifs gardent leur magasin.
+    ergol_en_cuve = (
+        danger == "explosif" and categorie == "ergol" and conservation == "cryogenique"
+        and emplacement.support == "cuve_cryogenique" and emplacement.piece == "magasin_maintenance"
+    )
+    if danger in DANGERS and emplacement.piece != DANGERS[danger][0] and not ergol_en_cuve:
+        if danger == "explosif" and categorie == "ergol" and conservation == "cryogenique":
+            return "Cet ergol exige une cuve cryogénique dédiée en local technique."
         return f"Cet objet exige {DANGERS[danger][1]}."
     if emplacement.piece == SOUTE and (conservation not in ("ambiant", "sec") or danger):
         return "Cet objet exige un local de conservation. La soute ordinaire est exclue."
@@ -164,6 +187,8 @@ def peut_ranger(vaisseau, objet, case, *, emplacement=None):
         return f"Ce local n’accepte pas les objets de la catégorie « {CATEGORIES[categorie]} »."
     if emplacement.support in _SUPPORTS_PAR_PIECE and emplacement.piece not in _SUPPORTS_PAR_PIECE[emplacement.support]:
         return "Ce support exige un autre type de local."
+    if emplacement.support in _CATEGORIES_SPECIFIQUES and categorie not in _CATEGORIES_SPECIFIQUES[emplacement.support]:
+        return f"Ce support n’accepte pas les objets de la catégorie « {CATEGORIES[categorie]} »."
 
     support = SUPPORTS[emplacement.support]
     if danger and (danger not in support.dangers or danger in emplacement.conditions_perdues):
