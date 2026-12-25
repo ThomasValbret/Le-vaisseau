@@ -1,5 +1,4 @@
 import unittest
-from unittest.mock import patch
 
 from chantier import acceleration as A
 from chantier import amenagement as AME
@@ -67,19 +66,18 @@ class Amenagements(unittest.TestCase):
     def test_un_objet_qui_a_sa_tuile_se_pose_au_chantier(self):
         c = riche()
         k = "congelateur"
-        self.assertIn(k, AME.catalogue(c))
-        with patch.dict(C.TUILES, {k: {**C.TUILES["cuisine"], "symbole": "?"}}):
-            self.assertNotIn(k, AME.catalogue(c))
-            for x in (50, 51):
-                c.vaisseau.placer((x, 50), k, "acier")
-            attendu = {g: n for g, n in OBJETS[k].ameliorees(sues(c.bord)).items() if g not in AME.DEJA}
-            self.assertEqual(AME.effets(c), attendu)  # deux tuiles comptent une fois
-            c._un_jour()
-            self.assertEqual(c.vaisseau.effets["rations"], attendu["rations"])
-            for x in (50, 51):
-                c.vaisseau.cases[x, 50]["equipement"]["etat"] = 0
-            c._un_jour()
-            self.assertNotIn("rations", c.vaisseau.effets)
+        self.assertIn(k, C.TUILES)
+        self.assertNotIn(k, AME.catalogue(c))
+        for x in (50, 51):
+            c.vaisseau.placer((x, 50), k, "acier")
+        attendu = {g: n for g, n in OBJETS[k].ameliorees(sues(c.bord)).items() if g not in AME.DEJA}
+        self.assertEqual(AME.effets(c), attendu)  # deux tuiles comptent une fois
+        c._un_jour()
+        self.assertEqual(c.vaisseau.effets["rations"], attendu["rations"])
+        for x in (50, 51):
+            c.vaisseau.cases[x, 50]["equipement"]["etat"] = 0
+        c._un_jour()
+        self.assertNotIn("rations", c.vaisseau.effets)
 
 
 if __name__ == "__main__":
