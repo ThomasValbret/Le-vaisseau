@@ -95,7 +95,7 @@ function afficherAccueil() {
     el("div", {className: "carte"}, el("h2", {textContent: "Scénarios d'essai"}), el("p", {className: "doux", textContent: "Ils utilisent le même moteur. Ils ne remplacent pas la carrière."}),
       ...(e.scenarios || []).map(s => el("div", {className: "ligne", style: "margin:6px 0"}, el("span", {style: "flex:1"}, el("b", {textContent: s.nom}), el("br"), el("span", {className: "doux", textContent: s.texte})), bouton("Ouvrir", () => demander({type: "partie", faire: "scenario", scenario: s.id, graine: graine.value.trim() || s.graine, fichier: fichier.value.trim() || "partie.json"}))))),
     el("div", {className: "carte"}, el("h2", {textContent: "Aide"}), el("p", {textContent: "Espace met en pause. Les touches 1 à 6 règlent l'allure. Le champ de commande accepte les ordres du bord : etat, postes, repas, gravite, monde, aide."}),
-      el("p", {className: "doux", textContent: "Ce que vous ne savez pas encore n'est pas affiché. Un dossier montre l'avis du second, pas le caractère secret."})));
+      el("p", {className: "doux", textContent: "Ce que vous ne savez pas encore n'est pas affiché. Un dossier montre les formations et une appréciation ; le reste se découvre."})));
 }
 function afficher() {
   if (!etat) return; if (enfonce) { attente = true; return; }
@@ -126,11 +126,21 @@ function commandement() {
     el("p", {className: "doux", textContent: "Ce bilan ne dit que ce que le bord sait. Il ne juge pas vos intentions."}));
   if (e.repas) r.push(el("h3", {textContent: "Service des repas"}), el("p", {textContent: `Distribution ${e.repas.mode}. Créneaux ouverts : ${e.repas.ouverts.join(", ") || "aucun"}. ${e.repas.servis} portions servies, ${e.repas.manques} manquantes.`}),
     el("div", {className: "ligne"}, bouton("Distribution collective", () => taper("repas collectif")), bouton("Paquets personnels", () => taper("repas personnel")), bouton("Fermer le déjeuner", () => taper("repas midi non")), bouton("Rouvrir le déjeuner", () => taper("repas midi oui"))));
+  r.push(...ordreCommun());
   r.push(el("h3", {textContent: "Ce que vous pouvez faire maintenant"}), el("div", {className: "ligne"},
     ...[["etat", "État du bord"], ["postes", "Postes"], ["capitaine", "Vous"], ["promotion", "Grade"], ["camp", "Pavillon"], ["besoins", "Besoins"], ["repas", "Repas"], ["gravite", "Pesanteur"], ["vie", "Vie à bord"], ["equipage", "Rôle"], ["technos", "Technologies"], ["port", "Offre du port"], ["contrats", "Contrats"], ["journal", "Journal"]].map(([cmd, nom]) => bouton(nom, () => taper(cmd)))));
   r.push(el("h3", {textContent: "Dernière réponse"}), ecrit(e.console.at(-1) || "Rien encore."));
   r.push(el("p", {className: "doux", textContent: "Les officiers et l'horaire tiennent le courant. Un ordre particulier se donne depuis le dossier."}));
   return r;
+}
+const commun = {poste: "", quoi: "rassembler", tache: ""};
+function ordreCommun() {   // la voix du capitaine à tout le bord, ou la voie des officiers
+  const o = etat.officiers, feu = etat.objets.alarmes.length, choix = {rassembler: "Me rejoindre", ...(Object.keys(etat.taches).length ? {tache: "Faire un travail"} : {}), repos: "Se reposer", ...(feu ? {eteindre: "Combattre le feu"} : {})}; if (!choix[commun.quoi]) commun.quoi = "rassembler";
+  if (!o.some(x => x.poste === commun.poste)) commun.poste = ""; if (!etat.taches[commun.tache]) commun.tache = Object.keys(etat.taches)[0]; const refaire = () => { vus.delete("panneau"); afficher(); };
+  return [el("h3", {textContent: "Donner un ordre"}), el("div", {className: "ligne"}, liste(commun.poste, {"": "À tout le vaisseau", ...Object.fromEntries(o.map(x => [x.poste, `Par ${x.nom}, ${x.titre.toLowerCase()} (${x.gens})`]))}, v => { commun.poste = v; refaire(); }, "À qui"),
+      liste(commun.quoi, choix, v => { commun.quoi = v; refaire(); }, "Ordre"), commun.quoi === "tache" ? liste(commun.tache, etat.taches, v => { commun.tache = v; refaire(); }, "Travail") : null,
+      bouton("Ordonner", () => homme("ordonner_a_tous", null, {poste: commun.poste, ordre: {quoi: commun.quoi, ...(commun.quoi === "tache" ? {tache: commun.tache} : {})}}), {className: "fort"})),
+    el("p", {className: "doux", textContent: commun.poste ? "Un officier choisit qui envoyer, et laisse dormir ceux qui ne sont pas de quart." : o.length ? "Tout le monde lâche son travail, même ceux qui dorment." : "Aucun officier à bord : votre voix atteint tout le monde, même ceux qui dorment."})];
 }
 function rapports() {
   return [el("h2", {textContent: "Rapports et réponses"}), ...(etat.console.slice(-8).map(t => ecrit(t))), el("h3", {textContent: "Journal"}), ...etat.journal.slice(-20).map(t => el("p", {textContent: t}))];
@@ -148,7 +158,7 @@ function afficherBord() {
   if (m && ["chantier", "flotte"].includes(onglet)) onglet = "port";
   if (onglet === "chantier") maj("panneau", [onglet, e.chantier, e.credits, pose], panneauChantier);
   else if (onglet === "flotte") maj("panneau", [onglet, e.flotte, e.vitrine], panneauFlotte);
-  else if (onglet === "commandement") maj("panneau", [onglet, e.capitaine, e.grade, e.mission, e.port, e.repas, e.gravite, e.besoins, e.bilan, e.console.at(-1)], commandement);
+  else if (onglet === "commandement") maj("panneau", [onglet, e.capitaine, e.grade, e.mission, e.port, e.repas, e.gravite, e.besoins, e.bilan, e.console.at(-1), e.officiers, e.objets.alarmes, commun], commandement);
   else if (onglet === "equipage") maj("panneau", [onglet, choisi, e.infirmerie, e.besoins, e.gens.map(g => [g.nom, g.fait, g.postes, g.repos, g.vu])], listeEquipage);
   else if (onglet === "dossier") { const g = personne(choisi); maj("panneau", [onglet, {...g, case: 0, trace: 0}, e.taches, e.elan.gens], () => dossier(g)); }
   else if (onglet === "travail") maj("panneau", [onglet, e.travail, e.rythme], travail);
@@ -175,10 +185,10 @@ function besoins() {
 }
 function listeEquipage() {
   return [...infirmerie(), ...besoins(), el("p", {className: "doux", textContent: `${etat.gens.length} personnes. Cliquez pour ouvrir un dossier et donner des ordres.`}),
-    el("table", {}, el("tr", {}, ["Nom", "Métier", "Moyenne", "En ce moment"].map(t => el("th", {textContent: t}))), etat.gens.map(g => {
+    el("table", {}, el("tr", {}, ["Nom", "Métier", "Appréciation", "En ce moment"].map(t => el("th", {textContent: t}))), etat.gens.map(g => {
       const r = el("tr", {className: "clic", tabIndex: 0, onclick: () => choisir(g.nom), onkeydown: ev => { if (ev.key === "Enter") choisir(g.nom); }, "aria-selected": g.nom === choisi},
         el("td", {}, el("div", {className: "qui"}, buste(g, g.nom === etat.capitaine), el("div", {}, el("b", {textContent: g.nom}), el("br"), el("span", {className: "doux", textContent: g.nom === etat.capitaine ? "capitaine" : g.postes[0] || g.grade})))),
-        el("td", {textContent: dire(g.specialite)}), el("td", {textContent: g.dossier.moyenne != null ? note(g.dossier.moyenne) : ""}), el("td", {textContent: g.fait, className: g.repos ? "mal" : g.vu ? "doux" : ""})); return r; }))];
+        el("td", {textContent: dire(g.specialite)}), el("td", {textContent: g.dossier.appreciation}), el("td", {textContent: g.fait, className: g.repos ? "mal" : g.vu ? "doux" : ""})); return r; }))];
 }
 function dossier(g) {
   if (!g) return [];
@@ -203,10 +213,10 @@ function dossier(g) {
   g.taches.forEach((k, i) => r.push(el("div", {className: "ligne"}, el("span", {style: "flex:1", textContent: `${i + 1}. ${etat.taches[k] || k}`}), bouton("↑", () => { const t = [...g.taches]; [t[i - 1], t[i]] = [t[i], t[i - 1]]; homme("affecter", g.nom, {taches: t}); }, {disabled: !i, "aria-label": "Faire plus tôt"}), bouton("✕", () => homme("affecter", g.nom, {taches: g.taches.filter(x => x !== k)}), {"aria-label": "Ne plus confier"}))));
   const plus = el("select", {"aria-label": "Tâche à confier"}, taches.filter(([k]) => !g.taches.includes(k)).map(([k, t]) => el("option", {value: k, textContent: t}))), quart = el("select", {"aria-label": "Quart", onchange: () => { const v = quart.value; quart.blur(); homme("horaire", g.nom, {quart: v}); }}, Object.entries(etat.quarts).map(([k, t]) => el("option", {value: k, textContent: "Quart du " + t, selected: k === g.quart})));
   r.push(el("div", {className: "ligne", style: "margin-top:4px"}, plus, bouton("Confier", () => homme("affecter", g.nom, {taches: [...g.taches, plus.value]})), quart));
-  const corps = etat.elan.corps[g.nom], faible = etat.elan.gens.find(x => x.nom === g.nom);
-  if (corps) r.push(el("h3", {textContent: "Accélération"}), el("p", {textContent: `Garde connaissance jusqu'à ${enG(corps[0])} sans équipement` + (corps[1] > corps[0] ? `, ${enG(corps[1])} avec ce que le bord fournit.` : ".")}), faible ? el("p", {className: "mal", textContent: faible.texte}) : "");
-  r.push(el("h3", {textContent: "Résultats académiques"}), table(["Matière", "Note"], Object.entries(d.notes || {}).map(([k, v]) => ligne(k, note(v)))));
-  if (d.diplomes?.length) r.push(el("p", {style: "margin-top:6px", textContent: "Diplômes : " + d.diplomes.join(", ") + "."}));
+  const faible = etat.elan.gens.find(x => x.nom === g.nom);
+  if (faible) r.push(el("h3", {textContent: "Accélération"}), el("p", {className: "mal", textContent: faible.texte}));
+  r.push(el("h3", {textContent: "Formations validées"}), ...d.formations.map(x => el("p", {textContent: x + "."})), el("p", {}, "Appréciation : ", el("b", {textContent: d.appreciation.toLowerCase()}), "."),
+    el("h3", {textContent: "Ce que vous avez découvert"}), ...(d.decouvert.length ? d.decouvert.map(x => el("p", {}, x.texte, el("span", {className: "doux", textContent: ` (${[x.par, x.jour && `jour ${x.jour}`].filter(Boolean).join(", ")})`}))) : [el("p", {className: "doux", textContent: moi ? "Vous vous connaissez." : "Rien encore. Parlez-lui, ou écoutez vos officiers."})]));
   if (d.service) r.push(el("p", {textContent: `Service : ${d.service.jours} jours, ${d.service.missions} missions, ${d.service.blessures} blessures.`}));
   if (d.avis) r.push(el("p", {className: "doux", textContent: `Le second : « ${d.avis} »`}));
   return r;
@@ -408,7 +418,7 @@ function panneaux(b) {
   const q = b.electronique, C = choixCombat, fini = !!b.fin, titre = (t, p) => el("h2", {}, t, p ? el("span", {className: "doux", style: "font-weight:400", textContent: `  ${p.qui}, ${pct(p.aisance)}` + (p.force ? `  (votre ordre tient encore ${p.force} s)` : "")}) : ""), pup = k => b.pupitres.find(p => p.cle === k), court = p => [p.qui, p.aisance, p.force > 0];
   if (!C) return;
   maj("p-pupitres", [b.pupitres.map(p => ({...p, force: 0})), b.ia, b.gens], () => [el("h2", {textContent: "Pupitres"}), el("p", {className: "doux", textContent: b.ia.muette ? "L'IA de bord est isolée : l'équipage tient tout à la main." : b.ia.competence ? `IA de bord : ${b.ia.nom}. Elle peut tenir les pupitres où son nom apparaît.` : "Aucune IA à bord : elle viendrait avec la technologie."}),
-    table(["Pupitre", "Tenu par", "Aisance", "Consigne"], b.pupitres.map(p => ligne(p.nom, p.mode === "ia" ? el("span", {className: "ia", textContent: "L'IA"}) : liste(p.uid, Object.fromEntries(b.gens.filter(g => g.valide).map(g => [g.uid, `${g.nom}, ${dire(g.metier)}`])), v => combat("affecter", {pupitre: p.cle, uid: +v}), "Qui tient : " + p.nom), el("span", {}, barre(p.aisance), " " + pct(p.aisance)), liste(p.mode, Object.fromEntries(Object.entries(C.modes).filter(([k]) => k !== "ia" || p.ia)), v => combat("confier", {pupitre: p.cle, mode: v}), "Consigne : " + p.nom))))]);
+    table(["Pupitre", "Tenu par", "Aisance", "Consigne"], b.pupitres.map(p => ligne(p.nom, p.mode === "ia" ? el("span", {className: "ia", textContent: "L'IA"}) : liste(p.uid, Object.fromEntries(b.gens.filter(g => g.valide).map(g => [g.uid, `${g.nom}, ${dire(g.metier)}`])), v => combat("affecter", {pupitre: p.cle, uid: +v}), "Qui tient : " + p.nom), el("span", {}, barre(p.aisance), " " + pct(p.aisance)), liste(p.mode, Object.fromEntries(Object.entries(C.modes).filter(([k]) => k === "ia" ? p.ia : k !== "officier" || p.officier)), v => combat("confier", {pupitre: p.cle, mode: v}), "Consigne : " + p.nom))))]);
   maj("p-salves", [b.salves.map(s => [s.id, s.echos, s.vrais, s.arrivee, s.vises, s.distance, s.reserve]), b.lui.etat, b.distance, b.lui.controle], () => [el("h2", {textContent: "Contacts et salves"}),
     table(["", "Distance", "Échos, état", "Vrais", "Arrivée", "Visés par", "Réserve"], [ligne(el("b", {style: "color:var(--eux)", textContent: b.adversaire}), km(b.distance) + (b.lui.flou ? ` ± ${km(b.lui.flou)}` : ""), b.lui.etat, "", b.croisement.dans ? duree(b.croisement.dans) : "s'éloigne", b.lui.defense != null ? `en arrête ${b.lui.defense}` : "?", b.lui.controle ? `piraté à ${pct(b.lui.controle)}` : ""),
       ...b.salves.map(s => ligne(el("b", {style: `color:var(--${s.camp === "nous" ? "nous" : "eux"})`, textContent: s.id, title: s.charge}), km(s.distance), s.echos, s.vrais ?? "?", s.froid ? "attend, à froid" : s.arrivee == null ? "passe au large" : duree(s.arrivee), s.vises ? `${s.vises} contre-missiles` : "", s.reserve != null ? `${s.reserve}\u00a0%` : ""))])]);

@@ -18,6 +18,14 @@ python3 -m vaisseau --combat     # exercice de combat dans le terminal
 La page s'ouvre dans votre navigateur, à une adresse visible de votre seul ordinateur. Ctrl+C dans le terminal arrête le jeu. Sous Windows, remplacez `python3` par `py`.
 
 
+## Commander
+
+L'onglet Commandement donne un ordre à tout le vaisseau, ou par un officier. À la voix du capitaine, tout le monde y va, même ceux qui dorment. Un officier n'engage que les siens, laisse dormir ceux qui ne sont pas de quart, sauf au feu, et n'envoie réparer que ses deux meilleurs.
+
+Un dossier montre les formations validées et une appréciation. Aucune note, aucun chiffre de compétence.
+
+En combat, seul un officier nommé peut décider seul à son pupitre. Sans lui, l'IA tient le pupitre si elle en est capable ; sinon, celui qui s'y trouve propose et le capitaine valide.
+
 ## Les caméras du bord
 
 Le capitaine ne voit de l'intérieur que ce que montrent les caméras, et ce qu'il a sous les yeux. Ailleurs, le plan garde la dernière image de chacun, avec son heure. Les murs, les portes et la fumée arrêtent le regard. Une caméra thermique voit à travers la fumée, mais ne reconnaît personne. L'état des machines et l'alarme incendie viennent de l'IA de bord : on sait quelle pièce brûle, pas où ni qui s'y trouve. Appeler quelqu'un à l'intercom dit où il est.

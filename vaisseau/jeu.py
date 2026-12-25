@@ -18,6 +18,7 @@ from chantier import besoins as B
 from chantier import cameras as CAM
 from chantier import carte as CA
 from chantier import contenu as C
+from chantier import dossiers as D
 from chantier import gravite as G
 from chantier import infirmerie as INF
 from chantier import intendance as INT
@@ -300,6 +301,11 @@ class Jeu:
             nom, moyen, delai = Q.ordonner(c, nom, d["ordre"], bool(d.get("ensuite")))
             if moyen == "messager":
                 self._ecrire(f"L'intercom est muet : l'ordre atteindra {nom} dans {delai} minutes.")
+        elif quoi == "ordonner_a_tous":
+            poste = d.get("poste") or None
+            ordre = d["ordre"] if d["ordre"].get("quoi") != "rassembler" else {"quoi": "aller", "case": c.vie["quarts"]["gens"][c.capitaine["nom"]]["case"]}
+            noms = Q.ordonner_a_tous(c, ordre, poste, bool(d.get("ensuite")))
+            self._ecrire((f"{c.postes[poste]} transmet : " if poste else "À tout le bord : ") + dire_ordre(ordre).lower() + ". " + (", ".join(noms) if poste else f"{len(noms)} personnes obéissent") + ".")
         elif quoi == "annuler":
             Q.annuler(c, nom, d.get("i"))
         elif quoi == "deplacer":
@@ -436,7 +442,7 @@ class Jeu:
              "gens": [self._personne(n, {p: C.POSTES[p]["nom"] for p, x in noms.items() if x == n}, vu["gens"][n], lieux) for n in q["gens"]],
              "travail": [{k: v for k, v in t.items() if k != "retard"} | {"retard": t["retard"] > 25} for t in Q.tableau(c)] if m else [], "rythme": c.vie["rythme"],
              "quarts": {k: f"{k}, lever à {v // 60} h" for k, v in Q.QUARTS.items()}, "taches": {k: t["nom"] for k, t in V.TACHES.items() if k in V.besoins(c)},
-             "infirmerie": INF.vue(c, plan), "objets": self._objets(plan, vu), "cameras": self._cameras(vu, lieux), "besoins": self._besoins(), "elan": self._elan(),
+             "infirmerie": INF.vue(c, plan), "objets": self._objets(plan, vu), "cameras": self._cameras(vu, lieux), "officiers": [{"poste": p, "titre": C.POSTES[p]["nom"], "nom": n, "gens": len(Q.service(c, p))} for p, n in noms.items() if n in c.equipage], "besoins": self._besoins(), "elan": self._elan(),
              "journal": [f"Jour {j} : {t}" for j, t in c.journal[-40:]], "choix": espace.choix()}
         if m:
             r["mission"] = {"titre": m["contenu"]["titre"], "de": m["contenu"]["de"], "vers": m["contenu"]["vers"], "jours": m["jours"], "duree": m["duree"], "ordre": m["contenu"].get("ordre", ""),
@@ -520,10 +526,7 @@ class Jeu:
         """Ce que le capitaine sait de quelqu'un : son dossier et ce qu'il voit. Jamais ce que la personne pense."""
         c, q = self.c, self.c.vie["quarts"]
         f, g = Q._fiche(c, nom), q["gens"][nom]
-        if hasattr(c, "dossier"):
-            dossier = c.dossier(nom)
-        else:  # en attendant le dossier complet
-            dossier = {"age": max(0, 2155 + c.jour // 365 - f["naissance"]) if "naissance" in f else None, "notes": {"Brevet de " + f["specialite"]: round(f["competence"] / 50), "Travaux pratiques": round(f["technique"] / 50)}, "diplomes": []}
+        dossier = D.lisible(c, nom)
         moyen, delai = Q.canal(c, nom)
         r = {"nom": nom, "grade": f["grade"], "specialite": f["specialite"], "postes": list(postes.values()), "dossier": dossier, "case": g["case"], "trace": g["trace"], "fait": Q.decrire(c, nom),
                 "ordre": g["ordre"] and dire_ordre(g["ordre"]), "file": [dire_ordre(o) for o in g["file"]], "en_chemin": [dire_ordre(m["ordre"]) for m in g["messages"]],

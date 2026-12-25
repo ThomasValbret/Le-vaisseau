@@ -2,6 +2,7 @@ import json
 import unittest
 
 from chantier import besoins as B
+from chantier import dossiers as D
 from chantier import intendance as INT
 from chantier import repas as RP
 from chantier import quarts as Q
@@ -269,6 +270,27 @@ class Besoins(unittest.TestCase):
         Q.avancer(c, 600, 30)
         c.passer(10)
         self.assertLess(max(RP.faim(c, n, INT.minute(c)) for n in c.vie["quarts"]["gens"]), 60)
+
+    def test_un_officier_n_envoie_que_les_siens(self):
+        c = neuve()
+        gens = c.vie["quarts"]["gens"]
+        ordre = {"quoi": "aller", "case": gens[c.capitaine["nom"]]["case"]}
+        c.vie["quarts"]["minute"] = 10 * 60
+        siens = Q.ordonner_a_tous(c, ordre, "machines")
+        self.assertTrue(siens)
+        self.assertTrue({c.equipage[n]["specialite"] for n in siens} <= {"machines"})
+        self.assertGreater(len(Q.ordonner_a_tous(c, ordre)), len(siens))
+        with self.assertRaises(Interdit):
+            Q.ordonner_a_tous(c, ordre, "armement")
+        with self.assertRaises(Interdit):
+            Q.ordonner_a_tous(c, {"quoi": "soigner", "cible": siens[0]})
+
+    def test_le_dossier_ne_montre_ni_note_ni_chiffre(self):
+        c = neuve()
+        d = D.lisible(c, next(iter(c.equipage)))
+        self.assertTrue(d["formations"])
+        self.assertEqual({"notes", "moyenne", "evaluation", "chantier", "competence"} & set(d), set())
+        self.assertNotIn("mention", " ".join(d["formations"]))
 
 
 if __name__ == "__main__":
