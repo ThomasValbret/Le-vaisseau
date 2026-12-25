@@ -32,10 +32,9 @@ class Cameras(unittest.TestCase):
     def test_un_mur_arrete_le_regard(self):
         c = neuve()
         k = K.de(c.vaisseau)[0]
-        piece = Q.Plan(c).piece
-        ici = piece[tuple(k["case"])]
-        vues = K.champ(tuple(k["case"]), 9, 90, k["vers"], K._murs(c.vaisseau), K._bord(c.vaisseau))
-        self.assertEqual({piece[x] for x in vues if x in piece}, {ici})
+        case, piece, murs, bord = tuple(k["case"]), Q.Plan(c).piece, K._murs(c.vaisseau), K._bord(c.vaisseau)
+        self.assertEqual({piece[x] for x in K.champ(case, 9, 360, 0, murs, bord) if x in piece}, {piece[case]})
+        self.assertGreater(len({piece[x] for x in K.champ(case, 9, 360, 0, murs, bord, 1) if x in piece}), 1)
 
     def test_hors_de_vue_on_garde_la_derniere_image(self):
         c = neuve()
@@ -53,9 +52,7 @@ class Cameras(unittest.TestCase):
         K.suivre(c)
         nom = next(iter(c.equipage))
         case = cacher(c, nom)
-        c.vaisseau.cameras = [{"case": list(case), "type": "camera_thermique", "vers": 0, "coupee": False}]
-        if "camera_thermique" not in K.types():
-            self.skipTest("autre catalogue")
+        c.vaisseau.cameras = [{"case": list(case), "type": "cam_incendie", "vers": 0, "coupee": False}]
         vu = K.suivre(c)
         self.assertIn(list(case), vu["chaleurs"])
         self.assertIsNotNone(vu["gens"][nom])
@@ -72,7 +69,7 @@ class Cameras(unittest.TestCase):
 
     def test_filmer_les_couchettes_coute_la_confiance(self):
         c = neuve()
-        type_ = next(iter(K.connus(c)))
+        type_ = K.SERIE
         lit = next(k for k, t in c.vaisseau.tuiles() if t["type"] == "couchette")
         nom = next(iter(c.equipage))
         avant, credits = c.equipage[nom]["confiance"], c.credits
@@ -84,6 +81,23 @@ class Cameras(unittest.TestCase):
             K.poser(c, type_, lit)
         K.couper(c, n)
         self.assertEqual(K.regard(c)[2][n]["panne"], "coupée sur votre ordre")
+
+    def test_la_camera_a_volet_ne_gene_pas(self):
+        c = neuve()
+        lit = next(k for k, t in c.vaisseau.tuiles() if t["type"] == "couchette")
+        nom = next(iter(c.equipage))
+        avant = c.equipage[nom]["confiance"]
+        K.poser(c, "cam_volet", lit)
+        self.assertEqual(c.equipage[nom]["confiance"], avant)
+
+    def test_le_casque_suit_son_porteur(self):
+        c = neuve()
+        K.suivre(c)
+        nom = next(iter(c.equipage))
+        case = cacher(c, nom)
+        c.vaisseau.cameras.append({"type": "cam_casque", "porteur": nom, "vers": 0, "coupee": False})
+        self.assertIsNone(K.suivre(c)["gens"][nom])
+        self.assertIn(case, K.regard(c)[0])
 
     def test_le_feu_cache_ne_donne_que_l_alarme(self):
         c = neuve()

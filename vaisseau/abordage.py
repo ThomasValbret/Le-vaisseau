@@ -102,7 +102,7 @@ class Abordage(Section):
                 self.coques[autour[0]].append(c)
         self.portes_en_marche = any(t["type"] == "transmissions" and t["etat"] >= EN_MARCHE for t in v["tuiles"])
         filment = v.get("cameras")                  # None : un plan qui n'en dit rien, où l'on voit tout
-        self.filmes = set(self.noms) if filment is None else {ou[x] for k in filment if not k["coupee"] and (x := tuple(k["case"])) in ou}
+        self.filmes = set(self.noms) if filment is None else {ou[x] for k in filment if not k["coupee"] and (x := tuple(k.get("case", ()))) in ou}
 
     def _piece(self, *types):
         for type_ in types:

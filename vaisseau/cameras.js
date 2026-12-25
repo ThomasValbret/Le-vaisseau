@@ -14,7 +14,7 @@ function dessinerVoile() {   // le plan reste connu ; ce qui s'y passe, non
 }
 function dessinerCameras() {
   if (!etat.cameras) return; const {g, T} = rendu, ouvert = onglet === "cameras"; if (!ouvert && T < 16 * rendu.dpr) return;
-  for (const c of etat.cameras.liste) { const a = rendu.px(c.case[0] + .5), b = rendu.py(c.case[1] + (ouvert ? .5 : .2)), r = T * (ouvert ? .3 : .16), ton = c.panne ? "#ff7d5c" : c.intime ? "#f0c75e" : "#7fd8ff", v = c.vers * Math.PI / 180, m = Math.min(c.angle, 360) * Math.PI / 360;
+  for (const c of etat.cameras.liste) { if (!c.case) continue; const a = rendu.px(c.case[0] + .5), b = rendu.py(c.case[1] + (ouvert ? .5 : .2)), r = T * (ouvert ? .3 : .16), ton = c.panne ? "#ff7d5c" : c.intime ? "#f0c75e" : "#7fd8ff", v = c.vers * Math.PI / 180, m = Math.min(c.angle, 360) * Math.PI / 360;
     if (ouvert && !c.panne) { g.fillStyle = ton + (c.n === camera.choisie ? "55" : "26"); g.beginPath(); if (c.angle < 360) g.moveTo(a, b); g.arc(a, b, T * 2.2, v - m, v + m); g.closePath(); g.fill(); }
     disque(g, a, b, r, "#14161c"); g.strokeStyle = c.n === camera.choisie && ouvert ? "#fff" : ton; g.lineWidth = Math.max(1.5, r * .3); g.beginPath(); g.arc(a, b, r, 0, 7); g.stroke(); disque(g, a, b, r * .42, ton); }
 }
@@ -27,8 +27,8 @@ function panneauCameras() {
   if (!l.length) r.push(el("p", {className: "mal", textContent: "Aucune caméra à bord. Vous ne voyez que la pièce où vous êtes."}));
   r.push(el("h3", {textContent: "En poser une"}));
   if (etat.mission) r.push(el("p", {className: "doux", textContent: "Il faut être à quai."}));
-  else r.push(...c.choix.map(x => el("div", {className: "ligne"}, el("span", {style: "flex:1"}, el("b", {textContent: x.nom}), el("br"), el("span", {className: "doux", textContent: `${x.portee} cases, ${x.angle < 360 ? `sur ${x.angle} degrés` : "tout autour"}` + (x.chaleur ? ", voit à travers la fumée" : "") + (x.lit ? "" : ", ne reconnaît personne")})),
-    bouton(camera.modele === x.cle ? "Cliquez le plan" : `Poser, ${x.prix.toLocaleString("fr")} crédits`, () => { camera.modele = camera.modele === x.cle ? null : x.cle; vus.delete("panneau"); afficher(); }, {"aria-pressed": camera.modele === x.cle, disabled: x.prix > etat.credits}))));
+  else r.push(...c.choix.map(x => el("div", {className: "ligne"}, el("span", {style: "flex:1"}, el("b", {textContent: x.nom, title: x.usage}), el("br"), el("span", {className: "doux", textContent: [`${x.portee} cases`, x.suit ? "suit quelqu'un" : x.angle < 360 ? `sur ${x.angle} degrés` : "tout autour", x.nuit && "voit dans le noir", x.fumee && "voit dans la fumée", x.mur && "traverse une cloison", x.reserve && `tient ${x.reserve} h sans courant`, x.suppose && `devine ${x.suppose} % de ce qu'elle montre`, !x.lit && "ne reconnaît personne", !x.intime && "ne gêne personne", x.dans && `se loge ici : ${x.dans}`].filter(Boolean).join(", ") + "."})),
+    x.suit ? bouton(`Confier à ${choisi}, ${x.prix.toLocaleString("fr")} crédits`, () => surCamera({faire: "poser", modele: x.cle, porteur: choisi}), {disabled: x.prix > etat.credits}) : bouton(camera.modele === x.cle ? "Cliquez le plan" : `Poser, ${x.prix.toLocaleString("fr")} crédits`, () => { camera.modele = camera.modele === x.cle ? null : x.cle; vus.delete("panneau"); afficher(); }, {"aria-pressed": camera.modele === x.cle, disabled: x.prix > etat.credits}))));
   return r;
 }
 function poserCamera(x, y) {

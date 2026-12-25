@@ -220,7 +220,7 @@ class Jeu:
         """Poser et déposer se fait à quai ; couper et tourner, de partout."""
         self._au_calme()
         faire, n = d["faire"], d.get("n")
-        self._ecrire(CAM.poser(self.c, d["modele"], d["case"]) if faire == "poser" else CAM.retirer(self.c, n) if faire == "retirer" else CAM.tourner(self.c, n) if faire == "tourner"
+        self._ecrire(CAM.poser(self.c, d["modele"], d.get("case"), d.get("porteur")) if faire == "poser" else CAM.retirer(self.c, n) if faire == "retirer" else CAM.tourner(self.c, n) if faire == "tourner"
                      else CAM.couper(self.c, n, {"couper": True, "rallumer": False}[faire]))
 
     def _visible(self, modele):
@@ -504,9 +504,8 @@ class Jeu:
         return {**o, "piles": [p for p in o["piles"] if p["id"] in vu["piles"]], "feux": vu["feux"], "alarmes": vu["alarmes"]}
 
     def _cameras(self, vu, lieux):
-        c = self.c
-        return {"cases": vu["cases"], "formes": vu["formes"], "chaleurs": vu["chaleurs"], "liste": [{**k, "lieu": lieux.get(tuple(k["case"]), "Dehors")} for k in vu["cameras"]],
-                "choix": [] if c.mission else [{"cle": k, "nom": x["nom"], "prix": x["prix"], "portee": x["portee"], "angle": x["angle"], "chaleur": "thermique" in x["voit"], "lit": x["lit"]} for k, x in CAM.connus(c).items()]}
+        return {"cases": vu["cases"], "formes": vu["formes"], "chaleurs": vu["chaleurs"], "liste": [{**k, "lieu": f"Sur {k['porteur']}" if k["porteur"] else lieux.get(tuple(k["case"]), "Dans une porte")} for k in vu["cameras"]],
+                "choix": [] if self.c.mission else CAM.vitrine(self.c)}
 
     def _lieux(self):
         """{case: nom de sa pièce}"""

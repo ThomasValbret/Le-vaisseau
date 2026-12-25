@@ -22,6 +22,8 @@ La page s'ouvre dans votre navigateur, à une adresse visible de votre seul ordi
 
 Le capitaine ne voit de l'intérieur que ce que montrent les caméras, et ce qu'il a sous les yeux. Ailleurs, le plan garde la dernière image de chacun, avec son heure. Les murs, les portes et la fumée arrêtent le regard. Une caméra thermique voit à travers la fumée, mais ne reconnaît personne. L'état des machines et l'alarme incendie viennent de l'IA de bord : on sait quelle pièce brûle, pas où ni qui s'y trouve. Appeler quelqu'un à l'intercom dit où il est.
 
+Les types viennent de `objets/` : certaines voient dans le noir, dans la fumée ou à travers une cloison, tiennent sans courant, se logent dans une machine, ou suivent quelqu'un.
+
 Le constructeur ne filme que les locaux de travail. L'onglet Caméras permet d'en poser et d'en déposer à quai, de les tourner et de les couper partout. Filmer un endroit où l'on dort, se lave ou se soigne coûte la confiance de l'équipage. Sans courant, ou sans passerelle ni transmissions, il n'y a plus d'images. Pendant un abordage, seuls les locaux filmés annoncent les automates.
 
 Les règles sont dans `chantier/cameras.py` et ne dépendent d'aucun affichage. L'état public donne `gens[].vu` (heure de la dernière image, ou rien si la personne est en vue), `cameras` et `objets.alarmes`.

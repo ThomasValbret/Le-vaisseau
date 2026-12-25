@@ -1,54 +1,57 @@
 """Ce que le capitaine voit de l'intérieur : les caméras, ce qu'elles couvrent, et ce qu'il a vu en dernier.
 
-Une caméra pend au plafond d'une case de pont, sans prendre de place au sol. Les murs, les portes et la fumée arrêtent
-son regard ; une caméra thermique voit à travers la fumée, mais ne reconnaît personne. Le capitaine voit aussi par ses
-propres yeux. Le reste du bord garde sa dernière image. Le plan et l'état des machines restent connus : ils viennent
-de l'IA de bord, pas des caméras.
+Les types et leurs grandeurs viennent de objets/ (type « camera »). Une caméra pend au plafond d'une case de pont, sans
+prendre de place au sol, ou se loge dans la machine qui la porte, ou suit quelqu'un : casque, robot, mouche. Les murs,
+les portes et la fumée arrêtent son regard, sauf si elle est faite pour les traverser. Celle qui ne lit pas les visages
+montre des formes. Le capitaine voit aussi par ses propres yeux. Le reste du bord garde sa dernière image.
 
-Les types viennent des objets dont details["camera"] est rempli ; TYPES sert tant qu'il n'y en a aucun.
+Le plan et l'état des machines restent connus : ils viennent de l'IA de bord, pas des caméras.
 """
 
 from functools import lru_cache
 from math import atan2, degrees
 
+from objets import cameras as F
 from objets.catalogue import OBJETS, sues
 
 from . import contenu as C
+from . import histoire as H
 from . import objets_bord as OB
 from . import quarts as Q
 from . import vie as V
-from .vaisseau import SEUIL_MARCHE, Interdit
+from .vaisseau import Interdit
 
-# portee : cases. angle : degrés, 360 pour un dôme. voit : « visible » ou « thermique ». lit : reconnaît un visage.
-TYPES = {
-    "camera_fixe": {"nom": "Caméra fixe", "portee": 9, "angle": 90, "voit": ["visible"], "lit": True, "support": "mur", "prix": 40},
-    "camera_dome": {"nom": "Caméra dôme", "portee": 6, "angle": 360, "voit": ["visible"], "lit": True, "support": "mur", "prix": 90},
-    "camera_thermique": {"nom": "Caméra thermique", "portee": 7, "angle": 90, "voit": ["thermique"], "lit": False, "support": "mur", "prix": 120},
-}
-POSES = ("mur", "tuile")          # les autres supports suivent quelqu'un ou une machine
+SERIE = "cam_dome"                # celle que pose le constructeur
 YEUX = 14                         # cases que le capitaine voit lui-même
 INTIME = ("couchette", "dortoir", "cabine", "alcove", "sanitaires", "medical")
-GENE, SOULAGE = -40, 15           # confiance de ceux que l'on filme là où ils vivent, puis quand on arrête
+GENE, SOULAGE = -20, 8            # confiance, par degré d'intimité de la caméra, de ceux que l'on filme là où ils vivent
 DIRECTIONS = (0, 45, 90, 135, 180, 225, 270, 315)
 CENTRAL = ("pilotage", "transmissions")   # sans l'un d'eux, les images n'arrivent nulle part
 COURANT = ("reacteur", "centrale", "coeur_antimatiere", "condensateurs")
 
 
-def types():
-    """{type: fiche} des caméras qui existent dans cette partie."""
-    vrais = {o.id: {"nom": o.nom, "prix": o.prix, "lit": True, "voit": ["visible"], "angle": 90, "support": "mur", **o.details["camera"]} for o in OBJETS.values() if o.details.get("camera")}
-    return {**(vrais if any(x["support"] in POSES for x in vrais.values()) else TYPES), **vrais}
+def support(type_):
+    """« mur », « tuile » (dans une machine), ou « casque », « robot », « drone » : ceux-là suivent quelqu'un."""
+    return OBJETS[type_].details["camera"]["support"]
+
+
+def suit(type_):
+    return support(type_) not in ("mur", "tuile")
+
+
+def _lit(f):
+    return bool(f.get("lit"))
 
 
 def connus(c):
-    """Celles que le bord sait poser."""
+    """[types] que le bord sait poser, les moins chers d'abord."""
     su = sues(c.bord)
-    return {k: x for k, x in types().items() if x["support"] in POSES and (k not in OBJETS or OBJETS[k].ouvert(su))}
+    return sorted((k for k in F.CAMERAS if OBJETS[k].ouvert(su)), key=lambda k: (OBJETS[k].prix, OBJETS[k].nom))
 
 
 # --- Le champ d'une caméra ------------------------------------------------------------------------
 def _murs(v):
-    """Les cases qu'aucun regard ne traverse : tout ce qui n'est ni pont ni châssis."""
+    """Les cases qu'un regard ordinaire ne traverse pas : tout ce qui n'est ni pont ni châssis."""
     return frozenset(k for k, d in v.cases.items() if d["structure"] and d["structure"]["type"] not in ("pont", "chassis"))
 
 
@@ -60,12 +63,12 @@ def _ligne(a, b):
     """Les cases entre deux cases, sans elles."""
     (x, y), (u, w) = a, b
     n = max(abs(u - x), abs(w - y))
-    return [(round(x + (u - x) * i / n), round(y + (w - y) * i / n)) for i in range(1, n)]
+    return {(round(x + (u - x) * i / n), round(y + (w - y) * i / n)) for i in range(1, n)}
 
 
 @lru_cache(maxsize=512)
-def champ(case, portee, angle, vers, murs, bord):
-    """Les cases vues depuis celle-ci. Un mur se voit, mais rien derrière."""
+def champ(case, portee, angle, vers, murs, bord, traverse=0):
+    """Les cases vues depuis celle-ci. Un mur se voit, mais rien derrière, sauf à travers `traverse` cases de mur."""
     r, (x, y) = {case}, case
     for u in range(x - portee, x + portee + 1):
         for w in range(y - portee, y + portee + 1):
@@ -73,17 +76,17 @@ def champ(case, portee, angle, vers, murs, bord):
                 continue
             if angle < 360 and max(abs(u - x), abs(w - y)) > 1 and abs((degrees(atan2(w - y, u - x)) - vers + 180) % 360 - 180) > angle / 2:
                 continue
-            if not murs.intersection(_ligne(case, (u, w))):
+            if len(murs & _ligne(case, (u, w))) <= traverse:
                 r.add((u, w))
     return frozenset(r)
 
 
 def orienter(v, case, type_):
     """La direction qui montre le plus de pont."""
-    x, murs, bord = types()[type_], _murs(v), _bord(v)
-    if x["angle"] >= 360:
+    f, murs, bord = F.fiche(type_), _murs(v), _bord(v)
+    if f["champ"] >= 360:
         return 0
-    return max(DIRECTIONS, key=lambda d: (len(champ(case, x["portee"], x["angle"], d, murs, bord) - murs), -d))
+    return max(DIRECTIONS, key=lambda d: (len(champ(case, f["portee"], f["champ"], d, murs, bord) - murs), -d))
 
 
 # --- Celles du bord -------------------------------------------------------------------------------
@@ -95,79 +98,86 @@ def _intime(v, case):
 
 def _dotation(v):
     """Ce que le constructeur a posé : une caméra par local de travail, aucune où l'on vit."""
-    type_ = min((k for k, x in types().items() if x["support"] in POSES), key=lambda k: types()[k]["prix"])
-    r = []
+    f, r, murs, bord = F.fiche(SERIE), [], _murs(v), _bord(v)
     for cases, _ in v.compartiments():
         ponts = sorted(k for k in cases if v.cases[k]["structure"]["type"] == "pont")
         if not ponts or any((e := v.cases[k]["equipement"]) and e["type"] in INTIME for k in cases):
             continue
-        x, murs, bord = types()[type_], _murs(v), _bord(v)
-        vues = {(k, d): len(champ(k, x["portee"], x["angle"], d, murs, bord).intersection(cases)) for k in ponts for d in DIRECTIONS}
-        (k, d) = max(vues, key=lambda q: (vues[q], q))
-        r.append({"case": list(k), "type": type_, "vers": d, "coupee": False})
+        vues = {(k, d): len(champ(k, f["portee"], f["champ"], d, murs, bord) & cases) for k in ponts for d in DIRECTIONS}
+        k, d = max(vues, key=lambda q: (vues[q], q))
+        r.append({"type": SERIE, "case": list(k), "vers": d, "coupee": False})
     return r
+
+
+def _tient(v, k):
+    """La case ou la machine qui la porte est-elle toujours là ?"""
+    if k["type"] not in OBJETS:
+        return False
+    if k.get("porteur"):
+        return True
+    d = v.cases.get(tuple(k["case"]))
+    dans = OBJETS[k["type"]].details.get("dans")
+    return bool(d and d["structure"]) and (any(t and t["type"] == dans for t in d.values()) if dans else d["structure"]["type"] in ("pont", "chassis"))
 
 
 def de(v):
-    """Les caméras posées sur ce vaisseau. Un vaisseau qui n'en a jamais eu reçoit celles du constructeur."""
+    """Les caméras de ce vaisseau. Un vaisseau dont personne n'a encore regardé les images reçoit celles du constructeur."""
     if v.cameras is None:
         v.cameras = _dotation(v)
-    v.cameras = [k for k in v.cameras if k["type"] in types() and (d := v.cases.get(tuple(k["case"]))) and d["structure"] and d["structure"]["type"] in ("pont", "chassis")]
+    if not all(_tient(v, k) for k in v.cameras):
+        v.cameras = [k for k in v.cameras if _tient(v, k)]
     return v.cameras
 
 
-def _reseau(v):
-    """Pourquoi aucune image n'arrive, ou None."""
-    if not any(v.nombre(k) for k in COURANT):
-        return "plus de courant"
-    if not any(v.nombre(k) for k in CENTRAL):
-        return "ni passerelle ni transmissions pour recevoir les images"
-    return None
+def _coupure(c):
+    """Heures depuis que le courant manque, 0 s'il est là."""
+    if any(c.vaisseau.nombre(k) for k in COURANT):
+        c.vie.pop("sans_courant", None)
+        return 0
+    minute = c.jour * Q.JOUR + c.vie["quarts"]["minute"]
+    return max(1, minute - c.vie.setdefault("sans_courant", minute)) / 60
 
 
-def panne(v, camera, feux=(), reseau=None):
+def _panne(c, k, f, case, feux, coupure, central):
     """Pourquoi celle-ci ne montre rien, ou None."""
-    case = tuple(camera["case"])
-    if camera["coupee"]:
+    if k["coupee"]:
         return "coupée sur votre ordre"
-    if case in feux:
+    if case is None:
+        return "son porteur n'est plus à bord"
+    if case in feux and f["robustesse"] < 8:
         return "prise dans le feu"
-    if v.cases[case]["structure"]["etat"] < SEUIL_MARCHE:
-        return "détruite avec le pont qui la portait"
-    return reseau
-
-
-def _portees(c):
-    """Les caméras que des gens portent sur eux : (nom, fiche, case)."""
-    r, tous = [], types()
-    for nom, g in c.vie["quarts"]["gens"].items():
-        k = (g.get("porte") or {}).get("objet")
-        if k in tous and tous[k]["support"] == "casque":
-            r.append((nom, tous[k], tuple(g["case"])))
-    return r
+    if not k.get("porteur"):
+        dans, d = OBJETS[k["type"]].details.get("dans"), c.vaisseau.cases[case]
+        etat = min(t["etat"] for t in d.values() if t and (not dans or t["type"] == dans))
+        if etat < F.SEUIL_MARCHE - 25 * (f["robustesse"] - 2):   # une blindée survit à ce qui la porte
+            return "détruite avec ce qui la portait"
+    if coupure > f["reserve"]:
+        return "plus de courant"
+    if coupure and not f["nuit"]:
+        return "le noir est complet"
+    return None if central else "ni passerelle ni transmissions pour recevoir les images"
 
 
 def regard(c):
-    """({cases vues}, {cases où l'on ne voit que des formes chaudes}, [état de chaque caméra])."""
-    v, murs, bord = c.vaisseau, _murs(c.vaisseau), _bord(c.vaisseau)
+    """({cases vues}, {cases où l'on ne voit que des formes}, [état de chaque caméra])."""
+    v, murs, bord, su = c.vaisseau, _murs(c.vaisseau), _bord(c.vaisseau), sues(c.bord)
+    gens = c.vie["quarts"]["gens"]
     feux = {(x, y) for x, y, _ in OB.etat(c)["feux"]}
-    fumee, reseau, tous = murs | feux, _reseau(v), types()
-    vues, formes, etats = set(), set(), []
-
-    def ajouter(x, case, vers=0):
-        cases = champ(case, x["portee"], x["angle"], vers, murs if "thermique" in x["voit"] else fumee, bord)
-        (vues if x["lit"] else formes).update(cases)
-        return len(cases - murs)
-
-    chef = tuple(c.vie["quarts"]["gens"][c.capitaine["nom"]]["case"])
-    vues |= champ(chef, YEUX, 360, 0, fumee, bord)
+    fumee, coupure = murs | feux, _coupure(c)
+    central = any(v.nombre(k) for k in CENTRAL)
+    vues = set(champ(tuple(gens[c.capitaine["nom"]]["case"]), YEUX, 360, 0, fumee, bord))
+    formes, etats = set(), []
     for i, k in enumerate(de(v)):
-        mal = panne(v, k, feux, reseau)
-        etats.append({"n": i, "case": k["case"], "type": k["type"], "nom": tous[k["type"]]["nom"], "vers": k["vers"], "angle": tous[k["type"]]["angle"], "coupee": k["coupee"], "panne": mal,
-                      "intime": _intime(v, tuple(k["case"])), "voit": 0 if mal else ajouter(tous[k["type"]], tuple(k["case"]), k["vers"])})
-    if not reseau:
-        for _, x, case in _portees(c):
-            ajouter(x, case)
+        f, qui = F.fiche(k["type"], su), k.get("porteur")
+        case = tuple(k["case"]) if not qui else tuple(gens[qui]["case"]) if qui in gens else None
+        mal, cases = _panne(c, k, f, case, feux, coupure, central), frozenset()
+        if not mal:
+            cases = champ(case, f["portee"], 360 if qui else f["champ"], k["vers"], murs if f["fumee"] else fumee, bord, f["mur"])
+            if f["suppose"]:   # ce qu'elle déduit peut manquer : on n'en garde que ce qu'elle a vraiment vu cette heure-ci
+                cases = {x for x in cases if H.tirage(c.graine, "suppose", *x, c.jour, c.vie["quarts"]["minute"] // 60) % 100 >= f["suppose"]}
+            (vues if _lit(f) else formes).update(cases)
+        etats.append({"n": i, "case": list(case) if case else None, "porteur": qui, "type": k["type"], "nom": f["nom"], "vers": k["vers"], "angle": 360 if qui else f["champ"], "coupee": k["coupee"], "panne": mal,
+                      "intime": bool(case) and not qui and f["intime"] > 0 and _intime(v, case), "voit": len(set(cases) - murs)})
     return vues, formes - vues, etats
 
 
@@ -181,7 +191,7 @@ def retenir(c, nom):
 def suivre(c):
     """Met à jour ce que le capitaine a vu. Renvoie {"cases", "formes", "cameras", "chaleurs", "gens", "piles", "feux", "alarmes"}."""
     vues, formes, etats = regard(c)
-    gens, chaleurs = {}, []
+    gens, silhouettes = {}, []
     dernieres = c.vie.setdefault("vues", {})
     for nom, g in c.vie["quarts"]["gens"].items():
         case = tuple(g["case"])
@@ -191,41 +201,55 @@ def suivre(c):
         else:
             gens[nom] = dernieres[nom]
             if case in formes:
-                chaleurs.append(list(case))
+                silhouettes.append(list(case))
     for nom in [n for n in dernieres if n not in gens]:
         del dernieres[nom]
     objets, connues = OB.etat(c), c.vie.setdefault("piles_vues", [])
     ids = {p["id"] for p in objets["piles"] if OB.range_(c, p) or p["id"] in connues or tuple(p["case"]) in vues}
     c.vie["piles_vues"] = sorted(p["id"] for p in objets["piles"] if p["id"] in ids and not OB.range_(c, p))
     feux = [list(f) for f in objets["feux"] if tuple(f[:2]) in vues | formes]
-    piece = Q.Plan(c).piece
+    piece = Q.Plan(c).piece if objets["feux"] else {}
     alarmes = sorted({piece[x, y] for x, y, _ in objets["feux"] if (x, y) in piece})
-    return {"cases": sorted(map(list, vues)), "formes": sorted(map(list, formes)), "cameras": etats, "chaleurs": chaleurs, "gens": gens, "piles": ids, "feux": feux, "alarmes": alarmes}
+    return {"cases": sorted(map(list, vues)), "formes": sorted(map(list, formes)), "cameras": etats, "chaleurs": silhouettes, "gens": gens, "piles": ids, "feux": feux, "alarmes": alarmes}
 
 
 # --- Les ordres du capitaine ----------------------------------------------------------------------------
-def poser(c, type_, case):
-    """À quai. Renvoie ce qu'il faut dire."""
+def poser(c, type_, case=None, porteur=None):
+    """À quai. Sur une case, ou confiée à quelqu'un. Renvoie ce qu'il faut dire."""
     c._a_quai()
-    case, x = tuple(case), connus(c).get(type_)
-    if not x:
+    if type_ not in connus(c):
         raise Interdit("Le bord ne sait pas poser cette caméra.")
-    d = c.vaisseau.cases.get(case)
-    if not d or not d["structure"] or d["structure"]["type"] != "pont":
-        raise Interdit("Une caméra pend au plafond d'une case de pont.")
-    if any(tuple(k["case"]) == case for k in de(c.vaisseau)):
-        raise Interdit("Il y a déjà une caméra ici.")
-    if c.credits < x["prix"]:
-        raise Interdit(f"Il faut {x['prix']} crédits.")
-    c.credits -= x["prix"]
-    de(c.vaisseau).append({"case": list(case), "type": type_, "vers": orienter(c.vaisseau, case, type_), "coupee": False})
-    return f"{x['nom']} posée." + _gener(c, case, True)
+    v, f, dans, prix = c.vaisseau, F.fiche(type_), OBJETS[type_].details.get("dans"), OBJETS[type_].prix
+    if suit(type_):
+        porteur = Q._personne(c, porteur or "")
+        if any(k.get("porteur") == porteur for k in de(v)):
+            raise Interdit(f"{porteur} porte déjà une caméra.")
+        k = {"type": type_, "porteur": porteur, "vers": 0, "coupee": False}
+    else:
+        case = tuple(case)
+        d = v.cases.get(case)
+        if dans and not (d and any(t and t["type"] == dans for t in d.values())):
+            raise Interdit(f"Celle-ci se loge ici : {C.TUILES[dans]['nom'].lower()}.")
+        if not dans and not (d and d["structure"] and d["structure"]["type"] == "pont"):
+            raise Interdit("Une caméra pend au plafond d'une case de pont.")
+        if any(tuple(k.get("case", ())) == case for k in de(v)):
+            raise Interdit("Il y a déjà une caméra ici.")
+        k = {"type": type_, "case": list(case), "vers": orienter(v, case, type_), "coupee": False}
+    if c.credits < prix:
+        raise Interdit(f"Il faut {prix} crédits.")
+    c.credits -= prix
+    v.cameras.append(k)
+    return (f"{porteur} : {f['nom'].lower()}." if porteur else f"{f['nom']} : posée.") + _gener(c, k, True)
 
 
-def _gener(c, case, filme):
-    if not _intime(c.vaisseau, case):
+def _gener(c, k, filme):
+    """L'équipage sait où sont les caméras. Celle qui suit quelqu'un ne gêne que lui."""
+    gene, qui = F.fiche(k["type"])["intime"], k.get("porteur")
+    if not gene or (qui not in c.equipage if qui else not _intime(c.vaisseau, tuple(k["case"]))):
         return ""
-    V._confiance(c, c.equipage, GENE if filme else SOULAGE)
+    V._confiance(c, [qui] if qui else c.equipage, gene * (GENE if filme else SOULAGE))
+    if qui:
+        return f" {qui} se sent surveillé de près." if filme else f" {qui} respire."
     return " Elle montre un endroit où l'on vit : l'équipage le prend mal." if filme else " L'équipage respire."
 
 
@@ -240,15 +264,15 @@ def retirer(c, n):
     c._a_quai()
     k = _choisie(c, n)
     c.vaisseau.cameras.remove(k)
-    c.credits += types()[k["type"]]["prix"] // 2
-    return "Caméra déposée." + ("" if k["coupee"] else _gener(c, tuple(k["case"]), False))
+    c.credits += OBJETS[k["type"]].prix // 2
+    return "Caméra déposée." + ("" if k["coupee"] else _gener(c, k, False))
 
 
 def tourner(c, n):
     """Vers la direction suivante. Cela se fait de partout."""
     k = _choisie(c, n)
-    if types()[k["type"]]["angle"] >= 360:
-        raise Interdit("Un dôme voit déjà tout autour.")
+    if k.get("porteur") or F.fiche(k["type"])["champ"] >= 360:
+        raise Interdit("Celle-ci voit déjà tout autour.")
     k["vers"] = (k["vers"] + 45) % 360
     return "La caméra tourne."
 
@@ -258,4 +282,15 @@ def couper(c, n, coupee=True):
     if k["coupee"] == bool(coupee):
         raise Interdit("C'est déjà le cas.")
     k["coupee"] = bool(coupee)
-    return ("Caméra coupée." if coupee else "La caméra filme à nouveau.") + _gener(c, tuple(k["case"]), not coupee)
+    return ("Caméra coupée." if coupee else "La caméra filme à nouveau.") + _gener(c, k, not coupee)
+
+
+def vitrine(c):
+    """Ce que l'on peut poser à quai, pour l'écran."""
+    r = []
+    for k in connus(c):
+        f, o = F.fiche(k, sues(c.bord)), OBJETS[k]
+        dans = o.details.get("dans")
+        r.append({"cle": k, "nom": o.nom, "usage": o.usage, "prix": o.prix, "portee": f["portee"], "angle": f["champ"], "lit": _lit(f), "nuit": bool(f["nuit"]), "fumee": bool(f["fumee"]), "mur": bool(f["mur"]),
+                  "reserve": f["reserve"], "suppose": f["suppose"], "intime": f["intime"], "dans": dans and C.TUILES[dans]["nom"].lower(), "suit": suit(k)})
+    return r
