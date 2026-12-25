@@ -544,9 +544,10 @@ class Montages(unittest.TestCase):
         self.assertTrue(f("cardan", "tambour", bas_change=True))
         self.assertFalse(f("cardan", "forte"))
 
-    def test_bottes_et_sangles_existent_au_depart(self):
+    def test_les_sangles_existent_au_depart_les_bottes_se_decouvrent(self):
         b = Bord(Monde(Arbre(2)))
-        self.assertIn("bottes_mag", accessibles(b))
+        self.assertNotIn("bottes_mag", accessibles(b))
+        self.assertNotIn("sols_magnetiques", b.monde.connues)
         self.assertEqual(configurations.disponibles({k for k, e in b.etats.items() if e})[:2], ["fixe", "sanglee"])
 
 
