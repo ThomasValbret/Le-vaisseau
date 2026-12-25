@@ -24,6 +24,9 @@ from .vaisseau import Interdit
 SERIE = "cam_dome"                # celle que pose le constructeur
 YEUX = 14                         # cases que le capitaine voit lui-même
 INTIME = ("couchette", "dortoir", "cabine", "alcove", "sanitaires", "medical")
+COMMUN = ("carre", "cuisine", "serre")
+MILITAIRES = ("onu", "service")   # sous ces pavillons, filmer un lieu collectif va de soi
+MOINDRE = 0.5                     # la gêne d'un lieu collectif filmé, rapportée à celle d'un lieu privé, pour un équipage qui n'est pas militaire
 GENE, SOULAGE = -20, 8            # confiance, par degré d'intimité de la caméra, de ceux que l'on filme là où ils vivent
 DIRECTIONS = (0, 45, 90, 135, 180, 225, 270, 315)
 CENTRAL = ("pilotage", "transmissions")   # sans l'un d'eux, les images n'arrivent nulle part
@@ -90,10 +93,26 @@ def orienter(v, case, type_):
 
 
 # --- Celles du bord -------------------------------------------------------------------------------
+def _proche(v, case, types):
+    vu = champ(case, 3, 360, 0, _murs(v), _bord(v))
+    return any((e := v.cases[k]["equipement"]) and e["type"] in types for k in vu)
+
+
 def _intime(v, case):
     """Y a-t-il ici, à portée de voix, de quoi dormir, se laver ou être soigné ?"""
-    vu = champ(case, 3, 360, 0, _murs(v), _bord(v))
-    return any((e := v.cases[k]["equipement"]) and e["type"] in INTIME for k in vu)
+    return _proche(v, case, INTIME)
+
+
+def _malvenue(c, k, militaire=None):
+    """À quel point l'équipage prend mal cette caméra : 1 dans un lieu privé, moins dans un lieu collectif si l'on n'est pas militaire, 0 ailleurs."""
+    if k.get("porteur"):          # elle suit quelqu'un jusque chez lui
+        return 1 if k["porteur"] in c.equipage else 0
+    case = tuple(k["case"])
+    if _intime(c.vaisseau, case):
+        return 1
+    if c.allegeance["statut"] in MILITAIRES if militaire is None else militaire:
+        return 0
+    return MOINDRE if _proche(c.vaisseau, case, COMMUN) else 0
 
 
 def _dotation(v):
@@ -177,7 +196,7 @@ def regard(c):
                 cases = {x for x in cases if H.tirage(c.graine, "suppose", *x, c.jour, c.vie["quarts"]["minute"] // 60) % 100 >= f["suppose"]}
             (vues if _lit(f) else formes).update(cases)
         etats.append({"n": i, "case": list(case) if case else None, "porteur": qui, "type": k["type"], "nom": f["nom"], "vers": k["vers"], "angle": 360 if qui else f["champ"], "coupee": k["coupee"], "panne": mal,
-                      "intime": bool(case) and not qui and f["intime"] > 0 and _intime(v, case), "voit": len(set(cases) - murs)})
+                      "intime": bool(case) and not qui and f["intime"] > 0 and _intime(v, case), "malvenue": bool(case) and not qui and f["intime"] > 0 and _malvenue(c, k) > 0, "voit": len(set(cases) - murs)})
     return vues, formes - vues, etats
 
 
@@ -244,13 +263,26 @@ def poser(c, type_, case=None, porteur=None):
 
 def _gener(c, k, filme):
     """L'équipage sait où sont les caméras. Celle qui suit quelqu'un ne gêne que lui."""
-    gene, qui = F.fiche(k["type"])["intime"], k.get("porteur")
-    if not gene or (qui not in c.equipage if qui else not _intime(c.vaisseau, tuple(k["case"]))):
+    gene, qui = F.fiche(k["type"])["intime"] * _malvenue(c, k), k.get("porteur")
+    if not gene:
         return ""
-    V._confiance(c, [qui] if qui else c.equipage, gene * (GENE if filme else SOULAGE))
+    V._confiance(c, [qui] if qui else c.equipage, round(gene * (GENE if filme else SOULAGE)))
     if qui:
         return f" {qui} se sent surveillé de près." if filme else f" {qui} respire."
-    return " Elle montre un endroit où l'on vit : l'équipage le prend mal." if filme else " L'équipage respire."
+    if not filme:
+        return " L'équipage respire."
+    return " Elle montre un lieu privé : l'équipage le prend mal." if _intime(c.vaisseau, tuple(k["case"])) else " Elle montre un lieu collectif. Cet équipage n'est pas militaire, et le prend mal."
+
+
+def changer_d_equipage(c, avant):
+    """Le vaisseau change de pavillon. Ce que des militaires trouvaient normal ne l'est plus pour d'autres, et l'inverse."""
+    avant, apres = avant in MILITAIRES, c.allegeance["statut"] in MILITAIRES
+    if avant == apres or c.vaisseau.cameras is None:
+        return
+    ecart = sum(F.fiche(k["type"])["intime"] * (_malvenue(c, k, apres) - _malvenue(c, k, avant)) for k in de(c.vaisseau) if not k["coupee"])
+    if ecart:
+        V._confiance(c, c.equipage, round(max(-60, ecart * GENE) if ecart > 0 else min(24, -ecart * SOULAGE)))
+        c.noter("On n'est plus sur un vaisseau militaire, et les caméras des lieux collectifs passent mal." if ecart > 0 else "Le vaisseau est de nouveau militaire. Plus personne ne regarde les caméras des lieux collectifs.")
 
 
 def _choisie(c, n):

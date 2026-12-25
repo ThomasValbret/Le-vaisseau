@@ -14,7 +14,7 @@ function dessinerVoile() {   // le plan reste connu ; ce qui s'y passe, non
 }
 function dessinerCameras() {
   if (!etat.cameras) return; const {g, T} = rendu, ouvert = onglet === "cameras"; if (!ouvert && T < 16 * rendu.dpr) return;
-  for (const c of etat.cameras.liste) { if (!c.case) continue; const a = rendu.px(c.case[0] + .5), b = rendu.py(c.case[1] + (ouvert ? .5 : .2)), r = T * (ouvert ? .3 : .16), ton = c.panne ? "#ff7d5c" : c.intime ? "#f0c75e" : "#7fd8ff", v = c.vers * Math.PI / 180, m = Math.min(c.angle, 360) * Math.PI / 360;
+  for (const c of etat.cameras.liste) { if (!c.case) continue; const a = rendu.px(c.case[0] + .5), b = rendu.py(c.case[1] + (ouvert ? .5 : .2)), r = T * (ouvert ? .3 : .16), ton = c.panne ? "#ff7d5c" : c.malvenue ? "#f0c75e" : "#7fd8ff", v = c.vers * Math.PI / 180, m = Math.min(c.angle, 360) * Math.PI / 360;
     if (ouvert && !c.panne) { g.fillStyle = ton + (c.n === camera.choisie ? "55" : "26"); g.beginPath(); if (c.angle < 360) g.moveTo(a, b); g.arc(a, b, T * 2.2, v - m, v + m); g.closePath(); g.fill(); }
     disque(g, a, b, r, "#14161c"); g.strokeStyle = c.n === camera.choisie && ouvert ? "#fff" : ton; g.lineWidth = Math.max(1.5, r * .3); g.beginPath(); g.arc(a, b, r, 0, 7); g.stroke(); disque(g, a, b, r * .42, ton); }
 }
@@ -22,7 +22,7 @@ function panneauCameras() {
   const c = etat.cameras, l = c.liste, r = [el("h2", {textContent: "Caméras"}), el("p", {textContent: `Vous voyez ce que montrent ${l.filter(x => !x.panne).length} caméras sur ${l.length}, et ce que vous avez sous les yeux. Ailleurs, le plan garde la dernière image.`}),
     el("p", {className: "doux", textContent: "Appeler quelqu'un à l'intercom vous dit où il est. Filmer un endroit où l'on dort, se lave ou se soigne coûte la confiance de l'équipage."})];
   r.push(...l.map(x => el("div", {className: "prop plat", onmouseenter: () => { camera.choisie = x.n; sale = true; }, onmouseleave: () => { camera.choisie = null; sale = true; }}, el("b", {textContent: `${x.lieu} : ${x.nom.toLowerCase()}`}),
-    el("span", {className: x.panne ? "mal" : "doux", textContent: (x.panne ? `Aucune image, ${x.panne}.` : `Montre ${x.voit} cases` + (x.angle < 360 ? `, tournée ${FLECHES[x.vers]}.` : ", tout autour.")) + (x.intime ? " Elle montre un endroit où l'on vit." : "")}),
+    el("span", {className: x.panne ? "mal" : "doux", textContent: (x.panne ? `Aucune image, ${x.panne}.` : `Montre ${x.voit} cases` + (x.angle < 360 ? `, tournée ${FLECHES[x.vers]}.` : ", tout autour.")) + (x.intime ? " Elle montre un lieu privé, et l'équipage le prend mal." : x.malvenue ? " Elle montre un lieu collectif, et cet équipage n'est pas militaire." : "")}),
     el("div", {className: "ligne"}, x.angle < 360 ? bouton("Tourner", () => surCamera({faire: "tourner", n: x.n})) : null, bouton(x.coupee ? "Rallumer" : "Couper", () => surCamera({faire: x.coupee ? "rallumer" : "couper", n: x.n})), etat.mission ? null : bouton("Déposer", () => surCamera({faire: "retirer", n: x.n}), {title: "Rend la moitié du prix"})))));
   if (!l.length) r.push(el("p", {className: "mal", textContent: "Aucune caméra à bord. Vous ne voyez que la pièce où vous êtes."}));
   r.push(el("h3", {textContent: "En poser une"}));

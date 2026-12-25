@@ -57,6 +57,25 @@ class Cameras(unittest.TestCase):
         self.assertIn(list(case), vu["chaleurs"])
         self.assertIsNotNone(vu["gens"][nom])
 
+    def test_un_lieu_collectif_filme_ne_gene_que_les_civils(self):
+        c = neuve()
+        v = c.vaisseau
+        carre = next(k for k in sorted(v.cases) if K._proche(v, k, K.COMMUN) and not K._intime(v, k) and (v.cases[k]["structure"] or {}).get("type") == "pont")
+        prive = next(k for k in sorted(v.cases) if K._intime(v, k) and (v.cases[k]["structure"] or {}).get("type") == "pont")
+        k, p = ({"type": K.SERIE, "case": list(x), "vers": 0, "coupee": False} for x in (carre, prive))
+        self.assertEqual((K._malvenue(c, k), K._malvenue(c, p)), (0, 1))
+        self.assertEqual(K._gener(c, k, True), "")
+        v.cameras = [k]
+        avant = {n: q["confiance"] for n, q in c.equipage.items()}
+        c.allegeance["statut"] = "corsaire"
+        self.assertEqual((K._malvenue(c, k), K._malvenue(c, p)), (K.MOINDRE, 1))
+        K.changer_d_equipage(c, "onu")
+        self.assertTrue(all(q["confiance"] < avant[n] for n, q in c.equipage.items()))
+        perdu = {n: q["confiance"] for n, q in c.equipage.items()}
+        c.allegeance["statut"] = "pirate"
+        K.changer_d_equipage(c, "corsaire")
+        self.assertEqual(perdu, {n: q["confiance"] for n, q in c.equipage.items()})
+
     def test_sans_courant_plus_d_images(self):
         c = neuve()
         avant = len(K.regard(c)[0])

@@ -32,7 +32,7 @@ Le capitaine ne voit de l'intérieur que ce que montrent les caméras, et ce qu'
 
 Les types viennent de `objets/` : certaines voient dans le noir, dans la fumée ou à travers une cloison, tiennent sans courant, se logent dans une machine, ou suivent quelqu'un.
 
-Le constructeur ne filme que les locaux de travail. L'onglet Caméras permet d'en poser et d'en déposer à quai, de les tourner et de les couper partout. Filmer un endroit où l'on dort, se lave ou se soigne coûte la confiance de l'équipage. Sans courant, ou sans passerelle ni transmissions, il n'y a plus d'images. Pendant un abordage, seuls les locaux filmés annoncent les automates.
+Le constructeur ne filme que les locaux de travail. L'onglet Caméras permet d'en poser et d'en déposer à quai, de les tourner et de les couper partout. Filmer un lieu privé, où l'on dort, se lave ou se soigne, coûte la confiance de l'équipage. Sur un vaisseau militaire (l'ONU, ou au service d'un camp), filmer un lieu collectif ne gêne personne. Un équipage corsaire ou pirate le prend mal, moitié moins qu'un lieu privé, et le bord réagit le jour où il change de pavillon. Sans courant, ou sans passerelle ni transmissions, il n'y a plus d'images. Pendant un abordage, seuls les locaux filmés annoncent les automates.
 
 Les règles sont dans `chantier/cameras.py` et ne dépendent d'aucun affichage. L'état public donne `gens[].vu` (heure de la dernière image, ou rien si la personne est en vue), `cameras` et `objets.alarmes`.
 
