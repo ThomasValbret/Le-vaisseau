@@ -77,6 +77,17 @@ class AtelierQt3D(unittest.TestCase):
         self.assertFalse(a.toile.grab().isNull())
         a.close()
 
+    def test_textures_et_portraits(self):
+        from vaisseau.desktop_textures3d import texture
+        from vaisseau.desktop_sprites3d import portrait
+        a=texture("acier","#536677","sol",(0,0,0),10)
+        b=texture("regolithe","#536677","sol",(0,0,0),3)
+        self.assertNotEqual(a,b)
+        x=portrait("Maud","machines")
+        self.assertEqual((x.width(),x.height()),(12,16))
+        self.assertEqual(x,portrait("Maud","machines"))
+        self.assertNotEqual(x,portrait("Maud","machines",blesse=True))
+
     def test_banc_independant(self):
         p=Plan3D();p.cases[(0,0,0)]=Cellule(surfaces=[Surface((0,0,1))])
         v=Vol3D(1000)

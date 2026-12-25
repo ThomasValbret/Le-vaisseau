@@ -58,3 +58,10 @@ La commande `QT_QPA_PLATFORM=offscreen python -m vaisseau.captures3d captures-3d
 ## Rétablissement du décor intérieur
 
 La vue par étage devient la vue initiale. Les silhouettes vectorielles détaillées du client Qt 2D (lits, consoles, réacteurs, réservoirs, sanitaires, cuisine, etc.) sont réutilisées par desktop_decor3d : leurs primitives sont extrudées sur la véritable face de montage dans le repère du vaisseau. Les fauteuils, caissons, hangars et équipements extérieurs ont également des motifs propres. Les couches Locaux, Équipage, Noms, Matériel, Dégâts et Détail sont indépendantes ; l'option Étage isolé rend la perspective d'un pont lisible. La coque opaque permet toujours l'inspection extérieure. Les personnages sont des silhouettes vectorielles, sans interpolation ni portraits pixel art ; les textures et le véritable tampon de profondeur restent à porter. Aucune règle ni géométrie physique n'a été changée par ce rendu.
+
+
+## Finition visuelle native
+
+Les textures procédurales de rendu.js (teintes de matériaux, rainures, rivets, régolithe, composite, ciel étoilé et lumière atténuée avec l'alimentation) sont adaptées aux polygones des surfaces réelles. Le pixel art 12×16 de personnages.js est porté dans desktop_sprites3d : mêmes palettes, graine et détails de visage, blessures et galons. Les mouvements adjacents observés sont interpolés sans traverser les cloisons ; les sauts de plusieurs cases et changements de tranche ne sont pas inventés par le rendu. Le feu possède un halo et des flammes animées. Les équipements spécialisés ont leurs propres formes ; le hangar reste une représentation de son emplacement, pas un inventaire visuel d'appareils qui ne sont pas réellement présents.
+
+Le rendu reste orthographique logiciel (tri de faces QPainter), pas un moteur GPU à tampon de profondeur. Les stocks de la simulation restent globaux, donc aucun objet de stockage local fictif n'est dessiné. Le décor ne modifie ni les caractéristiques des objets, ni les trajets, ni la géométrie physique.

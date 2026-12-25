@@ -5,12 +5,13 @@ import json
 import math
 import sys
 import argparse
+from time import monotonic
 from copy import deepcopy
 from pathlib import Path
 from itertools import product
 
 from PySide6.QtCore import Qt, QPointF, QRectF, Signal, QTimer
-from PySide6.QtGui import QPainter, QColor, QPen, QBrush, QPolygonF
+from PySide6.QtGui import QPainter, QColor, QPen, QBrush, QPolygonF, QPixmap, QRadialGradient, QPainterPath
 from PySide6.QtWidgets import (QDialog,QWidget,QVBoxLayout,QHBoxLayout,QGridLayout,
     QPushButton,QLabel,QComboBox,QSpinBox,QDoubleSpinBox,QCheckBox,QSplitter,
     QScrollArea,QFileDialog,QMessageBox,QInputDialog,QGroupBox,QFormLayout,QApplication,QPlainTextEdit,QTabWidget)
@@ -21,6 +22,8 @@ from chantier.capacites3d import valider, fiche
 from .partie3d import Partie3D
 from .desktop_decor3d import meuble,base_face,eclaircir
 from .desktop_vues import MURS,METIERS
+from .desktop_sprites3d import portrait
+from .desktop_textures3d import texture,plaquer,ciel
 from .desktop_commandement3d import PanneauServices,ToileTactique,PanneauTactique,PanneauDrones
 from chantier.spatial3d import (G,C,PAS,ZERO,AXES,NOMS_AXES,VARIANTES,PROTECTIONS,
     Plan3D,Vol3D,Propulseur,Tambour,ChampCentral,Objet,Cellule,Surface,add,sub,mul,dot,cross,unit,norme,pesanteur)
@@ -88,6 +91,10 @@ class Toile3D(QWidget):
         self.couches=dict.fromkeys(("locaux","equipage","noms","materiel","degats","detail"),True)
         self.isoler=True
         self.profils={};self.capitaine=""
+        self._positions_visuelles={}
+        self.animation=QTimer(self);self.animation.setInterval(45)
+        self.animation.timeout.connect(self._animer)
+        self.animation.start()
         self.zoom=1.
         self.coque=False
         self.selectionnee=None
@@ -177,10 +184,24 @@ class Toile3D(QWidget):
     def couche(self,k,v):
         self.couches[k]=v;self.update()
 
+    def _animer(self):
+        if not self.isVisible():return
+        if self.couches["equipage"] and any(a!=b and monotonic()-t<.35 for a,b,t in self._positions_visuelles.values()) or self.couches["degats"] and getattr(getattr(self,"sim",None),"feux",{}):self.update()
+
+    def _position_visuelle(self,g):
+        c=g.case;t=monotonic();a,b,debut=self._positions_visuelles.get(g.nom,(c,c,t))
+        if b!=c:a,b,debut=b,c,t
+        self._positions_visuelles[g.nom]=(a,b,debut)
+        # Pas d\'interpolation à travers une paroi ou un changement d\'étage :
+        # seulement le dernier segment adjacent réellement parcouru.
+        f=min(1.,max(0.,(t-debut)/.32)) if norme(sub(b,a))==1 and a[self.axe]==b[self.axe] else 1.
+        return add(a,mul(sub(b,a),f)),(f<1),sub(b,a)
+
     def paintEvent(self,e):
         p=QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.fillRect(self.rect(),QColor(FOND))
+        if self.couches["detail"]:p.drawImage(0,0,ciel(self.width(),self.height()))
+        else:p.fillRect(self.rect(),QColor(FOND))
         n,d,h=self.base(); visibles=self._visible(); self._hit=[]
         if not visibles:
             p.setPen(QColor("#c8d3df")); p.drawText(20,30,"Tranche vide"); p.end(); return
@@ -199,9 +220,14 @@ class Toile3D(QWidget):
                 q=list(centre);q[j]+=u*half;q[k]+=v*half;r.append(tuple(q))
             return r
         primitives=[]
-        def ajouter(vertices,c,couleur,trait="#172330",priorite=0):
+        def ajouter(vertices,c,couleur,trait="#172330",priorite=0,motif=None):
             z=sum(dot(v,n) for v in vertices)/len(vertices)+priorite
-            primitives.append((z,poly(vertices),c,couleur,trait))
+            primitives.append((z,poly(vertices),c,couleur,trait,motif))
+        sim=getattr(self,"sim",None)
+        force=10 if not sim else max(2,min(10,round(10*sim.reseau["servie"]/max(1,sim.reseau["demande"])))) if sim.reseau["demande"] else 10
+        def motif(cell,c,couleur,genre):
+            if not self.couches["detail"] or scale<13:return None
+            return texture(cell.materiau,couleur,genre,c,force)
         noms_locaux={}
         traces=[]
         for c in visibles:
@@ -215,7 +241,8 @@ class Toile3D(QWidget):
             if danger:couleur="#783a45"
             if self.couches["degats"] and hasattr(self,"sim") and c in self.sim.feux:couleur="#a84a26"
             if self.mode=="coupe":
-                ajouter(face(c,n,-.49),c,couleur,"#28394a")
+                genre="quartiers" if "vie" in cell.nom.lower() else "chassis" if cell.type=="chassis" else "sol" if cell.accessible else "paroi"
+                ajouter(face(c,n,-.49),c,couleur,"#28394a",motif=motif(cell,c,couleur,genre))
                 # Les six faces sont inspectables ; celles vues de côté ont un bord.
                 for s in cell.surfaces:
                     if not s.ferme:
@@ -232,7 +259,8 @@ class Toile3D(QWidget):
                         ajouter([debut,fin,add(fin,dedans),add(debut,dedans)],c,
                                 MURS.get(s.materiau,"#95a1ad"),"#364657",priorite=.01)
                     elif dot(s.normale,n)>0:
-                        ajouter(face(c,n,-.47,.47),c,couleur if cell.accessible else MURS.get(s.materiau,couleur),priorite=.01)
+                        col=couleur if cell.accessible else MURS.get(s.materiau,couleur)
+                        ajouter(face(c,n,-.47,.47),c,col,priorite=.01,motif=motif(cell,c,col,genre))
             elif cell.accessible:
                 # Coupe ouverte : on ne dessine que le dos des parois
                 # regardées de l'intérieur. Coque opaque = inspection externe.
@@ -243,7 +271,7 @@ class Toile3D(QWidget):
                     if not self.coque and dot(s.normale,n)<-.001:continue
                     col=couleur if s.normale==tuple(self.plan.axe) else MURS.get(s.materiau,"#8793a0")
                     if self.coque:col=MURS.get(s.materiau,"#8793a0")
-                    ajouter(face(c,s.normale,-.47,.48),c,col,"#34485a")
+                    ajouter(face(c,s.normale,-.47,.48),c,col,"#34485a",motif=motif(cell,c,col,"sol" if s.normale==tuple(self.plan.axe) and not self.coque else "paroi"))
                 if not cell.surfaces: ajouter(face(c,tuple(self.plan.axe),-.45),c,couleur)
             elif self.coque or cell.type not in ("coque","cloison"):
                 for normal in AXES:
@@ -262,9 +290,11 @@ class Toile3D(QWidget):
                     col="#e1ae6b" if o.type in PROTECTIONS else "#89c5b7" if o.variante!="pont" else "#8bb0d0"
                     for normal in AXES:
                         if dot(normal,n)>0:ajouter(face(centre,normal,.22,.22),c,col,"#28414a",.03)
-        for _,q,c,col,trait in sorted(primitives,key=lambda x:x[0]):
-            p.setBrush(QColor(col)); p.setPen(QPen(QColor(trait),1))
-            p.drawPolygon(q); self._hit.append((q,c))
+        for _,q,c,col,trait,motif_ in sorted(primitives,key=lambda x:x[0]):
+            p.setBrush(QColor(col));p.setPen(QPen(QColor(trait),1))
+            p.drawPolygon(q)
+            if motif_ is not None:plaquer(p,q,motif_)
+            self._hit.append((q,c))
         if self.selectionnee in visibles:
             c=self.selectionnee
             q=poly(face(c,n if self.mode=="coupe" else (0,0,1),.01,.5))
@@ -303,22 +333,30 @@ class Toile3D(QWidget):
             for g in self.plan.gens.values():
                 if g.case not in visibles:continue
                 i=comptes.get(g.case,0);comptes[g.case]=i+1
-                q=proj(add(g.case,mul(g.face,-.08)))+QPointF((i%3-1)*scale*.2,(i//3)*scale*.15)
-                taille=max(4.,min(13.,scale*.15));x,y=q.x(),q.y()
-                col="#e7c56e" if g.nom==self.capitaine or g.protection else METIERS.get(self.profils.get(g.nom,{}).get("specialite"),"#a2c6de")
-                vie=getattr(self,"sim",None)
-                if vie and g.nom in vie.vies and vie.vies[g.nom].sante<=0:col="#7e7e85"
-                # Corps, tête, bras et bottes : plus un simple point blanc.
-                p.setPen(QPen(QColor("#172332"),max(1,taille*.12)));p.setBrush(QColor(col))
-                p.drawRoundedRect(QRectF(x-taille*.48,y-taille*.15,taille*.96,taille*1.05),taille*.2,taille*.2)
-                p.setBrush(QColor("#e6bc9d"));p.drawEllipse(QPointF(x,y-taille*.46),taille*.34,taille*.34)
-                p.setPen(QPen(QColor(col),max(2,taille*.22)))
-                p.drawLine(QPointF(x-taille*.42,y),QPointF(x-taille*.72,y+taille*.55))
-                p.drawLine(QPointF(x+taille*.42,y),QPointF(x+taille*.72,y+taille*.55))
-                p.setPen(QPen(QColor("#b7c3d1" if g.bottes else "#536477"),max(2,taille*.26)))
-                for a in (-.25,.25):p.drawLine(QPointF(x+a*taille,y+taille*.82),QPointF(x+a*taille,y+taille*1.17))
+                pos,marche,delta=self._position_visuelle(g)
+                q=proj(add(pos,mul(g.face,-.08)))+QPointF((i%3-1)*scale*.2,(i//3)*scale*.15)
+                profil=self.profils.get(g.nom,{})
+                vie=sim.vies.get(g.nom) if sim else None
+                if self.couches["detail"] and scale>=19:
+                    dx,dy=dot(delta,d),-dot(delta,h)
+                    sens="droite" if abs(dx)>abs(dy) and dx>0 else "gauche" if abs(dx)>abs(dy) else "bas" if dy>=0 else "haut"
+                    im=portrait(g.nom,profil.get("specialite",""),sens,"marche1" if marche and int(monotonic()*10)%2 else "marche2" if marche else "debout",
+                        g.nom==self.capitaine,bool(vie and vie.sante<.6),35)
+                    p.save();p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform,False)
+                    p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor(0,0,0,100))
+                    taille=max(1.,min(4.,round(scale*.72/16)))
+                    p.drawEllipse(q,5*taille,1.6*taille)
+                    if g.protection or vie and vie.sante<=0:
+                        p.translate(q);p.rotate(90)
+                        p.drawImage(QRectF(-6*taille,-8*taille,12*taille,16*taille),im)
+                    else:
+                        p.drawImage(QRectF(q.x()-6*taille,q.y()-13*taille,12*taille,16*taille),im)
+                    p.restore()
+                else:
+                    p.setPen(QPen(QColor("#172332"),1));p.setBrush(QColor(METIERS.get(profil.get("specialite"),"#a2c6de")))
+                    p.drawEllipse(q,5,5)
                 if self.couches["noms"] and scale>32:
-                    p.setPen(QColor("#f3eee1"));p.drawText(q+QPointF(taille+2,-taille*.35),g.nom)
+                    p.setPen(QColor("#f3eee1"));p.drawText(q+QPointF(12,-5),g.nom)
         if self.couches["degats"]:
             p.setPen(QPen(QColor("#ff765e"),2))
             for c,normal in traces:
@@ -327,7 +365,14 @@ class Toile3D(QWidget):
             if hasattr(self,"sim"):
                 for c,f in self.sim.feux.items():
                     if c not in visibles:continue
-                    q=proj(c);p.setPen(QPen(QColor("#ffbc66"),2));p.setBrush(QColor("#e26b38"));p.drawEllipse(q,4+4*f,4+4*f)
+                    q=proj(c);force_feu=max(.1,min(1.,f));rayon=scale*(.2+.55*force_feu)
+                    halo=QRadialGradient(q,rayon*1.5);halo.setColorAt(0,QColor(255,157,76,125));halo.setColorAt(1,QColor(255,157,76,0))
+                    p.setPen(Qt.PenStyle.NoPen);p.setBrush(halo);p.drawEllipse(q,rayon*1.5,rayon*1.5)
+                    for couleur,facteur in (("#e8502c",1.),("#ffa03c",.7),("#ffe9a0",.4)):
+                        p.setBrush(QColor(couleur))
+                        for i in (-1,0,1):
+                            x=q.x()+i*rayon*.38;y=q.y()+rayon*.3;z=rayon*facteur*(1+.18*math.sin(monotonic()*11+i*2))
+                            flamme=QPainterPath(QPointF(x-rayon*.2*facteur,y));flamme.quadTo(x-rayon*.3,y-z*.5,x+i*rayon*.09,y-z);flamme.quadTo(x+rayon*.3,y-z*.5,x+rayon*.2*facteur,y);p.drawPath(flamme)
         # Propulseurs et axes de force en 3D.
         for moteur in self.vol.propulseurs:
             pos=mul(add(moteur.position,self.plan.origine),1/PAS)
@@ -699,6 +744,7 @@ class Atelier3D(QDialog):
         self.bouton(r,"Fauteuil",lambda:self.plan.attacher(self.personne.currentData(),"fauteuil"))
         self.bouton(r,"Caisson",lambda:self.plan.attacher(self.personne.currentData(),"caisson"))
         self.bouton(r,"Détacher",lambda:self.plan.attacher(self.personne.currentData(),""))
+        self.portrait_personne=QLabel();l.addWidget(self.portrait_personne)
         self.info_personne=QLabel();self.info_personne.setWordWrap(True);l.addWidget(self.info_personne)
         self.personne.currentIndexChanged.connect(lambda _:self.actualiser())
         self.bouton(l,"Dossier de service",self.dossier_personne)
@@ -889,6 +935,12 @@ class Atelier3D(QDialog):
             f"Objets incompatibles avec le champ prévu : {len(o)}\n"
             +(f"ALERTE : {' ; '.join(r[:5])}" if r else "Protection et appuis des personnes : pas d'alerte au seuil de jeu."))
         g=self.plan.gens.get(self.personne.currentData())
+        if g:
+            profil=self.partie.profils.get(g.nom,{})
+            vie=self.sim.vies.get(g.nom)
+            im=portrait(g.nom,profil.get("specialite",""),chef=g.nom==self.partie.capitaine,blesse=bool(vie and vie.sante<.6))
+            self.portrait_personne.setPixmap(QPixmap.fromImage(im).scaled(60,80,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.FastTransformation))
+        else:self.portrait_personne.clear()
         self.info_personne.setText(f"{g.nom} · case {g.case} · pieds {g.face} · bottes {'oui' if g.bottes else 'non'} · {self.plan.appui(g,self.vol)}" if g else "Aucun équipier dans la copie.")
         if hasattr(self,"info_orbite"):
             ch=self.vol.champ

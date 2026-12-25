@@ -42,6 +42,9 @@ def main():
     a.coque.setChecked(True)
     capture(a,"04b-coque","Perspective extérieure")
     a.coque.setChecked(False)
+    a.toile.changer_angle(1);a.toile.niveau=1;a.onglets.setCurrentIndex(3);a.actualiser()
+    capture(a,"04c-equipage","Personnages pixel art, coupe du pont de vie et dossier")
+    a.onglets.setCurrentIndex(0)
     try:
         carte=FenetreCarte3D(p);capture(carte,"05-carte","Carte du système solaire");carte.close()
     except Exception:erreurs.append(traceback.format_exc())
