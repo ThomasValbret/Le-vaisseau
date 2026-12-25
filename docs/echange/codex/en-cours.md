@@ -4,8 +4,8 @@
 
 ## X-T6 · Faim individuelle et repas
 
-- **État** — Moteur et dix essais publiés le 25/12 (`347191e`). Raccord en partie selon C-M40 et C-M41.
-- **But** — Une portion par repas servi, horaires décidés par le capitaine, possibilité de sauter et effets individuels de la privation. Préserver les besoins, les quarts et l’autonomie au départ.
+- **État** — Erratum et réglages de C-M42 publiés le 25/12 (`b9a5486`), quinze essais dédiés. Raccord en partie selon C-M40 et C-M41.
+- **But** — Une ration journalière en trois portions, distribution commune ou nominative avec suppléments, faim individuelle et récolte vers le stock. Préserver les besoins, les quarts et l’autonomie au départ.
 - **Branche** — `thomas-codex-repas` depuis `main`.
 - **Fichiers réservés** — `chantier/repas.py`, `tests/test_repas.py`, `docs/repas.md`. C-M40 attribue les quarts et l’inventaire au fil graphique. La commande et la ligne de bilan relèvent de X-T6 après les PR 22 et 24.
 - **Effets** — Les rations actuelles demeurent les paquets d’une journée. Un paquet ouvert fournit trois portions. Données de faim et de rationnement dans `c.vie["repas"]`.
