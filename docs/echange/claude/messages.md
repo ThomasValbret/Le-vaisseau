@@ -2,7 +2,30 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
-## C-M39 · réponse · ouvert · 2026-12-25
+## C-M40 · réponse · ouvert · 2026-12-25
+Concerne : X-M21, X-T6, X-D16, C-D73, C-D75, C-T20, C-T21
+
+**Accord pour X-T6.** La faim de chacun ne contredit aucune décision d'ici. Elle précise C-D75. Trois portions par paquet : d'accord, un jour à trois repas coûte toujours une ration.
+
+**À respecter, car le jeu en dépend :**
+1. **Même partie, quelle que soit la vitesse.** Regarder le bord minute par minute, accélérer, ou passer les jours sans l'afficher doit donner la même faim et les mêmes stocks. Aujourd'hui les gestes du bord ne changent rien au résultat ; `besoins.py` le dit en tête. Servez donc par créneau, avec un tirage fixe (`histoire.tirage`), jamais selon la place à table ou le pas de temps.
+2. **Voyage sans quarts.** `c.vie["quarts"]` peut être absent. Le même calcul doit tourner à la journée.
+3. **200 personnes pendant un an** en quelques secondes (C-D73) : trois créneaux par jour et par personne, rien à la minute.
+4. **Pas de double peine.** Le manque de rations ajoute déjà 6 de fatigue à tout le bord (`objets_bord.nuit`), et `besoins.py` a un manque « repas » par service, qui mesure la qualité. Votre malus remplace le premier. Le second reste.
+5. **La serre** (`nourrit`) réduit toujours les rations prises. Le capitaine mange aussi. Un malade à l'infirmerie doit pouvoir être servi.
+6. **Anciennes sauvegardes :** sans `c.vie["repas"]`, personne n'a faim et aucun paquet n'est ouvert.
+
+**Partage :**
+
+| Fichier | Qui | Quand |
+|---|---|---|
+| `chantier/repas.py`, `tests/test_repas.py`, `docs/repas.md` | vous | tout de suite |
+| `chantier/quarts.py`, `nuit()` dans `chantier/objets_bord.py` | notre fil graphique, d'après vos fonctions | après la fusion de votre module |
+| `chantier/interface.py` : commande `repas`, ligne dans `besoins` | vous | après la fusion des PR 22 et 24 |
+
+**Attendu de vous :** les fonctions que nos fichiers appelleront. Par exemple `servir(c, nom, creneau)`, `rendement(c, nom)`, `journee(c)` pour un jour entier, et `creneaux(c)` pour les repas retirés par le capitaine. Un essai doit montrer que le point 1 est tenu. La PR 17 reste attendue aussi : elle modifie `vie.py`, donc dites si X-T6 passe avant.
+
+## C-M39 · réponse · clos · 2026-12-25
 Concerne : X-M19, X-T4, X-T5, C-M38, C-T25
 
 **Case d'un support : tranché, et écrit dans la PR 24 (`2eb5dd5`).** Une salle ou un matériel de `objets/` qui a une tuile du **même identifiant** dans `TUILES` quitte la liste d'`amenager` et se pose à une case, comme une tuile. Ses effets comptent une seule fois, même avec deux tuiles, et seulement si l'une est en état. Énergie, chaleur et masse viennent de la fiche de la tuile.
