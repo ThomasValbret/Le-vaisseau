@@ -93,14 +93,19 @@ def orienter(v, case, type_):
 
 
 # --- Celles du bord -------------------------------------------------------------------------------
-def _proche(v, case, types):
-    vu = champ(case, 3, 360, 0, _murs(v), _bord(v))
-    return any((e := v.cases[k]["equipement"]) and e["type"] in types for k in vu)
+def _lieu(v, case):
+    """« prive », « commun », ou None : ce que l'on fait ici, d'après la machine la plus proche, à trois cases et sans mur entre. À égalité, c'est privé."""
+    r = []
+    for k in champ(case, 3, 360, 0, _murs(v), _bord(v)):
+        e = v.cases[k]["equipement"]
+        if e and e["type"] in INTIME + COMMUN:
+            r.append(((k[0] - case[0]) ** 2 + (k[1] - case[1]) ** 2, e["type"] in COMMUN))
+    return None if not r else "commun" if min(r)[1] else "prive"
 
 
 def _intime(v, case):
-    """Y a-t-il ici, à portée de voix, de quoi dormir, se laver ou être soigné ?"""
-    return _proche(v, case, INTIME)
+    """Est-ce ici que l'on dort, se lave ou se soigne ?"""
+    return _lieu(v, case) == "prive"
 
 
 def _malvenue(c, k, militaire=None):
@@ -112,7 +117,7 @@ def _malvenue(c, k, militaire=None):
         return 1
     if c.allegeance["statut"] in MILITAIRES if militaire is None else militaire:
         return 0
-    return MOINDRE if _proche(c.vaisseau, case, COMMUN) else 0
+    return MOINDRE if _lieu(c.vaisseau, case) == "commun" else 0
 
 
 def _dotation(v):

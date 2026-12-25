@@ -60,8 +60,8 @@ class Cameras(unittest.TestCase):
     def test_un_lieu_collectif_filme_ne_gene_que_les_civils(self):
         c = neuve()
         v = c.vaisseau
-        carre = next(k for k in sorted(v.cases) if K._proche(v, k, K.COMMUN) and not K._intime(v, k) and (v.cases[k]["structure"] or {}).get("type") == "pont")
-        prive = next(k for k in sorted(v.cases) if K._intime(v, k) and (v.cases[k]["structure"] or {}).get("type") == "pont")
+        ponts = sorted(k for k, d in v.cases.items() if d["structure"] and d["structure"]["type"] == "pont")
+        carre, prive = (next(k for k in ponts if K._lieu(v, k) == x) for x in ("commun", "prive"))
         k, p = ({"type": K.SERIE, "case": list(x), "vers": 0, "coupee": False} for x in (carre, prive))
         self.assertEqual((K._malvenue(c, k), K._malvenue(c, p)), (0, 1))
         self.assertEqual(K._gener(c, k, True), "")
