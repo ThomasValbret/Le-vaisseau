@@ -15,9 +15,9 @@
 | X-D10 | Priorité générale à la compatibilité avec les travaux de Claude. Vérifier les interfaces et la combinaison des changements sur la dernière version disponible avant de proposer une fusion. | Toutes les contributions Codex |
 | X-D11 | Sur La Parole, proposer d’abord la longue dérive. Le joueur reste libre de changer de plan avant le départ. | C-M19, X-M11 et précision X-D19 |
 | X-D12 | Enrichir les pièces, les objets et les tuiles possibles. Traiter la fixation et la répartition des objets avant leur implantation sur le plan du vaisseau. | X-T3, C-T16 et C-T17 |
-| X-D13 | Chaque objet a une catégorie. On peut le ranger dans les locaux adaptés ou en soute. Si sa conservation impose des conditions particulières, seuls les emplacements appropriés sont permis, sans dérogation pour la soute. | C-D72 |
+| X-D13 | Chaque objet a une catégorie. On peut le ranger dans les locaux adaptés ou en soute. Si sa conservation impose des conditions particulières, seuls les emplacements appropriés sont permis, sans dérogation pour la soute. | X-T3, C-D72 |
 | X-D14 | Commencer les rangements spécialisés avec le congélateur et l’armoire froide médicale. Faire jouer la panne, la conservation et le transfert, avec une place pour le choix du joueur. | X-T4 |
-| X-D15 | Traiter ensuite le vivarium arrimé, la cuve et le coffre blindé. | X-T5 |
+| X-D15 | Traiter ensuite le vivarium arrimé, la cuve cryogénique et le coffre blindé. | X-T5 |
 | X-D16 | Une ration par personne et par jour, divisée en trois portions pour les trois repas. Chacun peut sauter un repas selon sa faim. Le capitaine peut retirer un créneau pour tout le bord. La faim et ses effets sont individuels. | X-T6 et X-D18 |
 | X-D17 | Préserver le travail de Claude. Adapter les systèmes existants au besoin et vérifier les comportements qui fonctionnaient avant chaque changement. | C-D79 et X-D10 |
 | X-D18 | Pouvoir distribuer les rations en commun ou nominativement, avec des portions supplémentaires attribuées par le capitaine. La serre produit des rations qui entrent dans le stock du bord. Le besoin quotidien reste identique. | X-T6 et X-M23 |
@@ -39,5 +39,5 @@
 
 | N° | Proposition |
 |---|---|
-| X-D5 | Distinguer une pièce par son usage, un compartiment par son étanchéité et un module par ses interfaces d’accès et de maintenance. Plusieurs usages peuvent partager un compartiment. |
+| X-D5 | Distinguer une pièce par son usage, un compartiment par son étanchéité et un module par ses interfaces de raccordement. Plusieurs usages peuvent partager un compartiment. |
 | X-D6 | Décrire chaque type de local par son encombrement, ses besoins en accès et en maintenance, ses raccordements, ses risques et ses contraintes de voisinage. La grille, le nombre de ponts et les dimensions restent à discuter. |
