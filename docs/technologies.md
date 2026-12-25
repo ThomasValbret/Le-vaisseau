@@ -13,6 +13,10 @@ python3 -m unittest                       # les tests
 
 « File de technologie » a été compris dans les deux sens : un arbre où certaines choses ne se découvrent pas avant d'autres, et une file d'attente de recherche à bord.
 
+## La recherche par domaines
+
+Les 34 branches sont les domaines que l'on finance. Elles se rangent en sept filières (`catalogue.FILIERES`) : énergie et propulsion, matière et industrie, vivant, vie dans l'espace, information et machines, guerre, société. Ce qu'une technologie heurte en éthique est donné par `principes.heurts`. Qui finance, et avec quels scrupules, est décidé par `societe/`.
+
 ## Ce qui est fixe, ce qui est tiré
 
 Les prérequis écrits ne bougent jamais. La graine de la partie décide du reste :
