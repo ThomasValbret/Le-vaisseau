@@ -9,6 +9,7 @@ from . import contenu as C
 from . import gravite as G
 from . import personnel as P
 from . import personnes as PE
+from . import pesanteur as PS
 from .histoire import tirage
 
 # service : la spécialité qui s'en charge. base, tuile, personne : heures par jour.
@@ -89,6 +90,9 @@ def besoins(c):
         if n >= effectif and (presentes or not tuiles):
             b[k] = (t["base"] + t["tuile"] * presentes + t["personne"] * n) * PE.facilite(savoir, k) * (max(0.4, 1 + c.effet("entretien")) if t["service"] == "machines" else 1)
     G.ajuster_taches(c, b)
+    prise = PS.tenir(c)
+    if prise < 1:
+        b = {k: n / prise for k, n in b.items()}
     return b
 
 
@@ -158,6 +162,7 @@ def journee(c):
     travail = travail_effectif(c)
     exercice, fait = travail["exercice"]
     G.journee(c, fait / exercice)
+    PS.journee(c)
     for k, (besoin, fait) in travail.items():
         if k not in v["retards"]:
             v["retards"][k] = 0
@@ -190,6 +195,7 @@ def a_quai(c):
     """La station prend le relais : on rattrape les retards et l'on dort."""
     v = c.vie
     G.repos(c)
+    PS.escale(c)
     v["fatigue"] = max(0, v["fatigue"] - 3)
     v["retards"] = {k: max(0, r - 10) for k, r in v["retards"].items()}
 

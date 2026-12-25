@@ -1,6 +1,11 @@
-"""Le vaisseau comme grille de tuiles : pose, étanchéité, bilans, dégâts. Sans affichage."""
+"""Le vaisseau comme grille de tuiles : pose, étanchéité, bilans, dégâts. Sans affichage.
+
+Une case est (x, y) à l'étage 0 et (x, y, z) au-dessus. L'étage 0 est à la poupe. Voir docs/etages.md.
+"""
 from collections import Counter, deque
 from math import sqrt
+
+from objets import configurations as CF
 
 from . import contenu as C
 
@@ -17,6 +22,56 @@ AUTRES_NOMS = {"archive": "Archive", "dortoir": "Quartiers", "cabine": "Cabine",
                "atelier": "Atelier", "bouclier": "Bouclier",
                "baie_intrusion": "Équipe rouge", "navette": "Navette", "hangar": "Hangar", "armurerie": "Armurerie"}
 VOISINS = ((1, 0), (-1, 0), (0, 1), (0, -1))
+COTE, HAUTEUR = 2, 3        # mètres : le côté d'une case, la hauteur d'un étage
+COUCHE, TOUR = [-1, 0, 0], [0, 0, 1]  # axe de la poussée : vers la proue d'une coque couchée, ou vers le haut d'une tour
+FACES = ("sol", "plafond", "nord", "est", "sud", "ouest")  # la paroi de la case où un équipement est fixé
+MONTEE = 4                  # ce que vaut un étage dans une distance, en cases
+
+
+def etage(c):
+    return c[2] if len(c) > 2 else 0
+
+
+def case(x, y, z=0):
+    return (x, y, z) if z else (x, y)
+
+
+def decaler(c, dx, dy, dz=0):
+    return case(c[0] + dx, c[1] + dy, etage(c) + dz)
+
+
+def autour(c):
+    """Les quatre cases du même étage."""
+    return [decaler(c, dx, dy) for dx, dy in VOISINS]
+
+
+def contact(c):
+    """Les six cases qui touchent celle-ci, étages compris."""
+    return [*autour(c), decaler(c, 0, 0, 1), decaler(c, 0, 0, -1)]
+
+
+def ecart(a, b):
+    return abs(a[0] - b[0]) + abs(a[1] - b[1]) + MONTEE * abs(etage(a) - etage(b))
+
+
+def reperes(c):
+    """La même case dans une tuile ou un travail enregistrés : {"x", "y"}, et "z" au-dessus de l'étage 0."""
+    return {"x": c[0], "y": c[1], **({"z": c[2]} if etage(c) else {})}
+
+
+def de_tuile(t):
+    return case(t["x"], t["y"], t.get("z", 0))
+
+
+def dire(c):
+    return ",".join(map(str, c))
+
+
+def lire_case(k):
+    """Une case venue d'ailleurs : deux ou trois entiers. Lève ValueError sinon."""
+    if len(k) not in (2, 3):
+        raise ValueError("deux ou trois nombres")
+    return case(*map(int, k))
 
 
 class Interdit(ValueError):
@@ -36,7 +91,10 @@ class Vaisseau:
         self.servent = ((), ())  # aménagements en marche au dernier calcul des effets
         self.cameras = None  # celles de cameras.py ; None tant que personne n'a regardé
         self.effets = {}  # {grandeur: %} des technologies installées, voir savoir.py
-        self.cases = cases  # {(x, y): {"structure": tuile|None, "equipement": tuile|None}}
+        self.cases = cases  # {(x, y) ou (x, y, z): {"structure": tuile|None, "equipement": tuile|None}}
+        self.etages, self.axe = 1, list(COUCHE)  # étages permis, et sens de la poussée
+        self.debattement = 1.0  # tuyères : 0 fixes, 1 comme sur leur fiche, 2 très orientables
+        self.tambours = []  # [{"etages": [z, z], "axe", "rayon", "tours_minute", "g"}], voir pesanteur.py
 
     @classmethod
     def depart(cls):
@@ -70,6 +128,8 @@ class Vaisseau:
         v = Vaisseau({c: {k: dict(t) if t else None for k, t in d.items()} for c, d in self.cases.items()},
                      self.largeur, self.hauteur)
         v.effets, v.amenagements = dict(self.effets), list(self.amenagements)
+        v.debattement = self.debattement
+        v.etages, v.axe, v.tambours = self.etages, list(self.axe), [dict(t) for t in self.tambours]
         v.cameras = None if self.cameras is None else [dict(k) for k in self.cameras]
         return v
 
@@ -97,9 +157,10 @@ class Vaisseau:
         return C.MATERIAUX[materiau][champ] * (1 + self.effets.get(f"{materiau}.{champ}", 0) / 100)
 
     # --- Modifications ------------------------------------------------------
-    def placer(self, c, type_, materiau):
+    def placer(self, c, type_, materiau, config="fixe", face="sol"):
         case = self.cases.setdefault(c, {"structure": None, "equipement": None})
-        case[C.TUILES[type_]["couche"]] = {"type": type_, "materiau": materiau, "etat": 1000}
+        case[C.TUILES[type_]["couche"]] = {"type": type_, "materiau": materiau, "etat": 1000,
+                                           **({"config": config} if config != "fixe" else {}), **({"face": face} if face != "sol" else {})}
 
     def verifier_pose(self, c, type_, materiau):
         """Lève Interdit si la géométrie ou le matériau ne conviennent pas."""
@@ -108,8 +169,7 @@ class Vaisseau:
         t = C.TUILES[type_]
         if materiau not in t["materiaux"]:
             raise Interdit(f"{t['nom']} : matériaux possibles, {', '.join(t['materiaux'])}.")
-        x, y = c
-        if not (0 <= x < self.largeur and 0 <= y < self.hauteur):
+        if not (0 <= c[0] < self.largeur and 0 <= c[1] < self.hauteur and 0 <= etage(c) < self.etages):
             raise Interdit("Hors de la cale du chantier.")
         case = self.cases.get(c, {"structure": None, "equipement": None})
         if t["couche"] == "structure":
@@ -130,11 +190,25 @@ class Vaisseau:
                 raise Interdit(f"{t['nom']} se pose sur un pont.")
         elif case["structure"]:
             raise Interdit(f"{t['nom']} se pose dehors, contre la coque.")
-        elif not self._touche(c, lambda d: d["structure"] and d["structure"]["type"] in ("coque", "sas", "chassis")):
+        elif not self._touche(c, lambda d: d["structure"] and d["structure"]["type"] in ("coque", "sas", "chassis"), autour(c)) and not self._touche(c, lambda d: d["structure"], contact(c)[4:]):
             raise Interdit(f"{t['nom']} doit toucher la coque.")
 
-    def _touche(self, c, test):
-        return any(test(self.cases[v]) for dx, dy in VOISINS if (v := (c[0] + dx, c[1] + dy)) in self.cases)
+    def _touche(self, c, test, ou=None):
+        return any(test(self.cases[v]) for v in ou or contact(c) if v in self.cases)
+
+    def monte(self, c):
+        """Vrai si l'on passe de cette case à celle du dessus : une échelle, et de quoi poser le pied en haut."""
+        s, haut = self.cases.get(c, {}).get("structure"), self.cases.get(decaler(c, 0, 0, 1), {}).get("structure")
+        return bool(s and haut and C.TUILES[s["type"]].get("monte") and C.TUILES[haut["type"]].get("passage"))
+
+    def voisines(self, c):
+        """Les cases où l'on va d'un pas : quatre sur l'étage, et celles du dessus et du dessous par une échelle."""
+        bas = decaler(c, 0, 0, -1)
+        return [*autour(c), *([decaler(c, 0, 0, 1)] if self.monte(c) else ()), *([bas] if etage(c) and self.monte(bas) else ())]
+
+    def niveaux(self):
+        """Nombre d'étages occupés."""
+        return 1 + max((etage(c) for c in self.cases), default=0)
 
     def dessus(self, c):
         """Tuile visible : l'équipement, sinon la structure."""
@@ -187,7 +261,7 @@ class Vaisseau:
                 if c in restants:
                     restants.remove(c)
                     zone.add(c)
-                    file.extend((c[0] + dx, c[1] + dy) for dx, dy in VOISINS)
+                    file.extend(contact(c))
             zones.append(zone)
         return zones
 
@@ -216,7 +290,7 @@ class Vaisseau:
                     etanche = False  # on débouche sur le vide
                     continue
                 cases.add(c)
-                file.extend((c[0] + dx, c[1] + dy) for dx, dy in VOISINS)
+                file.extend(autour(c))
             vus |= cases
             resultat.append((cases, etanche))
         return resultat
@@ -234,11 +308,11 @@ class Vaisseau:
             if c in vus or not passage(c):
                 continue
             vus.add(c)
-            file.extend((c[0] + dx, c[1] + dy) for dx, dy in VOISINS)
+            file.extend(self.voisines(c))
         return {c for c, d in self.cases.items() if d["structure"] and d["structure"]["type"] == "pont"} - vus
 
     def masse(self):
-        return sum(recette(t["type"], t["materiau"])[0] * (1 + self.effets.get(f"{t['materiau']}.densite", 0) / 100) + C.TUILES[t["type"]]["composants"] * 0.5
+        return sum(CF.masse(recette(t["type"], t["materiau"])[0], t.get("config", "fixe")) * (1 + self.effets.get(f"{t['materiau']}.densite", 0) / 100) + C.TUILES[t["type"]]["composants"] * 0.5
                    for _, t in self.tuiles()) * self.facteur(None, "masse")
 
     def bilan(self, charge=0.0, personnes=10):
@@ -315,21 +389,25 @@ class Vaisseau:
             compartiments.append({"cle": i, "nom": "Zone automatisée" if automatise else noms[0] if noms else "Local vide",
                                   "modules": modules, "etanche": etanche, "automatise": automatise})
         tuiles = []
-        for c, t in sorted(self.tuiles(), key=lambda p: (p[0][1], p[0][0], C.TUILES[p[1]["type"]]["couche"] == "equipement")):
+        for c, t in sorted(self.tuiles(), key=lambda p: (etage(p[0]), p[0][1], p[0][0], C.TUILES[p[1]["type"]]["couche"] == "equipement")):
             f = C.TUILES[t["type"]]
-            tuiles.append({"x": c[0], "y": c[1], "couche": f["couche"], "type": t["type"], "nom": f["nom"],
-                           "symbole": f["symbole"], "materiau": t["materiau"], "etat": t["etat"],
+            tuiles.append({**reperes(c), "couche": f["couche"], "type": t["type"], "nom": f["nom"],
+                           "symbole": f["symbole"], "materiau": t["materiau"], "etat": t["etat"], **{k: t[k] for k in ("config", "face") if k in t},
                            "compartiment": numero.get(c),
                            "franchissable": bool(f.get("passage") or (f["couche"] == "equipement" and f["lieu"] == "interieur" and self.cases[c]["structure"]["type"] == "pont"))})
-        return {"version": 1, "largeur": self.largeur, "hauteur": self.hauteur, "effets": dict(self.effets), "amenagements": list(self.amenagements), "cameras": None if self.cameras is None else [dict(k) for k in self.cameras],
+        from . import machines as MA  # il a besoin de ce fichier
+        return {**MA.orientation(self), "version": 1, "largeur": self.largeur, "hauteur": self.hauteur, "etages": self.etages, "axe": list(self.axe), "tambours": [dict(t) for t in self.tambours], "debattement": self.debattement, "effets": dict(self.effets), "amenagements": list(self.amenagements), "cameras": None if self.cameras is None else [dict(k) for k in self.cameras],
                 "tuiles": tuiles, "compartiments": compartiments}
 
     @classmethod
     def importer(cls, d):
         v = cls({}, d["largeur"], d["hauteur"])
         v.effets, v.amenagements = dict(d.get("effets", {})), list(d.get("amenagements", ()))
+        v.debattement = d.get("debattement", 1.0)
+        v.etages, v.axe, v.tambours = d.get("etages", 1), list(d.get("axe", COUCHE)), [dict(t) for t in d.get("tambours", ())]
         v.cameras = None if d.get("cameras") is None else [dict(k) for k in d["cameras"]]
         for t in d["tuiles"]:
-            v.placer((t["x"], t["y"]), t["type"], t["materiau"])
-            v.cases[t["x"], t["y"]][t["couche"]]["etat"] = t["etat"]
+            c = de_tuile(t)
+            v.placer(c, t["type"], t["materiau"], t.get("config", "fixe"), t.get("face", "sol"))
+            v.cases[c][t["couche"]]["etat"] = t["etat"]
         return v

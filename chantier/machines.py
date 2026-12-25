@@ -16,7 +16,7 @@ from math import inf, pi, radians, sin, sqrt
 from . import contenu as C
 from . import personnes as PE
 from .histoire import tirage
-from .vaisseau import SEUIL_MARCHE
+from .vaisseau import COTE, HAUTEUR, SEUIL_MARCHE, VOISINS, contact, decaler, dire, etage
 
 MW = 5
 MONTAGE = 0.15       # part d'une équipe pour chaque moteur de plus
@@ -54,6 +54,11 @@ def lire(v, type_, champ):
     return max(0.0, C.TUILES[type_].get(champ, 0) * v.facteur(type_, champ))
 
 
+def angle(v, type_):
+    """Débattement de cette tuyère sur ce vaisseau, en degrés. Certaines coques les montent fixes."""
+    return min(90.0, lire(v, type_, "angle") * (1 if "lateral" in C.TUILES[type_] else v.debattement))
+
+
 def avancee(v, nom):
     """Une avancée théorique de propulsion dont le bord dispose, même à moitié comprise."""
     return v.effets.get(f"agencement.{nom}", 0) > 0
@@ -67,17 +72,20 @@ def _coque(v, c):
 
 def position(v, c):
     """« poupe » : il pousse vers l'avant. « proue » : il freine sans que l'on se retourne. « flanc » : sa tuyère est rabattue vers l'arrière."""
-    x, y = c
-    if _coque(v, (x + 1, y)) and not _coque(v, (x - 1, y)):
+    if v.axe[2]:  # une tour : la poupe est en bas
+        haut, bas = _coque(v, decaler(c, 0, 0, 1)), _coque(v, decaler(c, 0, 0, -1))
+        return "poupe" if haut else "proue" if bas else "flanc"
+    if _coque(v, decaler(c, 1, 0)) and not _coque(v, decaler(c, -1, 0)):
         return "proue"
-    if _coque(v, (x, y - 1)) or _coque(v, (x, y + 1)):
-        return "poupe" if _coque(v, (x - 1, y)) else "flanc"
+    if _coque(v, decaler(c, 0, -1)) or _coque(v, decaler(c, 0, 1)):
+        return "poupe" if _coque(v, decaler(c, -1, 0)) else "flanc"
     return "poupe"
 
 
 def _bouche(v, c, ou):
     """Une tuile juste derrière la tuyère."""
-    d = v.cases.get((c[0] + (1 if ou == "poupe" else -1), c[1])) if ou != "flanc" else None
+    n = 1 if ou == "poupe" else -1
+    d = v.cases.get(decaler(c, 0, 0, -n) if v.axe[2] else decaler(c, n, 0)) if ou != "flanc" else None
     return bool(d and (d["structure"] or d["equipement"]))
 
 
@@ -92,14 +100,21 @@ def montes(v, types):
     return r
 
 
-def _hauteur(v):
-    ys = [y for (_, y), d in v.cases.items() if d["structure"]] or [0]
-    return (min(ys) + max(ys)) / 2, max(1, (max(ys) - min(ys) + 1) / 2)
+def _travers(v):
+    """Les axes en travers de la poussée : [(axe, milieu, demi-largeur)], en cases."""
+    r = []
+    for i in (0, 1) if v.axe[2] else (1, 2):
+        ns = [c[i] if i < 2 else etage(c) for c, d in v.cases.items() if d["structure"]] or [0]
+        r.append((i, (min(ns) + max(ns)) / 2, max(1, (max(ns) - min(ns) + 1) / 2)))
+    return r
 
 
 def _longueur(v):
-    xs = [x for (x, _), d in v.cases.items() if d["structure"]] or [0]
-    return 2 * (max(xs) - min(xs) + 1)
+    """En mètres, le long de la poussée."""
+    if v.axe[2]:
+        return HAUTEUR * v.niveaux()
+    xs = [c[0] for c, d in v.cases.items() if d["structure"]] or [0]
+    return COTE * (max(xs) - min(xs) + 1)
 
 
 def equilibre(v, actifs):
@@ -107,12 +122,14 @@ def equilibre(v, actifs):
     total = sum(n for _, n in actifs)
     if not total or avancee(v, "orientable"):  # le jet se courbe : il passe toujours par le centre
         return 1.0
-    milieu, demi = _hauteur(v)
-    if any(abs(c[1] - milieu) > demi + 2 for c, _ in actifs):
-        return 1.0  # posé loin de la coque : un plan d'essai
-    ecart = abs(sum((c[1] - milieu) * n for c, n in actifs)) / total / demi
-    angle = min(lire(v, v.cases[c]["equipement"]["type"], "angle") for c, _ in actifs)
-    return 1 - 0.6 * max(0.0, min(1.0, ecart) - DESAXE - sin(radians(angle)))
+    ecart = 0
+    for i, milieu, demi in _travers(v):
+        ou = [((c[i] if i < 2 else etage(c)) - milieu, n) for c, n in actifs]
+        if any(abs(d) > demi + 2 for d, _ in ou):
+            return 1.0  # posé loin de la coque : un plan d'essai
+        ecart = max(ecart, abs(sum(d * n for d, n in ou)) / total / demi)
+    jeu = min(angle(v, v.cases[c]["equipement"]["type"]) for c, _ in actifs)
+    return 1 - 0.6 * max(0.0, min(1.0, ecart) - DESAXE - sin(radians(jeu)))
 
 
 # --- L'énergie -----------------------------------------------------------------------------
@@ -161,15 +178,34 @@ def retournement(v, masse, kn=None):
     force = sum(C.TUILES[t["type"]]["lateral"] * v.facteur(t["type"], "lateral") for _, t in v.tuiles() if "lateral" in C.TUILES[t["type"]] and t["etat"] >= SEUIL_MARCHE)
     for _, t, _ in montes(v, [k for k, f in C.TUILES.items() if f.keys() & {"poussee", "jet"}]):
         f = C.TUILES[t["type"]]
-        force += min(500, f.get("poussee") or f.get("jet", 0)) * sin(radians(90 if avancee(v, "orientable") else min(90, lire(v, t["type"], "angle"))))
+        force += min(500, f.get("poussee") or f.get("jet", 0)) * sin(radians(90 if avancee(v, "orientable") else angle(v, t["type"])))
     return 2 * sqrt(pi * masse * _longueur(v) / 6 / force) / 60 if force else inf
 
 
+def orientation(v):
+    """Pour l'affichage : {"tuyeres": [{case, angle_max, sens}], "retrofusees": [{case, dir}]}. sens et dir : par où sort le jet."""
+    r = {"tuyeres": [], "retrofusees": []}
+    for c, t in v.tuiles():
+        f = C.TUILES[t["type"]]
+        if "lateral" in f:
+            cote = next((d for d, k in zip((*((-x, -y, 0) for x, y in VOISINS), (0, 0, -1), (0, 0, 1)), contact(c)) if _coque(v, k)), (0, 0, 0))
+            r["retrofusees"].append({"case": list(c), "dir": list(cote)})
+        elif f.keys() & {"poussee", "jet"}:
+            n = 1 if position(v, c) == "proue" else -1
+            r["tuyeres"].append({"case": list(c), "angle_max": round(90.0 if avancee(v, "orientable") else angle(v, t["type"]), 1), "sens": [n * x for x in v.axe]})
+    return r
+
+
 # --- Avertir ---------------------------------------------------------------------------------
+def _pres(a, b):
+    """Distance en cases, étages compris."""
+    return max(abs(a[0] - b[0]), abs(a[1] - b[1]), abs(etage(a) - etage(b)))
+
+
 def irradies(v):
     """Couchages trop près d'une source, sans blindage. Un bouclier magnétique en arrête la moitié."""
     sources = [(c, lire(v, t["type"], "rayonnement") / (2 if v.nombre("bouclier") else 1)) for c, t in v.tuiles() if C.TUILES[t["type"]].get("rayonnement") and t["etat"] >= SEUIL_MARCHE]
-    return sum(C.TUILES[t["type"]]["couchages"] for (x, y), t in v.tuiles() if C.TUILES[t["type"]].get("couchages") and any(max(abs(x - a), abs(y - b)) <= r for (a, b), r in sources))
+    return sum(C.TUILES[t["type"]]["couchages"] for c, t in v.tuiles() if C.TUILES[t["type"]].get("couchages") and any(_pres(c, a) <= r for a, r in sources))
 
 
 def avis(c):
@@ -178,7 +214,7 @@ def avis(c):
     types = {k for k, f in C.TUILES.items() if f.keys() & {"poussee", "jet"}}
     for p, t in v.tuiles():
         if t["type"] in types and t["etat"] >= SEUIL_MARCHE and _bouche(v, p, position(v, p)):
-            r.append(f"{C.TUILES[t['type']]['nom']} en {p[0]},{p[1]} : quelque chose bouche la tuyère. Il ne pousse pas.")
+            r.append(f"{C.TUILES[t['type']]['nom']} en {dire(p)} : quelque chose bouche la tuyère. Il ne pousse pas.")
     for k in sorted({t["type"] for _, t in v.tuiles()} & types):
         f = C.TUILES[k]
         if f.get("chambre") and not v.nombre(f["chambre"]):
@@ -192,10 +228,12 @@ def avis(c):
         actifs = [(p, f.get("poussee") or f["jet"]) for p, _, ou in montes(v, [k]) if ou != "proue"]
         if equilibre(v, actifs) < 0.98:
             r.append(f"{f['nom']} : la poussée n'est pas centrée. {100 * (1 - equilibre(v, actifs)):.0f} % se perdent à garder le cap.")
+    if retournement(v, 1) == inf and types & {t["type"] for _, t in v.tuiles()}:
+        r.append("Tuyères fixes et aucune rétrofusée : le vaisseau ne peut pas se retourner pour freiner.")
     lits = [p for p, t in v.tuiles() if C.TUILES[t["type"]].get("couchages") or C.TUILES[t["type"]].get("passagers")]
-    for (x, y), t in v.tuiles():
-        if t["type"] in EXPLOSE and any(max(abs(x - a), abs(y - b)) <= 2 for a, b in lits):
-            r.append(f"{C.TUILES[t['type']]['nom']} en {x},{y} : trop près des cabines. S'il est touché, il explose.")
+    for p, t in v.tuiles():
+        if t["type"] in EXPLOSE and any(_pres(p, a) <= 2 for a in lits):
+            r.append(f"{C.TUILES[t['type']]['nom']} en {dire(p)} : trop près des cabines. S'il est touché, il explose.")
     n = irradies(v)
     if n:
         r.append(f"{n} couchages trop près d'une source de rayonnement.")
@@ -212,8 +250,7 @@ def exploser(v, touchees):
             continue
         faits.add(c)
         n, t["etat"] = n + 1, 0
-        for d in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            voisine = c[0] + d[0], c[1] + d[1]
+        for voisine in contact(c):
             v.frapper(voisine, EXPLOSE[t["type"]])
             file.append(voisine)
     return n

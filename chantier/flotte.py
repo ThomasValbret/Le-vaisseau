@@ -13,10 +13,11 @@ from technologies.catalogue import TECHNOS
 from . import allegeance as A
 from . import contenu as C
 from . import histoire as H
+from . import pesanteur as PS
 from . import savoir as S
 from . import travaux as T
 from .modeles import MODELES, VARIANTES
-from .vaisseau import Interdit, Vaisseau, recette
+from .vaisseau import COTE, HAUTEUR, TOUR, Interdit, Vaisseau, case, de_tuile, recette
 
 QUETES = {"quete_blanche": "la flotte blanche", "quete_pallas": "les voix de Pallas", "quete_tharsis": "l'essai d'un moteur", "escorte": "l'escorte de L'Aurore"}
 ORIGINE = "garant"                # le premier vaisseau, toujours le même
@@ -61,7 +62,7 @@ def _dessiner(n, parois):
         largeur = max(2, ceil(len(p) / (h - 1)))
         rangee = haut if sum(x for _, x in haut) + len(haut) <= sum(x for _, x in bas) + len(bas) else bas
         rangee.append([p, largeur])
-    dehors = sum(n.get(t, 0) for t in ("capteur", "arme", "antimissile", "lance_missiles", "radiateur")) + max(0, n.get("moteur", 0) + n.get("moteur_plasma", 0) - 2 * h - 2)
+    dehors = sum(n.get(t, 0) for t in ("capteur", "arme", "antimissile", "lance_missiles", "radiateur", "tuyeres_liquides")) + max(0, n.get("moteur", 0) + n.get("moteur_plasma", 0) - 2 * h - 2)
     longueur = max(ceil(dehors / 2), *(sum(x for _, x in r) + len(r) - 1 for r in (haut, bas)))  # la coque doit porter tout ce qui se pose dehors
     for r in (haut, bas):  # la dernière pièce s'étire jusqu'à la poupe
         r[-1][1] += longueur - (sum(x for _, x in r) + len(r) - 1)
@@ -91,12 +92,79 @@ def _dessiner(n, parois):
     moteurs = [t for t in ("moteur", "moteur_plasma") for _ in range(n.get(t, 0))]
     poupe = [(x1 + 1, couloir + s * d) for d in range(1, h + 2) for s in (-1, 1)]
     flancs = [(x, y) for x in range(x0 + 1, x1) for y in (y0 - 1, y1 + 1)]
-    avant = [t for t in ("capteur", "arme", "antimissile", "lance_missiles") for _ in range(n.get(t, 0))]
+    avant = [t for t in ("tuyeres_liquides", "capteur", "arme", "antimissile", "lance_missiles") for _ in range(n.get(t, 0))]
     arriere = moteurs[len(poupe):] + ["radiateur"] * n["radiateur"]
     if len(avant) + len(arriere) > len(flancs):
         raise ValueError("Plus de place contre la coque.")
     for c, t in [*zip(poupe, moteurs), *zip(flancs, avant), *zip(reversed(flancs), arriere)]:
         v.placer(c, t, "aluminium" if t == "radiateur" else _materiau(t, parois))
+    return v
+
+
+def _tour(n, parois, bras=0):
+    """Une pile d'étages au-dessus des moteurs : la poussée fait le sol. Deux rangées de pièces par étage, une échelle au bout de la coursive."""
+    pieces, total = _pieces(n), sum(n.values())
+    vie = lambda p: bool(bras) and p[0] in PS.VIVRE
+    if bras:  # ce qui tournera fait des étages à part, entre la passerelle et les machines
+        pieces = [p for p in pieces if p[0] in ("pilotage", "transmissions", "archive", "baie_intrusion")] + [p for p in pieces if vie(p)] + [p for p in pieces if not vie(p) and p[0] not in ("pilotage", "transmissions", "archive", "baie_intrusion")]
+    h = 2 if total < 60 else 3 if total < 160 else 4 if total < 320 else 5
+    salle = (h - 1) * (2 * h + 3)  # une longue file de réservoirs se répartit sur plusieurs étages
+    pieces = [p[i:i + salle] for p in pieces for i in range(0, len(p), salle)]
+    cote = max(2 * h + 3, *(ceil(len(p) / (h - 1)) for p in pieces))
+    dehors = sum(n.get(t, 0) for t in ("capteur", "arme", "antimissile", "lance_missiles", "radiateur", "tuyeres_liquides"))
+    while True:
+        rangees = [[]]
+        for p in pieces:  # de la proue vers les machines
+            large = max(2, ceil(len(p) / (h - 1)))
+            if rangees[-1] and vie(p) != vie(rangees[-1][-1][0]):  # on change d'étage
+                rangees += [[[[], cote]], []] if len(rangees) % 2 else [[]]
+            if rangees[-1] and sum(x for _, x in rangees[-1]) + len(rangees[-1]) + large > cote:
+                rangees.append([])
+            rangees[-1].append([p, large])
+        rangees += [[[[], cote]]] if len(rangees) % 2 else []
+        etages = len(rangees) // 2
+        if 2 * cote * etages >= dehors:
+            break
+        cote += 1
+    x0, y0 = 3, 3
+    x1, y1, couloir = x0 + cote + 1, y0 + 2 * h + 4, y0 + h + 2
+    v = Vaisseau({}, x1 + 4, y1 + 4)
+    v.etages, v.axe = etages + 1, list(TOUR)
+    metal = parois if parois in C.METAUX else "acier"
+    for i in range(etages):
+        z = etages - i
+        for x in range(x0, x1 + 1):
+            for y in range(y0, y1 + 1):
+                bord = x in (x0, x1) or y in (y0, y1)
+                v.placer((x, y, z), "coque" if bord else "cloison" if y in (couloir - 1, couloir + 1) else "pont", parois)
+        for r, lignes, porte in ((rangees[2 * i], range(y0 + 1, couloir - 1), couloir - 1), (rangees[2 * i + 1], range(y1 - 1, couloir + 1, -1), couloir + 1)):
+            r[-1][1] += cote - (sum(x for _, x in r) + len(r) - 1)
+            x = x0 + 1
+            for j, (p, large) in enumerate(r):
+                v.placer((x + large // 2, porte, z), "porte", metal)
+                for c, t in zip([(cx, cy, z) for cy in lignes for cx in range(x, x + large)], p):
+                    v.placer(c, t, _materiau(t, parois))
+                x += large
+                if j < len(r) - 1:
+                    for y in lignes:
+                        v.placer((x, y, z), "cloison", parois)
+                    x += 1
+        if i:
+            v.placer((x0 + 1, couloir, z), "echelle", metal)
+        if i in (0, etages - 1):
+            v.placer((x1, couloir, z), "sas", metal)
+    # Moteurs sous le dernier étage, du centre vers les bords et deux par deux ; armes et capteurs en haut, radiateurs en bas.
+    mx, my = (x0 + x1) / 2, couloir
+    dessous = sorted((((x, y), (x0 + x1 - x, 2 * couloir - y)) for x in range(x0, x1 + 1) for y in range(y0, couloir + 1) if (y, x) < (couloir, mx)), key=lambda p: ((p[0][0] - mx) ** 2 + (p[0][1] - my) ** 2, p))
+    moteurs = [t for t in ("moteur", "moteur_plasma") for _ in range(n.get(t, 0))]
+    flancs = [(x, y, z) for z in range(etages, 0, -1) for x in range(x0 + 1, x1) for y in (y0 - 1, y1 + 1)]
+    avant = [t for t in ("tuyeres_liquides", "capteur", "arme", "antimissile", "lance_missiles") for _ in range(n.get(t, 0))]
+    if len(moteurs) > 2 * len(dessous):
+        raise ValueError("Plus de place sous la coque.")
+    for c, t in [*zip([c for p in dessous for c in p], moteurs), *zip(flancs, avant), *zip(reversed(flancs), ["radiateur"] * n["radiateur"])]:
+        v.placer(c, t, "aluminium" if t == "radiateur" else _materiau(t, parois))
+    if bras:
+        PS.tourner(v, bras)
     return v
 
 
@@ -125,8 +193,11 @@ def composer(modele):
         n["carre"] = n.get("carre", 0) + bord // C.TUILES["carre"]["reunit"]
         n["alcove"] = n.get("alcove", 0) + bord // 30
         n["reservoir"] = 1
+        fixes = m.get("debattement", 1) == 0
+        if fixes:
+            n["tuyeres_liquides"] = 4  # sans tuyère orientable, il faut des rétrofusées pour se retourner
         for _ in range(300):
-            v = _dessiner(n, parois)
+            v = (_tour if m.get("forme", "tour") == "tour" else _dessiner)(n, parois, **({"bras": m.get("bras", 0)} if m.get("forme", "tour") == "tour" else {}))
             b = v.bilan(personnes=bord)
             if b["energie_utilisee"] > 0.95 * b["energie_produite"]:
                 n["reacteur"] += 1
@@ -140,6 +211,7 @@ def composer(modele):
                 break
         else:
             raise ValueError(f"Plan impossible : {modele}.")
+        v.debattement = float(m.get("debattement", 1))
         _plans[modele] = v.exporter()
     return Vaisseau.importer(_plans[modele])
 
@@ -208,8 +280,8 @@ def occasions(c):
 def user(v, bornes, *cles):
     """Donne à chaque tuile l'état d'un vaisseau qui a vécu."""
     bas, haut = bornes
-    for (x, y), t in list(v.tuiles()):
-        t["etat"] = bas + H.tirage(*cles, x, y, t["type"]) % (haut - bas)
+    for k, t in list(v.tuiles()):
+        t["etat"] = bas + H.tirage(*cles, *k, t["type"]) % (haut - bas)
     return v
 
 
@@ -325,7 +397,7 @@ def restaurer(c, modele):
     if any(t["action"] == "restaurer" for t in c.travaux):
         raise Interdit("L'équipage y travaille déjà.")
     ordre = {t: i for i, t in enumerate(ESSENTIEL)}
-    abimees = sorted((t for t in q["vaisseau"]["tuiles"] if t["etat"] < 1000), key=lambda t: (ordre.get(t["type"], 99), t["x"], t["y"]))
+    abimees = sorted((t for t in q["vaisseau"]["tuiles"] if t["etat"] < 1000), key=lambda t: (ordre.get(t["type"], 99), de_tuile(t)))
     if not abimees:
         raise Interdit("Rien à réparer.")
     total, heures, prises = 0, 0, []
@@ -335,7 +407,7 @@ def restaurer(c, modele):
         if total + cout_ > c.credits:
             break
         total, heures = total + cout_, heures + part * C.TUILES[t["type"]]["heures"]
-        prises.append([t["x"], t["y"], t["couche"]])
+        prises.append([*de_tuile(t), t["couche"]])
     if not prises:
         raise Interdit("La caisse ne permet pas de réparer la première pièce.")
     total = min(c.credits, ceil(total))
@@ -349,7 +421,7 @@ def restaurees(c, tache):
     """Une équipe a fini sa part."""
     q, cases = c.quais[_ici(c, tache["modele"])], {tuple(x) for x in tache["cases"]}
     for t in q["vaisseau"]["tuiles"]:
-        if (t["x"], t["y"], t["couche"]) in cases:
+        if (*de_tuile(t), t["couche"]) in cases:
             t["etat"] = 1000
 
 

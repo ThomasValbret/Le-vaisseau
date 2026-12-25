@@ -28,6 +28,7 @@ TUILES = {
     "coque": {"symbole": "#", "nom": "Coque", "couche": "structure", "volume": 1.0, "heures": 10, "niveau": 1, "materiaux": PAROIS, "etanche": True},
     "cloison": {"symbole": "%", "nom": "Cloison", "couche": "structure", "volume": 0.4, "heures": 5, "niveau": 1, "materiaux": PAROIS, "etanche": True},
     "porte": {"symbole": "+", "nom": "Porte étanche", "couche": "structure", "volume": 0.4, "composants": 1, "heures": 8, "niveau": 1, "materiaux": METAUX, "etanche": True, "passage": True},
+    "echelle": {"symbole": "h", "nom": "Échelle et trappe", "couche": "structure", "volume": 0.4, "composants": 1, "heures": 10, "niveau": 1, "materiaux": METAUX, "etanche": True, "passage": True, "monte": True},
     "sas": {"symbole": "S", "nom": "Sas", "couche": "structure", "volume": 1.0, "composants": 3, "heures": 20, "niveau": 2, "materiaux": METAUX, "etanche": True, "passage": True},
     "pont": {"symbole": ".", "nom": "Pont", "couche": "structure", "volume": 0.3, "heures": 3, "niveau": 1, "materiaux": PAROIS, "passage": True},
 
@@ -148,10 +149,10 @@ DISTANCES = {
 # dotation : tonnes d'acier qu'un crédit relationnel obtient de l'ONU ;
 # effectif : personnes payées par l'ONU, sans être une limite ; cale : place pour bâtir.
 GRADES = (
-    {"nom": "Lieutenant", "solde": 40, "budget": 300, "refonte": 0, "dotation": 20, "effectif": 10, "cale": (34, 18)},
-    {"nom": "Capitaine", "solde": 55, "budget": 500, "refonte": 4000, "dotation": 25, "effectif": 30, "cale": (48, 24)},
-    {"nom": "Colonel", "solde": 75, "budget": 900, "refonte": 12000, "dotation": 30, "effectif": 80, "cale": (72, 34)},
-    {"nom": "Amiral une étoile", "solde": 110, "budget": 1500, "refonte": 30000, "dotation": 40, "effectif": 200, "cale": (110, 50)},
+    {"nom": "Lieutenant", "solde": 40, "budget": 300, "refonte": 0, "dotation": 20, "effectif": 10, "cale": (34, 18), "etages": 1},
+    {"nom": "Capitaine", "solde": 55, "budget": 500, "refonte": 4000, "dotation": 25, "effectif": 30, "cale": (48, 24), "etages": 4},
+    {"nom": "Colonel", "solde": 75, "budget": 900, "refonte": 12000, "dotation": 30, "effectif": 80, "cale": (72, 34), "etages": 8},
+    {"nom": "Amiral une étoile", "solde": 110, "budget": 1500, "refonte": 30000, "dotation": 40, "effectif": 200, "cale": (110, 50), "etages": 16},
 )
 # Les huit grades d'une carrière à l'ONU. rang : ligne de GRADES dont ils dépendent. influence ou eclats : le prix de la promotion.
 # On n'est sous-lieutenant que le temps d'une mission.

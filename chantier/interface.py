@@ -7,6 +7,7 @@ from pathlib import Path
 from societe import ecrans as E
 from societe import reseau as SO
 from societe.catalogue import FACTION, OU, org
+from objets import configurations as CF
 from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS, libelle_effet, MONDE
 
 from . import allegeance as A
@@ -25,6 +26,7 @@ from . import machines as M
 from . import commandement as COM
 from . import personnel as P
 from . import personnes as PE
+from . import pesanteur as PS
 from . import savoir as S
 from . import plis as PL
 from . import propulsions as PR
@@ -34,7 +36,8 @@ from . import occasions as OC
 from . import travaux as T
 from . import vie as V
 from .carriere import Carriere
-from .vaisseau import Interdit, recette
+from .vaisseau import FACES, Interdit, etage, lire_case, recette
+from .vaisseau import case as en_case
 
 AIDE = """\
 VOIR      plan | etat | fiche X,Y | catalogue | materiaux | technos | mission | journal
@@ -50,6 +53,7 @@ BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           rythme calme|normal|force           heures de service par jour, contre la fatigue
           priorite TÂCHE|SERVICE NIVEAU       haute, normale, basse ou arret
           quart TÂCHE                         la tâche que vous partagez avec l'équipage
+          plan [ÉTAGE] | pesanteur [TOURS]    les étages ; où est le bas, et la vitesse du tambour
           gravite [vol 0..100] [X,Y]          appuis, sangles, pression et prévision de vol
           repas | repas collectif|personnel | repas matin oui|non
           repas attribuer NOM N               service, faim et rations supplémentaires
@@ -95,21 +99,20 @@ AUTRE     sauver FICHIER | charger FICHIER | aide | quitter"""
 
 def case(texte):
     try:
-        x, y = texte.split(",")
-        return int(x), int(y)
+        return lire_case(texte.split(","))
     except ValueError:
-        raise Interdit(f"Case attendue sous la forme X,Y : « {texte} ».") from None
+        raise Interdit(f"Case attendue sous la forme X,Y ou X,Y,ÉTAGE : « {texte} ».") from None
 
 
-def plan(v, prevu=None):
-    """Le plan en lettres ; les tuiles commandées mais pas finies sont en minuscule ou « : »."""
+def plan(v, prevu=None, z=0):
+    """Le plan d'un étage en lettres ; les tuiles commandées mais pas finies sont en minuscule ou « : »."""
     lignes = ["    " + "".join(str(x // 10) if x % 10 == 0 else " " for x in range(v.largeur)),
               "    " + "".join(str(x % 10) for x in range(v.largeur))]
     for y in range(v.hauteur):
         rangee = ""
         for x in range(v.largeur):
-            t = v.dessus((x, y))
-            futur = prevu.dessus((x, y)) if prevu else t
+            t = v.dessus(en_case(x, y, z))
+            futur = prevu.dessus(en_case(x, y, z)) if prevu else t
             if futur != t and not (t and futur and (t["type"], t["materiau"]) == (futur["type"], futur["materiau"])):
                 rangee += ":"
             elif not t:
@@ -120,8 +123,15 @@ def plan(v, prevu=None):
     return "\n".join(lignes)
 
 
-def ecran_plan(c):
+def ecran_plan(c, z=None):
+    """Le plan. Sans étage donné, la coupe des étages de la proue à la poupe quand il y en a plusieurs."""
     v = c.vaisseau
+    n = max(v.niveaux(), c.prevu().niveaux())
+    if z is None and n > 1:
+        return ecran_etages(c, n)
+    z = z or 0
+    if not 0 <= z < max(n, v.etages):
+        raise Interdit(f"Étages de 0 à {n - 1}.")
     presents = {t["type"] for _, t in v.tuiles()}
     legende = "  ".join(f"{t['symbole']} {t['nom'].lower()}" for k, t in C.TUILES.items() if k in presents)
     mots, lignes = legende.split("  "), [""]
@@ -129,7 +139,17 @@ def ecran_plan(c):
         if len(lignes[-1]) + len(m) > 74:
             lignes.append("")
         lignes[-1] += m + "   "
-    return "\n".join([plan(v, c.prevu()), "", *lignes, ": travaux commandés   x hors d'usage"])
+    return "\n".join([*([f"Étage {z}"] if n > 1 else []), plan(v, c.prevu(), z), "", *lignes, ": travaux commandés   x hors d'usage"])
+
+
+def ecran_etages(c, n):
+    """Ce que l'on trouve à chaque étage. Sous poussée, on monte vers la proue."""
+    v, lignes = c.vaisseau, []
+    for z in reversed(range(n)):
+        types = Counter(t["type"] for k, t in v.tuiles() if etage(k) == z and C.TUILES[t["type"]]["couche"] == "equipement")
+        lignes.append(f"  {z:3}  " + (", ".join(f"{C.TUILES[k]['nom'].lower()}{f' × {m}' if m > 1 else ''}" for k, m in types.most_common(8)) or "vide"))
+    pose = "La poussée monte vers le haut de cette liste : on y marche comme sur Terre." if v.axe[2] else "Les étages sont couchés le long de la poussée."
+    return "\n".join([f"{n} ÉTAGES", *lignes, pose, "plan ÉTAGE montre un étage."])
 
 
 def ecran_etat(c):
@@ -595,6 +615,10 @@ def executer(c, ligne):
         if cmd == "vol" and args:
             c.voler(*([None] if args[0].lower() == "auto" else [a.lower() for a in args[:3]]))
             return c, ecran_vol(c), True
+        if cmd == "pesanteur":
+            return c, PS.commande(c, args), True
+        if cmd == "plan" and args and args[0].isdigit():
+            return c, ecran_plan(c, int(args[0])), True
         if cmd == "gravite":
             return c, G.commande(c, args), True
         if cmd == "repas":
@@ -623,12 +647,17 @@ def executer(c, ligne):
         if cmd == "poser":
             type_, coins = argument(), [case(a) for a in args[1:] if "," in a]
             reste = [a for a in args[1:] if "," not in a]
+            montage = next((a for a in reste if a in CF.CONFIGURATIONS), "fixe")
+            face = next((a for a in reste if a in FACES), "sol")
+            reste = [a for a in reste if a not in (montage, face)]
             if not 1 <= len(coins) <= 2 or len(reste) > 1:
                 raise Interdit("Exemple : poser coque 3,2 8,2 titane")
-            (x0, y0), (x1, y1) = coins[0], coins[-1]
+            (x0, y0), (x1, y1), z = coins[0][:2], coins[-1][:2], etage(coins[0])
+            if etage(coins[-1]) != z:
+                raise Interdit("Un rectangle se pose sur un seul étage.")
             if (abs(x1 - x0) + 1) * (abs(y1 - y0) + 1) > 400:
                 raise Interdit("Rectangle trop grand.")
-            r = c.poser(type_, [(x, y) for y in range(min(y0, y1), max(y0, y1) + 1) for x in range(min(x0, x1), max(x0, x1) + 1)], *reste)
+            r = c.poser(type_, [en_case(x, y, z) for y in range(min(y0, y1), max(y0, y1) + 1) for x in range(min(x0, x1), max(x0, x1) + 1)], reste[0] if reste else None, montage, face)
             return c, f"{r['tuiles']} tuile(s), {r['tonnes']} t, {r['cout']} crédits{', ' + str(r['influence']) + ' crédits relationnels' if r['influence'] else ''}. Fin des travaux dans {c.estimer()} jour(s).", True
         if cmd == "retirer":
             t = c.retirer(case(argument()))

@@ -8,6 +8,8 @@ from math import ceil
 
 from societe import reseau as SO
 from technologies.bord import Refus
+from objets import configurations as CF
+from objets.catalogue import sues
 from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS
 from technologies.partie import REVELATIONS
 
@@ -36,7 +38,7 @@ from . import savoir as S
 from . import travaux as T
 from . import vie as V
 from .missions import COURRIERS, MISSIONS
-from .vaisseau import Interdit, Vaisseau, recette
+from .vaisseau import FACES, Interdit, Vaisseau, contact, de_tuile, dire, recette, reperes
 
 HEURES_QUAI = 8      # par personne et par jour de chantier
 HEURES_ROUTE = 3     # temps libre en route, pour étudier
@@ -324,7 +326,7 @@ class Carriere:
         if niveau < requis:
             raise Interdit(f"Chantier de niveau {requis} nécessaire ; {self.lieu} est au niveau {niveau}.")
 
-    def poser(self, type_, cases, materiau=None):
+    def poser(self, type_, cases, materiau=None, config="fixe", face="sol"):
         """Commande une ou plusieurs tuiles : tout est accepté, ou rien ne change. Ce qui a été arraché se remet sans rien demander."""
         self._a_quai()
         perdues = self.vie.get("perdues", [])
@@ -336,6 +338,12 @@ class Carriere:
         materiau = materiau or C.TUILES[type_]["materiaux"][0]
         if materiau not in C.MATERIAUX:
             raise Interdit(f"Matériau inconnu : {materiau}.")
+        montages = CF.disponibles(sues(self.bord))
+        if config != "fixe" and (C.TUILES[type_]["couche"] != "equipement" or config not in montages):
+            raise Interdit("Montages que l'on sait faire, pour un équipement : " + ", ".join(montages) + ".")
+        if face not in FACES:
+            raise Interdit("Parois : " + ", ".join(FACES) + ".")
+        monture = {**({"config": config} if config != "fixe" else {}), **({"face": face} if face != "sol" else {})}
         # Chaque tuile doit toucher les précédentes : on repasse sur celles qui attendent.
         v, taches, reste = self.prevu(), [], list(dict.fromkeys(cases))
         while reste:
@@ -347,7 +355,7 @@ class Carriere:
                     refus = refus or e
                     attente.append(c)
                     continue
-                t = {"action": "poser", "type": type_, "materiau": materiau, "x": c[0], "y": c[1], "reste": 0}
+                t = {"action": "poser", "type": type_, "materiau": materiau, **reperes(c), "reste": 0, **monture}
                 self._appliquer(v, t)
                 taches.append(t)
             if len(attente) == len(reste):
@@ -358,7 +366,7 @@ class Carriere:
             t["reste"] = self._heures(type_, materiau)
         tonnes, composants = (n * len(taches) for n in recette(type_, materiau))
         manque = max(0.0, tonnes - self.stock[materiau])
-        cout = round(manque * self.prix(materiau) + composants * self.prix_composant() + 0.499)
+        cout = round(CF.prix(manque * self.prix(materiau) + composants * self.prix_composant() + 0.499, config))
         if cout > self.credits:
             raise Interdit(f"Il faut {cout} crédits, vous en avez {self.credits}.")
         influence = self.influence_pieces(type_, len(neuves))
@@ -368,7 +376,7 @@ class Carriere:
         self.credits -= cout
         self.stock[materiau] = round(self.stock[materiau] + manque - tonnes, 3)
         self.travaux += taches
-        self.vie["perdues"] = [p for p in perdues if p[2] != type_ or tuple(p[:2]) not in {(t["x"], t["y"]) for t in taches}]
+        self.vie["perdues"] = [p for p in perdues if p[-1] != type_ or tuple(p[:-1]) not in {de_tuile(t) for t in taches}]
         return {"tuiles": len(taches), "tonnes": round(tonnes, 1), "cout": cout, "influence": influence, "heures": sum(t["reste"] for t in taches)}
 
     def influence_pieces(self, type_, nombre):
@@ -383,13 +391,13 @@ class Carriere:
             raise Interdit("Il n'y a rien ici.")
         if refus := COM.droit(self, "chantier"):
             raise Interdit(refus)
-        self.travaux.append({"action": "retirer", "x": c[0], "y": c[1], "reste": C.TUILES[tuile["type"]]["heures"] / 2})
+        self.travaux.append({"action": "retirer", **reperes(c), "reste": C.TUILES[tuile["type"]]["heures"] / 2})
         return tuile
 
     def reparer(self):
         """Commande la réparation de toutes les tuiles abîmées."""
         self._a_quai()
-        deja = {(t["x"], t["y"], t["couche"]) for t in self.travaux if t["action"] == "reparer"}
+        deja = {(*de_tuile(t), t["couche"]) for t in self.travaux if t["action"] == "reparer"}
         taches, cout = [], 0
         for c, t in self.vaisseau.tuiles():
             couche = C.TUILES[t["type"]]["couche"]
@@ -397,7 +405,7 @@ class Carriere:
                 part = (1000 - t["etat"]) / 1000
                 tonnes, composants = recette(t["type"], t["materiau"])
                 cout += part * (tonnes * self.prix(t["materiau"]) + composants * self.prix_composant())
-                taches.append({"action": "reparer", "couche": couche, "x": c[0], "y": c[1],
+                taches.append({"action": "reparer", "couche": couche, **reperes(c),
                                "reste": round(C.TUILES[t["type"]]["heures"] * part, 1)})
         if "assurance_coque" in self.contrats:
             cout *= C.CONTRATS["assurance_coque"]["reparations"]
@@ -531,10 +539,10 @@ class Carriere:
 
     def _appliquer(self, v, t):
         """Effet d'un travail fini sur un vaisseau ; renvoie la tuile retirée ou remplacée."""
-        c = (t.get("x"), t.get("y"))
+        c = de_tuile(t) if "x" in t else None
         if t["action"] == "poser":
             ancienne = v.cases.get(c, {}).get(C.TUILES[t["type"]]["couche"])
-            v.placer(c, t["type"], t["materiau"])
+            v.placer(c, t["type"], t["materiau"], t.get("config", "fixe"), t.get("face", "sol"))
             return ancienne
         if t["action"] == "retirer":
             return v.retirer(c)
@@ -1058,7 +1066,7 @@ class Carriere:
     def _agrandir_cale(self):
         """Un grade plus élevé donne accès à une cale plus grande ; elle ne rétrécit jamais."""
         v, (l, h) = self.vaisseau, self.grade["cale"]
-        v.largeur, v.hauteur = max(v.largeur, l), max(v.hauteur, h)
+        v.largeur, v.hauteur, v.etages = max(v.largeur, l), max(v.hauteur, h), max(v.etages, self.grade.get("etages", 1))
 
     def agrandir(self):
         """Sans l'ONU, la place au chantier s'achète."""
@@ -1074,7 +1082,8 @@ class Carriere:
         if prix > self.credits:
             raise Interdit(f"Il faut {prix} crédits, vous en avez {self.credits}.")
         self.credits -= prix
-        self.vaisseau.largeur, self.vaisseau.hauteur = suite[0]["cale"][0], max(self.vaisseau.hauteur, suite[0]["cale"][1])
+        v = self.vaisseau
+        v.largeur, v.hauteur, v.etages = suite[0]["cale"][0], max(v.hauteur, suite[0]["cale"][1]), max(v.etages, suite[0]["etages"])
         return prix
 
     def accepter(self, numero):
@@ -1275,16 +1284,16 @@ class Carriere:
         """Un impact sur une tuile de coque, plus faible sur ses voisines."""
         coques = sorted(c for c, d in self.vaisseau.cases.items() if d["structure"] and d["structure"]["type"] == "coque")
         n = int.from_bytes(sha256(f"{self.graine}|choc|{self.jour}|{self.service}".encode()).digest()[:4], "big")
-        x, y = coques[n % len(coques)]
+        ou = coques[n % len(coques)]
         self.decouvrir("attaque")
         protege = (0.6 if self.vaisseau.nombre("bouclier") else 1) * (1 - PR.esquive(self))  # il dévie la part ionisée du souffle
         avant = sum(not e for _, e in self.vaisseau.compartiments())
         protege *= 0.85 if self.postes.get("armement") else 1
-        touchees = [self.vaisseau.frapper((x, y), int(force * protege))]
-        touchees += [self.vaisseau.frapper(c, int(force * protege) // 2) for c in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))]
+        touchees = [self.vaisseau.frapper(ou, int(force * protege))]
+        touchees += [self.vaisseau.frapper(c, int(force * protege) // 2) for c in contact(ou)]
         touchees = [t for t in touchees if t]
-        explosions = MA.exploser(self.vaisseau, [(x, y), (x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)])
-        lignes = [f"Impact en {x},{y} : {len(touchees)} tuiles touchées, la pire à {min(t['etat'] for t in touchees) // 10} %." + (" Un réservoir explose." if explosions else "")]
+        explosions = MA.exploser(self.vaisseau, [ou, *contact(ou)])
+        lignes = [f"Impact en {dire(ou)} : {len(touchees)} tuiles touchées, la pire à {min(t['etat'] for t in touchees) // 10} %." + (" Un réservoir explose." if explosions else "")]
         if sum(not e for _, e in self.vaisseau.compartiments()) > avant:
             jours = 1 if self.postes.get("securite") else 2
             self.mission["duree"] += jours
