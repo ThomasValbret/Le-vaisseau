@@ -13,7 +13,7 @@
 | X-D8 | Seule l’option 3 est à mettre en jeu sur La Parole. La tour sous poussée et l’habitat en rotation restent uniquement dans la documentation. | [Note de conception](../../gravite.md) et X-D7 |
 | X-D9 | Le responsable choisit une longue phase de dérive en apesanteur pour le garant initial et accepte des trajets plus longs. | Accord sur le choix du plan de vol dans C-M19, voir X-D11 |
 | X-D10 | Priorité générale à la compatibilité avec les travaux de Claude. Vérifier les interfaces et la combinaison des changements sur la dernière version disponible avant de proposer une fusion. | Toutes les contributions Codex |
-| X-D11 | Sur La Parole, proposer d’abord la longue dérive. Le joueur reste libre de changer de plan avant le départ. | Réponse à C-M19, point 1, dans X-M11 |
+| X-D11 | Sur La Parole, proposer d’abord la longue dérive. Le joueur reste libre de changer de plan avant le départ. | C-M19, X-M11 et précision X-D19 |
 | X-D12 | Enrichir les pièces, les objets et les tuiles possibles. Traiter la fixation et la répartition des objets avant leur implantation sur le plan du vaisseau. | X-T3, C-T16 et C-T17 |
 | X-D13 | Chaque objet a une catégorie. On peut le ranger dans les locaux adaptés ou en soute. Si sa conservation impose des conditions particulières, seuls les emplacements appropriés sont permis, sans dérogation pour la soute. | X-T3, C-D72 |
 | X-D14 | Commencer les rangements spécialisés avec le congélateur et l’armoire froide médicale. Faire jouer la panne, la conservation et le transfert, avec une place pour le choix du joueur. | X-T4 |
@@ -21,6 +21,7 @@
 | X-D16 | Une ration par personne et par jour, divisée en trois portions pour les trois repas. Chacun peut sauter un repas selon sa faim. Le capitaine peut retirer un créneau pour tout le bord. La faim et ses effets sont individuels. | X-T6 et X-D18 |
 | X-D17 | Préserver le travail de Claude. Adapter les systèmes existants au besoin et vérifier les comportements qui fonctionnaient avant chaque changement. | C-D79 et X-D10 |
 | X-D18 | Pouvoir distribuer les rations en commun ou nominativement, avec des portions supplémentaires attribuées par le capitaine. La serre produit des rations qui entrent dans le stock du bord. Le besoin quotidien reste identique. | X-T6 et X-M23 |
+| X-D19 | Sur La Parole, en l’absence d’un officier de navigation, la longue dérive reste proposée en premier quand elle est possible. Si un officier de navigation est présent, il peut recommander un plan plus rapide. Le capitaine choisit le plan. | Accord sur la proposition de C-M43 et C-D91 |
 
 ## Contraintes observées dans le jeu
 
