@@ -17,6 +17,7 @@ from chantier import contenu as C
 from chantier.carriere import Carriere
 from chantier.spatial3d import G, Plan3D, dot, norme
 from chantier.vaisseau import Interdit
+from vaisseau.combat3d import Combat3D
 from vaisseau.jeu import Jeu
 from vaisseau.partie_hybride import PartieHybride
 
@@ -285,9 +286,64 @@ class Liaison(unittest.TestCase):
         from vaisseau.abordage import Abordage
         from vaisseau.jeu import vue_scene
         c = Carriere()
-        vue = vue_scene(Abordage(c.exporter(), "voler", 0, "essai"))
+        a = Abordage(c.exporter(), "voler", 0, "essai")
+        vue = vue_scene(a)
         self.assertGreater(vue["volume"]["cases"], 40)
         self.assertGreaterEqual(vue["volume"]["niveaux"], 1)
+        self.assertIsNotNone(a.volume)
+        depart = a.groupes[0]["lieu"]
+        self.assertIsNotNone(a.chemin(depart, a.cible()))
+
+    def test_une_porte_fermee_dans_le_volume_arrete_l_abordage(self):
+        from vaisseau.abordage import Abordage
+        c = Carriere()
+        a = Abordage(c.exporter(), "voler", 0, "essai")
+        depart = a.groupes[0]["lieu"]
+        voisin = next(iter(a.voisins(depart)))
+        sim = type("Volume", (), {"plan": a.volume})()
+        autorises = {depart, voisin, None}
+        cases = [a._case3d(k) for k, piece in a.ou.items() if piece in (depart, voisin)]
+        cases += [a._case3d(porte) for porte, (x, y) in a.portes.items() if {x, y} == {depart, voisin}]
+        for p in cases:
+            if p is None or p not in a.volume.cases:
+                continue
+            for d in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)):
+                q = (p[0] + d[0], p[1] + d[1], p[2] + d[2])
+                if q not in a.volume.cases:
+                    continue
+                kk = a.cases_chantier.get(q)
+                piece = a.ou.get(tuple(kk)) if kk is not None else None
+                if piece in autorises or kk is None:
+                    _fermer(sim, p, q)
+        self.assertFalse(a._relie_volume(depart, voisin))
+        self.assertNotIn(voisin, a.voisins(depart))
+
+    def test_le_combat_3d_reprend_la_soute_de_la_carriere(self):
+        p = PartieHybride.nouvelle("trace")
+        p.c.choisie = p.c.mission_suivante()
+        p.partir()
+        p.engager_combat("chasseur")
+        self.assertIsInstance(p.combat, Combat3D)
+        self.assertIsNotNone(p.combat.pesee)
+        self.assertGreaterEqual(p.combat.stocks["missiles"], 1)
+        avant = OB.nombre(p.c, "composants")
+        p.combat.rendre()
+        p.terminer_combat()
+        self.assertEqual(OB.nombre(p.c, "composants"), avant)
+
+    def test_un_pas_vers_le_vide_demande_d_etre_deja_sans_air(self):
+        c = Carriere()
+        Q.activer(c)
+        B3.ouvrir(c)
+        plan = Q.Plan(c)
+        depart = tuple(c.vie["quarts"]["gens"][c.capitaine["nom"]]["case"])
+        voisin = next(b for b in plan.voisines(depart) if b in plan.sol)
+        q = B3.case_volume(c, voisin)
+        c.bord3d.gaz[q] = (0.0, 0.0, 0.0)
+        plan = Q.Plan(c)
+        self.assertFalse(c.bord3d.respirable(q))
+        self.assertTrue(c.bord3d.respirable(B3.case_volume(c, depart)))
+        self.assertNotIn(voisin, plan.voisines(depart))
 
     def test_la_page_lit_les_etages_du_plan_de_carriere(self):
         from pathlib import Path

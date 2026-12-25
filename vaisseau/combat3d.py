@@ -6,13 +6,16 @@ Les états de module et de personne sont des lectures du bord, les pertes
 sont écrites immédiatement dans les objets et les personnes réels.
 """
 from math import atan2,degrees,hypot,sqrt
-from .espace import Bataille,POUSSEE_COMBAT,MISSILES,PAS
+from .espace import Bataille,POUSSEE_COMBAT,MISSILES,PAS,armes_du_bord
 from .moteur import Partie,clamp,ECHELLE,OrdreInvalide
-from .sauvegarde import TUILE_DU_MODULE,METIERS,PROFANE
+from .pesee import Pesee
+from .sauvegarde import TUILE_DU_MODULE,METIERS,PROFANE,equiper
 from .arsenal import permis,choisir_tourelles
+from .escadrille import embarques
 from .regards import equipement
 from chantier.spatial3d import G,ZERO,qrot,unit,dot,cross,sub,add,mul,norme
 from chantier.personnes import au_combat
+from societe import arsenal as SA
 
 
 class Combat3D(Bataille):
@@ -45,15 +48,44 @@ class Combat3D(Bataille):
             s.prendre("missiles",ammo["penetrant"]);s.stocks["missile:penetrant"]=s.stock("missile:penetrant")+ammo["penetrant"]
         montures=choisir_tourelles(len(self.ids_montures),sues,())
         appareils=partie.drones_embarquables()
-        bord={"flotte":[x for _,x in appareils],"tubes":len(self.ids_tubes),"montures":montures,"soute":ammo,"charges":charges,
+        tubes=len(self.ids_tubes)
+        missiles=sum(ammo.values())
+        antimissiles=int(s.stock("antimissiles"))
+        pesee=None
+        carriere=getattr(partie,"c",None)
+        if carriere is not None:
+            # La carrière porte déjà ses tubes, sa soute et ses drones. Le volume 3D
+            # ne les remplace pas quand la conversion n'a pas encore de machine d'arme.
+            hist=armes_du_bord(carriere.exporter(),SA.titres(carriere.societe,SA.BORD))
+            if not montures:
+                montures=hist["montures"]
+            if not tubes:
+                tubes=hist["tubes"]
+            if not ammo:
+                ammo=dict(hist["soute"])
+            charges=hist["charges"] or charges
+            sues=frozenset(hist["sues"]) or sues
+            _,options,_=equiper(carriere.exporter())
+            if not missiles:
+                missiles=options["missiles"]
+            if not antimissiles:
+                antimissiles=options["antimissiles"]
+            pesee=Pesee(carriere)
+            if not appareils:
+                appareils=[]
+                for i,plan in enumerate(embarques(carriere.exporter())):
+                    uid=str(i)
+                    partie.drones_3d[uid]={"plan":plan.exporter(),"hangar":None,"statut":"bord","reserve":float(plan.drone().reserve),"coups":{},"travail":0.0}
+                    appareils.append((uid,plan))
+        bord={"flotte":[x for _,x in appareils],"tubes":tubes,"montures":montures,"soute":ammo,"charges":charges,
               "canaux":2+2*n("antimissile")+n("capteur")//2,"rapprochee":n("antimissile"),
               "sues":sorted(sues),"titres":[],"acc":self._acc_max()/POUSSEE_COMBAT,
-              "vision":equipement(sues,n("capteur")),"tolere":12*G,"demi_tour":0}
+              "vision":equipement(sues,n("capteur")),"tolere":12*G,"demi_tour":0,"pesee":pesee}
         cyber="hacker" if partie.poste_actif("hacker") else "aucun"
         super().__init__(p,"fusion" if n("capteur") else "optique","fret" if n("automate") else "aucune",
             adversaire,cyber=cyber,bord=bord,noms={k:v for k,v in partie.postes.items() if partie.poste_actif(k)},
-            drones=len(appareils),effets={},bouclier=bool(n("bouclier")),missiles=sum(ammo.values()),
-            antimissiles=int(s.stock("antimissiles")),tourelles=len(montures),armement=partie.poste_actif("armement"))
+            drones=len(appareils),effets={},bouclier=bool(n("bouclier")),missiles=missiles,
+            antimissiles=antimissiles,tourelles=len(montures),armement=partie.poste_actif("armement"))
         self._ids_drones={id(plan):uid for (uid,_),plan in zip(appareils,self.flotte)}
         self._drones_init=list(self.flotte)
         self._drones_amarres=True
@@ -271,4 +303,8 @@ class Combat3D(Bataille):
         return r
 
     def rendre(self):
-        super().rendre();self.sim.prendre("composants",self.sim.stock("composants"))
+        super().rendre()
+        # Le banc 3D vide les composants à la reddition. La carrière garde ses piles :
+        # campagne.appliquer écrit déjà les suites du combat.
+        if getattr(self.carriere,"c",None) is None:
+            self.sim.prendre("composants",self.sim.stock("composants"))

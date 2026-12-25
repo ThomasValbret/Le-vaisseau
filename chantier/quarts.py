@@ -543,7 +543,7 @@ def _executer(c, plan, nom, g, evenements):
         entier = int(o["points"])
         if outille and OB.user(c, g["porte"], plan.dt / JOUR):
             g["porte"] = None
-        if entier and t["etat"] // 100 != min(FORTUNE, t["etat"] + entier) // 100 and not OB.consommer(c, "composants", 1):  # une pièce tous les dix pour cent
+        if entier and t["etat"] // 100 != min(FORTUNE, t["etat"] + entier) // 100 and not (OB.prendre_case(c, "composants", 1, tuple(g["case"])) if getattr(c, "bord3d", None) is not None else OB.consommer(c, "composants", 1)):  # une pièce tous les dix pour cent
             evenements.append(_evenement("bloque", f"{nom} n'a plus de pièces de rechange.", nom, g, pause=True))
             return True
         t["etat"], o["points"] = min(FORTUNE, t["etat"] + entier), o["points"] - entier

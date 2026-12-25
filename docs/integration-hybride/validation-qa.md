@@ -11,9 +11,18 @@ Ran 1019 tests in 1270.927s
 OK
 ```
 
+Après le pas `_pas_possible`, le passage d'abordage par le volume, et la soute de `Combat3D` :
+
+```
+Ran 1022 tests in 1274.413s
+OK
+```
+
 Passe précédente, après la réunion de `origin/main` (`2a2eb22`) : 1011 essais, succès, en 1274,060 s.
 
 Essais ciblés de ces lots : `tests.test_hybride`, `tests.test_simulation3d`, `tests.test_campagne`, `tests.test_abordage`, `tests.test_jeu`, `tests.test_desktop`, `tests.test_desktop_3d`, `tests.test_quarts`, `tests.test_objets_bord` : 137 essais, succès.
+
+Essais ciblés suivants : `tests.test_hybride`, `tests.test_abordage`, `tests.test_jeu`, `tests.test_campagne`, `tests.test_quarts`, `tests.test_assaut` : 115 essais, succès.
 
 Preuves nouvelles :
 
@@ -22,7 +31,10 @@ Preuves nouvelles :
 - colmater depuis la carrière retire un composant des piles ;
 - `Combat3D` s'ouvre sur la carrière en route, une reddition s'écrit par `campagne.appliquer` ;
 - un abordage expose le nombre de cases du volume converti ;
-- un aviso déclare plus d'un étage, et la page lit `plan.etages`.
+- un aviso déclare plus d'un étage, et la page lit `plan.etages` ;
+- un pas depuis une case respirable refuse une case voisine sans air ;
+- un abordage ne joint deux compartiments que s'il existe un chemin dans le volume ;
+- `Combat3D` reprend la réserve de missiles de la carrière, et une reddition ne vide pas les composants.
 
 ## Comparaison du monde
 
@@ -42,4 +54,5 @@ Parcours automatique sur `python3 -m vaisseau --jouer` : accueil, commandement �
 - Arrivée physique.
 - Voyage de carrière minute par minute sur plusieurs années.
 - Un même combat sur la page et dans `--desktop`.
-- Marche 3D avec pression, portes et bottes (`Simulation3D.chemin`).
+- Marche 3D par `Simulation3D.chemin`, et trajet qui dépend des bottes.
+- `Combat3D` sous la même limite d'accélération que le combat de la page.

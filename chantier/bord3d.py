@@ -233,9 +233,14 @@ def pas_volume(c, case):
         return None
     inverse = getattr(c, "cases_chantier", {})
     voisines = []
+    urgence = not sim.respirable(p)
     for d in AXES:
         q = add(p, d)
-        if not sim.plan.libre(p, q):
+        if q not in sim.plan.cases:
+            continue
+        if (p in sim.portes and not sim.portes[p]) or (q in sim.portes and not sim.portes[q]):
+            continue
+        if not sim._pas_possible(p, q, urgence):
             continue
         k = inverse.get(tuple(q))
         if k is not None:

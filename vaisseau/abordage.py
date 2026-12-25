@@ -9,8 +9,11 @@ conventions de jeu. Rien ici n'écrit dans la partie : voir campagne.appliquer_a
 
 from collections import deque
 
+from chantier import bord3d as B3
 from chantier import contenu as C
-from chantier.vaisseau import autour, de_tuile, decaler, etage
+from chantier import plan3d as P3
+from chantier.spatial3d import AXES, Plan3D, add
+from chantier.vaisseau import Vaisseau, autour, de_tuile, decaler, etage
 
 from .combat import CYBERS
 from .moteur import ECHELLE, OrdreInvalide
@@ -110,6 +113,45 @@ class Abordage(Section):
         self.portes_en_marche = any(t["type"] == "transmissions" and t["etat"] >= EN_MARCHE for t in v["tuiles"])
         filment = v.get("cameras")                  # None : un plan qui n'en dit rien, où l'on voit tout
         self.filmes = set(self.noms) if filment is None else {ou[x] for k in filment if not k["coupee"] and (x := tuple(k.get("case", ()))) in ou}
+        self._lire_volume(v)
+
+    def _lire_volume(self, v):
+        """Le volume converti du même plan. Sans conversion, la marche reste celle des portes historiques."""
+        self.volume, self.cases3d, self.cases_chantier = None, {}, {}
+        try:
+            converti, _ = P3.convertir(Vaisseau.importer(v))
+            self.volume = Plan3D.importer(converti)
+            self.cases3d = B3.correspondance(Vaisseau.importer(v))
+            self.cases_chantier = {tuple(p): k for k, p in self.cases3d.items()}
+        except (KeyError, TypeError, ValueError):
+            self.volume = None
+
+    def _case3d(self, case):
+        case = tuple(case)
+        return self.cases3d.get(case) or (self.cases3d.get(case[:2]) if len(case) == 3 else None)
+
+    def _passage_volume(self, porte, a, b):
+        """Une porte ne se franchit que si le volume 3D ouvre les deux compartiments."""
+        if self.volume is None:
+            return True
+        p = self._case3d(porte)
+        if p is None or p not in self.volume.cases:
+            return False
+        vus = set()
+        porte = tuple(porte)
+        for d in AXES:
+            q = add(p, d)
+            if q not in self.volume.cases or not self.volume.libre(p, q):
+                continue
+            k = self.cases_chantier.get(tuple(q))
+            if k is None:
+                continue
+            piece = self.ou.get(tuple(k))
+            if piece in (a, b):
+                vus.add(piece)
+            if tuple(k) == porte or (len(tuple(k)) >= 2 and tuple(k)[:2] == porte[:2]):
+                vus.update((a, b))
+        return a in vus and b in vus
 
     def _piece(self, *types):
         for type_ in types:
@@ -118,12 +160,42 @@ class Abordage(Section):
                     return t["compartiment"]
         return min(self.noms)
 
+    def _relie_volume(self, a, b):
+        """Deux compartiments se joignent s'il existe un chemin 3D par les ouvertures."""
+        if self.volume is None:
+            return True
+        depart = [self._case3d(k) for k, piece in self.ou.items() if piece == a]
+        but = {self._case3d(k) for k, piece in self.ou.items() if piece == b}
+        depart = [p for p in depart if p in self.volume.cases]
+        but = {p for p in but if p in self.volume.cases}
+        if not depart or not but:
+            return False
+        vus, file = set(depart), deque(depart)
+        while file:
+            p = file.popleft()
+            if p in but:
+                return True
+            for d in AXES:
+                q = add(p, d)
+                if q in vus or q not in self.volume.cases or not self.volume.libre(p, q):
+                    continue
+                kk = self.cases_chantier.get(tuple(q))
+                piece = self.ou.get(tuple(kk)) if kk is not None else None
+                if piece not in (None, a, b):
+                    continue
+                vus.add(q)
+                file.append(q)
+        return False
+
     def voisins(self, lieu):
-        """{compartiment voisin: [portes]}"""
+        """{compartiment voisin: [portes]}. Quand le volume est converti, seuls ses passages comptent."""
         r = {}
         for c, (a, b) in self.portes.items():
             if lieu in (a, b):
-                r.setdefault(b if lieu == a else a, []).append(c)
+                autre = b if lieu == a else a
+                if self.volume is not None and not (self._passage_volume(c, lieu, autre) or self._relie_volume(lieu, autre)):
+                    continue
+                r.setdefault(autre, []).append(c)
         return r
 
     def chemin(self, de, vers, prix=lambda portes: 1):

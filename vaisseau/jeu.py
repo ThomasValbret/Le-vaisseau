@@ -623,7 +623,7 @@ def vue_scene(a):
 
 
 def _volume_scene(plan):
-    """Le plan d'abordage ou d'assaut, converti en volume 3D. La marche de la scène reste celle du plan historique."""
+    """Le plan d'abordage ou d'assaut, converti en volume 3D. Une porte ne se franchit que si ce volume l'ouvre."""
     try:
         converti, _ = P3.convertir(Vaisseau.importer(plan))
     except (KeyError, TypeError, ValueError):

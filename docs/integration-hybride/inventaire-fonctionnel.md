@@ -11,6 +11,6 @@
 | Vol, air, chaleur, portes | `spatial3d`, `simulation3d` | Branchés par `chantier/bord3d.py`. |
 | Faim et rations | `besoins`, `repas`, piles | Un seul compteur. Le moteur 3D ne mange pas à part. |
 | Feux | `objets_bord` | Autorité de carrière, reportés sur le volume. Propagation par les ouvertures 3D quand le volume est ouvert. |
-| Combat, abordage, drones | carrière historique | Page : combat historique. `--desktop` : `Combat3D` sur la même carrière, suites écrites par `campagne.appliquer`. Abordage : volume converti exposé, marche encore historique. |
+| Combat, abordage, drones | carrière historique | Page : combat historique. `--desktop` : `Combat3D` sur la même carrière, soute et pesée reprises, suites écrites par `campagne.appliquer`. Abordage : passage d'un compartiment à l'autre seulement par le volume converti. |
 | Santé anatomique | `thomas-kimi-santé` | Laissée de côté. Blessures historiques seulement. |
 | *La Parole* à trois ponts | banc `Partie3D` | Non retenu : masse et locaux non accordés au catalogue. |
