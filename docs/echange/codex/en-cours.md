@@ -4,8 +4,8 @@
 
 ## X-T7 · Anatomie, lésions et santé
 
-- **État** — Chantier annoncé, départ de `main` (`355c3e5`). Le moteur autonome est à construire avant tout raccord au jeu.
-- **But** — Simuler les lésions par mécanisme, profondeur et tissus atteints, leurs conséquences fonctionnelles et physiologiques, les lésions cérébrales régionales et de connexion, ainsi que des traitements qui distinguent cause et symptômes. Aucune barre de vie abstraite.
+- **État** — Moteur autonome étendu et publié sur `thomas-kimi-santé` au commit `19c00f6`, réaligné sur `main` (`2a2eb22`) par la PR 41 (merge `88b4e3a`), sans modifier `main`. Seuls `chantier/sante.py`, `tests/test_sante.py` et `docs/sante.md` diffèrent de `main`. Les 87 essais dédiés réussissent. La suite complète exécute 1 042 essais, avec 5 échecs et 12 essais ignorés ; les cinq échecs de `tests.test_interface` sont strictement reproduits sur `main` seul, donc hérités du socle et non imputables au chantier. Aucun raccord ni proposition de fusion à `main`. Détails dans X-M31.
+- **But** — Simuler les lésions par mécanisme, profondeur et tissus atteints, leurs conséquences fonctionnelles et physiologiques, les lésions cérébrales régionales et de connexion, ainsi que des traitements qui distinguent cause et symptômes. Distinguer explicitement étiologie, mécanisme, lésion et manifestation. Couvrir intoxications alimentaires, médicamenteuses, substances et agents chimiques par voies validées, avec interactions et comorbidités. Aucune barre de vie abstraite.
 - **Branche** — `thomas-kimi-santé`.
 - **Fichiers réservés** — `chantier/sante.py`, `tests/test_sante.py`, `docs/sante.md` et le dossier d’échange Codex. Aucun changement prévu dans `infirmerie.py`, `besoins.py`, `vie.py`, `personnel.py`, les quarts ou les interfaces pendant cette étape.
 - **Raccords proposés** — État JSON dans `c.vie["sante"]`, temps absolu en minutes, évènements de blessure et signes cliniques en entrée, capacités et évènements médicaux en sortie. Le raccord effectif à l’infirmerie et aux combats sera annoncé fichier par fichier avant écriture.
