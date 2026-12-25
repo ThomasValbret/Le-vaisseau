@@ -5,7 +5,8 @@ import unittest
 
 from chantier import contenu, personnel
 from objets.catalogue import CANAUX, GENRES_ARME, GENRES_DEFENSE, OBJETS, SUPPORTS, TYPES, accessibles, arme, de_techno, defense, fabricables, parade
-from objets import armes, atelier, munitions, tenue
+from objets import armes, atelier, cameras, munitions, tenue
+from objets.physique import physique
 from objets.detection import ETAPES, NIVEAUX, chance_detection, chance_impact, credibilite, distance_detection, emission, etape, etape_adverse, leurres, part_sur_le_vrai, signature
 from objets.drones import IA_SEULE, MODELES, PROFIL, Drone, Refus, assembler, gene, groupe, modele, montables
 from societe import pieces
@@ -485,6 +486,42 @@ class Tenue(unittest.TestCase):
         self.assertTrue(p.prix > prix and tenue.tenues(p)[0] > avant)
         self.assertTrue(f"{TECHNOS['nanotubes'].nom} : matériau inconnu." in p.problemes({"composite"}))
         self.assertRaises(atelier.Interdit, p.forger, "carton")
+
+
+class Cameras(unittest.TestCase):
+    def test_ce_que_voit_une_camera(self):
+        dome = cameras.fiche("cam_dome")
+        self.assertTrue(cameras.voit(dome, 5, 40))
+        for args in ((20, 0), (5, 90), (5, 0, True), (5, 0, False, True), (5, 0, False, False, 1)):
+            self.assertFalse(cameras.voit(dome, *args), args)
+        self.assertTrue(cameras.voit(cameras.fiche("cam_paroi"), 3, 0, True, False, 1))
+        self.assertTrue(cameras.voit(cameras.fiche("cam_globe"), 3, 200))
+
+    def test_courant_et_coups(self):
+        dome, blindee = cameras.fiche("cam_dome"), cameras.fiche("cam_blindee")
+        self.assertFalse(cameras.en_marche(dome, coupure=1))
+        self.assertTrue(cameras.en_marche(blindee, coupure=12))
+        self.assertFalse(cameras.en_marche(blindee, etat=100))
+        self.assertGreater(blindee["robustesse"], dome["robustesse"])
+
+    def test_la_forme_que_lit_l_ecran(self):
+        for k in cameras.CAMERAS:
+            v = OBJETS[k].details["camera"]
+            self.assertEqual(set(v), {"portee", "angle", "voit", "lit", "support"}, k)
+            self.assertIn(v["support"], ("tuile", "mur", "casque", "robot", "drone"), k)
+        self.assertEqual({OBJETS[k].details["camera"]["support"] for k in cameras.CAMERAS}, {"tuile", "mur", "casque", "robot", "drone"})
+        self.assertEqual(OBJETS["cam_incendie"].details["camera"]["voit"], ["visible", "thermique", "noir"])
+
+    def test_existantes_au_depart_et_integrees(self):
+        b = Bord(Monde(Arbre(1)))
+        self.assertEqual(accessibles(b)["cam_dome"], "fabriquer")
+        self.assertNotIn("cam_mur", accessibles(b))
+        self.assertEqual(cameras.integrees("porte", TECHNOS), ["cam_porte"])
+        self.assertEqual(cameras.integrees("porte"), [])
+        for k in cameras.CAMERAS:
+            f = cameras.fiche(k)
+            self.assertTrue(f["portee"] and f["watts"] and physique(k), k)
+            self.assertTrue(f["dans"] is None or f["dans"] in contenu.TUILES, k)
 
 
 if __name__ == "__main__":
