@@ -152,13 +152,13 @@ Neuf avancées permettent des manœuvres impossibles aujourd'hui, toujours sans 
 
 Un même équipement existe en cinq montages (`objets/configurations.py`). Les régimes sont `poussee` (un sol face aux moteurs, jusqu'à 1,5 g), `faible`, `forte`, `apesanteur` et `tambour`.
 
-| Montage | Fonctionne en | Prix | Masse |
-|---|---|---:|---:|
-| `fixe` | poussee, tambour | × 1 | × 1 |
-| `sanglee` | poussee, faible, apesanteur, tambour | × 1,25 | × 1,1 |
-| `renforcee` | poussee, forte, tambour | × 1,6 | × 1,5 |
-| `cardan` | comme sanglé, et quand le bas change de côté | × 1,8 | × 1,3 |
-| `integrale` | tout, dans toutes les directions | × 2,8 | × 1,7 |
+| Montage | Fonctionne en | Prix | Masse | Tient jusqu'à |
+|---|---|---:|---:|---:|
+| `fixe` | poussee, tambour | × 1 | × 1 | 1,5 g |
+| `sanglee` | poussee, faible, apesanteur, tambour | × 1,25 | × 1,1 | 1,5 g |
+| `renforcee` | poussee, forte, tambour | × 1,6 | × 1,5 | 6 g |
+| `cardan` | comme sanglé, et quand le bas change de côté | × 1,8 | × 1,3 | 1,5 g |
+| `integrale` | tout, dans toutes les directions | × 2,8 | × 1,7 | 8 g |
 
 `fonctionne(config, regime, bas_change)`, `disponibles(sues)`, `moins_chere(regimes, sues)`, `prix(base, config)`, `masse(base, config)`. La paroi de fixation est à part, dans le plan. Les bottes magnétiques et les sangles existent dès 2155.
 

@@ -18,15 +18,16 @@ class Configuration:
     prix: float            # multiplicateur du prix de l'objet
     masse: float           # multiplicateur de sa masse
     techno: str | None     # ce qu'il faut savoir pour la faire
+    charge: float          # g qu'il supporte sans dommage
     oriente: bool = False  # fonctionne dans toutes les directions : le bas peut changer
 
 
 CONFIGURATIONS = {c.id: c for c in (
-    Configuration("fixe", "Posé et vissé", ("poussee", "tambour"), 1.0, 1.0, None),
-    Configuration("sanglee", "Sanglé et fermé", ("poussee", "faible", "apesanteur", "tambour"), 1.25, 1.1, "sangles_poches"),
-    Configuration("renforcee", "Renforcé pour les fortes poussées", ("poussee", "forte", "tambour"), 1.6, 1.5, "cadre_poussee"),
-    Configuration("cardan", "Monté sur cardan", ("poussee", "faible", "apesanteur", "tambour"), 1.8, 1.3, "mobilier_cardan", True),
-    Configuration("integrale", "Pour toutes les pesanteurs", REGIMES, 2.8, 1.7, "mobilier_integral", True),
+    Configuration("fixe", "Posé et vissé", ("poussee", "tambour", 1.5), 1.0, 1.0, None),
+    Configuration("sanglee", "Sanglé et fermé", ("poussee", "faible", "apesanteur", "tambour", 1.5), 1.25, 1.1, "sangles_poches"),
+    Configuration("renforcee", "Renforcé pour les fortes poussées", ("poussee", "forte", "tambour", 6.0), 1.6, 1.5, "cadre_poussee"),
+    Configuration("cardan", "Monté sur cardan", ("poussee", "faible", "apesanteur", "tambour", 1.5), 1.8, 1.3, "mobilier_cardan", True),
+    Configuration("integrale", "Pour toutes les pesanteurs", REGIMES, 2.8, 1.7, "mobilier_integral", 8.0, True),
 )}
 
 

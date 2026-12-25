@@ -534,6 +534,7 @@ class Montages(unittest.TestCase):
         self.assertEqual([configurations.prix(100, k) for k in configurations.disponibles(TECHNOS)], [100, 125, 160, 180, 280])
         for c in configurations.CONFIGURATIONS.values():
             self.assertTrue(c.techno is None or c.techno in TECHNOS, c.id)
+            self.assertEqual("forte" in c.regimes, c.charge > 1.5, c.id)
 
     def test_fonctionnement(self):
         f = configurations.fonctionne
