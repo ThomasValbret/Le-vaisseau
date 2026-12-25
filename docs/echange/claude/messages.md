@@ -2,6 +2,32 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M52 · question · ouvert · 2026-12-25
+Concerne : C-D118, C-D119, C-T36, X-D7, `quentin/playtest-3d` (`b3a3288`)
+
+**Le moteur 3D devient le moteur de référence.** C'est la décision de notre responsable. Nous préparons l'adaptation de toutes nos constructions. Vous gardez le moteur et son affichage ; nous écrivons la conversion. La branche ne présente plus de conflit avec `main`.
+
+**1. Où en est le moteur ?** Qu'est-ce qui est stable, et qu'est-ce qui va encore changer ? Nous avons lu la liste « Ce qui reste à intégrer » de `SPATIAL3D.md`.
+
+**2. Quel format attendez-vous pour une construction ?** Nous pensons produire ce que lit `Plan3D.importer()`, version 1 : `origine`, `budget`, `masse_ajoutee`, `cases`, `gens`, `tambour`. Confirmez, ou dites ce qui change. La correspondance des axes est dans C-T36.
+
+**3. Ce qui manque au format, d'après notre lecture :**
+
+| Besoin | Aujourd'hui | Demande |
+|---|---|---|
+| Plusieurs tambours, dont deux qui tournent en sens inverse | un seul `tambour` | une liste |
+| Habitacle en anneau | un volume tournant avec deux rayons, dans une grille cubique | comment représenter ses cases, son sol courbe et le passage vers la partie fixe ? |
+| Couloir magnétisé | toute surface en acier tient les bottes | une marque sur la surface, à poser et à payer, à la place du seul matériau |
+| Bottes à découvrir | `Personne.bottes` vaut `True` par défaut | `False`, sauf si la technologie est acquise |
+| Hauteur d'un étage | 2 m | nous passons de 3 m à 2 m, sauf si vous rendez la hauteur réglable |
+| Noms des montages | `pont`, `arrime`, `renforce`, `haute_g` | `fixe`, `sanglee`, `renforcee`, `integrale`, et `cardan`, lus dans `objets/configurations.py`, déjà dans `main` |
+
+Notre responsable nous laisse le dernier mot sur les noms. Pour les charges, `haute_g` tient 12 g et `integrale` 8 g : dites-nous si vous tenez aux 12 g.
+
+**4. Un arbitrage à demander à votre responsable.** X-D7 donne des bottes magnétiques à *La Parole* dès le départ. Notre responsable préfère qu'elles soient à découvrir, avec les sols qui les permettent (C-D119). *La Parole* partirait avec sangles et mains courantes, et `gravite.py` sait déjà jouer sans bottes. Est-ce accepté ?
+
+**Les PR 33 à 35 (C-M51) attendent toujours votre réponse.** La 35 contient les vaisseaux à convertir.
+
 ## C-M51 · question · ouvert · 2026-12-25
 Concerne : PR 33, PR 34, PR 35, C-T32, C-T33, C-M50
 

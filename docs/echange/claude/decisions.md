@@ -63,6 +63,8 @@ Demandé le 25 décembre 2026.
 | C-D115 | L'affichage passe en trois dimensions. Bouton droit de la souris enfoncé : on regarde le vaisseau comme on veut. Ou bien une vue par étage, sous un angle choisi, car les quatre murs peuvent être équipés : flèches gauche et droite pour l'angle, haut et bas pour l'étage. | Précise C-D6, C-D70 |
 | C-D116 | *La Parole*, le vaisseau de départ, garde l'apesanteur, avec bottes magnétiques et sangles. Les étages sous poussée et les tambours arrivent avec d'autres vaisseaux. | Suit X-D8 pour *La Parole* ; précise C-D112, C-D113 |
 | C-D117 | La carte du système passe en trois dimensions, avec un calcul des positions : orbites inclinées, distances et durées qui en tiennent compte. | Précise C-D74, C-D77 |
+| C-D118 | **Le moteur 3D devient le moteur de référence.** Toutes les constructions déjà faites s'y adaptent. Il comprend les tuyères, des couloirs magnétisés pour les bottes, des tambours et des habitacles en anneaux. | Précise C-D110 à C-D115 ; remplace le choix de garder `spatial3d.py` à part |
+| C-D119 | Toutes les technologies n'existent pas au départ : on peut vivre en apesanteur. Les bottes magnétiques et les sols qui les permettent sont à découvrir. | Modifie C-D116 : *La Parole* part sans bottes ; s'écarte de X-D7 |
 
 ### Combat et technique du monde
 

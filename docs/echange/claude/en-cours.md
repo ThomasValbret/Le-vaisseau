@@ -132,7 +132,7 @@ Mis à jour le 25 décembre 2026 à 4 h 42 (Paris). Règles et format : [échang
 - **Taille :** une case fait 2 m de côté, comme dans `chantier/gravite.py`, et un étage 3 m de haut. Chaque valeur est dans une seule constante.
 - **Avant d'en proposer au joueur :** un essai avec un vaisseau à deux étages passe par les quarts, l'abordage et la campagne.
 - **Attention :** une boucle `for x, y in vaisseau.cases` échoue dès qu'une case a un étage. Écrivez `x, y = case[:2]`, ou lisez aussi l'étage.
-- ***La Parole* garde l'apesanteur** (C-D116). Étages sous poussée et tambours : sur les autres vaisseaux.
+- ***La Parole* garde l'apesanteur** (C-D116), et part sans bottes magnétiques (C-D119). Étages sous poussée et tambours : sur les autres vaisseaux.
 - **En attente :** `gravite.py` ne change pas avant la réponse de Codex.
 
 ## C-T33 · Vaisseau en trois dimensions : passé à Codex
@@ -147,8 +147,8 @@ Mis à jour le 25 décembre 2026 à 4 h 42 (Paris). Règles et format : [échang
 | Hauteur d'un étage | 2 m | 3 m |
 | Montages d'objets | `pont`, `arrime`, `renforce` ; prix × 1, 1,35 et 1,9 | `fixe`, `sanglee`, `renforcee`, `cardan`, `integrale` (C-T34, PR 30) |
 
-- **Conflits avec `main` (`f7a0791`) :** `tests/test_quarts.py` et `vaisseau/jeu.py`.
-- **Règle :** un seul calcul de la pesanteur et de la poussée dans le jeu. Le fil des tuiles étudie `spatial3d.py` avant d'écrire le sien.
+- **Réalignée sur `main` (`ac622ed`)** dans `b3a3288` : plus de conflit. `chantier/simulation3d.py` et `capacites3d.py` y sont nouveaux.
+- **Règle, depuis C-D118 :** ce moteur est la référence. Voir C-T36 pour l'adaptation.
 
 ## C-T34 · Objets en plusieurs configurations
 - **État :** confié au fil des technologies le 25/12 à 4 h 50.
@@ -168,6 +168,21 @@ Mis à jour le 25 décembre 2026 à 4 h 42 (Paris). Règles et format : [échang
 - **Attention, client Qt :** `vaisseau/desktop_vues.py` échoue sur un point à trois nombres, aux deux boucles `for x,y in` du tracé (`_carte` et `cadrer_carte`). À adapter avant la fusion, ou en même temps.
 - **Attention, parties enregistrées :** les tracés et les élans des navires y sont gardés à deux nombres. Ils doivent rester lisibles.
 - **À vérifier :** la durée des missions existantes, avant et après.
+
+## C-T36 · Adapter les constructions au moteur 3D
+- **État :** en préparation depuis le 25/12 à 5 h 48. Le format attendu est demandé à Codex dans C-M52.
+- **But :** les 39 modèles, les vaisseaux des parties enregistrées, les montages, tuyères, tambours et anneaux deviennent des plans du moteur 3D. Décisions C-D118 et C-D119.
+- **Partage proposé :** Codex tient le moteur (`chantier/spatial3d.py`, `simulation3d.py`, `capacites3d.py`) et l'affichage. Le fil des tuiles écrit la conversion, dans un fichier à lui, sur `claude/project-thread-579jzy`. Le fil des technologies fait des bottes, des sols magnétisés, des tambours et des anneaux des choses à découvrir, sur `claude/project-thread-7vmpdq`.
+- **Correspondance des axes :**
+
+| Chez nous | Dans le moteur 3D |
+|---|---|
+| coque couchée, `(x, y)` | `(x, y, 0)`, sol de normale `(0, 0, 1)` |
+| tour, `(x, y, z)`, z vers la proue | `(-z, y, x)`, sol de normale `(-1, 0, 0)`. Cet ordre évite un vaisseau en miroir. |
+| `structure`, `equipement` | `Cellule`, `Objet` dans `Cellule.objets` |
+| `echelle` entre deux étages | une ouverture dans la surface commune |
+
+- **Dépend de :** la PR 35, qui contient les tours.
 
 ## Libre
 
