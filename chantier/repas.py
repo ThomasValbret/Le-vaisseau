@@ -11,21 +11,6 @@ PORTIONS_PAQUET = len(CRENEAUX)
 RASSASIE = 42
 DUREE_A_TABLE = 30
 RESERVE = 2 * RASSASIE
-EFFORT_JOUR = 8 * 60
-INTENSITES = ("moderee", "intense")
-# Apports et réserves sont exprimés en jours du besoin de référence de la
-# personne. La ration ordinaire couvre une journée de chaque nutriment.
-# Les durées sont des paramètres de jeu, pas des constantes médicales.
-NUTRIMENTS = {
-    "energie": {"nom": "Énergie", "reserve": 2.0, "symptome": "fatigue et perte de masse"},
-    "sodium": {"nom": "Sodium", "reserve": 3.0, "symptome": "faiblesse et troubles de l’équilibre"},
-    "proteines": {"nom": "Protéines", "reserve": 14.0, "symptome": "fonte musculaire et récupération lente"},
-    "vitamine_c": {"nom": "Vitamine C", "reserve": 30.0, "symptome": "fatigue et gencives fragiles"},
-    "vitamine_d": {"nom": "Vitamine D", "reserve": 60.0, "symptome": "douleurs musculaires et osseuses"},
-    "fer": {"nom": "Fer", "reserve": 90.0, "symptome": "essoufflement et pâleur"},
-    "calcium": {"nom": "Calcium", "reserve": 120.0, "symptome": "fragilité musculaire et osseuse"},
-    "vitamine_b12": {"nom": "Vitamine B12", "reserve": 180.0, "symptome": "fatigue et troubles neurologiques"},
-}
 
 
 def _etat(c):
@@ -74,73 +59,6 @@ def attribuer(c, nom, rations):
         attributions.pop(nom, None)
 
 
-def declarer_urgence(c, code, personnes, debut, fin=None, nature="urgence"):
-    """Mobilise des personnes pendant [debut, fin). Le temps est en minutes du bord.
-
-    Le fil des évènements donne les noms des personnes réellement engagées :
-    avarie, incendie, combat ou chacun des deux camps d'un abordage, etc.
-    Une fin peut être ajoutée plus tard avec lever_urgence().
-    """
-    if not code or not isinstance(code, str):
-        raise Interdit("Donnez un identifiant texte à cette urgence.")
-    if not nature or not isinstance(nature, str):
-        raise Interdit("Donnez une nature texte à cette urgence.")
-    if not isinstance(debut, int) or debut < 0 or fin is not None and (not isinstance(fin, int) or fin < debut):
-        raise Interdit("Les bornes de l’urgence doivent être des minutes entières et ordonnées.")
-    e = _etat(c)
-    if code in e.get("urgences", {}):
-        raise Interdit("Cette urgence existe déjà.")
-    if debut < e.get("jusque", debut):
-        raise Interdit("Une urgence ne peut pas réécrire un repas déjà joué.")
-    noms = list(dict.fromkeys(personnes))
-    inconnu = next((n for n in noms if n not in _presents(c)), None)
-    if inconnu is not None:
-        raise Interdit(f"Cette personne n’est pas à bord : {inconnu}.")
-    if not noms:
-        raise Interdit("Il faut au moins une personne mobilisée.")
-    e.setdefault("urgences", {})[code] = {
-        "nature": nature, "personnes": noms, "debut": debut, "fin": fin,
-        "reports": {}, "rattrape": False,
-    }
-
-
-def lever_urgence(c, code, fin):
-    """Termine une mobilisation. Un repas de reprise sera proposé à cette minute."""
-    e = _etat(c)
-    u = e.get("urgences", {}).get(code)
-    if u is None:
-        raise Interdit("Cette urgence n’existe pas.")
-    if u["fin"] is not None:
-        raise Interdit("Cette urgence est déjà terminée.")
-    if not isinstance(fin, int) or fin < u["debut"] or fin < e.get("jusque", fin):
-        raise Interdit("La fin doit suivre le début et ne peut pas être placée dans le passé déjà joué.")
-    u["fin"] = fin
-
-
-def _mobilisations(c, nom, minute):
-    return [u for u in _lire(c).get("urgences", {}).values()
-            if nom in u["personnes"] and u["debut"] <= minute and (u["fin"] is None or minute < u["fin"])]
-
-
-def enregistrer_effort(c, nom, jour, minutes, intensite):
-    """Ajoute du travail physique réellement effectué avant la clôture du jour.
-
-    intensite vaut moderee ou intense. Les autres tâches n'ajoutent rien au
-    besoin de référence ; aucune spécialité n'est supposée dans ce module.
-    """
-    if nom not in _presents(c):
-        raise Interdit("Cette personne n’est pas à bord.")
-    if not isinstance(jour, int) or jour < 0 or not isinstance(minutes, int) or minutes <= 0:
-        raise Interdit("Le jour et la durée de travail doivent être des entiers positifs.")
-    if intensite not in INTENSITES:
-        raise Interdit("Intensité attendue : moderee ou intense.")
-    e = _etat(c)
-    if jour * JOUR + JOUR <= e.get("jusque", 0):
-        raise Interdit("Ce jour est déjà clôturé.")
-    activites = e.setdefault("activites", {}).setdefault(str(jour), {}).setdefault(nom, {})
-    activites[intensite] = activites.get(intensite, 0) + minutes
-
-
 def _presents(c):
     noms = [c.capitaine["nom"], *sorted(c.equipage)]
     mission = c.mission.get("contenu", {}) if c.mission else {}
@@ -162,7 +80,6 @@ def _personnes(c, jour):
         if nom not in gens:
             debut = max(jour * JOUR, e["origine"])
             gens[nom] = {"faim": 0, "minute": debut, "arrivee": debut}
-        _nutrition(gens[nom])
     return noms, gens
 
 
@@ -234,30 +151,17 @@ def _distribuer_un(c, demandes, gens, prendre_paquets, nominatif):
 def _servir(c, jour, nom_creneau, minute, prendre_paquets):
     if nom_creneau not in creneaux(c):
         return {"jour": jour, "creneau": nom_creneau, "ferme": True,
-                "servis": [], "supplements": [], "sautes": [], "manques": [],
-                "mobilises": [], "sautes_urgence": []}
+                "servis": [], "supplements": [], "sautes": [], "manques": []}
     noms, gens = _personnes(c, jour)
-    mobilises = {n for n in noms if _mobilisations(c, n, minute)}
     demandes, sautes, valeurs = [], [], {}
     for nom in noms:
         valeurs[nom] = _faim(c, nom, gens[nom], minute)
         seuil = 20 + tirage(c.graine, "envie_de_manger", nom, jour, nom_creneau) % 18
-        if nom in mobilises:
-            continue
         (demandes if valeurs[nom] >= seuil else sautes).append(nom)
     # En cas de pénurie, les plus affamés passent d'abord. Le départage est
     # stable et varie à chaque repas, indépendamment de l'ordre des personnages.
     demandes.sort(key=lambda nom: (-valeurs[nom], tirage(c.graine, "service_repas", jour, nom_creneau, nom), nom))
     e = _etat(c)
-    for code, u in e.get("urgences", {}).items():
-        for nom in noms:
-            if nom not in mobilises or nom not in u["personnes"]:
-                continue
-            actif = u["debut"] <= minute and (u["fin"] is None or minute < u["fin"])
-            reports = u["reports"].setdefault(nom, []) if actif else []
-            cle = f"{jour}:{nom_creneau}"
-            if actif and cle not in reports:
-                reports.append(cle)
     servis = _distribuer_un(c, demandes, gens, prendre_paquets, e.get("mode") == "personnel") if c.mission else demandes
     ont_mange = set(servis)
     manques = [nom for nom in demandes if nom not in ont_mange]
@@ -276,45 +180,8 @@ def _servir(c, jour, nom_creneau, minute, prendre_paquets):
     en_plus = set(supplements)
     for nom in servis:
         gens[nom].update(faim=max(0, valeurs[nom] - RASSASIE * (2 if nom in en_plus else 1)), minute=minute)
-    return {"jour": jour, "creneau": nom_creneau, "ferme": False,
-            "servis": servis, "supplements": supplements, "sautes": sautes, "manques": manques,
-            "mobilises": [n for n in noms if n in mobilises],
-            "sautes_urgence": [n for n in noms if n in mobilises]}
-
-
-def _rattraper(c, code, minute, prendre_paquets):
-    """Une portion hors créneau après une mobilisation, au plus une par urgence."""
-    e = _etat(c)
-    u = e.get("urgences", {}).get(code)
-    if not u or u["fin"] != minute or u.get("rattrape"):
-        return None
-    u["rattrape"] = True
-    # Si le collectif sert au même instant, ce service ordinaire suffit et
-    # évite de faire manger deux fois une personne à la même minute.
-    if any(minute % JOUR == h and nom in creneaux(c) for nom, h in HORAIRES.items()):
-        return None
-    jour = minute // JOUR
-    noms, gens = _personnes(c, jour)
-    rapportes = [n for n in noms if u["reports"].get(n)]
-    if not rapportes:
-        return None
-    demandes, sautes, valeurs = [], [], {}
-    for nom in rapportes:
-        valeurs[nom] = _faim(c, nom, gens[nom], minute)
-        seuil = 20 + tirage(c.graine, "envie_de_manger", nom, jour, "rattrapage", code) % 18
-        (sautes if _mobilisations(c, nom, minute) or valeurs[nom] < seuil else demandes).append(nom)
-    demandes.sort(key=lambda nom: (-valeurs[nom], tirage(c.graine, "service_repas", jour, "rattrapage", code, nom), nom))
-    servis = _distribuer_un(c, demandes, gens, prendre_paquets, e.get("mode") == "personnel") if c.mission else demandes
-    manges = set(servis)
-    for nom in servis:
-        gens[nom].update(faim=max(0, valeurs[nom] - RASSASIE), minute=minute)
-    evenement = {"jour": jour, "creneau": "rattrapage", "urgence": code,
-                 "nature": u["nature"], "ferme": False, "servis": servis,
-                 "supplements": [], "sautes": sautes,
-                 "manques": [n for n in demandes if n not in manges],
-                 "mobilises": [], "sautes_urgence": [],
-                 "reports": sum(len(u["reports"].get(n, ())) for n in rapportes)}
-    e.setdefault("rattrapages", {}).setdefault(str(jour), []).append(evenement)
+    evenement = {"jour": jour, "creneau": nom_creneau, "ferme": False,
+                 "servis": servis, "supplements": supplements, "sautes": sautes, "manques": manques}
     return evenement
 
 
@@ -326,153 +193,16 @@ def rendement(c, nom):
     return 1 - fatigue(c, nom) / 250
 
 
-def _nutrition(p):
-    reserves = p.setdefault("reserves", {})
-    carences = p.setdefault("carences", {})
-    p.setdefault("diagnostics", {})
-    p.setdefault("traitements", {})
-    for k, fiche in NUTRIMENTS.items():
-        reserves.setdefault(k, fiche["reserve"])
-        carences.setdefault(k, 0.0)
-    return reserves, carences
-
-
-def _besoins_nutritionnels(c, nom, p, jour):
-    minute = (jour + 1) * JOUR
-    presence = max(0, min(JOUR, minute - p.get("arrivee", jour * JOUR))) / JOUR
-    # La ration de référence suit le métabolisme déjà représenté par l'appétit.
-    # Sauter un repas sans faim n'est donc pas une sous-nutrition automatique.
-    presence *= _besoin(c, nom) / (PORTIONS_PAQUET * RASSASIE)
-    activites = _lire(c).get("activites", {}).get(str(jour), {}).get(nom, {})
-    modere = activites.get("moderee", 0) / EFFORT_JOUR
-    intense = activites.get("intense", 0) / EFFORT_JOUR
-    besoins = dict.fromkeys(NUTRIMENTS, presence)
-    besoins["energie"] += 0.30 * modere + 0.65 * intense
-    besoins["proteines"] += 0.10 * modere + 0.25 * intense
-    besoins["sodium"] += 0.20 * modere + 0.60 * intense
-    return besoins
-
-
-def _administrer(c, jour, noms, gens, prendre_supplements):
-    """Apports thérapeutiques du jour. Une dose vaut un besoin de référence."""
-    e = _etat(c)
-    doses = {nom: dict.fromkeys(NUTRIMENTS, 0.0) for nom in noms}
-    journal = []
-    for nom in noms:
-        p = gens[nom]
-        for k, t in list(p.get("traitements", {}).items()):
-            if t["debut"] > jour:
-                continue
-            demande = t["doses"]
-            if not c.mission:
-                recu = demande
-            elif prendre_supplements:
-                recu = max(0, min(demande, int(prendre_supplements(nom, k, demande) or 0)))
-            else:
-                recu = 0
-            doses[nom][k] += recu
-            if recu == demande:
-                t["reste"] -= 1
-            journal.append({"nom": nom, "nutriment": k, "demande": demande, "recu": recu})
-            if t["reste"] <= 0:
-                del p["traitements"][k]
-    e["traitements_du_jour"] = journal
-    return doses
-
-
-def _avancer_nutrition(c, jour, noms, gens, apports, prendre_supplements):
-    doses = _administrer(c, jour, noms, gens, prendre_supplements)
-    for nom in noms:
-        p = gens[nom]
-        reserves, carences = _nutrition(p)
-        besoins = _besoins_nutritionnels(c, nom, p, jour)
-        ration_reference = apports[nom] / RASSASIE / PORTIONS_PAQUET
-        for k in NUTRIMENTS:
-            delta = ration_reference + doses[nom][k] - besoins[k]
-            if delta >= 0:
-                reserves[k] = min(NUTRIMENTS[k]["reserve"], reserves[k] + delta)
-                carences[k] = max(0.0, carences[k] - 12 * delta)
-            else:
-                deficit = -delta
-                puise = min(reserves[k], deficit)
-                reserves[k] -= puise
-                carences[k] = min(100.0, carences[k] + 12 * (deficit - puise))
-            reserves[k] = round(reserves[k], 6)
-            carences[k] = round(carences[k], 6)
-
-
-def diagnostiquer(c, nom, jour, qualite):
-    """Révèle les carences que l'examen peut distinguer, sans modifier leur évolution.
-
-    qualite est un entier de 0 à 1000 fourni par le système de soins. Un bon
-    examen détecte plus tôt ; il ne révèle jamais les réserves des autres
-    nutriments et ne crée pas de faux positif.
-    """
-    if nom not in _presents(c):
-        raise Interdit("Cette personne n’est pas à bord.")
-    if not isinstance(jour, int) or jour < 0 or not isinstance(qualite, int) or not 0 <= qualite <= 1000:
-        raise Interdit("Le jour et la qualité de l’examen (0 à 1000) sont invalides.")
-    e = _etat(c)
-    e.setdefault("origine", jour * JOUR)
-    _, gens = _personnes(c, jour)
-    p = gens[nom]
-    _, carences = _nutrition(p)
-    seuil = 45 - 35 * qualite / 1000
-    trouves = []
-    for k, fiche in NUTRIMENTS.items():
-        if carences[k] < seuil:
-            continue
-        p["diagnostics"][k] = {"jour": jour, "gravite": round(carences[k])}
-        trouves.append({"nutriment": k, "nom": fiche["nom"], "gravite": round(carences[k]),
-                        "symptome": fiche["symptome"]})
-    return trouves
-
-
-def carences(c, nom):
-    """Carences déjà diagnostiquées et encore actives, sans révéler les autres."""
-    p = _lire(c).get("gens", {}).get(nom, {})
-    return {k: {"nom": NUTRIMENTS[k]["nom"], "gravite": round(p.get("carences", {}).get(k, 0)),
-                "diagnostique": dict(d)}
-            for k, d in p.get("diagnostics", {}).items() if p.get("carences", {}).get(k, 0) > 0}
-
-
-def prescrire(c, nom, nutriment, jour, doses=1, jours=1):
-    """Prescrit un apport ciblé après diagnostic. Le stock est fourni à avancer()."""
-    if nom not in _presents(c):
-        raise Interdit("Cette personne n’est pas à bord.")
-    if nutriment not in NUTRIMENTS:
-        raise Interdit("Nutriment inconnu : " + str(nutriment))
-    if not isinstance(jour, int) or jour < 0 or not isinstance(doses, int) or doses <= 0 \
-            or not isinstance(jours, int) or jours <= 0:
-        raise Interdit("Le jour, le nombre de doses et la durée doivent être des entiers positifs.")
-    e = _etat(c)
-    e.setdefault("origine", jour * JOUR)
-    _, gens = _personnes(c, jour)
-    p = gens[nom]
-    if nutriment not in p.get("diagnostics", {}):
-        raise Interdit("Cette carence doit d’abord être diagnostiquée.")
-    p.setdefault("traitements", {})[nutriment] = {"debut": jour, "reste": jours, "doses": doses}
-
-
-def arreter_traitement(c, nom, nutriment):
-    p = _etat(c).get("gens", {}).get(nom)
-    if not p or nutriment not in p.get("traitements", {}):
-        raise Interdit("Aucun traitement de ce nutriment n’est en cours pour cette personne.")
-    del p["traitements"][nutriment]
-
-
-def _cloturer(c, jour, prendre_supplements=None):
+def _cloturer(c, jour):
     """Effets de la privation sur les personnes, une fois par jour du bord."""
     noms, gens = _personnes(c, jour)
     minute = (jour + 1) * JOUR
     e = _etat(c)
     apports = dict.fromkeys(noms, 0)
-    rattrapages = e.get("rattrapages", {}).get(str(jour), [])
-    for service in (*e.get("services", {}).values(), *rattrapages):
+    for service in e.get("services", {}).values():
         for nom in (*service["servis"], *service.get("supplements", ())):
             if nom in apports:
                 apports[nom] += RASSASIE
-    _avancer_nutrition(c, jour, noms, gens, apports, prendre_supplements)
     for nom in noms:
         p = gens[nom]
         valeur = _faim(c, nom, p, minute)
@@ -491,23 +221,16 @@ def _cloturer(c, jour, prendre_supplements=None):
             fiche = c.equipage[nom]
             fiche["confiance"] = max(0, fiche["confiance"] - round(4 * privation))
     e["hier"] = e.pop("services", {})
-    e["hier_rattrapages"] = rattrapages
-    e.get("rattrapages", {}).pop(str(jour), None)
-    if not e.get("rattrapages"):
-        e.pop("rattrapages", None)
-    e["hier_traitements"] = e.pop("traitements_du_jour", [])
-    e.get("activites", {}).pop(str(jour), None)
-    if not e.get("activites"):
-        e.pop("activites", None)
 
 
-def avancer(c, debut, minutes, prendre_paquets, *, deposer_production=None, prendre_supplements=None):
+def avancer(c, debut, minutes, prendre_paquets, *, deposer_production=None):
     """Joue [debut, debut + minutes) en minutes absolues du bord.
 
-    Les repas et les reprises sont calculés aux seules échéances de la journée.
-    Le retrait appartient à l'appelant, qui peut servir moins de paquets ou de
-    suppléments que demandé. Appeler séparément à chaque changement d'effectif,
-    de navire ou d'escale. Les intervalles rejoués sont ignorés.
+    Les repas sont calculés aux seules échéances de la journée. Le retrait
+    appartient à l'appelant, qui peut servir moins de paquets que demandé.
+    Appeler séparément à chaque changement d'effectif, de navire ou d'escale.
+    Retourne les résultats des créneaux traités. Les intervalles rejoués sont
+    ignorés, y compris à la reprise d'une sauvegarde.
     """
     if minutes < 0:
         raise ValueError("La durée du pas doit être positive.")
@@ -521,44 +244,31 @@ def avancer(c, debut, minutes, prendre_paquets, *, deposer_production=None, pren
         return []
     services = []
     for jour in range(debut // JOUR, (fin - 1) // JOUR + 1):
-        evenements = [(jour * JOUR + HORAIRES["matin"], 0, "recolte", jour)]
-        evenements += [(jour * JOUR + h, 2, "service", nom) for nom, h in HORAIRES.items()]
-        evenements += [(u["fin"], 1, "rattrapage", code) for code, u in e.get("urgences", {}).items()
-                       if u["fin"] is not None and not u.get("rattrape") and u["fin"] // JOUR == jour]
-        evenements.append(((jour + 1) * JOUR, 3, "cloture", jour))
-        for instant, _, action, valeur in sorted(evenements):
-            if instant < debut or instant > fin or instant == fin and action != "cloture":
-                continue
-            if action == "recolte":
-                produites = c.vaisseau.somme("nourrit")
-                stockees = _obtenir(produites, deposer_production) if deposer_production else 0
-                e["recolte"] = {"jour": jour, "produites": produites, "stockees": stockees}
-            elif action == "service":
-                service = _servir(c, jour, valeur, instant, prendre_paquets)
-                e.setdefault("services", {})[valeur] = service
+        if debut <= jour * JOUR + HORAIRES["matin"] < fin:
+            produites = c.vaisseau.somme("nourrit")
+            stockees = _obtenir(produites, deposer_production) if deposer_production else 0
+            e["recolte"] = {"jour": jour, "produites": produites, "stockees": stockees}
+        for nom, heure in HORAIRES.items():
+            instant = jour * JOUR + heure
+            if debut <= instant < fin:
+                service = _servir(c, jour, nom, instant, prendre_paquets)
+                e.setdefault("services", {})[nom] = service
                 services.append(service)
-            elif action == "rattrapage":
-                service = _rattraper(c, valeur, instant, prendre_paquets)
-                if service:
-                    services.append(service)
-            elif instant <= fin:
-                _cloturer(c, jour, prendre_supplements)
+        if (jour + 1) * JOUR <= fin:
+            _cloturer(c, jour)
     e["jusque"] = fin
     return services
 
 
-def journee(c, jour, prendre_paquets, *, deposer_production=None, prendre_supplements=None):
+def journee(c, jour, prendre_paquets, *, deposer_production=None):
     """Un jour entier, avec le même service que la vue en pause active."""
-    return avancer(c, jour * JOUR, JOUR, prendre_paquets,
-                   deposer_production=deposer_production, prendre_supplements=prendre_supplements)
+    return avancer(c, jour * JOUR, JOUR, prendre_paquets, deposer_production=deposer_production)
 
 
 def service_en_cours(c, minute):
     """Résultat du créneau en cours, si le moteur l'a traité."""
     jour, heure = divmod(minute, JOUR)
     for service in _lire(c).get("services", {}).values():
-        if service["creneau"] not in HORAIRES:
-            continue
         debut = HORAIRES[service["creneau"]]
         if service["jour"] == jour and debut <= heure < debut + DUREE_A_TABLE:
             return service
@@ -566,35 +276,18 @@ def service_en_cours(c, minute):
 
 
 def resume(c, minute):
-    """État observable, sans révéler une carence qui n'a pas été diagnostiquée."""
+    """Sépare la faim et les portions servies de la qualité collective des repas."""
     e = _lire(c)
-    courant = e.get("services") or {}
-    services = list((courant or e.get("hier") or {}).values())
-    if courant:
-        jour = next(iter(courant.values()))["jour"]
-        rattrapages = list(e.get("rattrapages", {}).get(str(jour), ()))
-        doses = list(e.get("traitements_du_jour", ()))
-    else:
-        rattrapages = list(e.get("hier_rattrapages", ()))
-        doses = list(e.get("hier_traitements", ()))
-    tous = [*services, *rattrapages]
+    services = (e.get("services") or e.get("hier") or {}).values()
     return {
         "ouverts": list(creneaux(c)),
         "mode": e.get("mode", "collectif"),
         "attributions": dict(e.get("attributions", {})),
         "recolte": dict(e.get("recolte", {})),
-        "rattrapages": len(rattrapages),
-        "doses": doses,
-        "urgences": [{"code": code, "nature": u["nature"], "personnes": list(u["personnes"])}
-                     for code, u in e.get("urgences", {}).items()
-                     if u["debut"] <= minute and (u["fin"] is None or minute < u["fin"])],
-        **{k: sum(len(s.get(k, ())) for s in tous)
-           for k in ("servis", "supplements", "sautes", "manques", "mobilises", "sautes_urgence")},
+        **{k: sum(len(s.get(k, ())) for s in services) for k in ("servis", "supplements", "sautes", "manques")},
         "personnes": {
             n: {"faim": faim(c, n, minute), "fatigue": fatigue(c, n),
-                "irritabilite": round(e["gens"][n].get("irritabilite", 0)),
-                "carences": carences(c, n),
-                "traitements": {k: dict(t) for k, t in e["gens"][n].get("traitements", {}).items()}}
+                "irritabilite": round(e["gens"][n].get("irritabilite", 0))}
             for n in _presents(c) if n in e.get("gens", {})
         },
     }
@@ -620,16 +313,11 @@ def commande(c, args, minute):
     horaires = " · ".join(f"{nom} {'ouvert' if nom in b['ouverts'] else 'fermé'}" for nom in CRENEAUX)
     lignes = [f"Distribution {b['mode']} · {horaires}",
               f"{b['servis']} portions ordinaires, {b['supplements']} supplémentaires, "
-              f"{b['sautes']} repas sautés, {b['sautes_urgence']} pour urgence, "
-              f"{b['manques']} portions manquantes, {b['rattrapages']} reprise(s)."]
+              f"{b['sautes']} repas sautés, {b['manques']} portions manquantes."]
     if b["recolte"]:
         lignes.append(f"Serre · {b['recolte']['stockees']} des {b['recolte']['produites']} rations produites sont entrées en stock.")
     lignes.extend(f"{nom} · {quantite} ration(s) supplémentaire(s) autorisée(s)"
                   for nom, quantite in sorted(b["attributions"].items()))
-    for nom, p in b["personnes"].items():
-        lignes.append(f"{nom} · faim {p['faim']}/100 · fatigue alimentaire {p['fatigue']}/100 · irritabilité {p['irritabilite']}/100")
-        lignes.extend(f"  Carence diagnostiquée : {c['nom']}, gravité {c['gravite']}/100."
-                      for c in p["carences"].values())
-        lignes.extend(f"  Traitement : {NUTRIMENTS[k]['nom']}, {t['doses']} dose(s) par jour, {t['reste']} jour(s) restant(s)."
-                      for k, t in p["traitements"].items())
+    lignes.extend(f"{nom} · faim {p['faim']}/100 · fatigue alimentaire {p['fatigue']}/100 · irritabilité {p['irritabilite']}/100"
+                  for nom, p in b["personnes"].items())
     return "\n".join(lignes)
