@@ -94,7 +94,7 @@ DEDUITS = {
     "arme": ("arme", 1.6, 10, 2500, ("eau",), "monter"), "defense": ("arme", 1.8, 10, 2500, ("eau",), "monter"), "composant": ("piece", 1.5, 10, 2000, ("eau",), "monter"),
     "detecteur": ("electronique", 2.2, 10, 3000, ("eau", "rayons"), "monter"), "furtivite": ("piece", 3, 15, 1500, ("chaud",), "monter"), "munition": ("piece", 0.8, 15, 0, ("eau",), "monter"),
 }
-PAR_TYPE = {"materiel": ("machine", 3000, "poser"), "outil": ("outil", 1500, "porter"), "materiel_station": ("machine", 6000, "poser"), "marchandise": ("piece", 0, "porter"), "materiau": ("materiau", 0, "reparer")}
+PAR_TYPE = {"camera": ("electronique", 3000, "poser"), "materiel": ("machine", 3000, "poser"), "outil": ("outil", 1500, "porter"), "materiel_station": ("machine", 6000, "poser"), "marchandise": ("piece", 0, "porter"), "materiau": ("materiau", 0, "reparer")}
 ELECTRONIQUES = ("cerveau", "liaison", "yeux", "neurones", "conduite", "nez_", "fantomes", "relais_drone", "garde_numerique", "saut_frequence", "coupe_circuit", "brouilleur", "contre_brouilleur", "voix_", "meneur")
 
 

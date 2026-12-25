@@ -2,6 +2,30 @@
 # identifiant | kg | litres | inflammable (0 à 100) | ce qui diffère du cas général
 # cat=catégorie  cons=conservation  danger=…  craint=a,b  usure=jours d'usage  garde=jours au mauvais endroit  usages=a,b
 
+[camera]
+cam_casque | 0.3 | 1 | 10 |
+cam_robot | 1.5 | 3 | 15 |
+cam_dome | 1 | 2 | 10 |
+cam_braquee | 1.2 | 2 | 10 |
+cam_volet | 1 | 2 | 10 |
+cam_voyant | 1 | 2 | 10 |
+cam_nuit | 1.5 | 3 | 10 |
+cam_incendie | 2 | 3 | 5 | craint=eau
+cam_porte | 0.3 | 1 | 10 |
+cam_pupitre | 0.3 | 1 | 10 |
+cam_infirmerie | 0.5 | 1 | 10 |
+cam_blindee | 6 | 5 | 0 | craint=rayons usure=9000
+cam_coffre | 9 | 7 | 0 | craint=rayons usure=9000
+cam_globe | 2 | 6 | 10 |
+cam_araignee | 0.3 | 1 | 20 | usure=700
+cam_mouche | 0.2 | 1 | 20 | usure=200
+cam_paroi | 14 | 20 | 10 |
+cam_porte_dense | 22 | 30 | 5 |
+cam_devineresse | 4 | 8 | 15 | craint=chaud,rayons
+cam_reflet | 3 | 5 | 10 |
+cam_mur | 8 | 12 | 20 | usure=2500
+cam_peau | 2 | 3 | 20 | usure=2000
+
 [materiel]
 volant | 420 | 300 | 0 | craint=eau
 banc_supercondensateurs | 260 | 220 | 25 | cat=electronique craint=eau,chaud

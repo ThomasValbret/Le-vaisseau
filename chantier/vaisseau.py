@@ -33,6 +33,8 @@ class Vaisseau:
     def __init__(self, cases, largeur, hauteur):
         self.largeur, self.hauteur = largeur, hauteur
         self.amenagements = []  # salles et matériel de objets/, voir amenagement.py
+        self.servent = ((), ())  # aménagements en marche au dernier calcul des effets
+        self.cameras = None  # celles de cameras.py ; None tant que personne n'a regardé
         self.effets = {}  # {grandeur: %} des technologies installées, voir savoir.py
         self.cases = cases  # {(x, y): {"structure": tuile|None, "equipement": tuile|None}}
 
@@ -68,6 +70,7 @@ class Vaisseau:
         v = Vaisseau({c: {k: dict(t) if t else None for k, t in d.items()} for c, d in self.cases.items()},
                      self.largeur, self.hauteur)
         v.effets, v.amenagements = dict(self.effets), list(self.amenagements)
+        v.cameras = None if self.cameras is None else [dict(k) for k in self.cameras]
         return v
 
     def facteur(self, type_, champ):
@@ -318,13 +321,14 @@ class Vaisseau:
                            "symbole": f["symbole"], "materiau": t["materiau"], "etat": t["etat"],
                            "compartiment": numero.get(c),
                            "franchissable": bool(f.get("passage") or (f["couche"] == "equipement" and f["lieu"] == "interieur" and self.cases[c]["structure"]["type"] == "pont"))})
-        return {"version": 1, "largeur": self.largeur, "hauteur": self.hauteur, "effets": dict(self.effets), "amenagements": list(self.amenagements),
+        return {"version": 1, "largeur": self.largeur, "hauteur": self.hauteur, "effets": dict(self.effets), "amenagements": list(self.amenagements), "cameras": None if self.cameras is None else [dict(k) for k in self.cameras],
                 "tuiles": tuiles, "compartiments": compartiments}
 
     @classmethod
     def importer(cls, d):
         v = cls({}, d["largeur"], d["hauteur"])
         v.effets, v.amenagements = dict(d.get("effets", {})), list(d.get("amenagements", ()))
+        v.cameras = None if d.get("cameras") is None else [dict(k) for k in d["cameras"]]
         for t in d["tuiles"]:
             v.placer((t["x"], t["y"]), t["type"], t["materiau"])
             v.cases[t["x"], t["y"]][t["couche"]]["etat"] = t["etat"]

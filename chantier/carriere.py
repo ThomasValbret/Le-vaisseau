@@ -173,6 +173,8 @@ class Carriere:
     def _un_jour(self):
         """Le temps passe pour le bord et, chaque mois, pour le monde."""
         self.jour += 1
+        if AME.actifs(self.vaisseau) != self.vaisseau.servent:  # une machine posée, cassée ou réparée
+            self._actualiser()
         while self.monde["mois"] < self.mois(self.jour):
             self._mensuel()
             self._primes()
@@ -370,10 +372,10 @@ class Carriere:
         self.travaux += taches
         return {"tuiles": len(taches), "cout": cout, "avance": avance}
 
-    def annuler(self):
-        """Abandonne les chantiers non commencés, du dernier au premier ; rend le matériau."""
+    def annuler(self, combien=None):
+        """Abandonne les chantiers non commencés, du dernier au premier ; rend le matériau. combien : au plus, sinon tous."""
         rendus = 0
-        while self.travaux and self.travaux[-1]["action"] in ("poser", "retirer") and not self.travaux[-1].get("commence"):
+        while rendus != combien and self.travaux and self.travaux[-1]["action"] in ("poser", "retirer") and not self.travaux[-1].get("commence"):
             t = self.travaux.pop()
             if t["action"] == "poser":
                 tonnes, composants = recette(t["type"], t["materiau"])
@@ -440,6 +442,7 @@ class Carriere:
 
     def _actualiser(self):
         self.vaisseau.effets = AME.tous_effets(self)
+        self.vaisseau.servent = AME.actifs(self.vaisseau)
 
     def sortir(self):
         """Une journée de réparations dans l'espace, à deux, pendant une mission."""
