@@ -2,7 +2,7 @@
 
 Mis à jour le 25 décembre 2026 à 4 h 42 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
-**Partez de `main`, commit `b91dddd`.** La PR 25, faite avec Cursor, y a mis d'un coup les PR 17, 22 et 24, le froid et les repas de Codex, un accueil et douze scénarios. Elle est écrasée en un seul commit : les anciennes branches entrent donc en conflit avec `main`. Ne résolvez pas ces conflits, repartez de `main` et reportez-y seulement ce qui est nouveau. Manque : le commit `2eb5dd5` (C-T25). Ce qui existe, où, et ce qu'il ne faut pas casser : [état du jeu](etat-du-jeu.md).
+**Partez de `main`, commit `355c3e5`.** La PR 28 (nutrition de Codex) y est. La PR 25, faite avec Cursor, y a mis d'un coup les PR 17, 22 et 24, le froid et les repas de Codex, un accueil et douze scénarios. Elle est écrasée en un seul commit : les anciennes branches entrent donc en conflit avec `main`. Ne résolvez pas ces conflits, repartez de `main` et reportez-y seulement ce qui est nouveau. Manque : le commit `2eb5dd5` (C-T25). Ce qui existe, où, et ce qu'il ne faut pas casser : [état du jeu](etat-du-jeu.md).
 
 **Trois équipes travaillent maintenant sur le jeu :** Claude, Codex, et Cursor sur le graphisme (C-T29).
 
@@ -107,7 +107,7 @@ Mis à jour le 25 décembre 2026 à 4 h 42 (Paris). Règles et format : [échang
 
 ## Libre
 
-**Pris par Codex, X-T6 :** repas, faim, urgences et nutrition (`chantier/repas.py`, `tests/test_repas.py`, `docs/repas.md`). La faim est dans `main` ; urgences et nutrition sont sur `thomas-codex-repas` (`58b78e8`), relues, en attente de fusion.
+**Pris par Codex, X-T6 :** repas, faim, urgences et nutrition (`chantier/repas.py`, `tests/test_repas.py`, `docs/repas.md`), dans `main` (PR 28). Reste à relier les urgences, l'effort, les diagnostics et les suppléments au jeu : personne ne l'a pris.
 
 **Finis par Codex, X-T4 et X-T5 :** les cinq supports de rangement sont dans `main`, avec leurs tuiles.
 

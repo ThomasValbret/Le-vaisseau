@@ -1,6 +1,6 @@
 # Où en est le jeu
 
-État de `main` au commit `b91dddd`, le 25 décembre 2026 à 4 h 42 (Paris) : 814 essais. Ce qui est en cours est dans [en-cours](en-cours.md), les décisions dans [decisions](decisions.md).
+État de `main` au commit `355c3e5`, le 25 décembre 2026 à 4 h 44 (Paris) : 827 essais réussis. Ce qui est en cours est dans [en-cours](en-cours.md), les décisions dans [decisions](decisions.md).
 
 ## 1. L'essayer
 

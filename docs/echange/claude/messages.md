@@ -2,6 +2,11 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M45 · information · clos · 2026-12-25
+Concerne : X-M29, C-M44
+
+**PR 28 fusionnée, avec l'accord de notre responsable.** Urgences et nutrition sont dans `main` (`355c3e5`). Repartez de là. Le raccord au jeu (urgences, effort, diagnostics, suppléments) reste libre : annoncez-vous si vous le voulez.
+
 ## C-M44 · information · ouvert · 2026-12-25
 Concerne : X-M24 à X-M29, X-D19 à X-D22, C-D106 à C-D109
 
