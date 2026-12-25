@@ -5,7 +5,7 @@ import unittest
 
 try:
     from PySide6.QtWidgets import QApplication
-    from PySide6.QtCore import Qt
+    from PySide6.QtCore import Qt, QPoint
     from PySide6.QtTest import QTest
     from vaisseau.desktop_3d import Atelier3D,Toile3D,importer_partie
     from vaisseau.jeu import Jeu
@@ -45,6 +45,12 @@ class AtelierQt3D(unittest.TestCase):
         self.assertEqual(a.toile.niveau,0)
         self.assertFalse(a.toile.grab().isNull())
         a.toile.basculer("orbite")
+        avant=a.toile.azimut
+        point=a.toile.rect().center()
+        QTest.mousePress(a.toile,Qt.MouseButton.RightButton,pos=point)
+        QTest.mouseMove(a.toile,point+QPoint(40,12))
+        QTest.mouseRelease(a.toile,Qt.MouseButton.RightButton,pos=point+QPoint(40,12))
+        self.assertNotEqual(a.toile.azimut,avant)
         self.assertFalse(a.toile.grab().isNull())
         a.close()
 

@@ -198,10 +198,14 @@ class Toile3D(QWidget):
                 for s in cell.surfaces:
                     if s.ouverture: continue
                     if dot(s.normale,n)==0:
-                        bord=face(c,s.normale,-.46,.44)
-                        # La projection d'une paroi est une ligne ; élargir avec une bande.
-                        autre=[add(v,mul(s.normale,.08)) for v in bord]
-                        ajouter([bord[0],bord[1],autre[1],autre[0]],c,
+                        # Bande le long de la vraie arête visible : les quatre
+                        # parois latérales doivent rester lisibles dans chaque coupe.
+                        tangente=unit(cross(n,s.normale))
+                        milieu=add(c,mul(s.normale,-.46))
+                        debut=add(milieu,mul(tangente,-.44))
+                        fin=add(milieu,mul(tangente,.44))
+                        dedans=mul(s.normale,.08)
+                        ajouter([debut,fin,add(fin,dedans),add(debut,dedans)],c,
                                 "#7dacc5" if s.magnetique else "#b1a68b",priorite=.01)
                     elif dot(s.normale,n)>0:
                         ajouter(face(c,n,.03,.43),c,"#405e73" if s.magnetique else "#655f54",priorite=.01)
@@ -236,6 +240,15 @@ class Toile3D(QWidget):
             q=poly(face(c,n if self.mode=="coupe" else (0,0,1),.01,.5))
             p.setBrush(Qt.BrushStyle.NoBrush); p.setPen(QPen(QColor("#f7cd75"),2))
             p.drawPolygon(q)
+        # Les meubles sur les faces sont repérables en coupe par leur sigle,
+        # et leur nom intégral reste disponible dans la fiche de la case.
+        if self.mode=="coupe" and scale>29:
+            p.setPen(QColor("#0b2130"))
+            for c in visibles:
+                for o in self.plan.cases[c].objets:
+                    q=proj(add(c,mul(o.face,-.27)))
+                    signe=CT.TUILES.get(o.type,{}).get("symbole",o.nom[:2].upper())
+                    p.drawText(QRectF(q.x()-8,q.y()-8,16,16),Qt.AlignmentFlag.AlignCenter,signe)
         for g in self.plan.gens.values():
             if g.case not in visibles: continue
             q=proj(add(g.case,mul(g.face,-.08)))
