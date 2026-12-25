@@ -29,7 +29,7 @@ ROLES = {
 # Vitesses de jet de substitution NON inventées pour les jets historiques
 # incomplets : une fiche doit les fournir explicitement.
 NOMBRES = {"energie","energie_moteurs","chaleur","evacue","air","commande","protection",
-           "poussee","jet","ejection","angle","lateral","tonnes","priorite","retenue_g","maintien"}
+           "poussee","jet","ejection","angle","lateral","effort","tonnes","priorite","retenue_g","maintien"}
 DICTIONNAIRES = {"services","production","consommation","stockage"}
 SCALAIRES = {"vide","lieu","carburant","source","axe","chambre"}
 INCONNUS = set()
@@ -76,7 +76,7 @@ def fiche(o,effets=None):
     # Les fiches personnalisées priment, y compris lorsqu'une capacité vaut 0.
     r.update(valider(o.capacites))
     if effets:
-        for k in ("energie","energie_moteurs","chaleur","evacue","air","commande","poussee","jet","lateral","ejection","tonnes"):
+        for k in ("energie","energie_moteurs","chaleur","evacue","air","commande","poussee","jet","lateral","ejection","effort","tonnes"):
             if k not in r:continue
             cles=(k,o.type+"."+k)
             if k=="tonnes":cles=("autonomie_ergols",o.type+".tonnes")+(("reservoir.poussee_jours",) if o.type=="reservoir" else ())
@@ -91,6 +91,70 @@ def fiche(o,effets=None):
     return r
 
 
+def propulsion(f, facteur=None):
+    """Lit une fiche de propulseur. None si ce n'est pas un jet.
+
+    La force vient de `poussee`, sinon `jet`, sinon `lateral`. Un jet sans
+    `ejection` ou sans `carburant` est incomplet : le moteur ne l'invente pas.
+    `facteur(champ)` applique, s'il est fourni, l'effet des technologies.
+    """
+    champ = "poussee" if f.get("poussee") else "jet" if f.get("jet") else "lateral" if f.get("lateral") else None
+    if champ is None:
+        return None
+    force = float(f[champ])
+    if facteur is not None:
+        force *= float(facteur(champ))
+    ejection = f.get("ejection")
+    carburant = f.get("carburant")
+    complet = bool(ejection) and bool(carburant)
+    if complet and facteur is not None:
+        ejection = float(ejection) * float(facteur("ejection"))
+    return {
+        "champ": champ,
+        "force": force,
+        "ejection": float(ejection) if ejection else 0.0,
+        "carburant": carburant,
+        "angle": float(f.get("angle") or 0.0),
+        "complet": complet,
+    }
+
+
+def facteur_regime(f, demande):
+    """Régime demandé, borné par le type de moteur.
+
+    Les moteurs à `poussee` peuvent prendre le régime de combat. Un `jet` est
+    déjà coté à sa poussée de fiche : on ne lui applique pas le même
+    multiplicateur. Un propulseur `lateral` garde aussi sa fiche. Une fiche
+    incomplète ne reçoit aucun régime inventé.
+    """
+    demande = float(demande or 1.0)
+    if demande <= 1.0:
+        return 1.0
+    lu = propulsion(f)
+    if lu is None or not lu["complet"]:
+        return 1.0
+    if lu["champ"] == "poussee":
+        return demande
+    return 1.0
+
+
+def effort(f, facteur=None):
+    """Lit une fiche d'effort hors jet. None si la fiche n'en porte pas.
+
+    Un jet, même incomplet, reste un propulseur : on n'en fait pas un effort.
+    `effort` est une force en kN le long de l'axe posé. Le moteur n'invente
+    ni axe, ni grandeur absente.
+    """
+    if propulsion(f) is not None:
+        return None
+    if not f.get("effort"):
+        return None
+    force = float(f["effort"])
+    if facteur is not None:
+        force *= float(facteur("effort"))
+    return {"force": force, "angle": float(f.get("angle") or 0.0), "carburant": f.get("carburant") or ""}
+
+
 def priorite(f):
     return f.get("priorite",0 if f.get("air") else 1 if f.get("commande") else
                  2 if "soins" in f.get("services",{}) else 3 if f.get("services") else 4)
@@ -98,4 +162,4 @@ def priorite(f):
 
 def passif(f):
     return not any(f.get(k) for k in ("energie","energie_moteurs","air","commande","protection",
-        "services","production","stockage","evacue","poussee","jet","lateral","tonnes","retenue_g"))
+        "services","production","stockage","evacue","poussee","jet","lateral","effort","tonnes","retenue_g"))

@@ -18,7 +18,9 @@ python3 -m vaisseau --combat             # exercice de combat, hors carrière
 
 La branche part de `archive/moteur-2d` (`ac622ed`), pas du `main` 3D qui avait retiré la carrière du lancement. Les PR 33, 34, 36 et 35 y sont réunies. Le moteur `spatial3d` / `simulation3d` est ensuite branché par `chantier/bord3d.py`.
 
-`Partie3D` reste un banc du moteur 3D, ouvert seulement par les essais. Ce n'est pas la partie du joueur. `--texte` reste un exercice de clavier.
+`Partie3D` reste un banc du moteur 3D, ouvert seulement par les essais. Ce n'est pas la partie du joueur. L'ancienne partie au clavier reste un exercice d'essai, hors du lancement.
+
+Le vol, la pesanteur et le plan en trois dimensions sont des services. La carrière ne se construit pas dessus : elle les appelle quand le volume est ouvert. Un propulseur se pose par sa fiche, sans réécrire le moteur. Un autre système de force se déclare comme un effort, à la main ou par une fiche `effort` ; le vol l'additionne.
 
 ## Pages
 

@@ -113,15 +113,17 @@ function afficher() {
   if (!etat) return; if (enfonce) { attente = true; return; }
   const accueil = !!etat.accueil; $("accueil").hidden = !accueil; document.querySelector("header").hidden = accueil;
   if (accueil) { vitesse = 0; for (const id of ["bord", "scene", "combat", "atelier", "systeme"]) $(id).hidden = true; return afficherAccueil(); }
-  const m = etat.mode, table_ = m === "bord" && ouvert && !!etat.atelier, ciel = m === "bord" && surCarte && !!etat.carte; $("systeme").hidden = !ciel; $("versCarte").hidden = m !== "bord"; $("versCarte").textContent = ciel ? "Revenir à bord" : "Carte du système"; $("atelier").hidden = !table_; for (const [id, x] of [["bord", "bord"], ["scene", "scene"], ["combat", "bataille"]]) $(id).hidden = m !== x || table_ || ciel;
+  const m = etat.mode, table_ = m === "bord" && ouvert && !!etat.atelier, ciel = m === "bord" && surCarte && !!etat.carte; $("systeme").hidden = !ciel; $("versCarte").hidden = m !== "bord"; $("versCarte").textContent = ciel ? "Revenir à bord" : "Carte du système"; $("atelier").hidden = !table_; $("bord").hidden = !(m === "bord" || m === "bataille") || table_ || ciel; $("scene").hidden = m !== "scene"; $("combat").hidden = m !== "bataille";
   if (table_) { vitesse = 0; $("temps").hidden = true; return afficherAtelier(); } $("temps").hidden = false;
   const temps = VITESSES[m], peut = m === "scene" ? !!etat.scene.auto : m === "bataille" ? !etat.bataille.fin : !etat.decision;
   if (!peut) vitesse = 0;
   maj("temps", [m, vitesse, peut], () => [bouton("❚❚", () => regler(0), {"aria-pressed": !vitesse, title: "Pause (espace)", "aria-label": "Pause"}), ...temps.map((v, i) => bouton(m === "bord" ? DITES[v] : m === "bataille" && v === 1 ? "Temps réel" : "×" + v, () => regler(v), {"aria-pressed": vitesse === v, disabled: !peut, title: `${v} ${UNITES[m]} (touche ${i + 1})`}))]);
-  $("sauver").disabled = m !== "bord"; $("style").hidden = m === "bataille" || ciel; $("style").textContent = style === "tuiles" ? "Style léché" : "Style tuiles";
+  $("sauver").disabled = m !== "bord"; $("style").hidden = ciel; $("style").textContent = style === "tuiles" ? "Style léché" : "Style tuiles";
   if ($("accueilBouton")) $("accueilBouton").hidden = accueil;
   if (ciel) { $("carteAlerte").hidden = !etat.decision; maj("carteAlerte", [etat.decision], () => [el("p", {textContent: etat.decision?.texte || ""}), bouton("Décider", () => basculerCarte(false), {className: "fort"})]); fil("carteFil", [...etat.journal.slice(-12).map(t => [t, "doux"]), ...notes.slice(-40)]); return afficherCarte(); }
-  if (m === "bord") afficherBord(); else if (m === "scene") afficherScene(); else afficherCombat();
+  if (m === "bord" || m === "bataille") afficherBord();
+  if (m === "scene") afficherScene();
+  if (m === "bataille") afficherCombat();
 }
 
 /* ---------- À bord ---------- */
@@ -322,7 +324,7 @@ new ResizeObserver(taille).observe(carte); addEventListener("resize", taille);
 document.querySelectorAll("[data-zoom]").forEach(b => b.onclick = () => b.dataset.zoom === "0" ? rendu.toutVoir() : rendu.zoomer(b.dataset.zoom === "+" ? 1.4 : 1 / 1.4));
 function animer(dt, t) {
   if (!etat || etat.accueil) return;
-  if (etat.mode === "bataille") { if (sale) { sale = false; tactique(); } return; }
+  if (etat.mode === "bataille") { if (sale) { sale = false; tactique(); if (rendu.plan) dessinerBord(); } return; }
   if (surCarte && etat.carte && etat.mode === "bord") return animerCarte(dt);
   if (!rendu.plan) return;
   // Les gens marchent toujours à leur pas : quand les heures défilent, on ne montre qu'une partie de leurs trajets.

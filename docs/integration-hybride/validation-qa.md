@@ -106,6 +106,10 @@ Essais ciblés sur le code de `cabb6f0` :
 
 La suite complète n'a pas été relancée.
 
+## Lot `a0e9be5`
+
+Sur `a0e9be5`, la validation rapide a réussi. La validation complète `essais` a été annulée. Ce n'est pas une suite complète réussie. La suite locale n'a pas été relancée sur cette révision.
+
 ## Non vérifié
 
 - Playtest humain.
@@ -113,3 +117,6 @@ La suite complète n'a pas été relancée.
 - Un même combat sur la page et dans `--desktop`.
 - Suite complète sur la révision candidate.
 - Retrait de `--texte` et du banc `Partie3D` : le lancement normal ouvre déjà la carrière ; ces exercices restent joignables.
+- Voyage Terre–Lune sur la révision poussée en cours.
+- Suite complète sur la révision candidate.
+- Superposition d'un effort déclaré, y compris une fiche `effort`, sans reconstruire le vol.

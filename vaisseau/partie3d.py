@@ -1,5 +1,6 @@
-"""Partie active de Le Vaisseau : le modèle 3D est la seule autorité physique.
+"""Banc du moteur 3D. Ce n'est pas la partie du joueur.
 
+Le lancement ouvre la carrière hybride. `Partie3D` reste pour les essais du volume.
 Le contenu historique (noms, fiches, récit) reste utilisable comme donnée.
 Aucun appel à Carriere, Jeu, quarts.avancer ou au moteur web.
 """
@@ -19,6 +20,7 @@ from chantier.spatial3d import (Plan3D,Vol3D,Objet,Cellule,Surface,Personne,AXES
     G,ZERO,PAS,add,sub,mul,dot,cross,unit,norme,qrot)
 from chantier.simulation3d import Simulation3D,M_AIR
 from chantier.capacites3d import fiche
+from chantier import parois as PA
 
 UA=149597870700.
 FORMAT="le-vaisseau-3d"
@@ -48,13 +50,19 @@ def la_parole(graine):
                 c=(x,y,z)
                 p.cases[c]=Cellule(nom=("Commandement","Vie commune","Machines")[x],compartiment=str(x))
     for c,cell in p.cases.items():
-        cell.surfaces=[Surface(mul(d,-1)) for d in AXES if add(c,d) not in p.cases]
-        if not cell.surface((-1,0,0)):cell.surfaces.append(Surface((-1,0,0)))
+        cell.surfaces=[Surface(mul(d,-1),sorte="coque") for d in AXES if add(c,d) not in p.cases]
+        if not cell.surface((-1,0,0)):cell.surfaces.append(Surface((-1,0,0),sorte="pont"))
     # Une cage d'échelle relie les trois ponts. Les deux côtés des trappes sont ouverts.
     for x in (0,1):
         p.cases[x,0,0].surfaces=[s for s in p.cases[x,0,0].surfaces if s.normale!=(-1,0,0)]
     p.cases[0,0,0].type="porte"
     p.cases[1,0,0].type="porte"
+    trappes=[]
+    for x in range(3):
+        for z in range(4):
+            trappes.append(((x,0,z),(0,0,1)))
+            trappes.append(((x,0,z),(0,0,-1)))
+    PA.completer_planchers(p,ouvertures=trappes)
     montage={
         (0,1,1):"pilotage",(0,2,1):"pilotage",(0,3,1):"transmissions",(0,4,1):"archive",
         (0,1,2):"medical",(0,2,2):"sanitaires",(0,3,2):"recycleur",(0,4,2):"cabine",
@@ -97,15 +105,16 @@ def la_parole(graine):
         cell=p.cases[c]
         if not cell.objets:
             cell.objets.append(Objet("Fauteuil à accélération",(-1,0,0),300,"renforce","fauteuil",120))
+    PA.marquer(p,sol=(-1,0,0))
     poids=[];ergols={}
+    masses=PA.masses_volume(p)
     for c,cell in p.cases.items():
-        masse=(300 if cell.accessible else 0)+100*len(cell.surfaces)+sum(o.masse for o in cell.objets)
-        poids.append((c,masse))
+        poids.append((c,masses[c]))
         for o in cell.objets:
             f=fiche(o)
             if f.get("carburant") and f.get("tonnes"):ergols[f["carburant"]]=ergols.get(f["carburant"],0)+1000*f["tonnes"]
-    sec=sum(m for _,m in poids)+80*len(p.gens)+3000
-    total=sum(m for _,m in poids)
+    sec=PA.masse_seche_banc(p,len(p.gens),3000)
+    total=sum(m for _,m in poids) or 1
     p.origine=tuple(sum(c[i]*PAS*m for c,m in poids)/total for i in range(3))
     v=Vol3D(sec,ergols,inertie(p,sec+sum(ergols.values())))
     sim=Simulation3D(p,v,{"rations":480,"eau":960,"air":M_AIR*12,"medicaments":20,"composants":30,"extincteur":4,"missile:penetrant":10,"missile:leurre":2,"antimissiles":12,"leurres":4})

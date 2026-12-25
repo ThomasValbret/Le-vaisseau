@@ -32,6 +32,7 @@ from .desktop_textures3d import texture,plaquer,ciel
 from .desktop_commandement3d import PanneauServices,ToileTactique,PanneauTactique,PanneauDrones
 from chantier.spatial3d import (G,C,PAS,ZERO,AXES,NOMS_AXES,VARIANTES,PROTECTIONS,
     Plan3D,Vol3D,Propulseur,Tambour,ChampCentral,Objet,Cellule,Surface,add,sub,mul,dot,cross,unit,norme,pesanteur)
+from chantier import parois as PA
 
 FOND="#0c121c"
 COULEURS={"pont":"#526477","porte":"#d1a26d","sas":"#ad8154",
@@ -788,9 +789,12 @@ class Atelier3D(QDialog):
     def ajouter_etage(self):
         self._refuser_banc("Le chantier")
         t=self.toile;a=self.plan.masse_ajoutee
+        avant=PA.masse_structure_kg(self.plan)
         t.niveau=self.plan.ajouter_niveau(t.axe,t.niveau,t.sens)
-        lot=[(self.plan.position(c),300 if cell.type=="pont" else 1000) for c,cell in self.plan.cases.items() if c[t.axe]==t.niveau]
-        total=sum(m for _,m in lot)
+        self.plan.masse_ajoutee+=PA.masse_structure_kg(self.plan)-avant
+        masses=PA.masses_volume(self.plan)
+        lot=[(self.plan.position(c),masses[c]) for c,cell in self.plan.cases.items() if c[t.axe]==t.niveau]
+        total=sum(m for _,m in lot) or 1
         pos=tuple(sum(p[i]*m for p,m in lot)/total for i in range(3))
         t.selectionnee=None;t.mode="coupe";self.masse_change(a,pos)
 
@@ -800,8 +804,11 @@ class Atelier3D(QDialog):
         if q in self.plan.cases: raise ValueError("Ce volume est déjà occupé")
         mat=self.materiau.currentData()
         a=self.plan.masse_ajoutee
-        self.plan.cases[q]=Cellule(materiau=mat,surfaces=[Surface(mul(d,-1),mat)])
-        self.plan.masse_ajoutee+=300.;self.masse_change(a,self.plan.position(q))
+        avant=PA.masse_structure_kg(self.plan)
+        self.plan.cases[q]=Cellule(materiau=mat,surfaces=[Surface(mul(d,-1),mat,sorte="coque")])
+        PA.marquer(self.plan)
+        self.plan.masse_ajoutee+=PA.masse_structure_kg(self.plan)-avant
+        self.masse_change(a,self.plan.position(q))
         self.toile.selectionnee=q;self.toile.niveau=q[self.toile.axe]
 
     def poser(self):
@@ -1137,7 +1144,6 @@ class Atelier3D(QDialog):
             self.toile_tactique.donnees=d or {};self.toile_tactique.setVisible(bool(b));self.toile_tactique.update()
             self.panneau_tactique.actualiser(d)
             self.panneau_drones.actualiser()
-            for i in (3,4,5):self.onglets.setTabEnabled(i,not bool(b))
             if b is not self._combat_affiche:
                 self._combat_affiche=b
                 if b:self.onglets.setCurrentIndex(1)

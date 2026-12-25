@@ -8,6 +8,8 @@ from chantier import pesanteur as PS
 from chantier import plan3d as P3
 from chantier.interface import executer
 from chantier.carriere import Carriere
+from chantier import parois as PA
+from chantier.vaisseau import recette
 
 MOTEUR = importlib.util.find_spec("chantier.spatial3d")
 
@@ -32,6 +34,17 @@ class Conversion(unittest.TestCase):
                 axes = {tuple(o.get("capacites", {}).get("axe", ())) for x in plan["cases"] for o in x["objets"] if o.get("capacites", {}).get("axe")}
                 self.assertTrue(axes)
                 self.assertTrue(all(tuple(j["axe"]) in axes for j in jets))
+
+    def test_un_moteur_a_jet_devient_un_propulseur(self):
+        from copy import deepcopy
+        v = deepcopy(F.composer("aviso"))
+        case = next(c for c, d in v.cases.items() if d.get("equipement") and d["equipement"]["type"] == "moteur")
+        v.cases[case]["equipement"]["type"] = "moteur_chimique"
+        _, jets = P3.convertir(v, tours=0)
+        chimiques = [j for j in jets if j["source"] == "moteur_chimique"]
+        self.assertEqual(len(chimiques), 1)
+        self.assertAlmostEqual(chimiques[0]["poussee"], C.TUILES["moteur_chimique"]["jet"] * 1000)
+        self.assertEqual(chimiques[0]["carburant"], "liquide")
 
     def test_une_tour_pousse_vers_la_proue(self):
         plan, jets = P3.convertir(F.composer("croiseur"), tours=0)
@@ -72,6 +85,38 @@ class Conversion(unittest.TestCase):
                         g = pesanteur(vol, p.position(c), p.tambour)
                         sols = [s for s in p.cases[c].surfaces if p.appui_naturel(c, s.normale, g)]
                         self.assertTrue(sols, f"pas de sol en {c}, {max(abs(a) for a in g) / G:.2f} g")
+
+
+class Parois(unittest.TestCase):
+    def test_la_conversion_nomme_coque_cloison_et_pont(self):
+        plan, _ = P3.convertir(Carriere().vaisseau)
+        sortes = {s.get("sorte") for case in plan["cases"] for s in case["surfaces"]}
+        self.assertTrue({"coque", "pont"} <= sortes)
+        if MOTEUR:
+            from chantier.spatial3d import Plan3D
+            p = Plan3D.importer(plan)
+            self.assertTrue(all(s.sorte in PA.SORTES for cell in p.cases.values() for s in cell.surfaces))
+
+    def test_une_paroi_partagee_ne_compte_qu_une_fois(self):
+        from chantier.spatial3d import Cellule, Plan3D, Surface
+        p = Plan3D()
+        p.cases[(0, 0, 0)] = Cellule(surfaces=[Surface((-1, 0, 0), sorte="cloison")])
+        p.cases[(1, 0, 0)] = Cellule(surfaces=[Surface((1, 0, 0), sorte="cloison")])
+        uniques = PA.surfaces_uniques(p)
+        self.assertEqual(len(uniques), 1)
+        masse = PA.masse_structure_kg(p)
+        pont = PA.masse_tuile_kg("pont", "acier")
+        cloison = PA.masse_tuile_kg("cloison", "acier")
+        self.assertAlmostEqual(masse, 2 * pont + cloison)
+
+    def test_la_fiche_lit_le_catalogue(self):
+        f = PA.fiche("coque", "acier")
+        tonnes, composants = recette("coque", "acier")
+        self.assertEqual(f["tonnes"], tonnes)
+        self.assertEqual(f["composants"], composants)
+        self.assertTrue(f["etanche"])
+        self.assertEqual(f["resistance"], C.MATERIAUX["acier"]["resistance"])
+        self.assertFalse(PA.fiche("pont", "acier")["etanche"])
 
 
 class Bottes(unittest.TestCase):

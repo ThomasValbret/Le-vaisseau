@@ -22,6 +22,7 @@ from . import infirmerie as INF
 from . import machines as M
 from . import personnel as P
 from . import personnes as PE
+from . import parois as PA
 from .vaisseau import SEUIL_MARCHE, Interdit
 
 G = 9.80665
@@ -265,8 +266,8 @@ def caracteristiques(c, moteur, combat=False):
 
 
 def masse(c):
-    """Tonnes au départ, pleins faits."""
-    return c.vaisseau.masse() + c.charge() + sum(c.vaisseau.carburants().values())
+    """Tonnes au départ, pleins faits. Même lecture que le chantier, le vol 3D et le combat."""
+    return PA.masse_carriere_t(c)
 
 
 def regler(c, moteur, reglage):

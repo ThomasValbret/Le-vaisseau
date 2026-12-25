@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from chantier.spatial3d import Plan3D,Vol3D,Objet,Surface,Cellule,Personne,AXES,G,ZERO,add,mul,norme
+from chantier.spatial3d import Plan3D,Vol3D,Objet,Surface,Cellule,Personne,Effort,AXES,G,ZERO,add,mul,norme
 from chantier.simulation3d import Simulation3D,P_NOM
 from vaisseau.partie3d import Partie3D
 
@@ -81,6 +81,65 @@ class SimulationAutonome(unittest.TestCase):
         self.assertEqual(s.plan.gens["A"].protection,"extension")
         self.assertGreater(norme(s.vol.acceleration),1.2*G)
         self.assertLess(s.vol.ergols["essai"],1000)
+
+    def test_deux_types_de_propulseurs_donnent_leur_poussee(self):
+        from chantier.capacites3d import fiche
+        c=(0,0,0);p=plan(c)
+        s=Simulation3D(p,Vol3D(10000,{"fusion":1e6,"liquide":1e6,"gaz":1e6}))
+        fusion=Objet("Moteur à fusion",(1,0,0),0,"arrime","moteur",1,capacites={"lieu":"exterieur","vide":True,"axe":[1,0,0]})
+        chimique=Objet("Moteur chimique",(-1,0,0),0,"arrime","moteur_chimique",1,capacites={"lieu":"exterieur","vide":True,"axe":[-1,0,0]})
+        retro=Objet("Tuyères liquides",(0,1,0),0,"arrime","tuyeres_liquides",1,
+                    capacites={"lieu":"exterieur","vide":True,"axe":[0,1,0],"ejection":0.65,"carburant":"liquide"})
+        s.poser(c,fusion);s.poser(c,chimique);s.poser(c,retro)
+        s.reconcilier()
+        par_type={m.objet.type:m for m in s.machines.values()}
+        self.assertAlmostEqual(next(p.poussee for p in s.vol.propulseurs if p.source==par_type["moteur"].uid), fiche(fusion)["poussee"]*1000)
+        self.assertAlmostEqual(next(p.poussee for p in s.vol.propulseurs if p.source==par_type["moteur_chimique"].uid), fiche(chimique)["jet"]*1000)
+        self.assertAlmostEqual(next(p.poussee for p in s.vol.propulseurs if p.source==par_type["tuyeres_liquides"].uid), fiche(retro)["lateral"]*1000)
+        s.tenir((0.01,0,0));s.avancer(5)
+        self.assertGreater(norme(s.vol.acceleration),0)
+        self.assertLess(s.vol.ergols["fusion"]+s.vol.ergols["liquide"],2e6)
+        # Réorienter l'objet change l'axe du propulseur, donc le vecteur.
+        fusion.capacites["axe"]=[0,1,0]
+        s.reconcilier()
+        p=next(p for p in s.vol.propulseurs if p.source==par_type["moteur"].uid)
+        self.assertEqual(p.axe,(0.0,1.0,0.0))
+
+    def test_un_effort_pose_se_superpose_sans_nouveau_propulseur(self):
+        c=(0,0,0);p=plan(c)
+        s=Simulation3D(p,Vol3D(10000,{"fusion":1e6}))
+        s.poser(c,Objet("Moteur à fusion",(1,0,0),0,"arrime","moteur",1,capacites={"lieu":"exterieur","vide":True,"axe":[1,0,0]}))
+        cable=Objet("Câble d'essai",(0,1,0),0,"arrime","extension",1,
+                    capacites={"lieu":"exterieur","vide":True,"axe":[0,1,0],"effort":2})
+        s.poser(c,cable)
+        s.alimenter()
+        force,_=s.vol.resultante()
+        self.assertGreater(force[1],1000)
+        nprop=len(s.vol.propulseurs)
+        cable.capacites["axe"]=[0,0,1]
+        s.reconcilier();s.alimenter()
+        force,_=s.vol.resultante()
+        self.assertGreater(force[2],1000)
+        self.assertEqual(len(s.vol.propulseurs),nprop)
+        s.poser_effort(Effort("voile",(2,0,0),(0,400,0),"essai"))
+        copie=Simulation3D.importer(json.loads(json.dumps(s.exporter())))
+        self.assertTrue(any(e.source=="essai" for e in copie.vol.efforts))
+        self.assertTrue(any(norme(e.poussee)>0 for e in copie.vol.efforts if e.source!="essai"))
+        s.vol.efforts.clear();s.reconcilier();s.alimenter()
+        self.assertGreater(norme(s.vol.resultante()[0]),0)
+        self.assertEqual(len(s.vol.propulseurs),nprop)
+
+    def test_tenir_compense_un_effort_deja_present(self):
+        c=(0,0,0);p=plan(c)
+        s=Simulation3D(p,Vol3D(10000,{"essai":1e6}))
+        s.poser(c,Objet("Moteur",(-1,0,0),0,"arrime","extension",1,
+                         capacites={"lieu":"exterieur","vide":True,"poussee":60,"ejection":100,"carburant":"essai","axe":[-1,0,0]}))
+        s.poser_effort(Effort("voile",(0,0,0),(20000,0,0),"essai"))
+        s.tenir((0,0,0));s.avancer(5)
+        self.assertLess(abs(s.vol.acceleration[0]),1e-6)
+        self.assertGreater(s.vol.propulseurs[0].gaz,0)
+        s.tenir((-0.002,0,0));s.avancer(5)
+        self.assertAlmostEqual(s.vol.acceleration[0],-0.002,places=5)
 
     def test_pas_de_poussee_sans_protection(self):
         s=self._poussee(False);s.avancer(10)

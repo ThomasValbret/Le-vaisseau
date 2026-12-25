@@ -18,7 +18,7 @@ Le catalogue (`fixe`, `sanglee`, …) fait foi. Sur *La Parole*, qui vit en apes
 
 ## La Parole à trois ponts
 
-Le dossier `docs/a-faire` dit que les trois ponts conviennent, à condition de remettre cabine, capteur, soutes et masse du catalogue. Le plan `la_parole()` du banc 3D a une cabine, un capteur et quatre soutes, et pèse 339 t contre 861 t pour le départ converti. Il n'est pas adopté.
+Le dossier `docs/a-faire` dit que les trois ponts conviennent, à condition de remettre cabine, capteur, soutes et masse du catalogue. Le plan `la_parole()` du banc 3D a une cabine, un capteur et quatre soutes. Recalculé avec `coque`, `cloison` et `pont`, sans les 100 kg par surface, il pèse 1 237,3 t à sec et 1 322,3 t avec les ergols. Il n'est pas adopté. Le départ historique reste 860,9 t.
 
 Un pliage du plan historique en trois ponts a été mesuré. Déplacer les cases garde la masse, mais ouvre 21 cases de passage sur le vide. Sceller ces coupes ajoute 22 coques, soit 173 t : le bilan passe de 861 t à 1 034 t, et les dix durées de voyage changent. Une seule tonne de plus suffit déjà à changer une durée. Empiler des salles au-dessus du plan actuel ajoute des ponts et fait passer le bilan à 899 t. Aucun de ces accords ne garde à la fois la masse, les locaux et les durées. La flotte n'est pas redessinée. La carrière garde le plan historique de *La Parole*, jouable, converti sans l'aplatir.
 

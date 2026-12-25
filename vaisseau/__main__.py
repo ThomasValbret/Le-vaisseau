@@ -4,7 +4,6 @@ import secrets
 from .abordage import BUTS, Abordage, jouer_abordage
 from .assaut import mener
 from .combat import ADVERSAIRES, CYBERS, IAS, TECHNOS, Combat, jouer_combat
-from .interface import jouer
 from .materiel import ARMEMENTS, armement, groupe
 from .moteur import Partie
 from .sauvegarde import SauvegardeIllisible, armer, equiper, lire_plan, ouvrir
@@ -15,7 +14,6 @@ def main():
     a.add_argument("--graine", help="rejoue une situation précise ; sinon elle est tirée au sort")
     a.add_argument("--jouer", nargs="?", const="", metavar="FICHIER", help="joue la carrière dans la page, avec pause active ; FICHIER : la partie à reprendre, ou à créer")
     a.add_argument("--desktop", nargs="?", const="", metavar="FICHIER", help="ouvre la vue 3D de la même carrière ; Qt est requis")
-    a.add_argument("--texte", action="store_true", help="exercice hors carrière : l'ancienne partie au clavier")
     a.add_argument("--combat", action="store_true", help="exercice de combat hors carrière, dans le terminal")
     a.add_argument("--abordage", choices=BUTS, help="exercice d'abordage hors carrière : ce que veulent les assaillants")
     a.add_argument("--assaut", choices=("station", "otages"), help="exercice d'assaut hors carrière : c'est vous qui entrez")
@@ -72,8 +70,6 @@ def main():
         jouer_combat(Combat(bord[0], o.techno, o.ia, o.adversaire, **bord[1], armes=o.armes))
     elif o.combat:
         jouer_combat(Combat(Partie(graine), o.techno, o.ia, o.adversaire, o.cyber, armes=o.armes))
-    elif o.texte:
-        jouer(Partie(graine))
     elif o.plan is not None:
         from .serveur import EXEMPLE, lancer
         fichier = o.plan or EXEMPLE

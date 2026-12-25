@@ -11,12 +11,14 @@ from . import gravite as GR
 from . import histoire as H
 from . import objets_bord as OB
 from . import pesanteur as PS
+from . import capacites3d as CAP
 from . import plan3d as P3
+from . import parois as PA
 from . import propulsions as PR
 from . import quarts as Q
-from math import acos, cos, radians, sin, sqrt
+from math import acos, sqrt
 
-from .spatial3d import AXES, G, Objet, Personne, Plan3D, Vol3D, add, cross, dot, mul, norme, qmul, qrot, sub, unit
+from .spatial3d import AXES, G, Objet, Personne, Plan3D, Vol3D, add, cross, dot, mul, norme, qrot, sub, unit
 from .simulation3d import Simulation3D
 from societe import orbites as R
 
@@ -163,29 +165,49 @@ def delegation_navigation(c):
 
 
 def regime_poussee(c, facteur):
-    """Régime des tuyères. 1 en croisière ; le combat reprend le facteur historique."""
+    """Régime demandé. 1 en croisière. En combat, seuls les moteurs à `poussee` prennent le facteur.
+
+    Un `jet` et un propulseur latéral gardent la poussée de leur fiche. La
+    consommation suit la poussée obtenue ; la chaleur aussi.
+    """
     sim = getattr(c, "bord3d", None)
     if sim is None:
         return
     facteur = float(facteur)
-    if float(getattr(sim, "facteur_poussee", 1.0) or 1.0) == facteur and all(
-        abs(p.poussee - _poussee_nominale(sim, p) * facteur) < 1e-6 for p in sim.vol.propulseurs if _poussee_nominale(sim, p)
-    ):
-        return
-    sim.facteur_poussee = facteur
-    sim._croisiere_force = None
+    voulu = []
     for p in sim.vol.propulseurs:
         base = _poussee_nominale(sim, p)
-        if base:
-            p.poussee = base * facteur
+        if not base:
+            continue
+        m = sim.machines.get(p.source)
+        k = CAP.facteur_regime(m.fiche, facteur) if m is not None else 1.0
+        voulu.append((p, base * k))
+    if float(getattr(sim, "facteur_poussee", 1.0) or 1.0) == facteur and all(abs(p.poussee - v) < 1e-6 for p, v in voulu):
+        return
+    sim.facteur_poussee = facteur
+    for p, v in voulu:
+        p.poussee = v
 
 
 def _poussee_nominale(sim, p):
     m = sim.machines.get(p.source)
     if m is None:
         return 0.0
-    force = m.fiche.get("poussee") or m.fiche.get("jet") or m.fiche.get("lateral") or 0.0
-    return float(force) * 1000.0
+    lu = CAP.propulsion(m.fiche)
+    return 0.0 if lu is None else float(lu["force"]) * 1000.0
+
+
+def acceleration_disponible(c):
+    """m/s² de la résultante des propulseurs placés, selon leur axe, si leurs ergols restent."""
+    sim = getattr(c, "bord3d", None)
+    if sim is None:
+        return float(PR.utile(c)[0] or 0.0)
+    force = (0.0, 0.0, 0.0)
+    for p in sim.vol.propulseurs:
+        if sim.vol.ergols.get(p.carburant, 0) <= 0 or norme(p.axe) < 1e-9:
+            continue
+        force = add(force, mul(unit(p.axe), p.poussee))
+    return norme(force) / max(sim.vol.masse, 1.0)
 
 
 def placer_vol_solaire(c):
@@ -234,7 +256,7 @@ def direction_poussee(c):
             return unit(ecart)
         if dist <= 1.0:
             return None
-    poussee = float(PR.utile(c)[0] or 0.0) or 1e-6
+    poussee = acceleration_disponible(c) or 1e-6
     vmax = sqrt(max(0.0, 2.0 * poussee * max(dist - 400.0, 0.0)))
     if dist < 5000.0:
         vmax = max(vmax, min(1.5, dist / 600.0))
@@ -243,32 +265,27 @@ def direction_poussee(c):
     return unit(ecart) if norme(ecart) > 1e-6 else None
 
 
-def _viser(sim, direction, taux=0.035, pas=10.0):
-    """Tourne l'axe de poussée vers la direction, sans dépasser le taux de giration."""
-    axe = qrot(sim.vol.attitude, sim.plan.axe)
-    if norme(axe) < 1e-9 or norme(direction) < 1e-9:
-        return False
-    axe, direction = unit(axe), unit(direction)
-    align = max(-1.0, min(1.0, dot(axe, direction)))
-    seuil = 0.9995 if getattr(sim, "_approche", False) else 0.995
-    if align >= seuil:
-        sim.vol.omega = (0.0, 0.0, 0.0)
-        return True
+def _omega_attitude(sim, direction, avant=None, taux=0.035):
+    """Consigne de rotation à taux borné. Approximation : les tuyères converties ne tiennent pas le couple."""
+    axe = avant if avant is not None else sim.plan.axe
+    if norme(axe) < 1e-9 or direction is None or norme(direction) < 1e-9:
+        return (0.0, 0.0, 0.0), 1.0
+    avant = unit(axe)
+    inverse = (sim.vol.attitude[0], -sim.vol.attitude[1], -sim.vol.attitude[2], -sim.vol.attitude[3])
+    cible = unit(qrot(inverse, direction))
+    align = max(-1.0, min(1.0, dot(avant, cible)))
     angle = acos(align)
-    tour = min(angle, taux * pas)
-    pivot = cross(axe, direction)
+    # Près du cap, on freine. Sinon le taux baisse avec l'écart, sans dépasser celui du combat.
+    if angle < 0.08 or (align >= 0.9995 and norme(sim.vol.omega) > 0.003):
+        frein = tuple(-x for x in sim.vol.omega)
+        n = norme(frein)
+        if n > taux:
+            frein = mul(frein, taux / n)
+        return frein, align
+    pivot = cross(avant, cible)
     if norme(pivot) < 1e-9:
-        pivot = cross(axe, (0.0, 0.0, 1.0) if abs(axe[2]) < 0.9 else (0.0, 1.0, 0.0))
-    pivot = unit(pivot)
-    # Rotation inertielle : le quaternion se compose à gauche.
-    demi = tour / 2.0
-    q = (cos(demi), *mul(pivot, sin(demi)))
-    attitude = qmul(q, sim.vol.attitude)
-    n = norme(attitude) or 1.0
-    sim.vol.attitude = tuple(x / n for x in attitude)
-    sim.vol.omega = (0.0, 0.0, 0.0)
-    axe = qrot(sim.vol.attitude, sim.plan.axe)
-    return norme(axe) > 1e-9 and dot(unit(axe), direction) >= seuil
+        pivot = cross(avant, (0.0, 0.0, 1.0) if abs(avant[2]) < 0.9 else (0.0, 1.0, 0.0))
+    return mul(unit(pivot), min(taux, max(0.004, angle / 3.0))), align
 
 
 def _cap_a_prendre(c):
@@ -334,7 +351,8 @@ def integrer_vol(c, secondes):
 def _vol(c, plan):
     bilan = c.vaisseau.bilan(c.charge(), c.personnes())
     ergols = {k: max(0.0, float(v) * 1000) for k, v in bilan["carburants"].items()}
-    masse = max(1.0, float(bilan["masse"]) * 1000 + float(plan.masse_ajoutee))
+    # Le chantier compte déjà chaque tuile. Les poignées s'ajoutent ; les surfaces converties ne se rajoutent pas.
+    masse = max(1.0, round(PA.masse_carriere_t(c), 1) * 1000 + float(plan.masse_ajoutee))
     seche = max(1.0, masse - sum(ergols.values()))
     xs = [c3[0] for c3 in plan.cases] or [0]
     ys = [c3[1] for c3 in plan.cases] or [0]
@@ -356,7 +374,9 @@ def _accorder_montages(c, plan):
                 o.variante = "sanglee"
 
 
-PRISES = "guide_fils"  # câbles et poignées de traversée, déjà au catalogue
+PRISES = "guide_fils"  # câbles et poignées de traversée, équipement du chantier
+PRISE_MASSE = 30
+PRISE_COMPOSANTS = 1
 
 
 def _prise_utile(o):
@@ -367,8 +387,41 @@ def _prises_presentes(plan):
     return any(o.type == PRISES for cell in plan.cases.values() for o in cell.objets)
 
 
+def _objet_prise(face, etat=1000, payee=False):
+    capacites = {"maintien": 1}
+    if payee:
+        capacites["payee"] = 1
+    return Objet("Câbles et poignées de traversée", face, 0, "arrime", PRISES, PRISE_MASSE, etat, capacites=capacites)
+
+
+def _case_chantier(case):
+    case = tuple(case) if not isinstance(case, str) else case
+    if isinstance(case, tuple) and len(case) == 2:
+        return (*case, 0)
+    return tuple(case)
+
+
+def _noter_prises(c, sim=None):
+    """La liste de carrière suit le volume. Une poignée détruite y reste, à l'état nul."""
+    sim = sim or getattr(c, "bord3d", None)
+    if sim is None:
+        return
+    inverse = getattr(c, "cases_chantier", {}) or {}
+    liste = []
+    for case, cell in sim.plan.cases.items():
+        chantier = inverse.get(tuple(case))
+        if chantier is None:
+            continue
+        chantier = _case_chantier(chantier)
+        for o in cell.objets:
+            if o.type == PRISES:
+                liste.append({"case": list(chantier), "face": list(o.face), "etat": int(o.etat),
+                              "payee": bool(o.capacites.get("payee"))})
+    c.vie["prises"] = liste
+
+
 def _poser_prises(c, plan):
-    """Une poignée par volume habitable, sur une face libre. Une pose déjà faite ne se refait pas."""
+    """Dotation de départ : une poignée par volume habitable. Ce n'est pas une reconstruction."""
     if c.vie.get("prises_posees"):
         return
     for cell in plan.cases.values():
@@ -378,9 +431,8 @@ def _poser_prises(c, plan):
         face = next((s for s in cell.surfaces if s.ferme and s.etat >= 300 and s.normale not in occupees), None)
         if face is None:
             continue
-        cell.objets.append(Objet("Câbles et poignées de traversée", face.normale, 0, "arrime", PRISES, 30, 1000,
-                                 capacites={"maintien": 1}))
-        plan.masse_ajoutee += 30
+        cell.objets.append(_objet_prise(face.normale))
+        plan.masse_ajoutee += PRISE_MASSE
     c.vie["prises_posees"] = True
 
 
@@ -396,24 +448,118 @@ def _reprendre_prises(plan, ancien):
         cell.objets.extend(o for o in vieux.objets if o.type == PRISES)
 
 
-def poser_prise(c, case, face):
+def _projeter_prises(c, plan, tours=None):
+    """Replace les poignées de carrière après un changement de plan."""
+    table = correspondance(c.vaisseau, tours=tours)
+    for prise in c.vie.get("prises") or []:
+        vol = table.get(_case_chantier(prise["case"]))
+        if vol is None or vol not in plan.cases:
+            continue
+        face = tuple(prise["face"])
+        cell = plan.cases[vol]
+        deja = next((o for o in cell.objets if o.type == PRISES and tuple(o.face) == face), None)
+        if deja is not None:
+            deja.etat = int(prise.get("etat", 1000))
+            if prise.get("payee"):
+                deja.capacites["payee"] = 1
+            continue
+        if any(tuple(o.face) == face for o in cell.objets):
+            continue
+        surface = cell.surface(face)
+        if surface is None or not surface.ferme:
+            continue
+        cell.objets.append(_objet_prise(face, int(prise.get("etat", 1000)), bool(prise.get("payee"))))
+        plan.masse_ajoutee += PRISE_MASSE
+
+
+def _face_volume(c, case, face):
+    if isinstance(face, (list, tuple)):
+        return tuple(face)
+    nom = str(face)
+    if nom not in P3.PAROIS:
+        raise ValueError("Face inconnue")
+    return tuple(P3._Plan(c.vaisseau).direction(_case_chantier(case), P3.PAROIS[nom]))
+
+
+def poser_prise(c, case, face, payer=False):
     """Installe une poignée. Refuse une face absente, ouverte, trop abîmée ou déjà prise."""
+    if getattr(c, "bord3d", None) is None:
+        ouvrir(c)
+    volume = case_volume(c, case) if not (isinstance(case, (list, tuple)) and tuple(case) in c.bord3d.plan.cases) else tuple(case)
+    if volume is None:
+        volume = tuple(case)
+    face = _face_volume(c, case if case_volume(c, case) else volume, face)
     sim = c.bord3d
-    case, face = tuple(case), tuple(face)
-    cell = sim.plan.cases.get(case)
+    cell = sim.plan.cases.get(tuple(volume))
     if cell is None or not cell.accessible:
         raise ValueError("Volume non habitable")
     surface = cell.surface(face)
     if surface is None or not surface.ferme or surface.etat < 300:
         raise ValueError("Face incompatible")
-    if any(o.face == face for o in cell.objets):
+    if any(tuple(o.face) == face for o in cell.objets):
         raise ValueError("Face occupée")
-    objet = Objet("Câbles et poignées de traversée", face, 0, "arrime", PRISES, 30, 1000, capacites={"maintien": 1})
-    sim.plan.poser(case, objet)
+    if payer:
+        if OB.nombre(c, "composants") < PRISE_COMPOSANTS:
+            raise ValueError("Il faut un composant pour poser une poignée.")
+        prix = round(c.prix_composant())
+        if c.credits < prix:
+            raise ValueError("Crédits insuffisants pour poser une poignée.")
+        OB.consommer(c, "composants", PRISE_COMPOSANTS)
+        c.credits -= prix
+    objet = _objet_prise(face, payee=payer)
+    sim.plan.poser(tuple(volume), objet)
+    _noter_prises(c)
     return objet
 
 
-def projeter_degats(c):
+def retirer_prise(c, case, face):
+    """Démonte une poignée. La moitié du composant revient."""
+    if getattr(c, "bord3d", None) is None:
+        raise ValueError("Le volume n'est pas ouvert.")
+    volume = case_volume(c, case)
+    if volume is None and tuple(case) in c.bord3d.plan.cases:
+        volume = tuple(case)
+    if volume is None:
+        raise ValueError("Case inconnue")
+    face = _face_volume(c, case, face)
+    cell = c.bord3d.plan.cases[tuple(volume)]
+    objet = next((o for o in cell.objets if o.type == PRISES and tuple(o.face) == face), None)
+    if objet is None:
+        raise ValueError("Aucune poignée sur cette face")
+    cell.objets.remove(objet)
+    c.bord3d.plan.masse_ajoutee = max(0, c.bord3d.plan.masse_ajoutee - PRISE_MASSE)
+    if objet.etat >= 300 and objet.capacites.get("payee"):
+        piles = [tuple(p["case"]) for p in OB.etat(c)["piles"] if p["objet"] == "composants"]
+        ou = piles[0] if piles else next(iter(c.vaisseau.cases))
+        OB.poser(c, "composants", 1, ou)
+        c.credits += round(c.prix_composant()) // 2
+    _noter_prises(c)
+    c.vie["prises_posees"] = True
+    return objet
+
+
+def reparer_prises(c):
+    """Remet en état les poignées abîmées, contre un composant chacune."""
+    sim = getattr(c, "bord3d", None)
+    if sim is None:
+        return 0
+    n = 0
+    for cell in sim.plan.cases.values():
+        for o in cell.objets:
+            if o.type != PRISES or o.etat >= 1000:
+                continue
+            if OB.nombre(c, "composants") < 1:
+                _noter_prises(c)
+                return n
+            OB.consommer(c, "composants", 1)
+            o.etat = 1000
+            n += 1
+    if n:
+        _noter_prises(c)
+    return n
+
+
+def projeter_degats(c, reconcilier=True):
     """Reporte l'état des tuiles sur le volume déjà ouvert, sans nouveau vol."""
     sim = getattr(c, "bord3d", None)
     if sim is None:
@@ -432,7 +578,8 @@ def projeter_degats(c):
         for machine in sim.machines.values():
             if tuple(machine.case) == tuple(p) and machine.objet.type == equipement["type"]:
                 machine.objet.etat = equipement["etat"]
-    sim.reconcilier()
+    if reconcilier:
+        sim.reconcilier()
 
 
 def _reprendre_vol(sim, ancien):
@@ -500,10 +647,14 @@ def actualiser(c):
 def reconstruire(c, tours=None):
     """Met à jour la géométrie. Le vol, l'air et les personnes déjà là ne repartent pas de zéro."""
     ancien = getattr(c, "bord3d", None)
+    if ancien is not None:
+        _noter_prises(c, ancien)
     plan_d, _jets = P3.convertir(c.vaisseau, _gens(c), tours=tours)
     plan = Plan3D.importer(plan_d)
     _accorder_montages(c, plan)
     _reprendre_prises(plan, ancien)
+    if c.vie.get("prises"):
+        _projeter_prises(c, plan, tours=tours)
     if not _prises_presentes(plan):
         _poser_prises(c, plan)
     elif not c.vie.get("prises_posees"):
@@ -525,6 +676,7 @@ def reconstruire(c, tours=None):
         synchroniser(c)
     else:
         _replacer_gens(c)
+    _noter_prises(c)
     return sim
 
 
@@ -558,6 +710,7 @@ def ouvrir(c, sauve=None):
             _poser_prises(c, sim.plan)
         elif not c.vie.get("prises_posees"):
             c.vie["prises_posees"] = True
+        _noter_prises(c)
         return sim
     return reconstruire(c)
 
@@ -707,6 +860,12 @@ def synchroniser(c):
     sim = getattr(c, "bord3d", None)
     if sim is None:
         return
+    # L'état des tuiles reste l'autorité : un moteur détruit ne pousse plus.
+    if not getattr(c, "cases3d", None) or set(c.cases3d) != set(c.vaisseau.cases) or getattr(c, "empreinte3d", None) != empreinte_plan(c):
+        actualiser(c)
+        sim = c.bord3d
+    else:
+        projeter_degats(c, reconcilier=False)
     _replacer_gens(c)
     for k, n in _stocks(c).items():
         if k in ("eau",) and k in sim.stocks:
@@ -717,6 +876,7 @@ def synchroniser(c):
     _reprendre_ergols(c)
     placer_solaire(c)
     _consigne(c)
+    _noter_prises(c)
 
 
 def _rendez_vous(c):
@@ -740,7 +900,7 @@ def consigne_poussee(c):
     mode = delegation_navigation(c)
     if not c.mission or not mode:
         return 0.0
-    limite = float(PR.utile(c)[0] or 0.0) / G
+    limite = acceleration_disponible(c) / G
     if limite <= 0:
         return 0.0
     etat = _rendez_vous(c)
@@ -784,114 +944,14 @@ def _consigne(c):
     etat = _rendez_vous(c)
     sim._approche = bool(etat and etat[0] < 20000.0)
     direction = direction_poussee(c)
-    if direction is not None and not _viser(sim, direction):
-        sim.arreter()
+    omega, align = _omega_attitude(sim, direction, sim.plan.axe) if direction is not None else ((0.0, 0.0, 0.0), 1.0)
+    # Même allocateur que le combat et le banc : la carrière demande une accélération et une rotation.
+    # Les propulseurs placés produisent la force ; on ne règle pas chaque tuyère à la main.
+    # Tant que l'axe n'est pas à peu près pris, on tourne sans pousser. Ensuite on pousse et on corrige ensemble.
+    if direction is not None and align < 0.97:
+        sim.tenir((0.0, 0.0, 0.0), omega)
         return
-    # Les tuyères converties ne tiennent pas le couple. La carrière garde l'attitude déjà visée.
-    sim.vol.omega = (0.0, 0.0, 0.0)
-    axe = sim.plan.axe
-    _croisiere(sim, tuple(a * g * G for a in axe))
-    if sim.mode == "manuel" and not any(gaz > 0 for gaz, _ in sim.commandes.values()):
-        q = c.vie.get("quarts") or {}
-        if g >= 0.002 and not q.get("poussee3d_refusee"):
-            c.noter("Poussée 3D coupée : l'agencement ne tient pas la consigne de vol.")
-            q["poussee3d_refusee"] = True
-
-
-def _cout(force_obtenue, couple, force):
-    return norme(sub(force_obtenue, force)) ** 2 + 400 * norme(couple) ** 2
-
-
-def _candidats_tuyere(p):
-    ref = (0, 0, 1) if abs(p.axe[2]) < 0.9 else (0, 1, 0)
-    a = cross(p.axe, ref)
-    n = norme(a) or 1.0
-    a = mul(a, 1 / n)
-    b = cross(p.axe, a)
-    dirs = [p.axe]
-    if p.angle:
-        pas = 2 if p.angle <= 12 else 5
-        deg = pas
-        while deg <= p.angle + 1e-9:
-            ang = radians(min(deg, p.angle))
-            for x in (a, mul(a, -1), b, mul(b, -1)):
-                dirs.append(add(mul(p.axe, cos(ang)), mul(x, sin(ang))))
-            deg += pas
-    return dirs
-
-
-def _croisiere(sim, acc):
-    """Poussée de croisière : gaz et débattement choisis pour la force et un couple presque nul.
-
-    L'allocateur du banc peut braquer toutes les tuyères du même côté. En carrière, on répartit
-    pour tenir l'axe du plan et amortir la rotation.
-    """
-    if norme(acc) < 1e-9 or not sim.vol.propulseurs:
-        sim.arreter()
-        return
-    masse = sim.vol.masse
-    force = mul(acc, masse)
-    deja = getattr(sim, "_croisiere_force", None)
-    if deja == force and sim.mode == "manuel" and sim.commandes and norme(sim.vol.omega) < 0.012 and any(g > 0 for g, _ in sim.commandes.values()):
-        return
-    colonnes = {}
-    for p in sim.vol.propulseurs:
-        colonnes[p.source] = []
-        for d in _candidats_tuyere(p):
-            f = mul(d, p.poussee)
-            m = cross(sub(p.position, sim.vol.centre_masse), f)
-            colonnes[p.source].append((d, f, m))
-    gaz = {p.source: 0.0 for p in sim.vol.propulseurs}
-    dirs = {p.source: p.axe for p in sim.vol.propulseurs}
-    forces = {p.source: (0.0, 0.0, 0.0) for p in sim.vol.propulseurs}
-    couples = {p.source: (0.0, 0.0, 0.0) for p in sim.vol.propulseurs}
-    total_f = (0.0, 0.0, 0.0)
-    total_m = (0.0, 0.0, 0.0)
-    dispo = sum(p.poussee for p in sim.vol.propulseurs) or 1.0
-    for p in sim.vol.propulseurs:
-        ancien = sim.commandes.get(p.source)
-        if ancien and ancien[0] > 0:
-            g0, d0 = ancien
-        else:
-            g0, d0 = min(1.0, norme(force) / dispo), p.axe
-        f = mul(d0, p.poussee * g0)
-        m = cross(sub(p.position, sim.vol.centre_masse), f)
-        gaz[p.source], dirs[p.source], forces[p.source], couples[p.source] = g0, d0, f, m
-        total_f, total_m = add(total_f, f), add(total_m, m)
-    for _ in range(8):
-        for p in sim.vol.propulseurs:
-            sans_f = sub(total_f, forces[p.source])
-            sans_m = sub(total_m, couples[p.source])
-            best = (_cout(total_f, total_m, force), gaz[p.source], dirs[p.source], forces[p.source], couples[p.source])
-            plafond = 1.0 if sim.vol.ergols.get(p.carburant, 0) > 0 else 0.0
-            for d, f1, m1 in colonnes[p.source]:
-                for k in range(0, 21):
-                    g = plafond * k / 20
-                    f = mul(f1, g)
-                    m = mul(m1, g)
-                    err = _cout(add(sans_f, f), add(sans_m, m), force)
-                    if err < best[0] - 1e-9:
-                        best = (err, g, d, f, m)
-            _, g, d, f, m = best
-            gaz[p.source], dirs[p.source], forces[p.source], couples[p.source] = g, d, f, m
-            total_f, total_m = add(sans_f, f), add(sans_m, m)
-    force_obtenue = total_f
-    erreur_force = norme(sub(force, force_obtenue)) / max(1.0, norme(force))
-    # Le couple est amorti au mieux ; un résidu n'autorise pas à tout braquer de travers.
-    if erreur_force > 0.2:
-        actuelle = norme(sim.vol.acceleration)
-        if actuelle > 1e-6 and actuelle <= norme(acc) * 1.05:
-            return
-        sim.arreter()
-        return
-    erreur = erreur_force
-    sim.mode = "manuel"
-    sim.commandes = {}
-    sim.erreur_pilotage = erreur
-    for p in sim.vol.propulseurs:
-        sim.commandes[p.source] = (gaz[p.source], dirs[p.source])
-        p.regler(gaz[p.source], dirs[p.source])
-    sim._croisiere_force = force
+    sim.tenir(mul(sim.plan.axe, g * G), omega)
 
 
 def _rapporter(c, avant):
@@ -942,7 +1002,12 @@ def avancer(c, minutes):
     _consigne(c)
     while reste > 1e-9:
         h = min(PAS_CALME, reste)
-        if _cap_a_prendre(c) > 0.02:
+        pousse = any(p.gaz > 0 for p in c.bord3d.vol.propulseurs) or any(norme(e.force()) > 1e-12 for e in c.bord3d.vol.efforts)
+        # 1 − cos(écart) : 0,02 laisse environ 11°. En croisière tenue, l'écart reste sous ce seuil.
+        if _cap_a_prendre(c) > 0.02 or norme(c.bord3d.vol.omega) > 0.006:
+            h = min(h, 1.0)
+        elif pousse:
+            # La consigne se relit à chaque pas. Dix secondes tiennent l'attitude sans le coût d'une seconde.
             h = min(h, 10.0)
         etat = _rendez_vous(c)
         if etat and (etat[0] < 20000.0 or etat[1] < 40.0):
@@ -956,8 +1021,6 @@ def avancer(c, minutes):
             c.noter("Pas physique refusé : " + str(erreur))
             raise
         reste -= h
-        if c.mission and delegation_navigation(c):
-            c.bord3d.vol.omega = (0.0, 0.0, 0.0)
         integrer_vol(c, h)
     _reprendre_ergols(c)
     if c.bord3d.gaz:

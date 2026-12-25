@@ -82,8 +82,34 @@ class Propulseur:
         gamma=1/sqrt(1-(self.ejection/C)**2)
         return self.poussee*self.gaz/(gamma*self.ejection)
 
-    def force(self):
+    def force(self,vol=None):
         return mul(self.direction,self.poussee*self.gaz)
+
+
+@dataclass
+class Effort:
+    """Force appliquée en un point de la coque, dans le repère du bord.
+
+    Une voile, un câble ou un système encore absent se déclare ainsi.
+    Le vol additionne ces efforts avec ceux des propulseurs ; il ne connaît pas leur origine.
+    `force` peut ignorer le vol, ou le lire si la force dépend de l'attitude ou de la vitesse.
+    """
+    nom: str
+    position: tuple
+    poussee: tuple  # N
+    source: str = ""
+    gaz: float = 1.
+    carburant: str = ""
+
+    def __post_init__(self):
+        self.position=vec(self.position)
+        self.poussee=vec(self.poussee)
+        if not all(isfinite(x) for x in self.poussee):
+            raise ValueError("Effort invalide")
+        if not 0<=self.gaz<=1: raise ValueError("Effort hors plage")
+
+    def force(self,vol=None):
+        return mul(self.poussee,self.gaz)
 
 
 @dataclass
@@ -109,6 +135,7 @@ class Vol3D:
     ergols: dict = field(default_factory=dict)
     inertie: tuple = (1e8,1e8,1e8)  # moments principaux kg m² (approximation)
     propulseurs: list = field(default_factory=list)
+    efforts: list = field(default_factory=list)  # forces hors propulseurs, superposées
     position: tuple = ZERO
     u: tuple = ZERO                 # vitesse propre spatiale gamma*v
     attitude: tuple = IDENTITE
@@ -134,11 +161,20 @@ class Vol3D:
     @property
     def vitesse(self): return mul(self.u,1/self.gamma)
 
+    def _poussee(self,source):
+        """Force d'une source. Un réservoir vide coupe la source qui le nomme ; les autres restent."""
+        carburant=getattr(source,"carburant",None)
+        if carburant and self.ergols.get(carburant,0)<=0:return ZERO
+        force=source.force
+        try:return force(self)
+        except TypeError:return force()
+
     def resultante(self):
+        """F = somme F_i, M = somme (r_i − centre) × F_i. Toute source déclarée s'ajoute."""
         f,m=ZERO,ZERO
-        for p in self.propulseurs:
-            fp=p.force() if self.ergols.get(p.carburant,0)>0 else ZERO
-            f=add(f,fp); m=add(m,cross(sub(p.position,self.centre_masse),fp))
+        for source in (*self.propulseurs,*self.efforts):
+            fp=self._poussee(source)
+            f=add(f,fp); m=add(m,cross(sub(source.position,self.centre_masse),fp))
         return f,m
 
     def _vitesse(self,v):
@@ -173,9 +209,17 @@ class Vol3D:
         for p in self.propulseurs:
             fp=mul(p.force(),fractions[p.carburant])
             f=add(f,fp); m=add(m,cross(sub(p.position,self.centre_masse),fp))
+        for effort in self.efforts:
+            fp=self._poussee(effort)
+            f=add(f,fp); m=add(m,cross(sub(effort.position,self.centre_masse),fp))
         masse_avant=self.masse
         for k,d in debits.items():
             self.ergols[k]=max(0.,self.ergols.get(k,0.)-d*dt*fractions[k])
+        for effort in self.efforts:
+            carburant=getattr(effort,"carburant",None)
+            debit=effort.debit() if carburant and hasattr(effort,"debit") else 0.
+            if carburant and debit:
+                self.ergols[carburant]=max(0.,self.ergols.get(carburant,0.)-debit*dt)
         masse=(masse_avant+self.masse)/2
         a=mul(f,1/masse)
         # Euler dans les axes principaux de la coque : I*dω/dt = M − ω×Iω.
@@ -216,7 +260,7 @@ class Vol3D:
         if not isfinite(dt) or not 0<dt<=3600: raise ValueError("Pas propre : 0 à 3600 s")
         # Au repos, sans couple ni champ, les sous-pas de 2 s ne changent rien :
         # on avance les horloges et la dérive d'un seul coup.
-        if not self.champ and norme(self.omega)<=1e-12 and all(p.gaz==0 for p in self.propulseurs):
+        if not self.champ and norme(self.omega)<=1e-12 and all(p.gaz==0 for p in self.propulseurs) and all(norme(self._poussee(e))<=1e-12 for e in self.efforts):
             f,m=self.resultante()
             if norme(f)<=1e-12 and norme(m)<=1e-12:
                 self.acceleration=ZERO; self.alpha=ZERO
@@ -240,11 +284,15 @@ class Vol3D:
             self._pas(h); restant-=h
 
     def exporter(self):
-        return asdict(self)
+        efforts=self.efforts
+        self.efforts=[e if isinstance(e,Effort) else Effort(getattr(e,"nom","effort"),e.position,self._poussee(e),getattr(e,"source","")) for e in efforts]
+        try:return asdict(self)
+        finally:self.efforts=efforts
 
     @classmethod
     def importer(cls,d):
         d=dict(d); d["propulseurs"]=[Propulseur(**p) for p in d.get("propulseurs",[])]
+        d["efforts"]=[Effort(**e) for e in d.get("efforts",[])]
         if d.get("champ"): d["champ"]=ChampCentral(**d["champ"])
         for k in ("position","u","attitude","omega","alpha","acceleration","inertie","centre_masse"):
             if k in d: d[k]=tuple(d[k])
@@ -321,15 +369,20 @@ def montage_compatible(o,g,tambour=False):
     return regime in v["regimes"] and (v["fixe"] or regime=="apesanteur" or (support>=0 and lateral<=.2*G))
 
 
+SORTES_PAROI=("coque","cloison","pont")
+
+
 @dataclass
 class Surface:
     normale: tuple
     materiau: str="acier"
     ouverture: bool=False
     etat: int=1000
+    sorte: str="coque"
     def __post_init__(self):
         self.normale=tuple(self.normale)
         if self.normale not in AXES: raise ValueError("Face invalide")
+        if self.sorte not in SORTES_PAROI: raise ValueError("Sorte de paroi inconnue")
     @property
     def magnetique(self): return self.materiau=="acier" and not self.ouverture and self.etat>=300
     @property
@@ -408,7 +461,7 @@ class Plan3D:
             if t["couche"]!="structure": continue
             c=(t["x"],t["y"],t.get("z",0))
             p.cases[c]=Cellule("pont" if t["type"]=="echelle" else t["type"],t["materiau"],t["nom"],t["etat"],noms.get(t.get("compartiment"),""),
-                                [Surface((0,0,1),t["materiau"])] if t["type"]=="pont" else [])
+                                [Surface((0,0,1),t["materiau"],sorte="pont")] if t["type"]=="pont" else [])
         for t in tuiles:
             if t["couche"]!="equipement": continue
             c=(t["x"],t["y"],t.get("z",0))
@@ -419,7 +472,9 @@ class Plan3D:
                 j=jets[c];caps={"axe":list(mul(j["sens"],-1)),"angle":j["angle_max"]}
             elif t["type"].startswith("moteur"):
                 caps={"axe":list(p.axe)}
-            if cell.accessible and not cell.surface(face):cell.surfaces.append(Surface(face,t["materiau"]))
+            if cell.accessible and not cell.surface(face):
+                sorte="pont" if face[2] else "cloison"
+                cell.surfaces.append(Surface(face,t["materiau"],sorte=sorte))
             cell.objets.append(Objet(t["nom"],face,0,config,t["type"],0,t["etat"],materiau=t["materiau"],capacites=caps))
         # La coupe historique n\'avait aucune épaisseur : fermeture explicite
         # des faces vers le vide, sans refermer les passages dans le plan.
@@ -428,7 +483,7 @@ class Plan3D:
             for d in AXES:
                 n=mul(d,-1)
                 if (add(c,d) not in p.cases or p.cases[add(c,d)].type=="exterieur") and not cell.surface(n):
-                    cell.surfaces.append(Surface(n,cell.materiau))
+                    cell.surfaces.append(Surface(n,cell.materiau,sorte="coque"))
         if p.cases:
             p.origine=tuple((min(c[i] for c in p.cases)+max(c[i] for c in p.cases))*PAS/2 for i in range(3))
         for g in gens:
@@ -468,21 +523,23 @@ class Plan3D:
             if c[axe]!=source or cell.type=="exterieur": continue
             q=list(c); q[axe]=niveau
             n=tuple(sens if i==axe else 0 for i in range(3))
+            sorte="pont" if axe==2 else "cloison"
             lot[tuple(q)]=Cellule(cell.type,cell.materiau,cell.nom,1000,cell.compartiment,
-                                   [Surface(n,cell.materiau)] if cell.type=="pont" else [])
+                                   [Surface(n,cell.materiau,sorte=sorte)] if cell.type=="pont" else [])
         if not lot: raise ValueError("Tranche vide")
         self.cases.update(lot)
         self._oublier_geometrie()
-        # Masse conventionnelle provisoire, 300 kg par volume de pont, 1000 par paroi.
-        self.masse_ajoutee+=sum(300 if v.type=="pont" else 1000 for v in lot.values())
         return niveau
 
-    def ajouter_surface(self,c,n,materiau="acier",ouverture=False):
+    def ajouter_surface(self,c,n,materiau="acier",ouverture=False,sorte=None):
         cell=self.cases[c]
         if not cell.accessible: raise ValueError("Volume non habitable")
         n=tuple(n)
         if any(o.face==n for o in cell.objets): raise ValueError("Face déjà équipée")
-        cell.surfaces=[s for s in cell.surfaces if s.normale!=n]+[Surface(n,materiau,ouverture)]
+        if sorte is None:
+            q=add(c,mul(n,-1)); voisin=self.cases.get(q)
+            sorte="coque" if voisin is None or voisin.type=="exterieur" else ("pont" if n[2] else "cloison")
+        cell.surfaces=[s for s in cell.surfaces if s.normale!=n]+[Surface(n,materiau,ouverture,sorte=sorte)]
 
     def poser(self,c,o):
         cell=self.cases[c]
@@ -625,7 +682,7 @@ class Plan3D:
         p.axe=unit(tuple(d.get("axe",(-1,0,0))));p.modele=d.get("modele","garant_3d")
         for item in d["cases"]:
             item=dict(item); c=tuple(item.pop("case"))
-            item["surfaces"]=[Surface(**s) for s in item["surfaces"]]
+            item["surfaces"]=[Surface(**{**s,"sorte":s.get("sorte","coque")}) for s in item["surfaces"]]
             item["objets"]=[Objet(**o) for o in item["objets"]]
             p.cases[c]=Cellule(**item)
         p.gens={g["nom"]:Personne(**g) for g in d["gens"]}

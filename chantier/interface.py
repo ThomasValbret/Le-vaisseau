@@ -10,6 +10,8 @@ from societe.catalogue import FACTION, OU, org
 from objets import configurations as CF
 from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS, libelle_effet, MONDE
 
+from . import bord3d as B3
+from . import parois as PA
 from . import allegeance as A
 from . import armurerie as AM
 from . import acceleration as AC
@@ -45,6 +47,8 @@ BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           retirer X,Y | reparer | annuler     deux coins = un rectangle
           jours N | finir                     passe N jours, ou finit les travaux
           amenagements | amenager OBJET | debarrasser OBJET   salles et matériel posés à bord
+          poignee poser|retirer|reparer [X,Y] [face]   câbles et poignées de traversée
+          paroi poser|retirer|changer X,Y face [coque|cloison|pont] [materiau]
 ÉQUIPAGE  equipage | postes | recruter SPÉCIALITÉ N   une annonce, sans choisir
           dossier NOM                         formations, appréciation, états de service, et ce que l'on a découvert
           promouvoir NOM | nommer POSTE NOM   sous-officier, puis poste d'officier ; « abordage » est ouvert à tous
@@ -670,8 +674,45 @@ def executer(c, ligne):
             return c, f"Démontage commandé : {C.TUILES[t['type']]['nom'].lower()}. La moitié du matériau sera récupérée.", True
         if cmd == "reparer":
             r = c.reparer()
+            n = B3.reparer_prises(c) if getattr(c, "bord3d", None) is not None else 0
             aide = f" L'ONU avance {r['avance']} crédits, contre des crédits relationnels." if r["avance"] else ""
-            return c, f"{r['tuiles']} réparation(s), {r['cout']} crédits.{aide}" if r["tuiles"] else "Rien à réparer.", True
+            prises = f" {n} poignée(s) remise(s) en état." if n else ""
+            return c, (f"{r['tuiles']} réparation(s), {r['cout']} crédits.{aide}" if r["tuiles"] else "Rien à réparer.") + prises, True
+        if cmd == "poignee":
+            if not args:
+                raise Interdit("Exemple : poignee poser 3,2 est")
+            quoi = args[0].lower()
+            if quoi == "reparer":
+                if getattr(c, "bord3d", None) is None:
+                    B3.ouvrir(c)
+                n = B3.reparer_prises(c)
+                return c, f"{n} poignée(s) remise(s) en état." if n else "Aucune poignée à réparer.", True
+            if quoi not in ("poser", "retirer") or len(args) < 3:
+                raise Interdit("Exemple : poignee poser 3,2 est")
+            ou, face = case(args[1]), args[2].lower()
+            if face not in FACES:
+                raise Interdit("Faces : " + ", ".join(FACES) + ".")
+            try:
+                if quoi == "poser":
+                    B3.poser_prise(c, ou, face, payer=True)
+                    return c, f"Poignée posée en {args[1]}, face {face}.", True
+                B3.retirer_prise(c, ou, face)
+                return c, f"Poignée retirée en {args[1]}, face {face}.", True
+            except ValueError as e:
+                raise Interdit(str(e))
+        if cmd == "paroi":
+            if len(args) < 3:
+                raise Interdit("Exemple : paroi poser 3,2 est cloison acier")
+            quoi, ou, face = args[0].lower(), case(args[1]), args[2].lower()
+            type_ = args[3].lower() if len(args) > 3 and args[3].lower() in PA.SORTES else None
+            materiau = next((a for a in args[3:] if a in C.MATERIAUX), None)
+            try:
+                r = PA.commander(c, quoi, ou, face, type_, materiau)
+            except Interdit:
+                raise
+            if quoi == "retirer":
+                return c, f"Démontage commandé : {C.TUILES[r['tuile']['type']]['nom'].lower()} en {r['case']}.", True
+            return c, f"{r['tuiles']} tuile(s), {r['tonnes']} t, {r['cout']} crédits. Fin des travaux dans {c.estimer()} jour(s).", True
         if cmd == "annuler":
             return c, f"{c.annuler()} travail(aux) annulé(s) et remboursé(s) en matériau.", True
         if cmd in ("jours", "finir"):

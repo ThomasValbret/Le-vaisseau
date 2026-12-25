@@ -19,12 +19,17 @@ from chantier import savoir as S
 from chantier.carriere import Carriere
 from chantier.interface import executer
 from chantier.histoire import tirage
-from chantier.spatial3d import add, mul
+from chantier.spatial3d import add, mul, norme
 from chantier.vaisseau import Interdit
 from objets.atelier import Plan
+from objets.atelier import modele as plan_modele
+from objets.drones import montables
 from technologies.catalogue import INSTALLATIONS, TECHNOS
+from vaisseau import escadrille
+from vaisseau import espace
 from vaisseau.campagne import appliquer
 from vaisseau.combat3d import Combat3D
+from vaisseau.commandement3d import MODES, SERVICES
 from vaisseau.escadrille import etat as etat_drone
 
 
@@ -40,6 +45,7 @@ class PartieHybride:
         self.fin_partie = None
         self.delegations = {}
         self.propositions_bord = []
+        self.sequence_bord = 0
         self.instructions = {}
         self.banc_seul = False
 
@@ -374,29 +380,93 @@ class PartieHybride:
             B3.actualiser(self.c)
         return texte
 
+    def _responsable(self, poste):
+        return self.c.postes.get(poste) or "Service de quart"
+
+    def _proposer(self, service, code, texte, raison):
+        if any(p["service"] == service and p["code"] == code for p in self.propositions_bord):
+            return
+        self.sequence_bord = int(getattr(self, "sequence_bord", 0)) + 1
+        _, poste = SERVICES[service]
+        self.propositions_bord.append({"id": self.sequence_bord, "service": service, "code": code,
+                                       "qui": self._responsable(poste), "texte": texte, "raison": raison})
+
     def actualiser_commandement(self):
-        return None
+        """Lit la carrière et propose ce que le capitaine doit trancher."""
+        self.delegations = {k: self.delegations.get(k, "direct") for k in SERVICES}
+        c, sim = self.c, self.sim
+        if c.mission and B3.delegation_navigation(c) and not self.combat:
+            self._proposer("navigation", "route", "Laisser la navigation suivre le plan choisi.",
+                           "La délégation reste celle de la carrière. Reprendre la main la coupe.")
+        else:
+            self.propositions_bord = [p for p in self.propositions_bord if p["service"] != "navigation"]
+        if sim.feux or any(sim.fuites.values()):
+            self._proposer("machines", "inspection", "Demander un rapport d'avaries.",
+                           "Un feu ou une fuite est déjà sur le volume.")
+        else:
+            self.propositions_bord = [p for p in self.propositions_bord if p["code"] != "inspection"]
+        blesses = [n for n in (*c.equipage, c.capitaine["nom"]) if INF.malade(c, n)]
+        if blesses:
+            self._proposer("medical", "soin", "Faire soigner " + ", ".join(blesses[:3]) + ".",
+                           "La lésion est celle du corps suivi par la carrière.")
+        else:
+            self.propositions_bord = [p for p in self.propositions_bord if p["code"] != "soin"]
+        return self.propositions_bord
 
     def rapports_services(self):
-        r = {}
-        for poste, nom in self.c.postes.items():
-            if not nom:
-                continue
-            r[poste] = {"nom": C.POSTES.get(poste, {}).get("nom", poste), "responsable": nom,
-                        "rapport": "titulaire du poste dans la carrière", "mode": "direct"}
-        return r
+        c, sim = self.c, self.sim
+        vivants = [n for n in (*c.equipage, c.capitaine["nom"])
+                   if not ((c.vie.get("sante") or {}).get("gens") or {}).get(n, {}).get("decede")]
+        ret = {}
+        for k, (nom, poste) in SERVICES.items():
+            mode = self.delegations.get(k, "direct")
+            ret[k] = {"nom": nom, "responsable": self._responsable(poste), "officier": bool(c.postes.get(poste)),
+                      "mode": mode if mode in MODES else "direct"}
+        vitesse = norme(sim.vol.vitesse) / 1000
+        ret["navigation"]["rapport"] = f"{vitesse:.2f} km/s · " + ("en route" if c.mission else "à quai")
+        ret["machines"]["rapport"] = (f"{sum(sim.fuites.values())} fuite(s), {len(sim.feux)} feu(x), "
+                                      f"puissance {sim.reseau['servie']:.0f}/{sim.reseau['demande']:.0f}, chaleur {sim.chaleur:.1f}")
+        rations = OB.nombre(c, "rations")
+        repas = INT.vue(c) or {}
+        ret["intendance"]["rapport"] = f"{rations} ration(s) · {repas.get('mode', 'service')} · eau {float(sim.stocks.get('eau') or 0):.0f}"
+        soigner = sum(1 for n in vivants if INF.malade(c, n))
+        ret["medical"]["rapport"] = f"{soigner} personne(s) à soigner · {len(vivants)} vivants"
+        ret["transmissions"]["rapport"] = "Le journal du bord dit ce qui a été entendu."
+        ret["securite"]["rapport"] = "Incident en cours" if sim.feux or any(sim.fuites.values()) else "Aucun incident signalé"
+        return ret
 
     def confier_service(self, service, mode):
-        """Confie un poste. `mode` est le nom de la personne, ou un mode qui désigne le titulaire déjà nommé."""
+        """Confie un service. Un mode de pupitre, ou le nom de la personne à nommer."""
+        if service in SERVICES and mode in MODES:
+            self.delegations[service] = mode
+            if mode == "direct" and service == "navigation":
+                c_nav = self.c.vie.setdefault("navigation", {})
+                c_nav["delegation"] = None
+            self.sim.noter(f"Consigne de service : {SERVICES[service][0]} — {MODES[mode]}.")
+            return mode
+        poste = SERVICES[service][1] if service in SERVICES else service
         if mode in (None, "", "direct", "delegue"):
-            titulaire = self.c.postes.get(service)
+            titulaire = self.c.postes.get(poste)
             if not titulaire:
                 raise ValueError("Nommez la personne à qui confier ce service.")
             return titulaire
-        return self.c.nommer(service, mode)
+        return self.c.nommer(poste, mode)
 
     def repondre_avis(self, i, oui):
-        raise ValueError("Les arbitrages de la carrière se décident sur la page de commandement.")
+        avis = next((x for x in self.propositions_bord if x["id"] == i), None)
+        if avis is None:
+            raise ValueError("Avis périmé")
+        if oui and avis["code"] == "route":
+            self.c.vie.setdefault("navigation", {})["delegation"] = "prudent"
+            B3.synchroniser(self.c)
+        elif oui and avis["code"] == "inspection":
+            self.sim.noter("Rapport d'avaries demandé.")
+        elif oui and avis["code"] == "soin":
+            self.sim.noter("Les blessés restent à l'infirmerie de la carrière.")
+        elif not oui:
+            self.sim.noter("Avis refusé : " + avis["texte"])
+        self.propositions_bord = [p for p in self.propositions_bord if p["id"] != i]
+        return avis
 
     def poste_actif(self, poste):
         return bool(self.c.postes.get(poste))
@@ -507,13 +577,46 @@ class PartieHybride:
         return r
 
     def catalogue_drones(self):
-        raise ValueError("Les drones se dessinent et se construisent dans l'atelier de la carrière.")
+        export = self.c.exporter()
+        sues = espace.connues(export)
+        r = []
+        for k in montables(sues):
+            plan = plan_modele(k, sues)
+            r.append({"id": k, "nom": plan.nom, "prix": plan.prix, "places": escadrille.places(plan)})
+        return r
+
+    def _poser_drone(self, plan, nom):
+        if self.c.mission:
+            raise ValueError("Les drones se construisent à quai.")
+        q = self.c.vie["quarts"]
+        atelier = {"plans": {}, "drones": []} | q.get("atelier", {})
+        drones = list(atelier["drones"])
+        export = self.c.exporter()
+        pris = sum(escadrille.places(Plan.importer(x)) for x in drones)
+        if pris + escadrille.places(plan) > escadrille.places_du_bord(export):
+            raise ValueError("Il n'y a pas assez de place dans les hangars.")
+        if plan.prix > self.c.credits:
+            raise ValueError(f"Il faut {plan.prix} crédits.")
+        self.c.credits -= plan.prix
+        self.c.vie["drone_seq"] = int(self.c.vie.get("drone_seq") or 0) + 1
+        neuf = plan.exporter()
+        neuf["id"] = f"dr-{self.c.vie['drone_seq']}"
+        neuf["nom"] = nom or plan.nom
+        drones.append(neuf)
+        q["atelier"] = {**atelier, "drones": drones}
+        self._preparer_drones()
+        return neuf
 
     def construire_drone(self, k, nom, technicien):
-        raise ValueError("Les drones se construisent dans l'atelier de la carrière, à quai.")
+        sues = espace.connues(self.c.exporter())
+        if k not in montables(sues):
+            raise ValueError("Ce modèle n'est pas constructible avec les technologies connues.")
+        return self._poser_drone(plan_modele(k, sues), nom)
 
     def construire_plan(self, plan, nom, technicien):
-        raise ValueError("Les drones se construisent dans l'atelier de la carrière, à quai.")
+        if not isinstance(plan, Plan):
+            plan = Plan.importer(plan)
+        return self._poser_drone(plan, nom)
 
     def entretenir_drone(self, uid, nom=None):
         """Répare et recharge un appareil encore au registre. Un drone perdu ne revient pas."""

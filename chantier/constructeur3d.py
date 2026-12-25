@@ -11,6 +11,7 @@ from .modeles3d import MODELES,VARIANTES as V
 from .spatial3d import Plan3D,Vol3D,Cellule,Surface,Objet,Personne,Tambour,AXES,G,PAS,add,mul,sub,norme,VARIANTES
 from .capacites3d import fiche
 from .simulation3d import Simulation3D,M_AIR
+from . import parois as PA
 
 
 def catalogue():
@@ -61,8 +62,8 @@ def composer(id_):
                 c=x,y,z;cell=Cellule(materiau=mat,nom=f"Pont {x+1}",compartiment=str(x if tour else 0))
                 p.cases[c]=cell
     for c,cell in p.cases.items():
-        cell.surfaces=[Surface(mul(d,-1),mat) for d in AXES if add(c,d) not in p.cases]
-        if tour and c[1]!=0 and not cell.surface(p.axe):cell.surfaces.append(Surface(p.axe,mat))
+        cell.surfaces=[Surface(mul(d,-1),mat,sorte="coque") for d in AXES if add(c,d) not in p.cases]
+        if tour and c[1]!=0 and not cell.surface(p.axe):cell.surfaces.append(Surface(p.axe,mat,sorte="pont"))
     # Pour une coque couchée, un sol conventionnel z+ est conservé. Pour une
     # tour, les appuis sont sur le pont axial, sauf dans la cage.
     places=[c for c in sorted(p.cases) if c[1]!=0]
@@ -73,12 +74,12 @@ def composer(id_):
         return Objet(f["nom"],face,base,"sanglee",k,masse,materiau=materiau,capacites=caps or {})
     for c,k in zip(places,inter):
         face=p.axe if tour else (0,0,1)
-        if not p.cases[c].surface(face):p.cases[c].surfaces.append(Surface(face,mat))
+        if not p.cases[c].surface(face):p.cases[c].surfaces.append(Surface(face,mat,sorte="pont" if face[2] or face==p.axe else "cloison"))
         p.cases[c].objets.append(objet(k,face))
     # Un fauteuil par personne sur une case réservée.
     for c in places[len(inter):len(inter)+gens]:
         face=p.axe if tour else (0,0,1)
-        if not p.cases[c].surface(face):p.cases[c].surfaces.append(Surface(face,mat))
+        if not p.cases[c].surface(face):p.cases[c].surfaces.append(Surface(face,mat,sorte="pont" if face[2] or face==p.axe else "cloison"))
         p.cases[c].objets.append(Objet("Fauteuil à accélération",face,300,"renforce","fauteuil",120))
     # Dimensionnement électrique et thermique depuis les fiches, avant propulsion.
     demande=sum(max(0,-CT.TUILES[k].get("energie",0))*q for k,q in n.items())
@@ -86,13 +87,14 @@ def composer(id_):
     libres=[c for c in sorted(p.cases) if not p.cases[c].objets and c[1]!=0]
     for c in libres[:max(0,reacteurs-n["reacteur"])]:
         face=p.axe if tour else (0,0,1)
-        if not p.cases[c].surface(face):p.cases[c].surfaces.append(Surface(face,mat))
+        if not p.cases[c].surface(face):p.cases[c].surfaces.append(Surface(face,mat,sorte="pont" if face[2] or face==p.axe else "cloison"))
         p.cases[c].objets.append(objet("reacteur",face))
     ext+=["radiateur"]*max(0,ceil((demande+reacteurs*60)/50)-n["radiateur"])
     # Les propulseurs principaux sont derrière le plan ; chaque jet dispose
     # d'un trajet libre. Pour les grandes coques, on prolonge la grappe hors bord.
     supports=[(nx,y,z) for y in range(ny) for z in range(nz)]
-    masse_est=sum(300+100*len(c.surfaces)+sum(o.masse for o in c.objets) for c in p.cases.values())
+    PA.marquer(p,sol=p.axe if tour else (0,0,1))
+    masse_est=PA.masse_structure_kg(p)
     carb=1000*30*n["reservoir"]
     f=CT.TUILES[moteur];kn=f.get("poussee",f.get("jet",0))
     nm=min(len(supports),max(2,ceil((masse_est+carb)*m["acceleration"]/max(1,kn*1000))))
@@ -119,16 +121,18 @@ def composer(id_):
         rpm=min(4.,sqrt(G/rayon)*60/(2*pi))
         # rayon axial réel du modèle, zone habitable seulement ; arrêté au départ
         p.tambour=Tambour(p.axe,tuple(v*PAS for v in centre),0,rayon*.45,rayon,PAS)
+    PA.marquer(p,sol=p.axe if tour else (0,0,1))
     poids=[];ergols={"gaz":max(1000.,gens*500.)}
+    masses=PA.masses_volume(p)
     for c,cell in p.cases.items():
-        masse=(300 if cell.accessible else 0)+100*len(cell.surfaces)+sum(o.masse for o in cell.objets);poids.append((c,masse))
+        poids.append((c,masses[c]))
         for o in cell.objets:
             f=fiche(o)
             if f.get("carburant") and f.get("tonnes"):ergols[f["carburant"]]=ergols.get(f["carburant"],0)+1000*f["tonnes"]
-    total=sum(m for _,m in poids)
+    total=sum(m for _,m in poids) or 1
     p.origine=tuple(sum(c[i]*PAS*m for c,m in poids)/total for i in range(3))
     if p.tambour:p.tambour.centre=sub(p.tambour.centre,p.origine)
-    sec=total+80*gens+gens*jours*4
+    sec=PA.masse_seche_banc(p,gens,gens*jours*4)
     x,y,z=[max(2.,(b-a+1)*PAS) for a,b in p.bornes()]
     masse=sec+sum(ergols.values())
     vol=Vol3D(sec,ergols,tuple(masse*d/12 for d in (y*y+z*z,x*x+z*z,x*x+y*y)))

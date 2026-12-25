@@ -57,6 +57,7 @@ td.n,th.n{text-align:right}
 .t-composant{border-color:#7f8aa3}.t-arme{border-color:#ff7d5c}.t-defense{border-color:#6bbfae}.t-detecteur{border-color:#6fa8ff}.t-furtivite{border-color:#b48ee6}.drone button.mort{opacity:.45;text-decoration:line-through}
 .buste{image-rendering:pixelated;flex:none;background:#0d0f14;border-radius:4px}.cale td{vertical-align:middle}.qui{display:flex;gap:8px;align-items:center}
 #combat{grid-template-columns:minmax(0,1fr) minmax(0,1.02fr);grid-template-rows:minmax(0,1fr) auto}
+body:has(#combat:not([hidden])) #bord{min-height:42vh}
 #combat .gauche{display:grid;grid-template-rows:minmax(0,1fr) auto minmax(0,190px);gap:8px;min-height:0}
 #combat .panneaux{overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start}
 #combat .panneaux>.large{grid-column:1/-1}#combat .panneaux .bloc{overflow:visible}#combat th{position:static}

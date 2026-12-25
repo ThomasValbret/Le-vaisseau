@@ -442,8 +442,7 @@ class Jeu:
         if self.accueil:
             return {"refus": refus, "accueil": True, "mode": "accueil", "scenarios": scenarios.liste(), "graine": self.c.graine, "version": "playtest", "console": [], "evenements": []}
         r = {"refus": refus, "evenements": self.evenements, "console": self.console, "mode": "bataille" if self.b else "scene" if self.a and self.fil else "bord"}
-        if self.b:
-            return {**r, "bataille": self.b.tableau(), "choix": espace.choix()}
+        bataille = {"bataille": self.b.tableau(), "choix": espace.choix()} if self.b else {}
         if self.vitrine and (self.c.mission or self.fil or self.vitrine not in ("chantier", "flotte") and not self._visible(self.vitrine)):
             self.vitrine = None
         plan = (self.c.prevu().exporter() if self.vitrine == "chantier" else quai.apercu(self.c, self.vitrine)) if self.vitrine not in (None, "flotte") else self.c.vaisseau.exporter()
@@ -456,7 +455,9 @@ class Jeu:
         r["empreinte"] = empreinte
         if empreinte != connu:
             r["plan"] = plan
-        return r if r["mode"] == "scene" else {**r, **self._bord()}
+        if r["mode"] == "scene":
+            return r
+        return {**r, **self._bord(), **bataille}
 
     def _besoins(self):
         """Ce que tout le monde sent à bord. Qui aime qui n'y est pas : cela se devine."""

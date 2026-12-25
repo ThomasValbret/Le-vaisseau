@@ -19,6 +19,7 @@ from pathlib import Path
 
 from objets import configurations as CF
 
+from . import capacites3d as CAP
 from . import contenu as C
 from . import machines as MA
 from . import pesanteur as PS
@@ -129,10 +130,10 @@ class _Plan:
             self.cases[p] = {"type": "pont", "materiau": "aluminium", "nom": nom, "etat": 1000, "compartiment": "", "surfaces": [], "objets": []}
 
     # --- Remplir ----------------------------------------------------------------------------
-    def paroi(self, p, normale, materiau, ouverture=False, etat=1000):
+    def paroi(self, p, normale, materiau, ouverture=False, etat=1000, sorte="coque"):
         s = self.cases[p]["surfaces"]
         if not any(x["normale"] == normale for x in s):
-            s.append({"normale": normale, "materiau": materiau, "ouverture": ouverture, "etat": etat})
+            s.append({"normale": normale, "materiau": materiau, "ouverture": ouverture, "etat": etat, "sorte": sorte})
 
 
 def _metal(tuile):
@@ -166,7 +167,7 @@ def convertir(v, gens=(), tours=None):
         s = d["structure"]
         if s and (s["type"] in HABITABLES or s["type"] == "echelle"):
             normale = b.direction(c, PAROIS["sol"])
-            b.paroi(b.ou[c], normale, _metal(s), c in trappes, s["etat"])
+            b.paroi(b.ou[c], normale, _metal(s), c in trappes, s["etat"], "pont")
     # La coque : une paroi partout où le volume donne sur le vide.
     for p, cellule in b.cases.items():
         if cellule["type"] not in HABITABLES:
@@ -174,7 +175,7 @@ def convertir(v, gens=(), tours=None):
         for d in AXES:
             voisine = b.cases.get(_plus(p, d))
             if voisine is None or voisine["type"] == "exterieur":
-                b.paroi(p, _fois(d, -1), cellule["materiau"])
+                b.paroi(p, _fois(d, -1), cellule["materiau"], sorte="coque")
     for c, d in v.cases.items():
         e = d["equipement"]
         if not e:
@@ -185,7 +186,14 @@ def convertir(v, gens=(), tours=None):
         if e.get("face", "sol") not in ("sol", "plafond") and derriere and derriere["type"] in HABITABLES:
             face = b.direction(c, PAROIS["sol"])  # un passage, pas une paroi
         if b.cases[p]["type"] in HABITABLES:
-            b.paroi(p, face, _metal(d["structure"]) if d["structure"] else e["materiau"])
+            derriere_face = b.cases.get(_plus(p, _fois(face, -1)))
+            if face == b.direction(c, PAROIS["sol"]) or face == b.direction(c, PAROIS["plafond"]):
+                sorte = "pont"
+            elif derriere_face is None or derriere_face["type"] == "exterieur":
+                sorte = "coque"
+            else:
+                sorte = "cloison"
+            b.paroi(p, face, _metal(d["structure"]) if d["structure"] else e["materiau"], sorte=sorte)
         variante = "renforce" if f["lieu"] == "exterieur" else VARIANTES[e.get("config", "fixe")]
         masse = f["volume"] * C.MATERIAUX[e["materiau"]]["densite"] + f.get("composants", 0) * 0.5
         b.cases[p]["objets"].append({"nom": f["nom"], "face": face, "prix_base": 0, "variante": variante, "type": e["type"],
@@ -219,22 +227,22 @@ def convertir(v, gens=(), tours=None):
 
 
 def propulseurs(v, b, origine):
-    """Les tuyères et les rétrofusées qui ont une fiche d'éjection, dans le repère du moteur. L'axe est celui de la force."""
+    """Les jets dont la fiche porte une force, une éjection et un carburant. L'axe est celui de la force."""
     r, jets = [], MA.orientation(v)
     for liste, champ in ((jets["tuyeres"], "sens"), (jets["retrofusees"], "dir")):
         for x in liste:
             c = tuple(x["case"])
             t = v.cases[c]["equipement"]
             f = C.TUILES[t["type"]]
-            pousse = f.get("poussee") or f.get("lateral")
-            if not pousse or not f.get("ejection") or not f.get("carburant") or not any(x[champ]) or t["etat"] < 300:
+            lu = CAP.propulsion(f, lambda k, type_=t["type"]: v.facteur(type_, k))
+            if lu is None or not lu["complet"] or not any(x[champ]) or t["etat"] < 300:
                 continue
             p = b.ou[c]
             axe = b.direction(c, tuple(-n for n in x[champ]))
-            angle = float(x.get("angle_max", 0.0))
+            angle = float(x.get("angle_max", lu["angle"]))
             r.append({"nom": f"{f['nom']} ({','.join(map(str, c))})", "position": tuple(n * COTE - o for n, o in zip(p, origine)),
-                      "axe": axe, "poussee": pousse * v.facteur(t["type"], "poussee") * 1000,
-                      "ejection": f["ejection"] * v.facteur(t["type"], "ejection") * 1000, "carburant": f["carburant"],
+                      "axe": axe, "poussee": lu["force"] * 1000,
+                      "ejection": lu["ejection"] * 1000, "carburant": lu["carburant"],
                       "angle": angle, "source": t["type"]})
             # Simulation3D relit l'axe sur l'objet : sans cette fiche, il prendrait la face de pose.
             for objet in b.cases[p]["objets"]:

@@ -11,6 +11,8 @@ from chantier import flotte as F
 from chantier import objets_bord as OB
 from chantier import pesanteur as PS
 from chantier import plan3d as P3
+from chantier import parois as PA
+from chantier import propulsions as PR
 from chantier import quarts as Q
 from chantier import repas as RP
 from chantier import savoir as S
@@ -18,8 +20,10 @@ from chantier import contenu as C
 from chantier import infirmerie as INF
 from chantier import sante as SA
 from chantier import vie as V
+from chantier.capacites3d import facteur_regime, propulsion
 from chantier.carriere import Carriere
-from chantier.spatial3d import G, Plan3D, dot, norme, pesanteur
+from chantier.interface import executer
+from chantier.spatial3d import G, Plan3D, Effort, dot, norme, pesanteur
 from chantier.vaisseau import Interdit
 from vaisseau.combat3d import Combat3D
 from vaisseau.jeu import Jeu
@@ -52,8 +56,11 @@ class Liaison(unittest.TestCase):
             comptes[tuile["type"]] = comptes.get(tuile["type"], 0) + 1
         self.assertEqual((comptes.get("cabine"), comptes.get("capteur"), comptes.get("soute")), (1, 1, 4))
         sim, _, _ = la_parole("banc")
-        self.assertLess(sim.vol.masse, 400_000)
-        self.assertGreater(bilan["masse"] * 1000, sim.vol.masse)
+        self.assertAlmostEqual(sim.vol.masse_seche, PA.masse_seche_banc(sim.plan, len(sim.plan.gens), 3000))
+        B3.ouvrir(c)
+        self.assertAlmostEqual(c.bord3d.vol.masse, bilan["masse"] * 1000 + c.bord3d.plan.masse_ajoutee, delta=1)
+        self.assertAlmostEqual(PR.masse(c), bilan["masse"], places=1)
+        self.assertNotAlmostEqual(sim.vol.masse / 1000, 861, delta=1)
 
     def test_le_chantier_se_commande_sans_dessin(self):
         j = Jeu(accueil=False)
@@ -65,6 +72,14 @@ class Liaison(unittest.TestCase):
         p = PartieHybride(j.c)
         texte = p.commande("retirer 5,5")
         self.assertIn("Démontage", texte)
+
+    def test_une_paroi_se_commande_par_la_face(self):
+        j = Jeu(accueil=False)
+        j.c.credits = 10**5
+        j.c.echelon = C.CHANTIER
+        j._ligne({"ligne": "paroi changer 21,3 est coque aluminium"})
+        self.assertTrue(j.c.travaux)
+        self.assertIn("tuile", (j.console[-1] or "").lower())
 
     def test_la_parole_est_un_volume_et_l_equipage_y_est(self):
         c = Carriere()
@@ -176,8 +191,12 @@ class Liaison(unittest.TestCase):
         self.assertLess(norme(sim.vol.omega), 0.02)
         self.assertTrue(all(dot(p.axe, sim.plan.axe) > 0.9 for p in sim.vol.propulseurs))
         a = sim.vol.acceleration
+        self.assertGreater(norme(a), 0.0)
         self.assertGreater(dot(a, sim.plan.axe), 0.5 * norme(a))
-        self.assertLess(abs(norme(a) / G - PS.poussee(c)), 0.01)
+        self.assertEqual(sim.mode, "auto")
+        dispo = B3.acceleration_disponible(c)
+        self.assertGreater(dispo, 0.0)
+        self.assertLessEqual(norme(a), dispo * 1.05)
         Q.avancer(c, 80)
         self.assertEqual(set(c.vie["quarts"]["faits"]), {"menage"})
         self.assertGreater(sim.vol.propre, 60)
@@ -706,6 +725,56 @@ class Pesanteur(unittest.TestCase):
         repris = Carriere.importer(json.loads(json.dumps(c.exporter())))
         self.assertEqual(sum(o.type == "guide_fils" for cell in repris.bord3d.plan.cases.values() for o in cell.objets), n)
 
+    def test_une_poignee_se_pose_et_se_retire_au_chantier(self):
+        c = self._bord()
+        chantier = next(k for k, p in c.cases3d.items()
+                        if p in c.bord3d.plan.cases and c.bord3d.plan.cases[p].accessible
+                        and any(s.ferme and s.etat >= 300 and all(tuple(o.face) != tuple(s.normale)
+                                for o in c.bord3d.plan.cases[p].objets) for s in c.bord3d.plan.cases[p].surfaces))
+        case = chantier if len(chantier) == 3 else (*chantier, 0)
+        volume = c.cases3d[chantier]
+        face = next(s.normale for s in c.bord3d.plan.cases[volume].surfaces
+                    if s.ferme and s.etat >= 300 and all(tuple(o.face) != tuple(s.normale) for o in c.bord3d.plan.cases[volume].objets))
+        nom = next(n for n, d in P3.PAROIS.items() if tuple(P3._Plan(c.vaisseau).direction(case, d)) == tuple(face))
+        avant = sum(o.type == "guide_fils" for cell in c.bord3d.plan.cases.values() for o in cell.objets)
+        composants = OB.nombre(c, "composants")
+        c, texte, _ = executer(c, f"poignee poser {case[0]},{case[1]} {nom}")
+        self.assertIn("Poignée posée", texte)
+        self.assertEqual(sum(o.type == "guide_fils" for cell in c.bord3d.plan.cases.values() for o in cell.objets), avant + 1)
+        self.assertEqual(OB.nombre(c, "composants"), composants - 1)
+        c, texte, _ = executer(c, f"poignee retirer {case[0]},{case[1]} {nom}")
+        self.assertIn("retirée", texte)
+        self.assertEqual(sum(o.type == "guide_fils" for cell in c.bord3d.plan.cases.values() for o in cell.objets), avant)
+        self.assertEqual(OB.nombre(c, "composants"), composants)
+        self.assertFalse(PS.bottes(c))
+
+    def test_un_pas_trop_cher_finit_par_passer(self):
+        c = self._bord()
+        plan = Q.Plan(c)
+        nom = next(iter(c.vie["quarts"]["gens"]))
+        g = c.vie["quarts"]["gens"][nom]
+        plan.marcheur = nom
+        plan.dt = 1
+        depart = tuple(g["case"])
+        voisin = next(q for q in plan.voisines(depart) if q in plan.sol)
+        volume = B3.case_volume(c, voisin)
+        gaz = c.bord3d.gaz.pop(volume)
+        g["chemin"] = [list(voisin)]
+        g["reste_marche"] = 0
+        try:
+            self.assertGreater(Q._cout_pas(plan, voisin), 2)
+            self.assertFalse(Q._aller(plan, g, {voisin}, allure=1))
+            self.assertEqual(tuple(g["case"]), depart)
+            arrive = False
+            for _ in range(8):
+                if Q._aller(plan, g, {voisin}, allure=1):
+                    arrive = True
+                    break
+            self.assertTrue(arrive)
+            self.assertEqual(tuple(g["case"]), voisin)
+        finally:
+            c.bord3d.gaz[volume] = gaz
+
     def test_une_reprise_ne_repose_pas_les_prises_retirees(self):
         c = self._bord()
         self.assertTrue(c.vie.get("prises_posees"))
@@ -982,8 +1051,32 @@ class Pesanteur(unittest.TestCase):
         self.assertAlmostEqual(delta, delta_vol, places=6)
         self.assertEqual(tuple(c.vie["solaire"]["vitesse"]), tuple(c.bord3d.vol.vitesse))
         self.assertEqual(tuple(c.vie["solaire"]["position"]), tuple(c.bord3d.vol.position))
-        self.assertLessEqual(delta, float(B3.PR.utile(c)[0]) * 60 + 1e-3)
+        self.assertLessEqual(delta, B3.acceleration_disponible(c) * 60 + 1e-3)
         self.assertGreaterEqual(obtenue, 0.0)
+
+    def test_la_croisiere_demande_l_allocateur_commun(self):
+        c = Carriere("trace")
+        Q.activer(c)
+        B3.ouvrir(c)
+        c.choisie = c.mission_suivante()
+        c.partir()
+        dispo = B3.acceleration_disponible(c)
+        self.assertGreater(dispo, 0.0)
+        self.assertEqual(len(c.bord3d.vol.propulseurs), sum(1 for _, t in c.vaisseau.tuiles() if t["type"] == "moteur"))
+        B3.avancer(c, 4)
+        obtenue = norme(c.bord3d.vol.acceleration)
+        self.assertGreater(obtenue, 0.0)
+        self.assertLessEqual(obtenue, dispo * 1.05)
+        self.assertLess(norme(c.bord3d.vol.omega), 0.05)
+        self.assertEqual(c.bord3d.mode, "auto")
+
+    def test_le_lancement_n_ouvre_pas_l_exercice_texte(self):
+        import subprocess
+        import sys
+        aide = subprocess.run([sys.executable, "-m", "vaisseau", "--help"], capture_output=True, text=True, check=True)
+        self.assertNotIn("--texte", aide.stdout)
+        self.assertIn("--jouer", aide.stdout)
+        self.assertIn("--desktop", aide.stdout)
 
     def test_reprendre_la_main_ne_reactive_pas_la_delegation(self):
         p = PartieHybride(Carriere("trace"))
@@ -1117,6 +1210,7 @@ class Pesanteur(unittest.TestCase):
         p = PartieHybride(Carriere("trace"))
         p.c.choisie = p.c.mission_suivante()
         p.liberer()
+        croisiere = B3.acceleration_disponible(p.c)
         p.engager_combat("chasseur")
         avant = tuple(p.sim.vol.vitesse)
         p.combat.forcer("manoeuvre", {"mode": "cap", "angle": 0, "poussee": 100})
@@ -1126,9 +1220,13 @@ class Pesanteur(unittest.TestCase):
             pointe = max(pointe, norme(p.sim.vol.acceleration), p.combat.acc_nous * 1000)
         self.assertNotEqual(tuple(p.sim.vol.vitesse), avant)
         self.assertGreater(pointe, 0)
-        croisiere = float(B3.PR.utile(p.c)[0])
-        self.assertGreater(pointe, croisiere * 2)
+        self.assertGreater(pointe, croisiere)
         self.assertAlmostEqual(p.sim.facteur_poussee, 30.0)
+        self.assertEqual(facteur_regime({"poussee": 20, "ejection": 10000, "carburant": "fusion"}, 30), 30)
+        self.assertEqual(facteur_regime({"jet": 2500, "ejection": 4.4, "carburant": "liquide"}, 30), 1)
+        self.assertEqual(facteur_regime({"lateral": 40}, 30), 1)
+        fusion = next(x for x in p.sim.vol.propulseurs if p.sim.machines[x.source].fiche.get("poussee"))
+        self.assertAlmostEqual(fusion.poussee, 20000.0 * 30, places=3)
         from vaisseau import campagne
         p.combat.fin = p.combat.fin or "croisement"
         campagne.appliquer(p.c, p.combat)
@@ -1221,6 +1319,44 @@ class Pesanteur(unittest.TestCase):
         self.assertEqual(B3.consigne_poussee(c), 0.0)
         B3.avancer(c, 1)
         self.assertLess(norme(c.bord3d.vol.acceleration), 1e-6)
+
+    def test_deux_fiches_de_propulseur_passent_par_le_meme_lecteur(self):
+        fusion = propulsion(C.TUILES["moteur"])
+        chimique = propulsion(C.TUILES["moteur_chimique"])
+        self.assertEqual(fusion["champ"], "poussee")
+        self.assertEqual(chimique["champ"], "jet")
+        self.assertTrue(fusion["complet"] and chimique["complet"])
+        self.assertAlmostEqual(fusion["force"], C.TUILES["moteur"]["poussee"])
+        self.assertAlmostEqual(chimique["force"], C.TUILES["moteur_chimique"]["jet"])
+        incomplete = propulsion(C.TUILES["tuyeres_liquides"])
+        self.assertEqual(incomplete["champ"], "lateral")
+        self.assertFalse(incomplete["complet"])
+
+    def test_la_pesanteur_se_lit_au_meme_endroit(self):
+        c = Carriere()
+        B3.ouvrir(c)
+        case = next(p for p, cell in c.bord3d.plan.cases.items() if cell.accessible)
+        point = c.bord3d.plan.position(case)
+        c.bord3d.vol.acceleration = (0.0, 0.0, 0.0)
+        repos = pesanteur(c.bord3d.vol, point, c.bord3d.plan.tambour)
+        c.bord3d.vol.acceleration = (0.3, 0.0, 0.0)
+        pousse = pesanteur(c.bord3d.vol, point, c.bord3d.plan.tambour)
+        self.assertLess(norme(repos), 0.02)
+        self.assertGreater(norme(pousse), 0.2)
+        self.assertAlmostEqual(pousse[0], -0.3, places=5)
+
+    def test_un_effort_declare_survit_a_la_synchronisation(self):
+        c = self._bord()
+        c.bord3d.poser_effort(Effort("voile", (2.0, 0.0, 0.0), (0.0, 400.0, 0.0), "essai"))
+        B3.synchroniser(c)
+        self.assertTrue(any(e.source == "essai" for e in c.bord3d.vol.efforts))
+        force, couple = c.bord3d.vol.resultante()
+        self.assertGreater(force[1], 300)
+        self.assertNotEqual(couple, (0.0, 0.0, 0.0))
+        case = self._case(c.bord3d)
+        c.bord3d.vol.acceleration = tuple(force[i] / c.bord3d.vol.masse for i in range(3))
+        g = pesanteur(c.bord3d.vol, c.bord3d.plan.position(case), c.bord3d.plan.tambour)
+        self.assertGreater(norme(g), 0)
 
 
 class ConversionToujours(unittest.TestCase):

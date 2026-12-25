@@ -579,15 +579,40 @@ def _pas_encore_possible(plan, depuis, vers):
     return vers in plan.voisines(depuis) or vers == depuis
 
 
+def _allure_marche(plan, allure):
+    """Pas disponibles. Une blessure, la fatigue ou une charge ralentissent, sans annuler la marche."""
+    nom = getattr(plan, "marcheur", None)
+    facteur = 1.0
+    c = getattr(plan, "c", None)
+    if nom and c is not None:
+        corps = ((c.vie.get("sante") or {}).get("gens") or {}).get(nom)
+        if corps:
+            if corps.get("decede"):
+                return 0.0
+            cap = SA.capacites(c, nom)
+            facteur *= max(0.05, min(cap["mobilite"], 1000) / 1000)
+        fatigue = float(c.vie.get("fatigue") or 0)
+        if fatigue > 30:
+            facteur *= max(0.2, 1 - (fatigue - 30) / 200)
+    return max(0.05, float(allure) * facteur) if facteur else 0.0
+
+
 def _aller(plan, g, cases, allure=PAS):
-    """Avance vers la plus proche de ces cases. Le coût physique règle la distance. Vrai une fois sur place."""
+    """Avance vers la plus proche de ces cases. Le coût physique règle la distance. Vrai une fois sur place.
+
+    Le budget non employé reste pour le pas suivant. Un franchissement plus cher
+    qu'une minute n'immobilise donc pas.
+    """
     ici = tuple(g["case"])
     if ici in cases:
         g["chemin"] = []
+        g["reste_marche"] = 0.0
         return True
-    if plan.dt * allure >= 200 and _trajet_calme(plan, g, cases):
+    vitesse = _allure_marche(plan, allure)
+    if plan.dt * vitesse >= 200 and _trajet_calme(plan, g, cases):
         la = [k for k in cases if k in plan.ilot(ici)]
         g["chemin"] = []
+        g["reste_marche"] = 0.0
         if la:
             g["case"] = list(min(la, key=lambda k: (ecart(k, ici), k)))
         return bool(la)
@@ -597,7 +622,8 @@ def _aller(plan, g, cases, allure=PAS):
             g["chemin"] = []
     if not g["chemin"] or tuple(g["chemin"][-1]) not in cases or tuple(g["chemin"][0]) not in plan.sol:
         g["chemin"] = [list(k) for k in plan.chemin(ici, cases, getattr(plan, "marcheur", None)) or ()]
-    budget = allure * plan.dt * 2
+    g["reste_marche"] = float(g.get("reste_marche") or 0.0) + vitesse * plan.dt * 2
+    budget = g["reste_marche"]
     pas = []
     while g["chemin"]:
         suivant = tuple(g["chemin"][0])
@@ -605,18 +631,20 @@ def _aller(plan, g, cases, allure=PAS):
             g["chemin"] = []
             break
         cout = _cout_pas(plan, suivant)
-        if pas and cout > budget:
-            break
-        if not pas and cout > budget:
+        if cout > budget:
             break
         budget -= cout
         pas.append(g["chemin"].pop(0))
         if budget <= 0:
             break
+    g["reste_marche"] = max(0.0, budget)
     if pas:
         g["trace"] += pas
         g["case"] = pas[-1]
-    return tuple(g["case"]) in cases
+    if tuple(g["case"]) in cases:
+        g["reste_marche"] = 0.0
+        return True
+    return False
 
 
 def _place(c, plan, nom, types, cle=""):

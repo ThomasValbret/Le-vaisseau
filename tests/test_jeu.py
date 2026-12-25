@@ -139,6 +139,8 @@ class Combats(unittest.TestCase):
         j._lancer(lambda lire, ecrire: campagne.rencontrer(j.c, "chasseur", lire, ecrire))
         e = j.etat()
         self.assertEqual(e["mode"], "bataille")
+        self.assertTrue(e.get("gens"))
+        self.assertTrue(e.get("bataille"))
         self.assertIsNotNone(j.agir({"type": "temps", "n": 1})["refus"])
         self.assertIsNotNone(j.agir({"type": "bataille", "action": "quitter"})["refus"])
         while not e["bataille"]["fin"]:
