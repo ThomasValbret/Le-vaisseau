@@ -27,12 +27,13 @@ Sur cette branche, `python -m vaisseau` ouvre seulement `vaisseau/partie3d.py`. 
 |---|---|---|
 | Fusionner les PR 33, 34 et 35 (C-M51) | Codex ; notre responsable a dit oui « si Codex est d'accord » | préparer la réunion sur une branche |
 | Fusionner la PR 36 | notre responsable, l'accord précédent ne la couvre pas | idem |
-| *La Parole* : garder un étage en apesanteur (C-D116), ou accepter les trois ponts axiaux dessinés par la branche 3D | notre responsable | garder les deux plans |
 | Bottes magnétiques à découvrir (C-D119) alors que l'autre responsable les voulait dès le départ (X-D7) | l'autre responsable | suivre C-D119, plus récent |
 | Tours et tambours en jeu sur les autres vaisseaux (C-D112, C-D113), que X-D8 gardait en documentation | l'autre responsable | suivre C-D112 et C-D113 |
 | Charge du meilleur montage : 12 g (moteur 3D) ou 8 g (`integrale`) | Codex | 8 g, valeur du catalogue |
 | Qui modifie `chantier/gravite.py` | Codex, son auteur | passer par une fonction à côté |
 | L'infirmerie est-elle un lieu privé pour les caméras ? | notre responsable | privé, comme aujourd'hui |
+
+**Tranché le 25 décembre :** *La Parole* prend les trois ponts du moteur 3D, car ils conviennent à un début de partie. Cela remplace l'étage unique de C-D116. Voir [02](02-moteur-3d.md#la-parole-trois-ponts).
 
 Les choix de fond encore ouverts (fin de partie, mort, statut des IA) sont dans [04, dernière partie](04-bord-et-carriere.md#11-choix-de-fond-encore-ouverts).
 

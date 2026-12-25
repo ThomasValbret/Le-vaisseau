@@ -78,6 +78,31 @@ Dans `main`, le jeu ne lit pas encore ces montages. La PR 35 les branche : prix,
 
 **Fait quand :** pour les 39 modèles et leurs variantes, un essai compare le plan et sa conversion : nombre de pièces, masse, étanchéité, moteurs, couchettes ; tout compartiment habité est accessible ; aucun plan n'est en miroir ; aucun jet ne frappe la coque.
 
+### La Parole, trois ponts
+
+**Décidé par le responsable le 25 décembre :** elle prend les trois ponts s'ils correspondent à un début de partie, sinon on les réduit. **Vérifié : ils conviennent.** Le plan est `la_parole()` dans `vaisseau/partie3d.py`.
+
+| | Plan à un étage (`main`) | Trois ponts (`5571b59`) |
+|---|---|---|
+| cases habitables | 70 | 72 |
+| équipage, sans officier | 10 avec le capitaine | 10 avec le capitaine |
+| couchettes, moteurs, réacteurs | 5, 4, 2 | 5, 4, 2 |
+| masse chargée | 841 t | 314 t |
+| poussée à pleine charge | 0,010 g | 0,026 g |
+
+C'est la même taille, pliée en trois. Elle reste donc un petit vaisseau où l'on flotte presque : ni tambour, ni bottes au départ.
+
+**À corriger dans ce plan :**
+- **remettre la cabine du passager** : sans elle, pas de personnalité à escorter, alors que c'est le métier de ce vaisseau ;
+- remettre le capteur ; il y a aussi trois soutes au lieu de quatre ;
+- accorder la masse avec celle du catalogue : à 314 t, elle accélère 2,7 fois plus et fausse durées et carburant ;
+- `Personne.bottes` à `False` ;
+- vérifier que la règle « un étage au premier grade » (PR 35) laisse réparer et aménager ses trois ponts, sans permettre d'en bâtir un quatrième.
+
+Si, à l'essai, un débutant s'y perd, réduire à deux ponts : commandement et vie en haut, machines en bas.
+
+**Fait quand :** la première mission se joue avec un passager logé dans sa cabine, et les durées de voyage restent celles de `main`.
+
 ## 3. Vol, tuyères et rétrofusées
 
 **Demandé (C-D111).** L'angle des tuyères se manœuvre ou non selon le vaisseau. Des rétrofusées font tourner. Physique newtonienne et relativiste. Le noyau sait déjà calculer force, couple, débattement et consommation.
