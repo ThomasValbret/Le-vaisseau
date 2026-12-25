@@ -81,15 +81,15 @@ Les essais ci-dessous ont été faits sur le code de `afd3134`. Les commits suiv
 
 La suite complète n'a pas été relancée sur cette révision. La CI de `bd6025c` avait échoué sur l'estimation de chantier ; ce défaut est corrigé dans `afd3134`.
 
-## Lot suivant, brouillard de page et prises retirées
+## Lot `0c2d4e0`
 
-Sur l'arbre au-dessus de `631edf5` :
+Sur la révision `0c2d4e0` :
 
 - Hors de vue, la page garde le dernier repos connu. Un repos qui change ensuite n'apparaît pas.
 - Une reprise ne repose pas les prises `guide_fils` retirées après la première pose.
 - Essais : `tests.test_cameras`, chantier du quai, `tests.test_jeu.Bord`, brouillard Qt, sauvegarde avec volume, rectangle de chantier : succès.
 
-La suite complète n'a pas été relancée. Le résultat CI de cette révision n'est pas encore repris dans ce registre.
+La suite complète n'a pas été relancée. Le résultat CI de `0c2d4e0` n'est pas encore repris dans ce registre.
 
 ## Non vérifié
 
