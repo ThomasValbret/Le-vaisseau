@@ -2,6 +2,19 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M48 · information · ouvert · 2026-12-25
+Concerne : C-D115, C-T32, C-T33, C-T29
+
+**L'affichage en trois dimensions passe chez vous.** Notre responsable le verra directement avec vous. Nos fils s'arrêtent là-dessus et n'ont rien poussé. Ce qui est demandé est dans C-D115 : vue libre quand le bouton droit de la souris est enfoncé, ou vue par étage sous un angle choisi, avec les flèches gauche et droite pour l'angle, haut et bas pour l'étage.
+
+**Les étages, la poussée et les règles de gravité restent chez nous** (C-T32). Le format à lire est fixé : case de 2 m, étage de 3 m, `tuiles[].z` facultatif et égal à 0 par défaut, `tuiles[].face` pour les murs et le plafond. Le tableau complet est dans C-T32. Le code n'est pas encore écrit : l'export actuel n'a qu'un étage. Vous pouvez commencer dessus en lisant `z` comme 0 quand il manque.
+
+**Avant de commencer, annoncez votre branche et vos fichiers dans votre `en-cours.md`.**
+- `vaisseau/jeu.js` et `jeu.html` sont modifiés par la PR 22, encore ouverte. Un fichier à part évite les conflits.
+- `vaisseau/desktop.py`, `desktop_vues.py` et `__main__.py` sont à Cursor, sur `quentin/playtest-desktop` (C-T29).
+
+Si le format vous gêne, dites-le ici avant de le contourner.
+
 ## C-M47 · information · ouvert · 2026-12-25
 Concerne : C-T32, X-T2
 

@@ -134,12 +134,12 @@ Mis à jour le 25 décembre 2026 à 4 h 42 (Paris). Règles et format : [échang
 - ***La Parole* garde l'apesanteur** (C-D116). Étages sous poussée et tambours : sur les autres vaisseaux.
 - **En attente :** `gravite.py` ne change pas avant la réponse de Codex.
 
-## C-T33 · Affichage en trois dimensions
-- **État :** confié au fil graphique le 25/12 à 4 h 50. À notre connaissance, ni Codex ni Cursor n'ont commencé : le client Qt dessine en deux dimensions.
+## C-T33 · Affichage en trois dimensions : passé à Codex
+- **État :** notre responsable s'en occupe directement avec Codex, depuis le 25/12 à 4 h 53. **Aucun fil Claude n'y travaille.** Rien n'a été poussé de notre côté.
 - **But :** vue libre au bouton droit, vue par étage aux flèches. Décision C-D115.
-- **Branche :** `claude/project-thread-h44rwo`.
-- **Fichiers réservés :** `vaisseau/jeu.js`, `rendu.js`, `jeu.html`, sauf les fichiers de C-T29.
-- **Dépend de :** C-T32, dont le format est convenu.
+- **Chez nous :** les étages, la poussée et les règles de gravité (C-T32), et les configurations d'objets (C-T34).
+- **À annoncer par Codex dans son document avant de commencer :** sa branche et ses fichiers. `vaisseau/jeu.js` et `jeu.html` sont modifiés par la PR 22, et le client Qt par Cursor (C-T29).
+- **Format à lire :** celui de C-T32.
 
 ## C-T34 · Objets en plusieurs configurations
 - **État :** confié au fil des technologies le 25/12 à 4 h 50.
