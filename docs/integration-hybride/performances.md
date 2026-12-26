@@ -25,3 +25,12 @@ Sur six heures de jeu, relevé horaire : environ 20 s de calcul par heure simul�
 L'allocation des tuyères et le contrôle de montage restent les premiers coûts. Une rotation encore rapide garde des pas d'une seconde. La croisière tenue peut avancer par pas plus longs ; le vol sous-découpe encore la rotation et la consommation. La santé, l'air et la physique ne sont pas coupés.
 
 Voyage Terre–Lune de référence, graine `trace`, après guidage corrigé : 1 091,9 s de calcul, 191 058 pas physiques, arrivée à 993,5 m et 1,578 m/s. Ce coût reste élevé pour une carrière de plusieurs années.
+
+## Reprise du guidage
+
+L'essentiel du coût venait de deux défauts, pas du nombre de vérifications : la coque oscillait sans fin autour de son cap, et le freinage retournait le vaisseau à chaque pas. Il fallait alors des pas d'une ou deux secondes. Le cap est maintenant tenu, le demi-tour se fait une fois, et la croisière avance par pas de 60 à 300 s.
+
+- Terre–Lune, graine `parole`, vie à bord comprise : une vingtaine de secondes de calcul pour 56 heures de jeu.
+- Lune–Mars, même partie : environ 130 s de calcul pour 41 jours de jeu. L'équipage arrive vivant.
+
+La répartition de la poussée repart des commandes en cours au lieu de zéro.

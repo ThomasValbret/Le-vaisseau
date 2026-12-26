@@ -40,4 +40,5 @@ Inventaire du code réellement appelé par la carrière hybride. Point de repris
 
 - Carrière neuve : `Carriere()` puis `bord3d.ouvrir`.
 - Sauvegarde : `Carriere.exporter` / `importer`. Une sauvegarde n'ouvre pas le volume d'une carrière encore en jours. Un `bord3d` illisible est refusé.
-- Masses de départ : 1 981,525 t à sec, 2 041,525 t chargée.
+- Une paroi créée par la conversion, sans tuile du chantier, est une peau et non un blindage : coque 25 mm, cloison 10 mm, pont 7,5 mm. Une tuile posée garde toute sa masse. Les plaques de blindage restent à faire.
+- Masses de départ : 921,775 t à sec, 981,775 t chargée.

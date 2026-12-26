@@ -154,3 +154,7 @@ La CI de la PR 42 n'est pas encore un verdict. La suite complète n'a pas été 
 - Retrait de `--texte` et du banc `Partie3D` : le lancement normal ouvre déjà la carrière ; ces exercices restent joignables.
 - Verdict de `test_le_premier_voyage_atteint_l_enveloppe` s'il n'a pas encore fini.
 - Superposition d'un effort déclaré, y compris une fiche `effort`, sans reconstruire le vol.
+
+## Reprise de la masse, du guidage et de l'air
+
+Les masses des sections précédentes datent d'avant cette reprise. *La Parole* pèse maintenant 921,775 t à sec et 981,775 t chargée : les parois créées par la conversion sont des peaux, plus des blindages.

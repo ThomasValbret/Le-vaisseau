@@ -14,7 +14,7 @@ Faits vérifiés sur le code local de cette passe :
 
 - Le jeu jouable est la carrière hybride. `python3 -m vaisseau` ouvre cette carrière.
 - *La Parole* de départ reste le plan historique à un étage. Ce départ est provisoire. Le vaisseau en tour n'est pas abandonné.
-- Masse à sec : 1 981,525 t. Masse chargée : 2 041,525 t, dont 60 t d'ergols de fusion. Bilan historique des tuiles : 860,9 t. Parois créées sans tuile : 1 177,5 t. 76 poignées de 30 kg. 10 personnes de 80 kg. Charge : 20 t.
+- Masse à sec : 921,775 t. Masse chargée : 981,775 t, dont 60 t d'ergols de fusion. Bilan historique des tuiles : 860,9 t. Parois créées sans tuile : 117,75 t. 76 poignées de 30 kg. 10 personnes de 80 kg. Charge : 20 t.
 - Le banc à trois ponts, non adopté, pèse 1 400,575 t à sec et 1 485,575 t avec 85 t d'ergols.
 - Un plancher historique ne paie pas une coque extérieure. Une paroi partagée compte une fois.
 - Un dictionnaire d'ergols vide reste vide. Une liste de prises vide reste vide. Une consultation de masse n'écrit pas la carrière.
@@ -91,15 +91,12 @@ Voir `validation-qa.md`, section de fin de session. Sur le code de cette passe, 
 
 ## Performance
 
-Voir `performances.md`. Avant : 26,4 s profilées pour 30 minutes de jeu. Après, sans profileur : 14,5 s pour le même intervalle, cap tenu. Le trajet Terre–Lune de référence a coûté 1 091,9 s de calcul.
+Voir `performances.md`. Avant : 26,4 s profilées pour 30 minutes de jeu. Après, sans profileur : 14,5 s pour le même intervalle, cap tenu. Le trajet Terre–Lune de référence coûtait 1 091,9 s de calcul ; il en coûte une vingtaine depuis la reprise du guidage.
 
 ## Défauts critiques encore ouverts
 
-- Le réacteur sanglé peut passer hors tenue lorsque la pesanteur apparente quitte le sol. Le délestage et le recycleur suivent. Ce n'est pas coupé pour aller plus vite.
-- L'attitude de voyage oscille encore par moments. Le taux borné réduit l'écart, sans le supprimer.
 - L'inertie reste un parallélépipède.
 - La suite complète n'a pas été rejouée.
-- `test_un_pas_trop_cher_finit_par_passer` échoue déjà au point de reprise : un pas vers le vide reste refusé tant que le marcheur respire.
 - Les réseaux détaillés n'existent qu'après pose d'un segment. Le départ n'invente pas de câbles.
 - `raccorder` enregistre un port. Relier deux ports reste une commande distincte.
 
