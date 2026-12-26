@@ -1338,6 +1338,7 @@ def _commander(c, pas):
         if sim.mode != "manuel" or any(p.gaz for p in sim.vol.propulseurs):
             sim.arreter()
         return
+    _garder_appoint(c)   # avant de choisir l'heure d'arrivée : l'appoint fausserait la poussée dont on dispose
     g = consigne_poussee(c)
     if g < POUSSEE_MINI:
         if (c.vie.get("solaire") or {}).get("arrivee") is not None and norme(sim.vol.omega) > 2e-4:
@@ -1346,7 +1347,6 @@ def _commander(c, pas):
             sim.arreter()
         return
     placer_vol_solaire(c)
-    _garder_appoint(c)
     suivre_vol(c, 0.0)
     etat = _rendez_vous(c)
     sim._approche = bool(etat and etat[0] < 20000.0)
