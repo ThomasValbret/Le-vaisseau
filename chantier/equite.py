@@ -218,9 +218,10 @@ def depression(c, nom):
 
 def appetit(c, nom, jour, creneau):
     """-1 : saute ce repas sans le dire. 1 : en veut une portion de plus. 0 : mange comme d'habitude. Les mauvais jours vont et viennent."""
+    from . import psyche as PSY  # il a besoin de ce fichier
     d = depression(c, nom)
     if d is None or d["appetit"] == "inchange":
-        return 0
+        return PSY.appetit(c, nom, jour, creneau)
     chance = 60 if tirage(c.graine, "mauvaise_passe", nom, jour // 7) % 3 else 15
     return 0 if tirage(c.graine, "appetit_du_jour", nom, jour, creneau) % 100 >= chance else -1 if d["appetit"] == "coupe" else 1
 

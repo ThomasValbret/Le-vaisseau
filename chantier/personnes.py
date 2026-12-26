@@ -152,7 +152,8 @@ def toutes(c):
 
 # --- Ce que cela change ------------------------------------------------------------------------
 def somme(fiche, cle):
-    return sum(TRAITS[t].get(cle, 0) for t in fiche.get("traits", ()))
+    """Le caractère, et ce que l'état psychique du jour y change (voir psyche)."""
+    return sum(TRAITS[t].get(cle, 0) for t in fiche.get("traits", ())) + fiche.get("esprit", {}).get("effets", {}).get(cle, 0)
 
 
 def a_trait(c, nom, trait):
@@ -203,7 +204,7 @@ def au_combat(fiche, geste, metier):
 
 
 def ardeur(fiche):
-    return 1 + (somme(fiche, "travail") + sum(SANTE[s]["travail"] for s in fiche.get("sante", ()))) / 100
+    return max(0.1, 1 + (somme(fiche, "travail") + sum(SANTE[s]["travail"] for s in fiche.get("sante", ()))) / 100)
 
 
 def entente(c, a, b):
