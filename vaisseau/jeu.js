@@ -190,6 +190,7 @@ function afficherBord() {
   else if (onglet === "rapports") maj("panneau", [onglet, e.journal, e.console], rapports);
   else if (onglet === "monde") maj("panneau", [onglet, e.lieu, e.journal, e.console.at(-1)], monde);
   else maj("panneau", [onglet, m, e.port, e.elan], m ? mission : port);
+  $("bord").classList.toggle("voix", !!e.decision?.audiences?.length);
   maj("decision", [e.decision, e.console.at(-1), e.port?.attend], decision);
   fil("fil", [...e.journal.slice(-12).map(t => [t, "doux"]), ...notes.slice(-40)]);
 }
@@ -333,7 +334,7 @@ function port() {
 function decision() {
   const d = etat.decision, saisie = el("input", {placeholder: "Commande : etat, technos, poser cloison 5,5, aide…", "aria-label": "Commande", autocomplete: "off"});
   const formulaire = el("form", {className: "saisie", onsubmit: ev => { ev.preventDefault(); const v = saisie.value.trim(); if (v) { saisie.value = ""; saisie.blur(); taper(v); } }}, saisie, bouton("Envoyer", null, {type: "submit"}));
-  if (d) return [el("h2", {textContent: "Votre décision"}), el("p", {textContent: d.texte}), el("div", {className: "choix"}, d.choix.map(c => bouton(c.texte + (c.combat ? "  [combat]" : "") + (c.obstacle ? `  (${c.obstacle})` : ""), () => taper(String(c.n)), {disabled: !!c.obstacle}))), formulaire];
+  if (d) return [el("h2", {textContent: "Votre décision"}), el("p", {textContent: d.texte}), ...(d.audiences || []).map(x => el("div", {className: "prop plat"}, el("b", {textContent: x.nom}), el("span", {textContent: `« ${x.dit} »`}))), el("div", {className: "choix"}, d.choix.map(c => bouton(c.texte + (c.combat ? "  [combat]" : "") + (c.obstacle ? `  (${c.obstacle})` : ""), () => taper(String(c.n)), {disabled: !!c.obstacle}))), formulaire];
   return [el("h2", {textContent: "Dernière réponse"}), ecrit(etat.console.at(-1) || "Rien encore."), formulaire];
 }
 

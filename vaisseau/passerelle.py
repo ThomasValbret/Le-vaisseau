@@ -7,6 +7,7 @@ seulement les formations, une appréciation, et ce que le capitaine a découvert
 from chantier import commandement as COM
 from chantier import contenu as C
 from chantier import effectifs as EF
+from chantier import passes as PAS
 from chantier import personnes as PE
 from chantier import psyche as PSY
 from chantier import service as SE
@@ -24,6 +25,7 @@ def vue(c):
          "entrainements": PE.entrainements(), "places": PE.places_entrainement(c), "inscrits": len(PE.en_formation(c)), "masque": bool(c.allegeance.get("masque")), "effectifs": EF.vue(c), "metiers": list(C.SPECIALITES), "service": SE.vue(c)}
     r["influence"] = c.relations[r["grades"]["aupres"]]
     r["courrier"], r["courriers"] = PSY.courrier(c), PSY.DITS
+    r["passes"] = PAS.vue(c)
     if not c.mission:
         r["vivier"] = [{**{k: x[k] for k in ("id", "nom", "age", "grade", "specialite", "formations", "appreciation", "prix")}, "postes": {k: C.POSTES[k]["nom"] for k in x["postes_possibles"]}} for x in COM.vivier(c)]
         r["engagements"] = c.places()
@@ -50,11 +52,11 @@ def personne(c, nom):
     if nom not in c.equipage:
         return None
     e = c.equipage[nom].get("entraine")
-    return {"postes": postes(c, nom), "entraine": e and {"nom": PE.entrainements()[e["quoi"]], "reste": e["reste"]}, "manquements": [m["texte"] for m in reproches(c) if m["nom"] == nom], "renvoi": None if c.mission else COM.cout_renvoi(c, nom), **EF.personne(c, nom), **SE.personne(c, nom), "esprit": PSY.etat(c, nom)}
+    return {"postes": postes(c, nom), "entraine": e and {"nom": PE.entrainements()[e["quoi"]], "reste": e["reste"]}, "manquements": [m["texte"] for m in reproches(c) if m["nom"] == nom], "renvoi": None if c.mission else COM.cout_renvoi(c, nom), **EF.personne(c, nom), **SE.personne(c, nom), "esprit": PSY.etat(c, nom), "histoire": PAS.connues(c, nom)}
 
 
 def agir(c, d):
-    """engager, renvoyer, nommer, punir, entrainer, cesser, ecouter, suivre, menager, courrier, ou une demande d'effectifs. Renvoie ce qu'il faut dire."""
+    """engager, renvoyer, nommer, punir, entrainer, cesser, ecouter, suivre, menager, courrier, porte, repondre, ou une demande d'effectifs. Renvoie ce qu'il faut dire."""
     quoi, nom = d["faire"], d.get("nom")
     if quoi == "engager":
         return f"{COM.engager(c, d['id'], d.get('poste') or None, d.get('payer', 'influence'))} monte à bord."
@@ -78,6 +80,10 @@ def agir(c, d):
         return PSY.suivre(c, nom)
     if quoi == "menager":
         return PSY.menager(c, nom)
+    if quoi == "porte":
+        return PAS.regler_porte(c, d.get("comment"))
+    if quoi == "repondre":
+        return PAS.repondre(c, nom, d.get("cle"), bool(d.get("oui")))
     if quoi == "courrier":
         return PSY.regler_courrier(c, d.get("combien"))
     texte = EF.agir(c, d)

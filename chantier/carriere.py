@@ -37,6 +37,7 @@ from . import histoire as H
 from . import machines as MA
 from . import occasions as OC
 from . import personnel as P
+from . import passes as PAS
 from . import personnes as PE
 from . import psyche as PSY
 from . import plis as PL
@@ -629,6 +630,7 @@ class Carriere:
             COM.journee(self)
             INT.journee(self)
             PSY.journee(self)
+            PAS.journee(self)
             self._travailler(HEURES_QUAI, False)
             self._rechercher(HEURES_QUAI / 2)
             if self.onu and self.quai > delai and (self.quai - delai) % 5 == 1:
@@ -1194,6 +1196,9 @@ class Carriere:
             etapes = list(m["etapes"])
             i = next((i for i, e in enumerate(etapes) if e["moment"] == "arrivee"), len(etapes)) if crise["moment"] == "route" else len(etapes)
             m = {**m, "etapes": [*etapes[:i], crise, *etapes[i:]]}
+        rencontre = None if self.onu and not self.acte or any(e and e.get("moment") == "route" for e in m["etapes"]) else PAS.etape(self, duree)
+        if rencontre:  # une seule affaire par trajet, et jamais au premier
+            m = {**m, "etapes": [rencontre, *m["etapes"]]}
         m = self._distribuer(OC.preparer(self, AM.preparer(self, m)))
         if m.get("passagers"):
             self.decouvrir("personnalite")
@@ -1246,6 +1251,7 @@ class Carriere:
             VI.journee(self)
             EQ.journee(self)
             PSY.journee(self)
+            PAS.journee(self)
 
     def _avancer(self):
         m, etapes = self.mission, self.mission["contenu"]["etapes"]
@@ -1270,6 +1276,8 @@ class Carriere:
         self._route(jours)
         if fini:
             self._terminer()
+        else:
+            PAS.plaideurs(self)
 
     def _parvenir(self):
         """Fin d'un trajet joué minute par minute."""
@@ -1279,6 +1287,8 @@ class Carriere:
             m["duree"] = m["jours"]
         if fini:
             self._terminer()
+        else:
+            PAS.plaideurs(self)
 
     def choisir(self, numero):
         if not self.etape():
@@ -1291,6 +1301,7 @@ class Carriere:
             raise Interdit(f"Impossible : {obstacle}.")
         self.decouvrir(*self.etape().get("decouvre", ()))
         e, resultat = choix["effets"], [choix["suite"]]
+        resultat += PAS.juger(self, numero - 1)
         for f, n in e.get("rel", {}).items():
             self.relations[f] += n
         self.service += e.get("service", 0)
@@ -1329,6 +1340,7 @@ class Carriere:
             self._quitter(e["debarque"])
         P.appliquer(self, e)
         resultat += PL.appliquer(self, e) + AM.appliquer(self, e)
+        resultat += PAS.appliquer(self, e)
         if "drapeau" in e:
             self.drapeaux.append(e["drapeau"])
         if "jours" in e:

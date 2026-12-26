@@ -180,6 +180,7 @@ def _lieux(c):
 def usure(c, nom, peine, loin):
     """La charge que porte cette personne en route : autour de 0,3 sur un trajet court, 1 au bout du monde dans un mauvais bord."""
     from . import equite as EQ
+    from . import passes as PAS
     e, seul = _esprit(c, nom), EQ.solitude(c, nom)
     amis = any(x >= V.AMIS and nom in k.split("|") for k, x in c.vie["liens"].items())
     lien = 1 - COURRIER[courrier(c)][0] * bool(c.vaisseau.nombre("transmissions")) / (1 + loin)      # loin, une conversation devient des lettres
@@ -189,7 +190,7 @@ def usure(c, nom, peine, loin):
     bord += 0.25 * max(0, 8 - SE.sommeil(h)) / 2 + 0.10 * max(0, 4 - SE.loisirs(h)) / 4 + 0.15 * SE.promiscuite(c) / 100 * (0.5 + seul / 200)
     foi = 0.92 if PE.de(c, nom)["religion"] != "aucune" else 1
     x = USURE["base"] + USURE["isolement"] * isole * foi + USURE["eloignement"] * loin + USURE["bord"] * bord
-    return x * (1.6 - solidite(c, nom) / 100) * (1.2 - 0.4 * moral(c, nom) / 100) * (1.25 if e["mal"] else 1)
+    return x * (1.6 - solidite(c, nom) / 100) * (1.2 - 0.4 * moral(c, nom) / 100) * (1.25 if e["mal"] else 1) * PAS.marque(c, nom, "usure")
 
 
 def journee(c):
@@ -339,16 +340,23 @@ def _se_voir(c, nom, k, m):
 # --- Les chocs ---------------------------------------------------------------------------------
 def choc(c, noms, force, cause):
     """Un combat, une blessure, une mort. La plupart s'en remettent. Les autres tombent malades des semaines plus tard."""
+    from . import passes as PAS  # il a besoin de ce fichier
     for n in noms:
         if n not in c.equipage:
             continue
         e = _esprit(c, n)
         bas = (1.5 - e["equilibre"] / 100) * (1.3 - 0.6 * moral(c, n) / 100)
         e["chocs"] += 1
-        chance = force * bas * (1 + 0.1 * min(5, e["chocs"] - 1))
+        chance = force * PAS.marque(c, n, "choc") * bas * (1 + 0.1 * min(5, e["chocs"] - 1))
         if "traumatisme" not in e["mal"] and not any(x["mal"] == "traumatisme" for x in e["attente"]) and _t(c, n, "choc", cause, c.jour, e["chocs"]) % 1000 < 10 * chance:
             e["attente"].append({"mal": "traumatisme", "jour": c.jour + 30 + _t(c, n, "delai", c.jour) % 60})
         e["equilibre"] = round(max(0, e["equilibre"] - force * (1.6 - solidite(c, n) / 100)), 3)
+
+
+def secouer(c, nom, points):
+    """Une joie ou un chagrin, hors de toute maladie."""
+    e = _esprit(c, nom)
+    e["equilibre"] = round(min(100, max(0, e["equilibre"] + points)), 3)
 
 
 # --- Chez le médecin ---------------------------------------------------------------------------

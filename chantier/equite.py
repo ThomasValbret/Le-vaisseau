@@ -147,10 +147,11 @@ def journee(c):
 # --- Voler ------------------------------------------------------------------------------------
 def motifs(c, nom, peine=None):
     """{raison: 0 à 1}. Presque personne ne vole pour une seule raison."""
+    from . import passes as PAS  # il a besoin de ce fichier
     f, peine = PE.de(c, nom), peine or peines(c).get(nom, {})
     traits, x = f["traits"], envie(c, nom)
     r = {
-        "faim": max(peine.get("nourriture", 0) / 60, crainte(c)),
+        "faim": max(peine.get("nourriture", 0) / 60, crainte(c)) + PAS.marque(c, nom, "faim", 0),     # qui a manqué garde des réserves
         "envie": (x - 20) / 50,
         "revolte": max(0, 450 - f["confiance"]) / 450 + 0.25 * ("indiscipline" in traits) + 0.15 * (f["idee"] == "libertaire"),
         "detresse": {"excessif": 0.7, "coupe": 0.3, "inchange": 0.3}.get((depression(c, nom) or {}).get("appetit"), 0) + 0.7 * ("dependance" in f["sante"]),
@@ -251,6 +252,8 @@ def confidence(c, nom):
     x, dits = envie(c, nom), griefs(c, nom)
     if c.equipage[nom]["confiance"] < 350:
         return f"{nom} vous répond à peine."
+    from . import passes as PAS  # il a besoin de ce fichier
+    passe = PAS.se_raconter(c, nom)
     if not dits:
-        return f"{nom} ne se plaint de rien."
-    return f"{nom} {' et '.join(dits)}." + (" La colère n'est pas loin." if x >= SE_BATTRE else " Cela lui reste en travers de la gorge." if x >= VOLER else "")
+        return f"{nom} ne se plaint de rien." + passe
+    return f"{nom} {' et '.join(dits)}." + (" La colère n'est pas loin." if x >= SE_BATTRE else " Cela lui reste en travers de la gorge." if x >= VOLER else "") + passe
