@@ -102,15 +102,28 @@ def priorite(c, k):
     return PRIORITES[p.get(k) or p.get(TACHES[k]["service"]) or "normale"]
 
 
-def _heures(c):
-    """Heures utiles par service, selon la compétence, la confiance et la fatigue."""
-    base = RYTHMES[c.vie["rythme"]] * (1.1 if c.vie["fatigue"] < 10 else 1 - max(0, c.vie["fatigue"] - 30) / 200) * c.encadrement()[2]
-    h = {}
+def rendements(c):
+    """{nom: (service, heures utiles pour une heure passée)}, selon la compétence, la confiance et la fatigue."""
+    from . import service as SE  # il a besoin de ce fichier
+    base = (1.1 if c.vie["fatigue"] < 10 else 1 - max(0, c.vie["fatigue"] - 30) / 200) * c.encadrement()[2]
+    from . import commandement as COM  # il a besoin d'une partie de ce fichier
+    r, relais = {}, {}
     for nom, p in c.equipage.items():
         if not INF.malade(c, nom):
-            h[p["specialite"]] = h.get(p["specialite"], 0) + base * (0.5 + p["competence"] / 2000) * (0.6 + 0.8 * p["confiance"] / 1000) * P.rendement(p) * PE.ardeur(p)
-    from . import commandement as COM  # il a besoin d'une partie de ce fichier
-    return {s: n * COM.efficacite(c, s) for s, n in h.items()}
+            s = SE.service_de(c, nom)
+            if s not in relais:
+                relais[s] = COM.efficacite(c, s)
+            r[nom] = s, base * (0.5 + p["competence"] / 2000) * (0.6 + 0.8 * p["confiance"] / 1000) * P.rendement(p) * PE.ardeur(p) * relais[s] * (1 if s == p["specialite"] else 0.6)
+    return r
+
+
+def _heures(c):
+    """Heures utiles par service, aujourd'hui."""
+    from . import service as SE
+    h = {}
+    for nom, (s, r) in rendements(c).items():
+        h[s] = h.get(s, 0) + r * SE.heures(c, nom)
+    return h
 
 
 def couverture(c):
@@ -156,6 +169,9 @@ def journee(c):
     v = c.vie
     repos = round(20 * (1 + c.effet("fatigue"))) + G.surcroit_fatigue(c)  # ce que laisse un rythme normal
     v["fatigue"] = min(100, max(0, v["fatigue"] + {"calme": -1, "normal": (v["fatigue"] < repos) - (v["fatigue"] > repos), "force": 1}[v["rythme"]]))
+    from . import service as SE
+    if plus := SE.surcroit(c):  # un service à court d'hommes fait des heures que personne n'a demandées
+        v["fatigue"] = min(100, max(0, round(v["fatigue"] + plus, 1)))
     if c.jour % 10 == 0:  # les faveurs et les rancœurs s'estompent
         for p in c.equipage.values():
             p["confiance"] += round((min(900, 500 * (1 + c.effet("moral"))) - p["confiance"]) / 40)
@@ -273,6 +289,8 @@ def _ensemble(c):
     actives = [k for k in v["retards"] if priorite(c, k)]
     if not actives or not c.equipage:
         return
+    from . import service as SE
+    serre = SE.tension(c)
     for i in range(1 + len(c.equipage) // 20):
         k = actives[tirage(c.graine, "partage", c.jour, i) % len(actives)]
         s = TACHES[k]["service"]
@@ -285,7 +303,7 @@ def _ensemble(c):
             return
         b = voisins[tirage(c.graine, "b", c.jour, i) % len(voisins)]
         entente = tirage(c.graine, "entente", _cle(a, b)) % 100 + PE.entente(c, a, b)  # des caractères qui vont ensemble, ou non
-        tension = v["fatigue"] + v["retards"][k] / 2
+        tension = v["fatigue"] + v["retards"][k] / 2 + serre
         lier(c, a, b, 2 if entente > tension else -2, k)
 
 

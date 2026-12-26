@@ -9,6 +9,7 @@ from math import ceil
 from . import contenu as C
 from . import personnes as PE
 from . import vie as V
+from .presence import TRACE as DERANGE
 from .histoire import tirage
 from .vaisseau import Interdit
 
@@ -16,8 +17,6 @@ MARGE = {"sorte": "pourcent", "nombre": 25}
 SORTES = {"pourcent": 200, "rations": 5000}    # ce que l'on peut demander au plus
 INVENTAIRE = 10                                # jours entre deux inventaires de l'intendance
 PERTE = 0.02                                   # part du stock qu'une négligence égare
-DERANGE = 2                                    # jours où les officiers de la passerelle s'en ressentent
-PASSERELLE = ("navigation", "transmissions", "armement")
 AIME = {"travailleur": 14, "discipline": 10, "protecteur": 6}
 N_AIME_PAS = {"indiscipline": -14, "paresseux": -8, "ambitieux": -4}
 INDEPENDANTS = ("libertaire", "autonomiste")
@@ -220,6 +219,8 @@ def compter(c):
             pour.append(nom)
         elif points <= -6:
             contre.append(nom)
+    from . import presence as PC
+    PC.descendre(c)
     e.update(ecart=0, recompte=c.jour, inventaire=c.jour, compte_par=c.capitaine["nom"], compte_jour=c.jour)
     juste = "Le compte est bon" if not ecart else f"Il en manque {ecart}" if ecart > 0 else f"Il y en a {-ecart} de plus que prévu"
     texte = f"Vous comptez vous-même : {reel(c)} rations. {juste}."
@@ -233,7 +234,8 @@ def compter(c):
 
 def manque_de_bras(c):
     """Vrai quand l'intendance n'y suffit plus : un capitaine en soute passe alors pour une paire de bras, pas pour un surveillant."""
-    return any(c.vie["retards"].get(k, 0) >= V.ALERTE for k in ("inventaire", "cuisine", "menage"))
+    from . import service as SE
+    return SE.manque(c, "intendance") or any(c.vie["retards"].get(k, 0) >= V.ALERTE for k in ("inventaire", "cuisine", "menage"))
 
 
 def _noms(noms):
@@ -241,9 +243,9 @@ def _noms(noms):
 
 
 def derange(c, domaine):
-    """Vrai quand la passerelle se passe de son capitaine, parti compter les caisses."""
-    jour = _lire(c).get("recompte")
-    return jour is not None and domaine in PASSERELLE and 0 <= c.jour - jour < DERANGE
+    """Vrai quand la passerelle se passe de son capitaine, parti compter les caisses ou travailler ailleurs : voir presence.py."""
+    from . import presence as PC
+    return PC.gene(c, domaine)
 
 
 def selon_le_compte(c, piles):

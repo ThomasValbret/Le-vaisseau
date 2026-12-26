@@ -297,6 +297,9 @@ def convoquer(c, nom):
         return f"{nom} : « Nous venons d'en parler, il me semble. »"
     f["convoque"] = c.jour
     f["confiance"] = min(1000, f["confiance"] + 10)
+    from . import service as SE
+    if dit := SE.confier(c, nom):
+        return dit
     n = _t(c, nom, "convocation", c.jour)
     chance = 25 + 40 * aptitude(c, "charisme", c.capitaine["nom"]) + f["confiance"] / 25 - 30 * ("felon" in f["traits"])
     sujets = reste_a_decouvrir(f)
