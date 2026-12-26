@@ -200,7 +200,9 @@ def _demande(choix):
     texte = choix["texte"]
     if texte in VOIX:
         return VOIX[texte][1]         # vide : personne à bord ne le demanderait
-    return choix.get("demande") or f"Si vous me demandez mon avis : {texte[0].lower()}{texte[1:]}."
+    if "demande" in choix:
+        return choix["demande"]
+    return f"Si vous me demandez mon avis : {texte[0].lower()}{texte[1:]}."
 
 
 def _tient(c, nom):
@@ -270,11 +272,13 @@ def plaideurs(c):
         if x[2] not in {y[2] for y in gardes}:
             gardes.append(x)
     gardes = (gardes + [x for x in tous if x not in gardes])[:AU_PLUS]
-    gens = []
+    gens, premiers = [], {}
     for _, nom, i, k in gardes:
         n, x = ouverts[i]
         connaitre(c, nom, k)
-        gens.append({"nom": nom, "choix": n, "texte": x["texte"], "dit": HISTOIRES[k]["dit"] + " " + _demande(x)})
+        demande = f"Je vous demande la même chose que {premiers[n]}." if n in premiers else _demande(x)
+        premiers.setdefault(n, nom)
+        gens.append({"nom": nom, "choix": n, "texte": x["texte"], "dit": HISTOIRES[k]["dit"] + " " + demande})
     c.mission["audiences"] = {"cle": _cle(c), "gens": gens}
     if gens:
         c.noter(("Vient" if len(gens) == 1 else "Viennent") + " vous parler avant votre décision : " + ", ".join(x["nom"] for x in gens) + ".")
