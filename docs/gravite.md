@@ -1,5 +1,7 @@
 # La pesanteur à bord de La Parole
 
+> Les tableaux de durées et de sièges de cette page décrivent l'ancienne coque d'un étage, à fusion. Les parties déjà commencées la gardent. La nouvelle Parole flotte presque tout le temps : voir [Les étages](etages.md#la-parole-niveau-par-niveau).
+
 Le garant initial reste habitable moteurs coupés. La coque ne tourne pas en continu. La proue est à gauche du plan et la poupe à droite. Une case mesure 2 m de côté. Le déplacement dans l’épaisseur du vaisseau reste à concevoir.
 
 ## Essayer à quai

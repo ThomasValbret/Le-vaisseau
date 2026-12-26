@@ -17,7 +17,7 @@ const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let choixCombat = null, etat, empreinte = null, choisi = null, onglet = "commandement", vitesse = 0, derniere = 1, occupe = false, enfonce = false, attente = false, style = "leche";
 try { style = localStorage.getItem("vaisseau-style") || style; } catch {}
 const gens = {};              // positions affichées
-let etage = 0, etages = 1, planRecu = null;   // on montre un étage à la fois ; une case y est [x, y], ou [x, y, étage]
+let etage = 0, etages = 1, planRecu = null, premierPlan = true, nomsEtages = [];   // on montre un étage à la fois ; une case y est [x, y], ou [x, y, étage]
 const etageDe = c => c[2] || 0, surEtage = c => etageDe(c) === etage, caseIci = (x, y) => etage ? [x, y, etage] : [x, y];
 const VITESSES = {bord: [1, 10, 60, 360, 1440, 4320], bataille: [1, 10, 30, 60], scene: [1, 2, 4]};
 const UNITES = {bord: "minutes de bord par seconde", bataille: "secondes de combat par seconde", scene: "minutes par trois secondes"};
@@ -41,7 +41,7 @@ const forcer = (pupitre, ordre) => combat("forcer", {pupitre, ordre});
 function recevoir(e) {
   const avant = etat; etat = e; sale = true; if (etages > 1) montrerEtage();
   if (e.choix) choixCombat = e.choix;
-  if (e.plan) { empreinte = e.empreinte; planRecu = e.plan; etages = Math.max(e.plan.etages || 1, ...e.plan.tuiles.map(t => (t.z || 0) + 1)); if (etage >= etages) etage = 0; rendu.charger(e.plan, etage); montrerEtage(); const l = e.vitrine === "chantier" ? 1 : 2; if (l === 1) rendu.bornes = [0, 0, e.plan.largeur, e.plan.hauteur]; if (rendu.marge !== l || vueDe !== e.vitrine) { rendu.marge = l; vueDe = e.vitrine; if (rendu.T) rendu.toutVoir(); } }
+  if (e.plan) { empreinte = e.empreinte; planRecu = e.plan; etages = compterEtages(); if (premierPlan) { premierPlan = false; etage = etageDe(e.gens?.find(g => g.nom === e.capitaine)?.case || [0, 0]); } if (etage >= etages) etage = 0; nomsEtages = nommerEtages(e.plan); rendu.charger(e.plan, etage); montrerEtage(); const l = e.vitrine === "chantier" ? 1 : 2; if (l === 1) rendu.bornes = [0, 0, e.plan.largeur, e.plan.hauteur]; if (rendu.marge !== l || vueDe !== e.vitrine) { rendu.marge = l; vueDe = e.vitrine; if (rendu.T) rendu.toutVoir(); } }
   if (e.refus && !e.accueil) noter(e.refus, "mal");
   for (const x of e.evenements) if (e.mode === "bord" || x.type !== "bataille") noter(x.texte, x.pause ? "mal" : "");
   if (e.evenements.some(x => x.pause) || avant && avant.mode !== e.mode || e.scene?.question && e.scene.question.texte !== avant?.scene?.question?.texte) vitesse = 0;
@@ -55,7 +55,15 @@ const notes = [];
 function noter(texte, classe = "") { const h = etat?.minute != null ? heure(etat.minute) + " " : ""; notes.push([h + texte, classe]); if (notes.length > 120) notes.shift(); }
 
 /* ---------- Étages ---------- */
-function montrerEtage() { const b = $("etages"); b.hidden = etages < 2; const gens = etat?.gens || []; b.querySelector("span").textContent = Array.from({length: etages}, (_, i) => { const n = gens.filter(g => etageDe(g.case) === i).length; return i === etage ? `[étage ${i} : ${n}]` : `étage ${i} : ${n}`; }).join(" · "); }
+const SIGNES = [["passerelle", /^(pilotage|commandement)$/], ["habitation", /^(couchette|alcove|cabine|dortoir|cuisine|carre)$/], ["soute", /^soute$/], ["machines", /^reacteur/], ["moteurs", /^moteur/]];
+function nommerEtages(plan) {   // le nom d'un étage est ce qu'on y trouve de plus parlant ; un nom ne sert qu'une fois
+  const noms = [], pris = new Set(), types = [];
+  for (const t of plan.tuiles) (types[t.z || 0] ||= new Set()).add(t.type);
+  for (const [nom, motif] of SIGNES) for (let i = types.length - 1; i >= 0; i--) if (!noms[i] && !pris.has(nom) && [...types[i] || []].some(t => motif.test(t))) { noms[i] = nom; pris.add(nom); }
+  return noms;
+}
+const compterEtages = () => Math.max(etat.vitrine === "chantier" && planRecu.etages || 1, ...planRecu.tuiles.map(t => (t.z || 0) + 1));   // au chantier, on montre aussi ceux qui restent à bâtir
+function montrerEtage() { if (planRecu) etages = Math.max(etage + 1, compterEtages()); const b = $("etages"); b.hidden = etages < 2; const gens = etat?.gens || []; b.querySelector("span").textContent = Array.from({length: etages}, (_, i) => { const n = gens.filter(g => etageDe(g.case) === i).length; const nom = `${i} ${nomsEtages[i] || "étage"}${n ? ` (${n})` : ""}`; return i === etage ? `[${nom}]` : nom; }).join(" · "); }
 function changerEtage(n) {
   if (n === etage || n < 0 || n >= etages || !planRecu) return;
   etage = n; pose.coin = pose.sous = null; $("menu").hidden = true; rendu.charger(planRecu, etage); if (etat.vitrine === "chantier") rendu.bornes = [0, 0, planRecu.largeur, planRecu.hauteur]; montrerEtage(); sale = true;

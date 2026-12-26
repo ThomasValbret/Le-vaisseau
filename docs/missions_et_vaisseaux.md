@@ -1,6 +1,6 @@
 # Missions, grades et vaisseaux
 
-La partie commence toujours avec le même vaisseau, un petit garant de l'ONU. Les autres s'obtiennent. Le nom, *La Parole*, suit l'équipage.
+La partie commence toujours avec le même vaisseau, un garant de l'ONU à cinq niveaux, lent et sobre. Les autres s'obtiennent. Le nom, *La Parole*, suit l'équipage.
 
 **La boucle.** Une mission rapporte des crédits et de l'influence. L'influence achète un grade, ou des actions d'éclat le donnent. Le grade, les contacts, les technologies et les quêtes ouvrent des vaisseaux. Un plus grand vaisseau permet d'autres missions.
 

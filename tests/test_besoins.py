@@ -28,8 +28,8 @@ class Besoins(unittest.TestCase):
         for k in ("repas", "compagnie", "intimite"):
             self.assertGreater(long["bord"][k], court["bord"][k])
 
-    def test_a_neuf_le_grand_vaisseau_se_salit(self):
-        self.assertGreater(B.bilan(en_route(jours=30))["bord"]["hygiene"], B.bilan(en_route(jours=30, renforts=("machines", "intendance")))["bord"]["hygiene"] + 20)
+    def test_a_neuf_le_grand_vaisseau_se_tient_tout_juste(self):
+        self.assertLess(max(B.bilan(en_route(jours=30))["bord"].values()), 45)
 
     def test_chaque_equipement_compte(self):
         c = en_route()

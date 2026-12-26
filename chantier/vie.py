@@ -80,7 +80,7 @@ def nouvelle():
 
 
 # Une tournée ne double pas quand la coque double : on a déjà les outils en main et le chemin est le même.
-TOURNEE, SUITE = {"coque": 50, "pieces": 1}, 0.25   # au-delà de tant de tuiles (6 pour les autres tâches), chacune ne compte plus que pour un quart
+TOURNEE, SUITE = {"coque": 50, "pieces": 1, "recycleurs": 1, "capteurs": 1, "pharmacie": 1, "radiateurs": 4}, 0.2   # au-delà de tant de tuiles (6 pour les autres tâches), chacune ne compte plus que pour un cinquième
 
 
 def _tournee(tache, n):

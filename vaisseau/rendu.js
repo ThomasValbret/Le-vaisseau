@@ -193,6 +193,7 @@ class Rendu {
       const casse = v.etat < HORS_USAGE;
       if (e) signe((EQUIPEMENTS[e.type] || [0, "■"])[1], x, y, casse ? "#ff6a48" : (EQUIPEMENTS[e.type] || ["#c59b5f"])[0], true);
       else if (SOL.has(s.type)) signe(casse ? "≈" : s.type === "chassis" ? "," : [".", ",", "·", "'"][Math.floor(bruit(x, y) * 4)], x, y, casse ? "#ff6a48" : "#8f8896", casse);
+      else if (s.type === "echelle") signe("H", x, y, casse ? "#ff6a48" : "#e6c66a", true);
       else if (s.type === "porte" || s.type === "sas") signe(s.type === "sas" ? "╬" : "┼", x, y, casse ? "#ff6a48" : "#d9a066", true);
       else { carre(g, X, Y, t, t, this._materiau(s).mur[2]); signe("▓", x, y, casse ? "#ff6a48" : this._materiau(s).mur[0]); }
     }
@@ -210,6 +211,7 @@ class Rendu {
       if (bruit(x, y, 4) > .8) carre(g, X, Y, t, t, "#0000000f"); }
     // Parois : dessus clair, face sombre, ombre portée sur le sol
     for (const [x, y, s] of cases) { if (!s || SOL.has(s.type)) continue; const X = x * t, Y = y * t, [haut, reflet, face] = this._materiau(s).mur, passe = s.type === "porte" || s.type === "sas";
+      if (s.type === "echelle") { carre(g, X, Y, t, t, "#6c6a78"); rond(g, X + t * .12, Y + t * .1, t * .76, t * .8, t * .1, "#1b1822"); for (const u of [.28, .66]) carre(g, X + t * u, Y + t * .06, t * .06, t * .88, "#e6c66a"); for (let i = 0; i < 5; i++) carre(g, X + t * .28, Y + t * (.16 + i * .165), t * .44, t * .05, "#e6c66a"); continue; }
       if (passe) { const v = this.mur(x, y - 1) && this.mur(x, y + 1), c = s.type === "sas" ? "#f0c75e" : "#e0a25a"; carre(g, X, Y, t, t, "#37323d"); if (v) { carre(g, X, Y, t, t * .14, c); carre(g, X, Y + t * .86, t, t * .14, c); carre(g, X + t * .46, Y + t * .14, t * .08, t * .72, "#1f1b25"); } else { carre(g, X, Y, t * .14, t, c); carre(g, X + t * .86, Y, t * .14, t, c); if (s.type === "sas") carre(g, X + t * .14, Y + t * .46, t * .72, t * .08, "#1f1b25"); }
         if (s.type === "sas") { g.fillStyle = "#f0c75e"; for (let i = 0; i < 3; i++) g.fillRect(X + t * (.2 + i * .23), Y + t * .2, t * .12, t * .12); } continue; }
       carre(g, X, Y, t, t, haut); if (!this.mur(x, y - 1)) carre(g, X, Y, t, t * .12, reflet);

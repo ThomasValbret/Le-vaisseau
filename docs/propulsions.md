@@ -83,6 +83,10 @@ Trois autres ne se montent pas sur votre vaisseau : la **voile à micro-ondes**,
 
 **La date du départ compte.** Les astres tournent vraiment. La Terre et Mars sont à 0,5 ua au plus près, à 2,5 ua au plus loin. `vol` donne la distance du jour et le prochain bon moment, quand attendre raccourcit nettement la route.
 
+**Avec un moteur faible, le Soleil compte autant que lui.** Sous 0,03 m/s², le jeu calcule de vraies orbites (`chantier/transferts.py`) : une poussée au départ, une longue route sur l'erre, une poussée pour arriver. La date change alors tout. Pour La Parole, de la Lune à Mars : 194 jours et 668 t de gaz en partant au jour 18, 165 jours et 190 t au jour 600. Le port facture le gaz réellement brûlé, donc attendre une bonne date se paie en temps mais économise des crédits.
+
+Dans la partie minute par minute, le pilote vole ce même trajet et le corrige. Il vise le port là où il sera à l'arrivée.
+
 ## 5. Changer en route
 
 Pendant le voyage, `vol` montre où l'on en est : phase, vitesse, carburant restant, et toutes les façons de finir. `vol MOTEUR ALLURE` en change.
@@ -168,7 +172,7 @@ Certaines technologies permettent ce que la science actuelle ne sait pas faire :
 
 - Les moteurs connus suivent leurs vrais ordres de grandeur, sauf les électriques, plus généreux. Les théoriques sont des conventions de jeu.
 - Les pleins sont toujours complets. On ne part pas encore avec des réservoirs à moitié vides pour alléger le vaisseau.
-- La distance d'un trajet est celle des deux ports à mi-parcours, car le vaisseau garde la vitesse du monde qu'il quitte et prend celle du monde qu'il rejoint. La pesanteur du Soleil n'est pas calculée à part.
+- La distance d'un trajet est celle des deux ports à mi-parcours, car le vaisseau garde la vitesse du monde qu'il quitte et prend celle du monde qu'il rejoint. La pesanteur du Soleil n'est calculée que pour les moteurs faibles (partie 4). Les autres filent encore droit.
 - En texte, on ne change de vol qu'aux arrêts du récit. Le jeu en tuiles pourra le faire à tout moment.
 - Les quarante modèles sortent du chantier avec des moteurs à fusion ou à plasma. Les autres se montent.
 - Les indemnités suivent encore une distance moyenne, quelle que soit la date.
