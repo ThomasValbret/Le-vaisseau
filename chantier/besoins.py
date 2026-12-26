@@ -14,10 +14,11 @@ from . import infirmerie as INF
 from . import personnel as P
 from . import personnes as PE
 from . import vie as V
+from . import service as SE
 from .histoire import tirage
 from .vaisseau import Interdit
 
-NOMS = {"repas": "Repas", "eau": "Eau", "hygiene": "Toilettes et lavage", "repos": "Sommeil", "compagnie": "Compagnie", "intimite": "Intimité"}
+NOMS = {"repas": "Repas", "eau": "Eau", "hygiene": "Toilettes et lavage", "repos": "Sommeil", "loisirs": "Loisirs", "compagnie": "Compagnie", "intimite": "Intimité"}
 # Ce qu'une personne fait en un jour ordinaire. heures : le temps d'éveil pour en avoir très envie. tuiles : où, par ordre de préférence.
 GESTES = {
     "manger": {"besoin": "repas", "fois": 3, "heures": 7, "minutes": 30, "tuiles": ("cuisine", "carre", "couchette")},
@@ -78,6 +79,7 @@ def cibles(c):
         "eau": 6 + 70 * retard["eau"],
         "hygiene": 10 + 45 * (1 - _part(c, "hygiene", n)) + 40 * retard["menage"] + 35 * min(1, _lire(c)["dechets"] / place(c)),
         "repos": c.vie["fatigue"],
+        "loisirs": SE.ennui(c),
         "compagnie": 15 + 45 * retard["veillee"] + 20 * (1 - _part(c, "reunit", n)) * min(1, n / 30) + min(20, 2 * mois),
         "intimite": 20 + 30 * (1 - prives) + min(25, 3 * mois) - 15 * a_deux,
     }
@@ -90,7 +92,20 @@ def manques(c):
     for s in groupes(c):
         if s not in m:
             but = but or cibles(c)
-        r[s] = dict(m[s]) if s in m else {k: _borne(x + METIERS.get(s, {}).get(k, 0)) for k, x in but.items()}
+        if s in m:
+            r[s] = {k: m[s].get(k, 20) for k in NOMS}   # une partie d'avant les loisirs commence à 20
+        else:
+            plus = _plus(c, s)
+            r[s] = {k: _borne(x + plus.get(k, 0)) for k, x in but.items()}
+    return r
+
+
+def _plus(c, s):
+    """Ce que ce service ressent en plus du bord : son métier, puis ses heures et sa place."""
+    r = dict(METIERS.get(s, {}))
+    if c.mission:
+        for k, x in SE.ajouts(c, s).items():
+            r[k] = r.get(k, 0) + x
     return r
 
 
@@ -106,7 +121,8 @@ def humeur(manque):
 def _glisser(c, but, pas):
     e = _etat(c)
     m = manques(c)
-    e["manques"] = {s: {k: _borne(x + (min(100, but[k] + METIERS.get(s, {}).get(k, 0)) - x) * pas) for k, x in b.items()} for s, b in m.items()}
+    plus = {s: _plus(c, s) for s in m}
+    e["manques"] = {s: {k: _borne(x + (min(100, but[k] + plus[s].get(k, 0)) - x) * pas) for k, x in b.items()} for s, b in m.items()}
     return e["manques"]
 
 
@@ -145,6 +161,11 @@ def _incident(c, s, noms, m):
         autre = [x for x in noms if x != n][tirage(c.graine, "autre", c.jour, s) % (len(noms) - 1)]
         V.lier(c, n, autre, -8, "veillee")
         c.noter(f"{n} et {autre} se heurtent pour un rien. " + ("Chacun vit dans son coin." if k == "compagnie" else "Personne à bord n'a un lieu à soi."))
+    elif k == "loisirs":
+        if c.jour % 30 != 5:   # la lassitude ne se dit qu'une fois par mois
+            return
+        V._confiance(c, noms, -15)
+        c.noter(f"{n} compte les jours sur la cloison. Travailler, dormir, recommencer : il ne reste rien à soi.")
     elif k == "repos":
         V._confiance(c, noms, -5)
         c.noter(f"{n} s'endort debout pendant son quart.")

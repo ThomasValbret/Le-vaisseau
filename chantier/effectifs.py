@@ -15,6 +15,7 @@ from . import histoire as H
 from . import infirmerie as INF
 from . import personnes as PE
 from . import relations as R
+from . import service as SE
 from . import vie as V
 from .vaisseau import Interdit
 
@@ -420,6 +421,7 @@ def poursuivre(c, nom):
         raise Interdit(f"Rien d'assez grave contre {nom} pour une cour militaire.")
     _payer(c, f, 1, "Ouvrir un dossier")
     c.vie["manquements"].remove(m)
+    SE.repare(c, m)
     preuve = m.get("preuve", 20 + round(40 * c.talent("securite")))
     p = {"id": _numero(c), "nom": nom, "sorte": m["sorte"], "texte": m["texte"], "preuve": preuve, "lieu": H.LIEU[f], "du": c.jour + COUR[0], "au": c.jour + COUR[1]}
     etat(c)["proces"].append(p)
@@ -525,6 +527,8 @@ def juger(c, nom, sentence, assemblee=False):
             return c.journal[-1][1]
     elif m:
         c.vie["manquements"].remove(m)
+    if m:
+        SE.repare(c, m)
     juste = assemblee or gravite and s["dur"] <= gravite + (2 if drapeau(c) else 3)
     R.reagir(c, ("voter" if assemblee else {"fers": "punir", "abandon": "renvoyer_motive", "mort": "executer"}[sentence]) if juste else "tyrannie", nom)
     if sentence == "mort":

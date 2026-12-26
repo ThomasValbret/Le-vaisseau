@@ -42,7 +42,7 @@ La formation se fait à deux : le plus habile d'un service montre, l'autre progr
 
 ## 5. Les besoins de chacun
 
-`besoins` dit comment va le bord. Six besoins montent ou baissent un peu chaque jour, service par service.
+`besoins` dit comment va le bord. Sept besoins montent ou baissent un peu chaque jour, service par service.
 
 | Besoin | Ce qui le comble | S'il manque |
 |---|---|---|
@@ -50,6 +50,7 @@ La formation se fait à deux : le plus habile d'un service montre, l'autre progr
 | **Eau** | le recyclage de l'eau tenu à jour | quelqu'un tombe malade |
 | **Toilettes et lavage** | des sanitaires (12 personnes chacun), le nettoyage, peu de déchets | une infection |
 | **Sommeil** | un rythme qui laisse dormir | on s'endort pendant son quart |
+| **Loisirs** | du temps à soi, un carré, une serre, de bons voisins ([détail](service_et_loisirs.md)) | la lassitude |
 | **Compagnie** | la veillée, un carré commun au-delà d'une petite équipe | les gens se heurtent |
 | **Intimité** | des couchettes à deux plutôt qu'un dortoir, des alcôves fermées | les gens se heurtent |
 
