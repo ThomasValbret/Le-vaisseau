@@ -18,7 +18,9 @@ from . import bord3d as B3
 from . import infirmerie as INF
 from . import pesanteur as PS
 from . import amenagement as AME
+from . import equite as EQ
 from . import intendance as INT
+from . import vivres as VI
 from . import armurerie as AM
 from . import besoins as B
 from . import commandement as COM
@@ -1173,6 +1175,10 @@ class Carriere:
             paye = min(frais, self.credits)
             self.credits -= paye
             self.dette += frais - paye
+        if "quarts" in self.vie:  # l'intendant charge pour cette route-là, avec la marge demandée
+            from . import objets_bord as OB
+            from . import quarts as Q
+            OB.ravitailler(self, Q.Plan(self))
         self._avertir()
         affaire = V.etape(self)
         if affaire:  # après les évènements de la route, avant l'arrivée
@@ -1233,6 +1239,8 @@ class Carriere:
             COM.journee(self)
             COM.imprevus(self)
             INT.journee(self)
+            VI.journee(self)
+            EQ.journee(self)
 
     def _avancer(self):
         m, etapes = self.mission, self.mission["contenu"]["etapes"]

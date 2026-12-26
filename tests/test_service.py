@@ -196,6 +196,7 @@ class Presence(unittest.TestCase):
     def test_la_passerelle_attend_un_peu_et_l_effet_s_use(self):
         c = en_route()
         c.vie["retards"]["reacteur"] = 60
+        chef(c, "navigation")
         nav, mac = COM.efficacite(c, "navigation"), COM.efficacite(c, "machines")
         gains = []
         PC.rejoindre(c, "machines")
@@ -206,7 +207,7 @@ class Presence(unittest.TestCase):
             gains.append(c.equipage["Jun"]["confiance"] - avant)
         self.assertEqual(sorted(gains, reverse=True), gains)
         self.assertGreater(gains[0], gains[-1])
-        self.assertAlmostEqual(COM.efficacite(c, "navigation"), nav * PC.GENE)
+        self.assertLess(COM.efficacite(c, "navigation"), nav)
         self.assertEqual(COM.efficacite(c, "machines"), mac)
         PC.revenir(c)
         c.jour += 2

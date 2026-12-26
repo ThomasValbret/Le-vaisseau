@@ -11,7 +11,7 @@ from . import vie as V
 from .vaisseau import Interdit
 
 PASSERELLE = ("navigation", "transmissions", "armement")
-GENE, TRACE = 0.9, 2     # ce que perdent ces services quand le capitaine est ailleurs, et pendant combien de jours
+TRACE = 2                # jours pendant lesquels ces services sentent que le capitaine était ailleurs ; commandement.py dit combien ils y perdent
 SEUIL = 2                # heures de vrai travail à partir desquelles on vous a vu
 LASSITUDE = 30           # jours : une présence répétée étonne moins, puis redevient remarquable
 # Confiance gagnée ou perdue, selon ce que le bord voit.
@@ -50,8 +50,13 @@ def ou(c):
 
 
 def gene(c, s):
-    """Facteur sur un service de la passerelle quand le capitaine vient de passer la journée ailleurs."""
-    return GENE if s in PASSERELLE and 0 <= c.jour - _lu(c)["ailleurs"] < TRACE else 1.0
+    """Vrai quand la passerelle vient de se passer de son capitaine. Une seule règle, quoi qu'il soit allé faire."""
+    return s in PASSERELLE and 0 <= c.jour - _lu(c)["ailleurs"] < TRACE
+
+
+def descendre(c):
+    """Le capitaine a quitté la passerelle aujourd'hui."""
+    etat(c)["ailleurs"] = c.jour
 
 
 def rejoindre(c, s):
@@ -99,7 +104,7 @@ def vu(c, s):
     from . import service as SE
     e = etat(c)
     if s not in PASSERELLE:
-        e["ailleurs"] = c.jour
+        descendre(c)
     besoin = SE.manque(c, s)
     jours = [j for j in e["vu"].get(s, []) if c.jour - j < LASSITUDE]
     e["vu"][s] = jours + [c.jour]

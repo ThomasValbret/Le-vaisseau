@@ -125,9 +125,9 @@ def _bilan(c):
 def manque(c, s):
     """Vrai quand ce service n'a pas assez de bras aujourd'hui. Tout le bord le voit."""
     n = len(presents(c, s))
-    if not n or _lu(c)["plus"].get(s, 0) > 0:
+    if not n or _lu(c)["plus"].get(s, 0) >= 1:
         return True
-    return _bilan(c)[2].get(s, 0) > 0.5 or any(V.TACHES[k]["service"] == s and x >= 25 for k, x in c.vie["retards"].items())
+    return _bilan(c)[2].get(s, 0) > 1 or any(V.TACHES[k]["service"] == s and x >= 25 for k, x in c.vie["retards"].items())
 
 
 def repartir(c):

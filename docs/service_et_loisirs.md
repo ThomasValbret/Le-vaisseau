@@ -61,4 +61,4 @@ Vous pouvez prendre votre part du travail d'un service. Le jeu ne vous demande p
 - **le service manque de bras** (heures allongées, travail impossible à finir, retard) : tout le monde gagne en confiance, surtout ceux que vous aidez ;
 - **le service tourne bien** : les travailleurs et les disciplinés apprécient, les indisciplinés, les paresseux et ceux qui ont quelque chose à cacher se sentent surveillés.
 
-L'effet s'use si vous revenez souvent dans le même mois. Pendant ce temps et le lendemain, la navigation, les transmissions et l'armement perdent 10 % d'efficacité.
+L'effet s'use si vous revenez souvent dans le même mois. Pendant ce temps et le lendemain, les officiers de navigation, des transmissions et d'armement perdent 10 % d'efficacité. Compter soi-même les vivres compte comme une descente.

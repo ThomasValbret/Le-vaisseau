@@ -19,12 +19,14 @@ from . import infirmerie as INF
 from . import presence as PC
 from . import sante as SA
 from . import service as SE
+from . import equite as EQ
 from . import intendance as INT
 from . import objets_bord as OB
 from . import personnel as P
 from . import personnes as PE
 from . import repas as RP
 from . import vie as V
+from . import vivres as VI
 from .contenu import POSTES, TUILES
 from .histoire import tirage
 from .vaisseau import MONTEE, Interdit, autour, contact, ecart, etage, lire_case
@@ -244,6 +246,8 @@ def allure(c, nom, tache):
     r = base * (0.5 + p["competence"] / 2000) * (0.6 + 0.8 * p["confiance"] / 1000) * P.rendement(p) * PE.ardeur(p) * COM.efficacite(c, p["specialite"])
     if INT.actif(c):
         r *= RP.rendement(c, nom)
+    if VI.surveillant(c) == nom:
+        r *= 0.3                    # les écrans prennent sa journée
     corps = ((c.vie.get("sante") or {}).get("gens") or {}).get(nom)
     if corps:
         if corps.get("decede"):
@@ -668,6 +672,8 @@ def _travailler(c, plan, nom, g, k, minutes=None):
     if g["fait"].startswith("va "):
         return
     faits = c.vie["quarts"]["faits"]
+    if nom != c.capitaine["nom"]:
+        EQ.compter_travail(c, nom, (minutes or plan.dt) / HEURE)
     faits[k] = faits.get(k, 0) + allure(c, nom, k) * (minutes or plan.dt) / HEURE
     if nom == c.capitaine["nom"]:
         PC.noter(c, k, (minutes or plan.dt) / HEURE)
@@ -761,6 +767,7 @@ def _executer(c, plan, nom, g, evenements):
             if c.vie["quarts"].setdefault("entretiens", {}).get(autre) != c.jour:
                 c.vie["quarts"]["entretiens"][autre] = c.jour
                 V._confiance(c, [autre], 5)
+                evenements.append(_evenement("fait", EQ.confidence(c, autre), autre, g))
         else:
             V.lier(c, a, b, 2 if tirage(c.graine, "parler", a, b, c.jour) % 4 else -3, "veillee")
     return True
@@ -1208,7 +1215,7 @@ def _avertir(c):
             dits.pop(cle, None)
     reste = max(1, c.mission["duree"] - c.mission["jours"])
     for cle, n, texte in (("air", air, "L'air s'épuise : il en reste pour {}, et la route en demande encore {}. Voyez le recycleur, les fuites, ou un vol plus court dans l'onglet Mission."),
-                          ("vivres", OB.nombre(c, "rations") / max(1, c.personnes() - c.vaisseau.somme("nourrit")), "Les vivres s'épuisent : il en reste pour {}, et la route en demande encore {}. Cherchez un vol plus court dans l'onglet Mission.")):
+                          ("vivres", VI.compte(c) / max(1, c.personnes() - c.vaisseau.somme("nourrit")), "Les vivres s'épuisent : il en reste pour {}, et la route en demande encore {}. Cherchez un vol plus court dans l'onglet Mission.")):
         palier = next((i for i in reversed(range(len(SEUILS))) if n is not None and n <= SEUILS[i]), None)
         if palier is None or n >= reste:
             dits.pop(cle, None)

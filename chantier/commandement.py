@@ -17,6 +17,7 @@ from . import presence as PC
 from . import relations as R
 from . import service as SE
 from . import vie as V
+from . import vivres as VI
 from .vaisseau import Interdit
 
 try:
@@ -101,6 +102,8 @@ def domaine(c, cle):
         n += 600 * (_qualite(c, officier) - 0.35) + 60 * R.equipe(c, officier, cle)
     if sous:
         n += 400 * (_qualite(c, sous) - 0.25) + 40 * R.equipe(c, sous, cle)
+    if officier and VI.derange(c, cle):
+        n -= 100
     return {"cle": cle, "nom": C.POSTES[V.CHEFS[cle]]["nom"], "officier": officier, "sous_officier": sous, "efficacite": round(max(700, min(1500, n)))}
 
 
@@ -110,7 +113,7 @@ def domaines(c):
 
 def efficacite(c, cle):
     """Facteur sur le travail d'un service."""
-    return domaine(c, cle)["efficacite"] / 1000 * PC.gene(c, cle) if cle in V.CHEFS else 1.0
+    return domaine(c, cle)["efficacite"] / 1000 if cle in V.CHEFS else 1.0
 
 
 def ordre_par(c, cle):

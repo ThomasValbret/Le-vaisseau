@@ -17,6 +17,6 @@ L'autonomie en air s'affiche avec les vivres, dans l'onglet Cale.
 
 ## Limites connues
 
-- Lune-Mars réussit encore sans préparation : chaque port remplit tout, soit 64 jours de vivres pour un trajet d'environ 41 jours.
-- Le manque de vivres ne provoque pas encore de vol. Un vol à bord reste une faute notée, sans ration en moins.
+- Lune-Mars réussit avec la marge de 25 % proposée par défaut. Sans marge, il reste environ 25 rations au 37e jour, alors que le trajet en dure 41 : on finit le ventre vide.
+- Le manque de vivres mène au vol et aux bagarres : voir `docs/vivres-et-equite.md`.
 - Un vaisseau qui n'a plus de quoi freiner est averti, mais aucun secours ne vient le chercher.

@@ -49,7 +49,7 @@ TACHES = {
     # Intendance
     "cuisine": _t("Cuisine", "intendance", ("moral", 6), "Trois jours de rations froides.", "tenter une sauce avec ce qui reste", base=0.5, personne=0.25),
     "menage": _t("Nettoyage", "intendance", ("moral", 4), "Les communs deviennent sales, et l'on s'accuse.", "chasser la poussière qui flotte", personne=0.12),
-    "inventaire": _t("Inventaire", "intendance", ("credits", 100), "Des vivres se sont perdus dans les comptes.", "compter les caisses à voix haute", base=0.6, personne=0.01),
+    "inventaire": _t("Inventaire", "intendance", ("vivres", 100), "Des vivres se sont perdus dans les comptes.", "compter les caisses à voix haute", base=0.6, personne=0.01),
     "veillee": _t("Veillée", "intendance", ("moral", 6), "Plus personne ne mange ensemble.", "préparer une histoire pour la veillée", base=0.3, personne=0.03),
     "cultures": _t("Cultures", "intendance", ("use", "serre"), "Une rangée de plants meurt.", "tailler les tomates", tuile=1.5, quand=(("serre",), 0)),
     "semences": _t("Banque de semences", "intendance", ("moral", 4), "Une variété emportée de la Terre est perdue.", "trier les graines dans des enveloppes", base=2, quand=(("serre",), 30)),
@@ -247,6 +247,12 @@ def _negligence(c, k):
         c.decouvrir("epidemie")
     elif sorte == "jours":
         c.mission["duree"] += x
+    elif sorte == "vivres":
+        if "objets" in c.vie.get("quarts", {}):
+            from . import vivres as VI
+            VI.egarer(c)
+        else:
+            c.credits = max(0, c.credits - x)
     elif sorte == "credits":
         c.credits = max(0, c.credits - x)
     elif sorte == "rel":
