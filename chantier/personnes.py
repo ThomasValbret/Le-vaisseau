@@ -378,7 +378,8 @@ def mois(c):
         f = de(c, n)
         f["confiance"] = min(1000, max(0, f["confiance"] + IDEES[f["idee"]][statut]))
         tirage = _t(c, n, "mois", c.jour)
-        if tirage % 1000 < 8 + somme(f, "ecart") * (1.5 if c.vie["fatigue"] > 50 else 1):
+        tenue = 1.5 - c.vie.get("discipline", 50) / 100  # un bord tenu fait moins d'écarts, un bord lâché en fait plus
+        if tirage % 1000 < (8 + somme(f, "ecart") * (1.5 if c.vie["fatigue"] > 50 else 1)) * tenue:
             sorte = list(MANQUEMENTS)[tirage // 1000 % len(MANQUEMENTS)]
             texte = f"{n} {MANQUEMENTS[sorte]}"
             manquements(c).append({"nom": n, "sorte": sorte, "texte": texte, "jour": c.jour})

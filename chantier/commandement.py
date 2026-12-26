@@ -9,6 +9,7 @@ from math import ceil, floor
 from . import allegeance as A
 from . import contenu as C
 from . import dossiers as D
+from . import effectifs as EF
 from . import infirmerie as INF
 from . import histoire as H
 from . import personnes as PE
@@ -132,7 +133,7 @@ def _viviers(c):
     """{id: (nom, fiche)} de ceux qui cherchent un bord ici, pendant cette escale."""
     pris = {c.capitaine["nom"], *c.equipage, *(a["nom"] for a in c.anciens), *c.perso["absents"]}
     r = {}
-    for i in range(C.LIEUX[c.lieu]["niveau"] * C.RECRUES_PAR_NIVEAU):
+    for i in range(C.LIEUX[c.lieu]["niveau"] * C.RECRUES_PAR_NIVEAU[c.rang]):
         nom, fiche = _candidat(c, i)
         if i not in c.vie.get("engages", ()) and nom not in pris:
             pris.add(nom)
@@ -203,7 +204,12 @@ def renvoyer(c, nom):
                        f"Renvoyer {nom} demande {p['influence']} crédits relationnels ({f}), vous en avez {c.relations[f]}.")
     c.relations[f] -= p["influence"]
     c.credits = max(0, c.credits - p["credits"])
-    R.reagir(c, "renvoyer", nom)
+    motif = any(m["nom"] == nom and GRAVITE.get(m["sorte"], 0) >= 3 for m in PE.manquements(c))  # le bord sait pourquoi
+    R.reagir(c, "renvoyer_motive" if motif else "renvoyer", nom)
+    if not motif:
+        amis = [n for n in c.equipage if n != nom and R.lien(c, n, nom) >= V.AMIS]
+        if amis:
+            A.grief(c, "renvoi", f"le renvoi de {nom}, sans raison", amis)
     c._quitter(nom)
     c.noter(f"{nom} quitte le bord, avec {p['credits']} crédits d'indemnité.")
     return nom
@@ -218,7 +224,7 @@ PEINES = {
     "arrets": {"nom": "Arrêts", "dur": 4, "jours": 5, "texte": "Cinq jours enfermé, et un quart à faire à sa place."},
     "retrograder": {"nom": "Perte du grade", "dur": 5, "texte": "Redevient matelot, et perd son poste."},
 }
-GRAVITE = {"absence": 2, "insolence": 2, "ivresse": 3, "bagarre": 3, "vol": 4}
+GRAVITE = {"absence": 2, "insolence": 2, "ivresse": 3, "bagarre": 3, "vol": 4, "mutinerie": 5}
 
 
 def punir(c, nom, peine, motif=None):
@@ -266,12 +272,14 @@ def mois(c):
         c.vie["discipline"] = max(0, discipline(c) - 5)
     PE.mois(c)
     R.mois(c)
+    EF.mois(c)
     _demasquer(c)
     examiner(c)
 
 
 def journee(c):
     PE.journee(c)
+    EF.jour(c)
 
 
 IMPREVUS = (
