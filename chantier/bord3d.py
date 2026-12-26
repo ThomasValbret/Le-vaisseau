@@ -21,8 +21,11 @@ from math import acos, radians, sin, sqrt
 from objets.catalogue import OBJETS
 from objets.physique import physique
 
-from .spatial3d import AXES, G, Objet, Personne, Plan3D, Vol3D, add, cross, dot, mul, norme, qrot, sub, unit
+from .spatial3d import AXES, G, Effort, Objet, Personne, Plan3D, Vol3D, add, cross, dot, mul, norme, qrot, sub, unit
 from .simulation3d import Simulation3D
+from . import composition as COMP
+from . import espace as ESP
+from .reseaux import Reseau
 from societe import orbites as R
 
 UA = 149597870700.0
@@ -707,6 +710,13 @@ def reconstruire(c, tours=None):
     plan = Plan3D.importer(plan_d)
     PA.unifier_parois(plan)
     PA.migrer_materiel(c)
+    ESP.migrer_profil(plan)
+    if ancien is not None and getattr(ancien.plan, "reseaux", None) is not None:
+        plan.reseaux = ancien.plan.reseaux
+    elif c.vie.get("reseaux"):
+        plan.reseaux = Reseau.importer(c.vie["reseaux"])
+    else:
+        plan.reseaux = Reseau()
     _accorder_montages(c, plan)
     _reprendre_prises(plan, ancien)
     if c.vie.get("prises"):
@@ -736,6 +746,7 @@ def reconstruire(c, tours=None):
     else:
         _replacer_gens(c)
     _noter_prises(c)
+    _preparer_profil(c)
     return sim
 
 
@@ -773,8 +784,65 @@ def ouvrir(c, sauve=None):
         elif not c.vie.get("prises_posees"):
             c.vie["prises_posees"] = True
         _noter_prises(c)
+        _preparer_profil(c)
         return sim
     return reconstruire(c)
+
+
+def _preparer_profil(c):
+    """Ouvre le profil de construction. Une lecture de masse n'appelle pas cette fonction."""
+    sim = getattr(c, "bord3d", None)
+    if sim is None:
+        return
+    ESP.migrer_profil(sim.plan)
+    if sim.plan.reseaux is None:
+        sauve = c.vie.get("reseaux")
+        sim.plan.reseaux = Reseau.importer(sauve) if sauve else Reseau()
+    COMP.assurer(c)
+    if sim.plan.reseaux.present():
+        COMP.declarer(c, "reseaux", "detaille")
+        c.vie["reseaux"] = sim.plan.reseaux.exporter()
+    _avancer_travaux_reseau(c, 0.0)
+
+
+def _port_de(reseau, proprietaire, domaine):
+    return next((p["id"] for p in reseau.ports.values()
+                 if p["proprietaire"] == proprietaire and p["domaine"] == domaine), None)
+
+
+def raccorder_machine(c, uid, domaine=None):
+    """Enregistre le port d'une machine. Ne la relie pas toute seule au réseau."""
+    _preparer_profil(c)
+    sim = c.bord3d
+    machine = sim.machines.get(uid)
+    if machine is None:
+        raise ValueError("Machine inconnue")
+    domaine = domaine or ("electricite" if machine.fiche.get("energie") else "liquide")
+    type_ = getattr(machine.objet, "type", "")
+    proprietaire = ("reservoir:" + uid) if str(type_).startswith("reservoir") else uid
+    existant = _port_de(sim.plan.reseaux, proprietaire, domaine)
+    if existant:
+        return existant
+    port = sim.plan.reseaux.ajouter_port(
+        proprietaire, domaine, position=sim.plan.position(machine.case), orientation=machine.objet.face)
+    c.vie["reseaux"] = sim.plan.reseaux.exporter()
+    COMP.declarer(c, "reseaux", "detaille")
+    return port
+
+
+def _avancer_travaux_reseau(c, minutes):
+    travaux = list(c.vie.get("travaux_reseau") or [])
+    if not travaux:
+        return
+    reste = []
+    for job in travaux:
+        job = dict(job)
+        job["minutes"] = float(job.get("minutes") or 0.0) - float(minutes)
+        if job["minutes"] > 1e-9:
+            reste.append(job)
+            continue
+        _poser_segment_paye(c, job)
+    c.vie["travaux_reseau"] = reste
 
 
 PILES = ("rations", "medicaments", "composants", "extincteur", "outils", "combinaison", "livres", "tissus", "dechets")
@@ -1093,6 +1161,7 @@ def avancer(c, minutes):
             raise
         reste -= h
         integrer_vol(c, h)
+        _avancer_travaux_reseau(c, h / 60.0)
     _reprendre_ergols(c)
     if c.bord3d.gaz:
         c.bord3d.stocks["air"] = _air_du_volume(c.bord3d)
@@ -1116,8 +1185,17 @@ def vue(c, connus=None, vues=None):
     if vues is not None:
         visibles = {tuple(p) for p in vues}
         feux = {case: force for case, force in feux.items() if tuple(case) in visibles}
+    reseaux = getattr(c.bord3d.plan, "reseaux", None)
+    couches = None
+    if reseaux is not None:
+        couches = {
+            "conduites": sum(1 for s in reseaux.segments.values() if s["sorte"] == "conduite" and s["etat"] >= 300),
+            "cables": sum(1 for s in reseaux.segments.values() if s["sorte"] == "cable" and s["etat"] >= 300),
+            "connexions": len(reseaux.liaisons),
+        }
     return {"temps": t["temps"], "alertes": t["alertes"], "chaleur": t["chaleur"], "energie": t["energie"],
-            "zones": t["zones"], "fuites": t["fuites"], "feux": len(feux), "gens": gens, "stocks_index": dict(c.bord3d.stocks)}
+            "zones": t["zones"], "fuites": t["fuites"], "feux": len(feux), "gens": gens, "stocks_index": dict(c.bord3d.stocks),
+            "reseaux": couches}
 
 
 def exporter(c):
@@ -1128,6 +1206,111 @@ def exporter(c):
     d["besoins_externes"] = True
     d["pas_max"] = PAS_CALME
     return d
+
+
+def _case3d(c, case):
+    if getattr(c, "bord3d", None) is None:
+        ouvrir(c)
+    if len(case) == 3:
+        return tuple(case)
+    return tuple(c.cases3d.get(tuple(case), tuple(case) + (0,)))
+
+
+COUT_INFRA = {
+    "cable": {"composants": 1, "materiau": None, "tonnes": 0.0, "minutes": 8.0, "credits": 20},
+    "conduite": {"composants": 1, "materiau": "acier", "tonnes": 0.004, "minutes": 12.0, "credits": 15},
+    "vanne": {"composants": 1, "materiau": "acier", "tonnes": 0.002, "minutes": 10.0, "credits": 25},
+    "interrupteur": {"composants": 1, "materiau": None, "tonnes": 0.0, "minutes": 6.0, "credits": 15},
+    "raccord": {"composants": 1, "materiau": "acier", "tonnes": 0.001, "minutes": 6.0, "credits": 10},
+    "traversee": {"composants": 1, "materiau": "acier", "tonnes": 0.003, "minutes": 15.0, "credits": 30},
+    "support": {"composants": 0, "materiau": "acier", "tonnes": 0.001, "minutes": 4.0, "credits": 5},
+}
+
+
+def _devis_infra(c, sorte):
+    fiche = COUT_INFRA[sorte]
+    if fiche["composants"] and OB.nombre(c, "composants") < fiche["composants"]:
+        raise ValueError("Composant absent")
+    if fiche["materiau"] and float(c.stock.get(fiche["materiau"], 0.0)) + 1e-12 < fiche["tonnes"]:
+        raise ValueError("Matière absente")
+    if c.credits < fiche["credits"]:
+        raise ValueError("Crédits insuffisants")
+    return fiche
+
+
+def _payer_infra(c, fiche):
+    if fiche["composants"]:
+        OB.consommer(c, "composants", fiche["composants"])
+    if fiche["materiau"]:
+        c.stock[fiche["materiau"]] = round(float(c.stock.get(fiche["materiau"], 0.0)) - fiche["tonnes"], 6)
+    c.credits -= fiche["credits"]
+
+
+def _poser_segment_paye(c, job):
+    plan = c.bord3d.plan
+    reseau = plan.reseaux
+    case3 = tuple(job["case"])
+    normale = tuple(job["face"])
+    sorte = job["sorte"]
+    domaine = job["domaine"]
+    a = reseau.ajouter_port(f"{sorte}:{case3}:a", domaine, position=plan.position(case3), orientation=normale,
+                            debit_max=8.0 if domaine == "electricite" else 1.5)
+    b = reseau.ajouter_port(f"{sorte}:{case3}:b", domaine, position=plan.position(case3), orientation=normale,
+                            debit_max=8.0 if domaine == "electricite" else 1.5)
+    diametre = 0.008 if sorte == "cable" else 0.04
+    masse = 0.4 if sorte == "cable" else 3.2
+    uid = reseau.ajouter_segment(sorte, domaine, a, b, float(plan.pas), diametre, masse,
+                                materiau="cuivre" if sorte == "cable" else "acier",
+                                debit_max=8.0 if domaine == "electricite" else 1.5)
+    adresse = ESP.adresse_origine(case3, plan.region_m, plan.pas)
+    reseau.placer(uid, adresse, case3)
+    PA.oublier_masse(plan)
+    c._masse_seche = None
+    c.vie["reseaux"] = reseau.exporter()
+    COMP.declarer(c, "reseaux", "detaille")
+    return uid
+
+
+def poser_infrastructure(c, sorte, case, face, domaine=None, payer=True):
+    """Prépare la pose. Au quai, le segment est posé. En vol, le travail reste engagé."""
+    if sorte not in COUT_INFRA:
+        raise ValueError("Infrastructure inconnue")
+    domaine = domaine or ("electricite" if sorte in ("cable", "interrupteur") else "liquide")
+    _preparer_profil(c)
+    plan = c.bord3d.plan
+    case3 = _case3d(c, case)
+    if ESP.etat_region(plan, case3) != "chargee":
+        raise ValueError("Région absente")
+    faces = {"sol": (0, 0, -1), "plafond": (0, 0, 1), "nord": (0, 1, 0), "sud": (0, -1, 0), "ouest": (-1, 0, 0), "est": (1, 0, 0)}
+    normale = faces.get(face, face if isinstance(face, tuple) else None)
+    if normale not in AXES:
+        raise ValueError("Face inconnue")
+    cell = plan.cases[case3]
+    surface = cell.surface(normale)
+    if surface is not None and surface.sorte == "coque" and sorte != "traversee":
+        if not plan.reseaux.traversee_presente(case3):
+            raise ValueError("Traversée de coque absente")
+    fiche = _devis_infra(c, sorte) if payer else {"minutes": 0.0, "composants": 0, "materiau": None, "tonnes": 0.0, "credits": 0}
+    if payer:
+        _payer_infra(c, fiche)
+    job = {"sorte": sorte, "case": list(case3), "face": list(normale), "domaine": domaine, "minutes": fiche["minutes"]}
+    if c.mission is None or not payer:
+        return _poser_segment_paye(c, job)
+    c.vie.setdefault("travaux_reseau", []).append(job)
+    return "travail"
+
+
+def relier_ports(c, a, b):
+    _preparer_profil(c)
+    uid = c.bord3d.plan.reseaux.relier(a, b)
+    c.vie["reseaux"] = c.bord3d.plan.reseaux.exporter()
+    return uid
+
+
+def commander_organe(c, uid, ouvert):
+    _preparer_profil(c)
+    c.bord3d.plan.reseaux.ouvrir(uid, ouvert)
+    c.vie["reseaux"] = c.bord3d.plan.reseaux.exporter()
 
 
 def peut_arriver(c):

@@ -460,8 +460,10 @@ class Simulation3D:
 
     def _cle_alimentation(self):
         """Ce qui change le service : montage, air, état, radiateurs. Pas le pas de temps."""
+        reseaux=getattr(self.plan,"reseaux",None)
+        empreinte_reseau=None if reseaux is None else (reseaux.suite,tuple(sorted((s["id"],s["ouvert"],s["etat"]) for s in reseaux.segments.values())))
         return (self.vol.attitude,self.vol.omega,self.vol.alpha,self.vol.acceleration,self.vol.position,self.vol.centre_masse,
-            self.mode_radiateurs,self.facteur_poussee,
+            self.mode_radiateurs,self.facteur_poussee,empreinte_reseau,
             tuple((m.uid,m.objet.etat,m.objet.actif,tuple(m.objet.face),m.case,self.plan.cases[m.case].etat,
                    self.respirable(m.case) if m.case in self.gaz else False) for m in self.machines.values()))
 
@@ -473,6 +475,8 @@ class Simulation3D:
         disponibles=[]
         for m in self.machines.values():
             m.service=0.;m.motif=self._compatible(m)
+            if not m.motif and not self._alimente(m):
+                m.motif="reseau coupe"
             if not m.motif:disponibles.append(m)
         prod=sum(max(0,m.fiche.get("energie",0))*m.objet.etat/1000 for m in disponibles)
         dediee=sum(m.fiche.get("energie_moteurs",0)*m.objet.etat/1000 for m in disponibles)
@@ -830,9 +834,42 @@ class Simulation3D:
             if ang:r.append(add(mul(p.axe,cos(ang)),mul(x,sin(ang))))
         return [d for d in r if self.plan.jet_libre(p.position,d)]
 
+    def _ports_domaine(self,domaine):
+        reseaux=getattr(self.plan,"reseaux",None)
+        if reseaux is None or not reseaux.present():
+            return []
+        return [p for p in reseaux.ports.values() if p["domaine"]==domaine]
+
+    def _alimente(self,machine):
+        """Sans câble enregistré, le bus simple reste le modèle déclaré."""
+        ports=self._ports_domaine("electricite")
+        if not ports:
+            return True
+        miens=[p["id"] for p in ports if p["proprietaire"]==machine.uid]
+        if not miens:
+            return True
+        sources=[p["id"] for p in ports if p["proprietaire"]!=machine.uid]
+        reseaux=self.plan.reseaux
+        return any(reseaux.relies(a,b) for a in miens for b in sources)
+
+    def _ergol_accessible(self,propulseur):
+        """Sans conduite enregistrée, la réserve agrégée reste le modèle simple."""
+        ports=self._ports_domaine("liquide")
+        if not ports:
+            return True
+        miens=[p["id"] for p in ports if p["proprietaire"]==propulseur.source]
+        if not miens:
+            return True
+        sources=[p["id"] for p in ports if str(p["proprietaire"]).startswith("reservoir")]
+        if not sources:
+            return True
+        reseaux=self.plan.reseaux
+        return any(reseaux.relies(a,b) for a in miens for b in sources)
+
     def _plafond(self,p):
         m=self.machines.get(p.source)
         if self.vol.ergols.get(p.carburant,0)<=0:return 0.
+        if not self._ergol_accessible(p):return 0.
         return m.service if m else 1.
 
     def _cle_allocation(self):

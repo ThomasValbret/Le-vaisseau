@@ -1,6 +1,8 @@
 """Noyau expérimental spatial 3D. Unités SI ; repère coque x proue -> poupe.
 
-Un voxel représente 2 m de côté. Le modèle historique reste inchangé.
+Un volume historique reste une région de 2 m. Le placement de construction
+peut être plus fin : la résolution est un paramètre du plan, pas une constante
+universelle. Le modèle historique reste inchangé.
 Le vol est local, en espace plat : relativité restreinte pour la translation,
 rotation de corps rigide newtonienne (petites vitesses périphériques).
 """
@@ -8,6 +10,8 @@ from dataclasses import dataclass, field, asdict
 from collections import deque
 from math import sqrt, hypot, sin, cos, sinh, cosh, acos, radians, pi, isfinite
 from itertools import product
+
+from .reseaux import Reseau
 
 G = 9.80665
 C = 299_792_458.0
@@ -457,6 +461,11 @@ class Plan3D:
         self.sols={}
         self.parois={}
         self.modele="garant_3d"
+        self.region_m=PAS
+        self.pas=PAS
+        self.migration_grille=None
+        self.regions_inconnues=set()
+        self.reseaux=None
 
     @classmethod
     def historique(cls,plan,gens=(),budget=0):
@@ -520,7 +529,9 @@ class Plan3D:
         # à un rayon réel si la géométrie importée ne le permet pas.
         return p
 
-    def position(self,c): return sub(mul(c,PAS),self.origine)
+    def position(self,c):
+        region=float(getattr(self,"region_m",PAS) or PAS)
+        return sub(mul(c,region),self.origine)
     def _oublier_geometrie(self):
         self._bornes=None
         self._jets={}
@@ -675,7 +686,8 @@ class Plan3D:
             cache=self._jets
             self._cases_n=len(self.cases)
         if cle in cache: return cache[cle]
-        c=mul(add(position,self.origine),1/PAS)
+        region=float(getattr(self,"region_m",PAS) or PAS)
+        c=mul(add(position,self.origine),1/region)
         jet=mul(unit(direction),-1)
         source=tuple(round(x) for x in c)
         limites=self.bornes()
@@ -701,7 +713,11 @@ class Plan3D:
         return r
 
     def exporter(self):
+        reseaux=getattr(self,"reseaux",None)
         return {"version":1,"origine":self.origine,"budget":self.budget,"masse_ajoutee":self.masse_ajoutee,"axe":self.axe,"sol":getattr(self,"sol",(0,0,1)),"sols":{str(k):list(v) for k,v in getattr(self,"sols",{}).items()},"parois":dict(getattr(self,"parois",{})),"modele":self.modele,
+                "pas":float(getattr(self,"pas",PAS) or PAS),"region_m":float(getattr(self,"region_m",PAS) or PAS),
+                "migration_grille":getattr(self,"migration_grille",None),
+                "reseaux":reseaux.exporter() if reseaux is not None else None,
                 "cases":[{"case":c,**asdict(t)} for c,t in sorted(self.cases.items())],
                 "gens":[asdict(g) for g in self.gens.values()],
                 "tambour":asdict(self.tambour) if self.tambour else None}
@@ -712,6 +728,11 @@ class Plan3D:
         p=cls(); p.origine=vec(d["origine"]); p.budget=float(d["budget"]); p.masse_ajoutee=float(d.get("masse_ajoutee",0))
         p.axe=unit(tuple(d.get("axe",(-1,0,0))));p.modele=d.get("modele","garant_3d")
         p.sol=tuple(d.get("sol",(0,0,1)))
+        p.region_m=float(d.get("region_m",PAS) or PAS)
+        p.pas=float(d.get("pas",p.region_m) or p.region_m)
+        p.migration_grille=d.get("migration_grille")
+        if d.get("reseaux"):
+            p.reseaux=Reseau.importer(d["reseaux"])
         p.sols={}
         p.parois=dict(d.get("parois") or {})
         for cle, normale in (d.get("sols") or {}).items():

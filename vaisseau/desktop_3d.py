@@ -65,7 +65,7 @@ class Toile3D(QWidget):
         self.azimut=-.82
         self.elevation=.66
         self.angle,self.niveau=coupe_du_pont(plan)
-        self.couches=dict.fromkeys(("locaux","equipage","noms","materiel","degats","detail"),True)
+        self.couches=dict.fromkeys(("locaux","equipage","noms","materiel","degats","detail","conduites","cables","connexions"),True)
         self.isoler=True
         self.profils={};self.capitaine=""
         self.connus=None
@@ -274,6 +274,17 @@ class Toile3D(QWidget):
             p.drawPolygon(q)
             if motif_ is not None:plaquer(p,q,motif_)
             self._hit.append((q,c))
+        reseaux=getattr(self.plan,"reseaux",None)
+        if reseaux is not None and (self.couches.get("conduites") or self.couches.get("cables") or self.couches.get("connexions")):
+            for seg in reseaux.segments.values():
+                if seg["etat"]<300: continue
+                if seg["sorte"]=="cable" and not self.couches.get("cables"): continue
+                if seg["sorte"]!="cable" and not self.couches.get("conduites"): continue
+                region=tuple(seg.get("region") or ())
+                if region and region in visibles:
+                    col="#c9a227" if seg["sorte"]=="cable" else "#5aa0c8"
+                    q=poly(face(region,(0,0,1),.02,.12 if seg["sorte"]=="cable" else .2))
+                    p.setBrush(QColor(col));p.setPen(QPen(QColor(col),1));p.drawPolygon(q)
         if self.selectionnee in visibles:
             c=self.selectionnee
             q=poly(face(c,n if self.mode=="coupe" else (0,0,1),.01,.5))

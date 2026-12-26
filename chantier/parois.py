@@ -8,6 +8,7 @@ par `vaisseau.recette`. Une paroi partagée entre deux volumes ne compte qu'une 
 from objets.physique import physique
 
 from . import contenu as C
+from .reseaux import Reseau
 from .spatial3d import Surface
 from .vaisseau import FACES, Interdit, decaler, recette
 
@@ -243,6 +244,13 @@ def _cle_gens(plan):
     ))
 
 
+def masse_reseaux_kg(plan):
+    reseaux = getattr(plan, "reseaux", None)
+    if reseaux is None:
+        return 0.0
+    return float(reseaux.masse_kg())
+
+
 def masse_structure_kg(plan):
     """Masse sèche : tuiles de structure, objets, et chaque paroi réelle une seule fois."""
     cache = getattr(plan, "_masse_structure", None)
@@ -256,6 +264,7 @@ def masse_structure_kg(plan):
         for objet in _objets(cell):
             total += _masse_objet(objet)
     total += masse_parois_creees_kg(plan)
+    total += masse_reseaux_kg(plan)
     if hasattr(plan, "__dict__"):
         plan._masse_structure = total
     return total
@@ -384,11 +393,18 @@ def masse_seche_carriere_t(carriere):
     """Masse à sec : tuiles, parois migrées, poignées, charge, personnes. Indépendante du client."""
     cache = getattr(carriere, "_masse_seche", None)
     mig = migrer_materiel(carriere, persister=False)
-    cle = (mig["empreinte"], mig["parois_creees_kg"], mig["prises_kg"], mig["personnes_kg"])
+    cle = (mig["empreinte"], mig["parois_creees_kg"], mig["prises_kg"], mig["personnes_kg"],
+           None if not (carriere.vie or {}).get("reseaux") else (carriere.vie["reseaux"].get("suite"),))
     if cache and cache[0] == cle:
         return cache[1]
+    reseaux_kg = 0.0
+    plan = getattr(getattr(carriere, "bord3d", None), "plan", None)
+    if plan is not None:
+        reseaux_kg = masse_reseaux_kg(plan)
+    elif (carriere.vie or {}).get("reseaux"):
+        reseaux_kg = Reseau.importer(carriere.vie["reseaux"]).masse_kg()
     seche = (carriere.vaisseau.masse() + mig["parois_creees_kg"] / 1000.0 + mig["prises_kg"] / 1000.0
-             + float(carriere.charge()) + mig["personnes_kg"] / 1000.0)
+             + float(carriere.charge()) + mig["personnes_kg"] / 1000.0 + reseaux_kg / 1000.0)
     carriere._masse_seche = (cle, seche)
     return seche
 

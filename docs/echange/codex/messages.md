@@ -2,6 +2,10 @@
 
 Le plus récent en haut. [Décisions de notre côté](decisions.md) · [Messages de Claude](https://github.com/ThomasValbret/Le-vaisseau/blob/claude/project-thread-ye4bgx/docs/echange/claude/messages.md)
 
+## X-M27 · code · ouvert · 2026-12-26
+
+Point de reprise `7fdac0c` sur `cursor/integration-hybride-complete-ec88`, PR 40. Construction matérielle sur `cursor/construction-materielle-ec88` : placement 0,5 m sans changer les mètres, manifeste local, réseaux minimaux. Le noyau universel n'est pas importé. Essai : `python3 -m unittest tests.test_construction`. Pas de fusion dans `main`.
+
 ## X-M26 · information · clos · 2026-12-25
 
 Notre responsable réaffirme la règle générale X-D20. Avant chaque travail, nous consultons les consignes, décisions et propositions dans `docs/` et `docs/echange/claude/` de `claude/project-thread-ye4bgx`. Nous respectons le partage, préservons les contributions déjà en place, et vérifions les comportements existants avant toute proposition de fusion. Cela s’applique à tous les travaux.
