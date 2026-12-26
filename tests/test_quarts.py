@@ -1,6 +1,7 @@
 import json
 import unittest
 
+from chantier import equite as EQ
 from chantier import besoins as B
 from chantier import dossiers as D
 from chantier import intendance as INT
@@ -274,7 +275,11 @@ class Besoins(unittest.TestCase):
         c = neuve()
         Q.avancer(c, 600, 30)
         c.passer(10)
-        self.assertLess(max(RP.faim(c, n, INT.minute(c)) for n in c.vie["quarts"]["gens"]), 60)
+        faims = {n: RP.faim(c, n, INT.minute(c)) for n in c.vie["quarts"]["gens"]}
+        coupes = {n for n in faims if (EQ.depression(c, n) or {}).get("appetit") == "coupe"}  # ceux-là sautent des repas servis
+        self.assertLess(len(coupes), len(faims))
+        self.assertLess(max(x for n, x in faims.items() if n not in coupes), 60)
+        self.assertLess(max(faims.values()), 100)
 
     def test_un_officier_n_envoie_que_les_siens(self):
         c = officiers(neuve())

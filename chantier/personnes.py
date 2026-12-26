@@ -380,10 +380,16 @@ def mois(c):
         tirage = _t(c, n, "mois", c.jour)
         if tirage % 1000 < 8 + somme(f, "ecart") * (1.5 if c.vie["fatigue"] > 50 else 1):
             sorte = list(MANQUEMENTS)[tirage // 1000 % len(MANQUEMENTS)]
-            texte = f"{n} {MANQUEMENTS[sorte]}"
-            manquements(c).append({"nom": n, "sorte": sorte, "texte": texte, "jour": c.jour})
-            c.noter(texte + ". À vous de voir : punir, ou laisser passer.")
+            if sorte == "vol" and "objets" in c.vie.get("quarts", {}):  # le stock baisse ; on ne l'apprend que si quelqu'un l'a vu
+                from . import equite as EQ
+                EQ.voler(c, n, None, tirage // 10000)
+            else:
+                texte = f"{n} {MANQUEMENTS[sorte]}"
+                manquements(c).append({"nom": n, "sorte": sorte, "texte": texte, "jour": c.jour})
+                c.noter(texte + ". À vous de voir : punir, ou laisser passer.")
         for s in list(f["sante"]):
+            if s == "depression" and "sante" in reste_a_decouvrir(f):
+                continue  # on ne soigne pas ce que personne n'a vu
             if soigne and SANTE[s].get("soin") and tirage // 10**6 % 12 < 3 * aptitude(c, "soins") + 1:
                 f["sante"].remove(s)
                 f["decouvert"] = [d for d in f["decouvert"] if d["sujet"] != "sante"]

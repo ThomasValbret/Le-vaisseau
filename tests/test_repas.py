@@ -4,6 +4,7 @@ import json
 import unittest
 from copy import deepcopy
 
+from chantier import personnes as PE
 from chantier import objets_bord, quarts, repas
 from chantier.carriere import Carriere
 from chantier.vaisseau import Interdit
@@ -122,6 +123,8 @@ class Repas(unittest.TestCase):
         for graine in range(12):
             c = Carriere(graine)
             c.mission = {"contenu": {}}
+            for n in c.equipage:
+                PE.de(c, n)["sante"] = []       # une dépression peut couper l'appétit : voir test_vivres
             avant = {n: p["confiance"] for n, p in c.equipage.items()}
             for jour in range(90):
                 repas.journee(c, jour, lambda n: n)
