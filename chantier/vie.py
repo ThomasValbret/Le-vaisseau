@@ -5,6 +5,7 @@ passent d'abord, les autres aident ensuite. Une tâche négligée prend du retar
 puis abîme quelque chose de réel. Travailler ensemble rapproche, ou use.
 """
 
+from . import detours as DT
 from . import contenu as C
 from . import gravite as G
 from . import infirmerie as INF
@@ -259,7 +260,7 @@ def _negligence(c, k):
         INF.marquer(c, nom, P.repos(c, nom, jours))
         c.decouvrir("epidemie")
     elif sorte == "jours":
-        c.mission["duree"] += x
+        DT.retarder(c, x)
     elif sorte == "vivres":
         if "objets" in c.vie.get("quarts", {}):
             from . import vivres as VI

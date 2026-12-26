@@ -815,6 +815,9 @@ class Allegeance(unittest.TestCase):
                         c.reporter()
                     for x in list(c.perso["a_pourvoir"]):
                         c.recruter(x["specialite"])
+                    for _ in range(12):  # les planètes peuvent être trop loin pour les vivres du bord : on attend qu'elles se rapprochent
+                        if c.empechements():
+                            c.passer(10)
                     self.assertEqual(c.empechements(), [])
                     c.partir()
                     self.finir(c)

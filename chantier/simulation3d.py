@@ -164,7 +164,9 @@ class Simulation3D:
         self._structure_vue=None
         self._alloc_cle=None
         self._alloc_cmds=None
+        self._rendement=(None,1.)
         self._alloc_erreur=0.
+        self.gyroscopes=0.   # rad/s² que les gyroscopes savent donner ; 0 : il n'y en a pas
         self._gravite_cle=None
         self._gravite={}
         self._alim_cle=None
@@ -922,7 +924,7 @@ class Simulation3D:
         self.horizon=max(HORIZON,float(pas))
 
     def arreter(self):
-        self.mode="manuel";self.commandes={p.source:(0.,p.axe) for p in self.vol.propulseurs}
+        self.mode="manuel";self.commandes={p.source:(0.,p.axe) for p in self.vol.propulseurs};self.vol.volants=ZERO
         for p in self.vol.propulseurs:p.regler(0,p.axe)
 
     def _candidats(self,p):
@@ -1114,12 +1116,41 @@ class Simulation3D:
                 total=(t0+e0,t1+e1,t2+e2,t3+e3,t4+e4,t5+e5)
                 change=max(change,abs(e0),abs(e1),abs(e2),abs(e3),abs(e4),abs(e5))
             if change<=seuil:break
+        if self.gyroscopes:   # ce que les tuyères ne savent pas tourner, les gyroscopes le tournent, plus lentement
+            bras=PRIORITE_ROTATION/longueur
+            manque=tuple(clamp((x-y)/bras,-i*self.gyroscopes,i*self.gyroscopes) for x,y,i in zip(cible[3:],total[3:],self.vol.inertie))
+            self.vol.volants=manque
+            total=(*total[:3],*(y+x*bras for y,x in zip(total[3:],manque)))
+        self._mesurer(force,poids,total)
         self.erreur_pilotage=norme(sub(cible,total))/max(1.,norme(cible))
         cmds={k:(g,d) for k,(g,d,_) in sortie.items()}
         self._alloc_cle=cle
         self._alloc_cmds=cmds
         self._alloc_erreur=self.erreur_pilotage
         return dict(cmds)
+
+    def _mesurer(self,force,poids,total):
+        """Des moteurs inégaux se brident pour garder le cap : on retient la part de leur poussée qu'ils donnent vraiment ensemble."""
+        voulue=norme(force)
+        if poids<1. or not voulue or max(norme(self.cible_rotation),norme(self.vol.omega))>1e-4:return
+        plein=ZERO
+        for p in self.vol.propulseurs:plein=add(plein,mul(unit(p.axe),p.poussee*self._plafond(p)))
+        if dot(plein,force)<.999*norme(plein)*voulue:return   # on vire encore
+        plein=norme(plein)
+        if plein<1e-9:return
+        donnee=dot(total[:3],force)/voulue
+        ancien=self.rendement()
+        if donnee<.995*min(voulue,plein):self._rendement=(self._cle_moteurs(),max(donnee/plein,ancien*.98))   # peu à peu : un pas raté ne change pas la route
+        elif ancien<1.:   # le centre de masse bouge avec les pleins : on remonte peu à peu tant que tout est donné
+            self._rendement=(self._cle_moteurs(),min(1.,max(ancien*1.005,donnee/plein)))
+
+    def _cle_moteurs(self):
+        return tuple(round(self._plafond(p),2) for p in self.vol.propulseurs)
+
+    def rendement(self):
+        """Voir _mesurer. 1 tant que rien n'est mesuré, ou dès qu'un moteur change d'état."""
+        cle,part=self._rendement
+        return part if cle==self._cle_moteurs() else 1.
 
     def part_prevue(self):
         """Part du courant qu'auraient les moteurs électriques s'ils poussaient tous à fond maintenant, moteurs coupés compris."""

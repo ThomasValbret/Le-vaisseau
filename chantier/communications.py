@@ -22,6 +22,7 @@ from societe import servitude as SV
 from technologies.bord import Refus
 from technologies.catalogue import TECHNOS
 
+from . import detours as DT
 from . import allegeance as A
 from . import carte as CA
 from . import contenu as C
@@ -567,7 +568,7 @@ def _p_otages(c, x, choix):
     if choix == "payer":
         c.credits -= _valeur(c) * 3
     if choix == "echanger":
-        c.mission["duree"] += 2
+        DT.retarder(c, 2)
     if _tirer(c, x["id"], "otages", choix) >= n:
         i, e = _combat(c)
         e["force"] = min(3, e.get("force", 0) + 1)

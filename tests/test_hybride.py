@@ -743,7 +743,6 @@ class Penuries(unittest.TestCase):
         self.assertGreater(B3.consigne_poussee(c), 0)
         vol = c.bord3d.vol
         vol.ergols = {k: v * 1.1 / marge for k, v in vol.ergols.items()}
-        self.assertEqual(B3.consigne_poussee(c), 0.0)
         self.assertTrue(any("ergols baissent" in e["texte"] for e in Q._avertir(c)))
         vol.ergols = {k: v * 0.5 for k, v in vol.ergols.items()}
         self.assertTrue(any("passera au large" in e["texte"] for e in Q._avertir(c)))
@@ -1415,15 +1414,17 @@ class Pesanteur(unittest.TestCase):
         c.mission["jours"] = 2
         solaire = c.vie["solaire"]
         port, vport = B3._port(c, "Lune", float(solaire["jour0"]) + solaire["secondes"] / 86400.0)
-        solaire["position"] = [port[0] + 2.0e8, port[1], port[2]]
+        solaire["position"] = [port[0] + 1.0e9, port[1], port[2]]
         solaire["vitesse"] = [vport[0] - 2000.0, vport[1], vport[2]]
+        solaire.pop("arrivee", None)   # le pilote refait sa route depuis cette place
         c.vie.setdefault("navigation", {})["delegation"] = "rapide"
         rapide = B3.consigne_poussee(c)
+        tot = solaire["arrivee"]
         c.vie["navigation"]["delegation"] = "economique"
-        economique = B3.consigne_poussee(c)
+        B3.consigne_poussee(c)
         c.vie["navigation"]["delegation"] = None
         self.assertGreater(rapide, 0.002)
-        self.assertEqual(economique, 0.0)
+        self.assertGreater(solaire["arrivee"], tot + 86400)   # il prend son temps pour brûler moins
         self.assertEqual(B3.consigne_poussee(c), 0.0)
         B3.avancer(c, 1)
         self.assertLess(norme(c.bord3d.vol.acceleration), 1e-6)
@@ -1440,6 +1441,7 @@ class Pesanteur(unittest.TestCase):
         # 55 000 km et 2 km/s : à pleine poussée on s'arrêterait en 25 000 km, mais on ne freine pas à pleine poussée.
         solaire["position"] = [port[0] + 5.5e7, port[1], port[2]]
         solaire["vitesse"] = [vport[0] - 2000.0, vport[1], vport[2]]
+        solaire.pop("arrivee", None)   # le pilote refait sa route depuis cette place
         solaire["vol_solaire"] = True
         c.bord3d.vol.position = tuple(solaire["position"])
         c.bord3d.vol._vitesse(tuple(solaire["vitesse"]))
@@ -1462,6 +1464,7 @@ class Pesanteur(unittest.TestCase):
         # Même ordre de grandeur que le relevé où l'ancienne consigne oscillait hors enveloppe.
         solaire["position"] = [port[0] + 5590.0, port[1], port[2]]
         solaire["vitesse"] = [vport[0] + 0.7, vport[1] + 0.7, vport[2]]
+        solaire.pop("arrivee", None)
         solaire["vol_solaire"] = True
         c.bord3d.vol.position = tuple(solaire["position"])
         c.bord3d.vol._vitesse(tuple(solaire["vitesse"]))

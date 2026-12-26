@@ -1,6 +1,7 @@
-"""Les trajets d'un moteur faible, autour du Soleil.
+"""Les trajets autour du Soleil.
 
-À un millième de g, l'attraction du Soleil pèse autant que la poussée : on ne file pas droit, on change d'orbite.
+On quitte un port qui tourne pour un autre qui tourne. L'élan reste tant qu'on ne pousse pas dans l'autre sens, et le Soleil
+courbe la route : à un millième de g il pèse autant que la poussée.
 Longueurs en m, temps en s, origine au centre du Soleil. L'année du jeu compte 360 jours : la masse du Soleil suit.
 """
 
@@ -12,7 +13,6 @@ from .spatial3d import ChampCentral, add, cross, dot, mul, norme, sub
 UA = 149597870700.0
 MU = 4 * pi ** 2 * UA ** 3 / (360 * 86400.0) ** 2
 RAYON = 6.96e8
-FAIBLE = 0.03   # m/s² : sous cette accélération, le Soleil compte autant que le moteur
 
 
 def soleil():
@@ -78,7 +78,10 @@ def joindre(p, q, dt, sens):
     if temps(haut)[1] < dt:
         return None
     y, t = temps(bas)
-    while y >= 0 and t > dt and bas > -1e6:
+    while y >= 0 and t > dt:
+        if bas < -1e5:   # si vite que le Soleil n'a pas le temps de courber la route
+            droite = mul(sub(q, p), 1 / dt)
+            return droite, droite
         bas *= 4
         y, t = temps(bas)
     for _ in range(200):
@@ -105,32 +108,68 @@ def deux_poussees(p, v, port, vport, reste, a):
 
     Chaque poussée dure ; on la remplace par un élan donné en son milieu. inf si aucun trajet ne convient.
     """
+    sens = cross(p, v)
+    r = _resoudre(p, v, port, vport, reste, a, None)
+    # Le port est derrière nous, ou presque en face : faire le tour avec les planètes peut coûter bien moins que d'aller à contresens.
+    if dot(cross(p, port), sens) < 0 or dot(p, port) < -0.8 * norme(p) * norme(port):
+        r = min(r, _resoudre(p, v, port, vport, reste, a, sens), key=lambda x: x[0] + x[1])
+    return r
+
+
+def prevoir(p, v, port, vport, reste, a, n=12):
+    """[(seconde, place)] de la route que deux_poussees a trouvée : pousser, filer, freiner. n points pour chaque partie."""
+    un, deux, dv = deux_poussees(p, v, port, vport, reste, a)
+    if un + deux > reste:   # le pilote repoussera son arrivée : en attendant, on montre l'élan
+        return [(reste * i / n, propager(p, v, reste * i / n)[0]) for i in range(1, n + 1)]
+    r, sens = [], mul(dv, 1 / (norme(dv) or 1.0))
+    for i in range(1, n + 1):
+        t = un * i / n
+        r.append((t, add(propager(p, v, t)[0], mul(sens, a * t * t / 2))))
+    p1, v1 = propager(p, v, un / 2)
+    v1 = add(v1, dv)
+    for i in range(1, n + 1):
+        t = un + (reste - un - deux) * i / n
+        r.append((t, propager(p1, v1, t - un / 2)[0]))
+    p2, v2 = propager(p1, v1, reste - (un + deux) / 2)
+    frein = sub(propager(port, vport, -deux / 2)[1], v2)
+    frein = mul(frein, 1 / (norme(frein) or 1.0))
+    for i in range(1, n + 1):
+        t = deux * (1 - i / n)
+        r.append((reste - t, add(propager(port, vport, -t)[0], mul(frein, a * t * t / 2))))
+    return r
+
+
+def _resoudre(p, v, port, vport, reste, a, sens):
+    """sens : normale du plan de vol, ou None pour prendre toujours l'arc le plus court."""
     un = deux = 0.0
     dv = (0.0, 0.0, 0.0)
-    sens = cross(p, v)
-    pas = None   # dernier changement de (un, deux)
+    trop = 0   # tours de suite où la poussée ne suffit pas
     for _ in range(40):
         vol = reste - (un + deux) / 2
-        if vol < 0.02 * reste:
-            return inf, inf, dv
         p1, v1 = propager(p, v, un / 2)
         p2, v2 = propager(port, vport, -deux / 2)
-        x = joindre(p1, p2, vol, sens)
+        x = joindre(p1, p2, vol, sens or cross(p1, p2))
         if x is None:
             return inf, inf, dv
-        dv = sub(x[0], v1)
-        neuf = norme(dv) / a, norme(sub(v2, x[1])) / a
-        ecart = neuf[0] - un, neuf[1] - deux
-        un, deux = neuf
-        if abs(ecart[0]) + abs(ecart[1]) < 1.0 + 1e-4 * (un + deux):
-            return un, deux, dv
-        if pas:
-            # Près du freinage, chaque tour ne corrige qu'un dixième de l'erreur : on prolonge la suite.
-            r = (ecart[0] * pas[0] + ecart[1] * pas[1]) / (pas[0] ** 2 + pas[1] ** 2)
-            if abs(r) < 0.98:
-                un = max(0.0, un + ecart[0] * r / (1 - r))
-                deux = max(0.0, deux + ecart[1] * r / (1 - r))
-            pas = None
+        dv, fin = sub(x[0], v1), sub(v2, x[1])
+        u, d = norme(dv) / a, norme(fin) / a
+        if abs(u - un) + abs(d - deux) < 1.0 + 1e-4 * (u + d):
+            return (u, d, dv) if u + d <= reste else (inf, inf, dv)
+        # Pousser plus longtemps raccourcit l'erre, donc change la vitesse qu'il faut prendre. En ligne droite, on sait de
+        # combien : méthode de Newton. Deux poussées opposées se gênent (c = -1), deux poussées de même sens s'épargnent.
+        c = dot(dv, fin) / (norme(dv) * norme(fin) or 1.0)
+        m, n = u / (2 * vol), d / (2 * vol)
+        det = (1 - m) * (1 - n) - c * c * m * n
+        if det <= 0.0:
+            trop += 1
+            if trop > 3:
+                return inf, inf, dv
+            un, deux = u, d
         else:
-            pas = ecart
+            trop = 0
+            e, f = u - un, d - deux
+            un, deux = un + ((1 - n) * e - c * n * f) / det, deux + ((1 - m) * f - c * m * e) / det
+        un, deux = max(0.0, un), max(0.0, deux)
+        if un + deux > reste:   # jamais plus que le temps qu'on a
+            un, deux = un * reste / (un + deux), deux * reste / (un + deux)
     return inf, inf, dv

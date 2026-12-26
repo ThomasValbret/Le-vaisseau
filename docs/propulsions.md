@@ -83,11 +83,23 @@ Trois autres ne se montent pas sur votre vaisseau : la **voile à micro-ondes**,
 
 **La date du départ compte.** Les astres tournent vraiment. La Terre et Mars sont à 0,5 ua au plus près, à 2,5 ua au plus loin. `vol` donne la distance du jour et le prochain bon moment, quand attendre raccourcit nettement la route.
 
-**Avec un moteur faible, le Soleil compte autant que lui.** Sous 0,03 m/s², le jeu calcule de vraies orbites (`chantier/transferts.py`) : une poussée au départ, une longue route sur l'erre, une poussée pour arriver. La date change alors tout. Pour La Parole, de la Lune à Mars : 194 jours et 668 t de gaz en partant au jour 18, 165 jours et 190 t au jour 600. Le port facture le gaz réellement brûlé, donc attendre une bonne date se paie en temps mais économise des crédits.
+**Aucune mission ne fixe la durée d'un trajet entre deux ports.** Elle sort du calcul de vol (`chantier/transferts.py`), le même pour tous les moteurs :
 
-Dans la partie minute par minute, le pilote vole ce même trajet et le corrige. Il vise le port là où il sera à l'arrivée.
+- l'élan se garde. Une poussée de force x pendant un temps t donne une vitesse x × t, et seule une poussée inverse la retire ;
+- on part avec la vitesse du port que l'on quitte, et il faut prendre celle du port où l'on va ;
+- les ports tournent. On vise la place où sera le port à l'arrivée, et la distance en dépend ;
+- le Soleil courbe la route de tout le monde ;
+- le moteur ne donne jamais plus que sa poussée, divisée par la masse du moment.
 
-**Se détourner** (`chantier/detours.py`) : `chiffrer(c, jours=…)` ou `chiffrer(c, ecart_km=…)` dit le retard et le gaz que coûterait un détour, ou pourquoi il est impossible, sans rien changer. `inscrire(c, devis, "l'épave")` change la route : le vaisseau va s'arrêter à côté du point visé, puis repart. Avec un moteur fort, ou sans le volume, les ergols sont brûlés d'avance et les jours ajoutés.
+La plupart des voyages ont donc trois temps : une poussée au départ, une route sur l'erre, une poussée pour arriver. La date change alors tout. Pour La Parole, de la Lune à Mars : 194 jours et 668 t de gaz en partant au jour 18, 165 jours et 190 t au jour 600. Le port facture le gaz réellement brûlé, donc attendre une bonne date se paie en temps mais économise des crédits.
+
+Dans la partie minute par minute, le pilote vole ce même trajet et le corrige. S'il n'a plus assez d'ergols pour la route prévue, il arrive plus tard, pour garder de quoi freiner. La carte et l'onglet Mission montrent ce vol réel : la place du vaisseau, la distance du port, la vitesse par rapport à lui, l'heure d'arrivée et le gaz restant (`detours.position`).
+
+**Prendre du temps en route**, c'est couper les moteurs (`detours.retarder`). Le récit dit combien de temps ils se taisent, le vol dit ce que cela coûte. Sur l'erre, rien : on garde son élan. Pendant une poussée, à peu près le temps perdu. Pendant le freinage, on ne coupe pas, car on manquerait le port : le travail se finit à quai, le vaisseau amarré. Le prix est écrit à côté du choix.
+
+**Tourner.** Les tuyères orientables tournent le vaisseau. Quand elles manquent, des gyroscopes le font, un demi-tour en dix minutes environ, sans rien jeter.
+
+**Se détourner** (`chantier/detours.py`) : `chiffrer(c, jours=…)` ou `chiffrer(c, ecart_km=…)` dit le retard et le gaz que coûterait un détour, ou pourquoi il est impossible, sans rien changer. `inscrire(c, devis, "l'épave")` change la route : le vaisseau va s'arrêter à côté du point visé, puis repart. Sans le volume du bord, les ergols sont brûlés d'avance et les jours ajoutés.
 
 ## 5. Changer en route
 
@@ -174,7 +186,11 @@ Certaines technologies permettent ce que la science actuelle ne sait pas faire :
 
 - Les moteurs connus suivent leurs vrais ordres de grandeur, sauf les électriques, plus généreux. Les théoriques sont des conventions de jeu.
 - Les pleins sont toujours complets. On ne part pas encore avec des réservoirs à moitié vides pour alléger le vaisseau.
-- La distance d'un trajet est celle des deux ports à mi-parcours, car le vaisseau garde la vitesse du monde qu'il quitte et prend celle du monde qu'il rejoint. La pesanteur du Soleil n'est calculée que pour les moteurs faibles (partie 4). Les autres filent encore droit.
+- La distance d'un trajet est celle des deux ports à mi-parcours, car le vaisseau garde la vitesse du monde qu'il quitte et prend celle du monde qu'il rejoint. Cela ne sert plus qu'aux voiles, aux lanceurs restés au port et aux voyages en plusieurs parties. Les autres suivent la partie 4.
+- Un voyage à étape et une escorte ont encore une distance fixée par la mission, et leur durée en sort. Le vaisseau ne s'arrête pas vraiment à l'étape.
+- Quitter l'orbite d'un port et s'y remettre est un temps ajouté au plan, pas un vol calculé autour de la planète.
+- Une escale en route tombe à un moment du voyage, pas à un endroit.
+- Les gyroscopes ne saturent jamais et leur courant n'est pas compté.
 - En texte, on ne change de vol qu'aux arrêts du récit. Le jeu en tuiles pourra le faire à tout moment.
 - Les quarante modèles sortent du chantier avec des moteurs à fusion ou à plasma. Les autres se montent.
 - Les indemnités suivent encore une distance moyenne, quelle que soit la date.

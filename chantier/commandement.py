@@ -6,6 +6,7 @@ se passe d'officier : il est là depuis le premier jour.
 """
 from math import ceil, floor
 
+from . import detours as DT
 from . import allegeance as A
 from . import contenu as C
 from . import dossiers as D
@@ -313,8 +314,8 @@ def imprevus(c):
         c.noter(f"{texte} {chef} {geste}.")
         return
     if jours:
-        c.mission["duree"] += jours
-    suite = f"L'IA de bord ralentit par prudence : {jours} jour(s) de plus." if jours else "L'IA de bord l'a vu trop tard."
+        cout = DT.retarder(c, jours)
+    suite = ("L'IA de bord coupe la poussée par prudence. " + (cout or f"{jours} jour(s) de plus.")) if jours else "L'IA de bord l'a vu trop tard."
     c.noter(f"{texte} {suite}")
     if choc:
         c._choc(choc)

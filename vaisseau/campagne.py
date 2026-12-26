@@ -2,6 +2,7 @@
 
 from chantier import bord3d as B3
 from chantier import contenu as C
+from chantier import detours as DT
 from chantier import psyche as PSY
 from chantier import sante as SANTE
 from chantier import machines as M
@@ -282,7 +283,7 @@ def appliquer(c, combat):
             if t["type"] in ("reacteur", "reacteur_fission", "pilotage"):
                 t["etat"] = max(t["etat"], 300)
     if retard and c.mission:
-        c.mission["duree"] += retard
+        DT.retarder(c, retard)
     c.noter(f"Combat contre un {combat.lui['nom']} : {ISSUES[combat.fin]}. "
             + (f"{combat.impacts} impacts" if combat.impacts else "Aucun impact") + (f", {len(morts)} mort(s)." if morts else "."))
     if "missiles" in (getattr(combat, "stocks", None) or {}):
@@ -382,7 +383,7 @@ def appliquer_abordage(c, a):
     if _fuites(c) > avant:
         lignes.append(f"La coque est percée. Colmater coûte {JOURS_BRECHE} jours.")
         if c.mission:
-            c.mission["duree"] += JOURS_BRECHE
+            DT.retarder(c, JOURS_BRECHE)
     lignes += _apres(c, a)
     perdu = a.fin in ("pris", "reddition")
     if a.but == "prendre" and perdu:

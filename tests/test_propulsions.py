@@ -163,7 +163,9 @@ class Voyages(unittest.TestCase):
 
     def test_le_capitaine_choisit_et_le_pilote_rattrape(self):
         c = Carriere(3)
-        self.assertEqual(c.plan(MARS)["allure"], "derive")  # la longue dérive demande trop de vivres
+        long = c.plan(MARS)
+        self.assertEqual(long["allure"], "longue_derive")  # la plus économe que les vivres permettent
+        self.assertLess(long["jours_bord"], c.autonomie(MARS))
         self.assertEqual(c.plan(c.mission_suivante())["allure"], "longue_derive")  # vers la Lune, elle passe
         c.modele = "cargo"
         self.assertEqual(c.plan(MARS)["allure"], "continue")
@@ -199,7 +201,9 @@ class Voyages(unittest.TestCase):
         m = PR.masse(c)
         equiper(c, *["reservoir_liquide"] * 4)
         self.assertGreater(PR.masse(c), m + 240)
-        self.assertGreater(c.plan(MARS)["jours"], avant["jours"])
+        apres = c.plan(MARS)
+        self.assertGreaterEqual(apres["jours"], avant["jours"])
+        self.assertGreater(apres["tonnes"]["fusion"], avant["tonnes"]["fusion"])
 
     def test_un_appoint_lance_le_vaisseau(self):
         lune = {"de": "Terre", "vers": "Lune"}
