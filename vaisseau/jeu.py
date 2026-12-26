@@ -20,6 +20,7 @@ from chantier import besoins as B
 from chantier import cameras as CAM
 from chantier import carte as CA
 from chantier import contenu as C
+from chantier import detours as DT
 from chantier import dossiers as D
 from chantier import eau as EAU
 from chantier import gravite as G
@@ -499,7 +500,7 @@ class Jeu:
                             "suites": [{"cle": f"{p['moteur']} {p['allure']}", "nom": f"{PR.PROPULSIONS[p['moteur']]['nom']}, {PR.ALLURES[p['allure']]['nom'].lower()}", "jours": p["jours"] and p["jours"] - m["jours"], "tonnes": round(sum((p.get("tonnes") or {}).values()), 1), "refus": p["refus"],
                                         "actuel": (p["moteur"], p["allure"]) == (m["plan"]["moteur"], m["plan"]["allure"])} for p in PR.suites(c)] if voyage and not e else []}
             if e:
-                r["decision"] = {"texte": e["texte"], "audiences": [{"nom": x["nom"], "dit": x["dit"], "texte": x["texte"]} for x in (m.get("audiences") or {}).get("gens", ()) if x["nom"] in c.equipage], "choix": [{"n": i, "texte": o["texte"], "combat": "combat" in o, "obstacle": x} for i, (o, x) in enumerate(c.choix(), 1)]}
+                r["decision"] = {"texte": e["texte"], "audiences": [{"nom": x["nom"], "dit": x["dit"], "texte": x["texte"]} for x in (m.get("audiences") or {}).get("gens", ()) if x["nom"] in c.equipage], "choix": [{"n": i, "texte": o["texte"], "combat": "combat" in o, "obstacle": x, "prix": DT.dire(devis) if not x and (devis := c.devis(o)) else ""} for i, (o, x) in enumerate(c.choix(), 1)]}
         else:
             attend = c.mission_suivante()
             if self.vitrine == "chantier":

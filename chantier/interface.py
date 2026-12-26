@@ -20,6 +20,7 @@ from . import amenagement as AME
 from . import besoins as B
 from . import carte as CA
 from . import contenu as C
+from . import detours as DT
 from . import dossiers as D
 from . import effectifs as EF
 from . import service as SE
@@ -570,7 +571,7 @@ def ecran_vaisseau(c, k):
 def ecran_etape(c):
     lignes = [f"--- Jour {c.jour} ---", c.etape()["texte"], ""]
     for i, (o, obstacle) in enumerate(c.choix(), 1):
-        lignes.append(f"  {i}. {o['texte']}" + ("  [combat]" if "combat" in o else "") + (f"  [{obstacle}]" if obstacle else ""))
+        lignes.append(f"  {i}. {o['texte']}" + ("  [combat]" if "combat" in o else "") + (f"  [{obstacle}]" if obstacle else f"  [{DT.dire(devis)}]" if (devis := c.devis(o)) else ""))
         effets = o["effets"].get("rel")
         if effets and c.postes.get("renseignement"):
             lignes.append("     probable : " + ", ".join(f"{f} {'+' if n > 0 else '-'}" for f, n in effets.items()))

@@ -315,39 +315,40 @@ def juger(c, numero):
 
 # --- Ce que l'on trouve en route ----------------------------------------------------------------
 def _ch(texte, demande, pour, *suites, **plus):
-    """suites : (chances sur cent, ce qui arrive, effets). Le sort est tiré au départ ; la page ne le montre pas."""
+    """suites : (chances sur cent, ce qui arrive, effets). Le sort est tiré au départ ; la page ne le montre pas.
+    detour : (jours d'approche, où l'on va). On y va vraiment, avec les ergols que cela coûte, et l'on n'apprend la suite que sur place."""
     return {"texte": texte, "demande": demande, "pour": pour, "suites": suites, **plus}
 
 
 SITUATIONS = {
     "detresse": ("Un signal de détresse, très faible, à deux jours de votre route. La balise tourne depuis des semaines. {medecin} donne peu de chances de trouver quelqu'un en vie.", (
         _ch("Se détourner", "Allez voir. Même s'il n'y a plus personne, quelqu'un doit y aller.", {"secourir": 1, "rentrer": -1, "prudence": -0.4, "morts": 0.6},
-            (18, "Deux personnes respirent encore dans le sas, serrées l'une contre l'autre. Elles ne lâchent pas la main qu'on leur tend.", {"jours": 4, "service": 10, "bouches": 2, "rel": {"ONU": 3}}),
-            (100, "Il n'y a plus d'air à bord depuis longtemps. Vous relevez les noms, et vous éteignez la balise.", {"jours": 4, "service": 3, "choc_moral": 5})),
+            (18, "Deux personnes respirent encore dans le sas, serrées l'une contre l'autre. Elles ne lâchent pas la main qu'on leur tend.", {"service": 10, "bouches": 2, "rel": {"ONU": 3}}),
+            (100, "Il n'y a plus d'air à bord depuis longtemps. Vous relevez les noms, et vous éteignez la balise.", {"service": 3, "choc_moral": 5}), detour=(2, "la balise")),
         _ch("Relayer le signal et garder le cap", "On nous attend. Relayez l'appel, quelqu'un de plus proche ira.", {"secourir": -0.5, "rentrer": 0.8, "prudence": 0.4, "devoir": 0.4},
             (35, "Un remorqueur répond qu'il s'en charge. Vous n'aurez jamais la suite.", {}), (100, "Personne ne répond à votre relais. La balise s'éteint le surlendemain.", {"choc_moral": 3})),
         _ch("Garder le cap et ne rien écrire", "Personne ne saura. Nous n'avons pas les moyens d'un détour.", {"secourir": -1, "rentrer": 0.8, "verite": -1, "devoir": -0.6},
             (100, "Le journal de bord ne dit rien. À table, on parle d'autre chose, un peu trop fort.", {"service": -2, "choc_moral": 4})))),
     "epave": ("Une épave dérive près de votre route. Le registre la dit perdue avec onze personnes. Sa soute est encore fermée.", (
         _ch("Ramener les corps", "Ramenez-les. Il y a onze familles qui n'ont reçu qu'une lettre.", {"morts": 1, "rentrer": -0.6, "gain": -0.3},
-            (100, "Onze housses dans la soute froide. Personne ne siffle plus en travaillant, et personne ne regrette.", {"jours": 2, "service": 6, "rel": {"ONU": 3}, "choc_moral": 3})),
+            (100, "Onze housses dans la soute froide. Personne ne siffle plus en travaillant, et personne ne regrette.", {"service": 6, "rel": {"ONU": 3}, "choc_moral": 3}), detour=(1, "l'épave")),
         _ch("Prendre la cargaison", "Ce qui est dans cette soute ne sert plus à personne. À nous, si.", {"gain": 1, "morts": -0.9, "prudence": -0.3, "devoir": -0.3},
-            (70, "Des pièces, en bon état. Quelqu'un a refermé les yeux du capitaine avant de sortir.", {"jours": 1, "butin": 900}), (100, "La soute était vide. Vous n'êtes pas les premiers.", {"jours": 1})),
+            (70, "Des pièces, en bon état. Quelqu'un a refermé les yeux du capitaine avant de sortir.", {"butin": 900}), (100, "La soute était vide. Vous n'êtes pas les premiers.", {}), detour=(1, "l'épave")),
         _ch("Signaler sa position et passer", "Signalez-la, et rentrons.", {"rentrer": 0.6, "prudence": 0.4, "devoir": 0.4, "morts": -0.3}, (100, "Un accusé de réception, et un numéro de dossier.", {"service": 1})))),
     "quarantaine": ("Un petit habitat demande des médicaments. Il est en quarantaine : une fièvre, trente malades, aucun médecin.", (
         _ch("Livrer au sas, sans entrer", "Donnez-leur ce qu'on peut, à travers le sas. Nous ne sommes pas obligés d'entrer.", {"secourir": 0.6, "prudence": 0.2, "rentrer": -0.3},
-            (100, "Une main gantée ramasse les caisses. On vous fait signe derrière la vitre.", {"jours": 1, "service": 4, "medicaments": 3, "rel": {"ONU": 2}})),
+            (100, "Une main gantée ramasse les caisses. On vous fait signe derrière la vitre.", {"service": 4, "medicaments": 3, "rel": {"ONU": 2}}), detour=(1.5, "l'habitat")),
         _ch("Envoyer quelqu'un soigner sur place", "Ils n'ont pas de médecin, et nous en avons. Laissez-nous y aller.", {"secourir": 1, "prudence": -1, "rentrer": -0.8},
-            (75, "Trois jours sans dormir. Vingt-huit personnes s'en sortent.", {"jours": 4, "service": 9, "medicaments": 5, "rel": {"ONU": 4}}),
-            (100, "On les a soignés. La fièvre est remontée à bord avec l'équipe.", {"jours": 5, "service": 7, "medicaments": 6, "malades": 2})),
+            (75, "Une nuit et un jour sans dormir. Vingt-huit personnes s'en sortent.", {"service": 9, "medicaments": 5, "rel": {"ONU": 4}}),
+            (100, "On les a soignés. La fièvre est remontée à bord avec l'équipe.", {"service": 7, "medicaments": 6, "malades": 2}), detour=(1.5, "l'habitat")),
         _ch("Ne pas approcher", "N'y allez pas. Une seule personne contaminée, et c'est nous qu'on laisse dehors.", {"secourir": -1, "prudence": 1, "rentrer": 0.4}, (100, "Ils ont remercié, poliment, comme on remercie quelqu'un qui n'est pas venu.", {"rel": {"ONU": -2}, "choc_moral": 3})))),
     "clandestin": ("On trouve quelqu'un derrière un panneau de la soute. Dix-sept ans, pas de papiers, et quatre jours sans manger.", (
         _ch("Garder l'enfant à bord jusqu'à l'arrivée", "C'est une bouche de plus, voilà tout. Nous avons tous eu dix-sept ans.", {"clemence": 0.8, "secourir": 0.7, "prudence": -0.4, "devoir": -0.4},
             (80, "Au bout d'une semaine, la cuisine n'a jamais été aussi propre.", {"bouches": 1}), (100, "Un matin, le coffre de la réserve est ouvert, et une portion manque. On vous regarde.", {"bouches": 2})),
         _ch("L'enfermer et prévenir les autorités", "Le règlement est clair. Si l'on commence à choisir, on ne s'arrête plus.", {"devoir": 0.9, "clemence": -0.8, "secourir": -0.3}, (100, "On vous attendra au quai. L'enfant ne pose plus de questions.", {"service": 3, "bouches": 1})),
         _ch("Le déclarer comme membre d'équipage", "Donnez-lui un nom sur le rôle. C'est une ligne, rien de plus.", {"verite": -0.8, "clemence": 1, "devoir": -0.8}, (100, "Vous écrivez une date de naissance. Elle tombe bien.", {"service": -1, "bouches": 1})))),
-    "tempete": ("Le Soleil vient de cracher une tempête. Elle sera sur vous dans dix heures. Une station abandonnée peut servir d'abri, à trois jours.", (
-        _ch("Se dérouter vers l'abri", "Prenez l'abri. Une dose reçue ne se rend pas.", {"prudence": 1, "rentrer": -0.9}, (100, "Trois jours dans une station noire. Quelqu'un a retrouvé un jeu de cartes, sans les rois.", {"jours": 3})),
+    "tempete": ("Le Soleil vient de cracher une tempête. Elle sera sur vous dans trois jours. Une station abandonnée peut servir d'abri, à deux jours.", (
+        _ch("Se dérouter vers l'abri", "Prenez l'abri. Une dose reçue ne se rend pas.", {"prudence": 1, "rentrer": -0.9}, (100, "Dix-neuf heures dans une station noire. Quelqu'un a retrouvé un jeu de cartes, sans les rois.", {}), detour=(2, "la station abandonnée")),
         _ch("Continuer, tout le monde au centre du vaisseau", "Serrons-nous au milieu et passons. Nous l'avons déjà fait.", {"prudence": -0.6, "rentrer": 0.9, "devoir": 0.3},
             (65, "Dix-neuf heures les uns contre les autres. Les compteurs restent raisonnables.", {"fatigue": 8}), (100, "Les compteurs ont chanté toute la nuit. Deux personnes vomissent au matin.", {"fatigue": 12, "malades": 2})))),
     "deserteur": ("Une navette vous demande de l'aide. Le pilote avoue vite : il a quitté une bande de pirates cette nuit, avec leur carnet de rendez-vous.", (
@@ -355,11 +356,11 @@ SITUATIONS = {
         _ch("Le livrer avec son carnet", "Il paiera ce qu'il a fait. D'autres n'ont pas eu le choix de partir la nuit.", {"clemence": -1, "devoir": 0.7, "gain": 0.3}, (100, "On vous félicite. Il n'a pas demandé pourquoi.", {"service": 6, "credits": 400})),
         _ch("Garder le carnet et le laisser repartir", "Prenez le carnet. Le reste ne nous regarde pas.", {"clemence": 0.2, "gain": 0.7, "secourir": -0.6, "devoir": -0.4}, (100, "Sa navette a pour huit jours d'air. Il le savait en partant.", {"credits": 700, "choc_moral": 2})))),
     "proces_verbal": ("Un cargo a percuté une balise et tué deux techniciens. Son capitaine vous demande de signer que vous n'avez rien vu. Vos capteurs ont tout enregistré.", (
-        _ch("Transmettre l'enregistrement", "Transmettez-le. Un faux, on le porte plus longtemps qu'un procès.", {"verite": 1, "devoir": 0.6, "morts": 0.6, "gain": -0.5, "rentrer": -0.3}, (100, "Deux familles auront une réponse. Le capitaine du cargo ne vous salue plus.", {"service": 6, "jours": 1, "rel": {"ONU": 2}})),
+        _ch("Transmettre l'enregistrement", "Transmettez-le. Un faux, on le porte plus longtemps qu'un procès.", {"verite": 1, "devoir": 0.6, "morts": 0.6, "gain": -0.5, "rentrer": -0.3}, (100, "Deux familles auront une réponse. Le capitaine du cargo ne vous salue plus.", {"service": 6, "rel": {"ONU": 2}})),
         _ch("Signer, contre dédommagement", "Cela ne les ramènera pas. Et l'argent, lui, servira.", {"verite": -1, "gain": 1, "devoir": -0.8, "morts": -0.5}, (100, "La signature est belle. Vous l'avez soignée sans savoir pourquoi.", {"credits": 1200, "service": -4})),
         _ch("Dire que l'enregistrement est illisible", "Ne nous mêlons pas de cela. On nous attend.", {"verite": -0.6, "rentrer": 0.6, "prudence": 0.3}, (100, "Personne n'insiste. C'est presque pire.", {"service": -1})))),
     "obseques": ("Un vieux navigateur que tout le monde connaissait vient de mourir à bord d'un cargo voisin. Son équipage vous invite à la cérémonie, avant de le confier au vide.", (
-        _ch("S'arrêter et y assister", "Une journée. On lui doit bien une journée.", {"morts": 1, "rentrer": -0.6, "devoir": -0.2}, (100, "Quarante personnes en silence dans une soute. Puis quelqu'un raconte une histoire drôle.", {"jours": 1, "reconfort": 4})),
+        _ch("S'arrêter et y assister", "Une journée. On lui doit bien une journée.", {"morts": 1, "rentrer": -0.6, "devoir": -0.2}, (100, "Quarante personnes en silence dans une soute. Puis quelqu'un raconte une histoire drôle.", {"reconfort": 4}), detour=(1, "l'autre cargo")),
         _ch("Envoyer un message et garder le cap", "Un message suffira. Il aurait compris, lui, qu'on ait un horaire.", {"morts": -0.5, "rentrer": 0.7, "devoir": 0.5}, (100, "Votre message est lu pendant la cérémonie, entre deux autres.", {})))),
 }
 SOUVENT = 45            # voyages sur cent où l'on croise quelque chose
@@ -381,7 +382,10 @@ def etape(c, duree):
     for i, x in enumerate(choix):
         sort = tirage(c.graine, "sort", c.jour, k, i) % 100
         suite, effets = next((s, y) for seuil, s, y in x["suites"] if sort < seuil)
-        r.append({"texte": x["texte"], "demande": x["demande"], "pour": x["pour"], "suite": suite, "effets": dict(effets)})
+        y = {"texte": x["texte"], "demande": x["demande"], "pour": x["pour"], "suite": suite, "effets": dict(effets)}
+        if "detour" in x:   # il faut y aller d'abord : la suite attend sur place
+            y |= {"suite": "", "effets": {"detour": list(x["detour"])}, "sur_place": {"texte": suite, "effets": dict(effets)}}
+        r.append(y)
     return {"moment": "route", "texte": texte.format(medecin=medecin or "Votre pilote"), "choix": r, "passe": k}
 
 

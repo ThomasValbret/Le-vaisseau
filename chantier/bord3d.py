@@ -499,8 +499,8 @@ def _omega_attitude(sim, direction, avant=None, taux=0.035, pas=1.0):
     inertie = max(sim.vol.inertie) if sim.vol.inertie else 1.0
     autorite = sum(
         p.poussee * max(norme(sub(p.position, sim.vol.centre_masse)), 1.0) * max(sin(radians(p.angle)), 0.08)
-        for p in sim.vol.propulseurs
-    )
+        for p in sim.vol.propulseurs if p.source not in sim.eteints and sim.vol.ergols.get(p.carburant, 0) > 0
+    )   # un moteur éteint ne tourne personne : le compter faisait tourner sans fin autour du cap
     alpha = 0.4 * autorite / max(inertie, 1.0)
     freinable = sqrt(max(0.0, 2.0 * alpha * angle))
     raideur = 1.0 / (4.0 * max(HORIZON, pas))

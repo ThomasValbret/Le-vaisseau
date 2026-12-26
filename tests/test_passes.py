@@ -3,6 +3,8 @@ import json
 import unittest
 from unittest.mock import patch
 
+from chantier import bord3d as B3
+from chantier import detours as DT
 from chantier import equite as EQ
 from chantier import passes as PAS
 from chantier import psyche as PSY
@@ -11,6 +13,7 @@ from chantier import vivres as VI
 from chantier.carriere import Carriere
 from chantier.missions import MISSIONS
 from chantier.vaisseau import Interdit
+from tests.aide import officiers
 from vaisseau import passerelle
 from vaisseau.jeu import Jeu
 
@@ -132,16 +135,17 @@ class Situations(Bord):
 
     def test_le_detour_prend_des_jours(self):
         c = self.bord()
-        avant = c.mission["duree"]
+        avant, devis = c.mission["duree"], c.devis(c.etape()["choix"][0])
         c.choisir(1)
-        self.assertGreaterEqual(c.mission["duree"], avant + 4)
+        self.assertGreaterEqual(devis["jours"], 1)
+        self.assertEqual(c.mission["duree"], avant + devis["jours"])
 
     def test_le_sort_varie(self):
         suites = set()
         for g in range(40):
             c = Carriere(str(g))
             with patch.object(PAS, "SOUVENT", 100), patch.object(PAS, "SITUATIONS", {"detresse": PAS.SITUATIONS["detresse"]}):
-                suites.add(PAS.etape(c, 10)["choix"][0]["suite"])
+                suites.add(PAS.etape(c, 10)["choix"][0]["sur_place"]["texte"])
         self.assertEqual(len(suites), 2)
 
     def test_un_trajet_court_reste_calme(self):
@@ -155,7 +159,82 @@ class Situations(Bord):
         PAS.plaideurs(jeu.c)
         d = jeu.etat()["decision"]
         self.assertEqual([x["nom"] for x in d["audiences"]], ["Maud"])
-        self.assertNotIn(jeu.c.etape()["choix"][0]["suite"], json.dumps(d, ensure_ascii=False))
+        self.assertNotIn(jeu.c.etape()["choix"][0]["sur_place"]["texte"], json.dumps(d, ensure_ascii=False))
+        self.assertIn("de plus", d["choix"][0]["prix"])
+        self.assertFalse(d["choix"][1].get("prix"))
+
+
+class Detours(Bord):
+    """Un détour se paie d'avance en jours et en ergols, d'après le vol, et l'on n'apprend la suite que sur place."""
+
+    def test_le_prix_ne_change_rien_et_c_est_celui_que_l_on_paie(self):
+        c = self.bord()
+        choix, avant = c.etape()["choix"][0], json.dumps(c.exporter(), sort_keys=True, default=str)
+        devis = c.devis(choix)
+        self.assertEqual(json.dumps(c.exporter(), sort_keys=True, default=str), avant)
+        self.assertGreater(sum(devis["tonnes"].values()), 0)
+        c.choisir(1)
+        for k, n in devis["tonnes"].items():
+            self.assertAlmostEqual(c.mission["brule"][k], n, places=2)
+
+    def test_sans_assez_d_ergols_on_ne_part_pas(self):
+        c = self.bord()
+        with patch.object(DT.PR, "reste", lambda c: {}), patch.object(type(c.vaisseau), "carburants", lambda v: {}):
+            if getattr(c, "bord3d", None) is not None:
+                c.bord3d.vol.ergols = dict.fromkeys(c.bord3d.vol.ergols, 0.0)
+            obstacles = [o for _, o in c.choix()]
+            self.assertTrue(obstacles[0])
+            self.assertFalse(any(obstacles[1:]))
+            with self.assertRaises(Interdit):
+                c.choisir(1)
+
+    def test_la_suite_attend_sur_place(self):
+        c = self.bord()
+        texte, etape = c.etape()["choix"][0]["sur_place"]["texte"], c.mission["etape"]
+        dit = c.choisir(1)
+        self.assertNotIn(texte, " ".join(dit))
+        self.assertIsNone(c.etape())
+        self.assertEqual(c.vie["quarts"]["voyage"]["but"], "passage")
+        c = Carriere.importer(json.loads(json.dumps(c.exporter())))   # une sauvegarde faite en chemin garde le rendez-vous
+        for _ in range(5):
+            if c.etape():
+                break
+            Q._jour(c)
+        self.assertEqual(c.etape()["texte"], texte)
+        self.assertEqual(c.mission["etape"], etape + 1)
+        c.choisir(1)
+        self.assertNotEqual((c.etape() or {}).get("texte"), texte)
+
+    def test_un_moteur_faible_y_va_vraiment(self):
+        c = officiers(Carriere("a"))
+        Q.activer(c)
+        B3.ouvrir(c)
+        for f in c.equipage.values():
+            f.update(traits=[], confiance=600)
+        with patch.object(PAS, "SOUVENT", 100), patch.object(PAS, "SITUATIONS", {"obseques": PAS.SITUATIONS["obseques"]}):
+            etape = PAS.etape(c, 20)
+        c.partir()
+        while c.etape():
+            c.choisir(next(i for i, (_, o) in enumerate(c.choix(), 1) if not o))
+        Q.avancer(c, 60, Q.PAS_MAX)
+        c.vie["quarts"]["voyage"] = None
+        c.mission["contenu"] = {**c.mission["contenu"], "etapes": [etape, *[x for x in c.mission["contenu"]["etapes"] if x["moment"] == "arrivee"]]}
+        c.mission["etape"] = 0
+        devis = c.devis(etape["choix"][0])
+        self.assertIsNone(devis["refus"])
+        self.assertIsNotNone(devis["passage"])
+        avant = c.bord3d.vol.ergols["gaz"]
+        repris = Carriere.importer(json.loads(json.dumps(c.exporter())))   # le même prix après une reprise
+        self.assertEqual(repris.devis(etape["choix"][0])["tonnes"], devis["tonnes"])
+        c.choisir(1)
+        self.assertEqual(c.bord3d.vol.ergols["gaz"], avant)   # rien n'est prélevé d'avance : le moteur le brûlera
+        for _ in range(40):
+            if c.etape():
+                break
+            Q.avancer(c, 60, Q.PAS_MAX)
+        self.assertEqual(c.etape()["texte"], etape["choix"][0]["sur_place"]["texte"])
+        self.assertNotIn("passage", c.vie["solaire"])   # rejoint : la route reprend
+        self.assertLess(c.bord3d.vol.ergols["gaz"], avant)
 
 
 class Vies(unittest.TestCase):

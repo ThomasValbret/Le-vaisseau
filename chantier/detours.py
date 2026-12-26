@@ -41,7 +41,9 @@ def chiffrer(c, jours=None, ecart_km=None):
     if (jours is None) == (ecart_km is None) or (jours or ecart_km) <= 0:
         raise ValueError("Donner jours ou ecart_km, plus grand que zéro.")
     sim, solaire = getattr(c, "bord3d", None), c.vie.get("solaire") or {}
-    if sim is not None and getattr(sim.vol, "champ", None) is not None and "arrivee" in solaire:
+    if sim is not None:
+        B3._garder_appoint(c)   # au retour d'une sauvegarde, rien n'a encore réglé les moteurs
+    if sim is not None and 0 < B3.acceleration_disponible(c) < B3.FAIBLE and "arrivee" in solaire:   # vrai aussi juste après une reprise
         return _faible(c, sim, solaire, jours, ecart_km)
     return _estime(c, jours, ecart_km)
 
@@ -116,6 +118,12 @@ def _faible(c, sim, solaire, jours, ecart_km):
             "passage": {"position": list(q), "vitesse": list(w), "secondes": t + duree, "quand": t + duree, "ensuite": arrivee + retard * JOUR}}
 
 
+def dire(devis):
+    """Le prix, en clair, à côté du choix : « 2 jours de plus, 14 t de gaz »."""
+    n = devis["jours"]
+    return ", ".join([f"{n} jour{'s' if n > 1 else ''} de plus" if n else "sans retard", *(f"{(f'{x:.0f}' if x >= 10 else f'{x:.1f}'.replace('.', ','))} t {PR.nom_carburant(k)}" for k, x in devis["tonnes"].items())])
+
+
 def inscrire(c, devis, nom="le point de rendez-vous"):
     """Change la route selon un devis de `chiffrer`, fait au même moment. Rend la ligne à montrer."""
     if devis["refus"]:
@@ -136,7 +144,8 @@ def inscrire(c, devis, nom="le point de rendez-vous"):
             brule[k] = round(brule.get(k, 0) + n, 3)
     if devis["jours"]:
         PR._decaler(c, c.mission["duree"] + devis["jours"])
-    texte = f"Cap sur {nom}. " + (f"{devis['jours']} jour{'s' if devis['jours'] > 1 else ''} de plus" if devis["jours"] else "Pas de retard") + "".join(f", {n:g} t {PR.nom_carburant(k)}" for k, n in devis["tonnes"].items()) + "."
+    prix = dire(devis)
+    texte = f"Cap sur {nom} : {prix}."
     c.noter(texte)
     return texte
 
