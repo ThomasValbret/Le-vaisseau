@@ -1650,6 +1650,9 @@ def au_port(c):
 
 def dire_distance(c):
     """Ce qui sépare le vaisseau de son port, en mots."""
+    from . import detours as DT  # il a besoin de ce fichier
+    if DT.amarre(c):
+        return "le vaisseau est à quai, et il reste du travail à y finir"
     etat = _rendez_vous(c)
     if etat is None:
         return "le vaisseau n'est pas encore au port"
