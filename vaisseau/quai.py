@@ -12,7 +12,7 @@ FAMILLES = {
     "Vivre à bord": ("couchette", "dortoir", "cabine", "chambre_commandant", "cuisine", "sanitaires", "carre", "salle_repos", "alcove", "medical", "cuve_g", "recycleur", "reserve_oxygene", "reserve_eau", "recycleur_eau", "vestiaire", "soute", "serre"),
     "Commander et travailler": ("pilotage", "commandement", "transmissions", "archive", "atelier", "capteur", "automate", "navette", "hangar"),
     "Énergie et chaleur": ("reacteur", "reacteur_fission", "centrale", "condensateurs", "coeur_antimatiere", "radiateur"),
-    "Se défendre": ("poste_tir", "poste_drones", "soute_munitions", "arme", "lance_missiles", "lance_leurres", "antimissile", "bouclier", "armurerie", "baie_intrusion"),
+    "Se défendre": ("poste_tir", "poste_drones", "magasin_munitions", "arme", "lance_missiles", "lance_leurres", "antimissile", "bouclier", "armurerie", "baie_intrusion"),
 }
 APPORTS = {"energie": "énergie {:+}", "energie_moteurs": "énergie des moteurs {:+}", "evacue": "évacue {} de chaleur", "chaleur": "chauffe de {}", "poussee": "poussée {} kN", "jet": "poussée {} kN", "lateral": "translation {} kN",
            "air": "air pour {}", "couchages": "{} couchages", "passagers": "{} passager", "rations": "{} rations", "nourrit": "nourrit {} personne", "hygiene": "hygiène pour {}", "reunit": "réunit {} personnes",

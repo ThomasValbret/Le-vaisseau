@@ -28,8 +28,8 @@ def abimer(v, *types, etat=0):
 class Plan(unittest.TestCase):
     def test_le_depart_porte_ses_armes_et_leurs_postes(self):
         v = Vaisseau.depart()
-        n = {k: v.nombre(k) for k in ("lance_missiles", "arme", "lance_leurres", "soute_munitions", "hangar", "poste_tir", "poste_drones")}
-        self.assertEqual(n, {"lance_missiles": 2, "arme": 1, "lance_leurres": 1, "soute_munitions": 1, "hangar": 1, "poste_tir": 2, "poste_drones": 1})
+        n = {k: v.nombre(k) for k in ("lance_missiles", "arme", "lance_leurres", "magasin_munitions", "hangar", "poste_tir", "poste_drones")}
+        self.assertEqual(n, {"lance_missiles": 2, "arme": 1, "lance_leurres": 1, "magasin_munitions": 1, "hangar": 1, "poste_tir": 2, "poste_drones": 1})
         bord = armes_du_bord(Carriere(3).exporter())
         self.assertEqual((bord["tubes"], bord["montures"]), (6, ["canon_court"]))
 
@@ -116,7 +116,7 @@ class Reserve(unittest.TestCase):
         c.credits = 5000
         MU.acheter(c)
         abimer(c.vaisseau, "lance_missiles")
-        self.assertEqual(equiper(c.exporter())[1]["missiles"], C.TUILES["soute_munitions"]["missiles"])
+        self.assertEqual(equiper(c.exporter())[1]["missiles"], C.TUILES["magasin_munitions"]["missiles"])
 
     def test_un_ancien_vaisseau_garde_ses_caisses_et_ses_deux_tubes(self):
         ancien_vaisseau(self)

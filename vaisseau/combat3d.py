@@ -50,7 +50,7 @@ class Combat3D(Bataille):
                     **{k:clamp(au_combat(f,k,talent if metier in ms else PROFANE)*facteur) for k,ms in METIERS.items()}}}
         p.pieces=int(s.stock("composants"))
         self.ids_montures=[m.uid for m in s.machines.values() if CAP.porte(m.fiche,"arme",m.objet.type,("arme",))]
-        self.ids_tubes=[m.uid for m in s.machines.values() if m.objet.type!="soute_munitions" and CAP.porte(m.fiche,"missiles",m.objet.type,("lance_missiles",)) for _ in range(3)]
+        self.ids_tubes=[m.uid for m in s.machines.values() if m.objet.type!="magasin_munitions" and CAP.porte(m.fiche,"missiles",m.objet.type,("lance_missiles",)) for _ in range(3)]
         self.ids_radiateurs=[m.uid for m in s.machines.values() if m.fiche.get("evacue")]
         def n(champ, repli):
             return sum(m.capable and CAP.porte(m.fiche, champ, m.objet.type, repli) for m in s.machines.values())
@@ -75,7 +75,7 @@ class Combat3D(Bataille):
             # ne les remplace pas quand la conversion n'a pas encore de machine d'arme.
             hist=armes_du_bord(carriere.exporter(),SA.titres(carriere.societe,SA.BORD))
             armes_migrees=any(CAP.porte(m.fiche,"arme",m.objet.type,("arme",)) for m in s.machines.values())
-            tubes_migres=any(m.objet.type!="soute_munitions" and CAP.porte(m.fiche,"missiles",m.objet.type,("lance_missiles",)) for m in s.machines.values())
+            tubes_migres=any(m.objet.type!="magasin_munitions" and CAP.porte(m.fiche,"missiles",m.objet.type,("lance_missiles",)) for m in s.machines.values())
             hangars_migres=any(CAP.porte(m.fiche,"drones",m.objet.type,("hangar",)) for m in s.machines.values())
             # Une machine absente n'est pas une machine détruite. On ne reprend
             # le catalogue historique que tant que le volume n'a pas encore l'arme.

@@ -108,7 +108,7 @@ def armes_du_bord(d, titres=()):
     sues = connues(d)
     lanceurs, tourelles = n.get("lance_missiles", 0), n.get("arme", 0)
     # Sans soute à munitions, un ancien vaisseau garde deux tubes dans sa coque.
-    tubes = 3 * lanceurs + (0 if any(t["type"] == "soute_munitions" for t in v["tuiles"]) else 2)
+    tubes = 3 * lanceurs + (0 if any(t["type"] == "magasin_munitions" for t in v["tuiles"]) else 2)
     if tir_muet(v["tuiles"]):
         tubes = tourelles = 0
     voulu = armement(d)

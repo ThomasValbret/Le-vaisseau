@@ -160,7 +160,7 @@ class Vues:
             boite(.13,.16,.64,.68,"#687686")
             boite(.70,.10,.17,.80,"#ffab5e")
             boite(.84,.24,.10,.52,"#fbe4ab")
-        elif k in ("siege","soute","coffre_blinde","armurerie","soute_munitions","hangar","navette"):
+        elif k in ("siege","soute","coffre_blinde","armurerie","magasin_munitions","hangar","navette"):
             c = "#aa8ab8" if k=="siege" else "#c59b5f"
             boite(.16,.14,.68,.72,c)
             trait(.16,.50,.84,.50,"#655743",2)

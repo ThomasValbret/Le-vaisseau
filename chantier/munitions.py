@@ -17,11 +17,11 @@ PASSERELLE = 650         # ce que vaut un tir, ou un drone, mené depuis la pass
 def places(tuiles, bonus=0, soute=True):
     """{genre: nombre} que ces tuiles portent. bonus : % des technologies, pour les missiles. soute=False : sans les râteliers vides au départ."""
     tuiles = list(tuiles)
-    r = {k: 0 if any(t["type"] == "soute_munitions" for t in tuiles) else n for k, n in BASE.items()}
+    r = {k: 0 if any(t["type"] == "magasin_munitions" for t in tuiles) else n for k, n in BASE.items()}
     for t in tuiles:
         if t["etat"] >= SEUIL_MARCHE:
             for k in GENRES:
-                if soute or t["type"] != "soute_munitions" or k == "antimissiles":
+                if soute or t["type"] != "magasin_munitions" or k == "antimissiles":
                     r[k] += C.TUILES.get(t["type"], {}).get(k, 0)
     r["missiles"] = round(r["missiles"] * (1 + max(-60, bonus) / 100))
     return r
