@@ -181,6 +181,7 @@ class Rendu {
     this._coque(g, zone, t);
     for (const [x, y, s, e] of this._cases(zone)) {
       if (s) { const m = this._materiau(s); carre(g, x * t, y * t, t, t, SOL.has(s.type) ? this._sol(this.piece(x, y), s) : s.type === "porte" || s.type === "sas" ? "#e0a25a" : m.mur[0]); }
+      if (s && (s.trappe || s.type === "echelle")) carre(g, x * t, y * t, t, t, "#e6c66a");
       if (e) { const r = Math.max(1, Math.floor(t * .14)); carre(g, x * t + r, y * t + r, t - 2 * r, t - 2 * r, (EQUIPEMENTS[e.type] || ["#c59b5f"])[0]); }
       if ((e || s).etat < ABIME) carre(g, x * t, y * t, t, t, (e || s).etat < HORS_USAGE ? "#ff4a2ccc" : "#ff7d5c66");
     }
@@ -192,11 +193,32 @@ class Rendu {
       if (p) { g.globalAlpha = .4; carre(g, X, Y, t, t, this._sol(p, s)); g.globalAlpha = 1; }
       const casse = v.etat < HORS_USAGE;
       if (e) signe((EQUIPEMENTS[e.type] || [0, "■"])[1], x, y, casse ? "#ff6a48" : (EQUIPEMENTS[e.type] || ["#c59b5f"])[0], true);
+      else if (s.trappe && SOL.has(s.type)) signe("▼", x, y, casse ? "#ff6a48" : "#e6c66a", true);
       else if (SOL.has(s.type)) signe(casse ? "≈" : s.type === "chassis" ? "," : [".", ",", "·", "'"][Math.floor(bruit(x, y) * 4)], x, y, casse ? "#ff6a48" : "#8f8896", casse);
       else if (s.type === "echelle") signe("H", x, y, casse ? "#ff6a48" : "#e6c66a", true);
       else if (s.type === "porte" || s.type === "sas") signe(s.type === "sas" ? "╬" : "┼", x, y, casse ? "#ff6a48" : "#d9a066", true);
       else { carre(g, X, Y, t, t, this._materiau(s).mur[2]); signe("▓", x, y, casse ? "#ff6a48" : this._materiau(s).mur[0]); }
     }
+  }
+  _echelle(g, X, Y, t) {
+    carre(g, X, Y, t, t, "#6c6a78"); rond(g, X + t * .12, Y + t * .1, t * .76, t * .8, t * .1, "#1b1822"); for (const u of [.28, .66]) carre(g, X + t * u, Y + t * .06, t * .06, t * .88, "#e6c66a"); for (let i = 0; i < 5; i++) carre(g, X + t * .28, Y + t * (.16 + i * .165), t * .44, t * .05, "#e6c66a");
+  }
+  /* Par où l'on change d'étage : redessiné par-dessus le voile, car on connaît son vaisseau même là où personne ne regarde */
+  passages() {
+    const {g, T: t} = this;
+    for (const s of this.tuiles) {
+      if (s.couche !== "structure" || s.etat < ABIME || this.e(s.x, s.y) || !(s.trappe || s.type === "echelle")) continue;
+      const X = this.px(s.x), Y = this.py(s.y), monte = s.type === "echelle";
+      if (t < LOIN * this.dpr) carre(g, X, Y, t, t, "#e6c66a");
+      else if (this.style === "tuiles") glyphe(g, monte ? "H" : "▼", X + t * .5, Y + t * .54, t, "#e6c66a", true);
+      else if (monte) this._echelle(g, X, Y, t); else this._trappe(g, X, Y, t);
+    }
+  }
+  /* L'arrivée d'une échelle : un trou bordé de jaune, et le haut des montants qui en sort */
+  _trappe(g, X, Y, t) {
+    rond(g, X + t * .08, Y + t * .08, t * .84, t * .84, t * .1, "#e6c66a"); rond(g, X + t * .16, Y + t * .16, t * .68, t * .68, t * .06, "#1b1822");
+    for (const u of [.32, .62]) carre(g, X + t * u, Y + t * .4, t * .06, t * .44, "#e6c66a");
+    for (const v of [.5, .66]) carre(g, X + t * .32, Y + t * v, t * .36, t * .05, "#e6c66a");
   }
   _leche(g, zone, t) {
     this._coque(g, zone, t); const cases = [...this._cases(zone)];
@@ -208,10 +230,11 @@ class Rendu {
       else if (s.materiau === "regolithe") for (let i = 0; i < 4; i++) disque(g, X + bruit(x, y, i + 20) * t, Y + bruit(x, y, i + 30) * t, t * (.03 + bruit(x, y, i) * .05), i & 1 ? "#00000026" : "#ffe6c52b");
       else if (s.materiau === "composite") { g.strokeStyle = "#ffffff12"; g.lineWidth = t * .05; g.beginPath(); for (let i = 0; i < 4; i++) { g.moveTo(X + i * t / 4, Y + t); g.lineTo(X + (i + 1) * t / 4, Y); } g.stroke(); }
       else { carre(g, X, Y, t, t * .05, "#ffffff12"); carre(g, X, Y, t * .05, t, "#ffffff12"); carre(g, X, Y + t * .95, t, t * .05, "#00000024"); }
-      if (bruit(x, y, 4) > .8) carre(g, X, Y, t, t, "#0000000f"); }
+      if (bruit(x, y, 4) > .8) carre(g, X, Y, t, t, "#0000000f");
+      if (s.trappe) this._trappe(g, X, Y, t); }
     // Parois : dessus clair, face sombre, ombre portée sur le sol
     for (const [x, y, s] of cases) { if (!s || SOL.has(s.type)) continue; const X = x * t, Y = y * t, [haut, reflet, face] = this._materiau(s).mur, passe = s.type === "porte" || s.type === "sas";
-      if (s.type === "echelle") { carre(g, X, Y, t, t, "#6c6a78"); rond(g, X + t * .12, Y + t * .1, t * .76, t * .8, t * .1, "#1b1822"); for (const u of [.28, .66]) carre(g, X + t * u, Y + t * .06, t * .06, t * .88, "#e6c66a"); for (let i = 0; i < 5; i++) carre(g, X + t * .28, Y + t * (.16 + i * .165), t * .44, t * .05, "#e6c66a"); continue; }
+      if (s.type === "echelle") { this._echelle(g, X, Y, t); continue; }
       if (passe) { const v = this.mur(x, y - 1) && this.mur(x, y + 1), c = s.type === "sas" ? "#f0c75e" : "#e0a25a"; carre(g, X, Y, t, t, "#37323d"); if (v) { carre(g, X, Y, t, t * .14, c); carre(g, X, Y + t * .86, t, t * .14, c); carre(g, X + t * .46, Y + t * .14, t * .08, t * .72, "#1f1b25"); } else { carre(g, X, Y, t * .14, t, c); carre(g, X + t * .86, Y, t * .14, t, c); if (s.type === "sas") carre(g, X + t * .14, Y + t * .46, t * .72, t * .08, "#1f1b25"); }
         if (s.type === "sas") { g.fillStyle = "#f0c75e"; for (let i = 0; i < 3; i++) g.fillRect(X + t * (.2 + i * .23), Y + t * .2, t * .12, t * .12); } continue; }
       carre(g, X, Y, t, t, haut); if (!this.mur(x, y - 1)) carre(g, X, Y, t, t * .12, reflet);

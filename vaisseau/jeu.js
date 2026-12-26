@@ -398,7 +398,7 @@ function dessinerBord() {
   if (etat.vitrine && etat.vitrine !== "flotte") return dessinerChantier();
   const {g, T} = rendu, loin = T < LOIN * rendu.dpr;
   if (!loin) { const vues = {}; for (const p of etat.objets.piles.filter(p => surEtage(p.case))) { const c = p.case.join(), n = vues[c] = (vues[c] || 0) + 1; if (p.range && n > 2) continue; dessinerObjet(g, p.objet, rendu.px(p.case[0] + (p.range ? .28 + .44 * (n - 1) : .5)), rendu.py(p.case[1] + (p.range ? .97 : .9)), p.range ? T * .52 : T, p.nombre); } }
-  dessinerVoile();
+  dessinerVoile(); rendu.passages();
   const pile = new Map();
   for (const g of [...etat.gens].sort((a, b) => (gens[a.nom]?.y || 0) - (gens[b.nom]?.y || 0))) { const p = gens[g.nom]; if (!p || p.z !== etage) continue; const cle = Math.round(p.x) + "," + Math.round(p.y), n = pile.get(cle) || 0; pile.set(cle, n + 1);
     if (!g.vu) silhouette(g, p, n); else if (!p.route.length) { rendu.g.globalAlpha = g.nom === choisi ? .6 : .28; silhouette(g, p, n); rendu.g.globalAlpha = 1; } }
@@ -414,7 +414,10 @@ function cliquer(x, y) {
   if (deplace != null) { const id = deplace; deplace = null; menu.hidden = true; ranger(id, {case: caseIci(a, b)}); return; }
   const r = [];
   for (const g of ici) r.push(bouton(`Voir ${g.nom}`, () => choisir(g.nom)));
-  if (t) { r.push(el("span", {className: "doux", textContent: `${t.nom}, ${pct(t.etat)}`})); const ordre = (quoi, ensuite) => { menu.hidden = true; homme("ordonner", choisi, {ordre: {quoi, case: caseIci(a, b)}, ensuite}); };
+  if (t) { r.push(el("span", {className: "doux", textContent: `${t.nom}, ${pct(t.etat)}`}));
+    if (rendu.s(a, b)?.trappe) r.push(bouton("Trappe : voir l'étage du dessous", () => changerEtage(etage - 1)));
+    if (rendu.s(a, b)?.type === "echelle") r.push(bouton("Échelle : voir l'étage du dessus", () => changerEtage(etage + 1)));
+    const ordre = (quoi, ensuite) => { menu.hidden = true; homme("ordonner", choisi, {ordre: {quoi, case: caseIci(a, b)}, ensuite}); };
     if (rendu.s(a, b)?.franchissable) r.push(bouton(`${choisi} : aller ici`, () => ordre("aller")), bouton(`${choisi} : y aller ensuite`, () => ordre("aller", true)));
     if (t.etat < (t.type === "recycleur" ? 850 : 600)) r.push(bouton(`${choisi} : réparer`, () => ordre("reparer")), bouton(`${choisi} : réparer ensuite`, () => ordre("reparer", true))); }
   for (const p of etat.objets.piles.filter(p => p.case[0] === a && p.case[1] === b && surEtage(p.case))) r.push(el("span", {className: "doux", textContent: `${p.nom} × ${p.nombre}, ${pct(p.etat)}`}), p.range ? null : bouton(`${choisi} : ranger`, () => { menu.hidden = true; ranger(p.id); }));

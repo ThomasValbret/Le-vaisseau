@@ -44,6 +44,16 @@ class Coques(unittest.TestCase):
         c = Carriere(3)
         self.assertEqual(Carriere.importer(json.loads(json.dumps(c.exporter()))).vaisseau.exporter(), d)
 
+    def test_chaque_echelle_montre_ou_elle_debouche(self):
+        vus = 0
+        for v in (Carriere(3).vaisseau, *(F.composer(m) for m in F.MODELES)):
+            tuiles = [t for t in v.exporter()["tuiles"] if t["couche"] == "structure"]
+            echelles = {(t["x"], t["y"], t.get("z", 0) + 1) for t in tuiles if t["type"] == "echelle"}
+            self.assertEqual({(t["x"], t["y"], t.get("z", 0)) for t in tuiles if t.get("trappe")}, echelles)
+            self.assertFalse([c for c in echelles if v.cases[c]["equipement"]])   # rien ne la cache
+            vus += bool(echelles)
+        self.assertGreater(vus, 25)
+
     def test_les_etages_se_gardent_dans_la_sauvegarde(self):
         v = F.composer("ishtar")
         self.assertTrue(v.tambours)

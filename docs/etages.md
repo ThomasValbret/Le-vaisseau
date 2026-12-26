@@ -13,7 +13,7 @@ Ce que lit un affichage, et ce que le jeu en fait. Code : `chantier/vaisseau.py`
 | Poussée | `axe` : `[-1,0,0]` pour une coque couchée (la proue à gauche), `[0,0,1]` pour une tour |
 | Pose | `tuiles[].face` : `plafond`, `nord`, `est`, `sud`, `ouest` (absent pour le sol) |
 | Montage | `tuiles[].config` : `sanglee`, `renforcee`, `cardan`, `integrale` (absent pour `fixe`), voir `objets/configurations.py` |
-| Passage | une tuile `echelle` (symbole `h`) relie son étage à celui du dessus |
+| Passage | une tuile `echelle` (symbole `h`) relie son étage à celui du dessus. La case où elle débouche porte `trappe: true` dans l'export, et s'affiche comme une trappe jaune |
 | Tambours | `tambours` : `[{etages: [bas, haut], axe, rayon, tours_minute, g}]` |
 | Tuyères | `tuyeres` : `[{case, angle_max, sens}]`, `sens` étant la direction du jet |
 | Rétrofusées | `retrofusees` : `[{case, dir}]`, `dir` allant vers le dehors |
