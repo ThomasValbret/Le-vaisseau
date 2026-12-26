@@ -159,6 +159,8 @@ class Jeu:
         if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= MINUTES_MAX:
             raise Interdit("Durée impossible.")
         self._au_calme()
+        if self.c.capitaine["nom"] not in self.c.vie["quarts"]["gens"]:
+            raise Interdit("Plus personne n'est en vie à bord. Reprenez une sauvegarde ou commencez une autre partie.")
         avant = ondes.ouvertes(self.c)
         self.evenements = Q.avancer(self.c, n, 1 if n <= 30 else 10 if n <= 120 else Q.PAS_MAX)   # de près, à la minute ; en voyage, par pas
         self.evenements += ondes.nouvelles(self.c, avant)
@@ -571,10 +573,11 @@ class Jeu:
         r = {"nom": nom, "grade": f["grade"], "specialite": f["specialite"], "postes": list(postes.values()), "dossier": dossier, "gestion": passerelle.personne(c, nom), "case": g["case"], "trace": g["trace"], "fait": Q.decrire(c, nom),
                 "ordre": g["ordre"] and dire_ordre(g["ordre"]), "file": [dire_ordre(o) for o in g["file"]], "en_chemin": [dire_ordre(m["ordre"]) for m in g["messages"]],
                 "taches": g["taches"], "quart": g["quart"], "moment": Q.moment(c, nom), "repos": INF.jours(c, nom), "canal": moyen, "delai": delai,
-                "porte": g.get("porte") and {"objet": g["porte"]["objet"], "nom": OB.fiche(g["porte"]["objet"]).nom, "nombre": g["porte"]["nombre"]}, "vu": None}
+                "porte": g.get("porte") and {"objet": g["porte"]["objet"], "nom": OB.fiche(g["porte"]["objet"]).nom, "nombre": g["porte"]["nombre"]}, "vu": None,
+                "signes": INF.signes(c, nom), "diagnostics": INF.diagnostics(c, nom)}
         if vu:   # hors de vue : on garde la dernière image, et rien de ce qui se passe depuis
             quand = f"{vu['minute'] // 60:02} h {vu['minute'] % 60:02}" + ("" if vu["jour"] == c.jour else f", jour {vu['jour']}")
-            r.update(case=vu["case"], trace=[], porte=None, vu=quand, repos=vu.get("repos", r["repos"]),
+            r.update(signes=[], case=vu["case"], trace=[], porte=None, vu=quand, repos=vu.get("repos", r["repos"]),
                      fait=f"Hors de vue depuis {quand}. Dernière image : {lieux.get(tuple(vu['case']), 'une porte').lower()}")
         return r
 

@@ -179,7 +179,7 @@ function afficherBord() {
   if (onglet === "chantier") maj("panneau", [onglet, e.chantier, e.credits, pose], panneauChantier);
   else if (onglet === "flotte") maj("panneau", [onglet, e.flotte, e.vitrine], panneauFlotte);
   else if (onglet === "commandement") maj("panneau", [onglet, e.capitaine, e.grade, e.mission, e.port, e.repas, e.gravite, e.besoins, e.bilan, e.console.at(-1), e.officiers, e.objets.alarmes, commun, e.passerelle, e.bord3d], commandement);
-  else if (onglet === "equipage") maj("panneau", [onglet, choisi, e.infirmerie, e.besoins, e.gens.map(g => [g.nom, g.fait, g.postes, g.repos, g.vu])], listeEquipage);
+  else if (onglet === "equipage") maj("panneau", [onglet, choisi, e.infirmerie, e.besoins, e.gens.map(g => [g.nom, g.fait, g.postes, g.repos, g.vu, g.signes])], listeEquipage);
   else if (onglet === "dossier") { const g = personne(choisi); maj("panneau", [onglet, {...g, case: 0, trace: 0}, e.taches, e.elan.gens, {...e.passerelle, vivier: 0}], () => dossier(g)); }
   else if (onglet === "vivier") maj("panneau", [onglet, e.passerelle, e.credits, e.lieu], panneauVivier);
   else if (onglet === "travail") maj("panneau", [onglet, e.travail, e.rythme], travail);
@@ -194,10 +194,20 @@ function afficherBord() {
   fil("fil", [...e.journal.slice(-12).map(t => [t, "doux"]), ...notes.slice(-40)]);
 }
 const choisir = (nom, voir = true) => { choisi = nom; const g = etat.gens?.find(g => g.nom === nom); if (g) changerEtage(etageDe(g.case)); if (voir) onglet = "dossier"; $("menu").hidden = true; sale = true; afficher(); };
+const premiere = t => t.charAt(0).toUpperCase() + t.slice(1);
+function sante(g) {   // ce que l'on voit de cette personne, puis ce que l'examen a établi
+  const r = g.signes.map(s => el("p", {className: s.grave ? "mal" : "", textContent: premiere(s.texte) + "."}));
+  if (g.vu) r.push(el("p", {className: "doux", textContent: "Hors de vue : on ne sait pas comment va cette personne."}));
+  else if (!r.length) r.push(el("p", {className: "doux", textContent: g.repos ? "Rien de visible, mais il faut du repos." : "Rien d'inquiétant à voir."}));
+  if (g.diagnostics === null) r.push(el("p", {className: "doux", textContent: "Le médecin a un avis, et le garde : secret médical."}));
+  else if (g.diagnostics.length) r.push(el("p", {}, el("b", {textContent: "Examen : "}), g.diagnostics.join(" ; ") + "."));
+  else if (g.repos) r.push(el("p", {className: "doux", textContent: "Pas encore d'examen. Envoyez quelqu'un soigner cette personne."}));
+  return [el("h3", {textContent: "Santé"}), ...r];
+}
 function infirmerie() {
   const i = etat.infirmerie; if (!i.patients.length) return [];
   const alites = i.patients.filter(p => p.lit), r = [el("h2", {textContent: `Infirmerie : ${alites.length} sur ${i.lits} lit${i.lits > 1 ? "s" : ""}` + (i.poses > i.lits ? `, ${i.poses - i.lits} hors service` : "")})];
-  for (const p of i.patients) r.push(el("div", {className: "ligne"}, el("span", {style: "flex:1"}, el("b", {textContent: p.nom}), ` ${p.jours} jours, ${p.arrive ? "sur" : "attendu sur"} ${p.ou.replace(/^à même /, "")}. `, el("span", {className: p.vu ? "doux" : "mal", textContent: p.vu ? "Soigné·e aujourd'hui." : "Sans soin aujourd'hui."}), p.infection ? el("span", {className: "mal", textContent: ` Infection, ${pct(p.infection)}.`}) : ""),
+  for (const p of i.patients) r.push(el("div", {className: "ligne"}, el("span", {style: "flex:1"}, el("b", {textContent: p.nom}), ` ${p.jours} jours, ${p.arrive ? "sur" : "attendu sur"} ${p.ou.replace(/^à même /, "")}. `, el("span", {className: p.vu ? "doux" : "mal", textContent: p.vu ? "Soigné·e aujourd'hui." : "Sans soin aujourd'hui."}), p.infection ? el("span", {className: "mal", textContent: ` Infection, ${pct(p.infection)}.`}) : "", ...(g => g && g.signes.length ? [el("br"), el("span", {className: g.signes.some(s => s.grave) ? "mal" : "doux", textContent: premiere(g.signes.map(s => s.texte).join(", ")) + "."})] : [])(personne(p.nom))),
     p.lit ? bouton("Libérer le lit", () => homme("aliter", p.nom, {lit: false})) : alites.length < i.lits ? bouton("Donner un lit", () => homme("aliter", p.nom)) : alites.map(x => bouton(`Prendre le lit de ${x.nom}`, () => homme("aliter", p.nom, {a_la_place: x.nom})))));
   return [...r, el("p", {className: "doux", textContent: "Le médecin fait sa tournée seul. Pour envoyer quelqu'un d'autre, ouvrez son dossier."})];
 }
@@ -222,7 +232,7 @@ function dossier(g) {
     el("span", {className: "doux", textContent: {"de vive voix": "dans la même pièce", intercom: "joignable à l'intercom", messager: `il faut envoyer quelqu'un : ${g.delai} min`}[g.canal]})));
   else r.push(el("div", {className: "ligne"}, bouton("Réunir l'équipage ici", () => homme("reunir")), el("span", {className: "doux", textContent: "Cliquez une case du plan pour vous déplacer."})));
   if (g.porte) r.push(el("p", {textContent: `Porte : ${g.porte.nom.toLowerCase()}` + (g.porte.nombre > 1 ? ` × ${g.porte.nombre}` : "")}));
-  r.push(el("h3", {textContent: "Ordres"}));
+  r.push(...sante(g), el("h3", {textContent: "Ordres"}));
   const ordres = [g.ordre && `En cours : ${g.ordre}`, ...g.en_chemin.map(o => `En route vers ${g.nom} : ${o}`)].filter(Boolean);
   r.push(...(ordres.length ? ordres.map(o => el("p", {textContent: o})) : [el("p", {className: "doux", textContent: "Aucun ordre particulier : l'horaire et les tâches confiées suffisent."})]));
   g.file.forEach((o, i) => r.push(el("div", {className: "ligne"}, el("span", {style: "flex:1", textContent: `${i + 1}. ${o}`}), bouton("↑", () => homme("deplacer", g.nom, {i, j: i - 1}), {disabled: !i, "aria-label": "Avancer dans la file"}), bouton("↓", () => homme("deplacer", g.nom, {i, j: i + 1}), {disabled: i === g.file.length - 1, "aria-label": "Reculer dans la file"}), bouton("✕", () => homme("annuler", g.nom, {i}), {"aria-label": "Retirer"}))));

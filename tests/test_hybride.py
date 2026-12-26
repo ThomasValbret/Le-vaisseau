@@ -657,6 +657,16 @@ class Pesanteur(unittest.TestCase):
     def _case(self, sim):
         return next(p for p, cell in sim.plan.cases.items() if cell.accessible and p in sim.gaz)
 
+    def test_l_air_tient_au_long_cours(self):
+        """Le recycleur rend tout l'oxygène respiré : un voyage de cent jours n'étouffe personne."""
+        sim = self._bord().bord3d
+        case = next(iter(sim.plan.gens.values())).case
+        sim.alimenter()
+        avant = sim.o2(case)
+        for _ in range(2400):
+            sim._air(3600.0)
+        self.assertGreater(sim.o2(case), 0.95 * avant)
+
     def test_pas_de_bottes_au_depart(self):
         c = self._bord()
         self.assertFalse(c.technos["bottes_magnetiques"])

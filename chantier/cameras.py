@@ -192,7 +192,9 @@ def regard(c):
     feux = {tuple(f[:-1]) for f in OB.etat(c)["feux"]}
     fumee, coupure = murs | feux, _coupure(c)
     central = any(v.nombre(k) for k in CENTRAL)
-    vues = set(champ(tuple(gens[c.capitaine["nom"]]["case"]), YEUX, 360, 0, fumee, bord))
+    # Quand tout le bord est mort, plus personne ne regarde ; les caméras, elles, tournent encore.
+    moi = gens.get(c.capitaine["nom"])
+    vues = set(champ(tuple(moi["case"]), YEUX, 360, 0, fumee, bord)) if moi else set()
     formes, etats = set(), []
     for i, k in enumerate(de(v)):
         f, qui = F.fiche(k["type"], su), k.get("porteur")

@@ -123,6 +123,13 @@ class Physique3D(unittest.TestCase):
 
 
 class Chantier3D(unittest.TestCase):
+    def test_un_montage_sangle_tient_sous_une_poussee_de_cote(self):
+        """Le signe d'un reste d'arrondi ne doit pas éteindre un réacteur."""
+        o=Objet("réacteur",(0,0,1),0,"sanglee")
+        for reste in (0.,1e-17,-1e-17):
+            self.assertTrue(montage_compatible(o,(.03,0.,reste)))
+        self.assertFalse(montage_compatible(o,(0.,0.,.05*G)))   # tiré franchement hors de son sol
+
     def test_niveaux_passage_et_montage(self):
         p=Plan3D(); p.budget=1000
         p.cases[(0,0,0)]=Cellule(surfaces=[Surface((0,0,1))])

@@ -546,7 +546,10 @@ class Simulation3D:
             gas[1]-=cons;gas[2]+=cons*CO2_S/O2_S
             recycle=sum(m.service*m.fiche.get("air",0) for m in self.machines.values() if self.zone_case.get(m.case)==i)
             co2=min(gas[2],recycle*CO2_S*dt)
-            gas[2]-=co2;gas[1]+=co2*(32/44)
+            gas[2]-=co2
+            # Seul, le recyclage du gaz carbonique perd un sixième de l'oxygène respiré. En carrière, l'eau que chacun rejette
+            # n'a pas de compteur à part : son électrolyse rend le reste, sinon l'équipage s'étouffe en quelque quatre-vingts jours.
+            gas[1]+=co2*(O2_S/CO2_S if self.besoins_externes else 32/44)
             self.stocks["carbone"]=self.stock("carbone")+co2*(12/44)
             # Une réserve d'air en kg est nécessaire pour remplacer les fuites.
             if recycle and not self.fuites[i] and not self.besoins_externes:

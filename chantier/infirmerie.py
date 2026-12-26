@@ -144,7 +144,101 @@ def soigner(c, nom, patient, medicament=True):
             SA.traiter(c, patient, None if action == "analgesie" else lesion["id"], action, minute, effet=max(200, q))
         except (KeyError, ValueError):
             pass
+    examiner(c, nom, patient)
     return q
+
+
+# --- Ce que l'on voit d'un corps, et ce que l'examen en apprend -------------------------------------------
+PARTIES = {"tete": "à la tête", "thorax": "au thorax", "abdomen": "à l'abdomen", "cou": "au cou", "colonne": "au dos", "machoire": "à la mâchoire", "oeil": "à l'œil", "oreille": "à l'oreille",
+           "bras": "au bras", "main": "à la main", "jambe": "à la jambe", "pied": "au pied", "coeur": "au cœur", "poumon": "au poumon", "foie": "au foie", "rein": "au rein", "estomac": "à l'estomac", "intestin": "à l'intestin",
+           "pancreas": "au pancréas", "rate": "à la rate", "voies": "aux voies respiratoires"}
+MECANISMES = {"contondant": "contusion", "tranchant": "coupure", "perforant": "plaie perforante", "ecrasement": "écrasement", "brulure": "brûlure", "chimique": "brûlure chimique", "froid": "gelure", "irradiation": "irradiation"}
+AGENTS = {"bacterie": "bactérienne", "virus": "virale", "champignon": "à champignon"}
+SOUPCONS = {"lesion_traumatique_possible": "peut-être une lésion", "processus_infectieux_possible": "peut-être une infection", "exposition_toxique_possible": "peut-être une intoxication",
+            "maladie_systemique_possible": "peut-être une maladie", "deficit_neurologique_possible": "peut-être une atteinte neurologique"}
+SAIGNEMENTS = {"abondant": "saigne abondamment", "modere": "saigne", "faible": "saigne un peu", "absent": "ne saigne plus"}
+SYMPTOMES = {"detresse_respiratoire": "respire très mal", "depression_respiratoire": "respire trop lentement", "nausee": "a la nausée", "nausees": "a la nausée", "cephalee": "a mal à la tête", "anxiete": "ne tient pas en place",
+             "diarrhee": "a la diarrhée", "diarrhee_aqueuse": "a une forte diarrhée", "diarrhee_sanglante": "a une diarrhée sanglante", "dehydratation": "est déshydraté·e", "ictere": "a le teint jaune", "crampes": "a des crampes",
+             "vomissements": "vomit", "toux": "tousse", "fatigue": "est épuisé·e", "convulsions": "convulse", "confusion": "tient des propos confus", "hyperthermie": "est brûlant·e", "saignements_anormaux": "saigne sans raison visible",
+             "aggravation_respiratoire": "respire de plus en plus mal", "intolerance_a_l_effort": "s'essouffle au moindre effort", "trouble_cardiaque": "a le cœur qui s'emballe", "bronchospasme": "respire en sifflant"}
+
+
+def _ou(partie):
+    if not partie:
+        return ""
+    mot, _, cote = partie.partition("_")
+    nom = PARTIES.get(mot, "sur le corps")
+    return nom + ({"gauche": " gauche", "droit": " droit", "droite": " droite"}.get(cote, ""))
+
+
+def signes(c, nom):
+    """Ce que n'importe qui remarque en regardant cette personne : [{"texte", "grave"}]. Jamais la cause."""
+    if not (SA.presente(c) and SA.corps(c, nom)):
+        return []
+    s, r = SA.signes(c, nom), []
+    def voir(texte, grave=False):
+        r.append({"texte": texte, "grave": grave})
+    if s["decede"]:
+        return [{"texte": "ne vit plus", "grave": True}]
+    if s["etat"] != "conscient":
+        voir({"inconscient": "sans connaissance", "obnubile": "répond à peine"}[s["etat"]], True)
+    for x in s["plaies"]:
+        if x["ouverte"] or x["saignement"] != "absent":
+            voir(f"plaie {_ou(x['partie'])}, {SAIGNEMENTS[x['saignement']]}", x["saignement"] in ("abondant", "modere"))
+    if s["essoufflement"]:
+        voir("manque d'air", True)
+    if s["paleur"]:
+        voir("très pâle", True)
+    if s["fievre"]:
+        voir("a de la fièvre")
+    if s["douleur"] >= 200:
+        voir("souffre beaucoup" if s["douleur"] >= 600 else "a mal", s["douleur"] >= 600)
+    if s["mobilite"] < 700:
+        voir("ne peut plus se déplacer" if s["mobilite"] < 250 else "se déplace avec peine", s["mobilite"] < 250)
+    if s["etat"] == "conscient" and s["communication"] < 600:
+        voir("a du mal à parler")
+    for k in s["symptomes"]:
+        if k != "fievre" or not s["fievre"]:
+            voir(SYMPTOMES.get(k, "présente ce signe : " + k.replace("_", " ")))
+    return r
+
+
+def examiner(c, nom, patient, minute=None):
+    """Qui soigne regarde aussi ce qu'il y a. Un bon médecin, à l'infirmerie, trouve plus souvent."""
+    corps = SA.corps(c, patient) if SA.presente(c) else None
+    if not corps or corps.get("decede"):
+        return
+    f = c.capitaine if nom == c.capitaine["nom"] else c.equipage[nom]
+    s = c.vie["quarts"]["gens"][patient].get("soin") or {}
+    competence = f["competence"] if f["specialite"] == "medecine" else f["competence"] // 4
+    minute = int(corps["minute"] if minute is None else minute)
+    for categorie in ("lesions", "infections", "neurologiques", "maladies", "expositions"):
+        for fiche in corps.get(categorie, ()):
+            if not fiche.get("resolue"):
+                SA.diagnostiquer(c, patient, fiche["id"], minute, competence=min(1000, competence), materiel=700 if s.get("ou") == "lit" else 300)
+
+
+def diagnostics(c, nom):
+    """Ce que l'examen a établi, si le commandement y a accès. None : le médecin garde le secret."""
+    corps = SA.corps(c, nom) if SA.presente(c) else None
+    if not corps or not corps["diagnostics"]:
+        return []
+    if nom != c.capitaine["nom"] and not SA._acces_diagnostics(c, nom, "commandement", int(corps["minute"])):
+        return None
+    r = []
+    for d in corps["diagnostics"].values():
+        x = d.get("details")
+        if not x:
+            texte = SOUPCONS[d["suspicion"]["orientation"]] if d.get("suspicion") else ""
+        elif x["type"] == "traumatisme":
+            texte = f"{MECANISMES.get(x['mecanisme'], x['mecanisme'])} {_ou(x['partie'])}" + (", os touché" if "os" in x["tissus"] else "")
+        elif x["type"] == "infection":
+            texte = f"infection {AGENTS.get(x['agent']) or 'à ' + x['agent'].replace('_', ' ')} {_ou(x['partie'])}".strip()
+        else:
+            texte = {"exposition": "intoxication", "maladie": "maladie", "neurologique": "atteinte neurologique"}[x["type"]] + " : " + str(x.get("substance") or x.get("maladie") or x.get("mecanisme")).replace("_", " ")
+        if texte and texte not in r:
+            r.append(texte)
+    return r
 
 
 def a_soigner(c):

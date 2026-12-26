@@ -31,6 +31,7 @@ def cross(a,b): return (a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b
 def unit(a):
     n = norme(a)
     if not n: raise ValueError("Direction nulle")
+    if abs(n-1)<1e-14: return a   # déjà normée : la refaire changerait le dernier chiffre, et la suite d'une sauvegarde
     return mul(a,1/n)
 def vec(a):
     if len(a)!=3 or not all(isfinite(x) for x in a): raise ValueError("Vecteur 3D invalide")
@@ -371,6 +372,9 @@ VARIANTES.update({k:{"nom":v.nom,"prix":v.prix,"charge":v.charge,"fixe":v.orient
 PROTECTIONS={"fauteuil":(300,3.),"caisson":(950,8.)}
 
 
+FLOTTE=.002   # g en dessous duquel on considère que rien ne pèse
+
+
 def montage_compatible(o,g,tambour=False):
     v=VARIANTES[o.variante];charge=norme(g)/G
     if charge>v["charge"]:return False
@@ -378,8 +382,9 @@ def montage_compatible(o,g,tambour=False):
     lateral=norme(sub(g,mul(o.face,-support)))
     if "regimes" not in v:
         return v["fixe"] or (support>=.05*G and lateral<=.2*G)
-    regime="forte" if charge>1.5 else "tambour" if tambour and charge>=.1 else "apesanteur" if charge<.002 else "faible" if charge<.1 else "poussee"
-    return regime in v["regimes"] and (v["fixe"] or regime=="apesanteur" or (support>=0 and lateral<=.2*G))
+    regime="forte" if charge>1.5 else "tambour" if tambour and charge>=.1 else "apesanteur" if charge<FLOTTE else "faible" if charge<.1 else "poussee"
+    # Un arrachement sous le seuil d'apesanteur ne compte pas : une poussée de côté laisse toujours un reste d'arrondi, d'un signe ou de l'autre.
+    return regime in v["regimes"] and (v["fixe"] or regime=="apesanteur" or (support>-FLOTTE*G and lateral<=.2*G))
 
 
 SORTES_PAROI=("coque","cloison","pont")
