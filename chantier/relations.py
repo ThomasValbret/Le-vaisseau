@@ -20,12 +20,19 @@ ACTES = {
     "laisser_faire": (-4, {"discipline": -20, "travailleur": -10, "indiscipline": 10, "paresseux": 5}),
     "promouvoir": (0, {"ambitieux": -15}),
     "renvoyer": (-15, {"loyal": -15, "protecteur": -20, "craintif": -20}),
+    "renvoyer_motive": (0, {"discipline": 10, "indiscipline": -10, "protecteur": -10}),
+    "poursuivre": (0, {"discipline": 10, "indiscipline": -15, "protecteur": -10}),
+    "condamner": (5, {"discipline": 15, "loyal": 5, "indiscipline": -15, "protecteur": -10}),
+    "voter": (5, {"discipline": 5, "protecteur": -10, "craintif": -10}),
+    "executer": (-20, {"discipline": 10, "craintif": -40, "loyal": -10, "protecteur": -30}),
+    "tyrannie": (-80, {"craintif": -40, "loyal": -30, "protecteur": -40, "rancunier": -30}),
     "abandonner": (-30, {"courageux": -25, "loyal": -25, "protecteur": -30}),
     "exploit": (15, {"courageux": 20, "craintif": -15, "ambitieux": 10}),
     "partager": (15, {"avare": 25, "genereux": 10}),
 }
 # Sens du geste pour celui qu'il touche : ses proches réagissent comme lui, ses ennemis à l'inverse.
-CIBLE = {"punir": -60, "punir_a_tort": -140, "laisser_faire": 10, "promouvoir": 80, "renvoyer": -80, "abandonner": -100}
+CIBLE = {"punir": -60, "punir_a_tort": -140, "laisser_faire": 10, "promouvoir": 80, "renvoyer": -80, "abandonner": -100,
+         "renvoyer_motive": -40, "poursuivre": -80, "condamner": -60, "voter": -40, "executer": -140, "tyrannie": -160}
 
 
 def lien(c, a, b):

@@ -26,6 +26,7 @@ from . import besoins as B
 from . import commandement as COM
 from . import contenu as C
 from . import dossiers as D
+from . import effectifs as EF
 from . import evenements as EV
 from . import communications as CO
 from . import fautes as FA
@@ -296,6 +297,7 @@ class Carriere:
             p.append("Il faut au moins trois personnes en plus de vous.")
         if self.personnes() < F.equipage_minimal(self):
             p.append(f"Ce vaisseau demande au moins {F.equipage_minimal(self)} personnes à bord, vous en avez {self.personnes()}.")
+        p += EF.empechements(self)
         if v.somme("passagers") < m.get("passagers", 0):
             p.append("Il manque une cabine de passager.")
         p += G.empechements(self, m)
@@ -753,7 +755,7 @@ class Carriere:
 
     # --- Équipage --------------------------------------------------------------------
     def places(self):
-        return max(0, C.LIEUX[self.lieu]["niveau"] * C.RECRUES_PAR_NIVEAU - self.recrues)
+        return max(0, C.LIEUX[self.lieu]["niveau"] * C.RECRUES_PAR_NIVEAU[self.rang] - self.recrues)
 
     def recruter(self, specialite, nombre=1):
         self._a_quai()
@@ -967,8 +969,11 @@ class Carriere:
     def _vieillir(self):
         if not self.mission:
             for n in [n for n, p in self.equipage.items() if self.age(p) >= C.RETRAITE]:
+                metier = self.equipage[n]["specialite"]
                 self._quitter(n)
                 self.noter(f"{n} prend sa retraite, à {C.RETRAITE} ans.")
+                if self.onu:
+                    EF.parti(self, n, metier, "retraite")
         age = self.age(self.capitaine)
         if age >= C.RETRAITE and H.tirage(self.graine, "age", self.jour) % 1000 < 3 * (age - C.RETRAITE + 1):
             self.mourir(None, f"mort de vieillesse à {age} ans")
@@ -1420,6 +1425,7 @@ class Carriere:
         elif eclat:
             R.reagir(self, "exploit")
             self._eclat()
+        EF.escale(self)
         COM.examiner(self)
 
     # --- Sauvegarde -------------------------------------------------------------------
