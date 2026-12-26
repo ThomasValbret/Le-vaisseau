@@ -1,5 +1,6 @@
 import json
 import unittest
+from unittest.mock import patch
 
 from chantier import acceleration as A
 from chantier import contenu as C
@@ -7,7 +8,36 @@ from chantier import propulsions as PR
 from chantier.carriere import Carriere
 from chantier.interface import executer
 
+from tests.aide import officiers
+
 SOLIDE = {"nom": "Essai", "base": 5.0, "aide": 1.0, "souffle": 1.0, "vaisseaux": 1.0, "mobilite": 1.0}
+
+
+class Marche(unittest.TestCase):
+    def test_on_ralentit_au_dessus_d_un_g_et_l_on_s_arrete_entre_deux_et_trois(self):
+        for base, arret in ((4.0, 2.0), (6.0, 3.0)):
+            self.assertEqual(A.marche(1.0, base), 1)
+            self.assertTrue(0 < A.marche((1 + arret) / 2, base) < 1)
+            self.assertEqual(A.marche(arret, base), 0)
+        self.assertEqual(A.travail(1.9, "pilotage"), 1)          # assis à son poste
+        self.assertLess(A.travail(1.9, "menage"), 0.5)
+        self.assertEqual(A.travail(3.1, "pilotage"), 0)          # couché
+        self.assertEqual([A.palier(g) for g in (0.5, 1.5, 2.5, 3.5)], [0, 1, 2, 3])
+
+    def test_une_forte_poussee_cloue_l_equipage(self):
+        from chantier import quarts as Q
+        faits = {}
+        for g in (0.5, 1.5, 3.1):
+            c = officiers(Carriere("a"))
+            Q.activer(c)
+            Q.affecter(c, next(n for n in c.equipage), ["menage"])
+            c.partir()
+            with patch.object(Q, "pesee", lambda _c, g=g: g):
+                dits = [e["texte"] for e in Q.avancer(c, 90)]
+            faits[g] = c.vie["quarts"]["faits"].get("menage", 0)
+            self.assertEqual(any(" g : " in t for t in dits), g > 1, dits)
+        self.assertGreater(faits[0.5], faits[1.5])
+        self.assertEqual(faits[3.1], 0)
 
 
 class Corps(unittest.TestCase):

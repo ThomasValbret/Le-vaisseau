@@ -439,7 +439,9 @@ def _tonnes(p):
 def _vol(p):
     jours = f"{p['jours']} jour{'s' * (p['jours'] > 1)}" + (f" ({p['jours_bord']} à bord)" if p["jours_bord"] != p["jours"] else "")
     lance = f", lancée par : {PR.PROPULSIONS[p['appoint']]['nom'].lower()}" if p.get("appoint") else ""
-    return f"{PR.PROPULSIONS[p['moteur']]['nom']}, {PR.ALLURES[p['allure']]['nom'].lower()}{lance} : {jours}, {_tonnes(p)}, {_g(p['acceleration'])}"
+    fort = AC.palier(max(p["acceleration"], p.get("lance", {}).get("acceleration", 0.0)) / PR.G)
+    corps = f", {AC.PALIERS[fort - 1][1]} pendant les poussées" if fort else ""
+    return f"{PR.PROPULSIONS[p['moteur']]['nom']}, {PR.ALLURES[p['allure']]['nom'].lower()}{lance} : {jours}, {_tonnes(p)}, {_g(p['acceleration'])}{corps}"
 
 
 def ecran_vol(c):

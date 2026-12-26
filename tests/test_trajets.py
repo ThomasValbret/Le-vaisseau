@@ -5,8 +5,10 @@ from unittest.mock import patch
 
 from chantier import bord3d as B3
 from chantier import carte as CA
+from chantier import contenu as C
 from chantier import detours as DT
 from chantier import flotte as F
+from chantier import machines as M
 from chantier import propulsions as PR
 from chantier import quarts as Q
 from chantier import transferts as TF
@@ -52,8 +54,29 @@ class Plans(unittest.TestCase):
     def test_on_ne_depasse_pas_la_poussee_du_moteur(self):
         plein = PR.caracteristiques(self.c, "fusion")["poussee"] / PR.masse(self.c)
         for p in PR.plans(self.c, {"de": "Terre", "vers": "Mars", "etapes": []}):
-            self.assertLessEqual(p["acceleration"], plein * 1.001)
+            self.assertLessEqual(p["acceleration"], plein * p["debit"] * 1.001)
             self.assertLess(p["vitesse"], 0.01)   # part de la lumière
+
+    def test_le_plein_debit_echange_du_carburant_contre_du_temps(self):
+        """À puissance égale, pousser k fois plus fort jette k² fois plus d'ergols par seconde."""
+        plans = {p["allure"]: p for p in PR.plans(self.c, {"de": "Terre", "vers": "Mars", "etapes": []}) if p["moteur"] == "fusion"}
+        vite, lent = plans["rapide"], plans["continue"]
+        self.assertLess(vite["jours"], 0.75 * lent["jours"])
+        self.assertGreater(vite["tonnes"]["fusion"], 3 * lent["tonnes"]["fusion"])
+        self.assertLessEqual(vite["tonnes"]["fusion"], PR.caracteristiques(self.c, "fusion")["tonnes"])
+        self.assertTrue(1 < vite["debit"] <= PR.debit_max(self.c, "fusion"))
+        self.assertEqual(lent["debit"], 1)
+
+    def test_les_moteurs_connus_ont_leurs_chiffres_reels(self):
+        """Éjection en km/s : Raptor à vide, NERVA, propulseur à effet Hall AEPS, essai DS4G de l'agence spatiale européenne."""
+        for tuile, ejection in (("moteur_chimique", 3.7), ("moteur_nucleaire", 8.5), ("moteur_hall", 28), ("moteur_ionique", 200)):
+            self.assertAlmostEqual(C.TUILES[tuile]["ejection"], ejection, delta=0.05 * ejection)
+
+    def test_des_moteurs_decentres_se_brident(self):
+        self.assertEqual(M.part_centree(((-2, 0, 1), (2, 0, 1))), 1.0)
+        self.assertAlmostEqual(M.part_centree(((-2, 0, 1), (4, 0, 1))), 0.75, places=2)          # celui de droite tombe à la moitié
+        self.assertAlmostEqual(M.part_centree(((-2, 0, 1), (2, 0, 1), (4, 0, 1))), 2 / 3, places=2)   # le plus lointain ne sert à rien
+        self.assertLess(M.part_centree(((1, 0, 1),)), 0.01)
 
     def test_un_trajet_rapide_vaut_presque_la_ligne_droite(self):
         """Un moteur très fort finit par ne plus sentir le Soleil : accélérer la moitié du chemin, freiner l'autre."""
@@ -189,6 +212,44 @@ class Carte(unittest.TestCase):
         voler(c, jour - s["jour0"] - s["secondes"] / JOUR)
         ici = TF.propager(tuple(s["position"]), tuple(s["vitesse"]), (jour - s["jour0"]) * JOUR - s["secondes"])[0]   # à la même seconde
         self.assertLess(dist(place, ici), 2e7)   # vingt mille km, sur un million parcourus
+
+
+class Choix(unittest.TestCase):
+    """Ce que le plan promet, le vol le tient."""
+
+    def _partir(self, modele, vers, *vol):
+        c = officiers(Carriere("a"))
+        if modele:
+            c.vaisseau, c.modele = F.composer(modele), modele
+        Q.activer(c)
+        m = {**c.mission_suivante(), "de": "Terre", "vers": vers, "etapes": []}
+        with patch.object(type(c), "mission_suivante", lambda _: m):
+            c.voler(*vol)
+            c.partir()
+        B3.ouvrir(c)
+        return c
+
+    def test_a_plein_debit_on_arrive_au_jour_dit(self):
+        c = self._partir("cargo", "Mars", "fusion", "rapide")   # trois moteurs mal centrés, en plus
+        p, plein = c.mission["plan"], c.bord3d.vol.ergols["fusion"]
+        for _ in range((p["jours"] + 3) * 24):
+            Q.avancer(c, 60, Q.PAS_MAX)
+            if not c.mission:
+                break
+        self.assertEqual(c.lieu, "Mars")
+        self.assertLessEqual(c.jour, 1 + p["jours"] + 1)
+        self.assertAlmostEqual((plein - c.bord3d.vol.ergols["fusion"]) / 1000, p["tonnes"]["fusion"], delta=0.15 * p["tonnes"]["fusion"])
+
+    def test_l_appoint_donne_l_elan_du_depart_puis_se_tait(self):
+        c = self._partir(None, "Lune", "ionique", "longue_derive", "chimique")
+        lance, liquide = c.mission["plan"]["lance"], c.bord3d.vol.ergols["liquide"]
+        self.assertGreater(lance["elan"], 100)
+        voler(c, 0.5)
+        brule = (liquide - c.bord3d.vol.ergols["liquide"]) / 1000
+        self.assertAlmostEqual(brule, lance["tonnes"], delta=0.02 * lance["tonnes"])
+        self.assertAlmostEqual(c.vie["solaire"]["arrivee"] / JOUR, c.mission["plan"]["jours"], delta=0.5)
+        voler(c, 0.5)
+        self.assertAlmostEqual((liquide - c.bord3d.vol.ergols["liquide"]) / 1000, brule, delta=0.1)
 
 
 if __name__ == "__main__":

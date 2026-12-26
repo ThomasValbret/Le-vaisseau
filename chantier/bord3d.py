@@ -287,8 +287,7 @@ def _garder_appoint(c):
     S'il ne reste que lui, le pilote s'en sert."""
     sim = c.bord3d
     prevu = (c.mission or {}).get("plan") or {}
-    choisis = {prevu.get("moteur"), prevu.get("appoint")}
-    appoint = {k for cle, x in PR.PROPULSIONS.items() if x.get("appoint") and cle not in choisis for k in x["tuiles"]}
+    appoint = {k for cle, x in PR.PROPULSIONS.items() if x.get("appoint") and cle != prevu.get("moteur") for k in x["tuiles"]}
     froids, chauds = set(), False
     for p in sim.vol.propulseurs:
         m = sim.machines.get(p.source)
@@ -297,6 +296,31 @@ def _garder_appoint(c):
         elif m is not None and m.service > 0 and sim.vol.ergols.get(p.carburant, 0) > 0:
             chauds = True
     sim.eteints = frozenset(froids) if chauds else frozenset()
+    types = PR.PROPULSIONS.get(prevu.get("moteur"), {}).get("tuiles", ())
+    debits = {t: float(prevu["debit"]) for t in types if prevu.get("debit", 1.0) != 1.0}
+    if debits != sim.debits:   # autre poussée, autre heure d'arrivée
+        sim.regler_debit(debits)
+        (c.vie.get("solaire") or {}).pop("arrivee", None)
+
+
+def _lance(c):
+    """(m/s que l'appoint doit encore donner, ses propulseurs) pendant l'élan du départ, sinon (0, [])."""
+    solaire, sim = c.vie.get("solaire") or {}, c.bord3d
+    prevu = ((c.mission or {}).get("plan") or {}).get("lance")
+    if not prevu or solaire.get("lance") is False:
+        return 0.0, []
+    kg = sim.vol.ergols.get(prevu["carburant"], 0.0)
+    if "lance" not in solaire:
+        solaire["lance"] = max(0.0, kg - prevu["tonnes"] * 1000) if float(solaire.get("secondes") or 0.0) < 3600.0 else False
+    types = PR.PROPULSIONS[c.mission["plan"]["appoint"]]["tuiles"]
+    jets = [p for p in sim.vol.propulseurs if p.source in sim.machines and sim.machines[p.source].objet.type in types]
+    reste = kg - solaire["lance"] if solaire["lance"] is not False else 0.0
+    ejection = max((p.ejection for p in jets), default=0.0)
+    elan = ejection * log(sim.vol.masse / (sim.vol.masse - reste)) if ejection and reste > 0 else 0.0
+    if elan < 1.0 or solaire.get("file") or solaire.get("finit") or float(solaire.get("secondes") or 0.0) > 2 * 86400.0 or not any(sim.machines[p.source].service > 0 for p in jets):
+        solaire["lance"] = False   # donné, inutile, ou le moteur ne répond pas : le moteur de route fait le reste
+        return 0.0, []
+    return elan, jets
 
 
 def _freinage_disponible(c):
@@ -313,13 +337,14 @@ def acceleration_disponible(c):
     # Un réacteur usé pendant des mois sur l'erre donnera moins au freinage : on le lit avant d'en avoir besoin.
     partage = sim.part_prevue()
     force = (0.0, 0.0, 0.0)
+    lance = {p.source for p in _lance(c)[1]}   # l'élan du départ ne dure pas : la route se calcule sans lui
     for p in sim.vol.propulseurs:
-        if p.source in sim.eteints or sim.vol.ergols.get(p.carburant, 0) <= 0 or norme(p.axe) < 1e-9:
+        if p.source in sim.eteints or p.source in lance or sim.vol.ergols.get(p.carburant, 0) <= 0 or norme(p.axe) < 1e-9:
             continue
         m = sim.machines.get(p.source)
         part = sim._plafond(p) * (partage if m is not None and m.fiche.get("source") == "reseau" else 1.0)
         force = add(force, mul(unit(p.axe), p.poussee * part))
-    return norme(force) * sim.rendement() / max(sim.vol.masse, 1.0)
+    return norme(force) * sim.rendement(lance) / max(sim.vol.masse, 1.0)
 
 
 def placer_vol_solaire(c):
@@ -389,10 +414,12 @@ def _transfert(c, solaire, vers, a):
     def but(h):
         return DT.cible(solaire, h) if "passage" in solaire else _port(c, vers, jour0 + h / 86400.0)
 
+    elan = _lance(c)[0]
+
     def essai(arrivee):
         """(poussée au départ, poussée à l'arrivée, élan à donner, écart de place et de vitesse au port si l'on ne pousse plus)."""
         port, vport = but(arrivee)
-        un, deux, dv = TF.deux_poussees(pos, vit, tuple(port), tuple(vport), arrivee - t, a)
+        un, deux, dv, _coup = TF.lancer(pos, vit, tuple(port), tuple(vport), arrivee - t, a, elan)
         return un, deux, dv, tuple(port), tuple(vport)
 
     if "arrivee" not in solaire:
@@ -569,6 +596,10 @@ def _pas_de_vol(c, reste):
         h = min(h, 60.0)
     elif pousse and cap > 0.005:   # un moteur mal centré laisse un degré d'écart, stable : la route se corrige d'elle-même
         h = min(h, 120.0)
+    elan, jets = _lance(c)
+    debit = sum(p.poussee * p.gaz * p.consommation / p.ejection for p in jets if p.ejection)
+    if elan and debit:   # l'élan du départ s'arrête à la seconde prévue
+        h = min(h, 60.0, max(1.0, (sim.vol.ergols[jets[0].carburant] - c.vie["solaire"]["lance"]) / debit))
     etat = _rendez_vous(c)
     arrivee = (c.vie.get("solaire") or {}).get("arrivee")
     if etat and arrivee is not None:   # moteur faible : le pas suit le temps qui reste
@@ -1360,6 +1391,11 @@ def _commander(c, pas):
         return
     # Une petite marge de poussée reste pour tenir le cap : à fond partout, plus rien n'annule le couple.
     g = min(g, MARGE_CAP * acceleration_disponible(c) / G)
+    elan, jets = _lance(c)
+    if elan:   # le coup de départ : l'appoint s'allume, sans dépasser ce que le plan promet à l'équipage
+        sim.eteints -= {p.source for p in jets}
+        pleine = sum(p.poussee * sim._plafond(p) for p in jets) / sim.vol.masse
+        g = MARGE_CAP * min(pleine * sim.rendement(), c.mission["plan"]["lance"]["acceleration"]) / G
     sim.tenir(mul(sim.plan.axe, g * G), omega, pas)
 
 

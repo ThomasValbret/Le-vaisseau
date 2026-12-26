@@ -18,6 +18,7 @@ from . import personnel as P
 from . import personnes as PE
 from . import pesanteur as PS
 from . import vie as V
+from .spatial3d import DEBOUT
 
 COURANT = 1.2           # siège couché, pantalon anti-g, masque à oxygène sous pression : tout équipage de 2155 en dispose
 SECURITE = 0.8          # l'IA de bord s'arrête à cette part de la moyenne
@@ -97,6 +98,28 @@ def _delai(x):
     if x <= FOUDROYANT:
         return BREF * (CONSCIENCE / BREF) ** ((x - 1) / (FOUDROYANT - 1))
     return max(MINIMUM, CONSCIENCE * FOUDROYANT / x)
+
+
+COUCHE = 3.0            # g : au-delà, même assis on ne travaille plus, il faut être allongé et sanglé
+ASSIS = ("pilotage", "trajectoire", "radio", "mesures", "tir", "alertes")   # tâches qui se font sanglé à son poste
+PALIERS = ((1.05, "on se déplace avec peine"), (DEBOUT, "plus personne ne se déplace, chacun reste assis ou couché"), (COUCHE, "tout le monde est allongé et sanglé"))
+
+
+def marche(g, base=5.0):
+    """Part de son allure que garde quelqu'un qui se déplace sous cette pesanteur : entière jusqu'à 1 g, nulle entre 2 et 3 g selon le corps (base, de 4 à 6)."""
+    return max(0.0, min(1.0, 1 - (g - 1) / max(0.5, base / 2 - 1)))
+
+
+def travail(g, tache, base=5.0):
+    """Part du travail fait sous cette pesanteur. Assis à son poste, on tient jusqu'à COUCHE."""
+    if tache not in ASSIS:
+        return marche(g, base)
+    return 1.0 if g <= DEBOUT else max(0.0, (COUCHE - g) / (COUCHE - DEBOUT))
+
+
+def palier(g):
+    """Combien de PALIERS cette pesanteur dépasse."""
+    return sum(g > n for n, _ in PALIERS)
 
 
 def subir(p, etat, g, secondes):

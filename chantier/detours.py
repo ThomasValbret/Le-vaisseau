@@ -69,10 +69,10 @@ def _estime(c, jours, ecart_km):
     return {"jours": retard, "tonnes": cout, "refus": None, "passage": None}
 
 
-def en_vol(c):
+def en_vol(c, sans_route=False):
     """Le pilote mène vraiment le vaisseau, et le port n'est pas atteint : les durées viennent de la route, pas du récit."""
     solaire = c.vie.get("solaire") or {}
-    return bool(c.mission) and getattr(c, "bord3d", None) is not None and "arrivee" in solaire and bool(solaire.get("vol_solaire")) and not B3.au_port(c)
+    return bool(c.mission) and getattr(c, "bord3d", None) is not None and (sans_route or "arrivee" in solaire) and bool(solaire.get("vol_solaire")) and not B3.au_port(c)
 
 
 def _pilote(c):
