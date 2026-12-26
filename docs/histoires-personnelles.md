@@ -24,6 +24,7 @@ une histoire qui explique leur position, et assez de confiance pour venir.
 - La décision suivie rapproche, la décision contraire éloigne et pèse sur l'équilibre mental.
 - Avoir écouté adoucit un refus. Une porte fermée l'aggrave.
 - Deux personnes qui se sont opposées devant vous s'éloignent un peu l'une de l'autre.
+- Les phrases des missions tirées du monde sont dans `chantier/voix.py`, une par choix. Un essai refuse une scène nouvelle sans phrase.
 - Personne ne connaît la suite d'un choix : on ne plaide que sur ce qui se voit d'avance.
 
 La porte se règle dans l'onglet Commandement : ouverte, filtrée par le second, ou fermée.
@@ -41,7 +42,6 @@ d'être à quai un jour précis. Une promesse tenue compte beaucoup. Une promess
 
 ## Limites
 
-- Les missions tirées du monde n'ont pas encore de phrases écrites : on n'y plaide que pour ou contre un combat ou une prise.
 - Un détour ne brûle pas encore d'ergols en plus.
 - Les personnes recueillies ne sont pas des passagers visibles sur le plan ; seules leurs rations comptent.
 - Les poids, les chances et les délais sont des choix de jeu.

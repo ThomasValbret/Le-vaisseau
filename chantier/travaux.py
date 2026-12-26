@@ -13,6 +13,7 @@ from . import allegeance as A
 from . import contenu as C
 from . import histoire as H
 from . import personnes as PE
+from . import voix as VO
 from .conversions import version
 from .conversions import choix as _c
 
@@ -314,7 +315,8 @@ def _etape(texte, choix, niveau, force=None, **plus):
         if "butin" in e:
             e["butin"] = round(e["butin"] * (1 + PAR_NIVEAU * niveau))
         e["service"] = 5 + 2 * niveau if e.get("eclat") else 2
-        r.append({**x, "effets": e})
+        v = VO.lire(texte, x["texte"])       # ce qu'en pense l'équipage : voir passes.py
+        r.append({**x, "effets": e, **({"pour": v[0], "demande": v[1]} if v else {})})
     if any("combat" in x for x in r):
         plus = {"but": "voler", "force": min(3, niveau) if force is None else force, **plus}
     return {"moment": "route", "texte": texte, "choix": r, **plus}
