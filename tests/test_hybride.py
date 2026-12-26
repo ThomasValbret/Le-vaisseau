@@ -755,27 +755,28 @@ class Pesanteur(unittest.TestCase):
         plan = Q.Plan(c)
         nom = next(iter(c.vie["quarts"]["gens"]))
         g = c.vie["quarts"]["gens"][nom]
-        plan.marcheur = nom
-        plan.dt = 1
+        plan.marcheur, plan.dt = nom, 1
         depart = tuple(g["case"])
         voisin = next(q for q in plan.voisines(depart) if q in plan.sol)
-        volume = B3.case_volume(c, voisin)
-        gaz = c.bord3d.gaz.pop(volume)
-        g["chemin"] = [list(voisin)]
-        g["reste_marche"] = 0
-        try:
-            self.assertGreater(Q._cout_pas(plan, voisin), 2)
-            self.assertFalse(Q._aller(plan, g, {voisin}, allure=1))
-            self.assertEqual(tuple(g["case"]), depart)
-            arrive = False
-            for _ in range(8):
-                if Q._aller(plan, g, {voisin}, allure=1):
-                    arrive = True
-                    break
-            self.assertTrue(arrive)
-            self.assertEqual(tuple(g["case"]), voisin)
-        finally:
-            c.bord3d.gaz[volume] = gaz
+        # Sans poignée ni bottes, on se propulse d'une paroi à l'autre : le pas coûte plus d'une minute.
+        cell = c.bord3d.plan.cases[B3.case_volume(c, voisin)]
+        cell.objets = [o for o in cell.objets if o.type != "guide_fils"]
+        g["chemin"], g["reste_marche"] = [list(voisin)], 0
+        self.assertGreater(Q._cout_pas(plan, voisin), 2)
+        self.assertFalse(Q._aller(plan, g, {voisin}, allure=1))
+        self.assertEqual(tuple(g["case"]), depart)
+        self.assertTrue(any(Q._aller(plan, g, {voisin}, allure=1) for _ in range(8)))
+        self.assertEqual(tuple(g["case"]), voisin)
+
+    def test_qui_respire_n_entre_pas_dans_le_vide(self):
+        c = self._bord()
+        plan = Q.Plan(c)
+        g = next(iter(c.vie["quarts"]["gens"].values()))
+        plan.dt, depart = 1, tuple(g["case"])
+        voisin = next(q for q in plan.voisines(depart) if q in plan.sol)
+        c.bord3d.gaz[B3.case_volume(c, voisin)] = (0.0, 0.0, 0.0)
+        self.assertFalse(any(Q._aller(plan, g, {voisin}, allure=1) for _ in range(8)))
+        self.assertEqual(tuple(g["case"]), depart)
 
     def test_une_reprise_ne_repose_pas_les_prises_retirees(self):
         c = self._bord()
@@ -1332,8 +1333,8 @@ class Pesanteur(unittest.TestCase):
         B3.synchroniser(c)
         solaire = c.vie["solaire"]
         port, vport = B3._port(c, "Lune", float(solaire["jour0"]) + solaire["secondes"] / 86400.0)
-        # 80 000 km et 2 km/s : la marge optimiste laissait encore accélérer.
-        solaire["position"] = [port[0] + 8.0e7, port[1], port[2]]
+        # 55 000 km et 2 km/s : à pleine poussée on s'arrêterait en 25 000 km, mais on ne freine pas à pleine poussée.
+        solaire["position"] = [port[0] + 5.5e7, port[1], port[2]]
         solaire["vitesse"] = [vport[0] - 2000.0, vport[1], vport[2]]
         solaire["vol_solaire"] = True
         c.bord3d.vol.position = tuple(solaire["position"])

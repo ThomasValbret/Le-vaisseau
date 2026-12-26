@@ -107,7 +107,7 @@ class Parois(unittest.TestCase):
         self.assertEqual(len(uniques), 1)
         masse = PA.masse_structure_kg(p)
         pont = PA.masse_tuile_kg("pont", "acier")
-        cloison = PA.masse_tuile_kg("cloison", "acier")
+        cloison = PA.masse_paroi_kg("cloison", "acier")
         self.assertAlmostEqual(masse, 2 * pont + cloison)
 
     def test_une_face_se_pese_par_surface_et_epaisseur(self):
@@ -118,6 +118,19 @@ class Parois(unittest.TestCase):
         self.assertAlmostEqual(face["masse"], PA.masse_tuile_kg("coque", "acier"))
         self.assertAlmostEqual(PA.fiche_face("cloison", "acier")["epaisseur_m"], 0.10)
         self.assertAlmostEqual(PA.fiche_face("pont", "acier")["epaisseur_m"], 0.075)
+
+    def test_une_paroi_sans_tuile_est_une_peau_pas_un_blindage(self):
+        peau, tuile = PA.fiche_paroi("coque", "acier"), PA.fiche("coque", "acier")
+        self.assertAlmostEqual(peau["epaisseur_m"], 0.025)
+        self.assertAlmostEqual(peau["masse"], tuile["masse"] / 10)
+        self.assertEqual((peau["resistance"], peau["etanche"]), (tuile["resistance"], tuile["etanche"]))
+
+    def test_le_passage_en_volume_ne_double_pas_la_masse(self):
+        c = Carriere()
+        tuiles = c.vaisseau.masse()
+        creees = PA.migrer_materiel(c)["parois_creees_kg"] / 1000
+        self.assertGreater(creees, 0)
+        self.assertLess(creees, 0.2 * tuiles)
 
     def test_la_fiche_lit_le_catalogue(self):
         f = PA.fiche("coque", "acier")

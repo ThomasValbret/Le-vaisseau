@@ -418,6 +418,9 @@ def _connectivite(cerveau, region, depart="tronc_cerebral"):
     """Meilleure chaîne fonctionnelle, sans confondre intégrité et connexion."""
     if region == depart:
         return ECHELLE
+    liens = cerveau["connexions"]
+    if len(liens) == len(CONNEXIONS) and min(liens.values()) >= ECHELLE:
+        return ECHELLE  # aucun lien atteint : tout le réseau est relié
     scores = {r: 0.0 for r in REGIONS}
     scores[depart] = ECHELLE
     # Relaxation en largeur maximale : un réseau peut conserver un chemin de
@@ -1088,12 +1091,25 @@ def _minute(c, nom, p):
     _evoluer_oxygene(p)
 
 
+def _stable(p):
+    """Vrai pour un corps sain et au repos : une minute de plus n'y change rien."""
+    milieu = p.get("environnement") or {}
+    return (not (p["lesions"] or p["infections"] or p.get("expositions") or p.get("neurologiques") or p.get("maladies") or p.get("supports"))
+            and p["apport_o2"] == p["oxygenation"] == p.get("o2_cellulaire", p["oxygenation"]) == ECHELLE
+            and not p["anoxie_minutes"] and not p["choc_minutes"] and not p.get("stress", 0)
+            and milieu.get("gravite", ECHELLE) >= 200 and milieu.get("confinement", 0) < 700
+            and all(effet["jusqua"] <= p["minute"] for effet in (p["analgesie"], p["rehydratation"])))
+
+
 def _jusqua(c, nom, p, minute):
     if isinstance(minute, bool) or not isinstance(minute, int) or minute < p["minute"]:
         raise ValueError("Le temps médical est absolu, entier et ne peut pas reculer.")
     while p["minute"] < minute:
+        stable = _stable(p)
         _minute(c, nom, p)
         p["minute"] += 1
+        if stable and _stable(p):  # la minute jouée l'a confirmé : les suivantes seraient les mêmes
+            p["minute"] = minute
 
 
 def evenement(c, nom, cle, partie, mecanisme, gravite, profondeur, minute, *, etiologie="indeterminee"):

@@ -83,7 +83,7 @@ class Extensibilite(unittest.TestCase):
         self.assertEqual(len(PA.surfaces_uniques(p)), 1)
         self.assertEqual(p.cases[(0, 0, 0)].surfaces[0].paroi, p.cases[(1, 0, 0)].surfaces[0].paroi)
         masse = PA.masse_structure_kg(p)
-        self.assertAlmostEqual(masse, 2 * PA.masse_tuile_kg("pont", "acier") + PA.masse_face_kg("cloison", "aluminium"))
+        self.assertAlmostEqual(masse, 2 * PA.masse_tuile_kg("pont", "acier") + PA.masse_paroi_kg("cloison", "aluminium"))
         self.assertTrue(PA.fiche("cloison", "aluminium")["etanche"])
         self.assertTrue(p.cases[(0, 0, 0)].surface((-1, 0, 0)).ferme)
         c = Carriere()

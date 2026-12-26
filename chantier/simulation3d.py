@@ -7,7 +7,7 @@ résoudre un manque. Les conventions simplifiées sont documentées.
 """
 from dataclasses import dataclass,asdict,field
 from collections import defaultdict,deque
-from copy import deepcopy
+from copy import copy,deepcopy
 from math import exp,isfinite,cos,sin,radians,sqrt
 from heapq import heappop,heappush
 
@@ -18,6 +18,8 @@ from . import nutrition3d as N
 from . import parois as PA
 
 PAS_SIM=5.0
+PRIORITE_ROTATION=30.0  # dans l'écart à réduire, une rotation non voulue pèse plus qu'une poussée de travers
+HORIZON=5.0  # secondes pour atteindre la rotation demandée
 VOLUME=PAS**3
 TEMP=293.15
 GAZ=("azote","oxygene","co2")
@@ -37,6 +39,29 @@ def pression(g):return sum(m*r for m,r in zip(g,R))*TEMP/VOLUME
 def oxygene(g):return g[1]*R[1]*TEMP/VOLUME
 def melange(m):return tuple(m*x/M_AIR for x in AIR)
 def clamp(x,a=0.,b=1.):return max(a,min(b,x))
+
+
+def _force_ideale(r,poids,b):
+    """Force d'une tuyère qui réduit le mieux l'écart b (force pondérée, couple), sans borne.
+
+    `r` est le bras de levier, déjà dans l'unité du couple. Résout (p² I + |r|² I − r rᵀ) f = p b_f + b_c × r.
+    """
+    s=mul(b[:3],poids);t=cross(b[3:],r)
+    s=(s[0]+t[0],s[1]+t[1],s[2]+t[2])
+    a=poids*poids+dot(r,r)
+    # Sherman-Morrison : l'inverse de (a I − r rᵀ), où a − |r|² = p².
+    return add(mul(s,1/a),mul(r,dot(r,s)/(a*poids*poids)))
+
+
+def _dans_debattement(axe,angle,f):
+    """Direction de f, ramenée au bord du cône de la tuyère si elle en sort."""
+    n=norme(f)
+    if n<1e-12:return axe
+    d=mul(f,1/n);limite=radians(angle);c=dot(axe,d)
+    if c>=cos(limite):return d
+    travers=sub(d,mul(axe,c));n=norme(travers)
+    if n<1e-12:return axe
+    return add(mul(axe,cos(limite)),mul(travers,sin(limite)/n))
 
 
 @dataclass
@@ -71,6 +96,11 @@ class Machine:
     service:float=0.
     motif:str="arrêt"
 
+    def __post_init__(self):
+        # La fiche ne change pas pendant la vie de la machine : ces lectures se font une fois.
+        self.passif=passif(self.fiche)
+        self.propulse=any(self.fiche.get(k) for k in ("poussee","jet","lateral"))
+
     @property
     def capable(self):return self.service>0.
 
@@ -103,6 +133,7 @@ class Simulation3D:
         self.mode="manuel"
         self.cible_acc=ZERO
         self.cible_rotation=ZERO
+        self.horizon=HORIZON
         self.preparation=True
         self.machines={}
         self.facteur_poussee=1.0
@@ -448,7 +479,8 @@ class Simulation3D:
 
     def _pesanteur(self,case,vol=None):
         vol=vol or self.vol
-        cle=(vol.attitude,vol.omega,vol.alpha,vol.acceleration,vol.position,vol.centre_masse,id(vol),id(self.plan.tambour))
+        lieu=(vol.position,vol.attitude,id(vol)) if vol.champ else None
+        cle=(lieu,vol.omega,vol.alpha,vol.acceleration,vol.centre_masse,id(self.plan.tambour))
         if cle!=self._gravite_cle:
             self._gravite_cle=cle
             self._gravite={}
@@ -462,7 +494,10 @@ class Simulation3D:
         """Ce qui change le service : montage, air, état, radiateurs. Pas le pas de temps."""
         reseaux=getattr(self.plan,"reseaux",None)
         empreinte_reseau=None if reseaux is None else (reseaux.suite,tuple(sorted((s["id"],s["ouvert"],s["etat"]) for s in reseaux.segments.values())))
-        return (self.vol.attitude,self.vol.omega,self.vol.alpha,self.vol.acceleration,self.vol.position,self.vol.centre_masse,
+        vol=self.vol
+        # Sans champ de gravitation, ni la position ni l'attitude ne changent la pesanteur à bord.
+        lieu=(vol.position,vol.attitude) if vol.champ else None
+        return (lieu,vol.omega,vol.alpha,vol.acceleration,vol.centre_masse,
             self.mode_radiateurs,self.facteur_poussee,empreinte_reseau,
             tuple((m.uid,m.objet.etat,m.objet.actif,tuple(m.objet.face),m.case,self.plan.cases[m.case].etat,
                    self.respirable(m.case) if m.case in self.gaz else False) for m in self.machines.values()))
@@ -817,10 +852,12 @@ class Simulation3D:
         d=dans_cone(p.axe,direction,p.angle)
         self.mode="manuel";self.commandes[source]=(gaz,d)
 
-    def tenir(self,acc,omega=ZERO):
+    def tenir(self,acc,omega=ZERO,pas=0.):
+        """Consigne automatique. `pas` : durée pendant laquelle la commande sera tenue sans être relue."""
         if not all(isfinite(x) for x in (*acc,*omega)) or len(acc)!=3 or len(omega)!=3:raise ValueError("Consigne invalide")
         if norme(acc)>12*G or norme(omega)>.2:raise ValueError("Consigne hors domaine du banc")
         self.cible_acc=tuple(acc);self.cible_rotation=tuple(omega);self.mode="auto"
+        self.horizon=max(HORIZON,float(pas))
 
     def arreter(self):
         self.mode="manuel";self.commandes={p.source:(0.,p.axe) for p in self.vol.propulseurs}
@@ -873,7 +910,7 @@ class Simulation3D:
         return m.service if m else 1.
 
     def _cle_allocation(self):
-        return (self.mode,tuple(self.cible_acc),tuple(self.cible_rotation),
+        return (self.mode,self.horizon,tuple(self.cible_acc),tuple(self.cible_rotation),
             tuple(round(x,5) for x in self.vol.omega),tuple(round(x,3) for x in self.vol.inertie),
             round(self.vol.masse,1),tuple(round(x,4) for x in self.vol.centre_masse),
             tuple((p.source,round(p.poussee,3),round(self._plafond(p),4),round(self.vol.ergols.get(p.carburant,0),3),
@@ -882,7 +919,7 @@ class Simulation3D:
             self._structure_vue)
 
     def _allouer(self):
-        """Allocation 6D bornée. Descente par coordonnées, sans poussée négative.
+        """Allocation 6D bornée. Descente tuyère par tuyère, sans poussée négative.
         Une seule direction dans le cône de chaque tuyère et un gaz [0,1].
         """
         ps=self.vol.propulseurs
@@ -900,7 +937,7 @@ class Simulation3D:
             fp=self.vol._poussee(source)
             f_ext=add(f_ext,fp); m_ext=add(m_ext,cross(sub(source.position,self.vol.centre_masse),fp))
         force=sub(mul(self.cible_acc,masse),f_ext)
-        alpha=tuple(clamp((a-b)/5,-.05,.05) for a,b in zip(self.cible_rotation,self.vol.omega))
+        alpha=tuple(clamp((a-b)/self.horizon,-.05,.05) for a,b in zip(self.cible_rotation,self.vol.omega))
         couple=sub(add(tuple(i*a for i,a in zip(self.vol.inertie,alpha)),
                    cross(self.vol.omega,tuple(i*w for i,w in zip(self.vol.inertie,self.vol.omega)))),m_ext)
         # Le terme gyroscopique peut dépasser le couple des tuyères. Viser l'impossible
@@ -916,21 +953,44 @@ class Simulation3D:
         # Sans poussée demandée, les tuyères ne savent que pousser dans le même sens.
         # Garder le poids de la force empêcherait tout couple : la rotation passerait avant.
         poids=0.05 if norme(force)<0.05*sum(p.poussee for p in ps) else 1.
-        cible=(*mul(force,poids),*mul(couple,1/longueur))
-        colonnes={}
+        # Chaque tuyère à son tour prend la force qui réduit le mieux l'écart, dans son
+        # débattement. On s'arrête dès qu'un tour complet ne change plus rien.
+        tuyeres=[]
         for p in ps:
-            colonnes[p.source]=[(d,(*mul(mul(d,p.poussee),poids),*mul(cross(sub(p.position,self.vol.centre_masse),d),p.poussee/longueur))) for d in self._candidats(p)]
-        sortie={p.source:(0.,p.axe,(0.,)*6) for p in ps};total=(0.,)*6
+            r=mul(sub(p.position,self.vol.centre_masse),PRIORITE_ROTATION/longueur)
+            candidats=self._candidats(p)
+            tuyeres.append((p.source,p,r,self._plafond(p),candidats,len(candidats)==(6 if p.angle else 2)))
+        cible=(*mul(force,poids),*mul(couple,PRIORITE_ROTATION/longueur))
+        def effet(p,r,d):
+            dx,dy,dz=d;F=p.poussee
+            return (dx*F*poids,dy*F*poids,dz*F*poids,(r[1]*dz-r[2]*dy)*F,(r[2]*dx-r[0]*dz)*F,(r[0]*dy-r[1]*dx)*F)
+        # On repart des commandes en cours : en croisière, elles sont déjà presque justes.
+        sortie={};total=(0.,)*6
+        for k,p,r,plafond,candidats,_ in tuyeres:
+            g=min(p.gaz,plafond) if p.direction in candidats else 0.
+            vise=tuple(x*g for x in effet(p,r,p.direction));sortie[k]=(g,p.direction,vise)
+            total=tuple(t+x for t,x in zip(total,vise))
+        seuil=1e-5*max(1.,norme(cible))
         for _ in range(24):
-            for p in ps:
-                k=p.source;gaz,_,col=sortie[k];sans=sub(total,mul(col,gaz));besoin=sub(cible,sans)
-                best=(dot(besoin,besoin),0.,p.axe,(0.,)*6)
-                plafond=self._plafond(p)
-                for d,c in colonnes[k]:
-                    g=clamp(dot(besoin,c)/max(1e-12,dot(c,c)),0.,plafond)
-                    reste=sub(besoin,mul(c,g));err=dot(reste,reste)
-                    if err<best[0]-1e-9:best=(err,g,d,c)
-                _,g,d,c=best;sortie[k]=(g,d,c);total=add(sans,mul(c,g))
+            change=0.
+            for k,p,r,plafond,candidats,libre in tuyeres:
+                avant=sortie[k][2]
+                b=tuple(c-t+v for c,t,v in zip(cible,total,avant))
+                directions=candidats
+                if libre and plafond>0. and p.poussee>0.:
+                    directions=[*candidats,_dans_debattement(p.axe,p.angle,_force_ideale(r,poids,b))]
+                best=(sum(x*x for x in b),0.,p.axe,(0.,)*6)
+                for d in directions:
+                    c=effet(p,r,d)
+                    g=clamp(sum(x*y for x,y in zip(b,c))/max(1e-12,sum(x*x for x in c)),0.,plafond)
+                    vise=tuple(x*g for x in c)
+                    err=sum((x-y)**2 for x,y in zip(b,vise))
+                    if err<best[0]-1e-9:best=(err,g,d,vise)
+                _,g,d,vise=best;sortie[k]=(g,d,vise)
+                ecart=tuple(x-y for x,y in zip(vise,avant))
+                total=tuple(t+x for t,x in zip(total,ecart))
+                change=max(change,max(abs(x) for x in ecart))
+            if change<=seuil:break
         self.erreur_pilotage=norme(sub(cible,total))/max(1.,norme(cible))
         cmds={k:(g,d) for k,(g,d,_) in sortie.items()}
         self._alloc_cle=cle
@@ -967,7 +1027,9 @@ class Simulation3D:
         return demandes
 
     def prevision(self,cmds=None):
-        v=deepcopy(self.vol)
+        # Seuls les ergols, les tuyères et les efforts changent : le reste est immuable.
+        v=copy(self.vol);v.ergols=dict(v.ergols)
+        v.propulseurs=[copy(p) for p in v.propulseurs];v.efforts=[copy(e) for e in v.efforts]
         if cmds is not None:
             for p in v.propulseurs:p.regler(*cmds.get(p.source,(0.,p.axe)))
         f,m=v.resultante();v.acceleration=mul(f,1/v.masse)
@@ -1053,11 +1115,11 @@ class Simulation3D:
             for m in self.machines.values():
                 if m.capable and m.fiche.get("chaleur"):m.objet.etat=max(0,m.objet.etat-(self.chaleur-100)*dt/3600)
         for m in self.machines.values():
-            if passif(m.fiche):continue
+            if m.passif:continue
             if not m.capable and m.fiche.get("air"):alertes.append("Recycleur indisponible")
         for m in self.machines.values():
-            if passif(m.fiche):alertes.append("Équipement sans service simulé : "+m.objet.nom)
-            elif any(m.fiche.get(k) for k in ("poussee","jet","lateral")) and not any(p.source==m.uid for p in self.vol.propulseurs):alertes.append("Propulseur sans fiche de jet complète : "+m.objet.nom)
+            if m.passif:alertes.append("Équipement sans service simulé : "+m.objet.nom)
+            elif m.propulse and not any(p.source==m.uid for p in self.vol.propulseurs):alertes.append("Propulseur sans fiche de jet complète : "+m.objet.nom)
             elif m.fiche.get("effort") and not any(e.source==m.uid for e in self.vol.efforts):alertes.append("Effort sans fiche lisible : "+m.objet.nom)
         self._alerter(alertes)
 
@@ -1092,7 +1154,7 @@ class Simulation3D:
             "chaleur":self.chaleur,"suite":self.suite,"journal":list(self.journal),
             "alertes":list(self.alertes),"dernieres":set(self._dernieres),
             "commandes":{k:(v[0],tuple(v[1])) for k,v in self.commandes.items()},
-            "mode":self.mode,"cible_acc":self.cible_acc,"cible_rotation":self.cible_rotation,
+            "mode":self.mode,"cible_acc":self.cible_acc,"cible_rotation":self.cible_rotation,"horizon":self.horizon,
             "preparation":self.preparation,"brules":dict(self.brules),"reseau":dict(self.reseau),
             "zones":[list(z) for z in self.zones],"fuites":dict(self.fuites),"zone_case":dict(self.zone_case),
             "masse_plan":self.masse_plan,"erreur_pilotage":self.erreur_pilotage,
@@ -1113,7 +1175,7 @@ class Simulation3D:
         self.chaleur=d["chaleur"];self.suite=d["suite"];self.journal=list(d["journal"])
         self.alertes=list(d["alertes"]);self._dernieres=set(d["dernieres"])
         self.commandes=dict(d["commandes"]);self.mode=d["mode"]
-        self.cible_acc=d["cible_acc"];self.cible_rotation=d["cible_rotation"];self.preparation=d["preparation"]
+        self.cible_acc=d["cible_acc"];self.cible_rotation=d["cible_rotation"];self.horizon=d["horizon"];self.preparation=d["preparation"]
         self.brules=dict(d["brules"]);self.reseau=dict(d["reseau"])
         self.zones=[list(z) for z in d["zones"]];self.fuites=dict(d["fuites"]);self.zone_case=dict(d["zone_case"])
         self.masse_plan=d["masse_plan"];self.erreur_pilotage=d["erreur_pilotage"]
@@ -1127,7 +1189,7 @@ class Simulation3D:
             "energie":dict(self.reseau),"chaleur":self.chaleur,"stocks":dict(self.stocks),
             "equipage":{n:{**{k:x for k,x in asdict(v).items() if k not in ("reserves","carences")},"carences_connues":self.carences_connues(n),"case":self.plan.gens[n].case} for n,v in self.vies.items()},
             "machines":{k:{"nom":m.objet.nom,"case":m.case,"etat":m.objet.etat,"service":m.service,"motif":m.motif,
-                "passif":passif(m.fiche),"capacites":m.fiche} for k,m in self.machines.items()},
+                "passif":m.passif,"capacites":m.fiche} for k,m in self.machines.items()},
             "alertes":list(self.alertes),"journal":list(self.journal),"mode":self.mode}
 
     def exporter(self):
@@ -1136,7 +1198,7 @@ class Simulation3D:
             "feux":[[c,f] for c,f in sorted(self.feux.items())],"vies":{n:asdict(v) for n,v in self.vies.items()},
             "chaleur":self.chaleur,"suite":self.suite,"journal":deepcopy(self.journal),"alertes":list(self.alertes),
             "commandes":deepcopy(self.commandes),"mode":self.mode,"cible_acc":self.cible_acc,
-            "cible_rotation":self.cible_rotation,"preparation":self.preparation,
+            "cible_rotation":self.cible_rotation,"horizon":self.horizon,"preparation":self.preparation,
             "mode_repas":self.mode_repas,"repas_fermes":list(self.repas_fermes),"effets_techno":dict(self.effets_techno),"mode_radiateurs":self.mode_radiateurs,"priorite_reparation":self.priorite_reparation,
             "besoins_externes":self.besoins_externes,"pas_max":self.pas_max,
             "facteur_poussee":self.facteur_poussee,"brules":dict(self.brules)}
@@ -1152,7 +1214,7 @@ class Simulation3D:
         s.chaleur=d.get("chaleur",0.);s.suite=max(s.suite,d.get("suite",1))
         s.journal=deepcopy(d.get("journal",[]));s.alertes=list(d.get("alertes",[]));s._dernieres=set(s.alertes)
         s.commandes={k:(v[0],tuple(v[1])) for k,v in d.get("commandes",{}).items()}
-        s.mode=d.get("mode","manuel");s.cible_acc=tuple(d.get("cible_acc",ZERO));s.cible_rotation=tuple(d.get("cible_rotation",ZERO))
+        s.mode=d.get("mode","manuel");s.cible_acc=tuple(d.get("cible_acc",ZERO));s.cible_rotation=tuple(d.get("cible_rotation",ZERO));s.horizon=float(d.get("horizon",HORIZON))
         s.preparation=d.get("preparation",True)
         s.mode_repas=d.get("mode_repas","personnel");s.repas_fermes=list(d.get("repas_fermes",[]))
         s.effets_techno=dict(d.get("effets_techno",{}))

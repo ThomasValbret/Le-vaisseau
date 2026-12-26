@@ -89,7 +89,7 @@ class Grille(unittest.TestCase):
         avant = PA.masse_carriere_t(c)
         B3.ouvrir(c)
         self.assertAlmostEqual(PA.masse_carriere_t(c), avant, places=3)
-        self.assertAlmostEqual(avant, 2041.525, places=3)
+        self.assertAlmostEqual(avant, 981.775, places=3)
 
 
 class Reseaux(unittest.TestCase):

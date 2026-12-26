@@ -1244,7 +1244,8 @@ class Carriere:
         elif m["jours"] == 0 and etapes[m["etape"]]["moment"] == "route":
             jours = m["duree"] // 2
         if jours and "quarts" in self.vie:  # le temps continu fera la route, puis appellera _parvenir
-            self.vie["quarts"]["voyage"] = {"jours": jours, "fini": fini}
+            but = "arrivee" if fini or etapes[m["etape"]]["moment"] == "arrivee" else "route"
+            self.vie["quarts"]["voyage"] = {"jours": jours, "fini": fini, "but": but}
             return
         self._route(jours)
         if fini:
@@ -1252,7 +1253,10 @@ class Carriere:
 
     def _parvenir(self):
         """Fin d'un trajet joué minute par minute."""
-        fini, self.vie["quarts"]["voyage"] = self.vie["quarts"]["voyage"]["fini"], None
+        voyage, self.vie["quarts"]["voyage"] = self.vie["quarts"]["voyage"], None
+        fini, m = voyage["fini"], self.mission
+        if voyage.get("but") != "route" and m["duree"] > m["jours"]:  # arrivé plus tôt que prévu : le trajet ne reprend pas
+            m["duree"] = m["jours"]
         if fini:
             self._terminer()
 

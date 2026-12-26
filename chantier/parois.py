@@ -18,7 +18,13 @@ HABITABLES = ("pont", "porte", "sas")
 PAROI_CASE = ("coque", "cloison", "sas")
 FACE_M2 = 4.0  # une case de 2 m × 2 m
 MASSE_PERSONNE_KG = 80.0
-MIGRATION = 2
+MIGRATION = 3
+# Épaisseur d'acier équivalente d'une paroi que le passage en volume a créée sans tuile :
+# une peau étanche et ses raidisseurs, pas un blindage. Le chantier n'a jamais compté ces
+# faces. Les peser comme des tuiles pleines (0,25 m d'acier) ajoutait 1 177,5 t à La Parole,
+# sans un newton de plus. Une épaisseur choisie, à régler par l'équilibrage.
+# Une tuile posée au chantier garde son volume, donc sa masse.
+EPAISSEUR_PAROI = {"coque": 0.025, "cloison": 0.010, "pont": 0.0075}
 # Direction du chantier, du volume vers la face.
 VERS_FACE = {
     "sol": (0, 0, -1),
@@ -55,8 +61,10 @@ def fiche(sorte, materiau):
     }
 
 
-def fiche_face(sorte, materiau, surface_m2=FACE_M2):
+def fiche_face(sorte, materiau, surface_m2=FACE_M2, epaisseur_m=None):
     """Paroi définie par sa surface, l'épaisseur déjà portée par la tuile, et le matériau.
+
+    `epaisseur_m` remplace l'épaisseur de la tuile, pour une paroi qui n'en est pas une.
 
     La tuile historique donne un volume pour une face de case. L'épaisseur
     équivalente est ce volume divisé par 4 m² : 0,25 m pour une coque,
@@ -71,10 +79,13 @@ def fiche_face(sorte, materiau, surface_m2=FACE_M2):
     if surface_m2 <= 0:
         raise Interdit("Surface de paroi invalide.")
     tuile, matiere = C.TUILES[sorte], C.MATERIAUX[materiau]
-    epaisseur = tuile["volume"] / FACE_M2
+    pleine = tuile["volume"] / FACE_M2
+    epaisseur = pleine if epaisseur_m is None else float(epaisseur_m)
+    if epaisseur <= 0:
+        raise Interdit("Épaisseur de paroi invalide.")
     volume = surface_m2 * epaisseur
     tonnes = volume * matiere["densite"]
-    composants = tuile.get("composants", 0) * (surface_m2 / FACE_M2)
+    composants = tuile.get("composants", 0) * (surface_m2 / FACE_M2) * (epaisseur / pleine)
     return {
         "sorte": sorte,
         "materiau": materiau,
@@ -96,6 +107,15 @@ def masse_tuile_kg(sorte, materiau):
 
 def masse_face_kg(sorte, materiau, surface_m2=FACE_M2):
     return fiche_face(sorte, materiau, surface_m2)["masse"]
+
+
+def fiche_paroi(sorte, materiau, surface_m2=FACE_M2):
+    """Paroi créée par le passage en volume : une peau, à l'épaisseur de `EPAISSEUR_PAROI`."""
+    return fiche_face(sorte, materiau, surface_m2, EPAISSEUR_PAROI.get(sorte))
+
+
+def masse_paroi_kg(sorte, materiau, surface_m2=FACE_M2):
+    return fiche_paroi(sorte, materiau, surface_m2)["masse"]
 
 
 def voisin(case, normale):
@@ -217,7 +237,7 @@ def masse_parois_creees_kg(plan):
     for case, surface in surfaces_uniques(plan).values():
         if _representee_par_case(plan, case, surface):
             continue
-        total += masse_face_kg(_sorte(surface), _materiau_surface(surface))
+        total += masse_paroi_kg(_sorte(surface), _materiau_surface(surface))
     return total
 
 
@@ -287,7 +307,7 @@ def masses_volume(plan):
     for case, surface in surfaces_uniques(plan).values():
         if _representee_par_case(plan, case, surface):
             continue
-        poids[case] += masse_face_kg(_sorte(surface), _materiau_surface(surface))
+        poids[case] += masse_paroi_kg(_sorte(surface), _materiau_surface(surface))
     gens = getattr(plan, "gens", None) or {}
     for personne in gens.values():
         lieu = tuple(personne.case if hasattr(personne, "case") else personne.get("case"))
@@ -332,7 +352,7 @@ def migrer_materiel(carriere, persister=True):
 
     Elle ne dépend pas de l'ouverture du volume ni du client. Une tuile déjà
     pesée reste la masse de sa paroi. Une face sans tuile reçoit la masse de
-    sa surface, de l'épaisseur du catalogue et de son matériau.
+    sa surface, de `EPAISSEUR_PAROI` et de son matériau.
     Une consultation peut calculer sans écrire la carrière.
     """
     vie = carriere.vie
@@ -351,7 +371,7 @@ def migrer_materiel(carriere, persister=True):
     parois = []
     for cle, (case, surface) in surfaces_uniques(plan).items():
         representee = _representee_par_case(plan, case, surface)
-        face = fiche_face(_sorte(surface), _materiau_surface(surface))
+        face = fiche_paroi(_sorte(surface), _materiau_surface(surface))
         parois.append({
             "id": id_paroi(cle),
             "cases": [list(cle[0]), list(cle[1])],

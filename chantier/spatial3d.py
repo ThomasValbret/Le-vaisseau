@@ -286,7 +286,11 @@ class Vol3D:
             f,m=self.resultante()
             a=norme(f)/self.masse
             alpha=norme(tuple(x/i for x,i in zip(m,self.inertie)))
-            h=min(restant,2.,.05/max(norme(self.omega),1e-9),sqrt(.05/max(alpha,1e-9)),.005*C/max(a,1e-9))
+            # Deux secondes par sous-pas en manœuvre, jusqu'à une minute quand le cap est tenu :
+            # la coque ne tourne alors pas de plus de deux millièmes de radian par sous-pas.
+            omega=max(norme(self.omega),1e-9);alpha=max(alpha,1e-9)
+            tenu=60. if self.champ is None else 2.
+            h=min(restant,max(2.,min(tenu,.002/omega,sqrt(.004/alpha))),.05/omega,sqrt(.05/alpha),.005*C/max(a,1e-9))
             if self.champ:
                 r=norme(sub(self.position,self.champ.centre))
                 h=min(h,.01*sqrt(r**3/self.champ.mu)/self.gamma)

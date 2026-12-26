@@ -16,13 +16,13 @@ from . import plan3d as P3
 from . import parois as PA
 from . import propulsions as PR
 from . import quarts as Q
-from math import acos, radians, sin, sqrt
+from math import atan2, pi, radians, sin, sqrt
 
 from objets.catalogue import OBJETS
 from objets.physique import physique
 
 from .spatial3d import AXES, G, Effort, Objet, Personne, Plan3D, Vol3D, add, cross, dot, mul, norme, qrot, sub, unit
-from .simulation3d import Simulation3D
+from .simulation3d import HORIZON, Simulation3D
 from . import composition as COMP
 from . import espace as ESP
 from .reseaux import Reseau
@@ -252,38 +252,78 @@ def suivre_vol(c, secondes):
     return True
 
 
-def direction_poussee(c):
-    """Direction inertielle de la poussée de rendez-vous, ou None si rien n'est à corriger."""
+ARRET = 500.0        # mètres du port où le freinage amène le vaisseau, à l'intérieur de l'enveloppe
+FREINAGE = 0.4       # part de l'accélération disponible à partir de laquelle on freine
+MARGE_CAP = 0.97     # part de la poussée employée en ligne droite
+DEMI_TOUR = 240.0    # secondes pour retourner le vaisseau d'un demi-tour
+
+
+def _guidage(c):
+    """Phase du vol et accélération voulue (m/s², repère solaire), ou None s'il n'y a rien à corriger.
+
+    On accélère vers le port, puis on se retourne une seule fois et on freine en continu, à la
+    décélération qui annule la vitesse près du port. L'ancienne consigne freinait à pleine
+    poussée, passait sous la vitesse visée, puis se retournait pour réaccélérer, sans fin.
+    """
     solaire = c.vie.get("solaire")
     vers = (c.mission.get("contenu") or {}).get("vers") if c.mission else None
     if not solaire or not vers or "position" not in solaire:
         return None
     secondes = float(solaire.get("secondes") or 0.0)
-    dest, vdest = _port(c, vers, float(solaire.get("jour0") or c.jour) + secondes / 86400.0)
-    rel = sub(tuple(dest), tuple(solaire["position"]))
-    dist = norme(rel)
-    vel_rel = sub(tuple(solaire["vitesse"]), tuple(vdest))
-    # Dans l'enveloppe, on annule la vitesse relative. Au-delà, on continue d'approcher :
-    # annuler la vitesse dès 5 km laissait le vaisseau osciller hors des 1 000 m.
+    port, vport = _port(c, vers, float(solaire.get("jour0") or c.jour) + secondes / 86400.0)
+    rel = sub(tuple(port), tuple(solaire["position"]))
+    vel = sub(tuple(solaire["vitesse"]), tuple(vport))
+    dist, vitesse = norme(rel), norme(vel)
     if dist <= 1000.0:
-        if norme(vel_rel) > 0.2:
-            return unit(tuple(-x for x in vel_rel))
-        return None
-    poussee = _freinage_disponible(c)
-    # Les moteurs principaux tournent en poussant encore : réserver le temps du demi-tour.
-    rapprochement = max(0.0, dot(rel, vel_rel) / dist) if dist > 1.0 else 0.0
-    reserve = 400.0 + rapprochement * 240.0
-    vmax = sqrt(max(0.0, 2.0 * poussee * max(dist - reserve, 0.0)))
+        solaire.pop("freine", None)
+        # Dans l'enveloppe, on annule la vitesse relative.
+        return ("maintien", mul(vel, -1 / 20.0)) if vitesse > 0.2 else None
+    vue_port = mul(rel, 1 / dist)
+    approche = dot(vel, vue_port)
+    travers = sub(vel, mul(vue_port, approche))
+    a = acceleration_disponible(c) or 1e-6
+    besoin = approche * approche / (2.0 * max(dist - ARRET, 1.0)) if approche > 0 else 0.0
+    if solaire.get("freine") and besoin < 0.15 * a:
+        solaire.pop("freine")
+    elif not solaire.get("freine") and approche > 0:
+        # Le demi-tour ne freine pas : sa durée compte comme une distance déjà perdue.
+        reste = dist - ARRET - approche * DEMI_TOUR * _angle_poussee(c, mul(vue_port, -1)) / pi
+        if approche * approche >= 2.0 * FREINAGE * a * max(reste, 0.0):
+            solaire["freine"] = True
+    if solaire.get("freine"):
+        duree = max(60.0, 2.0 * (dist - ARRET) / max(approche, 1e-6))
+        return "freinage", add(mul(vue_port, -besoin), mul(travers, -3.0 / duree))
+    voulu = min(sqrt(2.0 * a * dist), dist / 60.0)
     if dist < 20000.0:
-        # La vitesse de rapprochement baisse jusqu'à l'enveloppe, sans s'annuler avant.
-        vmax = min(vmax, max(1.5, (dist - 800.0) / 80.0))
-    voulu = add(tuple(vdest), mul(rel, min(vmax, dist / 60.0) / dist))
-    ecart = sub(voulu, tuple(solaire["vitesse"]))
-    return unit(ecart) if norme(ecart) > 1e-6 else None
+        voulu = min(voulu, max(1.5, (dist - 800.0) / 80.0))
+    ecart = sub(mul(vue_port, voulu), vel)
+    return ("acceleration", ecart) if norme(ecart) > 1e-6 else None
 
 
-def _omega_attitude(sim, direction, avant=None, taux=0.035):
-    """Consigne de rotation à taux borné. Approximation : les tuyères converties ne tiennent pas le couple."""
+def _angle_poussee(c, direction):
+    """Angle, en radians, entre l'axe de poussée du vaisseau et une direction du repère solaire."""
+    sim = getattr(c, "bord3d", None)
+    if sim is None or norme(sim.plan.axe) < 1e-9:
+        return pi
+    axe, direction = unit(qrot(sim.vol.attitude, sim.plan.axe)), unit(direction)
+    return atan2(norme(cross(axe, direction)), dot(axe, direction))
+
+
+def direction_poussee(c):
+    """Direction inertielle de la poussée de rendez-vous, ou None si rien n'est à corriger."""
+    guide = _guidage(c)
+    return unit(guide[1]) if guide and norme(guide[1]) > 1e-12 else None
+
+
+def _omega_attitude(sim, direction, avant=None, taux=0.035, pas=1.0):
+    """Consigne de rotation qui amène l'axe de poussée sur la direction et l'y garde.
+
+    Loin du cap, la vitesse reste celle que les tuyères savent encore freiner.
+    Près du cap, elle est proportionnelle à l'écart : l'ancienne consigne freinait
+    en grand puis repartait, et le vaisseau oscillait sans fin autour de son cap.
+    La raideur baisse quand le pas s'allonge, pour qu'une commande tenue une minute
+    ne dépasse pas le cap.
+    """
     axe = avant if avant is not None else sim.plan.axe
     if norme(axe) < 1e-9 or direction is None or norme(direction) < 1e-9:
         return (0.0, 0.0, 0.0), 1.0
@@ -291,40 +331,48 @@ def _omega_attitude(sim, direction, avant=None, taux=0.035):
     inverse = (sim.vol.attitude[0], -sim.vol.attitude[1], -sim.vol.attitude[2], -sim.vol.attitude[3])
     cible = unit(qrot(inverse, direction))
     align = max(-1.0, min(1.0, dot(avant, cible)))
-    angle = acos(align)
-    # Le taux reste sous ce que l'inertie actuelle peut encore freiner avant le cap.
+    pivot = cross(avant, cible)
+    angle = atan2(norme(pivot), align)  # acos perd les petits angles
+    if norme(pivot) < 1e-9:
+        if align > 0:
+            return (0.0, 0.0, 0.0), align
+        pivot = cross(avant, (0.0, 0.0, 1.0) if abs(avant[2]) < 0.9 else (0.0, 1.0, 0.0))
     # Le couple vient du débattement : une tuyère à 8° ne donne pas toute sa poussée en travers.
     inertie = max(sim.vol.inertie) if sim.vol.inertie else 1.0
     autorite = sum(
         p.poussee * max(norme(sub(p.position, sim.vol.centre_masse)), 1.0) * max(sin(radians(p.angle)), 0.08)
         for p in sim.vol.propulseurs
     )
-    alpha = autorite / max(inertie, 1.0)
-    taux = min(taux, max(0.004, sqrt(max(0.0, 2.0 * alpha * angle))))
-    # Près du cap, ou dès que la rotation actuelle ne peut plus s'arrêter, on freine.
-    arret = norme(sim.vol.omega) ** 2 / max(2.0 * alpha, 1e-9)
-    if angle < 0.08 or angle < arret or (align >= 0.9995 and norme(sim.vol.omega) > 0.003):
-        frein = tuple(-x for x in sim.vol.omega)
-        n = norme(frein)
-        if n > taux:
-            frein = mul(frein, taux / n)
-        return frein, align
-    pivot = cross(avant, cible)
-    if norme(pivot) < 1e-9:
-        pivot = cross(avant, (0.0, 0.0, 1.0) if abs(avant[2]) < 0.9 else (0.0, 1.0, 0.0))
-    return mul(unit(pivot), min(taux, max(0.004, angle / 3.0))), align
+    alpha = 0.4 * autorite / max(inertie, 1.0)
+    freinable = sqrt(max(0.0, 2.0 * alpha * angle))
+    raideur = 1.0 / (4.0 * max(HORIZON, pas))
+    return mul(unit(pivot), min(taux, freinable, raideur * angle)), align
 
 
 def _cap_a_prendre(c):
-    """Écart, en radians, entre l'axe de poussée et la direction de rendez-vous."""
-    sim = getattr(c, "bord3d", None)
+    """Angle, en radians, entre l'axe de poussée et la direction de rendez-vous."""
     direction = direction_poussee(c)
-    if sim is None or direction is None or consigne_poussee(c) < 0.002:
+    if getattr(c, "bord3d", None) is None or direction is None or consigne_poussee(c) < 0.002:
         return 0.0
-    axe = qrot(sim.vol.attitude, sim.plan.axe)
-    if norme(axe) < 1e-9:
-        return 0.0
-    return max(0.0, 1.0 - dot(unit(axe), direction))
+    return _angle_poussee(c, direction)
+
+
+def _pas_de_vol(c, reste):
+    """Durée du prochain pas : fine en manœuvre et en approche, longue quand le cap est tenu."""
+    sim = c.bord3d
+    h = min(PAS_CALME, reste)
+    pousse = any(p.gaz > 0 for p in sim.vol.propulseurs) or any(norme(e.force()) > 1e-12 for e in sim.vol.efforts)
+    cap, omega = _cap_a_prendre(c), norme(sim.vol.omega)
+    if cap > 0.06 or omega > 0.004:
+        h = min(h, 2.0)
+    elif cap > 0.02 or omega > 0.0005:
+        h = min(h, 10.0)
+    elif pousse and (cap > 0.005 or omega > 0.0001):
+        h = min(h, 60.0)
+    etat = _rendez_vous(c)
+    if etat and (etat[0] < 20000.0 or etat[1] < 40.0):
+        h = min(h, 2.0)
+    return h
 
 
 def integrer_vol(c, secondes):
@@ -1035,30 +1083,19 @@ def consigne_poussee(c):
     limite = acceleration_disponible(c) / G
     if limite <= 0:
         return 0.0
-    etat = _rendez_vous(c)
-    if etat is None:
+    guide = _guidage(c)
+    if guide is None:
         return 0.0
-    dist, dv, rapprochement = etat
-    if dist <= 1000.0 and dv <= 2.0:
-        # Maintien dans l'enveloppe jusqu'à la décision d'arrivée.
+    phase, voulue = guide
+    if phase != "acceleration":
+        return min(limite, norme(voulue) / G)
+    if mode == "rapide" or _rendez_vous(c)[2] < 50.0:
         return limite
-    if mode == "rapide" or rapprochement < 50.0:
-        return limite
-    plan = PS.poussee(c)
-    if plan >= 0.002:
-        return min(plan, limite)
-    sim = getattr(c, "bord3d", None)
-    obtenue = norme(sim.vol.acceleration) if sim is not None else 0.0
-    a = _freinage_disponible(c)
-    besoin = dv * dv / (2.0 * max(a, 1e-9))
-    # Même réserve que la direction : le demi-tour ne freine pas tout de suite.
-    marge = (80000.0 if mode == "prudent" else 25000.0) + dv * 240.0
-    if dist > besoin * 1.35 + marge:
-        return 0.0
-    return limite
+    # Le plan dit combien pousser ; sans poussée au plan, on file sur l'erre jusqu'au freinage.
+    return min(PS.poussee(c), limite)
 
 
-def _consigne(c):
+def _consigne(c, pas=1.0):
     sim = c.bord3d
     if not c.mission:
         if sim.mode != "manuel" or any(p.gaz for p in sim.vol.propulseurs):
@@ -1077,14 +1114,16 @@ def _consigne(c):
     etat = _rendez_vous(c)
     sim._approche = bool(etat and etat[0] < 20000.0)
     direction = direction_poussee(c)
-    omega, align = _omega_attitude(sim, direction, sim.plan.axe) if direction is not None else ((0.0, 0.0, 0.0), 1.0)
+    omega, align = _omega_attitude(sim, direction, sim.plan.axe, pas=pas) if direction is not None else ((0.0, 0.0, 0.0), 1.0)
     # Même allocateur que le combat et le banc : la carrière demande une accélération et une rotation.
     # Les propulseurs placés produisent la force ; on ne règle pas chaque tuyère à la main.
     # Tant que l'axe n'est pas à peu près pris, on tourne sans pousser. Ensuite on pousse et on corrige ensemble.
     if direction is not None and align < 0.97:
-        sim.tenir((0.0, 0.0, 0.0), omega)
+        sim.tenir((0.0, 0.0, 0.0), omega, pas)
         return
-    sim.tenir(mul(sim.plan.axe, g * G), omega)
+    # Une petite marge de poussée reste pour tenir le cap : à fond partout, plus rien n'annule le couple.
+    g = min(g, MARGE_CAP * acceleration_disponible(c) / G)
+    sim.tenir(mul(sim.plan.axe, g * G), omega, pas)
 
 
 def _rapporter(c, avant):
@@ -1134,24 +1173,8 @@ def avancer(c, minutes):
     placer_vol_solaire(c)
     _consigne(c)
     while reste > 1e-9:
-        h = min(PAS_CALME, reste)
-        pousse = any(p.gaz > 0 for p in c.bord3d.vol.propulseurs) or any(norme(e.force()) > 1e-12 for e in c.bord3d.vol.efforts)
-        # 1 − cos(écart) : 0,02 laisse environ 11°. En croisière tenue, l'écart reste sous ce seuil.
-        cap = _cap_a_prendre(c)
-        omega = norme(c.bord3d.vol.omega)
-        if cap > 0.02 or omega > 0.02:
-            h = min(h, 1.0)
-        elif pousse and omega > 0.006:
-            # Cap tenu, rotation encore lente : le vol sous-découpe, la consigne se relit.
-            h = min(h, 10.0)
-        elif pousse:
-            # Croisière tenue : la consigne se relit assez souvent, le vol sous-découpe encore.
-            # Une manœuvre ou l'approche gardent des pas plus fins.
-            h = min(h, 60.0)
-        etat = _rendez_vous(c)
-        if etat and (etat[0] < 20000.0 or etat[1] < 40.0):
-            h = min(h, 2.0)
-        _consigne(c)
+        h = _pas_de_vol(c, reste)
+        _consigne(c, h)
         try:
             c.bord3d.avancer(h, tableau=False)
         except ValueError as erreur:
@@ -1329,6 +1352,25 @@ def peut_arriver(c):
     dist = norme(sub(tuple(solaire["position"]), tuple(port)))
     dv = norme(sub(tuple(solaire["vitesse"]), tuple(vport)))
     return dist <= 1000.0 and dv <= 2.0
+
+
+def au_port(c):
+    """Vrai quand le vol a réellement amené le vaisseau dans l'enveloppe du port."""
+    contenu = (c.mission or {}).get("contenu") or {}
+    if not (c.vie.get("solaire") or {}).get("vol_solaire") or contenu.get("de") == contenu.get("vers"):
+        return False
+    return peut_arriver(c)
+
+
+def dire_distance(c):
+    """Ce qui sépare le vaisseau de son port, en mots."""
+    etat = _rendez_vous(c)
+    if etat is None:
+        return "le vaisseau n'est pas encore au port"
+    dist, vitesse, _ = etat
+    if dist <= 1000.0:
+        return f"le vaisseau est devant le port, mais passe encore à {vitesse:.0f} m/s"
+    return f"le port est encore à {round(dist / 1000):,} km".replace(",", " ")
 
 
 def cases_habitables(c):

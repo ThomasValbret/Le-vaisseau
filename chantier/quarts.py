@@ -1158,6 +1158,9 @@ def avancer(c, minutes=1, pas=1):
             if service.get("manques"):
                 evenements.append(_evenement("repas", f"Repas de {service['creneau']} : {len(service['manques'])} personne(s) n'ont pas été servies.", pause=True))
         q["minute"] += dt
+        if q["voyage"] and c.mission and B3.au_port(c):
+            evenements += _arriver(c)
+            q = c.vie["quarts"]
         if q["minute"] >= JOUR:
             q["minute"] = 0
             evenements += _jour(c)
@@ -1171,6 +1174,16 @@ def avancer(c, minutes=1, pas=1):
     return evenements
 
 
+def _arriver(c):
+    """Le vaisseau est au port : on n'attend ni minuit, ni le nombre de jours prévu."""
+    avant = len(c.journal)
+    c._parvenir()
+    r = [_evenement("journal", t) for _, t in c.journal[avant:]]
+    if c.mission and c.etape():
+        return r + [_evenement("decision", "On attend votre décision.", pause=True)]
+    return r + ([] if c.mission else [_evenement("arrivee", f"Arrivée : {c.lieu}.", pause=True)])
+
+
 def _jour(c):
     """Minuit : le moteur de la carrière compte ce qui a été fait."""
     q, avant, r = c.vie["quarts"], len(c.journal), []
@@ -1181,13 +1194,12 @@ def _jour(c):
         q["faits"] = {}
         if voyage["jours"] <= 0:
             from . import bord3d as B3
-            if B3.peut_arriver(c):
+            if voyage.get("but") == "route" or B3.peut_arriver(c):  # une étape en route n'attend pas le port
                 c._parvenir()
             else:
                 voyage["jours"] = 1
-                if c.mission:
-                    c.mission["duree"] += 1
-                    c.noter("Rendez-vous manqué : le vaisseau n'est pas dans l'enveloppe d'arrivée.")
+                c.mission["duree"] += 1
+                c.noter(f"Un jour de retard : {B3.dire_distance(c)}.")
     elif not c.mission:
         c.passer(1)
     if c.jour > hier:
