@@ -16,6 +16,7 @@ from chantier.spatial3d import G,ZERO,qrot,unit,dot,cross,sub,add,mul,norme
 from chantier.personnes import au_combat, de
 from chantier import bord3d as B3
 from chantier import capacites3d as CAP
+from chantier import liaisons as CO
 from chantier import machines as M
 from chantier import munitions as MU
 from chantier import propulsions as PR
@@ -117,6 +118,7 @@ class Combat3D(Bataille):
               "vision":equipement(sues,n("detection",("capteur",))),"tolere":12*G,"demi_tour":0,"pesee":pesee}
         if carriere is not None:
             bord["acc"]=acc_combat
+            bord["conduite"]=CO.reglee(carriere)
             bord["demi_tour"]=60*M.retournement(carriere.vaisseau,PR.masse(carriere))
             bord["translation"]=PR.translation(carriere)
             bord["proue"]=0

@@ -10,8 +10,9 @@ ou force ; il peut aussi confier un pupitre à l'officier, ou à l'IA si elle en
 Bataille hérite de Combat : mêmes modules, même équipage, mêmes issues, donc mêmes conséquences.
 """
 
-from math import atan2, ceil, cos, degrees, hypot, radians, sin, sqrt
+from math import atan2, ceil, cos, degrees, exp, hypot, radians, sin, sqrt
 
+from chantier import liaisons as CO
 from chantier import munitions as MU
 from chantier.contenu import TUILES
 from chantier.propulsions import G
@@ -21,7 +22,7 @@ from objets.catalogue import OBJETS
 
 from . import pesee as P
 from . import scenario as S
-from .arsenal import DEGATS, MISSILE, MISSILES, SERIE, arme, charger, choisir_tourelles, conduite, monture, permis
+from .arsenal import DEGATS, EJECTION, MISSILE, MISSILES, SERIE, arme, charger, choisir_tourelles, conduite, monture, permis
 from .combat import BROUILLE, CYBERS, IAS, MISSIONS, PIRATAGES, Combat
 from .escadrille import Escadrille
 from .moteur import ECHELLE, OrdreInvalide, clamp, pct
@@ -40,13 +41,20 @@ POUSSEE_COMBAT = 30      # le régime de combat, rapporté à la poussée de rou
 RAYON = 0.4              # km : ce qu'un missile rattrape en arrivant
 SILENCE = 600             # secondes : ce que tient un ordre de silence, si rien ne le rompt
 CADENCE_LUI = 2           # il tire deux fois moins vite que l'arme ne le permet : lui aussi a chaud
+TOURNER = 24              # s : un missile se retourne bout pour bout sur ses jets de gaz froid
+LARGAGE = 8              # s : le temps de s'écarter du bord avant d'allumer
+AXE = 20                 # degrés : un tube fixe ne tire droit que ce qui passe devant la proue
+JET = 1.0                # km/s : ce que ses jets froids donnent à un missile éteint, une seule fois
+FROID_VU = 5000          # km : là où l'autre peut remarquer un missile éteint, s'il n'est pas furtif
+ATTENTE = 600            # s : ce qu'un missile éteint attend un ordre, la liaison coupée
 GARDE = 60               # secondes pendant lesquelles un ordre forcé du capitaine prime sur le pupitre
 
 # part de la réserve brûlée au départ.
 REGIMES = {
     "sprint": {"nom": "sprint", "part": 95, "texte": "tout brûler d'un coup : vite sur place, mais plus rien pour corriger. De loin, il se laisse éviter."},
     "croisiere": {"nom": "croisière", "part": 55, "texte": "brûler la moitié, courir sur l'élan, garder le reste pour l'arrivée."},
-    "froid": {"nom": "à froid", "part": 0, "texte": "sortir sans allumer, et attendre la salve suivante pour partir ensemble."},
+    "direct": {"nom": "tir direct", "part": 55, "texte": "chauffer dans le tube et partir droit devant, sans largage ni demi-tour. Il faut que la proue le regarde."},
+    "froid": {"nom": "à froid", "part": 0, "texte": "sortir sans allumer, dériver sans se montrer, et partir sur ordre ou avec la salve suivante."},
 }
 EMPLOIS = {"attaque": "sur lui", "defense": "contre les missiles", "cesse": "cesse le feu"}
 CONTRE = {"portee": 8000, "vitesse": 40, "cadence": 8}      # contre-missiles
@@ -151,12 +159,18 @@ def croisement(a, b):
 
 
 class Salve(Mobile):
-    def __init__(self, id_, camp, source, charge, regime, chance, guides):
+    """Des missiles qui volent ensemble. Ils gardent leur élan, s'allègent en brûlant, et ne poussent que là où pointe leur nez."""
+
+    def __init__(self, id_, camp, source, charge, regime, chance, guides, nez=None):
+        """nez : où pointait le tube, en degrés ; None s'ils regardent déjà leur but."""
         super().__init__(source.x, source.y, source.vx, source.vy)
+        self.nez, self.attend = nez, 0 if nez is None or regime == "direct" else LARGAGE
+        self.gaz, self.reperee, self.retour, self.limite = JET, False, False, None
         self.id, self.camp, self.charge, self.regime, self.chance, self.guides = id_, camp, dict(charge), regime, chance, guides
         n = max(1, sum(charge.values()))
         moyenne = {c: sum(MISSILES[k][c] * q for k, q in charge.items()) / n for c in ("acc", "dv", "eclate")}
-        self.acc, self.dv, self.eclate = min(MISSILES[k]["acc"] for k in charge), min(MISSILES[k]["dv"] for k in charge), moyenne["eclate"]
+        self.depart, self.dv, self.eclate = min(MISSILES[k]["acc"] for k in charge), min(MISSILES[k]["dv"] for k in charge), moyenne["eclate"]
+        self.ejection = min(MISSILES[k].get("ejection", EJECTION) for k in charge)
         self.reserve = self.dv
         self.bruler = self.dv * REGIMES[regime]["part"] / 100
         self.vivants = [k for k, q in charge.items() if MISSILES[k]["tetes"] for _ in range(q)]
@@ -169,8 +183,55 @@ class Salve(Mobile):
     def objets(self):
         return len(self.vivants) + self.faux
 
+    @property
+    def acc(self):
+        """La même poussée porte une masse qui fond avec ses ergols : plus il a brûlé, plus il accélère."""
+        return self.depart * exp((self.dv - self.reserve) / self.ejection)
+
     def allumee(self):
-        return self.bruler > 0.01
+        return self.bruler > 0.01 or self.retour
+
+    def allumer(self, regime):
+        self.regime, self.attend = regime, 0
+        self.bruler = min(self.reserve, self.dv * REGIMES[regime]["part"] / 100)
+
+    def ecarter(self, cible, cote):
+        """Un souffle de gaz froid, en travers : de quoi se poster ailleurs que le vaisseau. Rien ne s'allume."""
+        dx, dy, _, _ = self.vers(cible)
+        d = hypot(dx, dy) or 1
+        self.vx += -dy / d * cote * self.gaz
+        self.vy += dx / d * cote * self.gaz
+        self.gaz = 0.0
+
+    def _tourner(self, ax, ay):
+        """Vrai si le nez est dans l'axe voulu ; sinon il tourne, et rien ne pousse."""
+        voulu = degrees(atan2(ay, ax))
+        if self.nez is None:
+            self.nez = voulu
+        ecart = (voulu - self.nez + 180) % 360 - 180
+        pas = 180 / TOURNER
+        self.nez = (self.nez + max(-pas, min(pas, ecart))) % 360
+        return abs(ecart) <= pas
+
+    def peut_revenir(self, cible):
+        """Il a passé la cible : lui reste-t-il de quoi annuler son élan, et revenir ?"""
+        _, _, vx, vy = self.vers(cible)
+        return not self.retour and self.regime != "froid" and self.reserve > 1.5 * hypot(vx, vy)
+
+    def _revenir(self, cible):
+        dx, dy, vx, vy = self.vers(cible)
+        d = hypot(dx, dy) or 1e-6
+        rejoint = max(.5, (self.reserve - hypot(vx, vy)) / 2)       # ce qu'il gardera comme vitesse d'approche
+        wx, wy = vx + dx / d * rejoint, vy + dy / d * rejoint
+        w = hypot(wx, wy)
+        if w < .2 or not self.reserve:
+            self.retour, self.bruler = False, 0.0
+            return self.avancer()
+        a = min(self.acc, self.reserve, w)
+        if not self._tourner(wx, wy):
+            return self.avancer()
+        self.reserve -= a
+        self.avancer(wx / w * a, wy / w * a)
 
     def arrivee(self, cible):
         """Secondes avant l'impact, si rien ne change ; None si elle n'approche pas."""
@@ -185,6 +246,11 @@ class Salve(Mobile):
         return (sqrt(v * v + 2 * self.acc * d) - v) / self.acc if course >= d else tb + (d - course) / (v + self.bruler)
 
     def voler(self, cible):
+        if self.attend:
+            self.attend -= 1
+            return self.avancer()
+        if self.retour:
+            return self._revenir(cible)
         dx, dy, vx, vy = self.vers(cible)
         d = hypot(dx, dy) or 1e-6
         t = self.arrivee(cible)
@@ -204,12 +270,18 @@ class Salve(Mobile):
             ax, ay = ux * a * sqrt(1 - lateral ** 2), uy * a * sqrt(1 - lateral ** 2)
             if self.zem:
                 ax, ay = ax + px / self.zem * a * lateral, ay + py / self.zem * a * lateral
-            self.bruler -= a
-            self.reserve -= a
+            if self._tourner(ax, ay):
+                self.bruler -= a
+                self.reserve -= a
+            else:
+                ax = ay = 0.0
         elif self.regime != "froid" and self.zem > RAYON / 2 and self.reserve > 0:
             a = min(self.acc, self.reserve, self.zem / t * 1.5)
             ax, ay = px / self.zem * a, py / self.zem * a
-            self.reserve -= a
+            if self._tourner(ax, ay):
+                self.reserve -= a
+            else:
+                ax = ay = 0.0
         self.avancer(ax, ay)
 
 
@@ -269,6 +341,8 @@ class Bataille(Regards, Escadrille, Combat):
         self.postes = self._armer_pupitres(noms or {})
         self.modes = {k: m if m != "officier" or self.delegue(k) else "ia" if self.ia_sait(k) else "valider" for k, m in DEFAUT.items()}
         self._tirees = 0
+        self.conduite_ia = {"mode": "proteger", "epargner": True, "delai": CO.DELAI, **(bord.get("conduite") or {})}
+        self.coupee = False                          # la liaison avec les drones ; coupée, ils suivent leur conduite
         self.passes = {}                             # points de vie des réparations entamées
         self._noter("Branle-bas. Chacun gagne son poste : " + ", ".join(f"{PUPITRES[k]['nom'].lower()}, {self.p.nom(u)}" for k, u in self.postes.items() if u) + ".")
 
@@ -387,7 +461,7 @@ class Bataille(Regards, Escadrille, Combat):
             if isinstance(v, bool) or not isinstance(v, int) or not bas <= v <= haut:
                 raise OrdreInvalide(f"« {cle} » : un nombre entre {bas} et {haut}.")
             return v
-        permis = {"manoeuvre": {"mode", "poussee", "angle", "posture", "flanc"}, "tir": {"charge", "regime", "monture", "emploi", "allumer"},
+        permis = {"manoeuvre": {"mode", "poussee", "angle", "posture", "flanc"}, "tir": {"charge", "regime", "monture", "emploi", "allumer", "salve", "ecarter", "delai"},
                   "defense": {"par_missile", "engage", "leurres", "reserve", "monture", "emploi"}, "electronique": {"actif", "brouiller", "piratage"},
                   "machines": {"radiateurs", "bouclier", "reparer", "silence"}, "drones": {"drones"}}[pupitre]
         if set(o) - permis:
@@ -403,6 +477,23 @@ class Bataille(Regards, Escadrille, Combat):
         elif "monture" in o:
             i = entier("monture", 0, len(self.montures) - 1)
             self.montures[i]["emploi"] = parmi("emploi", EMPLOIS)
+        elif pupitre == "tir" and "delai" in o:
+            self.conduite_ia["delai"] = entier("delai", *CO.DELAIS)
+        elif pupitre == "tir" and "salve" in o:
+            s = next((s for s in self.salves if s.camp == "nous" and s.id == o["salve"] and s.regime == "froid"), None)
+            if not s:
+                raise OrdreInvalide("Cette salve n'attend pas d'ordre.")
+            if not self._tenue(s):
+                raise OrdreInvalide("La liaison est coupée : elle ne vous entend plus.")
+            if "ecarter" in o:
+                cote = parmi("ecarter", ("gauche", "droite"))
+                if not s.gaz:
+                    raise OrdreInvalide("Ses jets de gaz froid sont vides.")
+                s.ecarter(self.cible(), 1 if cote == "gauche" else -1)
+                self._noter(f"Salve {s.id} : un souffle de gaz froid, elle dérive par la {cote}.")
+            else:
+                s.allumer("croisiere")
+                self._noter(f"Salve {s.id} : allumée de là où elle est.")
         elif pupitre == "tir" and o.get("allumer"):
             if not any(s.camp == "nous" and s.regime == "froid" for s in self.salves):
                 raise OrdreInvalide("Aucune salve n'attend.")
@@ -439,6 +530,8 @@ class Bataille(Regards, Escadrille, Combat):
             if orienter:
                 self.ordres["radiateurs"] = "orientes"
         else:
+            if (self.coupee or o["drones"] != "bord") and not self.liaison():
+                raise OrdreInvalide("La liaison est coupée : les drones ne vous entendent plus.")
             self.ordonner("drones", o["drones"])
 
     def _faire_silence(self):
@@ -468,6 +561,8 @@ class Bataille(Regards, Escadrille, Combat):
         nb, prets = sum(charge.values()), [i for i, t in enumerate(self.tubes) if t <= self.t]
         if nb > len(prets):
             raise OrdreInvalide(f"{len(prets)} tubes prêts sur {len(self.tubes)}.")
+        if regime == "direct" and self._hors_axe() > AXE:
+            raise OrdreInvalide(f"Les tubes sont fixes, et il est à {self._hors_axe():.0f} degrés de la proue. Tournez le vaisseau, ou larguez.")
         for i in prets[:nb]:
             self.tubes[i] = self.t + self.recharge
         for k, n in charge.items():
@@ -475,23 +570,50 @@ class Bataille(Regards, Escadrille, Combat):
         self.stocks["missiles"] = sum(self.soute.values())
         self._tirees += 1
         self.tirs += 1
-        self.chaleur = clamp(self.chaleur + 25 * nb)
-        s = Salve(f"V{self._tirees}", "nous", self.nous, charge, regime, self.chances()["missile"], self._guides())
+        self.chaleur = clamp(self.chaleur + (40 if regime == "direct" else 25) * nb)      # chauffé dans le tube, il nous en laisse une part
+        s = Salve(f"V{self._tirees}", "nous", self.nous, charge, regime, self.chances()["missile"], self._guides(), self.nez)
         self.salves.append(s)
         self._noter(f"Salve {s.id} : {nb} missile{'s' if nb > 1 else ''}, {REGIMES[regime]['nom']}.")
         if regime != "froid":
             self._allumer(s)
             self._etre_vus()  # un départ de missiles se voit de partout
 
+    def _hors_axe(self):
+        """Degrés entre la proue et la cible."""
+        dx, dy, _, _ = self.nous.vers(self.cible())
+        return abs((degrees(atan2(dy, dx)) - self.nez + 180) % 360 - 180)
+
+    def _tenue(self, s):
+        """Quelqu'un guide-t-il encore cette salve ? Sinon sa minuterie court."""
+        if s.camp == "nous":
+            return not self.piste_lui and self.p.modules["com"] >= 200 and bool(self.pointage)
+        return not self.piste_nous and self.ennemi > 0
+
+    def _minuterie(self, s):
+        """Un missile que plus personne ne guide ne reste pas dans le ciel. Vrai s'il vient de se détruire."""
+        if self._tenue(s):
+            a = s.arrivee(self._pour(s)) if s.regime != "froid" else None
+            s.limite = self.t + round(a) + self.conduite_ia["delai"] if a is not None else self.t + ATTENTE if s.regime == "froid" or s.retour else s.limite
+        elif s.limite is None:
+            s.limite = self.t + ATTENTE
+        if s.limite is None or self.t <= s.limite:
+            return False
+        if self.vue(s):
+            self._noter(f"Salve {s.id} : plus personne ne la guide, elle se détruit.")
+        return True
+
     def _allumer(self, avec):
         """Les salves qui attendaient à froid partent, réglées pour arriver avec la plus lente."""
-        attente = [s for s in self.salves if s.camp == "nous" and s.regime == "froid"]
+        attente = [s for s in self.salves if s.camp == "nous" and s.regime == "froid" and (s.gaz or not avec)]     # celle qu'on a postée à l'écart attend son propre ordre
         if not attente:
             return
-        part = REGIMES[avec.regime if avec else "croisiere"]["part"] / 100
         base = avec or attente.pop()
         if not avec:
-            base.regime, base.bruler = "croisiere", base.dv * part
+            base.allumer("croisiere")
+        for s in [s for s in attente if s.distance(base) > 300 or not s.gaz]:   # postée ailleurs : elle part de là où elle est
+            s.allumer(base.regime if base.regime != "direct" else "croisiere")
+            attente.remove(s)
+            self._noter(f"Salve {s.id} : elle s'allume de son côté.")
         for s in attente:  # une seule salve pour la défense d'en face, et pour nos guidages
             base.vivants += s.vivants
             base.faux += s.faux
@@ -500,7 +622,7 @@ class Bataille(Regards, Escadrille, Combat):
                 base.charge[k] = base.charge.get(k, 0) + n
             self.salves.remove(s)
         if attente:
-            self._noter(f"Salve {base.id} : {' et '.join(s.id for s in attente)} s'y joignent, {len(base.vivants)} missiles ensemble.")
+            self._noter(f"Salve {base.id} : {' et '.join(s.id for s in attente)} s'y joi{'nt' if len(attente) == 1 else 'gnent'}, {len(base.vivants)} missiles ensemble.")
 
     def _guides(self):
         """Missiles que nous guidons ensemble. Au-delà, ils volent seuls."""
@@ -770,6 +892,7 @@ class Bataille(Regards, Escadrille, Combat):
     def _seconde(self):
         self.t += 1
         self.pas = self.t // PAS
+        self._suivre_liaison()
         self._reflechir()
         # Mouvements : seules les poussées changent les élans.
         pousse = min(self.cap["poussee"], 120) * self.p.modules["reacteur"] / ECHELLE / 100
@@ -792,6 +915,18 @@ class Bataille(Regards, Escadrille, Combat):
             cible = self._pour(s)
             avant = s.distance(cible)
             s.voler(cible)
+            if self._minuterie(s):
+                self.salves.remove(s)
+                continue
+            if s.regime == "froid" and s.camp == "nous" and not s.reperee and self.t % 30 == 0:
+                portee = FROID_VU * (1 - s.furtif / 1250) * (2 if self._il_eclaire() else 1)
+                s.reperee = s.distance(self.eux) < portee and self._reussit(500, "froid", s.id, self.t)
+            if s.retour:
+                continue
+            if self._arrive(s, cible, avant) and s.distance(cible) > RAYON * 5 + s.eclate and s.zem > RAYON * 5 and s.peut_revenir(cible):
+                s.retour = True
+                self._noter(f"Salve {s.id} : passée au large, elle se retourne.")
+                continue
             if self._arrive(s, cible, avant) and (s.regime != "froid" or s.distance(cible) > 2 * ECART):
                 self.salves.remove(s)
                 self._impact(s)
@@ -867,18 +1002,24 @@ class Bataille(Regards, Escadrille, Combat):
                 for i in range(self.drones):
                     self._abattre(s, self.chasse(), "drone", i)
         # Lui, avec les mêmes règles.
-        for d, s in sorted(((s.distance(self.eux), s) for s in self.salves if s.camp == "nous" and s.regime != "froid"), key=lambda e: e[0]):
+        for d, s in sorted(((s.distance(self.eux), s) for s in self.salves if s.camp == "nous" and (s.regime != "froid" or s.reperee)), key=lambda e: e[0]):
             if self.pret_lui <= t and d < CONTRE["portee"] and self.f["contre"] > 0:
                 en_vol = sum(c[1] is s for c in self.contres)
                 n = min(s.objets * 2 - en_vol, max(1, self.defense() * (1500 - self.sourd) // 1500), self.f["contre"])
                 if n > 0:
-                    self._lancer_contres(s, "ennemi", n, 480 * (1500 - self.sourd) // 1500, self.eux)
+                    self._lancer_contres(s, "ennemi", n, 480 * (1500 - self.sourd) // 1500 * self._de_face(s), self.eux)
                     self.f["contre"] -= n
                     self.pret_lui = t + CONTRE["cadence"] * 2
             if d < 1500 and t % 5 == 0:
                 for i in range(self.f["rapprochee"]):
-                    self._abattre(s, 400, "proche", i)
+                    self._abattre(s, 400 * self._de_face(s), "proche", i)
             break
+
+    def _de_face(self, s):
+        """Part de sa défense qu'une salve trouve devant elle. Il nous fait face : ce qui vient d'ailleurs le prend de côté, ou à revers."""
+        nous, elle = self.eux.vers(self.nous), self.eux.vers(s)
+        ecart = abs((degrees(atan2(elle[1], elle[0])) - degrees(atan2(nous[1], nous[0])) + 180) % 360 - 180)
+        return 1 - .5 * min(1, max(0, ecart - 15) / 105)
 
     def _lancer_contres(self, s, camp, n, chance, d_ou):
         dx, dy, vx, vy = d_ou.vers(s)
@@ -1108,7 +1249,7 @@ class Bataille(Regards, Escadrille, Combat):
         self._jouer_drones(self.ordres)
         self._jouer_piratage(*self.bilan_piratage())
         if self.ordres["drones"] == "attaque" and self.drones and not self._construite and self.escadrille.distance(self.eux) < 1500:
-            self._blesser_lui(12 * self.drones * self.profil["attaque"] // 500 * self.guidage // ECHELLE)
+            self._coup_porte(12 * self.drones * self.profil["attaque"] // 500 * (ECHELLE if self.coupee else self.guidage) // ECHELLE)
         uid, module = self.postes.get("machines"), self.ordres["reparer"]
         if module and uid:
             gain = self.p.efficacite(uid, "technique") * 80 // ECHELLE
@@ -1161,7 +1302,8 @@ class Bataille(Regards, Escadrille, Combat):
                 continue
             a = s.arrivee(lui if s.camp == "nous" else self.nous) if s.regime != "froid" else None
             salves.append({"id": s.id, "camp": s.camp, "x": s.x, "y": s.y, "vx": s.vx, "vy": s.vy, "echos": self._estime(s),
-                           "vrais": len(s.vivants) if s.camp == "nous" or niveau == 3 else None, "arrivee": a and round(a), "allumee": s.allumee(), "froid": s.regime == "froid",
+                           "vrais": len(s.vivants) if s.camp == "nous" or niveau == 3 else None, "arrivee": a and round(a), "allumee": s.allumee(), "froid": s.regime == "froid", "retour": s.retour, "reperee": s.reperee, "gaz": bool(s.gaz) and s.camp == "nous",
+                           "nez": s.nez and round(s.nez), "guidee": self._tenue(s) if s.camp == "nous" else None, "detruite": max(0, s.limite - self.t) if s.camp == "nous" and s.limite else None,
                            "distance": round(s.distance(self.nous)), "reserve": round(100 * s.reserve / s.dv) if s.camp == "nous" else None,
                            "charge": _dire(s.charge) if s.camp == "nous" else "missiles", "vises": sum(c[1] is s for c in self.contres)})
         produite, evacuee = self.bilan_chaleur()
@@ -1173,9 +1315,9 @@ class Bataille(Regards, Escadrille, Combat):
             "lui": {"x": lui.x, "y": lui.y, "vx": lui.vx, "vy": lui.vy, "flou": flou, "etat": "perdu de vue" if self.piste_lui else self._etat_lui(), "perdu": bool(self.piste_lui), "controle": self.controle,
                     "portee": max(self.arme_lui(x)["portee"] for x in self.montures_lui) if niveau > 1 else None, "defense": self.defense() if niveau > 1 else None, "texte": self.lui["texte"]},
             "distance": round(d), "vitesse": round(hypot(vx, vy), 1), "cap_lui": round(degrees(atan2(dy, dx))) % 360, "retard": round(d / LUMIERE, 2), "croisement": {"dans": round(t), "distance": round(passe)},
-            "salves": salves, "regards": self.vue_regards(), "drones": {"g": round(self.g_drones, 1), "liste": self.vue_drones(), "nombre": self.drones, "mission": self.ordres["drones"], "x": self.escadrille.x, "y": self.escadrille.y},
+            "salves": salves, "regards": self.vue_regards(), "drones": {"g": round(self.g_drones, 1), "liste": self.vue_drones(), "nombre": self.drones, "mission": self.ordres["drones"], "coupee": self.coupee, "conduite": {**self.conduite_ia, "texte": CO.dire(self.conduite_ia)}, "x": self.escadrille.x, "y": self.escadrille.y},
             "soute": [{"cle": k, "nom": MISSILES[k]["nom"], "nombre": n, "texte": MISSILES[k]["texte"], **{c: MISSILES[k][c] for c in ("acc", "dv", "eclate", "degats", "tetes")}} for k, n in self.soute.items()],
-            "tubes": [max(0, x - self.t) for x in self.tubes], "guides": self._guides(),
+            "tubes": [max(0, x - self.t) for x in self.tubes], "guides": self._guides(), "delai": self.conduite_ia["delai"], "hors_axe": round(self._hors_axe()), "axe": AXE,
             "montures": [{**x, "nom": a["nom"], "texte": a["texte"], "vise": a["vise"], "attend": max(0, x["pret"] - self.t),
                           "chance": self._toucher(a, d, self.acc_lui, self.aisance("tir")) * self.pointage // ECHELLE if d < a["portee"] else 0, "chaleur": round(a["chaleur"]),
                           **{c: a[c] for c in ("portee", "cadence", "degats")}} for x in self.montures for a in [self.arme(x)]], "conduite": A.MEDIATIONS[self.conduite()]["nom"], "pointage": self.pointage, "guidage": self.guidage,

@@ -6,6 +6,7 @@ toucher pièce par pièce. Il revient abîmé, et reste abîmé tant qu'on ne l'
 
 from math import hypot
 
+from chantier.liaisons import CONDUITES
 from objets import armes as A
 from objets import effort as E
 from objets import tenue as T
@@ -161,6 +162,38 @@ class Escadrille:
             self.drones = len(self.flotte)
             self._recompter()
 
+    # --- La liaison : tant qu'elle tient, on commande et l'IA assiste ; coupée, l'IA suit sa conduite ---
+    def liaison(self):
+        """Quelqu'un à bord peut-il encore parler aux drones ?"""
+        return self.p.modules["com"] >= 200 and self.guidage > 0 and self.intrusion < 900 and bool(self.p.vivants() or self.ia_active())
+
+    def _suivre_liaison(self):
+        if not self.drones or self.ordres["drones"] == "bord":
+            self.coupee = False
+            return
+        if self.liaison():
+            if self.coupee:
+                self.coupee = False
+                self._noter("Liaison rétablie : les drones reprennent vos ordres.")
+            return
+        c = self.conduite_ia
+        if not self.coupee:
+            self.coupee = True
+            self._noter(f"Liaison coupée avec les drones. Leur IA suit sa conduite : {CONDUITES[c['mode']]['nom']}" + (", en évitant les parties vitales." if c["epargner"] else "."))
+        if c["mode"] == "proteger":     # des signes de vie à bord : on reste autour ; sinon il n'y a plus que l'ennemi à tenir
+            self.ordres["drones"] = "interception" if self.p.vivants() else "attaque"
+        elif c["mode"] != "poursuivre":
+            self.ordres["drones"] = {"rentrer": "bord", "achever": "attaque"}[c["mode"]]
+
+    def _retenue(self):
+        return self.coupee and self.conduite_ia["epargner"]
+
+    def _coup_porte(self, e):
+        """Un coup de drone au but. Sans ordre et avec retenue, il cherche les capteurs et les armes, pas les gens ni le réacteur."""
+        if not self._retenue():
+            return self._blesser_lui(e)
+        self.sourd = min(ECHELLE, self.sourd + (sum(e.values()) if isinstance(e, dict) else e))
+
     def _recompter(self):
         """Le profil et les armes de ce qui vole encore."""
         from .materiel import moyenne
@@ -256,6 +289,9 @@ class Escadrille:
         dx, dy, vx, vy = self.escadrille.vers(self.eux)
         travers = abs(dx * vy - dy * vx) / (hypot(dx, dy) or 1)
         for i, p in enumerate(self.flotte):
+            tete = pense(p)
+            if self.coupee and not tete:        # noyau détruit : personne ne lui dit quoi faire, et lui non plus ne le sait pas
+                continue
             for j, (f, cotes, missile) in enumerate(self._armes[i]):
                 cle = self._cle_coup(p,j,f)
                 if self._prets_drones.get(cle, 0) > self.t or f["munitions"] and self._coups.get(cle, 0) >= f["munitions"]:
@@ -267,9 +303,9 @@ class Escadrille:
                 elif f["famille"] not in A.TIRS or d > f["portee"]:
                     continue
                 elif "avant" in cotes or len(cotes) > 2:       # le drone se tourne vers sa cible : une arme arrière ne la voit pas
-                    chance = A.chance_toucher(f, d, travers, min(ECHELLE, self.acc_lui * 1e3 / 30 * ECHELLE)) * self.guidage // ECHELLE
+                    chance = A.chance_toucher(f, d, travers, min(ECHELLE, self.acc_lui * 1e3 / 30 * ECHELLE)) * (ECHELLE if self.coupee else self.guidage) // ECHELLE * (100 if tete else 60) // 100
                     if self._reussit(chance, "drone tire", i, j, self.t):
-                        self._blesser_lui(self._coup_de_drone(f, d))
+                        self._coup_porte(self._coup_de_drone(f, d))
                 self._coups[cle] = self._coups.get(cle, 0) + 1
                 self._prets_drones[cle] = self.t + max(1, round(f["recharge"]))
         if d < ZONE and self.t % TIR_LUI == 0 and self.ennemi:
@@ -295,8 +331,13 @@ class Escadrille:
         tenues, moteur = self._tenues[id(p)], p.drone().acceleration
         limite, piece = E.fragile(p, tenues)
         cede = E.menacees(tenues, moteur)
-        return {"moteur": round(moteur, 1), "limite": round(limite, 1) if piece else None, "fragile": piece and OBJETS[piece].nom, "lance": id(p) in self.lances, "bride": moteur > limite,
+        return {"moteur": round(moteur, 1), "limite": round(limite, 1) if piece else None, "fragile": piece and OBJETS[piece].nom, "lance": id(p) in self.lances, "bride": moteur > limite, "pense": pense(p),
                 "seul": not p.drone().total["liaison"], "cede": round(cede[0][1], 1) if cede else None, "effort": round(100 * min(1, max((x.get("effort", 0) for x in p.actives), default=0)))}
+
+
+def pense(p):
+    """Son noyau d'IA est-il encore entier ?"""
+    return any(OBJETS[x["id"]].valeurs.get("ia") for x in p.actives)
 
 
 def plan_largeur(p):

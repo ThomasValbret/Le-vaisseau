@@ -36,3 +36,20 @@ Code : `chantier/munitions.py`.
 - **Réserve.** Missiles, antimissiles et leurres se comptent dans `vie["munitions"]`. Un combat les use pour de bon ; on n'en rachète qu'à quai, avec `munitions`, `munitions plein` ou `munitions missiles 6`. Un vaisseau que son camp ravitaille paie moitié prix.
 - **Place.** Ce sont les tuiles qui la donnent : tubes lance-missiles (12), antimissiles (8), lance-leurres (4), soute à munitions (12 missiles, 12 antimissiles, 4 leurres). Un lanceur détruit emporte les siens. Un vaisseau bâti sans soute à munitions garde les caisses et les deux tubes d'avant.
 - **Qui commande.** Avec un poste de tir en marche, les armes valent 1000. Sans lui, la passerelle prend le relais à 650 sur 1000 : missiles, antimissiles, tourelles. Sans passerelle non plus, plus rien ne tire. Le poste des drones suit la même règle pour les drones.
+
+## Le vol des missiles
+
+Code : `Salve`, dans `vaisseau/espace.py`.
+
+- **Lois.** Un missile part avec l'élan du vaisseau et le garde. La même poussée porte une masse qui fond : plus il a brûlé, plus il accélère. Il ne pousse que là où pointe son nez, et met 24 secondes à se retourner sur ses jets de gaz froid. Passé au large, il revient s'il lui reste de quoi annuler son élan.
+- **Quatre départs.** Sprint et croisière sont largués, puis se tournent et s'allument. Le tir direct part tout de suite, chauffe davantage le bord, et demande que la cible soit à moins de 20 degrés de la proue. À froid, rien ne s'allume avant l'ordre.
+- **Se poster.** Une salve éteinte peut s'écarter une fois, d'un souffle de gaz. Allumée loin du vaisseau, elle prend la défense adverse de côté ou à revers, jusqu'à la moitié en moins. L'autre peut la remarquer en deçà de 5 000 km, bien moins si elle est furtive.
+- **Minuterie.** Un missile que plus personne ne guide se détruit 60 secondes après l'impact prévu ; le délai se règle de 10 à 900. Éteint, il attend dix minutes.
+
+## Quand la liaison est coupée
+
+Code : `chantier/liaisons.py`, commande `conduite`.
+
+Tant que la liaison tient, le capitaine commande et l'IA assiste. Elle se coupe si les transmissions tombent, si plus personne ne peut commander les drones, ou si l'intrusion adverse l'emporte. Chaque drone suit alors sa conduite : protéger, rentrer, poursuivre ou achever, avec ou sans retenue. Avec retenue, il vise les capteurs et les armes, pas les gens ni le réacteur.
+
+L'ONU protège le vaisseau tant qu'il y reste des signes de vie, et se retient. Les autres camps suivent leurs doctrines « armes autonomes » et « droits de la personne » (`societe/doctrines.py`). Le capitaine peut en décider autrement. Un drone dont le noyau d'IA est détruit ne tire plus sans liaison, et tire moins bien avec elle.

@@ -8,10 +8,12 @@ from math import ceil, sqrt
 
 from objets import armes as A
 from objets.catalogue import OBJETS
+from objets.munitions import G, VOL
 
 DEGATS, MISSILE = .35, .62     # millièmes de vaisseau par point de dégâts : armes pointées, têtes de missiles
 CHAUFFE = .45                  # millièmes de chaleur par kilowatt, en deux minutes de tir continu
 PLACE = 7000                   # kg qu'une tuile de tourelle porte ; une arme plus lourde en prend plusieurs
+EJECTION = 110                 # km/s de jeu : ce que rejette un moteur à liquides ordinaire, voir objets/munitions.py
 MUR = "canon_court"            # ce que toute tourelle sait porter
 # Ce que vaut chaque famille contre un missile, sur 1000.
 ARRETE = {"canon": 330, "grenaille": 300, "laser": 420, "micro_ondes": 250, "guide": 150, "rail": 150, "particules": 100, "neutre": 100}
@@ -26,18 +28,21 @@ SERIE = {
 }
 
 
-def _missile(id_, munition=None):
+def _missile(id_, munition=None, fiche=None):
+    """fiche : la munition assemblée d'où vient cet objet ; ses pièces disent alors sa poussée, sa réserve et ce qu'elle brûle."""
     f, o = A.fiche(munition or id_), A.objet(munition or id_)
     v = f["vitesse"]
+    vol = {"acc": round(VOL * fiche.acceleration * G / 1000, 2), "dv": round(VOL * fiche.reserve, 1), "ejection": VOL * fiche.moteur["ejection"] / 1000} if fiche else {}
     return {"nom": o.nom, "acc": .5 if v < 200 else 1.0, "dv": round(min(110, max(28, 45 * sqrt(v / 83)))), "eclate": 900 if f["famille"] == "tete_laser" else 0, "degats": round(f["degats"] * MISSILE),
-            "tetes": f["tetes"], "faux": f["leurres"], "passes": f["passes"], "furtif": f["furtif"], "famille": f["famille"], "chercheur": f["chercheur"], "politique": o.details.get("politique"), "texte": o.usage}
+            "tetes": f["tetes"], "faux": f["leurres"], "passes": f["passes"], "furtif": f["furtif"], "famille": f["famille"], "chercheur": f["chercheur"], "politique": o.details.get("politique"), "texte": o.usage, **vol}
 
 
 def enregistrer(id_, plan):
     """La munition assemblée que porte un drone, rangée avec les autres ; rend sa clé. Même pièces, même munition."""
     if id_ not in MISSILES:
         m = next(x for p in plan.pieces for x in p["emports"] if getattr(x, "objet", None) and x.objet.id == id_)
-        MISSILES[id_] = {**_missile(id_, m), "objet": m}
+        fiche = next((x for p in plan.pieces for x in p["emports"] if getattr(x, "objet", None) is m), None)
+        MISSILES[id_] = {**_missile(id_, m, fiche), "objet": m}
     return id_
 
 

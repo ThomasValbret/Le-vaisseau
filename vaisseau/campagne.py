@@ -1,6 +1,7 @@
 """La carrière du chantier, avec de rares combats en route dont les traces restent."""
 
 from chantier import bord3d as B3
+from chantier import liaisons as CO
 from chantier import contenu as C
 from chantier import psyche as PSY
 from chantier import sante as SANTE
@@ -82,7 +83,7 @@ def engager(c, adversaire, lire=None, **mission):
             hybride._preparer_drones()
             hybride.sim.arreter()
             return Combat3D(hybride, adversaire, techno=niveau("capteurs", CAPTEURS, "optique"), ia=niveau("ia", IAS_DE_BORD, "aucune"), cyber=regles["cyber"], effets=regles["effets"], bouclier=regles["bouclier"], armement=regles["armement"], **mission)
-        bord = {**armes_du_bord(d, SA.titres(c.societe, SA.BORD)), "flotte": embarques(d)}
+        bord = {**armes_du_bord(d, SA.titres(c.societe, SA.BORD)), "flotte": embarques(d), "conduite": CO.reglee(c)}
         return Bataille(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, bord=bord, noms=c.postes, **regles)
     return Combat(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, **regles)
 

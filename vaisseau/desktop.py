@@ -896,6 +896,11 @@ class Fenetre(QMainWindow):
             mun = p["munitions"]
             for x in mun["genres"]:
                 self._bouton(l, f"{x['nom'].capitalize()}s : {x['reste']} sur {x['places']} · remplir, {(x['places']-x['reste'])*x['prix']} crédits", lambda k=x["cle"]: self.ligne("munitions "+k), 0 < (x["places"]-x["reste"])*x["prix"] <= e["credits"])
+            k = p["conduite"]
+            self._label(l, "Si la liaison est coupée : " + k["texte"])
+            self._bouton(l, "Conduite des drones", lambda: self.choix("Conduite", [(x["cle"], f"{x['nom']} : {x['texte']}") for x in k["choix"]], lambda v: self.ligne("conduite "+v)))
+            self._bouton(l, "Tirer partout" if k["epargner"] else "Éviter les parties vitales", lambda: self.ligne("conduite epargner "+("non" if k["epargner"] else "oui")))
+            self._bouton(l, "Autodestruction des missiles perdus", lambda: self.entier("Secondes après l'impact prévu", lambda n: self.ligne(f"conduite delai {n}"), k["delai"], k["bornes"][1], k["bornes"][0]))
             arm = p["armement"]
             self._bouton(l, "Laisser faire l'armurier", lambda: self.agir({"type":"armement","soute":{},"tourelles":[]}))
             self._bouton(l, "Modifier la soute à missiles", lambda: self.choix("Missile", [(x["cle"],x["nom"]) for x in arm["missiles"]], lambda k: self._soute(arm,k)))
@@ -1137,6 +1142,9 @@ class Fenetre(QMainWindow):
         self._bouton(l,"Flanc",select("manoeuvre","flanc",c["modules"]))
         self._bouton(l,"Tirer une salve",lambda:self.choix("Missile",[(m["cle"],m["nom"]) for m in b["soute"] if m["nombre"]],lambda k:self.tirer(b,c,k)))
         self._bouton(l,"Allumer les salves à froid",lambda:self.forcer("tir",allumer=True))
+        for s in b["salves"]:
+            if s["camp"]=="nous" and s["froid"]:
+                self._rang(l,[(f"Allumer {s['id']}",lambda s=s:self.forcer("tir",salve=s["id"]))]+[(f"L'écarter à {x}",lambda s=s,x=x:self.forcer("tir",salve=s["id"],ecarter=x)) for x in ("gauche","droite") if s["gaz"]])
         self._bouton(l,"Emploi d'une monture",lambda:self.choix("Monture",[(m["id"],m["nom"]) for m in b["montures"]],lambda k:self.choix("Emploi",[(i,texte(v.get("nom",i) if isinstance(v,dict) else v)) for i,v in c["emplois"].items()],lambda i:self.forcer("tir",monture=k,emploi=i))))
         self._label(l,"Défense et machines",True)
         self._bouton(l,"Contre-missiles par écho",lambda:self.entier("Nombre",lambda n:self.forcer("defense",par_missile=n),1,3,1))
