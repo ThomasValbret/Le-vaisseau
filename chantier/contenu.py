@@ -152,7 +152,7 @@ DISTANCES = {
 # influence : crédits relationnels qui l'achètent, auprès de celui que l'on sert ; eclats : missions d'éclat qui le donnent ; solde : paie personnelle du capitaine, par mois ;
 # budget : ce que l'ONU verse chaque mois à la caisse du vaisseau ; refonte : versé une fois, à la promotion ;
 # dotation : tonnes d'acier qu'un crédit relationnel obtient de l'ONU ;
-# effectif : personnes payées par l'ONU, sans être une limite ; cale : place pour bâtir.
+# effectif : personnes payées par l'ONU, et plafond de principe (voir effectifs) ; cale : place pour bâtir.
 GRADES = (
     {"nom": "Lieutenant", "solde": 40, "budget": 300, "refonte": 0, "dotation": 20, "effectif": 10, "cale": (34, 18), "etages": 1},
     {"nom": "Capitaine", "solde": 55, "budget": 500, "refonte": 4000, "dotation": 25, "effectif": 30, "cale": (48, 24), "etages": 4},
@@ -233,7 +233,7 @@ STATUTS = {
     "corsaire": {"paie": 0, "budget": 0, "pieces": 1.1, "indemnite": 1, "ravitaille": False, "camp": 0.2},
     "pirate": {"paie": 0, "budget": 0, "pieces": 1.4, "indemnite": 1, "ravitaille": False, "camp": 0},
 }
-RECRUES_PAR_NIVEAU = 10
+RECRUES_PAR_NIVEAU = (3, 5, 8, 10)  # candidats par niveau de port, selon ce que l'on vous confie : un petit commandement attire peu de monde
 
 PRENOMS = ("Aïssa", "Bruno", "Chen", "Dalia", "Emeka", "Farah", "Goran", "Hana", "Ilse", "Joao", "Kenji", "Leïla", "Mateo", "Nils", "Oumar",
            "Priya", "Quang", "Rosa", "Samir", "Tala", "Ugo", "Vera", "Wanda", "Yann", "Zoé")

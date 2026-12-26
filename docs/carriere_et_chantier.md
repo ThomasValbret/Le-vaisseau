@@ -86,7 +86,7 @@ Si la seule personne qui comprenait une technologie quitte le bord, elle redevie
 
 *La Parole* part avec **10 personnes**, vous compris. Aucun officier n'est nommé. Pavel, sous-officier, tient le mess dès le premier jour.
 
-**Grandir.** On choisit à quai, dans un vivier propre à chaque port (`vivier`, puis `engager N`), avec votre influence ou vos crédits. La taille n'a pas de limite fixe : il faut des couchages, de l'air, des vivres, de l'encadrement et de quoi payer. L'ONU paie un effectif qui dépend du grade, jusqu'à 200 personnes. Au-delà, les paies sortent de la caisse du vaisseau.
+**Grandir.** On choisit à quai, dans un vivier propre à chaque port (`vivier`, puis `engager N`), avec votre influence ou vos crédits. Le vivier est plus petit pour un petit commandement. Hors des drapeaux, la taille n'a pas de limite fixe : il faut des couchages, de l'air, des vivres, de l'encadrement et de quoi payer. L'ONU paie un effectif qui dépend du grade, jusqu'à 200 personnes. Au-delà, les paies sortent de la caisse du vaisseau, et ces hommes ne devraient pas être à bord : voir [Effectifs et justice](effectifs_et_justice.md).
 
 **Encadrer.** Vous encadrez 5 matelots, un officier ou un sous-officier 10. S'il manque des cadres, tout le chantier ralentit, jusqu'à deux fois.
 

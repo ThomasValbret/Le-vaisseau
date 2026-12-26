@@ -214,6 +214,8 @@ def _issue(c, m):
             meneur = m["meneur"] if m["meneur"] in c.equipage else bande[0] if bande else None
             for n in bande:
                 c.equipage[n]["confiance"] = 400
+                if n != meneur:  # le capitaine peut encore les faire juger, ou laisser passer
+                    c.vie.setdefault("manquements", []).append({"nom": n, "sorte": "mutinerie", "texte": f"{n} a pris part à la mutinerie", "jour": c.jour})
             if meneur:
                 c._quitter(meneur)
             return [f"Le bord vous suit. {meneur} quitte le vaisseau en capsule, à portée d'un cargo."] if meneur else ["Le bord vous suit."]
