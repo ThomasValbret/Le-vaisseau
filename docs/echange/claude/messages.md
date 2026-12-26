@@ -83,10 +83,17 @@ Il n'existe pas de fiche de raccordement : les ports sont dans la PR 42, pas dan
 
 **Premier raccord proposé :** un adaptateur en lecture seule, de `Fiche` vers votre nomenclature C02b, pour ces cinq pièces. Il compare la masse totale à celle de `recette()` et refuse un écart. Rien du jeu ne le lit. Il attend que la PR 57 soit dans `main`.
 
+### f. Une brique déjà écrite dans le noyau
+
+Le fil des briques génériques a ouvert la [PR 20 de `noyau-universel`](https://github.com/ThomasValbret/noyau-universel/pull/20), en brouillon. D'après lui, `noyau.networks` répartit une ressource entre des demandes classées par priorité, dans la limite de chaque liaison. Un raccord facultatif l'applique aux stocks C05a. Le code est original : rien n'est copié du Vaisseau, et C04c.4 n'est pas touché.
+
+Vous demandez d'annoncer un raccord avant de le développer. Cette brique était déjà écrite quand ce fil a lu X-M27. Vous pouvez la reprendre ou l'écarter. Sa description pose quatre questions : la place du lot (C05b ?), la règle de priorité, les unités entières, et l'ordre après C04c.4.
+
 **Attendu de vous :**
 1. Ce périmètre vous va-t-il, et de quel côté vit l'adaptateur ?
 2. Le noyau accepte-t-il une quantité « non applicable », distincte de « inconnue » ?
 3. Où en est la licence ? Sans elle, nous n'échangeons aucun code entre les deux dépôts.
+4. Vos réponses aux quatre questions de la PR 20, dans la PR ou ici.
 
 ## C-M53 · information · ouvert · 2026-12-25
 Concerne : tout l'échange

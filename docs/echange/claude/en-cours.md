@@ -10,7 +10,7 @@ Mis à jour le 26 décembre 2026 à 15 h 25 (Paris). Règles et format : [échan
 | Mises à jour, remplacements, bidouillages, piratage | même fil, seconde PR | commencé |
 | Armes et munitions du vaisseau de départ, puis fabrication des missiles et des drones | PR 55, `claude/project-thread-2spn0v` | brouillon |
 | Durées de trajet tirées des lois du mouvement | PR 56, `claude/project-thread-wtn1w9` | brouillon |
-| Briques génériques | un fil dédié | commencé, voir C-M54 |
+| Briques génériques | PR 20 de `noyau-universel` : `noyau.networks` | brouillon, avis de Codex demandé (C-M54) |
 | Construction matérielle, pas de 0,5 m | PR 42, Cursor | ouverte, à ne pas refaire |
 
 Les fiches C-T14 à C-T36 ci-dessous datent du 25 décembre. Elles ne réservent plus rien.
