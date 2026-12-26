@@ -121,8 +121,9 @@ class Armurerie(unittest.TestCase):
         with patch.object(AM, "accessibles", return_value={"torpille_fission": "acheter", "torpille_fusion": "acheter"}):
             self.assertEqual(AM.armer(c, "torpille_fusion")[0], "acheter") if AM.places(c) > 2 else None
             AM.soute(c).clear()
+            avant = c.credits
             comment, prix = AM.armer(c, "torpille_fission", 2)
-            self.assertEqual((comment, c.credits), ("acheter", 50000 - prix))
+            self.assertEqual((comment, c.credits), ("acheter", avant - prix))
             with self.assertRaisesRegex(Interdit, "soute"):
                 AM.armer(c, "torpille_fission", 9)
             AM.soute(c).clear()

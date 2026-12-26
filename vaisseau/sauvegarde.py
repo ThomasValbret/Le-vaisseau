@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+from chantier import munitions as MU
 from chantier.personnes import au_combat
 
 from .moteur import Partie, clamp
@@ -14,8 +15,6 @@ METIERS = {"signal": ("transmissions", "piratage", "armement"), "pilotage": ("na
 PROFANE = 150        # compétence hors de son métier
 EN_MARCHE = 300      # sous cet état, une tuile ne sert plus, comme au chantier
 DRONE = 500          # état d'un hangar que représente chacun de ses deux drones
-MISSILES = (12, 12)      # réserve de base, puis par tuile « lance_missiles »
-ANTIMISSILES = (12, 8)   # réserve de base, puis par tuile « antimissile »
 
 
 class SauvegardeIllisible(ValueError):
@@ -76,9 +75,8 @@ def ouvrir(fichier):
 
 
 def tir_muet(tuiles):
-    """Un vaisseau bâti avec des postes de tir ne tire plus quand tous sont hors service. Sans poste de tir, la passerelle s'en charge."""
-    etats = [t["etat"] for t in tuiles if t["type"] == "poste_tir"]
-    return bool(etats) and max(etats) < EN_MARCHE
+    """Personne ne peut plus ordonner le tir : ni les postes de tir, ni la passerelle, qui prend leur place en visant moins bien."""
+    return not MU.pointage(tuiles)
 
 
 def est_du_module(type_, module):
@@ -119,10 +117,9 @@ def equiper(d, fichier="partie"):
     p.liens = {(a, b): 500 for a in p.equipage for b in p.equipage if a != b}
     postes = d.get("postes", {})
     cyber = "equipe_rouge" if postes.get("equipe_rouge") and nombre("baie_intrusion") else "hacker" if postes.get("hacker") or postes.get("equipe_rouge") else "aucun"
-    muet = tir_muet(tuiles)   # tous les postes de tir sont hors service
+    muet = tir_muet(tuiles)   # personne ne peut plus ordonner le tir
     options = {"cyber": cyber, "drones": sum(min(2, (t["etat"] + DRONE // 2) // DRONE) for t in tuiles if t["type"] == "hangar" and t["etat"] >= EN_MARCHE), "effets": effets, "bouclier": bool(nombre("bouclier")),
-               "missiles": round((MISSILES[0] + MISSILES[1] * nombre("lance_missiles")) * (1 + max(-60, effets.get("missiles", 0)) / 100)),
-               "antimissiles": ANTIMISSILES[0] + ANTIMISSILES[1] * nombre("antimissile"), "tourelles": 0 if muet else nombre("arme"),
+               **MU.reserve(tuiles, d.get("vie"), effets.get("missiles", 0)), "pointage": MU.pointage(tuiles), "guidage": MU.guidage(tuiles), "tourelles": 0 if muet else nombre("arme"),
                "armement": bool(postes.get("armement"))}
     if (((d.get("vie") or {}).get("quarts") or {}).get("atelier") or {}).get("drones"):
         from .escadrille import embarques

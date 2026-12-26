@@ -82,8 +82,12 @@ def nouvelle():
 # Une tournée ne double pas quand la coque double : on a déjà les outils en main et le chemin est le même.
 TOURNEE, SUITE = {"coque": 50, "pieces": 1, "recycleurs": 1, "capteurs": 1, "pharmacie": 1, "radiateurs": 4}, 0.2   # au-delà de tant de tuiles (6 pour les autres tâches), chacune ne compte plus que pour un cinquième
 
+A_QUAI = {"armes": 1.4, "drones": 1}   # une tourelle, un bloc de tubes et un hangar se révisent à l'escale : en route, on ne fait que les surveiller
+
 
 def _tournee(tache, n):
+    if tache in A_QUAI:
+        n = min(n, max(0.1, n - A_QUAI[tache]))
     seuil = TOURNEE.get(tache, 6)
     return n if n <= seuil else seuil + SUITE * (n - seuil)
 

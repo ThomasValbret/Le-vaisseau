@@ -44,7 +44,7 @@ class Bord(unittest.TestCase):
         e = j.agir({"type": "armement", "soute": {"leurre": 5}})
         self.assertIsNone(e["refus"])
         self.assertEqual({m["cle"]: m["nombre"] for m in e["port"]["armement"]["missiles"]}, {"penetrant": a["total"] - 5, "leurre": 5})
-        for faux in ({"soute": {"leurre": 99}}, {"soute": {"torpille_fission": 1}}, {"tourelles": ["canon_court"]}, {"tourelles": "x"}, {"soute": {"leurre": True}}, {"soute": {"x": 1}}):
+        for faux in ({"soute": {"leurre": 99}}, {"soute": {"torpille_fission": 1}}, {"tourelles": ["canon_court"] * 2}, {"tourelles": "x"}, {"soute": {"leurre": True}}, {"soute": {"x": 1}}):
             self.assertIsNotNone(j.agir({"type": "armement", **faux})["refus"], faux)
         j.agir({"type": "ligne", "ligne": "partir"})
         self.assertIsNotNone(j.agir({"type": "armement", "soute": {}})["refus"])
@@ -68,8 +68,9 @@ class Bord(unittest.TestCase):
         self.assertIsNone(a("modele", id="garde")["refus"])
         self.assertIsNone(a("nommer", nom="Dogue")["refus"])
         self.assertIsNone(a("enregistrer")["refus"])
+        t = next(t for _, t in j.c.vaisseau.tuiles() if t["type"] == "hangar")
+        t["type"] = "soute"
         self.assertIsNotNone(a("construire")["refus"])                                  # pas de hangar
-        c, t = next((k, t) for k, t in j.c.vaisseau.tuiles() if t["type"] == "soute")
         t["type"] = "hangar"
         e = a("construire")
         self.assertIsNone(e["refus"])

@@ -182,7 +182,7 @@ class Armes(unittest.TestCase):
         self.assertGreater(b._nez("missile_silence", b.signature()), 500)
 
     def test_les_tourelles_du_bord_ne_sont_pas_toutes_pareilles(self):
-        d = {"vaisseau": {"tuiles": [{"type": "arme", "etat": 1000}] * 2 + [{"type": "moteur", "etat": 1000}]}, "savoir": {"etats": {"laser_combat": 1, "aimants_haute_temperature": 2, "essaims": 0}}}
+        d = {"vaisseau": {"tuiles": [{"type": "arme", "etat": 1000}] * 2 + [{"type": "moteur", "etat": 1000}, {"type": "pilotage", "etat": 1000}]}, "savoir": {"etats": {"laser_combat": 1, "aimants_haute_temperature": 2, "essaims": 0}}}
         bord = E.armes_du_bord(d)
         self.assertEqual(len(set(bord["montures"])), 2)
         self.assertNotIn("missile_lourd", bord["charges"])
