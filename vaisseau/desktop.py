@@ -905,6 +905,7 @@ class Fenetre(QMainWindow):
             self._bouton(l, "Laisser faire l'armurier", lambda: self.agir({"type":"armement","soute":{},"tourelles":[]}))
             self._bouton(l, "Modifier la soute à missiles", lambda: self.choix("Missile", [(x["cle"],x["nom"]) for x in arm["missiles"]], lambda k: self._soute(arm,k)))
             self._bouton(l, "Modifier une tourelle", lambda: self.choix("Tourelle", [(i,f"{i+1} · {k}") for i,k in enumerate(arm["montees"])], lambda i: self.choix("Canon", [(x["cle"],x["nom"]) for x in arm["canons"]], lambda k: self._tourelle(arm,i,k))))
+            self._missile(l, arm["table"])
             self._arbre(l, arm, "Armement")
         self._acceleration(l, e.get("elan", {}), lambda g: self.agir({"type":"depasser","g":g}))
 
@@ -917,6 +918,33 @@ class Fenetre(QMainWindow):
         texte, ok = QInputDialog.getText(self, "Démonter une case", "Case. Exemple : 5,5")
         if ok and texte.strip():
             self.ligne("retirer " + texte.strip())
+
+    def _missile(self, l, t):
+        """La table à dessin des missiles : mêmes demandes que la page."""
+        def dessin(faire, **kw):
+            self.agir({"type": "missile", "faire": faire, **kw})
+        if not t["rayons"]:
+            self._label(l, "Dessiner un missile demande la technologie « Missiles à tronçons ».")
+            return
+        self._bouton(l, "Dessiner un missile", lambda: self.choix("Partir de", [("", "Rien")] + [(m["id"], m["nom"]) for m in t["modeles"]], lambda k: dessin("modele", id=k) if k else dessin("nouveau")))
+        if t["dessins"]:
+            self._bouton(l, "Reprendre un dessin de missile", lambda: self.choix("Dessin", [(n, n) for n in t["dessins"]], lambda n: dessin("ouvrir", nom=n)))
+            self._bouton(l, "Effacer un dessin de missile", lambda: self.choix("Dessin", [(n, n) for n in t["dessins"]], lambda n: dessin("effacer", nom=n)))
+        p = t["plan"]
+        if not p:
+            return
+        self._label(l, f"Missile {p['nom']} : " + (", ".join(x["nom"] for x in p["pieces"]) or "aucune pièce"), True)
+        b = p["bilan"]
+        self._label(l, p["probleme"] or f"{b['prises']} places sur {b['places']}, {b['masse']} kg, {b['acceleration']} g, réserve de {b['reserve']} km/s, dégâts {b['degats']} × {b['tetes']}, {b['supplement']} crédits de plus que le missile de série.")
+        self._bouton(l, "Poser une pièce", lambda: self.choix("Pièce", [(x["id"], f"{n} · {x['nom']} : {x['utile']}") for n, v in t["rayons"].items() for x in v], lambda k: dessin("poser", id=k)))
+        if p["pieces"]:
+            self._bouton(l, "Retirer une pièce", lambda: self.choix("Pièce", [(x["id"], x["nom"]) for x in p["pieces"]], lambda k: dessin("retirer", id=k)))
+        self._rang(l, [("Nommer", self._nommer_missile), ("Garder ce dessin", lambda: dessin("garder")), ("Fermer", lambda: dessin("fermer"))])
+
+    def _nommer_missile(self):
+        nom, ok = QInputDialog.getText(self, "Nom du missile", "Nom")
+        if ok and nom.strip():
+            self.agir({"type": "missile", "faire": "nommer", "nom": nom.strip()[:24]})
 
     def _soute(self, a, k):
         soute = {x["cle"]: x["nombre"] for x in a["missiles"]}

@@ -44,7 +44,7 @@ from objets.catalogue import OBJETS, sues
 from objets.drones import Refus
 from societe import arsenal as SA
 
-from . import arsenal, escadrille, espace, ondes, passerelle, quai, scenarios
+from . import arsenal, escadrille, espace, missiles, ondes, passerelle, quai, scenarios
 from .abordage import DUREE
 from .approche import Approche, Pourparlers
 from .assaut import QUESTIONS, Assaut
@@ -101,6 +101,7 @@ class Jeu:
         self.fil = self.b = self.a = self.erreur = None
         self.console = [C.PROLOGUE] if neuf and not existe else []
         self.evenements = []
+        self.missile = None                       # le missile sur la table à dessin, voir missiles.py
         self.plan, self.dessin = None, False      # le drone sur la table à dessin, et si l'écran est ouvert
         self.vitrine = None                       # « chantier », « flotte », ou le modèle de vaisseau dont on regarde le plan
         self.dernier = 1                          # tuiles du dernier ordre au chantier, pour le défaire d'un coup
@@ -144,7 +145,7 @@ class Jeu:
         """Une demande de la page ; renvoie l'état. Une demande refusée ne change rien."""
         self.evenements, refus = [], None
         try:
-            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement, "atelier": self._atelier, "carte": self._carte, "depasser": self._depasser, "partie": self._partie, "quai": self._quai, "camera": self._camera, "radio": self._radio, "commander": self._commander}
+            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement, "atelier": self._atelier, "missile": self._missile, "carte": self._carte, "depasser": self._depasser, "partie": self._partie, "quai": self._quai, "camera": self._camera, "radio": self._radio, "commander": self._commander}
             if not isinstance(d, dict) or d.get("type") not in actions:
                 raise Interdit("Demande inconnue.")
             if self.accueil and d.get("type") != "partie":
@@ -191,19 +192,52 @@ class Jeu:
         self._lancer(jouer)
 
     def _armer(self):
-        """(tuiles de tourelle, missiles en soute, technologies, titres, ce que le capitaine a choisi)."""
+        """(tuiles de tourelle, missiles en soute, technologies, titres, ce que le capitaine a choisi, missiles dessinés à bord)."""
         d = self.c.exporter()
-        options = equiper(d)[1]
-        return sum(t["type"] == "arme" and t["etat"] >= 300 for t in d["vaisseau"]["tuiles"]), options["missiles"], espace.connues(d), SA.titres(self.c.societe, SA.BORD), espace.armement(d)
+        options, sues, titres = equiper(d)[1], espace.connues(d), SA.titres(self.c.societe, SA.BORD)
+        return sum(t["type"] == "arme" and t["etat"] >= 300 for t in d["vaisseau"]["tuiles"]), options["missiles"], sues, titres, espace.armement(d), missiles.propres(d, sues, titres)
+
+    def _vitrine_armes(self):
+        nombre, total, sues, titres, voulu, siens = self._armer()
+        moitie = self.c.statut()["ravitaille"]
+        r = arsenal.vitrine(nombre, total, sues, titres, voulu, propres=siens)
+        for x in r["missiles"]:
+            x["supplement"] = missiles.supplement(siens[x["cle"]], moitie) if x["cle"] in siens else 0
+        return r | {"table": missiles.table(self.missile, self.c.exporter(), sues, titres, moitie)}
+
+    def _missile(self, d):
+        """La table à dessin des missiles. Un dessin gardé se charge ensuite dans la soute."""
+        self._au_calme()
+        _, _, sues, titres, voulu, _ = self._armer()
+        q, faire = self.c.vie["quarts"], d["faire"]
+        armement = q.get("armement") or {}
+        modeles = armement.get("modeles") or {}
+        if faire == "fermer":
+            self.missile = None
+        elif faire == "ouvrir":
+            self.missile = {"nom": d["nom"], "pieces": list(modeles[d["nom"]])}
+        elif faire == "garder":
+            q["armement"] = {**armement, "modeles": missiles.garder(self.missile, modeles, voulu["soute"], sues, titres)}
+        elif faire == "effacer":
+            q["armement"] = {**armement, "modeles": missiles.effacer(d["nom"], modeles, voulu["soute"])}
+        else:
+            self.missile = missiles.dessiner(self.missile, faire, d, sues, titres)
 
     def _armement(self, d):
         """Monter d'autres armes, charger d'autres missiles. On ne le fait qu'à quai."""
         self._au_calme()
         if self.c.mission:
             raise Interdit("On ne change d'armes qu'à quai.")
-        nombre, total, sues, titres, voulu = self._armer()
+        nombre, total, sues, titres, voulu, siens = self._armer()
+        neuf = arsenal.verifier({**voulu, **{k: d[k] for k in ("tourelles", "soute") if k in d}}, nombre, total, sues, titres, siens)
+        cout = missiles.facture(voulu["soute"], neuf["soute"], siens, self.c.statut()["ravitaille"])
+        if cout > self.c.credits:
+            raise Interdit(f"Ces missiles demandent {cout} crédits, il y en a {self.c.credits}.")
+        self.c.credits -= cout
+        if cout:
+            self._ecrire(f"Missiles dessinés à bord : {cout} crédits payés." if cout > 0 else f"Missiles débarqués, repris à moitié prix : {-cout} crédits.")
         self.c.vie.get("munitions", {}).pop("soute", None)      # à quai, on recharge selon ce choix
-        self.c.vie["quarts"]["armement"] = arsenal.verifier({**voulu, **{k: d[k] for k in ("tourelles", "soute") if k in d}}, nombre, total, sues, titres)
+        self.c.vie["quarts"]["armement"] = {**(self.c.vie["quarts"].get("armement") or {}), **neuf}
 
     def _carte(self, d):
         """Ouvre ou ferme la carte du système ; dans : jours d'avance, pour voir où seront les astres."""
@@ -332,7 +366,7 @@ class Jeu:
                 q["atelier"] = {**a, "drones": drones}
             else:
                 copie = Plan.importer(self.plan.exporter()) if self.plan else None
-                self.plan = escadrille.dessiner(copie, faire, d, sues, titres)
+                self.plan = escadrille.dessiner(copie, faire, d, sues, titres, missiles.propres(export, sues, titres))
         except (PoseInterdite, Refus) as e:
             raise Interdit(str(e)) from None
 
@@ -511,7 +545,7 @@ class Jeu:
             elif self.vitrine:
                 r["flotte"] = quai.flotte(c)
             r["port"] = {"missions": [{"n": i, "titre": o["titre"], "vers": o["vers"], "ordre": o.get("ordre", ""), "paie": o.get("indemnite", 0), "delai": o.get("delai", 0)} for i, o in enumerate(T.offres(c), 1)],
-                         "attend": {"titre": attend["titre"], "vers": attend["vers"], "ordre": attend.get("ordre", ""), "choisie": bool(c.choisie)}, "obstacles": c.empechements(), "travaux": len(c.travaux), **self._vols(attend), "amenagements": self._amenagements(), "munitions": MU.vue(c), "conduite": CO.vue(c), "armement": arsenal.vitrine(*self._armer())}
+                         "attend": {"titre": attend["titre"], "vers": attend["vers"], "ordre": attend.get("ordre", ""), "choisie": bool(c.choisie)}, "obstacles": c.empechements(), "travaux": len(c.travaux), **self._vols(attend), "amenagements": self._amenagements(), "munitions": MU.vue(c), "conduite": CO.vue(c), "armement": self._vitrine_armes()}
         r["en_route"] = bool(voyage)
         r["passerelle"] = passerelle.vue(c)
         r["occasions"] = {**ondes.tentations(c), "reponse": self.dit}
@@ -521,7 +555,8 @@ class Jeu:
             r["carte"] = CA.carte(c, self.ciel + q["minute"] / Q.JOUR)
         if self.dessin:
             d = c.exporter()
-            r["atelier"] = {**escadrille.table_a_dessin(self.plan, d, espace.connues(d), SA.titres(c.societe, SA.BORD), c.credits), "a_quai": not m}
+            sues, titres = espace.connues(d), SA.titres(c.societe, SA.BORD)
+            r["atelier"] = {**escadrille.table_a_dessin(self.plan, d, sues, titres, c.credits, missiles.propres(d, sues, titres)), "a_quai": not m}
         return r
 
     def _amenagements(self):

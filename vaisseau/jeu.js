@@ -332,13 +332,35 @@ function conduite(k) {
     k.change ? bouton("Rendre la conduite du camp", () => taper("conduite camp")) : null].filter(Boolean);
 }
 const dirige = b => (b.pointage < 1000 ? b.pointage ? `, visée depuis la passerelle : ${pct(b.pointage)} de sa précision` : ", personne pour ordonner le tir" : "") + (b.drones.nombre && b.guidage < 1000 ? `, drones menés à ${pct(b.guidage)}` : "");
+const CHERCHE = {thermique: "la chaleur", radar: "l'écho radar", emissions: "ce qui émet", optique: "la forme"};
+let rayonMissile = null;
+function missile(t) {
+  const dessin = (faire, plus = {}) => demander({type: "missile", faire, ...plus}), p = t.plan, noms = Object.keys(t.rayons);
+  if (!noms.length) return [el("h3", {textContent: "Dessiner un missile"}), el("p", {className: "doux", textContent: "Il faut la technologie « Missiles à tronçons » : corps, moteur, charge, nez et cerveau se choisissent alors un par un."})];
+  const debut = [el("h3", {textContent: "Dessiner un missile"}), el("div", {className: "ligne"}, bouton("Partir de rien", () => dessin("nouveau")), ...t.modeles.map(m => bouton(m.nom, () => dessin("modele", {id: m.id})))),
+    ...t.dessins.map(n => el("div", {className: "ligne"}, el("b", {style: "flex:1", textContent: n}), bouton("Reprendre", () => dessin("ouvrir", {nom: n})), bouton("Effacer", () => dessin("effacer", {nom: n}))))];
+  if (!p) return debut;
+  const b = p.bilan, nom = el("input", {value: p.nom, maxLength: 24, "aria-label": "Nom du missile", onchange: () => { const v = nom.value; nom.blur(); dessin("nommer", {nom: v}); }}), rayon = noms.includes(rayonMissile) ? rayonMissile : noms[0];
+  return [...debut, el("div", {className: "prop plat"}, el("div", {className: "ligne"}, nom, bouton("Garder ce dessin", () => dessin("garder"), {className: "fort", disabled: !b}), bouton("Fermer", () => dessin("fermer"))),
+    ...p.pieces.map(x => el("div", {className: "ligne"}, el("span", {style: "flex:1"}, el("b", {textContent: x.nom}), el("span", {className: "doux", textContent: `  ${x.utile}`})), bouton("Retirer", () => dessin("retirer", {id: x.id}), {"aria-label": `Retirer ${x.nom}`}))),
+    b ? table(["", ""], [ligne("Places", `${b.prises} sur ${b.places}`), ligne("Masse au départ", `${b.masse} kg`), ligne("Accélération au départ", `${b.acceleration.toLocaleString("fr")} g`), ligne("Réserve de vitesse", `${b.reserve.toLocaleString("fr")} km/s`), ligne("Dégâts", b.degats + (b.tetes > 1 ? ` × ${b.tetes}` : "")),
+      ligne("Cherche", b.cherche.map(c => CHERCHE[c] || c).join(" et ")), ligne("Radar", b.furtif ? "discret" : "bien visible"), ligne("À froid", `s'écarte à ${b.gaz} m/s, se retourne en ${b.tourner} s`), ligne("Prix", `${b.supplement} crédits de plus que le missile de série`)]) : el("p", {className: "mal", textContent: p.probleme})),
+    el("div", {className: "ligne"}, ...noms.map(n => bouton(n, ev => { rayonMissile = n; for (const x of ev.target.parentElement.children) x.setAttribute("aria-pressed", x === ev.target); ev.target.parentElement.nextSibling.replaceChildren(...choix(n)); }, {"aria-pressed": n === rayon}))), el("div", {}, ...choix(rayon))];
+  function choix(n) { return t.rayons[n].map(x => el("div", {className: "ligne"}, el("span", {style: "flex:1", title: x.usage}, el("b", {textContent: x.nom}), el("span", {className: "doux", textContent: `  ${x.utile}`})), bouton(`Poser, ${x.prix} crédits`, () => dessin("poser", {id: x.id}), {"aria-label": `Poser ${x.nom}`}))); }
+}
 function armement(a) {
   const envoyer = plus => demander({type: "armement", ...plus}), monter = (i, k) => { const t = [...a.montees]; if (k) t[i] = k; else t.splice(i, 1); envoyer({tourelles: t}); };
   const fiche = c => `${c.nom} : ${km(c.portee)}, un coup toutes les ${c.cadence} s, ${c.degats} de dégâts sur ${c.vise}` + (c.places > 1 ? `, ${c.places} tourelles` : "");
   const champs = a.missiles.map(m => [m, el("input", {type: "number", min: 0, max: a.total, value: m.nombre, style: "width:64px", "aria-label": m.nom})]);
+  // Un missile dessiné à bord coûte plus que celui qu'il remplace ; débarqué, on n'en reprend que la moitié.
+  const charger = bouton("Charger ainsi", () => envoyer({soute: Object.fromEntries(champs.map(([m, i]) => [m.cle, +i.value || 0]))})), compte = () => {
+    const n = champs.reduce((s, [m, i]) => { const d = (+i.value || 0) - m.nombre; return s + (d > 0 ? d * m.supplement : -Math.floor(-d * m.supplement / 2)); }, 0);
+    charger.textContent = "Charger ainsi" + (n > 0 ? `, ${n} crédits` : n < 0 ? `, ${-n} crédits rendus` : ""); charger.disabled = n > etat.credits; };
+  for (const [, i] of champs) i.oninput = compte;
   return [el("h3", {textContent: `Tourelles (${a.places})`}), ...(a.places ? a.montees.map((k, i) => liste(k, Object.fromEntries(a.canons.map(c => [c.cle, fiche(c)])), v => monter(i, v), `Tourelle ${i + 1}`)) : [el("p", {className: "doux", textContent: "Aucune. Elles se posent au chantier."})]),
-    el("h3", {textContent: `Soute à missiles (${a.total})`}), table(["Missile", "Dégâts", "Réserve", "Nombre"], champs.map(([m, i]) => { const l = ligne(m.nom + (m.politique ? " (politique)" : ""), m.degats ? m.degats + (m.tetes > 1 ? ` × ${m.tetes}` : "") : "aucun", `${m.dv} km/s`, i); l.title = m.texte; return l; })),
-    el("div", {className: "ligne"}, bouton("Charger ainsi", () => envoyer({soute: Object.fromEntries(champs.map(([m, i]) => [m.cle, +i.value || 0]))})), bouton("Laisser faire l'armurier", () => envoyer({soute: {}, tourelles: []}))),
+    el("h3", {textContent: `Soute à missiles (${a.total})`}), table(["Missile", "Dégâts", "Réserve", "Nombre"], champs.map(([m, i]) => { const l = ligne(m.nom + (m.politique ? " (politique)" : ""), m.degats ? m.degats + (m.tetes > 1 ? ` × ${m.tetes}` : "") : "aucun", `${m.dv.toLocaleString("fr")} km/s`, i); l.title = m.texte + (m.supplement ? ` ${m.supplement} crédits de plus que le missile de série.` : ""); return l; })),
+    el("div", {className: "ligne"}, charger, bouton("Laisser faire l'armurier", () => envoyer({soute: {}, tourelles: []}))),
+    ...missile(a.table),
     ...a.interdites.map(x => el("p", {className: "doux", textContent: `${x.nom} : nous saurions la servir, mais il faut un titre pour des ${x.manque}.`}))];
 }
 function amenagements(a) {

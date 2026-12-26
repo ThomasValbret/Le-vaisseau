@@ -67,7 +67,7 @@ def cout_reparation(p):
 
 
 # --- L'écran de construction --------------------------------------------------------------------------------
-def dessiner(plan, faire, d, sues, titres):
+def dessiner(plan, faire, d, sues, titres, propres=None):
     """Une action de l'écran de construction ; rend le plan sur la table. Lève Interdit, avec une phrase à montrer, si rien ne doit changer."""
     if faire == "nouveau":
         if d["chassis"] not in pieces(sues, titres)["chassis"]:
@@ -93,9 +93,10 @@ def dessiner(plan, faire, d, sues, titres):
     elif faire == "retirer":
         plan.retirer(c)
     elif faire == "accrocher":
-        if d["id"] not in assemblables(sues, titres):
+        siens = propres or {}          # les missiles dessinés à bord, voir missiles.py
+        if d["id"] not in siens and d["id"] not in assemblables(sues, titres):
             raise PoseInterdite("Cette munition nous est inconnue.")
-        plan.accrocher(c, munition(d["id"], sues))
+        plan.accrocher(c, siens.get(d["id"]) or munition(d["id"], sues))
     elif faire == "decrocher":
         p = plan.piece_en(c)
         if not p or not p["emports"]:
@@ -119,7 +120,7 @@ def _utile(o, sues):
     return ", ".join(t.format(f"{v[k]:,}".replace(",", "\u202f")) for k, t in noms.items() if v.get(k))
 
 
-def table_a_dessin(plan, d, sues, titres, credits):
+def table_a_dessin(plan, d, sues, titres, credits, propres=None):
     """Tout ce que l'écran de construction montre."""
     a, stock = atelier(d), []
     for i, x in enumerate(a["drones"]):
@@ -130,7 +131,8 @@ def table_a_dessin(plan, d, sues, titres, credits):
          "chassis": [{"id": k, "nom": OBJETS[k].nom, "utile": _utile(OBJETS[k], sues), "usage": OBJETS[k].usage} for k in pal["chassis"]],
          "pieces": {t: [{"id": k, "nom": OBJETS[k].nom, "regle": regle(k), "prises": OBJETS[k].valeurs.get("prises", 1), "prix": OBJETS[k].prix, "utile": _utile(OBJETS[k], sues), "usage": OBJETS[k].usage} for k in pal[t]]
                     for t in ("composant", "arme", "defense", "detecteur", "furtivite")},
-         "munitions": [{"id": k, "nom": MUNITIONS[k][0], "utile": f"{munition(k, sues).masse} kg"} for k in assemblables(sues, titres)], "plan": None}
+         "munitions": [{"id": k, "nom": MUNITIONS[k][0], "utile": f"{munition(k, sues).masse} kg"} for k in assemblables(sues, titres)]
+                      + [{"id": k, "nom": m.nom, "utile": f"{m.masse} kg, dessinée à bord"} for k, m in (propres or {}).items()], "plan": None}
     if plan:
         pb = plan.problemes(sues, titres)
         r["plan"] = {**plan.exporter(), "types": {p["id"]: OBJETS[p["id"]].type for p in plan.pieces}, "problemes": pb, "avertissements": plan.avertissements(), "prix": plan.prix,

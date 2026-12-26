@@ -69,7 +69,7 @@ Quatre régimes : `nucleaire`, `antimatiere`, `relativiste`, `autonome`. La tech
 
 ### Assembler une munition
 
-Un corps, un moteur, une charge, un nez, et ce qui tient encore dedans : réservoir, tri des leurres, guidage final, seconde chance, leurres, peau furtive, têtes multiples. Chaque pièce prend de la place et du poids. Le résultat s'emploie partout où l'on attend une arme.
+Un corps, un moteur, une charge, un nez, et ce qui tient encore dedans : réservoir, tri des leurres, guidage final, seconde chance, leurres, jets de gaz froid, peau furtive, têtes multiples. Chaque pièce prend de la place et du poids. Le résultat s'emploie partout où l'on attend une arme. À quai, le bord dessine les siens : voir [l'armurerie](armurerie.md).
 
 ### Quand une arme arrive
 

@@ -46,6 +46,18 @@ Code : `Salve`, dans `vaisseau/espace.py`.
 - **Se poster.** Une salve éteinte peut s'écarter une fois, d'un souffle de gaz. Allumée loin du vaisseau, elle prend la défense adverse de côté ou à revers, jusqu'à la moitié en moins. L'autre peut la remarquer en deçà de 5 000 km, bien moins si elle est furtive.
 - **Minuterie.** Un missile que plus personne ne guide se détruit 60 secondes après l'impact prévu ; le délai se règle de 10 à 900. Éteint, il attend dix minutes.
 
+## Dessiner ses missiles
+
+À quai, sous la soute à missiles, une table à dessin assemble un missile pièce par pièce : un corps, un moteur, une charge, au moins un nez, puis ce qui tient encore dans le corps. Les technologies disent quelles pièces existent et ce qu'elles valent. Sans « Missiles à tronçons », on n'a que les missiles de série.
+
+- Chaque pièce pèse. La table donne tout de suite l'accélération, la réserve de vitesse, les dégâts et le prix, ou dit ce qui manque.
+- Les **jets de gaz froid** doublent l'écart que prend un missile éteint, et il se retourne plus vite. Avec la **peau furtive**, c'est le missile à déposer à froid.
+- Un dessin gardé se charge en soute contre un supplément sur le missile de série. Débarqué, il est repris à moitié prix. L'armurier n'en charge jamais de lui-même.
+- Ceux qui sont tirés sont perdus. Tant qu'il en reste à bord, leur dessin ne s'efface pas.
+- Il s'accroche aussi à un drone, à l'atelier des drones.
+
+Le code est dans `vaisseau/missiles.py`, les pièces dans `objets/donnees/08_armes.txt`.
+
 ## Quand la liaison est coupée
 
 Code : `chantier/liaisons.py`, commande `conduite`.

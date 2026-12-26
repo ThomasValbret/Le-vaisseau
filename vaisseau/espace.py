@@ -22,7 +22,8 @@ from objets.catalogue import OBJETS
 
 from . import pesee as P
 from . import scenario as S
-from .arsenal import DEGATS, EJECTION, MISSILE, MISSILES, SERIE, arme, charger, choisir_tourelles, conduite, monture, permis
+from . import missiles as MI
+from .arsenal import DEGATS, EJECTION, JET, MISSILE, MISSILES, SERIE, TOURNER, arme, charger, choisir_tourelles, conduite, monture, permis
 from .combat import BROUILLE, CYBERS, IAS, MISSIONS, PIRATAGES, Combat
 from .escadrille import Escadrille
 from .moteur import ECHELLE, OrdreInvalide, clamp, pct
@@ -41,10 +42,8 @@ POUSSEE_COMBAT = 30      # le régime de combat, rapporté à la poussée de rou
 RAYON = 0.4              # km : ce qu'un missile rattrape en arrivant
 SILENCE = 600             # secondes : ce que tient un ordre de silence, si rien ne le rompt
 CADENCE_LUI = 2           # il tire deux fois moins vite que l'arme ne le permet : lui aussi a chaud
-TOURNER = 24              # s : un missile se retourne bout pour bout sur ses jets de gaz froid
 LARGAGE = 8              # s : le temps de s'écarter du bord avant d'allumer
 AXE = 20                 # degrés : un tube fixe ne tire droit que ce qui passe devant la proue
-JET = 1.0                # km/s : ce que ses jets froids donnent à un missile éteint, une seule fois
 FROID_VU = 5000          # km : là où l'autre peut remarquer un missile éteint, s'il n'est pas furtif
 ATTENTE = 600            # s : ce qu'un missile éteint attend un ordre, la liaison coupée
 GARDE = 60               # secondes pendant lesquelles un ordre forcé du capitaine prime sur le pupitre
@@ -123,9 +122,10 @@ def armes_du_bord(d, titres=()):
     note = (d.get("vie") or {}).get("munitions") or {}
     soute = MU.charge(d.get("vie"), int(note.get("missiles", 0))) or voulu["soute"]
     masse = sum(1 for _ in v["tuiles"])
+    siens = MI.propres(d, sues, titres)
     poussee = 20 * n.get("moteur", 0) + 34 * n.get("moteur_plasma", 0)
     return {"tubes": tubes, "montures": choisir_tourelles(tourelles, sues, titres, voulu["tourelles"]), "soute": soute, "sues": sorted(sues), "titres": sorted(titres), "canaux": 2 + 2 * n.get("antimissile", 0) + n.get("capteur", 0) // 2,
-            "rapprochee": n.get("antimissile", 0), "charges": [k for k in MISSILES if permis(k, sues, titres)],
+            "rapprochee": n.get("antimissile", 0), "charges": [k for k in MISSILES if permis(k, sues, titres) or k in siens],
             "acc": d.get("acceleration") or poussee / max(1, 5 * masse), "vision": equipement(sues, n.get("capteur", 0)), "tolere": d.get("tolere", 34), "translation": d.get("translation", 0),
             "demi_tour": d.get("demi_tour", 0), "proue": d.get("proue", 0), "pesee": d.get("pesee")}
 
@@ -165,7 +165,8 @@ class Salve(Mobile):
         """nez : où pointait le tube, en degrés ; None s'ils regardent déjà leur but."""
         super().__init__(source.x, source.y, source.vx, source.vy)
         self.nez, self.attend = nez, 0 if nez is None or regime == "direct" else LARGAGE
-        self.gaz, self.reperee, self.retour, self.limite = JET, False, False, None
+        self.gaz, self.reperee, self.retour, self.limite = min(MISSILES[k].get("gaz", JET) for k in charge), False, False, None
+        self.tourner = max(MISSILES[k].get("tourner", TOURNER) for k in charge)
         self.id, self.camp, self.charge, self.regime, self.chance, self.guides = id_, camp, dict(charge), regime, chance, guides
         n = max(1, sum(charge.values()))
         moyenne = {c: sum(MISSILES[k][c] * q for k, q in charge.items()) / n for c in ("acc", "dv", "eclate")}
@@ -209,7 +210,7 @@ class Salve(Mobile):
         if self.nez is None:
             self.nez = voulu
         ecart = (voulu - self.nez + 180) % 360 - 180
-        pas = 180 / TOURNER
+        pas = 180 / self.tourner
         self.nez = (self.nez + max(-pas, min(pas, ecart))) % 360
         return abs(ecart) <= pas
 

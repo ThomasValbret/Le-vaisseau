@@ -69,4 +69,5 @@ U | cerveau_munition | Tri embarqué | autodirecteur_multimode, +discrimination_
 U | cerveau_final | Guidage final | guidage_terminal, +decision_machine, +reseau_tir | vise la soudure [masse=15 pointage=30]
 U | cerveau_tenace | Seconde chance | seconde_passe, +reseau_tir | sait rater, et le savoir à temps [masse=30 passes=1]
 U | fantomes | Fantômes de missile | aides_penetration, +leurres_calibres, +leurres_algorithmes | voyagent avec lui [masse=25 leurres=2]
+U | jets_froids | Jets de gaz froid | propulseurs_gaz_froid, munition_modulaire, +electrothermique | il se poste et se tourne sans une étincelle [masse=25 gaz=1000]
 U | peau_munition | Peau furtive | missile_discret, +revetement_large_bande | le radar l'aperçoit, puis doute [masse=30 furtif=500]
