@@ -232,6 +232,12 @@ class Vues:
                         else:
                             self._rect(x,y,5,TAILLE,col,col)
                             self._rect(x+TAILLE-5,y,5,TAILLE,col,col)
+                    elif k=="echelle":
+                        self._rect(x+4,y+2,TAILLE-8,TAILLE-4,"#1b1822","#1b1822")
+                        for u in (.3,.7):
+                            self._trait(x+TAILLE*u,y+3,x+TAILLE*u,y+TAILLE-3,"#e6c66a",2)
+                        for i in range(1,6):
+                            self._trait(x+TAILLE*.3,y+TAILLE*i/6,x+TAILLE*.7,y+TAILLE*i/6,"#e6c66a")
                     else:
                         self._rect(x+2,y+2,TAILLE-4,5,"#b9bdc7","#b9bdc7")
                         self._rect(x+1,y+TAILLE-10,TAILLE-2,9,"#545966","#545966")
