@@ -156,7 +156,7 @@ class Accueil(unittest.TestCase):
         e = j.agir({"type": "partie", "faire": "scenario", "scenario": "suite", "graine": "parole"})
         self.assertEqual(e["lieu"], "Lune")
         self.assertFalse(e["en_route"])
-        self.assertEqual(e["credits"], 2100)
+        self.assertEqual(e["credits"], 1600)   # deux semaines sans quarts réglés : des pièces et des vivres à racheter
         self.assertTrue(e["bilan"])
         self.assertEqual(e["bilan"]["actes"], 1)
         self.assertTrue(e["port"]["missions"])

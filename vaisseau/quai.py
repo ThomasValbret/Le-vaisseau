@@ -9,14 +9,14 @@ from chantier.vaisseau import Interdit, case, de_tuile, recette
 
 FAMILLES = {
     "Coque et ponts": ("coque", "cloison", "porte", "sas", "pont", "chassis"),
-    "Vivre à bord": ("couchette", "dortoir", "cabine", "cuisine", "sanitaires", "carre", "alcove", "medical", "cuve_g", "recycleur", "soute", "serre"),
-    "Commander et travailler": ("pilotage", "transmissions", "archive", "atelier", "capteur", "automate", "navette", "hangar"),
-    "Énergie et chaleur": ("reacteur", "centrale", "condensateurs", "coeur_antimatiere", "radiateur"),
-    "Se défendre": ("arme", "lance_missiles", "antimissile", "bouclier", "armurerie", "baie_intrusion"),
+    "Vivre à bord": ("couchette", "dortoir", "cabine", "chambre_commandant", "cuisine", "sanitaires", "carre", "salle_repos", "alcove", "medical", "cuve_g", "recycleur", "reserve_oxygene", "reserve_eau", "recycleur_eau", "vestiaire", "soute", "serre"),
+    "Commander et travailler": ("pilotage", "commandement", "transmissions", "archive", "atelier", "capteur", "automate", "navette", "hangar"),
+    "Énergie et chaleur": ("reacteur", "reacteur_fission", "centrale", "condensateurs", "coeur_antimatiere", "radiateur"),
+    "Se défendre": ("poste_tir", "arme", "lance_missiles", "antimissile", "bouclier", "armurerie", "baie_intrusion"),
 }
 APPORTS = {"energie": "énergie {:+}", "energie_moteurs": "énergie des moteurs {:+}", "evacue": "évacue {} de chaleur", "chaleur": "chauffe de {}", "poussee": "poussée {} kN", "jet": "poussée {} kN", "lateral": "translation {} kN",
            "air": "air pour {}", "couchages": "{} couchages", "passagers": "{} passager", "rations": "{} rations", "nourrit": "nourrit {} personne", "hygiene": "hygiène pour {}", "reunit": "réunit {} personnes",
-           "intimite": "intimité pour {}", "immersion": "{} places", "tonnes": "{} t d'ergols", "drones": "{} drones", "missiles": "{} missiles", "pilote": "commande {} tuiles"}
+           "intimite": "intimité pour {}", "immersion": "{} places", "tonnes": "{} t d'ergols", "drones": "{} drones", "missiles": "{} missiles", "pilote": "commande {} tuiles", "eau": "{} L d'eau", "debit_eau": "recycle {} L d'eau par jour", "oxygene": "{} kg d'oxygène", "loisir": "détend {} personnes"}
 BILAN = (("masse", "Masse", "t"), ("energie", "Énergie de reste", ""), ("froid", "Chaleur évacuée de reste", ""), ("g", "Accélération", "g"), ("air", "Air pour", "pers."), ("couchages", "Couchages", ""), ("autonomie", "Vivres", "jours"))
 COINS = 400          # cases au plus d'un seul rectangle
 

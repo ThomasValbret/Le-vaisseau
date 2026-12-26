@@ -36,7 +36,7 @@ def exige_support(objet):
 def reseau_disponible(vaisseau):
     """État du réseau commun à réutiliser pour un ensemble de vérifications."""
     bilan = vaisseau.bilan()
-    return bilan["energie_produite"] >= bilan["energie_utilisee"]
+    return bilan["energie_produite"] >= bilan["energie_utilisee"] - bilan["energie_reglable"]   # les moteurs électriques passent après le bord
 
 
 def motif(vaisseau, objet, case, tuile, *, sous_tension=None):

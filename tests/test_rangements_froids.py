@@ -10,6 +10,10 @@ from chantier.rangements import froid
 from chantier.vaisseau import Vaisseau
 from objets.physique import abime, physique
 
+from .aide import module_ancien_vaisseau
+
+setUpModule = module_ancien_vaisseau   # ces essais visent des cases précises
+
 
 CONGELATEUR, SECOURS, PHARMACIE = (8, 6), (9, 6), (11, 6)
 VIVRES = physique("viande")

@@ -9,6 +9,10 @@ from chantier.carriere import Carriere
 from chantier.vaisseau import Interdit
 from vaisseau.jeu import Jeu
 
+from .aide import module_ancien_vaisseau
+
+setUpModule = module_ancien_vaisseau   # ces essais visent des cases précises
+
 
 def blesser(c, **jours):
     for nom, j in jours.items():

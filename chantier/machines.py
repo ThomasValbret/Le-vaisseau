@@ -40,7 +40,7 @@ FICHES = {
     "miroir_photons": _m("externe", 1, 1, 0, 1), "magnetovoile": _m("externe", 1, 0, 0, 0), "anneau_projectiles": _m("externe", 2, 0, 20, 3),
     "ramasseur": _m("propre", 2, 2, 10, 4, 1), "miroir_annihilation": _m("chambre", 5, 1, 0, 4, 5, "coeur_antimatiere"),
     "tuyeres_froides": _m("propre", 0, 90, 30, 0), "tuyeres_liquides": _m("propre", 0.3, 90, 30, 0), "tuyeres_electriques": _m("reseau", 0, 90, 10, 0),
-    "reacteur": _m("propre", 0, 0, 20, 0, 1), "centrale": _m("propre", 1, 0, 20, 0, 2), "condensateurs": _m("reseau", 0, 0, 0, 0), "coeur_antimatiere": _m("propre", 2, 0, 0, 0, 3),
+    "reacteur": _m("propre", 0, 0, 20, 0, 1), "reacteur_fission": _m("propre", 0, 0, 20, 0, 2), "centrale": _m("propre", 1, 0, 20, 0, 2), "condensateurs": _m("reseau", 0, 0, 0, 0), "coeur_antimatiere": _m("propre", 2, 0, 0, 0, 3),
 }
 # Ce que fait un réservoir percé. Poudre et ergols liquides se commandent du poste de pilotage, sans personne à côté : on les garde loin des cabines.
 EXPLOSE = {"reservoir_liquide": 500, "reservoir_hydrogene": 350, "propulseur_solide": 400}

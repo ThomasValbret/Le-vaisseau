@@ -20,7 +20,7 @@ CHARGE = 30              # kg que l'on porte d'un coup, ou un seul objet s'il p�
 SEUIL = 300
 # Où chaque chose a sa place, du meilleur endroit au pire ; la soute accepte tout.
 PLACES = {"rations": ("soute", "cuisine"), "medicaments": ("medical",), "composants": ("atelier",), "outils": ("atelier",), "extincteur": ("recycleur", "pilotage", "cuisine"),
-          "combinaison": ("armurerie",), "livres": ("couchette", "dortoir"), "tissus": ("couchette", "dortoir"), "dechets": ()}
+          "combinaison": ("vestiaire", "armurerie"), "livres": ("couchette", "dortoir"), "tissus": ("couchette", "dortoir"), "dechets": ()}
 AU_MUR = {"extincteur": 1, "combinaison": 2}   # accrochés près de là où ils servent : combien par tuile
 PRIX = {"medicaments": 8, "composants": 10, "outils": 20, "extincteur": 10, "combinaison": 60, "tissus": 2}
 
@@ -40,7 +40,7 @@ def etat(c):
 def dotation(c):
     """Ce qu'un port remet à bord, pour cet équipage et ces soutes."""
     n = len(c.equipage) + 1
-    return {"rations": c.vaisseau.somme("rations"), "medicaments": 2 * n, "composants": 10 + 2 * n, "outils": 1 + n // 6, "extincteur": 2 + n // 10, "combinaison": 2 + n // 12, "livres": 2 * n, "tissus": 2 * n}
+    return {"rations": c.vaisseau.somme("rations"), "medicaments": 2 * n, "composants": 10 + 2 * n, "outils": 1 + n // 6, "extincteur": 2 + n // 10, "combinaison": 2 + n // 12 + 2 * c.vaisseau.nombre("vestiaire"), "livres": 2 * n, "tissus": 2 * n}
 
 
 def nombre(c, objet):

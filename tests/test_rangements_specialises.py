@@ -9,6 +9,10 @@ from chantier.vaisseau import Vaisseau
 from objets.catalogue import OBJETS
 from objets.physique import abime, physique
 
+from .aide import module_ancien_vaisseau
+
+setUpModule = module_ancien_vaisseau   # ces essais visent des cases précises
+
 
 VIVARIUM, CUVE, COFFRE = (8, 6), (9, 6), (11, 6)
 JARDIN = physique("jardin")

@@ -1,4 +1,4 @@
-"""Pesanteur apparente sur le garant initial. Axe x de la proue vers les moteurs.
+"""Pesanteur apparente sur le garant initial, couché (la poupe est du côté des x croissants) ou dressé en tour (la poupe est en bas).
 
 Longueurs en m, accélérations en m/s², pressions absolues en Pa. Les deux
 couches d'une case partagent la même atmosphère. Aucun numéro de compartiment
@@ -8,7 +8,7 @@ from heapq import heappop, heappush
 from math import exp, inf, sqrt
 
 from . import contenu, flotte
-from .vaisseau import Interdit, SEUIL_MARCHE, VOISINS
+from .vaisseau import Interdit, SEUIL_MARCHE, autour, dire, etage, lire_case
 
 G = 9.80665
 PAS = 2.0
@@ -16,11 +16,31 @@ PRESSION = 101325.0
 RT_AIR = 287.05 * 293.15  # air sec à 20 °C
 SEUIL_PORTE = 200.0       # verrou de sécurité, 200 N sur un vantail de 1 m²
 POSTES = {"atelier": "pieces", "medical": "pharmacie", "serre": "cultures",
-          "cuisine": "cuisine", "reservoir": "ergols", "recycleur": "recycleurs"}
+          "cuisine": "cuisine", "reservoir": "ergols", "reservoir_gaz": "ergols", "reservoir_liquide": "ergols", "recycleur_eau": "eau", "recycleur": "recycleurs"}
 
 
 def actif(c):
     return c.modele == flotte.ORIGINE
+
+
+def en_tour(vaisseau):
+    """La poussée passe d'un pont à l'autre : le plancher regarde les moteurs."""
+    return bool(vaisseau.axe[2])
+
+
+def rang(vaisseau, case):
+    """Place d'une case le long de la poussée, en cases, croissante vers la poupe."""
+    return -etage(case) if en_tour(vaisseau) else case[0]
+
+
+def acceleration(c):
+    """m/s² en croisière : la fusion, sinon le meilleur moteur de route. Un moteur d'appoint ne compte pas."""
+    a = c.vaisseau.bilan(c.charge())["acceleration"]
+    if a:
+        return a
+    from . import propulsions as PR
+    route = [k for k in PR.moteurs(c.vaisseau) if not PR.PROPULSIONS[k].get("appoint")]
+    return max((PR.caracteristiques(c, k)["poussee"] for k in route), default=0.0) / PR.masse(c)
 
 
 def _sol(vaisseau, case):
@@ -41,6 +61,8 @@ def cout_pas(vaisseau, case, bottes=True):
         return inf
     if s["type"] in ("porte", "sas"):
         return 3.0
+    if s["type"] == "echelle":
+        return 2.0   # des barreaux sous la main
     if s["type"] != "pont":
         return inf
     return 1.0 if bottes and magnetique(vaisseau, case) else 2.0  # mains courantes
@@ -64,26 +86,21 @@ def pressions(vaisseau, acceleration):
         if not etanche or not acceleration:
             air.update(dict.fromkeys(pont, PRESSION if etanche else 0.0))
             continue
-        x0 = max(x for x, _ in pont)
-        poids = {p: exp(acceleration * PAS * (p[0] - x0) / RT_AIR) for p in pont}
+        x0 = max(rang(vaisseau, p) for p in pont)
+        poids = {p: exp(acceleration * PAS * (rang(vaisseau, p) - x0) / RT_AIR) for p in pont}
         echelle = PRESSION * len(pont) / sum(poids.values())
         air.update({p: w * echelle for p, w in poids.items()})
     return air
 
 
-def _voisins(p):
-    for dx, dy in VOISINS:
-        yield p[0] + dx, p[1] + dy
-
-
 def ecart_porte(air, case):
     """Écart maximal des pressions qui bordent une porte intérieure."""
-    pressions = [air[p] for p in _voisins(case) if p in air]
+    pressions = [air[p] for p in autour(case) if p in air]
     return max(pressions, default=0) - min(pressions, default=0)
 
 
 def _porte_sure(air, case):
-    voisins = [air[p] for p in _voisins(case) if p in air]
+    voisins = [air[p] for p in autour(case) if p in air]
     return bool(voisins) and min(voisins) > 0 and ecart_porte(air, case) <= SEUIL_PORTE
 
 
@@ -97,7 +114,8 @@ def chemin(vaisseau, depart, arrivee, acceleration=0.0, bottes=True):
             return inf
         if p in air:
             return duree if air[p] > 0 else inf
-        if _sol(vaisseau, p)["type"] == "porte" and _porte_sure(air, p):
+        type_ = _sol(vaisseau, p)["type"]
+        if type_ == "echelle" or type_ == "porte" and _porte_sure(air, p):
             return duree
         return inf
 
@@ -114,7 +132,7 @@ def chemin(vaisseau, depart, arrivee, acceleration=0.0, bottes=True):
                 p = avant[p]
                 trajet.append(p)
             return t, trajet[::-1]
-        for q in _voisins(p):
+        for q in vaisseau.voisines(p):
             prochain = t + passage(q)
             if prochain < temps.get(q, inf):
                 temps[q], avant[q] = prochain, p
@@ -125,8 +143,8 @@ def chemin(vaisseau, depart, arrivee, acceleration=0.0, bottes=True):
 def sieges(vaisseau):
     """Sièges sanglés, intégrés aux postes et aux couchages convertibles."""
     air = pressions(vaisseau, 0)
-    places = {"pilotage": 1, "cabine": contenu.TUILES["cabine"]["passagers"],
-              **{k: contenu.TUILES[k]["couchages"] for k in ("couchette", "dortoir")}}
+    places = {"pilotage": 1, "commandement": 1, "poste_tir": 1, "cabine": contenu.TUILES["cabine"]["passagers"],
+              **{k: contenu.TUILES[k]["couchages"] for k in ("couchette", "dortoir", "chambre_commandant")}}
     return {p: places[t["type"]] for p, t in vaisseau.tuiles()
             if t["type"] in places and t["etat"] >= SEUIL_MARCHE and air.get(p)
             and _sol(vaisseau, p)}
@@ -269,7 +287,7 @@ def situation(c, pourcent=None):
     """Lecture à l'instant de jeu ou prévision sur la mission, sans mutation."""
     if pourcent is None and not c.mission:
         return "à quai", 0.0, False
-    a = c.vaisseau.bilan(c.charge())["acceleration"]
+    a = acceleration(c)
     if c.mission:
         m = c.mission
         mission, jours = m["contenu"], m.get("vol", m["duree"])
@@ -319,7 +337,7 @@ def journee(c, exercice):
             if manque:
                 c.vie["fatigue"] = min(100, c.vie["fatigue"] + 5)
                 c.noter(f"Manœuvre sur longes de secours pour {manque} personnes sans siège. Fatigue accrue.")
-            if c.vaisseau.somme("poussee"):
+            if acceleration(c):
                 c.noter("Retournement sous sangles, moteurs coupés. Freinage après rotation, appui vers la poupe.")
             else:
                 c.noter("Poussée perdue. Dérive en apesanteur.")
@@ -328,10 +346,9 @@ def journee(c, exercice):
 
 def _coord(texte):
     try:
-        x, y = texte.split(",")
-        return int(x), int(y)
+        return lire_case(texte.split(","))
     except ValueError:
-        raise Interdit("Case attendue sous la forme X,Y.") from None
+        raise Interdit("Case attendue sous la forme X,Y ou X,Y,Z.") from None
 
 
 def _local(v, p, a):
@@ -380,7 +397,7 @@ def commande(c, args):
         return "Bottes magnétiques actives sur acier." if bottes(c) else "Bottes désactivées. Déplacement par mains courantes."
     if args == ["sieges"]:
         return "Sièges à sangles disponibles\n" + "\n".join(
-            f"  {x},{y}  {n} × {c.vaisseau.dessus((x, y))['type']}" for (x, y), n in sorted(sieges(c.vaisseau).items()))
+            f"  {dire(p)}  {n} × {c.vaisseau.dessus(p)['type']}" for p, n in sorted(sieges(c.vaisseau).items(), key=lambda x: (etage(x[0]), x[0])))
     pourcent = None
     if args[:1] == ["vol"]:
         if len(args) < 2 or not args[1].isdecimal() or len(args[1]) > 3 or int(args[1]) > 100:
@@ -394,19 +411,21 @@ def commande(c, args):
     if len(args) == 3 and args[0] == "chemin":
         duree, cheminement = chemin(v, _coord(args[1]), _coord(args[2]), a, bottes(c))
         avis = "Attendre la fin de la manœuvre sous sangles. " if sangles else ""
-        return avis + f"{duree:g} s par les appuis disponibles · " + " → ".join(f"{x},{y}" for x, y in cheminement)
+        return avis + f"{duree:g} s par les appuis disponibles · " + " → ".join(dire(p) for p in cheminement)
     if args:
-        raise Interdit("gravite [vol 0..100] [X,Y] | gravite chemin X,Y X,Y | gravite bottes oui/non | gravite sieges")
+        raise Interdit("gravite [vol 0..100] [X,Y,Z] | gravite chemin X,Y,Z X,Y,Z | gravite bottes oui/non | gravite sieges")
     n = c.personnes(c.mission["contenu"] if c.mission else c.mission_suivante())
     g = c.vie.get("gravite", {})
     lignes = [titre + f" · {a:.4f} m/s² ({a/G:.5f} g)"]
     if a:
-        lignes += [f"Bas vers la poupe (+x). Chute libre sur 2,4 m en {sqrt(4.8/a):.1f} s.",
+        lignes += [f"Bas vers la poupe ({'du haut vers le pont des moteurs' if en_tour(v) else '+x'}). Chute libre sur 2,4 m en {sqrt(4.8/a):.1f} s.",
                    f"Eau au repos sur 2 m vers la poupe : +{delta_p(1000, a, 2):.1f} Pa. Ergols vers le fond arrière.",
                    f"Eau et air à 20 °C · longueur capillaire {1000 * sqrt(0.073 / (1000 * a)):.0f} mm."]
     else:
         lignes += ["Apesanteur axiale. Pas de gradient hydrostatique. Prise d’ergols par dispositif capillaire."]
     places = sum(sieges(v).values())
+    postes = sorted(sieges(v), key=lambda p: (-rang(v, p), p))
+    exemple = f"gravite {dire(postes[0])} | gravite chemin {dire(postes[0])} {dire(postes[-1])}" if postes else "gravite X,Y"
     securite = "Tout le monde attaché." if sangles else "Harnais aux postes de conduite." if a else "Sangles disponibles."
     if places < n:
         securite = "Longes de secours nécessaires." if c.mission else "Départ interdit."
@@ -414,5 +433,5 @@ def commande(c, args):
                ("Bottes magnétiques sur acier, mains courantes ailleurs." if bottes(c) else "Mains courantes, bottes désactivées."),
                f"Adaptation {g.get('adaptation', 0):.0f}/100 · stress {g.get('stress', 0):.0f}/100 · déconditionnement {g.get('deconditionnement', 0):.0f}/100.",
                "Exercice contre résistance · ventilation forcée · repas en sachets · instruments et outils retenus.",
-               "gravite vol 25 | gravite 4,3 | gravite chemin 4,3 8,7 | gravite bottes oui/non | gravite sieges"]
+               f"gravite vol 25 | {exemple} | gravite bottes oui/non | gravite sieges"]
     return "\n".join(lignes)

@@ -25,14 +25,14 @@ from .vaisseau import case as en_case
 
 SERIE = "cam_dome"                # celle que pose le constructeur
 YEUX = 14                         # cases que le capitaine voit lui-même
-INTIME = ("couchette", "dortoir", "cabine", "alcove", "sanitaires", "medical")
+INTIME = ("couchette", "dortoir", "cabine", "chambre_commandant", "alcove", "sanitaires", "medical")
 COMMUN = ("carre", "cuisine", "serre")
 MILITAIRES = ("onu", "service")   # sous ces pavillons, filmer un lieu collectif va de soi
 MOINDRE = 0.5                     # la gêne d'un lieu collectif filmé, rapportée à celle d'un lieu privé, pour un équipage qui n'est pas militaire
 GENE, SOULAGE = -20, 8            # confiance, par degré d'intimité de la caméra, de ceux que l'on filme là où ils vivent
 DIRECTIONS = (0, 45, 90, 135, 180, 225, 270, 315)
 CENTRAL = ("pilotage", "transmissions")   # sans l'un d'eux, les images n'arrivent nulle part
-COURANT = ("reacteur", "centrale", "coeur_antimatiere", "condensateurs")
+COURANT = ("reacteur", "reacteur_fission", "centrale", "coeur_antimatiere", "condensateurs")
 
 
 def support(type_):

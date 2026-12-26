@@ -1127,9 +1127,24 @@ def nourrir(c, nom, part):
         _decede(p, "mort de faim")
 
 
+SOIF = 4               # jours sans rien boire avant d'en mourir
+
+
+def abreuver(c, nom, part):
+    """Compte un jour d'eau : part, de 0 (rien) à 1 (à sa soif). La soif affaiblit dès le premier jour."""
+    p = corps(c, nom)
+    if not p or p["decede"]:
+        return
+    soif = max(0.0, p.get("soif", 0.0) - 2.0) if part >= 0.9 else p.get("soif", 0.0) + (1 - max(0.0, part))
+    if soif or "soif" in p:
+        p["soif"] = soif
+    if soif >= SOIF:
+        _decede(p, "mort de soif")
+
+
 def _vigueur(p):
-    """Ce qu'il reste de forces à un corps qui a faim. Les premiers jours ne se voient pas."""
-    return min(1.0, 0.2 + 0.8 * _borne(p["nutrition"]) / 750)
+    """Ce qu'il reste de forces à un corps qui a faim ou soif. Les premiers jours de faim ne se voient pas."""
+    return min(1.0, 0.2 + 0.8 * _borne(p["nutrition"]) / 750, 1.0 - 0.8 * min(1.0, p.get("soif", 0.0) / SOIF))
 
 
 def evenement(c, nom, cle, partie, mecanisme, gravite, profondeur, minute, *, etiologie="indeterminee"):

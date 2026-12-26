@@ -15,6 +15,8 @@ from societe import catalogue as O
 from societe import habitats as B
 from technologies.catalogue import TECHNOS
 
+from .aide import ancien_vaisseau
+
 
 def riche(modele, **etat):
     """Une carrière qui remplit toutes les conditions d'un modèle."""
@@ -84,6 +86,7 @@ class Missions(unittest.TestCase):
         self.assertIn("sommet", vues[3])
 
     def test_accepter_partir_et_etre_paye(self):
+        ancien_vaisseau(self)   # un trajet d'un jour : rien ne s'use ni ne se perd en route
         c = Carriere()
         self.assertEqual(T.offres(c), T.offres(Carriere()))
         m, avant = prendre(c, "vaccins", "garantie"), dict(c.relations)

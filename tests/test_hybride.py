@@ -30,6 +30,10 @@ from vaisseau.jeu import Jeu
 from vaisseau.partie3d import la_parole
 from vaisseau.partie_hybride import PartieHybride
 
+from .aide import module_ancien_vaisseau
+
+setUpModule = module_ancien_vaisseau   # ces essais visent des cases précises
+
 
 def _fermer(sim, p, q):
     """Ferme le passage entre deux cases du volume. `libre` lit la face −d de p et la face +d de q."""

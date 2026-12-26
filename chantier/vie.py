@@ -23,14 +23,14 @@ def _t(nom, service, suite, texte, geste, base=0.0, tuile=0.0, personne=0.0, qua
 
 TACHES = {
     # Machines
-    "reacteur": _t("Conduite du réacteur", "machines", ("use", "reacteur"), "Une buse du réacteur se fendille.", "écouter le réacteur, la main sur la cloison", tuile=2, quand=(("reacteur",), 0)),
-    "moteurs": _t("Réglage des moteurs", "machines", ("use", "moteur"), "Un moteur vibre, puis se dérègle.", "aligner une tuyère au dixième de millimètre", tuile=0.8, quand=(("moteur", "moteur_plasma"), 0)),
+    "reacteur": _t("Conduite du réacteur", "machines", ("use", "reacteur"), "Une buse du réacteur se fendille.", "écouter le réacteur, la main sur la cloison", tuile=2, quand=(("reacteur", "reacteur_fission"), 0)),
+    "moteurs": _t("Réglage des moteurs", "machines", ("use", "moteur"), "Un moteur vibre, puis se dérègle.", "aligner une tuyère au dixième de millimètre", tuile=0.8, quand=(("moteur", "moteur_plasma", "moteur_ionique"), 0)),
     "radiateurs": _t("Purge des radiateurs", "machines", ("use", "radiateur"), "Un radiateur se bouche.", "purger les radiateurs un par un", tuile=0.5, quand=(("radiateur",), 0)),
     "recycleurs": _t("Filtres à air", "machines", ("use", "recycleur"), "Un recycleur s'encrasse. L'air sent le métal.", "changer un filtre et regarder l'ancien", tuile=1.5, quand=(("recycleur",), 0)),
     "eau": _t("Recyclage de l'eau", "machines", ("malade", 4), "L'eau a mauvais goût, puis rend malade.", "goûter l'eau et noter une remarque", base=1, personne=0.08),
     "coque": _t("Ronde de coque", "machines", ("use", "coque"), "Une soudure de coque cède un peu.", "taper la coque et écouter la réponse", tuile=0.02, quand=(("coque",), 0)),
     "etancheite": _t("Joints des portes et du sas", "machines", ("use", "porte"), "Une porte étanche ne ferme plus tout à fait.", "graisser les joints des portes", tuile=0.2, quand=(("porte", "sas"), 0)),
-    "ergols": _t("Contrôle des ergols", "machines", ("jours", 1), "Une fuite d'ergols oblige à ménager les moteurs.", "relever la pression des réservoirs", tuile=0.4, quand=(("reservoir",), 0)),
+    "ergols": _t("Contrôle des ergols", "machines", ("jours", 1), "Une fuite d'ergols oblige à ménager les moteurs.", "relever la pression des réservoirs", tuile=0.4, quand=(("reservoir", "reservoir_gaz", "reservoir_liquide"), 0)),
     "pieces": _t("Fabrication de pièces", "machines", ("credits", 150), "Il manque une pièce banale ; on la paiera cher.", "tourner une pièce à l'atelier", tuile=1.5, quand=(("atelier",), 0)),
     "automates": _t("Contrôle des automates", "machines", ("use", "automate"), "Un automate prend une habitude étrange.", "relire les décisions des automates", tuile=1, quand=(("automate",), 0)),
     "drones": _t("Entretien des drones", "machines", ("use", "hangar"), "Un drone rentre mal et abîme son berceau.", "réparer un drone que quelqu'un a baptisé", tuile=2, quand=(("hangar",), 0)),
@@ -87,7 +87,7 @@ def besoins(c):
     b = {}
     for k, t in TACHES.items():
         tuiles, effectif = t["quand"]
-        presentes = sum(compte.get(x, 0) for x in tuiles)
+        presentes = sum(compte.get(x, 0) * C.TUILES[x].get("entretien", 1) for x in tuiles)   # une batterie de réservoirs se relève d'un coup
         if n >= effectif and (presentes or not tuiles):
             b[k] = (t["base"] + t["tuile"] * presentes + t["personne"] * n) * PE.facilite(savoir, k) * (max(0.4, 1 + c.effet("entretien")) if t["service"] == "machines" else 1)
     G.ajuster_taches(c, b)

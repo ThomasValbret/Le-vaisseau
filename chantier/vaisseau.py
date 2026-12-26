@@ -13,12 +13,12 @@ SEUIL_MARCHE = 300  # sous cet état, une tuile ne remplit plus son rôle
 UA = 1.496e11
 # Équipement -> (clé de module du prototype vaisseau/, nom du compartiment).
 MODULES = {
-    "reacteur": ("reacteur", "Machines"), "pilotage": ("passerelle", "Passerelle"), "transmissions": ("com", "Transmissions"),
+    "reacteur": ("reacteur", "Machines"), "reacteur_fission": ("reacteur", "Machines"), "pilotage": ("passerelle", "Passerelle"), "transmissions": ("com", "Transmissions"),
     "medical": ("infirmerie", "Infirmerie"), "couchette": ("quartiers", "Quartiers"), "recycleur": ("vie", "Survie et soute"),
     "serre": ("vie", "Serre"), "soute": ("soute", "Soute"),
 }
 # Compartiments sans module du prototype : seul le nom compte.
-AUTRES_NOMS = {"archive": "Archive", "dortoir": "Quartiers", "cabine": "Cabine", "cuisine": "Cuisine", "sanitaires": "Sanitaires", "carre": "Carré", "alcove": "Alcôves", "reservoir": "Réservoirs",
+AUTRES_NOMS = {"archive": "Archive", "dortoir": "Quartiers", "cabine": "Cabine", "chambre_commandant": "Chambre du commandant", "poste_tir": "Postes de tir", "salle_repos": "Salle de repos", "vestiaire": "Vestiaire", "cuisine": "Cuisine", "sanitaires": "Sanitaires", "carre": "Carré", "alcove": "Alcôves", "reservoir": "Réservoirs", "reservoir_gaz": "Réservoirs", "reservoir_liquide": "Réservoirs", "reserve_eau": "Survie",
                "atelier": "Atelier", "bouclier": "Bouclier",
                "baie_intrusion": "Équipe rouge", "navette": "Navette", "hangar": "Hangar", "armurerie": "Armurerie"}
 VOISINS = ((1, 0), (-1, 0), (0, 1), (0, -1))
@@ -99,29 +99,33 @@ class Vaisseau:
     @classmethod
     def depart(cls):
         symboles = {t["symbole"]: k for k, t in C.TUILES.items()}
-        cases = {}
-        for y, ligne in enumerate(C.PLAN_DEPART):
-            for x, s in enumerate(ligne):
-                cases[x, y] = symboles[s]
-        # Le point désigne le vide hors de la coque et le pont dedans.
-        dehors, file = set(), deque([(0, 0)])
-        while file:
-            c = file.popleft()
-            if c in dehors or c not in cases or (cases[c] != "pont" and C.TUILES[cases[c]]["lieu"] != "exterieur"):
-                continue
-            dehors.add(c)
-            file.extend((c[0] + dx, c[1] + dy) for dx, dy in VOISINS)
+        cases, dehors = {}, set()
+        for z, pont in enumerate(C.PLAN_DEPART):
+            for y, ligne in enumerate(pont.splitlines()):
+                for x, s in enumerate(ligne):
+                    cases[case(x, y, z)] = symboles[s]
+            # Le point désigne le vide hors de la coque et le pont dedans.
+            file = deque([case(0, 0, z)])
+            while file:
+                c = file.popleft()
+                if c in dehors or c not in cases or (cases[c] != "pont" and C.TUILES[cases[c]]["lieu"] != "exterieur"):
+                    continue
+                dehors.add(c)
+                file.extend(autour(c))
         v = cls({}, *C.GRADES[0]["cale"])
+        v.etages, v.axe = C.GRADES[0]["etages"], list(TOUR)
+        # La coque, les portes et les échelles sont en acier ; les planchers et les cloisons, plus légers, en aluminium.
+        leger = ("pont", "cloison", "radiateur")
         for c, type_ in cases.items():
             if c in dehors and type_ == "pont":
                 continue
             t = C.TUILES[type_]
             if t["couche"] == "structure":
-                v.placer(c, type_, "acier")
+                v.placer(c, type_, "aluminium" if type_ in leger else "acier")
             else:
                 if t["lieu"] == "interieur":
-                    v.placer(c, "pont", "acier")
-                v.placer(c, type_, "aluminium" if type_ == "radiateur" else "acier")
+                    v.placer(c, "pont", "aluminium")
+                v.placer(c, type_, "aluminium" if type_ in leger else "acier")
         return v
 
     def copie(self):
@@ -359,7 +363,7 @@ class Vaisseau:
         if not any(C.TUILES[t["type"]].get("poussee") or C.TUILES[t["type"]].get("jet") for _, t in self.tuiles()):
             p.append("Il manque : moteur.")
         for type_ in ("pilotage", "sas", "reacteur", "archive", "transmissions", "cuisine"):
-            if not self.nombre(type_):
+            if not self.nombre(type_) and not (type_ == "reacteur" and self.nombre("reacteur_fission")):
                 p.append(f"Il manque : {C.TUILES[type_]['nom'].lower()}.")
         if b["energie_utilisee"] - b["energie_reglable"] > b["energie_produite"]:
             p.append(f"Énergie insuffisante : {b['energie_utilisee'] - b['energie_reglable']} demandés, {b['energie_produite']} produits.")
@@ -388,7 +392,12 @@ class Vaisseau:
             types = {t["type"] for c in cases for t in self.cases[c].values() if t}
             modules = [m for type_, (m, _) in MODULES.items() if type_ in types]
             noms = [n for type_, (_, n) in MODULES.items() if type_ in types] + [n for type_, n in AUTRES_NOMS.items() if type_ in types]
-            compartiments.append({"cle": i, "nom": "Zone automatisée" if automatise else noms[0] if noms else "Local vide",
+            if "Mess" not in noms and {"cuisine", "carre"} <= types and not modules:
+                noms = ["Mess"]
+            elif "recycleur" in types and "soute" not in types and noms[0] == "Survie et soute":
+                noms = ["Survie"]
+            vide = "Coursive" if types <= {"pont", "archive", "alcove"} and types & {"pont"} and self.niveaux() > 1 else "Local vide"
+            compartiments.append({"cle": i, "nom": "Zone automatisée" if automatise else noms[0] if noms else vide,
                                   "modules": modules, "etanche": etanche, "automatise": automatise})
         tuiles = []
         for c, t in sorted(self.tuiles(), key=lambda p: (etage(p[0]), p[0][1], p[0][0], C.TUILES[p[1]["type"]]["couche"] == "equipement")):

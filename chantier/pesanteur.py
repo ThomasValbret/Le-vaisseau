@@ -25,8 +25,8 @@ FAIBLE, FORTE = 0.1, 1.5  # g : sous le premier on flotte presque, au-delà du s
 RIEN = 0.002            # g : une poussée de quelques millièmes ne tient personne au sol
 REGIMES = {"poussee": "sol vers les moteurs", "faible": "poussée faible, on flotte presque", "forte": "forte poussée : sièges et caissons",
            "apesanteur": "apesanteur", "tambour": "pesanteur de rotation"}
-VIVRE = ("couchette", "dortoir", "cabine", "alcove", "carre", "cuisine", "sanitaires", "medical")  # ce qui gagne à peser
-FIXES = ("sas", "reacteur", "reservoir", "pilotage")  # l'accostage, les machines et la passerelle ne tournent pas
+VIVRE = ("couchette", "dortoir", "cabine", "chambre_commandant", "alcove", "carre", "salle_repos", "cuisine", "sanitaires", "medical")  # ce qui gagne à peser
+FIXES = ("sas", "reacteur", "reacteur_fission", "reservoir", "pilotage")  # l'accostage, les machines et la passerelle ne tournent pas
 
 
 # --- Le tambour ------------------------------------------------------------------------------

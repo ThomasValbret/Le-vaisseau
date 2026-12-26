@@ -10,6 +10,10 @@ from chantier.interface import executer
 from chantier.vaisseau import Interdit
 from societe import orbites as O
 
+from .aide import module_ancien_vaisseau
+
+setUpModule = module_ancien_vaisseau   # ces essais visent des cases précises
+
 MARS = {"de": "Terre", "vers": "Mars"}
 
 

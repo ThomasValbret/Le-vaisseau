@@ -21,6 +21,7 @@ from chantier import cameras as CAM
 from chantier import carte as CA
 from chantier import contenu as C
 from chantier import dossiers as D
+from chantier import eau as EAU
 from chantier import gravite as G
 from chantier import infirmerie as INF
 from chantier import intendance as INT
@@ -550,7 +551,7 @@ class Jeu:
         """Le registre des rangements est sûr. Ce qui traîne, il faut l'avoir vu ; le feu, l'alarme le dit partout."""
         from chantier import bord3d as B3
         o, air = OB.vue(self.c, plan), B3.autonomie_air(self.c)
-        return {**o, "air": None if air is None else int(air), "piles": [p for p in o["piles"] if p["id"] in vu["piles"]], "feux": vu["feux"], "alarmes": vu["alarmes"]}
+        return {**o, "air": None if air is None else int(air), "eau": EAU.vue(self.c), "piles": [p for p in o["piles"] if p["id"] in vu["piles"]], "feux": vu["feux"], "alarmes": vu["alarmes"]}
 
     def _cameras(self, vu, lieux):
         return {"cases": vu["cases"], "formes": vu["formes"], "chaleurs": vu["chaleurs"], "liste": [{**k, "lieu": f"Sur {k['porteur']}" if k["porteur"] else lieux.get(tuple(k["case"]), "Dans une porte")} for k in vu["cameras"]],
@@ -561,7 +562,7 @@ class Jeu:
         v, r = self.c.vaisseau, {}
         for cases, _ in v.compartiments():
             types = {t["type"] for k in cases for t in v.cases[k].values() if t}
-            nom = next((n for k, (_, n) in MODULES.items() if k in types), None) or next((n for k, n in AUTRES_NOMS.items() if k in types), "Local vide")
+            nom = "Mess" if {"cuisine", "carre"} <= types and not types & set(MODULES) else next((n for k, (_, n) in MODULES.items() if k in types), None) or next((n for k, n in AUTRES_NOMS.items() if k in types), "Local vide")
             r.update(dict.fromkeys(cases, nom))
         return r
 

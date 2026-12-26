@@ -25,7 +25,7 @@ from .combat import BROUILLE, CYBERS, IAS, MISSIONS, PIRATAGES, Combat
 from .escadrille import Escadrille
 from .moteur import ECHELLE, OrdreInvalide, clamp, pct
 from .regards import Regards, equipement
-from .sauvegarde import TUILE_DU_MODULE
+from .sauvegarde import TUILE_DU_MODULE, est_du_module, tir_muet
 
 LUMIERE = 299_792        # km/s
 PAS = 120                # secondes d'un pas du combat par tableaux : ses cadences servent encore ici
@@ -106,10 +106,13 @@ def armes_du_bord(d, titres=()):
             n[t["type"]] = n.get(t["type"], 0) + 1
     sues = connues(d)
     lanceurs, tourelles = n.get("lance_missiles", 0), n.get("arme", 0)
+    tubes = 2 + 3 * lanceurs
+    if tir_muet(v["tuiles"]):
+        tubes = tourelles = 0
     voulu = armement(d)
     masse = sum(1 for _ in v["tuiles"])
     poussee = 20 * n.get("moteur", 0) + 34 * n.get("moteur_plasma", 0)
-    return {"tubes": 2 + 3 * lanceurs, "montures": choisir_tourelles(tourelles, sues, titres, voulu["tourelles"]), "soute": voulu["soute"], "sues": sorted(sues), "titres": sorted(titres), "canaux": 2 + 2 * n.get("antimissile", 0) + n.get("capteur", 0) // 2,
+    return {"tubes": tubes, "montures": choisir_tourelles(tourelles, sues, titres, voulu["tourelles"]), "soute": voulu["soute"], "sues": sorted(sues), "titres": sorted(titres), "canaux": 2 + 2 * n.get("antimissile", 0) + n.get("capteur", 0) // 2,
             "rapprochee": n.get("antimissile", 0), "charges": [k for k in MISSILES if permis(k, sues, titres)],
             "acc": d.get("acceleration") or poussee / max(1, 5 * masse), "vision": equipement(sues, n.get("capteur", 0)), "tolere": d.get("tolere", 34), "translation": d.get("translation", 0),
             "demi_tour": d.get("demi_tour", 0), "proue": d.get("proue", 0), "pesee": d.get("pesee")}
@@ -703,7 +706,7 @@ class Bataille(Regards, Escadrille, Combat):
                 self._noter("Vous perdez connaissance. L'IA de bord ramène la poussée à sa limite.")
             for x in list(self.propositions):
                 self.valider(x["id"])
-        etats = lambda: {m: [t["etat"] for _, t in p.c.vaisseau.tuiles() if t["type"] == k] for m, k in TUILE_DU_MODULE.items()}
+        etats = lambda: {m: [t["etat"] for _, t in p.c.vaisseau.tuiles() if est_du_module(t["type"], m)] for m in TUILE_DU_MODULE}
         avant = etats()
         r = p.contraindre(g, P.PAS)
         if not r["abimees"] and not r["arrachees"]:

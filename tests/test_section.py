@@ -11,7 +11,9 @@ from vaisseau.campagne import _apres
 from vaisseau.moteur import OrdreInvalide
 from vaisseau.section import commandement, dotation, titre
 
-from .aide import officiers
+from .aide import module_ancien_vaisseau, officiers
+
+setUpModule = module_ancien_vaisseau   # l'ancien vaisseau n'avait pas d'armurerie
 
 
 def bord(armureries=0, etat=1000, **postes):

@@ -7,8 +7,9 @@ from chantier.personnes import au_combat
 
 from .moteur import Partie, clamp
 
-# Tuile dont l'état moyen donne celui d'un module du combat.
+# Tuile dont l'état moyen donne celui d'un module du combat. Le réacteur à fission tient la place du réacteur à fusion.
 TUILE_DU_MODULE = {"reacteur": "reacteur", "vie": "recycleur", "passerelle": "pilotage", "com": "transmissions", "infirmerie": "medical"}
+EQUIVALENTS = {"reacteur": ("reacteur", "reacteur_fission")}
 METIERS = {"signal": ("transmissions", "piratage", "armement"), "pilotage": ("navigation",), "soin": ("medecine",)}
 PROFANE = 150        # compétence hors de son métier
 EN_MARCHE = 300      # sous cet état, une tuile ne sert plus, comme au chantier
@@ -74,6 +75,18 @@ def ouvrir(fichier):
     return d
 
 
+def tir_muet(tuiles):
+    """Un vaisseau bâti avec des postes de tir ne tire plus quand tous sont hors service. Sans poste de tir, la passerelle s'en charge."""
+    etats = [t["etat"] for t in tuiles if t["type"] == "poste_tir"]
+    return bool(etats) and max(etats) < EN_MARCHE
+
+
+def est_du_module(type_, module):
+    """Vrai si l'état de cette tuile compte dans ce module."""
+    k = TUILE_DU_MODULE[module]
+    return type_ in EQUIVALENTS.get(k, (k,))
+
+
 def equiper(d, fichier="partie"):
     """(partie, options de Combat, résumé) pour s'exercer avec un vaisseau sauvegardé."""
     lu = verifier(d, fichier)
@@ -88,8 +101,8 @@ def equiper(d, fichier="partie"):
         return sum(t["type"] == type_ and t["etat"] >= EN_MARCHE for t in tuiles)
 
     p = Partie(d.get("graine", "exercice"))
-    for module, type_ in TUILE_DU_MODULE.items():
-        etats = [t["etat"] for t in tuiles if t["type"] == type_]
+    for module in TUILE_DU_MODULE:
+        etats = [t["etat"] for t in tuiles if est_du_module(t["type"], module)]
         p.modules[module] = sum(etats) // len(etats) if etats else 0
     try:
         fatigue = clamp(int(10 * d.get("vie", {}).get("fatigue", 20)))
@@ -106,9 +119,10 @@ def equiper(d, fichier="partie"):
     p.liens = {(a, b): 500 for a in p.equipage for b in p.equipage if a != b}
     postes = d.get("postes", {})
     cyber = "equipe_rouge" if postes.get("equipe_rouge") and nombre("baie_intrusion") else "hacker" if postes.get("hacker") or postes.get("equipe_rouge") else "aucun"
+    muet = tir_muet(tuiles)   # tous les postes de tir sont hors service
     options = {"cyber": cyber, "drones": sum(min(2, (t["etat"] + DRONE // 2) // DRONE) for t in tuiles if t["type"] == "hangar" and t["etat"] >= EN_MARCHE), "effets": effets, "bouclier": bool(nombre("bouclier")),
                "missiles": round((MISSILES[0] + MISSILES[1] * nombre("lance_missiles")) * (1 + max(-60, effets.get("missiles", 0)) / 100)),
-               "antimissiles": ANTIMISSILES[0] + ANTIMISSILES[1] * nombre("antimissile"), "tourelles": nombre("arme"),
+               "antimissiles": ANTIMISSILES[0] + ANTIMISSILES[1] * nombre("antimissile"), "tourelles": 0 if muet else nombre("arme"),
                "armement": bool(postes.get("armement"))}
     if (((d.get("vie") or {}).get("quarts") or {}).get("atelier") or {}).get("drones"):
         from .escadrille import embarques

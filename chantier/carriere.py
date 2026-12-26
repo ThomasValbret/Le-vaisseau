@@ -13,6 +13,7 @@ from objets.catalogue import sues
 from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS
 from technologies.partie import REVELATIONS
 
+from . import eau as EAU
 from . import allegeance as A
 from . import bord3d as B3
 from . import infirmerie as INF
@@ -47,6 +48,9 @@ HEURES_QUAI = 8      # par personne et par jour de chantier
 HEURES_ROUTE = 3     # temps libre en route, pour étudier
 PAR_TACHE = 2        # deux personnes au plus sur une tuile
 SAUVEGARDE = 10
+
+
+PRIX_ERGOLS = 1.0   # crédits par tonne de gaz
 
 
 class Carriere:
@@ -123,7 +127,7 @@ class Carriere:
         return max(self.grade["effectif"], F.equipage_minimal(self) if self.propriete == "attribue" else 0)
 
     def charge(self):
-        return sum(self.stock.values()) + CO.tonnage(self)
+        return sum(self.stock.values()) + CO.tonnage(self) + EAU.tonnes(self)
 
     def prevu(self):
         """Le vaisseau une fois tous les travaux finis."""
@@ -618,6 +622,7 @@ class Carriere:
             self._un_jour()
             self.quai += 1
             V.a_quai(self)
+            EAU.a_quai(self)
             B.a_quai(self)
             P.journee(self)
             COM.journee(self)
@@ -880,7 +885,10 @@ class Carriere:
 
     def frais(self, m):
         """Vivres, ergols et droits de quai d'un voyage que personne ne ravitaille."""
-        return round((self.trajet(m) or 0) * (self.personnes(m) + 0.05 * self.vaisseau.bilan(self.charge(), self.personnes(m))["masse"]))
+        jours, vol = self.trajet(m) or 0, self.plan(m)
+        if vol and vol.get("orbite"):   # un moteur faible file des mois sans rien brûler : on paie le gaz, pas la durée
+            return round(jours * self.personnes(m) + PRIX_ERGOLS * sum(vol["tonnes"].values()))
+        return round(jours * (self.personnes(m) + 0.05 * self.vaisseau.bilan(self.charge(), self.personnes(m))["masse"]))
 
     def _mensuel(self):
         """Le jour de paie, l'âge, et les rancunes du pays."""
@@ -1221,6 +1229,8 @@ class Carriere:
             self._travailler(HEURES_ROUTE, True)
             self._rechercher(HEURES_ROUTE)
             V.journee(self)
+            EAU.journee(self)
+            B3.fuites_oxygene(self)
             B.journee(self)
             P.journee(self)
             COM.journee(self)

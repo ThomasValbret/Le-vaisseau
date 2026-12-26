@@ -41,7 +41,7 @@ class Traces(unittest.TestCase):
         combat = subir(c)
         appliquer(c, combat)
         for module, type_ in campagne.TUILE_DU_MODULE.items():
-            self.assertEqual(set(etats(c, type_)), {combat.p.modules[module]})
+            self.assertEqual({t["etat"] for _, t in c.vaisseau.tuiles() if campagne.est_du_module(t["type"], module)}, {combat.p.modules[module]}, type_)
         self.assertGreater(combat.impacts, 0)
         self.assertLess(min(etats(c, "coque")), 1000)
         self.assertGreater(c.vie["fatigue"], fatigue)

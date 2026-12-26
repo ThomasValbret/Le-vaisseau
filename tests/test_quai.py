@@ -8,7 +8,9 @@ from chantier.carriere import Carriere
 from chantier.vaisseau import Vaisseau
 from vaisseau.jeu import Jeu
 
-from .aide import chantier_libre
+from .aide import chantier_libre, module_ancien_vaisseau
+
+setUpModule = module_ancien_vaisseau   # ces essais visent des cases précises
 
 
 def ouvrir(quoi="chantier"):

@@ -22,17 +22,19 @@ IDENTITE = (1., 0., 0., 0.)
 NOMS_AXES = ("+X · vers poupe", "−X · vers proue", "+Y", "−Y", "+Z", "−Z")
 
 
-def add(a,b): return tuple(x+y for x,y in zip(a,b))
-def sub(a,b): return tuple(x-y for x,y in zip(a,b))
-def mul(a,k): return tuple(x*k for x in a)
-def dot(a,b): return sum(x*y for x,y in zip(a,b))
+# Écrites terme à terme : le vol les appelle des millions de fois par trajet.
+def add(a,b): return (a[0]+b[0],a[1]+b[1],a[2]+b[2])
+def sub(a,b): return (a[0]-b[0],a[1]-b[1],a[2]-b[2])
+def mul(a,k): return (a[0]*k,a[1]*k,a[2]*k)
+def dot(a,b): return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
 def norme(a): return hypot(*a)
 def cross(a,b): return (a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0])
 def unit(a):
     n = norme(a)
     if not n: raise ValueError("Direction nulle")
     if abs(n-1)<1e-14: return a   # déjà normée : la refaire changerait le dernier chiffre, et la suite d'une sauvegarde
-    return mul(a,1/n)
+    k=1/n
+    return tuple(x*k for x in a)   # sert aussi aux quaternions
 def vec(a):
     if len(a)!=3 or not all(isfinite(x) for x in a): raise ValueError("Vecteur 3D invalide")
     return tuple(a)
@@ -50,7 +52,8 @@ def qpas(q,w,dt):
     if not angle: return q
     a=mul(unit(w),sin(angle/2))
     r=qmul(q,(cos(angle/2),*a))
-    return mul(r,1/hypot(*r))
+    k=1/hypot(*r)
+    return (r[0]*k,r[1]*k,r[2]*k,r[3]*k)
 
 
 def dans_cone(axe,direction,limite):
@@ -290,7 +293,9 @@ class Vol3D:
             # Deux secondes par sous-pas en manœuvre, jusqu'à une minute quand le cap est tenu :
             # la coque ne tourne alors pas de plus de deux millièmes de radian par sous-pas.
             omega=max(norme(self.omega),1e-9);alpha=max(alpha,1e-9)
-            tenu=60. if self.champ is None else 2.
+            # Loin d'un astre, son attraction ne change pas en une minute ; en orbite basse, si.
+            loin=self.champ is None or norme(sub(self.position,self.champ.centre))**3>1e10*self.champ.mu
+            tenu=60. if loin else 2.
             h=min(restant,max(2.,min(tenu,.002/omega,sqrt(.004/alpha))),.05/omega,sqrt(.05/alpha),.005*C/max(a,1e-9))
             if self.champ:
                 r=norme(sub(self.position,self.champ.centre))
@@ -690,7 +695,7 @@ class Plan3D:
         """Le jet est opposé à la force ; pas de mise à feu à travers la coque."""
         cle=(tuple(position),tuple(direction),tuple(self.origine),len(self.cases))
         cache=getattr(self,"_jets",None)
-        if cache is None or getattr(self,"_cases_n",-1)!=len(self.cases):
+        if cache is None or getattr(self,"_cases_n",-1)!=len(self.cases) or len(cache)>20000:   # les directions changent sans cesse en route
             self._jets={}
             cache=self._jets
             self._cases_n=len(self.cases)

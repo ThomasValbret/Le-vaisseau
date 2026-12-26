@@ -14,7 +14,7 @@ from chantier.vaisseau import Interdit, Vaisseau, etage
 from vaisseau.abordage import Abordage
 from vaisseau.campagne import _frapper
 
-from .aide import chantier_libre
+from .aide import ancien_vaisseau, chantier_libre
 
 
 def a_bord(modele):
@@ -36,10 +36,13 @@ class Coques(unittest.TestCase):
         v = F.composer("cargo")
         self.assertEqual((v.niveaux(), v.axe, v.tambours), (1, [-1, 0, 0], []))
 
-    def test_le_depart_ne_change_pas(self):
+    def test_une_ancienne_partie_garde_son_vaisseau(self):
+        ancien_vaisseau(self)
         d = Vaisseau.depart().exporter()
-        self.assertEqual(d["etages"], 1)
+        self.assertEqual((d["etages"], d["axe"]), (1, [-1, 0, 0]))
         self.assertFalse(any("z" in t for t in d["tuiles"]))
+        c = Carriere(3)
+        self.assertEqual(Carriere.importer(json.loads(json.dumps(c.exporter()))).vaisseau.exporter(), d)
 
     def test_les_etages_se_gardent_dans_la_sauvegarde(self):
         v = F.composer("ishtar")

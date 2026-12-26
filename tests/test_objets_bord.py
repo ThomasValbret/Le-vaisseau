@@ -9,6 +9,10 @@ from chantier import rangements as R
 from chantier.carriere import Carriere
 from chantier.vaisseau import Interdit
 
+from .aide import module_ancien_vaisseau
+
+setUpModule = module_ancien_vaisseau   # ces essais visent des cases précises
+
 
 def neuve():
     c = Carriere()

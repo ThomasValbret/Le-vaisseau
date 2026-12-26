@@ -108,7 +108,7 @@ class Vues:
                     boite(.33,.56,.34,.14,"#c74a3b","#c74a3b")
                 else:
                     trait(.16,.48,.84,.48,"#6e5149")
-        elif k in ("pilotage", "console", "transmissions", "archive", "baie_intrusion", "automate"):
+        elif k in ("pilotage", "commandement", "poste_tir", "console", "transmissions", "archive", "baie_intrusion", "automate"):
             boite(.12,.13,.76,.35,"#80c9d4")
             trait(.20,.24,.68,.24,"#e8ffff")
             if k == "pilotage":
@@ -116,8 +116,8 @@ class Vues:
             else:
                 for i in range(3):
                     cercle(.23+i*.24,.69,.055,("#f4cd75","#88cfa8","#e78b70")[i])
-        elif k in ("reacteur", "coeur_antimatiere", "centrale", "recycleur", "pompe", "bouclier", "cuve_g"):
-            c = "#ffb36c" if k in ("reacteur","centrale") else "#a5c9b4"
+        elif k in ("reacteur", "reacteur_fission", "recycleur_eau", "coeur_antimatiere", "centrale", "recycleur", "pompe", "bouclier", "cuve_g"):
+            c = "#ffb36c" if k in ("reacteur","reacteur_fission","centrale") else "#a5c9b4"
             if k == "coeur_antimatiere":
                 c = "#cda4ff"
             cercle(.5,.5,.38,"#1b232e")
