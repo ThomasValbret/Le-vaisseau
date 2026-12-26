@@ -23,6 +23,9 @@ from objets.physique import physique
 
 from .spatial3d import AXES, G, Objet, Personne, Plan3D, Vol3D, add, cross, dot, mul, norme, qrot, sub, unit
 from .simulation3d import Simulation3D
+from . import composition as COMP
+from . import espace as ESP
+from .reseaux import Reseau
 from societe import orbites as R
 
 UA = 149597870700.0
@@ -707,6 +710,13 @@ def reconstruire(c, tours=None):
     plan = Plan3D.importer(plan_d)
     PA.unifier_parois(plan)
     PA.migrer_materiel(c)
+    ESP.migrer_profil(plan)
+    if ancien is not None and getattr(ancien.plan, "reseaux", None) is not None:
+        plan.reseaux = ancien.plan.reseaux
+    elif c.vie.get("reseaux"):
+        plan.reseaux = Reseau.importer(c.vie["reseaux"])
+    else:
+        plan.reseaux = Reseau()
     _accorder_montages(c, plan)
     _reprendre_prises(plan, ancien)
     if c.vie.get("prises"):
@@ -736,6 +746,7 @@ def reconstruire(c, tours=None):
     else:
         _replacer_gens(c)
     _noter_prises(c)
+    _preparer_profil(c)
     return sim
 
 
@@ -773,8 +784,24 @@ def ouvrir(c, sauve=None):
         elif not c.vie.get("prises_posees"):
             c.vie["prises_posees"] = True
         _noter_prises(c)
+        _preparer_profil(c)
         return sim
     return reconstruire(c)
+
+
+def _preparer_profil(c):
+    """Ouvre le profil de construction. Une lecture de masse n'appelle pas cette fonction."""
+    sim = getattr(c, "bord3d", None)
+    if sim is None:
+        return
+    ESP.migrer_profil(sim.plan)
+    if sim.plan.reseaux is None:
+        sauve = c.vie.get("reseaux")
+        sim.plan.reseaux = Reseau.importer(sauve) if sauve else Reseau()
+    COMP.assurer(c)
+    if sim.plan.reseaux.present():
+        COMP.declarer(c, "reseaux", "detaille")
+        c.vie["reseaux"] = sim.plan.reseaux.exporter()
 
 
 PILES = ("rations", "medicaments", "composants", "extincteur", "outils", "combinaison", "livres", "tissus", "dechets")
@@ -1128,6 +1155,59 @@ def exporter(c):
     d["besoins_externes"] = True
     d["pas_max"] = PAS_CALME
     return d
+
+
+def _case3d(c, case):
+    if getattr(c, "bord3d", None) is None:
+        ouvrir(c)
+    if len(case) == 3:
+        return tuple(case)
+    return tuple(c.cases3d.get(tuple(case), tuple(case) + (0,)))
+
+
+def poser_infrastructure(c, sorte, case, face, domaine=None):
+    """Pose un segment persistant. Deux objets proches ne sont pas raccordés d'office."""
+    from .spatial3d import AXES as _AXES
+    if sorte not in ("cable", "conduite", "vanne", "interrupteur", "raccord", "traversee", "support"):
+        raise ValueError("Infrastructure inconnue")
+    domaine = domaine or ("electricite" if sorte in ("cable", "interrupteur") else "liquide")
+    _preparer_profil(c)
+    plan = c.bord3d.plan
+    case3 = _case3d(c, case)
+    if case3 not in plan.cases:
+        raise ValueError("Région absente")
+    faces = {"sol": (0, 0, -1), "plafond": (0, 0, 1), "nord": (0, 1, 0), "sud": (0, -1, 0), "ouest": (-1, 0, 0), "est": (1, 0, 0)}
+    normale = faces.get(face, face if isinstance(face, tuple) else None)
+    if normale not in _AXES:
+        raise ValueError("Face inconnue")
+    reseau = plan.reseaux
+    a = reseau.ajouter_port(f"{sorte}:{case3}:a", domaine, position=plan.position(case3), orientation=normale,
+                            debit_max=8.0 if domaine == "electricite" else 1.5)
+    b = reseau.ajouter_port(f"{sorte}:{case3}:b", domaine, position=plan.position(case3), orientation=normale,
+                            debit_max=8.0 if domaine == "electricite" else 1.5)
+    diametre = 0.008 if sorte == "cable" else 0.04
+    masse = 0.4 if sorte == "cable" else 3.2
+    uid = reseau.ajouter_segment(sorte, domaine, a, b, 0.5, diametre, masse,
+                                materiau="cuivre" if sorte == "cable" else "acier",
+                                debit_max=8.0 if domaine == "electricite" else 1.5)
+    PA.oublier_masse(plan)
+    c._masse_seche = None
+    c.vie["reseaux"] = reseau.exporter()
+    COMP.declarer(c, "reseaux", "detaille")
+    return uid
+
+
+def relier_ports(c, a, b):
+    _preparer_profil(c)
+    uid = c.bord3d.plan.reseaux.relier(a, b)
+    c.vie["reseaux"] = c.bord3d.plan.reseaux.exporter()
+    return uid
+
+
+def commander_organe(c, uid, ouvert):
+    _preparer_profil(c)
+    c.bord3d.plan.reseaux.ouvrir(uid, ouvert)
+    c.vie["reseaux"] = c.bord3d.plan.reseaux.exporter()
 
 
 def peut_arriver(c):

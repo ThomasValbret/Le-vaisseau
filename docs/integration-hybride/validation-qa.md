@@ -127,6 +127,17 @@ Avant publication, sur ce même code local : `tests.test_extensibilite`, `tests.
 
 La suite complète n'a pas été relancée. Les anciennes lignes « suite complète OK » ne valident pas cette révision.
 
+## Construction matérielle, branche fille
+
+Sur le code local de `cursor/construction-materielle-ec88`, après le point de reprise `7fdac0c` :
+
+- `tests.test_construction`, `tests.test_extensibilite`, `tests.test_spatial3d`, `tests.test_plan3d.Parois`, `tests.test_simulation3d`, `tests.test_effort` : 71 essais, succès ;
+- `tests.test_construction` plus sauvegarde et vue : 21 essais, succès ;
+- masse chargée inchangée à l'ouverture : 2 041,525 t ;
+- `tests.test_hybride` hors voyage long : 95 essais, 1 échec préexistant `test_un_pas_trop_cher_finit_par_passer`.
+
+La suite complète n'a pas été relancée. Le voyage long n'a pas été relancé : le vol n'a pas changé de loi.
+
 ## Non vérifié
 
 - Playtest humain.

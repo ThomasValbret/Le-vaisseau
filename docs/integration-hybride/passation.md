@@ -4,9 +4,9 @@ Document de reprise. Il décrit l'état technique, pas un nouveau mandat.
 
 ## Référence
 
-- Branche : `cursor/integration-hybride-complete-ec88`
-- Révision auditée au départ de cette passe : `e2194fe`
-- Le commit de cette passe sera celui publié avec ce fichier. Ne pas fusionner dans `main`.
+- Point de reprise : `cursor/integration-hybride-complete-ec88` à `7fdac0c`
+- Branche de construction : `cursor/construction-materielle-ec88`
+- Ne pas fusionner dans `main`.
 
 ## État réel du jeu
 
@@ -19,7 +19,9 @@ Faits vérifiés sur le code local de cette passe :
 - Un plancher historique ne paie pas une coque extérieure. Une paroi partagée compte une fois.
 - Un dictionnaire d'ergols vide reste vide. Une liste de prises vide reste vide. Une consultation de masse n'écrit pas la carrière.
 
-Voyage de référence local, graine `trace`, après les corrections de guidage : l'enveloppe est atteinte au jour 4, en 1 091,9 s de calcul, à 993,5 m, vitesse relative 1,578 m/s, 191 058 pas physiques, 58,427 t d'ergols restants. L'essai officiel `test_le_premier_voyage_atteint_l_enveloppe` n'est pas un fait de cette note tant qu'il n'a pas rendu son verdict. La grille de construction reste `PAS = 2.0`.
+Voyage de référence local, graine `trace`, après les corrections de guidage : l'enveloppe est atteinte au jour 4, en 1 091,9 s de calcul, à 993,5 m, vitesse relative 1,578 m/s, 191 058 pas physiques, 58,427 t d'ergols restants. L'essai officiel `test_le_premier_voyage_atteint_l_enveloppe` n'est pas un fait de cette note tant qu'il n'a pas rendu son verdict.
+
+Sur la branche fille, le placement de construction est 0,5 m. Les régions historiques restent 2 m. `spatial3d.PAS` reste 2,0 : c'est la taille de région.
 
 ## Lancer
 
@@ -97,7 +99,8 @@ Voir `performances.md`. Avant : 26,4 s profilées pour 30 minutes de jeu. Après
 - L'attitude de voyage oscille encore par moments. Le taux borné réduit l'écart, sans le supprimer.
 - L'inertie reste un parallélépipède.
 - La suite complète n'a pas été rejouée.
-- La grille de placement reste 2 m. Les conduites et câbles constructibles n'existent pas encore.
+- `test_un_pas_trop_cher_finit_par_passer` échoue déjà au point de reprise : un pas vers le vide reste refusé tant que le marcheur respire.
+- Les réseaux détaillés n'existent qu'après pose d'un segment. Le départ n'invente pas de câbles.
 
 ## Tâches reportées
 

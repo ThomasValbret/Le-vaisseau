@@ -4,6 +4,7 @@ Depuis la racine, Python 3.11 ou plus.
 
 ```sh
 python3 -m unittest
+python3 -m unittest tests.test_construction tests.test_extensibilite
 python3 -m vaisseau --help
 python3 -m vaisseau --jouer
 python3 -m chantier --help

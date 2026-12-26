@@ -8,7 +8,8 @@
 | Monde, missions, doctrines, recherche | PR 33 et 36 | Dans la carrière, sans second monde 3D. |
 | Écrans de commandement, recrutement, dossiers | PR 34 | Page historique. |
 | Étages, pesanteur, tambours, montages | PR 35 | Conversion 3D du plan de chantier. |
-| Vol, air, chaleur, portes | `spatial3d`, `simulation3d` | Branchés par `chantier/bord3d.py`. |
+| Vol, air, chaleur, portes | `spatial3d`, `simulation3d` | Branchés par `chantier/bord3d.py`. Placement de construction 0,5 m ; régions historiques 2 m. |
+| Conduites et câbles | `chantier/reseaux.py` | Persistants. Sans segment, le bus simple reste. |
 | Faim et rations | `besoins`, `repas`, piles | Un seul compteur. Le moteur 3D ne mange pas à part. |
 | Feux | `objets_bord` | Autorité de carrière, reportés sur le volume. Propagation par les ouvertures 3D quand le volume est ouvert. |
 | Combat, abordage, drones | carrière historique | Page et `--desktop` : `Combat3D` sur la même carrière, soute et pesée reprises, suites écrites par `campagne.appliquer`. Abordage : passage d'un compartiment à l'autre seulement par le volume converti. |

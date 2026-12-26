@@ -35,4 +35,8 @@ Le vol, la pesanteur et le plan en trois dimensions sont des services. La carri√
 - [protocole de playtest](protocole-playtest.md)
 - [anomalies](anomalies.md)
 - [passation](passation.md)
+- [raccordements](raccordements.md)
+- [protection](protection.md)
+- [composition](composition.md)
+- [adoption](adoption.md)
 

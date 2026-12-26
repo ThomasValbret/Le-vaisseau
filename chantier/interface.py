@@ -49,6 +49,8 @@ BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           amenagements | amenager OBJET | debarrasser OBJET   salles et matériel posés à bord
           poignee poser|retirer|reparer [X,Y] [face]   câbles et poignées de traversée
           paroi poser|retirer|changer X,Y face [coque|cloison|pont] [materiau]
+          conduite|cable poser X,Y face     infrastructure persistante, distincte des machines
+          vanne|interrupteur UID ouvert|ferme
 ÉQUIPAGE  equipage | postes | recruter SPÉCIALITÉ N   une annonce, sans choisir
           dossier NOM                         formations, appréciation, états de service, et ce que l'on a découvert
           promouvoir NOM | nommer POSTE NOM   sous-officier, puis poste d'officier ; « abordage » est ouvert à tous
@@ -713,6 +715,25 @@ def executer(c, ligne):
             if quoi == "retirer":
                 return c, f"Démontage commandé : {C.TUILES[r['tuile']['type']]['nom'].lower()} en {r['case']}.", True
             return c, f"{r['tuiles']} tuile(s), {r['tonnes']} t, {r['cout']} crédits. Fin des travaux dans {c.estimer()} jour(s).", True
+        if cmd in ("conduite", "cable"):
+            if len(args) < 3 or args[0].lower() != "poser":
+                raise Interdit(f"Exemple : {cmd} poser 3,2 est")
+            ou, face = case(args[1]), args[2].lower()
+            if face not in FACES:
+                raise Interdit("Faces : " + ", ".join(FACES) + ".")
+            try:
+                uid = B3.poser_infrastructure(c, cmd, ou, face)
+            except ValueError as e:
+                raise Interdit(str(e))
+            return c, f"{cmd.capitalize()} posée : {uid}.", True
+        if cmd in ("vanne", "interrupteur"):
+            if len(args) < 2 or args[1].lower() not in ("ouvert", "ouverte", "ferme", "fermee"):
+                raise Interdit(f"Exemple : {cmd} UID ouvert")
+            try:
+                B3.commander_organe(c, args[0], args[1].lower() in ("ouvert", "ouverte"))
+            except ValueError as e:
+                raise Interdit(str(e))
+            return c, f"{cmd.capitalize()} {args[0]} : {args[1].lower()}.", True
         if cmd == "annuler":
             return c, f"{c.annuler()} travail(aux) annulé(s) et remboursé(s) en matériau.", True
         if cmd in ("jours", "finir"):
