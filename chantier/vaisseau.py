@@ -404,6 +404,7 @@ class Vaisseau:
             f = C.TUILES[t["type"]]
             tuiles.append({**reperes(c), "couche": f["couche"], "type": t["type"], "nom": f["nom"],
                            "symbole": f["symbole"], "materiau": t["materiau"], "etat": t["etat"], **{k: t[k] for k in ("config", "face") if k in t},
+                           **({"trappe": True} if f["couche"] == "structure" and etage(c) and self.monte(decaler(c, 0, 0, -1)) else {}),  # l'échelle du dessous débouche ici
                            "compartiment": numero.get(c),
                            "franchissable": bool(f.get("passage") or (f["couche"] == "equipement" and f["lieu"] == "interieur" and self.cases[c]["structure"]["type"] == "pont"))})
         from . import machines as MA  # il a besoin de ce fichier

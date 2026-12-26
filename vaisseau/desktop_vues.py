@@ -223,6 +223,12 @@ class Vues:
                     if sol:
                         self._trait(x+1,y+1,x+TAILLE-1,y+1,"#89909a")
                         self._trait(x+1,y+TAILLE-1,x+TAILLE-1,y+TAILLE-1,"#3d454e")
+                        if t.get("trappe"):   # une échelle débouche ici
+                            self._rect(x+3,y+3,TAILLE-6,TAILLE-6,"#1b1822","#e6c66a")
+                            for u in (.35,.65):
+                                self._trait(x+TAILLE*u,y+TAILLE*.4,x+TAILLE*u,y+TAILLE-4,"#e6c66a",2)
+                            for v in (.5,.7):
+                                self._trait(x+TAILLE*.35,y+TAILLE*v,x+TAILLE*.65,y+TAILLE*v,"#e6c66a")
                     elif k in ("porte","sas"):
                         col = "#f0c75e" if k=="sas" else "#d7a66e"
                         vertical = all(structure.get((i,j+v),{}).get("type") not in (None,"pont","chassis") for v in (-1,1))
@@ -241,8 +247,8 @@ class Vues:
                     else:
                         self._rect(x+2,y+2,TAILLE-4,5,"#b9bdc7","#b9bdc7")
                         self._rect(x+1,y+TAILLE-10,TAILLE-2,9,"#545966","#545966")
-                elif not sol:
-                    self._texte(x+7,y+3,t.get("symbole","#"),"#f4e9d8",15)
+                elif not sol or t.get("trappe"):
+                    self._texte(x+7,y+3,"▼" if sol else t.get("symbole","#"),"#f4e9d8",15)
             else:
                 if inconnu:
                     continue
@@ -251,7 +257,7 @@ class Vues:
                 else:
                     item = self._rect(x+3,y+3,TAILLE-6,TAILLE-6,"#263944","#688b97")
                     self._texte(x+7,y+3,t.get("symbole","?"),"#d5ede9",15)
-            item.setToolTip(f"{t.get('nom',t['type'])} — {etat/10:g} %"+(f"\n{p.get('nom','')}" if p else ""))
+            item.setToolTip(f"{t.get('nom',t['type'])} — {etat/10:g} %"+("\nTrappe vers l'étage du dessous" if t.get("trappe") else "")+(f"\n{p.get('nom','')}" if p else ""))
             if self.couches_bord["degats"] and etat < 700:
                 pen = QPen(QColor("#ff795d" if etat<300 else "#e2a261"),2)
                 pen.setCosmetic(True)
