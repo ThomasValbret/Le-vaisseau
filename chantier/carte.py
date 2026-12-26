@@ -15,8 +15,11 @@ from societe.systeme import generer
 
 from . import allegeance as A
 from . import contenu as C
+from . import detours as DT
 from . import histoire as H
+from . import propulsions as PR
 from . import travaux as T
+from .transferts import UA
 
 OEIL, CAPTEUR, PORT = 0.02, 0.06, 0.05  # ua : ce que l'on voit sans rien, par capteur, et en plus à quai
 AMI = 25                                # contact à partir duquel on nous confie où sont les patrouilles
@@ -58,7 +61,10 @@ def route(c):
 
 
 def notre_position(c, dans=0):
-    """(x, y, z) du vaisseau dans tant de jours, selon son plan de vol."""
+    """(x, y, z) du vaisseau dans tant de jours : sa vraie place si le pilote le mène, sinon selon son plan de vol."""
+    vol = DT.en_vol(c) and DT.position(c)
+    if vol:
+        return _sur_la_route(c, vol, c.jour + dans)
     quand = R.mois_du_jour(c.jour + dans)
     for n in route(c):
         if quand < n["arrivee"]:
@@ -66,7 +72,34 @@ def notre_position(c, dans=0):
     return R.position(c.societe, c.mission["contenu"]["vers"] if c.mission else c.lieu, quand)
 
 
+def _ua(p):
+    return tuple(x / UA for x in p)
+
+
+def _sur_la_route(c, vol, jour):
+    """Entre deux points de la route, on suit la ligne. Après l'arrivée, on suit le port."""
+    solaire = c.vie["solaire"]
+    points = [*vol["trace"], (solaire["jour0"] + solaire["secondes"] / 86400, tuple(solaire["position"])), *vol["route"]]
+    if jour >= points[-1][0] and not vol["but"]:
+        return R.position(c.societe, c.mission["contenu"]["vers"], R.mois_du_jour(jour))
+    for (t0, p), (t1, q) in zip(points, points[1:]):
+        if jour <= t1:
+            f = max(0.0, min(1.0, (jour - t0) / max(t1 - t0, 1e-9)))
+            return _ua(tuple(a + (b - a) * f for a, b in zip(p, q)))
+    return _ua(points[-1][1])
+
+
+def _bord_en_vol(c, dans, vol):
+    m, solaire = c.mission["contenu"], c.vie["solaire"]
+    return {**_xyz(_sur_la_route(c, vol, c.jour + dans)), "vitesse": round(hypot(*solaire["vitesse"]) / 1000, 1), "port": None, "de": m["de"], "vers": m["vers"], "etape": m.get("etape"),
+            "trace": [list(_ua(p)) for _, p in [*vol["trace"], (0, tuple(solaire["position"])), *vol["route"]]], "depart": solaire["jour0"], "arrivee": vol["arrivee"], "portee": portee(c),
+            "vol": {"distance": vol["distance"] / 1000, "vitesse": round(vol["vitesse"] / 1000, 2), "phase": vol["phase"], "vers": vol["but"] or m["vers"], "ergols": {PR.nom_carburant(k): round(n, 1) for k, n in vol["ergols"].items()}}}
+
+
 def _bord(c, dans):
+    vol = DT.en_vol(c) and DT.position(c)
+    if vol:
+        return _bord_en_vol(c, dans, vol)
     ici = notre_position(c, dans)
     suite, troncons = notre_position(c, dans + 0.01), route(c)
     m = c.mission and c.mission["contenu"]

@@ -10,6 +10,7 @@ descendre travailler (voir presence.py). Rien n'est gratuit.
 
 Tout tient dans c.vie["service"], et le prêt dans la fiche de chacun.
 """
+from . import detours as DT
 from . import contenu as C
 from . import histoire as H
 from . import infirmerie as INF
@@ -348,8 +349,8 @@ def jour(c):
             tuile["etat"] = max(0, tuile["etat"] - 100)
             c.noter(f"Il n'y avait personne devant {lieu} à cette heure-là. L'alarme a sonné longtemps : {C.TUILES[tuile['type']]['nom'].lower()} abîmé.")
         elif s == "navigation":
-            c.mission["duree"] += 1
-            c.noter(f"Il n'y avait personne à {lieu}. Une dérive a duré des heures, et coûte un jour.")
+            cout = DT.retarder(c, 1)
+            c.noter(f"Il n'y avait personne à {lieu}. Une dérive a duré des heures" + (f". {cout}" if cout else ", et coûte un jour."))
         elif t // 2400 % 2 and c.onu:
             c.relations["ONU"] -= 1
             c.noter(f"Il n'y avait personne à {lieu}. L'ONU a appelé trois fois.")

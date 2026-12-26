@@ -13,6 +13,7 @@ Tout tient dans c.vie["quarts"]. Sans cette clé, la carrière se joue par jours
 from heapq import heappop, heappush
 from math import ceil
 
+from . import detours as DT
 from . import eau as EAU
 from . import besoins as B
 from . import commandement as COM
@@ -1188,7 +1189,7 @@ def avancer(c, minutes=1, pas=1):
         q["minute"] += dt
         if q["voyage"] and c.mission and q["voyage"].get("but") == "passage" and "passe" in (c.vie.get("solaire") or {}):
             evenements += _sur_place(c)
-        if q["voyage"] and c.mission and B3.au_port(c):
+        if q["voyage"] and c.mission and B3.au_port(c) and not DT.accoster(c):
             evenements += _arriver(c)
             q = c.vie["quarts"]
         if q["minute"] >= JOUR:
@@ -1283,6 +1284,7 @@ def _jour(c):
     if c.mission and voyage:
         c._route(1)
         voyage["jours"] -= 1
+        DT.prevoir(c)
         q["faits"] = {}
         if c.gronder(max(1, voyage["jours"]), voyage.get("but", "arrivee")):
             pass   # le trajet reprendra après votre décision
@@ -1290,7 +1292,7 @@ def _jour(c):
             from . import bord3d as B3
             if voyage.get("but") == "passage" and "passage" in (c.vie.get("solaire") or {}):
                 voyage["jours"] = 1   # on n'y est pas encore
-            elif voyage.get("but") in ("route", "passage") or B3.peut_arriver(c):  # une étape en route n'attend pas le port
+            elif voyage.get("but") in ("route", "passage") or B3.peut_arriver(c) and not DT.amarre(c):  # une étape en route n'attend pas le port
                 c._parvenir()
             else:
                 voyage["jours"] = 1

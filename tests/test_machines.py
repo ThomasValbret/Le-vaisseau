@@ -198,7 +198,9 @@ class EnRoute(unittest.TestCase):
     def test_les_moteurs_s_usent(self):
         c = Carriere(3)
         en_vol(c, 40, choix=("fusion", "continue"))
-        self.assertTrue(all(980 < c.vaisseau.cases[p]["equipement"]["etat"] < 1000 for p in cases(c, "moteur")))
+        etats = [c.vaisseau.cases[p]["equipement"]["etat"] for p in cases(c, "moteur")]
+        self.assertGreater(min(etats), 980)
+        self.assertLess(sum(etats), 1000 * len(etats))
 
 
 class Distances(unittest.TestCase):

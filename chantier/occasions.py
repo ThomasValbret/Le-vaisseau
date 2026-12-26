@@ -16,6 +16,7 @@ from societe import habitats as B
 from societe import servitude as SV
 from technologies.catalogue import TECHNOS
 
+from . import detours as DT
 from . import allegeance as A
 from . import contenu as C
 from . import fautes as F
@@ -643,9 +644,8 @@ def _sur_la_mission(c, y):
     if "manque" in y:
         c.mission["manque"] = max(c.mission.get("manque", 0), y["manque"])
     if y.get("jours"):
-        c.mission["duree"] = max(c.mission["jours"], c.mission["duree"] + y["jours"])
-        n = abs(y["jours"])
-        r.append(f"{n} jour{'s' if n > 1 else ''} de {'plus' if y['jours'] > 0 else 'moins'}.")
+        n, cout = abs(y["jours"]), DT.retarder(c, y["jours"])
+        r.append(cout or f"{n} jour{'s' if n > 1 else ''} de {'plus' if y['jours'] > 0 else 'moins'}.")
     if y.get("eclat"):
         c.mission["eclat"] = True
     if y.get("choc"):

@@ -526,7 +526,7 @@ class Carriere:
         if not reparables:
             raise Interdit("La soute n'a plus le matériau nécessaire.")
         self.decouvrir("sortie")
-        self.mission["duree"] += 1
+        DT.retarder(self, 1)
         drones = self.vaisseau.somme("drones") > 0  # ils portent et éclairent : moins de risque, plus de travail
         habilete = sum(0.7 * self.equipage[n]["technique"] / 1000 + 0.3 * PE.aptitude(self, "reparation", n) for n in valides) / 2
         entrainement = max(0.5, 1 - self.effet("heures") + self.effet("securite") + self.effet("metier.sortie")) * (2 if drones else 1)
@@ -1230,14 +1230,15 @@ class Carriere:
         return self.mission and self.mission["contenu"]["etapes"][self.mission["etape"]]
 
     def devis(self, choix):
-        """Ce que coûte le détour de ce choix, d'après l'état du vol à cet instant : voir detours.py. None s'il n'y en a pas."""
-        detour = choix["effets"].get("detour")
-        if not detour or not self.mission:
+        """Ce que coûte en route le détour ou l'arrêt des moteurs de ce choix, d'après l'état du vol à cet instant : voir detours.py. None s'il n'y en a pas."""
+        detour, jours = choix["effets"].get("detour"), choix["effets"].get("jours")
+        if not self.mission or not detour and not (jours and DT.en_vol(self)):
             return None
+        detour = detour or [f"coupe {jours}"]
         solaire, sim = self.vie.get("solaire") or {}, getattr(self, "bord3d", None)
         cle = (self.jour, self.mission["etape"], self.mission["duree"], solaire.get("secondes"), detour[0], sim and tuple(sim.vol.ergols.values()), sim and tuple(sorted(map(str, sim.eteints))))
         if getattr(self, "_devis", (None,))[0] != cle:   # la page le redemande sans cesse
-            self._devis = cle, DT.chiffrer(self, jours=detour[0])
+            self._devis = cle, DT.couper(self, jours) if isinstance(detour[0], str) else DT.chiffrer(self, jours=detour[0])
         return self._devis[1]
 
     def choix(self):
@@ -1399,7 +1400,8 @@ class Carriere:
         if "drapeau" in e:
             self.drapeaux.append(e["drapeau"])
         if "jours" in e:
-            self.mission["duree"] += e["jours"]
+            ligne = DT.retarder(self, e["jours"], self.devis(choix) if "detour" not in e else None)
+            resultat += [ligne] if ligne else []
         if "choc" in e:
             resultat += self._choc(e["choc"])
         self.noter(f"Choix : {choix['texte']}.")
@@ -1424,7 +1426,7 @@ class Carriere:
         lignes = [f"Impact en {dire(ou)} : {len(touchees)} tuiles touchées, la pire à {min(t['etat'] for t in touchees) // 10} %." + (" Un réservoir explose." if explosions else "")]
         if sum(not e for _, e in self.vaisseau.compartiments()) > avant:
             jours = 1 if self.postes.get("securite") else 2
-            self.mission["duree"] += jours
+            DT.retarder(self, jours)
             if n // 1000 % 100 < C.RISQUE_BRECHE:
                 gens = [None, *sorted(self.equipage)]
                 lignes += self.mourir(gens[n // 10**5 % len(gens)], "victime du vide quand la coque a cédé")

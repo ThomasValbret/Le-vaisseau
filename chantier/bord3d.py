@@ -34,6 +34,8 @@ from societe import orbites as R
 UA = 149597870700.0
 
 PAS_CALME = 300.0  # secondes : hors incendie et fuite, un pas de cinq minutes de jeu
+GYROSCOPES = 3.5e-5  # rad/s² : un demi-tour en dix minutes, comme dans les combats (espace.DEMI_TOUR)
+PAS_TRACE = 21600.0  # secondes entre deux points de la route gardée pour la carte
 PAS_LARGE = 1800.0  # rien ne presse : à quai, ou des mois durant avec un moteur faible, une demi-heure suffit
 
 
@@ -162,7 +164,16 @@ def autonomie_air(c):
     return None if pire == inf else pire
 
 
-RESERVE_FREIN = 1.15  # le pilote n'accélère plus quand il reste à peine plus que le freinage
+def elan_restant(c, moteurs=None):
+    """m/s que les ergols du bord peuvent encore donner ou retirer, avec ces propulseurs (tous si rien n'est dit)."""
+    vol = c.bord3d.vol
+    masse, dv = vol.masse, 0.0
+    for k, kg in vol.ergols.items():
+        jets = [p.ejection for p in (vol.propulseurs if moteurs is None else moteurs) if p.carburant == k]
+        if jets and kg > 0:
+            dv += max(jets) * log(masse / max(masse - kg, 1.0))
+            masse -= kg
+    return dv
 
 
 def marge_freinage(c):
@@ -170,13 +181,7 @@ def marge_freinage(c):
     etat = _rendez_vous(c) if c.mission else None
     if etat is None or etat[1] < 100.0 or not c.bord3d.vol.propulseurs:
         return None
-    vol, masse, dv = c.bord3d.vol, c.bord3d.vol.masse, 0.0
-    for k, kg in vol.ergols.items():
-        jets = [p.ejection for p in vol.propulseurs if p.carburant == k]
-        if jets and kg > 0:
-            dv += max(jets) * log(masse / max(masse - kg, 1.0))
-            masse -= kg
-    return dv / etat[1]
+    return elan_restant(c) / etat[1]
 
 
 def _air_du_volume(sim):
@@ -223,9 +228,10 @@ def placer_solaire(c):
         return actuel
     if c.mission:
         depart = (c.mission.get("contenu") or {}).get("de") or c.lieu
-        position, vitesse = _port(c, depart)
+        jour0 = c.jour + (c.vie.get("quarts") or {}).get("minute", 0) / 1440   # la carte et les astres tournent à l'heure du bord
+        position, vitesse = _port(c, depart, jour0)
         lieu = (c.mission.get("contenu") or {}).get("vers") or c.lieu
-        c.vie["solaire"] = {"repere": "solaire", "lieu": lieu, "jour": c.jour, "jour0": c.jour, "secondes": 0.0, "position": position, "vitesse": vitesse, "integre": True}
+        c.vie["solaire"] = {"repere": "solaire", "lieu": lieu, "jour": c.jour, "jour0": jour0, "secondes": 0.0, "position": position, "vitesse": vitesse, "integre": True}
         return c.vie["solaire"]
     position, vitesse = _port(c, c.lieu)
     c.vie["solaire"] = {"repere": "solaire", "lieu": c.lieu, "jour": c.jour, "position": position, "vitesse": vitesse, "integre": False}
@@ -311,9 +317,9 @@ def acceleration_disponible(c):
         if p.source in sim.eteints or sim.vol.ergols.get(p.carburant, 0) <= 0 or norme(p.axe) < 1e-9:
             continue
         m = sim.machines.get(p.source)
-        part = partage * sim._plafond(p) if m is not None and m.fiche.get("source") == "reseau" else 1.0
+        part = sim._plafond(p) * (partage if m is not None and m.fiche.get("source") == "reseau" else 1.0)
         force = add(force, mul(unit(p.axe), p.poussee * part))
-    return norme(force) / max(sim.vol.masse, 1.0)
+    return norme(force) * sim.rendement() / max(sim.vol.masse, 1.0)
 
 
 def placer_vol_solaire(c):
@@ -322,13 +328,13 @@ def placer_vol_solaire(c):
     sim = getattr(c, "bord3d", None)
     if not solaire or sim is None or not solaire.get("integre"):
         return solaire
+    if sim.vol.champ is None:   # le Soleil attire tout le monde, moteur fort ou non, et une ancienne sauvegarde aussi
+        sim.vol.champ = TF.soleil()
     if solaire.get("vol_solaire"):
         return solaire
     sim.vol.position = tuple(solaire["position"])
     sim.vol._vitesse(tuple(solaire["vitesse"]))
-    # Un moteur fort file presque droit, et son pilote ne compte pas le Soleil. Un moteur faible ne peut pas l'ignorer.
     _garder_appoint(c)
-    sim.vol.champ = TF.soleil() if 0 < acceleration_disponible(c) < FAIBLE else None
     solaire["vol_solaire"] = True
     return solaire
 
@@ -340,30 +346,32 @@ def suivre_vol(c, secondes):
     if not solaire or sim is None or not solaire.get("vol_solaire"):
         return False
     solaire["secondes"] = float(solaire.get("secondes") or 0.0) + float(secondes)
+    if float(solaire.get("escale") or 0.0) > solaire["secondes"]:   # amarré, le vaisseau suit son port
+        place, vitesse = _port(c, c.mission["contenu"]["vers"], float(solaire.get("jour0") or c.jour) + solaire["secondes"] / 86400.0)
+        sim.vol.position = tuple(place)
+        sim.vol._vitesse(tuple(vitesse))
     solaire["position"] = list(sim.vol.position)
     solaire["vitesse"] = list(sim.vol.vitesse)
     solaire["jour"] = c.jour
     solaire["delegation"] = delegation_navigation(c)
+    trace = solaire.setdefault("trace", [])
+    if not trace or solaire["secondes"] - trace[-1][0] >= PAS_TRACE:
+        trace.append([solaire["secondes"], *solaire["position"]])
+        if len(trace) > 200:
+            del trace[1:-1:2]
     return True
 
 
-ARRET = 500.0        # mètres du port où le freinage amène le vaisseau, à l'intérieur de l'enveloppe
-FREINAGE = 0.4       # part de l'accélération disponible à partir de laquelle on freine
 MARGE_CAP = 0.97     # part de la poussée employée en ligne droite
-DEMI_TOUR = 240.0    # secondes pour retourner le vaisseau d'un demi-tour
-
-
-FAIBLE = TF.FAIBLE   # sous cette accélération, on suit un transfert calculé d'avance, pas un freinage à vue
 PLEIN = 0.94         # part de la poussée sur laquelle un transfert compte : le reste corrige
 
 
 def _transfert(c, solaire, vers, a):
-    """Vol d'un moteur faible : pousser, filer sur l'erre, freiner, vers la place où sera le port à l'arrivée.
+    """Pousser, filer sur l'erre, freiner, vers la place où sera le port à l'arrivée.
 
-    Avec un millième de g, le port a tourné autour du Soleil avant qu'on y soit, et le Soleil courbe la route autant que
-    le moteur : viser le port là où il est ne mène nulle part. Voir transferts.py.
-    L'heure d'arrivée est la plus économe d'ici à la date du plan, ou la plus proche en mode rapide ; on la repousse si la
-    poussée n'y suffit plus. Renvoie comme _guidage.
+    Le port tourne autour du Soleil pendant le voyage, et le Soleil courbe la route : viser le port là où il est ne mène
+    nulle part. Voir transferts.py. L'heure d'arrivée est la plus économe d'ici à la date du plan, ou la plus proche en mode
+    rapide ; on la repousse si la poussée ou les ergols n'y suffisent plus. Renvoie comme _guidage.
     """
     t = float(solaire.get("secondes") or 0.0)
     jour0 = float(solaire.get("jour0") or c.jour)
@@ -372,6 +380,11 @@ def _transfert(c, solaire, vers, a):
     from . import detours as DT  # il a besoin de ce fichier
     if "passage" in solaire and (solaire["arrivee"] - t < 60.0 or DT.proche(solaire, t)):
         DT.atteint(c, solaire, t)
+
+    mode = delegation_navigation(c)
+    if solaire.get("mode", mode) != mode and "passage" not in solaire:   # le capitaine a changé d'avis : on choisit une autre heure
+        solaire.pop("arrivee", None)
+    solaire["mode"] = mode
 
     def but(h):
         return DT.cible(solaire, h) if "passage" in solaire else _port(c, vers, jour0 + h / 86400.0)
@@ -384,10 +397,22 @@ def _transfert(c, solaire, vers, a):
 
     if "arrivee" not in solaire:
         prevu = max(float(c.mission.get("duree") or 0) * 86400.0, t + 3600.0)
+        droit = 2 * sqrt(norme(sub(tuple(but(t)[0]), pos)) / a)   # tout près du port, on ne passe pas des jours à dériver
+        prevu = min(prevu, t + max(3600.0, 4 * droit))
+        permis = 0.97 * _elan_du_pilote(c) / a
         tenables = [(x[0] + x[1], h) for i in range(1, 41) if (h := t + (prevu - t) * i / 40) and (x := essai(h))[0] + x[1] <= 0.98 * (h - t)]
+        tenables = [x for x in tenables if x[0] <= permis] or tenables
         choix = min(tenables, key=lambda x: x[1]) if delegation_navigation(c) == "rapide" and tenables else min(tenables, default=(0, prevu))
+        if delegation_navigation(c) != "rapide" and tenables:   # entre deux heures essayées, il y a parfois mieux
+            h, large = choix[1], (prevu - t) / 40
+            for _ in range(8):
+                large /= 2
+                choix = min([choix, *((x[0] + x[1], k) for k in (h - large, h + large) if t + 60.0 < k <= prevu and (x := essai(k))[0] + x[1] <= 0.98 * (k - t))])
+                h = choix[1]
         solaire["arrivee"] = choix[1]
-    for _ in range(80):
+    if "passage" not in solaire:
+        _menager(c, solaire, t, a, essai)
+    for _ in range(200):
         reste = solaire["arrivee"] - t
         if reste >= 60.0:
             if not solaire.get("finit"):
@@ -395,7 +420,7 @@ def _transfert(c, solaire, vers, a):
             else:
                 un, deux, dv, (port, vport) = 0.0, 0.0, None, but(solaire["arrivee"])
             if not solaire.get("finit") and un + deux <= reste:
-                if reste > deux * 1.06 + 900.0:
+                if reste > deux * 1.015 + 900.0:   # freiner plus tôt obligerait à finir plus fort que le moteur ne peut
                     # Un écart laissé trop grand avant le freinage coûte bien plus cher à rattraper pendant.
                     if norme(dv) < a * (min(2400.0, max(120.0, 0.004 * deux)) if solaire.get("file") else 60.0):
                         solaire["file"] = True
@@ -410,53 +435,59 @@ def _transfert(c, solaire, vers, a):
                 voulue = sub(mul(sub(tuple(port), p), 6 / reste ** 2), mul(sub(tuple(vport), v), 2 / reste))
                 if norme(voulue) <= a / PLEIN:
                     return ("transfert", voulue) if norme(voulue) > 1e-9 else None
-        solaire["arrivee"] += max(60.0, 0.04 * max(reste, 0.0))
+                solaire.pop("finit")   # le moteur n'y suffit plus : on refait une route entière, qui arrive un peu plus tard
+        solaire["arrivee"] += max(60.0, 0.01 * max(reste, 0.0))
     ecart = sub(tuple(but(t)[1]), vit)
     return ("transfert", mul(unit(ecart), a)) if norme(ecart) > 1e-6 else None
+
+
+def _elan_du_pilote(c):
+    return elan_restant(c, [p for p in c.bord3d.vol.propulseurs if p.source not in c.bord3d.eteints])
+
+
+def _menager(c, solaire, t, a, essai):
+    """Quand les ergols ne paient plus la route prévue, on arrive plus tard plutôt que de ne pas pouvoir freiner."""
+    if solaire.get("finit") or solaire.get("compte", -inf) > t - 3600.0:
+        return
+    solaire["compte"], permis = t, _elan_du_pilote(c) / a
+    if sum(essai(solaire["arrivee"])[:2]) <= permis:
+        return
+    reste = max(solaire["arrivee"] - t, 3600.0)
+    for i in range(1, 41):
+        x = essai(t + reste * 1.05 ** i)
+        if x[0] + x[1] <= min(0.97 * permis, reste * 1.05 ** i):
+            solaire["arrivee"] = t + reste * 1.05 ** i
+            solaire.pop("file", None)
+            return
 
 
 def _guidage(c):
     """Phase du vol et accélération voulue (m/s², repère solaire), ou None s'il n'y a rien à corriger.
 
-    On accélère vers le port, puis on se retourne une seule fois et on freine en continu, à la
-    décélération qui annule la vitesse près du port. L'ancienne consigne freinait à pleine
-    poussée, passait sous la vitesse visée, puis se retournait pour réaccélérer, sans fin.
+    Rien ne s'arrête tout seul : l'élan pris reste, et il faut pousser autant dans l'autre sens pour le perdre.
     """
     solaire = c.vie.get("solaire")
     vers = (c.mission.get("contenu") or {}).get("vers") if c.mission else None
     if not solaire or not vers or "position" not in solaire:
         return None
     secondes = float(solaire.get("secondes") or 0.0)
+    if max(float(solaire.get("coupe") or 0.0), float(solaire.get("escale") or 0.0)) > secondes:
+        return None   # moteurs éteints, ou vaisseau amarré : voir detours.py
     port, vport = _port(c, vers, float(solaire.get("jour0") or c.jour) + secondes / 86400.0)
     rel = sub(tuple(port), tuple(solaire["position"]))
     vel = sub(tuple(solaire["vitesse"]), tuple(vport))
     dist, vitesse = norme(rel), norme(vel)
     if dist <= 1000.0:
-        solaire.pop("freine", None)
         # Dans l'enveloppe, on annule la vitesse relative.
         return ("maintien", mul(vel, -1 / 20.0)) if vitesse > 0.2 else None
-    vue_port = mul(rel, 1 / dist)
-    approche = dot(vel, vue_port)
-    travers = sub(vel, mul(vue_port, approche))
-    a = acceleration_disponible(c) or 1e-6
-    if getattr(c.bord3d.vol, "champ", None) is not None and a > 1e-5:
-        return _transfert(c, solaire, vers, a)
-    besoin = approche * approche / (2.0 * max(dist - ARRET, 1.0)) if approche > 0 else 0.0
-    if solaire.get("freine") and besoin < 0.15 * a:
-        solaire.pop("freine")
-    elif not solaire.get("freine") and approche > 0:
-        # Le demi-tour ne freine pas : sa durée compte comme une distance déjà perdue.
-        reste = dist - ARRET - approche * DEMI_TOUR * _angle_poussee(c, mul(vue_port, -1)) / pi
-        if approche * approche >= 2.0 * FREINAGE * a * max(reste, 0.0):
-            solaire["freine"] = True
-    if solaire.get("freine"):
-        duree = max(60.0, 2.0 * (dist - ARRET) / max(approche, 1e-6))
-        return "freinage", add(mul(vue_port, -besoin), mul(travers, -3.0 / duree))
-    voulu = min(sqrt(2.0 * a * dist), dist / 60.0)
-    if dist < 20000.0:
-        voulu = min(voulu, max(1.5, (dist - 800.0) / 80.0))
-    ecart = sub(mul(vue_port, voulu), vel)
-    return ("acceleration", ecart) if norme(ecart) > 1e-6 else None
+    a = min(acceleration_disponible(c), _supportable(c))
+    return _transfert(c, solaire, vers, a) if a > 1e-5 else None
+
+
+def _supportable(c):
+    """m/s² que l'équipage accepte pendant ce vol, si le plan a dû brider le moteur pour lui."""
+    plan = (c.mission or {}).get("plan") or {}
+    return float(plan["acceleration"]) * 1.02 if plan.get("bridee") and plan.get("acceleration") else inf
 
 
 def _angle_poussee(c, direction):
@@ -502,7 +533,7 @@ def _omega_attitude(sim, direction, avant=None, taux=0.035, pas=1.0):
         p.poussee * max(norme(sub(p.position, sim.vol.centre_masse)), 1.0) * max(sin(radians(p.angle)), 0.08)
         for p in sim.vol.propulseurs if p.source not in sim.eteints and sim.vol.ergols.get(p.carburant, 0) > 0
     )   # un moteur éteint ne tourne personne : le compter faisait tourner sans fin autour du cap
-    alpha = 0.4 * autorite / max(inertie, 1.0)
+    alpha = 0.4 * autorite / max(inertie, 1.0) + 0.5 * sim.gyroscopes
     freinable = sqrt(max(0.0, 2.0 * alpha * angle))
     raideur = 1.0 / (4.0 * max(HORIZON, pas))
     return mul(unit(pivot), min(taux, freinable, raideur * angle)), align
@@ -524,6 +555,8 @@ def _pas_de_vol(c, reste):
     sim = c.bord3d
     pousse = any(p.gaz > 0 for p in sim.vol.propulseurs) or any(norme(e.force()) > 1e-12 for e in sim.vol.efforts)
     cap, omega = _cap_a_prendre(c), norme(sim.vol.omega)
+    if float((c.vie.get("solaire") or {}).get("escale") or 0.0) > float((c.vie.get("solaire") or {}).get("secondes") or 0.0):
+        return min(PAS_LARGE if omega <= 2e-4 else PAS_CALME, reste)
     lent = (c.vie.get("solaire") or {}).get("arrivee") is not None   # un moteur faible tourne le vaisseau en un quart d'heure
     h = min(PAS_CALME, reste)
     if (lent or not c.mission) and (omega * PAS_LARGE < 0.005 if pousse or cap else omega <= 2e-4):
@@ -532,8 +565,10 @@ def _pas_de_vol(c, reste):
         h = min(h, min(20.0, max(2.0, 0.02 / max(omega, 1e-9))) if lent else 2.0)
     elif cap > 0.02 or omega > 0.0005:
         h = min(h, 30.0 if lent else 10.0)
-    elif pousse and (cap > 0.005 or omega > 0.0001):
+    elif pousse and omega > 0.0001:
         h = min(h, 60.0)
+    elif pousse and cap > 0.005:   # un moteur mal centré laisse un degré d'écart, stable : la route se corrige d'elle-même
+        h = min(h, 120.0)
     etat = _rendez_vous(c)
     arrivee = (c.vie.get("solaire") or {}).get("arrivee")
     if etat and arrivee is not None:   # moteur faible : le pas suit le temps qui reste
@@ -952,6 +987,7 @@ def reconstruire(c, tours=None):
     sim = Simulation3D(plan, vol, _stocks(c) if ancien is None else dict(ancien.stocks))
     sim.besoins_externes = True
     sim.pas_max = PAS_LARGE
+    sim.gyroscopes = GYROSCOPES
     effets = dict(getattr(c.vaisseau, "effets", None) or {})
     if effets:
         sim.appliquer_technologies(effets)
@@ -993,6 +1029,7 @@ def ouvrir(c, sauve=None):
             raise ValueError("Le bord physique de cette sauvegarde est illisible : " + str(erreur)) from erreur
         sim.besoins_externes = True
         sim.pas_max = PAS_LARGE
+        sim.gyroscopes = GYROSCOPES
         c.bord3d = sim
         c.cases3d = correspondance(c.vaisseau)
         c.cases_chantier = {tuple(p): k for k, p in c.cases3d.items()}
@@ -1271,8 +1308,7 @@ def _rendez_vous(c):
 
 def consigne_poussee(c):
     """Poussée demandée, en g. Le plan estime ; le rendez-vous commande une poussée que le bord peut tenir."""
-    mode = delegation_navigation(c)
-    if not c.mission or not mode:
+    if not c.mission or not delegation_navigation(c):
         return 0.0
     limite = acceleration_disponible(c) / G
     if limite <= 0:
@@ -1280,16 +1316,7 @@ def consigne_poussee(c):
     guide = _guidage(c)
     if guide is None:
         return 0.0
-    phase, voulue = guide
-    if phase != "acceleration":
-        return min(limite, norme(voulue) / G)
-    marge = marge_freinage(c)
-    if marge is not None and marge < RESERVE_FREIN:
-        return 0.0   # on garde de quoi s'arrêter : le trajet s'allonge, les vivres décideront
-    if mode == "rapide" or _rendez_vous(c)[2] < 50.0:
-        return limite
-    # Le plan dit combien pousser ; sans poussée au plan, on file sur l'erre jusqu'au freinage.
-    return min(PS.poussee(c), limite)
+    return min(limite, norme(guide[1]) / G)
 
 
 POUSSEE_MINI = 5e-5   # g : sous ce seuil, le moteur s'arrête. Un moteur ionique ne donne qu'un millième de g, mais pendant des semaines.

@@ -35,7 +35,7 @@ Près d'un voyage sur deux, à partir du deuxième : un signal de détresse, une
 tempête solaire, un déserteur, un accident à taire, des obsèques. Le sort de chaque choix est tiré au départ et n'est jamais montré.
 Un détour prend des jours, donc de l'air et des vivres, et il brûle des ergols. Les deux nombres sont écrits à côté du choix. Ils sortent du calcul de vol fait à cet instant, pas d'une valeur fixe : le même détour coûte plus cher à un vaisseau plus lourd. Si le gaz manque pour y aller puis freiner au port, le choix est refusé et la raison est dite.
 
-On y va vraiment. Le vaisseau quitte sa route, s'arrête à côté de la balise ou de l'épave, et l'on n'apprend la suite que sur place. Il repart ensuite vers son port. Avec un moteur fort, les ergols sont encore prélevés d'avance (voir [propulsions.md](propulsions.md)).
+On y va vraiment. Le vaisseau quitte sa route, s'arrête à côté de la balise ou de l'épave, et l'on n'apprend la suite que sur place. Il repart ensuite vers son port. Les choix qui prennent du temps sans détour coupent les moteurs : voir [propulsions.md](propulsions.md).
 
 Une personne recueillie mange jusqu'à l'arrivée.
 
