@@ -12,6 +12,7 @@ import sys
 
 from .bord import Bord
 from .catalogue import DOMAINES, INSTALLATIONS, TECHNOS, libelle_effet
+from .conditions import CONDITIONS, libelle
 from .monde import LIEUX, Monde
 from .partie import Arbre
 
@@ -38,6 +39,8 @@ def fiche(m, b, id_):
     t, a = m.arbre.technos[id_], m.arbre
     print(f"{t.nom} — {DOMAINES[t.domaine]}, palier {t.palier}")
     print("  avant : " + (", ".join(map(nom, a.requis[id_])) or "rien"))
+    if id_ in CONDITIONS:
+        print("  pour la découvrir : " + libelle(id_))
     print("  ouvre : " + (", ".join(map(nom, a.suites[id_])) or "rien"))
     print(f"  à bord : {t.texte_vaisseau or 'rien'} " + ", ".join(libelle_effet(k, v) for k, v in t.vaisseau.items()))
     print(f"  dans le monde : {t.texte_monde or 'rien'}")

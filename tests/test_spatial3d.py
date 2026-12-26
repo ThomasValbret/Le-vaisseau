@@ -36,6 +36,59 @@ class Physique3D(unittest.TestCase):
         self.assertLess(v.ergols["gaz"],1000)
         with self.assertRaises(ValueError): p.regler(1,(0,1,0))
 
+    def test_l_emplacement_et_l_orientation_font_le_vecteur(self):
+        # Même poussée, deux orientations : le vecteur suit l'axe de chaque tuyère.
+        avant=Propulseur("proue",(0,0,0),(-1,0,0),1000,3000,"gaz",0,1)
+        cote=Propulseur("flanc",(0,0,0),(0,1,0),1000,3000,"gaz",0,1)
+        v=Vol3D(1000,{"gaz":100},propulseurs=[avant])
+        self.assertEqual(v.resultante()[0],(-1000,0,0))
+        v.propulseurs=[cote]
+        self.assertEqual(v.resultante()[0],(0,1000,0))
+        # L'emplacement hors du centre de masse donne le couple, sans changer la force.
+        pose=Propulseur("poupe",(4,2,0),(-1,0,0),1000,3000,"gaz",0,1)
+        v.propulseurs=[pose];v.centre_masse=(0,0,0)
+        force,couple=v.resultante()
+        self.assertEqual(force,(-1000,0,0))
+        self.assertEqual(couple,(0,0,2000))
+        # Une tuyère orientable tourne le vecteur dans son débattement, pas au-delà.
+        pose.angle=8
+        pose.regler(1,(-1,0.1,0))
+        force,_=v.resultante()
+        self.assertGreater(force[1],0)
+        self.assertLess(force[0],0)
+        with self.assertRaises(ValueError):
+            pose.regler(1,(0,1,0))
+
+    def test_les_efforts_se_superposent_sans_connaitre_leur_origine(self):
+        moteur=Propulseur("moteur",(0,0,0),(-1,0,0),1000,3000,"gaz",0,1)
+        v=Vol3D(1000,{"gaz":100},propulseurs=[moteur])
+        seul=v.resultante()
+        # Un système encore absent se déclare comme un effort : le vol l'additionne.
+        v.efforts.append(Effort("voile",(2,0,0),(0,400,0),"essai"))
+        force,couple=v.resultante()
+        self.assertEqual(force,(-1000,400,0))
+        self.assertEqual(couple[2],seul[1][2]+800)
+        v.avancer(1)
+        self.assertGreater(v.vitesse[1],0)
+        self.assertLess(v.vitesse[0],0)
+        copie=Vol3D.importer(json.loads(json.dumps(v.exporter())))
+        self.assertEqual(len(copie.efforts),1)
+        self.assertEqual(copie.efforts[0].poussee,(0,400,0))
+        copie.efforts.clear()
+        self.assertEqual(copie.resultante()[0][1],0)
+
+        class Cable:
+            nom="câble";position=(0,0,0);source=""
+            def force(self,vol):
+                # Un système encore absent peut lire l'attitude sans changer Vol3D.
+                return (0,0,50 if vol.attitude[0]>=0 else -50)
+        v.efforts.append(Cable())
+        self.assertEqual(v.resultante()[0][2],50)
+        v.avancer(1)
+        self.assertGreater(v.vitesse[2],0)
+        sauve=Vol3D.importer(json.loads(json.dumps(v.exporter())))
+        self.assertEqual(sauve.efforts[-1].poussee[2],50)
+
     def test_couple_sans_translation(self):
         p=Propulseur("gauche",(2,0,0),(0,1,0),100,1000,"gaz",0,1)
         q=Propulseur("droite",(-2,0,0),(0,-1,0),100,1000,"gaz",0,1)
@@ -70,6 +123,13 @@ class Physique3D(unittest.TestCase):
 
 
 class Chantier3D(unittest.TestCase):
+    def test_un_montage_sangle_tient_sous_une_poussee_de_cote(self):
+        """Le signe d'un reste d'arrondi ne doit pas éteindre un réacteur."""
+        o=Objet("réacteur",(0,0,1),0,"sanglee")
+        for reste in (0.,1e-17,-1e-17):
+            self.assertTrue(montage_compatible(o,(.03,0.,reste)))
+        self.assertFalse(montage_compatible(o,(0.,0.,.05*G)))   # tiré franchement hors de son sol
+
     def test_niveaux_passage_et_montage(self):
         p=Plan3D(); p.budget=1000
         p.cases[(0,0,0)]=Cellule(surfaces=[Surface((0,0,1))])

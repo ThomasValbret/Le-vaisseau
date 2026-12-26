@@ -9,6 +9,12 @@ conventions de jeu. Rien ici n'écrit dans la partie : voir campagne.appliquer_a
 
 from collections import deque
 
+from chantier import bord3d as B3
+from chantier import contenu as C
+from chantier import plan3d as P3
+from chantier.spatial3d import AXES, Plan3D, add
+from chantier.vaisseau import Vaisseau, autour, de_tuile, decaler, etage
+
 from .combat import CYBERS
 from .moteur import ECHELLE, OrdreInvalide
 from .sauvegarde import EN_MARCHE
@@ -21,7 +27,6 @@ ABRI = 600             # part de leurs chances contre une équipe retranchée
 DECOUPE = 2            # minutes pour ouvrir une porte verrouillée
 BROUILLAGE = {"aucun": 0, "hacker": 550, "equipe_rouge": 800}
 BOUCLIER = 800         # part de leurs chances contre une équipe qui porte des boucliers
-VOISINS = ((1, 0), (-1, 0), (0, 1), (0, -1))
 
 # tenir : minutes seuls sur place pour réussir. sort : ce que devient la dépêche.
 BUTS = {
@@ -77,7 +82,7 @@ class Abordage(Section):
         self.plan = v
         self.types, ou = {}, {}
         for t in v["tuiles"]:
-            c = t["x"], t["y"]
+            c = de_tuile(t)
             if t["compartiment"] is not None:
                 ou[c] = t["compartiment"]
             self.types.setdefault(c, {})[t["couche"]] = t
@@ -93,16 +98,60 @@ class Abordage(Section):
             s = t.get("structure")
             if not s:
                 continue
-            autour = sorted({ou[x] for dx, dy in VOISINS if (x := (c[0] + dx, c[1] + dy)) in ou})
-            if s["type"] == "porte" and len(autour) == 2:
-                self.portes[c] = tuple(autour)
-            elif s["type"] == "sas" and autour:
-                self.sas.append((c, autour[0]))
-            elif s["type"] == "coque" and len(autour) == 1:
-                self.coques[autour[0]].append(c)
+            bords = sorted({ou[x] for x in autour(c) if x in ou})
+            if s["type"] == "porte" and len(bords) == 2:
+                self.portes[c] = tuple(bords)
+            elif C.TUILES.get(s["type"], {}).get("monte"):  # une trappe : elle joint la pièce d'en bas à celle du dessus
+                haut = decaler(c, 0, 0, 1)
+                dessus = [ou[haut]] if haut in ou else sorted({ou[x] for x in autour(haut) if x in ou}) if haut in self.types else []
+                if bords and dessus and bords[0] != dessus[0]:
+                    self.portes[c] = bords[0], dessus[0]
+            elif s["type"] == "sas" and bords:
+                self.sas.append((c, bords[0]))
+            elif s["type"] == "coque" and len(bords) == 1:
+                self.coques[bords[0]].append(c)
         self.portes_en_marche = any(t["type"] == "transmissions" and t["etat"] >= EN_MARCHE for t in v["tuiles"])
         filment = v.get("cameras")                  # None : un plan qui n'en dit rien, où l'on voit tout
         self.filmes = set(self.noms) if filment is None else {ou[x] for k in filment if not k["coupee"] and (x := tuple(k.get("case", ()))) in ou}
+        self._lire_volume(v)
+
+    def _lire_volume(self, v):
+        """Le volume converti du même plan. Sans conversion, la marche reste celle des portes historiques."""
+        self.volume, self.cases3d, self.cases_chantier = None, {}, {}
+        try:
+            converti, _ = P3.convertir(Vaisseau.importer(v))
+            self.volume = Plan3D.importer(converti)
+            self.cases3d = B3.correspondance(Vaisseau.importer(v))
+            self.cases_chantier = {tuple(p): k for k, p in self.cases3d.items()}
+        except (KeyError, TypeError, ValueError):
+            self.volume = None
+
+    def _case3d(self, case):
+        case = tuple(case)
+        return self.cases3d.get(case) or (self.cases3d.get(case[:2]) if len(case) == 3 else None)
+
+    def _passage_volume(self, porte, a, b):
+        """Une porte ne se franchit que si le volume 3D ouvre les deux compartiments."""
+        if self.volume is None:
+            return True
+        p = self._case3d(porte)
+        if p is None or p not in self.volume.cases:
+            return False
+        vus = set()
+        porte = tuple(porte)
+        for d in AXES:
+            q = add(p, d)
+            if q not in self.volume.cases or not self.volume.libre(p, q):
+                continue
+            k = self.cases_chantier.get(tuple(q))
+            if k is None:
+                continue
+            piece = self.ou.get(tuple(k))
+            if piece in (a, b):
+                vus.add(piece)
+            if tuple(k) == porte or (len(tuple(k)) >= 2 and tuple(k)[:2] == porte[:2]):
+                vus.update((a, b))
+        return a in vus and b in vus
 
     def _piece(self, *types):
         for type_ in types:
@@ -111,12 +160,42 @@ class Abordage(Section):
                     return t["compartiment"]
         return min(self.noms)
 
+    def _relie_volume(self, a, b):
+        """Deux compartiments se joignent s'il existe un chemin 3D par les ouvertures."""
+        if self.volume is None:
+            return True
+        depart = [self._case3d(k) for k, piece in self.ou.items() if piece == a]
+        but = {self._case3d(k) for k, piece in self.ou.items() if piece == b}
+        depart = [p for p in depart if p in self.volume.cases]
+        but = {p for p in but if p in self.volume.cases}
+        if not depart or not but:
+            return False
+        vus, file = set(depart), deque(depart)
+        while file:
+            p = file.popleft()
+            if p in but:
+                return True
+            for d in AXES:
+                q = add(p, d)
+                if q in vus or q not in self.volume.cases or not self.volume.libre(p, q):
+                    continue
+                kk = self.cases_chantier.get(tuple(q))
+                piece = self.ou.get(tuple(kk)) if kk is not None else None
+                if piece not in (None, a, b):
+                    continue
+                vus.add(q)
+                file.append(q)
+        return False
+
     def voisins(self, lieu):
-        """{compartiment voisin: [portes]}"""
+        """{compartiment voisin: [portes]}. Quand le volume est converti, seuls ses passages comptent."""
         r = {}
         for c, (a, b) in self.portes.items():
             if lieu in (a, b):
-                r.setdefault(b if lieu == a else a, []).append(c)
+                autre = b if lieu == a else a
+                if self.volume is not None and not (self._passage_volume(c, lieu, autre) or self._relie_volume(lieu, autre)):
+                    continue
+                r.setdefault(autre, []).append(c)
         return r
 
     def chemin(self, de, vers, prix=lambda portes: 1):
@@ -356,28 +435,31 @@ class Abordage(Section):
     def carte(self):
         """Le plan du chantier : numéro de chaque compartiment, « ! » pour les automates, la lettre du groupe pour ses équipes, « * » pour la dépêche."""
         v = self.plan
-        g = [[" "] * v["largeur"] for _ in range(v["hauteur"])]
-        for (x, y), t in self.types.items():
+        haut = v["hauteur"] + 1  # les étages se suivent de la proue à la poupe, une ligne vide entre deux
+        sommet = max(map(etage, self.types), default=0)
+        g = [[" "] * v["largeur"] for _ in range(haut * (sommet + 1))]
+        ligne_de = lambda c: haut * (sommet - etage(c)) + c[1]
+        for c, t in self.types.items():
             s = t.get("structure")
-            g[y][x] = ("." if self.ou[x, y] in self.explores else "?") if (x, y) in self.ou else s["symbole"] if s else (t["equipement"]["symbole"])
+            g[ligne_de(c)][c[0]] = ("." if self.ou[c] in self.explores else "?") if c in self.ou else s["symbole"] if s else (t["equipement"]["symbole"])
         for c in self.verrous:
-            g[c[1]][c[0]] = "="
+            g[ligne_de(c)][c[0]] = "="
         for c in self.ouvertes:
-            g[c[1]][c[0]] = "/"
+            g[ligne_de(c)][c[0]] = "/"
         for c, _ in self.percees:
-            g[c[1]][c[0]] = "x"
+            g[ligne_de(c)][c[0]] = "x"
         for k in self.noms:
-            cases = sorted((c for c, l in self.ou.items() if l == k), key=lambda c: (c[1], c[0]))
+            cases = sorted((c for c, l in self.ou.items() if l == k), key=lambda c: (etage(c), c[1], c[0]))
             marques = [k2[0] for k2, e in self.equipes.items() if e["lieu"] == k and self.debout(k2)]
             if self.but != "prendre" and self.cible() == k:
                 marques.append("*")
             marques += ["!"] * (self.vus(k) or 0)
             numero = str(k + 1)
-            ligne = [c for c in cases if c[1] == cases[0][1]]
+            ligne = [c for c in cases if c[1:] == cases[0][1:]]
             for c, s in zip(ligne, numero):
-                g[c[1]][c[0]] = s
+                g[ligne_de(c)][c[0]] = s
             for c, s in zip([c for c in cases if c not in ligne[:len(numero)]], marques):
-                g[c[1]][c[0]] = s
+                g[ligne_de(c)][c[0]] = s
         return "\n".join(l for l in ("  " + "".join(l).rstrip() for l in g) if l.strip())
 
     def tableaux(self):

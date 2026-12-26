@@ -1,40 +1,89 @@
-"""Point d'entrée exclusif du moteur 3D. Le moteur historique est archivé."""
 import argparse
-import json
-from .partie3d import Partie3D
+import secrets
+
+from .abordage import BUTS, Abordage, jouer_abordage
+from .assaut import mener
+from .combat import ADVERSAIRES, CYBERS, IAS, TECHNOS, Combat, jouer_combat
+from .materiel import ARMEMENTS, armement, groupe
+from .moteur import Partie
+from .sauvegarde import SauvegardeIllisible, armer, equiper, lire_plan, ouvrir
 
 
 def main():
-    a=argparse.ArgumentParser(prog="python -m vaisseau",description="Le Vaisseau — simulation 3D")
-    a.add_argument("fichier",nargs="?",help="partie 3D ou sauvegarde 2D à quai à importer")
-    a.add_argument("--graine",default="parole")
-    a.add_argument("--desktop",nargs="?",const="",help="alias du client 3D")
-    a.add_argument("--jouer",nargs="?",const="",help="alias du client 3D (sans navigateur)")
-    a.add_argument("--texte","--sans-interface",dest="texte",action="store_true",help="simuler sans Qt")
-    a.add_argument("--secondes",type=float,default=0,help="secondes propres à simuler en mode texte")
-    a.add_argument("--sortie",help="sauvegarde JSON du résultat")
-    o=a.parse_args()
-    fichiers=[x for x in (o.fichier,o.desktop,o.jouer) if x]
-    if len(fichiers)>1:a.error("Un seul fichier de partie")
-    fichier=fichiers[0] if fichiers else None
-    if o.texte:
+    a = argparse.ArgumentParser(prog="python3 -m vaisseau", description="Le vaisseau : la carrière, et des exercices hors carrière.")
+    a.add_argument("--graine", help="rejoue une situation précise ; sinon elle est tirée au sort")
+    a.add_argument("--jouer", nargs="?", const="", metavar="FICHIER", help="joue la carrière dans la page, avec pause active ; FICHIER : la partie à reprendre, ou à créer")
+    a.add_argument("--desktop", nargs="?", const="", metavar="FICHIER", help="ouvre la vue 3D de la même carrière ; Qt est requis")
+    a.add_argument("--combat", action="store_true", help="exercice de combat hors carrière, dans le terminal")
+    a.add_argument("--abordage", choices=BUTS, help="exercice d'abordage hors carrière : ce que veulent les assaillants")
+    a.add_argument("--assaut", choices=("station", "otages"), help="exercice d'assaut hors carrière : c'est vous qui entrez")
+    a.add_argument("--force", type=int, choices=range(4), default=0, help="force des automates pour --abordage et --assaut")
+    a.add_argument("--techno", choices=TECHNOS, default="fusion", help="technologie de bord pour --combat")
+    a.add_argument("--ia", choices=IAS, default="militaire", help="IA de bord pour --combat")
+    a.add_argument("--adversaire", choices=ADVERSAIRES, default="chasseur", help="vaisseau rencontré pour --combat")
+    a.add_argument("--cyber", choices=CYBERS, default="hacker", help="spécialistes du piratage à bord pour --combat")
+    a.add_argument("--armes", choices=ARMEMENTS, default="missiles", help="ce que porte l'adversaire de --combat")
+    a.add_argument("--vaisseau", metavar="FICHIER", help="fait l'exercice de combat avec un vaisseau sauvegardé au chantier")
+    a.add_argument("--plan", nargs="?", const="", metavar="FICHIER",
+                   help="banc hors carrière : montre un vaisseau sauvegardé ; sans fichier, La Parole")
+    a.add_argument("--port", type=int, default=0, help="port de la page graphique")
+    a.add_argument("--sans-navigateur", action="store_true", help="n'ouvre pas le navigateur")
+    o = a.parse_args()
+    if o.desktop is not None:
+        from .desktop_3d import main as voir_3d
+        args = ["--graine", o.graine or "parole"]
+        if o.desktop:
+            args = [o.desktop, *args]
+        return voir_3d(args)
+    if o.jouer is not None:
+        from .jeu import Jeu
+        from .serveur import lancer
         try:
-            p=Partie3D.charger(fichier) if fichier else Partie3D.nouvelle(o.graine)
-            if o.secondes:
-                if not 0<o.secondes<=3600:a.error("Durée : 0 à 3600 secondes")
-                p.avancer(o.secondes)
-            if o.sortie:p.sauver(o.sortie)
-            print(json.dumps(p.sim.tableau(),ensure_ascii=False,indent=2))
-        except (ValueError,OSError,KeyError,TypeError) as e:a.error(str(e))
-        return 0
-    if o.secondes or o.sortie:a.error("--secondes et --sortie nécessitent --texte")
-    try:
-        from .desktop_3d import main as lancer
-    except ModuleNotFoundError as e:
-        if e.name=="PySide6":a.error("Installer Qt : python -m pip install -r requirements-desktop.txt")
-        raise
-    return lancer(([fichier] if fichier else [])+["--graine",o.graine])
+            jeu = Jeu(o.jouer or None, o.graine or "parole", accueil=not o.jouer)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as erreur:
+            a.error(f"{o.jouer} n'est pas une partie que l'on puisse reprendre. {erreur}")
+        return lancer(None, o.port, not o.sans_navigateur, jeu=jeu)
+    bord = None
+    if o.vaisseau:
+        try:
+            bord = armer(o.vaisseau)
+        except SauvegardeIllisible as erreur:
+            a.error(str(erreur))
+    graine = o.graine or secrets.token_hex(3)
+    if o.abordage or o.assaut:
+        from .serveur import EXEMPLE
+        d, cyber = ouvrir(o.vaisseau or EXEMPLE), bord[1]["cyber"] if bord else o.cyber
+        if o.assaut:
+            options = {**equiper(d)[1], "cyber": cyber}
+
+            def drones():
+                combat = Combat(equiper(d)[0], o.techno, o.ia, "drones", **options, profil=groupe(d, options["drones"]), armes=armement(graine))
+                print(f"Ils portent {ARMEMENTS[combat.armes]['texte']}.")
+                jouer_combat(combat, quittable=False)
+                return combat, d
+            fin, civils, impacts, *_ = mener(d, options, o.force, graine, o.assaut == "otages", drones)
+            print({"prise": "Place prise", "rendue": "La place s'est rendue", "repoussee": "Assaut repoussé", "abandonnee": "Repli"}[fin] + f". Civils morts : {civils}. Impacts reçus : {impacts}.")
+        else:
+            jouer_abordage(Abordage(d, o.abordage, o.force, graine, cyber))
+    elif o.combat and bord:
+        print(f"{bord[2]['nom']} : {bord[2]['resume']}.")
+        jouer_combat(Combat(bord[0], o.techno, o.ia, o.adversaire, **bord[1], armes=o.armes))
+    elif o.combat:
+        jouer_combat(Combat(Partie(graine), o.techno, o.ia, o.adversaire, o.cyber, armes=o.armes))
+    elif o.plan is not None:
+        from .serveur import EXEMPLE, lancer
+        fichier = o.plan or EXEMPLE
+        try:
+            lire_plan(fichier)
+        except SauvegardeIllisible as erreur:
+            a.error(str(erreur))
+        lancer(None, o.port, not o.sans_navigateur, fichier)
+    else:
+        from .jeu import Jeu
+        from .serveur import lancer
+        jeu = Jeu(None, o.graine or "parole", accueil=True)
+        return lancer(None, o.port, not o.sans_navigateur, jeu=jeu)
 
 
-if __name__=="__main__":
-    raise SystemExit(main())
+if __name__ == "__main__":
+    main()

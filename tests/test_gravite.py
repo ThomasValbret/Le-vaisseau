@@ -3,6 +3,7 @@ import unittest
 from math import exp, inf
 
 from chantier import gravite as G
+from chantier import pesanteur as PS
 from chantier import vie
 from chantier.carriere import Carriere
 from chantier.interface import executer
@@ -102,7 +103,7 @@ class VieEnVol(unittest.TestCase):
         self.assertIn("Freinage", self.lire("vol 75 4,3"))
         self.assertRegex(self.lire("vol 25 6,4"), r"0\.\d+ Pa")
         self.assertIn("0.00 Pa", self.lire("vol 50 6,4"))
-        self.assertIn("12 s", self.lire("chemin 4,3 8,7"))
+        self.assertIn("18 s", self.lire("chemin 4,3 8,7"))  # sans bottes, tant que la technique n'est pas sue
         self.assertEqual(avant, self.c.exporter())
 
     def test_sieges_controles_au_depart(self):
@@ -115,7 +116,16 @@ class VieEnVol(unittest.TestCase):
         self.assertIsNone(self.c.mission)
 
     def test_bottes_et_taches(self):
+        self.assertFalse(G.bottes(self.c))
+        self.c.bord.etats["bottes_magnetiques"] = 2
+        PS.equiper(self.c)
+        self.c.vie.setdefault("gravite", {})["bottes"] = True
+        self.assertFalse(G.bottes(self.c))  # le drapeau seul n'autorise rien
+        sans = vie.besoins(self.c)
+        PS.fabriquer_bottes(self.c, 1)
+        self.lire("bottes oui")
         normal = vie.besoins(self.c)
+        self.assertLess(normal["pieces"], sans["pieces"])
         self.lire("bottes non")
         self.assertGreater(vie.besoins(self.c)["pieces"], normal["pieces"])
         self.assertEqual(vie.besoins(self.c)["radio"], normal["radio"])

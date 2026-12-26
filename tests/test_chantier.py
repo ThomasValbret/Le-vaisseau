@@ -492,6 +492,8 @@ class MisesAJour(unittest.TestCase):
             with self.assertRaises(Interdit):
                 c.sortir()
             c.partir()
+            if any("Impact" in texte for _, texte in c.journal):
+                continue  # rare : un débris a frappé dès l'aller, il y a déjà de quoi réparer
             with self.assertRaisesRegex(Interdit, "Rien"):
                 c.sortir()
             c.vaisseau.frapper((3, 2), 1000)
@@ -811,6 +813,20 @@ class Succession(unittest.TestCase):
         c.recruter("machines", 5)
         self.assertEqual(c.empechements(), [])
 
+    def test_en_vol_un_equipage_mort_n_invente_pas_de_capitaine(self):
+        c = Carriere()
+        c.choisie = c.mission_suivante()
+        c.partir()
+        self.assertTrue(c.mission)
+        while c.equipage:
+            c.mourir(next(iter(c.equipage)), "anoxie")
+        ancien = c.capitaine["nom"]
+        lignes = c.mourir(None, "anoxie cérébrale prolongée")
+        self.assertEqual(c.capitaine["nom"], ancien)
+        self.assertFalse(c.equipage)
+        self.assertTrue(any("Plus personne ne peut prendre le commandement" in x for x in lignes))
+        self.assertFalse(any("prend le commandement" in x for x in lignes))
+
     def test_la_mort_d_un_ami_se_reproche(self):
         c = Carriere()
         c.vie["liens"][V._cle("Lin", "Jun")] = 60
@@ -876,7 +892,8 @@ class CarriereComplete(unittest.TestCase):
         self.sans_blocage(2)
 
     def test_acte_termine_et_promotion(self):
-        c, _ = self.jouer(0)
+        # Le monde intercale ses propres missions : leur nombre dépend de la date, donc de la vitesse du vaisseau.
+        c, _ = self.jouer(0, tours=12)
         self.assertEqual(c.acte, 4)  # l'escorte demande d'agrandir le vaisseau
         self.assertGreaterEqual(c.rang, 1)
 

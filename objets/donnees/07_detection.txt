@@ -3,7 +3,7 @@ S | central_detection | Central de détection | fusion_donnees, +infrarouge_froi
 S | poste_leurres | Poste de conduite des leurres | leurres_calibres, +leurres_algorithmes, +signature_mouvante, +alerte_illumination | on y joue six vaisseaux à la fois [leurres+12]
 S | module_ombre | Local du module de furtivité | module_furtif, +signature_mouvante, +radiateurs_orientables | un grand interrupteur, et le silence [discretion+12]
 M | banc_signature | Banc de mesure des signatures | analyse_signaux, +leurres_calibres, +polarimetrie | se regarder comme l'ennemi nous voit [leurres+6 discretion+3] dans=poste_leurres
-M | calculateur_leurres | Calculateur de rôles | leurres_algorithmes, +signature_mouvante, +calcul_neuromorphique | tire au sort qui sera le vaisseau [leurres+10] dans=poste_leurres
+M | calculateur_leurres | Calculateur de rôles | leurres_algorithmes, +signature_mouvante, +calcul_neuromorphique, +faux_temoins_parfaits | tire au sort qui sera le vaisseau [leurres+10] dans=poste_leurres
 M | trieur_echos | Trieur d'échos | discrimination_ia, +polarimetrie, +detecteur_sillage | attend que le faux se trompe [capteurs+8] dans=central_detection
 M | sirene_illumination | Sirène d'illumination | alerte_illumination, +ecoute_emissions, +contre_autodirecteur | trois notes : radar, laser, munition [securite+5] dans=pilotage
 P | detecteur_humain | Opérateur de détection | infrarouge_froid, +radar_balayage, +ecoute_emissions, +maser_poursuite, +detecteur_sillage | distingue un cargo d'un menteur [capteurs+8] specialite=navigation

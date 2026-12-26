@@ -1,45 +1,45 @@
 # Vivant : survie, agronomie, médecine, génétique, corps
 X | tuile:recycleur | Recycleur d'air | membranes_air, +epuration_catalytique, +cycle_carbone |
 X | tuile:serre | Serre | serre, +aeroponie, +agronomie_precision, +photosynthese_amelioree |
-X | tuile:medical | Lit médical | reanimation, +telemedecine, +medecine_personnalisee |
+X | tuile:medical | Lit médical | reanimation, +telemedecine, +medecine_personnalisee, +banques_organes_clones, +serum_longevite |
 X | objet:trousse_secours | Trousse de secours | colle_tissulaire, +sang_synthetique |
 X | objet:jardin | Jardin sous cloche | jardin_commun, +signaux_vegetaux |
 X | objet:exosquelette | Exosquelette de travail | exosquelettes, +prothese_sensible |
 X | implant:prothese_sensible | Prothèse sensible | prothese_sensible, +consentement_corps |
-X | implant:interface_nerveuse | Interface nerveuse | interface_nerveuse, +consentement_corps |
-X | implant:neuromodulation | Neuromodulation | neuromodulation, +douleur_ciblee |
+X | implant:interface_nerveuse | Interface nerveuse | interface_nerveuse, +consentement_corps, +cerveaux_relies |
+X | implant:neuromodulation | Neuromodulation | neuromodulation, +douleur_ciblee, +dressage_neural |
 X | implant:endurance_g | Endurance aux accélérations | endurance_g, +facteurs_croissance |
-X | implant:langage_silencieux | Langage silencieux | langage_silencieux, +imagerie_neuronale |
+X | implant:langage_silencieux | Langage silencieux | langage_silencieux, +imagerie_neuronale, +cerveaux_relies |
 X | implant:sens_magnetique | Sens magnétique | sens_magnetique, +retour_corps |
 X | implant:sommeil_reduit | Sommeil réduit | sommeil_reduit, +retour_corps |
 X | implant:retine_artificielle | Rétine artificielle | retine_artificielle, +retour_corps |
-X | implant:implant_cortical | Implant cortical | implant_cortical, +imagerie_neuronale |
-X | implant:memoire_assistee | Mémoire assistée | memoire_assistee, +corps_temoin |
-X | implant:lien_ia | Lien avec une IA | lien_ia, +empathie_assistee |
-X | implant:sang_oxygene | Sang à haute réserve | sang_oxygene, +sang_synthetique |
-X | implant:peau_blindee | Peau blindée | peau_blindee, +regeneration_tissus |
+X | implant:implant_cortical | Implant cortical | implant_cortical, +imagerie_neuronale, +obeissance_implantee |
+X | implant:memoire_assistee | Mémoire assistée | memoire_assistee, +corps_temoin, +dressage_neural |
+X | implant:lien_ia | Lien avec une IA | lien_ia, +empathie_assistee, +esprit_unique_equipage |
+X | implant:sang_oxygene | Sang à haute réserve | sang_oxygene, +sang_synthetique, +chimeres_vide |
+X | implant:peau_blindee | Peau blindée | peau_blindee, +regeneration_tissus, +soldats_augmentes |
 X | piece:poumon | Poumon de quartier | bassins_algues, +cycle_carbone, +epuration_catalytique |
 X | piece:citerne | Citerne et recyclerie d'eau | purification_membranaire, +recycleur_solide |
 X | piece:ferme | Ferme étagée | aeroponie, +sol_martien, +agronomie_precision, +pollinisateurs |
-X | piece:soins | Maison de soins et maternité | medecine_personnalisee, +diagnostic_souffle, +vaccins_minute |
-X | piece:clinique | Clinique des corps | consentement_corps, +prothese_sensible, +retour_corps, +esthetique_corps |
-X | piece:sauvage | Jardin sauvage | symbioses_racinaires, +lichens_pionniers, +pollinisateurs |
-X | equipement:oncologie | Salle de thérapie des cancers | therapie_genique, +antidote_radiation |
-X | equipement:couveuses | Couveuses à pesanteur | natalite_espace, +ectogenese |
+X | piece:soins | Maison de soins et maternité | medecine_personnalisee, +diagnostic_souffle, +vaccins_minute, +medecin_souverain |
+X | piece:clinique | Clinique des corps | consentement_corps, +prothese_sensible, +retour_corps, +esthetique_corps, +banques_organes_clones, +foetus_modeles, +serum_longevite, +panacee_calculee, +lignees_optimisees_ia |
+X | piece:sauvage | Jardin sauvage | symbioses_racinaires, +lichens_pionniers, +pollinisateurs, +chimeres_vide |
+X | equipement:oncologie | Salle de thérapie des cancers | therapie_genique, +antidote_radiation, +genomes_concus_ia |
+X | equipement:couveuses | Couveuses à pesanteur | natalite_espace, +ectogenese, +foetus_modeles, +lignees_optimisees_ia |
 S | abri_tempete | Abri à tempête | abri_tempete, +bouclier_eau, +polyethylene | trois jours à dix dans un placard [radiation+15 securite+4]
-S | salle_algues | Bassins d'algues | bassins_algues, +cycle_carbone | l'air a un goût de vase [air+10 nourrit+3 moral-1]
-S | dortoir_froid | Dortoir d'hibernation | hibernation_partielle, +cryoprotecteurs, +cryogenie_medicale | la moitié du bord dort trois mois [rations+20 fatigue-5 moral-3]
-S | caveau_cryo | Caveau cryogénique | cryopreservation, +cryoprotecteurs | on n'y est ni mort ni vivant [rations+10 soin+8]
-S | jardin_clos | Jardin en circuit clos | ecosysteme_clos, +microbiome_bord, +pollinisateurs, +ecologie_ensemencement | un petit monde qui se nourrit seul [air+15 eau+10 nourrit+12 moral+5]
-S | cuves_viande | Cuves à viande | viande_cultivee, +proteines_cellulaires, +gout_reconstitue | du poulet sans poulet [rations+8 moral+3]
-S | elevage | Élevage d'insectes | elevage_insectes | croustillant, dit le cuisinier [rations+6 moral-1]
-S | grainetheque | Graineterie | banque_semences, +bibliotheque_genomes, +cereales_perennes | la Terre dans des enveloppes [nourrit+4 appuis+2]
-S | bloc_operatoire | Bloc opératoire | chirurgie_robotisee, +telemedecine, +chirurgie_sas | opérer pendant une manœuvre [soin+12]
-S | salle_organes | Salle des organes | organes_imprimes, +regeneration_tissus, +biofabrication | un foie en neuf jours [soin+15]
-S | laboratoire_genes | Laboratoire de génétique | enzymes_dessinees, +vecteurs_surs, +repliement_proteines, +biosecurite | derrière deux portes et un serment [soin+5 apprentissage+6]
-S | cabinet_corps | Cabinet des corps | consentement_corps, +retour_corps, +implant_cortical | poser, régler, et surtout retirer [soin+4]
+S | salle_algues | Bassins d'algues | bassins_algues, +cycle_carbone, +souches_extremophiles, +organismes_outils | l'air a un goût de vase [air+10 nourrit+3 moral-1]
+S | dortoir_froid | Dortoir d'hibernation | hibernation_partielle, +cryoprotecteurs, +cryogenie_medicale, +sang_froid_hibernant, +cryosommeil_guide_ia | la moitié du bord dort trois mois [rations+20 fatigue-5 moral-3]
+S | caveau_cryo | Caveau cryogénique | cryopreservation, +cryoprotecteurs, +sang_froid_hibernant, +cryosommeil_guide_ia | on n'y est ni mort ni vivant [rations+10 soin+8]
+S | jardin_clos | Jardin en circuit clos | ecosysteme_clos, +microbiome_bord, +pollinisateurs, +ecologie_ensemencement, +monde_ensemence | un petit monde qui se nourrit seul [air+15 eau+10 nourrit+12 moral+5]
+S | cuves_viande | Cuves à viande | viande_cultivee, +proteines_cellulaires, +gout_reconstitue, +viande_vivante | du poulet sans poulet [rations+8 moral+3]
+S | elevage | Élevage d'insectes | elevage_insectes, +viande_vivante | croustillant, dit le cuisinier [rations+6 moral-1]
+S | grainetheque | Graineterie | banque_semences, +bibliotheque_genomes, +cereales_perennes, +monde_ensemence | la Terre dans des enveloppes [nourrit+4 appuis+2]
+S | bloc_operatoire | Bloc opératoire | chirurgie_robotisee, +telemedecine, +chirurgie_sas, +essais_humains_acceleres, +medecin_souverain | opérer pendant une manœuvre [soin+12]
+S | salle_organes | Salle des organes | organes_imprimes, +regeneration_tissus, +biofabrication, +corps_machines_vivants | un foie en neuf jours [soin+15]
+S | laboratoire_genes | Laboratoire de génétique | enzymes_dessinees, +vecteurs_surs, +repliement_proteines, +biosecurite, +essais_humains_acceleres, +souches_extremophiles, +genomes_concus_ia, +panacee_calculee | derrière deux portes et un serment [soin+5 apprentissage+6]
+S | cabinet_corps | Cabinet des corps | consentement_corps, +retour_corps, +implant_cortical, +obeissance_implantee | poser, régler, et surtout retirer [soin+4]
 S | salle_partage | Salle de l'esprit commun | esprit_collectif, +empathie_assistee, +lien_ia | dix personnes, une seule décision [apprentissage+15 autorite-10 temoignage-10]
-S | crypte_copies | Crypte des copies | copie_partielle, +transfert_esprit, +memoire_adn | les voix de ceux qui sont partis [moral+3 temoignage-8]
+S | crypte_copies | Crypte des copies | copie_partielle, +transfert_esprit, +memoire_adn, +copies_travailleuses | les voix de ceux qui sont partis [moral+3 temoignage-8]
 M | nez_air | Nez à fuites | detection_fuites, +odorat_artificiel, +biocapteurs | sent la panne avant nous [securite+5 air+2] dans=recycleur
 M | brumisateur | Brumisateur d'incendie | brouillard_fin, +extinction_vide | éteint sans noyer l'électronique [securite+6] dans=cloison
 M | lampes_jour | Lampes de jour | lumiere_circadienne, +air_personnalise | six heures du matin existe encore [fatigue-5 moral+2] dans=dortoir

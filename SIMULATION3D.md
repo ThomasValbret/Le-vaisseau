@@ -1,3 +1,11 @@
+# Simulation 3D — moteur physique de la carrière
+
+Sur cette branche, la carrière historique reste le jeu. `Simulation3D` tient le plan converti, l'air, l'énergie, la chaleur, les portes et le vol du même bord. `Partie3D` n'est qu'un banc. Lancement : `python3 -m vaisseau --jouer` pour la page, `python3 -m vaisseau --desktop` pour la vue 3D de la même carrière. Voir [docs/integration-hybride/README.md](docs/integration-hybride/README.md).
+
+Le texte ci-dessous décrit le banc 3D tel qu'il était sur le `main` dépouillé. Il n'est pas la règle de lancement de cette branche.
+
+---
+
 # Le Vaisseau — moteur actif 3D
 
 Décision du responsable (25 décembre 2026) : le moteur historique est archivé, les nouvelles fonctionnalités sont développées pour le moteur 3D. Ne pas introduire de double simulation de la vie à bord.

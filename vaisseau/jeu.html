@@ -57,6 +57,7 @@ td.n,th.n{text-align:right}
 .t-composant{border-color:#7f8aa3}.t-arme{border-color:#ff7d5c}.t-defense{border-color:#6bbfae}.t-detecteur{border-color:#6fa8ff}.t-furtivite{border-color:#b48ee6}.drone button.mort{opacity:.45;text-decoration:line-through}
 .buste{image-rendering:pixelated;flex:none;background:#0d0f14;border-radius:4px}.cale td{vertical-align:middle}.qui{display:flex;gap:8px;align-items:center}
 #combat{grid-template-columns:minmax(0,1fr) minmax(0,1.02fr);grid-template-rows:minmax(0,1fr) auto}
+body:has(#combat:not([hidden])) #bord{min-height:42vh}
 #combat .gauche{display:grid;grid-template-rows:minmax(0,1fr) auto minmax(0,190px);gap:8px;min-height:0}
 #combat .panneaux{overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start}
 #combat .panneaux>.large{grid-column:1/-1}#combat .panneaux .bloc{overflow:visible}#combat th{position:static}
@@ -74,7 +75,7 @@ td.n,th.n{text-align:right}
 </header>
 <main id="bord" class="ecran">
   <div class="vue" id="vue"><canvas id="carte" tabindex="0" role="img" aria-label="Plan du vaisseau et position de chacun"></canvas><div id="menu" hidden></div>
-    <div class="zoom"><button type="button" data-zoom="-" aria-label="Dézoomer">−</button><button type="button" data-zoom="+" aria-label="Zoomer">+</button><button type="button" data-zoom="0">Tout voir</button></div></div>
+    <div class="zoom"><div id="etages" class="ligne" hidden><button type="button" data-etage="-1" aria-label="Étage du dessous">▼</button><span></span><button type="button" data-etage="1" aria-label="Étage du dessus">▲</button></div><button type="button" data-zoom="-" aria-label="Dézoomer">−</button><button type="button" data-zoom="+" aria-label="Zoomer">+</button><button type="button" data-zoom="0">Tout voir</button></div></div>
   <aside class="cote"><div class="onglets" id="onglets"></div><div class="bloc" id="panneau"></div></aside>
   <div class="bas"><div class="bloc" id="decision"></div><div class="bloc"><h2>Fil du bord</h2><div class="fil" id="fil" role="log"></div></div></div>
 </main>
@@ -101,6 +102,7 @@ td.n,th.n{text-align:right}
 <script src="/quai.js"></script>
 <script src="/cameras.js"></script>
 <script src="/ondes.js"></script>
+<script src="/passerelle.js"></script>
 <script src="/jeu.js"></script>
 </body>
 </html>

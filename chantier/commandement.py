@@ -9,6 +9,7 @@ from math import ceil, floor
 from . import allegeance as A
 from . import contenu as C
 from . import dossiers as D
+from . import infirmerie as INF
 from . import histoire as H
 from . import personnes as PE
 from . import relations as R
@@ -83,7 +84,7 @@ def _qualite(c, nom):
 
 
 def _valide(c, nom):
-    return nom in c.equipage and c.equipage[nom].get("repos", 0) <= c.jour
+    return nom in c.equipage and not INF.malade(c, nom)
 
 
 def domaine(c, cle):

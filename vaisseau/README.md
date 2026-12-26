@@ -1,5 +1,3 @@
-> **Moteur historique archivé.** Voir [SIMULATION3D.md](../SIMULATION3D.md) pour la partie native active. Le contenu ci-dessous sert à la migration des fonctionnalités.
-
 # Mode d'emploi du prototype
 
 Vous commandez un cargo qui doit freiner pour se mettre en orbite de Cérès, en 2155. Un module tombe en panne, puis un message arrive. Il est peut-être faux. Une partie dure de 8 à 10 quarts de 6 heures.
@@ -12,8 +10,9 @@ Il faut Python 3.11 ou plus récent, et rien d'autre. Depuis la racine du dépô
 python3 -m vaisseau              # page graphique, situation tirée au sort
 python3 -m vaisseau --graine 2   # rejoue toujours la même situation
 python3 -m vaisseau --jouer partie.json   # joue la carrière à bord, en tuiles
+python3 -m vaisseau --desktop             # vue 3D de la même carrière
+python3 -m vaisseau.desktop               # client Qt 2D de la même carrière
 python3 -m vaisseau --plan       # visite La Parole, le vaisseau en tuiles
-python3 -m vaisseau --texte      # dans le terminal, sans graphisme
 python3 -m vaisseau --combat     # exercice de combat dans le terminal
 ```
 
@@ -35,6 +34,10 @@ Le capitaine ne voit de l'intérieur que ce que montrent les caméras, et ce qu'
 Les types viennent de `objets/` : certaines voient dans le noir, dans la fumée ou à travers une cloison, tiennent sans courant, se logent dans une machine, ou suivent quelqu'un.
 
 Le constructeur ne filme que les locaux de travail. L'onglet Caméras permet d'en poser et d'en déposer à quai, de les tourner et de les couper partout. Filmer un lieu privé, où l'on dort, se lave ou se soigne, coûte la confiance de l'équipage. Sur un vaisseau militaire (l'ONU, ou au service d'un camp), filmer un lieu collectif ne gêne personne. Un équipage corsaire ou pirate le prend mal, moitié moins qu'un lieu privé, et le bord réagit le jour où il change de pavillon. Sans courant, ou sans passerelle ni transmissions, il n'y a plus d'images. Pendant un abordage, seuls les locaux filmés annoncent les automates.
+
+### Commander ses gens
+
+À quai, l'onglet Recruter montre le vivier du port : les formations, une appréciation et le prix, en influence ou en crédits. Le dossier de chacun permet de l'entraîner, de lui confier un poste que votre grade ouvre, de le punir ou de le renvoyer. L'appeler ou aller le voir, c'est lui parler : il peut alors se confier, et ce qu'il dit s'ajoute au dossier. L'onglet Commandement montre votre grade, le suivant, ce qui reste à punir et qui relaie vos ordres. Les règles sont dans [docs/equipage_et_commandement.md](../docs/equipage_et_commandement.md), l'affichage dans `passerelle.py` et `passerelle.js`.
 
 ### Radio et occasions
 

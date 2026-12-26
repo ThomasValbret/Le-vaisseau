@@ -10,6 +10,7 @@ Quand on regarde le bord, chacun a aussi des envies qui montent d'heure en heure
 ou accélérer le temps donne la même partie.
 """
 
+from . import infirmerie as INF
 from . import personnel as P
 from . import personnes as PE
 from . import vie as V
@@ -138,7 +139,7 @@ def _incident(c, s, noms, m):
         return
     n = noms[tirage(c.graine, "qui", c.jour, s) % len(noms)]
     if k in ("eau", "hygiene"):
-        c.equipage[n]["repos"] = max(c.equipage[n].get("repos", 0), c.jour + P.repos(c, n, 3))
+        INF.marquer(c, n, P.repos(c, n, 3))
         c.noter(f"{n} est malade. " + ("L'eau en est la cause." if k == "eau" else "On se lave mal, et cela finit par une infection."))
     elif k in ("compagnie", "intimite") and len(noms) > 1:
         autre = [x for x in noms if x != n][tirage(c.graine, "autre", c.jour, s) % (len(noms) - 1)]

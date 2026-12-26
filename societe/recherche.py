@@ -12,6 +12,7 @@ from technologies.catalogue import CAMPS, TECHNOS
 from technologies.monde import LIEUX as PORTS
 from technologies.principes import heurts
 
+from . import doctrines as DO
 from . import habitats as B
 from . import politiques as P
 from . import querelles as Q
@@ -48,14 +49,80 @@ def _borne(x, bas, haut):
     return max(bas, min(haut, x))
 
 
+# Où chaque monde a ses grandes installations : on y trouve plus volontiers ce qui s'y pratique tous les jours.
+POLES = {
+    "Terre": ("medecine", "ia", "calcul", "societe"), "Mars": ("colonies", "propulsion", "agronomie", "structure", "fabrication", "genetique", "survie"),
+    "Lune": ("physique", "capteurs", "energie", "eva"), "Ceinture": ("extraction", "geologie", "robotique", "materiaux"), "Vénus": ("chaleur",),
+}
+POLE = 2.4
+# Ce que l'absence de règles accélère, axe par axe.
+SANS_REGLE = {
+    "bioethique": ("medecine", "genetique", "corps"), "technoethique": ("armement", "drones", "guerre_electronique", "equipe_rouge", "energie", "cryptographie"),
+    "ia": ("ia", "robotique", "calcul"),
+}
+CACHE = 0.12  # ce qu'un programme dont on ne parle pas met sur la table, pour qui n'a pas de laboratoire
+
+
+def _sans_scrupules(s, o):
+    """Un État, une entreprise ou une église que rien n'arrête peut chercher sans le dire."""
+    return org(s, o).genre in ("etat", "culte", "corporation") and 0 in (DO.niveau(s, o, "bioethique"), DO.niveau(s, o, "technoethique"))
+
+
+def _ethique(s, o, d):
+    """De 0,85 (règles strictes) à 1,6 (aucune) : ce que les scrupules de cette entité font à ce domaine."""
+    k = 1.0
+    for axe, domaines in SANS_REGLE.items():
+        n = DO.niveau(s, o, axe)
+        if d in domaines and n is not None:
+            k *= (1.6, 1.25, 1.0, 0.85)[n]
+    return k
+
+
 def _chercheurs(s):
     """[(organisme, poids)] : ce que chacun met dans la recherche, en savoir, en argent et en poids politique."""
     v = []
     for o, e in s["orgs"].items():
         g = GENRES[org(s, o).genre]
-        if g.savoir:
-            v.append((o, g.savoir / 100 * (0.15 + e["caisse"] / 60) * (0.4 + e["influence"] / 80)))
+        savoir = g.savoir / 100 or (CACHE if _sans_scrupules(s, o) else 0)
+        if savoir:
+            ligne = DO.niveau(s, o, "recherche")
+            v.append((o, savoir * (0.15 + e["caisse"] / 60) * (0.4 + e["influence"] / 80) * (1, 0.75, 1, 1.25, 1.5)[0 if ligne is None else ligne + 1]))
     return v
+
+
+def _installations(s, chercheurs):
+    """{organisme: {lieu: part}} : la moitié au siège, le reste dans les villes que l'on tient."""
+    villes = {}
+    for h in s["habitats"].values():
+        o = B.maison(s, h["proprio"])
+        if h["region"] in PORTS:
+            v = villes.setdefault(o, {})
+            v[h["region"]] = v.get(h["region"], 0) + 1
+    parts = {}
+    for o, _ in chercheurs:
+        siege, v = org(s, o).lieu, villes.get(o, {})
+        x = {l: 0.5 * n / sum(v.values()) for l, n in v.items()}
+        x[siege] = x.get(siege, 0) + (0.5 if v else 1)
+        parts[o] = x
+    return parts
+
+
+def _budgets(s, chercheurs):
+    """{lieu: {domaine: budget}} : ce qui se dépense vraiment, là où sont les bancs d'essai."""
+    budgets = {l: dict.fromkeys(DOMAINES, 0.0) for l in PORTS}
+    parts = _installations(s, chercheurs)
+    for o, n in chercheurs:
+        siens = [d for d in org(s, o).domaines if d in DOMAINES] or [d for x in SANS_REGLE if DO.niveau(s, o, x) == 0 for d in SANS_REGLE[x]]
+        for l, part in parts[o].items():
+            if l in budgets:
+                for d in siens:
+                    budgets[l][d] += n * part / len(siens) * _ethique(s, o, d)
+    for l in PORTS:
+        ecole_ = (s["peuples"][l]["education"] / 50) ** 1.5
+        murs = 1 + 0.12 * (DO.ici(s, l, "infrastructures") - 1.5) + 0.15 * min(4, s["effets"].get(l, {}).get("laboratoire", 0))
+        for d in DOMAINES:
+            budgets[l][d] = round(budgets[l][d] * ecole_ * murs * (POLE if d in POLES[l] else 1), 4)
+    return budgets
 
 
 def ecole(s):
@@ -77,11 +144,8 @@ def mesurer(s, m):
             publique += n / pese * {"recherche": 0.5, "brevets_ouverts": 0.5, "recherche_maison": 0.35, "licences": 0.3, "secret": -0.35, "censure": -0.25}.get(p, 0)
             for d, k in ORIENTE.get(p, {}).items():
                 lois[d] += k * n / pese
-    argent = dict.fromkeys(DOMAINES, 0.0)
-    for o, n in chercheurs:
-        siens = [d for d in org(s, o).domaines if d in argent]
-        for d in siens:
-            argent[d] += n / len(siens)
+    budgets = _budgets(s, chercheurs)
+    argent = {d: sum(b[d] for b in budgets.values()) for d in DOMAINES}
     moyen = sum(argent.values()) / len(argent) or 1
     peur = max(m["hostilite"].values(), default=0)
     manque = dict.fromkeys(DOMAINES, 0.0)
@@ -111,7 +175,7 @@ def mesurer(s, m):
     s["recherche"] = {
         "vitesse": round(_borne(causes["école"] * causes["argent"] * causes["politiques"], 0.35, 2.5), 3), "causes": {k: round(v, 2) for k, v in causes.items()}, "krach": krach,
         "domaines": domaines, "camps": camps, "freins": freins, "acquis": s.get("recherche", {}).get("acquis", 0),
-        "lieux": {l: sum(n for o, n in chercheurs if org(s, o).lieu == l) * (s["peuples"][l]["education"] / 50) ** 1.5 * (1 + 0.15 * min(4, s["effets"].get(l, {}).get("laboratoire", 0))) for l in PORTS},
+        "budgets": budgets, "lieux": {l: round(sum(b.values()), 4) for l, b in budgets.items()},
     }
 
 
@@ -140,7 +204,14 @@ def elan(s, id_):
 def berceau(s, id_, r):
     """Pour Monde.berceau : là où l'on cherche, où l'on est instruit, et où quelqu'un connaît déjà le domaine."""
     d = TECHNOS[id_].domaine
-    return r.choices(PORTS, [(0.05 + s["recherche"]["lieux"][l]) ** 0.7 * (1 + sum(d in org(s, o).domaines for o in au(s, l))) for l in PORTS])[0]
+    return r.choices(PORTS, chances(s, d))[0]
+
+
+def chances(s, d):
+    """Le poids de chaque monde pour une découverte de ce domaine."""
+    x = s["recherche"]
+    part = {l: x["budgets"][l][d] / (sum(x["budgets"][l].values()) or 1) for l in PORTS}  # la place de ce domaine chez chacun
+    return [(0.02 + x["lieux"][l]) ** 0.8 * (0.04 + part[l]) * (POLE if d in POLES[l] else 1) for l in PORTS]
 
 
 # --- Le retour -----------------------------------------------------------------------------

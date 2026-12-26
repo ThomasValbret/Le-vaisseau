@@ -2,7 +2,7 @@
 S | chambre_sel | Chambre à eau salée | fusee_sel_nucleaire, +vectorisation | elle ne s'éteint pas, elle se vide [poussee+22 securite-6]
 S | plateau_poussee | Plateau et amortisseurs | impulsion_externe, +amortisseurs_poussee | toute la coque fait un bruit de cloche [poussee+26 fatigue+4 masse+10] politique=nucleaire
 S | mature_poussee | Mât de grande voile | voile_laser, +photons_recycles, +voile_micro_ondes, +films_minces | des kilomètres de reflet, quelques grammes au mètre [poussee+9 discretion-10]
-S | chambre_annihilation | Chambre à annihilation | fusee_photonique, +moteur_faisceau_antimatiere, +piegeage_antimatiere | un miroir que l'on ne regarde pas [poussee+18 securite-14]
+S | chambre_annihilation | Chambre à annihilation | fusee_photonique, +moteur_faisceau_antimatiere, +piegeage_antimatiere, +usine_antimatiere_autonome | un miroir que l'on ne regarde pas [poussee+18 securite-14]
 S | cage_trou_noir | Cage du trou noir | moteur_trou_noir, +magnetosphere_artificielle | rien ne la tient vraiment, on la suit [energie+32 masse+20 securite-18]
 S | salle_cuves | Salle des cuves | cuve_immersion, +respiration_liquide, +endurance_g | l'équipage flotte pendant que la coque gémit [endurance_g+60 masse+4]
 M | fauteuil_moule | Fauteuils moulés | siege_moule, +materiaux_memoire, +amortisseurs_poussee | le vôtre ne va à personne d'autre [endurance_g+25] dans=pilotage

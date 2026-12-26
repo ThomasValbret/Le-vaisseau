@@ -68,12 +68,28 @@ class Desktop(unittest.TestCase):
 
     def test_repas_et_incendie(self):
         self.f.nouvelle("incendie")
-        self.assertTrue(self.f.e["objets"]["feux"])
+        # Le feu n'est listé que s'il est vu ; l'alarme, elle, dit la pièce partout.
+        self.assertTrue(self.f.e["objets"]["feux"] or self.f.e["objets"]["alarmes"])
         self.assertEqual(self.f.vitesse, 0)
         self.f.ligne("repas personnel")
         self.assertIsNone(self.f.e["refus"])
         self.f.onglets.setCurrentIndex(4)
         self.assertEqual(self.f.toile.genre, "bord")
+
+    def test_atelier_3d_est_la_meme_carriere(self):
+        from vaisseau.desktop_3d import Atelier3D
+        self.f.nouvelle()
+        vu = {}
+
+        def faux_exec(atelier):
+            vu["sim"] = atelier.sim
+            vu["banc"] = atelier._banc()
+            return 0
+
+        with patch.object(Atelier3D, "exec", faux_exec):
+            self.f.ouvrir_3d()
+        self.assertIs(vu["sim"], self.f.jeu.c.bord3d)
+        self.assertFalse(vu["banc"])
 
     def test_combat_et_pause(self):
         self.f.nouvelle("combat")

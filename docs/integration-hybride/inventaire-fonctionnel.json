@@ -1,0 +1,23 @@
+{
+  "socle": "archive/moteur-2d",
+  "branche": "cursor/integration-hybride-complete-ec88",
+  "lancement": ["python3 -m vaisseau", "python3 -m vaisseau --jouer", "python3 -m chantier", "python3 -m vaisseau --desktop"],
+  "autorites": {
+    "carriere": "Carriere",
+    "physique": "Simulation3D",
+    "liaison": "chantier/bord3d.py"
+  },
+  "integre": [
+    "carriere historique",
+    "monde et missions",
+    "commandement",
+    "conversion des etages",
+    "vol 3D de croisiere",
+    "sauvegarde bord3d",
+    "vue 3D de la meme carriere"
+  ],
+  "incomplet": ["HY-01", "HY-02", "HY-03", "HY-04", "HY-05", "HY-06", "HY-07", "HY-08", "HY-09", "HY-12"],
+  "verifie_partiel": ["HY-11"],
+  "non_verifie": ["HY-10"],
+  "laisse_de_cote": ["HY-09"]
+}

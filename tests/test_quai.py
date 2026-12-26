@@ -1,6 +1,10 @@
 import json
 import unittest
 
+from chantier import bord3d as B3
+from chantier import flotte as F
+from chantier import quarts as Q
+from chantier.carriere import Carriere
 from chantier.vaisseau import Vaisseau
 from vaisseau.jeu import Jeu
 
@@ -41,6 +45,55 @@ class Chantier(unittest.TestCase):
                   {"faire": "poser", "tuile": "pont", "de": [True, 0], "vers": [0, 0]}, {"faire": "retirer", "de": [0, 0], "vers": [0, 0]}, {"faire": "defaire"}, {"faire": "danser", "de": [5, 5], "vers": [5, 5]}, {"faire": "montrer", "quoi": "xyz"}):
             self.assertTrue(j.agir({"type": "quai", **d})["refus"], d)
         self.assertEqual(json.dumps(j.c.exporter(), sort_keys=True), avant)
+
+    def test_estimer_ne_change_pas_la_partie(self):
+        j, _ = ouvrir()
+        j.agir({"type": "quai", "faire": "poser", "tuile": "coque", "materiau": "acier", "de": [11, 12], "vers": [5, 8]})
+        avant = json.dumps(j.c.exporter(), sort_keys=True)
+        volume = (j.c.bord3d.vol.temps, dict(j.c.bord3d.vol.ergols), dict(j.c.bord3d.gaz), {n: g.case for n, g in j.c.bord3d.plan.gens.items()})
+        jours = j.c.estimer()
+        self.assertGreater(jours, 0)
+        self.assertEqual(json.dumps(j.c.exporter(), sort_keys=True), avant)
+        self.assertEqual((j.c.bord3d.vol.temps, dict(j.c.bord3d.vol.ergols), dict(j.c.bord3d.gaz), {n: g.case for n, g in j.c.bord3d.plan.gens.items()}), volume)
+
+    def test_pose_retrait_reparation_et_delai(self):
+        j, _ = ouvrir()
+        j.c.credits = 10**5
+        libre = next(k for k, d in j.c.vaisseau.cases.items() if d["structure"] and d["structure"]["type"] == "pont" and not d["equipement"])
+        couchette = next(k for k, d in j.c.vaisseau.cases.items() if d["equipement"] and d["equipement"]["type"] == "couchette")
+        j.c.poser("couchette", [libre])
+        j.c.retirer(libre)
+        self.assertGreater(j.c.estimer(), 0)
+        avant = json.dumps({k: j.c.exporter()[k] for k in ("vaisseau", "stock", "credits", "equipage")}, sort_keys=True)
+        j.c.estimer()
+        self.assertEqual(json.dumps({k: j.c.exporter()[k] for k in ("vaisseau", "stock", "credits", "equipage")}, sort_keys=True), avant)
+        self.assertGreater(j.c.annuler(), 0)
+        self.assertEqual(j.c.travaux, [])
+        case = (3, 4)
+        j.c.vaisseau.cases[case]["structure"]["etat"] = 400
+        j.c.reparer()
+        j.c.passer(j.c.estimer())
+        self.assertEqual(j.c.vaisseau.cases[case]["structure"]["etat"], 1000)
+        j.c.vaisseau.retirer(couchette)
+        j.c.vie["perdues"] = [[*couchette, "couchette"]]
+        j.c.poser("couchette", [couchette])
+        j.c.passer(j.c.estimer())
+        self.assertEqual(j.c.vaisseau.dessus(couchette)["type"], "couchette")
+
+    def test_une_estimation_a_plusieurs_etages_ne_reconstruit_pas(self):
+        c = Carriere()
+        c.credits = 10**5
+        c.vaisseau, c.modele = F.composer("aviso"), "aviso"
+        c.vaisseau.etages = max(c.vaisseau.etages, c.vaisseau.niveaux())
+        Q.activer(c)
+        B3.ouvrir(c)
+        libre = next(k for k, d in c.vaisseau.cases.items() if len(k) == 3 and d["structure"] and d["structure"]["type"] == "pont" and not d["equipement"])
+        c.poser("couchette", [libre])
+        avant = json.dumps(c.exporter(), sort_keys=True)
+        cases = set(c.bord3d.plan.cases)
+        self.assertGreater(c.estimer(), 0)
+        self.assertEqual(json.dumps(c.exporter(), sort_keys=True), avant)
+        self.assertEqual(set(c.bord3d.plan.cases), cases)
 
     def test_le_plan_du_chantier_disparait_en_route(self):
         j, _ = ouvrir()

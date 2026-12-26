@@ -1,6 +1,5 @@
 # Le-vaisseau
 
-**Branche 3D active :** [documentation du moteur 3D](SIMULATION3D.md). Lancer `python -m vaisseau` après installation des dépendances Qt ; le client historique n'est plus le point d'entrée actif. Les anciennes documentations restent des références de migration.
 Le vaisseau : 2155-2255
 
 - [Règles du jeu (version 0.5)](docs/regles.md)
@@ -17,9 +16,13 @@ Le vaisseau : 2155-2255
 - [Objets et drones](docs/objets.md) : ce que les technologies permettent, `python3 -m objets`
 - [Annexe : ce que nimGen_pyGen peut apporter](docs/annexe_nimgen.md)
 - [Jouer à bord, avec pause active](vaisseau/README.md) : `python3 -m vaisseau --jouer partie.json`
+- [Intégration hybride](docs/integration-hybride/README.md) : carrière historique et physique 3D, `python3 -m vaisseau --desktop`
 - [Carrière et chantier](docs/carriere_et_chantier.md) : première partie jouable, `python3 -m chantier`
 - [Les gens du bord et le commandement](docs/equipage_et_commandement.md) : ce que chacun est, ce qui les lie, et qui relaie vos ordres
 - [Communications, occasions de tricher et fautes](docs/communications_et_fautes.md) : ce que dit le capitaine, ce qu'on lui offre, et ce qui finit par se savoir
+- [Ce qui compte, et les missions qui en naissent](docs/enjeux_et_missions.md) : les sujets de l'heure, leurs échéances, `python3 -m societe 7 5 enjeux`
+- [Les doctrines](docs/doctrines.md) : la ligne de chacun, domaine par domaine, `python3 -m societe 7 5 doctrines`
+- [Les étages et la pesanteur](docs/etages.md) : le format des cases, les tours, les tambours, les montages
 - [Dépêches et garants](docs/depeches.md) : porter un acte officiel, et ceux qui veulent l'arrêter
 - [Moteurs et façons de voler](docs/propulsions.md) : quel moteur, quand le couper, ce qu'il brûle, et ce que les corps supportent
 - [Missions, grades et vaisseaux](docs/missions_et_vaisseaux.md) : ce que l'on gagne et ce que cela ouvre

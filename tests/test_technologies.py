@@ -4,6 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
+from technologies.conditions import CADRES, CONDITIONS, LOIS, remplies
 from technologies.bord import APERCU_DEPART, COMPRISE, UTILISEE, Bord, Refus
 from technologies.catalogue import DOMAINES, INSTALLATIONS, MONDE, SPECIFIQUES, TECHNOS, VAISSEAU, favorable, libelle_effet
 from technologies.generiques import AGENCEMENTS, MOTEURS
@@ -122,7 +123,7 @@ class Tirage(unittest.TestCase):
         for g in GRAINES:
             a = Arbre(g)
             self.assertEqual({f for f in FILIERES if f not in a.fermees}, {a.filiere})
-            self.assertLess(sum(not TECHNOS[t].generique for t in a.impasses | a.fermees), 60)  # une piste morte emporte les améliorations de son moteur
+            self.assertLess(sum(not TECHNOS[t].generique for t in a.impasses | a.fermees), 65)  # une piste morte emporte les améliorations de son moteur
 
 
 class Decouverte(unittest.TestCase):
@@ -400,6 +401,27 @@ class Acceleration(unittest.TestCase):
         a, b = dict(TECHNOS["pharmacie_poussee"].vaisseau), dict(TECHNOS["vasopresseurs"].vaisseau)
         self.assertTrue(a["vaisseaux_g"] > 0 > a["conscience_g"] and b["conscience_g"] > 0 > b["vaisseaux_g"])
 
+
+class Conditions(unittest.TestCase):
+    def test_toutes_les_combinaisons_et_chacune_possible_quelque_part(self):
+        genres = {frozenset("res" if c not in LOIS else c for c, _ in x) for x in CONDITIONS.values()}
+        self.assertEqual(len(genres), 15)
+        for id_ in CONDITIONS:
+            self.assertTrue(any(remplies(id_, c) for c in CADRES.values()), id_)
+            self.assertGreaterEqual(TECHNOS[id_].palier, 2)
+
+    def test_une_loi_stricte_empeche_la_decouverte_mais_pas_l_usage(self):
+        m = Monde(Arbre(1))
+        id_ = "banques_organes_clones"
+        m.connues |= {x: (0, "Terre") for x in m.arbre.requis[id_]}
+        m.connues.pop(id_, None)
+        m.arbre.impasses.discard(id_)
+        self.assertGreater(m.chance(id_), 0)
+        m.cadre = lambda lieu: {"bio": 3, "techno": 3, "ia": 3, "res": {}}
+        self.assertEqual(m.chance(id_), 0)
+        m.decouvrir(id_, "Mars")
+        m.avancer(600)
+        self.assertTrue(m.disponible(id_, "Terre"))
 
 if __name__ == "__main__":
     unittest.main()

@@ -46,17 +46,17 @@ class Rendu {
   }
 
   /* ---------- Modèle ---------- */
-  charger(plan) {
-    this.plan = plan; const {largeur: l, hauteur: h} = plan;
+  charger(plan, etage = 0) {   // un seul étage à la fois ; les bornes, elles, valent pour tous
+    this.plan = plan; this.tuiles = plan.tuiles.filter(t => (t.z || 0) === etage); const {largeur: l, hauteur: h} = plan;
     this.structure = new Array(l * h); this.equipement = new Array(l * h);
     this.bornes = [l, h, 0, 0]; const b = this.bornes;
+    for (const t of this.tuiles) this[t.couche][t.y * l + t.x] = t;
     for (const t of plan.tuiles) {
-      this[t.couche][t.y * l + t.x] = t;
       b[0] = Math.min(b[0], t.x); b[1] = Math.min(b[1], t.y); b[2] = Math.max(b[2], t.x + 1); b[3] = Math.max(b[3], t.y + 1);
     }
     if (!plan.tuiles.length) this.bornes = [0, 0, l, h];
     this.pieces = plan.compartiments.map(c => ({...c, cases: [], boite: [l, h, 0, 0]}));
-    for (const t of plan.tuiles) if (t.couche === "structure" && t.compartiment != null) {
+    for (const t of this.tuiles) if (t.couche === "structure" && t.compartiment != null) {
       const p = this.pieces[t.compartiment], q = p.boite; p.cases.push(t);
       q[0] = Math.min(q[0], t.x); q[1] = Math.min(q[1], t.y); q[2] = Math.max(q[2], t.x + 1); q[3] = Math.max(q[3], t.y + 1);
     }
@@ -85,7 +85,7 @@ class Rendu {
   /* Réacteurs et lits voisins : une seule grande machine, un lit de deux cases */
   _blocs() {
     const vus = new Set();
-    for (const t of this.plan.tuiles) {
+    for (const t of this.tuiles) {
       if (t.couche !== "equipement" || vus.has(t)) continue;
       const meme = (x, y) => { const o = this.e(x, y); return o && o.type === t.type && !vus.has(o); }; let w = 1, h = 1;
       if (t.type === "reacteur") { while (meme(t.x + w, t.y)) w++; const ligne = y => { for (let i = 0; i < w; i++) if (!meme(t.x + i, y)) return false; return true; }; while (ligne(t.y + h)) h++; if (w < 2 || h < 2) w = h = 1; }

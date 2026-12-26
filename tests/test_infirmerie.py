@@ -1,15 +1,18 @@
 import json
 import unittest
 
+from chantier import cameras as CAM
 from chantier import infirmerie as INF
 from chantier import quarts as Q
+from chantier import sante as SA
 from chantier.carriere import Carriere
 from chantier.vaisseau import Interdit
+from vaisseau.jeu import Jeu
 
 
 def blesser(c, **jours):
     for nom, j in jours.items():
-        c.equipage[nom]["repos"] = c.jour + j
+        INF.marquer(c, nom, j)
 
 
 def neuve(lits=1, **jours):
@@ -141,6 +144,65 @@ class Guerir(unittest.TestCase):
                 break
             Q.avancer(c, 30)
         self.assertGreater(gens(c)["Tomas"]["soin"]["qualite"], 200)
+
+
+class Voir(unittest.TestCase):
+    """La page 2D dit ce que l'on voit d'un corps, et l'examen seulement quand il a eu lieu."""
+
+    def _plaie(self, c, nom="Lin"):
+        SA.traumatisme(c, nom, "bras_gauche", "tranchant", 700, "muscle", int(SA.corps(c, nom)["minute"]))
+
+    def test_une_plaie_se_voit_sans_dire_plus(self):
+        c = neuve(1)
+        self.assertEqual(INF.signes(c, "Lin"), [])
+        self._plaie(c)
+        textes = " ; ".join(s["texte"] for s in INF.signes(c, "Lin"))
+        self.assertIn("plaie au bras gauche", textes)
+        self.assertNotIn("muscle", textes)
+        self.assertEqual(INF.diagnostics(c, "Lin"), [])
+
+    def test_l_examen_nomme_et_le_medecin_peut_se_taire(self):
+        c = neuve(1)
+        self._plaie(c)
+        c.equipage["Awa"]["competence"] = 1000
+        for minute in range(20):
+            INF.examiner(c, "Awa", "Lin", int(SA.corps(c, "Lin")["minute"]) + minute)
+        SA.consentir(c, "Lin", "commandement")
+        self.assertEqual(INF.diagnostics(c, "Lin"), ["coupure au bras gauche"])
+        SA.consentir(c, "Lin", "commandement", False)
+        SA.regler_confidentialite(c, ethique_commandement=1000, ethique_equipage=1000)
+        self.assertIsNone(INF.diagnostics(c, "Lin"))
+
+    def test_regarder_ne_change_rien(self):
+        c = neuve(1)
+        self._plaie(c)
+        INF.examiner(c, "Awa", "Lin")
+        avant = json.dumps(c.exporter(), sort_keys=True)
+        INF.signes(c, "Lin"), INF.diagnostics(c, "Lin")
+        self.assertEqual(json.dumps(c.exporter(), sort_keys=True), avant)
+
+    def test_la_page_ne_dit_rien_de_qui_est_hors_de_vue(self):
+        j = Jeu(graine="sante")
+        nom = next(iter(j.c.equipage))
+        SA.traumatisme(j.c, nom, "bras_gauche", "tranchant", 700, "muscle", int(SA.corps(j.c, nom)["minute"]))
+        fiche = lambda: next(g for g in j.etat()["gens"] if g["nom"] == nom)
+        g = j.c.vie["quarts"]["gens"]
+        g[nom]["case"] = list(g[j.c.capitaine["nom"]]["case"])
+        self.assertIsNone(fiche()["vu"])
+        self.assertTrue(fiche()["signes"])
+        j.c.vaisseau.cameras = []
+        vues = CAM.regard(j.c)[0]
+        g[nom]["case"] = list(next(k for k in sorted(Q.Plan(j.c).piece) if k not in vues))
+        self.assertTrue(fiche()["vu"])
+        self.assertEqual(fiche()["signes"], [])
+
+    def test_quand_tout_le_bord_est_mort_la_page_repond_encore(self):
+        j = Jeu(graine="sante")
+        j.agir({"type": "ligne", "ligne": "partir"})
+        for nom in [*j.c.equipage, j.c.capitaine["nom"]]:
+            SA.declarer_deces(j.c, nom, "essai")
+        self.assertEqual(j.agir({"type": "temps", "n": 10})["gens"], [])
+        self.assertIn("en vie", j.agir({"type": "temps", "n": 10})["refus"])
 
 
 class Flaner(unittest.TestCase):

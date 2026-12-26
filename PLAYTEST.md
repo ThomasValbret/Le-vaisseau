@@ -66,4 +66,4 @@ Noter la graine, le jour, l'heure de bord, la commande, et le texte affiché. Jo
 
 ## Client de bureau expérimental
 
-Sur la branche `quentin/playtest-desktop`, voir [DESKTOP.md](DESKTOP.md) pour le lancement natif Qt et ses limites. Le point d'entrée web est conservé.
+Le client Qt 2D se lance par `python3 -m vaisseau.desktop`. La vue 3D de la même carrière se lance par `python3 -m vaisseau --desktop`. Voir [DESKTOP.md](DESKTOP.md) et [docs/integration-hybride/README.md](docs/integration-hybride/README.md).

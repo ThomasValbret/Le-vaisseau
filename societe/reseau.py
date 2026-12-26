@@ -18,6 +18,7 @@ from technologies.monde import LIEUX as PORTS
 
 from . import arsenal as W
 from . import communautes as C
+from . import doctrines as DO
 from . import depeches as D
 from . import marches as M
 from . import navires as N
@@ -148,6 +149,7 @@ def nouveau(m, monde=None):
     E.appris(s, monde)
     C.nouveau(s, m, r)
     P.nouveau(s, r)
+    DO.nouveau(s, m)
     O.nouveau(s, m, r)
     s["regles"] = {}  # évènements déjà réglés par le vaisseau : voir evenements.py
     M.nouveau(s, r)
@@ -170,6 +172,8 @@ def nouveau(m, monde=None):
         brancher(s, monde)
     s["depeches"], s["scelles"] = {}, []
     D.avancer(s, m, r)
+    from . import enjeux as J
+    J.nouveau(s, m)
     return s
 
 
@@ -558,6 +562,7 @@ def avancer(s, m, monde=None, lieu=None):
     _agir(s, m, r)
     V.avancer(s, m, r, monde)
     P.decider(s, m, r)
+    DO.decider(s, m)
     G.avancer(s, m, r)
     Q.avancer(s, m, r)
     C.avancer(s, m, r)
@@ -580,4 +585,6 @@ def avancer(s, m, monde=None, lieu=None):
         _decouvertes(s, m, r, monde)
         E.appris(s, monde)
     E.mesurer(s, m)
+    from . import enjeux as J  # lit ce module
+    J.avancer(s, m)
     return _a_bord(s, m, lieu)

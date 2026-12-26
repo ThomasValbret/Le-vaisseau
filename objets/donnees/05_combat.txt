@@ -2,7 +2,7 @@
 X | tuile:arme | Tourelle | tir_rapproche, +munitions_atelier, +controle_vibrations |
 X | tuile:lance_missiles | Lance-missiles | guidage_autonome, +salve_coordonnee, +munitions_atelier |
 X | tuile:antimissile | Antimissiles | antimissile, +detection_precoce |
-X | tuile:bouclier | Bouclier magnétique | bouclier, +magnetosphere_artificielle, +bouclier_module, +controle_plasma |
+X | tuile:bouclier | Bouclier magnétique | bouclier, +magnetosphere_artificielle, +bouclier_module, +controle_plasma, +aimants_terres_rares |
 X | tuile:hangar | Hangar à drones | baie_drones, +drone_escorte, +drone_ravitailleur |
 X | tuile:baie_intrusion | Baie d'intrusion | equipe_rouge, +outils_specialises, +empreinte_attaquant |
 X | tuile:navette | Baie de navette | navette_bord, +appontage_mouvant, +collier_universel |
@@ -19,15 +19,15 @@ S | poste_brouillage | Poste de guerre électronique | analyse_signaux, +brouill
 S | chambre_silence | Chambre du silence | silence_total, +emission_furtive, +champ_mimetique | le vaisseau retient son souffle [discretion+15 transmission-8]
 S | salle_isolee | Salle isolée | salle_isolee, +systeme_cloisonne, +sanctuaire_humain, +ligne_analogique | aucun câble n'en sort [piratage+15 autorite+3]
 S | centre_rouge | Centre rouge | centre_rouge, +ia_rouge, +failles_inedites, +cyber_autonome | attaquer, avec un avocat dans la pièce [piratage+12 brouillage+15]
-S | atelier_drones | Atelier d'assemblage de drones | drone_haute_acceleration, +usine_drones, +atelier_flexible | on y monte un drone comme un fusil [fabrication+5 heures-3]
-S | berceau_essaim | Berceau à essaim | essaims, +essaim_garde, +microrobotique | deux cents petites choses qui dorment [antimissile+8 leurres+6]
+S | atelier_drones | Atelier d'assemblage de drones | drone_haute_acceleration, +usine_drones, +atelier_flexible, +drones_chasseurs_libres | on y monte un drone comme un fusil [fabrication+5 heures-3]
+S | berceau_essaim | Berceau à essaim | essaims, +essaim_garde, +microrobotique, +essaims_autonomes_libres, +essaim_vivant_guerrier | deux cents petites choses qui dorment [antimissile+8 leurres+6]
 S | poste_pilotes | Poste des pilotes à distance | teleoperation, +ordre_humain, +corps_distant, +mains_partagees | être là-bas sans y être [manoeuvre+4 autorite+2]
 S | vestibule_accueil | Sas d'accueil | protocole_accueil, +quarantaine_sas, +chantier_accueil, +collier_universel | recevoir une ambassadrice, ou un malade [appuis+5 securite+4]
 S | tunnel | Tunnel d'accostage | tunnel_souple, +appontage_mouvant, +collier_universel | relier deux coques qui bougent [securite+3 heures-2]
 S | cellule | Cellules | mandat_visite, +armes_non_letales, +defense_coursives | un prisonnier vivant vaut un procès [autorite+4 securite+3]
 M | tourelles_coursive | Tourelles de coursive | defense_coursives, +armes_non_letales, +portes_intelligentes | tirent des filets, par défaut [securite+8 surveillance_bord+3] dans=porte
 M | pieges_numeriques | Pots de miel | piege_numerique, +retour_envoyeur, +empreinte_attaquant | un faux vaisseau dans le vrai [piratage+8] dans=baie_intrusion
-M | banc_failles | Banc de failles | failles_inedites, +divulgation, +preuve_vulnerabilite, +audit_materiel | publier ou garder ? [piratage+6 brouillage+6] dans=baie_intrusion
+M | banc_failles | Banc de failles | failles_inedites, +divulgation, +preuve_vulnerabilite, +audit_materiel, +casse_codes_ia | publier ou garder ? [piratage+6 brouillage+6] dans=baie_intrusion
 M | agent_double | Agent double logiciel | double_agent_logiciel, +infiltration_drone, +porte_derobee | leur drone travaille pour nous [brouillage+12] dans=centre_rouge
 M | cage_durcie | Cage durcie | durcissement, +impulsion_electromagnetique, +redondance | survit à l'éclair [piratage+4 securite+5] dans=salle_calcul
 M | bouclier_mental | Filtre à récits | bouclier_cognitif, +vaccin_rumeur, +guerre_recits | l'équipage doute au bon moment [moral+3 securite+4] dans=salle_commune
@@ -46,10 +46,10 @@ O | fusil_filet | Fusil à filet | armes_non_letales, +equipe_abordage | sans re
 O | charge_porte | Charge de découpe | decoupe_coque, +tungstene | dix secondes, puis courir [sortie+6] place=main
 O | brouilleur_poche | Brouilleur de poche | brouillage_cible, +brouillage_capteurs_laser | les tourelles hésitent [sortie+12] place=poche
 O | cle_intrusion | Clé d'intrusion | intrusion_materielle, +outils_specialises, +prise_controle | une seule prise suffit [travail+5 sortie+8] place=poche
-O | armure_assaut | Armure d'assaut | combinaison_blindee, +blindage_reactif, +exosquelettes | lourde, donc on l'aime [sortie+25 travail-4] place=corps
+O | armure_assaut | Armure d'assaut | combinaison_blindee, +blindage_reactif, +exosquelettes, +soldats_augmentes | lourde, donc on l'aime [sortie+25 travail-4] place=corps
 H | arsenal | Arsenal orbital | desarmement, +munitions_atelier, +missile_fusion_etage, +verification_traites | on y compte les bombes, ou on en fait [conflits+3] risque=explosion
 H | usine_drones | Usine de drones | usine_drones, +robots_reproducteurs, +flotte_mixte, +drones_affranchis | cent par jour, sans lumière [conflits+2 ia+2 prosperite+1] risque=prise de contrôle
-H | centre_cyber | Centre de défense numérique | cyber_autonome, +centre_rouge, +ia_rouge, +hygiene_numerique | la guerre y est déjà commencée [surveillance+2 conflits+1] risque=retournement
+H | centre_cyber | Centre de défense numérique | cyber_autonome, +centre_rouge, +ia_rouge, +hygiene_numerique, +casse_codes_ia | la guerre y est déjà commencée [surveillance+2 conflits+1] risque=retournement
 H | base_sauvetage | Base de sauvetage | stations_refuges, +drone_secours, +sauvetage_epave, +exfiltration | la seule base que tous saluent [conflits-2 sante+1] risque=afflux
 E | batterie_laser | Batterie laser | defense_laser_ponctuelle, +laser_combat | arrête un essaim, pas une armée [conflits+1] dans=arsenal
 E | faux_ports | Balises trompeuses | echo_fantome, +essaim_leurre, +usurpation_identite, +champ_mimetique | trois ports, dont un vrai [conflits+1 verite+1] dans=poste

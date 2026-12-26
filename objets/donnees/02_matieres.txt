@@ -1,11 +1,11 @@
 # Matières : matériaux, structure, fabrication, extraction
 X | tuile:coque | Coque | coque_alveolee, +double_coque, +blindage_gradue, +polymeres_autocicatrisants |
 X | tuile:porte | Porte étanche | passages_blindes, +portes_intelligentes |
-X | tuile:atelier | Atelier | atelier_flexible, +impression_multimateriaux, +controle_sans_contact |
+X | tuile:atelier | Atelier | atelier_flexible, +impression_multimateriaux, +controle_sans_contact, +catalyseurs_platine |
 X | piece:fabrique | Fabrique de quartier | atelier_flexible, +recyclage_metaux, +reemploi_epaves |
 X | piece:carreau | Carreau de mine | extraction_regolithe, +prospection_neutrons, +tri_automatique |
 X | piece:glaciere | Glacière | extraction_glace, +separation_membranes |
-X | piece:distillerie | Distillerie d'azote | azote_venus, +separation_membranes |
+X | piece:distillerie | Distillerie d'azote | azote_venus, +separation_membranes, +catalyseurs_platine |
 X | piece:couronne | Arc de couronne tournante | gravite_rotation, +structures_treillis |
 X | equipement:imprimante | Imprimante à régolithe | extraction_regolithe, +basalte, +prefabriques |
 X | equipement:trieuse | Trieuse magnétique | tri_automatique, +terres_rares |
@@ -16,7 +16,7 @@ S | module_gonflable | Module gonflable | coque_gonflable, +polymeres_autocicatr
 S | coque_ouverte | Baie sans air | coque_ouverte, +section_sans_air, +coque_modulaire | ranger dehors ce qui ne respire pas [masse-4 heures-4]
 S | salle_geometrie | Charnières de carlingue | geometrie_variable, +materiaux_memoire, +materiaux_programmables | le vaisseau se replie pour se battre [manoeuvre+8 resistance+4]
 S | cuve_coque | Cuves de coque vivante | coque_vivante, +mycomateriaux, +biofabrication | la coque cicatrise en mangeant [resistance+8 heures-8 rations-4]
-S | fonderie_bord | Fonderie de bord | recyclage_metaux, +solidification_microgravite, +alliage_refractaire | refaire du neuf avec l'épave d'hier [couts_pieces-8 fabrication+6]
+S | fonderie_bord | Fonderie de bord | recyclage_metaux, +solidification_microgravite, +alliage_refractaire, +usines_orbitales_autonomes | refaire du neuf avec l'épave d'hier [couts_pieces-8 fabrication+6]
 S | salle_blanche | Salle blanche | nanofabrication, +fab_puces_orbite, +electronique_imprimee | graver des puces sans dépendre d'un port [fabrication+10 piratage+4]
 S | moleculaire | Assembleur moléculaire | fabrication_moleculaire, +transmutation, +chimie_robotisee | presque n'importe quoi, très lentement [fabrication+25 couts_pieces-12]
 S | bureau_plans | Bureau des plans | ingenierie_inverse, +plans_libres, +plans_proteges | démonter ce que l'on ne comprend pas [apprentissage+10]
@@ -40,18 +40,18 @@ O | scellant | Pistolet à scellant | polymeres_autocicatrisants, +nanofabricati
 O | decoupeur_diamant | Découpeur au diamant | carbone_diamant, +tungstene | coupe tout, lentement [travail+10] place=main
 O | loupe_provenance | Lecteur de marquage | marquage_matiere, +pieces_certifiees | lit d'où vient une pièce [travail+4 parole+3] place=poche
 O | gilet_verre | Gilet en verre métallique | verre_metallique, +nanotubes, +graphene | arrête une lame, pas une balle [sortie+10] place=corps
-H | chantier_nomade | Chantier mobile | chantier_mobile, +assemblage_essaim, +coque_modulaire | va au vaisseau plutôt que l'inverse [couts-2 prosperite+1] risque=dérive
-H | mine_asteroide | Mine d'astéroïde | capture_asteroide, +extraction_autonome, +biolixiviation | on ramène la montagne au village [ressources+2 prosperite+3] risque=éclatement
+H | chantier_nomade | Chantier mobile | chantier_mobile, +assemblage_essaim, +coque_modulaire, +mines_nucleaires_forage | va au vaisseau plutôt que l'inverse [couts-2 prosperite+1] risque=dérive
+H | mine_asteroide | Mine d'astéroïde | capture_asteroide, +extraction_autonome, +biolixiviation, +mines_nucleaires_forage, +monstres_de_mine, +nanites_prospecteurs | on ramène la montagne au village [ressources+2 prosperite+3] risque=éclatement
 H | mine_solaire | Mine de Mercure | mine_mercure, +raffinage_solaire, +essaim_solaire | tout le métal d'un monde brûlé [ressources+3 ecologie-2] risque=surchauffe
 H | plate_forme_nuages | Plate-forme de récolte | ballons_venus, +azote_venus, +ecope_atmospherique | pêcher l'air d'un monde [colonisation+2 prosperite+1] risque=chute
 H | ascenseur | Pied d'ascenseur | ascenseur_spatial, nanotubes, +carbone_diamant | monter sans fusée [couts-6 colonisation+4] risque=rupture du câble
-H | cylindre | Cylindre habité | habitat_cylindrique, +coque_alveolee, +gravite_rotation | une vallée enroulée sur elle-même [demographie+3 colonisation+3] risque=arrêt de la rotation
+H | cylindre | Cylindre habité | habitat_cylindrique, +coque_alveolee, +gravite_rotation, +usines_orbitales_autonomes | une vallée enroulée sur elle-même [demographie+3 colonisation+3] risque=arrêt de la rotation
 H | usine_semence | Usine qui se copie | autoreplication_complete, +autoreplication_limitee | on n'en livre qu'une [prosperite+5 ia+3] risque=prolifération
 H | puces_orbite | Fonderie de puces | fab_puces_orbite, +solidification_microgravite, +terres_rares | le vide y est gratuit [prosperite+2 autonomie+1] risque=embargo
 H | raffinerie_isotopes | Séparateur d'isotopes | separation_isotopique, +extraction_he3, +transmutation | combustible ou bombe, même machine [prosperite+1 conflits+1] risque=vol
 H | mine_he3 | Champ d'hélium 3 | extraction_he3, +extraction_regolithe | gratter la Lune sur un mètre [prosperite+3 ecologie-1] risque=grève
 H | bourse | Bourse des minerais | bourse_minerai, +concession_partagee | le prix du fer se décide ici [prosperite+2 inegalites+2] risque=krach
-E | cuves_bacteries | Cuves à bactéries mineuses | biolixiviation, +enzymes_dessinees | le minerai se dissout tout seul [ecologie+1 couts-1] dans=carreau
+E | cuves_bacteries | Cuves à bactéries mineuses | biolixiviation, +enzymes_dessinees, +organismes_outils, +monstres_de_mine, +essaim_vivant_guerrier | le minerai se dissout tout seul [ecologie+1 couts-1] dans=carreau
 E | tri_total | Trieur total | recyclage_total, +tri_automatique, +separation_membranes | plus de décharge [ecologie+3 couts-1] dans=fabrique
 E | gabarits | Gabarits préfabriqués | prefabriques, +plans_libres | un logement en trois jours [colonisation+1 couts-1] dans=fabrique
 E | cellules_lithium | Cellules à lithium | metallurgie_lithium, +extraction_autonome | du sel aux batteries [prosperite+1] dans=carreau

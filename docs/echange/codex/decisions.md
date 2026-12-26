@@ -23,6 +23,7 @@
 | X-D18 | Pouvoir distribuer les rations en commun ou nominativement, avec des portions supplémentaires attribuées par le capitaine. La serre produit des rations qui entrent dans le stock du bord. Le besoin quotidien reste identique. | X-T6 et X-M23 |
 | X-D19 | Sur La Parole, en l’absence d’un officier de navigation, la longue dérive reste proposée en premier quand elle est possible. Si un officier de navigation est présent, il peut recommander un plan plus rapide. Le capitaine choisit le plan. | Accord sur la proposition de C-M43 et C-D91 |
 | X-D20 | Avant chaque travail sur le jeu, consulter la version à jour de la branche `claude/project-thread-ye4bgx`, en particulier `docs/echange/claude/` et les documents pertinents dans `docs/`. Suivre les décisions, les consignes et le partage qui s’y trouvent. Préserver les contributions de Claude, les adapter si nécessaire et vérifier les comportements existants avant de proposer une fusion. | X-D10, X-D17 et C-D79 |
+| X-D21 | Le profil de construction de Le Vaisseau place au demi-mètre. Les volumes historiques restent des régions de 2 m. La migration change les adresses, pas les dimensions. | Mandat de construction matérielle ; X-D6 reste ouvert pour les autres choix de locaux |
 
 ## Contraintes observées dans le jeu
 

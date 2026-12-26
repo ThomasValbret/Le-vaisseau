@@ -14,15 +14,18 @@ from heapq import heappop, heappush
 from math import ceil
 
 from . import besoins as B
+from . import commandement as COM
 from . import infirmerie as INF
+from . import sante as SA
 from . import intendance as INT
 from . import objets_bord as OB
 from . import personnel as P
+from . import personnes as PE
 from . import repas as RP
 from . import vie as V
 from .contenu import POSTES, TUILES
 from .histoire import tirage
-from .vaisseau import VOISINS, Interdit
+from .vaisseau import MONTEE, Interdit, autour, contact, ecart, etage, lire_case
 
 HEURE, JOUR = 60, 1440
 PAS = 25                 # cases parcourues en une minute
@@ -31,6 +34,7 @@ PAS_GESTES = 10          # au-delà de ce pas, on ne suit plus les gestes de cha
 CHARGE = 10              # et en portant quelqu'un
 MARCHE = 300             # état sous lequel une tuile ne sert plus
 FORTUNE = 600            # une réparation de route ne remet pas à neuf
+FORTUNE_AIR = 850        # le recycleur a ses filtres de rechange : de quoi faire respirer dix personnes, au prix de pièces
 REPARER = 90             # état rendu par heure de travail, pour quelqu'un de pratique moyenne
 REPAS = 30
 SOMMEIL = 8 * HEURE
@@ -67,6 +71,9 @@ def activer(c):
     if "objets" not in c.vie["quarts"]:
         OB.ravitailler(c, plan, payer=False)
     _accorder(c, plan)
+    minute = c.vie["quarts"]["minute"]
+    for nom in (c.capitaine["nom"], *c.equipage):
+        SA.initialiser(c, nom, minute)
     return c.vie["quarts"]
 
 # Un besoin pressant, dit simplement. Au travail ou au lit, on ne se lève que pour les premiers ; le reste attend d'être libre.
@@ -80,6 +87,7 @@ class Plan:
 
     def __init__(self, c):
         self.dt = 1              # minutes que dure le pas en cours
+        self.c = c
         self.vaisseau, cases = c.vaisseau, c.vaisseau.cases
         self.sol = {k for k, d in cases.items() if d["structure"] and TUILES[d["structure"]["type"]].get("passage")}
         self.tuiles = {}
@@ -97,19 +105,27 @@ class Plan:
     def pres(self, case):
         """Les cases où se tenir pour toucher cette tuile."""
         if case not in self._pres:
-            r = [case] if case in self.sol else [k for dx, dy in VOISINS if (k := (case[0] + dx, case[1] + dy)) in self.sol]
+            r = [case] if case in self.sol else [k for k in contact(case) if k in self.sol]
             # Une tuile extérieure se règle depuis l'endroit du bord le plus proche.
-            self._pres[case] = r or sorted(self.sol, key=lambda k: (abs(k[0] - case[0]) + abs(k[1] - case[1]), k))[:1]
+            self._pres[case] = r or sorted(self.sol, key=lambda k: (ecart(k, case), k))[:1]
         return self._pres[case]
+
+    def voisines(self, case):
+        """Les cases d'un pas. Quand le volume 3D est ouvert, ce sont ses ouvertures qui décident."""
+        if getattr(self.c, "bord3d", None) is not None:
+            # Import tardif : bord3d lit les quarts.
+            from . import bord3d as B3
+            pas = B3.pas_volume(self.c, case)
+            return pas if pas is not None else []
+        return self.vaisseau.voisines(case)
 
     def ilot(self, case):
         """Toutes les cases que l'on peut rejoindre à pied depuis celle-ci."""
         if case not in self._ilot:
             vues, file = {case}, [case]
             while file:
-                x, y = file.pop()
-                for dx, dy in VOISINS:
-                    if (b := (x + dx, y + dy)) in self.sol and b not in vues:
+                for b in self.voisines(file.pop()):
+                    if b in self.sol and b not in vues:
                         vues.add(b)
                         file.append(b)
             self._ilot.update(dict.fromkeys(vues, vues))
@@ -122,11 +138,13 @@ class Plan:
                 return [k for case, _ in self.tuiles[t] for k in self.pres(case)]
         return sorted(self.sol)[:1]
 
-    def chemin(self, de, vers):
+    def chemin(self, de, vers, nom=None):
         """Cases à parcourir jusqu'à la plus proche de vers, sans le départ ; None si l'on ne peut pas."""
         vers = {*vers}
         if de in vers:
             return []
+        if getattr(self.c, "bord3d", None) is not None:
+            return self._chemin_volume(de, vers, nom)
         avant, prix, file = {de: None}, {de: 0}, [(0, de)]
         while file:
             p, a = heappop(file)
@@ -138,12 +156,51 @@ class Plan:
                 return r[::-1]
             if p > prix[a]:
                 continue
-            for dx, dy in VOISINS:
-                b = a[0] + dx, a[1] + dy
-                if b in self.sol and (q := p + cout_case(self.vaisseau, b)) < prix.get(b, float("inf")):
+            for b in self.voisines(a):
+                if b in self.sol and (q := p + cout_case(self.vaisseau, b) * (MONTEE if etage(a) != etage(b) else 1)) < prix.get(b, float("inf")):
                     avant[b], prix[b] = a, q
                     heappush(file, (q, b))
         return None
+
+    def _chemin_volume(self, de, vers, nom=None):
+        """Le trajet du moteur 3D, ramené aux cases du chantier. Sans chemin 3D, on ne passe pas."""
+        from . import bord3d as B3
+        sim = self.c.bord3d
+        depart = B3.case_volume(self.c, de)
+        if depart is None or depart not in sim.gaz:
+            return None
+        urgence = not sim.respirable(depart)
+        meilleur = None
+        inverse = getattr(self.c, "cases_chantier", {})
+        from . import pesanteur as PS
+        bottes = PS.bottes_de(self.c, nom) if nom else PS.bottes(self.c)
+        prehension = 1000
+        if nom and nom in ((self.c.vie.get("sante") or {}).get("gens") or {}):
+            cap = SA.capacites(self.c, nom)
+            prehension = min(cap["prehension_gauche"], cap["prehension_droite"], cap["manipulation"])
+        for but in vers:
+            arrivee = B3.case_volume(self.c, but)
+            if arrivee is None:
+                continue
+            brut = sim.chemin(depart, arrivee, urgence, bottes, prehension)
+            if not brut:
+                continue
+            route = []
+            ok = True
+            cout = 0.0
+            precedent = brut[0]
+            for p in brut[1:]:
+                k = inverse.get(tuple(p))
+                if k is None or k not in self.sol:
+                    ok = False
+                    break
+                cout += 2 + (0 if sim.respirable(p) else 12) + (2 if p in sim.portes and not sim.portes[p] else 0) + sim._cout_prise(p, bottes, prehension)
+                precedent = p
+                if not route or route[-1] != k:
+                    route.append(k)
+            if ok and (meilleur is None or cout < meilleur[0]):
+                meilleur = (cout, route)
+        return None if meilleur is None else meilleur[1]
 
 
 def _nouveau(case):
@@ -153,7 +210,8 @@ def _nouveau(case):
 def _accorder(c, plan):
     """Les arrivées, les départs, et ceux que des travaux ont laissés dans un mur."""
     q = c.vie["quarts"]
-    noms = [c.capitaine["nom"], *c.equipage]
+    morts = {n for n, p in ((c.vie.get("sante") or {}).get("gens") or {}).items() if p.get("decede")}
+    noms = [n for n in (c.capitaine["nom"], *c.equipage) if n not in morts]
     q["gens"] = {n: q["gens"][n] for n in noms if n in q["gens"]}
     lits = plan.postes(DORMIR)
     for i, n in enumerate(noms):
@@ -161,7 +219,7 @@ def _accorder(c, plan):
             q["gens"][n] = _nouveau(lits[i % len(lits)] if lits else (0, 0))
         g = q["gens"][n]
         if tuple(g["case"]) not in plan.sol and plan.sol:
-            g.update(case=list(min(plan.sol, key=lambda k: (abs(k[0] - g["case"][0]) + abs(k[1] - g["case"][1]), k))), chemin=[])
+            g.update(case=list(min(plan.sol, key=lambda k: (ecart(k, g["case"]), k))), chemin=[])
 
 
 # --- Ce que chacun doit faire ------------------------------------------------------------------
@@ -181,9 +239,15 @@ def allure(c, nom, tache):
         return 1.0
     p, fatigue = c.equipage[nom], c.vie["fatigue"]
     base = (1.1 if fatigue < 10 else 1 - max(0, fatigue - 30) / 200) * c.encadrement()[2]
-    r = base * (0.5 + p["competence"] / 2000) * (0.6 + 0.8 * p["confiance"] / 1000) * P.rendement(p)
+    r = base * (0.5 + p["competence"] / 2000) * (0.6 + 0.8 * p["confiance"] / 1000) * P.rendement(p) * PE.ardeur(p) * COM.efficacite(c, p["specialite"])
     if INT.actif(c):
         r *= RP.rendement(c, nom)
+    corps = ((c.vie.get("sante") or {}).get("gens") or {}).get(nom)
+    if corps:
+        if corps.get("decede"):
+            return 0.0
+        cap = SA.capacites(c, nom)
+        r *= max(0.05, min(cap["mobilite"], cap["manipulation"], cap["cognition"], cap["respiration"]) / 1000)
     return r if p["specialite"] == V.TACHES[tache]["service"] else r * 0.6
 
 
@@ -236,7 +300,7 @@ def proposer(c):
     """Ce que le second suggère : {nom: [tâches]}. Ne change rien : au capitaine d'accepter."""
     activer(c)
     b, heures = V.besoins(c), V.RYTHMES[c.vie["rythme"]]
-    libre = {n: float(heures) for n, p in c.equipage.items() if p.get("repos", 0) <= c.jour}
+    libre = {n: float(heures) for n, p in c.equipage.items() if not INF.malade(c, n)}
     r = {n: [] for n in c.equipage}
     ordre = sorted(b, key=lambda k: (-V.priorite(c, k), -c.vie["retards"].get(k, 0), -b[k]))
     for metier in (True, False):  # les gens du métier d'abord, puis qui a du temps
@@ -288,8 +352,7 @@ def _verifier(c, nom, ordre, plan):
     o = {"quoi": quoi, "reste": DUREES.get(quoi)}
     if quoi in ("aller", "reparer"):
         try:
-            x, y = ordre["case"]
-            case = int(x), int(y)
+            case = lire_case(ordre["case"])
         except (KeyError, TypeError, ValueError):
             raise Interdit("Il faut une case.") from None
         o["case"] = list(case)
@@ -300,9 +363,9 @@ def _verifier(c, nom, ordre, plan):
             t = c.vaisseau.dessus(case)
             if not t:
                 raise Interdit("Il n'y a rien à réparer ici.")
-            if t["etat"] >= FORTUNE:
-                raise Interdit(f"{TUILES[t['type']]['nom']} : {t['etat'] // 10} %. En route, on ne fait pas mieux que {FORTUNE // 10} %.")
-        if plan.chemin(tuple(c.vie["quarts"]["gens"][nom]["case"]), plan.pres(case)) is None:
+            if t["etat"] >= remise(t["type"]):
+                raise Interdit(f"{TUILES[t['type']]['nom']} : {t['etat'] // 10} %. En route, on ne fait pas mieux que {remise(t['type']) // 10} %.")
+        if plan.chemin(tuple(c.vie["quarts"]["gens"][nom]["case"]), plan.pres(case), nom) is None:
             raise Interdit("Aucun passage n'y mène.")
     elif quoi in ("soigner", "parler", "porter"):
         cible = o["cible"] = _personne(c, str(ordre.get("cible", "")))
@@ -315,8 +378,7 @@ def _verifier(c, nom, ordre, plan):
         o["pile"] = pile["id"]
         if ordre.get("case") is not None:
             try:
-                x, y = ordre["case"]
-                o["case"] = [int(x), int(y)]
+                o["case"] = list(lire_case(ordre["case"]))
             except (TypeError, ValueError):
                 raise Interdit("Il faut une case.") from None
             if tuple(o["case"]) not in plan.sol:
@@ -339,11 +401,16 @@ def _verifier(c, nom, ordre, plan):
     return o
 
 
+def remise(type_):
+    """L'état que l'on peut rendre à une machine en route."""
+    return FORTUNE_AIR if TUILES[type_].get("air") else FORTUNE
+
+
 def ordonner(c, nom, ordre, ensuite=False):
     """Un ordre immédiat, ou à la suite de la file. Renvoie (nom, moyen, minutes avant qu'il arrive)."""
     q, plan = activer(c), Plan(c)
     nom = _personne(c, nom)
-    if _fiche(c, nom).get("repos", 0) > c.jour:
+    if INF.malade(c, nom):
         raise Interdit(f"{nom} est blessé·e ou malade, et ne peut pas se lever.")
     o = _verifier(c, nom, ordre, plan)
     moyen, delai = canal(c, nom, plan)
@@ -449,7 +516,7 @@ def reunir(c):
     q["reunion"] = c.jour
     n = 0
     for nom, p in c.equipage.items():
-        if p.get("repos", 0) <= c.jour:
+        if not INF.malade(c, nom):
             ordonner(c, nom, {"quoi": "aller", "case": q["gens"][chef]["case"]})
             n += 1
     if c.jour - q.get("derniere", -9) >= 5:  # trop de réunions lassent
@@ -467,25 +534,123 @@ def decrire(c, nom):
 
 
 # --- Le temps ------------------------------------------------------------------------------------------
+def _nom_du_pas(plan, g):
+    for nom, autre in plan.c.vie["quarts"]["gens"].items():
+        if autre is g:
+            return nom
+    return getattr(plan, "marcheur", None)
+
+
+def _cout_pas(plan, case):
+    """Coût d'une case. Sans volume, une case vaut deux, comme le pas nominal."""
+    sim = getattr(plan.c, "bord3d", None)
+    if sim is None:
+        return 2.0
+    from . import bord3d as B3
+    from . import pesanteur as PS
+    p = B3.case_volume(plan.c, case)
+    if p is None or p not in sim.gaz:
+        return 8.0
+    nom = getattr(plan, "marcheur", None)
+    bottes = PS.bottes_de(plan.c, nom) if nom else False
+    prehension = 1000
+    if nom and nom in ((plan.c.vie.get("sante") or {}).get("gens") or {}):
+        cap = SA.capacites(plan.c, nom)
+        prehension = min(cap["prehension_gauche"], cap["prehension_droite"], cap["manipulation"])
+    return 2 + (0 if sim.respirable(p) else 12) + (2 if p in sim.portes and not sim.portes[p] else 0) + sim._cout_prise(p, bottes, prehension)
+
+
+def _trajet_calme(plan, g, cases):
+    """Une avance agrégée ne saute un danger encore présent sur le trajet."""
+    if OB.etat(plan.c)["feux"]:
+        return False
+    ici = tuple(g["case"])
+    route = [tuple(k) for k in g.get("chemin") or ()] or list(plan.chemin(ici, cases, getattr(plan, "marcheur", None)) or ())
+    sim = getattr(plan.c, "bord3d", None)
+    if sim is None:
+        return True
+    from . import bord3d as B3
+    for case in [ici, *route]:
+        p = B3.case_volume(plan.c, case)
+        if p is None or p not in sim.gaz or not sim.respirable(p):
+            return False
+        if p in sim.portes and not sim.portes[p]:
+            return False
+    return True
+
+
+def _pas_encore_possible(plan, depuis, vers):
+    if vers not in plan.sol:
+        return False
+    return vers in plan.voisines(depuis) or vers == depuis
+
+
+def _allure_marche(plan, allure):
+    """Pas disponibles. Une blessure, la fatigue ou une charge ralentissent, sans annuler la marche."""
+    nom = getattr(plan, "marcheur", None)
+    facteur = 1.0
+    c = getattr(plan, "c", None)
+    if nom and c is not None:
+        corps = ((c.vie.get("sante") or {}).get("gens") or {}).get(nom)
+        if corps:
+            if corps.get("decede"):
+                return 0.0
+            cap = SA.capacites(c, nom)
+            facteur *= max(0.05, min(cap["mobilite"], 1000) / 1000)
+        fatigue = float(c.vie.get("fatigue") or 0)
+        if fatigue > 30:
+            facteur *= max(0.2, 1 - (fatigue - 30) / 200)
+    return max(0.05, float(allure) * facteur) if facteur else 0.0
+
+
 def _aller(plan, g, cases, allure=PAS):
-    """Avance d'une minute vers la plus proche de ces cases. Vrai une fois sur place."""
+    """Avance vers la plus proche de ces cases. Le coût physique règle la distance. Vrai une fois sur place.
+
+    Le budget non employé reste pour le pas suivant. Un franchissement plus cher
+    qu'une minute n'immobilise donc pas.
+    """
     ici = tuple(g["case"])
     if ici in cases:
         g["chemin"] = []
+        g["reste_marche"] = 0.0
         return True
-    if plan.dt * allure >= 200:  # en tant de minutes on traverse n'importe quel vaisseau : le trajet exact ne compte plus
+    vitesse = _allure_marche(plan, allure)
+    if plan.dt * vitesse >= 200 and _trajet_calme(plan, g, cases):
         la = [k for k in cases if k in plan.ilot(ici)]
         g["chemin"] = []
+        g["reste_marche"] = 0.0
         if la:
-            g["case"] = list(min(la, key=lambda k: (abs(k[0] - ici[0]) + abs(k[1] - ici[1]), k)))
+            g["case"] = list(min(la, key=lambda k: (ecart(k, ici), k)))
         return bool(la)
+    if g["chemin"]:
+        suivant = tuple(g["chemin"][0])
+        if not _pas_encore_possible(plan, ici, suivant):
+            g["chemin"] = []
     if not g["chemin"] or tuple(g["chemin"][-1]) not in cases or tuple(g["chemin"][0]) not in plan.sol:
-        g["chemin"] = [list(k) for k in plan.chemin(ici, cases) or ()]
-    pas, g["chemin"] = g["chemin"][:allure * plan.dt], g["chemin"][allure * plan.dt:]
+        g["chemin"] = [list(k) for k in plan.chemin(ici, cases, getattr(plan, "marcheur", None)) or ()]
+    g["reste_marche"] = float(g.get("reste_marche") or 0.0) + vitesse * plan.dt * 2
+    budget = g["reste_marche"]
+    pas = []
+    while g["chemin"]:
+        suivant = tuple(g["chemin"][0])
+        if not _pas_encore_possible(plan, tuple(g["case"]) if not pas else tuple(pas[-1]), suivant):
+            g["chemin"] = []
+            break
+        cout = _cout_pas(plan, suivant)
+        if cout > budget:
+            break
+        budget -= cout
+        pas.append(g["chemin"].pop(0))
+        if budget <= 0:
+            break
+    g["reste_marche"] = max(0.0, budget)
     if pas:
         g["trace"] += pas
         g["case"] = pas[-1]
-    return tuple(g["case"]) in cases
+    if tuple(g["case"]) in cases:
+        g["reste_marche"] = 0.0
+        return True
+    return False
 
 
 def _place(c, plan, nom, types, cle=""):
@@ -522,7 +687,8 @@ def _executer(c, plan, nom, g, evenements):
     elif quoi == "reparer":
         case = tuple(o["case"])
         t = c.vaisseau.dessus(case)
-        if not t or t["etat"] >= FORTUNE:
+        limite = remise(t["type"]) if t else 0
+        if not t or t["etat"] >= limite:
             return True
         if not _prendre(c, plan, g, o):
             return False
@@ -535,12 +701,12 @@ def _executer(c, plan, nom, g, evenements):
         entier = int(o["points"])
         if outille and OB.user(c, g["porte"], plan.dt / JOUR):
             g["porte"] = None
-        if entier and t["etat"] // 100 != min(FORTUNE, t["etat"] + entier) // 100 and not OB.consommer(c, "composants", 1):  # une pièce tous les dix pour cent
+        if entier and t["etat"] // 100 != min(limite, t["etat"] + entier) // 100 and not (OB.prendre_case(c, "composants", 1, tuple(g["case"])) if getattr(c, "bord3d", None) is not None else OB.consommer(c, "composants", 1)):  # une pièce tous les dix pour cent
             evenements.append(_evenement("bloque", f"{nom} n'a plus de pièces de rechange.", nom, g, pause=True))
             return True
-        t["etat"], o["points"] = min(FORTUNE, t["etat"] + entier), o["points"] - entier
-        if t["etat"] >= FORTUNE:
-            evenements.append(_evenement("fait", f"{nom} a remis en état : {TUILES[t['type']]['nom'].lower()}, {FORTUNE // 10} %.", nom, g))
+        t["etat"], o["points"] = min(limite, t["etat"] + entier), o["points"] - entier
+        if t["etat"] >= limite:
+            evenements.append(_evenement("fait", f"{nom} a remis en état : {TUILES[t['type']]['nom'].lower()}, {limite // 10} %.", nom, g))
             return True
         return False
     elif quoi == "porter":
@@ -555,14 +721,14 @@ def _executer(c, plan, nom, g, evenements):
         autre = c.vie["quarts"]["gens"][o["cible"]]
         if quoi == "soigner" and not _prendre(c, plan, g, o):
             return False
-        if not _aller(plan, g, set(plan.pres(tuple(autre["case"]))) | {(autre["case"][0] + dx, autre["case"][1] + dy) for dx, dy in VOISINS} & plan.sol):
+        if not _aller(plan, g, set(plan.pres(tuple(autre["case"]))) | set(autour(autre["case"])) & plan.sol):
             g["fait"] = "va voir " + o["cible"]
             return not g["chemin"]
         g["fait"] = ("soigne " if quoi == "soigner" else "parle avec ") + o["cible"]
         if quoi == "parler" and not o.get("arrive"):
             o["arrive"] = True
             if c.capitaine["nom"] in (nom, o["cible"]):
-                evenements.append(_evenement("rencontre", f"{o['cible'] if nom == c.capitaine['nom'] else nom} est devant vous.", nom, g, pause=True))
+                evenements.append(_evenement("rencontre", f"{o['cible'] if nom == c.capitaine['nom'] else nom} est devant vous. {PE.convoquer(c, o['cible'] if nom == c.capitaine['nom'] else nom)}", nom, g, pause=True))
     elif quoi == "etudier":
         if not _aller(plan, g, _place(c, plan, nom, DORMIR, "etude")):
             g["fait"] = "va étudier"
@@ -699,9 +865,9 @@ def _coin(c, plan, nom, b):
     if b["quoi"] in SEUL:
         pris = {tuple(x["besoin"]["case"]) for x in c.vie["quarts"]["gens"].values() if "case" in (x.get("besoin") or {})}
         cases = [k for k in cases if k not in pris]
-    x, y = c.vie["quarts"]["gens"][nom]["case"]
+    ici = c.vie["quarts"]["gens"][nom]["case"]
     if b["quoi"] in SEUL or b["quoi"] in BREFS:
-        return list(min(cases, key=lambda k: (abs(k[0] - x) + abs(k[1] - y), k))) if cases else None
+        return list(min(cases, key=lambda k: (ecart(k, ici), k))) if cases else None
     return list(cases[tirage(c.graine, "coin", nom, c.jour) % len(cases)])
 
 
@@ -725,8 +891,8 @@ def _flaner(c, plan, nom, g):
         autres = [x for x in gens if x != nom and not gens[x]["ordre"] and not INF.malade(c, x) and moment(c, x) == "libre"]
         if autres:
             autre = autres[n % len(autres)]
-            x, y = gens[autre]["case"]
-            if _aller(plan, g, {(x + dx, y + dy) for dx, dy in VOISINS} & plan.sol or {(x, y)}):
+            ou = gens[autre]["case"]
+            if _aller(plan, g, set(autour(ou)) & plan.sol or {tuple(ou)}):
                 g["fait"] = f"bavarde avec {autre}"
                 return
     elif plan.libres:
@@ -756,7 +922,7 @@ def _prendre(c, plan, g, o):
     if _tient(g, objet) or o.get("sans"):
         return True
     piles = [p for p in OB.etat(c)["piles"] if p["objet"] == objet]
-    route = plan.chemin(tuple(g["case"]), {k for p in piles for k in plan.pres(tuple(p["case"]))}) if piles else None
+    route = plan.chemin(tuple(g["case"]), {k for p in piles for k in plan.pres(tuple(p["case"]))}, _nom_du_pas(plan, g)) if piles else None
     if route is None:
         o["sans"] = True
         return True
@@ -801,8 +967,7 @@ def _ranger(c, plan, g, o):
     if n < porte["nombre"]:  # la place a été prise pendant le trajet : ce qui ne tient pas reste par terre, à côté
         porte["nombre"] -= n
         c.noter(f"{OB.fiche(porte['objet']).nom} : {_minuscule(OB.refus(c, porte['objet'], o['vers']) or 'Il manque de la place.')} Le reste est posé à côté.")
-        x, y = g["case"]
-        OB.poser(c, porte["objet"], porte["nombre"], min(plan.libres or [(x, y)], key=lambda k: (abs(k[0] - x) + abs(k[1] - y), k)), porte["etat"])
+        OB.poser(c, porte["objet"], porte["nombre"], min(plan.libres or [tuple(g["case"])], key=lambda k: (ecart(k, g["case"]), k)), porte["etat"])
         g["porte"] = None
         return True
     g["porte"] = None
@@ -825,8 +990,8 @@ def _eteindre(c, plan, nom, g, o):
         return True
     if not _prendre(c, plan, g, o):
         return False
-    en_feu = {(x, y) for x, y, _ in feux}
-    bords = {(x + dx, y + dy): f for f in feux for x, y in [f[:2]] for dx, dy in VOISINS if (x + dx, y + dy) in plan.sol and (x + dx, y + dy) not in en_feu}
+    en_feu = {tuple(f[:-1]) for f in feux}
+    bords = {k: f for f in feux for k in autour(f[:-1]) if k in plan.sol and k not in en_feu}
     if not bords:
         return True
     g["fait"] = "court au feu"
@@ -834,15 +999,19 @@ def _eteindre(c, plan, nom, g, o):
         return not g["chemin"]
     g["fait"], f = "combat le feu", bords[tuple(g["case"])]
     if _tient(g, "extincteur"):
-        f[2] -= 80
+        f[-1] -= 80
         if OB.user(c, g["porte"], 0.05):
             g["porte"] = None
             o.pop("sans", None)
     else:
-        f[2] -= 20
-    if tirage(c.graine, "brulure", nom, c.jour, c.vie["quarts"]["minute"]) % 1000 < f[2] // 12:
+        f[-1] -= 20
+    if tirage(c.graine, "brulure", nom, c.jour, c.vie["quarts"]["minute"]) % 1000 < f[-1] // 12:
         p = _fiche(c, nom)
-        p["repos"] = max(p.get("repos", 0), c.jour) + P.repos(c, nom, 3) if nom in c.equipage else p.get("repos", 0)
+        jours = P.repos(c, nom, 3) if nom in c.equipage else 0
+        if SA.presente(c) and nom in c.equipage:
+            SA.blesser_jours(c, nom, max(1, int(round(jours))), cle=f"brulure|{c.jour}|{nom}|{c.vie['quarts']['minute']}")
+        elif nom in c.equipage:
+            p["repos"] = max(p.get("repos", 0), c.jour) + jours
     return False
 
 
@@ -853,9 +1022,9 @@ def _incendie(c, plan, evenements):
     feux, gens = OB.etat(c)["feux"], c.vie["quarts"]["gens"]
     if not feux:
         return
-    x, y, _ = max(feux, key=lambda f: f[2])
+    foyer = max(feux, key=lambda f: f[-1])[:-1]
     deja = sum(bool(g["ordre"]) and g["ordre"]["quoi"] == "eteindre" for g in gens.values())
-    prets = sorted((n for n, g in gens.items() if n != c.capitaine["nom"] and not g["ordre"] and not INF.malade(c, n)), key=lambda n: (abs(gens[n]["case"][0] - x) + abs(gens[n]["case"][1] - y), n))
+    prets = sorted((n for n, g in gens.items() if n != c.capitaine["nom"] and not g["ordre"] and not INF.malade(c, n)), key=lambda n: (ecart(gens[n]["case"], foyer), n))
     for n in prets[:max(0, 2 + len(feux) // 2 - deja)]:
         gens[n].update(ordre={"quoi": "eteindre", "reste": None}, chemin=[])
 
@@ -891,9 +1060,9 @@ def _patient(c, plan, nom, g):
             if not g["fait"].startswith("est porté"):
                 g["fait"] = "à terre, on arrive"
             return
-        aide = [n for n, x in gens.items() if n != c.capitaine["nom"] and not x["ordre"] and not INF.malade(c, n) and plan.chemin(tuple(x["case"]), [tuple(g["case"])]) is not None]
+        aide = [n for n, x in gens.items() if n != c.capitaine["nom"] and not x["ordre"] and not INF.malade(c, n) and plan.chemin(tuple(x["case"]), [tuple(g["case"])], n) is not None]
         if aide:
-            pres = min(aide, key=lambda n: (moment(c, n) == "dormir", abs(gens[n]["case"][0] - g["case"][0]) + abs(gens[n]["case"][1] - g["case"][1]), n))
+            pres = min(aide, key=lambda n: (moment(c, n) == "dormir", ecart(gens[n]["case"], g["case"]), n))
             gens[pres].update(ordre={"quoi": "porter", "cible": nom, "reste": None}, chemin=[])
             g["fait"] = "à terre, on arrive"
             return
@@ -924,6 +1093,19 @@ def _evenement(type_, texte, qui=None, g=None, pause=False):
     return {"type": type_, "texte": texte, "qui": qui, "case": g and g["case"], "pause": pause}
 
 
+def _constater_deces(c):
+    """Un décès physiologique devient un fait de carrière, une seule fois."""
+    gens = ((c.vie.get("sante") or {}).get("gens") or {})
+    morts = [nom for nom, p in gens.items() if p.get("decede") and not p.get("carriere") and (nom == c.capitaine["nom"] or nom in c.equipage)]
+    morts.sort(key=lambda nom: nom == c.capitaine["nom"])
+    for nom in morts:
+        cause = gens[nom].get("cause") or "des suites de ses blessures"
+        c.mourir(None if nom == c.capitaine["nom"] else nom, cause)
+        if nom in gens:
+            gens[nom]["carriere"] = True
+    return bool(morts)
+
+
 def _pressant(c):
     """Vrai quand chaque minute compte : un feu, quelqu'un que l'on porte ou qui attend qu'on le porte."""
     gens = c.vie["quarts"]["gens"]
@@ -936,10 +1118,20 @@ def avancer(c, minutes=1, pas=1):
     if c.mission and c.etape():
         return [_evenement("decision", "On attend votre décision.", pause=True)]
     plan, evenements = Plan(c), []
+    jouees = 0
     for g in q["gens"].values():
         g["trace"] = []
     while minutes > 0:
         dt = plan.dt = 1 if pas == 1 or _pressant(c) else min(pas - q["minute"] % pas, minutes, JOUR - q["minute"])
+        # La physique précède les gestes : un pas refusé ne laisse pas les quarts avancer seuls.
+        from . import bord3d as B3
+        B3.avancer(c, dt)
+        SA.avancer(c, int(dt))
+        evenements += _avertir(c)
+        if _constater_deces(c):
+            plan = Plan(c)
+            _accorder(c, plan)
+        jouees += dt
         debut = INT.minute(c)
         minutes -= dt
         if any(INF.malade(c, n) or "soin" in g for n, g in q["gens"].items()):
@@ -947,6 +1139,9 @@ def avancer(c, minutes=1, pas=1):
                 evenements.append(_evenement("lits", f"Plus de lit pour {nom}, qui guérira moins bien sur sa couchette. À vous de dire qui garde l'infirmerie.", nom, q["gens"][nom], pause=True))
         _envies(c, plan)
         for nom, g in q["gens"].items():
+            plan.marcheur = nom
+            if ((c.vie.get("sante") or {}).get("gens") or {}).get(nom, {}).get("decede"):
+                continue
             for m in g["messages"]:
                 m["dans"] -= dt
                 if m["dans"] <= 0:
@@ -971,6 +1166,9 @@ def avancer(c, minutes=1, pas=1):
             if service.get("manques"):
                 evenements.append(_evenement("repas", f"Repas de {service['creneau']} : {len(service['manques'])} personne(s) n'ont pas été servies.", pause=True))
         q["minute"] += dt
+        if q["voyage"] and c.mission and B3.au_port(c):
+            evenements += _arriver(c)
+            q = c.vie["quarts"]
         if q["minute"] >= JOUR:
             q["minute"] = 0
             evenements += _jour(c)
@@ -984,16 +1182,79 @@ def avancer(c, minutes=1, pas=1):
     return evenements
 
 
+SEUILS = (30, 10, 3)     # jours d'air ou de vivres restants où l'on arrête le jeu
+
+
+def _avertir(c):
+    """Ce qui tuera l'équipage si personne n'agit arrête le jeu, une fois par palier, tant qu'il est encore temps."""
+    from . import bord3d as B3
+    if not c.mission or getattr(c, "bord3d", None) is None:
+        return []
+    q, sim, r = c.vie["quarts"], c.bord3d, []
+    dits = q.setdefault("avertis", {})
+    air = B3.autonomie_air(c)
+    jours = "" if air is None else f" Au rythme actuel, l'air tient encore {_jours(air)}."
+    for cle, texte, ici in (("reseau", "Le courant manque à bord : des machines sont délestées.", "Délestage du réseau" in sim.alertes),
+                            ("recycleur", "Le recyclage de l'air est arrêté.", "Recycleur indisponible" in sim.alertes)):
+        if ici and cle not in dits:
+            dits[cle] = c.jour
+            r.append(_evenement("alerte", texte + jours + " Cliquez la machine en panne sur le plan pour la faire réparer.", pause=True))
+        elif not ici:
+            dits.pop(cle, None)
+    reste = max(1, c.mission["duree"] - c.mission["jours"])
+    for cle, n, texte in (("air", air, "L'air s'épuise : il en reste pour {}, et la route en demande encore {}. Voyez le recycleur, les fuites, ou un vol plus court dans l'onglet Mission."),
+                          ("vivres", OB.nombre(c, "rations") / max(1, c.personnes() - c.vaisseau.somme("nourrit")), "Les vivres s'épuisent : il en reste pour {}, et la route en demande encore {}. Cherchez un vol plus court dans l'onglet Mission.")):
+        palier = next((i for i in reversed(range(len(SEUILS))) if n is not None and n <= SEUILS[i]), None)
+        if palier is None or n >= reste:
+            dits.pop(cle, None)
+        elif dits.get(cle, -1) < palier:
+            dits[cle] = palier
+            r.append(_evenement("alerte", texte.format(_jours(n), _jours(reste)), pause=True))
+    marge = B3.marge_freinage(c)
+    if marge is None or marge >= 1.3:
+        dits.pop("ergols", None)
+    else:
+        palier = 1 if marge < 1 else 0
+        if dits.get("ergols", -1) < palier:
+            dits["ergols"] = palier
+            r.append(_evenement("alerte", "Il ne reste plus assez d'ergols pour s'arrêter au port : le vaisseau passera au large." if palier else
+                                "Les ergols baissent : il en reste à peine de quoi freiner. Le pilote n'accélère plus et le trajet s'allonge. Comparez avec vos vivres.", pause=True))
+    return r
+
+
+def _jours(n):
+    return "moins d'un jour" if n < 1 else f"{int(n)} jour" + ("s" if n >= 2 else "")
+
+
+def _arriver(c):
+    """Le vaisseau est au port : on n'attend ni minuit, ni le nombre de jours prévu."""
+    avant = len(c.journal)
+    c._parvenir()
+    if not c.mission:
+        from . import bord3d as B3
+        B3.renouveler_air(c)
+    r = [_evenement("journal", t) for _, t in c.journal[avant:]]
+    if c.mission and c.etape():
+        return r + [_evenement("decision", "On attend votre décision.", pause=True)]
+    return r + ([] if c.mission else [_evenement("arrivee", f"Arrivée : {c.lieu}.", pause=True)])
+
+
 def _jour(c):
     """Minuit : le moteur de la carrière compte ce qui a été fait."""
     q, avant, r = c.vie["quarts"], len(c.journal), []
-    hier, voyage, blesses = c.jour, q["voyage"], {n for n, p in c.equipage.items() if p.get("repos", 0) > c.jour}
+    hier, voyage, blesses = c.jour, q["voyage"], {n for n in c.equipage if INF.malade(c, n)}
     if c.mission and voyage:
         c._route(1)
         voyage["jours"] -= 1
         q["faits"] = {}
         if voyage["jours"] <= 0:
-            c._parvenir()
+            from . import bord3d as B3
+            if voyage.get("but") == "route" or B3.peut_arriver(c):  # une étape en route n'attend pas le port
+                c._parvenir()
+            else:
+                voyage["jours"] = 1
+                c.mission["duree"] += 1
+                c.noter(f"Un jour de retard : {B3.dire_distance(c)}.")
     elif not c.mission:
         c.passer(1)
     if c.jour > hier:
@@ -1002,9 +1263,11 @@ def _jour(c):
         r += [_evenement("objets", t, pause=pause) for t, pause in OB.nuit(c, plan)]
         if not c.mission:
             OB.ravitailler(c, plan)
+            from . import bord3d as B3
+            B3.renouveler_air(c)
     r += [_evenement("journal", t) for _, t in c.journal[avant:]]
     for n, p in c.equipage.items():
-        if p.get("repos", 0) > c.jour and n not in blesses:
+        if INF.malade(c, n) and n not in blesses:
             r.append(_evenement("blesse", f"{n} est blessé·e ou malade.", n, q["gens"].get(n), pause=True))
     if c.mission and c.etape():
         r.append(_evenement("decision", "On attend votre décision.", pause=True))

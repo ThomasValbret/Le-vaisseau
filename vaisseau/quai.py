@@ -2,9 +2,10 @@
 
 from functools import lru_cache
 
+from chantier import commandement as COM
 from chantier import contenu as C
 from chantier import flotte as F
-from chantier.vaisseau import Interdit, recette
+from chantier.vaisseau import Interdit, case, de_tuile, recette
 
 FAMILLES = {
     "Coque et ponts": ("coque", "cloison", "porte", "sas", "pont", "chassis"),
@@ -59,8 +60,8 @@ def _comparer(avant, apres):
 def chantier(c):
     """La palette, ce qui est commandé, et ce que cela change."""
     prevu, estime = c.prevu(), c.estimer() if c.travaux else None
-    return {"niveau": C.LIEUX[c.lieu]["niveau"], "lieu": c.lieu, "palette": _palette(c), "cale": [prevu.largeur, prevu.hauteur],
-            "travaux": [{"case": [t["x"], t["y"]], "action": t["action"], "nom": C.TUILES[t["type"]]["nom"] if t.get("type") else ""} for t in c.travaux if "x" in t],
+    return {"refus": COM.droit(c, "chantier"), "niveau": C.LIEUX[c.lieu]["niveau"], "lieu": c.lieu, "palette": _palette(c), "cale": [prevu.largeur, prevu.hauteur], "etages": prevu.etages,
+            "travaux": [{"case": list(de_tuile(t)), "action": t["action"], "nom": C.TUILES[t["type"]]["nom"] if t.get("type") else ""} for t in c.travaux if "x" in t],
             "nombre": len(c.travaux), "jours": estime, "bilan": _comparer(_bilan(c, c.vaisseau), _bilan(c, prevu)), "problemes": prevu.problemes(c.personnes(c.mission_suivante())) if c.travaux else [],
             "stock": {C.MATERIAUX[k]["nom"]: round(n, 1) for k, n in c.stock.items() if n}}
 
@@ -73,13 +74,14 @@ def travailler(c, d):
         if not n:
             raise Interdit("Rien à annuler : ces travaux sont commencés.")
         return f"{n} tuile(s) décommandée(s)."
-    (a, b), (x, y) = d["de"], d["vers"]
-    if any(isinstance(n, bool) or not isinstance(n, int) for n in (a, b, x, y)):
+    (a, b, *haut), (x, y, *arrivee) = d["de"], d["vers"]
+    z = haut[0] if haut else 0
+    if any(isinstance(n, bool) or not isinstance(n, int) for n in (a, b, x, y, z)) or haut != arrivee:
         raise Interdit("Il faut une case.")
     p = c.prevu()
-    if not all(0 <= i < p.largeur and 0 <= j < p.hauteur for i, j in ((a, b), (x, y))):
-        raise Interdit(f"La cale d'ici ne va pas plus loin : {p.largeur} cases sur {p.hauteur}.")
-    cases = [(i, j) for j in range(min(b, y), max(b, y) + 1) for i in range(min(a, x), max(a, x) + 1)]
+    if not all(0 <= i < p.largeur and 0 <= j < p.hauteur for i, j in ((a, b), (x, y))) or not 0 <= z < p.etages:
+        raise Interdit(f"La cale d'ici ne va pas plus loin : {p.largeur} cases sur {p.hauteur}{f', {p.etages} étages' if p.etages > 1 else ''}.")
+    cases = [case(i, j, z) for j in range(min(b, y), max(b, y) + 1) for i in range(min(a, x), max(a, x) + 1)]
     if len(cases) > COINS:
         raise Interdit(f"{COINS} cases au plus à la fois.")
     if faire == "retirer":

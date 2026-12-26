@@ -1,9 +1,12 @@
 """La carrière du chantier, avec de rares combats en route dont les traces restent."""
 
+from chantier import bord3d as B3
 from chantier import contenu as C
+from chantier import sante as SANTE
 from chantier import machines as M
 from chantier import propulsions as PR
 from chantier.histoire import tirage
+from chantier.vaisseau import contact
 from chantier.interface import AIDE, ecran_etat, ecran_mission, ecran_plan, executer
 
 try:
@@ -70,6 +73,14 @@ def engager(c, adversaire, lire=None, **mission):
         d["demi_tour"] = 60 * M.retournement(c.vaisseau, PR.masse(c))
         d["translation"] = PR.translation(c)
         d["pesee"] = Pesee(c)        # ce que les corps et la structure supportent
+        if getattr(c, "bord3d", None) is not None:
+            # Import tardif : partie_hybride écrit les suites par campagne.appliquer.
+            from .combat3d import Combat3D
+            from .partie_hybride import PartieHybride
+            hybride = PartieHybride(c)
+            hybride._preparer_drones()
+            hybride.sim.arreter()
+            return Combat3D(hybride, adversaire, techno=niveau("capteurs", CAPTEURS, "optique"), ia=niveau("ia", IAS_DE_BORD, "aucune"), cyber=regles["cyber"], effets=regles["effets"], bouclier=regles["bouclier"], armement=regles["armement"], **mission)
         bord = {**armes_du_bord(d, SA.titres(c.societe, SA.BORD)), "flotte": embarques(d)}
         return Bataille(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, bord=bord, noms=c.postes, **regles)
     return Combat(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, **regles)
@@ -79,20 +90,52 @@ def _fuites(c):
     return sum(not etanche for _, etanche in c.vaisseau.compartiments())
 
 
-def _soigner(c, pertes):
+def _cle_scene(c, scene, prefixe):
+    """Identifiant causal persistant. Rejouer la même scène ne crée pas une seconde blessure."""
+    ident = getattr(scene, "identifiant", None) if scene is not None else None
+    if not ident:
+        c.vie["scenes"] = int(c.vie.get("scenes") or 0) + 1
+        ident = f"{prefixe}|{c.vie['scenes']}"
+        if scene is not None:
+            scene.identifiant = ident
+    return ident
+
+
+def _a_bord(c, nom):
+    """Le capitaine n'est pas dans l'équipage, et pourtant il peut être blessé."""
+    return nom == c.capitaine["nom"] or nom in c.equipage
+
+
+def _soigner(c, pertes, evenement="combat"):
     """pertes : {nom: (santé perdue, mort)}. Renvoie (morts, lignes) ; les blessés sont au repos."""
     morts, lignes = [], []
     for nom, (perte, mort) in pertes.items():
-        if perte <= 0 or nom not in c.equipage:
+        if perte <= 0 or not _a_bord(c, nom):
             continue
+        corps = ((c.vie.get("sante") or {}).get("gens") or {}).get(nom)
+        if corps is not None:
+            minute = int(corps.get("minute", 0))
+            SANTE.evenement(c, nom, f"{evenement}|{nom}", "thorax", "contondant",
+                            min(1000, max(80, int(perte))), "muscle", minute, etiologie="combat")
+            # Une conscience nulle n'est pas un décès. Le corps, ou un fait létal déjà résolu, le dit.
+            if corps.get("decede") or mort:
+                SANTE.declarer_deces(c, nom, "au combat")
+                mort = True
         if mort:
             morts.append(nom)
+            if corps is not None:
+                corps["carriere"] = True
             continue
         jours = max(1, C.REPOS_BLESSURE * 4 * perte // ECHELLE // (2 if c.postes.get("medecin") else 1))
-        if personnel:
+        if personnel and nom in c.equipage:
             jours = personnel.repos(c, nom, jours)
             personnel.blessure(c, nom)
-        c.equipage[nom]["repos"] = max(c.equipage[nom].get("repos", 0), c.jour + jours)
+        if corps is not None:
+            # Le corps porte déjà la lésion. Le repos n'est plus qu'une lecture.
+            SANTE.projeter_repos(c, nom)
+            jours = max(jours, SANTE.jours_projetes(c, nom))
+        elif nom in c.equipage:
+            c.equipage[nom]["repos"] = max(c.equipage[nom].get("repos", 0), c.jour + jours)
         lignes.append(f"{nom} est blessé·e : {jours} jours de repos.")
     for nom in morts:
         if hasattr(c, "mourir"):
@@ -104,24 +147,59 @@ def _soigner(c, pertes):
     return morts, lignes
 
 
-def _frapper(c, graine, impacts):
-    """Un point de la coque touché par missile ou par obus reçu."""
+def _frapper(c, graine, impacts, depuis=0):
+    """Un point de la coque touché par missile ou par obus reçu. `depuis` évite de refrapper un coup déjà porté."""
     v = c.vaisseau
     coques = sorted(k for k, d in v.cases.items() if d["structure"] and d["structure"]["type"] == "coque")
-    for i in range(impacts):
-        x, y = coques[tirage(graine, "coque", i) % len(coques)]
-        v.frapper((x, y), FORCE_IMPACT)
-        for voisine in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+    for i in range(depuis, impacts):
+        ou = coques[tirage(graine, "coque", i) % len(coques)]
+        v.frapper(ou, FORCE_IMPACT)
+        for voisine in contact(ou):
             v.frapper(voisine, FORCE_IMPACT // 2)
-    return [f"Coque touchée {impacts} fois."] if impacts else []
+    n = impacts - depuis
+    return [f"Coque touchée {n} fois."] if n else []
+
+
+def _plan_sans_id(brut):
+    """Le plan exporté, sans l'identité persistante ajoutée à l'atelier."""
+    return {k: v for k, v in brut.items() if k != "id"}
 
 
 def _drones_rentres(c, combat):
     """Les drones construits rentrent comme ils sont : abîmés, ou pas du tout. Ceux restés au hangar n'ont pas bougé."""
     a, n = c.vie["quarts"]["atelier"], combat.depart["drones"]
-    for x in [p.exporter() for p in embarques(c.exporter())]:
-        a["drones"].remove(x)
-    a["drones"] = [p.exporter() for p in combat.flotte] + a["drones"]
+    partis = [_plan_sans_id(p.exporter()) for p in embarques(c.exporter())]
+    gardes, ids_partis = [], []
+    for brut in a["drones"]:
+        nu = _plan_sans_id(brut)
+        if nu in partis:
+            partis.remove(nu)
+            if brut.get("id"):
+                ids_partis.append(brut["id"])
+        else:
+            gardes.append(brut)
+    ids_combat = getattr(combat, "_ids_drones", {})
+    rentres, ids_rentres = [], set()
+    for i, p in enumerate(combat.flotte):
+        brut = p.exporter()
+        uid = ids_combat.get(id(p)) or (ids_partis[i] if i < len(ids_partis) else None)
+        if uid:
+            brut["id"] = uid
+            ids_rentres.add(uid)
+        rentres.append(brut)
+    a["drones"] = rentres + gardes
+    registre = c.vie.setdefault("drones", {})
+    for brut in rentres:
+        uid = brut.get("id")
+        if not uid:
+            continue
+        fiche = registre.setdefault(uid, {"id": uid, "statut": "bord", "reserve": 0.0, "coups": {}, "hangar": None, "travail": 0.0})
+        fiche["plan"] = brut
+        if fiche.get("statut") not in ("perdu", "abandonné", "détruit"):
+            fiche["statut"] = "bord"
+    for uid in ids_partis:
+        if uid not in ids_rentres and uid in registre:
+            registre[uid]["statut"] = "perdu"
     perdus = n - len(combat.flotte)
     return [f"Drones perdus : {perdus}. Il faudra les reconstruire."] if perdus else []
 
@@ -144,19 +222,24 @@ def _drones_perdus(c, perdus):
 
 def appliquer(c, combat):
     """Écrit les conséquences d'un combat terminé dans la carrière. Renvoie le compte rendu."""
-    v, p, lignes, avant = c.vaisseau, combat.p, [], _fuites(c)
+    v, p, lignes, avant = c.vaisseau, combat.p, [], getattr(combat, "_fuites_depart", None)
+    if avant is None:
+        avant = _fuites(c)
     c.decouvrir("attaque")
     if getattr(combat, "pesee", None):
         lignes += combat.pesee.solder()
     # Modules : leurs tuiles suivent ce que le combat leur a fait, en mal ou en bien.
-    for module, type_ in TUILE_DU_MODULE.items():
-        ecart = p.modules[module] - combat.depart["modules"][module]
-        for _, t in v.tuiles():
-            if t["type"] == type_:
-                t["etat"] = clamp(t["etat"] + ecart)
-        if ecart <= -10:
-            lignes.append(f"{C.TUILES[type_]['nom']} : -{-ecart // 10} %.")
-    lignes += _frapper(c, p.graine, combat.impacts)
+    # Un combat 3D de carrière a déjà reporté ces pertes pendant l'engagement.
+    if not getattr(combat, "_degats_directs", False):
+        for module, type_ in TUILE_DU_MODULE.items():
+            ecart = p.modules[module] - combat.depart["modules"][module]
+            for _, t in v.tuiles():
+                if t["type"] == type_:
+                    t["etat"] = clamp(t["etat"] + ecart)
+            if ecart <= -10:
+                lignes.append(f"{C.TUILES[type_]['nom']} : -{-ecart // 10} %.")
+    if not getattr(combat, "_impacts_directs", False):
+        lignes += _frapper(c, p.graine, combat.impacts)
     retard = 0
     if _fuites(c) > avant:
         retard += JOURS_BRECHE
@@ -167,7 +250,20 @@ def appliquer(c, combat):
         lignes += _drones_perdus(c, combat.depart["drones"] - combat.drones)
     # Équipage
     c.vie["fatigue"] = min(100, c.vie["fatigue"] + min(24, 2 * combat.pas))
-    morts, blesses = _soigner(c, {q["nom"]: (combat.depart["sante"][uid] - q["sante"], q["sante"] == 0) for uid, q in p.equipage.items()})
+    if getattr(combat, "_sante_directe", False):
+        from chantier import quarts as QQ
+        QQ._constater_deces(c)
+        morts = list(getattr(combat, "_morts_combat", ()))
+        blesses = []
+        for nom in getattr(combat, "_blesses_combat", ()):
+            if not _a_bord(c, nom):
+                continue
+            SANTE.projeter_repos(c, nom)
+            jours = SANTE.jours_projetes(c, nom)
+            if jours:
+                blesses.append(f"{nom} est blessé·e : {jours} jours de repos.")
+    else:
+        morts, blesses = _soigner(c, {q["nom"]: (combat.depart["sante"][uid] - q["sante"], q["sante"] == 0) for uid, q in p.equipage.items()}, _cle_scene(c, combat, "combat"))
     lignes += blesses
     for q in c.equipage.values():
         q["confiance"] = clamp(q["confiance"] - 60 * len(morts) + (20 if combat.fin in ("rupture", "detruit", "retourne", "treve") else 0))
@@ -187,6 +283,13 @@ def appliquer(c, combat):
         c.mission["duree"] += retard
     c.noter(f"Combat contre un {combat.lui['nom']} : {ISSUES[combat.fin]}. "
             + (f"{combat.impacts} impacts" if combat.impacts else "Aucun impact") + (f", {len(morts)} mort(s)." if morts else "."))
+    if getattr(c, "bord3d", None) is not None and getattr(combat, "stocks", None) is not None and "missiles" in combat.stocks:
+        c.vie["munitions"] = {"missiles": int(combat.stocks["missiles"]), "antimissiles": int(combat.stocks.get("antimissiles", 0)),
+                              "soute": dict(getattr(combat, "soute", {}) or {}), "leurres": int(combat.stocks.get("leurres", 0))}
+    if getattr(c, "bord3d", None) is not None:
+        # Les tuiles ont changé. On reporte leurs états, sans reconstruire le vol.
+        B3.projeter_degats(c)
+        B3.regime_poussee(c, 1.0)
     return lignes or ["Aucun dégât."]
 
 
@@ -229,7 +332,7 @@ def assaillir(c, choix, lire, ecrire):
     lignes = _frapper(c, graine + "|batteries", impacts) + _drones_perdus(c, drones)
     morts = []
     if a:
-        morts, blesses = _soigner(c, {n: (ECHELLE - q["sante"], q["sante"] == 0) for n, q in a.gens.items()})
+        morts, blesses = _soigner(c, {n: (ECHELLE - q["sante"], q["sante"] == 0) for n, q in a.gens.items()}, _cle_scene(c, a, "assaut"))
         lignes += blesses + _apres(c, a)
     for q in c.equipage.values():
         q["confiance"] = clamp(q["confiance"] - 60 * len(morts))
@@ -269,7 +372,7 @@ def appliquer_abordage(c, a):
     """Écrit les conséquences d'un abordage terminé. Renvoie le compte rendu."""
     lignes, avant = [], _fuites(c)
     c.decouvrir("attaque")
-    morts, blesses = _soigner(c, {n: (ECHELLE - q["sante"], q["sante"] == 0) for n, q in a.gens.items()})
+    morts, blesses = _soigner(c, {n: (ECHELLE - q["sante"], q["sante"] == 0) for n, q in a.gens.items()}, _cle_scene(c, a, "abordage"))
     if a.ouvertes:
         lignes.append(f"Portes découpées : {len(a.ouvertes)}.")
     for case in [*a.ouvertes, *(k for k, _ in a.percees)]:
@@ -295,6 +398,8 @@ def appliquer_abordage(c, a):
             lignes.append(f"{garant} est mort·e en refusant de lâcher prise.")
     fins = {"repousse": "repoussé", "retrait": "les assaillants manquent de temps", "brulee": "dépêche brûlée par le bord", "reddition": "vous cessez le combat"}
     c.noter(f"Abordage : {fins.get(a.fin, BUTS[a.but]['fin'])}" + ("" if a.fin == "pris" else ".") + (f" {len(morts)} mort(s)." if morts else ""))
+    if getattr(c, "bord3d", None) is not None:
+        B3.projeter_degats(c)
     return lignes + blesses or ["Aucun dégât."]
 
 

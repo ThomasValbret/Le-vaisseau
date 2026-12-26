@@ -8,10 +8,15 @@ from math import ceil
 
 from societe import reseau as SO
 from technologies.bord import Refus
+from objets import configurations as CF
+from objets.catalogue import sues
 from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS
 from technologies.partie import REVELATIONS
 
 from . import allegeance as A
+from . import bord3d as B3
+from . import infirmerie as INF
+from . import pesanteur as PS
 from . import amenagement as AME
 from . import intendance as INT
 from . import armurerie as AM
@@ -36,7 +41,7 @@ from . import savoir as S
 from . import travaux as T
 from . import vie as V
 from .missions import COURRIERS, MISSIONS
-from .vaisseau import Interdit, Vaisseau, recette
+from .vaisseau import FACES, Interdit, Vaisseau, contact, de_tuile, dire, recette, reperes
 
 HEURES_QUAI = 8      # par personne et par jour de chantier
 HEURES_ROUTE = 3     # temps libre en route, pour étudier
@@ -87,6 +92,7 @@ class Carriere:
         self.quai = 0                      # jours passés à quai depuis la dernière mission
         self.journal = []
         PE.toutes(self)                    # chacun est quelqu'un dès le premier jour
+        PS.equiper(self)
 
     # --- Lecture ----------------------------------------------------------------
     @property
@@ -187,7 +193,8 @@ class Carriere:
 
     def offres(self):
         """Tout ce que ce port propose : les actes à garantir, ce que le monde provoque, puis le reste."""
-        return PL.offres(self) + AM.offres(self) + EV.offres(self) + T.offres(self)
+        nees = EV.offres(self)
+        return PL.offres(self) + AM.offres(self) + nees + T.offres(self, {m["evenement"] for m in nees})
 
     @staticmethod
     def mois(jour):
@@ -213,6 +220,7 @@ class Carriere:
                     self.noter(f"Nouvelle [{n['id']}] : {H.texte(self.monde, n)}")
             for texte in (*AM.mois(self), *FA.mois(self), *CO.garder(self), *OC.rentes(self)):
                 self.noter(texte)
+            self.societe["enjeux"]["pris"] = self.mission and self.mission["contenu"].get("evenement")
             for n, texte in SO.avancer(self.societe, self.monde, self.bord.monde, None if self.mission else self.lieu):
                 if "techno" not in n or self.bord.vue(n["techno"]) != "cachée":
                     self.noter(texte)
@@ -324,7 +332,7 @@ class Carriere:
         if niveau < requis:
             raise Interdit(f"Chantier de niveau {requis} nécessaire ; {self.lieu} est au niveau {niveau}.")
 
-    def poser(self, type_, cases, materiau=None):
+    def poser(self, type_, cases, materiau=None, config="fixe", face="sol"):
         """Commande une ou plusieurs tuiles : tout est accepté, ou rien ne change. Ce qui a été arraché se remet sans rien demander."""
         self._a_quai()
         perdues = self.vie.get("perdues", [])
@@ -336,6 +344,12 @@ class Carriere:
         materiau = materiau or C.TUILES[type_]["materiaux"][0]
         if materiau not in C.MATERIAUX:
             raise Interdit(f"Matériau inconnu : {materiau}.")
+        montages = CF.disponibles(sues(self.bord))
+        if config != "fixe" and (C.TUILES[type_]["couche"] != "equipement" or config not in montages):
+            raise Interdit("Montages que l'on sait faire, pour un équipement : " + ", ".join(montages) + ".")
+        if face not in FACES:
+            raise Interdit("Parois : " + ", ".join(FACES) + ".")
+        monture = {**({"config": config} if config != "fixe" else {}), **({"face": face} if face != "sol" else {})}
         # Chaque tuile doit toucher les précédentes : on repasse sur celles qui attendent.
         v, taches, reste = self.prevu(), [], list(dict.fromkeys(cases))
         while reste:
@@ -347,7 +361,7 @@ class Carriere:
                     refus = refus or e
                     attente.append(c)
                     continue
-                t = {"action": "poser", "type": type_, "materiau": materiau, "x": c[0], "y": c[1], "reste": 0}
+                t = {"action": "poser", "type": type_, "materiau": materiau, **reperes(c), "reste": 0, **monture}
                 self._appliquer(v, t)
                 taches.append(t)
             if len(attente) == len(reste):
@@ -358,7 +372,7 @@ class Carriere:
             t["reste"] = self._heures(type_, materiau)
         tonnes, composants = (n * len(taches) for n in recette(type_, materiau))
         manque = max(0.0, tonnes - self.stock[materiau])
-        cout = round(manque * self.prix(materiau) + composants * self.prix_composant() + 0.499)
+        cout = round(CF.prix(manque * self.prix(materiau) + composants * self.prix_composant() + 0.499, config))
         if cout > self.credits:
             raise Interdit(f"Il faut {cout} crédits, vous en avez {self.credits}.")
         influence = self.influence_pieces(type_, len(neuves))
@@ -368,7 +382,7 @@ class Carriere:
         self.credits -= cout
         self.stock[materiau] = round(self.stock[materiau] + manque - tonnes, 3)
         self.travaux += taches
-        self.vie["perdues"] = [p for p in perdues if p[2] != type_ or tuple(p[:2]) not in {(t["x"], t["y"]) for t in taches}]
+        self.vie["perdues"] = [p for p in perdues if p[-1] != type_ or tuple(p[:-1]) not in {de_tuile(t) for t in taches}]
         return {"tuiles": len(taches), "tonnes": round(tonnes, 1), "cout": cout, "influence": influence, "heures": sum(t["reste"] for t in taches)}
 
     def influence_pieces(self, type_, nombre):
@@ -383,13 +397,13 @@ class Carriere:
             raise Interdit("Il n'y a rien ici.")
         if refus := COM.droit(self, "chantier"):
             raise Interdit(refus)
-        self.travaux.append({"action": "retirer", "x": c[0], "y": c[1], "reste": C.TUILES[tuile["type"]]["heures"] / 2})
+        self.travaux.append({"action": "retirer", **reperes(c), "reste": C.TUILES[tuile["type"]]["heures"] / 2})
         return tuile
 
     def reparer(self):
         """Commande la réparation de toutes les tuiles abîmées."""
         self._a_quai()
-        deja = {(t["x"], t["y"], t["couche"]) for t in self.travaux if t["action"] == "reparer"}
+        deja = {(*de_tuile(t), t["couche"]) for t in self.travaux if t["action"] == "reparer"}
         taches, cout = [], 0
         for c, t in self.vaisseau.tuiles():
             couche = C.TUILES[t["type"]]["couche"]
@@ -397,7 +411,7 @@ class Carriere:
                 part = (1000 - t["etat"]) / 1000
                 tonnes, composants = recette(t["type"], t["materiau"])
                 cout += part * (tonnes * self.prix(t["materiau"]) + composants * self.prix_composant())
-                taches.append({"action": "reparer", "couche": couche, "x": c[0], "y": c[1],
+                taches.append({"action": "reparer", "couche": couche, **reperes(c),
                                "reste": round(C.TUILES[t["type"]]["heures"] * part, 1)})
         if "assurance_coque" in self.contrats:
             cout *= C.CONTRATS["assurance_coque"]["reparations"]
@@ -493,7 +507,7 @@ class Carriere:
         abimees = sorted((t["etat"], c, C.TUILES[t["type"]]["couche"]) for c, t in self.vaisseau.tuiles() if t["etat"] < 980 and self.vaisseau.dehors(c, t))  # on ne sort pas pour une usure ordinaire
         if not abimees:
             raise Interdit("Rien à réparer dehors.")
-        valides = sorted((n for n, p in self.equipage.items() if p.get("repos", 0) <= self.jour), key=lambda n: (-self.equipage[n]["technique"], n))[:2]
+        valides = sorted((n for n in self.equipage if not INF.malade(self, n)), key=lambda n: (-self.equipage[n]["technique"], n))[:2]
         if len(valides) < 2:
             raise Interdit("Il faut deux personnes valides.")
         reparables = [(c, t) for _, c, couche in abimees if self.stock[(t := self.vaisseau.cases[c][couche])["materiau"]] > 0]
@@ -508,7 +522,7 @@ class Carriere:
         if H.tirage(self.graine, "sortie", self.jour) % 1000 < (120 - 80 * habilete) / entrainement * P.risque(self, valides) * (1.3 - sum(PE.aptitude(self, "agilite", n) for n in valides) / 4):
             blesse = valides[H.tirage(self.graine, "blesse", self.jour) % 2]
             repos = P.repos(self, blesse, C.REPOS_BLESSURE // (2 if self.postes.get("medecin") else 1))
-            self.equipage[blesse]["repos"] = self.jour + repos
+            INF.marquer(self, blesse, repos)
             D.compter(self.equipage[blesse], "blessures")
             self.decouvrir("amputation")
             self.noter(f"Sortie interrompue : {blesse} se blesse, {repos} jours de repos.")
@@ -526,15 +540,17 @@ class Carriere:
             heures -= part * C.TUILES[t["type"]]["heures"]
             self.stock[t["materiau"]] = round(max(0, self.stock[t["materiau"]] - part * tonnes), 3)
             faites += 1
+        if getattr(self, "bord3d", None) is not None:
+            B3.actualiser(self)
         self.noter(f"Sortie dans l'espace : {valides[0]} et {valides[1]} réparent {faites} tuile(s). Un jour de plus.")
         return self.journal[-1][1]
 
     def _appliquer(self, v, t):
         """Effet d'un travail fini sur un vaisseau ; renvoie la tuile retirée ou remplacée."""
-        c = (t.get("x"), t.get("y"))
+        c = de_tuile(t) if "x" in t else None
         if t["action"] == "poser":
             ancienne = v.cases.get(c, {}).get(C.TUILES[t["type"]]["couche"])
-            v.placer(c, t["type"], t["materiau"])
+            v.placer(c, t["type"], t["materiau"], t.get("config", "fixe"), t.get("face", "sol"))
             return ancienne
         if t["action"] == "retirer":
             return v.retirer(c)
@@ -555,6 +571,8 @@ class Carriere:
                 F.restaurees(self, t)
             return
         ancienne = self._appliquer(self.vaisseau, t)
+        if self.bord and getattr(self, "bord3d", None) is not None:
+            B3.actualiser(self)
         if ancienne:  # on récupère la moitié du matériau
             tonnes, _ = recette(ancienne["type"], ancienne["materiau"])
             self.stock[ancienne["materiau"]] = round(self.stock[ancienne["materiau"]] + tonnes / 2, 3)
@@ -573,7 +591,7 @@ class Carriere:
         chef = COM.efficacite(self, "machines") * (0.9 + 0.15 * PE.aptitude(self, "mecanique")) * (1 + self.effet("fabrication")) / max(0.4, 1 + self.effet("heures"))
         for nom in sorted(self.equipage, key=lambda n: (-self.equipage[n]["technique"], n)):
             personne = self.equipage[nom]
-            reste = heures if personne.get("repos", 0) <= self.jour else 0
+            reste = heures if not INF.malade(self, nom) else 0
             for t in list(self.travaux):
                 if reste <= 0:
                     break
@@ -611,10 +629,11 @@ class Carriere:
                 self.noter("L'ONU s'impatiente : 1 crédit relationnel perdu.")
 
     def estimer(self):
-        """Jours de chantier restants, calculés avec les vraies règles."""
+        """Jours de chantier restants, sur une copie. La partie réelle, son volume et ses gens ne bougent pas."""
         essai = copy(self)
-        essai.bord, essai.journal, essai.vaisseau = None, [], self.vaisseau.copie()
-        essai.travaux, essai.equipage, essai.stock, essai.poses = (deepcopy(x) for x in (self.travaux, self.equipage, self.stock, self.poses))
+        essai.bord, essai.bord3d, essai.journal, essai.vaisseau = None, None, [], self.vaisseau.copie()
+        essai.travaux, essai.equipage, essai.stock, essai.poses, essai.vie, essai.capitaine = (
+            deepcopy(x) for x in (self.travaux, self.equipage, self.stock, self.poses, self.vie, self.capitaine))
         jours = 0
         while essai.travaux and jours < 400:
             essai._travailler(HEURES_QUAI, False)
@@ -714,7 +733,7 @@ class Carriere:
         if not self.bord or not self.bord.file:
             return
         n = 2 + len(self.equipage) // 20
-        valides = sorted((k for k, p in self.equipage.items() if p.get("repos", 0) <= self.jour), key=lambda k: (-self.equipage[k]["competence"], k))[:n]
+        valides = sorted((k for k in self.equipage if not INF.malade(self, k)), key=lambda k: (-self.equipage[k]["competence"], k))[:n]
         if not valides:
             return
         travail = heures * sum(self.equipage[k]["competence"] for k in valides) / 1000 * (1 + 0.5 * self.talent("science")) * (0.9 + 0.15 * PE.aptitude(self, "recherche")) * (1 + self.effet("apprentissage"))
@@ -964,23 +983,47 @@ class Carriere:
         self.noter(f"Le bord pleure la mort de {nom} : {cause}.")
         return [self.journal[-1][1]]
 
+    def _encore_la(self, nom):
+        """Un mort ne prend pas le commandement, même s'il figure encore au rôle."""
+        corps = ((self.vie.get("sante") or {}).get("gens") or {}).get(nom) or {}
+        return not corps.get("decede")
+
+    def _releve_du_port(self):
+        """Un port n'envoie quelqu'un que si l'on peut monter à bord. En vol, personne n'apparaît."""
+        if self.mission:
+            return False
+        sim = getattr(self, "bord3d", None)
+        if sim is not None and sim.gaz and not any(sim.respirable(case) for case in sim.gaz):
+            return False
+        return True
+
     def successeur(self):
-        """Le second, sinon le plus gradé, sinon le plus compétent."""
+        """Le second, sinon le plus gradé, sinon le plus compétent. Un mort n'est pas choisi."""
         ordre = (C.OFFICIER, C.SOUS_OFFICIER, C.MATELOT)
-        return self.postes.get("second") or min(self.equipage, key=lambda n: (ordre.index(self.equipage[n]["grade"]), -self.equipage[n]["competence"], n), default=None)
+        vivants = {n: p for n, p in self.equipage.items() if self._encore_la(n)}
+        second = self.postes.get("second")
+        if second in vivants:
+            return second
+        return min(vivants, key=lambda n: (ordre.index(vivants[n]["grade"]), -vivants[n]["competence"], n), default=None)
 
     def succeder(self, nom, cause):
         """Le commandement change de mains, et le joueur avec lui. Le nouveau garde ses liens, ses économies et ses rancunes."""
         ancien, nom = self.capitaine, nom or self.successeur()
+        if nom and not self._encore_la(nom):
+            nom = self.successeur()
         self.anciens.append({"nom": ancien["nom"], "jour": self.jour, "cause": cause})
         self.bord.perdre(ancien["nom"])
         self.dus.pop(ancien["nom"], None)
         if nom:
             fiche = self.equipage.pop(nom)
             self.postes = {k: v for k, v in self.postes.items() if v != nom}
-        else:  # plus personne : le prochain port envoie quelqu'un
+        elif self._releve_du_port():
+            # À quai, et seulement si l'on peut monter à bord : le port envoie quelqu'un.
             nom = self._nom_libre("capitaine")
             fiche = D.entree({"specialite": "navigation", "competence": 600, "technique": 200, **self._etat_civil(nom, 30, 12)}, self.jour)
+        else:
+            self.noter(f"{ancien['nom']} : {cause}. Plus personne ne peut prendre le commandement.")
+            return [self.journal[-1][1]]
         self.capitaine = {**fiche, "nom": nom, "grade": C.OFFICIER}
         P.succession(self, ancien)
         for n, p in self.equipage.items():  # chacun regarde le nouveau capitaine selon ce qu'ils ont vécu ensemble
@@ -1058,7 +1101,7 @@ class Carriere:
     def _agrandir_cale(self):
         """Un grade plus élevé donne accès à une cale plus grande ; elle ne rétrécit jamais."""
         v, (l, h) = self.vaisseau, self.grade["cale"]
-        v.largeur, v.hauteur = max(v.largeur, l), max(v.hauteur, h)
+        v.largeur, v.hauteur, v.etages = max(v.largeur, l), max(v.hauteur, h), max(v.etages, self.grade.get("etages", 1))
 
     def agrandir(self):
         """Sans l'ONU, la place au chantier s'achète."""
@@ -1074,7 +1117,8 @@ class Carriere:
         if prix > self.credits:
             raise Interdit(f"Il faut {prix} crédits, vous en avez {self.credits}.")
         self.credits -= prix
-        self.vaisseau.largeur, self.vaisseau.hauteur = suite[0]["cale"][0], max(self.vaisseau.hauteur, suite[0]["cale"][1])
+        v = self.vaisseau
+        v.largeur, v.hauteur, v.etages = suite[0]["cale"][0], max(v.hauteur, suite[0]["cale"][1]), max(v.etages, suite[0]["etages"])
         return prix
 
     def accepter(self, numero):
@@ -1110,6 +1154,7 @@ class Carriere:
         return self.reportee
 
     def partir(self):
+        PS.equiper(self)
         self._a_quai()
         obstacles = self.empechements()
         if obstacles:
@@ -1199,7 +1244,8 @@ class Carriere:
         elif m["jours"] == 0 and etapes[m["etape"]]["moment"] == "route":
             jours = m["duree"] // 2
         if jours and "quarts" in self.vie:  # le temps continu fera la route, puis appellera _parvenir
-            self.vie["quarts"]["voyage"] = {"jours": jours, "fini": fini}
+            but = "arrivee" if fini or etapes[m["etape"]]["moment"] == "arrivee" else "route"
+            self.vie["quarts"]["voyage"] = {"jours": jours, "fini": fini, "but": but}
             return
         self._route(jours)
         if fini:
@@ -1207,7 +1253,10 @@ class Carriere:
 
     def _parvenir(self):
         """Fin d'un trajet joué minute par minute."""
-        fini, self.vie["quarts"]["voyage"] = self.vie["quarts"]["voyage"]["fini"], None
+        voyage, self.vie["quarts"]["voyage"] = self.vie["quarts"]["voyage"], None
+        fini, m = voyage["fini"], self.mission
+        if voyage.get("but") != "route" and m["duree"] > m["jours"]:  # arrivé plus tôt que prévu : le trajet ne reprend pas
+            m["duree"] = m["jours"]
         if fini:
             self._terminer()
 
@@ -1275,16 +1324,16 @@ class Carriere:
         """Un impact sur une tuile de coque, plus faible sur ses voisines."""
         coques = sorted(c for c, d in self.vaisseau.cases.items() if d["structure"] and d["structure"]["type"] == "coque")
         n = int.from_bytes(sha256(f"{self.graine}|choc|{self.jour}|{self.service}".encode()).digest()[:4], "big")
-        x, y = coques[n % len(coques)]
+        ou = coques[n % len(coques)]
         self.decouvrir("attaque")
         protege = (0.6 if self.vaisseau.nombre("bouclier") else 1) * (1 - PR.esquive(self))  # il dévie la part ionisée du souffle
         avant = sum(not e for _, e in self.vaisseau.compartiments())
         protege *= 0.85 if self.postes.get("armement") else 1
-        touchees = [self.vaisseau.frapper((x, y), int(force * protege))]
-        touchees += [self.vaisseau.frapper(c, int(force * protege) // 2) for c in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))]
+        touchees = [self.vaisseau.frapper(ou, int(force * protege))]
+        touchees += [self.vaisseau.frapper(c, int(force * protege) // 2) for c in contact(ou)]
         touchees = [t for t in touchees if t]
-        explosions = MA.exploser(self.vaisseau, [(x, y), (x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)])
-        lignes = [f"Impact en {x},{y} : {len(touchees)} tuiles touchées, la pire à {min(t['etat'] for t in touchees) // 10} %." + (" Un réservoir explose." if explosions else "")]
+        explosions = MA.exploser(self.vaisseau, [ou, *contact(ou)])
+        lignes = [f"Impact en {dire(ou)} : {len(touchees)} tuiles touchées, la pire à {min(t['etat'] for t in touchees) // 10} %." + (" Un réservoir explose." if explosions else "")]
         if sum(not e for _, e in self.vaisseau.compartiments()) > avant:
             jours = 1 if self.postes.get("securite") else 2
             self.mission["duree"] += jours
@@ -1365,7 +1414,11 @@ class Carriere:
 
     def exporter(self):
         d = {k: getattr(self, k) for k in self.CHAMPS}
-        return json.loads(json.dumps({"version": SAUVEGARDE, "vaisseau": self.vaisseau.exporter(), "savoir": S.exporter(self.bord), **d}))
+        sauve = json.loads(json.dumps({"version": SAUVEGARDE, "vaisseau": self.vaisseau.exporter(), "savoir": S.exporter(self.bord), **d}))
+        bord = B3.exporter(self)
+        if bord:
+            sauve["bord3d"] = json.loads(json.dumps(bord))
+        return sauve
 
     @classmethod
     def importer(cls, d):
@@ -1378,4 +1431,8 @@ class Carriere:
         p.vaisseau = Vaisseau.importer(d["vaisseau"])
         p.bord = S.importer(d["graine"], d["savoir"])
         SO.brancher(p.societe, p.bord.monde)
+        if d.get("bord3d"):
+            B3.ouvrir(p, d["bord3d"])
+        elif "quarts" in p.vie:
+            B3.ouvrir(p)
         return p

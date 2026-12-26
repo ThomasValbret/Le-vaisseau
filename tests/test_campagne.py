@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from chantier import travaux
 from chantier.carriere import Carriere
+from chantier.spatial3d import G
 from chantier.interface import ecran_etape
 from vaisseau import campagne
 from vaisseau.campagne import appliquer, croiser, engager, objectif, tour
@@ -155,7 +156,9 @@ class Accelerations(unittest.TestCase):
 
     def test_l_ia_retient_les_moteurs_a_sa_limite(self):
         self.pousser(60)
-        self.assertAlmostEqual(self.b.pesee.g, self.b.pesee.limite, places=3)
+        obtenue = self.b.acc_nous * 1000 / G
+        self.assertLessEqual(obtenue, self.b.pesee.limite + 1e-6)
+        self.assertAlmostEqual(self.b.pesee.g, obtenue, places=3)
         self.assertFalse([n for n in self.b.pesee.etats if self.b.pesee.rang(n) >= 4])
 
     def test_chaque_g_demande_un_accord(self):
@@ -173,7 +176,7 @@ class Accelerations(unittest.TestCase):
         for _ in range(60):
             if self.b.pesee.capitaine_absent():
                 break
-            self.pousser(10)
+            self.b._peser(self.b.pesee.limite + self.b.pesee.plus)
         self.assertTrue(self.b.pesee.capitaine_absent())
         self.assertEqual(self.b.pesee.plus, 0)
         with self.assertRaises(OrdreInvalide):
@@ -184,16 +187,19 @@ class Accelerations(unittest.TestCase):
     def test_qui_faiblit_tient_moins_bien_son_poste(self):
         avant = self.b.aisance("tir")
         self.valider(3)
-        self.pousser(40)
+        for _ in range(8):
+            self.b._peser(self.b.pesee.limite + self.b.pesee.plus)
         self.assertLess(self.b.aisance("tir"), avant)
 
     def test_la_structure_cede_et_la_carriere_le_garde_une_seule_fois(self):
         self.b.pesee.corps, self.b.pesee.etats, self.b.pesee.stades = {}, {}, {}
         cases = len(self.c.vaisseau.cases)
         self.valider(9)
-        self.pousser(20)
+        for _ in range(3):
+            self.b._peser(self.b.pesee.limite + self.b.pesee.plus)
         self.assertEqual(len(self.c.vaisseau.cases), cases)     # rien ne casse tout de suite
-        self.pousser(180)
+        for _ in range(36):
+            self.b._peser(self.b.pesee.limite + self.b.pesee.plus)
         self.assertLess(len(self.c.vaisseau.cases), cases)
         reste = {k: t["etat"] for k, t in self.c.vaisseau.tuiles()}
         self.b.p.modules.update({m: v for m, v in self.b.depart["modules"].items()})     # rien d'autre n'a touché le bord

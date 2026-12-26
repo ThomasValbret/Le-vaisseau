@@ -27,3 +27,4 @@ marquage_matiere | Marquage de la matière | 2 | metrologie_fine, isotopes_trace
 artisanat_bord | Artisanat de bord | 0 | | Réparer, coudre, sculpter : un geste qui apaise [moral+4] | Un objet fait main vaut plus qu'une copie [verite-1]
 essaim_reparation | Micro-robots de réparation | 3 | microrobotique, ailettes_autoreparantes/polymeres_autocicatrisants | Ils colmatent la nuit, on les entend dans les murs [entretien-14 moral-3 piratage-5] | Machines invisibles, peurs visibles [ia+2]
 reemploi_epaves | Droit et art de l'épave | 1 | recyclage_metaux, droit_espace | Récupérer légalement un module abandonné [commerce+6 heures-3] | Une économie de la seconde vie [ecologie+2]
+catalyseurs_platine | Catalyseurs au platine en couches d'un atome | 3 | graphene, separation_membranes | L'eau et l'air se recyclent avec moins de pièces [eau+8 entretien-6] | La Ceinture fixe le prix de la chimie [prosperite+2 inegalites+1]

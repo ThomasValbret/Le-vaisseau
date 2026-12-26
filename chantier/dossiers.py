@@ -5,6 +5,7 @@ dans la partie. Le second donne son avis. Il ménage ses amis, il se trompe, et 
 """
 from . import contenu as C
 from . import histoire as H
+from . import infirmerie as INF
 from . import personnel as P
 from . import personnes as PE
 from . import vie as V
@@ -77,7 +78,7 @@ def dossier(c, nom=""):
     return {"nom": nom, "age": c.age(p), "origine": origine, "grade": p["grade"], "specialite": p["specialite"], "postes": [C.POSTES[k]["nom"] for k, x in c.postes.items() if x == nom],
             "diplomes": formations(c, nom, p), "appreciation": PE.appreciation(fiche), "decouvert": [{k: d[k] for k in ("sujet", "texte", "par", "jour")} for d in fiche["decouvert"]],
             "service": {"jours": c.jour - s["depuis"], **{k: s[k] for k in ("missions", "eclats", "blessures")}},
-            "au_repos": p.get("repos", 0) > c.jour, "avis": avis(c, nom)}
+            "au_repos": INF.malade(c, nom) if "quarts" in c.vie else p.get("repos", 0) > c.jour, "avis": avis(c, nom)}
 
 
 def lisible(c, nom):

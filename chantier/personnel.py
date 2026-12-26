@@ -12,6 +12,7 @@ from technologies.bord import COMPRISE
 from technologies.catalogue import TECHNOS
 
 from . import contenu as C
+from . import infirmerie as INF
 from . import personnes as PE
 from . import savoir as S
 from .histoire import tirage
@@ -284,7 +285,7 @@ def _poser_implant(c, nom, fiche, id_):
         p["sequelle"] = False
     p["implants"][id_] = {"lieu": c.lieu, "jour": c.jour, "actif": True}
     if fiche is not c.capitaine:
-        fiche["repos"] = max(fiche.get("repos", 0), c.jour + repos(c, nom, i["repos"]))
+        INF.marquer(c, nom, repos(c, nom, i["repos"]))
     c.noter(f"{nom} se fait poser : {TECHNOS[id_].nom.lower()}.")
     if i["parole"] < 5:
         return

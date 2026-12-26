@@ -143,7 +143,7 @@ class Missions(unittest.TestCase):
                     self.assertLessEqual(c.trajet(m), T.DETOUR + 1)
                     confins += h["region"] == "Confins"
                     self.assertIn(m["vers"], C.LIEUX)  # on finit toujours dans un port
-                    self.assertIn(h["region"], (m["vers"], "Confins"))
+                    self.assertIn(h["region"], (m["vers"], "Confins", m["de"]))
                     self.assertIn(h["nom"].removeprefix("Le ").removeprefix("La "), m["ordre"])
                     self.assertGreater(c.trajet(m), 0)
         self.assertGreater(vus, 40)

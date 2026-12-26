@@ -7,8 +7,10 @@ puis abîme quelque chose de réel. Travailler ensemble rapproche, ou use.
 
 from . import contenu as C
 from . import gravite as G
+from . import infirmerie as INF
 from . import personnel as P
 from . import personnes as PE
+from . import pesanteur as PS
 from .histoire import tirage
 
 # service : la spécialité qui s'en charge. base, tuile, personne : heures par jour.
@@ -89,6 +91,9 @@ def besoins(c):
         if n >= effectif and (presentes or not tuiles):
             b[k] = (t["base"] + t["tuile"] * presentes + t["personne"] * n) * PE.facilite(savoir, k) * (max(0.4, 1 + c.effet("entretien")) if t["service"] == "machines" else 1)
     G.ajuster_taches(c, b)
+    prise = PS.tenir(c)
+    if prise < 1:
+        b = {k: n / prise for k, n in b.items()}
     return b
 
 
@@ -101,11 +106,11 @@ def _heures(c):
     """Heures utiles par service, selon la compétence, la confiance et la fatigue."""
     base = RYTHMES[c.vie["rythme"]] * (1.1 if c.vie["fatigue"] < 10 else 1 - max(0, c.vie["fatigue"] - 30) / 200) * c.encadrement()[2]
     h = {}
-    for p in c.equipage.values():
-        if p.get("repos", 0) <= c.jour:
+    for nom, p in c.equipage.items():
+        if not INF.malade(c, nom):
             h[p["specialite"]] = h.get(p["specialite"], 0) + base * (0.5 + p["competence"] / 2000) * (0.6 + 0.8 * p["confiance"] / 1000) * P.rendement(p) * PE.ardeur(p)
-    from . import commandement as CO  # il a besoin d'une partie de ce fichier
-    return {s: n * CO.efficacite(c, s) for s, n in h.items()}
+    from . import commandement as COM  # il a besoin d'une partie de ce fichier
+    return {s: n * COM.efficacite(c, s) for s, n in h.items()}
 
 
 def couverture(c):
@@ -158,6 +163,8 @@ def journee(c):
     travail = travail_effectif(c)
     exercice, fait = travail["exercice"]
     G.journee(c, fait / exercice)
+    PS.equiper(c)
+    PS.journee(c)
     for k, (besoin, fait) in travail.items():
         if k not in v["retards"]:
             v["retards"][k] = 0
@@ -190,6 +197,8 @@ def a_quai(c):
     """La station prend le relais : on rattrape les retards et l'on dort."""
     v = c.vie
     G.repos(c)
+    PS.escale(c)
+    PS.equiper(c)
     v["fatigue"] = max(0, v["fatigue"] - 3)
     v["retards"] = {k: max(0, r - 10) for k, r in v["retards"].items()}
 
@@ -214,9 +223,11 @@ def _negligence(c, k):
             if tuile and tuile["type"] in types:
                 tuile["etat"] = max(0, tuile["etat"] - 150)
     elif sorte == "malade":
+        if not c.equipage:
+            return
         nom = sorted(c.equipage)[n % len(c.equipage)]
         jours = x / (2 if c.postes.get("medecin") else 1) / max(0.5, 1 + c.effet("soin"))
-        c.equipage[nom]["repos"] = c.jour + P.repos(c, nom, jours)
+        INF.marquer(c, nom, P.repos(c, nom, jours))
         c.decouvrir("epidemie")
     elif sorte == "jours":
         c.mission["duree"] += x

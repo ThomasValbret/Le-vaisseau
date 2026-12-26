@@ -18,9 +18,11 @@ from . import acceleration as AC
 from . import contenu as C
 from . import flotte as F
 from . import histoire as H
+from . import infirmerie as INF
 from . import machines as M
 from . import personnel as P
 from . import personnes as PE
+from . import parois as PA
 from .vaisseau import SEUIL_MARCHE, Interdit
 
 G = 9.80665
@@ -68,6 +70,24 @@ PROPULSIONS = {
     "photonique": {"nom": "Fusée photonique", "tuiles": ("miroir_annihilation",), "allures": ("continue", "derive"), "sale": 4},
     "antimatiere": {"nom": "Antimatière", "tuiles": ("moteur_antimatiere",), "allures": THERMIQUE},
 }
+
+
+def _declarer_familles():
+    """La famille est une propriété de fiche. Le nom de tuile reste celui du catalogue historique."""
+    for nom, fiche in PROPULSIONS.items():
+        for tuile in fiche["tuiles"]:
+            if tuile in C.TUILES:
+                C.TUILES[tuile]["famille"] = nom
+
+
+_declarer_familles()
+
+
+def _famille(tuile):
+    fiche = C.TUILES.get(tuile["type"]) or {}
+    return tuile.get("famille") or fiche.get("famille")
+
+
 # Trop fortes, trop lourdes ou trop lentes à prendre pour un vaisseau qui revient au port : (technologie, m/s2, allures, pourquoi).
 SANS_PORT = {
     "micro_ondes": ("voile_micro_ondes", 250 * G, ("survol",), "des centaines de g : des sondes, jamais personne"),
@@ -227,13 +247,14 @@ def phase(plan, f):
 
 # --- Un voyage ---------------------------------------------------------------------------
 def _tuiles(vaisseau, moteur):
-    return [t["type"] for _, t in vaisseau.tuiles() if t["type"] in PROPULSIONS[moteur]["tuiles"] and t["etat"] >= SEUIL_MARCHE]
+    return [t["type"] for _, t in vaisseau.tuiles() if t["etat"] >= SEUIL_MARCHE and (_famille(t) == moteur or t["type"] in PROPULSIONS[moteur]["tuiles"])]
 
 
 def moteurs(vaisseau):
     """Les propulsions montées et en état de marche."""
-    la = {t["type"] for _, t in vaisseau.tuiles() if t["etat"] >= SEUIL_MARCHE}
-    return [k for k, x in PROPULSIONS.items() if la & set(x["tuiles"])]
+    la = {_famille(t) or t["type"] for _, t in vaisseau.tuiles() if t["etat"] >= SEUIL_MARCHE}
+    types = {t["type"] for _, t in vaisseau.tuiles() if t["etat"] >= SEUIL_MARCHE}
+    return [k for k, x in PROPULSIONS.items() if k in la or types & set(x["tuiles"])]
 
 
 def caracteristiques(c, moteur, combat=False):
@@ -264,8 +285,8 @@ def caracteristiques(c, moteur, combat=False):
 
 
 def masse(c):
-    """Tonnes au départ, pleins faits."""
-    return c.vaisseau.masse() + c.charge() + sum(c.vaisseau.carburants().values())
+    """Tonnes au départ, pleins faits. Même lecture que le chantier, le vol 3D et le combat."""
+    return PA.masse_carriere_t(c)
 
 
 def regler(c, moteur, reglage):
@@ -651,7 +672,7 @@ def surveiller(c):
     if c.jour % 30 == 0 and M.irradies(c.vaisseau) and H.tirage(c.graine, "rayons", c.jour) % 4 == 0:
         nom = sorted(c.equipage)[H.tirage(c.graine, "irradie", c.jour) % len(c.equipage)] if c.equipage else None
         if nom:
-            c.equipage[nom]["repos"] = max(c.equipage[nom].get("repos", 0), c.jour + P.repos(c, nom, 5))
+            INF.marquer(c, nom, P.repos(c, nom, 5))
             c.noter(f"{nom} dort trop près d'une machine qui rayonne. Quelques jours à l'infirmerie.")
     prevu = plan.setdefault("pousse", caracteristiques(c, plan["moteur"])["poussee"])
     force = caracteristiques(c, plan["moteur"])["poussee"] if _tuiles(c.vaisseau, plan["moteur"]) else 0.0

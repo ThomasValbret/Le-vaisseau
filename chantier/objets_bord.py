@@ -2,7 +2,7 @@
 
 Une pile est un tas d'objets pareils sur une case : {id, objet, case, nombre, etat}. Son poids, son volume, ce
 qu'elle craint viennent de objets/physique.py. L'état tient dans q["objets"] = {suite, piles, feux} ; un feu est
-[x, y, force], la force allant de 0 à 1000.
+[x, y, force], ou [x, y, étage, force] ; la force va de 0 à 1000.
 """
 
 from types import SimpleNamespace
@@ -14,7 +14,7 @@ from . import rangements as R
 from .contenu import TUILES
 from .rangements import froid, specialises
 from .histoire import tirage
-from .vaisseau import VOISINS, Interdit
+from .vaisseau import VOISINS, Interdit, decaler
 
 CHARGE = 30              # kg que l'on porte d'un coup, ou un seul objet s'il pèse plus
 SEUIL = 300
@@ -164,6 +164,17 @@ def consommer(c, objet, n):
     return eu
 
 
+def prendre_case(c, objet, n, case):
+    """Prend d'abord sur cette case, puis ailleurs. Renvoie ce que l'on a vraiment eu."""
+    eu = 0
+    pile = next((p for p in etat(c)["piles"] if p["objet"] == objet and tuple(p["case"]) == tuple(case)), None)
+    if pile:
+        eu += retirer(c, pile, n)
+    if eu < n:
+        eu += consommer(c, objet, n - eu)
+    return eu
+
+
 def une_charge(objet):
     return max(1, int(CHARGE // fiche(objet).masse))
 
@@ -256,7 +267,7 @@ def nuit(c, plan):
 # --- Le feu --------------------------------------------------------------------------------------------
 def allumer(c, case, force=150):
     feux = etat(c)["feux"]
-    if not any(f[:2] == list(case) for f in feux):
+    if not any(f[:-1] == list(case) for f in feux):
         feux.append([*case, force])
     t = c.vaisseau.dessus(tuple(case))
     return "Au feu : " + (TUILES[t["type"]]["nom"].lower() if t else "à bord") + "."
@@ -272,34 +283,41 @@ def bruler(c, plan):
     """Une minute de feu : il grandit, abîme, gagne les cases voisines. Renvoie [(texte, case)]."""
     o, r, minute = etat(c), [], c.vie["quarts"]["minute"]
     for f in list(o["feux"]):
-        case = f[0], f[1]
+        case = tuple(f[:-1])
         reste = combustible(c, case)
-        f[2] += -200 if case not in plan.air else round(reste / 4) - 4
-        if f[2] <= 0:
+        f[-1] += -200 if case not in plan.air else round(reste / 4) - 4
+        if f[-1] <= 0:
             o["feux"].remove(f)
             continue
-        f[2] = min(1000, f[2])
+        f[-1] = min(1000, f[-1])
         for tuile in (c.vaisseau.cases.get(case) or {}).values():
-            if tuile and tirage(c.graine, "brule", *case, c.jour, minute) % 1000 < f[2]:
+            if tuile and tirage(c.graine, "brule", *case, c.jour, minute) % 1000 < f[-1]:
                 tuile["etat"] = max(0, tuile["etat"] - 4)
         for p in [p for p in o["piles"] if tuple(p["case"]) == case]:
             x = fiche(p["objet"])
-            if x.danger == "explosif" and f[2] > 500:
+            if x.danger == "explosif" and f[-1] > 500:
                 r.append((f"{x.nom} : ça explose !", case))
                 o["piles"].remove(p)
-                f[2] = 1000
+                f[-1] = 1000
                 for tuile in (c.vaisseau.cases.get(case) or {}).values():
                     if tuile:
                         tuile["etat"] = max(0, tuile["etat"] - 400)
                 continue
-            p["etat"] -= x.inflammable * f[2] // 3000
+            p["etat"] -= x.inflammable * f[-1] // 3000
             if p["etat"] <= 0:
                 o["piles"].remove(p)
                 r.append((f"{x.nom} : {p['nombre']} partis en fumée.", case))
         n = tirage(c.graine, "gagne", *case, c.jour, minute)
-        dx, dy = VOISINS[n // 1000 % 4]
-        b = case[0] + dx, case[1] + dy
-        if n % 1000 < f[2] // 12 and b in plan.sol and combustible(c, b) and not any((x, y) == b for x, y, _ in o["feux"]):
+        if getattr(c, "bord3d", None) is not None:
+            # Import tardif : le volume 3D lit les feux de la carrière.
+            from . import bord3d as B3
+            voisins = [k for k in (B3.pas_volume(c, case) or ()) if k in plan.sol]
+            b = voisins[n % len(voisins)] if voisins else None
+        else:
+            b = decaler(case, *VOISINS[n // 1000 % 4])
+            if n // 4000 % 8 == 0 and plan.vaisseau.monte(case):  # par la trappe, il monte
+                b = decaler(case, 0, 0, 1)
+        if b is not None and n % 1000 < f[-1] // 12 and b in plan.sol and combustible(c, b) and not any(tuple(x[:-1]) == b for x in o["feux"]):
             o["feux"].append([*b, 60])
             r.append(("Le feu gagne.", b))
     return r
@@ -315,7 +333,7 @@ def purger(c, plan, case):
     if dedans:
         raise Interdit(f"Il y a encore quelqu'un dedans : {', '.join(dedans)}.")
     o = etat(c)
-    o["feux"] = [f for f in o["feux"] if (f[0], f[1]) not in cases]
+    o["feux"] = [f for f in o["feux"] if tuple(f[:-1]) not in cases]
     for p in list(o["piles"]):
         if tuple(p["case"]) in cases:
             p["etat"] = abime(fiche(p["objet"]), p["etat"], 5, subit=("vide", "froid"))

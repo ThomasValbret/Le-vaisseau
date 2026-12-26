@@ -27,6 +27,7 @@ cam_mur | 8 | 12 | 20 | usure=2500
 cam_peau | 2 | 3 | 20 | usure=2000
 
 [materiel]
+sol_magnetique | 90 | 45 | 5 |
 guide_fils | 30 | 60 | 10 |
 recup_gouttes | 18 | 40 | 5 |
 table_cardan | 45 | 180 | 30 |
@@ -333,3 +334,4 @@ aluminium | Aluminium | 100 | 37 | 5 |
 regolithe | Régolithe fritté | 100 | 50 | 0 |
 titane | Titane | 100 | 22 | 5 |
 composite | Composite carbone | 100 | 63 | 35 | craint=chaud,rayons
+magnetique | Alliage magnétique | 100 | 13 | 8 |
