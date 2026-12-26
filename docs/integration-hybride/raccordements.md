@@ -7,7 +7,7 @@ Inventaire du code réellement appelé par la carrière hybride. Point de repris
 | Système | Commandes envoyées | États lus | Événements reçus | Unités et horloges | Conséquences | Sauvegarde |
 |---|---|---|---|---|---|---|
 | `Carriere` | `executer`, `partir`, `arriver`, quarts | monde, mission, stocks, grades | journal, alertes | `jour`, minutes des quarts | crédits, mission, succession | `Carriere.exporter` |
-| `bord3d` | `ouvrir`, `avancer`, `synchroniser`, pose d'infrastructure | plan, vol, ergols, prises, réseaux | alertes 3D, arrivée | secondes propres, `PAS_CALME` | position solaire, oxygène, masse | `bord3d` dans la carrière |
+| `bord3d` | `ouvrir`, `avancer`, `synchroniser`, pose d'infrastructure | plan, vol, ergols, prises, réseaux | alertes 3D, arrivée | secondes propres, `PAS_CALME`, ou `PAS_LARGE` quand rien ne presse | position solaire, oxygène, masse | `bord3d` dans la carrière |
 | `Simulation3D` | `avancer`, `tenir`, portes, pose | machines, air, réseau, chaleur | journal de bord | `vol.propre` | usure, fuites, délestage | export version 1 |
 | `Vol3D` | forces, couples, ergols | masse, inertie, attitude | pas refusé | SI, temps propre | position locale et solaire | dans `bord3d` |
 | `espace` | migration de grille à l'ouverture | `pas`, `region_m` | aucune à la lecture | m, adresses | positions métriques inchangées | `migration_grille` |

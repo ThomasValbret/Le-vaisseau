@@ -174,6 +174,11 @@ class Vol3D:
     @property
     def vitesse(self): return mul(self.u,1/self.gamma)
 
+    @property
+    def loin(self):
+        """Loin de tout astre : l'attraction ne change ni en une minute, ni d'un bout à l'autre de la coque (moins de 1e-8 m/s²)."""
+        return self.champ is None or norme(sub(self.position,self.champ.centre))**3>1e10*self.champ.mu
+
     def _poussee(self,source):
         """Force d'une source. Un réservoir vide coupe la source qui le nomme ; les autres restent."""
         carburant=getattr(source,"carburant",None)
@@ -294,8 +299,7 @@ class Vol3D:
             # la coque ne tourne alors pas de plus de deux millièmes de radian par sous-pas.
             omega=max(norme(self.omega),1e-9);alpha=max(alpha,1e-9)
             # Loin d'un astre, son attraction ne change pas en une minute ; en orbite basse, si.
-            loin=self.champ is None or norme(sub(self.position,self.champ.centre))**3>1e10*self.champ.mu
-            tenu=60. if loin else 2.
+            tenu=60. if self.loin else 2.
             h=min(restant,max(2.,min(tenu,.002/omega,sqrt(.004/alpha))),.05/omega,sqrt(.05/alpha),.005*C/max(a,1e-9))
             if self.champ:
                 r=norme(sub(self.position,self.champ.centre))
@@ -350,7 +354,7 @@ def pesanteur(vol,p,tambour=None,v_rel=ZERO):
     """
     w=vol.omega; a=vol.alpha; r=sub(p,vol.centre_masse)
     g=mul(add(add(vol.acceleration,cross(w,cross(w,r))),add(cross(a,r),mul(cross(w,v_rel),2))),-1)
-    if vol.champ:
+    if not vol.loin:   # près d'un astre, il attire plus fort la face qui le regarde
         local=add(vol.position,qrot(vol.attitude,r))
         differentiel=sub(vol.champ.acceleration(local),vol.champ.acceleration(vol.position))
         g=add(g,qrot((vol.attitude[0],*mul(vol.attitude[1:],-1)),differentiel))
@@ -709,6 +713,8 @@ class Plan3D:
         libre=True
         for i in range(1,int(distance*8)):
             q=tuple(int(x+.5) if x>=-.5 else -int(-x+.5) for x in add(c,mul(jet,i/8)))
+            if any((x>b and j>=0) or (x<a and j<=0) for x,j,(a,b) in zip(q,jet,limites)):
+                break   # sorti de la coque, le jet n'y revient pas
             if q!=source and q in self.cases:
                 libre=False
                 break

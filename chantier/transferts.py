@@ -4,6 +4,7 @@
 Longueurs en m, temps en s, origine au centre du Soleil. L'année du jeu compte 360 jours : la masse du Soleil suit.
 """
 
+from functools import lru_cache
 from math import cos, cosh, inf, pi, sin, sinh, sqrt
 
 from .spatial3d import ChampCentral, add, cross, dot, mul, norme, sub
@@ -98,6 +99,7 @@ def joindre(p, q, dt, sens):
     return mul(sub(q, mul(p, f)), 1 / g), mul(sub(mul(q, gp), p), 1 / g)
 
 
+@lru_cache(256)   # le pilote pose plusieurs fois la même question dans un même pas
 def deux_poussees(p, v, port, vport, reste, a):
     """(poussée au départ, poussée à l'arrivée, sa direction au départ), les deux premières en secondes.
 

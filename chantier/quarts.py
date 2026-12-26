@@ -92,6 +92,7 @@ class Plan:
 
     def __init__(self, c):
         self.dt = 1              # minutes que dure le pas en cours
+        self.besoins = None      # ce que le bord demande de travail pendant ce pas
         self.c = c
         self.vaisseau, cases = c.vaisseau, c.vaisseau.cases
         self.sol = {k for k, d in cases.items() if d["structure"] and TUILES[d["structure"]["type"]].get("passage")}
@@ -271,9 +272,9 @@ def moment(c, nom):
     return "travailler" if t < fin else "libre"
 
 
-def restant(c, tache):
+def restant(c, tache, besoins=None):
     """Heures encore demandées aujourd'hui."""
-    return max(0.0, V.besoins(c).get(tache, 0) - c.vie["quarts"]["faits"].get(tache, 0))
+    return max(0.0, (V.besoins(c) if besoins is None else besoins).get(tache, 0) - c.vie["quarts"]["faits"].get(tache, 0))
 
 
 def tableau(c):
@@ -573,11 +574,13 @@ def _trajet_calme(plan, g, cases):
     if OB.etat(plan.c)["feux"]:
         return False
     ici = tuple(g["case"])
-    route = [tuple(k) for k in g.get("chemin") or ()] or list(plan.chemin(ici, cases, getattr(plan, "marcheur", None)) or ())
     sim = getattr(plan.c, "bord3d", None)
     if sim is None:
         return True
     from . import bord3d as B3
+    if all(sim.portes.values()) and all(map(sim.respirable, sim.gaz)):   # tout est sain et ouvert : aucun trajet n'est à craindre
+        return B3.case_volume(plan.c, ici) in sim.gaz
+    route = [tuple(k) for k in g.get("chemin") or ()] or list(plan.chemin(ici, cases, getattr(plan, "marcheur", None)) or ())
     for case in [ici, *route]:
         p = B3.case_volume(plan.c, case)
         if p is None or p not in sim.gaz or not sim.respirable(p):
@@ -786,8 +789,11 @@ def _courant(c, plan, nom, g):
                 _flaner(c, plan, nom, g)
             return
         reste = plan.dt
-        for tache in g["taches"]:
-            if (r := restant(c, tache)) > 0:
+        if plan.besoins is None:   # les mêmes pour tout le bord, le temps d'un pas
+            plan.besoins = V.besoins(c)
+        # L'ordre du capitaine, sauf pour ce qui a trop attendu : sans cela, la dernière tâche de la liste ne se fait jamais.
+        for tache in sorted(g["taches"], key=lambda k: c.vie["retards"].get(k, 0) < V.ALERTE):
+            if (r := restant(c, tache, plan.besoins)) > 0:
                 minutes = min(reste, max(1, ceil(r / allure(c, nom, tache) * HEURE)))
                 _travailler(c, plan, nom, g, tache, minutes)
                 reste -= minutes
@@ -1145,6 +1151,7 @@ def avancer(c, minutes=1, pas=1):
             plan = Plan(c)
             _accorder(c, plan)
         jouees += dt
+        plan.besoins = None
         debut = INT.minute(c)
         minutes -= dt
         if any(INF.malade(c, n) or "soin" in g for n, g in q["gens"].items()):

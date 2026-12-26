@@ -7,7 +7,9 @@ résoudre un manque. Les conventions simplifiées sont documentées.
 """
 from dataclasses import dataclass,asdict,field
 from collections import defaultdict,deque
+from contextlib import contextmanager
 from copy import copy,deepcopy
+from functools import lru_cache
 from math import exp,isfinite,cos,sin,radians,sqrt
 from heapq import heappop,heappush
 
@@ -28,6 +30,7 @@ P_NOM=101325.
 P_MIN=60000.
 O_MIN=10000.
 P_PORTE=20000.   # convention de jeu, pas une valeur d'ingénierie
+VOISINS=tuple((d,mul(d,-1)) for d in AXES)
 AIR=tuple(P_NOM*VOLUME*f/(r*TEMP) for f,r in zip((.79,.21,0.),R))
 M_AIR=sum(AIR)
 O2_S=.84/86400
@@ -35,8 +38,11 @@ CO2_S=1.0/86400
 JOUR=86400.
 
 
+@lru_cache(4096)   # les cases d'une zone ont le même air, et chaque pas de marche le redemande
 def pression(g):return sum(m*r for m,r in zip(g,R))*TEMP/VOLUME
 def oxygene(g):return g[1]*R[1]*TEMP/VOLUME
+@lru_cache(4096)
+def _respirable(g):return pression(g)>=P_MIN and oxygene(g)>=O_MIN
 def melange(m):return tuple(m*x/M_AIR for x in AIR)
 def clamp(x,a=0.,b=1.):return max(a,min(b,x))
 
@@ -162,6 +168,7 @@ class Simulation3D:
         self._gravite_cle=None
         self._gravite={}
         self._alim_cle=None
+        self._fige=False
         self.zones=[]
         self.zone_case={}
         self.fuites={}
@@ -201,7 +208,7 @@ class Simulation3D:
     def p(self,c):return pression(self.gaz.get(c,ZERO))
     def o2(self,c):return oxygene(self.gaz.get(c,ZERO))
     def co2(self,c):return self.gaz.get(c,ZERO)[2]*R[2]*TEMP/VOLUME
-    def respirable(self,c):return self.p(c)>=P_MIN and self.o2(c)>=O_MIN
+    def respirable(self,c):return _respirable(self.gaz.get(c,ZERO))
     def _vivants(self):return [(n,g,self.vies[n]) for n,g in sorted(self.plan.gens.items()) if self.vies[n].sante>0]
 
     def _uid(self):
@@ -496,7 +503,7 @@ class Simulation3D:
 
     def _pesanteur(self,case,vol=None):
         vol=vol or self.vol
-        lieu=(vol.position,vol.attitude,id(vol)) if vol.champ else None
+        lieu=None if vol.loin else (vol.position,vol.attitude,id(vol))
         cle=(lieu,vol.omega,vol.alpha,vol.acceleration,vol.centre_masse,id(self.plan.tambour))
         if cle!=self._gravite_cle:
             self._gravite_cle=cle
@@ -507,13 +514,21 @@ class Simulation3D:
             self._gravite[tuple(case)]=connu
         return connu
 
+    @contextmanager
+    def fige(self):
+        """Pendant que le pilote réfléchit, rien ne change à bord : le courant se répartit une fois, pas à chaque question."""
+        deja=self._fige
+        self.alimenter();self._fige=True
+        try:yield
+        finally:self._fige=deja
+
     def _cle_alimentation(self):
         """Ce qui change le service : montage, air, état, radiateurs. Pas le pas de temps."""
         reseaux=getattr(self.plan,"reseaux",None)
         empreinte_reseau=None if reseaux is None else (reseaux.suite,tuple(sorted((s["id"],s["ouvert"],s["etat"]) for s in reseaux.segments.values())))
         vol=self.vol
-        # Sans champ de gravitation, ni la position ni l'attitude ne changent la pesanteur à bord.
-        lieu=(vol.position,vol.attitude) if vol.champ else None
+        # Loin de tout astre, ni la position ni l'attitude ne changent la pesanteur à bord.
+        lieu=None if vol.loin else (vol.position,vol.attitude)
         return (lieu,vol.omega,vol.alpha,vol.acceleration,vol.centre_masse,
             self.mode_radiateurs,self.facteur_poussee,empreinte_reseau,
             tuple((m.uid,m.objet.etat,m.objet.actif,tuple(m.objet.face),m.case,self.plan.cases[m.case].etat,
@@ -521,6 +536,7 @@ class Simulation3D:
 
     def alimenter(self):
         """Bus commun + production dédiée aux moteurs ; délestage déterministe."""
+        if self._fige:return
         cle=self._cle_alimentation()
         if cle==self._alim_cle:
             return
@@ -574,7 +590,8 @@ class Simulation3D:
                 manque=max(0.,M_AIR*n-sum(gas))
                 x=self.prendre("air",min(manque,recycle*.005*dt))
                 gas=list(add(gas,melange(x)))
-            for c in z:self.gaz[c]=tuple(x/n for x in gas)
+            air=tuple(x/n for x in gas)
+            for c in z:self.gaz[c]=air
 
     def _produire(self,dt):
         for m in self.machines.values():
@@ -591,7 +608,15 @@ class Simulation3D:
 
     def _pas_possible(self,a,b,urgence=False):
         if not self.plan.libre(a,b):return False
-        if any(c in self.portes and not self.portes[c] for c in (a,b)) and abs(self.p(a)-self.p(b))>P_PORTE:return False
+        return self._porte_franchissable(a,b) and self._case_praticable(b,urgence)
+
+    def _porte_franchissable(self,a,b):
+        """Une porte fermée ne s'ouvre pas contre une trop forte différence de pression."""
+        portes=self.portes
+        return (portes.get(a,True) and portes.get(b,True)) or abs(self.p(a)-self.p(b))<=P_PORTE
+
+    def _case_praticable(self,b,urgence=False):
+        """On y respire, on n'y est pas écrasé, et l'on y tient debout s'il y a de la pesanteur."""
         if not urgence and not self.respirable(b):return False
         g=self._pesanteur(b)
         if norme(g)>1.2*G:return False
@@ -618,6 +643,17 @@ class Simulation3D:
         """Dijkstra : voies pressurisées, portes verrouillées, gravité, appuis et bottes."""
         if a not in self.gaz or b not in self.gaz:return None
         file=[(0.,a)];cout={a:0.};prev={a:None}
+        # Ce que coûte une case ne dépend pas de celle d'où l'on vient : on ne le calcule qu'une fois par trajet.
+        prix={};closes={}
+        def entrer(q):
+            if not self._case_praticable(q,urgence):return None
+            return 2+(0 if self.respirable(q) else 12)+(2 if q in self.portes and not self.portes[q] else 0)+self._cout_prise(q,bottes,prehension)
+        def murs(q):
+            cell=self.plan.cases.get(q);faces={}
+            if cell is None or not cell.accessible:return AXES
+            for s in cell.surfaces:faces.setdefault(s.normale,s)
+            return {n for n,s in faces.items() if s.ferme}
+        closes[a]=murs(a)
         while file:
             t,c=heappop(file)
             if t!=cout[c]:continue
@@ -625,10 +661,15 @@ class Simulation3D:
                 r=[]
                 while c is not None:r.append(c);c=prev[c]
                 return r[::-1]
-            for d in AXES:
-                q=add(c,d)
-                if q not in self.gaz or not self._pas_possible(c,q,urgence):continue
-                nouveau=t+2+(0 if self.respirable(q) else 12)+(2 if q in self.portes and not self.portes[q] else 0)+self._cout_prise(q,bottes,prehension)
+            for d,envers in VOISINS:
+                q=(c[0]+d[0],c[1]+d[1],c[2]+d[2])
+                if q not in self.gaz:continue
+                if q not in closes:closes[q]=murs(q)
+                if envers in closes[c] or d in closes[q]:continue
+                if not self._porte_franchissable(c,q):continue
+                if q not in prix:prix[q]=entrer(q)
+                if prix[q] is None:continue
+                nouveau=t+prix[q]
                 if nouveau<cout.get(q,float("inf")):
                     cout[q]=nouveau;prev[q]=c;heappush(file,(nouveau,q))
         return None
