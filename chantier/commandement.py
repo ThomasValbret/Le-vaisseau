@@ -14,6 +14,7 @@ from . import histoire as H
 from . import personnes as PE
 from . import relations as R
 from . import vie as V
+from . import vivres as VI
 from .vaisseau import Interdit
 
 try:
@@ -98,6 +99,8 @@ def domaine(c, cle):
         n += 600 * (_qualite(c, officier) - 0.35) + 60 * R.equipe(c, officier, cle)
     if sous:
         n += 400 * (_qualite(c, sous) - 0.25) + 40 * R.equipe(c, sous, cle)
+    if officier and VI.derange(c, cle):
+        n -= 100
     return {"cle": cle, "nom": C.POSTES[V.CHEFS[cle]]["nom"], "officier": officier, "sous_officier": sous, "efficacite": round(max(700, min(1500, n)))}
 
 
