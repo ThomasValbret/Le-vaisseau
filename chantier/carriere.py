@@ -26,6 +26,7 @@ from . import armurerie as AM
 from . import besoins as B
 from . import commandement as COM
 from . import contenu as C
+from . import detours as DT
 from . import dossiers as D
 from . import effectifs as EF
 from . import service as SE
@@ -1226,6 +1227,17 @@ class Carriere:
             return None
         return self.mission and self.mission["contenu"]["etapes"][self.mission["etape"]]
 
+    def devis(self, choix):
+        """Ce que coûte le détour de ce choix, d'après l'état du vol à cet instant : voir detours.py. None s'il n'y en a pas."""
+        detour = choix["effets"].get("detour")
+        if not detour or not self.mission:
+            return None
+        solaire, sim = self.vie.get("solaire") or {}, getattr(self, "bord3d", None)
+        cle = (self.jour, self.mission["etape"], self.mission["duree"], solaire.get("secondes"), detour[0], sim and tuple(sim.vol.ergols.values()), sim and tuple(sorted(map(str, sim.eteints))))
+        if getattr(self, "_devis", (None,))[0] != cle:   # la page le redemande sans cesse
+            self._devis = cle, DT.chiffrer(self, jours=detour[0])
+        return self._devis[1]
+
     def choix(self):
         """[(choix, raison de l'impossibilité ou None)], sans les options encore secrètes."""
         def obstacle(c):
@@ -1237,7 +1249,8 @@ class Carriere:
                 return f"il faut {-c['effets']['credits']} crédits"
             if c.get("poste") and not self.postes.get(c["poste"]):
                 return f"poste vacant : {C.POSTES[c['poste']]['nom'].lower()}"
-            return None
+            devis = self.devis(c)
+            return devis and devis["refus"]
 
         return [(c, obstacle(c)) for c in self.etape()["choix"] if c.get("si") in (None, *self.drapeaux)]
 
@@ -1277,10 +1290,12 @@ class Carriere:
         jours = 0
         if fini or etapes[m["etape"]]["moment"] == "arrivee":
             jours = max(0, m["duree"] - m["jours"])
+        elif etapes[m["etape"]].get("approche"):
+            jours = etapes[m["etape"]]["approche"]
         elif m["jours"] == 0 and etapes[m["etape"]]["moment"] == "route":
             jours = m["duree"] // 2
         if jours and "quarts" in self.vie:  # le temps continu fera la route, puis appellera _parvenir
-            but = "arrivee" if fini or etapes[m["etape"]]["moment"] == "arrivee" else "route"
+            but = "arrivee" if fini or etapes[m["etape"]]["moment"] == "arrivee" else "passage" if etapes[m["etape"]].get("approche") else "route"
             self.vie["quarts"]["voyage"] = {"jours": jours, "fini": fini, "but": but}
             return
         self._route(jours)
@@ -1293,7 +1308,7 @@ class Carriere:
         """Fin d'un trajet joué minute par minute."""
         voyage, self.vie["quarts"]["voyage"] = self.vie["quarts"]["voyage"], None
         fini, m = voyage["fini"], self.mission
-        if voyage.get("but") != "route" and m["duree"] > m["jours"]:  # arrivé plus tôt que prévu : le trajet ne reprend pas
+        if voyage.get("but", "arrivee") == "arrivee" and m["duree"] > m["jours"]:  # arrivé plus tôt que prévu : le trajet ne reprend pas
             m["duree"] = m["jours"]
         if fini:
             self._terminer()
@@ -1310,7 +1325,15 @@ class Carriere:
         if obstacle:
             raise Interdit(f"Impossible : {obstacle}.")
         self.decouvrir(*self.etape().get("decouvre", ()))
-        e, resultat = choix["effets"], [choix["suite"]]
+        e, resultat = choix["effets"], [choix["suite"]] if choix["suite"] else []
+        if "detour" in e:
+            (self.vie.get("solaire") or {}).pop("passe", None)
+            resultat.append(DT.inscrire(self, self.devis(choix), e["detour"][1]))
+            if "sur_place" in choix:   # la suite nous attend là-bas
+                etapes, i = self.mission["contenu"]["etapes"], self.mission["etape"] + 1
+                ici = {"moment": "route", "approche": ceil(e["detour"][0]), "texte": choix["sur_place"]["texte"],
+                       "choix": [{"texte": "Reprendre la route", "suite": "", "effets": choix["sur_place"]["effets"]}]}
+                self.mission["contenu"] = {**self.mission["contenu"], "etapes": [*etapes[:i], ici, *etapes[i:]]}
         resultat += PAS.juger(self, numero - 1)
         for f, n in e.get("rel", {}).items():
             self.relations[f] += n

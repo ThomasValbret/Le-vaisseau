@@ -33,7 +33,7 @@ GESTES = {
     "escorter": ("Escorter", 2000, 4, {
         "vaisseau": ("Un point s'approche du convoi, sans répondre. Il freine quand vous freinez.", (
             _c("Vous placer entre lui et le convoi", "Il tire une fois, pour voir. Il a vu.", combat="interception", eclat=True, choc=300, contact=5),
-            _c("Changer de route avec tout le convoi", "Trois jours de détour, et des plaintes par radio.", jours=3, contact=1),
+            _c("Changer de route avec tout le convoi", "Un détour, et des plaintes par radio.", detour=[1.5, "la route de contournement"], contact=1),
             _c("Laisser le dernier cargo en arrière", "Le point s'arrête à sa hauteur.", manque=0.35, contact=-4))),
         "habitat": ("Votre protégé doit traverser la place à pied. Quelqu'un a ouvert une fenêtre au troisième étage.", (
             _c("Passer devant, et lever les yeux", "Vous regardez la fenêtre. La fenêtre se referme.", eclat=True, choc=80, contact=5),
@@ -185,7 +185,7 @@ SUITES = {
             _c("Forcer le passage", "On tire à côté, exprès.", choc=250, contact=2))),
         ("On vous tire dessus sans prévenir, puis on s'excuse : la machine a cru reconnaître quelqu'un.", (
             _c("Encaisser, et continuer", "L'excuse est très bien écrite.", choc=250, contact=3),
-            _c("Changer de route", "Trois jours plus long, et plus calme.", jours=3),
+            _c("Changer de route", "Plus long, et plus calme.", detour=[1.5, "la route de contournement"]),
             _c("Exiger réparation", "Une somme arrive, d'un compte sans nom.", choc=250, butin=800)))),
     "social": (
         ("Quelqu'un est monté à bord sans le dire. Quinze ans, un sac, et une adresse.", (
