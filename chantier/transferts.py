@@ -116,6 +116,22 @@ def deux_poussees(p, v, port, vport, reste, a):
     return r
 
 
+def lancer(p, v, port, vport, reste, a, elan):
+    """Comme deux_poussees, avec d'abord un élan bref, d'au plus `elan` m/s, donné par un moteur d'appoint.
+    (poussée au départ, poussée à l'arrivée, élan total à donner au départ, élan demandé à l'appoint)."""
+    un, deux, dv = deux_poussees(p, v, port, vport, reste, a)
+    if elan <= 0 or norme(dv) < 1.0:
+        return un, deux, dv, 0.0
+    for _ in range(3):   # le même sens pour l'appoint et pour le moteur de route
+        coup = min(elan, norme(dv))
+        jet = mul(dv, coup / norme(dv))
+        un, deux, suite = deux_poussees(p, add(v, jet), port, vport, reste, a)
+        dv = add(jet, suite)
+        if norme(dv) < 1.0:
+            break
+    return un, deux, dv, coup
+
+
 def prevoir(p, v, port, vport, reste, a, n=12):
     """[(seconde, place)] de la route que deux_poussees a trouvée : pousser, filer, freiner. n points pour chaque partie."""
     un, deux, dv = deux_poussees(p, v, port, vport, reste, a)

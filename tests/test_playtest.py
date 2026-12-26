@@ -159,4 +159,5 @@ class Accueil(unittest.TestCase):
         self.assertEqual(e["credits"], 1700)   # deux semaines sans quarts réglés : des pièces à racheter
         self.assertTrue(e["bilan"])
         self.assertEqual(e["bilan"]["actes"], 1)
+        self.assertNotIn("0 m/s", "\n".join(t for _, t in j.c.journal))   # amarré, on finit son travail : on ne « passe » plus devant le port
         self.assertTrue(e["port"]["missions"])

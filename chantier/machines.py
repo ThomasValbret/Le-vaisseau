@@ -11,7 +11,8 @@ La fiche de chaque machine complète C.TUILES :
   rayonnement cases autour desquelles on ne dort pas sans risque.
 Puissance du jet, en MW : poussée (kN) x éjection (km/s) / 2. Une unité d'énergie du bord vaut 5 MW.
 """
-from math import inf, pi, radians, sin, sqrt
+from functools import lru_cache
+from math import cos, hypot, inf, pi, radians, sin, sqrt
 
 from . import contenu as C
 from . import personnes as PE
@@ -20,7 +21,9 @@ from .vaisseau import COTE, HAUTEUR, SEUIL_MARCHE, VOISINS, contact, decaler, di
 
 MW = 5
 MONTAGE = 0.15       # part d'une équipe pour chaque moteur de plus
-DESAXE = 0.15        # décalage que la structure encaisse seule, en part de la demi-hauteur
+JEU = 0.05           # écart au centre que les volants et les petites tuyères tiennent seuls, en cases
+PENCHE = 0.85        # part de la poussée gardée quand les tuyères se penchent à fond pour passer par le centre de masse
+SEUL = 0.4           # part gardée au pire : les petites tuyères tiennent le cap d'un moteur seul et mal placé
 SOURCES = {"propre": "son propre réacteur", "reseau": "le réacteur du bord", "chambre": "une chambre dédiée", "externe": "une force venue du dehors"}
 POSITIONS = ("poupe", "proue", "flanc")
 
@@ -117,19 +120,74 @@ def _longueur(v):
     return COTE * (max(xs) - min(xs) + 1)
 
 
+def _centres(v):
+    """Le centre de masse des tuiles, en cases, sur les axes en travers de la poussée."""
+    r = {}
+    for i, milieu, demi in _travers(v):
+        pesees = [(x, v.masse_tuile(t)) for c, t in v.tuiles() if abs((x := c[i] if i < 2 else etage(c)) - milieu) <= demi + 2]   # ce qui flotte loin de la coque ne compte pas
+        total = sum(m for _, m in pesees)
+        r[i] = sum(x * m for x, m in pesees) / total if total else milieu
+    return r
+
+
+def _bras(v, actifs):
+    """Distance entre les tuyères et le centre de masse, le long de la poussée, en cases."""
+    k = 2 if v.axe[2] else 0
+    lieu = lambda c: etage(c) * HAUTEUR / COTE if k else c[0]
+    pesees = [(lieu(c), v.masse_tuile(t)) for c, t in v.tuiles()]
+    total = sum(m for _, m in pesees)
+    return min(abs(lieu(c) - sum(x * m for x, m in pesees) / total) for c, _ in actifs) if total else 0.0
+
+
+@lru_cache(maxsize=512)
+def part_centree(ecarts, rattrape=0.0):
+    """Part de la poussée que des moteurs peuvent donner ensemble sans faire tourner le vaisseau.
+    ecarts : ((x, y, poussée), ...), place de chaque moteur autour du centre de masse ; rattrape : ce que le débattement rattrape, dans la même unité.
+
+    Chaque moteur donne entre rien et tout, et les couples doivent s'annuler. Le meilleur total est aussi le plus petit, sur (a, b), de la somme
+    des poussées × max(0, 1 − a x − b y + rattrape × |(a, b)|) : une seule cuvette, où l'on descend pas à pas."""
+    total = sum(n for _, _, n in ecarts)
+    if not total:
+        return 1.0
+
+    def borne(a, b):
+        fixe = 1 + rattrape * hypot(a, b)
+        return sum(n * max(0.0, fixe - a * x - b * y) for x, y, n in ecarts)
+    a = b = 0.0
+    mieux, pas, tour = total, 1 / max(1e-6, max(hypot(x, y) for x, y, _ in ecarts)), 0
+    for _ in range(120):
+        essais = [(borne(a + pas * cos(t), b + pas * sin(t)), t) for t in (tour + k * pi / 4 for k in range(8))]
+        valeur, t = min(essais)
+        if valeur < mieux - 1e-9 * total:
+            mieux, a, b = valeur, a + pas * cos(t), b + pas * sin(t)
+        else:
+            pas, tour = pas / 2, tour + 0.6
+            if pas < 1e-4 * 1 / max(1e-6, max(hypot(x, y) for x, y, _ in ecarts)):
+                break
+    return min(1.0, mieux / total)
+
+
+def part_tenue(ecarts, debattement, jeu=JEU):
+    """Comme part_centree, au mieux de deux façons de voler : pencher les tuyères à moitié et brider les plus écartées, ou les pencher à fond et pousser un peu de travers."""
+    return max(SEUL, part_centree(ecarts, jeu + debattement / 2), PENCHE * part_centree(ecarts, jeu + debattement))
+
+
 def equilibre(v, actifs):
-    """Part de la poussée gardée quand les moteurs ne sont pas centrés. actifs : [(case, kN)]. Leur débattement rattrape une partie de l'écart."""
+    """Part de la poussée gardée quand les moteurs ne sont pas centrés. actifs : [(case, kN)].
+    Le vaisseau ne file droit que si les couples s'annulent autour du centre de masse : les moteurs les plus écartés du côté lourd se brident, comme le pilote le fait en vol. Leur débattement en rattrape une partie."""
     total = sum(n for _, n in actifs)
     if not total or avancee(v, "orientable"):  # le jet se courbe : il passe toujours par le centre
         return 1.0
-    ecart = 0
-    for i, milieu, demi in _travers(v):
-        ou = [((c[i] if i < 2 else etage(c)) - milieu, n) for c, n in actifs]
-        if any(abs(d) > demi + 2 for d, _ in ou):
-            return 1.0  # posé loin de la coque : un plan d'essai
-        ecart = max(ecart, abs(sum(d * n for d, n in ou)) / total / demi)
-    jeu = min(angle(v, v.cases[c]["equipement"]["type"]) for c, _ in actifs)
-    return 1 - 0.6 * max(0.0, min(1.0, ecart) - DESAXE - sin(radians(jeu)))
+    types = {v.cases[c]["equipement"]["type"] for c, _ in actifs if v.cases.get(c) and v.cases[c]["equipement"]}
+    if types and not any(C.TUILES[t].get("ejection") for t in types):  # une voile tire par ses câbles, dans l'axe du centre de masse
+        return 1.0
+    centres, travers = _centres(v), _travers(v)
+    jeu = min(angle(v, v.cases[c]["equipement"]["type"]) if v.cases.get(c) and v.cases[c]["equipement"] else 0.0 for c, _ in actifs)
+    place = lambda c, i: c[i] if i < 2 else etage(c)
+    if any(abs(place(c, i) - milieu) > demi + 2 for i, milieu, demi in travers for c, _ in actifs):
+        return 1.0  # posé loin de la coque : un plan d'essai
+    i, j = (t[0] for t in travers)
+    return part_tenue(tuple((place(c, i) - centres[i], place(c, j) - centres[j], n) for c, n in actifs), _bras(v, actifs) * sin(radians(jeu)))
 
 
 # --- L'énergie -----------------------------------------------------------------------------

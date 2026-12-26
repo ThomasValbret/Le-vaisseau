@@ -13,7 +13,7 @@ from functools import lru_cache
 from math import exp,isfinite,cos,sin,radians,sqrt
 from heapq import heappop,heappush
 
-from .spatial3d import (G,C,PAS,ZERO,AXES,VARIANTES,PROTECTIONS,Plan3D,Vol3D,
+from .spatial3d import (DEBOUT,G,C,PAS,ZERO,AXES,VARIANTES,PROTECTIONS,Plan3D,Vol3D,
     Propulseur,Effort,Objet,Surface,add,sub,mul,dot,cross,unit,norme,pesanteur,dans_cone,montage_compatible)
 from .capacites3d import fiche,priorite,passif,propulsion,effort,valider,facteur_regime,limites_regime,maintien
 from . import nutrition3d as N
@@ -164,7 +164,7 @@ class Simulation3D:
         self._structure_vue=None
         self._alloc_cle=None
         self._alloc_cmds=None
-        self._rendement=(None,1.)
+        self._rendements={};self.debits={}
         self._alloc_erreur=0.
         self.gyroscopes=0.   # rad/s² que les gyroscopes savent donner ; 0 : il n'y en a pas
         self._gravite_cle=None
@@ -328,8 +328,9 @@ class Simulation3D:
             except ValueError:p.regler(p.gaz,p.axe)
             if lu["complet"]:
                 regime=facteur_regime(m.fiche,float(getattr(self,"facteur_poussee",1.0) or 1.0))
-                p.poussee=lu["force"]*1000*regime
-                p.ejection=min(C*.999,lu["ejection"]*1000)
+                debit=self.debits.get(o.type,1.) if float(self.facteur_poussee or 1.)<=1. else 1.   # en combat, le régime a sa propre règle
+                p.poussee=lu["force"]*1000*regime*debit
+                p.ejection=min(C*.999,lu["ejection"]*1000/debit)
                 limites=limites_regime(m.fiche,"combat" if regime>1.0 else "route")
                 declare=float((limites or {}).get("consommation") or regime)
                 p.consommation=declare/regime if regime else 1.
@@ -341,6 +342,11 @@ class Simulation3D:
         nouveaux.extend(p for p in anciens if p.source.startswith("libre-") and all(p is not q for q in nouveaux))
         self.vol.propulseurs=nouveaux
         self.commandes={p.source:self.commandes.get(p.source,(p.gaz,tuple(p.direction))) for p in nouveaux}
+
+    def regler_debit(self,debits):
+        """{type de moteur: débit} : à puissance égale, la poussée est multipliée et la vitesse d'éjection divisée d'autant."""
+        if debits!=self.debits:
+            self.debits=dict(debits);self._propulseurs()
 
     def _efforts(self):
         """Les fiches d'effort suivent l'objet posé. Les efforts déclarés à la main restent."""
@@ -621,7 +627,7 @@ class Simulation3D:
         """On y respire, on n'y est pas écrasé, et l'on y tient debout s'il y a de la pesanteur."""
         if not urgence and not self.respirable(b):return False
         g=self._pesanteur(b)
-        if norme(g)>1.2*G:return False
+        if norme(g)>DEBOUT*G:return False
         if norme(g)>.3*G and not any(self.plan.appui_naturel(b,s.normale,g) for s in self.plan.cases[b].surfaces):
             return False
         return True
@@ -683,7 +689,7 @@ class Simulation3D:
     def _marcher(self,g,v,chemin,dt):
         if len(chemin)<2:v.avance=0.;return True
         if g.protection:
-            if norme(pesanteur(self.vol,self.plan.position(g.case),self.plan.tambour))>1.2*G:return False
+            if norme(pesanteur(self.vol,self.plan.position(g.case),self.plan.tambour))>DEBOUT*G:return False
             g.protection=""
         v.avance+=dt
         while len(chemin)>1:
@@ -757,8 +763,8 @@ class Simulation3D:
             if max(v.faim,v.soif,v.fatigue)>1.5:v.sante=max(0.,v.sante-dt/JOUR)
             if g.case in self.feux:v.sante=max(0.,v.sante-self.feux[g.case]*dt/600)
             grav=pesanteur(self.vol,self.plan.position(g.case),self.plan.tambour)
-            if norme(grav)>1.2*G and not self._protege(g,grav):
-                v.sante=max(0.,v.sante-(norme(grav)/G-1.2)*dt/300)
+            if norme(grav)>DEBOUT*G and not self._protege(g,grav):
+                v.sante=max(0.,v.sante-(norme(grav)/G-DEBOUT)*dt/300)
             if v.sante<=0:v.tache="décédé";g.protection=""
 
     def _protege(self,g,grav):
@@ -769,14 +775,14 @@ class Simulation3D:
 
     def _sur(self,g,vol):
         a=pesanteur(vol,self.plan.position(g.case),self.plan.tambour);charge=norme(a)/G
-        return charge<=.3 or self._protege(g,a) or (charge<=1.2 and self.plan.appui_naturel(g.case,g.face,a))
+        return charge<=.3 or self._protege(g,a) or (charge<=DEBOUT and self.plan.appui_naturel(g.case,g.face,a))
 
     def _securiser(self,prevu,dt,occupes):
         # Réserver les sièges et chercher un trajet réellement praticable sous le champ actuel.
         for nom,g,v in self._vivants():
             if self._sur(g,prevu):continue
             a=pesanteur(prevu,self.plan.position(g.case),self.plan.tambour)
-            if norme(a)<=1.2*G:
+            if norme(a)<=DEBOUT*G:
                 faces=[s.normale for s in self.plan.cases[g.case].surfaces if self.plan.appui_naturel(g.case,s.normale,a)]
                 if faces and norme(pesanteur(self.vol,self.plan.position(g.case),self.plan.tambour))<=.3*G:
                     g.face=faces[0];v.tache="préparation : appui";continue
@@ -803,10 +809,10 @@ class Simulation3D:
             if nom in engages:continue
             if preparation and self.respirable(g.case):continue
             if g.protection:
-                if norme(pesanteur(self.vol,self.plan.position(g.case),self.plan.tambour))>1.2*G:continue
+                if norme(pesanteur(self.vol,self.plan.position(g.case),self.plan.tambour))>DEBOUT*G:continue
                 if prevu and self._protege(g,pesanteur(prevu,self.plan.position(g.case),self.plan.tambour)) and norme(pesanteur(prevu,self.plan.position(g.case),self.plan.tambour))>.3*G:continue
                 g.protection=""
-            if norme(pesanteur(self.vol,self.plan.position(g.case),self.plan.tambour))>1.2*G:
+            if norme(pesanteur(self.vol,self.plan.position(g.case),self.plan.tambour))>DEBOUT*G:
                 v.tache="immobile : accélération";continue
             if not self.respirable(g.case):
                 # Recherche du refuge le plus proche, même à travers une zone dépressurisée.
@@ -1132,25 +1138,40 @@ class Simulation3D:
     def _mesurer(self,force,poids,total):
         """Des moteurs inégaux se brident pour garder le cap : on retient la part de leur poussée qu'ils donnent vraiment ensemble."""
         voulue=norme(force)
-        if poids<1. or not voulue or max(norme(self.cible_rotation),norme(self.vol.omega))>1e-4:return
+        if poids<1. or not voulue or norme(self.vol.omega)>1e-3:return
         plein=ZERO
         for p in self.vol.propulseurs:plein=add(plein,mul(unit(p.axe),p.poussee*self._plafond(p)))
-        if dot(plein,force)<.999*norme(plein)*voulue:return   # on vire encore
+        if dot(plein,force)<.99*norme(plein)*voulue:return   # on vire encore
         plein=norme(plein)
         if plein<1e-9:return
         donnee=dot(total[:3],force)/voulue
         ancien=self.rendement()
-        if donnee<.995*min(voulue,plein):self._rendement=(self._cle_moteurs(),max(donnee/plein,ancien*.98))   # peu à peu : un pas raté ne change pas la route
+        if donnee<.995*min(voulue,plein):self._rendements[self._cle_moteurs()]=max(donnee/plein,ancien*.98)   # peu à peu : un pas raté ne change pas la route
         elif ancien<1.:   # le centre de masse bouge avec les pleins : on remonte peu à peu tant que tout est donné
-            self._rendement=(self._cle_moteurs(),min(1.,max(ancien*1.005,donnee/plein)))
+            self._rendements[self._cle_moteurs()]=min(1.,max(ancien*1.005,donnee/plein))
 
-    def _cle_moteurs(self):
-        return tuple(round(self._plafond(p),2) for p in self.vol.propulseurs)
+    def _cle_moteurs(self,sans=()):
+        return tuple(0. if p.source in sans else round(self._plafond(p),2) for p in self.vol.propulseurs)
 
-    def rendement(self):
-        """Voir _mesurer. 1 tant que rien n'est mesuré, ou dès qu'un moteur change d'état."""
-        cle,part=self._rendement
-        return part if cle==self._cle_moteurs() else 1.
+    def rendement(self,sans=()):
+        """Voir _mesurer. Tant que rien n'est mesuré, ou dès qu'un moteur change d'état, la géométrie donne la première estimation."""
+        cle=self._cle_moteurs(sans)
+        if cle not in self._rendements:
+            while len(self._rendements)>3:self._rendements.pop(next(iter(self._rendements)))
+            self._rendements[cle]=self._part_centree(sans)
+        return self._rendements[cle]
+
+    def _part_centree(self,sans=()):
+        from .machines import JEU,part_tenue
+        moteurs=[(p,p.poussee*self._plafond(p)) for p in self.vol.propulseurs if p.source not in sans]
+        plein=ZERO
+        for p,n in moteurs:plein=add(plein,mul(unit(p.axe),n))
+        if norme(plein)<1.:return 1.
+        axe=unit(plein);moteurs=[(p,n) for p,n in moteurs if n>0 and dot(unit(p.axe),axe)>.5]
+        centre=self.vol.centre_masse
+        debattement=min(abs(dot(sub(p.position,centre),axe))*sin(radians(p.angle)) for p,_ in moteurs)
+        u,w=(t for t in AXES[::2] if abs(dot(t,axe))<.5)
+        return part_tenue(tuple((round(dot(sub(p.position,centre),u),2),round(dot(sub(p.position,centre),w),2),round(n)) for p,n in moteurs),round(debattement,2),JEU*PAS)
 
     def part_prevue(self):
         """Part du courant qu'auraient les moteurs électriques s'ils poussaient tous à fond maintenant, moteurs coupés compris."""
@@ -1226,12 +1247,14 @@ class Simulation3D:
                 self.brules[p.source]=self.brules.get(p.source,0.)+dt*p.gaz
 
     def _regime_actuel(self,p):
-        """Poussée obtenue, rapportée à la fiche. 1 en croisière."""
+        """Poussée obtenue, rapportée à la fiche au même débit. 1 en croisière."""
         m=self.machines.get(p.source)
         if m is None:return 1.
         lu=propulsion(m.fiche)
         base=lu["force"]*1000 if lu and lu["force"] else 0.
-        return p.poussee/base if base else 1.
+        # Le débit ne demande rien de plus au moteur : la puissance ne change pas.
+        debit=self.debits.get(m.objet.type,1.) if float(self.facteur_poussee or 1.)<=1. else 1.
+        return round(p.poussee/base/debit,9) if base else 1.
 
     def _pas(self,dt):
         self.reconcilier();self.alimenter()
@@ -1371,7 +1394,7 @@ class Simulation3D:
             "cible_rotation":self.cible_rotation,"horizon":self.horizon,"preparation":self.preparation,
             "mode_repas":self.mode_repas,"repas_fermes":list(self.repas_fermes),"effets_techno":dict(self.effets_techno),"mode_radiateurs":self.mode_radiateurs,"priorite_reparation":self.priorite_reparation,
             "besoins_externes":self.besoins_externes,"pas_max":self.pas_max,
-            "facteur_poussee":self.facteur_poussee,"brules":dict(self.brules)}
+            "facteur_poussee":self.facteur_poussee,"debits":dict(self.debits),"brules":dict(self.brules)}
 
     @classmethod
     def importer(cls,d):
@@ -1391,6 +1414,7 @@ class Simulation3D:
         s.mode_radiateurs=d.get("mode_radiateurs","sortis");s.priorite_reparation=d.get("priorite_reparation","")
         s.besoins_externes=bool(d.get("besoins_externes",False));s.pas_max=float(d.get("pas_max",PAS_SIM))
         s.facteur_poussee=float(d.get("facteur_poussee",1.0) or 1.0)
+        s.debits=dict(d.get("debits") or {})
         s.brules={k:float(v) for k,v in (d.get("brules") or {}).items()}
         s.reconcilier();s.alimenter();return s
 

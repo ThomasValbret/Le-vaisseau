@@ -14,6 +14,7 @@ from itertools import product
 from .reseaux import Reseau
 
 G = 9.80665
+DEBOUT = 2.0   # g : au-delà, plus personne ne reste debout ; chacun rejoint un siège ou une couchette
 C = 299_792_458.0
 PAS = 2.0
 ZERO = (0., 0., 0.)

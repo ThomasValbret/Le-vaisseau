@@ -98,7 +98,7 @@ def appliquer(jeu, nom):
     if nom == "suite":
         _partir(c)
         Q.activer(c)
-        for _ in range(400):
+        for _ in range(24 * 40):   # la durée vient du vol et des retards de route : quarante jours laissent de la marge
             if c.etape():
                 break
             Q.avancer(c, 60, 10)

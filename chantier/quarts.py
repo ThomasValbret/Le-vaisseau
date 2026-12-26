@@ -13,6 +13,7 @@ Tout tient dans c.vie["quarts"]. Sans cette clé, la carrière se joue par jours
 from heapq import heappop, heappush
 from math import ceil
 
+from . import acceleration as AC
 from . import detours as DT
 from . import eau as EAU
 from . import besoins as B
@@ -30,6 +31,8 @@ from . import repas as RP
 from . import vie as V
 from . import vivres as VI
 from .contenu import POSTES, TUILES
+from .spatial3d import G, norme
+from . import propulsions as PR
 from .histoire import tirage
 from .vaisseau import MONTEE, Interdit, autour, contact, ecart, etage, lire_case
 
@@ -93,6 +96,7 @@ class Plan:
 
     def __init__(self, c):
         self.dt = 1              # minutes que dure le pas en cours
+        self.g = 0.0             # pesanteur due à la poussée pendant ce pas
         self.besoins = None      # ce que le bord demande de travail pendant ce pas
         self.c = c
         self.vaisseau, cases = c.vaisseau, c.vaisseau.cases
@@ -597,6 +601,30 @@ def _pas_encore_possible(plan, depuis, vers):
     return vers in plan.voisines(depuis) or vers == depuis
 
 
+def pesee(c):
+    """g que la poussée fait sentir à bord en ce moment."""
+    sim = getattr(c, "bord3d", None)
+    if sim is not None:
+        return norme(sim.vol.acceleration) / G
+    if not c.mission or not c.mission.get("plan"):
+        return 0.0
+    return PR.situer(c.mission["plan"], PR.instant(c))["acceleration"] / G
+
+
+def _corps(c, nom):
+    return AC.constitution(c, nom, _fiche(c, nom))
+
+
+def _palier(c, g):
+    """Dit une fois que la poussée gêne ou cloue l'équipage, et une fois qu'elle retombe."""
+    q, n = c.vie["quarts"], AC.palier(g)
+    avant, q["palier_g"] = q.get("palier_g", 0), n
+    if n == avant:
+        return []
+    dit = f"{g:.1f}".replace(".", ",") + " g"
+    return [_evenement("pesanteur", f"{dit} : {AC.PALIERS[n - 1][1]}." if n else "La poussée retombe : on se déplace normalement.")]
+
+
 def _allure_marche(plan, allure):
     """Pas disponibles. Une blessure, la fatigue ou une charge ralentissent, sans annuler la marche."""
     nom = getattr(plan, "marcheur", None)
@@ -612,6 +640,9 @@ def _allure_marche(plan, allure):
         fatigue = float(c.vie.get("fatigue") or 0)
         if fatigue > 30:
             facteur *= max(0.2, 1 - (fatigue - 30) / 200)
+    g = getattr(plan, "g", 0.0)
+    if g > 1 and nom and c is not None:
+        facteur *= AC.marche(g, _corps(c, nom))
     return max(0.05, float(allure) * facteur) if facteur else 0.0
 
 
@@ -679,7 +710,8 @@ def _travailler(c, plan, nom, g, k, minutes=None):
     faits = c.vie["quarts"]["faits"]
     if nom != c.capitaine["nom"]:
         EQ.compter_travail(c, nom, (minutes or plan.dt) / HEURE)
-    faits[k] = faits.get(k, 0) + allure(c, nom, k) * (minutes or plan.dt) / HEURE
+    tient = AC.travail(plan.g, k, _corps(c, nom)) if plan.g > 1 else 1.0
+    faits[k] = faits.get(k, 0) + allure(c, nom, k) * tient * (minutes or plan.dt) / HEURE
     if nom == c.capitaine["nom"]:
         PC.noter(c, k, (minutes or plan.dt) / HEURE)
 
@@ -713,7 +745,7 @@ def _executer(c, plan, nom, g, evenements):
             return not g["chemin"]
         g["fait"] = "répare : " + TUILES[t["type"]]["nom"].lower()
         outille = _tient(g, "outils")
-        o["points"] = o.get("points", 0) + REPARER * (0.4 + _fiche(c, nom)["technique"] / 1000) / HEURE * (1 if outille else 0.4) * plan.dt
+        o["points"] = o.get("points", 0) + REPARER * (AC.marche(plan.g, _corps(c, nom)) if plan.g > 1 else 1) * (0.4 + _fiche(c, nom)["technique"] / 1000) / HEURE * (1 if outille else 0.4) * plan.dt
         entier = int(o["points"])
         if outille and OB.user(c, g["porte"], plan.dt / JOUR):
             g["porte"] = None
@@ -1147,7 +1179,8 @@ def avancer(c, minutes=1, pas=1):
         from . import bord3d as B3
         B3.avancer(c, dt)
         SA.avancer(c, int(dt))
-        evenements += _avertir(c)
+        g_bord = pesee(c)
+        evenements += _avertir(c) + _palier(c, g_bord)
         if _constater_deces(c):
             plan = Plan(c)
             _accorder(c, plan)
@@ -1159,6 +1192,7 @@ def avancer(c, minutes=1, pas=1):
             for nom in INF.placer(c, plan):
                 evenements.append(_evenement("lits", f"Plus de lit pour {nom}, qui guérira moins bien sur sa couchette. À vous de dire qui garde l'infirmerie.", nom, q["gens"][nom], pause=True))
         _envies(c, plan)
+        plan.g = g_bord
         for nom, g in q["gens"].items():
             plan.marcheur = nom
             if ((c.vie.get("sante") or {}).get("gens") or {}).get(nom, {}).get("decede"):

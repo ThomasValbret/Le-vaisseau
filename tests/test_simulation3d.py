@@ -72,14 +72,14 @@ class SimulationAutonome(unittest.TestCase):
                                              capacites={"retenue_g":3}))
         s=Simulation3D(p,Vol3D(1000,{"essai":1000}))
         s.poser(c,Objet("Moteur",(1,0,0),0,"arrime","extension",1,
-                         capacites={"lieu":"exterieur","vide":True,"poussee":60,"ejection":100,"carburant":"essai"}))
-        s.tenir((2*G,0,0))
+                         capacites={"lieu":"exterieur","vide":True,"poussee":90,"ejection":100,"carburant":"essai"}))
+        s.tenir((2.7*G,0,0))
         return s
 
     def test_mise_en_securite_automatique(self):
         s=self._poussee(True);s.avancer(10)
         self.assertEqual(s.plan.gens["A"].protection,"extension")
-        self.assertGreater(norme(s.vol.acceleration),1.2*G)
+        self.assertGreater(norme(s.vol.acceleration),2*G)
         self.assertLess(s.vol.ergols["essai"],1000)
 
     def test_deux_types_de_propulseurs_donnent_leur_poussee(self):

@@ -33,9 +33,9 @@ Sans choix de votre part, La Parole essaie la longue dérive, puis la demi-déri
 | Fusion continue | 20 kN | 10 000 km/s | sans limite | 30 min | deutérium |
 | Plasma dense | 34 kN | 8 000 km/s | sans limite | 20 min | deutérium |
 | Poudre | 1 000 kN | 2,9 km/s | 3 min, une fois | 1 s | 14 t, dans la tuile |
-| Chimique liquide | 2 500 kN | 4,4 km/s | 30 min | 6 s | méthane et oxygène |
-| Nucléaire thermique | 800 kN | 8,8 km/s | 3 h | 20 min | hydrogène |
-| Effet Hall | 3 kN | 60 km/s | sans limite | 2 min | gaz rares |
+| Chimique liquide | 2 500 kN | 3,7 km/s | 30 min | 6 s | méthane et oxygène |
+| Nucléaire thermique | 250 kN | 8,5 km/s | 1 h | 20 min | hydrogène |
+| Effet Hall | 6,4 kN | 28 km/s | sans limite | 2 min | gaz rares |
 | Ionique | 1 kN | 200 km/s | sans limite | 5 min | gaz rares |
 | Magnétoplasma | 3 kN | 300 km/s | sans limite | 5 min | gaz rares |
 | Fragments de fission | 6 kN | 15 000 km/s | sans limite | 1 h | 2 t, dans la tuile |
@@ -43,6 +43,8 @@ Sans choix de votre part, La Parole essaie la longue dérive, puis la demi-déri
 | Voile laser | 25 kN | | sans limite | 2 h | aucun ; un laser à Terre, Lune, Vénus ou Mars |
 | Fusion pulsée | 130 kN | 5 000 km/s | sans limite | 45 min | deutérium |
 | Antimatière | 900 kN | 20 000 km/s | sans limite | 1 h | deutérium |
+
+**D'où viennent ces chiffres.** Les moteurs qui existent ont leur vraie vitesse d'éjection, donc leur vraie consommation : [Raptor à vide](https://en.wikipedia.org/wiki/SpaceX_Raptor) (380 s) pour le chimique, [NERVA](https://en.wikipedia.org/wiki/NERVA) (841 s, essayé au sol) pour le nucléaire thermique, les propulseurs AEPS (2 900 s) pour l'effet Hall, l'[essai DS4G](https://phys.org/news9786.html) (210 km/s, en laboratoire) pour l'ionique. Une tuile électrique vaut un groupe entier de propulseurs. La puissance des réacteurs du jeu reste une supposition : à masse égale, ils donnent bien plus que ce que l'on sait faire.
 
 D'autres, plus théoriques, n'arrivent qu'avec des technologies tardives. Tous ne sont pas découverts dans chaque partie.
 
@@ -64,7 +66,7 @@ Trois autres ne se montent pas sur votre vaisseau : la **voile à micro-ondes**,
 ## 3. Principal, appoint, translation
 
 - **Principal** : celui qui fait le voyage. Les poussées de deux moteurs différents ne s'ajoutent pas.
-- **Appoint** : poudre, chimique, nucléaire thermique ou explosions donnent un élan au départ. Cela compte peu entre deux planètes, où la fusion va cent fois plus vite. C'est en combat et près d'un port qu'une forte poussée sert.
+- **Appoint** : poudre, chimique, nucléaire thermique ou explosions donnent un élan au départ. L'appoint brûle d'abord, puis le moteur de route prend la suite. Le chimique ne donne que quelques centaines de m/s : cela économise du carburant de route plus que du temps. C'est en combat et près d'un port qu'une forte poussée sert.
 - **Translation** : des tuyères à gaz froid (40 kN), liquides (110 kN) ou électriques (15 kN) font glisser le vaisseau de côté. En voyage, elles évitent jusqu'à 40 % de la force d'un choc.
 
 ## 4. Les allures
@@ -72,12 +74,15 @@ Trois autres ne se montent pas sur votre vaisseau : la **voile à micro-ondes**,
 | Allure | Ce que l'on fait | Effet, comparé à la poussée continue |
 |---|---|---|
 | `continue` | accélérer la moitié du trajet, freiner l'autre | le plus rapide pour un moteur donné |
+| `rapide` | à puissance égale, jeter plus d'ergols moins vite | Terre-Mars en 12 jours au lieu de 21 pour un aviso, réservoirs presque vides |
 | `derive` | couper les moteurs la moitié du temps | 15 % plus long, 42 % de carburant en moins |
 | `longue_derive` | un élan, un long silence, un freinage | 2,3 fois plus long, 77 % de carburant en moins |
 | `reserves` | brûler 90 % du plein, dériver le reste | s'adapte aux réservoirs et à la durée du moteur |
 | `voile_frein` | freiner sur le vent solaire | comme `derive`, avec moitié moins de carburant ; demande une voile magnétique |
 | `relais` | un émetteur lance, les moteurs à fusion arrêtent | un seul émetteur suffit, au départ |
 | `survol` | ne jamais freiner | sondes et drones seulement |
+
+**Le plein débit.** La puissance d'un jet vaut poussée × éjection / 2. À puissance égale, un moteur électrique ou à fusion peut donc pousser k fois plus fort en éjectant k fois moins vite, et brûle alors k² fois plus par seconde. Le pilote cherche le débit le plus fort que paient les réservoirs. Champ `debit` de la fiche : le plus grand k permis.
 
 **Aux deux bouts**, il faut quitter l'orbite du port, puis se mettre en orbite à l'arrivée. Avec la fusion, cela prend une dizaine d'heures. Un moteur très faible sort en spirale pendant des semaines : l'ionique seul demande plus d'un mois pour quitter la Terre.
 
@@ -133,7 +138,7 @@ Une **centrale de propulsion** ne sert qu'aux moteurs. Un **banc de condensateur
 
 - À la **poupe**, un moteur pousse. À la **proue**, il freine sans que l'on se retourne. Sur un **flanc**, sa tuyère est rabattue vers l'arrière.
 - Une tuile juste derrière la tuyère la bouche.
-- Des moteurs décentrés perdent de la poussée à garder le cap. Leur débattement rattrape une partie de l'écart.
+- Des moteurs décentrés feraient tourner le vaisseau : les plus écartés du centre de masse se brident. Leur débattement rattrape une partie de l'écart. Le plan compte la même perte que le vol (`machines.part_centree`).
 - On ne dort pas à côté d'une source de rayonnement.
 - Un réservoir d'ergols liquides, d'hydrogène ou de poudre explose s'il est crevé. Mettez-le hors des zones de vie, sur un châssis sans air.
 
@@ -167,7 +172,17 @@ Un médecin de bord divise ces repos par deux.
 
 **S'équiper** : combinaison anti-g, implant d'endurance, cuves d'immersion (+60 % s'il y a une place pour chacun). Les technologies améliorent chaque point : endurance, conscience, souffle, vaisseaux sanguins, mouvements, fixations.
 
-La fusion de 2155 pousse à un centième de g. Tout ceci ne compte donc qu'avec les moteurs puissants, et en combat.
+**Se déplacer et travailler pendant une poussée.** Jusqu'à 1 g, rien ne change.
+
+| Poussée | Se déplacer | Travailler |
+|---|---|---|
+| de 1 à 2 g | de plus en plus lentement, jusqu'à l'arrêt entre 2 et 3 g selon le corps | debout, d'autant moins ; assis à la passerelle, normalement |
+| de 2 à 3 g | presque personne, chacun rejoint un siège | à la passerelle seulement, de moins en moins |
+| plus de 3 g | personne | rien : tout le monde est allongé et sanglé |
+
+L'écran `vol` le dit pour chaque façon de voler, et le bord le signale quand un palier est franchi. Aller vite se paie donc en travail perdu. Entre la Terre et Mars, 1 g tenu tout du long donnerait 2,2 jours et 3 g 1,2 jour : au-delà de 1 g, on gagne peu.
+
+À plein débit, un aviso à fusion pousse à 0,06 g, un moteur en régime de combat bien davantage. Les fortes pesanteurs viennent donc du combat, du coup de départ et des moteurs tardifs.
 
 ### Avancées théoriques des moteurs
 
