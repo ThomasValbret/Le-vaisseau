@@ -65,6 +65,8 @@ Demandé le 25 décembre 2026.
 | C-D117 | La carte du système passe en trois dimensions, avec un calcul des positions : orbites inclinées, distances et durées qui en tiennent compte. | Précise C-D74, C-D77 |
 | C-D118 | **Le moteur 3D devient le moteur de référence.** Toutes les constructions déjà faites s'y adaptent. Il comprend les tuyères, des couloirs magnétisés pour les bottes, des tambours et des habitacles en anneaux. | Précise C-D110 à C-D115 ; remplace le choix de garder `spatial3d.py` à part |
 | C-D119 | Toutes les technologies n'existent pas au départ : on peut vivre en apesanteur. Les bottes magnétiques et les sols qui les permettent sont à découvrir. | Modifie C-D116 : *La Parole* part sans bottes ; s'écarte de X-D7 |
+| C-D120 | Chaque pièce rejoint un catalogue : équipements, mais aussi murs, sols, plafonds et blindage, avec fonction, contenance, consommation, chaleur, électricité, masse, volume, résistances et caractéristiques propres. | Précise C-D114 ; en cours, PR 57 |
+| C-D121 | Rendre génériques les briques du jeu, pour qu'elles servent aussi à d'autres jeux et simulations. | En accord avec X-D21 |
 
 ### Combat et technique du monde
 

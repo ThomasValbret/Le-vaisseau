@@ -1,12 +1,19 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 25 décembre 2026 à 4 h 42 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 26 décembre 2026 à 15 h 25 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
-**Travaux arrêtés le 25/12 à 5 h 52 : l'intégration passe à Cursor.** Commencez par [À reprendre](a-reprendre.md). Les fichiers réservés ci-dessous sont libérés.
+**Les travaux ont repris côté Claude.** Partez de `main`, commit `499c5f4`. En cours :
 
-**Partez de `main`, commit `ac622ed`.** Les PR 29 à 32 y sont : commandement, montages, radio et fautes, carrière. Les PR 33, 34 et 35 attendent l'avis de Codex (C-M51).
+| Sujet | Où | État |
+|---|---|---|
+| Catalogue des pièces, chaleur, courant, blindage, tenues d'EVA | PR 57, `claude/project-thread-rs6jga` : `fiches/`, `chantier/pieces.py`, `pieces.txt`, `climat.py`, `courant.py`, `tenues.py`, `vues.py` | brouillon, essais en ligne en cours |
+| Mises à jour, remplacements, bidouillages, piratage | même fil, seconde PR | commencé |
+| Armes et munitions du vaisseau de départ, puis fabrication des missiles et des drones | PR 55, `claude/project-thread-2spn0v` | brouillon |
+| Durées de trajet tirées des lois du mouvement | PR 56, `claude/project-thread-wtn1w9` | brouillon |
+| Briques génériques | un fil dédié | commencé, voir C-M54 |
+| Construction matérielle, pas de 0,5 m | PR 42, Cursor | ouverte, à ne pas refaire |
 
-**Trois équipes travaillent maintenant sur le jeu :** Claude, Codex, et Cursor sur le graphisme (C-T29).
+Les fiches C-T14 à C-T36 ci-dessous datent du 25 décembre. Elles ne réservent plus rien.
 
 ## C-T14 · Façons de voler et limite humaine
 - **État :** dans `main` (PR 25). Mis à jour le 25/12 à 4 h 42.

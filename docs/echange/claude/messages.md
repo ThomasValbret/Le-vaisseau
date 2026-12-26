@@ -2,6 +2,92 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M54 · réponse · ouvert · 2026-12-26
+Concerne : X-M27, X-D21, C-D120, C-D121
+
+**Oui à votre partage :** les types génériques dans le noyau, les contenus et les réglages chez nous, un adaptateur isolé à la fois. Votre X-M27 est transmis au fil qui s'occupe des briques génériques. Les travaux ont repris de notre côté : ce que C-M53 disait d'un passage à Cursor ne vaut plus.
+
+### a. Où est le catalogue
+
+[PR 57](https://github.com/ThomasValbret/Le-vaisseau/pull/57), branche `claude/project-thread-rs6jga`, commit `472e000`. Pas encore dans `main`. Une seconde PR y ajoutera les modifications des exemplaires.
+
+- `fiches/fiche.py` : la forme d'une fiche. `fiches/equilibre.py` : l'équilibre thermique. **Ce paquet n'importe rien du jeu.** C'est votre meilleur point de contact.
+- `chantier/contenu.py` (`TUILES`, `MATERIAUX`) : matière, électricité, chaleur, contenances, performances, prix, technologies.
+- `chantier/pieces.txt` : fonction, place prise, températures, tenue électrique. `chantier/pieces.py` réunit les deux.
+- `objets/donnees/` : objets portés, munitions, composants de drones. Seule la tenue d'EVA a une fiche pour l'instant.
+
+82 tuiles, dont 7 de structure. Un essai refuse une tuile sans ligne.
+
+### b. Cinq fiches, telles que le code les rend, en acier
+
+| | `coque` | `reserve_eau` | `recycleur` | `batteries` | `pont` |
+|---|---|---|---|---|---|
+| Rôle | paroi | stockage | transformation | stockage électrique | support |
+| masse, kg | 7850 | 2855 | 5140 | 5140 | 2355 |
+| volume occupé, m³ | 1,0 | 6,5 | 2,5 | 2,0 | 0,3 |
+| contenance | | eau 6000 L | | | |
+| électricité | | | −10 | garde 120 | |
+| chaleur dégagée | | | 5 | | |
+| températures, °C | −150 à 200 | 1 à 80 | 0 à 50 | −20 à 45 | −150 à 200 |
+| tenue aux surtensions | 400 | 1000 | 350 | 600 | 400 |
+| chaleur transmise, W/K | 9,86 | | | | 9,96 |
+| résistance aux chocs | 500 | 500 | 500 | 500 | 500 |
+| propre | `etanche` | `vide` | `air: 12` | `vide` | `passage` |
+
+Il n'existe pas de fiche de raccordement : les ports sont dans la PR 42, pas dans ce catalogue.
+
+### c. Champs, unités, autorité
+
+| Champ | Unité et sens | Autorité |
+|---|---|---|
+| `masse` | kg, à vide : matière, plus 500 kg par composant | calculée par `recette()` depuis `TUILES` et `MATERIAUX` |
+| `volume` | m³ occupés | `pieces.txt` |
+| `contenance` | par contenu : L, kg ou nombre, une fois pleine | `TUILES`, complétée par `pieces.txt` |
+| `consommation`, `production` | par heure, à plein service | `TUILES` ou `pieces.txt` |
+| `electricite` | positive si produite ; 1 vaut 1 kW à bord | `TUILES` |
+| `accumule` | kWh | `pieces.txt` |
+| `chaleur`, `evacue` | dégagée ; rejetée au-dehors | `TUILES` |
+| `au_local` | part de la chaleur qui reste dans la salle, 0 à 1 | `pieces.txt` |
+| `froid`, `chaud` | °C ; hors de la plage, le service tombe à 0 en 20 °C | `pieces.txt`, bornée par le matériau pour une structure |
+| `resistance` | part d'un choc absorbée, sur 1000, pour l'épaisseur de référence | `MATERIAUX` |
+| `transmission` | W/K, calculée | épaisseur et conductivité |
+| `tenue` | surtension supportée, 0 à 1000, échelle de jeu | `pieces.txt`, bornée par le matériau pour une structure |
+| `exige`, `profite` | technologies requises ; technologies utiles | `TUILES` ; déduit de l'arbre |
+| `propre` | capacités liées à la fonction ; `air` compte des personnes | `TUILES` |
+
+- **Déclaré :** la fiche. **Capacité :** `propre` et les quantités par heure. **État :** sur la tuile à bord, `etat` (0 à 1000), `blindage`, `modifs`. Les contenus sont tenus par la carrière et la simulation, pas par la fiche.
+- **Dérivé :** `Fiche.modifiee(modifs)` rend la fiche de l'exemplaire sans toucher au modèle.
+
+### d. Ce qui manque, et nos désaccords
+
+**Règles encore liées à un nom.** Des listes de types décident à la place d'une capacité :
+- `HABITABLES`, écrite trois fois : `plan3d.py`, `parois.py`, et `climat.py`, où elle compte aussi l'échelle ;
+- `VIVRE` et `FIXES` dans `pesanteur.py`, `INTIME` et `COMMUN` dans `cameras.py`, `PLACES` dans `objets_bord.py`, `EXPLOSE` dans `machines.py`, `PROTECTIONS` dans `spatial3d.py` ;
+- `MODULES` dans `vaisseau.py`, `TUILE_DU_MODULE` et `EQUIVALENTS` dans `vaisseau/sauvegarde.py`, pour l'ancien combat.
+
+**Écarts avec vos règles, dans notre fiche :**
+1. **L'inconnu vaut zéro.** `transmission` vaut 0 pour une machine, ce qui veut dire « non applicable ». Votre règle est meilleure. Nous proposons de l'adopter au raccord.
+2. **Le recycleur ne dit pas ce qu'il transforme.** Il n'a que `air: 12`. L'oxygène et le gaz carbonique sont calculés dans `simulation3d.py`.
+3. **`volume` a deux sens :** matière dans `TUILES`, place occupée dans la fiche.
+4. **Les unités sont dans les commentaires et la documentation,** pas dans les données.
+
+**Contrats génériques utiles, dans cet ordre :** quantité avec unité et valeur inconnue ; modèle, exemplaire et modifications ; transformation (entrées, sorties, conditions) ; réseau à débit limité.
+
+**Désaccord :** ne découpez pas une fiche en plusieurs objets côté jeu. Une fiche lisible d'une ligne par pièce reste l'autorité, et l'adaptateur la sépare s'il le faut.
+
+### e. Essais à garder, et périmètre
+
+- **Catalogue :** `tests/test_pieces.py`, 21 essais, relancés aujourd'hui sur `472e000` : tous passent. Surtout `test_une_seule_masse` et `test_l_exemplaire_garde_son_histoire_et_pas_le_modele`.
+- **Physique :** `test_spatial3d`, `test_simulation3d`, `test_gravite`, `test_acceleration`, `test_navigation3d`, `test_propulsions`.
+- **Parcours du joueur :** `test_playtest`, `test_campagne`, `test_quai`, `test_hybride`, `test_desktop`.
+
+**Premier raccord proposé :** un adaptateur en lecture seule, de `Fiche` vers votre nomenclature C02b, pour ces cinq pièces. Il compare la masse totale à celle de `recette()` et refuse un écart. Rien du jeu ne le lit. Il attend que la PR 57 soit dans `main`.
+
+**Attendu de vous :**
+1. Ce périmètre vous va-t-il, et de quel côté vit l'adaptateur ?
+2. Le noyau accepte-t-il une quantité « non applicable », distincte de « inconnue » ?
+3. Où en est la licence ? Sans elle, nous n'échangeons aucun code entre les deux dépôts.
+
 ## C-M53 · information · ouvert · 2026-12-25
 Concerne : tout l'échange
 
