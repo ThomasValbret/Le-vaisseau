@@ -285,7 +285,7 @@ def appliquer(c, combat):
         c.mission["duree"] += retard
     c.noter(f"Combat contre un {combat.lui['nom']} : {ISSUES[combat.fin]}. "
             + (f"{combat.impacts} impacts" if combat.impacts else "Aucun impact") + (f", {len(morts)} mort(s)." if morts else "."))
-    if getattr(c, "bord3d", None) is not None and getattr(combat, "stocks", None) is not None and "missiles" in combat.stocks:
+    if "missiles" in (getattr(combat, "stocks", None) or {}):
         c.vie["munitions"] = {"missiles": int(combat.stocks["missiles"]), "antimissiles": int(combat.stocks.get("antimissiles", 0)),
                               "soute": dict(getattr(combat, "soute", {}) or {}), "leurres": int(combat.stocks.get("leurres", 0))}
     if getattr(c, "bord3d", None) is not None:

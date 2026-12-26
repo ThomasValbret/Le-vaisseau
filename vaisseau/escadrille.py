@@ -267,7 +267,7 @@ class Escadrille:
                 elif f["famille"] not in A.TIRS or d > f["portee"]:
                     continue
                 elif "avant" in cotes or len(cotes) > 2:       # le drone se tourne vers sa cible : une arme arrière ne la voit pas
-                    chance = A.chance_toucher(f, d, travers, min(ECHELLE, self.acc_lui * 1e3 / 30 * ECHELLE))
+                    chance = A.chance_toucher(f, d, travers, min(ECHELLE, self.acc_lui * 1e3 / 30 * ECHELLE)) * self.guidage // ECHELLE
                     if self._reussit(chance, "drone tire", i, j, self.t):
                         self._blesser_lui(self._coup_de_drone(f, d))
                 self._coups[cle] = self._coups.get(cle, 0) + 1

@@ -11,6 +11,7 @@ from objets import configurations as CF
 from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS, libelle_effet, MONDE
 
 from . import eau as EAU
+from . import munitions as MU
 from . import bord3d as B3
 from . import parois as PA
 from . import allegeance as A
@@ -66,6 +67,8 @@ BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           quart TÂCHE                         la tâche que vous partagez avec l'équipage
           plan [ÉTAGE] | pesanteur [TOURS]    les étages ; où est le bas, et la vitesse du tambour
           gravite [vol 0..100] [X,Y]          appuis, sangles, pression et prévision de vol
+          munitions | munitions plein         missiles, antimissiles et leurres à bord ; en racheter à quai
+          munitions missiles 6               racheter tant de missiles (ou antimissiles, leurres)
           repas | repas collectif|personnel | repas matin oui|non
           repas attribuer NOM N               service, faim et rations supplémentaires
 COMMANDER capitaine | verser N                vous, votre épargne, et ce que vous en donnez au vaisseau
@@ -638,6 +641,8 @@ def executer(c, ligne):
             if args[:2] == ["bottes", "oui"] and G.paires_bottes(c) <= 0:
                 raise Interdit("Il faut d'abord fabriquer des bottes. Le drapeau du bord ne suffit pas.")
             return c, G.commande(c, args), True
+        if cmd == "munitions":
+            return c, MU.commande(c, args), True
         if cmd == "eau":
             return c, EAU.commande(c, args), True
         if cmd == "repas":

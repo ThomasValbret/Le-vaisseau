@@ -12,6 +12,7 @@ Bataille hérite de Combat : mêmes modules, même équipage, mêmes issues, don
 
 from math import atan2, ceil, cos, degrees, hypot, radians, sin, sqrt
 
+from chantier import munitions as MU
 from chantier.contenu import TUILES
 from chantier.propulsions import G
 from objets import armes as A
@@ -106,13 +107,16 @@ def armes_du_bord(d, titres=()):
             n[t["type"]] = n.get(t["type"], 0) + 1
     sues = connues(d)
     lanceurs, tourelles = n.get("lance_missiles", 0), n.get("arme", 0)
-    tubes = 2 + 3 * lanceurs
+    # Sans soute à munitions, un ancien vaisseau garde deux tubes dans sa coque.
+    tubes = 3 * lanceurs + (0 if any(t["type"] == "soute_munitions" for t in v["tuiles"]) else 2)
     if tir_muet(v["tuiles"]):
         tubes = tourelles = 0
     voulu = armement(d)
+    note = (d.get("vie") or {}).get("munitions") or {}
+    soute = MU.charge(d.get("vie"), int(note.get("missiles", 0))) or voulu["soute"]
     masse = sum(1 for _ in v["tuiles"])
     poussee = 20 * n.get("moteur", 0) + 34 * n.get("moteur_plasma", 0)
-    return {"tubes": tubes, "montures": choisir_tourelles(tourelles, sues, titres, voulu["tourelles"]), "soute": voulu["soute"], "sues": sorted(sues), "titres": sorted(titres), "canaux": 2 + 2 * n.get("antimissile", 0) + n.get("capteur", 0) // 2,
+    return {"tubes": tubes, "montures": choisir_tourelles(tourelles, sues, titres, voulu["tourelles"]), "soute": soute, "sues": sorted(sues), "titres": sorted(titres), "canaux": 2 + 2 * n.get("antimissile", 0) + n.get("capteur", 0) // 2,
             "rapprochee": n.get("antimissile", 0), "charges": [k for k in MISSILES if permis(k, sues, titres)],
             "acc": d.get("acceleration") or poussee / max(1, 5 * masse), "vision": equipement(sues, n.get("capteur", 0)), "tolere": d.get("tolere", 34), "translation": d.get("translation", 0),
             "demi_tour": d.get("demi_tour", 0), "proue": d.get("proue", 0), "pesee": d.get("pesee")}
@@ -849,13 +853,13 @@ class Bataille(Regards, Escadrille, Combat):
                 vise = s.objets * self.par_missile - en_vol
                 if d < self.engage and vise > 0:
                     n = min(vise, canaux, self.stocks["antimissiles"] - self.reserve_contre)
-                    self._lancer_contres(s, "nous", n, min(850, 380 + aise * 350 // ECHELLE) * self._part("tir") // ECHELLE * (ECHELLE - self.gene()) // ECHELLE, self.nous)
+                    self._lancer_contres(s, "nous", n, min(850, 380 + aise * 350 // ECHELLE) * self._part("tir") // ECHELLE * (ECHELLE - self.gene()) // ECHELLE * self.pointage // ECHELLE, self.nous)
                     self.stocks["antimissiles"] -= n
                     self.pret_contre = t + CONTRE["cadence"]
                     break
         if menaces and self.rapprochee and self.pret_proche <= t and menaces[0][0] < 2000:
             for i in range(self.rapprochee):
-                self._abattre(menaces[0][1], min(800, 250 + aise // 3), "proche", i)
+                self._abattre(menaces[0][1], min(800, 250 + aise // 3) * self.pointage // ECHELLE, "proche", i)
             self.pret_proche = t + 4
         if menaces and self.ordres["drones"] == "interception" and self.drones and t % 20 == 0:
             s = min((s for _, s in menaces), key=lambda s: s.distance(self.escadrille))
@@ -1018,7 +1022,7 @@ class Bataille(Regards, Escadrille, Combat):
             if x["emploi"] == "cesse" or x["etat"] < 300 or x["pret"] > self.t or (moitie and x["id"] % 2) or self.surchauffe():
                 continue
             if x["emploi"] == "attaque" and d < a["portee"] and not self.piste_lui:
-                chance = self._toucher(a, d, self.acc_lui, self.aisance("tir"))
+                chance = self._toucher(a, d, self.acc_lui, self.aisance("tir")) * self.pointage // ECHELLE
                 if chance < 60:
                     continue
                 self.tirs += 1
@@ -1030,7 +1034,7 @@ class Bataille(Regards, Escadrille, Combat):
                 cible = min((s for s in self.salves if s.camp == "ennemi" and self.vue(s) and s.distance(self.nous) < min(3000, a["portee"])), key=lambda s: s.distance(self.nous), default=None)
                 if not cible:
                     continue
-                self._abattre(cible, a["defense"] * (500 + self.aisance("tir") // 2) // ECHELLE, "monture", x["id"])
+                self._abattre(cible, a["defense"] * (500 + self.aisance("tir") // 2) // ECHELLE * self.pointage // ECHELLE, "monture", x["id"])
             else:
                 continue
             x["pret"] = self.t + (a["cadence"] if x["emploi"] == "attaque" else max(3, a["cadence"] // 3))
@@ -1104,7 +1108,7 @@ class Bataille(Regards, Escadrille, Combat):
         self._jouer_drones(self.ordres)
         self._jouer_piratage(*self.bilan_piratage())
         if self.ordres["drones"] == "attaque" and self.drones and not self._construite and self.escadrille.distance(self.eux) < 1500:
-            self._blesser_lui(12 * self.drones * self.profil["attaque"] // 500)
+            self._blesser_lui(12 * self.drones * self.profil["attaque"] // 500 * self.guidage // ECHELLE)
         uid, module = self.postes.get("machines"), self.ordres["reparer"]
         if module and uid:
             gain = self.p.efficacite(uid, "technique") * 80 // ECHELLE
@@ -1173,8 +1177,8 @@ class Bataille(Regards, Escadrille, Combat):
             "soute": [{"cle": k, "nom": MISSILES[k]["nom"], "nombre": n, "texte": MISSILES[k]["texte"], **{c: MISSILES[k][c] for c in ("acc", "dv", "eclate", "degats", "tetes")}} for k, n in self.soute.items()],
             "tubes": [max(0, x - self.t) for x in self.tubes], "guides": self._guides(),
             "montures": [{**x, "nom": a["nom"], "texte": a["texte"], "vise": a["vise"], "attend": max(0, x["pret"] - self.t),
-                          "chance": self._toucher(a, d, self.acc_lui, self.aisance("tir")) if d < a["portee"] else 0, "chaleur": round(a["chaleur"]),
-                          **{c: a[c] for c in ("portee", "cadence", "degats")}} for x in self.montures for a in [self.arme(x)]], "conduite": A.MEDIATIONS[self.conduite()]["nom"],
+                          "chance": self._toucher(a, d, self.acc_lui, self.aisance("tir")) * self.pointage // ECHELLE if d < a["portee"] else 0, "chaleur": round(a["chaleur"]),
+                          **{c: a[c] for c in ("portee", "cadence", "degats")}} for x in self.montures for a in [self.arme(x)]], "conduite": A.MEDIATIONS[self.conduite()]["nom"], "pointage": self.pointage, "guidage": self.guidage,
             "defense": {"contres": self.stocks["antimissiles"], "leurres": self.stocks["leurres"], "par_missile": self.par_missile, "engage": self.engage, "reserve": self.reserve_contre,
                         "canaux": 1 + self.canaux, "rapprochee": self.rapprochee, "leurres_actifs": max(0, self.leurres_jusqu - self.t)},
             "electronique": {"actif": self.actif, "brouiller": self.brouiller, "piratage": self.ordres["piratage"], "intrusion": self.intrusion, "possible": self.cyber != "aucun", "cyber": CYBERS[self.cyber]["nom"]},

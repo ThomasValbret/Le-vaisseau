@@ -143,7 +143,7 @@ def chemin(vaisseau, depart, arrivee, acceleration=0.0, bottes=True):
 def sieges(vaisseau):
     """Sièges sanglés, intégrés aux postes et aux couchages convertibles."""
     air = pressions(vaisseau, 0)
-    places = {"pilotage": 1, "commandement": 1, "poste_tir": 1, "cabine": contenu.TUILES["cabine"]["passagers"],
+    places = {"pilotage": 1, "commandement": 1, "poste_tir": 1, "poste_drones": 1, "cabine": contenu.TUILES["cabine"]["passagers"],
               **{k: contenu.TUILES[k]["couchages"] for k in ("couchette", "dortoir", "chambre_commandant")}}
     return {p: places[t["type"]] for p, t in vaisseau.tuiles()
             if t["type"] in places and t["etat"] >= SEUIL_MARCHE and air.get(p)

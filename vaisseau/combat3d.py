@@ -17,6 +17,7 @@ from chantier.personnes import au_combat, de
 from chantier import bord3d as B3
 from chantier import capacites3d as CAP
 from chantier import machines as M
+from chantier import munitions as MU
 from chantier import propulsions as PR
 from chantier import sante as SANTE
 from objets.atelier import Plan
@@ -49,7 +50,7 @@ class Combat3D(Bataille):
                     **{k:clamp(au_combat(f,k,talent if metier in ms else PROFANE)*facteur) for k,ms in METIERS.items()}}}
         p.pieces=int(s.stock("composants"))
         self.ids_montures=[m.uid for m in s.machines.values() if CAP.porte(m.fiche,"arme",m.objet.type,("arme",))]
-        self.ids_tubes=[m.uid for m in s.machines.values() if CAP.porte(m.fiche,"missiles",m.objet.type,("lance_missiles",)) for _ in range(3)]
+        self.ids_tubes=[m.uid for m in s.machines.values() if m.objet.type!="soute_munitions" and CAP.porte(m.fiche,"missiles",m.objet.type,("lance_missiles",)) for _ in range(3)]
         self.ids_radiateurs=[m.uid for m in s.machines.values() if m.fiche.get("evacue")]
         def n(champ, repli):
             return sum(m.capable and CAP.porte(m.fiche, champ, m.objet.type, repli) for m in s.machines.values())
@@ -67,14 +68,14 @@ class Combat3D(Bataille):
         tubes=len(self.ids_tubes)
         missiles=sum(ammo.values())
         antimissiles=int(s.stock("antimissiles"))
-        pesee=None
+        pesee,leurres,simples=None,4,0
         carriere=getattr(partie,"c",None)
         if carriere is not None:
             # La carrière porte déjà ses tubes, sa soute et ses drones. Le volume 3D
             # ne les remplace pas quand la conversion n'a pas encore de machine d'arme.
             hist=armes_du_bord(carriere.exporter(),SA.titres(carriere.societe,SA.BORD))
             armes_migrees=any(CAP.porte(m.fiche,"arme",m.objet.type,("arme",)) for m in s.machines.values())
-            tubes_migres=any(CAP.porte(m.fiche,"missiles",m.objet.type,("lance_missiles",)) for m in s.machines.values())
+            tubes_migres=any(m.objet.type!="soute_munitions" and CAP.porte(m.fiche,"missiles",m.objet.type,("lance_missiles",)) for m in s.machines.values())
             hangars_migres=any(CAP.porte(m.fiche,"drones",m.objet.type,("hangar",)) for m in s.machines.values())
             # Une machine absente n'est pas une machine détruite. On ne reprend
             # le catalogue historique que tant que le volume n'a pas encore l'arme.
@@ -84,22 +85,11 @@ class Combat3D(Bataille):
                 tubes=hist["tubes"]
             charges=hist["charges"] or charges
             sues=frozenset(hist["sues"]) or sues
-            mun=carriere.vie.get("munitions")
-            if mun is None:
-                # Première rencontre : la soute de carrière devient l'état canonique.
-                _,options,_=equiper(carriere.exporter())
-                if not ammo:
-                    ammo=dict(hist["soute"])
-                if not missiles:
-                    missiles=int(options["missiles"])
-                if not antimissiles:
-                    antimissiles=int(options["antimissiles"])
-                carriere.vie["munitions"]={"missiles":int(missiles),"antimissiles":int(antimissiles),
-                    "soute":dict(ammo),"leurres":int(s.stock("leurres"))}
-            else:
-                ammo=dict(mun.get("soute") or {})
-                missiles=int(mun.get("missiles",0))
-                antimissiles=int(mun.get("antimissiles",0))
+            # La réserve de carrière est l'état canonique : voir chantier/munitions.py.
+            _,options,_=equiper(carriere.exporter())
+            missiles,antimissiles,leurres=(options[k] for k in ("missiles","antimissiles","leurres"))
+            ammo=dict(hist["soute"])
+            carriere.vie["munitions"]={"missiles":missiles,"antimissiles":antimissiles,"leurres":leurres,"soute":MU.charge(carriere.vie,missiles)}
             pesee=Pesee(carriere)
             acc_combat,_moteur=PR.utile(carriere,habite=False,delai=10)
             if _moteur:
@@ -119,6 +109,8 @@ class Combat3D(Bataille):
                         continue
                     if not plan.problemes():
                         appareils.append((uid,plan))
+            if not appareils and not partie.drones_3d:
+                simples=options["drones"]   # les drones de série du hangar, tant que l'atelier n'en a construit aucun
         bord={"flotte":[x for _,x in appareils],"tubes":tubes,"montures":montures,"soute":ammo,"charges":charges,
               "canaux":2+2*n("antimissile",("antimissile",))+n("detection",("capteur",))//2,"rapprochee":n("antimissile",("antimissile",)),
               "sues":sorted(sues),"titres":[],"acc":self._acc_max()/POUSSEE_COMBAT,
@@ -136,9 +128,10 @@ class Combat3D(Bataille):
         armement=mission.pop("armement",partie.poste_actif("armement"))
         if carriere is not None:
             mission.pop("drones",None);mission.pop("missiles",None);mission.pop("antimissiles",None);mission.pop("tourelles",None)
+            for k in ("leurres","pointage","guidage"):mission.pop(k,None)
         super().__init__(p,techno,ia,
             adversaire,cyber=cyber,bord=bord,noms={k:v for k,v in partie.postes.items() if partie.poste_actif(k)},
-            drones=len(appareils),effets=effets,bouclier=bouclier,missiles=missiles,
+            drones=len(appareils) or simples,leurres=leurres,effets=effets,bouclier=bouclier,missiles=missiles,
             antimissiles=antimissiles,tourelles=len(montures),armement=armement,**mission)
         self._ids_drones={id(plan):uid for (uid,_),plan in zip(appareils,self.flotte)}
         self._drones_init=list(self.flotte)
@@ -188,8 +181,9 @@ class Combat3D(Bataille):
             for x,u in zip(self.montures,self.ids_montures):
                 m=s.machines.get(u)
                 x["etat"]=clamp(m.objet.etat) if m else 0
-            postes=[m for m in s.machines.values() if m.objet.type=="poste_tir"]
-            if postes and not any(m.capable for m in postes):   # plus personne ne peut ordonner le tir
+            marche={m.objet.type for m in s.machines.values() if m.capable}
+            self.pointage,self.guidage=MU.valeur(marche,"poste_tir"),MU.valeur(marche,"poste_drones")
+            if not self.pointage:   # plus personne ne peut ordonner le tir
                 for x in self.montures:x["etat"]=0
                 self.tubes=[max(t,self.t+2) for t in self.tubes]
             dispo = self._acc_max()
@@ -421,7 +415,7 @@ class Combat3D(Bataille):
 
     def _voler_drones(self):
         e=self.escadrille;m=self.ordres["drones"]
-        if not self.flotte:return
+        if not self.flotte:return super()._voler_drones()
         if m=="bord" and self._drones_amarres:
             e.x,e.y,e.vx,e.vy=self.nous.x,self.nous.y,self.nous.vx,self.nous.vy
             self.eclaire=False

@@ -23,7 +23,7 @@ const EQUIPEMENTS = {
   reacteur: ["#ffab5e", "☼"], reservoir: ["#9cc7cd", "O"], serre: ["#86b84e", "♣"], soute: ["#c59b5f", "■"], pilotage: ["#79d0d6", "╤"], transmissions: ["#7fb0e6", "¥"],
   archive: ["#e6c66a", "◊"], cabine: ["#c98f7a", "∩"], dortoir: ["#7f8fb0", "D"], cuisine: ["#e0a25a", "≈"], recycleur: ["#a5c9b4", "§"], atelier: ["#d99a4e", "Π"], bouclier: ["#8f9dff", "◎"],
   armurerie: ["#c9705c", "J"], capteur: ["#d9e6ee", "¤"], hangar: ["#8fc7a0", "Y"], navette: ["#e9e4d8", "N"], automate: ["#79d0d6", "I"], baie_intrusion: ["#ff5c7a", "Q"], radiateur: ["#d6cfd9", "‖"], moteur: ["#ff9d5c", "◄"], moteur_plasma: ["#a78bff", "◄"], antimissile: ["#ff7d5c", "↑"], lance_missiles: ["#ffb08a", "m"], arme: ["#ffd05c", "†"],
-  reacteur_fission: ["#9be86a", "☼"], reserve_eau: ["#5aa9e6", "O"], recycleur_eau: ["#5aa9e6", "§"], reserve_oxygene: ["#e9f4ff", "O"], vestiaire: ["#e9e4d8", "V"], chambre_commandant: ["#c98f7a", "∩"], commandement: ["#e6c66a", "╤"], poste_tir: ["#ff7d5c", "╤"], salle_repos: ["#c08fb0", "◦"],
+  reacteur_fission: ["#9be86a", "☼"], reserve_eau: ["#5aa9e6", "O"], recycleur_eau: ["#5aa9e6", "§"], reserve_oxygene: ["#e9f4ff", "O"], vestiaire: ["#e9e4d8", "V"], chambre_commandant: ["#c98f7a", "∩"], commandement: ["#e6c66a", "╤"], poste_tir: ["#ff7d5c", "╤"], poste_drones: ["#8fc7a0", "╤"], soute_munitions: ["#ffb08a", "▣"], lance_leurres: ["#ffd05c", "∴"], salle_repos: ["#c08fb0", "◦"],
   congelateur: ["#9cc7cd", "F"], armoire_froide_medicale: ["#e8efea", "f"], vivarium: ["#86b84e", "v"], cuve_cryogenique: ["#b9d9ff", "y"], coffre_blinde: ["#c59b5f", "▣"],
 };
 const HABIT = {1: "#e08a3c", 2: "#d2503f", 3: "#a779c9", 4: "#4f8fd0", 5: "#e9e4d8", 6: "#d9c04a"}, PEAU = {1: "#e2b48f", 2: "#8a5a3c", 3: "#f0c9a8", 4: "#c99470", 5: "#6e4630", 6: "#e6bd94"}, CHEVEUX = {1: "#7a3420", 2: "#1d1512", 3: "#d8b46a", 4: "#2b201a", 5: "#18110e", 6: "#22181a"};
@@ -211,8 +211,20 @@ class Rendu {
       const X = this.px(s.x), Y = this.py(s.y), monte = s.type === "echelle";
       if (t < LOIN * this.dpr) carre(g, X, Y, t, t, "#e6c66a");
       else if (this.style === "tuiles") glyphe(g, monte ? "H" : "▼", X + t * .5, Y + t * .54, t, "#e6c66a", true);
-      else if (monte) this._echelle(g, X, Y, t); else this._trappe(g, X, Y, t);
+      else {
+        g.save(); g.shadowColor = "#ffd76a"; g.shadowBlur = t * .5; rond(g, X - t * .04, Y - t * .04, t * 1.08, t * 1.08, t * .12, "#e6c66a"); g.restore();
+        if (monte) this._echelle(g, X, Y, t); else this._trappe(g, X, Y, t);
+        this._mener(g, s, X, Y, t, monte);
+      }
     }
+  }
+  /* Où mène cette échelle : écrit sur la paroi d'à côté */
+  _mener(g, s, X, Y, t, monte) {
+    const nom = this.noms?.[(s.z || 0) + (monte ? 1 : -1)], texte = (monte ? "▲ " : "▼ ") + (nom || "étage"), h = Math.min(18 * this.dpr, t * .5);
+    if (h < 9 * this.dpr) return;
+    g.font = `700 ${h}px "Segoe UI",system-ui,"Noto Sans",sans-serif`; g.textBaseline = "middle"; g.textAlign = "center";
+    const l = g.measureText(texte).width + h, bas = this.mur(s.x, s.y + 1) || !this.s(s.x, s.y + 1), y = bas ? Y + t * 1.5 : Y - t * .5;
+    rond(g, X + t / 2 - l / 2, y - h * .75, l, h * 1.5, h * .3, "#e6c66a"); g.fillStyle = "#1b1822"; g.fillText(texte, X + t / 2, y); g.textAlign = "left";
   }
   /* L'arrivée d'une échelle : un trou bordé de jaune, et le haut des montants qui en sort */
   _trappe(g, X, Y, t) {
@@ -272,6 +284,8 @@ class Rendu {
       case "console": rond(g, X + t * .02, Y + t * .22, t * .98, t * .74, t * .1, O); rond(g, X + t * .03, Y + t * .1, t * .94, t * .74, t * .1, "#37404d"); ecran(.12, .17, .76, .36); disque(g, X + t * .3, Y + t * .69, t * .06, "#ff7d5c"); disque(g, X + t * .5, Y + t * .69, t * .06, "#f0c75e"); break;
       case "pilotage": rond(g, X + t * .03, Y + t * .06, t * .94, t * .46, t * .1, "#37404d"); ecran(.1, .1, .8, .27); disque(g, a, b + t * .3, t * .24, O); rond(g, a - t * .22, b + t * .06, t * .44, t * .4, t * .14, "#8f74a3"); rond(g, a - t * .22, b + t * .34, t * .44, t * .13, t * .06, "#4a3d55"); break;
       case "commandement": rond(g, X + t * .03, Y + t * .06, t * .94, t * .4, t * .1, "#37404d"); ecran(.1, .1, .36, .24, "#e6c66a"); ecran(.54, .1, .36, .24); disque(g, a, b + t * .26, t * .28, O); rond(g, a - t * .27, b + t * .02, t * .54, t * .46, t * .14, "#8a6a2e"); rond(g, a - t * .18, b + t * .08, t * .36, t * .28, t * .08, "#e6c66a"); break;
+      case "poste_drones": rond(g, X + t * .03, Y + t * .06, t * .94, t * .46, t * .1, "#2c3a35"); ecran(.1, .1, .8, .3, "#2f6b52"); g.strokeStyle = "#c8f0d8"; g.lineWidth = t * .04; for (const u of [.32, .68]) { const c = X + t * u, d = Y + t * .26; g.beginPath(); g.moveTo(c - t * .09, d - t * .07); g.lineTo(c + t * .09, d + t * .07); g.moveTo(c + t * .09, d - t * .07); g.lineTo(c - t * .09, d + t * .07); g.stroke(); } disque(g, a, b + t * .3, t * .24, O); rond(g, a - t * .22, b + t * .08, t * .44, t * .38, t * .14, "#3f6b58"); break;
+      case "soute_munitions": socle("#5a4038", .05); for (let i = 0; i < 4; i++) { const c = X + t * (.15 + i * .19); rond(g, c, Y + t * .26, t * .13, t * .56, t * .03, "#d8d2cc"); g.fillStyle = "#ff7d5c"; g.beginPath(); g.moveTo(c, Y + t * .27); g.lineTo(c + t * .065, Y + t * .1); g.lineTo(c + t * .13, Y + t * .27); g.fill(); carre(g, c, Y + t * .66, t * .13, t * .06, "#33292f"); } break;
       case "poste_tir": rond(g, X + t * .03, Y + t * .06, t * .94, t * .46, t * .1, "#3a2f33"); ecran(.1, .1, .8, .3, "#7a2f2a"); g.strokeStyle = "#ffb08a"; g.lineWidth = t * .035; g.beginPath(); g.arc(a, Y + t * .25, t * .1, 0, 7); g.moveTo(a - t * .16, Y + t * .25); g.lineTo(a + t * .16, Y + t * .25); g.moveTo(a, Y + t * .12); g.lineTo(a, Y + t * .38); g.stroke(); disque(g, a, b + t * .3, t * .24, O); rond(g, a - t * .22, b + t * .08, t * .44, t * .38, t * .14, "#7a4a3c"); break;
       case "salle_repos": rond(g, X + t * .06, Y + t * .12, t * .9, t * .84, t * .12, O); if ((x + y) % 2) { rond(g, X + t * .06, Y + t * .06, t * .86, t * .84, t * .14, "#6d4a63"); rond(g, X + t * .14, Y + t * .3, t * .32, t * .52, t * .08, "#c08fb0"); rond(g, X + t * .52, Y + t * .3, t * .32, t * .52, t * .08, "#c08fb0"); } else { rond(g, X + t * .08, Y + t * .08, t * .84, t * .8, t * .06, "#7a4a2c"); rond(g, X + t * .15, Y + t * .15, t * .7, t * .66, t * .04, "#3f7a55"); for (const [i, j, c] of [[.3, .32, "#f5f1e8"], [.42, .36, "#f5f1e8"], [.62, .6, "#d9583f"], [.5, .56, "#f0c75e"]]) rond(g, X + t * i, Y + t * j, t * .1, t * .14, t * .02, c); } break;
       case "chambre_commandant": rond(g, X + t * .04, Y + t * .06, t * .92, t * .9, t * .08, "#4b3a34"); rond(g, X + t * .1, Y + t * .1, t * .48, t * .78, t * .06, "#38506e"); rond(g, X + t * .15, Y + t * .14, t * .38, t * .2, t * .05, "#f5f1e8"); carre(g, X + t * .1, Y + t * .44, t * .48, t * .06, "#e6c66a"); rond(g, X + t * .64, Y + t * .12, t * .25, t * .46, t * .04, "#8a6a48"); rond(g, X + t * .68, Y + t * .17, t * .17, t * .18, t * .02, "#e6c66a"); disque(g, X + t * .76, Y + t * .74, t * .1, "#4a3d55"); break;
@@ -314,6 +328,7 @@ class Rendu {
       case "voile_solaire": case "voile_laser": case "voile_magnetique": case "voile_fragments": case "magnetovoile": case "miroir_photons": case "miroir_annihilation": oriente(() => { carre(g, -t * .62, -t * .05, t * .7, t * .1, "#6d6875"); g.fillStyle = VOILES[type]; g.beginPath(); g.moveTo(t * .02, -t * .48); g.quadraticCurveTo(t * .5, 0, t * .02, t * .48); g.lineTo(-t * .08, t * .48); g.quadraticCurveTo(t * .28, 0, -t * .08, -t * .48); g.fill(); g.strokeStyle = "#ffffff70"; g.lineWidth = t * .025; for (const i of [-.44, .44]) { g.beginPath(); g.moveTo(-t * .4, 0); g.lineTo(0, t * i); g.stroke(); } }); break;
       case "arme": oriente(() => { rond(g, -t * .6, -t * .42, t * .62, t * .84, t * .1, metal[2]); for (const i of [-.17, .07]) rond(g, 0, t * i, t * .62, t * .1, t * .03, "#33292f"); disque(g, 0, 0, t * .3, metal[0]); disque(g, 0, 0, t * .14, "#ffd05c"); }); break;
       case "antimissile": oriente(() => { rond(g, -t * .6, -t * .4, t * .7, t * .8, t * .1, metal[2]); disque(g, 0, 0, t * .34, metal[0]); for (const i of [-.18, .06]) carre(g, 0, t * i, t * .48, t * .12, "#33292f"); disque(g, 0, 0, t * .1, "#ff7d5c"); }); break;
+      case "lance_leurres": oriente(() => { rond(g, -t * .6, -t * .3, t * .8, t * .6, t * .08, metal[2]); for (const i of [-.15, .15]) for (const j of [-.1, .1]) { disque(g, t * j, t * i, t * .09, "#33292f"); disque(g, t * j, t * i, t * .05, "#ffd05c"); } }); break;
       case "lance_missiles": oriente(() => { rond(g, -t * .6, -t * .44, t * 1.02, t * .88, t * .08, metal[2]); for (const i of [-.29, 0, .29]) for (const j of [-.45, -.21, .03, .27]) { disque(g, t * j, t * i, t * .105, metal[0]); disque(g, t * j, t * i, t * .075, "#33292f"); disque(g, t * j, t * i, t * .04, "#ffb08a"); } }); break;
       default: /* soute, et tout équipement à venir */ socle("#a27b47", .05); rond(g, X + t * .13, Y + t * .11, t * .74, t * .74, t * .03, "#c59b5f"); carre(g, X + t * .13, Y + t * .42, t * .74, t * .11, "#7d5c33");
     }

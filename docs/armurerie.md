@@ -28,3 +28,11 @@ La confiance est celle du contact, plus un peu de l'influence auprès de la fact
 - **Renoncer.** `desarmer FAMILLE` vide la soute, rouvre les ports et rend un peu d'estime.
 
 Le titre nucléaire ouvre aussi la propulsion par explosions. La famille `autonome` donne un module pour les drones ; il n'a pas encore d'effet dans les combats joués.
+
+## Munitions et postes de commande
+
+Code : `chantier/munitions.py`.
+
+- **Réserve.** Missiles, antimissiles et leurres se comptent dans `vie["munitions"]`. Un combat les use pour de bon ; on n'en rachète qu'à quai, avec `munitions`, `munitions plein` ou `munitions missiles 6`. Un vaisseau que son camp ravitaille paie moitié prix.
+- **Place.** Ce sont les tuiles qui la donnent : tubes lance-missiles (12), antimissiles (8), lance-leurres (4), soute à munitions (12 missiles, 12 antimissiles, 4 leurres). Un lanceur détruit emporte les siens. Un vaisseau bâti sans soute à munitions garde les caisses et les deux tubes d'avant.
+- **Qui commande.** Avec un poste de tir en marche, les armes valent 1000. Sans lui, la passerelle prend le relais à 650 sur 1000 : missiles, antimissiles, tourelles. Sans passerelle non plus, plus rien ne tire. Le poste des drones suit la même règle pour les drones.

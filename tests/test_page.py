@@ -147,12 +147,12 @@ class VaisseauAuCombat(unittest.TestCase):
         p, options, _ = armer(self.fichier)
         self.assertEqual([q["nom"] for q in p.equipage.values()], list(c.equipage))
         self.assertEqual(set(p.modules.values()), {1000})
-        self.assertEqual((options["drones"], options["cyber"], options["bouclier"], options["tourelles"]), (0, "aucun", False, 0))
+        self.assertEqual((options["drones"], options["cyber"], options["bouclier"], options["tourelles"]), (2, "aucun", False, 1))
 
     def test_l_equipement_et_les_postes_comptent(self):
         self.sauver(["hangar", "hangar", "arme", "bouclier", "antimissile"], postes={"equipe_rouge": "Tomas"})
         o = armer(self.fichier)[1]
-        self.assertEqual((o["drones"], o["tourelles"], o["bouclier"], o["antimissiles"], o["cyber"]), (4, 1, True, 20, "hacker"))
+        self.assertEqual((o["drones"], o["tourelles"], o["bouclier"], o["antimissiles"], o["cyber"]), (6, 2, True, 20, "hacker"))
         self.assertEqual(o["missiles"], 24)
         self.sauver(["lance_missiles"], effets={"missiles": 50})
         self.assertEqual(armer(self.fichier)[1]["missiles"], 54)

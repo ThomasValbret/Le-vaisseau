@@ -15,8 +15,8 @@ from vaisseau.objectifs import OBJECTIFS
 from .aide import officiers
 
 
-def carriere(tuiles=()):
-    c = Carriere("trace")
+def carriere(tuiles=(), graine="trace"):
+    c = Carriere(graine)
     libres = [k for k, d in c.vaisseau.cases.items() if d["structure"] and d["structure"]["type"] == "pont" and not d["equipement"]]
     for case, t in zip(libres, tuiles):
         c.vaisseau.placer(case, t, "acier")
@@ -36,7 +36,7 @@ def subir(c, adversaire="chasseur"):
 
 class Traces(unittest.TestCase):
     def test_un_combat_subi_marque_le_vaisseau_et_se_sauvegarde(self):
-        c = carriere()
+        c = carriere(graine="trace 4")        # aucun coup n'y tombe sur la paroi d'un poste, ce qui l'abîmerait en plus du module
         fatigue = c.vie["fatigue"]
         combat = subir(c)
         appliquer(c, combat)
@@ -63,7 +63,7 @@ class Traces(unittest.TestCase):
         self.assertLess(c.equipage["Maud"]["confiance"], confiance)
 
     def test_les_drones_perdus_manquent_au_combat_suivant(self):
-        c = carriere(["hangar", "hangar"])
+        c = carriere(["hangar"])              # un second, avec celui du bord
         for perdus, reste in ((1, 3), (2, 1), (1, 0)):
             combat = engager(c, "corsaire")
             self.assertEqual(combat.drones, reste + perdus)
