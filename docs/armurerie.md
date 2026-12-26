@@ -60,7 +60,7 @@ Le code est dans `vaisseau/missiles.py`, les pièces dans `objets/donnees/08_arm
 
 ## Quand la liaison est coupée
 
-Code : `chantier/liaisons.py`, commande `conduite`.
+Code : `chantier/liaisons.py`, commande `liaison`.
 
 Tant que la liaison tient, le capitaine commande et l'IA assiste. Elle se coupe si les transmissions tombent, si plus personne ne peut commander les drones, ou si l'intrusion adverse l'emporte. Chaque drone suit alors sa conduite : protéger, rentrer, poursuivre ou achever, avec ou sans retenue. Avec retenue, il vise les capteurs et les armes, pas les gens ni le réacteur.
 

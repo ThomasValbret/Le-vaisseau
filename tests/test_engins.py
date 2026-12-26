@@ -214,13 +214,13 @@ class Camp(unittest.TestCase):
 
     def test_le_capitaine_decide_puis_rend_la_main(self):
         c = Carriere()
-        for ligne in ("conduite achever", "conduite epargner non", "conduite delai 120"):
+        for ligne in ("liaison achever", "liaison epargner non", "liaison delai 120"):
             c = executer(c, ligne)[0]
         self.assertEqual(CO.reglee(c), {"mode": "achever", "epargner": False, "delai": 120})
-        for faux in ("conduite tuer", "conduite delai 5"):
+        for faux in ("liaison tuer", "liaison delai 5"):
             self.assertNotIn("ont pour conduite", executer(c, faux)[1])
         self.assertEqual(CO.reglee(Carriere.importer(c.exporter()))["delai"], 120)
-        c = executer(c, "conduite camp")[0]
+        c = executer(c, "liaison camp")[0]
         self.assertEqual(CO.reglee(c)["mode"], "proteger")
 
 

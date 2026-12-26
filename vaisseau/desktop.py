@@ -898,9 +898,9 @@ class Fenetre(QMainWindow):
                 self._bouton(l, f"{x['nom'].capitalize()}s : {x['reste']} sur {x['places']} · remplir, {(x['places']-x['reste'])*x['prix']} crédits", lambda k=x["cle"]: self.ligne("munitions "+k), 0 < (x["places"]-x["reste"])*x["prix"] <= e["credits"])
             k = p["conduite"]
             self._label(l, "Si la liaison est coupée : " + k["texte"])
-            self._bouton(l, "Conduite des drones", lambda: self.choix("Conduite", [(x["cle"], f"{x['nom']} : {x['texte']}") for x in k["choix"]], lambda v: self.ligne("conduite "+v)))
-            self._bouton(l, "Tirer partout" if k["epargner"] else "Éviter les parties vitales", lambda: self.ligne("conduite epargner "+("non" if k["epargner"] else "oui")))
-            self._bouton(l, "Autodestruction des missiles perdus", lambda: self.entier("Secondes après l'impact prévu", lambda n: self.ligne(f"conduite delai {n}"), k["delai"], k["bornes"][1], k["bornes"][0]))
+            self._bouton(l, "Conduite des drones", lambda: self.choix("Conduite", [(x["cle"], f"{x['nom']} : {x['texte']}") for x in k["choix"]], lambda v: self.ligne("liaison "+v)))
+            self._bouton(l, "Tirer partout" if k["epargner"] else "Éviter les parties vitales", lambda: self.ligne("liaison epargner "+("non" if k["epargner"] else "oui")))
+            self._bouton(l, "Autodestruction des missiles perdus", lambda: self.entier("Secondes après l'impact prévu", lambda n: self.ligne(f"liaison delai {n}"), k["delai"], k["bornes"][1], k["bornes"][0]))
             arm = p["armement"]
             self._bouton(l, "Laisser faire l'armurier", lambda: self.agir({"type":"armement","soute":{},"tourelles":[]}))
             self._bouton(l, "Modifier la soute à missiles", lambda: self.choix("Missile", [(x["cle"],x["nom"]) for x in arm["missiles"]], lambda k: self._soute(arm,k)))

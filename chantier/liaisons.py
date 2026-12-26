@@ -61,7 +61,7 @@ def vue(c):
 
 
 def commande(c, args):
-    """conduite ; conduite proteger ; conduite epargner non ; conduite delai 120 ; conduite camp."""
+    """liaison ; liaison proteger ; liaison epargner non ; liaison delai 120 ; liaison camp."""
     if args and args[0] == "camp":
         regler(c)
     elif len(args) > 1 and args[0] == "delai" and args[1].isdigit():
@@ -71,4 +71,4 @@ def commande(c, args):
     elif args:
         regler(c, mode=args[0])
     return (f"Sans liaison, vos drones ont pour conduite : {dire(reglee(c))}." + ("" if c.vie.get("conduite") else " C'est celle de votre camp.")
-            + "\nTapez : conduite " + "|".join(CONDUITES) + ", conduite epargner oui|non, conduite delai 120, ou conduite camp.")
+            + "\nTapez : liaison " + "|".join(CONDUITES) + ", liaison epargner oui|non, liaison delai 120, ou liaison camp.")

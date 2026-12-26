@@ -324,12 +324,12 @@ function munitions(m) {
     el("p", {className: "doux", textContent: "Ce qui est tiré l'est pour de bon : on ne recharge qu'à quai."})];
 }
 function conduite(k) {
-  const delai = el("input", {type: "number", min: k.bornes[0], max: k.bornes[1], value: k.delai, "aria-label": "Secondes avant autodestruction", style: "width:80px", onchange: () => taper("conduite delai " + delai.value)});
+  const delai = el("input", {type: "number", min: k.bornes[0], max: k.bornes[1], value: k.delai, "aria-label": "Secondes avant autodestruction", style: "width:80px", onchange: () => taper("liaison delai " + delai.value)});
   return [el("h3", {textContent: "Si la liaison est coupée"}), el("p", {className: "doux", textContent: "Tant qu'elle tient, vous commandez et l'IA assiste. Coupée, chaque engin suit cette conduite" + (k.change ? ", que vous avez choisie." : ", celle de votre camp.")}),
-    el("div", {className: "ligne"}, el("span", {style: "flex:1", textContent: "Les drones"}), liste(k.mode, Object.fromEntries(k.choix.map(x => [x.cle, x])), v => taper("conduite " + v), "Conduite des drones")),
-    el("div", {className: "ligne"}, el("span", {style: "flex:1", textContent: "Parties vitales de l'autre"}), liste(k.epargner ? "oui" : "non", {oui: "les éviter", non: "tirer partout"}, v => taper("conduite epargner " + v), "Parties vitales")),
+    el("div", {className: "ligne"}, el("span", {style: "flex:1", textContent: "Les drones"}), liste(k.mode, Object.fromEntries(k.choix.map(x => [x.cle, x])), v => taper("liaison " + v), "Conduite des drones")),
+    el("div", {className: "ligne"}, el("span", {style: "flex:1", textContent: "Parties vitales de l'autre"}), liste(k.epargner ? "oui" : "non", {oui: "les éviter", non: "tirer partout"}, v => taper("liaison epargner " + v), "Parties vitales")),
     el("div", {className: "ligne"}, el("span", {style: "flex:1", textContent: "Un missile perdu se détruit, en secondes après l'impact prévu"}), delai),
-    k.change ? bouton("Rendre la conduite du camp", () => taper("conduite camp")) : null].filter(Boolean);
+    k.change ? bouton("Rendre la conduite du camp", () => taper("liaison camp")) : null].filter(Boolean);
 }
 const dirige = b => (b.pointage < 1000 ? b.pointage ? `, visée depuis la passerelle : ${pct(b.pointage)} de sa précision` : ", personne pour ordonner le tir" : "") + (b.drones.nombre && b.guidage < 1000 ? `, drones menés à ${pct(b.guidage)}` : "");
 const CHERCHE = {thermique: "la chaleur", radar: "l'écho radar", emissions: "ce qui émet", optique: "la forme"};

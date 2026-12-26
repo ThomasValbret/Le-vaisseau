@@ -70,7 +70,7 @@ BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           gravite [vol 0..100] [X,Y]          appuis, sangles, pression et prévision de vol
           munitions | munitions plein         missiles, antimissiles et leurres à bord ; en racheter à quai
           munitions missiles 6               racheter tant de missiles (ou antimissiles, leurres)
-          conduite                           ce que font drones et missiles quand la liaison est coupée
+          liaison                            ce que font drones et missiles quand la liaison est coupée
           repas | repas collectif|personnel | repas matin oui|non
           repas attribuer NOM N               service, faim et rations supplémentaires
 COMMANDER capitaine | verser N                vous, votre épargne, et ce que vous en donnez au vaisseau
@@ -645,7 +645,7 @@ def executer(c, ligne):
             return c, G.commande(c, args), True
         if cmd == "munitions":
             return c, MU.commande(c, args), True
-        if cmd == "conduite":
+        if cmd == "liaison":
             try:
                 return c, CND.commande(c, args), True
             except ValueError as e:
