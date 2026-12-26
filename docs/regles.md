@@ -37,6 +37,8 @@ Le vaisseau est un ensemble de modules reliés par des portes et des réseaux (�
 | Quartiers | dormir, se retrouver | fatigue et tensions |
 | Soute | cargaison, réserves | moins de commerce |
 
+Chaque machine, mur, sol ou plaque a sa fiche : voir [Le catalogue des pièces](pieces.md).
+
 Chaque module a un **état** (0 à 1000), une **consommation**, une **chaleur** produite et des **postes** à tenir. Son rendement est celui de son facteur le plus faible : état, énergie reçue ou compétence de l'opérateur.
 
 ## 3. Équipage

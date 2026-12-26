@@ -10,6 +10,7 @@ from objets.catalogue import OBJETS
 from objets.physique import physique
 
 from . import contenu as CT, machines
+from . import pieces as PI
 
 # Services : capacité simultanée, réduction du besoin par heure.
 SERVICES = {
@@ -35,7 +36,7 @@ ROLES = {
 NOMBRES = {"energie","energie_moteurs","chaleur","evacue","air","commande","protection",
            "poussee","jet","ejection","angle","lateral","effort","tonnes","priorite","retenue_g","maintien",
            "detection","arme","missiles","antimissile","bouclier","drones","pilote","regime",
-           "duree","allumage"}
+           "duree","allumage","accumule"}
 DICTIONNAIRES = {"services","production","consommation","stockage"}
 SCALAIRES = {"vide","lieu","carburant","source","axe","chambre"}
 INCONNUS = set()
@@ -91,6 +92,7 @@ def definition(type_):
 def fiche(o,effets=None):
     f=definition(o.type)
     r={k:v for k,v in f.items() if k in NOMBRES|SCALAIRES}
+    if o.type in CT.TUILES and PI.fiche(o.type).accumule:r["accumule"]=PI.fiche(o.type).accumule
     r.update(ROLES.get(o.type,{}))
     services=dict(r.get("services",{}))
     if f.get("couchages") or f.get("passagers"):services["fatigue"]=f.get("couchages",0)+f.get("passagers",0)
@@ -216,7 +218,7 @@ def priorite(f):
 
 def passif(f):
     return not any(f.get(k) for k in ("energie","energie_moteurs","air","commande","protection",
-        "services","production","stockage","evacue","poussee","jet","lateral","effort","tonnes","retenue_g",
+        "services","production","stockage","accumule","evacue","poussee","jet","lateral","effort","tonnes","retenue_g",
         "maintien","detection","arme","missiles","antimissile","bouclier","drones","pilote"))
 
 

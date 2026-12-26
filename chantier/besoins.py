@@ -10,6 +10,7 @@ Quand on regarde le bord, chacun a aussi des envies qui montent d'heure en heure
 ou accélérer le temps donne la même partie.
 """
 
+from . import climat as CLI
 from . import eau as EAU
 from . import infirmerie as INF
 from . import personnel as P
@@ -79,7 +80,7 @@ def cibles(c):
         "repas": 12 + 60 * retard["cuisine"] + 40 * (1 - min(1, CUISINE * v.nombre("cuisine") / n)) + min(15, 3 * mois) - frais,
         "eau": 6 + 70 * retard["eau"] + EAU.manque_soif(c),
         "hygiene": 10 + 45 * (1 - _part(c, "hygiene", n)) + 40 * retard["menage"] + 35 * min(1, _lire(c)["dechets"] / place(c)) + EAU.manque_hygiene(c),
-        "repos": c.vie["fatigue"],
+        "repos": c.vie["fatigue"] + CLI.gene(c),
         "loisirs": SE.ennui(c),
         "compagnie": 15 + 45 * retard["veillee"] + 20 * (1 - _part(c, "reunit", n)) * min(1, n / 30) + min(20, 2 * mois),
         "intimite": 20 + 30 * (1 - prives) + min(25, 3 * mois) - 15 * a_deux,

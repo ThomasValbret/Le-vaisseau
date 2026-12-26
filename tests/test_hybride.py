@@ -503,6 +503,8 @@ class Liaison(unittest.TestCase):
         c = Carriere()
         Q.activer(c)
         B3.ouvrir(c)
+        piles = OB.etat(c)["piles"]
+        piles[:] = [p for p in piles if p["objet"] != "combinaison"]   # sans tenue d'EVA : avec, voir test_pieces.py
         nom = c.capitaine["nom"]
         for case in list(c.bord3d.gaz):
             c.bord3d.gaz[case] = (0.0, 0.0, 0.0)

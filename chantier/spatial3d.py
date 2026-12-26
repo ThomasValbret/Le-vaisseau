@@ -448,6 +448,7 @@ class Cellule:
     compartiment: str=""
     surfaces: list = field(default_factory=list)
     objets: list = field(default_factory=list)
+    blindage_kg: float=0.   # plaques ajoutées à cette paroi
 
     @property
     def accessible(self): return self.type in ("pont","porte","sas") and self.etat>=300

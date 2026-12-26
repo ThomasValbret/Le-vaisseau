@@ -23,6 +23,7 @@ from . import capacites3d as CAP
 from . import contenu as C
 from . import machines as MA
 from . import pesanteur as PS
+from .pieces import tonnes_blindage
 from .vaisseau import COTE, etage
 
 AXES = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
@@ -159,6 +160,8 @@ def convertir(v, gens=(), tours=None):
         sorte = "pont" if s and s["type"] == "echelle" else s["type"] if s else "exterieur"
         b.cases[p] = {"type": sorte, "materiau": (s or e)["materiau"], "nom": C.TUILES[(s or e)["type"]]["nom"], "etat": (s or e)["etat"],
                       "compartiment": noms.get(c, ""), "surfaces": [], "objets": []}
+        if s and s.get("blindage"):
+            b.cases[p]["blindage_kg"] = tonnes_blindage(s) * 1000
     if tambour:
         b.rayons(etages)
     # Les planchers, ouverts au-dessus d'une échelle.

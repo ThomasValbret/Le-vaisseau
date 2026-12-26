@@ -33,6 +33,9 @@ from . import machines as M
 from . import commandement as COM
 from . import personnel as P
 from . import personnes as PE
+from . import pieces as PI
+from . import tenues as TN
+from . import vues as VU
 from . import pesanteur as PS
 from . import savoir as S
 from . import plis as PL
@@ -109,7 +112,7 @@ SERVIR    missions | accepter N | renoncer    ce que ce port propose, au lieu de
           partir | 1, 2, 3                    part en mission, puis répond aux évènements
           sortie                              une journée de réparations dans l'espace, en mission
           reporter                            fait un courrier avant une longue mission, ou la reprend
-""" + "\n".join(x.AIDE for x in (P, AM, COM, EF, SE, CO, OC, FA)) + """
+""" + "\n".join(x.AIDE for x in (P, AM, COM, EF, SE, CO, OC, FA, TN)) + """
 AUTRE     sauver FICHIER | charger FICHIER | aide | quitter"""
 
 
@@ -585,8 +588,11 @@ def ecran_fiche(c, coord):
     t = c.vaisseau.dessus(coord)
     if not t:
         return "Le vide."
-    f, masse = C.TUILES[t["type"]], recette(t["type"], t["materiau"])[0]
-    return f"{f['nom']} en {C.MATERIAUX[t['materiau']]['nom'].lower()}, état {t['etat'] // 10} %, {masse + f['composants'] * .5:.1f} t."
+    lignes = PI.decrire(PI.exemplaire(t))
+    lignes[1] = f"État {t['etat'] // 10} %, version {PI.version(t)}. " + lignes[1]
+    if t.get("blindage"):
+        lignes += PI.decrire(PI.blindage(**t["blindage"]))
+    return "\n".join(lignes)
 
 
 def apres(c, avant):
@@ -635,6 +641,9 @@ def executer(c, ligne):
             return c, PS.commande(c, args), True
         if cmd == "plan" and args and args[0].isdigit():
             return c, ecran_plan(c, int(args[0])), True
+        if cmd == "plan" and args and args[0].lower() in VU.NOMS:
+            z = int(args[1]) if len(args) > 1 and args[1].isdigit() else None
+            return c, VU.ecran(c, args[0].lower(), z), True
         if cmd == "gravite":
             if args[:2] == ["bottes", "oui"] and not c.technos["bottes_magnetiques"]:
                 raise Interdit("Personne ne sait encore faire des bottes magnétiques : il faut le découvrir.")
@@ -683,6 +692,21 @@ def executer(c, ligne):
                 raise Interdit("Rectangle trop grand.")
             r = c.poser(type_, [en_case(x, y, z) for y in range(min(y0, y1), max(y0, y1) + 1) for x in range(min(x0, x1), max(x0, x1) + 1)], reste[0] if reste else None, montage, face)
             return c, f"{r['tuiles']} tuile(s), {r['tonnes']} t, {r['cout']} crédits{', ' + str(r['influence']) + ' crédits relationnels' if r['influence'] else ''}. Fin des travaux dans {c.estimer()} jour(s).", True
+        if cmd == "blinder":
+            coins = [case(a) for a in args if "," in a]
+            reste = [a.lower() for a in args if "," not in a]
+            mm = next((int(a) for a in reste if a.isdigit()), 50)
+            matiere = next((a for a in reste if not a.isdigit()), "acier")
+            if not coins or len(coins) > 2 or etage(coins[0]) != etage(coins[-1]):
+                raise Interdit("Exemple : blinder 3,2 8,2 acier 50. Avec 0, on démonte les plaques.")
+            (x0, y0), (x1, y1), z = coins[0][:2], coins[-1][:2], etage(coins[0])
+            lieux = [en_case(x, y, z) for y in range(min(y0, y1), max(y0, y1) + 1) for x in range(min(x0, x1), max(x0, x1) + 1)]
+            if len(lieux) > 400:
+                raise Interdit("Rectangle trop grand.")
+            r = c.blinder(PI.parois(c.prevu(), lieux), matiere, mm)
+            return c, f"{r['tuiles']} paroi(s), {r['tonnes']} t de plaques, {r['cout']} crédits. Fin des travaux dans {c.estimer()} jour(s).", True
+        if cmd == "tenues":
+            return c, TN.commande(c, [a.lower() if i == 0 else a for i, a in enumerate(args)]), True
         if cmd == "retirer":
             t = c.retirer(case(argument()))
             return c, f"Démontage commandé : {C.TUILES[t['type']]['nom'].lower()}. La moitié du matériau sera récupérée.", True

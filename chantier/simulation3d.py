@@ -20,6 +20,8 @@ from . import nutrition3d as N
 from . import parois as PA
 
 PAS_SIM=5.0
+FOND=.1         # part de sa chaleur qu'un réacteur dégage encore quand rien ne lui est demandé
+RENDEMENT=.85   # ce qui reste du courant prêté par la centrale des moteurs, ou passé par une batterie
 PRIORITE_ROTATION=30.0  # dans l'écart à réduire, une rotation non voulue pèse plus qu'une poussée de travers
 HORIZON=5.0  # secondes pour atteindre la rotation demandée
 VOLUME=PAS**3
@@ -137,6 +139,7 @@ class Simulation3D:
         # 3D ne tient plus qu'air, énergie, chaleur, feu, portes et vol.
         self.besoins_externes=False
         self.eteints=frozenset()   # propulseurs gardés froids en croisière : le moteur d'appoint attend un combat
+        self.demande_moteurs=0.   # ce que les moteurs électriques demandaient au dernier pas
         self.part_reseau=1.   # part de leur courant que les moteurs électriques ont reçue au dernier pas
         self.zones_oxygene=None   # zones que les bouteilles atteignent ; None : toutes
         self.pas_max=PAS_SIM
@@ -146,6 +149,12 @@ class Simulation3D:
         self.portes={}
         self.feux={}
         self.chaleur=0.
+        self.chaleur_locale=0.   # ce que le circuit prend aux pièces, moins ce qu'elles gardent : voir climat.py
+        self.regime=1.           # part de leur chaleur que dégagent les réacteurs, selon ce qu'on leur demande
+        self.climat={}           # {uid: part du service que laisse la température de la pièce}
+        self.en_tenue=frozenset()   # ceux qui respirent dans une tenue d'EVA : voir tenues.py
+        self.charge=0.           # électricité gardée par les batteries, en unités·heures
+        self.appoint=0.          # ce que les batteries donnent en ce moment
         self.reste=0.
         self.suite=1
         self.journal=[]
@@ -172,7 +181,7 @@ class Simulation3D:
         self.zones=[]
         self.zone_case={}
         self.fuites={}
-        self.reseau={"production":0.,"demande":0.,"servie":0.,"dediee":0.,"chaleur":0.,"evacuation":0.}
+        self.reseau={"production":0.,"demande":0.,"servie":0.,"dediee":0.,"chaleur":0.,"sources":0.,"evacuation":0.}
         self.erreur_pilotage=0.
         self.reconcilier(initial=pressuriser)
         self.alimenter()
@@ -530,7 +539,7 @@ class Simulation3D:
         # Loin de tout astre, ni la position ni l'attitude ne changent la pesanteur à bord.
         lieu=None if vol.loin else (vol.position,vol.attitude)
         return (lieu,vol.omega,vol.alpha,vol.acceleration,vol.centre_masse,
-            self.mode_radiateurs,self.facteur_poussee,empreinte_reseau,
+            self.mode_radiateurs,self.facteur_poussee,empreinte_reseau,self.appoint,tuple(sorted(self.climat.items())),
             tuple((m.uid,m.objet.etat,m.objet.actif,tuple(m.objet.face),m.case,self.plan.cases[m.case].etat,
                    self.respirable(m.case) if m.case in self.gaz else False) for m in self.machines.values()))
 
@@ -546,10 +555,15 @@ class Simulation3D:
             if not m.motif and not self._alimente(m):
                 m.motif="reseau coupe"
             if not m.motif:disponibles.append(m)
-        prod=sum(max(0,m.fiche.get("energie",0))*m.objet.etat/1000 for m in disponibles)
-        dediee=sum(m.fiche.get("energie_moteurs",0)*m.objet.etat/1000 for m in disponibles)
+        tient=lambda m:m.objet.etat/1000*self.climat.get(m.uid,1.)   # une machine gelée ou brûlante rend moins
+        prod=sum(max(0,m.fiche.get("energie",0))*tient(m) for m in disponibles)
+        dediee=sum(m.fiche.get("energie_moteurs",0)*tient(m) for m in disponibles)
         demande=servie=0.;reste=prod
         sources={p.source for p in self.vol.propulseurs}
+        # La centrale des moteurs dépanne le bord, avec des pertes ; puis viennent les batteries.
+        voulu=sum(max(0,-m.fiche.get("energie",0)) for m in disponibles if m.uid not in sources)
+        prete=min(dediee,max(0.,voulu-reste)/RENDEMENT)
+        dediee-=prete;reste+=prete*RENDEMENT+self.appoint
         for m in sorted(disponibles,key=lambda x:(priorite(x.fiche),x.uid)):
             f=m.fiche;besoin=max(0,-f.get("energie",0))
             if m.uid in sources:
@@ -557,18 +571,37 @@ class Simulation3D:
             demande+=besoin
             fraction=min(1.,reste/besoin) if besoin else 1.
             tire=besoin*fraction;reste-=tire;servie+=tire
-            m.service=fraction*m.objet.etat/1000
-            m.motif="en service" if fraction>=.999 else "délestage" if fraction==0 else "puissance réduite"
+            m.service=fraction*tient(m)
+            m.motif="température" if not self.climat.get(m.uid,1.) else "en service" if fraction>=.999 else "délestage" if fraction==0 else "puissance réduite"
         chaleur=sum(m.service*m.fiche.get("chaleur",0) for m in disponibles if m.uid not in sources)
+        chaudes=sum(m.service*m.fiche.get("chaleur",0) for m in disponibles if m.uid not in sources and (m.fiche.get("energie",0)>0 or m.fiche.get("energie_moteurs")))
         froid=sum(m.service*m.fiche.get("evacue",0) for m in disponibles)*{"sortis":1.,"orientes":.7,"rentres":.2}.get(self.mode_radiateurs,1.)
         self.reseau={"production":prod,"demande":demande,"servie":servie,"dediee":dediee,
-                     "chaleur":chaleur,"evacuation":froid,"reste":reste}
+                     "chaleur":chaleur,"sources":chaudes,"evacuation":froid,"reste":reste,"prete":prete*RENDEMENT,"appoint":self.appoint}
         self._alim_cle=cle
         self._suivre_efforts()
 
+    def capacite_electrique(self):
+        """Ce que les batteries et les condensateurs en état peuvent garder, en unités·heures."""
+        return sum(m.fiche.get("accumule",0)*m.objet.etat/1000 for m in self.machines.values() if m.objet.etat>=300)
+
+    def _accumuler(self,dt):
+        """Les batteries comblent ce qui manque au bord, puis se rechargent de ce que rien n'emploie."""
+        capacite=self.capacite_electrique()
+        if not capacite and not self.appoint:return
+        self.charge=min(self.charge,capacite);h=dt/3600
+        manque=self.reseau["demande"]-(self.reseau["servie"]-self.appoint)
+        appoint=round(min(manque,self.charge/h),6) if manque>1e-6 and self.charge>1e-9 else 0.
+        if appoint!=self.appoint:
+            self.appoint=appoint;self.alimenter()
+        if appoint:self.charge=max(0.,self.charge-appoint*h)
+        elif self.part_reseau>=1.:   # les moteurs électriques passent avant la recharge
+            self.charge=min(capacite,self.charge+max(0.,self.reseau["reste"]+self.reseau["dediee"]-self.demande_moteurs)*h*RENDEMENT)
+
     def _air(self,dt):
         vivants=defaultdict(int)
-        for _,g,_ in self._vivants():vivants[self.zone_case.get(g.case,-1)]+=1
+        for n,g,_ in self._vivants():
+            if n not in self.en_tenue:vivants[self.zone_case.get(g.case,-1)]+=1
         for i,z in enumerate(self.zones):
             n=len(z);gas=[sum(self.gaz[c][j] for c in z) for j in range(3)]
             if self.fuites[i]:
@@ -1144,6 +1177,7 @@ class Simulation3D:
             if m and m.fiche.get("source")=="reseau":
                 f,regime=m.fiche,self._regime_actuel(p);limites=limites_regime(f,"combat" if regime>1.0 else "route")
                 voulu+=max(0,-(limites["energie"] if limites else f.get("energie",0)))*min(cmds.get(p.source,(0.,p.axe))[0],self._plafond(p))*max(1.,regime)
+        self.demande_moteurs=voulu
         self.part_reseau=min(1.,(reste+dediee)/voulu) if voulu else 1.
         for p in self.vol.propulseurs:
             gaz,d=cmds.get(p.source,(0.,p.axe));gaz=min(gaz,self._plafond(p))
@@ -1179,7 +1213,7 @@ class Simulation3D:
     def _vol(self,dt,cmds,prevu,alertes):
         feu=any(f>.3 for f in self.feux.values())
         dangereux=[n for n,g,v in self._vivants() if not self._sur(g,prevu)]
-        atmos=any(not self.respirable(g.case) for n,g,v in self._vivants())
+        atmos=any(not self.respirable(g.case) and n not in self.en_tenue for n,g,v in self._vivants())
         if dangereux or feu or atmos or self.chaleur>100:
             if any(g>0 for g,d in cmds.values()):
                 alertes.append("Poussée suspendue : "+("incendie" if feu else "atmosphère dangereuse" if atmos else "surchauffe" if self.chaleur>100 else "équipage non prêt ("+", ".join(dangereux)+")"))
@@ -1204,6 +1238,7 @@ class Simulation3D:
 
     def _pas(self,dt):
         self.reconcilier();self.alimenter()
+        self._accumuler(dt)
         self._air(dt);self.alimenter()
         self._produire(dt)
         if not self.besoins_externes:
@@ -1220,7 +1255,7 @@ class Simulation3D:
             self._incendies(dt)
         alertes=[]
         if any(self.fuites.values()):alertes.append(f"Dépressurisation : {sum(bool(x) for x in self.fuites.values())} zone(s)")
-        if any(not self.respirable(g.case) for n,g,v in self._vivants()):alertes.append("Équipage en atmosphère dangereuse")
+        if any(not self.respirable(g.case) and n not in self.en_tenue for n,g,v in self._vivants()):alertes.append("Équipage en atmosphère dangereuse")
         if self.feux:alertes.append("Incendie(s) à bord")
         if self.reseau["servie"]+1e-6<self.reseau["demande"]:alertes.append("Délestage du réseau")
         if self.mode=="auto" and self.erreur_pilotage>.1:alertes.append("Consigne de vol hors capacité de l'agencement")
@@ -1239,7 +1274,11 @@ class Simulation3D:
             if usure>1.0:
                 m.objet.etat=max(0,m.objet.etat-(usure-1.0)*p.gaz*dt/3600)
         # Bilan thermique de jeu, sans prétendre modéliser les watts de chaque local.
-        h=self.reseau["chaleur"]
+        # Un réacteur chauffe selon ce qu'on lui demande, avec un fond qui ne s'arrête pas.
+        fourni=self.reseau["production"]+self.reseau["dediee"]
+        demande=self.reseau["servie"]-self.reseau["appoint"]+self.demande_moteurs*self.part_reseau
+        self.regime=FOND+(1-FOND)*clamp(demande/fourni) if fourni else FOND
+        h=self.reseau["chaleur"]-self.reseau["sources"]*(1-self.regime)+self.chaleur_locale
         for p in self.vol.propulseurs:
             if p.source not in self.machines:continue
             m=self.machines[p.source]
@@ -1252,7 +1291,7 @@ class Simulation3D:
         if self.chaleur>100:
             alertes.append("Surchauffe")
             for m in self.machines.values():
-                if m.capable and m.fiche.get("chaleur"):m.objet.etat=max(0,m.objet.etat-(self.chaleur-100)*dt/3600)
+                if m.capable and m.fiche.get("chaleur"):m.objet.etat=max(0,m.objet.etat-min(20.,self.chaleur-100)*dt/3600)
         for m in self.machines.values():
             if m.passif:continue
             if not m.capable and m.fiche.get("air"):alertes.append("Recycleur indisponible")
@@ -1290,7 +1329,7 @@ class Simulation3D:
             "portes":dict(self.portes),"feux":dict(self.feux),
             "vies":{n:asdict(v) for n,v in self.vies.items()},
             "cases":cases,"objets":objets,"surfaces":surfaces,
-            "chaleur":self.chaleur,"suite":self.suite,"journal":list(self.journal),
+            "chaleur":self.chaleur,"charge":self.charge,"appoint":self.appoint,"suite":self.suite,"journal":list(self.journal),
             "alertes":list(self.alertes),"dernieres":set(self._dernieres),
             "commandes":{k:(v[0],tuple(v[1])) for k,v in self.commandes.items()},
             "mode":self.mode,"cible_acc":self.cible_acc,"cible_rotation":self.cible_rotation,"horizon":self.horizon,
@@ -1311,7 +1350,7 @@ class Simulation3D:
         self.vol=Vol3D.importer(d["vol"])
         self.stocks=dict(d["stocks"]);self.gaz=dict(d["gaz"]);self.portes=dict(d["portes"]);self.feux=dict(d["feux"])
         self.vies={n:Vie(**v) for n,v in d["vies"].items()}
-        self.chaleur=d["chaleur"];self.suite=d["suite"];self.journal=list(d["journal"])
+        self.chaleur=d["chaleur"];self.charge=d["charge"];self.appoint=d["appoint"];self.suite=d["suite"];self.journal=list(d["journal"])
         self.alertes=list(d["alertes"]);self._dernieres=set(d["dernieres"])
         self.commandes=dict(d["commandes"]);self.mode=d["mode"]
         self.cible_acc=d["cible_acc"];self.cible_rotation=d["cible_rotation"];self.horizon=d["horizon"];self.preparation=d["preparation"]
@@ -1335,7 +1374,7 @@ class Simulation3D:
         return {"version":1,"plan":self.plan.exporter(),"vol":self.vol.exporter(),"stocks":dict(self.stocks),
             "gaz":[[c,list(g)] for c,g in sorted(self.gaz.items())],"portes":[[c,v] for c,v in sorted(self.portes.items())],
             "feux":[[c,f] for c,f in sorted(self.feux.items())],"vies":{n:asdict(v) for n,v in self.vies.items()},
-            "chaleur":self.chaleur,"suite":self.suite,"journal":deepcopy(self.journal),"alertes":list(self.alertes),
+            "chaleur":self.chaleur,"charge":self.charge,"suite":self.suite,"journal":deepcopy(self.journal),"alertes":list(self.alertes),
             "commandes":deepcopy(self.commandes),"mode":self.mode,"cible_acc":self.cible_acc,
             "cible_rotation":self.cible_rotation,"horizon":self.horizon,"preparation":self.preparation,
             "mode_repas":self.mode_repas,"repas_fermes":list(self.repas_fermes),"effets_techno":dict(self.effets_techno),"mode_radiateurs":self.mode_radiateurs,"priorite_reparation":self.priorite_reparation,
@@ -1350,7 +1389,7 @@ class Simulation3D:
         s.portes={tuple(c):bool(v) for c,v in d.get("portes",[])}
         s.feux={tuple(c):float(f) for c,f in d.get("feux",[])}
         s.vies={n:Vie(**v) for n,v in d.get("vies",{}).items()}
-        s.chaleur=d.get("chaleur",0.);s.suite=max(s.suite,d.get("suite",1))
+        s.chaleur=d.get("chaleur",0.);s.charge=float(d.get("charge",0.));s.suite=max(s.suite,d.get("suite",1))
         s.journal=deepcopy(d.get("journal",[]));s.alertes=list(d.get("alertes",[]));s._dernieres=set(s.alertes)
         s.commandes={k:(v[0],tuple(v[1])) for k,v in d.get("commandes",{}).items()}
         s.mode=d.get("mode","manuel");s.cible_acc=tuple(d.get("cible_acc",ZERO));s.cible_rotation=tuple(d.get("cible_rotation",ZERO));s.horizon=float(d.get("horizon",HORIZON))

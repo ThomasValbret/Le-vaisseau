@@ -164,6 +164,10 @@ def _materiau_surface(surface):
     return surface.materiau if hasattr(surface, "materiau") else surface["materiau"]
 
 
+def _blindage_kg(cell):
+    return float((cell.blindage_kg if hasattr(cell, "blindage_kg") else cell.get("blindage_kg", 0.0)) or 0.0)
+
+
 def _masse_objet(objet):
     return objet.masse if hasattr(objet, "masse") else objet["masse"]
 
@@ -280,7 +284,7 @@ def masse_structure_kg(plan):
     total = 0.0
     for cell in cases.values():
         if _type(cell) in STRUCTURE:
-            total += masse_tuile_kg(_type(cell), _materiau(cell))
+            total += masse_tuile_kg(_type(cell), _materiau(cell)) + _blindage_kg(cell)
         for objet in _objets(cell):
             total += _masse_objet(objet)
     total += masse_parois_creees_kg(plan)
@@ -301,7 +305,7 @@ def masses_volume(plan):
     for case, cell in cases.items():
         case = tuple(case)
         if _type(cell) in STRUCTURE:
-            poids[case] += masse_tuile_kg(_type(cell), _materiau(cell))
+            poids[case] += masse_tuile_kg(_type(cell), _materiau(cell)) + _blindage_kg(cell)
         for objet in _objets(cell):
             poids[case] += _masse_objet(objet)
     for case, surface in surfaces_uniques(plan).values():
@@ -336,7 +340,7 @@ def ergols_presents_t(carriere):
 
 def _empreinte_materielle(carriere):
     tuiles = tuple(sorted(
-        (tuple(c) if isinstance(c, tuple) else c, t.get("type"), t.get("materiau"), t.get("etat"))
+        (tuple(c) if isinstance(c, tuple) else c, t.get("type"), t.get("materiau"), t.get("etat"), *(t.get("blindage") or {}).values())
         for c, t in carriere.vaisseau.tuiles()))
     if "prises" in carriere.vie:
         prises = ("presentes", tuple(sorted(
