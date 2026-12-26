@@ -14,7 +14,13 @@ from . import personnes as PE
 ALERTE_ONU, RENVOI_ONU = -5, -15   # crédits relationnels à l'ONU
 RALLIEMENT = {"onu": 10, "service": 5, "corsaire": 0, "libre": -999}
 MECONTENT, ENTRAINE = 300, 420     # confiance sous laquelle on se soulève, seul ou derrière un proche
+BANDE, PART = 3, 0.25              # il faut au moins tant de gens, et cette part de l'équipage
 REPIT = 360                        # jours entre deux révoltes
+SURSIS, RAPPEL = 25, 7             # en route : jours entre l'alerte et la révolte, et dernier rappel avant elle
+ESPOIR = 0.7                       # si ce que l'on endure tombe sous cette part du mal d'avant, on attend de voir
+PATIENCE = 120                     # et l'on n'attend pas plus de jours que cela après l'alerte
+ECOUTE = 60                        # confiance rendue par une première réunion ; la moitié à chaque suivante
+RETENUE = 0.5                      # part de l'indemnité que l'on perd au plus si l'équipage arrive révolté
 RANCUNE = -15                      # crédits relationnels sous lesquels un port vous ferme ses quais
 
 
@@ -123,21 +129,141 @@ def _liste(noms):
     return noms[0] if len(noms) == 1 else ", ".join(noms[:-1]) + " et " + noms[-1]
 
 
+def assez(c, bande):
+    """Sont-ils assez nombreux pour prendre la passerelle ?"""
+    return len(bande) >= max(BANDE, len(c.equipage) * PART)
+
+
 # --- Les deux bascules ---------------------------------------------------------------------
 def etape(c):
     """La révolte ou le renvoi qui attend ce voyage, ou None."""
     a = c.allegeance
     meneur, bande = mutins(c)
-    if len(bande) >= max(3, len(c.equipage) / 4) and c.jour - a["revolte"] >= REPIT:
-        a["revolte"] = c.jour
+    if assez(c, bande) and c.jour - a["revolte"] >= REPIT:
+        a["revolte"], a["gronde"] = c.jour, 0
         return _mutinerie(c, meneur, bande)
     if a["statut"] == "onu" and (c.relations["ONU"] <= RENVOI_ONU or c.vie.get("renvoi")):
         return _renvoi(c)
     return None
 
 
+def _penurie(c):
+    """Ce qui manque à tout le monde."""
+    from . import eau as EAU
+    r, gens = [], c.vie.get("sante", {}).get("gens", {})
+    if any(gens[n]["nutrition"] < 700 for n in c.equipage if n in gens):
+        r.append("on ne mange plus à sa faim")
+    eau = EAU.autonomie(c) if EAU.actif(c) else None
+    if eau is not None and eau < 10:
+        r.append("l'eau manque")
+    if c.arrieres:
+        r.append("les paies n'arrivent plus")
+    if c.vie["fatigue"] >= 35:
+        r.append("on ne dort plus assez")
+    return r
+
+
+def causes(c):
+    """Ce que le bord endure en ce moment : ce que l'on peut encore changer."""
+    from . import vie as V
+    retards = c.vie["retards"]
+    oublis = sorted((k for k, x in retards.items() if x >= V.ALERTE), key=lambda k: ((V.TACHES[k]["suite"] or [""])[0] not in ("malade", "vivres", "use"), -retards[k], k))
+    if not oublis:
+        return _penurie(c)
+    nom = V.TACHES[oublis[0]]["nom"].lower()
+    return [*_penurie(c), f"{len(oublis)} travaux sont à l'abandon, dont celui-ci : {nom}" if len(oublis) > 1 else f"un travail est à l'abandon : {nom}"]
+
+
+def mal(c):
+    """Ce que le bord endure, en un nombre : il sert à voir si le capitaine y change quelque chose."""
+    return sum(c.vie["retards"].values()) / 100 + 5 * len(_penurie(c))
+
+
+def en_route(c):
+    """Un jour de trajet. Le bord gronde, quelqu'un prévient le capitaine, et le temps passe : l'alerte, la révolte, ou None.
+
+    Parler gagne quelques jours. Changer ce que l'on endure arrête le compte : la confiance, elle, revient lentement.
+    """
+    a = c.allegeance
+    meneur, bande = mutins(c)
+    if c.jour - a["revolte"] < REPIT:
+        return None
+    mieux = c.jour - a.get("alerte", -REPIT) <= PATIENCE and mal(c) < ESPOIR * a["mal"]
+    if not assez(c, bande) or mieux:
+        a["gronde"] = max(0, a.get("gronde", 0) - 1)   # on ne repart pas de zéro : une rechute vient plus vite
+        return None
+    a["gronde"] = a.get("gronde", 0) + 1
+    if a["gronde"] > SURSIS and c.jour - a.get("alerte", -REPIT) >= RAPPEL:   # jamais sans avoir été prévenu
+        a["revolte"], a["gronde"] = c.jour, 0
+        return _mutinerie(c, meneur, bande)
+    if c.jour - a.get("alerte", -REPIT) > SURSIS:
+        a["alerte"], a["mal"], a["gronde"] = c.jour, round(mal(c), 1), min(a["gronde"], SURSIS // 2)
+        return _alerte(c, bande)
+    if a["gronde"] == SURSIS - RAPPEL + 1:
+        a["rappel"] = f"On ne vous salue plus dans les coursives. Dans {RAPPEL} jours, il sera trop tard pour parler." + _plaintes(c)
+        c.noter(a["rappel"])
+    return None
+
+
+def _plaintes(c):
+    r = causes(c)
+    return " Ce qui revient : " + " ; ".join(r) + "." if r else ""
+
+
+def _alerte(c, bande):
+    """Quelqu'un vient vous le dire tant qu'il est temps. Le second d'abord, s'il n'en est pas. Personne n'est nommé."""
+    from . import dossiers as D
+    from . import vie as V
+    second, reste = c.postes.get("second"), SURSIS - c.allegeance["gronde"] + 1
+    loyal = second if D.murmures(c, bande) else max((n for n in c.equipage if n not in bande), key=lambda n: (loyaute(c, n), n), default=None)
+    dit = f"{loyal} demande à vous parler, et ferme la porte. " if loyal else "Un mot sans signature a été glissé sous votre porte. "
+    texte = dit + f"« On parle de vous prendre la passerelle. Ils sont assez pour le faire. Vous avez {reste} jours, peut-être. »" + _plaintes(c) + " Un seul geste ne règle qu'une part du mal : les quarts, l'eau, les vivres et le repos se règlent aussi depuis le bord."
+    ecoute = ECOUTE // 2 ** c.allegeance.get("ecoutes", 0)
+    choix = [{"texte": "Réunir le bord, et écouter jusqu'au bout", "effets": {"apaiser": "ecouter", "confiance_tous": ecoute},
+              "suite": "Personne ne parle, puis tout le monde. Vous notez." if ecoute >= ECOUTE else "On vous a déjà dit tout cela. On attend de voir."}]
+    if "quarts" in c.vie:
+        if any(x >= V.ALERTE for x in c.vie["retards"].values()):
+            choix.append({"texte": f"Faire répartir les quarts par {loyal or 'le plus gradé'}, pour que tout soit entretenu", "effets": {"apaiser": "quarts", "confiance_tous": 20},
+                          "suite": "Une liste est affichée au mess. Chacun y cherche son nom."})
+            choix.append({"texte": "Prendre vous-même les travaux que personne ne fait", "effets": {"apaiser": "travail", "confiance_tous": 35},
+                          "suite": "On vous regarde passer avec la caisse à outils. Quelqu'un finit par tenir la lampe."})
+    choix += [{"texte": "Alléger le service, et donner un jour de relâche", "effets": {"apaiser": "repos", "confiance_tous": 25},
+               "suite": "Les quarts raccourcissent. Ce qui n'est pas fait attendra."},
+              {"texte": "Faire garder la passerelle", "poste": "securite", "effets": {"apaiser": "garde", "confiance_tous": -15},
+               "suite": "Deux personnes devant la porte, jour et nuit. Tout le bord a compris."},
+              {"texte": "Ne rien changer", "effets": {}, "suite": "Vous remerciez. La porte se rouvre."}]
+    return {"moment": "route", "prive": True, "texte": texte, "choix": choix}
+
+
+def _apaiser(c, comment):
+    """Ce que le capitaine change vraiment, après l'alerte."""
+    from . import quarts as Q
+    from . import service as SE
+    from . import vie as V
+    a = c.allegeance
+    if comment == "ecouter":
+        a["ecoutes"] = a.get("ecoutes", 0) + 1
+    elif comment == "quarts":
+        Q.accepter(c)
+    elif comment == "travail":
+        connues, retards = V.besoins(c), c.vie["retards"]
+        Q.affecter(c, c.capitaine["nom"], sorted((k for k in connues if retards.get(k, 0) >= V.ALERTE), key=lambda k: (-retards[k], k))[:4])
+    elif comment == "repos":
+        c.regler_rythme("calme")
+        if c.jour - SE.etat(c)["relache"] >= SE.ENTRE_RELACHES:
+            SE.relacher(c)
+    elif comment == "garde":
+        a["garde"] = c.jour
+
+
+def retenue(c):
+    """Part de l'indemnité que l'on perd : à l'arrivée, l'équipage raconte son voyage à celui qui paie."""
+    bande = mutins(c)[1]
+    return min(RETENUE, len(bande) / max(1, len(c.equipage))) if assez(c, bande) else 0
+
+
 def _mutinerie(c, meneur, bande):
-    raisons = list(dict.fromkeys(g["texte"] for g in reversed(griefs_de(c, meneur))))[:2]
+    raisons = list(dict.fromkeys([*(g["texte"] for g in reversed(griefs_de(c, meneur))), *causes(c)]))[:3]
     voulu = exigence(c, meneur)
     du = c.arrieres
     commun = {"meneur": meneur, "mutins": bande, "voulu": list(voulu) if voulu else None}
@@ -192,6 +318,8 @@ def appliquer(c, e):
         c.vie.pop("renvoi", None)
     if "mutinerie" in e:
         lignes += _issue(c, e["mutinerie"])
+    if "apaiser" in e:
+        _apaiser(c, e["apaiser"])
     return lignes
 
 
@@ -208,7 +336,7 @@ def _issue(c, m):
         loyaux = [p["confiance"] for n, p in c.equipage.items() if n not in bande]
         chance = 100 * sum(loyaux) / max(1, sum(loyaux) + 700 * len(bande))
         if m["issue"] == "securite":
-            chance += 15 + 20 * c.talent("securite")
+            chance += 15 + 20 * c.talent("securite") + 15 * (c.jour - c.allegeance.get("garde", -REPIT) <= SURSIS)   # elle s'y attendait
         sort = H.tirage(c.graine, "mutinerie", c.jour)
         if sort % 100 < chance:
             meneur = m["meneur"] if m["meneur"] in c.equipage else bande[0] if bande else None

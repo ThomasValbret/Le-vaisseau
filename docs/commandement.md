@@ -28,6 +28,16 @@ On ne change pas de camp dans un menu. Il faut l'une de ces deux raisons.
 
 Il faut un quart de l'équipage, et au moins trois personnes. Le meneur lit vos torts, puis demande ce qui lui ressemble : servir son pays, prendre une lettre de course, ou ne plus servir personne si les paies manquent. On peut payer, céder, rendre le commandement ou résister. Résister réussit plus souvent si les autres vous font confiance.
 
+**La révolte en route.** Un long trajet peut aussi soulever le bord. Personne ne prend la passerelle sans que vous ayez été prévenu :
+
+1. **L'alerte.** Quand ils sont assez nombreux, le second demande à vous parler. S'il est avec eux, un autre le fait, ou un mot sans signature. Il dit ce qui revient (faim, eau, sommeil, paies, travaux à l'abandon) et ne nomme personne.
+2. **Le sursis.** Vous avez 25 jours, et un dernier rappel 7 jours avant la fin. Écouter le bord rend de la confiance, de moins en moins à chaque fois. Répartir les quarts, travailler soi-même, donner du repos, restreindre l'eau ou payer change ce que l'on endure. Si le mal baisse de 30 %, on attend de voir, et le compte s'arrête.
+3. **La révolte.** Sinon la passerelle se ferme en plein vol, avec les mêmes choix que plus haut. Une passerelle gardée depuis l'alerte aide à résister. Le trajet reprend ensuite, sous votre commandement ou sous celui d'un autre.
+
+**À l'arrivée**, l'équipage raconte son voyage. S'il est prêt à se soulever, une part de l'indemnité est retenue, jusqu'à la moitié, et la mission ne compte pas comme une action d'éclat.
+
+Le seuil et les délais sont en tête de `chantier/allegeance.py` : `MECONTENT`, `ENTRAINE`, `BANDE`, `PART`, `SURSIS`, `RAPPEL`, `ESPOIR`, `PATIENCE`, `ECOUTE`, `RETENUE` et `REPIT`.
+
 **Revenir.** Après dix crédits relationnels regagnés, `rallier onu` est possible dans un port. Les autres camps se rallient chez eux.
 
 ## 3. Quand le capitaine disparaît

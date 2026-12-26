@@ -12,6 +12,7 @@ from chantier import allegeance as A
 from chantier import contenu as C
 from chantier import effectifs as EF
 from chantier import savoir as S
+from chantier import quarts as Q
 from chantier import vie as V
 from chantier.carriere import Carriere
 from chantier.interface import executer
@@ -692,6 +693,82 @@ class Allegeance(unittest.TestCase):
         for _ in range(2 if sorte else 0):
             A.grief(c, sorte, "les paies n'arrivent plus")
         return c
+
+    def lasse(self):
+        """Un trajet commencé dans l'entente, où la confiance se perd en chemin."""
+        c = Carriere("parole")
+        c.postes["second"] = "Maud"
+        Q.activer(c)
+        c.partir()
+        c.mission["contenu"] = {**c.mission["contenu"], "etapes": []}   # les missions écrites servent aux autres essais
+        c.mission.update(etape=0, duree=120, jours=0)
+        for n in ("Jun", "Nour", "Lin"):
+            c.equipage[n]["confiance"] = 50
+        return c
+
+    def test_le_second_alerte_avant_la_revolte_en_route(self):
+        c = self.lasse()
+        vus = [A.en_route(c)]
+        self.assertIn("Maud demande à vous parler", vus[0]["texte"])
+        self.assertFalse(any(n in vus[0]["texte"] for n in ("Jun", "Nour", "Lin")))   # le second ne nomme personne
+        while not vus[-1] or vus[-1].get("prive"):
+            c.jour += 1
+            vus.append(A.en_route(c))
+        self.assertEqual(len(vus) - 1, A.SURSIS)
+        self.assertEqual(sum(bool(e) for e in vus), 2)
+        self.assertIn("fermée de l'intérieur", vus[-1]["texte"])
+        self.assertIn("trop tard", c.allegeance["rappel"])
+        c.jour += 1
+        self.assertIsNone(A.en_route(c))
+
+    def test_un_second_mutin_ne_previent_pas_mais_un_autre_le_fait(self):
+        c = self.lasse()
+        c.equipage["Maud"]["confiance"] = 50
+        dit = A.en_route(c)["texte"]
+        self.assertNotIn("Maud", dit)
+        self.assertIn("demande à vous parler", dit)
+        for f in c.equipage.values():
+            f["confiance"] = 50
+        c.allegeance.pop("alerte")
+        self.assertIn("sans signature", A.en_route(c)["texte"])
+
+    def test_soulager_le_bord_arrete_le_compte(self):
+        c = self.lasse()
+        c.vie["retards"] = {k: 90 for k in V.besoins(c)}
+        self.assertIn("à l'abandon", A.en_route(c)["texte"])
+        c.vie["retards"] = {k: 0 for k in c.vie["retards"]}
+        for _ in range(2 * A.SURSIS):
+            c.jour += 1
+            self.assertIsNone(A.en_route(c))
+
+    def test_la_route_reprend_apres_l_alerte_et_la_revolte(self):
+        c = self.lasse()
+        c.vie["quarts"]["voyage"] = {"jours": 80, "fini": True, "but": "arrivee"}
+        c.mission["jours"] = 40
+        self.assertTrue(c.gronder(80, "arrivee"))
+        self.assertTrue(c.etape()["prive"])
+        relu = Carriere.importer(c.exporter())
+        self.assertEqual((relu.mission["reprise"], relu.etape(), relu.allegeance), (c.mission["reprise"], c.etape(), c.allegeance))
+        c.choisir(1)
+        self.assertEqual(c.vie["quarts"]["voyage"], {"jours": 80, "fini": True, "but": "arrivee"})
+        self.assertEqual(c.allegeance["ecoutes"], 1)
+
+    def test_un_trajet_interrompu_garde_ses_jours_avant_l_etape(self):
+        c = self.lasse()
+        c.mission["contenu"]["etapes"] = [{"moment": "route", "texte": "Un feu.", "choix": [{"texte": "Oui", "suite": "", "effets": {}}]}]
+        c.vie["quarts"]["voyage"] = {"jours": 33, "fini": False, "but": "route"}
+        c.mission["jours"] = 10
+        c.gronder(33, "route")
+        c.choisir(len(c.choix()))
+        self.assertEqual(c.vie["quarts"]["voyage"], {"jours": 33, "fini": False, "but": "route"})
+
+    def test_un_equipage_revolte_coute_une_part_de_l_indemnite(self):
+        c = self.lasse()
+        self.assertGreater(A.retenue(c), 0)
+        self.assertLessEqual(A.retenue(c), A.RETENUE)
+        for f in c.equipage.values():
+            f["confiance"] = 700
+        self.assertEqual(A.retenue(c), 0)
 
     def test_ceder_change_de_pavillon_et_garde_le_capitaine(self):
         c = self.fache(sorte="paie")
