@@ -15,6 +15,7 @@ En route, il glisse en quelques semaines vers ce que les circonstances permetten
 | les jours sans escale | un ami à bord, les messages des proches (moins utiles loin de la Terre) |
 | la distance à la Terre et au Soleil | la serre, le carré, un endroit à soi |
 | la faim, le travail mal réparti, la couche, la compagnie, les mauvais chefs (les « peines » de `equite.py`) | de bons officiers, un partage juste |
+| les quarts trop longs, le manque de loisirs, la promiscuité (`service.py`) | des quarts plus courts, un bord moins plein |
 | un moral bas, une maladie en cours | un suivi médical, un mi-service |
 
 Chacun a sa solidité : le caractère, le corps et la chance. Les plus solitaires supportent mieux l'isolement.

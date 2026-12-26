@@ -27,6 +27,7 @@ from . import commandement as COM
 from . import contenu as C
 from . import dossiers as D
 from . import effectifs as EF
+from . import service as SE
 from . import evenements as EV
 from . import communications as CO
 from . import fautes as FA
@@ -1203,6 +1204,7 @@ class Carriere:
             H.fait(self.monde, m["fait"])["porte"] = True
         self.noter(f"Départ de {m['de']} vers {m['vers']} : {m['titre']}.")
         G.depart(self)
+        SE.repartir(self)
         self._avancer()
 
     def etape(self):

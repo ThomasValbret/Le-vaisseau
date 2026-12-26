@@ -13,8 +13,10 @@ from . import effectifs as EF
 from . import infirmerie as INF
 from . import histoire as H
 from . import personnes as PE
+from . import presence as PC
 from . import psyche as PSY
 from . import relations as R
+from . import service as SE
 from . import vie as V
 from . import vivres as VI
 from .vaisseau import Interdit
@@ -228,7 +230,7 @@ PEINES = {
     "arrets": {"nom": "Arrêts", "dur": 4, "jours": 5, "texte": "Cinq jours enfermé, et un quart à faire à sa place."},
     "retrograder": {"nom": "Perte du grade", "dur": 5, "texte": "Redevient matelot, et perd son poste."},
 }
-GRAVITE = {"absence": 2, "insolence": 2, "ivresse": 3, "bagarre": 3, "vol": 4, "mutinerie": 5}
+GRAVITE = {"absence": 2, "insolence": 2, "ivresse": 3, "bagarre": 3, "vol": 4, "mutinerie": 5, "sexisme": 3}
 
 
 def punir(c, nom, peine, motif=None):
@@ -244,6 +246,7 @@ def punir(c, nom, peine, motif=None):
     juste = bool(pire) and p["dur"] <= GRAVITE[pire["sorte"]] + 1
     if pire:
         c.vie["manquements"].remove(pire)
+        SE.repare(c, pire)
     if peine == "corvee":
         c.vie["retards"]["menage"] = max(0, c.vie["retards"].get("menage", 0) - 40)
     if "solde" in p:
@@ -277,6 +280,7 @@ def mois(c):
     PE.mois(c)
     R.mois(c)
     EF.mois(c)
+    SE.mois(c)
     _demasquer(c)
     examiner(c)
 
@@ -284,6 +288,8 @@ def mois(c):
 def journee(c):
     PE.journee(c)
     EF.jour(c)
+    PC.jour(c)
+    SE.jour(c)
 
 
 IMPREVUS = (
@@ -303,7 +309,7 @@ def imprevus(c):
     texte, geste, jours, choc = IMPREVUS[n // 100 % len(IMPREVUS)]
     chef = c.postes.get("navigation")
     adresse = PE.aptitude(c, "navigation_spatiale", chef) if chef and _valide(c, chef) else 0
-    if chef and n // 1000 % 100 < 40 + 60 * adresse:
+    if chef and n // 1000 % 100 < (40 + 60 * adresse) * (0.6 + 0.4 * SE.tenue(c, "navigation")):
         c.noter(f"{texte} {chef} {geste}.")
         return
     if jours:

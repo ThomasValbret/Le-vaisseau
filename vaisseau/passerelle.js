@@ -48,12 +48,24 @@ function ecarter(g, x, p) {   // le faire partir sans se montrer, le faire juger
 }
 function effectif(p) {   // dans l'onglet Commandement
   const x = p.effectifs, quai = !etat.mission, r = [el("h3", {textContent: "Effectif"})];
-  r.push(el("p", {textContent: x.drapeau ? `${x.personnes} à bord. Au moins ${x.minimum}, au plus ${x.maximum}.` : `${x.personnes} à bord. Aucun drapeau ne vous impose de plafond.`}));
+  r.push(el("p", {textContent: x.drapeau ? `${x.personnes} à bord. Au moins ${x.minimum}, au plus ${x.maximum}. ${p.service.femmes} femmes et ${p.service.hommes} hommes sous vos ordres.` : `${x.personnes} à bord. Aucun drapeau ne vous impose de plafond.`}));
   if (quai && x.personnes < x.minimum && x.drapeau) r.push(el("div", {className: "ligne"}, el("span", {className: "mal", style: "flex:1", textContent: "On ne vous laissera pas partir ainsi."}), bouton("Prendre ceux que le port désigne", () => commander("completer"))));
   if (x.surnombre) r.push(el("p", {className: "mal", textContent: `${x.surnombre} de trop. ` + (x.decouvert ? "Le port le sait." : `Personne ne le sait encore. Risque au prochain contrôle : ${x.risque}.`)}), el("div", {className: "ligne"}, bouton(`Dérogation d'un an, ${x.derogation} d'influence`, () => commander("derogation")), quai && x.decouvert ? grave("delester", "Laisser le port les débarquer", "Confirmer", () => commander("delester")) : null));
   for (const d of x.departs) r.push(el("div", {className: "ligne"}, el("span", {style: "flex:1 1 100%", textContent: `${d.nom} ${d.raison}, jour ${d.jour}.`}), ...(d.retenir ? [bouton(`Prime, ${enCredits(d.prime)}`, () => commander("retenir", {nom: d.nom, moyen: "prime"}), {disabled: d.prime > etat.credits}), x.drapeau ? grave("ordre " + d.nom, `Retenir sur ordre, ${d.ordre} d'influence`, "Confirmer l'ordre", () => commander("retenir", {nom: d.nom, moyen: "ordre"})) : null] : [])));
   for (const v of x.rendezvous) if (!v.vu) r.push(el("p", {textContent: `Rendez-vous : ${v.lieu}, du jour ${v.du} au jour ${v.au}, ${dire(v.specialite)}.`}));
   for (const a of x.proces) r.push(el("div", {className: "ligne"}, el("span", {style: "flex:1 1 100%", textContent: `Cour militaire (${a.lieu}), du jour ${a.du} au jour ${a.au} : ${a.texte}.`}), a.ici ? bouton("Aller à l'audience", () => commander("audience", {nom: a.nom})) : null));
+  return r;
+}
+
+function services(p) {   // quarts, repos, loisirs : ce que chacun donne, et ce que l'on peut y faire
+  const v = p.service, r = [el("h3", {textContent: "Quarts, repos et loisirs"}), el("p", {textContent: v.place})], h = n => `${String(n).replace(".", ",")} h`;
+  for (const s of v.services) {
+    const lignes = [`${s.noms.length > 1 ? s.noms.length + " personnes" : s.noms[0]}, en ${s.quart}. Par jour : ${h(s.heures)} de service, ${h(s.sommeil)} de sommeil, ${h(s.loisirs)} à soi.`];
+    if (s.chef) lignes.push(`${s.chef} répartit le travail.`);
+    r.push(el("div", {className: "prop plat"}, el("b", {textContent: majuscule(dire(s.service))}), el("span", {textContent: lignes.join(" ")}), s.manque ? el("span", {className: "mal", textContent: "Il manque des bras."}) : null, s.vide ? el("span", {className: "mal", textContent: s.vide}) : null,
+      el("div", {className: "ligne"}, liste(s.consigne, v.consignes, x => commander("consigne", {service: s.service, consigne: x}), "Consigne"), s.avec_vous ? bouton("Remonter à la passerelle", () => commander("passerelle")) : bouton("Aller y travailler", () => commander("rejoindre", {service: s.service})))));
+  }
+  r.push(el("div", {className: "ligne"}, el("span", {textContent: "Couchages"}), liste(v.dortoir, v.dortoirs, x => commander("dortoirs", {dortoirs: x}), "Couchages"), etat.mission ? bouton("Un jour de relâche", () => commander("relache"), {disabled: !v.relache}) : null));
   return r;
 }
 
@@ -63,6 +75,9 @@ function gerer(g) {   // dans le dossier de quelqu'un
   const r = [el("h3", {textContent: "Le former"})];
   if (x.entraine) r.push(el("div", {className: "ligne"}, el("span", {style: "flex:1", textContent: `${x.entraine.nom}, encore ${x.entraine.reste} jour${x.entraine.reste > 1 ? "s" : ""}.`}), bouton("Arrêter", () => commander("cesser", {nom: g.nom}))));
   else r.push(el("div", {className: "ligne"}, liste(quoi, offres, v => { vouloir.quoi = v; refairePanneau(); }, "Entraînement"), bouton("Entraîner", () => commander("entrainer", {nom: g.nom, quoi}), {disabled: malade || p.inscrits >= p.places}), el("span", {className: "doux", textContent: `${p.inscrits} sur ${p.places} places`})));
+  if (x.pretable) { const m = Object.fromEntries(p.metiers.filter(k => k !== g.specialite).map(k => [k, dire(k)])), vers = x.prete || (m[vouloir.vers] ? vouloir.vers : Object.keys(m)[0]);
+    r.push(el("h3", {textContent: "Où travaille cette personne"}), el("div", {className: "ligne"}, x.prete ? el("span", {style: "flex:1", textContent: `Prêt : ${dire(x.prete)}.`}) : liste(vers, m, v => { vouloir.vers = v; refairePanneau(); }, "Service"),
+      x.prete ? bouton("Faire revenir", () => commander("preter", {nom: g.nom, service: null})) : bouton("L'y envoyer", () => commander("preter", {nom: g.nom, service: vers})))); }
   const postes = Object.entries(x.postes);
   if (postes.length) r.push(el("h3", {textContent: "Lui confier un poste"}), el("div", {className: "ligne"}, ...postes.map(([k, t]) => bouton(t, () => commander("nommer", {nom: g.nom, poste: k})))));
   const s = x.esprit;
@@ -80,7 +95,7 @@ function gerer(g) {   // dans le dossier de quelqu'un
 function carriere() {   // dans l'onglet Commandement
   const p = etat.passerelle, g = p.grades, relais = p.domaines.filter(d => d.officier || d.sous_officier);
   return [...(p.manquements.length ? [el("h3", {textContent: "À punir, ou à laisser passer"}), ...p.manquements.map(m => el("div", {className: "ligne"}, el("span", {className: "mal", style: "flex:1", textContent: `Jour ${m.jour} : ${m.texte}.`}), bouton("Dossier", () => choisir(m.nom))))] : []),
-    ...effectif(p), el("h3", {textContent: "Votre carrière"}), el("p", {textContent: `${g.grade}. Réputation (${g.aupres}) : ${g.reputation}. Missions d'éclat : ${g.eclats}.` + (p.masque ? " L'ONU vous croit encore des siens." : "")}),
+    ...effectif(p), ...services(p), el("h3", {textContent: "Votre carrière"}), el("p", {textContent: `${g.grade}. Réputation (${g.aupres}) : ${g.reputation}. Missions d'éclat : ${g.eclats}.` + (p.masque ? " L'ONU vous croit encore des siens." : "")}),
     ...(g.suivant ? [el("p", {textContent: `Pour devenir ${g.suivant.toLowerCase()} : ${g.manque.join(" ; ")}.`}), g.debloque.length ? el("p", {className: "doux", textContent: `Ce grade ouvre : ${g.debloque.join(", ")}.`}) : null] : []),
     el("h3", {textContent: "Messages des proches"}), el("div", {className: "ligne"}, ...Object.entries(p.courriers).map(([k, t]) => bouton(majuscule(t), () => commander("courrier", {combien: k}), {className: k === p.courrier ? "fort" : ""}))), el("p", {className: "doux", textContent: "Ils soutiennent l'équipage en route, surtout près de la Terre, et prennent un peu de temps de travail."}),
     el("h3", {textContent: "Qui relaie vos ordres"}), ...(relais.length ? relais.map(d => el("p", {textContent: `${d.nom} : ${[d.officier, d.sous_officier].filter(Boolean).join(", avec ")}. ${majuscule(d.effet)}.`})) : []), relais.length < p.domaines.length ? el("p", {className: "doux", textContent: "Ailleurs, vous donnez les ordres vous-même. Un poste se confie depuis le dossier de quelqu'un, quand votre grade l'ouvre."}) : null];

@@ -13,6 +13,7 @@ from math import dist
 from . import besoins as B
 from . import carte as CA
 from . import personnes as PE
+from . import service as SE
 from . import vie as V
 from .contenu import TUILES
 from .histoire import tirage
@@ -184,6 +185,8 @@ def usure(c, nom, peine, loin):
     lien = 1 - COURRIER[courrier(c)][0] * bool(c.vaisseau.nombre("transmissions")) / (1 + loin)      # loin, une conversation devient des lettres
     isole = min(1, c.mission["jours"] / HABITUDE) * lien * (0.75 if amis else 1) * (1.15 - seul / 200)
     bord = sum(EQ.SUJETS[k][0] * x for k, x in peine.items()) / 100
+    h = SE.heures(c, nom)                    # trop de quarts prennent d'abord les loisirs, puis le sommeil
+    bord += 0.25 * max(0, 8 - SE.sommeil(h)) / 2 + 0.10 * max(0, 4 - SE.loisirs(h)) / 4 + 0.15 * SE.promiscuite(c) / 100 * (0.5 + seul / 200)
     foi = 0.92 if PE.de(c, nom)["religion"] != "aucune" else 1
     x = USURE["base"] + USURE["isolement"] * isole * foi + USURE["eloignement"] * loin + USURE["bord"] * bord
     return x * (1.6 - solidite(c, nom) / 100) * (1.2 - 0.4 * moral(c, nom) / 100) * (1.25 if e["mal"] else 1)

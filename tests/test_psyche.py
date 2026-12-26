@@ -74,6 +74,14 @@ class Equilibre(unittest.TestCase):
         nom = next(iter(c.equipage))
         self.assertGreater(PSY.usure(c, nom, {"chefs": 100}, 0), PSY.usure(c, nom, {}, 0))
 
+    def test_les_quarts_trop_longs_usent(self):
+        c = sain(bord())
+        nom = next(iter(c.equipage))
+        with patch.object(PSY.SE, "heures", return_value=8):
+            court = PSY.usure(c, nom, {}, 0)
+        with patch.object(PSY.SE, "heures", return_value=16):
+            self.assertGreater(PSY.usure(c, nom, {}, 0), court)
+
     def test_chacun_s_use_a_son_rythme(self):
         c = sain(bord())
         with patch.object(PSY, "eloignement", return_value=1):
