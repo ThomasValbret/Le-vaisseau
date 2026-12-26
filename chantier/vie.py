@@ -79,6 +79,15 @@ def nouvelle():
     return {"retards": {}, "series": {}, "priorites": {}, "rythme": "normal", "fatigue": 20, "quart": None, "liens": {}, "affaires": []}
 
 
+# Une tournée ne double pas quand la coque double : on a déjà les outils en main et le chemin est le même.
+TOURNEE, SUITE = {"coque": 50, "pieces": 1}, 0.25   # au-delà de tant de tuiles (6 pour les autres tâches), chacune ne compte plus que pour un quart
+
+
+def _tournee(tache, n):
+    seuil = TOURNEE.get(tache, 6)
+    return n if n <= seuil else seuil + SUITE * (n - seuil)
+
+
 def besoins(c):
     """{tâche: heures par jour} pour ce vaisseau et cet équipage."""
     n, compte, savoir = c.personnes(), {}, PE.savoirs(c)
@@ -87,7 +96,7 @@ def besoins(c):
     b = {}
     for k, t in TACHES.items():
         tuiles, effectif = t["quand"]
-        presentes = sum(compte.get(x, 0) * C.TUILES[x].get("entretien", 1) for x in tuiles)   # une batterie de réservoirs se relève d'un coup
+        presentes = _tournee(k, sum(compte.get(x, 0) * C.TUILES[x].get("entretien", 1) for x in tuiles))   # une batterie de réservoirs se relève d'un coup
         if n >= effectif and (presentes or not tuiles):
             b[k] = (t["base"] + t["tuile"] * presentes + t["personne"] * n) * PE.facilite(savoir, k) * (max(0.4, 1 + c.effet("entretien")) if t["service"] == "machines" else 1)
     G.ajuster_taches(c, b)

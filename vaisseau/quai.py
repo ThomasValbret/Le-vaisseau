@@ -50,7 +50,7 @@ def _palette(c):
 
 def _bilan(c, v):
     b = v.bilan(c.charge(), c.personnes(c.mission_suivante()))
-    return {"masse": b["masse"], "energie": b["energie_produite"] - b["energie_utilisee"], "froid": b["evacuation"] - b["chaleur"], "g": round(b["acceleration"] / 9.81, 4), "air": b["air"], "couchages": b["couchages"], "autonomie": b["autonomie"]}
+    return {"masse": b["masse"], "energie": b["energie_produite"] - b["energie_utilisee"] + b["energie_reglable"], "froid": b["evacuation"] - b["chaleur"], "g": round(b["acceleration"] / 9.81, 4), "air": b["air"], "couchages": b["couchages"], "autonomie": b["autonomie"]}
 
 
 def _comparer(avant, apres):

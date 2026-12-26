@@ -172,8 +172,8 @@ def ecran_etat(c):
         f"Jour {c.jour}, {'en route' if c.mission else 'à quai : ' + c.lieu}   {c.capitaine['nom']}, {c.titre()}",
         f"Caisse du vaisseau {c.credits} cr. ({c.budget() - c.paie_du_vaisseau():+} par mois" + (f", dette {c.dette}" if c.dette else "") + (f", paies en retard {c.arrieres}" if c.arrieres else "") + f")   Votre épargne {c.capitaine['epargne']} cr.",
         f"Crédits relationnels : {rel}",
-        f"Masse {b['masse']} t   Énergie {b['energie_utilisee']}/{b['energie_produite']}   Chaleur {b['chaleur']}/{b['evacuation']}"
-        f"   Vivres {c.autonomie(c.mission_suivante())} j   Ergols {b['ergols']} j",
+        f"Masse {b['masse']} t   Énergie {b['energie_utilisee'] - b['energie_reglable']}/{b['energie_produite']}" + (f" (moteurs {b['energie_reglable']}, sur le reste)" if b["energie_reglable"] else "") + f"   Chaleur {b['chaleur']}/{b['evacuation']}"
+        f"   Vivres {c.autonomie(c.mission_suivante())} j   " + (", ".join(f"{n:.0f} t {PR.CARBURANTS[k]}" for k, n in b["carburants"].items() if n) if b["energie_reglable"] else f"Ergols {b['ergols']} j"),
         f"Stock : {stock}",
     ]
     if c.travaux:
