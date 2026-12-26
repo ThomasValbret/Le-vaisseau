@@ -9,7 +9,7 @@ Ce module n'importe ni la carrière, ni le catalogue de *La Parole*, ni Qt.
 """
 
 from itertools import product
-from math import isfinite
+from math import ceil, isfinite
 
 PAS_REGION = 2.0
 PAS_CONSTRUCTION = 0.5
@@ -108,3 +108,39 @@ def etat_region(plan, case):
     if getattr(plan, "regions_inconnues", None) and case in plan.regions_inconnues:
         return "inconnue"
     return "absente"
+
+
+def cellules_emprise(dimensions_m, pas=PAS_CONSTRUCTION):
+    """Nombre d'adresses occupées par un objet, selon ses dimensions propres."""
+    pas = _fini_positif(pas, "Pas de placement")
+    dims = tuple(float(x) for x in dimensions_m)
+    if len(dims) != 3 or not all(isfinite(x) and x > 0 for x in dims):
+        raise ValueError("Dimensions d'emprise invalides")
+    return tuple(max(1, int(ceil(d / pas - 1e-12))) for d in dims)
+
+
+def adresses_emprise(origine, dimensions_m, pas=PAS_CONSTRUCTION):
+    """Adresses couvertes par une instance unique. L'objet n'est pas recopié."""
+    nx, ny, nz = cellules_emprise(dimensions_m, pas)
+    ox, oy, oz = (int(x) for x in origine)
+    return [(ox + i, oy + j, oz + k) for i in range(nx) for j in range(ny) for k in range(nz)]
+
+
+def cable_occupe_volume(diametre_m, pas=PAS_CONSTRUCTION):
+    """Un câble plus fin que le pas n'occupe pas un cube plein."""
+    return float(diametre_m) >= float(pas)
+
+
+def collision_emprises(a, b):
+    return bool(set(a) & set(b))
+
+
+def occupation_possible(existantes, candidate, plein=True):
+    """Plusieurs éléments fins peuvent partager une adresse. Un volume plein non."""
+    if not plein:
+        return True
+    pris = set()
+    for adresses, occupe_plein in existantes:
+        if occupe_plein:
+            pris.update(adresses)
+    return not (pris & set(candidate))

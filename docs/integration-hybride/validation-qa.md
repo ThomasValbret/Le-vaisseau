@@ -138,6 +138,13 @@ Sur le code local de `cursor/construction-materielle-ec88`, après le point de r
 
 La suite complète n'a pas été relancée. Le voyage long n'a pas été relancé : le vol n'a pas changé de loi.
 
+Après emprises, pose payée et traversées, sur le code local suivant `3d7c871` :
+
+- `tests.test_construction` : 21 essais, succès ;
+- construction, extensibilité, spatial, parois, simulation, effort, deux sauvegardes hybrides : 77 essais, succès.
+
+La CI de la PR 42 n'est pas encore un verdict. La suite complète n'a pas été relancée.
+
 ## Non vérifié
 
 - Playtest humain.

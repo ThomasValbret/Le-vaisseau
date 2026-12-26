@@ -101,6 +101,7 @@ Voir `performances.md`. Avant : 26,4 s profilées pour 30 minutes de jeu. Après
 - La suite complète n'a pas été rejouée.
 - `test_un_pas_trop_cher_finit_par_passer` échoue déjà au point de reprise : un pas vers le vide reste refusé tant que le marcheur respire.
 - Les réseaux détaillés n'existent qu'après pose d'un segment. Le départ n'invente pas de câbles.
+- `raccorder` enregistre un port. Relier deux ports reste une commande distincte.
 
 ## Tâches reportées
 

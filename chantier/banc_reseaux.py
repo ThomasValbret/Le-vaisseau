@@ -28,6 +28,19 @@ def exemple_reservoir_vanne():
     }
 
 
+def exemple_treuil_conteneur():
+    """Un treuil déplace un conteneur. La réaction reste sur le support : l'ensemble fermé n'accélère pas."""
+    force = 200.0
+    masse_conteneur = 400.0
+    masse_support = 1000.0
+    return {
+        "force_conteneur": force,
+        "force_support": -force,
+        "acceleration_conteneur": force / masse_conteneur,
+        "acceleration_ensemble": (force - force) / (masse_conteneur + masse_support),
+    }
+
+
 def exemple_consommateur_alimente():
     reseau = Reseau()
     source = reseau.ajouter_port("source", "electricite", debit_max=10.0)

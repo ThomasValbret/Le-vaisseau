@@ -76,6 +76,14 @@ class Grille(unittest.TestCase):
         self.assertEqual(ESP.etat_region(p, (9, 9, 9)), "absente")
         self.assertFalse(ESP.region_chargee(p, (9, 9, 9)))
 
+    def test_un_objet_de_plusieurs_metres_couvre_plusieurs_adresses(self):
+        self.assertEqual(ESP.cellules_emprise((2.0, 1.0, 0.4)), (4, 2, 1))
+        adresses = ESP.adresses_emprise((0, 0, 0), (2.0, 1.0, 0.4))
+        self.assertEqual(len(adresses), 8)
+        self.assertFalse(ESP.cable_occupe_volume(0.008))
+        self.assertTrue(ESP.occupation_possible([(adresses, True)], [(0, 0, 0)], plein=False))
+        self.assertFalse(ESP.occupation_possible([(adresses, True)], [(0, 0, 0)], plein=True))
+
     def test_la_masse_ne_change_pas_a_l_ouverture(self):
         c = Carriere()
         avant = PA.masse_carriere_t(c)
@@ -94,6 +102,9 @@ class Reseaux(unittest.TestCase):
         self.assertTrue(elec["avant"])
         self.assertFalse(elec["apres"])
         self.assertLess(elec["diametre_m"], 0.5)
+        treuil = BANC.exemple_treuil_conteneur()
+        self.assertEqual(treuil["acceleration_ensemble"], 0.0)
+        self.assertGreater(treuil["acceleration_conteneur"], 0.0)
 
     def test_deux_objets_proches_ne_sont_pas_raccordes(self):
         r = Reseau()
@@ -106,13 +117,50 @@ class Reseaux(unittest.TestCase):
         B3.ouvrir(c)
         avant = PA.masse_carriere_t(c)
         case = next(iter(c.vaisseau.cases))
+        from chantier import quarts as Q
+        Q.activer(c)
+        c, texte, _ = executer(c, f"traversee poser {case[0]},{case[1]} est")
+        self.assertIn("posée", texte)
         c, texte, _ = executer(c, f"conduite poser {case[0]},{case[1]} est")
         self.assertIn("posée", texte)
-        self.assertGreater(PA.masse_carriere_t(c), avant)
+        self.assertTrue(c.bord3d.plan.reseaux.segments)
+        self.assertGreater(PA.masse_reseaux_kg(c.bord3d.plan), 0)
+        self.assertLess(c.stock["acier"], 20.0)
         sauve = c.exporter()
         reprise = Carriere.importer(sauve)
         self.assertTrue(reprise.vie.get("reseaux", {}).get("segments"))
         self.assertAlmostEqual(PA.masse_carriere_t(reprise), PA.masse_carriere_t(c), places=3)
+
+    def test_une_coque_refuse_la_conduite_sans_traversee(self):
+        from chantier import quarts as Q
+        c = Carriere()
+        Q.activer(c)
+        B3.ouvrir(c)
+        case = None
+        face = None
+        for region, cell in c.bord3d.plan.cases.items():
+            for s in cell.surfaces:
+                if s.sorte == "coque":
+                    case, face = region, tuple(s.normale)
+                    break
+            if case:
+                break
+        self.assertIsNotNone(case)
+        with self.assertRaises(ValueError):
+            B3.poser_infrastructure(c, "conduite", case, face)
+
+    def test_sans_composant_la_pose_est_refusee_sans_effet(self):
+        from chantier import objets_bord as OB
+        from chantier import quarts as Q
+        c = Carriere()
+        Q.activer(c)
+        B3.ouvrir(c)
+        OB.consommer(c, "composants", 999)
+        avant = dict(c.vie.get("reseaux") or {})
+        case = next(iter(c.vaisseau.cases))
+        with self.assertRaises(ValueError):
+            B3.poser_infrastructure(c, "cable", case, "est")
+        self.assertEqual(c.vie.get("reseaux") or {}, avant)
 
     def test_un_cable_coupe_isole_le_consommateur(self):
         c = Carriere()

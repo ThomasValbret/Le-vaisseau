@@ -75,8 +75,25 @@ class Reseau:
             "etat": int(etat),
             "ouvert": True,
             "contenu_kg": 0.0,
+            "adresse": None,
+            "region": None,
+            "traversee": sorte == "traversee",
         }
         return uid
+
+    def placer(self, uid, adresse, region=None):
+        if uid not in self.segments:
+            raise ValueError("Segment inconnu")
+        self.segments[uid]["adresse"] = tuple(int(x) for x in adresse)
+        if region is not None:
+            self.segments[uid]["region"] = tuple(region)
+
+    def traversee_presente(self, region):
+        region = tuple(region)
+        for seg in self.segments.values():
+            if seg.get("traversee") and seg["etat"] >= 300 and tuple(seg.get("region") or ()) == region:
+                return True
+        return False
 
     def relier(self, a, b):
         """Liaison directe enregistrée. Pas de tuyau fictif de longueur nulle."""

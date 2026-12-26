@@ -32,6 +32,12 @@ Le noyau `ThomasValbret/noyau-universel` à `1818e764` est documentaire. Aucune 
 - Force demandée ≠ force obtenue.
 - Un remplaçant devra garder `Effort` et la consommation réelle d'ergols.
 
+## Travail et pose — M2
+
+- La pose consomme composants, matière et crédits, ou refuse sans effet partiel.
+- Au port, le segment est posé. En mission, le travail reste dans `vie["travaux_reseau"]`.
+- Une coque exige une traversée. `raccorder` enregistre un port sans liaison automatique.
+
 ## Santé — non migrée
 
 - Fournisseur : `chantier/sante.py`. Hors de cette adoption.
