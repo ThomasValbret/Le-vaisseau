@@ -1083,6 +1083,8 @@ class Carriere:
         """Le port prévu ne nous recevra plus : on change de route et l'on perd l'indemnité."""
         m = self.mission
         m["contenu"] = {**m["contenu"], "id": "libre", "vers": lieu, "indemnite": 0, "etapes": list(m["contenu"]["etapes"][:m["etape"] + 1])}
+        if "voyage" in (self.vie.get("quarts") or {}):
+            (self.vie.get("solaire") or {}).pop("passage", None)   # on ne s'arrête plus là où l'on allait
         self.noter(f"Changement de route : {lieu}.")
         return f"Le port prévu ne vous recevra plus. Cap sur {lieu}."
 
@@ -1294,15 +1296,35 @@ class Carriere:
             jours = etapes[m["etape"]]["approche"]
         elif m["jours"] == 0 and etapes[m["etape"]]["moment"] == "route":
             jours = m["duree"] // 2
+        but = "arrivee" if fini or etapes[m["etape"]]["moment"] == "arrivee" else "passage" if etapes[m["etape"]].get("approche") else "route"
+        reprise = m.pop("reprise", None)
+        if reprise:  # le bord s'est soulevé avant cette étape : on finit le chemin
+            jours = max(1, jours) if but == "arrivee" else reprise["jours"]
         if jours and "quarts" in self.vie:  # le temps continu fera la route, puis appellera _parvenir
-            but = "arrivee" if fini or etapes[m["etape"]]["moment"] == "arrivee" else "passage" if etapes[m["etape"]].get("approche") else "route"
             self.vie["quarts"]["voyage"] = {"jours": jours, "fini": fini, "but": but}
             return
-        self._route(jours)
+        while jours > 0:
+            jours -= 1
+            self._route(1)
+            if jours and self.gronder(jours, but):
+                return
         if fini:
             self._terminer()
         else:
             PAS.plaideurs(self)
+
+    def gronder(self, jours, but):
+        """Le bord peut vous interrompre en plein trajet : voir allegeance.py. jours : ce qu'il restait avant l'étape suivante."""
+        crise = A.en_route(self)
+        if not crise:
+            return False
+        m = self.mission
+        etapes, i = m["contenu"]["etapes"], m["etape"]
+        m["contenu"] = {**m["contenu"], "etapes": [*etapes[:i], crise, *etapes[i:]]}
+        m["reprise"] = {"jours": jours, "but": but}
+        if "quarts" in self.vie:
+            self.vie["quarts"]["voyage"] = None
+        return True
 
     def _parvenir(self):
         """Fin d'un trajet joué minute par minute."""
@@ -1419,6 +1441,11 @@ class Carriere:
         if doute:
             self.noter(doute)
         gagne = round(m["indemnite"] * (1 + self.effet("commerce")) * P.indemnite(self) * part * (1 - T.manque(self)))
+        retenue = A.retenue(self)
+        if retenue and gagne:
+            gagne = round(gagne * (1 - retenue))
+            self.relations[A.servi(self)] -= 2
+            self.noter(f"L'équipage a raconté son voyage sur le quai. {round(100 * retenue)} % de l'indemnité sont retenus, et l'on parle de vous.")
         self.encaisser(gagne)
         P.escale(self)
         F.controler(self)
@@ -1463,7 +1490,7 @@ class Carriere:
             modele, epave = self.mission["epave"]
             F.ranger(self, modele, Vaisseau.importer(epave), "bord")
             self.noter(f"Amarré à quai : {F.nom(modele).lower()}. Il est à vous, et il y a de quoi réparer.")
-        eclat = self.mission.get("eclat") and m.get("niveau", self.rang) >= self.rang - 1  # un exploit trop facile ne compte plus
+        eclat = self.mission.get("eclat") and not retenue and m.get("niveau", self.rang) >= self.rang - 1  # un exploit trop facile ne compte plus
         self.mission = None
         self.vie.pop("g_valides", None)
         self.vie.pop("corps_g", None)

@@ -236,6 +236,8 @@ def avis(c, nom, choix):
 
 
 def _ouverts(c):
+    if c.etape().get("prive"):   # ce qui se dit porte fermée ne se plaide pas
+        return []
     return [(i, x) for i, (x, obstacle) in enumerate(c.choix()) if not obstacle]
 
 

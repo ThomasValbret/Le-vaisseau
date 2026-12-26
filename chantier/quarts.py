@@ -1284,7 +1284,9 @@ def _jour(c):
         c._route(1)
         voyage["jours"] -= 1
         q["faits"] = {}
-        if voyage["jours"] <= 0:
+        if c.gronder(max(1, voyage["jours"]), voyage.get("but", "arrivee")):
+            pass   # le trajet reprendra après votre décision
+        elif voyage["jours"] <= 0:
             from . import bord3d as B3
             if voyage.get("but") == "passage" and "passage" in (c.vie.get("solaire") or {}):
                 voyage["jours"] = 1   # on n'y est pas encore
@@ -1304,10 +1306,13 @@ def _jour(c):
             OB.ravitailler(c, plan)
             from . import bord3d as B3
             B3.renouveler_air(c)
-    r += [_evenement("journal", t) for _, t in c.journal[avant:]]
+    rappel = c.allegeance.pop("rappel", None)
+    r += [_evenement("journal", t) for _, t in c.journal[avant:] if t != rappel]
     for n, p in c.equipage.items():
         if INF.malade(c, n) and n not in blesses:
             r.append(_evenement("blesse", f"{n} est blessé·e ou malade.", n, q["gens"].get(n), pause=True))
+    if rappel:
+        r.append(_evenement("alerte", rappel, pause=True))
     if c.mission and c.etape():
         r.append(_evenement("decision", "On attend votre décision.", pause=True))
     elif voyage and not c.mission:
