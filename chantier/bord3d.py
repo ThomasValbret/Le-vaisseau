@@ -34,6 +34,7 @@ from societe import orbites as R
 UA = 149597870700.0
 
 PAS_CALME = 300.0  # secondes : hors incendie et fuite, un pas de cinq minutes de jeu
+PAS_LARGE = 1800.0  # rien ne presse : à quai, ou des mois durant avec un moteur faible, une demi-heure suffit
 
 
 def coupe_du_pont(plan):
@@ -509,19 +510,24 @@ def _omega_attitude(sim, direction, avant=None, taux=0.035, pas=1.0):
 
 def _cap_a_prendre(c):
     """Angle, en radians, entre l'axe de poussée et la direction de rendez-vous."""
-    direction = direction_poussee(c)
-    if getattr(c, "bord3d", None) is None or direction is None or consigne_poussee(c) < POUSSEE_MINI:
+    if getattr(c, "bord3d", None) is None:
         return 0.0
-    return _angle_poussee(c, direction)
+    with c.bord3d.fige():
+        direction = direction_poussee(c)
+        if direction is None or consigne_poussee(c) < POUSSEE_MINI:
+            return 0.0
+        return _angle_poussee(c, direction)
 
 
 def _pas_de_vol(c, reste):
     """Durée du prochain pas : fine en manœuvre et en approche, longue quand le cap est tenu."""
     sim = c.bord3d
-    h = min(PAS_CALME, reste)
     pousse = any(p.gaz > 0 for p in sim.vol.propulseurs) or any(norme(e.force()) > 1e-12 for e in sim.vol.efforts)
     cap, omega = _cap_a_prendre(c), norme(sim.vol.omega)
     lent = (c.vie.get("solaire") or {}).get("arrivee") is not None   # un moteur faible tourne le vaisseau en un quart d'heure
+    h = min(PAS_CALME, reste)
+    if (lent or not c.mission) and (omega * PAS_LARGE < 0.005 if pousse or cap else omega <= 2e-4):
+        h = min(PAS_LARGE, reste)   # la coque ne tourne presque pas, et rien n'arrive plus vite que cela
     if cap > 0.06 or omega > 0.004:
         h = min(h, min(20.0, max(2.0, 0.02 / max(omega, 1e-9))) if lent else 2.0)
     elif cap > 0.02 or omega > 0.0005:
@@ -835,6 +841,9 @@ def projeter_degats(c, reconcilier=True):
     sim = getattr(c, "bord3d", None)
     if sim is None:
         return
+    ici = {}
+    for machine in sim.machines.values():
+        ici.setdefault(tuple(machine.case), []).append(machine)
     for case, d in c.vaisseau.cases.items():
         p = case_volume(c, case)
         if p is None or p not in sim.plan.cases:
@@ -846,8 +855,8 @@ def projeter_degats(c, reconcilier=True):
         equipement = d.get("equipement")
         if not equipement:
             continue
-        for machine in sim.machines.values():
-            if tuple(machine.case) == tuple(p) and machine.objet.type == equipement["type"]:
+        for machine in ici.get(tuple(p), ()):
+            if machine.objet.type == equipement["type"]:
                 machine.objet.etat = equipement["etat"]
     if reconcilier:
         sim.reconcilier()
@@ -942,7 +951,7 @@ def reconstruire(c, tours=None):
     vol = _vol(c, plan)
     sim = Simulation3D(plan, vol, _stocks(c) if ancien is None else dict(ancien.stocks))
     sim.besoins_externes = True
-    sim.pas_max = PAS_CALME
+    sim.pas_max = PAS_LARGE
     effets = dict(getattr(c.vaisseau, "effets", None) or {})
     if effets:
         sim.appliquer_technologies(effets)
@@ -983,7 +992,7 @@ def ouvrir(c, sauve=None):
         except (KeyError, TypeError, ValueError) as erreur:
             raise ValueError("Le bord physique de cette sauvegarde est illisible : " + str(erreur)) from erreur
         sim.besoins_externes = True
-        sim.pas_max = PAS_CALME
+        sim.pas_max = PAS_LARGE
         c.bord3d = sim
         c.cases3d = correspondance(c.vaisseau)
         c.cases_chantier = {tuple(p): k for k, p in c.cases3d.items()}
@@ -1287,6 +1296,12 @@ POUSSEE_MINI = 5e-5   # g : sous ce seuil, le moteur s'arrête. Un moteur ioniqu
 
 
 def _consigne(c, pas=1.0):
+    with c.bord3d.fige():
+        _commander(c, pas)
+
+
+def _commander(c, pas):
+    """Règle les moteurs pour le prochain pas."""
     sim = c.bord3d
     if not c.mission:
         if sim.mode != "manuel" or any(p.gaz for p in sim.vol.propulseurs):
@@ -1435,7 +1450,7 @@ def exporter(c):
         return None
     d = c.bord3d.exporter()
     d["besoins_externes"] = True
-    d["pas_max"] = PAS_CALME
+    d["pas_max"] = PAS_LARGE
     return d
 
 

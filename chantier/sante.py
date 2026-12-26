@@ -1042,7 +1042,8 @@ def _evoluer_cerveau(p):
 
 
 def _evoluer_oxygene(p):
-    cap = _capacites(p)
+    # Seuls le souffle et le sang comptent ici, et cette ligne se joue à chaque minute de chaque corps.
+    cap = {"respiration": int(round(_borne(_respiration(p)))), "circulation": int(round(_borne(_circulation(p))))}
     contexte = _effets_contexte(p)
     cible = (p["apport_o2"] * cap["respiration"] * cap["circulation"]
              * contexte["transport_o2"] / (ECHELLE * ECHELLE))

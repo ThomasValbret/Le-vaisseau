@@ -142,6 +142,15 @@ class Travailler(unittest.TestCase):
         Q.avancer(c, 90)
         self.assertEqual(set(c.vie["quarts"]["faits"]), {"menage"})
 
+    def test_ce_qui_a_trop_attendu_passe_devant(self):
+        c = neuve(False)
+        Q.affecter(c, "Pavel", ["cuisine", "inventaire"])
+        c.partir()
+        c.vie["retards"]["inventaire"] = 60   # l'intendance perdrait des vivres
+        Q.avancer(c, 300, Q.PAS_MAX)
+        self.assertGreater(c.vie["quarts"]["faits"].get("inventaire", 0), 0)
+        self.assertGreater(c.vie["quarts"]["faits"].get("cuisine", 0), 0)   # puis l'ordre du capitaine reprend
+
     def test_la_proposition_du_second_ne_change_rien_avant_l_accord(self):
         c = neuve(False)
         avant = json.dumps(c.vie["quarts"])
@@ -173,7 +182,7 @@ class Voyager(unittest.TestCase):
         self.assertIsNone(c.etape())
         self.assertEqual(c.mission["jours"], 0)
         while not c.etape():
-            evenements = Q.avancer(c, 1440)
+            evenements = Q.avancer(c, 1440, Q.PAS_MAX)   # quatorze jours jusqu'à la Lune : comme la page en accéléré
         self.assertTrue(evenements[-1]["pause"])
         jour, minute = c.jour, c.vie["quarts"]["minute"]
         self.assertEqual(Q.avancer(c, 100)[0]["type"], "decision")
