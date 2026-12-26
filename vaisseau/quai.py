@@ -5,13 +5,15 @@ from functools import lru_cache
 from chantier import commandement as COM
 from chantier import contenu as C
 from chantier import flotte as F
+from chantier import pieces as PI
+from chantier import vues as VU
 from chantier.vaisseau import Interdit, case, de_tuile, recette
 
 FAMILLES = {
     "Coque et ponts": ("coque", "cloison", "porte", "sas", "pont", "chassis"),
     "Vivre à bord": ("couchette", "dortoir", "cabine", "chambre_commandant", "cuisine", "sanitaires", "carre", "salle_repos", "alcove", "medical", "cuve_g", "recycleur", "reserve_oxygene", "reserve_eau", "recycleur_eau", "vestiaire", "soute", "serre"),
     "Commander et travailler": ("pilotage", "commandement", "transmissions", "archive", "atelier", "capteur", "automate", "navette", "hangar"),
-    "Énergie et chaleur": ("reacteur", "reacteur_fission", "centrale", "condensateurs", "coeur_antimatiere", "radiateur"),
+    "Énergie et chaleur": ("reacteur", "reacteur_fission", "centrale", "batteries", "condensateurs", "coeur_antimatiere", "radiateur"),
     "Se défendre": ("poste_tir", "arme", "lance_missiles", "antimissile", "bouclier", "armurerie", "baie_intrusion"),
 }
 APPORTS = {"energie": "énergie {:+}", "energie_moteurs": "énergie des moteurs {:+}", "evacue": "évacue {} de chaleur", "chaleur": "chauffe de {}", "poussee": "poussée {} kN", "jet": "poussée {} kN", "lateral": "translation {} kN",
@@ -43,7 +45,7 @@ def _palette(c):
             tonnes, composants = recette(k, m)
             manque = _refus(c, k, m)
             matieres.append({"cle": m, "nom": C.MATERIAUX[m]["nom"], "refus": manque, "prix": round(tonnes * c.prix(m) + composants * c.prix_composant()), "tonnes": tonnes, "heures": None if manque else round(c._heures(k, m), 1)})
-        r.setdefault(famille(k), []).append({"cle": k, "nom": t["nom"], "effet": ", ".join(x.format(t[g]) for g, x in APPORTS.items() if t.get(g)),
+        r.setdefault(famille(k), []).append({"cle": k, "nom": t["nom"], "fonction": PI.fiche(k).fonction, "fiche": PI.decrire(PI.fiche(k))[1:], "effet": ", ".join(x.format(t[g]) for g, x in APPORTS.items() if t.get(g)),
                                              "place": "contre la coque, dehors" if t["lieu"] == "exterieur" else "sol ou paroi" if t["couche"] == "structure" else "sur un pont", "matieres": matieres})
     return [{"nom": n, "tuiles": r[n]} for n in (*FAMILLES, "Moteurs et réservoirs", "Autres") if n in r]
 
@@ -57,12 +59,14 @@ def _comparer(avant, apres):
     return [{"nom": nom, "unite": u, "avant": avant[k], "apres": apres[k], "mal": k in ("energie", "froid") and apres[k] < 0} for k, nom, u in BILAN]
 
 
-def chantier(c):
-    """La palette, ce qui est commandé, et ce que cela change."""
+def chantier(c, vue=None):
+    """La palette, ce qui est commandé, et ce que cela change. vue : « thermique » ou « electrique », pour colorer le plan."""
     prevu, estime = c.prevu(), c.estimer() if c.travaux else None
     return {"refus": COM.droit(c, "chantier"), "niveau": C.LIEUX[c.lieu]["niveau"], "lieu": c.lieu, "palette": _palette(c), "cale": [prevu.largeur, prevu.hauteur], "etages": prevu.etages,
-            "travaux": [{"case": list(de_tuile(t)), "action": t["action"], "nom": C.TUILES[t["type"]]["nom"] if t.get("type") else ""} for t in c.travaux if "x" in t],
+            "vue": vue and {"quoi": vue, **VU.vue(c, vue, prevu if c.travaux else None)},
+            "travaux": [{"case": list(de_tuile(t)), "action": t["action"], "nom": C.TUILES[t["type"]]["nom"] if t.get("type") else "Blindage" if t["action"] == "blinder" else ""} for t in c.travaux if "x" in t],
             "nombre": len(c.travaux), "jours": estime, "bilan": _comparer(_bilan(c, c.vaisseau), _bilan(c, prevu)), "problemes": prevu.problemes(c.personnes(c.mission_suivante())) if c.travaux else [],
+            "plaques": {"materiaux": {k: m["nom"] for k, m in C.MATERIAUX.items() if not m["techno"] or c.technos[m["techno"]] != C.INCONNU}, "mini": PI.MM[0], "maxi": PI.MM[1]},
             "stock": {C.MATERIAUX[k]["nom"]: round(n, 1) for k, n in c.stock.items() if n}}
 
 
@@ -96,6 +100,12 @@ def travailler(c, d):
             del c.travaux[avant:]
             raise
         return f"À démonter : {len(cases)} tuile(s)."
+    if faire == "blinder":
+        mm = d.get("mm", 50)
+        if isinstance(mm, bool) or not isinstance(mm, int):
+            raise Interdit("L'épaisseur se donne en millimètres.")
+        r = c.blinder(PI.parois(p, cases), d.get("materiau", "acier"), mm)
+        return f"Plaques de {mm} mm : {r['tuiles']} paroi(s), {r['tonnes']} t, {r['cout']} crédits, {round(r['heures'])} heures de travail." if mm else f"Plaques à démonter : {r['tuiles']} paroi(s)."
     if faire != "poser":
         raise Interdit("Demande inconnue.")
     t = C.TUILES.get(d["tuile"]) or {}

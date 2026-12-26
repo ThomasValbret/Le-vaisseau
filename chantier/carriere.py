@@ -41,6 +41,7 @@ from . import occasions as OC
 from . import personnel as P
 from . import passes as PAS
 from . import personnes as PE
+from . import pieces as PI
 from . import psyche as PSY
 from . import plis as PL
 from . import propulsions as PR
@@ -340,7 +341,16 @@ class Carriere:
                 raise Interdit(f"Technologie inconnue : {TECHNOS[techno].nom}.")
             if techno and self.technos[techno] == C.UTILISE and niveau < 3:
                 raise Interdit(f"{TECHNOS[techno].nom} : l'équipage ne la comprend pas encore, il faut un chantier de niveau 3.")
-        requis = max(t["niveau"], m["niveau"])
+        self._verifier_niveau(max(t["niveau"], m["niveau"]))
+
+    def _verifier_matiere(self, materiau):
+        m = C.MATERIAUX[materiau]
+        if m["techno"] and self.technos[m["techno"]] == C.INCONNU:
+            raise Interdit(f"Technologie inconnue : {TECHNOS[m['techno']].nom}.")
+        self._verifier_niveau(m["niveau"])
+
+    def _verifier_niveau(self, requis):
+        niveau = C.LIEUX[self.lieu]["niveau"]
         if niveau < requis:
             raise Interdit(f"Chantier de niveau {requis} nécessaire ; {self.lieu} est au niveau {niveau}.")
 
@@ -402,6 +412,37 @@ class Carriere:
         t = C.TUILES[type_]
         return ceil(nombre * (C.INFLUENCE_PIECE[t["couche"]] * (1 + t.get("rang", 0))) - 1e-9) if self.onu else 0
 
+    def blinder(self, cases, materiau="acier", mm=50):
+        """Commande des plaques de blindage sur des parois : elles s'ajoutent à ce qui est là. 0 mm les démonte."""
+        self._a_quai()
+        if refus := COM.droit(self, "chantier"):
+            raise Interdit(refus)
+        if materiau not in C.MATERIAUX:
+            raise Interdit(f"Matériau inconnu : {materiau}.")
+        if mm and not PI.MM[0] <= mm <= PI.MM[1]:
+            raise Interdit(f"Une plaque a de {PI.MM[0]} à {PI.MM[1]} mm d'épaisseur.")
+        self._verifier_matiere(materiau)
+        v, taches = self.prevu(), []
+        for c in dict.fromkeys(cases):
+            s = v.cases.get(c, {}).get("structure")
+            if not s or s["type"] == "echelle":
+                raise Interdit("Une plaque se fixe sur une coque, une cloison, un pont, une porte ou un sas.")
+            voulu = {"materiau": materiau, "mm": mm} if mm else None
+            if s.get("blindage") != voulu:
+                tonnes = PI.blindage(materiau, mm).masse / 1000 if mm else 0.0
+                taches.append({"action": "blinder", **reperes(c), "blindage": voulu, "tonnes": round(tonnes, 3), "reste": round(2 + 1.5 * tonnes, 1)})
+        if not taches:
+            raise Interdit("Ces plaques sont déjà en place." if mm else "Aucune plaque à démonter ici.")
+        tonnes = sum(t["tonnes"] for t in taches)
+        manque = max(0.0, tonnes - self.stock[materiau])
+        cout = round(manque * self.prix(materiau) + 0.499) if manque else 0
+        if cout > self.credits:
+            raise Interdit(f"Il faut {cout} crédits, vous en avez {self.credits}.")
+        self.credits -= cout
+        self.stock[materiau] = round(self.stock[materiau] + manque - tonnes, 3)
+        self.travaux += taches
+        return {"tuiles": len(taches), "tonnes": round(tonnes, 1), "cout": cout, "heures": sum(t["reste"] for t in taches)}
+
     def retirer(self, c):
         self._a_quai()
         tuile = self.prevu().dessus(c)
@@ -441,12 +482,15 @@ class Carriere:
     def annuler(self, combien=None):
         """Abandonne les chantiers non commencés, du dernier au premier ; rend le matériau. combien : au plus, sinon tous."""
         rendus = 0
-        while rendus != combien and self.travaux and self.travaux[-1]["action"] in ("poser", "retirer") and not self.travaux[-1].get("commence"):
+        while rendus != combien and self.travaux and self.travaux[-1]["action"] in ("poser", "retirer", "blinder") and not self.travaux[-1].get("commence"):
             t = self.travaux.pop()
             if t["action"] == "poser":
                 tonnes, composants = recette(t["type"], t["materiau"])
                 self.stock[t["materiau"]] = round(self.stock[t["materiau"]] + tonnes, 3)
                 self.credits += round(composants * self.prix_composant())
+            elif t["action"] == "blinder" and t["blindage"]:
+                m = t["blindage"]["materiau"]
+                self.stock[m] = round(self.stock[m] + t["tonnes"], 3)
             rendus += 1
         return rendus
 
@@ -566,6 +610,12 @@ class Carriere:
             return ancienne
         if t["action"] == "retirer":
             return v.retirer(c)
+        if t["action"] == "blinder":
+            s = v.cases.get(c, {}).get("structure")
+            avant = s and s.pop("blindage", None)
+            if s and t["blindage"]:
+                s["blindage"] = dict(t["blindage"])
+            return {"blindage": avant} if avant else None
         if t["action"] == "reparer" and v.cases.get(c, {}).get(t["couche"]):
             v.cases[c][t["couche"]]["etat"] = 1000
         return None
@@ -586,8 +636,11 @@ class Carriere:
         if self.bord and getattr(self, "bord3d", None) is not None:
             B3.actualiser(self)
         if ancienne:  # on récupère la moitié du matériau
-            tonnes, _ = recette(ancienne["type"], ancienne["materiau"])
-            self.stock[ancienne["materiau"]] = round(self.stock[ancienne["materiau"]] + tonnes / 2, 3)
+            rendus = [(ancienne["materiau"], recette(ancienne["type"], ancienne["materiau"])[0])] if "type" in ancienne else []
+            if ancienne.get("blindage"):
+                rendus.append((ancienne["blindage"]["materiau"], PI.tonnes_blindage(ancienne)))
+            for materiau, tonnes in rendus:
+                self.stock[materiau] = round(self.stock[materiau] + tonnes / 2, 3)
         if t["action"] == "poser" and self.bord:
             self.decouvrir("chantier")
             for techno in {C.TUILES[t["type"]].get("techno"), C.MATERIAUX[t["materiau"]]["techno"]} - {None}:

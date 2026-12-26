@@ -100,6 +100,7 @@ class Jeu:
         self.console = [C.PROLOGUE] if neuf and not existe else []
         self.evenements = []
         self.plan, self.dessin = None, False      # le drone sur la table à dessin, et si l'écran est ouvert
+        self.vue_chantier = None                  # « thermique » ou « electrique » : ce que montre le plan du chantier
         self.vitrine = None                       # « chantier », « flotte », ou le modèle de vaisseau dont on regarde le plan
         self.dernier = 1                          # tuiles du dernier ordre au chantier, pour le défaire d'un coup
         self.onde = None                          # à qui l'on parle à la radio, « » si l'on n'a choisi personne, None si elle est fermée
@@ -226,6 +227,11 @@ class Jeu:
             if quoi not in (None, "chantier", "flotte"):
                 quai.apercu(self.c, quoi)
             self.vitrine = quoi
+            return
+        if d["faire"] == "vue":
+            if d.get("quoi") not in (None, "thermique", "electrique"):
+                raise Interdit("Vue inconnue.")
+            self.vue_chantier = d.get("quoi")
             return
         avant = len(self.c.travaux)
         self._ecrire(quai.travailler(self.c, {**d, "nombre": self.dernier}))
@@ -504,7 +510,7 @@ class Jeu:
         else:
             attend = c.mission_suivante()
             if self.vitrine == "chantier":
-                r["chantier"] = quai.chantier(c)
+                r["chantier"] = quai.chantier(c, self.vue_chantier)
             elif self.vitrine:
                 r["flotte"] = quai.flotte(c)
             r["port"] = {"missions": [{"n": i, "titre": o["titre"], "vers": o["vers"], "ordre": o.get("ordre", ""), "paie": o.get("indemnite", 0), "delai": o.get("delai", 0)} for i, o in enumerate(T.offres(c), 1)],

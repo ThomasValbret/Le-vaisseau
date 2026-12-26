@@ -12,6 +12,9 @@ from . import histoire as H
 from . import objets_bord as OB
 from . import pesanteur as PS
 from . import capacites3d as CAP
+from . import climat as CLI
+from . import courant as CR
+from . import tenues as TN
 from . import plan3d as P3
 from . import conduites as CD
 from . import eau as EAU
@@ -19,7 +22,7 @@ from . import parois as PA
 from . import transferts as TF
 from . import propulsions as PR
 from . import quarts as Q
-from math import atan2, inf, log, pi, radians, sin, sqrt
+from math import atan2, ceil, inf, log, pi, radians, sin, sqrt
 
 from objets.catalogue import OBJETS
 from objets.physique import physique
@@ -144,7 +147,7 @@ def autonomie_air(c):
         return None
     pires = []
     for i, zone in enumerate(sim.zones):
-        gens = sum(sim.zone_case.get(g.case) == i for _, g, _ in sim._vivants())
+        gens = sum(sim.zone_case.get(g.case) == i and n not in sim.en_tenue for n, g, _ in sim._vivants())
         if not gens:
             continue
         recycle = sum(m.service * m.fiche.get("air", 0) for m in sim.machines.values() if sim.zone_case.get(m.case) == i)
@@ -856,7 +859,8 @@ def projeter_degats(c, reconcilier=True):
         if not equipement:
             continue
         for machine in ici.get(tuple(p), ()):
-            if machine.objet.type == equipement["type"]:
+            # Une usure de moins d'un point, prise dans le volume, attend d'en faire un entier.
+            if machine.objet.type == equipement["type"] and not 0 <= equipement["etat"] - machine.objet.etat < 1:
                 machine.objet.etat = equipement["etat"]
     if reconcilier:
         sim.reconcilier()
@@ -876,7 +880,8 @@ def _reprendre_vol(sim, ancien):
     vol.propre = avant.propre
     vol.temps = avant.temps
     vol.ergols = dict(avant.ergols)
-    sim.chaleur = ancien.chaleur
+    sim.chaleur, sim.charge = ancien.chaleur, ancien.charge
+    sim.chaleur_locale, sim.regime, sim.en_tenue = ancien.chaleur_locale, ancien.regime, ancien.en_tenue
     for case, gaz in ancien.gaz.items():
         if case in sim.gaz:
             sim.gaz[case] = tuple(gaz)
@@ -910,7 +915,7 @@ def empreinte_plan(c):
             if not t:
                 continue
             lignes.append((tuple(case) if isinstance(case, (tuple, list)) else case, couche, t.get("type"), t.get("materiau"),
-                           t.get("face"), t.get("config"), t.get("orientation")))
+                           t.get("face"), t.get("config"), t.get("orientation"), *(t.get("blindage") or {}).values()))
     return tuple(lignes)
 
 
@@ -1126,7 +1131,7 @@ def case_volume(c, case):
     return c.cases3d.get(case) or c.cases3d.get(tuple(case[:2]))
 
 
-def pas_volume(c, case):
+def pas_volume(c, case, nom=None):
     """Cases du chantier joignables d'un pas, selon les ouvertures du volume 3D."""
     p = case_volume(c, case)
     sim = getattr(c, "bord3d", None)
@@ -1134,7 +1139,7 @@ def pas_volume(c, case):
         return None
     inverse = getattr(c, "cases_chantier", {})
     voisines = []
-    urgence = not sim.respirable(p)
+    urgence = not sim.respirable(p) or nom in sim.en_tenue
     for d in AXES:
         q = add(p, d)
         if q not in sim.plan.cases:
@@ -1219,6 +1224,9 @@ def synchroniser(c):
         sim = c.bord3d
     else:
         projeter_degats(c, reconcilier=False)
+    if CR.surveiller(c):
+        projeter_degats(c, reconcilier=False)
+    sim.en_tenue = frozenset(TN.portees(c))
     _replacer_gens(c)
     for k, n in _stocks(c).items():
         if k in ("eau",) and k in sim.stocks and not EAU.actif(c):
@@ -1369,17 +1377,21 @@ def _souffle(sim, case):
     return round(1000 * min(1.0, max(0.0, min(oxygene, carbone))))
 
 
-def _oxygene(c):
-    """L'air de la case règle l'apport d'oxygène du corps anatomique."""
+def _oxygene(c, minutes=1.0):
+    """L'air de la case, ou celui de la tenue, règle l'apport d'oxygène du corps anatomique."""
     gens = (c.vie.get("sante") or {}).get("gens") or {}
     if not gens or getattr(c, "bord3d", None) is None:
         return
     from . import sante as SA
-    for nom, p in list(gens.items()):
+    souffles = {}
+    for nom, p in gens.items():
         personne = c.bord3d.plan.gens.get(nom)
-        if personne is None:
+        if personne is None or p.get("decede"):
             continue
-        apport = _souffle(c.bord3d, personne.case)
+        souffles[nom] = _souffle(c.bord3d, personne.case)
+    tenues = TN.avancer(c, minutes, souffles)
+    for nom, apport in souffles.items():
+        p, apport = gens[nom], tenues.get(nom, apport)
         if apport != p["apport_o2"]:
             SA.regler_oxygene(c, nom, apport, int(p["minute"]))
 
@@ -1406,13 +1418,24 @@ def avancer(c, minutes):
             c.noter("Pas physique refusé : " + str(erreur))
             raise
         reste -= h
+        CLI.avancer(c, h)
         integrer_vol(c, h)
         _avancer_travaux_reseau(c, h / 60.0)
     _reprendre_ergols(c)
     if c.bord3d.gaz:
         c.bord3d.stocks["air"] = _air_du_volume(c.bord3d)
     _rapporter(c, avant)
-    _oxygene(c)
+    _oxygene(c, minutes)
+    _rendre_usure(c)
+
+
+def _rendre_usure(c):
+    """Ce que la surchauffe et les régimes forcés ont usé dans le volume revient aux tuiles, qui font autorité."""
+    for m in c.bord3d.machines.values():
+        case = c.cases_chantier.get(tuple(m.case))
+        t = case is not None and c.vaisseau.cases.get(case, {}).get("equipement")
+        if t and t["type"] == m.objet.type and t["etat"] - m.objet.etat >= 1:
+            t["etat"] = ceil(m.objet.etat)
 
 
 def vue(c, connus=None, vues=None):

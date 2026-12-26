@@ -3,11 +3,13 @@
 Une case est (x, y) à l'étage 0 et (x, y, z) au-dessus. L'étage 0 est à la poupe. Voir docs/etages.md.
 """
 from collections import Counter, deque
+from copy import deepcopy
 from math import sqrt
 
 from objets import configurations as CF
 
 from . import contenu as C
+from . import pieces as PI
 
 SEUIL_MARCHE = 300  # sous cet état, une tuile ne remplit plus son rôle
 UA = 1.496e11
@@ -25,6 +27,7 @@ VOISINS = ((1, 0), (-1, 0), (0, 1), (0, -1))
 COTE, HAUTEUR = 2, 2        # mètres : le côté d'une case, la hauteur d'un étage
 COUCHE, TOUR = [-1, 0, 0], [0, 0, 1]  # axe de la poussée : vers la proue d'une coque couchée, ou vers le haut d'une tour
 FACES = ("sol", "plafond", "nord", "est", "sud", "ouest")  # la paroi de la case où un équipement est fixé
+HISTOIRE = ("blindage", "modifs")   # ce que garde l'exemplaire, en plus de son état : voir pieces.py
 MONTEE = 4                  # ce que vaut un étage dans une distance, en cases
 
 
@@ -129,7 +132,7 @@ class Vaisseau:
         return v
 
     def copie(self):
-        v = Vaisseau({c: {k: dict(t) if t else None for k, t in d.items()} for c, d in self.cases.items()},
+        v = Vaisseau({c: {k: deepcopy(t) if t and any(h in t for h in HISTOIRE) else dict(t) if t else None for k, t in d.items()} for c, d in self.cases.items()},
                      self.largeur, self.hauteur)
         v.effets, v.amenagements = dict(self.effets), list(self.amenagements)
         v.debattement = self.debattement
@@ -236,8 +239,9 @@ class Vaisseau:
         tuile = self.dessus(c)
         if not tuile:
             return None
-        resistance = min(950, self._matiere(tuile["materiau"], "resistance") * self.facteur(tuile["type"], "resistance"))
-        perte = int(force * (1000 - resistance) / 1000 * (1 - min(95, C.TUILES[tuile["type"]].get("resistance", 0) * self.facteur(tuile["type"], "resistance")) / 100))
+        # L'épaisseur compte, et les plaques s'ajoutent : voir pieces.py. Une coque sans plaque sert de référence.
+        reste = PI.encaisser(force, tuile, lambda m: self._matiere(m, "resistance") * self.facteur(tuile["type"], "resistance"))
+        perte = int(reste * (1 - min(95, C.TUILES[tuile["type"]].get("resistance", 0) * self.facteur(tuile["type"], "resistance")) / 100))
         tuile["etat"] = max(0, tuile["etat"] - perte)
         return tuile
 
@@ -318,7 +322,7 @@ class Vaisseau:
         return {c for c, d in self.cases.items() if d["structure"] and d["structure"]["type"] == "pont"} - vus
 
     def masse(self):
-        return sum(CF.masse(recette(t["type"], t["materiau"])[0], t.get("config", "fixe")) * (1 + self.effets.get(f"{t['materiau']}.densite", 0) / 100) + C.TUILES[t["type"]]["composants"] * 0.5
+        return sum(CF.masse(recette(t["type"], t["materiau"])[0], t.get("config", "fixe")) * (1 + self.effets.get(f"{t['materiau']}.densite", 0) / 100) + C.TUILES[t["type"]]["composants"] * 0.5 + PI.tonnes_blindage(t)
                    for _, t in self.tuiles()) * self.facteur(None, "masse")
 
     def bilan(self, charge=0.0, personnes=10):
@@ -403,7 +407,7 @@ class Vaisseau:
         for c, t in sorted(self.tuiles(), key=lambda p: (etage(p[0]), p[0][1], p[0][0], C.TUILES[p[1]["type"]]["couche"] == "equipement")):
             f = C.TUILES[t["type"]]
             tuiles.append({**reperes(c), "couche": f["couche"], "type": t["type"], "nom": f["nom"],
-                           "symbole": f["symbole"], "materiau": t["materiau"], "etat": t["etat"], **{k: t[k] for k in ("config", "face") if k in t},
+                           "symbole": f["symbole"], "materiau": t["materiau"], "etat": t["etat"], **{k: t[k] for k in ("config", "face", *HISTOIRE) if k in t},
                            **({"trappe": True} if f["couche"] == "structure" and etage(c) and self.monte(decaler(c, 0, 0, -1)) else {}),  # l'échelle du dessous débouche ici
                            "compartiment": numero.get(c),
                            "franchissable": bool(f.get("passage") or (f["couche"] == "equipement" and f["lieu"] == "interieur" and self.cases[c]["structure"]["type"] == "pont"))})
@@ -422,4 +426,5 @@ class Vaisseau:
             c = de_tuile(t)
             v.placer(c, t["type"], t["materiau"], t.get("config", "fixe"), t.get("face", "sol"))
             v.cases[c][t["couche"]]["etat"] = t["etat"]
+            v.cases[c][t["couche"]].update({k: t[k] for k in HISTOIRE if k in t})
         return v

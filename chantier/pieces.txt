@@ -1,0 +1,107 @@
+# Ce que les fiches des pièces ajoutent à TUILES (contenu.py). Voir pieces.py et docs/pieces.md.
+# type | fonction | m³ occupés | °C supportés | surtension supportée (0 à 1000) | clé=valeur
+# au_local : part de la chaleur laissée dans la pièce ; le reste part par le circuit des radiateurs. 1 si rien n'est dit.
+# accumule : électricité gardée, en unités × heures.   informatique=1 : se met à jour, et donc se pirate.
+# utilise=eau:3,... et produit=... : par heure, à plein service.   contient=... : ce qui n'a pas déjà sa clé dans TUILES.
+# Masse, électricité, chaleur, contenances et performances viennent de TUILES : ne pas les recopier ici.
+
+[structure]
+coque | sépare le bord du vide, et porte les conduites | 1.0 | -150..200 | 1000 |
+cloison | sépare deux pièces : l'air, le feu et la chaleur s'y arrêtent | 0.4 | -150..200 | 1000 |
+porte | ferme une pièce sans l'isoler du bord | 0.8 | -60..90 | 600 |
+echelle | relie deux étages par une trappe étanche | 0.6 | -80..120 | 800 |
+sas | laisse sortir sans vider le bord | 8.0 | -60..90 | 500 |
+pont | sol d'une pièce, et plafond de celle du dessous | 0.3 | -150..200 | 1000 |
+chassis | porte des machines qui se passent d'air | 0.4 | -180..250 | 1000 |
+
+[equipement]
+pilotage | tient le cap et la poussée | 2.0 | 0..45 | 150 | informatique=1
+commandement | rassemble les rapports du bord devant le commandant | 1.8 | 0..45 | 180 | informatique=1
+poste_tir | pointe les armes et suit les menaces | 1.8 | 0..45 | 180 | informatique=1
+transmissions | reçoit, émet et chiffre | 1.5 | 0..45 | 120 | informatique=1
+archive | garde les nouvelles scellées que l'on vient dire en personne | 1.2 | -10..40 | 700 |
+couchette | fait dormir deux personnes | 3.6 | -20..60 | 900 |
+dortoir | fait dormir six personnes | 6.0 | -20..60 | 700 |
+cabine | loge un passager, porte fermée | 6.0 | -20..60 | 600 |
+chambre_commandant | loge le commandant, et lui laisse un bureau | 6.0 | -20..60 | 600 |
+cuisine | réchauffe et sert les rations | 3.0 | -5..60 | 450 |
+sanitaires | douches et toilettes sous vide | 4.0 | 1..60 | 500 |
+carre | réunit l'équipage autour d'une table | 3.0 | -20..60 | 800 |
+salle_repos | occupe ceux qui ne sont pas de quart | 3.0 | -20..60 | 600 |
+alcove | laisse quelqu'un seul un moment | 3.0 | -20..60 | 700 |
+medical | soigne, surveille et opère | 2.5 | 5..40 | 250 | informatique=1
+cuve_g | fait traverser une forte accélération dans un liquide | 5.0 | 5..45 | 400 | contient=liquide_immersion:1600
+recycleur | retire le gaz carbonique et rend de l'oxygène | 2.5 | 0..50 | 350 | informatique=1
+reserve_eau | garde l'eau potable et l'eau usée | 6.5 | 1..80 | 1000 |
+recycleur_eau | filtre et distille l'eau usée | 2.5 | 1..55 | 350 |
+reserve_oxygene | garde l'oxygène sous pression | 2.0 | -120..60 | 1000 |
+vestiaire | garde les tenues d'EVA, les sèche et les recharge | 4.0 | -30..50 | 500 | contient=combinaison:2
+soute | garde les vivres et le matériel | 7.0 | -40..60 | 1000 |
+congelateur | garde ce qui doit rester sous -18 °C | 2.0 | -30..45 | 400 |
+armoire_froide_medicale | garde le sang et les médicaments entre 2 et 8 °C | 1.0 | -5..40 | 400 |
+vivarium | garde vivants plantes et animaux | 3.0 | 10..35 | 400 |
+cuve_cryogenique | garde ce qui doit rester sous -150 °C | 2.0 | -180..45 | 400 |
+coffre_blinde | arrête les rayonnements de ce qu'il garde | 2.0 | -100..200 | 1000 |
+atelier | répare et fabrique les pièces | 4.0 | -10..50 | 500 | informatique=1
+reservoir | garde le deutérium des moteurs à fusion | 7.5 | -255..60 | 1000 |
+reservoir_liquide | garde le méthane et l'oxygène liquides | 7.5 | -185..60 | 1000 |
+reservoir_hydrogene | garde l'hydrogène liquide | 7.5 | -255..60 | 1000 |
+reservoir_gaz | garde les gaz rares des moteurs électriques | 7.5 | -110..60 | 1000 |
+reacteur | produit l'électricité du bord et des moteurs, par fusion | 7.0 | -30..80 | 900 | au_local=0.02 informatique=1
+reacteur_fission | produit l'électricité du bord et des moteurs, par fission | 6.0 | -30..90 | 950 | au_local=0.02
+centrale | produit l'électricité des seuls moteurs | 6.0 | -30..90 | 950 | au_local=0.02
+batteries | garde de l'électricité pour les heures sans réacteur | 2.0 | -20..45 | 600 | accumule=120
+condensateurs | rend d'un coup l'électricité qu'il a gardée | 3.0 | -30..55 | 800 | accumule=20
+coeur_antimatiere | tient l'antimatière loin de tout, et en tire l'énergie | 6.0 | -30..45 | 800 | au_local=0.05 informatique=1
+automate | conduit les machines d'une zone sans équipage | 0.8 | -20..60 | 200 | informatique=1
+hangar | abrite, arme et répare les drones | 7.5 | -60..60 | 500 | informatique=1
+navette | abrite la navette et son berceau | 8.0 | -60..60 | 600 |
+armurerie | garde les armes et les robots d'abordage | 5.0 | -20..50 | 500 |
+baie_intrusion | attaque et défend les réseaux | 2.5 | 0..40 | 120 | informatique=1
+serre | nourrit une personne et sent la terre | 6.0 | 10..35 | 450 |
+bouclier | dévie les particules chargées | 5.0 | -40..60 | 700 | au_local=0.3 informatique=1
+capteur | voit loin : chaleur, radar et lumière | 1.5 | -150..90 | 150 | informatique=1
+radiateur | jette au vide la chaleur du bord : sans lui, tout ce qui chauffe finit par cuire | 2.0 | -200..450 | 1000 |
+moteur | pousse le vaisseau par fusion | 8.0 | -200..500 | 900 | au_local=0
+moteur_plasma | pousse plus fort, avec un plasma plus dense | 8.0 | -200..500 | 900 | au_local=0
+moteur_chimique | pousse très fort et très peu de temps | 7.0 | -180..600 | 1000 | au_local=0
+moteur_nucleaire | pousse en chauffant de l'hydrogène dans un cœur | 7.5 | -200..600 | 1000 | au_local=0
+moteur_ionique | pousse très peu et très longtemps, à l'électricité | 3.0 | -150..250 | 500 | au_local=0
+moteur_hall | pousse plus fort qu'un moteur ionique, avec plus de gaz | 2.5 | -150..250 | 500 | au_local=0
+moteur_magnetoplasma | pousse avec un plasma que tiennent des aimants | 5.0 | -150..250 | 600 | au_local=0
+propulseur_solide | pousse une fois, jusqu'au bout | 6.0 | -40..70 | 900 | au_local=0
+tuyeres_froides | tournent et déplacent le vaisseau avec un jet de gaz | 0.5 | -110..90 | 1000 | au_local=0
+tuyeres_liquides | tournent et déplacent le vaisseau, avec force | 1.0 | -100..300 | 1000 | au_local=0
+tuyeres_electriques | tournent le vaisseau avec très peu de gaz | 0.8 | -120..150 | 400 | au_local=0
+moteur_fragments | pousse avec les éclats de la fission | 8.0 | -200..600 | 900 | au_local=0
+voile_solaire | pousse avec la lumière du Soleil | 6.0 | -200..250 | 900 | au_local=0
+voile_laser | pousse avec un faisceau envoyé d'un port | 6.0 | -200..400 | 700 | au_local=0
+voile_magnetique | freine sur le vent solaire | 6.0 | -250..100 | 700 | au_local=0
+moteur_pulse | pousse par petites explosions de fusion | 8.0 | -200..600 | 900 | au_local=0
+moteur_antimatiere | pousse en annihilant de la matière | 8.0 | -200..600 | 900 | au_local=0
+moteur_sel | pousse avec une eau salée qui entre en fission | 8.0 | -20..600 | 1000 | au_local=0
+plateau_impulsion | encaisse des explosions, et en fait de la poussée | 8.0 | -200..900 | 1000 | au_local=0
+voile_fragments | pousse avec les éclats de fission d'une voile | 6.0 | -200..500 | 700 | au_local=0
+miroir_photons | pousse avec une lumière qui rebondit | 5.0 | -200..200 | 600 | au_local=0
+magnetovoile | pousse avec un faisceau de particules | 6.0 | -250..100 | 700 | au_local=0
+anneau_projectiles | pousse en arrêtant des projectiles tirés d'un port | 8.0 | -200..300 | 700 | au_local=0
+ramasseur | pousse avec les ergols semés sur la route | 8.0 | -200..400 | 800 | au_local=0
+miroir_annihilation | pousse avec la lumière de l'annihilation | 8.0 | -200..900 | 900 | au_local=0
+arme | tire sur ce qui approche | 4.0 | -120..150 | 450 | au_local=0 informatique=1
+lance_missiles | lance des missiles, et garde ceux qui sont prêts | 7.0 | -80..90 | 500 | au_local=0 informatique=1
+antimissile | arrête les missiles avant l'impact | 3.0 | -120..120 | 400 | au_local=0 informatique=1
+
+[blindage]
+plaque | s'ajoute à une paroi et arrête une part des chocs | 0.2 | -150..200 | 1000 |
+
+[objet]
+combinaison | fait respirer une personne dans le vide, dans le froid ou dans un air mort | 0.18 | -120..120 | 700 | contient=oxygene:0.55 autonomie=8 recharge=2 enfiler=10
+
+# matériau | ce qu'il fait | m³ (1) | °C supportés | tenue | conductivite en W/m/K, massique en J/kg/K
+[materiau]
+acier | solide et lourd, conduit le courant | 1 | -40..500 | 400 | conductivite=45 massique=490
+aluminium | léger, passe la chaleur et le courant | 1 | -200..200 | 300 | conductivite=200 massique=900
+regolithe | isole de la chaleur et du courant | 1 | -150..900 | 1000 | conductivite=1 massique=800
+titane | solide à chaud | 1 | -200..550 | 500 | conductivite=20 massique=520
+composite | léger et raide, craint la chaleur | 1 | -150..150 | 700 | conductivite=5 massique=900
+magnetique | retient les bottes | 1 | -40..400 | 400 | conductivite=40 massique=480

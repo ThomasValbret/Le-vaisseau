@@ -78,6 +78,8 @@ TUILES = {
     "reacteur_fission": {"vide": True, "symbole": "x", "nom": "Réacteur à fission", "volume": 2.5, "composants": 10, "heures": 70, "niveau": 3, "energie": 120, "chaleur": 70, "materiaux": ("acier", "titane"), "entretien": 0.2},
     # Sources réservées aux moteurs. « energie_moteurs » ne sert qu'à pousser. Voir machines.py.
     "centrale": {"vide": True, "symbole": "e", "nom": "Centrale de propulsion", "volume": 1.6, "composants": 12, "heures": 70, "niveau": 3, "energie_moteurs": 150, "chaleur": 50, "techno": "fission_compacte", "materiaux": ("acier", "titane")},
+    # « accumule », dans pieces.txt : ce qu'elles gardent quand il reste du courant, et rendent quand il en manque.
+    "batteries": {"vide": True, "symbole": "]", "nom": "Batteries", "volume": 0.4, "composants": 4, "heures": 16, "niveau": 1, "energie": 0, "chaleur": 0, "materiaux": METAUX},
     "condensateurs": {"vide": True, "symbole": "b", "nom": "Banc de condensateurs", "volume": 0.6, "composants": 10, "heures": 30, "niveau": 3, "energie": -5, "chaleur": 4, "techno": "supercondensateurs", "materiaux": METAUX},
     "coeur_antimatiere": {"symbole": "q", "nom": "Cœur à antimatière", "volume": 1.2, "composants": 40, "heures": 140, "niveau": 3, "energie": -20, "chaleur": 30, "techno": "piegeage_antimatiere", "materiaux": ("titane",)},
     "automate": {"vide": True, "symbole": "I", "nom": "Automate de zone", "volume": 0.1, "composants": 6, "heures": 16, "niveau": 2, "energie": -4, "chaleur": 1, "pilote": 8, "materiaux": METAUX},
