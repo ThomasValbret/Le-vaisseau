@@ -265,7 +265,7 @@ const ranger = (id, plus = {}) => homme("ordonner", choisi, {ordre: {quoi: "rang
 let deplace = null;     // la pile dont on choisit la prochaine place sur le plan
 function cale() {
   const o = etat.objets, vrac = o.piles.filter(p => !p.range), par = {}; for (const p of o.piles) (par[p.objet] ||= []).push(p);
-  const r = [el("h2", {textContent: `À bord : ${String(o.tonnes).replace(".", ",")} t de matériel`}), el("p", {textContent: `Vivres pour ${o.jours} jours. Une soute range ${o.litres} litres et ${o.charge} kg.`})];
+  const r = [el("h2", {textContent: `À bord : ${String(o.tonnes).replace(".", ",")} t de matériel`}), el("p", {textContent: `Vivres pour ${o.jours} jours. ${o.air == null ? "L'air se renouvelle" : `Air pour ${o.air} jours`}. Une soute range ${o.litres} litres et ${o.charge} kg.`})];
   if (o.alarmes.length) r.push(el("p", {className: "mal", textContent: "Au feu ! Cliquez la pièce sur le plan pour la vider de son air, si tout le monde en est sorti."}));
   const b = etat.besoins, n = v => v.toLocaleString("fr");
   if (b.dechets) r.push(el("div", {className: "ligne"}, el("span", {style: "flex:1", className: b.dechets > b.place ? "mal" : "", textContent: `Déchets : ${n(b.dechets)} kg, place pour ${n(b.place)} kg.`}), etat.mission ? bouton("Larguer dans l'espace", () => demander({type: "ligne", ligne: "larguer"}), {title: "L'ONU n'aime pas les débris sur les routes."}) : ""));
@@ -391,7 +391,7 @@ function cliquer(x, y) {
   for (const g of ici) r.push(bouton(`Voir ${g.nom}`, () => choisir(g.nom)));
   if (t) { r.push(el("span", {className: "doux", textContent: `${t.nom}, ${pct(t.etat)}`})); const ordre = (quoi, ensuite) => { menu.hidden = true; homme("ordonner", choisi, {ordre: {quoi, case: caseIci(a, b)}, ensuite}); };
     if (rendu.s(a, b)?.franchissable) r.push(bouton(`${choisi} : aller ici`, () => ordre("aller")), bouton(`${choisi} : y aller ensuite`, () => ordre("aller", true)));
-    if (t.etat < 600) r.push(bouton(`${choisi} : réparer`, () => ordre("reparer")), bouton(`${choisi} : réparer ensuite`, () => ordre("reparer", true))); }
+    if (t.etat < (t.type === "recycleur" ? 850 : 600)) r.push(bouton(`${choisi} : réparer`, () => ordre("reparer")), bouton(`${choisi} : réparer ensuite`, () => ordre("reparer", true))); }
   for (const p of etat.objets.piles.filter(p => p.case[0] === a && p.case[1] === b && surEtage(p.case))) r.push(el("span", {className: "doux", textContent: `${p.nom} × ${p.nombre}, ${pct(p.etat)}`}), p.range ? null : bouton(`${choisi} : ranger`, () => { menu.hidden = true; ranger(p.id); }));
   if (etat.objets.alarmes.length) r.push(bouton(`${choisi} : combattre le feu`, () => { menu.hidden = true; homme("ordonner", choisi, {ordre: {quoi: "eteindre"}}); }), bouton("Vider cette pièce de son air", () => { menu.hidden = true; demander({type: "homme", action: "purger", case: caseIci(a, b)}); }));
   menu.replaceChildren(...r.filter(Boolean)); menu.hidden = false; const v = $("vue"), f = rendu.dpr; menu.style.left = Math.max(4, Math.min(v.clientWidth - 238, rendu.px(x) / f + 12)) + "px"; menu.style.top = Math.max(4, Math.min(v.clientHeight - menu.offsetHeight - 6, rendu.py(y) / f + 8)) + "px"; r[0].focus();

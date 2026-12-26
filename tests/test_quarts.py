@@ -118,11 +118,13 @@ class Ordonner(unittest.TestCase):
 
     def test_reparer_en_route_ne_remet_pas_a_neuf(self):
         c = neuve()
-        case, t = next((k, t) for k, t in c.vaisseau.tuiles() if t["type"] == "recycleur")
-        t["etat"] = 350
-        Q.ordonner(c, "Maud", {"quoi": "reparer", "case": case})
-        Q.avancer(c, 600)
-        self.assertEqual(t["etat"], Q.FORTUNE)
+        for type_, attendu in (("recycleur", Q.FORTUNE_AIR), ("capteur", Q.FORTUNE)):
+            with self.subTest(type_):
+                case, t = next((k, t) for k, t in c.vaisseau.tuiles() if t["type"] == type_ and Q.Plan(c).pres(k))
+                t["etat"] = 350
+                Q.ordonner(c, "Maud", {"quoi": "reparer", "case": case})
+                Q.avancer(c, 600)
+                self.assertEqual(t["etat"], attendu)
 
 
 class Travailler(unittest.TestCase):

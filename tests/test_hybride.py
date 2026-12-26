@@ -645,6 +645,106 @@ class Liaison(unittest.TestCase):
         self.assertIn("if o.jouer is not None", texte)
 
 
+class Penuries(unittest.TestCase):
+    """Ce qui manque à bord affaiblit, puis tue. On est prévenu avant, et l'on peut agir."""
+
+    def _partie(self):
+        c = Carriere("trace")
+        c.partir()
+        Q.activer(c)
+        B3.ouvrir(c)
+        c.bord3d.alimenter()
+        return c
+
+    def _air(self, c, jours):
+        for _ in range(int(jours * 24)):
+            c.bord3d._air(3600.0)
+        B3._oxygene(c)
+
+    def _recycleur(self, c):
+        return next((k, t) for k, t in c.vaisseau.tuiles() if t["type"] == "recycleur")
+
+    def _arreter(self, c):
+        self._recycleur(c)[1]["etat"] = 0
+        for m in c.bord3d.machines.values():
+            if m.fiche.get("air"):
+                m.service = 0.0
+
+    def test_un_recycleur_sain_vide_lentement_les_bouteilles(self):
+        c = self._partie()
+        case = next(iter(c.bord3d.plan.gens.values())).case
+        avant, plein = c.bord3d.o2(case), c.bord3d.stock("oxygene")
+        self.assertEqual(plein, B3.capacite_oxygene(c))
+        self._air(c, 100)
+        self.assertGreater(c.bord3d.o2(case), 0.95 * avant)
+        self.assertLess(c.bord3d.stock("oxygene"), 0.7 * plein)
+        self.assertGreater(c.bord3d.stock("oxygene"), 0)
+
+    def test_sans_recycleur_on_faiblit_avant_de_mourir(self):
+        c = self._partie()
+        self._arreter(c)
+        jours = B3.autonomie_air(c)
+        self.assertLess(jours, 20)
+        case = next(iter(c.bord3d.plan.gens.values())).case
+        self._air(c, 0.6 * jours)
+        self.assertTrue(0 < B3._souffle(c.bord3d, case) < 1000)
+        self._air(c, 0.6 * jours)
+        self.assertEqual(B3._souffle(c.bord3d, case), 0)
+
+    def test_l_alerte_arrete_le_jeu_une_fois_par_palier(self):
+        c = self._partie()
+        c.mission["duree"] = 60
+        self.assertEqual(Q._avertir(c), [])
+        self._arreter(c)
+        premiers = Q._avertir(c)
+        self.assertTrue(any("L'air s'épuise" in e["texte"] and e["pause"] for e in premiers))
+        self.assertEqual([e for e in Q._avertir(c) if "L'air s'épuise" in e["texte"]], [])
+        self._air(c, B3.autonomie_air(c) - 2)
+        self.assertTrue(any("L'air s'épuise" in e["texte"] for e in Q._avertir(c)))
+
+    def test_la_reparation_de_route_rend_un_air_respirable(self):
+        c = self._partie()
+        _, t = self._recycleur(c)
+        gens = len(c.bord3d._vivants())
+        self.assertGreaterEqual(Q.remise("recycleur") / 1000 * C.TUILES["recycleur"]["air"], gens)
+        self.assertLess(Q.FORTUNE / 1000 * C.TUILES["recycleur"]["air"], gens)
+
+    def test_le_port_remplit_les_bouteilles_pas_la_route(self):
+        c = self._partie()
+        c.bord3d.stocks["oxygene"] = 5.0
+        B3.renouveler_air(c)
+        self.assertEqual(c.bord3d.stock("oxygene"), 5.0)
+        c.mission = None
+        B3.renouveler_air(c)
+        self.assertEqual(c.bord3d.stock("oxygene"), B3.capacite_oxygene(c))
+
+    def test_la_faim_affaiblit_puis_tue(self):
+        c = self._partie()
+        nom = next(iter(c.equipage))
+        SA.nourrir(c, nom, 1.0)
+        sain = SA.capacites(c, nom)["mobilite"]
+        for _ in range(SA.JEUNE * 3 // 4):
+            SA.nourrir(c, nom, 0.0)
+        self.assertLess(SA.capacites(c, nom)["mobilite"], sain)
+        self.assertFalse(SA._etat(c)["gens"][nom]["decede"])
+        for _ in range(SA.JEUNE):
+            SA.nourrir(c, nom, 0.0)
+        self.assertTrue(SA._etat(c)["gens"][nom]["decede"])
+
+    def test_a_court_d_ergols_on_garde_de_quoi_freiner(self):
+        c = self._partie()
+        Q.avancer(c, 600, 120)
+        marge = B3.marge_freinage(c)
+        self.assertGreater(marge, 1.3)
+        self.assertGreater(B3.consigne_poussee(c), 0)
+        vol = c.bord3d.vol
+        vol.ergols = {k: v * 1.1 / marge for k, v in vol.ergols.items()}
+        self.assertEqual(B3.consigne_poussee(c), 0.0)
+        self.assertTrue(any("ergols baissent" in e["texte"] for e in Q._avertir(c)))
+        vol.ergols = {k: v * 0.5 for k, v in vol.ergols.items()}
+        self.assertTrue(any("passera au large" in e["texte"] for e in Q._avertir(c)))
+
+
 class Pesanteur(unittest.TestCase):
     def _bord(self):
         c = Carriere("trace")
@@ -656,16 +756,6 @@ class Pesanteur(unittest.TestCase):
 
     def _case(self, sim):
         return next(p for p, cell in sim.plan.cases.items() if cell.accessible and p in sim.gaz)
-
-    def test_l_air_tient_au_long_cours(self):
-        """Le recycleur rend tout l'oxygène respiré : un voyage de cent jours n'étouffe personne."""
-        sim = self._bord().bord3d
-        case = next(iter(sim.plan.gens.values())).case
-        sim.alimenter()
-        avant = sim.o2(case)
-        for _ in range(2400):
-            sim._air(3600.0)
-        self.assertGreater(sim.o2(case), 0.95 * avant)
 
     def test_pas_de_bottes_au_depart(self):
         c = self._bord()

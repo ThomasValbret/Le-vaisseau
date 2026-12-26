@@ -187,6 +187,9 @@ def signes(c, nom):
             voir(f"plaie {_ou(x['partie'])}, {SAIGNEMENTS[x['saignement']]}", x["saignement"] in ("abondant", "modere"))
     if s["essoufflement"]:
         voir("manque d'air", True)
+    nutrition = SA.corps(c, nom)["nutrition"]
+    if nutrition < 750:
+        voir("affamé·e, à bout de forces" if nutrition < 350 else "a beaucoup maigri", nutrition < 350)
     if s["paleur"]:
         voir("très pâle", True)
     if s["fievre"]:

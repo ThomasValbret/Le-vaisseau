@@ -16,13 +16,13 @@ from . import plan3d as P3
 from . import parois as PA
 from . import propulsions as PR
 from . import quarts as Q
-from math import atan2, pi, radians, sin, sqrt
+from math import atan2, inf, log, pi, radians, sin, sqrt
 
 from objets.catalogue import OBJETS
 from objets.physique import physique
 
 from .spatial3d import AXES, G, Effort, Objet, Personne, Plan3D, Vol3D, add, cross, dot, mul, norme, qrot, sub, unit
-from .simulation3d import HORIZON, Simulation3D
+from .simulation3d import AIR, CO2_S, HORIZON, O2_S, O_MIN, P_MIN, R as GAZ_R, TEMP, VOLUME, Simulation3D
 from . import composition as COMP
 from . import espace as ESP
 from .reseaux import Reseau
@@ -100,6 +100,8 @@ def _stocks(c):
     else:
         d = OB.dotation(c)
         stocks = {k: float(d.get(k, 0)) for k in ("rations", "medicaments", "composants", "extincteur", "outils")}
+    if getattr(c, "bord3d", None) is None:
+        stocks["oxygene"] = capacite_oxygene(c)
     stocks["eau"] = max(0.0, float(c.vaisseau.somme("eau") or 0))
     sim = getattr(c, "bord3d", None)
     if sim is not None and sim.gaz:
@@ -107,6 +109,69 @@ def _stocks(c):
     else:
         stocks["air"] = float(len(c.vaisseau.cases))
     return stocks
+
+
+OXYGENE = 200.0      # kg d'oxygène en réserve par recycleur d'air
+
+
+def capacite_oxygene(c):
+    """Ce que les bouteilles du bord contiennent, une fois pleines."""
+    return OXYGENE * c.vaisseau.nombre("recycleur")
+
+
+def renouveler_air(c):
+    """À quai, le port remplit les bouteilles et change l'air des pièces qui le gardent. Une pièce vidée se remet en pression à part."""
+    sim = getattr(c, "bord3d", None)
+    if sim is None or c.mission:
+        return
+    sim.stocks["oxygene"] = capacite_oxygene(c)
+    for i, zone in enumerate(sim.zones):
+        if not sim.fuites[i]:
+            for case in zone:
+                if sim.p(case) >= P_MIN:
+                    sim.gaz[case] = tuple(AIR)
+
+
+def autonomie_air(c):
+    """Jours avant que l'air du bord ne nourrisse plus personne, au rythme actuel. None s'il se renouvelle."""
+    sim = getattr(c, "bord3d", None)
+    if sim is None:
+        return None
+    pires = []
+    for i, zone in enumerate(sim.zones):
+        gens = sum(sim.zone_case.get(g.case) == i for _, g, _ in sim._vivants())
+        if not gens:
+            continue
+        recycle = sum(m.service * m.fiche.get("air", 0) for m in sim.machines.values() if sim.zone_case.get(m.case) == i)
+        n, case = len(zone), zone[0] if isinstance(zone, (list, tuple)) else next(iter(zone))
+        perte = (O2_S * gens - min(gens, recycle) * CO2_S * 32 / 44) * 86400
+        if sim.fuites[i]:
+            perte += sum(sim.gaz[case]) * n * sim.fuites[i] * 86400 / (4 * n)
+        mini = sim.gaz[case][1] * (1 - O_MIN / max(sim.o2(case), 1e-9))
+        jours = (max(0.0, mini) * n + sim.stock("oxygene")) / perte if perte > 0 else inf
+        monte = (gens - recycle) * CO2_S * 86400
+        if monte > 0:
+            jours = min(jours, max(0.0, CO2_MORTEL - sim.co2(case)) / (monte / n * GAZ_R[2] * TEMP / VOLUME))
+        pires.append(jours)
+    pire = min(pires, default=inf)
+    return None if pire == inf else pire
+
+
+RESERVE_FREIN = 1.15  # le pilote n'accélère plus quand il reste à peine plus que le freinage
+
+
+def marge_freinage(c):
+    """Vitesse que les ergols du bord peuvent encore retirer, divisée par celle à retirer pour s'arrêter au port. None hors d'un trajet."""
+    etat = _rendez_vous(c) if c.mission else None
+    if etat is None or etat[1] < 100.0 or not c.bord3d.vol.propulseurs:
+        return None
+    vol, masse, dv = c.bord3d.vol, c.bord3d.vol.masse, 0.0
+    for k, kg in vol.ergols.items():
+        jets = [p.ejection for p in vol.propulseurs if p.carburant == k]
+        if jets and kg > 0:
+            dv += max(jets) * log(masse / max(masse - kg, 1.0))
+            masse -= kg
+    return dv / etat[1]
 
 
 def _air_du_volume(sim):
@@ -1089,6 +1154,9 @@ def consigne_poussee(c):
     phase, voulue = guide
     if phase != "acceleration":
         return min(limite, norme(voulue) / G)
+    marge = marge_freinage(c)
+    if marge is not None and marge < RESERVE_FREIN:
+        return 0.0   # on garde de quoi s'arrêter : le trajet s'allonge, les vivres décideront
     if mode == "rapide" or _rendez_vous(c)[2] < 50.0:
         return limite
     # Le plan dit combien pousser ; sans poussée au plan, on file sur l'erre jusqu'au freinage.
@@ -1147,6 +1215,18 @@ def _rapporter(c, avant):
     }
 
 
+CO2_MORTEL = 12000.0   # Pa de gaz carbonique où l'on ne tient plus ; dès 4 000 Pa, la tête tourne
+
+
+def _souffle(sim, case):
+    """De 1000 (air sain) à 0. On faiblit bien avant de mourir : oxygène sous 16 kPa, gaz carbonique au-delà de 4 kPa."""
+    if sim.p(case) < P_MIN:
+        return 0
+    oxygene = (sim.o2(case) - 8000.0) / 8000.0
+    carbone = (CO2_MORTEL - sim.co2(case)) / (CO2_MORTEL - 4000.0)
+    return round(1000 * min(1.0, max(0.0, min(oxygene, carbone))))
+
+
 def _oxygene(c):
     """L'air de la case règle l'apport d'oxygène du corps anatomique."""
     gens = (c.vie.get("sante") or {}).get("gens") or {}
@@ -1157,8 +1237,9 @@ def _oxygene(c):
         personne = c.bord3d.plan.gens.get(nom)
         if personne is None:
             continue
-        apport = 1000 if c.bord3d.respirable(personne.case) else 0
-        SA.regler_oxygene(c, nom, apport, int(p["minute"]))
+        apport = _souffle(c.bord3d, personne.case)
+        if apport != p["apport_o2"]:
+            SA.regler_oxygene(c, nom, apport, int(p["minute"]))
 
 
 def avancer(c, minutes):

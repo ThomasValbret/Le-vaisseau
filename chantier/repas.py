@@ -1,5 +1,6 @@
 """Faim individuelle et service des repas, au même rythme avec ou sans les quarts."""
 
+from . import sante as SA
 from .histoire import tirage
 from .vaisseau import Interdit
 
@@ -484,6 +485,10 @@ def _cloturer(c, jour, prendre_supplements=None):
         # Le malus suit la part manquante sur la journée entière.
         p["dette"] = min(4 * pleine_journee, max(-RESERVE, p.get("dette", 0) + deficit))
         privation = max(0, deficit / pleine_journee) * min(1, max(0, (p["dette"] - RESERVE) / RESERVE))
+        if SA.presente(c) and p["dette"] <= pleine_journee:
+            SA.nourrir(c, nom, 1)      # l'appétit varie d'un jour à l'autre ; seule une vraie privation entame le corps
+        elif SA.presente(c):
+            SA.nourrir(c, nom, 1 - deficit / pleine_journee)
         for k, delai in (("fatigue", 5), ("irritabilite", 3)):
             actuel = p.get(k, 0)
             p[k] = actuel + (100 * privation - actuel) / delai

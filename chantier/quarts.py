@@ -34,6 +34,7 @@ PAS_GESTES = 10          # au-delà de ce pas, on ne suit plus les gestes de cha
 CHARGE = 10              # et en portant quelqu'un
 MARCHE = 300             # état sous lequel une tuile ne sert plus
 FORTUNE = 600            # une réparation de route ne remet pas à neuf
+FORTUNE_AIR = 850        # le recycleur a ses filtres de rechange : de quoi faire respirer dix personnes, au prix de pièces
 REPARER = 90             # état rendu par heure de travail, pour quelqu'un de pratique moyenne
 REPAS = 30
 SOMMEIL = 8 * HEURE
@@ -362,8 +363,8 @@ def _verifier(c, nom, ordre, plan):
             t = c.vaisseau.dessus(case)
             if not t:
                 raise Interdit("Il n'y a rien à réparer ici.")
-            if t["etat"] >= FORTUNE:
-                raise Interdit(f"{TUILES[t['type']]['nom']} : {t['etat'] // 10} %. En route, on ne fait pas mieux que {FORTUNE // 10} %.")
+            if t["etat"] >= remise(t["type"]):
+                raise Interdit(f"{TUILES[t['type']]['nom']} : {t['etat'] // 10} %. En route, on ne fait pas mieux que {remise(t['type']) // 10} %.")
         if plan.chemin(tuple(c.vie["quarts"]["gens"][nom]["case"]), plan.pres(case), nom) is None:
             raise Interdit("Aucun passage n'y mène.")
     elif quoi in ("soigner", "parler", "porter"):
@@ -398,6 +399,11 @@ def _verifier(c, nom, ordre, plan):
             raise Interdit("Aucun travail de ce nom à bord.")
         o["tache"] = ordre["tache"]
     return o
+
+
+def remise(type_):
+    """L'état que l'on peut rendre à une machine en route."""
+    return FORTUNE_AIR if TUILES[type_].get("air") else FORTUNE
 
 
 def ordonner(c, nom, ordre, ensuite=False):
@@ -681,7 +687,8 @@ def _executer(c, plan, nom, g, evenements):
     elif quoi == "reparer":
         case = tuple(o["case"])
         t = c.vaisseau.dessus(case)
-        if not t or t["etat"] >= FORTUNE:
+        limite = remise(t["type"]) if t else 0
+        if not t or t["etat"] >= limite:
             return True
         if not _prendre(c, plan, g, o):
             return False
@@ -694,12 +701,12 @@ def _executer(c, plan, nom, g, evenements):
         entier = int(o["points"])
         if outille and OB.user(c, g["porte"], plan.dt / JOUR):
             g["porte"] = None
-        if entier and t["etat"] // 100 != min(FORTUNE, t["etat"] + entier) // 100 and not (OB.prendre_case(c, "composants", 1, tuple(g["case"])) if getattr(c, "bord3d", None) is not None else OB.consommer(c, "composants", 1)):  # une pièce tous les dix pour cent
+        if entier and t["etat"] // 100 != min(limite, t["etat"] + entier) // 100 and not (OB.prendre_case(c, "composants", 1, tuple(g["case"])) if getattr(c, "bord3d", None) is not None else OB.consommer(c, "composants", 1)):  # une pièce tous les dix pour cent
             evenements.append(_evenement("bloque", f"{nom} n'a plus de pièces de rechange.", nom, g, pause=True))
             return True
-        t["etat"], o["points"] = min(FORTUNE, t["etat"] + entier), o["points"] - entier
-        if t["etat"] >= FORTUNE:
-            evenements.append(_evenement("fait", f"{nom} a remis en état : {TUILES[t['type']]['nom'].lower()}, {FORTUNE // 10} %.", nom, g))
+        t["etat"], o["points"] = min(limite, t["etat"] + entier), o["points"] - entier
+        if t["etat"] >= limite:
+            evenements.append(_evenement("fait", f"{nom} a remis en état : {TUILES[t['type']]['nom'].lower()}, {limite // 10} %.", nom, g))
             return True
         return False
     elif quoi == "porter":
@@ -1120,6 +1127,7 @@ def avancer(c, minutes=1, pas=1):
         from . import bord3d as B3
         B3.avancer(c, dt)
         SA.avancer(c, int(dt))
+        evenements += _avertir(c)
         if _constater_deces(c):
             plan = Plan(c)
             _accorder(c, plan)
@@ -1174,10 +1182,57 @@ def avancer(c, minutes=1, pas=1):
     return evenements
 
 
+SEUILS = (30, 10, 3)     # jours d'air ou de vivres restants où l'on arrête le jeu
+
+
+def _avertir(c):
+    """Ce qui tuera l'équipage si personne n'agit arrête le jeu, une fois par palier, tant qu'il est encore temps."""
+    from . import bord3d as B3
+    if not c.mission or getattr(c, "bord3d", None) is None:
+        return []
+    q, sim, r = c.vie["quarts"], c.bord3d, []
+    dits = q.setdefault("avertis", {})
+    air = B3.autonomie_air(c)
+    jours = "" if air is None else f" Au rythme actuel, l'air tient encore {_jours(air)}."
+    for cle, texte, ici in (("reseau", "Le courant manque à bord : des machines sont délestées.", "Délestage du réseau" in sim.alertes),
+                            ("recycleur", "Le recyclage de l'air est arrêté.", "Recycleur indisponible" in sim.alertes)):
+        if ici and cle not in dits:
+            dits[cle] = c.jour
+            r.append(_evenement("alerte", texte + jours + " Cliquez la machine en panne sur le plan pour la faire réparer.", pause=True))
+        elif not ici:
+            dits.pop(cle, None)
+    reste = max(1, c.mission["duree"] - c.mission["jours"])
+    for cle, n, texte in (("air", air, "L'air s'épuise : il en reste pour {}, et la route en demande encore {}. Voyez le recycleur, les fuites, ou un vol plus court dans l'onglet Mission."),
+                          ("vivres", OB.nombre(c, "rations") / max(1, c.personnes() - c.vaisseau.somme("nourrit")), "Les vivres s'épuisent : il en reste pour {}, et la route en demande encore {}. Cherchez un vol plus court dans l'onglet Mission.")):
+        palier = next((i for i in reversed(range(len(SEUILS))) if n is not None and n <= SEUILS[i]), None)
+        if palier is None or n >= reste:
+            dits.pop(cle, None)
+        elif dits.get(cle, -1) < palier:
+            dits[cle] = palier
+            r.append(_evenement("alerte", texte.format(_jours(n), _jours(reste)), pause=True))
+    marge = B3.marge_freinage(c)
+    if marge is None or marge >= 1.3:
+        dits.pop("ergols", None)
+    else:
+        palier = 1 if marge < 1 else 0
+        if dits.get("ergols", -1) < palier:
+            dits["ergols"] = palier
+            r.append(_evenement("alerte", "Il ne reste plus assez d'ergols pour s'arrêter au port : le vaisseau passera au large." if palier else
+                                "Les ergols baissent : il en reste à peine de quoi freiner. Le pilote n'accélère plus et le trajet s'allonge. Comparez avec vos vivres.", pause=True))
+    return r
+
+
+def _jours(n):
+    return "moins d'un jour" if n < 1 else f"{int(n)} jour" + ("s" if n >= 2 else "")
+
+
 def _arriver(c):
     """Le vaisseau est au port : on n'attend ni minuit, ni le nombre de jours prévu."""
     avant = len(c.journal)
     c._parvenir()
+    if not c.mission:
+        from . import bord3d as B3
+        B3.renouveler_air(c)
     r = [_evenement("journal", t) for _, t in c.journal[avant:]]
     if c.mission and c.etape():
         return r + [_evenement("decision", "On attend votre décision.", pause=True)]
@@ -1208,6 +1263,8 @@ def _jour(c):
         r += [_evenement("objets", t, pause=pause) for t, pause in OB.nuit(c, plan)]
         if not c.mission:
             OB.ravitailler(c, plan)
+            from . import bord3d as B3
+            B3.renouveler_air(c)
     r += [_evenement("journal", t) for _, t in c.journal[avant:]]
     for n, p in c.equipage.items():
         if INF.malade(c, n) and n not in blesses:

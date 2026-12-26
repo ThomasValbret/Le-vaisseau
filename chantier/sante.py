@@ -644,8 +644,8 @@ def _capacites(p):
                     * _capacite_locale(p, "organe_reproducteur") / ECHELLE)
     return {k: int(round(_borne(v))) for k, v in {
         "conscience": conscience,
-        "mobilite": (jambe_gauche + jambe_droite) / 2 * conscience * contexte["motricite"] / ECHELLE,
-        "manipulation": (bras_gauche + bras_droit) / 2 * contexte["motricite"],
+        "mobilite": (jambe_gauche + jambe_droite) / 2 * conscience * contexte["motricite"] / ECHELLE * _vigueur(p),
+        "manipulation": (bras_gauche + bras_droit) / 2 * contexte["motricite"] * _vigueur(p),
         "prehension_gauche": bras_gauche * contexte["motricite"],
         "prehension_droite": bras_droit * contexte["motricite"],
         "vision": visuel * yeux / ECHELLE,
@@ -654,7 +654,7 @@ def _capacites(p):
         "circulation": circulation,
         "digestion": (_capacite_locale(p, "estomac") + _capacite_locale(p, "intestin")) / 2 * contexte["digestion"],
         "communication": (production + comprehension) / 2 * conscience / ECHELLE,
-        "cognition": _fonction_region(p, "prefrontal") * conscience / ECHELLE,
+        "cognition": _fonction_region(p, "prefrontal") * conscience / ECHELLE * (0.5 + 0.5 * _vigueur(p)),
         "memoire": _fonction_region(p, "memoire") * conscience / ECHELLE,
         "equilibre": _fonction_region(p, "cerelet", connectee=False)
                      * (moteur_gauche + moteur_droit) / (2 * ECHELLE),
@@ -1110,6 +1110,26 @@ def _jusqua(c, nom, p, minute):
         p["minute"] += 1
         if stable and _stable(p):  # la minute jouée l'a confirmé : les suivantes seraient les mêmes
             p["minute"] = minute
+
+
+JEUNE = 42             # jours sans rien manger avant d'en mourir
+CONVALESCENCE = 20     # jours de repas complets pour refaire toutes ses réserves
+
+
+def nourrir(c, nom, part):
+    """Compte un jour de repas : part, de 0 (rien) à 1 (à sa faim). Appelé une fois par jour du bord."""
+    p = corps(c, nom)
+    if not p or p["decede"]:
+        return
+    part = min(1.0, max(0.0, part))
+    p["nutrition"] = _borne(p["nutrition"] + (ECHELLE / CONVALESCENCE if part >= 0.9 else -(1 - part) * ECHELLE / JEUNE))
+    if p["nutrition"] < 1e-6:
+        _decede(p, "mort de faim")
+
+
+def _vigueur(p):
+    """Ce qu'il reste de forces à un corps qui a faim. Les premiers jours ne se voient pas."""
+    return min(1.0, 0.2 + 0.8 * _borne(p["nutrition"]) / 750)
 
 
 def evenement(c, nom, cle, partie, mecanisme, gravite, profondeur, minute, *, etiologie="indeterminee"):

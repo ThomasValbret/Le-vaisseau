@@ -223,6 +223,8 @@ def _negligence(c, k):
             if tuile and tuile["type"] in types:
                 tuile["etat"] = max(0, tuile["etat"] - 150)
     elif sorte == "malade":
+        if not c.equipage:
+            return
         nom = sorted(c.equipage)[n % len(c.equipage)]
         jours = x / (2 if c.postes.get("medecin") else 1) / max(0.5, 1 + c.effet("soin"))
         INF.marquer(c, nom, P.repos(c, nom, jours))

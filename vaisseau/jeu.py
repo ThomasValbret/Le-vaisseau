@@ -548,8 +548,9 @@ class Jeu:
 
     def _objets(self, plan, vu):
         """Le registre des rangements est sûr. Ce qui traîne, il faut l'avoir vu ; le feu, l'alarme le dit partout."""
-        o = OB.vue(self.c, plan)
-        return {**o, "piles": [p for p in o["piles"] if p["id"] in vu["piles"]], "feux": vu["feux"], "alarmes": vu["alarmes"]}
+        from chantier import bord3d as B3
+        o, air = OB.vue(self.c, plan), B3.autonomie_air(self.c)
+        return {**o, "air": None if air is None else int(air), "piles": [p for p in o["piles"] if p["id"] in vu["piles"]], "feux": vu["feux"], "alarmes": vu["alarmes"]}
 
     def _cameras(self, vu, lieux):
         return {"cases": vu["cases"], "formes": vu["formes"], "chaleurs": vu["chaleurs"], "liste": [{**k, "lieu": f"Sur {k['porteur']}" if k["porteur"] else lieux.get(tuple(k["case"]), "Dans une porte")} for k in vu["cameras"]],
