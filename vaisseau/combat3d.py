@@ -233,9 +233,7 @@ class Combat3D(Bataille):
         self._present();return super().valider(id_)
 
     def _orienter(self,ax,ay):
-        if getattr(self.carriere,"c",None) is not None:
-            return super()._orienter(ax,ay)
-        # Aucune rotation instantanée. Le solveur physique reçoit la demande.
+        # Aucune rotation instantanée. Le solveur physique reçoit la demande et tourne la coque avant de pousser.
         return ax,ay
 
     def _mouvement_bord(self,elan):

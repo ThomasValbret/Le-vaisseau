@@ -330,6 +330,10 @@ class Fenetre(QMainWindow):
         self._bouton(controles,"−",lambda:self.toile.zoomer(.8))
         self._bouton(controles,"+",lambda:self.toile.zoomer(1.25))
         self._bouton(controles,"Tout voir",lambda:self.toile.cadrer())
+        self.b_descendre=self._bouton(controles,"▼",lambda:self.changer_etage(-1))
+        self.t_etage=QLabel("")
+        controles.addWidget(self.t_etage)
+        self.b_monter=self._bouton(controles,"▲",lambda:self.changer_etage(1))
         self.b_style=self._bouton(controles,"Style tuiles",self.basculer_style)
         self.b_centrer=self._bouton(controles,"Centrer l'équipier",self.centrer_equipier)
         controles.addStretch()
@@ -417,6 +421,7 @@ class Fenetre(QMainWindow):
         if scenario:
             d["scenario"] = scenario
         self.choisi, self.cellule, self.pile, self.piece, self.cible_scene = "", None, None, None, None
+        self.toile.etage = None
         self.fil_alertes.clear()
         self.carte_jours=0
         self.projection.setValue(0)
@@ -437,6 +442,7 @@ class Fenetre(QMainWindow):
             self.dernier_projet_3d = None
             self.choisi = ""
             self.cellule = self.pile = self.piece = self.cible_scene = None
+            self.toile.etage = None
             self._onglet_initial()
             self.carte_jours=0
             self.projection.setValue(0)
@@ -601,6 +607,14 @@ class Fenetre(QMainWindow):
     def voir_interieur(self):
         self.onglets.setCurrentIndex(self.dernier_onglet_bord)
 
+    def changer_etage(self, pas):
+        self.toile.etage=max(0,min(self.toile.etages-1,(self.toile.etage or 0)+pas))
+        self.afficher(force=True)
+
+    def _case(self, x, y):
+        """La case du jeu sous ce point : l'étage n'est écrit qu'au-dessus du premier."""
+        return [x,y,self.toile.etage] if self.toile.etage else [x,y]
+
     def basculer_style(self):
         self.toile.style_bord="tuiles" if self.toile.style_bord=="detail" else "detail"
         self.b_style.setText("Vue détaillée" if self.toile.style_bord=="tuiles" else "Style tuiles")
@@ -616,7 +630,10 @@ class Fenetre(QMainWindow):
         g=next((g for g in self.e.get("gens",[]) if g["nom"]==self.choisi),None)
         if g and g.get("case"):
             self.toile._auto_cadre=False
-            x,y=g["case"]
+            x,y,*z=g["case"]
+            if (z[0] if z else 0)!=self.toile.etage:
+                self.toile.etage=z[0] if z else 0
+                self.afficher(force=True)
             if self.toile.transform().m11()<1.3:
                 self.toile.resetTransform()
                 self.toile.scale(1.3,1.3)
@@ -705,6 +722,9 @@ class Fenetre(QMainWindow):
         self.b_centrer.setVisible(genre=="bord")
         self.toile.personne_selection=self.choisi
         self.toile.afficher(e, genre)
+        for b in (self.b_descendre,self.t_etage,self.b_monter):
+            b.setVisible(genre in ("bord","scene") and self.toile.etages>1)
+        self.t_etage.setText(f"Étage {self.toile.etage or 0} sur {self.toile.etages-1}")
         journal = commandes(e) + "\n\n" + "\n".join(self.fil_alertes)
         if self.log.toPlainText() != journal:
             self.log.setPlainText(journal)
@@ -1017,20 +1037,21 @@ class Fenetre(QMainWindow):
             elif self.piece:
                 self.choix("Orientation", [(False,"Longitudinale"),(True,"Transversale")], lambda k:self.atelier("poser",id=self.piece,x=x,y=y,couche=k))
             return
-        tiles = [t for t in self.e.get("plan", {}).get("tuiles", []) if (t["x"],t["y"])==(x,y)]
+        tiles = [t for t in self.e.get("plan", {}).get("tuiles", []) if (t["x"],t["y"],t.get("z") or 0)==(x,y,self.toile.etage or 0)]
+        case = self._case(x,y)
         if genre == "scene":
             self.cible_scene = next((t.get("compartiment") for t in tiles if t.get("compartiment") is not None), None)
             self.afficher(force=True)
             return
         if self.pile is not None:
             k, self.pile = self.pile, None
-            self.ordre("ranger", pile=k, case=[x,y])
+            self.ordre("ranger", pile=k, case=case)
             return
         if not tiles:
             return
         options = []
         for g in self.e["gens"]:
-            if g.get("case") and tuple(g["case"])==(x,y):
+            if g.get("case") and list(g["case"])==case:
                 options.append((("voir",g["nom"]),f"Voir {g['nom']}"))
         if any(t.get("franchissable") for t in tiles):
             options.extend([(("aller",False),f"{self.choisi} : aller ici"),(("aller",True),"Y aller ensuite")])
@@ -1044,11 +1065,11 @@ class Fenetre(QMainWindow):
                 self.ouvrir_dossier(v)
             elif k=="purger":
                 if self.confirmer("Vider ce compartiment de son air ?"):
-                    self.homme("purger", case=[x,y])
+                    self.homme("purger", case=case)
             elif k=="eteindre":
                 self.ordre(k)
             else:
-                self.ordre(k, case=[x,y], ensuite=v)
+                self.ordre(k, case=case, ensuite=v)
         self.choix(texte(tiles[-1].get("nom")),options,envoyer)
 
     def _scene(self, l):

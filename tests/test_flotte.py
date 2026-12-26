@@ -109,10 +109,10 @@ class Missions(unittest.TestCase):
         self.assertEqual((c.choisie, T.contact(c, client)), (None, -T.CONTACT))
         c = Carriere()
         m = prendre(c, "vaccins", "garantie")
-        caisse = c.credits
+        caisse, jour = c.credits, c.jour
         c.partir()
         c.choisir(3)
-        self.assertLess(c.credits - caisse, m["indemnite"] + c.budget() * 2)
+        self.assertLess(c.credits - caisse, m["indemnite"] + c.budget() * (2 + (c.jour - jour) // 30))   # le voyage dure des mois
         self.assertLess(T.contact(c, m["client"]), 0)
         self.assertEqual(c.eclats, 0)
 

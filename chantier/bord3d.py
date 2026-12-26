@@ -303,12 +303,14 @@ def acceleration_disponible(c):
     sim = getattr(c, "bord3d", None)
     if sim is None:
         return float(PR.utile(c)[0] or 0.0)
+    # Un réacteur usé pendant des mois sur l'erre donnera moins au freinage : on le lit avant d'en avoir besoin.
+    partage = sim.part_prevue()
     force = (0.0, 0.0, 0.0)
     for p in sim.vol.propulseurs:
         if p.source in sim.eteints or sim.vol.ergols.get(p.carburant, 0) <= 0 or norme(p.axe) < 1e-9:
             continue
         m = sim.machines.get(p.source)
-        part = sim.part_reseau if m is not None and m.fiche.get("source") == "reseau" else 1.0
+        part = partage * sim._plafond(p) if m is not None and m.fiche.get("source") == "reseau" else 1.0
         force = add(force, mul(unit(p.axe), p.poussee * part))
     return norme(force) / max(sim.vol.masse, 1.0)
 
@@ -366,10 +368,16 @@ def _transfert(c, solaire, vers, a):
     jour0 = float(solaire.get("jour0") or c.jour)
     pos, vit = tuple(solaire["position"]), tuple(solaire["vitesse"])
     a *= PLEIN
+    from . import detours as DT  # il a besoin de ce fichier
+    if "passage" in solaire and (solaire["arrivee"] - t < 60.0 or DT.proche(solaire, t)):
+        DT.atteint(c, solaire, t)
+
+    def but(h):
+        return DT.cible(solaire, h) if "passage" in solaire else _port(c, vers, jour0 + h / 86400.0)
 
     def essai(arrivee):
         """(poussée au départ, poussée à l'arrivée, élan à donner, écart de place et de vitesse au port si l'on ne pousse plus)."""
-        port, vport = _port(c, vers, jour0 + arrivee / 86400.0)
+        port, vport = but(arrivee)
         un, deux, dv = TF.deux_poussees(pos, vit, tuple(port), tuple(vport), arrivee - t, a)
         return un, deux, dv, tuple(port), tuple(vport)
 
@@ -384,7 +392,7 @@ def _transfert(c, solaire, vers, a):
             if not solaire.get("finit"):
                 un, deux, dv, port, vport = essai(solaire["arrivee"])
             else:
-                un, deux, dv, (port, vport) = 0.0, 0.0, None, _port(c, vers, jour0 + solaire["arrivee"] / 86400.0)
+                un, deux, dv, (port, vport) = 0.0, 0.0, None, but(solaire["arrivee"])
             if not solaire.get("finit") and un + deux <= reste:
                 if reste > deux * 1.06 + 900.0:
                     # Un écart laissé trop grand avant le freinage coûte bien plus cher à rattraper pendant.
@@ -402,7 +410,7 @@ def _transfert(c, solaire, vers, a):
                 if norme(voulue) <= a / PLEIN:
                     return ("transfert", voulue) if norme(voulue) > 1e-9 else None
         solaire["arrivee"] += max(60.0, 0.04 * max(reste, 0.0))
-    ecart = sub(tuple(_port(c, vers, jour0 + t / 86400.0)[1]), vit)
+    ecart = sub(tuple(but(t)[1]), vit)
     return ("transfert", mul(unit(ecart), a)) if norme(ecart) > 1e-6 else None
 
 
@@ -523,7 +531,8 @@ def _pas_de_vol(c, reste):
     etat = _rendez_vous(c)
     arrivee = (c.vie.get("solaire") or {}).get("arrivee")
     if etat and arrivee is not None:   # moteur faible : le pas suit le temps qui reste
-        h = min(h, max(2.0, 0.02 * (arrivee - float(c.vie["solaire"].get("secondes") or 0.0))))
+        fin, part = (60.0, 0.06) if "passage" in c.vie["solaire"] else (2.0, 0.02)   # on s'arrête à côté d'une épave, on ne s'y amarre pas
+        h = min(h, max(fin, part * (arrivee - float(c.vie["solaire"].get("secondes") or 0.0))))
         if pousse and not c.vie["solaire"].get("finit"):   # ni plus long que la poussée qui reste à donner
             h = min(h, max(10.0, 0.5 * float(c.vie["solaire"].get("pousse") or h)))
     elif etat and (etat[0] < 20000.0 or etat[1] < 40.0):

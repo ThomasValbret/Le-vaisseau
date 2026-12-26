@@ -7,6 +7,7 @@ from math import sqrt
 from chantier import bord3d as B3
 from chantier import conduites as CD
 from chantier import contenu as C
+from chantier import detours as DT
 from chantier import eau as EAU
 from chantier import gravite as G
 from chantier import machines as M
@@ -19,6 +20,8 @@ from chantier.interface import executer
 from chantier.spatial3d import cross, mul, norme, sub
 from chantier.vaisseau import Interdit, Vaisseau
 from vaisseau.abordage import Abordage
+from vaisseau.combat3d import Combat3D
+from vaisseau.partie_hybride import PartieHybride
 
 from .aide import ancien_vaisseau, officiers
 
@@ -203,6 +206,58 @@ class Vol(unittest.TestCase):
         self.assertLess(c.vie["solaire"]["secondes"] / 86400, prevu + 1.5)
         self.assertLess((gaz - c.bord3d.vol.ergols["gaz"]) / 1000, 60)
         self.assertEqual(c.bord3d.vol.ergols["liquide"], 120000)                  # l'appoint reste pour le combat
+
+    def test_un_detour_se_chiffre_puis_se_vole(self):
+        c = officiers(Carriere("a"))
+        Q.activer(c)
+        self.assertIsNotNone(DT.chiffrer(c, jours=2)["refus"])                  # à quai
+        c.partir()
+        B3.ouvrir(c)
+        for _ in range(12):
+            B3.avancer(c, 60)
+        avant = json.dumps(c.exporter(), sort_keys=True, default=str)
+        devis = DT.chiffrer(c, jours=1)
+        self.assertEqual(json.dumps(c.exporter(), sort_keys=True, default=str), avant)   # demander ne change rien
+        self.assertIsNone(devis["refus"])
+        self.assertTrue(2 < devis["tonnes"]["gaz"] < 30, devis["tonnes"])
+        self.assertIsNotNone(DT.chiffrer(c, jours=40)["refus"])                 # plus long que le voyage
+        plein, c.bord3d.vol.ergols["gaz"] = c.bord3d.vol.ergols["gaz"], 20000.0
+        self.assertIn("il en reste 20", DT.chiffrer(c, jours=1)["refus"])
+        c.bord3d.vol.ergols["gaz"] = plein
+        DT.inscrire(c, devis, "l'épave")
+        for _ in range(40):
+            B3.avancer(c, 60)
+            if "passe" in c.vie["solaire"]:
+                break
+        self.assertLess(c.vie["solaire"]["passe"]["km"], 100)
+        self.assertGreater(c.vie["solaire"]["arrivee"], c.vie["solaire"]["secondes"] + 86400)
+
+    def test_un_detour_sans_volume_ou_a_moteur_fort_brule_d_avance(self):
+        ancien_vaisseau(self)
+        c = officiers(Carriere("a"))
+        c.partir()
+        devis, avant, duree = DT.chiffrer(c, jours=2), PR.reste(c)["fusion"], c.mission["duree"]
+        self.assertIsNone(devis["refus"])
+        self.assertIsNone(devis["passage"])
+        DT.inscrire(c, devis)
+        self.assertEqual(c.mission["duree"], duree + 2)
+        self.assertAlmostEqual(PR.reste(c)["fusion"], avant - devis["tonnes"]["fusion"], delta=0.2)
+
+    def test_au_combat_il_tourne_puis_le_chimique_pousse(self):
+        c = officiers(Carriere("a"))
+        Q.activer(c)
+        c.partir()
+        while c.etape():
+            c.choisir(0)
+        B3.ouvrir(c)
+        b = Combat3D(PartieHybride(c), "chasseur")
+        b.cap = {"mode": "cap", "poussee": 100, "angle": 90}
+        for _ in range(12):
+            if b.fin or abs(b.nez - 90) < 5 and c.bord3d.vol.ergols["liquide"] < 110000:
+                break
+            b.avancer(20)
+        self.assertLess(abs(b.nez - 90), 15)
+        self.assertLess(c.bord3d.vol.ergols["liquide"], 110000)
 
 
 if __name__ == "__main__":

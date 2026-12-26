@@ -1080,6 +1080,16 @@ class Simulation3D:
         self._alloc_erreur=self.erreur_pilotage
         return dict(cmds)
 
+    def part_prevue(self):
+        """Part du courant qu'auraient les moteurs électriques s'ils poussaient tous à fond maintenant, moteurs coupés compris."""
+        self.alimenter()
+        voulu=0.
+        for p in self.vol.propulseurs:
+            m=self.machines.get(p.source)
+            if m and m.fiche.get("source")=="reseau":
+                voulu+=max(0,-m.fiche.get("energie",0))*self._plafond(p)
+        return min(1.,(self.reseau["reste"]+self.reseau["dediee"])/voulu) if voulu else 1.
+
     def _consignes(self):
         # Les commandes restent en mémoire pendant les préparatifs / délestages.
         self._suivre_efforts()

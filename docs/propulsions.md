@@ -87,6 +87,8 @@ Trois autres ne se montent pas sur votre vaisseau : la **voile à micro-ondes**,
 
 Dans la partie minute par minute, le pilote vole ce même trajet et le corrige. Il vise le port là où il sera à l'arrivée.
 
+**Se détourner** (`chantier/detours.py`) : `chiffrer(c, jours=…)` ou `chiffrer(c, ecart_km=…)` dit le retard et le gaz que coûterait un détour, ou pourquoi il est impossible, sans rien changer. `inscrire(c, devis, "l'épave")` change la route : le vaisseau va s'arrêter à côté du point visé, puis repart. Avec un moteur fort, ou sans le volume, les ergols sont brûlés d'avance et les jours ajoutés.
+
 ## 5. Changer en route
 
 Pendant le voyage, `vol` montre où l'on en est : phase, vitesse, carburant restant, et toutes les façons de finir. `vol MOTEUR ALLURE` en change.
