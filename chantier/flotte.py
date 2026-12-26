@@ -387,7 +387,7 @@ def abime(q):
     return sum(t["etat"] < 1000 for t in q["vaisseau"]["tuiles"])
 
 
-ESSENTIEL = ("coque", "cloison", "porte", "sas", "pont", "reacteur", "radiateur", "recycleur", "moteur", "moteur_plasma", "pilotage")
+ESSENTIEL = ("coque", "cloison", "porte", "sas", "pont", "reacteur", "reacteur_fission", "radiateur", "recycleur", "moteur", "moteur_plasma", "pilotage")
 
 
 def restaurer(c, modele):

@@ -80,6 +80,8 @@ Dans `main`, le jeu ne lit pas encore ces montages. La PR 35 les branche : prix,
 
 ### La Parole, trois ponts
 
+**Remplacé le 26 décembre :** le responsable la voulait bien plus grande. Elle a cinq niveaux, décrits dans [Les étages](../etages.md#la-parole-niveau-par-niveau). Ce qui suit reste pour mémoire.
+
 **Décidé par le responsable le 25 décembre :** elle prend les trois ponts s'ils correspondent à un début de partie, sinon on les réduit. **Vérifié : ils conviennent.** Le plan est `la_parole()` dans `vaisseau/partie3d.py`.
 
 | | Plan à un étage (`main`) | Trois ponts (`5571b59`) |

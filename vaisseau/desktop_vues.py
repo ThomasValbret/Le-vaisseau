@@ -59,6 +59,7 @@ class Vues:
     """Complément de QGraphicsView : décor intérieur et carte interactive."""
 
     def initialiser_vues(self):
+        self.etage, self.etages = None, 1   # l'étage montré ; None : celui du capitaine, à la première image
         self.style_bord = "detail"
         self.couches_bord = dict.fromkeys(COUCHES_BORD, True)
         self.couches_carte = {k: k != "gisements" for k in COUCHES_CARTE}
@@ -108,7 +109,7 @@ class Vues:
                     boite(.33,.56,.34,.14,"#c74a3b","#c74a3b")
                 else:
                     trait(.16,.48,.84,.48,"#6e5149")
-        elif k in ("pilotage", "console", "transmissions", "archive", "baie_intrusion", "automate"):
+        elif k in ("pilotage", "commandement", "poste_tir", "console", "transmissions", "archive", "baie_intrusion", "automate"):
             boite(.12,.13,.76,.35,"#80c9d4")
             trait(.20,.24,.68,.24,"#e8ffff")
             if k == "pilotage":
@@ -116,8 +117,8 @@ class Vues:
             else:
                 for i in range(3):
                     cercle(.23+i*.24,.69,.055,("#f4cd75","#88cfa8","#e78b70")[i])
-        elif k in ("reacteur", "coeur_antimatiere", "centrale", "recycleur", "pompe", "bouclier", "cuve_g"):
-            c = "#ffb36c" if k in ("reacteur","centrale") else "#a5c9b4"
+        elif k in ("reacteur", "reacteur_fission", "recycleur_eau", "coeur_antimatiere", "centrale", "recycleur", "pompe", "bouclier", "cuve_g"):
+            c = "#ffb36c" if k in ("reacteur","reacteur_fission","centrale") else "#a5c9b4"
             if k == "coeur_antimatiere":
                 c = "#cda4ff"
             cercle(.5,.5,.38,"#1b232e")
@@ -177,6 +178,13 @@ class Vues:
         lieux = {l["cle"]: l for l in s.get("lieux", [])}
         pieces = {p["cle"]: p for p in plan.get("compartiments", [])}
         tuiles = plan.get("tuiles", [])
+        ici = lambda case: genre == "atelier" or (case[2] if len(case)>2 else 0) == self.etage
+        if genre != "atelier":
+            self.etages = 1+max((t.get("z") or 0 for t in tuiles),default=0)
+            if self.etage is None:
+                case = next((g["case"] for g in e.get("gens",[]) if g["nom"]==e.get("capitaine") and g.get("case")),())
+                self.etage = case[2] if len(case)>2 else 0
+            self.etage = min(self.etage,self.etages-1)
         structure = {(t["x"],t["y"]):t for t in tuiles if t["couche"]=="structure"}
         cellules = {}
         detail = self.style_bord == "detail" or genre == "atelier"
@@ -186,6 +194,9 @@ class Vues:
             self._cadre_plan = QRectF((a-1.2)*TAILLE,(b-1.2)*TAILLE,(c-a+2.4)*TAILLE,(d-b+2.4)*TAILLE)
         else:
             self._cadre_plan = QRectF(0,0,400,240)
+        if genre != "atelier":   # le cadre vaut pour tous les étages ; on n'en dessine qu'un
+            tuiles = [t for t in tuiles if (t.get("z") or 0)==self.etage]
+            structure = {(t["x"],t["y"]):t for t in tuiles if t["couche"]=="structure"}
         for t in sorted(tuiles, key=lambda t: t["couche"]!="structure"):
             i,j = t["x"],t["y"]
             x,y = i*TAILLE,j*TAILLE
@@ -221,6 +232,12 @@ class Vues:
                         else:
                             self._rect(x,y,5,TAILLE,col,col)
                             self._rect(x+TAILLE-5,y,5,TAILLE,col,col)
+                    elif k=="echelle":
+                        self._rect(x+4,y+2,TAILLE-8,TAILLE-4,"#1b1822","#1b1822")
+                        for u in (.3,.7):
+                            self._trait(x+TAILLE*u,y+3,x+TAILLE*u,y+TAILLE-3,"#e6c66a",2)
+                        for i in range(1,6):
+                            self._trait(x+TAILLE*.3,y+TAILLE*i/6,x+TAILLE*.7,y+TAILLE*i/6,"#e6c66a")
                     else:
                         self._rect(x+2,y+2,TAILLE-4,5,"#b9bdc7","#b9bdc7")
                         self._rect(x+1,y+TAILLE-10,TAILLE-2,9,"#545966","#545966")
@@ -258,9 +275,9 @@ class Vues:
             if self.couches_bord["objets"]:
                 comptes = {}
                 for p in e.get("objets",{}).get("piles",[]):
-                    if not p.get("case"):
+                    if not p.get("case") or not ici(p["case"]):
                         continue
-                    i,j = p["case"]
+                    i,j = p["case"][:2]
                     n = comptes.get((i,j),0)
                     if n>=3:
                         continue
@@ -272,9 +289,9 @@ class Vues:
             if self.couches_bord["personnes"]:
                 comptes = {}
                 for g in e.get("gens",[]):
-                    if not g.get("case"):
+                    if not g.get("case") or not ici(g["case"]):
                         continue
-                    i,j = g["case"]
+                    i,j = g["case"][:2]
                     n = comptes.get((i,j),0)
                     comptes[i,j] = n+1
                     x,y = (i+.5+(n%3-1)*.23)*TAILLE,(j+.62-(n//3)*.22)*TAILLE
@@ -287,7 +304,9 @@ class Vues:
                         item.setToolTip(f"{g['nom']} — {g['fait']}")
                     if self.couches_bord["noms"] or g["nom"]==self.personne_selection:
                         self._etiquette(x-8,y+7,g["nom"],marque if marque!="#28303b" else "#e7edf5",7)
-            for x,y,*_ in e.get("objets",{}).get("feux",[]):
+            for x,y,*suite in e.get("objets",{}).get("feux",[]):
+                if not ici((x,y,suite[0] if len(suite)>1 else 0)):
+                    continue
                 self._rect(x*TAILLE+2,y*TAILLE+2,TAILLE-4,TAILLE-4,"#a84625","#ffae6c").setZValue(25)
                 self._etiquette(x*TAILLE+3,y*TAILLE+9,"FEU","#fff1bd",9)
         elif genre == "scene":
@@ -301,6 +320,8 @@ class Vues:
                     self._point(i*TAILLE+8+n*12,j*TAILLE+22,"#77c9f1",5,g["id"])
             for nom,col in (("verrous","#f4ce79"),("ouvertes","#ff8566"),("percees","#ffffff")):
                 for q in s.get(nom,[]):
+                    if not ici(q):
+                        continue
                     x,y=_xy(q)
                     self.scene().addRect(x*TAILLE+2,y*TAILLE+2,TAILLE-4,TAILLE-4,QPen(QColor(col),2)).setZValue(12)
 

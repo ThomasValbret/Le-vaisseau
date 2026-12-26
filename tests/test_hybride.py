@@ -30,6 +30,10 @@ from vaisseau.jeu import Jeu
 from vaisseau.partie3d import la_parole
 from vaisseau.partie_hybride import PartieHybride
 
+from .aide import module_ancien_vaisseau
+
+setUpModule = module_ancien_vaisseau   # ces essais visent des cases précises
+
 
 def _fermer(sim, p, q):
     """Ferme le passage entre deux cases du volume. `libre` lit la face −d de p et la face +d de q."""
@@ -540,9 +544,9 @@ class Liaison(unittest.TestCase):
     def test_la_page_lit_les_etages_du_plan_de_carriere(self):
         from pathlib import Path
         texte = Path("vaisseau/jeu.js").read_text(encoding="utf-8")
-        self.assertIn("e.plan.etages || 1", texte)
-        self.assertIn("étage ${i}", texte)
-        self.assertNotIn('e.vitrine === "chantier" ? e.plan.etages', texte)
+        self.assertIn("planRecu.etages || 1", texte)
+        self.assertIn("planRecu.tuiles.map(t => (t.z || 0) + 1)", texte)   # hors du chantier, on compte les étages bâtis
+        self.assertIn('nomsEtages[i] || "étage"', texte)
         self.assertGreater(F.composer("aviso").etages, 1)
         self.assertEqual(F.composer("aviso").exporter()["etages"], F.composer("aviso").etages)
 

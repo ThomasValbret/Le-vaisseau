@@ -17,7 +17,7 @@ from .vaisseau import Interdit
 SUJETS = {"nourriture": (0.30, "ne mange pas à sa faim"), "travail": (0.14, "travaille plus que les autres"), "couche": (0.10, "dort moins bien que les autres"),
           "poste": (0.12, "voit sa place tenue par moins capable"), "lieu": (0.10, "supporte mal l'endroit"), "compagnie": (0.10, "supporte mal son entourage"),
           "chefs": (0.14, "se plaint de ses chefs")}
-LITS = {"cabine": 0, "alcove": 10, "couchette": 25, "dortoir": 60}
+LITS = {"chambre_commandant": 0, "cabine": 0, "alcove": 10, "couchette": 25, "dortoir": 60}
 RANGS = {OFFICIER: 0, SOUS_OFFICIER: 1, MATELOT: 2}
 SANS_LIT = 100
 COUCHES = {"grade": "selon le grade", "tour": "à tour de rôle"}

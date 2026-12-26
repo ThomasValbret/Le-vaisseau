@@ -13,6 +13,7 @@ Tout tient dans c.vie["quarts"]. Sans cette clé, la carrière se joue par jours
 from heapq import heappop, heappush
 from math import ceil
 
+from . import eau as EAU
 from . import besoins as B
 from . import commandement as COM
 from . import infirmerie as INF
@@ -48,14 +49,14 @@ OUTILS = {"reparer": "outils", "soigner": "medicaments", "eteindre": "extincteur
 DUREES = {"aller": 30, "soigner": 60, "etudier": 120, "repos": SOMMEIL, "parler": 15}
 # Où se fait ce qui n'est attaché à aucune tuile.
 LIEUX = {
-    "eau": ("recycleur",), "pilotage": ("pilotage",), "trajectoire": ("pilotage",), "radio": ("transmissions",), "visites": ("medical",),
+    "eau": ("recycleur_eau", "recycleur"), "pilotage": ("pilotage",), "trajectoire": ("pilotage",), "radio": ("transmissions",), "visites": ("medical",),
     "exercice": ("soute", "couchette"), "cuisine": ("cuisine", "soute"), "menage": ("couchette", "dortoir", "cuisine"), "inventaire": ("soute",),
-    "veillee": ("cuisine", "couchette", "dortoir"), "semences": ("serre",), "ecole": ("couchette",), "rondes": ("porte", "sas"), "alertes": ("sas",),
-    "abordage": ("sas",), "tir": ("pilotage",), "mesures": ("pilotage",), "reseaux": ("transmissions",), "formation": ("atelier", "pilotage"),
+    "veillee": ("cuisine", "couchette", "dortoir"), "semences": ("serre",), "ecole": ("couchette",), "rondes": ("porte", "sas"), "alertes": ("vestiaire", "sas"),
+    "abordage": ("sas",), "tir": ("poste_tir", "pilotage"), "mesures": ("pilotage",), "reseaux": ("transmissions",), "formation": ("atelier", "pilotage"),
 }
-MANGER, DORMIR = ("carre", "cuisine", "soute", "couchette"), ("couchette", "dortoir", "cabine")
+MANGER, DORMIR = ("carre", "cuisine", "soute", "couchette"), ("couchette", "dortoir", "chambre_commandant", "cabine")
 # Où l'on va quand on a fini, et ce qu'on y fait : (tuiles, mots). Rien de tout cela n'est un ordre.
-LOISIRS = ((("carre", "cuisine", "soute"), "traîne avec les autres"), (("serre", "cuisine"), "regarde pousser les plantes"), (("sas", "pilotage"), "regarde dehors"), (("atelier", "soute"), "bricole"), (("soute", "couchette"), "fait de l'exercice"))
+LOISIRS = ((("salle_repos",), "joue aux cartes"), (("carre", "cuisine", "soute"), "traîne avec les autres"), (("serre", "cuisine"), "regarde pousser les plantes"), (("sas", "pilotage"), "regarde dehors"), (("atelier", "soute"), "bricole"), (("soute", "couchette"), "fait de l'exercice"))
 
 
 def cout_case(vaisseau, case):
@@ -1222,6 +1223,13 @@ def _avertir(c):
         elif dits.get(cle, -1) < palier:
             dits[cle] = palier
             r.append(_evenement("alerte", texte.format(_jours(n), _jours(reste)), pause=True))
+    eau = EAU.autonomie(c)
+    palier = next((i for i in reversed(range(len(SEUILS))) if eau is not None and eau <= SEUILS[i]), None)
+    if palier is None or eau >= reste:
+        dits.pop("eau", None)
+    elif dits.get("eau", -1) < palier:
+        dits["eau"] = palier
+        r.append(_evenement("alerte", f"L'eau s'épuise : il en reste pour {_jours(eau)}, et la route en demande encore {_jours(reste)}. Restreignez-la dans l'onglet Cale, et voyez le recycleur d'eau.", pause=True))
     marge = B3.marge_freinage(c)
     if marge is None or marge >= 1.3:
         dits.pop("ergols", None)

@@ -13,7 +13,10 @@ from . import objets_bord as OB
 from . import pesanteur as PS
 from . import capacites3d as CAP
 from . import plan3d as P3
+from . import conduites as CD
+from . import eau as EAU
 from . import parois as PA
+from . import transferts as TF
 from . import propulsions as PR
 from . import quarts as Q
 from math import atan2, inf, log, pi, radians, sin, sqrt
@@ -102,7 +105,7 @@ def _stocks(c):
         stocks = {k: float(d.get(k, 0)) for k in ("rations", "medicaments", "composants", "extincteur", "outils")}
     if getattr(c, "bord3d", None) is None:
         stocks["oxygene"] = capacite_oxygene(c)
-    stocks["eau"] = max(0.0, float(c.vaisseau.somme("eau") or 0))
+    stocks["eau"] = max(0.0, EAU.etat(c)["propre"] if EAU.actif(c) else float(c.vaisseau.somme("eau") or 0))
     sim = getattr(c, "bord3d", None)
     if sim is not None and sim.gaz:
         stocks["air"] = _air_du_volume(sim)
@@ -111,12 +114,13 @@ def _stocks(c):
     return stocks
 
 
-OXYGENE = 200.0      # kg d'oxygène en réserve par recycleur d'air
+OXYGENE = 200.0      # kg d'oxygène en réserve par recycleur d'air, sur un vaisseau sans bouteilles
 
 
 def capacite_oxygene(c):
     """Ce que les bouteilles du bord contiennent, une fois pleines."""
-    return OXYGENE * c.vaisseau.nombre("recycleur")
+    v = c.vaisseau
+    return float(v.somme("oxygene")) if CD.actif(v, "oxygene") else OXYGENE * v.nombre("recycleur")
 
 
 def renouveler_air(c):
@@ -148,7 +152,7 @@ def autonomie_air(c):
         if sim.fuites[i]:
             perte += sum(sim.gaz[case]) * n * sim.fuites[i] * 86400 / (4 * n)
         mini = sim.gaz[case][1] * (1 - O_MIN / max(sim.o2(case), 1e-9))
-        jours = (max(0.0, mini) * n + sim.stock("oxygene")) / perte if perte > 0 else inf
+        jours = (max(0.0, mini) * n + (sim.stock("oxygene") if sim.zones_oxygene is None or i in sim.zones_oxygene else 0.0)) / perte if perte > 0 else inf
         monte = (gens - recycle) * CO2_S * 86400
         if monte > 0:
             jours = min(jours, max(0.0, CO2_MORTEL - sim.co2(case)) / (monte / n * GAZ_R[2] * TEMP / VOLUME))
@@ -246,6 +250,8 @@ def regime_poussee(c, facteur):
     if sim is None:
         return
     facteur = float(facteur)
+    if facteur > 1.0:
+        sim.eteints = frozenset()   # au combat, tout ce qui pousse peut servir
     voulu = []
     for p in sim.vol.propulseurs:
         base = _poussee_nominale(sim, p)
@@ -269,6 +275,23 @@ def _poussee_nominale(sim, p):
     return 0.0 if lu is None else float(lu["force"]) * 1000.0
 
 
+def _garder_appoint(c):
+    """En croisière, le moteur chimique attend : son élan sert à esquiver ou à finir un freinage, pas à faire route.
+    S'il ne reste que lui, le pilote s'en sert."""
+    sim = c.bord3d
+    prevu = (c.mission or {}).get("plan") or {}
+    choisis = {prevu.get("moteur"), prevu.get("appoint")}
+    appoint = {k for cle, x in PR.PROPULSIONS.items() if x.get("appoint") and cle not in choisis for k in x["tuiles"]}
+    froids, chauds = set(), False
+    for p in sim.vol.propulseurs:
+        m = sim.machines.get(p.source)
+        if m is not None and m.objet.type in appoint:
+            froids.add(p.source)
+        elif m is not None and m.service > 0 and sim.vol.ergols.get(p.carburant, 0) > 0:
+            chauds = True
+    sim.eteints = frozenset(froids) if chauds else frozenset()
+
+
 def _freinage_disponible(c):
     """Décélération retenue pour le freinage. La poussée de pointe n'est pas tenue pendant le demi-tour."""
     disponible = acceleration_disponible(c) or 1e-6
@@ -280,11 +303,15 @@ def acceleration_disponible(c):
     sim = getattr(c, "bord3d", None)
     if sim is None:
         return float(PR.utile(c)[0] or 0.0)
+    # Un réacteur usé pendant des mois sur l'erre donnera moins au freinage : on le lit avant d'en avoir besoin.
+    partage = sim.part_prevue()
     force = (0.0, 0.0, 0.0)
     for p in sim.vol.propulseurs:
-        if sim.vol.ergols.get(p.carburant, 0) <= 0 or norme(p.axe) < 1e-9:
+        if p.source in sim.eteints or sim.vol.ergols.get(p.carburant, 0) <= 0 or norme(p.axe) < 1e-9:
             continue
-        force = add(force, mul(unit(p.axe), p.poussee))
+        m = sim.machines.get(p.source)
+        part = partage * sim._plafond(p) if m is not None and m.fiche.get("source") == "reseau" else 1.0
+        force = add(force, mul(unit(p.axe), p.poussee * part))
     return norme(force) / max(sim.vol.masse, 1.0)
 
 
@@ -298,7 +325,9 @@ def placer_vol_solaire(c):
         return solaire
     sim.vol.position = tuple(solaire["position"])
     sim.vol._vitesse(tuple(solaire["vitesse"]))
-    sim.vol.champ = None
+    # Un moteur fort file presque droit, et son pilote ne compte pas le Soleil. Un moteur faible ne peut pas l'ignorer.
+    _garder_appoint(c)
+    sim.vol.champ = TF.soleil() if 0 < acceleration_disponible(c) < FAIBLE else None
     solaire["vol_solaire"] = True
     return solaire
 
@@ -321,6 +350,68 @@ ARRET = 500.0        # mètres du port où le freinage amène le vaisseau, à l'
 FREINAGE = 0.4       # part de l'accélération disponible à partir de laquelle on freine
 MARGE_CAP = 0.97     # part de la poussée employée en ligne droite
 DEMI_TOUR = 240.0    # secondes pour retourner le vaisseau d'un demi-tour
+
+
+FAIBLE = TF.FAIBLE   # sous cette accélération, on suit un transfert calculé d'avance, pas un freinage à vue
+PLEIN = 0.94         # part de la poussée sur laquelle un transfert compte : le reste corrige
+
+
+def _transfert(c, solaire, vers, a):
+    """Vol d'un moteur faible : pousser, filer sur l'erre, freiner, vers la place où sera le port à l'arrivée.
+
+    Avec un millième de g, le port a tourné autour du Soleil avant qu'on y soit, et le Soleil courbe la route autant que
+    le moteur : viser le port là où il est ne mène nulle part. Voir transferts.py.
+    L'heure d'arrivée est la plus économe d'ici à la date du plan, ou la plus proche en mode rapide ; on la repousse si la
+    poussée n'y suffit plus. Renvoie comme _guidage.
+    """
+    t = float(solaire.get("secondes") or 0.0)
+    jour0 = float(solaire.get("jour0") or c.jour)
+    pos, vit = tuple(solaire["position"]), tuple(solaire["vitesse"])
+    a *= PLEIN
+    from . import detours as DT  # il a besoin de ce fichier
+    if "passage" in solaire and (solaire["arrivee"] - t < 60.0 or DT.proche(solaire, t)):
+        DT.atteint(c, solaire, t)
+
+    def but(h):
+        return DT.cible(solaire, h) if "passage" in solaire else _port(c, vers, jour0 + h / 86400.0)
+
+    def essai(arrivee):
+        """(poussée au départ, poussée à l'arrivée, élan à donner, écart de place et de vitesse au port si l'on ne pousse plus)."""
+        port, vport = but(arrivee)
+        un, deux, dv = TF.deux_poussees(pos, vit, tuple(port), tuple(vport), arrivee - t, a)
+        return un, deux, dv, tuple(port), tuple(vport)
+
+    if "arrivee" not in solaire:
+        prevu = max(float(c.mission.get("duree") or 0) * 86400.0, t + 3600.0)
+        tenables = [(x[0] + x[1], h) for i in range(1, 41) if (h := t + (prevu - t) * i / 40) and (x := essai(h))[0] + x[1] <= 0.98 * (h - t)]
+        choix = min(tenables, key=lambda x: x[1]) if delegation_navigation(c) == "rapide" and tenables else min(tenables, default=(0, prevu))
+        solaire["arrivee"] = choix[1]
+    for _ in range(80):
+        reste = solaire["arrivee"] - t
+        if reste >= 60.0:
+            if not solaire.get("finit"):
+                un, deux, dv, port, vport = essai(solaire["arrivee"])
+            else:
+                un, deux, dv, (port, vport) = 0.0, 0.0, None, but(solaire["arrivee"])
+            if not solaire.get("finit") and un + deux <= reste:
+                if reste > deux * 1.06 + 900.0:
+                    # Un écart laissé trop grand avant le freinage coûte bien plus cher à rattraper pendant.
+                    if norme(dv) < a * (min(2400.0, max(120.0, 0.004 * deux)) if solaire.get("file") else 60.0):
+                        solaire["file"] = True
+                        return None   # sur l'erre : on ne corrige que ce qui le mérite
+                    solaire.pop("file", None)
+                    solaire["pousse"] = un
+                    return "transfert", mul(unit(dv), min(a, norme(dv) / 60.0))
+                solaire["finit"] = True
+            if solaire.get("finit"):
+                # La poussée, linéaire dans le temps, qui annule ensemble l'écart de place et l'écart de vitesse.
+                p, v = TF.propager(pos, vit, reste)
+                voulue = sub(mul(sub(tuple(port), p), 6 / reste ** 2), mul(sub(tuple(vport), v), 2 / reste))
+                if norme(voulue) <= a / PLEIN:
+                    return ("transfert", voulue) if norme(voulue) > 1e-9 else None
+        solaire["arrivee"] += max(60.0, 0.04 * max(reste, 0.0))
+    ecart = sub(tuple(but(t)[1]), vit)
+    return ("transfert", mul(unit(ecart), a)) if norme(ecart) > 1e-6 else None
 
 
 def _guidage(c):
@@ -347,6 +438,8 @@ def _guidage(c):
     approche = dot(vel, vue_port)
     travers = sub(vel, mul(vue_port, approche))
     a = acceleration_disponible(c) or 1e-6
+    if getattr(c.bord3d.vol, "champ", None) is not None and a > 1e-5:
+        return _transfert(c, solaire, vers, a)
     besoin = approche * approche / (2.0 * max(dist - ARRET, 1.0)) if approche > 0 else 0.0
     if solaire.get("freine") and besoin < 0.15 * a:
         solaire.pop("freine")
@@ -417,7 +510,7 @@ def _omega_attitude(sim, direction, avant=None, taux=0.035, pas=1.0):
 def _cap_a_prendre(c):
     """Angle, en radians, entre l'axe de poussée et la direction de rendez-vous."""
     direction = direction_poussee(c)
-    if getattr(c, "bord3d", None) is None or direction is None or consigne_poussee(c) < 0.002:
+    if getattr(c, "bord3d", None) is None or direction is None or consigne_poussee(c) < POUSSEE_MINI:
         return 0.0
     return _angle_poussee(c, direction)
 
@@ -428,14 +521,21 @@ def _pas_de_vol(c, reste):
     h = min(PAS_CALME, reste)
     pousse = any(p.gaz > 0 for p in sim.vol.propulseurs) or any(norme(e.force()) > 1e-12 for e in sim.vol.efforts)
     cap, omega = _cap_a_prendre(c), norme(sim.vol.omega)
+    lent = (c.vie.get("solaire") or {}).get("arrivee") is not None   # un moteur faible tourne le vaisseau en un quart d'heure
     if cap > 0.06 or omega > 0.004:
-        h = min(h, 2.0)
+        h = min(h, min(20.0, max(2.0, 0.02 / max(omega, 1e-9))) if lent else 2.0)
     elif cap > 0.02 or omega > 0.0005:
-        h = min(h, 10.0)
+        h = min(h, 30.0 if lent else 10.0)
     elif pousse and (cap > 0.005 or omega > 0.0001):
         h = min(h, 60.0)
     etat = _rendez_vous(c)
-    if etat and (etat[0] < 20000.0 or etat[1] < 40.0):
+    arrivee = (c.vie.get("solaire") or {}).get("arrivee")
+    if etat and arrivee is not None:   # moteur faible : le pas suit le temps qui reste
+        fin, part = (60.0, 0.06) if "passage" in c.vie["solaire"] else (2.0, 0.02)   # on s'arrête à côté d'une épave, on ne s'y amarre pas
+        h = min(h, max(fin, part * (arrivee - float(c.vie["solaire"].get("secondes") or 0.0))))
+        if pousse and not c.vie["solaire"].get("finit"):   # ni plus long que la poussée qui reste à donner
+            h = min(h, max(10.0, 0.5 * float(c.vie["solaire"].get("pousse") or h)))
+    elif etat and (etat[0] < 20000.0 or etat[1] < 40.0):
         h = min(h, 2.0)
     return h
 
@@ -592,11 +692,15 @@ def _poser_prises(c, plan):
     """Dotation de départ : une poignée par volume habitable. Ce n'est pas une reconstruction."""
     if c.vie.get("prises_posees"):
         return
-    for cell in plan.cases.values():
-        if not cell.accessible or any(o.type == PRISES for o in cell.objets):
+    table = correspondance(c.vaisseau)
+    echelles = {table.get(p) for p, t in c.vaisseau.tuiles() if CT.TUILES[t["type"]].get("monte")}   # on s'y tient aux barreaux
+    for case, cell in plan.cases.items():
+        if not cell.accessible or case in echelles or any(o.type == PRISES for o in cell.objets):
             continue
         occupees = {o.face for o in cell.objets}
         face = next((s for s in cell.surfaces if s.ferme and s.etat >= 300 and s.normale not in occupees), None)
+        if face is None:   # au milieu d'une grande salle, elle se visse au carter de la machine, ou au bord de la trappe
+            face = next(iter(cell.surfaces), None)
         if face is None:
             continue
         cell.objets.append(_objet_prise(face.normale))
@@ -631,10 +735,7 @@ def _projeter_prises(c, plan, tours=None):
             if prise.get("payee"):
                 deja.capacites["payee"] = 1
             continue
-        if any(tuple(o.face) == face for o in cell.objets):
-            continue
-        surface = cell.surface(face)
-        if surface is None or not surface.ferme:
+        if cell.surface(face) is None:
             continue
         cell.objets.append(_objet_prise(face, int(prise.get("etat", 1000)), bool(prise.get("payee"))))
         plan.masse_ajoutee += _masse_prise()
@@ -1111,17 +1212,36 @@ def synchroniser(c):
         projeter_degats(c, reconcilier=False)
     _replacer_gens(c)
     for k, n in _stocks(c).items():
-        if k in ("eau",) and k in sim.stocks:
+        if k in ("eau",) and k in sim.stocks and not EAU.actif(c):
             continue
         sim.stocks[k] = n
     if sim.gaz:
         sim.stocks["air"] = _air_du_volume(sim)
+    _distribuer_oxygene(c)
     _reprendre_ergols(c)
     # Les ergols restants se relisent. La structure déjà pesée reste en cache.
     rafraichir_masse(c, oublier=False)
     placer_solaire(c)
     _consigne(c)
     _noter_prises(c)
+
+
+def _distribuer_oxygene(c):
+    """Les bouteilles ne comblent que les pièces que leurs tuyaux atteignent. Elles ne gardent pas plus que ce qui tient encore."""
+    sim, v = c.bord3d, c.vaisseau
+    if not CD.actif(v, "oxygene"):
+        sim.zones_oxygene = None
+        return
+    ici = CD.desservies(v, "oxygene")
+    sim.zones_oxygene = {z for case in ici if (z := sim.zone_case.get(case_volume(c, case))) is not None}
+    sim.stocks["oxygene"] = min(sim.stock("oxygene"), capacite_oxygene(c))
+
+
+def fuites_oxygene(c):
+    """Un jour de fuite : chaque paroi rompue laisse filer l'oxygène de sa conduite."""
+    sim = getattr(c, "bord3d", None)
+    if sim is not None and CD.actif(c.vaisseau, "oxygene") and "oxygene" in sim.stocks:
+        sim.stocks["oxygene"] = max(0.0, sim.stocks["oxygene"] - CD.FUITE_OXYGENE * len(CD.percees(c.vaisseau)))
 
 
 def _rendez_vous(c):
@@ -1163,6 +1283,9 @@ def consigne_poussee(c):
     return min(PS.poussee(c), limite)
 
 
+POUSSEE_MINI = 5e-5   # g : sous ce seuil, le moteur s'arrête. Un moteur ionique ne donne qu'un millième de g, mais pendant des semaines.
+
+
 def _consigne(c, pas=1.0):
     sim = c.bord3d
     if not c.mission:
@@ -1174,10 +1297,14 @@ def _consigne(c, pas=1.0):
             sim.arreter()
         return
     g = consigne_poussee(c)
-    if g < 0.002:
-        sim.arreter()
+    if g < POUSSEE_MINI:
+        if (c.vie.get("solaire") or {}).get("arrivee") is not None and norme(sim.vol.omega) > 2e-4:
+            sim.tenir((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), pas)   # avant de filer sur l'erre, on arrête de tourner
+        else:
+            sim.arreter()
         return
     placer_vol_solaire(c)
+    _garder_appoint(c)
     suivre_vol(c, 0.0)
     etat = _rendez_vous(c)
     sim._approche = bool(etat and etat[0] < 20000.0)

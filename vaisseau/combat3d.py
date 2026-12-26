@@ -9,7 +9,7 @@ from math import atan2,degrees,hypot,sqrt
 from .espace import Bataille,POUSSEE_COMBAT,MISSILES,PAS,armes_du_bord
 from .moteur import Partie,clamp,ECHELLE,OrdreInvalide
 from .pesee import Pesee
-from .sauvegarde import TUILE_DU_MODULE,METIERS,PROFANE,equiper
+from .sauvegarde import TUILE_DU_MODULE,METIERS,PROFANE,equiper,est_du_module
 from .arsenal import permis,choisir_tourelles
 from .regards import equipement
 from chantier.spatial3d import G,ZERO,qrot,unit,dot,cross,sub,add,mul,norme
@@ -178,7 +178,7 @@ class Combat3D(Bataille):
         return sum(p.poussee*s._plafond(p)*max(0.,dot(p.axe,s.plan.axe)) for p in s.vol.propulseurs)/s.vol.masse
 
     def _module(self,k):
-        machines=[m for m in self.sim.machines.values() if m.objet.type==TUILE_DU_MODULE[k]]
+        machines=[m for m in self.sim.machines.values() if est_du_module(m.objet.type,k)]
         return clamp(sum(m.objet.etat if m.capable else 0 for m in machines)/len(machines)) if machines else 0
 
     def _relire(self):
@@ -188,6 +188,10 @@ class Combat3D(Bataille):
             for x,u in zip(self.montures,self.ids_montures):
                 m=s.machines.get(u)
                 x["etat"]=clamp(m.objet.etat) if m else 0
+            postes=[m for m in s.machines.values() if m.objet.type=="poste_tir"]
+            if postes and not any(m.capable for m in postes):   # plus personne ne peut ordonner le tir
+                for x in self.montures:x["etat"]=0
+                self.tubes=[max(t,self.t+2) for t in self.tubes]
             dispo = self._acc_max()
             self.moteur = dispo
             self.acc = max(0.0, dispo) / 1000
@@ -229,9 +233,7 @@ class Combat3D(Bataille):
         self._present();return super().valider(id_)
 
     def _orienter(self,ax,ay):
-        if getattr(self.carriere,"c",None) is not None:
-            return super()._orienter(ax,ay)
-        # Aucune rotation instantanée. Le solveur physique reçoit la demande.
+        # Aucune rotation instantanée. Le solveur physique reçoit la demande et tourne la coque avant de pousser.
         return ax,ay
 
     def _mouvement_bord(self,elan):
@@ -251,7 +253,9 @@ class Combat3D(Bataille):
             B3.regime_poussee(carriere, POUSSEE_COMBAT)
         s.tenir(accel,omega)
         s.mode_radiateurs=self.ordres["radiateurs"]
-        s.priorite_reparation=TUILE_DU_MODULE.get(self.ordres["reparer"],"")
+        cible=TUILE_DU_MODULE.get(self.ordres["reparer"],"")
+        # Un vaisseau à fission répare son réacteur à fission.
+        s.priorite_reparation="reacteur_fission" if cible=="reacteur" and not any(m.objet.type=="reacteur" for m in s.machines.values()) else cible
         s.avancer(1)
         if carriere is not None:
             B3.suivre_vol(carriere, 1.0)
@@ -280,7 +284,7 @@ class Combat3D(Bataille):
             if reel > 0:
                 self._porter_module(module, reel, cause)
             return
-        s=self.sim;machines=[m for m in s.machines.values() if m.objet.type==TUILE_DU_MODULE[module] and m.objet.etat>0]
+        s=self.sim;machines=[m for m in s.machines.values() if est_du_module(m.objet.type,module) and m.objet.etat>0]
         if machines and perte>0:
             m=machines[self._de("degat3d",module,self.t,len(self.journal))%len(machines)]
             m.objet.etat=max(0,m.objet.etat-perte)
@@ -292,12 +296,11 @@ class Combat3D(Bataille):
     def _porter_module(self, module, perte, cause):
         """Le module touché perd tout de suite la capacité de ses tuiles et de ses machines."""
         c = self.carriere.c
-        type_ = TUILE_DU_MODULE[module]
         for _, tuile in c.vaisseau.tuiles():
-            if tuile["type"] == type_:
+            if est_du_module(tuile["type"], module):
                 tuile["etat"] = clamp(tuile["etat"] - perte)
         s = self.sim
-        machines = [m for m in s.machines.values() if m.objet.type == type_ and m.objet.etat > 0]
+        machines = [m for m in s.machines.values() if est_du_module(m.objet.type, module) and m.objet.etat > 0]
         if machines:
             m = machines[self._de("degat3d", module, self.t, len(self.journal)) % len(machines)]
             m.objet.etat = max(0, m.objet.etat - perte)

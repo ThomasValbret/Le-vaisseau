@@ -22,6 +22,8 @@ from chantier.simulation3d import Simulation3D
 from vaisseau.partie3d import Partie3D
 from vaisseau.partie_hybride import PartieHybride
 
+from .aide import ancien_vaisseau
+
 
 @unittest.skipIf(QApplication is None,"PySide6 indisponible")
 class AtelierQt3D(unittest.TestCase):
@@ -30,6 +32,7 @@ class AtelierQt3D(unittest.TestCase):
         cls.app=QApplication.instance() or QApplication([])
 
     def test_import_et_vue(self):
+        ancien_vaisseau(self)   # un seul étage : on peut en ajouter un au-dessus
         j=Jeu(accueil=False);e=j.etat()
         p,v=importer_partie(j,e)
         self.assertTrue(p.cases)

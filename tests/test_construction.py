@@ -15,6 +15,10 @@ from chantier.interface import executer
 from chantier.reseaux import Reseau
 from chantier.spatial3d import PAS, Plan3D
 
+from .aide import module_ancien_vaisseau
+
+setUpModule = module_ancien_vaisseau   # ces essais visent des cases précises
+
 
 RACINE = Path(__file__).resolve().parents[1]
 

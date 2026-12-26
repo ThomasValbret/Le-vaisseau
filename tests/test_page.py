@@ -153,9 +153,9 @@ class VaisseauAuCombat(unittest.TestCase):
         self.sauver(["hangar", "hangar", "arme", "bouclier", "antimissile"], postes={"equipe_rouge": "Tomas"})
         o = armer(self.fichier)[1]
         self.assertEqual((o["drones"], o["tourelles"], o["bouclier"], o["antimissiles"], o["cyber"]), (4, 1, True, 20, "hacker"))
-        self.assertEqual(o["missiles"], 12)
+        self.assertEqual(o["missiles"], 24)
         self.sauver(["lance_missiles"], effets={"missiles": 50})
-        self.assertEqual(armer(self.fichier)[1]["missiles"], 36)
+        self.assertEqual(armer(self.fichier)[1]["missiles"], 54)
         self.sauver(["baie_intrusion"], postes={"equipe_rouge": "Tomas"})
         self.assertEqual(armer(self.fichier)[1]["cyber"], "equipe_rouge")
 

@@ -34,16 +34,16 @@ class Marcher(unittest.TestCase):
     def test_on_va_ou_le_capitaine_dit_par_les_portes(self):
         c = neuve()
         plan = Q.Plan(c)
-        but = max(plan.sol)
+        but = max(k for k in plan.sol if c.vaisseau.cases[k]["structure"]["type"] == "pont")   # le fond de la soute
         Q.ordonner(c, "Tomas", {"quoi": "aller", "case": but})
-        Q.avancer(c, 3)
+        Q.avancer(c, 1)
         g = c.vie["quarts"]["gens"]["Tomas"]
-        self.assertEqual(tuple(g["case"]), but)
+        self.assertIn(but, [tuple(x) for x in g["trace"]])   # il y va, puis repart à ses affaires
         ici = None
         for case in map(tuple, g["trace"]):
             self.assertIn(case, plan.sol)
             if ici:
-                self.assertEqual(abs(case[0] - ici[0]) + abs(case[1] - ici[1]), 1)
+                self.assertEqual(sum(abs(a - b) for a, b in zip((*case, 0)[:3], (*ici, 0)[:3])), 1)   # par l'échelle aussi
             ici = case
 
     def test_on_ne_traverse_pas_les_murs(self):
@@ -108,7 +108,7 @@ class Ordonner(unittest.TestCase):
     def test_appeler_fait_venir_et_arrete_le_temps(self):
         c = neuve()
         Q.ordonner(c, "Tomas", {"quoi": "aller", "case": max(Q.Plan(c).sol)})
-        Q.avancer(c, 3)
+        Q.avancer(c, 1)
         self.assertIn("J'arrive", Q.appeler(c, "Tomas"))
         evenements = []
         for _ in range(30):

@@ -10,6 +10,7 @@ Quand on regarde le bord, chacun a aussi des envies qui montent d'heure en heure
 ou accélérer le temps donne la même partie.
 """
 
+from . import eau as EAU
 from . import infirmerie as INF
 from . import personnel as P
 from . import personnes as PE
@@ -25,9 +26,9 @@ GESTES = {
     "boire": {"besoin": "eau", "fois": 6, "heures": 3, "minutes": 2, "tuiles": ("cuisine", "carre")},
     "toilettes": {"besoin": "hygiene", "fois": 6, "heures": 4, "minutes": 5, "tuiles": ("sanitaires", "couchette")},
     "se laver": {"besoin": "hygiene", "fois": 1, "heures": 30, "minutes": 15, "tuiles": ("sanitaires", "couchette")},
-    "dormir": {"besoin": "repos", "fois": 1, "heures": 17, "minutes": 460, "tuiles": ("couchette", "dortoir", "cabine")},
-    "se retrouver": {"besoin": "compagnie", "fois": 1, "heures": 36, "minutes": 60, "tuiles": ("carre", "cuisine")},
-    "s'isoler": {"besoin": "intimite", "fois": 0.4, "heures": 60, "minutes": 45, "tuiles": ("alcove", "couchette", "cabine")},
+    "dormir": {"besoin": "repos", "fois": 1, "heures": 17, "minutes": 460, "tuiles": ("couchette", "dortoir", "chambre_commandant", "cabine")},
+    "se retrouver": {"besoin": "compagnie", "fois": 1, "heures": 36, "minutes": 60, "tuiles": ("salle_repos", "carre", "cuisine")},
+    "s'isoler": {"besoin": "intimite", "fois": 0.4, "heures": 60, "minutes": 45, "tuiles": ("alcove", "couchette", "chambre_commandant", "cabine")},
     "jeter": {"besoin": "hygiene", "fois": 0.5, "heures": 50, "minutes": 4, "tuiles": ("soute",)},
 }
 # Ce que le métier ajoute : la graisse et la sueur, les quarts de nuit, les rondes solitaires.
@@ -76,8 +77,8 @@ def cibles(c):
     a_deux = min(1, 2 * len(_lire(c)["couples"]) / n)
     return {
         "repas": 12 + 60 * retard["cuisine"] + 40 * (1 - min(1, CUISINE * v.nombre("cuisine") / n)) + min(15, 3 * mois) - frais,
-        "eau": 6 + 70 * retard["eau"],
-        "hygiene": 10 + 45 * (1 - _part(c, "hygiene", n)) + 40 * retard["menage"] + 35 * min(1, _lire(c)["dechets"] / place(c)),
+        "eau": 6 + 70 * retard["eau"] + EAU.manque_soif(c),
+        "hygiene": 10 + 45 * (1 - _part(c, "hygiene", n)) + 40 * retard["menage"] + 35 * min(1, _lire(c)["dechets"] / place(c)) + EAU.manque_hygiene(c),
         "repos": c.vie["fatigue"],
         "loisirs": SE.ennui(c),
         "compagnie": 15 + 45 * retard["veillee"] + 20 * (1 - _part(c, "reunit", n)) * min(1, n / 30) + min(20, 2 * mois),

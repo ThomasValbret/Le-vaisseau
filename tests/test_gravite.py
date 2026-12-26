@@ -9,7 +9,9 @@ from chantier.carriere import Carriere
 from chantier.interface import executer
 from chantier.vaisseau import Interdit, Vaisseau
 
-from .aide import officiers
+from .aide import module_ancien_vaisseau, officiers
+
+setUpModule = module_ancien_vaisseau   # ces essais visent des cases précises
 
 
 class Physique(unittest.TestCase):

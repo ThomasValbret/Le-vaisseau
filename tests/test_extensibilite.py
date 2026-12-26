@@ -15,6 +15,10 @@ from chantier.vaisseau import decaler, recette
 from vaisseau.combat3d import Combat3D
 from vaisseau.partie_hybride import PartieHybride
 
+from .aide import module_ancien_vaisseau
+
+setUpModule = module_ancien_vaisseau   # ces essais visent des cases précises
+
 
 def _ouvrir():
     c = Carriere()

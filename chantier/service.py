@@ -207,9 +207,9 @@ def promiscuite(c):
 
 
 def agrement(c):
-    """De 0 à 1 : ce que le bord offre à qui a du temps : un endroit où se retrouver, du vert, un établi, un coin à soi."""
+    """De 0 à 1 : ce que le bord offre à qui a du temps : un endroit où se retrouver, une salle de repos, du vert, un établi, un coin à soi."""
     v, n = c.vaisseau, max(1, c.personnes())
-    return 0.45 * min(1, v.somme("reunit") / n) + 0.2 * bool(v.nombre("serre")) + 0.15 * bool(v.nombre("atelier")) + 0.2 * min(1, v.somme("intimite") / n)
+    return min(1, 0.45 * min(1, v.somme("reunit") / n) + 0.25 * min(1, v.somme("loisir") / n) + 0.2 * bool(v.nombre("serre")) + 0.15 * bool(v.nombre("atelier")) + 0.2 * min(1, v.somme("intimite") / n))
 
 
 def compagnie(c, s):
@@ -341,7 +341,7 @@ def jour(c):
         if t % 2400 >= vide:
             continue
         if s == "machines":
-            cibles = sorted(p for p, x in c.vaisseau.tuiles() if x["type"] in ("reacteur", "moteur"))
+            cibles = sorted(p for p, x in c.vaisseau.tuiles() if x["type"] in ("reacteur", "reacteur_fission", "moteur", "moteur_ionique"))
             if not cibles:
                 continue
             tuile = c.vaisseau.dessus(cibles[t // 2400 % len(cibles)])

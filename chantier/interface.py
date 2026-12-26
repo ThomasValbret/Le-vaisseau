@@ -10,6 +10,7 @@ from societe.catalogue import FACTION, OU, org
 from objets import configurations as CF
 from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS, libelle_effet, MONDE
 
+from . import eau as EAU
 from . import bord3d as B3
 from . import parois as PA
 from . import allegeance as A
@@ -171,8 +172,8 @@ def ecran_etat(c):
         f"Jour {c.jour}, {'en route' if c.mission else 'à quai : ' + c.lieu}   {c.capitaine['nom']}, {c.titre()}",
         f"Caisse du vaisseau {c.credits} cr. ({c.budget() - c.paie_du_vaisseau():+} par mois" + (f", dette {c.dette}" if c.dette else "") + (f", paies en retard {c.arrieres}" if c.arrieres else "") + f")   Votre épargne {c.capitaine['epargne']} cr.",
         f"Crédits relationnels : {rel}",
-        f"Masse {b['masse']} t   Énergie {b['energie_utilisee']}/{b['energie_produite']}   Chaleur {b['chaleur']}/{b['evacuation']}"
-        f"   Vivres {c.autonomie(c.mission_suivante())} j   Ergols {b['ergols']} j",
+        f"Masse {b['masse']} t   Énergie {b['energie_utilisee'] - b['energie_reglable']}/{b['energie_produite']}" + (f" (moteurs {b['energie_reglable']}, sur le reste)" if b["energie_reglable"] else "") + f"   Chaleur {b['chaleur']}/{b['evacuation']}"
+        f"   Vivres {c.autonomie(c.mission_suivante())} j   " + (", ".join(f"{n:.0f} t {PR.CARBURANTS[k]}" for k, n in b["carburants"].items() if n) if b["energie_reglable"] else f"Ergols {b['ergols']} j"),
         f"Stock : {stock}",
     ]
     if c.travaux:
@@ -636,6 +637,8 @@ def executer(c, ligne):
             if args[:2] == ["bottes", "oui"] and G.paires_bottes(c) <= 0:
                 raise Interdit("Il faut d'abord fabriquer des bottes. Le drapeau du bord ne suffit pas.")
             return c, G.commande(c, args), True
+        if cmd == "eau":
+            return c, EAU.commande(c, args), True
         if cmd == "repas":
             return c, INT.commande(c, args), True
         if cmd == "technos" and args:

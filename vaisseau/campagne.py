@@ -28,7 +28,7 @@ from .materiel import ARMEMENTS, armement, groupe
 from .moteur import ECHELLE, clamp
 from .objectifs import OBJECTIFS, SCENES, conclure, conclure_assaut, conclure_scene, renfort
 from .pesee import Pesee
-from .sauvegarde import DRONE, TUILE_DU_MODULE, equiper
+from .sauvegarde import DRONE, TUILE_DU_MODULE, equiper, est_du_module
 from .section import PAR_ARMURERIE, ROBOT
 
 FORCE_IMPACT = 700      # choc d'un missile sur la coque ; moitié pour les tuiles voisines
@@ -235,7 +235,7 @@ def appliquer(c, combat):
         for module, type_ in TUILE_DU_MODULE.items():
             ecart = p.modules[module] - combat.depart["modules"][module]
             for _, t in v.tuiles():
-                if t["type"] == type_:
+                if est_du_module(t["type"], module):
                     t["etat"] = clamp(t["etat"] + ecart)
             if ecart <= -10:
                 lignes.append(f"{C.TUILES[type_]['nom']} : -{-ecart // 10} %.")
@@ -279,7 +279,7 @@ def appliquer(c, combat):
         lignes.append(f"Le vaisseau dérive jusqu'à l'arrivée d'un remorqueur : {JOURS_REMORQUAGE} jours perdus.")
         # De quoi rentrer : l'équipage remet en marche ce qui commande et alimente le bord.
         for _, t in v.tuiles():
-            if t["type"] in ("reacteur", "pilotage"):
+            if t["type"] in ("reacteur", "reacteur_fission", "pilotage"):
                 t["etat"] = max(t["etat"], 300)
     if retard and c.mission:
         c.mission["duree"] += retard

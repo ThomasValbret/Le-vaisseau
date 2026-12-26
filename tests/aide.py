@@ -1,7 +1,12 @@
 """Raccourcis des essais : un chantier ouvert à tous les grades, et un bord qui a déjà ses officiers."""
+import json
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from chantier import contenu as C
+from chantier.vaisseau import Vaisseau
 
 
 def chantier_libre(cas):
@@ -17,3 +22,21 @@ def officiers(c, **postes):
         c.postes[poste] = nom
         c.equipage[nom]["grade"] = C.OFFICIER
     return c
+
+
+def ancien_vaisseau(cas):
+    """Le temps d'un essai, La Parole est celle d'avant : un étage couché, à fusion, tel qu'une ancienne partie le garde.
+
+    Les essais qui frappent ou percent une case précise le font sur ce plan-là ; l'essai vaut pour tout vaisseau.
+    """
+    quoi = patch.object(Vaisseau, "depart", classmethod(lambda cls: cls.importer(json.loads(ANCIEN))))
+    quoi.start()
+    cas.addCleanup(quoi.stop)
+
+
+ANCIEN = (Path(__file__).parent / "ancien_depart.json").read_text(encoding="utf-8")
+
+
+def module_ancien_vaisseau():
+    """La même chose pour tout un fichier : `setUpModule = module_ancien_vaisseau`."""
+    ancien_vaisseau(SimpleNamespace(addCleanup=unittest.addModuleCleanup))

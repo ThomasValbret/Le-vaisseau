@@ -18,7 +18,9 @@ from chantier.interface import executer
 from chantier.missions import MISSIONS
 from chantier.vaisseau import Interdit, Vaisseau
 
-from .aide import chantier_libre, officiers
+from .aide import chantier_libre, module_ancien_vaisseau, officiers
+
+setUpModule = module_ancien_vaisseau   # ces essais visent des cases précises
 
 
 class Contenu(unittest.TestCase):

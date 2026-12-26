@@ -53,6 +53,19 @@ def _force_ideale(r,poids,b):
     return add(mul(s,1/a),mul(r,dot(r,s)/(a*poids*poids)))
 
 
+def _inverse(m):
+    """Inverse d'une petite matrice carrée, ou None si elle n'en a pas."""
+    n=len(m);a=[list(l)+[float(i==j) for j in range(n)] for i,l in enumerate(m)]
+    for i in range(n):
+        k=max(range(i,n),key=lambda q:abs(a[q][i]))
+        if abs(a[k][i])<1e-300:return None
+        a[i],a[k]=a[k],a[i];d=a[i][i];a[i]=[x/d for x in a[i]]
+        for q in range(n):
+            if q!=i and a[q][i]:
+                f=a[q][i];a[q]=[x-f*y for x,y in zip(a[q],a[i])]
+    return [l[n:] for l in a]
+
+
 def _dans_debattement(axe,angle,f):
     """Direction de f, ramenée au bord du cône de la tuyère si elle en sort."""
     n=norme(f)
@@ -117,6 +130,9 @@ class Simulation3D:
         # Quand la carrière tient déjà les gens, les repas et les stocks, le moteur
         # 3D ne tient plus qu'air, énergie, chaleur, feu, portes et vol.
         self.besoins_externes=False
+        self.eteints=frozenset()   # propulseurs gardés froids en croisière : le moteur d'appoint attend un combat
+        self.part_reseau=1.   # part de leur courant que les moteurs électriques ont reçue au dernier pas
+        self.zones_oxygene=None   # zones que les bouteilles atteignent ; None : toutes
         self.pas_max=PAS_SIM
         if not all(isfinite(v) and v>=0 for v in self.stocks.values()):raise ValueError("Stocks invalides")
         self.vies={}
@@ -550,7 +566,7 @@ class Simulation3D:
             gas[2]-=co2
             gas[1]+=co2*(32/44)   # le recyclage du gaz carbonique perd un sixième de l'oxygène respiré
             # En carrière, une réserve d'oxygène comble ce qui manque, tant qu'il en reste. Elle ne retire pas le gaz carbonique.
-            if self.besoins_externes and not self.fuites[i] and gas[1]<AIR[1]*n:
+            if self.besoins_externes and not self.fuites[i] and gas[1]<AIR[1]*n and (self.zones_oxygene is None or i in self.zones_oxygene):
                 gas[1]+=self.prendre("oxygene",AIR[1]*n-gas[1])
             self.stocks["carbone"]=self.stock("carbone")+co2*(12/44)
             # Une réserve d'air en kg est nécessaire pour remplacer les fuites.
@@ -909,6 +925,7 @@ class Simulation3D:
         return any(reseaux.relies(a,b) for a in miens for b in sources)
 
     def _plafond(self,p):
+        if p.source in self.eteints:return 0.
         m=self.machines.get(p.source)
         if self.vol.ergols.get(p.carburant,0)<=0:return 0.
         if not self._ergol_accessible(p):return 0.
@@ -922,6 +939,53 @@ class Simulation3D:
                    tuple(p.position),tuple(p.axe),p.angle) for p in self.vol.propulseurs),
             tuple((e.source,round(float(getattr(e,"gaz",0) or 0),4),tuple(round(x,4) for x in self.vol._poussee(e))) for e in self.vol.efforts),
             self._structure_vue)
+
+    def _repartir_ensemble(self,actives,cible,poids,sortie,total,effet):
+        """Départ commun pour un grand nombre de petites tuyères.
+
+        Les régler une à une n'en finit pas : chaque retouche fait tourner le vaisseau, et la suivante la défait.
+        Ici toutes bougent à la fois vers la solution de moindre effort, puis chacune revient dans ses bornes.
+        """
+        libres=[(k,p,r,pl) for k,p,r,pl,_,libre in actives if libre]
+        if len(libres)<=6:return total
+        S=[[0.]*6 for _ in range(6)];colonnes=[]
+        for k,p,r,pl in libres:
+            cs=[effet(p,r,e) for e in ((1.,0.,0.),(0.,1.,0.),(0.,0.,1.))]
+            colonnes.append(cs)
+            for c in cs:
+                for a in range(6):
+                    if c[a]:
+                        for b in range(6):S[a][b]+=c[a]*c[b]
+        eps=1e-9*sum(S[a][a] for a in range(6)) or 1.
+        for a in range(6):S[a][a]+=eps
+        inverse=_inverse(S)
+        if inverse is None:return total
+        ecart=lambda t:sum((x-y)**2 for x,y in zip(cible,t))
+        autres=tuple(t-sum(sortie[k][2][i] for k,*_ in libres) for i,t in enumerate(total))
+        forces=[mul(sortie[k][1],sortie[k][0]) for k,*_ in libres]
+        meilleur=(ecart(total),None,total);seuil=1e-8*max(1.,sum(x*x for x in cible))
+        courant=total
+        for _ in range(30):
+            e=[x-y for x,y in zip(cible,courant)]
+            y=[sum(m*x for m,x in zip(ligne,e)) for ligne in inverse]
+            reglages=[]
+            somme=list(autres)
+            for n,(k,p,r,pl) in enumerate(libres):
+                c=colonnes[n];f=forces[n]
+                u=(f[0]+sum(a*b for a,b in zip(c[0],y)),f[1]+sum(a*b for a,b in zip(c[1],y)),f[2]+sum(a*b for a,b in zip(c[2],y)))
+                d=_dans_debattement(p.axe,p.angle,u) if dot(u,p.axe)>0. else p.axe
+                g=clamp(dot(u,d),0.,pl);forces[n]=u=mul(d,g)
+                v=tuple(c[0][i]*u[0]+c[1][i]*u[1]+c[2][i]*u[2] for i in range(6))
+                reglages.append((k,g,d,v))
+                for i in range(6):somme[i]+=v[i]
+            courant=tuple(somme);reste=ecart(courant)
+            if reste<meilleur[0]:
+                gain=meilleur[0]-reste;meilleur=(reste,reglages,courant)
+                if reste<=seuil or gain<=1e-4*reste:break
+            elif _>8:break
+        if meilleur[1]:
+            for k,g,d,v in meilleur[1]:sortie[k]=(g,d,v)
+        return meilleur[2]
 
     def _allouer(self):
         """Allocation 6D bornée. Descente tuyère par tuyère, sans poussée négative.
@@ -970,31 +1034,44 @@ class Simulation3D:
             dx,dy,dz=d;F=p.poussee
             return (dx*F*poids,dy*F*poids,dz*F*poids,(r[1]*dz-r[2]*dy)*F,(r[2]*dx-r[0]*dz)*F,(r[0]*dy-r[1]*dx)*F)
         # On repart des commandes en cours : en croisière, elles sont déjà presque justes.
-        sortie={};total=(0.,)*6
-        for k,p,r,plafond,candidats,_ in tuyeres:
+        sortie={};total=(0.,)*6;actives=[]
+        for k,p,r,plafond,candidats,libre in tuyeres:
             g=min(p.gaz,plafond) if p.direction in candidats else 0.
             vise=tuple(x*g for x in effet(p,r,p.direction));sortie[k]=(g,p.direction,vise)
             total=tuple(t+x for t,x in zip(total,vise))
+            if plafond<=0. or p.poussee<=0.:   # une tuyère éteinte ne change rien à la répartition
+                sortie[k]=(0.,p.axe,(0.,)*6);continue
+            fixes=[]
+            for d in candidats:   # l'effet d'une direction fixe ne change pas d'un tour à l'autre
+                c=effet(p,r,d);fixes.append((d,c,max(1e-12,sum(x*x for x in c))))
+            actives.append((k,p,r,plafond,fixes,libre))
+        if len(actives)>6:
+            total=self._repartir_ensemble(actives,cible,poids,sortie,total,effet)
         seuil=1e-5*max(1.,norme(cible))
         for _ in range(24):
             change=0.
-            for k,p,r,plafond,candidats,libre in tuyeres:
+            for k,p,r,plafond,fixes,libre in actives:
                 avant=sortie[k][2]
-                b=tuple(c-t+v for c,t,v in zip(cible,total,avant))
-                directions=candidats
-                if libre and plafond>0. and p.poussee>0.:
-                    directions=[*candidats,_dans_debattement(p.axe,p.angle,_force_ideale(r,poids,b))]
-                best=(sum(x*x for x in b),0.,p.axe,(0.,)*6)
-                for d in directions:
-                    c=effet(p,r,d)
-                    g=clamp(sum(x*y for x,y in zip(b,c))/max(1e-12,sum(x*x for x in c)),0.,plafond)
-                    vise=tuple(x*g for x in c)
-                    err=sum((x-y)**2 for x,y in zip(b,vise))
-                    if err<best[0]-1e-9:best=(err,g,d,vise)
-                _,g,d,vise=best;sortie[k]=(g,d,vise)
-                ecart=tuple(x-y for x,y in zip(vise,avant))
-                total=tuple(t+x for t,x in zip(total,ecart))
-                change=max(change,max(abs(x) for x in ecart))
+                a0,a1,a2,a3,a4,a5=avant;t0,t1,t2,t3,t4,t5=total
+                b=b0,b1,b2,b3,b4,b5=(cible[0]-t0+a0,cible[1]-t1+a1,cible[2]-t2+a2,cible[3]-t3+a3,cible[4]-t4+a4,cible[5]-t5+a5)
+                essais=fixes
+                if libre:
+                    d=_dans_debattement(p.axe,p.angle,_force_ideale(r,poids,b));c=effet(p,r,d)
+                    essais=[*fixes,(d,c,max(1e-12,c[0]*c[0]+c[1]*c[1]+c[2]*c[2]+c[3]*c[3]+c[4]*c[4]+c[5]*c[5]))]
+                # L'écart au carré baisse de 2 g (b·c) − g² |c|² : pas besoin de le recalculer en entier.
+                gain,g,d,c=1e-9,0.,p.axe,None
+                for d_,c_,n in essais:
+                    bc=b0*c_[0]+b1*c_[1]+b2*c_[2]+b3*c_[3]+b4*c_[4]+b5*c_[5]
+                    if bc<=0.:continue
+                    g_=bc/n
+                    if g_>plafond:g_=plafond
+                    mieux=g_*(2.*bc-g_*n)
+                    if mieux>gain:gain,g,d,c=mieux+1e-9,g_,d_,c_
+                vise=(c[0]*g,c[1]*g,c[2]*g,c[3]*g,c[4]*g,c[5]*g) if c else (0.,)*6
+                sortie[k]=(g,d,vise)
+                e0,e1,e2,e3,e4,e5=vise[0]-a0,vise[1]-a1,vise[2]-a2,vise[3]-a3,vise[4]-a4,vise[5]-a5
+                total=(t0+e0,t1+e1,t2+e2,t3+e3,t4+e4,t5+e5)
+                change=max(change,abs(e0),abs(e1),abs(e2),abs(e3),abs(e4),abs(e5))
             if change<=seuil:break
         self.erreur_pilotage=norme(sub(cible,total))/max(1.,norme(cible))
         cmds={k:(g,d) for k,(g,d,_) in sortie.items()}
@@ -1003,6 +1080,16 @@ class Simulation3D:
         self._alloc_erreur=self.erreur_pilotage
         return dict(cmds)
 
+    def part_prevue(self):
+        """Part du courant qu'auraient les moteurs électriques s'ils poussaient tous à fond maintenant, moteurs coupés compris."""
+        self.alimenter()
+        voulu=0.
+        for p in self.vol.propulseurs:
+            m=self.machines.get(p.source)
+            if m and m.fiche.get("source")=="reseau":
+                voulu+=max(0,-m.fiche.get("energie",0))*self._plafond(p)
+        return min(1.,(self.reseau["reste"]+self.reseau["dediee"])/voulu) if voulu else 1.
+
     def _consignes(self):
         # Les commandes restent en mémoire pendant les préparatifs / délestages.
         self._suivre_efforts()
@@ -1010,6 +1097,13 @@ class Simulation3D:
         if self.mode=="manuel":self.erreur_pilotage=0.
         reste=self.reseau["reste"];dediee=self.reseau["dediee"]
         demandes={}
+        voulu=0.   # le courant manquant se partage : tous les moteurs électriques baissent ensemble, sans faire tourner le vaisseau
+        for p in self.vol.propulseurs:
+            m=self.machines.get(p.source)
+            if m and m.fiche.get("source")=="reseau":
+                f,regime=m.fiche,self._regime_actuel(p);limites=limites_regime(f,"combat" if regime>1.0 else "route")
+                voulu+=max(0,-(limites["energie"] if limites else f.get("energie",0)))*min(cmds.get(p.source,(0.,p.axe))[0],self._plafond(p))*max(1.,regime)
+        self.part_reseau=min(1.,(reste+dediee)/voulu) if voulu else 1.
         for p in self.vol.propulseurs:
             gaz,d=cmds.get(p.source,(0.,p.axe));gaz=min(gaz,self._plafond(p))
             if gaz and not self.plan.jet_libre(p.position,d):gaz=0.
@@ -1023,8 +1117,7 @@ class Simulation3D:
             if 0<duree<10000 and self.brules.get(p.source,0.)>=duree*3600:
                 gaz=0.
             if source=="reseau" and besoin:
-                proportion=min(1.,(reste+dediee)/besoin)
-                t=besoin*proportion;dedi=min(dediee,t);dediee-=dedi;reste-=t-dedi;gaz*=proportion
+                gaz*=self.part_reseau
             elif source=="chambre" and not any(x.capable and x.objet.type==f.get("chambre") for x in self.machines.values()):
                 # Chambre spécifique non décrite dans le contrat 3D : refus prudent.
                 gaz=0.

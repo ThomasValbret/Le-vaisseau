@@ -25,7 +25,25 @@ Le plancher de chaque étage est du côté de l'étage inférieur. La pesanteur 
 
 - **Une tour** : des étages empilés au-dessus des moteurs. Sous poussée, on marche comme sur Terre. C'est la forme de 31 modèles sur 39.
 - **Une coque couchée** : tout sur un étage, moins chère. Sous poussée, le bas est la paroi de poupe. Cargos, citerne, remorqueur, coureurs.
-- **La Parole**, le vaisseau de départ, ne change pas : un étage, et l'apesanteur avec bottes et sangles (`chantier/gravite.py`).
+- **La Parole**, le vaisseau de départ : cinq niveaux, décrits plus bas. Une partie commencée avant garde son ancien vaisseau d'un étage.
+
+### La Parole, niveau par niveau
+
+| Niveau | Ce qu'on y trouve |
+|---|---|
+| 0, moteurs | dehors : 32 moteurs ioniques, un moteur chimique d'appoint |
+| 1, machines | 6 réacteurs à fission, 750 t de gaz rares, 120 t de méthane et d'oxygène, 2 ateliers, 12 radiateurs |
+| 2, soute | 14 places de soute, armurerie, vestiaire des tenues, sas, 2 recycleurs d'air, réserve d'oxygène, 3 réserves d'eau, recycleur d'eau |
+| 3, habitation | couchettes, mess, salle de repos, sanitaires, infirmerie, cabine de passager, lance-missiles |
+| 4, passerelle | pilote, commandant, transmissions, 2 postes de tir, chambre du commandant, archive |
+
+Quelques chiffres, à vide de tout dégât : environ 3 140 t chargée, 720 d'énergie produite dont 113 pour le bord, 11 couchages, 224 jours de vivres.
+
+- **Le moteur est le plus ancien qui tienne le trajet.** En chimique, il faudrait 7 600 à 10 500 t d'ergols pour Mars ; en nucléaire thermique, 1 900 à 2 400 t. Les moteurs ioniques, alimentés par les réacteurs, s'en sortent avec quelques centaines de tonnes et peuvent changer de cap. Ils prennent le courant que le bord laisse.
+- **On flotte.** La poussée est d'environ un millième de g : trop peu pour marcher.
+- **L'eau** (`chantier/eau.py`) : 18 000 L, 250 L demandés par jour à dix, 200 L recyclés par jour au plus, dont 92 % reviennent. Le recycleur seul ne suffit donc pas. La réserve tient environ 270 jours, ou 72 s'il tombe en panne. La commande `eau` montre l'état et règle la consigne.
+- **Les conduites** (`chantier/conduites.py`) passent dans les murs, entre la paroi et le blindage. Une paroi rompue peut priver une pièce d'eau et d'oxygène, et perd de l'oxygène chaque jour.
+- **L'équipage de départ suffit tout juste.** C'est le même réglage qu'avant : une grande tournée se fait plus vite, case pour case, qu'une petite. L'intendance est la première à manquer de bras.
 
 ## 3. La pesanteur
 
@@ -42,7 +60,8 @@ Rien ne tire vers le sol : c'est le sol qui pousse. On pèse sous poussée, ou d
 
 ## 5. Limites actuelles
 
-- La page web dessine encore tous les étages les uns sur les autres. Les tours se jouent au terminal en attendant l'affichage en trois dimensions.
+- La page montre un étage à la fois.
+- Les réacteurs du jeu sont bien plus légers que les vrais à puissance égale.
 - Les tuyères et les rétrofusées changent le temps de retournement et le centrage, pas une simulation du vol en trois dimensions.
 - Les bottes magnétiques n'ont pas de « sens » au choix : la direction dépend de l'affichage.
 
@@ -50,4 +69,4 @@ Rien ne tire vers le sol : c'est le sol qui pousse. On pèse sous poussée, ou d
 
 `python3 -m chantier.plan3d DOSSIER` écrit les modèles au format de `Plan3D.importer` (version 1), `python3 -m chantier.plan3d PARTIE.json SORTIE.json` le vaisseau d'une partie. La case `(x, y, z)` d'une tour devient `(zmax−z, xmax−x, ymax−y)`, ce qui évite un vaisseau en miroir. Un tambour qui tourne est écrit comme un anneau de modules (quatre au plus par couronne) reliés au moyeu par des rayons.
 
-Les bottes sont à découvrir. Elles tiennent entièrement sur le matériau « magnetique », aux trois quarts sur l'acier et les portes. La Parole, réglée par `gravite.py`, ne connaît encore que l'acier.
+Les bottes sont à découvrir. Elles tiennent entièrement sur le matériau « magnetique », aux trois quarts sur l'acier et les portes. `gravite.py`, qui règle La Parole, ne connaît encore que l'acier.

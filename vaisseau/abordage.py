@@ -94,11 +94,18 @@ class Abordage(Section):
         self.ou = ou
         self.portes, self.sas = {}, []
         self.coques = {k: [] for k in self.noms}  # tuiles de coque qui bordent un compartiment
+        def monte(c):
+            return C.TUILES.get(((self.types.get(c) or {}).get("structure") or {}).get("type"), {}).get("monte")
+
+        def pieces(c):
+            """Les pièces que touche cette case. Une échelle fait partie de la pièce où elle se dresse."""
+            return {ou[y] for x in autour(c) for y in ([x] if x in ou else autour(x) if monte(x) else []) if y in ou}
+
         for c, t in self.types.items():
             s = t.get("structure")
             if not s:
                 continue
-            bords = sorted({ou[x] for x in autour(c) if x in ou})
+            bords = sorted(pieces(c)) if s["type"] == "porte" else sorted({ou[x] for x in autour(c) if x in ou})
             if s["type"] == "porte" and len(bords) == 2:
                 self.portes[c] = tuple(bords)
             elif C.TUILES.get(s["type"], {}).get("monte"):  # une trappe : elle joint la pièce d'en bas à celle du dessus

@@ -11,8 +11,10 @@ from chantier.interface import executer
 from chantier.vaisseau import Interdit
 
 
-def en_route(graine=3, jours=0):
+def en_route(graine=3, jours=0, renforts=()):
     c = Carriere(graine)
+    for metier in renforts:
+        c.equipage[f"Renfort {metier}"] = deepcopy(next(p for p in c.equipage.values() if p["specialite"] == metier))
     c.mission = {"contenu": {"etapes": []}, "etape": -1, "duree": 400, "jours": 0, "plan": None}
     c._route(jours)
     return c
@@ -20,17 +22,21 @@ def en_route(graine=3, jours=0):
 
 class Besoins(unittest.TestCase):
     def test_un_bord_bien_tenu_va_bien_puis_se_lasse(self):
-        court, long = B.bilan(en_route(jours=30)), B.bilan(en_route(jours=250))
+        complet = ("machines", "intendance")   # onze à bord : toutes les couchettes prises
+        court, long = B.bilan(en_route(jours=30, renforts=complet)), B.bilan(en_route(jours=250, renforts=complet))
         self.assertLess(max(court["bord"].values()), 45)
         for k in ("repas", "compagnie", "intimite"):
             self.assertGreater(long["bord"][k], court["bord"][k])
+
+    def test_a_neuf_le_grand_vaisseau_se_tient_tout_juste(self):
+        self.assertLess(max(B.bilan(en_route(jours=30))["bord"].values()), 45)
 
     def test_chaque_equipement_compte(self):
         c = en_route()
         for tuile, besoin in (("sanitaires", "hygiene"), ("cuisine", "repas")):
             avant = B.cibles(c)[besoin]
-            p = next(p for p, t in c.vaisseau.tuiles() if t["type"] == tuile)
-            c.vaisseau.cases[p]["equipement"]["etat"] = 0
+            for p in [p for p, t in c.vaisseau.tuiles() if t["type"] == tuile]:
+                c.vaisseau.cases[p]["equipement"]["etat"] = 0
             self.assertGreater(B.cibles(c)[besoin], avant + 20)
         c.vie["retards"]["eau"] = 90
         self.assertGreater(B.cibles(c)["eau"], 60)

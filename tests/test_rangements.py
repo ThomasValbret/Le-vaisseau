@@ -6,6 +6,10 @@ from dataclasses import replace
 from chantier.rangements import Emplacement, peut_ranger, rangements_possibles
 from chantier.vaisseau import Vaisseau
 
+from .aide import module_ancien_vaisseau
+
+setUpModule = module_ancien_vaisseau   # ces essais visent des cases précises
+
 
 PANSEMENTS = {"categorie": "medicament", "conservation": "ambiant", "masse": 1, "litres": 4}
 REACTIFS = dict(PANSEMENTS, conservation="froid")
