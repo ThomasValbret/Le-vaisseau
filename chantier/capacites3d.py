@@ -82,8 +82,9 @@ def definition(type_):
         fiche_["masse"] = phys.masse
         fiche_["litres"] = phys.litres
         fiche_["usure"] = phys.usure
-    if type_ == "guide_fils":
-        fiche_["maintien"] = 1
+    maintien_ = (objet.valeurs or {}).get("maintien")
+    if maintien_:
+        fiche_["maintien"] = maintien_
     return fiche_
 
 
@@ -228,8 +229,9 @@ def maintien(o, f=None):
         return bool(caps["maintien"])
     if isinstance(f, dict) and "maintien" in f:
         return bool(f["maintien"])
+    # Une sauvegarde sans fiche ni capacités peut encore être reconnue par le type.
     if f is None and not caps:
-        return bool(definition(getattr(o, "type", "")).get("maintien"))
+        return getattr(o, "type", "") == "guide_fils"
     return False
 
 

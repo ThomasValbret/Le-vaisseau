@@ -2,6 +2,8 @@
 
 État relevé le 25 décembre 2026, `main` à `ac622ed`. Claude s'arrête d'écrire du code ; Cursor prend l'intégration.
 
+Ce dossier décrit l'intégration telle qu'elle était avant la carrière hybride. Il n'est plus le mandat courant. L'état réel, les masses mesurées et les défauts encore ouverts sont dans [la passation](../integration-hybride/passation.md). Ne pas relancer les lots L1 à L9 comme s'ils n'avaient pas commencé. La carrière hybride se lance déjà. Le plan à trois ponts n'est pas adopté. Une fusion de la branche 3D seule ferait encore disparaître la carrière : ne pas fusionner dans `main` depuis ce dossier.
+
 ## Par où commencer
 
 1. Lisez [l'état et les fusions](01-etat-et-fusions.md) avant toute fusion. **La branche 3D se fusionne sans conflit et fait pourtant disparaître la carrière au lancement.**

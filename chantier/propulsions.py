@@ -70,6 +70,24 @@ PROPULSIONS = {
     "photonique": {"nom": "Fusée photonique", "tuiles": ("miroir_annihilation",), "allures": ("continue", "derive"), "sale": 4},
     "antimatiere": {"nom": "Antimatière", "tuiles": ("moteur_antimatiere",), "allures": THERMIQUE},
 }
+
+
+def _declarer_familles():
+    """La famille est une propriété de fiche. Le nom de tuile reste celui du catalogue historique."""
+    for nom, fiche in PROPULSIONS.items():
+        for tuile in fiche["tuiles"]:
+            if tuile in C.TUILES:
+                C.TUILES[tuile]["famille"] = nom
+
+
+_declarer_familles()
+
+
+def _famille(tuile):
+    fiche = C.TUILES.get(tuile["type"]) or {}
+    return tuile.get("famille") or fiche.get("famille")
+
+
 # Trop fortes, trop lourdes ou trop lentes à prendre pour un vaisseau qui revient au port : (technologie, m/s2, allures, pourquoi).
 SANS_PORT = {
     "micro_ondes": ("voile_micro_ondes", 250 * G, ("survol",), "des centaines de g : des sondes, jamais personne"),
@@ -229,13 +247,14 @@ def phase(plan, f):
 
 # --- Un voyage ---------------------------------------------------------------------------
 def _tuiles(vaisseau, moteur):
-    return [t["type"] for _, t in vaisseau.tuiles() if t["type"] in PROPULSIONS[moteur]["tuiles"] and t["etat"] >= SEUIL_MARCHE]
+    return [t["type"] for _, t in vaisseau.tuiles() if t["etat"] >= SEUIL_MARCHE and (_famille(t) == moteur or t["type"] in PROPULSIONS[moteur]["tuiles"])]
 
 
 def moteurs(vaisseau):
     """Les propulsions montées et en état de marche."""
-    la = {t["type"] for _, t in vaisseau.tuiles() if t["etat"] >= SEUIL_MARCHE}
-    return [k for k, x in PROPULSIONS.items() if la & set(x["tuiles"])]
+    la = {_famille(t) or t["type"] for _, t in vaisseau.tuiles() if t["etat"] >= SEUIL_MARCHE}
+    types = {t["type"] for _, t in vaisseau.tuiles() if t["etat"] >= SEUIL_MARCHE}
+    return [k for k, x in PROPULSIONS.items() if k in la or types & set(x["tuiles"])]
 
 
 def caracteristiques(c, moteur, combat=False):

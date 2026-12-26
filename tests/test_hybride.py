@@ -1310,7 +1310,7 @@ class Pesanteur(unittest.TestCase):
         c.mission["jours"] = 2
         solaire = c.vie["solaire"]
         port, vport = B3._port(c, "Lune", float(solaire["jour0"]) + solaire["secondes"] / 86400.0)
-        solaire["position"] = [port[0] + 8.0e7, port[1], port[2]]
+        solaire["position"] = [port[0] + 2.0e8, port[1], port[2]]
         solaire["vitesse"] = [vport[0] - 2000.0, vport[1], vport[2]]
         c.vie.setdefault("navigation", {})["delegation"] = "rapide"
         rapide = B3.consigne_poussee(c)
@@ -1322,6 +1322,54 @@ class Pesanteur(unittest.TestCase):
         self.assertEqual(B3.consigne_poussee(c), 0.0)
         B3.avancer(c, 1)
         self.assertLess(norme(c.bord3d.vol.acceleration), 1e-6)
+
+    def test_le_freinage_commence_avant_la_distance_optimiste(self):
+        c = Carriere("trace")
+        Q.activer(c)
+        B3.ouvrir(c)
+        c.choisie = c.mission_suivante()
+        c.partir()
+        B3.synchroniser(c)
+        solaire = c.vie["solaire"]
+        port, vport = B3._port(c, "Lune", float(solaire["jour0"]) + solaire["secondes"] / 86400.0)
+        # 80 000 km et 2 km/s : la marge optimiste laissait encore accélérer.
+        solaire["position"] = [port[0] + 8.0e7, port[1], port[2]]
+        solaire["vitesse"] = [vport[0] - 2000.0, vport[1], vport[2]]
+        solaire["vol_solaire"] = True
+        c.bord3d.vol.position = tuple(solaire["position"])
+        c.bord3d.vol._vitesse(tuple(solaire["vitesse"]))
+        direction = B3.direction_poussee(c)
+        self.assertIsNotNone(direction)
+        # Le port est vers les x décroissants : freiner, c'est pousser vers les x croissants.
+        self.assertGreater(direction[0], 0.0)
+        self.assertGreater(B3.consigne_poussee(c), 0.002)
+        self.assertGreater(solaire["position"][0] - port[0], 0.0)
+
+    def test_l_approche_terminale_entre_dans_l_enveloppe(self):
+        c = Carriere("trace")
+        Q.activer(c)
+        B3.ouvrir(c)
+        c.choisie = c.mission_suivante()
+        c.partir()
+        B3.synchroniser(c)
+        solaire = c.vie["solaire"]
+        port, vport = B3._port(c, "Lune", float(solaire["jour0"]) + solaire["secondes"] / 86400.0)
+        # Même ordre de grandeur que le relevé où l'ancienne consigne oscillait hors enveloppe.
+        solaire["position"] = [port[0] + 5590.0, port[1], port[2]]
+        solaire["vitesse"] = [vport[0] + 0.7, vport[1] + 0.7, vport[2]]
+        solaire["vol_solaire"] = True
+        c.bord3d.vol.position = tuple(solaire["position"])
+        c.bord3d.vol._vitesse(tuple(solaire["vitesse"]))
+        self.assertFalse(B3.peut_arriver(c))
+        for _ in range(36):
+            if B3.peut_arriver(c) or c.etape():
+                break
+            Q.avancer(c, 10, 30)
+        etat = B3._rendez_vous(c)
+        self.assertIsNotNone(etat)
+        self.assertLessEqual(etat[0], 1000.0)
+        self.assertLessEqual(etat[1], 2.0)
+        self.assertTrue(B3.peut_arriver(c))
 
     def test_deux_fiches_de_propulseur_passent_par_le_meme_lecteur(self):
         fusion = propulsion(C.TUILES["moteur"])

@@ -10,4 +10,5 @@
 - La vue 3D de carrière ne dessine une personne que si le capitaine la voit. Hors de vue, la page garde le dernier repos connu, pas l'état actuel. Le banc `Partie3D` montre encore tout l'équipage du volume.
 - Pendant un combat non clos, l'accueil refuse : « Pas maintenant : on se bat. » Il faut d'abord reprendre la route.
 - Le scénario d'abordage d'essai peut finir en croisement. L'abordage à bord ne commence que si le corsaire l'emporte.
-- *La Parole* de départ reste le plan historique à un étage, 860,9 t. Le banc à trois ponts, recalculé au catalogue, pèse 1 237,3 t à sec : il n'est pas adopté.
+- *La Parole* de départ reste le plan historique à un étage. Le bilan des tuiles reste 860,9 t. La masse à sec est 1 981,525 t ; la masse chargée est 2 041,525 t, avec 60 t d'ergols de fusion. Les parois créées sans tuile pèsent 1 177,5 t. Le banc à trois ponts, recalculé par surface et épaisseur, pèse 1 400,575 t à sec et 1 485,575 t avec 85 t d'ergols : il n'est pas adopté.
+- Le réacteur sanglé peut passer hors tenue sous poussée. Le délestage et le recycleur suivent. L'attitude de voyage oscille encore par moments. La grille de construction reste 2 m.

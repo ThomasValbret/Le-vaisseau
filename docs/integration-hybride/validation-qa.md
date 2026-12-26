@@ -110,6 +110,23 @@ La suite complète n'a pas été relancée.
 
 Sur `a0e9be5`, la validation rapide a réussi. La validation complète `essais` a été annulée. Ce n'est pas une suite complète réussie. La suite locale n'a pas été relancée sur cette révision.
 
+## Passe de fin de session
+
+Révision de départ de l'audit : `e2194fe`. Les essais ci-dessous ont été lancés sur le code local non encore publié, après les corrections de masse, d'ergols et de vol.
+
+Faits vérifiés :
+
+- `tests.test_extensibilite`, `tests.test_plan3d.Parois`, `tests.test_simulation3d` : 34 essais, succès, 3,9 s ;
+- `tests.test_extensibilite`, `tests.test_simulation3d`, `tests.test_spatial3d`, `tests.test_effort` : succès après le réglage de l'allocateur ;
+- masse à sec de *La Parole* : 1 981,525 t ; chargée : 2 041,525 t ; ergols vides restent vides ; une liste de prises vide ne recrée pas la masse ;
+- 30 minutes de voyage après départ : 14,5 s de calcul, cap tenu.
+
+Relevé local du voyage Terre–Lune, graine `trace`, même code : jour 4, 1 091,9 s de calcul, 993,5 m, 1,578 m/s, 191 058 pas, 58,427 t d'ergols, `arrivee: True`.
+
+Avant publication, sur ce même code local : `tests.test_extensibilite`, `tests.test_plan3d.Parois`, `tests.test_simulation3d`, `tests.test_spatial3d`, `tests.test_effort` : 54 essais, succès, 4,3 s. Les essais `test_le_freinage_commence_avant_la_distance_optimiste` et `test_l_approche_terminale_entre_dans_l_enveloppe` : succès. L'essai officiel du premier voyage n'est pas cité ici tant qu'il n'a pas rendu son verdict.
+
+La suite complète n'a pas été relancée. Les anciennes lignes « suite complète OK » ne valident pas cette révision.
+
 ## Non vérifié
 
 - Playtest humain.
@@ -117,6 +134,5 @@ Sur `a0e9be5`, la validation rapide a réussi. La validation complète `essais` 
 - Un même combat sur la page et dans `--desktop`.
 - Suite complète sur la révision candidate.
 - Retrait de `--texte` et du banc `Partie3D` : le lancement normal ouvre déjà la carrière ; ces exercices restent joignables.
-- Voyage Terre–Lune sur la révision poussée en cours.
-- Suite complète sur la révision candidate.
+- Verdict de `test_le_premier_voyage_atteint_l_enveloppe` s'il n'a pas encore fini.
 - Superposition d'un effort déclaré, y compris une fiche `effort`, sans reconstruire le vol.

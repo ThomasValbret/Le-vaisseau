@@ -135,7 +135,9 @@ class Vaisseau:
 
     def facteur(self, type_, champ):
         """Effet des technologies installées sur une capacité d'un type de tuile."""
-        cles = ("autonomie_ergols", "reservoir.poussee_jours" if type_ == "reservoir" else None, f"{type_}.tonnes") if champ == "tonnes" else (champ, f"{type_}.{champ}")
+        fiche = C.TUILES.get(type_) or {}
+        bonus_reservoir = champ == "tonnes" and fiche.get("carburant") and "tonnes" in fiche
+        cles = ("autonomie_ergols", "reservoir.poussee_jours" if bonus_reservoir else None, f"{type_}.tonnes") if champ == "tonnes" else (champ, f"{type_}.{champ}")
         return 1 + sum(self.effets.get(k, 0) for k in cles) / 100
 
     def carburants(self):

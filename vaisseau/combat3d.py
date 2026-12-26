@@ -51,7 +51,8 @@ class Combat3D(Bataille):
         self.ids_montures=[m.uid for m in s.machines.values() if CAP.porte(m.fiche,"arme",m.objet.type,("arme",))]
         self.ids_tubes=[m.uid for m in s.machines.values() if CAP.porte(m.fiche,"missiles",m.objet.type,("lance_missiles",)) for _ in range(3)]
         self.ids_radiateurs=[m.uid for m in s.machines.values() if m.fiche.get("evacue")]
-        def n(k):return sum(m.capable and m.objet.type==k for m in s.machines.values())
+        def n(champ, repli):
+            return sum(m.capable and CAP.porte(m.fiche, champ, m.objet.type, repli) for m in s.machines.values())
         p.modules={k:self._module(k) for k in TUILE_DU_MODULE}
         sues=frozenset(k for k,v in (partie.bord.etats.items() if partie.bord else ()) if v>=1)
         charges=[k for k in MISSILES if permis(k,sues,())]
@@ -119,19 +120,19 @@ class Combat3D(Bataille):
                     if not plan.problemes():
                         appareils.append((uid,plan))
         bord={"flotte":[x for _,x in appareils],"tubes":tubes,"montures":montures,"soute":ammo,"charges":charges,
-              "canaux":2+2*n("antimissile")+n("capteur")//2,"rapprochee":n("antimissile"),
+              "canaux":2+2*n("antimissile",("antimissile",))+n("detection",("capteur",))//2,"rapprochee":n("antimissile",("antimissile",)),
               "sues":sorted(sues),"titres":[],"acc":self._acc_max()/POUSSEE_COMBAT,
-              "vision":equipement(sues,n("capteur")),"tolere":12*G,"demi_tour":0,"pesee":pesee}
+              "vision":equipement(sues,n("detection",("capteur",))),"tolere":12*G,"demi_tour":0,"pesee":pesee}
         if carriere is not None:
             bord["acc"]=acc_combat
             bord["demi_tour"]=60*M.retournement(carriere.vaisseau,PR.masse(carriere))
             bord["translation"]=PR.translation(carriere)
             bord["proue"]=0
-        techno=mission.pop("techno","fusion" if n("capteur") else "optique")
-        ia=mission.pop("ia","fret" if n("automate") else "aucune")
+        techno=mission.pop("techno","fusion" if n("detection",("capteur",)) else "optique")
+        ia=mission.pop("ia","fret" if n("pilote",("automate",)) else "aucune")
         cyber=mission.pop("cyber","hacker" if partie.poste_actif("hacker") else "aucun")
         effets=mission.pop("effets",{})
-        bouclier=mission.pop("bouclier",bool(n("bouclier")))
+        bouclier=mission.pop("bouclier",bool(n("bouclier",("bouclier",))))
         armement=mission.pop("armement",partie.poste_actif("armement"))
         if carriere is not None:
             mission.pop("drones",None);mission.pop("missiles",None);mission.pop("antimissiles",None);mission.pop("tourelles",None)
@@ -191,6 +192,12 @@ class Combat3D(Bataille):
             self.moteur = dispo
             self.acc = max(0.0, dispo) / 1000
             self.radiateurs = clamp(sum(s.machines[u].objet.etat if u in s.machines else 0 for u in self.ids_radiateurs)/max(1,len(self.ids_radiateurs)))
+            self.rapprochee=sum(m.capable and CAP.porte(m.fiche,"antimissile",m.objet.type,("antimissile",)) for m in s.machines.values())
+            self.canaux=2+2*self.rapprochee+sum(m.capable and CAP.porte(m.fiche,"detection",m.objet.type,("capteur",)) for m in s.machines.values())//2
+            self.bouclier=any(m.capable and CAP.porte(m.fiche,"bouclier",m.objet.type,("bouclier",)) for m in s.machines.values())
+            if not self.bouclier:self.ordres["bouclier"]=False
+            if self.ia!="aucune" and not any(m.capable and CAP.porte(m.fiche,"pilote",m.objet.type,("automate",)) for m in s.machines.values()):self.ia_muette=True
+            self.chaleur=clamp(s.chaleur*10)
             return
         s=self.sim
         for k in self.p.modules:self.p.modules[k]=self._module(k)

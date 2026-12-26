@@ -37,7 +37,11 @@ def qmul(a,b):
 def qrot(q,v):
     return qmul(qmul(q,(0.,*v)),(q[0],*mul(q[1:],-1)))[1:]
 def qpas(q,w,dt):
+    if not isfinite(dt) or not all(isfinite(x) for x in (*q,*w)):
+        raise ValueError("Rotation non finie")
     angle=norme(w)*dt
+    if not isfinite(angle):
+        raise ValueError("Rotation non finie")
     if not angle: return q
     a=mul(unit(w),sin(angle/2))
     r=qmul(q,(cos(angle/2),*a))
@@ -64,6 +68,7 @@ class Propulseur:
     gaz: float = 0.
     direction: tuple | None = None
     source: str = ""              # identifiant persistant de l'équipement
+    consommation: float = 1.      # rapport entre la consommation déclarée et la poussée obtenue
 
     def __post_init__(self):
         self.position=vec(self.position)
@@ -80,7 +85,7 @@ class Propulseur:
     def debit(self):
         # Débit de masse au repos de l'éjectat, dans le référentiel propre.
         gamma=1/sqrt(1-(self.ejection/C)**2)
-        return self.poussee*self.gaz/(gamma*self.ejection)
+        return self.poussee*self.gaz*self.consommation/(gamma*self.ejection)
 
     def force(self,vol=None):
         return mul(self.direction,self.poussee*self.gaz)
@@ -477,8 +482,7 @@ class Plan3D:
             elif t["type"].startswith("moteur"):
                 caps={"axe":list(p.axe)}
             if cell.accessible and not cell.surface(face):
-                sorte="pont" if tuple(face)==(0,0,1) or tuple(face)==(0,0,-1) else "cloison"
-                cell.surfaces.append(Surface(face,t["materiau"],sorte=sorte))
+                cell.surfaces.append(Surface(face,t["materiau"],sorte="cloison"))
             cell.objets.append(Objet(t["nom"],face,0,config,t["type"],0,t["etat"],materiau=t["materiau"],capacites=caps))
         # La coupe historique n\'avait aucune épaisseur : fermeture explicite
         # des faces vers le vide, sans refermer les passages dans le plan.
@@ -500,6 +504,18 @@ class Plan3D:
             c=(t["x"],t["y"],t.get("z",0));q=add(c,(0,0,1))
             for a,n in ((c,(0,0,-1)),(q,(0,0,1))):
                 if a in p.cases:p.cases[a].surfaces=[s for s in p.cases[a].surfaces if s.normale!=n]
+        # La sorte suit le voisinage et le sol du plan, pas l'axe Z.
+        sol=tuple(p.sol)
+        for c,cell in p.cases.items():
+            if not cell.accessible: continue
+            for s in cell.surfaces:
+                voisin=p.cases.get(add(c,mul(s.normale,-1)))
+                if voisin is None or voisin.type=="exterieur":
+                    s.sorte="coque"
+                elif s.normale==sol or s.normale==mul(sol,-1):
+                    s.sorte="pont"
+                else:
+                    s.sorte="cloison"
         # Le rayon et les bras d'un ancien tambour ne sont pas assimilés
         # à un rayon réel si la géométrie importée ne le permet pas.
         return p
@@ -511,6 +527,7 @@ class Plan3D:
         self._cases_n=len(self.cases)
         self._masse_structure=None
         self._masses_volume=None
+        self._masses_volume_cle=None
     def bornes(self):
         n=len(self.cases)
         if getattr(self,"_bornes",None) is None or getattr(self,"_cases_n",-1)!=n:
@@ -548,6 +565,9 @@ class Plan3D:
             sol=tuple(getattr(self,"sols",{}).get(c, getattr(self,"sol",(0,0,1))))
             sorte="coque" if voisin is None or voisin.type=="exterieur" else ("pont" if n==sol or n==tuple(-x for x in sol) else "cloison")
         cell.surfaces=[s for s in cell.surfaces if s.normale!=n]+[Surface(n,materiau,ouverture,sorte=sorte)]
+        self._masse_structure=None
+        self._masses_volume=None
+        self._masses_volume_cle=None
 
     def poser(self,c,o):
         cell=self.cases[c]
@@ -556,6 +576,9 @@ class Plan3D:
         if any(x.face==o.face for x in cell.objets): raise ValueError("Face occupée")
         if o.prix>self.budget: raise ValueError("Crédits insuffisants dans le devis d'essai")
         self.budget-=o.prix; self.masse_ajoutee+=o.masse; cell.objets.append(o)
+        self._masse_structure=None
+        self._masses_volume=None
+        self._masses_volume_cle=None
 
     def libre(self,a,b):
         if a not in self.cases or b not in self.cases: return False

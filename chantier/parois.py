@@ -5,6 +5,8 @@ l'étanchéité et le coût viennent de `contenu.TUILES` et `contenu.MATERIAUX`,
 par `vaisseau.recette`. Une paroi partagée entre deux volumes ne compte qu'une fois.
 """
 
+from objets.physique import physique
+
 from . import contenu as C
 from .spatial3d import Surface
 from .vaisseau import FACES, Interdit, decaler, recette
@@ -15,7 +17,7 @@ HABITABLES = ("pont", "porte", "sas")
 PAROI_CASE = ("coque", "cloison", "sas")
 FACE_M2 = 4.0  # une case de 2 m × 2 m
 MASSE_PERSONNE_KG = 80.0
-MIGRATION = 1
+MIGRATION = 2
 # Direction du chantier, du volume vers la face.
 VERS_FACE = {
     "sol": (0, 0, -1),
@@ -178,18 +180,30 @@ def sol_de(plan, case):
     return tuple(getattr(plan, "sol", (0, 0, 1)))
 
 
+def _tuile_porte_sorte(type_, sorte):
+    """Une tuile ne paie que la sorte matérielle qu'elle est vraiment."""
+    if sorte == "pont":
+        return type_ in HABITABLES + ("echelle",)
+    if sorte == "cloison":
+        return type_ in ("cloison", "porte", "sas")
+    if sorte == "coque":
+        return type_ in ("coque", "sas", "chassis")
+    return False
+
+
 def _representee_par_case(plan, case, surface):
-    """Vrai si une tuile déjà pesée porte cette paroi. La surface n'est alors pas recomptée."""
+    """Vrai seulement si une tuile déjà pesée est le même élément matériel.
+
+    Un plancher historique ne paie pas une coque extérieure. Une paroi
+    partagée n'est comptée qu'une fois, du côté de la tuile qui la porte.
+    """
     cases = _cases(plan)
     cell = cases[case]
-    normale = _normale(surface)
-    if _type(cell) in HABITABLES + ("echelle",) and normale == sol_de(plan, case):
+    sorte = _sorte(surface)
+    if _tuile_porte_sorte(_type(cell), sorte):
         return True
-    if _type(cell) in PAROI_CASE:
-        return True
-    autre = voisin(case, normale)
-    voisine = cases.get(autre)
-    return bool(voisine) and _type(voisine) in PAROI_CASE
+    voisine = cases.get(voisin(case, _normale(surface)))
+    return bool(voisine) and _tuile_porte_sorte(_type(voisine), sorte)
 
 
 def id_paroi(cle):
@@ -217,6 +231,16 @@ def oublier_masse(plan):
         plan._masse_structure = None
     if hasattr(plan, "_masses_volume"):
         plan._masses_volume = None
+    if hasattr(plan, "_masses_volume_cle"):
+        plan._masses_volume_cle = None
+
+
+def _cle_gens(plan):
+    gens = getattr(plan, "gens", None) or {}
+    return tuple(sorted(
+        (nom, tuple(personne.case if hasattr(personne, "case") else personne.get("case")))
+        for nom, personne in gens.items()
+    ))
 
 
 def masse_structure_kg(plan):
@@ -239,8 +263,9 @@ def masse_structure_kg(plan):
 
 def masses_volume(plan):
     """Masse attribuée à chaque case, pour le centre. Une paroi partagée va au premier volume."""
+    cle = _cle_gens(plan)
     cache = getattr(plan, "_masses_volume", None)
-    if cache is not None:
+    if cache is not None and getattr(plan, "_masses_volume_cle", None) == cle:
         return cache
     cases = _cases(plan)
     poids = {tuple(c): 0.0 for c in cases}
@@ -261,6 +286,7 @@ def masses_volume(plan):
             poids[lieu] += MASSE_PERSONNE_KG
     if hasattr(plan, "__dict__"):
         plan._masses_volume = poids
+        plan._masses_volume_cle = cle
     return poids
 
 
@@ -272,8 +298,9 @@ def origine(plan, pas=2.0):
 
 def ergols_presents_t(carriere):
     """Ergols réellement présents. La fiche dit la capacité ; `vie["reserves"]` dit le reste."""
-    reste = ((getattr(carriere, "vie", None) or {}).get("reserves") or {}).get("ergols")
-    if reste:
+    reserves = (getattr(carriere, "vie", None) or {}).get("reserves")
+    if isinstance(reserves, dict) and "ergols" in reserves:
+        reste = reserves.get("ergols") or {}
         return {k: max(0.0, float(v)) for k, v in reste.items()}
     return {k: float(v) for k, v in carriere.vaisseau.carburants().items()}
 
@@ -282,24 +309,31 @@ def _empreinte_materielle(carriere):
     tuiles = tuple(sorted(
         (tuple(c) if isinstance(c, tuple) else c, t.get("type"), t.get("materiau"), t.get("etat"))
         for c, t in carriere.vaisseau.tuiles()))
-    prises = tuple(sorted(
-        (str(p.get("case")), str(p.get("face")), p.get("etat", 1000))
-        for p in (carriere.vie.get("prises") or [])))
+    if "prises" in carriere.vie:
+        prises = ("presentes", tuple(sorted(
+            (str(p.get("case")), str(p.get("face")), p.get("etat", 1000))
+            for p in (carriere.vie.get("prises") or []))))
+    else:
+        prises = ("absentes",)
     return (MIGRATION, tuiles, prises, round(float(carriere.charge()), 6), int(carriere.personnes()))
 
 
-def migrer_materiel(carriere):
+def migrer_materiel(carriere, persister=True):
     """Migration matérielle explicite : parois créées, persistées, reproductibles.
 
     Elle ne dépend pas de l'ouverture du volume ni du client. Une tuile déjà
     pesée reste la masse de sa paroi. Une face sans tuile reçoit la masse de
     sa surface, de l'épaisseur du catalogue et de son matériau.
+    Une consultation peut calculer sans écrire la carrière.
     """
     vie = carriere.vie
     empreinte = _empreinte_materielle(carriere)
     deja = vie.get("migration_materielle") or {}
     if deja.get("version") == MIGRATION and deja.get("empreinte") == empreinte:
         return deja
+    memoire = getattr(carriere, "_migration_lue", None)
+    if not persister and memoire and memoire.get("version") == MIGRATION and memoire.get("empreinte") == empreinte:
+        return memoire
     from .plan3d import convertir
     from .spatial3d import Plan3D
     plan_d, _ = convertir(carriere.vaisseau)
@@ -321,11 +355,16 @@ def migrer_materiel(carriere):
             "tuile": representee,
             "etat": surface.etat if hasattr(surface, "etat") else surface.get("etat", 1000),
         })
-    prises = vie.get("prises")
-    if prises:
-        prises_kg = 30.0 * len(prises)
+    phys = physique("guide_fils")
+    if phys is None:
+        raise ValueError("La masse de la poignée vient de sa fiche.")
+    masse_prise = float(phys.masse)
+    if "prises" in vie:
+        prises_kg = masse_prise * sum(1 for p in (vie.get("prises") or []) if float(p.get("etat", 1000)) >= 300)
+    elif vie.get("prises_posees"):
+        prises_kg = 0.0
     else:
-        prises_kg = 30.0 * sum(1 for _, t in carriere.vaisseau.tuiles() if t["type"] in HABITABLES)
+        prises_kg = masse_prise * sum(1 for _, t in carriere.vaisseau.tuiles() if t["type"] in HABITABLES)
     fiche_m = {
         "version": MIGRATION,
         "empreinte": empreinte,
@@ -334,15 +373,17 @@ def migrer_materiel(carriere):
         "prises_kg": prises_kg,
         "personnes_kg": MASSE_PERSONNE_KG * carriere.personnes(),
     }
-    vie["migration_materielle"] = fiche_m
-    carriere._masse_seche = None
+    carriere._migration_lue = fiche_m
+    if persister:
+        vie["migration_materielle"] = fiche_m
+        carriere._masse_seche = None
     return fiche_m
 
 
 def masse_seche_carriere_t(carriere):
     """Masse à sec : tuiles, parois migrées, poignées, charge, personnes. Indépendante du client."""
     cache = getattr(carriere, "_masse_seche", None)
-    mig = migrer_materiel(carriere)
+    mig = migrer_materiel(carriere, persister=False)
     cle = (mig["empreinte"], mig["parois_creees_kg"], mig["prises_kg"], mig["personnes_kg"])
     if cache and cache[0] == cle:
         return cache[1]

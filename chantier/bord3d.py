@@ -16,7 +16,7 @@ from . import plan3d as P3
 from . import parois as PA
 from . import propulsions as PR
 from . import quarts as Q
-from math import acos, sqrt
+from math import acos, radians, sin, sqrt
 
 from objets.catalogue import OBJETS
 from objets.physique import physique
@@ -201,6 +201,12 @@ def _poussee_nominale(sim, p):
     return 0.0 if lu is None else float(lu["force"]) * 1000.0
 
 
+def _freinage_disponible(c):
+    """Décélération retenue pour le freinage. La poussée de pointe n'est pas tenue pendant le demi-tour."""
+    disponible = acceleration_disponible(c) or 1e-6
+    return 0.45 * disponible
+
+
 def acceleration_disponible(c):
     """m/s² de la résultante des propulseurs placés, selon leur axe, si leurs ergols restent."""
     sim = getattr(c, "bord3d", None)
@@ -253,17 +259,21 @@ def direction_poussee(c):
     dest, vdest = _port(c, vers, float(solaire.get("jour0") or c.jour) + secondes / 86400.0)
     rel = sub(tuple(dest), tuple(solaire["position"]))
     dist = norme(rel)
-    if dist <= 5000.0:
-        # Près du port, on annule d'abord la vitesse relative.
-        ecart = sub(tuple(vdest), tuple(solaire["vitesse"]))
-        if norme(ecart) > 0.2:
-            return unit(ecart)
-        if dist <= 1.0:
-            return None
-    poussee = acceleration_disponible(c) or 1e-6
-    vmax = sqrt(max(0.0, 2.0 * poussee * max(dist - 400.0, 0.0)))
-    if dist < 5000.0:
-        vmax = max(vmax, min(1.5, dist / 600.0))
+    vel_rel = sub(tuple(solaire["vitesse"]), tuple(vdest))
+    # Dans l'enveloppe, on annule la vitesse relative. Au-delà, on continue d'approcher :
+    # annuler la vitesse dès 5 km laissait le vaisseau osciller hors des 1 000 m.
+    if dist <= 1000.0:
+        if norme(vel_rel) > 0.2:
+            return unit(tuple(-x for x in vel_rel))
+        return None
+    poussee = _freinage_disponible(c)
+    # Les moteurs principaux tournent en poussant encore : réserver le temps du demi-tour.
+    rapprochement = max(0.0, dot(rel, vel_rel) / dist) if dist > 1.0 else 0.0
+    reserve = 400.0 + rapprochement * 240.0
+    vmax = sqrt(max(0.0, 2.0 * poussee * max(dist - reserve, 0.0)))
+    if dist < 20000.0:
+        # La vitesse de rapprochement baisse jusqu'à l'enveloppe, sans s'annuler avant.
+        vmax = min(vmax, max(1.5, (dist - 800.0) / 80.0))
     voulu = add(tuple(vdest), mul(rel, min(vmax, dist / 60.0) / dist))
     ecart = sub(voulu, tuple(solaire["vitesse"]))
     return unit(ecart) if norme(ecart) > 1e-6 else None
@@ -279,8 +289,18 @@ def _omega_attitude(sim, direction, avant=None, taux=0.035):
     cible = unit(qrot(inverse, direction))
     align = max(-1.0, min(1.0, dot(avant, cible)))
     angle = acos(align)
-    # Près du cap, on freine. Sinon le taux baisse avec l'écart, sans dépasser celui du combat.
-    if angle < 0.08 or (align >= 0.9995 and norme(sim.vol.omega) > 0.003):
+    # Le taux reste sous ce que l'inertie actuelle peut encore freiner avant le cap.
+    # Le couple vient du débattement : une tuyère à 8° ne donne pas toute sa poussée en travers.
+    inertie = max(sim.vol.inertie) if sim.vol.inertie else 1.0
+    autorite = sum(
+        p.poussee * max(norme(sub(p.position, sim.vol.centre_masse)), 1.0) * max(sin(radians(p.angle)), 0.08)
+        for p in sim.vol.propulseurs
+    )
+    alpha = autorite / max(inertie, 1.0)
+    taux = min(taux, max(0.004, sqrt(max(0.0, 2.0 * alpha * angle))))
+    # Près du cap, ou dès que la rotation actuelle ne peut plus s'arrêter, on freine.
+    arret = norme(sim.vol.omega) ** 2 / max(2.0 * alpha, 1e-9)
+    if angle < 0.08 or angle < arret or (align >= 0.9995 and norme(sim.vol.omega) > 0.003):
         frein = tuple(-x for x in sim.vol.omega)
         n = norme(frein)
         if n > taux:
@@ -332,9 +352,11 @@ def integrer_vol(c, secondes):
         rel = sub(tuple(dest), tuple(pos))
         dist = norme(rel)
         if poussee > 0 and dist > 1.0:
-            vmax = sqrt(max(0.0, 2.0 * poussee * max(dist - 400.0, 0.0)))
-            if dist < 5000.0:
-                vmax = max(vmax, min(1.5, dist / 600.0))
+            rapprochement = max(0.0, dot(rel, sub(tuple(vel), tuple(vdest))) / dist)
+            reserve = 400.0 + rapprochement * 240.0
+            vmax = sqrt(max(0.0, 2.0 * _freinage_disponible(c) * max(dist - reserve, 0.0)))
+            if dist < 20000.0:
+                vmax = min(vmax, max(1.5, (dist - 800.0) / 80.0))
             voulu = add(tuple(vdest), mul(rel, min(vmax, dist / max(h, 1.0)) / dist))
             ecart = sub(voulu, tuple(vel))
             n = norme(ecart)
@@ -365,12 +387,13 @@ def _vol(c, plan):
     return Vol3D(seche, ergols, inertie, centre_masse=PA.centre_vol(plan))
 
 
-def rafraichir_masse(c):
-    """Met à jour masse, centre et inertie après un chargement, une poignée ou un plein."""
+def rafraichir_masse(c, oublier=True):
+    """Met à jour masse, centre et inertie. Le cache de structure n'est oublié qu'après un changement."""
     sim = getattr(c, "bord3d", None)
     if sim is None:
         return
-    PA.oublier_masse(sim.plan)
+    if oublier:
+        PA.oublier_masse(sim.plan)
     vol = _vol(c, sim.plan)
     sim.vol.masse_seche = vol.masse_seche
     sim.vol.inertie = vol.inertie
@@ -401,7 +424,9 @@ def _fiche_prise():
 
 def _masse_prise():
     phys = physique(PRISES)
-    return float(phys.masse) if phys is not None else 30.0
+    if phys is None:
+        raise ValueError("La masse de la poignée vient de sa fiche.")
+    return float(phys.masse)
 
 
 def _prise_utile(o):
@@ -409,12 +434,12 @@ def _prise_utile(o):
 
 
 def _prises_presentes(plan):
-    return any(o.type == PRISES for cell in plan.cases.values() for o in cell.objets)
+    return any(CAP.maintien(o) for cell in plan.cases.values() for o in cell.objets)
 
 
 def _objet_prise(face, etat=1000, payee=False):
     fiche_ = _fiche_prise()
-    capacites = {"maintien": fiche_.get("maintien", 1)}
+    capacites = {"maintien": 1}
     if payee:
         capacites["payee"] = 1
     # Le prix du catalogue sert à l'achat. La pose dans le volume ne repasse pas par le devis d'essai.
@@ -911,7 +936,8 @@ def synchroniser(c):
     if sim.gaz:
         sim.stocks["air"] = _air_du_volume(sim)
     _reprendre_ergols(c)
-    rafraichir_masse(c)
+    # Les ergols restants se relisent. La structure déjà pesée reste en cache.
+    rafraichir_masse(c, oublier=False)
     placer_solaire(c)
     _consigne(c)
     _noter_prises(c)
@@ -955,9 +981,10 @@ def consigne_poussee(c):
         return min(plan, limite)
     sim = getattr(c, "bord3d", None)
     obtenue = norme(sim.vol.acceleration) if sim is not None else 0.0
-    a = min(limite * G, obtenue) if obtenue > 0.01 else 0.75 * limite * G
+    a = _freinage_disponible(c)
     besoin = dv * dv / (2.0 * max(a, 1e-9))
-    marge = 80000.0 if mode == "prudent" else 25000.0
+    # Même réserve que la direction : le demi-tour ne freine pas tout de suite.
+    marge = (80000.0 if mode == "prudent" else 25000.0) + dv * 240.0
     if dist > besoin * 1.35 + marge:
         return 0.0
     return limite
@@ -1042,17 +1069,23 @@ def avancer(c, minutes):
         h = min(PAS_CALME, reste)
         pousse = any(p.gaz > 0 for p in c.bord3d.vol.propulseurs) or any(norme(e.force()) > 1e-12 for e in c.bord3d.vol.efforts)
         # 1 − cos(écart) : 0,02 laisse environ 11°. En croisière tenue, l'écart reste sous ce seuil.
-        if _cap_a_prendre(c) > 0.02 or norme(c.bord3d.vol.omega) > 0.006:
+        cap = _cap_a_prendre(c)
+        omega = norme(c.bord3d.vol.omega)
+        if cap > 0.02 or omega > 0.02:
             h = min(h, 1.0)
-        elif pousse:
-            # La consigne se relit à chaque pas. Dix secondes tiennent l'attitude sans le coût d'une seconde.
+        elif pousse and omega > 0.006:
+            # Cap tenu, rotation encore lente : le vol sous-découpe, la consigne se relit.
             h = min(h, 10.0)
+        elif pousse:
+            # Croisière tenue : la consigne se relit assez souvent, le vol sous-découpe encore.
+            # Une manœuvre ou l'approche gardent des pas plus fins.
+            h = min(h, 60.0)
         etat = _rendez_vous(c)
         if etat and (etat[0] < 20000.0 or etat[1] < 40.0):
             h = min(h, 2.0)
         _consigne(c)
         try:
-            c.bord3d.avancer(h)
+            c.bord3d.avancer(h, tableau=False)
         except ValueError as erreur:
             # Un pas refusé ne doit pas laisser la carrière avancer seule.
             c.vie.setdefault("horloge", {})["physique_refusee"] = str(erreur)
