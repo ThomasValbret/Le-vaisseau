@@ -11,6 +11,7 @@ from objets import configurations as CF
 from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS, libelle_effet, MONDE
 
 from . import eau as EAU
+from . import liaisons as CND
 from . import munitions as MU
 from . import bord3d as B3
 from . import parois as PA
@@ -69,6 +70,7 @@ BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           gravite [vol 0..100] [X,Y]          appuis, sangles, pression et prévision de vol
           munitions | munitions plein         missiles, antimissiles et leurres à bord ; en racheter à quai
           munitions missiles 6               racheter tant de missiles (ou antimissiles, leurres)
+          liaison                            ce que font drones et missiles quand la liaison est coupée
           repas | repas collectif|personnel | repas matin oui|non
           repas attribuer NOM N               service, faim et rations supplémentaires
 COMMANDER capitaine | verser N                vous, votre épargne, et ce que vous en donnez au vaisseau
@@ -643,6 +645,11 @@ def executer(c, ligne):
             return c, G.commande(c, args), True
         if cmd == "munitions":
             return c, MU.commande(c, args), True
+        if cmd == "liaison":
+            try:
+                return c, CND.commande(c, args), True
+            except ValueError as e:
+                raise Interdit(str(e)) from None
         if cmd == "eau":
             return c, EAU.commande(c, args), True
         if cmd == "repas":

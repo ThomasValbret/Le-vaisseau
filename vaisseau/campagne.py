@@ -1,6 +1,7 @@
 """La carrière du chantier, avec de rares combats en route dont les traces restent."""
 
 from chantier import bord3d as B3
+from chantier import liaisons as CO
 from chantier import contenu as C
 from chantier import psyche as PSY
 from chantier import sante as SANTE
@@ -24,6 +25,7 @@ from .assaut import mener
 from .combat import ADVERSAIRES, Combat, jouer_combat, rencontre
 from .escadrille import embarques
 from .espace import Bataille, armes_du_bord
+from .missiles import apres_combat
 from .materiel import ARMEMENTS, armement, groupe
 from .moteur import ECHELLE, clamp
 from .objectifs import OBJECTIFS, SCENES, conclure, conclure_assaut, conclure_scene, renfort
@@ -82,7 +84,7 @@ def engager(c, adversaire, lire=None, **mission):
             hybride._preparer_drones()
             hybride.sim.arreter()
             return Combat3D(hybride, adversaire, techno=niveau("capteurs", CAPTEURS, "optique"), ia=niveau("ia", IAS_DE_BORD, "aucune"), cyber=regles["cyber"], effets=regles["effets"], bouclier=regles["bouclier"], armement=regles["armement"], **mission)
-        bord = {**armes_du_bord(d, SA.titres(c.societe, SA.BORD)), "flotte": embarques(d)}
+        bord = {**armes_du_bord(d, SA.titres(c.societe, SA.BORD)), "flotte": embarques(d), "conduite": CO.reglee(c)}
         return Bataille(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, bord=bord, noms=c.postes, **regles)
     return Combat(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, **regles)
 
@@ -288,6 +290,7 @@ def appliquer(c, combat):
     if "missiles" in (getattr(combat, "stocks", None) or {}):
         c.vie["munitions"] = {"missiles": int(combat.stocks["missiles"]), "antimissiles": int(combat.stocks.get("antimissiles", 0)),
                               "soute": dict(getattr(combat, "soute", {}) or {}), "leurres": int(combat.stocks.get("leurres", 0))}
+        apres_combat(c.vie.get("quarts", {}).get("armement", {}), c.vie["munitions"]["soute"])
     if getattr(c, "bord3d", None) is not None:
         # Les tuiles ont changé. On reporte leurs états, sans reconstruire le vol.
         B3.projeter_degats(c)

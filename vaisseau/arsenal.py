@@ -8,13 +8,16 @@ from math import ceil, sqrt
 
 from objets import armes as A
 from objets.catalogue import OBJETS
+from objets.munitions import G, JET, TOURNER, VOL
 
 DEGATS, MISSILE = .35, .62     # millièmes de vaisseau par point de dégâts : armes pointées, têtes de missiles
 CHAUFFE = .45                  # millièmes de chaleur par kilowatt, en deux minutes de tir continu
 PLACE = 7000                   # kg qu'une tuile de tourelle porte ; une arme plus lourde en prend plusieurs
+EJECTION = 110                 # km/s de jeu : ce que rejette un moteur à liquides ordinaire, voir objets/munitions.py
 MUR = "canon_court"            # ce que toute tourelle sait porter
 # Ce que vaut chaque famille contre un missile, sur 1000.
 ARRETE = {"canon": 330, "grenaille": 300, "laser": 420, "micro_ondes": 250, "guide": 150, "rail": 150, "particules": 100, "neutre": 100}
+PROPRE = "bord:"               # début de la clé des missiles dessinés à bord, voir missiles.py
 COULEURS = {"coque": "la coque", "modules": "un module", "electronique": "l'électronique", "equipage": "l'équipage"}
 
 # acc : km/s² ; dv : réserve de vitesse, km/s ; eclate : distance où la tête agit, km ; faux : échos qu'il ajoute ;
@@ -26,19 +29,27 @@ SERIE = {
 }
 
 
-def _missile(id_, munition=None):
+def _missile(id_, munition=None, fiche=None):
+    """fiche : la munition assemblée d'où vient cet objet ; ses pièces disent alors sa poussée, sa réserve et ce qu'elle brûle."""
     f, o = A.fiche(munition or id_), A.objet(munition or id_)
     v = f["vitesse"]
+    vol = {"acc": round(VOL * fiche.acceleration * G / 1000, 2), "dv": round(VOL * fiche.reserve, 1), "ejection": VOL * fiche.moteur["ejection"] / 1000, "gaz": fiche.gaz, "tourner": fiche.tourner} if fiche else {}
     return {"nom": o.nom, "acc": .5 if v < 200 else 1.0, "dv": round(min(110, max(28, 45 * sqrt(v / 83)))), "eclate": 900 if f["famille"] == "tete_laser" else 0, "degats": round(f["degats"] * MISSILE),
-            "tetes": f["tetes"], "faux": f["leurres"], "passes": f["passes"], "furtif": f["furtif"], "famille": f["famille"], "chercheur": f["chercheur"], "politique": o.details.get("politique"), "texte": o.usage}
+            "tetes": f["tetes"], "faux": f["leurres"], "passes": f["passes"], "furtif": f["furtif"], "famille": f["famille"], "chercheur": f["chercheur"], "politique": o.details.get("politique"), "texte": o.usage, **vol}
 
 
 def enregistrer(id_, plan):
     """La munition assemblée que porte un drone, rangée avec les autres ; rend sa clé. Même pièces, même munition."""
     if id_ not in MISSILES:
         m = next(x for p in plan.pieces for x in p["emports"] if getattr(x, "objet", None) and x.objet.id == id_)
-        MISSILES[id_] = {**_missile(id_, m), "objet": m}
+        fiche = next((x for p in plan.pieces for x in p["emports"] if getattr(x, "objet", None) is m), None)
+        MISSILES[id_] = {**_missile(id_, m, fiche), "objet": m}
     return id_
+
+
+def inscrire(cle, munition):
+    """Range un missile dessiné à bord sous sa clé. Les technologies ont pu l'améliorer depuis : la dernière fiche compte."""
+    MISSILES[cle] = {**_missile(munition.objet.id, munition.objet, munition), "nom": munition.nom, "objet": munition.objet}
 
 
 def _seme(o):
@@ -97,7 +108,7 @@ def choisir_tourelles(nombre, sues, titres=(), voulu=()):
     return r
 
 
-def verifier(choix, nombre, total, sues, titres):
+def verifier(choix, nombre, total, sues, titres, propres=()):
     """{tourelles, soute} demandés par le capitaine, vérifiés. Lève ValueError avec une phrase à lui montrer."""
     tourelles, soute = choix.get("tourelles", []), choix.get("soute", {})
     if not isinstance(tourelles, list) or not isinstance(soute, dict):
@@ -105,8 +116,8 @@ def verifier(choix, nombre, total, sues, titres):
     for k in [*tourelles, *soute]:
         if k not in (CANONS if k in tourelles else MISSILES):
             raise ValueError("Arme inconnue.")
-        if not permis(k, sues, titres):
-            raise ValueError(" ".join(A.manque(k, sues=sues, titres=titres)) or "Technologie inconnue.")
+        if k not in propres and not permis(k, sues, titres):
+            raise ValueError("Ce dessin n'est plus à nous." if k.startswith(PROPRE) else " ".join(A.manque(k, sues=sues, titres=titres)) or "Technologie inconnue.")
     if sum(places(k) for k in tourelles) > nombre:
         raise ValueError(f"Ces armes demandent {sum(places(k) for k in tourelles)} tourelles, il y en a {nombre}.")
     if any(isinstance(n, bool) or not isinstance(n, int) or n < 0 for n in soute.values()) or sum(soute.values()) > total:
@@ -114,12 +125,12 @@ def verifier(choix, nombre, total, sues, titres):
     return {"tourelles": tourelles, "soute": {k: n for k, n in soute.items() if n}}
 
 
-def vitrine(nombre, total, sues, titres, voulu, ia=0):
+def vitrine(nombre, total, sues, titres, voulu, ia=0, propres=()):
     """Ce que la page d'armement montre : armes possibles, ce qui est monté, et les armes politiques que l'on saurait servir sans y avoir droit."""
     def carte(k):
         a = arme(k, monture(k, sues), conduite(sues, ia, titres), frozenset(sues))
         return {"cle": k, "nom": a["nom"], "places": a["places"], "portee": a["portee"], "cadence": a["cadence"], "degats": a["degats"], "chaleur": round(a["chaleur"]), "vise": a["vise"], "texte": a["texte"]}
-    charges = [k for k in MISSILES if permis(k, sues, titres)]
+    charges = [k for k in MISSILES if permis(k, sues, titres) or k in propres]
     return {"places": nombre, "total": total, "montees": choisir_tourelles(nombre, sues, titres, voulu["tourelles"]), "canons": [carte(k) for k in CANONS if permis(k, sues, titres)],
             "missiles": [{"cle": k, "nombre": charger(total, charges, voulu["soute"]).get(k, 0), **{c: MISSILES[k][c] for c in ("nom", "degats", "tetes", "dv", "texte")}, "politique": A.REGIMES.get(MISSILES[k].get("politique"))} for k in charges],
             "interdites": [{"nom": OBJETS[k].nom, "manque": A.REGIMES[r]} for k in [*MISSILES, *CANONS] if k in OBJETS and (r := OBJETS[k].details.get("politique")) and r not in titres and OBJETS[k].ouvert(sues)]}
@@ -139,7 +150,7 @@ def charger(total, charges, voulu=None):
         if "brouilleur" in charges:
             r["brouilleur"] = total // 8
         reste = total - sum(r.values())
-        utiles = [k for k in charges if MISSILES[k]["degats"] and not MISSILES[k].get("politique")]
+        utiles = [k for k in charges if MISSILES[k]["degats"] and not k.startswith(PROPRE) and not MISSILES[k].get("politique")]
         utiles = utiles[:1] + utiles[1:][-3:]   # ceux de série, et les trois plus récents
         for i, k in enumerate(utiles):
             r[k] = r.get(k, 0) + reste // len(utiles) + (i < reste % len(utiles))
