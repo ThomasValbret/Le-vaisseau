@@ -256,6 +256,18 @@ class Tenues(unittest.TestCase):
             fin = TN.avancer(c, 60, mortel)
         self.assertEqual(fin, {})
 
+    def test_dans_le_vide_seuls_les_plus_proches_survivent(self):
+        c = self.c
+        self.gens["Maud"]["case"] = list(tuile(c, "vestiaire")[0])
+        self.gens["Lin"]["case"] = list(tuile(c, "pilotage")[0])
+        c.bord3d.gaz = dict.fromkeys(c.bord3d.gaz, (0.0, 0.0, 0.0))
+        Q.avancer(c, 25, 1)
+        vivants = {n for n, p in c.vie["sante"]["gens"].items() if not p["decede"]}
+        self.assertIn("Maud", vivants)
+        self.assertNotIn("Lin", vivants)
+        self.assertLessEqual(len(vivants), 4)
+        self.assertEqual(vivants, set(TN.portees(c)))
+
     def test_on_les_quitte_dans_un_air_sain_et_elles_se_rechargent(self):
         c = self.c
         TN.avancer(c, 1, dict.fromkeys(self.gens, 0))
