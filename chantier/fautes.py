@@ -13,7 +13,7 @@ from . import histoire as H
 
 PALIERS = ((25, "légère"), (50, "sérieuse"), (75, "grave"), (101, "impardonnable"))  # au-dessous de chaque seuil
 SORTES = {"mensonge": "information falsifiée", "trahison": "mission trahie", "traite": "personne vendue", "corruption": "argent reçu", "contrebande": "marchandise interdite", "fuite": "secret livré", "vol": "bien détourné",
-          "arme": "arme cachée", "usurpation": "fausse identité", "reserve": "devoir de réserve", "violence": "violence inutile"}
+          "arme": "arme cachée", "usurpation": "fausse identité", "reserve": "devoir de réserve", "violence": "violence inutile", "abus": "abus d'autorité", "justice": "justice rendue sans droit"}
 DECU = 420          # confiance au-dessous de laquelle un témoin finit par parler
 OUBLI = 120         # mois au bout desquels plus personne ne cherche
 GARDEES = 60
@@ -118,6 +118,9 @@ def apprendre(c, f, par, annoncer=True):
     for n, p in c.equipage.items():
         if n not in f["temoins"]:
             p["confiance"] = max(0, p["confiance"] - round(g / 3))
+    if f["sorte"] == "abus":
+        from . import effectifs as EF
+        EF.trahi(c, f)
     return f"Cela se sait : on reproche à {f['qui']} d'{f['texte']}. Cela vient de {par}. Faute {palier(g)}."
 
 

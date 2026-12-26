@@ -233,18 +233,25 @@ def _distribuer_un(c, demandes, gens, prendre_paquets, nominatif):
 
 
 def _servir(c, jour, nom_creneau, minute, prendre_paquets):
+    from . import equite as EQ  # il a besoin de ce fichier
     if nom_creneau not in creneaux(c):
         return {"jour": jour, "creneau": nom_creneau, "ferme": True,
                 "servis": [], "supplements": [], "sautes": [], "manques": [],
                 "mobilises": [], "sautes_urgence": []}
     noms, gens = _personnes(c, jour)
     mobilises = {n for n in noms if _mobilisations(c, n, minute)}
-    demandes, sautes, valeurs = [], [], {}
+    demandes, sautes, valeurs, encore = [], [], {}, []
     for nom in noms:
         valeurs[nom] = _faim(c, nom, gens[nom], minute)
         seuil = 20 + tirage(c.graine, "envie_de_manger", nom, jour, nom_creneau) % 18
         if nom in mobilises:
             continue
+        gout = EQ.appetit(c, nom, jour, nom_creneau)
+        if gout < 0:
+            sautes.append(nom)
+            continue
+        if gout > 0:
+            encore.append(nom)
         (demandes if valeurs[nom] >= seuil else sautes).append(nom)
     # En cas de pénurie, les plus affamés passent d'abord. Le départage est
     # stable et varie à chaque repas, indépendamment de l'ordre des personnages.
@@ -274,6 +281,8 @@ def _servir(c, jour, nom_creneau, minute, prendre_paquets):
         for nom in supplements:
             compte[nom] = compte.get(nom, 0) + 1
 
+    voraces = [n for n in encore if n in servis and n not in supplements]
+    supplements = supplements + (_distribuer_un(c, voraces, gens, prendre_paquets, e.get("mode") == "personnel") if c.mission else voraces)
     en_plus = set(supplements)
     for nom in servis:
         gens[nom].update(faim=max(0, valeurs[nom] - RASSASIE * (2 if nom in en_plus else 1)), minute=minute)

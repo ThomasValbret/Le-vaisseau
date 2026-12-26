@@ -19,12 +19,16 @@ from . import bord3d as B3
 from . import infirmerie as INF
 from . import pesanteur as PS
 from . import amenagement as AME
+from . import equite as EQ
 from . import intendance as INT
+from . import vivres as VI
 from . import armurerie as AM
 from . import besoins as B
 from . import commandement as COM
 from . import contenu as C
 from . import dossiers as D
+from . import effectifs as EF
+from . import service as SE
 from . import evenements as EV
 from . import communications as CO
 from . import fautes as FA
@@ -34,7 +38,9 @@ from . import histoire as H
 from . import machines as MA
 from . import occasions as OC
 from . import personnel as P
+from . import passes as PAS
 from . import personnes as PE
+from . import psyche as PSY
 from . import plis as PL
 from . import propulsions as PR
 from . import relations as R
@@ -297,6 +303,7 @@ class Carriere:
             p.append("Il faut au moins trois personnes en plus de vous.")
         if self.personnes() < F.equipage_minimal(self):
             p.append(f"Ce vaisseau demande au moins {F.equipage_minimal(self)} personnes à bord, vous en avez {self.personnes()}.")
+        p += EF.empechements(self)
         if v.somme("passagers") < m.get("passagers", 0):
             p.append("Il manque une cabine de passager.")
         p += G.empechements(self, m)
@@ -627,6 +634,8 @@ class Carriere:
             P.journee(self)
             COM.journee(self)
             INT.journee(self)
+            PSY.journee(self)
+            PAS.journee(self)
             self._travailler(HEURES_QUAI, False)
             self._rechercher(HEURES_QUAI / 2)
             if self.onu and self.quai > delai and (self.quai - delai) % 5 == 1:
@@ -754,7 +763,7 @@ class Carriere:
 
     # --- Équipage --------------------------------------------------------------------
     def places(self):
-        return max(0, C.LIEUX[self.lieu]["niveau"] * C.RECRUES_PAR_NIVEAU - self.recrues)
+        return max(0, C.LIEUX[self.lieu]["niveau"] * C.RECRUES_PAR_NIVEAU[self.rang] - self.recrues)
 
     def recruter(self, specialite, nombre=1):
         self._a_quai()
@@ -971,8 +980,11 @@ class Carriere:
     def _vieillir(self):
         if not self.mission:
             for n in [n for n, p in self.equipage.items() if self.age(p) >= C.RETRAITE]:
+                metier = self.equipage[n]["specialite"]
                 self._quitter(n)
                 self.noter(f"{n} prend sa retraite, à {C.RETRAITE} ans.")
+                if self.onu:
+                    EF.parti(self, n, metier, "retraite")
         age = self.age(self.capitaine)
         if age >= C.RETRAITE and H.tirage(self.graine, "age", self.jour) % 1000 < 3 * (age - C.RETRAITE + 1):
             self.mourir(None, f"mort de vieillesse à {age} ans")
@@ -983,6 +995,8 @@ class Carriere:
             return self.succeder(None, cause)
         nom = self._personne(nom)
         P.deuil(self, nom)
+        PSY.choc(self, [n for n in self.equipage if n != nom], 6, f"mort de {nom}")
+        PSY.choc(self, [n for n in self.equipage if n != nom and self.vie["liens"].get(V._cle(n, nom), 0) >= V.AMIS], 12, f"perte de {nom}")
         self._quitter(nom)
         proches = [n for n in self.equipage if self.vie["liens"].get(V._cle(n, nom), 0) >= V.AMIS]
         V._confiance(self, proches, -80)
@@ -1175,6 +1189,10 @@ class Carriere:
             paye = min(frais, self.credits)
             self.credits -= paye
             self.dette += frais - paye
+        if "quarts" in self.vie:  # l'intendant charge pour cette route-là, avec la marge demandée
+            from . import objets_bord as OB
+            from . import quarts as Q
+            OB.ravitailler(self, Q.Plan(self))
         self._avertir()
         affaire = V.etape(self)
         if affaire:  # après les évènements de la route, avant l'arrivée
@@ -1186,6 +1204,9 @@ class Carriere:
             etapes = list(m["etapes"])
             i = next((i for i, e in enumerate(etapes) if e["moment"] == "arrivee"), len(etapes)) if crise["moment"] == "route" else len(etapes)
             m = {**m, "etapes": [*etapes[:i], crise, *etapes[i:]]}
+        rencontre = None if self.onu and not self.acte or any(e and e.get("moment") == "route" for e in m["etapes"]) else PAS.etape(self, duree)
+        if rencontre:  # une seule affaire par trajet, et jamais au premier
+            m = {**m, "etapes": [rencontre, *m["etapes"]]}
         m = self._distribuer(OC.preparer(self, AM.preparer(self, m)))
         if m.get("passagers"):
             self.decouvrir("personnalite")
@@ -1196,6 +1217,7 @@ class Carriere:
             H.fait(self.monde, m["fait"])["porte"] = True
         self.noter(f"Départ de {m['de']} vers {m['vers']} : {m['titre']}.")
         G.depart(self)
+        SE.repartir(self)
         self._avancer()
 
     def etape(self):
@@ -1236,6 +1258,10 @@ class Carriere:
             COM.journee(self)
             COM.imprevus(self)
             INT.journee(self)
+            VI.journee(self)
+            EQ.journee(self)
+            PSY.journee(self)
+            PAS.journee(self)
 
     def _avancer(self):
         m, etapes = self.mission, self.mission["contenu"]["etapes"]
@@ -1260,6 +1286,8 @@ class Carriere:
         self._route(jours)
         if fini:
             self._terminer()
+        else:
+            PAS.plaideurs(self)
 
     def _parvenir(self):
         """Fin d'un trajet joué minute par minute."""
@@ -1269,6 +1297,8 @@ class Carriere:
             m["duree"] = m["jours"]
         if fini:
             self._terminer()
+        else:
+            PAS.plaideurs(self)
 
     def choisir(self, numero):
         if not self.etape():
@@ -1281,6 +1311,7 @@ class Carriere:
             raise Interdit(f"Impossible : {obstacle}.")
         self.decouvrir(*self.etape().get("decouvre", ()))
         e, resultat = choix["effets"], [choix["suite"]]
+        resultat += PAS.juger(self, numero - 1)
         for f, n in e.get("rel", {}).items():
             self.relations[f] += n
         self.service += e.get("service", 0)
@@ -1319,6 +1350,7 @@ class Carriere:
             self._quitter(e["debarque"])
         P.appliquer(self, e)
         resultat += PL.appliquer(self, e) + AM.appliquer(self, e)
+        resultat += PAS.appliquer(self, e)
         if "drapeau" in e:
             self.drapeaux.append(e["drapeau"])
         if "jours" in e:
@@ -1337,6 +1369,7 @@ class Carriere:
         ou = coques[n % len(coques)]
         self.decouvrir("attaque")
         protege = (0.6 if self.vaisseau.nombre("bouclier") else 1) * (1 - PR.esquive(self))  # il dévie la part ionisée du souffle
+        PSY.choc(self, list(self.equipage), 3, "impact")
         avant = sum(not e for _, e in self.vaisseau.compartiments())
         protege *= 0.85 if self.postes.get("armement") else 1
         touchees = [self.vaisseau.frapper(ou, int(force * protege))]
@@ -1416,6 +1449,7 @@ class Carriere:
         elif eclat:
             R.reagir(self, "exploit")
             self._eclat()
+        EF.escale(self)
         COM.examiner(self)
 
     # --- Sauvegarde -------------------------------------------------------------------

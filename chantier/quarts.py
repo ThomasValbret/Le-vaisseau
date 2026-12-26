@@ -17,13 +17,17 @@ from . import eau as EAU
 from . import besoins as B
 from . import commandement as COM
 from . import infirmerie as INF
+from . import presence as PC
 from . import sante as SA
+from . import service as SE
+from . import equite as EQ
 from . import intendance as INT
 from . import objets_bord as OB
 from . import personnel as P
 from . import personnes as PE
 from . import repas as RP
 from . import vie as V
+from . import vivres as VI
 from .contenu import POSTES, TUILES
 from .histoire import tirage
 from .vaisseau import MONTEE, Interdit, autour, contact, ecart, etage, lire_case
@@ -39,7 +43,7 @@ FORTUNE_AIR = 850        # le recycleur a ses filtres de rechange : de quoi fair
 REPARER = 90             # état rendu par heure de travail, pour quelqu'un de pratique moyenne
 REPAS = 30
 SOMMEIL = 8 * HEURE
-QUARTS = {"matin": 6 * HEURE, "soir": 14 * HEURE, "nuit": 22 * HEURE}   # heure du lever
+QUARTS = {"matin": 6 * HEURE, "soir": 14 * HEURE, "nuit": 22 * HEURE, "midi": 12 * HEURE, "veille": 18 * HEURE}   # heure du lever ; les deux dernières servent aux équipes de 6 et de 12 heures
 ORDRES = ("aller", "tache", "reparer", "soigner", "etudier", "repos", "parler", "porter", "ranger", "eteindre")
 OUTILS = {"reparer": "outils", "soigner": "medicaments", "eteindre": "extincteur"}   # ce que l'on va prendre avant de commencer
 DUREES = {"aller": 30, "soigner": 60, "etudier": 120, "repos": SOMMEIL, "parler": 15}
@@ -243,6 +247,8 @@ def allure(c, nom, tache):
     r = base * (0.5 + p["competence"] / 2000) * (0.6 + 0.8 * p["confiance"] / 1000) * P.rendement(p) * PE.ardeur(p) * COM.efficacite(c, p["specialite"])
     if INT.actif(c):
         r *= RP.rendement(c, nom)
+    if VI.surveillant(c) == nom:
+        r *= 0.3                    # les écrans prennent sa journée
     corps = ((c.vie.get("sante") or {}).get("gens") or {}).get(nom)
     if corps:
         if corps.get("decede"):
@@ -256,8 +262,9 @@ def moment(c, nom):
     """Ce que l'horaire prévoit : « manger », « travailler », « libre » ou « dormir »."""
     q = c.vie["quarts"]
     t = (q["minute"] - QUARTS[q["gens"][nom]["quart"]]) % JOUR
-    fin = 2 * REPAS + V.RYTHMES[c.vie["rythme"]] * HEURE
-    if t >= JOUR - SOMMEIL:
+    h = SE.heures(c, nom)
+    fin = 2 * REPAS + int(h * HEURE)
+    if t >= JOUR - int(SE.sommeil(h) * HEURE):
         return "dormir"
     if t < REPAS or (fin - REPAS) // 2 <= t - REPAS // 2 < (fin - REPAS) // 2 + REPAS or fin + HEURE <= t < fin + HEURE + REPAS:
         return "manger"
@@ -293,15 +300,15 @@ def horaire(c, nom, quart):
     if quart not in QUARTS:
         raise Interdit("Quarts : " + ", ".join(QUARTS) + ".")
     nom = _personne(c, nom)
-    c.vie["quarts"]["gens"][nom]["quart"] = quart
+    c.vie["quarts"]["gens"][nom].update(quart=quart, fixe=True)   # vous l'avez décidé : l'officier n'y touche plus
     return nom
 
 
 def proposer(c):
     """Ce que le second suggère : {nom: [tâches]}. Ne change rien : au capitaine d'accepter."""
     activer(c)
-    b, heures = V.besoins(c), V.RYTHMES[c.vie["rythme"]]
-    libre = {n: float(heures) for n, p in c.equipage.items() if not INF.malade(c, n)}
+    b = V.besoins(c)
+    libre = {n: float(SE.heures(c, n)) for n, p in c.equipage.items() if not INF.malade(c, n)}
     r = {n: [] for n in c.equipage}
     ordre = sorted(b, key=lambda k: (-V.priorite(c, k), -c.vie["retards"].get(k, 0), -b[k]))
     for metier in (True, False):  # les gens du métier d'abord, puis qui a du temps
@@ -309,7 +316,7 @@ def proposer(c):
             if not V.priorite(c, k):
                 continue
             while b[k] > 0.05:
-                noms = [n for n, h in libre.items() if h > 0.1 and k not in r[n] and (not metier or c.equipage[n]["specialite"] == V.TACHES[k]["service"])]
+                noms = [n for n, h in libre.items() if h > 0.1 and k not in r[n] and (not metier or SE.service_de(c, n) == V.TACHES[k]["service"])]
                 if not noms:
                     break
                 n = max(noms, key=lambda n: (libre[n], c.equipage[n]["competence"]))
@@ -666,7 +673,11 @@ def _travailler(c, plan, nom, g, k, minutes=None):
     if g["fait"].startswith("va "):
         return
     faits = c.vie["quarts"]["faits"]
+    if nom != c.capitaine["nom"]:
+        EQ.compter_travail(c, nom, (minutes or plan.dt) / HEURE)
     faits[k] = faits.get(k, 0) + allure(c, nom, k) * (minutes or plan.dt) / HEURE
+    if nom == c.capitaine["nom"]:
+        PC.noter(c, k, (minutes or plan.dt) / HEURE)
 
 
 def _executer(c, plan, nom, g, evenements):
@@ -757,6 +768,7 @@ def _executer(c, plan, nom, g, evenements):
             if c.vie["quarts"].setdefault("entretiens", {}).get(autre) != c.jour:
                 c.vie["quarts"]["entretiens"][autre] = c.jour
                 V._confiance(c, [autre], 5)
+                evenements.append(_evenement("fait", EQ.confidence(c, autre), autre, g))
         else:
             V.lier(c, a, b, 2 if tirage(c.graine, "parler", a, b, c.jour) % 4 else -3, "veillee")
     return True
@@ -1204,7 +1216,7 @@ def _avertir(c):
             dits.pop(cle, None)
     reste = max(1, c.mission["duree"] - c.mission["jours"])
     for cle, n, texte in (("air", air, "L'air s'épuise : il en reste pour {}, et la route en demande encore {}. Voyez le recycleur, les fuites, ou un vol plus court dans l'onglet Mission."),
-                          ("vivres", OB.nombre(c, "rations") / max(1, c.personnes() - c.vaisseau.somme("nourrit")), "Les vivres s'épuisent : il en reste pour {}, et la route en demande encore {}. Cherchez un vol plus court dans l'onglet Mission.")):
+                          ("vivres", VI.compte(c) / max(1, c.personnes() - c.vaisseau.somme("nourrit")), "Les vivres s'épuisent : il en reste pour {}, et la route en demande encore {}. Cherchez un vol plus court dans l'onglet Mission.")):
         palier = next((i for i in reversed(range(len(SEUILS))) if n is not None and n <= SEUILS[i]), None)
         if palier is None or n >= reste:
             dits.pop(cle, None)

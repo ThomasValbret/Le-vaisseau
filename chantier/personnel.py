@@ -322,6 +322,8 @@ def retirer(c, id_, nom=""):
 def blessure(c, nom):
     """Sans chirurgien, plus d'une blessure sur trois laisse une séquelle, jusqu'à ce qu'une prothèse remplace le membre."""
     p = vie(c.equipage[nom])
+    from . import psyche as PSY  # il a besoin de ce fichier
+    PSY.choc(c, [nom], 14, "blessure")
     if not p["sequelle"] and tirage(c.graine, "sequelle", c.jour, nom) % 1000 < 370 - 250 * PE.aptitude(c, "chirurgie"):
         p["sequelle"] = True
         c.noter(f"{nom} perd l'usage d'une main. Une prothèse le lui rendrait.")

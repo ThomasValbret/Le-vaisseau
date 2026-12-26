@@ -152,7 +152,8 @@ def toutes(c):
 
 # --- Ce que cela change ------------------------------------------------------------------------
 def somme(fiche, cle):
-    return sum(TRAITS[t].get(cle, 0) for t in fiche.get("traits", ()))
+    """Le caractère, et ce que l'état psychique du jour y change (voir psyche)."""
+    return sum(TRAITS[t].get(cle, 0) for t in fiche.get("traits", ())) + fiche.get("esprit", {}).get("effets", {}).get(cle, 0)
 
 
 def a_trait(c, nom, trait):
@@ -203,7 +204,7 @@ def au_combat(fiche, geste, metier):
 
 
 def ardeur(fiche):
-    return 1 + (somme(fiche, "travail") + sum(SANTE[s]["travail"] for s in fiche.get("sante", ()))) / 100
+    return max(0.1, 1 + (somme(fiche, "travail") + sum(SANTE[s]["travail"] for s in fiche.get("sante", ()))) / 100)
 
 
 def entente(c, a, b):
@@ -297,6 +298,9 @@ def convoquer(c, nom):
         return f"{nom} : « Nous venons d'en parler, il me semble. »"
     f["convoque"] = c.jour
     f["confiance"] = min(1000, f["confiance"] + 10)
+    from . import service as SE
+    if dit := SE.confier(c, nom):
+        return dit
     n = _t(c, nom, "convocation", c.jour)
     chance = 25 + 40 * aptitude(c, "charisme", c.capitaine["nom"]) + f["confiance"] / 25 - 30 * ("felon" in f["traits"])
     sujets = reste_a_decouvrir(f)
@@ -378,12 +382,19 @@ def mois(c):
         f = de(c, n)
         f["confiance"] = min(1000, max(0, f["confiance"] + IDEES[f["idee"]][statut]))
         tirage = _t(c, n, "mois", c.jour)
-        if tirage % 1000 < 8 + somme(f, "ecart") * (1.5 if c.vie["fatigue"] > 50 else 1):
+        tenue = 1.5 - c.vie.get("discipline", 50) / 100  # un bord tenu fait moins d'écarts, un bord lâché en fait plus
+        if tirage % 1000 < (8 + somme(f, "ecart") * (1.5 if c.vie["fatigue"] > 50 else 1)) * tenue:
             sorte = list(MANQUEMENTS)[tirage // 1000 % len(MANQUEMENTS)]
-            texte = f"{n} {MANQUEMENTS[sorte]}"
-            manquements(c).append({"nom": n, "sorte": sorte, "texte": texte, "jour": c.jour})
-            c.noter(texte + ". À vous de voir : punir, ou laisser passer.")
+            if sorte == "vol" and "objets" in c.vie.get("quarts", {}):  # le stock baisse ; on ne l'apprend que si quelqu'un l'a vu
+                from . import equite as EQ
+                EQ.voler(c, n, None, tirage // 10000)
+            else:
+                texte = f"{n} {MANQUEMENTS[sorte]}"
+                manquements(c).append({"nom": n, "sorte": sorte, "texte": texte, "jour": c.jour})
+                c.noter(texte + ". À vous de voir : punir, ou laisser passer.")
         for s in list(f["sante"]):
+            if s == "depression" and "sante" in reste_a_decouvrir(f):
+                continue  # on ne soigne pas ce que personne n'a vu
             if soigne and SANTE[s].get("soin") and tirage // 10**6 % 12 < 3 * aptitude(c, "soins") + 1:
                 f["sante"].remove(s)
                 f["decouvert"] = [d for d in f["decouvert"] if d["sujet"] != "sante"]

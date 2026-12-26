@@ -24,7 +24,9 @@ from chantier import dossiers as D
 from chantier import eau as EAU
 from chantier import gravite as G
 from chantier import infirmerie as INF
+from chantier import equite as EQ
 from chantier import intendance as INT
+from chantier import vivres as VI
 from chantier import interface as I
 from chantier import objets_bord as OB
 from chantier import propulsions as PR
@@ -342,6 +344,14 @@ class Jeu:
             ordre = d["ordre"] if d["ordre"].get("quoi") != "rassembler" else {"quoi": "aller", "case": c.vie["quarts"]["gens"][c.capitaine["nom"]]["case"]}
             noms = Q.ordonner_a_tous(c, ordre, poste, bool(d.get("ensuite")))
             self._ecrire((f"{c.postes[poste]} transmet : " if poste else "À tout le bord : ") + dire_ordre(ordre).lower() + ". " + (", ".join(noms) if poste else f"{len(noms)} personnes obéissent") + ".")
+        elif quoi == "compter":
+            self._ecrire(VI.compter(c))
+        elif quoi == "marge":
+            VI.regler_marge(c, d.get("sorte"), d.get("nombre"))
+        elif quoi == "surveiller":
+            self._ecrire(VI.surveiller(c, nom))
+        elif quoi == "couches":
+            EQ.regler_couches(c, d.get("regle"))
         elif quoi == "annuler":
             Q.annuler(c, nom, d.get("i"))
         elif quoi == "deplacer":
@@ -489,7 +499,7 @@ class Jeu:
                             "suites": [{"cle": f"{p['moteur']} {p['allure']}", "nom": f"{PR.PROPULSIONS[p['moteur']]['nom']}, {PR.ALLURES[p['allure']]['nom'].lower()}", "jours": p["jours"] and p["jours"] - m["jours"], "tonnes": round(sum((p.get("tonnes") or {}).values()), 1), "refus": p["refus"],
                                         "actuel": (p["moteur"], p["allure"]) == (m["plan"]["moteur"], m["plan"]["allure"])} for p in PR.suites(c)] if voyage and not e else []}
             if e:
-                r["decision"] = {"texte": e["texte"], "choix": [{"n": i, "texte": o["texte"], "combat": "combat" in o, "obstacle": x} for i, (o, x) in enumerate(c.choix(), 1)]}
+                r["decision"] = {"texte": e["texte"], "audiences": [{"nom": x["nom"], "dit": x["dit"], "texte": x["texte"]} for x in (m.get("audiences") or {}).get("gens", ()) if x["nom"] in c.equipage], "choix": [{"n": i, "texte": o["texte"], "combat": "combat" in o, "obstacle": x} for i, (o, x) in enumerate(c.choix(), 1)]}
         else:
             attend = c.mission_suivante()
             if self.vitrine == "chantier":
@@ -551,7 +561,7 @@ class Jeu:
         """Le registre des rangements est sûr. Ce qui traîne, il faut l'avoir vu ; le feu, l'alarme le dit partout."""
         from chantier import bord3d as B3
         o, air = OB.vue(self.c, plan), B3.autonomie_air(self.c)
-        return {**o, "air": None if air is None else int(air), "eau": EAU.vue(self.c), "piles": [p for p in o["piles"] if p["id"] in vu["piles"]], "feux": vu["feux"], "alarmes": vu["alarmes"]}
+        return {**o, "air": None if air is None else int(air), "eau": EAU.vue(self.c), "piles": VI.selon_le_compte(self.c, [p for p in o["piles"] if p["id"] in vu["piles"]]), "vivres": VI.vue(self.c), "couches": EQ.regle(self.c), "feux": vu["feux"], "alarmes": vu["alarmes"]}
 
     def _cameras(self, vu, lieux):
         return {"cases": vu["cases"], "formes": vu["formes"], "chaleurs": vu["chaleurs"], "liste": [{**k, "lieu": f"Sur {k['porteur']}" if k["porteur"] else lieux.get(tuple(k["case"]), "Dans une porte")} for k in vu["cameras"]],

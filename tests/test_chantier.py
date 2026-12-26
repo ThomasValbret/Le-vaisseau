@@ -10,6 +10,7 @@ from technologies.partie import REVELATIONS
 from chantier import histoire as H
 from chantier import allegeance as A
 from chantier import contenu as C
+from chantier import effectifs as EF
 from chantier import savoir as S
 from chantier import vie as V
 from chantier.carriere import Carriere
@@ -213,7 +214,7 @@ class Equipage(unittest.TestCase):
 
     def test_sans_sous_officiers_le_bord_travaille_moins(self):
         c = Carriere()
-        c.credits = 99999
+        c.credits, c.rang = 99999, 3  # le vivier suit le grade
         c.recruter("machines", 40)
         self.assertLess(c.encadrement()[2], 1)
         for nom in [n for n, p in c.equipage.items() if p["grade"] == C.MATELOT and p["competence"] >= 450][:5]:
@@ -813,6 +814,9 @@ class Succession(unittest.TestCase):
         self.assertTrue(any("trois personnes" in p for p in c.empechements()))
         c.credits = 0
         c.recruter("machines", 5)
+        [seul] = c.empechements()                    # six à bord : l'ONU en impose sept
+        self.assertIn("au moins 7", seul)
+        EF.completer(c)
         self.assertEqual(c.empechements(), [])
 
     def test_en_vol_un_equipage_mort_n_invente_pas_de_capitaine(self):

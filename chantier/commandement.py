@@ -9,11 +9,16 @@ from math import ceil, floor
 from . import allegeance as A
 from . import contenu as C
 from . import dossiers as D
+from . import effectifs as EF
 from . import infirmerie as INF
 from . import histoire as H
 from . import personnes as PE
+from . import presence as PC
+from . import psyche as PSY
 from . import relations as R
+from . import service as SE
 from . import vie as V
+from . import vivres as VI
 from .vaisseau import Interdit
 
 try:
@@ -98,6 +103,8 @@ def domaine(c, cle):
         n += 600 * (_qualite(c, officier) - 0.35) + 60 * R.equipe(c, officier, cle)
     if sous:
         n += 400 * (_qualite(c, sous) - 0.25) + 40 * R.equipe(c, sous, cle)
+    if officier and VI.derange(c, cle):
+        n -= 100
     return {"cle": cle, "nom": C.POSTES[V.CHEFS[cle]]["nom"], "officier": officier, "sous_officier": sous, "efficacite": round(max(700, min(1500, n)))}
 
 
@@ -132,7 +139,7 @@ def _viviers(c):
     """{id: (nom, fiche)} de ceux qui cherchent un bord ici, pendant cette escale."""
     pris = {c.capitaine["nom"], *c.equipage, *(a["nom"] for a in c.anciens), *c.perso["absents"]}
     r = {}
-    for i in range(C.LIEUX[c.lieu]["niveau"] * C.RECRUES_PAR_NIVEAU):
+    for i in range(C.LIEUX[c.lieu]["niveau"] * C.RECRUES_PAR_NIVEAU[c.rang]):
         nom, fiche = _candidat(c, i)
         if i not in c.vie.get("engages", ()) and nom not in pris:
             pris.add(nom)
@@ -203,7 +210,12 @@ def renvoyer(c, nom):
                        f"Renvoyer {nom} demande {p['influence']} crédits relationnels ({f}), vous en avez {c.relations[f]}.")
     c.relations[f] -= p["influence"]
     c.credits = max(0, c.credits - p["credits"])
-    R.reagir(c, "renvoyer", nom)
+    motif = any(m["nom"] == nom and GRAVITE.get(m["sorte"], 0) >= 3 for m in PE.manquements(c))  # le bord sait pourquoi
+    R.reagir(c, "renvoyer_motive" if motif else "renvoyer", nom)
+    if not motif:
+        amis = [n for n in c.equipage if n != nom and R.lien(c, n, nom) >= V.AMIS]
+        if amis:
+            A.grief(c, "renvoi", f"le renvoi de {nom}, sans raison", amis)
     c._quitter(nom)
     c.noter(f"{nom} quitte le bord, avec {p['credits']} crédits d'indemnité.")
     return nom
@@ -218,7 +230,7 @@ PEINES = {
     "arrets": {"nom": "Arrêts", "dur": 4, "jours": 5, "texte": "Cinq jours enfermé, et un quart à faire à sa place."},
     "retrograder": {"nom": "Perte du grade", "dur": 5, "texte": "Redevient matelot, et perd son poste."},
 }
-GRAVITE = {"absence": 2, "insolence": 2, "ivresse": 3, "bagarre": 3, "vol": 4}
+GRAVITE = {"absence": 2, "insolence": 2, "ivresse": 3, "bagarre": 3, "vol": 4, "mutinerie": 5, "sexisme": 3}
 
 
 def punir(c, nom, peine, motif=None):
@@ -234,6 +246,7 @@ def punir(c, nom, peine, motif=None):
     juste = bool(pire) and p["dur"] <= GRAVITE[pire["sorte"]] + 1
     if pire:
         c.vie["manquements"].remove(pire)
+        SE.repare(c, pire)
     if peine == "corvee":
         c.vie["retards"]["menage"] = max(0, c.vie["retards"].get("menage", 0) - 40)
     if "solde" in p:
@@ -266,12 +279,17 @@ def mois(c):
         c.vie["discipline"] = max(0, discipline(c) - 5)
     PE.mois(c)
     R.mois(c)
+    EF.mois(c)
+    SE.mois(c)
     _demasquer(c)
     examiner(c)
 
 
 def journee(c):
     PE.journee(c)
+    EF.jour(c)
+    PC.jour(c)
+    SE.jour(c)
 
 
 IMPREVUS = (
@@ -291,7 +309,7 @@ def imprevus(c):
     texte, geste, jours, choc = IMPREVUS[n // 100 % len(IMPREVUS)]
     chef = c.postes.get("navigation")
     adresse = PE.aptitude(c, "navigation_spatiale", chef) if chef and _valide(c, chef) else 0
-    if chef and n // 1000 % 100 < 40 + 60 * adresse:
+    if chef and n // 1000 % 100 < (40 + 60 * adresse) * (0.6 + 0.4 * SE.tenue(c, "navigation")):
         c.noter(f"{texte} {chef} {geste}.")
         return
     if jours:
@@ -415,6 +433,7 @@ def ecouter(c, nom):
     f["ecoute"] = c.jour
     qui = max(soignants, key=lambda n: (PE.aptitude(c, "soins", n), n))
     R._bouger(c, nom, 25)
+    PSY.examiner(c, nom)
     mal = [s for s in f["sante"] if PE.SANTE[s].get("soin")]
     if mal and H.tirage(c.graine, "ecoute", nom, c.jour) % 100 < 20 + 50 * PE.aptitude(c, "soins", qui):
         f["sante"].remove(mal[0])

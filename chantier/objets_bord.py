@@ -40,7 +40,8 @@ def etat(c):
 def dotation(c):
     """Ce qu'un port remet à bord, pour cet équipage et ces soutes."""
     n = len(c.equipage) + 1
-    return {"rations": c.vaisseau.somme("rations"), "medicaments": 2 * n, "composants": 10 + 2 * n, "outils": 1 + n // 6, "extincteur": 2 + n // 10, "combinaison": 2 + n // 12 + 2 * c.vaisseau.nombre("vestiaire"), "livres": 2 * n, "tissus": 2 * n}
+    from . import vivres as VI  # il a besoin de ce fichier
+    return {"rations": VI.voulu(c), "medicaments": 2 * n, "composants": 10 + 2 * n, "outils": 1 + n // 6, "extincteur": 2 + n // 10, "combinaison": 2 + n // 12 + 2 * c.vaisseau.nombre("vestiaire"), "livres": 2 * n, "tissus": 2 * n}
 
 
 def nombre(c, objet):

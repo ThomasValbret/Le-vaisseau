@@ -5,6 +5,7 @@ from chantier import besoins as B
 from chantier import infirmerie as INF
 from chantier import objets_bord as OB
 from chantier import quarts as Q
+from chantier import vivres as VI
 from chantier import rangements as R
 from chantier.carriere import Carriere
 from chantier.vaisseau import Interdit
@@ -31,6 +32,8 @@ def total(c, objet):
 class Ranger(unittest.TestCase):
     def test_le_port_remplit_les_soutes_sans_les_deborder(self):
         c = neuve()
+        VI.regler_marge(c, "rations", 5000)
+        OB.ravitailler(c, Q.Plan(c))
         self.assertEqual(OB.nombre(c, "rations"), c.vaisseau.somme("rations"))
         for p in OB.etat(c)["piles"]:
             self.assertTrue(OB.range_(c, p), p)

@@ -190,6 +190,7 @@ function afficherBord() {
   else if (onglet === "rapports") maj("panneau", [onglet, e.journal, e.console], rapports);
   else if (onglet === "monde") maj("panneau", [onglet, e.lieu, e.journal, e.console.at(-1)], monde);
   else maj("panneau", [onglet, m, e.port, e.elan], m ? mission : port);
+  $("bord").classList.toggle("voix", !!e.decision?.audiences?.length);
   maj("decision", [e.decision, e.console.at(-1), e.port?.attend], decision);
   fil("fil", [...e.journal.slice(-12).map(t => [t, "doux"]), ...notes.slice(-40)]);
 }
@@ -263,15 +264,26 @@ function travail() {
 }
 const ranger = (id, plus = {}) => homme("ordonner", choisi, {ordre: {quoi: "ranger", pile: id, ...plus}});
 let deplace = null;     // la pile dont on choisit la prochaine place sur le plan
+function vivres(o) {     // le chiffre est celui de l'intendance : il peut être faux
+  const v = o.vivres, k = v.chargement, n = el("input", {type: "number", min: 0, max: 5000, value: v.marge.nombre, "aria-label": "Marge de vivres", style: "width:80px"}), regler = sorte => homme("marge", null, {sorte, nombre: Math.round(+n.value || 0)});
+  return [el("h3", {textContent: "Vivres"}), el("p", {textContent: `${v.compte} rations selon ${v.par || "le registre"}, soit ${v.jours} jours. ` + (v.jour ? `Dernier compte : jour ${v.jour}.` : "Personne n'a encore recompté.")}),
+    el("div", {className: "ligne"}, bouton("Aller compter moi-même", () => homme("compter"), {disabled: !v.possible, title: "Le chiffre sera juste. Certains aiment voir leur capitaine au travail, d'autres non, et la passerelle s'en ressent deux jours."})),
+    el("div", {className: "ligne"}, el("span", {textContent: "Marge à charger :"}), n, liste(v.marge.sorte, {pourcent: "% de la route", rations: "rations"}, regler, "Unité de la marge"), bouton("Fixer", () => regler(v.marge.sorte))),
+    el("div", {className: "ligne"}, el("span", {textContent: "Aux caméras, à plein temps :"}), liste(v.surveillant || "", {"": "personne", ...Object.fromEntries(v.candidats.map(x => [x, x]))}, x => homme("surveiller", x || null), "Sous-officier aux caméras"), el("span", {className: "doux", textContent: `Coûte ${v.influence} d'influence, et l'estime de la plupart des hommes. Il peut surprendre un vol.`})),
+    k ? el("p", {className: k.total < k.route ? "mal" : "doux", textContent: `Prochaine route : ${k.jours} jours, ${k.route} rations et ${k.marge} de marge. L'intendance en chargera ${k.total}, les soutes en tiennent ${k.place}.`}) : null,
+    etat.repas ? el("div", {className: "ligne"}, el("span", {textContent: "Repas servis :"}), ...["matin", "midi", "soir"].map(x => { const ouvert = etat.repas.ouverts.includes(x); return bouton(`${x} : ${ouvert ? "oui" : "non"}`, () => taper(`repas ${x} ${ouvert ? "non" : "oui"}`), {"aria-pressed": ouvert, title: "Fermer un service économise des rations, et se paie sur les corps et l'humeur."}); })) : null,
+    el("div", {className: "ligne"}, el("span", {textContent: "Bonnes couches :"}), liste(o.couches, {grade: "selon le grade", tour: "à tour de rôle"}, regle => homme("couches", null, {regle}), "Attribution des couches"))].filter(Boolean);
+}
 function cale() {
   const o = etat.objets, vrac = o.piles.filter(p => !p.range), par = {}; for (const p of o.piles) (par[p.objet] ||= []).push(p);
-  const r = [el("h2", {textContent: `À bord : ${String(o.tonnes).replace(".", ",")} t de matériel`}), el("p", {textContent: `Vivres pour ${o.jours} jours. ${o.air == null ? "L'air se renouvelle" : `Air pour ${o.air} jours`}. Une soute range ${o.litres} litres et ${o.charge} kg.`})];
+  const r = [el("h2", {textContent: `À bord : ${String(o.tonnes).replace(".", ",")} t de matériel`}), el("p", {textContent: `${o.air == null ? "L'air se renouvelle" : `Air pour ${o.air} jours`}. Une soute range ${o.litres} litres et ${o.charge} kg.`})];
   if (o.eau) { const w = o.eau, L = v => `${v.toLocaleString("fr")} L`;
     r.push(el("div", {className: "ligne"}, el("span", {style: "flex:1", className: w.jours != null && etat.mission && w.jours < etat.mission.duree - etat.mission.jours ? "mal" : "", textContent: `Eau potable : ${L(w.propre)} sur ${L(w.capacite)}, ${w.jours == null ? "la réserve ne baisse pas" : `pour ${w.jours} jours`}. L'équipage en demande ${L(w.demande)} par jour, le recycleur en traite ${L(w.debit)}.`}),
       bouton(w.consigne === "normale" ? "Restreindre l'eau" : "Rétablir l'eau", () => demander({type: "ligne", ligne: `eau ${w.consigne === "normale" ? "restreinte" : "normale"}`}), {title: "Restreinte : 10 litres par personne au lieu de 25. On se lave moins et l'humeur baisse."})));
     if (w.percees) r.push(el("p", {className: "mal", textContent: `${w.percees} paroi${w.percees > 1 ? "s percées" : " percée"} : les conduites fuient.`}));
     if (w.coupes) r.push(el("p", {className: "mal", textContent: `Privés d'eau : ${w.coupes}.`})); }
   if (o.alarmes.length) r.push(el("p", {className: "mal", textContent: "Au feu ! Cliquez la pièce sur le plan pour la vider de son air, si tout le monde en est sorti."}));
+  r.push(...vivres(o));
   const b = etat.besoins, n = v => v.toLocaleString("fr");
   if (b.dechets) r.push(el("div", {className: "ligne"}, el("span", {style: "flex:1", className: b.dechets > b.place ? "mal" : "", textContent: `Déchets : ${n(b.dechets)} kg, place pour ${n(b.place)} kg.`}), etat.mission ? bouton("Larguer dans l'espace", () => demander({type: "ligne", ligne: "larguer"}), {title: "L'ONU n'aime pas les débris sur les routes."}) : ""));
   if (vrac.length) r.push(el("h3", {textContent: "Ce qui traîne"}), ...vrac.map(p => el("div", {className: "ligne"}, el("span", {style: "flex:1", textContent: `${p.nom} × ${p.nombre}, ${String(p.kg).replace(".", ",")} kg`}), bouton(`${choisi} : ranger`, () => ranger(p.id)))));
@@ -327,7 +339,7 @@ function port() {
 function decision() {
   const d = etat.decision, saisie = el("input", {placeholder: "Commande : etat, technos, poser cloison 5,5, aide…", "aria-label": "Commande", autocomplete: "off"});
   const formulaire = el("form", {className: "saisie", onsubmit: ev => { ev.preventDefault(); const v = saisie.value.trim(); if (v) { saisie.value = ""; saisie.blur(); taper(v); } }}, saisie, bouton("Envoyer", null, {type: "submit"}));
-  if (d) return [el("h2", {textContent: "Votre décision"}), el("p", {textContent: d.texte}), el("div", {className: "choix"}, d.choix.map(c => bouton(c.texte + (c.combat ? "  [combat]" : "") + (c.obstacle ? `  (${c.obstacle})` : ""), () => taper(String(c.n)), {disabled: !!c.obstacle}))), formulaire];
+  if (d) return [el("h2", {textContent: "Votre décision"}), el("p", {textContent: d.texte}), ...(d.audiences || []).map(x => el("div", {className: "prop plat"}, el("b", {textContent: x.nom}), el("span", {textContent: `« ${x.dit} »`}))), el("div", {className: "choix"}, d.choix.map(c => bouton(c.texte + (c.combat ? "  [combat]" : "") + (c.obstacle ? `  (${c.obstacle})` : ""), () => taper(String(c.n)), {disabled: !!c.obstacle}))), formulaire];
   return [el("h2", {textContent: "Dernière réponse"}), ecrit(etat.console.at(-1) || "Rien encore."), formulaire];
 }
 
