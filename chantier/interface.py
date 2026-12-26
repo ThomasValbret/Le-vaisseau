@@ -21,6 +21,7 @@ from . import carte as CA
 from . import contenu as C
 from . import dossiers as D
 from . import effectifs as EF
+from . import service as SE
 from . import flotte as F
 from . import gravite as G
 from . import intendance as INT
@@ -103,7 +104,7 @@ SERVIR    missions | accepter N | renoncer    ce que ce port propose, au lieu de
           partir | 1, 2, 3                    part en mission, puis répond aux évènements
           sortie                              une journée de réparations dans l'espace, en mission
           reporter                            fait un courrier avant une longue mission, ou la reprend
-""" + "\n".join(x.AIDE for x in (P, AM, COM, EF, CO, OC, FA)) + """
+""" + "\n".join(x.AIDE for x in (P, AM, COM, EF, SE, CO, OC, FA)) + """
 AUTRE     sauver FICHIER | charger FICHIER | aide | quitter"""
 
 
@@ -648,7 +649,7 @@ def executer(c, ligne):
             return c, ("Signé" if signe else "Résilié") + f" : {C.CONTRATS[args[0]]['nom']}.", True
         if cmd in ecrans:
             return c, ecrans[cmd](c), True
-        texte = next((r for x in (P, AM, COM, EF, CO, OC, FA) if (r := x.commande(c, cmd, args))), None)
+        texte = next((r for x in (P, AM, COM, EF, SE, CO, OC, FA) if (r := x.commande(c, cmd, args))), None)
         if texte is not None:
             return c, texte, True
         if cmd == "quitter":
