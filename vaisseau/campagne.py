@@ -2,6 +2,7 @@
 
 from chantier import bord3d as B3
 from chantier import contenu as C
+from chantier import psyche as PSY
 from chantier import sante as SANTE
 from chantier import machines as M
 from chantier import propulsions as PR
@@ -265,6 +266,7 @@ def appliquer(c, combat):
     else:
         morts, blesses = _soigner(c, {q["nom"]: (combat.depart["sante"][uid] - q["sante"], q["sante"] == 0) for uid, q in p.equipage.items()}, _cle_scene(c, combat, "combat"))
     lignes += blesses
+    PSY.choc(c, list(c.equipage), 4 + 3 * min(4, len(blesses)), "combat")
     for q in c.equipage.values():
         q["confiance"] = clamp(q["confiance"] - 60 * len(morts) + (20 if combat.fin in ("rupture", "detruit", "retourne", "treve") else 0))
     # Issue

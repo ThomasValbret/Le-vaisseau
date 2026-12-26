@@ -12,6 +12,7 @@ from . import dossiers as D
 from . import infirmerie as INF
 from . import histoire as H
 from . import personnes as PE
+from . import psyche as PSY
 from . import relations as R
 from . import vie as V
 from . import vivres as VI
@@ -418,6 +419,7 @@ def ecouter(c, nom):
     f["ecoute"] = c.jour
     qui = max(soignants, key=lambda n: (PE.aptitude(c, "soins", n), n))
     R._bouger(c, nom, 25)
+    PSY.examiner(c, nom)
     mal = [s for s in f["sante"] if PE.SANTE[s].get("soin")]
     if mal and H.tirage(c.graine, "ecoute", nom, c.jour) % 100 < 20 + 50 * PE.aptitude(c, "soins", qui):
         f["sante"].remove(mal[0])

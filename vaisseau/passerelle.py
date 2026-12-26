@@ -7,6 +7,7 @@ seulement les formations, une appréciation, et ce que le capitaine a découvert
 from chantier import commandement as COM
 from chantier import contenu as C
 from chantier import personnes as PE
+from chantier import psyche as PSY
 from chantier.vaisseau import Interdit
 
 
@@ -18,7 +19,8 @@ def reproches(c):
 def vue(c):
     r = {"grades": COM.grades(c), "domaines": [{"nom": d["nom"], "officier": d["officier"], "sous_officier": d["sous_officier"], "effet": effet(d)} for d in COM.domaines(c)],
          "manquements": [{"nom": m["nom"], "texte": m["texte"], "jour": m["jour"]} for m in reproches(c)], "peines": {k: {"nom": p["nom"], "texte": p["texte"]} for k, p in COM.PEINES.items()},
-         "entrainements": PE.entrainements(), "places": PE.places_entrainement(c), "inscrits": len(PE.en_formation(c)), "masque": bool(c.allegeance.get("masque"))}
+         "entrainements": PE.entrainements(), "places": PE.places_entrainement(c), "inscrits": len(PE.en_formation(c)), "masque": bool(c.allegeance.get("masque")),
+         "courrier": PSY.courrier(c), "courriers": PSY.DITS}
     if not c.mission:
         r["vivier"] = [{**{k: x[k] for k in ("id", "nom", "age", "grade", "specialite", "formations", "appreciation", "prix")}, "postes": {k: C.POSTES[k]["nom"] for k in x["postes_possibles"]}} for x in COM.vivier(c)]
         r["engagements"], r["influence"] = c.places(), c.relations[r["grades"]["aupres"]]
@@ -45,11 +47,11 @@ def personne(c, nom):
     if nom not in c.equipage:
         return None
     e = c.equipage[nom].get("entraine")
-    return {"postes": postes(c, nom), "entraine": e and {"nom": PE.entrainements()[e["quoi"]], "reste": e["reste"]}, "manquements": [m["texte"] for m in reproches(c) if m["nom"] == nom], "renvoi": None if c.mission else COM.cout_renvoi(c, nom)}
+    return {"esprit": PSY.etat(c, nom), "postes": postes(c, nom), "entraine": e and {"nom": PE.entrainements()[e["quoi"]], "reste": e["reste"]}, "manquements": [m["texte"] for m in reproches(c) if m["nom"] == nom], "renvoi": None if c.mission else COM.cout_renvoi(c, nom)}
 
 
 def agir(c, d):
-    """engager, renvoyer, nommer, punir, entrainer, cesser, ecouter. Renvoie ce qu'il faut dire."""
+    """engager, renvoyer, nommer, punir, entrainer, cesser, ecouter, suivre, menager, courrier. Renvoie ce qu'il faut dire."""
     quoi, nom = d["faire"], d.get("nom")
     if quoi == "engager":
         return f"{COM.engager(c, d['id'], d.get('poste') or None, d.get('payer', 'influence'))} monte à bord."
@@ -69,4 +71,10 @@ def agir(c, d):
         return f"{nom} arrête l'entraînement."
     if quoi == "ecouter":
         return COM.ecouter(c, nom)
+    if quoi == "suivre":
+        return PSY.suivre(c, nom)
+    if quoi == "menager":
+        return PSY.menager(c, nom)
+    if quoi == "courrier":
+        return PSY.regler_courrier(c, d.get("combien"))
     raise Interdit("Demande inconnue.")

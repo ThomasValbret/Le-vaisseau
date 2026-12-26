@@ -36,6 +36,7 @@ from . import machines as MA
 from . import occasions as OC
 from . import personnel as P
 from . import personnes as PE
+from . import psyche as PSY
 from . import plis as PL
 from . import propulsions as PR
 from . import relations as R
@@ -624,6 +625,7 @@ class Carriere:
             P.journee(self)
             COM.journee(self)
             INT.journee(self)
+            PSY.journee(self)
             self._travailler(HEURES_QUAI, False)
             self._rechercher(HEURES_QUAI / 2)
             if self.onu and self.quai > delai and (self.quai - delai) % 5 == 1:
@@ -977,6 +979,8 @@ class Carriere:
             return self.succeder(None, cause)
         nom = self._personne(nom)
         P.deuil(self, nom)
+        PSY.choc(self, [n for n in self.equipage if n != nom], 6, f"mort de {nom}")
+        PSY.choc(self, [n for n in self.equipage if n != nom and self.vie["liens"].get(V._cle(n, nom), 0) >= V.AMIS], 12, f"perte de {nom}")
         self._quitter(nom)
         proches = [n for n in self.equipage if self.vie["liens"].get(V._cle(n, nom), 0) >= V.AMIS]
         V._confiance(self, proches, -80)
@@ -1234,6 +1238,7 @@ class Carriere:
             INT.journee(self)
             VI.journee(self)
             EQ.journee(self)
+            PSY.journee(self)
 
     def _avancer(self):
         m, etapes = self.mission, self.mission["contenu"]["etapes"]
@@ -1335,6 +1340,7 @@ class Carriere:
         ou = coques[n % len(coques)]
         self.decouvrir("attaque")
         protege = (0.6 if self.vaisseau.nombre("bouclier") else 1) * (1 - PR.esquive(self))  # il dévie la part ionisée du souffle
+        PSY.choc(self, list(self.equipage), 3, "impact")
         avant = sum(not e for _, e in self.vaisseau.compartiments())
         protege *= 0.85 if self.postes.get("armement") else 1
         touchees = [self.vaisseau.frapper(ou, int(force * protege))]
