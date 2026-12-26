@@ -116,12 +116,13 @@ def rencontre(tirage, conflits=0):
 class Combat:
     def __init__(self, partie, techno="fusion", ia="militaire", adversaire="chasseur", cyber="aucun", drones=DRONES,
                  effets=None, bouclier=True, antimissiles=28, missiles=24, tourelles=0, armement=False,
-                 renfort=0, cargos=0, couverture=500, profil=None, armes="missiles"):
+                 renfort=0, cargos=0, couverture=500, profil=None, armes="missiles", leurres=4, pointage=ECHELLE, guidage=ECHELLE):
         """effets : {grandeur: %} des technologies installées, comme au chantier. Les options suivantes décrivent l'équipement.
 
         renfort : défense et missiles par salve en plus chez l'adversaire. cargos : vaisseaux à protéger ;
         couverture : part, sur 1000, des missiles non arrêtés qui leur est destinée. profil : nos drones, voir materiel.groupe.
-        armes : ce que porte l'adversaire, voir materiel.ARMEMENTS."""
+        armes : ce que porte l'adversaire, voir materiel.ARMEMENTS.
+        pointage, guidage : ce que valent nos tirs et nos drones sur 1000, selon le poste qui les commande ; voir chantier/munitions.py."""
         if armes not in ARMEMENTS:
             raise OrdreInvalide("Armement inconnu. Choix : " + ", ".join(ARMEMENTS) + ".")
         if adversaire not in ADVERSAIRES:
@@ -136,7 +137,8 @@ class Combat:
         self.depart = {"modules": dict(partie.modules),
                        "sante": {u: q["sante"] for u, q in partie.equipage.items()}, "drones": drones}
         self.pas = 0
-        self.stocks = {"missiles": missiles, "antimissiles": antimissiles, "leurres": 4}
+        self.stocks = {"missiles": missiles, "antimissiles": antimissiles, "leurres": leurres}
+        self.pointage, self.guidage = pointage, guidage
         self.effets, self.bouclier, self.tourelles, self.armement = effets or {}, bouclier, tourelles, armement
         self.chaleur, self.radiateurs = 200, 1000
         self.adversaire, self.lui = adversaire, armer(ADVERSAIRES[adversaire], armes)
@@ -192,7 +194,7 @@ class Combat:
 
     def defense(self):
         """Missiles que l'adversaire peut engager par salve. Drones d'attaque et piratage l'occupent."""
-        occupee = self.drones * self.profil["attaque"] // 1000 if self.ordres["drones"] == "attaque" else 0
+        occupee = self.drones * self.profil["attaque"] * self.guidage // 1000 // ECHELLE if self.ordres["drones"] == "attaque" else 0
         return max(0, self.lui["defense"] + self.renfort - occupee - (self.controle >= BROUILLE))
 
     def bilan_piratage(self):
@@ -223,9 +225,9 @@ class Combat:
         esquive = min(700, self._operateur("pilotage", "passerelle") // 4 * self._part("manoeuvre") // ECHELLE)
         impact = 650 * (ECHELLE - esquive) // self._part("brouillage", "discretion")
         tir = self._part("tir")
-        return {"missile": min(950, (350 + q * 400 // ECHELLE) * self.lui["esquive"] // ECHELLE * tir // ECHELLE),
-                "antimissile": min(950, (350 + q * 450 // ECHELLE) * tir // ECHELLE) * (ECHELLE - self.gene()) // ECHELLE,
-                "laser": min(950, (300 + q * 300 // ECHELLE) * self._part("energie_tir") // ECHELLE),
+        return {"missile": min(950, (350 + q * 400 // ECHELLE) * self.lui["esquive"] // ECHELLE * tir // ECHELLE) * self.pointage // ECHELLE,
+                "antimissile": min(950, (350 + q * 450 // ECHELLE) * tir // ECHELLE) * (ECHELLE - self.gene()) // ECHELLE * self.pointage // ECHELLE,
+                "laser": min(950, (300 + q * 300 // ECHELLE) * self._part("energie_tir") // ECHELLE) * self.pointage // ECHELLE,
                 "impact": min(950, impact * 85 // 100 if self.armement else impact) * (ECHELLE - self.brouillage()) // ECHELLE}
 
     def gene(self):
@@ -234,7 +236,7 @@ class Combat:
 
     def brouillage(self):
         """Part de ses missiles que nos drones brouilleurs détournent."""
-        return min(400, self.drones * self.profil["brouillage"] // 10) if self.ordres["drones"] == "brouillage" else 0
+        return min(400, self.drones * self.profil["brouillage"] * self.guidage // ECHELLE // 10) if self.ordres["drones"] == "brouillage" else 0
 
     def leurrage(self):
         """Chance, sur 1000, qu'un missile suive un leurre."""
@@ -533,7 +535,7 @@ class Combat:
 
     def chasse(self):
         """Chance, sur 1000, qu'un drone abatte le missile qu'il vise."""
-        return 350 + self.profil["interception"] // 2
+        return (350 + self.profil["interception"] // 2) * self.guidage // ECHELLE
 
     def _jouer_drones(self, o):
         perdus = sum(self._reussit(self.risque(o["drones"]), "drone", self.pas, i) for i in range(self.drones))

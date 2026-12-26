@@ -49,7 +49,7 @@ def _pieces(n):
     quartiers = [dortoirs[i:i + 12] for i in range(0, len(dortoirs), 12)]
     soutes = lot("soute")
     reste += [soutes[i:i + 16] for i in range(0, len(soutes), 16)]
-    return [p for p in ([*lot("pilotage", "transmissions")], lot("archive", "baie_intrusion"), *quartiers, lot("cuisine", "carre", "sanitaires"), lot("alcove", "cabine"), lot("medical"), lot("serre"),
+    return [p for p in ([*lot("pilotage", "transmissions", "poste_tir", "poste_drones")], lot("archive", "baie_intrusion"), *quartiers, lot("cuisine", "carre", "sanitaires"), lot("alcove", "cabine"), lot("medical"), lot("serre"),
                         lot("recycleur"), *reste, lot("atelier"), lot("navette", "hangar"), lot("bouclier"), lot("reservoir"), lot("reacteur")) if p]
 
 
@@ -186,6 +186,12 @@ def composer(modele):
              "dortoir": ceil(gens / 6), "reacteur": 1, "radiateur": 2, moteur: 2}
         for k, x in m["plus"].items():
             n[k] = n.get(k, 0) + x if k not in ("archive", "capteur", "medical", "atelier") else x
+        # Qui porte des armes ou des drones a de quoi les commander : sans leur poste, ils valent moins.
+        armes = sum(n.get(k, 0) for k in ("arme", "lance_missiles", "antimissile"))
+        if armes:
+            n["poste_tir"] = 1 + armes // 8
+        if n.get("hangar"):
+            n["poste_drones"] = 1
         bord = gens + n.get("cabine", 0)
         n["recycleur"] = n.get("recycleur", 0) + ceil(bord / C.TUILES["recycleur"]["air"])
         n["soute"] = n.get("soute", 0) + ceil(bord * m["jours"] / C.TUILES["soute"]["rations"])

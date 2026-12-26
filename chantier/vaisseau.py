@@ -20,7 +20,7 @@ MODULES = {
     "serre": ("vie", "Serre"), "soute": ("soute", "Soute"),
 }
 # Compartiments sans module du prototype : seul le nom compte.
-AUTRES_NOMS = {"archive": "Archive", "dortoir": "Quartiers", "cabine": "Cabine", "chambre_commandant": "Chambre du commandant", "poste_tir": "Postes de tir", "salle_repos": "Salle de repos", "vestiaire": "Vestiaire", "cuisine": "Cuisine", "sanitaires": "Sanitaires", "carre": "Carré", "alcove": "Alcôves", "reservoir": "Réservoirs", "reservoir_gaz": "Réservoirs", "reservoir_liquide": "Réservoirs", "reserve_eau": "Survie",
+AUTRES_NOMS = {"archive": "Archive", "dortoir": "Quartiers", "cabine": "Cabine", "chambre_commandant": "Chambre du commandant", "poste_tir": "Centre de tir", "magasin_munitions": "Munitions", "salle_repos": "Salle de repos", "vestiaire": "Vestiaire", "cuisine": "Cuisine", "sanitaires": "Sanitaires", "carre": "Carré", "alcove": "Alcôves", "reservoir": "Réservoirs", "reservoir_gaz": "Réservoirs", "reservoir_liquide": "Réservoirs", "reserve_eau": "Survie",
                "atelier": "Atelier", "bouclier": "Bouclier",
                "baie_intrusion": "Équipe rouge", "navette": "Navette", "hangar": "Hangar", "armurerie": "Armurerie"}
 VOISINS = ((1, 0), (-1, 0), (0, 1), (0, -1))

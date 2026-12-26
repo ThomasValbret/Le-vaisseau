@@ -893,6 +893,9 @@ class Fenetre(QMainWindow):
             self._bouton(l, "Installer un aménagement", lambda: self.choix("Aménagement", [(x["id"],f"{x['nom']} · {x['prix']} crédits") for x in a["choix"] if not x["refus"] and x["prix"] <= e["credits"]], lambda k:self.ligne("amenager "+k)))
             self._bouton(l, "Débarquer un aménagement", lambda: self.choix("Aménagement", [(x["id"],x["nom"]) for x in a["bord"]], lambda k:self.ligne("debarrasser "+k)))
             self._arbre(l, a, "Aménagements")
+            mun = p["munitions"]
+            for x in mun["genres"]:
+                self._bouton(l, f"{x['nom'].capitalize()}s : {x['reste']} sur {x['places']} · remplir, {(x['places']-x['reste'])*x['prix']} crédits", lambda k=x["cle"]: self.ligne("munitions "+k), 0 < (x["places"]-x["reste"])*x["prix"] <= e["credits"])
             arm = p["armement"]
             self._bouton(l, "Laisser faire l'armurier", lambda: self.agir({"type":"armement","soute":{},"tourelles":[]}))
             self._bouton(l, "Modifier la soute à missiles", lambda: self.choix("Missile", [(x["cle"],x["nom"]) for x in arm["missiles"]], lambda k: self._soute(arm,k)))

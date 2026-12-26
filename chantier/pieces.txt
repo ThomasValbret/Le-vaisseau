@@ -18,6 +18,7 @@ chassis | porte des machines qui se passent d'air | 0.4 | -180..250 | 1000 |
 pilotage | tient le cap et la poussée | 2.0 | 0..45 | 150 | informatique=1
 commandement | rassemble les rapports du bord devant le commandant | 1.8 | 0..45 | 180 | informatique=1
 poste_tir | pointe les armes et suit les menaces | 1.8 | 0..45 | 180 | informatique=1
+poste_drones | commande les drones du bord ; sans lui, la passerelle le fait moins bien | 2.0 | 0..45 | 300 | informatique=1
 transmissions | reçoit, émet et chiffre | 1.5 | 0..45 | 120 | informatique=1
 archive | garde les nouvelles scellées que l'on vient dire en personne | 1.2 | -10..40 | 700 |
 couchette | fait dormir deux personnes | 3.6 | -20..60 | 900 |
@@ -87,9 +88,11 @@ magnetovoile | pousse avec un faisceau de particules | 6.0 | -250..100 | 700 | a
 anneau_projectiles | pousse en arrêtant des projectiles tirés d'un port | 8.0 | -200..300 | 700 | au_local=0
 ramasseur | pousse avec les ergols semés sur la route | 8.0 | -200..400 | 800 | au_local=0
 miroir_annihilation | pousse avec la lumière de l'annihilation | 8.0 | -200..900 | 900 | au_local=0
+magasin_munitions | garde les missiles, antimissiles et leurres de réserve à l'abri de la chaleur | 6.0 | -20..50 | 600 |
 arme | tire sur ce qui approche | 4.0 | -120..150 | 450 | au_local=0 informatique=1
 lance_missiles | lance des missiles, et garde ceux qui sont prêts | 7.0 | -80..90 | 500 | au_local=0 informatique=1
 antimissile | arrête les missiles avant l'impact | 3.0 | -120..120 | 400 | au_local=0 informatique=1
+lance_leurres | largue des leurres qui détournent les missiles | 2.0 | -60..90 | 500 |
 
 [blindage]
 plaque | s'ajoute à une paroi et arrête une part des chocs | 0.2 | -150..200 | 1000 |

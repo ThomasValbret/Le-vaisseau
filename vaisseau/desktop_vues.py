@@ -109,7 +109,7 @@ class Vues:
                     boite(.33,.56,.34,.14,"#c74a3b","#c74a3b")
                 else:
                     trait(.16,.48,.84,.48,"#6e5149")
-        elif k in ("pilotage", "commandement", "poste_tir", "console", "transmissions", "archive", "baie_intrusion", "automate"):
+        elif k in ("pilotage", "commandement", "poste_tir", "poste_drones", "console", "transmissions", "archive", "baie_intrusion", "automate"):
             boite(.12,.13,.76,.35,"#80c9d4")
             trait(.20,.24,.68,.24,"#e8ffff")
             if k == "pilotage":
@@ -160,7 +160,7 @@ class Vues:
             boite(.13,.16,.64,.68,"#687686")
             boite(.70,.10,.17,.80,"#ffab5e")
             boite(.84,.24,.10,.52,"#fbe4ab")
-        elif k in ("siege","soute","coffre_blinde","armurerie","hangar","navette"):
+        elif k in ("siege","soute","coffre_blinde","armurerie","magasin_munitions","hangar","navette"):
             c = "#aa8ab8" if k=="siege" else "#c59b5f"
             boite(.16,.14,.68,.72,c)
             trait(.16,.50,.84,.50,"#655743",2)
@@ -229,6 +229,7 @@ class Vues:
                                 self._trait(x+TAILLE*u,y+TAILLE*.4,x+TAILLE*u,y+TAILLE-4,"#e6c66a",2)
                             for v in (.5,.7):
                                 self._trait(x+TAILLE*.35,y+TAILLE*v,x+TAILLE*.65,y+TAILLE*v,"#e6c66a")
+                            self._etiquette(x-4,y+TAILLE+3,f"▼ étage {self.etage-1}","#e6c66a")
                     elif k in ("porte","sas"):
                         col = "#f0c75e" if k=="sas" else "#d7a66e"
                         vertical = all(structure.get((i,j+v),{}).get("type") not in (None,"pont","chassis") for v in (-1,1))
@@ -244,6 +245,7 @@ class Vues:
                             self._trait(x+TAILLE*u,y+3,x+TAILLE*u,y+TAILLE-3,"#e6c66a",2)
                         for i in range(1,6):
                             self._trait(x+TAILLE*.3,y+TAILLE*i/6,x+TAILLE*.7,y+TAILLE*i/6,"#e6c66a")
+                        self._etiquette(x-4,y+TAILLE+3,f"▲ étage {self.etage+1}","#e6c66a")
                     else:
                         self._rect(x+2,y+2,TAILLE-4,5,"#b9bdc7","#b9bdc7")
                         self._rect(x+1,y+TAILLE-10,TAILLE-2,9,"#545966","#545966")

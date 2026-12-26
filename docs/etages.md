@@ -13,7 +13,7 @@ Ce que lit un affichage, et ce que le jeu en fait. Code : `chantier/vaisseau.py`
 | Poussée | `axe` : `[-1,0,0]` pour une coque couchée (la proue à gauche), `[0,0,1]` pour une tour |
 | Pose | `tuiles[].face` : `plafond`, `nord`, `est`, `sud`, `ouest` (absent pour le sol) |
 | Montage | `tuiles[].config` : `sanglee`, `renforcee`, `cardan`, `integrale` (absent pour `fixe`), voir `objets/configurations.py` |
-| Passage | une tuile `echelle` (symbole `h`) relie son étage à celui du dessus. La case où elle débouche porte `trappe: true` dans l'export, et s'affiche comme une trappe jaune |
+| Passage | une tuile `echelle` (symbole `h`) relie son étage à celui du dessus. La case où elle débouche porte `trappe: true` dans l'export, et s'affiche comme une trappe jaune, avec le nom de l'étage où elle mène |
 | Tambours | `tambours` : `[{etages: [bas, haut], axe, rayon, tours_minute, g}]` |
 | Tuyères | `tuyeres` : `[{case, angle_max, sens}]`, `sens` étant la direction du jet |
 | Rétrofusées | `retrofusees` : `[{case, dir}]`, `dir` allant vers le dehors |
@@ -33,11 +33,11 @@ Le plancher de chaque étage est du côté de l'étage inférieur. La pesanteur 
 |---|---|
 | 0, moteurs | dehors : 32 moteurs ioniques, un moteur chimique d'appoint |
 | 1, machines | 6 réacteurs à fission, 750 t de gaz rares, 120 t de méthane et d'oxygène, 2 ateliers, 12 radiateurs |
-| 2, soute | 14 places de soute, armurerie, vestiaire des tenues, sas, 2 recycleurs d'air, réserve d'oxygène, 3 réserves d'eau, recycleur d'eau |
-| 3, habitation | couchettes, mess, salle de repos, sanitaires, infirmerie, cabine de passager, lance-missiles |
-| 4, passerelle | pilote, commandant, transmissions, 2 postes de tir, chambre du commandant, archive |
+| 2, soute | 14 places de soute, armurerie, vestiaire des tenues, sas, 2 recycleurs d'air, réserve d'oxygène, 3 réserves d'eau, recycleur d'eau, soute à munitions, et un hangar pour 2 drones qui dépasse de la coque |
+| 3, habitation | couchettes, mess, salle de repos, sanitaires, infirmerie, cabine de passager ; dehors : 2 blocs de 3 tubes lance-missiles |
+| 4, passerelle | pilote, commandant, transmissions, chambre du commandant, archive, et un centre de tir : 2 postes de tir et le poste des drones ; dehors : une tourelle à canon et un lance-leurres |
 
-Quelques chiffres, à vide de tout dégât : environ 3 140 t chargée, 720 d'énergie produite dont 113 pour le bord, 11 couchages, 224 jours de vivres.
+Quelques chiffres, à vide de tout dégât : environ 3 300 t chargée, 720 d'énergie produite dont 137 pour le bord, 11 couchages, 224 jours de vivres.
 
 - **Le moteur est le plus ancien qui tienne le trajet.** En chimique, il faudrait 7 600 à 10 500 t d'ergols pour Mars ; en nucléaire thermique, 1 900 à 2 400 t. Les moteurs ioniques, alimentés par les réacteurs, s'en sortent avec quelques centaines de tonnes et peuvent changer de cap. Ils prennent le courant que le bord laisse.
 - **On flotte.** La poussée est d'environ un millième de g : trop peu pour marcher.

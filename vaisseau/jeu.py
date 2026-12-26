@@ -29,6 +29,7 @@ from chantier import equite as EQ
 from chantier import intendance as INT
 from chantier import vivres as VI
 from chantier import interface as I
+from chantier import munitions as MU
 from chantier import objets_bord as OB
 from chantier import propulsions as PR
 from chantier import quarts as Q
@@ -201,6 +202,7 @@ class Jeu:
         if self.c.mission:
             raise Interdit("On ne change d'armes qu'à quai.")
         nombre, total, sues, titres, voulu = self._armer()
+        self.c.vie.get("munitions", {}).pop("soute", None)      # à quai, on recharge selon ce choix
         self.c.vie["quarts"]["armement"] = arsenal.verifier({**voulu, **{k: d[k] for k in ("tourelles", "soute") if k in d}}, nombre, total, sues, titres)
 
     def _carte(self, d):
@@ -514,7 +516,7 @@ class Jeu:
             elif self.vitrine:
                 r["flotte"] = quai.flotte(c)
             r["port"] = {"missions": [{"n": i, "titre": o["titre"], "vers": o["vers"], "ordre": o.get("ordre", ""), "paie": o.get("indemnite", 0), "delai": o.get("delai", 0)} for i, o in enumerate(T.offres(c), 1)],
-                         "attend": {"titre": attend["titre"], "vers": attend["vers"], "ordre": attend.get("ordre", ""), "choisie": bool(c.choisie)}, "obstacles": c.empechements(), "travaux": len(c.travaux), **self._vols(attend), "amenagements": self._amenagements(), "armement": arsenal.vitrine(*self._armer())}
+                         "attend": {"titre": attend["titre"], "vers": attend["vers"], "ordre": attend.get("ordre", ""), "choisie": bool(c.choisie)}, "obstacles": c.empechements(), "travaux": len(c.travaux), **self._vols(attend), "amenagements": self._amenagements(), "munitions": MU.vue(c), "armement": arsenal.vitrine(*self._armer())}
         r["en_route"] = bool(voyage)
         r["passerelle"] = passerelle.vue(c)
         r["occasions"] = {**ondes.tentations(c), "reponse": self.dit}
