@@ -200,14 +200,18 @@ def prevoir(p, v, port, vport, reste, a, n=12):
 DEMI_TOUR = -0.5   # cosinus : au-delà de 120 degrés à parcourir, on ne corrige pas encore l'inclinaison
 
 
-def _dans_le_plan(p, v, but):
+def _loin(p, but):
+    return dot(p, but) <= DEMI_TOUR * norme(p) * norme(but)
+
+
+def _dans_le_plan(p, v, but, loin):
     """(place à viser, inclinaison remise à plus tard, en radians).
 
     Vers l'autre côté du Soleil, un écart de deux degrés entre les orbites obligerait à partir presque à la verticale. On vise
     donc d'abord sans quitter son plan. Une fois moins loin, viser la vraie place corrige l'inclinaison pour bien moins cher.
     """
     n = cross(p, v)
-    if dot(p, but) > DEMI_TOUR * norme(p) * norme(but) or not norme(n):
+    if not loin or not norme(n):
         return but, 0.0
     n = mul(n, 1 / norme(n))
     haut = dot(but, n)
@@ -220,11 +224,13 @@ def _resoudre(p, v, port, vport, reste, a, sens):
     un = deux = 0.0
     dv = fin = (0.0, 0.0, 0.0)
     trop = 0   # tours de suite où la poussée ne suffit pas
-    for _ in range(40):
+    for tour in range(40):
         vol = reste - (un + deux) / 2
         p1, v1 = propager(p, v, un / 2)
         p2, v2 = propager(port, vport, -deux / 2)
-        but, penche = _dans_le_plan(p1, v1, p2)
+        if tour < 4:   # ensuite on s'y tient : juste à la limite, le calcul hésiterait sans fin et le pilote repousserait son arrivée
+            loin = _loin(p1, p2)
+        but, penche = _dans_le_plan(p1, v1, p2, loin)
         x = joindre(p1, but, vol, sens or cross(p1, but))
         if x is None:
             return inf, inf, dv, fin

@@ -30,7 +30,9 @@ from chantier import intendance as INT
 from chantier import vivres as VI
 from chantier import interface as I
 from chantier import liaisons as CO
+from chantier import insoumission as INS
 from chantier import munitions as MU
+from chantier import navigation as NAV
 from chantier import objets_bord as OB
 from chantier import propulsions as PR
 from chantier import renseignement as RE
@@ -561,6 +563,7 @@ class Jeu:
                          "attend": {"titre": attend["titre"], "vers": attend["vers"], "ordre": attend.get("ordre", ""), "choisie": bool(c.choisie)}, "obstacles": c.empechements(), "travaux": len(c.travaux), **self._vols(attend), "amenagements": self._amenagements(), "munitions": MU.vue(c), "conduite": CO.vue(c), "armement": self._vitrine_armes()}
         r["renseignement"] = RE.vue(c)
         r["en_route"] = bool(voyage)
+        r["navigation"], r["ordres"] = NAV.vue(c), INS.vue(c)
         r["passerelle"] = passerelle.vue(c)
         r["occasions"] = {**ondes.tentations(c), "reponse": self.dit}
         if self.onde is not None:
@@ -602,6 +605,8 @@ class Jeu:
     def _recommandation(self, mission, choisi):
         """L'officier de navigation, s'il y en a un, peut recommander un trajet plus court. Le capitaine choisit."""
         nav = self.c.postes.get("navigation")
+        if NAV.ordonnees(self.c, mission):
+            return None   # la route est celle des étapes : voir navigation.vue
         if not nav or not choisi:
             return None
         rapide = next((p for p in PR.plans(self.c, mission) if not p["refus"]), None)

@@ -159,6 +159,28 @@ class Vol(unittest.TestCase):
                 break
         self.assertEqual(s["evasion"]["sens"], -1)
 
+    def test_un_freinage_un_peu_court_va_au_bout(self):
+        """À un jour et demi de la descente, il faudrait un quart de poussée en trop : on donne tout, au lieu de refaire un mois de route."""
+        c, s, r = self.c, self.s, 1.5 * JOUR
+        s.pop("longue")
+        descente = s["porte"]["duree"]
+        fin, trop = s["arrivee"], 1.25 * B3.acceleration_disponible(c) * r
+        p, v = TF.propager(*map(tuple, B3._but(c, s, fin)), -r)
+        s |= {"position": list(add(p, (-trop * r / 2, 0.0, 0.0))), "vitesse": list(add(v, (trop, 0.0, 0.0))), "secondes": fin - r, "finit": True}
+        c.bord3d.vol.position = tuple(s["position"])
+        c.bord3d.vol._vitesse(tuple(s["vitesse"]))
+        B3.avancer(c, 2880)
+        self.assertEqual(s["evasion"]["sens"], -1)
+        self.assertLess(s["arrivee"], fin + 1.2 * descente)
+
+    def test_le_calcul_repond_a_toutes_les_heures_d_arrivee(self):
+        """Vers l'autre côté du Soleil, corriger l'inclinaison se remet à plus tard. À la limite, le calcul ne doit pas hésiter sans fin."""
+        p, v = (7.918e10, 1.2023e11, -3.6e3), (-27550.6, 16181.4, 0.0)
+        port, vport = (-1.70177e11, -4.7172e10, 1.98e8), (1822.7, -27762.0, -381.3)
+        for h in range(0, 24 * 20, 6):
+            q, w = TF.propager(port, vport, h * 3600.0)
+            self.assertLess(TF.lancer(p, v, q, w, 11.6e6 + h * 3600.0, 6e-4, 0.0)[0], 60 * JOUR, h)
+
 
 if __name__ == "__main__":
     unittest.main()

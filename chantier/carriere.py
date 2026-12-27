@@ -44,7 +44,9 @@ from . import occasions as OC
 from . import personnel as P
 from . import passes as PAS
 from . import personnes as PE
+from . import insoumission as INS
 from . import interventions as IV
+from . import navigation as NAV
 from . import pieces as PI
 from . import psyche as PSY
 from . import plis as PL
@@ -181,6 +183,8 @@ class Carriere:
         Si une mission écrite attend ailleurs, on ne propose que ce qui en rapproche."""
         if self.choisie:
             return self.choisie
+        if INS.attendue(self):
+            return INS.attendue(self)
         if not self.onu:
             return A.mission(self)
         ecrite = MISSIONS[self.acte] if self.acte < len(MISSIONS) else None
@@ -255,6 +259,7 @@ class Carriere:
         if proposition:
             self.noter(proposition)
         IV.journee(self)
+        INS.jour(self)
 
     def dossier(self, nom=""):
         """Ce que le capitaine peut lire sur quelqu'un : jamais sa confiance ni ses liens."""
@@ -1166,7 +1171,13 @@ class Carriere:
         m = self.mission
         m["contenu"] = {**m["contenu"], "id": "libre", "vers": lieu, "indemnite": 0, "etapes": list(m["contenu"]["etapes"][:m["etape"] + 1])}
         if "voyage" in (self.vie.get("quarts") or {}):
-            (self.vie.get("solaire") or {}).pop("passage", None)   # on ne s'arrête plus là où l'on allait
+            for k in ("passage", "etapes", "engager"):   # on ne s'arrête plus là où l'on allait
+                (self.vie.get("solaire") or {}).pop(k, None)
+        if DT.en_vol(self, sans_route=True):
+            try:
+                NAV.changer(self, NAV.droit(self, m["contenu"]))
+            except Interdit as x:   # trop près d'une planète, ou trop loin de tout : le pilote cherchera en route
+                self.noter(str(x))
         self.noter(f"Changement de route : {lieu}.")
         return f"Le port prévu ne vous recevra plus. Cap sur {lieu}."
 
@@ -1246,6 +1257,9 @@ class Carriere:
         self._a_quai()
         if not self.choisie:
             raise Interdit("Aucune mission acceptée.")
+        if self.choisie.get("de_son_chef"):
+            INS.revenir(self)
+            return
         T.lier(self, self.choisie["client"], -T.CONTACT)
         self.choisie = None
 
@@ -1266,8 +1280,10 @@ class Carriere:
         obstacles = self.empechements()
         if obstacles:
             raise Interdit("Départ refusé :\n- " + "\n- ".join(obstacles))
-        m = PL.embarquer(self, self.mission_suivante())
-        su = RE.au_depart(self, m)
+        m = self.mission_suivante()
+        pret = m.get("de_son_chef") or m.get("embarquee")
+        m = m if pret else PL.embarquer(self, m)
+        su = RE.au_depart(self, m) | ({"agent": m["sort"]} if m.get("sort") else {})
         vol = self.plan(m)
         duree = vol["jours"]
         if not self.statut()["ravitaille"]:
@@ -1293,7 +1309,7 @@ class Carriere:
         rencontre = None if self.onu and not self.acte or any(e and e.get("moment") == "route" for e in m["etapes"]) else PAS.etape(self, duree)
         if rencontre:  # une seule affaire par trajet, et jamais au premier
             m = {**m, "etapes": [rencontre, *m["etapes"]]}
-        m = self._distribuer(OC.preparer(self, AM.preparer(self, m)))
+        m = INS.partir(self, m) if pret else self._distribuer(OC.preparer(self, AM.preparer(self, m)))
         if m.get("passagers"):
             self.decouvrir("personnalite")
         self.choisie = None
@@ -1548,7 +1564,9 @@ class Carriere:
             D.compter(p, "missions")
             if self.mission.get("eclat"):
                 D.compter(p, "eclats")
-        if m["id"] == "libre" or not self.onu and m["id"] in ("courrier", "histoire"):
+        if m.get("de_son_chef"):   # personne n'attendait ce vaisseau
+            pass
+        elif m["id"] == "libre" or not self.onu and m["id"] in ("courrier", "histoire"):
             self.courriers += 1
             self.service += 3
             if self.allegeance["camp"]:
@@ -1573,15 +1591,21 @@ class Carriere:
                 H.ajouter(self.monde, "parole", H.PAROLE, "ONU", texte="L'Aurore quitte le Système solaire, escortée par La Parole")
                 S.retarder_nef(self.bord, self.bord.monde.debut + (self.jour - self.mission["duree"]) / 365)
                 self.decouvrir("escorte_nef", "colons")
+        if m.get("de_son_chef"):   # on n'est pas allé voir : rien ne dit si l'on nous avait bien renseignés
+            self.mission["danger"] = 0
+            if INS.etat(self):
+                INS.etat(self)["ordre"]["sort"] = self.mission.get("agent")   # l'agent monté à bord y reste
         for phrase in RE.terminer(self, m):
             self.noter(phrase)
-        self.noter(f"Arrivée : {m['vers']}. Mission accomplie, {gagne} crédits d'indemnité.")
+        self.noter(f"Arrivée : {m['vers']}. " + ("Personne ne vous y attendait." if m.get("de_son_chef") else f"Mission accomplie, {gagne} crédits d'indemnité."))
+        INS.arriver(self)
         if "epave" in self.mission:
             modele, epave = self.mission["epave"]
             F.ranger(self, modele, Vaisseau.importer(epave), "bord")
             self.noter(f"Amarré à quai : {F.nom(modele).lower()}. Il est à vous, et il y a de quoi réparer.")
         eclat = self.mission.get("eclat") and not retenue and m.get("niveau", self.rang) >= self.rang - 1  # un exploit trop facile ne compte plus
         self.mission = None
+        self.vie.pop("route", None)
         self.vie.pop("g_valides", None)
         self.vie.pop("corps_g", None)
         if self.onu and not self.echelon:

@@ -265,7 +265,7 @@ Certaines technologies permettent ce que la science actuelle ne sait pas faire :
 - Une route longue ne se partage pas entre deux régimes, et son départ ne profite pas d'un appoint.
 - Un moteur qui accepte deux ergols n'en brûle qu'un pendant tout un trajet.
 - Un moteur à deux régimes ne les partage que sur un vol choisi à quai, et seulement s'ils brûlent le même ergol. En route, changer d'allure le ramène au régime fort jusqu'à l'arrivée, et ses détours se comptent au régime du moment, donc très courts sous les arcs.
-- Une escale en route tombe à un moment du voyage, pas à un endroit.
+- Une escale du récit tombe à un moment du voyage, pas à un endroit. Les étapes que vous ordonnez, elles, ont une vraie place : voir [Tracer sa route](navigation.md).
 - Les gyroscopes ne saturent jamais et leur courant n'est pas compté.
 - En texte, on ne change de vol qu'aux arrêts du récit. Le jeu en tuiles pourra le faire à tout moment.
 - Les quarante modèles sortent du chantier avec des moteurs à fusion ou à plasma, trop faibles pour esquiver un tir : ceux qui sont armés reçoivent aussi deux moteurs chimiques. Les autres se montent.

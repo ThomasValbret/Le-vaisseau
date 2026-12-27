@@ -9,6 +9,7 @@ from math import ceil, exp
 from . import bord3d as B3
 from . import evasion as EV
 from . import longues as LG
+from . import navigation as NAV
 from . import propulsions as PR
 from . import puits as PU
 from . import transferts as TF
@@ -90,7 +91,7 @@ def _pilote(c):
     if a <= 0 or not moteurs:
         return None
     vers, jour0 = c.mission["contenu"]["vers"], float(solaire.get("jour0") or c.jour)
-    port = lambda h: tuple(tuple(x) for x in B3._but(c, solaire, h))
+    port = lambda h: cible(solaire, h) if solaire.get("passage", {}).get("etape") else tuple(tuple(x) for x in B3._but(c, solaire, h))   # une étape ordonnée est le port du moment
     fort = max(moteurs, key=lambda x: x.poussee * x.ejection)
     descente = sim.vol.masse * (1 - exp(-B3._pour_la_porte(solaire) / fort.ejection))   # gardé pour s'arrêter près de la planète
     return solaire, a, port, fort.carburant, a * sim.vol.masse / fort.ejection / 1000, (sim.vol.ergols.get(fort.carburant, 0) - descente) / 1000
@@ -219,13 +220,19 @@ def accoster(c):
     return amarre(c)
 
 
+def _arrivee(solaire):
+    """Heure prévue au port, étapes et détours compris. Ce que le pilote perd avant une étape, il ne le rattrape pas ensuite."""
+    x = solaire.get("passage")
+    return x["ensuite"] + max(0.0, solaire["arrivee"] - x["quand"]) if x else solaire["arrivee"]
+
+
 def prevoir(c, dire_retard=True):
     """La durée du voyage suit l'arrivée que le pilote calcule. Renvoie les jours pleins qui restent, ou None sans pilote."""
     solaire, voyage = c.vie.get("solaire") or {}, (c.vie.get("quarts") or {}).get("voyage")
     if amarre(c):
         fin = solaire["escale"]
     elif en_vol(c):
-        fin = (solaire["passage"]["ensuite"] if "passage" in solaire else solaire["arrivee"]) + B3._descente(solaire) + solaire.get("quai", 0) * JOUR
+        fin = _arrivee(solaire) + B3._descente(solaire) + solaire.get("quai", 0) * JOUR
     else:
         return None
     minute = (c.vie.get("quarts") or {}).get("minute", 0)
@@ -240,7 +247,7 @@ def prevoir(c, dire_retard=True):
 
 
 def _voler(c, solaire, jours, ecart_km):
-    if "passage" in solaire:
+    if "passage" in solaire and not solaire["passage"].get("etape"):
         return _refus("on se détourne déjà")
     if solaire.get("plongee"):
         return _refus("on tourne au plus près de la planète")
@@ -303,7 +310,7 @@ def position(c):
     but = cible if "passage" in solaire else None
     fin = max(solaire["arrivee"], t + 60.0)
     dist, vitesse, _ = B3._rendez_vous(c)
-    r = {"distance": dist, "vitesse": vitesse, "arrivee": jour0 + ((solaire["passage"]["ensuite"] if but else fin) + B3._descente(solaire)) / JOUR, "ergols": {k: n / 1000 for k, n in c.bord3d.vol.ergols.items() if n > 0},
+    r = {"distance": dist, "vitesse": vitesse, "arrivee": jour0 + ((_arrivee(solaire) if but else fin) + B3._descente(solaire)) / JOUR, "ergols": {k: n / 1000 for k, n in c.bord3d.vol.ergols.items() if n > 0},
          "trace": [(jour0 + x[0] / JOUR, tuple(x[1:])) for x in solaire.get("trace", ())], "route": [], "but": solaire["passage"]["nom"] if but else None}
     avant = dict(solaire)
     guide = B3._guidage(c) if pilote else None
@@ -390,7 +397,12 @@ def inscrire(c, devis, nom="le point de rendez-vous"):
         raise Interdit("On ne se détourne qu'en route.")
     solaire, sim, passage = c.vie.get("solaire") or {}, getattr(c, "bord3d", None), devis["passage"]
     if passage:
+        if solaire.get("passage", {}).get("etape"):   # l'étape ordonnée attendra
+            retard = devis["jours"] * JOUR
+            solaire["etapes"] = [{**x, "quand": x["quand"] + retard, "ensuite": x["ensuite"] + retard} for x in (solaire["passage"], *solaire.get("etapes", ()))]
         solaire["passage"] = {**passage, "nom": nom}
+        if solaire.get("etapes"):
+            solaire["passage"]["ensuite"] = solaire["etapes"][-1]["ensuite"]
         solaire["arrivee"] = passage["quand"]
         for k in ("file", "finit", "pousse"):
             solaire.pop(k, None)
@@ -432,5 +444,11 @@ def atteint(c, solaire, secondes):
         solaire["coupe"] = secondes + x["sejour"] * JOUR   # on reste à côté, moteurs éteints
     for k in ("file", "finit", "pousse"):
         solaire.pop(k, None)
+    if x.get("etape"):
+        NAV.atteinte(c)
+    if x.get("etape") or solaire.get("etapes"):   # la suite de la route se calcule au départ du tronçon
+        NAV.suivante(solaire)
+        solaire["engager"] = True
+        solaire.pop("longue", None)
     solaire["passe"] = {"nom": x["nom"], "secondes": secondes, "km": round(loin / 1000)}
-    c.noter(f"Nous sommes à {x['nom']}. Ensuite, la route reprend.")
+    c.noter(f"Nous sommes à {x['nom']}. Ensuite, la route reprend." if not x.get("etape") else f"Étape : {x['nom']}. " + (f"On y reste {x['sejour']} jour{'s' * (x['sejour'] > 1)}, moteurs éteints." if x.get("sejour") else "On passe sans s'arrêter."))

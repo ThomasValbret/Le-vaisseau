@@ -185,6 +185,125 @@ def tenir(p, v, but, vbut, duree, elans, a):
     return None
 
 
+# --- Passer par des points sans s'y arrêter ----------------------------------------------
+def _chainer(p, v, durees, points, but, vbut, elans, poids=None):
+    """[[élan de chaque morceau] de chaque tronçon] : comme chercher, en passant par `points`, à la vitesse que l'on veut, au bout de chaque
+    tronçon sauf le dernier. La route entière se calcule d'un coup : c'est elle qui choisit la vitesse la moins chère à chaque point."""
+    pas, cibles, avant = [d / len(e) for d, e in zip(durees, elans)], [_rond(x, vbut)[:3] for x in points] + [_rond(but, vbut)], None
+    poids = poids or [[1.0] * len(e) for e in elans]
+    for tour in range(24):
+        q, w, etats, ecart, blocs = p, v, [], [], []
+        for h, serie, cible in zip(pas, elans, cibles):
+            r, _ = _suivre(q, w, h, serie)
+            etats.append(r)
+            q, w = r[-1]
+            if norme(q) < 0.1 * TF.UA:
+                return None
+            e = [x - y for x, y in zip(cible, _rond(q, w))]
+            e[1] = (e[1] + pi) % TOUR - pi
+            ecart += e
+        pire = max(map(abs, ecart))
+        if pire < ASSEZ and tour > 1:
+            return elans
+        if tour > 8 and pire > 0.9 * avant:
+            return None   # on n'avance plus : ce passage est hors d'atteinte à ces dates
+        avant = pire if avant is None or tour % 4 == 0 else avant
+        # De la fin vers le début : ce que chaque poussée change à chaque passage et à l'arrivée.
+        matrice, rangs = [], len(ecart)
+        for i in reversed(range(len(elans))):
+            fin, h, n = etats[i][-1], pas[i], len(elans[i])
+            matrice = [ligne for ligne in _pentes(_rond, *fin, 1e-7)][:len(cibles[i])] + matrice
+            bloc = [None] * n
+            for k in reversed(range(n)):
+                matrice = _produit(matrice, _passage(*etats[i][k], h if k < n - 1 else h / 2))
+                bloc[k] = [[0.0] * 3] * (rangs - len(matrice)) + [ligne[3:] for ligne in matrice]
+            matrice = _produit(matrice, _passage(*(etats[i - 1][-1] if i else (p, v)), h / 2))
+            blocs.insert(0, bloc)
+        part = min(1.0, 0.25 / max(pire, 1e-9))
+        tous = [(g, m, x) for gs, ms, xs in zip(poids, blocs, elans) for g, m, x in zip(gs, ms, xs)]
+        manque = [part * e + sum(y * z / VITE for _, m, x in tous for y, z in zip(m[i], x)) for i, e in enumerate(ecart)]
+        carre = [[sum(g * sum(y * z for y, z in zip(m[i], m[j])) for g, m, _ in tous) for j in range(rangs)] for i in range(rangs)]
+        parts = _systeme(carre, manque)
+        if parts is None:
+            return None
+        elans = [[tuple(VITE * g * sum(m[i][j] * parts[i] for i in range(rangs)) for j in range(3)) for g, m in zip(gs, ms)] for gs, ms in zip(poids, blocs)]
+        if sum(map(total, elans)) > 2 * LOIN:
+            return None
+    return None
+
+
+def _passage(p, v, duree):
+    """Ce que chaque petit changement de place ou de vitesse devient après ce temps, sur l'erre."""
+    return _pentes(lambda a, b: (lambda x: [*(y / TF.UA for y in x[0]), *(y / VITE for y in x[1])])(TF.propager(a, b, duree)), p, v, 1e-5)
+
+
+def _dates(p, v, duree, elans, points):
+    """À quelle seconde la route directe passe le plus naturellement au large de chaque point, l'un après l'autre."""
+    r, tours, avant, tout = [], 0.0, _angle(p), []
+    for s, q in [(0.0, p), *places(p, v, duree, elans)]:
+        ici = _angle(q)
+        tours, avant = tours + (ici - avant + pi) % TOUR - pi, ici
+        tout.append((s, _angle(p) + tours))
+    debut = 0.05 * duree
+    for i, point in enumerate(points):
+        retard, choix = None, 0.92 * duree
+        for s, angle in tout:   # de combien le vaisseau a dépassé ce point, qui peut suivre une planète
+            ecart = (angle - _angle(point(s)) + pi) % TOUR - pi
+            if s > debut and retard and retard[1] < 0 <= ecart < pi / 2:
+                choix = retard[0] - retard[1] * (s - retard[0]) / (ecart - retard[1])
+                break
+            retard = s, ecart
+        r.append(min(max(choix, debut), duree * (0.95 - 0.05 * (len(points) - 1 - i))))
+        debut = r[-1] + 0.05 * duree
+    return r
+
+
+def par(p, v, but, vbut, duree, points, a, dates=None, finesse=2):
+    """(dates de passage en secondes, [[élans] de chaque tronçon]) de la route la moins chère qui passe par ces points, sans jamais pousser plus
+    fort que `a`, ou None. points : place de chacun à une seconde donnée, car il peut suivre une planète. dates : celles d'un calcul voisin. finesse : combien de fois on déplace les dates pour gagner des ergols."""
+    def essayer(dates, elans=None, poids=None):
+        bornes = [0.0, *dates, duree]
+        durees = [y - x for x, y in zip(bornes, bornes[1:])]
+        if min(durees) < 2 * JOUR:
+            return None
+        n = [min(24, max(3, ceil(d / TRONCON))) for d in durees]
+        if not elans or [len(e) for e in elans] != n:
+            elans = [[mul(unit(v), 0.0)] * k for k in n]
+        try:
+            return _chainer(p, v, durees, [x(d) for x, d in zip(points, dates)], but, vbut, elans, poids)
+        except (OverflowError, ValueError, ZeroDivisionError):
+            return None
+
+    def tenir_a(dates, elans):
+        bornes, poids = [0.0, *dates, duree], [[1.0] * len(e) for e in elans]
+        plafonds = [a * (y - x) / len(e) for x, y, e in zip(bornes, bornes[1:], elans)]
+        for _ in range(20):
+            if all(norme(x) <= h for h, e in zip(plafonds, elans) for x in e):
+                return elans
+            if sum(map(total, elans)) > 0.97 * a * duree:
+                return None
+            poids = [[g * min(1.0, 0.95 * h / (norme(x) or 1.0)) ** 2 for g, x in zip(gs, e)] for h, gs, e in zip(plafonds, poids, elans)]
+            elans = essayer(dates, elans, poids)
+            if not elans:
+                return None
+        return None
+
+    directe = route(p, v, but, vbut, duree)
+    essais = [d for d in (dates, directe and _dates(p, v, duree, directe, points)) if d]
+    x, dates = min(((y, d) for d in essais if (y := essayer(d))), key=lambda z: sum(map(total, z[0])), default=(None, None))
+    large = 0.03 * duree   # quelques jours d'avance ou de retard changent beaucoup le prix d'un passage
+    for _ in range(0 if x is None else finesse):
+        for i in range(len(dates)):
+            for d in (-large, large):
+                essai = [*dates[:i], dates[i] + d, *dates[i + 1:]]
+                y = essayer(essai, x)
+                if y and sum(map(total, y)) < sum(map(total, x)):
+                    dates, x = essai, y
+        large /= 2
+    x = x and tenir_a(dates, x)
+    return (dates, x) if x else None
+
+
 def suivre(p, v, but, vbut, duree, elans, n=None):
     """La même route, refaite de l'endroit où l'on est vraiment. elans : ce qui restait à donner. n : nombre de tronçons voulu."""
     n = n or len(elans)
@@ -221,18 +340,19 @@ def cout(p, v, but, vbut, duree, a):
     return total(x) / a if x else TF.inf
 
 
-def traverser(de, vers, lieu, ici, duree, a, avant=None, tient=None):
+def traverser(de, vers, lieu, ici, duree, a, avant=None, tient=None, points=(), finesse=2):
     """Comme evasion.traverser, avec une route longue : (sortie, élans de la route, entrée), ou None. avant : la réponse d'un calcul voisin. tient : m/s² à ne pas dépasser
-    en route ; sans lui, la route est rendue telle quelle, même trop dure."""
+    en route ; sans lui, la route est rendue telle quelle, même trop dure. points : place, à chaque seconde, de ceux par où passer ; les élans sont alors rangés par tronçon, et la réponse finit par
+    [(seconde, place, vitesse)] des passages."""
     fini, de = vers if EV.tourne(vers, a) else None, de if de and EV.tourne(de, a) else None
     but = EV.CENTRE.get(vers, vers) if fini else vers
-    sortie = entree = elans = None
+    sortie = entree = elans = dates = mieux = fait = None
     if avant:
-        sortie, elans, entree = avant
-    for _ in range(3 if not avant else 1):
+        sortie, elans, entree = avant[:3]
+    for tour in range(4 if not avant else 1):
         t1, t2 = (EV.secondes(x, a) if x else 0.0 for x in (sortie, entree))
         if t1 + t2 > 0.7 * duree:
-            return None
+            break
         p, v = lieu(EV.CENTRE.get(de, de), t1) if de else ici
         q, w = lieu(but, duree - t2)
         if sortie:
@@ -240,20 +360,41 @@ def traverser(de, vers, lieu, ici, duree, a, avant=None, tient=None):
         if entree:
             q, w = (add(tuple(x), y) for x, y in zip((q, w), EV.passage(entree)))
         p, v, q, w, reste = tuple(p), tuple(v), tuple(q), tuple(w), duree - t1 - t2
-        elans = suivre(p, v, q, w, reste, elans) if elans else route(p, v, q, w, reste)
+        if points and tour:
+            r = par(p, v, q, w, reste, [lambda s, x=x: x(s + t1) for x in points], tient or a, [min(max(d - t1, 0.03 * reste), 0.97 * reste) for d in dates] if dates else None, finesse if tour == 2 else 1)
+            if not r:
+                break   # le cap de sortie que l'on vient d'essayer ne convient pas : on garde le précédent
+            dates, elans = [d + t1 for d in r[0]], r[1]
+        else:
+            elans = suivre(p, v, q, w, reste, elans) if elans else route(p, v, q, w, reste)
         if not elans:
-            return None
+            break
         fait = (sortie, elans, entree)
         bout = p, v, q, w, reste
+        if bool(dates) == bool(points) and bool(sortie) == bool(de) and bool(entree) == bool(fini):
+            prix = sum(map(total, elans if dates else [elans])) + sum(x["elan"] for x in (sortie, entree) if x)
+            if mieux and mieux[0] <= prix:
+                break   # chercher encore le cap de la planète n'apporte plus rien
+            mieux = prix, fait, dates, bout
         # Ce que la planète laisse emporter allège d'autant la route : on recommence avec le cap que la route demande vraiment.
+        series = elans if dates else [elans]
+        tout = sum(map(total, series))
         if de:
-            sortie = EV.ouvrir(de, 1, elans[0], total(elans), a)
+            sortie = EV.ouvrir(de, 1, series[0][0], tout, a)
         if fini:
-            entree = EV.ouvrir(fini, -1, mul(elans[-1], -1.0), total(elans), a)
-        if not de and not fini:
+            entree = EV.ouvrir(fini, -1, mul(series[-1][-1], -1.0), tout, a)
+        if not de and not fini and (tour or not points):
             break
-    if bool(fait[0]) != bool(de) or bool(fait[2]) != bool(fini):
+    if not mieux:
         return None
+    _, fait, dates, bout = mieux
+    if points:
+        r, (p, v), t = [], bout[:2], EV.secondes(fait[0], a) if fait[0] else 0.0
+        for fin, serie in zip(dates, fait[1]):
+            p, v = _suivre(p, v, (fin - t) / len(serie), serie)[0][-1]
+            r.append((fin, p, v))
+            t = fin
+        return *fait, r
     if tient is None:
         return fait
     elans = tenir(*bout, elans=fait[1], a=tient)

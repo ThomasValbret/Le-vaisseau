@@ -51,6 +51,8 @@ ALLURES = {
     "reserves": {"nom": "Selon les réserves", "phi": None, "texte": "Brûler presque tout le carburant, dériver le reste du temps."},
     "voile_frein": {"nom": "Freinage à la voile magnétique", "phi": 0.5, "brule": 0.5, "exige": "voile_magnetique", "texte": "Accélérer, dériver, puis freiner sur le vent solaire sans ergols."},
     "relais": {"nom": "Freinage à la fusion", "phi": 0, "exige": "moteur", "texte": "Un émetteur vous lance, vos propres moteurs vous arrêtent."},
+    "etapes": {"nom": "Par les étapes, au plus sobre", "phi": None, "texte": "La route établie par les étapes que vous avez ordonnées, la moins gourmande."},
+    "etapes_vite": {"nom": "Par les étapes, au plus vite", "phi": None, "texte": "La route établie par les étapes que vous avez ordonnées, la plus courte."},
     "survol": {"nom": "Survol sans freinage", "phi": 0, "texte": "Accélérer jusqu'au bout et passer sans s'arrêter. Sondes et drones seulement."},
 }
 THERMIQUE = ("rapide", "continue", "derive", "longue_derive", "reserves", "voile_frein", "survol")
@@ -420,6 +422,16 @@ def infraction(c, mission, moteur, appoint=None, trajet=None):
         if k and titre_exige(c, PROPULSIONS[k]):
             r += [z for z in SI.proscrites(s, lieux, martien, trajet if k == moteur else None) if z not in r]
     return r
+
+
+def trajet(c, mission, p):
+    """[(jour, place en m)] d'une route par étapes, comptée d'aujourd'hui, pour infraction. None pour une route droite."""
+    if not p.get("etapes") or not p["jours"]:
+        return None
+    from .bord3d import _port
+    ici = (c.vie.get("solaire") or {}).get("position") if c.mission else None
+    return [(c.jour, tuple(ici or _port(c, mission.get("de", c.lieu), c.jour)[0])), *((c.jour + e["quand"] / 86400.0, tuple(e["position"])) for e in p["etapes"]),
+            (c.jour + p["jours"], tuple(_port(c, mission["vers"], c.jour + p["jours"])[0]))]
 
 
 def _refus(c, mission, x, allure, vitesse=0.0):
@@ -824,8 +836,11 @@ def appoints(c):
 
 
 
-def plan(c, mission):
-    """Celui que le capitaine a choisi s'il est possible, sinon l'habitude du bord (sur La Parole la plus économe qui passe, ailleurs la poussée continue), sinon le plus rapide possible. Si rien ne passe, le choix du capitaine ou le plus court, avec ce qui l'empêche."""
+def plan(c, mission, etapes=True):
+    """Celui que le capitaine a choisi s'il est possible, sinon l'habitude du bord (sur La Parole la plus économe qui passe, ailleurs la poussée continue), sinon le plus rapide possible. Si rien ne passe, le choix du capitaine ou le plus court, avec ce qui l'empêche. etapes : passer par celles que le commandant a ordonnées."""
+    from . import navigation as NAV
+    if etapes and NAV.ordonnees(c, mission):
+        return NAV.choisi(c, mission)
     moteur, allure, appoint = [*(c.vol or ()), None, None, None][:3]
     tous = plans(c, mission, appoint)
     voulu = [p for p in tous if (p["moteur"], p["allure"]) == (moteur, allure)]
@@ -895,7 +910,7 @@ def efforts(plan, debut, fin):
 
 def _enfreindre(c, p):
     """Rien n'empêche de voler aux explosions là où c'est proscrit. Une fois par voyage, on le paie auprès de ceux qui ont voté la loi."""
-    fautes = infraction(c, c.mission["contenu"], p["moteur"], p.get("appoint")) if c.mission and not c.mission.get("proscrit") else []
+    fautes = infraction(c, c.mission["contenu"], p["moteur"], p.get("appoint"), trajet(c, c.mission["contenu"], p)) if c.mission and not c.mission.get("proscrit") else []
     if fautes:
         c.mission["proscrit"] = fautes
         fachees = [f for f in H.LE if f in {FACTION.get(z, "ONU") for z in fautes} | {"ONU"}]
@@ -975,9 +990,15 @@ def _apres_sortie(c, orbites, a, y, m):
     return r
 
 
+def _reste_des_etapes(c):
+    """Vrai tant qu'il reste une étape ordonnée : la route se change alors tout entière, voir navigation.py."""
+    x = c.vie.get("solaire") or {}
+    return bool(c.mission["plan"].get("etapes")) and (bool(x.get("etapes") or (x.get("passage") or {}).get("etape")) or "etapes" not in x)
+
+
 def suites(c):
     """Toutes les façons de finir ce voyage, à partir de la vitesse acquise. Mêmes champs que plans() ; jours compte aussi ceux déjà passés."""
-    if not c.mission:
+    if not c.mission or _reste_des_etapes(c):
         return []
     mi, r = c.mission, []
     plan, mission, ici = mi["plan"], mi["contenu"], situer(mi["plan"], instant(c))
@@ -1061,6 +1082,7 @@ def suites(c):
             if vol and vol.get("tours"):
                 r[-1]["tours"] = vol["tours"]
             r[-1].pop("longue", None)
+            r[-1].pop("etapes", None)
             if vol and vol.get("longue"):
                 r[-1]["longue"] = True
     return sorted(_meilleurs(r), key=lambda p: (p["refus"] is not None, p["jours"] or 0, sum(p.get("tonnes", {}).values())))
@@ -1098,6 +1120,8 @@ def virer(c, moteur, allure, discret=False):
     """Applique une des suites() et rend le nouveau plan."""
     if not c.mission:
         raise Interdit("À quai, choisissez avec : vol MOTEUR ALLURE.")
+    if _reste_des_etapes(c):
+        raise Interdit("Votre route passe par des étapes. Pour la changer : route.")
     p = next((p for p in suites(c) if (p["moteur"], p["allure"]) == (moteur, allure)), None)
     if not p:
         raise Interdit("Cette façon de voler n'existe pas en route. Tapez vol.")
@@ -1151,6 +1175,10 @@ def surveiller(c):
     possibles = [p for p in suites(c) if not p["refus"]]
     meme = [p for p in possibles if (p["moteur"], p["allure"]) == (plan["moteur"], plan["allure"])]
     perte = f"{100 * (1 - force / prevu):.0f} % de poussée en moins"
+    if force and _reste_des_etapes(c):   # le pilote refait sa route à chaque étape, et recule l'arrivée s'il le faut
+        plan["pousse"] = force
+        c.noter(f"{PROPULSIONS[plan['moteur']]['nom']} : {perte}. Il reste des étapes à faire : revoyez la route.")
+        return
     if possibles:
         avant = m["duree"]
         p = virer(c, *((meme or possibles)[0][k] for k in ("moteur", "allure")), discret=True)
