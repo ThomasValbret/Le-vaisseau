@@ -69,7 +69,7 @@ Une bataille peut en compter huit, notés E à L. Chacun est un vrai vaisseau : 
 - **Le combat finit avec le dernier.** Un adversaire qui sort laisse les autres se battre ; « percer une ligne » se compte sur les moyens de tous.
 - **L'officier de tir** vise le plus proche, le plus entamé, ou le meneur dont la chute entraîne les autres. Il ne vide pas ses tubes sur un petit engin. Si vous désignez vous-même la cible, il s'y tient. **L'officier de manœuvre** s'écarte de celui dont on passera le plus près, compté en portées de ses armes.
 
-En carrière, chaque force de renfort d'une mission est un suiveur, là où elle ajoutait un tube à l'adversaire. En route, un vaisseau croisé vient accompagné d'autant plus souvent que le monde est tendu : jamais en paix complète, une fois sur quatre avec un second vaisseau en guerre ouverte. Le combat par tableaux, au clavier, garde l'ancienne règle.
+En carrière, chaque force de renfort d'une mission est un suiveur, là où elle ajoutait un tube à l'adversaire. Un groupe étant plus dur à défaire depuis que les missiles vont à leur vraie vitesse, le niveau d'une offre en donne un de moins (`ALLEGER`, dans `vaisseau/campagne.py`). En route, un vaisseau croisé vient accompagné d'autant plus souvent que le monde est tendu : jamais en paix complète, une fois sur quatre avec un second vaisseau en guerre ouverte. Le combat par tableaux, au clavier, garde l'ancienne règle.
 
 **Le convoi** est fait de vrais cargos, à 100 ou 200 km de nous selon la formation. Ils suivent à la mesure de leurs moteurs : manœuvrer fort les laisse derrière. Une salve entière vise un cargo ou le vaisseau, et nos contre-missiles ne couvrent que ce qui passe à leur portée.
 
@@ -80,7 +80,7 @@ Ce que cela change, tout le bord confié à l'IA, 24 batailles par cas, victoire
 | Techniques de départ | 24 | 22 | 17 | 15 | 8 |
 | Capteurs et leurres avancés des deux côtés | 15 | 9 | 9 | 9 | 4 |
 
-Pour une escorte de quatre cargos, sur 30 batailles : 4,0 cargos arrivent face aux drones seuls, 3,6 avec un suiveur, 2,7 avec deux. Avant, les quatre arrivaient presque toujours. Un duel reste identique à la seconde près : 80 batailles à un adversaire donnent le même journal qu'avant.
+Pour une escorte de quatre cargos, sur 30 batailles : 4,0 cargos arrivent face aux drones seuls, 3,6 avec un suiveur, 2,7 avec deux. Avant, les quatre arrivaient presque toujours. Avec les missiles à la physique des vaisseaux : 2,9, puis 2,4, puis 2,0. Les nôtres mettent une dizaine de minutes de plus à arriver, et l'adversaire a le temps de tirer. Un duel reste identique à la seconde près : 80 batailles à un adversaire donnent le même journal qu'avant.
 
 ## Qui est qui
 

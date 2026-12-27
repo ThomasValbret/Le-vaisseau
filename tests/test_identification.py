@@ -317,6 +317,22 @@ class Suites(unittest.TestCase):
             self.assertRaises(Fin, K.tour, c, "1", Lire(), lambda _: None)
         self.assertEqual(vus, [(2, ("escorteur", "escorteur"))])
 
+    def test_en_temps_reel_le_niveau_donne_un_suiveur_de_moins(self):
+        from unittest.mock import patch
+        from vaisseau.objectifs import renfort
+        for lire, moins in ((type("Lire", (), {"bataille": None})(), 1), (None, 0)):
+            c, vus = officiers(Carriere("7")), []
+            m = {"niveau": 3, "type": "otages", "grade": 0}
+            c.mission = {"contenu": m}
+
+            def engager(c, adversaire, lire, **o):
+                vus.append(o["renfort"])
+                raise InterruptedError
+            with patch.object(K, "objectif", lambda *_: {"combat": "percer", "texte": "x"}), patch.object(K, "engager", engager), patch.object(Carriere, "etape", lambda _: {}):
+                self.assertRaises(InterruptedError, K.tour, c, "1", lire, lambda _: None)
+            self.assertGreater(renfort(m), 0)
+            self.assertEqual(vus, [renfort(m) - moins])
+
     def test_par_tableaux_l_escorte_compte_en_forces(self):
         c = officiers(Carriere("7"))
         self.assertEqual(K.engager(c, "chasseur", None, renfort=2, allies=("escorteur",), neutres=("marchand",)).renfort, 1)
