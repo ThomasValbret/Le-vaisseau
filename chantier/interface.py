@@ -5,6 +5,7 @@ from math import ceil
 from pathlib import Path
 
 from societe import ecrans as E
+from societe import querelles as QU
 from societe import reseau as SO
 from societe import sillages as SI
 from societe.catalogue import FACTION, OU, org
@@ -20,6 +21,7 @@ from . import bord3d as B3
 from . import parois as PA
 from . import allegeance as A
 from . import armurerie as AM
+from . import convoitises as CV
 from . import acceleration as AC
 from . import amenagement as AME
 from . import besoins as B
@@ -105,6 +107,7 @@ MONDE     carte                               où sont les ports, notre vaisseau
           doctrines [LIEU] | doctrine [NOM]   la ligne de chacun, domaine par domaine
           querelles [LIEU]                    les techniques qui divisent
           servitude                           ceux qui ne peuvent pas partir, et qui les tient
+          interdits [LIEU]                    ce qui est défendu, et les entorses connues
           arsenaux [LIEU]                     les armes politiques, et qui en détient
           recherche                           ce qui presse ou freine les découvertes
           concevoir CAMP OBJECTIF ASTRE BUDGET   un habitat sur mesure, sur le papier
@@ -127,7 +130,7 @@ SERVIR    missions | accepter N | renoncer    ce que ce port propose, au lieu de
           partir | 1, 2, 3                    part en mission, puis répond aux évènements
           sortie                              une journée de réparations dans l'espace, en mission
           reporter                            fait un courrier avant une longue mission, ou la reprend
-""" + "\n".join(x.AIDE for x in (NAV, INS, P, AM, COM, EF, SE, CO, OC, FA, RE, TN, IV)) + """
+""" + "\n".join(x.AIDE for x in (NAV, INS, P, AM, CV, COM, EF, SE, CO, OC, FA, RE, TN, IV)) + """
 AUTRE     sauver FICHIER | charger FICHIER | aide | quitter"""
 
 
@@ -419,7 +422,7 @@ def ecran_techno(c, k):
 def ecran_port(c):
     offre = S.offre(c.bord, c.lieu)
     return "\n".join([f"{c.lieu}, {H.date(c.monde['mois'])} : ce port propose {len(offre)} technologies dont vous avez entendu parler. L'offre change avec les années.",
-                      *(_ligne_techno(c, k) for k in offre[:30])] + ([f"  … et {len(offre) - 30} autres : technos CHAMP"] if len(offre) > 30 else []))
+                      *(_ligne_techno(c, k) + ("  [interdit ici, vendu sous le comptoir]" if QU.interdite(c.societe, k, c.lieu) else "") for k in offre[:30])] + ([f"  … et {len(offre) - 30} autres : technos CHAMP"] if len(offre) > 30 else []))
 
 
 def ecran_contrats(c):
@@ -728,7 +731,7 @@ def executer(c, ligne):
             return c, ("Signé" if signe else "Résilié") + f" : {C.CONTRATS[args[0]]['nom']}.", True
         if cmd in ecrans:
             return c, ecrans[cmd](c), True
-        texte = next((r for x in (P, AM, COM, EF, SE, CO, OC, FA, RE, INS) if (r := x.commande(c, cmd, args))), None)
+        texte = next((r for x in (P, AM, CV, COM, EF, SE, CO, OC, FA, RE, INS) if (r := x.commande(c, cmd, args))), None)
         if texte is not None:
             return c, texte, True
         if cmd == "quitter":

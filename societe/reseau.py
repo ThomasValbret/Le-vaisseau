@@ -20,6 +20,7 @@ from . import arsenal as W
 from . import sillages as SI
 from . import communautes as C
 from . import doctrines as DO
+from . import entorses as EN
 from . import depeches as D
 from . import marches as M
 from . import navires as N
@@ -51,7 +52,7 @@ SUITES = {"accident": "On parle de centaines de morts.", "penurie": "Il y aurait
           "depeche": "Le garant aurait lu autre chose.", "depeche_perdue": "On l'aurait fait disparaître.", "faux_pli": "Tous les plis seraient faux.", "piratage": "Toutes les lignes seraient écoutées.", "detournement": "Toutes les lignes seraient triées.",
           "vol_arme": "Une ville aurait déjà reçu des menaces.", "titre_arme": "Il y en aurait dix fois plus que promis.", "proliferation": "Elles seraient déjà pointées sur une ville.", "programme_arme": "Tout serait prêt depuis des mois.",
           "essai": "L'essai aurait tué.", "demantelement": "On en aurait caché la moitié.", "traite_armes": "Personne ne compterait le respecter.", "traite_rompu": "On en construirait déjà partout.", "frappe": "D'autres frappes suivraient dans l'heure.",
-          "scandale": "Il y en aurait d'autres, partout.", "cache": "Des gens y seraient encore enfermés.", "loi": "Une clause secrète irait bien plus loin.", "mesure": "On y aurait mis des vies en gage.", "abrogation": "On l'aurait fait sous la menace.",
+          "scandale": "Il y en aurait d'autres, partout.", "entorse": "Tous les autres en feraient autant.", "cache": "Des gens y seraient encore enfermés.", "loi": "Une clause secrète irait bien plus loin.", "mesure": "On y aurait mis des vies en gage.", "abrogation": "On l'aurait fait sous la menace.",
           "soulevement": "On aurait tiré sur la foule.", "emeute": "On compterait des dizaines de morts.", "purge": "Certains ne seraient jamais revenus.", "epidemie": "Le mal serait sorti d'un laboratoire.", "exode": "Il ne resterait presque personne.",
           "panique": "On se battrait pour de l'eau.", "fuite_cerveaux": "On les aurait enlevés.", "renouveau": "Tout serait payé par quelqu'un qui n'en dit rien.", "querelle": "La technique aurait déjà tué.", "interdiction": "On fouillerait les maisons.",
           "attentat": "D'autres bombes attendraient.", "communaute": "On n'en sortirait pas quand on veut.", "essaim": "Presque plus personne de vrai ne parlerait."}
@@ -96,7 +97,7 @@ def credit(lien):
 def acces(s, id_, lieu, mois):
     """Pour technologies/monde.py : ce port a-t-il reçu de quoi refaire cette technique ? mois : sa découverte."""
     if Q.interdite(s, id_, lieu):
-        return False
+        return bool(EN.fautifs(s, "technique", f"{lieu}|{id_}"))  # quelqu'un en vend sous le comptoir
     if id_ not in s["savoirs"]:
         return mois < s["mois_techno"]  # assez ancienne pour être partout, ou encore inconnue de tous
     return any(org(s, o).lieu == lieu for o in maitres(s, id_))
@@ -162,6 +163,7 @@ def nouveau(m, monde=None):
     Q.nouveau(s, m, r, monde)
     W.nouveau(s, m, r)
     SI.etat(s)
+    EN.nouveau(s, m, monde)
     for _ in range(30):  # assez de voyages passés pour que des témoins existent
         _voyager(s, m, [])
     s["population"] = {l: float(x[1]) for l, x in LIEUX.items()}
@@ -431,7 +433,7 @@ def _commercer(s, m, r):
                 part = min(1.4, 0.75 + 0.9 * fiabilite(s, m, v, acheteur))  # on commande peu à qui l'on ne croit pas
                 clandestin = _embargo(m, source, lieu, ressource)
                 if clandestin:
-                    part = 0.35 if x.genre == "reseau" else 0
+                    part = 0.35 if x.genre == "reseau" or EN.enfreint(s, v, "embargo", f) else 0
                 if s["greves"].get(source, 0) > m["mois"]:
                     part *= 0.5
                 if lieu in fermes.get(v, ()):
@@ -576,6 +578,7 @@ def avancer(s, m, monde=None, lieu=None):
     C.avancer(s, m, r)
     W.avancer(s, m, r, monde)
     SI.avancer(s, m)
+    EN.avancer(s, m, monde)
     M.avancer(s, m, r)
     SV.avancer(s, m)
     O.avancer(s, m, r)

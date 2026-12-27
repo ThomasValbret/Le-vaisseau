@@ -141,6 +141,12 @@ def obtenir(s, m, qui, regime, voie, aupres=None, credit=None):
     return None
 
 
+def detourner(s, m, qui, regime, aupres):
+    """Quelqu'un repart avec ce qui était confié à un transport : un vol, sans dépôt à forcer. Rien n'en est public. Sans effet s'il en détenait déjà."""
+    if not titre(s, qui, regime):
+        s["armes"]["detenteurs"].setdefault(regime, {})[qui] = {"voie": "vol", "aupres": aupres, "depuis": m["mois"], "secret": True}
+
+
 def _inquieter(s, m, qui, regime, force=1.0, cause=None):
     """Chacun se méfie davantage, surtout ceux qui ont signé et ceux qui tiennent à la vie."""
     if qui == BORD:
@@ -167,6 +173,7 @@ def reveler(s, m, qui, regime, par=None):
     if not x or not x["secret"]:
         return None
     x["secret"] = False
+    x.pop("entorse", None)
     _quitter(s, qui, regime)
     parrain = x["aupres"] if x["voie"] == "parrain" and x["aupres"] in s["orgs"] else None
     suite = f", fournies par {org(s, parrain).nom}" if parrain else f", volées {B.a_qui(s, x['aupres'])}" if x["voie"] == "vol" and x["aupres"] in s["orgs"] else ""
@@ -262,7 +269,7 @@ def _couper(cle):
 def _programmes(s, m, r):
     for cle, p in list(s["armes"]["programmes"].items()):
         o, g = _couper(cle)
-        if o not in s["orgs"] or "desarmement" in s["orgs"][o].get("politiques", ()):
+        if o not in s["orgs"] or "desarmement" in s["orgs"][o].get("politiques", ()) and "entorse" not in p:
             del s["armes"]["programmes"][cle]
             continue
         nom, l = REGIMES[g][0], org(s, o).lieu
@@ -273,7 +280,9 @@ def _programmes(s, m, r):
         if m["mois"] >= p["fin"]:
             del s["armes"]["programmes"][cle]
             obtenir(s, m, o, g, "programme")
-            if p["connu"] or r.random() < 0.5:  # une arme que personne ne connaît ne fait peur à personne
+            if "entorse" in p:  # personne n'annonce une arme interdite : voir entorses.py
+                s["armes"]["detenteurs"][g][o]["entorse"] = p["entorse"]
+            elif p["connu"] or r.random() < 0.5:  # une arme que personne ne connaît ne fait peur à personne
                 s["armes"]["detenteurs"][g][o]["secret"] = False
                 _quitter(s, o, g)
                 n = B.fait(s, m, "essai", l, f"{org(s, o).nom} {A.verbe(s, o, 'annonce', 'annoncent')} un premier essai réussi : {nom}", qui=o, regime=g)
@@ -344,7 +353,7 @@ def avancer(s, m, r, monde=None):
         for o, x in list(siens.items()):
             if x["secret"] and o != BORD and r.random() < 0.006:
                 reveler(s, m, o, g)
-            elif o != BORD and "desarmement" in s["orgs"][o].get("politiques", ()) and r.random() < 0.1:
+            elif o != BORD and "entorse" not in x and "desarmement" in s["orgs"][o].get("politiques", ()) and r.random() < 0.1:
                 rendre(s, m, o, g)
             elif x["voie"] == "partage" and o != BORD and x["aupres"] in s["orgs"] and s["ententes"][H.paire(o, x["aupres"])] < 10 and r.random() < 0.1:
                 rendre(s, m, o, g)  # l'allié reprend ce qu'il avait confié

@@ -290,6 +290,15 @@ VOIX = {
     "Lire l'enveloppe, et la recopier": ("verite .8, gain .6, devoir -.9", "Ouvrons-la. J'aimerais savoir pour quoi l'on nous suit."),
     "Lui donner une fausse fin": ("devoir .7, verite -.7, prudence -.4", "Donnez-lui une fin, n'importe laquelle. Pendant qu'il la vérifie, il ne nous suit plus."),
     "Attendre la relève, et la soudoyer": ("clemence .5, gain -.8, rentrer -.4", "Attendons la relève, et payons. Un garde aussi a des fins de mois."),
+    # --- Les armes que l'on nous confie (convoitises.SCENES) ---
+    "À l'officier de sécurité": ("devoir .8, clemence -.4", "Donnez-la à la sécurité. C'est son métier de dormir mal."),
+    "Au second": ("devoir .6, prudence .3", "Au second. Si vous tombez, il faudra bien que quelqu'un sache."),
+    "À celui en qui vous avez le plus confiance": ("clemence .9, verite .3, devoir -.5", "Donnez-la à quelqu'un que vous connaissez, pas à un grade."),
+    "Garder les deux": ("prudence .9, devoir -.8", "Gardez les deux. Ce que personne d'autre ne porte, personne d'autre ne le vend."),
+    "Tenir la route, et défendre la soute": ("devoir .9, prudence -.8, clemence -.4", "Ne cédons pas ces caisses. Pensez à ceux qui les recevraient."),
+    "Annoncer à toutes les radios ce que vous portez, et qui le veut": ("verite .9, prudence .5, devoir -.4", "Dites-le à tout le monde. On n'attaque pas un vaisseau que l'on regarde."),
+    "Ouvrir le sas, et tout jeter vers le Soleil": ("morts .6, clemence .6, devoir -.9, gain -.6", "Jetons tout. Aucune de ces caisses ne manquera à quelqu'un de bien."),
+    "Lui abandonner les caisses": ("prudence .9, rentrer .6, devoir -1", "Donnons-leur ces caisses, et rentrons vivants."),
 }
 # Ces choix-là portent un nom, tiré à chaque mission : on les reconnaît à leur début.
 DEBUTS = {"Accepter l'offre ": ("gain .9, devoir -1, verite -.6", "Acceptez leur offre. Un client, on en retrouve toujours un.")}

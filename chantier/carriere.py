@@ -7,7 +7,9 @@ from hashlib import sha256
 from math import ceil
 
 from societe import orbites as OR
+from societe import querelles as QU
 from societe import reseau as SO
+from societe.catalogue import OU
 from technologies.bord import Refus
 from objets import configurations as CF
 from objets.catalogue import sues
@@ -24,6 +26,7 @@ from . import equite as EQ
 from . import intendance as INT
 from . import vivres as VI
 from . import armurerie as AM
+from . import convoitises as CV
 from . import besoins as B
 from . import commandement as COM
 from . import contenu as C
@@ -40,6 +43,7 @@ from . import anciennes_places as ANC
 from . import histoire as H
 from . import machines as MA
 from . import objets_bord as OB
+from . import entorses as ENT
 from . import occasions as OC
 from . import personnel as P
 from . import passes as PAS
@@ -220,7 +224,7 @@ class Carriere:
         """Tout ce que ce port propose : les actes à garantir, ce que le monde provoque, puis le reste."""
         nees = EV.offres(self)
         liste = PL.offres(self) + AM.offres(self) + nees + T.offres(self, {m["evenement"] for m in nees})
-        return RE.regle_onu(self, liste) + RE.offres(self)
+        return RE.regle_onu(self, liste) + RE.offres(self) + RE.regle_onu(self, CV.offres(self))
 
     def mois(self, jour):
         """Mois du monde pour un jour de la partie."""
@@ -246,7 +250,7 @@ class Carriere:
                 if n["type"] == "decouvert":
                     self.relations[n["g"]] -= 8
                     self.noter(f"Nouvelle [{n['id']}] : {H.texte(self.monde, n)}")
-            for texte in (*AM.mois(self), *FA.mois(self), *CO.garder(self), *OC.rentes(self), *RE.mois(self)):
+            for texte in (*AM.mois(self), *FA.mois(self), *CO.garder(self), *OC.rentes(self), *RE.mois(self), *ENT.mois(self)):
                 self.noter(texte)
             self.societe["enjeux"]["pris"] = self.mission and self.mission["contenu"].get("evenement")
             for n, texte in SO.avancer(self.societe, self.monde, self.bord.monde, None if self.mission else self.lieu):
@@ -260,6 +264,7 @@ class Carriere:
             self.noter(proposition)
         IV.journee(self)
         INS.jour(self)
+        CV.jour(self)
 
     def dossier(self, nom=""):
         """Ce que le capitaine peut lire sur quelqu'un : jamais sa confiance ni ses liens."""
@@ -779,6 +784,9 @@ class Carriere:
         else:
             self.relations[f] -= n
         self._actualiser()
+        if QU.interdite(self.societe, techno, self.lieu):
+            FA.commettre(self, "contrebande", 24, "avoir acheté une technique là où elle est interdite", envers=self.societe["pouvoir"].get(f), preuve=30)
+            self.noter(f"{TECHNOS[techno].nom} : achetée sous le comptoir, {OU[self.lieu]} où la loi l'interdit. Personne ne le sait encore.")
         return f"{licence} crédits" if licence else f"{n} crédits relationnels ({f})"
 
     def contrat(self, cle):
@@ -1309,7 +1317,7 @@ class Carriere:
         rencontre = None if self.onu and not self.acte or any(e and e.get("moment") == "route" for e in m["etapes"]) else PAS.etape(self, duree)
         if rencontre:  # une seule affaire par trajet, et jamais au premier
             m = {**m, "etapes": [rencontre, *m["etapes"]]}
-        m = INS.partir(self, m) if pret else self._distribuer(OC.preparer(self, AM.preparer(self, m)))
+        m = INS.partir(self, m) if pret else self._distribuer(OC.preparer(self, AM.preparer(self, CV.embarquer(self, m))))
         if m.get("passagers"):
             self.decouvrir("personnalite")
         self.choisie = None
@@ -1387,7 +1395,7 @@ class Carriere:
         while m["etape"] < len(etapes):
             e = etapes[m["etape"]]
             if "scene" in e:  # elle s'écrit maintenant, selon ce qui s'est passé
-                e = etapes[m["etape"]] = PL.scene(self, e)
+                e = etapes[m["etape"]] = CV.scene(self, e) if e["scene"].startswith("convoi_") else PL.scene(self, e)
             if e and e.get("si") in (None, *self.drapeaux):
                 break
             m["etape"] += 1
@@ -1497,7 +1505,7 @@ class Carriere:
         if e.get("debarque") in self.equipage:
             self._quitter(e["debarque"])
         P.appliquer(self, e)
-        resultat += PL.appliquer(self, e) + AM.appliquer(self, e) + RE.appliquer(self, e)
+        resultat += PL.appliquer(self, e) + AM.appliquer(self, e) + RE.appliquer(self, e) + CV.appliquer(self, e)
         resultat += PAS.appliquer(self, e)
         if "drapeau" in e:
             self.drapeaux.append(e["drapeau"])
@@ -1544,6 +1552,7 @@ class Carriere:
         part, doute = PL.temoignage(self)
         if doute:
             self.noter(doute)
+        CV.peser(self)
         gagne = round(m["indemnite"] * (1 + self.effet("commerce")) * P.indemnite(self) * part * (1 - T.manque(self)))
         retenue = A.retenue(self)
         if retenue and gagne:
@@ -1579,7 +1588,7 @@ class Carriere:
         elif m["id"] == "contrat":
             self.courriers += 1
             self.service += 3
-            for phrase in (EV.terminer(self, m) or AM.terminer(self, m), CO.captures(self, m)):
+            for phrase in (EV.terminer(self, m) or AM.terminer(self, m) or CV.terminer(self, m), CO.captures(self, m)):
                 if phrase:
                     self.noter(phrase)
             recu = T.terminer(self, m)
@@ -1597,7 +1606,10 @@ class Carriere:
                 INS.etat(self)["ordre"]["sort"] = self.mission.get("agent")   # l'agent monté à bord y reste
         for phrase in RE.terminer(self, m):
             self.noter(phrase)
-        self.noter(f"Arrivée : {m['vers']}. " + ("Personne ne vous y attendait." if m.get("de_son_chef") else f"Mission accomplie, {gagne} crédits d'indemnité."))
+        self.noter(f"Arrivée : {m['vers']}. " + ("Personne ne vous y attendait." if m.get("de_son_chef") else f"{'Mission manquée' if T.manque(self) >= 1 else 'Mission accomplie'}, {gagne} crédits d'indemnité."))
+        remise = CV.arriver(self)
+        if remise:
+            self.noter(remise)
         INS.arriver(self)
         if "epave" in self.mission:
             modele, epave = self.mission["epave"]
