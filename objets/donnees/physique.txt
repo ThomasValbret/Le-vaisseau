@@ -84,6 +84,8 @@ archive_adn | 40 | 50 | 10 | cat=document cons=froid garde=3000 craint=chaud,ray
 sequenceur | 60 | 120 | 10 | craint=eau
 casque_empathie | 18 | 90 | 25 | cat=electronique
 table_tactique | 80 | 260 | 10 | cat=electronique
+table_tir_lointain | 60 | 200 | 10 | cat=electronique craint=eau
+faisceau_salve | 45 | 70 | 5 | cat=electronique
 navigateur_etoiles | 30 | 45 | 10 | cat=electronique
 conseiller_traites | 15 | 20 | 10 | cat=electronique
 boite_ia | 45 | 40 | 0 | cat=electronique usure=0
