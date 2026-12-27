@@ -1,0 +1,222 @@
+"""Les vaisseaux du monde : l'abrégé qui vit sans être vu, et le vaisseau entier dessiné quand il le faut."""
+import json
+import unittest
+from random import Random
+
+from chantier import carte as CA
+from chantier import chantier_naval as CN
+from chantier import contenu as C
+from chantier import flotte as F
+from chantier.carriere import Carriere
+from chantier.interface import executer
+from chantier.vaisseau import Interdit
+from objets import detection as D
+from societe import coques as Q
+from societe import navires as N
+from technologies.catalogue import TECHNOS
+from vaisseau import rencontres as X
+
+
+def coque(c, metier="patrouille", **axes):
+    """Une coque aux critères choisis, neuve, à quai."""
+    s = c.societe
+    q = Q.nouvelle(s, c.monde, "Essai", sorted(s["orgs"])[0], metier, "Terre", c.monde["mois"], neuve=True)
+    q["axes"], q["taille"], q["chantier"] = [axes.get(k, 40) for k in Q.AXES], 1.0, "Terre"
+    return q
+
+
+def n(v, *types):
+    return sum(v.nombre(t) for t in types)
+
+
+class Abrege(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.c = Carriere("coques")
+        cls.depart = json.loads(json.dumps(cls.c.societe["coques"]))
+        cls.c.passer(720)
+
+    def test_chaque_voyage_a_sa_coque(self):
+        s = self.c.societe
+        for x in s["navires"]:
+            q = Q.coque(s, x)
+            self.assertEqual((q["nom"], q["proprio"], q["lieu"]), (x["nom"], x["proprio"], None))
+        en_route = [x["coque"] for x in s["navires"]]
+        self.assertEqual(len(en_route), len(set(en_route)))
+
+    def test_le_monde_en_garde_peu_et_tout_se_transmet(self):
+        s = self.c.societe
+        self.assertLess(len(s["coques"]), 900)
+        self.assertLess(len(json.dumps(s["coques"])), 450_000)
+        self.assertEqual(json.loads(json.dumps(s["coques"])), s["coques"])
+        self.assertTrue(all(len(q["vecu"]) <= Q.MEMOIRE and not any(isinstance(x, list) and x and isinstance(x[0], dict) for x in q.values()) for q in s["coques"].values()))   # ni tuiles ni équipage
+
+    def test_il_leur_arrive_des_choses(self):
+        avant = {k: len(q["vecu"]) for k, q in self.depart.items()}
+        vecu = {quoi for k, q in self.c.societe["coques"].items() for mois, quoi, _ in q["vecu"] if mois > self.c.societe["debut"]}
+        self.assertTrue(avant)
+        self.assertGreater(len(vecu), 3)
+        for q in self.c.societe["coques"].values():
+            self.assertTrue(all(mois <= self.c.monde["mois"] and quoi in Q.FAITS for mois, quoi, _ in q["vecu"]))
+
+    def test_la_meme_graine_donne_le_meme_monde(self):
+        self.assertEqual(json.loads(json.dumps(Carriere("coques").societe["coques"])), self.depart)
+
+    def test_une_vieille_sauvegarde_se_repeuple(self):
+        c = Carriere("ancienne")
+        del c.societe["coques"]
+        for x in c.societe["navires"]:
+            del x["coque"]
+        CA.ecran(c)
+        self.assertIn("rien de plus", CA.dossier(c, CA.carte(c)["navires"][0]["nom"]))
+        c.passer(60)
+        self.assertTrue(c.societe["coques"])
+
+
+class Lecons(unittest.TestCase):
+    def setUp(self):
+        self.c = Carriere("lecons")
+        self.s, self.m = self.c.societe, self.c.monde
+
+    def test_la_refonte_tire_les_lecons(self):
+        q = coque(self.c, "cargo")
+        neuf = n(CN.dessiner(self.s, self.c.bord.monde, q), "arme", "antimissile", "lance_leurres")
+        for k in (1, 2):
+            Q.noter(q, self.m["mois"] + k, "pille", "vaisseau de course X")
+        Q._refondre(q, self.m["mois"] + 3)
+        self.assertEqual(Q.axe(q, "militarisation"), 70)
+        self.assertGreater(n(CN.dessiner(self.s, self.c.bord.monde, q), "arme", "antimissile", "lance_leurres"), neuf)
+
+    def test_le_plus_fort_l_emporte_quel_que_soit_son_camp(self):
+        def repousses(proie, raider):
+            k = 0
+            for i in range(60):
+                a, b = coque(self.c, "rodeur", militarisation=raider), coque(self.c, "cargo", militarisation=proie)
+                Q._attaquer(self.s, self.m["mois"], Random(i), a, b, [])
+                k += any(quoi == "repousse" for _, quoi, _ in b["vecu"])
+            return k
+        self.assertGreater(repousses(80, 20), 50)
+        self.assertLess(repousses(5, 90), 5)
+
+    def test_un_proprietaire_peu_franc_se_tait(self):
+        q = coque(self.c)
+        Q.noter(q, 1, "mutinerie")
+        self.s["orgs"][q["proprio"]]["franchise"] = 10
+        self.assertEqual((Q.raconter(self.s, q), len(Q.raconter(self.s, q, True))), ([], 1))
+        self.s["orgs"][q["proprio"]]["franchise"] = 90
+        self.assertEqual(len(Q.raconter(self.s, q)), 1)
+
+
+class Entier(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.c = Carriere("entier")
+        cls.s, cls.monde = cls.c.societe, cls.c.bord.monde
+
+    def dessin(self, metier="patrouille", **axes):
+        return CN.dessiner(self.s, self.monde, coque(self.c, metier, **axes))
+
+    def test_tous_les_vaisseaux_du_monde_tiennent_debout(self):
+        for metier in Q.METIERS:
+            for q in [q for q in self.s["coques"].values() if q["metier"] == metier][:5]:
+                with self.subTest(q["id"], metier=metier):
+                    savoirs = CN.sues(self.s, self.monde, q)
+                    f = CN.cahier(q, savoirs)
+                    v, bord = F.batir(f, q["nom"]), f["equipage"] + f["plus"].get("cabine", 0)
+                    self.assertEqual(v.problemes(personnes=bord, equipage=f["equipage"]), [] if bord else ["Il manque : cuisine."])
+                    for _, t in v.tuiles():   # rien que l'époque ne sache faire
+                        self.assertIn(C.TUILES[t["type"]].get("techno"), {None, *savoirs}, t["type"])
+                        self.assertIn(C.MATERIAUX[t["materiau"]]["techno"], {None, *savoirs})
+
+    def test_meme_histoire_meme_vaisseau(self):
+        q = next(iter(self.s["coques"].values()))
+        a = CN.dessiner(self.s, self.monde, q).exporter()
+        CN._faits.clear()
+        self.assertEqual(a, CN.dessiner(self.s, self.monde, json.loads(json.dumps(q))).exporter())
+
+    def test_chaque_critere_se_voit(self):
+        for axe, tuiles in (("militarisation", ("arme", "lance_missiles", "antimissile")), ("medicalisation", ("medical",)), ("automatisation", ("automate",)), ("confort", ("salle_repos", "alcove")), ("endurance", ("soute",)), ("interdits", ("baie_intrusion",))):
+            with self.subTest(axe):
+                self.assertGreater(n(self.dessin(**{axe: 80}), *tuiles), n(self.dessin(**{axe: 10}), *tuiles))
+        self.assertGreater(self.dessin(automatisation=10).somme("couchages"), self.dessin(automatisation=80).somme("couchages"))
+
+    def test_sans_personne_a_bord_rien_ne_fait_vivre(self):
+        v = self.dessin("cargo", automatisation=95)
+        self.assertEqual(n(v, "dortoir", "cuisine", "medical", "recycleur", "sanitaires", "salle_repos"), 0)
+        self.assertGreater(n(v, "automate", "moteur"), 1)
+
+    def test_une_invention_attend_la_refonte(self):
+        q, debut = coque(self.c, technique=80), self.s["debut"]
+        jeune = next(k for k, (mois, _) in self.monde.connues.items() if TECHNOS[k].palier == 2 and mois > -20)
+        mois, _ = self.monde.connues[jeune]
+        q["refonte"] = debut + mois - 1
+        self.assertNotIn(jeune, CN.sues(self.s, self.monde, q))
+        q["refonte"] = debut + mois + 60
+        self.assertIn(jeune, CN.sues(self.s, self.monde, q))
+        Q.renforcer(q, "technique", -75)
+        self.assertNotIn(jeune, CN.sues(self.s, self.monde, q))
+
+    def test_ce_qu_on_lui_fait_reste(self):
+        q = coque(self.c)
+        v = CN.dessiner(self.s, self.monde, q)
+        c, t = next((c, t) for c, t in v.tuiles() if t["type"] == "arme")
+        t["etat"] = 0
+        CN.rendre(self.s, self.monde, q, self.c.monde["mois"] + 1, "une tourelle arrachée", apres=v)
+        self.assertEqual(len(q["traces"]), 1)
+        q = json.loads(json.dumps(q))
+        revu = CN.dessiner(self.s, self.monde, q)
+        self.assertEqual(next(t["etat"] for k, t in revu.tuiles() if k == c and t["type"] == "arme"), 0)
+        self.assertEqual(revu.nombre("arme"), CN.F.batir(CN.cahier(q, CN.sues(self.s, self.monde, q)), "x").nombre("arme") - 1)
+        self.assertIn("une tourelle arrachée", Q.raconter(self.s, q)[0][1])
+        self.assertTrue(q["connue"])
+
+    def test_detruit_il_quitte_la_route_et_reste_connu(self):
+        c = Carriere("fin")
+        s, x = c.societe, c.societe["navires"][0]
+        q = Q.coque(s, x)
+        CN.rendre(s, c.bord.monde, q, c.monde["mois"], "détruit", etat=0, fin="detruit")
+        self.assertIsNone(Q.voyage(s, q["id"]))
+        c.passer(90)
+        self.assertEqual(s["coques"][q["id"]]["fin"], "detruit")
+
+
+class Bataille(unittest.TestCase):
+    def test_deux_camps_un_seul_calcul(self):
+        c = Carriere("bataille")
+        a, b = coque(c, militarisation=80), coque(c, militarisation=80)
+        b["id"], b["proprio"] = a["id"], sorted(c.societe["orgs"])[-1]
+        self.assertEqual(*(X.dictionnaire(c.societe, c.bord.monde, q, 1) for q in (a, b)))
+
+    def test_ce_qu_il_porte_vient_de_ses_tuiles(self):
+        c = Carriere("bataille")
+        q = coque(c, militarisation=80)
+        d, v = X.dictionnaire(c.societe, c.bord.monde, q, 1), CN.dessiner(c.societe, c.bord.monde, q)
+        self.assertEqual((len(d["fiche"]["montures"]), d["fiche"]["contre"], d["fiche"]["missiles"]), (v.nombre("arme"), v.somme("antimissiles"), v.somme("missiles")))
+        self.assertEqual(json.loads(json.dumps(d["table"])), d["table"])
+        nu = X.dictionnaire(c.societe, c.bord.monde, coque(c, "cargo", militarisation=0), 1)["fiche"]
+        self.assertEqual((nu["missiles"], nu["tubes"], nu["contre"], nu["montures"]), (0, 0, 0, ()))
+
+    def test_ses_yeux_ne_devancent_le_bord_que_d_une_etape(self):
+        c = Carriere("bataille")
+        q = coque(c, technique=100)
+        c.bord.monde.connues.update({t: (-600, "Terre") for e in D.ETAPES for t in e["technos"]})
+        self.assertEqual([D.etape(X.dictionnaire(c.societe, c.bord.monde, q, k)["sues"]) for k in (0, 1, 2, 4)], [1, 2, 3, 4])
+
+
+class Dossier(unittest.TestCase):
+    def test_de_loin_on_ne_sait_que_ce_que_l_on_raconte(self):
+        c = Carriere("dossier")
+        vus = {x["vu"]: x["nom"] for x in CA.carte(c)["navires"]}
+        avant = json.dumps(c.exporter())
+        loin = executer(c, f"navire {vus['transpondeur']}")[1]
+        self.assertIn("Trop loin", loin)
+        self.assertNotIn("CE QUE L'ON VOIT", loin)
+        if "capteurs" in vus:
+            self.assertIn("CE QUE L'ON VOIT", CA.dossier(c, vus["capteurs"]))
+        self.assertEqual(avant, json.dumps(c.exporter()))
+        with self.assertRaises(Interdit):
+            CA.dossier(c, "Personne 0")
+
+
+if __name__ == "__main__":
+    unittest.main()

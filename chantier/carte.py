@@ -6,6 +6,7 @@ Unités astronomiques, Soleil en (0, 0, 0), z au nord du plan de l'orbite terres
 """
 from math import dist, hypot, sqrt
 
+from societe import coques as Q
 from societe import navires as N
 from societe import orbites as R
 from societe import reseau as SO
@@ -14,6 +15,7 @@ from societe.habitats import escales
 from societe.systeme import generer
 
 from . import allegeance as A
+from . import chantier_naval as CN
 from . import contenu as C
 from . import detours as DT
 from . import histoire as H
@@ -21,6 +23,7 @@ from . import navigation as NAV
 from . import propulsions as PR
 from . import travaux as T
 from .transferts import UA
+from .vaisseau import Interdit
 
 OEIL, CAPTEUR, PORT = 0.02, 0.06, 0.05  # ua : ce que l'on voit sans rien, par capteur, et en plus à quai
 AMI = 25                                # contact à partir duquel on nous confie où sont les patrouilles
@@ -119,7 +122,7 @@ def _vu(c, n, quand, nous, oeil):
     """Ce que l'on sait d'un navire, ou None."""
     s = c.societe
     vrai = N.situer(n, quand)
-    vu = "capteurs" if dist(vrai, nous) <= oeil else "allié" if n["genre"] == "patrouille" and T.contact(c, n["proprio"]) >= AMI else "transpondeur" if n["genre"] != "patrouille" else None
+    vu = "capteurs" if dist(vrai, nous) <= oeil else "allié" if n["genre"] in N.DISCRETS and T.contact(c, n["proprio"]) >= AMI else "transpondeur" if n["genre"] not in N.DISCRETS else None
     if vu is None:
         return None
     dit = n
@@ -160,3 +163,27 @@ def ecran(c):
     for n in sorted(x["navires"], key=lambda n: (n["distance"], n["id"]))[:14]:
         lignes.append(f"  {n['nom']:20} {n['nom_genre']:20} {n['distance']:5.2f} ua  {n['vitesse']:4.0f} km/s  {n['de']} vers {n['vers']}, {n['charge'] or 'rien de déclaré'}  [{n['vu']}, {n['fiabilite']} %{', transpondeur menteur' if n['douteux'] else ''}]")
     return "\n".join(lignes)
+
+
+def dossier(c, nom):
+    """Ce que l'on sait d'un navire de la carte, désigné par son nom. De loin, sa route et sa réputation ; à portée des capteurs, sa silhouette.
+
+    C'est là que le vaisseau entier est dessiné, pour la première fois. Ce que ses parois cachent n'est pas dit."""
+    connus = carte(c)["navires"]
+    x = next((n for n in connus if nom.strip().lower() in (n["nom"].lower(), n["id"])), None)
+    if not x:
+        raise Interdit("Aucun navire connu ne porte ce nom. La liste : carte.")
+    s, voyage = c.societe, next(n for n in c.societe["navires"] if n["id"] == x["id"])
+    q = Q.coque(s, voyage)
+    lignes = [f"{x['nom']}, {x['nom_genre']}, {x['nom_proprio']}. {x['de']} vers {x['vers']}, à {x['distance']:.2f} ua. {H.maj(x['charge'] or 'rien de déclaré')}."]
+    if not q:
+        return "\n".join([*lignes, "On ne sait rien de plus de ce vaisseau."])
+    lignes.append(f"Construit en {H.date(q['ne']).split()[-1]}, port d'attache : {q['chantier']}." + (f" Dernier passage au chantier : {H.date(q['refonte'])}." if q["refonte"] > q["ne"] else ""))
+    lignes += ["CE QUE L'ON RACONTE", *([f"  {H.date(mois)} : il {phrase}" for mois, phrase in Q.raconter(s, q, x["vu"] == "allié")] or ["  Rien. C'est parfois bon signe."])]
+    if x["vu"] != "capteurs":
+        return "\n".join([*lignes, "Trop loin pour juger de ce qu'il porte."])
+    v = CN.dessiner(s, c.bord.monde, q)
+    k, parois = CN.capacites(v), next(t["materiau"] for _, t in v.tuiles() if t["type"] == "coque")
+    dehors = [f"{k[cle]} {un if k[cle] == 1 else plusieurs}" for cle, un, plusieurs in (("tourelles", "tourelle", "tourelles"), ("lanceurs", "lance-missiles", "lance-missiles"), ("antimissiles", "batterie antimissile", "batteries antimissiles"), ("capteurs", "mât de capteurs", "mâts de capteurs")) if k[cle]]
+    use = "coque propre" if q["etat"] >= 850 else "coque marquée" if q["etat"] >= 500 else "coque très abîmée"
+    return "\n".join([*lignes, "CE QUE L'ON VOIT", f"  Environ {round(k['masse'], -2)} t, {v.etages} étage{'s' if v.etages > 1 else ''}, {C.MATERIAUX[parois]['nom'].lower()}, {use}.", f"  Dehors : {', '.join(dehors) or 'aucune arme visible'}."])
