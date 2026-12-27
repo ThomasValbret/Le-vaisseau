@@ -13,7 +13,7 @@ notre distance. Leur défense couvre leurs voisins, puisqu'elle tire sur tout ce
 
 from math import cos, hypot, radians, sin
 
-from .batiments import EN_FACE, EUX, LETTRES, NEUTRE, NOUS, Batiment, Cargo, gabarit
+from .batiments import EN_FACE, EUX, LETTRES, NEUTRE, NOUS, Batiment, gabarit
 from .mobile import Mobile
 from .moteur import ECHELLE, OrdreInvalide
 
@@ -61,9 +61,9 @@ class Adversaires:
     def _ouvrir_la_liste(self):
         self._a = self.vise = Batiment()
         self._pile, self.batiments, self.adversaires, self.vifs = [], [self._a], [self._a], [self._a]
-        self.mele = False
+        self.mele = self.feu_ouvert = False
         self.vise_a_la_main = False                  # le capitaine a choisi la cible : l'officier n'en change plus
-        self.convoi = []
+        self.convoi = []                             # ceux que l'on protège : des Batiment comme les autres, dont on connaît déjà le nom
 
     def _sur(self, a):
         return _Sur(self, a)
@@ -80,9 +80,11 @@ class Adversaires:
     @property
     def presents(self):
         """Tous ceux qui se battent, ou pourraient le faire, quel que soit leur camp."""
-        return [a for a in self.batiments if not a.fin] if self.mele else self.vifs
+        return [a for a in self.batiments if not a.fin] if self.mele or self.convoi else self.vifs
 
     def _nommer(self, a):
+        if a in self.convoi:
+            return f"{a.gabarit['nom']} {a.id}"
         if self.mele and not self._reconnu(a):
             return f"contact {a.id}"
         if self.mele:
@@ -100,8 +102,8 @@ class Adversaires:
         ici = [a for a in self.presents if a.apercu]
         a = next((a for a in ici if a.id == id_), None)
         if not a:
-            raise OrdreInvalide(("Contacts" if self.mele else "Adversaires en face") + " : " + ", ".join(a.id for a in ici) + ".")
-        if self.mele and a.avis == "ami":
+            raise OrdreInvalide(("Contacts" if self.mele else "Adversaires en face") + " : " + ", ".join(a.id for a in ici if a not in self.convoi) + ".")
+        if a.avis == "ami":
             raise OrdreInvalide(f"{a.id} est des nôtres.")
         return a
 
@@ -197,8 +199,8 @@ class Adversaires:
         self.adversaire, self.armes, self.renfort, self.controle, self.ennemi = g["cle"], armes, 0, 0, ECHELLE
         self.lui = armer(g["table"], armes)
 
-    def _accompagner(self, allies, neutres):
-        """Notre escorte, et ceux qui passaient par là. Ils viennent au monde comme les autres ; seul leur camp diffère."""
+    def _accompagner(self, allies, neutres, cargos=()):
+        """Notre escorte, ceux qui passaient par là, et ceux que nous protégeons. Ils viennent au monde comme les autres ; seul leur camp diffère."""
         for camp, cle in [*((NOUS, k) for k in allies), *((NEUTRE, k) for k in neutres)]:
             n = len(self.batiments)
             if n >= len(LETTRES):
@@ -221,6 +223,8 @@ class Adversaires:
                     lieu = Mobile(chef.x * part, chef.y * part + biais * cote, chef.vx * .3, -cote * (2 + self._de("allure") % 5))
                 self._dresser(a.gabarit["fiche"], lieu)
                 self._ouvrir_ses_yeux()
+        self._former_convoi(cargos)
+        self._ouvrir_les_pistes()
         if allies or neutres:
             self._meler()
 
@@ -335,25 +339,30 @@ class Adversaires:
         return r
 
     # --- Le convoi --------------------------------------------------------------------------------------------
-    def _former_convoi(self):
-        """Serrés autour de nous quand nous volons au milieu d'eux, étirés sinon."""
+    def _former_convoi(self, cargos):
+        """Serrés autour de nous quand nous volons au milieu d'eux, étirés sinon. Partis avec nous, ils n'ont pas à dire qui ils sont."""
         pas = RANG * (1 + 4 * self.couverture / ECHELLE)
-        self.convoi = [Cargo(f"C{i + 1}", self.nous, -pas * (1 + i // 2), pas * (1 if i % 2 else -1)) for i in range(self.cargos)]
-
-    def _suivre_convoi(self):
-        for c in self.convoi:
-            c.avancer() if c.perdu else c.suivre(self.nous)
+        for i, cle in enumerate(cargos):
+            n = len(self.batiments)
+            if n >= len(LETTRES):
+                raise OrdreInvalide(f"Au plus {len(LETTRES)} vaisseaux dans une bataille.")
+            a = Batiment(n, None, NOUS)
+            a.id, a.avis, a.source = f"C{i + 1}", "ami", "parti avec nous"
+            a.place = -pas * (1 + i // 2), pas * (1 if i % 2 else -1)
+            self.batiments.append(a)
+            self.convoi.append(a)
+            with self._sur(a):
+                self._habiller(cle, "missiles")
+                self._dresser(a.gabarit["fiche"], Mobile(self.nous.x + a.place[0], self.nous.y + a.place[1], self.nous.vx, self.nous.vy))
+                self._ouvrir_ses_yeux()
 
     def _choisir_but(self, s):
-        """Une salve adverse vise le vaisseau, ou l'un de ceux que nous escortons."""
-        restent = [c for c in self.convoi if not c.perdu]
+        """Une salve tirée sur nous peut prendre l'un de ceux qui volent à côté : de si loin, on ne choisit guère. Encore faut-il qu'il le suive."""
+        restent = [a for a in self.convoi if not a.fin and not self._a.pistes[a].perdue]
         if restent and self._reussit(self.couverture, "convoi", s.id):
             s.but = restent[self._de("quel cargo", s.id) % len(restent)]
 
-    def _frapper_cargo(self, s, vrais):
-        if s.but.perdu or not any(self._reussit(600, "coule", s.id, i) for i in range(len(vrais))):
-            return self._noter(f"Salve {s.id} : {len(vrais)} sur le cargo {s.but.id}, il tient.")
-        s.but.perdu = True
+    def _compter_convoi(self):
         self.cargos -= 1
         self._noter(f"Un cargo est perdu, il en reste {self.cargos}.")
 
@@ -363,7 +372,7 @@ class Adversaires:
         from .espace import croisement
         r = []
         for a in self.batiments:
-            if not a.apercu:
+            if not a.apercu or a in self.convoi:
                 continue
             with self._sur(a):
                 lui = self.cible()
@@ -375,7 +384,7 @@ class Adversaires:
         return r
 
     def vue_convoi(self):
-        return [{"id": c.id, "x": c.x, "y": c.y, "distance": round(self.nous.distance(c)), "perdu": c.perdu} for c in self.convoi]
+        return [{"id": a.id, "x": a.x, "y": a.y, "distance": round(self.nous.distance(a)), "perdu": bool(a.fin), "etat": a.ennemi} for a in self.convoi]
 
 
 for _nom in CHAMPS:

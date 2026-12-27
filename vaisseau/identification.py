@@ -96,17 +96,15 @@ class Identification:
 
     def _voir_tirer(self, a, s):
         """Une salve part de ce vaisseau : la flamme se voit de partout, et dit déjà beaucoup."""
-        a.ouvert_le_feu = True
-        if not self.mele:
-            return
-        self.feu_ouvert, a.apercu = True, True
+        a.ouvert_le_feu = self.feu_ouvert = a.apercu = True
         for m in self.presents:
             if a in m.pistes:
                 m.pistes[a].revoir(a, self.t)
+        if not self.mele:
+            return
         if a.camp == EUX:
-            but = s.but if hasattr(s.but, "avis") else None
-            if not but or but.avis in AMIS:
-                self._juger_avis(a, "hostile", ECHELLE, f"il a tiré sur {'nous' if not s.but else but.id if but else 'le convoi'}")
+            if not s.but or s.but.avis in AMIS:
+                self._juger_avis(a, "hostile", ECHELLE, f"il a tiré sur {s.but.id if s.but else 'nous'}")
         elif s.adv.avis in HOSTILES:
             self._juger_avis(a, "presume_ami", 600, f"il tire sur {s.adv.id}, qui nous veut du mal")
 
