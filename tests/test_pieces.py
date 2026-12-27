@@ -16,6 +16,16 @@ from chantier.carriere import Carriere
 from chantier.vaisseau import Interdit, Vaisseau
 from fiches import equilibre as EQ
 from fiches import fiche as FI
+from chantier import interface as IF
+from chantier import sante as SANTE
+from objets import armes as A
+from vaisseau import campagne as K
+from vaisseau import scenario as S
+from vaisseau.arsenal import EXPANSION, eclatement
+from vaisseau.combat3d import Combat3D
+from vaisseau.espace import _effets
+from vaisseau.partie_hybride import PartieHybride
+from vaisseau.sauvegarde import est_du_module
 
 
 def carriere():
@@ -119,6 +129,109 @@ class Parois(unittest.TestCase):
             c.passer(1)
         self.assertNotIn("blindage", c.vaisseau.cases[case]["structure"])
         self.assertAlmostEqual(c.vaisseau.masse(), masse)
+
+    def test_la_coque_protege_ce_qu_elle_couvre(self):
+        c = carriere()
+        v = c.vaisseau
+        ici, coque = tuile(c, "coque")
+        self.assertEqual(coque["materiau"], PI.COQUE_NUE[0])
+        self.assertEqual(v.protection(ici), 0)                    # la coque de départ sert de référence : rien ne change
+        coque["blindage"] = {"materiau": "acier", "mm": 50}
+        fine = v.protection(ici)
+        coque["blindage"]["mm"] = 200
+        epaisse = v.protection(ici)
+        self.assertLess(0, fine)
+        self.assertLess(fine, epaisse)
+        coque["etat"] = 0
+        self.assertEqual(v.protection(ici), 0)                    # une paroi percée ne protège plus
+        coque.update(etat=1000, materiau="acier")
+        del coque["blindage"]
+        self.assertGreater(v.protection(ici), 0)
+
+    def test_les_plaques_devant_la_machine_comptent_en_combat(self):
+        c = carriere()
+        v = c.vaisseau
+        b = Combat3D(PartieHybride(c), "chasseur")
+        self.assertEqual({m: b._paroi(m) for m in S.MODULES}, dict.fromkeys(S.MODULES, 0))
+        portes = {ou for k, t in v.tuiles() if est_du_module(t["type"], "infirmerie") for ou in v.entrees(k)}
+        for ou in portes:
+            v.cases[ou]["structure"]["blindage"] = {"materiau": "acier", "mm": 100}
+        n = b._paroi("infirmerie")
+        self.assertGreater(n, 100)
+        dites = [ligne for _, ligne in b.journal if ligne.startswith("Coque renforcée (Infirmerie)")]
+        b._paroi("infirmerie")
+        self.assertEqual(len(dites), 1)
+        self.assertEqual([ligne for _, ligne in b.journal if ligne.startswith("Coque renforcée (Infirmerie)")], dites)
+        recus = [_effets("percant", 100, 0, 0, blindage, 10)["modules"] for blindage in (0, n)]
+        self.assertGreater(*recus)
+
+    def test_la_fiche_dit_ce_que_la_coque_couvre(self):
+        c = carriere()
+        v = c.vaisseau
+        reacteur = next(k for k, t in v.tuiles() if est_du_module(t["type"], "reacteur"))
+        self.assertIn("Derrière : réacteur", IF.ecran_fiche(c, v.entrees(reacteur)[0]))
+        vitaux = {t for t in C.TUILES if any(est_du_module(t, m) for m in S.MODULES)}
+        self.assertEqual(set(PI.VITAUX), vitaux)                  # la fiche et le combat parlent des mêmes machines
+
+
+class Blessures(unittest.TestCase):
+    """L'arme, le point d'explosion et la paroi décident de ce que le corps reçoit."""
+    def test_le_choc_depend_de_la_vitesse_et_de_l_instant(self):
+        self.assertEqual(eclatement(45, 0), (1.0, 45, 0))
+        parts = [eclatement(45, ms)[0] for ms in (1, 4, 8)]
+        self.assertEqual(parts, sorted(parts, reverse=True))       # plus tôt elle part, plus le nuage s'étale
+        self.assertLess(parts[2], .2)
+        self.assertEqual(eclatement(45, -.1)[0], 0)                # trop tard : les éclats s'éloignent avec le missile
+        part, choc, _ = eclatement(1, -.1)                         # à faible vitesse, ils reviennent, mais moins vite
+        self.assertGreater(part, 0)
+        self.assertLess(choc, EXPANSION)
+
+    def test_chaque_arme_a_sa_blessure(self):
+        for famille in A.TIRS + ("missile", "percant", "tete_laser", "eclats", None):
+            partie, mecanisme, profondeur = K._atteinte(famille, 400, "essai")
+            self.assertIn(mecanisme, SANTE.MECANISMES)
+            self.assertIn(profondeur, SANTE.ANATOMIE[partie]["couches"])
+        self.assertEqual(K._atteinte("missile", 400, "essai"), ("thorax", "contondant", "muscle"))
+        self.assertEqual({K._atteinte(f, 400, "essai")[1] for f in ("eclats", "laser", "muons")}, {"perforant", "brulure", "irradiation"})
+        self.assertGreater(len({K._atteinte("eclats", 400, i)[0] for i in range(40)}), 4)
+
+    def test_un_plein_fouet_tue_et_un_souffle_affaibli_non(self):
+        b = Combat3D(PartieHybride(carriere()), "chasseur")
+        b._reussit = lambda chance, quoi, *a: quoi in ("blesse", "plein_fouet")
+        b._degats_annexes("essai", famille="missile", module="infirmerie")
+        self.assertIn(0, [q["sante"] for q in b.p.equipage.values()])
+        self.assertTrue(any("de plein fouet" in texte for _, texte in b.journal))
+        c = carriere()
+        nom = next(iter(c.equipage))
+        for i, famille in enumerate(("missile", "eclats")):
+            K._soigner(c, {nom: (200, False)}, f"essai{i}", famille)
+        SANTE.avancer(c, 24 * 60)
+        self.assertFalse(c.vie["sante"]["gens"][nom]["decede"])
+
+    def test_la_doublure_retient_des_eclats_et_isole(self):
+        nue = {"type": "coque", "materiau": "aluminium", "etat": 1000}
+        plaque = {**nue, "blindage": {"materiau": "acier", "mm": 100}}
+        self.assertEqual(PI.arrete_eclats(nue), 0)
+        self.assertTrue(0 < PI.arrete_eclats({**plaque, "etat": 400}) < PI.arrete_eclats(plaque) < 1000)
+        self.assertLess(PI.paroi(plaque), PI.paroi(nue) / 1.5)
+        b = Combat3D(PartieHybride(carriere()), "chasseur")
+        b._doublure = lambda module: 1000
+        avant = [q["sante"] for q in b.p.equipage.values()]
+        b._reussit = lambda chance, quoi, *a: quoi == "blesse" or quoi == "doublure" and chance == 1000
+        b._degats_annexes("essai", famille="eclats", module="infirmerie")
+        self.assertEqual([q["sante"] for q in b.p.equipage.values()], avant)
+        b._degats_annexes("essai", famille="missile", module="infirmerie")          # le souffle, lui, passe
+        self.assertNotEqual([q["sante"] for q in b.p.equipage.values()], avant)
+
+    def test_un_soin_court_n_abrege_pas_le_pansement(self):
+        c = carriere()
+        nom = next(iter(c.equipage))
+        K._soigner(c, {nom: (400, False)}, "essai", "eclats")
+        corps = c.vie["sante"]["gens"][nom]
+        lesion = corps["lesions"][0]
+        fin = lesion["compression"]["jusqua"]
+        SANTE.traiter(c, nom, lesion["id"], "compression", corps["minute"], duree=30)
+        self.assertEqual(lesion["compression"]["jusqua"], fin)
 
 
 class Chaleur(unittest.TestCase):

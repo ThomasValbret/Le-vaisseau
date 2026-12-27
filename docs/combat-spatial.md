@@ -37,8 +37,12 @@ Le **suivi des armes** partage les mêmes canaux : pour nos missiles, contre les
 
 ## L'élan des armes
 
-- **Missile.** La moitié de ses dégâts vient de sa charge, l'autre de sa masse et du carré de sa vitesse d'arrivée. La référence est de 300 kg à 45 km/s ; le plafond est le double. Une charge nucléaire ne dépend pas de l'élan.
+- **Missile.** La moitié de ses dégâts vient de sa charge, l'autre de sa masse et du carré de sa vitesse d'arrivée. La référence est de 300 kg à 45 km/s ; le plafond est le double. Une charge nucléaire ne dépend pas de l'élan. Une charge chimique peut partir trop tôt, et s'étaler, ou trop tard, et ne rien toucher : voir [le système de combat](systeme-de-combat.md).
 - **Obus.** Sa vitesse s'ajoute à celle à laquelle la cible vient à sa rencontre. Un canon frappe donc plus fort en se croisant qu'en poursuivant. Un laser n'y gagne rien.
+
+## Notre blindage
+
+Un coup qui passe vise une machine. La coque devant elle en retient une part, selon sa matière, ses plaques et son état : voir [Parois et blindage](pieces.md#parois-et-blindage). La coque nue de La Parole sert de référence et ne change rien. Le journal le dit quand la protection dépasse 10 %. Dans le combat hors carrière, la coque reste nue.
 
 ## Les groupes de drones
 
@@ -84,6 +88,7 @@ Bataille pure, douze parties, huit drones, douze tubes, jusqu'à 117 missiles en
 
 ## Ce qui manque
 
+- La suite prévue est dans [l'analyse du système de combat](systeme-de-combat.md).
 - L'adversaire « groupe de drones » vole encore d'un bloc. Ses suiveurs, eux, sont séparés.
 - Un drone construit n'a que 1 à 7 km/s de réserve. Dans la carrière, il agit à quelques centaines de km du bord : il escorte, regarde de côté, ou frappe un ennemi qui passe tout près. Il ne va pas chercher un vaisseau à 20 000 km.
 - Nous sommes seuls à nous battre : ni vaisseau allié armé, ni cargo qui se défend. Les adversaires ne coordonnent pas encore l'arrivée de leurs salves.

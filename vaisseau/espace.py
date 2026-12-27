@@ -24,7 +24,7 @@ from . import pesee as P
 from . import scenario as S
 from . import missiles as MI
 from .adversaires import BLINDAGE_SUIVEUR, Adversaires
-from .arsenal import DEGATS, EJECTION, JET, MISSILE, MISSILES, SERIE, TOURNER, arme, charger, choisir_tourelles, conduite, elan_missile, elan_obus, monture, permis
+from .arsenal import DEGATS, EJECTION, JET, CONTACT, FUSEE, MISSILE, MISSILES, SERIE, TOURNER, arme, charger, choisir_tourelles, conduite, eclatement, elan_missile, elan_obus, monture, permis
 from .combat import BROUILLE, CYBERS, IAS, MISSIONS, PIRATAGES, Combat
 from .escadrille import GROUPES, Escadrille
 from .mobile import Mobile
@@ -38,6 +38,9 @@ PAS = 120                # secondes d'un pas du combat par tableaux : ses cadenc
 DEPART, CROISEMENT, VITESSE = 60_000, 5_000, 25.0    # km, km, km/s
 ECART = 30_000           # au-delà, et en s'éloignant, on ne se peut plus rien
 LIMITE = 6_000           # secondes
+SALLE = 6.0              # mètres de côté d'une salle
+PLEIN_FOUET = round(1000 * .7 / SALLE ** 2)   # chance qu'un blessé soit sur la trajectoire même : un corps de 0,7 m² dans une salle
+ECLATS = ("eclats", "percant", "canon", "rail", "grenaille", "guide")   # ce qui blesse par des éclats, qu'une doublure peut retenir
 POUSSEE_MAX = 60          # m/s², sans pesee.py pour dire ce que valent les corps et la structure
 DEMI_TOUR = 600          # s : un vaisseau sans tuyères finit toujours par tourner, sur ses gyroscopes
 ALIGNE = 15              # degrés : en deçà, le débattement des tuyères suffit
@@ -282,6 +285,7 @@ class Bataille(Adversaires, Veille, Regards, Escadrille, Combat):
         super().__init__(partie, techno, ia, adversaire, cyber, **options)
         bord = bord or {"tubes": 5, "montures": ["laser_lourd"] * max(1, self.tourelles), "canaux": 4, "rapprochee": 1, "charges": ["penetrant", "leurre"], "acc": .1}
         self.t, self.journal, self.vols = 0, [], []
+        self._atteintes = {}                         # {personne: famille de l'arme qui vient de la toucher}
         cote = 1 if self._de("cote") % 2 else -1
         passe = CROISEMENT * (600 + self._de("passe") % 800) / 1000
         v = VITESSE * (850 + self._de("vitesse") % 300) / 1000
@@ -1148,8 +1152,11 @@ class Bataille(Adversaires, Veille, Regards, Escadrille, Combat):
                 guidee = viser(self.solution) if i < s.guides else 600         # seule, elle n'a que son nez
                 chance = s.chance * guidee // ECHELLE * (ECHELLE - self.leurre_lui()) // ECHELLE * self._nez(k, sig) // ECHELLE
                 if any(self._reussit(chance, "touche", s.id, i, n) for n in range(m.get("passes", 1))):
+                    part, choc, _ = self._eclater(m, elan, s.id, i)
+                    if not part:
+                        continue
                     touches += 1
-                    self._blesser_lui(_effets(m["famille"], m["degats"] * elan_missile(m, elan) / MISSILE, 0, 0, ECHELLE - BLINDAGE[self.adversaire], MISSILE))
+                    self._blesser_lui(_effets(m["famille"], m["degats"] * part * elan_missile(m, choc) / MISSILE, 0, 0, ECHELLE - BLINDAGE[self.adversaire], MISSILE))
             self._noter(f"Salve {s.id} : {_arrivent(vrais)}, {touches} au but.")
             return
         if s.but:
@@ -1165,15 +1172,39 @@ class Bataille(Adversaires, Veille, Regards, Escadrille, Combat):
             m = MISSILES[k]
             if not any(self._reussit(chance * self._nez(k, sig) // ECHELLE, "impact", s.id, i, n) for n in range(m.get("passes", 1))):
                 continue
+            part, choc, rayon = self._eclater(m, elan, s.id, i)
+            if not part:
+                self._noter(f"Salve {s.id} : une charge part trop tard, ses éclats s'éloignent avec elle.")
+                continue
             touches += 1
             exposes = sorted(S.MODULES)
             module = o["flanc"] if self._reussit(650, "ou", s.id, i) else exposes[self._de("autre", s.id, i) % len(exposes)]
-            self._subir(_effets(m["famille"], m["degats"] * elan_missile(m, elan) / MISSILE, 0, 200 if o["bouclier"] else 0, 0, MISSILE), module, "Impact", self.lui.get("impact", 200) / 200)
-            self._degats_annexes(s.id, i)
+            self._subir(_effets(m["famille"], m["degats"] * part * elan_missile(m, choc) / MISSILE, 0, 200 if o["bouclier"] else 0, self._paroi(module), MISSILE), module, "Impact", self.lui.get("impact", 200) / 200)
+            self._degats_annexes(s.id, i, famille=self._blesse_par(m["famille"], rayon, s.id, i), module=module, part=part)
         self.impacts += touches
         self._noter(f"Salve {s.id} : {_arrivent(vrais)}, {touches} nous touche{'nt' if touches > 1 else ''}." if touches else f"Salve {s.id} : {_arrivent(vrais)}, aucun ne touche.")
 
-    def _degats_annexes(self, *a):
+    def _paroi(self, module):
+        """Ce que la coque épargne à ce module, sur 1000. Ici elle est nue ; combat3d.py lit la vraie."""
+        return 0
+
+    def _doublure(self, module):
+        """Chance, sur 1000, que la doublure antiéclat des plaques arrête un éclat devant ce module."""
+        return 0
+
+    def _eclater(self, m, elan, *a):
+        """Où part cette charge, et ce que la cible en reçoit : voir arsenal.eclatement. Une tête nucléaire ou à faisceau ne vise pas le contact."""
+        if m["famille"] not in CONTACT:
+            return 1.0, elan, 0.0
+        tot, tard = FUSEE[1], FUSEE[0]
+        return eclatement(elan, tard + (tot - tard) * min(self._de(n, *a) % 1000 for n in ("fusee", "fusee2")) / 1000)
+
+    def _blesse_par(self, famille, rayon, *a):
+        """Au contact, un missile blesse par le souffle que la coque transmet ou par ses éclats ; de plus loin, il ne reste que les éclats."""
+        return "eclats" if famille == "missile" and (rayon > SALLE / 2 or self._reussit(500, "eclats", *a)) else famille
+
+    def _degats_annexes(self, *a, famille="missile", module=None, part=1.0):
+        """famille : ce qui blesse. module : ce qui est touché, et sa paroi. part : ce que le vaisseau a reçu de la charge."""
         o = self.ordres
         if o["radiateurs"] != "rentres" and self._reussit(300 if o["radiateurs"] == "sortis" else 150, "radiateur", *a):
             self.radiateurs = clamp(self.radiateurs - 300)
@@ -1185,11 +1216,15 @@ class Bataille(Adversaires, Veille, Regards, Escadrille, Combat):
             x["etat"] = clamp(x["etat"] - 500)
             self._noter(f"{self.arme(x)['nom']} {x['id'] + 1} : {pct(x['etat'])}.")
         vivants = self.p.vivants()
-        if vivants and self._reussit(350, "blesse", *a):
+        if vivants and self._reussit(350, "blesse", *a) and not self._arreter_eclats(famille, module, *a):
             uid = vivants[self._de("qui", *a) % len(vivants)]
             q = self.p.equipage[uid]
-            q["sante"] = clamp(q["sante"] - 150 - self._de("gravite", *a) % 500)
-            self._noter(f"{self.p.nom(uid)} est touché·e : " + (f"santé {pct(q['sante'])}." if q["sante"] else "mort·e."))
+            perce = A.FAMILLES["missile" if famille == "eclats" else famille]["perce"]
+            passe = int((ECHELLE - (self._paroi(module) if module else 0) * (ECHELLE - perce) // ECHELLE) * part)     # ce qui reste du coup derrière la paroi
+            direct = famille != "impulsion" and self._reussit(PLEIN_FOUET * passe // ECHELLE, "plein_fouet", *a)
+            q["sante"] = 0 if direct else clamp(q["sante"] - (150 + self._de("gravite", *a) % 500) * passe // ECHELLE)
+            self._atteintes[uid] = famille
+            self._noter(f"{self.p.nom(uid)} est touché·e" + (" de plein fouet : mort·e sur le coup." if direct else f" : santé {pct(q['sante'])}." if q["sante"] else " : mort·e."))
             k = next((k for k, u in self.postes.items() if u == uid), None)
             if k and q["sante"] < 300:
                 self.postes[k] = None
@@ -1200,6 +1235,12 @@ class Bataille(Adversaires, Veille, Regards, Escadrille, Combat):
                     self.modes[k] = "valider"          # la relève n'est pas officier : le capitaine reprend la main
                 self.reflexion[k] = self.t + 40
                 self._noter(f"{PUPITRES[k]['nom']} : {self._qui(k)} prend la relève.")
+
+    def _arreter_eclats(self, famille, module, *a):
+        if famille not in ECLATS or not module or not self._reussit(self._doublure(module), "doublure", *a):
+            return False
+        self._noter(f"Des éclats restent dans la doublure du blindage ({S.MODULES[module]}).")
+        return True
 
     def _nez(self, k, sig):
         """Ce que la tête chercheuse de ce missile voit de sa cible, sur 1000. Celle qui suit les émissions ne voit pas qui se tait."""
@@ -1302,10 +1343,10 @@ class Bataille(Adversaires, Veille, Regards, Escadrille, Combat):
             chance = self._toucher(a, d, self.acc_nous + self.cote, 500, self.sourd) * viser(self.solution_lui) // ECHELLE
             if chance < 60 or not self._reussit(chance * (6 if self.posture == "profil" else 10) // 10, "lui", i, self.t):
                 continue
-            e = _effets(a["famille"], a["fiche"]["degats"] * elan_obus(a, self._rapproche()), d / a["portee"], 200 if self.ordres["bouclier"] else 0, 0, DEGATS)
+            e = _effets(a["famille"], a["fiche"]["degats"] * elan_obus(a, self._rapproche()), d / a["portee"], 200 if self.ordres["bouclier"] else 0, self._paroi(self.ordres["flanc"]), DEGATS)
             self._subir(e, self.ordres["flanc"], a["nom"])
             if e["coque"] + e["modules"]:
-                self._degats_annexes("lui", i, self.t)
+                self._degats_annexes("lui", i, self.t, famille=a["famille"], module=self.ordres["flanc"])
         prets = [i for i, t in enumerate(self.tubes_lui) if t <= self.t]
         t, _ = croisement(self.eux, self.nous)
         if len(prets) < len(self.tubes_lui) or self.f["missiles"] <= 0 or d > OUVERTURE or (not t and d > 20_000):

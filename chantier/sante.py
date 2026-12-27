@@ -729,7 +729,10 @@ def traiter(c, nom, cible, action, minute, *, duree=180, effet=700):
         if lesion["hemorragie_externe"] <= 0 or lesion["chirurgie"]:
             return _resultat(p, action, minute, False, cible,
                              "aucune hémorragie externe compressible")
-        lesion["compression"] = {"jusqua": int(minute + duree), "effet": effet}
+        # Un pansement déjà posé reste : un geste plus court ne l'abrège pas.
+        pose = lesion["compression"]
+        garde = pose["jusqua"] > minute
+        lesion["compression"] = {"jusqua": max(int(minute + duree), pose["jusqua"] if garde else 0), "effet": max(effet, pose["effet"] if garde else 0)}
     elif action == "garrot":
         if (not ANATOMIE[lesion["partie"]].get("membre")
                 or lesion["hemorragie_externe"] <= 0):
@@ -951,6 +954,9 @@ def _decede(p, cause):
     })
 
 
+CAILLOT = 5.0        # mL/min
+
+
 def _evoluer_lesion(c, nom, p, lesion):
     minute = p["minute"]
     contexte = _effets_contexte(p)
@@ -958,6 +964,9 @@ def _evoluer_lesion(c, nom, p, lesion):
     # répare ni les tissus ni l'os. La chirurgie a déjà fixé l'hémostase à 1.
     if not lesion["chirurgie"]:
         naturelle = (0.00008 + 0.00016 * p["constitution"] / ECHELLE) * contexte["coagulation"]
+        # Un petit vaisseau se bouche seul en une heure environ ; au-delà de CAILLOT mL/min, le sang emporte le caillot.
+        # Comprimer aide donc deux fois : la main ralentit le sang, et le caillot tient.
+        naturelle += 0.02 * max(0.0, 1 - sum(_debits(p, lesion)) / CAILLOT) ** 2 * contexte["coagulation"]
         compression = 0.003 * _effet(lesion["compression"], minute)
         lesion["hemostase"] = _borne(lesion["hemostase"] + naturelle + compression, 0, 0.995)
     externe, interne = _debits(p, lesion)

@@ -609,6 +609,9 @@ def ecran_fiche(c, coord):
     lignes[1] = f"État {t['etat'] // 10} %, version {PI.version(t)}. " + lignes[1]
     if t.get("blindage"):
         lignes += PI.decrire(PI.blindage(**t["blindage"]))
+    if t["type"] == "coque":
+        derriere = c.vaisseau.couvre(coord)
+        lignes.append(f"En combat, épargne {c.vaisseau.protection(coord) // 10} % d'un coup de plus qu'une coque nue d'aluminium. Derrière : {', '.join(derriere).lower() or 'rien de vital'}.")
     lignes += IV.histoire(c, t)
     return "\n".join(lignes)
 
