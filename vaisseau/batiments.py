@@ -82,6 +82,15 @@ def gabarit(x):
     return r
 
 
+def _de_nous(nom):
+    def lire(self):
+        return getattr(self.pistes[self.bord], nom)
+
+    def ecrire(self, v):
+        setattr(self.pistes[self.bord], nom, v)
+    return property(lire, ecrire)
+
+
 class Batiment:
     """L'état d'un vaisseau en bataille : les CHAMPS d'adversaires.py, son camp, ce que l'on croit de lui, ce qu'il sait des autres."""
 
@@ -98,12 +107,27 @@ class Batiment:
         self.consigne, self.appui = "riposte", None
         self.voix, self.voix_jusqu = 0, -1       # ce qu'il émet en parlant, et jusqu'à quand
         self.trompe = False                      # il nous prend pour un autre
+        self.bord = None                         # nous, pour qui nous cherche : une piste parmi les siennes
 
     # Il se vise et se suit comme tout ce qui vole.
     x = property(lambda self: self.eux.x)
     y = property(lambda self: self.eux.y)
     vx = property(lambda self: self.eux.vx)
     vy = property(lambda self: self.eux.vy)
+
+    tranche = ECHELLE                            # part des coups à vue qu'il prend, sur 1000, selon ce qu'il montre de lui
+
+    def signature(self, b):
+        """Ce qu'il montre au ciel, dans cette bataille."""
+        with b._sur(self):
+            return b.signature_lui()
+
+    # Ce qu'il sait de nous n'est qu'une de ses pistes.
+    piste_nous = _de_nous("perdue")
+    _trace_nous = _de_nous("trace")
+    _doute_nous = _de_nous("doute")
+    vu_nous = _de_nous("vu")
+    solution_lui = _de_nous("solution")
 
     @property
     def perdu(self):
