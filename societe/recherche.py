@@ -24,7 +24,7 @@ DOMAINES = tuple(dict.fromkeys(t.domaine for t in TECHNOS.values()))
 NOMS = {
     "materiaux": "matériaux", "colonies": "colonies", "equipage": "vie d'équipage", "propulsion": "propulsion", "agronomie": "agronomie", "survie": "survie", "armement": "armement", "fabrication": "fabrication", "medecine": "médecine",
     "genetique": "génétique", "structure": "structures", "energie": "énergie", "calcul": "calcul", "transmissions": "transmissions", "defense": "défense", "chaleur": "chaleur", "capteurs": "capteurs", "ia": "intelligence artificielle",
-    "guerre_electronique": "guerre électronique", "extraction": "extraction", "corps": "corps modifiés", "cryptographie": "cryptographie", "societe": "société", "robotique": "robotique", "commerce": "commerce", "temoignage": "témoignage",
+    "guerre_electronique": "guerre électronique", "identification": "identification et liaisons", "extraction": "extraction", "corps": "corps modifiés", "cryptographie": "cryptographie", "societe": "société", "robotique": "robotique", "commerce": "commerce", "temoignage": "témoignage",
     "interstellaire": "voyage interstellaire", "diplomatie": "diplomatie", "physique": "physique", "eva": "sorties dans l'espace", "geologie": "géologie", "drones": "drones", "equipe_rouge": "équipe rouge", "abordage": "abordage",
 }
 GUERRE = ("armement", "defense", "guerre_electronique", "drones", "abordage", "equipe_rouge")

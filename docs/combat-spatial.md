@@ -1,6 +1,6 @@
 # Combat spatial : capteurs, suivi, contre-mesures, élan
 
-Code : `vaisseau/veille.py` (les appareils et la solution de tir), `vaisseau/regards.py` (le contact perdu, les leurres), `vaisseau/adversaires.py` (plusieurs adversaires, le convoi), `vaisseau/espace.py` (la bataille), `vaisseau/combat3d.py` (le lien avec la coque). `vaisseau/escadrille.py` (les groupes de drones). Essais : `tests/test_veille.py`, `tests/test_groupes.py`.
+Code : `vaisseau/veille.py` (les appareils et la solution de tir), `vaisseau/regards.py` (le contact perdu, les leurres), `vaisseau/adversaires.py` (plusieurs vaisseaux, le convoi), `vaisseau/batiments.py` (un vaisseau, quel que soit son camp), `vaisseau/identification.py` (ami, ennemi ou neutre), `vaisseau/liaisons.py` (se parler), `vaisseau/melee.py` (ce que les autres se font entre eux), `vaisseau/espace.py` (la bataille), `vaisseau/combat3d.py` (le lien avec la coque). `vaisseau/escadrille.py` (les groupes de drones). Essais : `tests/test_veille.py`, `tests/test_groupes.py`, `tests/test_identification.py`.
 
 ## Les appareils
 
@@ -82,6 +82,48 @@ Ce que cela change, tout le bord confié à l'IA, 24 batailles par cas, victoire
 
 Pour une escorte de quatre cargos, sur 30 batailles : 4,0 cargos arrivent face aux drones seuls, 3,6 avec un suiveur, 2,7 avec deux. Avant, les quatre arrivaient presque toujours. Un duel reste identique à la seconde près : 80 batailles à un adversaire donnent le même journal qu'avant.
 
+## Qui est qui
+
+Un vaisseau ami, ennemi ou neutre est le même objet (`batiments.Batiment`), sous les mêmes lois. Ce qui change d'un vaisseau à l'autre est son **gabarit** : ses armes, ses yeux, ses liaisons, son chiffre, sa machine. Le camp décide seulement sur qui il tire. Un gabarit se donne par son nom ou par un dictionnaire, même partiel.
+
+Dès qu'une escorte ou un passant est là, le bord ne sait plus d'avance à qui il a affaire. Chaque écho est une lettre, et la carte dit ce que l'on **croit** : inconnu, sans doute ami, ami, neutre, sans doute hostile, hostile. Un allié passe par les mêmes capteurs que les autres : il se découvre, il se perd de vue. On apprend qui il est de quatre façons :
+
+| Comment | Ce que cela vaut | Ce que cela coûte |
+|---|---|---|
+| Le voir agir : il tire sur nous, ou sur un hostile | certain s'il nous tire dessus, sinon 60 % | attendre |
+| Lui demander | la solidité du chiffre et du répondeur | on nous entend ; l'ennemi peut mentir |
+| Ouvrir une liaison avec lui | certain | émettre tant qu'elle est ouverte |
+| Étudier sa coque et sa chaleur | 65 %, et une erreur sur huit | du temps, sans un mot |
+
+Un officier ne tire que sur ce qu'il croit hostile. Vous pouvez viser qui vous voulez, sauf un ami certain. Toucher un allié ou un marchand devient une faute : tout le monde l'a vu.
+
+**Parler se paie en discrétion.** Ce qu'un appareil émet s'ajoute à nos émissions, donc à ce que lisent leurs goniomètres et leurs têtes chercheuses. La même loi vaut pour eux.
+
+| Appareil | Porte à | Une oreille ordinaire l'entend à | Particularité |
+|---|---|---|---|
+| Radio ouverte | 250 000 km | 60 000 km | tout le monde en a une ; le brouillage la gêne |
+| Radio à sauts | 180 000 km | 50 000 km | le brouillage ne la gêne pas |
+| Faisceau hertzien | 150 000 km | 33 000 km | il faut savoir où est l'autre |
+| Voix sous le bruit | 30 000 km | 15 000 km | à tous, tout bas |
+| Fil laser | 90 000 km | 7 000 km | un seul à la fois |
+| Laser sans débord | 140 000 km | 4 000 km | trois à la fois |
+| Feux de coque | 8 000 km | 4 000 km | de près seulement |
+
+Pour se comprendre, les deux doivent avoir la même sorte d'appareil. Un **chiffre** cache ce que l'on dit, jamais le fait qu'on l'a dit : un adversaire qui sait le lire peut donner la bonne réponse, et apprend où est l'escorte. Les carnets et les enveloppes scellées sont sûrs, mais s'usent.
+
+**Une liaison ouverte** donne trois choses : une certitude, les yeux de l'escorte (vus d'ailleurs, donc une meilleure distance), et des consignes : riposter, feu libre, ne pas tirer, se retirer, ou un but précis. Sans liaison, l'escorte riposte d'elle-même. Elle refuse de tirer sur un ami ou un marchand. L'officier de guerre électronique demande leur nom aux inconnus par l'appareil le plus discret qui porte, et n'ouvre la radio que si l'on nous voit déjà.
+
+En carrière, l'escorte que l'ONU donne pour une mission dans l'inconnu est dans la bataille, en face de toute la force adverse, et une fois sur trois un marchand passe par là. Le scénario « Qui est qui », à l'accueil, le montre tout de suite.
+
+Tout le bord confié à l'IA, 24 batailles par cas, victoires contre un chasseur :
+
+| | Un suiveur, seuls (l'ancienne règle) | Deux suiveurs, un escorteur | Les mêmes, et un marchand |
+|---|---|---|---|
+| Techniques de départ | 22 | 23 | 23 |
+| Capteurs et liaisons avancés | 17 | 18 | 18 |
+
+La vraie escorte vaut donc ce que valait la soustraction. À la fin, tous les camps sont justes dans ces batailles. Nos officiers ont touché quatre fois un allié ou un marchand mal jugé, qui a aussitôt crié sur toutes les ondes. Un combat sans escorte ni passant n'a pas changé.
+
 ## Ce que cela coûte au calcul
 
 Bataille pure, douze parties, huit drones, douze tubes, jusqu'à 117 missiles en vol : 0,13 ms par seconde simulée contre un adversaire, 0,21 ms contre sept. Avant, un seul adversaire coûtait 0,15 ms sur la même machine : l'accélération des drones n'est plus recalculée à chaque seconde. Le tableau envoyé à la page prend environ 0,8 ms.
@@ -91,7 +133,10 @@ Bataille pure, douze parties, huit drones, douze tubes, jusqu'à 117 missiles en
 - La suite prévue est dans [l'analyse du système de combat](systeme-de-combat.md).
 - L'adversaire « groupe de drones » vole encore d'un bloc. Ses suiveurs, eux, sont séparés.
 - Un drone construit n'a que 1 à 7 km/s de réserve. Dans la carrière, il agit à quelques centaines de km du bord : il escorte, regarde de côté, ou frappe un ennemi qui passe tout près. Il ne va pas chercher un vaisseau à 20 000 km.
-- Nous sommes seuls à nous battre : ni vaisseau allié armé, ni cargo qui se défend. L'escorte que l'ONU donne pour une mission dans l'inconnu (voir [Le renseignement](renseignement.md)) retire des renforts à l'adversaire, sans paraître à l'écran. Les adversaires ne coordonnent pas encore l'arrivée de leurs salves.
-- Les tourelles adverses ne visent que nous, jamais les cargos.
+- Notre propre bord n'est pas encore un `Batiment` : il a un équipage, des salles et des machines que les autres n'ont pas. Un cargo du convoi non plus : il n'a ni yeux, ni radio, ni défense, et l'on sait toujours où il est.
+- Les escorteurs sont tous du même gabarit. Leur histoire, leur équipage et leur construction restent à faire.
+- Une escorte n'existe que si l'ONU en donne une pour la mission, et seulement en temps réel. Par tableaux, elle retire encore des forces à l'adversaire.
+- Les adversaires ne coordonnent pas encore l'arrivée de leurs salves, et l'escorte ne règle pas les siennes sur les nôtres.
+- Les tourelles adverses visent un vaisseau, jamais les cargos.
 - Les armes ne tirent pas encore sur la batterie : seuls les capteurs en dépendent.
 - Les chiffres (veilleur, solution, brouillage) sont des choix d'équilibre, pas des mesures.

@@ -16,7 +16,7 @@ EVENEMENTS = {
     "sortie": "une première sortie dans le vide", "message_douteux": "un message dont on doute", "chantier": "un passage au chantier", "ia_rencontree": "la rencontre d'une IA",
     "escale_mars": "une escale sur Mars", "escale_ceinture": "une escale dans la Ceinture", "personnalite": "une personnalité à transporter", "crise_politique": "une crise politique",
     "epave": "une épave à visiter", "attaque": "une attaque subie", "laboratoire": "la visite d'un laboratoire", "epidemie": "une épidémie", "amputation": "une blessure grave",
-    "colons": "des colons à bord", "drone_croise": "un drone croisé en route", "piratage_subi": "un piratage subi", "escorte_nef": "l'escorte de la première nef",
+    "colons": "des colons à bord", "drone_croise": "un drone croisé en route", "piratage_subi": "un piratage subi", "contact_inconnu": "un vaisseau dont on ne sait pas le camp", "escorte_nef": "l'escorte de la première nef",
 }
 
 

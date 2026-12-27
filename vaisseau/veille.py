@@ -12,6 +12,7 @@ from objets import detection as D
 from objets.catalogue import OBJETS
 
 from .arsenal import CHAUFFE
+from .batiments import EUX
 from .moteur import ECHELLE, OrdreInvalide, clamp
 
 MARCHE = 300             # état sous lequel un appareil ne sert plus
@@ -162,8 +163,8 @@ class Veille:
 
     # --- Courant et chaleur ---------------------------------------------------------------------------
     def kw_capteurs(self):
-        """Ce que demandent les appareils allumés, brouilleur compris."""
-        return sum(OBJETS[x["objet"]].valeurs.get("kw", 0) for x in self.appareils if self._sert(x)) + (BROUILLAGES[self.brouillage_mode]["kw"] if self.brouiller else 0)
+        """Ce que demandent les appareils allumés, brouilleur et liaison compris."""
+        return sum(OBJETS[x["objet"]].valeurs.get("kw", 0) for x in self.appareils if self._sert(x)) + (BROUILLAGES[self.brouillage_mode]["kw"] if self.brouiller else 0) + self.kw_ondes()
 
     def chaleur_capteurs(self):
         """Millièmes de chaleur en deux minutes. Un bord sans appareil connu garde l'ancien compte."""
@@ -209,6 +210,12 @@ class Veille:
                 angle = abs(ax * by - ay * bx) / ((hypot(ax, ay) * hypot(bx, by)) or 1)
                 r += vues
                 parallaxe = max(parallaxe, angle / BASE_UTILE * max(v[0] for v in vues))
+        amies, places = self.vues_amies(sig)         # l'escorte, si une liaison est ouverte : d'autres yeux, ailleurs
+        r += amies
+        for m, voit in places:
+            ax, ay, _, _ = self.nous.vers(self.eux)
+            bx, by, _, _ = m.vers(self.eux)
+            parallaxe = max(parallaxe, abs(ax * by - ay * bx) / ((hypot(ax, ay) * hypot(bx, by)) or 1) / BASE_UTILE * voit)
         return r, parallaxe
 
     @staticmethod
@@ -221,6 +228,8 @@ class Veille:
         """Deux fois par minute, la solution rejoint ce que les yeux permettent ; perdue de vue, elle se défait."""
         but = 0 if self.piste_lui else solution(vues, parallaxe)
         self.solution += (but - self.solution) // 2
+        if self._a.camp != EUX:                      # lui ne nous vise pas
+            return
         sig, d, v = self.signature(), self.distance(), self.vision_lui
         part = (ECHELLE - self.sourd) / ECHELLE
         gene = percer(self._bruit(), d)
