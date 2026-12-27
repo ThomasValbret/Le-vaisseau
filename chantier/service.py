@@ -342,7 +342,7 @@ def jour(c):
         if t % 2400 >= vide:
             continue
         if s == "machines":
-            cibles = sorted(p for p, x in c.vaisseau.tuiles() if x["type"] in ("reacteur", "reacteur_fission", "moteur", "moteur_ionique"))
+            cibles = sorted(p for p, x in c.vaisseau.tuiles() if x["type"] in ("reacteur", "reacteur_fission", "moteur", "moteur_ionique", "moteur_magnetoplasma"))
             if not cibles:
                 continue
             tuile = c.vaisseau.dessus(cibles[t // 2400 % len(cibles)])

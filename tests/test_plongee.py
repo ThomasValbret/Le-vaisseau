@@ -12,7 +12,9 @@ from chantier import quarts as Q
 from chantier import transferts as TF
 from chantier.carriere import Carriere
 from chantier.spatial3d import dot, norme, sub, unit
-from tests.aide import officiers
+from tests.aide import module_parole_a_fission, officiers
+
+setUpModule = module_parole_a_fission
 
 JOUR = 86400.0
 

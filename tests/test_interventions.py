@@ -80,20 +80,20 @@ class Bidouillage(unittest.TestCase):
 
     def test_une_technique_comprise_donne_la_moitie_puis_s_efface_devant_la_vraie(self):
         c = Carriere()
-        case, t = machine(c, "moteur_ionique")
-        k = "gen_meca_moteur_ionique_1_1"
-        plein = c.bord.arbre.technos[k].vaisseau["moteur_ionique.ejection"]
+        case, t = machine(c, "moteur_magnetoplasma")
+        k = "gen_meca_moteur_magnetoplasma_1_1"
+        plein = c.bord.arbre.technos[k].vaisseau["moteur_magnetoplasma.ejection"]
         c.bord.etats[k] = C.COMPRIS
         projet = IV.idee(c, t)
         self.assertEqual((projet["techno"], projet["effets"]["ejection"]), (k, plein / 2))
         with reussir():
             IV.finir(c, "Maud", "bidouiller", case)
-        self.assertGreater(c.vaisseau.facteur("moteur_ionique", "ejection"), 1)
+        self.assertGreater(c.vaisseau.facteur("moteur_magnetoplasma", "ejection"), 1)
         c.bord.installees.add(k)
         IV.installee(c, k)
         c._actualiser()
         self.assertEqual(PI.version(t), 1)
-        self.assertAlmostEqual(c.vaisseau.facteur("moteur_ionique", "ejection"), 1 + plein / 100)
+        self.assertAlmostEqual(c.vaisseau.facteur("moteur_magnetoplasma", "ejection"), 1 + plein / 100)
 
     def test_trois_essais_au_plus_et_jamais_deux_fois_le_meme(self):
         c = Carriere()
@@ -116,7 +116,7 @@ class Bidouillage(unittest.TestCase):
         Q.activer(c)
         B3.ouvrir(c)
         B3.synchroniser(c)
-        case, t = machine(c, "reacteur_fission")
+        case, t = machine(c, "reacteur")
         def fournie():
             return next(m.fiche["energie"] for m in c.bord3d.machines.values() if c.cases_chantier.get(tuple(m.case)) == case and m.objet.type == t["type"])
         avant, ailleurs = fournie(), c.bord3d
@@ -186,7 +186,7 @@ class Copies(unittest.TestCase):
     def test_seul_un_logiciel_se_copie(self):
         c = Carriere()
         with self.assertRaises(Interdit):
-            IV.acheter_copie(c, "gen_meca_moteur_ionique_1_1")
+            IV.acheter_copie(c, "gen_meca_moteur_magnetoplasma_1_1")
 
 
 class Genie(unittest.TestCase):

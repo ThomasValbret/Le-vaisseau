@@ -810,8 +810,8 @@ def plan(c, mission, etapes=True):
     moteur, allure, appoint = [*(c.vol or ()), None, None, None][:3]
     tous = plans(c, mission, appoint)
     voulu = [p for p in tous if (p["moteur"], p["allure"]) == (moteur, allure)]
-    # Le moteur de route : la fusion si le vaisseau en a une, sinon le moteur ionique. Le moteur chimique ne sert que d'appoint.
-    route = next((k for k in ("fusion", "ionique") if k in {p["moteur"] for p in tous}), None)
+    # Le moteur de route : la fusion si le vaisseau en a une, sinon le plasma, sinon le moteur ionique. Le moteur chimique ne sert que d'appoint.
+    route = next((k for k in ("fusion", "magnetoplasma", "ionique") if k in {p["moteur"] for p in tous}), None)
     economes = ("longue_derive", "derive", "continue") if route == "fusion" else ("longue_derive", "reserves", "derive", "rapide", "continue")
     habitude = economes if c.modele == F.ORIGINE else ("continue",)  # La Parole économise d'abord
     # Épargner le gaz vaut un trajet plus long, tant qu'il ne dure pas moitié plus et laisse la moitié des vivres pour la suite.

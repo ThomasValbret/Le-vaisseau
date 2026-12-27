@@ -15,10 +15,13 @@ from chantier import quarts as Q
 from chantier import transferts as TF
 from chantier.carriere import Carriere
 from chantier.spatial3d import norme, sub
+from tests.aide import IONIQUES, module_parole_a_fission
 from tests.test_plongee import mission, navire
 
+setUpModule = module_parole_a_fission
+
 JOUR = 86400.0
-PLACES = {k for k, t in Carriere("a").vaisseau.tuiles() if t["type"] == "moteur_ionique"}
+PLACES = {(x, y) for y, ligne in enumerate(IONIQUES.splitlines()) for x, s in enumerate(ligne) if s == "~"}
 
 
 def reserves(tonnes):
