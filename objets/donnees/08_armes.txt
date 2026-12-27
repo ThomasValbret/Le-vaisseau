@@ -25,6 +25,8 @@ S | salle_conduite | Salle de conduite de tir | tir_surveille, +reseau_tir, +con
 S | hangar_porteur | Hangar des drones de ligne | drone_ligne, +drone_porteur, +essaim_gigogne | des frégates vides, rangées comme des couteaux [missiles+10 masse+8]
 M | veto | Pupitre de veto | tir_surveille, +ordre_humain, +ia_explicable | trois secondes pour dire non [autorite+6 tir-1] dans=pilotage
 M | banc_munitions | Banc d'assemblage de munitions | munition_modulaire, +munitions_atelier, +guidage_terminal | un étau, des tronçons et un silence attentif [missiles+6 fabrication-2] dans=atelier
+M | table_tir_lointain | Table de tir lointain | mecanique_orbitale, calculateurs_embarques, +trajets_continus, +ia_navigation | trois semaines d'avance, à dix mètres par seconde près, puis à un seul [tir+2 energie-1] dans=poste_tir
+M | faisceau_salve | Faisceau de salve | liaison_laser, +emission_furtive, +antenne_reseau | il parle à un missile, et à personne d'autre [discretion+2] dans=transmissions
 M | coffre_deux_cles | Coffre à deux clés | charge_fission, +charge_fusion, +rayonnement_renforce, +tete_laser | personne à bord n'a les deux [securite+6 autorite+4] dans=armurerie
 M | condensateurs_bord | Banc de condensateurs | recharge_rapide, +monture_axiale, +canon_muons | ne posez pas la main ici [energie_tir+9 securite-2] dans=reacteur
 P | gardien_charge | Gardien des charges | charge_fusion, +verification_traites, +charge_fission | n'obéit pas tout à fait à son capitaine [autorite+5 securite+5] specialite=armement
@@ -35,8 +37,8 @@ H | chantier_drones | Chantier de drones de ligne | drone_ligne, +drone_a_tronco
 C | chassis_troncons | Châssis à tronçons | drone_a_troncons, +structures_treillis, +materiaux_programmables | on en rajoute une travée [masse=1400 charge=13000 attaches=15 longueur=9 blindage=130]
 C | chassis_porteur | Châssis porteur | drone_porteur, structures_treillis, +nanotubes, +essaim_gigogne | un pont d'envol sans pont [masse=5000 charge=70000 attaches=28 longueur=20 blindage=260]
 C | chassis_ligne | Châssis de ligne | drone_ligne, +nanotubes, +blindage_gradue, +essaim_gigogne | tout d'une frégate, sauf les gens [masse=11000 charge=160000 attaches=40 longueur=30 blindage=420]
-C | point_emport | Point d'emport | emport_externe, +guidage_autonome | un crochet, une prise, un ordre [masse=40 porte=1500 emports=2 signature=15]
-C | soute_emport | Soute à munitions | drone_a_troncons, emport_externe, +coque_modulaire, +missile_discret | ce qui est dedans ne se voit pas [masse=350 porte=4000 emports=6 prises=2]
+C | point_emport | Point d'emport | emport_externe, +guidage_autonome | un crochet, une prise, un ordre [masse=40 porte=4000 emports=2 signature=15]
+C | soute_emport | Soute à munitions | drone_a_troncons, emport_externe, +coque_modulaire, +missile_discret | ce qui est dedans ne se voit pas [masse=350 porte=8000 emports=6 prises=2]
 C | berceau_drones | Berceau de lancement | drone_porteur, +essaim_gigogne, +drone_haute_acceleration | quatre places, et un ressort [masse=900 porte=16000 emports=4 prises=2 mene=4]
 C | affut_tourelle | Affût à tourelle | monture_tourelle, +conduite_tir_assistee | l'arme voisine tourne plus vite que le drone [masse=180 kw=20 affut=1]
 C | affut_axial | Rail axial | monture_axiale, +structures_treillis | toute la longueur du drone sert de canon [masse=400 kw=10 affut=2]
@@ -45,13 +47,15 @@ C | conduite_surveillee | Conduite sous veto | tir_surveille, +reseau_tir, +guid
 C | conduite_reseau | Nœud de tir partagé | reseau_tir, +calcul_neuromorphique | voit par les yeux des autres [masse=90 kw=30 liaison=400 conduite=300 reseau=1 signature=25]
 C | banc_recharge | Banc de recharge | recharge_rapide, +supraconducteur_ambiant | les armes de ce drone tirent un quart plus souvent [masse=300 energie=500 autonomie=1 recharge=25]
 C | rail_caissons | Rail de caissons | lanceurs_caisson, emport_externe, +munition_modulaire | huit boîtes, une seule volée [masse=160 porte=6000 emports=8 signature=30 prises=2]
-U | corps_court | Corps court | munition_modulaire, +fibres_carbone | cinq places, pas une de plus [masse=60 places=5 longueur=2]
-U | corps_long | Corps long | munition_modulaire, emport_externe, +structures_treillis | va loin, tourne mal [masse=140 places=9 longueur=5]
-U | corps_lourd | Corps de torpille | lanceurs_caisson, munition_modulaire, +nanotubes | il faut un grand drone pour le porter [masse=320 places=14 longueur=8]
-U | moteur_poudre | Moteur à poudre | munition_modulaire, +ergols_denses | tout, tout de suite [masse=60 poussee=60000 ejection=3000 ergols=120]
-U | moteur_liquide | Moteur à deux allumages | munition_modulaire, vectorisation, +ergols_denses | garde un souffle pour la fin [masse=90 poussee=45000 ejection=4400 ergols=150]
-U | moteur_etage_fusion | Étage à fusion | missile_fusion_etage, +fusion_compacte | le seul moteur que l'on jette avec regret [masse=600 poussee=200000 ejection=30000 ergols=300 prises=3]
-U | ergols_munition | Réservoir de munition | munition_modulaire, +ergols_optimises | un peu plus loin [masse=15 ergols=130]
+U | corps_court | Corps court | munition_modulaire, +fibres_carbone | cinq places, pas une de plus [masse=60 etages=1 places=5 longueur=2]
+U | corps_long | Corps long | munition_modulaire, emport_externe, +structures_treillis | va loin, tourne mal [masse=140 etages=2 places=9 longueur=5]
+U | corps_lourd | Corps de torpille | lanceurs_caisson, munition_modulaire, +nanotubes | il faut un grand drone pour le porter [masse=320 etages=3 places=14 longueur=8]
+U | moteur_poudre | Moteur à poudre | munition_modulaire, +ergols_denses | tout, tout de suite [masse=60 procede=propulseur_solide:poudre vif=6 ergols=400]
+U | moteur_liquide | Moteur à deux allumages | munition_modulaire, vectorisation, +ergols_denses | garde un souffle pour la fin [masse=90 procede=moteur_chimique:methane+trois_ergols+hydrogene_metallique ergols=300]
+U | moteur_etage_fusion | Étage à fusion | missile_fusion_etage, +fusion_compacte | le seul moteur que l'on jette avec regret [masse=600 procede=moteur_pulse:laser@2 ergols=900 prises=3]
+U | ergols_munition | Réservoir de munition | munition_modulaire, +ergols_optimises | un peu plus loin [masse=20 ergols=300]
+U | etage_poudre | Étage à poudre | munition_modulaire, propergol_solide, +ergols_denses | il pousse un quart de minute, puis il se décroche [etage=1 masse=100 procede=propulseur_solide:poudre vif=6 ergols=900]
+U | etage_liquide | Étage à liquides | munition_modulaire, vectorisation, +ergols_denses, +ergols_optimises | moins brusque, plus sobre, et il se rallume [etage=1 masse=120 procede=moteur_chimique:methane+trois_ergols+hydrogene_metallique ergols=1100]
 U | charge_eclats | Charge à éclats | missiles_chimiques, munition_modulaire, +munitions_fragmentation | la plus simple, donc la plus sûre [masse=70 degats=170 famille=missile]
 U | charge_percante | Charge perforante | munition_modulaire, tungstene, +obus_guides | un doigt d'acier [masse=110 degats=200 famille=percant]
 U | charge_toxique | Charge chimique | missiles_chimiques, munition_modulaire, +chimie_robotisee | interdite par tous ceux qui en ont [masse=120 degats=300 famille=toxique politique=chimique prises=2]
@@ -72,5 +76,6 @@ U | cerveau_final | Guidage final | guidage_terminal, +decision_machine, +reseau
 U | cerveau_tenace | Seconde chance | seconde_passe, +reseau_tir | sait rater, et le savoir à temps [masse=30 passes=1]
 U | fantomes | Fantômes de missile | aides_penetration, +leurres_calibres, +leurres_algorithmes | voyagent avec lui [masse=25 leurres=2]
 U | jets_froids | Jets de gaz froid | propulseurs_gaz_froid, munition_modulaire, +electrothermique | il se poste et se tourne sans une étincelle [masse=25 gaz=1000]
+U | coeur_veille | Cœur de veille | munition_modulaire, batterie_nucleaire/demarrage_froid | un an dans le noir, et il se souvient encore de l'heure [masse=20 veille=360]
 U | peinture_munition | Peinture absorbante | peinture_absorbante, munition_modulaire, +films_minces | noire au radar, tant que rien ne brûle dessous [masse=8 furtif=250]
 U | peau_munition | Peau furtive | missile_discret, +revetement_large_bande | le radar l'aperçoit, puis doute [masse=30 furtif=500]

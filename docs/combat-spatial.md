@@ -37,7 +37,7 @@ Le **suivi des armes** partage les mêmes canaux : pour nos missiles, contre les
 
 ## L'élan des armes
 
-- **Missile.** La moitié de ses dégâts vient de sa charge, l'autre de sa masse et du carré de sa vitesse d'arrivée. La référence est de 300 kg à 45 km/s ; le plafond est le double. Une charge nucléaire ne dépend pas de l'élan. Une charge chimique peut partir trop tôt, et s'étaler, ou trop tard, et ne rien toucher : voir [le système de combat](systeme-de-combat.md).
+- **Missile.** La moitié de ses dégâts vient de sa charge, l'autre de sa masse et du carré de sa vitesse d'arrivée. La référence est le dernier étage du missile de série, 210 kg à vide, à 27 km/s : les vaisseaux se croisent à 25, le missile ajoute le reste. Le plafond est le double. Une charge nucléaire ne dépend pas de l'élan. Une charge chimique peut partir trop tôt, et s'étaler, ou trop tard, et ne rien toucher : voir [le système de combat](systeme-de-combat.md).
 - **Obus.** Sa vitesse s'ajoute à celle à laquelle la cible vient à sa rencontre. Un canon frappe donc plus fort en se croisant qu'en poursuivant. Un laser n'y gagne rien.
 
 ## Notre blindage
@@ -90,7 +90,7 @@ Bataille pure, douze parties, huit drones, douze tubes, jusqu'à 117 missiles en
 
 - La suite prévue est dans [l'analyse du système de combat](systeme-de-combat.md).
 - L'adversaire « groupe de drones » vole encore d'un bloc. Ses suiveurs, eux, sont séparés.
-- Un drone construit n'a que 1 à 7 km/s de réserve. Dans la carrière, il agit à quelques centaines de km du bord : il escorte, regarde de côté, ou frappe un ennemi qui passe tout près. Il ne va pas chercher un vaisseau à 20 000 km.
+- Un drone construit n'a que 1 à 4 km/s de réserve. Dans la carrière, il agit à quelques centaines de km du bord : il escorte, regarde de côté, ou frappe un ennemi qui passe tout près. Il ne va pas chercher un vaisseau à 20 000 km.
 - Nous sommes seuls à nous battre : ni vaisseau allié armé, ni cargo qui se défend. L'escorte que l'ONU donne pour une mission dans l'inconnu (voir [Le renseignement](renseignement.md)) retire des renforts à l'adversaire, sans paraître à l'écran. Les adversaires ne coordonnent pas encore l'arrivée de leurs salves.
 - Les tourelles adverses ne visent que nous, jamais les cargos.
 - Les armes ne tirent pas encore sur la batterie : seuls les capteurs en dépendent.

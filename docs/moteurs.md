@@ -19,6 +19,8 @@ En jeu :
 | Explosions | des charges jetées derrière | l'énergie de la charge, la part récupérée, ce que la plaque encaisse | mieux : une plaque large attrape plus de plasma |
 | Voiles et faisceaux | le Soleil ou un émetteur | poussée = puissance ÷ vitesse du faisceau, deux fois | une voile solaire, oui ; dans un faisceau, non, elle partage la même lumière |
 
+Les drones et les missiles passent par le même calcul, à leur taille (`objets/moteurs.py`). Dans `objets/donnees/`, une pièce dit seulement `procede=propulseur_solide:poudre` : sa masse et ce modèle donnent le reste, et les technologies y changent les mêmes composants que sur un vaisseau. Un missile taille sa poudre pour brûler six fois plus vite (`vif=6`) : la poussée est six fois plus forte et six fois plus brève, le jet ne change pas.
+
 Une règle vaut pour tous : **puissance du jet = poussée × vitesse du jet ÷ 2**. À puissance égale, pousser deux fois plus fort veut dire jeter deux fois moins vite, donc brûler quatre fois plus par seconde.
 
 ## Des versions par dizaines

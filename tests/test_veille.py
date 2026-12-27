@@ -10,7 +10,7 @@ from objets.catalogue import OBJETS
 from .test_espace import BORD, bataille, calme
 from vaisseau import espace as E
 from vaisseau import veille as V
-from vaisseau.arsenal import MISSILES, SEC, arme, elan_missile, elan_obus
+from vaisseau.arsenal import MISSILES, CHOC, SEC, arme, elan_missile, elan_obus
 from vaisseau.combat3d import Combat3D
 from vaisseau.moteur import OrdreInvalide
 from vaisseau.partie_hybride import PartieHybride
@@ -229,10 +229,10 @@ class ContreMesures(unittest.TestCase):
 class Elan(unittest.TestCase):
     def test_la_vitesse_fait_les_degats(self):
         m = {"famille": "missile", "sec": SEC}
-        self.assertAlmostEqual(elan_missile(m, 45), 1)
-        self.assertLess(elan_missile(m, 20), .7)
+        self.assertAlmostEqual(elan_missile(m, CHOC), 1)
+        self.assertLess(elan_missile(m, 12), .7)
         self.assertEqual(elan_missile(m, 500), 2)
-        self.assertGreater(elan_missile({**m, "sec": 2 * SEC}, 45), 1)
+        self.assertGreater(elan_missile({**m, "sec": 2 * SEC}, CHOC), 1)
         self.assertEqual(elan_missile({"famille": "souffle"}, 5), 1)      # une charge nucléaire n'a pas besoin d'élan
         self.assertTrue(all("sec" in x for k, x in MISSILES.items() if k not in E.SERIE))
 

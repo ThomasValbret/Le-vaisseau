@@ -938,7 +938,7 @@ class Fenetre(QMainWindow):
             return
         self._label(l, f"Missile {p['nom']} : " + (", ".join(x["nom"] for x in p["pieces"]) or "aucune pièce"), True)
         b = p["bilan"]
-        self._label(l, p["probleme"] or f"{b['prises']} places sur {b['places']}, {b['masse']} kg, {b['acceleration']} g, réserve de {b['reserve']} km/s, dégâts {b['degats']} × {b['tetes']}, {b['supplement']} crédits de plus que le missile de série.")
+        self._label(l, p["probleme"] or f"{b['prises']} places sur {b['places']}, {b['masse']} kg, {b['acceleration']} g, réserve de {b['reserve']} km/s en {len(b['etages'])} étage{'s' if len(b['etages']) > 1 else ''}, dégâts {b['degats']} × {b['tetes']}, {b['supplement']} crédits de plus que le missile de série.")
         self._bouton(l, "Poser une pièce", lambda: self.choix("Pièce", [(x["id"], f"{n} · {x['nom']} : {x['utile']}") for n, v in t["rayons"].items() for x in v], lambda k: dessin("poser", id=k)))
         if p["pieces"]:
             self._bouton(l, "Retirer une pièce", lambda: self.choix("Pièce", [(x["id"], x["nom"]) for x in p["pieces"]], lambda k: dessin("retirer", id=k)))

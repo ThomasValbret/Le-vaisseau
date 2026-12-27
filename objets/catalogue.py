@@ -5,7 +5,7 @@ Une ligne de donnees/ : type | identifiant | nom | technologies | usage [valeurs
 - type : voir TYPES. « X » cite un objet qui existe déjà ailleurs dans le jeu, sous la forme source:identifiant.
 - technologies : « a, b/c, +d » veut dire a, et b ou c ; d n'est pas nécessaire, mais l'améliore.
 - valeurs : des grandeurs du bord (technologies.catalogue.VAISSEAU, en %), du monde (MONDE, en points),
-  d'une personne (chantier.personnel) ou d'un drone (drones.py), selon le type.
+  d'une personne (chantier.personnel) ou d'un drone (drones.py), selon le type. Un moteur dit son procédé, jamais sa poussée : voir moteurs.py.
 """
 
 from dataclasses import dataclass, field
@@ -15,6 +15,8 @@ import re
 
 from technologies.bord import COMPRISE, UTILISEE
 from technologies.catalogue import TECHNOS
+
+from . import moteurs
 
 DONNEES = Path(__file__).parent / "donnees"
 # type : (nom, prix de base en crédits, composants, heures). Conventions de jeu, multipliées selon le palier.
@@ -28,10 +30,10 @@ LETTRES = dict(zip("SMPOHEADCTFUXK", TYPES))
 GENRES_ARME = ("cinetique", "faisceau", "missile", "essaim", "brouilleur", "intrusion")
 GENRES_DEFENSE = ("canon", "laser", "antimissile", "leurre", "bouclier", "blindage", "durcissement", "garde_ia")
 SUPPORTS = {"d": "drone", "b": "bord", "s": "station"}
-TEXTES = ("dans", "specialite", "place", "genre", "sur", "risque", "canal", "mode", "niveau", "chercheur", "famille", "politique", "support")   # valeurs qui ne sont pas des nombres
+TEXTES = ("dans", "specialite", "place", "genre", "sur", "risque", "canal", "mode", "niveau", "chercheur", "famille", "politique", "support", "procede")   # valeurs qui ne sont pas des nombres
 GAIN_VERSION, VERSION_MAX = 0.08, 5
 # Ce qu'une version n'améliore pas : poids, besoins, et ce qui décrit l'objet.
-FIXES = {"masse", "kw", "chaleur", "prises", "attaches", "longueur", "g_max", "passagers", "cadence", "portee", "munitions", "signature", "nombre", "vue", "emet", "porte", "emports", "places", "ergols_munition", "tetes", "vol", "champ", "nuit", "fumee", "mur", "watts", "mobile", "intime", "suppose", "lit", "chaud"}
+FIXES = {"masse", "kw", "chaleur", "prises", "attaches", "longueur", "g_max", "passagers", "cadence", "portee", "munitions", "signature", "nombre", "vue", "emet", "porte", "emports", "places", "ergols_munition", "tetes", "vol", "champ", "nuit", "fumee", "mur", "watts", "mobile", "intime", "suppose", "lit", "chaud", "etage", "etages", "vif", "duree"}
 CANAUX = ("thermique", "optique", "radar", "emissions", "sillage", "neutrinos")   # par où l'on se trahit, voir detection.py
 
 
@@ -82,7 +84,8 @@ class Objet:
                 return round(v * gain)                    # voir plus loin est le progrès d'un détecteur
             return v if k in FIXES or v < 0 else round(v * gain)
 
-        return {k: mieux(k, v) for k, v in self.valeurs.items()}
+        r = {k: mieux(k, v) for k, v in self.valeurs.items()}
+        return r | _moteur(self.valeurs, self.details, sues) if "procede" in self.details else r
 
     def sur(self, support):
         """L'arme ou la défense se monte-t-elle sur un « drone », le « bord » ou une « station » ?"""
@@ -99,6 +102,12 @@ def _valeurs(texte):
         if m := re.search(rf"\b{cle}=([^=\]]+?)(?=\s+[a-z_]+=|$)", codes) or re.search(rf"\b{cle}=([^=]+?)(?=\s+[a-z_]+=|$)", reste):
             details[cle] = m[1].strip()
     return usage.strip(), nombres, details
+
+
+def _moteur(v, d, sues=()):
+    """Ce que le modèle des moteurs dit d'une pièce de cette masse : poussée (N), vitesse du jet (m/s), durée au plus (s), et le courant s'il en faut."""
+    r = moteurs.regime(d["procede"], v["masse"] / 1000, sues, v.get("vif", 1))
+    return {"poussee": round(r["poussee"], 2 if r["poussee"] < 100 else None), "ejection": round(r["ejection"]), "duree": round(r["duree"])} | ({"kw": round(r["kw"])} if r["kw"] else {})
 
 
 def _camera(v, d):
@@ -118,6 +127,9 @@ def _lire():
                 raise ValueError(f"objet en double : {id_}")
             technos = [x.strip() for x in technos.split(",")]
             usage, nombres, details = _valeurs(texte)
+            if "procede" in details:
+                nombres |= _moteur(nombres, details)
+                technos += [f"+{t}" for t in sorted(moteurs.besoins(details["procede"])) if t not in {x.strip("+") for x in technos}]
             if lettre == "K":
                 details["camera"] = _camera(nombres, details)
             objets[id_] = [id_, nom, LETTRES[lettre], tuple(tuple(x.split("/")) for x in technos if x[0] != "+"), [x[1:] for x in technos if x[0] == "+"], usage, nombres, details]

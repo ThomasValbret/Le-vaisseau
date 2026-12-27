@@ -3,6 +3,7 @@
 import unittest
 
 from chantier.vaisseau import Interdit
+from objets.drones import Refus
 from objets.catalogue import TECHNOS
 from objets.munitions import JET, MODELES, TOURNER, Munition
 from vaisseau import arsenal, espace, missiles
@@ -47,6 +48,19 @@ class Table(unittest.TestCase):
     def test_un_autre_corps_remplace_le_premier(self):
         p = missiles.dessiner({"nom": "M", "pieces": AIGUILLE}, "poser", {"id": "corps_long"}, TOUT)
         self.assertEqual([x for x in p["pieces"] if x.startswith("corps")], ["corps_long"])
+
+    def test_un_etage_s_ajoute_sans_remplacer_le_moteur(self):
+        p = missiles.dessiner({"nom": "M", "pieces": AIGUILLE}, "poser", {"id": "etage_poudre"}, TOUT)
+        self.assertEqual(sorted(p["pieces"]), sorted([*AIGUILLE, "etage_poudre"]))
+        nu, deux = Munition(AIGUILLE, ()), Munition(p["pieces"], ())
+        self.assertGreater(deux.reserve, 1.7 * nu.reserve)
+        self.assertEqual((deux.seche, len(deux.vol)), (nu.seche, 2))
+        with self.assertRaises(Refus):                       # un corps court n'en pousse qu'un
+            Munition([*p["pieces"], "etage_poudre"], ())
+
+    def test_les_technologies_ameliorent_la_poudre(self):
+        jet = lambda sues: Munition(AIGUILLE, sues).vol[0][2]
+        self.assertTrue(2.7 < jet(()) < jet(TOUT) < 3.5)     # l'énergie d'une poudre a une limite
 
     def test_chaque_piece_pese(self):
         nu, charge = Munition(AIGUILLE, ()), Munition([*AIGUILLE, "peau_munition"], ())

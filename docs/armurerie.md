@@ -42,6 +42,9 @@ Code : `chantier/munitions.py`.
 Code : `Salve`, dans `vaisseau/espace.py`. Ce qui le guide, ce qui le trompe et ce que vaut son élan : [combat-spatial.md](combat-spatial.md).
 
 - **Lois.** Un missile part avec l'élan du vaisseau et le garde. La même poussée porte une masse qui fond : plus il a brûlé, plus il accélère. Il ne pousse que là où pointe son nez, et met 24 secondes à se retourner sur ses jets de gaz froid. Passé au large, il revient s'il lui reste de quoi annuler son élan.
+- **Étages.** Le missile de série pèse 1,8 t et part sur deux étages à poudre. Le premier brûle, se décroche, et l'autre termine : 6 km/s en tout, à ajouter à l'élan du vaisseau. Pour comparer, un SM-3 IIA de 2026 pèse 1,5 t et atteint 4,5 km/s.
+- **Portée utile.** Il n'y en a pas de fixe : tout dépend de ce que la cible peut faire pendant le vol. Un gros vaisseau lent se tire à 45 000 km. Un petit engin qui pousse à 1 g s'écarte de 6 km/s en dix minutes : il faut attendre qu'il soit plus près. L'officier de tir et l'adversaire font le même calcul (`besoin` et `bon_moment`), et n'ordonnent un sprint que si la cible n'a plus le temps de s'écarter.
+- **Dosage.** En croisière, le missile brûle la moitié de sa réserve au plus, et moins si la cible est vive : il garde de quoi la suivre.
 - **Quatre départs.** Sprint et croisière sont largués, puis se tournent et s'allument. Le tir direct part tout de suite, chauffe davantage le bord, et demande que la cible soit à moins de 20 degrés de la proue, ou un **lanceur orientable** : posé au chantier, il pointe ses deux tubes où l'on veut, sans tourner le vaisseau. Il demande les tourelles à poursuite rapide. À froid, rien ne s'allume avant l'ordre.
 - **Se poster.** Une salve éteinte peut s'écarter une fois, d'un souffle de gaz. Allumée loin du vaisseau, elle prend la défense adverse de côté ou à revers, jusqu'à la moitié en moins. L'autre peut la remarquer en deçà de 5 000 km, bien moins si elle est furtive.
 - **Minuterie.** Un missile que plus personne ne guide se détruit 60 secondes après l'impact prévu ; le délai se règle de 10 à 900. Éteint, il attend dix minutes.
@@ -52,7 +55,10 @@ Code : `Salve`, dans `vaisseau/espace.py`. Ce qui le guide, ce qui le trompe et 
 
 - Chaque pièce pèse. La table donne tout de suite l'accélération, la réserve de vitesse, les dégâts et le prix, ou dit ce qui manque.
 - Les **jets de gaz froid** doublent l'écart que prend un missile éteint, et il se retourne plus vite. Avec la **peau furtive** ou la **peinture absorbante**, plus légère et moins efficace, c'est le missile à déposer à froid.
+- Un corps court pousse un **étage**, un corps long deux, un corps lourd trois. Un étage ne prend pas de place dedans : il s'accroche derrière, brûle, puis se décroche avec son enveloppe vide. À poudre, il pousse très fort un quart de minute ; à liquides, il pousse moins et va plus loin.
+- Les moteurs chimiques, à poudre ou à liquides, sont la règle. L'étage à fusion a cinq fois plus de réserve, mais pousse à un centième de g : il ne sert qu'aux tirs très lointains.
 - Un dessin gardé se charge en soute contre un supplément sur le missile de série. Débarqué, il est repris à moitié prix. L'armurier n'en charge jamais de lui-même.
+- Un **cœur de veille** garde le missile en état pendant un an, au lieu de quatre jours : c'est la pièce des [tirs lointains](tirs-lointains.md).
 - Ceux qui sont tirés sont perdus. Tant qu'il en reste à bord, leur dessin ne s'efface pas.
 - Il s'accroche aussi à un drone, à l'atelier des drones.
 

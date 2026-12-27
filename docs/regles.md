@@ -80,7 +80,7 @@ Au retour, les brèches, les blessés, les morts, les stocks vides et les rancun
 1. **Approcher.** Un vaisseau garde son élan : freiner prend autant de temps qu'accélérer. Le cap choisi tôt décide de qui pourra tirer, et de qui pourra encore fuir.
 2. **Identifier.** Les signaux mettent du temps à arriver. On voit l'ennemi là où il était, et il peut se faire passer pour un autre.
 3. **Tirer par salves.** Les missiles portent loin mais sont comptés. Une salve doit être assez dense pour saturer la défense adverse. À courte portée, les armes à énergie sont dévastatrices pour les deux camps.
-4. **Se défendre par couches.** Brouillage, puis leurres, puis antimissiles, puis tir rapproché. Tourner le vaisseau choisit le flanc exposé. Le détail des capteurs, du brouillage et des leurres est dans [combat-spatial.md](combat-spatial.md).
+4. **Se défendre par couches.** Brouillage, puis leurres, puis antimissiles, puis tir rapproché. Tourner le vaisseau choisit le flanc exposé. Le détail des capteurs, du brouillage et des leurres est dans [combat-spatial.md](combat-spatial.md). On peut aussi tirer sur un vaisseau que l'on n'atteindra que dans des semaines : [tirs-lointains.md](tirs-lointains.md).
 5. **Encaisser.** Pas de barre de vie : un impact touche un module et ceux qui s'y trouvent. Le capitaine arbitre entre réparer, soigner et continuer à tirer.
 6. **Rompre ou se rendre.** Fuir, négocier et se rendre sont de vraies issues, avec des suites diplomatiques.
 

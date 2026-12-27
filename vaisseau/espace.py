@@ -24,7 +24,7 @@ from . import pesee as P
 from . import scenario as S
 from . import missiles as MI
 from .adversaires import BLINDAGE_SUIVEUR, Adversaires
-from .arsenal import DEGATS, EJECTION, JET, CONTACT, FUSEE, MISSILE, MISSILES, SERIE, TOURNER, arme, charger, choisir_tourelles, conduite, eclatement, elan_missile, elan_obus, monture, permis
+from .arsenal import DEGATS, JET, CONTACT, FUSEE, MISSILE, MISSILES, SERIE, TOURNER, arme, charger, choisir_tourelles, conduite, eclatement, elan_missile, elan_obus, monture, permis
 from .combat import BROUILLE, CYBERS, IAS, MISSIONS, PIRATAGES, Combat
 from .escadrille import GROUPES, Escadrille
 from .mobile import Mobile
@@ -58,12 +58,12 @@ GARDE = 60               # secondes pendant lesquelles un ordre forcé du capita
 # part de la réserve brûlée au départ.
 REGIMES = {
     "sprint": {"nom": "sprint", "part": 95, "texte": "tout brûler d'un coup : vite sur place, mais plus rien pour corriger. De loin, il se laisse éviter."},
-    "croisiere": {"nom": "croisière", "part": 55, "texte": "brûler la moitié, courir sur l'élan, garder le reste pour l'arrivée."},
+    "croisiere": {"nom": "croisière", "part": 55, "texte": "brûler la moitié au plus, courir sur l'élan, garder de quoi le suivre s'il s'écarte."},
     "direct": {"nom": "tir direct", "part": 55, "texte": "chauffer dans le tube et partir droit devant, sans largage ni demi-tour. Il faut que la proue le regarde, ou un lanceur orientable."},
     "froid": {"nom": "à froid", "part": 0, "texte": "sortir sans allumer, dériver sans se montrer, et partir sur ordre ou avec la salve suivante."},
 }
 EMPLOIS = {"attaque": "sur lui", "defense": "contre les missiles", "cesse": "cesse le feu"}
-CONTRE = {"portee": 8000, "vitesse": 40, "cadence": 8}      # contre-missiles
+CONTRE = {"portee": 8000, "vitesse": 8, "cadence": 8}      # contre-missiles
 CAPS = {
     "ecart": {"nom": "ouvrir la distance", "texte": "pousser en travers pour passer plus loin de lui"},
     "approche": {"nom": "resserrer", "texte": "pousser en travers pour passer au plus près"},
@@ -147,6 +147,37 @@ def croisement(a, b):
     return t, hypot(dx + vx * t, dy + vy * t)
 
 
+DEROBE = .7               # part de l'élan que la cible peut se donner et que le missile doit rattraper, car il corrige toujours en retard
+VOLS = tuple(60 * 1.05 ** i for i in range(93))        # secondes : les durées de vol essayées, d'une minute à une heure et demie
+
+
+def besoin(tireur, cible, acc):
+    """km/s qu'il faut à un missile pour toucher : ce qui manque à l'élan du tireur pour aller où sera la cible, et ce qu'elle
+    peut faire pour n'y être pas. acc : sa poussée, km/s². De trop loin elle a le temps de s'écarter ; de trop près, c'est l'angle qui coûte."""
+    return min(depart + suite for depart, suite in plans(tireur, cible, acc))
+
+
+def plans(tireur, cible, acc):
+    """[(km/s à donner en partant, km/s à garder pour le suivre)], du vol le plus court au plus long."""
+    dx, dy, vx, vy = tireur.vers(cible)
+    return [(hypot(dx / t + vx, dy / t + vy), DEROBE * acc * t) for t in sorted((*VOLS, max(VOLS[0], croisement(tireur, cible)[0])))]
+
+
+def bon_moment(tireur, cible, acc, dv, attente):
+    """Tirer maintenant, ou se laisser porter `attente` secondes de plus ? Vrai si le missile a de quoi, ou si ce sera pire après."""
+    n = besoin(tireur, cible, acc)
+    dx, dy, vx, vy = tireur.vers(cible)
+    return n <= .8 * dv or n <= besoin(tireur, Mobile(tireur.x + dx + vx * attente, tireur.y + dy + vy * attente, cible.vx, cible.vy), acc)
+
+
+def trop_pres(tireur, cible, acc, dv):
+    """Tout brûler d'un coup, est-ce sans risque ? Oui si la cible n'a pas le temps de s'écarter de plus que ce qui restera pour corriger."""
+    dx, dy, vx, vy = tireur.vers(cible)
+    d, part = hypot(dx, dy) or 1e-6, REGIMES["sprint"]["part"] / 100
+    v = part * dv - (dx * vx + dy * vy) / d
+    return v > 0 and DEROBE * acc * d / v <= (1 - part) * dv
+
+
 class Salve(Mobile):
     """Des missiles qui volent ensemble. Ils gardent leur élan, s'allègent en brûlant, et ne poussent que là où pointe leur nez."""
 
@@ -158,9 +189,9 @@ class Salve(Mobile):
         self.tourner = max(MISSILES[k].get("tourner", TOURNER) for k in charge)
         self.id, self.camp, self.charge, self.regime, self.chance, self.guides = id_, camp, dict(charge), regime, chance, guides
         n = max(1, sum(charge.values()))
-        moyenne = {c: sum(MISSILES[k][c] * q for k, q in charge.items()) / n for c in ("acc", "dv", "eclate")}
-        self.depart, self.dv, self.eclate = min(MISSILES[k]["acc"] for k in charge), min(MISSILES[k]["dv"] for k in charge), moyenne["eclate"]
-        self.ejection = min(MISSILES[k].get("ejection", EJECTION) for k in charge)
+        self.eclate = sum(MISSILES[k]["eclate"] * q for k, q in charge.items()) / n
+        lent = min(charge, key=lambda k: MISSILES[k]["dv"])          # tous s'accordent sur celui qui va le moins vite
+        self.etages, self.dv = MISSILES[lent]["etages"], MISSILES[lent]["dv"]
         self.reserve = self.dv
         self.bruler = self.dv * REGIMES[regime]["part"] / 100
         self.vivants = [k for k, q in charge.items() if MISSILES[k]["tetes"] for _ in range(q)]
@@ -176,8 +207,14 @@ class Salve(Mobile):
 
     @property
     def acc(self):
-        """La même poussée porte une masse qui fond avec ses ergols : plus il a brûlé, plus il accélère."""
-        return self.depart * exp((self.dv - self.reserve) / self.ejection)
+        """km/s². La même poussée porte une masse qui fond avec ses ergols : plus il a brûlé, plus il accélère. Puis l'étage vide se décroche."""
+        brule = self.dv - self.reserve
+        for reserve, depart, jet in self.etages[:-1]:
+            if brule < reserve - 1e-6:
+                return depart * exp(brule / jet)
+            brule -= reserve
+        _, depart, jet = self.etages[-1]
+        return depart * exp(max(0, brule) / jet)
 
     def allumee(self):
         return self.bruler > 0.01 or self.retour
@@ -185,6 +222,12 @@ class Salve(Mobile):
     def allumer(self, regime):
         self.regime, self.attend = regime, 0
         self.bruler = min(self.reserve, self.dv * REGIMES[regime]["part"] / 100)
+
+    def doser(self, cible, acc):
+        """Ne pas brûler au départ ce qu'il faudra pour suivre une cible qui peut pousser de acc km/s² : le plan le plus rapide qui laisse de quoi, sinon le moins cher."""
+        if self.regime in ("croisiere", "direct"):
+            p = plans(self, cible, acc)
+            self.bruler = min(self.bruler, next((depart for depart, suite in p if depart + suite <= .8 * self.reserve), min(p, key=sum)[0]))
 
     def ecarter(self, cible, cote):
         """Un souffle de gaz froid, en travers : de quoi se poster ailleurs que le vaisseau. Rien ne s'allume."""
@@ -513,7 +556,7 @@ class Bataille(Adversaires, Veille, Regards, Escadrille, Combat):
                 s.ecarter(self._cible_de_salve(s), 1 if cote == "gauche" else -1)
                 self._noter(f"Salve {s.id} : un souffle de gaz froid, elle dérive par la {cote}.")
             else:
-                s.allumer("croisiere")
+                self._partir(s, "croisiere")
                 self._noter(f"Salve {s.id} : allumée de là où elle est.")
         elif pupitre == "tir" and o.get("allumer"):
             if not any(s.camp == "nous" and s.regime == "froid" for s in self.salves):
@@ -613,6 +656,7 @@ class Bataille(Adversaires, Veille, Regards, Escadrille, Combat):
         self.chaleur = clamp(self.chaleur + (40 if regime == "direct" else 25) * nb)      # chauffé dans le tube, il nous en laisse une part
         s = Salve(f"V{self._tirees}", "nous", self.nous, charge, regime, self.chances()["missile"], self._guides(), None if pointe else self.nez)
         s.adv = self._a
+        s.doser(self._cible_de_salve(s), self.acc_lui)
         self.salves.append(s)
         self._noter(f"Salve {s.id} : {nb} missile{'s' if nb > 1 else ''}, {REGIMES[regime]['nom']}" + (f", vers le {self._nommer(self._a)}." if self.plusieurs else "."))
         if regime != "froid":
@@ -647,6 +691,11 @@ class Bataille(Adversaires, Veille, Regards, Escadrille, Combat):
             self._noter(f"Salve {s.id} : plus personne ne la guide, elle se détruit.")
         return True
 
+    def _partir(self, s, regime):
+        s.allumer(regime)
+        with self._sur(s.adv or self._a):
+            s.doser(self._cible_de_salve(s), self.acc_lui)
+
     def _allumer(self, avec):
         """Les salves qui attendaient à froid partent, réglées pour arriver avec la plus lente."""
         attente = [s for s in self.salves if s.camp == "nous" and s.regime == "froid" and (s.gaz or not avec)]     # celle qu'on a postée à l'écart attend son propre ordre
@@ -656,9 +705,9 @@ class Bataille(Adversaires, Veille, Regards, Escadrille, Combat):
         ailleurs = [s for s in attente if s.adv is not base.adv]                 # celles-là visent quelqu'un d'autre
         attente = [s for s in attente if s.adv is base.adv]
         if not avec:
-            base.allumer("croisiere")
+            self._partir(base, "croisiere")
         for s in [s for s in attente if s.distance(base) > 300 or not s.gaz]:   # postée ailleurs : elle part de là où elle est
-            s.allumer(base.regime if base.regime != "direct" else "croisiere")
+            self._partir(s, base.regime if base.regime != "direct" else "croisiere")
             attente.remove(s)
             self._noter(f"Salve {s.id} : elle s'allume de son côté.")
         for s in attente:  # une seule salve pour la défense d'en face, et pour nos guidages
@@ -767,6 +816,8 @@ class Bataille(Adversaires, Veille, Regards, Escadrille, Combat):
         utiles = {c: n for c, n in self.soute.items() if n and MISSILES[c]["degats"] and not MISSILES[c].get("politique")}  # celles-là, le capitaine seul
         if not prets or not utiles or self.piste_lui or self.chaleur > 800 or d > OUVERTURE or (t == 0 and d > 25_000):
             return None
+        if not bon_moment(self.nous, self.cible(), self.acc_lui, min(MISSILES[c]["dv"] for c in utiles), self.recharge):
+            return None                          # il aurait le temps de se dérober
         attente = [s for s in self.salves if s.camp == "nous" and s.regime == "froid" and s.adv is self._a]
         deja = sum(len(s.vivants) for s in attente)
         besoin = self.defense() + 2
@@ -789,7 +840,7 @@ class Bataille(Adversaires, Veille, Regards, Escadrille, Combat):
         encore = sum(utiles.values()) >= prets and t > 2 * self.recharge
         if not suffit and n + deja < besoin and encore and len(attente) < 3:
             return {"charge": charge, "regime": "froid"}, f"{_dire(charge)}, à froid", f"Sa défense en arrête {self.defense()} à la fois. Je les garde dehors, pour partir à plus nombreux."
-        regime = "sprint" if d < 12_000 else "croisiere"
+        regime = "sprint" if trop_pres(self.nous, self.cible(), self.acc_lui, min(MISSILES[c]["dv"] for c in charge)) else "croisiere"
         return {"charge": charge, "regime": regime}, f"{_dire(charge)}, {REGIMES[regime]['nom']}" + (f", avec les {deja} qui attendent" if deja else ""), "De si près, il n'aura pas le temps d'esquiver." if regime == "sprint" else "La salve est assez grosse pour déborder sa défense."
 
     def _conseiller_a_plusieurs(self):
@@ -1110,7 +1161,7 @@ class Bataille(Adversaires, Veille, Regards, Escadrille, Combat):
         d = hypot(dx, dy)
         v = -(dx * vx + dy * vy) / d if d else 0
         # Plus il arrive vite, plus il est dur à croiser ; plus il lui reste de réserve, plus il se dérobe.
-        chance = chance * (ECHELLE - s.gene) / ECHELLE * min(1, 55 / max(20, v)) * (1 - .25 * min(1, s.reserve / 25))
+        chance = chance * (ECHELLE - s.gene) / ECHELLE * min(1, 55 / max(20, v)) * (1 - .25 * min(1, s.reserve / 3.3))
         for i in range(n):
             self.contres.append((self.t + max(2, round(d / (CONTRE["vitesse"] + max(0, v)))), s, camp, int(chance), f"{self.t}:{i}" if camp == "nous" or not self._a.n else f"{self._a.id}{self.t}:{i}"))
 
@@ -1140,7 +1191,7 @@ class Bataille(Adversaires, Veille, Regards, Escadrille, Combat):
                     self._noter(f"Salve {s.id} : elle cherche une cible qui n'est plus là.")
                 return
         if s.zem > RAYON * 5 and not s.eclate and s.reserve <= .05 or s.zem > 400:
-            self._noter(f"Salve {s.id} : à bout de réserve, elle passe à {s.zem:,.0f} km.".replace(",", " "))
+            self._noter(f"Salve {s.id} : à bout de réserve, elle passe à " + f"{s.distance(vise):,.0f} km.".replace(",", " "))
             return
         if not vrais:
             self._noter(f"Salve {s.id} : rien ne passe.")
@@ -1354,6 +1405,8 @@ class Bataille(Adversaires, Veille, Regards, Escadrille, Combat):
         if len(prets) < len(self.tubes_lui) or self.f["missiles"] <= 0 or d > OUVERTURE or (not t and d > 20_000):
             return
         # Des salves pleines, des échos au milieu : ce qu'il a de mieux à faire, et rien qu'il sache de nous en secret.
+        if not bon_moment(self.eux, self.piste_nous or self.nous, self.acc_nous, MISSILES[self._son_missile()]["dv"], self.f["recharge"]):
+            return
         n = min(len(prets), self.f["missiles"]) - (self.controle >= BROUILLE)
         if n <= 0:
             return
@@ -1366,9 +1419,10 @@ class Bataille(Adversaires, Veille, Regards, Escadrille, Combat):
             self.tubes_lui[i] = self.t + self.f["recharge"] * (ECHELLE + self.sourd) // ECHELLE
         self.f["missiles"] -= n
         self.chaud_lui += 30 * n
-        s = Salve(f"{self._a.id}{self._salves_lui}", "ennemi", self.eux, charge, "sprint" if d < 10_000 else "croisiere", 0, 99)
+        s = Salve(f"{self._a.id}{self._salves_lui}", "ennemi", self.eux, charge, "sprint" if trop_pres(self.eux, self.piste_nous or self.nous, self.acc_nous, min(MISSILES[c]["dv"] for c in charge)) else "croisiere", 0, 99)
         s.adv = self._a
         self._choisir_but(s)
+        s.doser(self._pour(s), self.acc_nous)
         self.salves.append(s)
         self._le_revoir()
 

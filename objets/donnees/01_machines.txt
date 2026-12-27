@@ -47,11 +47,11 @@ E | pile_quartier | Pile de quartier | fission_compacte, +cogeneration | chauffe
 E | mur_accumulateurs | Mur d'accumulateurs | batteries_solides, +volants_inertie, +stockage_smes | passe la nuit lunaire [prosperite+1] dans=pile
 E | rail_guide | Rail à lévitation | catapulte_electromagnetique, +aimants_haute_temperature | accélère sans contact [couts-1] dans=catapulte
 E | table_gravite | Table des assistances | assistance_gravitationnelle, +navigation_pulsars | quel monde passe quand, pour cent ans [couts-1] dans=gare
-C | tuyere_chimique | Moteur chimique vif | vectorisation, +ergols_denses | poussée brutale, réserve courte [masse=160 poussee=120000 ejection=4500 chaleur=40 kw=2]
-C | tuyere_nucleaire | Moteur nucléaire thermique | nucleaire_thermique, +alliage_refractaire, +moteur_eau_lourde_ouvert | deux fois plus sobre, bien plus lourd [masse=1800 poussee=220000 ejection=9000 chaleur=250 kw=5]
-C | tuyere_plasma | Moteur à plasma de drone | plasma, +tuyere_magnetique, +postcombustion_plasma | endurance avant tout [masse=300 poussee=9000 ejection=30000 chaleur=350 kw=150]
-C | tuyere_pulsee | Micro-moteur pulsé | fusion_pulsee, +fusion_inertielle, +cibles_fusion, +fusion_pilotee_ia | aucun corps humain n'y survivrait [masse=1500 poussee=400000 ejection=60000 chaleur=900 kw=60]
-C | tuyere_antimatiere | Moteur amorcé à l'antimatière | propulsion_antimatiere, +piegeage_antimatiere | un drone que rien ne rattrape [masse=700 poussee=500000 ejection=120000 chaleur=1100 kw=80 signature=200]
+C | tuyere_chimique | Moteur chimique vif | vectorisation, +ergols_denses | poussée brutale, réserve courte [masse=160 procede=moteur_chimique:methane chaleur=40 kw=2]
+C | tuyere_nucleaire | Moteur nucléaire thermique | nucleaire_thermique, +alliage_refractaire, +moteur_eau_lourde_ouvert | deux fois plus sobre, bien plus lourd [masse=1800 procede=moteur_nucleaire:particules chaleur=250 kw=5]
+C | tuyere_plasma | Moteur à plasma de drone | plasma, +tuyere_magnetique, +postcombustion_plasma | endurance avant tout [masse=300 procede=moteur_plasma:dense@1 chaleur=350 kw=150]
+C | tuyere_pulsee | Micro-moteur pulsé | fusion_pulsee, +fusion_inertielle, +cibles_fusion, +fusion_pilotee_ia | il pousse à peine, mais il pousse des jours [masse=1500 procede=moteur_pulse:laser@2 chaleur=900 kw=60]
+C | tuyere_antimatiere | Moteur amorcé à l'antimatière | propulsion_antimatiere, +piegeage_antimatiere | un drone qui a toujours de quoi repartir [masse=700 procede=moteur_antimatiere:gaz@1 chaleur=1100 kw=80 signature=200]
 C | voile_drone | Voile de freinage | voile_magnetique | freine sans ergols, se voit de loin [masse=180 poussee=300 ejection=900000 chaleur=5 kw=30 signature=80]
 C | reservoir_drone | Réservoir de drone | ergols_optimises, +ergols_denses | tout est là, ou rien [masse=60 ergols=700]
 C | grand_reservoir | Grand réservoir | ergols_denses | pour aller loin, ou ravitailler les autres [masse=200 ergols=3000 prises=2]
