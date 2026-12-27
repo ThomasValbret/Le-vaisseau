@@ -22,6 +22,7 @@ from . import parois as PA
 from . import transferts as TF
 from . import propulsions as PR
 from . import puits as PU
+from . import evasion as EV
 from . import quarts as Q
 from math import atan2, ceil, inf, log, pi, radians, sin, sqrt
 
@@ -130,6 +131,32 @@ def capacite_oxygene(c):
     return float(v.somme("oxygene")) if CD.actif(v, "oxygene") else OXYGENE * v.nombre("recycleur")
 
 
+ELECTROLYSE = 5.4    # kg d'oxygène par jour et par recycleur d'air : le rythme normal de l'appareil de la Station spatiale internationale
+EAU_PAR_KG = 1.125   # litres d'eau pour un kilo d'oxygène ; l'hydrogène part au vide
+EAU_GARDEE = 10      # jours de boisson que l'on ne touche pas : la soif tue aussi
+
+
+def _eau_a_casser(c):
+    """Litres d'eau potable que l'on peut changer en oxygène sans donner soif."""
+    return max(0.0, EAU.etat(c)["propre"] - EAU.BOIRE * c.personnes() * EAU_GARDEE) if EAU.actif(c) else 0.0
+
+
+def _electrolyse(sim):
+    """kg d'oxygène par jour que les recycleurs d'air en marche savent tirer de l'eau."""
+    return ELECTROLYSE * sum(min(1.0, m.service) for m in sim.machines.values() if m.fiche.get("air"))
+
+
+def electrolyser(c):
+    """Un jour de bord : le recyclage perd un sixième de l'oxygène respiré, et l'eau du bord le remplace tant qu'il y en a."""
+    sim = getattr(c, "bord3d", None)
+    if sim is None or not c.mission or not CD.actif(c.vaisseau, "oxygene"):
+        return
+    kg = min(max(0.0, capacite_oxygene(c) - sim.stock("oxygene")), _electrolyse(sim), _eau_a_casser(c) / EAU_PAR_KG)
+    if kg > 0:
+        sim.stocks["oxygene"] = sim.stock("oxygene") + kg
+        EAU.etat(c, True)["propre"] -= kg * EAU_PAR_KG
+
+
 def renouveler_air(c):
     """À quai, le port remplit les bouteilles et change l'air des pièces qui le gardent. Une pièce vidée se remet en pression à part."""
     sim = getattr(c, "bord3d", None)
@@ -159,7 +186,12 @@ def autonomie_air(c):
         if sim.fuites[i]:
             perte += sum(sim.gaz[case]) * n * sim.fuites[i] * 86400 / (4 * n)
         mini = sim.gaz[case][1] * (1 - O_MIN / max(sim.o2(case), 1e-9))
-        jours = (max(0.0, mini) * n + (sim.stock("oxygene") if sim.zones_oxygene is None or i in sim.zones_oxygene else 0.0)) / perte if perte > 0 else inf
+        reserve = max(0.0, mini) * n
+        if sim.zones_oxygene is None or i in sim.zones_oxygene:
+            reserve += sim.stock("oxygene")
+            if CD.actif(c.vaisseau, "oxygene") and _electrolyse(sim) >= perte:
+                reserve += _eau_a_casser(c) / EAU_PAR_KG
+        jours = reserve / perte if perte > 0 else inf
         monte = (gens - recycle) * CO2_S * 86400
         if monte > 0:
             jours = min(jours, max(0.0, CO2_MORTEL - sim.co2(case)) / (monte / n * GAZ_R[2] * TEMP / VOLUME))
@@ -187,6 +219,10 @@ def marge_freinage(c):
         return None
     if (c.vie.get("solaire") or {}).get("spirale"):
         return elan_restant(c) / max(c.vie["solaire"]["spirale"]["reste"], 1.0)
+    if (c.vie.get("solaire") or {}).get("evasion") or (c.vie.get("solaire") or {}).get("porte"):
+        besoin = _reste_en_tournant(c)
+        if besoin is not None:
+            return elan_restant(c) / max(besoin, 1.0)
     if (c.vie.get("solaire") or {}).get("plongee") or c.mission["plan"].get("plongees"):
         besoin = _reste_a_donner(c)
         if besoin is not None:
@@ -198,7 +234,7 @@ def marge_freinage(c):
     if a > 0 and "passage" not in solaire and (solaire.get("arrivee") or 0.0) - t > 86400.0:
         for jours in (0, 5, 10, 20, 40):   # sans route pour ce jour-là, le pilote arrive un peu plus tard : ce n'est pas une panne d'ergols
             arrivee = solaire["arrivee"] + jours * 86400.0
-            port, vport = _port(c, c.mission["contenu"]["vers"], float(solaire.get("jour0") or c.jour) + arrivee / 86400.0)
+            port, vport = _but(c, solaire, arrivee)
             pousse = sum(TF.deux_poussees(tuple(solaire["position"]), tuple(solaire["vitesse"]), tuple(port), tuple(vport), arrivee - t, a)[:2])
             if pousse < inf:
                 reste = pousse * a
@@ -217,6 +253,13 @@ def _reserves(c):
     if "ergols" not in r:
         r["ergols"] = {k: float(v) for k, v in c.vaisseau.carburants().items()}
     return r
+
+
+def faire_les_pleins(c):
+    """Au départ, le port remplit les réservoirs. Sans cela, le plan comptait des pleins que le vaisseau n'avait plus."""
+    c.vie.setdefault("reserves", {})["ergols"] = {k: float(v) for k, v in c.vaisseau.carburants().items()}
+    if getattr(c, "bord3d", None) is not None:
+        _poser_ergols(c, c.bord3d)
 
 
 def _poser_ergols(c, sim):
@@ -324,7 +367,8 @@ def _garder_appoint(c):
     debits = {t: (k, float(prevu.get("jet", 1 / k)), *ergol) for t in types if k != 1.0 or ergol}
     if debits != sim.debits:   # autre poussée, autre heure d'arrivée
         sim.regler_debit(debits)
-        (c.vie.get("solaire") or {}).pop("arrivee", None)
+        if not (c.vie.get("solaire") or {}).get("evasion"):   # près d'une planète, on tient déjà compte de la poussée du moment
+            (c.vie.get("solaire") or {}).pop("arrivee", None)
 
 
 def _lance(c):
@@ -401,6 +445,8 @@ def suivre_vol(c, secondes):
         sim.vol._vitesse(tuple(vitesse))
     elif solaire.get("spirale"):
         _tourner(c, solaire, sim, float(secondes))
+    elif solaire.get("evasion"):
+        _evader(c, solaire, sim, float(secondes))
     elif solaire.get("plongee"):
         _frolant(c, solaire, sim, float(secondes))
     elif solaire.get("entraine"):
@@ -443,7 +489,7 @@ def _transfert(c, solaire, vers, a):
     solaire["mode"] = mode
 
     def but(h):
-        return DT.cible(solaire, h) if "passage" in solaire else _port(c, vers, jour0 + h / 86400.0)
+        return DT.cible(solaire, h) if "passage" in solaire else _but(c, solaire, h)
 
     elan = _lance(c)[0]
 
@@ -454,11 +500,11 @@ def _transfert(c, solaire, vers, a):
         return un, deux, dv, tuple(port), tuple(vport)
 
     if "arrivee" not in solaire:
-        prevu = max(float(c.mission.get("duree") or 0) * 86400.0, t + 3600.0)
+        prevu = max(float(c.mission.get("duree") or 0) * 86400.0 - _descente(solaire), t + 3600.0)
         droit = 2 * sqrt(norme(sub(tuple(but(t)[0]), pos)) / a)   # tout près du port, on ne passe pas des jours à dériver
         if droit < 86400.0:   # un moteur faible, lui, met des jours même de près : la date du plan décide
             prevu = min(prevu, t + max(3600.0, 4 * droit))
-        permis = 0.97 * _elan_du_pilote(c) / a
+        permis = 0.97 * (_elan_du_pilote(c) - _pour_la_porte(solaire)) / a
         tenables = [(x[0] + x[1], h) for i in range(1, 41) if (h := t + (prevu - t) * i / 40) and (x := essai(h))[0] + x[1] <= 0.98 * (h - t)]
         tenables = [x for x in tenables if x[0] <= permis] or tenables
         choix = min(tenables, key=lambda x: x[1]) if delegation_navigation(c) == "rapide" and tenables else min(tenables, default=(0, prevu))
@@ -537,6 +583,11 @@ def _rotation_de_route(c):
 
     Tournant à ce rythme, le vaisseau garde son cap tout seul. Sans cela, il le reprenait sans cesse, et chaque reprise se calcule."""
     solaire = c.vie.get("solaire") or {}
+    if solaire.get("evasion") and c.mission:
+        x, h = solaire["evasion"], 600.0
+        avant, apres = (EV.ici(x, x["donne"] + PLEIN * k * h * acceleration_disponible(c))[2] for k in (0, 1))
+        w, *axe = c.bord3d.vol.attitude
+        return qrot((w, *(-k for k in axe)), mul(cross(avant, apres), 1 / h))
     if not solaire.get("spirale") or not c.mission:
         return (0.0, 0.0, 0.0)
     terre = _terre_et_lune(c, solaire)[0]
@@ -562,6 +613,150 @@ def _tourner(c, solaire, sim, dt):
         solaire["finit"] = solaire["entraine"] = True   # à quai, le vaisseau suit son port autour de la Terre
     vol.position = tuple(lieu)
     vol._vitesse(tuple(vitesse))
+
+
+# --- Quitter une planète en tournant, et s'y arrêter de même ---------------------------------
+# Voir evasion.py. Trois morceaux : la sortie (`evasion`, sens 1), la route autour du Soleil, la descente (`evasion`, sens -1).
+# Pendant les deux premiers, `porte` retient la descente à venir, et `arrivee` est l'heure où elle commence, pas celle du port.
+def _descente(solaire):
+    """Secondes que prendra la descente vers le port, une fois la route finie. 0 si l'on va droit au port, ou si l'on descend déjà."""
+    return (solaire.get("porte") or {}).get("duree", 0.0)
+
+
+def _pour_la_porte(solaire):
+    """m/s à garder pour cette descente."""
+    return (solaire.get("porte") or {}).get("elan", 0.0)
+
+
+def _but(c, solaire, h):
+    """(place, vitesse) où la route doit mener le vaisseau à cette heure : le port, ou l'endroit où la descente commence."""
+    x, vers, jour = solaire.get("porte"), c.mission["contenu"]["vers"], float(solaire.get("jour0") or c.jour) + h / 86400.0
+    if not x:
+        return _port(c, vers, jour)
+    (place, vitesse), (q, w) = _port(c, EV.CENTRE.get(vers, vers), jour), EV.passage(x)
+    return add(tuple(place), q), add(tuple(vitesse), w)
+
+
+def _tournant(c, solaire, vers, a):
+    """Le début et la fin du voyage d'un moteur faible. Même réponse que _guidage, ou None si l'on vole autrement."""
+    x, prevu, t = solaire.get("evasion"), (c.mission.get("plan") or {}).get("tours"), float(solaire.get("secondes") or 0.0)
+    if x is None:
+        if not prevu or "passage" in solaire or solaire.get("entraine"):
+            return None
+        debut = "arrivee" not in solaire and t < 3600.0 and prevu.get("depart")
+        if debut or prevu.get("arrivee") and not solaire.get("porte") and not solaire.get("finit"):
+            _choisir_tours(c, solaire, vers, a, debut)
+        elif solaire.get("porte") and "arrivee" in solaire and solaire["arrivee"] - t < 120.0:
+            _descendre(c, solaire, vers)
+        x = solaire.get("evasion")
+        if x is None:
+            return None
+    fin = t + EV.secondes(x, PLEIN * a)
+    if x["sens"] < 0:
+        solaire["arrivee"] = fin
+    elif "arrivee" not in solaire:
+        solaire["arrivee"] = max(float(c.mission.get("duree") or 0) * 86400.0 - _descente(solaire), fin + 86400.0)
+    return "transfert", mul(EV.ici(x)[2], min(a, max(1e-9, x["elan"] - x["donne"]) / 20.0))
+
+
+def _choisir_tours(c, solaire, vers, a, debut):
+    """Calcule la sortie et la descente comme le plan l'a fait. Sans réponse, on finit comme les autres, droit au port."""
+    t, jour0 = float(solaire.get("secondes") or 0.0), float(solaire.get("jour0") or c.jour)
+    de = c.mission["contenu"].get("de") if debut else None
+    duree = max(float(c.mission.get("duree") or 0) * 86400.0, t + 86400.0) - t
+    lieu = lambda nom, s: _port(c, nom, jour0 + (t + s) / 86400.0)
+    ou, elan = (tuple(solaire["position"]), tuple(solaire["vitesse"])), _lance(c)[0]
+    for i in range(12):   # le bord pousse un peu moins fort que prévu : on arrive un peu plus tard
+        r = EV.traverser(de, vers, lieu, ou, duree * 1.02 ** i, PLEIN * a, elan)
+        if r:
+            break
+    if not r:
+        c.mission["plan"].pop("tours")
+        return
+    sortie, entree = r[0], r[3]
+    if entree:
+        solaire["porte"] = {**entree, "duree": EV.secondes(entree, PLEIN * a)}
+        solaire.pop("arrivee", None)
+    elif not sortie:
+        c.mission["plan"].pop("tours")
+    if sortie:
+        solaire["arrivee"] = t + duree * 1.02 ** i - _descente(solaire)
+        _au_port_vrai(c, solaire, sortie, t)
+        solaire["evasion"] = sortie
+
+
+def _au_port_vrai(c, solaire, x, h):
+    """Cale la route sur la vraie place de la Lune autour de la Terre à cette heure."""
+    if x["lieu"] in EV.CENTRE:
+        jour = float(solaire.get("jour0") or c.jour) + h / 86400.0
+        EV.viser(x, sub(tuple(_port(c, x["lieu"], jour)[0]), tuple(_port(c, EV.CENTRE[x["lieu"]], jour)[0])))
+
+
+def _descendre(c, solaire, vers):
+    """La route est finie : on commence à tourner autour de la planète. Ce qui reste d'écart de vitesse se donne en descendant."""
+    t, x = float(solaire["secondes"]), solaire.pop("porte")
+    ecart = norme(sub(tuple(solaire["vitesse"]), tuple(_but(c, {**solaire, "porte": x}, t)[1])))
+    duree = x.pop("duree")
+    x["rab"] = min(ecart, 0.05 * x["elan"])
+    _au_port_vrai(c, solaire, x, t + duree)
+    solaire["evasion"], solaire["arrivee"] = x, t + duree
+    for k in ("file", "finit", "pousse"):
+        solaire.pop(k, None)
+
+
+def _evader(c, solaire, sim, dt):
+    """Après un pas près de la planète : la place suit ce que les moteurs ont vraiment donné."""
+    x, vol = solaire["evasion"], sim.vol
+    pousse = sub(sub(tuple(vol.vitesse), tuple(solaire["vitesse"])), mul(TF.soleil().acceleration(tuple(solaire["position"])), dt))
+    donne = max(0.0, dot(pousse, EV.ici(x)[2]))
+    pris = min(donne, x.get("rab", 0.0))
+    if pris:
+        x["rab"] -= pris
+    x["donne"] += donne - pris
+    jour = float(solaire.get("jour0") or c.jour) + solaire["secondes"] / 86400.0
+    fini = x["donne"] >= x["elan"] - 0.5
+    if fini and x["sens"] < 0:
+        solaire.pop("evasion")
+        solaire["finit"] = solaire["entraine"] = True   # à quai, le vaisseau suit son port
+        place, vitesse = _port(c, x["lieu"], jour)
+        ecart, vite = (0.0, 0.0, 0.0), (0.0, 0.0, 0.0)
+    else:
+        place, vitesse = _port(c, EV.CENTRE.get(x["lieu"], x["lieu"]), jour)
+        ecart, vite = EV.ici(x)[:2]
+        if fini:
+            solaire.pop("evasion")
+            solaire.pop("file", None)
+            vite = EV.passage(x)[1]
+    vol.position = add(tuple(place), ecart)
+    vol._vitesse(add(tuple(vitesse), vite))
+
+
+def _reste_en_tournant(c):
+    """m/s à donner encore, corrections à part, quand le vol commence ou finit en tournant. None si ce calcul ne convient pas."""
+    solaire, a = c.vie["solaire"], PLEIN * acceleration_disponible(c)
+    x = solaire.get("evasion")
+    reste = max(0.0, x["elan"] - x["donne"]) if x else 0.0
+    if x and x["sens"] < 0:
+        return reste
+    if a <= 0 or "arrivee" not in solaire or "passage" in solaire:
+        return None
+    ici = sortie_en_tournant(c, solaire, a) if x else solaire
+    for jours in (0, 5, 10, 20, 40):
+        fin = solaire["arrivee"] + jours * 86400.0
+        port, vport = _but(c, solaire, fin)
+        if fin - float(ici["secondes"]) > 60.0:
+            pousse = sum(TF.deux_poussees(tuple(ici["position"]), tuple(ici["vitesse"]), tuple(port), tuple(vport), fin - float(ici["secondes"]), a)[:2])
+            if pousse < inf:
+                return reste + pousse * a + _pour_la_porte(solaire)
+    return None
+
+
+def sortie_en_tournant(c, solaire, a):
+    """Où l'on sera, à quelle vitesse et à quelle heure, en cessant de tourner autour de la planète que l'on quitte."""
+    x = solaire["evasion"]
+    fin = max(float(solaire["secondes"]), float(solaire.get("coupe") or 0.0)) + EV.secondes(x, a)
+    (place, vitesse), (q, w) = _port(c, EV.CENTRE.get(x["lieu"], x["lieu"]), float(solaire.get("jour0") or c.jour) + fin / 86400.0), EV.passage(x)
+    return {"position": list(add(tuple(place), q)), "vitesse": list(add(tuple(vitesse), w)), "secondes": fin}
 
 
 RIEN = ("plongée", (0.0, 0.0, 0.0))   # ni poussée, ni route à refaire
@@ -728,7 +923,7 @@ def _menager(c, solaire, t, a, essai):
     """Quand les ergols ne paient plus la route prévue, on arrive plus tard plutôt que de ne pas pouvoir freiner."""
     if solaire.get("finit") or solaire.get("compte", -inf) > t - 3600.0:
         return
-    solaire["compte"], permis = t, _elan_du_pilote(c) / a
+    solaire["compte"], permis = t, (_elan_du_pilote(c) - _pour_la_porte(solaire)) / a
     if sum(essai(solaire["arrivee"])[:2]) <= permis:
         return
     reste = max(solaire["arrivee"] - t, 3600.0)
@@ -762,7 +957,7 @@ def _guidage(c):
     a = min(acceleration_disponible(c), _supportable(c))
     if a <= 1e-5:
         return None
-    return _monter(c, solaire, vers, a) or _plonger(c, solaire, vers, a) or _transfert(c, solaire, vers, a)
+    return _monter(c, solaire, vers, a) or _tournant(c, solaire, vers, a) or _plonger(c, solaire, vers, a) or _transfert(c, solaire, vers, a)
 
 
 def _supportable(c):
@@ -873,7 +1068,7 @@ def _pas_de_vol(c, reste):
         if fin == arrivee:   # sans passer l'heure où la plongée commence
             h = min(h, max(10.0, fin - dure - 60.0 - float(c.vie["solaire"].get("secondes") or 0.0)))
         # Le moteur peut n'être pas encore allumé : sans la poussée à venir, un moteur fort dépassait de loin une petite correction.
-        if (pousse or cap and not c.vie["solaire"].get("file")) and not c.vie["solaire"].get("finit") and not c.vie["solaire"].get("spirale"):   # ni plus long que la poussée qui reste à donner
+        if (pousse or cap and not c.vie["solaire"].get("file")) and not c.vie["solaire"].get("finit") and not c.vie["solaire"].get("spirale") and not c.vie["solaire"].get("evasion"):   # ni plus long que la poussée qui reste à donner
             h = min(h, max(10.0, 0.5 * float(c.vie["solaire"].get("pousse") or h)))
     elif etat and (etat[0] < 20000.0 or etat[1] < 40.0):
         h = min(h, 2.0)

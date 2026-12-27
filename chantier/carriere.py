@@ -1295,6 +1295,8 @@ class Carriere:
             self.decouvrir("personnalite")
         self.choisie = None
         self.mission = {"contenu": m, "etape": -1, "duree": duree, "jours": 0, "plan": vol}
+        self.vie.pop("solaire", None)   # repartir dans la minute de l'arrivée gardait la route du voyage fini
+        B3.faire_les_pleins(self)
         PR.partir(self, vol)
         if "fait" in m:
             H.fait(self.monde, m["fait"])["porte"] = True
@@ -1349,6 +1351,7 @@ class Carriere:
             V.journee(self)
             EAU.journee(self)
             B3.fuites_oxygene(self)
+            B3.electrolyser(self)
             B.journee(self)
             P.journee(self)
             COM.journee(self)

@@ -37,6 +37,17 @@ def moteur_vif(cas):
         cas.addCleanup(quoi.stop)
 
 
+def quitter_la_planete(c):
+    """Un moteur faible met un mois ou deux à s'éloigner en tournant : on saute à la fin de cette sortie."""
+    from chantier import bord3d as B3
+    from chantier import evasion as EV
+    B3.avancer(c, 1)
+    x = c.vie["solaire"]["evasion"]
+    c.vie["solaire"]["secondes"] += EV.secondes(x, B3.PLEIN * B3.acceleration_disponible(c))
+    x["donne"] = x["elan"]
+    B3.avancer(c, 1)
+
+
 def ancien_vaisseau(cas):
     """Le temps d'un essai, La Parole est celle d'avant : un étage couché, à fusion, tel qu'une ancienne partie le garde.
 

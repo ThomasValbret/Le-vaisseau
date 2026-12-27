@@ -24,7 +24,7 @@ from vaisseau.abordage import Abordage
 from vaisseau.combat3d import Combat3D
 from vaisseau.partie_hybride import PartieHybride
 
-from .aide import ancien_vaisseau, officiers
+from .aide import ancien_vaisseau, officiers, quitter_la_planete
 
 
 def en_route(jours=1, graine=3):
@@ -193,7 +193,7 @@ class Transferts(unittest.TestCase):
             c, p = self._vers_mars(jour)
             self.assertIsNone(p["refus"], jour)
             self.assertLess(p["jours"], c.autonomie({}) - 60)
-            self.assertLess(p["tonnes"]["gaz"], c.vaisseau.carburants()["gaz"] - 100)   # de quoi compter plus tard l'attraction des planètes
+            self.assertLess(p["tonnes"]["gaz"], PR.MARGE * c.vaisseau.carburants()["gaz"])
         c, p = self._vers_mars(200)   # Mars s'est éloigné : il faut attendre son retour, 780 jours plus tard
         self.assertIn("ergols", p["refus"])
         self.assertTrue(500 < PR.prochain_depart(c, MARS, 800, 10) < 720)
@@ -237,6 +237,7 @@ class Vol(unittest.TestCase):
         with patch.object(type(c), "mission_suivante", lambda _: m):
             c.partir()
         B3.ouvrir(c)
+        quitter_la_planete(c)
         for _ in range(12):
             B3.avancer(c, 60)
         avant = json.dumps(c.exporter(), sort_keys=True, default=str)

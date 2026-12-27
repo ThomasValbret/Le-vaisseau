@@ -27,7 +27,7 @@ def remettre_en_place(c):
     if vol and solaire.get("vol_solaire"):
         vol.position, vol.champ = tuple(solaire["position"]), soleil()
         vol._vitesse(tuple(solaire["vitesse"]))
-    for k in ("arrivee", "passage", "passe", "compte", "finit", "file", "coupe", "trace", "spirale", "plongee", "bas"):   # le pilote refait sa route
+    for k in ("arrivee", "passage", "passe", "compte", "finit", "file", "coupe", "trace", "spirale", "plongee", "bas", "evasion", "porte"):   # le pilote refait sa route
         solaire.pop(k, None)
     # Si près, on finit dans le repère du port : une route entière autour du Soleil n'aurait pas de sens.
     solaire["entraine"], solaire["arrivee"] = True, float(solaire.get("secondes") or 0) + 3600

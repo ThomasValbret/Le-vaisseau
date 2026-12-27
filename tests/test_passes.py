@@ -13,7 +13,7 @@ from chantier import vivres as VI
 from chantier.carriere import Carriere
 from chantier.missions import MISSIONS
 from chantier.vaisseau import Interdit
-from tests.aide import officiers
+from tests.aide import officiers, quitter_la_planete
 from vaisseau import passerelle
 from vaisseau.jeu import Jeu
 
@@ -219,6 +219,7 @@ class Detours(Bord):
             c.partir()
         while c.etape():
             c.choisir(next(i for i, (_, o) in enumerate(c.choix(), 1) if not o))
+        quitter_la_planete(c)
         Q.avancer(c, 60, Q.PAS_MAX)
         c.vie["quarts"]["voyage"] = None
         c.mission["contenu"] = {**c.mission["contenu"], "etapes": [etape, *[x for x in c.mission["contenu"]["etapes"] if x["moment"] == "arrivee"]]}

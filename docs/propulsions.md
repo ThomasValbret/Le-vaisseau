@@ -93,7 +93,7 @@ Trois autres ne se montent pas sur votre vaisseau : la **voile à micro-ondes**,
 
 **Changer d'ergol.** Un même moteur peut accepter deux ergols et pousser très différemment avec chacun. Les éclats de fission seuls sortent à une vitesse énorme, mais poussent trop peu pour déplacer La Parole. Si l'on souffle de l'hydrogène dedans, ils poussent cent fois plus, et Mars passe à quatre à six mois de la Lune, selon la date. Le plan essaie chaque ergol et garde, pour chaque allure, celui qui permet le voyage, puis le plus rapide (`propulsions.usages`). L'écran `vol` nomme le régime choisi. La chaleur compte aussi : tous les moteurs que l'on peut poser ne peuvent pas être refroidis.
 
-**Aux deux bouts**, le port est une station haute, au bord du puits de la planète : on en part sans devoir s'en arracher, et il ne reste que quatre heures de manœuvres. Un moteur trop faible pour décoller, ou même pour monter d'une orbite basse, peut donc voyager. Les voiles et les vaisseaux lancés par un émetteur comptent encore des jours de sortie d'orbite.
+**Aux deux bouts**, le port est une station haute, loin de la planète : il faut encore quitter son attraction (plus bas), mais l'accostage lui-même ne prend que quatre heures. Un moteur trop faible pour décoller, ou même pour monter d'une orbite basse, peut donc voyager. Les voiles et les vaisseaux lancés par un émetteur comptent encore des jours de sortie d'orbite.
 
 **La date du départ compte.** Les astres tournent vraiment. La Terre et Mars sont à 0,37 ua au plus près, à 2,68 ua au plus loin. `vol` donne la distance du jour et le prochain bon moment, quand attendre raccourcit nettement la route.
 
@@ -109,21 +109,32 @@ La plupart des voyages ont donc trois temps : une poussée au départ, une route
 
 | Départ | Durée | Gaz brûlé, sur 650 t |
 |---|---|---|
-| jour 25 | 368 jours | 607 t |
-| jour 45 | 347 jours | 549 t |
-| jour 65 | 328 jours | 380 t |
-| jour 85 | 309 jours | 452 t |
-| jour 115 | 275 jours | 496 t |
+| jour 25 | 368 jours | 577 t |
+| jour 45 | 347 jours | 562 t |
+| jour 65 | 328 jours | 546 t |
+| jour 85 | 309 jours | 543 t |
+| jour 115 | 347 jours | 623 t |
 
-Tous les jours ne se valent pas dans cette fenêtre. La Lune tourne autour de la Terre à 1 km/s : selon le jour du mois, cette vitesse aide ou gêne, et partir au jour 75 ou 105 est impossible. Ce sont des prévisions : un vol joué en entier arrive plus tard, d'un dixième environ, car le pilote ménage ses ergols.
+Un trajet plus lent épargne beaucoup de gaz : 413 jours et 276 t en partant au jour 45. Ce sont des prévisions. Volé en entier après la première mission, équipage au travail, un départ au jour 30 arrive au bout de 382 jours pour 368 prévus. Il reste alors 25 jours de vivres et 136 t de gaz.
 
 **De la Terre à la Lune, on monte.** On ne quitte pas la Terre pour aller à la Lune. Un moteur plus faible que l'attraction tourne autour de la Terre en élargissant son orbite : chaque mètre par seconde donné le fait passer à une orbite plus haute et plus lente. Le port de la Terre est à 100 000 km de son centre : il faut 0,98 km/s pour rejoindre la Lune (`puits.spirale`). L'élan compté est celui que les moteurs donnent vraiment dans le vol. Moteurs coupés, on tourne sans monter, et l'on arrive d'autant plus tard. Un détour se paie d'avance. Au-delà d'un centième de m/s², le moteur l'emporte et le vol est presque droit : le calcul autour du Soleil suffit.
 
 **Près d'une planète, un moteur fort plonge.** Une poussée rapporte d'autant plus que le vaisseau va vite. Un moteur assez fort freine donc un peu au port, tombe vers la planète, pousse au plus bas, là où il va le plus vite, puis s'en va. À l'arrivée, il fait le même geste à l'envers. Le port de la Terre est assez haut pour que la chute dure un jour ou deux. Une longue poussée se partage entre plusieurs passages, et la durée du moteur ne compte que pour la plus longue. Le vaisseau garde un seul cap pendant tout le geste : freiner en haut et accélérer en bas, c'est pousser du même côté. Le plan choisit entre cette route et la route droite, selon ce qu'elles brûlent.
 
-Personne n'a décidé quels moteurs y gagnent : c'est le calcul qui le dit. Une Parole où l'on monte six cœurs chauffés et 1 100 t d'hydrogène atteint Mars depuis la Terre en 275 jours en plongeant aux deux bouts, alors que ses réservoirs n'y suffisent pas en route droite, aux mêmes dates. Un moteur ionique ou à fusion pousse trop peu : le vaisseau aurait fait plusieurs tours avant qu'il ait fini. Rien ne change pour lui. On plonge près de la Terre, de Vénus et de Mars. Pas près de la Lune, dont le port tourne avec elle, ni près d'un astéroïde, trop léger. Tout près de la planète, on ne peut ni couper les moteurs, ni se détourner, ni changer d'allure.
+Personne n'a décidé quels moteurs y gagnent : c'est le calcul qui le dit. Une Parole où l'on monte six cœurs chauffés et 1 100 t d'hydrogène atteint Mars depuis la Terre en 275 jours en plongeant aux deux bouts, alors que ses réservoirs n'y suffisent pas en route droite, aux mêmes dates. Un moteur ionique ou à fusion pousse trop peu : le vaisseau aurait fait plusieurs tours avant qu'il ait fini. On plonge près de la Terre, de Vénus et de Mars. Pas près de la Lune, dont le port tourne avec elle, ni près d'un astéroïde, trop léger. Tout près de la planète, on ne peut ni couper les moteurs, ni se détourner, ni changer d'allure.
 
-Mars se rapproche tous les 780 jours environ. La première mission, vers la Lune, finit vers le jour 28 : elle laisse trois mois pour partir. Ensuite, il faut attendre le retour de Mars. Vénus s'atteint de la Lune vers les jours 313 à 337. La Ceinture demande une dizaine de soutes de plus : le trajet y dure plus que les 448 jours de vivres du bord. Quand aucun départ n'est possible, le refus dit dans combien de jours les planètes seront au mieux (`meilleur_depart`), et l'écran `vol` cherche le prochain jour où l'on peut vraiment partir (`prochain_depart`). Le port facture le gaz réellement brûlé, donc attendre une bonne date se paie en temps mais économise des crédits.
+**Un moteur faible s'éloigne en tournant.** Trop faible pour plonger, il pousse vers l'avant sans relâche (`chantier/evasion.py`). Le vaisseau tourne de plus en plus au large, puis file droit. À l'arrivée, il fait la même route à l'envers. Ce que cela coûte dépend d'un seul rapport : la poussée comparée à l'attraction de la planète au port. La route est calculée pas à pas, attraction et poussée comprises. Pour La Parole, à 0,4 mm/s² :
+
+| Port | De trop, par rapport à un vol sans planète | Durée de la manœuvre |
+|---|---|---|
+| Lune | rien : elle garde un peu de la vitesse de la Lune | 1 mois |
+| Terre | 0,95 km/s | 2 mois |
+| Vénus | 0,8 km/s | 1 mois et demi |
+| Mars | 0,45 km/s | 1 mois |
+
+De la Lune, c'est la Terre que l'on quitte. La Lune peut être n'importe où sur son orbite : le vaisseau tourne jusqu'à partir du bon côté, et il n'y a plus de mauvais jours du mois. Ces manœuvres font partie du voyage et de sa durée. Pendant la sortie, on peut couper les moteurs, changer d'allure ou se détourner : on s'éloigne d'autant plus tard, et un détour se paie d'avance. Pendant la descente, il est trop tard pour changer d'allure.
+
+Mars se rapproche tous les 780 jours environ. La première mission, vers la Lune, finit vers le jour 28 : elle laisse trois mois pour partir. Ensuite, il faut attendre le retour de Mars. Vénus est hors d'atteinte du vaisseau de départ : son attraction et celle de la Terre demandent plus de temps de poussée que la route n'en laisse. La Ceinture demande une dizaine de soutes de plus : le trajet y dure plus que les 448 jours de vivres du bord. Quand aucun départ n'est possible, le refus dit dans combien de jours les planètes seront au mieux (`meilleur_depart`), et l'écran `vol` cherche le prochain jour où l'on peut vraiment partir (`prochain_depart`). Le port facture le gaz réellement brûlé, donc attendre une bonne date se paie en temps mais économise des crédits.
 
 **L'inclinaison.** L'orbite de Mars penche de 1,85°. Quand l'arrivée est presque à l'opposé du départ, viser droit dessus obligerait à passer par-dessus le Soleil, pour 6 km/s de plus. Le pilote part donc dans le plan de son orbite et corrige l'inclinaison en chemin, là où elle coûte peu (`transferts._dans_le_plan`).
 
@@ -232,7 +243,8 @@ Certaines technologies permettent ce que la science actuelle ne sait pas faire :
 - Les pleins sont toujours complets. On ne part pas encore avec des réservoirs à moitié vides pour alléger le vaisseau.
 - La distance d'un trajet est celle des deux ports à mi-parcours, car le vaisseau garde la vitesse du monde qu'il quitte et prend celle du monde qu'il rejoint. Cela ne sert plus qu'aux voiles, aux lanceurs restés au port et aux voyages en plusieurs parties. Les autres suivent la partie 4.
 - Un voyage à étape et une escorte ont encore une distance fixée par la mission, et leur durée en sort. Le vaisseau ne s'arrête pas vraiment à l'étape.
-- L'attraction d'une planète agit sur la montée de la Terre à la Lune et sur les plongées. Un moteur trop faible pour plonger part encore du port sans rien payer pour quitter la planète, alors qu'il lui faudrait un à deux kilomètres par seconde de plus. Pendant une plongée, la place du vaisseau suit l'orbite calculée d'avance : seul l'élan donné vient des moteurs, et une poussée manquée retarde sans dévier.
+- L'attraction d'une planète agit sur la montée de la Terre à la Lune, sur les plongées et sur les sorties en tournant. Un moteur trop fort pour tourner et parti de la Lune ne la compte pas encore. Pendant une plongée ou une sortie, la place du vaisseau suit la route calculée d'avance : seul l'élan donné vient des moteurs, et une poussée manquée retarde sans dévier.
+- Le calcul de route ne connaît que deux poussées, au départ et à l'arrivée, et moins d'un tour autour du Soleil. Un moteur faible pourrait aussi pousser tout le long en faisant plus d'un tour : c'est sans doute ce qui rendrait Vénus au vaisseau de départ.
 - Un moteur qui accepte deux ergols n'en brûle qu'un pendant tout un trajet. Un cœur à deux usages ne sait donc pas encore pousser fort au départ puis passer aux arcs électriques. La poussée forte au freinage est calculée (`transferts.lancer`), pas encore volée.
 - Une escale en route tombe à un moment du voyage, pas à un endroit.
 - Les gyroscopes ne saturent jamais et leur courant n'est pas compté.

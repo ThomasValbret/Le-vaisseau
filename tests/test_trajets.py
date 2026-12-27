@@ -15,7 +15,7 @@ from chantier import transferts as TF
 from chantier.carriere import Carriere
 from chantier.spatial3d import norme, sub
 
-from tests.aide import moteur_vif, officiers
+from tests.aide import moteur_vif, officiers, quitter_la_planete
 
 JOUR = 86400.0
 
@@ -263,6 +263,7 @@ class Choix(unittest.TestCase):
 
     def test_a_court_d_ergols_on_arrive_plus_tard(self):
         c = partir("aviso", "Terre", "Mars")
+        quitter_la_planete(c)
         voler(c, 0.5)
         avant, vol = c.vie["solaire"]["arrivee"], c.bord3d.vol
         vol.ergols = {k: v * 0.45 for k, v in vol.ergols.items()}
