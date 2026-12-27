@@ -273,6 +273,41 @@ class Convoi(unittest.TestCase):
         self.assertEqual((b.cargos, b.impacts), (3, 0))
         self.assertEqual(sum(c["perdu"] for c in b.tableau()["convoi"]), 1)
 
+    def test_un_cargo_est_un_vaisseau_comme_un_autre(self):
+        """Même objet, mêmes dégâts, mêmes yeux ; et l'on peut en amener un que l'on a décrit soi-même."""
+        b = bataille(cargos=["cargo", {"nom": "minéralier", "fiche": {"masse": 20_000, "acc": .2}, "coque": 7}])
+        self.assertTrue(all(isinstance(c, type(b.vise)) and c in b.batiments and c.camp == "nous" for c in b.convoi))
+        self.assertEqual((b.cargos, b.convoi[1].gabarit["coque"], b._nommer(b.convoi[1])), (2, 7, "minéralier C2"))
+        c = b.convoi[0]
+        with b._sur(c):
+            b._blesser_lui(50)
+        self.assertLess(c.ennemi, 1000)
+        self.assertFalse(c.fin)                      # entamé, il suit encore
+        with b._sur(c):
+            b.ennemi = 0
+        b._juger()
+        self.assertEqual((c.fin, b.cargos, b.fin), ("detruit", 1, None))
+
+    def test_on_ne_vise_pas_les_siens(self):
+        b = bataille(cargos=2)
+        self.assertNotIn("C1", [x["id"] for x in b.tableau()["adverses"]])
+        with self.assertRaisesRegex(OrdreInvalide, "des nôtres"):
+            b.forcer("tir", {"viser": "C1"})
+
+    def test_s_ils_nous_perdent_ils_se_rabattent_sur_les_cargos(self):
+        b = bataille(cargos=2)
+        a = b.vise
+        self.assertIsNone(b._choisir_proie(a))
+        a.piste_nous = a._trace_nous
+        self.assertIn(b._choisir_proie(a), b.convoi)
+
+    def test_le_convoi_garde_ses_noms_au_milieu_des_inconnus(self):
+        b = bataille(cargos=2, allies=("escorteur",), neutres=("marchand",))
+        self.assertEqual([(c.id, c.avis) for c in b.convoi], [("C1", "ami"), ("C2", "ami")])
+        self.assertEqual({a.avis for a in b.batiments if a not in b.convoi}, {"inconnu"})
+        E.derouler(b)
+        self.assertTrue(b.fin)
+
 
 class EnCarriere(unittest.TestCase):
     def setUp(self):

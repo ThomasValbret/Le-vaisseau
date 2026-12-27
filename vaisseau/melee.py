@@ -37,12 +37,17 @@ class Melee:
 
     def _meler(self):
         """Des amis ou des neutres sont là : plus personne ne porte son camp sur le dos."""
-        self.mele, self.feu_ouvert, self.pertes_amies, self.bavures = True, False, [], {}
-        ordre = sorted(self.batiments, key=lambda a: self.p._hasard("combat", "nom", LETTRES[a.n]))
+        self.mele, self.pertes_amies, self.bavures = True, [], {}
+        ordre = sorted((a for a in self.batiments if a not in self.convoi), key=lambda a: self.p._hasard("combat", "nom", LETTRES[a.n]))
         for id_, a in zip(LETTRES, ordre):
             a.id, a.avis, a.confiance, a.source = id_, "inconnu", 0, "rien encore"
-            a.pistes = {x: Piste(x, 0) for x in self.batiments if {x.camp, a.camp} == {NOUS, EUX}}
         self.vise = min((a for a in ordre if a.apercu), key=self._urgence)       # le bord vise l'écho le plus pressant ; il ne sait pas encore lequel est l'ennemi
+
+    def _ouvrir_les_pistes(self):
+        """Ce que chaque camp sait de l'autre au départ. Seuls en face d'eux, il n'y a personne d'autre à suivre."""
+        self.a_suivre = any(a.camp == NOUS for a in self.batiments)
+        for a in self.batiments:
+            a.pistes = {x: Piste(x, 0) for x in self.batiments if {x.camp, a.camp} == {NOUS, EUX}}
 
     # --- Se voir -----------------------------------------------------------------------------------------
     def _se_regarder(self):
@@ -94,8 +99,8 @@ class Melee:
         """Celui sur qui ce vaisseau tire. None, chez eux : nous. None, chez les autres : personne."""
         suivis = {a: m.eux.distance(a.eux) for a, p in m.pistes.items() if not a.fin and not p.perdue}
         if m.camp == EUX:
-            if not m.piste_nous:
-                suivis[None] = m.eux.distance(self.nous) * DEVANT
+            if not m.piste_nous:                     # tant qu'il nous suit, un cargo n'est qu'un écho à côté de nous, voir _choisir_but
+                suivis = {a: d for a, d in suivis.items() if a not in self.convoi} | {None: m.eux.distance(self.nous) * DEVANT}
         elif m.camp != NOUS or m.consigne in ("retenue", "repli"):
             return None
         elif m.appui in suivis:                      # un but désigné se passe du reste
@@ -150,6 +155,9 @@ class Melee:
                 self._juger_avis(a, *(("presume_ami", 700, "il nous crie de cesser le feu") if a.camp == NOUS else ("neutre", 700, "il crie qu'il est désarmé")))
 
     def _apprendre_la_sortie(self, a, texte):
+        if a in self.convoi:
+            self._noter(texte)
+            return self._compter_convoi()
         if a.camp == NOUS and a.fin == "detruit":
             self.pertes_amies.append(a)
         if a.apercu:

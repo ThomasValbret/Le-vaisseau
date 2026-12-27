@@ -1,6 +1,7 @@
 """Les vaisseaux des autres. Chaque cargaison, chaque foule et chaque menace du mois prend la route pour de bon.
 
 Un navire part à une date, vise l'endroit où son port sera, et disparaît de la liste une fois arrivé.
+Chaque voyage est fait par une coque de coques.py, qui garde son nom, son histoire et ses cicatrices d'un voyage à l'autre.
 Les comptes du monde restent ceux de reseau.py : une cargaison y est livrée le mois de son départ, le voyage ne fait que la montrer.
 """
 
@@ -8,15 +9,17 @@ from random import Random
 
 from chantier import histoire as H
 
+from . import coques as Q
 from . import orbites as R
 from .catalogue import BESOINS, LIEUX, au, jours, org
 
 NOMS = ("Aubaine", "Bon-Retour", "Constance", "Demi-Tour", "Embellie", "Fidèle", "Grande-Ourse", "Hirondelle", "Indulgence", "Juste-Prix", "Kermesse", "Longue-Vue", "Marraine", "Nonchalante", "Obstinée", "Patiente",
         "Quatre-Vents", "Revenante", "Sans-Souci", "Tenace", "Une-Fois", "Vieille-Dame", "Wagon-Lit", "Yeux-Ouverts", "Zélée", "Bonne-Mère", "Clandestine", "Dernière-Chance", "Étourdie", "Fringale")
-GENRES = {"cargo": "cargo", "passagers": "paquebot", "exil": "convoi de réfugiés", "patrouille": "patrouille"}
+GENRES = {"cargo": "cargo", "passagers": "paquebot", "exil": "convoi de réfugiés", "patrouille": "patrouille", "rodeur": "vaisseau de course"}
+DISCRETS = ("patrouille", "rodeur")   # sans transpondeur
 FOULE = 0.4       # milliers de voyageurs du mois à partir desquels un paquebot se remarque
 MENACE = 45       # hostilité au-delà de laquelle on envoie des patrouilles
-ALLURE = {"cargo": 1.0, "passagers": 0.8, "exil": 1.2, "patrouille": 0.6}  # durée, pour une poussée d'un centième de g
+ALLURE = {"cargo": 1.0, "passagers": 0.8, "exil": 1.2, "patrouille": 0.6, "rodeur": 0.8}  # durée, pour une poussée d'un centième de g
 
 
 def _lancer(s, r, genre, proprio, de, vers, mois, **plus):
@@ -49,7 +52,20 @@ def _partants(s, m, mois):
         if n > MENACE:
             f, g = cle.split("|")[::r.choice((1, -1))]
             liste.append(_lancer(s, r, "patrouille", s["pouvoir"][f], H.LIEU[f], H.LIEU[g], mois))
-    return liste
+    return liste + _rodeurs(s, m, mois)
+
+
+def _rodeurs(s, m, mois):
+    """Ceux qui vivent des autres : un réseau clandestin toujours, un gouvernement ou une compagnie quand la haine monte."""
+    r, haine = Random(f"rodeurs|{s['graine']}|{mois}"), max(m["hostilite"].values(), default=0)
+    if r.random() * 100 > 35 + haine / 2:
+        return []
+    armateurs = [o for o in s["orgs"] if org(s, o).genre == "reseau" or haine > 60 and org(s, o).genre in ("etat", "parti", "corporation") and s["orgs"][o]["culture"]["vie"] < -20]
+    if not armateurs:
+        return []
+    o = r.choice(armateurs)
+    base = org(s, o).lieu if org(s, o).lieu in LIEUX else r.choice(list(LIEUX))
+    return [_lancer(s, r, "rodeur", o, base, r.choice([l for l in LIEUX if l != base]), mois)]
 
 
 def nouveau(s, m):
@@ -63,13 +79,32 @@ def nouveau(s, m):
                 if sites:
                     o, depuis = r.choice(sites)
                     s["cargaisons"].append({"quoi": q, "de": o, "depuis": depuis, "vers": lieu, "tonnes": round(besoin * r.uniform(0.3, 1), 2), "clandestin": r.random() < 0.05})
-        s["navires"] += _partants(s, m, mois)
+        s["navires"] += _embarquer(s, m, mois)
+    _arriver(s, m)
+
+
+def _embarquer(s, m, mois):
+    partants = _partants(s, m, mois)
+    Q.affecter(s, m, partants, mois)
+    return partants
+
+
+def _arriver(s, m):
+    finis = [n for n in s["navires"] if n["arrivee"] <= m["mois"]]
+    Q.accoster(s, finis)
     s["navires"] = [n for n in s["navires"] if n["arrivee"] > m["mois"]]
 
 
 def avancer(s, m):
-    """Le mois passe : les arrivés disparaissent, d'autres partent."""
-    s["navires"] = [n for n in s.get("navires", ()) if n["arrivee"] > m["mois"] and n["proprio"] in s["orgs"]] + _partants(s, m, m["mois"])
+    """Le mois passe : les arrivés rentrent au port, les autres vivent leur mois, d'autres partent."""
+    s.setdefault("navires", [])
+    _arriver(s, m)
+    Q.avancer(s, m)
+    for n in s["navires"]:
+        if c := Q.coque(s, n):          # la coque a pu changer de mains pendant le voyage
+            n["proprio"] = c["proprio"]
+    s["navires"] = [n for n in s["navires"] if n["proprio"] in s["orgs"]]
+    s["navires"] += _embarquer(s, m, m["mois"])
 
 
 def en_route(s, mois):

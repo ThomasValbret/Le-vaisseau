@@ -49,8 +49,9 @@ def _pieces(n):
     quartiers = [dortoirs[i:i + 12] for i in range(0, len(dortoirs), 12)]
     soutes = lot("soute")
     reste += [soutes[i:i + 16] for i in range(0, len(soutes), 16)]
+    autres = [lot("automate"), lot("salle_repos"), lot("magasin_munitions", "armurerie")]
     return [p for p in ([*lot("pilotage", "transmissions", "poste_tir", "poste_drones")], lot("archive", "baie_intrusion"), *quartiers, lot("cuisine", "carre", "sanitaires"), lot("alcove", "cabine"), lot("medical"), lot("serre"),
-                        lot("recycleur"), *reste, lot("atelier"), lot("navette", "hangar"), lot("bouclier"), lot("reservoir", "reservoir_liquide"), lot("reacteur")) if p]
+                        lot("recycleur"), *reste, *autres, lot("atelier"), lot("navette", "hangar"), lot("bouclier"), lot("reservoir", "reservoir_liquide"), lot("reacteur")) if p]
 
 
 def _dessiner(n, parois):
@@ -62,7 +63,7 @@ def _dessiner(n, parois):
         largeur = max(2, ceil(len(p) / (h - 1)))
         rangee = haut if sum(x for _, x in haut) + len(haut) <= sum(x for _, x in bas) + len(bas) else bas
         rangee.append([p, largeur])
-    dehors = sum(n.get(t, 0) for t in ("capteur", "arme", "antimissile", "lance_missiles", "affut_missiles", "radiateur", "tuyeres_liquides")) + max(0, sum(n.get(t, 0) for t in ("moteur", "moteur_plasma", "moteur_chimique")) - 2 * h - 2)
+    dehors = sum(n.get(t, 0) for t in ("capteur", "arme", "antimissile", "lance_missiles", "affut_missiles", "lance_leurres", "radiateur", "tuyeres_liquides")) + max(0, sum(n.get(t, 0) for t in ("moteur", "moteur_plasma", "moteur_chimique")) - 2 * h - 2)
     longueur = max(ceil(dehors / 2), *(sum(x for _, x in r) + len(r) - 1 for r in (haut, bas)))  # la coque doit porter tout ce qui se pose dehors
     for r in (haut, bas):  # la dernière pièce s'étire jusqu'à la poupe
         r[-1][1] += longueur - (sum(x for _, x in r) + len(r) - 1)
@@ -92,7 +93,7 @@ def _dessiner(n, parois):
     moteurs = [t for t in ("moteur_chimique", "moteur", "moteur_plasma") for _ in range(n.get(t, 0))]
     poupe = [(x1 + 1, couloir + s * d) for d in range(1, h + 2) for s in (-1, 1)]
     flancs = [(x, y) for x in range(x0 + 1, x1) for y in (y0 - 1, y1 + 1)]
-    avant = [t for t in ("tuyeres_liquides", "capteur", "arme", "antimissile", "lance_missiles", "affut_missiles") for _ in range(n.get(t, 0))]
+    avant = [t for t in ("tuyeres_liquides", "capteur", "arme", "antimissile", "lance_missiles", "affut_missiles", "lance_leurres") for _ in range(n.get(t, 0))]
     arriere = moteurs[len(poupe):] + ["radiateur"] * n["radiateur"]
     if len(avant) + len(arriere) > len(flancs):
         raise ValueError("Plus de place contre la coque.")
@@ -111,7 +112,7 @@ def _tour(n, parois, bras=0):
     salle = (h - 1) * (2 * h + 3)  # une longue file de réservoirs se répartit sur plusieurs étages
     pieces = [p[i:i + salle] for p in pieces for i in range(0, len(p), salle)]
     cote = max(2 * h + 3, *(ceil(len(p) / (h - 1)) for p in pieces))
-    dehors = sum(n.get(t, 0) for t in ("capteur", "arme", "antimissile", "lance_missiles", "affut_missiles", "radiateur", "tuyeres_liquides"))
+    dehors = sum(n.get(t, 0) for t in ("capteur", "arme", "antimissile", "lance_missiles", "affut_missiles", "lance_leurres", "radiateur", "tuyeres_liquides"))
     while True:
         rangees = [[]]
         for p in pieces:  # de la proue vers les machines
@@ -158,7 +159,7 @@ def _tour(n, parois, bras=0):
     dessous = sorted((((x, y), (x0 + x1 - x, 2 * couloir - y)) for x in range(x0, x1 + 1) for y in range(y0, couloir + 1) if (y, x) < (couloir, mx)), key=lambda p: ((p[0][0] - mx) ** 2 + (p[0][1] - my) ** 2, p))
     moteurs = [t for t in ("moteur_chimique", "moteur", "moteur_plasma") for _ in range(n.get(t, 0))]
     flancs = [(x, y, z) for z in range(etages, 0, -1) for x in range(x0 + 1, x1) for y in (y0 - 1, y1 + 1)]
-    avant = [t for t in ("tuyeres_liquides", "capteur", "arme", "antimissile", "lance_missiles", "affut_missiles") for _ in range(n.get(t, 0))]
+    avant = [t for t in ("tuyeres_liquides", "capteur", "arme", "antimissile", "lance_missiles", "affut_missiles", "lance_leurres") for _ in range(n.get(t, 0))]
     if len(moteurs) > 2 * len(dessous):
         raise ValueError("Plus de place sous la coque.")
     for c, t in [*zip([c for p in dessous for c in p], moteurs), *zip(flancs, avant), *zip(reversed(flancs), ["radiateur"] * n["radiateur"])]:
@@ -176,51 +177,56 @@ _plans = {}
 
 
 def composer(modele):
-    """Le vaisseau neuf. On ajuste machines, moteurs et réserves jusqu'à ce que tout suffise."""
+    """Le vaisseau neuf d'un modèle du catalogue."""
     if modele == ORIGINE:
         return Vaisseau.depart()
     if modele not in _plans:
-        m = fiche(modele)
-        gens, moteur, parois = m["equipage"], m.get("moteur", "moteur"), m.get("parois", "acier")
-        n = {"pilotage": 2 + gens // 60, "transmissions": 1 + gens // 80, "archive": 1, "cuisine": 1 + gens // 50, "medical": 1, "atelier": 1, "capteur": 1,
-             "dortoir": ceil(gens / 6), "reacteur": 1, "radiateur": 2, moteur: 2}
-        for k, x in m["plus"].items():
-            n[k] = n.get(k, 0) + x if k not in ("archive", "capteur", "medical", "atelier") else x
-        # Qui porte des armes ou des drones a de quoi les commander : sans leur poste, ils valent moins.
-        armes = sum(n.get(k, 0) for k in ("arme", "lance_missiles", "affut_missiles", "antimissile"))
-        if armes:
-            n["poste_tir"] = 1 + armes // 8
-            n["moteur_chimique"], n["reservoir_liquide"] = 2, 2   # la fusion pousse trop peu pour esquiver
-        if n.get("hangar"):
-            n["poste_drones"] = 1
-        bord = gens + n.get("cabine", 0)
-        n["recycleur"] = n.get("recycleur", 0) + ceil(bord / C.TUILES["recycleur"]["air"])
-        n["soute"] = n.get("soute", 0) + ceil(bord * m["jours"] / C.TUILES["soute"]["rations"])
-        n["sanitaires"] = n.get("sanitaires", 0) + ceil(bord / C.TUILES["sanitaires"]["hygiene"])
-        n["carre"] = n.get("carre", 0) + bord // C.TUILES["carre"]["reunit"]
-        n["alcove"] = n.get("alcove", 0) + bord // 30
-        n["reservoir"] = 1
-        fixes = m.get("debattement", 1) == 0
-        if fixes:
-            n["tuyeres_liquides"] = 4  # sans tuyère orientable, il faut des rétrofusées pour se retourner
-        for _ in range(300):
-            v = (_tour if m.get("forme", "tour") == "tour" else _dessiner)(n, parois, **({"bras": m.get("bras", 0)} if m.get("forme", "tour") == "tour" else {}))
-            b = v.bilan(personnes=bord)
-            if b["energie_utilisee"] > 0.95 * b["energie_produite"]:
-                n["reacteur"] += 1
-            elif b["chaleur"] > 0.95 * b["evacuation"]:
-                n["radiateur"] += 1
-            elif b["acceleration"] < m["acceleration"]:
-                n[moteur] += max(1, int((m["acceleration"] - b["acceleration"]) * b["masse"] / C.TUILES[moteur]["poussee"] / 2))
-            elif b["ergols"] < m["jours"]:
-                n["reservoir"] += max(1, int((m["jours"] - b["ergols"]) * v.debit() / C.TUILES["reservoir"]["tonnes"]))
-            else:
-                break
-        else:
-            raise ValueError(f"Plan impossible : {modele}.")
-        v.debattement = float(m.get("debattement", 1))
-        _plans[modele] = v.exporter()
+        _plans[modele] = batir(fiche(modele), modele).exporter()
     return Vaisseau.importer(_plans[modele])
+
+
+def batir(m, nom):
+    """Un vaisseau neuf d'après sa fiche. On ajuste machines, moteurs et réserves jusqu'à ce que tout suffise. Sans équipage ni passagers, rien de ce qui fait vivre."""
+    gens, moteur, parois = m["equipage"], m.get("moteur", "moteur"), m.get("parois", "acier")
+    bord = gens + m["plus"].get("cabine", 0)
+    n = {"pilotage": 2 + gens // 60, "transmissions": 1 + gens // 80, "archive": 1, "cuisine": 1 + gens // 50, "medical": 1, "atelier": 1, "capteur": 1,
+         "dortoir": ceil(gens / 6), "reacteur": 1, "radiateur": 2, moteur: 2}
+    if not bord:
+        n.update(pilotage=1, cuisine=0, medical=0, atelier=0)
+    for k, x in m["plus"].items():
+        n[k] = n.get(k, 0) + x if k not in ("archive", "capteur", "medical", "atelier") else x
+    # Qui porte des armes ou des drones a de quoi les commander : sans leur poste, ils valent moins.
+    armes = sum(n.get(k, 0) for k in ("arme", "lance_missiles", "affut_missiles", "antimissile"))
+    if armes:
+        n["poste_tir"] = 1 + armes // 8
+        n["moteur_chimique"], n["reservoir_liquide"] = 2, 2   # la fusion pousse trop peu pour esquiver
+    if n.get("hangar"):
+        n["poste_drones"] = 1
+    n["recycleur"] = n.get("recycleur", 0) + ceil(bord / C.TUILES["recycleur"]["air"])
+    n["soute"] = n.get("soute", 0) + ceil(bord * m["jours"] / C.TUILES["soute"]["rations"])
+    n["sanitaires"] = n.get("sanitaires", 0) + ceil(bord / C.TUILES["sanitaires"]["hygiene"])
+    n["carre"] = n.get("carre", 0) + bord // C.TUILES["carre"]["reunit"]
+    n["alcove"] = n.get("alcove", 0) + bord // 30
+    n["reservoir"] = 1
+    if m.get("debattement", 1) == 0:
+        n["tuyeres_liquides"] = 4  # sans tuyère orientable, il faut des rétrofusées pour se retourner
+    for _ in range(300):
+        v = (_tour if m.get("forme", "tour") == "tour" else _dessiner)(n, parois, **({"bras": m.get("bras", 0)} if m.get("forme", "tour") == "tour" else {}))
+        b = v.bilan(personnes=bord)
+        if b["energie_utilisee"] > 0.95 * b["energie_produite"]:
+            n["reacteur"] += 1
+        elif b["chaleur"] > 0.95 * b["evacuation"]:
+            n["radiateur"] += 1
+        elif b["acceleration"] < m["acceleration"]:
+            n[moteur] += max(1, int((m["acceleration"] - b["acceleration"]) * b["masse"] / C.TUILES[moteur]["poussee"] / 2))
+        elif b["ergols"] < m["jours"]:
+            n["reservoir"] += max(1, int((m["jours"] - b["ergols"]) * v.debit() / C.TUILES["reservoir"]["tonnes"]))
+        else:
+            break
+    else:
+        raise ValueError(f"Plan impossible : {nom}.")
+    v.debattement = float(m.get("debattement", 1))
+    return v
 
 
 def cout(v):

@@ -38,7 +38,7 @@ Avec un faisceau, l'officier recale la salve chaque jour pendant les derniers jo
 
 ## Ce qu'il en coûte
 
-Un missile qui manque son but se détruit une minute après l'heure prévue, et `tirs detruire` le rappelle avant. Un tir au but est une faute, plus grave contre des passagers ou des réfugiés. Personne ne la connaît si rien n'a trahi la salve : elle peut se savoir plus tard, comme les autres. Si l'on a vu l'éclair ou entendu la liaison, elle se sait tout de suite.
+Un missile qui manque son but se détruit une minute après l'heure prévue, et `tirs detruire` le rappelle avant. Le vaisseau touché en garde la trace dans [son histoire](vaisseaux_du_monde.md) : il finit là, ou repart avec ce qu'il lui reste. Un tir au but est une faute, plus grave contre des passagers ou des réfugiés. Personne ne la connaît si rien n'a trahi la salve : elle peut se savoir plus tard, comme les autres. Si l'on a vu l'éclair ou entendu la liaison, elle se sait tout de suite.
 
 ## Ce qui manque
 

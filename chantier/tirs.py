@@ -18,12 +18,14 @@ from objets.catalogue import OBJETS
 from objets.catalogue import sues as connues_a_bord
 from objets.drones import Refus
 from objets.munitions import COMMUN, SERIE, Munition
+from societe import coques as Q
 from societe import habitats as B
 from societe import navires as N
 from societe import orbites as R
 
 from . import allegeance as A
 from . import carte as CA
+from . import chantier_naval as CN
 from . import fautes as F
 from . import histoire as H
 from . import munitions as MU
@@ -359,7 +361,11 @@ def _arriver(c, t, n):
     elan = min(2.0, 0.5 + 0.5 * (t["approche"] / CHOC) ** 2)
     detruit = touches * t["tetes"] * t["degats"] * elan >= TIENT[n["genre"]]
     genre = N.GENRES[n["genre"]]
-    if detruit:
+    q = Q.coque(c.societe, n)
+    if q:       # le vaisseau lui-même garde ses blessures, ou finit là, et son voyage avec lui
+        reste = max(0, 1 - touches * t["tetes"] * t["degats"] * elan / TIENT[n["genre"]])
+        CN.rendre(c.societe, c.monde, q, R.mois_du_jour(c.societe, c.jour), "des missiles venus de très loin", etat=q["etat"] * reste, fin="detruit" if detruit else None, type_="frappe")
+    elif detruit:                      # un voyage d'une vieille sauvegarde
         c.societe["navires"] = [x for x in c.societe["navires"] if x is not n]
     B.fait(c.societe, c.monde, "frappe", n["vers"], f"{n['nom']} ({genre}) {'est perdu corps et biens' if detruit else 'arrive criblé'}, frappé par {'un missile venu' if touches == 1 else 'des missiles venus'} de très loin")
     _finir(c, t, f"Salve {t['id']} : {touches} missile{'s' if touches > 1 else ''} au but, à {t['approche']:.0f} km/s. {n['nom']} est {'détruit' if detruit else 'touché, mais il tient sa route'}.")

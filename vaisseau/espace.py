@@ -204,7 +204,7 @@ class Salve(Mobile):
         self.gene = min(500, sum(MISSILES[k].get("gene", 0) * q for k, q in charge.items()))
         self.furtif = max((MISSILES[k].get("furtif", 0) for k in self.vivants), default=0)
         self.zem = 0.0
-        self.adv, self.but = None, None              # celui qu'elle vise, ou qui l'a tirée ; le cargo ou l'escorteur qu'elle vise
+        self.adv, self.but = None, None              # celui qu'elle vise, ou qui l'a tirée ; un autre que nous, si c'est lui qu'elle vise
         self.tireur = None                           # celui de l'escorte qui l'a tirée ; None pour les nôtres et les leurs
 
     @property
@@ -328,11 +328,13 @@ class Salve(Mobile):
 class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Escadrille, Combat):
     """Un combat joué seconde par seconde. Les ordres simples de Combat (flanc, radiateurs, drones…) y gardent leur sens."""
 
-    def __init__(self, partie, techno="fusion", ia="militaire", adversaire="chasseur", cyber="aucun", bord=None, noms=None, autres=(), allies=(), neutres=(), **options):
+    def __init__(self, partie, techno="fusion", ia="militaire", adversaire="chasseur", cyber="aucun", bord=None, noms=None, autres=(), allies=(), neutres=(), cargos=0, **options):
         """bord : voir armes_du_bord. noms : {poste: nom} des officiers nommés. autres : les adversaires qui accompagnent le premier, voir adversaires.py.
-        allies, neutres : notre escorte, et ceux qui passaient par là. Chacun est un nom ou un gabarit, voir batiments.py."""
+        allies, neutres : notre escorte, et ceux qui passaient par là. Chacun est un nom ou un gabarit, voir batiments.py.
+        cargos : ceux que nous protégeons, un nombre ou une liste de gabarits."""
+        cargos = ["cargo"] * cargos if isinstance(cargos, int) else list(cargos)
         self._ouvrir_la_liste()
-        super().__init__(partie, techno, ia, adversaire if isinstance(adversaire, str) else "chasseur", cyber, **options)
+        super().__init__(partie, techno, ia, adversaire if isinstance(adversaire, str) else "chasseur", cyber, cargos=len(cargos), **options)
         renfort = self.renfort
         self._habiller(adversaire, self.armes)
         self.renfort = renfort
@@ -372,8 +374,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         self._monter_capteurs(bord)
         self._armer_flotte(bord)
         self._amener(autres, self.armes)
-        self._accompagner(allies, neutres)
-        self._former_convoi()
+        self._accompagner(allies, neutres, cargos)
         self.force = {}                              # {pupitre: seconde jusqu'à laquelle l'ordre du capitaine prime}
         self.propositions, self._n, self._refus = [], 0, {}
         self.reflexion = {k: 5 + i for i, k in enumerate(PUPITRES)}
@@ -1066,7 +1067,6 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         for a in self.batiments:
             with self._sur(a):
                 self._mouvement_lui()
-        self._suivre_convoi()
         self._voler_drones()
         self._voler_sosies()
         self._regarder()
@@ -1220,7 +1220,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
             with self._sur(s.but):
                 vrai, sig = self.eux, self.signature_lui()
         else:
-            vrai, sig = (self.eux, self.signature_lui()) if s.camp == "nous" else (s.but or self.nous, self.signature())
+            vrai, sig = (self.eux, self.signature_lui()) if s.camp == "nous" else (self.nous, self.signature())
         vise = self._pour(s)
         elan = hypot(*s.vers(vise)[2:])              # km/s : à cette vitesse, la masse compte autant que la charge
         trouve = self._tete(vrai, vise, sig)
@@ -1250,8 +1250,6 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
                 if self._a.apercu:
                     self._noter(f"Salve {s.id} : {_arrivent(vrais)} sur {self._a.id}, {touches} au but.")
             return
-        if s.but:
-            return self._frapper_cargo(s, vrais)
         self._recevoir(s, vrais, elan)
 
     def _frapper_lui(self, s, vrais, elan, sig, sol):

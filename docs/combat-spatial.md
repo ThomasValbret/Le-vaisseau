@@ -73,6 +73,8 @@ En carrière, chaque force de renfort d'une mission est un suiveur, là où elle
 
 **Le convoi** est fait de vrais cargos, à 100 ou 200 km de nous selon la formation. Ils suivent à la mesure de leurs moteurs : manœuvrer fort les laisse derrière. Une salve entière vise un cargo ou le vaisseau, et nos contre-missiles ne couvrent que ce qui passe à leur portée.
 
+Un cargo est un vaisseau comme un autre : mêmes signatures, mêmes yeux, mêmes dégâts. Un coup l'entame, un autre lui fait couper ses moteurs et rester en arrière, le dernier le détruit. L'adversaire doit le suivre pour le viser. S'il nous perd et garde un cargo en vue, il se rabat sur lui, tourelles comprises. On connaît son nom d'avance, puisqu'on est parti avec lui.
+
 Ce que cela change, tout le bord confié à l'IA, 24 batailles par cas, victoires sans capteurs avancés puis avec :
 
 | Contre un chasseur | Seul | Un suiveur | Deux | Trois | Un second chasseur |
@@ -135,10 +137,10 @@ Bataille pure, douze parties, huit drones, douze tubes, jusqu'à 117 missiles en
 - La suite prévue est dans [l'analyse du système de combat](systeme-de-combat.md).
 - L'adversaire « groupe de drones » vole encore d'un bloc. Ses suiveurs, eux, sont séparés.
 - Un drone construit n'a que 1 à 4 km/s de réserve. Dans la carrière, il agit à quelques centaines de km du bord : il escorte, regarde de côté, ou frappe un ennemi qui passe tout près. Il ne va pas chercher un vaisseau à 20 000 km.
-- Notre propre bord n'est pas encore un `Batiment` : il a un équipage, des salles et des machines que les autres n'ont pas. Un cargo du convoi non plus : il n'a ni yeux, ni radio, ni défense, et l'on sait toujours où il est.
+- Notre propre bord n'est pas encore un `Batiment` : il a un équipage, des salles et des machines que les autres n'ont pas.
 - Les escorteurs sont tous du même gabarit. Leur histoire, leur équipage et leur construction restent à faire.
 - Une escorte n'existe que si l'ONU en donne une pour la mission, et seulement en temps réel. Par tableaux, elle retire encore des forces à l'adversaire.
 - Les adversaires ne coordonnent pas encore l'arrivée de leurs salves, et l'escorte ne règle pas les siennes sur les nôtres.
-- Les tourelles adverses visent un vaisseau, jamais les cargos.
+- Tant que l'adversaire nous suit, ses tourelles ne visent que nous ; seules ses salves se partagent entre nous et les cargos.
 - Les armes ne tirent pas encore sur la batterie : seuls les capteurs en dépendent.
 - Les chiffres (veilleur, solution, brouillage) sont des choix d'équilibre, pas des mesures.
