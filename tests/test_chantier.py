@@ -452,7 +452,7 @@ class MisesAJour(unittest.TestCase):
 
     def test_chaque_fait_de_decouverte_peut_arriver(self):
         import re
-        code = "".join(Path("chantier", f).read_text(encoding="utf-8") for f in ("carriere.py", "histoire.py", "vie.py"))
+        code = "".join(Path(f).read_text(encoding="utf-8") for f in ("chantier/carriere.py", "chantier/histoire.py", "chantier/vie.py", "vaisseau/campagne.py"))
         for _, fait in REVELATIONS.values():
             self.assertRegex(code, re.escape(f'"{fait}"'))
 

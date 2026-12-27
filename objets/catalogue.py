@@ -25,15 +25,16 @@ TYPES = {
     "salle_station": ("salle de station", 20000, 100, 2000), "materiel_station": ("matériel de station", 1500, 10, 120),
     "arme": ("arme", 400, 4, 24), "defense": ("défense", 300, 4, 20), "composant": ("composant de drone", 80, 1, 6), "detecteur": ("détecteur", 350, 5, 20), "furtivite": ("furtivité", 300, 3, 24),
     "munition": ("pièce de munition", 25, 1, 3), "existant": ("déjà dans le jeu", 0, 0, 0), "camera": ("caméra", 60, 1, 4),
+    "liaison": ("appareil de liaison", 250, 3, 16),
 }
-LETTRES = dict(zip("SMPOHEADCTFUXK", TYPES))
+LETTRES = dict(zip("SMPOHEADCTFUXKL", TYPES))
 GENRES_ARME = ("cinetique", "faisceau", "missile", "essaim", "brouilleur", "intrusion")
 GENRES_DEFENSE = ("canon", "laser", "antimissile", "leurre", "bouclier", "blindage", "durcissement", "garde_ia")
 SUPPORTS = {"d": "drone", "b": "bord", "s": "station"}
-TEXTES = ("dans", "specialite", "place", "genre", "sur", "risque", "canal", "mode", "niveau", "chercheur", "famille", "politique", "support", "procede")   # valeurs qui ne sont pas des nombres
+TEXTES = ("dans", "specialite", "place", "genre", "sur", "risque", "canal", "mode", "niveau", "chercheur", "famille", "politique", "support", "procede", "voie")   # valeurs qui ne sont pas des nombres
 GAIN_VERSION, VERSION_MAX = 0.08, 5
 # Ce qu'une version n'améliore pas : poids, besoins, et ce qui décrit l'objet.
-FIXES = {"masse", "kw", "chaleur", "prises", "attaches", "longueur", "g_max", "passagers", "cadence", "portee", "munitions", "signature", "nombre", "vue", "emet", "porte", "emports", "places", "ergols_munition", "tetes", "vol", "champ", "nuit", "fumee", "mur", "watts", "mobile", "intime", "suppose", "lit", "chaud", "etage", "etages", "vif", "duree"}
+FIXES = {"masse", "kw", "chaleur", "prises", "attaches", "longueur", "g_max", "passagers", "cadence", "portee", "munitions", "signature", "nombre", "vue", "emet", "porte", "emports", "places", "ergols_munition", "tetes", "vol", "champ", "nuit", "fumee", "mur", "watts", "mobile", "intime", "suppose", "lit", "chaud", "etage", "etages", "vif", "duree", "pointe", "gene", "muet", "liens"}
 CANAUX = ("thermique", "optique", "radar", "emissions", "sillage", "neutrinos")   # par où l'on se trahit, voir detection.py
 
 
@@ -80,7 +81,7 @@ class Objet:
         def mieux(k, v):
             if self.type == "furtivite" and k in CANAUX and v < 0:
                 return max(-90, round(v * gain))          # on ne disparaît jamais tout à fait
-            if k == "portee" and "canal" in self.details:
+            if k == "portee" and ("canal" in self.details or self.type == "liaison"):
                 return round(v * gain)                    # voir plus loin est le progrès d'un détecteur
             return v if k in FIXES or v < 0 else round(v * gain)
 

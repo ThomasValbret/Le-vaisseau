@@ -23,6 +23,7 @@ from .jeu import Jeu
 from .partie_hybride import PartieHybride
 from .scenarios import liste as liste_scenarios
 from .desktop_3d import Atelier3D
+from .identification import CAMPS
 from .desktop_vues import Vues, TAILLE, COUCHES_CARTE, COUCHES_BORD, objets_carte, distance_ua, normaliser
 VITESSES = (1, 5, 15, 60, 360, 1440)
 FOND, BORD, ENCRE = "#10141c", "#344155", "#e7edf5"
@@ -185,9 +186,9 @@ class Toile(Vues, QGraphicsView):
         return lambda x, y: ((x-(xmin+xmax)/2)*k, (y-(ymin+ymax)/2)*k*(-1 if inverse else 1)), k
 
     def _combat(self, b):
-        points = [(b["nous"], "Nous", "#6fb7ff")] + [(a, a["nom"], "#7d6a66" if a["fin"] else "#ff8566") for a in b["adverses"]]
+        points = [(b["nous"], "Nous", "#6fb7ff")] + [(a, a["nom"], "#7d6a66" if a["fin"] else CAMPS[a["avis"]]) for a in b["adverses"]]
         points += [(c, c["id"], "#5b6070" if c["perdu"] else "#c9b98a") for c in b["convoi"]]
-        points += [(p, p["id"], "#9fd0ff" if p["camp"] == "nous" else "#ffb09f") for p in b.get("salves", [])]
+        points += [(p, p["id"], "#9fd0ff" if p["camp"] == "nous" else CAMPS.get(p["camp"], "#ffb09f")) for p in b.get("salves", [])]
         pos, k = self._positions(points, inverse=True)
         for p, nom, c in points:
             x, y = pos(p["x"], p["y"])
@@ -1164,7 +1165,7 @@ class Fenetre(QMainWindow):
         def cible(suite,bord=True):
             return lambda:self.choix("Cible",([(None,"cible du bord")] if bord else [])+[(a["id"],a["nom"]) for a in vifs],suite)
         if len(b["adverses"])>1:
-            self._label(l,"Adversaires",True)
+            self._label(l,"Contacts" if b["ondes"]["mele"] else "Adversaires",True)
             for a in b["adverses"]:
                 self._label(l,f"{a['nom']} · {a['distance']} km · {'hors du combat' if a['fin'] else a['etat']}"+(" · cible du bord" if a["vise"] and not a["fin"] else ""))
         if len(vifs)>1:
@@ -1209,6 +1210,7 @@ class Fenetre(QMainWindow):
         self._bouton(l,"Suivi des armes",select("tir","suivi",v["suivis"]))
         self._bouton(l,"Brouillage",lambda:self.choix("Brouillage",[("non","coupé")]+[(k,x["nom"]) for k,x in v["brouillages"].items()],lambda k:self.forcer("electronique",brouiller=False) if k=="non" else self.forcer("electronique",brouiller=True,brouillage=k)))
         self._bouton(l,"Piratage",select("electronique","piratage",c["piratages"]),b["electronique"]["possible"])
+        self._liaisons(l,b,cible)
         flotte=b.get("drones",{});groupes,liste=flotte.get("groupes",[]),flotte.get("liste",[])
         for g in groupes:
             self._label(l,f"Drones, groupe {g['nom']} : {g['nombre']} · {c['drones'][g['mission']]} · "+(f"à {g['loin']} km" if g["dehors"] else "au hangar")+(f" · réserve {g['reserve']} km/s" if "reserve" in g else ""))
@@ -1229,6 +1231,30 @@ class Fenetre(QMainWindow):
         self._acceleration(l,b.get("pesee",{}),lambda g:self.combat("autoriser",g=g))
         self._rang(l,[("Négocier",lambda:self.combat("appeler")),("Se rendre",lambda:self.combat("rendre") if self.confirmer("Confirmer la reddition ?") else None)])
         self._arbre(l,{k:v for k,v in b.items() if k!="journal"},"Situation tactique connue")
+
+    def _liaisons(self,l,b,cible):
+        """Se parler, demander qui est qui, donner ses consignes à l'escorte."""
+        w=b["ondes"]
+        def dire(**o):
+            return lambda:self.forcer("electronique",**o)
+        if w["entendu"]:
+            self._label(l,f"Nous émettons : on nous entend jusqu'à {w['entendu']} km environ.")
+        if w["feint"]:
+            self._bouton(l,"Couper le faux répondeur" if w["masque"] else "Se faire passer pour un marchand",dire(masque=not w["masque"]))
+        if not w["mele"]:
+            return
+        self._label(l,"Liaisons, et qui est qui",True)
+        a=w["appareils"][w["onde"]]
+        self._label(l,f"{a['nom']} : porte à {a['portee']} km, s'entend à {a['entendu']} km · {w['chiffres'][w['chiffre']]['nom']}")
+        self._rang(l,[("Appareil",lambda:self.choix("Appareil",[(k,x["nom"]) for k,x in w["appareils"].items()],lambda k:self.forcer("electronique",onde=k))),
+                      ("Chiffre",lambda:self.choix("Chiffre",[(k,x["nom"]) for k,x in w["chiffres"].items()],lambda k:self.forcer("electronique",chiffre=k))),
+                      ("Fermer la liaison" if w["liee"] else "Ouvrir la liaison",dire(liee=not w["liee"]))])
+        self._rang(l,[("Consigne à l'escorte",lambda:self.choix("Consigne",[(k,x["nom"]) for k,x in w["consignes"].items()],lambda k:self.forcer("electronique",consigne=k))),
+                      ("But de l'escorte",cible(lambda k:self.forcer("electronique",appui=k)))])
+        for x in b["adverses"]:
+            self._label(l,f"{x['nom']} : {x['avis_nom']}, {x['source']}")
+            if not x["fin"] and not x["relie"] and x["id"] not in w["attend"]:
+                self._bouton(l,f"Demander à {x['id']} qui il est",dire(interroger=x["id"]))
 
     def tirer(self,b,c,k):
         maxi=min(next(m["nombre"] for m in b["soute"] if m["cle"]==k),sum(not x for x in b["tubes"]))

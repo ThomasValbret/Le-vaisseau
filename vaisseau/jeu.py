@@ -180,10 +180,10 @@ class Jeu:
         self.evenements += ondes.nouvelles(self.c, avant)
         q = self.c.vie["quarts"]
         if q.get("rencontre") and (self.c.jour >= q["rencontre"][1] or not q["voyage"]):
-            adversaire = q.pop("rencontre")[0]
+            adversaire, _, *avec = q.pop("rencontre")
             if self.c.mission:
                 self.evenements.append({"type": "combat", "texte": "Un vaisseau coupe notre trajectoire.", "qui": None, "case": None, "pause": True})
-                self._lancer(lambda lire, ecrire: rencontrer(self.c, adversaire, lire, ecrire))
+                self._lancer(lambda lire, ecrire: rencontrer(self.c, adversaire, lire, ecrire, *avec))
 
     def _ligne(self, d):
         ligne = str(d["ligne"])[:300]

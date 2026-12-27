@@ -32,7 +32,7 @@ NIVEAUX = {"equipement": 2, "reseau": 2, "carlingue": 3}   # chantier nécessair
 # Port : (part de l'offre mondiale que l'on y trouve au début de la partie, en %, champs dont il est spécialiste).
 PORTS = {
     "Terre": (75, ("medecine", "genetique", "calcul", "cryptographie", "diplomatie", "societe", "temoignage")),
-    "Lune": (60, ("structure", "fabrication", "commerce", "transmissions", "robotique")),
+    "Lune": (60, ("structure", "fabrication", "commerce", "transmissions", "identification", "robotique")),
     "Vénus": (40, ("physique", "materiaux", "chaleur", "ia", "corps")),
     "Mars": (50, ("agronomie", "survie", "energie", "colonies", "propulsion")),
     "Ceinture": (35, ("extraction", "geologie", "eva", "abordage", "drones", "equipe_rouge")),
