@@ -16,9 +16,14 @@ from chantier.carriere import Carriere
 from chantier.vaisseau import Interdit, Vaisseau
 from fiches import equilibre as EQ
 from fiches import fiche as FI
+from chantier import armurerie as AM
 from chantier import interface as IF
+from chantier import tenues as TN
 from chantier import sante as SANTE
 from objets import armes as A
+from objets.catalogue import OBJETS
+from societe import arsenal as W
+from societe import catalogue as ST
 from vaisseau import campagne as K
 from vaisseau import scenario as S
 from vaisseau.arsenal import EXPANSION, eclatement
@@ -232,6 +237,43 @@ class Blessures(unittest.TestCase):
         fin = lesion["compression"]["jusqua"]
         SANTE.traiter(c, nom, lesion["id"], "compression", corps["minute"], duree=30)
         self.assertEqual(lesion["compression"]["jusqua"], fin)
+
+    def test_les_armes_chimiques_et_biologiques(self):
+        self.assertEqual(set(W.REGIMES) - set(A.REGIMES), set())
+        for regime, famille in (("chimique", "toxique"), ("biologique", "contagion")):
+            with self.subTest(regime=regime):
+                self.assertIn(famille, A.FAMILLES)
+                self.assertEqual(A.FAMILLES[famille]["vise"], "equipage")
+                charge = OBJETS[AM.PREMIERE[regime]]
+                self.assertEqual(charge.details["politique"], regime)
+                self.assertEqual(A.manque(charge.id, sues=(), titres=()), A.manque(charge.id, sues=(), titres=(regime,)) + [f"Aucun titre pour : {A.REGIMES[regime]}."])
+        c = carriere()
+        gens = [*c.equipage][:2]
+        for nom, famille in zip(gens, ("toxique", "contagion")):
+            K._soigner(c, {nom: (600, False)}, f"essai{famille}", famille)
+        empoisonne, malade = (c.vie["sante"]["gens"][n] for n in gens)
+        self.assertEqual(empoisonne["expositions"][0]["substance"], K.POISON[0])
+        self.assertEqual(malade["infections"][0]["agent"], K.PATHOGENE[0])
+        self.assertEqual(malade["lesions"], [])                       # un pathogène ne blesse pas
+        SANTE.avancer(c, 4 * 60)
+        self.assertLess(empoisonne["oxygenation"], 900)
+        self.assertFalse(empoisonne["decede"] or malade["decede"])
+
+    def test_une_tenue_d_eva_protege_du_poison(self):
+        c = carriere()
+        nom = next(iter(c.equipage))
+        TN.etat(c)["portees"][nom] = 300.0
+        K._soigner(c, {nom: (600, False)}, "essai", "toxique")
+        self.assertEqual(c.vie["sante"]["gens"][nom]["expositions"], [])
+
+    def test_la_ceinture_en_detient(self):
+        s = carriere().societe
+        detenteurs = {g: W.detenteurs(s, g, publics=False) for g in W.REPANDUS}
+        self.assertTrue(all(detenteurs.values()), detenteurs)
+        for g, siens in detenteurs.items():
+            with self.subTest(regime=g):
+                self.assertTrue(all(ST.org(s, o).lieu == "Ceinture" for o in siens))
+                self.assertLess(len(W.detenteurs(s, g)), len(siens))   # la plupart s'en cachent
 
 
 class Chaleur(unittest.TestCase):

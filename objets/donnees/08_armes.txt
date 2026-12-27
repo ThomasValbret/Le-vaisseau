@@ -54,6 +54,8 @@ U | moteur_etage_fusion | Étage à fusion | missile_fusion_etage, +fusion_compa
 U | ergols_munition | Réservoir de munition | munition_modulaire, +ergols_optimises | un peu plus loin [masse=15 ergols=130]
 U | charge_eclats | Charge à éclats | missiles_chimiques, munition_modulaire, +munitions_fragmentation | la plus simple, donc la plus sûre [masse=70 degats=170 famille=missile]
 U | charge_percante | Charge perforante | munition_modulaire, tungstene, +obus_guides | un doigt d'acier [masse=110 degats=200 famille=percant]
+U | charge_toxique | Charge chimique | missiles_chimiques, munition_modulaire, +chimie_robotisee | interdite par tous ceux qui en ont [masse=120 degats=300 famille=toxique politique=chimique prises=2]
+U | charge_pathogene | Charge biologique | genie_microbien, munition_modulaire, +sequencage_rapide | elle se garde au froid, et personne ne veut la porter [masse=100 degats=260 famille=contagion politique=biologique prises=3]
 U | charge_impulsion | Charge à impulsion | impulsion_electromagnetique, munition_modulaire, +micro_ondes_combat | éteint sans casser [masse=90 degats=220 famille=impulsion]
 U | charge_fission_petite | Charge à fission | charge_fission, munition_modulaire | son numéro de série est connu de six gouvernements [masse=260 degats=850 famille=souffle politique=nucleaire prises=2]
 U | charge_fusion_petite | Charge à fusion | charge_fusion, munition_modulaire | la clé n'est pas à bord [masse=400 degats=980 famille=souffle politique=nucleaire prises=3]

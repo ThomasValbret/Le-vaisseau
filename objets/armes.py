@@ -30,6 +30,8 @@ FAMILLES = {
     "rayonnement": {"nom": "charge à rayonnement renforcé", "chute": 0, "perce": 800, "bouclier": 200, "vise": "equipage"},
     "tete_laser": {"nom": "tête laser", "chute": 0, "perce": 700, "bouclier": 0, "vise": "modules"},
     "impulsion": {"nom": "impulsion électromagnétique", "chute": 0, "perce": 1000, "bouclier": 800, "vise": "electronique"},
+    "toxique": {"nom": "charge chimique", "chute": 0, "perce": 200, "bouclier": 0, "vise": "equipage"},
+    "contagion": {"nom": "charge biologique", "chute": 0, "perce": 200, "bouclier": 0, "vise": "equipage"},
     "prise": {"nom": "prise au contact", "chute": 0, "perce": 1000, "bouclier": 0, "vise": "modules"},
 }
 TIRS = ("canon", "rail", "grenaille", "guide", "laser", "particules", "neutre", "plasma", "muons", "micro_ondes")   # ce qui se pointe, et se monte sur un affût
@@ -58,6 +60,7 @@ MEDIATIONS = (
 REGIMES = {
     "nucleaire": "charges à fission ou à fusion", "antimatiere": "charges à antimatière",
     "relativiste": "projectiles capables de raser une ville", "autonome": "arme qui tue sans qu'un humain décide",
+    "chimique": "charges chimiques", "biologique": "charges biologiques",
 }
 COUPS_PAR_PAS = 120          # « cadence » du catalogue compte les tirs en deux minutes
 

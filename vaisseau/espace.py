@@ -1201,6 +1201,8 @@ class Bataille(Adversaires, Veille, Regards, Escadrille, Combat):
 
     def _blesse_par(self, famille, rayon, *a):
         """Au contact, un missile blesse par le souffle que la coque transmet ou par ses éclats ; de plus loin, il ne reste que les éclats."""
+        if famille in ("toxique", "contagion"):
+            return famille
         return "eclats" if famille == "missile" and (rayon > SALLE / 2 or self._reussit(500, "eclats", *a)) else famille
 
     def _degats_annexes(self, *a, famille="missile", module=None, part=1.0):

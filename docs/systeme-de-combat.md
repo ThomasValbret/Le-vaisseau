@@ -70,6 +70,14 @@ Six combats donnent un ordre de grandeur, pas une statistique. La précision de 
 
 **Faire entrer le coup par la case qui protège.** Deux missiles passaient souvent au même endroit : la salle se vidait, et deux combats sur six étaient perdus au lieu d'aucun. Le point percé reste donc tiré sur toute la coque. Des combats plus durs restent possibles : une rencontre à l'aveugle peut être très punitive, et l'univers garde la trace d'une défaite.
 
+**Les armes chimiques et biologiques.** Deux familles de plus, interdites partout et pourtant répandues : au départ, près d'une organisation de la Ceinture sur deux en détient, le plus souvent en secret. Le bord ne peut en charger qu'avec un titre, comme pour le nucléaire.
+
+- Une charge chimique répand du sarin. La dose suit la gravité du coup : une égratignure gêne quelques heures, un coup grave fait tomber la respiration de moitié, sans tuer d'office.
+- Une charge biologique sème une bactérie, qui met des jours à se déclarer. Elle ne blesse pas : elle se multiplie.
+- **Une tenue d'EVA protège entièrement.** C'est la seule protection pour l'instant. Les antidotes existent dans le moteur de santé, mais personne ne les donne encore.
+
+Savoir qui en détient relève du renseignement, traité dans son propre chantier.
+
 ## Pourquoi les 168 objets n'entrent pas tels quels
 
 L'audit joint au document annonçait la conformité, mais n'avait lancé que deux fichiers d'essais. En lançant ceux des munitions et des missiles, et en montant les pièces une à une :
@@ -90,9 +98,8 @@ Dans cet ordre, une règle à la fois, avec son essai. Un objet n'entre que lors
 1. **Le guidage comme vraie règle (19)** : inertiel, sur faisceau, relayé par un drone, ou tenu par un humain à la radio. Ce dernier ne se pirate pas, mais dépend de la liaison et du délai.
 2. **Les étages programmés d'un missile** : pousser, se taire, rallumer. C'est la suite des départs à froid.
 3. **Des capteurs dimensionnés** : taille, puissance et portée au choix, comme les missiles et les drones à l'armurerie.
-4. **Les armes chimiques et biologiques** : interdites par l'ONU, répandues dans la Ceinture, avec des équipements de protection. Savoir qui en détient relève du renseignement, qui peut se tromper.
-5. **La chirurgie à l'infirmerie** : une hémorragie interne grave tue encore à coup sûr, car personne n'opère.
-6. **Les parois face aux impulsions électromagnétiques** : une paroi conductrice protège l'électronique, une paroi isolante non.
-7. **La relève après une défaite** : un nouveau commandant, ailleurs, dans un vaisseau plus avancé, et un univers qui garde la blessure.
+4. **La chirurgie à l'infirmerie** : une hémorragie interne grave tue encore à coup sûr, car personne n'opère.
+7. **Les parois face aux impulsions électromagnétiques** : une paroi conductrice protège l'électronique, une paroi isolante non.
+8. **La relève après une défaite** : un nouveau commandant, ailleurs, dans un vaisseau plus avancé, et un univers qui garde la blessure.
 
 Les fichiers d'essais à lancer pour toute nouvelle arme ou pièce de munition : `test_objets`, `test_filiere`, `test_munitions`, `test_missiles`, `test_arsenal`, `test_engins`, `test_armurerie`, `test_veille`.
