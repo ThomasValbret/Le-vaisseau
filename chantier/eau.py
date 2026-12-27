@@ -99,6 +99,9 @@ def a_quai(c):
     """Le port remplit les cuves et reprend l'eau usée."""
     if actif(c):
         etat(c, True).update(propre=capacite(c), usee=0.0, bu=1.0, confort=1.0)
+        from . import sante as SA
+        for nom in (c.capitaine["nom"], *c.equipage):
+            SA.abreuver(c, nom, 1.0)
 
 
 def tonnes(c):

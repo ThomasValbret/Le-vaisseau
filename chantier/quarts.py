@@ -23,6 +23,8 @@ from . import commandement as COM
 from . import infirmerie as INF
 from . import presence as PC
 from . import sante as SA
+from . import aptitudes as AP
+from . import physiologie as PH
 from . import service as SE
 from . import equite as EQ
 from . import intendance as INT
@@ -82,9 +84,15 @@ def activer(c):
     if "objets" not in c.vie["quarts"]:
         OB.ravitailler(c, plan, payer=False)
     _accorder(c, plan)
-    minute = c.vie["quarts"]["minute"]
-    for nom in (c.capitaine["nom"], *c.equipage):
-        SA.initialiser(c, nom, minute)
+    minute = INT.minute(c)
+    presents = {c.capitaine["nom"], *c.equipage}
+    for nom, corps in ((c.vie.get("sante") or {}).get("gens") or {}).items():
+        corps["hors_bord"] = nom not in presents
+    for nom in sorted(presents):
+        corps = SA.initialiser(c, nom, minute)
+        if not corps.get("decede"):
+            corps["hors_bord"] = False
+            PH.initialiser(corps, c.age(_fiche(c, nom)))
     return c.vie["quarts"]
 
 # Un besoin pressant, dit simplement. Au travail ou au lit, on ne se lève que pour les premiers ; le reste attend d'être libre.
@@ -250,7 +258,7 @@ def _fiche(c, nom):
 def allure(c, nom, tache):
     """Heures utiles par heure passée à cette tâche."""
     if nom == c.capitaine["nom"]:
-        return 1.0
+        return AP.facteur(c, nom, tache)
     p, fatigue = c.equipage[nom], c.vie["fatigue"]
     base = (1.1 if fatigue < 10 else 1 - max(0, fatigue - 30) / 200) * c.encadrement()[2]
     r = base * (0.5 + p["competence"] / 2000) * (0.6 + 0.8 * p["confiance"] / 1000) * P.rendement(p) * PE.ardeur(p) * COM.efficacite(c, p["specialite"])
@@ -262,8 +270,7 @@ def allure(c, nom, tache):
     if corps:
         if corps.get("decede"):
             return 0.0
-        cap = SA.capacites(c, nom)
-        r *= max(0.05, min(cap["mobilite"], cap["manipulation"], cap["cognition"], cap["respiration"]) / 1000)
+        r *= AP.facteur(c, nom, tache)
     return r if p["specialite"] == V.TACHES[tache]["service"] else r * 0.6
 
 
@@ -433,6 +440,8 @@ def ordonner(c, nom, ordre, ensuite=False):
     if INF.malade(c, nom):
         raise Interdit(f"{nom} est blessé·e ou malade, et ne peut pas se lever.")
     o = _verifier(c, nom, ordre, plan)
+    if AP.facteur(c, nom, o.get("tache", o["quoi"])) <= 0:
+        raise Interdit(f"{nom} ne peut pas accomplir cette activité dans son état.")
     moyen, delai = canal(c, nom, plan)
     if delai:
         q["gens"][nom]["messages"].append({"dans": delai, "ordre": o, "ensuite": bool(ensuite)})
@@ -722,6 +731,8 @@ def _travailler(c, plan, nom, g, k, minutes=None):
         EQ.compter_travail(c, nom, (minutes or plan.dt) / HEURE)
     tient = AC.travail(plan.g, k, _corps(c, nom)) if plan.g > 1 else 1.0
     faits[k] = faits.get(k, 0) + allure(c, nom, k) * tient * (minutes or plan.dt) / HEURE
+    if k == "exercice" and SA.corps(c, nom):
+        PH.rehabiliter(SA.corps(c, nom), "musculaire", minutes or plan.dt, 500)
     if nom == c.capitaine["nom"]:
         PC.noter(c, k, (minutes or plan.dt) / HEURE)
 
@@ -729,6 +740,9 @@ def _travailler(c, plan, nom, g, k, minutes=None):
 def _executer(c, plan, nom, g, evenements):
     """Une minute d'un ordre du capitaine. Vrai quand il est rempli."""
     o, quoi = g["ordre"], g["ordre"]["quoi"]
+    if AP.facteur(c, nom, o.get("tache", quoi)) <= 0:
+        evenements.append(_evenement("bloque", f"{nom} ne peut plus exécuter cet ordre.", nom, g))
+        return True
     if quoi == "tache":
         if restant(c, o["tache"]) <= 0:
             return True
@@ -849,8 +863,9 @@ def _courant(c, plan, nom, g):
             plan.besoins = V.besoins(c)
         # L'ordre du capitaine, sauf pour ce qui a trop attendu : sans cela, la dernière tâche de la liste ne se fait jamais.
         for tache in sorted(g["taches"], key=lambda k: c.vie["retards"].get(k, 0) < V.ALERTE):
-            if (r := restant(c, tache, plan.besoins)) > 0:
-                minutes = min(reste, max(1, ceil(r / allure(c, nom, tache) * HEURE)))
+            rendement = allure(c, nom, tache)
+            if rendement > 0 and (r := restant(c, tache, plan.besoins)) > 0:
+                minutes = min(reste, max(1, ceil(r / rendement * HEURE)))
                 _travailler(c, plan, nom, g, tache, minutes)
                 reste -= minutes
                 if reste <= 0:
@@ -1201,8 +1216,14 @@ def avancer(c, minutes=1, pas=1):
         # La physique précède les gestes : un pas refusé ne laisse pas les quarts avancer seuls.
         from . import bord3d as B3
         B3.avancer(c, dt)
-        SA.avancer(c, int(dt))
         g_bord = pesee(c)
+        for nom, g in q["gens"].items():
+            corps = SA.corps(c, nom)
+            if corps and not corps.get("decede"):
+                bas = PS.bas(c.vaisseau, tuple(g["case"]), g_bord)
+                gravite = min(1000, round(1000 * norme(bas))) if bas else 0
+                SA.regler_milieu(c, nom, corps["minute"], gravite=gravite)
+        SA.avancer(c, int(dt))
         evenements += _avertir(c) + _palier(c, g_bord)
         evenements += [_evenement("climat", texte, qui, q["gens"].get(qui), pause=grave) for texte, qui, grave in CLI.rapporter(c)]
         evenements += [_evenement("genie", texte, qui, q["gens"].get(qui), pause=True) for texte, qui in IV.reveler(c)]

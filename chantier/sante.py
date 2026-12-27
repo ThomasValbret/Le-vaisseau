@@ -10,6 +10,7 @@ aux combats n'est imposé : l'état vit dans ``c.vie["sante"]`` et reste en JSON
 import json
 
 from .histoire import tirage
+from . import physiologie as PH
 
 ECHELLE = 1000
 JOUR = 1440
@@ -642,7 +643,7 @@ def _capacites(p):
     nutrition = _borne(p["nutrition"])
     reproduction = (_capacite_locale(p, "gonades")
                     * _capacite_locale(p, "organe_reproducteur") / ECHELLE)
-    return {k: int(round(_borne(v))) for k, v in {
+    valeurs = {k: int(round(_borne(v))) for k, v in {
         "conscience": conscience,
         "mobilite": (jambe_gauche + jambe_droite) / 2 * conscience * contexte["motricite"] / ECHELLE * _vigueur(p),
         "manipulation": (bras_gauche + bras_droit) / 2 * contexte["motricite"] * _vigueur(p),
@@ -661,6 +662,8 @@ def _capacites(p):
         "immunite": p["immunite"] * nutrition * infection * contexte["immunite"] / (ECHELLE * ECHELLE),
         "reproduction": reproduction * min(nutrition, oxy, infection) / ECHELLE,
     }.items()}
+    valeurs["cognition"] = round(valeurs["cognition"] * PH.facteurs(p)["cognition"])
+    return PH.capacites(p, valeurs)
 
 
 def capacites(c, nom):
@@ -1090,6 +1093,7 @@ def _evoluer_oxygene(p):
 def _minute(c, nom, p):
     if p["decede"]:
         return
+    PH.journee(c, nom, p, p["minute"] + 1)
     for exposition in list(p.get("expositions", ())):
         _evoluer_exposition(c, nom, p, exposition)
     for lesion in list(p["lesions"]):
@@ -1119,6 +1123,7 @@ def _jusqua(c, nom, p, minute):
         _minute(c, nom, p)
         p["minute"] += 1
         if stable and _stable(p):  # la minute jouée l'a confirmé : les suivantes seraient les mêmes
+            PH.journee(c, nom, p, minute)
             p["minute"] = minute
 
 
@@ -1160,13 +1165,15 @@ def _vigueur(p):
 def evenement(c, nom, cle, partie, mecanisme, gravite, profondeur, minute, *, etiologie="indeterminee"):
     """Applique une blessure une seule fois pour une clé d'évènement. Renvoie la fiche, ou None si déjà vue."""
     vus = _etat(c).setdefault("evenements", [])
-    if cle in vus:
+    cle_personne = f"{nom}|{cle}"
+    if cle in vus or cle_personne in vus:
         return None
-    vus.append(cle)
     p = initialiser(c, nom, minute)
     if p["decede"]:
         return None
-    return traumatisme(c, nom, partie, mecanisme, gravite, profondeur, minute, etiologie=etiologie)
+    lesion = traumatisme(c, nom, partie, mecanisme, gravite, profondeur, minute, etiologie=etiologie)
+    vus.append(cle_personne)
+    return lesion
 
 
 def declarer_deces(c, nom, cause):
@@ -1174,8 +1181,7 @@ def declarer_deces(c, nom, cause):
     p = initialiser(c, nom)
     if p["decede"]:
         return False
-    p["decede"] = True
-    p["cause"] = cause
+    _decede(p, cause)
     return True
 
 
@@ -1185,6 +1191,8 @@ def avancer(c, minutes=1):
         raise ValueError("La durée doit être un nombre entier de minutes positif ou nul.")
     avant = {nom: len(p["journal"]) for nom, p in _etat(c)["gens"].items()}
     for nom, p in _etat(c)["gens"].items():
+        if p.get("hors_bord") or p.get("decede"):
+            continue
         _jusqua(c, nom, p, p["minute"] + minutes)
     return [
         json.loads(json.dumps(e))
@@ -1243,10 +1251,8 @@ def atteint(c, nom):
         return False
     if p.get("decede"):
         return True
-    if vivant(p) >= 20:
-        return True
-    cap = _capacites(p)
-    return min(cap["conscience"], cap["mobilite"], cap["manipulation"]) < 700
+    from . import aptitudes as AP
+    return AP.repos_necessaire(c, nom)
 
 
 def jours_projetes(c, nom):
@@ -1879,6 +1885,9 @@ def _effets_contexte(p):
         "transport_o2": 1.0, "utilisation_o2": 1.0,
         "symptomes": {}, "interactions": [],
     }
+    for cle, facteur in PH.facteurs(p).items():
+        if cle in ctx:
+            ctx[cle] *= facteur
     if p.get("stress", 0) >= 400:
         _signe(ctx, "stress_de_confinement", p["stress"])
     maladies = {m["type"]: m["gravite"] / ECHELLE for m in p.get("maladies", ()) if m["active"]}

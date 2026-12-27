@@ -145,6 +145,15 @@ def soigner(c, nom, patient, medicament=True):
         except (KeyError, ValueError):
             pass
     examiner(c, nom, patient)
+    if medicament and corps:
+        from . import repas as RP
+        # La prescription dépend d’un examen et le stock est débité par intendance.
+        if "repas" in c.vie:
+            for carence in RP.diagnostiquer(c, patient, c.jour - 1, min(1000, q)):
+                k = carence["nutriment"]
+                suivi = c.vie["repas"]["gens"][patient].get("traitements", {})
+                if k not in suivi:
+                    RP.prescrire(c, patient, k, c.jour - 1, jours=3)
     return q
 
 

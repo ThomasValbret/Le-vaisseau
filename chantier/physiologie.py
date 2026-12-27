@@ -1,0 +1,108 @@
+"""Adaptations biologiques du corps : paramètres de simulation, non cliniques.
+
+Repas possède les réserves alimentaires, santé possède les effets sur le corps.
+Les adaptations sont sérialisées dans le corps existant, jamais dans un second registre.
+"""
+from .histoire import tirage
+
+JOUR = 1440
+# Excès persistants de nutriments : seuils relatifs de jeu, pas des posologies.
+TOLERANCE = {"energie": 0.35, "sodium": 0.7, "proteines": 0.7,
+             "vitamine_c": 2.0, "vitamine_d": 0.8, "fer": 0.8,
+             "calcium": 0.8, "vitamine_b12": 3.0}
+
+def borne(x):
+    return min(1000.0, max(0.0, float(x)))
+
+def nutrition(p, carences, excès):
+    p["carences_nutritionnelles"] = {k: borne(v * 10) for k, v in carences.items()}
+    p["exces_nutritionnels"] = {k: borne(v * 10) for k, v in excès.items()}
+
+def facteurs(p):
+    d = p.get("carences_nutritionnelles", {})
+    e = p.get("exces_nutritionnels", {})
+    def niveau(k):
+        return d.get(k, 0) / 1000
+    def trop(k):
+        return e.get(k, 0) / 1000
+    # L'énergie manque déjà via la faim. Ne pas appliquer un second malus.
+    return {
+        "motricite": (1 - .35 * niveau("proteines")) * (1 - .3 * niveau("sodium"))
+                     * (1 - .3 * max(niveau("vitamine_d"), niveau("calcium")))
+                     * (1 - .25 * trop("sodium")),
+        "cognition": (1 - .35 * niveau("vitamine_b12")) * (1 - .2 * niveau("sodium")),
+        "transport_o2": 1 - .40 * max(niveau("fer"), niveau("vitamine_b12")),
+        "coagulation": 1 - .25 * niveau("vitamine_c"),
+        "cicatrisation": (1 - .40 * niveau("proteines")) * (1 - .35 * niveau("vitamine_c")),
+        "immunite": 1 - .3 * max(niveau("proteines"), niveau("vitamine_c")),
+        "clairance_renale": (1 - .25 * trop("calcium")) * (1 - .3 * trop("vitamine_d"))
+                            * (1 - .15 * trop("proteines")),
+        "clairance_hepatique": 1 - .3 * trop("fer"),
+        "digestion": 1 - .2 * trop("vitamine_c"),
+        "circulation": (1 - .15 * trop("energie")) * (1 - .2 * trop("sodium")),
+    }
+
+def initialiser(p, age):
+    p.setdefault("age_initial", max(18.0, float(age)))
+    p.setdefault("age_biologique", p["age_initial"])
+    p.setdefault("minute_biologique", p["minute"])
+    p.setdefault("densite_osseuse", 1000.0)
+    p.setdefault("adaptation_gravite", 1000.0)
+    p.setdefault("neurodegeneration", {})
+    p.setdefault("rehabilitation", {})
+
+def journee(c, nom, p, minute):
+    if "age_initial" not in p or p.get("decede"):
+        return
+    debut = p["minute_biologique"]
+    while debut + JOUR <= minute:
+        debut += JOUR
+        gravite = p.get("environnement", {}).get("gravite", 1000)
+        p["age_biologique"] += 1 / 365.25
+        age = p["age_biologique"]
+        p["densite_osseuse"] = borne(p["densite_osseuse"] + (-.35 if gravite < 200 else .08)
+                                    - max(0, age - 50) * .003)
+        cible = min(1000, gravite)
+        p["adaptation_gravite"] += (cible - p["adaptation_gravite"]) * .025
+        for maladie, seuil, progression in (("alzheimer", 65, .12), ("parkinson", 60, .10), ("sla", 45, .35)):
+            etat = p["neurodegeneration"]
+            if maladie in etat:
+                etat[maladie] = borne(etat[maladie] + progression)
+            elif age > seuil and tirage(c.graine, "neurodegeneration", nom, maladie, debut) % 1000000 < min(150, (age-seuil)*2):
+                etat[maladie] = 1.0
+        p["minute_biologique"] = debut
+
+def capacites(p, valeurs):
+    if "age_initial" not in p:
+        return valeurs
+    age = p["age_biologique"]
+    usure = min(.55, max(0, age - 45) * .006)
+    neuro = p["neurodegeneration"]
+    alz = neuro.get("alzheimer", 0) / 1000
+    park = neuro.get("parkinson", 0) / 1000
+    sla = neuro.get("sla", 0) / 1000
+    facteurs = {"mobilite": (1-usure)*(1-.6*park)*(1-.8*sla),
+                "manipulation": (1-usure)*(1-.6*park)*(1-.8*sla),
+                "equilibre": (1-usure)*(1-.6*park),
+                "cognition": (1-.7*alz), "memoire": (1-.85*alz),
+                "communication": (1-.5*alz)*(1-.5*sla),
+                "respiration": 1-.7*sla}
+    for k, f in facteurs.items():
+        valeurs[k] = round(valeurs[k]*f)
+    return valeurs
+
+def rehabiliter(p, domaine, minutes, qualite):
+    """Séance effective : l'entraînement ne ressuscite aucun tissu détruit."""
+    if domaine not in ("musculaire", "osseux", "fonctionnel", "neurologique", "professionnel", "technologique"):
+        raise ValueError("Domaine de rééducation inconnu")
+    if minutes <= 0 or p.get("decede"):
+        return False
+    gain = min(minutes, 120) / 60 * max(0, min(1000, qualite)) / 1000
+    suivi = p.setdefault("rehabilitation", {})
+    suivi[domaine] = suivi.get(domaine, 0) + gain
+    if domaine == "musculaire":
+        for k, v in p.get("atrophies", {}).items():
+            p["atrophies"][k] = max(0, v - gain * 2)
+    elif domaine == "osseux" and "densite_osseuse" in p:
+        p["densite_osseuse"] = borne(p["densite_osseuse"] + gain * .1)
+    return True

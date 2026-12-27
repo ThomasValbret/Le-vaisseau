@@ -36,3 +36,10 @@
 - **Fichiers réservés** — `chantier/gravite.py`, `tests/test_gravite.py`, `docs/gravite.md` et dossier d’échange Codex. Les modifications de `chantier/vie.py` et les raccords dans `chantier/carriere.py` et `chantier/interface.py` sont terminés. Ces trois fichiers sont libres de notre côté.
 - **Effets** — Données sous `c.vie["gravite"]`, sans changer le format des plans ni les autres modèles. Aucun nouveau plan de flotte.
 - **Dépendances** — C-M20 confirme les essais avec les quarts. Après l’intégration de la PR 15 dans `main`, conserver les deux commandes et raccorder la pesanteur au plan de vol (C-M21). L’heure à la minute dépend aussi de C-T12.
+
+## X-T8 · Santé intégrée et aptitudes
+
+- **État** — lot de consolidation en brouillon, base main 83723a3. Les travaux santé X-T7 sont conservés. Voir [état et limites](../../sante-integration.md).
+- **Branche** — thomas-codex-sante-integration.
+- **Fichiers concernés** — santé, aptitudes, physiologie, quarts, repas, intendance, eau, infirmerie, campagne et essais dédiés. Aucun changement de construction ou de propulsion. Coordination requise avant fusion.
+- **But** — conserver la santé comme autorité du corps, éviter doubles effets et rendre les capacités utiles à chaque tâche. Suite complète et playtest requis (C-D79).

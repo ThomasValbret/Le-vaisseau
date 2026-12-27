@@ -397,8 +397,12 @@ def _avancer_nutrition(c, jour, noms, gens, apports, prendre_supplements):
         reserves, carences = _nutrition(p)
         besoins = _besoins_nutritionnels(c, nom, p, jour)
         ration_reference = apports[nom] / RASSASIE / PORTIONS_PAQUET
+        exces = p.setdefault("exces", {})
+        from . import physiologie as PH
         for k in NUTRIMENTS:
             delta = ration_reference + doses[nom][k] - besoins[k]
+            surplus = max(0.0, delta - PH.TOLERANCE[k])
+            exces[k] = round(max(0.0, min(100.0, exces.get(k, 0) + 6 * surplus - (2 if not surplus else 0))), 6)
             if delta >= 0:
                 reserves[k] = min(NUTRIMENTS[k]["reserve"], reserves[k] + delta)
                 carences[k] = max(0.0, carences[k] - 12 * delta)
@@ -409,6 +413,9 @@ def _avancer_nutrition(c, jour, noms, gens, apports, prendre_supplements):
                 carences[k] = min(100.0, carences[k] + 12 * (deficit - puise))
             reserves[k] = round(reserves[k], 6)
             carences[k] = round(carences[k], 6)
+        corps = SA.corps(c, nom)
+        if corps and not corps.get("decede"):
+            PH.nutrition(corps, carences, exces)
 
 
 def diagnostiquer(c, nom, jour, qualite):

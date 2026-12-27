@@ -53,9 +53,16 @@ def _deposer(c):
     return deposer
 
 
+def _supplements(c):
+    def prendre(nom, nutriment, n):
+        # Le stock de médicaments existant sert de lot générique de suppléments.
+        return OB.consommer(c, "medicaments", n) if c.vie.get("quarts") else 0
+    return prendre
+
+
 def avancer(c, debut, minutes):
     """Même service que repas.avancer, branché sur le stock réel."""
-    return RP.avancer(c, debut, minutes, _prendre(c), deposer_production=_deposer(c))
+    return RP.avancer(c, debut, minutes, _prendre(c), deposer_production=_deposer(c), prendre_supplements=_supplements(c))
 
 
 def pas(c, debut, minutes):
