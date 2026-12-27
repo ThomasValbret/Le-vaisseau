@@ -41,13 +41,18 @@ Même graine et même histoire donnent le même vaisseau, tuile pour tuile. Un d
 
 `dictionnaire(s, monde, coque, etape)` compte les armes, les munitions, la masse, la poussée et les capteurs du vaisseau dessiné, avec les fonctions qui servent à la Parole. `etape` est celle de la détection à notre bord : l'autre n'a jamais plus d'une étape d'avance.
 
+`face_a(c, genre)` choisit qui coupe notre route : d'abord un vaisseau en voyage vers l'un de nos deux ports, ou parti de là, puis un vaisseau de course où qu'il soit, puis ceux qui attendent dans ces ports. Un vaisseau de course s'en prend à tous sauf aux siens ; une patrouille, à ceux que son camp n'aime pas. S'il n'y a personne, un vaisseau de course inconnu sort d'un réseau clandestin.
+
+`solder(c, combat)` rend au registre chacun de ceux qui se sont battus : état, ligne d'histoire, perte. Un vaisseau abîmé par nous le reste jusqu'à son passage au chantier, et peut nous recroiser. Un passant que rien n'a touché n'est pas noté.
+
 ## 4. Ce que le joueur en voit
 
 `navire NOM` : le propriétaire, l'âge, et l'histoire que l'on raconte. Un propriétaire peu franc tait ce qui le gêne ; un ami dit tout. À portée des capteurs s'ajoutent la masse, les parois, l'usure et ce qui dépasse de la coque. Ce que les parois cachent n'est pas dit.
 
 ## 5. Limites actuelles
 
-- Les rencontres en route tirent encore leurs adversaires dans l'ancienne liste. Elles emploieront ces vaisseaux quand le combat acceptera n'importe quel vaisseau.
+- Les missions écrites opposent encore les adversaires de l'ancienne liste (`combat.ADVERSAIRES`), comme les suiveurs et l'escorte. Seules les rencontres en route et les marchands de passage viennent du registre.
+- Couler le vaisseau d'une organisation ne la fâche pas encore.
 - Une charge déclarée résume tout le trafic du mois sur une route : des milliers de personnes pour un paquebot qui a une vingtaine de cabines.
 - Une cargaison compte dans les stocks dès son départ : un cargo pillé ou perdu ne prive encore personne.
 - Tous poussent avec des moteurs à fusion ou à plasma dense, et des moteurs chimiques s'ils sont armés.
