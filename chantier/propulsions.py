@@ -424,6 +424,16 @@ def infraction(c, mission, moteur, appoint=None, trajet=None):
     return r
 
 
+def trajet(c, mission, p):
+    """[(jour, place en m)] d'une route par étapes, comptée d'aujourd'hui, pour infraction. None pour une route droite."""
+    if not p.get("etapes") or not p["jours"]:
+        return None
+    from .bord3d import _port
+    ici = (c.vie.get("solaire") or {}).get("position") if c.mission else None
+    return [(c.jour, tuple(ici or _port(c, mission.get("de", c.lieu), c.jour)[0])), *((c.jour + e["quand"] / 86400.0, tuple(e["position"])) for e in p["etapes"]),
+            (c.jour + p["jours"], tuple(_port(c, mission["vers"], c.jour + p["jours"])[0]))]
+
+
 def _refus(c, mission, x, allure, vitesse=0.0):
     if "ports" in x:
         bouts = [mission.get("de", c.lieu)] + [mission.get("vers", c.lieu)] * (allure in ("continue", "derive"))
@@ -900,7 +910,7 @@ def efforts(plan, debut, fin):
 
 def _enfreindre(c, p):
     """Rien n'empêche de voler aux explosions là où c'est proscrit. Une fois par voyage, on le paie auprès de ceux qui ont voté la loi."""
-    fautes = infraction(c, c.mission["contenu"], p["moteur"], p.get("appoint")) if c.mission and not c.mission.get("proscrit") else []
+    fautes = infraction(c, c.mission["contenu"], p["moteur"], p.get("appoint"), trajet(c, c.mission["contenu"], p)) if c.mission and not c.mission.get("proscrit") else []
     if fautes:
         c.mission["proscrit"] = fautes
         fachees = [f for f in H.LE if f in {FACTION.get(z, "ONU") for z in fautes} | {"ONU"}]

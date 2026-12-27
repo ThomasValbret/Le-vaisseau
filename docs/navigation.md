@@ -23,6 +23,8 @@ Sans durée, le vaisseau passe sans freiner. Avec une durée, il s'arrête. On n
 
 Le calcul (`chantier/navigation.py`) suit de vraies orbites d'une étape à l'autre, vaisseau de plus en plus léger, attraction des planètes payée aux deux bouts. En vol, il part de l'endroit et de l'élan du moment, et de la poussée que les moteurs donnent vraiment : des réacteurs mal entretenus allongent la route.
 
+Une route aux explosions nucléaires qui passe là où une loi les défend est marquée « PROSCRIT », avec les zones en cause : les deux ports, et chaque étape proche de la Terre, de la Lune ou de Mars. On peut la prendre quand même, et on le paie auprès de ceux qui ont voté la loi (`sillages`).
+
 ## 3. Ne pas suivre les ordres
 
 `cap Mars` dit ce que coûterait d'aller à Mars plutôt qu'au port ordonné, et ce que chacun en pense. Demander ne coûte rien. `cap Mars confirmer` y va, au port comme en plein vol. `cap ordres` revient à l'ordre abandonné.

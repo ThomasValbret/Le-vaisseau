@@ -11,6 +11,7 @@ from functools import lru_cache
 from math import atan2, ceil, cos, exp, hypot, inf, pi, radians, sin
 
 from societe import orbites as O
+from societe import sillages as SI
 from societe.systeme import generer
 
 from . import commandement as COM
@@ -553,6 +554,7 @@ def prendre(c, n):
     if p["refus"]:
         raise Interdit(f"Vol impossible, {p['refus']}.")
     if c.mission:
+        PR._enfreindre(c, p)
         _suivre(c, p, ordres(c))
     c.vie["route"]["choix"] = [p["moteur"], p["allure"]]
     return p
@@ -635,6 +637,12 @@ def nommer(p):
     return f"{PR.PROPULSIONS[p['moteur']]['nom']}{regime}, {ALLURES.get(p['allure'], '')}"
 
 
+def proscrit(c, mission, p):
+    """« , PROSCRIT sur Terre » quand cette route passe aux explosions là où une loi le défend. On peut la prendre quand même."""
+    zones = [] if p["refus"] else PR.infraction(c, mission, p["moteur"], None, PR.trajet(c, mission, p))
+    return f", PROSCRIT {SI.dire(zones)}" if zones else ""
+
+
 def passages(p, zero=0.0):
     """[(nom, jour du voyage, jours sur place)] des étapes d'un plan."""
     return [(e["nom"], (e["quand"] - zero) / JOUR, e["sejour"]) for e in p.get("etapes", ())]
@@ -646,13 +654,14 @@ def ecran(c):
     if not etapes:
         return "\n".join([*lignes, "Aucune étape : on va droit au port, par la route choisie dans vol.", AIDE])
     lignes += [f"  étape {i}. {e['nom']}" + (f", {e['jours']} jour{'s' * (e['jours'] > 1)} sur place" if e["jours"] else ", sans s'arrêter") for i, e in enumerate(etapes, 1)]
+    m = c.mission["contenu"] if c.mission else c.mission_suivante()
     try:
-        tous = projets(c, c.mission["contenu"] if c.mission else c.mission_suivante())
+        tous = projets(c, m)
     except Interdit as x:
         return "\n".join([*lignes, str(x)])
     pris = c.vie["route"].get("choix") if c.mission else (lambda p: p and [p["moteur"], p["allure"]])(choisi(c, c.mission_suivante()))
     for i, p in enumerate(tous, 1):
-        lignes.append(f" {'>' if pris == [p['moteur'], p['allure']] else ' '} {i}. {nommer(p)} : {dire(p)}")
+        lignes.append(f" {'>' if pris == [p['moteur'], p['allure']] else ' '} {i}. {nommer(p)} : {dire(p)}{proscrit(c, m, p)}")
         lignes += [f"        jour {j:.0f} : {nom}" + (f", jusqu'au jour {j + s:.0f}" if s else "") for nom, j, s in passages(p)] if not p["refus"] else []
     return "\n".join([*lignes, "Choisir : route prendre N. Changer : route etape, route retirer N, route effacer."])
 
@@ -675,7 +684,7 @@ def vue(c):
     except Interdit as x:
         return {**r, "refus": str(x)}
     pris = None if c.mission else choisi(c, m)
-    r["routes"] = [{"cle": f"{p['moteur']} {p['allure']}", "texte": nommer(p) + ("" if p["refus"] else " : " + dire(p)), "refus": p["refus"], "choisie": bool(pris) and not p["refus"] and (p["moteur"], p["allure"]) == (pris["moteur"], pris["allure"]),
+    r["routes"] = [{"cle": f"{p['moteur']} {p['allure']}", "texte": nommer(p) + ("" if p["refus"] else " : " + dire(p) + proscrit(c, m, p)), "refus": p["refus"], "choisie": bool(pris) and not p["refus"] and (p["moteur"], p["allure"]) == (pris["moteur"], pris["allure"]),
                     "passages": [f"jour {j:.0f} : {nom}" + (f", jusqu'au jour {j + s:.0f}" if s else "") for nom, j, s in passages(p)]} for p in tous]
     return r
 

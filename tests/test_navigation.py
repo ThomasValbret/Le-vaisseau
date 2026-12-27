@@ -14,6 +14,7 @@ from chantier.carriere import Carriere
 from chantier.interface import executer
 from chantier.spatial3d import norme, sub
 from chantier.vaisseau import Interdit
+from societe import sillages as SI
 from tests.aide import officiers, quitter_la_planete
 
 JOUR = 86400.0
@@ -111,6 +112,16 @@ class Calcul(unittest.TestCase):
         self.assertLessEqual(p["jours"], self.c.autonomie(self.c.mission_suivante()))
         self.assertLessEqual(p["tonnes"]["gaz"], PR.caracteristiques(self.c, p["moteur"])["tonnes"])
         self.assertNotEqual(p["jours"], self.droit["jours"])
+
+    def test_les_zones_defendues_se_montrent_sans_rien_interdire(self):
+        c, m = self.c, self.c.mission_suivante()
+        c.societe["sillages"] = {"interdit": {z: {"depuis": 2100, "cause": None} for z in (*SI.MONDES, SI.ENTRE)}, "derogation": None}
+        self.assertEqual(NAV.proscrit(c, m, self.p), "")   # le plasma n'a rien d'une explosion
+        p = {**self.p, "moteur": "explosions"}
+        self.assertIn("PROSCRIT", NAV.proscrit(c, m, p))
+        loin = [{**e, "position": list(B3._port(c, "Terre", c.jour + e["quand"] / JOUR)[0])} for e in p["etapes"]]
+        self.assertNotIn("Terre", NAV.proscrit(c, m, p))
+        self.assertIn("Terre", NAV.proscrit(c, m, {**p, "etapes": loin}))
 
     def test_la_page_et_la_carte_la_montrent(self):
         x = NAV.vue(self.c)
