@@ -45,6 +45,7 @@ from . import pesanteur as PS
 from . import savoir as S
 from . import plis as PL
 from . import procedes as PCD
+from . import renseignement as RE
 from . import propulsions as PR
 from . import communications as CO
 from . import fautes as FA
@@ -124,7 +125,7 @@ SERVIR    missions | accepter N | renoncer    ce que ce port propose, au lieu de
           partir | 1, 2, 3                    part en mission, puis répond aux évènements
           sortie                              une journée de réparations dans l'espace, en mission
           reporter                            fait un courrier avant une longue mission, ou la reprend
-""" + "\n".join(x.AIDE for x in (NAV, INS, P, AM, COM, EF, SE, CO, OC, FA, TN, IV)) + """
+""" + "\n".join(x.AIDE for x in (NAV, INS, P, AM, COM, EF, SE, CO, OC, FA, RE, TN, IV)) + """
 AUTRE     sauver FICHIER | charger FICHIER | aide | quitter"""
 
 
@@ -440,6 +441,7 @@ def ecran_mission(c):
     if not c.mission and duree:
         lignes.append(f"Vol : {_vol(c.plan(m))}. Pour en changer : vol.")
     if not c.mission:
+        lignes += RE.dire_dossier(c, m) if "client" in m else []
         obstacles = c.empechements()
         lignes += ["Départ impossible :", *("  - " + o for o in obstacles)] + (["Pour un courrier en attendant : reporter"] if m.get("reportable") else []) if obstacles else ["Le vaisseau est prêt : partir"]
     return "\n".join(lignes)
@@ -554,6 +556,7 @@ def ecran_missions(c):
                       + ("  [quête]" if "quete" in T.TYPES.get(m["type"], {}) else "") + f"  [{T.difficulte(c, m)}" + (f" : {', '.join(manque)}" if manque else "") + "]")
         if "objet" in m:
             lignes.append(f"       {m['objet']}")
+        lignes += [f"       {x}" for x in RE.dire_dossier(c, m)]
     if len(lignes) == 1:
         lignes = ["Personne ne propose rien ici."]
     lignes.append("L'influence va à la faction du client, et pour moitié à celle que vous servez.")
@@ -713,7 +716,7 @@ def executer(c, ligne):
             return c, ("Signé" if signe else "Résilié") + f" : {C.CONTRATS[args[0]]['nom']}.", True
         if cmd in ecrans:
             return c, ecrans[cmd](c), True
-        texte = next((r for x in (P, AM, COM, EF, SE, CO, OC, FA, INS) if (r := x.commande(c, cmd, args))), None)
+        texte = next((r for x in (P, AM, COM, EF, SE, CO, OC, FA, RE, INS) if (r := x.commande(c, cmd, args))), None)
         if texte is not None:
             return c, texte, True
         if cmd == "quitter":

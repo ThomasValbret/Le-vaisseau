@@ -191,7 +191,7 @@ def partir(c, m):
         c.choisie = None
         return {k: x for k, x in m.items() if k != "laisse"}
     _rendre(c)
-    return {k: x for k, x in m.items() if k not in ("embarquee", "troncons", "ua")}
+    return {k: x for k, x in m.items() if k not in ("embarquee", "troncons", "ua", "sort")}
 
 
 def _rendre(c):

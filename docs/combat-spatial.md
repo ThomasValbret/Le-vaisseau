@@ -86,7 +86,7 @@ Bataille pure, douze parties, huit drones, douze tubes, jusqu'à 117 missiles en
 
 - L'adversaire « groupe de drones » vole encore d'un bloc. Ses suiveurs, eux, sont séparés.
 - Un drone construit n'a que 1 à 7 km/s de réserve. Dans la carrière, il agit à quelques centaines de km du bord : il escorte, regarde de côté, ou frappe un ennemi qui passe tout près. Il ne va pas chercher un vaisseau à 20 000 km.
-- Nous sommes seuls à nous battre : ni vaisseau allié armé, ni cargo qui se défend. Les adversaires ne coordonnent pas encore l'arrivée de leurs salves.
+- Nous sommes seuls à nous battre : ni vaisseau allié armé, ni cargo qui se défend. L'escorte que l'ONU donne pour une mission dans l'inconnu (voir [Le renseignement](renseignement.md)) retire des renforts à l'adversaire, sans paraître à l'écran. Les adversaires ne coordonnent pas encore l'arrivée de leurs salves.
 - Les tourelles adverses ne visent que nous, jamais les cargos.
 - Les armes ne tirent pas encore sur la batterie : seuls les capteurs en dépendent.
 - Les chiffres (veilleur, solution, brouillage) sont des choix d'équilibre, pas des mesures.

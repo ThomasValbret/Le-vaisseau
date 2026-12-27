@@ -889,7 +889,9 @@ class Fenetre(QMainWindow):
             self._bouton(l, "Choisir le plan de vol", lambda: self.choix("Plan de vol", vols, lambda k: self.ligne("vol "+k)))
             self._arbre(l, p["vols"], "Plans de vol, restrictions et choix actuel")
             for m in p["missions"]:
-                self._bouton(l, f"Accepter {m['titre']} · {m['paie']} crédits", lambda m=m: self.ligne(f"accepter {m['n']}"), not p["attend"]["choisie"])
+                self._bouton(l, f"Accepter {m['titre']} · {m['paie']} crédits", lambda m=m: self.ligne(f"accepter {m['n']}"), not p["attend"]["choisie"] and not m["manque"])
+                self._label(l, "\n".join(m["savoir"]))
+            self._bouton(l, "Renseignement", lambda: self.ligne("renseignement"))
             a = p["amenagements"]
             self._bouton(l, "Installer un aménagement", lambda: self.choix("Aménagement", [(x["id"],f"{x['nom']} · {x['prix']} crédits") for x in a["choix"] if not x["refus"] and x["prix"] <= e["credits"]], lambda k:self.ligne("amenager "+k)))
             self._bouton(l, "Débarquer un aménagement", lambda: self.choix("Aménagement", [(x["id"],x["nom"]) for x in a["bord"]], lambda k:self.ligne("debarrasser "+k)))
