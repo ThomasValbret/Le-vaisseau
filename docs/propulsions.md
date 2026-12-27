@@ -58,7 +58,7 @@ D'autres, plus théoriques, n'arrivent qu'avec des technologies tardives. Tous n
 | Moteur | Poussée | Éjection | Contrainte |
 |---|---|---|---|
 | Eau salée nucléaire | 5 600 kN | 66 km/s | sillage très radioactif, une heure au plus |
-| Explosions extérieures | 910 kN par pièce à quatre, deux au moins | 18 km/s | une charge toutes les 0,86 s ; un titre pour détenir des charges nucléaires |
+| Explosions extérieures | 910 kN par pièce à quatre, deux au moins | 18 km/s | une charge toutes les 0,86 s ; un titre pour détenir des charges nucléaires ; de 0,3 à 124 000 km/s selon la version, voir [la famille Orion](moteurs.md#la-famille-orion) |
 | Voile à fragments de fission | 0,18 kN | 73 km/s | poussée très faible |
 | Laser à photons recyclés | 40 kN | | un émetteur aux deux bouts, ou freiner à la fusion |
 | Voile magnétique poussée par faisceau | 30 kN | | un émetteur au départ ; se freine elle-même |
