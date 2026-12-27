@@ -1041,6 +1041,13 @@ class CarriereComplete(unittest.TestCase):
 
 
 class Interface(unittest.TestCase):
+    def test_seul_quitter_ferme_la_partie(self):
+        from chantier.interface import AIDE
+        mots = {m for ligne in AIDE.splitlines() for bout in ligne.split("  ") for part in bout.split(" | ") for m in part.split()[:1] if m.isascii() and m.isalpha() and m.islower()}
+        self.assertLessEqual({"sillages", "procedes", "versions", "carte", "quitter"}, mots)
+        c = Carriere("aide")
+        self.assertEqual({m for m in sorted(mots) if not executer(c, m)[2]}, {"quitter"})
+
     def test_commandes(self):
         c = Carriere()
         with tempfile.TemporaryDirectory() as d:
