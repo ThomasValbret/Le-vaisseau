@@ -24,6 +24,7 @@ from . import propulsions as PR
 from . import puits as PU
 from . import evasion as EV
 from . import longues as LG
+from . import navigation as NAV
 from . import deux_temps as DX
 from . import quarts as Q
 from math import atan2, ceil, inf, log, pi, radians, sin, sqrt
@@ -221,7 +222,11 @@ def marge_freinage(c):
         return None
     if (c.vie.get("solaire") or {}).get("spirale"):
         return elan_restant(c) / max(c.vie["solaire"]["spirale"]["reste"], 1.0)
-    if (c.vie.get("solaire") or {}).get("etape"):
+    if (c.vie.get("solaire") or {}).get("passage", {}).get("etape"):
+        besoin = _reste_par_etapes(c)
+        if besoin is not None:
+            return elan_restant(c) / max(besoin, 1.0)
+    elif (c.vie.get("solaire") or {}).get("etape"):
         besoin = _reste_en_deux_temps(c)
         if besoin is not None:
             return elan_restant(c) / max(besoin, 1.0)
@@ -375,7 +380,7 @@ def _garder_appoint(c):
     debits = {t: (k, float(regime.get("jet", 1 / k)), *ergol) for t in types if k != 1.0 or ergol}
     if debits != sim.debits:   # autre poussée, autre heure d'arrivée
         sim.regler_debit(debits)
-        if not any((c.vie.get("solaire") or {}).get(x) for x in ("evasion", "etape", "longue")):   # là, l'heure d'arrivée tient déjà compte de la poussée du moment
+        if not any((c.vie.get("solaire") or {}).get(x) for x in ("evasion", "etape", "longue", "engager")):   # là, l'heure d'arrivée tient déjà compte de la poussée du moment
             (c.vie.get("solaire") or {}).pop("arrivee", None)
 
 
@@ -555,9 +560,10 @@ def _transfert(c, solaire, vers, a):
                 if "passage" not in solaire and norme(sub(tuple(but(t)[0]), pos)) < PUITS and _entrainement(c, vers, jour0 + t / 86400.0):
                     solaire["entraine"] = True   # tout près de la Lune : refaire une route entière ferait attendre son prochain tour
                     return _approche(solaire, t, a, pos, vit, *map(tuple, but(t)))
-                if "force" in (solaire.get("porte") or {}) and reste < 86400.0 and norme(sub(tuple(port), p)) < PRES_DE_LA_PORTE:
-                    return RIEN   # la descente commence si loin de la planète que ce petit écart se donne en descendant
                 solaire.pop("finit")   # le moteur n'y suffit plus : on refait une route entière, qui arrive un peu plus tard
+            if "force" in (solaire.get("porte") or {}) and reste < 86400.0 and norme(sub(tuple(port), TF.propager(pos, vit, reste)[0])) < PRES_DE_LA_PORTE:
+                solaire["finit"] = True
+                return RIEN   # la descente commence si loin de la planète que ce petit écart se donne en descendant
         solaire["arrivee"] += max(60.0, 0.01 * max(reste, 0.0))
     ecart = sub(tuple(but(t)[1]), vit)
     return ("transfert", mul(unit(ecart), a)) if norme(ecart) > 1e-6 else None
@@ -705,6 +711,62 @@ def _choisir_tours(c, solaire, vers, a, debut):
         solaire["arrivee"] = t + duree * 1.02 ** i - _descente(solaire)
         _au_port_vrai(c, solaire, sortie, t)
         solaire["evasion"] = sortie
+
+
+# --- Les étapes ordonnées par le commandant ---------------------------------------------------
+# Voir navigation.py. `etapes` : les points de passage à venir ; `passage` : celui où l'on va ; `engager` : le tronçon reste à calculer.
+def _etapes(c, solaire, vers, a):
+    """Au début de chaque tronçon, refait la route de là où l'on est vraiment jusqu'à l'étape, ou jusqu'au port."""
+    prevu, t = (c.mission.get("plan") or {}).get("etapes"), float(solaire.get("secondes") or 0.0)
+    if prevu and "etapes" not in solaire and t < 3600.0:
+        NAV._charger(solaire, prevu, prevu[0]["ensuite"])
+    if not solaire.get("engager") or solaire.get("evasion"):   # on finit d'abord de quitter la planète
+        return
+    from . import detours as DT  # il a besoin de ce fichier
+    solaire.pop("engager")
+    a, jour0, passage = PLEIN * a, float(solaire.get("jour0") or c.jour), "passage" in solaire
+    but, de = "étape" if passage else vers, c.mission["contenu"].get("de") if t < 3600.0 else None
+    lieu = lambda nom, s: DT.cible(solaire, t + s) if nom == "étape" else _port(c, nom, jour0 + (t + s) / 86400.0)
+    ou, duree, r = (tuple(solaire["position"]), tuple(solaire["vitesse"])), max(solaire["arrivee"] - t, 3600.0), None
+    for i in range(12):   # le bord pousse un peu moins fort que prévu : on arrive un peu plus tard
+        d = duree * 1.02 ** i
+        r = EV.traverser(de, but, lieu, ou, d, a)
+        if r and r[1] + r[2] + sum(EV.secondes(x, a) for x in (r[0], r[3]) if x) <= 0.98 * d:
+            r = r[0], None, r[3]
+            break
+        r = LG.traverser(de, but, lieu, ou, d, a, tient=a) if a < LG.FAIBLE and d > 20 * 86400.0 else None
+        if r:
+            break
+    if not r:
+        return   # le pilote ordinaire repoussera l'arrivée jusqu'à ce que la route existe
+    sortie, elans, entree = r
+    for k in ("porte", "longue", "file", "finit", "pousse"):
+        solaire.pop(k, None)
+    solaire["arrivee"] = t + d
+    if elans:
+        solaire["longue"] = {"elans": elans}
+    if entree:
+        solaire["porte"] = {**entree, "duree": EV.secondes(entree, a)}
+        solaire["arrivee"] -= _descente(solaire)
+    if sortie:
+        _au_port_vrai(c, solaire, sortie, t)
+        solaire["evasion"] = sortie
+
+
+def _reste_par_etapes(c):
+    """m/s à donner encore jusqu'au port, étapes comprises. None si l'on ne va pas vers une étape."""
+    from . import detours as DT
+    solaire, a = c.vie["solaire"], PLEIN * acceleration_disponible(c)
+    x, sortie = solaire["passage"], solaire.get("evasion")
+    if a <= 0:
+        return None
+    reste = max(0.0, sortie["elan"] - sortie["donne"]) if sortie else 0.0
+    if solaire.get("longue"):
+        return reste + LG.total(solaire["longue"]["elans"]) + x["apres"]
+    ici, fin = sortie_en_tournant(c, solaire, a) if sortie else solaire, solaire["arrivee"]
+    duree = fin - float(ici["secondes"])
+    pousse = sum(TF.deux_poussees(tuple(ici["position"]), tuple(ici["vitesse"]), *DT.cible(solaire, fin), duree, a)[:2]) if duree > 60.0 else 0.0
+    return reste + (pousse * a if pousse < inf else 0.0) + x["apres"]
 
 
 DOUX = 0.3             # part de la poussée au-dessous de laquelle on préfère s'arrêter plus tôt
@@ -1188,6 +1250,7 @@ def _guidage(c):
     a = min(acceleration_disponible(c), _supportable(c))
     if a <= 1e-5:
         return None
+    _etapes(c, solaire, vers, a)
     guide = _monter(c, solaire, vers, a) or _deux_temps(c, solaire, vers, a) or _tournant(c, solaire, vers, a) or _longer(c, solaire, vers, a) or _plonger(c, solaire, vers, a)
     return guide or _transfert(c, solaire, vers, a)
 

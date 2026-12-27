@@ -27,6 +27,7 @@ Le vaisseau : 2156-2256
 - [Le catalogue des pièces](docs/pieces.md) : machines, murs, sols et blindage ; chaleur, courant et tenues d'EVA
 - [Les étages et la pesanteur](docs/etages.md) : le format des cases, les tours, les tambours, les montages
 - [Dépêches et garants](docs/depeches.md) : porter un acte officiel, et ceux qui veulent l'arrêter
+- [Tracer sa route, et ne pas suivre les ordres](docs/navigation.md) : étapes en tout point de l'espace, et ce qu'il en coûte de désobéir
 - [Moteurs et façons de voler](docs/propulsions.md) : quel moteur, quand le couper, ce qu'il brûle, et ce que les corps supportent
 - [Missions, grades et vaisseaux](docs/missions_et_vaisseaux.md) : ce que l'on gagne et ce que cela ouvre
 - [La vie personnelle](docs/vie_personnelle.md) : matériel, implants, logement, études

@@ -14,6 +14,7 @@ from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS, libelle_eff
 from . import eau as EAU
 from . import liaisons as CND
 from . import munitions as MU
+from . import navigation as NAV
 from . import bord3d as B3
 from . import parois as PA
 from . import allegeance as A
@@ -29,6 +30,7 @@ from . import effectifs as EF
 from . import service as SE
 from . import flotte as F
 from . import gravite as G
+from . import insoumission as INS
 from . import intendance as INT
 from . import histoire as H
 from . import machines as M
@@ -122,7 +124,7 @@ SERVIR    missions | accepter N | renoncer    ce que ce port propose, au lieu de
           partir | 1, 2, 3                    part en mission, puis répond aux évènements
           sortie                              une journée de réparations dans l'espace, en mission
           reporter                            fait un courrier avant une longue mission, ou la reprend
-""" + "\n".join(x.AIDE for x in (P, AM, COM, EF, SE, CO, OC, FA, TN, IV)) + """
+""" + "\n".join(x.AIDE for x in (NAV, INS, P, AM, COM, EF, SE, CO, OC, FA, TN, IV)) + """
 AUTRE     sauver FICHIER | charger FICHIER | aide | quitter"""
 
 
@@ -479,6 +481,8 @@ def ecran_vol(c):
     choisi, tous = c.plan(m), PR.plans(c, m)
     memes = lambda p: (p["moteur"], p["allure"]) == (choisi["moteur"], choisi["allure"])
     lignes = [f"De {m['de']} à {m['vers']}. Choisir : vol MOTEUR ALLURE [APPOINT]. Laisser faire le pilote : vol auto."]
+    if NAV.ordres(c):
+        lignes.append("Les étapes ordonnées sont dans l'écran route.")
     nav = c.postes.get("navigation")
     rapide = next((p for p in tous if not p["refus"]), None)
     if nav and choisi and rapide and rapide.get("jours") and choisi.get("jours") and rapide["jours"] < choisi["jours"]:
@@ -668,6 +672,8 @@ def executer(c, ligne):
         if cmd == "vol" and args:
             c.voler(*([None] if args[0].lower() == "auto" else [a.lower() for a in args[:3]]))
             return c, ecran_vol(c), True
+        if cmd == "route":
+            return c, NAV.commande(c, args), True
         if cmd == "pesanteur":
             return c, PS.commande(c, args), True
         if cmd == "plan" and args and args[0].isdigit():
@@ -707,7 +713,7 @@ def executer(c, ligne):
             return c, ("Signé" if signe else "Résilié") + f" : {C.CONTRATS[args[0]]['nom']}.", True
         if cmd in ecrans:
             return c, ecrans[cmd](c), True
-        texte = next((r for x in (P, AM, COM, EF, SE, CO, OC, FA) if (r := x.commande(c, cmd, args))), None)
+        texte = next((r for x in (P, AM, COM, EF, SE, CO, OC, FA, INS) if (r := x.commande(c, cmd, args))), None)
         if texte is not None:
             return c, texte, True
         if cmd == "quitter":

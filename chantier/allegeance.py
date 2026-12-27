@@ -6,6 +6,7 @@ retenues : paies en retard, choix qui ont blessé, liens entre les gens, tort fa
 """
 
 from societe import arsenal as W
+from societe.catalogue import OU
 
 from . import contenu as C
 from . import histoire as H
@@ -103,8 +104,16 @@ def mutins(c):
     return meneur, sorted(bande)
 
 
+def _deserte(c, meneur):
+    """L'ordre auquel le meneur veut que l'on revienne, ou None : celui que l'on a abandonné malgré lui."""
+    x = c.vie.get("cap")
+    return x["ordre"] if x and c.mission and meneur in x["contre"] else None
+
+
 def exigence(c, meneur):
     """(statut, camp) voulu par le meneur, selon son pays et ses griefs."""
+    if _deserte(c, meneur):   # il ne veut pas d'un autre drapeau : il refuse de déserter
+        return None
     ici = c.allegeance["statut"], c.allegeance["camp"]
     pays, hostile = H.origine(c.monde, meneur), c.monde["hostilite"]
     ennemi = max((f for f in C.FACTIONS if f != "ONU"), key=lambda f: (hostile[H.paire("ONU", f)], f))
@@ -160,6 +169,8 @@ def _penurie(c):
         r.append("les paies n'arrivent plus")
     if c.vie["fatigue"] >= 35:
         r.append("on ne dort plus assez")
+    if c.vie.get("cap"):
+        r.append(f"on nous attend {OU[c.vie['cap']['ordre']['vers']]}, et nous allons ailleurs")
     return r
 
 
@@ -267,7 +278,10 @@ def _mutinerie(c, meneur, bande):
     voulu = exigence(c, meneur)
     du = c.arrieres
     commun = {"meneur": meneur, "mutins": bande, "voulu": list(voulu) if voulu else None}
-    choix = []
+    choix, ordre = [], _deserte(c, meneur)
+    if ordre:
+        choix.append({"texte": f"Céder, et reprendre la route de {ordre['vers']}", "effets": {"cap": True, "confiances": [[n, 200] for n in bande]},
+                      "suite": "On vous ouvre la passerelle. Le cap ordonné est déjà affiché."})
     if voulu:
         choix.append({"texte": "Céder, et garder le commandement", "effets": {"allegeance": list(voulu), "confiances": [[n, 250] for n in bande]},
                       "suite": f"{meneur} vous tend le carnet de route. « Alors écrivez-le vous-même. »"})
@@ -282,7 +296,7 @@ def _mutinerie(c, meneur, bande):
                          "suite": "On compte deux fois. Puis chacun reprend son quart, sans vous regarder."})
     return {"moment": "route", "texte": f"La passerelle est fermée de l'intérieur. {_liste(bande[:4])}{f' et {len(bande) - 4} autres' if len(bande) > 4 else ''} ne prennent plus vos ordres. "
                                        + (f"{meneur} lit vos torts à voix haute : {' ; '.join(raisons)}. " if raisons else f"{meneur} parle pour tous. ")
-                                       + f"Ils veulent {_projet(voulu)}.", "choix": choix}
+                                       + f"Ils veulent {'que l’on reprenne la route de ' + ordre['vers'] if ordre else _projet(voulu)}.", "choix": choix}
 
 
 def _renvoi(c):
@@ -316,11 +330,22 @@ def appliquer(c, e):
         lignes.append("L'ONU vous nomme lieutenant. Les vaisseaux et les dossiers de l'ancien capitaine ne sont pas à vous.")
     if "renvoi" in e or "allegeance" in e:
         c.vie.pop("renvoi", None)
+    if e.get("cap"):
+        lignes += _reprendre(c)
     if "mutinerie" in e:
         lignes += _issue(c, e["mutinerie"])
     if "apaiser" in e:
         _apaiser(c, e["apaiser"])
     return lignes
+
+
+def _reprendre(c):
+    """L'équipage a obtenu que l'on revienne à l'ordre abandonné, si une route y mène encore."""
+    from . import insoumission as INS
+    try:
+        return [INS.revenir(c, crise=True)]
+    except INS.Interdit as x:
+        return [f"{x} Le vaisseau garde son cap."]
 
 
 def _issue(c, m):
@@ -356,7 +381,10 @@ def _issue(c, m):
     else:
         cause = "commandement retiré par l'équipage"
     c.arrieres, c.dus = 0, {}  # ceux qui prennent le vaisseau effacent l'ardoise
+    ordre = _deserte(c, m["meneur"])
     lignes = c.succeder(m["meneur"] if m["meneur"] in c.equipage else None, cause)
+    if ordre:   # le nouveau commandant fait ce que le bord demandait
+        lignes += _reprendre(c)
     return lignes + (changer(c, *m["voulu"]) if m["voulu"] else [])
 
 
@@ -369,6 +397,7 @@ def changer(c, statut, camp):
     n = H.ajouter(c.monde, "parole", H.PAROLE, camp or ancien or "ONU", causes, texte=f"La Parole {but}")
     a.update(statut=statut, camp=camp, depuis=c.jour, fait=n["id"], averti=False, masque=False)
     c.reportee, c.choisie = False, None
+    c.vie.pop("cap", None)   # les ordres d'hier ne sont plus les nôtres
     if avant == "onu":
         c.propriete = "bord"  # on part avec le vaisseau
     if ancien and ancien != camp and statut != "onu":

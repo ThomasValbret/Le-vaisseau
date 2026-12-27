@@ -17,6 +17,7 @@ from . import allegeance as A
 from . import contenu as C
 from . import detours as DT
 from . import histoire as H
+from . import navigation as NAV
 from . import propulsions as PR
 from . import travaux as T
 from .transferts import UA
@@ -143,7 +144,7 @@ def carte(c, dans=0):
         "astres": [{"id": k, "nom": x.nom, "genre": x.genre, "region": x.region, "rayon": x.rayon, **_xyz(places[k]), "parent": R.parent(k), "orbite": R.orbite(x), "sonde": bool(s["astres"][k]["annonce"]), "gisements": dict(s["astres"][k]["annonce"])} for k, x in corps.items()],
         "habitats": [{**{k: h[k] for k in ("id", "nom", "corps", "nature", "population", "proprio")}, "nom_proprio": _nom(s, h["proprio"]), **_xyz(places[h["corps"]])} for h in escales(s)],
         "ports": [{"nom": l, "corps": R.CENTRES[l], **_xyz(places[R.CENTRES[l]]), "ferme": A.refuse(c, l)} for l in C.LIEUX],
-        "navires": [n for n in vus if n], "bord": bord,
+        "navires": [n for n in vus if n], "bord": bord, "etapes": NAV.reperes(c),
     }
 
 

@@ -13,6 +13,7 @@ from . import allegeance as A
 from . import contenu as C
 from . import histoire as H
 from . import personnes as PE
+from . import propulsions as PR
 from . import voix as VO
 from .conversions import version
 from .conversions import choix as _c
@@ -250,9 +251,9 @@ _vols = {}   # pendant que l'on compose les offres d'un port, rien ne bouge : di
 def _vol(c, m):
     cle = (m["de"], m["vers"], str(m.get("troncons")), (m.get("etape") or {}).get("id"), m.get("passagers", 0), m.get("ua"), m.get("ravitaille"))
     if "bord" not in _vols or _vols["bord"] is not c:
-        return c.plan(m)
+        return PR.plan(c, m, etapes=False)   # ce qu'un port propose ne dépend pas des détours que l'on s'impose
     if cle not in _vols:
-        _vols[cle] = c.plan(m)
+        _vols[cle] = PR.plan(c, m, etapes=False)
     return _vols[cle]
 
 

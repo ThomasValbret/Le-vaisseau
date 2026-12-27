@@ -13,7 +13,7 @@ from . import histoire as H
 
 PALIERS = ((25, "légère"), (50, "sérieuse"), (75, "grave"), (101, "impardonnable"))  # au-dessous de chaque seuil
 SORTES = {"mensonge": "information falsifiée", "trahison": "mission trahie", "traite": "personne vendue", "corruption": "argent reçu", "contrebande": "marchandise interdite", "fuite": "secret livré", "vol": "bien détourné",
-          "arme": "arme cachée", "usurpation": "fausse identité", "reserve": "devoir de réserve", "violence": "violence inutile", "abus": "abus d'autorité", "justice": "justice rendue sans droit"}
+          "arme": "arme cachée", "usurpation": "fausse identité", "reserve": "devoir de réserve", "violence": "violence inutile", "abus": "abus d'autorité", "justice": "justice rendue sans droit", "desertion": "ordre abandonné"}
 DECU = 420          # confiance au-dessous de laquelle un témoin finit par parler
 OUBLI = 120         # mois au bout desquels plus personne ne cherche
 GARDEES = 60

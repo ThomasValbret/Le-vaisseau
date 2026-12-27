@@ -12,6 +12,7 @@ Distances en unités astronomiques (ua), Soleil en (0, 0, 0). `x` et `y` sont da
 | `ports` | `nom`, `corps`, `x`, `y`, `z`, `ferme` |
 | `navires` | `id`, `nom`, `genre`, `nom_genre`, `proprio`, `nom_proprio`, `charge`, `de`, `vers`, `x`, `y`, `z`, `vitesse` (km/s), `distance`, `delai` (minutes de lumière), `trace`, `depart`, `arrivee`, `vu`, `fiabilite`, `douteux` |
 | `bord` | `x`, `y`, `z`, `vitesse`, `port` ou bien `de`, `vers`, `etape`, `trace`, `depart`, `arrivee`, et `portee` des capteurs. Quand le pilote mène le vaisseau, tout vient du vol réel, avec `vol` {`distance` (km), `vitesse` (km/s par rapport au port), `phase`, `vers`, `ergols` (tonnes)} |
+| `etapes` | `nom`, `x`, `y`, `z` des étapes ordonnées qui restent, là où l'on y passera : voir [Tracer sa route](navigation.md) |
 
 ## Les orbites
 
