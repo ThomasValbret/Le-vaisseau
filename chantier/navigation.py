@@ -54,9 +54,11 @@ def auteur(c):
 # --- Les ordres --------------------------------------------------------------------------
 def ordres(c):
     """[étape ordonnée] pour le voyage en cours ou le prochain."""
-    x = c.vie.get("route") or {}
+    x = c.vie.get("route")
+    if not x or not x["etapes"]:   # la carte le demande sans cesse, et chercher la prochaine mission est long
+        return []
     vers = c.mission["contenu"]["vers"] if c.mission else c.mission_suivante()["vers"]
-    return x.get("etapes", []) if x.get("vers") == vers else []
+    return x["etapes"] if x["vers"] == vers else []
 
 
 def _ecrire(c, etapes):
