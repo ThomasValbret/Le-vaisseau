@@ -235,7 +235,7 @@ def _mission(c, e, camp, client, besoin):
         choix2 = (*choix2, {**AVEU, "texte": AVEU["texte"].format(contre=O.de(O.org(c.societe, autre)))})
     f = _force(c, e, niveau, onu)
     cible = {"cible": h["nom"] if h else "la cible"} if besoin == "attaquer" else {}
-    m = {"id": "contrat", "type": "evenement", "evenement": e["id"], "besoin": besoin, "camp": camp, "cadre": cadre, **detour, "client": client, "niveau": niveau,
+    m = {"id": "contrat", "type": "evenement", "evenement": e["id"], "besoin": besoin, "camp": camp, "cadre": cadre, **detour, "client": client, "adverse": autre, "niveau": niveau,
          "titre": f"{titre} : {NOMS.get(e['type'], E.FAMILLES[e['famille']].lower())}", "de": c.lieu, "vers": vers, "delai": 60, "indemnite": round(argent * c.statut()["indemnite"]), "influence": credit,
          "ordre": f"Client : {O.org(c.societe, client).nom}. {e['texte'].rstrip('.')}. {DEMANDES[besoin]}", "objet": e["texte"].rstrip(".") + ".",
          "etapes": [T._etape(scene, choix, niveau, f, **cible), T._etape(texte, choix2, niveau, f)]}

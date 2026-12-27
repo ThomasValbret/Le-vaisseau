@@ -196,7 +196,8 @@ def accoster(s, arrives):
 
 
 # --- Un mois -----------------------------------------------------------------------------
-def _force(c):
+def force(c):
+    """Ce qu'il vaut au combat, de loin : pour comparer deux coques sans les dessiner."""
     return (axe(c, "militarisation") + axe(c, "technique") / 3) * c["taille"] ** .5 * (.4 + .6 * c["etat"] / 1000)
 
 
@@ -221,7 +222,7 @@ def _perdre(s, c, quoi, perdus):
 
 def _attaquer(s, mois, r, raider, proie, perdus):
     """Un vaisseau de course contre un autre. Chacun en garde la trace, vainqueur ou non."""
-    x = r.gauss(_force(proie) - _force(raider), 20)
+    x = r.gauss(force(proie) - force(raider), 20)
     noter(raider, mois, "attaque", _nom(proie))
     if x > 0:
         noter(proie, mois, "repousse", _nom(raider))
@@ -255,7 +256,7 @@ def _en_route(s, m, mois, r, c, n, courses, patrouilles, perdus):
         if not x.get("fin"):
             for un, autre in ((c, x), (x, c)):
                 noter(un, mois, "accrochage", _nom(autre))
-                _user(un, borner(250 + 4 * (_force(autre) - _force(un)) + r.gauss(0, 80), 900))
+                _user(un, borner(250 + 4 * (force(autre) - force(un)) + r.gauss(0, 80), 900))
     if c.get("fin") or c["lieu"]:
         return
     age = (mois - c["refonte"]) / 12

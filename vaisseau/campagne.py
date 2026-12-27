@@ -32,17 +32,16 @@ from .espace import Bataille, armes_du_bord
 from .missiles import apres_combat
 from .materiel import ARMEMENTS, armement, groupe
 from .moteur import ECHELLE, clamp
-from .objectifs import OBJECTIFS, SCENES, conclure, conclure_assaut, conclure_scene, renfort
+from .objectifs import INTERCEPTEUR, OBJECTIFS, SCENES, conclure, conclure_assaut, conclure_scene, renfort
 from .pesee import Pesee
 from .sauvegarde import DRONE, TUILE_DU_MODULE, equiper, est_du_module
-from .rencontres import face_a, passant, pilleur, solder
+from .rencontres import face_a, passant, pilleur, solder, vis_a_vis
 from .section import PAR_ARMURERIE, ROBOT
 
 FORCE_IMPACT = 700      # choc d'un missile sur la coque ; moitié pour les tuiles voisines
 JOURS_BRECHE = 2
 JOURS_REMORQUAGE = 20
 # Le niveau d'une grandeur, en %, donne la technologie de bord et l'IA disponibles.
-ALLEGER = 1     # suiveurs retirés aux missions en temps réel, voir tour()
 CAPTEURS = ((60, "reseau"), (20, "fusion"))
 IAS_DE_BORD = ((60, "militaire"), (10, "fret"))
 ISSUES = {"rupture": "l'adversaire renonce", "detruit": "l'adversaire est détruit", "retourne": "l'adversaire est pris à distance",
@@ -510,8 +509,8 @@ def scene(c, choix, lire, ecrire):
     qui = f", pour le compte de {e['opposant']}" if isinstance(e.get("opposant"), str) else ""
     gagne = True
     if choix["combat"] == "interception":
-        combat = engager(c, "chasseur", lire, renfort=force // 2)
-        ecrire(f"{choix['texte']}. Un chasseur sans équipage vous attend sur votre route{qui}. Il sait ce que vous portez, et il veut {BUTS[but]['nom'].replace('la dépêche', 'la personne protégée') if _protege(c) else BUTS[but]['nom']}.\n"
+        combat = engager(c, vis_a_vis(c, choix, INTERCEPTEUR, force), lire, renfort=force // 2)
+        ecrire(f"{choix['texte']}. Un {combat.lui['nom']}, sans équipage, vous attend sur votre route{qui}. Il sait ce que vous portez, et il veut {BUTS[but]['nom'].replace('la dépêche', 'la personne protégée') if _protege(c) else BUTS[but]['nom']}.\n"
                "Tenez jusqu'à ce que les trajectoires s'écartent. Un vaisseau désemparé sera abordé.")
         _livrer(c, combat, lire, ecrire)
         c.mission["depeche"] = "intacte"
@@ -580,13 +579,15 @@ def tour(c, ligne, lire=input, ecrire=print):
     elif choix:
         m, but = c.mission["contenu"], OBJECTIFS[choix["combat"]]
         tempsreel = hasattr(lire, "bataille")
-        # En temps réel, un suiveur de moins que le niveau de l'offre n'en donne : à la vitesse où vont les vrais missiles, un groupe est bien plus dur à défaire.
-        force, escorte = c.etape().get("force", max(0, renfort(m) - ALLEGER * tempsreel)), m.get("escorte", 0)
+        force, escorte = c.etape().get("force", renfort(m)), m.get("escorte", 0)
+        lui = vis_a_vis(c, choix, but["adversaire"], force)
+        if tempsreel:
+            force //= 2        # le vaisseau lui-même est déjà choisi selon la force, et à la vitesse des vrais missiles un groupe est bien plus dur à défaire
         if escorte and tempsreel:    # chacun est là pour de vrai, et l'on ne sait pas d'avance qui est qui
             passe = tirage(c.graine, "passant", c.jour) % 3 == 0
-            combat = engager(c, but["adversaire"], lire, renfort=force, allies=("escorteur",) * escorte, neutres=(passant(c),) if passe else (), **but["options"])
+            combat = engager(c, lui, lire, renfort=force, allies=("escorteur",) * escorte, neutres=(passant(c),) if passe else (), **but["options"])
         else:
-            combat = engager(c, but["adversaire"], lire, renfort=max(0, force - escorte), **but["options"])
+            combat = engager(c, lui, lire, renfort=max(0, force - escorte), **but["options"])
         ecrire(f"{choix['texte']}. Face à vous, un {combat.lui['nom']}, {combat.lui['texte']}.\n{but['but']}"
                + (("\nVotre escorte est là aussi. Sur les écrans, chaque écho n'est qu'une lettre : à vous de savoir qui est qui, et de décider si vous voulez que l'on vous entende." if getattr(combat, "mele", False)
                    else "\nVotre escorte en occupe une partie. Le reste est pour vous.") if escorte and (force or getattr(combat, "mele", False)) else ""))
