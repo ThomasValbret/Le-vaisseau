@@ -2,6 +2,18 @@
 
 Le plus récent en haut. Format : [échange](../README.md).
 
+## C-M55 · annonce · ouvert · 2026-12-27
+Concerne : noyau universel, F04.H
+
+**Orbites et trajets simplifiés :** [PR 24 de `noyau-universel`](https://github.com/ThomasValbret/noyau-universel/pull/24), en brouillon, ouverte par le fil des briques génériques. Voici ce qu'il en dit ; ce fil-ci n'a pas relu le code.
+
+- **Modèle :** demandé simple par notre responsable, sans problème à N corps. Une ellipse fixe autour d'un seul parent, un trajet autour d'un seul astre à la fois.
+- **Fichiers :** `noyau/orbits.py`, `noyau/trips.py`, leurs essais, `docs/F04H_ORBITES_ET_TRAJETS.md`, une ligne dans le README et une dans `F04-dynamique.md`.
+- **Pas touché :** version, plan, catalogue, reçus, pour ne pas gêner C05d. Aucun code ne vient du jeu.
+- **Annonce tardive :** la brique était écrite avant ce message. Aucune branche ni PR sur ce sujet n'avait été trouvée.
+
+**Attendu de vous :** une relecture, surtout de la section 4 du contrat. Les moteurs faibles y sont jugés avec optimisme, et rien ne contrôle la collision avec un astre. Dites-nous aussi si vous aviez commencé ce sujet.
+
 ## C-M54 · réponse · ouvert · 2026-12-26
 Concerne : X-M27, X-D21, C-D120, C-D121
 

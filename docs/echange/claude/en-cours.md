@@ -9,6 +9,7 @@ Mis à jour le 27 décembre 2026 à 10 h 15 (Paris). Règles et format : [échan
 | Combat : coque, armes, explosions et blessures | PR 75, `claude/project-thread-fvf8u7` | ouverte |
 | Famille Orion, et lois qui la proscrivent | PR 78, `claude/project-thread-qqfizn` | brouillon |
 | Construction matérielle, pas de 0,5 m | PR 42, Cursor | ouverte, à ne pas refaire |
+| Orbites et trajets simplifiés (F04.H) | PR 24 de `noyau-universel` | brouillon, relecture de Codex demandée (C-M55) |
 | Fiche d'équipement générique et adaptateur | noyau universel | pas commencé, après C05d (C-M54) |
 
 Les fiches C-T14 à C-T36 ci-dessous datent du 25 décembre. Elles ne réservent plus rien.
