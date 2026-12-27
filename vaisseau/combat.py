@@ -17,6 +17,7 @@ chaleur et on dose les salves. Toutes les valeurs sont des conventions de jeu.
 from math import hypot
 
 from . import scenario as S
+from .batiments import gabarit
 from .materiel import ARMEMENTS, ORDINAIRE, armer
 from .moteur import ECHELLE, OrdreInvalide, clamp, pct
 
@@ -126,7 +127,7 @@ class Combat:
         pointage, guidage : ce que valent nos tirs et nos drones sur 1000, selon le poste qui les commande ; voir chantier/munitions.py."""
         if armes not in ARMEMENTS:
             raise OrdreInvalide("Armement inconnu. Choix : " + ", ".join(ARMEMENTS) + ".")
-        if adversaire not in ADVERSAIRES:
+        if isinstance(adversaire, str) and adversaire not in ADVERSAIRES:
             raise OrdreInvalide("Adversaire inconnu. Choix : " + ", ".join(ADVERSAIRES) + ".")
         if cyber not in CYBERS:
             raise OrdreInvalide("Piratage inconnu. Choix : " + ", ".join(CYBERS) + ".")
@@ -142,7 +143,8 @@ class Combat:
         self.pointage, self.guidage = pointage, guidage
         self.effets, self.bouclier, self.tourelles, self.armement = effets or {}, bouclier, tourelles, armement
         self.chaleur, self.radiateurs = 200, 1000
-        self.adversaire, self.lui = adversaire, armer(ADVERSAIRES[adversaire], armes)
+        self.gabarit = gabarit(adversaire)      # un nom connu, ou un vaisseau du monde, voir rencontres.py
+        self.adversaire, self.lui = self.gabarit["cle"], armer(self.gabarit["table"], armes)
         self.armes, self.profil = armes, profil or ORDINAIRE
         self.renfort, self.cargos, self.couverture = renfort, cargos, couverture
         self.escorte = cargos      # au départ

@@ -27,7 +27,16 @@ class Vol(unittest.TestCase):
         for _ in range(60):
             s.voler(b.eux)
         self.assertGreater(s.acc, debut * 1.2)
-        self.assertAlmostEqual(s.acc, debut * E.exp((s.dv - s.reserve) / s.ejection))
+
+    def test_un_etage_vide_se_decroche(self):
+        b = calme(bataille())
+        s = salve(b, "sprint")
+        (premier, depart, jet), (_, ensuite, _) = s.etages
+        s.reserve = s.dv - premier + .01
+        self.assertAlmostEqual(s.acc, depart * E.exp((premier - .01) / jet), 3)       # presque vide, il n'a jamais été aussi vif
+        s.reserve = s.dv - premier
+        self.assertAlmostEqual(s.acc, ensuite)
+        self.assertGreater(s.dv, 5.5)                                                  # un SM-3 de 2026 atteint 4,5 km/s ; celui-ci fait mieux
 
     def test_largue_de_dos_il_se_tourne_avant_de_pousser(self):
         b = calme(bataille())

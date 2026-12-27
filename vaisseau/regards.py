@@ -49,6 +49,8 @@ def equipement(sues, capteurs=0):
 
 def equipement_adverse(g, etape):
     """Ce que ce gabarit emploie : ses propres yeux s'il en a, sinon jamais une étape de plus que ce que la partie a montré."""
+    if "sues" in g:                      # un vaisseau du monde : il a les siens, déjà bornés par rencontres.dictionnaire
+        return {"yeux": list(g["yeux"]), "ombres": list(g["ombres"]), "leurres": g["leurres"], "etape": D.etape(g["sues"]) if etape else 0, "sues": g["sues"], "ia": g["ia"]}
     adversaire = g["cle"]
     yeux = [OEIL_DE_SERIE] + (["gonio", "radar_veille"] if etape >= 2 else []) if g["yeux"] is None else list(g["yeux"])
     ombres = (["coque_peinte"] if etape >= 3 and adversaire in ("corsaire", "chasseur") else []) if g["ombres"] is None else list(g["ombres"])

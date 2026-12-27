@@ -8,7 +8,7 @@ from math import ceil, sqrt, pi
 
 from objets import armes as A
 from objets.catalogue import OBJETS
-from objets.munitions import G, JET, TOURNER, VOL
+from objets.munitions import JET, SERIE as DE_SERIE, TOURNER
 
 EXPANSION = 2.5          # km/s : à quoi s'écartent les gaz et les éclats d'une charge chimique
 SILHOUETTE = 160.0       # m² qu'un vaisseau offre au nuage
@@ -16,34 +16,46 @@ FUSEE = (-.1, 2.0)       # ms : l'erreur de la fusée, d'un dixième de millisec
 DEGATS, MISSILE = .35, .62     # millièmes de vaisseau par point de dégâts : armes pointées, têtes de missiles
 CHAUFFE = .45                  # millièmes de chaleur par kilowatt, en deux minutes de tir continu
 PLACE = 7000                   # kg qu'une tuile de tourelle porte ; une arme plus lourde en prend plusieurs
-EJECTION = 110                 # km/s de jeu : ce que rejette un moteur à liquides ordinaire, voir objets/munitions.py
 MUR = "canon_court"            # ce que toute tourelle sait porter
 # Ce que vaut chaque famille contre un missile, sur 1000.
 ARRETE = {"canon": 330, "grenaille": 300, "laser": 420, "micro_ondes": 250, "guide": 150, "rail": 150, "particules": 100, "neutre": 100}
-SEC = 300                      # kg d'un missile de série, réservoirs vides
-CHOC = 45                      # km/s : la vitesse d'arrivée ordinaire, celle des dégâts du catalogue
+VITE, LENT = 1.5, .75          # ce qu'un autre missile du catalogue donne de plus ou de moins, selon sa portée
+SEC = DE_SERIE.seche           # kg d'un missile de série, tous étages vides et largués
+CHOC = 27                      # km/s : la vitesse d'arrivée ordinaire, celle des dégâts du catalogue. Les vaisseaux se croisent à 25, le missile ajoute le reste
 CONTACT = ("missile", "percant")                    # ces têtes frappent : leur élan compte ; les autres agissent par ce qu'elles rayonnent
 OBUS = ("canon", "rail", "grenaille", "guide")
 PROPRE = "bord:"               # début de la clé des missiles dessinés à bord, voir missiles.py
 COULEURS = {"coque": "la coque", "modules": "un module", "electronique": "l'électronique", "equipage": "l'équipage"}
 
-# acc : km/s² ; dv : réserve de vitesse, km/s ; eclate : distance où la tête agit, km ; faux : échos qu'il ajoute ;
+
+def etages(vol, fois=1.0):
+    """((réserve en km/s, accélération au départ en km/s², vitesse du jet en km/s), ...) pour la bataille. fois : plus ou moins de poudre."""
+    return tuple((dv * fois, a / 1000 / fois, jet) for dv, a, jet in vol)
+
+
+def _vol(e):
+    return {"etages": e, "acc": round(e[0][1], 4), "dv": round(sum(x[0] for x in e), 2)}
+
+
+PLEIN = _vol(etages(DE_SERIE.vol))
+# etages : voir la fonction ; acc : km/s² au départ ; dv : réserve de vitesse, km/s ; eclate : distance où la tête agit, km ; faux : échos qu'il ajoute ;
 # gene : part de la défense qu'il égare. Ces trois-là n'attendent pas le catalogue.
 SERIE = {
-    "penetrant": {"nom": "Missile de série", "techno": None, "acc": .5, "dv": 45, "eclate": 0, "degats": 200, "tetes": 1, "famille": "missile", "chercheur": ["thermique"], "texte": "il doit toucher : la défense a toute la course pour l'arrêter"},
-    "leurre": {"nom": "Porte-échos", "techno": None, "acc": .5, "dv": 45, "eclate": 0, "degats": 0, "tetes": 1, "faux": 4, "famille": "missile", "texte": "aucune charge, quatre échos : il use la défense d'en face"},
-    "brouilleur": {"nom": "Porte-brouilleur", "techno": "brouillage_cible", "acc": .5, "dv": 45, "eclate": 0, "degats": 0, "tetes": 1, "gene": 180, "famille": "missile", "texte": "il part avec la salve et aveugle ce qui la vise"},
-    "sosie": {"nom": "Sosie", "techno": "leurres_actifs", "acc": .02, "dv": 4, "eclate": 0, "degats": 0, "tetes": 0, "sosie": True, "famille": "missile", "texte": "un faux vaisseau : il s'écarte et se laisse suivre à votre place. Il part seul de son tube"},
+    "penetrant": {"nom": "Missile de série", "techno": None, **PLEIN, "eclate": 0, "degats": 200, "tetes": 1, "famille": "missile", "chercheur": ["thermique"], "texte": "il doit toucher : la défense a toute la course pour l'arrêter"},
+    "leurre": {"nom": "Porte-échos", "techno": None, **PLEIN, "eclate": 0, "degats": 0, "tetes": 1, "faux": 4, "famille": "missile", "texte": "aucune charge, quatre échos : il use la défense d'en face"},
+    "brouilleur": {"nom": "Porte-brouilleur", "techno": "brouillage_cible", **PLEIN, "eclate": 0, "degats": 0, "tetes": 1, "gene": 180, "famille": "missile", "texte": "il part avec la salve et aveugle ce qui la vise"},
+    "sosie": {"nom": "Sosie", "techno": "leurres_actifs", **_vol(((4, .02, 3.7),)), "eclate": 0, "degats": 0, "tetes": 0, "sosie": True, "famille": "missile", "texte": "un faux vaisseau : il s'écarte et se laisse suivre à votre place. Il part seul de son tube"},
 }
 
 
 def _missile(id_, munition=None, fiche=None):
     """fiche : la munition assemblée d'où vient cet objet ; ses pièces disent alors sa poussée, sa réserve et ce qu'elle brûle."""
     f, o = A.fiche(munition or id_), A.objet(munition or id_)
-    v = f["vitesse"]
-    vol = {"acc": round(VOL * fiche.acceleration * G / 1000, 2), "dv": round(VOL * fiche.reserve, 1), "ejection": VOL * fiche.moteur["ejection"] / 1000, "gaz": fiche.gaz, "tourner": fiche.tourner} if fiche else {}
-    return {"nom": o.nom, "acc": .5 if v < 200 else 1.0, "dv": round(min(110, max(28, 45 * sqrt(v / 83)))), "eclate": 900 if f["famille"] == "tete_laser" else 0, "degats": round(f["degats"] * MISSILE),
-            "tetes": f["tetes"], "faux": f["leurres"], "passes": f["passes"], "furtif": f["furtif"], "famille": f["famille"], "chercheur": f["chercheur"], "politique": o.details.get("politique"), "sec": fiche.masse - fiche.ergols if fiche else SEC, "texte": o.usage, **vol}
+    # Un modèle du catalogue n'a pas de plan : plus il porte loin, plus ses étages sont grands.
+    vol = etages(fiche.vol) if fiche else etages(DE_SERIE.vol, min(VITE, max(LENT, sqrt(f["vitesse"] / 83))))
+    jets = {"gaz": fiche.gaz, "tourner": fiche.tourner} if fiche else {}
+    return {"nom": o.nom, **_vol(vol), "eclate": 900 if f["famille"] == "tete_laser" else 0, "degats": round(f["degats"] * MISSILE),
+            "tetes": f["tetes"], "faux": f["leurres"], "passes": f["passes"], "furtif": f["furtif"], "famille": f["famille"], "chercheur": f["chercheur"], "politique": o.details.get("politique"), "sec": fiche.seche if fiche else SEC, "texte": o.usage, **jets}
 
 
 def elan_missile(m, vitesse):

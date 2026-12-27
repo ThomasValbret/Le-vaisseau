@@ -98,11 +98,25 @@ class Missiles(unittest.TestCase):
         self.fail("jamais arrivé")
 
     def test_le_sprint_va_plus_vite_mais_se_laisse_eviter(self):
-        rapide, loin = self.arrivee("sprint", .005)
-        lent, pres = self.arrivee("croisiere", .005)
+        rapide, loin = self.arrivee("sprint", .0005)
+        lent, pres = self.arrivee("croisiere", .0005)
         self.assertLess(rapide, lent)
         self.assertGreater(loin, 100)
         self.assertLess(pres, 5)
+
+    def test_on_attend_que_le_missile_puisse_suivre(self):
+        nous, vif, lourd = E.Mobile(0, 0, 0, 0), .003, .0002
+        loin, pres = E.Mobile(45_000, 3000, -25, 0), E.Mobile(12_000, 3000, -25, 0)
+        dv = E.MISSILES["penetrant"]["dv"]
+        self.assertFalse(E.bon_moment(nous, loin, vif, dv, 100))             # il aurait une demi-heure pour s'écarter
+        self.assertTrue(E.bon_moment(nous, pres, vif, dv, 100))
+        self.assertTrue(E.bon_moment(nous, loin, lourd, dv, 100))            # un gros vaisseau se tire de bien plus loin
+        self.assertFalse(E.trop_pres(nous, pres, vif, dv))
+        self.assertTrue(E.trop_pres(nous, E.Mobile(1000, 0, -25, 0), vif, dv))
+
+    def test_il_garde_de_quoi_suivre_la_cible(self):
+        tir = lambda acc: (s := E.Salve("V", "nous", E.Mobile(0, 0, 0, 0), {"penetrant": 1}, "croisiere", 900, 9), s.doser(E.Mobile(20_000, 0, -25, 0), acc))[0].bruler
+        self.assertLess(tir(.004), tir(.0001))
 
     def test_la_reserve_ne_depasse_jamais_le_plein(self):
         b = calme(bataille())

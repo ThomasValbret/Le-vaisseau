@@ -37,7 +37,7 @@ Le **suivi des armes** partage les mêmes canaux : pour nos missiles, contre les
 
 ## L'élan des armes
 
-- **Missile.** La moitié de ses dégâts vient de sa charge, l'autre de sa masse et du carré de sa vitesse d'arrivée. La référence est de 300 kg à 45 km/s ; le plafond est le double. Une charge nucléaire ne dépend pas de l'élan. Une charge chimique peut partir trop tôt, et s'étaler, ou trop tard, et ne rien toucher : voir [le système de combat](systeme-de-combat.md).
+- **Missile.** La moitié de ses dégâts vient de sa charge, l'autre de sa masse et du carré de sa vitesse d'arrivée. La référence est le dernier étage du missile de série, 210 kg à vide, à 27 km/s : les vaisseaux se croisent à 25, le missile ajoute le reste. Le plafond est le double. Une charge nucléaire ne dépend pas de l'élan. Une charge chimique peut partir trop tôt, et s'étaler, ou trop tard, et ne rien toucher : voir [le système de combat](systeme-de-combat.md).
 - **Obus.** Sa vitesse s'ajoute à celle à laquelle la cible vient à sa rencontre. Un canon frappe donc plus fort en se croisant qu'en poursuivant. Un laser n'y gagne rien.
 
 ## Notre blindage
@@ -69,7 +69,7 @@ Une bataille peut en compter huit, notés E à L. Chacun est un vrai vaisseau : 
 - **Le combat finit avec le dernier.** Un adversaire qui sort laisse les autres se battre ; « percer une ligne » se compte sur les moyens de tous.
 - **L'officier de tir** vise le plus proche, le plus entamé, ou le meneur dont la chute entraîne les autres. Il ne vide pas ses tubes sur un petit engin. Si vous désignez vous-même la cible, il s'y tient. **L'officier de manœuvre** s'écarte de celui dont on passera le plus près, compté en portées de ses armes.
 
-En carrière, chaque force de renfort d'une mission est un suiveur, là où elle ajoutait un tube à l'adversaire. En route, un vaisseau croisé vient accompagné d'autant plus souvent que le monde est tendu : jamais en paix complète, une fois sur quatre avec un second vaisseau en guerre ouverte. Le combat par tableaux, au clavier, garde l'ancienne règle.
+En carrière, chaque force de renfort d'une mission est un suiveur, là où elle ajoutait un tube à l'adversaire. Un groupe étant plus dur à défaire depuis que les missiles vont à leur vraie vitesse, le niveau d'une offre en donne un de moins (`ALLEGER`, dans `vaisseau/campagne.py`). En route, un vaisseau croisé vient accompagné d'autant plus souvent que le monde est tendu : jamais en paix complète, une fois sur quatre avec un second vaisseau en guerre ouverte. Le combat par tableaux, au clavier, garde l'ancienne règle.
 
 **Le convoi** est fait de vrais cargos, à 100 ou 200 km de nous selon la formation. Ils suivent à la mesure de leurs moteurs : manœuvrer fort les laisse derrière. Une salve entière vise un cargo ou le vaisseau, et nos contre-missiles ne couvrent que ce qui passe à leur portée.
 
@@ -82,7 +82,7 @@ Ce que cela change, tout le bord confié à l'IA, 24 batailles par cas, victoire
 | Techniques de départ | 24 | 22 | 17 | 15 | 8 |
 | Capteurs et leurres avancés des deux côtés | 15 | 9 | 9 | 9 | 4 |
 
-Pour une escorte de quatre cargos, sur 30 batailles : 4,0 cargos arrivent face aux drones seuls, 3,6 avec un suiveur, 2,7 avec deux. Avant, les quatre arrivaient presque toujours. Un duel reste identique à la seconde près : 80 batailles à un adversaire donnent le même journal qu'avant.
+Pour une escorte de quatre cargos, sur 30 batailles : 4,0 cargos arrivent face aux drones seuls, 3,6 avec un suiveur, 2,7 avec deux. Avant, les quatre arrivaient presque toujours. Avec les missiles à la physique des vaisseaux : 2,9, puis 2,4, puis 2,0. Les nôtres mettent une dizaine de minutes de plus à arriver, et l'adversaire a le temps de tirer. Un duel reste identique à la seconde près : 80 batailles à un adversaire donnent le même journal qu'avant.
 
 ## Qui est qui
 
@@ -126,6 +126,8 @@ Tout le bord confié à l'IA, 24 batailles par cas, victoires contre un chasseur
 | Techniques de départ | 22 | 23 | 23 |
 | Capteurs et liaisons avancés | 17 | 18 | 18 |
 
+Ces chiffres datent des missiles à 45 km/s. Depuis que les missiles suivent la physique des vaisseaux (6 km/s en deux étages), les mêmes trois cas, avec les techniques des essais et une IA militaire, 24 batailles chacun, passent de 24, 23 et 24 victoires à 15, 18 et 18. Les autres batailles finissent en croisement, sans que personne soit détruit. Aucun escorteur n'est perdu.
+
 La vraie escorte vaut donc ce que valait la soustraction. À la fin, tous les camps sont justes dans ces batailles. Nos officiers ont touché quatre fois un allié ou un marchand mal jugé, qui a aussitôt crié sur toutes les ondes. Un combat sans escorte ni passant n'a pas changé.
 
 ## Ce que cela coûte au calcul
@@ -136,7 +138,7 @@ Bataille pure, douze parties, huit drones, douze tubes, jusqu'à 117 missiles en
 
 - La suite prévue est dans [l'analyse du système de combat](systeme-de-combat.md).
 - L'adversaire « groupe de drones » vole encore d'un bloc. Ses suiveurs, eux, sont séparés.
-- Un drone construit n'a que 1 à 7 km/s de réserve. Dans la carrière, il agit à quelques centaines de km du bord : il escorte, regarde de côté, ou frappe un ennemi qui passe tout près. Il ne va pas chercher un vaisseau à 20 000 km.
+- Un drone construit n'a que 1 à 4 km/s de réserve. Dans la carrière, il agit à quelques centaines de km du bord : il escorte, regarde de côté, ou frappe un ennemi qui passe tout près. Il ne va pas chercher un vaisseau à 20 000 km.
 - Un coup sur nous arrive sur une salle, ses machines et ses gens. Un coup sur un autre vaisseau retire des points à un total : leur intérieur n'est pas simulé.
 - Les sosies et le brouillage ne servent encore qu'à notre bord. Un adversaire qui nous a perdus doit nous revoir deux fois de suite avant de nous suivre de nouveau ; pour un autre vaisseau, une fois suffit.
 - Les escorteurs sont tous du même gabarit. Leur histoire, leur équipage et leur construction restent à faire.
