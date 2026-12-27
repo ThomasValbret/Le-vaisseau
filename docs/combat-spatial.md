@@ -122,6 +122,8 @@ Tout le bord confié à l'IA, 24 batailles par cas, victoires contre un chasseur
 | Techniques de départ | 22 | 23 | 23 |
 | Capteurs et liaisons avancés | 17 | 18 | 18 |
 
+Ces chiffres datent des missiles à 45 km/s. Depuis que les missiles suivent la physique des vaisseaux (6 km/s en deux étages), les mêmes trois cas, avec les techniques des essais et une IA militaire, 24 batailles chacun, passent de 24, 23 et 24 victoires à 15, 18 et 18. Les autres batailles finissent en croisement, sans que personne soit détruit. Aucun escorteur n'est perdu.
+
 La vraie escorte vaut donc ce que valait la soustraction. À la fin, tous les camps sont justes dans ces batailles. Nos officiers ont touché quatre fois un allié ou un marchand mal jugé, qui a aussitôt crié sur toutes les ondes. Un combat sans escorte ni passant n'a pas changé.
 
 ## Ce que cela coûte au calcul
