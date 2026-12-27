@@ -119,6 +119,7 @@ SERVIR    missions | accepter N | renoncer    ce que ce port propose, au lieu de
           depasser G                          autorise G de plus que la limite de l'IA de bord, à vos risques
           moteurs | regler MOTEUR RÉGLAGE     poussée, sobriété, durée, allumage
           procedes [tout] | procede MOTEUR NOM  la même pièce, une autre façon de pousser
+          versions [PIECE] | version PIECE COMPOSANT CHOIX  ses composants : aimants, ergol, turbine
           partir | 1, 2, 3                    part en mission, puis répond aux évènements
           sortie                              une journée de réparations dans l'espace, en mission
           reporter                            fait un courrier avant une longue mission, ou la reprend
@@ -654,6 +655,13 @@ def executer(c, ligne):
         if cmd == "procede":
             PCD.changer(c, argument().lower(), args[1].lower() if len(args) > 1 else "")
             return c, ecran_moteurs(c), True
+        if cmd == "versions":
+            return c, PCD.ecran_versions(c, args[0].lower() if args else None), False
+        if cmd == "version":
+            if len(args) < 3:
+                raise Interdit("Exemple : version reacteur aimants haute_temperature. Les choix : versions reacteur.")
+            PCD.changer_version(c, args[0].lower(), args[1], args[2])
+            return c, PCD.ecran_versions(c, args[0].lower()), True
         if cmd == "regler":
             c.regler(argument().lower(), args[1].lower() if len(args) > 1 else "")
             return c, ecran_moteurs(c), True
