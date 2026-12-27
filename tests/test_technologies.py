@@ -124,7 +124,7 @@ class Tirage(unittest.TestCase):
         for g in GRAINES:
             a = Arbre(g)
             self.assertEqual({f for f in FILIERES if f not in a.fermees}, {a.filiere})
-            self.assertLess(sum(not TECHNOS[t].generique for t in a.impasses | a.fermees), 70)  # une piste morte emporte les améliorations de son moteur
+            self.assertLess(sum(not TECHNOS[t].generique for t in a.impasses | a.fermees), 75)  # une piste morte emporte les améliorations de son moteur
 
 
 class Decouverte(unittest.TestCase):

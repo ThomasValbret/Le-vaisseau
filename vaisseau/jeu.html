@@ -6,7 +6,7 @@
 <title>À bord</title>
 <link rel="icon" href="data:,">
 <style>
-:root{color-scheme:dark;--fond:#14161c;--plan:#0a0b0f;--bloc:#1d2028;--champ:#262a34;--trait:#383d4a;--encre:#e9e6df;--doux:#a3a8b5;--vif:#ff7d5c;--bon:#74c9b4;--ia:#b9a3f2;--or:#f0c75e;--eux:#ff6b57;--nous:#6fb7ff}
+:root{color-scheme:dark;--fond:#14161c;--plan:#0a0b0f;--bloc:#1d2028;--champ:#262a34;--trait:#383d4a;--encre:#e9e6df;--doux:#a3a8b5;--vif:#ff7d5c;--bon:#74c9b4;--ia:#b9a3f2;--or:#f0c75e;--eux:#ff6b57;--nous:#6fb7ff;--ami:#7fd68c;--neutre:#c9b98a;--inconnu:#e3c1ff}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--fond);color:var(--encre);font:14px/1.42 "Segoe UI",system-ui,-apple-system,"Noto Sans",sans-serif;display:flex;flex-direction:column}
@@ -58,7 +58,7 @@ td.n,th.n{text-align:right}
 .buste{image-rendering:pixelated;flex:none;background:#0d0f14;border-radius:4px}.cale td{vertical-align:middle}.qui{display:flex;gap:8px;align-items:center}
 #combat{grid-template-columns:minmax(0,1fr) minmax(0,1.02fr);grid-template-rows:minmax(0,1fr) auto}
 body:has(#combat:not([hidden])) #bord{min-height:42vh}
-#combat .gauche{display:grid;grid-template-rows:minmax(0,1fr) auto minmax(0,190px);gap:8px;min-height:0}
+#combat .gauche{display:grid;grid-template-rows:minmax(280px,1fr) fit-content(190px) minmax(80px,190px);gap:8px;min-height:0}
 #combat .panneaux{overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start}
 #combat .panneaux>.large{grid-column:1/-1}#combat .panneaux .bloc{overflow:visible}#combat th{position:static}
 .prop{display:grid;grid-template-columns:1fr auto;gap:2px 10px;border-left:3px solid var(--or);padding:5px 9px;background:var(--champ);border-radius:0 5px 5px 0;margin-bottom:5px}.prop .ligne{grid-row:1/3;grid-column:2}.prop.plat{display:block}.prop.plat>:is(b,span){display:block}.prop.plat .ligne{margin-top:4px}.palette{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 8px}.palette button{padding:3px 8px;font-size:13px}.terne{opacity:.5}

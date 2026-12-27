@@ -147,7 +147,7 @@ FILIERES = {
     "industrie": ("Matière et industrie", ("materiaux", "structure", "fabrication", "extraction", "geologie")),
     "vivant": ("Vivant", ("agronomie", "medecine", "genetique", "corps")),
     "habitat": ("Vie dans l'espace", ("survie", "equipage", "colonies", "eva")),
-    "information": ("Information et machines", ("capteurs", "transmissions", "cryptographie", "calcul", "ia", "robotique")),
+    "information": ("Information et machines", ("capteurs", "transmissions", "identification", "cryptographie", "calcul", "ia", "robotique")),
     "guerre": ("Guerre", ("armement", "defense", "guerre_electronique", "drones", "equipe_rouge", "abordage")),
     "societe": ("Société", ("societe", "commerce", "diplomatie", "temoignage")),
 }

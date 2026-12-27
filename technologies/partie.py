@@ -33,6 +33,7 @@ BRANCHES_DEPART = ("energie", "propulsion", "chaleur", "materiaux", "structure",
 REVELATIONS = {
     "eva": (("coque_modulaire", "sauvetage_capsule", "double_coque", "ancrage_impact"), "sortie"),
     "cryptographie": (("balises_communes", "conteneurs", "relais_lagrange", "assurance_risque"), "message_douteux"),
+    "identification": (("radio_longue_portee", "balises_communes", "signature_numerique", "liaison_laser", "analyse_signaux"), "contact_inconnu"),
     "temoignage": (("horloges_atomiques", "relais_lagrange", "balises_communes", "telemedecine"), "message_douteux"),
     "robotique": (("atelier_flexible", "titane", "impression_metal", "coque_modulaire"), "chantier"),
     "ia": (("simulateur_bord", "calculateurs_massifs", "simulation_multiphysique", "delestage"), "ia_rencontree"),

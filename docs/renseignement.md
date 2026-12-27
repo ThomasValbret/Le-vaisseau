@@ -37,7 +37,7 @@ L'ONU n'envoie pas ses vaisseaux dans l'inconnu. Quand elle ne sait rien d'une m
 2. à partir du troisième grade, elle la confie à un vaisseau qui a tourelle et antimissiles, avec une escorte d'un à trois vaisseaux ;
 3. sinon, elle demande d'abord d'aller voir, quand il y a un habitat à regarder, et ne propose rien quand il n'y en a pas.
 
-L'escorte retire des renforts à l'adversaire. Elle ne se voit pas encore dans la bataille : un allié armé, que l'on commande ou que l'on suit, reste à faire. Les autres clients ne suivent pas cette règle : ils peuvent vous envoyer sans rien savoir.
+En temps réel, l'escorte est dans la bataille : de vrais vaisseaux, que nos capteurs voient comme les autres, et qu'il faut reconnaître (voir [Combat spatial](combat-spatial.md)). Par tableaux, elle retire des renforts à l'adversaire. Les autres clients ne suivent pas cette règle : ils peuvent vous envoyer sans rien savoir.
 
 ## 4. Le commerce
 

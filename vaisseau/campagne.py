@@ -4,6 +4,7 @@ from chantier import bord3d as B3
 from chantier import liaisons as CO
 from chantier import contenu as C
 from chantier import detours as DT
+from chantier import fautes as FA
 from chantier import psyche as PSY
 from chantier import tenues as TENUES
 from chantier import sante as SANTE
@@ -69,12 +70,14 @@ def engager(c, adversaire, lire=None, **mission):
 
     lire : si elle sait montrer un combat spatial (voir jeu.py), il se joue en temps réel ; sinon, par tableaux.
     En temps réel, chaque force de renfort est un engin de plus, voir adversaires.py ; par tableaux, elle grossit ses salves.
-    mission["autres"] : ceux qui accompagnent l'adversaire."""
+    mission["autres"] : ceux qui accompagnent l'adversaire ; ["allies"] : notre escorte ; ["neutres"] : ceux qui passaient là. Par
+    tableaux, il n'y a pas de place pour les deux derniers : l'escorte s'y compte en forces de moins."""
     autres = mission.pop("autres", ())
     if hasattr(lire, "bataille"):
         autres = (*autres, *["suiveur"] * mission.pop("renfort", 0))
     else:
-        mission["renfort"] = mission.get("renfort", 0) + len(autres)
+        mission.pop("neutres", ())
+        mission["renfort"] = max(0, mission.get("renfort", 0) + len(autres) - len(mission.pop("allies", ())))
     p, options, _ = equiper(c.exporter())
     p.graine = f"{c.graine}|{c.jour}"
 
@@ -350,6 +353,8 @@ def appliquer(c, combat):
         for _, t in v.tuiles():
             if t["type"] in ("reacteur", "reacteur_fission", "pilotage"):
                 t["etat"] = max(t["etat"], 300)
+    if getattr(combat, "mele", False):
+        lignes += _tirs_fratricides(c, combat)
     if retard and c.mission:
         DT.retarder(c, retard)
     c.noter(f"Combat contre un {combat.lui['nom']} : {ISSUES[combat.fin]}. "
@@ -363,6 +368,18 @@ def appliquer(c, combat):
         B3.projeter_degats(c)
         B3.regime_poussee(c, 1.0)
     return lignes or ["Aucun dégât."]
+
+
+def _tirs_fratricides(c, combat):
+    """L'escorte perdue, et ce que nos propres armes ont touché par erreur : cela se saura, tout le monde regardait."""
+    c.decouvrir("contact_inconnu")
+    lignes = [f"Un {a.gabarit['nom']} de votre escorte ne rentrera pas." for a in combat.pertes_amies]
+    for a in combat.bavures:
+        ami, detruit = a.camp == "nous", a.fin == "detruit"
+        qui = f"un {a.gabarit['nom']} de l'escorte" if ami else f"un {a.gabarit['nom']} qui passait"
+        FA.commettre(c, "tir_ami" if ami else "tir_neutre", (75 if ami else 70) if detruit else (30 if ami else 35), f"tiré sur {qui}" + (", et l'avoir détruit" if detruit else ""), preuve=80)
+        lignes.append(f"Nos armes ont touché {qui}" + (". Il n'y a pas de survivant." if detruit else ". Il a tout enregistré."))
+    return lignes
 
 
 def _protege(c):
@@ -530,13 +547,15 @@ def _livrer(c, combat, lire, ecrire):
     ecrire("\nCE QUI RESTE\n  " + "\n  ".join(appliquer(c, combat)) + "\n")
 
 
-def rencontrer(c, adversaire, lire=input, ecrire=print):
-    """Un combat en route, et ce qu'il laisse."""
+def rencontrer(c, adversaire, lire=input, ecrire=print, avec=None):
+    """Un combat en route, et ce qu'il laisse. avec : {"allies": …, "neutres": …}, ceux qui sont là aussi, voir engager."""
     ecrire(f"En route, un vaisseau coupe votre trajectoire : un {adversaire}, {ADVERSAIRES[adversaire]['texte']}.")
     autres = accompagnes(c, adversaire)
     if autres:
         ecrire("Il n'est pas seul : " + ("un autre le suit de près." if autres == [adversaire] else "un petit engin sans équipage l'accompagne."))
-    combat = engager(c, adversaire, lire, autres=autres)
+    if avec and avec.get("allies"):
+        ecrire("Votre escorte est là aussi. Sur les écrans, chaque écho n'est qu'une lettre : à vous de savoir qui est qui.")
+    combat = engager(c, adversaire, lire, autres=autres, **(avec or {}))
     _livrer(c, combat, lire, ecrire)
     if combat.fin == "perdu" and adversaire == "corsaire":  # un chasseur seul ne prend rien, un corsaire vit de ses prises
         ecrire("Le corsaire revient, et s'amarre.")
@@ -553,9 +572,14 @@ def tour(c, ligne, lire=input, ecrire=print):
     elif choix:
         m, but = c.mission["contenu"], OBJECTIFS[choix["combat"]]
         force, escorte = c.etape().get("force", renfort(m)), m.get("escorte", 0)
-        combat = engager(c, but["adversaire"], lire, renfort=max(0, force - escorte), **but["options"])
+        if escorte and hasattr(lire, "bataille"):    # chacun est là pour de vrai, et l'on ne sait pas d'avance qui est qui
+            passant = tirage(c.graine, "passant", c.jour) % 3 == 0
+            combat = engager(c, but["adversaire"], lire, renfort=force, allies=("escorteur",) * escorte, neutres=("marchand",) * passant, **but["options"])
+        else:
+            combat = engager(c, but["adversaire"], lire, renfort=max(0, force - escorte), **but["options"])
         ecrire(f"{choix['texte']}. Face à vous, un {combat.lui['nom']}, {combat.lui['texte']}.\n{but['but']}"
-               + ("\nVotre escorte en occupe une partie. Le reste est pour vous." if escorte and force else ""))
+               + (("\nVotre escorte est là aussi. Sur les écrans, chaque écho n'est qu'une lettre : à vous de savoir qui est qui, et de décider si vous voulez que l'on vous entende." if getattr(combat, "mele", False)
+                   else "\nVotre escorte en occupe une partie. Le reste est pour vous.") if escorte and (force or getattr(combat, "mele", False)) else ""))
         _livrer(c, combat, lire, ecrire)
         conclure(choix, combat, m["niveau"])
     a_quai = c.mission is None
