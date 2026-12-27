@@ -279,6 +279,10 @@ def _salve(c, id_):
     return t
 
 
+def _tonnes(x):
+    return f"{x:g} t".replace(".", ",")
+
+
 def _ergols(c, sorte):
     sim = getattr(c, "bord3d", None)
     if sim is not None:
@@ -316,7 +320,7 @@ def esquiver(c, id_):
     brule = c.mission.setdefault("brule", {})
     brule[ergol] = round(brule.get(ergol, 0) + tonnes, 3)
     t["alerte"], t["esquive"] = c.jour, dv
-    texte = f"Nous nous écartons à {dv:.0f} m/s de la route prévue, pour {tonnes:g} t {PR.nom_carburant(ergol)} retour compris. La salve {id_} passerait à {TI._km(TI.ecart(t))}, si personne ne la recale."
+    texte = f"Nous nous écartons à {dv:.0f} m/s de la route prévue, pour {_tonnes(tonnes)} {PR.nom_carburant(ergol)} retour compris. La salve {id_} passerait à {TI._km(TI.ecart(t))}, si personne ne la recale."
     c.noter(texte)
     return texte
 
@@ -366,7 +370,7 @@ def vue(c, dans=0):
         x, y, z = (k / UA for k in TI.place(t, c.jour + dans))
         try:
             dv, ergol, tonnes = prix_esquive(c, t)
-            prix = f"{dv:.0f} m/s, {tonnes:g} t {PR.nom_carburant(ergol)}"
+            prix = f"{dv:.0f} m/s, {_tonnes(tonnes)} {PR.nom_carburant(ergol)}"
         except Interdit:
             prix = None
         r.append({"id": t["id"], "nombre": t["nombre"], "arrive": t["arrive"], "x": x, "y": y, "z": z, "trace": [[k / UA for k in TI.place(t, c.jour + (t["arrive"] - c.jour) * i / 24)] for i in range(25)],
