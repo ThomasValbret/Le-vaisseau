@@ -24,6 +24,7 @@ from . import equite as EQ
 from . import intendance as INT
 from . import vivres as VI
 from . import armurerie as AM
+from . import convoitises as CV
 from . import besoins as B
 from . import commandement as COM
 from . import contenu as C
@@ -220,7 +221,7 @@ class Carriere:
         """Tout ce que ce port propose : les actes à garantir, ce que le monde provoque, puis le reste."""
         nees = EV.offres(self)
         liste = PL.offres(self) + AM.offres(self) + nees + T.offres(self, {m["evenement"] for m in nees})
-        return RE.regle_onu(self, liste) + RE.offres(self)
+        return RE.regle_onu(self, liste) + RE.offres(self) + RE.regle_onu(self, CV.offres(self))
 
     def mois(self, jour):
         """Mois du monde pour un jour de la partie."""
@@ -260,6 +261,7 @@ class Carriere:
             self.noter(proposition)
         IV.journee(self)
         INS.jour(self)
+        CV.jour(self)
 
     def dossier(self, nom=""):
         """Ce que le capitaine peut lire sur quelqu'un : jamais sa confiance ni ses liens."""
@@ -1309,7 +1311,7 @@ class Carriere:
         rencontre = None if self.onu and not self.acte or any(e and e.get("moment") == "route" for e in m["etapes"]) else PAS.etape(self, duree)
         if rencontre:  # une seule affaire par trajet, et jamais au premier
             m = {**m, "etapes": [rencontre, *m["etapes"]]}
-        m = INS.partir(self, m) if pret else self._distribuer(OC.preparer(self, AM.preparer(self, m)))
+        m = INS.partir(self, m) if pret else self._distribuer(OC.preparer(self, AM.preparer(self, CV.embarquer(self, m))))
         if m.get("passagers"):
             self.decouvrir("personnalite")
         self.choisie = None
@@ -1387,7 +1389,7 @@ class Carriere:
         while m["etape"] < len(etapes):
             e = etapes[m["etape"]]
             if "scene" in e:  # elle s'écrit maintenant, selon ce qui s'est passé
-                e = etapes[m["etape"]] = PL.scene(self, e)
+                e = etapes[m["etape"]] = CV.scene(self, e) if e["scene"].startswith("convoi_") else PL.scene(self, e)
             if e and e.get("si") in (None, *self.drapeaux):
                 break
             m["etape"] += 1
@@ -1497,7 +1499,7 @@ class Carriere:
         if e.get("debarque") in self.equipage:
             self._quitter(e["debarque"])
         P.appliquer(self, e)
-        resultat += PL.appliquer(self, e) + AM.appliquer(self, e) + RE.appliquer(self, e)
+        resultat += PL.appliquer(self, e) + AM.appliquer(self, e) + RE.appliquer(self, e) + CV.appliquer(self, e)
         resultat += PAS.appliquer(self, e)
         if "drapeau" in e:
             self.drapeaux.append(e["drapeau"])
@@ -1544,6 +1546,7 @@ class Carriere:
         part, doute = PL.temoignage(self)
         if doute:
             self.noter(doute)
+        CV.peser(self)
         gagne = round(m["indemnite"] * (1 + self.effet("commerce")) * P.indemnite(self) * part * (1 - T.manque(self)))
         retenue = A.retenue(self)
         if retenue and gagne:
@@ -1579,7 +1582,7 @@ class Carriere:
         elif m["id"] == "contrat":
             self.courriers += 1
             self.service += 3
-            for phrase in (EV.terminer(self, m) or AM.terminer(self, m), CO.captures(self, m)):
+            for phrase in (EV.terminer(self, m) or AM.terminer(self, m) or CV.terminer(self, m), CO.captures(self, m)):
                 if phrase:
                     self.noter(phrase)
             recu = T.terminer(self, m)
@@ -1597,7 +1600,10 @@ class Carriere:
                 INS.etat(self)["ordre"]["sort"] = self.mission.get("agent")   # l'agent monté à bord y reste
         for phrase in RE.terminer(self, m):
             self.noter(phrase)
-        self.noter(f"Arrivée : {m['vers']}. " + ("Personne ne vous y attendait." if m.get("de_son_chef") else f"Mission accomplie, {gagne} crédits d'indemnité."))
+        self.noter(f"Arrivée : {m['vers']}. " + ("Personne ne vous y attendait." if m.get("de_son_chef") else f"{'Mission manquée' if T.manque(self) >= 1 else 'Mission accomplie'}, {gagne} crédits d'indemnité."))
+        remise = CV.arriver(self)
+        if remise:
+            self.noter(remise)
         INS.arriver(self)
         if "epave" in self.mission:
             modele, epave = self.mission["epave"]

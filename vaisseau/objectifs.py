@@ -23,6 +23,8 @@ OBJECTIFS = {
                "but": "Ouvrez la ligne : il faut lui prendre la moitié de ses moyens avant que les trajectoires s'écartent."},
     "franchir": {"adversaire": "barrage", "options": {},
                  "but": "Vous êtes sous le pavillon d'un autre : il suffit d'en sortir. Tenez jusqu'à ce que les trajectoires s'écartent. Si vous tirez, on saura que quelqu'un avait quelque chose à cacher."},
+    "soute": {"adversaire": "pirate", "options": {},
+              "but": "Il veut votre soute entière, et ne tirera pas pour vous détruire. Tenez jusqu'à ce que les trajectoires s'écartent, ou faites-le renoncer. Si vous cédez, il repart avec les caisses."},
 }
 
 
@@ -71,13 +73,19 @@ def _franchir(combat):
     return 0, True, 4, "La patrouille s'arrête à une ligne que personne n'a jamais peinte. Vous étiez déjà de l'autre côté."
 
 
-ISSUES = {"escorte": _escorte, "bouclier": _escorte, "arraisonner": _arraisonner, "passer": _passer, "percer": _percer, "franchir": _franchir}
+def _soute(combat):
+    if combat.fin in VAINCU:
+        return 1, False, -8, "Ils vident la soute sans un mot. Ils avaient compté les caisses avant vous."
+    return 0, True, 4, "Il renonce. Les sangles n'ont pas bougé, et chacun est allé le vérifier."
+
+
+ISSUES = {"soute": _soute, "escorte": _escorte, "bouclier": _escorte, "arraisonner": _arraisonner, "passer": _passer, "percer": _percer, "franchir": _franchir}
 
 
 def renfort(mission):
     """Force ajoutée à l'adversaire, d'après le niveau de l'offre au-delà du plus bas proposé."""
     from chantier.travaux import TYPES
-    return max(0, min(3, mission["niveau"] - TYPES.get(mission["type"], {"grade": 0})["grade"]))
+    return max(0, min(3, mission["niveau"] - TYPES.get(mission["type"], {"grade": mission.get("grade", 0)})["grade"]))
 
 
 def conclure(choix, combat, niveau):

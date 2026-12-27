@@ -13,6 +13,7 @@ from societe.catalogue import OU
 from . import allegeance as A
 from . import armurerie as AM
 from . import contenu as C
+from . import convoitises as CV
 from . import fautes as FA
 from . import histoire as H
 from . import navigation as NAV
@@ -187,7 +188,7 @@ def partir(c, m):
         laisse = ordre(c)
         if laisse and not etat(c):
             _abandonner(c, laisse, m["vers"], None)
-            c.vie["cap"]["ordre"] = c._distribuer(OC.preparer(c, AM.preparer(c, PL.embarquer(c, laisse))))   # le pli est à bord : on peut encore le porter
+            c.vie["cap"]["ordre"] = c._distribuer(OC.preparer(c, AM.preparer(c, CV.embarquer(c, PL.embarquer(c, laisse)))))   # le pli est à bord : on peut encore le porter
         c.choisie = None
         return {k: x for k, x in m.items() if k != "laisse"}
     _rendre(c)

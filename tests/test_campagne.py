@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from chantier import renseignement, travaux
+from chantier import convoitises, renseignement, travaux
 from chantier.carriere import Carriere
 from chantier.spatial3d import G
 from chantier.interface import ecran_etape
@@ -248,7 +248,7 @@ class Missions(unittest.TestCase):
 
     def test_chaque_choix_de_combat_a_son_objectif(self):
         cles = {x["combat"] for t in travaux.TYPES.values() for x in t["choix"] if "combat" in x}
-        cles |= {x["combat"] for scenes in (*renseignement.SCENES.values(), (renseignement.PATROUILLE,)) for _, choix in scenes for x in choix if "combat" in x}
+        cles |= {x["combat"] for scenes in (*renseignement.SCENES.values(), (renseignement.PATROUILLE,), convoitises.SCENES.values()) for _, choix in scenes for x in choix if "combat" in x}
         self.assertEqual(cles - {"assaut", "abordage", "interception"}, set(OBJECTIFS))  # ces trois-là ont leur propre jeu
         for t in travaux.TYPES.values():
             if any("combat" in x for x in t["choix"]):

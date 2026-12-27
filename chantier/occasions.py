@@ -153,6 +153,10 @@ _modele("cargaison_coupee", "Moitié pleine", "client riche", "La cargaison est 
         _oui("Laisser faire", "Le sable est très propre.", "vol", 42, "avoir remplacé une cargaison par du sable", 45, 2.4, 1, manque=0.3, avec_ressource=True),
         _non("Refuser", "Vous dormez sur la clé de la soute. C'est inconfortable, et utile."),
         _dire("Ouvrir les caisses à l'arrivée, devant tout le monde", "Rien ne manque. On applaudit, sans trop savoir pourquoi.", lien={"client": 4}), quand="mission", types=CARGAISON)
+_modele("arme_confiee", "Une caisse sur le registre", "client ennemi", "{approche} On sait ce que vous portez, et combien. On n'en veut qu'une. On vous laisse le choix de l'heure, et du mot que vous écrirez en face du chiffre.",
+        _oui("En vendre une", "La navette repart plus lourde. Vous vous répétez que ces armes ne servent jamais.", "trahison", 90, "avoir vendu une arme que l'on vous avait confiée", 45, 7, 4, convoi=True, confiance=-30),
+        _non("Refuser", "« Quelqu'un à votre bord sera plus raisonnable. » La liaison se coupe là-dessus."),
+        _dire("Donner le nom de l'acheteur à votre client", "On double les gardes d'un dépôt où vous n'êtes pas encore arrivé.", lien={"client": 6}), quand="mission", types=("armes",))
 _modele("remedes", "Le même remède, un autre prix", "client riche", "Les doses que vous portez sont attendues. {approche} On les attend aussi, en meilleure santé, et l'on paie quatre fois plus.",
         _oui("Les vendre au plus offrant", "Il ne demande même pas à quoi elles servent.", "vol", 76, "avoir vendu des remèdes destinés à des malades", 50, 4, 2, manque=0.8, soin=-1, confiance=-50),
         _oui("N'en vendre qu'un dixième", "Un dixième, c'est onze lits. Vous avez fait le calcul après.", "vol", 45, "avoir prélevé des doses sur un secours", 35, 1.4, 1, soin=-0.4, confiance=-20),
@@ -576,6 +580,9 @@ def _appliquer(c, o, y):
         p["confiance"] = min(1000, max(0, p["confiance"] + y["confie"][1]))
     if "perdre" in y and x.get(y["perdre"]) in c.equipage:
         c._quitter(x[y["perdre"]])
+    if y.get("convoi"):
+        from . import convoitises as CV  # il a besoin de fautes et de travaux, comme ce fichier
+        r += CV.ceder(c, acheteur)
     r += _sur_la_mission(c, y) + _sur_le_monde(c, x, y) + _achat(c, x, y, acheteur)
     return r
 

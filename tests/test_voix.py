@@ -4,6 +4,7 @@ import unittest.mock
 
 from chantier import armurerie as AR
 from chantier import conversions as CV
+from chantier import convoitises as CO
 from chantier import evenements as EV
 from chantier import passes as PAS
 from chantier import renseignement as RE
@@ -28,6 +29,7 @@ def scenes():
     for voie in ("autorisation", "partage", "parrain", "dette", "vol"):
         yield from AR._scenes(voie, 1000)
     yield RE.PATROUILLE
+    yield from (CO.CLE, CO.DEHORS)  # les autres se jouent porte fermée : personne n'y plaide
     for suites in RE.SCENES.values():
         yield from suites
 
