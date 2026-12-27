@@ -673,14 +673,14 @@ def executer(c, ligne):
             argument()
             return c, CA.dossier(c, " ".join(args)), True
         if cmd == "procedes":
-            return c, PCD.ecran(c, args[0].lower() if args else None), False
+            return c, PCD.ecran(c, args[0].lower() if args else None), True
         if cmd == "procede":
             PCD.changer(c, argument().lower(), args[1].lower() if len(args) > 1 else "")
             return c, ecran_moteurs(c), True
         if cmd == "sillages":
-            return c, SI.ecran(c.societe), False
+            return c, SI.ecran(c.societe), True
         if cmd == "versions":
-            return c, PCD.ecran_versions(c, args[0].lower() if args else None), False
+            return c, PCD.ecran_versions(c, args[0].lower() if args else None), True
         if cmd == "version":
             if len(args) < 3:
                 raise Interdit("Exemple : version reacteur aimants haute_temperature. Les choix : versions reacteur.")

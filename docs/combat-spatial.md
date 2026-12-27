@@ -1,6 +1,6 @@
 # Combat spatial : capteurs, suivi, contre-mesures, élan
 
-Code : `vaisseau/veille.py` (les appareils et la solution de tir), `vaisseau/regards.py` (le contact perdu, les leurres), `vaisseau/adversaires.py` (plusieurs vaisseaux, le convoi), `vaisseau/batiments.py` (un vaisseau, quel que soit son camp), `vaisseau/identification.py` (ami, ennemi ou neutre), `vaisseau/liaisons.py` (se parler), `vaisseau/melee.py` (ce que les autres se font entre eux), `vaisseau/espace.py` (la bataille), `vaisseau/combat3d.py` (le lien avec la coque). `vaisseau/escadrille.py` (les groupes de drones). Essais : `tests/test_veille.py`, `tests/test_groupes.py`, `tests/test_identification.py`.
+Code : `vaisseau/veille.py` (les appareils et la solution de tir), `vaisseau/regards.py` (le contact perdu, les leurres), `vaisseau/adversaires.py` (plusieurs vaisseaux, le convoi), `vaisseau/batiments.py` (un vaisseau, quel que soit son camp), `vaisseau/bord.py` (le nôtre, vu comme les autres), `vaisseau/identification.py` (ami, ennemi ou neutre), `vaisseau/liaisons.py` (se parler), `vaisseau/melee.py` (ce que les autres se font entre eux), `vaisseau/espace.py` (la bataille), `vaisseau/combat3d.py` (le lien avec la coque). `vaisseau/escadrille.py` (les groupes de drones). Essais : `tests/test_veille.py`, `tests/test_groupes.py`, `tests/test_identification.py`.
 
 ## Les appareils
 
@@ -88,6 +88,8 @@ Pour une escorte de quatre cargos, sur 30 batailles : 4,0 cargos arrivent face a
 
 Un vaisseau ami, ennemi ou neutre est le même objet (`batiments.Batiment`), sous les mêmes lois. Ce qui change d'un vaisseau à l'autre est son **gabarit** : ses armes, ses yeux, ses liaisons, son chiffre, sa machine. Le camp décide seulement sur qui il tire. Un gabarit se donne par son nom ou par un dictionnaire, même partiel.
 
+**Notre vaisseau** suit la même règle (`bord.Bord`). Pour les autres, il est une proie, une piste et une cible ordinaires, avec sa signature et son élan. Une seule différence : ses chiffres ne sont pas des totaux, ils se lisent dans la simulation de ses salles, de ses machines et de son équipage.
+
 Dès qu'une escorte ou un passant est là, le bord ne sait plus d'avance à qui il a affaire. Chaque écho est une lettre, et la carte dit ce que l'on **croit** : inconnu, sans doute ami, ami, neutre, sans doute hostile, hostile. Un allié passe par les mêmes capteurs que les autres : il se découvre, il se perd de vue. On apprend qui il est de quatre façons :
 
 | Comment | Ce que cela vaut | Ce que cela coûte |
@@ -137,7 +139,8 @@ Bataille pure, douze parties, huit drones, douze tubes, jusqu'à 117 missiles en
 - La suite prévue est dans [l'analyse du système de combat](systeme-de-combat.md).
 - L'adversaire « groupe de drones » vole encore d'un bloc. Ses suiveurs, eux, sont séparés.
 - Un drone construit n'a que 1 à 4 km/s de réserve. Dans la carrière, il agit à quelques centaines de km du bord : il escorte, regarde de côté, ou frappe un ennemi qui passe tout près. Il ne va pas chercher un vaisseau à 20 000 km.
-- Notre propre bord n'est pas encore un `Batiment` : il a un équipage, des salles et des machines que les autres n'ont pas.
+- Un coup sur nous arrive sur une salle, ses machines et ses gens. Un coup sur un autre vaisseau retire des points à un total : leur intérieur n'est pas simulé.
+- Les sosies et le brouillage ne servent encore qu'à notre bord. Un adversaire qui nous a perdus doit nous revoir deux fois de suite avant de nous suivre de nouveau ; pour un autre vaisseau, une fois suffit.
 - Les escorteurs sont tous du même gabarit. Leur histoire, leur équipage et leur construction restent à faire.
 - Une escorte n'existe que si l'ONU en donne une pour la mission, et seulement en temps réel. Par tableaux, elle retire encore des forces à l'adversaire.
 - Les adversaires ne coordonnent pas encore l'arrivée de leurs salves, et l'escorte ne règle pas les siennes sur les nôtres.

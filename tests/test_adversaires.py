@@ -250,6 +250,41 @@ class Officiers(unittest.TestCase):
         self.assertGreaterEqual(sum(bool(a.fin) for b in combats for a in b.adversaires), 3)
 
 
+class NotreVaisseau(unittest.TestCase):
+    """Notre bord est un vaisseau comme les autres : seul le détail de sa simulation change."""
+
+    def test_il_est_du_meme_objet_que_les_autres(self):
+        b = bataille(cargos=1)
+        self.assertIsInstance(b.bord, type(b.vise))
+        self.assertIs(b.bord.eux, b.nous)
+        self.assertEqual((b.bord.camp, b.bord.avis, b.bord.signature(b)), ("nous", "ami", b.signature()))
+        avant, b.p.modules["com"] = b.bord.ennemi, 0
+        self.assertLess(b.bord.ennemi, avant)
+        self.assertNotIn(b.bord, b.batiments)        # la Bataille le simule elle-même, pièce par pièce
+
+    def test_un_adversaire_nous_suit_et_nous_vise_comme_n_importe_qui(self):
+        b = passif(bataille(cargos=1))
+        self.assertIs(b.vise.proie, b.bord)
+        self.assertIs(type(b.vise.pistes[b.bord]), type(b.vise.pistes[b.convoi[0]]))
+        while b.t < 1500 and not b.salves:
+            b._seconde()
+        self.assertIn(b.salves[0].but, (b.bord, b.convoi[0]))
+
+    def test_un_coup_reste_a_celui_qu_il_touche(self):
+        """Un coup peut nous faire changer de cible pendant que la salve arrive : la suite de la salve ne saute pas sur l'autre."""
+        b = passif(bataille("suiveur"))
+        e, f = b.adversaires
+        b._designer(e)
+        b._notre_coup = lambda: b._designer(f)
+        b._reussit = lambda *a: True
+        b._eclater = lambda m, elan, *a: (1, elan, 0)
+        s = E.Salve("V1", "nous", b.eux, {"penetrant": 4}, "croisiere", 900, 4)
+        b._impact(s)
+        self.assertIs(b.vise, f)
+        self.assertLess(e.ennemi, 1000)
+        self.assertEqual(f.ennemi, 1000)
+
+
 class Convoi(unittest.TestCase):
     def test_ils_suivent_a_la_mesure_de_leurs_moteurs(self):
         b = passif(bataille(cargos=4))
@@ -297,7 +332,7 @@ class Convoi(unittest.TestCase):
     def test_s_ils_nous_perdent_ils_se_rabattent_sur_les_cargos(self):
         b = bataille(cargos=2)
         a = b.vise
-        self.assertIsNone(b._choisir_proie(a))
+        self.assertIs(b._choisir_proie(a), b.bord)
         a.piste_nous = a._trace_nous
         self.assertIn(b._choisir_proie(a), b.convoi)
 

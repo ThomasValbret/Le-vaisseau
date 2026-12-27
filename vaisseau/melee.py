@@ -26,7 +26,8 @@ class Piste:
     """Ce qu'un vaisseau sait d'un autre : la même chose que ce que nous savons d'eux, voir regards.py."""
 
     def __init__(self, a, t):
-        self.trace, self.vu, self.perdue, self.solution = Fantome(a.eux, t), t, None, 300
+        self.trace, self.vu, self.perdue, self.solution = Fantome(a.eux, t), t, None, 300     # trace : le dernier élan vu, prolongé ; perdue : ce fantôme, quand il ne suit plus que lui
+        self.doute = False                           # un point dans le ciel n'est pas une piste : pour nous retrouver, il lui en faut deux de suite
 
     def revoir(self, a, t):
         self.trace, self.vu, self.perdue = Fantome(a.eux, t), t, None
@@ -43,24 +44,28 @@ class Melee:
             a.id, a.avis, a.confiance, a.source = id_, "inconnu", 0, "rien encore"
         self.vise = min((a for a in ordre if a.apercu), key=self._urgence)       # le bord vise l'écho le plus pressant ; il ne sait pas encore lequel est l'ennemi
 
+    def _nouvelle_piste(self, a):
+        return Piste(a, 0)
+
     def _ouvrir_les_pistes(self):
         """Ce que chaque camp sait de l'autre au départ. Seuls en face d'eux, il n'y a personne d'autre à suivre."""
         self.a_suivre = any(a.camp == NOUS for a in self.batiments)
         for a in self.batiments:
-            a.pistes = {x: Piste(x, 0) for x in self.batiments if {x.camp, a.camp} == {NOUS, EUX}}
+            a.pistes.update({x: Piste(x, 0) for x in self.batiments if {x.camp, a.camp} == {NOUS, EUX}})
 
     # --- Se voir -----------------------------------------------------------------------------------------
     def _se_regarder(self):
         ici = self.presents
         for m in ici:
-            for p in m.pistes.values():
-                p.trace.glisser()
+            for a, p in m.pistes.items():
+                if a is not self.bord:               # nous regarder, c'est regards.py : il y a nos sosies et notre brouillage
+                    p.trace.glisser()
         if self.t % REGARD:
             return
         signatures = {}
         for a in ici:
             with self._sur(a):
-                signatures[a] = self.signature_lui()
+                signatures[a] = a.signature(self)
         vus = {}                                     # {camp: ceux que l'un d'eux voit à l'instant, et peut dire aux autres}
         parlent = {EUX: self._entendent(), NOUS: [a for a in self.relies if not a.fin]}
         for m in ici:
@@ -68,7 +73,7 @@ class Melee:
             with self._sur(m):
                 eclaire = self._il_eclaire()
                 for a, p in m.pistes.items():
-                    if a.fin:
+                    if a.fin or a is self.bord:
                         continue
                     d = m.eux.distance(a.eux)
                     vues = [self._un_oeil(x, signatures[a], d, v["sues"], 0, part) for x in v["yeux"] if eclaire or OBJETS[x].details["mode"] == "passif"]
@@ -96,11 +101,11 @@ class Melee:
 
     # --- Choisir -------------------------------------------------------------------------------------------
     def _choisir_proie(self, m):
-        """Celui sur qui ce vaisseau tire. None, chez eux : nous. None, chez les autres : personne."""
+        """Celui sur qui ce vaisseau tire ; None : personne. Eux ont toujours quelqu'un à chercher : nous, faute de mieux."""
         suivis = {a: m.eux.distance(a.eux) for a, p in m.pistes.items() if not a.fin and not p.perdue}
         if m.camp == EUX:
-            if not m.piste_nous:                     # tant qu'il nous suit, un cargo n'est qu'un écho à côté de nous, voir _choisir_but
-                suivis = {a: d for a, d in suivis.items() if a not in self.convoi} | {None: m.eux.distance(self.nous) * DEVANT}
+            if self.bord in suivis:                  # tant qu'il nous suit, un cargo n'est qu'un écho à côté de nous, voir _choisir_but
+                suivis = {a: d for a, d in suivis.items() if a not in self.convoi} | {self.bord: suivis[self.bord] * DEVANT}
         elif m.camp != NOUS or m.consigne in ("retenue", "repli"):
             return None
         elif m.appui in suivis:                      # un but désigné se passe du reste
@@ -108,16 +113,13 @@ class Melee:
         elif m.consigne == "riposte" and not self.feu_ouvert:
             return None
         if not suivis:
-            return None
-        mieux = min(suivis, key=lambda a: (suivis[a], a.n if a else -1))
+            return self.bord if m.camp == EUX else None
+        mieux = min(suivis, key=lambda a: (suivis[a], a.n))
         return m.proie if m.proie in suivis and suivis[mieux] >= MIEUX * suivis[m.proie] else mieux
 
     def _sa_piste(self):
         """(fantôme s'il a perdu sa proie, ce que vaut sa visée) pour le vaisseau dont on parle."""
-        proie = self._a.proie
-        if not proie:
-            return self.piste_nous, self.solution_lui
-        p = self._a.pistes[proie]
+        p = self._a.pistes[self._a.proie]
         return p.perdue, p.solution
 
     # --- Tirer, encaisser ------------------------------------------------------------------------------------
@@ -138,7 +140,7 @@ class Melee:
         """Un vaisseau sort du combat : les autres cessent de le viser, et les missiles de l'escorte qui couraient vers lui se perdent."""
         for m in self.batiments:
             if m.proie is a:
-                m.proie = None
+                m.proie = self.bord if m.camp == EUX else None
             if m.appui is a:
                 m.appui = None
         if self.mele and self.appui is a:

@@ -103,13 +103,16 @@ class Regards:
         """Ceux de l'adversaire dont on parle, et ce que chacun croit savoir de l'autre."""
         n = self.vision["etape"]
         self.vision_lui = equipement_adverse(self._a.gabarit, min(4, n + (self.renfort >= 2)) if n else 0)
-        self.piste_lui, self.piste_nous = None, None          # fantômes ; None tant que la piste est bonne
-        self._trace_lui, self._trace_nous = Fantome(self.eux, 0), Fantome(self.nous, 0)   # le dernier élan vu, prolongé
-        self._doute_lui = self._doute_nous = False           # un point dans le ciel n'est pas une piste : il en faut deux de suite
-        self.vu_lui = self.vu_nous = 0                        # dernière seconde où chacun a vu l'autre
+        if self._a.camp == EUX:                              # nous sommes leur premier but
+            self._a.bord = self._a.proie = self.bord
+            self._a.pistes[self.bord] = self._nouvelle_piste(self.bord)
+        self.piste_lui = None                                 # fantôme ; None tant que la piste est bonne
+        self._trace_lui = Fantome(self.eux, 0)                # le dernier élan vu, prolongé
+        self._doute_lui = False                               # un point dans le ciel n'est pas une piste : il en faut deux de suite
+        self.vu_lui = 0                                       # dernière seconde où nous l'avons vu
         self.lot_lui, self.lot_lui_t = None, 0
         self.dupe = None                                      # le sosie qu'il prend pour nous
-        self.solution, self.solution_lui = 300, 300           # ce que nous savons de lui, ce qu'il sait de nous ; voir veille.py
+        self.solution = 300                                   # ce que nous savons de lui ; voir veille.py
         self.chaud_lui = 400.0                                # sa chaleur : ses tirs et ses moteurs la font monter
         self._lots_lui = 1 if self.vision_lui["leurres"] else 0
 
@@ -168,7 +171,8 @@ class Regards:
 
     def _un_regard(self):
         self._trace_lui.glisser()
-        self._trace_nous.glisser()
+        if self._a.camp == EUX:
+            self._trace_nous.glisser()
         if self.t % REGARD:
             return
         vues, parallaxe = self._nos_vues(self.signature_lui())
@@ -241,13 +245,13 @@ class Regards:
 
     def _pour(self, salve):
         """Ce que poursuit une salve : la cible suivie, ou son fantôme."""
-        if salve.but and salve.but.perdu:
-            salve.but = None
         if salve.tireur:                             # l'escorte vise avec ses yeux, pas avec les nôtres
             return salve.tireur.pistes[salve.adv].perdue or salve.adv.eux
-        if salve.but in self._a.pistes:              # et eux avec les leurs
-            return self._a.pistes[salve.but].perdue or salve.but.eux
-        return self.cible() if salve.camp == "nous" else salve.but or self.dupe or self.piste_nous or self.nous
+        if salve.camp == "nous":
+            return self.cible()
+        if not salve.but or salve.but.perdu:         # ce qu'elle visait n'est plus : elle prend ce qui vole à côté
+            salve.but = self.bord
+        return salve.but is self.bord and self.dupe or self._a.pistes[salve.but].perdue or salve.but.eux
 
     def flou_lui(self):
         """Rayon, en km, où il peut se trouver si nous l'avons perdu."""
