@@ -109,7 +109,7 @@ class Calcul(unittest.TestCase):
     def test_durees_et_gaz_restent_dans_les_reserves(self):
         p = self.p
         self.assertLessEqual(p["jours"], self.c.autonomie(self.c.mission_suivante()))
-        self.assertLessEqual(p["tonnes"]["gaz"], PR.caracteristiques(self.c, "ionique")["tonnes"])
+        self.assertLessEqual(p["tonnes"]["gaz"], PR.caracteristiques(self.c, p["moteur"])["tonnes"])
         self.assertNotEqual(p["jours"], self.droit["jours"])
 
     def test_la_page_et_la_carte_la_montrent(self):

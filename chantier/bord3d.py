@@ -533,6 +533,7 @@ def _transfert(c, solaire, vers, a):
         _menager(c, solaire, t, a, essai)
         if solaire.get("entraine"):
             return _approche(solaire, t, a, pos, vit, *map(tuple, but(t)))
+    souple = "passage" in solaire or "force" in (solaire.get("porte") or {})   # on vise un point du vide, pas un quai
     for _ in range(200):
         reste = solaire["arrivee"] - t
         if reste >= 60.0:
@@ -555,8 +556,9 @@ def _transfert(c, solaire, vers, a):
                 # La poussée, linéaire dans le temps, qui annule ensemble l'écart de place et l'écart de vitesse.
                 p, v = TF.propager(pos, vit, reste)
                 voulue = sub(mul(sub(tuple(port), p), 6 / reste ** 2), mul(sub(tuple(vport), v), 2 / reste))
-                if norme(voulue) <= a / PLEIN:
-                    return ("transfert", voulue) if norme(voulue) > 1e-9 else None
+                trop = norme(voulue) - a / PLEIN
+                if trop <= 0 or souple and trop * reste ** 2 / 2 < PRES_DE_LA_PORTE:   # tout donner laisse un écart infime ; refaire une route coûterait un mois
+                    return ("transfert", mul(unit(voulue), min(a / PLEIN, norme(voulue)))) if norme(voulue) > 1e-9 else None
                 if "passage" not in solaire and norme(sub(tuple(but(t)[0]), pos)) < PUITS and _entrainement(c, vers, jour0 + t / 86400.0):
                     solaire["entraine"] = True   # tout près de la Lune : refaire une route entière ferait attendre son prochain tour
                     return _approche(solaire, t, a, pos, vit, *map(tuple, but(t)))

@@ -254,7 +254,7 @@ class _Carte:
 
 def _arcs(p, v, q, w, duree):
     """[(coût, vitesse au départ, vitesse à l'arrivée, m/s donnés en chemin pour changer d'inclinaison)] : les arcs qui joignent ces deux places."""
-    r, (plat, penche) = [], TF._dans_le_plan(p, v, q)   # vers l'autre côté du Soleil, corriger l'inclinaison en route coûte bien moins cher
+    r, (plat, penche) = [], TF._dans_le_plan(p, v, q, TF._loin(p, q))   # vers l'autre côté du Soleil, corriger l'inclinaison en route coûte bien moins cher
     for but, angle in ((q, 0.0), (plat, penche)) if penche else ((q, 0.0),):
         if x := TF.joindre(p, but, duree, cross(p, v)):
             plus = angle * norme(x[1])
