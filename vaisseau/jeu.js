@@ -182,7 +182,7 @@ function afficherBord() {
   const e = etat, m = e.mission; placerCarte($("vue"));
   $("titre").textContent = e.vaisseau; $("heure").textContent = `Jour ${e.jour}, ${heure(e.minute)}`;
   $("resume").textContent = `${e.capitaine}, ${e.grade || "capitaine"} · ` + (m ? `${m.titre} : ${m.de} vers ${m.vers}, jour ${m.jours} sur ${m.duree}` : `À quai : ${e.lieu}. ${e.credits.toLocaleString("fr")} crédits`);
-  maj("onglets", [onglet, !!m, e.occasions.ouvertes.length], () => [["commandement", "Commandement"], ["equipage", "Équipage"], ["dossier", "Dossier et ordres"], ["travail", "Travail"], ["cale", "Cale"], ["cameras", "Caméras"], ["radio", "Radio"], ["occasions", "Occasions" + (e.occasions.ouvertes.length ? ` (${e.occasions.ouvertes.length})` : "")], ["rapports", "Rapports"], ["monde", "Monde connu"], ["port", m ? "Mission" : "Port"], ...(m ? [] : [["vivier", "Recruter"], ["chantier", "Chantier"], ["flotte", "Vaisseaux"]])].map(([k, t]) => bouton(t, () => ouvrirOnglet(k), {"aria-pressed": onglet === k})));
+  maj("onglets", [onglet, !!m, e.occasions.ouvertes.length], () => [["commandement", "Commandement"], ["equipage", "Équipage"], ["dossier", "Dossier et ordres"], ["travail", "Travail"], ["cale", "Cale"], ["cameras", "Caméras"], ["radio", "Radio"], ["renseignement", "Renseignement"], ["occasions", "Occasions" + (e.occasions.ouvertes.length ? ` (${e.occasions.ouvertes.length})` : "")], ["rapports", "Rapports"], ["monde", "Monde connu"], ["port", m ? "Mission" : "Port"], ...(m ? [] : [["vivier", "Recruter"], ["chantier", "Chantier"], ["flotte", "Vaisseaux"]])].map(([k, t]) => bouton(t, () => ouvrirOnglet(k), {"aria-pressed": onglet === k})));
   if (m && ["chantier", "flotte", "vivier"].includes(onglet)) onglet = "port";
   if (onglet === "chantier") maj("panneau", [onglet, e.chantier, e.credits, pose], panneauChantier);
   else if (onglet === "flotte") maj("panneau", [onglet, e.flotte, e.vitrine], panneauFlotte);
@@ -194,6 +194,7 @@ function afficherBord() {
   else if (onglet === "cale") maj("panneau", [onglet, e.objets, e.besoins, e.repas, !!m, choisi], cale);
   else if (onglet === "cameras") maj("panneau", [onglet, e.cameras.liste, e.cameras.choix, e.credits, !!m, choisi], panneauCameras);
   else if (onglet === "radio") maj("panneau", [onglet, e.radio], panneauRadio);
+  else if (onglet === "renseignement") maj("panneau", [onglet, e.renseignement, e.lieu], panneauRenseignement);
   else if (onglet === "occasions") maj("panneau", [onglet, e.occasions, e.credits], panneauOccasions);
   else if (onglet === "rapports") maj("panneau", [onglet, e.journal, e.console], rapports);
   else if (onglet === "monde") maj("panneau", [onglet, e.lieu, e.journal, e.console.at(-1)], monde);
@@ -379,7 +380,8 @@ function port() {
     el("h3", {textContent: "Façon de voler"}), liste(p.auto ? "auto" : (p.vols.find(v => v.choisi) || {}).cle, {auto: "laisser faire le pilote", ...Object.fromEntries(p.vols.filter(v => !v.refus).map(v => [v.cle, v.texte]))}, v => taper("vol " + v), "Façon de voler"),
     p.auto && p.vols.some(v => v.choisi) ? el("p", {className: "doux", textContent: `Le pilote propose : ${p.vols.find(v => v.choisi).texte}.`}) : null, p.recommandation ? el("p", {textContent: p.recommandation}) : null, el("p", {className: "doux", textContent: p.fragile}), ...p.vols.filter(v => v.refus).map(v => el("p", {className: "doux", textContent: `Impossible : ${v.texte}. ${/^il faut/i.test(v.refus) ? v.refus[0].toUpperCase() + v.refus.slice(1) : "Il manque : " + v.refus}.`})),
     ...acceleration(), ...amenagements(p.amenagements), ...munitions(p.munitions), ...conduite(p.conduite), ...armement(p.armement), el("h3", {textContent: "Drones"}), bouton("Ouvrir l'atelier des drones", () => basculerAtelier(true)),
-    el("h3", {textContent: "Proposé par ce port"}), ...p.missions.map(m => el("div", {style: "margin-bottom:9px"}, el("div", {className: "ligne"}, el("b", {style: "flex:1", textContent: `${m.titre}, vers ${m.vers}`}), bouton("Accepter", () => taper("accepter " + m.n), {disabled: p.attend.choisie})), el("span", {className: "doux", textContent: `${m.paie} crédits, ${m.delai} jours. ${m.ordre}`})))];
+    el("h3", {textContent: "Proposé par ce port"}), ...p.missions.map(m => el("div", {style: "margin-bottom:9px"}, el("div", {className: "ligne"}, el("b", {style: "flex:1", textContent: `${m.titre}, vers ${m.vers}`}), bouton("Se renseigner", () => taper("renseignement verifier " + m.n), {title: "Un second avis, contre de l'influence ou des crédits"}), bouton("Accepter", () => taper("accepter " + m.n), {disabled: p.attend.choisie || !!m.manque.length})), el("span", {className: "doux", textContent: `${m.paie} crédits, ${m.delai} jours. ${m.ordre}`}),
+      ...m.savoir.map(x => el("div", {textContent: x})), m.manque.length ? el("div", {className: "mal", textContent: "Hors de portée : " + m.manque.join(", ") + "."}) : null))];
 }
 function decision() {
   const d = etat.decision, saisie = el("input", {placeholder: "Commande : etat, technos, poser cloison 5,5, aide…", "aria-label": "Commande", autocomplete: "off"});

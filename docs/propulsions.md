@@ -118,7 +118,9 @@ La plupart des voyages ont donc trois temps : une poussée au départ, une route
 | jour 90 | 245 jours | 393 t |
 | jour 130 | 218 jours | 408 t |
 | jour 190 | 328 jours | 577 t |
-| jours 200 à 680 environ | hors d'atteinte | |
+| jour 240 | 419 jours | 520 t |
+| jours 280 à 480 | hors d'atteinte | |
+| jour 600 | 371 jours | 578 t |
 | jour 730 | 328 jours | 489 t |
 
 Un trajet plus lent épargne beaucoup de gaz : 347 jours et 154 t en partant au jour 50. Ce sont des prévisions. Volé en entier après la première mission, équipage au travail, un départ au jour 12 arrive au bout de 318 jours pour 292 prévus. Il reste alors environ 45 jours de vivres : les soutes en tenaient 448 pour l'équipage au complet, moins ce que les inventaires négligés ont égaré.
@@ -140,7 +142,17 @@ Personne n'a décidé quels moteurs y gagnent : c'est le calcul qui le dit. Une 
 
 De la Lune, c'est la Terre que l'on quitte. La Lune peut être n'importe où sur son orbite : le vaisseau tourne jusqu'à partir du bon côté, et il n'y a plus de mauvais jours du mois. Ces manœuvres font partie du voyage et de sa durée. Pendant la sortie, on peut couper les moteurs, changer d'allure ou se détourner : on s'éloigne d'autant plus tard, et un détour se paie d'avance. Pendant la descente, il est trop tard pour changer d'allure.
 
-Mars se rapproche tous les 780 jours environ. La première mission, vers la Lune, dure neuf jours : elle laisse six mois pour partir. Ensuite vient le tour de Vénus : 309 jours de vol en partant au jour 160, 206 au jour 280, 129 au jour 360. Puis il faut attendre le retour de Mars, vers le jour 690. De Mars, on ne rentre pas avant le jour 600 environ. La Ceinture demande une dizaine de soutes de plus : le trajet y dure plus que les 448 jours de vivres du bord. Quand aucun départ n'est possible, le refus dit dans combien de jours les planètes seront au mieux (`meilleur_depart`), et l'écran `vol` cherche le prochain jour où l'on peut vraiment partir (`prochain_depart`). Le port facture le gaz réellement brûlé, donc attendre une bonne date se paie en temps mais économise des crédits.
+Mars se rapproche tous les 780 jours environ. La première mission, vers la Lune, dure neuf jours : elle laisse près de huit mois pour partir. Vénus, elle, se rapproche ensuite : c'est la destination de la seconde année. Mars revient à portée vers le jour 520, par une route longue. De Mars, on ne rentre pas avant le jour 600 environ. La Ceinture reste hors d'atteinte presque toujours : 438 jours de vol en partant vers le jour 60, pour 448 jours de vivres. Mieux vaut ajouter des soutes. Quand aucun départ n'est possible, le refus dit dans combien de jours les planètes seront au mieux (`meilleur_depart`), et l'écran `vol` cherche le prochain jour où l'on peut vraiment partir (`prochain_depart`). Le port facture le gaz réellement brûlé, donc attendre une bonne date se paie en temps mais économise des crédits.
+
+**Une route longue pousse presque tout le long.** Deux poussées, au départ et à l'arrivée, laissent trop peu de temps à un moteur faible quand la planète visée est mal placée. Il peut alors pousser un peu chaque jour, pendant tout le voyage : la route se resserre vers Vénus, ou s'élargit vers Mars, en faisant jusqu'à plus d'un tour du Soleil (`chantier/longues.py`). Le calcul coupe le voyage en tronçons de deux à quatre semaines. Dans chacun, le moteur garde une poussée et un cap. On cherche les plus petites poussées qui mènent à la bonne place, à la bonne vitesse, à la bonne heure, sans jamais dépasser ce que le moteur donne. Le plan n'essaie cette route que si deux poussées ne suffisent pas. Pour La Parole, partie de la Lune :
+
+| Départ | Route la plus courte | Route la plus sobre |
+|---|---|---|
+| jour 121 | Vénus en 307 jours, 561 t | 419 jours, 194 t |
+| jour 240 | Vénus en 231 jours, 574 t | 275 jours, 211 t |
+| jour 360 | Vénus en 129 jours, 563 t | 194 jours, 373 t |
+
+Vénus reste ouverte toute la première année, jusque vers le jour 470, puis se rouvre vers le jour 550. Mars y gagne aussi : la route reste ouverte un mois et demi de plus, et s'ouvre cinq mois plus tôt la fois suivante. Dans le vol joué, le pilote refait le compte à chaque tronçon, de l'endroit où il est vraiment. Avec l'ancien moteur, à fission, parti au jour 300, un vol de 245 jours prévus est arrivé en 235.
 
 **L'inclinaison.** L'orbite de Mars penche de 1,85°. Quand l'arrivée est presque à l'opposé du départ, viser droit dessus obligerait à passer par-dessus le Soleil, pour 6 km/s de plus. Le pilote part donc dans le plan de son orbite et corrige l'inclinaison en chemin, là où elle coûte peu (`transferts._dans_le_plan`).
 
@@ -250,7 +262,7 @@ Certaines technologies permettent ce que la science actuelle ne sait pas faire :
 - La distance d'un trajet est celle des deux ports à mi-parcours, car le vaisseau garde la vitesse du monde qu'il quitte et prend celle du monde qu'il rejoint. Cela ne sert plus qu'aux voiles, aux lanceurs restés au port et aux voyages en plusieurs parties. Les autres suivent la partie 4.
 - Un voyage à étape et une escorte ont encore une distance fixée par la mission, et leur durée en sort. Le vaisseau ne s'arrête pas vraiment à l'étape.
 - L'attraction d'une planète agit sur la montée de la Terre à la Lune, sur les plongées et sur les sorties en tournant. Un moteur trop fort pour tourner et parti de la Lune ne la compte pas encore. Pendant une plongée ou une sortie, la place du vaisseau suit la route calculée d'avance : seul l'élan donné vient des moteurs, et une poussée manquée retarde sans dévier.
-- Le calcul de route ne connaît que deux poussées, au départ et à l'arrivée, et moins d'un tour autour du Soleil. Un moteur faible pourrait aussi pousser tout le long en faisant plus d'un tour.
+- Une route longue ne se partage pas entre deux régimes, et son départ ne profite pas d'un appoint.
 - Un moteur qui accepte deux ergols n'en brûle qu'un pendant tout un trajet.
 - Un moteur à deux régimes ne les partage que sur un vol choisi à quai, et seulement s'ils brûlent le même ergol. En route, changer d'allure le ramène au régime fort jusqu'à l'arrivée, et ses détours se comptent au régime du moment, donc très courts sous les arcs.
 - Une escale en route tombe à un moment du voyage, pas à un endroit.

@@ -6,6 +6,7 @@ from chantier import armurerie as AR
 from chantier import conversions as CV
 from chantier import evenements as EV
 from chantier import passes as PAS
+from chantier import renseignement as RE
 from chantier import travaux as T
 from chantier import voix as VO
 from chantier.carriere import Carriere
@@ -26,6 +27,9 @@ def scenes():
             yield from x.get("suites", ())
     for voie in ("autorisation", "partage", "parrain", "dette", "vol"):
         yield from AR._scenes(voie, 1000)
+    yield RE.PATROUILLE
+    for suites in RE.SCENES.values():
+        yield from suites
 
 
 class Voix(unittest.TestCase):

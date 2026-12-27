@@ -196,7 +196,7 @@ class Transferts(unittest.TestCase):
             self.assertLess(p["tonnes"]["gaz"], PR.MARGE * c.vaisseau.carburants()["gaz"])
         c, p = self._vers_mars(300)   # Mars s'est éloigné : il faut attendre son retour, 780 jours plus tard
         self.assertIn("vivres", p["refus"])
-        self.assertTrue(300 < PR.prochain_depart(c, MARS, 800, 10) < 480)
+        self.assertTrue(150 < PR.prochain_depart(c, MARS, 800, 10) < 260)   # une route longue ouvre plus tôt
         self.assertEqual(c.jour, 300)
         self.assertAlmostEqual(300 + PR.meilleur_depart(c, MARS), 930, delta=80)
 

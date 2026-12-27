@@ -18,6 +18,7 @@ from . import acceleration as AC
 from . import contenu as C
 from . import deux_temps as DX
 from . import evasion as EV
+from . import longues as LG
 from . import flotte as F
 from . import histoire as H
 from . import infirmerie as INF
@@ -597,10 +598,17 @@ def _transferts(c, mission, a, y, m, vivres, tolere, ici=None, lance=(0.0, 1.0),
         if sobres or k >= debit:
             break
         k = min(debit, k * 1.3)
+    tenus = [z for z in sobres if z["jours"] <= vivres - 5]
+    if tenus:
+        longs = []
+    else:   # deux poussées n'y suffisent pas : pousser presque tout le long, en tournant autour du Soleil
+        longs = _longs(c, mission, a, y, m, vivres, tolere, None if ici else mission["de"], (tuple(p), tuple(v)), jour) if a < LG.FAIBLE and not lance[0] else []
+    if longs:
+        sobre, vite = min(longs, key=lambda z: z["carburant"]), longs[0]
+        return _retenir(cle, {"continue": r[0] if r else vite, "derive": sobre, "longue_derive": sobre, **({"rapide": vite} if vite is not sobre else {})})
     if not r:
         return _retenir(cle, {})
     peser = lambda poids: lambda z: z["jours"] * (1 + poids * (1 - z["derive"]))
-    tenus = [z for z in sobres if z["jours"] <= vivres - 5]
     choix = {"continue": r[0], "derive": min(tenus or sobres or r, key=peser(2)), "longue_derive": min(tenus or sobres or r, key=peser(5))}
     if sobres and sobres[0] is not r[0]:
         choix["reserves"] = sobres[0]
@@ -611,6 +619,58 @@ def _transferts(c, mission, a, y, m, vivres, tolere, ici=None, lance=(0.0, 1.0),
     if vite["debit"] > 1:
         choix["rapide"] = vite
     return _retenir(cle, choix)
+
+
+def _longs(c, mission, a, y, m, vivres, tolere, de, ou, jour):
+    """[vol] : les routes longues que les vivres et les réservoirs permettent, de la plus courte à la plus lente. Voir longues.py."""
+    from .bord3d import PLEIN, _port
+    lieu, regimes, r = lambda nom, s: _port(c, nom, jour + s / JOUR), gamme(y), []
+    if vivres < 60 or {mission["de"], mission["vers"]} <= PU.COUPLE:
+        return r
+    forts = [1.0]
+    while forts[-1] < regimes[-1][0]:
+        forts.append(min(regimes[-1][0], forts[-1] * 1.3))
+    fort, vus = PLEIN * a * forts[-1], {}
+
+    def essayer(d):
+        if d in vus or not 40 < d <= vivres - 5:
+            return
+        vus[d] = None
+        essai = LG.traverser(de, mission["vers"], lieu, ou, d * JOUR, fort)
+        if essai and LG.pointe(essai[1], d * JOUR) <= 2.0 * fort:   # au-delà, étaler l'effort n'y suffit presque jamais
+            vus[d] = next((z for k in forts if (z := _long(c, mission, a, k, y, m, tolere, de, lieu, ou, d, regimes))), None)   # le plus sobre des réglages qui suffisent
+
+    pas = max(16, round(vivres / 14))
+    for d in range(int(vivres) - 5, 40, -pas):
+        essayer(d)
+    for pas in (pas // 2, pas // 4):   # on regarde de plus près autour de la plus courte et de la plus sobre
+        bons = [z for z in vus.values() if z]
+        if bons:
+            vite, sobre = min(z["jours"] for z in bons), min(bons, key=lambda z: z["carburant"])["jours"]
+            for d in (vite - pas, sobre - pas, sobre + pas):
+                essayer(d)
+    return [vus[d] for d in sorted(vus) if vus[d]]
+
+
+def _long(c, mission, a, k, y, m, tolere, de, lieu, ou, d, regimes):
+    """La route longue en d jours, à ce débit, ou None."""
+    from .bord3d import PLEIN
+    ejection, brule, tenue, x = y["ejection"] * 1000 * jet(regimes, k), 0.0, min(a * k, tolere(d * 24)), None
+    for _ in range(2):
+        force = min(PLEIN * a * k * m / (m - min(brule, 0.8 * m) / 2), tenue)
+        x = LG.traverser(de, mission["vers"], lieu, ou, d * JOUR, force, tient=min(PLEIN * a * k, tenue))
+        if not x:
+            return None
+        sortie, entree = (z["elan"] if z else 0.0 for z in (x[0], x[2]))
+        dv = sortie + LG.total(x[1]) + entree
+        if dv / force > min(0.97 * d * JOUR, y["duree"] * 3600):
+            return None
+        brule = m * (1 - exp(-dv / ejection))
+    if brule > MARGE * y["tonnes"]:
+        return None
+    pousse, freine = (sortie + LG.total(x[1]) / 2) / force / JOUR, (entree + LG.total(x[1]) / 2) / force / JOUR
+    return {"elan": 0.0, "jours": d, "jours_bord": d, "carburant": brule, "derive": 1 - (pousse + freine) / d, "acceleration": tenue, "vitesse": max(pousse, freine) * JOUR * force / LUMIERE, "poussee": dv / force / 3600,
+            "pousse": pousse, "freine": freine, "debit": k, "jet": jet(regimes, k), "longue": True, "tours": {"depart": bool(x[0]), "arrivee": bool(x[2])}}
 
 
 def _monter(tout, a, y, m, tolere, regimes, lance):
@@ -722,6 +782,8 @@ def plans(c, mission, appoint=None):
                 r[-1]["deux_temps"] = vols[0]["deux_temps"]
             if vrai and vols[0].get("tours"):
                 r[-1]["tours"] = vols[0]["tours"]
+            if vrai and vols[0].get("longue"):
+                r[-1]["longue"] = True
             if coup:
                 r[-1] |= {"appoint": appoint, "lance": {"carburant": z["carburant"], "tonnes": round(pris, 2), "elan": round(coup), "acceleration": min(z["poussee"] / m, tolere(z["duree"]))}}
     return sorted(_meilleurs(r), key=lambda p: (p["jours"] or inf, sum(p["tonnes"].values())))
@@ -961,6 +1023,9 @@ def suites(c):
             r[-1].pop("tours", None)
             if vol and vol.get("tours"):
                 r[-1]["tours"] = vol["tours"]
+            r[-1].pop("longue", None)
+            if vol and vol.get("longue"):
+                r[-1]["longue"] = True
     return sorted(_meilleurs(r), key=lambda p: (p["refus"] is not None, p["jours"] or 0, sum(p.get("tonnes", {}).values())))
 
 
@@ -1014,7 +1079,7 @@ def virer(c, moteur, allure, discret=False):
     p["vol"] = passe + [{**t, "phases": [ralentir(x) for x in t["phases"]]} for t in loins]
     p["pousse"] = caracteristiques(c, moteur)["poussee"]
     m["plan"], retard = p, _decaler(c, p["jours"])
-    for k in ("arrivee", "porte", "etape"):   # le pilote recalcule sa route
+    for k in ("arrivee", "porte", "etape", "longue"):   # le pilote recalcule sa route
         (c.vie.get("solaire") or {}).pop(k, None)
     m["effort"] = situer(p, m["jours"])["effort"]
     if discret:
