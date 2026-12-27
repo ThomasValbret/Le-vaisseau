@@ -12,6 +12,8 @@ from chantier.carriere import Carriere
 from chantier.vaisseau import Interdit, Vaisseau
 from technologies.catalogue import TECHNOS
 
+from tests.aide import module_parole_a_fission
+
 PAROLE = {"combustible": "helium3", "conversion": "directe", "aimants": "haute_temperature"}
 RELAIS = {"plateau_impulsion"}    # ses versions sont ses charges, voir docs/moteurs.md
 
@@ -32,6 +34,8 @@ def une_a_une(tuile, procede):
         for o in options:
             yield {a: o}
     yield {a: list(o)[-1] for a, o in axes.items()}
+
+setUpModule = module_parole_a_fission   # un vaisseau de série : aucune version livrée
 
 
 class Catalogue(unittest.TestCase):

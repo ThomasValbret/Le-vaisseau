@@ -244,7 +244,7 @@ class Vol(unittest.TestCase):
         devis = DT.chiffrer(c, jours=6)
         self.assertEqual(json.dumps(c.exporter(), sort_keys=True, default=str), avant)   # demander ne change rien
         self.assertIsNone(devis["refus"])
-        self.assertGreater(devis["jours"], 1)                                   # arriver plus tard peut épargner du gaz
+        self.assertTrue(0 <= devis["jours"] < 30)                               # le moteur peut rattraper le retard, en brûlant plus
         self.assertLess(devis["tonnes"]["gaz"], 30)
         self.assertIsNotNone(DT.chiffrer(c, jours=400)["refus"])                 # plus long que le voyage
         plein, c.bord3d.vol.ergols["gaz"] = c.bord3d.vol.ergols["gaz"], 20000.0

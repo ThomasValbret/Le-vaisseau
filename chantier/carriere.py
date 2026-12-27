@@ -201,7 +201,7 @@ class Carriere:
         n = int.from_bytes(sha256(f"{self.graine}|courrier|{self.courriers}".encode()).digest()[:4], "big")
         autres = [l for l in C.LIEUX if l != self.lieu]
         autres = [l for l in autres if not T.obstacles(self, {"de": self.lieu, "vers": l})] or [min(autres, key=lambda l: C.DISTANCES.get((l, self.lieu)) or C.DISTANCES[self.lieu, l])]
-        vers = ailleurs or autres[n % len(autres)]
+        vers = ailleurs if ailleurs and not T.obstacles(self, {"de": self.lieu, "vers": ailleurs}) else autres[n % len(autres)]   # on s'en rapproche si l'on peut
         return {"id": "courrier", "titre": "Courrier scellé", "de": self.lieu, "vers": vers, "delai": 60, "indemnite": 600,
                 "ordre": COURRIERS[n // 7 % len(COURRIERS)], "etapes": ()}
 

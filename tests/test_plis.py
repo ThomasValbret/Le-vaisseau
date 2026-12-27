@@ -178,7 +178,8 @@ class Personnes(unittest.TestCase):
 
     def arriver(self, c):
         while c.etape().get("scene") != "examen":
-            c.choisir(next(i for i, (x, o) in enumerate(c.choix(), 1) if not o and x["texte"].startswith(("Se fier", "Poster", "Continuer"))))
+            libres = [(i, x["texte"]) for i, (x, o) in enumerate(c.choix(), 1) if not o]
+            c.choisir(next((i for i, t in libres if t.startswith(("Se fier", "Poster", "Continuer"))), libres[-1][0]))   # en route, peu importe
 
     def test_un_imposteur_se_demasque_au_quai(self):
         c = self.conduire(True)

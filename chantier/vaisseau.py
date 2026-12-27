@@ -133,6 +133,8 @@ class Vaisseau:
                 if t["lieu"] == "interieur":
                     v.placer(c, "pont", "aluminium")
                 v.placer(c, type_, materiau(type_))
+        from .procedes import appliquer  # il lit ce fichier
+        v.effets = appliquer(v, {})  # ce que donnent les composants livrés, avant toute technologie
         return v
 
     def copie(self):
