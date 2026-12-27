@@ -186,7 +186,7 @@ def recolter(s, m, id_):
     n, k, lieu = TECHNOS[id_].palier, voie["suite"], voie["lieu"]
     p, connus = s["peuples"][lieu], s["savoirs"][id_]
     if k in ("onu", "ouvert"):
-        for q in {*voie["apports"].values()} - {voie["porteur"]}:
+        for q in sorted({*voie["apports"].values()} - {voie["porteur"]}):     # sans ordre, un ensemble change d'un lancement à l'autre
             if q in s["orgs"] and GENRES[org(s, q).genre].savoir:
                 connus[q] = max(connus.get(q, 0), 90)
     if k == "ouvert":

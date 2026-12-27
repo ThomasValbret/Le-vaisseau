@@ -1,62 +1,33 @@
-"""Plusieurs adversaires dans une même bataille, et le convoi que l'on protège.
+"""Plusieurs vaisseaux dans une même bataille, et le convoi que l'on protège.
 
-Chaque adversaire est un vrai vaisseau : sa place, son élan, ses tubes, sa chaleur, ses yeux, et ce qu'il croit savoir de nous.
+Chaque vaisseau est un Batiment, voir batiments.py : sa place, son élan, ses tubes, sa chaleur, ses yeux, et ce qu'il croit savoir.
 Les règles d'espace.py, regards.py, veille.py et escadrille.py parlent toujours de « lui » : ici, on dit duquel il s'agit.
 Hors d'une règle qui les passe en revue, « lui » est celui que le bord vise.
+
+batiments : tous ; adversaires : ceux d'en face, vifs s'ils se battent encore ; mele : il y a aussi des amis ou des neutres,
+et l'on ne sait donc plus d'avance à qui l'on a affaire (identification.py). Ce que les autres se font entre eux est dans melee.py.
 
 Les adversaires se parlent : ce que l'un voit, les autres l'apprennent, et deux paires d'yeux écartées mesurent mieux
 notre distance. Leur défense couvre leurs voisins, puisqu'elle tire sur tout ce qui passe à sa portée.
 """
 
-from math import cos, hypot, radians, sin, sqrt
+from math import cos, hypot, radians, sin
 
+from .batiments import EN_FACE, EUX, LETTRES, NEUTRE, NOUS, Batiment, Cargo, gabarit
 from .mobile import Mobile
 from .moteur import ECHELLE, OrdreInvalide
 
-LETTRES = "EFGHIJKL"     # l'adversaire E tire les salves E1, E2… ; F, les salves F1, F2…
-SORTIES = ("detruit", "rupture", "retourne", "treve")   # ce qui met un adversaire hors du combat, pas nous
+SORTIES = ("detruit", "rupture", "retourne", "treve")   # ce qui met un vaisseau hors du combat, pas nous
 SOURD = 500              # au-delà de cette perte d'électronique, sur 1000, il n'entend plus les siens
 MIEUX = .6               # un officier ne change de cible que pour une autre nettement plus pressante
 FORMATION = 800, 3200    # km : l'écart entre un meneur et ceux qui l'accompagnent
-ACC_CARGO = .0005        # km/s² : un cargo chargé suit comme il peut
+AVANT_GARDE = 9000, 16000   # km : ce que l'éclaireur d'une escorte prend d'avance
 RANG = 60                # km entre deux cargos ; ils se serrent d'autant plus que nous couvrons le convoi
 
-# Un petit engin sans équipage, qui suit un meneur : ce que vaut, en vrai, une force de plus dans une mission.
-SUIVEUR = {"nom": "suiveur", "defense": 1, "esquive": 850, "degats": 300, "avance": 1, "rupture": 0, "piratable": ECHELLE, "intrusion": 90,
-           "texte": "un petit engin sans équipage, qui suit son meneur et lui obéit"}
-FICHE_SUIVEUR = {"masse": 60, "acc": 14, "missiles": 4, "tubes": 1, "recharge": 300, "contre": 4, "canaux": 1, "rapprochee": 0, "montures": ("canon_court",), "cap": "approche"}
-BLINDAGE_SUIVEUR = 4500  # part des dégâts qui passe, sur 1000 : un coup qui ébrèche un chasseur éventre 60 tonnes
-
-# Ce que chaque adversaire a en propre. Bataille lit et écrit ces noms chez celui dont on parle.
+# Ce que chaque vaisseau a en propre. Bataille lit et écrit ces noms chez celui dont on parle.
 CHAMPS = ("adversaire", "lui", "armes", "renfort", "controle", "ennemi", "eux", "f", "cap_lui", "tubes_lui", "sourd", "montures_lui", "acc_lui", "jet_lui", "pret_lui",
           "_salves_lui", "vision_lui", "piste_lui", "piste_nous", "_trace_lui", "_trace_nous", "_doute_lui", "_doute_nous", "vu_lui", "vu_nous", "lot_lui", "lot_lui_t",
           "dupe", "chaud_lui", "_lots_lui", "solution", "solution_lui")
-
-
-class Adversaire:
-    """L'état d'un adversaire : les CHAMPS, son rang, et comment il est sorti du combat."""
-
-    def __init__(self, n=0, suit=None):
-        self.n, self.id, self.suit, self.fin = n, LETTRES[n], suit, None      # suit : son meneur, s'il en a un
-
-
-class Cargo(Mobile):
-    """Un vaisseau du convoi. Il tient sa place à côté de nous, à la mesure de ses moteurs."""
-
-    def __init__(self, id_, nous, ox, oy):
-        super().__init__(nous.x + ox, nous.y + oy, nous.vx, nous.vy)
-        self.id, self.ox, self.oy, self.perdu = id_, ox, oy, False
-
-    def suivre(self, nous):
-        dx, dy, vx, vy = self.vers(nous)
-        dx, dy = dx + self.ox, dy + self.oy
-        d = hypot(dx, dy)
-        if d < 1 and hypot(vx, vy) < ACC_CARGO:
-            return self.avancer()
-        v = sqrt(ACC_CARGO * d)
-        wx, wy = vx + (dx / d * v if d else 0), vy + (dy / d * v if d else 0)
-        w = hypot(wx, wy) or 1
-        self.avancer(wx / w * min(ACC_CARGO, w), wy / w * min(ACC_CARGO, w))
 
 
 class _Sur:
@@ -85,11 +56,12 @@ def _champ(nom):
 
 
 class Adversaires:
-    """La part de Bataille qui tient la liste des adversaires, celui que l'on vise, et le convoi."""
+    """La part de Bataille qui tient la liste des vaisseaux, celui que l'on vise, et le convoi."""
 
     def _ouvrir_la_liste(self):
-        self._a = self.vise = Adversaire()
-        self._pile, self.adversaires, self.vifs = [], [self._a], [self._a]      # vifs : ceux qui se battent encore
+        self._a = self.vise = Batiment()
+        self._pile, self.batiments, self.adversaires, self.vifs = [], [self._a], [self._a], [self._a]
+        self.mele = False
         self.vise_a_la_main = False                  # le capitaine a choisi la cible : l'officier n'en change plus
         self.convoi = []
 
@@ -97,21 +69,40 @@ class Adversaires:
         return _Sur(self, a)
 
     def _de(self, *adresse):
-        """Chaque adversaire a ses hasards ; ceux du premier ne dépendent pas des autres."""
-        return super()._de(*adresse) if not self._a.n else super()._de(self._a.id, *adresse)
+        """Chaque vaisseau a ses hasards ; ceux du premier ne dépendent pas des autres, ni aucun du nom qu'on lui donne à l'écran."""
+        return super()._de(*adresse) if not self._a.n else super()._de(LETTRES[self._a.n], *adresse)
 
     @property
     def plusieurs(self):
-        return len(self.vifs) > 1
+        """Faut-il dire duquel on parle ?"""
+        return len(self.vifs) > 1 or self.mele
+
+    @property
+    def presents(self):
+        """Tous ceux qui se battent, ou pourraient le faire, quel que soit leur camp."""
+        return [a for a in self.batiments if not a.fin] if self.mele else self.vifs
 
     def _nommer(self, a):
+        if self.mele and not self._reconnu(a):
+            return f"contact {a.id}"
+        if self.mele:
+            return f"{a.gabarit['nom']} {a.id}"
         return f"{a.lui['nom']} {a.id}" if len(self.adversaires) > 1 else a.lui["nom"]
+
+    def _avec(self, mot, a):
+        """« le chasseur E », « de l'escorteur F » : mot est le, Le, du ou au."""
+        nom = self._nommer(a)
+        return ({"le": "l'", "Le": "L'", "du": "de l'", "au": "à l'"}[mot] if nom[0] in "aeiouyéèêâh" else mot + " ") + nom
 
     # --- Qui l'on vise ---------------------------------------------------------------------------------
     def _adverse(self, id_):
-        a = next((a for a in self.vifs if a.id == id_), None)
+        """Un contact que l'on peut viser. Rien n'empêche de tirer sur un inconnu ; sur un ami reconnu, si."""
+        ici = [a for a in self.presents if a.apercu]
+        a = next((a for a in ici if a.id == id_), None)
         if not a:
-            raise OrdreInvalide("Adversaires en face : " + ", ".join(a.id for a in self.vifs) + ".")
+            raise OrdreInvalide(("Contacts" if self.mele else "Adversaires en face") + " : " + ", ".join(a.id for a in ici) + ".")
+        if self.mele and a.avis == "ami":
+            raise OrdreInvalide(f"{a.id} est des nôtres.")
         return a
 
     def _de_preference(self, a):
@@ -127,35 +118,38 @@ class Adversaires:
         a = self._adverse(id_)
         if a is not self.vise:
             self._designer(a)
-            self._noter(f"Cible désignée : le {self._nommer(a)}.")
+            self._noter(f"Cible désignée : {self._avec('le', a)}.")
 
     def _urgence(self, a):
         """Plus c'est petit, plus il presse : près de nous, déjà entamé, encore sous nos yeux, à la tête des autres."""
         entame = a.ennemi if self.mesures()["niveau"] > 1 else ECHELLE
-        meneur = a.lui["rupture"] and any(x.suit is a for x in self.vifs)      # qu'il cède, et les siens cèdent avec lui
+        meneur = self._reconnu(a) and a.lui["rupture"] and any(x.suit is a for x in self.vifs)      # qu'il cède, et les siens cèdent avec lui
         return self.nous.distance(a.piste_lui or a.eux) * (.5 + entame / 2 / ECHELLE) * (3 if a.piste_lui else 1) * (.5 if meneur else 1)
 
     def _meilleure_cible(self):
         """Ce que l'officier de tir viserait. Il ne contredit pas le capitaine, et ne papillonne pas."""
-        if not self.plusieurs or self.vise_a_la_main:
+        cibles = self.cibles()
+        if not self.plusieurs or self.vise_a_la_main or not cibles:
             return self.vise
-        mieux = min(self.vifs, key=self._urgence)
+        mieux = min(cibles, key=self._urgence)
+        if self.vise not in cibles:                  # on visait un inconnu, un neutre ou un ami
+            return mieux
         return mieux if self._urgence(mieux) < MIEUX * self._urgence(self.vise) else self.vise
 
     @staticmethod
     def _un_coup_suffit(a):
-        from .espace import BLINDAGE
-        return BLINDAGE[a.adversaire] >= 2 * ECHELLE
+        return a.gabarit["blindage"] >= 2 * ECHELLE
 
     def _ou_tirer(self):
         """Ceux sur qui tirer une salve, dans l'ordre : la cible du bord, puis les plus pressants. Le capitaine a choisi ? Elle seule."""
         if not self.plusieurs or self.vise_a_la_main:
             return [self.vise]
-        return [self.vise] + sorted((a for a in self.vifs if a is not self.vise), key=self._urgence)
+        cibles = self.cibles()
+        return [a for a in (self.vise,) if a in cibles] + sorted((a for a in cibles if a is not self.vise), key=self._urgence)
 
     def _a_portee(self, portee):
         """Celui qu'une tourelle de cette portée peut viser : la cible du bord, sinon le plus proche ; à défaut, la cible du bord."""
-        vus = [a for a in self.vifs if not a.piste_lui and self.nous.distance(a.eux) < portee]
+        vus = [a for a in self.cibles() if not a.piste_lui and self.nous.distance(a.eux) < portee]
         return self.vise if self.vise in vus or not vus else min(vus, key=lambda a: self.nous.distance(a.eux))
 
     def _le_plus_dangereux(self):
@@ -166,28 +160,25 @@ class Adversaires:
 
         def marge(a):
             t, passe = croisement(self.nous, a.piste_lui or a.eux)
-            return (not t, passe / max(self.arme_lui(x)["portee"] for x in a.montures_lui))
-        return min(self.vifs, key=marge)
+            return (not t, passe / max((self.arme_lui(x)["portee"] for x in a.montures_lui), default=1))
+        return min(self.inquietants(), key=marge)
 
     def _repere(self):
         """Celui par rapport à qui l'on manœuvre."""
-        return self._de_preference(next((a for a in self.vifs if a.id == self.cap.get("de")), None))
+        return self._de_preference(next((a for a in self.presents if a.id == self.cap.get("de")), None))
 
     # --- Les amener, les sortir ----------------------------------------------------------------------------
     def _amener(self, cles, armes):
         """Les autres adversaires. Un suiveur se tient près du premier ; un autre vaisseau arrive de son côté."""
-        from .espace import DEPART, FICHES
-        from .combat import ADVERSAIRES
-        from .materiel import armer
         chef = self.adversaires[0]
         for n, cle in enumerate(cles, 1):
-            if n >= len(LETTRES) or cle != "suiveur" and cle not in ADVERSAIRES:
-                raise OrdreInvalide(f"Au plus {len(LETTRES)} adversaires, parmi : suiveur, " + ", ".join(ADVERSAIRES) + ".")
-            a = Adversaire(n, chef if cle == "suiveur" else None)
+            if n >= EN_FACE:
+                raise OrdreInvalide(f"Au plus {EN_FACE} adversaires.")
+            a = Batiment(n, chef if cle == "suiveur" else None)
             self.adversaires.append(a)
+            self.batiments.append(a)
             with self._sur(a):
-                self.adversaire, self.armes, self.renfort, self.controle, self.ennemi = cle, armes, 0, 0, ECHELLE
-                self.lui = armer(SUIVEUR if cle == "suiveur" else ADVERSAIRES[cle], armes)
+                self._habiller(cle, armes)
                 angle, loin = radians(self._de("place") % 360), FORMATION[0] + self._de("ecart") % (FORMATION[1] - FORMATION[0])
                 if a.suit:
                     lieu = Mobile(chef.eux.x + cos(angle) * loin, chef.eux.y + sin(angle) * loin, chef.eux.vx, chef.eux.vy)
@@ -195,20 +186,61 @@ class Adversaires:
                     x, y = chef.eux.x, chef.eux.y
                     biais = radians(10 + self._de("biais") % 30) * (1 if self._de("bord") % 2 else -1)
                     lieu = Mobile(x * cos(biais) - y * sin(biais), x * sin(biais) + y * cos(biais), chef.eux.vx * cos(biais), chef.eux.vx * sin(biais))
-                self._dresser(FICHE_SUIVEUR if cle == "suiveur" else FICHES[cle], lieu)
+                self._dresser(a.gabarit["fiche"], lieu)
                 self._ouvrir_ses_yeux()
         self.vifs = list(self.adversaires)
 
+    def _habiller(self, cle, armes):
+        """Donne son gabarit au vaisseau dont on parle : un nom connu, ou un dictionnaire, voir batiments.gabarit."""
+        from .materiel import armer
+        g = self._a.gabarit = gabarit(cle)
+        self.adversaire, self.armes, self.renfort, self.controle, self.ennemi = g["cle"], armes, 0, 0, ECHELLE
+        self.lui = armer(g["table"], armes)
+
+    def _accompagner(self, allies, neutres):
+        """Notre escorte, et ceux qui passaient par là. Ils viennent au monde comme les autres ; seul leur camp diffère."""
+        for camp, cle in [*((NOUS, k) for k in allies), *((NEUTRE, k) for k in neutres)]:
+            n = len(self.batiments)
+            if n >= len(LETTRES):
+                raise OrdreInvalide(f"Au plus {len(LETTRES)} vaisseaux dans une bataille.")
+            a = Batiment(n, None, camp)
+            self.batiments.append(a)
+            with self._sur(a):
+                self._habiller(cle, "missiles")
+                chef, rang = self.adversaires[0].eux, sum(x.camp == camp for x in self.batiments)
+                if camp == NOUS:                     # le deuxième part en avant-garde, les autres restent sur nos flancs
+                    bas, haut = AVANT_GARDE if rang == 2 else FORMATION
+                    loin, angle = bas + self._de("ecart") % (haut - bas), radians(self._de("place") % 60 - 30 + (0 if rang == 2 else 110 * (1 if rang % 2 else -1)))
+                    ux, uy = chef.x / (hypot(chef.x, chef.y) or 1), chef.y / (hypot(chef.x, chef.y) or 1)
+                    a.place = (ux * cos(angle) - uy * sin(angle)) * loin, (ux * sin(angle) + uy * cos(angle)) * loin
+                    lieu = Mobile(self.nous.x + a.place[0], self.nous.y + a.place[1], self.nous.vx, self.nous.vy)
+                    a.apercu = rang == 2             # à côté de nous, personne ne l'a encore cherché des yeux
+                else:                                # il coupe la route, entre eux et nous
+                    part, biais = .35 + self._de("part") % 300 / 1000, 8000 + self._de("biais") % 9000
+                    cote = 1 if self._de("bord") % 2 else -1
+                    lieu = Mobile(chef.x * part, chef.y * part + biais * cote, chef.vx * .3, -cote * (2 + self._de("allure") % 5))
+                self._dresser(a.gabarit["fiche"], lieu)
+                self._ouvrir_ses_yeux()
+        if allies or neutres:
+            self._meler()
+
     def _finir(self, issue, texte):
-        """Un adversaire qui sort ne finit le combat que s'il était le dernier."""
-        if issue in SORTIES and len(self.adversaires) > 1:
+        """Un vaisseau qui sort ne finit le combat que s'il était le dernier d'en face."""
+        if issue in SORTIES and len(self.batiments) > 1:
             return self._retirer(self._a, issue, texte)
         super()._finir(issue, texte)
+        if self.vise.camp != EUX:                    # le compte rendu parle de celui d'en face
+            self._designer(max(self.vifs, key=lambda a: (not a.n, a.ennemi), default=self.adversaires[0]))
+
+    def rendre(self):
+        if self.vise.camp != EUX and self.vifs:
+            self._designer(self.vifs[0])
+        super().rendre()
 
     def _retirer(self, a, issue, texte):
         chef = self.adversaires[0]
         a.fin = issue
-        self._noter(texte)
+        self._apprendre_la_sortie(a, texte)
         obeissent = [x for x in self.vifs if x.suit is a and not x.fin] if issue != "detruit" else []
         for x in obeissent:
             x.fin = issue
@@ -223,29 +255,39 @@ class Adversaires:
             self.salves = [s for s in self.salves if s.camp == "nous" or not s.adv or not s.adv.fin or s.adv.fin == "detruit"]
         if self.vise.fin:
             self.vise_a_la_main = False
-            self._designer(min(self.vifs, key=self._urgence))
-            self._noter(f"Cible désignée : le {self._nommer(self.vise)}.")
-        self._reorienter([s for s in self.salves if s.camp == "nous" and s.adv and s.adv.fin])
+            self._designer(min(self.inquietants(), key=self._urgence))
+            self._noter(f"Cible désignée : {self._avec('le', self.vise)}.")
+        self._oublier_ses_buts(a)
+        self._reorienter([s for s in self.salves if s.camp == "nous" and not s.tireur and s.adv and s.adv.fin])
 
     def _reorienter(self, salves, vers=None):
         """Nos salves privées de but en prennent un autre, si quelqu'un les guide encore. Leur élan, lui, ne change pas."""
         vers = vers or self.vise
+        if not self._tirable(vers):
+            for s in salves:
+                self.salves.remove(s)
+                self._noter(f"Salve {s.id} : plus rien à viser, elle se détruit.")
+            return
         for s in salves:
             with self._sur(vers):
                 if self._tenue(s):
                     s.adv, s.retour = vers, False
-                    self._noter(f"Salve {s.id} : réorientée vers le {self._nommer(vers)}.")
+                    self._noter(f"Salve {s.id} : réorientée vers {self._avec('le', vers)}.")
                 else:
                     self.salves.remove(s)
                     self._noter(f"Salve {s.id} : plus rien à viser, elle se détruit.")
 
     # --- Ils se parlent ---------------------------------------------------------------------------------------
     def _entendent(self):
-        return [a for a in self.vifs if a.sourd < SOURD]
+        """Ceux d'en face dont la liaison tient : l'électronique marche, et notre bruit ne la couvre pas."""
+        return [a for a in self.vifs if a.sourd < SOURD and not self._couvert(a)]
 
     def _se_prevenir(self):
         """À chaque regard : celui qui nous voit le dit aux autres."""
         lies = self._entendent()
+        if len(lies) > 1:
+            for a in lies:
+                self._parler(a)
         for a in lies:
             if a.piste_nous and any(not x.piste_nous and x.vu_nous == self.t for x in lies):
                 with self._sur(a):
@@ -257,7 +299,7 @@ class Adversaires:
         from objets.catalogue import OBJETS
         from .veille import BASE_UTILE
         moi, vues, parallaxe = self._a, [], 0.0
-        if not self.plusieurs or moi.sourd >= SOURD:
+        if len(self.vifs) < 2 or moi.sourd >= SOURD:
             return vues, parallaxe
         ax, ay, _, _ = moi.eux.vers(self.nous)
         for a in self._entendent():
@@ -274,17 +316,17 @@ class Adversaires:
 
     def restant(self):
         """Ce qui leur reste de moyens, sur 1000 : chacun compte pour ses tubes au départ."""
-        return sum(len(a.tubes_lui) * a.ennemi * (not a.fin) for a in self.adversaires) // sum(len(a.tubes_lui) for a in self.adversaires)
+        return sum(len(a.tubes_lui) * a.ennemi * (not a.fin) for a in self.adversaires) // (sum(len(a.tubes_lui) for a in self.adversaires) or 1)
 
     def _pression(self):
         """L'intrusion que nous subissons : le plus fort des pirates d'en face, et un quart de l'effort des autres."""
-        if not self.plusieurs:
+        if len(self.vifs) < 2 and not self.mele:
             return super()._pression()
         forces = sorted((a.lui["intrusion"] for a in self.vifs), reverse=True)
-        return forces[0] + sum(forces[1:]) // 4
+        return sum(forces[:1]) + sum(forces[1:]) // 4
 
     def gene(self):
-        if not self.plusieurs:
+        if len(self.vifs) < 2 and not self.mele:
             return super().gene()
         r = 0
         for a in self.vifs:
@@ -317,16 +359,19 @@ class Adversaires:
 
     # --- Ce que le capitaine en voit --------------------------------------------------------------------------
     def vue_adverses(self):
+        """Tous les contacts, amis compris : ils passent par les mêmes capteurs, et seul leur avis les distingue."""
         from .espace import croisement
         r = []
-        for a in self.adversaires:
+        for a in self.batiments:
+            if not a.apercu:
+                continue
             with self._sur(a):
                 lui = self.cible()
                 t, passe = croisement(self.nous, lui)
                 r.append({"id": a.id, "nom": self._nommer(a), "x": lui.x, "y": lui.y, "vx": lui.vx, "vy": lui.vy, "flou": self.flou_lui(), "perdu": bool(a.piste_lui) and not a.fin,
                           "etat": self._etat_lui() if not a.piste_lui or a.fin else "perdu de vue", "distance": round(self.nous.distance(lui)), "croisement": {"dans": round(t), "distance": round(passe)},
-                          "vise": a is self.vise, "solution": a.solution, "controle": a.controle, "suit": a.suit and a.suit.id, "fin": a.fin,
-                          "portee": max((self.arme_lui(x)["portee"] for x in a.montures_lui), default=None) if self.mesures()["niveau"] > 1 else None})
+                          "vise": a is self.vise, "solution": a.solution, "controle": a.controle, "suit": a.suit.id if a.suit and self._reconnu(a) else None, **self._vue_avis(a), "fin": a.fin,
+                          "portee": max((self.arme_lui(x)["portee"] for x in a.montures_lui), default=None) if self.mesures()["niveau"] > 1 and self._reconnu(a) else None})
         return r
 
     def vue_convoi(self):

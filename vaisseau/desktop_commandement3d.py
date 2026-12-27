@@ -7,6 +7,8 @@ from pathlib import Path
 import json
 from .commandement3d import SERVICES,MODES
 from . import espace
+from .identification import AMIS,CAMPS
+from .melee import CONSIGNES
 from objets.atelier import Plan
 
 
@@ -78,13 +80,13 @@ class ToileTactique(QWidget):
             if "vx" in q:p.drawLine(pt,pt+QPointF(q["vx"]*scale*40,-q["vy"]*scale*40))
         marque(n,"Notre bord","#82d6ce","triangle")
         for q in d["adverses"]:
-            marque(q,("Contact : " if q["vise"] else "")+q["nom"],"#7d6a66" if q["fin"] else "#ee9e85","carre")
+            marque(q,("Contact : " if q["vise"] else "")+q["nom"],"#7d6a66" if q["fin"] else CAMPS[q["avis"]],"triangle" if q["avis"] in AMIS else "cercle" if q["avis"] in ("inconnu","neutre") else "carre")
             if q["flou"] and not q["fin"]:
                 rr=max(8,q["flou"]*scale)
                 p.setPen(QPen(QColor("#b87967"),1,Qt.PenStyle.DotLine));p.drawEllipse(xy(q),rr,rr)
         for q in d["convoi"]:marque(q,q["id"],"#5b6070" if q["perdu"] else "#c9b98a")
         if f.get("nombre"):marque(f,f"{f['nombre']} drones · {f['mission']}","#d6bd82")
-        for q in d.get("salves",[]):marque(q,f"{q['id']} · {q['echos']}","#f0b37b" if q["camp"]!="nous" else "#8ec7ef")
+        for q in d.get("salves",[]):marque(q,f"{q['id']} · {q['echos']}","#8ec7ef" if q["camp"]=="nous" else CAMPS.get(q["camp"],"#f0b37b"))
         p.setPen(QColor("#dce9f5"));p.drawText(14,22,f"TACTIQUE · T+{d['t']} s · {d['distance']:,} km · relatif {d['vitesse']} km/s")
         p.setPen(QColor("#94a9bb"));p.drawText(14,self.height()-11,f"Retard lumière {d['retard']} s · portée écran {self.width()/max(scale,1e-12):,.0f} km · molette : zoom")
         p.end()
@@ -102,6 +104,10 @@ class PanneauTactique(QWidget):
         a.bouton(l,"Confier le pupitre",lambda:self.b().confier(self.pupitre.currentData(),self.modes.currentData()))
         self.cible=a.liste(l,[])
         a.bouton(l,"Désigner la cible",lambda:self.b().forcer("tir",{"viser":self.cible.currentData()}))
+        a.bouton(l,"Lui demander qui il est",lambda:self.b().forcer("electronique",{"interroger":self.cible.currentData()}))
+        a.bouton(l,"Ouvrir ou fermer la liaison avec l'escorte",lambda:self.b().forcer("electronique",{"liee":not self.b().liee}))
+        self.consigne=a.liste(l,[(v["nom"],k) for k,v in CONSIGNES.items()])
+        a.bouton(l,"Consigne à l'escorte",lambda:self.b().forcer("electronique",{"consigne":self.consigne.currentData()}))
         self.cap=a.liste(l,[(v["nom"],k) for k,v in espace.choix()["caps"].items()])
         self.poussee=QSpinBox();self.poussee.setRange(0,120);self.poussee.setValue(50);self.poussee.setSuffix(" % poussée");l.addWidget(self.poussee)
         a.bouton(l,"Ordonner la manœuvre",lambda:self.b().forcer("manoeuvre",{"mode":self.cap.currentData(),"poussee":self.poussee.value()}))
@@ -130,7 +136,7 @@ class PanneauTactique(QWidget):
         if not d:self.resume.setText("Aucun contact hostile engagé.");return
         self.resume.setText(f"{d['adversaire']} · {d['distance']:,} km · T+{d['t']} s\n{d['lui']['etat']}"+(f" · {d['fin']}" if d["fin"] else ""))
         remplir(self.proposition,[(x["qui"]+" · "+x["texte"],x["id"]) for x in d["propositions"]]);self.lire()
-        remplir(self.cible,[(x["nom"]+f" · {x['distance']:,} km"+(" · visé" if x["vise"] else ""),x["id"]) for x in d["adverses"] if not x["fin"]])
+        remplir(self.cible,[(x["nom"]+(f" ({x['avis_nom']})" if d["ondes"]["mele"] else "")+f" · {x['distance']:,} km"+(" · visé" if x["vise"] else ""),x["id"]) for x in d["adverses"] if not x["fin"]])
         remplir(self.pupitre,[(x["nom"]+" · "+str(x["qui"])+" · "+str(x["mode"]),x["cle"]) for x in d["pupitres"]])
         remplir(self.charge,[(x["nom"]+" × "+str(x["nombre"]),x["cle"]) for x in d["soute"] if x["nombre"]])
         self.rapport.setText("Modules : "+" · ".join(f"{x['nom']} {x['etat']/10:.0f}%" for x in d["modules"])+

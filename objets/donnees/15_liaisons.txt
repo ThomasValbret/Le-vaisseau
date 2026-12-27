@@ -1,0 +1,25 @@
+# Appareils de liaison : parler entre vaisseaux, se reconnaître, et ne pas être compris. Voir vaisseau/ondes.py.
+# genre=onde      : portee (km), emet (ce que cela ajoute à nos émissions), voie (l'autre doit avoir la même), pointe=1 s'il faut viser
+#                   un contact suivi, gene=1 si un brouilleur le coupe, liens (vaisseaux tenus à la fois)
+# genre=chiffre   : solidite, sur 1000, devant qui veut lire ; nombre : messages avant d'être à court
+# genre=repondeur : solidite ajoutée au chiffre quand on demande « qui êtes-vous ? » ; muet=1 : la réponse n'émet rien ; feint=1 : il ment
+# genre=fichier   : analyse, vitesse à laquelle on reconnaît une coque sans rien lui demander
+L | poste_radio | Radio ouverte | radio_longue_portee, +codes_correcteurs, +saut_synchrone, +traitement_signal | tout le monde l'entend, l'ami comme l'autre [masse=60 kw=20 portee=250000 emet=500 gene=1 liens=12] genre=onde voie=radio sur=b
+L | radio_sautante | Radio à sauts de fréquence | saut_synchrone, +liaison_tactique, +etalement_spectre, +codes_correcteurs | le brouilleur court après, l'écouteur entend encore [masse=80 kw=20 portee=180000 emet=350 liens=12] genre=onde voie=radio sur=b
+L | faisceau_hertzien | Faisceau hertzien | micro_ondes, +antenne_reseau, +liaison_tactique | tourné vers celui à qui l'on parle ; ce qui déborde s'entend encore [masse=90 kw=12 portee=150000 emet=150 gene=1 pointe=1 liens=2] genre=onde voie=faisceau sur=b
+L | voix_sous_bruit | Voix sous le bruit | etalement_spectre, +emission_furtive, +codes_correcteurs, +analyse_trafic | lente, et de près seulement ; il faut la connaître pour l'entendre [masse=70 kw=8 portee=30000 emet=30 liens=6] genre=onde voie=bruit sur=b
+L | fil_laser | Fil laser | liaison_laser, +faisceau_etroit, +veille_optique | un fil de lumière, à condition de savoir où il est [masse=110 kw=6 portee=90000 emet=6 pointe=1 liens=1] genre=onde voie=laser sur=b
+L | fil_sans_debord | Fil laser sans débord | faisceau_etroit, +intrication_distribuee, +fusion_donnees | trois fils à la fois, et rien à côté [masse=140 kw=9 portee=140000 emet=2 pointe=1 liens=3] genre=onde voie=laser sur=b
+L | feux_coque | Feux de coque codés | feux_reconnaissance, +repondeur_muet, +veille_optique, +interrogation_defi | des éclats convenus, lisibles de près [masse=15 kw=2 portee=8000 emet=2 pointe=1 liens=1] genre=onde voie=feux sur=b
+L | livre_codes | Livre de codes | repondeurs_codes, +sceaux_physiques, +silence_concerte | imprimé au port ; ceux d'en face ont peut-être acheté le même [masse=2 solidite=250] genre=chiffre sur=b
+L | chiffreur_bord | Chiffreur de bord | chiffrement_symetrique, +registre_scelle, +interrogation_defi | solide, tant que personne n'a volé la clé [masse=6 kw=1 solidite=500] genre=chiffre sur=b
+L | chiffreur_tournant | Chiffreur à clés tournantes | cles_tournantes, +identite_continue, +defense_mobile | le temps de casser la clé, elle a changé [masse=9 kw=1 solidite=800] genre=chiffre sur=b
+L | carnet_unique | Carnets à usage unique | cles_uniques, +objets_non_clonables, +silence_concerte | incassables, mais chaque page ne sert qu'une fois [masse=4 solidite=1000 nombre=6] genre=chiffre sur=b
+L | chiffreur_quantique | Chiffreur quantique | crypto_quantique, +intrication_distribuee, +memoire_quantique | l'écouter le brise, et cela se voit [masse=60 kw=4 solidite=970] genre=chiffre sur=b
+L | repondeur_bord | Répondeur de bord | repondeurs_codes, +balises_communes, +interrogation_defi | il donne le mot de passe du mois à qui le demande [masse=8 kw=1 solidite=0] genre=repondeur sur=b
+L | repondeur_defi | Répondeur à défi | interrogation_defi, +preuve_sans_revelation, +cles_tournantes, +identite_continue | une question neuve chaque fois [masse=8 kw=1 solidite=150] genre=repondeur sur=b
+L | miroir_reponse | Miroir de réponse | repondeur_muet, +feux_reconnaissance, +metamateriaux, +faisceau_etroit | il renvoie la lumière reçue, avec un mot dedans [masse=12 solidite=200 muet=1] genre=repondeur sur=b
+L | faux_visa | Faux répondeur | faux_repondeur, +brouilleur_identite, +identite_anonyme | il jure que vous êtes un marchand [masse=8 kw=1 solidite=0 feint=600] genre=repondeur sur=b
+L | fichier_coques | Fichier des coques | fichier_signatures, +analyse_trafic, +identite_continue, +discrimination_ia | cent mille signatures, et la vôtre dedans [masse=5 kw=2 analyse=100] genre=fichier sur=b
+L | oreille_trafic | Table d'écoute du trafic | analyse_trafic, +casse_codes_ia, +ecoute_emissions, +fichier_signatures, +faux_repondeur | qui parle, à qui, depuis quand [masse=20 kw=3 analyse=60] genre=fichier sur=b
+L | plan_muet | Plan de silence | silence_concerte, +doctrine_retenue, +protocole | des enveloppes à ouvrir à l'heure dite, sans un mot en l'air [masse=1 solidite=1000 nombre=2] genre=chiffre sur=b

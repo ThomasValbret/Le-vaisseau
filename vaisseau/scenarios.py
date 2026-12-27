@@ -52,6 +52,11 @@ SCENARIOS = {
         "texte": "Après le départ, laissez passer une minute : un vaisseau coupe la trajectoire. Ce n'est pas le premier voyage canonique.",
         "graine": "parole",
     },
+    "escorte": {
+        "nom": "Qui est qui",
+        "texte": "Laissez passer une minute. Un chasseur coupe la trajectoire, votre escorte est là, et un marchand passait. Sur la carte, chaque écho n'est qu'une lettre : panneau Liaisons.",
+        "graine": "parole",
+    },
     "abordage": {
         "nom": "Abordage",
         "texte": "Laissez passer une minute. Un corsaire coupe la trajectoire ; s'il l'emporte, il peut revenir. Scénario d'essai, pas le premier voyage.",
@@ -111,7 +116,7 @@ def appliquer(jeu, nom):
             raise Interdit("La première mission n'est pas close.")
         jeu.console.append(SCENARIOS[nom]["texte"])
         return
-    if nom in ("voyage", "repas", "panne", "incendie", "vide", "medical", "froid", "combat", "abordage"):
+    if nom in ("voyage", "repas", "panne", "incendie", "vide", "medical", "froid", "combat", "escorte", "abordage"):
         if nom == "panne":
             k = _tuile(c, "recycleur")
             c.vaisseau.frapper(k, 500)
@@ -140,7 +145,9 @@ def appliquer(jeu, nom):
         INF.placer(c, Q.Plan(c))
         c.noter(f"{nom_b} est blessé·e et doit être soigné·e.")
         jeu.evenements.append({"type": "blesse", "texte": f"{nom_b} est blessé·e ou malade.", "qui": nom_b, "case": None, "pause": True})
-    elif nom in ("combat", "abordage"):
+    elif nom in ("combat", "escorte", "abordage"):
         q = c.vie["quarts"]
         q["rencontre"] = ["corsaire" if nom == "abordage" else "chasseur", c.jour]
+        if nom == "escorte":
+            q["rencontre"].append({"allies": ("escorteur", "escorteur"), "neutres": ("marchand",)})
         jeu.evenements.append({"type": "combat", "texte": "Un vaisseau coupe notre trajectoire.", "qui": None, "case": None, "pause": True})

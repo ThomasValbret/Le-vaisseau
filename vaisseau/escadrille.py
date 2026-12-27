@@ -365,6 +365,8 @@ class Escadrille:
         mission = "interception" if proche < 500 and seul else "eclairage" if d > 25_000 else "attaque"
         if self._construite:                           # de vrais tireurs : on ne les sort que pour s'en servir
             mission = "attaque" if d < 14_000 else mission if mission == "interception" else "bord"
+        if mission == "attaque" and not self._tirable(self._cible_de(g)):      # on va voir de près, on ne mord pas
+            return "bord" if self._construite else "eclairage"
         return mission
 
     def _distance_de(self, g, d):
@@ -443,7 +445,7 @@ class Escadrille:
         """Deux minutes de tirs des drones de série au contact."""
         for g in self.groupes:
             a = self._cible_de(g)
-            if self.mission(g) == "attaque" and g.nombre and not self._construite and g.distance(a.eux) < 1500:
+            if self.mission(g) == "attaque" and g.nombre and not self._construite and g.distance(a.eux) < 1500 and self._tirable(a, g.contre is a):
                 with self._sur(a):
                     self._coup_porte(12 * g.nombre * g.profil["attaque"] // 500 * (ECHELLE if self.coupee else self.guidage) // ECHELLE)
 
@@ -516,6 +518,7 @@ class Escadrille:
 
     def _coup_porte(self, e):
         """Un coup de drone au but. Sans ordre et avec retenue, il cherche les capteurs et les armes, pas les gens ni le réacteur."""
+        self._notre_coup()
         if not self._retenue():
             return self._blesser_lui(e)
         self.sourd = min(ECHELLE, self.sourd + (sum(e.values()) if isinstance(e, dict) else e))
@@ -623,8 +626,8 @@ class Escadrille:
 
     def _drones_combattent(self):
         if self._construite and self.flotte:
-            for a in self.vifs:
-                if not a.piste_lui:
+            for a in self.presents:
+                if not a.piste_lui and self._tirable(a, any(self.mission(g) == "attaque" and g.contre is a for g in self.groupes)):
                     with self._sur(a):
                         self._drones_sur_lui()
 
@@ -668,8 +671,8 @@ class Escadrille:
                 self._frapper_drone(p, 500, "defense", self.t)
 
     def _coup_de_drone(self, f, d):
-        from .espace import BLINDAGE, _effets
-        return _effets(f["famille"], f["degats"], d / f["portee"], 0, ECHELLE - BLINDAGE[self.adversaire], DEGATS_DRONE)
+        from .espace import _effets
+        return _effets(f["famille"], f["degats"], d / f["portee"], 0, ECHELLE - self._a.gabarit["blindage"], DEGATS_DRONE)
 
     def _lancer_du_drone(self, missile, p):
         from .espace import Salve

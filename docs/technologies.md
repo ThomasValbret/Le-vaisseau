@@ -1,6 +1,6 @@
 # L'arbre des technologies
 
-1 400 technologies en 34 branches et 6 paliers : 1 085 écrites une par une, 315 génériques, dont 188 améliorations de moteurs et de réservoirs. Le code est dans [`technologies/`](../technologies), sans dépendance.
+1 400 technologies en 35 branches et 6 paliers : 1 099 écrites une par une, 301 génériques, dont 188 améliorations de moteurs et de réservoirs. Le code est dans [`technologies/`](../technologies), sans dépendance.
 
 ```
 python3 -m technologies 7                 # résumé de la partie n° 7
@@ -15,7 +15,7 @@ python3 -m unittest                       # les tests
 
 ## La recherche par domaines
 
-Les 34 branches sont les domaines que l'on finance. Elles se rangent en sept filières (`catalogue.FILIERES`) : énergie et propulsion, matière et industrie, vivant, vie dans l'espace, information et machines, guerre, société. Ce qu'une technologie heurte en éthique est donné par `principes.heurts`. Qui finance, et avec quels scrupules, est décidé par `societe/`.
+Les 35 branches sont les domaines que l'on finance. Elles se rangent en sept filières (`catalogue.FILIERES`) : énergie et propulsion, matière et industrie, vivant, vie dans l'espace, information et machines, guerre, société. Ce qu'une technologie heurte en éthique est donné par `principes.heurts`. Qui finance, et avec quels scrupules, est décidé par `societe/`.
 
 ## Les découvertes sous conditions
 
@@ -40,7 +40,7 @@ La même graine redonne toujours la même partie.
 
 Treize branches sont ouvertes à la prise de commandement : énergie, propulsion, chaleur, matériaux, structure, fabrication, survie, médecine, équipage, capteurs, transmissions, calcul, commerce. Dans ces branches, le bord ne connaît de nom que huit nouveautés au départ.
 
-Les vingt et une autres sont cachées. Chacune se révèle de deux façons : en comprenant l'une des deux technologies tirées pour elle, ou par un fait de jeu.
+Les vingt-deux autres sont cachées. Chacune se révèle de deux façons : en comprenant l'une des deux technologies tirées pour elle, ou par un fait de jeu.
 
 | Fait de jeu | Branches révélées |
 |---|---|
