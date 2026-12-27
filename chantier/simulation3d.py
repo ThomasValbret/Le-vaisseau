@@ -1243,7 +1243,7 @@ class Simulation3D:
             besoin=max(0,-energie)*gaz*max(1.,regime)
             source=f.get("source","propre")
             duree=float((limites or {}).get("duree") or f.get("duree") or 0)
-            if 0<duree<10000 and self.brules.get(p.source,0.)>=duree*3600:
+            if 0<duree<10000 and self._chauffe(p) and self.brules.get(p.source,0.)>=duree*3600:
                 gaz=0.
             if source=="reseau" and besoin:
                 gaz*=self.part_reseau
@@ -1279,10 +1279,15 @@ class Simulation3D:
             essai=self.prevision({p.source:(0.,p.axe) for p in self.vol.propulseurs});essai.avancer(dt)
         self.vol=essai
         for p in self.vol.propulseurs:
-            if p.gaz:
+            if p.gaz and self._chauffe(p):
                 self.brules[p.source]=self.brules.get(p.source,0.)+dt*p.gaz
             elif self.brules.get(p.source):   # la durée est celle d'une poussée d'affilée : éteint, le moteur refroidit aussi longtemps qu'il a brûlé
                 self.brules[p.source]=max(0.,self.brules[p.source]-dt)
+
+    def _chauffe(self,p):
+        """Faux quand le moteur est au ralenti, sur un régime dix fois plus faible que sa fiche au moins : il refroidit alors comme éteint."""
+        m=self.machines.get(p.source)
+        return m is None or self.debits.get(m.objet.type,(1.,))[0]>=.1
 
     def _regime_actuel(self,p):
         """Poussée obtenue, rapportée à la fiche au même débit. 1 en croisière."""
