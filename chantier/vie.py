@@ -25,7 +25,7 @@ def _t(nom, service, suite, texte, geste, base=0.0, tuile=0.0, personne=0.0, qua
 TACHES = {
     # Machines
     "reacteur": _t("Conduite du réacteur", "machines", ("use", "reacteur"), "Une buse du réacteur se fendille.", "écouter le réacteur, la main sur la cloison", tuile=2, quand=(("reacteur", "reacteur_fission"), 0)),
-    "moteurs": _t("Réglage des moteurs", "machines", ("use", "moteur"), "Un moteur vibre, puis se dérègle.", "aligner une tuyère au dixième de millimètre", tuile=0.8, quand=(("moteur", "moteur_plasma", "moteur_ionique"), 0)),
+    "moteurs": _t("Réglage des moteurs", "machines", ("use", "moteur"), "Un moteur vibre, puis se dérègle.", "aligner une tuyère au dixième de millimètre", tuile=0.8, quand=(("moteur", "moteur_plasma", "moteur_ionique", "moteur_magnetoplasma"), 0)),
     "radiateurs": _t("Purge des radiateurs", "machines", ("use", "radiateur"), "Un radiateur se bouche.", "purger les radiateurs un par un", tuile=0.5, quand=(("radiateur",), 0)),
     "recycleurs": _t("Filtres à air", "machines", ("use", "recycleur"), "Un recycleur s'encrasse. L'air sent le métal.", "changer un filtre et regarder l'ancien", tuile=1.5, quand=(("recycleur",), 0)),
     "eau": _t("Recyclage de l'eau", "machines", ("malade", 4), "L'eau a mauvais goût, puis rend malade.", "goûter l'eau et noter une remarque", base=1, personne=0.08),
@@ -81,7 +81,7 @@ def nouvelle():
 
 
 # Une tournée ne double pas quand la coque double : on a déjà les outils en main et le chemin est le même.
-TOURNEE, SUITE = {"coque": 50, "pieces": 1, "recycleurs": 1, "capteurs": 1, "pharmacie": 1, "radiateurs": 4}, 0.2   # au-delà de tant de tuiles (6 pour les autres tâches), chacune ne compte plus que pour un cinquième
+TOURNEE, SUITE = {"coque": 50, "pieces": 1, "recycleurs": 1, "capteurs": 1, "pharmacie": 1, "radiateurs": 4, "reacteur": 1}, 0.2   # au-delà de tant de tuiles (6 pour les autres tâches), chacune ne compte plus que pour un cinquième
 
 A_QUAI = {"armes": 1.4, "drones": 1}   # une tourelle, un bloc de tubes et un hangar se révisent à l'escale : en route, on ne fait que les surveiller
 
@@ -101,7 +101,7 @@ def besoins(c):
     b = {}
     for k, t in TACHES.items():
         tuiles, effectif = t["quand"]
-        presentes = _tournee(k, sum(compte.get(x, 0) * C.TUILES[x].get("entretien", 1) for x in tuiles))   # une batterie de réservoirs se relève d'un coup
+        presentes = _tournee(k, sum(compte.get(x, 0) * C.TUILES[x].get("entretien", 1) * (c.vaisseau.facteur(x, "rayonnement") if k == "reacteur" else 1) for x in tuiles))   # une batterie de réservoirs se relève d'un coup ; un générateur qui irradie peu se visite sans attendre
         if n >= effectif and (presentes or not tuiles):
             b[k] = (t["base"] + t["tuile"] * presentes + t["personne"] * n) * PE.facilite(savoir, k) * (max(0.4, 1 + c.effet("entretien")) if t["service"] == "machines" else 1)
     G.ajuster_taches(c, b)

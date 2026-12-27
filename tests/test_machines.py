@@ -135,10 +135,10 @@ class EnRoute(unittest.TestCase):
     def test_trop_tard_pour_freiner(self):
         c = Carriere(3)
         p = en_vol(c)
-        c.vaisseau.placer((50, 50), "moteur_ionique", "acier")
+        c.vaisseau.placer((50, 50), "moteur_magnetoplasma", "acier")
         c.mission["jours"] = round(p["jours"] * 0.7)
         with self.assertRaisesRegex(Interdit, "trop tard"):
-            c.virer("ionique", "continue")
+            c.virer("magnetoplasma", "continue")
         with self.assertRaises(Interdit):
             c.virer("photonique", "continue")
 

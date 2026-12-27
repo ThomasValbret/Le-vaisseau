@@ -81,7 +81,7 @@ Trois autres ne se montent pas sur votre vaisseau : la **voile à micro-ondes**,
 | Allure | Ce que l'on fait | Effet, comparé à la poussée continue |
 |---|---|---|
 | `continue` | accélérer la moitié du trajet, freiner l'autre | le plus rapide pour un moteur donné |
-| `rapide` | à puissance égale, jeter plus d'ergols moins vite | Terre-Lune en 25 jours au lieu de 38 pour La Parole, avec deux fois plus de gaz |
+| `rapide` | à puissance égale, jeter plus d'ergols moins vite | Terre-Lune en 9 jours au lieu de 21 pour La Parole, avec trois fois plus de gaz |
 | `derive` | couper les moteurs la moitié du temps | 15 % plus long, 42 % de carburant en moins |
 | `longue_derive` | un élan, un long silence, un freinage | 2,3 fois plus long, 77 % de carburant en moins |
 | `reserves` | brûler 90 % du plein, dériver le reste | s'adapte aux réservoirs et à la durée du moteur |
@@ -113,13 +113,17 @@ La plupart des voyages ont donc trois temps : une poussée au départ, une route
 
 | Départ | Durée | Gaz brûlé, sur 650 t |
 |---|---|---|
-| jour 25 | 368 jours | 577 t |
-| jour 45 | 347 jours | 562 t |
-| jour 65 | 328 jours | 546 t |
-| jour 85 | 309 jours | 543 t |
-| jour 115 | 347 jours | 623 t |
+| jour 12 | 292 jours | 558 t |
+| jour 50 | 275 jours | 444 t |
+| jour 90 | 245 jours | 393 t |
+| jour 130 | 218 jours | 408 t |
+| jour 190 | 328 jours | 577 t |
+| jour 240 | 419 jours | 520 t |
+| jours 280 à 480 | hors d'atteinte | |
+| jour 600 | 371 jours | 578 t |
+| jour 730 | 328 jours | 489 t |
 
-Un trajet plus lent épargne beaucoup de gaz : 413 jours et 276 t en partant au jour 45. Ce sont des prévisions. Volé en entier après la première mission, équipage au travail, un départ au jour 30 arrive au bout de 382 jours pour 368 prévus. Il reste alors 25 jours de vivres et 136 t de gaz.
+Un trajet plus lent épargne beaucoup de gaz : 347 jours et 154 t en partant au jour 50. Ce sont des prévisions. Volé en entier après la première mission, équipage au travail, un départ au jour 12 arrive au bout de 318 jours pour 292 prévus. Il reste alors environ 45 jours de vivres : les soutes en tenaient 448 pour l'équipage au complet, moins ce que les inventaires négligés ont égaré.
 
 **De la Terre à la Lune, on monte.** On ne quitte pas la Terre pour aller à la Lune. Un moteur plus faible que l'attraction tourne autour de la Terre en élargissant son orbite : chaque mètre par seconde donné le fait passer à une orbite plus haute et plus lente. Le port de la Terre est à 100 000 km de son centre : il faut 0,98 km/s pour rejoindre la Lune (`puits.spirale`). L'élan compté est celui que les moteurs donnent vraiment dans le vol. Moteurs coupés, on tourne sans monter, et l'on arrive d'autant plus tard. Un détour se paie d'avance. Au-delà d'un centième de m/s², le moteur l'emporte et le vol est presque droit : le calcul autour du Soleil suffit.
 
@@ -127,7 +131,7 @@ Un trajet plus lent épargne beaucoup de gaz : 413 jours et 276 t en partant au 
 
 Personne n'a décidé quels moteurs y gagnent : c'est le calcul qui le dit. Une Parole où l'on monte six cœurs chauffés et 1 100 t d'hydrogène atteint Mars depuis la Terre en 275 jours en plongeant aux deux bouts, alors que ses réservoirs n'y suffisent pas en route droite, aux mêmes dates. Un moteur ionique ou à fusion pousse trop peu : le vaisseau aurait fait plusieurs tours avant qu'il ait fini. On plonge près de la Terre, de Vénus et de Mars. Pas près de la Lune, dont le port tourne avec elle, ni près d'un astéroïde, trop léger. Tout près de la planète, on ne peut ni couper les moteurs, ni se détourner, ni changer d'allure.
 
-**Un moteur faible s'éloigne en tournant.** Trop faible pour plonger, il pousse vers l'avant sans relâche (`chantier/evasion.py`). Le vaisseau tourne de plus en plus au large, puis file droit. À l'arrivée, il fait la même route à l'envers. Ce que cela coûte dépend d'un seul rapport : la poussée comparée à l'attraction de la planète au port. La route est calculée pas à pas, attraction et poussée comprises. Pour La Parole, à 0,4 mm/s² :
+**Un moteur faible s'éloigne en tournant.** Trop faible pour plonger, il pousse vers l'avant sans relâche (`chantier/evasion.py`). Le vaisseau tourne de plus en plus au large, puis file droit. À l'arrivée, il fait la même route à l'envers. Ce que cela coûte dépend d'un seul rapport : la poussée comparée à l'attraction de la planète au port. La route est calculée pas à pas, attraction et poussée comprises. Pour un vaisseau qui accélère à 0,4 mm/s², trois fois moins que La Parole à plein débit :
 
 | Port | De trop, par rapport à un vol sans planète | Durée de la manœuvre |
 |---|---|---|
@@ -138,17 +142,17 @@ Personne n'a décidé quels moteurs y gagnent : c'est le calcul qui le dit. Une 
 
 De la Lune, c'est la Terre que l'on quitte. La Lune peut être n'importe où sur son orbite : le vaisseau tourne jusqu'à partir du bon côté, et il n'y a plus de mauvais jours du mois. Ces manœuvres font partie du voyage et de sa durée. Pendant la sortie, on peut couper les moteurs, changer d'allure ou se détourner : on s'éloigne d'autant plus tard, et un détour se paie d'avance. Pendant la descente, il est trop tard pour changer d'allure.
 
-Mars se rapproche tous les 780 jours environ. La première mission, vers la Lune, finit vers le jour 28 : elle laisse trois mois pour partir. Ensuite, il faut attendre le retour de Mars. Vénus s'atteint par une route longue, décrite plus bas. La Ceinture demande une dizaine de soutes de plus : le trajet y dure plus que les 448 jours de vivres du bord. Quand aucun départ n'est possible, le refus dit dans combien de jours les planètes seront au mieux (`meilleur_depart`), et l'écran `vol` cherche le prochain jour où l'on peut vraiment partir (`prochain_depart`). Le port facture le gaz réellement brûlé, donc attendre une bonne date se paie en temps mais économise des crédits.
+Mars se rapproche tous les 780 jours environ. La première mission, vers la Lune, dure neuf jours : elle laisse près de huit mois pour partir. Vénus, elle, se rapproche ensuite : c'est la destination de la seconde année. Mars revient à portée vers le jour 520, par une route longue. De Mars, on ne rentre pas avant le jour 600 environ. La Ceinture reste hors d'atteinte presque toujours : 438 jours de vol en partant vers le jour 60, pour 448 jours de vivres. Mieux vaut ajouter des soutes. Quand aucun départ n'est possible, le refus dit dans combien de jours les planètes seront au mieux (`meilleur_depart`), et l'écran `vol` cherche le prochain jour où l'on peut vraiment partir (`prochain_depart`). Le port facture le gaz réellement brûlé, donc attendre une bonne date se paie en temps mais économise des crédits.
 
 **Une route longue pousse presque tout le long.** Deux poussées, au départ et à l'arrivée, laissent trop peu de temps à un moteur faible quand la planète visée est mal placée. Il peut alors pousser un peu chaque jour, pendant tout le voyage : la route se resserre vers Vénus, ou s'élargit vers Mars, en faisant jusqu'à plus d'un tour du Soleil (`chantier/longues.py`). Le calcul coupe le voyage en tronçons de deux à quatre semaines. Dans chacun, le moteur garde une poussée et un cap. On cherche les plus petites poussées qui mènent à la bonne place, à la bonne vitesse, à la bonne heure, sans jamais dépasser ce que le moteur donne. Le plan n'essaie cette route que si deux poussées ne suffisent pas. Pour La Parole, partie de la Lune :
 
 | Départ | Route la plus courte | Route la plus sobre |
 |---|---|---|
-| jour 121 | Vénus en 395 jours, 569 t | 419 jours, 335 t |
-| jour 241 | Vénus en 347 jours, 471 t | 443 jours, 290 t |
-| jour 321 | Vénus en 211 jours, 525 t | 387 jours, 315 t |
+| jour 121 | Vénus en 307 jours, 561 t | 419 jours, 194 t |
+| jour 240 | Vénus en 231 jours, 574 t | 275 jours, 211 t |
+| jour 360 | Vénus en 129 jours, 563 t | 194 jours, 373 t |
 
-Vénus reste ouverte du jour 40 au jour 380 environ, puis se ferme jusque vers le jour 640. Mars y gagne aussi : la route reste ouverte un mois de plus, et s'ouvre trois mois plus tôt la fois suivante. Dans le vol joué, le pilote refait le compte à chaque tronçon, de l'endroit où il est vraiment. Parti au jour 300, un vol de 245 jours prévus est arrivé en 235.
+Vénus reste ouverte toute la première année, jusque vers le jour 470, puis se rouvre vers le jour 550. Mars y gagne aussi : la route reste ouverte un mois et demi de plus, et s'ouvre cinq mois plus tôt la fois suivante. Dans le vol joué, le pilote refait le compte à chaque tronçon, de l'endroit où il est vraiment. Avec l'ancien moteur, à fission, parti au jour 300, un vol de 245 jours prévus est arrivé en 235.
 
 **L'inclinaison.** L'orbite de Mars penche de 1,85°. Quand l'arrivée est presque à l'opposé du départ, viser droit dessus obligerait à passer par-dessus le Soleil, pour 6 km/s de plus. Le pilote part donc dans le plan de son orbite et corrige l'inclinaison en chemin, là où elle coûte peu (`transferts._dans_le_plan`).
 

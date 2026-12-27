@@ -300,7 +300,7 @@ class Flotte(unittest.TestCase):
     def test_une_epave_se_ramene_se_repare_puis_se_pilote(self):
         c = Carriere()
         type_ = next(o for o in O.AU["Terre"] if O.ORGS[o].genre == "syndicat")
-        c.choisie = json.loads(json.dumps(T._offre(c, "epave", type_)))
+        c.choisie = json.loads(json.dumps(T._offre(c, "epave", type_, ports=("Lune",))))
         c.partir()
         c.choisir(1)
         q = c.quais[0]

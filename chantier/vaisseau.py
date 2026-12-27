@@ -120,6 +120,7 @@ class Vaisseau:
                 file.extend(autour(c))
         v = cls({}, *C.GRADES[0]["cale"])
         v.etages, v.axe = C.GRADES[0]["etages"], list(TOUR)
+        v.versions = deepcopy(C.VERSIONS_DEPART)
         # Chaque tonne retarde l'arrivée : tout est en aluminium, sauf ce qui chauffe et ce qui pousse.
         materiau = lambda k: "acier" if "aluminium" not in C.TUILES[k]["materiaux"] or k in C.ACIER_DEPART else "aluminium"
         for c, type_ in cases.items():
@@ -132,6 +133,8 @@ class Vaisseau:
                 if t["lieu"] == "interieur":
                     v.placer(c, "pont", "aluminium")
                 v.placer(c, type_, materiau(type_))
+        from .procedes import appliquer  # il lit ce fichier
+        v.effets = appliquer(v, {})  # ce que donnent les composants livrés, avant toute technologie
         return v
 
     def copie(self):
