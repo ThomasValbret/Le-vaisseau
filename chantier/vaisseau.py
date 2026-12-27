@@ -20,7 +20,7 @@ MODULES = {
     "serre": ("vie", "Serre"), "soute": ("soute", "Soute"),
 }
 # Compartiments sans module du prototype : seul le nom compte.
-AUTRES_NOMS = {"archive": "Archive", "dortoir": "Quartiers", "cabine": "Cabine", "chambre_commandant": "Chambre du commandant", "poste_tir": "Centre de tir", "magasin_munitions": "Munitions", "salle_repos": "Salle de repos", "vestiaire": "Vestiaire", "cuisine": "Cuisine", "sanitaires": "Sanitaires", "carre": "Carré", "alcove": "Alcôves", "reservoir": "Réservoirs", "reservoir_gaz": "Réservoirs", "reservoir_liquide": "Réservoirs", "reserve_eau": "Survie",
+AUTRES_NOMS = {"archive": "Archive", "dortoir": "Quartiers", "cabine": "Cabine", "chambre_commandant": "Chambre du commandant", "poste_tir": "Centre de tir", "magasin_munitions": "Munitions", "salle_repos": "Salle de repos", "vestiaire": "Vestiaire", "cuisine": "Cuisine", "sanitaires": "Sanitaires", "carre": "Carré", "alcove": "Alcôves", "reservoir": "Réservoirs", "reservoir_gaz": "Réservoirs", "reservoir_liquide": "Réservoirs", "soute_charges": "Charges", "reserve_eau": "Survie",
                "atelier": "Atelier", "bouclier": "Bouclier",
                "baie_intrusion": "Équipe rouge", "navette": "Navette", "hangar": "Hangar", "armurerie": "Armurerie"}
 VOISINS = ((1, 0), (-1, 0), (0, 1), (0, -1))
@@ -266,10 +266,30 @@ class Vaisseau:
         if not tuile:
             return None
         # L'épaisseur compte, et les plaques s'ajoutent : voir pieces.py. Une coque sans plaque sert de référence.
-        reste = PI.encaisser(force, tuile, lambda m: self._matiere(m, "resistance") * self.facteur(tuile["type"], "resistance"))
+        reste = PI.encaisser(force, tuile, self._solidite(tuile))
         perte = int(reste * (1 - min(95, C.TUILES[tuile["type"]].get("resistance", 0) * self.facteur(tuile["type"], "resistance")) / 100))
         tuile["etat"] = max(0, tuile["etat"] - perte)
         return tuile
+
+    def _solidite(self, tuile):
+        """resistance(matériau) pour cette tuile, technologies comprises."""
+        return lambda m: self._matiere(m, "resistance") * self.facteur(tuile["type"], "resistance")
+
+    def protection(self, c):
+        """Part d'un coup, sur 1000, que la paroi de cette case épargne à ce qu'elle couvre : voir pieces.protection."""
+        tuile = self.cases[c]["structure"]
+        return PI.protection(tuile, self._solidite(tuile))
+
+    def coques(self):
+        return sorted(k for k, d in self.cases.items() if d["structure"] and d["structure"]["type"] == "coque")
+
+    def entrees(self, c):
+        """Les parois devant cette case : ses cases de coque les plus proches, étages compris."""
+        return sorted(self.coques(), key=lambda k: (ecart(k, c), k))[:PI.ENTREES]
+
+    def couvre(self, c):
+        """Les machines vitales que cette case de coque protège."""
+        return sorted({C.TUILES[t["type"]]["nom"] for k, t in self.tuiles() if t["type"] in PI.VITAUX and c in self.entrees(k)})
 
     # --- Lecture --------------------------------------------------------------
     def tuiles(self):

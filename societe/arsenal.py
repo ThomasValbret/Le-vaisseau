@@ -19,7 +19,13 @@ REGIMES = {  # nom, technologies dont l'une suffit pour un programme, mois de pr
     "antimatiere": ("charges à antimatière", ("arme_antimatiere",), 84, 95, 0.8),
     "relativiste": ("projectiles relativistes", ("projectiles_relativistes",), 72, 85, 0.6),
     "autonome": ("armes qui tuent sans demander", ("decision_machine",), 24, 55, 0.12),
+    "chimique": ("armes chimiques", ("missiles_chimiques",), 18, 70, 0.08),
+    "biologique": ("armes biologiques", ("genie_microbien",), 36, 90, 0.35),
 }
+# Interdites partout, et pourtant répandues dans la Ceinture : on y vit sous coque, et un poison y vaut une flotte.
+REPANDUS = ("chimique", "biologique")
+CEINTURE = 0.45          # part des organisations de la Ceinture qui en détiennent au départ
+AVOUE = 0.2              # part de celles qui ne s'en cachent pas
 VOIES = {  # ce que chaque voie laisse derrière elle
     "autorisation": "au grand jour, retirée si l'on en fait mauvais usage", "partage": "couvert par un traité, sous le contrôle de l'allié", "parrain": "en secret, contre une dette que l'on vous rappellera",
     "vol": "en secret, et le propriétaire cherchera", "programme": "bâti soi-même, en des années", "heritage": "détenu depuis toujours",
@@ -216,6 +222,10 @@ def nouveau(s, m, r):
     for o in etats[:6]:
         if "desarmement" not in s["orgs"][o].get("politiques", ()) and (r.random() < 0.6 or o == etats[0]):
             s["armes"]["detenteurs"]["nucleaire"][o] = {"voie": "heritage", "aupres": None, "depuis": -r.randint(600, 2400), "secret": r.random() < 0.15}
+    for o in sorted(au(s, "Ceinture")):
+        for g in REPANDUS:
+            if s["orgs"][o]["culture"]["vie"] < 20 and r.random() < CEINTURE:
+                s["armes"]["detenteurs"][g][o] = {"voie": "programme", "aupres": None, "depuis": -r.randint(12, 240), "secret": r.random() > AVOUE}
 
 
 def _sait_faire(s, o, regime, monde):

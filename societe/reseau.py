@@ -17,6 +17,7 @@ from technologies.monde import DIFFUSION
 from technologies.monde import LIEUX as PORTS
 
 from . import arsenal as W
+from . import sillages as SI
 from . import communautes as C
 from . import doctrines as DO
 from . import depeches as D
@@ -160,6 +161,7 @@ def nouveau(m, monde=None):
     s["programmes"] = PG.former(s)
     Q.nouveau(s, m, r, monde)
     W.nouveau(s, m, r)
+    SI.etat(s)
     for _ in range(30):  # assez de voyages passés pour que des témoins existent
         _voyager(s, m, [])
     s["population"] = {l: float(x[1]) for l, x in LIEUX.items()}
@@ -573,6 +575,7 @@ def avancer(s, m, monde=None, lieu=None):
     Q.avancer(s, m, r)
     C.avancer(s, m, r)
     W.avancer(s, m, r, monde)
+    SI.avancer(s, m)
     M.avancer(s, m, r)
     SV.avancer(s, m)
     O.avancer(s, m, r)

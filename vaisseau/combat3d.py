@@ -13,6 +13,7 @@ from .pesee import Pesee
 from .sauvegarde import TUILE_DU_MODULE,METIERS,PROFANE,equiper,est_du_module
 from .arsenal import permis,choisir_tourelles
 from .regards import equipement
+from . import scenario as S
 from chantier.spatial3d import G,ZERO,qrot,unit,dot,cross,sub,add,mul,norme
 from chantier.personnes import au_combat, de
 from chantier import bord3d as B3
@@ -20,6 +21,7 @@ from chantier import capacites3d as CAP
 from chantier import liaisons as CO
 from chantier import machines as M
 from chantier import munitions as MU
+from chantier import pieces as PI
 from chantier import propulsions as PR
 from chantier import sante as SANTE
 from objets.atelier import Plan
@@ -170,6 +172,7 @@ class Combat3D(Bataille):
             self._impacts_portes = 0
             B3.suivre_vol(carriere, 0.0)              # la coque prend sa place dans le système avant que l'on compte les distances
         self.origine=s.vol.position;self.temps_origine=s.vol.temps
+        self._parois_dites = {}           # {module: dizaine de % déjà annoncée}, pour ne pas le redire à chaque obus
         self.ex=unit(qrot(s.vol.attitude,s.plan.axe))
         ref=(0,0,1) if abs(self.ex[2])<.9 else (0,1,0)
         self.ey=unit(cross(ref,self.ex))
@@ -309,6 +312,28 @@ class Combat3D(Bataille):
         self.p.modules[module]=self._module(module)
         self._noter(f"{cause} : {module}, état {self.p.modules[module]/10:.0f} %.")
 
+    def _portes(self, module):
+        v = self.carriere.c.vaisseau
+        return [ou for k, t in v.tuiles() if est_du_module(t["type"], module) for ou in v.entrees(k)]
+
+    def _doublure(self, module):
+        if getattr(self.carriere, "c", None) is None or not (portes := self._portes(module)):
+            return 0
+        return sum(PI.arrete_eclats(self.carriere.c.vaisseau.cases[ou]["structure"]) for ou in portes) // len(portes)
+
+    def _paroi(self, module):
+        """Les parois devant la machine visée comptent : leur matière, leur état et leurs plaques, en moyenne sur ses entrées."""
+        c = getattr(self.carriere, "c", None)
+        if c is None:
+            return super()._paroi(module)
+        v = c.vaisseau
+        portes = self._portes(module)
+        n = sum(map(v.protection, portes)) // len(portes) if portes else 0
+        if n >= 100 and self._parois_dites.get(module) != n // 100:
+            self._parois_dites[module] = n // 100
+            self._noter(f"Coque renforcée ({S.MODULES[module]}) : elle retient {n // 10} % de plus qu'une coque nue.")
+        return n
+
     def _porter_module(self, module, perte, cause):
         """Le module touché perd tout de suite la capacité de ses tuiles et de ses machines."""
         c = self.carriere.c
@@ -354,7 +379,7 @@ class Combat3D(Bataille):
                 v.sante=max(0.,v.sante-perte_pts/1000)
                 if v.sante<=0:v.tache="décédé"
             if carriere is not None and perte_pts:
-                self._blesser(n, perte_pts, q["sante"] == 0)
+                self._blesser(n, perte_pts, q["sante"] == 0, self._atteintes.pop(u, None))
         for x,u in zip(self.montures,self.ids_montures):
             if u in s.machines:
                 m=s.machines[u];m.objet.etat=max(0,m.objet.etat-max(0,self._avant_montures[x["id"]]-x["etat"]))
@@ -382,9 +407,9 @@ class Combat3D(Bataille):
         for _,texte in self.journal[self._vu_journal:]:s.noter(texte)
         self._vu_journal=len(self.journal)
 
-    def _blesser(self, nom, perte, mort):
+    def _blesser(self, nom, perte, mort, famille=None):
         from vaisseau.campagne import _soigner
-        _, lignes = _soigner(self.carriere.c, {nom: (perte, mort)}, f"combat|{getattr(self, 'identifiant', self.t)}|{self.t}")
+        _, lignes = _soigner(self.carriere.c, {nom: (perte, mort)}, f"combat|{getattr(self, 'identifiant', self.t)}|{self.t}", famille)
         if mort:
             if nom not in self._morts_combat:
                 self._morts_combat.append(nom)

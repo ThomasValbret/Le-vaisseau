@@ -17,6 +17,10 @@ PLAQUE = TEXTE["blindage"]["plaque"]
 FACE = 4.0                 # m² d'une paroi de case
 EPAISSEUR_COQUE = C.TUILES["coque"]["volume"] / FACE   # la référence des chocs : une coque d'avant garde sa résistance
 MM = (10, 200)             # épaisseurs d'une plaque de blindage, en millimètres
+COQUE_NUE = ("aluminium", 1.0)   # la coque de La Parole : les dégâts du catalogue d'armes la comptent déjà
+VITAUX = ("reacteur", "reacteur_fission", "recycleur", "pilotage", "transmissions", "medical")   # ce qu'un coup au but cherche derrière la coque
+ENTREES = 6                # parois comptées devant une machine : les cases de coque les plus proches
+DOUBLURE = {"mm": 20, "conductivite": .04, "arrete": 800}   # feutre d'aramide derrière chaque plaque : il isole, et retient 8 éclats sur 10. Sa masse, sous 3 % de la plaque d'acier de 100 mm, n'est pas comptée
 FILM = 5.0                 # W/m²/K entre l'air et une paroi
 # Clés de TUILES qui sont une contenance, et ce qu'elles contiennent.
 CONTIENT = {"eau": "eau", "oxygene": "oxygene", "rations": "rations", "missiles": "missiles", "antimissiles": "antimissiles", "leurres": "leurres",
@@ -99,7 +103,7 @@ def blindage(materiau, mm):
     volume = FACE * mm / 1000
     return Fiche(id="plaque", nom=f"Blindage, {matiere['nom'].lower()}, {mm} mm", genre="blindage", fonction=PLAQUE["fonction"], masse=volume * matiere["densite"] * 1000,
                  volume=volume, froid=PLAQUE["froid"], chaud=min(PLAQUE["chaud"], m["chaud"]), tenue=m["tenue"], resistance=float(matiere["resistance"]),
-                 transmission=conduire([(materiau, mm / 1000)]), materiau=materiau, exige=(matiere["techno"],) if matiere["techno"] else (), propre={"epaisseur_mm": mm})
+                 transmission=isoler(conduire([(materiau, mm / 1000)])), materiau=materiau, exige=(matiere["techno"],) if matiere["techno"] else (), propre={"epaisseur_mm": mm})
 
 
 def objet(id_):
@@ -128,15 +132,35 @@ def encaisser(force, tuile, resistance):
     return traverser(force, couches(tuile, resistance))
 
 
+def protection(tuile, resistance):
+    """Part d'un coup, sur 1000, que cette paroi épargne à ce qu'il y a derrière, en plus d'une coque nue d'aluminium.
+
+    Une paroi abîmée s'amincit d'autant : percée, elle ne protège plus."""
+    reste = traverser(1.0, [(r, e * tuile["etat"] / 1000) for r, e in couches(tuile, resistance)])
+    nue = traverser(1.0, [(C.MATERIAUX[COQUE_NUE[0]]["resistance"], COQUE_NUE[1])])
+    return max(0, round(1000 * (1 - reste / nue)))
+
+
 def conduire(epaisseurs, surface=FACE):
     """W/K à travers des couches [(matériau, mètres)], avec l'air de chaque côté."""
     return surface / (2 / FILM + sum(e / MATIERES[m]["conductivite"] for m, e in epaisseurs))
 
 
+def isoler(w):
+    """W/K d'une paroi une fois la doublure antiéclat posée derrière sa plaque."""
+    return 1 / (1 / w + DOUBLURE["mm"] / 1000 / DOUBLURE["conductivite"] / FACE)
+
+
+def arrete_eclats(tuile):
+    """Chance, sur 1000, que la doublure de cette paroi retienne un éclat. Sans plaque, il n'y en a pas."""
+    return DOUBLURE["arrete"] * tuile["etat"] // 1000 if tuile.get("blindage") else 0
+
+
 def paroi(tuile):
     """W/K que laisse passer cette paroi, blindage compris."""
     b = tuile.get("blindage")
-    return conduire([(tuile["materiau"], C.TUILES[tuile["type"]]["volume"] / FACE)] + ([(b["materiau"], b["mm"] / 1000)] if b else []))
+    w = conduire([(tuile["materiau"], C.TUILES[tuile["type"]]["volume"] / FACE)] + ([(b["materiau"], b["mm"] / 1000)] if b else []))
+    return isoler(w) if b else w
 
 
 def parois(v, cases):

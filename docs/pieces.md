@@ -58,6 +58,8 @@ En route, aucun chiffre : quelqu'un vient dire où l'on gèle et où l'on étouf
 
 L'épaisseur compte autant que le matériau. Une coque sans plaque encaisse comme avant ; une cloison, un pont ou une porte protègent moins. Les plaques s'ajoutent à la paroi, de 10 à 200 mm, et pèsent dans la masse et l'équilibre du vaisseau. `blinder X,Y,ÉTAGE [X,Y,ÉTAGE] [matériau] [mm]` les commande ; `0` les démonte.
 
+**En combat, la coque protège ce qu'elle couvre.** Chaque machine a devant elle ses six cases de coque les plus proches. Ce que ces parois arrêtent de plus qu'une coque nue d'aluminium est épargné à la machine. Une paroi abîmée protège moins, une paroi percée plus du tout. La fiche d'une case de coque dit ce qu'elle épargne et ce qu'il y a derrière. Chaque plaque a une doublure de 20 mm qui isole et retient huit éclats sur dix ; sa masse n'est pas comptée.
+
 ## Les tenues d'EVA
 
 La Parole en a quatre. Quand l'air tue, ceux qui peuvent en atteindre une l'enfilent d'eux-mêmes, et respirent huit heures. Si le recyclage est arrêté, les mécaniciens passent d'abord. Dans une salle qui se vide, il faut une tenue à six cases au plus. Le vestiaire les recharge en deux heures, avec l'oxygène du bord.

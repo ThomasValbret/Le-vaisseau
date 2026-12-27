@@ -6,7 +6,7 @@ Rien ici ne connaît le vaisseau. Un moteur est décrit par ce qui le limite vra
   électrique  le courant est limité : pousser plus fort veut dire jeter plus lentement, et chaque ion coûte son ionisation, même jeté lentement ;
   fusion      une puissance par tonne, dont une part sert à tenir le plasma : elle pèse lourd dans un petit moteur ;
   fragments   le cœur doit d'abord atteindre sa masse critique ; en dessous, il ne marche pas ;
-  explosions  une suite de charges, une par seconde environ : plus le plateau est grand, mieux il attrape le plasma ;
+  explosions  une suite de charges, une par seconde environ : l'énergie de la charge, la part que l'on en récupère, et ce que le plateau supporte ;
   lumière     poussée = puissance / vitesse de la lumière, doublée par un miroir.
 Un « régime » est une façon de se servir du même moteur. Unités : tonnes, kN, km/s, MW, heures. MW = kN x km/s / 2.
 Les études publiées servent à vérifier (tests/test_modeles_moteurs.py), et docs/moteurs.md dit ce qui n'est qu'une hypothèse.
@@ -161,13 +161,38 @@ def _fragments(m, critique, par_tonne, rendement, ejection, hydrogene=None, dure
     return r
 
 
-def _explosions(m, reference, ejection, charge, intervalle, exposant=0.32, mini=0.0, kt=1.0, duree=240):
-    """reference : tonnes du plateau étudié. Un plateau plus large attrape une plus grande part du plasma, et le jet utile va plus vite."""
+def jet_explosion(part, dense):
+    """km/s, ramenés à toute la masse jetée. part : ce que l'on récupère de l'énergie ; dense : cette énergie, en part de m c2. Juste aussi près de la lumière."""
+    x = part * dense
+    return LUMIERE * sqrt(x * x + 2 * x * (1 - dense))
+
+
+def _explosions(m, reference, recup, energie, charge, intervalle, chaleur, structure, exposant=0.32, plaque=1e9, kt_mini=0.0, mini=0.0, duree=240.0, allumage=5.0, plafond=0.9):
+    """recup : part de l'énergie que renvoie un plateau de « reference » tonnes ; un plus large en attrape davantage. energie : J par kilo de charge, enveloppe comprise.
+    charge : kilos par coup. chaleur : MW d'explosion que supporte une tonne de plateau. structure : kN par tonne. plaque : km/s au-delà desquels le plasma ronge la surface.
+    Une charge trop vive se leste : la même énergie jette plus de masse, moins vite, et pousse plus fort. Trop forte pour le plateau, elle se fait plus petite, puis plus rare."""
     if m < mini:
         return []
     taille = m / reference
-    v, kg = ejection * taille ** exposant, charge * taille
-    return [Regime("une charge après l'autre", kg * v / intervalle, v, duree, 5, puissance=kt * taille * 4.184e6 / intervalle, impulsions={"kg": kg, "secondes": intervalle, "kt": kt * taille})]
+    part = min(plafond, recup * taille ** (2 * exposant))
+    coup, pause = charge * taille * energie, intervalle                       # J, secondes
+    coup = min(coup, chaleur * m * 1e6 * pause)
+    if coup < kt_mini * 4.184e12:
+        coup = kt_mini * 4.184e12
+        pause = max(pause, coup / (chaleur * m * 1e6))
+    dense, r = energie / (LUMIERE * 1000) ** 2, []
+    nu = max(1.0, (jet_explosion(part, dense) / plaque) ** 2)
+    for lest in (1, 10, 100, 1000):
+        v = jet_explosion(part, dense / nu / lest)
+        kg, ecart = coup / energie * nu * lest, pause
+        f = kg * v / ecart
+        if f > structure * m:
+            f, ecart = structure * m, kg * v / (structure * m)                # les amortisseurs n'en supportent pas plus : on espace les coups
+        if r and f < 1.05 * r[-1].poussee:
+            break
+        nom = "une charge après l'autre" if lest == 1 else f"charges lestées {lest} fois"
+        r.append(Regime(nom, f, v, duree, allumage, puissance=coup / ecart / 1e6, impulsions={"kg": kg, "secondes": ecart, "kt": coup / 4.184e12}))
+    return r
 
 
 def _sel(m, par_tonne, ejection, tenue, duree):
@@ -293,9 +318,9 @@ _p("moteur_fragments", "hydrogene", "Hydrogène dans les éclats", "postcombusti
 
 _p("moteur_sel", "vingt", "Sel à 20 %", None, _sel, "étude", "De l'eau et du sel d'uranium explosent sans arrêt derrière la tuyère. Rien ne limite la puissance, sinon ce que la structure encaisse.", par_tonne=392, ejection=66, tenue=0.2, duree=1)
 
-_p("plateau_impulsion", "plaque", "Plaque et amortisseurs", None, _explosions, "étude", "Une charge d'un kilotonne toutes les 0,86 seconde derrière une plaque. Des milliers de charges, pas une : la plaque recule, les amortisseurs lissent.", reference=91, ejection=18.1, charge=166, intervalle=0.86, mini=35)
-_p("plateau_impulsion", "champ", "Explosions serrées par le champ", "mini_impulsions", _explosions, "hypothèse", "Un champ magnétique comprime des charges minuscules et reçoit le plasma à la place de la plaque : petites secousses, petit moteur.", {"usure": -40}, reference=199.6, ejection=93, charge=6.9, intervalle=1.0, mini=40, kt=0.08)
-_p("plateau_impulsion", "meduse", "Voile à explosions", "meduse", _explosions, "hypothèse", "La charge explose devant, dans une voile immense qui tire le vaisseau par des câbles. Longue course, peu de secousses, un jet très rapide.", {"resistance": -40}, reference=92, ejection=500, charge=20, intervalle=5.0, exposant=0.2, mini=20, kt=1.5)
+_p("plateau_impulsion", "plaque", "Plaque et amortisseurs", None, _explosions, "étude", "Une charge d'un kilotonne toutes les 0,86 seconde derrière une plaque. Des milliers de charges, pas une : la plaque recule, les amortisseurs lissent.", reference=91, recup=0.0065, energie=2.52e10, charge=166, intervalle=0.86, chaleur=53463, structure=40, plaque=75, mini=35)
+_p("plateau_impulsion", "champ", "Explosions serrées par le champ", "mini_impulsions", _explosions, "hypothèse", "Un champ magnétique comprime des charges minuscules et reçoit le plasma à la place de la plaque : petites secousses, petit moteur.", {"usure": -40}, reference=199.6, recup=0.0891, energie=4.85e10, charge=6.9, intervalle=1.0, chaleur=1677, structure=8, mini=40)
+_p("plateau_impulsion", "meduse", "Voile à explosions", "meduse", _explosions, "hypothèse", "La charge explose devant, dans une voile immense qui tire le vaisseau par des câbles. Longue course, peu de secousses, un jet très rapide.", {"resistance": -40}, reference=92, recup=0.398, energie=3.138e11, charge=20, intervalle=5.0, exposant=0.2, chaleur=13643, structure=22, mini=20)
 
 _p("voile_fragments", "voile", "Voile et uranium", None, _voile_fragments, "étude", "Des antiprotons tombent sur une toile doublée d'uranium ; les éclats qui partent d'un côté poussent l'autre.")
 

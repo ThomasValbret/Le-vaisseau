@@ -6,6 +6,7 @@ from pathlib import Path
 
 from societe import ecrans as E
 from societe import reseau as SO
+from societe import sillages as SI
 from societe.catalogue import FACTION, OU, org
 from objets import configurations as CF
 from technologies import filiere as FI
@@ -121,6 +122,7 @@ SERVIR    missions | accepter N | renoncer    ce que ce port propose, au lieu de
           depasser G                          autorise G de plus que la limite de l'IA de bord, à vos risques
           moteurs | regler MOTEUR RÉGLAGE     poussée, sobriété, durée, allumage
           procedes [tout] | procede MOTEUR NOM  la même pièce, une autre façon de pousser
+          sillages                 où les vols à explosions sont proscrits, et depuis quand
           versions [PIECE] | version PIECE COMPOSANT CHOIX  ses composants : aimants, ergol, turbine
           partir | 1, 2, 3                    part en mission, puis répond aux évènements
           sortie                              une journée de réparations dans l'espace, en mission
@@ -464,6 +466,11 @@ def _vol(p):
     return f"{PR.PROPULSIONS[p['moteur']]['nom']}{regime}, {PR.ALLURES[p['allure']]['nom'].lower()}{lance} : {jours}, {_tonnes(p)}, {_g(p['acceleration'])}{corps}"
 
 
+def _proscrit(c, m, p):
+    zones = PR.infraction(c, m, p["moteur"], p.get("appoint"))
+    return f", PROSCRIT {SI.dire(zones)}" if zones else ""
+
+
 def ecran_vol(c):
     if c.mission:
         p = c.mission["plan"]
@@ -491,7 +498,7 @@ def ecran_vol(c):
         lignes.append(f"{nav} recommande {_vol(rapide)}. Le choix reste le vôtre.")
     elif nav:
         lignes.append(f"{nav} n'a pas de trajet plus court que celui retenu.")
-    lignes += [f" {'>' if memes(p) else ' '} {p['moteur'] + ' ' + p['allure']:24} {_vol(choisi if memes(p) else p)}" + (", bridée pour l'équipage" if p["bridee"] else "") for p in tous if not p["refus"]]
+    lignes += [f" {'>' if memes(p) else ' '} {p['moteur'] + ' ' + p['allure']:24} {_vol(choisi if memes(p) else p)}" + (", bridée pour l'équipage" if p["bridee"] else "") + _proscrit(c, m, p) for p in tous if not p["refus"]]
     ouverts, fermes = {p["moteur"] for p in tous if not p["refus"]}, {}
     for p in sorted(tous, key=lambda p: len(p["refus"] or "")):
         if p["moteur"] not in ouverts or p["allure"] == "voile_frein" and p["refus"]:
@@ -617,6 +624,9 @@ def ecran_fiche(c, coord):
     lignes[1] = f"État {t['etat'] // 10} %, version {PI.version(t)}. " + lignes[1]
     if t.get("blindage"):
         lignes += PI.decrire(PI.blindage(**t["blindage"]))
+    if t["type"] == "coque":
+        derriere = c.vaisseau.couvre(coord)
+        lignes.append(f"En combat, épargne {c.vaisseau.protection(coord) // 10} % d'un coup de plus qu'une coque nue d'aluminium. Derrière : {', '.join(derriere).lower() or 'rien de vital'}.")
     lignes += IV.histoire(c, t)
     return "\n".join(lignes)
 
@@ -659,6 +669,8 @@ def executer(c, ligne):
         if cmd == "procede":
             PCD.changer(c, argument().lower(), args[1].lower() if len(args) > 1 else "")
             return c, ecran_moteurs(c), True
+        if cmd == "sillages":
+            return c, SI.ecran(c.societe), False
         if cmd == "versions":
             return c, PCD.ecran_versions(c, args[0].lower() if args else None), False
         if cmd == "version":

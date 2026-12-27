@@ -12,7 +12,9 @@ Rien ne dépasse la lumière : pousser plus longtemps rapproche de c sans l'atte
 from math import asinh, ceil, exp, inf, log, sinh, sqrt
 
 from societe import arsenal as AR
+from societe import sillages as SI
 from societe import orbites as O
+from societe.catalogue import FACTION
 
 from . import acceleration as AC
 from . import contenu as C
@@ -29,6 +31,7 @@ from . import parois as PA
 from . import procedes as PCD
 from . import puits as PU
 from . import transferts as TF
+from . import versions as V
 from .spatial3d import norme
 from .vaisseau import SEUIL_MARCHE, Interdit
 
@@ -37,6 +40,7 @@ UA = 1.496e11
 JOUR = 86400
 LUMIERE = 299792458.0
 STRUCTURE = 30 * G      # ce que supporte une coque sans personne dedans
+PROSCRIT = 15           # relations perdues, auprès de chaque gouvernement concerné, pour un vol à explosions là où une loi le proscrit
 MARGE = 0.9             # part du carburant que l'allure « reserves » accepte de brûler
 
 ALLURES = {
@@ -71,7 +75,7 @@ PROPULSIONS = {
     "voile_laser": {"nom": "Voile laser", "tuiles": ("voile_laser",), "allures": ("continue", "derive", "voile_frein", "relais", "survol"), "ports": LASERS},
     "pulsee": {"nom": "Fusion pulsée", "tuiles": ("moteur_pulse",), "allures": THERMIQUE},
     "sel": {"nom": "Eau salée nucléaire", "tuiles": ("moteur_sel",), "allures": ("rapide", "continue", "derive", "reserves"), "sale": 5},
-    "explosions": {"nom": "Explosions extérieures", "tuiles": ("plateau_impulsion",), "allures": ("continue", "derive", "reserves"), "sale": 6, "titre": "nucleaire", "appoint": True},
+    "explosions": {"nom": "Explosions extérieures", "tuiles": ("plateau_impulsion",), "allures": ("continue", "derive", "reserves"), "sale": 6, "charge": "plateau_impulsion", "appoint": True},
     "voile_fragments": {"nom": "Voile à fragments de fission", "tuiles": ("voile_fragments",), "allures": ("continue", "longue_derive")},
     "photons": {"nom": "Laser à photons recyclés", "tuiles": ("miroir_photons",), "allures": ("continue", "relais"), "ports": LASERS},
     "faisceau": {"nom": "Voile magnétique poussée par faisceau", "tuiles": ("magnetovoile",), "allures": ("relais", "voile_frein"), "ports": LASERS, "frein": True},
@@ -401,6 +405,25 @@ def _panne(c, moteur):
     return f"il faut : {C.TUILES[manque]['nom'].lower()}" if manque else "l'énergie manque" if not M.alimentation(c.vaisseau, types) else "la tuyère est bouchée"
 
 
+def titre_exige(c, x):
+    """Le régime d'armes dont relèvent les charges que cette propulsion fait exploser, ou None : une charge chimique n'en demande aucun."""
+    return V.TITRES.get(PCD.choix(c.vaisseau, x["charge"])["charge"]) if "charge" in x else None
+
+
+def infraction(c, mission, moteur, appoint=None, trajet=None):
+    """Les zones où une loi proscrit ce vol, et que l'on traverserait quand même : [] si tout est permis. Un appoint ne sert qu'au départ.
+    trajet : [(jour, place en mètres autour du Soleil), ...] pour une route par étapes ; sinon, les deux ports de la mission. En mots : SI.dire(zones)."""
+    s, martien = c.societe, c.allegeance.get("camp") == "Mars"
+    if "orgs" not in s:
+        return []
+    de, vers = mission.get("de", c.lieu), mission.get("vers", c.lieu)
+    r = []
+    for k, lieux in ((moteur, (de, vers)), (appoint, (de,))):
+        if k and titre_exige(c, PROPULSIONS[k]):
+            r += [z for z in SI.proscrites(s, lieux, martien, trajet if k == moteur else None) if z not in r]
+    return r
+
+
 def _refus(c, mission, x, allure, vitesse=0.0):
     if "ports" in x:
         bouts = [mission.get("de", c.lieu)] + [mission.get("vers", c.lieu)] * (allure in ("continue", "derive"))
@@ -408,8 +431,9 @@ def _refus(c, mission, x, allure, vitesse=0.0):
             return "il faut un émetteur " + ("au départ" if len(bouts) == 1 else "aux deux bouts")
     if "route" in x and {mission.get("de"), mission.get("vers")} != set(x["route"]) or "route" in x and "troncons" in mission:
         return "la piste ne relie que {} et {}".format(*x["route"])
-    if "titre" in x and not AR.titre(c.societe, "Parole", x["titre"]):
-        return "il faut un titre pour détenir des charges nucléaires"
+    titre = titre_exige(c, x)
+    if titre and not AR.titre(c.societe, "Parole", titre):
+        return "il faut un titre pour détenir des charges " + {"nucleaire": "nucléaires", "antimatiere": "à antimatière"}[titre]
     exige = ALLURES[allure].get("exige")
     if x.get("frein") and exige == "voile_magnetique":
         exige = None
@@ -797,7 +821,7 @@ def _heures(h):
 
 def appoints(c):
     """Ce qui peut lancer le vaisseau au départ."""
-    return [k for k in moteurs(c.vaisseau) if PROPULSIONS[k].get("appoint") and ("titre" not in PROPULSIONS[k] or AR.titre(c.societe, "Parole", PROPULSIONS[k]["titre"]))]
+    return [k for k in moteurs(c.vaisseau) if PROPULSIONS[k].get("appoint") and (not (t := titre_exige(c, PROPULSIONS[k])) or AR.titre(c.societe, "Parole", t))]
 
 
 
@@ -818,7 +842,8 @@ def plan(c, mission, etapes=True):
     vite = min((p["jours"] for p in tous if p["moteur"] == route and not p["refus"]), default=inf)
     trop = min(c.autonomie(mission) / 2, 1.5 * vite)
     simple = [p for q in habitude for p in tous if (p["moteur"], p["allure"]) == (route, q) and (q in ("continue", "rapide") or p["jours"] <= trop)]
-    p = next(iter([*(p for p in [*voulu, *simple, *tous] if not p["refus"]), *voulu, *(p for p in tous if p["moteur"] == route), *tous]), None)
+    permis = [p for p in tous if not infraction(c, mission, p["moteur"])]     # l'équipage ne propose pas de lui-même un vol proscrit
+    p = next(iter([*(p for p in [*voulu, *simple, *permis, *tous] if not p["refus"]), *voulu, *(p for p in tous if p["moteur"] == route), *tous]), None)
     if p and appoint in appoints(c) and appoint != p["moteur"] and not p["orbite"]:
         p = _accelere(p, c, appoint, limite(c, mission))
     return p
@@ -873,9 +898,21 @@ def efforts(plan, debut, fin):
     return r
 
 
+def _enfreindre(c, p):
+    """Rien n'empêche de voler aux explosions là où c'est proscrit. Une fois par voyage, on le paie auprès de ceux qui ont voté la loi."""
+    fautes = infraction(c, c.mission["contenu"], p["moteur"], p.get("appoint")) if c.mission and not c.mission.get("proscrit") else []
+    if fautes:
+        c.mission["proscrit"] = fautes
+        fachees = [f for f in H.LE if f in {FACTION.get(z, "ONU") for z in fautes} | {"ONU"}]
+        for f in fachees:
+            c.relations[f] -= PROSCRIT
+        c.noter(f"Vous volez aux explosions là où une loi le proscrit : {SI.dire(fautes)}. {-PROSCRIT} auprès de {', '.join(H.LE[f] for f in fachees)}.")
+
+
 def partir(c, p):
     """Ce que le départ coûte : un jet radioactif se voit du port, et une forte poussée fatigue."""
-    sale = sum(PROPULSIONS[k].get("sale", 0) for k in (p["moteur"], p.get("appoint")) if k)
+    sale = sum(PROPULSIONS[k].get("sale", 0) for k in (p["moteur"], p.get("appoint")) if k and not ("charge" in PROPULSIONS[k] and not titre_exige(c, PROPULSIONS[k])))
+    _enfreindre(c, p)
     if sale:
         f = C.LIEUX[c.lieu]["faction"]
         c.relations[f] -= sale
@@ -1093,6 +1130,7 @@ def virer(c, moteur, allure, discret=False):
     p["vol"] = passe + [{**t, "phases": [ralentir(x) for x in t["phases"]]} for t in loins]
     p["pousse"] = caracteristiques(c, moteur)["poussee"]
     m["plan"], retard = p, _decaler(c, p["jours"])
+    _enfreindre(c, p)
     for k in ("arrivee", "porte", "etape", "longue"):   # le pilote recalcule sa route
         (c.vie.get("solaire") or {}).pop(k, None)
     m["effort"] = situer(p, m["jours"])["effort"]

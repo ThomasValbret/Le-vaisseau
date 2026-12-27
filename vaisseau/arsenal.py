@@ -4,12 +4,15 @@ Le catalogue parle en kilowatts et en points ; la bataille en millièmes de vais
 """
 
 from functools import lru_cache
-from math import ceil, sqrt
+from math import ceil, sqrt, pi
 
 from objets import armes as A
 from objets.catalogue import OBJETS
 from objets.munitions import G, JET, TOURNER, VOL
 
+EXPANSION = 2.5          # km/s : à quoi s'écartent les gaz et les éclats d'une charge chimique
+SILHOUETTE = 160.0       # m² qu'un vaisseau offre au nuage
+FUSEE = (-.1, 2.0)       # ms : l'erreur de la fusée, d'un dixième de milliseconde trop tard à deux trop tôt. Choix d'équilibre
 DEGATS, MISSILE = .35, .62     # millièmes de vaisseau par point de dégâts : armes pointées, têtes de missiles
 CHAUFFE = .45                  # millièmes de chaleur par kilowatt, en deux minutes de tir continu
 PLACE = 7000                   # kg qu'une tuile de tourelle porte ; une arme plus lourde en prend plusieurs
@@ -47,6 +50,22 @@ def elan_missile(m, vitesse):
     """Ce que valent les dégâts d'un missile à cette vitesse d'arrivée (km/s), 1 pour l'ordinaire. La moitié vient de la charge,
     l'autre de la masse sèche fois le carré de la vitesse ; au-delà du double, il traverse sans rien donner de plus."""
     return min(2.0, .5 + .5 * m.get("sec", SEC) / SEC * (vitesse / CHOC) ** 2) if m["famille"] in CONTACT else 1.0
+
+
+def eclatement(vitesse, avance):
+    """(part du nuage que nous recevons, vitesse du choc en km/s, rayon du nuage en m) pour une charge partie `avance` ms avant le contact.
+
+    Dans le vide, rien ne freine ni ne porte le souffle : gaz et éclats s'écartent à EXPANSION tout en gardant l'élan du missile.
+    vitesse : norme du vecteur entre le missile et sa cible, km/s. Partie trop tard, la charge a déjà dépassé la cible : ses éclats
+    ne reviennent que s'ils vont plus vite qu'elle ne s'éloigne, ce qui n'arrive jamais aux vitesses de croisière."""
+    if avance >= 0:
+        rayon, choc = EXPANSION * avance, vitesse
+    elif EXPANSION > vitesse:
+        choc = EXPANSION - vitesse
+        rayon = EXPANSION * vitesse * -avance / choc
+    else:
+        return 0.0, 0.0, 0.0
+    return min(1.0, SILHOUETTE / (pi * rayon * rayon)) if rayon else 1.0, choc, rayon
 
 
 def elan_obus(a, rapproche):

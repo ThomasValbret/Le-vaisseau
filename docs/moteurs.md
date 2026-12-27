@@ -16,7 +16,7 @@ En jeu :
 | Électrique | le réacteur du bord | le courant, et ce que coûte chaque ion | rien ne change, on en met plus |
 | Fusion | le plasma | les watts par kilo, dont une part sert à tenir le plasma | mieux : cette part diminue |
 | Fragments de fission | les éclats eux-mêmes | la masse critique : en dessous, il ne marche pas | beaucoup mieux |
-| Explosions | des charges jetées derrière | ce que la plaque encaisse | mieux : une plaque large attrape plus de plasma |
+| Explosions | des charges jetées derrière | l'énergie de la charge, la part récupérée, ce que la plaque encaisse | mieux : une plaque large attrape plus de plasma |
 | Voiles et faisceaux | le Soleil ou un émetteur | poussée = puissance ÷ vitesse du faisceau, deux fois | une voile solaire, oui ; dans un faisceau, non, elle partage la même lumière |
 
 Une règle vaut pour tous : **puissance du jet = poussée × vitesse du jet ÷ 2**. À puissance égale, pousser deux fois plus fort veut dire jeter deux fois moins vite, donc brûler quatre fois plus par seconde.
@@ -52,6 +52,7 @@ Le premier choix de chaque composant est le plus bas : tout chantier sait le fai
 | Ramasseur d'ergols | 27 | **cueillette** : entonnoir, paquets qui se guident (`guidage_autonome`), entonnoir magnétique (`aimants_haute_temperature`)<br>**tenue** : film d'aluminium, couches de carbone diamant (`carbone_diamant`), surface dessinée (`metamateriaux`)<br>**monture** : mâts dépliants, câbles en rotation (`nanotubes`), mâts à mémoire de forme (`materiaux_memoire`) |
 | Moteur à antimatière | 81 | **bouteille** : bobines au niobium, bobines à haute température (`aimants_haute_temperature`), bobines sans froid (`supraconducteur_ambiant`)<br>**écran** : tungstène, écran gradué (`blindage_gradue`), carbone diamant et tungstène (`carbone_diamant`)<br>**dosage** : bouffées d'un microgramme, filet continu (`piegeage_antimatiere`), noyaux bien choisis (`source_muons`) |
 | Miroir d'annihilation | 36 | **miroir** : miroir de plasma, plasma plus dense (`plasma_non_thermique`), cristal d'électrons (`superradiance`)<br>**écran** : tungstène, écran gradué (`blindage_gradue`), carbone diamant et tungstène (`carbone_diamant`)<br>**radiateurs** : panneaux rigides, pluie de gouttelettes (`gouttelettes`), ruban qui défile (`radiateur_ruban`), nappe de plasma tenue (`nappe_magnetique`) |
+| Plateau à explosions | 1440 | **charge** : fission, comme en 1962, explosif chimique, hydrogène métallique (`hydrogene_metallique`), fission allégée (`simulation_multiphysique`), fission et fusion (`fusion_inertielle`), bille de fusion pure (`cibles_fusion`), fusion allumée par antiprotons (`microfission_antiprotons`), annihilation sous écran opaque (`piegeage_antimatiere`)<br>**récupération** : ce qui tombe sur le plateau, charges dirigées (`simulation_multiphysique`), lentille magnétique (`aimants_haute_temperature`), miroir magnétique et écran opaque (`conversion_mhd`), bulle magnétique fermée (`supraconducteur_ambiant`)<br>**amortisseurs** : pistons d'acier, composite gradué (`composites_gradues`), course magnétique (`roulements_magnetiques`), câbles de nanotubes (`nanotubes`)<br>**surface** : film d'huile, paroi qui transpire (`refroidissement_sacrificiel`), nappe de plasma tenue (`nappe_magnetique`) |
 | Réacteur à fusion | 160 | **combustible** : deutérium et tritium, deutérium seul (`fusion_compacte`), deutérium et hélium 3 (`fusion_d_he3`), proton et bore (`fusion_p_bore`)<br>**conversion** : turbine à vapeur, turbine à gaz en circuit fermé (`cycle_brayton`), turbine au potassium (`turbine_potassium`), courant pris au plasma (`conversion_mhd`), conversion directe (`conversion_directe`)<br>**aimants** : bobines au niobium, bobines à haute température (`aimants_haute_temperature`), bobines sans isolant (`bobines_nues`), bobines sans froid (`supraconducteur_ambiant`)<br>**pilotage** : automates à seuils, plasma prévu par une IA (`fusion_pilotee_ia`) |
 | Réacteur à fission | 60 | **cœur** : barreaux d'uranium, cœur à caloducs (`reacteur_caloducs`), cœur rapide aux actinides (`reacteur_surcritique_actinides`), cœur en vapeur d'uranium (`coeur_vapeur`)<br>**conversion** : turbine à vapeur, turbine à gaz en circuit fermé (`cycle_brayton`), turbine au potassium (`turbine_potassium`), turbine en céramique (`turbine_ceramique`), courant pris au plasma (`conversion_mhd`)<br>**écran** : acier au bore, couches de polyéthylène (`polyethylene`), écran gradué (`blindage_gradue`) |
 | Centrale de propulsion | 60 | **cœur** : barreaux d'uranium, cœur à caloducs (`reacteur_caloducs`), cœur rapide aux actinides (`reacteur_surcritique_actinides`), cœur en vapeur d'uranium (`coeur_vapeur`)<br>**conversion** : turbine à vapeur, turbine à gaz en circuit fermé (`cycle_brayton`), turbine au potassium (`turbine_potassium`), turbine en céramique (`turbine_ceramique`), courant pris au plasma (`conversion_mhd`)<br>**écran** : acier au bore, couches de polyéthylène (`polyethylene`), écran gradué (`blindage_gradue`) |
@@ -84,6 +85,44 @@ On peut aussi monter deux moteurs différents : l'un en appoint, l'autre pour la
 ## Une explosion ou des milliers ?
 
 Des milliers. Le plateau reçoit une charge toutes les 0,86 seconde : environ 4 200 par heure de poussée. Pour chacune, la plaque recule et les amortisseurs lissent le choc. La variante « serrée par le champ » utilise des charges douze fois plus faibles, et la voile à explosions une charge toutes les cinq secondes, devant le vaisseau.
+
+## La famille Orion
+
+Trois choses décident, dans cet ordre :
+
+1. **La charge** : ce qu'un kilo contient d'énergie, enveloppe comprise.
+2. **La part récupérée** : ce que le plateau renvoie dans le bon sens. Le projet de 1962 n'en gardait que 0,65 %.
+3. **La quantité** : la soute à charges en porte 60 tonnes par pièce, en plus des 40 du plateau.
+
+Le même plateau de 94 tonnes, avec une récupération de 90 % :
+
+| Charge | Énergie par kilo | Vitesse du jet | Appui |
+|---|---|---|---|
+| Explosif chimique | 6 MJ | 3,3 km/s | calcul |
+| Hydrogène métallique | 216 MJ | 20 km/s | hypothèse |
+| Fission de 1962 | 25 GJ | 213 km/s | étude pour la charge |
+| Fission allégée | 200 GJ | 600 km/s | hypothèse |
+| Fission et fusion | 4 TJ | 2 700 km/s | hypothèse |
+| Bille de fusion pure | 100 TJ | 13 400 km/s | hypothèse |
+| Fusion allumée par antiprotons | 200 TJ | 19 000 km/s | hypothèse |
+| Annihilation sous écran | 9 000 TJ | 124 000 km/s, 0,41 fois la lumière | hypothèse |
+
+Ce que le modèle dit, et que l'on n'attendait pas forcément :
+
+- **Une bombe chimique ne bat pas un moteur chimique**, même récupérée à 90 %. L'énergie par kilo est la même, et une tuyère en garde déjà les deux tiers. Elle a un seul avantage : elle est permise partout.
+- **L'annihilation nue ne peut pas rendre 90 %** : environ quatre dixièmes partent en rayons gamma et en particules neutres, que rien ne renvoie. Il faut un écran opaque qui se change en plasma. Il pèse neuf fois ce qui s'annihile, et c'est lui qui limite la vitesse.
+- **Plus le jet est rapide, moins il pousse**, car le plateau ne supporte qu'une certaine puissance. On leste donc la charge : dix fois plus de masse, trois fois plus de poussée, trois fois moins de vitesse. Ce sont les régimes du plateau.
+- **Une plaque nue ne reçoit pas de plasma trop rapide** : au-delà de 75 km/s environ, elle s'use, et l'on doit lester. Un champ magnétique lève cette limite.
+
+Sur l'ancienne Parole, Lune-Mars à la première date : 91 jours avec de la fission allégée, un miroir magnétique et 400 tonnes de charges ; 54 jours avec 880 tonnes.
+
+### Où c'est interdit
+
+Les charges nucléaires et l'antimatière tombent sous des lois, zone par zone : la Terre, la Lune, Mars, et l'espace entre ces mondes. Rien n'est écrit d'avance : la graine rejoue les années de 2060 au début de la partie (`societe/sillages.py`). Dans deux parties sur trois environ, tout est fermé au départ ; dans une sur trois environ, l'armée martienne a une dérogation autour de Mars. Les lois changent encore pendant la partie.
+
+- `sillages` : ce qui est proscrit, et depuis quand ; l'écran `vol` marque PROSCRIT les vols concernés.
+- **Rien n'empêche de passer outre.** Cela coûte 15 points de relation auprès de l'ONU et de chaque monde concerné, une fois par voyage. L'équipage ne propose jamais un tel vol de lui-même.
+- Il faut aussi un titre pour détenir ces charges : `armurerie`. Une charge chimique ne demande ni titre ni permission.
 
 ## La taille
 
@@ -145,7 +184,7 @@ Les poussées valent pour le nombre de pièces indiqué, sans technologie d'amé
 | Moteur à fragments de fission | Hydrogène dans les éclats | 8 (au moins 3) | 48,6 N à 5 170 km/s<br>5,26 kN à 314 km/s | étude | `postcombustion_fragments` |
 | Moteur à eau salée nucléaire | Sel à 20 % | 1 | 5 610 kN à 66 km/s | étude | au départ |
 | Plateau à explosions | Plaque et amortisseurs | 4 (au moins 2) | 3 650 kN à 18,3 km/s | étude | au départ |
-| Plateau à explosions | Explosions serrées par le champ | 4 (au moins 2) | 237 kN à 73,1 km/s | hypothèse | `mini_impulsions` |
+| Plateau à explosions | Explosions serrées par le champ | 4 (au moins 2) | 237 kN à 73,1 km/s<br>751 kN à 23,1 km/s | hypothèse | `mini_impulsions` |
 | Plateau à explosions | Voile à explosions | 4 | 2 050 kN à 502 km/s | hypothèse | `meduse` |
 | Voile à fragments de fission | Voile et uranium | 1 | 178 N à 73 km/s | étude | au départ |
 | Voile solaire | Miroir mince | 1 | 4,74 N | mesuré | au départ |
