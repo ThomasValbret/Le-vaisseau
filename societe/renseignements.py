@@ -12,6 +12,7 @@ from chantier import histoire as H
 from technologies.catalogue import TECHNOS
 
 from . import arsenal as SA
+from . import entorses as EN
 from . import habitats as B
 from .catalogue import FACTION, OU, org, pluriel
 from .reseau import _doute, entente
@@ -71,6 +72,18 @@ def _dire_savoir(s, cle, v):
     return f"{_nom(s, o)} {_verbe(s, o, 'maîtrise', 'maîtrisent')} « {nom} »" if v else f"{_nom(s, o)} ne {_verbe(s, o, 'maîtrise', 'maîtrisent')} pas « {nom} »"
 
 
+def _dire_entorse(s, cle, v):
+    o, acte = cle[0], EN.dire(s, *cle[1:])
+    return f"{_nom(s, o)} {_verbe(s, o, 'passe', 'passent')} outre un interdit, en secret : {acte}" if v else f"{_nom(s, o)} {_verbe(s, o, 'respecte', 'respectent')} cet interdit : ne pas {acte}"
+
+
+def _entorses(s, m, l):
+    """Celles qui durent, et autant de soupçons sans fondement : la liste ne dit pas lesquelles sont vraies."""
+    vraies = [(x["qui"], x["sorte"], x["ref"]) for x in EN.etat(s)["cours"] if x["qui"] in s["orgs"] and org(s, x["qui"]).lieu == l]
+    autres = [(o, i["sorte"], i["ref"]) for o in sorted(o for o in s["orgs"] if org(s, o).lieu == l)[m["mois"] % 5::5] for i in EN.interdits(s, m, o)[:2]]
+    return list(dict.fromkeys(vraies + autres))
+
+
 def _sante(s, cle):
     return _cran(-s["habitats"][cle[0]].get("sante", 60), (-55, -35, -18))
 
@@ -86,6 +99,8 @@ SUJETS = {
              "existe": _arme_existe, "vrai": lambda s, m, cle: bool(SA.titre(s, *cle)), "dire": _dire_arme, "qui": lambda s, cle: [cle[0]], "ou": lambda s, cle: org(s, cle[0]).lieu},
     "programme": {"domaine": "strategique", "crans": None, "prix": 2.4, "rare": True, "candidats": lambda s, m, l: [(o, g) for g in SA.REGIMES for o in _des_maitres(s, l) if not SA.titre(s, o, g)],
                   "existe": _arme_existe, "vrai": lambda s, m, cle: "|".join(cle) in s["armes"]["programmes"], "dire": _dire_programme, "qui": lambda s, cle: [cle[0]], "ou": lambda s, cle: org(s, cle[0]).lieu},
+    "entorse": {"domaine": "politique", "crans": None, "prix": 2.0, "rare": True, "candidats": _entorses, "existe": lambda s, cle: cle[0] in s["orgs"] and EN.connu(s, *cle[1:]), "vrai": lambda s, m, cle: EN.commise(s, *cle),
+                "dire": _dire_entorse, "qui": lambda s, cle: [cle[0]], "ou": lambda s, cle: org(s, cle[0]).lieu},
     "cache": {"domaine": "strategique", "crans": None, "prix": 2.6, "rare": True, "candidats": lambda s, m, l: [(h,) for h in _habitats(s, l, True)],
               "existe": lambda s, cle: cle[0] in s["habitats"], "vrai": lambda s, m, cle: True,
               "dire": lambda s, cle, v: f"{s['habitats'][cle[0]]['nom']}, un habitat qui ne figure sur aucune carte, se trouve {OU[s['habitats'][cle[0]]['region']]}",
@@ -215,6 +230,8 @@ def reveler(s, m, note, par):
         return None
     if sujet == "arme":
         return SA.reveler(s, m, *cle, par=par)
+    if sujet == "entorse":
+        return EN.reveler(s, m, *cle, par=par)
     if sujet == "cache" and s["habitats"][cle[0]].get("secret"):
         return B.reveler_la_cache(s, m, cle[0], par)
     if sujet == "programme" and (p := s["armes"]["programmes"].get("|".join(cle))) and not p["connu"]:
