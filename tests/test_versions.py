@@ -13,7 +13,6 @@ from chantier.vaisseau import Interdit, Vaisseau
 from technologies.catalogue import TECHNOS
 
 PAROLE = {"combustible": "helium3", "conversion": "directe", "aimants": "haute_temperature"}
-RELAIS = {"plateau_impulsion"}    # ses versions sont ses charges, voir docs/moteurs.md
 
 
 def bord(type_, n=1):
@@ -36,7 +35,7 @@ def une_a_une(tuile, procede):
 
 class Catalogue(unittest.TestCase):
     def test_des_dizaines_pour_chaque_moteur(self):
-        for tuile in (set(MM.PROCEDES) | set(V.REACTEURS)) - RELAIS:
+        for tuile in (set(MM.PROCEDES) | set(V.REACTEURS)):
             self.assertGreaterEqual(V.nombre(tuile), 24, tuile)
 
     def test_chaque_option_existe_et_sert(self):
@@ -62,7 +61,7 @@ class Catalogue(unittest.TestCase):
 
     def test_la_documentation_suit(self):
         with open("docs/moteurs.md", encoding="utf-8") as f:
-            self.assertIn(PCD.tableau_versions(), f.read(), "python3 -m chantier.procedes l'imprime")
+            self.assertTrue(PCD.tableau_versions() in f.read(), "python3 -m chantier.procedes l'imprime")
 
     def test_sans_choix_rien_ne_change(self):
         for tuile, tous in MM.PROCEDES.items():
