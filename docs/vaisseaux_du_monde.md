@@ -22,7 +22,7 @@ Tous les camps suivent les mêmes règles. Deux vaisseaux diffèrent par leur m�
 
 **La refonte** tire les leçons : un cargo pillé revient mieux armé, un paquebot frappé par une épidémie revient avec plus de lits.
 
-Un vaisseau oublié six mois au port sort du registre, sauf si nous l'avons croisé. Au bout de vingt ans simulés, il en reste moins de 400, soit environ 120 ko dans la sauvegarde.
+Un vaisseau oublié plus de deux mois au port sort du registre, sauf si nous l'avons croisé. Au bout de vingt ans simulés, il en reste environ 200, soit environ 65 ko dans la sauvegarde.
 
 ## 2. Le vaisseau entier : `chantier/chantier_naval.py`
 
