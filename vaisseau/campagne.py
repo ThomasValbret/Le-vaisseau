@@ -42,6 +42,7 @@ FORCE_IMPACT = 700      # choc d'un missile sur la coque ; moitié pour les tuil
 JOURS_BRECHE = 2
 JOURS_REMORQUAGE = 20
 # Le niveau d'une grandeur, en %, donne la technologie de bord et l'IA disponibles.
+ALLEGER = 1     # suiveurs retirés aux missions en temps réel, voir tour()
 CAPTEURS = ((60, "reseau"), (20, "fusion"))
 IAS_DE_BORD = ((60, "militaire"), (10, "fret"))
 ISSUES = {"rupture": "l'adversaire renonce", "detruit": "l'adversaire est détruit", "retourne": "l'adversaire est pris à distance",
@@ -578,8 +579,10 @@ def tour(c, ligne, lire=input, ecrire=print):
         scene(c, choix, lire, ecrire)
     elif choix:
         m, but = c.mission["contenu"], OBJECTIFS[choix["combat"]]
-        force, escorte = c.etape().get("force", renfort(m)), m.get("escorte", 0)
-        if escorte and hasattr(lire, "bataille"):    # chacun est là pour de vrai, et l'on ne sait pas d'avance qui est qui
+        tempsreel = hasattr(lire, "bataille")
+        # En temps réel, un suiveur de moins que le niveau de l'offre n'en donne : à la vitesse où vont les vrais missiles, un groupe est bien plus dur à défaire.
+        force, escorte = c.etape().get("force", max(0, renfort(m) - ALLEGER * tempsreel)), m.get("escorte", 0)
+        if escorte and tempsreel:    # chacun est là pour de vrai, et l'on ne sait pas d'avance qui est qui
             passe = tirage(c.graine, "passant", c.jour) % 3 == 0
             combat = engager(c, but["adversaire"], lire, renfort=force, allies=("escorteur",) * escorte, neutres=(passant(c),) if passe else (), **but["options"])
         else:

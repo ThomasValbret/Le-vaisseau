@@ -59,6 +59,7 @@ from . import propulsions as PR
 from . import relations as R
 from . import renseignement as RE
 from . import savoir as S
+from . import tirs as TI
 from . import travaux as T
 from . import vie as V
 from .missions import COURRIERS, MISSIONS
@@ -265,6 +266,7 @@ class Carriere:
         IV.journee(self)
         INS.jour(self)
         CV.jour(self)
+        TI.jour(self)
 
     def dossier(self, nom=""):
         """Ce que le capitaine peut lire sur quelqu'un : jamais sa confiance ni ses liens."""

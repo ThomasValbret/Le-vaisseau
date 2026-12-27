@@ -15,7 +15,7 @@ from .arsenal import PROPRE, _missile, inscrire
 
 PIECES_MAX = 20
 MODELES_MAX = 12
-RAYONS = {"places": "Corps", "poussee": "Moteurs", "degats": "Charges", "canal": "Nez", "ergols": "Réservoirs"}     # le premier qui convient ; sinon, équipement
+RAYONS = {"places": "Corps", "etage": "Étages", "poussee": "Moteurs", "degats": "Charges", "canal": "Nez", "ergols": "Réservoirs"}     # le premier qui convient ; sinon, équipement
 
 
 def cle(pieces):
@@ -68,6 +68,12 @@ def apres_combat(armement, soute):
         armement["soute"] = {k: n for k, v in armement["soute"].items() if (n := min(v, soute.get(k, 0)) if k.startswith(PROPRE) else v)}
 
 
+def _unique(id_):
+    """Un seul corps, un seul moteur, une seule charge : le nouveau remplace l'ancien. Les étages, eux, s'ajoutent."""
+    v = OBJETS[id_].valeurs
+    return None if "etage" in v else next((k for k in ("places", "poussee", "degats") if k in v), None)
+
+
 # --- La table à dessin ----------------------------------------------------------------
 def dessiner(plan, faire, d, sues, titres=()):
     """Une action de la table ; rend le nouveau dessin {nom, pieces}. Lève Interdit, avec une phrase à montrer."""
@@ -90,8 +96,8 @@ def dessiner(plan, faire, d, sues, titres=()):
             raise Interdit("Cette pièce nous est inconnue.")
         if len(plan["pieces"]) >= PIECES_MAX:
             raise Interdit("Ce missile a déjà trop de pièces.")
-        unique = next((k for k in ("places", "poussee", "degats") if k in OBJETS[d["id"]].valeurs), None)       # un seul corps, un seul moteur, une seule charge : le nouveau remplace l'ancien
-        return {**plan, "pieces": [x for x in plan["pieces"] if not unique or unique not in OBJETS[x].valeurs] + [d["id"]]}
+        unique = _unique(d["id"])
+        return {**plan, "pieces": [x for x in plan["pieces"] if not unique or _unique(x) != unique] + [d["id"]]}
     if faire == "retirer":
         if d["id"] not in plan["pieces"]:
             raise Interdit("Cette pièce n'est pas dans le missile.")
@@ -137,7 +143,7 @@ def effacer(nom, modeles, soute):
 
 def _utile(o, sues):
     v = o.ameliorees(sues)
-    noms = {"places": "{} places", "poussee": "poussée {} N", "ergols": "{} kg d'ergols", "degats": "dégâts {}", "vue": "voit à {} km", "tri": "trie les leurres", "pointage": "vise mieux", "passes": "revient une fois",
+    noms = {"places": "{} places", "etages": "pousse {} étages au plus", "poussee": "poussée {} N", "ergols": "{} kg d'ergols", "degats": "dégâts {}", "vue": "voit à {} km", "tri": "trie les leurres", "pointage": "vise mieux", "passes": "revient une fois",
             "leurres": "{} échos", "tetes": "{} têtes de plus", "furtif": "échappe au radar", "gaz": "{} m/s à froid", "masse": "{} kg", "prises": "{} places prises"}
     return ", ".join(t.format(f"{v[k]:,}".replace(",", "\u202f")) for k, t in noms.items() if v.get(k))
 
@@ -155,7 +161,7 @@ def table(plan, d, sues, titres=(), moitie=False):
         try:
             m = Munition(plan["pieces"], sues, plan["nom"])
             f = _missile(m.objet.id, m.objet, m)
-            r["plan"]["bilan"] = {"places": m.corps["places"], "prises": m.prises, "masse": m.masse, "acceleration": m.acceleration, "reserve": f["dv"], "degats": f["degats"], "tetes": f["tetes"], "cherche": f["chercheur"],
+            r["plan"]["bilan"] = {"places": m.corps["places"], "prises": m.prises, "masse": m.masse, "acceleration": m.acceleration, "reserve": f["dv"], "etages": [{"reserve": round(dv, 2), "acceleration": round(a / 9.81, 1)} for dv, a, _ in m.vol], "degats": f["degats"], "tetes": f["tetes"], "cherche": f["chercheur"],
                                   "furtif": f["furtif"], "gaz": round(1000 * f["gaz"]), "tourner": f["tourner"], "supplement": supplement(m, moitie)}
         except Refus as e:
             r["plan"]["probleme"] = str(e)

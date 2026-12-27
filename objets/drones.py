@@ -30,23 +30,23 @@ MODELES = {
     "mineur_arme": ("Drone de mine armé", ("chassis_moyen", "tuyere_chimique", "reservoir_drone", "pile_drone", "yeux_optiques", "cerveau_simple", "outils_mineurs", "harpon")),
     "veilleur": ("Veilleur froid", ("chassis_leger", "tuyere_chimique", "reservoir_drone", "coeur_isotope", "yeux_optiques", "cerveau_isole", "bombe_impulsion", "silence")),
     "intrus": ("Intrus", ("chassis_leger", "tuyere_chimique", "reservoir_drone", "pile_drone", "yeux_optiques", "cerveau_simple", "charge_intrusion")),
-    "ruche": ("Ruche", ("chassis_lourd", "tuyere_nucleaire", "reservoir_drone", "reservoir_drone", "reservoir_drone", "gyroscopes", "reacteur_drone", "gouttes_drone", "yeux_lidar", "liaison_lumiere", "cerveau_tactique",
+    "ruche": ("Ruche", ("chassis_lourd", *["tuyere_nucleaire"] * 3, "reservoir_drone", "reservoir_drone", "reservoir_drone", "gyroscopes", "reacteur_drone", "gouttes_drone", "yeux_lidar", "liaison_lumiere", "cerveau_tactique",
                          "meneur", "essaim_munitions", "essaim_munitions")),
-    "brute": ("Brute blindée", ("chassis_lourd", "tuyere_nucleaire", "tuyeres_attitude", "reservoir_drone", "reservoir_drone", "reservoir_drone", "reacteur_drone", "gouttes_drone", "yeux_lidar", "cerveau_tactique",
+    "brute": ("Brute blindée", ("chassis_lourd", *["tuyere_nucleaire"] * 3, "tuyeres_attitude", "reservoir_drone", "reservoir_drone", "reservoir_drone", "reacteur_drone", "gouttes_drone", "yeux_lidar", "cerveau_tactique",
                                 "plaque_tungstene", "blindage_explosif", "canon_rail", "canon_ponctuel")),
     "pilote": ("Chasseur à pilote", ("chassis_lourd", "tuyere_chimique", "tuyere_chimique", "tuyeres_attitude", "reservoir_drone", "reservoir_drone", "reservoir_drone", "pile_drone", "yeux_lidar", "liaison_lumiere", "cabine_pilote",
                                        "missile_leger", "laser_ponctuel", "condensateurs_drone")),
-    "porteur": ("Porteur", ("chassis_porteur", *["tuyere_nucleaire"] * 4, "tuyeres_attitude", *["reservoir_drone"] * 5, "reacteur_drone", "gouttes_drone", "gouttes_drone", "yeux_lidar", "liaison_lumiere", "cerveau_tactique",
+    "porteur": ("Porteur", ("chassis_porteur", *["tuyere_nucleaire"] * 6, "tuyeres_attitude", *["reservoir_drone"] * 5, "reacteur_drone", "gouttes_drone", "gouttes_drone", "yeux_lidar", "liaison_lumiere", "cerveau_tactique",
                             "berceau_drones", "canon_ponctuel")),
-    "ligne": ("Drone de ligne", ("chassis_ligne", *["tuyere_nucleaire"] * 5, "tuyeres_attitude", "tuyeres_attitude", *["grand_reservoir"] * 3, "reacteur_drone", "reacteur_drone", "gouttes_drone", "gouttes_drone", "gouttes_drone", "yeux_lidar",
+    "ligne": ("Drone de ligne", ("chassis_ligne", *["tuyere_chimique"] * 5, "tuyeres_attitude", "tuyeres_attitude", *["grand_reservoir"] * 3, "reacteur_drone", "reacteur_drone", "gouttes_drone", "gouttes_drone", "gouttes_drone", "yeux_lidar",
                                "liaison_lumiere", "conduite_surveillee", "cerveau_tactique", "canon_rail", "affut_axial", "canon_gauss", "affut_tourelle", "defense_autonome", "plaque_tungstene", "plaque_tungstene", "soute_emport")),
-    "foudre": ("Foudre pulsée", ("chassis_lourd", "tuyere_pulsee", "gyroscopes_supra", "reservoir_drone", "reservoir_drone", "reacteur_drone", "gouttes_drone", "gouttes_drone", "yeux_quantiques", "liaison_quantique",
+    "foudre": ("Foudre pulsée", ("chassis_lourd", "tuyere_chimique", "tuyere_chimique", "tuyere_pulsee", "gyroscopes_supra", "reservoir_drone", "reservoir_drone", "reservoir_drone", "reacteur_drone", "gouttes_drone", "gouttes_drone", "yeux_quantiques", "liaison_quantique",
                                  "cerveau_borne", "missile_lourd", "garde_numerique", "laser_ponctuel")),
 }
 
 
 # Ce que ces modèles emportent : un drone, ou une munition assemblée (« munition: » devant).
-EMPORTS = {"porteur": ("garde", "garde", "eclaireur"), "ligne": ("munition:limier",) * 4}
+EMPORTS = {"porteur": ("garde", "garde", "eclaireur"), "ligne": ("munition:aiguille",) * 4}
 
 
 class Refus(ValueError):
@@ -135,7 +135,8 @@ class Drone:
     def acceleration(self):
         """En g, réservoirs pleins ; un pilote impose sa limite."""
         limite = min((x["g_max"] for _, x in self.valeurs if "g_max" in x), default=10**6) + sum(x.get("g_plus", 0) for _, x in self.valeurs)
-        return round(min(limite, self.total["poussee"] / self.masse / G), 1)
+        g = min(limite, self.total["poussee"] / self.masse / G)
+        return round(g, 1 if g >= 1 else 4)          # un moteur électrique ne donne que des millièmes de g
 
     @property
     def reserve(self):

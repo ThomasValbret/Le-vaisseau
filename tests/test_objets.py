@@ -404,7 +404,7 @@ class Atelier(unittest.TestCase):
     def test_regimes(self):
         p = self.plan()
         p.poser("point_emport", (0, 2))
-        p.accrocher((0, 2), munitions.modele("serment"))
+        p.accrocher((0, 2), munitions.Munition(("corps_long", "moteur_liquide", "charge_fission_petite", "nez_radar")))
         self.assertEqual(p.regimes(), {"nucleaire"})
         self.assertTrue(p.problemes(set(TECHNOS)))
         self.assertEqual(p.problemes(set(TECHNOS), ("nucleaire",)), [])

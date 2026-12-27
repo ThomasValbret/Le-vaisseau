@@ -23,8 +23,8 @@ H | rampe_projectiles | Rampe à projectiles | poussee_projectiles, +catapulte_e
 H | semeur_piste | Semeur de pistes | piste_ergols, +graines_autonomes, +remorqueurs_autonomes | prépare un voyage que feront ses petits-enfants [proxima+3 couts+1] risque=perte de contact
 H | forge_trou_noir | Forge gravitationnelle | moteur_trou_noir, +essaim_solaire, +ondes_gravitationnelles | tous les lasers du système, un seul point [proxima+6 conflits+4] risque=évaporation brutale
 E | banc_collecteur | Banc d'essai du collecteur | collecteur_interstellaire, +voile_magnetique | pour l'instant, il freine très bien [proxima+3] dans=terrain
-C | tuyere_sel | Moteur à eau salée | fusee_sel_nucleaire, +alliage_refractaire | personne derrière, personne dedans [masse=900 poussee=700000 ejection=60000 chaleur=800 kw=10 signature=250]
+C | tuyere_sel | Moteur à eau salée | fusee_sel_nucleaire, +alliage_refractaire | personne derrière, personne dedans [masse=900 procede=moteur_sel:vingt/enrichissement.vingt chaleur=800 kw=10 signature=250]
 C | plateau_bombes | Plateau à charges | impulsion_externe, +amortisseurs_poussee | frappe la porte pour avancer [politique=nucleaire masse=6000 poussee=3000000 ejection=50000 chaleur=300 kw=15 signature=400 prises=2]
-C | voile_fragments_drone | Voile à fragments | voile_fragments, +films_minces | des mois de poussée, presque rien à la fois [masse=300 poussee=2500 ejection=900000 chaleur=120 kw=20 signature=40]
+C | voile_fragments_drone | Voile à fragments | voile_fragments, +films_minces | des mois de poussée, presque rien à la fois [masse=300 procede=voile_fragments:voile chaleur=120 kw=20 signature=40]
 C | filet_micro_ondes | Filet à micro-ondes | voile_micro_ondes, +films_minces, +metamateriaux | si l'émetteur s'éteint, il dérive [masse=30 poussee=30000 ejection=9000000 chaleur=60 kw=1 signature=120]
-C | tuyere_photonique | Miroir à annihilation | fusee_photonique, +piegeage_antimatiere | la lumière elle-même sert de jet [masse=2500 poussee=250000 ejection=90000000 chaleur=1500 kw=120 signature=500]
+C | tuyere_photonique | Miroir à annihilation | fusee_photonique, +piegeage_antimatiere | la lumière elle-même sert de jet [masse=2500 procede=miroir_annihilation:photons chaleur=1500 kw=120 signature=500]

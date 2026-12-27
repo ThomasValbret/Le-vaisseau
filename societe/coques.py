@@ -49,6 +49,7 @@ FAITS = {
     "exil": ("a transporté des réfugiés", "medicalisation", 6, False),
     "vendu": ("a changé de propriétaire", None, 0, False),
     "refonte": ("est passé au chantier : {qui}", None, 0, False),
+    "frappe": ("a reçu {qui}", "discretion", 15, False),
     "parole": ("a croisé la Parole : {qui}", "militarisation", 10, False),
 }
 PASSE = {"cargo": ("avarie", "pille", "repousse", "mutinerie", "saisi"), "passagers": ("avarie", "epidemie", "exil", "repousse", "mutinerie"),

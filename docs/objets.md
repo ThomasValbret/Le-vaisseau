@@ -106,7 +106,7 @@ Dans `objets/detection.py` : `signature(etat)`, `distance_detection`, `chance_de
 Un châssis, puis ce que l'on y attache : moteur, réservoir, énergie, radiateur, roues d'inertie, capteurs, IA, liaison, armes, défenses. Les masses, les poussées, les puissances et les couples s'additionnent. Le reste s'en déduit :
 
 - **accélération** : poussée divisée par la masse, limitée à 9 g s'il y a un pilote ;
-- **réserve de vitesse** : équation de Tsiolkovski ;
+- **réserve de vitesse** : équation de Tsiolkovski, avec la poussée et le jet que donne [le modèle des vaisseaux](moteurs.md) ;
 - **demi-tour** : l'inertie, qui croît avec la masse et la longueur, contre le couple ;
 - **chaleur** : ce qui n'est pas évacué s'accumule, et le drone doit cesser le feu après quelques pas ;
 - **signature** : la chaleur, la taille et les émissions.
