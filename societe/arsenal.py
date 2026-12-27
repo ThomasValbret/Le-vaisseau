@@ -141,6 +141,12 @@ def obtenir(s, m, qui, regime, voie, aupres=None, credit=None):
     return None
 
 
+def detourner(s, m, qui, regime, aupres):
+    """Quelqu'un repart avec ce qui était confié à un transport : un vol, sans dépôt à forcer. Rien n'en est public. Sans effet s'il en détenait déjà."""
+    if not titre(s, qui, regime):
+        s["armes"]["detenteurs"].setdefault(regime, {})[qui] = {"voie": "vol", "aupres": aupres, "depuis": m["mois"], "secret": True}
+
+
 def _inquieter(s, m, qui, regime, force=1.0, cause=None):
     """Chacun se méfie davantage, surtout ceux qui ont signé et ceux qui tiennent à la vie."""
     if qui == BORD:
