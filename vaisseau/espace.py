@@ -173,7 +173,7 @@ class Salve(Mobile):
         self.gene = min(500, sum(MISSILES[k].get("gene", 0) * q for k, q in charge.items()))
         self.furtif = max((MISSILES[k].get("furtif", 0) for k in self.vivants), default=0)
         self.zem = 0.0
-        self.adv, self.but = None, None              # celui qu'elle vise, ou qui l'a tirée ; un autre que nous, si c'est lui qu'elle vise
+        self.adv, self.but = None, None              # celui qu'elle vise, ou qui l'a tirée ; pour les leurs, le vaisseau qu'elle vise
         self.tireur = None                           # celui de l'escorte qui l'a tirée ; None pour les nôtres et les leurs
 
     @property
@@ -649,11 +649,9 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         """Quelqu'un guide-t-il encore cette salve ? Sinon sa minuterie court."""
         if s.tireur:
             return not s.tireur.fin and not s.tireur.pistes[s.adv].perdue
-        if s.but in self._a.pistes:
-            return not self._a.fin and not self._a.pistes[s.but].perdue
         if s.camp == "nous":
             return not self.piste_lui and self.p.modules["com"] >= 200 and bool(self.pointage)
-        return not self.piste_nous and self.ennemi > 0 and not self._a.fin
+        return not self._a.pistes[s.but].perdue and self.ennemi > 0 and not self._a.fin
 
     def _minuterie(self, s):
         """Un missile que plus personne ne guide ne reste pas dans le ciel. Vrai s'il vient de se détruire."""
@@ -706,7 +704,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
     # --- Conseils : la même tête pour l'officier et pour l'IA ---------------------------------------
     def menaces(self):
         """[(secondes avant arrivée, salve)] de ce qui vient sur nous ou sur le convoi, de la plus proche à la plus lointaine."""
-        r = [(t, s) for s in self.salves if s.camp == "ennemi" and self.vue(s) and (t := s.arrivee(s.but or self.nous)) is not None]
+        r = [(t, s) for s in self.salves if s.camp == "ennemi" and self.vue(s) and (t := s.arrivee(s.but)) is not None]
         return sorted(r, key=lambda e: e[0])
 
     def vue(self, s):
@@ -719,7 +717,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         if k == "manoeuvre" and self.plusieurs and self._a is self.vise and not self._pile:
             return self._conseiller_a_plusieurs()
         d, (t, passe), m = self.nous.distance(self.cible()), croisement(self.nous, self.cible()), self.menaces()
-        proche = next((a for a, s in m if not s.but), 1e9)
+        proche = next((a for a, s in m if s.but is self.bord), 1e9)
         if k == "manoeuvre":
             portees = [self.arme(x)["portee"] for x in self.montures if x["etat"] >= 300]
             danger = max((self.arme_lui(x)["portee"] for x in self.montures_lui), default=0)
@@ -1137,9 +1135,9 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
 
     def _de_face(self, s):
         """Part de sa défense qu'une salve trouve devant elle. Il fait face à sa proie : ce qui vient d'ailleurs le prend de côté, ou à revers."""
-        if self._a.camp != EUX and not self._a.proie:      # il ne regarde personne en particulier
+        if not self._a.proie:                        # il ne regarde personne en particulier
             return 1
-        nous, elle = self.eux.vers(self._a.proie or self.nous), self.eux.vers(s)
+        nous, elle = self.eux.vers(self._a.proie), self.eux.vers(s)
         ecart = abs((degrees(atan2(elle[1], elle[0])) - degrees(atan2(nous[1], nous[0])) + 180) % 360 - 180)
         return 1 - .5 * min(1, max(0, ecart - 15) / 105)
 
@@ -1165,12 +1163,9 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
 
     def _impact(self, s):
         vrais = [k for k in s.vivants if MISSILES[k]["degats"]]
-        if s.but in self._a.pistes:
-            with self._sur(s.but):
-                vrai, sig = self.eux, self.signature_lui()
-        else:
-            vrai, sig = (self.eux, self.signature_lui()) if s.camp == "nous" else (self.nous, self.signature())
         vise = self._pour(s)
+        touche = self._a if s.camp == "nous" else s.but
+        vrai, sig = touche.eux, touche.signature(self)
         elan = hypot(*s.vers(vise)[2:])              # km/s : à cette vitesse, la masse compte autant que la charge
         trouve = self._tete(vrai, vise, sig)
         if trouve < ECHELLE:
@@ -1187,19 +1182,13 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         if not vrais:
             self._noter(f"Salve {s.id} : rien ne passe.")
             return
-        if s.camp == "nous":
-            touches = self._frapper_lui(s, vrais, elan, sig, s.tireur.pistes[s.adv].solution if s.tireur else self.solution)
-            if self._a.apercu:
-                self._noter(f"Salve {s.id} : {_arrivent(vrais)}{f' sur {self._a.id}' if self.mele else ''}, {touches} au but.")
-            return
-        if s.but in self._a.pistes:
-            sol = self._a.pistes[s.but].solution
-            with self._sur(s.but):
-                touches = self._frapper_lui(s, vrais, elan, sig, sol)
-                if self._a.apercu:
-                    self._noter(f"Salve {s.id} : {_arrivent(vrais)} sur {self._a.id}, {touches} au but.")
-            return
-        self._recevoir(s, vrais, elan)
+        if touche is self.bord:                      # chez nous, un coup arrive sur une salle, ses machines et ses gens
+            return self._recevoir(s, vrais, elan, sig)
+        sol = self.solution if s.camp == "nous" and not s.tireur else (s.tireur or self._a).pistes[touche].solution
+        with self._sur(touche):
+            touches = self._frapper_lui(s, vrais, elan, sig, sol)
+        if touche.apercu:
+            self._noter(f"Salve {s.id} : {_arrivent(vrais)}{f' sur {touche.id}' if self.mele or s.camp != 'nous' else ''}, {touches} au but.")
 
     def _frapper_lui(self, s, vrais, elan, sig, sol):
         """Des missiles arrivent sur celui dont on parle, d'où qu'ils viennent. sol : ce que valait la visée de qui les guidait."""
@@ -1218,8 +1207,8 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
                 self._blesser_lui(_effets(m["famille"], m["degats"] * part * elan_missile(m, choc) / MISSILE, 0, 0, ECHELLE - self._a.gabarit["blindage"], MISSILE))
         return touches
 
-    def _recevoir(self, s, vrais, elan):
-        c, o, touches, sig = self.chances()["impact"], self.ordres, 0, self.signature()
+    def _recevoir(self, s, vrais, elan, sig):
+        c, o, touches = self.chances()["impact"], self.ordres, 0
         chance = c * (55 if self.posture == "profil" else 100) // 100 * (BROUILLAGES[self.brouillage_mode]["impact"] if self.brouiller else ECHELLE) // ECHELLE * viser(self.solution_lui) // ECHELLE
         for i, k in enumerate(k for k in vrais for _ in range(MISSILES[k]["tetes"])):
             if self._reussit(self.leurre(k), "leurre", s.id, i) or self._drone_leurre(s.id, i):
@@ -1386,22 +1375,22 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         if self.armes == "essaim":
             return "missile_grappe"
         n = self.vision_lui["etape"]
-        if self._a.proie:
+        if self._a.proie is not self.bord:
             return "penetrant" if n < 3 else "missile_multimode"
         return "penetrant" if n < 3 else "missile_silence" if self.actif or self.brouiller else "missile_multimode" if n > 3 else "missile_chaleur"
 
     def _lui(self):
         moi, proie = self._a, self._a.proie
-        but = proie.eux if proie else self.nous      # sa proie : nous, ou celui de l'escorte qui le gêne le plus
-        d = self.eux.distance(but)
         repos = 400 + 2 * (100 if self.acc_lui > self.f["acc"] / 2000 else 0)
         self.chaud_lui += (repos - self.chaud_lui) / 300        # ses radiateurs l'y ramènent en cinq minutes
         venue = [a for s in self._salves_contre(moi) if (a := s.arrivee(self.eux))]
         self._leurrer_lui(min(venue, default=1e9))
-        if moi.camp != EUX and not proie or moi.trompe:
+        if not proie or moi.trompe:
             return
+        but = proie.eux                              # nous, ou celui de l'escorte qui le gêne le plus
+        d = self.eux.distance(but)
         perdue, sol = self._sa_piste()
-        dupe = self.dupe and not proie
+        dupe = self.dupe and proie is self.bord
         if perdue and not dupe:  # il ne tire pas sur ce qu'il a perdu
             return
         for i, x in enumerate(self.montures_lui):
@@ -1410,16 +1399,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
                 continue
             x["pret"] = self.t + a["cadence"] * CADENCE_LUI
             self.chaud_lui += 25
-            if proie:
-                self._tirer_a_vue(a, i, d, proie, sol)
-                continue
-            chance = self._toucher(a, d, self.acc_nous + self.cote, 500, self.sourd) * viser(sol) // ECHELLE
-            if chance < 60 or not self._reussit(chance * (6 if self.posture == "profil" else 10) // 10, "lui", i, self.t):
-                continue
-            e = _effets(a["famille"], a["fiche"]["degats"] * elan_obus(a, self._rapproche()), d / a["portee"], 200 if self.ordres["bouclier"] else 0, self._paroi(self.ordres["flanc"]), DEGATS)
-            self._subir(e, self.ordres["flanc"], a["nom"])
-            if e["coque"] + e["modules"]:
-                self._degats_annexes("lui", i, self.t, famille=a["famille"], module=self.ordres["flanc"])
+            self._tirer_a_vue(a, i, d, proie, sol)
         prets = [i for i, t in enumerate(self.tubes_lui) if t <= self.t]
         t, _ = croisement(self.eux, but)
         if len(prets) < len(self.tubes_lui) or self.f["missiles"] <= 0 or d > OUVERTURE or (not t and d > 20_000):
@@ -1441,8 +1421,6 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         s.adv = moi
         if moi.camp == NOUS:
             s.adv, s.tireur = proie, moi
-        elif proie:
-            s.but = proie
         else:
             self._choisir_but(s)
         self.salves.append(s)
@@ -1450,14 +1428,21 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         self._le_revoir()
 
     def _tirer_a_vue(self, a, i, d, proie, sol):
-        """Une arme à vue entre deux autres vaisseaux : la même chance de toucher que contre nous."""
+        """Une arme à vue, de celui dont on parle sur sa proie : la même chance de toucher, que ce soit nous ou un autre."""
         entre = self.eux, proie.eux
         chance = self._toucher(a, d, proie.acc_lui, 500, self.sourd, entre) * viser(sol) // ECHELLE
-        if chance < 60 or not self._reussit(chance, "lui", i, self.t):
+        if chance < 60 or not self._reussit(chance * proie.tranche // ECHELLE, "lui", i, self.t):
             return
-        elan = elan_obus(a, self._rapproche(entre))
+        coup, part = a["fiche"]["degats"] * elan_obus(a, self._rapproche(entre)), d / a["portee"]
+        if proie is self.bord:
+            flanc = self.ordres["flanc"]
+            e = _effets(a["famille"], coup, part, 200 if self.ordres["bouclier"] else 0, self._paroi(flanc), DEGATS)
+            self._subir(e, flanc, a["nom"])
+            if e["coque"] + e["modules"]:
+                self._degats_annexes("lui", i, self.t, famille=a["famille"], module=flanc)
+            return
         with self._sur(proie):
-            self._blesser_lui(_effets(a["famille"], a["fiche"]["degats"] * elan, d / a["portee"], 0, ECHELLE - proie.gabarit["blindage"], DEGATS))
+            self._blesser_lui(_effets(a["famille"], coup, part, 0, ECHELLE - proie.gabarit["blindage"], DEGATS))
 
     # --- Chaleur, piratage, réparations, fin --------------------------------------------------------------------------------
     def bilan_chaleur(self, ordres=None):
@@ -1498,7 +1483,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
             if not a.fin:
                 with self._sur(a):
                     self._juger_lui()
-        if not self.fin and (self.t >= LIMITE or all(self._au_large(a) for a in self.vifs)) and not any(s.camp == "ennemi" and s.arrivee(s.but or self.nous) for s in self.salves):
+        if not self.fin and (self.t >= LIMITE or all(self._au_large(a) for a in self.vifs)) and not any(s.camp == "ennemi" and s.arrivee(s.but) for s in self.salves):
             self._designer(max(self.vifs, key=lambda a: (not a.n, a.ennemi)))       # on retient le meneur, sinon celui qui s'en tire le mieux
             self._finir("croisement", "Les trajectoires s'écartent : vous êtes hors de portée.")
 
@@ -1550,13 +1535,13 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
             if not self.vue(s):
                 continue
             sur = s.adv or self.vise
-            a = s.arrivee((sur.piste_lui or sur.eux) if s.camp == "nous" else s.but or self.nous) if s.regime != "froid" else None
+            a = s.arrivee((sur.piste_lui or sur.eux) if s.camp == "nous" else s.but) if s.regime != "froid" else None
             with self._sur(sur):
                 guidee = self._tenue(s) if s.camp == "nous" else None
             ami = s.camp == "nous" and not s.tireur
             salves.append({"id": s.id, "camp": "nous" if ami else (s.tireur or s.adv).avis if self.mele else "ennemi", "x": s.x, "y": s.y, "vx": s.vx, "vy": s.vy, "echos": self._estime(s),
                            "vrais": len(s.vivants) if ami or niveau == 3 else None, "arrivee": a and round(a), "allumee": s.allumee(), "froid": s.regime == "froid", "retour": s.retour, "reperee": s.reperee, "gaz": bool(s.gaz) and ami,
-                           "nez": s.nez and round(s.nez), "guidee": guidee, "contre": s.but.id if s.but else sur.id if ami else None, "detruite": max(0, s.limite - self.t) if ami and s.limite else None,
+                           "nez": s.nez and round(s.nez), "guidee": guidee, "contre": sur.id if ami else s.but.id if s.but and s.but is not self.bord else None, "detruite": max(0, s.limite - self.t) if ami and s.limite else None,
                            "distance": round(s.distance(self.nous)), "reserve": round(100 * s.reserve / s.dv) if ami else None,
                            "charge": _dire(s.charge) if ami else "missiles", "vises": sum(c[1] is s for c in self.contres)})
         produite, evacuee = self.bilan_chaleur()

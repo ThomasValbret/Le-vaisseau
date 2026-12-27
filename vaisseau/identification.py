@@ -103,8 +103,8 @@ class Identification:
         if not self.mele:
             return
         if a.camp == EUX:
-            if not s.but or s.but.avis in AMIS:
-                self._juger_avis(a, "hostile", ECHELLE, f"il a tiré sur {s.but.id if s.but else 'nous'}")
+            if s.but.avis in AMIS:
+                self._juger_avis(a, "hostile", ECHELLE, f"il a tiré sur {s.but.id}")
         elif s.adv.avis in HOSTILES:
             self._juger_avis(a, "presume_ami", 600, f"il tire sur {s.adv.id}, qui nous veut du mal")
 

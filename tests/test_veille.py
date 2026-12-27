@@ -194,6 +194,7 @@ class ContreMesures(unittest.TestCase):
         self.assertGreater(s.distance(E.Mobile(s.x - s.vx * 580 + b.nous.vx * 580, s.y - s.vy * 580 + b.nous.vy * 580, 0, 0)), 500)
         b.dupe = s
         salve = E.Salve("E1", "ennemi", b.eux, {"penetrant": 2}, "croisiere", 0, 9)
+        salve.but = b.bord
         self.assertIs(b._pour(salve), s)
         b.nous.x, b.nous.y = s.x + 20_000, s.y                 # nous sommes loin : les têtes ne trouvent que lui
         salve.x, salve.y = s.x, s.y

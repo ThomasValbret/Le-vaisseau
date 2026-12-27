@@ -14,6 +14,7 @@ notre distance. Leur défense couvre leurs voisins, puisqu'elle tire sur tout ce
 from math import cos, hypot, radians, sin
 
 from .batiments import EN_FACE, EUX, LETTRES, NEUTRE, NOUS, Batiment, gabarit
+from .bord import Bord
 from .mobile import Mobile
 from .moteur import ECHELLE, OrdreInvalide
 
@@ -60,6 +61,7 @@ class Adversaires:
 
     def _ouvrir_la_liste(self):
         self._a = self.vise = Batiment()
+        self.bord = Bord(self)
         self._pile, self.batiments, self.adversaires, self.vifs = [], [self._a], [self._a], [self._a]
         self.mele = self.feu_ouvert = False
         self.vise_a_la_main = False                  # le capitaine a choisi la cible : l'officier n'en change plus
@@ -357,7 +359,10 @@ class Adversaires:
                 self._ouvrir_ses_yeux()
 
     def _choisir_but(self, s):
-        """Une salve tirée sur nous peut prendre l'un de ceux qui volent à côté : de si loin, on ne choisit guère. Encore faut-il qu'il le suive."""
+        """Sa proie. Tirée sur nous, une salve peut prendre l'un de ceux qui volent à côté : de si loin, on ne choisit guère. Encore faut-il qu'il le suive."""
+        s.but = self._a.proie
+        if s.but is not self.bord:
+            return
         restent = [a for a in self.convoi if not a.fin and not self._a.pistes[a].perdue]
         if restent and self._reussit(self.couverture, "convoi", s.id):
             s.but = restent[self._de("quel cargo", s.id) % len(restent)]
