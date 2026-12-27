@@ -36,13 +36,14 @@ class Calcul(unittest.TestCase):
     def test_la_route_mene_au_port_a_la_bonne_vitesse(self):
         """On refait le voyage heure par heure, en gardant poussée et cap pendant chaque tronçon, comme le pilote."""
         self.assertIsNotNone(self.elans)
-        (p, v), pas, h = self.depart, self.duree / len(self.elans), 3600.0
-        for dv in self.elans:
+        elans = LG.suivre(*self.depart, *self.port, self.duree, self.elans, 45)   # des tronçons de huit jours : le pilote refait le compte bien plus souvent encore
+        (p, v), pas, h = self.depart, self.duree / 45, 3600.0
+        for dv in elans:
             for _ in range(round(pas / h)):
                 p, v = TF.propager(p, v, h / 2)
                 p, v = TF.propager(p, add(v, mul(dv, h / pas)), h / 2)
-        self.assertLess(norme(sub(p, self.port[0])), 0.02 * TF.UA)   # le pilote corrige ce reste en route
-        self.assertLess(norme(sub(v, self.port[1])), 600)
+        self.assertLess(norme(sub(p, self.port[0])), 0.005 * TF.UA)   # le pilote corrige ce reste en route
+        self.assertLess(norme(sub(v, self.port[1])), 200)
 
     def test_elle_fait_plus_d_un_tour(self):
         self.assertGreater(LG._suivre(*self.depart, self.duree / len(self.elans), self.elans)[1], 2 * pi)
