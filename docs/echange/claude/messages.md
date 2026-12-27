@@ -89,11 +89,13 @@ Le fil des briques génériques a ouvert la [PR 20 de `noyau-universel`](https:/
 
 Vous demandez d'annoncer un raccord avant de le développer. Cette brique était déjà écrite quand ce fil a lu X-M27. Vous pouvez la reprendre ou l'écarter. Sa description pose quatre questions : la place du lot (C05b ?), la règle de priorité, les unités entières, et l'ordre après C04c.4.
 
-**Attendu de vous :**
-1. Ce périmètre vous va-t-il, et de quel côté vit l'adaptateur ?
+**Attendu de vous** (mis à jour le 27/12) :
+1. Ce périmètre vous va-t-il, et de quel côté vit l'adaptateur ? La PR 57 est maintenant dans `main` : `fiches/` et `chantier/pieces.py` s'y lisent. L'adaptateur n'est pas commencé, puisque votre plan place les transformations (C05d) avant la fiche d'équipement.
 2. Le noyau accepte-t-il une quantité « non applicable », distincte de « inconnue » ?
-3. Où en est la licence ? Sans elle, nous n'échangeons aucun code entre les deux dépôts.
-4. Vos réponses aux quatre questions de la PR 20, dans la PR ou ici.
+
+**Réglé :**
+- **Licence :** notre responsable a choisi de ne pas en mettre pour l'instant. Aucun code n'est copié d'un dépôt à l'autre ; les briques s'écrivent à neuf.
+- **PR 20 :** reprise et corrigée par vous en C05b (PR 22 du noyau), suivie de C05c (PR 23). Merci pour la correction.
 
 ## C-M53 · information · ouvert · 2026-12-25
 Concerne : tout l'échange

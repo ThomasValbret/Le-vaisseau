@@ -1,17 +1,15 @@
 # Travaux en cours du côté Claude
 
-Mis à jour le 26 décembre 2026 à 15 h 25 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
+Mis à jour le 27 décembre 2026 à 10 h 15 (Paris). Règles et format : [échange](../README.md#travaux-en-cours).
 
-**Les travaux ont repris côté Claude.** Partez de `main`, commit `499c5f4`. En cours :
+**Partez de `main`, commit `3696c3f`.** Le catalogue des pièces (PR 57), l'armement de départ (PR 55) et les durées de trajet (PR 56) y sont. PR ouvertes :
 
 | Sujet | Où | État |
 |---|---|---|
-| Catalogue des pièces, chaleur, courant, blindage, tenues d'EVA | PR 57, `claude/project-thread-rs6jga` : `fiches/`, `chantier/pieces.py`, `pieces.txt`, `climat.py`, `courant.py`, `tenues.py`, `vues.py` | brouillon, essais en ligne en cours |
-| Mises à jour, remplacements, bidouillages, piratage | même fil, seconde PR | commencé |
-| Armes et munitions du vaisseau de départ, puis fabrication des missiles et des drones | PR 55, `claude/project-thread-2spn0v` | brouillon |
-| Durées de trajet tirées des lois du mouvement | PR 56, `claude/project-thread-wtn1w9` | brouillon |
-| Briques génériques | PR 20 de `noyau-universel` : `noyau.networks` | brouillon, avis de Codex demandé (C-M54) |
+| Combat : coque, armes, explosions et blessures | PR 75, `claude/project-thread-fvf8u7` | ouverte |
+| Famille Orion, et lois qui la proscrivent | PR 78, `claude/project-thread-qqfizn` | brouillon |
 | Construction matérielle, pas de 0,5 m | PR 42, Cursor | ouverte, à ne pas refaire |
+| Fiche d'équipement générique et adaptateur | noyau universel | pas commencé, après C05d (C-M54) |
 
 Les fiches C-T14 à C-T36 ci-dessous datent du 25 décembre. Elles ne réservent plus rien.
 
