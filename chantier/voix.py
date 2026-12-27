@@ -273,6 +273,22 @@ VOIX = {
     "On vous rappelle ce que vous devez|Refuser": ("devoir .8, verite .6, prudence -.7", "Refusez. Aujourd'hui une caisse, et demain ?"),
     "Entrer par la force": ("prudence -1, clemence -1, gain .3", "Quatre gardes. Entrons vite, et ce sera fini avant l'alarme."),
     "Endormir les machines avec le hacker de bord": ("prudence .4, clemence .6, devoir -.3", "Endormez les machines. Personne n'aura à tirer sur personne."),
+    # --- Les missions de renseignement (renseignement.SCENES) ---
+    "Dire que vous êtes en avarie, moteurs coupés": ("prudence .8, verite -.6, rentrer -.3", "Coupons tout, et plaignons-nous des moteurs. On ne tire pas sur un vaisseau en panne."),
+    "Vous laisser contrôler": ("prudence .6, clemence .5, verite .3, devoir -.4", "Laissez-les monter. Ils font leur métier, et ils sont chez eux."),
+    "Tenir le cap, sans répondre": ("devoir .8, rentrer .5, prudence -1", "Ne répondons pas. Dans une heure, nous serons sortis de chez eux."),
+    "Le faire descendre avec les dockers, au changement d'équipe": ("devoir .8, prudence -.5, rentrer .3", "Maintenant, avec les dockers. S'il attend encore, il ne descendra plus."),
+    "Attendre un jour de plus, et répéter avec lui": ("secourir .7, prudence .6, rentrer -.4", "Donnez-lui un jour. C'est lui qui reste là-bas, pas nous."),
+    "Le garder à bord": ("secourir .8, clemence .7, devoir -1", "Regardez ses mains. Gardons-le, et disons que la porte était fermée."),
+    "Aller au sas des déchets": ("secourir 1, prudence -.9", "Allons à ce sas. Il nous attend, et nous sommes les seuls à être venus."),
+    "Faire vérifier l'écriture par votre officier de renseignement": ("prudence .7, verite .8, rentrer -.2", "Faites lire ce mot par quelqu'un dont c'est le métier. Après, nous irons."),
+    "Repartir : cela sent le piège": ("prudence 1, secourir -1, rentrer .6", "Un enfant avec un mot, c'est ce que je ferais si je voulais nous prendre. Partons."),
+    "Passer tout près, capteurs ouverts": ("devoir .7, verite .8, prudence -.9", "Passons tout près. Nous sommes venus pour voir, alors regardons."),
+    "Rester loin, et compter les lumières": ("prudence .9, verite .3, rentrer -.4", "Restons loin. Deux jours de patience coûtent moins cher qu'un trou dans la coque."),
+    "Écrire ce que votre client croit déjà": ("rentrer .8, verite -1.2, prudence .5", "Écrivons ce qu'ils veulent lire. Ils ne sauront jamais que nous n'avons pas regardé."),
+    "Dire que vous n'avez pas compris la question": ("prudence .7, devoir .6", "Faites l'innocent. Une phrase que l'on ne comprend pas, on ne la termine pas."),
+    "Lire l'enveloppe, et la recopier": ("verite .8, gain .6, devoir -.9", "Ouvrons-la. J'aimerais savoir pour quoi l'on nous suit."),
+    "Lui donner une fausse fin": ("devoir .7, verite -.7, prudence -.4", "Donnez-lui une fin, n'importe laquelle. Pendant qu'il la vérifie, il ne nous suit plus."),
     "Attendre la relève, et la soudoyer": ("clemence .5, gain -.8, rentrer -.4", "Attendons la relève, et payons. Un garde aussi a des fins de mois."),
 }
 # Ces choix-là portent un nom, tiré à chaque mission : on les reconnaît à leur début.

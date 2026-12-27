@@ -33,6 +33,7 @@ from chantier import liaisons as CO
 from chantier import munitions as MU
 from chantier import objets_bord as OB
 from chantier import propulsions as PR
+from chantier import renseignement as RE
 from chantier import interventions as IV
 from chantier import quarts as Q
 from chantier import travaux as T
@@ -108,6 +109,7 @@ class Jeu:
         self.vitrine = None                       # « chantier », « flotte », ou le modèle de vaisseau dont on regarde le plan
         self.dernier = 1                          # tuiles du dernier ordre au chantier, pour le défaire d'un coup
         self.onde = None                          # à qui l'on parle à la radio, « » si l'on n'a choisi personne, None si elle est fermée
+        self.offres_vues = (None, [])             # les missions du port telles que la page les numérote, voir _offres
         self.dit = ""                             # ce qu'a donné la dernière occasion saisie
         self.ciel = None                          # jours d'avance de la carte du système, ou None si elle est fermée
 
@@ -555,8 +557,9 @@ class Jeu:
                 r["chantier"] = quai.chantier(c, self.vue_chantier)
             elif self.vitrine:
                 r["flotte"] = quai.flotte(c)
-            r["port"] = {"missions": [{"n": i, "titre": o["titre"], "vers": o["vers"], "ordre": o.get("ordre", ""), "paie": o.get("indemnite", 0), "delai": o.get("delai", 0)} for i, o in enumerate(T.offres(c), 1)],
+            r["port"] = {"missions": self._offres(),
                          "attend": {"titre": attend["titre"], "vers": attend["vers"], "ordre": attend.get("ordre", ""), "choisie": bool(c.choisie)}, "obstacles": c.empechements(), "travaux": len(c.travaux), **self._vols(attend), "amenagements": self._amenagements(), "munitions": MU.vue(c), "conduite": CO.vue(c), "armement": self._vitrine_armes()}
+        r["renseignement"] = RE.vue(c)
         r["en_route"] = bool(voyage)
         r["passerelle"] = passerelle.vue(c)
         r["occasions"] = {**ondes.tentations(c), "reponse": self.dit}
@@ -569,6 +572,14 @@ class Jeu:
             sues, titres = espace.connues(d), SA.titres(c.societe, SA.BORD)
             r["atelier"] = {**escadrille.table_a_dessin(self.plan, d, sues, titres, c.credits, missiles.propres(d, sues, titres)), "a_quai": not m}
         return r
+
+    def _offres(self):
+        """Les missions du port, dans l'ordre et sous les numéros que comprend « accepter ». Longues à écrire : on ne les refait que si quelque chose a changé."""
+        c = self.c
+        cle = (id(c), c.jour, c.lieu, len(c.journal), len(c.equipage), c.credits, repr(c.relations), repr(c.contacts), len(c.travaux), bool(c.choisie), repr(c.vol), repr(c.postes))
+        if self.offres_vues[0] != cle:
+            self.offres_vues = cle, [{"n": i, "titre": o["titre"], "vers": o["vers"], "ordre": o.get("ordre", ""), "paie": o.get("indemnite", 0), "delai": o.get("delai", 0), "manque": T.obstacles(c, o), "savoir": RE.dire_dossier(c, o)} for i, o in enumerate(c.offres(), 1)]
+        return self.offres_vues[1]
 
     def _amenagements(self):
         """Les salles et le matériel posés à bord, et ce que l'on peut y installer ici."""

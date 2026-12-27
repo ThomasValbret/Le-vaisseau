@@ -38,3 +38,17 @@ function panneauOccasions() {
       el("div", {className: "ligne"}, bouton("Avouer", () => surOnde({faire: "avouer", id: f.id})), f.prix != null ? bouton(`Effacer les traces, ${f.prix.toLocaleString("fr")} crédits`, () => surOnde({faire: "etouffer", id: f.id}), {disabled: f.prix > etat.credits}) : null)))] : []),
     ...(o.sues.length ? [el("h3", {textContent: "Ce que l'on sait de vous"}), ...o.sues.map(f => el("p", {textContent: `Avoir ${f.texte}, appris par ${f.par}. ${f.peine ? majuscule(f.peine) : "Pas encore jugé"}.`}))] : [])];
 }
+
+/* Ce que l'on croit savoir : les notes du bord, ce qui se vend, et à qui revendre. */
+function panneauRenseignement() {
+  const r = etat.renseignement, cote = x => el("span", {className: "doux", title: x.sens, textContent: `${majuscule(x.source)}, ${x.age}, cote ${x.cote} : ${x.sens}.`});
+  const verdict = n => n.juge === false ? "Démenti." : n.juge ? "Vérifié." : n.surete ? majuscule(n.surete) + "." : "";
+  return [el("h2", {textContent: "Renseignement"}), el("p", {className: "doux", textContent: "Ce que l'on croit, jamais ce qui est. La lettre note la source, de A (sûre) à E (trompeuse) ; le chiffre note l'information, de 1 (confirmée) à 5 (douteuse)."}),
+    ...(r.agents.length ? [el("h3", {textContent: "En place"}), ...r.agents.map(a => el("p", {className: a.danger ? "mal" : "", textContent: `${a.nom}, ${a.ou}${a.danger ? " : en danger, quelqu'un doit y aller" : ""}.`}))] : []),
+    el("h3", {textContent: "Au dossier"}), ...(r.notes.length ? [] : [el("p", {className: "doux", textContent: "Rien. Vous savez ce que tout le monde sait."})]),
+    ...r.notes.map(n => el("div", {className: "prop plat"}, el("b", {textContent: `${n.domaine} : ${n.texte}`}), cote(n), el("span", {className: n.juge === false || n.surete === "contredit" ? "mal" : "", textContent: [verdict(n), n.doute ? "Votre officier en doute." : "", n.secrete ? "On vous l'a confié." : ""].filter(Boolean).join(" ")}),
+      n.acheteurs.length ? el("details", {}, el("summary", {textContent: `Vendre (${n.acheteurs.length})`}), ...n.acheteurs.map(a => el("div", {className: "ligne"}, el("span", {style: "flex:1"}, `${majuscule(a.nom)} : ${a.credits} crédits${a.influence ? `, ${a.influence} d'influence (${a.faction})` : ""}`, a.fuite ? el("span", {className: "mal", textContent: ". Ce serait une fuite."}) : ""), bouton("Vendre", () => taper(`renseignement vendre ${n.id} ${a.n}`))))) : null)),
+    ...(etat.mission ? [] : [el("h3", {textContent: "À vendre dans ce port"}), ...(r.marche.length ? [] : [el("p", {className: "doux", textContent: "Rien ce mois-ci."})]),
+      ...r.marche.map(x => el("div", {className: "prop plat"}, el("b", {textContent: `${x.domaine} : ${x.texte}`}), cote(x), el("div", {className: "ligne"}, bouton(`Acheter, ${x.prix}`, () => taper("renseignement acheter " + x.n), {disabled: !x.possible}))))]),
+    ...(r.sources.length ? [el("h3", {textContent: "Sources éprouvées"}), ...r.sources.map(x => el("p", {className: "doux", textContent: `${majuscule(x.nom)} [${x.lettre}] : ${x.juste} fois juste, ${x.faux} fois faux.`}))] : [])];
+}
