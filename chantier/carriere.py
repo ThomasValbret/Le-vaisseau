@@ -51,6 +51,7 @@ from . import plis as PL
 from . import procedes as PCD
 from . import propulsions as PR
 from . import relations as R
+from . import renseignement as RE
 from . import savoir as S
 from . import travaux as T
 from . import vie as V
@@ -214,7 +215,8 @@ class Carriere:
     def offres(self):
         """Tout ce que ce port propose : les actes à garantir, ce que le monde provoque, puis le reste."""
         nees = EV.offres(self)
-        return PL.offres(self) + AM.offres(self) + nees + T.offres(self, {m["evenement"] for m in nees})
+        liste = PL.offres(self) + AM.offres(self) + nees + T.offres(self, {m["evenement"] for m in nees})
+        return RE.regle_onu(self, liste) + RE.offres(self)
 
     def mois(self, jour):
         """Mois du monde pour un jour de la partie."""
@@ -240,7 +242,7 @@ class Carriere:
                 if n["type"] == "decouvert":
                     self.relations[n["g"]] -= 8
                     self.noter(f"Nouvelle [{n['id']}] : {H.texte(self.monde, n)}")
-            for texte in (*AM.mois(self), *FA.mois(self), *CO.garder(self), *OC.rentes(self)):
+            for texte in (*AM.mois(self), *FA.mois(self), *CO.garder(self), *OC.rentes(self), *RE.mois(self)):
                 self.noter(texte)
             self.societe["enjeux"]["pris"] = self.mission and self.mission["contenu"].get("evenement")
             for n, texte in SO.avancer(self.societe, self.monde, self.bord.monde, None if self.mission else self.lieu):
@@ -1265,6 +1267,7 @@ class Carriere:
         if obstacles:
             raise Interdit("Départ refusé :\n- " + "\n- ".join(obstacles))
         m = PL.embarquer(self, self.mission_suivante())
+        su = RE.au_depart(self, m)
         vol = self.plan(m)
         duree = vol["jours"]
         if not self.statut()["ravitaille"]:
@@ -1294,7 +1297,7 @@ class Carriere:
         if m.get("passagers"):
             self.decouvrir("personnalite")
         self.choisie = None
-        self.mission = {"contenu": m, "etape": -1, "duree": duree, "jours": 0, "plan": vol}
+        self.mission = {"contenu": m, "etape": -1, "duree": duree, "jours": 0, "plan": vol, **su}
         self.vie.pop("solaire", None)   # repartir dans la minute de l'arrivée gardait la route du voyage fini
         B3.faire_les_pleins(self)
         PR.partir(self, vol)
@@ -1478,7 +1481,7 @@ class Carriere:
         if e.get("debarque") in self.equipage:
             self._quitter(e["debarque"])
         P.appliquer(self, e)
-        resultat += PL.appliquer(self, e) + AM.appliquer(self, e)
+        resultat += PL.appliquer(self, e) + AM.appliquer(self, e) + RE.appliquer(self, e)
         resultat += PAS.appliquer(self, e)
         if "drapeau" in e:
             self.drapeaux.append(e["drapeau"])
@@ -1570,6 +1573,8 @@ class Carriere:
                 H.ajouter(self.monde, "parole", H.PAROLE, "ONU", texte="L'Aurore quitte le Système solaire, escortée par La Parole")
                 S.retarder_nef(self.bord, self.bord.monde.debut + (self.jour - self.mission["duree"]) / 365)
                 self.decouvrir("escorte_nef", "colons")
+        for phrase in RE.terminer(self, m):
+            self.noter(phrase)
         self.noter(f"Arrivée : {m['vers']}. Mission accomplie, {gagne} crédits d'indemnité.")
         if "epave" in self.mission:
             modele, epave = self.mission["epave"]

@@ -242,7 +242,7 @@ POSTES = {
     "equipe_rouge": {"nom": "Chef de l'équipe rouge", "specialite": "piratage", "echelon": 5, "effectif": 40, "effet": "remonte à l'auteur d'une intrusion, avec une baie d'intrusion"},
     "science": {"nom": "Officier scientifique", "specialite": "science", "echelon": 5, "effectif": 40, "effet": "études jusqu'à 50 % plus rapides"},
     "armement": {"nom": "Officier d'armement", "specialite": "armement", "echelon": 4, "effectif": 50, "effet": "impacts réduits de 15 %"},
-    "renseignement": {"nom": "Officier de renseignement", "specialite": None, "echelon": 5, "effectif": 60, "effet": "annonce l'effet probable des choix sur les factions"},
+    "renseignement": {"nom": "Officier de renseignement", "specialite": None, "echelon": 5, "effectif": 60, "effet": "annonce l'effet probable des choix sur les factions, et relit les notes pour y trouver les faux"},
     "abordage": {"nom": "Responsable d'abordage", "specialite": None, "effectif": 1, "libre": True, "effet": "mène les équipes dans un abordage ou un assaut"},
     "section": {"nom": "Lieutenant de section", "specialite": "combat", "echelon": 3, "effectif": 20, "effet": "commande les combattants du bord"},
     "negociateur": {"nom": "Négociateur", "specialite": "negociation", "echelon": 3, "effectif": 10, "effet": "parle en votre nom avant un assaut"},

@@ -92,6 +92,10 @@ def part_utile(m, entretien):
     return m / (m + entretien)
 
 
+def _dire(v):
+    return f"{v:g}".replace(".", ",")
+
+
 # --- Les familles ---------------------------------------------------------------------------
 def _chimique(m, energie, rendement, par_tonne, duree, allumage, dilution=0.0, **k):
     v = jet_chimique(energie / (1 + dilution), rendement)
@@ -131,7 +135,7 @@ def _electrique(m, courant, masse, cout, chaine, vitesses, ligne=0.87, seuil=0.0
     r = []
     for v in vitesses:
         n = rendement_ions(v, masse, cout, chaine)
-        r.append(Regime(f"jet à {v} km/s", 2 * n * p / v, float(v), duree, allumage, source="bord", puissance=p, chaleur=p * (1 - n) * 0.4))
+        r.append(Regime(f"jet à {_dire(v)} km/s", 2 * n * p / v, float(v), duree, allumage, source="bord", puissance=p, chaleur=p * (1 - n) * 0.4))
     return r
 
 
@@ -141,7 +145,7 @@ def _fusion(m, par_tonne, entretien, vitesses, duree=SANS_FIN, allumage=30.0, ch
     r = []
     for v in vitesses:
         f = 2 * p / v
-        r.append(Regime(f"jet à {v} km/s", f, float(v), duree, allumage, puissance=p / (1 - chaude), chaleur=p * chaude, impulsions=cadence and {"kg": f / v / cadence, "secondes": 1 / cadence, "kt": p / cadence / 4.184e6}))
+        r.append(Regime(f"jet à {_dire(v)} km/s", f, float(v), duree, allumage, puissance=p / (1 - chaude), chaleur=p * chaude, impulsions=cadence and {"kg": f / v / cadence, "secondes": 1 / cadence, "kt": p / cadence / 4.184e6}))
     return r
 
 
@@ -179,14 +183,25 @@ def _voile(m, grammes, pression, allumage=600.0, **k):
 EMETTEUR = 100e3   # MW : ce que chaque émetteur d'un port met sur une voile. Une hypothèse du jeu, la même pour tous les faisceaux.
 
 
-def _faisceau(m, vitesse, passages=1.0, par_tonne=inf, allumage=120.0):
+def _faisceau(m, vitesse, passages=1.0, par_tonne=inf, allumage=120.0, emetteurs=1.0):
     """Un émetteur pousse : la poussée est sa puissance divisée par la vitesse du faisceau, doublée puisqu'il rebondit."""
-    return [Regime("dans le faisceau", min(2 * EMETTEUR / vitesse * passages, par_tonne * m), 0.0, SANS_FIN, allumage, source="dehors", puissance=EMETTEUR)]
+    return [Regime("dans le faisceau", min(2 * EMETTEUR * emetteurs / vitesse * passages, par_tonne * m), 0.0, SANS_FIN, allumage, source="dehors", puissance=EMETTEUR * emetteurs)]
+
+
+def _voile_fragments(m, par_tonne=0.02, ejection=73.0, part=0.1, allumage=30.0):
+    """Des antiprotons cassent des noyaux dans la toile. « part » : ce que les éclats partis du bon côté gardent de l'énergie de la fission."""
+    f = par_tonne * m * part / 0.1 * 73.0 / ejection
+    return [Regime("voile chaude", f, ejection, SANS_FIN, allumage, puissance=f * ejection / 2 / part)]
+
+
+def _photons(m, par_tonne=1000.0, allumage=60.0):
+    """par_tonne : MW de lumière que chaque tonne de miroir renvoie."""
+    return [Regime("lumière", par_tonne * m / LUMIERE, LUMIERE, SANS_FIN, allumage, puissance=par_tonne * m)]
 
 
 def _antimatiere(m, par_tonne, vitesses, allumage=60.0):
     p = par_tonne * m
-    return [Regime(f"jet à {v} km/s", 2 * p / v, float(v), SANS_FIN, allumage, puissance=p / 0.6, chaleur=p * 0.05) for v in vitesses]
+    return [Regime(f"jet à {_dire(v)} km/s", 2 * p / v, float(v), SANS_FIN, allumage, puissance=p / 0.6, chaleur=p * 0.05) for v in vitesses]
 
 
 # --- Les procédés ---------------------------------------------------------------------------
@@ -243,23 +258,23 @@ _p("moteur_nucleaire", "cermet", "Cœur de tungstène et céramique", "coeur_cer
 _p("moteur_nucleaire", "carbure", "Cœur de carbures mêlés", "coeur_carbure", _thermique, "hypothèse", "Des carbures qui tiennent 3 100 kelvins. Ils se fendent quand on les chauffe trop vite.", {"allumage": 50}, T=3100, rendement=0.88, critique=1.2, par_tonne=250, blindage=0.0385)
 _p("moteur_nucleaire", "particules", "Lit de particules", "coeur_particules", _thermique, "étude", "L'hydrogène traverse des millions de billes : bien plus de surface, donc bien plus de poussée par tonne. Le lit se bouche en dix minutes.", {"usure": 200}, T=3200, rendement=0.88, critique=0.03, par_tonne=1450, blindage=0.0385, duree=0.14, allumage=5)
 _p("moteur_nucleaire", "postcombustion", "Oxygène dans la tuyère", "postcombustion_nucleaire", _thermique, "étude", "On brûle l'hydrogène chaud dans la tuyère. La poussée triple au départ, puis on coupe l'oxygène et l'on retrouve le jet rapide. L'oxygène est compté dans les réservoirs d'hydrogène.", T=2590, rendement=0.88, critique=1.08, par_tonne=250, blindage=0.0385, oxygene=True)
-_p("moteur_nucleaire", "deux_usages", "Cœur à deux usages", "reacteur_deux_usages", _thermique, "étude", "Un coup fort au départ, puis le même cœur au ralenti fait du courant, et des arcs jettent le même hydrogène deux fois plus vite.", {"entretien": 20}, T=2590, rendement=0.88, critique=1.6, par_tonne=235, blindage=0.0385, electrique=0.03)
+_p("moteur_nucleaire", "deux_usages", "Cœur à deux usages", "reacteur_deux_usages", _thermique, "étude", "Un coup fort au départ, puis le même cœur au ralenti fait du courant, et des arcs jettent le même hydrogène deux fois plus vite.", {"usure": 20}, T=2590, rendement=0.88, critique=1.6, par_tonne=235, blindage=0.0385, electrique=0.03)
 _p("moteur_nucleaire", "liquide", "Cœur liquide", "coeur_liquide", _thermique, "hypothèse", "L'uranium fondu tourne dans un tambour, et l'hydrogène le traverse en bulles. Il en emporte un peu.", {"rayonnement": 50, "usure": 60}, T=4900, critique=5.0, par_tonne=300, blindage=0.0385, rendement=0.8, duree=2, allumage=40)
 _p("moteur_nucleaire", "ampoule", "Ampoule nucléaire", "ampoule_nucleaire", _thermique, "hypothèse", "L'uranium brûle en gaz derrière du quartz ; seule sa lumière chauffe l'hydrogène. Rien ne s'échappe, tant que l'ampoule tient.", {"resistance": -50}, T=9000, critique=14, par_tonne=260, blindage=0.03, rendement=0.75, duree=4, allumage=45)
 _p("moteur_nucleaire", "gazeux", "Cœur gazeux ouvert", "coeur_gazeux", _thermique, "étude", "Un nuage d'uranium à 25 000 degrés rayonne vers l'hydrogène qui l'entoure, et le porte à 17 000. Il faut une grande cavité, et une part de l'uranium part dans le jet.", {"rayonnement": 150, "usure": 60}, T=17000, critique=30, par_tonne=100, blindage=0.03, rendement=0.7, duree=10, allumage=60)
 
 _p("moteur_ionique", "grilles", "Grilles au xénon", None, _electrique, "mesuré", "Deux grilles sous tension tirent les ions un par un. Très sobre, très faible, et seulement efficace si le jet va vite.", courant=0.1724, masse=131.3, cout=200, chaine=0.77, vitesses=(50, 35, 25))
 _p("moteur_ionique", "deux_etages", "Grandes grilles à deux étages", "grilles_larges", _electrique, "étude", "On extrait les ions d'un côté, on les accélère de l'autre : le jet va trois fois plus vite, et pousse trois fois moins.", courant=0.1724, masse=131.3, cout=200, chaine=0.77, vitesses=(150, 100, 50))
-_p("moteur_ionique", "metal_liquide", "Pointes de métal liquide", "emission_champ", _electrique, "mesuré", "Un champ arrache les ions d'une pointe mouillée d'indium. Rien à ioniser d'avance, mais chaque pointe donne si peu qu'il en faut des millions. Les réservoirs reçoivent de l'indium.", {"entretien": 50}, courant=0.12, masse=114.8, cout=100, chaine=0.80, vitesses=(100,))
+_p("moteur_ionique", "metal_liquide", "Pointes de métal liquide", "emission_champ", _electrique, "mesuré", "Un champ arrache les ions d'une pointe mouillée d'indium. Rien à ioniser d'avance, mais chaque pointe donne si peu qu'il en faut des millions. Les réservoirs reçoivent de l'indium.", {"usure": 50}, courant=0.12, masse=114.8, cout=100, chaine=0.80, vitesses=(100,))
 
 _p("moteur_hall", "xenon", "Xénon", None, _electrique, "mesuré", "Des électrons piégés en rond tirent les ions. Pas de grille à user, un jet moins rapide, plus de poussée par watt.", courant=0.2093, masse=131.3, cout=110, chaine=0.83, vitesses=(28, 20), allumage=2)
 _p("moteur_hall", "krypton", "Krypton et argon", "gaz_communs", _electrique, "mesuré", "Des atomes plus légers coûtent autant à ioniser et portent moins : le jet accélère, le rendement baisse. On en trouve partout.", {"heures": -15}, courant=0.2093, masse=83.8, cout=125, chaine=0.76, vitesses=(35, 25), allumage=2)
 _p("moteur_hall", "helicon", "Ondes hélicon", "helicon", _electrique, "étude", "Des ondes radio font le plasma, sans aucune électrode : rien ne s'use, mais la moitié du courant se perd.", {"usure": -60}, courant=0.2093, masse=39.9, cout=250, chaine=0.5, vitesses=(30,), allumage=2)
 
 _p("moteur_magnetoplasma", "arc", "Arc et champ magnétique", None, _electrique, "étude", "Un arc énorme fait son propre champ, et ce champ chasse le plasma. Sous le mégawatt, il ne fait que chauffer.", courant=0.4639, masse=39.9, cout=100, chaine=0.783, seuil=0.5, vitesses=(100, 60, 30))
-_p("moteur_magnetoplasma", "ondes", "Plasma chauffé par ondes", "plasma_ondes", _electrique, "mesuré", "Des ondes chauffent les ions entre des aimants très froids. On règle la boîte de vitesses : beaucoup de poussée, ou un jet très rapide.", {"entretien": 20}, courant=0.4639, masse=39.9, cout=46, chaine=0.789, froid=1.0, vitesses=(120, 300, 50, 20))
+_p("moteur_magnetoplasma", "ondes", "Plasma chauffé par ondes", "plasma_ondes", _electrique, "mesuré", "Des ondes chauffent les ions entre des aimants très froids. On règle la boîte de vitesses : beaucoup de poussée, ou un jet très rapide.", {"usure": 20}, courant=0.4639, masse=39.9, cout=46, chaine=0.789, froid=1.0, vitesses=(120, 300, 50, 20))
 _p("moteur_magnetoplasma", "induction", "Induction pulsée", "induction_pulsee", _electrique, "mesuré", "Une bobine plate repousse d'un coup une bouffée de gaz, deux cents fois par seconde et par mégawatt. Aucune électrode, tous les gaz.", {"usure": -50}, courant=0.4639, masse=17, cout=150, chaine=0.62, vitesses=(60, 100))
-_p("moteur_magnetoplasma", "arc_chaud", "Arc dans l'hélium", "electrothermique", _electrique, "mesuré", "Un arc chauffe le gaz, une tuyère fait le reste. Simple, robuste, et le plus fort des moteurs électriques. Le jet reste lent.", {"entretien": -30}, courant=0.4639, masse=4, cout=2, chaine=0.42, vitesses=(12,), allumage=1)
+_p("moteur_magnetoplasma", "arc_chaud", "Arc dans l'hélium", "electrothermique", _electrique, "mesuré", "Un arc chauffe le gaz, une tuyère fait le reste. Simple, robuste, et le plus fort des moteurs électriques. Le jet reste lent.", {"usure": -30}, courant=0.4639, masse=4, cout=2, chaine=0.42, vitesses=(12,), allumage=1)
 
 _p("moteur", "tore", "Anneau de plasma", None, _fusion, "étude", "Un anneau de plasma en fusion chauffe de l'hydrogène lourd que l'on y mêle : l'étude de la NASA pour Jupiter.", par_tonne=13.42, entretien=0.86, vitesses=(350, 180, 90))
 _p("moteur", "plasma_inverse", "Plasma qui se tient lui-même", "plasma_inverse", _fusion, "étude", "Le plasma fait lui-même le champ qui le tient. Très petit, presque sans neutrons, il marche dès quelques tonnes. Dix fois moins de puissance par tonne.", {"chaleur": -60, "rayonnement": -80, "allumage": -70}, par_tonne=1.0, entretien=0.3, vitesses=(100, 50))
@@ -274,7 +289,7 @@ _p("moteur_pulse", "manchon", "Manchon de métal", "fusion_manchon", _fusion, "�
 _p("moteur_pulse", "antiprotons", "Amorçage par antiprotons", "microfission_antiprotons", _fusion, "hypothèse", "Quelques milliards d'antiprotons fendent l'uranium d'une bille et l'allument : plus de grand laser à porter.", {"rayonnement": 100}, par_tonne=40, entretien=2.0, vitesses=(350, 135), allumage=30, cadence=1.0)
 
 _p("moteur_fragments", "poussiere", "Poussière d'uranium", None, _fragments, "étude", "Des grains si fins que les éclats de fission en sortent sans rien chauffer. Un jet à 5 170 km/s, mais 43 newtons pour un moteur de 113 tonnes : on pousse des années.", critique=45, par_tonne=14.62, rendement=0.111, ejection=5170)
-_p("moteur_fragments", "hydrogene", "Hydrogène dans les éclats", "postcombustion_fragments", _fragments, "étude", "On souffle de l'hydrogène dans les éclats : cent fois plus de poussée, seize fois moins de vitesse. On coupe l'hydrogène pour revenir aux éclats seuls.", {"entretien": 20}, critique=45, par_tonne=14.62, rendement=0.111, ejection=5170, hydrogene=(0.73, 314))
+_p("moteur_fragments", "hydrogene", "Hydrogène dans les éclats", "postcombustion_fragments", _fragments, "étude", "On souffle de l'hydrogène dans les éclats : cent fois plus de poussée, seize fois moins de vitesse. On coupe l'hydrogène pour revenir aux éclats seuls.", {"usure": 20}, critique=45, par_tonne=14.62, rendement=0.111, ejection=5170, hydrogene=(0.73, 314))
 
 _p("moteur_sel", "vingt", "Sel à 20 %", None, _sel, "étude", "De l'eau et du sel d'uranium explosent sans arrêt derrière la tuyère. Rien ne limite la puissance, sinon ce que la structure encaisse.", par_tonne=392, ejection=66, tenue=0.2, duree=1)
 
@@ -282,7 +297,7 @@ _p("plateau_impulsion", "plaque", "Plaque et amortisseurs", None, _explosions, "
 _p("plateau_impulsion", "champ", "Explosions serrées par le champ", "mini_impulsions", _explosions, "hypothèse", "Un champ magnétique comprime des charges minuscules et reçoit le plasma à la place de la plaque : petites secousses, petit moteur.", {"usure": -40}, reference=199.6, ejection=93, charge=6.9, intervalle=1.0, mini=40, kt=0.08)
 _p("plateau_impulsion", "meduse", "Voile à explosions", "meduse", _explosions, "hypothèse", "La charge explose devant, dans une voile immense qui tire le vaisseau par des câbles. Longue course, peu de secousses, un jet très rapide.", {"resistance": -40}, reference=92, ejection=500, charge=20, intervalle=5.0, exposant=0.2, mini=20, kt=1.5)
 
-_p("voile_fragments", "voile", "Voile et uranium", None, lambda m, **k: [Regime("voile chaude", 0.02 * m, 73.0, SANS_FIN, 30, puissance=0.02 * m * 73 / 2 / 0.1)], "étude", "Des antiprotons tombent sur une toile doublée d'uranium ; les éclats qui partent d'un côté poussent l'autre.")
+_p("voile_fragments", "voile", "Voile et uranium", None, _voile_fragments, "étude", "Des antiprotons tombent sur une toile doublée d'uranium ; les éclats qui partent d'un côté poussent l'autre.")
 
 _p("voile_solaire", "miroir", "Miroir mince", None, _voile, "mesuré", "La lumière rebondit : huit newtons par kilomètre carré, moins loin du Soleil. Elle pousse une sonde, pas un vaisseau de deux mille tonnes.", grammes=5.0, pression=8.17)
 _p("voile_solaire", "electrique", "Câbles chargés", "voile_electrique", _voile, "étude", "Cent câbles sous tension repoussent le vent solaire : un newton pour deux cents kilos, bien mieux qu'un miroir.", grammes=200.0, pression=1000.0)
@@ -298,7 +313,7 @@ _p("moteur_antimatiere", "plasma", "Plasma chauffé", None, _antimatiere, "hypot
 _p("moteur_antimatiere", "gaz", "Gaz chauffé", "antimatiere_gaz", _antimatiere, "étude", "L'antimatière brûle dans un gaz dense : un jet lent, une énorme poussée.", par_tonne=100, vitesses=(49, 20), allumage=20)
 _p("moteur_antimatiere", "pions", "Jet de pions", "jet_pions", _antimatiere, "étude", "Les débris de l'annihilation filent à un tiers de la lumière, guidés par le champ. Presque rien à brûler, presque aucune poussée.", {"rayonnement": 100}, par_tonne=100, vitesses=(100000, 20000))
 
-_p("miroir_annihilation", "photons", "Lumière d'annihilation", None, lambda m, **k: [Regime("lumière", 1000 * m / LUMIERE, LUMIERE, SANS_FIN, 60, puissance=1000 * m)], "hypothèse", "Tout devient lumière. Aucun jet ne va plus vite, aucun ne pousse moins par watt.")
+_p("miroir_annihilation", "photons", "Lumière d'annihilation", None, _photons, "hypothèse", "Tout devient lumière. Aucun jet ne va plus vite, aucun ne pousse moins par watt.")
 
 
 def defaut(tuile):

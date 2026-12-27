@@ -552,8 +552,10 @@ def tour(c, ligne, lire=input, ecrire=print):
         scene(c, choix, lire, ecrire)
     elif choix:
         m, but = c.mission["contenu"], OBJECTIFS[choix["combat"]]
-        combat = engager(c, but["adversaire"], lire, renfort=c.etape().get("force", renfort(m)), **but["options"])
-        ecrire(f"{choix['texte']}. Face à vous, un {combat.lui['nom']}, {combat.lui['texte']}.\n{but['but']}")
+        force, escorte = c.etape().get("force", renfort(m)), m.get("escorte", 0)
+        combat = engager(c, but["adversaire"], lire, renfort=max(0, force - escorte), **but["options"])
+        ecrire(f"{choix['texte']}. Face à vous, un {combat.lui['nom']}, {combat.lui['texte']}.\n{but['but']}"
+               + ("\nVotre escorte en occupe une partie. Le reste est pour vous." if escorte and force else ""))
         _livrer(c, combat, lire, ecrire)
         conclure(choix, combat, m["niveau"])
     a_quai = c.mission is None

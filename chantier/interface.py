@@ -43,6 +43,7 @@ from . import pesanteur as PS
 from . import savoir as S
 from . import plis as PL
 from . import procedes as PCD
+from . import renseignement as RE
 from . import propulsions as PR
 from . import communications as CO
 from . import fautes as FA
@@ -118,10 +119,11 @@ SERVIR    missions | accepter N | renoncer    ce que ce port propose, au lieu de
           depasser G                          autorise G de plus que la limite de l'IA de bord, à vos risques
           moteurs | regler MOTEUR RÉGLAGE     poussée, sobriété, durée, allumage
           procedes [tout] | procede MOTEUR NOM  la même pièce, une autre façon de pousser
+          versions [PIECE] | version PIECE COMPOSANT CHOIX  ses composants : aimants, ergol, turbine
           partir | 1, 2, 3                    part en mission, puis répond aux évènements
           sortie                              une journée de réparations dans l'espace, en mission
           reporter                            fait un courrier avant une longue mission, ou la reprend
-""" + "\n".join(x.AIDE for x in (P, AM, COM, EF, SE, CO, OC, FA, TN, IV)) + """
+""" + "\n".join(x.AIDE for x in (P, AM, COM, EF, SE, CO, OC, FA, RE, TN, IV)) + """
 AUTRE     sauver FICHIER | charger FICHIER | aide | quitter"""
 
 
@@ -437,6 +439,7 @@ def ecran_mission(c):
     if not c.mission and duree:
         lignes.append(f"Vol : {_vol(c.plan(m))}. Pour en changer : vol.")
     if not c.mission:
+        lignes += RE.dire_dossier(c, m) if "client" in m else []
         obstacles = c.empechements()
         lignes += ["Départ impossible :", *("  - " + o for o in obstacles)] + (["Pour un courrier en attendant : reporter"] if m.get("reportable") else []) if obstacles else ["Le vaisseau est prêt : partir"]
     return "\n".join(lignes)
@@ -549,6 +552,7 @@ def ecran_missions(c):
                       + ("  [quête]" if "quete" in T.TYPES.get(m["type"], {}) else "") + f"  [{T.difficulte(c, m)}" + (f" : {', '.join(manque)}" if manque else "") + "]")
         if "objet" in m:
             lignes.append(f"       {m['objet']}")
+        lignes += [f"       {x}" for x in RE.dire_dossier(c, m)]
     if len(lignes) == 1:
         lignes = ["Personne ne propose rien ici."]
     lignes.append("L'influence va à la faction du client, et pour moitié à celle que vous servez.")
@@ -654,6 +658,13 @@ def executer(c, ligne):
         if cmd == "procede":
             PCD.changer(c, argument().lower(), args[1].lower() if len(args) > 1 else "")
             return c, ecran_moteurs(c), True
+        if cmd == "versions":
+            return c, PCD.ecran_versions(c, args[0].lower() if args else None), False
+        if cmd == "version":
+            if len(args) < 3:
+                raise Interdit("Exemple : version reacteur aimants haute_temperature. Les choix : versions reacteur.")
+            PCD.changer_version(c, args[0].lower(), args[1], args[2])
+            return c, PCD.ecran_versions(c, args[0].lower()), True
         if cmd == "regler":
             c.regler(argument().lower(), args[1].lower() if len(args) > 1 else "")
             return c, ecran_moteurs(c), True
@@ -702,7 +713,7 @@ def executer(c, ligne):
             return c, ("Signé" if signe else "Résilié") + f" : {C.CONTRATS[args[0]]['nom']}.", True
         if cmd in ecrans:
             return c, ecrans[cmd](c), True
-        texte = next((r for x in (P, AM, COM, EF, SE, CO, OC, FA) if (r := x.commande(c, cmd, args))), None)
+        texte = next((r for x in (P, AM, COM, EF, SE, CO, OC, FA, RE) if (r := x.commande(c, cmd, args))), None)
         if texte is not None:
             return c, texte, True
         if cmd == "quitter":
