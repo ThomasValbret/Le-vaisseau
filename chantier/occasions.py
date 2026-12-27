@@ -12,6 +12,7 @@ import re
 from random import Random
 
 from societe import catalogue as O
+from societe import entorses as EN
 from societe import habitats as B
 from societe import servitude as SV
 from technologies.catalogue import TECHNOS
@@ -19,6 +20,7 @@ from technologies.catalogue import TECHNOS
 from . import detours as DT
 from . import allegeance as A
 from . import contenu as C
+from . import entorses as ENT
 from . import fautes as F
 from . import histoire as H
 from . import travaux as T
@@ -277,6 +279,22 @@ A_DISTANCE = ("Un message chiffré {de} arrive sur votre canal privé.", "On vou
               "Quelqu'un {de} vous écrit sur l'ancienne adresse de votre mère.")
 
 
+# Une entorse demandée par ceux qui vous emploient. Les deux modèles se présentent de la même façon : l'un vient vraiment d'en haut, l'autre non.
+def _ordre(id_, suite, **plus):
+    _modele(id_, "Un ordre que personne ne signe", "patron entorse", "{approche} {patron_maj} vous <patron:demande/demandent> de {entorse}. La loi le défend. On vous dit que tout est arrangé, et l'on ne vous dit pas avec qui.",
+            _oui("Obéir", "Rien n'est écrit. Si cela se sait, personne ne se souviendra de vous l'avoir demandé.", "contrebande", 44, "avoir exécuté un ordre que la loi défendait", 35, 1.6, 1, rel=2, confiance=-10),
+            _non("Refuser", "« Je n'ai rien demandé », dit-on. C'est la première phrase exacte de la conversation.", rel=-1, confiance=5),
+            _non("Demander confirmation, plus haut", suite, **plus))
+
+
+_ordre("ordre_d_en_haut", "La réponse arrive en une heure, sans signature : « Faites ce que l'on vous a demandé, et cessez de poser des questions. » Vous n'en faites rien.", rel=-3, lien={"patron": -4}, confiance=10)
+_ordre("ordre_dans_le_dos", "Plus haut, personne n'était au courant. Celui qui vous a parlé ne répond plus à ce nom, ni à aucun autre.", rel=4, lien={"patron": 5}, confiance=10)
+_modele("secret_du_bord", "Ce que l'on faisait dans votre dos", "fautif geste", "Un officier ferme la porte avant de parler. Depuis des semaines, {fautif} se sert de votre vaisseau pour {geste}. Personne d'autre ne le sait encore.",
+        _non("Fermer les yeux", "{fautif} comprend que vous savez, et que vous n'avez rien dit. L'officier aussi.", faute=("contrebande", 26, "avoir couvert la faute d'un membre d'équipage", 25), confie=("fautif", 120), confiance=-5),
+        _non("Y mettre fin, entre vous et la personne", "{fautif} ne discute pas. Le lendemain, il ne reste rien dans la soute qui ne soit pas sur la liste.", confie=("fautif", -60), confiance=5),
+        _non("Prévenir le port", "On vous remercie de votre franchise. À table, une place reste vide de chaque côté de {fautif}.", rel=2, confie=("fautif", -250), confiance=-10))
+
+
 def _dire_mots(c, texte, x, mots):
     """Remplit un texte : {rôle} pour un nom, <rôle:singulier/pluriel> pour un accord."""
     def accord(z):
@@ -375,7 +393,23 @@ def _detenu(c, r, x):
     return d and d["id"]
 
 
+def _patron(c, r, x):
+    """Ceux qui vous donnent des ordres : un service de l'ONU, ou le gouvernement de votre camp."""
+    s = c.societe
+    o = _du_genre("onu")(c, r, x) if c.onu else s["pouvoir"].get(c.allegeance["camp"])
+    if o:
+        x["acheteur"] = o
+    return o
+
+
+def _entorse(c, r, x):
+    """Un interdit du moment, tel qu'un vaisseau peut l'enfreindre."""
+    y = _choisir(r, EN.pour_un_vaisseau(c.societe, c.monde))
+    return y and y[2]
+
+
 ROLES = {
+    "patron": _patron, "entorse": _entorse, "fautif": lambda c, r, x: (y := ENT.trouve(c)) and y["nom"], "geste": lambda c, r, x: (y := ENT.trouve(c)) and ENT.ACTES[y["acte"]][0],
     "client": _client, "ennemi": _ennemi_de("client"), "rival": lambda c, r, x: (_ennemi_de("labo") if "labo" in x else _ennemi_de("media") if "media" in x else _ennemi_de("acheteur") if "acheteur" in x else _ennemi_de("client"))(c, r, x),
     "riche": _du_genre("corporation", "banque"), "labo": _du_genre("laboratoire"), "media": _du_genre("media"), "reseau": _du_genre("reseau"), "etat": _du_genre("etat", "cite"), "parti": _du_genre("parti", "etat"), "onu": _du_genre("onu"),
     "tete": lambda c, r, x: c.societe["pouvoir"].get(C.LIEUX[c.lieu]["faction"]), "comptoir": _comptoir, "techno": _techno, "coupable": _coupable, "cache": _cache, "camps": _camps, "affame": _affame, "ressource": _ressource, "personne": _personne, "detenu": _detenu,

@@ -11,7 +11,7 @@ Le monde est dans `societe/renseignements.py` (de quoi l'on parle, et avec quell
 | Militaire | les défenses d'un habitat, les armes interdites qu'une organisation cache |
 | Stratégique | un programme d'armement secret, un habitat absent des cartes |
 | Technologique | ce qu'une organisation sait faire |
-| Politique | jusqu'où deux camps sont fâchés |
+| Politique | jusqu'où deux camps sont fâchés, les [entorses](interdits_et_entorses.md) que l'on cache |
 | Civil | les réserves d'une région, la santé d'un habitat |
 
 Les armes viennent de `REGIMES`, dans `societe/arsenal.py` : toute famille ajoutée là devient aussitôt un sujet de renseignement.

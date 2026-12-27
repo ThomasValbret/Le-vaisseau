@@ -28,6 +28,7 @@ Le vaisseau : 2156-2256
 - [Le catalogue des pièces](docs/pieces.md) : machines, murs, sols et blindage ; chaleur, courant et tenues d'EVA
 - [Les étages et la pesanteur](docs/etages.md) : le format des cases, les tours, les tambours, les montages
 - [Dépêches et garants](docs/depeches.md) : porter un acte officiel, et ceux qui veulent l'arrêter
+- [Les interdits et les entorses](docs/interdits_et_entorses.md) : ce qui est défendu, et ceux qui le font quand même
 - [Le renseignement](docs/renseignement.md) : ce que l'on croit savoir, ce que cela vaut, et ceux qui en vivent
 - [Transporter ce que tout le monde veut](docs/convoitises.md) : des armes à convoyer, et ceux qu'elles tentent, dehors comme à bord
 - [Tracer sa route, et ne pas suivre les ordres](docs/navigation.md) : étapes en tout point de l'espace, et ce qu'il en coûte de désobéir

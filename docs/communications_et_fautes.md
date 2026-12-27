@@ -25,7 +25,7 @@ Les chances sont données en mots : peu probable, incertain, probable, presque a
 
 Un corsaire, un pirate ou un vaisseau détesté n'est pas reçu par ses ennemis. Il peut leur parler de loin, sous un `pretexte` : avarie, navire-hôpital, garant de l'ONU, marchand. Plus le nom sert, plus il s'use. Le jour où l'on reconnaît la voix, c'est une faute de plus.
 
-## 3. Quarante-neuf occasions
+## 3. Cinquante-deux occasions
 
 `occasions` montre ce que l'on vous propose, `saisir N CHOIX` répond. Une occasion ne s'ouvre que si le monde s'y prête : il faut un embargo pour le forcer, une station qui achète des gens pour y vendre un otage, un programme secret pour le taire. Les noms, les lieux, les sommes et les suites viennent du monde.
 

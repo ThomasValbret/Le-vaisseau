@@ -7,7 +7,9 @@ from hashlib import sha256
 from math import ceil
 
 from societe import orbites as OR
+from societe import querelles as QU
 from societe import reseau as SO
+from societe.catalogue import OU
 from technologies.bord import Refus
 from objets import configurations as CF
 from objets.catalogue import sues
@@ -41,6 +43,7 @@ from . import anciennes_places as ANC
 from . import histoire as H
 from . import machines as MA
 from . import objets_bord as OB
+from . import entorses as ENT
 from . import occasions as OC
 from . import personnel as P
 from . import passes as PAS
@@ -247,7 +250,7 @@ class Carriere:
                 if n["type"] == "decouvert":
                     self.relations[n["g"]] -= 8
                     self.noter(f"Nouvelle [{n['id']}] : {H.texte(self.monde, n)}")
-            for texte in (*AM.mois(self), *FA.mois(self), *CO.garder(self), *OC.rentes(self), *RE.mois(self)):
+            for texte in (*AM.mois(self), *FA.mois(self), *CO.garder(self), *OC.rentes(self), *RE.mois(self), *ENT.mois(self)):
                 self.noter(texte)
             self.societe["enjeux"]["pris"] = self.mission and self.mission["contenu"].get("evenement")
             for n, texte in SO.avancer(self.societe, self.monde, self.bord.monde, None if self.mission else self.lieu):
@@ -781,6 +784,9 @@ class Carriere:
         else:
             self.relations[f] -= n
         self._actualiser()
+        if QU.interdite(self.societe, techno, self.lieu):
+            FA.commettre(self, "contrebande", 24, "avoir acheté une technique là où elle est interdite", envers=self.societe["pouvoir"].get(f), preuve=30)
+            self.noter(f"{TECHNOS[techno].nom} : achetée sous le comptoir, {OU[self.lieu]} où la loi l'interdit. Personne ne le sait encore.")
         return f"{licence} crédits" if licence else f"{n} crédits relationnels ({f})"
 
     def contrat(self, cle):
