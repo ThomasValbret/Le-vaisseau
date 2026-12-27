@@ -23,6 +23,7 @@ from . import transferts as TF
 from . import propulsions as PR
 from . import puits as PU
 from . import evasion as EV
+from . import deux_temps as DX
 from . import quarts as Q
 from math import atan2, ceil, inf, log, pi, radians, sin, sqrt
 
@@ -219,7 +220,11 @@ def marge_freinage(c):
         return None
     if (c.vie.get("solaire") or {}).get("spirale"):
         return elan_restant(c) / max(c.vie["solaire"]["spirale"]["reste"], 1.0)
-    if (c.vie.get("solaire") or {}).get("evasion") or (c.vie.get("solaire") or {}).get("porte"):
+    if (c.vie.get("solaire") or {}).get("etape"):
+        besoin = _reste_en_deux_temps(c)
+        if besoin is not None:
+            return elan_restant(c) / max(besoin, 1.0)
+    elif (c.vie.get("solaire") or {}).get("evasion") or (c.vie.get("solaire") or {}).get("porte"):
         besoin = _reste_en_tournant(c)
         if besoin is not None:
             return elan_restant(c) / max(besoin, 1.0)
@@ -362,12 +367,14 @@ def _garder_appoint(c):
             chauds = True
     sim.eteints = frozenset(froids) if chauds else frozenset()
     types = PR.PROPULSIONS.get(prevu.get("moteur"), {}).get("tuiles", ())
-    k = float(prevu.get("debit", 1.0))
+    regime = prevu.get("deux_temps") if (c.vie.get("solaire") or {}).get("etape") == "route" else None
+    regime = regime or prevu   # entre ses deux coups forts, le moteur peut prendre son régime sobre : voir deux_temps.py
+    k = float(regime.get("debit", 1.0))
     ergol = (prevu["usage"][2],) if prevu.get("usage") else ()   # le même moteur peut en brûler un autre que celui de sa fiche
-    debits = {t: (k, float(prevu.get("jet", 1 / k)), *ergol) for t in types if k != 1.0 or ergol}
+    debits = {t: (k, float(regime.get("jet", 1 / k)), *ergol) for t in types if k != 1.0 or ergol}
     if debits != sim.debits:   # autre poussée, autre heure d'arrivée
         sim.regler_debit(debits)
-        if not (c.vie.get("solaire") or {}).get("evasion"):   # près d'une planète, on tient déjà compte de la poussée du moment
+        if not (c.vie.get("solaire") or {}).get("evasion") and not (c.vie.get("solaire") or {}).get("etape"):   # là, l'heure d'arrivée tient déjà compte de la poussée du moment
             (c.vie.get("solaire") or {}).pop("arrivee", None)
 
 
@@ -633,6 +640,9 @@ def _but(c, solaire, h):
     x, vers, jour = solaire.get("porte"), c.mission["contenu"]["vers"], float(solaire.get("jour0") or c.jour) + h / 86400.0
     if not x:
         return _port(c, vers, jour)
+    if "frein" in x:   # la route s'arrête où le dernier coup commence, avec la vitesse qu'il retirera
+        place, vitesse = _port(c, vers, jour)
+        return add(tuple(place), tuple(x["recul"])), sub(tuple(vitesse), tuple(x["frein"]))
     (place, vitesse), (q, w) = _port(c, EV.CENTRE.get(vers, vers), jour), EV.passage(x)
     return add(tuple(place), q), add(tuple(vitesse), w)
 
@@ -759,6 +769,152 @@ def sortie_en_tournant(c, solaire, a):
     return {"position": list(add(tuple(place), q)), "vitesse": list(add(tuple(vitesse), w)), "secondes": fin}
 
 
+# --- Fort aux deux bouts, sobre en route -----------------------------------------------------
+# Voir deux_temps.py. `etape` : « depart » (le coup fort, en plongeant ou tout droit), « route » (le régime sobre), « arrivee » (le
+# coup fort qui arrête). Jusqu'au dernier coup, `porte` retient ce qu'il aura à faire, et `arrivee` est l'heure où il commence.
+def _deux_temps(c, solaire, vers, a):
+    """Même réponse que _guidage, ou None si l'on vole autrement."""
+    prevu, etape, t = (c.mission.get("plan") or {}).get("deux_temps"), solaire.get("etape"), float(solaire.get("secondes") or 0.0)
+    if not prevu:
+        return None
+    if etape is None:
+        if "arrivee" in solaire or "passage" in solaire or t > 3600.0 or not _choisir_coups(c, solaire, vers, a, prevu):
+            c.mission["plan"].pop("deux_temps")   # le régime fort sait finir seul
+            return None
+        etape = "depart"
+    if etape == "depart":
+        if solaire.get("plongee"):
+            return _plonger(c, solaire, vers, a)
+        x = solaire.get("coup")
+        reste = norme(x["elan"]) - _donne(c, x) if x else 0.0
+        if reste > max(0.5, 0.5 * a):
+            return "transfert", mul(unit(tuple(x["elan"])), min(a, reste / 20.0))
+        solaire.pop("coup", None)
+        solaire["etape"] = "route"
+        _garder_appoint(c)
+        a = min(acceleration_disponible(c), _supportable(c))
+        _viser_le_frein(c, solaire, vers, a, prevu)
+        return RIEN   # la poussée a changé : on refait le compte au pas suivant
+    elif etape == "arrivee":
+        return _plonger(c, solaire, vers, a) if solaire.get("plongee") else None
+    if "passage" in solaire or "arrivee" not in solaire:
+        return None
+    reste, x = solaire["arrivee"] - t, solaire["porte"]
+    if reste < 120.0:
+        _dernier_coup(c, solaire, vers)
+        return RIEN   # le pas suivant pousse déjà fort
+    if reste < 3600.0:
+        return RIEN   # le régime sobre n'y changerait plus rien : le dernier coup donnera ce petit reste
+    ici, but = (tuple(solaire["position"]), tuple(solaire["vitesse"])), tuple(map(tuple, _but(c, solaire, solaire["arrivee"])))
+    if solaire.get("finit"):   # on arrive bien trop vite pour que repousser l'heure aide un moteur si faible
+        p, v = TF.propager(*ici, reste)
+        voulue = sub(mul(sub(but[0], p), 6 / reste ** 2), mul(sub(but[1], v), 2 / reste))
+        if (norme(voulue) - a) * reste ** 2 / 6 < ECART_SOBRE:
+            return "transfert", mul(voulue, min(1.0, a / (norme(voulue) or 1.0)))
+        solaire.pop("finit")
+        tenable = False
+    else:
+        tenable = sum(TF.deux_poussees(*ici, *but, reste, PLEIN * a)[:2]) <= reste
+    if tenable and (t - x["vu"] <= 5 * 86400.0 or reste <= 10 * 86400.0):
+        return None
+    # La route a un peu bougé, ou le régime sobre n'y suffit plus : le dernier coup la suit.
+    if _viser_le_frein(c, solaire, vers, a, prevu) or tenable:
+        return None
+    c.mission["plan"].pop("deux_temps")   # rien n'y fait : le régime fort finit seul, avec ce qui était gardé pour le dernier coup
+    c.mission["plan"]["plongees"] = {"depart": False, "arrivee": x["plonge"]}
+    solaire["arrivee"] += x["duree"]
+    for k in ("etape", "porte", "file", "pousse"):
+        solaire.pop(k, None)
+    return RIEN
+
+
+DEMI_TOUR = 1800.0   # s, pour retourner le vaisseau avant un dernier coup donné tout droit
+ECART_SOBRE = 2.0e6   # m : manquer la place du port de si peu ne vaut pas une autre route
+
+
+def _donne(c, x):
+    """m/s donnés depuis le début de ce coup, d'après les ergols partis."""
+    vol = c.bord3d.vol
+    return max((p.ejection for p in vol.propulseurs if p.source not in c.bord3d.eteints), default=0.0) * log(max(1.0, x["masse"] / vol.masse))
+
+
+def _porte_du_frein(x, fort, jet, t):
+    """Ce qu'il faut retenir du dernier coup. « elan » : ce que le régime sobre, au jet plus rapide, tirerait des mêmes ergols."""
+    dure, plonge = x["durees"][1], x["bas"][1]
+    recul = (0.0, 0.0, 0.0) if plonge else mul(x["frein"], dure / 2 + DEMI_TOUR)   # sans plongée, on freine avant le port, le temps de se retourner compris
+    return {"frein": list(x["frein"]), "recul": list(recul), "duree": dure if plonge else dure + DEMI_TOUR, "elan": x["elans"][1] * jet, "fort": fort, "vu": t, "plonge": plonge}
+
+
+def _choisir_coups(c, solaire, vers, a, prevu):
+    """Calcule les deux coups comme le plan l'a fait, et commence le premier. Faux s'il n'y a pas de route."""
+    t, jour0, de = float(solaire.get("secondes") or 0.0), float(solaire.get("jour0") or c.jour), c.mission["contenu"].get("de")
+    duree = max(float(c.mission.get("duree") or 0) * 86400.0, t + 86400.0) - t
+    lieu, ou = lambda nom, s: _port(c, nom, jour0 + (t + s) / 86400.0), (tuple(solaire["position"]), tuple(solaire["vitesse"]))
+    x = None
+    for i in range(12):   # le bord pousse un peu moins fort que prévu : on arrive un peu plus tard
+        x = DX.etapes(de, vers, lieu, ou, duree * 1.02 ** i, PLEIN * a, PLEIN * a * prevu["debit"], prevu["coups"])
+        if x:
+            break
+    if not x:
+        return False
+    solaire["porte"] = _porte_du_frein(x, PLEIN * a, prevu["jet"], t)
+    solaire["porte"]["apres"] = (x["un"] + x["deux"]) * PLEIN * a * prevu["debit"] / prevu["jet"] + x["elans"][1]
+    solaire["arrivee"], solaire["etape"] = t + duree * 1.02 ** i - solaire["porte"]["duree"], "depart"
+    if x["bas"][0]:
+        solaire["plongee"] = PU.ouvrir(de, 1, x["depart"], PLEIN * a, t)
+    else:
+        solaire["coup"] = {"elan": list(x["depart"]), "masse": c.bord3d.vol.masse}
+    return True
+
+
+def _viser_le_frein(c, solaire, vers, a, prevu):
+    """Refait le compte du dernier coup, de là où l'on est vraiment. Faux si aucun ne convient."""
+    t, jour0, fort = float(solaire["secondes"]), float(solaire.get("jour0") or c.jour), solaire["porte"]["fort"]
+    lieu, ou = lambda nom, s: _port(c, nom, jour0 + (t + s) / 86400.0), (tuple(solaire["position"]), tuple(solaire["vitesse"]))
+    duree = solaire["arrivee"] + _descente(solaire) - t
+    # Freiner plus fort coûte des ergols, mais tient la date. Tout près du port, le dernier coup prend ce qu'il faut, à quelques heures près.
+    if duree > 20 * 86400.0:
+        essais = [(duree * plus_tard, plus_fort) for plus_tard, plus_fort in ((1.0, 1.0), (1.0, 1.1), (1.0, 1.25), (1.02, 1.0), (1.02, 1.25), (1.05, 1.25))]
+    else:
+        essais = [(duree, 1.0), (duree, 1.1)]
+    for d, plus_fort in (*essais, *((duree + s * h * 1200.0, inf) for h in range(20) for s in (1, -1))):
+        x = DX.etapes(None, vers, lieu, ou, d, fort, PLEIN * a, (0.0, prevu["coups"][1] * plus_fort), _descente(solaire) if solaire["porte"]["plonge"] else 0.0)
+        if x:
+            solaire["porte"] = _porte_du_frein(x, fort, prevu["jet"], t)
+            solaire["arrivee"] = t + d - solaire["porte"]["duree"]
+            return True
+    solaire["porte"]["vu"] = t
+    return False
+
+
+def _dernier_coup(c, solaire, vers):
+    """La route sobre est finie : le moteur repasse au régime fort et donne d'un coup ce qui reste d'écart."""
+    t, jour0 = float(solaire["secondes"]), float(solaire.get("jour0") or c.jour)
+    solaire["etape"] = "arrivee"
+    for k in ("porte", "file", "finit", "pousse"):
+        solaire.pop(k, None)
+    _garder_appoint(c)
+    a = PLEIN * min(acceleration_disponible(c), _supportable(c))
+    port, vport = _port(c, vers, jour0 + t / 86400.0)
+    ecart = sub(tuple(solaire["vitesse"]), tuple(vport))
+    x = PU.ouvrir(vers, -1, ecart, a, t) if vers in PU.PLONGE and a > 0 else None
+    if x:
+        solaire["plongee"], solaire["arrivee"] = x, t + x["duree"]
+    else:   # filer jusqu'au port, et le temps que le freinage fait perdre : la suite est celle de tous les moteurs
+        vite = max(norme(ecart), 1.0)
+        solaire["arrivee"] = t + norme(sub(tuple(port), tuple(solaire["position"]))) / vite + vite / 2 / max(a, 1e-9) + 60.0
+
+
+def _reste_en_deux_temps(c):
+    """m/s à donner encore, comptés au régime du moment. None si ce calcul ne convient pas."""
+    solaire = c.vie["solaire"]
+    if solaire["etape"] == "depart":
+        x, y = solaire.get("plongee"), solaire.get("coup")
+        reste = x["elan"] - x["donne"] if x else norme(y["elan"]) - _donne(c, y) if y else 0.0
+        return reste + solaire["porte"].get("apres", 0.0)
+    return (_reste_en_tournant(c) or _pour_la_porte(solaire)) if solaire["etape"] == "route" else None
+
+
 RIEN = ("plongée", (0.0, 0.0, 0.0))   # ni poussée, ni route à refaire
 
 
@@ -823,23 +979,30 @@ def _plonger(c, solaire, vers, a):
     if x is None and not prevu.get("arrivee"):
         return None
     if x is None:
+        choisie, dure = solaire.get("bas") or (None, 0.0)
+        attente = choisie - dure - t if choisie == solaire["arrivee"] else inf
+        if 120.0 <= attente < 3600.0:   # trop près pour viser encore : le petit écart qui reste se donne avec le freinage
+            solaire["file"] = True
+            return RIEN
+        if attente < 120.0:
+            vport = _port(c, vers, float(solaire.get("jour0") or c.jour) + t / 86400.0)[1]
+            x = PU.ouvrir(vers, -1, sub(tuple(solaire["vitesse"]), tuple(vport)), PLEIN * a, t)
+            if x:
+                solaire["plongee"], solaire["arrivee"] = x, t + x["duree"]
+    if x is None:
         fin = _fin_de_route(c, solaire, PLEIN * a)
         if fin is None or fin[2] is None:
             c.mission["plan"].pop("plongees")   # trop lent, ou trop tard : on finit comme les autres
             solaire.pop("arrivee", None)
             return None
-        dv, frein, _, _, debut = fin
+        dv, _, _, _, debut = fin
         solaire["bas"] = [solaire["arrivee"], solaire["arrivee"] - debut]
-        if debut - t < 120.0:   # ce qui reste d'écart se donne avec le freinage
-            x = solaire["plongee"] = PU.ouvrir(vers, -1, mul(add(frein, dv), -1.0), PLEIN * a, t)
-            solaire["arrivee"] = t + x["duree"]
-        elif debut - t < 3600.0 or norme(dv) < (max(3.0, 60.0 * a) if solaire.get("file") else max(1.0, 10.0 * a)):   # se retourner pour si peu en donnerait davantage
+        if debut - t < 3600.0 or norme(dv) < (max(3.0, 60.0 * a) if solaire.get("file") else max(1.0, 10.0 * a)):   # se retourner pour si peu en donnerait davantage
             solaire["file"] = True
             return RIEN
-        else:
-            solaire.pop("file", None)
-            solaire["pousse"] = norme(dv) / a
-            return "transfert", mul(unit(dv), min(a, norme(dv) / 60.0))
+        solaire.pop("file", None)
+        solaire["pousse"] = norme(dv) / a
+        return "transfert", mul(unit(dv), min(a, norme(dv) / 60.0))
     du, _ = PU.permis(x, t - x["debut"])
     manque = min(du, x["elan"]) - x["donne"]
     return ("plongée", mul(PU.cap(x), min(a, manque / 20.0))) if manque > 0.2 else RIEN
@@ -957,7 +1120,8 @@ def _guidage(c):
     a = min(acceleration_disponible(c), _supportable(c))
     if a <= 1e-5:
         return None
-    return _monter(c, solaire, vers, a) or _tournant(c, solaire, vers, a) or _plonger(c, solaire, vers, a) or _transfert(c, solaire, vers, a)
+    guide = _monter(c, solaire, vers, a) or _deux_temps(c, solaire, vers, a) or _tournant(c, solaire, vers, a) or _plonger(c, solaire, vers, a)
+    return guide or _transfert(c, solaire, vers, a)
 
 
 def _supportable(c):
@@ -1051,6 +1215,9 @@ def _pas_de_vol(c, reste):
     debit = sum(p.poussee * p.gaz * p.consommation / p.ejection for p in jets if p.ejection)
     if elan and debit:   # l'élan du départ s'arrête à la seconde prévue
         h = min(h, 60.0, max(1.0, (sim.vol.ergols[jets[0].carburant] - c.vie["solaire"]["lance"]) / debit))
+    x = (c.vie.get("solaire") or {}).get("coup")
+    if x:   # le premier coup s'arrête à la vitesse prévue
+        h = min(h, max(1.0, 0.5 * (norme(x["elan"]) - _donne(c, x)) / max(acceleration_disponible(c), 1e-9)))
     x = (c.vie.get("solaire") or {}).get("plongee")
     if x:   # ni plus long que la poussée en cours, ni au-delà de l'heure de la prochaine
         passe = float(c.vie["solaire"].get("secondes") or 0.0) - x["debut"]

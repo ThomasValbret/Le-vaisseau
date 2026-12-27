@@ -93,6 +93,10 @@ Trois autres ne se montent pas sur votre vaisseau : la **voile à micro-ondes**,
 
 **Changer d'ergol.** Un même moteur peut accepter deux ergols et pousser très différemment avec chacun. Les éclats de fission seuls sortent à une vitesse énorme, mais poussent trop peu pour déplacer La Parole. Si l'on souffle de l'hydrogène dedans, ils poussent cent fois plus, et Mars passe à quatre à six mois de la Lune, selon la date. Le plan essaie chaque ergol et garde, pour chaque allure, celui qui permet le voyage, puis le plus rapide (`propulsions.usages`). L'écran `vol` nomme le régime choisi. La chaleur compte aussi : tous les moteurs que l'on peut poser ne peuvent pas être refroidis.
 
+**Fort aux deux bouts, sobre en route.** Le cœur à deux usages chauffe son hydrogène pour donner un grand coup, puis fait du courant au ralenti : des arcs jettent alors le même hydrogène près de deux fois plus vite, avec une poussée trente mille fois plus faible. Le plan cherche combien laisser à la route, et compare avec le régime fort seul (`deux_temps.py`). Le pilote donne le premier coup, passe aux arcs pendant que le cœur refroidit, garde l'hydrogène du dernier coup, puis repasse au régime fort pour s'arrêter. Si les arcs ne suffisent plus, le régime fort finit seul.
+
+Ce que l'on y gagne dépend de la date et du poids des moteurs. Près d'une planète, un coup fort rapporte plus qu'il ne coûte, et les arcs n'en profitent pas. Avec environ 400 t de cœurs, de la Terre à Mars, on épargne 1 à 4 % d'hydrogène à certaines dates, et rien à d'autres : le plan garde alors le régime fort. C'est parfois assez pour ouvrir une route que les réservoirs fermaient : 309 jours en partant au jour 30, avec 1 940 t d'hydrogène. Avec quelques cœurs seulement, les arcs ne comptent pas.
+
 **Aux deux bouts**, le port est une station haute, loin de la planète : il faut encore quitter son attraction (plus bas), mais l'accostage lui-même ne prend que quatre heures. Un moteur trop faible pour décoller, ou même pour monter d'une orbite basse, peut donc voyager. Les voiles et les vaisseaux lancés par un émetteur comptent encore des jours de sortie d'orbite.
 
 **La date du départ compte.** Les astres tournent vraiment. La Terre et Mars sont à 0,37 ua au plus près, à 2,68 ua au plus loin. `vol` donne la distance du jour et le prochain bon moment, quand attendre raccourcit nettement la route.
@@ -245,7 +249,8 @@ Certaines technologies permettent ce que la science actuelle ne sait pas faire :
 - Un voyage à étape et une escorte ont encore une distance fixée par la mission, et leur durée en sort. Le vaisseau ne s'arrête pas vraiment à l'étape.
 - L'attraction d'une planète agit sur la montée de la Terre à la Lune, sur les plongées et sur les sorties en tournant. Un moteur trop fort pour tourner et parti de la Lune ne la compte pas encore. Pendant une plongée ou une sortie, la place du vaisseau suit la route calculée d'avance : seul l'élan donné vient des moteurs, et une poussée manquée retarde sans dévier.
 - Le calcul de route ne connaît que deux poussées, au départ et à l'arrivée, et moins d'un tour autour du Soleil. Un moteur faible pourrait aussi pousser tout le long en faisant plus d'un tour : c'est sans doute ce qui rendrait Vénus au vaisseau de départ.
-- Un moteur qui accepte deux ergols n'en brûle qu'un pendant tout un trajet. Un cœur à deux usages ne sait donc pas encore pousser fort au départ puis passer aux arcs électriques. La poussée forte au freinage est calculée (`transferts.lancer`), pas encore volée.
+- Un moteur qui accepte deux ergols n'en brûle qu'un pendant tout un trajet.
+- Un moteur à deux régimes ne les partage que sur un vol choisi à quai, et seulement s'ils brûlent le même ergol. En route, changer d'allure le ramène au régime fort jusqu'à l'arrivée, et ses détours se comptent au régime du moment, donc très courts sous les arcs.
 - Une escale en route tombe à un moment du voyage, pas à un endroit.
 - Les gyroscopes ne saturent jamais et leur courant n'est pas compté.
 - En texte, on ne change de vol qu'aux arrêts du récit. Le jeu en tuiles pourra le faire à tout moment.

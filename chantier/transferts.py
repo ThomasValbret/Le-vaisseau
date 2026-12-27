@@ -135,9 +135,20 @@ BREF = 10.0   # m/s² : une poussée si forte que sa durée ne compte plus à l'
 def lancer(p, v, port, vport, reste, a, elan, frein=0.0):
     """Comme deux_poussees, avec un régime fort et bref aux deux bouts : au plus `elan` m/s au départ, `frein` m/s à l'arrivée.
     (poussée au départ, poussée à l'arrivée, élan total à donner au départ, élan bref du départ, élan bref de l'arrivée)."""
+    un, deux, dv, jet, choc = _lancer(p, v, port, vport, reste, a, elan, frein)
+    return un, deux, dv, norme(jet), norme(choc)
+
+
+def lancer_vers(p, v, port, vport, reste, a, elan, frein):
+    """Le même calcul : (poussée au départ, poussée à l'arrivée, les deux élans brefs avec leur direction)."""
+    un, deux, _, jet, choc = _lancer(p, v, port, vport, reste, a, elan, frein)
+    return un, deux, jet, choc
+
+
+def _lancer(p, v, port, vport, reste, a, elan, frein):
+    rien = (0.0, 0.0, 0.0)
     if elan <= 0 and frein <= 0:
-        return *_deux(p, v, port, vport, reste, a)[:3], 0.0, 0.0
-    coup = retenue = 0.0
+        return *_deux(p, v, port, vport, reste, a)[:3], rien, rien
     # D'abord comme si tout était bref : le régime de la route, seul, n'aurait peut-être pas de réponse.
     un, deux, dv, fin = _deux(p, v, port, vport, reste, BREF)
     if un < inf and (elan > 0 and norme(dv) >= 1.0 or frein > 0 and norme(fin) >= 1.0):
@@ -147,8 +158,8 @@ def lancer(p, v, port, vport, reste, a, elan, frein=0.0):
             # Le frein bref finit le voyage : le régime de la route n'a qu'à amener le vaisseau à cette vitesse-là.
             un, deux, suite, reliquat = _deux(p, add(v, jet), port, sub(vport, choc), reste, a)
             dv, fin = add(jet, suite), add(choc, reliquat)
-        return un, deux, dv, coup, retenue
-    return *_deux(p, v, port, vport, reste, a)[:3], 0.0, 0.0
+        return un, deux, dv, jet, choc
+    return *_deux(p, v, port, vport, reste, a)[:3], rien, rien
 
 
 @lru_cache(256)

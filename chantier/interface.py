@@ -455,7 +455,7 @@ def _vol(p):
     lance = f", lancée par : {PR.PROPULSIONS[p['appoint']]['nom'].lower()}" if p.get("appoint") else ""
     fort = AC.palier(max(p["acceleration"], p.get("lance", {}).get("acceleration", 0.0)) / PR.G)
     corps = f", {AC.PALIERS[fort - 1][1]} pendant les poussées" if fort else ""
-    regime = f" ({p['regime']})" if p.get("regime") else ""
+    regime = f" ({p['regime']})" if p.get("regime") else f" (fort aux deux bouts, puis {p['deux_temps']['nom']} en route)" if p.get("deux_temps") else ""
     return f"{PR.PROPULSIONS[p['moteur']]['nom']}{regime}, {PR.ALLURES[p['allure']]['nom'].lower()}{lance} : {jours}, {_tonnes(p)}, {_g(p['acceleration'])}{corps}"
 
 
