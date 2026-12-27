@@ -231,7 +231,25 @@ class Equipage(unittest.TestCase):
         f.update(traits=["avare", "felon"], idee="pacifiste", confiance=100)
         tente = CV.tentation(c, n, True)[0]
         self.assertGreater(tente, 60)
-        self.assertGreater(tente, CV.tentation(c, n, False)[0])
+        self.assertTrue(CV.tentation(c, n, False)[0], "sans clé aussi, on peut vendre quelque chose")
+        f.update(traits=["avare"], idee="indifferent", confiance=600)
+        self.assertGreater(CV.tentation(c, n, True)[0], CV.tentation(c, n, False)[0])
+
+    def test_la_meme_regle_que_les_autres_interdits(self):
+        """La loyauté retient, et la conscience pousse celui qui veut jeter les caisses."""
+        c = partie()
+        with calme():
+            partir(c, mission(c))
+        n = min(c.equipage)
+
+        def chances(mobile=None, **change):
+            c.equipage[n].update(change)
+            fois = 0
+            for c.jour in range(1, 400):
+                fois += CV.cede(c, n, 90, 30, mobile)
+            return fois
+        self.assertGreater(chances(traits=["felon"], idee="militariste", confiance=100), chances(traits=["loyal"], confiance=900))
+        self.assertGreater(chances("conscience", traits=[], idee="pacifiste", confiance=400), chances(traits=[], idee="pacifiste"))
 
 
 class Ordinaire(unittest.TestCase):
