@@ -258,7 +258,7 @@ class Liaisons:
         if muet := self._muet_a_bord():
             return self._fermer_liaison(f"Liaison perdue avec l'escorte. {muet}")
         avant, places = self.relies, self.ondes["valeurs"][self.onde]["liens"]
-        joints = sorted((a for a in self.presents if a.camp == NOUS and self._repond_sur(self.onde, a)), key=lambda a: self.nous.distance(a.eux))[:places]
+        joints = sorted((a for a in self.presents if a.camp == NOUS and self._repond_sur(self.onde, a)), key=lambda a: (a in self.convoi, self.nous.distance(a.eux)))[:places]      # d'abord ceux qui se battent
         self.relies = joints
         for a in joints:
             self._parler(a, self.onde if self.onde in a.gabarit["ondes"] else None)

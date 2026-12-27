@@ -9,7 +9,6 @@ vaisseau fabriqué ailleurs. Les champs, et ce qu'ils valent quand on n'en dit r
 
 from math import hypot, sqrt
 
-from .mobile import Mobile
 from .moteur import ECHELLE, OrdreInvalide
 
 NOUS, EUX, NEUTRE = "nous", "eux", "neutre"
@@ -52,6 +51,10 @@ GABARITS = {
                  "table": {"defense": 0, "esquive": 1000, "degats": 0, "avance": 0, "rupture": 700, "piratable": 500, "intrusion": 0, "cede": "coupe ses moteurs et appelle à l'aide"},
                  "fiche": {"masse": 8000, "acc": 1, "missiles": 0, "tubes": 0, "recharge": 320, "contre": 0, "canaux": 0, "rapprochee": 0, "montures": (), "cap": "balistique"},
                  "blindage": 900, "yeux": ("veille_froide", "radar_veille"), "ombres": (), "ondes": ("poste_radio",), "perce": 0, "ia": 0},
+    "cargo": {"nom": "cargo", "texte": "chargé à plein, sans arme : il suit celui qui l'escorte, comme il peut",
+              "table": {"defense": 0, "esquive": 1000, "degats": 0, "avance": 0, "rupture": 350, "piratable": 500, "intrusion": 0, "cede": "coupe ses moteurs et reste en arrière"},
+              "fiche": {"masse": 8000, "acc": .5, "missiles": 0, "tubes": 0, "recharge": 320, "contre": 0, "canaux": 0, "rapprochee": 0, "montures": (), "cap": "place"},
+              "blindage": 4000, "yeux": ("veille_froide", "radar_veille"), "ombres": (), "ondes": ("poste_radio",), "perce": 0, "ia": 0},      # sa charge pend hors de la coque, sans cloison ni doublure : un missile qui touche l'arrête
 }
 
 
@@ -121,16 +124,3 @@ def tenir_place(m, nous, ox, oy, acc):
     wx, wy = vx + (dx / d * v if d else 0), vy + (dy / d * v if d else 0)
     w = hypot(wx, wy) or 1
     m.avancer(wx / w * min(acc, w), wy / w * min(acc, w))
-
-
-class Cargo(Mobile):
-    """Un vaisseau du convoi. Il tient sa place à côté de nous, sans arme et sans rien cacher : nous sommes partis avec lui."""
-
-    ACC = .0005                                  # km/s² : un cargo chargé suit comme il peut
-
-    def __init__(self, id_, nous, ox, oy):
-        super().__init__(nous.x + ox, nous.y + oy, nous.vx, nous.vy)
-        self.id, self.ox, self.oy, self.perdu = id_, ox, oy, False
-
-    def suivre(self, nous):
-        tenir_place(self, nous, self.ox, self.oy, self.ACC)

@@ -159,7 +159,7 @@ class Regards:
         for a in self.presents:
             with self._sur(a):
                 self._un_regard()
-        if self.mele:
+        if self.a_suivre:
             self._se_regarder()
         if len(self.vifs) > 1 and self.t % REGARD == 0:
             self._se_prevenir()
