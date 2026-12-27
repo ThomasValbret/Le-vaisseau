@@ -21,6 +21,8 @@ OBJECTIFS = {
                "but": "Tenez jusqu'à ce que les trajectoires s'écartent, sans tirer sur lui : ni missiles, ni drones en attaque, ni laser sous 9 000 km. Vos modules doivent rester à 70 % en moyenne : personne ne suit une épave."},
     "percer": {"adversaire": "barrage", "options": {},
                "but": "Ouvrez la ligne : il faut lui prendre la moitié de ses moyens avant que les trajectoires s'écartent."},
+    "franchir": {"adversaire": "barrage", "options": {},
+                 "but": "Vous êtes sous le pavillon d'un autre : il suffit d'en sortir. Tenez jusqu'à ce que les trajectoires s'écartent. Si vous tirez, on saura que quelqu'un avait quelque chose à cacher."},
 }
 
 
@@ -61,7 +63,15 @@ def _percer(combat):
     return 0, True, 5, "Le port se rouvre, et quelqu'un comptera les morts."
 
 
-ISSUES = {"escorte": _escorte, "bouclier": _escorte, "arraisonner": _arraisonner, "passer": _passer, "percer": _percer}
+def _franchir(combat):
+    if combat.fin in VAINCU:
+        return 0.9, False, -6, "On vous remorque jusqu'à un quai qui n'est pas le vôtre. On vous interroge, on vous rend le vaisseau, et rien d'autre."
+    if combat.tirs:
+        return 0.2, False, -1, "Vous passez. Demain, on montrera les images, et votre client dira qu'il ne vous connaît pas."
+    return 0, True, 4, "La patrouille s'arrête à une ligne que personne n'a jamais peinte. Vous étiez déjà de l'autre côté."
+
+
+ISSUES = {"escorte": _escorte, "bouclier": _escorte, "arraisonner": _arraisonner, "passer": _passer, "percer": _percer, "franchir": _franchir}
 
 
 def renfort(mission):
