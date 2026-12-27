@@ -48,6 +48,7 @@ reservoir | garde le deutérium des moteurs à fusion | 7.5 | -255..60 | 1000 |
 reservoir_liquide | garde le méthane et l'oxygène liquides | 7.5 | -185..60 | 1000 |
 reservoir_hydrogene | garde l'hydrogène liquide | 7.5 | -255..60 | 1000 |
 reservoir_gaz | garde les gaz rares des moteurs électriques | 7.5 | -110..60 | 1000 |
+soute_charges | garde les charges que le plateau fait exploser | 7.5 | -60..60 | 1000 |
 reacteur | produit l'électricité du bord et des moteurs, par fusion | 7.0 | -30..80 | 900 | au_local=0.02 informatique=1
 reacteur_fission | produit l'électricité du bord et des moteurs, par fission | 6.0 | -30..90 | 950 | au_local=0.02
 centrale | produit l'électricité des seuls moteurs | 6.0 | -30..90 | 950 | au_local=0.02

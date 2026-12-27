@@ -286,6 +286,32 @@ tungstene | Tungstène | - | |  | il fond avant le miroir
 gradue | Écran gradué | blindage_gradue | par_tonne*1.3 | rayonnement-30 | chaque couche arrête ce que la précédente laisse passer
 diamant | Carbone diamant et tungstène | carbone_diamant | par_tonne*1.5 | rayonnement-10 | il évacue la chaleur aussi vite qu'il la reçoit
 """ + CHALEUR.replace("la chaleur limite tout", "ils rougissent sans arrêt"),
+    "plateau_impulsion": """
+= charge
+origine | Fission, comme en 1962 | - | | | un kilotonne pour cent soixante-six kilos, sur une plaque
+chimique | Explosif chimique | - | energie=6e6 charge*20 | rayonnement-100 | permis partout ; même parfait, jamais plus vite qu'un moteur chimique
+metallique | Hydrogène métallique | hydrogene_metallique | energie=2.16e8 charge*10 | rayonnement-100 | sans rien de nucléaire ; il faut tout récupérer pour rejoindre les bombes de 1962
+fission_legere | Fission allégée | simulation_multiphysique | energie*8 | | l'enveloppe ne pèse presque plus rien
+thermonucleaire | Fission et fusion | fusion_inertielle | energie=4e12 kt_mini=20 | rayonnement-20 | elle n'existe pas en petit : vingt kilotonnes au moins
+microfusion | Bille de fusion pure | cibles_fusion | energie=1e14 | rayonnement-60 | plus d'amorce à fission, et plus de taille minimale
+antiprotons | Fusion allumée par antiprotons | microfission_antiprotons | energie=2e14 | rayonnement-40 | un millionième de gramme d'antimatière allume tout
+annihilation | Annihilation sous écran opaque | piegeage_antimatiere | energie=9e15 | rayonnement+50 | sans l'écran, quatre dixièmes de l'énergie partiraient en rayons gamma ; il pèse neuf fois l'antimatière et sa matière
+= récupération
+simple | Ce qui tombe sur le plateau | - | | | le reste part dans le vide
+dirigee | Charges dirigées | simulation_multiphysique | recup*3 | | elles soufflent surtout vers le plateau
+lentille | Lentille magnétique | aimants_haute_temperature | recup*8 plaque=1000 | | un champ rassemble le plasma, qui ne touche plus la surface
+miroir | Miroir magnétique et écran opaque | conversion_mhd | recup=0.6 plaque=100000 | | l'écran change la lumière en plasma, le champ renvoie le plasma
+bulle | Bulle magnétique fermée | supraconducteur_ambiant | recup=0.9 plaque=1000000 | | neuf dixièmes de l'énergie : la limite que personne n'a passée, même sur le papier
+= amortisseurs
+acier | Pistons d'acier | - | | | un étage de gaz, un étage d'huile
+gradues | Composite gradué | composites_gradues | structure*1.5 chaleur*1.3 | resistance+10 | plus légers à force égale
+magnetiques | Course magnétique | roulements_magnetiques | structure*1.2 allumage*0.5 | usure-40 | rien ne frotte
+nanotubes | Câbles de nanotubes | nanotubes | structure*3 chaleur*1.5 | resistance+20 | une course de cent mètres
+= surface
+huile | Film d'huile | - | | | un film se change en fumée à chaque coup, et protège le métal
+evaporation | Paroi qui transpire | refroidissement_sacrificiel | chaleur*1.5 plaque*1.3 | usure-20 | elle emporte la chaleur en s'évaporant
+nappe | Nappe de plasma tenue | nappe_magnetique | chaleur*4 plaque*3 | usure-50 | la paroi ne voit plus le feu
+""",
     # --- Les réacteurs : ils ne poussent pas, ils font du courant. Voir generateur() plus bas.
     "reacteur": """
 = combustible
@@ -359,6 +385,10 @@ def _lire(table):
         axe["options"][id_] = Option(id_, nom, None if techno == "-" else techno, tuple((k, s, float(n)) for k, s, n in _morceaux(nombres, "*=")),
                                      tuple((k, float(s + n)) for k, s, n in _morceaux(autres, "+-")), texte)
     return axes
+
+
+# Ce qu'il faut avoir le droit de porter pour chaque charge du plateau, et ce qu'un traité peut proscrire. Absent : rien.
+TITRES = {"origine": "nucleaire", "fission_legere": "nucleaire", "thermonucleaire": "nucleaire", "microfusion": "nucleaire", "antiprotons": "nucleaire", "annihilation": "antimatiere"}
 
 
 AXES = {tuile: _lire(t) for tuile, t in TABLES.items()}
