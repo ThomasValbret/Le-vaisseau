@@ -30,7 +30,7 @@ La pause sur événement et le délai de réaction (1.2) existent aussi, dans `e
 **Un missile n'explose pas toujours sur sa cible.** Dans le vide, rien ne porte ni ne freine le souffle. Les gaz et les éclats s'écartent à 2,5 km/s, tout en gardant l'élan du missile.
 
 - Le choc se calcule avec la vitesse relative : le vecteur du missile moins celui du vaisseau.
-- Partie trop tôt, la charge s'étale. Quatre millisecondes d'avance font un nuage de dix mètres de rayon, dont le vaisseau ne reçoit que la moitié.
+- Partie trop tôt, la charge s'étale. Deux millisecondes d'avance font un nuage de cinq mètres de rayon ; au-delà, le vaisseau n'en reçoit plus qu'une part.
 - Partie trop tard, elle a déjà dépassé la cible. À 45 km/s, ses éclats s'éloignent avec elle et ne touchent rien. À moins de 2,5 km/s, ils reviennent, moins vite.
 - La même règle vaut pour nos missiles et pour les leurs. Les têtes nucléaires et à faisceau n'y sont pas soumises.
 
@@ -59,10 +59,10 @@ Six combats de carrière contre un chasseur, mêmes graines :
 | Version | Dégâts aux machines, en moyenne |
 |---|---|
 | avant, coque nue | 1 115 |
-| maintenant, coque nue | 966, car certaines charges partent trop tôt ou trop tard |
-| maintenant, 100 mm d'acier devant les machines vitales (29 cases, 91 t) | 863, soit 11 % de moins que nue |
+| maintenant, coque nue | 1 054, car une charge sur vingt part trop tard et ne touche rien |
+| maintenant, 100 mm d'acier devant les machines vitales (29 cases, 91 t) | 938, soit 11 % de moins que nue |
 
-Six combats donnent un ordre de grandeur, pas une statistique. La précision de la fusée, la surface du vaisseau et l'efficacité de la doublure sont des choix d'équilibre.
+Six combats donnent un ordre de grandeur, pas une statistique. La précision de la fusée, la surface du vaisseau et l'efficacité de la doublure sont des choix d'équilibre. Une première version, où une charge sur neuf partait trop tard, affaiblissait trop les salves : cinq missiles de série ne détruisaient plus un chasseur.
 
 **Corrigé par rapport au document.** Sa formule de perforation divisait des joules par une résistance multipliée par des millimètres, puis ajoutait des kilos. Les unités ne s'accordent pas. On utilise la règle de `pieces.traverser`, qui sert déjà aux chocs.
 

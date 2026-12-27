@@ -12,7 +12,7 @@ from objets.munitions import G, JET, TOURNER, VOL
 
 EXPANSION = 2.5          # km/s : à quoi s'écartent les gaz et les éclats d'une charge chimique
 SILHOUETTE = 160.0       # m² qu'un vaisseau offre au nuage
-FUSEE = (-.25, 4.0)      # ms : la charge part entre un quart de milliseconde trop tard et quatre trop tôt. Choix d'équilibre
+FUSEE = (-.1, 2.0)       # ms : l'erreur de la fusée, d'un dixième de milliseconde trop tard à deux trop tôt. Choix d'équilibre
 DEGATS, MISSILE = .35, .62     # millièmes de vaisseau par point de dégâts : armes pointées, têtes de missiles
 CHAUFFE = .45                  # millièmes de chaleur par kilowatt, en deux minutes de tir continu
 PLACE = 7000                   # kg qu'une tuile de tourelle porte ; une arme plus lourde en prend plusieurs

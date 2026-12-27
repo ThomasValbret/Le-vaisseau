@@ -1196,8 +1196,8 @@ class Bataille(Adversaires, Veille, Regards, Escadrille, Combat):
         """Où part cette charge, et ce que la cible en reçoit : voir arsenal.eclatement. Une tête nucléaire ou à faisceau ne vise pas le contact."""
         if m["famille"] not in CONTACT:
             return 1.0, elan, 0.0
-        tot, tard = FUSEE[1], FUSEE[0]
-        return eclatement(elan, tard + (tot - tard) * min(self._de(n, *a) % 1000 for n in ("fusee", "fusee2")) / 1000)
+        tard, tot = FUSEE
+        return eclatement(elan, tard + (tot - tard) * (self._de("fusee", *a) % 1000) / 1000)
 
     def _blesse_par(self, famille, rayon, *a):
         """Au contact, un missile blesse par le souffle que la coque transmet ou par ses éclats ; de plus loin, il ne reste que les éclats."""
