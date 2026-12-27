@@ -13,7 +13,7 @@ def sources(v):
         if t["etat"] >= SEUIL_MARCHE and C.TUILES[t["type"]]["couche"] == "equipement":
             f = PI.exemplaire(t)
             if f.electricite > 0 or f.accumule:
-                r[case] = min(1000.0, (max(0.0, f.electricite) + f.accumule) * FORCE)
+                r[case] = min(1000.0, (max(0.0, f.electricite) * v.facteur(t["type"], "energie") + f.accumule) * FORCE)
     return r
 
 

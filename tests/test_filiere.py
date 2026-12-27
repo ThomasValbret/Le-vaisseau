@@ -101,7 +101,8 @@ class Alleger(unittest.TestCase):
             c = a_quai()
             if effet:
                 poser(c, coque__masse=effet)
-            return c.plan(c.mission_suivante())["jours"]
+            p = c.plan(c.mission_suivante())
+            return p["jours"], sum(p["tonnes"].values())   # la durée est arrondie au jour, le gaz non
         self.assertLess(jours(-40), jours(0))
 
     def test_les_vivres_pesent_dans_la_charge(self):

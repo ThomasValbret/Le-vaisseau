@@ -25,31 +25,36 @@ Le plancher de chaque étage est du côté de l'étage inférieur. La pesanteur 
 
 - **Une tour** : des étages empilés au-dessus des moteurs. Sous poussée, on marche comme sur Terre. C'est la forme de 31 modèles sur 39.
 - **Une coque couchée** : tout sur un étage, moins chère. Sous poussée, le bas est la paroi de poupe. Cargos, citerne, remorqueur, coureurs.
-- **La Parole**, le vaisseau de départ : cinq niveaux, décrits plus bas. Une partie commencée avant garde son ancien vaisseau d'un étage.
+- **La Parole**, le vaisseau de départ : cinq niveaux, décrits plus bas. Une partie commencée avant garde le vaisseau qu'elle avait.
 
 ### La Parole, niveau par niveau
 
 | Niveau | Ce qu'on y trouve |
 |---|---|
-| 0, moteurs | dehors : 32 moteurs ioniques, un moteur chimique d'appoint |
-| 1, machines | 6 réacteurs à fission, 650 t de gaz rares, 60 t de méthane et d'oxygène, 2 ateliers, 14 radiateurs, 10 places de soute |
+| 0, moteurs | dehors : 22 moteurs à magnétoplasma, un moteur chimique d'appoint |
+| 1, machines | 6 générateurs à fusion, 650 t de gaz rares, 60 t de méthane et d'oxygène, 2 ateliers, 14 radiateurs, 10 places de soute |
 | 2, soute | 14 places de soute, armurerie, vestiaire des tenues, sas, 2 recycleurs d'air, réserve d'oxygène, 3 réserves d'eau, 2 recycleurs d'eau, soute à munitions, et un hangar pour 2 drones qui dépasse de la coque |
 | 3, habitation | couchettes, mess, salle de repos, sanitaires, infirmerie, cabine de passager, 4 places de soute ; dehors : 2 blocs de 3 tubes lance-missiles |
 | 4, passerelle | pilote, commandant, transmissions, chambre du commandant, archive, et un centre de tir : 2 postes de tir et le poste des drones ; dehors : une tourelle à canon et 2 lance-leurres |
 
-Quelques chiffres, à vide de tout dégât : 2 083 t chargée, dont 710 t d'ergols, 720 d'énergie produite dont 144 pour le bord, 11 couchages, 448 jours de vivres.
+Quelques chiffres, à vide de tout dégât : 2 095 t chargée, dont 710 t d'ergols, 2 201 d'énergie produite dont 144 pour le bord et le reste pour les moteurs, 11 couchages, 448 jours de vivres.
 
-- **Le moteur est le plus ancien qui tienne le trajet.** Une fission sert de plusieurs façons, et le calcul de vol les départage. Ergols qu'il faut à ce vaisseau, de la Lune à Mars, en partant au jour 115 :
+- **Une fusion du premier âge.** Le générateur brûle du deutérium et de l'hélium 3 et prend le courant directement aux particules, sans turbine : 1,22 kW par kilo, ce que [promettent les projets d'aujourd'hui](moteurs.md). Les moteurs chauffent un plasma, et reprennent la chaleur perdue pour préchauffer leur gaz. C'est la combinaison la plus simple qui abrège vraiment les voyages : le premier générateur à fusion, à la vapeur, ferait moins bien que la fission. Des dizaines de versions restent à découvrir au-dessus (`contenu.VERSIONS_DEPART`).
+
+  Peu de neutrons veut aussi dire un métal peu irradié : on l'entretient sans attendre, et l'équipage de départ y suffit.
+
+  Ergols qu'il faut pour aller de la Lune à Mars, en partant vers le jour 115 :
 
   | Usage de l'énergie | 180 jours | 210 jours | 260 jours |
   |---|---|---|---|
   | chimique, sans fission | 14 000 t | 6 900 t | 4 600 t |
   | nucléaire thermique : le réacteur chauffe de l'hydrogène | 2 640 t | 1 650 t | 1 250 t |
   | nucléaire électrique : il alimente des moteurs ioniques | poussée trop faible | poussée trop faible | poussée trop faible ; 496 t en 275 jours |
+  | **fusion électrique : des moteurs à magnétoplasma** | poussée trop faible | poussée trop faible ; 369 t en 231 jours | 369 t en 231 jours |
 
-  La fission thermique va donc plus vite, mais demande deux à quatre fois le poids des ergols embarqués, en hydrogène, vingt fois plus encombrant. L'électrique tient dans la coque et peut corriger son cap tout du long. Un vaisseau plus gros ou plus pressé ferait l'autre choix : le moteur nucléaire thermique est au chantier.
-- **Coque et ponts sont en aluminium** (`contenu.ACIER_DEPART` garde les exceptions). C'est plus de mille tonnes de moins, sans quoi Mars reste hors d'atteinte. En échange, une paroi résiste deux fois moins qu'en acier, et des bottes magnétiques n'y tiendraient pas : changer un pont se fait au chantier.
-- **On flotte.** La poussée va de trois cent-millièmes à un dix-millième de g : bien trop peu pour marcher.
+  La fission thermique irait plus vite, mais demande deux à quatre fois le poids des ergols embarqués, en hydrogène, vingt fois plus encombrant. La fusion électrique tient dans la coque et peut corriger son cap tout du long. Un vaisseau plus gros ou plus pressé ferait l'autre choix : le moteur nucléaire thermique est au chantier.
+- **Coque et ponts sont en aluminium** (`contenu.ACIER_DEPART` garde les exceptions). C'est plus de mille tonnes de moins à pousser. En échange, une paroi résiste deux fois moins qu'en acier, et des bottes magnétiques n'y tiendraient pas : changer un pont se fait au chantier.
+- **On flotte.** La poussée va de six cent-millièmes à un peu plus d'un dix-millième de g : bien trop peu pour marcher.
 - **L'oxygène.** Le recyclage perd un sixième de l'oxygène respiré. Les bouteilles seules tenaient 400 jours, moins qu'un voyage vers Mars avec son attente. Les recycleurs d'air en tirent donc de l'eau du bord, comme sur la Station spatiale internationale : 5,4 kg par jour et par recycleur au plus, pour 1,1 L d'eau par kilo. Ils laissent toujours dix jours de boisson dans les cuves (`bord3d.electrolyser`).
 - **L'eau** (`chantier/eau.py`) : 18 000 L, 250 L demandés par jour à dix. Deux recycleurs en traitent 400 L par jour au plus, dont 92 % reviennent : la réserve tient environ 900 jours. Avec un seul en marche, elle baisse vite ; sans aucun, elle dure 72 jours. La commande `eau` montre l'état et règle la consigne.
 - **Les conduites** (`chantier/conduites.py`) passent dans les murs, entre la paroi et le blindage. Une paroi rompue peut priver une pièce d'eau et d'oxygène, et perd de l'oxygène chaque jour.

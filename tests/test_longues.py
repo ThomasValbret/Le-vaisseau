@@ -13,10 +13,12 @@ from chantier import quarts as Q
 from chantier import transferts as TF
 from chantier.carriere import Carriere
 from chantier.spatial3d import add, mul, norme, sub
-from tests.aide import officiers, quitter_la_planete
+from tests.aide import module_parole_a_fission, officiers, quitter_la_planete
+
+setUpModule = module_parole_a_fission   # un moteur assez faible pour en avoir besoin
 
 JOUR = 86400.0
-FAIBLE = 3e-4   # m/s² : La Parole
+FAIBLE = 3e-4   # m/s² : La Parole à fission
 
 
 class Calcul(unittest.TestCase):
