@@ -30,7 +30,7 @@ from . import fautes as F
 from . import histoire as H
 from . import munitions as MU
 from .transferts import UA, joindre, norme, propager
-from .vaisseau import Interdit
+from .vaisseau import SEUIL_MARCHE, Interdit
 
 JOUR = 86400.0
 DELAIS = tuple(round(0.25 * 1.12 ** i, 2) for i in range(56))   # jours de vol essayés, de six heures à quatre mois
@@ -54,7 +54,9 @@ TIRS      tirs                                les missiles en route, et les vais
           tirs viser NAVIRE [MODELE]          les façons de l'atteindre : vite, sobre, à froid
           tirs lancer NAVIRE FACON [N] [MODELE]   tire N missiles ; FACON : vite, sobre ou froid
           tirs corriger TIR                   remet la salve sur sa route ; la liaison peut s'entendre
-          tirs detruire TIR                   ordonne à la salve de se détruire"""
+          tirs detruire TIR                   ordonne à la salve de se détruire
+          tirs esquiver SALVE                 s'écarte d'une salve qui vient sur nous
+          tirs intercepter SALVE [N]          envoie N missiles à sa rencontre"""
 FACONS = {"vite": "au plus vite", "sobre": "avec le moins de carburant", "froid": "à froid, sans rien allumer"}
 
 
@@ -64,17 +66,19 @@ def _a_bord(c, id_):
     return id_ in c.vaisseau.amenagements and _support(c.vaisseau, id_)
 
 
-def erreurs(c):
-    """(erreur de calcul, erreur de suivi) en m/s. Les pièces, les gens et les technologies les réduisent."""
-    connues = connues_a_bord(c.bord)
-    calcul = CALCUL * (1 - 0.5 * (MU.pointage([t for _, t in c.vaisseau.tuiles()]) == 1000))
-    nav = c.equipage.get(c.postes.get("navigation"))
-    calcul *= 1 - 0.4 * (nav["competence"] / 1000 if nav else 0)
-    calcul *= 0.3 if _a_bord(c, TABLE) else 1
+def precision(tuiles, connues, competence, table):
+    """(erreur de calcul, erreur de suivi) en m/s d'un tireur, quel qu'il soit. competence : celle de son navigateur, sur 1000 ; table : a-t-il une table de tir lointain ?"""
+    tuiles = list(tuiles)
+    calcul = CALCUL * (1 - 0.5 * (MU.pointage(tuiles) == 1000)) * (1 - 0.4 * competence / 1000) * (0.3 if table else 1)
     calcul *= 0.75 ** len(connues & {"trajets_continus", "ia_navigation", "mecanique_orbitale"})
-    suivi = SUIVI / sqrt(1 + c.vaisseau.nombre("capteur"))
-    suivi *= 0.75 ** len(connues & {"fusion_donnees", "antenne_reseau", "detecteurs_quantiques"})
-    return calcul, suivi
+    yeux = sum(t["type"] == "capteur" and t["etat"] >= SEUIL_MARCHE for t in tuiles)
+    return calcul, SUIVI / sqrt(1 + yeux) * 0.75 ** len(connues & {"fusion_donnees", "antenne_reseau", "detecteurs_quantiques"})
+
+
+def erreurs(c):
+    """Celles de notre bord. Les pièces, les gens et les technologies les réduisent."""
+    nav = c.equipage.get(c.postes.get("navigation"))
+    return precision((t for _, t in c.vaisseau.tuiles()), connues_a_bord(c.bord), nav["competence"] if nav else 0, _a_bord(c, TABLE))
 
 
 def liaison(c):
@@ -162,21 +166,21 @@ def _nez(m):
     return m.objet.valeurs["vue"]
 
 
-def solutions(c, n, m):
-    """[{jours, elan, approche, reste, sigma, chance, gaz}] : tous les vols qui mènent ce missile à ce navire avant qu'il soit au port."""
-    p, v = nous(c)
-    fin = R.jour_du_mois(c.societe, n["arrivee"]) - 0.5
-    calcul, suivi = erreurs(c)
+def vols(depart, but, jour, fin, m, erreur):
+    """[{jours, elan, approche, reste, sigma, chance, gaz}] : tous les vols qui mènent ce missile à son but avant le jour `fin`.
+
+    depart : (place, vitesse) du tireur ; but(jour) : celles de la cible, comme il la connaît ; erreur : ses m/s de calcul et de suivi."""
+    p, v = depart
     r = []
     for jours in DELAIS:
-        if jours > m.veille or c.jour + jours > fin:
+        if jours > m.veille or jour + jours > fin:
             break
-        q, u = cible(c, n, c.jour + jours)
+        q, u = but(jour + jours)
         x = joindre(p, q, jours * JOUR, (0.0, 0.0, 1.0))
         if x is None:
             continue
         elan, approche = dist(x[0], v) / 1000, dist(x[1], u) / 1000
-        sigma = sqrt(calcul ** 2 + suivi ** 2) * jours * JOUR / 1000
+        sigma = sqrt(erreur[0] ** 2 + erreur[1] ** 2) * jours * JOUR / 1000
         for gaz in (True, False):
             if elan > (m.gaz if gaz else m.reserve - GARDE):
                 continue
@@ -185,15 +189,29 @@ def solutions(c, n, m):
     return r
 
 
-def facons(c, n, m):
+def solutions(c, n, m):
+    """Nos vols possibles vers ce navire, avant qu'il soit au port."""
+    return vols(nous(c), lambda jour: cible(c, n, jour), c.jour, R.jour_du_mois(c.societe, n["arrivee"]) - 0.5, m, erreurs(c))
+
+
+def choisir(x):
     """{façon: solution} : au plus vite, au plus sobre, et à froid quand l'élan du bord suffit."""
-    x = solutions(c, n, m)
     chauds, froids, r = [s for s in x if not s["gaz"]], [s for s in x if s["gaz"]], {}
     if chauds:
         r["vite"], r["sobre"] = min(chauds, key=lambda s: s["jours"]), min(chauds, key=lambda s: s["elan"])
     if froids:
         r["froid"] = max(froids, key=lambda s: s["chance"])
     return r
+
+
+def facons(c, n, m):
+    return choisir(solutions(c, n, m))
+
+
+def salve(id_, modele, m, nombre, facon, s, jour, place, erreur, **plus):
+    """Une salve en vol, la nôtre ou celle d'un autre : des nombres simples."""
+    return {"id": id_, "modele": modele, "nombre": nombre, "facon": facon, "jour": jour, "arrive": jour + s["jours"], "p": list(place), "v": list(s["depart"]), "reste": s["reste"], "fixe": jour, "calcul": erreur[0], "suivi": erreur[1],
+            "approche": s["approche"], "vue": _nez(m), "furtif": m.objet.valeurs.get("furtif", 0), "degats": m.objet.valeurs["degats"], "tetes": m.tetes, "alerte": False, "signe": False, **plus}
 
 
 # --- Tirer ----------------------------------------------------------------------------------------------
@@ -214,27 +232,30 @@ def _debiter(c, cle, n):
         c.vie["quarts"]["armement"]["soute"] = {k: x for k, y in voulu.items() if (x := y - n if k == cle else y) > 0}
 
 
+def tubes(c):
+    """Missiles que nos lanceurs peuvent envoyer d'un coup ; 0 si personne ne les commande."""
+    tuiles = [t for _, t in c.vaisseau.tuiles()]
+    n = 3 * c.vaisseau.nombre("lance_missiles") + 2 * c.vaisseau.nombre("affut_missiles") + (0 if any(t["type"] == "magasin_munitions" for t in tuiles) else 2)
+    return n if MU.pointage(tuiles) else 0
+
+
 def lancer(c, id_, facon, nombre=1, modele=None):
     if not c.mission:
         raise Interdit("On ne tire pas depuis un quai.")
     if facon not in FACONS:
         raise Interdit("Façons de tirer : " + ", ".join(FACONS) + ".")
-    tuiles = [t for _, t in c.vaisseau.tuiles()]
-    tubes = 3 * c.vaisseau.nombre("lance_missiles") + 2 * c.vaisseau.nombre("affut_missiles") + (0 if any(t["type"] == "magasin_munitions" for t in tuiles) else 2)
-    if not tubes or not MU.pointage(tuiles):
+    prets = tubes(c)
+    if not prets:
         raise Interdit("Aucun tube, ou personne pour les commander.")
     cle, n = _modele(c, modele), _navire(c, id_)
     nom, m, soute = modeles(c)[cle]
-    if not 1 <= nombre <= min(tubes, soute):
-        raise Interdit(f"De 1 à {min(tubes, soute)} missiles à la fois.")
+    if not 1 <= nombre <= min(prets, soute):
+        raise Interdit(f"De 1 à {min(prets, soute)} missiles à la fois.")
     s = facons(c, n, m).get(facon)
     if not s:
         raise Interdit("Ce missile ne peut pas l'atteindre ainsi. Tapez : tirs viser " + id_ + ".")
     c.vie["numero_tir"] = c.vie.get("numero_tir", 0) + 1
-    calcul, suivi = erreurs(c)
-    p, _ = nous(c)
-    t = {"id": f"t{c.vie['numero_tir']}", "cible": id_, "nom": n["nom"], "modele": nom, "nombre": nombre, "facon": facon, "jour": c.jour, "arrive": c.jour + s["jours"], "p": list(p), "v": list(s["depart"]), "reste": s["reste"], "fixe": c.jour,
-         "calcul": calcul, "suivi": suivi, "approche": s["approche"], "vue": _nez(m), "furtif": m.objet.valeurs.get("furtif", 0), "degats": m.objet.valeurs["degats"], "tetes": m.tetes, "alerte": False, "signe": False}
+    t = salve(f"t{c.vie['numero_tir']}", nom, m, nombre, facon, s, c.jour, nous(c)[0], erreurs(c), cible=id_, nom=n["nom"])
     _debiter(c, cle, nombre)
     c.vie["tirs"] = [*en_route(c), t]
     texte = f"Tir {t['id']} : {nombre} × {nom.lower()} vers {n['nom']}, {FACONS[facon]}. Impact attendu dans {_jours(s['jours'])}."
@@ -244,10 +265,21 @@ def lancer(c, id_, facon, nombre=1, modele=None):
     return texte
 
 
+def visible(d, portee, capteurs):
+    """Chance de remarquer une salve à d ua. portee : d'où deux capteurs ont une chance sur deux ; en avoir quatre fois plus double la distance."""
+    return 1 / (1 + (d / (portee * sqrt(max(1, capteurs) / 2))) ** 2)
+
+
+def _capteurs(c, n):
+    """Ce que ce navire a pour nous voir venir. Sa commande suffit à le dire : inutile de le dessiner chaque jour."""
+    q = Q.coque(c.societe, n)
+    return CN.cahier(q, CN.sues(c.societe, c.bord.monde, q))["plus"].get("capteur", 1) if q else 2
+
+
 def _reperer(c, t, n, portee, quoi, signe):
     """Le voit-il ? Vu, il s'écarte, et sait peut-être d'où cela vient."""
     d = dist(place(t, c.jour), cible(c, n, c.jour)[0]) / UA
-    if t["alerte"] or _hasard(c, t, quoi) >= 1 / (1 + (d / portee) ** 2):
+    if t["alerte"] or _hasard(c, t, quoi) >= visible(d, portee, _capteurs(c, n)):
         return False
     t["alerte"], t["signe"] = c.jour, t["signe"] or signe
     return True
@@ -268,10 +300,10 @@ def place(t, jour):
 
 
 def ecart(t):
-    """L'erreur attendue à l'arrivée, en km, si personne ne corrige plus. Une esquive ne compte que depuis l'alerte."""
+    """L'erreur attendue à l'arrivée, en km, si personne ne corrige plus. Une esquive (en m/s) ne compte que depuis l'alerte."""
     total = sqrt(t["calcul"] ** 2 + t["suivi"] ** 2) * (t["arrive"] - t["fixe"])
     if t["alerte"]:
-        total = sqrt(total ** 2 + (ESQUIVE * (t["arrive"] - max(t["alerte"], t["fixe"]))) ** 2)
+        total = sqrt(total ** 2 + (t.get("esquive", ESQUIVE) * (t["arrive"] - max(t["alerte"], t["fixe"]))) ** 2)
     return total * JOUR / 1000
 
 
@@ -282,6 +314,18 @@ def _tir(c, id_):
     return t
 
 
+def recaler(t, jour, erreur):
+    """Remet cette salve sur sa route et rend les km/s dépensés. Interdit s'il ne lui en reste pas assez."""
+    reste = max(0.05, t["arrive"] - jour)
+    # L'erreur grandit avec le temps passé depuis la dernière mesure ; la rattraper demande une vitesse, d'autant plus grande qu'il reste peu de temps.
+    faite = ecart(t) * (jour - t["fixe"]) / (t["arrive"] - t["fixe"])
+    cout = CORRIGER * (faite / (reste * JOUR) + ecart(t) / ((t["arrive"] - t["fixe"]) * JOUR))
+    if cout > t["reste"] - GARDE / 2:
+        raise Interdit(f"Il faudrait {_kms(cout)}, il lui reste {_kms(t['reste'])}.")
+    t.update(reste=t["reste"] - cout, fixe=jour, calcul=erreur[0], suivi=erreur[1])
+    return cout
+
+
 def corriger(c, id_):
     """Remettre la salve sur sa route avec ce que l'on sait aujourd'hui. Plus on attend, plus il faut pousser ; trop tôt, l'erreur revient."""
     t, par = _tir(c, id_), liaison(c)
@@ -290,14 +334,7 @@ def corriger(c, id_):
     if t["fixe"] == c.jour:
         raise Interdit("Rien n'a encore eu le temps de dériver.")
     n = _navire(c, t["cible"])
-    reste = max(0.05, t["arrive"] - c.jour)
-    # L'erreur grandit avec le temps passé depuis la dernière mesure ; la rattraper demande une vitesse, d'autant plus grande qu'il reste peu de temps.
-    faite = ecart(t) * (c.jour - t["fixe"]) / (t["arrive"] - t["fixe"])
-    cout = CORRIGER * (faite / (reste * JOUR) + ecart(t) / ((t["arrive"] - t["fixe"]) * JOUR))
-    if cout > t["reste"] - GARDE / 2:
-        raise Interdit(f"Il faudrait {_kms(cout)}, il lui reste {_kms(t['reste'])}.")
-    t["reste"], t["fixe"] = t["reste"] - cout, c.jour
-    t["calcul"], t["suivi"] = erreurs(c)
+    cout = recaler(t, c.jour, erreurs(c))
     if not t["alerte"] and _hasard(c, t, "liaison") < ENTENDU[par]:
         t["alerte"], t["signe"] = c.jour, True
     texte = f"Salve {t['id']} remise sur sa route pour {_kms(cout)}, par {'un faisceau étroit' if par == 'faisceau' else 'radio'}. " + (f"{n['nom']} change de cap : on nous a entendus." if t["alerte"] == c.jour else "Rien ne dit qu'on nous ait entendus.")
@@ -346,31 +383,52 @@ def _finir(c, t, texte):
     c.noter(texte)
 
 
-def reussite(t, n):
-    """Chance, pour un missile, d'arriver sur la cible et de passer sa défense."""
+def reussite(t, n, arret=None):
+    """Chance, pour un missile, d'arriver sur la cible et de passer sa défense. arret : ce qu'elle arrête ; à défaut, ce que l'on suppose d'un tel navire."""
     p = chance(ecart(t), t["vue"], t["approche"], t["reste"])
-    return p * (1 - ARRET[n["genre"]] * (1 if t["alerte"] else 0.5))
+    return p * (1 - (ARRET[n["genre"]] * (1 if t["alerte"] else 0.5) if arret is None else arret))
+
+
+def arret(antimissiles, leurres, prevenu):
+    """Part des missiles qu'arrêtent des batteries et des leurres, chez nous comme chez les autres. Surpris, on en arrête deux fois moins."""
+    return (1 - 0.75 ** antimissiles * 0.9 ** min(3, leurres)) * (1 if prevenu else 0.5)
+
+
+def _defense(c, t, n):
+    q = Q.coque(c.societe, n)
+    if not q:
+        return None
+    k = CN.capacites(CN.dessiner(c.societe, c.bord.monde, q))
+    return arret(k["antimissiles"], k["leurres"], t["alerte"])
+
+
+def choc(t):
+    """Ce que sa vitesse ajoute, ou retire, aux dégâts écrits."""
+    return min(2.0, 0.5 + 0.5 * (t["approche"] / CHOC) ** 2)
 
 
 def _arriver(c, t, n):
     r = Random(f"{c.graine}|impact|{t['id']}")
-    p = reussite(t, n)
+    p = reussite(t, n, _defense(c, t, n))
     touches = sum(r.random() < p for _ in range(t["nombre"]))
     if not touches:
         return _finir(c, t, f"Salve {t['id']} : elle passe au large de {t['nom']}, et se détruit une minute après l'heure prévue.")
-    elan = min(2.0, 0.5 + 0.5 * (t["approche"] / CHOC) ** 2)
+    elan = choc(t)
     detruit = touches * t["tetes"] * t["degats"] * elan >= TIENT[n["genre"]]
     genre = N.GENRES[n["genre"]]
     q = Q.coque(c.societe, n)
     if q:       # le vaisseau lui-même garde ses blessures, ou finit là, et son voyage avec lui
         reste = max(0, 1 - touches * t["tetes"] * t["degats"] * elan / TIENT[n["genre"]])
-        CN.rendre(c.societe, c.monde, q, R.mois_du_jour(c.societe, c.jour), "des missiles venus de très loin", etat=q["etat"] * reste, fin="detruit" if detruit else None, type_="frappe")
+        CN.rendre(c.societe, c.bord.monde, q, R.mois_du_jour(c.societe, c.jour), "des missiles venus de très loin", etat=q["etat"] * reste, fin="detruit" if detruit else None, type_="frappe")
     elif detruit:                      # un voyage d'une vieille sauvegarde
         c.societe["navires"] = [x for x in c.societe["navires"] if x is not n]
     B.fait(c.societe, c.monde, "frappe", n["vers"], f"{n['nom']} ({genre}) {'est perdu corps et biens' if detruit else 'arrive criblé'}, frappé par {'un missile venu' if touches == 1 else 'des missiles venus'} de très loin")
     _finir(c, t, f"Salve {t['id']} : {touches} missile{'s' if touches > 1 else ''} au but, à {t['approche']:.0f} km/s. {n['nom']} est {'détruit' if detruit else 'touché, mais il tient sa route'}.")
-    f = F.commettre(c, "arme", GRAVITE[n["genre"]] * (1 if detruit else 0.6), f"avoir tiré de très loin sur {n['nom']} ({genre})", envers=n["proprio"], preuve=60 if t["signe"] else 15)
-    A.grief(c, "arme", f"vous avez tiré sur {n['nom']} ({genre}), qui ne vous voyait pas")
+    from . import tirs_recus as TR
+    riposte = TR.nous_a_vises(c, n.get("coque"))        # on lui rend la pareille : cela se reproche bien moins
+    f = F.commettre(c, "arme", GRAVITE[n["genre"]] * (1 if detruit else 0.6) * (0.3 if riposte else 1), f"avoir tiré de très loin sur {n['nom']} ({genre})", envers=n["proprio"], preuve=60 if t["signe"] else 15)
+    if not riposte:
+        A.grief(c, "arme", f"vous avez tiré sur {n['nom']} ({genre}), qui ne vous voyait pas")
     if t["signe"]:              # on a vu d'où venait l'éclair, ou entendu qui parlait
         c.noter(F.apprendre(c, f, "la trace du missile"))
 
@@ -423,6 +481,8 @@ def ecran(c):
     lignes = [f"Nos calculs se trompent de {calcul:.1f} m/s, et nous suivons les autres à {suivi:.1f} m/s près. On corrige par {par}.".replace(".", ",", 2)]
     for t in vue(c):
         lignes.append(f"  {t['id']} : {t['nombre']} × {t['modele'].lower()} vers {t['nom']}, impact dans {_jours(t['arrive'] - c.jour)}, reste {_kms(t['reste'])}, erreur de {_km(t['ecart'])}, {t['chance']} % par missile" + (", la cible s'écarte" if t["alerte"] else ""))
+    from . import tirs_recus as TR
+    lignes += TR.dire(c)
     proches = sorted(CA.carte(c)["navires"], key=lambda n: n["distance"])[:10]
     if modeles(c):
         lignes += ["VAISSEAUX CONNUS, les plus proches d'abord", *(f"  {n['id']:6} {n['nom']:20} {n['nom_genre']:20} {n['distance']:5.2f} ua" for n in proches), "tirs viser NAVIRE dit s'il est à portée."]
@@ -444,4 +504,7 @@ def commande(c, cmd, args):
         return lancer(c, reste[0], reste[1], int(nombre), "_".join(modele) or None)
     if quoi in ("corriger", "detruire") and reste:
         return {"corriger": corriger, "detruire": detruire}[quoi](c, reste[0])
+    if quoi in ("esquiver", "intercepter") and reste:
+        from . import tirs_recus as TR
+        return TR.esquiver(c, reste[0]) if quoi == "esquiver" else TR.intercepter(c, reste[0], int(reste[1]) if len(reste) > 1 and reste[1].isdigit() else 1)
     return AIDE
