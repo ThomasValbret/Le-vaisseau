@@ -13,7 +13,7 @@ Le vaisseau : 2156-2256
 - [Système solaire, personnalités et habitats](docs/systeme_et_volontes.md)
 - [Évolution](docs/evolution.md)
 - [Arbre des technologies](docs/technologies.md)
-- [Comment pousse chaque moteur](docs/moteurs.md) : 54 façons de pousser, calculées, et ce qui reste une hypothèse
+- [Comment pousse chaque moteur](docs/moteurs.md) : 54 façons de pousser, des dizaines de versions de chacune, et ce qui reste une hypothèse
 - [Filière de propulsion](docs/filiere-propulsion.md) : de quel moteur vient chaque moteur, et d'où viennent les chiffres
 - [Objets et drones](docs/objets.md) : ce que les technologies permettent, `python3 -m objets`
 - [Annexe : ce que nimGen_pyGen peut apporter](docs/annexe_nimgen.md)
