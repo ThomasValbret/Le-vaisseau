@@ -96,6 +96,7 @@ class Vaisseau:
         self.effets = {}  # {grandeur: %} des technologies installées, voir savoir.py
         self.retouchees = set()  # cases dont une pièce a une histoire, voir interventions.py
         self.procedes = {}  # {type de moteur: procédé monté}, voir procedes.py ; absent : celui d'origine
+        self.versions = {}  # {type de pièce: {composant: choix}}, voir versions.py ; absent : la version la plus basse
         self.cases = cases  # {(x, y) ou (x, y, z): {"structure": tuile|None, "equipement": tuile|None}}
         self.etages, self.axe = 1, list(COUCHE)  # étages permis, et sens de la poussée
         self.debattement = 1.0  # tuyères : 0 fixes, 1 comme sur leur fiche, 2 très orientables
@@ -138,6 +139,7 @@ class Vaisseau:
                      self.largeur, self.hauteur)
         v.effets, v.amenagements = dict(self.effets), list(self.amenagements)
         v.debattement, v.procedes = self.debattement, dict(self.procedes)
+        v.versions = {k: dict(x) for k, x in self.versions.items()}
         v.etages, v.axe, v.tambours = self.etages, list(self.axe), [dict(t) for t in self.tambours]
         v.cameras = None if self.cameras is None else [dict(k) for k in self.cameras]
         v.retouchees = set(self.retouchees)
@@ -436,7 +438,7 @@ class Vaisseau:
                            "compartiment": numero.get(c),
                            "franchissable": bool(f.get("passage") or (f["couche"] == "equipement" and f["lieu"] == "interieur" and self.cases[c]["structure"]["type"] == "pont"))})
         from . import machines as MA  # il a besoin de ce fichier
-        return {**MA.orientation(self), "version": 1, "largeur": self.largeur, "hauteur": self.hauteur, "etages": self.etages, "axe": list(self.axe), "tambours": [dict(t) for t in self.tambours], "debattement": self.debattement, "effets": dict(self.effets), "procedes": dict(self.procedes), "amenagements": list(self.amenagements), "cameras": None if self.cameras is None else [dict(k) for k in self.cameras],
+        return {**MA.orientation(self), "version": 1, "largeur": self.largeur, "hauteur": self.hauteur, "etages": self.etages, "axe": list(self.axe), "tambours": [dict(t) for t in self.tambours], "debattement": self.debattement, "effets": dict(self.effets), "procedes": dict(self.procedes), "versions": {k: dict(x) for k, x in self.versions.items()}, "amenagements": list(self.amenagements), "cameras": None if self.cameras is None else [dict(k) for k in self.cameras],
                 "tuiles": tuiles, "compartiments": compartiments}
 
     @classmethod
@@ -444,6 +446,7 @@ class Vaisseau:
         v = cls({}, d["largeur"], d["hauteur"])
         v.effets, v.amenagements = dict(d.get("effets", {})), list(d.get("amenagements", ()))
         v.debattement, v.procedes = d.get("debattement", 1.0), dict(d.get("procedes", {}))
+        v.versions = {k: dict(x) for k, x in d.get("versions", {}).items()}
         v.etages, v.axe, v.tambours = d.get("etages", 1), list(d.get("axe", COUCHE)), [dict(t) for t in d.get("tambours", ())]
         v.cameras = None if d.get("cameras") is None else [dict(k) for k in d["cameras"]]
         for t in d["tuiles"]:
