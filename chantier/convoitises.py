@@ -9,14 +9,18 @@ remèdes passent par les mêmes règles, plus rarement. Ennemis et alliés aussi
 avec le client décide s'ils demandent ou s'ils prennent.
 
 La cargaison est tenue dans c.vie["convoi"], du départ à la remise, même si l'on change de cap. Ce qui a disparu sans témoin ne
-s'affiche pas : on l'apprend en comptant. `ose` (un organisme) et `cede` (quelqu'un du bord) décident seules qui passe à l'acte. Les règles des armes sont dans societe/arsenal.py.
+s'affiche pas : on l'apprend en comptant. Qui passe à l'acte se décide dans entorses.py, comme pour tout interdit. Les règles des armes sont dans societe/arsenal.py.
 """
+from random import Random
+
 from societe import arsenal as W
+from societe import entorses as ES
 from societe.catalogue import FACTION, OU, au, de, org
 from societe.reseau import entente
 
 from . import allegeance as A
 from . import armurerie as AM
+from . import entorses as EN
 from . import fautes as F
 from . import histoire as H
 from . import personnes as PE
@@ -30,6 +34,7 @@ PERSONNES = 8            # à bord au moins : le traité veut des gens
 CREDITS, INFLUENCE = 3200, 7
 CAISSES = (3, 4, 6)
 SECRET = 1.6             # ce que paie en plus celui qui n'avoue pas ce qu'il détient
+PRENDRE, DEMANDER = 70, 50   # le risque, de 0 à 100 : attaquer un vaisseau, ou poser une question que l'on niera
 AUTRES = {"souverainiste", "autonomiste", "militariste"}   # idées pour lesquelles on armerait son pays
 
 # Une cargaison : son nom, ce qui retient d'y toucher (valeurs de la culture d'un organisme), l'envie qu'elle éveille à bord (de 0 à 1),
@@ -111,19 +116,17 @@ def _vivant(c, o):
 
 
 # --- Qui passe à l'acte -------------------------------------------------------------------
+# La règle est celle de tous les interdits du jeu : societe/entorses.py pour un organisme, entorses.py pour quelqu'un du bord.
 def ose(c, o, quoi, tentation, risque, cle):
     """None si cet organisme laisse passer ; « tete » si ses chefs décident de passer outre ; « dos » si quelqu'un le fait sans eux.
     La même question pour un ennemi, un allié ou celui que l'on sert."""
-    e, retenue = c.societe["orgs"][o], QUOI[quoi]["retient"]
-    retient = sum(max(0, e["culture"][k]) * p for k, p in retenue.items()) / sum(retenue.values())
-    chance = max(3, min(75, 20 + 0.6 * tentation - 0.35 * risque - 0.4 * retient))
-    n = _tirage(c, "ose", o, cle, c.jour)
-    return None if n % 100 >= chance else "dos" if n // 100 % 100 < 0.5 * e["franchise"] else "tete"
+    return ES.ose(c.societe, c.monde, o, QUOI[quoi]["retient"], tentation, risque, Random(f"{c.graine}|convoi|{o}|{cle}|{c.jour}"))
 
 
-def cede(c, nom_, tentation, risque):
-    """Cette personne passe-t-elle à l'acte ? Sa loyauté et la peur d'être vue la retiennent."""
-    return _tirage(c, "cede", nom_, c.jour) % 100 < max(1, min(75, tentation - 0.2 * risque - 0.05 * max(0, A.loyaute(c, nom_) - 400)))
+def cede(c, nom_, tentation, risque, mobile=None):
+    """Cette personne passe-t-elle à l'acte ? Ce qui retient un voleur est ce qui pousse celui qui jette la caisse par conscience."""
+    retient = QUOI[cargaison(c)["quoi"]]["retient"]
+    return EN.ose(c, nom_, {k: -p for k, p in retient.items()} if mobile == "conscience" else retient, tentation, risque, "convoi")
 
 
 def tentation(c, nom_, acces):
@@ -134,7 +137,7 @@ def tentation(c, nom_, acces):
     m = {k: x for k, x in EQ.motifs(c, nom_).items() if k in ("cupidite", "revolte", "froideur")}
     m["pays"] = 0.4 * bool(q.get("regime") and f["idee"] in AUTRES and pays not in ("ONU", FACTION.get(cargaison(c)["region"])))
     m["conscience"] = 0.45 * bool(q.get("regime") and f["idee"] == "pacifiste" and acces)
-    n = sum(m.values()) * (70 if sum(v >= 0.2 for v in m.values()) > 1 else 35) * (1 if acces else 0.6) * q["envie"]
+    n = sum(m.values()) * (150 if sum(v >= 0.2 for v in m.values()) > 1 else 90) * (1 if acces else 0.6) * q["envie"]
     return min(100, round(n)), max(m, key=m.get)
 
 
@@ -147,7 +150,7 @@ def _pourvu(s, o, g):
 def _veut(c, o, client, g):
     """Ce que cette cargaison vaut pour un organisme, de 0 à 100."""
     e = c.societe["orgs"][o]
-    return max(0, min(100, round(30 + e["influence"] / 3 - entente(c.societe, client, o) / 2 + 15 * (org(c.societe, o).genre == "reseau") - 40 * _pourvu(c.societe, o, g))))
+    return max(0, min(100, round(55 + e["influence"] / 3 - min(0, entente(c.societe, client, o)) / 3 + 15 * (org(c.societe, o).genre == "reseau") - 40 * _pourvu(c.societe, o, g))))
 
 
 def convoiteux(c, client, g):
@@ -162,7 +165,7 @@ def _attaquant(c, client, g, cle):
     """Celui qui viendra la prendre en route, ou None."""
     liste = convoiteux(c, client, g)
     o = liste[_tirage(c, "dehors", client, cle, c.jour) % len(liste)] if liste else None
-    return o if o and ose(c, o, g, _veut(c, o, client, g), 50, cle) else None
+    return o if o and ose(c, o, g, _veut(c, o, client, g), PRENDRE, cle) else None
 
 
 def _patron(c, client, g):
@@ -171,9 +174,14 @@ def _patron(c, client, g):
     s = c.societe
     servi = s["pouvoir"].get(A.servi(c))
     amis = [o for o in s["orgs"] if o != client and org(s, o).genre in W.ETATS and entente(s, client, o) >= 30 and not _pourvu(s, o, g)]
-    o = servi if servi in s["orgs"] and servi != client and not _pourvu(s, servi, g) else max(amis, key=lambda o: (_veut(c, o, client, g), o), default=client)
-    comment = ose(c, o, g, 60 if o == client else _veut(c, o, client, g), 40, "camp")
-    return (o, comment) if comment and (o != client or comment == "dos") else None
+    amis = sorted(amis, key=lambda o: (o != servi, -_veut(c, o, client, g), o))[:4]
+    if servi in s["orgs"] and servi != client and servi not in amis and not _pourvu(s, servi, g):
+        amis = [servi, *amis[:3]]
+    for o in [*amis, client]:
+        comment = ose(c, o, g, _veut(c, o, client, g), DEMANDER, "camp")
+        if comment and (o != client or comment == "dos"):
+            return o, comment
+    return None
 
 
 def offres(c):
@@ -401,7 +409,7 @@ def _tenter(c, x):
     gens = [(*tentation(c, n, n == x["cle"]), n) for n in sorted(c.equipage) if c.equipage[n].get("repos", 0) <= c.jour]
     envie, mobile, qui = max(gens, default=(0, None, None))
     risque = 30 + round(40 * c.talent("securite"))
-    if not envie or not cede(c, qui, envie, risque):
+    if not envie or not cede(c, qui, envie, risque, mobile):
         return
     vu, preuve = _surpris(c, qui, _tirage(c, "surpris", qui, c.jour))
     if qui != x["cle"]:

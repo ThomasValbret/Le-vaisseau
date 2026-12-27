@@ -22,13 +22,13 @@ Une escale sur trois environ la propose, dès le deuxième grade, là où quelqu
 | À bord, sans clé | n'importe qui | la route est vendue : l'attaque est plus forte, ou elle a lieu alors que personne ne serait venu |
 | Le commandant | vous | en garder une, en vendre une, ou mettre le cap ailleurs avec toutes |
 
-Rien de cela n'est certain. **Mesuré** sur 708 transports d'armes tirés de 150 mondes : 48 % sont attaqués, 18 % reçoivent un appel de leur propre camp, et 8 % voient quelqu'un ouvrir une caisse ou se faire surprendre avant.
+Rien de cela n'est certain. **Mesuré** sur 708 transports d'armes tirés de 150 mondes : 48 % sont attaqués, 24 % reçoivent un appel de leur propre camp, presque une fois sur deux dans le dos de ses chefs, et 13 % voient quelqu'un ouvrir une caisse ou se faire surprendre avant.
 
 ### Alliés, ennemis, autres cargaisons : une seule règle
 
-Un ennemi, un allié et celui que l'on sert passent par les mêmes deux questions : combien cette cargaison vaut pour lui (`_veut`), et ose-t-il (`ose`) ? Seule son entente avec le client change la suite : on demande à un ami, on prend à un autre.
+Un ennemi, un allié et celui que l'on sert passent par les mêmes deux questions : combien cette cargaison vaut pour lui (`_veut`), et ose-t-il (`ose`) ? La seconde est celle de tous les [interdits du jeu](interdits_et_entorses.md) : ses valeurs, ce qu'il y gagne, le risque, la loyauté. L'équipage y répond aussi (`cede`). Seule son entente avec le client change la suite : on demande à un ami, on prend à un autre.
 
-La cargaison elle-même n'est qu'une fiche, dans la table `QUOI` : son nom, ce qui retient d'y toucher, l'envie qu'elle éveille à bord, la gravité d'un vol et son prix sans facture. Le **fret** et les **remèdes** y sont déjà. Une seule clé, tenue par l'intendance ; une caisse volée baisse la paie à l'arrivée ; toutes les caisses se vendent si l'on ne revient pas. Quelqu'un du bord y passe à l'acte dans 4 à 6 % des voyages.
+La cargaison elle-même n'est qu'une fiche, dans la table `QUOI` : son nom, ce qui retient d'y toucher, l'envie qu'elle éveille à bord, la gravité d'un vol et son prix sans facture. Le **fret** et les **remèdes** y sont déjà. Une seule clé, tenue par l'intendance ; une caisse volée baisse la paie à l'arrivée ; toutes les caisses se vendent si l'on ne revient pas. Quelqu'un du bord y passe à l'acte dans 3 % des voyages environ.
 
 ## 3. Ce que l'on sait
 
