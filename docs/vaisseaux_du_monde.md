@@ -49,9 +49,24 @@ Même graine et même histoire donnent le même vaisseau, tuile pour tuile. Un d
 
 `navire NOM` : le propriétaire, l'âge, et l'histoire que l'on raconte. Un propriétaire peu franc tait ce qui le gêne ; un ami dit tout. À portée des capteurs s'ajoutent la masse, les parois, l'usure et ce qui dépasse de la coque. Ce que les parois cachent n'est pas dit.
 
-## 5. Limites actuelles
+## 5. Dans les missions
 
-- Les missions écrites opposent encore les adversaires de l'ancienne liste (`combat.ADVERSAIRES`), comme les suiveurs et l'escorte. Seules les rencontres en route et les marchands de passage viennent du registre.
+L'histoire de la mission impose un métier, et dit s'il y a quelqu'un à bord (`objectifs.OBJECTIFS`). `rencontres.vis_a_vis` cherche dans le registre qui convient.
+
+| Combat | En face | À qui, si la mission le dit |
+| --- | --- | --- |
+| escorter un convoi | un vaisseau de course sans équipage | l'autre camp de l'évènement |
+| arraisonner | un vaisseau de course habité, qui se rend avant d'être détruit | l'autre camp de l'évènement |
+| défendre la soute | un vaisseau de course habité | celui qui convoite la cargaison |
+| intercepté avec un pli | un vaisseau de course sans équipage | l'opposant de la dépêche |
+| forcer un blocus | un patrouilleur sans équipage | un gouvernement du lieu |
+| quitter un pavillon | un patrouilleur habité | le maître des lieux |
+
+Ce n'est jamais le client, ni l'ONU, ni le camp que l'on sert, sauf si la mission les nomme. Une offre plus rude met en face une coque plus forte ; en temps réel, sa suite ne porte plus que la moitié de cette force. Si personne ne convient, le propriétaire en sort un nouveau, bâti selon ses critères et à la taille de l'affaire. Le combat fini, il garde ses dégâts et son histoire, comme après une rencontre.
+
+## 6. Limites actuelles
+
+- Les suiveurs, l'escorte, les cargos d'un convoi et les drones d'une station gardent des fiches écrites (`batiments.GABARITS`, `combat.ADVERSAIRES`).
 - Couler le vaisseau d'une organisation ne la fâche pas encore.
 - Une charge déclarée résume tout le trafic du mois sur une route : des milliers de personnes pour un paquebot qui a une vingtaine de cabines.
 - Une cargaison compte dans les stocks dès son départ : un cargo pillé ou perdu ne prive encore personne.

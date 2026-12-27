@@ -122,6 +122,63 @@ def face_a(c, genre, sauf=()):
     return _montrer(c, q) if q else genre
 
 
+# --- Celui que l'histoire d'une mission place en face -----------------------------------------
+TAILLES = (.6, .65, .7, .8)       # du vaisseau que l'on sort pour l'affaire, selon sa force ; coques.py tire les autres entre .6 et 1.8
+
+
+def _commanditaire(c, choix):
+    """À qui est le vaisseau d'en face, si la mission le dit : l'opposant d'une dépêche, qui convoite la soute, l'autre camp d'un évènement, le maître des lieux."""
+    s, m = c.societe, c.mission["contenu"]
+    lieu = s["habitats"].get((m.get("etape") or {}).get("id"), {}) if choix["combat"] == "franchir" else {}
+    for o in (choix.get("effets", {}).get("hostile"), m.get("attaquant"), m.get("adverse"), lieu.get("proprio")):
+        o = s["ames"][o]["org"] if o in s["ames"] else o
+        if o in s["orgs"] and o != m.get("client"):
+            return o
+    return None
+
+
+def _etranger(c, o):
+    """Ni celui qui nous envoie, ni l'ONU, ni le camp que nous servons : à défaut d'un nom dans la mission, ce n'est aucun d'eux."""
+    return o != c.mission["contenu"].get("client") and org(c.societe, o).genre != "onu" and (not c.allegeance["camp"] or FACTION.get(org(c.societe, o).lieu) != c.allegeance["camp"])
+
+
+def _armateur(c, metier, r):
+    """Personne n'est nommé : un réseau arme les vaisseaux de course ; ce qui ferme un port est à un gouvernement du lieu, ou à défaut d'ailleurs."""
+    s, m = c.societe, c.mission["contenu"]
+    ceux = sorted(o for o in s["orgs"] if _etranger(c, o))
+    genres = ("reseau",) if metier == "rodeur" else ("etat", "cite")
+    voulus = [o for o in ceux if org(s, o).genre in genres] or ceux
+    ici = [o for o in voulus if org(s, o).lieu == m.get("vers")] if metier == "patrouille" else []
+    return r.choice(ici or voulus) if voulus else None
+
+
+def vis_a_vis(c, choix, role, force=0):
+    """Le vaisseau du monde qui tient ce rôle, prêt pour la bataille. role : voir objectifs.OBJECTIFS ; force, de 0 à 3 : à offre plus rude, coque plus forte.
+    Si le registre n'a personne qui convienne, l'armateur en sort un qu'il avait gardé pour lui, bâti selon ses propres critères."""
+    s, metier, seul, qui = c.societe, role["metier"], role["seul"], _commanditaire(c, choix)
+    def convient(q):
+        if q["metier"] != metier or (Q.axe(q, "automatisation") >= Q.SEUL) != seul or q.get("fin") or q["etat"] < 400 or q["proprio"] not in s["orgs"]:
+            return False
+        return q["proprio"] == qui if qui else _etranger(c, q["proprio"]) and (metier == "rodeur" or q["lieu"] in _route(c))
+    ceux = sorted((q for q in s.get("coques", {}).values() if convient(q)), key=lambda q: (Q.force(q), q["id"]))
+    if ceux:
+        q = ceux[len(ceux) * max(0, min(3, force)) // 4]
+    else:
+        from societe.navires import NOMS
+        r = Random(f"mission|{c.graine}|{c.jour}")
+        ports = [l for l in (c.mission["contenu"].get("vers"), c.lieu) if l in LIEUX]
+        proprio = qui or _armateur(c, metier, r)
+        if not proprio:
+            return "chasseur" if seul else "corsaire"
+        q = Q.nouvelle(s, c.monde, f"{r.choice(NOMS)} {r.randint(2, 99)}", proprio, metier, ports[0] if ports else "Ceinture", c.monde["mois"])
+        q["taille"] = TAILLES[max(0, min(3, force))]        # il envoie ce que l'affaire vaut, pas ce qu'il a de plus gros
+        manque = Q.SEUL - Q.axe(q, "automatisation")
+        if seul and manque > 0 or not seul and manque <= 0:
+            Q.renforcer(q, "automatisation", manque if seul else manque - 1)
+    d = _montrer(c, q)
+    return {**d, "texte": role.get("texte", d["texte"]), "table": {**d["table"], **({"cede": role["cede"]} if "cede" in role else {})}}
+
+
 def pilleur(c, lui):
     """Vit-il de ses prises, avec des gens à bord pour les faire ? Alors il revient s'amarrer à qui ne peut plus se défendre."""
     q = c.societe.get("coques", {}).get(lui.get("coque"))
