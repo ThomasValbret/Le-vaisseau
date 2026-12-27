@@ -140,7 +140,7 @@ class Chaleur(unittest.TestCase):
 
     def test_sans_reacteur_le_bord_se_refroidit(self):
         c = carriere()
-        casser(c, "reacteur_fission")
+        casser(c, "reacteur")
         self.assertLess(min(attendre(c, 72).values()), 18)
 
     def test_sans_radiateur_le_bord_surchauffe_et_les_tuiles_s_usent(self):
@@ -149,7 +149,7 @@ class Chaleur(unittest.TestCase):
         t = attendre(c, 6)
         self.assertGreater(c.bord3d.chaleur, 100)
         self.assertGreater(max(t.values()), 28)
-        _, reacteur = tuile(c, "reacteur_fission")
+        _, reacteur = tuile(c, "reacteur")
         B3._rendre_usure(c)
         self.assertLess(reacteur["etat"], 1000)
 
@@ -199,7 +199,7 @@ class Courant(unittest.TestCase):
         sim = c.bord3d
         attendre(c, 1)
         self.assertAlmostEqual(sim.charge, 120, delta=1)
-        casser(c, "reacteur_fission")
+        casser(c, "reacteur")
         attendre(c, 0.5)
         self.assertAlmostEqual(sim.reseau["servie"], sim.reseau["demande"], delta=1)
         self.assertLess(sim.charge, 100)
@@ -209,10 +209,10 @@ class Courant(unittest.TestCase):
 
     def test_la_centrale_des_moteurs_depanne_le_bord(self):
         c = carriere()
-        case, t = tuile(c, "reacteur_fission")
+        case, t = tuile(c, "reacteur")
         c.vaisseau.placer(case, "centrale", "acier")
         for _, x in c.vaisseau.tuiles():
-            if x["type"] == "reacteur_fission":
+            if x["type"] == "reacteur":
                 x["etat"] = 0
         B3.synchroniser(c)
         c.bord3d.alimenter()
@@ -221,7 +221,7 @@ class Courant(unittest.TestCase):
 
     def test_une_source_qui_lache_abime_ses_voisines(self):
         c = carriere()
-        ici, t = tuile(c, "reacteur_fission")
+        ici, t = tuile(c, "reacteur")
         piece = next(cases for cases, _ in c.vaisseau.compartiments() if ici in cases)
         autre = next((k for k in sorted(piece) if not c.vaisseau.cases[k]["equipement"]), None) or next(k for k in sorted(piece) if k != ici)
         c.vaisseau.placer(autre, "atelier", "acier")

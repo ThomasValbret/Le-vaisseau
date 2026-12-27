@@ -43,7 +43,7 @@ class Plan(unittest.TestCase):
         self.v = Vaisseau.depart()
 
     def test_tout_ce_qu_il_faut_a_bord(self):
-        for type_ in ("reacteur_fission", "moteur_ionique", "cuisine", "carre", "salle_repos", "couchette", "chambre_commandant", "sanitaires", "medical", "pilotage",
+        for type_ in ("reacteur", "moteur_magnetoplasma", "cuisine", "carre", "salle_repos", "couchette", "chambre_commandant", "sanitaires", "medical", "pilotage",
                       "commandement", "recycleur", "sas", "vestiaire", "armurerie", "reserve_oxygene", "reserve_eau", "recycleur_eau", "radiateur", "lance_missiles", "poste_tir", "soute"):
             self.assertTrue(cases(self.v, type_), type_)
         ancien_vaisseau(self)
@@ -59,16 +59,16 @@ class Plan(unittest.TestCase):
         b = self.v.bilan(20)
         bord = b["energie_utilisee"] - b["energie_reglable"]
         self.assertLess(bord, 0.25 * b["energie_produite"])
-        self.assertGreater(b["energie_utilisee"], b["energie_produite"])          # les moteurs prennent ce qui reste
-        self.assertGreater(M.alimentation(self.v, ("moteur_ionique",)), 0.9)
+        self.assertGreater(b["energie_utilisee"], 0.9 * b["energie_produite"])    # les moteurs prennent presque tout le reste
+        self.assertGreater(M.alimentation(self.v, ("moteur_magnetoplasma",)), 0.9)
         self.assertGreater(b["evacuation"], b["chaleur"])
-        for p in cases(self.v, "reacteur_fission")[:3]:
+        for p in cases(self.v, "reacteur")[:3]:
             self.v.cases[p]["equipement"]["etat"] = 0
-        self.assertLess(M.alimentation(self.v, ("moteur_ionique",)), 0.6)
+        self.assertLess(M.alimentation(self.v, ("moteur_magnetoplasma",)), 0.6)
 
     def test_en_route_on_flotte_encore(self):
         c = Carriere(3)
-        self.assertLess(PR.caracteristiques(c, "ionique")["poussee"] / PR.masse(c) / G.G, 0.002)
+        self.assertLess(PR.caracteristiques(c, "magnetoplasma")["poussee"] / PR.masse(c) / G.G, 0.002)
 
     def test_la_masse_ne_change_pas_quand_on_ouvre_le_volume(self):
         c = Carriere(3)
@@ -188,17 +188,17 @@ class Transferts(unittest.TestCase):
         c.lieu, c.jour = "Lune", jour
         return c, PR.plan(c, MARS)
 
-    def test_mars_s_atteint_avec_la_fission_reelle_si_l_on_part_a_temps(self):
-        for jour in (30, 45, 61, 89):   # la première mission finit vers le jour 28, et la route de Mars vient de s'ouvrir
+    def test_mars_s_atteint_si_l_on_part_a_temps(self):
+        for jour in (12, 45, 89, 130):   # la première mission finit vers le jour 12, et la route de Mars vient de s'ouvrir
             c, p = self._vers_mars(jour)
             self.assertIsNone(p["refus"], jour)
             self.assertLess(p["jours"], c.autonomie({}) - 60)
             self.assertLess(p["tonnes"]["gaz"], PR.MARGE * c.vaisseau.carburants()["gaz"])
-        c, p = self._vers_mars(200)   # Mars s'est éloigné : il faut attendre son retour, 780 jours plus tard
-        self.assertIn("ergols", p["refus"])
-        self.assertTrue(500 < PR.prochain_depart(c, MARS, 800, 10) < 720)
-        self.assertEqual(c.jour, 200)
-        self.assertAlmostEqual(200 + PR.meilleur_depart(c, MARS), 870, delta=80)
+        c, p = self._vers_mars(300)   # Mars s'est éloigné : il faut attendre son retour, 780 jours plus tard
+        self.assertIn("vivres", p["refus"])
+        self.assertTrue(300 < PR.prochain_depart(c, MARS, 800, 10) < 480)
+        self.assertEqual(c.jour, 300)
+        self.assertAlmostEqual(300 + PR.meilleur_depart(c, MARS), 930, delta=80)
 
     def test_le_cap_vise_la_place_de_mars_sans_sortir_du_plan(self):
         """À presque un demi-tour, la route exacte passerait par-dessus le Soleil. L'inclinaison se corrige en chemin."""
@@ -232,7 +232,7 @@ class Vol(unittest.TestCase):
         c.jour = 65
         Q.activer(c)
         self.assertIsNotNone(DT.chiffrer(c, jours=2)["refus"])                  # à quai
-        c.voler("ionique", "longue_derive")
+        c.voler("magnetoplasma", "longue_derive")
         m = {**c.mission_suivante(), "de": "Terre", "vers": "Mars", "etapes": []}
         with patch.object(type(c), "mission_suivante", lambda _: m):
             c.partir()

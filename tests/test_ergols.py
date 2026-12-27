@@ -17,7 +17,7 @@ def navire(jour=60, procede="hydrogene"):
     c.jour = jour
     c.vaisseau.procedes["moteur_fragments"] = procede
     for (x, *_), t in list(c.vaisseau.tuiles()):
-        if t["type"] == "moteur_ionique":   # une colonne sur deux, des deux côtés de l'axe : il faut évacuer leur chaleur
+        if t["type"] == "moteur_magnetoplasma":   # une colonne sur deux, des deux côtés de l'axe : il faut évacuer leur chaleur
             t["type"] = "radiateur" if min(x, 19 - x) % 2 else "moteur_fragments"
         elif t["type"] == "reservoir_gaz":
             if gaz:

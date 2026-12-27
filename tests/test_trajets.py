@@ -277,7 +277,7 @@ class Choix(unittest.TestCase):
         self.assertLessEqual((un + deux) * a, B3.elan_restant(c))
 
     def test_l_appoint_donne_l_elan_du_depart_puis_se_tait(self):
-        c = self._partir(None, "Lune", "ionique", "longue_derive", "chimique")
+        c = self._partir(None, "Lune", "magnetoplasma", "longue_derive", "chimique")
         lance, liquide = c.mission["plan"]["lance"], c.bord3d.vol.ergols["liquide"]
         self.assertGreater(lance["elan"], 100)
         voler(c, 0.5)

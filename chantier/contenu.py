@@ -308,7 +308,9 @@ def _declarer_regimes():
 
 _declarer_regimes()
 
-ACIER_DEPART = ("moteur_ionique",)  # le reste de la propulsion n'existe pas en aluminium
+ACIER_DEPART = ("moteur_magnetoplasma",)  # ce qui pousse et ce qui chauffe reste en acier
+# Les composants livrés par le chantier. Le plus simple des générateurs à fusion qui mène à Mars, et l'arc dont le gaz passe d'abord sur les électrodes.
+VERSIONS_DEPART = {"reacteur": {"combustible": "helium3", "conversion": "directe", "aimants": "haute_temperature"}, "moteur_magnetoplasma": {"recuperation": "gaz"}}
 PLAN_DEPART = (
     """\
 .....................
