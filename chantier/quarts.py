@@ -25,6 +25,9 @@ from . import presence as PC
 from . import sante as SA
 from . import aptitudes as AP
 from . import physiologie as PH
+from . import pesanteur as PS
+from . import sommeil as SOM
+from . import hygiene as HY
 from . import service as SE
 from . import equite as EQ
 from . import intendance as INT
@@ -1261,6 +1264,16 @@ def avancer(c, minutes=1, pas=1):
                 g.pop("besoin", None)
             elif not _besoin(c, plan, nom, g):
                 _courant(c, plan, nom, g)
+        for nom, g in q["gens"].items():
+            corps = SA.corps(c, nom)
+            if not corps or corps.get("decede"):
+                continue
+            fait = g.get("fait", "")
+            dort = fait in ("dort", "somnole") and not AP.urgent(c, nom)
+            qualite = max(.1, 1 - CLI.gene(c)/40 - SA._douleur(corps)/1500)
+            SOM.avancer(corps, debut, int(dt), dort, qualite, QUARTS[g["quart"]])
+            eau = EAU.etat(c).get("confort", 1) if EAU.actif(c) else 1
+            HY.contact(c, nom, g["case"], dt, lavage=fait == "se lave", nettoyage=fait.startswith("ménage"), eau=eau)
         if OB.etat(c)["feux"]:
             _incendie(c, plan, evenements)
         for service in INT.pas(c, debut, dt):

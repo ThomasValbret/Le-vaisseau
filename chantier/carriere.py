@@ -237,6 +237,10 @@ class Carriere:
     def _un_jour(self):
         """Le temps passe pour le bord et, chaque mois, pour le monde."""
         self.jour += 1
+        from . import sante as SA, hygiene as HY
+        SA.avancer_jusqua_bord(self, (self.jour - 1) * 1440)
+        if "hygiene" in self.vie:
+            HY.journee(self, self.jour - 1)
         if AME.actifs(self.vaisseau) != self.vaisseau.servent:  # une machine posée, cassée ou réparée
             self._actualiser()
         while self.monde["mois"] < self.mois(self.jour):
@@ -948,6 +952,10 @@ class Carriere:
         return COM.renvoyer(self, nom)
 
     def _quitter(self, nom):
+        from . import sante as SA
+        corps = SA.corps(self, nom)
+        if corps:
+            corps["hors_bord"] = True
         self.postes = {k: v for k, v in self.postes.items() if v != nom}
         del self.equipage[nom]
         perdues = self.bord.perdre(nom)

@@ -56,3 +56,27 @@ class Integration(unittest.TestCase):
             SA.evenement(c, nom, "choc", "bras_gauche", "contondant", 100, "muscle", 0)
             SA.evenement(c, nom, "choc", "bras_gauche", "contondant", 100, "muscle", 0)
             self.assertEqual(len(SA.corps(c, nom)["lesions"]), 1)
+
+    def test_sommeil_dette_et_recuperation(self):
+        from chantier import sommeil as SOM
+        p = {}
+        SOM.avancer(p, 0, 1440, False)
+        veille = SOM.charge(p)
+        SOM.avancer(p, 1440, 480, True)
+        self.assertLess(SOM.charge(p), veille)
+
+    def test_sommeil_blocs_identiques(self):
+        from chantier import sommeil as SOM
+        a, b = {}, {}
+        SOM.avancer(a, 0, 480, True)
+        for i in range(0, 480, 30):
+            SOM.avancer(b, i, 30, True)
+        self.assertEqual(a, b)
+
+    def test_lavage_reduit_souillure(self):
+        from chantier import hygiene as HY
+        c = partie()
+        p = SA.corps(c, "A")
+        p["souillure"] = 500
+        HY.contact(c, "A", (0,0), 10, lavage=True)
+        self.assertLess(p["souillure"], 500)

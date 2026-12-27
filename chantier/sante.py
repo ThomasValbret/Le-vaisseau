@@ -11,6 +11,7 @@ import json
 
 from .histoire import tirage
 from . import physiologie as PH
+from . import sommeil as SOM
 
 ECHELLE = 1000
 JOUR = 1440
@@ -662,7 +663,8 @@ def _capacites(p):
         "immunite": p["immunite"] * nutrition * infection * contexte["immunite"] / (ECHELLE * ECHELLE),
         "reproduction": reproduction * min(nutrition, oxy, infection) / ECHELLE,
     }.items()}
-    valeurs["cognition"] = round(valeurs["cognition"] * PH.facteurs(p)["cognition"])
+    valeurs["cognition"] = round(valeurs["cognition"] * PH.facteurs(p)["cognition"] * SOM.facteurs(p)["cognition"])
+    valeurs["memoire"] = round(valeurs["memoire"] * SOM.facteurs(p)["memoire"])
     return PH.capacites(p, valeurs)
 
 
@@ -1191,7 +1193,7 @@ def avancer(c, minutes=1):
         raise ValueError("La durée doit être un nombre entier de minutes positif ou nul.")
     avant = {nom: len(p["journal"]) for nom, p in _etat(c)["gens"].items()}
     for nom, p in _etat(c)["gens"].items():
-        if p.get("hors_bord") or p.get("decede"):
+        if p.get("hors_bord"):
             continue
         _jusqua(c, nom, p, p["minute"] + minutes)
     return [
@@ -1334,6 +1336,13 @@ def assister_cicatrisation(c, nom, jours):
     projeter_repos(c, nom)
 
 
+def avancer_jusqua_bord(c, minute):
+    """Rattrape une escale sans rejouer les minutes déjà vécues."""
+    for nom, p in ((c.vie.get("sante") or {}).get("gens") or {}).items():
+        if not p.get("hors_bord") and p["minute"] < minute:
+            _jusqua(c, nom, p, minute)
+
+
 def avancer_nuit_si_besoin(c):
     """Une nuit d'infirmerie fait avancer les corps qui n'ont pas déjà vécu la journée."""
     if not presente(c):
@@ -1342,16 +1351,8 @@ def avancer_nuit_si_besoin(c):
     gens = etat.get("gens") or {}
     if not gens:
         return
-    p = next(iter(gens.values()))
-    deja = etat.get("minute_nuit")
-    depart = p.get("arrivee", p["minute"])
-    if deja is None:
-        manque = p["minute"] < depart + 1000
-    else:
-        manque = p["minute"] < deja + 1000
-    if manque:
-        avancer(c, JOUR)
-    etat["minute_nuit"] = next(iter(etat["gens"].values()))["minute"]
+    q = c.vie.get("quarts") or {}
+    avancer_jusqua_bord(c, (c.jour - 1) * JOUR + int(q.get("minute", 0)))
 
 
 # ---------------------------------------------------------------------------
@@ -1886,6 +1887,9 @@ def _effets_contexte(p):
         "symptomes": {}, "interactions": [],
     }
     for cle, facteur in PH.facteurs(p).items():
+        if cle in ctx:
+            ctx[cle] *= facteur
+    for cle, facteur in SOM.facteurs(p).items():
         if cle in ctx:
             ctx[cle] *= facteur
     if p.get("stress", 0) >= 400:
