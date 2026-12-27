@@ -20,7 +20,7 @@ from .catalogue import OU, org
 # Sujet : (son nom, évènements qui le nourrissent, genres qui s'en soucient, valeur qui y rend sensible, sens de cette valeur)
 SUJETS = {
     "guerre": ("la guerre", "tension pirates programme_arme essai proliferation vol_arme titre_arme demantelement frappe raid garde cache", "onu etat cite", "vie", 1),
-    "verite": ("ce que l'on peut croire", "versions revelation accusation ecart silence mirage piratage scandale", "media laboratoire onu ong", "verite", 1),
+    "verite": ("ce que l'on peut croire", "versions revelation accusation ecart silence mirage piratage scandale entorse", "media laboratoire onu ong", "verite", 1),
     "liberte": ("ceux qui ne sont pas libres", "servitude traite_humaine revolte_serfs affranchissement purge", "ong syndicat reseau", "liberte", 1),
     "ordre": ("la colère", "colere emeute soulevement agitation independance greve attentat", "etat cite parti onu", "liberte", -1),
     "vivres": ("ce qui manque", "penurie embargo accaparement surplus panique", "corporation syndicat ong", "partage", 1),

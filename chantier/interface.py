@@ -5,6 +5,7 @@ from math import ceil
 from pathlib import Path
 
 from societe import ecrans as E
+from societe import querelles as QU
 from societe import reseau as SO
 from societe import sillages as SI
 from societe.catalogue import FACTION, OU, org
@@ -107,6 +108,7 @@ MONDE     carte                               où sont les ports, notre vaisseau
           doctrines [LIEU] | doctrine [NOM]   la ligne de chacun, domaine par domaine
           querelles [LIEU]                    les techniques qui divisent
           servitude                           ceux qui ne peuvent pas partir, et qui les tient
+          interdits [LIEU]                    ce qui est défendu, et les entorses connues
           arsenaux [LIEU]                     les armes politiques, et qui en détient
           recherche                           ce qui presse ou freine les découvertes
           concevoir CAMP OBJECTIF ASTRE BUDGET   un habitat sur mesure, sur le papier
@@ -421,7 +423,7 @@ def ecran_techno(c, k):
 def ecran_port(c):
     offre = S.offre(c.bord, c.lieu)
     return "\n".join([f"{c.lieu}, {H.date(c.monde['mois'])} : ce port propose {len(offre)} technologies dont vous avez entendu parler. L'offre change avec les années.",
-                      *(_ligne_techno(c, k) for k in offre[:30])] + ([f"  … et {len(offre) - 30} autres : technos CHAMP"] if len(offre) > 30 else []))
+                      *(_ligne_techno(c, k) + ("  [interdit ici, vendu sous le comptoir]" if QU.interdite(c.societe, k, c.lieu) else "") for k in offre[:30])] + ([f"  … et {len(offre) - 30} autres : technos CHAMP"] if len(offre) > 30 else []))
 
 
 def ecran_contrats(c):

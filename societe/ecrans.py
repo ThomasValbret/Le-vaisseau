@@ -10,6 +10,7 @@ from . import communautes as C
 from . import depeches as D
 from . import habitats as B
 from . import enjeux as J
+from . import entorses as EN
 from . import evenements as V
 from . import ondes as O
 from . import doctrines as DO
@@ -510,7 +511,7 @@ def depeches(s, lieu=None):
 
 
 # Ce que la partie et python3 -m societe savent montrer.
-LISTES = {"organisations": organisations, "personnalites": personnalites, "astres": astres, "habitats": habitats, "ondes": ondes, "depeches": depeches, "evenements": evenements, "populations": populations, "politiques": politiques, "doctrines": lambda s, l=None: DO.ecran(s, l), "querelles": querelles, "communautes": communautes, "arsenaux": arsenaux, "recherche": recherche, "enjeux": None, "servitude": lambda s, l=None: SV.ecran(s)}
+LISTES = {"organisations": organisations, "personnalites": personnalites, "astres": astres, "habitats": habitats, "ondes": ondes, "depeches": depeches, "evenements": evenements, "populations": populations, "politiques": politiques, "doctrines": lambda s, l=None: DO.ecran(s, l), "querelles": querelles, "communautes": communautes, "arsenaux": arsenaux, "recherche": recherche, "enjeux": None, "servitude": lambda s, l=None: SV.ecran(s), "interdits": None}
 FICHES = {"organisation": organisation, "personnalite": personnalite, "astre": astre, "habitat": habitat, "concevoir": concevoir_un_habitat, "politique": politique, "doctrine": doctrine}
 
 
@@ -521,4 +522,4 @@ def ecran(s, m, commande, mots):
     l = trouver({l: l for l in LIEUX}, mots) if mots else None
     if mots and not l:
         raise ValueError("Lieux : " + ", ".join(LIEUX) + ".")
-    return evenements(s, l, m) if commande == "evenements" else J.ecran(s, m, l) if commande == "enjeux" else LISTES[commande](s, l)
+    return evenements(s, l, m) if commande == "evenements" else J.ecran(s, m, l) if commande == "enjeux" else EN.ecran(s, m, l) if commande == "interdits" else LISTES[commande](s, l)
