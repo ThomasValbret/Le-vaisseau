@@ -137,6 +137,8 @@ def _decider(c):
     """Quelqu'un, quelque part, choisit-il ce jour pour tirer ?"""
     if en_route(c) or c.jour - c.vie.get("dernier_recu", -REPIT) < REPIT:
         return
+    if not {"de", "vers"} <= c.mission["contenu"].keys():       # un voyage sans ports n'a pas de place sur la carte : personne ne peut le viser
+        return
     for n in N.en_route(c.societe, R.mois_du_jour(c.societe, c.jour)):
         q = Q.coque(c.societe, n) if n["genre"] in N.DISCRETS else None
         pourquoi = q and raison(c, q)
