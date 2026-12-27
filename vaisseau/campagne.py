@@ -25,7 +25,8 @@ from societe import habitats as HAB
 
 from .abordage import BUTS, Abordage, jouer_abordage
 from .assaut import mener
-from .combat import ADVERSAIRES, Combat, jouer_combat, rencontre
+from .batiments import gabarit
+from .combat import Combat, jouer_combat, rencontre
 from .escadrille import embarques
 from .espace import Bataille, armes_du_bord
 from .missiles import apres_combat
@@ -34,6 +35,7 @@ from .moteur import ECHELLE, clamp
 from .objectifs import OBJECTIFS, SCENES, conclure, conclure_assaut, conclure_scene, renfort
 from .pesee import Pesee
 from .sauvegarde import DRONE, TUILE_DU_MODULE, equiper, est_du_module
+from .rencontres import face_a, passant, pilleur, solder
 from .section import PAR_ARMURERIE, ROBOT
 
 FORCE_IMPACT = 700      # choc d'un missile sur la coque ; moitié pour les tuiles voisines
@@ -355,6 +357,7 @@ def appliquer(c, combat):
                 t["etat"] = max(t["etat"], 300)
     if getattr(combat, "mele", False):
         lignes += _tirs_fratricides(c, combat)
+    solder(c, combat)
     if retard and c.mission:
         DT.retarder(c, retard)
     c.noter(f"Combat contre un {combat.lui['nom']} : {ISSUES[combat.fin]}. "
@@ -548,17 +551,21 @@ def _livrer(c, combat, lire, ecrire):
 
 
 def rencontrer(c, adversaire, lire=input, ecrire=print, avec=None):
-    """Un combat en route, et ce qu'il laisse. avec : {"allies": …, "neutres": …}, ceux qui sont là aussi, voir engager."""
-    ecrire(f"En route, un vaisseau coupe votre trajectoire : un {adversaire}, {ADVERSAIRES[adversaire]['texte']}.")
-    autres = accompagnes(c, adversaire)
+    """Un combat en route, et ce qu'il laisse. adversaire : corsaire ou chasseur ; un vrai vaisseau du monde en tient le rôle, voir rencontres.py.
+    avec : {"allies": …, "neutres": …}, ceux qui sont là aussi, voir engager."""
+    lui, autres = gabarit(face_a(c, adversaire)), accompagnes(c, adversaire)
+    ecrire(f"En route, un vaisseau coupe votre trajectoire : un {lui['nom']}, {lui['texte']}.")
+    double = autres == [adversaire]
+    if double:
+        autres = [face_a(c, adversaire, (lui["cle"],))]
     if autres:
-        ecrire("Il n'est pas seul : " + ("un autre le suit de près." if autres == [adversaire] else "un petit engin sans équipage l'accompagne."))
+        ecrire("Il n'est pas seul : " + ("un autre le suit de près." if double else "un petit engin sans équipage l'accompagne."))
     if avec and avec.get("allies"):
         ecrire("Votre escorte est là aussi. Sur les écrans, chaque écho n'est qu'une lettre : à vous de savoir qui est qui.")
-    combat = engager(c, adversaire, lire, autres=autres, **(avec or {}))
+    combat = engager(c, lui, lire, autres=autres, **(avec or {}))
     _livrer(c, combat, lire, ecrire)
-    if combat.fin == "perdu" and adversaire == "corsaire":  # un chasseur seul ne prend rien, un corsaire vit de ses prises
-        ecrire("Le corsaire revient, et s'amarre.")
+    if combat.fin == "perdu" and pilleur(c, lui):  # une patrouille ne prend rien, un vaisseau de course vit de ses prises
+        ecrire(f"Le {lui['nom']} revient, et s'amarre.")
         _livrer_abordage(c, "prendre", 0, lire, ecrire)
 
 
@@ -573,8 +580,8 @@ def tour(c, ligne, lire=input, ecrire=print):
         m, but = c.mission["contenu"], OBJECTIFS[choix["combat"]]
         force, escorte = c.etape().get("force", renfort(m)), m.get("escorte", 0)
         if escorte and hasattr(lire, "bataille"):    # chacun est là pour de vrai, et l'on ne sait pas d'avance qui est qui
-            passant = tirage(c.graine, "passant", c.jour) % 3 == 0
-            combat = engager(c, but["adversaire"], lire, renfort=force, allies=("escorteur",) * escorte, neutres=("marchand",) * passant, **but["options"])
+            passe = tirage(c.graine, "passant", c.jour) % 3 == 0
+            combat = engager(c, but["adversaire"], lire, renfort=force, allies=("escorteur",) * escorte, neutres=(passant(c),) if passe else (), **but["options"])
         else:
             combat = engager(c, but["adversaire"], lire, renfort=max(0, force - escorte), **but["options"])
         ecrire(f"{choix['texte']}. Face à vous, un {combat.lui['nom']}, {combat.lui['texte']}.\n{but['but']}"

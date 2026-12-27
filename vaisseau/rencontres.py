@@ -4,12 +4,15 @@ Les armes se lisent avec armes_du_bord, les yeux avec regards.equipement : les m
 Le résultat est un dictionnaire, dont les champs sont ceux d'ADVERSAIRES (table) et de FICHES (fiche).
 """
 
+from random import Random
+
 from chantier import chantier_naval as N
 from chantier import contenu as C
 from objets import detection as D
 from societe import coques as Q
+from societe.catalogue import FACTION, LIEUX, org
 
-from .espace import armes_du_bord
+from .espace import armes_du_bord, connues
 from .moteur import ECHELLE
 from .regards import equipement
 
@@ -40,6 +43,7 @@ def dictionnaire(s, monde, coque, etape):
     # Le magasin range les antimissiles ; les tubes des coques sans magasin ne comptent que s'il porte vraiment un lanceur.
     tubes = b["tubes"] if arme["lanceurs"] else 0
     missiles, contre = v.somme("missiles") if tubes else 0, v.somme("antimissiles") if arme["antimissiles"] else 0
+    hardi = coque["metier"] in ("patrouille", "rodeur")
     crocs = 18 * tubes + 14 * len(b["montures"])
     parois = [t for _, t in v.tuiles() if t["type"] == "coque"]
     dure = sum(C.MATERIAUX[t["materiau"]]["resistance"] * t["etat"] / 1000 for t in parois) / len(parois)
@@ -47,11 +51,94 @@ def dictionnaire(s, monde, coque, etape):
         "cle": coque["id"], "coque": coque["id"], "nom": f"{Q.NOM_METIER[coque['metier']]} {coque['nom']}", "texte": SEUL if seul else TEXTES[coque["metier"]],
         "table": {"defense": min(8, 1 + arme["antimissiles"]), "esquive": max(750, min(1000, round(700 + arme["masse"] / 12))), "degats": min(200, 40 + crocs),
                   "rupture": 0 if seul else round({"cargo": 700, "passagers": 800, "patrouille": 350, "rodeur": 500}[coque["metier"]] * (1.2 - a["militarisation"] / 200)),
-                  "piratable": ECHELLE if seul else round(ECHELLE * (.35 + a["automatisation"] / 300)), "intrusion": min(500, 40 + 120 * arme["intrusion"] + a["technique"])},
+                  "piratable": ECHELLE if seul else round(ECHELLE * (.35 + a["automatisation"] / 300)), "intrusion": min(500, 40 + 120 * arme["intrusion"] + a["technique"]),
+                  **({} if hardi or seul else {"cede": "coupe ses moteurs et appelle à l'aide"})},
         "fiche": {"masse": arme["masse"], "acc": round(2 * b["acc"], 2), "missiles": missiles, "tubes": tubes, "recharge": round(380 - 1.2 * a["technique"]), "contre": contre, "canaux": b["canaux"] if contre else 0,
-                  "rapprochee": b["rapprochee"], "montures": tuple(b["montures"]), "cap": "approche" if coque["metier"] in ("patrouille", "rodeur") else "balistique"},
+                  "rapprochee": b["rapprochee"], "montures": tuple(b["montures"]), "cap": "approche" if hardi else "balistique"},
+        "ondes": ("radio_sautante",) if seul else ("poste_radio", "faisceau_hertzien") if a["technique"] > 45 else ("poste_radio",),
+        "chiffre": "chiffreur_bord" if a["technique"] > 55 or a["discretion"] > 55 else "livre_codes", "perce": min(600, round(5 * a["technique"] + 80 * arme["intrusion"])), "ruse": min(700, round(6 * a["interdits"] + 3 * a["discretion"])),
         "blindage": max(500, min(950, round(950 - dure * .45))),
         "yeux": vision["yeux"], "ombres": vision["ombres"], "leurres": vision["leurres"] if arme["leurres"] else None,
         "ia": min(900, round(a["automatisation"] * 6 + a["technique"] * 3)) if etape >= 4 else 0,
         "etat": coque["etat"], "sues": sorted(savoirs), "titres": list(coque.get("interdits", ())),
     }
+
+
+# --- Qui croise notre route -----------------------------------------------------------------
+METIERS = {"corsaire": ("rodeur",), "chasseur": ("patrouille", "rodeur")}      # ce que veut dire le tirage de combat.rencontre
+SOUVENIRS = {"detruit": "il n'en est pas revenu", "rupture": "il a renoncé", "retourne": "elle a pris ses commandes à distance", "croisement": "les trajectoires se sont écartées",
+             "treve": "un cessez-le-feu", "reddition": "elle s'est rendue", "perdu": "il l'a laissée désemparée"}
+
+
+def _route(c):
+    return {c.lieu, ((c.mission or {}).get("contenu") or {}).get("vers")} - {None}
+
+
+def _hostile(c, coque):
+    """Un vaisseau de course s'en prend à tout le monde, sauf aux siens ; une patrouille, à qui son camp n'aime pas."""
+    o = coque["proprio"]
+    if o not in c.societe["orgs"] or org(c.societe, o).genre == "onu" and c.onu:
+        return False
+    camp = FACTION.get(org(c.societe, o).lieu)
+    if camp and camp == c.allegeance["camp"]:
+        return False
+    return coque["metier"] == "rodeur" or c.relations.get(camp, 0) < 0
+
+
+def choisir(c, metiers, sauf=(), hostile=True):
+    """La coque du registre que l'on croise : en route entre les mêmes ports que nous d'abord, sinon à quai dans l'un d'eux. None s'il n'y en a pas."""
+    s, ports = c.societe, _route(c)
+    routes = {n["coque"]: n for n in s.get("navires", ()) if n.get("coque")}
+    def proche(q):
+        n = routes.get(q["id"])
+        return 0 if n and {n["de"], n["vers"]} & ports else 1 if n and q["metier"] == "rodeur" else 2 if not n and q["lieu"] in ports else None
+    ceux = [(proche(q), q["id"]) for q in s.get("coques", {}).values() if q["metier"] in metiers and q["id"] not in sauf and not q.get("fin") and q["etat"] >= 400 and (not hostile or _hostile(c, q))]
+    ceux = sorted(x for x in ceux if x[0] is not None)
+    if not ceux:
+        return None
+    r = Random(f"croise|{c.graine}|{c.jour}|{len(sauf)}")
+    return s["coques"][r.choice([id_ for p, id_ in ceux if p == ceux[0][0]])]
+
+
+def _inconnu(c):
+    """Personne sur cette route : il en sort un que le registre ignorait, d'un réseau clandestin."""
+    s, r = c.societe, Random(f"inconnu|{c.graine}|{c.jour}")
+    reseaux = sorted(o for o in s["orgs"] if org(s, o).genre == "reseau")
+    if not reseaux:
+        return None
+    from societe.navires import NOMS
+    o = r.choice(reseaux)
+    ici = next((l for l in (c.lieu, *sorted(_route(c))) if l in LIEUX), "Ceinture")      # il guettait près de l'un de nos ports
+    return Q.nouvelle(s, c.monde, f"{r.choice(NOMS)} {r.randint(2, 99)}", o, "rodeur", ici, c.monde["mois"])
+
+
+def _montrer(c, coque):
+    return dictionnaire(c.societe, c.bord.monde, coque, D.etape(connues(c.exporter())))
+
+
+def face_a(c, genre, sauf=()):
+    """Le vaisseau du monde qui nous coupe la route, prêt pour la bataille. genre : corsaire ou chasseur, d'après combat.rencontre."""
+    q = choisir(c, METIERS[genre], sauf) or (None if sauf else _inconnu(c))
+    return _montrer(c, q) if q else genre
+
+
+def pilleur(c, lui):
+    """Vit-il de ses prises, avec des gens à bord pour les faire ? Alors il revient s'amarrer à qui ne peut plus se défendre."""
+    q = c.societe.get("coques", {}).get(lui.get("coque"))
+    return q["metier"] == "rodeur" and Q.axe(q, "automatisation") < Q.SEUL if q else lui["cle"] == "corsaire"
+
+
+def passant(c):
+    """Un marchand qui passait par là : un cargo ou un paquebot du registre, s'il y en a un sur la route."""
+    q = choisir(c, ("cargo", "passagers"), hostile=False)
+    return _montrer(c, q) if q else "marchand"
+
+
+def solder(c, combat):
+    """Après la bataille, chacun repart avec ce qu'on lui a fait : son état, une ligne d'histoire, ou sa perte."""
+    for a in getattr(combat, "batiments", None) or [combat]:
+        q = c.societe.get("coques", {}).get(a.gabarit.get("coque"))
+        issue = a.fin or combat.fin
+        if not q or getattr(a, "camp", "eux") == "neutre" and a.ennemi == ECHELLE:      # un passant que rien n'a touché n'a rien à raconter
+            continue
+        N.rendre(c.societe, c.bord.monde, q, c.monde["mois"], SOUVENIRS.get(issue, "un combat"), etat=q["etat"] * a.ennemi // ECHELLE, fin="detruit" if a.fin == "detruit" else None)
