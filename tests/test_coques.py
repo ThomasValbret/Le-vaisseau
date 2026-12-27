@@ -2,6 +2,8 @@
 import json
 import unittest
 from random import Random
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from chantier import carte as CA
 from chantier import chantier_naval as CN
@@ -13,7 +15,9 @@ from chantier.vaisseau import Interdit
 from objets import detection as D
 from societe import coques as Q
 from societe import navires as N
+from societe.catalogue import FACTION, org
 from technologies.catalogue import TECHNOS
+from vaisseau import campagne as K
 from vaisseau import rencontres as X
 
 
@@ -201,6 +205,71 @@ class Bataille(unittest.TestCase):
         q = coque(c, technique=100)
         c.bord.monde.connues.update({t: (-600, "Terre") for e in D.ETAPES for t in e["technos"]})
         self.assertEqual([D.etape(X.dictionnaire(c.societe, c.bord.monde, q, k)["sues"]) for k in (0, 1, 2, 4)], [1, 2, 3, 4])
+
+
+class Rencontres(unittest.TestCase):
+    """Celui qui coupe notre route est un vaisseau du monde, et il se souvient de nous."""
+
+    def setUp(self):
+        self.c = Carriere("rencontre")
+        self.s = self.c.societe
+
+    def combattre(self, fin, ennemi, genre="chasseur"):
+        """Un combat par tableaux dont on écrit l'issue."""
+        vus = []
+        def livrer(c, combat, lire, ecrire):
+            vus.append(combat)
+            combat.fin, combat.ennemi = fin, ennemi
+            K.appliquer(c, combat)
+        with patch.object(K, "_livrer", livrer), patch.object(K, "_livrer_abordage", lambda *a: vus.append("abordage")), patch.object(K, "accompagnes", lambda *a: []):
+            K.rencontrer(self.c, genre, None, lambda t: None)
+        return vus
+
+    def test_il_sort_du_registre_et_toujours_le_meme(self):
+        a, b = X.face_a(self.c, "corsaire"), X.face_a(self.c, "corsaire")
+        self.assertEqual(a["cle"], b["cle"])
+        self.assertIn(a["coque"], self.s["coques"])
+        self.assertNotEqual(X.choisir(self.c, X.METIERS["corsaire"], (a["cle"],)), self.s["coques"][a["cle"]])
+
+    def test_sans_personne_sur_la_route_un_inconnu_surgit(self):
+        for q in self.s["coques"].values():
+            q["etat"] = 0
+        d = X.face_a(self.c, "chasseur")
+        self.assertEqual(self.s["coques"][d["coque"]]["metier"], "rodeur")
+
+    def test_une_patrouille_ne_barre_la_route_qu_a_ceux_que_son_camp_n_aime_pas(self):
+        q = next(q for q in self.s["coques"].values() if q["metier"] == "patrouille" and org(self.s, q["proprio"]).genre != "onu")
+        camp = FACTION[org(self.s, q["proprio"]).lieu]
+        self.c.relations[camp] = 5
+        self.assertFalse(X._hostile(self.c, q))
+        self.c.relations[camp] = -20
+        self.assertTrue(X._hostile(self.c, q))
+
+    def test_ce_qui_lui_arrive_reste(self):
+        lui = X.face_a(self.c, "chasseur")
+        q = self.s["coques"][lui["coque"]]
+        avant = q["etat"]
+        self.combattre("rupture", 500)
+        self.assertEqual(q["etat"], avant // 2)
+        self.assertIn("il a renoncé", Q.raconter(self.s, q, True)[0][1])
+        self.combattre("detruit", 0)
+        self.assertTrue(any(x.get("fin") == "detruit" for x in self.s["coques"].values()))
+
+    def test_un_vaisseau_de_course_revient_se_servir(self):
+        lui = X.face_a(self.c, "corsaire")
+        for automatisation, attendu in ((20, True), (95, False)):
+            self.s["coques"][lui["coque"]]["axes"][3] = automatisation
+            self.assertEqual("abordage" in self.combattre("perdu", 1000, "corsaire"), attendu)
+
+    def test_un_passant_que_l_on_epargne_n_a_rien_a_raconter(self):
+        d = X.passant(self.c)
+        q = self.s["coques"][d["coque"]]
+        a = SimpleNamespace(gabarit=d, camp="neutre", ennemi=1000, fin=None)
+        X.solder(self.c, SimpleNamespace(batiments=[a], fin="croisement"))
+        self.assertNotIn("connue", q)
+        a.ennemi, a.fin = 0, "detruit"
+        X.solder(self.c, SimpleNamespace(batiments=[a], fin="croisement"))
+        self.assertEqual(q["fin"], "detruit")
 
 
 class Dossier(unittest.TestCase):

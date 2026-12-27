@@ -138,6 +138,7 @@ class Combats(unittest.TestCase):
         j = Jeu()
         j.agir({"type": "ligne", "ligne": "partir"})
         j._lancer(lambda lire, ecrire: campagne.rencontrer(j.c, "chasseur", lire, ecrire))
+        lui = j.b.lui["nom"]
         e = j.etat()
         self.assertEqual(e["mode"], "bataille")
         self.assertTrue(e.get("gens"))
@@ -150,7 +151,7 @@ class Combats(unittest.TestCase):
         e = j.agir({"type": "bataille", "action": "quitter"})
         self.assertEqual(e["mode"], "bord")
         self.assertIn("CE QUI RESTE", "\n".join(e["console"]))
-        self.assertIn("Combat contre un chasseur", e["journal"][-1])
+        self.assertIn(f"Combat contre un {lui}", e["journal"][-1])
 
     def test_changer_de_vol_en_route(self):
         j = Jeu()
