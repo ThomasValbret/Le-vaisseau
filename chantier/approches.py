@@ -291,8 +291,10 @@ def _etudier(c):
 
 
 def jour(c):
-    _etudier(c)
-    if not c.mission or not {"de", "vers"} <= c.mission["contenu"].keys():
+    situes = not c.mission or {"de", "vers"} <= c.mission["contenu"].keys()      # sinon la carte ne sait pas où nous sommes
+    if situes:
+        _etudier(c)
+    if not c.mission or not situes:
         if p := poursuite(c):
             _lacher(c, Q.voyage(c.societe, p["coque"]))
         c.vie.pop("echos", None)
