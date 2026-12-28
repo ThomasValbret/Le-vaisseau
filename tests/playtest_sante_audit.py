@@ -49,7 +49,7 @@ def normal():
             emit(etape=seed+":route_duree",minutes=I.minute(c)-t)
         except Exception as e:emit(etape=seed+":route_exception",erreur=repr(e),trace=traceback.format_exc())
 def blessure():
-    for gravite,prof in ((5,"peau"),(50,"peau"),(250,"muscle"),(650,"muscle")):
+    for gravite,prof in ((5,"derme"),(50,"derme"),(250,"muscle"),(650,"muscle")):
         c=Carriere("audit-blessure");Q.activer(c);n=next(iter(c.equipage))
         p=S.corps(c,n);t=I.minute(c)
         # Main canonique (chercher une partie avec la couche demandée).
@@ -93,6 +93,48 @@ def medical():
     for step in (60,120,180):
         t=I.minute(c);Q.avancer(c,step,30);bilan(c,"medical_progression")
         emit(etape="medical_temps",minutes=I.minute(c)-t,actions=[(n,g.get("fait"),g.get("soin")) for n,g in c.vie["quarts"]["gens"].items()])
+def probes():
+    from types import SimpleNamespace
+    from chantier import repas as RP
+    # Banc du corps : une coupure superficielle, aucun nouveau traumatisme.
+    c=SimpleNamespace(graine="audit-cicatrice",vie={},jour=1)
+    p=S.initialiser(c,"A",0)
+    l=S.traumatisme(c,"A","main_gauche","tranchant",5,"derme",0)
+    for d in (1,7,30):
+        S.avancer(c,d*1440-p["minute"])
+        emit(etape="cicatrice",jour=d,gravite=l["gravite"],tissus=l["tissus"],debit=S.debit_sanguin(c,"A"),perte=l["perte_externe_ml"]+l["perte_interne_ml"],volume=p["sang_ml"],contamination=l["contamination"],ferme=l["ferme"],infections=p["infections"],mort=p["decede"])
+    # Entrée contrôlée : naissance sans attendre une grossesse entière, puis
+    # deux copies de la même carrière au quai, l'une avec quarts actifs.
+    c=Carriere("audit-nourrisson");Q.activer(c)
+    a,b=sorted(c.equipage)[:2]
+    for n,t in ((a,"ovocytaire"),(b,"spermatique")):
+        c.equipage[n].update(type_reproductif=t,naissance=c.annee()-25)
+        F.profil(c,n)["type"]=t
+    if not F.debut_grossesse(c,a,b):
+        emit(etape="nourrisson_preparation_refusee");return
+    g=F.etat(c)["grossesses"][a];g["debut"]=c.jour-266
+    n=F.naissance(c,g)
+    d=deepcopy(c.exporter());x=Carriere.importer(deepcopy(d));y=Carriere.importer(deepcopy(d))
+    y.vie.pop("quarts",None)
+    for mode,z in (("quarts_actifs",x),("abstrait",y)):
+        z.passer(2)
+        e=F.enfants(z)[n];p=S.corps(z,n)
+        emit(etape="nourrisson_quai",mode=mode,soins=e["heures_soins"],apprentissage=e["apprentissage"],nutrition=p["nutrition"],masse=p["masse_kg"],age=F.age(z,e),age_biologique=p["age_biologique"],dans_repas=n in RP._presents(z),carences=p.get("carences_nutritionnelles"))
+    # Même nutriment/état, seule la dose fœtale maternelle diffère.
+    c=Carriere("audit-dose-foetus");Q.activer(c)
+    a,b=sorted(c.equipage)[:2]
+    for n,t in ((a,"ovocytaire"),(b,"spermatique")):
+        c.equipage[n].update(type_reproductif=t,naissance=c.annee()-25)
+        F.profil(c,n)["type"]=t
+    if F.debut_grossesse(c,a,b):
+        g=F.etat(c)["grossesses"][a]
+        c.jour+=90
+        d=deepcopy(c.exporter())
+        for dose in (0,1000):
+            z=Carriere.importer(deepcopy(d));m=S.corps(z,a);m["dose_cumulee_mgy"]=dose+g["dose_initiale"]
+            f=F.etat(z)["grossesses"][a];F.gestation(z,f)
+            emit(etape="dose_foetus",dose=dose,croissance=f["croissance"],dose_enregistree=f["dose_foetale_mgy"],vivants=sum(v["vivant"] for v in f["foetus"]))
+
 def principal():
     nom=sys.argv[1]
     try:
