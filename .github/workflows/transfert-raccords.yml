@@ -1,4 +1,4 @@
-name: Transfert local — objets persistants
+name: Transfert local — defense persistante
 on:
   push:
     branches: [codex/outillage-raccords-20261228]
@@ -13,16 +13,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: '2bff036b56d8ae1a5139b3b915d39da40fe4dbc1'
-      - name: Préparer le code de la PR 104
+          ref: '39c25928d40f4047873b2d1c6b880540aaaaa630'
+      - name: Préparer le code de la PR 105
         run: |
-          git branch instantane-objets HEAD
-          git bundle create sources-objets.bundle instantane-objets
-          sha256sum sources-objets.bundle > SHA256SUMS
+          git branch instantane-defense HEAD
+          git bundle create sources-defense.bundle instantane-defense
+          sha256sum sources-defense.bundle > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: sources-objets
+          name: sources-defense
           path: |
-            sources-objets.bundle
+            sources-defense.bundle
             SHA256SUMS
           retention-days: 7
