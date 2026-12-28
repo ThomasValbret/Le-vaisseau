@@ -40,9 +40,8 @@ Le danger d'une route vient de l'hostilité entre les régions et des vaisseaux 
 
 Un vaisseau de course s'en prend moins aux convois. S'il attaque, l'escorte s'interpose d'abord. Une escadre qui vient sur nous vient entière.
 
-Notre propre escorte suit les mêmes règles : voir [Ceux qui font route avec nous](escortes.md).
+Une escorte défend son convoi quand c'est nous qui l'attaquons : voir [Autour de nous](alentours.md). Notre propre escorte suit les mêmes règles : voir [Ceux qui font route avec nous](escortes.md).
 
 ## 5. Ce qui reste
 
 - La source du contrôle ne change pas encore la bataille : couper la liaison d'un vaisseau commandé de loin n'a pas d'effet propre.
-- Une escorte ne rejoint pas encore le combat quand c'est nous qui attaquons son convoi.

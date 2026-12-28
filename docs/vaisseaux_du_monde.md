@@ -66,7 +66,7 @@ Ce n'est jamais le client, ni l'ONU, ni le camp que l'on sert, sauf si la missio
 
 ## 6. Limites actuelles
 
-- Les suiveurs, l'escorte, les cargos d'un convoi et les drones d'une station gardent des fiches écrites (`batiments.GABARITS`, `combat.ADVERSAIRES`).
+- Les engins qu'un meneur lance lui-même (les suiveurs) et les drones d'une station gardent des fiches écrites (`batiments.GABARITS`, `combat.ADVERSAIRES`).
 - Couler le vaisseau d'une organisation ne la fâche pas encore.
 - Une charge déclarée résume tout le trafic du mois sur une route : des milliers de personnes pour un paquebot qui a une vingtaine de cabines.
 - Une cargaison compte dans les stocks dès son départ : un cargo pillé ou perdu ne prive encore personne.

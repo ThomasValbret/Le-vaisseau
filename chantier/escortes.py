@@ -16,6 +16,7 @@ from . import histoire as H
 from . import identite as ID
 
 EN_ETAT = 600            # sur 1000 : en dessous, personne n'envoie un vaisseau en protéger un autre
+CONVOI = 4               # cargos que nous confie une mission de convoi
 
 
 def _voyages(c):
@@ -27,33 +28,46 @@ def compagnons(c):
     return [q for n in _voyages(c) if (q := Q.coque(c.societe, n)) and not q.get("fin")]
 
 
-def attendent(c, m):
+def escorte(c):
+    """Ceux qui voyagent avec nous pour se battre."""
+    return [q for q in compagnons(c) if q["metier"] in Q.ARMES]
+
+
+def convoi(c):
+    """Ceux que nous gardons."""
+    return [q for q in compagnons(c) if q["metier"] not in Q.ARMES]
+
+
+def attendent(c, m, metier="patrouille", combien=None):
     """[coque] : ceux qui sont à quai et que le client enverrait avec nous, les siens d'abord, le plus fort en tête."""
     s, qui = c.societe, m.get("client")
     prises = {n.get("coque") for n in s.get("navires", ())}
 
     def convient(q):
-        if q["metier"] != "patrouille" or q["lieu"] != m.get("de", c.lieu) or q.get("fin") or q["etat"] < EN_ETAT or q["id"] in prises or q["proprio"] not in s["orgs"]:
+        if q["metier"] != metier or q["lieu"] != m.get("de", c.lieu) or q.get("fin") or q["etat"] < EN_ETAT or q["id"] in prises or q["proprio"] not in s["orgs"]:
             return False
         return q["proprio"] == qui or qui in s["orgs"] and s["ententes"].get(H.paire(q["proprio"], qui), 0) > 30 and not A.hostile(c, q)
-    return sorted((q for q in s.get("coques", {}).values() if convient(q)), key=lambda q: (q["proprio"] != qui, -Q.force(q), q["id"]))[:m.get("escorte", 0)]
+    return sorted((q for q in s.get("coques", {}).values() if convient(q)), key=lambda q: (q["proprio"] != qui, -Q.force(q), q["id"]))[:m.get("escorte", 0) if combien is None else combien]
 
 
 def partir(c):
     """Le jour du départ. S'il manque quelqu'un à quai, le client fait sortir un vaisseau que le registre ne connaissait pas encore."""
     m = c.mission["contenu"]
-    if not m.get("escorte") or c.mission.get("escortee"):
+    if c.mission.get("escortee") or not (m.get("escorte") or m.get("type") == "convoi"):
         return
     c.mission["escortee"] = True
     s, r, mois, de = c.societe, Random(f"escorte|{c.graine}|{c.jour}"), c.monde["mois"], m.get("de", c.lieu)
     from societe.navires import NOMS
-    ceux = attendent(c, m)
     proprio = m.get("client") if m.get("client") in s["orgs"] else next((o for o in sorted(s["orgs"]) if org(s, o).genre == "onu"), None)
-    while proprio and len(ceux) < m["escorte"]:
-        ceux.append(Q.nouvelle(s, c.monde, f"{r.choice(NOMS)} {r.randint(2, 99)}", proprio, "patrouille", de, mois))
+    ceux = []
+    for metier, combien in (("patrouille", m.get("escorte", 0)), ("cargo", CONVOI if m.get("type") == "convoi" else 0)):
+        groupe = attendent(c, m, metier, combien)
+        while proprio and len(groupe) < combien:
+            groupe.append(Q.nouvelle(s, c.monde, f"{r.choice(NOMS)} {r.randint(2, 99)}", proprio, metier, de, mois))
+        ceux += groupe
     for q in ceux:
         s["numero"] = s.get("numero", 0) + 1
-        n = {"id": f"n{s['numero']}", "nom": q["nom"], "genre": "patrouille", "proprio": q["proprio"], "de": de, "vers": m.get("vers", de), "depart": R.mois_du_jour(s, c.jour), "arrivee": 0.0, "charge": None, "clandestin": False,
+        n = {"id": f"n{s['numero']}", "nom": q["nom"], "genre": q["metier"], "proprio": q["proprio"], "de": de, "vers": m.get("vers", de), "depart": R.mois_du_jour(s, c.jour), "arrivee": 0.0, "charge": None, "clandestin": False,
              "avec": Q.AVEC_NOUS, "coque": q["id"]}
         q["lieu"], q["depuis"] = None, int(mois)
         s["navires"].append(n)

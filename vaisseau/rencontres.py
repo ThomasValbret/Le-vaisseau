@@ -6,10 +6,12 @@ Le résultat est un dictionnaire, dont les champs sont ceux d'ADVERSAIRES (table
 
 from random import Random
 
+from chantier import alentours as AL
 from chantier import allegeance as A
 from chantier import chantier_naval as N
 from chantier import contenu as C
 from chantier import escortes as EC
+from chantier import histoire as H
 from objets import detection as D
 from societe import coques as Q
 from societe.catalogue import FACTION, LIEUX, org
@@ -121,10 +123,15 @@ def montrer(c, id_):
 def notre_escorte(c):
     """Ceux qui voyagent avec nous, tels qu'ils sont ce jour-là, usure et blessures comprises. Voir chantier/escortes.py."""
     r = []
-    for q in EC.compagnons(c):
+    for q in EC.escorte(c):
         d = _montrer(c, q)
         r.append({**d, "su": "ami", "fiche": {**d["fiche"], "cap": "place"}})      # il garde sa place à nos côtés au lieu d'aller au contact
     return tuple(r)
+
+
+def notre_convoi(c):
+    """Les cargos que l'on nous a confiés : ils nous suivent, et ne se battent pas."""
+    return tuple({**d, "su": "ami", "fiche": {**d["fiche"], "cap": "place"}} for d in (_montrer(c, q) for q in EC.convoi(c)))
 
 
 def face_a(c, genre, sauf=()):
@@ -134,6 +141,8 @@ def face_a(c, genre, sauf=()):
 
 
 # --- Celui que l'histoire d'une mission place en face -----------------------------------------
+PRES = 60_000           # km
+AMIS = 30                # entente à partir de laquelle on se bat pour un autre
 TAILLES = (.6, .65, .7, .8)       # du vaisseau que l'on sort pour l'affaire, selon sa force ; coques.py tire les autres entre .6 et 1.8
 
 
@@ -160,7 +169,13 @@ def _armateur(c, metier, r):
     genres = ("reseau",) if metier == "rodeur" else ("etat", "cite")
     voulus = [o for o in ceux if org(s, o).genre in genres] or ceux
     ici = [o for o in voulus if org(s, o).lieu == m.get("vers")] if metier == "patrouille" else []
-    return r.choice(ici or voulus) if voulus else None
+    return r.choice(_adverses(c, ici or voulus)) if voulus else None
+
+
+def _adverses(c, ceux):
+    """De ceux-là, les organisations en mauvais termes avec notre client : elles ont une raison d'être là. Toutes, si personne ne lui en veut."""
+    s, client = c.societe, c.mission["contenu"].get("client")
+    return [o for o in ceux if client in s["orgs"] and o != client and s["ententes"].get(H.paire(o, client), 0) < 0] or ceux
 
 
 def vis_a_vis(c, choix, role, force=0):
@@ -172,6 +187,9 @@ def vis_a_vis(c, choix, role, force=0):
             return False
         return q["proprio"] == qui if qui else _etranger(c, q["proprio"]) and (metier == "rodeur" or q["lieu"] in _route(c))
     ceux = sorted((q for q in s.get("coques", {}).values() if convient(q)), key=lambda q: (Q.force(q), q["id"]))
+    if ceux and not qui:
+        fache = set(_adverses(c, sorted({q["proprio"] for q in ceux})))
+        ceux = [q for q in ceux if q["proprio"] in fache]
     if ceux:
         q = ceux[len(ceux) * max(0, min(3, force)) // 4]
     else:
@@ -190,16 +208,45 @@ def vis_a_vis(c, choix, role, force=0):
     return {**d, "texte": role.get("texte", d["texte"]), "table": {**d["table"], **({"cede": role["cede"]} if "cede" in role else {})}}
 
 
+def suite(c, lui, combien):
+    """Ceux qui viennent avec lui : des vaisseaux armés du même bord, ou d'une organisation amie de la sienne, qui sont sur cette route. Les moins forts
+    d'abord : un meneur s'entoure de plus petits que lui. S'il en manque, il n'a que les engins qu'il lance lui-même, voir batiments.GABARITS."""
+    s, chef = c.societe, c.societe.get("coques", {}).get(lui.get("coque") if isinstance(lui, dict) else None)
+    if not chef or combien <= 0:
+        return ()
+    nos, ports = {q["id"] for q in EC.compagnons(c)}, _route(c)
+    routes = {n["coque"]: n for n in s.get("navires", ()) if n.get("coque")}
+
+    def proche(q):
+        n = routes.get(q["id"])
+        return bool({n["de"], n["vers"]} & ports) if n else q["lieu"] in ports
+
+    def convient(q):
+        if q is chef or q["metier"] not in Q.ARMES or q.get("fin") or q["etat"] < 400 or q["id"] in nos or q["proprio"] not in s["orgs"] or not proche(q) or Q.force(q) > Q.force(chef):
+            return False
+        return q["proprio"] == chef["proprio"] or _etranger(c, q["proprio"]) and s["ententes"].get(H.paire(q["proprio"], chef["proprio"]), 0) > AMIS
+    ceux = sorted((q for q in s["coques"].values() if convient(q)), key=lambda q: (q["proprio"] != chef["proprio"], Q.force(q), q["id"]))
+    return tuple(_montrer(c, q) for q in ceux[:combien])
+
+
 def pilleur(c, lui):
     """Vit-il de ses prises, avec des gens à bord pour les faire ? Alors il revient s'amarrer à qui ne peut plus se défendre."""
     q = c.societe.get("coques", {}).get(lui.get("coque"))
     return q["metier"] == "rodeur" and Q.axe(q, "automatisation") < Q.SEUL if q else lui["cle"] == "corsaire"
 
 
-def passant(c):
-    """Un marchand qui passait par là : un cargo ou un paquebot du registre, s'il y en a un sur la route."""
-    q = choisir(c, ("cargo", "passagers"), hostile=False)
-    return _montrer(c, q) if q else "marchand"
+def passants(c, sauf=()):
+    """Ceux qui passent vraiment par là : le plus proche de ceux que la vue tactique montre à cette heure, s'il est à portée d'une salve perdue."""
+    ici = AL.heure(c)
+    for x in AL.contacts(c, ici):
+        if x["distance"] > PRES:
+            break
+        if x["avis"] not in ("neutre", "inconnu"):
+            continue
+        q = Q.coque(c.societe, AL.inscrire(c, x["id"], ici))
+        if q and not q.get("fin") and q["id"] not in sauf and q["metier"] not in Q.ARMES:
+            return ({**_montrer(c, q), "su": x["avis"]},)
+    return ()
 
 
 def solder(c, combat):

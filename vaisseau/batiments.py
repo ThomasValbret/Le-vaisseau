@@ -66,6 +66,8 @@ GABARITS = {
 SU = {
     "hostile": ("hostile", ECHELLE, "annoncé avant le branle-bas"),
     "poursuivant": ("presume_hostile", 640, "il a coupé notre route"),        # un peu moins que l'étude d'une coque, voir identification.ETUDIE
+    "reconnu": ("hostile", ECHELLE, "nous le connaissions, et vous avez ordonné le feu"),
+    "designe": ("hostile", 990, "vous avez ordonné le feu"),
     "inconnu": ("inconnu", 0, "rien encore"),
     "neutre": ("neutre", ECHELLE, "nous le connaissions"),
     "ami": ("ami", ECHELLE, "parti avec nous"),

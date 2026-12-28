@@ -5,10 +5,10 @@ let surCarte = false, dansJours = 0, choixCarte = null, filtre = "";
 const C = {x: 0, y: 0, h: 0, z: 0, tour: -.5, penche: .95, g: null, but: null, vues: new Map(), couches: {orbites: true, noms: true, habitats: true, ports: true, navires: true, trajets: true, gisements: false, hauteurs: true}};
 const COULEUR_ASTRE = {etoile: "#ffd98a", "planète": "#8fb4d9", "géante": "#d9bf96", lune: "#a9a6b3", "astéroïde": "#a48f72", naine: "#c5a98a", "comète": "#9fe0e6"}, COULEUR_NAVIRE = {cargo: "#d9b26a", passagers: "#9fd38a", exil: "#c9a4e0", patrouille: "#ff7d5c", navette: "#7fc6d9", taxi: "#e6d66b", yacht: "#f0f0ff"};
 const grande = a => a.genre === "planète" || a.genre === "géante";
-const ua = v => v < .01 ? `${Math.round(v * 149597.87).toLocaleString("fr")} milliers de km` : `${v.toLocaleString("fr", {maximumFractionDigits: v < 1 ? 3 : 2})} ua`;
+const ua = v => v < .01 ? `${(v * 149597870 < 9500 ? Math.round(v * 14959787) * 10 : Math.round(v * 149597.87) * 1000).toLocaleString("fr")} km` : `${v.toLocaleString("fr", {maximumFractionDigits: v < 1 ? 3 : 2})} ua`;
 const dater = j => { const n = Math.round(j - etat.jour); return n > 0 ? `dans ${n} jour${n > 1 ? "s" : ""}` : n < 0 ? `il y a ${-n} jour${n < -1 ? "s" : ""}` : "aujourd'hui"; };
 const attente_ = d => d < 60 ? `${Math.round(d)} min` : `${Math.floor(d / 60)} h ${String(Math.round(d % 60)).padStart(2, "0")}`;
-function basculerCarte(oui) { surCarte = oui; ouvert = false; C.z = oui ? C.z : 0; demander({type: "carte", ouvrir: oui, dans: dansJours}); }
+function basculerCarte(oui) { surCarte = oui; ouvert = false; if (oui) surAlentours = false; C.z = oui ? C.z : 0; demander({type: "carte", ouvrir: oui, dans: dansJours}); }
 
 /* Tout ce que l'on peut choisir, sous une même forme */
 function objetsCarte() {
@@ -50,8 +50,12 @@ function ficheCarte(q) {
   if (q.sorte === "tir") { v("Missiles", `${o.nombre} × ${o.modele.toLowerCase()}`); v("But", o.nom + (o.alerte ? ", qui s'écarte" : "")); v("Impact", dater(o.arrive)); v("Réserve", `${o.reste.toLocaleString("fr")} km/s`); v("Erreur attendue", `${o.ecart.toLocaleString("fr")} km`); v("Chance de chaque missile", o.chance + " %"); }
   if (q.sorte === "recu") { v("Missiles", o.nombre); v("But", "nous"); v("Impact", dater(o.arrive)); v("Tiré par", o.tireur || "on ne sait pas"); v("Pourquoi", o.raison ? `sans doute parce que : ${o.raison}` : "on ne sait pas"); v("Passerait à", `${o.ecart.toLocaleString("fr")} km`); v("Risque par missile", o.risque + " %"); v("S'écarter coûte", o.esquive); }
   if (q.sorte === "bord") { v("Route", o.vers ? `${o.de} vers ${o.vers}` : `à quai, ${o.port}`); if (o.vers) v("Vitesse", `${o.vitesse.toLocaleString("fr")} km/s`); v("Arrivée", o.arrivee != null && o.vers ? dater(o.arrivee) : ""); if (o.vol) { v("Distance", `${o.vol.distance >= 1e6 ? (o.vol.distance / 1e6).toLocaleString("fr", {maximumFractionDigits: 1}) + " millions de km" : Math.round(o.vol.distance).toLocaleString("fr") + " km"}`); v("Par rapport au port", `${o.vol.vitesse.toLocaleString("fr")} km/s`); for (const [k, n] of Object.entries(o.vol.ergols)) v("Reste", `${n.toLocaleString("fr")} t ${k}`); } v("Vol", etat.mission?.vol); v("Phase", etat.mission?.phase); v("Portée des capteurs", ua(o.portee)); }
-  r.push(table(["", ""], l)); if (q.sorte === "astre" && !o.parent && Math.hypot(o.x, o.y) > .01) r.push(...passerPar(`route etape ${o.nom}`)); if (q.sorte === "navire" && etat.mission) r.push(...tirerDeLoin(o)); if (q.sorte === "recu") r.push(...seDefendre(o)); if (q.sorte === "bord" && etat.mission) r.push(...presence()); if (q.sorte === "navire" && etat.carte.approches?.vient?.navire === o.id) r.push(...ilVient(etat.carte.approches.vient)); if (q.sorte === "tir") r.push(el("div", {className: "ligne"}, bouton("Corriger sa route", () => taper(`tirs corriger ${o.id}`), {disabled: !o.liaison, title: o.liaison === "faisceau" ? "Par un faisceau étroit : presque personne ne l'entend." : o.liaison ? "Par radio : la cible peut l'entendre." : "Nos transmissions sont muettes."}), bouton("La détruire", () => taper(`tirs detruire ${o.id}`), {disabled: !o.liaison})));
+  r.push(table(["", ""], l)); if (q.sorte === "astre" && !o.parent && Math.hypot(o.x, o.y) > .01) r.push(...passerPar(`route etape ${o.nom}`)); if (etat.mode === "bataille") return [...r, ...(q.sorte === "bord" ? enCombat() : [el("p", {className: "doux", textContent: "Un combat est en cours : les ordres de route attendent sa fin."})])]; if (q.sorte === "navire" && etat.mission) r.push(...tirerDeLoin(o)); if (q.sorte === "recu") r.push(...seDefendre(o)); if (q.sorte === "bord" && etat.mission) r.push(...presence()); if (q.sorte === "navire" && etat.carte.approches?.vient?.navire === o.id) r.push(...ilVient(etat.carte.approches.vient)); if (q.sorte === "tir") r.push(el("div", {className: "ligne"}, bouton("Corriger sa route", () => taper(`tirs corriger ${o.id}`), {disabled: !o.liaison, title: o.liaison === "faisceau" ? "Par un faisceau étroit : presque personne ne l'entend." : o.liaison ? "Par radio : la cible peut l'entendre." : "Nos transmissions sont muettes."}), bouton("La détruire", () => taper(`tirs detruire ${o.id}`), {disabled: !o.liaison})));
   if (o.douteux) r.push(el("p", {className: "mal", textContent: "Nos capteurs ne confirment pas ce qu'il annonce."})); return r;
+}
+/* Le combat tient dans ce point : la carte et la vue tactique montrent le même espace. */
+function enCombat() {
+  const b = etat.bataille; return [el("h3", {textContent: b.fin ? FINS[b.fin] : "En combat, ici même"}), table(["Contact", "Distance"], b.adverses.map(a => ligne(el("span", {style: `color:var(--${CAMP[a.avis][0]})`, textContent: a.nom}), a.fin ? SORTIS[a.fin] : km(a.distance)))), bouton("Vue tactique", () => basculerCarte(false), {className: "fort"})];
 }
 /* Un tir qui arrivera dans des jours. « Étudier » répond sous les boutons ; les trois façons partent avec l'élan du vaisseau. */
 function tirerDeLoin(o) {
@@ -61,8 +65,8 @@ function tirerDeLoin(o) {
     ...(reponse.startsWith(o.nom + " (") ? reponse.split("\n").filter(t => !t.includes("Tapez")).map(t => el("p", {className: "prose", textContent: t.trim().replace(/ +/g, " ")})) : [])];
 }
 /* Ce que nous montrons à ceux qui passent, et ce que nous voyons d'eux. */
-function presence() {
-  const a = etat.carte.approches, noms = {annonce: "S'annoncer", silence: "Se taire", eclaire: "Éclairer"};
+function presence(a = etat.carte.approches) {
+  const noms = {annonce: "S'annoncer", silence: "Se taire", eclaire: "Éclairer"};
   return [el("h3", {textContent: "Voir et être vu"}), el("div", {className: "ligne"}, ...Object.entries(noms).map(([k, t]) => bouton(t, () => taper(`approches ${k}`), {"aria-pressed": a.presence === k, title: a.consignes[k]}))),
     el("p", {className: "prose", textContent: `${a.consignes[a.presence][0].toUpperCase()}${a.consignes[a.presence].slice(1)}. Nos capteurs écoutent jusqu'à ${ua(a.passive)}${a.active ? `, le radar éclaire jusqu'à ${ua(a.active)}` : ""}. ${a.vus_de == null ? "Tout le monde sait où nous sommes." : `Un bon patrouilleur nous remarquerait à ${ua(a.vus_de)}.`}`})];
 }

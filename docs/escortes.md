@@ -11,6 +11,10 @@ Un vaisseau d'escorte existe avant le combat, et après. C'est une coque du regi
 5. **Après.** Leur coque garde ses dégâts, et leur histoire garde la bataille. Un vaisseau détruit ne revient pas, ni dans ce voyage, ni ailleurs dans le monde.
 6. **À l'arrivée.** Ils s'amarrent et reprennent leur vie. On peut les recroiser, abîmés ou refaits.
 
+## Les cargos d'un convoi
+
+Une mission de convoi confie quatre cargos à notre garde. Ce sont aussi des coques du registre : le client prend ceux qui attendent au port, et en fait venir s'il en manque. Ils partent avec nous, la carte les montre, et ils sont là si quelqu'un nous attaque avant l'heure prévue. Un cargo perdu en chemin manque à la bataille de la mission, et à l'arrivée. Ils ne se battent pour personne et n'éloignent pas ceux qui convoitent notre cargaison.
+
 ## Tirer sur l'un d'eux
 
 Rien ne l'interdit. S'il survit, il ne voyage plus avec nous, mais il est encore là, sur la même route. Son propriétaire tient sa raison de nous attaquer. Les salves de plusieurs jours, elles, ne servent à rien contre un vaisseau qui vole à côté.
@@ -18,6 +22,8 @@ Rien ne l'interdit. S'il survit, il ne voyage plus avec nous, mais il est encore
 ## Mesures
 
 16 batailles contre un corsaire et deux suiveurs, avec deux escorteurs : les vrais vaisseaux gagnent autant que l'ancien gabarit unique (15 sur 16, et un croisement). Ils détruisent plus d'engins : 23 au lieu de 13. Aucun allié n'est perdu.
+
+14 missions de convoi sans escorte, tout le bord confié à l'IA : 3,1 vrais cargos arrivent en moyenne, contre 1,9 avec les anciennes fiches et un suiveur. Quatre arrivent dans 6 cas sur 14.
 
 ## Ce qui reste
 

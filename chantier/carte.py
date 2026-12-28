@@ -4,7 +4,7 @@ Les astres et les ports sont publics. Pour les vaisseaux, on ne dispose que de t
 ce que nos amis nous disent de leurs patrouilles, et ce que nos capteurs voient. Un transpondeur peut mentir. Rien ici ne change la partie.
 Unités astronomiques, Soleil en (0, 0, 0), z au nord du plan de l'orbite terrestre, dates en jours de la partie.
 """
-from math import dist, hypot, sqrt
+from math import cos, dist, hypot, sin, sqrt
 
 from societe import coques as Q
 from societe import guet as G
@@ -83,9 +83,10 @@ def situer(c, n, quand):
     """(x, y, z) d'un navire à une date, en mois. Qui voyage avec nous est où nous sommes, à quelques centaines de kilomètres près."""
     if n.get("avec") != Q.AVEC_NOUS or not c.mission:
         return N.situer(n, quand)
-    k = 1 + H.tirage(n["id"]) % 5
+    h = H.tirage(n["id"])
+    angle, loin = h % 6283 / 1000, (2 + h // 6283 % 300 / 100) * ECART
     x, y, z = notre_position(c, R.jour_du_mois(c.societe, quand) - c.jour)
-    return x + k * ECART, y - ECART / k, z
+    return x + loin * cos(angle), y + loin * sin(angle), z
 
 
 def _ua(p):
