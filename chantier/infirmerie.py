@@ -298,10 +298,7 @@ def besoin_medicament(c, nom):
     p = SA.corps(c, nom)
     if not p or p["decede"]:
         return False
-    return (SA._douleur(p) >= MB.SEUIL_ANTALGIE and not SA._actif(p["analgesie"], p["minute"])
-            or any(not i["resolue"] and not SA._actif(i.get("traitement"), p["minute"])
-                   and p["diagnostics"].get(i["id"], {}).get("confirme")
-                   and SA.AGENTS[i["agent"]]["traitement"] for i in p["infections"]))
+    return bool(MB.indications(c, nom))
 
 
 def priorite(c, nom):
@@ -319,7 +316,7 @@ def priorite(c, nom):
         return 0
     if degrade and dt >= 5:
         return 1
-    if besoin_medicament(c, nom) and dt >= 30 and MB.OB.nombre(c, "medicaments"):
+    if besoin_medicament(c, nom) and dt >= 30 and MB.choix_stock(c, nom):
         return 2
     if besoin_soin(c, nom, s) and dt >= SURVEILLANCE:
         return 2

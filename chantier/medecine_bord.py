@@ -10,6 +10,10 @@ MACHINES = {
     "ventilation_medicale": ("Ventilateur médical", 0.08, 3, 12, 1, .5),
     "reeducation_medicale": ("Station de rééducation instrumentée", 0.18, 5, 16, 2, 1),
 }
+def _distance(a,b):
+    return sum(abs(x-y) for x,y in zip(a,b)) if len(a)==len(b) else 10**9
+
+
 def _appareils(c, type_, nom=None):
     """Identité stable de l'objet réel, pas une capacité virtuelle d'hôpital."""
     sim = getattr(c, "bord3d", None)
@@ -21,9 +25,12 @@ def _appareils(c, type_, nom=None):
                       if m.objet.type == type_ and m.objet.etat >= 500 and m.service >= .8
                       and sim.respirable(m.case)
                       and (personne is None or sim.zone_case.get(personne.case) is not None
-                           and sim.zone_case.get(personne.case) == sim.zone_case.get(m.case)))
+                           and sim.zone_case.get(personne.case) == sim.zone_case.get(m.case)
+                           and _distance(personne.case,m.case) <= 1))
+    personne = ((c.vie.get("quarts") or {}).get("gens") or {}).get(nom)
     return sorted("2d:"+",".join(map(str, case)) for case, t in c.vaisseau.tuiles()
-                  if t["type"] == type_ and t["etat"] >= 500)
+                  if t["type"] == type_ and t["etat"] >= 500
+                  and (personne is None or _distance(tuple(personne["case"]),tuple(case)) <= 1))
 
 
 def _libre(c, uid, nom):
@@ -97,6 +104,36 @@ def examen(c, categorie, lit, nom):
     type_ = "analyse_medicale" if categorie in ("infection", "maladie", "exposition") else "imagerie_medicale"
     return 950 if reserver(c, type_, nom, 15) else 700 if lit else 300
 
+PHARMACIE = {"analgesie":"antalgiques", "antibiotique":"antibiotiques", "antiviral":"antiviraux", "antifongique":"antifongiques"}
+OBJETS_MEDICAUX = frozenset(PHARMACIE.values()) | {"medicaments"}
+
+
+def objets_action(action):
+    # Le kit historique est un ensemble scellé d’une dose de chaque famille ;
+    # une seule utilisation consomme le kit, pour conserver les vieilles sauvegardes.
+    return (PHARMACIE[action], "medicaments") if action in PHARMACIE else ("medicaments",)
+
+
+def indications(c, nom):
+    p = SA.corps(c,nom)
+    if not p or p["decede"]:
+        return []
+    actions = [SA.AGENTS[i["agent"]]["traitement"] for i in p["infections"]
+               if not i["resolue"] and not SA._actif(i.get("traitement"),p["minute"])
+               and p["diagnostics"].get(i["id"],{}).get("confirme") and SA.AGENTS[i["agent"]]["traitement"]]
+    if SA._douleur(p) >= SEUIL_ANTALGIE and not SA._actif(p["analgesie"],p["minute"]):
+        actions.append("analgesie")
+    return actions
+
+
+def choix_stock(c,nom):
+    actions = indications(c,nom)
+    for action in actions:
+        for objet in objets_action(action):
+            if any(p["objet"]==objet and p["etat"]>=300 and p["nombre"]>0 for p in OB.etat(c)["piles"]):
+                return objet
+    return None
+
 SEUIL_ANTALGIE = 100  # douleur sur l’échelle de jeu 0–1000
 
 
@@ -107,16 +144,24 @@ class Doses:
     def __init__(self, c, autorise, *, porteur=None):
         self.c, self.autorise, self.porteur = c, bool(autorise), porteur
 
-    def disponible(self):
+    def disponible(self, action=None):
         if not self.autorise:
             return False
         if self.porteur is not None:
             p = self.porteur.get("porte") or {}
-            return p.get("objet") == "medicaments" and p.get("nombre", 0) >= 1
-        return bool(OB.nombre(self.c, "medicaments"))
+            return p.get("objet") in (objets_action(action) if action else OBJETS_MEDICAUX) and p.get("nombre",0)>=1 and p.get("etat",1000)>=300
+        return self._pile(action) is not None
 
-    def consommer(self):
-        if not self.disponible():
+    def _pile(self, action):
+        objets = objets_action(action) if action else ("medicaments",)
+        for objet in objets:
+            piles = [p for p in OB.etat(self.c)["piles"] if p["objet"]==objet and p["nombre"]>0 and p["etat"]>=300]
+            if piles:
+                return min(piles,key=lambda p:(p["etat"],p["id"]))
+        return None
+
+    def consommer(self, action=None):
+        if not self.disponible(action):
             return False
         if self.porteur is not None:
             p = self.porteur["porte"]
@@ -124,15 +169,16 @@ class Doses:
             if not p["nombre"]:
                 self.porteur["porte"] = None
             return True
-        return OB.consommer(self.c, "medicaments", 1) == 1
+        return OB.retirer(self.c,self._pile(action),1)==1
 
     def administrer(self, nom, cible, action, minute, *, effet, duree=180):
-        if not self.disponible():
+        if not self.disponible(action):
             return False
-        r = SA.traiter(self.c, nom, cible, action, minute, effet=effet, duree=duree)
+        etat = self.porteur["porte"].get("etat",1000) if self.porteur is not None else self._pile(action)["etat"]
+        r = SA.traiter(self.c, nom, cible, action, minute, effet=max(1,int(effet*etat/1000)), duree=duree)
         if not r["applique"]:
             return False
-        if not self.consommer():
+        if not self.consommer(action):
             raise RuntimeError("Dose administrée sans provenance")
         return True
 
@@ -193,3 +239,46 @@ def reeduquer(c, nom, domaine, minutes, qualite):
     if not p or p["decede"]:
         return False
     return PH.rehabiliter(p, domaine, minutes, qualite)
+
+
+def programme_reeducation(c,nom):
+    """Objectifs par fonction déficitaire, à partir de l’examen et des capacités.
+    Aucun programme de rééducation d'un sujet sain ni d'un patient instable.
+    """
+    from . import aptitudes as AP
+    p=SA.corps(c,nom)
+    if not p or p["decede"] or AP.urgent(c,nom):
+        return {}
+    cap=SA.capacites(c,nom)
+    objectifs={}
+    if cap["mobilite"]<800 or cap["equilibre"]<800:
+        objectifs["marche"]={"domaine":"fonctionnel","capacite":"mobilite","cible":800}
+    if cap["manipulation"]<800:
+        objectifs["dexterite"]={"domaine":"fonctionnel","capacite":"manipulation","cible":800}
+    if cap["communication"]<800:
+        objectifs["langage"]={"domaine":"neurologique","capacite":"communication","cible":800}
+    if cap["memoire"]<800 or cap["cognition"]<800:
+        objectifs["cognition"]={"domaine":"neurologique","capacite":"cognition","cible":800}
+    if p.get("densite_osseuse",1000)<900:
+        objectifs["osseux"]={"domaine":"osseux","capacite":"mobilite","cible":900}
+    if p.get("protheses"):
+        objectifs["prothese"]={"domaine":"technologique","capacite":"manipulation","cible":800}
+    if objectifs:
+        objectifs["poste"]={"domaine":"professionnel","capacite":"cognition","cible":800}
+    return objectifs
+
+
+def seance_personnalisee(c,nom,minutes,qualite):
+    p=SA.corps(c,nom)
+    programme=programme_reeducation(c,nom)
+    if not programme or not p:
+        return []
+    p["programme_reeducation"]=programme
+    faits=[]
+    for objectif, detail in sorted(programme.items()):
+        duree=minutes/len(programme)
+        if reeduquer(c,nom,detail["domaine"],duree,qualite):
+            suivi=p.setdefault("reeducation_objectifs",{})
+            suivi[objectif]=suivi.get(objectif,0.)+duree
+            faits.append(objectif)
+    return faits

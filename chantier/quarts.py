@@ -743,8 +743,7 @@ def _travailler(c, plan, nom, g, k, minutes=None):
         corps = SA.corps(c, nom)
         PH.rehabiliter(corps, "musculaire", minutes or plan.dt, 500)
         if MB.disponible(c, "reeducation_medicale", nom):
-            for domaine in ("osseux", "fonctionnel", "neurologique", "professionnel", "technologique"):
-                MB.reeduquer(c, nom, domaine, (minutes or plan.dt)/5, 600)
+            MB.seance_personnalisee(c,nom,minutes or plan.dt,600)
     if nom == c.capitaine["nom"]:
         PC.noter(c, k, (minutes or plan.dt) / HEURE)
 
@@ -847,9 +846,9 @@ def _executer(c, plan, nom, g, evenements):
         c._rechercher(1)
     elif quoi == "soigner":
         medecin = _fiche(c, nom)["specialite"] == "medecine"
-        INF.soigner(c, nom, o["cible"], _tient(g, "medicaments"), porteur=g)
+        INF.soigner(c, nom, o["cible"], (g.get("porte") or {}).get("objet") in MB.OBJETS_MEDICAUX, porteur=g)
         # Un médicament non administré reste un objet réel, remis au sol.
-        if _tient(g, "medicaments"):
+        if (g.get("porte") or {}).get("objet") in MB.OBJETS_MEDICAUX:
             _lacher(c, g)
         evenements.append(_evenement("fait", f"{nom} a soigné {o['cible']}." + ("" if medecin else " Ce n'est pas son métier."), nom, g))
     elif quoi == "parler":
@@ -1038,9 +1037,17 @@ def _ramasser(c, g, pile, n):
 def _prendre(c, plan, g, o):
     """Va chercher ce qu'il faut pour cet ordre. Vrai quand on l'a, ou qu'il n'y en a plus à portée."""
     objet = OUTILS[o["quoi"]]
+    if o["quoi"] == "soigner":
+        porte = g.get("porte") or {}
+        actions = MB.indications(c,o["cible"])
+        if any(porte.get("objet") in MB.objets_action(a) and porte.get("etat",1000)>=300 for a in actions):
+            return True
+        objet = MB.choix_stock(c,o["cible"])
+        if not objet:
+            return True
     if _tient(g, objet) or o.get("sans"):
         return True
-    piles = [p for p in OB.etat(c)["piles"] if p["objet"] == objet]
+    piles = [p for p in OB.etat(c)["piles"] if p["objet"] == objet and (o["quoi"]!="soigner" or p["etat"]>=300)]
     route = plan.chemin(tuple(g["case"]), {k for p in piles for k in plan.pres(tuple(p["case"]))}, _nom_du_pas(plan, g)) if piles else None
     if route is None:
         o["sans"] = True
@@ -1327,7 +1334,7 @@ def avancer(c, minutes=1, pas=1):
                 _lacher(c, g)
                 _patient(c, plan, nom, g)
                 continue
-            if g.get("porte") and (not g["ordre"] or not g["ordre"].get("charge") and not _tient(g, OUTILS.get(g["ordre"]["quoi"]))):
+            if g.get("porte") and (not g["ordre"] or not g["ordre"].get("charge") and not (_tient(g, OUTILS.get(g["ordre"]["quoi"])) or (g["ordre"]["quoi"]=="soigner" and g["porte"]["objet"] in MB.OBJETS_MEDICAUX))):
                 _lacher(c, g)  # l'ordre a changé : on pose ce que l'on tenait
             if g["ordre"] and g["ordre"].get("auto_medical"):
                 cible = g["ordre"]["cible"]

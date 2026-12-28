@@ -22,8 +22,12 @@ SEUIL = 300
 # Où chaque chose a sa place, du meilleur endroit au pire ; la soute accepte tout.
 PLACES = {"rations": ("soute", "cuisine"), "medicaments": ("medical",), "composants": ("atelier",), "outils": ("atelier",), "extincteur": ("recycleur", "pilotage", "cuisine"),
           "combinaison": ("vestiaire", "armurerie"), "livres": ("couchette", "dortoir"), "tissus": ("couchette", "dortoir"), "dechets": ()}
+PLACES.update({k: ("medical",) for k in ("antibiotiques","antalgiques","antiviraux","antifongiques","supplements_nutritionnels","boite_pansements","sang")})
 AU_MUR = {"extincteur": 1, "combinaison": 2}   # accrochés près de là où ils servent : combien par tuile
 PRIX = {"medicaments": 8, "composants": 10, "outils": 20, "extincteur": 10, "combinaison": 60, "tissus": 2}
+
+
+PRIX.update({"antibiotiques":12,"antalgiques":4,"antiviraux":20,"antifongiques":12,"supplements_nutritionnels":3})
 
 
 def fiche(id_):
@@ -362,3 +366,22 @@ def vue(c, plan):
         piles.append({"id": p["id"], "objet": p["objet"], "nom": f.nom, "case": p["case"], "nombre": p["nombre"], "kg": round(p["nombre"] * charge_de(c, p["objet"])[0], 1), "litres": round(p["nombre"] * charge_de(c, p["objet"])[1]), "etat": p["etat"],
                       "inflammable": f.inflammable, "danger": f.danger, "range": range_(c, p)})
     return {"piles": piles, "feux": o["feux"], "tonnes": poids(c), "jours": nombre(c, "rations") // max(1, len(c.equipage) + 1 - c.vaisseau.somme("nourrit")), "litres": R.SUPPORTS["rack_arrimage"].volume_l, "charge": R.SUPPORTS["rack_arrimage"].charge_kg}
+
+
+def commander_pharmacie(c, plan, objet, nombre):
+    """Approvisionnement explicite au port, débité et limité par le rangement réel."""
+    if c.mission or objet not in ("antibiotiques","antalgiques","antiviraux","antifongiques","supplements_nutritionnels") or not isinstance(nombre,int) or nombre<1:
+        raise Interdit("Commande pharmaceutique indisponible.")
+    restant = min(nombre, max(0,c.credits)//PRIX[objet]) if not c.onu else nombre
+    livre = 0
+    for case in places(c,plan,objet):
+        n = min(restant, accueil(c,objet,case))
+        if n>0:
+            poser(c,objet,n,case)
+            livre += n
+            restant -= n
+        if not restant:
+            break
+    if not c.onu:
+        c.credits -= livre*PRIX[objet]
+    return livre
