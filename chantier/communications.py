@@ -15,6 +15,7 @@ from math import dist
 from random import Random
 
 from societe import catalogue as O
+from societe import factions as FA
 from societe import habitats as B
 from societe import orbites as R
 from societe import reseau as SO
@@ -42,6 +43,7 @@ VOISINS = 5
 PALIERS_CHANCE = ((25, "peu probable"), (50, "incertain"), (75, "probable"), (101, "presque acquis"))
 HUMEURS = ((-40, "hostile"), (-10, "froide"), (15, "neutre"), (45, "cordiale"), (999, "amicale"))
 SECRET_TECHNO = 2                # palier à partir duquel l'ONU n'aime pas que l'on vende
+CONNU = 10            # contact à partir duquel on n'est plus un inconnu pour les gens de cet organisme
 PEINES = ("un pirate", "une passeuse", "un faussaire", "un déserteur", "une saboteuse", "un comptable en fuite", "une journaliste recherchée", "un prédicateur interdit")
 
 
@@ -164,6 +166,20 @@ def _droits(c):
     return 150 + 100 * c.rang
 
 
+def _accueil(c, x):
+    """(bonus, phrase) : ce qu'un lieu habité fait de nous. S'il ne nous connaît pas, sa politique envers les inconnus décide."""
+    h = _cible(x)
+    if x["genre"] != "habitat" or h not in FA.etat(c.societe)["lieux"]:
+        return 0, ""
+    souvenir = FA.etat(c.societe)["liens"].get(f"{h}|{H.PAROLE}", 0)
+    if souvenir:
+        return souvenir // 2, "Ils se souviennent de vous."
+    if abs(T.contact(c, x["org"])) >= CONNU:
+        return 0, ""
+    dit, bonus = FA.INCONNU[FA.accueil(c.societe, c.monde, h)]
+    return bonus, f"Un vaisseau inconnu, ici : {dit}."
+
+
 def _s_accostage(c, x):
     if x["genre"] not in ("port", "habitat"):
         return None
@@ -171,14 +187,15 @@ def _s_accostage(c, x):
     ouvert = acces(c, lieu) or x["genre"] == "port" and not A.refuse(c, lieu)
     if A.arme_refusee(c, lieu) and x["genre"] == "port":
         return "Demander à accoster", "", [_option("demander", "Demander", refus="ce que vous avez en soute vous ferme ce port")], ""
-    n = chance(c, o, "negociation", "communication", base=50)
-    return "Demander à accoster", "Un quai, et la promesse que l'on ne vous y attendra pas avec des menottes.", [
+    bonus, dit = _accueil(c, x)
+    n = chance(c, o, "negociation", "communication", base=50 + bonus)
+    return "Demander à accoster", f"Un quai, et la promesse que l'on ne vous y attendra pas avec des menottes. {dit}".strip(), [
         _option("demander", "Demander simplement", n=n), _option("payer", f"Proposer de payer le quai : {_droits(c)} crédits", refus="" if c.credits >= _droits(c) else "caisse insuffisante", n=min(97, n + 25)),
         _option("urgence", "Parler d'une avarie", "Un port ne refuse pas une avarie. Il la vérifie.", n=min(97, n + 15))], "ce lieu vous est déjà ouvert" if ouvert else ""
 
 
 def _p_accostage(c, x, choix):
-    lieu, n = _cible(x), {"demander": 0, "payer": 25, "urgence": 15}[choix] + chance(c, x["org"], "negociation", "communication", base=50)
+    lieu, n = _cible(x), {"demander": 0, "payer": 25, "urgence": 15}[choix] + chance(c, x["org"], "negociation", "communication", base=50 + _accueil(c, x)[0])
     if choix == "payer":
         c.credits -= _droits(c)
     if _tirer(c, x["id"], "accostage") >= n:
