@@ -30,6 +30,7 @@ from .desktop_vues import MURS,METIERS
 from .desktop_sprites3d import portrait
 from .desktop_textures3d import texture,plaquer,ciel
 from .desktop_commandement3d import PanneauServices,ToileTactique,PanneauTactique,PanneauDrones
+from .desktop_medical3d import PanneauMedical
 from chantier.spatial3d import (G,C,PAS,ZERO,AXES,NOMS_AXES,VARIANTES,PROTECTIONS,
     Plan3D,Vol3D,Propulseur,Tambour,ChampCentral,Objet,Cellule,Surface,add,sub,mul,dot,cross,unit,norme,pesanteur)
 from chantier import parois as PA
@@ -459,6 +460,8 @@ class Atelier3D(QDialog):
         self.propulsion();self.gravite();self.orbites();self.pan.addStretch()
         self._onglet("Atelier")
         self.construction();self.incidents();self.pan.addStretch()
+        self._onglet("Infirmerie")
+        self.panneau_medical=PanneauMedical(self);self.pan.addWidget(self.panneau_medical)
         self.message=QLabel();self.message.setWordWrap(True);l.addWidget(self.message)
         self._appliquer_connaissance()
         self.actualiser()
@@ -1147,6 +1150,8 @@ class Atelier3D(QDialog):
             self._signature_choix=choix;self.choix_mission.clear()
             for lib,k in choix:self.choix_mission.addItem(lib,k)
         self.afficher_prix()
+        if hasattr(self,"panneau_medical"):
+            self.panneau_medical.actualiser()
         if hasattr(self,"panneau_services"):
             self.partie.actualiser_commandement()
             self.panneau_services.actualiser()

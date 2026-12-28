@@ -408,3 +408,43 @@ def score_lit(c,nom,case):
     if not types:
         return 0
     return sum(1 for k,t in c.vaisseau.tuiles() if t["type"] in types and t["etat"]>=500 and _distance(tuple(case),tuple(k))<=1)
+
+
+def vue_bord(c):
+    """Rapport de service sans état anatomique brut ni diagnostic caché."""
+    from . import infirmerie as INF, quarts as Q
+    q=c.vie.get("quarts")
+    if not q:return None
+    familles=("medicaments","antibiotiques","antalgiques","antiviraux","antifongiques","supplements_nutritionnels","boite_pansements")
+    piles=q.get("objets",{}).get("piles",[])
+    stocks=[{"id":k,"nom":OB.fiche(k).nom,"nombre":sum(p["nombre"] for p in piles if p["objet"]==k),
+             "utilisable":sum(p["nombre"] for p in piles if p["objet"]==k and p["etat"]>=300),
+             "prix":OB.PRIX[k] if k!="medicaments" else None} for k in familles]
+    sim=getattr(c,"bord3d",None)
+    appareils=[]
+    types={"dosimetre_medical","hygrometre_medical","analyse_medicale","imagerie_medicale","bloc_medical","ventilation_medicale","reeducation_medicale"}
+    if sim:
+        mesures=(c.vie.get("rayonnement_bord") or {}).get("mesures",{})
+        for uid,m in sorted(sim.machines.items()):
+            if m.objet.type not in types:continue
+            actif=m.objet.etat>=500 and m.service>=.8
+            item={"id":str(uid),"nom":m.objet.nom,"type":m.objet.type,"case3d":list(m.case),
+                  "case":list(getattr(c,"cases_chantier",{}).get(tuple(m.case),())),
+                  "actif":actif,"occupe":("3d:"+str(uid)) in c.vie.get("medical_appareils",{})}
+            if actif and m.objet.type=="hygrometre_medical":
+                hr=sim.humidite_relative(m.case)
+                if hr is not None:item["mesure"]={"valeur":round(100*hr,1),"unite":"% HR"}
+            if actif and m.objet.type=="dosimetre_medical" and str(uid) in mesures:
+                d=mesures[str(uid)]
+                item["mesure"]={"valeur":d["debit_mgy_j"],"unite":"mGy/j","minute":d["minute"]}
+            appareils.append(item)
+    return {"infirmerie":INF.vue(c,Q.Plan(c)),"stocks":stocks,"appareils":appareils,"achat":not bool(c.mission)}
+
+def acheter(c,objet,nombre):
+    from . import quarts as Q
+    from .vaisseau import Interdit
+    c._a_quai()
+    if type(nombre) is not int or not 1<=nombre<=10000:
+        raise Interdit("Quantité pharmaceutique invalide.")
+    if not Q.actif(c):raise Interdit("Ouvrez d'abord les quarts.")
+    return OB.commandner_pharmacie(c,Q.Plan(c),objet,nombre)
