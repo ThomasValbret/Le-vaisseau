@@ -530,7 +530,7 @@ class Atelier3D(QDialog):
         sig=tuple((p.source,p.nom) for p in self.vol.propulseurs)
         if hasattr(self,"moteur") and sig!=self.signature_moteurs:
             self.signature_moteurs=sig;self.liste_moteurs()
-        noms=tuple(n for n in self.plan.gens if self._banc or n not in getattr(self.sim,"dependants",{}))
+        noms=tuple(n for n in self.plan.gens if self._banc() or n not in getattr(self.sim,"dependants",{}))
         if hasattr(self,"personne") and noms!=self.signature_personnes:
             self.signature_personnes=noms;ancien=self.personne.currentData()
             self.personne.blockSignals(True);self.personne.clear()
@@ -845,7 +845,7 @@ class Atelier3D(QDialog):
 
     def equipage(self):
         l=self.groupe("Équipage · déplacements et appuis")
-        self.personne=self.liste(l,[(n,n) for n in self.plan.gens if self._banc or n not in getattr(self.sim,"dependants",{})])
+        self.personne=self.liste(l,[(n,n) for n in self.plan.gens if self._banc() or n not in getattr(self.sim,"dependants",{})])
         self.bouton(l,"Ordonner le déplacement",self.deplacer)
         self.bouton(l,"Annuler l’ordre",self.annuler_ordre)
         self.bouton(l,"Orienter les pieds sur la face choisie",lambda:self.plan.orienter(self.personne.currentData(),self.face(self.face_montage),self.prevision()))
@@ -1192,7 +1192,7 @@ class Atelier3D(QDialog):
         self.toile.niveau=self.plan.bornes()[self.toile.axe][0]
         self.personne.blockSignals(True);self.personne.clear()
         for nom in self.plan.gens:
-            if self._banc or nom not in getattr(self.sim,"dependants",{}):self.personne.addItem(nom,nom)
+            if self._banc() or nom not in getattr(self.sim,"dependants",{}):self.personne.addItem(nom,nom)
         self.personne.blockSignals(False)
         self.carburant.clear()
         for k in sorted(set(self.vol.ergols)|{"essai"}):self.carburant.addItem(k,k)
