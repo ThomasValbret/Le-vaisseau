@@ -80,6 +80,10 @@ class Approches(unittest.TestCase):
         AP._lacher(c, self.n)
         self.assertLess(N.voyage(s, self.q["id"])["deviation"]["jusque"], R.mois_du_jour(s, p["arrive"]))
 
+    def test_une_etape_deja_franchie_laisse_un_trou(self):
+        self.assertFalse(AP.prevue({"etapes": [None, {"choix": [{"texte": "Passer au large"}]}]}))
+        self.assertTrue(AP.prevue({"etapes": [None, {"choix": [{"combat": "percer"}]}]}))
+
     def test_des_moteurs_trop_faibles_et_il_renonce(self):
         with patch.object(AP, "moteurs", lambda v: [(1e-7, 1.0)]):
             self.assertIsNone(self.venir())

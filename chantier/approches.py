@@ -172,7 +172,7 @@ def _novice(c):
 
 def prevue(m):
     """L'histoire de ce voyage contient déjà son combat : personne ne vient s'y ajouter."""
-    return m.get("type") in ("depeche", "personnalite", "evenement") or any("combat" in x for e in m.get("etapes", ()) for x in e.get("choix", ()))
+    return m.get("type") in ("depeche", "personnalite", "evenement") or any("combat" in x for e in m.get("etapes", ()) if e for x in e.get("choix", ()))
 
 
 def attaquer(c, n, q, pourquoi):
