@@ -2,7 +2,7 @@
 
 # Playtest natif — Qt
 
-Branche expérimentale `quentin/playtest-desktop`, dérivée de `cursor/playtest-integre-9758` au commit `c01a4b5e4911941101775594c7cafcf65b435312`. Aucun changement dans les règles ni dans le moteur. L'interface navigateur reste disponible pour comparaison.
+Le portage Qt historique a été intégré dans `main`. Les anciennes branches `quentin/playtest-desktop` et `quentin/playtest-3d` ne sont pas les branches à récupérer pour lancer le jeu actuel. L'interface navigateur reste disponible ; les trois points d'entrée ne disposent pas encore de tous les mêmes raccords (voir [la reprise du 28 décembre](docs/echange/codex/reprise-audit-2026-12-28.md)).
 
 ## Installation et lancement
 
@@ -53,4 +53,4 @@ Les tests Qt utilisent la plateforme offscreen et sont ignorés si PySide6 est a
 
 ## Chantier expérimental 3D
 
-Sur la branche `quentin/playtest-3d`, ouvrir une partie puis cliquer **Atelier 3D** dans la barre supérieure. Voir [SPATIAL3D.md](SPATIAL3D.md) pour le périmètre, la physique, les commandes et les limites. La carrière est mise en pause ; l'atelier utilise une copie indépendante.
+Dans `python -m vaisseau.desktop`, ouvrir une partie puis cliquer **Atelier 3D** dans la barre supérieure. La fenêtre principale est mise en pause ; l'atelier partage désormais la même carrière et la même simulation physique, via `PartieHybride`. Ce n'est plus une copie indépendante. Cela ne garantit pas la parité des boucles d'événements : les rencontres automatiques et les scènes de commandement doivent encore être raccordées à `Jeu`. Le banc `Partie3D`, ses essais et ses captures historiques restent distincts de cette carrière.

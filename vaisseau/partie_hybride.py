@@ -11,6 +11,7 @@ from chantier import bord3d as B3
 from chantier import capacites3d as CAP
 from chantier import contenu as C
 from chantier import infirmerie as INF
+from chantier import histoire as H
 from chantier import intendance as INT
 from chantier import objets_bord as OB
 from chantier import pesanteur as PS
@@ -26,6 +27,7 @@ from chantier.vaisseau import Interdit
 from objets.atelier import Plan
 from objets.atelier import modele as plan_modele
 from objets.drones import montables
+from societe import reseau as SO
 from technologies.catalogue import INSTALLATIONS, TECHNOS
 from vaisseau import escadrille
 from vaisseau import espace
@@ -373,7 +375,9 @@ class PartieHybride:
         raise Interdit(f"{quoi} se joue dans la carrière, pas par un essai du banc 3D.")
 
     def nouvelles_monde(self):
-        return [t for _, t in self.c.journal[-8:]]
+        """Les dépêches reçues, avec leur source, date et fiabilité ; pas le journal."""
+        return [{"date": H.date(mois), "texte": texte, "fiabilite": fiab, "source": source}
+                for mois, texte, fiab, source in SO.entendues(self.c.societe, self.c.monde)]
 
     def commande(self, ligne):
         """Une commande de carrière, la même que la page et le terminal."""
