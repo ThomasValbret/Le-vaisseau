@@ -145,7 +145,10 @@ def tracer(p, q):
 
 def sur(trace, t):
     """Le point de la courbe pour t de 0 à 1."""
-    return tuple((1 - t) ** 2 * a + 2 * t * (1 - t) * c + t * t * b for a, c, b in zip(*trace))
+    u = 1 - t
+    i, j, k = u * u, 2 * t * u, t * t
+    (ax, ay, az), (cx, cy, cz), (bx, by, bz) = trace
+    return i * ax + j * cx + k * bx, i * ay + j * cy + k * by, i * az + j * cz + k * bz
 
 
 def avancee(f, derive=0.0):
@@ -190,17 +193,34 @@ def suivre(route, mois):
     """(x, y, z) sur une route {trace, elans, depart, arrivee, derive} à une date. On part et l'on arrive à la vitesse des astres que l'on quitte et rejoint."""
     duree = route["arrivee"] - route["depart"]
     t = min(duree, max(0, mois - route["depart"]))
-    p = sur([(*x, 0)[:3] for x in route["trace"]], avancee(t / duree, route.get("derive", 0)))
+    trace = route["trace"]
+    if len(trace[0]) < 3:  # une partie d'avant n'avait que deux axes
+        trace = [(*x, 0) for x in trace]
+    p = sur(trace, avancee(t / duree, route.get("derive", 0)))
     elan = min(duree, ELAN)
     for v, u, sens in zip(route["elans"], (t / elan, (duree - t) / elan), (1, -1)):
         if u < 1:
-            v = (*v, 0)[:3]  # une partie d'avant n'avait que deux axes
             k = sens * elan * u * (1 - u) ** 2
-            p = tuple(a + b * k for a, b in zip(p, v))
+            p = p[0] + v[0] * k, p[1] + v[1] * k, p[2] + (v[2] * k if len(v) > 2 else 0)
     return p
 
 
+@lru_cache(maxsize=64)
+def _parts(derive, points):
+    """Le poids du départ, de la courbure et de l'arrivée à chaque point d'une route dessinée : le même pour toutes."""
+    r = [avancee(i / points, derive) for i in range(points + 1)]
+    return [((1 - t) ** 2, 2 * t * (1 - t), t * t) for t in r]
+
+
 def dessiner(route, points=24):
-    """La route entière, en points à relier."""
-    pas = (route["arrivee"] - route["depart"]) / points
-    return [[round(z, 4) for z in suivre(route, route["depart"] + i * pas)] for i in range(points + 1)]
+    """La route entière, en points à relier : ceux de suivre(), calculés d'un coup."""
+    duree = route["arrivee"] - route["depart"]
+    (ax, ay, az), (cx, cy, cz), (bx, by, bz) = [(*x, 0)[:3] for x in route["trace"]]
+    (vx, vy, vz), (wx, wy, wz) = [(*x, 0)[:3] for x in route["elans"]]
+    elan, r = min(duree, ELAN), []
+    for n, (i, j, k) in enumerate(_parts(route.get("derive", 0), points)):
+        t = n * duree / points
+        u, v = t / elan, (duree - t) / elan
+        p, q = elan * u * (1 - u) ** 2 if u < 1 else 0, -elan * v * (1 - v) ** 2 if v < 1 else 0
+        r.append([round(i * ax + j * cx + k * bx + p * vx + q * wx, 4), round(i * ay + j * cy + k * by + p * vy + q * wy, 4), round(i * az + j * cz + k * bz + p * vz + q * wz, 4)])
+    return r

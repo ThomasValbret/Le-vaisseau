@@ -22,6 +22,7 @@ from societe import coques as Q
 from societe import habitats as B
 from societe import navires as N
 from societe import orbites as R
+from societe import trafic
 
 from . import allegeance as A
 from . import carte as CA
@@ -43,9 +44,9 @@ DERNIERS = 2.5           # jours avant l'impact où l'on recale chaque jour, si 
 ECLAIR = 0.03            # ua : d'où l'on a une chance sur deux de voir s'allumer un missile
 FROID = 0.0015           # ua : d'où l'on a une chance sur deux par jour de voir un missile éteint et tiède
 ENTENDU = {"radio": 0.15, "faisceau": 0.01}      # chance qu'une correction s'entende
-ARRET = {"patrouille": 0.55, "cargo": 0.1, "passagers": 0.1, "exil": 0.05}      # chance d'arrêter chaque missile
-TIENT = {"patrouille": 420, "cargo": 160, "passagers": 220, "exil": 120}        # dégâts qui suffisent à le perdre
-GRAVITE = {"patrouille": 60, "cargo": 70, "passagers": 100, "exil": 100}
+ARRET = {"patrouille": 0.55, "cargo": 0.1, "passagers": 0.1, "exil": 0.05, "rodeur": 0.4, "navette": 0.05, "taxi": 0, "yacht": 0.15}      # chance d'arrêter chaque missile
+TIENT = {"patrouille": 420, "cargo": 160, "passagers": 220, "exil": 120, "rodeur": 320, "navette": 90, "taxi": 40, "yacht": 90}        # dégâts qui suffisent à le perdre
+GRAVITE = {"patrouille": 60, "cargo": 70, "passagers": 100, "exil": 100, "rodeur": 40, "navette": 100, "taxi": 90, "yacht": 90}
 CHOC = 27.0              # km/s : la vitesse des dégâts écrits, comme dans vaisseau/arsenal.py
 TABLE, FAISCEAU = "table_tir_lointain", "faisceau_salve"
 
@@ -149,8 +150,8 @@ def cible(c, n, jour):
 
 
 def _navire(c, id_):
-    n = next((n for n in N.en_route(c.societe, R.mois_du_jour(c.societe, c.jour)) if n["id"] == id_), None)
-    if not n or not any(x["id"] == id_ for x in CA.carte(c)["navires"]):
+    n = next((n for n in trafic.en_route(c.societe, c.monde, R.mois_du_jour(c.societe, c.jour)) if n["id"].lower() == id_.lower()), None)
+    if not n or not any(x["id"] == n["id"] for x in CA.carte(c)["navires"]):
         raise Interdit("Nous ne savons pas où est ce vaisseau. Tapez carte.")
     return n
 
@@ -254,8 +255,12 @@ def lancer(c, id_, facon, nombre=1, modele=None):
     s = facons(c, n, m).get(facon)
     if not s:
         raise Interdit("Ce missile ne peut pas l'atteindre ainsi. Tapez : tirs viser " + id_ + ".")
+    trafic.inscrire(c.societe, c.monde, n)       # un vaisseau de ligne courte n'était pas au registre : il y entre, puisqu'il va lui arriver quelque chose
     c.vie["numero_tir"] = c.vie.get("numero_tir", 0) + 1
-    t = salve(f"t{c.vie['numero_tir']}", nom, m, nombre, facon, s, c.jour, nous(c)[0], erreurs(c), cible=id_, nom=n["nom"])
+    calcul, suivi = erreurs(c)
+    p, _ = nous(c)
+    t = {"id": f"t{c.vie['numero_tir']}", "cible": n["id"], "nom": n["nom"], "modele": nom, "nombre": nombre, "facon": facon, "jour": c.jour, "arrive": c.jour + s["jours"], "p": list(p), "v": list(s["depart"]), "reste": s["reste"], "fixe": c.jour,
+         "calcul": calcul, "suivi": suivi, "approche": s["approche"], "vue": _nez(m), "furtif": m.objet.valeurs.get("furtif", 0), "degats": m.objet.valeurs["degats"], "tetes": m.tetes, "alerte": False, "signe": False}
     _debiter(c, cle, nombre)
     c.vie["tirs"] = [*en_route(c), t]
     texte = f"Tir {t['id']} : {nombre} × {nom.lower()} vers {n['nom']}, {FACONS[facon]}. Impact attendu dans {_jours(s['jours'])}."
@@ -421,7 +426,7 @@ def _arriver(c, t, n):
         reste = max(0, 1 - touches * t["tetes"] * t["degats"] * elan / TIENT[n["genre"]])
         CN.rendre(c.societe, c.bord.monde, q, R.mois_du_jour(c.societe, c.jour), "des missiles venus de très loin", etat=q["etat"] * reste, fin="detruit" if detruit else None, type_="frappe")
     elif detruit:                      # un voyage d'une vieille sauvegarde
-        c.societe["navires"] = [x for x in c.societe["navires"] if x is not n]
+        c.societe["navires"] = [x for x in c.societe["navires"] if x["id"] != n["id"]]
     B.fait(c.societe, c.monde, "frappe", n["vers"], f"{n['nom']} ({genre}) {'est perdu corps et biens' if detruit else 'arrive criblé'}, frappé par {'un missile venu' if touches == 1 else 'des missiles venus'} de très loin")
     _finir(c, t, f"Salve {t['id']} : {touches} missile{'s' if touches > 1 else ''} au but, à {t['approche']:.0f} km/s. {n['nom']} est {'détruit' if detruit else 'touché, mais il tient sa route'}.")
     from . import tirs_recus as TR
