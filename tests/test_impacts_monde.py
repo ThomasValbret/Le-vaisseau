@@ -105,6 +105,69 @@ class ImpactsMonde(unittest.TestCase):
         self.assertNotEqual(c.vaisseau.exporter()["tuiles"], avant)
         self.assertTrue(any(x["type"] == "impact" and x["pause"] for x in e["evenements"]))
 
+    def test_salve_enregistre_avec_ancienne_selection_continue_apres_reprise(self):
+        j, b, n = self.partie()
+        f = self.salve(b, n["id"], manque=True)
+        selection = f["engagement"]
+        self.assertIsNotNone(selection)
+        # Import du seul registre, sans reconstruire le solveur historique.
+        c = Carriere.importer(j.c.exporter())
+        from chantier import quarts as Q
+        reprise = RS.projectiles(c)[f["id"]]
+        t = H.instant(c)
+        Q.avancer_secondes(c, 2)
+        self.assertEqual(H.instant(c), t + 2)
+        self.assertEqual(reprise["instant"], t + 2)
+        self.assertEqual(reprise["engagement"], selection)
+        self.assertIs(RS.projectiles(c)[f["id"]], reprise)
+        self.assertNotIn("terminal", reprise)
+
+    def test_salve_avec_selection_peut_toucher_sans_solveur(self):
+        j, b, n = self.partie()
+        f = self.salve(b, n["id"])
+        c = Carriere.importer(j.c.exporter())
+        q = c.societe["coques"][n["coque"]]
+        avant = deepcopy(q.get("traces", {}))
+        from chantier import quarts as Q
+        Q.avancer_secondes(c, 1)
+        self.assertNotIn(f["id"], RS.projectiles(c))
+        self.assertNotEqual(q.get("traces", {}), avant)
+
+    def test_calendrier_ne_rejoue_pas_une_salve_deja_avancee(self):
+        from chantier import quarts as Q, bord3d as B3, projectiles as P
+        from unittest.mock import patch
+        j, b, n = self.partie()
+        c = j.c
+        f = self.salve(b, n["id"], manque=True)
+        s = b.salves.vue(f)
+        t = H.instant(c)
+        def physique(dt):
+            B3.avancer(c, dt / 60)
+            s.avancer()
+        with patch.object(P, "avancer_sans_guidage", wraps=P.avancer_sans_guidage) as avance:
+            Q.avancer_secondes(c, 1, physique=physique)
+        avance.assert_not_called()
+        self.assertEqual(H.instant(c), t + 1)
+        self.assertEqual(f["instant"], t + 1)
+        self.assertIs(RS.projectiles(c)[f["id"]], f)
+
+    def test_retrait_selection_ne_reinitialise_pas_minuterie(self):
+        from chantier.salves import ATTENTE
+        j, b, n = self.partie()
+        c = j.c
+        f = self.salve(b, n["id"], manque=True)
+        s = b.salves.vue(f)
+        s.limite = None
+        t = H.instant(c)
+        b.salves.liberer()
+        self.assertIsNone(s.limite)
+        self.quitter(j, b)
+        self.assertIsNone(s.limite)
+        self.assertIsNone(j.avancer_secondes(1)["refus"])
+        self.assertEqual(s.limite, t + 1 + ATTENTE)
+        self.assertIsNone(j.avancer_secondes(1)["refus"])
+        self.assertEqual(s.limite, t + 1 + ATTENTE)
+
 
 if __name__ == "__main__":
     unittest.main()

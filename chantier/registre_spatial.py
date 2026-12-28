@@ -218,18 +218,23 @@ def rayon_cible(c, ident):
 def preparer_projectiles(c):
     """Positions au début du pas. Mémoire transitoire de calcul, non sauvegardée."""
     ids = {cible_projectile(p) for p in projectiles(c).values()
-           if p["mode"] == "detail" and p.get("engagement") is None and not p.get("terminal")}
+           if p["mode"] == "detail" and not p.get("terminal")}
     return {i: etat_cible(c, i, H.instant(c)) for i in ids if i is not None}
 
 
 def avancer_projectiles(c, avant):
-    """Le calendrier avance également les projectiles hors calcul détaillé."""
+    """Tout projectile non encore avancé vit ce pas dans le monde.
+
+    Un solveur détaillé peut avoir avancé la fiche à la date du pas, avec
+    guidage et interception. On ne la rejoue pas. L'identifiant de sélection
+    tactique n'est pas un droit de propriété sur la vie du projectile.
+    """
     fin = H.instant_du_pas(c)
     for p in list(projectiles(c).values()):
-        if p["mode"] == "detail" and p.get("engagement") is None:
-            from vaisseau.projectiles_registre import hors_engagement
+        if p["mode"] == "detail" and not p.get("terminal") and p["instant"] < fin:
+            from .projectiles import avancer_sans_guidage
             ident = cible_projectile(p)
-            hors_engagement(c, p, fin, avant.get(ident))
+            avancer_sans_guidage(c, p, fin, avant.get(ident))
 
 
 def resoudre_contacts(c):
@@ -241,4 +246,4 @@ def resoudre_contacts(c):
 
 
 def pas_detail(c):
-    return any(p["mode"] == "detail" and p.get("engagement") is None and not p.get("terminal") for p in projectiles(c).values())
+    return any(p["mode"] == "detail" and not p.get("terminal") for p in projectiles(c).values())
