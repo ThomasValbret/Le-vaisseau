@@ -119,13 +119,12 @@ def _parole(c, o):
     return round(100 * (0.5 + c.societe["orgs"][o]["franchise"] / 200) * SO._doute(c.monde))
 
 
-def _vu(c, n, quand, nous, oeil, radar=0.0):
-    """Ce que l'on sait d'un navire, ou None."""
+def _vu(c, n, quand, nous, oeil, radar=0.0, suivi=None):
+    """Ce que l'on sait d'un navire, ou None. suivi : celui qui vient sur nous, que l'on ne lâche plus des yeux une fois repéré."""
     s = c.societe
     vrai = N.situer(n, quand)
     q = Q.coque(s, n)
-    p = c.vie.get("poursuite")                 # celui qui vient sur nous, une fois repéré, on ne le lâche plus des yeux
-    vu = "capteurs" if p and p["vu"] and p["navire"] == n["id"] or dist(vrai, nous) <= G.porte({"passive": oeil, "active": radar}, G.montre_de(q) if q else (1.0, 1.0)) else "allié" if n["genre"] in N.DISCRETS and T.contact(c, n["proprio"]) >= AMI else "transpondeur" if n["genre"] not in N.DISCRETS else None
+    vu = "capteurs" if n["id"] == suivi or dist(vrai, nous) <= G.porte({"passive": oeil, "active": radar}, G.montre_de(q) if q else (1.0, 1.0)) else "allié" if n["genre"] in N.DISCRETS and T.contact(c, n["proprio"]) >= AMI else "transpondeur" if n["genre"] not in N.DISCRETS else None
     if vu is None:
         return None
     dit = n
@@ -145,7 +144,9 @@ def carte(c, dans=0):
     bord, oeil = _bord(c, dans), portee(c)
     radar = G.zones(c.vaisseau.nombre("capteur"), c.vie.get("presence") == "eclaire")["active"]
     nous = bord["x"], bord["y"], bord["z"]
-    vus = [_vu(c, n, quand, nous, oeil, radar) for n in N.en_route(s, quand)]
+    p = c.vie.get("poursuite")
+    suivi = p["navire"] if p and p["vu"] else None
+    vus = [_vu(c, n, quand, nous, oeil, radar, suivi) for n in N.en_route(s, quand)]
     return {
         "date": f"{int(quand % 1 * H.MOIS + 1e-6) + 1} {H.date(int(quand))}", "jour": c.jour + dans,
         "astres": [{"id": k, "nom": x.nom, "genre": x.genre, "region": x.region, "rayon": x.rayon, **_xyz(places[k]), "parent": R.parent(k), "orbite": R.orbite(x), "sonde": bool(s["astres"][k]["annonce"]), "gisements": dict(s["astres"][k]["annonce"])} for k, x in corps.items()],
