@@ -38,7 +38,7 @@ class Reproduction(unittest.TestCase):
         self.assertNotEqual(f[0]["zygote"],f[1]["zygote"])
         self.assertNotEqual(f[0]["placenta"],f[1]["placenta"])
     def test_triples_naissance(self):
-        with patch.object(F,"_u",return_value=.00005):
+        with patch.object(F,"probabilites_multiples",return_value={"monozygotes":.004,"dizygotes":.0051,"triples":.0001,"quadruples":.000001}),patch.object(F,"_u",return_value=.00005):
             self.assertTrue(F.debut_grossesse(self.c,self.a,self.b))
         g=F.etat(self.c)["grossesses"][self.a]
         self.assertEqual(len(g["foetus"]),3)

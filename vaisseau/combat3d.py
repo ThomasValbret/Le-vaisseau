@@ -432,8 +432,13 @@ class Combat3D(Bataille):
                 SOM.avancer(corps, corps["minute"], 1, False, phase_cible=int(corps.get("sommeil", {}).get("phase", 360)))
         B3._oxygene(c)
         SA.avancer(c, 1)
+        from chantier import familles as FAM, enfance as EN
+        FAM.actualiser_travail(c)
         q = c.vie.get("quarts")
         if q is not None:
+            if FAM.presents(c):
+                EN.pas(c,QQ.Plan(c),q["minute"],alerte=True)
+                B3._replacer_gens(c)
             q["minute"] += 1
             if q["minute"] >= QQ.JOUR:
                 q["minute"] = 0

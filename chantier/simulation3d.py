@@ -628,7 +628,7 @@ class Simulation3D:
     def _air(self,dt):
         vivants=defaultdict(int)
         for n,g,_ in self._vivants():
-            if n not in self.en_tenue:vivants[self.zone_case.get(g.case,-1)]+=1
+            if n not in self.en_tenue and n not in getattr(self,"dependants",{}):vivants[self.zone_case.get(g.case,-1)]+=1
         for case,poids in getattr(self,"dependants",{}).values():
             vivants[self.zone_case.get(case,-1)]+=poids
         total=sum(vivants[i] for i in range(len(self.zones)))
@@ -838,6 +838,8 @@ class Simulation3D:
     def _securiser(self,prevu,dt,occupes):
         # Réserver les sièges et chercher un trajet réellement praticable sous le champ actuel.
         for nom,g,v in self._vivants():
+            # Le contrôleur de carrière conserve l’autorité du trajet pédiatrique.
+            if nom in getattr(self,"dependants",{}):continue
             if self._sur(g,prevu):continue
             a=pesanteur(prevu,self.plan.position(g.case),self.plan.tambour)
             if norme(a)<=DEBOUT*G:

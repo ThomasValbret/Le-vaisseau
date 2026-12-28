@@ -262,10 +262,12 @@ def oublier_masse(plan):
 
 def _cle_gens(plan):
     gens = getattr(plan, "gens", None) or {}
-    return tuple(sorted(
+    cle=tuple(sorted(
         (nom, tuple(personne.case if hasattr(personne, "case") else personne.get("case")))
         for nom, personne in gens.items()
     ))
+    masses=getattr(plan,"masses_personnes",{})
+    return (cle,tuple(sorted(masses.items()))) if masses else cle
 
 
 def masse_reseaux_kg(plan):
@@ -313,10 +315,10 @@ def masses_volume(plan):
             continue
         poids[case] += masse_paroi_kg(_sorte(surface), _materiau_surface(surface))
     gens = getattr(plan, "gens", None) or {}
-    for personne in gens.values():
+    for nom,personne in gens.items():
         lieu = tuple(personne.case if hasattr(personne, "case") else personne.get("case"))
         if lieu in poids:
-            poids[lieu] += MASSE_PERSONNE_KG
+            poids[lieu] += getattr(plan,"masses_personnes",{}).get(nom,MASSE_PERSONNE_KG)
     if hasattr(plan, "__dict__"):
         plan._masses_volume = poids
         plan._masses_volume_cle = cle

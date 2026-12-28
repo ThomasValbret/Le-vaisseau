@@ -149,7 +149,7 @@ def examiner(c,n,qualite):
     if j<14 or qualite<350:return
     # Le nombre de fœtus exige l’imagerie fonctionnelle, pas le seul examen.
     from . import medecine_bord as MB
-    image=MB.examen(c,"maladie",True,n)>=600 if c.vie.get("quarts") else False
+    image=MB.reserver(c,"imagerie_medicale",n,15) if c.vie.get("quarts") and j>=42 else False
     g["examen"]={"jour":c.jour,"minute":(SA.corps(c,n) or {}).get("minute",0),"age_gestationnel_j":j+14,"complication":g["complication"] if qualite>=600 else None}
     if image and j>=42:g["examen"]["nombre_foetus"]=sum(x["vivant"] for x in foetus_de(c,g))
     g["demande_soin"]=False
@@ -320,7 +320,13 @@ def grandir(c,n,e):
             e["decede"]=True;e["a_bord"]=False;c.noter(f"Décès déclaré au bord : {n}.")
         return
     if not e["a_bord"] or e["jour_maj"]>=c.jour:return
-    a=age(c,e);proches,heures=aidants(c,e);e["aidants"]=proches
+    a=age(c,e)
+    from . import enfance as EN
+    if c.vie.get("quarts"):
+        proches,heures,etude=EN.soins_reels(c,e)
+    else:
+        proches,heures=aidants(c,e);etude=None
+    e["aidants"]=proches
     soins=min(1.,heures/(6 if a<1 else 4 if a<5 else 2))
     part=nourrir(c,n,e,a);SA.nourrir(c,n,part)
     if not c.mission:SA.abreuver(c,n,1.)
@@ -333,8 +339,9 @@ def grandir(c,n,e):
     p["masse_kg"]=masse;p["sang_total_ml"]=masse*(85-15*min(1.,a/5));p["sang_ml"]=p["sang_total_ml"]*fraction
     e["taille_m"]=interpole(a,TAILLE)*taille_gen*e["croissance"]**.25
     sante=min(p["nutrition"]/1000,p.get("o2_cellulaire",1000)/1000)
-    p["maturation"]={k:min(1.,base+a/d) for k,base,d in (("mobilite",.02,5),("manipulation",.05,8),("equilibre",.02,8),("communication",.02,12),("cognition",.15,18),("memoire",.2,15))} if a<18 else {}
+    p["maturation"]=EN.maturation(a)
     lecons=min(3.,max(0.,heures-(4 if a<5 else 1))) if a>=3 and e["enseignement"] else 0.
+    if etude is not None:lecons=min(lecons,etude)
     e["heures_etude"]+=lecons
     for k in e["apprentissage"]:
         gain=soins*sante*(.45 if a<7 else .10) if k in ("motricite","langage","social") else lecons*sante*.28 if a>=5 else 0.

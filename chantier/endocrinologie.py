@@ -24,6 +24,7 @@ def calculer(c,n,r,p,age,g=None,allaitement=False):
     a={"jour":c.jour,"gnrh":commande,"fsh":0.,"lh":0.,"estradiol":0.,"progesterone":0.,
        "testosterone":0.,"inhibine":0.,"amh":0.,"hcg":0.,"prolactine":.15,"ocytocine":.1,
        "cortisol":.3+.7*stress,"endometre":0.,"follicule":0.,"phase":"inactif","ovulation":False,"qualite_gametes":0.}
+    if age<8:return a
     if type_=="ovocytaire":
         reserve=r["reserve"]*borne((r["menopause"]-age)/max(1.,r["menopause"]-25))
         a["amh"]=reserve

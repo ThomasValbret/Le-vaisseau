@@ -15,7 +15,10 @@ def avancer(p, debut, minutes, dort, qualite=1.0, phase_cible=360, *, lumiere_re
     if dort:
         qualite*=1-.6*maladies.get("apnee_sommeil",0.)
         qualite*=1-.5*maladies.get("insomnie",0.)
-    besoin = max(7., min(9., float(s.setdefault("besoin_heures", p.get("profil_sommeil",{}).get("besoin_heures",8.)))))
+    if p.get("naissance_bord") and p.get("age_biologique",0)<18:
+        s["besoin_heures"]=p.get("profil_sommeil",{}).get("besoin_heures",8.)
+        besoin=max(7.,min(16.,float(s["besoin_heures"])))
+    else:besoin = max(7., min(9., float(s.setdefault("besoin_heures", p.get("profil_sommeil",{}).get("besoin_heures",8.)))))
     # À chaque minute le besoin s’accumule, pendant le sommeil il est satisfait.
     # 8 h de sommeil de qualité de référence .9 équilibrent 24 h, pas 4,8 h.
     rendement = min(1., qualite/.9)

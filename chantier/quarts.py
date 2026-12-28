@@ -101,6 +101,9 @@ def activer(c):
             corps["hors_bord"] = False
             PH.initialiser(corps, c.age(_fiche(c, nom)) if "naissance" in _fiche(c, nom) else 30,graine=c.graine,nom=nom)
             corps.setdefault("minute_arrivee", corps["minute"])
+            if "genome" not in corps and "naissance" in _fiche(c,nom):
+                from . import familles as FAM
+                FAM.hormones(c,nom,FAM.profil(c,nom))
     return c.vie["quarts"]
 
 # Un besoin pressant, dit simplement. Au travail ou au lit, on ne se lève que pour les premiers ; le reste attend d'être libre.
@@ -915,6 +918,8 @@ def _courant(c, plan, nom, g):
         if patients and INF.priorite(c, patients[0]) == 0:
             g["ordre"] = {"quoi":"soigner", "cible":patients[0], "reste":10, "auto_medical":True, "premiers_secours":True}
             return
+    from . import enfance as EN
+    if EN.occuper_aidant(c,plan,nom,g,quand):return
     if quand == "travailler":
         if not c.mission:
             if not _menage(c, plan, g):
@@ -1276,6 +1281,9 @@ def _constater_deces(c):
 def _pressant(c):
     """Vrai quand chaque minute compte : un feu, quelqu'un que l'on porte ou qui attend qu'on le porte."""
     gens = c.vie["quarts"]["gens"]
+    from . import familles as FAM
+    # Un enfant ou un accouchement exige le même rythme physique quel que soit le pas demandé.
+    if FAM.presents(c) or any(FAM.travail(c,n) for n in gens):return True
     return bool(OB.etat(c)["feux"]) or any(g["ordre"] and g["ordre"]["quoi"] in ("porter", "eteindre") or g["ordre"] and g["ordre"]["quoi"] == "poste" and not g["ordre"]["arrive"] or any(m["ordre"]["quoi"] == "poste" for m in g["messages"]) or INF.jours(c, n) >= INF.GRAVE and g["case"] != (g.get("soin") or {}).get("case") for n, g in gens.items())
 
 
@@ -1331,8 +1339,11 @@ def _sante_pas(c, q, dt):
         for nom,enfant in FAM.presents(c).items():
             p=SA.corps(c,nom)
             if not p or p["decede"]:continue
+            from . import enfance as EN
             heures=FAM.sommeil_heures(c,nom) or 8.
-            SOM.avancer(p,p["minute"],1,(p["minute"]%1440)<heures*60,.85,360)
+            p.setdefault("profil_sommeil",{})["besoin_heures"]=heures
+            dort=EN.sommeil(c,nom,enfant,q["minute"]+i) and enfant.get("activite") not in ("porté","attend des secours","sans refuge") and not BR.etat(c)
+            SOM.avancer(p,p["minute"],1,dort,.85,360)
             if enfant.get("case") is not None:contacts[nom]={"case":tuple(enfant["case"]),"lavage":0.,"nettoyage":False}
         HY.pas(c, contacts, 1, eau=eau)
     SA.avancer(c, int(dt), avant_minute=exposition)
@@ -1414,6 +1425,10 @@ def avancer(c, minutes=1, pas=1):
             if service.get("manques"):
                 evenements.append(_evenement("repas", f"Repas de {service['creneau']} : {len(service['manques'])} personne(s) n'ont pas été servies.", pause=True))
         evenements += [_evenement("postes", t, pause=pause) for t, pause in BR.passer(c, dt)]
+        from . import enfance as EN, familles as FAM
+        if FAM.presents(c):
+            EN.pas(c,plan,q["minute"],alerte=bool(BR.etat(c)))
+            B3._replacer_gens(c)
         q["minute"] += dt
         evenements += [_evenement("radio", f"Réponse de {x['nom']} : {x['reponse']}", pause=True) for x in CO.recevoir(c)]
         if q["voyage"] and c.mission and q["voyage"].get("but") == "passage" and "passe" in (c.vie.get("solaire") or {}):

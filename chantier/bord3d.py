@@ -2044,6 +2044,19 @@ def _replacer_gens(c):
             personne.case = p
             personne.bottes = PS.bottes_de(c, nom)
         voulus[nom] = sim.plan.gens[nom]
+    from . import familles as FAM, sante as SA
+    sim.dependants={}
+    masses={}
+    for nom,e in FAM.presents(c).items():
+        p=case_volume(c,tuple(e["case"])) if e.get("case") is not None else None
+        sim.dependants[nom]=(p,FAM.respiration_dependant(c,nom))
+        if p not in sim.plan.cases or not sim.plan.cases[p].accessible:continue
+        personne=sim.plan.gens.get(nom)
+        if personne is None:personne=sim.plan.gens[nom]=Personne(nom,p,bottes=False)
+        personne.case=p
+        voulus[nom]=personne
+        masses[nom]=(SA.corps(c,nom) or {}).get("masse_kg",3.3)
+    sim.plan.masses_personnes=masses
     for nom in list(sim.plan.gens):
         if nom not in voulus:
             del sim.plan.gens[nom]
@@ -2066,12 +2079,6 @@ def synchroniser(c):
         projeter_degats(c, reconcilier=False)
     sim.en_tenue = frozenset(TN.portees(c))
     _replacer_gens(c)
-    from . import familles as FAM
-    sim.dependants={}
-    for n,e in FAM.presents(c).items():
-        if e.get("case") is None:continue
-        case=case_volume(c,tuple(e["case"]))
-        sim.dependants[n]=(case,FAM.respiration_dependant(c,n))
     for k, n in _stocks(c).items():
         if k in ("eau",) and k in sim.stocks and not EAU.actif(c):
             continue
@@ -2231,7 +2238,7 @@ def _oxygene(c, minutes=1.0, *, ceinture=None):
     souffles = {}
     for nom, p in gens.items():
         personne = c.bord3d.plan.gens.get(nom)
-        if personne is None or p.get("decede"):
+        if personne is None or p.get("decede") or nom in getattr(c.bord3d,"dependants",{}):
             continue
         souffles[nom] = _souffle(c.bord3d, personne.case)
     tenues = TN.avancer(c, minutes, souffles)
@@ -2257,6 +2264,8 @@ def _oxygene(c, minutes=1.0, *, ceinture=None):
         SA.regler_oxygene(c,nom,apport,p["minute"])
         if case in sim.gaz:
             PH.pression(c,nom,p,sim.pression_totale(case),minutes=minutes,azote_pa=max(0.,sim.p(case)-sim.o2(case)-sim.co2(case)))
+            from .spatial3d import norme,G
+            SA.regler_milieu(c,nom,p["minute"],gravite=min(1000,round(1000*norme(sim._pesanteur(case))/G)))
             PH.temperature(p,sim.temperature_air.get(case,20.),minutes,humidite=sim.humidite_relative(case))
         if c.mission:
             doses=PH.debit_local(c,case if case in sim.gaz else None,p["minute"],minutes,ceinture=ceinture)
@@ -2326,10 +2335,15 @@ def vue(c, connus=None, vues=None):
     gens = {}
     inverse = getattr(c, "cases_chantier", {})
     for nom, g in c.bord3d.plan.gens.items():
-        if connus is not None and nom not in connus:
+        dependants=getattr(c.bord3d,"dependants",{})
+        if connus is not None and nom not in connus and not (nom in dependants and vues is not None and tuple(g.case) in vues):
             continue
         gens[nom] = {"case3d": list(g.case), "case": list(inverse.get(tuple(g.case), ())), "appui": c.bord3d.plan.appui(g, c.bord3d.vol),
                      "pression": round(c.bord3d.p(g.case)), "respirable": c.bord3d.respirable(g.case)}
+        if nom in dependants:
+            from . import familles as FAM
+            e=FAM.presents(c).get(nom)
+            if e:gens[nom].update(dependant=True,age=round(FAM.age(c,e),2),taille_m=e["taille_m"],activite=e.get("activite",""))
     feux = c.bord3d.feux
     if vues is not None:
         visibles = {tuple(p) for p in vues}

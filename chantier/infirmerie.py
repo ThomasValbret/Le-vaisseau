@@ -244,10 +244,11 @@ def examiner(c, nom, patient, minute=None):
     if not corps or corps.get("decede"):
         return
     f = c.capitaine if nom == c.capitaine["nom"] else c.equipage[nom]
-    s = c.vie["quarts"]["gens"][patient].get("soin") or {}
+    g=c.vie["quarts"]["gens"].get(patient,{})
+    s = g.get("soin") or {}
     competence = f["competence"] if f["specialite"] == "medecine" else f["competence"] // 4
     minute = int(corps["minute"] if minute is None else minute)
-    lit = s.get("ou") == "lit" and c.vie["quarts"]["gens"][patient]["case"] == s.get("case")
+    lit = s.get("ou") == "lit" and g.get("case") == s.get("case")
     from . import familles as FAM, protection_personnes as PP
     if f["specialite"]=="medecine":
         FAM.examiner(c,patient,competence)
