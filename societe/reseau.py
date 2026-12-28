@@ -27,6 +27,7 @@ from . import navires as N
 from . import ondes as O
 from . import politiques as P
 from . import programmes as PG
+from . import factions as F
 from . import servitude as SV
 from . import populations as G
 from . import querelles as Q
@@ -167,6 +168,7 @@ def nouveau(m, monde=None):
     for _ in range(30):  # assez de voyages passés pour que des témoins existent
         _voyager(s, m, [])
     s["population"] = {l: float(x[1]) for l, x in LIEUX.items()}
+    F.avancer(s, m)
     N.nouveau(s, m)
     if monde:
         s["mois_techno"] = monde.mois
@@ -581,6 +583,7 @@ def avancer(s, m, monde=None, lieu=None):
     EN.avancer(s, m, monde)
     M.avancer(s, m, r)
     SV.avancer(s, m)
+    F.avancer(s, m)
     O.avancer(s, m, r)
     D.avancer(s, m, r)
     if m["mois"] % 3 == 0:

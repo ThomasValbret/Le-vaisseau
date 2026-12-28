@@ -960,7 +960,7 @@ class Fenetre(QMainWindow):
         self.agir({"type":"armement","tourelles":t})
 
     def _monde(self, l):
-        self._cmds(l, [(x.capitalize(),x) for x in ("monde","nouvelles","flux","carte","habitats","organisations","personnalites","populations","politiques","depeches","ondes","evenements","recherche")])
+        self._cmds(l, [(x.capitalize(),x) for x in ("monde","nouvelles","flux","carte","habitats","organisations","factions","personnalites","populations","politiques","depeches","ondes","evenements","recherche")])
 
     def _rapports(self, l):
         self._label(l, "Les rapports sont affichés dans le journal inférieur. Ils ne révèlent pas les états cachés du moteur.")
