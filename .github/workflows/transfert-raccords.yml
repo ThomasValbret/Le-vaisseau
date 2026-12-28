@@ -1,4 +1,4 @@
-name: Transfert des raccords natifs
+name: Transfert local — temporalité commune
 on:
   push:
     branches: [codex/outillage-raccords-20261228]
@@ -8,22 +8,21 @@ permissions:
 jobs:
   transfert:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-      - name: Préparer les sources et les dépendances natives
+          ref: '8c1117ee084150831f738fe18e719864307f350f'
+      - name: Préparer le code public de la PR 102
         run: |
-          mkdir -p transfert/roues
-          git bundle create transfert/sources.bundle --all
-          python -m pip download --only-binary=:all: -r requirements-desktop.txt -d transfert/roues
-          sha256sum transfert/sources.bundle transfert/roues/* > transfert/SHA256SUMS
+          git branch instantane-temporalite HEAD
+          git bundle create sources-temporalite.bundle instantane-temporalite
+          sha256sum sources-temporalite.bundle > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: sources-et-qt-raccords
-          path: transfert/
+          name: sources-temporalite
+          path: |
+            sources-temporalite.bundle
+            SHA256SUMS
           retention-days: 7
