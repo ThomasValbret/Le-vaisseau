@@ -44,6 +44,8 @@ def refus(c, contre):
         return "Quelqu'un vient vraiment sur nous. Ce n'est pas le moment de jouer."
     if c.mission and c.etape():
         return "On attend votre décision."
+    if not c.equipage:
+        return "Il n'y a plus personne à exercer."
     if contre == "drones" and not _drones(c):
         return "Aucun drone en état de voler dans nos hangars."
     if contre == "automate":
