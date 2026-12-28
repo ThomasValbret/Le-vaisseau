@@ -1,0 +1,41 @@
+name: Diagnostic du rapatriement
+on:
+  push:
+    branches: [integration/controle-rapatriement-20261228]
+    paths: [.github/workflows/controle-rapatriement.yml]
+permissions:
+  contents: read
+jobs:
+  conflits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fusion temporaire et différences des conflits
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE=2c8c8e8bdd7d8ca3315fa384b6032c83c4362d24
+          SANTE=08c4ddfa13fe08243cf65d2b92f93c3fc94dd8d0
+          git config user.name 'Integration QA'
+          git config user.email 'integration-qa@users.noreply.github.com'
+          git fetch origin "$SANTE"
+          git switch --detach "$BASE"
+          set +e
+          git merge --no-commit --no-ff "$SANTE"
+          rc=$?
+          set -e
+          echo "MERGE_EXIT=$rc"
+          echo '=== FICHIERS EN CONFLIT ==='
+          git diff --name-only --diff-filter=U
+          echo '=== CONFLITS COMPLETS ==='
+          git diff --cc
+          echo '=== STATUT ==='
+          git status --short
+          test "$rc" -le 1
+          git merge --abort
+          echo '=== BASE ET SOURCE FIGEES ==='
+          git show -s --format='%H %cI %s' "$BASE" "$SANTE"
