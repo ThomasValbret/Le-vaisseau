@@ -29,6 +29,7 @@ from .transferts import UA
 from .vaisseau import Interdit
 
 PORT = 0.05                             # ua : ce que l'on voit de plus loin, à quai
+ECART = 2e-6                            # ua, 300 km : ce qui nous sépare d'un vaisseau qui voyage avec nous
 KM_S = R.UA_KM / 86400                  # une ua par jour, en km/s
 
 
@@ -78,6 +79,15 @@ def notre_position(c, dans=0):
     return R.position(c.societe, c.mission["contenu"]["vers"] if c.mission else c.lieu, quand)
 
 
+def situer(c, n, quand):
+    """(x, y, z) d'un navire à une date, en mois. Qui voyage avec nous est où nous sommes, à quelques centaines de kilomètres près."""
+    if n.get("avec") != Q.AVEC_NOUS or not c.mission:
+        return N.situer(n, quand)
+    k = 1 + H.tirage(n["id"]) % 5
+    x, y, z = notre_position(c, R.jour_du_mois(c.societe, quand) - c.jour)
+    return x + k * ECART, y - ECART / k, z
+
+
 def _ua(p):
     return tuple(x / UA for x in p)
 
@@ -123,24 +133,24 @@ def _parole(c, o):
 def _vu(c, n, quand, nous, oeil, radar=0.0, suivi=None, connu=lambda n: True):
     """Ce que l'on sait d'un navire, ou None. suivi : celui qui vient sur nous, que l'on ne lâche plus des yeux une fois repéré. connu : savons-nous qui est ce navire ?"""
     s = c.societe
-    vrai = N.situer(n, quand)
+    vrai = situer(c, n, quand)
     q = Q.coque(s, n)
     vu = "capteurs" if n["id"] == suivi or dist(vrai, nous) <= G.porte({"passive": oeil, "active": radar}, G.montre_de(q) if q else (1.0, 1.0)) else "allié" if n["genre"] in N.DISCRETS and T.contact(c, n["proprio"]) >= ID.AMI else "transpondeur" if n["genre"] not in N.DISCRETS else None
     if vu is None:
         return None
     if vu == "capteurs" and not connu(n):      # un écho : sa place et son élan, rien d'autre
-        loin, va = dist(vrai, nous), [(b - a) * 100 for a, b in zip(vrai, N.situer(n, quand + 0.01 / H.MOIS))]
+        loin, va = dist(vrai, nous), [(b - a) * 100 for a, b in zip(vrai, situer(c, n, quand + 0.01 / H.MOIS))]
         return {"id": n["id"], "nom": ID.echo(n["id"]), "genre": "inconnu", "proprio": None, "charge": None, "de": None, "vers": None, "trajet": None, "trace": [list(vrai), [a + 5 * v for a, v in zip(vrai, va)]], "nom_genre": "vaisseau inconnu", "nom_proprio": None, **_xyz(vrai),
                 "vitesse": round(hypot(*va) * KM_S, 1), "distance": round(loin, 4), "delai": round(minutes(loin), 2), "depart": None, "arrivee": None, "vu": vu, "fiabilite": 95, "douteux": False}
     dit = n
     if n["clandestin"] and vu != "capteurs":  # il déclare un autre port, et l'on calcule sa place d'après cela
         dit = {**n, "vers": n["annonce"], "trace": [list(x) for x in R.tracer(R.position(s, n["de"], n["depart"]), R.position(s, n["annonce"], n["arrivee"]))[1]], "elans": [n["elans"][0], R.vitesse(s, n["annonce"], n["arrivee"])]}
     de, vers = TR.bouts(s, n) if dit is n else (n["de"], n["annonce"])
-    la = N.situer(dit, quand)
+    la = situer(c, dit, quand)
     loin = dist(la, nous)
     return {**{k: dit[k] for k in ("id", "nom", "genre", "proprio", "charge", "de", "vers")}, "trajet": f"{de} vers {vers}", "trace": R.dessiner(dit, 8 if n["genre"] in TR.REGULIERS else 24), "nom_genre": N.GENRES[n["genre"]], "nom_proprio": _nom(s, n["proprio"]), **_xyz(la),
-            "vitesse": round(dist(la, N.situer(dit, quand + 0.01 / H.MOIS)) * 100 * KM_S, 1), "distance": round(loin, 4), "delai": round(minutes(loin), 2), "depart": R.jour_du_mois(c.societe, n["depart"]), "arrivee": R.jour_du_mois(c.societe, n["arrivee"]),
-            "vu": vu, "fiabilite": 95 if vu == "capteurs" else _parole(c, n["proprio"]), "douteux": n["clandestin"] and vu == "capteurs"}
+            "vitesse": round(dist(la, situer(c, dit, quand + 0.01 / H.MOIS)) * 100 * KM_S, 1), "distance": round(loin, 4), "delai": round(minutes(loin), 2), "depart": R.jour_du_mois(c.societe, n["depart"]), "arrivee": R.jour_du_mois(c.societe, n["arrivee"]),
+            "vu": vu, "fiabilite": 95 if vu == "capteurs" else _parole(c, n["proprio"]), "douteux": n["clandestin"] and vu == "capteurs", "avec_nous": n.get("avec") == Q.AVEC_NOUS}
 
 
 def carte(c, dans=0):
@@ -180,7 +190,7 @@ def ecran(c):
     if courts:
         lignes.append("  Sur les lignes courtes : " + ", ".join(f"{k} {n}" for k, n in sorted(courts.items())) + ". Le détail : trafic.")
     for n in proches[:14]:
-        lignes.append(f"  {n['nom']:20} {n['nom_genre']:20} {n['distance']:5.2f} ua  {n['vitesse']:4.0f} km/s  {n['trajet'] or 'route inconnue'}, {n['charge'] or 'rien de déclaré'}  [{n['vu']}, {n['fiabilite']} %{', transpondeur menteur' if n['douteux'] else ''}]")
+        lignes.append(f"  {n['nom']:20} {n['nom_genre']:20} {n['distance']:5.2f} ua  {n['vitesse']:4.0f} km/s  {n['trajet'] or 'route inconnue'}, {n['charge'] or 'rien de déclaré'}  [{n['vu']}, {n['fiabilite']} %{', transpondeur menteur' if n['douteux'] else ', avec nous' if n.get('avec_nous') else ''}]")
     return "\n".join(lignes)
 
 

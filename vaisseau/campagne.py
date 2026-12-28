@@ -5,6 +5,7 @@ from chantier import branle_bas as BR
 from chantier import liaisons as CO
 from chantier import contenu as C
 from chantier import detours as DT
+from chantier import escortes as EC
 from chantier import fautes as FA
 from chantier import identite as ID
 from chantier import psyche as PSY
@@ -40,7 +41,7 @@ from .moteur import ECHELLE, clamp
 from .objectifs import INTERCEPTEUR, OBJECTIFS, SCENES, conclure, conclure_assaut, conclure_scene, renfort
 from .pesee import Pesee
 from .sauvegarde import DRONE, TUILE_DU_MODULE, equiper, est_du_module
-from .rencontres import face_a, montrer, passant, pilleur, solder, vis_a_vis
+from .rencontres import face_a, montrer, notre_escorte, passant, pilleur, solder, vis_a_vis
 from .section import PAR_ARMURERIE, ROBOT
 
 SANS_NOM = "personne à bord ne sait à qui il est"
@@ -579,8 +580,10 @@ def rencontrer(c, adversaire, lire=input, ecrire=print, avec=None):
     ecrire(f"En route, un vaisseau coupe votre trajectoire : un {nom}, {texte}." if vu else f"Un {nom} tire sur vous. Personne ne l'avait vu venir : {texte}.")
     if autres:
         ecrire("Il n'est pas seul : " + ("un autre le suit de près." if len(autres) == 1 else f"{len(autres)} autres le suivent de près."))
+    if escorte := notre_escorte(c):
+        avec["allies"] = (*avec.get("allies", ()), *escorte)
     if avec.get("allies"):
-        ecrire("Votre escorte est là aussi.")
+        ecrire(_presenter(avec["allies"]))
     if vu and isinstance(adversaire, dict):
         devine = ID.pourquoi(adversaire["sorte"], adversaire["raison"]) if adversaire["connu"] else None
         ecrire(f"Pourquoi nous ? Sans doute parce que : {devine}." if devine else "Pourquoi nous ? Personne ne le sait.")
@@ -591,6 +594,11 @@ def rencontrer(c, adversaire, lire=input, ecrire=print, avec=None):
     if combat.fin == "perdu" and pilleur(c, lui):  # une patrouille ne prend rien, un vaisseau de course vit de ses prises
         ecrire(f"Le {_nom(combat)} revient, et s'amarre.")
         _livrer_abordage(c, "prendre", 0, lire, ecrire)
+
+
+def _presenter(allies):
+    noms = [a["nom"] for a in map(gabarit, allies)]
+    return "À nos côtés : " + ", ".join(noms) + "."
 
 
 def tour(c, ligne, lire=input, ecrire=print):
@@ -610,18 +618,18 @@ def tour(c, ligne, lire=input, ecrire=print):
     elif choix:
         m, but = c.mission["contenu"], OBJECTIFS[choix["combat"]]
         tempsreel = hasattr(lire, "bataille")
-        force, escorte = c.etape().get("force", renfort(m)), m.get("escorte", 0)
+        force = c.etape().get("force", renfort(m))
+        EC.partir(c)
+        allies = notre_escorte(c)
         lui = vis_a_vis(c, choix, but["adversaire"], force)
         if tempsreel:
             force //= 2        # le vaisseau lui-même est déjà choisi selon la force, et à la vitesse des vrais missiles un groupe est bien plus dur à défaire
-        if escorte and tempsreel:    # chacun est là pour de vrai ; un passant, lui, n'est qu'un écho de plus
-            passe = tirage(c.graine, "passant", c.jour) % 3 == 0
-            combat = engager(c, lui, lire, renfort=force, allies=("escorteur",) * escorte, neutres=(passant(c),) if passe else (), **but["options"])
-        else:
-            combat = engager(c, lui, lire, renfort=max(0, force - escorte), **but["options"])
+        passe = tempsreel and tirage(c.graine, "passant", c.jour) % 3 == 0      # il était sur cette route, que nous ayons quelqu'un à nos côtés ou non
+        combat = engager(c, lui, lire, renfort=force, allies=allies, neutres=(passant(c),) if passe else (), **but["options"])
         ecrire(f"{choix['texte']}. Face à vous, un {combat.lui['nom']}, {combat.lui['texte']}.\n{but['but']}"
-               + (("\nVotre escorte est là aussi. Ouvrez une liaison pour partager ce qu'elle voit, si vous voulez bien que l'on vous entende." + (" Un écho que personne n'attendait passe entre vous." if getattr(combat, "a_l_aveugle", False) else "") if tempsreel
-                   else "\nVotre escorte en occupe une partie. Le reste est pour vous.") if escorte and (force or tempsreel) else ""))
+               + (f"\n{_presenter(allies)}" if allies else "")
+               + ((" Ouvrez une liaison pour partager ce que l'on voit, si vous voulez bien que l'on vous entende." if tempsreel else " Ils en occupent une partie. Le reste est pour vous.") if allies else "")
+               + ("\nUn écho que personne n'attendait passe entre vous." if getattr(combat, "a_l_aveugle", False) else ""))
         _livrer(c, combat, lire, ecrire)
         conclure(choix, combat, m["niveau"])
     c, texte, continuer = executer(c, ligne)

@@ -3,6 +3,7 @@ import json
 import unittest
 from collections import Counter
 
+from chantier import escortes as EC
 from chantier import fautes
 from chantier.carriere import Carriere
 from objets.catalogue import OBJETS
@@ -392,7 +393,7 @@ class Suites(unittest.TestCase):
     def test_la_mission_met_l_escorte_dans_la_bataille(self):
         from unittest.mock import patch
         c, vus = officiers(Carriere("7")), []
-        c.mission = {"contenu": {"niveau": 1, "type": "otages", "escorte": 2}}
+        c.mission = {"contenu": {"niveau": 1, "type": "otages", "escorte": 2}, "duree": 60, "jours": 0}
 
         class Fin(Exception):
             pass
@@ -405,7 +406,10 @@ class Suites(unittest.TestCase):
             raise Fin
         with patch.object(K, "objectif", lambda *_: {"combat": "percer", "texte": "x"}), patch.object(K, "engager", engager), patch.object(Carriere, "etape", lambda _: {"force": 2}):
             self.assertRaises(Fin, K.tour, c, "1", Lire(), lambda _: None)
-        self.assertEqual(vus, [(1, ("escorteur", "escorteur"))])
+        (renfort, allies), = vus
+        self.assertEqual(renfort, 1)
+        self.assertEqual([a["coque"] for a in allies], [q["id"] for q in EC.compagnons(c)])     # de vrais vaisseaux, pas des figurants
+        self.assertEqual(len(allies), 2)
 
     def test_en_temps_reel_la_suite_ne_porte_que_la_moitie_de_la_force(self):
         from unittest.mock import patch

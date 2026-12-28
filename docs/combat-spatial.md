@@ -131,7 +131,7 @@ Pour se comprendre, les deux doivent avoir la même sorte d'appareil. Un **chiff
 
 **Une liaison ouverte** donne trois choses : une certitude, les yeux de l'escorte (vus d'ailleurs, donc une meilleure distance), et des consignes : riposter, feu libre, ne pas tirer, se retirer, ou un but précis. Sans liaison, l'escorte riposte d'elle-même. Elle refuse de tirer sur un ami ou un marchand. L'officier de guerre électronique demande leur nom aux inconnus par l'appareil le plus discret qui porte, et n'ouvre la radio que si l'on nous voit déjà.
 
-En carrière, l'escorte que l'ONU donne pour une mission dans l'inconnu est dans la bataille, en face de toute la force adverse, et une fois sur trois un marchand passe par là. Le scénario « Qui est qui », à l'accueil, le montre tout de suite.
+En carrière, l'escorte est faite de vrais vaisseaux du registre, partis du port avec nous : voir [Ceux qui font route avec nous](escortes.md). Elle est dans toutes nos batailles du voyage, et une fois sur trois un marchand passe par là, que nous soyons escortés ou non. Le scénario « Qui est qui », à l'accueil, le montre tout de suite.
 
 Tout le bord confié à l'IA, 24 batailles par cas, victoires contre un chasseur :
 
@@ -155,8 +155,7 @@ Bataille pure, douze parties, huit drones, douze tubes, jusqu'à 117 missiles en
 - Un drone construit n'a que 1 à 4 km/s de réserve. Dans la carrière, il agit à quelques centaines de km du bord : il escorte, regarde de côté, ou frappe un ennemi qui passe tout près. Il ne va pas chercher un vaisseau à 20 000 km.
 - Un coup sur nous arrive sur une salle, ses machines et ses gens. Un coup sur un autre vaisseau retire des points à un total : leur intérieur n'est pas simulé.
 - Les sosies et le brouillage ne servent encore qu'à notre bord. Un adversaire qui nous a perdus doit nous revoir deux fois de suite avant de nous suivre de nouveau ; pour un autre vaisseau, une fois suffit.
-- Les escorteurs sont tous du même gabarit. Leur histoire, leur équipage et leur construction restent à faire.
-- Une escorte n'existe que si l'ONU en donne une pour la mission, et seulement en temps réel. Par tableaux, elle retire encore des forces à l'adversaire.
+- Par tableaux, l'escorte retire encore des forces à l'adversaire, et n'y prend aucun dégât.
 - Les adversaires ne coordonnent pas encore l'arrivée de leurs salves, et l'escorte ne règle pas les siennes sur les nôtres.
 - Tant que l'adversaire nous suit, ses tourelles ne visent que nous ; seules ses salves se partagent entre nous et les cargos.
 - Les armes ne tirent pas encore sur la batterie : seuls les capteurs en dépendent.
