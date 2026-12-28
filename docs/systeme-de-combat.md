@@ -13,6 +13,7 @@ Ces sections décrivent le jeu tel qu'il est. Les règles vivent dans une seule 
 | Élan, capteurs, solution de tir, leurres, plusieurs adversaires (2, 3, 4, 11) | [Combat spatial](combat-spatial.md) |
 | Fabrication des missiles et des drones (4.3, 6.1, 19) | [Armurerie](armurerie.md) |
 | Qui nous voit, pourquoi il vient, comment l'éviter | [Avant un combat](approches.md) |
+| Qui est à son pupitre quand le combat commence, et l'ordre « aux postes de combat » | [Aux postes de combat](postes_de_combat.md) |
 | Tirs qui arrivent des jours plus tard | [Tirs lointains](tirs-lointains.md) |
 | Parois, plaques, matériaux (17.1) | [Catalogue des pièces](pieces.md) |
 | Corps, lésions, soins (18) | [Santé](sante.md) |

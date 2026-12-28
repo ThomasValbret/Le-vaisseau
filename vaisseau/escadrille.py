@@ -678,7 +678,7 @@ class Escadrille:
         from .espace import Salve
         self._salves_drones = getattr(self, "_salves_drones", 0) + 1
         s = Salve(f"D{self._salves_drones}", "nous", self._groupe_de[id(p)], {missile: 1}, "croisiere", self.chances()["missile"], 1)
-        s.adv = self._a
+        s.adv, s.sciemment = self._a, self._sciemment(self._a)
         self.salves.append(s)
         self._noter(f"{p.nom} tire : {MISSILES[missile]['nom']}.")
 

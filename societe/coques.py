@@ -37,6 +37,7 @@ AGE_MAX = 30 * 12                # mois : le plus vieux que l'on trouve encore e
 OUBLI, MEMOIRE = 2, 8           # mois à quai avant de sortir du registre ; faits que garde un vaisseau
 RADOUB, MORT = 700, 120          # état sous lequel le port le répare ; sous lequel il ne rentre plus
 AFFRETER = .85                   # chance qu'un voyage prenne un vaisseau déjà au port plutôt qu'un inconnu
+AVEC_NOUS = "nous"               # champ « avec » d'un voyage : il accompagne le vaisseau du joueur, voir chantier/escortes.py
 SEUL = 85                        # automatisation à partir de laquelle plus personne n'est à bord
 
 # Ce qui peut arriver. Leçon : l'axe que la refonte suivante renforce, et de combien. Gênant : le propriétaire préfère le taire.
@@ -332,7 +333,7 @@ def _au_port(s, mois, r, c):
 def avancer(s, m):
     """Le mois passe pour tous. Ce qui arrive à l'un dépend de sa route, de son état, de son passé et de ce que font les autres."""
     mois, r, coques = m["mois"], Random(f"coques|{s['graine']}|{m['mois']}"), s.setdefault("coques", {})
-    routes = {n["coque"]: n for n in s["navires"] if n.get("coque") in coques}
+    routes = {n["coque"]: n for n in s["navires"] if n.get("coque") in coques and n.get("avec") != AVEC_NOUS}      # ce qui arrive à nos compagnons, nous le vivons avec eux
     dehors = [coques[k] for k in routes]
     courses, patrouilles, perdus = [c for c in dehors if c["metier"] == "rodeur"], [c for c in dehors if c["metier"] == "patrouille"], []
     for c in list(coques.values()):

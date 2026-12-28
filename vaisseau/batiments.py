@@ -1,7 +1,8 @@
 """Un vaisseau en bataille : ami, ennemi ou neutre, c'est le même objet, sous les mêmes lois.
 
 Deux vaisseaux ne portent pas forcément les mêmes armes, les mêmes capteurs, ni les mêmes liaisons : c'est leur gabarit qui le
-dit. Leur camp, lui, ne change rien à la physique ; il décide seulement sur qui ils tirent.
+dit. Leur camp, lui, ne change rien à la physique ; il décide seulement sur qui ils tirent, et il peut changer en route : on
+peut tirer sur un ami, et s'en faire un ennemi de plus.
 
 gabarit(x) rend la description complète d'un vaisseau. x : un nom connu, ou un dictionnaire partiel, par exemple celui d'un
 vaisseau fabriqué ailleurs. Les champs, et ce qu'ils valent quand on n'en dit rien, sont dans ORDINAIRE.
@@ -12,6 +13,8 @@ from math import hypot, sqrt
 from .moteur import ECHELLE, OrdreInvalide
 
 NOUS, EUX, NEUTRE = "nous", "eux", "neutre"
+OFFENSES = "offenses"                    # ceux sur qui nous avons tiré sciemment : ils sont contre nous, sans être pour autant avec eux
+CONTRE_NOUS = (EUX, OFFENSES)
 EN_FACE = 8                              # adversaires au plus dans une bataille
 LETTRES = "EFGHIJKLMNPQRTUW"             # E tire les salves E1, E2… ; V, D, S et C désignent déjà nos salves, nos drones, nos sosies, nos cargos
 
@@ -25,6 +28,7 @@ ORDINAIRE = {
     "chiffre": "livre_codes", "perce": 200,   # ce qui protège ses messages ; ce qu'il sait lire de ceux des autres, sur 1000
     "ia": 200,                           # ce que vaut sa machine pour trier les leurres
     "ruse": 0,                           # chance, sur 1000, qu'il réponde par un mensonge quand on lui demande qui il est
+    "su": None,                          # ce que le bord savait de lui avant la bataille, une clé de SU ; None : ce que dit D_ORDINAIRE pour son camp
 }
 
 # Ce que les adversaires de combat.py ont pour se parler, et pour écouter. blindage et fiche sont dans espace.py.
@@ -56,6 +60,27 @@ GABARITS = {
               "fiche": {"masse": 8000, "acc": .5, "missiles": 0, "tubes": 0, "recharge": 320, "contre": 0, "canaux": 0, "rapprochee": 0, "montures": (), "cap": "place"},
               "blindage": 4000, "yeux": ("veille_froide", "radar_veille"), "ombres": (), "ondes": ("poste_radio",), "perce": 0, "ia": 0},      # sa charge pend hors de la coque, sans cloison ni doublure : un missile qui touche l'arrête
 }
+
+
+# Ce que l'on peut savoir de quelqu'un avant que le feu s'ouvre : (avis, ce qu'il vaut, d'où on le tient). Il ne dépend jamais de qui d'autre est là.
+SU = {
+    "hostile": ("hostile", ECHELLE, "annoncé avant le branle-bas"),
+    "poursuivant": ("presume_hostile", 640, "il a coupé notre route"),        # un peu moins que l'étude d'une coque, voir identification.ETUDIE
+    "inconnu": ("inconnu", 0, "rien encore"),
+    "neutre": ("neutre", ECHELLE, "nous le connaissions"),
+    "ami": ("ami", ECHELLE, "parti avec nous"),
+}
+D_ORDINAIRE = {EUX: "hostile", NOUS: "ami", NEUTRE: "inconnu"}
+
+
+def s_opposent(a, b):
+    """Ces deux vaisseaux se tireraient-ils dessus ?"""
+    return a.camp != b.camp and NEUTRE not in (a.camp, b.camp)
+
+
+def inconnu(x, su="inconnu"):
+    """Le même vaisseau, dont le bord ne sait rien d'avance, ou seulement cela."""
+    return {**gabarit(x), "su": su}
 
 
 def connus():
@@ -96,10 +121,12 @@ class Batiment:
 
     def __init__(self, n=0, suit=None, camp=EUX):
         self.n, self.id, self.suit, self.camp = n, LETTRES[n], suit, camp      # suit : son meneur, s'il en a un
+        self.origine = camp                      # avant que nous ayons tiré dessus
         self.fin = None                          # comment il est sorti du combat
         self.gabarit = None
-        # Ce que nous croyons de lui, voir identification.py. Dans un duel, on sait à qui l'on a affaire.
-        self.apercu, self.avis, self.confiance, self.source = True, "hostile", ECHELLE, "annoncé avant le branle-bas"
+        # Ce que nous croyons de lui, voir identification.py. Au départ : ce que l'on savait déjà, voir savoir_d_avance.
+        self.apercu = True
+        self.avis, self.confiance, self.source = SU["inconnu"]
         self.dossier, self.demandes = 0, {}      # ce que l'on a appris de sa coque, sur 1000 ; {voie: seconde où on l'a interrogé}
         self.ouvert_le_feu = False
         # Ce qu'il sait des autres camps, et ce qu'il compte faire, voir melee.py.
@@ -114,6 +141,20 @@ class Batiment:
     y = property(lambda self: self.eux.y)
     vx = property(lambda self: self.eux.vx)
     vy = property(lambda self: self.eux.vy)
+
+    @property
+    def contre_nous(self):
+        return self.camp in CONTRE_NOUS
+
+    @property
+    def arme(self):
+        """A-t-il de quoi se battre ?"""
+        return bool(self.montures_lui or self.tubes_lui and self.f["missiles"])
+
+    def savoir_d_avance(self):
+        """Ce que le bord sait de lui avant la bataille. Son nom, s'il l'avait reconnu ; sinon il reste à étudier."""
+        self.avis, self.confiance, self.source = SU[self.gabarit["su"] or D_ORDINAIRE[self.camp]]
+        self.dossier = ECHELLE if self.confiance == ECHELLE else 0
 
     tranche = ECHELLE                            # part des coups à vue qu'il prend, sur 1000, selon ce qu'il montre de lui
 

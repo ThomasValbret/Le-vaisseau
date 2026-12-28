@@ -309,17 +309,16 @@ class Dossier(unittest.TestCase):
     def test_l_escorte_allege_le_combat(self):
         for escorte, attendu in ((0, 2), (1, 1), (3, 0)):
             c = carriere()
-            m = {"niveau": 1, "type": "otages", "escorte": escorte}
-            c.mission = {"contenu": m}
-            vus = []
+            c.mission = {"contenu": {"niveau": 1, "type": "otages", "escorte": escorte}, "duree": 60, "jours": 0}
+            vus, engager = [], campagne.engager
 
             class Fin(Exception):
                 pass
 
-            def engager(c, adversaire, lire, renfort=0, **_):
-                vus.append(renfort)
+            def espion(*a, **o):
+                vus.append(engager(*a, **o).renfort)
                 raise Fin
-            with patch.object(campagne, "objectif", lambda *_: {"combat": "percer", "texte": "x"}), patch.object(campagne, "engager", engager), patch.object(Carriere, "etape", lambda _: {"force": 2}):
+            with patch.object(campagne, "objectif", lambda *_: {"combat": "percer", "texte": "x"}), patch.object(campagne, "engager", espion), patch.object(Carriere, "etape", lambda _: {"force": 2}):
                 self.assertRaises(Fin, campagne.tour, c, "1", None, lambda _: None)
             self.assertEqual(vus, [attendu])
 

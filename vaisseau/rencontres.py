@@ -9,6 +9,7 @@ from random import Random
 from chantier import allegeance as A
 from chantier import chantier_naval as N
 from chantier import contenu as C
+from chantier import escortes as EC
 from objets import detection as D
 from societe import coques as Q
 from societe.catalogue import FACTION, LIEUX, org
@@ -117,6 +118,15 @@ def montrer(c, id_):
     return _montrer(c, c.societe["coques"][id_])
 
 
+def notre_escorte(c):
+    """Ceux qui voyagent avec nous, tels qu'ils sont ce jour-là, usure et blessures comprises. Voir chantier/escortes.py."""
+    r = []
+    for q in EC.compagnons(c):
+        d = _montrer(c, q)
+        r.append({**d, "su": "ami", "fiche": {**d["fiche"], "cap": "place"}})      # il garde sa place à nos côtés au lieu d'aller au contact
+    return tuple(r)
+
+
 def face_a(c, genre, sauf=()):
     """Pour une scène d'essai : un vaisseau du monde qui conviendrait, sans chercher d'où il vient. En voyage, voir chantier/approches.py."""
     q = choisir(c, METIERS[genre], sauf) or (None if sauf else _inconnu(c))
@@ -196,7 +206,11 @@ def solder(c, combat):
     """Après la bataille, chacun repart avec ce qu'on lui a fait : son état, une ligne d'histoire, ou sa perte."""
     for a in getattr(combat, "batiments", None) or [combat]:
         q = c.societe.get("coques", {}).get(a.gabarit.get("coque"))
-        issue = a.fin or combat.fin
+        issue, allie = a.fin or combat.fin, getattr(a, "origine", "eux") == "nous"
         if not q or getattr(a, "camp", "eux") == "neutre" and a.ennemi == ECHELLE:      # un passant que rien n'a touché n'a rien à raconter
             continue
-        N.rendre(c.societe, c.bord.monde, q, c.monde["mois"], SOUVENIRS.get(issue, "un combat"), etat=q["etat"] * a.ennemi // ECHELLE, fin="detruit" if a.fin == "detruit" else None)
+        trahi = allie and a in getattr(combat, "offenses", ())
+        souvenir = "elle lui a tiré dessus" if trahi else "il s'est battu à ses côtés" if allie and issue != "detruit" else SOUVENIRS.get(issue, "un combat")
+        if trahi:
+            EC.quitter(c, q["id"])
+        N.rendre(c.societe, c.bord.monde, q, c.monde["mois"], souvenir, etat=q["etat"] * a.ennemi // ECHELLE, fin="detruit" if a.fin == "detruit" else None)

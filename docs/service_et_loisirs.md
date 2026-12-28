@@ -1,6 +1,6 @@
 # Quarts, repos, loisirs et présence du capitaine
 
-Complète [La vie à bord](vie_a_bord.md) et [Effectifs et justice](effectifs_et_justice.md). Tout ce qui suit est jouable, dans `chantier/service.py` et `chantier/presence.py`.
+Complète [La vie à bord](vie_a_bord.md) et [Effectifs et justice](effectifs_et_justice.md). Pour l'alerte et les exercices : [Aux postes de combat](postes_de_combat.md). Tout ce qui suit est jouable, dans `chantier/service.py` et `chantier/presence.py`.
 
 ## 1. L'effectif donne le quart
 

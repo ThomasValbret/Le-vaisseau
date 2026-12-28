@@ -275,7 +275,7 @@ class NotreVaisseau(unittest.TestCase):
         b = passif(bataille("suiveur"))
         e, f = b.adversaires
         b._designer(e)
-        b._notre_coup = lambda: b._designer(f)
+        b._notre_coup = lambda *_: b._designer(f)
         b._reussit = lambda *a: True
         b._eclater = lambda m, elan, *a: (1, elan, 0)
         s = E.Salve("V1", "nous", b.eux, {"penetrant": 4}, "croisiere", 900, 4)
@@ -323,11 +323,12 @@ class Convoi(unittest.TestCase):
         b._juger()
         self.assertEqual((c.fin, b.cargos, b.fin), ("detruit", 1, None))
 
-    def test_on_ne_vise_pas_les_siens(self):
+    def test_les_officiers_ne_tirent_pas_d_eux_memes_sur_les_notres(self):
         b = bataille(cargos=2)
         self.assertNotIn("C1", [x["id"] for x in b.tableau()["adverses"]])
-        with self.assertRaisesRegex(OrdreInvalide, "des nôtres"):
-            b.forcer("tir", {"viser": "C1"})
+        b.forcer("tir", {"viser": "C1"})             # les armes, elles, le peuvent
+        self.assertIs(b.vise, b.convoi[0])
+        self.assertFalse(b._tirable(b.vise))
 
     def test_s_ils_nous_perdent_ils_se_rabattent_sur_les_cargos(self):
         b = bataille(cargos=2)
@@ -339,7 +340,7 @@ class Convoi(unittest.TestCase):
     def test_le_convoi_garde_ses_noms_au_milieu_des_inconnus(self):
         b = bataille(cargos=2, allies=("escorteur",), neutres=("marchand",))
         self.assertEqual([(c.id, c.avis) for c in b.convoi], [("C1", "ami"), ("C2", "ami")])
-        self.assertEqual({a.avis for a in b.batiments if a not in b.convoi}, {"inconnu"})
+        self.assertEqual([a.avis for a in b.batiments if a not in b.convoi], ["hostile", "ami", "inconnu"])
         E.derouler(b)
         self.assertTrue(b.fin)
 

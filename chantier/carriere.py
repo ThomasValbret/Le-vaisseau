@@ -17,6 +17,7 @@ from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS
 from technologies.partie import REVELATIONS
 
 from . import eau as EAU
+from . import escortes as EC
 from . import allegeance as A
 from . import bord3d as B3
 from . import infirmerie as INF
@@ -269,6 +270,7 @@ class Carriere:
         IV.journee(self)
         INS.jour(self)
         CV.jour(self)
+        EC.jour(self)
         TI.jour(self)
         TR.jour(self)
         AP.jour(self)
@@ -1335,6 +1337,7 @@ class Carriere:
         if "fait" in m:
             H.fait(self.monde, m["fait"])["porte"] = True
         self.noter(f"Départ de {m['de']} vers {m['vers']} : {m['titre']}.")
+        EC.partir(self)
         G.depart(self)
         SE.repartir(self)
         self._avancer()
@@ -1624,6 +1627,7 @@ class Carriere:
             self.noter(f"Amarré à quai : {F.nom(modele).lower()}. Il est à vous, et il y a de quoi réparer.")
         eclat = self.mission.get("eclat") and not retenue and m.get("niveau", self.rang) >= self.rang - 1  # un exploit trop facile ne compte plus
         self.mission = None
+        EC.arriver(self, m["vers"])
         self.vie.pop("route", None)
         self.vie.pop("g_valides", None)
         self.vie.pop("corps_g", None)

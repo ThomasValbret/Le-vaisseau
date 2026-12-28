@@ -147,13 +147,15 @@ def nous(c):
 
 def cible(c, n, jour):
     """(place, vitesse) du navire n ce jour-là, en m et m/s."""
-    return _m(N.situer(n, R.mois_du_jour(c.societe, jour))), _elan(lambda d: N.situer(n, R.mois_du_jour(c.societe, jour + d)))
+    return _m(CA.situer(c, n, R.mois_du_jour(c.societe, jour))), _elan(lambda d: CA.situer(c, n, R.mois_du_jour(c.societe, jour + d)))
 
 
 def _navire(c, id_):
     n = next((n for n in trafic.en_route(c.societe, c.monde, R.mois_du_jour(c.societe, c.jour)) if n["id"].lower() == id_.lower()), None)
     if not n or not any(x["id"] == n["id"] for x in CA.carte(c)["navires"]):
         raise Interdit("Nous ne savons pas où est ce vaisseau. Tapez carte.")
+    if n.get("avec") == Q.AVEC_NOUS:
+        raise Interdit("Il est à côté de nous : à cette distance, on tire à vue, pas pour dans plusieurs jours.")
     return n
 
 
