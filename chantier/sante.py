@@ -1214,12 +1214,26 @@ def declarer_deces(c, nom, cause):
     return True
 
 
-def avancer(c, minutes=1, *, avant_minute=None):
+def avancer(c, minutes=1, *, avant_minute=None, debut_bord=None):
     """Avance les corps. Le bord peut injecter une exposition simultanée avant chaque minute."""
     if isinstance(minutes, bool) or not isinstance(minutes, int) or minutes < 0:
         raise ValueError("La durée doit être un nombre entier de minutes positif ou nul.")
     avant = {nom: len(p["journal"]) for nom, p in _etat(c)["gens"].items()}
-    if avant_minute is None:
+    if debut_bord is not None:
+        # Le corps possède un curseur d’intégration, pas une horloge qui
+        # s’ajoute à celle du jeu. Rattraper une entrée ancienne sans rejouer.
+        avancer_jusqua_bord(c,debut_bord)
+        if avant_minute is None:
+            for nom,p in list(_etat(c)["gens"].items()):
+                if not p.get("hors_bord") and p["minute"]<debut_bord+minutes:
+                    _jusqua(c,nom,p,debut_bord+minutes)
+        else:
+            for i in range(minutes):
+                avant_minute(i)
+                for nom,p in sorted(_etat(c)["gens"].items()):
+                    if not p.get("hors_bord") and p["minute"]<debut_bord+i+1:
+                        _jusqua(c,nom,p,debut_bord+i+1)
+    elif avant_minute is None:
         for nom, p in _etat(c)["gens"].items():
             if not p.get("hors_bord"):
                 _jusqua(c, nom, p, p["minute"] + minutes)
@@ -1234,7 +1248,7 @@ def avancer(c, minutes=1, *, avant_minute=None):
     return [
         json.loads(json.dumps(e))
         for nom, p in _etat(c)["gens"].items()
-        for e in p["journal"][avant[nom]:]
+        for e in p["journal"][avant.get(nom,0):]
     ]
 
 
@@ -1375,8 +1389,21 @@ def assister_cicatrisation(c, nom, jours):
 
 
 def avancer_jusqua_bord(c, minute):
-    """Rattrape une escale sans rejouer les minutes déjà vécues."""
-    for nom, p in ((c.vie.get("sante") or {}).get("gens") or {}).items():
+    """Rattrape l’horloge de carrière, en respectant les échéances de naissance.
+    Une naissance dans un jour sauté ne décale pas l’âge ni le corps du bébé
+    à la fin du jour. Les nouveaux corps vivent le reliquat de ce même jour.
+    """
+    from . import familles as FAM
+    dates=sorted({g["fin_travail"] for g in FAM.lire(c).get("grossesses",{}).values()
+                  if g.get("etat")=="travail" and g["fin_travail"]<=minute})
+    for date in dates:
+        _rattraper_corps(c,date)
+        FAM.actualiser_travail(c,minute=date)
+    _rattraper_corps(c,minute)
+
+
+def _rattraper_corps(c, minute):
+    for nom, p in list(((c.vie.get("sante") or {}).get("gens") or {}).items()):
         if not p.get("hors_bord") and p["minute"] < minute:
             debut = p["minute"]
             if not p["decede"] and ("quarts" in c.vie or "sommeil" in p):
@@ -1404,8 +1431,8 @@ def avancer_nuit_si_besoin(c):
     gens = etat.get("gens") or {}
     if not gens:
         return
-    q = c.vie.get("quarts") or {}
-    avancer_jusqua_bord(c, (c.jour - 1) * JOUR + int(q.get("minute", 0)))
+    from . import intendance as INT
+    avancer_jusqua_bord(c, INT.minute(c))
 
 
 # ---------------------------------------------------------------------------

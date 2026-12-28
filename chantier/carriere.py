@@ -242,7 +242,7 @@ class Carriere:
         self.jour += 1
         CO.recevoir(self)     # un saut d'un jour laisse à toutes les réponses le temps de revenir
         from . import sante as SA, hygiene as HY
-        SA.avancer_jusqua_bord(self, (self.jour - 1) * 1440 + int((self.vie.get("quarts") or {}).get("minute", 0)) % 1440)
+        SA.avancer_jusqua_bord(self, INT.minute(self))
         if "hygiene" in self.vie and not self.mission:
             HY.journee(self, self.jour - 1, EAU.etat(self).get("confort", 1) if EAU.actif(self) else 1)
         if AME.actifs(self.vaisseau) != self.vaisseau.servent:  # une machine posée, cassée ou réparée
@@ -1415,13 +1415,16 @@ class Carriere:
 
         return [(c, obstacle(c)) for c in self.etape()["choix"] if c.get("si") in (None, *self.drapeaux)]
 
-    def _route(self, jours):
+    def _route(self, jours, *, temps_continu=False):
         while jours > 0:
             jours -= 1
             self._un_jour()
             self.mission["jours"] += 1
             PR.surveiller(self)
-            jours += self.mission.pop("retard", 0)  # un moteur a faibli en route
+            retard=self.mission.pop("retard",0)
+            # Un retard change la prévision, jamais le temps réellement joué.
+            # Seule la route abstraite historique doit simuler les jours en plus.
+            if not temps_continu:jours += retard
             self._travailler(HEURES_ROUTE, True)
             self._rechercher(HEURES_ROUTE)
             V.journee(self)

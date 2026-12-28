@@ -4,7 +4,7 @@ Les coefficients de risque et les courbes interpolées sont des modèles réduit
 from math import exp
 from .histoire import tirage
 from . import sante as SA, physiologie as PH, personnes as PE
-from . import genetique as GEN, endocrinologie as END
+from . import genetique as GEN, endocrinologie as END, intendance as INT
 
 JOUR=1440
 AN=365.25
@@ -25,7 +25,7 @@ def lire(c):return c.vie.get("familles") or {}
 def etat(c):return c.vie.setdefault("familles",{"version":1,"profils":{},"grossesses":{},"enfants":{},"historique":[],"dernier_jour":c.jour-1,"suite":0})
 def enfants(c):return lire(c).get("enfants",{})
 def presents(c):return {n:e for n,e in enfants(c).items() if e["a_bord"] and not e.get("decede")}
-def age(c,e):return max(0.,(c.jour-e["jour_naissance"])/AN)
+def age(c,e):return max(0.,(INT.minute(c)-e.get("minute_naissance",(e["jour_naissance"]-1)*JOUR))/(AN*JOUR))
 def adultes(c):return {c.capitaine["nom"]:c.capitaine,**c.equipage}
 def apte(c,n):
     f=adultes(c).get(n)
@@ -62,11 +62,13 @@ def profil(c,n):
         p["anatomie_reproductive"]=list(ORGANES.get(e[n]["type"],()))
         p.setdefault("groupe_sanguin",groupe(e[n]["genome"]))
     return e[n]
+def postpartum_actif(c,r):
+    return INT.minute(c)<r.get("postpartum_minute",(r.get("postpartum",0)-1)*JOUR)
 def fertilite(c,n):
     if not apte(c,n):return 0.
     r=profil(c,n);a=c.age(adultes(c)[n]);p=SA.corps(c,n)
     if r["type"]=="ovocytaire":
-        if a>=r["menopause"] or c.jour<r["postpartum"] or n in etat(c)["grossesses"]:return 0.
+        if a>=r["menopause"] or postpartum_actif(c,r) or n in etat(c)["grossesses"]:return 0.
         facteur=interpole(a,((18,.85),(25,1),(32,.9),(35,.65),(40,.3),(45,.045),(r["menopause"],0)))
     elif r["type"]=="spermatique":facteur=max(.12,1-max(0,a-35)*.012)
     else:return 0.
@@ -89,7 +91,7 @@ def accord(c,n,autre):
     if not apte(c,n):return False
     from . import service as SE
     r=profil(c,n);f=adultes(c)[n]
-    if f.get("refus_intimite") or r.get("refus") or c.jour<r["postpartum"] or travail(c,n):return False
+    if f.get("refus_intimite") or r.get("refus") or postpartum_actif(c,r) or travail(c,n):return False
     if n==c.capitaine["nom"] or autre==c.capitaine["nom"]:return False
     if n in c.postes.values() and autre in c.equipage and c.equipage[autre]["specialite"]==f["specialite"]:return False
     p=SA.corps(c,n) or {}
@@ -104,7 +106,8 @@ def debut_grossesse(c,mere,pere):
     e=etat(c)
     if mere in e["grossesses"]:return False
     e["suite"]+=1;cle="naissance-"+str(e["suite"])
-    p=SA.corps(c,mere) or SA.initialiser(c,mere,(c.jour-1)*JOUR)
+    p=SA.corps(c,mere) or SA.initialiser(c,mere,INT.minute(c))
+    p["genome"]=r["genome"]
     PH.initialiser(p,c.age(adultes(c)[mere]),graine=c.graine,nom=mere)
     foetus=creer_foetus(c,cle,mere,pere,r,s)
     terme=245+_t(c,cle,"terme")%36 if len(foetus)==1 else 224+_t(c,cle,"terme")%31 if len(foetus)==2 else 196+_t(c,cle,"terme")%29
@@ -167,34 +170,38 @@ def _besoins_grossesse(c,n):
     if j>=84:return {"energie":.15,"proteines":.18,"fer":.45,"folates":.35,"eau":.15}
     if j>=0:return {"fer":.3,"folates":.35}
     r=lire(c).get("profils",{}).get(n,{})
-    return {"energie":.15,"proteines":.15,"fer":.2} if c.jour<r.get("postpartum",0) else {}
-def fin(c,g,issue):
+    return {"energie":.15,"proteines":.15,"fer":.2} if postpartum_actif(c,r) else {}
+def fin(c,g,issue,minute=None):
+    minute=INT.minute(c) if minute is None else minute
     e=etat(c);m=g["mere"];delai=42 if issue=="naissance" else 14
-    e["profils"][m]["postpartum"]=c.jour+delai
-    e["historique"].append({"jour":c.jour,"type":issue,"mere":m,"id":g["id"]})
+    jour=minute//JOUR+1
+    e["profils"][m]["postpartum"]=jour+delai
+    e["profils"][m]["postpartum_minute"]=minute+delai*JOUR
+    e["historique"].append({"jour":jour,"minute":minute,"type":issue,"mere":m,"id":g["id"]})
     e["grossesses"].pop(m,None)
     p=SA.corps(c,m)
     if p:
         p.pop("grossesse_physio",None)
-        p["postpartum_jusqua"]=(c.jour+delai-1)*JOUR
+        p["postpartum_jusqua"]=minute+delai*JOUR
 def case(c,n):
     q=(c.vie.get("quarts") or {}).get("gens",{})
     if n in q:return list(q[n]["case"])
     return next((list(k) for k,t in c.vaisseau.tuiles() if t["type"] in ("cabine","couchette","medical")),None)
-def naissance(c,g):
-    noms=[_naissance(c,g,x) for x in foetus_de(c,g) if x["vivant"]]
-    fin(c,g,"naissance" if noms else "perte_grossesse")
+def naissance(c,g,minute=None):
+    minute=INT.minute(c) if minute is None else minute
+    noms=[_naissance(c,g,x,minute) for x in foetus_de(c,g) if x["vivant"]]
+    fin(c,g,"naissance" if noms else "perte_grossesse",minute)
     return noms[0] if noms else None
-def _naissance(c,g,x):
-    e=etat(c);m=g["mere"];p=SA.corps(c,m);j=c.jour-g["debut"]
+def _naissance(c,g,x,minute):
+    e=etat(c);m=g["mere"];p=SA.corps(c,m);jour=minute//JOUR+1;j=jour-g["debut"]
     nom=c._nom_libre(x["id"])
     a=max(.4,min(4.5,3.3*x["croissance"]*borne((j-140)/126,.15,1.05)/(1+.16*(len(foetus_de(c,g))-1))))
-    n={"id":x["id"],"gestation_id":g["id"],"zygotie":x["zygote"],"placenta":x["placenta"],"nom":nom,"parents":[m,g["pere"]],"jour_naissance":c.jour,"naissance":c.annee(),
+    n={"id":x["id"],"gestation_id":g["id"],"zygotie":x["zygote"],"placenta":x["placenta"],"nom":nom,"parents":[m,g["pere"]],"jour_naissance":jour,"minute_naissance":minute,"naissance":c.annee(),
        "a_bord":True,"decede":False,"case":case(c,m),"genre":"femme" if x["genome"]["chromosomes"]=="XX" else "homme",
        "genome":x["genome"],"taille_m":.50*borne(a/3.3,.6,1.1)**.33,"croissance":x["croissance"],
        "apprentissage":dict.fromkeys(("motricite","langage","social","lecture","calcul","sciences","technique"),0.),
-       "heures_soins":0.,"heures_etude":0.,"aidants":[],"enseignement":True,"jour_maj":c.jour}
-    corps=SA.initialiser(c,nom,p["minute"],masse_kg=a,constitution=round(350+300*_u(c,x["id"],"constitution")))
+       "heures_soins":0.,"heures_etude":0.,"aidants":[],"enseignement":True,"jour_maj":jour}
+    corps=SA.initialiser(c,nom,minute,masse_kg=a,constitution=round(350+300*_u(c,x["id"],"constitution")))
     corps["naissance_bord"]=True;corps["groupe_sanguin"]=groupe(n["genome"]);corps["hors_bord"]=False
     corps["genome"]=n["genome"]
     corps["anatomie_reproductive"]=list(ORGANES["ovocytaire" if n["genre"]=="femme" else "spermatique"])
@@ -216,7 +223,7 @@ def gestation(c,g):
     if m not in adultes(c):
         fin(c,g,"suivi_hors_bord");return
     if g["etat"]=="travail":
-        actualiser_travail(c)
+        actualiser_travail(c,minute=INT.minute(c))
         return
     j=c.jour-g["debut"]
     if j<=0:return
@@ -255,26 +262,29 @@ def gestation(c,g):
     if c.jour>=g["terme"]:
         if j<154:
             fin(c,g,"perte_grossesse");return
-        g.update(etat="travail",debut_travail=p["minute"],fin_travail=p["minute"]+240+_t(c,g["id"],"travail")%841,demande_soin=True)
+        minute=INT.minute(c)
+        g.update(etat="travail",debut_travail=minute,fin_travail=minute+240+_t(c,g["id"],"travail")%841,demande_soin=True)
         p["grossesse_physio"]["travail"]=True
 
 def travail(c,n):
     return lire(c).get("grossesses",{}).get(n,{}).get("etat")=="travail"
 
-def actualiser_travail(c):
-    # Appelé après la progression des corps : on ne modifie pas la collection
-    # des corps pendant leur itération. Un jour sauté rejoint la même échéance.
+def actualiser_travail(c,*,minute=None):
+    # En jeu le pilote fournit toujours la minute absolue réellement atteinte.
+    # L’API historique sans argument reste utilisable par les essais isolés
+    # qui avancent explicitement le corps, sans moteur de carrière actif.
     for g in list(lire(c).get("grossesses",{}).values()):
         if g["etat"]!="travail":continue
         m=g["mere"];p=SA.corps(c,m)
         if not p or p["decede"]:
             fin(c,g,"perte_grossesse");continue
-        if p["minute"]<g["fin_travail"]:continue
+        atteint=p["minute"] if minute is None else minute
+        if atteint<g["fin_travail"] or p["minute"]<g["fin_travail"]:continue
         visite=g.get("examen")
         aide=bool(visite and visite.get("minute",0)>=g["debut_travail"] and c.vaisseau.nombre("medical"))
         if _u(c,g["id"],"hemorragie")<(.012 if aide else .035)*(1+.5*(len(foetus_de(c,g))-1)):
             SA.traumatisme(c,m,"uterus","contondant",500,"organe",p["minute"],etiologie="hemorragie_postpartum")
-        naissance(c,g)
+        naissance(c,g,minute=g["fin_travail"])
 def temps_libre(c,n):
     from . import service as SE
     e=etat(c)

@@ -12,6 +12,7 @@ def calculer(c,n,r,p,age,g=None,allaitement=False):
     GnRH modulée par énergie/stress, FSH/LH par stéroïdes/inhibine,
     rétroaction positive préovulatoire, hCG puis relais placentaire.
     """
+    from . import intendance as INT
     p=p or {}
     nutrition=borne(p.get("nutrition",1000)/1000)
     stress=borne(p.get("stress",0)/1000)
@@ -40,7 +41,7 @@ def calculer(c,n,r,p,age,g=None,allaitement=False):
                 fsh=.03,lh=.03,inhibine=.5,prolactine=.3+1.3*borne(j/266),
                 ocytocine=1.8 if g.get("etat")=="travail" else .15,endometre=1.)
             a["gnrh"]*=.08
-        elif allaitement or c.jour<r.get("postpartum",0):
+        elif allaitement or INT.minute(c)<r.get("postpartum_minute",(r.get("postpartum",0)-1)*1440):
             a.update(phase="postpartum",prolactine=1.5 if allaitement else .35,
                      ocytocine=.8 if allaitement else .15,fsh=.18*commande,lh=.12*commande)
             a["gnrh"]*=.25 if allaitement else .5
