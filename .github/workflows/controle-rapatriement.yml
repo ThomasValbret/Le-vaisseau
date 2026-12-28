@@ -1,4 +1,4 @@
-name: Diagnostic du rapatriement
+name: Reconciliation et validation du rapatriement
 on:
   push:
     branches: [integration/controle-rapatriement-20261228]
@@ -6,20 +6,26 @@ on:
 permissions:
   contents: read
 jobs:
-  conflits:
+  preparer:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.fusion.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          persist-credentials: false
-      - name: Fusion temporaire et différences des conflits
+      - name: Fusion bornee aux quatre conflits observes
+        id: fusion
         shell: bash
         run: |
           set -euo pipefail
           BASE=2c8c8e8bdd7d8ca3315fa384b6032c83c4362d24
           SANTE=08c4ddfa13fe08243cf65d2b92f93c3fc94dd8d0
+          CIBLE=refs/heads/integration/sante-reconciliee-20261228
+          test -z "$(git ls-remote origin "$CIBLE")"
           git config user.name 'Integration QA'
           git config user.email 'integration-qa@users.noreply.github.com'
           git fetch origin "$SANTE"
@@ -28,14 +34,105 @@ jobs:
           git merge --no-commit --no-ff "$SANTE"
           rc=$?
           set -e
-          echo "MERGE_EXIT=$rc"
-          echo '=== FICHIERS EN CONFLIT ==='
-          git diff --name-only --diff-filter=U
-          echo '=== CONFLITS COMPLETS ==='
-          git diff --cc
-          echo '=== STATUT ==='
-          git status --short
-          test "$rc" -le 1
-          git merge --abort
-          echo '=== BASE ET SOURCE FIGEES ==='
-          git show -s --format='%H %cI %s' "$BASE" "$SANTE"
+          test "$rc" = 1
+          python3 - <<'PY'
+          import pathlib, re, subprocess
+          source = '08c4ddfa13fe08243cf65d2b92f93c3fc94dd8d0'
+          expected = {'chantier/carriere.py': 1, 'chantier/quarts.py': 1, 'vaisseau/jeu.py': 2}
+          unmerged = set(subprocess.check_output(['git', 'diff', '--name-only', '--diff-filter=U'], text=True).splitlines())
+          assert unmerged == set(expected), unmerged
+          marker = re.compile(r'^<<<<<<< HEAD\n(.*?)^=======\n(.*?)^>>>>>>> ' + source + r'\n', re.M | re.S)
+          for name, count in expected.items():
+              p = pathlib.Path(name)
+              text = p.read_text()
+              matches = list(marker.finditer(text))
+              assert len(matches) == count, (name, len(matches))
+              def resolve(m):
+                  ours, theirs = m.groups()
+                  if name == 'chantier/carriere.py':
+                      assert 'CO.recevoir(self)' in ours and 'SA.avancer_jusqua_bord' in theirs
+                      return ours + theirs
+                  if name == 'chantier/quarts.py':
+                      assert 'if quoi == "poste":' in ours and 'AP.facteur' in theirs
+                      return theirs + ours
+                  if 'actions = {' in ours:
+                      assert '"alentours": self._alentours' in ours and '"medical": self._medical' in theirs
+                      return ours.replace('"commander": self._commander}', '"commander": self._commander, "medical": self._medical}')
+                  assert '"postes": {**BR.vue(c), "exercices": EX.vue(c)}' in ours
+                  assert '"infirmerie": MB.vue_bord(c)["infirmerie"]' in theirs
+                  return ours.replace('"infirmerie": INF.vue(c, plan)', '"infirmerie": MB.vue_bord(c)["infirmerie"], "medical": MB.vue_bord(c)')
+              result = marker.sub(resolve, text)
+              assert not re.search(r'^(<<<<<<<|=======|>>>>>>>)', result, re.M), name
+              p.write_text(result)
+              subprocess.run(['git', 'add', '--', name], check=True)
+              print('CONFLIT_RESOLU', name, count)
+          PY
+          git diff --cached --check
+          python3 -m compileall -q fiches chantier vaisseau societe technologies objets tests
+          git commit -m 'Reunir main 2c8c8e8 et sante 08c4ddf sans perdre les apports Claude' -m 'Radio differee et evolution du corps conservees ; aptitudes et procedures medicales avant les postes de combat ; actions alentours et medical reunies ; rapports medicaux filtres et postes visibles. Aucun test historique supprime ou assoupli. Validation CI distincte, pas de fusion dans main.'
+          SHA=$(git rev-parse HEAD)
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          git show -s --format='%H %T %P' HEAD
+          git diff --stat "$BASE" HEAD
+          git push origin "HEAD:$CIBLE"
+          git bundle create "$RUNNER_TEMP/rapatriement.bundle" --all HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-reconciliation
+          path: ${{ runner.temp }}/rapatriement.bundle
+          retention-days: 7
+  essais:
+    needs: preparer
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        lot: [0, 1, 2, 3, 4, 5]
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.preparer.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libfontconfig1 libdbus-1-3 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0
+      - run: python -m pip install -r requirements-desktop.txt
+      - name: Tous les fichiers du lot, journaux nominatifs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/rapatriement-logs"
+          export LOG_DIR="$RUNNER_TEMP/rapatriement-logs"
+          python - <<'PY'
+          import concurrent.futures, json, os, pathlib, subprocess, sys, time
+          paths = sorted(pathlib.Path('tests').glob('test_*.py'))
+          paths = [p for i, p in enumerate(paths) if i % 6 == ${{ matrix.lot }}]
+          def run(p):
+              start = time.monotonic()
+              log = pathlib.Path(os.environ['LOG_DIR']) / (p.stem + '.log')
+              with log.open('w') as stream:
+                  try:
+                      result = subprocess.run([sys.executable, '-m', 'unittest', '-v', str(p)], stdout=stream, stderr=subprocess.STDOUT, timeout=1800)
+                      code = result.returncode
+                  except subprocess.TimeoutExpired:
+                      code = 124
+              data = {'file': str(p), 'exit': code, 'seconds': round(time.monotonic()-start, 3)}
+              print(json.dumps(data), flush=True)
+              if code:
+                  print(log.read_text()[-16000:], flush=True)
+              return data
+          with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+              results = list(pool.map(run, paths))
+          (pathlib.Path(os.environ['LOG_DIR']) / 'resultats.json').write_text(json.dumps(results, indent=2))
+          sys.exit(int(any(r['exit'] for r in results)))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: validation-sante-lot-${{ matrix.lot }}
+          path: ${{ runner.temp }}/rapatriement-logs
+          retention-days: 7
