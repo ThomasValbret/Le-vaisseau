@@ -1,7 +1,7 @@
 """Aux postes de combat : un ordre de la vie du bord, que l'on donne quand on veut, ennemi ou pas.
 
 Rien ne change de règles quand il tombe. Chacun lâche ce qu'il faisait, s'habille s'il dormait, et marche jusqu'à son poste dans le vrai vaisseau.
-Tant qu'il tient, personne ne travaille, ne mange à table ni ne dort : le retard, la faim et la fatigue s'accumulent comme pour n'importe quel ordre.
+Tant qu'il tient, l'horaire ordinaire attend. Les interventions nécessaires au service (soins, secours, avaries) restent possibles ; les personnes y restent affectées et retournent au poste après leur mission.
 
 Un bord qui s'exerce s'habille et court plus vite. Un bord que l'on appelle pour rien, trop souvent, finit par traîner.
 Un engagement détaillé lit les occupants réels ; retards() reste réservé au modèle abstrait historique.
@@ -114,13 +114,16 @@ def attributions(c):
 
 def ordre(c, plan, nom, qui=None):
     """L'ordre qui envoie cette personne à son poste. La case ne change plus ensuite, même après minuit."""
-    k, poste, tuiles = (qui or attributions(c))[nom]
+    qui = affectations(c) if qui is None else qui
+    if nom not in qui:
+        raise Interdit("Cette personne n'est pas affectée aux postes de combat.")
+    k, poste, tuiles = qui[nom]
     cases = sorted(cases_pupitre(plan, k)) if k else plan.postes(tuiles)
     if k and not cases:
         cases = plan.postes(tuiles)  # point d’attente, jamais un pupitre opérationnel fictif
     if not cases:
         raise Interdit("Il n'y a nulle part où tenir ce poste.")
-    rang = [n for n, x in (qui or attributions(c)).items() if x[1] == poste].index(nom)
+    rang = [n for n, x in qui.items() if x[1] == poste].index(nom)
     return {"quoi": "poste", "reste": None, "case": list(cases[rang % len(cases)]), "pupitre": k, "poste": poste, "arrive": False}
 
 
@@ -179,7 +182,7 @@ def trajectoire_menacante(position, vitesse, rayon):
 
 def affectations(c):
     x = etat(c) or {}
-    return x.get("affectations") or attributions(c)
+    return x["affectations"] if "affectations" in x else attributions(c)
 
 
 def cases_pupitre(plan, k):
@@ -208,41 +211,167 @@ def occupants(c, plan=None):
             continue
         if (o.get("quoi") == "poste" and o.get("pupitre") == k and o.get("arrive")) or (not o and not etat(c) and Q.moment(c, nom) == "travailler"):
             r[k] = nom
+    for k, rel in (etat(c) or {}).get("releves", {}).items():
+        n = rel["entrant"]
+        g = gens.get(n, {})
+        o = g.get("ordre") or {}
+        if g and n in c.equipage and not g.get("soin") and not INF.malade(c, n) and o.get("pupitre") == k and o.get("arrive") and tuple(g["case"]) in cases_pupitre(plan, k):
+            r[k] = n
     return r
 
 
+def protege(c, nom):
+    """Une affectation de combat subsiste jusqu’à une permission explicite."""
+    return bool(etat(c)) and nom in affectations(c)
+
+
+def intervention(c, nom, o):
+    """Une tâche de secours compatible avec l'affectation, pas une dispense.
+
+    Un médecin soigne sur place ; un technicien peut quitter les machines pour
+    une avarie réelle, même s'il est le seul mécanicien. Pas d'ordre ordinaire
+    déguisé en intervention. Le contrôle des cibles et trajets reste aux quarts.
+    """
+    if not protege(c, nom) or nom not in c.equipage or INF.malade(c, nom):
+        return False
+    k, poste, _ = affectations(c)[nom]
+    metier = c.equipage[nom].get("specialite")
+    quoi = o.get("quoi")
+    if quoi == "soigner":
+        cible = o.get("cible")
+        return (poste == "infirmerie" or metier == "medecine" or c.postes.get("medecin") == nom) and cible in c.vie["quarts"]["gens"] and cible != nom and INF.malade(c, cible)
+    if quoi == "porter":
+        cible = o.get("cible")
+        return poste in ("avaries", "infirmerie", "sas") and cible in c.vie["quarts"]["gens"] and cible != nom and INF.malade(c, cible)
+    if quoi == "reparer":
+        from . import quarts as Q
+        t = c.vaisseau.dessus(tuple(o["case"])) if "case" in o else None
+        return (poste == "avaries" or metier == "machines" or k == "machines") and bool(t and t["etat"] < Q.remise(t["type"]))
+    if quoi == "eteindre":
+        from . import objets_bord as OB
+        return (poste in ("avaries", "sas") or metier == "machines" or k == "machines") and bool(OB.etat(c)["feux"])
+    return False
+
+
+def partir_en_intervention(c, plan, nom, o):
+    """Remplace temporairement l'ordre de poste, sans effacer l'affectation."""
+    if not intervention(c, nom, o):
+        return False
+    g = c.vie["quarts"]["gens"][nom]
+    poste = g["ordre"] if (g["ordre"] or {}).get("quoi") == "poste" else next((a for a in g["file"] if a["quoi"] == "poste"), None)
+    if poste is None:
+        poste = ordre(c, plan, nom)
+        # Avant l'arrivée au poste, conserver les tâches ordinaires suspendues.
+        if g["ordre"] and not g["ordre"].get("intervention"):
+            g.setdefault("avant", []).append(g["ordre"])
+        g.setdefault("avant", []).extend(a for a in g["file"] if a["quoi"] != "poste")
+    if (poste.get("pupitre"), poste.get("poste")) != tuple(affectations(c)[nom][:2]):
+        poste = ordre(c, plan, nom)
+    # Une intervention ne peut pas faire reprendre les tâches suspendues.
+    g["messages"] = [m for m in g["messages"] if m["ordre"]["quoi"] != "poste"]
+    g.update(ordre={**o, "intervention": True}, file=[{**poste, "arrive": False}], chemin=[])
+    return True
+
+
+def _transmettre(c, plan, nom, o):
+    from . import quarts as Q
+    g = c.vie["quarts"]["gens"][nom]
+    delai = Q.canal(c, nom, plan)[1]
+    g["messages"] = [m for m in g["messages"] if m["ordre"]["quoi"] != "poste"]
+    g["file"] = [a for a in g["file"] if a["quoi"] != "poste"]
+    g["messages"].append({"dans": max(1, ceil(delai)), "ordre": o, "ensuite": False})
+
+
+def _releve_en_cours(x, nom):
+    return any(nom in (r["entrant"], r["sortant"]) for r in x.get("releves", {}).values())
+
+
 def reaffecter(c, k, nom):
-    """Change la répartition des postes en transmettant des ordres réels."""
+    """Ordre du capitaine : le titulaire attend physiquement sa relève.
+
+    La permission d'aller vers le nouveau poste est donnée au remplaçant ;
+    son ancien poste peut être vacant pendant ce trajet. Le sortant ne part
+    qu'après arrivée du remplaçant, ou s'il est physiquement hors de service.
+    """
     from . import quarts as Q
     x = etat(c)
     if not x or k not in PUPITRES or nom not in c.equipage or INF.malade(c, nom):
         raise Interdit("Cette affectation n'est pas possible.")
     q, plan, qui = c.vie["quarts"], Q.Plan(c), dict(affectations(c))
-    ancien = next((n for n, a in qui.items() if a[0] == k), None)
+    ancien = next((n for n, a in qui.items() if a[0] == k and n in q["gens"]), None)
     if ancien == nom:
         return
+    if k in x.get("releves", {}) or _releve_en_cours(x, nom) or _releve_en_cours(x, ancien):
+        raise Interdit("Une relève autorisée est déjà en cours pour ce poste ou cette personne.")
     secours = qui.get(nom) or (None, *AVARIES)
     titre, _, _, tuiles = PUPITRES[k]
     qui[nom] = (k, titre, tuiles)
-    changes = [nom]
-    if ancien and ancien in q["gens"] and not INF.malade(c, ancien):
-        qui[ancien] = secours
-        changes.append(ancien)
+    o = ordre(c, plan, nom, qui)
+    if ancien and not INF.malade(c, ancien):
+        # Le titulaire reste affecté ; cette coexistence est un passage de consignes.
+        x.setdefault("releves", {})[k] = {"entrant": nom, "sortant": ancien, "suite": list(secours)}
     elif ancien:
         qui.pop(ancien, None)
-    commandes = [(n, ordre(c, plan, n, qui), Q.canal(c, n, plan)[1]) for n in changes]
     x["affectations"] = {n: list(a) for n, a in qui.items()}
     x["prets"] = None
-    for n, o, delai in commandes:
-        g = q["gens"][n]
-        g["messages"] = [m for m in g["messages"] if m["ordre"]["quoi"] != "poste"]
-        g["file"] = [o for o in g["file"] if o["quoi"] != "poste"]
-        g["messages"].append({"dans": max(1, ceil(delai)), "ordre": o, "ensuite": False})
-    c.noter(f"{nom} est appelé au pupitre {titre}.")
+    _transmettre(c, plan, nom, o)
+    c.noter(f"Le capitaine ordonne la relève au pupitre {titre} : {nom} s'y rend.")
+
+
+def _achever_releves(c):
+    """N'exécute que les relèves déjà autorisées, après constat physique."""
+    from . import quarts as Q
+    x = etat(c)
+    if not x or not x.get("releves"):
+        return
+    plan, gens = Q.Plan(c), c.vie["quarts"]["gens"]
+    presents = occupants(c, plan)
+    for k, rel in list(x["releves"].items()):
+        entrant, sortant = rel["entrant"], rel["sortant"]
+        qui = x["affectations"]
+        if entrant not in gens or INF.malade(c, entrant):
+            if entrant in gens:
+                qui[entrant] = rel["suite"]
+            else:
+                qui.pop(entrant, None)
+            del x["releves"][k]
+            c.noter(f"Relève au pupitre {PUPITRES[k][0]} interrompue ; le titulaire n'est pas relevé.")
+            continue
+        if presents.get(k) != entrant:
+            continue
+        if sortant in gens:
+            qui[sortant] = rel["suite"]
+            if not INF.malade(c, sortant):
+                try:
+                    o = ordre(c, plan, sortant, qui)
+                    _transmettre(c, plan, sortant, o)
+                except Interdit:
+                    # Installation détruite : le prochain pas signalera l'impossibilité.
+                    gens[sortant].update(ordre=None, chemin=[])
+        else:
+            qui.pop(sortant, None)
+        del x["releves"][k]
+        c.noter(f"{entrant} a rejoint le pupitre {PUPITRES[k][0]} ; {sortant} est relevé sur ordre du capitaine.")
+
+
+def dispenser(c, nom):
+    """Permission individuelle explicite du capitaine, sans rompre l'alerte."""
+    from . import quarts as Q
+    x = etat(c)
+    nom = Q._personne(c, nom)
+    if not x or nom not in affectations(c):
+        raise Interdit("Cette personne n'est pas aux postes de combat.")
+    if _releve_en_cours(x, nom):
+        raise Interdit("Attendez la relève en cours ou donnez l'ordre général de rompre.")
+    x["affectations"] = dict(affectations(c))
+    del x["affectations"][nom]
+    liberer(c.vie["quarts"]["gens"][nom])
+    c.noter(f"Le capitaine dispense {nom} de son poste de combat.")
+    return nom
 
 
 def rompre(c):
-    """Chacun reprend ce qu'il faisait."""
+    """Ordre explicite du capitaine : chacun reprend ce qu'il faisait."""
     from . import quarts as Q
     q = Q.activer(c)
     x = q.pop("postes", None)
@@ -277,6 +406,7 @@ def passer(c, dt):
     x = etat(c)
     if not x:
         return []
+    _achever_releves(c)
     r, tenu = [], _maintenant(c) - x["debut"]
     if x["prets"] is None and not attendus(c):
         x["prets"] = tenu
@@ -321,7 +451,9 @@ def retards(c, surprise=False):
 AIDE = """\
 POSTES    branlebas                           où en est l'équipage, et ce que valent ses exercices
 DE COMBAT branlebas sonner                    tout le monde à son poste de combat, à toute heure, ennemi ou pas
-          branlebas rompre                    chacun reprend ce qu'il faisait"""
+          branlebas relever PUPITRE NOM       relève autorisée, après arrivée physique
+          branlebas dispenser NOM             permission individuelle du capitaine
+          branlebas rompre                    ordre du capitaine : chacun reprend ce qu'il faisait"""
 
 
 def vue(c):
@@ -344,6 +476,13 @@ def commande(c, cmd, args):
         return None
     if args[:1] == ["sonner"]:
         return f"Aux postes de combat : {sonner(c)} personnes se mettent en route."
+    if args[:1] == ["relever"] and len(args) >= 3:
+        from . import quarts as Q
+        nom = Q._personne(c, " ".join(args[2:]))
+        reaffecter(c, args[1], nom)
+        return f"Relève ordonnée : {nom} rejoint le pupitre {args[1]}."
+    if args[:1] == ["dispenser"] and len(args) >= 2:
+        return f"{dispenser(c, ' '.join(args[1:]))} est dispensé sur ordre du capitaine."
     if args[:1] == ["rompre"]:
         return f"{rompre(c)} personnes reprennent leurs occupations."
     return AIDE if args else ecran(c)

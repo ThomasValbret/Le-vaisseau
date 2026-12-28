@@ -19,6 +19,7 @@ from chantier import machines as M
 from chantier import propulsions as PR
 from chantier import quarts as Q
 from chantier.histoire import tirage
+from chantier.impacts import FORCE_IMPACT, frapper_coque
 from chantier.traumatismes import a_bord as _a_bord, appliquer as _soigner, _atteinte
 from chantier.vaisseau import contact
 from chantier.interface import AIDE, ecran_etat, ecran_mission, ecran_plan, executer
@@ -49,7 +50,6 @@ from .rencontres import face_a, montrer, notre_convoi, notre_escorte, passants, 
 from .section import PAR_ARMURERIE, ROBOT
 
 SANS_NOM = "personne à bord ne sait à qui il est"
-FORCE_IMPACT = 700      # choc d'un missile sur la coque ; moitié pour les tuiles voisines
 JOURS_BRECHE = 2
 JOURS_REMORQUAGE = 20
 # Le niveau d'une grandeur, en %, donne la technologie de bord et l'IA disponibles.
@@ -134,12 +134,8 @@ def _cle_scene(c, scene, prefixe):
 def _frapper(c, graine, impacts, depuis=0):
     """Un point de la coque touché par missile ou par obus reçu. `depuis` évite de refrapper un coup déjà porté."""
     v = c.vaisseau
-    coques = sorted(k for k, d in v.cases.items() if d["structure"] and d["structure"]["type"] == "coque")
     for i in range(depuis, impacts):
-        ou = coques[tirage(graine, "coque", i) % len(coques)]
-        v.frapper(ou, FORCE_IMPACT)
-        for voisine in contact(ou):
-            v.frapper(voisine, FORCE_IMPACT // 2)
+        frapper_coque(v, graine, i)
     n = impacts - depuis
     return [f"Coque touchée {n} fois."] if n else []
 

@@ -450,6 +450,10 @@ def ordonner(c, nom, ordre, ensuite=False):
     if INF.malade(c, nom):
         raise Interdit(f"{nom} est blessé·e ou malade, et ne peut pas se lever.")
     o = _verifier(c, nom, ordre, plan)
+    if BR.protege(c, nom) and o["quoi"] != "poste":
+        if not BR.intervention(c, nom, o):
+            raise Interdit("Cette personne tient un poste de combat. Ordonnez sa relève ou dispensez-la explicitement.")
+        o["intervention"] = True  # instruction compatible, donnée pendant l'alerte
     moyen, delai = canal(c, nom, plan)
     if delai:
         q["gens"][nom]["messages"].append({"dans": delai, "ordre": o, "ensuite": bool(ensuite)})
@@ -502,9 +506,16 @@ def ordonner_a_tous(c, ordre, poste=None, ensuite=False):
 
 def _recevoir(c, nom, o, ensuite):
     g = c.vie["quarts"]["gens"][nom]
+    if o["quoi"] != "poste" and BR.protege(c, nom):
+        if o.get("intervention") and BR.partir_en_intervention(c, Plan(c), nom, o):
+            return
+        # Un ordre parti avant l'alerte peut arriver après elle. Il attend la
+        # permission de quitter le poste ; un message différé ne la vaut pas.
+        g.setdefault("avant", []).append(o)
+        return
     if o["quoi"] == "poste":                           # ce que l'on faisait attendra la fin de l'alerte
         if (g["ordre"] or {}).get("quoi") != "poste":
-            g["avant"] = [x for x in (g["ordre"], *g["file"]) if x]
+            g["avant"] = [x for x in (g["ordre"], *g["file"]) if x and x["quoi"] != "poste" and not x.get("intervention")] + g.get("avant", [])
         g.update(ordre=o, file=[], chemin=[])
         return
     if ensuite and g["ordre"]:
@@ -522,6 +533,8 @@ def annuler(c, nom, i=None):
     q = activer(c)
     nom = _personne(c, nom)
     g = q["gens"][nom]
+    if BR.protege(c, nom) and (i is None or 0 <= i < len(g["file"]) and g["file"][i]["quoi"] == "poste"):
+        raise Interdit("Seul un ordre explicite de relève ou de dispense libère un poste de combat.")
     if i is None:
         g.update(ordre=None, file=[], chemin=[], messages=[])
     elif 0 <= i < len(g["file"]):
@@ -532,9 +545,12 @@ def annuler(c, nom, i=None):
 
 
 def deplacer(c, nom, i, j):
-    f = activer(c)["gens"][_personne(c, nom)]["file"]
+    nom = _personne(c, nom)
+    f = activer(c)["gens"][nom]["file"]
     if not (0 <= i < len(f) and 0 <= j < len(f)):
         raise Interdit("Cet ordre n'existe pas.")
+    if BR.protege(c, nom) and (f[i]["quoi"] == "poste" or f[j]["quoi"] == "poste"):
+        raise Interdit("La relève et le retour au poste ne se déplacent pas dans la file ordinaire.")
     f.insert(j, f.pop(i))
 
 
@@ -556,6 +572,8 @@ def appeler(c, nom):
 def reunir(c):
     """Tout le monde auprès du capitaine, une demi-heure. Une fois par jour au plus."""
     q, chef = activer(c), c.capitaine["nom"]
+    if BR.etat(c):
+        raise Interdit("Le bord est aux postes de combat ; donnez d’abord la permission de rompre.")
     if q["reunion"] == c.jour:
         raise Interdit("Vous avez déjà réuni l'équipage aujourd'hui.")
     q["reunion"] = c.jour
@@ -767,14 +785,13 @@ def _executer(c, plan, nom, g, evenements):
             if not o.get("arrive"):
                 c.noter(f"{nom} est à son pupitre : {o['poste']}.")
             o["arrive"], g["fait"] = True, "à son poste de combat : " + o["poste"]
-            if o["poste"] == "infirmerie" and BR.etat(c):
+            if o["poste"] == "infirmerie" and BR.protege(c, nom):
                 # Une veille médicale est une affectation ; le médecin agit avec
                 # les mêmes ordres de soins, trajet, matériel et durée que d'habitude.
                 deja = {x["ordre"]["cible"] for x in c.vie["quarts"]["gens"].values() if (x["ordre"] or {}).get("quoi") == "soigner"}
                 patient = next((n for n in INF.a_soigner(c) if n != nom and n not in deja), None)
                 if patient is not None:
-                    g["file"].insert(0, {**o, "arrive": False})
-                    g.update(ordre={"quoi": "soigner", "cible": patient, "reste": DUREES["soigner"]}, chemin=[])
+                    BR.partir_en_intervention(c, plan, nom, {"quoi": "soigner", "cible": patient, "reste": DUREES["soigner"]})
                     return False
         elif g["chemin"]:
             o["arrive"], g["fait"] = False, "court à son poste : " + o["poste"]
@@ -1152,11 +1169,16 @@ def _incendie(c, plan, evenements):
         return
     foyer = max(feux, key=lambda f: f[-1])[:-1]
     deja = sum(bool(g["ordre"]) and g["ordre"]["quoi"] == "eteindre" for g in gens.values())
-    prets = sorted((n for n, g in gens.items() if n != c.capitaine["nom"] and (not g["ordre"] or g["ordre"]["quoi"] == "poste" and not g["ordre"]["pupitre"]) and not INF.malade(c, n)), key=lambda n: (ecart(gens[n]["case"], foyer), n))
+    o = {"quoi": "eteindre", "reste": None}
+    prets = sorted((n for n, g in gens.items() if n != c.capitaine["nom"] and
+                    (not g["ordre"] or g["ordre"]["quoi"] == "poste") and not INF.malade(c, n)
+                    and (not BR.protege(c, n) or BR.intervention(c, n, o))),
+                   key=lambda n: (BR.protege(c, n) and BR.affectations(c)[n][0] is not None, ecart(gens[n]["case"], foyer), n))
     for n in prets[:max(0, 2 + len(feux) // 2 - deja)]:
-        if gens[n]["ordre"]:                           # le feu éteint, il retourne à son poste
-            gens[n]["file"].insert(0, {**gens[n]["ordre"], "arrive": False})
-        gens[n].update(ordre={"quoi": "eteindre", "reste": None}, chemin=[])
+        if BR.protege(c, n):
+            BR.partir_en_intervention(c, plan, n, o)
+        else:
+            gens[n].update(ordre=dict(o), chemin=[])
 
 
 def _porter(c, plan, nom, g, o):
@@ -1192,15 +1214,17 @@ def _patient(c, plan, nom, g):
             return
         # Les équipes d'avaries et de secours peuvent quitter leur poste de
         # réserve pour porter un blessé, puis y revenir. Jamais un pupitre armé.
-        def disponible(x):
-            o = x["ordre"] or {}
-            return not o or o.get("quoi") == "poste" and o.get("poste") == "avaries" and o.get("arrive")
-        aide = [n for n, x in gens.items() if n not in (nom, c.capitaine["nom"]) and disponible(x) and not INF.malade(c, n) and plan.chemin(tuple(x["case"]), [tuple(g["case"])], n) is not None]
+        o = {"quoi": "porter", "cible": nom, "reste": None}
+        def disponible(n, x):
+            a = x["ordre"] or {}
+            return (not a or a.get("quoi") == "poste" and a.get("arrive")) and (not BR.protege(c, n) or BR.intervention(c, n, o))
+        aide = [n for n, x in gens.items() if n not in (nom, c.capitaine["nom"]) and disponible(n, x) and not INF.malade(c, n) and plan.chemin(tuple(x["case"]), [tuple(g["case"])], n) is not None]
         if aide:
             pres = min(aide, key=lambda n: (moment(c, n) == "dormir", ecart(gens[n]["case"], g["case"]), n))
-            if gens[pres]["ordre"]:
-                gens[pres]["file"].insert(0, {**gens[pres]["ordre"], "arrive": False})
-            gens[pres].update(ordre={"quoi": "porter", "cible": nom, "reste": None}, chemin=[])
+            if BR.protege(c, pres):
+                BR.partir_en_intervention(c, plan, pres, o)
+            else:
+                gens[pres].update(ordre=o, chemin=[])
             g["fait"] = "à terre, on arrive"
             return
     g["fait"] = "va s'allonger"
@@ -1246,7 +1270,7 @@ def _constater_deces(c):
 def _pressant(c):
     """Vrai quand chaque minute compte : un feu, quelqu'un que l'on porte ou qui attend qu'on le porte."""
     gens = c.vie["quarts"]["gens"]
-    return bool(OB.etat(c)["feux"]) or any(g["ordre"] and g["ordre"]["quoi"] in ("porter", "eteindre") or g["ordre"] and g["ordre"]["quoi"] == "poste" and not g["ordre"]["arrive"] or any(m["ordre"]["quoi"] == "poste" for m in g["messages"]) or INF.jours(c, n) >= INF.GRAVE and g["case"] != (g.get("soin") or {}).get("case") for n, g in gens.items())
+    return bool(OB.etat(c)["feux"]) or any(g["ordre"] and (g["ordre"]["quoi"] in ("porter", "eteindre") or g["ordre"].get("intervention")) or g["ordre"] and g["ordre"]["quoi"] == "poste" and not g["ordre"]["arrive"] or any(m["ordre"]["quoi"] == "poste" for m in g["messages"]) or INF.jours(c, n) >= INF.GRAVE and g["case"] != (g.get("soin") or {}).get("case") for n, g in gens.items())
 
 
 def avancer(c, minutes=1, pas=1):
@@ -1274,8 +1298,9 @@ def avancer_secondes(c, secondes, pas=1, *, physique=None, interrompre=lambda: F
         plan, ev = _pas_bord(c, plan, dt)
         return ev
     def echeances():
-        from . import tirs as TI, tirs_recus as TR
+        from . import tirs as TI, tirs_recus as TR, registre_spatial as RS
         debut = len(c.journal)
+        RS.resoudre_contacts(c)
         TI.echeances(c, H.date(c))
         TR.echeances(c, H.date(c))
         alarme = c.vie.pop("alarme_salve", None)
@@ -1328,6 +1353,14 @@ def _pas_bord(c, plan, dt):
             if _executer(c, plan, nom, g, evenements):
                 g.update(ordre=g["file"].pop(0) if g["file"] else None, chemin=[])
             g.pop("besoin", None)
+        elif BR.protege(c, nom):
+            # Après une incapacité médicale, reprendre l'affectation autorisée
+            # plutôt que retourner de sa propre initiative à l'horaire ordinaire.
+            if not any(m["ordre"]["quoi"] == "poste" for m in g["messages"]):
+                try:
+                    g.update(ordre=BR.ordre(c, plan, nom), chemin=[])
+                except Interdit:
+                    g["fait"] = "attend un poste accessible"
         elif not _besoin(c, plan, nom, g):
             _courant(c, plan, nom, g)
     if OB.etat(c)["feux"]:

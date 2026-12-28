@@ -108,27 +108,35 @@ class SalvesRegistre:
         self._vues.clear()
 
 
-def hors_engagement(c, fiche, fin):
-    """Même propagation, même programme embarqué, sans nouveau guidage.
+def hors_engagement(c, fiche, fin, avant_cible):
+    """La dernière piste guide le vol ; seul le contact réel peut produire des dégâts.
 
-    Le contact terminal est conservé comme événement à résoudre : l'ancien
-    calcul de dégâts dépend encore de l'engagement. Ne pas inventer un impact
-    ou effacer une salve à la fermeture de l'interface.
+    Un passage au large ne fige plus la salve sur sa piste. Le contact est
+    enregistré à la fin du pas puis résolu par les services du monde.
     """
-    if fiche.get("terminal") or fiche.get("engagement") is not None:
+    from chantier.impacts import distance_segment
+    from chantier.spatial3d import sub, norme
+    if fiche.get("terminal") or fiche.get("engagement") is not None or fiche["instant"] >= fin:
         return
     r = RS.Repere.importer(fiche["repere"])
     s = SalveRegistre(c, r, fiche, {})
     if s.limite is not None and fin > s.limite:
         RS.retirer(c, fiche)
         return
+    avant = tuple(fiche["p"])
     piste = fiche.get("piste")
     if piste:
         cible = RS.Projection(r, lambda: RS.etat_a(c, piste, fin))
-        avant = s.distance(cible)
         s.voler(cible)
-        d = s.distance(cible)
-        if d <= s.eclate or d > avant and not s.allumee():
-            fiche["terminal"] = {"instant": fin, "motif": "passage de la piste", "distance": d}
     else:
         s.avancer()
+    ident = RS.cible_projectile(fiche)
+    apres_cible = RS.etat_cible(c, ident, fin) if avant_cible else None
+    if apres_cible:
+        distance = distance_segment(sub(avant, avant_cible[0]), sub(fiche["p"], apres_cible[0]))
+        rayon = RS.rayon_cible(c, ident)
+        if rayon is not None and distance <= rayon + 1000 * s.eclate:
+            nav = RS.navire_cible(c, ident) if ident != "bord" else None
+            fiche["terminal"] = {"instant": fin, "motif": "contact physique", "cible": ident,
+                                 "coque": nav.get("coque") if nav else None,
+                                 "distance": distance, "elan": norme(sub(fiche["v"], apres_cible[1])) / 1000}

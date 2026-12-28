@@ -102,11 +102,12 @@ def avancer(c, secondes, physique, minutes, limite, interrompre=lambda: False, *
         h = min(reste, borne, prochaine_salve(c) or reste)
         if s + h >= MINUTE and (s + h) % MINUTE:
             h -= (s + h) % MINUTE
+        from . import registre_spatial as RS
+        avant = RS.preparer_projectiles(c)
         jeton = _PAS_EN_COURS.set((c, instant(c) + h))
         try:
             physique(h)
-            from . import registre_spatial as RS
-            RS.avancer_projectiles(c)
+            RS.avancer_projectiles(c, avant)
         finally:
             _PAS_EN_COURS.reset(jeton)
         n, fraction = divmod(s + h, MINUTE)

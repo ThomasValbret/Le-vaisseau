@@ -62,13 +62,13 @@ def instant_mois(c, mois):
     return round((mois - R.debut(c.societe)) * HI.MOIS * H.JOUR)
 
 
-def _position_bord(c):
+def _position_bord(c, instant=None):
     """Le volume de vol fait foi quand il a été placé dans le système solaire."""
     v = getattr(getattr(c, "bord3d", None), "vol", None)
     if v and (c.vie.get("solaire") or {}).get("vol_solaire"):
         return v.position, v.vitesse
     from . import carte as CA
-    dans = H.dans_le_jour(c) / H.JOUR
+    dans = (H.dans_le_jour(c) + (instant - H.instant(c) if instant is not None else 0)) / H.JOUR
     p = mul(CA.notre_position(c, dans), UA)
     vitesse = sub(mul(CA.notre_position(c, dans + 1 / H.JOUR), UA), p)
     return add(p, v.position) if v else p, add(vitesse, v.vitesse) if v else vitesse
@@ -179,13 +179,65 @@ def etat_a(c, etat, instant):
     return add(p, mul(v, dt)), tuple(v)
 
 
-def avancer_projectiles(c):
+def navire_cible(c, ident):
+    """L'identité du voyage, jamais celle d'un figurant tactique."""
+    return next((n for n in c.societe.get("navires", ()) if n["id"] == ident), None)
+
+
+def cible_projectile(p):
+    return p["liens"].get("but" if p["etat"]["camp"] == "ennemi" else "adv")
+
+
+def etat_cible(c, ident, instant):
+    """État physique d'une cible à la date du pas, non sa piste observée."""
+    if ident == "bord":
+        return _position_bord(c, instant)
+    from societe import navires as N
+    from . import carte as CA
+    n = navire_cible(c, ident)
+    if n is None:
+        return None
+    if N.en_derive(n) and "instant" in n["deviation"]:
+        return etat_a(c, n["deviation"], instant)
+    n = N.tracer(c.societe, n)
+    mois = date_mois(c, instant)
+    p = mul(CA.situer(c, n, mois), UA)
+    v = sub(mul(CA.situer(c, n, date_mois(c, instant + 1)), UA), p)
+    return p, v
+
+
+def rayon_cible(c, ident):
+    from . import impacts as I, chantier_naval as CN
+    if ident == "bord":
+        return I.rayon(c.vaisseau)
+    n = navire_cible(c, ident)
+    q = c.societe.get("coques", {}).get(n.get("coque")) if n else None
+    return I.rayon(CN.dessiner(c.societe, c.bord.monde, q)) if q and not q.get("fin") else None
+
+
+def preparer_projectiles(c):
+    """Positions au début du pas. Mémoire transitoire de calcul, non sauvegardée."""
+    ids = {cible_projectile(p) for p in projectiles(c).values()
+           if p["mode"] == "detail" and p.get("engagement") is None and not p.get("terminal")}
+    return {i: etat_cible(c, i, H.instant(c)) for i in ids if i is not None}
+
+
+def avancer_projectiles(c, avant):
     """Le calendrier avance également les projectiles hors calcul détaillé."""
     fin = H.instant_du_pas(c)
     for p in list(projectiles(c).values()):
         if p["mode"] == "detail" and p.get("engagement") is None:
             from vaisseau.projectiles_registre import hors_engagement
-            hors_engagement(c, p, fin)
+            ident = cible_projectile(p)
+            hors_engagement(c, p, fin, avant.get(ident))
+
+
+def resoudre_contacts(c):
+    """Après engagement de la date, appliquer les contacts établis une fois."""
+    from . import impacts as I
+    for p in list(projectiles(c).values()):
+        if p["mode"] == "detail" and p.get("terminal"):
+            I.resoudre(c, p)
 
 
 def pas_detail(c):

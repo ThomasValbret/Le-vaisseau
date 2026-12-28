@@ -234,7 +234,7 @@ def marge_freinage(c):
         besoin = _reste_en_tournant(c)
         if besoin is not None:
             return elan_restant(c) / max(besoin, 1.0)
-    if (c.vie.get("solaire") or {}).get("plongee") or c.mission["plan"].get("plongees"):
+    if (c.vie.get("solaire") or {}).get("plongee") or (not (c.vie.get("solaire") or {}).get("route_interrompue") and c.mission["plan"].get("plongees")):
         besoin = _reste_a_donner(c)
         if besoin is not None:
             return elan_restant(c) / max(besoin, 1.0)
@@ -454,7 +454,15 @@ def suivre_vol(c, secondes, *, piloter=True):
         return False
     solaire["secondes"] = float(solaire.get("secondes") or 0.0) + float(secondes)
     if not piloter:
-        pass  # le mouvement est déjà résolu par les ordres physiques en cours
+        # Les constructions analytiques de route ne sont plus valables quand
+        # un autre ordre a pris la main. Ne jamais replacer le vol à la reprise.
+        if not solaire.get("sous_ordres"):
+            solaire["sous_ordres"] = solaire["route_interrompue"] = True
+            for k in ("spirale", "evasion", "plongee", "entraine", "porte", "longue", "etape", "coup", "bas", "file", "finit", "pousse", "escale", "compte"):
+                solaire.pop(k, None)
+            if "passage" not in solaire:
+                solaire.pop("arrivee", None)
+            solaire["lance"] = False
     elif float(solaire.get("escale") or 0.0) > solaire["secondes"]:   # amarré, le vaisseau suit son port
         place, vitesse = _port(c, c.mission["contenu"]["vers"], float(solaire.get("jour0") or c.jour) + solaire["secondes"] / 86400.0)
         sim.vol.position = tuple(place)
@@ -467,6 +475,8 @@ def suivre_vol(c, secondes, *, piloter=True):
         _frolant(c, solaire, sim, float(secondes))
     elif solaire.get("entraine"):
         _entrainer(c, solaire, sim.vol, float(secondes))
+    if piloter:
+        solaire.pop("sous_ordres", None)
     solaire["position"] = list(sim.vol.position)
     solaire["vitesse"] = list(sim.vol.vitesse)
     solaire["jour"] = c.jour
@@ -1255,6 +1265,12 @@ def _guidage(c):
     a = min(acceleration_disponible(c), _supportable(c))
     if a <= 1e-5:
         return None
+    if solaire.get("route_interrompue"):
+        # Le pilote de transfert calcule depuis p/v réels. Les étapes déjà
+        # ordonnées restent au registre, sans rappeler leur ancien tronçon.
+        if "passage" in solaire and "arrivee" not in solaire:
+            solaire["arrivee"] = secondes + max(3600.0, float(c.mission.get("duree") or 0) * 86400.0 - secondes)
+        return _transfert(c, solaire, vers, a)
     _etapes(c, solaire, vers, a)
     guide = _monter(c, solaire, vers, a) or _deux_temps(c, solaire, vers, a) or _tournant(c, solaire, vers, a) or _longer(c, solaire, vers, a) or _plonger(c, solaire, vers, a)
     return guide or _transfert(c, solaire, vers, a)
