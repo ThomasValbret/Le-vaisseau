@@ -175,7 +175,7 @@ function rapports() {
 }
 function monde() {
   return [el("h2", {textContent: "Monde connu"}), el("p", {textContent: `Vous êtes à ${etat.lieu}. Ce qui suit est ce que le bord a entendu, avec sa fiabilité quand le moteur la donne.`}),
-    el("div", {className: "ligne"}, ...[["monde", "Faits récents"], ["nouvelles", "Ce que l'on entend"], ["flux", "Ce qui circule"], ["carte", "Carte"], ["habitats", "Habitats"], ["organisations", "Organisations"], ["personnalites", "Personnalités"], ["populations", "Populations"], ["politiques", "Politiques"], ["depeches", "Dépêches"], ["ondes", "Réseaux"], ["evenements", "Événements"], ["recherche", "Recherche"]].map(([cmd, nom]) => bouton(nom, () => taper(cmd)))),
+    el("div", {className: "ligne"}, ...[["monde", "Faits récents"], ["nouvelles", "Ce que l'on entend"], ["flux", "Ce qui circule"], ["carte", "Carte"], ["habitats", "Habitats"], ["organisations", "Organisations"], ["factions", "Factions"], ["personnalites", "Personnalités"], ["populations", "Populations"], ["politiques", "Politiques"], ["depeches", "Dépêches"], ["ondes", "Réseaux"], ["evenements", "Événements"], ["recherche", "Recherche"]].map(([cmd, nom]) => bouton(nom, () => taper(cmd)))),
     el("h3", {textContent: "Dernière réponse"}), ecrit(etat.console.at(-1) || "Aucune lecture encore.")];
 }
 function afficherBord() {

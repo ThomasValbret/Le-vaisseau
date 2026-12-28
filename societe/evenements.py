@@ -8,6 +8,7 @@ from chantier import histoire as H
 
 from . import ames as A
 from . import habitats as B
+from . import factions as FA
 from . import servitude as SV
 from .catalogue import FACTION, LIEUX, OU, a_ville, au, de, org, pretendants
 from .plans import OBJECTIFS
@@ -51,7 +52,7 @@ FAITS = {
     "affranchissement": ("politique", 7, 42, "aide", ("transporter", "livrer", "evacuer"), ("negocier", "saboter")),
     "abandon": ("social", 5, 58, "aide", ("evacuer", "soigner"), ("inspecter",)), "deuil": ("social", 3, 34, "pouvoir", ("transporter", "proteger"), ("transporter",)),
 }
-ETATS = ("penurie", "surplus", "election", "agitation", "detresse", "garde", "colere", "chantier", "dette", "tension", "servitude", "versions", "pirates")  # ce qui se lit dans l'état du monde, sans qu'un fait l'annonce
+ETATS = ("penurie", "surplus", "election", "agitation", "detresse", "faim", "garde", "colere", "chantier", "dette", "tension", "servitude", "versions", "pirates")  # ce qui se lit dans l'état du monde, sans qu'un fait l'annonce
 REPOS = 8  # mois pendant lesquels une situation que l'on vient de régler ne revient pas
 
 
@@ -148,6 +149,9 @@ def _des_lieux(s, m, lieu):
         if y["sante"] < 42 or y["etat"] < 35:
             quoi = "les gens s'abîment plus vite qu'on ne les soigne" if y["sante"] < 42 else "les murs tiennent encore, mais plus pour longtemps"
             yield _evenement(s, m, f"detresse|{id_}", "social", "detresse", lieu, _genre(s, lieu, "ong", "onu"), o, 85 - min(y["sante"], y["etat"]) * 0.8, m["mois"], 6, f"{H.maj(ou)}, {quoi}.", ("soigner", "reparer", "livrer", "evacuer"), ("negocier", "inspecter"), **cles)
+        jours, q = FA.survie(s, id_) if id_ in FA.etat(s)["lieux"] else (99, None)
+        if jours < 25:
+            yield _evenement(s, m, f"faim|{id_}", "social", "faim", lieu, o, _contre(s, o, lieu), 88 - jours, m["mois"], 4, f"{H.maj(ou)}, il reste {jours:.0f} jour{'s' * (jours >= 2)} de réserve ({q}).", ("livrer", "escorter", "evacuer"), ("negocier", "inspecter"), ressource=q, **cles)
         if OBJECTIFS[y["objectif"]].parts[3] >= 0.12 and B.menace(m, lieu) > 75 and y["garde"] < 60:
             yield _evenement(s, m, f"garde|{id_}", "militaire", "garde", lieu, o, _contre(s, o, lieu), B.menace(m, lieu) * 0.7, m["mois"], 6, f"{H.maj(ou)}, les défenses vieillissent alors que la guerre approche.", ("livrer", "reparer", "proteger"), ("inspecter", "saboter"), **cles)
 
@@ -275,7 +279,11 @@ def resoudre(s, m, id_, besoin, reussi, camp="pour"):
         for q in s["querelles"].values():
             if {client, autre} == {q["pour"], q["contre"]}:
                 q["tension"] = A.borne(q["tension"] - 25 * k, 0, 100)
-    if besoin == "livrer":
+    if besoin == "livrer" and y and e["type"] == "faim":
+        FA.ravitailler(s, e["habitat"], e["ressource"], 75 * k)
+        FA.marquer(s, e["habitat"], H.PAROLE, round(20 * k))
+        lieu_tient(4 * k)
+    elif besoin == "livrer":
         stock = s["stocks"].get(lieu, {})
         q = e["ressource"] if e["ressource"] in stock else min(stock, key=stock.get, default=None)
         if q and e["type"] == "surplus":

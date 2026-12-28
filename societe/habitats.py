@@ -831,6 +831,7 @@ def _dissuade(s, o):
 
 def _razzia(s, m, r, corps):
     """Un réseau clandestin attaque ce qui vaut la peine et se défend mal."""
+    from . import factions as FA  # lit ce module
     pillards = [o for o in s["orgs"] if org(s, o).genre == "reseau"]
     if not pillards:
         return
@@ -852,6 +853,7 @@ def _razzia(s, m, r, corps):
             stock[quoi] = max(0, stock[quoi] - 12)
         bourse(s, o, 12)
         bourse(s, y["proprio"], -10)
+        FA.piller(s, k)
         fait(s, m, "raid", y["region"], f"{org(s, o).nom} {A.verbe(s, o, 'pille', 'pillent')} {ou}", qui=o, habitat=k, reussi=True)
         endommager(s, m, k, {g: 1 for g in list(y["defenses"])[:2]}, 14, r.randint(0, 60), y["drones"] // 2, par=o)
     else:
