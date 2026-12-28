@@ -29,7 +29,10 @@ ALENTOURS alentours                           ce qui passe à moins de cinq mill
 
 
 def heure(c):
-    """Part du jour écoulée à bord."""
+    """Part du jour écoulée à bord, y compris les secondes du vol détaillé."""
+    solaire = c.vie.get("solaire") or {}
+    if c.mission and solaire.get("vol_solaire"):
+        return solaire["jour0"] + solaire["secondes"] / 86400 - c.jour
     return (c.vie.get("quarts") or {}).get("minute", 0) / 1440
 
 

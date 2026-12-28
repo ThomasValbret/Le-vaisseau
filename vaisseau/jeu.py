@@ -296,8 +296,14 @@ class Jeu:
     def carte_connue(self, avance=0):
         """Les mêmes observations pour navigateur et clients natifs."""
         dans = avance + AL.heure(self.c)
-        return {**CA.carte(self.c, dans), "tirs": TI.vue(self.c, dans),
-                "recus": TR.vue(self.c, dans), "approches": AP.vue(self.c)}
+        carte = {**CA.carte(self.c, dans), "tirs": TI.vue(self.c, dans),
+                 "recus": TR.vue(self.c, dans), "approches": AP.vue(self.c)}
+        if self.b and getattr(self.b, "ancrage", None):
+            if avance:
+                carte["navires"] = [n for n in carte["navires"] if n["id"] != self.b.ancrage.id]
+            else:
+                self.b.ancrage.carte_connue(self.b, carte)
+        return carte
 
     def _alentours(self, d):
         """Ouvre ou ferme la vue tactique du voyage ordinaire : ce qui passe assez près pour que l'on compte en kilomètres."""
@@ -636,7 +642,7 @@ class Jeu:
         if self.ciel is not None:
             r["carte"] = self.carte_connue(self.ciel)
         if self.pres and not self.b:
-            r["alentours"] = AL.vue(c, q["minute"] / Q.JOUR)
+            r["alentours"] = AL.vue(c, AL.heure(c))
         if self.dessin:
             d = c.exporter()
             sues, titres = espace.connues(d), SA.titres(c.societe, SA.BORD)

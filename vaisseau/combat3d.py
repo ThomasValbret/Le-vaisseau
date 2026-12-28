@@ -179,6 +179,11 @@ class Combat3D(Bataille):
         self.vref=sub(s.vol.vitesse,mul(self.ex,self.nous.vx*1000))
         self.pause=True
         self._vu_journal=0
+        self.ancrage = None
+        etat = (mission.get("geometrie") or {}).get("ancrage")
+        if etat and carriere is not None and len(self.batiments) == 1 and self.adversaires[0].gabarit.get("coque") == etat["coque"] and (carriere.vie.get("solaire") or {}).get("vol_solaire"):
+            from .ancrage import Ancrage
+            self.ancrage = Ancrage(self, etat)
         self._relire()
 
     @property
@@ -404,6 +409,8 @@ class Combat3D(Bataille):
         s.reconcilier();s.alimenter();self._relire()
         if carriere is not None:
             self._horloge()
+            if self.ancrage is not None:
+                self.ancrage.inscrire(self)
         for _,texte in self.journal[self._vu_journal:]:s.noter(texte)
         self._vu_journal=len(self.journal)
 

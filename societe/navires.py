@@ -139,11 +139,14 @@ def situer(n, mois):
 
     deviation : il l'a quittée pour aller couper celle d'un autre, voir chantier/approches.py. Il tombe alors autour du Soleil avec l'élan qu'il a pris, puis regagne sa route peu à peu."""
     ici, x = R.suivre(n, mois), n.get("deviation")
-    if not x or mois <= x["depuis"] or mois >= n["arrivee"]:
+    if not x or mois < x["depuis"] or mois >= n["arrivee"]:
         return ici
+    if mois == x["depuis"] and x.get("origine") != "engagement":
+        return ici  # compatibilité des anciennes déviations
     from chantier.transferts import UA, propager
     t = min(mois, x["jusque"])
-    la = [k / UA for k in propager(tuple(x["p"]), tuple(x["v"]), max(1.0, (t - x["depuis"]) * H.MOIS * 86400))[0]]
+    dt = (t - x["depuis"]) * H.MOIS * 86400
+    la = [k / UA for k in propager(tuple(x["p"]), tuple(x["v"]), max(0.0 if x.get("origine") == "engagement" else 1.0, dt))[0]]
     if mois <= x["jusque"]:
         return tuple(la)
     reste = (n["arrivee"] - mois) / (n["arrivee"] - x["jusque"])
