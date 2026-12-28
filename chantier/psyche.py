@@ -208,6 +208,9 @@ def journee(c):
     for n in sorted(c.equipage):
         e, f = _esprit(c, n), c.equipage[n]
         charge = usure(c, n, peines.get(n, {}), loin) - repare - 0.2 * bool(e.get("suivi") and _soignants(c)) - 0.2 * bool(e.get("menage")) if route else 0
+        if not route:
+            from . import sommeil as SOM, sante as SA
+            charge += SOM.charge(SA.corps(c, n) or {})
         but = 60 + solidite(c, n) * 2 // 5 - POIDS * max(0, charge)
         e["equilibre"] = round(min(100, max(0, e["equilibre"] + (but - e["equilibre"]) / LENTEUR[route])), 3)
         _evoluer(c, n, e, f, route)

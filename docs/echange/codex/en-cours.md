@@ -45,3 +45,5 @@
 - **But** — conserver la santé comme autorité du corps, éviter doubles effets et rendre les capacités utiles à chaque tâche. Suite complète et playtest requis (C-D79).
 
 - **Lot 7** — main 30cc91e intégré à la branche par commit de fusion 0358602 ; modifications Claude conservées. Corrections doses réelles, dépistage et suivi, cicatrisation continue, tests test_soins_integration. PR 94 toujours brouillon jusqu'à validation complète.
+
+- **Lot 8** — corrections après CI intégrale 1995/2000, sans modifier les tests de Claude : doses, soin abstrait, ordre explicite, conséquences des privations, sommeil et contamination simultanée. PR 94 toujours brouillon ; validation du nouveau SHA nécessaire.

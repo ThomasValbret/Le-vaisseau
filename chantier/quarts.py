@@ -403,7 +403,7 @@ def _verifier(c, nom, ordre, plan):
         cible = o["cible"] = _personne(c, str(ordre.get("cible", "")))
         if cible == nom:
             raise Interdit("Il faut quelqu'un d'autre.")
-        if quoi == "porter" and not INF.malade(c, cible):
+        if (quoi == "porter" and not INF.malade(c, cible)) or (quoi == "soigner" and not INF.besoin_soin(c, cible)) :
             raise Interdit(f"{cible} n'a pas besoin de soins.")
     elif quoi == "ranger":
         pile = OB.trouver(c, ordre.get("pile"))
@@ -728,9 +728,12 @@ def _place(c, plan, nom, types, cle=""):
 
 def _travailler(c, plan, nom, g, k, minutes=None):
     t, poste = V.TACHES[k], f"{k}{c.vie['quarts']['minute'] // 45}"  # on passe d'un poste à l'autre
+    g["activite_sanitaire"] = None
     g["fait"] = "va travailler : " + t["nom"].lower() if not _aller(plan, g, _place(c, plan, nom, t["quand"][0] or LIEUX.get(k, ("pilotage",)), poste)) else t["nom"].lower()
     if g["fait"].startswith("va "):
         return
+    if k == "menage":
+        g["activite_sanitaire"] = "nettoyage"
     faits = c.vie["quarts"]["faits"]
     if nom != c.capitaine["nom"]:
         EQ.compter_travail(c, nom, (minutes or plan.dt) / HEURE)
@@ -865,7 +868,7 @@ def _courant(c, plan, nom, g):
         cible = patients[0]
         priorite = INF.priorite(c, cible)
         if quand == "travailler" or priorite == 0:
-            g["ordre"] = {"quoi": "soigner", "cible": cible, "reste": 10 if priorite == 0 else DUREES["soigner"], "auto_medical": True, "premiers_secours": priorite == 0 and not INF.besoin_medicament(c, cible)}
+            g["ordre"] = {"quoi": "soigner", "cible": cible, "reste": 10 if priorite == 0 else DUREES["soigner"], "auto_medical": True, "premiers_secours": priorite == 0}
             return
     if quand == "travailler":
         if not c.mission:
@@ -1256,6 +1259,7 @@ def avancer(c, minutes=1, pas=1):
         _envies(c, plan)
         plan.g = g_bord
         for nom, g in q["gens"].items():
+            g["activite_sanitaire"] = None
             plan.marcheur = nom
             if ((c.vie.get("sante") or {}).get("gens") or {}).get(nom, {}).get("decede"):
                 continue
@@ -1277,23 +1281,30 @@ def avancer(c, minutes=1, pas=1):
                     urgences = INF.a_soigner(c, nom)
                     if urgences and INF.priorite(c, urgences[0]) == 0:
                         g.update(ordre={"quoi": "soigner", "cible": urgences[0], "reste": 10,
-                                        "auto_medical": True, "premiers_secours": not INF.besoin_medicament(c, urgences[0])}, chemin=[])
+                                        "auto_medical": True, "premiers_secours": True}, chemin=[])
             if g["ordre"]:
                 if _executer(c, plan, nom, g, evenements):
                     g.update(ordre=g["file"].pop(0) if g["file"] else None, chemin=[])
                 g.pop("besoin", None)
             elif not _besoin(c, plan, nom, g):
                 _courant(c, plan, nom, g)
+        contacts = {}
         for nom, g in q["gens"].items():
             corps = SA.corps(c, nom)
             if not corps or corps.get("decede"):
                 continue
             fait = g.get("fait", "")
-            dort = fait in ("dort", "somnole") and not AP.urgent(c, nom)
-            qualite = max(.1, 1 - CLI.gene(c)/40 - SA._douleur(corps)/1500)
+            s = g.get("soin") or {}
+            alite = s.get("case") == g["case"] and s.get("ou") in ("lit", "couchette", "pont")
+            dort = SOM.dort_en_repos(fait, moment(c, nom), alite, AP.urgent(c, nom), SA._douleur(corps))
+            qualite = max(.1, .95 - CLI.gene(c)/40 - SA._douleur(corps)/1500)
+            if alite and s.get("ou") == "pont":
+                qualite *= .75
             SOM.avancer(corps, debut, int(dt), dort, qualite, QUARTS[g["quart"]])
-            eau = EAU.etat(c).get("confort", 1) if EAU.actif(c) else 1
-            HY.contact(c, nom, g["case"], dt, lavage=fait == "se lave", nettoyage=fait.startswith("ménage"), eau=eau)
+            contacts[nom] = {"case": g["case"], "lavage": fait == "se lave",
+                             "nettoyage": g.get("activite_sanitaire") == "nettoyage" or fait.casefold() == "nettoyage"}
+        eau = EAU.etat(c).get("confort", 1) if EAU.actif(c) else 1
+        HY.pas(c, contacts, int(dt), eau=eau)
         if OB.etat(c)["feux"]:
             _incendie(c, plan, evenements)
         for service in INT.pas(c, debut, dt):

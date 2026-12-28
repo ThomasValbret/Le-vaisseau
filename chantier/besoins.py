@@ -141,6 +141,21 @@ def journee(c):
             V._confiance(c, noms, max(-6, min(3, (humeur(m[s]) - 60) // 8)))
             _incident(c, s, noms, m[s])
         _couples(c)
+    # La privation durable augmente l'exposition de chacun, non seulement
+    # la personne tirée lors d'un incident de service. Traitement journalier unique.
+    from . import sante as SA, hygiene as HY
+    if SA.presente(c):
+        for service, noms in groupes(c).items():
+            manque = m[service]
+            for nom in noms:
+                if SA.corps(c, nom):
+                    hygiene = max(0., manque["hygiene"]-DUR)/40
+                    eau = max(0., manque["eau"]-DUR)/40
+                    if hygiene or eau:
+                        HY.exposition(c, nom, 1800*hygiene)
+                        HY.exposition(c, nom, 1200*eau, agent="salmonella")
+        if "hygiene" in c.vie:
+            HY.journee(c, c.jour-1, EAU.etat(c).get("confort", 1) if EAU.actif(c) else 1)
 
 
 def a_quai(c):
@@ -162,9 +177,11 @@ def _incident(c, s, noms, m):
         if corps:
             from . import hygiene as HY
             HY.exposition(c, n, 200 + m[k]*5)
+            c.noter(f"{n} signale un risque sanitaire lié à " + ("l'eau." if k == "eau" else "l'hygiène."))
         else:
+            # Contrat historique du mode sans corps (ne pas annoncer une infection fictive en anatomie).
             INF.marquer(c, n, P.repos(c, n, 3))
-        c.noter(f"{n} signale un risque sanitaire lié à " + ("l'eau." if k == "eau" else "l'hygiène."))
+            c.noter(f"{n} est malade. " + ("L'eau en est la cause." if k == "eau" else "On se lave mal, et cela finit par une infection."))
     elif k in ("compagnie", "intimite") and len(noms) > 1:
         autre = [x for x in noms if x != n][tirage(c.graine, "autre", c.jour, s) % (len(noms) - 1)]
         V.lier(c, n, autre, -8, "veillee")

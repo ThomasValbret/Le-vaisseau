@@ -1,5 +1,6 @@
 """Sommeil à deux processus (Borbély 2016, doi:10.1111/jsr.12371).
-Paramètres de simulation non cliniquement calibrés.
+Restriction chronique : Van Dongen et al. 2003, PMID 12683469 (4, 6, 8 h).
+Les constantes et les conséquences sont des paramètres de jeu, non un modèle clinique.
 """
 from math import cos, exp, pi
 
@@ -9,18 +10,23 @@ def avancer(p, debut, minutes, dort, qualite=1.0, phase_cible=360):
     if minutes < 0:
         raise ValueError("Durée négative")
     qualite = max(0.0, min(1.0, qualite))
+    besoin = max(7., min(9., float(s.setdefault("besoin_heures", 8.))))
+    # À chaque minute le besoin s’accumule, pendant le sommeil il est satisfait.
+    # 8 h de sommeil de qualité de référence .9 équilibrent 24 h, pas 4,8 h.
+    rendement = min(1., qualite/.9)
+    accrual = besoin / (24*60)
     for minute in range(max(debut, s["dernier"]), debut + minutes):
         ecart = (phase_cible - s["phase"] + 720) % 1440 - 720
         s["phase"] = (s["phase"] + ecart / 7200) % 1440
         if dort:
             s["pression"] *= exp(-qualite / (4.2 * 60))
-            s["dette"] = max(0.0, s["dette"] - 2 * qualite / 60)
+            s["dette"] = max(0.0, s["dette"] + accrual - rendement / 60)
             s["veille"] = 0
             s["continu"] += 1
             s["inertie"] = min(.3, s["pression"] * .3)
         else:
             s["pression"] = 1 - (1 - s["pression"]) * exp(-1 / (18.2 * 60))
-            s["dette"] = min(72.0, s["dette"] + 1 / 120)
+            s["dette"] = min(72.0, s["dette"] + accrual)
             s["veille"] += 1
             s["continu"] = 0
             s["inertie"] *= exp(-1 / 20)
@@ -41,17 +47,26 @@ def facteurs(p):
     chronique = min(1.0, max(0.0, p.get("sommeil", {}).get("dette", 0)-8) / 48)
     return {"cognition": 1-.65*x, "memoire": 1-.40*x,
             "motricite": 1-.20*x, "immunite": 1-.25*chronique,
-            "cicatrisation": 1-.20*chronique}
+            "cicatrisation": 1-.20*chronique, "circulation": 1-.08*chronique}
 
 
-def rattraper(p, debut, fin, phase_cible=360):
+def dort_en_repos(fait, horaire, alite=False, critique=False, douleur=0):
+    """Repos n’est pas inconscience : sommeil si au lit, fenêtre horaire et état compatible."""
+    if critique:
+        return False
+    return fait in ("dort", "somnole") or (alite and fait.startswith("guérit")
+                    and horaire == "dormir" and douleur < 750)
+
+
+def rattraper(p, debut, fin, phase_cible=360, heures=8., qualite=.9):
     """Temps abstrait hors quarts joués : hypothèse déclarée de 8 h au lit avant le lever.
     Ne rejoue jamais une minute déjà comptée. Ne simule pas de tâches fictives.
     """
     debut = max(debut, p.get("sommeil", {}).get("dernier", debut))
+    seuil = 1440 - int(60 * max(0., min(24., heures)))
     while debut < fin:
         depuis_lever = (debut-phase_cible) % 1440
-        dort = depuis_lever >= 960
-        dt = min(fin-debut, (1440 if dort else 960)-depuis_lever)
-        avancer(p, debut, dt, dort, .9, phase_cible)
+        dort = depuis_lever >= seuil
+        dt = min(fin-debut, (1440 if dort else seuil)-depuis_lever)
+        avancer(p, debut, dt, dort, qualite, phase_cible)
         debut += dt

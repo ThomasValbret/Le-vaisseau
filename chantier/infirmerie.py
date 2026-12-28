@@ -135,13 +135,19 @@ def soigner(c, nom, patient, medicament=True, *, porteur=None):
     f = c.capitaine if nom == c.capitaine["nom"] else c.equipage[nom]
     q = f["competence"] if f["specialite"] == "medecine" else f["competence"] // 4
     doses = MB.Doses(c, medicament, porteur=porteur)
-    lit = bool(s and s.get("ou") == "lit" and g["case"] == s["case"])
+    # porteur=None : appel du mode abstrait, sans déplacement simulé.
+    lit = bool(s and s.get("ou") == "lit" and (g["case"] == s["case"] or porteur is None))
     # L'examen et les gestes non pharmacologiques ne dépendent pas d'une boîte.
     q = q * (100 if lit else 75 if s and s.get("ou") == "couchette" else 60) // 100
     examiner(c, nom, patient)
     actes = MB.traiter(c, patient, q, lit, medicament, doses=doses)
+    # Support de nursing (positionnement, surveillance, pansement), pas de dommage effacé.
+    if s and SA.vivant(corps) >= 20:
+        SA.soutien_tissulaire(c, patient, q)
+    # Le résultat de la visite distingue compétence et soulagement effectivement administré.
+    resultat = min(1000, q + (100 if "analgesie" in actes else 0))
     if s:
-        s["qualite"] = max(q, s["qualite"] if s["jour"] == c.jour else 0)
+        s["qualite"] = max(resultat, s["qualite"] if s["jour"] == c.jour else 0)
         s["jour"] = c.jour
     suivi = corps.setdefault("suivi_medical", {})
     suivi.update(minute=corps["minute"], observation=observation(c, patient), actes=actes)
@@ -153,7 +159,7 @@ def soigner(c, nom, patient, medicament=True, *, porteur=None):
             traitement = c.vie["repas"]["gens"][patient].get("traitements", {})
             if k not in traitement:
                 RP.prescrire(c, patient, k, c.jour - 1, jours=3)
-    return q
+    return resultat
 
 
 # --- Ce que l'on voit d'un corps, et ce que l'examen en apprend -------------------------------------------
@@ -292,7 +298,7 @@ def besoin_medicament(c, nom):
     p = SA.corps(c, nom)
     if not p or p["decede"]:
         return False
-    return (SA._douleur(p) >= 200 and not SA._actif(p["analgesie"], p["minute"])
+    return (SA._douleur(p) >= MB.SEUIL_ANTALGIE and not SA._actif(p["analgesie"], p["minute"])
             or any(not i["resolue"] and not SA._actif(i.get("traitement"), p["minute"])
                    and p["diagnostics"].get(i["id"], {}).get("confirme")
                    and SA.AGENTS[i["agent"]]["traitement"] for i in p["infections"]))
@@ -334,11 +340,13 @@ def a_soigner(c, soignant=None):
     return [n for _, n in sorted(r)]
 
 
-def regler_repos(c, nom, g):
+def regler_repos(c, nom, g, *, abstrait=False):
     """Support physique réel : une place assignée n'est pas un lit occupé."""
     s = g.get("soin")
-    if s and s.get("ou") and g.get("case") == s.get("case"):
+    if s and s.get("ou") and (g.get("case") == s.get("case") or abstrait):
         base = {"pont": .55, "couchette": .85, "lit": .95}[s["ou"]]
+        if s["ou"] == "couchette" and jours(c, nom) <= LEGER:
+            base = 1.0
         qualite = s.get("qualite", 0) / 1000 if s.get("jour") in (c.jour, c.jour-1) else 0
         SA.regler_repos(c, nom, min(1., base + .05*qualite))
     else:
@@ -367,8 +375,13 @@ def nuit(c, hier):
                     SA.traiter(c, nom, inf["id"], "antibiotique", corps["minute"], duree=1440, effet=max(200, s["qualite"]))
             s["infection_migree"] = True
     # Le repos déjà vécu reste un facteur minute par minute ; aucun effacement nocturne.
+    cible = (c.jour - 1) * 1440 + int(c.vie["quarts"].get("minute", 0))
     for nom, g in c.vie["quarts"]["gens"].items():
-        regler_repos(c, nom, g)
+        corps = SA.corps(c, nom)
+        # Si la journée n’a pas été jouée en continu, l’attribution de place
+        # représente le séjour abstrait. Elle ne vaut jamais occupation en temps réel.
+        abstrait = bool(corps and cible - corps["minute"] >= 1440)
+        regler_repos(c, nom, g, abstrait=abstrait)
     SA.avancer_nuit_si_besoin(c)
     for nom, g in list(c.vie["quarts"]["gens"].items()):
         if nom != c.capitaine["nom"] and nom not in c.equipage:

@@ -1007,6 +1007,10 @@ def _evoluer_lesion(c, nom, p, lesion):
             vitesse *= (0.5 + p["nutrition"] / (2 * ECHELLE))
             vitesse *= 0.5 + p["oxygenation"] / (2 * ECHELLE)
             vitesse *= contexte["cicatrisation"] * p.get("facteur_repos", 1.0)
+            # Une atteinte importante requiert un soutien régulier ; au mieux on
+            # retrouve la vitesse nominale du tissu. Jamais de bonus surnaturel.
+            if lesion["gravite"] >= 500:
+                vitesse *= .65 + .35 * _effet(p.get("soutien_tissulaire"), minute)
             etat["vivant"] = max(0.0, etat["vivant"] - vitesse)
 
     if lesion["contamination"] > 0:
@@ -1326,6 +1330,13 @@ def absorber_repos(c):
             projeter_repos(c, nom)
 
 
+def soutien_tissulaire(c, nom, qualite, duree=1440):
+    """Conditions de réparation maintenues par un soin réellement effectué."""
+    p = corps(c, nom)
+    if p and not p["decede"]:
+        p["soutien_tissulaire"] = {"jusqua": p["minute"] + duree, "effet": _entier(qualite)}
+
+
 def regler_repos(c, nom, facteur):
     """Facteur de récupération borné : ni réparation instantanée ni nécrose effacée."""
     p = corps(c, nom)
@@ -1345,8 +1356,15 @@ def avancer_jusqua_bord(c, minute):
             debut = p["minute"]
             if not p["decede"] and ("quarts" in c.vie or "sommeil" in p):
                 phase = int(p.get("sommeil", {}).get("phase", 360))
-                SOM.rattraper(p, debut, minute, phase)
-                PH.rayonnement(c, p, minute-debut)
+                from . import service as SE
+                heures = SE.sommeil(SE.heures(c, nom)) if hasattr(c, "equipage") and hasattr(c, "capitaine") and "rythme" in c.vie else 8.
+                # Intercaler les effets plutôt que d'appliquer la fin de journée
+                # rétroactivement à tous les tissus. Pas de temps médical fixe.
+                while p["minute"] < minute and not p["decede"]:
+                    fin = min(minute, p["minute"] + 60)
+                    SOM.rattraper(p, p["minute"], fin, phase, heures=heures)
+                    PH.rayonnement(c, p, fin-p["minute"])
+                    _jusqua(c, nom, p, fin)
             _jusqua(c, nom, p, minute)
 
 

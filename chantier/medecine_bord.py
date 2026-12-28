@@ -26,6 +26,9 @@ def materiel(c, categorie, lit, nom=None):
     type_ = "analyse_medicale" if categorie in ("infection", "maladie", "exposition") else "imagerie_medicale"
     return 950 if disponible(c, type_, nom) else 700 if lit else 300
 
+SEUIL_ANTALGIE = 100  # douleur sur l’échelle de jeu 0–1000
+
+
 class Doses:
     """Une seule provenance : objet porté OU stock abstrait explicite.
     Le trajet réel des quarts ne peut jamais débiter une seconde pile.
@@ -95,7 +98,7 @@ def traiter(c, nom, qualite, lit, medicament, *, doses=None):
     if lit and disponible(c, "ventilation_medicale", nom) and SA.capacites(c, nom)["respiration"] < 650:
         SA.assistance(c, nom, "respiratoire", minute, duree=60, effet=qualite)
         actes.append("respiratoire")
-    if SA._douleur(p) >= 200 and not SA._actif(p["analgesie"], minute):
+    if SA._douleur(p) >= SEUIL_ANTALGIE and not SA._actif(p["analgesie"], minute):
         if doses.administrer(nom, None, "analgesie", minute, effet=qualite):
             actes.append("analgesie")
     return actes

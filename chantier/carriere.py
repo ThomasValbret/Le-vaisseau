@@ -240,7 +240,7 @@ class Carriere:
         self.jour += 1
         from . import sante as SA, hygiene as HY
         SA.avancer_jusqua_bord(self, (self.jour - 1) * 1440 + int((self.vie.get("quarts") or {}).get("minute", 0)) % 1440)
-        if "hygiene" in self.vie:
+        if "hygiene" in self.vie and not self.mission:
             HY.journee(self, self.jour - 1, EAU.etat(self).get("confort", 1) if EAU.actif(self) else 1)
         if AME.actifs(self.vaisseau) != self.vaisseau.servent:  # une machine posée, cassée ou réparée
             self._actualiser()
