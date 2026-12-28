@@ -998,14 +998,15 @@ def _evoluer_lesion(c, nom, p, lesion):
 
     if p["oxygenation"] > 500 and _volume(p) > 500 and _inflammation(p) < 800:
         for tissu, etat in lesion["tissus"].items():
-            vitesse = REPARATION[tissu]
+            # REPARATION est une fraction de tissu par minute, les dégâts sont sur 1000.
+            vitesse = ECHELLE * REPARATION[tissu]
             if tissu == "os":
                 vitesse *= 1.0 if lesion["immobilise"] else 0.12
             elif lesion["ouvert"] and not lesion["ferme"]:
                 vitesse *= 0.55
             vitesse *= (0.5 + p["nutrition"] / (2 * ECHELLE))
             vitesse *= 0.5 + p["oxygenation"] / (2 * ECHELLE)
-            vitesse *= contexte["cicatrisation"]
+            vitesse *= contexte["cicatrisation"] * p.get("facteur_repos", 1.0)
             etat["vivant"] = max(0.0, etat["vivant"] - vitesse)
 
     if lesion["contamination"] > 0:
@@ -1325,20 +1326,16 @@ def absorber_repos(c):
             projeter_repos(c, nom)
 
 
-def assister_cicatrisation(c, nom, jours):
-    """Le lit et le soin retirent une part de dommage réversible, lue ensuite en jours."""
+def regler_repos(c, nom, facteur):
+    """Facteur de récupération borné : ni réparation instantanée ni nécrose effacée."""
     p = corps(c, nom)
-    if not p or p.get("decede"):
-        return
-    reste = max(0.0, float(jours)) * 135
-    for lesion in p.get("lesions", ()):
-        for etat in lesion["tissus"].values():
-            if reste <= 0:
-                break
-            pris = min(etat["vivant"], reste)
-            etat["vivant"] -= pris
-            reste -= pris
-    projeter_repos(c, nom)
+    if p and not p.get("decede"):
+        p["facteur_repos"] = max(0.0, min(1.0, float(facteur)))
+
+
+def assister_cicatrisation(c, nom, jours):
+    """Compatibilité ancienne API : règle les conditions, ne soustrait plus de dégâts."""
+    regler_repos(c, nom, jours)
 
 
 def avancer_jusqua_bord(c, minute):

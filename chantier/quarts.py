@@ -97,6 +97,7 @@ def activer(c):
         if not corps.get("decede"):
             corps["hors_bord"] = False
             PH.initialiser(corps, c.age(_fiche(c, nom)) if "naissance" in _fiche(c, nom) else 30)
+            corps.setdefault("minute_arrivee", corps["minute"])
     return c.vie["quarts"]
 
 # Un besoin pressant, dit simplement. Au travail ou au lit, on ne se lève que pour les premiers ; le reste attend d'être libre.
@@ -402,7 +403,7 @@ def _verifier(c, nom, ordre, plan):
         cible = o["cible"] = _personne(c, str(ordre.get("cible", "")))
         if cible == nom:
             raise Interdit("Il faut quelqu'un d'autre.")
-        if quoi in ("soigner", "porter") and not INF.malade(c, cible):
+        if quoi == "porter" and not INF.malade(c, cible):
             raise Interdit(f"{cible} n'a pas besoin de soins.")
     elif quoi == "ranger":
         pile = OB.trouver(c, ordre.get("pile"))
@@ -810,7 +811,7 @@ def _executer(c, plan, nom, g, evenements):
         if o["cible"] not in c.vie["quarts"]["gens"]:
             return True
         autre = c.vie["quarts"]["gens"][o["cible"]]
-        if quoi == "soigner" and not _prendre(c, plan, g, o):
+        if quoi == "soigner" and INF.besoin_soin(c, o["cible"]) and not _prendre(c, plan, g, o):
             return False
         if not _aller(plan, g, set(plan.pres(tuple(autre["case"]))) | set(autour(autre["case"])) & plan.sol):
             g["fait"] = "va voir " + o["cible"]
@@ -837,10 +838,12 @@ def _executer(c, plan, nom, g, evenements):
         evenements.append(_evenement("fait", IV.finir(c, nom, quoi, tuple(o["case"])), nom, g, pause=True))
     elif quoi == "etudier":
         c._rechercher(1)
-    elif quoi == "soigner" and INF.malade(c, o["cible"]):
+    elif quoi == "soigner":
         medecin = _fiche(c, nom)["specialite"] == "medecine"
-        INF.soigner(c, nom, o["cible"], _tient(g, "medicaments"))
-        g["porte"] = None if _tient(g, "medicaments") else g.get("porte")
+        INF.soigner(c, nom, o["cible"], _tient(g, "medicaments"), porteur=g)
+        # Un médicament non administré reste un objet réel, remis au sol.
+        if _tient(g, "medicaments"):
+            _lacher(c, g)
         evenements.append(_evenement("fait", f"{nom} a soigné {o['cible']}." + ("" if medecin else " Ce n'est pas son métier."), nom, g))
     elif quoi == "parler":
         a, b = nom, o["cible"]
@@ -858,10 +861,13 @@ def _executer(c, plan, nom, g, evenements):
 def _courant(c, plan, nom, g):
     """Sans ordre particulier : l'horaire, et ce que le capitaine a confié."""
     quand = moment(c, nom)
-    if quand == "travailler":
-        if _fiche(c, nom)["specialite"] == "medecine" and (patients := INF.a_soigner(c)):
-            g["ordre"] = {"quoi": "soigner", "cible": patients[0], "reste": DUREES["soigner"]}  # la tournée du médecin
+    if _fiche(c, nom)["specialite"] == "medecine" and (patients := INF.a_soigner(c, nom)):
+        cible = patients[0]
+        priorite = INF.priorite(c, cible)
+        if quand == "travailler" or priorite == 0:
+            g["ordre"] = {"quoi": "soigner", "cible": cible, "reste": 10 if priorite == 0 else DUREES["soigner"]}
             return
+    if quand == "travailler":
         if not c.mission:
             if not _menage(c, plan, g):
                 _flaner(c, plan, nom, g)
@@ -1232,6 +1238,7 @@ def avancer(c, minutes=1, pas=1):
                 bas = PS.bas(c.vaisseau, tuple(g["case"]), g_bord)
                 gravite = min(1000, round(1000 * norme(bas))) if bas else 0
                 SA.regler_milieu(c, nom, corps["minute"], gravite=gravite)
+                INF.regler_repos(c, nom, g)
         SA.avancer(c, int(dt))
         evenements += _avertir(c) + _palier(c, g_bord)
         evenements += [_evenement("climat", texte, qui, q["gens"].get(qui), pause=grave) for texte, qui, grave in CLI.rapporter(c)]
