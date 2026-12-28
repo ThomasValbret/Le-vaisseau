@@ -1415,16 +1415,13 @@ class Carriere:
 
         return [(c, obstacle(c)) for c in self.etape()["choix"] if c.get("si") in (None, *self.drapeaux)]
 
-    def _route(self, jours, *, temps_continu=False):
+    def _route(self, jours):
         while jours > 0:
             jours -= 1
             self._un_jour()
             self.mission["jours"] += 1
             PR.surveiller(self)
-            retard=self.mission.pop("retard",0)
-            # Un retard change la prévision, jamais le temps réellement joué.
-            # Seule la route abstraite historique doit simuler les jours en plus.
-            if not temps_continu:jours += retard
+            jours += self.mission.pop("retard", 0)  # un moteur a faibli en route
             self._travailler(HEURES_ROUTE, True)
             self._rechercher(HEURES_ROUTE)
             V.journee(self)

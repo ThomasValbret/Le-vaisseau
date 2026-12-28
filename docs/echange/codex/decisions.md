@@ -37,3 +37,7 @@
 |---|---|
 | X-D5 | Distinguer une pièce par son usage, un compartiment par son étanchéité et un module par ses interfaces de raccordement. Plusieurs usages peuvent partager un compartiment. |
 | X-D6 | Décrire chaque type de local par son encombrement, ses besoins en accès et en maintenance, ses raccordements, ses risques et ses contraintes de voisinage. La grille, le nombre de ponts et les dimensions restent à discuter. |
+
+## Précision de périmètre décidée par le responsable — 28 décembre 2026
+
+- La suite santé reste sur `thomas-codex-sante-integration` (PR 94). Elle lit l’horloge du jeu, sans horloge autonome médicale, familiale ou pédiatrique. La temporalité générale des combats, trajets et drones n’est pas à réécrire dans cette branche ; respecter le chantier parallèle PR 102. Cette précision ne modifie pas les décisions d’architecture mondiale de l’autre agent.

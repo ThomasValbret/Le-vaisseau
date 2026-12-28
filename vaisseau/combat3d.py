@@ -42,8 +42,8 @@ class Combat3D(Bataille):
         p.equipage={}
         carriere_depart=getattr(partie,"c",None)
         for i,(nom,v) in enumerate(s.vies.items(),1):
-            # Les dépendants occupent réellement le volume, mais ne sont pas
-            # des combattants ni des remplaçants de poste.
+            # Raccord des dépendants : leur corps existe dans le volume, mais
+            # ils n’appartiennent pas à l’équipage professionnel.
             if carriere_depart is not None and nom in getattr(s,"dependants",{}):continue
             f=partie.profils.get(nom,{})
             if carriere_depart is not None and (nom==carriere_depart.capitaine["nom"] or nom in carriere_depart.equipage):
@@ -171,6 +171,7 @@ class Combat3D(Bataille):
             self._sante_directe = True
             self._blesses_combat = []
             self._morts_combat = []
+            self._reste_sante = 0
             self._impacts_portes = 0
             B3.suivre_vol(carriere, 0.0)              # la coque prend sa place dans le système avant que l'on compte les distances
         self.origine=s.vol.position;self.temps_origine=s.vol.temps
@@ -424,11 +425,12 @@ class Combat3D(Bataille):
         from chantier import quarts as QQ
         from chantier import sante as SA
         c = self.carriere.c
-        from chantier import intendance as INT
-        if "quarts" not in c.vie:QQ.activer(c)
-        if not QQ.secondes_ecoulees(c,1):return
+        self._reste_sante += 1
+        if self._reste_sante < 60:
+            return
+        self._reste_sante -= 60
+        from chantier import sommeil as SOM, intendance as INT
         debut=INT.minute(c)
-        from chantier import sommeil as SOM
         for corps in ((c.vie.get("sante") or {}).get("gens") or {}).values():
             if not corps.get("decede") and not corps.get("hors_bord"):
                 SOM.avancer(corps, corps["minute"], 1, False, phase_cible=int(corps.get("sommeil", {}).get("phase", 360)))
@@ -443,7 +445,8 @@ class Combat3D(Bataille):
                 B3._replacer_gens(c)
             q["minute"] += 1
             if q["minute"] >= QQ.JOUR:
-                QQ.franchir_minuit(c)
+                q["minute"] = 0
+                QQ._jour(c)
         QQ._constater_deces(c)
         for u, fiche in self.p.equipage.items():
             corps = ((c.vie.get("sante") or {}).get("gens") or {}).get(fiche["nom"])
@@ -553,7 +556,6 @@ class Combat3D(Bataille):
         for g in self.groupes:self._affecter(g,"bord")
         for _ in range(secondes):
             self._mouvement_bord((0.,0.));self._voler_drones();self._etat_drones()
-            if getattr(self.carriere,"c",None) is not None:self._horloge()
             if self._drones_amarres or not self.flotte:break
 
     def solder_drones(self):

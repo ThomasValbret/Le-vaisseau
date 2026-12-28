@@ -14,15 +14,7 @@ class HorlogeFamilles(unittest.TestCase):
         Q.activer(self.c)
         with patch.object(F,"probabilites_multiples",return_value=dict(monozygotes=0,dizygotes=0,triples=0,quadruples=0)):
             self.assertTrue(F.debut_grossesse(self.c,self.a,self.b))
-    def test_reliquat_persistant(self):
-        c=self.c;avant=I.minute(c)
-        self.assertEqual(Q.secondes_ecoulees(c,37),0)
-        copie=Carriere.importer(c.exporter())
-        self.assertEqual(copie.vie["quarts"]["seconde"],37)
-        self.assertEqual(Q.secondes_ecoulees(copie,22),0)
-        self.assertEqual(Q.secondes_ecoulees(copie,1),1)
-        self.assertEqual(copie.vie["quarts"]["seconde"],0)
-        self.assertEqual(I.minute(copie),avant)
+
     def test_cursor_absolu_pas_de_double_avance(self):
         c=self.c;debut=I.minute(c)
         S.avancer(c,5,debut_bord=debut)
@@ -45,21 +37,6 @@ class HorlogeFamilles(unittest.TestCase):
         self.assertEqual(S.corps(c,self.a)["postpartum_jusqua"],debut+7+42*1440)
         S.avancer_jusqua_bord(c,I.minute(c))
         self.assertEqual(len(F.presents(c)),1)
-    def test_minuit_sans_voyage(self):
-        c=self.c;c.choisie=c.mission_suivante();c.partir()
-        q=c.vie["quarts"];q["voyage"]=None
-        q["minute"]=1439
-        debut=I.minute(c)
-        S.avancer_jusqua_bord(c,debut)
-        jour=c.jour
-        # Le moteur journalier reste celui de carrière. Le test isole les
-        # conséquences de navigation, déjà couvertes par les essais historiques.
-        with patch("chantier.propulsions.surveiller",side_effect=lambda c:c.mission.update(retard=3)):
-            q["minute"]+=1
-            Q.franchir_minuit(c)
-        self.assertEqual(c.jour,jour+1)
-        self.assertEqual(I.minute(c),debut+1)
-        self.assertEqual(S.corps(c,self.a)["minute"],debut+1)
 
     def test_corps_ne_declenche_pas_une_naissance_en_avance(self):
         c=self.c;g=F.etat(c)["grossesses"][self.a];debut=I.minute(c)
@@ -84,20 +61,14 @@ class HorlogeFamilles(unittest.TestCase):
         self.assertEqual(I.minute(x),I.minute(y))
         self.assertEqual(S.corps(x,n),S.corps(y,n))
         self.assertEqual(F.enfants(x)[n],F.enfants(y)[n])
-    def test_rappel_drones_consomme_le_temps_accepte(self):
-        from types import SimpleNamespace
-        from unittest.mock import Mock
-        from vaisseau.combat3d import Combat3D
-        c=self.c;debut=I.minute(c)
-        # 37 secondes du combat déjà jouées, puis 23 de récupération.
-        Q.secondes_ecoulees(c,37)
-        objet=SimpleNamespace(carriere=SimpleNamespace(c=c),fin="croisement",
-            flotte=[object()],groupes=[],_drones_amarres=False,
-            _mouvement_bord=Mock(),_voler_drones=Mock(),_etat_drones=Mock(),
-            p=SimpleNamespace(equipage={}))
-        objet._horloge=lambda:Combat3D._horloge(objet)
-        Combat3D.rappel_apres_combat(objet,23)
-        self.assertEqual(objet._mouvement_bord.call_count,23)
-        self.assertEqual(I.minute(c),debut+1)
-        self.assertEqual(S.corps(c,self.a)["minute"],debut+1)
-        self.assertEqual(c.vie["quarts"]["seconde"],0)
+
+    def test_sauvegarde_des_echeances_medicales(self):
+        c=self.c;debut=I.minute(c);g=F.etat(c)["grossesses"][self.a]
+        g.update(etat="travail",debut=c.jour-266,debut_travail=debut,fin_travail=debut+7)
+        autre=Carriere.importer(c.exporter())
+        self.assertEqual(I.minute(autre),debut)
+        self.assertEqual(F.etat(autre)["grossesses"][self.a]["fin_travail"],debut+7)
+        self.assertEqual(S.corps(autre,self.a)["minute"],debut)
+        F.actualiser_travail(autre)
+        self.assertFalse(F.presents(autre))
+        self.assertEqual(I.minute(autre),debut)

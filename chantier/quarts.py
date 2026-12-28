@@ -1438,7 +1438,8 @@ def avancer(c, minutes=1, pas=1):
             evenements += _arriver(c)
             q = c.vie["quarts"]
         if q["minute"] >= JOUR:
-            evenements += franchir_minuit(c)
+            q["minute"] = 0
+            evenements += _jour(c)
             q = c.vie["quarts"]
             plan = Plan(c)
             _accorder(c, plan)
@@ -1521,30 +1522,12 @@ def _sur_place(c):
     return [_evenement("journal", t) for _, t in c.journal[avant:]] + [_evenement("decision", "Nous y sommes. On attend votre décision.", pause=True)]
 
 
-def secondes_ecoulees(c, secondes):
-    """Précision sous-minute de l’horloge des quarts, partagée par le combat.
-    Le reliquat n’est ni une horloge médicale ni une durée de combat : il est
-    enregistré dans la sauvegarde de la carrière et survit aux transitions.
-    Retourne les minutes entières à jouer après le pas physique accepté.
-    """
-    q=c.vie["quarts"]
-    minutes,q["seconde"]=divmod(q.get("seconde",0)+secondes,60)
-    return minutes
-
-
-def franchir_minuit(c):
-    q=c.vie["quarts"]
-    if q["minute"]<JOUR:return []
-    q["minute"]-=JOUR
-    return _jour(c)
-
-
 def _jour(c):
     """Minuit : le moteur de la carrière compte ce qui a été fait."""
     q, avant, r = c.vie["quarts"], len(c.journal), []
     hier, voyage, blesses = c.jour, q["voyage"], {n for n in c.equipage if INF.malade(c, n)}
     if c.mission and voyage:
-        c._route(1, temps_continu=True)
+        c._route(1)
         voyage["jours"] -= 1
         DT.prevoir(c)
         q["faits"] = {}
@@ -1562,11 +1545,6 @@ def _jour(c):
                 c.noter(f"Un jour de retard : {B3.dire_distance(c)}.")
     elif not c.mission:
         c.passer(1)
-    else:
-        # Un combat ou une intervention à une étape sans trajet actif ne
-        # suspend pas le calendrier du monde au passage de minuit.
-        c._route(1, temps_continu=True)
-        q["faits"]={}
     if c.jour > hier:
         r += [_evenement("soin", t, n, c.vie["quarts"]["gens"].get(n), pause) for n, t, pause in INF.nuit(c, hier)]
         plan = Plan(c)
