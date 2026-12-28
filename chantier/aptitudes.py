@@ -39,7 +39,9 @@ def facteur(c, nom, tache):
         if v < mini:
             return 0.0
         facteurs.append(min(1.0, v / plein))
-    return min(facteurs, default=1.0)
+    base = min(facteurs, default=1.0)
+    adaptation = p.get("compensation", {}).get("professionnel", 0)
+    return min(1.0, base + (1-base)*adaptation/1000)
 
 def urgent(c, nom):
     p = SA.corps(c, nom)

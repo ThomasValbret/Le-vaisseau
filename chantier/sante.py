@@ -580,7 +580,7 @@ def _circulation(p):
     volume_effectif = _borne(_volume(p) + 180 * rehydratation)
     # En dessous d'environ 35 % du volume initial, le débit efficace s'effondre.
     volémie = _borne((volume_effectif - 350) / 650 * ECHELLE)
-    choc = _borne(ECHELLE - max(0.0, _inflammation(p) - 700) * 0.65)
+    choc = _borne(ECHELLE - max(0.0, _inflammation(p) - 700) * 0.80)
     base = _borne(coeur * volémie * choc / (ECHELLE * ECHELLE))
     naturelle = base * _effets_contexte(p)["circulation"]
     assistance = _effet(p.get("supports", {}).get("circulatoire"), p["minute"])
@@ -1120,13 +1120,17 @@ def _stable(p):
 def _jusqua(c, nom, p, minute):
     if isinstance(minute, bool) or not isinstance(minute, int) or minute < p["minute"]:
         raise ValueError("Le temps médical est absolu, entier et ne peut pas reculer.")
+    if p["decede"]:
+        p["minute"] = minute
+        return
     while p["minute"] < minute:
         stable = _stable(p)
         _minute(c, nom, p)
         p["minute"] += 1
-        if stable and _stable(p):  # la minute jouée l'a confirmé : les suivantes seraient les mêmes
-            PH.journee(c, nom, p, minute)
-            p["minute"] = minute
+        if stable and _stable(p):
+            # Ne jamais sauter une échéance biologique modifiant les fonctions.
+            limite = p.get("minute_biologique", minute) + JOUR - 1
+            p["minute"] = min(minute, max(p["minute"], limite))
 
 
 JEUNE = 42             # jours sans rien manger avant d'en mourir
@@ -1370,6 +1374,9 @@ MALADIES = {
     "epilepsie": {"organe": None, "description": "seuil convulsif"},
     "immunodepression": {"organe": "rate", "description": "défenses anti-infectieuses"},
     "trouble_anxieux": {"organe": None, "description": "retentissement psychique"},
+    "alzheimer": {"organe": "tete", "description": "neurodégénérescence cognitive progressive"},
+    "parkinson": {"organe": "tete", "description": "neurodégénérescence motrice progressive"},
+    "sla": {"organe": "tete", "description": "atteinte progressive des motoneurones"},
 }
 
 AGENTS.update({

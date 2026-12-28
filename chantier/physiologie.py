@@ -28,8 +28,9 @@ def facteurs(p):
     # L'énergie manque déjà via la faim. Ne pas appliquer un second malus.
     organes = p.get("reserve_organes", {})
     dose = p.get("dose_cumulee_mgy", 0)
+    sla = max((m["gravite"] for m in p.get("maladies", ()) if m["type"] == "sla" and m["active"]), default=0)/1000
     return {
-        "respiration": .7 + .3 * organes.get("poumons", 1000)/1000,
+        "respiration": (.7 + .3 * organes.get("poumons", 1000)/1000)*(1-.7*sla),
         "motricite": (1 - .35 * niveau("proteines")) * (1 - .3 * niveau("sodium"))
                      * (1 - .3 * max(niveau("vitamine_d"), niveau("calcium")))
                      * (1 - .25 * trop("sodium")),
@@ -51,7 +52,7 @@ def initialiser(p, age):
     p.setdefault("minute_biologique", p["minute"])
     p.setdefault("densite_osseuse", 1000.0)
     p.setdefault("adaptation_gravite", 1000.0)
-    p.setdefault("neurodegeneration", {})
+    # La liste maladies de santé est seule propriétaire des pathologies.
     p.setdefault("rehabilitation", {})
     p.setdefault("reserve_organes", {k: 1000.0 for k in ("coeur", "poumons", "reins", "foie")})
 
@@ -71,20 +72,23 @@ def journee(c, nom, p, minute):
                                     - max(0, age - 50) * .003)
         cible = min(1000, gravite)
         p["adaptation_gravite"] += (cible - p["adaptation_gravite"]) * .025
+        from . import sante as SA
+        anciennes = p.pop("neurodegeneration", {})
         for maladie, seuil, progression in (("alzheimer", 65, .12), ("parkinson", 60, .10), ("sla", 45, .35)):
-            etat = p["neurodegeneration"]
-            if maladie in etat:
-                etat[maladie] = borne(etat[maladie] + progression)
+            fiche = next((m for m in p["maladies"] if m["type"] == maladie and m["active"]), None)
+            if fiche:
+                fiche["gravite"] = borne(fiche["gravite"] + progression)
+            elif maladie in anciennes:
+                SA.maladie(c, nom, maladie, max(1, round(anciennes[maladie])), p["minute"], etiologie="neurodegeneration")
             elif age > seuil and tirage(c.graine, "neurodegeneration", nom, maladie, debut) % 1000000 < min(150, (age-seuil)*2):
-                etat[maladie] = 1.0
+                SA.maladie(c, nom, maladie, 1, p["minute"], etiologie="neurodegeneration")
         p["minute_biologique"] = debut
 
 def capacites(p, valeurs):
-    if "age_initial" not in p:
-        return valeurs
-    age = p["age_biologique"]
+    age = p.get("age_biologique", 30)
     usure = min(.55, max(0, age - 45) * .006)
-    neuro = p["neurodegeneration"]
+    neuro = {m["type"]: m["gravite"] for m in p.get("maladies", ()) if m["active"]}
+    neuro.update({k:v for k,v in p.get("neurodegeneration", {}).items() if k not in neuro})
     alz = neuro.get("alzheimer", 0) / 1000
     park = neuro.get("parkinson", 0) / 1000
     sla = neuro.get("sla", 0) / 1000
@@ -92,10 +96,18 @@ def capacites(p, valeurs):
                 "manipulation": (1-usure)*(1-.6*park)*(1-.8*sla),
                 "equilibre": (1-usure)*(1-.6*park),
                 "cognition": (1-.7*alz), "memoire": (1-.85*alz),
-                "communication": (1-.5*alz)*(1-.5*sla),
-                "respiration": 1-.7*sla}
+                "communication": (1-.5*alz)*(1-.5*sla)}
     for k, f in facteurs.items():
         valeurs[k] = round(valeurs[k]*f)
+    compensation = p.get("compensation", {})
+    for k in ("mobilite", "manipulation", "equilibre", "communication"):
+        if 0 < valeurs[k] < 1000:
+            pratique = compensation.get("fonctionnel", 0)
+            if k in ("manipulation", "communication"):
+                pratique += compensation.get("neurologique", 0)
+            if p.get("protheses"):
+                pratique += compensation.get("technologique", 0)
+            valeurs[k] = min(1000, round(valeurs[k] + (1000-valeurs[k]) * min(.25, pratique/800)))
     return valeurs
 
 def rehabiliter(p, domaine, minutes, qualite):

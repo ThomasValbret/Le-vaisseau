@@ -231,7 +231,7 @@ def examiner(c, nom, patient, minute=None):
     for categorie in ("lesions", "infections", "neurologiques", "maladies", "expositions"):
         for fiche in corps.get(categorie, ()):
             if not fiche.get("resolue"):
-                SA.diagnostiquer(c, patient, fiche["id"], minute, competence=min(1000, competence), materiel=MB.materiel(c, fiche["categorie"], s.get("ou") == "lit"))
+                SA.diagnostiquer(c, patient, fiche["id"], minute, competence=min(1000, competence), materiel=MB.materiel(c, fiche["categorie"], s.get("ou") == "lit", patient))
 
 
 def diagnostics(c, nom):
@@ -260,7 +260,7 @@ def diagnostics(c, nom):
 def a_soigner(c):
     """Les patients que personne n'a vus aujourd'hui, les plus atteints d'abord."""
     gens = c.vie["quarts"]["gens"]
-    return sorted((n for n, g in gens.items() if g.get("soin") and g["soin"]["jour"] != c.jour), key=lambda n: (-gens[n]["soin"]["infection"], -jours(c, n), n))
+    return sorted((n for n, g in gens.items() if g.get("soin") and g["soin"]["jour"] != c.jour), key=lambda n: (not AP.urgent(c, n), -gens[n]["soin"]["infection"], -jours(c, n), n))
 
 
 def nuit(c, hier):
@@ -296,6 +296,9 @@ def nuit(c, hier):
             corps = SA.corps(c, nom)
             if corps:
                 if corps["decede"]:
+                    if not corps.get("carriere"):
+                        c.mourir(nom, corps.get("cause") or "des suites de sa maladie")
+                        corps["carriere"] = True
                     continue
                 charge = max((i["charge"] for i in corps["infections"] if not i["resolue"]), default=0)
                 s["infection"] = round(charge)  # projection uniquement

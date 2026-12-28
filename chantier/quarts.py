@@ -28,6 +28,7 @@ from . import physiologie as PH
 from . import pesanteur as PS
 from . import sommeil as SOM
 from . import hygiene as HY
+from . import medecine_bord as MB
 from . import service as SE
 from . import equite as EQ
 from . import intendance as INT
@@ -95,7 +96,7 @@ def activer(c):
         corps = SA.initialiser(c, nom, minute)
         if not corps.get("decede"):
             corps["hors_bord"] = False
-            PH.initialiser(corps, c.age(_fiche(c, nom)))
+            PH.initialiser(corps, c.age(_fiche(c, nom)) if "naissance" in _fiche(c, nom) else 30)
     return c.vie["quarts"]
 
 # Un besoin pressant, dit simplement. Au travail ou au lit, on ne se lève que pour les premiers ; le reste attend d'être libre.
@@ -735,7 +736,11 @@ def _travailler(c, plan, nom, g, k, minutes=None):
     tient = AC.travail(plan.g, k, _corps(c, nom)) if plan.g > 1 else 1.0
     faits[k] = faits.get(k, 0) + allure(c, nom, k) * tient * (minutes or plan.dt) / HEURE
     if k == "exercice" and SA.corps(c, nom):
-        PH.rehabiliter(SA.corps(c, nom), "musculaire", minutes or plan.dt, 500)
+        corps = SA.corps(c, nom)
+        PH.rehabiliter(corps, "musculaire", minutes or plan.dt, 500)
+        if MB.disponible(c, "reeducation_medicale", nom):
+            for domaine in ("osseux", "fonctionnel", "neurologique", "professionnel", "technologique"):
+                MB.reeduquer(c, nom, domaine, (minutes or plan.dt)/5, 600)
     if nom == c.capitaine["nom"]:
         PC.noter(c, k, (minutes or plan.dt) / HEURE)
 
@@ -1149,7 +1154,7 @@ def _patient(c, plan, nom, g):
     if g["case"] == s["case"]:
         g["fait"] = "guérit" + {"lit": " sur un lit de l'infirmerie", "couchette": " sur sa couchette", "pont": ", à même le pont"}[s["ou"]]
         return
-    if INF.jours(c, nom) >= INF.GRAVE:
+    if INF.jours(c, nom) >= INF.GRAVE or AP.urgent(c, nom):
         if any(x["ordre"] and x["ordre"]["quoi"] == "porter" and x["ordre"]["cible"] == nom for x in gens.values()):
             if not g["fait"].startswith("est porté"):
                 g["fait"] = "à terre, on arrive"
