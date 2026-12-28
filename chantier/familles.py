@@ -28,10 +28,12 @@ def age(c,e):return max(0.,(c.jour-e["jour_naissance"])/AN)
 def adultes(c):return {c.capitaine["nom"]:c.capitaine,**c.equipage}
 def apte(c,n):
     f=adultes(c).get(n)
-    if f is None or c.age(f)<18:return False
+    if f is None or "naissance" not in f or c.age(f)<18:return False
     p=SA.corps(c,n)
     return not p or (not p["decede"] and not p.get("hors_bord") and SA.capacites(c,n)["conscience"]>=850 and SA.capacites(c,n)["cognition"]>=700)
 def genome(c,n):
+    if n in enfants(c):
+        return {k:list(v) for k,v in enfants(c)[n]["genome"].items()}
     pool=("A","A","B","O","O","O")
     return {"abo":[pool[_t(c,n,"abo",i)%len(pool)] for i in range(2)],
             "rh":["+" if _u(c,n,"rh",i)<.7 else "-" for i in range(2)],
@@ -74,12 +76,12 @@ def accord(c,n,autre):
     if not apte(c,n):return False
     from . import service as SE
     r=profil(c,n);f=adultes(c)[n]
-    if f.get("refus_intimite") or r.get("refus") or c.jour<r["postpartum"]:return False
+    if f.get("refus_intimite") or r.get("refus") or c.jour<r["postpartum"] or travail(c,n):return False
     if n==c.capitaine["nom"] or autre==c.capitaine["nom"]:return False
     if n in c.postes.values() and autre in c.equipage and c.equipage[autre]["specialite"]==f["specialite"]:return False
     p=SA.corps(c,n) or {}
     fatigue=p.get("sommeil",{}).get("dette",0)+c.vie.get("fatigue",0)/8
-    chance=r["libido"]*max(0.,1-fatigue/35)*min(1.,SE.loisirs(SE.heures(c,n))/2)
+    chance=r["libido"]*max(0.,1-fatigue/35)*min(1.,temps_libre(c,n)/2)
     return _u(c,"accord",c.jour,n,autre)<chance
 def debut_grossesse(c,mere,pere):
     """Événement interne après résolution de la conception ; aucune commande joueur."""
@@ -98,15 +100,17 @@ def debut_grossesse(c,mere,pere):
 def concevoir(c,mere,pere):
     r,s=profil(c,mere),profil(c,pere)
     if r["type"]!="ovocytaire" or s["type"]!="spermatique" or not fenetre(c,r):return False
-    if _u(c,"conception",c.jour,mere,pere)>=.16*fertilite(c,mere)*fertilite(c,pere):return False
+    if _u(c,"conception",c.jour,mere,pere)>=.065*fertilite(c,mere)*fertilite(c,pere):return False
     return debut_grossesse(c,mere,pere)
 def intimite(c):
     from . import besoins as B, objets_bord as OB
     couples=B._lire(c).get("couples",())
     if not couples:return
-    if c.mission and not any(c.vaisseau.nombre(k) for k in ("alcove","cabine","chambre_commandant","couchette")):return
+    places=sum(c.vaisseau.nombre(k) for k in ("alcove","cabine","chambre_commandant","couchette")) if c.mission else len(couples)
+    if not places:return
     for a,b in sorted(tuple(sorted(p)) for p in couples):
         if not (apte(c,a) and apte(c,b) and PE.compatibles(c,a,b)):continue
+        if places<=0 or min(temps_libre(c,a),temps_libre(c,b))<.75:continue
         if not (accord(c,a,b) and accord(c,b,a)):continue
         x,y=profil(c,a),profil(c,b)
         mere,pere=(a,b) if x["type"]=="ovocytaire" else (b,a)
@@ -115,6 +119,7 @@ def intimite(c):
         if mixte and not (x["souhaite_enfant"] and y["souhaite_enfant"]):
             if c.mission and (not c.vie.get("quarts") or not OB.consommer(c,"contraceptifs",1)):continue
             protege=True
+        prendre_temps(c,a,.75);prendre_temps(c,b,.75);places-=1
         etat(c)["historique"].append({"jour":c.jour,"type":"intimite","adultes":[a,b],"protege":protege})
         if mixte and (not protege or _u(c,"echec_contraception",c.jour,a,b)<.015):concevoir(c,mere,pere)
 def demande_prenatale(c,n):
@@ -221,11 +226,25 @@ def actualiser_travail(c):
         if _u(c,g["id"],"hemorragie")<(.012 if aide else .035):
             SA.traumatisme(c,m,"uterus","contondant",500,"organe",p["minute"],etiologie="hemorragie_postpartum")
         naissance(c,g)
-def aidants(c,e):
+def temps_libre(c,n):
     from . import service as SE
+    e=etat(c)
+    if e.get("jour_budget")!=c.jour:
+        e["jour_budget"]=c.jour;e["budget"]={}
+    return e["budget"].setdefault(n,SE.loisirs(SE.heures(c,n)))
+def prendre_temps(c,n,h):
+    pris=max(0.,min(h,temps_libre(c,n)))
+    etat(c)["budget"][n]-=pris
+    return pris
+def aidants(c,e):
     proches=[n for n in e["parents"] if apte(c,n)]
     if not proches:proches=[n for n in sorted(c.equipage) if apte(c,n) and _u(c,n,e["id"],"aidant",c.jour//30)<.25][:1]
-    return proches,sum(min(4.,SE.loisirs(SE.heures(c,n))) for n in proches)
+    a=age(c,e);besoin=6. if a<1 else 4. if a<5 else 3. if a<18 else 1.
+    heures=0.;actifs=[]
+    for n in proches:
+        pris=prendre_temps(c,n,min(4.,max(0.,besoin-heures)))
+        if pris:actifs.append(n);heures+=pris
+    return actifs,heures
 def nourrir(c,n,e,a):
     from . import objets_bord as OB
     if a<1:
@@ -270,7 +289,13 @@ def grandir(c,n,e):
         gain=soins*sante*(.45 if a<7 else .10) if k in ("motricite","langage","social") else lecons*sante*.28 if a>=5 else 0.
         e["apprentissage"][k]=min(1000.,e["apprentissage"][k]+gain)
     e["jour_maj"]=c.jour
-    if a>=18:e["adulte"]=True
+    e["maturation_pubertaire"]=borne((a-10.5)/6.)
+    if p.get("prematurite_j",0)>0:p["prematurite_j"]-=1
+    if a>=18 and not e.get("adulte"):
+        e["adulte"]=True
+        if max(e["apprentissage"].values())>=180 and _u(c,e["id"],"vocation")<.65:
+            e["candidature"]="machines" if e["apprentissage"]["technique"]>=e["apprentissage"]["calcul"] else "intendance"
+            c.noter(f"{n} souhaite candidater au service {e['candidature']}, à examiner au port.")
 def masse_dependants(c):return sum((SA.corps(c,n) or {}).get("masse_kg",0.) for n in presents(c))
 def masse_grossesses(c):return sum(8.*borne((c.jour-g["debut"])/266)**2 for g in lire(c).get("grossesses",{}).values())
 def respiration_dependant(c,n):return borne(((SA.corps(c,n) or {}).get("masse_kg",3.3)/70.)**.75,.10,1.2)
@@ -288,4 +313,4 @@ def journee(c):
     for g in list(e["grossesses"].values()):gestation(c,g)
     intimite(c)
     e["historique"]=[x for x in e["historique"] if x["type"]!="intimite" or x["jour"]>=c.jour-90]
-def registre(c):return [{"nom":n,"age":round(age(c,e),2),"adulte":bool(e.get("adulte"))} for n,e in sorted(presents(c).items())]
+def registre(c):return [{"nom":n,"age":round(age(c,e),2),"adulte":bool(e.get("adulte")),"candidature":e.get("candidature")} for n,e in sorted(presents(c).items())]
