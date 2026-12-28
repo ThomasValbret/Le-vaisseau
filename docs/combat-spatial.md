@@ -131,7 +131,7 @@ Pour se comprendre, les deux doivent avoir la même sorte d'appareil. Un **chiff
 
 **Une liaison ouverte** donne trois choses : une certitude, les yeux de l'escorte (vus d'ailleurs, donc une meilleure distance), et des consignes : riposter, feu libre, ne pas tirer, se retirer, ou un but précis. Sans liaison, l'escorte riposte d'elle-même. Elle refuse de tirer sur un ami ou un marchand. L'officier de guerre électronique demande leur nom aux inconnus par l'appareil le plus discret qui porte, et n'ouvre la radio que si l'on nous voit déjà.
 
-En carrière, l'escorte est faite de vrais vaisseaux du registre, partis du port avec nous : voir [Ceux qui font route avec nous](escortes.md). Elle est dans toutes nos batailles du voyage, et une fois sur trois un marchand passe par là, que nous soyons escortés ou non. Le scénario « Qui est qui », à l'accueil, le montre tout de suite.
+En carrière, l'escorte est faite de vrais vaisseaux du registre, partis du port avec nous : voir [Ceux qui font route avec nous](escortes.md). Elle est dans toutes nos batailles du voyage, et si un marchand passe à moins de 60 000 km à cet instant, il s'y trouve pris aussi : c'est celui que montre la [vue tactique](alentours.md). Près d'un port il y a presque toujours quelqu'un, au large presque jamais. Le scénario « Qui est qui », à l'accueil, le montre tout de suite.
 
 Tout le bord confié à l'IA, 24 batailles par cas, victoires contre un chasseur :
 

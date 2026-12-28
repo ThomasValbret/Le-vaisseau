@@ -28,7 +28,7 @@ ALENTOURS alentours                           ce qui passe à moins de cinq mill
           attaquer NAVIRE                     ouvrir le feu à vue, sur n'importe qui ; cela se saura"""
 
 
-def _heure(c):
+def heure(c):
     """Part du jour écoulée à bord."""
     return (c.vie.get("quarts") or {}).get("minute", 0) / 1440
 
@@ -71,19 +71,25 @@ def vue(c, dans=0.0):
     return {"contacts": vus, "corps": corps, "champ": CHAMP, "a_vue": A_VUE, "a_quai": not c.mission, "approches": AP.vue(c)}
 
 
+def inscrire(c, id_, dans):
+    """Le voyage de ce contact, désormais au registre : quelque chose va lui arriver."""
+    n = next(n for n in TR.en_route(c.societe, c.monde, R.mois_du_jour(c.societe, c.jour + dans)) if n["id"] == id_)
+    TR.inscrire(c.societe, c.monde, n)
+    return n
+
+
 def cible(c, id_):
     """(voyage, contact) de celui que l'on désigne, s'il est assez près pour que l'on tire à vue."""
     if not c.mission:
         raise Interdit("On ne tire pas depuis un quai.")
     if c.etape():
         raise Interdit("On attend votre décision.")
-    x = next((x for x in contacts(c, _heure(c)) if id_.lower() in (x["id"].lower(), x["nom"].lower())), None)
+    x = next((x for x in contacts(c, heure(c)) if id_.lower() in (x["id"].lower(), x["nom"].lower())), None)
     if not x:
         raise Interdit("Personne de ce nom autour de nous. Tapez : alentours.")
     if not x["a_vue"]:
         raise Interdit(f"Il est à {x['distance']:_} km : trop loin pour ouvrir le feu à vue. Pour un tir lointain, tapez : tirs viser {x['id']}.".replace("_", " "))
-    n = next(n for n in TR.en_route(c.societe, c.monde, R.mois_du_jour(c.societe, c.jour + _heure(c))) if n["id"] == x["id"])
-    TR.inscrire(c.societe, c.monde, n)
+    n = inscrire(c, x["id"], heure(c))
     if not Q.coque(c.societe, n):
         raise Interdit("Nos armes ne trouvent rien à cet endroit.")
     return n, x
@@ -97,13 +103,13 @@ def camps(c, n):
         return siens[:SUITE], [], [x for x in nos if x is not q and x not in siens]
     lies = [k for v in TR.groupe(c.societe, n) if v["id"] != n["id"] and v["genre"] in N.DISCRETS and (k := Q.coque(c.societe, v)) and not k.get("fin")]
     defend, avec, refuse = lies[:SUITE], [], []
-    for x in nos:
+    for x in EC.escorte(c):          # un cargo que nous gardons ne se bat pour personne
         (avec if x["proprio"] != q["proprio"] and A.hostile(c, q) else refuse).append(x)
     return defend, avec, refuse
 
 
 def ecran(c):
-    x = contacts(c, _heure(c))
+    x = contacts(c, heure(c))
     if not x:
         return f"Rien à moins de {CHAMP / 1e6:.0f} millions de kilomètres que nos capteurs ou un transpondeur nous montrent."
     dits = {"ami": "avec nous", "neutre": "neutre", "hostile": "hostile", "poursuivant": "vient sur nous", "inconnu": "inconnu"}

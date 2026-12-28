@@ -44,7 +44,7 @@ from .moteur import ECHELLE, clamp
 from .objectifs import INTERCEPTEUR, OBJECTIFS, SCENES, conclure, conclure_assaut, conclure_scene, renfort
 from .pesee import Pesee
 from .sauvegarde import DRONE, TUILE_DU_MODULE, equiper, est_du_module
-from .rencontres import face_a, montrer, notre_escorte, passant, pilleur, solder, vis_a_vis
+from .rencontres import face_a, montrer, notre_convoi, notre_escorte, passants, pilleur, solder, suite, vis_a_vis
 from .section import PAR_ARMURERIE, ROBOT
 
 SANS_NOM = "personne à bord ne sait à qui il est"
@@ -79,6 +79,7 @@ def _dresser(c, adversaire, lire=None, **mission):
     else:
         mission.pop("neutres", ())
         mission.pop("geometrie", None)
+        mission["cargos"] = len(mission["cargos"]) if isinstance(mission.get("cargos"), tuple) else mission.get("cargos", 0)
         mission["renfort"] = max(0, mission.get("renfort", 0) + len(autres) - len(mission.pop("allies", ())))
     p, options, _ = equiper(c.exporter())
     p.graine = f"{c.graine}|{c.jour}"
@@ -515,7 +516,9 @@ def scene(c, choix, lire, ecrire):
     qui = f", pour le compte de {e['opposant']}" if isinstance(e.get("opposant"), str) else ""
     gagne = True
     if choix["combat"] == "interception":
-        combat = engager(c, vis_a_vis(c, choix, INTERCEPTEUR, force), lire, renfort=force // 2)
+        lui = vis_a_vis(c, choix, INTERCEPTEUR, force)
+        autres = suite(c, lui, force // 2)
+        combat = engager(c, lui, lire, renfort=force // 2 - len(autres), autres=autres, allies=notre_escorte(c))
         ecrire(f"{choix['texte']}. Un {combat.lui['nom']}, sans équipage, vous attend sur votre route{qui}. Il sait ce que vous portez, et il veut {BUTS[but]['nom'].replace('la dépêche', 'la personne protégée') if _protege(c) else BUTS[but]['nom']}.\n"
                "Tenez jusqu'à ce que les trajectoires s'écartent. Un vaisseau désemparé sera abordé.")
         _livrer(c, combat, lire, ecrire)
@@ -587,6 +590,10 @@ def rencontrer(c, adversaire, lire=input, ecrire=print, avec=None):
         avec["allies"] = (*avec.get("allies", ()), *escorte)
     if avec.get("allies"):
         ecrire(_presenter(avec["allies"]))
+    if convoi := notre_convoi(c):
+        avec["cargos"] = convoi
+    if hasattr(lire, "bataille") and isinstance(adversaire, dict):
+        avec.setdefault("neutres", passants(c, {adversaire["coque"], *adversaire["autres"]}))
     if vu and isinstance(adversaire, dict):
         devine = ID.pourquoi(adversaire["sorte"], adversaire["raison"]) if adversaire["connu"] else None
         ecrire(f"Pourquoi nous ? Sans doute parce que : {devine}." if devine else "Pourquoi nous ? Personne ne le sait.")
@@ -611,7 +618,7 @@ def ouvrir_le_feu(c, id_, lire=input, ecrire=print):
         EC.quitter(c, k["id"])
     ecrire(f"Vous ouvrez le feu sur {x['nom']}, à {x['distance']:_} km.".replace("_", " ")
            + (f" Prennent sa défense : {', '.join(k['nom'] for k in defend)}." if defend else "") + (f"\n{_presenter(allies)}" if allies else "") + (f"\nRefusent de tirer, et nous quittent : {', '.join(k['nom'] for k in refuse)}." if refuse else ""))
-    combat = engager(c, lui, lire, autres=autres, allies=allies, geometrie={"distance": max(300.0, min(60_000.0, x["distance"])), "vitesse": max(.5, min(40.0, x["vitesse"]))})
+    combat = engager(c, lui, lire, autres=autres, allies=allies, cargos=notre_convoi(c), geometrie={"distance": max(300.0, min(60_000.0, x["distance"])), "vitesse": max(.5, min(40.0, x["vitesse"]))})
     _livrer(c, combat, lire, ecrire)
     if (AP.poursuite(c) or {}).get("coque") == q["id"]:
         c.vie.pop("poursuite")                   # c'est réglé, d'une façon ou d'une autre
@@ -660,9 +667,12 @@ def tour(c, ligne, lire=input, ecrire=print):
         lui = vis_a_vis(c, choix, but["adversaire"], force)
         if tempsreel:
             force //= 2        # le vaisseau lui-même est déjà choisi selon la force, et à la vitesse des vrais missiles un groupe est bien plus dur à défaire
-        passe = tempsreel and tirage(c.graine, "passant", c.jour) % 3 == 0      # il était sur cette route, que nous ayons quelqu'un à nos côtés ou non
-        combat = engager(c, lui, lire, renfort=force, allies=allies, neutres=(passant(c),) if passe else (), **but["options"])
+        autres = suite(c, lui, force)
+        options = {**but["options"], **({"cargos": notre_convoi(c)} if m.get("type") == "convoi" and "cargos" in but["options"] else {})}
+        neutres = passants(c, {lui["coque"], *(x["coque"] for x in autres)} if isinstance(lui, dict) else ()) if tempsreel else ()
+        combat = engager(c, lui, lire, renfort=force - len(autres), autres=autres, allies=allies, neutres=neutres, **options)
         ecrire(f"{choix['texte']}. Face à vous, un {combat.lui['nom']}, {combat.lui['texte']}.\n{but['but']}"
+               + (f"\nSous votre garde : {', '.join(x['nom'] for x in options['cargos'])}." if isinstance(options.get("cargos"), tuple) and options["cargos"] else "")
                + (f"\n{_presenter(allies)}" if allies else "")
                + ((" Ouvrez une liaison pour partager ce que l'on voit, si vous voulez bien que l'on vous entende." if tempsreel else " Ils en occupent une partie. Le reste est pour vous.") if allies else "")
                + ("\nUn écho que personne n'attendait passe entre vous." if getattr(combat, "a_l_aveugle", False) else ""))

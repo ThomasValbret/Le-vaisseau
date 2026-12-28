@@ -32,6 +32,7 @@ METIERS = {  # le point de départ de chaque axe, dans l'ordre d'AXES
 NOM_METIER = {"cargo": "cargo", "passagers": "paquebot", "patrouille": "patrouilleur", "rodeur": "vaisseau de course", "navette": "navette", "taxi": "taxi", "yacht": "yacht"}
 TAILLE = {"navette": .8, "taxi": .5, "yacht": .8}   # ce que ces métiers retirent à la taille ordinaire
 VOYAGEURS = ("passagers", "navette", "taxi", "yacht")
+ARMES = ("patrouille", "rodeur")        # ceux qui sont faits pour se battre
 METIER = {"exil": "passagers"}   # un convoi de réfugiés, ce sont des paquebots que l'on remplit
 AGE_MAX = 30 * 12                # mois : le plus vieux que l'on trouve encore en service au départ
 OUBLI, MEMOIRE = 2, 8           # mois à quai avant de sortir du registre ; faits que garde un vaisseau

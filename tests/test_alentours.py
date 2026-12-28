@@ -6,6 +6,7 @@ from chantier import alentours as AL
 from chantier import allegeance as A
 from chantier import escortes as EC
 from chantier import fautes
+from chantier import histoire as H
 from chantier import motifs as MO
 from chantier import quarts
 from chantier.carriere import Carriere
@@ -19,7 +20,9 @@ from societe.catalogue import org
 from tests.aide import officiers
 from vaisseau import campagne as K
 from vaisseau import espace as E
+from vaisseau import rencontres as X
 from vaisseau.batiments import ECHELLE
+from vaisseau.objectifs import OBJECTIFS
 
 
 class Lire:
@@ -33,7 +36,7 @@ class Lire:
         E.derouler(b)
 
 
-class Alentours(unittest.TestCase):
+class Depart(unittest.TestCase):
     def setUp(self):
         self.c = c = officiers(Carriere("a"))
         self.onu = next(o for o in sorted(c.societe["orgs"]) if org(c.societe, o).genre == "onu")
@@ -57,6 +60,8 @@ class Alentours(unittest.TestCase):
         c.societe["navires"].append(n)
         return n, q
 
+
+class Alentours(Depart):
     def test_l_escorte_s_y_voit_en_kilometres_sans_aucun_combat(self):
         ceux = self.partir()
         x = {n["nom"]: n for n in AL.contacts(self.c)}
@@ -133,6 +138,58 @@ class Alentours(unittest.TestCase):
         with patch.object(AL, "contacts", lambda *_: [{"id": n["id"], "nom": n["nom"], "a_vue": True, "distance": 900}]):
             AL.cible(c, n["id"])
         self.assertIsNotNone(Q.coque(c.societe, n))
+
+
+class Monde(Depart):
+    """Ce qu'une mission met autour de nous vient du registre, et de ses inimitiés."""
+    choix = {"combat": "escorte", "effets": {}, "texte": "x"}
+
+    def face(self, combat="escorte"):
+        return X.vis_a_vis(self.c, {**self.choix, "combat": combat}, OBJECTIFS[combat]["adversaire"], 1)
+
+    def test_les_cargos_d_un_convoi_partent_avec_nous(self):
+        c = self.c
+        c.mission["contenu"]["type"] = "convoi"
+        ceux = self.partir()
+        self.assertEqual((len(EC.escorte(c)), len(EC.convoi(c)), len(ceux)), (2, EC.CONVOI, 2 + EC.CONVOI))
+        self.assertEqual(len([x for x in AL.contacts(c) if x["avis"] == "ami"]), 2 + EC.CONVOI)
+        b = K.engager(c, self.face(), Lire(), allies=X.notre_escorte(c), cargos=X.notre_convoi(c))
+        self.assertEqual([a.gabarit["coque"] for a in b.convoi], [q["id"] for q in EC.convoi(c)])
+        b.convoi[0].fin = "detruit"
+        X.solder(c, b)
+        self.assertEqual(len(EC.convoi(c)), EC.CONVOI - 1, "celui-là manquera au prochain combat, et à l'arrivée")
+        self.assertEqual(K.engager(c, self.face(), None, cargos=X.notre_convoi(c)).cargos, EC.CONVOI - 1)
+
+    def test_la_suite_est_faite_de_vrais_vaisseaux_du_meme_bord(self):
+        c, s = self.c, self.c.societe
+        lui = self.face()
+        chef = s["coques"][lui["coque"]]
+        a = Q.nouvelle(s, c.monde, "Second 1", chef["proprio"], "rodeur", c.lieu, c.monde["mois"])
+        a["taille"], a["axes"] = .3, list(chef["axes"])
+        self.assertIn(a["id"], [x["coque"] for x in X.suite(c, lui, 3)])
+        a["lieu"] = "Jupiter"
+        self.assertNotIn(a["id"], [x["coque"] for x in X.suite(c, lui, 3)], "il est ailleurs")
+        self.assertEqual(X.suite(c, lui, 0), ())
+
+    def test_celui_d_en_face_en_veut_a_notre_client(self):
+        c, s = self.c, self.c.societe
+        for combat in ("escorte", "percer", "arraisonner"):
+            q = s["coques"][self.face(combat)["coque"]]
+            pires = [o for o in s["orgs"] if o != self.onu and org(s, o).genre == org(s, q["proprio"]).genre and s["ententes"][H.paire(o, self.onu)] < 0]
+            if pires:
+                self.assertLess(s["ententes"][H.paire(q["proprio"], self.onu)], 0)
+
+    def test_le_passant_est_celui_que_la_vue_montre(self):
+        c = self.c
+        with patch.object(AL, "contacts", lambda *_: []):
+            self.assertEqual(X.passants(c), ())
+        n, q = self.passant()
+        moi = {"id": n["id"], "avis": "neutre", "distance": 900}
+        with patch.object(AL, "contacts", lambda *_: [moi]):
+            self.assertEqual([x["coque"] for x in X.passants(c)], [q["id"]])
+            self.assertEqual(X.passants(c, {q["id"]}), ())
+        with patch.object(AL, "contacts", lambda *_: [{**moi, "distance": X.PRES + 1}]):
+            self.assertEqual(X.passants(c), ())
 
 
 if __name__ == "__main__":

@@ -262,8 +262,8 @@ class Rencontres(unittest.TestCase):
             self.assertEqual("abordage" in self.combattre("perdu", 1000, "corsaire"), attendu)
 
     def test_un_passant_que_l_on_epargne_n_a_rien_a_raconter(self):
-        d = X.passant(self.c)
-        q = self.s["coques"][d["coque"]]
+        q = Q.nouvelle(self.s, self.c.monde, "Passante 1", sorted(self.s["orgs"])[0], "cargo", "Terre", 0)
+        d = X.montrer(self.c, q["id"])
         a = SimpleNamespace(gabarit=d, camp="neutre", ennemi=1000, fin=None)
         X.solder(self.c, SimpleNamespace(batiments=[a], fin="croisement"))
         self.assertNotIn("connue", q)

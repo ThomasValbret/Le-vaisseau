@@ -303,7 +303,7 @@ def _etudier(c):
 
 def _hardiesse(c, sorte):
     """Une proie bien gardée en vaut moins la peine. Celui qui se venge ou fait la guerre, lui, ne compte pas."""
-    return GARDEE ** len(EC.compagnons(c)) if sorte in MO.PRENDRE else 1
+    return GARDEE ** len(EC.escorte(c)) if sorte in MO.PRENDRE else 1
 
 
 def jour(c):
