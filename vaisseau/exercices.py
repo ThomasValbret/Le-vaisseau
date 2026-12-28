@@ -108,7 +108,12 @@ def _accident(c):
 def _bilan(combat):
     """Ce que les arbitres ont compté sur la copie."""
     p, d = combat.p, combat.depart
-    touches = sum(q["sante"] < d["sante"][u] for u, q in p.equipage.items())
+    if getattr(p, "carriere_reelle", False):
+        # Le banc d'arbitrage utilise lui aussi le registre des corps, mais celui
+        # de sa copie hypothétique. Aucun stock de santé ne doit être recréé.
+        touches = len(set(combat._blesses_combat) | set(combat._morts_combat))
+    else:
+        touches = sum(q["sante"] < d["sante"][u] for u, q in p.equipage.items())
     fin = {"detruit": "la cible est comptée détruite", "perdu": "nous sommes comptés perdus", "reddition": "vous avez arrêté l'exercice"}.get(combat.fin, "chacun a rompu")
     return f"Les arbitres comptent : {fin}, {combat.impacts} coup{'s' if combat.impacts > 1 else ''} au but sur nous, {touches} blessé{'s' if touches > 1 else ''} pour rire."
 
@@ -121,6 +126,8 @@ def mener(c, contre, lire, ecrire):
         raise Interdit(raison)
     copie = type(c).importer(c.exporter())           # avant l'appel : chacun est où il est, et personne n'est prévenu
     lui, autres = adversaires(c, contre)
+    if not BR.etat(copie):
+        BR.sonner(copie, exercice=True)
     combat = engager(copie, lui, lire, surprise=True, autres=autres)
     combat.exercice, avant = True, int(combat.stocks["missiles"])
     c.vie["quarts"]["exercice"] = c.jour
@@ -134,7 +141,7 @@ def mener(c, contre, lire, ecrire):
     lignes = [_bilan(combat), *_payer(c, contre, max(0, avant - int(combat.stocks["missiles"]))), *_apprendre(c, combat), *_accident(c)]
     Q.avancer(c, DUREE, 10)
     if BR.etat(c):
-        BR.rompre(c)
+        lignes.append("Le bord reste aux postes de combat jusqu’à votre ordre de rompre.")
     lignes.append(f"L'équipage est exercé à {round(BR.pratique(c))} %.")
     c.noter(f"Exercice de combat contre {CONTRE[contre]}. " + lignes[0])
     ecrire("\nFIN DE L'EXERCICE\n  " + "\n  ".join(lignes) + "\n")

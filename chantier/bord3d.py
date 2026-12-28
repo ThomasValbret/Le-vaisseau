@@ -234,7 +234,7 @@ def marge_freinage(c):
         besoin = _reste_en_tournant(c)
         if besoin is not None:
             return elan_restant(c) / max(besoin, 1.0)
-    if (c.vie.get("solaire") or {}).get("plongee") or c.mission["plan"].get("plongees"):
+    if (c.vie.get("solaire") or {}).get("plongee") or (not (c.vie.get("solaire") or {}).get("route_interrompue") and c.mission["plan"].get("plongees")):
         besoin = _reste_a_donner(c)
         if besoin is not None:
             return elan_restant(c) / max(besoin, 1.0)
@@ -304,7 +304,8 @@ def placer_solaire(c):
         return actuel
     if c.mission:
         depart = (c.mission.get("contenu") or {}).get("de") or c.lieu
-        jour0 = c.jour + (c.vie.get("quarts") or {}).get("minute", 0) / 1440   # la carte et les astres tournent à l'heure du bord
+        from .horloge import date
+        jour0 = date(c)   # la carte et les astres tournent à l'heure du bord
         position, vitesse = _port(c, depart, jour0)
         lieu = (c.mission.get("contenu") or {}).get("vers") or c.lieu
         c.vie["solaire"] = {"repere": "solaire", "lieu": lieu, "jour": c.jour, "jour0": jour0, "secondes": 0.0, "position": position, "vitesse": vitesse, "integre": True}
@@ -445,14 +446,24 @@ def placer_vol_solaire(c):
     return solaire
 
 
-def suivre_vol(c, secondes):
+def suivre_vol(c, secondes, *, piloter=True):
     """La position solaire est celle du vol. Un pas sans volume garde l'ancien calcul de jours."""
     solaire = placer_vol_solaire(c)
     sim = getattr(c, "bord3d", None)
     if not solaire or sim is None or not solaire.get("vol_solaire"):
         return False
     solaire["secondes"] = float(solaire.get("secondes") or 0.0) + float(secondes)
-    if float(solaire.get("escale") or 0.0) > solaire["secondes"]:   # amarré, le vaisseau suit son port
+    if not piloter:
+        # Les constructions analytiques de route ne sont plus valables quand
+        # un autre ordre a pris la main. Ne jamais replacer le vol à la reprise.
+        if not solaire.get("sous_ordres"):
+            solaire["sous_ordres"] = solaire["route_interrompue"] = True
+            for k in ("spirale", "evasion", "plongee", "entraine", "porte", "longue", "etape", "coup", "bas", "file", "finit", "pousse", "escale", "compte"):
+                solaire.pop(k, None)
+            if "passage" not in solaire:
+                solaire.pop("arrivee", None)
+            solaire["lance"] = False
+    elif float(solaire.get("escale") or 0.0) > solaire["secondes"]:   # amarré, le vaisseau suit son port
         place, vitesse = _port(c, c.mission["contenu"]["vers"], float(solaire.get("jour0") or c.jour) + solaire["secondes"] / 86400.0)
         sim.vol.position = tuple(place)
         sim.vol._vitesse(tuple(vitesse))
@@ -464,6 +475,8 @@ def suivre_vol(c, secondes):
         _frolant(c, solaire, sim, float(secondes))
     elif solaire.get("entraine"):
         _entrainer(c, solaire, sim.vol, float(secondes))
+    if piloter:
+        solaire.pop("sous_ordres", None)
     solaire["position"] = list(sim.vol.position)
     solaire["vitesse"] = list(sim.vol.vitesse)
     solaire["jour"] = c.jour
@@ -1252,6 +1265,12 @@ def _guidage(c):
     a = min(acceleration_disponible(c), _supportable(c))
     if a <= 1e-5:
         return None
+    if solaire.get("route_interrompue"):
+        # Le pilote de transfert calcule depuis p/v réels. Les étapes déjà
+        # ordonnées restent au registre, sans rappeler leur ancien tronçon.
+        if "passage" in solaire and "arrivee" not in solaire:
+            solaire["arrivee"] = secondes + max(3600.0, float(c.mission.get("duree") or 0) * 86400.0 - secondes)
+        return _transfert(c, solaire, vers, a)
     _etapes(c, solaire, vers, a)
     guide = _monter(c, solaire, vers, a) or _deux_temps(c, solaire, vers, a) or _tournant(c, solaire, vers, a) or _longer(c, solaire, vers, a) or _plonger(c, solaire, vers, a)
     return guide or _transfert(c, solaire, vers, a)
@@ -1911,6 +1930,8 @@ def brancher(c):
     sim = c.bord3d
     sim.prendre_carriere = lambda k, n: _prendre_carriere(c, k, n)
     sim.apres_colmater = lambda case, n: _colmater_carriere(c, case, n)
+    from . import operateurs as OP
+    sim.vivants_carriere = lambda: set(OP.vivants(c))
 
 
 def _prendre_carriere(c, k, n):
@@ -2043,7 +2064,7 @@ def _replacer_gens(c):
     _feux(c)
 
 
-def synchroniser(c):
+def synchroniser(c, *, piloter=True):
     """Relie les ordres de carrière au volume, sans recréer le vol."""
     sim = getattr(c, "bord3d", None)
     if sim is None:
@@ -2069,7 +2090,8 @@ def synchroniser(c):
     # Les ergols restants se relisent. La structure déjà pesée reste en cache.
     rafraichir_masse(c, oublier=False)
     placer_solaire(c)
-    _consigne(c)
+    if piloter:
+        _consigne(c)
     _noter_prises(c)
 
 
@@ -2227,8 +2249,37 @@ def _oxygene(c, minutes=1.0):
             SA.regler_oxygene(c, nom, apport, int(p["minute"]))
 
 
+def _pas_physique(c, h, *, piloter=True):
+    """Un seul volume, un seul vol, mêmes systèmes continus quel que soit l'ordre."""
+    try:
+        c.bord3d.avancer(h, tableau=False)
+    except ValueError as erreur:
+        c.vie.setdefault("horloge", {})["physique_refusee"] = str(erreur)
+        c.noter("Pas physique refusé : " + str(erreur))
+        raise
+    CLI.avancer(c, h)
+    if piloter:
+        integrer_vol(c, h)
+    else:
+        suivre_vol(c, h, piloter=False)
+    _avancer_travaux_reseau(c, h / 60.0)
+    from . import acceleration as AC, quarts as Q
+    AC.avancer_bord(c, h)
+    if Q.actif(c):
+        Q.accorder_effectif(c)
+
+
+def _fin_pas_physique(c, secondes, avant):
+    _reprendre_ergols(c)
+    if c.bord3d.gaz:
+        c.bord3d.stocks["air"] = _air_du_volume(c.bord3d)
+    _rapporter(c, avant)
+    _oxygene(c, secondes / 60)
+    _rendre_usure(c)
+
+
 def avancer(c, minutes):
-    """Avance le bord physique du même nombre de minutes que les quarts."""
+    """Avance la physique du bord, sous les ordres du pilote de route."""
     if minutes <= 0:
         return
     if getattr(c, "bord3d", None) is None:
@@ -2241,23 +2292,19 @@ def avancer(c, minutes):
     while reste > 1e-9:
         h = _pas_de_vol(c, reste)
         _consigne(c, h)
-        try:
-            c.bord3d.avancer(h, tableau=False)
-        except ValueError as erreur:
-            # Un pas refusé ne doit pas laisser la carrière avancer seule.
-            c.vie.setdefault("horloge", {})["physique_refusee"] = str(erreur)
-            c.noter("Pas physique refusé : " + str(erreur))
-            raise
+        _pas_physique(c, h)
         reste -= h
-        CLI.avancer(c, h)
-        integrer_vol(c, h)
-        _avancer_travaux_reseau(c, h / 60.0)
-    _reprendre_ergols(c)
-    if c.bord3d.gaz:
-        c.bord3d.stocks["air"] = _air_du_volume(c.bord3d)
-    _rapporter(c, avant)
-    _oxygene(c, minutes)
-    _rendre_usure(c)
+    _fin_pas_physique(c, minutes * 60, avant)
+
+
+def avancer_sous_ordres(c, secondes):
+    """Le solveur de vol a reçu des ordres de manœuvre explicites. Ni changement
+    de repère ni recalage sur une trajectoire de croisière pendant ce pas.
+    Le même environnement continue à évoluer, jusque dans les conduites.
+    """
+    avant = set(c.bord3d.alertes)
+    _pas_physique(c, secondes, piloter=False)
+    _fin_pas_physique(c, secondes, avant)
 
 
 def _rendre_usure(c):

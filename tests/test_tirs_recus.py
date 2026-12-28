@@ -45,7 +45,7 @@ class Recus(unittest.TestCase):
         self.assertEqual(TR.Tireur(self.c, self.q).missiles, x.missiles - t["nombre"])
         self.q["refonte"] += 1
         self.assertEqual(CN.missiles(self.q, x.v), x.v.somme("missiles"))
-        json.dumps(self.c.vie["recus"])
+        json.dumps(TR.en_route(self.c))
 
     def test_un_pirate_ne_dit_pas_ou_il_est(self):
         self.assertTrue(TR._nous_situe(self.c, self.n, self.q))
@@ -98,7 +98,7 @@ class Recus(unittest.TestCase):
         soute = sum(n for *_, n in TI.modeles(self.c).values())
         with patch.object(TR, "chance_interception", lambda *a: 1):
             executer(self.c, "tirs intercepter r1 3")
-        self.assertEqual(self.c.vie["recus"], [])
+        self.assertEqual(TR.en_route(self.c), [])
         self.assertEqual(sum(n for *_, n in TI.modeles(self.c).values()), soute - 3)
 
     def test_au_but_la_coque_souffre_et_l_autre_s_en_souvient(self):

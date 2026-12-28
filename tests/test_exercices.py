@@ -54,6 +54,8 @@ class Exercices(unittest.TestCase):
         self.assertEqual(json.dumps(c.vie.get("munitions")), munitions)
         self.assertLessEqual(c.credits, credits - EX.LOCATION)
         self.assertGreater(BR.pratique(c), pratique)
+        self.assertIsNotNone(BR.etat(c), "la fin de l’exercice ne libère pas les postes")
+        BR.rompre(c)
         self.assertIsNone(BR.etat(c))
         self.assertEqual(BR.vue(c)["pour_rien"], 0, "personne ne prend une séance pour une fausse alerte")
         self.assertTrue(any("Les arbitres comptent" in t for t in self.dits))
@@ -66,12 +68,29 @@ class Exercices(unittest.TestCase):
             g["quart"] = "matin"
         self.mener(lire=lire)
         self.assertIsInstance(lire.b, Bataille)
-        self.assertGreater(min(lire.b.prise.values()), 120, "les dormeurs dormaient")
+        # Les délais sont dans les quarts de l'arbitrage, pas dans Bataille.
+        c = lire.b.carriere.c
+        self.assertFalse(lire.b.prise)
+        self.assertTrue(BR.etat(c)["dormeurs"])
+        self.assertEqual(BR.occupants(c), {})
+        self.assertTrue(any(m["dans"] > 0 for g in c.vie["quarts"]["gens"].values() for m in g["messages"] if m["ordre"]["quoi"] == "poste"))
         self.assertTrue(lire.b.tableau()["exercice"])
 
     def test_ceux_des_pupitres_progressent_dans_leur_metier(self):
         avant = {n: dict(p.get("competences", {})) for n, p in self.c.equipage.items()}
-        self.mener()
+        class Seance(TempsReel):
+            def bataille(self, b):
+                self.b = b
+                from chantier import quarts as Q
+                for _ in range(20):
+                    if BR.occupants(b.carriere.c):
+                        break
+                    Q.avancer(b.carriere.c, 1)
+                self.assertion = bool(BR.occupants(b.carriere.c))
+                b.rendre()
+        lire = Seance()
+        self.mener(lire=lire)
+        self.assertTrue(lire.assertion)
         self.assertTrue(any(p["competences"][k] > avant[n].get(k, 1000) for n, p in self.c.equipage.items() for k in p.get("competences", {})))
 
     def test_un_accident_reste_possible(self):

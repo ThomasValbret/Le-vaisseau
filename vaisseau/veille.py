@@ -155,7 +155,7 @@ class Veille:
         if x["qui"] == "ia":
             from .combat import IAS
             return (SEUL + LU * IAS[self.ia]["competence"] // ECHELLE) / ECHELLE if self.ia_active() else SEUL / ECHELLE
-        if self.p.equipage[x["qui"]]["sante"] <= 0:
+        if x["qui"] not in self.p.vivants() or (self.p.capacite(x["qui"]) <= 0 if getattr(self.p, "carriere_reelle", False) else self.p.equipage[x["qui"]]["sante"] <= 0):
             return SEUL / ECHELLE
         lus = sum(y["qui"] == x["qui"] and y["marche"] for y in self.appareils) + (x["qui"] in self.postes.values())
         return (SEUL + LU * self.p.efficacite(x["qui"], "signal") // ECHELLE * PAR_VEILLEUR // max(PAR_VEILLEUR, lus)) / ECHELLE

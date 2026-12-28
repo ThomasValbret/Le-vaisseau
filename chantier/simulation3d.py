@@ -221,7 +221,10 @@ class Simulation3D:
     def o2(self,c):return oxygene(self.gaz.get(c,ZERO))
     def co2(self,c):return self.gaz.get(c,ZERO)[2]*R[2]*TEMP/VOLUME
     def respirable(self,c):return _respirable(self.gaz.get(c,ZERO))
-    def _vivants(self):return [(n,g,self.vies[n]) for n,g in sorted(self.plan.gens.items()) if self.vies[n].sante>0]
+    def _vivants(self):
+        vivants = self.vivants_carriere() if hasattr(self, "vivants_carriere") else None
+        return [(n,g,self.vies[n]) for n,g in sorted(self.plan.gens.items())
+                if (n in vivants if vivants is not None else self.vies[n].sante>0)]
 
     def _uid(self):
         uid=f"eq-{self.suite}"

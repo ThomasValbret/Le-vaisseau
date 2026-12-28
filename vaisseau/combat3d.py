@@ -7,9 +7,10 @@ sont écrites immédiatement dans les objets et les personnes réels.
 """
 from math import atan2,degrees,hypot,sqrt
 from .escadrille import PLACE
-from .espace import TUBES_AFFUT,Bataille,POUSSEE_COMBAT,MISSILES,PAS,armes_du_bord
+from .espace import TUBES_AFFUT,Bataille,POUSSEE_COMBAT,MISSILES,PAS,PUPITRES,armes_du_bord
 from .moteur import Partie,clamp,ECHELLE,OrdreInvalide
-from .pesee import Pesee
+from .registre_bord import RegistreBord
+from chantier import acceleration as AC, operateurs as OP
 from .sauvegarde import TUILE_DU_MODULE,METIERS,PROFANE,equiper,est_du_module
 from .arsenal import permis,choisir_tourelles
 from .regards import equipement
@@ -17,6 +18,9 @@ from . import scenario as S
 from chantier.spatial3d import G,ZERO,qrot,unit,dot,cross,sub,add,mul,norme
 from chantier.personnes import au_combat, de
 from chantier import bord3d as B3
+from chantier import horloge as H
+from chantier import branle_bas as BR
+from chantier import quarts as Q
 from chantier import capacites3d as CAP
 from chantier import liaisons as CO
 from chantier import machines as M
@@ -37,26 +41,22 @@ class Combat3D(Bataille):
         self._mission=mission
         self.carriere=partie
         s=partie.sim;s.reconcilier();s.alimenter()
-        p=Partie(f"{partie.graine}|combat|{s.vol.propre:.0f}")
-        modele=p.equipage[next(iter(p.equipage))]
-        p.equipage={}
         carriere_depart=getattr(partie,"c",None)
-        for i,(nom,v) in enumerate(s.vies.items(),1):
-            f=partie.profils.get(nom,{})
-            if carriere_depart is not None and (nom==carriere_depart.capitaine["nom"] or nom in carriere_depart.equipage):
-                f=de(carriere_depart,nom)
-            metier=f.get("specialite","passager");talent=int(f.get("competence",150))
-            facteur=1.0
-            sante=clamp(v.sante*1000)
-            if carriere_depart is not None and nom in ((carriere_depart.vie.get("sante") or {}).get("gens") or {}):
-                cap=SANTE.capacites(carriere_depart,nom)
-                facteur=min(cap["conscience"],cap["mobilite"],cap["manipulation"])/1000
-                sante=clamp(min(cap["conscience"],cap["respiration"],cap["circulation"]))
-            p.equipage[i]={**modele,"nom":nom,"role":metier,"sante":sante,
-                "fatigue":clamp(v.fatigue*1000),"confiance":clamp(f.get("confiance",550)),
-                "competences":{"technique":clamp(au_combat(f,"technique",int(f.get("technique",150)))*facteur),
-                    **{k:clamp(au_combat(f,k,talent if metier in ms else PROFANE)*facteur) for k,ms in METIERS.items()}}}
-        p.pieces=int(s.stock("composants"))
+        if carriere_depart is not None:
+            p=RegistreBord(carriere_depart,self._module)
+        else:
+            p=Partie(f"{partie.graine}|combat|{s.vol.propre:.0f}")
+            modele=p.equipage[next(iter(p.equipage))]
+            p.equipage={}
+            for i,(nom,v) in enumerate(s.vies.items(),1):
+                f=partie.profils.get(nom,{})
+                metier=f.get("specialite","passager");talent=int(f.get("competence",150))
+                p.equipage[i]={**modele,"nom":nom,"role":metier,"sante":clamp(v.sante*1000),
+                    "fatigue":clamp(v.fatigue*1000),"confiance":clamp(f.get("confiance",550)),
+                    "competences":{"technique":clamp(au_combat(f,"technique",int(f.get("technique",150)))),
+                        **{k:clamp(au_combat(f,k,talent if metier in ms else PROFANE)) for k,ms in METIERS.items()}}}
+            p.pieces=int(s.stock("composants"))
+            p.modules={k:self._module(k) for k in TUILE_DU_MODULE}
         self.ids_montures=[m.uid for m in s.machines.values() if CAP.porte(m.fiche,"arme",m.objet.type,("arme",))]
         lanceurs=[m for m in s.machines.values() if m.objet.type!="magasin_munitions" and CAP.porte(m.fiche,"missiles",m.objet.type,("lance_missiles","affut_missiles"))]
         affuts=[m.uid for m in lanceurs if m.objet.type=="affut_missiles" for _ in range(TUBES_AFFUT)]
@@ -65,7 +65,6 @@ class Combat3D(Bataille):
         self.ids_radiateurs=[m.uid for m in s.machines.values() if m.fiche.get("evacue")]
         def n(champ, repli):
             return sum(m.capable and CAP.porte(m.fiche, champ, m.objet.type, repli) for m in s.machines.values())
-        p.modules={k:self._module(k) for k in TUILE_DU_MODULE}
         sues=frozenset(k for k,v in (partie.bord.etats.items() if partie.bord else ()) if v>=1)
         charges=[k for k in MISSILES if permis(k,sues,())]
         ammo={k:int(s.stock("missile:"+k)) for k in charges if s.stock("missile:"+k)>=1}
@@ -97,11 +96,11 @@ class Combat3D(Bataille):
             charges=hist["charges"] or charges
             sues=frozenset(hist["sues"]) or sues
             # La réserve de carrière est l'état canonique : voir chantier/munitions.py.
-            _,options,_=equiper(carriere.exporter())
+            _,options,_=equiper(carriere.exporter(),exercice=False)
             missiles,antimissiles,leurres=(options[k] for k in ("missiles","antimissiles","leurres"))
             ammo=dict(hist["soute"])
             carriere.vie["munitions"]={"missiles":missiles,"antimissiles":antimissiles,"leurres":leurres,"soute":MU.charge(carriere.vie,missiles)}
-            pesee=Pesee(carriere)
+            pesee=AC.VueAcceleration(carriere)
             acc_combat,_moteur=PR.utile(carriere,habite=False,delai=10)
             if _moteur:
                 route,combat=PR.caracteristiques(carriere,_moteur),PR.caracteristiques(carriere,_moteur,True)
@@ -146,7 +145,8 @@ class Combat3D(Bataille):
         super().__init__(p,techno,ia,
             adversaire,cyber=cyber,bord=bord,noms={k:v for k,v in partie.postes.items() if partie.poste_actif(k)},
             drones=len(appareils) or simples,leurres=leurres,effets=effets,bouclier=bouclier,missiles=missiles,
-            antimissiles=antimissiles,tourelles=len(montures),armement=armement,**mission)
+            antimissiles=antimissiles,tourelles=len(montures),armement=armement,
+            horloge=(lambda: H.instant_du_pas(carriere)) if carriere is not None else None,**mission)
         self._ids_drones={id(plan):uid for (uid,_),plan in zip(appareils,self.flotte)}
         self._drones_init=list(self.flotte)
         for plan in self.flotte:
@@ -168,9 +168,10 @@ class Combat3D(Bataille):
             self._sante_directe = True
             self._blesses_combat = []
             self._morts_combat = []
-            self._reste_sante = 0
             self._impacts_portes = 0
-            B3.suivre_vol(carriere, 0.0)              # la coque prend sa place dans le système avant que l'on compte les distances
+            H.reprendre(carriere)
+            B3.suivre_vol(carriere, 0.0, piloter=False)
+        self.evenements_bord = []
         self.origine=s.vol.position;self.temps_origine=s.vol.temps
         self._parois_dites = {}           # {module: dizaine de % déjà annoncée}, pour ne pas le redire à chaque obus
         self.ex=unit(qrot(s.vol.attitude,s.plan.axe))
@@ -179,7 +180,104 @@ class Combat3D(Bataille):
         self.vref=sub(s.vol.vitesse,mul(self.ex,self.nous.vx*1000))
         self.pause=True
         self._vu_journal=0
+        self.ancrage = None
+        etat = (mission.get("geometrie") or {}).get("ancrage")
+        if carriere is not None and (carriere.vie.get("solaire") or {}).get("vol_solaire"):
+            from .ancrage import Ancrage, capturer
+            from societe import navires as N
+            coque = self.adversaires[0].gabarit.get("coque")
+            if etat is None and coque and (n := N.voyage(carriere.societe, coque)):
+                etat = capturer(carriere, n)
+            if etat and coque == etat["coque"]:
+                self.ancrage = Ancrage(self, etat)
+                from .projectiles_registre import SalvesRegistre
+                self.salves = SalvesRegistre(self, self.ancrage.repere)
         self._relire()
+        if carriere is not None:
+            self.suivre_postes()
+
+    def _annoncer_les_postes(self):
+        if getattr(self.carriere, "c", None) is None:
+            super()._annoncer_les_postes()
+
+    @property
+    def postes(self):
+        c = getattr(self.carriere, "c", None)
+        if c is None:
+            return self._postes_exercice
+        presents = BR.occupants(c)
+        return {k: presents.get(k) for k in PUPITRES}
+
+    @postes.setter
+    def postes(self, valeur):
+        if getattr(self.carriere, "c", None) is None:
+            self._postes_exercice = valeur
+
+    def _armer_pupitres(self, noms):
+        if getattr(self.carriere, "c", None) is None:
+            return super()._armer_pupitres(noms)
+        return self.postes
+
+    def delegue(self, k):
+        c = getattr(self.carriere, "c", None)
+        if c is None:
+            return super().delegue(k)
+        u = self.postes.get(k)
+        return bool(u and u in c.postes.values())
+
+    def suivre_postes(self):
+        if getattr(self.carriere, "c", None) is None:
+            return
+        self.prise.clear()
+        for k, u in self.postes.items():
+            if self.modes[k] == "officier" and u and not self.delegue(k):
+                self.modes[k] = "valider"
+        self.propositions = [p for p in self.propositions if not self.vide(p["pupitre"])]
+        self._placer_veilleurs()
+
+    def _present_au_poste(self, k):
+        u = self.postes.get(k)
+        return bool(u and self.p.capacite(u) > 0)
+
+    def aisance(self, k):
+        if getattr(self.carriere, "c", None) is None:
+            return super().aisance(k)
+        if self.modes[k] == "ia" and self.ia_sait(k):
+            from .combat import IAS
+            return IAS[self.ia]["competence"]
+        u = self.postes.get(k)
+        return self.p.efficacite(u, PUPITRES[k]["competence"]) if u else 0
+
+    def vide(self, k):
+        if getattr(self.carriere, "c", None) is None:
+            return super().vide(k)
+        return not (self._present_au_poste(k) or self.modes[k] == "ia" and self.ia_sait(k))
+
+    def forcer(self, pupitre, ordre):
+        if getattr(self.carriere, "c", None) is not None and pupitre in PUPITRES and self.vide(pupitre):
+            raise OrdreInvalide("Ce pupitre n'est pas tenu. Mobilisez un opérateur ou confiez-le à une IA capable.")
+        return super().forcer(pupitre, ordre)
+
+    def affecter(self, k, uid):
+        if getattr(self.carriere, "c", None) is None:
+            return super().affecter(k, uid)
+        self._en_cours()
+        if k not in PUPITRES or uid not in self.p.vivants():
+            raise OrdreInvalide("Il faut un pupitre et quelqu'un pour le tenir.")
+        c = self.carriere.c
+        if not BR.etat(c):
+            raise OrdreInvalide("Donnez d'abord l'ordre de mobilisation pour réaffecter les postes de combat.")
+        BR.reaffecter(c, k, self.p.nom(uid))
+        self.suivre_postes()
+
+    def _placer_veilleurs(self):
+        if getattr(self.carriere, "c", None) is None:
+            return super()._placer_veilleurs()
+        presents = {self.postes[k] for k in PUPITRES if self._present_au_poste(k)}
+        for x in self.appareils:
+            if x["qui"] in presents or x["qui"] == "ia" and self.ia_active():
+                continue
+            x["qui"] = "ia" if self.ia_active() else self.postes.get("electronique") if self._present_au_poste("electronique") else None
 
     @property
     def sim(self):return self.carriere.sim
@@ -209,7 +307,7 @@ class Combat3D(Bataille):
             self.pointage,self.guidage=MU.valeur(marche,"poste_tir"),MU.valeur(marche,"poste_drones")
             if not self.pointage:   # plus personne ne peut ordonner le tir
                 for x in self.montures:x["etat"]=0
-                self.tubes=[max(t,self.t+2) for t in self.tubes]
+                self.tubes=[max(t,self.instant+2) for t in self.tubes]
             dispo = self._acc_max()
             self.moteur = dispo
             self.acc = max(0.0, dispo) / 1000
@@ -233,7 +331,7 @@ class Combat3D(Bataille):
         for x,u in zip(self.montures,self.ids_montures):
             m=s.machines.get(u);x["etat"]=clamp(m.objet.etat) if m and m.capable else 0
         for i,u in enumerate(self.ids_tubes):
-            if u not in s.machines or not s.machines[u].capable:self.tubes[i]=max(self.tubes[i],self.t+2)
+            if u not in s.machines or not s.machines[u].capable:self.tubes[i]=max(self.tubes[i],self.instant+2)
         self.rapprochee=sum(m.capable and CAP.porte(m.fiche,"antimissile",m.objet.type,("antimissile",)) for m in s.machines.values())
         self.canaux=2+2*self.rapprochee+sum(m.capable and CAP.porte(m.fiche,"detection",m.objet.type,("capteur",)) for m in s.machines.values())//2
         self.bouclier=any(m.capable and CAP.porte(m.fiche,"bouclier",m.objet.type,("bouclier",)) for m in s.machines.values())
@@ -248,7 +346,16 @@ class Combat3D(Bataille):
             raise OrdreInvalide("Le commandant ne peut plus tenir son poste.")
 
     def valider(self,id_):
-        self._present();return super().valider(id_)
+        self._present()
+        if getattr(self.carriere, "c", None) is not None and self.vide(self._trouver(id_)["pupitre"]):
+            raise OrdreInvalide("Le pupitre n'est plus tenu.")
+        return super().valider(id_)
+
+    def _peser(self, g):
+        if getattr(self.carriere, "c", None) is None:
+            return super()._peser(g)
+        # L'exposition et la protection du bord sont traitées par le vol réel.
+        return False
 
     def _orienter(self,ax,ay):
         # Aucune rotation instantanée. Le solveur physique reçoit la demande et tourne la coque avant de pousser.
@@ -274,21 +381,24 @@ class Combat3D(Bataille):
         cible=TUILE_DU_MODULE.get(self.ordres["reparer"],"")
         # Un vaisseau à fission répare son réacteur à fission.
         s.priorite_reparation="reacteur_fission" if cible=="reacteur" and not any(m.objet.type=="reacteur" for m in s.machines.values()) else cible
-        s.avancer(1)
         if carriere is not None:
-            B3.suivre_vol(carriere, 1.0)
+            B3.avancer_sous_ordres(carriere, 1)
+        else:
+            s.avancer(1)
         v=s.vol
         d=sub(sub(v.position,self.origine),mul(self.vref,v.temps-self.temps_origine))
         dv=sub(v.vitesse,self.vref)
-        self.nous.x,self.nous.y=dot(d,self.ex)/1000,dot(d,self.ey)/1000
-        self.nous.vx,self.nous.vy=dot(dv,self.ex)/1000,dot(dv,self.ey)/1000
+        if self.ancrage is None:
+            self.nous.x,self.nous.y=dot(d,self.ex)/1000,dot(d,self.ey)/1000
+            self.nous.vx,self.nous.vy=dot(dv,self.ex)/1000,dot(dv,self.ey)/1000
         a=qrot(v.attitude,v.acceleration)
         self.acc_nous=norme(a)/1000
         nez=qrot(v.attitude,s.plan.axe)
         self.nez=degrees(atan2(dot(nez,self.ey),dot(nez,self.ex)))%360
         self.tourne=int(norme(demande)>1e-8 and norme(accel)<1e-8)
         self._relire()
-        self._avant_sante={u:q["sante"] for u,q in self.p.equipage.items()}
+        if carriere is None:
+            self._avant_sante={u:q["sante"] for u,q in self.p.equipage.items()}
         self._avant_montures={x["id"]:x["etat"] for x in self.montures}
         self._avant_capteurs=[x["etat"] for x in self.appareils]
         self._avant_radiateurs=self.radiateurs
@@ -297,15 +407,14 @@ class Combat3D(Bataille):
     def _abimer(self,module,perte,cause):
         carriere = getattr(self.carriere, "c", None)
         if carriere is not None:
-            avant = self.p.modules[module]
-            super()._abimer(module, perte, cause)
-            reel = avant - self.p.modules[module]
-            if reel > 0:
+            reel = min(max(0, perte), self.p.modules[module])
+            if reel:
                 self._porter_module(module, reel, cause)
+                self._noter(f"{cause} : {module}, état {self.p.modules[module]/10:.0f} %.")
             return
         s=self.sim;machines=[m for m in s.machines.values() if est_du_module(m.objet.type,module) and m.objet.etat>0]
         if machines and perte>0:
-            m=machines[self._de("degat3d",module,self.t,len(self.journal))%len(machines)]
+            m=machines[self._de("degat3d",module,self.instant,len(self.journal))%len(machines)]
             m.objet.etat=max(0,m.objet.etat-perte)
             s.noter(f"{cause} : {m.objet.nom} en {m.case}, état {m.objet.etat:.0f}/1000.")
             s.reconcilier();s.alimenter()
@@ -343,7 +452,7 @@ class Combat3D(Bataille):
         s = self.sim
         machines = [m for m in s.machines.values() if est_du_module(m.objet.type, module) and m.objet.etat > 0]
         if machines:
-            m = machines[self._de("degat3d", module, self.t, len(self.journal)) % len(machines)]
+            m = machines[self._de("degat3d", module, self.instant, len(self.journal)) % len(machines)]
             m.objet.etat = max(0, m.objet.etat - perte)
             s.noter(f"{cause} : {m.objet.nom} en {m.case}, état {m.objet.etat:.0f}/1000.")
         B3.projeter_degats(c)
@@ -351,12 +460,12 @@ class Combat3D(Bataille):
         self._degats_directs = True
 
     def _toutes_les_deux_minutes(self):
-        if getattr(self.carriere,"c",None) is not None:
-            return super()._toutes_les_deux_minutes()
-        # Les réparations sont déjà traitées par les équipes du bord, avec
-        # parcours et composants. Pas de gain gratuit de module ici.
-        self._jouer_piratage(*self.bilan_piratage())
+        # Les réparations et la fatigue relèvent des personnes et du bord réel.
         self._jouer_drones(self.ordres)
+        self._jouer_piratage(*self.bilan_piratage())
+        if getattr(self.carriere,"c",None) is not None:
+            self._harceler()
+            self._placer_veilleurs()
 
     def _chauffer(self,acc):
         if getattr(self.carriere,"c",None) is not None:
@@ -366,20 +475,34 @@ class Combat3D(Bataille):
         self.chaleur=clamp(self.chaleur+getattr(self,"_chaud",0.)+self.chaleur_capteurs()/PAS)
         self._chaud=0.
 
+    def avancer(self, secondes=1):
+        self.evenements_bord = []
+        return super().avancer(secondes)
+
     def _seconde(self):
+        c = getattr(self.carriere, "c", None)
+        if c is None:
+            return self._physique_seconde()
+        ev = Q.avancer_secondes(c, 1, physique=lambda _: self._physique_seconde())
+        self.evenements_bord.extend(ev)
+        if H.seconde(c) == 0 or ev:
+            self._synchroniser_bord()
+        if any(e.get("pause") for e in self.evenements_bord):
+            self.arret = True
+
+    def _physique_seconde(self):
         self._relire()
         impacts=self.impacts
         super()._seconde()
         s=self.sim
         carriere = getattr(self.carriere, "c", None)
-        for u,q in self.p.equipage.items():
-            n=q["nom"];v=s.vies.get(n)
-            perte_pts = max(0, self._avant_sante.get(u, q["sante"]) - q["sante"])
-            if v:
-                v.sante=max(0.,v.sante-perte_pts/1000)
-                if v.sante<=0:v.tache="décédé"
-            if carriere is not None and perte_pts:
-                self._blesser(n, perte_pts, q["sante"] == 0, self._atteintes.pop(u, None))
+        if carriere is None:
+            for u,q in self.p.equipage.items():
+                n=q["nom"];v=s.vies.get(n)
+                perte_pts = max(0, self._avant_sante.get(u, q["sante"]) - q["sante"])
+                if v:
+                    v.sante=max(0.,v.sante-perte_pts/1000)
+                    if v.sante<=0:v.tache="décédé"
         for x,u in zip(self.montures,self.ids_montures):
             if u in s.machines:
                 m=s.machines[u];m.objet.etat=max(0,m.objet.etat-max(0,self._avant_montures[x["id"]]-x["etat"]))
@@ -388,7 +511,7 @@ class Combat3D(Bataille):
                 m=s.machines[u];m.objet.etat=max(0,m.objet.etat-(avant-x["etat"]))
         perte=max(0,self._avant_radiateurs-self.radiateurs)
         if perte and self.ids_radiateurs:
-            u=self.ids_radiateurs[self._de("radiateur3d",self.t)%len(self.ids_radiateurs)]
+            u=self.ids_radiateurs[self._de("radiateur3d",self.instant)%len(self.ids_radiateurs)]
             if u in s.machines:s.machines[u].objet.etat=max(0,s.machines[u].objet.etat-perte)
         if carriere is None:
             for _ in range(self.impacts-impacts):self.carriere.choc_narratif(700)
@@ -402,54 +525,55 @@ class Combat3D(Bataille):
         self._stocks_reels()
         self._etat_drones()
         s.reconcilier();s.alimenter();self._relire()
-        if carriere is not None:
-            self._horloge()
         for _,texte in self.journal[self._vu_journal:]:s.noter(texte)
         self._vu_journal=len(self.journal)
+        if carriere is not None and Q.accorder_effectif(carriere):
+            self.suivre_postes()
+
+    def _atteindre_personne(self, uid, perte, direct, famille, *, releve=True):
+        if getattr(self.carriere, "c", None) is None:
+            return super()._atteindre_personne(uid, perte, direct, famille, releve=releve)
+        self._blesser(uid, perte, direct, famille)
+        self.suivre_postes()
 
     def _blesser(self, nom, perte, mort, famille=None):
-        from vaisseau.campagne import _soigner
-        _, lignes = _soigner(self.carriere.c, {nom: (perte, mort)}, f"combat|{getattr(self, 'identifiant', self.t)}|{self.t}", famille)
-        if mort:
+        from chantier.traumatismes import appliquer
+        c = self.carriere.c
+        _, lignes = appliquer(c, {nom: (perte, mort)}, f"combat|{getattr(self, 'identifiant', self.instant)}|{self.instant}|{len(c.journal)}|{len(self.journal)}", famille)
+        for ligne in lignes:
+            self._noter(ligne)
+        corps = SANTE.corps(c, nom)
+        if mort or corps and corps.get("decede"):
             if nom not in self._morts_combat:
                 self._morts_combat.append(nom)
         elif nom not in self._blesses_combat:
             self._blesses_combat.append(nom)
         return lignes
 
-    def _horloge(self):
-        """Une seconde de combat avance l'horloge médicale dès qu'une minute est pleine."""
-        from chantier import quarts as QQ
-        from chantier import sante as SA
+    def _synchroniser_bord(self):
+        """Les tâches et soins ont déjà été exécutés sur le bord commun."""
         c = self.carriere.c
-        self._reste_sante += 1
-        if self._reste_sante < 60:
-            return
-        self._reste_sante -= 60
-        B3._oxygene(c)
-        SA.avancer(c, 1)
-        q = c.vie.get("quarts")
-        if q is not None:
-            q["minute"] += 1
-            if q["minute"] >= QQ.JOUR:
-                q["minute"] = 0
-                QQ._jour(c)
-        QQ._constater_deces(c)
-        for u, fiche in self.p.equipage.items():
-            corps = ((c.vie.get("sante") or {}).get("gens") or {}).get(fiche["nom"])
-            if not corps:
-                continue
-            if corps.get("decede"):
-                fiche["sante"] = 0
-            else:
-                cap = SA.capacites(c, fiche["nom"])
-                fiche["sante"] = min(fiche["sante"], clamp(min(cap["conscience"], cap["respiration"], cap["circulation"])))
-            self._avant_sante[u] = fiche["sante"]
+        B3.synchroniser(c, piloter=False)
+        # Les tirs lointains et les dégâts de soute peuvent aussi consommer les
+        # réserves à une échéance du monde. Ne pas les recréditer au pas suivant.
+        r = MU.reserve([t for _, t in c.vaisseau.tuiles()], c.vie, c.vaisseau.effets.get("missiles", 0))
+        for k in ("antimissiles", "leurres"):
+            self.stocks[k] = min(self.stocks[k], r[k])
+        manque = max(0, sum(self.soute.values()) - r["missiles"])
+        for k in sorted(self.soute):
+            n = min(manque, self.soute[k]); self.soute[k] -= n; manque -= n
+        self._stocks_reels()
+        self._relire()
+        self.suivre_postes()
 
     def _stocks_reels(self):
         for k,n in self.soute.items():self.sim.stocks["missile:"+k]=float(n)
         self.sim.stocks["antimissiles"]=float(self.stocks["antimissiles"])
         self.sim.stocks["leurres"]=float(self.stocks["leurres"])
+        c = getattr(self.carriere, "c", None)
+        if c is not None:
+            self.stocks["missiles"] = sum(self.soute.values())
+            c.vie["munitions"] = {**{k: int(self.stocks[k]) for k in ("missiles", "antimissiles", "leurres")}, "soute": dict(self.soute)}
 
     def _appliquer(self,pupitre,o):
         super()._appliquer(pupitre,o);self._stocks_reels()
@@ -540,12 +664,26 @@ class Combat3D(Bataille):
     def rappel_apres_combat(self,secondes):
         if not self.fin or self._drones_amarres or not self.flotte:return
         if self.fin=="perdu":return
+        if hasattr(self.salves, "liberer"):
+            self.salves.liberer()
         for g in self.groupes:self._affecter(g,"bord")
-        for _ in range(secondes):
+        c = getattr(self.carriere, "c", None)
+        self.evenements_bord = []
+        def pas(_):
+            self._pas_du_banc()
             self._mouvement_bord((0.,0.));self._voler_drones();self._etat_drones()
-            if self._drones_amarres or not self.flotte:break
+        for _ in range(secondes):
+            if c is None:
+                pas(1)
+            else:
+                self.evenements_bord.extend(Q.avancer_secondes(c, 1, physique=pas))
+                if H.seconde(c) == 0:
+                    self._synchroniser_bord()
+            if self._drones_amarres or not self.flotte or any(e.get("pause") for e in self.evenements_bord):break
 
     def solder_drones(self):
+        if hasattr(self.salves, "liberer"):
+            self.salves.liberer()
         self._etat_drones()
         for p in self.flotte:
             d=self.carriere.drones_3d[self._ids_drones[id(p)]]
@@ -565,7 +703,17 @@ class Combat3D(Bataille):
             for x,g in zip(r,self.groupes):x["reserve"]=round(min(map(self._reserve,g.plans)),2)
         return r
 
+    def retour(self):
+        if getattr(self.carriere, "c", None) is None:
+            return super().retour()
+        return [f"Bilan du bord : {len(self._morts_combat)} décès constaté(s), {len(self._blesses_combat)} personne(s) touchée(s). Les dégâts et soins restent dans le monde."]
+
     def rendre(self):
+        if getattr(self.carriere, "c", None) is not None:
+            if self.fin:
+                raise OrdreInvalide("Le combat est terminé.")
+            self._finir("reddition", f"Vous vous rendez. Le {self.lui['nom']} exige la reddition.")
+            return
         super().rendre()
         # Le banc 3D vide les composants à la reddition. La carrière garde ses piles :
         # campagne.appliquer écrit déjà les suites du combat.

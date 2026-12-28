@@ -81,7 +81,7 @@ def notre_position(c, dans=0):
 
 def situer(c, n, quand):
     """(x, y, z) d'un navire à une date, en mois. Qui voyage avec nous est où nous sommes, à quelques centaines de kilomètres près."""
-    if n.get("avec") != Q.AVEC_NOUS or not c.mission:
+    if N.en_derive(n) or n.get("avec") != Q.AVEC_NOUS or not c.mission:
         return N.situer(n, quand)
     h = H.tirage(n["id"])
     angle, loin = h % 6283 / 1000, (2 + h // 6283 % 300 / 100) * ECART

@@ -116,10 +116,16 @@ def priorite(c, k):
     return PRIORITES[p.get(k) or p.get(TACHES[k]["service"]) or "normale"]
 
 
+def facteur_fatigue(c):
+    """Effet de la fatigue du bord sur le travail, pour tous les services."""
+    f = c.vie["fatigue"]
+    return 1.1 if f < 10 else 1 - max(0, f - 30) / 200
+
+
 def rendements(c):
     """{nom: (service, heures utiles pour une heure passée)}, selon la compétence, la confiance et la fatigue."""
     from . import service as SE  # il a besoin de ce fichier
-    base = (1.1 if c.vie["fatigue"] < 10 else 1 - max(0, c.vie["fatigue"] - 30) / 200) * c.encadrement()[2]
+    base = facteur_fatigue(c) * c.encadrement()[2]
     from . import commandement as COM  # il a besoin d'une partie de ce fichier
     r, relais = {}, {}
     for nom, p in c.equipage.items():

@@ -1,7 +1,7 @@
 """Le jeu à bord, dans une page : la carrière minute par minute, et ses combats sans changer d'écran.
 
-La page tient l'horloge : elle demande des minutes, ou des secondes de combat, et cesse d'en demander en
-pause. Fermer la page arrête donc le temps. Le moteur décide de tout le reste.
+La page demande une durée à l'horloge commune de la carrière et cesse d'en demander en pause.
+Fermer la page arrête le temps. Le moteur décide des pas de calcul et des événements.
 
 Les scènes de campagne.py lisent des commandes au fur et à mesure. Elles tournent dans un fil à part, qui
 s'arrête chaque fois qu'il attend le capitaine : une seule des deux moitiés avance à la fois.
@@ -13,6 +13,7 @@ from queue import Queue
 from threading import Lock, Thread
 
 from chantier import branle_bas as BR
+from chantier import horloge as H
 from chantier import bord3d as B3
 from chantier import plan3d as P3
 from chantier import acceleration as AC
@@ -94,19 +95,20 @@ GRANDEURS = {"conscience_g": "lucidité sous les g", "endurance_g": "endurance a
 
 
 class Jeu:
-    def __init__(self, fichier=None, graine="parole", accueil=False):
+    def __init__(self, fichier=None, graine="parole", accueil=False, *, carriere=None):
         self.verrou = Lock()
         self.accueil = bool(accueil) and not (fichier and Path(fichier).exists())
-        self._ouvrir(fichier, graine)
+        self._ouvrir(fichier, graine, carriere=carriere)
 
-    def _ouvrir(self, fichier=None, graine="parole"):
+    def _ouvrir(self, fichier=None, graine="parole", *, carriere=None):
         self.fichier = Path(fichier) if fichier else None
         existe = self.fichier and self.fichier.exists()
-        self.c = Carriere.importer(json.loads(self.fichier.read_text(encoding="utf-8"))) if existe else Carriere(graine)
+        self.c = carriere if carriere is not None else (Carriere.importer(json.loads(self.fichier.read_text(encoding="utf-8"))) if existe else Carriere(graine))
         neuf = not Q.actif(self.c)
         Q.activer(self.c)
         if getattr(self.c, "bord3d", None) is None:
             B3.ouvrir(self.c)
+        H.reprendre(self.c)
         CAM.suivre(self.c)                        # l'appel de la prise de commandement : on sait où est chacun
         self.entrees, self.sorties = Queue(), Queue()
         self.fil = self.b = self.a = self.erreur = None
@@ -176,16 +178,27 @@ class Jeu:
             raise Interdit("Pas maintenant : on se bat.")
 
     def _temps(self, d):
-        n = d["n"]
-        if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= MINUTES_MAX:
+        n = d["secondes"] if "secondes" in d else d["n"]
+        limite = MINUTES_MAX * 60 if "secondes" in d else MINUTES_MAX
+        if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= limite:
             raise Interdit("Durée impossible.")
+        secondes = n if "secondes" in d else n * 60
+        if self.b:
+            return self._avancer_bataille(min(secondes, SECONDES_MAX))
         self._au_calme()
         if self.c.capitaine["nom"] not in self.c.vie["quarts"]["gens"]:
             raise Interdit("Plus personne n'est en vie à bord. Reprenez une sauvegarde ou commencez une autre partie.")
         avant = ondes.ouvertes(self.c)
-        self.evenements = Q.avancer(self.c, n, 1 if n <= 30 else 10 if n <= 120 else Q.PAS_MAX)   # de près, à la minute ; en voyage, par pas
+        q = self.c.vie["quarts"]
+        def rencontre_due():
+            return H.seconde(self.c) == 0 and bool(self.c.vie.get("rencontre") or (q.get("rencontre") and (self.c.jour >= q["rencontre"][1] or not q["voyage"])))
+        self.evenements = Q.avancer_secondes(self.c, secondes, 1 if secondes <= 1800 else 10 if secondes <= 7200 else Q.PAS_MAX,
+                                            interrompre=rencontre_due)
         self.evenements += ondes.nouvelles(self.c, avant)
-        q, la = self.c.vie["quarts"], self.c.vie.pop("rencontre", None)
+        q = self.c.vie["quarts"]
+        if H.seconde(self.c):
+            return  # les rencontres de ce planificateur sont datées à la minute
+        la = self.c.vie.pop("rencontre", None)
         if la and self.c.mission:
             self.evenements.append({"type": "combat", "texte": "On nous tire dessus." if la["surprise"] else "Un vaisseau coupe notre route.", "qui": None, "case": None, "pause": True})
             return self._lancer(lambda lire, ecrire: rencontrer(self.c, la, lire, ecrire))
@@ -195,11 +208,42 @@ class Jeu:
                 self.evenements.append({"type": "combat", "texte": "Un vaisseau coupe notre trajectoire.", "qui": None, "case": None, "pause": True})
                 self._lancer(lambda lire, ecrire: rencontrer(self.c, adversaire, lire, ecrire, *avec))
 
+    @property
+    def reste_secondes(self):
+        return H.seconde(self.c)
+
+    def avancer_secondes(self, secondes):
+        """Toutes les vues demandent des secondes au même calendrier sauvegardé."""
+        return self.agir({"type": "temps", "secondes": secondes})
+
+    def _avancer_bataille(self, n):
+        b = self.b
+        if hasattr(b, "evenements_bord"):
+            b.evenements_bord = []
+        avant = ondes.ouvertes(self.c)
+        if b.fin:
+            rappel = getattr(b, "rappel_apres_combat", None)
+            if rappel:
+                rappel(n)
+            self.evenements = list(getattr(b, "evenements_bord", ())) + ondes.nouvelles(self.c, avant)
+            return
+        r = b.avancer(n)
+        self.evenements = list(getattr(b, "evenements_bord", ())) + ondes.nouvelles(self.c, avant)
+        self.evenements += [{"type": "bataille", "texte": t, "qui": None, "case": None, "pause": r["pause"]} for _, t in r["journal"]]
+        if r["pause"] and not self.evenements:
+            self.evenements = [{"type": "bataille", "texte": "Un officier attend votre accord.", "qui": None, "case": None, "pause": True}]
+
     def _ligne(self, d):
         ligne = str(d["ligne"])[:300]
         if self.fil:
             if self.b:
-                raise Interdit("Donnez vos ordres aux pupitres.")
+                mots = ligne.split()
+                if mots[:1] == ["branlebas"]:
+                    self._ecrire(BR.commande(self.c, mots[0], mots[1:]))
+                    if hasattr(self.b, "suivre_postes"):
+                        self.b.suivre_postes()
+                    return
+                raise Interdit("Donnez vos ordres aux pupitres, ou depuis le panneau du bord.")
             return self._repondre(ligne)
         if ligne.split()[:1] == ["quitter"]:
             raise Interdit("Fermez simplement la page.")
@@ -262,6 +306,18 @@ class Jeu:
         if isinstance(n, bool) or not isinstance(n, (int, float)) or not 0 <= n <= 4000:
             raise Interdit("On ne prévoit pas si loin.")
         self.ciel = n if d.get("ouvrir", True) else None
+
+    def carte_connue(self, avance=0):
+        """Les mêmes observations pour navigateur et clients natifs."""
+        dans = avance + AL.heure(self.c)
+        carte = {**CA.carte(self.c, dans), "tirs": TI.vue(self.c, dans),
+                 "recus": TR.vue(self.c, dans), "approches": AP.vue(self.c)}
+        if self.b and getattr(self.b, "ancrage", None):
+            if avance:
+                carte["navires"] = [n for n in carte["navires"] if n["id"] not in self.b.ancrage.acteurs.values()]
+            else:
+                self.b.ancrage.carte_connue(self.b, carte)
+        return carte
 
     def _alentours(self, d):
         """Ouvre ou ferme la vue tactique du voyage ordinaire : ce qui passe assez près pour que l'on compte en kilomètres."""
@@ -397,8 +453,9 @@ class Jeu:
             raise Interdit(str(e)) from None
 
     def _homme(self, d):
-        self._au_calme()
         c, nom, quoi = self.c, d.get("nom"), d["action"]
+        if not self.b or quoi not in ("postes", "ordonner", "ordonner_a_tous", "annuler", "aliter", "purger"):
+            self._au_calme()
         if quoi == "ordonner":
             nom, moyen, delai = Q.ordonner(c, nom, d["ordre"], bool(d.get("ensuite")))
             if moyen == "messager":
@@ -412,6 +469,8 @@ class Jeu:
             self._ecrire((f"{c.postes[poste]} transmet : " if poste else "À tout le bord : ") + dire_ordre(ordre).lower() + ". " + (", ".join(noms) if poste else f"{len(noms)} personnes obéissent") + ".")
         elif quoi == "postes":
             self._ecrire(BR.commande(c, "branlebas", ["sonner" if d.get("tenir", True) else "rompre"]))
+            if self.b and hasattr(self.b, "suivre_postes"):
+                self.b.suivre_postes()
         elif quoi == "manoeuvres":
             if raison := EX.refus(c, d.get("contre")):
                 raise Interdit(raison)
@@ -461,10 +520,7 @@ class Jeu:
             n = d["n"]
             if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= SECONDES_MAX:
                 raise Interdit("Durée impossible.")
-            r = b.avancer(n)
-            self.evenements = [{"type": "bataille", "texte": t, "qui": None, "case": None, "pause": r["pause"]} for _, t in r["journal"]]
-            if r["pause"] and not r["journal"]:
-                self.evenements = [{"type": "bataille", "texte": "Un officier attend votre accord.", "qui": None, "case": None, "pause": True}]
+            self._avancer_bataille(n)
         elif quoi == "forcer":
             b.forcer(d["pupitre"], d["ordre"])
         elif quoi == "valider":
@@ -486,6 +542,8 @@ class Jeu:
         elif quoi == "quitter":
             if not b.fin:
                 raise Interdit("On ne quitte pas un combat.")
+            if hasattr(b, "solder_drones"):
+                b.solder_drones()
             self.b = None
             self._repondre("")
         else:
@@ -494,6 +552,7 @@ class Jeu:
     def _partie(self, d):
         """Nouvelle partie, reprise ou scénario, depuis l'accueil."""
         faire = d.get("faire")
+        self._au_calme()
         if faire == "reprendre":
             fichier = Path(d.get("fichier") or "partie.json")
             if not fichier.exists():
@@ -544,6 +603,10 @@ class Jeu:
         if empreinte != connu:
             r["plan"] = plan
         if r["mode"] == "scene":
+            if self.ciel is not None:
+                r["carte"] = self.carte_connue(self.ciel)
+            if self.pres:
+                r["alentours"] = AL.vue(self.c, AL.heure(self.c))
             return r
         return {**r, **self._bord(), **bataille}
 
@@ -559,7 +622,7 @@ class Jeu:
         plan = Q.Plan(c)
         voyage, m, e = q["voyage"], c.mission, c.etape() if c.mission else None
         noms, vu, lieux = c.postes, CAM.suivre(c), self._lieux()
-        r = {"jour": c.jour, "minute": q["minute"], "lieu": c.lieu, "credits": c.credits, "capitaine": c.capitaine["nom"], "grade": c.grade["nom"], "vaisseau": C.NOM_VAISSEAU,
+        r = {"jour": c.jour, "minute": q["minute"], "seconde": H.seconde(c), "instant": H.instant(c), "lieu": c.lieu, "credits": c.credits, "capitaine": c.capitaine["nom"], "grade": c.grade["nom"], "vaisseau": C.NOM_VAISSEAU,
              "repas": INT.vue(c), "gravite": G.situation(c)[0] if G.actif(c) else None, "bilan": self._bilan(),
              "gens": [self._personne(n, {p: C.POSTES[p]["nom"] for p, x in noms.items() if x == n}, vu["gens"][n], lieux) for n in q["gens"]],
              "travail": [{k: v for k, v in t.items() if k != "retard"} | {"retard": t["retard"] > 25} for t in Q.tableau(c)] if m else [], "rythme": c.vie["rythme"],
@@ -591,10 +654,9 @@ class Jeu:
         if self.onde is not None:
             r["radio"] = ondes.radio(c, self.onde)
         if self.ciel is not None:
-            dans = self.ciel + q["minute"] / Q.JOUR
-            r["carte"] = {**CA.carte(c, dans), "tirs": TI.vue(c, dans), "recus": TR.vue(c, dans), "approches": AP.vue(c)}
+            r["carte"] = self.carte_connue(self.ciel)
         if self.pres and not self.b:
-            r["alentours"] = AL.vue(c, q["minute"] / Q.JOUR)
+            r["alentours"] = AL.vue(c, AL.heure(c))
         if self.dessin:
             d = c.exporter()
             sues, titres = espace.connues(d), SA.titres(c.societe, SA.BORD)

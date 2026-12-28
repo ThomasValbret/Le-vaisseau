@@ -303,3 +303,120 @@ def traverser(c, efforts):
             c.noter(f"À {g:.0f} g, {len(r['arrachees'])} élément(s) du vaisseau s'arrachent, à commencer par : {C.TUILES[r['arrachees'][0][1]]['nom'].lower()}.")
         elif r["abimees"]:
             c.noter(f"À {g:.0f} g, la structure gémit : {len(r['abimees'])} élément(s) abîmé(s).")
+
+
+# --- Temps continu : une seule exposition inscrite dans le registre --------------------------
+def g_bord(c):
+    from .spatial3d import norme, G
+    sim = getattr(c, "bord3d", None)
+    return norme(sim.vol.acceleration) / G if sim is not None else 0.0
+
+
+def capacite_bord(c, nom):
+    e = c.vie.get("corps_g", {}).get(nom)
+    g = g_bord(c)
+    if not e and g <= 1:
+        return 1000
+    return stade(profil(c, nom, PE.de(c, nom)), e, g)["capacite"]
+
+
+def avancer_bord(c, secondes):
+    """Exposition réelle, après un pas de mouvement accepté par le solveur.
+
+    La fatigue sous g et les lésions restent dans la carrière. Le résultat ne
+    dépend pas de la présence d'un calcul tactique. La structure ne subit la
+    contrainte qu'ici en temps continu (le plan de route ne la rejoue pas).
+    """
+    g = g_bord(c)
+    avant = c.vie.get("corps_g", {})
+    if avant or g > 1:
+        neufs = {p["nom"]: subir(p, avant.get(p["nom"]), g, secondes) for p in profils(c)}
+        from . import sante as SA
+        for nom, e in neufs.items():
+            if e["pire"] == 7 and (avant.get(nom) or {}).get("pire", 0) < 7:
+                SA.declarer_deces(c, nom, "le cœur n'a pas supporté l'accélération")
+                SA.corps(c, nom)["carriere"] = True
+        consequences(c, avant, neufs)
+        c.vie["corps_g"] = {n: e for n, e in neufs.items() if e["u"] > 0 and e["pire"] < 7}
+        if g > 1.5:
+            for f in (c.capitaine, *c.equipage.values()):
+                f["entraine_g"] = (min(1.0, entrainement(c, f) + 0.1 * secondes / 86400), c.jour)
+    # La protection du bord s'applique aussi en croisière, pas uniquement
+    # lors d'un relevé tactique. Une perte de connaissance révoque le dépassement.
+    if c.vie.get("g_valides") and VueAcceleration(c).capitaine_absent():
+        valider(c, 0)
+    if g > LEGER * .5 or any("contrainte" in t for _, t in c.vaisseau.tuiles()):
+        r = contraindre(c, g, secondes)
+        if r["arrachees"]:
+            c.noter(f"Sous {g:.1f} g, {len(r['arrachees'])} élément(s) du vaisseau s'arrachent.")
+        if r["arrachees"] or r["abimees"]:
+            from . import bord3d as B3
+            B3.actualiser(c)
+    else:
+        r = {"abimees": [], "arrachees": [], "rupture": False}
+    return r
+
+
+class VueAcceleration:
+    """Interface sans état corporel, utilisée par les ordres et les instruments."""
+    def __init__(self, c):
+        self.c = c
+
+    @property
+    def g(self):
+        return g_bord(self.c)
+
+    @property
+    def corps(self):
+        return {p["nom"]: p for p in profils(self.c)}
+
+    @property
+    def stades(self):
+        return {n: stade(p, self.c.vie.get("corps_g", {}).get(n), self.g) for n, p in self.corps.items()}
+
+    @property
+    def limite(self):
+        return limite_ia(self.c, 1)
+
+    @property
+    def plus(self):
+        return self.c.vie.get("g_valides", 0)
+
+    @property
+    def permise(self):
+        from .spatial3d import G
+        return (self.limite + self.plus) * G
+
+    def capitaine_absent(self):
+        from . import sante as SA
+        nom = self.c.capitaine["nom"]
+        return SA.capacites(self.c, nom)["conscience"] == 0 or capacite_bord(self.c, nom) == 0
+
+    def capacite(self, nom):
+        return capacite_bord(self.c, nom)
+
+    def valider(self, g):
+        if isinstance(g, bool) or not isinstance(g, int) or not 0 <= g <= MAXIMUM:
+            raise ValueError(f"De 0 à {MAXIMUM} g en plus.")
+        if g > self.plus + 1:
+            raise ValueError("Un g de plus à la fois : chacun demande votre accord.")
+        if g != self.plus:
+            valider(self.c, g)
+
+    def risque(self, g):
+        r = contraindre(self.c, g, 60, essai=True)
+        noms = lambda l: list(dict.fromkeys(C.TUILES[k]["nom"] for _, k in l))
+        return {"g": round(g, 1), "gens": [{"nom": n, "tient": round(s, 1)} for n, s in en_danger(self.c, g, 1)],
+                "abime": noms(r["abimees"]), "arrache": noms(r["arrachees"]), "rupture": r["rupture"]}
+
+    def vue(self, moteur):
+        from .spatial3d import G
+        limite = self.limite
+        return {"g": round(self.g, 2), "limite": round(limite, 1), "plus": self.plus, "moteur": round(moteur / G, 2),
+                "maximum": MAXIMUM, "absent": self.capitaine_absent(),
+                "prochain": self.risque(limite + self.plus + 1) if moteur / G > limite + self.plus and self.plus < MAXIMUM else None,
+                "gens": [{"nom": n, "rang": s["rang"], "texte": s["texte"]} for n, s in sorted(self.stades.items(), key=lambda x: -x[1]["rang"]) if s["rang"]]}
+
+    def solder(self):
+        # Il n'y a pas de bilan corporel différé à appliquer à la fermeture.
+        return []

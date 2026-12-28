@@ -218,6 +218,9 @@ class Vues:
                     couleur = "#384350"
                 if k in ("porte","sas"):
                     couleur = "#54483e"
+                if sol and genre == "bord" and e.get("postes", {}).get("eclairage") == "alerte":
+                    lumiere = QColor(couleur)
+                    couleur = QColor(min(255, lumiere.red()+35), int(lumiere.green()*.67), int(lumiere.blue()*.67)).name()
                 item = self._rect(x,y,TAILLE,TAILLE,couleur,"#313944")
                 if detail:
                     if sol:

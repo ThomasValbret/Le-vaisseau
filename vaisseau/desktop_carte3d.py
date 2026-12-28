@@ -1,6 +1,6 @@
 """Carte native Qt : projection de véritables coordonnées spatiales."""
 import math
-from PySide6.QtCore import Qt,QPointF,QRectF,Signal
+from PySide6.QtCore import Qt,QPointF,QRectF,Signal,QTimer
 from PySide6.QtGui import QPainter,QColor,QPen,QPolygonF
 from PySide6.QtWidgets import (QDialog,QWidget,QVBoxLayout,QHBoxLayout,QGridLayout,QLabel,QPushButton,
                               QCheckBox,QSpinBox,QComboBox,QLineEdit,QSplitter,QListWidget,QListWidgetItem)
@@ -69,6 +69,9 @@ class ToileCarte(QWidget):
         r=[(x,x["genre"]) for x in d.get("astres",[])]
         for k,typ in (("ports","port"),("habitats","habitat"),("navires","navire")):
             if self.couches[k]:r.extend((x,typ) for x in d.get(k,[]))
+        if self.couches["navires"]:
+            for k,typ in (("tirs","salve émise"),("recus","salve reçue")):
+                r.extend(({**x,"nom":f"{typ} {x['id']}"},typ) for x in d.get(k,[]))
         if d.get("bord"):r.append((d["bord"],"bord"))
         return r
     def paintEvent(self,e):
@@ -153,6 +156,15 @@ class FenetreCarte3D(QDialog):
         self.toile.selection.connect(self.detail);self.recherche.textChanged.connect(self.remplir)
         self.resultats.itemClicked.connect(self.selectionner)
         self.actualiser();self.toile.cadrer("route" if self.partie.mission else "interieur")
+        self._instant=None
+        if getattr(partie,"jeu",None) is not None:
+            self.horloge=QTimer(self);self.horloge.setInterval(500);self.horloge.timeout.connect(self.suivre);self.horloge.start()
+            self.finished.connect(lambda _:self.horloge.stop())
+    def suivre(self):
+        from chantier.horloge import instant as date_monde
+        instant=date_monde(self.partie.c)
+        if instant!=self._instant:
+            self._instant=instant;self.actualiser()
     def couche(self,k,v):
         self.toile.couches[k]=v;self.toile.update();self.remplir()
     def actualiser(self):

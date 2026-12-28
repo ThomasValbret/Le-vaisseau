@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from math import dist
 from chantier import contenu as CT,histoire as H
 from chantier.capacites3d import porte
-from chantier.carte import _vu,_nom
+from chantier.carte import _vu,_nom,carte as carte_carriere
 from chantier.spatial3d import add,mul,sub,norme
 from societe import orbites as R,trafic as TR
 from societe.habitats import escales
@@ -17,6 +17,18 @@ def point(x):return x["x"],x["y"],x["z"]
 
 def carte(partie,dans=0):
     if not isinstance(dans,(int,float)) or not 0<=dans<=4000:raise ValueError("Projection entre 0 et 4000 jours")
+    if not getattr(partie,"banc_seul",True):
+        # La carrière possède déjà positions, capteurs, identifications et route.
+        # Ne pas les reconstruire depuis le repère local de la simulation du bord.
+        if getattr(partie, "jeu", None) is not None:
+            d=partie.jeu.carte_connue(dans)
+        else:
+            d=carte_carriere(partie.c,dans)
+        bord={**d["bord"],"id":"bord","nom":"Notre vaisseau","projection":bool(dans)}
+        if bord["trace"]:bord["cible"]=tuple(bord["trace"][-1])
+        return {**d,"projection":dans,"repere":"carriere","bord":bord,
+                "ports":[{**x,"id":"port:"+x["nom"]} for x in d["ports"]],
+                "navires":[] if dans else d["navires"]}
     partie.initialiser_monde()
     partie.avancer_monde()
     s=partie.societe;m=partie.monde

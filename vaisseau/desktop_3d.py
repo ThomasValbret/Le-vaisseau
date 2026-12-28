@@ -216,6 +216,9 @@ class Toile3D(QWidget):
             if cell.accessible and self.couches["locaux"]:
                 cle=cell.nom.lower()
                 couleur=("#536b80" if "command" in cle else "#756b59" if "vie" in cle else "#575d69" if "machine" in cle else "#576574")
+            if cell.accessible and getattr(self,"eclairage_alerte",False):
+                lumiere=QColor(couleur)
+                couleur=QColor(min(255,lumiere.red()+35),int(lumiere.green()*.67),int(lumiere.blue()*.67)).name()
             danger=self.couches["degats"] and (cell.etat<300 or cell.accessible and hasattr(self,"sim") and not self.sim.respirable(c))
             if danger:couleur="#783a45"
             if self.couches["degats"] and hasattr(self,"sim") and c in self.sim.feux:couleur="#a84a26"
@@ -400,6 +403,8 @@ class Atelier3D(QDialog):
         if partie is None:
             raise ValueError("La vue 3D ouvre une carrière, ou un banc passé explicitement. Partie3D n'est pas le jeu.")
         self.partie=partie
+        if isinstance(partie,PartieHybride):partie.raccorder()
+        self.vue_tactique=False
         self.sim=self.partie.sim
         self.plan,self.vol=self.sim.plan,self.sim.vol
         self.signature_moteurs=None
@@ -418,6 +423,7 @@ class Atelier3D(QDialog):
         self.bouton(bar,"Vue 3D",lambda:self.toile.basculer("orbite"))
         self.bouton(bar,"Vue par étage",lambda:self.toile.basculer("coupe"))
         self.bouton(bar,"Carte du système",self.carte_systeme)
+        self.bouton(bar,"Tactique (afficher/masquer)",self.basculer_tactique)
         self.bouton(bar,"← Angle",lambda:self.toile.changer_angle(self.toile.angle-1))
         self.bouton(bar,"Angle →",lambda:self.toile.changer_angle(self.toile.angle+1))
         self.bouton(bar,"↑ Étage",lambda:self.toile.etage(1))
@@ -449,6 +455,8 @@ class Atelier3D(QDialog):
         self.panneau_services=PanneauServices(self);self.pan.addWidget(self.panneau_services)
         self.pan.addStretch()
         self._onglet("Combat")
+        if not self._banc():
+            self.panneau_alentours()
         self.panneau_tactique=PanneauTactique(self);self.pan.addWidget(self.panneau_tactique);self.pan.addStretch()
         self._onglet("Drones")
         self.panneau_drones=PanneauDrones(self);self.pan.addWidget(self.panneau_drones);self.pan.addStretch()
@@ -461,6 +469,7 @@ class Atelier3D(QDialog):
         self.construction();self.incidents();self.pan.addStretch()
         self.message=QLabel();self.message.setWordWrap(True);l.addWidget(self.message)
         self._appliquer_connaissance()
+        self.onglets.currentChanged.connect(lambda _:self.actualiser())
         self.actualiser()
         self.toile.setFocus()
 
@@ -604,12 +613,37 @@ class Atelier3D(QDialog):
         if self.partie.combat and self.partie.combat.pause:self.horloge.stop()
 
     def avancer_de(self,dt):
-        try:self.partie.avancer(dt)
+        try:
+            self.partie.avancer(dt)
+            e=getattr(self.partie,"dernier_etat",{})
+            if e.get("decision") or e.get("scene") or any(v.get("pause") for v in e.get("evenements",())):
+                self.horloge.stop()
+            if e.get("evenements"):
+                self.message.setText("\n".join(v["texte"] for v in e["evenements"]))
         finally:self.synchroniser()
 
     def carte_systeme(self):
-        self.horloge.stop()
+        if self._banc():self.horloge.stop()
         FenetreCarte3D(self.partie,self).exec()
+
+    def basculer_tactique(self):
+        self.vue_tactique=not self.vue_tactique
+        self.actualiser()
+
+    def panneau_alentours(self):
+        l=self.groupe("Veille et postes du bord")
+        self.info_alentours=QLabel();self.info_alentours.setWordWrap(True);l.addWidget(self.info_alentours)
+        self.contact_local=self.liste(l,[])
+        self.b_tir_local=self.bouton(l,"Ouvrir le feu sur le contact",self.attaquer_contact)
+        self.bouton(l,"Aux postes de combat",lambda:self.lire_commande("branlebas sonner"))
+        self.bouton(l,"Rompre les postes",lambda:self.lire_commande("branlebas rompre"))
+
+    def attaquer_contact(self):
+        k=self.contact_local.currentData()
+        if k is None:raise ValueError("Choisissez un contact connu.")
+        if QMessageBox.question(self,"Ordre de tir","Confirmer cet ordre de tir ?") == QMessageBox.StandardButton.Yes:
+            self.lire_commande("attaquer "+str(k))
+
 
     def commandement(self):
         l=self.groupe("Commandement · mission")
@@ -644,6 +678,7 @@ class Atelier3D(QDialog):
         if not commande:
             raise ValueError("Cette vue ne tient pas la carrière.")
         self.reponse_commande.setPlainText(commande(ligne) or "")
+        self.synchroniser();self.actualiser();self.toile.update()
 
     def executer_saisie(self):
         ligne=self.saisie.text().strip()
@@ -1073,6 +1108,8 @@ class Atelier3D(QDialog):
     def actualiser(self):
         if not hasattr(self,"info_vol"):return
         t=self.toile; c=t.selectionnee
+        from chantier import branle_bas as BR
+        t.eclairage_alerte = not self._banc() and bool(BR.etat(self.partie.c))
         a,b=t.limites()
         self.info.setText(f"{len(self.plan.cases)} volumes · {len(self.plan.gens)} personnes · devis {self.plan.budget:,.1f} crédits\n"
             f"{NOMS_AXES[t.angle]} : niveaux {a} à {b} · sélection {c if c is not None else 'aucune'}")
@@ -1152,12 +1189,27 @@ class Atelier3D(QDialog):
             self.panneau_services.actualiser()
             b=self.partie.combat
             d=b.tableau() if b else None
-            self.toile_tactique.donnees=d or {};self.toile_tactique.setVisible(bool(b));self.toile_tactique.update()
+            local={}
+            if not self._banc():
+                from chantier import alentours as AL
+                from chantier import branle_bas as BR
+                local=AL.vue(self.partie.c,AL.heure(self.partie.c)) if not b and (self.vue_tactique or self.onglets.currentIndex()==1) else {}
+                contacts=local.get("contacts",[])
+                ancien=self.contact_local.currentData();self.contact_local.clear()
+                for x in contacts:self.contact_local.addItem(f"{x['nom']} · {x['distance']:,} km · {x['avis']}",x["id"])
+                i=self.contact_local.findData(ancien)
+                if i>=0:self.contact_local.setCurrentIndex(i)
+                self.b_tir_local.setEnabled(not b and not self.partie.c.etape() and bool(self.partie.c.mission) and any(x['a_vue'] for x in contacts))
+                self.info_alentours.setText(BR.ecran(self.partie.c)+f"\n{len(contacts)} contact(s) affichés hors engagement.")
+                jeu=self.partie.jeu
+                if jeu.a and jeu.fil:
+                    e=jeu.etat();self.reponse_commande.setPlainText("\n".join(e.get("console",())[-8:])+"\n"+str(e.get("scene",{}).get("invite","")))
+            self.toile_tactique.donnees=d or local;self.toile_tactique.setVisible(self.vue_tactique or (self._banc() and bool(b)));self.toile_tactique.update()
             self.panneau_tactique.actualiser(d)
             self.panneau_drones.actualiser()
             if b is not self._combat_affiche:
                 self._combat_affiche=b
-                if b:self.onglets.setCurrentIndex(1)
+                if b and self._banc():self.onglets.setCurrentIndex(1)
 
     def sauver(self):
         self.horloge.stop()
@@ -1172,7 +1224,11 @@ class Atelier3D(QDialog):
         f,_=QFileDialog.getOpenFileName(self,"Ouvrir une partie 3D ou importer une escale 2D","","Partie JSON (*.json)")
         if not f:return
         try:
-            self.partie=PartieHybride.charger(f)
+            if isinstance(self.partie,PartieHybride) and self.partie.jeu is not None:
+                self.partie.agir({"type":"partie","faire":"reprendre","fichier":f})
+                self.partie.fichier=f
+            else:
+                self.partie=PartieHybride.charger(f);self.partie.raccorder()
         except ValueError as e:
             QMessageBox.warning(self,"Sauvegarde refusée",str(e))
             return
