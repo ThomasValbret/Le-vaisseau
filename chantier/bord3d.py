@@ -2226,10 +2226,17 @@ def _oxygene(c, minutes=1.0):
         from . import physiologie as PH
         personne = c.bord3d.plan.gens[nom]
         if nom not in tenues:
-            PH.pression(c, nom, p, c.bord3d.p(personne.case))
-        PH.rayonnement(c, p, minutes)
+            pression = c.bord3d.p(personne.case)
+            azote = max(0., pression-c.bord3d.o2(personne.case)-c.bord3d.co2(personne.case))
+            PH.pression(c, nom, p, pression, minutes=minutes, azote_pa=azote)
+        else:
+            # La tenue n’expose pas encore sa pression interne : ne pas inventer une décompression.
+            p.pop("pression_pa", None)
+        PH.rayonnement(c, p, minutes, nom=nom)
         if apport != p["apport_o2"]:
             SA.regler_oxygene(c, nom, apport, int(p["minute"]))
+    from . import medecine_bord as MB
+    MB.actualiser(c, minutes)
 
 
 def avancer(c, minutes):

@@ -233,7 +233,7 @@ def examiner(c, nom, patient, minute=None):
     for categorie in ("lesions", "infections", "neurologiques", "maladies", "expositions"):
         for fiche in corps.get(categorie, ()):
             if not fiche.get("resolue") and fiche.get("active", fiche.get("actif", True)):
-                SA.diagnostiquer(c, patient, fiche["id"], minute, competence=min(1000, competence), materiel=MB.materiel(c, fiche["categorie"], lit, patient))
+                SA.diagnostiquer(c, patient, fiche["id"], minute, competence=min(1000, competence), materiel=MB.examen(c, fiche["categorie"], lit, patient))
 
 
 def diagnostics(c, nom):
@@ -337,7 +337,14 @@ def a_soigner(c, soignant=None):
                 if g.get("ordre") and g["ordre"].get("quoi") == "soigner"}
     r = [(p, n) for n in gens if n != soignant and n not in assignes
          and (p := priorite(c, n)) is not None]
-    return [n for _, n in sorted(r)]
+    # À priorité égale, signes les plus sévères puis délai depuis la visite.
+    def tri(item):
+        prior, n = item
+        corps = SA.corps(c, n)
+        s = observation(c, n)
+        attente = corps["minute"] - corps.get("suivi_medical", {}).get("minute", corps.get("minute_arrivee", 0))
+        return (prior, -s["saignement"], s["etat"] == "conscient", not s["essoufflement"], -attente, n)
+    return [n for _, n in sorted(r, key=tri)]
 
 
 def regler_repos(c, nom, g, *, abstrait=False):

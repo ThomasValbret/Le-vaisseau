@@ -32,13 +32,14 @@ def facteurs(p):
     t = p.get("temperature_centrale", 37.)
     froid = min(.8, max(0., 35.-t)/8)
     chaud = min(.8, max(0., t-38.5)/5)
+    decompression = min(.65, max(0., p.get("charge_decompression",0.)-50)/1000)
     sla = max((m["gravite"] for m in p.get("maladies", ()) if m["type"] == "sla" and m["active"]), default=0)/1000
     return {
-        "respiration": (.7 + .3 * organes.get("poumons", 1000)/1000)*(1-.7*sla)*(1-.4*froid),
+        "respiration": (.7 + .3 * organes.get("poumons", 1000)/1000)*(1-.7*sla)*(1-.4*froid)*(1-.5*decompression),
         "conscience": (1-froid)*(1-chaud),
         "motricite": (1 - .35 * niveau("proteines")) * (1 - .3 * niveau("sodium"))
                      * (1 - .3 * max(niveau("vitamine_d"), niveau("calcium")))
-                     * (1 - .25 * trop("sodium"))*(1-.5*froid)*(1-.4*chaud),
+                     * (1 - .25 * trop("sodium"))*(1-.5*froid)*(1-.4*chaud)*(1-decompression),
         "cognition": (1 - .35 * niveau("vitamine_b12")) * (1 - .2 * niveau("sodium")),
         "transport_o2": 1 - .40 * max(niveau("fer"), niveau("vitamine_b12")),
         "coagulation": 1 - .25 * niveau("vitamine_c"),
@@ -137,15 +138,24 @@ def rehabiliter(p, domaine, minutes, qualite):
     return True
 
 
-def pression(c, nom, p, pascals):
+def pression(c, nom, p, pascals, *, minutes=1., azote_pa=None):
     """Pression absolue reçue du moteur, sans refaire sa simulation."""
     from . import sante as SA
     avant = p.get("pression_pa", pascals)
     p["pression_pa"] = pascals
     chute = avant - pascals
-    if chute > 40000 and pascals < 30000 and not p["decede"]:
+    if chute > 40000 and chute/max(.01, minutes) > 20000 and pascals < 30000 and not p["decede"]:
         SA.evenement(c, nom, f"barotrauma|{p['minute']}", "oreille_gauche", "contondant",
                      min(700, round(chute/150)), "organe", p["minute"], etiologie="depressurisation")
+    if azote_pa is not None and minutes > 0:
+        # Un compartiment tissulaire réduit : pression partielle réelle du N2.
+        # Indicateur de sursaturation, pas un calculateur de plongée ni un seuil clinique.
+        tension = p.get("azote_tissulaire_pa", azote_pa)
+        nouvelle = azote_pa + (tension-azote_pa)*exp(-minutes/60.)
+        p["azote_tissulaire_pa"] = nouvelle
+        gradient = max(0., (tension+nouvelle)/2 - pascals)
+        ancien = p.get("charge_decompression", 0.)
+        p["charge_decompression"] = borne(ancien*exp(-minutes/120.) + gradient/1000*minutes/30.)
 
 def irradier(p, dose_mgy):
     """Dose absorbée fournie par le milieu, en mGy ; aucune source inventée."""
@@ -155,21 +165,51 @@ def irradier(p, dose_mgy):
     p["dose_recente_mgy"] = p.get("dose_recente_mgy", 0.0) + dose_mgy
 
 
-def temperature(p, ambiante, minutes):
+def temperature(p, ambiante, minutes, *, effort=0.):
     """Compartiment thermique central réduit : la température de l'air n'est pas celle du corps.
     Les coefficients de transfert sont des paramètres de jeu, non un modèle clinique.
     """
     if minutes < 0:
         raise ValueError("Durée négative")
-    cible = 37. + .22*max(0., ambiante-30.) - .28*max(0., 16.-ambiante)
+    effort = min(1., max(0., effort))
+    deshydratation = min(1., p.get("soif",0.)/3.)
+    # L’effort produit de la chaleur ; la déshydratation limite la dissipation.
+    cible = (37. + .22*max(0., ambiante-30.)*(1+.7*deshydratation)
+             - .28*max(0., 16.-ambiante)*(1-.35*effort)
+             + .6*effort*max(0., min(1., (ambiante-20.)/12.)))
     actuelle = p.get("temperature_centrale", 37.)
     p["temperature_centrale"] = actuelle + (cible-actuelle)*(1-exp(-minutes/120.))
     return p["temperature_centrale"]
 
 
-def rayonnement(c, p, minutes):
+def blindage_directionnel(plan, case):
+    """Masse surfacique ajoutée réellement présente dans les six directions.
+    kg / m² -> g / cm². Pas de modification du moteur de construction.
+    """
+    from .spatial3d import AXES, PAS
+    masses = []
+    for direction in AXES:
+        position = tuple(case)
+        masse = 0.
+        while position in plan.cases:
+            cellule = plan.cases[position]
+            masse += max(0., cellule.blindage_kg) * max(0., cellule.etat)/1000
+            position = tuple(a+b for a,b in zip(position,direction))
+        masses.append(masse/(10*PAS*PAS))
+    return masses
+
+
+def rayonnement(c, p, minutes, *, nom=None):
     """Ordre de grandeur GCR en transit, référence MSL/RAD 0,48 mGy/j.
     Pas de météo solaire ni de transport de particules : ne pas inventer une précision.
     """
     if getattr(c, "mission", None) and minutes > 0:
-        irradier(p, .48*minutes/JOUR)
+        facteur = 1.
+        sim = getattr(c, "bord3d", None)
+        personne = sim.plan.gens.get(nom) if sim is not None and nom else None
+        if personne is not None:
+            masses = blindage_directionnel(sim.plan, personne.case)
+            # Proxy d’équilibrage faible et borné sur le débit de référence déjà
+            # mesuré derrière un blindage. Le transport des GCR/secondaires reste absent.
+            facteur = max(.7, sum(exp(-.01*x) for x in masses)/len(masses))
+        irradier(p, .48*minutes/JOUR*facteur)

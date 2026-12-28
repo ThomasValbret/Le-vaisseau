@@ -588,7 +588,7 @@ def _circulation(p):
     return _borne(max(naturelle, mecanique))
 
 
-def _respiration(p):
+def _respiration(p, *, sans_assistance=False):
     poumons = (_fonction_partie(p, "poumon_gauche")
                + _fonction_partie(p, "poumon_droit")) / 2
     commande = _fonction_region(p, "tronc_cerebral", connectee=False)
@@ -596,7 +596,7 @@ def _respiration(p):
     base = _borne(poumons * commande * voies / (ECHELLE * ECHELLE))
     naturelle = base * _effets_contexte(p)["respiration"]
     # Le ventilateur supplée la commande, pas le parenchyme ni les voies aériennes.
-    assistance = _effet(p.get("supports", {}).get("respiratoire"), p["minute"])
+    assistance = 0. if sans_assistance else _effet(p.get("supports", {}).get("respiratoire"), p["minute"])
     mecanique = assistance * poumons * voies / ECHELLE
     return _borne(max(naturelle, mecanique))
 
@@ -1928,6 +1928,8 @@ def _effets_contexte(p):
         _signe(ctx, "hypothermie", (35-t)*150)
     elif t > 38.5:
         _signe(ctx, "hyperthermie", (t-38.5)*200)
+    if p.get("charge_decompression",0.) >= 100:
+        _signe(ctx, "douleurs_articulaires", min(1000., p["charge_decompression"]))
     if p.get("stress", 0) >= 400:
         _signe(ctx, "stress_de_confinement", p["stress"])
     maladies = {m["type"]: m["gravite"] / ECHELLE for m in p.get("maladies", ()) if m["active"]}

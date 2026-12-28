@@ -244,7 +244,9 @@ def _eprouver(c, lieux, t, heures):
         from . import sante as SA, physiologie as PH
         corps = SA.corps(c, nom)
         if corps and not corps["decede"]:
-            PH.temperature(corps, x, heures*60)
+            fait = g.get("fait", "")
+            effort = 1. if fait in ("combat le feu", "exercice") or fait.startswith("porte ") else .3 if fait.startswith("répare") else 0.
+            PH.temperature(corps, x, heures*60, effort=effort)
         ecarts.append(max(TRANQUILLE[0] - x, x - TRANQUILLE[1], 0.0))
         dur = max((4.0 - x) / 6, (x - 36.0) / 4, 0.0)
         mal = e["mal"].get(nom, 0.0) + (dur * heures if dur else -heures)

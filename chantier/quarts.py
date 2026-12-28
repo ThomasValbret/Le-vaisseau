@@ -820,6 +820,10 @@ def _executer(c, plan, nom, g, evenements):
             g["fait"] = "va voir " + o["cible"]
             return not g["chemin"]
         g["fait"] = ("soigne " if quoi == "soigner" else "parle avec ") + o["cible"]
+        if quoi == "soigner" and not o.get("stabilise"):
+            competence = _fiche(c, nom)["competence"]
+            MB.premiers_secours(c, o["cible"], competence if _fiche(c, nom)["specialite"] == "medecine" else competence//4)
+            o["stabilise"] = True
         if quoi == "parler" and not o.get("arrive"):
             o["arrive"] = True
             if c.capitaine["nom"] in (nom, o["cible"]):
@@ -869,6 +873,14 @@ def _courant(c, plan, nom, g):
         priorite = INF.priorite(c, cible)
         if quand == "travailler" or priorite == 0:
             g["ordre"] = {"quoi": "soigner", "cible": cible, "reste": 10 if priorite == 0 else DUREES["soigner"], "auto_medical": True, "premiers_secours": priorite == 0}
+            return
+    # Secours de proximité seulement si aucun médecin libre ne peut prendre la relève.
+    if nom != c.capitaine["nom"] and AP.facteur(c, nom, "soigner") > 0 and not any(
+            _fiche(c, n)["specialite"] == "medecine" and not x.get("ordre") and not INF.malade(c, n)
+            for n, x in c.vie["quarts"]["gens"].items()):
+        patients = INF.a_soigner(c, nom)
+        if patients and INF.priorite(c, patients[0]) == 0:
+            g["ordre"] = {"quoi":"soigner", "cible":patients[0], "reste":10, "auto_medical":True, "premiers_secours":True}
             return
     if quand == "travailler":
         if not c.mission:
