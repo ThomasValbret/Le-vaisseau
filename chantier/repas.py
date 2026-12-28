@@ -284,6 +284,7 @@ def _servir(c, jour, nom_creneau, minute, prendre_paquets):
     voraces = [n for n in encore if n in servis and n not in supplements]
     supplements = supplements + (_distribuer_un(c, voraces, gens, prendre_paquets, e.get("mode") == "personnel") if c.mission else voraces)
     en_plus = set(supplements)
+    _exposition_service(c,servis+supplements)
     for nom in servis:
         gens[nom].update(faim=max(0, valeurs[nom] - RASSASIE * (2 if nom in en_plus else 1)), minute=minute)
     return {"jour": jour, "creneau": nom_creneau, "ferme": False,
@@ -316,6 +317,7 @@ def _rattraper(c, code, minute, prendre_paquets):
     demandes.sort(key=lambda nom: (-valeurs[nom], tirage(c.graine, "service_repas", jour, "rattrapage", code, nom), nom))
     servis = _distribuer_un(c, demandes, gens, prendre_paquets, e.get("mode") == "personnel") if c.mission else demandes
     manges = set(servis)
+    _exposition_service(c,servis)
     for nom in servis:
         gens[nom].update(faim=max(0, valeurs[nom] - RASSASIE), minute=minute)
     evenement = {"jour": jour, "creneau": "rattrapage", "urgence": code,
@@ -654,3 +656,17 @@ def commande(c, args, minute):
         lignes.extend(f"  Traitement : {NUTRIMENTS[k]['nom']}, {t['doses']} dose(s) par jour, {t['reste']} jour(s) restant(s)."
                       for k, t in p["traitements"].items())
     return "\n".join(lignes)
+
+
+def _exposition_service(c,servis):
+    """Associe le lot consommé à l'exposition alimentaire du service collectif.
+    L’attribution individuelle du paquet reste agrégée, comme le service existant.
+    """
+    lots=_etat(c).pop("lots_sanitaires",[])
+    if not servis or not lots or not SA.presente(c):
+        return
+    from . import hygiene as HY
+    total=sum(l["nombre"] for l in lots)
+    for nom in servis:
+        for lot in lots:
+            HY.aliment(c,nom,lot["case"],lot["nombre"]/max(1,total))

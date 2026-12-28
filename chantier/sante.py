@@ -1451,6 +1451,8 @@ AGENTS.update({
         "croissance": 0.0008, "traitement": "antifongique", "classe": "champignon",
         "incubation": 0, "symptomes": ((200, "fievre"), (600, "sepsis")),
     },
+    "hepatite_b": {"croissance": 0.0003, "traitement": "antiviral", "classe": "virus",
+        "incubation": 60*JOUR, "symptomes": ((100,"fatigue"),(300,"ictere"),(600,"atteinte_hepatique"))},
     "aspergillus": {
         "croissance": 0.0006, "traitement": "antifongique", "classe": "champignon",
         "incubation": 0, "symptomes": ((160, "toux"), (400, "insuffisance_respiratoire")),

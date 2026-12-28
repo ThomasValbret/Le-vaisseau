@@ -79,6 +79,7 @@ def journee(c):
     place = capacite(c)
     fuite = min(e["propre"], CD.FUITE_EAU * len(CD.percees(c.vaisseau)))
     e["propre"] = min(e["propre"], place) - fuite
+    potable_avant,usee_avant=e["propre"],e["usee"]
     voulu, soif = demande(c), BOIRE * n
     pris = min(e["propre"], voulu)
     e["bu"] = min(1.0, pris / soif) if soif else 1.0
@@ -91,6 +92,9 @@ def journee(c):
     e["usee"] -= traite
     e["propre"] = min(place, e["propre"] + RENDEMENT * traite)
     e["usee"] = min(e["usee"], max(0.0, place - e["propre"]))   # les mêmes cuves gardent les deux
+    if SA.presente(c):
+        from . import hygiene as HY
+        HY.eau_journee(c,e,potable_avant,pris,traite,e["propre"],usee_avant)
     for nom, corps in list(((c.vie.get("sante") or {}).get("gens") or {}).items()):
         if not corps.get("hors_bord") and not corps.get("decede"):
             SA.abreuver(c, nom, e["bu"])
@@ -100,6 +104,8 @@ def a_quai(c):
     """Le port remplit les cuves et reprend l'eau usée."""
     if actif(c):
         etat(c, True).update(propre=capacite(c), usee=0.0, bu=1.0, confort=1.0)
+        if "hygiene" in c.vie:
+            c.vie["hygiene"].pop("eau",None)
         from . import sante as SA
         for nom in (c.capitaine["nom"], *c.equipage):
             SA.abreuver(c, nom, 1.0)
