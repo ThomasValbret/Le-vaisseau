@@ -44,6 +44,11 @@ def dose_agent(c,nom,agent,dose,voie):
 def etat(c):
     return c.vie.setdefault("hygiene", {"locaux": {}, "contacts": {}, "dernier_jour": -1})
 
+def lavage_moyen(manque):
+    """Fraction d'une minute consacrée au lavage en mode agrégé, sans geste fictif."""
+    return 15./1440 * (1.-max(0.,min(100.,manque))/100.)
+
+
 def contact(c, nom, case, minutes, *, lavage=False, nettoyage=False, eau=1.0):
     """Compatibilité : un seul occupant. Pour un bord entier utiliser pas()."""
     pas(c, {nom: {"case": case, "lavage": lavage, "nettoyage": nettoyage}}, minutes, eau=eau)
@@ -89,15 +94,14 @@ def pas(c, activites, minutes, *, eau=1.0):
                 agents[agent] = min(1000., agents.get(agent, 0.) + emissions.get(agent, 0.)) * facteur
             for nom, a, p in occupants:
                 main = p.get("souillure", 0.)
-                if a.get("lavage"):
-                    main *= exp(-.08*eau)
-                else:
-                    main = min(1000., main + local["charge"]/14400)
+                lavage = max(0.,min(1.,float(a.get("lavage",0))))
+                main = min(1000.,main + (1.-lavage)*local["charge"]/14400)
+                main *= exp(-.08*eau*lavage)
                 p["souillure"] = main
                 e["contacts"][nom] = e["contacts"].get(nom, 0.) + (main+local["charge"])/1440
                 expositions.setdefault(nom, {})
                 for agent in sorted(agents):
-                    dose_agent(c,nom,agent,agents[agent]/1440*(.25 if a.get("lavage") else 1.),"contact")
+                    dose_agent(c,nom,agent,agents[agent]/1440*(1.-.75*lavage),"contact")
                 # Plaie ouverte : le moteur anatomique reste propriétaire du risque local.
                 for l in p["lesions"]:
                     if l["ouvert"] and not l["ferme"]:

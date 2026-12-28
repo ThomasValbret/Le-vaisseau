@@ -49,3 +49,5 @@
 - **Lot 8** — corrections après CI intégrale 1995/2000, sans modifier les tests de Claude : doses, soin abstrait, ordre explicite, conséquences des privations, sommeil et contamination simultanée. PR 94 toujours brouillon ; validation du nouveau SHA nécessaire.
 
 - **Lots 11–15** — main 39378bd intégré sans recouvrement, décompression analytique, âge initial, gestes accélérés, pharmacie spécialisée, procédures séquentielles, transmission par voies, rééducation ciblée, physiologie chronique et rayonnements. Commandes terminal pharmacie/rayonnement ajoutées dans interface.py après intégration du trafic de Claude. Tests dédiés test_sante_precision, test_sante_pharmacie, test_sante_transmission, test_sante_procedures, test_sante_longue_duree. PR 94 toujours brouillon ; 2012/2012 correspond au point de départ c3d114b, pas aux nouveaux lots. Voir docs/sante-integration.md.
+
+- Santé lot 16 : fusion de main 61ec628 (approches/rencontres), retour au contrat historique des quarts accélérés et lavage agrégé sans modifier les envies ; scénario de récupération métabolique prolongé pour respecter la dette de sommeil. PR 94 toujours brouillon.

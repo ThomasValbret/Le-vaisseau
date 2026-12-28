@@ -29,9 +29,13 @@ class LongueDuree(unittest.TestCase):
             SOM.avancer(p,d*1440+1200,240,True)
         charge=p["sommeil"]["charge_metabolique"]
         self.assertGreater(charge,.1)
-        for d in range(14,28):
+        dette = p["sommeil"]["dette"]
+        # La récupération de la dette précède celle de l'indice métabolique.
+        # 14 nuits de 10 h ne remboursent que 28 h sur les 56 h accumulées.
+        for d in range(14,56):
             SOM.avancer(p,d*1440,840,False)
             SOM.avancer(p,d*1440+840,600,True)
+        self.assertLess(p["sommeil"]["dette"],dette)
         self.assertLess(p["sommeil"]["charge_metabolique"],charge)
     def test_apnee_reduit_sommeil_effectif(self):
         a,b={},{"maladies":[{"type":"apnee_sommeil","gravite":800,"active":True}]}

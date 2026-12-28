@@ -1269,6 +1269,15 @@ def _sante_pas(c, q, dt):
                          "nettoyage": g.get("activite_sanitaire") == "nettoyage" or fait.casefold() == "nettoyage"}
         activites[nom] = (fait, alite, s.get("ou"), (QUARTS[g["quart"]]+p.get("profil_sommeil",{}).get("chronotype",0))%1440)
     eau = EAU.etat(c).get("confort", 1) if EAU.actif(c) else 1
+    # En accéléré, Claude ne simule plus les envies ni les déplacements fins.
+    # Une fraction de lavage journalier découle des besoins du service ; elle
+    # n'invente ni trajet, ni action, ni consommation supplémentaire d'eau.
+    if dt > PAS_GESTES:
+        manques = B.manques(c)
+        for nom, contact in contacts.items():
+            service = (c.equipage.get(nom) or {}).get("specialite")
+            manque = manques.get(service, {}).get("hygiene", 50.)
+            contact["lavage"] = HY.lavage_moyen(manque)
     gene = CLI.gene(c)
     from . import amenagement as AME
     installes,poses=AME.actifs(c.vaisseau)
@@ -1304,10 +1313,7 @@ def avancer(c, minutes=1, pas=1):
     for g in q["gens"].values():
         g["trace"] = []
     while minutes > 0:
-        # Le pas UI ne doit pas faire disparaître les besoins individuels de Claude.
-        # Plafond sur l’ordonnanceur détaillé, pas sur la vitesse de lecture affichée.
-        limite = min(pas, PAS_GESTES)
-        dt = plan.dt = 1 if limite == 1 or _pressant(c) else min(limite - q["minute"] % limite, minutes, JOUR - q["minute"])
+        dt = plan.dt = 1 if pas == 1 or _pressant(c) else min(pas - q["minute"] % pas, minutes, JOUR - q["minute"])
         # La physique précède les gestes : un pas refusé ne laisse pas les quarts avancer seuls.
         from . import bord3d as B3
         B3.avancer(c, dt)
