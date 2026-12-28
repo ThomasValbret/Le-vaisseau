@@ -9,21 +9,25 @@ VAINCU = ("reddition", "perdu")
 CARGOS = 4
 TENUE = 700              # état moyen des modules sous lequel le port vous croit vaincu
 
-# adversaire et options : passés au combat. but : ce que l'équipage entend avant le premier pas.
+REDDITION = {"cede": "coupe ses moteurs et se rend", "texte": "habité : il se rend avant d'être détruit, si vos salves restent mesurées"}
+INTERCEPTEUR = {"metier": "rodeur", "seul": True}    # celui des dépêches : « un vaisseau sans équipage quitte l'ombre d'un astéroïde »
+
+# adversaire : ce que l'histoire impose à celui d'en face. metier et seul (sans équipage) se cherchent parmi les vaisseaux du monde, voir
+# rencontres.adversaire ; cede et texte : ce que cette mission change à sa conduite. options : passées au combat. but : ce que l'équipage entend avant le premier pas.
 OBJECTIFS = {
-    "escorte": {"adversaire": "drones", "options": {"cargos": CARGOS, "couverture": 500},
+    "escorte": {"adversaire": {"metier": "rodeur", "seul": True}, "options": {"cargos": CARGOS, "couverture": 500},
                 "but": "Quatre cargos vous suivent. Un missile sur deux qui passe votre défense est pour eux, et chaque cargo perdu coûte un cinquième du gain."},
-    "bouclier": {"adversaire": "drones", "options": {"cargos": CARGOS, "couverture": 200},
+    "bouclier": {"adversaire": {"metier": "rodeur", "seul": True}, "options": {"cargos": CARGOS, "couverture": 200},
                  "but": "Vous volez au milieu des cargos. Un missile sur cinq seulement leur est destiné : les autres sont pour vous."},
-    "arraisonner": {"adversaire": "pirate", "options": {},
+    "arraisonner": {"adversaire": {"metier": "rodeur", "seul": False, **REDDITION}, "options": {},
                     "but": "Le client le veut arrêté, pas détruit. Abîmez-le jusqu'à ce qu'il cède, ou appelez-le quand il faiblit. Son équipage est jeune."},
-    "passer": {"adversaire": "barrage", "options": {},
+    "passer": {"adversaire": {"metier": "patrouille", "seul": True}, "options": {},
                "but": "Tenez jusqu'à ce que les trajectoires s'écartent, sans tirer sur lui : ni missiles, ni drones en attaque, ni laser sous 9 000 km. Vos modules doivent rester à 70 % en moyenne : personne ne suit une épave."},
-    "percer": {"adversaire": "barrage", "options": {},
+    "percer": {"adversaire": {"metier": "patrouille", "seul": True}, "options": {},
                "but": "Ouvrez la ligne : il faut lui prendre la moitié de ses moyens avant que les trajectoires s'écartent."},
-    "franchir": {"adversaire": "barrage", "options": {},
+    "franchir": {"adversaire": {"metier": "patrouille", "seul": False}, "options": {},
                  "but": "Vous êtes sous le pavillon d'un autre : il suffit d'en sortir. Tenez jusqu'à ce que les trajectoires s'écartent. Si vous tirez, on saura que quelqu'un avait quelque chose à cacher."},
-    "soute": {"adversaire": "pirate", "options": {},
+    "soute": {"adversaire": {"metier": "rodeur", "seul": False}, "options": {},
               "but": "Il veut votre soute entière, et ne tirera pas pour vous détruire. Tenez jusqu'à ce que les trajectoires s'écartent, ou faites-le renoncer. Si vous cédez, il repart avec les caisses."},
 }
 

@@ -18,6 +18,7 @@ from societe import navires as N
 from societe.catalogue import FACTION, org
 from technologies.catalogue import TECHNOS
 from vaisseau import campagne as K
+from vaisseau import objectifs as OB
 from vaisseau import rencontres as X
 
 
@@ -270,6 +271,60 @@ class Rencontres(unittest.TestCase):
         a.ennemi, a.fin = 0, "detruit"
         X.solder(self.c, SimpleNamespace(batiments=[a], fin="croisement"))
         self.assertEqual(q["fin"], "detruit")
+
+
+class Missions(unittest.TestCase):
+    """L'histoire de la mission dit le métier et l'équipage de celui d'en face ; le monde dit qui il est."""
+
+    def setUp(self):
+        self.c = Carriere("missions")
+        self.s = self.c.societe
+        self.client = next(o for o in sorted(self.s["orgs"]) if org(self.s, o).genre == "etat")
+        self.c.mission = {"contenu": {"client": self.client, "vers": "Mars"}, "etape": 0, "jours": 30}
+
+    def face(self, combat, force=0, **effets):
+        d = X.vis_a_vis(self.c, {"combat": combat, "effets": effets}, {**OB.OBJECTIFS, "interception": {"adversaire": OB.INTERCEPTEUR}}[combat]["adversaire"], force)
+        return d, self.s["coques"][d["coque"]]
+
+    def test_chaque_histoire_garde_ses_contraintes(self):
+        for combat, o in OB.OBJECTIFS.items():
+            with self.subTest(combat):
+                d, q = self.face(combat)
+                self.assertEqual((q["metier"], Q.axe(q, "automatisation") >= Q.SEUL), (o["adversaire"]["metier"], o["adversaire"]["seul"]))
+                self.assertNotEqual(q["proprio"], self.client)
+                self.assertNotEqual(org(self.s, q["proprio"]).genre, "onu")
+                self.assertEqual(self.face(combat)[0]["coque"], d["coque"], "le demander deux fois ne change pas de vaisseau")
+        d, _ = self.face("arraisonner")
+        self.assertGreater(d["table"]["rupture"], 0)
+        self.assertIn("se rend", d["table"]["cede"])
+
+    def test_la_mission_dit_parfois_a_qui_il_est(self):
+        reseau, autre, parti = [o for o in sorted(self.s["orgs"]) if o != self.client and org(self.s, o).genre != "onu"][:3]
+        self.assertEqual(self.face("interception", hostile=reseau)[1]["proprio"], reseau)
+        self.c.mission["contenu"]["attaquant"] = autre
+        self.assertEqual(self.face("soute")[1]["proprio"], autre)
+        self.c.mission["contenu"].update(attaquant=None, adverse=parti)
+        self.assertEqual(self.face("arraisonner")[1]["proprio"], parti)
+        h, y = next((h, y) for h, y in self.s["habitats"].items() if y["proprio"] in self.s["orgs"] and y["proprio"] != self.client)
+        self.c.mission["contenu"].update(adverse=None, etape={"id": h})
+        self.assertEqual(self.face("franchir")[1]["proprio"], y["proprio"])
+
+    def test_une_offre_plus_rude_met_en_face_une_coque_plus_forte(self):
+        for q in self.s["coques"].values():
+            if q["metier"] == "rodeur":
+                q["fin"] = "perdu"
+        reseau = next(o for o in sorted(self.s["orgs"]) if org(self.s, o).genre == "reseau")
+        for i in range(4):
+            q = Q.nouvelle(self.s, self.c.monde, f"Essai {i}", reseau, "rodeur", "Mars", self.c.monde["mois"], True)
+            q["axes"] = [50, 20 + 20 * i, 50, 40, 20, 20, 50, 50]
+            q["taille"] = 1
+        self.assertEqual([self.face("soute", f)[1]["nom"] for f in range(4)], [f"Essai {i}" for i in range(4)])
+
+    def test_un_blocus_perce_laisse_sa_trace(self):
+        d, q = self.face("percer")
+        X.solder(self.c, SimpleNamespace(batiments=[SimpleNamespace(gabarit=d, camp="eux", ennemi=400, fin=None)], fin="croisement"))
+        self.assertTrue(q["connue"])
+        self.assertLess(q["etat"], 500)
 
 
 class Dossier(unittest.TestCase):

@@ -18,6 +18,7 @@ function objetsCarte() {
   for (const p of c.ports) r.push({cle: "p:" + p.nom, sorte: "port", nom: p.nom, x: p.x, y: p.y, h: p.z || 0, o: p});
   for (const n of c.navires) r.push({cle: "n:" + n.id, sorte: "navire", nom: n.nom, x: n.x, y: n.y, h: n.z || 0, o: n});
   for (const t of c.tirs || []) r.push({cle: "t:" + t.id, sorte: "tir", nom: `Salve ${t.id}`, x: t.x, y: t.y, h: t.z || 0, o: t});
+  for (const t of c.recus || []) r.push({cle: "r:" + t.id, sorte: "recu", nom: `Salve ennemie ${t.id}`, x: t.x, y: t.y, h: t.z || 0, o: t});
   r.push({cle: "bord", sorte: "bord", nom: etat.vaisseau, x: c.bord.x, y: c.bord.y, h: c.bord.z || 0, o: c.bord}); return r;
 }
 /* Les positions glissent d'une réponse à l'autre : rien ne saute. */
@@ -33,7 +34,7 @@ function afficherCarte() {
     el("label", {className: "ligne"}, "Prévoir", el("input", {type: "range", min: 0, max: 400, step: 5, value: dansJours, "aria-label": "Voir le système dans tant de jours", onchange: e => { dansJours = +e.target.value; e.target.blur(); demander({type: "carte", ouvrir: true, dans: dansJours}); }}), dansJours ? `${dansJours} jours` : "maintenant")]);
   const q = tous.find(x => x.cle === choixCarte);
   maj("carteFiche", [choixCarte, C.vise, etat.navigation, q && {...q.o, x: 0, y: 0}, dansJours, q?.sorte === "navire" && etat.console.at(-1)], () => ficheCarte(q));
-  maj("carteListe", [filtre, choixCarte, c.navires.map(n => [n.id, Math.round(n.distance * 200), n.vu]), (c.tirs || []).map(t => t.id)], () => listeCarte(tous));
+  maj("carteListe", [filtre, choixCarte, c.navires.map(n => [n.id, Math.round(n.distance * 200), n.vu]), [...c.tirs || [], ...c.recus || []].map(t => t.id)], () => listeCarte(tous));
 }
 const nomAstre = id => etat.carte.astres.find(a => a.id === id)?.nom || id;
 function ficheCarte(q) {
@@ -47,8 +48,9 @@ function ficheCarte(q) {
   if (q.sorte === "port") { v("Sur", nomAstre(o.corps)); v("État", o.ferme ? "fermé" : "ouvert"); }
   if (q.sorte === "navire") { v("Genre", o.nom_genre); v("Tenu par", o.nom_proprio); v("Annonce", `${o.de} vers ${o.vers}`); v("Cargaison", o.charge); v("Vitesse", o.vitesse != null && `${o.vitesse.toLocaleString("fr")} km/s`); v("Arrivée", dater(o.arrivee)); v("Vu par", {transpondeur: "son transpondeur", capteurs: "nos capteurs"}[o.vu] || "un allié"); v("Fiabilité", o.fiabilite + " %"); v("Âge de l'information", o.delai != null && attente_(o.delai)); }
   if (q.sorte === "tir") { v("Missiles", `${o.nombre} × ${o.modele.toLowerCase()}`); v("But", o.nom + (o.alerte ? ", qui s'écarte" : "")); v("Impact", dater(o.arrive)); v("Réserve", `${o.reste.toLocaleString("fr")} km/s`); v("Erreur attendue", `${o.ecart.toLocaleString("fr")} km`); v("Chance de chaque missile", o.chance + " %"); }
+  if (q.sorte === "recu") { v("Missiles", o.nombre); v("But", "nous"); v("Impact", dater(o.arrive)); v("Tiré par", o.tireur || "on ne sait pas"); v("Pourquoi", o.raison); v("Passerait à", `${o.ecart.toLocaleString("fr")} km`); v("Risque par missile", o.risque + " %"); v("S'écarter coûte", o.esquive); }
   if (q.sorte === "bord") { v("Route", o.vers ? `${o.de} vers ${o.vers}` : `à quai, ${o.port}`); if (o.vers) v("Vitesse", `${o.vitesse.toLocaleString("fr")} km/s`); v("Arrivée", o.arrivee != null && o.vers ? dater(o.arrivee) : ""); if (o.vol) { v("Distance", `${o.vol.distance >= 1e6 ? (o.vol.distance / 1e6).toLocaleString("fr", {maximumFractionDigits: 1}) + " millions de km" : Math.round(o.vol.distance).toLocaleString("fr") + " km"}`); v("Par rapport au port", `${o.vol.vitesse.toLocaleString("fr")} km/s`); for (const [k, n] of Object.entries(o.vol.ergols)) v("Reste", `${n.toLocaleString("fr")} t ${k}`); } v("Vol", etat.mission?.vol); v("Phase", etat.mission?.phase); v("Portée des capteurs", ua(o.portee)); }
-  r.push(table(["", ""], l)); if (q.sorte === "astre" && !o.parent && Math.hypot(o.x, o.y) > .01) r.push(...passerPar(`route etape ${o.nom}`)); if (q.sorte === "navire" && etat.mission) r.push(...tirerDeLoin(o)); if (q.sorte === "tir") r.push(el("div", {className: "ligne"}, bouton("Corriger sa route", () => taper(`tirs corriger ${o.id}`), {disabled: !o.liaison, title: o.liaison === "faisceau" ? "Par un faisceau étroit : presque personne ne l'entend." : o.liaison ? "Par radio : la cible peut l'entendre." : "Nos transmissions sont muettes."}), bouton("La détruire", () => taper(`tirs detruire ${o.id}`), {disabled: !o.liaison})));
+  r.push(table(["", ""], l)); if (q.sorte === "astre" && !o.parent && Math.hypot(o.x, o.y) > .01) r.push(...passerPar(`route etape ${o.nom}`)); if (q.sorte === "navire" && etat.mission) r.push(...tirerDeLoin(o)); if (q.sorte === "recu") r.push(...seDefendre(o)); if (q.sorte === "tir") r.push(el("div", {className: "ligne"}, bouton("Corriger sa route", () => taper(`tirs corriger ${o.id}`), {disabled: !o.liaison, title: o.liaison === "faisceau" ? "Par un faisceau étroit : presque personne ne l'entend." : o.liaison ? "Par radio : la cible peut l'entendre." : "Nos transmissions sont muettes."}), bouton("La détruire", () => taper(`tirs detruire ${o.id}`), {disabled: !o.liaison})));
   if (o.douteux) r.push(el("p", {className: "mal", textContent: "Nos capteurs ne confirment pas ce qu'il annonce."})); return r;
 }
 /* Un tir qui arrivera dans des jours. « Étudier » répond sous les boutons ; les trois façons partent avec l'élan du vaisseau. */
@@ -58,10 +60,16 @@ function tirerDeLoin(o) {
     el("div", {className: "ligne"}, ...[["vite", "Au plus vite"], ["sobre", "Au plus sobre"], ["froid", "À froid"]].map(([k, t]) => bouton(t, () => taper(`tirs lancer ${o.id} ${k} ${Math.max(1, Math.round(+n.value || 1))}`), {title: k === "froid" ? "Sans rien allumer : personne ne voit partir la salve." : "Son moteur se voit de loin quand il s'allume."}))),
     ...(reponse.startsWith(o.nom + " (") ? reponse.split("\n").filter(t => !t.includes("Tapez")).map(t => el("p", {className: "prose", textContent: t.trim().replace(/ +/g, " ")})) : [])];
 }
+/* Une salve qui vient sur nous. S'écarter trop tôt laisse au tireur le temps de la recaler ; l'intercepter coûte des missiles. */
+function seDefendre(o) {
+  const n = el("input", {type: "number", min: 1, max: 12, value: 2, style: "width:4em", "aria-label": "Nombre de missiles"});
+  return [el("div", {className: "ligne"}, bouton("S'écarter", () => taper(`tirs esquiver ${o.id}`), {disabled: !o.esquive, title: "Plus on attend, moins le tireur a de temps pour recaler sa salve, et plus l'écart est petit."}), bouton("Envoyer des missiles à sa rencontre", () => taper(`tirs intercepter ${o.id} ${Math.max(1, Math.round(+n.value || 1))}`)), n),
+    ...(o.ecarte ? [el("p", {className: "doux", textContent: "Nous nous écartons déjà de la route qu'elle a apprise."})] : [])];
+}
 function listeCarte(tous) {
   const champ = el("input", {placeholder: "Chercher un astre, un port, un vaisseau", value: filtre, style: "width:100%", "aria-label": "Chercher", oninput: e => { filtre = e.target.value; remplir(); }}), corps = el("div"), ici = etat.carte.bord;
-  const remplir = () => { const f = filtre.trim().toLowerCase(), l = tous.filter(q => q.cle !== "bord" && (f ? q.nom.toLowerCase().includes(f) : q.sorte === "navire" || q.sorte === "tir")).map(q => [q, Math.hypot(q.x - ici.x, q.y - ici.y, q.h - (ici.z || 0))]).sort((a, b) => a[1] - b[1]).slice(0, 60);
-    corps.replaceChildren(l.length ? table(["Nom", "Genre", "Distance"], l.map(([q, d]) => { const t = ligne(q.nom, q.sorte === "navire" ? q.o.nom_genre : q.o.nature || q.o.genre || q.sorte, ua(d)); t.className = "clic" + (q.o.douteux ? " mal" : ""); t.tabIndex = 0; t.setAttribute("aria-selected", q.cle === choixCarte); t.onclick = () => choisirCarte(q.cle, true); t.onkeydown = e => { if (e.key === "Enter") choisirCarte(q.cle, true); }; return t; })) : el("p", {className: "doux", textContent: f ? "Rien de ce nom." : "Aucun vaisseau en vue."})); };
+  const remplir = () => { const f = filtre.trim().toLowerCase(), l = tous.filter(q => q.cle !== "bord" && (f ? q.nom.toLowerCase().includes(f) : ["navire", "tir", "recu"].includes(q.sorte))).map(q => [q, Math.hypot(q.x - ici.x, q.y - ici.y, q.h - (ici.z || 0))]).sort((a, b) => (b[0].sorte === "recu") - (a[0].sorte === "recu") || a[1] - b[1]).slice(0, 60);
+    corps.replaceChildren(l.length ? table(["Nom", "Genre", "Distance"], l.map(([q, d]) => { const t = ligne(q.nom, q.sorte === "navire" ? q.o.nom_genre : q.o.nature || q.o.genre || (q.sorte === "recu" ? "vient sur nous" : q.sorte), ua(d)); t.className = "clic" + (q.o.douteux ? " mal" : ""); t.tabIndex = 0; t.setAttribute("aria-selected", q.cle === choixCarte); t.onclick = () => choisirCarte(q.cle, true); t.onkeydown = e => { if (e.key === "Enter") choisirCarte(q.cle, true); }; return t; })) : el("p", {className: "doux", textContent: f ? "Rien de ce nom." : "Aucun vaisseau en vue."})); };
   remplir(); return [el("h2", {textContent: "Vaisseaux connus"}), champ, corps];
 }
 function choisirCarte(cle, centrer) { choixCarte = cle; if (centrer) C.but = cle; vus.delete("carteFiche"); afficher(); }
@@ -110,13 +118,13 @@ function dessinerCarte() {
   if (C.couches.orbites) for (const a of c.astres) { const o = a.orbite; if (!o || !o.a) continue; const centre = a.parent ? pos("a:" + a.parent) : {x: 0, y: 0, h: 0}; if (!centre) continue; const R = o.a * C.z; if (R < 7 * d || R > 60 * Math.max(W, H)) continue; g.strokeStyle = "a:" + a.id === choixCarte ? "#8fb4d9" : grande(a) ? "#3a4560" : "#262b3a"; trait(ellipse(a.id, o), centre.x, centre.y, centre.h); }
   const chemin = (t, couleur, l, tirets) => { if (!t?.length) return; g.strokeStyle = couleur; g.lineWidth = l * d; g.setLineDash(tirets ? [5 * d, 5 * d] : []); trait(t); g.setLineDash([]); };
   if (C.couches.navires) for (const n of c.navires) if (C.couches.trajets && C.z > 25 || "n:" + n.id === choixCarte) chemin(n.trace, "n:" + n.id === choixCarte ? COULEUR_NAVIRE[n.genre] || "#fff" : (COULEUR_NAVIRE[n.genre] || "#ffffff") + "2e", "n:" + n.id === choixCarte ? 1.6 : .8);
-  chemin(c.bord.trace, "#f0c75e", 1.6, true); for (const t of c.tirs || []) chemin(t.trace, "#ff5c5c", 1.2, true);
+  chemin(c.bord.trace, "#f0c75e", 1.6, true); for (const t of c.tirs || []) chemin(t.trace, "#ff5c5c", 1.2, true); for (const t of c.recus || []) chemin(t.trace, "#ff9d2e", 1.8);
   const losange = (o, couleur) => { const x = surX(o.x, o.y, o.z), y = surY(o.x, o.y, o.z), r = 6 * d; g.strokeStyle = couleur; g.lineWidth = 1.8 * d; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.stroke(); return [x, y]; };
   (c.etapes || []).forEach((o, i) => ecrire(`étape ${i + 1}`, ...losange(o, "#f0c75e"), "#f0c75e", true)); if (C.vise) losange(C.vise, "#f5f1e8");
   const b = pos("bord"); if (b && c.bord.portee * C.z > 6 * d) { g.fillStyle = "#79d0d610"; g.strokeStyle = "#79d0d650"; g.lineWidth = d; g.beginPath(); g.arc(surX(b.x, b.y, b.h), surY(b.x, b.y, b.h), c.bord.portee * C.z, 0, 7); g.fill(); g.stroke(); }
   disque(g, surX(0, 0), surY(0, 0), Math.max(5 * d, .00465 * C.z), "#ffd98a");
   if (b) { const x = surX(b.x, b.y, b.h), y = surY(b.x, b.y, b.h); pris.push([x - 8 * d, y - 8 * d, 16 * d, 16 * d]); }
-  const ordre = {bord: 0, tir: 1, astre: 1, port: 2, navire: 3, habitat: 4}, tous = [...C.tous].sort((p, q) => (q.cle === choixCarte) - (p.cle === choixCarte) || ordre[p.sorte] - ordre[q.sorte] || (q.o.rayon || 0) - (p.o.rayon || 0)); C.visibles = [];
+  const ordre = {bord: 0, recu: 0, tir: 1, astre: 1, port: 2, navire: 3, habitat: 4}, tous = [...C.tous].sort((p, q) => (q.cle === choixCarte) - (p.cle === choixCarte) || ordre[p.sorte] - ordre[q.sorte] || (q.o.rayon || 0) - (p.o.rayon || 0)); C.visibles = [];
   for (const q of tous) { const v = pos(q.cle); if (!v) continue; const x = surX(v.x, v.y, v.h), y = surY(v.x, v.y, v.h), o = q.o, choisi_ = q.cle === choixCarte; if (!dedans(x, y)) continue;
     if (q.sorte === "astre" && o.parent && !choisi_ && (o.orbite?.a || .003) * C.z < 9 * d || q.sorte === "habitat" && (!C.couches.habitats || C.z < 90) && !choisi_ || q.sorte === "port" && !C.couches.ports || q.sorte === "navire" && !C.couches.navires) continue;
     if (C.couches.hauteurs && q.sorte !== "habitat" && q.sorte !== "port" && !(q.sorte === "astre" && o.parent)) { const pied = surY(v.x, v.y, 0); if (Math.abs(pied - y) > 5 * d && Math.abs(pied) < 8 * H) { g.strokeStyle = q.sorte === "bord" ? "#f0c75e70" : "#6f7c9a48"; g.lineWidth = d * .8; g.beginPath(); g.moveTo(x, y); g.lineTo(x, pied); g.stroke(); g.beginPath(); g.ellipse(x, pied, 3 * d, 3 * d * Math.max(.15, Math.cos(C.penche)), 0, 0, 7); g.stroke(); } }
@@ -125,10 +133,10 @@ function dessinerCarte() {
     else if (q.sorte === "port") { g.strokeStyle = o.ferme ? "#ff7d5c" : "#6bbfae"; g.lineWidth = 1.5 * d; g.beginPath(); g.arc(x, y, 7.5 * d, 0, 7); g.stroke(); nomme &&= C.z > 60 && !etat.carte.astres.some(a => a.nom === o.nom); }
     else if (q.sorte === "habitat") { carre(g, x - 2 * d, y - 2 * d, 4 * d, 4 * d, "#c9a4e0"); nomme &&= C.z > 2000 || choisi_; }
     else if (q.sorte === "navire") { const [u, w] = cap(o); fleche(g, x, y, 4.5 * d, Math.atan2(w, u), COULEUR_NAVIRE[o.genre] || "#fff", o.vu === "transpondeur"); nomme &&= C.z > 220 || o.douteux || o.genre === "patrouille" || choisi_; }
-    else if (q.sorte === "tir") { const [u, w] = cap(o); fleche(g, x, y, 4 * d, Math.atan2(w, u), "#ff5c5c"); }
+    else if (q.sorte === "tir" || q.sorte === "recu") { const [u, w] = cap(o); fleche(g, x, y, 4 * d, Math.atan2(w, u), q.sorte === "tir" ? "#ff5c5c" : "#ff9d2e"); }
     else { const [u, w] = cap(o); fleche(g, x, y, 8 * d, Math.atan2(w, u), "#f0c75e"); }
     if (choisi_) { g.strokeStyle = "#f5f1e8"; g.lineWidth = 1.5 * d; g.strokeRect(x - 11 * d, y - 11 * d, 22 * d, 22 * d); }
-    if (nomme || q.sorte === "bord") ecrire(q.nom + (q.sorte === "navire" && o.vitesse ? `, ${Math.round(o.vitesse)} km/s` : ""), x, y, q.sorte === "bord" ? "#f0c75e" : q.sorte === "tir" ? "#ff8a68" : o.douteux ? "#ff8a68" : q.sorte === "navire" ? "#cfc6b4" : q.sorte === "port" ? "#8fd6c6" : "#b9c3d6", q.sorte === "bord" || grande(o), choisi_); }
+    if (nomme || q.sorte === "bord") ecrire(q.nom + (q.sorte === "navire" && o.vitesse ? `, ${Math.round(o.vitesse)} km/s` : ""), x, y, q.sorte === "bord" ? "#f0c75e" : q.sorte === "tir" ? "#ff8a68" : q.sorte === "recu" ? "#ffb35c" : o.douteux ? "#ff8a68" : q.sorte === "navire" ? "#cfc6b4" : q.sorte === "port" ? "#8fd6c6" : "#b9c3d6", q.sorte === "bord" || grande(o), choisi_); }
   // Échelle
   const e = [1, 2, 5].map(k => k * pasC).filter(k => k * C.z < W * .3).at(-1) || pasC, X = 14 * d, Y = H - 16 * d; g.strokeStyle = "#b9c3d6"; g.lineWidth = 1.5 * d; g.beginPath(); g.moveTo(X, Y - 5 * d); g.lineTo(X, Y); g.lineTo(X + e * C.z, Y); g.lineTo(X + e * C.z, Y - 5 * d); g.stroke(); g.font = `${11.5 * d}px system-ui,sans-serif`; g.fillStyle = "#b9c3d6"; g.textAlign = "left"; g.textBaseline = "alphabetic"; g.fillText(ua(e), X + 5 * d, Y - 6 * d);
 }

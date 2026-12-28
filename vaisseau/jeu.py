@@ -20,6 +20,7 @@ from chantier import besoins as B
 from chantier import cameras as CAM
 from chantier import carte as CA
 from chantier import tirs as TI
+from chantier import tirs_recus as TR
 from chantier import contenu as C
 from chantier import detours as DT
 from chantier import dossiers as D
@@ -571,7 +572,7 @@ class Jeu:
             r["radio"] = ondes.radio(c, self.onde)
         if self.ciel is not None:
             dans = self.ciel + q["minute"] / Q.JOUR
-            r["carte"] = {**CA.carte(c, dans), "tirs": TI.vue(c, dans)}
+            r["carte"] = {**CA.carte(c, dans), "tirs": TI.vue(c, dans), "recus": TR.vue(c, dans)}
         if self.dessin:
             d = c.exporter()
             sues, titres = espace.connues(d), SA.titres(c.societe, SA.BORD)
