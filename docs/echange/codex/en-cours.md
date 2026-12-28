@@ -43,3 +43,5 @@
 - **Branche** — thomas-codex-sante-integration.
 - **Fichiers concernés** — santé, aptitudes, physiologie, quarts, repas, intendance, eau, infirmerie, campagne et essais dédiés. Aucun changement de construction ou de propulsion. Coordination requise avant fusion.
 - **But** — conserver la santé comme autorité du corps, éviter doubles effets et rendre les capacités utiles à chaque tâche. Suite complète et playtest requis (C-D79).
+
+- **Lot 7** — main 30cc91e intégré à la branche par commit de fusion 0358602 ; modifications Claude conservées. Corrections doses réelles, dépistage et suivi, cicatrisation continue, tests test_soins_integration. PR 94 toujours brouillon jusqu'à validation complète.

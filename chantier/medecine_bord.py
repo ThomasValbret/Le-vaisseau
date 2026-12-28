@@ -16,14 +16,15 @@ def disponible(c, type_, nom=None):
         personne = sim.plan.gens.get(nom) if nom else None
         return any(m.objet.type == type_ and m.objet.etat >= 500 and m.service >= .8
                    and sim.respirable(m.case)
-                   and (personne is None or sim.zone_case.get(personne.case) == sim.zone_case.get(m.case))
+                   and (personne is None or sim.zone_case.get(personne.case) is not None
+                        and sim.zone_case.get(personne.case) == sim.zone_case.get(m.case))
                    for m in sim.machines.values())
     return any(t["type"] == type_ and t["etat"] >= 500 for _, t in c.vaisseau.tuiles())
 
 
 def materiel(c, categorie, lit, nom=None):
     type_ = "analyse_medicale" if categorie in ("infection", "maladie", "exposition") else "imagerie_medicale"
-    return 950 if lit and disponible(c, type_, nom) else 700 if lit else 300
+    return 950 if disponible(c, type_, nom) else 700 if lit else 300
 
 class Doses:
     """Une seule provenance : objet porté OU stock abstrait explicite.

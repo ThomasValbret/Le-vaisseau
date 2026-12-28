@@ -811,7 +811,7 @@ def _executer(c, plan, nom, g, evenements):
         if o["cible"] not in c.vie["quarts"]["gens"]:
             return True
         autre = c.vie["quarts"]["gens"][o["cible"]]
-        if quoi == "soigner" and INF.besoin_soin(c, o["cible"]) and not _prendre(c, plan, g, o):
+        if quoi == "soigner" and not o.get("premiers_secours") and INF.besoin_medicament(c, o["cible"]) and not _prendre(c, plan, g, o):
             return False
         if not _aller(plan, g, set(plan.pres(tuple(autre["case"]))) | set(autour(autre["case"])) & plan.sol):
             g["fait"] = "va voir " + o["cible"]
@@ -865,7 +865,7 @@ def _courant(c, plan, nom, g):
         cible = patients[0]
         priorite = INF.priorite(c, cible)
         if quand == "travailler" or priorite == 0:
-            g["ordre"] = {"quoi": "soigner", "cible": cible, "reste": 10 if priorite == 0 else DUREES["soigner"]}
+            g["ordre"] = {"quoi": "soigner", "cible": cible, "reste": 10 if priorite == 0 else DUREES["soigner"], "auto_medical": True, "premiers_secours": priorite == 0 and not INF.besoin_medicament(c, cible)}
             return
     if quand == "travailler":
         if not c.mission:
@@ -1271,6 +1271,13 @@ def avancer(c, minutes=1, pas=1):
                 continue
             if g.get("porte") and (not g["ordre"] or not g["ordre"].get("charge") and not _tient(g, OUTILS.get(g["ordre"]["quoi"]))):
                 _lacher(c, g)  # l'ordre a changé : on pose ce que l'on tenait
+            if g["ordre"] and g["ordre"].get("auto_medical"):
+                cible = g["ordre"]["cible"]
+                if cible in q["gens"] and not AP.urgent(c, cible):
+                    urgences = INF.a_soigner(c, nom)
+                    if urgences and INF.priorite(c, urgences[0]) == 0:
+                        g.update(ordre={"quoi": "soigner", "cible": urgences[0], "reste": 10,
+                                        "auto_medical": True, "premiers_secours": not INF.besoin_medicament(c, urgences[0])}, chemin=[])
             if g["ordre"]:
                 if _executer(c, plan, nom, g, evenements):
                     g.update(ordre=g["file"].pop(0) if g["file"] else None, chemin=[])

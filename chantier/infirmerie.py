@@ -275,17 +275,28 @@ def deterioration(avant, apres):
             or any(apres[k] < avant.get(k, 1000)-150 for k in ("mobilite", "communication"))
             or bool(set(apres["symptomes"]) - set(avant.get("symptomes", ()))))
 
-def besoin_soin(c, nom):
+def besoin_soin(c, nom, signes_actuels=None):
     """Signes ou diagnostic connu, jamais sélection par maladie cachée."""
     p = SA.corps(c, nom)
     if not p or p["decede"] or p.get("hors_bord"):
         return False
-    s = observation(c, nom)
+    s = signes_actuels if signes_actuels is not None else observation(c, nom)
     return (malade(c, nom) or s["etat"] != "conscient" or s["fievre"] or s["paleur"]
             or s["essoufflement"] or s["saignement"] > 0 or s["douleur"] >= 200
             or bool(s["symptomes"])
             or any(i["id"] in p["diagnostics"] and p["diagnostics"][i["id"]].get("confirme")
                    and not i["resolue"] for i in p["infections"]))
+
+def besoin_medicament(c, nom):
+    """Indication connue ou douleur constatée ; aucun médicament préventif fictif."""
+    p = SA.corps(c, nom)
+    if not p or p["decede"]:
+        return False
+    return (SA._douleur(p) >= 200 and not SA._actif(p["analgesie"], p["minute"])
+            or any(not i["resolue"] and not SA._actif(i.get("traitement"), p["minute"])
+                   and p["diagnostics"].get(i["id"], {}).get("confirme")
+                   and SA.AGENTS[i["agent"]]["traitement"] for i in p["infections"]))
+
 
 def priorite(c, nom):
     """0 urgent, 1 aggravation, 2 surveillance, 3 dépistage, None pas dû."""
@@ -297,11 +308,14 @@ def priorite(c, nom):
     dernier = suivi.get("minute")
     dt = p["minute"] - dernier if dernier is not None else 10**9
     grave = AP.urgent(c, nom) or s["etat"] != "conscient" or s["saignement"] == 3 or s["essoufflement"]
-    if grave and dt >= URGENCE:
+    degrade = dernier is not None and deterioration(suivi.get("observation", {}), s)
+    if grave and (dt >= URGENCE or degrade):
         return 0
-    if dernier is not None and dt >= 5 and deterioration(suivi.get("observation", {}), s):
+    if degrade and dt >= 5:
         return 1
-    if besoin_soin(c, nom) and dt >= SURVEILLANCE:
+    if besoin_medicament(c, nom) and dt >= 30 and MB.OB.nombre(c, "medicaments"):
+        return 2
+    if besoin_soin(c, nom, s) and dt >= SURVEILLANCE:
         return 2
     # Dépistage de tous les membres, sans utiliser leurs maladies inconnues.
     # Échelonner la première tournée depuis l'arrivée du corps.
