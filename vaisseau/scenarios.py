@@ -56,7 +56,7 @@ SCENARIOS = {
     },
     "escorte": {
         "nom": "Qui est qui",
-        "texte": "Laissez passer une minute. Un chasseur coupe la trajectoire, votre escorte est là, et un marchand passait. Sur la carte, chaque écho n'est qu'une lettre : panneau Liaisons.",
+        "texte": "Laissez passer une minute. Un vaisseau coupe la trajectoire, un autre passait. Votre escorte est là ; les deux autres échos ne sont que des lettres : panneau Liaisons.",
         "graine": "parole",
     },
     "abordage": {
@@ -159,5 +159,5 @@ def appliquer(jeu, nom):
         q = c.vie["quarts"]
         q["rencontre"] = ["corsaire" if nom == "abordage" else "chasseur", c.jour]
         if nom == "escorte":
-            q["rencontre"].append({"allies": ("escorteur", "escorteur"), "neutres": ("marchand",)})
+            q["rencontre"].append({"allies": ("escorteur", "escorteur"), "neutres": ("marchand",), "su": "poursuivant"})
         jeu.evenements.append({"type": "combat", "texte": "Un vaisseau coupe notre trajectoire.", "qui": None, "case": None, "pause": True})
