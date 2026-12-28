@@ -34,6 +34,7 @@ def dose_agent(c,nom,agent,dose,voie):
     if dose<=0 or agent not in SA.AGENTS:
         return
     e=etat(c)
+    e["contacts"].setdefault(nom,0.)
     # Conserve le registre historique comme agrégat lisible, pas un deuxième risque.
     a=e.setdefault("agents_contacts",{}).setdefault(nom,{})
     a[agent]=a.get(agent,0.)+dose
@@ -171,6 +172,8 @@ def _air(c,activites):
         return
     e=etat(c)
     air=e.setdefault("air",{})
+    if not air and not any(profil(i["agent"]).get("air",0.) and not i["resolue"] for nom in activites for i in (SA.corps(c,nom) or {}).get("infections",())):
+        return
     groupes={}
     for nom in sorted(activites):
         g=sim.plan.gens.get(nom)

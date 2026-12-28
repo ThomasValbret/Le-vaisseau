@@ -153,7 +153,8 @@ def journee(c):
                     eau = max(0., manque["eau"]-DUR)/40
                     if hygiene or eau:
                         HY.exposition(c, nom, 1800*hygiene)
-                        HY.exposition(c, nom, 1200*eau, agent="salmonella")
+                        # La rareté de l’eau ne crée pas de salmonelles ; elle gêne le lavage.
+                        HY.exposition(c, nom, 1200*eau)
         if "hygiene" in c.vie:
             HY.journee(c, c.jour-1, EAU.etat(c).get("confort", 1) if EAU.actif(c) else 1)
 

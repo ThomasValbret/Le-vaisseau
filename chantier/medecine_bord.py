@@ -48,7 +48,7 @@ def disponible(c, type_, nom=None):
 
 def reserver(c, type_, nom, duree, *, mode="examen", effet=0):
     p = SA.corps(c, nom)
-    if not p or p["decede"]:
+    if not p or p["decede"] or p.get("hors_bord"):
         return None
     candidats = _appareils(c, type_, nom)
     prises = c.vie.get("medical_appareils", {})
@@ -63,6 +63,105 @@ def reserver(c, type_, nom, duree, *, mode="examen", effet=0):
     return uid
 
 
+PHASES = {"chirurgie": (("preparation",15),("intervention",60),("surveillance",30)),
+          "installation_respiratoire": (("preparation",5),("connexion",5)),
+          "reeducation": (("seance",30),)}
+
+def procedure(c, type_, nom, soignant, mode, effet, cible=None):
+    """Le médecin et le patient doivent rester au poste de soin ; aucun acte
+    invasif n'est appliqué avant sa phase d'intervention.
+    """
+    if mode not in PHASES or not soignant or en_cours(c,soignant):
+        return None
+    if not _ensemble(c,nom,soignant):
+        return None
+    uid=reserver(c,type_,nom,sum(t for _,t in PHASES[mode]),mode=mode,effet=effet)
+    if not uid:
+        return None
+    p=SA.corps(c,nom)
+    prise=c.vie["medical_appareils"][uid]
+    prise["procedure"]={"soignant":soignant,"cible":cible,"index":0,
+                       "reste":PHASES[mode][0][1],"minute":p["minute"],
+                       "phase":PHASES[mode][0][0]}
+    return uid
+
+def en_cours(c,soignant,nom=None):
+    return next((uid for uid,p in sorted(c.vie.get("medical_appareils",{}).items())
+                 if p.get("procedure",{}).get("soignant")==soignant
+                 and (nom is None or p["patient"]==nom)),None)
+
+def _ensemble(c,patient,soignant):
+    if patient==soignant:
+        return False
+    gens=((c.vie.get("quarts") or {}).get("gens") or {})
+    a,b=gens.get(patient),gens.get(soignant)
+    if a is None or b is None:
+        return False
+    corps=SA.corps(c,soignant)
+    if not corps or corps["decede"] or corps.get("hors_bord"):
+        return False
+    from . import aptitudes as AP
+    if AP.urgent(c,soignant) or AP.facteur(c,soignant,"soigner")<=0:
+        return False
+    return _distance(tuple(a["case"]),tuple(b["case"]))<=1
+
+def _sterile(c,soignant):
+    gens=((c.vie.get("quarts") or {}).get("gens") or {})
+    g=gens.get(soignant)
+    if g is None:
+        return False
+    piles=[p for p in OB.etat(c)["piles"] if p["objet"]=="boite_pansements" and p["etat"]>=500
+           and _distance(tuple(p["case"]),tuple(g["case"]))<=1]
+    return bool(piles and OB.retirer(c,min(piles,key=lambda p:p["id"]),1)==1)
+
+def _trace_procedure(p,mode,etat):
+    p.setdefault("suivi_medical",{}).setdefault("procedures",[]).append(
+        {"minute":p["minute"],"mode":mode,"etat":etat})
+
+def _avancer_procedure(c,uid,prise,p):
+    proc=prise["procedure"]
+    mode=prise["mode"]
+    nom=prise["patient"]
+    soignant=proc["soignant"]
+    g=((c.vie.get("quarts") or {}).get("gens") or {}).get(soignant,{})
+    ordre=g.get("ordre") or {}
+    if not _ensemble(c,nom,soignant) or ordre.get("quoi")!="soigner" or ordre.get("cible")!=nom:
+        _trace_procedure(p,mode,"interrompue")
+        return False
+    elapsed=max(0,p["minute"]-proc["minute"])
+    proc["minute"]=p["minute"]
+    phases=PHASES[mode]
+    while elapsed>=proc["reste"]:
+        elapsed-=proc["reste"]
+        phase=proc["phase"]
+        if mode=="chirurgie" and phase=="preparation":
+            from . import hygiene as HY
+            HY.instrument(c,uid,nom,sterile=_sterile(c,soignant))
+        if mode=="chirurgie" and phase=="intervention":
+            r=SA.traiter(c,nom,proc["cible"],"chirurgie",p["minute"],effet=prise["effet"])
+            _trace_procedure(p,mode,"acte effectue" if r["applique"] else "acte refuse")
+        if mode=="installation_respiratoire" and phase=="connexion":
+            SA.assistance(c,nom,"respiratoire",p["minute"],duree=60,effet=prise["effet"])
+            prise.pop("procedure")
+            prise["mode"]="respiratoire"
+            prise["jusqua"]=p["minute"]+60
+            _trace_procedure(p,mode,"connecte")
+            return True
+        if mode=="reeducation" and phase=="seance":
+            from . import physiologie as PH
+            programme=programme_reeducation(c,nom)
+            for objectif,detail in sorted(programme.items()):
+                PH.rehabiliter(p,detail["domaine"],30/max(1,len(programme)),prise["effet"])
+                p.setdefault("reeducation_objectifs",{}).setdefault(objectif,0.)
+                p["reeducation_objectifs"][objectif]+=30/max(1,len(programme))
+        proc["index"]+=1
+        if proc["index"]>=len(phases):
+            _trace_procedure(p,mode,"terminee")
+            return False
+        proc["phase"],proc["reste"]=phases[proc["index"]]
+    proc["reste"]-=elapsed
+    return True
+
 def actualiser(c, minutes=1):
     """Surveillance liée aux appareils réels : coupure, déplacement ou panne
     interrompent immédiatement l'assistance. Les examens gardent une durée."""
@@ -73,6 +172,12 @@ def actualiser(c, minutes=1):
         valide = bool(p and not p["decede"] and not p.get("hors_bord")
                       and uid in _appareils(c, prise["type"], nom))
         ventilation = prise["mode"] == "respiratoire"
+        if prise.get("procedure"):
+            if not valide or not _avancer_procedure(c,uid,prise,p):
+                if p and not valide:
+                    _trace_procedure(p,prise["mode"],"appareil indisponible")
+                prises.pop(uid,None)
+            continue
         if not valide or (not ventilation and p["minute"] >= prise["jusqua"]):
             if ventilation and p and not p["decede"]:
                 SA.arreter_assistance(c, nom, "respiratoire", p["minute"])
@@ -198,7 +303,7 @@ def premiers_secours(c, nom, qualite):
     return actes
 
 
-def traiter(c, nom, qualite, lit, medicament, *, doses=None):
+def traiter(c, nom, qualite, lit, medicament, *, doses=None, soignant=None):
     p = SA.corps(c, nom)
     if not p or p["decede"]:
         return []
@@ -212,18 +317,20 @@ def traiter(c, nom, qualite, lit, medicament, *, doses=None):
         if action and not SA._actif(fiche.get("traitement"), minute):
             if doses.administrer(nom, fiche["id"], action, minute, duree=1440, effet=qualite):
                 actes.append(action)
+    # La ventilation prime sur les autres interventions invasives.
+    if lit and SA._respiration(p,sans_assistance=True)<650 and not SA._actif(p.get("supports",{}).get("respiratoire"),minute):
+        if procedure(c,"ventilation_medicale",nom,soignant,"installation_respiratoire",qualite):
+            actes.append("ventilation en installation")
     for fiche in p["lesions"]:
         if not p["diagnostics"].get(fiche["id"], {}).get("confirme"):
             continue
-        if lit and not fiche["chirurgie"] and fiche["hemorragie_interne"] > 0 and qualite >= 500 and reserver(c, "bloc_medical", nom, 120, mode="chirurgie"):
-            if SA.traiter(c, nom, fiche["id"], "chirurgie", minute, effet=qualite)["applique"]:
-                actes.append("chirurgie")
+        if lit and not fiche["chirurgie"] and fiche["hemorragie_interne"] > 0 and qualite >= 500:
+            if procedure(c,"bloc_medical",nom,soignant,"chirurgie",qualite,fiche["id"]):
+                actes.append("chirurgie programmee")
         if "os" in fiche["tissus"] and not fiche["immobilise"] and fiche["tissus"]["os"]["vivant"] > 0:
             if SA.traiter(c, nom, fiche["id"], "immobilisation", minute, effet=qualite)["applique"]:
                 actes.append("immobilisation")
-    if lit and SA._respiration(p, sans_assistance=True) < 650 and reserver(c, "ventilation_medicale", nom, 60, mode="respiratoire", effet=qualite):
-        SA.assistance(c, nom, "respiratoire", minute, duree=60, effet=qualite)
-        actes.append("respiratoire")
+
     if SA._douleur(p) >= SEUIL_ANTALGIE and not SA._actif(p["analgesie"], minute):
         if doses.administrer(nom, None, "analgesie", minute, effet=qualite):
             actes.append("analgesie")
@@ -282,3 +389,19 @@ def seance_personnalisee(c,nom,minutes,qualite):
             suivi[objectif]=suivi.get(objectif,0.)+duree
             faits.append(objectif)
     return faits
+
+
+def score_lit(c,nom,case):
+    """Préférer un lit réellement proche de la machine indiquée. Ne déplace
+    jamais un patient dont le capitaine a choisi la place."""
+    p=SA.corps(c,nom)
+    if not p or p["decede"]:
+        return 0
+    types=[]
+    if SA._respiration(p,sans_assistance=True)<650:
+        types.append("ventilation_medicale")
+    if any(l["hemorragie_interne"]>0 and not l["chirurgie"] and p["diagnostics"].get(l["id"],{}).get("confirme") for l in p["lesions"]):
+        types.append("bloc_medical")
+    if not types:
+        return 0
+    return sum(1 for k,t in c.vaisseau.tuiles() if t["type"] in types and t["etat"]>=500 and _distance(tuple(case),tuple(k))<=1)

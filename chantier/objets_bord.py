@@ -27,7 +27,7 @@ AU_MUR = {"extincteur": 1, "combinaison": 2}   # accrochés près de là où ils
 PRIX = {"medicaments": 8, "composants": 10, "outils": 20, "extincteur": 10, "combinaison": 60, "tissus": 2}
 
 
-PRIX.update({"antibiotiques":12,"antalgiques":4,"antiviraux":20,"antifongiques":12,"supplements_nutritionnels":3})
+PRIX.update({"boite_pansements":5,"antibiotiques":12,"antalgiques":4,"antiviraux":20,"antifongiques":12,"supplements_nutritionnels":3})
 
 
 def fiche(id_):
@@ -370,7 +370,7 @@ def vue(c, plan):
 
 def commander_pharmacie(c, plan, objet, nombre):
     """Approvisionnement explicite au port, débité et limité par le rangement réel."""
-    if c.mission or objet not in ("antibiotiques","antalgiques","antiviraux","antifongiques","supplements_nutritionnels") or not isinstance(nombre,int) or nombre<1:
+    if c.mission or objet not in ("antibiotiques","antalgiques","antiviraux","antifongiques","supplements_nutritionnels","boite_pansements") or not isinstance(nombre,int) or nombre<1:
         raise Interdit("Commande pharmaceutique indisponible.")
     restant = min(nombre, max(0,c.credits)//PRIX[objet]) if not c.onu else nombre
     livre = 0

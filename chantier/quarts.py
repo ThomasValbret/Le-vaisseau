@@ -751,6 +751,12 @@ def _travailler(c, plan, nom, g, k, minutes=None):
 def _executer(c, plan, nom, g, evenements):
     """Une minute d'un ordre du capitaine. Vrai quand il est rempli."""
     o, quoi = g["ordre"], g["ordre"]["quoi"]
+    if quoi=="soigner" and o.get("procedure"):
+        if MB.en_cours(c,nom,o["cible"]):
+            g["fait"]="intervient auprès de "+o["cible"]
+            return False
+        evenements.append(_evenement("fait",f"{nom} a terminé sa prise en charge de {o['cible']}.",nom,g))
+        return True
     if AP.facteur(c, nom, o.get("tache", quoi)) <= 0:
         evenements.append(_evenement("bloque", f"{nom} ne peut plus exécuter cet ordre.", nom, g))
         return True
@@ -850,6 +856,12 @@ def _executer(c, plan, nom, g, evenements):
         # Un médicament non administré reste un objet réel, remis au sol.
         if (g.get("porte") or {}).get("objet") in MB.OBJETS_MEDICAUX:
             _lacher(c, g)
+        if medecin and not MB.en_cours(c,nom,o["cible"]) and MB.programme_reeducation(c,o["cible"]):
+            MB.procedure(c,"reeducation_medicale",o["cible"],nom,"reeducation",_fiche(c,nom)["competence"])
+        if uid:=MB.en_cours(c,nom,o["cible"]):
+            o["procedure"]=uid
+            g["fait"]="intervient auprès de "+o["cible"]
+            return False
         evenements.append(_evenement("fait", f"{nom} a soigné {o['cible']}." + ("" if medecin else " Ce n'est pas son métier."), nom, g))
     elif quoi == "parler":
         a, b = nom, o["cible"]
@@ -1259,6 +1271,7 @@ def _sante_pas(c, q, dt):
     eau = EAU.etat(c).get("confort", 1) if EAU.actif(c) else 1
     gene = CLI.gene(c)
     def exposition(i):
+        MB.actualiser(c,1)
         for nom, (fait, alite, ou, phase) in activites.items():
             p = SA.corps(c, nom)
             if not p or p.get("decede") or p.get("hors_bord"):
@@ -1336,7 +1349,7 @@ def avancer(c, minutes=1, pas=1):
                 continue
             if g.get("porte") and (not g["ordre"] or not g["ordre"].get("charge") and not (_tient(g, OUTILS.get(g["ordre"]["quoi"])) or (g["ordre"]["quoi"]=="soigner" and g["porte"]["objet"] in MB.OBJETS_MEDICAUX))):
                 _lacher(c, g)  # l'ordre a changé : on pose ce que l'on tenait
-            if g["ordre"] and g["ordre"].get("auto_medical"):
+            if g["ordre"] and g["ordre"].get("auto_medical") and not g["ordre"].get("procedure"):
                 cible = g["ordre"]["cible"]
                 if cible in q["gens"] and not AP.urgent(c, cible):
                     urgences = INF.a_soigner(c, nom)

@@ -91,9 +91,24 @@ def placer(c, plan):
     for nom in sorted(attente, key=lambda n: (not AP.urgent(c, n), -jours(c, n), n)):
         s = gens[nom]["soin"]
         neuf = s["ou"] in (None, "lit")
-        _coucher(c, plan, nom, libres.pop(0) if libres else None)
+        choix = max(libres,key=lambda k:MB.score_lit(c,nom,k)) if libres else None
+        if choix is not None:
+            libres.remove(choix)
+        _coucher(c, plan, nom, choix)
         if neuf and s["ou"] != "lit" and jours(c, nom) > LEGER:
             exclus.append(nom)
+    # Transfert vers un lit mieux équipé seulement s’il est libre et si le
+    # commandant n’a pas imposé la place ; l’ordre porter existant fera le trajet.
+    for nom,g in gens.items():
+        s=g.get("soin") or {}
+        if s.get("ou")!="lit" or s.get("choisi") or not libres:
+            continue
+        ancien=tuple(s["case"])
+        choix=max(libres,key=lambda k:MB.score_lit(c,nom,k))
+        if MB.score_lit(c,nom,choix)>MB.score_lit(c,nom,ancien):
+            libres.remove(choix)
+            libres.append(ancien)
+            _coucher(c,plan,nom,choix)
     return exclus
 
 
@@ -140,7 +155,7 @@ def soigner(c, nom, patient, medicament=True, *, porteur=None):
     # L'examen et les gestes non pharmacologiques ne dépendent pas d'une boîte.
     q = q * (100 if lit else 75 if s and s.get("ou") == "couchette" else 60) // 100
     examiner(c, nom, patient)
-    actes = MB.traiter(c, patient, q, lit, medicament, doses=doses)
+    actes = MB.traiter(c, patient, q, lit, medicament, doses=doses, soignant=nom)
     # Support de nursing (positionnement, surveillance, pansement), pas de dommage effacé.
     if s and SA.vivant(corps) >= 20:
         SA.soutien_tissulaire(c, patient, q)
