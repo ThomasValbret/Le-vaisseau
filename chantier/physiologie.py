@@ -5,6 +5,7 @@ Les adaptations sont sérialisées dans le corps existant, jamais dans un second
 """
 from .histoire import tirage
 from math import exp, log, sqrt
+from . import calibration_sante as CAL, rayonnement as RAD
 
 JOUR = 1440
 # Excès persistants de nutriments : seuils relatifs de jeu, pas des posologies.
@@ -115,7 +116,7 @@ def journee(c, nom, p, minute):
             reserves[organe] = borne(reserves.get(organe,1000.) - vitesse*max(0,age-40)/30)
         # NASA : ordre de grandeur 1–1,5 %/mois pour os porteurs sans contre-mesure.
         # L’exercice réduit la perte, sans la faire disparaître automatiquement.
-        p["densite_osseuse"]=borne(p["densite_osseuse"]-.40*deficit*(1-.65*exercice)+.08*(1-deficit)-max(0,age-50)*.003)
+        p["densite_osseuse"]=borne(p["densite_osseuse"]-CAL.PERTE_OS_JOUR*deficit*(1-.65*exercice)+.08*(1-deficit)-max(0,age-50)*.003)
         cardio=p.get("deconditionnement_cardio",0.)
         p["deconditionnement_cardio"]=borne(cardio+4*deficit*(1-.5*exercice)-2*(1-deficit))
         cible = min(1000, gravite)
@@ -308,13 +309,12 @@ def transport_reduit(masse):
     solaire_secondaire=.08*(1-exp(-.09*x))*exp(-.03*x)
     return gcr,gcr_secondaire,solaire,solaire_secondaire
 
-def debit_local(c,case,minute,minutes):
+def debit_local(c,case,minute,minutes,*,ceinture=None):
     sim=getattr(c,"bord3d",None)
     pos=(c.vie.get("solaire") or {}).get("position")
     ua=sqrt(sum(x*x for x in pos))/UA if pos else 1.
-    masse=[0.]*6 if sim is None or case is None else blindage_directionnel(sim.plan,case)
-    trans=[transport_reduit(x) for x in masse]
-    gcr=.48*minutes/JOUR
+    couches=((),)*6 if sim is None or case is None else RAD.couches_directionnelles(sim.plan,case)
+    gcr=CAL.RAD_CROISIERE*minutes/JOUR
     solaire=fluence_solaire(c.graine,minute,minutes,ua)
     # Les GCR sont approchés isotropes ; les particules solaires principalement
     # incidentes dans la direction du Soleil réellement calculée par le vol.
@@ -327,16 +327,17 @@ def debit_local(c,case,minute,minutes):
         total=sum(bruts)
         if total:
             poids=[x/total for x in bruts]
-    return {"gcr":gcr*sum(t[0] for t in trans)/6,
-            "solaire":solaire*sum(w*t[2] for w,t in zip(poids,trans)),
-            "secondaire":gcr*sum(t[1] for t in trans)/6+solaire*sum(w*t[3] for w,t in zip(poids,trans))}
+    if ceinture is None:
+        jour=getattr(c,"jour",1)
+        ceinture=RAD.ceintures(c,pos,pos,minutes,jour,jour)
+    return RAD.doses(couches,gcr,solaire,ceinture,poids)
 
-def rayonnement(c,p,minutes,*,nom=None):
+def rayonnement(c,p,minutes,*,nom=None,ceinture=None):
     if not getattr(c,"mission",None) or minutes<=0 or p.get("decede"):
         return
     sim=getattr(c,"bord3d",None)
     personne=sim.plan.gens.get(nom) if sim is not None and nom else None
-    doses=debit_local(c,personne.case if personne is not None else None,p["minute"],minutes)
+    doses=debit_local(c,personne.case if personne is not None else None,p["minute"],minutes,ceinture=ceinture)
     total=sum(doses.values())
     if total>0:
         p.setdefault("premiere_irradiation",p["minute"])
@@ -359,7 +360,7 @@ def _risque_radiation(c,nom,p,minute):
         from . import sante as SA
         SA.maladie(c,nom,"cancer_radio_induit",30,p["minute"],etiologie="rayonnements_cumules")
 
-def mesurer_rayonnement(c,minutes):
+def mesurer_rayonnement(c,minutes,*,ceinture=None):
     sim=getattr(c,"bord3d",None)
     if sim is None or minutes<=0 or not c.mission:
         return
@@ -367,9 +368,9 @@ def mesurer_rayonnement(c,minutes):
     for uid,m in sorted(sim.machines.items()):
         if m.objet.type!="dosimetre_medical" or m.objet.etat<500 or m.service<.8:
             continue
-        d=debit_local(c,m.case,minute,minutes)
+        d=debit_local(c,m.case,minute,minutes,ceinture=ceinture)
         e=c.vie.setdefault("rayonnement_bord",{"mesures":{},"alerte_jour":-1})
         e["mesures"][str(uid)]={"minute":minute,"debit_mgy_j":round(sum(d.values())*JOUR/minutes,3)}
-        if d["solaire"]*JOUR/minutes>10 and e["alerte_jour"]!=minute//JOUR:
+        if (d["solaire"]+d["ceinture_protons"]+d["ceinture_electrons"])*JOUR/minutes>10 and e["alerte_jour"]!=minute//JOUR:
             e["alerte_jour"]=minute//JOUR
-            c.noter("Le dosimètre signale un épisode de rayonnement solaire : cherchez une zone blindée.")
+            c.noter("Le dosimètre signale un rayonnement élevé : cherchez une zone blindée.")
