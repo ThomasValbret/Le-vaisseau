@@ -60,6 +60,19 @@ def trop_pres(tireur, cible, acc, dv):
     return v > 0 and DEROBE * acc * d / v <= (1 - part) * dv
 
 
+def acceleration_etages(etages, initial, restant):
+    """Accélération à la masse restante ; mêmes unités pour dv et jet.
+    Commun aux missiles et intercepteurs ; la réserve reste dans l'objet.
+    """
+    brule = initial - restant
+    for reserve, depart, jet in etages[:-1]:
+        if brule < reserve - 1e-6:
+            return depart * exp(brule / jet)
+        brule -= reserve
+    _, depart, jet = etages[-1]
+    return depart * exp(max(0, brule) / jet)
+
+
 class Salve(Mobile):
     """Des missiles qui volent ensemble. Ils gardent leur élan, s'allègent en brûlant, et ne poussent que là où pointe leur nez."""
 
@@ -96,13 +109,7 @@ class Salve(Mobile):
     @property
     def acc(self):
         """km/s². La même poussée porte une masse qui fond avec ses ergols : plus il a brûlé, plus il accélère. Puis l'étage vide se décroche."""
-        brule = self.dv - self.reserve
-        for reserve, depart, jet in self.etages[:-1]:
-            if brule < reserve - 1e-6:
-                return depart * exp(brule / jet)
-            brule -= reserve
-        _, depart, jet = self.etages[-1]
-        return depart * exp(max(0, brule) / jet)
+        return acceleration_etages(self.etages, self.dv, self.reserve)
 
     def allumee(self):
         return self.bruler > 0.01 or self.retour

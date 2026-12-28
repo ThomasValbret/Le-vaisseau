@@ -142,6 +142,14 @@ def modele(id_, sues=()):
     return Munition(pieces, sues, nom)
 
 
+
+def contre_de_serie(sues=()):
+    """Le stock agrégé défensif utilise provisoirement la recette courte existante.
+    Propulsion, masse, encombrement et autonomie ne sont pas inventés au tir.
+    """
+    return Munition(MODELES["aiguille"][1], sues, "Contre-missile de série")
+
+
 def assemblables(sues, titres=()):
     """Les modèles que ces technologies et ces titres permettent."""
     return [k for k, (_, p) in MODELES.items() if all(OBJETS[x].ouvert(sues) and OBJETS[x].details.get("politique") in (None, *titres) for x in p)]
