@@ -22,12 +22,20 @@ class SauvegardeIllisible(ValueError):
     """Le fichier n'est pas un vaisseau construit au chantier."""
 
 
+def _nom(fichier):
+    return Path(fichier).stem if fichier else "La Parole"
+
+
 def lire_plan(fichier):
-    """Lit un vaisseau sur le disque. Voir verifier()."""
-    return verifier(_charger(fichier), Path(fichier).stem)
+    """Lit un vaisseau sur le disque ; None : le vaisseau de départ. Voir verifier()."""
+    return verifier(_charger(fichier), _nom(fichier))
 
 
 def _charger(fichier):
+    """fichier None : une partie neuve, donc toujours le vaisseau de départ d'aujourd'hui, jamais une copie qui vieillit."""
+    if fichier is None:
+        from chantier.carriere import Carriere
+        return Carriere("parole").exporter()
     try:
         return json.loads(Path(fichier).read_text(encoding="utf-8"))
     except OSError as e:
@@ -65,13 +73,13 @@ def verifier(d, fichier="partie"):
 
 
 def armer(fichier):
-    return equiper(_charger(fichier), Path(fichier).stem)
+    return equiper(_charger(fichier), _nom(fichier))
 
 
 def ouvrir(fichier):
     """La sauvegarde entière, vérifiée, avec un équipage : pour l'abordage."""
     d = _charger(fichier)
-    equiper(d, Path(fichier).stem)
+    equiper(d, _nom(fichier))
     return d
 
 

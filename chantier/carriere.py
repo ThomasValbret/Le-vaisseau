@@ -240,6 +240,7 @@ class Carriere:
     def _un_jour(self):
         """Le temps passe pour le bord et, chaque mois, pour le monde."""
         self.jour += 1
+        CO.recevoir(self)     # un saut d'un jour laisse à toutes les réponses le temps de revenir
         if AME.actifs(self.vaisseau) != self.vaisseau.servent:  # une machine posée, cassée ou réparée
             self._actualiser()
         while self.monde["mois"] < self.mois(self.jour):

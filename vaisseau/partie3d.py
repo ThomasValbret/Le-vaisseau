@@ -11,6 +11,7 @@ from copy import deepcopy
 from math import sqrt,isfinite
 
 from chantier import contenu as CT
+from chantier.fichiers import ecrire
 from chantier.missions import MISSIONS, COURRIERS
 from chantier import histoire as H
 from .strategie3d import Strategie3D
@@ -468,6 +469,5 @@ class Partie3D(Strategie3D,Navigation3D):
         p=cls.importer(json.loads(Path(fichier).read_text(encoding="utf-8")));p.fichier=str(fichier);return p
 
     def sauver(self,fichier):
-        f=Path(fichier);tmp=f.with_suffix(f.suffix+".tmp")
-        tmp.write_text(json.dumps(self.exporter(),ensure_ascii=False,indent=2,allow_nan=False),encoding="utf-8")
-        tmp.replace(f);self.fichier=str(f)
+        ecrire(fichier,json.dumps(self.exporter(),ensure_ascii=False,indent=2,allow_nan=False))
+        self.fichier=str(fichier)

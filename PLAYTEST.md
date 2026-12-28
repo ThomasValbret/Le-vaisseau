@@ -1,7 +1,8 @@
 # Playtest intégré de Le Vaisseau
 
-Version de playtest sur la branche `cursor/playtest-integre-9758`.
-Le commit exact est celui de la tête de cette branche au moment de la livraison.
+**Le jeu à essayer est celui de `main`**, lancé par `python3 -m vaisseau --jouer`. Notez le commit (`git rev-parse --short HEAD`) avec la graine : sans lui, un résultat d'essai ne se compare à rien.
+
+Deux autres versions existent encore dans le dépôt et ne sont **pas** la référence : l'ancienne branche `cursor/playtest-integre-9758`, déjà fusionnée, et la démonstration TypeScript de `claude/gifted-brown-w0lj5n` (dossier `demo/`), jamais intégrée. Une recette ou un reçu écrit pour elles ne dit rien de ce jeu.
 
 ## Prérequis
 

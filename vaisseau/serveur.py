@@ -15,7 +15,7 @@ from .sauvegarde import SauvegardeIllisible, armer, lire_plan
 from .vue import options_combat, plan, vue_combat, vue_vaisseau
 
 DOSSIER = Path(__file__).parent
-EXEMPLE = DOSSIER / "exemples" / "la-parole.json"
+DEPART = object()      # au lieu d'un fichier : le vaisseau de départ, tel qu'il est aujourd'hui
 TAILLE_MAX = 16384
 
 
@@ -63,8 +63,9 @@ class Session:
 
 
 def creer_serveur(port=0, graine=None, fichier=None, bord=None, jeu=None):
-    """Sert la partie, ou le plan contenu dans un fichier."""
+    """Sert la partie, ou le plan contenu dans un fichier ; DEPART : celui du vaisseau de départ."""
     session = jeu or (None if fichier else Session(graine, bord))
+    depart = lire_plan(None) if fichier is DEPART else None
     pages = {"/": ("plan.html" if fichier else "jeu.html" if jeu else "page.html", "text/html"), "/rendu.js": ("rendu.js", "text/javascript"), "/jeu.js": ("jeu.js", "text/javascript"), "/personnages.js": ("personnages.js", "text/javascript"), "/carte.js": ("carte.js", "text/javascript"), "/alentours.js": ("alentours.js", "text/javascript"), "/quai.js": ("quai.js", "text/javascript"), "/cameras.js": ("cameras.js", "text/javascript"), "/route.js": ("route.js", "text/javascript"), "/ondes.js": ("ondes.js", "text/javascript"), "/passerelle.js": ("passerelle.js", "text/javascript"), "/atelier.js": ("atelier.js", "text/javascript")}
 
     class Requete(BaseHTTPRequestHandler):
@@ -95,7 +96,7 @@ def creer_serveur(port=0, graine=None, fichier=None, bord=None, jeu=None):
                 return self._repondre(200, (DOSSIER / nom).read_bytes(), nature)
             if fichier and self.path == "/plan":
                 try:  # relu à chaque demande : la page suit les sauvegardes du chantier
-                    return self._repondre(200, lire_plan(fichier))
+                    return self._repondre(200, depart or lire_plan(fichier))
                 except SauvegardeIllisible as erreur:
                     return self._repondre(422, {"erreur": str(erreur)})
             if session and self.path == "/etat":

@@ -1162,7 +1162,11 @@ class Atelier3D(QDialog):
     def sauver(self):
         self.horloge.stop()
         f,_=QFileDialog.getSaveFileName(self,"Sauvegarder la partie 3D",self.partie.fichier or "partie-3d.json","Partie 3D (*.json)")
-        if f:self.partie.sauver(f)
+        if not f:return
+        try:
+            self.partie.sauver(f)
+        except (OSError,ValueError) as e:
+            QMessageBox.warning(self,"Sauvegarde impossible",f"{e}\nLa sauvegarde précédente est intacte.")
     def ouvrir(self):
         self.horloge.stop()
         f,_=QFileDialog.getOpenFileName(self,"Ouvrir une partie 3D ou importer une escale 2D","","Partie JSON (*.json)")
@@ -1186,7 +1190,7 @@ class Atelier3D(QDialog):
 def main(argv=None):
     p=argparse.ArgumentParser(description="Le Vaisseau — moteur 3D natif")
     p.add_argument("fichier",nargs="?",help="partie JSON")
-    p.add_argument("--graine",default="parole")
+    p.add_argument("--graine", default="parole", help="la partie que l'on commence ; sans elle : parole")
     o=p.parse_args(argv)
     app=QApplication.instance() or QApplication([sys.argv[0]])
     app.setApplicationName("Le Vaisseau 3D");app.setStyle("Fusion")

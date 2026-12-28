@@ -12,7 +12,7 @@ from tests.strategies import jouer_auto
 from vaisseau.moteur import Partie
 from vaisseau.plan import GRILLE, SALLES, places
 from vaisseau.sauvegarde import SauvegardeIllisible, armer, lire_plan
-from vaisseau.serveur import EXEMPLE, Session, creer_serveur
+from vaisseau.serveur import DEPART, Session, creer_serveur
 from vaisseau.vue import plan, vue_vaisseau
 
 
@@ -36,11 +36,11 @@ class Plan(unittest.TestCase):
             fichier.write_text(json.dumps(plan()), encoding="utf-8")
             pont = lire_plan(fichier)["plan"]
         self.assertEqual({t["compartiment"] for t in pont["tuiles"]} - {None}, set(range(len(pont["compartiments"]))))
-        champs = set(lire_plan(EXEMPLE)["plan"]["tuiles"][0]) - {"symbole"}
+        champs = set(lire_plan(None)["plan"]["tuiles"][0]) - {"symbole"}
         self.assertEqual(set(pont["tuiles"][0]), champs)
 
     def test_un_fichier_abime_est_refuse_en_clair(self):
-        bon = json.loads(EXEMPLE.read_text(encoding="utf-8"))
+        bon = Carriere("parole").exporter()
         def tuile(cle, valeur):
             return lambda d: d["vaisseau"]["tuiles"][0].update({cle: valeur})
         cas = [tuile("x", 9999), tuile("couche", "cave"), tuile("compartiment", 99), tuile("etat", "neuf"), tuile("nom", None),
@@ -185,12 +185,22 @@ class ServeurDePlan(Serveur):
         dossier = TemporaryDirectory()
         self.addCleanup(dossier.cleanup)
         self.fichier = Path(dossier.name) / "essai.json"
-        self.fichier.write_bytes(EXEMPLE.read_bytes())
+        self.fichier.write_text(json.dumps({**Carriere("parole").exporter(), "nom": "La Parole"}), encoding="utf-8")
         self.serveur = creer_serveur(0, fichier=self.fichier)
         self.port = self.serveur.server_address[1]
         Thread(target=self.serveur.serve_forever, daemon=True).start()
         self.addCleanup(self.serveur.server_close)
         self.addCleanup(self.serveur.shutdown)
+
+    def test_sans_fichier_on_sert_le_vaisseau_de_depart(self):
+        serveur = creer_serveur(0, fichier=DEPART)
+        self.port = serveur.server_address[1]
+        Thread(target=serveur.serve_forever, daemon=True).start()
+        self.addCleanup(serveur.server_close)
+        self.addCleanup(serveur.shutdown)
+        d = json.loads(self.demander("GET", "/plan")[1])
+        self.assertEqual(d["nom"], "La Parole")
+        self.assertEqual(d["plan"], json.loads(json.dumps(Carriere("parole").vaisseau.exporter())))
 
     def test_le_plan_est_relu_et_aucune_commande_ne_passe(self):
         d = json.loads(self.demander("GET", "/plan")[1])

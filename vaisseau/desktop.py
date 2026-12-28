@@ -1265,7 +1265,7 @@ def main(argv=None):
     """Client Qt 2D de la même carrière que `--jouer`. `--desktop` ouvre la vue 3D."""
     p = argparse.ArgumentParser(description="Le Vaisseau — client graphique natif")
     p.add_argument("fichier", nargs="?", help="partie JSON à reprendre")
-    p.add_argument("--graine", default="parole")
+    p.add_argument("--graine", default="parole", help="la partie que l'on commence ; sans elle : parole")
     o = p.parse_args(argv)
     app = QApplication.instance() or QApplication([sys.argv[0]])
     app.setApplicationName("Le Vaisseau")

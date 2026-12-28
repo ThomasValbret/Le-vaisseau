@@ -6,12 +6,13 @@ La chance dépend de ce que l'interlocuteur pense de nous, et de la meilleure vo
 communication (voir fautes.aptitude).
 
 `interlocuteurs(c)`, `sujets(c, id)`, `parler(c, id, cle, choix)`. La réponse met le temps de la lumière à revenir : `attend`,
-en minutes. L'effet est appliqué tout de suite, l'écran retarde l'affichage.
+en minutes. De loin, rien n'est joué à l'envoi : `recevoir(c)`, que l'horloge du bord appelle, tire la réponse et applique ses
+effets quand elle arrive. Avant, on ne sait rien, et rien n'a changé. Sans horloge (au terminal, à la journée), tout tient dans le jour.
 
 Un corsaire ou un pirate ne parle à ses ennemis que de loin et sous un prétexte (voir `pretexter`).
 """
 
-from math import dist
+from math import ceil, dist
 from random import Random
 
 from societe import catalogue as O
@@ -733,8 +734,62 @@ def sujets(c, id_):
     return _sujets(c, _trouver(c, id_))
 
 
+GARDES = 12          # derniers échanges gardés
+
+
+def _minute(c):
+    return c.jour * 1440 + c.vie["quarts"]["minute"]
+
+
+def _dire(c, x, cle, choix):
+    """Ce que l'on répond, et ce que cela change : (réponse, suites)."""
+    demasque = _demasquer(c, x)
+    if demasque:
+        return demasque[0], demasque[1:]
+    return SUJETS[cle][1](c, x, choix)
+
+
+def _ranger(c, echange):
+    r = [*c.vie.get("radio", ()), echange]
+    c.vie["radio"] = [y for i, y in enumerate(r) if not y["lue"] or i >= len(r) - GARDES]
+
+
+def _repondre(c, y):
+    """La réponse à un message parti de loin. Le monde a pu changer pendant le trajet."""
+    x, s = y["qui"], c.societe
+    if x["org"] and x["org"] not in s["orgs"] or x["genre"] == "habitat" and _cible(x) not in s["habitats"]:
+        return "Personne ne répond plus à ce nom.", []
+    lu = SUJETS[y["sujet"]][0](c, x)
+    option = lu and next((o for o in lu[2] if o["cle"] == y["choix"]), None)
+    if not option or lu[3] or option["refus"]:
+        return f"Votre demande arrive trop tard : {lu and (lu[3] or option and option['refus']) or 'cela ne se propose plus'}.", []
+    e, nom = F.etat(c), F.etat(c)["pretexte"]
+    e["pretexte"] = y["pretexte"]                # on a parlé sous ce nom-là, même si l'on en a changé depuis
+    r = _dire(c, x, y["sujet"], y["choix"])
+    if nom != y["pretexte"]:
+        e["pretexte"] = nom
+    return r
+
+
+def recevoir(c):
+    """Remet les réponses arrivées, et applique alors leurs effets. Rend les échanges, chacun une seule fois."""
+    if not c.vie.get("radio"):
+        return []
+    r, maintenant = [], _minute(c)
+    for y in [y for y in c.vie["radio"] if not y["lue"] and y["arrive"] <= maintenant]:
+        y["lue"] = True
+        if "reponse" not in y:                   # une ancienne sauvegarde a déjà la réponse, et ses effets
+            y["reponse"], suites = _repondre(c, y)
+            y["suites"] = list(suites)
+            for k in ("qui", "sujet", "choix", "pretexte"):
+                del y[k]
+            c.noter(f"Réponse de {y['nom']} : {y['reponse']}")
+        r.append(y)
+    return r
+
+
 def parler(c, id_, cle, choix):
-    """Dit cela. Rend {reponse, suites, attend}."""
+    """Dit cela. Rend {reponse, suites, attend}. De loin, reponse vaut None : elle viendra par recevoir."""
     x = _trouver(c, id_)
     sujet = next((y for y in _sujets(c, x) if y["cle"] == cle), None)
     if not sujet:
@@ -743,12 +798,18 @@ def parler(c, id_, cle, choix):
     if sujet["refus"] or not option or option["refus"]:
         raise Interdit(f"Impossible : {sujet['refus'] or option and option['refus'] or 'cette réponse n’existe pas'}.")
     F.etat(c)["paroles"][f"{id_}|{cle}"] = c.jour
-    demasque = _demasquer(c, x)
-    if demasque:
-        return {"reponse": demasque[0], "suites": demasque[1:], "attend": round(2 * x["delai_min"], 1)}
-    reponse, suites = SUJETS[cle][1](c, x, str(choix))
-    c.noter(f"Radio, {x['nom']} : {option['nom'][0].lower() + option['nom'][1:]}.")
-    return {"reponse": reponse, "suites": suites, "attend": round(2 * x["delai_min"], 1)}
+    attend, horloge = round(2 * x["delai_min"], 1), bool(c.vie.get("quarts"))
+    echange = {"nom": x["nom"], "dit": option["nom"], "lue": attend < 1}
+    dit = f"Radio, {x['nom']} : {option['nom'][0].lower() + option['nom'][1:]}."
+    if horloge and attend >= 1:
+        c.noter(dit)
+        _ranger(c, {**echange, "arrive": _minute(c) + ceil(attend), "qui": x, "sujet": cle, "choix": str(choix), "pretexte": F.etat(c)["pretexte"]})
+        return {"reponse": None, "suites": [], "attend": attend}
+    reponse, suites = _dire(c, x, cle, str(choix))
+    c.noter(dit)
+    if horloge:
+        _ranger(c, {**echange, "arrive": _minute(c), "reponse": reponse, "suites": list(suites)})
+    return {"reponse": reponse, "suites": suites, "attend": attend}
 
 
 # --- Le double jeu ---------------------------------------------------------------------------
@@ -804,6 +865,10 @@ RADIO     radio | radio N                     qui l'on peut joindre, et ce que l
           pretexte NOM                        sous quel nom parler à ceux qui vous arrêteraient, si vous êtes corsaire"""
 
 
+def partie(r):
+    return f"Votre message est parti. Réponse dans {ceil(r['attend'])} minutes."
+
+
 def ecran(c):
     lignes = ["Qui vous pouvez joindre :"]
     lignes += [f"  {i:2}. {x['nom']}, {x['lieu']} : {x['humeur']}" + (f", réponse dans {2 * x['delai_min']:.0f} min" if x["delai_min"] >= 0.5 else ", sans délai") for i, x in enumerate(interlocuteurs(c), 1)]
@@ -850,4 +915,6 @@ def commande(c, cmd, args):
     if not y or not 1 <= int(args[2]) <= len(y["choix"]):
         raise Interdit(f"On ne peut pas dire cela. Tapez radio {args[0]}.")
     r = parler(c, x["id"], y["cle"], y["choix"][int(args[2]) - 1]["cle"])
+    if r["reponse"] is None:
+        return partie(r)
     return "\n".join(([f"Réponse {r['attend']:.0f} minutes plus tard."] if r["attend"] >= 1 else []) + [r["reponse"], *r["suites"]])

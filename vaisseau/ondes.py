@@ -1,7 +1,7 @@
 """La radio et les occasions, telles que la page les montre. Les règles restent dans chantier/.
 
-Ce que l'on dit prend effet tout de suite dans le moteur. La réponse, elle, met le temps de la lumière à revenir :
-la page ne la montre qu'à ce moment-là.
+La réponse met le temps de la lumière à revenir, et ses effets avec elle : l'horloge du bord la remet à ce moment-là
+(communications.recevoir).
 """
 
 from chantier import communications as CO
@@ -10,15 +10,9 @@ from chantier import occasions as O
 from chantier import quarts as Q
 from chantier.vaisseau import Interdit
 
-GARDEES = 12         # derniers échanges montrés
-
 
 def _minute(c):
     return c.jour * Q.JOUR + c.vie["quarts"]["minute"]
-
-
-def _echanges(c):
-    return c.vie.setdefault("radio", [])
 
 
 def ouvertes(c):
@@ -27,29 +21,16 @@ def ouvertes(c):
 
 
 def nouvelles(c, avant):
-    """Ce qui vient d'arriver depuis le dernier pas : une réponse, ou quelqu'un qui propose quelque chose. avant : ouvertes(c) d'alors."""
-    r = []
-    for x in c.vie.get("radio", ()):
-        if not x["lue"] and x["arrive"] <= _minute(c):
-            x["lue"] = True
-            r.append({"type": "radio", "texte": f"Réponse de {x['nom']} : {x['reponse']}", "qui": None, "case": None, "pause": True})
-    r += [{"type": "occasion", "texte": f"On vous propose quelque chose : {o['titre'][0].lower() + o['titre'][1:]}.", "qui": None, "case": None, "pause": True} for o in F.etat(c)["occasions"] if o["id"] not in avant]
-    return r
+    """Ce que l'on vient de nous proposer depuis le dernier pas. avant : ouvertes(c) d'alors."""
+    return [{"type": "occasion", "texte": f"On vous propose quelque chose : {o['titre'][0].lower() + o['titre'][1:]}.", "qui": None, "case": None, "pause": True} for o in F.etat(c)["occasions"] if o["id"] not in avant]
 
 
 def agir(c, d):
     """dire, pretexter, saisir, avouer, etouffer. Renvoie ce qu'il faut dire tout de suite."""
     faire = d["faire"]
     if faire == "dire":
-        qui = next((x for x in CO.interlocuteurs(c, d["qui"]) if x["id"] == d["qui"]), None)
-        if not qui:
-            raise Interdit("Personne ne répond à ce nom.")
-        choix = next((y["nom"] for s in CO.sujets(c, d["qui"]) if s["cle"] == d["sujet"] for y in s["choix"] if y["cle"] == str(d["choix"])), "")
         r = CO.parler(c, d["qui"], d["sujet"], d["choix"])
-        tout_de_suite = r["attend"] < 1
-        _echanges(c).append({"nom": qui["nom"], "dit": choix, "reponse": r["reponse"], "suites": list(r["suites"]), "arrive": _minute(c) + (0 if tout_de_suite else round(r["attend"])), "lue": tout_de_suite})
-        c.vie["radio"] = [x for i, x in enumerate(_echanges(c)) if not x["lue"] or i >= len(_echanges(c)) - GARDEES]
-        return "\n".join([r["reponse"], *r["suites"]]) if tout_de_suite else f"Votre message est parti. Réponse dans {round(r['attend'])} minutes."
+        return CO.partie(r) if r["reponse"] is None else "\n".join([r["reponse"], *r["suites"]])
     if faire == "pretexter":
         return CO.pretexter(c, d["pretexte"])
     if faire == "saisir":

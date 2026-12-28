@@ -5,7 +5,7 @@ Ce protocole ne remplace pas une séance réelle. Aucune réponse de testeur n'e
 ## Conditions
 
 - Deux séances au moins : un trajet calme, puis un trajet avec une difficulté préparée, par exemple le scénario Incendie.
-- Le testeur lance `python3 -m vaisseau --jouer` sans lire le code.
+- Le testeur lance `python3 -m vaisseau --jouer` depuis `main`, sans lire le code.
 - L'observateur ne montre pas les documents de conception avant la fin.
 
 ## Questions ouvertes
@@ -30,4 +30,4 @@ Ne pas demander si le testeur s'est senti officier. Demander ce qu'il a fait et 
 
 ## Ce qu'il faut noter
 
-Graine, durée, décisions, moments de confusion, commandes introuvables, et si la sauvegarde a repris.
+Commit de `main`, graine, durée, décisions, moments de confusion, commandes introuvables, et si la sauvegarde a repris.
