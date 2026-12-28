@@ -63,9 +63,13 @@ Chaque module a un **état** (0 à 1000), une **consommation**, une **chaleur** 
 
 ## 5. Combat
 
-**Un seul vaisseau, deux modes.** Le combat n'a aucune statistique propre : il lit l'état réel du mode Vaisseau et y écrit ses conséquences.
+**Un seul univers, plusieurs vues (décision du 28 décembre 2026).** Le combat se passe dans le monde, et pas seulement entre des vaisseaux venus du monde. Les entités, leur identité, leur position, leur élan, leur horloge, leurs ressources, leurs dommages et leur histoire sont continus. Un calcul local plus détaillé peut prendre en charge une interaction, jamais créer une arène indépendante. Le monde doit pouvoir combattre aussi sans notre présence ; les tirs et leurs conséquences ne dépendent pas de la vue ouverte. Les vues intérieure, tactique et stellaire sont disponibles à tout moment. La simulation tient la vérité ; les instruments et les rapports ne donnent au capitaine que ce qu'il a pu apprendre.
 
-| Dans le mode Vaisseau | En combat |
+La posture du bord est ordonnée par le commandant. Une alerte automatique exige un ciblage détecté par les instruments **et** une arme identifiée comme arme ou un vaisseau reconnu ennemi. Un balayage actif quelconque, une émission, un contact inconnu ou la seule présence d'un ennemi ne suffisent pas. L'alerte ne vaut ni ordre aux postes ni autorisation de tir.
+
+Ce canon fixe une cible d'intégration, et non une certification de l'implémentation actuelle. Les limites restantes sont suivies dans [la reprise technique](echange/codex/reprise-audit-2026-12-28.md).
+
+| État du vaisseau dans le monde | Conséquence lors d’un engagement |
 |---|---|
 | radiateur mal réparé | moins de tirs avant la surchauffe |
 | missiles vendus ou non payés | salves plus maigres |
@@ -73,7 +77,7 @@ Chaque module a un **état** (0 à 1000), une **consommation**, une **chaleur** 
 | deux officiers en conflit | ordres transmis avec retard |
 | capteur piraté à l'escale | faux contact à l'écran |
 
-Au retour, les brèches, les blessés, les morts, les stocks vides et les rancunes restent.
+Les brèches, les blessés, les morts, les stocks vides et les rancunes existent pendant l’engagement et lui survivent.
 
 **L'esprit : une bataille navale dans l'espace**, à la manière des romans *Honor Harrington*, dont on ne reprend que la tactique. La poursuite dure des heures, les échanges de tirs quelques minutes. On gagne surtout par la position, la préparation et le sang-froid.
 
@@ -192,4 +196,4 @@ Le premier vaisseau, les grades, les crédits et le chantier sont décrits dans 
 
 ## Premier prototype proposé
 
-Quatre modules, quatre personnes, une IA, un membre d'équipage qui peut avoir une raison de mentir et une seule rencontre hostile. Le test : les gestes quotidiens sont agréables à répéter, une négligence en mode Vaisseau doit se payer en combat, et une blessure en combat doit peser au retour.
+Quatre modules, quatre personnes, une IA, un membre d'équipage qui peut avoir une raison de mentir et une seule rencontre hostile. Le test : les gestes quotidiens sont agréables à répéter, une négligence à bord doit se payer lors d’un engagement, et une blessure doit continuer à peser ensuite.

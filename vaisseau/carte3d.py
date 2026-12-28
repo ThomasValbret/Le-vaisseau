@@ -20,7 +20,10 @@ def carte(partie,dans=0):
     if not getattr(partie,"banc_seul",True):
         # La carrière possède déjà positions, capteurs, identifications et route.
         # Ne pas les reconstruire depuis le repère local de la simulation du bord.
-        d=carte_carriere(partie.c,dans)
+        if getattr(partie, "jeu", None) is not None:
+            d=partie.jeu.carte_connue(dans)
+        else:
+            d=carte_carriere(partie.c,dans)
         bord={**d["bord"],"id":"bord","nom":"Notre vaisseau","projection":bool(dans)}
         if bord["trace"]:bord["cible"]=tuple(bord["trace"][-1])
         return {**d,"projection":dans,"repere":"carriere","bord":bord,

@@ -98,8 +98,39 @@ class Desktop(unittest.TestCase):
         self.assertEqual(self.f.vitesse, 0)
         self.assertIsNotNone(self.f.e["bataille"]["adversaire"])
         self.f.pas(1)
+        # Décision du responsable (28/12) : le combat ne change pas la vue choisie.
+        self.assertEqual(self.f.toile.genre, "bord")
+        self.f.voir_tactique()
         self.assertEqual(self.f.toile.genre, "bataille")
+        self.f.voir_carte()
+        self.assertEqual(self.f.toile.genre, "carte")
+        self.f.voir_interieur()
+        self.assertEqual(self.f.toile.genre, "bord")
 
+    def test_ouvrir_3d_pendant_une_bataille_conserve_le_bord(self):
+        from vaisseau.desktop_3d import Atelier3D
+        self.f.nouvelle("escorte")
+        self.f.pas(1)
+        j=self.f.jeu
+        self.assertIsNotNone(j.b)
+        b,sim,t=j.b,j.c.bord3d,j.b.t
+        def examiner(a):
+            self.assertIs(a.partie.jeu,j)
+            self.assertIs(a.partie.combat,b)
+            self.assertIs(a.sim,sim)
+            self.assertFalse(a.vue_tactique)
+            a.basculer_tactique()
+            self.assertTrue(a.vue_tactique)
+            a.avancer_de(1)
+            self.assertEqual(b.t,t+1)
+            return 0
+        with patch.object(Atelier3D,"exec",examiner):
+            self.f.ouvrir_3d()
+        self.assertIs(j.b,b)
+        self.assertIs(j.c.bord3d,sim)
+        self.assertEqual(b.t,t+1)
+        b.rendre()
+        self.f.agir({"type":"bataille","action":"quitter"})
 
     def test_vue_interieure_et_styles(self):
         self.f.nouvelle()

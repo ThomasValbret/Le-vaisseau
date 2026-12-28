@@ -94,15 +94,16 @@ GRANDEURS = {"conscience_g": "lucidité sous les g", "endurance_g": "endurance a
 
 
 class Jeu:
-    def __init__(self, fichier=None, graine="parole", accueil=False):
+    def __init__(self, fichier=None, graine="parole", accueil=False, *, carriere=None):
         self.verrou = Lock()
         self.accueil = bool(accueil) and not (fichier and Path(fichier).exists())
-        self._ouvrir(fichier, graine)
+        self._ouvrir(fichier, graine, carriere=carriere)
 
-    def _ouvrir(self, fichier=None, graine="parole"):
+    def _ouvrir(self, fichier=None, graine="parole", *, carriere=None):
         self.fichier = Path(fichier) if fichier else None
         existe = self.fichier and self.fichier.exists()
-        self.c = Carriere.importer(json.loads(self.fichier.read_text(encoding="utf-8"))) if existe else Carriere(graine)
+        self.c = carriere if carriere is not None else (Carriere.importer(json.loads(self.fichier.read_text(encoding="utf-8"))) if existe else Carriere(graine))
+        self.reste_secondes = 0.0
         neuf = not Q.actif(self.c)
         Q.activer(self.c)
         if getattr(self.c, "bord3d", None) is None:
@@ -195,6 +196,35 @@ class Jeu:
                 self.evenements.append({"type": "combat", "texte": "Un vaisseau coupe notre trajectoire.", "qui": None, "case": None, "pause": True})
                 self._lancer(lambda lire, ecrire: rencontrer(self.c, adversaire, lire, ecrire, *avec))
 
+    def avancer_secondes(self, secondes):
+        """Adaptateur d'horloge des vues natives. La carrière garde son pas minute,
+        la bataille son pas seconde ; le reste appartient au contrôleur, pas à une vue.
+        Une interruption ne met pas le temps restant en file pour le jouer plus tard.
+        """
+        if not isinstance(secondes, (int, float)) or not 0 < secondes <= SECONDES_MAX:
+            raise Interdit("Durée impossible.")
+        if self.b:
+            if self.b.fin:
+                self.evenements = []
+                # Récupération déjà disponible dans le client 3D ; ne solder qu'une fois.
+                rappel = getattr(self.b, "rappel_apres_combat", None)
+                if rappel:
+                    rappel(max(1, int(secondes)))
+                return self.etat()
+            return self.agir({"type": "bataille", "action": "avancer", "n": max(1, int(secondes))})
+        if self.fil:
+            return self.etat()
+        self.reste_secondes += secondes
+        n = int(self.reste_secondes // 60)
+        self.reste_secondes -= n * 60
+        if n:
+            etat = self.agir({"type": "temps", "n": n})
+            if self.fil or etat.get("refus") or any(e.get("pause") for e in etat["evenements"]):
+                self.reste_secondes = 0.0
+            return etat
+        self.evenements = []
+        return self.etat()
+
     def _ligne(self, d):
         ligne = str(d["ligne"])[:300]
         if self.fil:
@@ -262,6 +292,12 @@ class Jeu:
         if isinstance(n, bool) or not isinstance(n, (int, float)) or not 0 <= n <= 4000:
             raise Interdit("On ne prévoit pas si loin.")
         self.ciel = n if d.get("ouvrir", True) else None
+
+    def carte_connue(self, avance=0):
+        """Les mêmes observations pour navigateur et clients natifs."""
+        dans = avance + AL.heure(self.c)
+        return {**CA.carte(self.c, dans), "tirs": TI.vue(self.c, dans),
+                "recus": TR.vue(self.c, dans), "approches": AP.vue(self.c)}
 
     def _alentours(self, d):
         """Ouvre ou ferme la vue tactique du voyage ordinaire : ce qui passe assez près pour que l'on compte en kilomètres."""
@@ -486,6 +522,8 @@ class Jeu:
         elif quoi == "quitter":
             if not b.fin:
                 raise Interdit("On ne quitte pas un combat.")
+            if hasattr(b, "solder_drones"):
+                b.solder_drones()
             self.b = None
             self._repondre("")
         else:
@@ -494,6 +532,7 @@ class Jeu:
     def _partie(self, d):
         """Nouvelle partie, reprise ou scénario, depuis l'accueil."""
         faire = d.get("faire")
+        self._au_calme()
         if faire == "reprendre":
             fichier = Path(d.get("fichier") or "partie.json")
             if not fichier.exists():
@@ -544,6 +583,10 @@ class Jeu:
         if empreinte != connu:
             r["plan"] = plan
         if r["mode"] == "scene":
+            if self.ciel is not None:
+                r["carte"] = self.carte_connue(self.ciel)
+            if self.pres:
+                r["alentours"] = AL.vue(self.c, AL.heure(self.c))
             return r
         return {**r, **self._bord(), **bataille}
 
@@ -591,8 +634,7 @@ class Jeu:
         if self.onde is not None:
             r["radio"] = ondes.radio(c, self.onde)
         if self.ciel is not None:
-            dans = self.ciel + q["minute"] / Q.JOUR
-            r["carte"] = {**CA.carte(c, dans), "tirs": TI.vue(c, dans), "recus": TR.vue(c, dans), "approches": AP.vue(c)}
+            r["carte"] = self.carte_connue(self.ciel)
         if self.pres and not self.b:
             r["alentours"] = AL.vue(c, q["minute"] / Q.JOUR)
         if self.dessin:

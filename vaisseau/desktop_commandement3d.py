@@ -59,8 +59,10 @@ class ToileTactique(QWidget):
         p=QPainter(self);p.setRenderHint(QPainter.RenderHint.Antialiasing);p.fillRect(self.rect(),QColor("#091522"))
         d=self.donnees
         if not d:p.end();return
-        n=d["nous"];l=d["lui"];f=d.get("drones",{})
-        points=[n,l,*(a for a in d["adverses"] if not a["fin"]),*d.get("salves",[])]
+        local="contacts" in d
+        n={"x":0,"y":0} if local else d["nous"];f=d.get("drones",{})
+        adverses=d["contacts"] if local else d["adverses"]
+        points=[n,*(a for a in adverses if not a.get("fin")),*d.get("salves",[])]
         if f.get("nombre"):points.append(f)
         xmin,xmax=min(q["x"] for q in points),max(q["x"] for q in points)
         ymin,ymax=min(q["y"] for q in points),max(q["y"] for q in points)
@@ -70,7 +72,7 @@ class ToileTactique(QWidget):
         p.setPen(QPen(QColor("#263b4c"),1))
         for i in range(45,self.width(),55):p.drawLine(i,40,i,self.height()-30)
         for i in range(45,self.height(),55):p.drawLine(20,i,self.width()-20,i)
-        a,b=xy(n),xy(l);p.setPen(QPen(QColor("#4b6578"),1,Qt.PenStyle.DashLine));p.drawLine(a,b)
+        # Ne pas cadrer ni tracer le vaisseau caché de la simulation.
         def marque(q,nom,col,forme="cercle"):
             pt=xy(q);p.setPen(QPen(QColor(col),1.6));p.setBrush(Qt.BrushStyle.NoBrush)
             if forme=="triangle":p.drawPolygon(QPolygonF([pt+QPointF(0,-7),pt+QPointF(7,6),pt+QPointF(-7,6)]))
@@ -79,16 +81,16 @@ class ToileTactique(QWidget):
             p.drawText(pt+QPointF(10,-6),nom)
             if "vx" in q:p.drawLine(pt,pt+QPointF(q["vx"]*scale*40,-q["vy"]*scale*40))
         marque(n,"Notre bord","#82d6ce","triangle")
-        for q in d["adverses"]:
-            marque(q,("Contact : " if q["vise"] else "")+q["nom"],"#7d6a66" if q["fin"] else CAMPS[q["avis"]],"triangle" if q["avis"] in AMIS else "cercle" if q["avis"] in ("inconnu","neutre") else "carre")
-            if q["flou"] and not q["fin"]:
+        for q in adverses:
+            marque(q,("Contact : " if q.get("vise") else "")+q["nom"],"#7d6a66" if q.get("fin") else CAMPS.get(q["avis"],"#94a9bb"),"triangle" if q["avis"] in AMIS else "cercle" if q["avis"] in ("inconnu","neutre") else "carre")
+            if q.get("flou") and not q.get("fin"):
                 rr=max(8,q["flou"]*scale)
                 p.setPen(QPen(QColor("#b87967"),1,Qt.PenStyle.DotLine));p.drawEllipse(xy(q),rr,rr)
-        for q in d["convoi"]:marque(q,q["id"],"#5b6070" if q["perdu"] else "#c9b98a")
+        for q in d.get("convoi",[]):marque(q,q["id"],"#5b6070" if q["perdu"] else "#c9b98a")
         if f.get("nombre"):marque(f,f"{f['nombre']} drones · {f['mission']}","#d6bd82")
         for q in d.get("salves",[]):marque(q,f"{q['id']} · {q['echos']}","#8ec7ef" if q["camp"]=="nous" else CAMPS.get(q["camp"],"#f0b37b"))
-        p.setPen(QColor("#dce9f5"));p.drawText(14,22,f"TACTIQUE · T+{d['t']} s · {d['distance']:,} km · relatif {d['vitesse']} km/s")
-        p.setPen(QColor("#94a9bb"));p.drawText(14,self.height()-11,f"Retard lumière {d['retard']} s · portée écran {self.width()/max(scale,1e-12):,.0f} km · molette : zoom")
+        p.setPen(QColor("#dce9f5"));p.drawText(14,22,"TACTIQUE · alentours" if local else f"TACTIQUE · T+{d['t']} s")
+        p.setPen(QColor("#94a9bb"));p.drawText(14,self.height()-11,f"Portée écran {self.width()/max(scale,1e-12):,.0f} km · molette : zoom")
         p.end()
 
 
@@ -98,30 +100,38 @@ class PanneauTactique(QWidget):
         self.resume=rapport(l)
         self.proposition=a.liste(l,[]);self.detail=rapport(l);self.proposition.currentIndexChanged.connect(self.lire)
         r=QHBoxLayout();l.addLayout(r)
-        a.bouton(r,"Valider",lambda:self.b().valider(self.proposition.currentData()))
-        a.bouton(r,"Refuser",lambda:self.b().refuser(self.proposition.currentData()))
+        a.bouton(r,"Valider",lambda:self.ordre("valider",id=self.proposition.currentData()))
+        a.bouton(r,"Refuser",lambda:self.ordre("refuser",id=self.proposition.currentData()))
         self.pupitre=a.liste(l,[]);self.modes=a.liste(l,[(str(v),k) for k,v in espace.choix()["modes"].items()])
-        a.bouton(l,"Confier le pupitre",lambda:self.b().confier(self.pupitre.currentData(),self.modes.currentData()))
+        a.bouton(l,"Confier le pupitre",lambda:self.ordre("confier",pupitre=self.pupitre.currentData(),mode=self.modes.currentData()))
         self.cible=a.liste(l,[])
-        a.bouton(l,"Désigner la cible",lambda:self.b().forcer("tir",{"viser":self.cible.currentData()}))
-        a.bouton(l,"Lui demander qui il est",lambda:self.b().forcer("electronique",{"interroger":self.cible.currentData()}))
-        a.bouton(l,"Ouvrir ou fermer la liaison avec l'escorte",lambda:self.b().forcer("electronique",{"liee":not self.b().liee}))
+        a.bouton(l,"Désigner la cible",lambda:self.forcer("tir",{"viser":self.cible.currentData()}))
+        a.bouton(l,"Lui demander qui il est",lambda:self.forcer("electronique",{"interroger":self.cible.currentData()}))
+        a.bouton(l,"Ouvrir ou fermer la liaison avec l'escorte",lambda:self.forcer("electronique",{"liee":not self.b().liee}))
         self.consigne=a.liste(l,[(v["nom"],k) for k,v in CONSIGNES.items()])
-        a.bouton(l,"Consigne à l'escorte",lambda:self.b().forcer("electronique",{"consigne":self.consigne.currentData()}))
+        a.bouton(l,"Consigne à l'escorte",lambda:self.forcer("electronique",{"consigne":self.consigne.currentData()}))
         self.cap=a.liste(l,[(v["nom"],k) for k,v in espace.choix()["caps"].items()])
         self.poussee=QSpinBox();self.poussee.setRange(0,120);self.poussee.setValue(50);self.poussee.setSuffix(" % poussée");l.addWidget(self.poussee)
-        a.bouton(l,"Ordonner la manœuvre",lambda:self.b().forcer("manoeuvre",{"mode":self.cap.currentData(),"poussee":self.poussee.value()}))
+        a.bouton(l,"Ordonner la manœuvre",lambda:self.forcer("manoeuvre",{"mode":self.cap.currentData(),"poussee":self.poussee.value()}))
         self.charge=a.liste(l,[]);self.regime=a.liste(l,[(v["nom"],k) for k,v in espace.choix()["regimes"].items()])
-        a.bouton(l,"Autoriser une salve",lambda:self.b().forcer("tir",{"charge":{self.charge.currentData():1},"regime":self.regime.currentData()}))
-        a.bouton(l,"Allumer les salves froides",lambda:self.b().forcer("tir",{"allumer":True}))
+        a.bouton(l,"Autoriser une salve",lambda:self.forcer("tir",{"charge":{self.charge.currentData():1},"regime":self.regime.currentData()}))
+        a.bouton(l,"Allumer les salves froides",lambda:self.forcer("tir",{"allumer":True}))
         self.drone=a.liste(l,[(v,k) for k,v in espace.choix()["drones"].items()])
-        a.bouton(l,"Mission des drones",lambda:self.b().forcer("drones",{"drones":self.drone.currentData()}))
+        a.bouton(l,"Mission des drones",lambda:self.forcer("drones",{"drones":self.drone.currentData()}))
         self.rapport=rapport(l)
         self.fin=a.bouton(l,"Clore le combat / reprendre la route",self.terminer)
         self.rappel=a.bouton(l,"Poursuivre la récupération (+60 s)",lambda:a.avancer_de(60))
     def b(self):
         if not self.a.partie.combat:raise ValueError("Aucun combat actif")
         return self.a.partie.combat
+    def ordre(self,action,**d):
+        if getattr(self.a.partie,"jeu",None) is not None:
+            return self.a.partie.agir({"type":"bataille","action":action,**d})
+        return getattr(self.b(),action)(**d)
+    def forcer(self,pupitre,ordre):
+        if getattr(self.a.partie,"jeu",None) is not None:
+            return self.ordre("forcer",pupitre=pupitre,ordre=ordre)
+        return self.b().forcer(pupitre,ordre)
     def lire(self,*_):
         x=next((q for q in self.d.get("propositions",[]) if q["id"]==self.proposition.currentData()),None)
         self.detail.setText(x["texte"]+"\n"+x["raison"] if x else "Aucune proposition en attente.")

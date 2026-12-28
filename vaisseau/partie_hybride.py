@@ -38,13 +38,15 @@ from vaisseau.escadrille import etat as etat_drone
 
 
 class PartieHybride:
-    def __init__(self, carriere, fichier=None):
-        self.c = carriere
+    def __init__(self, carriere, fichier=None, *, jeu=None):
+        self._jeu = None
+        self._c = carriere
         self.fichier = fichier
         Q.activer(self.c)
         if getattr(self.c, "bord3d", None) is None:
             B3.ouvrir(self.c, (self.c.vie.get("bord3d") if isinstance(self.c.vie, dict) else None))
-        self._preparer_drones()
+        if jeu is None or jeu.b is None:
+            self._preparer_drones()
         self.combat = None
         self.fin_partie = None
         self.delegations = {}
@@ -52,6 +54,56 @@ class PartieHybride:
         self.sequence_bord = 0
         self.instructions = {}
         self.banc_seul = False
+        if jeu is not None:
+            self.raccorder(jeu)
+
+    def raccorder(self, jeu=None):
+        """Une façade native adopte le contrôleur existant. Les façades internes
+        à Combat3D et les anciens bancs de tests ne fabriquent pas de contrôleur.
+        """
+        if self._jeu is not None:
+            if jeu is not None and jeu is not self._jeu:
+                raise Interdit("Cette vue appartient déjà à une autre partie.")
+            return self._jeu
+        if self._combat is not None:
+            raise Interdit("Terminez l'exercice isolé avant de raccorder une carrière.")
+        from .jeu import Jeu
+        if jeu is not None and jeu.c is not self._c:
+            raise Interdit("Le contrôleur et la vue doivent partager la même carrière.")
+        self._jeu = jeu if jeu is not None else Jeu(self.fichier, carriere=self._c)
+        return self._jeu
+
+    @property
+    def jeu(self):
+        return self._jeu
+
+    @property
+    def c(self):
+        return self._jeu.c if self._jeu is not None else self._c
+
+    @c.setter
+    def c(self, valeur):
+        if self._jeu is not None:
+            self._jeu.c = valeur
+        else:
+            self._c = valeur
+
+    @property
+    def combat(self):
+        return self._jeu.b if self._jeu is not None else self._combat
+
+    @combat.setter
+    def combat(self, valeur):
+        if self._jeu is not None:
+            raise Interdit("Le contrôleur de carrière tient les engagements.")
+        self._combat = valeur
+
+    def agir(self, action):
+        e = self.raccorder().agir(action)
+        self.dernier_etat = e
+        if e.get("refus"):
+            raise Interdit(e["refus"])
+        return e
 
     @classmethod
     def nouvelle(cls, graine="parole"):
@@ -66,7 +118,10 @@ class PartieHybride:
         return cls(Carriere.importer(d), str(p))
 
     def sauver(self, fichier):
-        ecrire(fichier, json.dumps(self.c.exporter(), ensure_ascii=False))
+        if self._jeu is not None:
+            self.agir({"type": "sauver", "fichier": str(fichier)})
+        else:
+            ecrire(fichier, json.dumps(self.c.exporter(), ensure_ascii=False))
         self.fichier = str(fichier)
 
     @property
@@ -151,7 +206,7 @@ class PartieHybride:
         if not self.c.mission:
             return None
         m = self.c.mission
-        return {"contenu": m["contenu"], "phase": "decision" if self.c.etape() else "route", "auto": True,
+        return {"contenu": m["contenu"], "phase": "decision" if self.c.etape() else "route", "etape": m.get("etape", 0), "auto": True,
                 "cible": (0, 0, 0), "port_cible": m["contenu"].get("vers")}
 
     @property
@@ -174,6 +229,11 @@ class PartieHybride:
         return d
 
     def avancer(self, dt):
+        if self._jeu is not None:
+            self.dernier_etat = self._jeu.avancer_secondes(dt)
+            if self.dernier_etat.get("refus"):
+                raise Interdit(self.dernier_etat["refus"])
+            return self.sim.tableau()
         if self.combat:
             if self.combat.fin:
                 self.combat.rappel_apres_combat(max(1, min(60, int(dt))))
@@ -194,6 +254,8 @@ class PartieHybride:
         B3.synchroniser(self.c)
 
     def choisir(self, i):
+        if self._jeu is not None:
+            return self.commande(str(int(i) + 1))
         self.c.choisir(int(i) + 1)
 
     def promouvoir(self, merite=True):
@@ -381,6 +443,9 @@ class PartieHybride:
 
     def commande(self, ligne):
         """Une commande de carrière, la même que la page et le terminal."""
+        if self._jeu is not None:
+            e = self.agir({"type": "ligne", "ligne": str(ligne)})
+            return "\n".join(e.get("console", ())[-8:])
         self.c, texte, _ = executer(self.c, ligne)
         if getattr(self.c, "bord3d", None) is not None:
             B3.actualiser(self.c)
@@ -478,6 +543,8 @@ class PartieHybride:
         return bool(self.c.postes.get(poste))
 
     def engager_combat(self, adversaire="chasseur"):
+        if self._jeu is not None:
+            raise Interdit("En carrière, désignez un contact du monde avec attaquer NAVIRE.")
         if self.combat:
             raise ValueError("Combat déjà engagé")
         if not self.c.mission:
@@ -490,6 +557,8 @@ class PartieHybride:
     def terminer_combat(self):
         if not self.combat or not self.combat.fin:
             raise ValueError("Combat non terminé")
+        if self._jeu is not None:
+            return self.agir({"type": "bataille", "action": "quitter"}).get("console", [])
         self.combat.solder_drones()
         lignes = appliquer(self.c, self.combat)
         self.sim.arreter()

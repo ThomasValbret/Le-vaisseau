@@ -24,6 +24,9 @@
 | X-D19 | Sur La Parole, en l’absence d’un officier de navigation, la longue dérive reste proposée en premier quand elle est possible. Si un officier de navigation est présent, il peut recommander un plan plus rapide. Le capitaine choisit le plan. | Accord sur la proposition de C-M43 et C-D91 |
 | X-D20 | Avant chaque travail sur le jeu, consulter la version à jour de la branche `claude/project-thread-ye4bgx`, en particulier `docs/echange/claude/` et les documents pertinents dans `docs/`. Suivre les décisions, les consignes et le partage qui s’y trouvent. Préserver les contributions de Claude, les adapter si nécessaire et vérifier les comportements existants avant de proposer une fusion. | X-D10, X-D17 et C-D79 |
 | X-D21 | Le profil de construction de Le Vaisseau place au demi-mètre. Les volumes historiques restent des régions de 2 m. La migration change les adresses, pas les dimensions. | Mandat de construction matérielle ; X-D6 reste ouvert pour les autres choix de locaux |
+| X-D26 | 28 décembre : un seul monde persistant ; les combats se produisent dans ce monde, pas seulement avec ses vaisseaux. Vues intérieure, tactique et stellaire au choix, à tout moment. Une granularité locale différente est permise si les identités, positions, vitesses, états et conséquences restent continus. | C-D1 précisé par le mandat actuel ; PR 95, 97, 98 et raccords PR 102 |
+| X-D27 | La posture du bord relève de l'ordre du commandant. Alerte automatique seulement sur ciblage détecté par une arme identifiée comme arme ou un vaisseau identifié ennemi ; détection, identification, ciblage, alerte et posture restent distincts. | PR 62, 91, 95, 97 ; écarts d'implémentation à corriger |
+| X-D28 | Les PR non fusionnées ne sont pas présumées souhaitables ; reprendre sélectivement les contributions compatibles après contrôle des régressions. | X-D10, X-D17 |
 
 ## Contraintes observées dans le jeu
 
