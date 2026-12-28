@@ -34,6 +34,8 @@
 
 | X-D33 | Le combat est une interaction émergente et non un état global du jeu. Supprimer la clôture obligatoire et, à terme, l'instance de bataille en carrière. Cessation des hostilités, perte de contact, levée des postes et choix de vue sont indépendants. | Confirmation explicite du responsable, 28 décembre ; précise X-D26, X-D31 et X-D32. |
 
+| X-D34 | Architecture confirmée : une horloge mondiale unique ; un registre persistant d'entités, ressources, trajectoires, personnes et connaissances ; les systèmes navigation, détection, armement, drones, santé et comportements calculent sur cet état ; les interfaces ne montrent que les observations et rapports accessibles au capitaine. Aucun système n'est propriétaire de l'existence des autres. | Validation explicite du responsable, 28 décembre ; synthèse de X-D26 à X-D33. |
+
 ## Contraintes observées dans le jeu
 
 | N° | Contrainte |
