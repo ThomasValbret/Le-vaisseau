@@ -2223,6 +2223,10 @@ def _oxygene(c, minutes=1.0):
     tenues = TN.avancer(c, minutes, souffles)
     for nom, apport in souffles.items():
         p, apport = gens[nom], tenues.get(nom, apport)
+        from . import physiologie as PH
+        personne = c.bord3d.plan.gens[nom]
+        if nom not in tenues:
+            PH.pression(c, nom, p, c.bord3d.p(personne.case))
         if apport != p["apport_o2"]:
             SA.regler_oxygene(c, nom, apport, int(p["minute"]))
 

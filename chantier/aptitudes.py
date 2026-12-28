@@ -47,7 +47,8 @@ def urgent(c, nom):
         return False
     cap = SA.capacites(c, nom)
     return (cap["conscience"] < 600 or cap["circulation"] < 550
-            or cap["respiration"] < 550 or p["oxygenation"] < 500)
+            or cap["respiration"] < 550 or p["oxygenation"] < 500
+            or sum(SA.debit_sanguin(c, nom).values()) > 10)
 
 def repos_necessaire(c, nom):
     """Une séquelle stable ne signifie pas un alitement permanent."""

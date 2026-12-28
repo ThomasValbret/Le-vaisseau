@@ -248,7 +248,12 @@ def _eprouver(c, lieux, t, heures):
             from . import infirmerie as INF
             from . import personnel as P
             if nom in c.equipage or nom == c.capitaine["nom"]:
-                INF.marquer(c, nom, P.repos(c, nom, 3) if nom in c.equipage else 3)
+                from . import sante as SA
+                corps = SA.corps(c, nom)
+                if corps and not corps["decede"]:
+                    SA.evenement(c, nom, f"climat|{c.jour}|{corps['minute']}", "main_gauche", "froid" if x < CONSIGNE else "brulure", 250, "derme", corps["minute"], etiologie="temperature_extreme")
+                else:
+                    INF.marquer(c, nom, P.repos(c, nom, 3) if nom in c.equipage else 3)
                 c.noter(f"{nom} s'effondre : " + ("le froid, trop longtemps." if x < CONSIGNE else "la chaleur, trop longtemps."))
             mal = 0.0
         if mal > 0:

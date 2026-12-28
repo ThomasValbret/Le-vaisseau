@@ -26,7 +26,10 @@ def facteurs(p):
     def trop(k):
         return e.get(k, 0) / 1000
     # L'énergie manque déjà via la faim. Ne pas appliquer un second malus.
+    organes = p.get("reserve_organes", {})
+    dose = p.get("dose_cumulee_mgy", 0)
     return {
+        "respiration": .7 + .3 * organes.get("poumons", 1000)/1000,
         "motricite": (1 - .35 * niveau("proteines")) * (1 - .3 * niveau("sodium"))
                      * (1 - .3 * max(niveau("vitamine_d"), niveau("calcium")))
                      * (1 - .25 * trop("sodium")),
@@ -34,12 +37,12 @@ def facteurs(p):
         "transport_o2": 1 - .40 * max(niveau("fer"), niveau("vitamine_b12")),
         "coagulation": 1 - .25 * niveau("vitamine_c"),
         "cicatrisation": (1 - .40 * niveau("proteines")) * (1 - .35 * niveau("vitamine_c")),
-        "immunite": 1 - .3 * max(niveau("proteines"), niveau("vitamine_c")),
-        "clairance_renale": (1 - .25 * trop("calcium")) * (1 - .3 * trop("vitamine_d"))
+        "immunite": (1 - .3 * max(niveau("proteines"), niveau("vitamine_c"))) * (1 - min(.5, dose/10000)),
+        "clairance_renale": (.6 + .4 * organes.get("reins", 1000)/1000) * (1 - .25 * trop("calcium")) * (1 - .3 * trop("vitamine_d"))
                             * (1 - .15 * trop("proteines")),
-        "clairance_hepatique": 1 - .3 * trop("fer"),
+        "clairance_hepatique": (.7 + .3 * organes.get("foie", 1000)/1000) * (1 - .3 * trop("fer")),
         "digestion": 1 - .2 * trop("vitamine_c"),
-        "circulation": (1 - .15 * trop("energie")) * (1 - .2 * trop("sodium")),
+        "circulation": (.7 + .3 * organes.get("coeur", 1000)/1000) * (1 - .15 * trop("energie")) * (1 - .2 * trop("sodium")),
     }
 
 def initialiser(p, age):
@@ -50,6 +53,7 @@ def initialiser(p, age):
     p.setdefault("adaptation_gravite", 1000.0)
     p.setdefault("neurodegeneration", {})
     p.setdefault("rehabilitation", {})
+    p.setdefault("reserve_organes", {k: 1000.0 for k in ("coeur", "poumons", "reins", "foie")})
 
 def journee(c, nom, p, minute):
     if "age_initial" not in p or p.get("decede"):
@@ -60,6 +64,9 @@ def journee(c, nom, p, minute):
         gravite = p.get("environnement", {}).get("gravite", 1000)
         p["age_biologique"] += 1 / 365.25
         age = p["age_biologique"]
+        for organe, vitesse in (("coeur", .012), ("poumons", .016), ("reins", .022), ("foie", .008)):
+            reserves = p.setdefault("reserve_organes", {})
+            reserves[organe] = borne(reserves.get(organe, 1000) - vitesse * max(0, age-40)/30)
         p["densite_osseuse"] = borne(p["densite_osseuse"] + (-.35 if gravite < 200 else .08)
                                     - max(0, age - 50) * .003)
         cible = min(1000, gravite)
@@ -105,4 +112,24 @@ def rehabiliter(p, domaine, minutes, qualite):
             p["atrophies"][k] = max(0, v - gain * 2)
     elif domaine == "osseux" and "densite_osseuse" in p:
         p["densite_osseuse"] = borne(p["densite_osseuse"] + gain * .1)
+    elif domaine in ("fonctionnel", "neurologique", "professionnel", "technologique"):
+        compensation = p.setdefault("compensation", {})
+        compensation[domaine] = min(100.0, compensation.get(domaine, 0) + gain * .2)
     return True
+
+
+def pression(c, nom, p, pascals):
+    """Pression absolue reçue du moteur, sans refaire sa simulation."""
+    from . import sante as SA
+    avant = p.get("pression_pa", pascals)
+    p["pression_pa"] = pascals
+    chute = avant - pascals
+    if chute > 40000 and pascals < 30000 and not p["decede"]:
+        SA.evenement(c, nom, f"barotrauma|{p['minute']}", "oreille_gauche", "contondant",
+                     min(700, round(chute/150)), "organe", p["minute"], etiologie="depressurisation")
+
+def irradier(p, dose_mgy):
+    """Dose absorbée fournie par le milieu, en mGy ; aucune source inventée."""
+    if dose_mgy < 0:
+        raise ValueError("Dose négative")
+    p["dose_cumulee_mgy"] = p.get("dose_cumulee_mgy", 0.0) + dose_mgy

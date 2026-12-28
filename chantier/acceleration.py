@@ -272,8 +272,14 @@ def consequences(c, avant, apres):
             c.mourir(nom, "le cœur n'a pas supporté l'accélération")
             continue
         c.noter(f"{nom} : {TEXTES[rang][0].lower() + TEXTES[rang][1:]}")
-        if not capitaine:
+        from . import sante as SA
+        corps = SA.corps(c, nom)
+        if corps and not corps["decede"]:
+            SA.evenement(c, nom, f"acceleration|{corps['minute']}|{rang}", "colonne", "contondant", min(900, rang * 100), "os", corps["minute"], etiologie="acceleration")
+            SA.projeter_repos(c, nom)
+        elif not capitaine:
             INF.marquer(c, nom, P.repos(c, nom, max(1, JOURS[rang] // medecin)))
+        if not capitaine:
             touches.append(nom)
     touches = [n for n in touches if n in c.equipage]
     if touches and c.vie.get("g_valides"):  # le capitaine l'avait ordonné

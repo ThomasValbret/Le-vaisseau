@@ -157,7 +157,13 @@ def _incident(c, s, noms, m):
         return
     n = noms[tirage(c.graine, "qui", c.jour, s) % len(noms)]
     if k in ("eau", "hygiene"):
-        INF.marquer(c, n, P.repos(c, n, 3))
+        from . import sante as SA
+        corps = SA.corps(c, n)
+        if corps:
+            if not any(not i["resolue"] for i in corps["infections"]):
+                SA.infecter(c, n, "salmonella" if k == "eau" else "bacterie", 50, corps["minute"], source=k)
+        else:
+            INF.marquer(c, n, P.repos(c, n, 3))
         c.noter(f"{n} est malade. " + ("L'eau en est la cause." if k == "eau" else "On se lave mal, et cela finit par une infection."))
     elif k in ("compagnie", "intimite") and len(noms) > 1:
         autre = [x for x in noms if x != n][tirage(c.graine, "autre", c.jour, s) % (len(noms) - 1)]

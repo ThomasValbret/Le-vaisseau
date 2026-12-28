@@ -1102,7 +1102,8 @@ def _eteindre(c, plan, nom, g, o):
         p = _fiche(c, nom)
         jours = P.repos(c, nom, 3) if nom in c.equipage else 0
         if SA.presente(c) and nom in c.equipage:
-            SA.blesser_jours(c, nom, max(1, int(round(jours))), cle=f"brulure|{c.jour}|{nom}|{c.vie['quarts']['minute']}")
+            corps = SA.corps(c, nom)
+            SA.evenement(c, nom, f"brulure|{c.jour}|{nom}|{c.vie['quarts']['minute']}", "bras_gauche", "brulure", 350, "derme", corps["minute"], etiologie="incendie")
         elif nom in c.equipage:
             p["repos"] = max(p.get("repos", 0), c.jour) + jours
     return False

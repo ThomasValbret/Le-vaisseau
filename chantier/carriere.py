@@ -1097,6 +1097,13 @@ class Carriere:
 
     def mourir(self, nom=None, cause="victime du service"):
         """Une mort à bord. Sans nom, ou avec le sien, c'est le capitaine : la partie continue avec son successeur."""
+        from . import sante as SA
+        cible = self.capitaine["nom"] if nom is None else nom
+        corps = SA.corps(self, cible)
+        if corps:
+            SA.declarer_deces(self, cible, cause)
+            corps["carriere"] = True
+            corps["hors_bord"] = True
         if nom in (None, self.capitaine["nom"]):
             return self.succeder(None, cause)
         nom = self._personne(nom)

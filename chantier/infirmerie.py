@@ -8,6 +8,8 @@ L'état tient dans q["gens"][nom]["soin"] = {ou, case, choisi, jour, qualite, av
 """
 
 from . import sante as SA
+from . import medecine_bord as MB
+from . import aptitudes as AP
 from .histoire import tirage
 from .vaisseau import Interdit
 
@@ -145,6 +147,8 @@ def soigner(c, nom, patient, medicament=True):
         except (KeyError, ValueError):
             pass
     examiner(c, nom, patient)
+    if corps:
+        MB.traiter(c, patient, q, s["ou"] == "lit", medicament)
     if medicament and corps:
         from . import repas as RP
         # La prescription dépend d’un examen et le stock est débité par intendance.
@@ -227,7 +231,7 @@ def examiner(c, nom, patient, minute=None):
     for categorie in ("lesions", "infections", "neurologiques", "maladies", "expositions"):
         for fiche in corps.get(categorie, ()):
             if not fiche.get("resolue"):
-                SA.diagnostiquer(c, patient, fiche["id"], minute, competence=min(1000, competence), materiel=700 if s.get("ou") == "lit" else 300)
+                SA.diagnostiquer(c, patient, fiche["id"], minute, competence=min(1000, competence), materiel=MB.materiel(c, fiche["categorie"], s.get("ou") == "lit"))
 
 
 def diagnostics(c, nom):
@@ -264,6 +268,17 @@ def nuit(c, hier):
     r = []
     anatomie = SA.presente(c)
     if anatomie:
+        # Migration unique de l'ancien compteur, avant l'avancement du corps.
+        for nom, g in list(c.vie["quarts"]["gens"].items()):
+            s = g.get("soin") or {}
+            corps = SA.corps(c, nom)
+            charge = s.get("infection", 0)
+            if corps and not corps["decede"] and charge and not s.get("infection_migree"):
+                if not any(not i["resolue"] for i in corps["infections"]):
+                    inf = SA.infecter(c, nom, "bacterie", min(1000, int(charge)), corps["minute"], source="migration_infirmerie")
+                    if s.get("jour") == hier:
+                        SA.traiter(c, nom, inf["id"], "antibiotique", corps["minute"], duree=1440, effet=max(200, s["qualite"]))
+                s["infection_migree"] = True
         SA.avancer_nuit_si_besoin(c)
     for nom, g in list(c.vie["quarts"]["gens"].items()):
         s = g.get("soin")
@@ -278,6 +293,15 @@ def nuit(c, hier):
         if anatomie:
             # Le repos ne guérit plus à côté du corps : le lit et le soin retirent du dommage réversible.
             SA.assister_cicatrisation(c, nom, base + plus * q)
+            corps = SA.corps(c, nom)
+            if corps:
+                if corps["decede"]:
+                    continue
+                charge = max((i["charge"] for i in corps["infections"] if not i["resolue"]), default=0)
+                s["infection"] = round(charge)  # projection uniquement
+                s["infection_migree"] = True
+                SA.projeter_repos(c, nom)
+                continue
         else:
             s["avance"] += base + plus * q - 1
             n = int(s["avance"])
