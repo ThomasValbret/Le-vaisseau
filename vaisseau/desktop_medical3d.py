@@ -46,7 +46,7 @@ class PanneauMedical(QWidget):
         self.stocks.setText("\n".join(f"{s['nom']} : {s['utilisable']}/{s['nombre']} unités utilisables" for s in d["stocks"]))
         remplir(self.choix,[(f"{s['nom']} · {s['prix']} crédits",s["id"]) for s in d["stocks"] if s["prix"] is not None])
         self.achat.setEnabled(d["achat"] and bool(d["stocks"]))
-        self.appareils.setText("\n".join(m["nom"]+" — "+("actif" if m["actif"] else "indisponible")+(" · occupé" if m.get("occupe") else "")+(f" · {m['mesure']['valeur']} {m['mesure']['unite']}" if "mesure" in m else "") for m in d["appareils"]) or "Aucun appareil médical installé.")
+        self.appareils.setText("\n".join(m["nom"]+" — "+("actif" if m["actif"] else "indisponible")+(" · occupé" if m.get("occupe") else "")+(f" · {m['mesure']['valeur']} {m['mesure']['unite']}" if "mesure" in m else "") for m in d["appareils"]) or ("Aucun appareil signalé dans ce rapport." if d["source"] else "État des appareils inconnu."))
         remplir(self.poste,[(m["nom"]+" "+str(m["case3d"]),m["id"]) for m in d["appareils"]])
     def demander(self):
         MB.demander_rapport(self.c())

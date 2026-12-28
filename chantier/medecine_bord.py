@@ -464,7 +464,7 @@ def vue_bord(c):
     d=deepcopy(c.vie.get("rapports_medicaux_commandement",{}).get(_identite_commandant(c)))
     if d is None:
         d={"infirmerie":{"lits":0,"poses":0,"patients":[]},"stocks":[],"appareils":[],
-           "diagnostics":{},"source":None,"jour":None,"minute":None}
+           "diagnostics":{},"nutrition":{},"source":None,"jour":None,"minute":None}
     d["achat"]=not bool(c.mission)
     return d
 
@@ -499,8 +499,9 @@ def demander_rapport(c):
         raise Interdit("Aucun médecin joignable. Faites venir le médecin ou rétablissez les communications.")
     d=_rapport_service(c)
     diagnostics={}
+    nutrition={}
     patients=[]
-    lignes={r["nom"]:r for r in d["infirmerie"]["patients"]}
+    from . import repas as RP
     for n in sorted(q["gens"]):
         p=SA.corps(c,n)
         if not p:continue
@@ -510,16 +511,20 @@ def demander_rapport(c):
         connus=INF.diagnostics(c,n)
         if connus:
             diagnostics[n]=list(connus)
-        # Pas de pronostic dérivé d'un corps jamais examiné ou surveillé.
-        if n in lignes and (p.get("suivi_medical",{}).get("minute") is not None or connus):
-            r=deepcopy(lignes[n])
-            # La charge d'infection historique n'est pas une mesure clinique communiquée.
-            r.pop("infection",None)
+        # Reprendre uniquement les valeurs enregistrées à l’examen, jamais les
+        # carences et lésions actuelles calculées en coulisse depuis cet examen.
+        ns=(c.vie.get("repas") or {}).get("gens",{}).get(n,{})
+        mesures={k:{"nom":RP.NUTRIMENTS[k]["nom"],"gravite":v["gravite"],"jour":v["jour"]}
+                 for k,v in ns.get("diagnostics",{}).items() if k in RP.NUTRIMENTS}
+        if mesures:nutrition[n]=mesures
+        r=p.get("suivi_medical",{}).get("rapport_patient")
+        if r:
+            r=deepcopy(r);r["vu"]=r.get("jour")==c.jour
             patients.append(r)
     d["infirmerie"]["patients"]=patients
     # L'occupation nominative et les données de patient ne quittent pas le service.
     for appareil in d["appareils"]:
         appareil.pop("occupe",None)
-    d.update(diagnostics=diagnostics,source=source,jour=c.jour,minute=q["minute"])
+    d.update(diagnostics=diagnostics,nutrition=nutrition,source=source,jour=c.jour,minute=q["minute"])
     c.vie.setdefault("rapports_medicaux_commandement",{})[_identite_commandant(c)]=deepcopy(d)
     return vue_bord(c)

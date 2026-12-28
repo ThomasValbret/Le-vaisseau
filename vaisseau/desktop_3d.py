@@ -20,7 +20,7 @@ from chantier import bord3d as B3
 from chantier import cameras as CAM
 from chantier import contenu as CT, machines
 from chantier import quarts as Q
-from chantier import repas as RP
+from chantier import repas as RP, medecine_bord as MB, infirmerie as INF
 from chantier.bord3d import coupe_du_pont
 from .desktop_carte3d import FenetreCarte3D
 from chantier.capacites3d import valider, fiche
@@ -889,18 +889,18 @@ class Atelier3D(QDialog):
 
     def diagnostic(self):
         self._refuser_banc("L'examen nutritionnel")
-        n=self.personne.currentData();d=self.sim.diagnostiquer(n)
-        QMessageBox.information(self,"Examen nutritionnel","\n".join(f"{v['nom']} : {v['gravite']}/100" for v in d.values()) or "Aucune carence détectée.")
+        self.soigner_personne()
+        QMessageBox.information(self,"Examen nutritionnel","Demande confiée au soignant. Demandez ensuite son rapport au pupitre Infirmerie.")
 
     def prescription(self):
         self._refuser_banc("La prescription")
-        n=self.personne.currentData();d=self.sim.carences_connues(n)
+        n=self.personne.currentData();d=(MB.vue_bord(self.partie.c) or {}).get("nutrition",{}).get(n,{})
         if not d:raise ValueError("Aucune carence diagnostiquée")
         ids=list(d);lib=[d[k]["nom"] for k in ids]
         t,ok=QInputDialog.getItem(self,"Prescription","Nutriment",lib,0,False)
         if not ok:return
         j,ok=QInputDialog.getInt(self,"Prescription","Jours de traitement",7,1,180)
-        if ok:self.sim.prescrire(n,ids[lib.index(t)],j)
+        if ok:RP.prescrire(self.partie.c,n,ids[lib.index(t)],self.partie.c.jour-1,jours=j)
 
     def deplacer(self):
         deplacer=getattr(self.partie,"deplacer",None)
@@ -1112,11 +1112,16 @@ class Atelier3D(QDialog):
             ch=self.vol.champ
             self.info_orbite.setText(f"Altitude : {(norme(sub(self.vol.position,ch.centre))-ch.rayon)/1000:,.2f} km · champ faible newtonien" if ch else "Vol en espace plat (pas de corps central).")
         vpersonne=self.sim.vies.get(self.personne.currentData())
+        carriere=getattr(self.partie,"c",None)
         if vpersonne and not hors:
-            self.info_personne.setText(self.info_personne.text()+f"\n{vpersonne.tache} · santé {vpersonne.sante:.0%} · faim {vpersonne.faim:.0%} · soif {vpersonne.soif:.0%} · fatigue {vpersonne.fatigue:.0%}")
+            if carriere is None:
+                self.info_personne.setText(self.info_personne.text()+f"\n{vpersonne.tache} · santé {vpersonne.sante:.0%} · faim {vpersonne.faim:.0%} · soif {vpersonne.soif:.0%} · fatigue {vpersonne.fatigue:.0%}")
+            elif g:
+                signes=INF.signes(carriere,g.nom)
+                self.info_personne.setText(self.info_personne.text()+"\n"+" ; ".join(s["texte"] for s in signes))
         if hasattr(self,"info_repas"):
-            car={} if hors or not g else self.sim.carences_connues(g.nom)
-            self.info_repas.setText(f"Mode {self.sim.mode_repas} · repas {'ouvert' if self.sim.repas_autorise() else 'fermé'} · rations {self.sim.stock('rations'):.1f}\nCréneaux fermés : {', '.join(self.sim.repas_fermes) or 'aucun'}\n"+("\n".join(f"{v['nom']} : {v['gravite']}/100" for v in car.values()) or "Aucune carence connue pour la sélection."))
+            car={} if not g else ((MB.vue_bord(carriere) or {}).get("nutrition",{}).get(g.nom,{}) if carriere is not None else ({} if hors else self.sim.carences_connues(g.nom)))
+            self.info_repas.setText(f"Mode {self.sim.mode_repas} · repas {'ouvert' if self.sim.repas_autorise() else 'fermé'} · rations {self.sim.stock('rations'):.1f}\nCréneaux fermés : {', '.join(self.sim.repas_fermes) or 'aucun'}\n"+("\n".join(f"{v['nom']} : {v['gravite']}/100" for v in car.values()) or "Aucune carence communiquée pour la sélection."))
         if c in self.sim.gaz:
             self.info.setText(self.info.text()+f"\nPression {self.sim.p(c)/1000:.1f} kPa · O₂ {self.sim.o2(c)/1000:.1f} kPa")
         if c in self.plan.cases:

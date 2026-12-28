@@ -430,8 +430,9 @@ class PartieHybride:
         rations = OB.nombre(c, "rations")
         repas = INT.vue(c) or {}
         ret["intendance"]["rapport"] = f"{rations} ration(s) · {repas.get('mode', 'service')} · eau {float(sim.stocks.get('eau') or 0):.0f}"
-        soigner = sum(1 for n in vivants if INF.malade(c, n))
-        ret["medical"]["rapport"] = f"{soigner} personne(s) à soigner · {len(vivants)} vivants"
+        from chantier import medecine_bord as MB
+        rapport=MB.vue_bord(c) or {}
+        ret["medical"]["rapport"] = (f"Rapport de {rapport['source']} · jour {rapport['jour']} · {len(rapport['infirmerie']['patients'])} dossiers communiqués" if rapport.get("source") else "Aucun rapport médical reçu.")
         ret["transmissions"]["rapport"] = "Le journal du bord dit ce qui a été entendu."
         ret["securite"]["rapport"] = "Incident en cours" if sim.feux or any(sim.fuites.values()) else "Aucun incident signalé"
         return ret

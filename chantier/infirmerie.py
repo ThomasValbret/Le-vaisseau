@@ -166,6 +166,9 @@ def soigner(c, nom, patient, medicament=True, *, porteur=None):
         s["jour"] = c.jour
     suivi = corps.setdefault("suivi_medical", {})
     suivi.update(minute=corps["minute"], observation=observation(c, patient), actes=actes)
+    if f["specialite"]=="medecine" and s:
+        suivi["rapport_patient"]={"nom":patient,"jours":jours(c,patient),"ou":LIEUX[s["ou"]][0],
+                                 "lit":s["ou"]=="lit","vu":True,"arrive":g["case"]==s["case"],"jour":c.jour}
     # Prescrire n'est pas administrer : intendance débite le stock au service.
     from . import repas as RP
     if "repas" in c.vie:
