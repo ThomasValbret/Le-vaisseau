@@ -1345,6 +1345,11 @@ def avancer_jusqua_bord(c, minute):
     """Rattrape une escale sans rejouer les minutes déjà vécues."""
     for nom, p in ((c.vie.get("sante") or {}).get("gens") or {}).items():
         if not p.get("hors_bord") and p["minute"] < minute:
+            debut = p["minute"]
+            if not p["decede"] and ("quarts" in c.vie or "sommeil" in p):
+                phase = int(p.get("sommeil", {}).get("phase", 360))
+                SOM.rattraper(p, debut, minute, phase)
+                PH.rayonnement(c, p, minute-debut)
             _jusqua(c, nom, p, minute)
 
 

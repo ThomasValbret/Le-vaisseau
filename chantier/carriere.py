@@ -901,6 +901,10 @@ class Carriere:
         self.equipage[nom] = PE.de(self, nom, D.entree(fiche, self.jour))
         self.recrues += 1
         P.recrue(self, fiche["specialite"])
+        from . import sante as SA, physiologie as PH
+        if SA.presente(self):
+            corps = SA.initialiser(self, nom, INT.minute(self))
+            PH.initialiser(corps, self.age(self.equipage[nom]) if "naissance" in self.equipage[nom] else 30)
 
     def _nom_libre(self, cle):
         n, total = H.tirage(self.graine, "nom", self.jour, cle), len(C.PRENOMS) * len(C.NOMS)
@@ -1166,6 +1170,14 @@ class Carriere:
             self.noter(f"{ancien['nom']} : {cause}. Plus personne ne peut prendre le commandement.")
             return [self.journal[-1][1]]
         self.capitaine = {**fiche, "nom": nom, "grade": C.OFFICIER}
+        from . import sante as SA, physiologie as PH
+        if SA.presente(self):
+            vieux = SA.corps(self, ancien["nom"])
+            if vieux:
+                vieux["hors_bord"] = True
+            corps = SA.initialiser(self, nom, INT.minute(self))
+            corps["hors_bord"] = False
+            PH.initialiser(corps, self.age(self.capitaine) if "naissance" in self.capitaine else 30)
         P.succession(self, ancien)
         for n, p in self.equipage.items():  # chacun regarde le nouveau capitaine selon ce qu'ils ont vécu ensemble
             p["confiance"] = min(1000, max(0, round((p["confiance"] + 500) / 2 + 3 * self.vie["liens"].get(V._cle(n, nom), 0))))

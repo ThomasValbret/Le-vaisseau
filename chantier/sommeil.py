@@ -42,3 +42,16 @@ def facteurs(p):
     return {"cognition": 1-.65*x, "memoire": 1-.40*x,
             "motricite": 1-.20*x, "immunite": 1-.25*chronique,
             "cicatrisation": 1-.20*chronique}
+
+
+def rattraper(p, debut, fin, phase_cible=360):
+    """Temps abstrait hors quarts joués : hypothèse déclarée de 8 h au lit avant le lever.
+    Ne rejoue jamais une minute déjà comptée. Ne simule pas de tâches fictives.
+    """
+    debut = max(debut, p.get("sommeil", {}).get("dernier", debut))
+    while debut < fin:
+        depuis_lever = (debut-phase_cible) % 1440
+        dort = depuis_lever >= 960
+        dt = min(fin-debut, (1440 if dort else 960)-depuis_lever)
+        avancer(p, debut, dt, dort, .9, phase_cible)
+        debut += dt

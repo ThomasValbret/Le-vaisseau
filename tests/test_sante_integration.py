@@ -112,3 +112,32 @@ class Integration(unittest.TestCase):
         self.assertGreater(HY.etat(c)["locaux"]["0,0"]["agents"]["norovirus"], 0)
         HY.contact(c, "A", (0,0), 60, nettoyage=True)
         self.assertLess(HY.etat(c)["locaux"]["0,0"]["agents"]["norovirus"], 48)
+
+    def test_escale_et_recrue_sur_la_meme_horloge(self):
+        from chantier.carriere import Carriere
+        from chantier import quarts as Q, intendance as INT
+        c = Carriere("transition-medicale")
+        Q.activer(c)
+        nom = next(iter(c.equipage))
+        p = SA.corps(c, nom)
+        avant = p["minute"]
+        c.passer(1)
+        self.assertEqual(p["minute"], avant+1440)
+        self.assertEqual(p["sommeil"]["dernier"], INT.minute(c))
+        fiche = dict(c.equipage[nom])
+        c.embaucher("Recrue Test", fiche)
+        self.assertEqual(SA.corps(c, "Recrue Test")["minute"], INT.minute(c))
+        self.assertEqual(SA.corps(c, nom)["minute"], INT.minute(c))
+
+    def test_succession_garde_corps_existant(self):
+        from chantier.carriere import Carriere
+        from chantier import quarts as Q
+        c = Carriere("transition-succession")
+        Q.activer(c)
+        ancien = c.capitaine["nom"]
+        nom = next(iter(c.equipage))
+        corps = SA.corps(c, nom)
+        c.succeder(nom, "transition test")
+        self.assertEqual(c.capitaine["nom"], nom)
+        self.assertIs(SA.corps(c, nom), corps)
+        self.assertTrue(SA.corps(c, ancien)["hors_bord"])
