@@ -47,7 +47,7 @@ td.n,th.n{text-align:right}
 .barre{display:inline-block;width:70px;height:7px;border-radius:4px;background:#343946;vertical-align:middle;overflow:hidden}.barre i{display:block;height:100%;background:var(--bon)}.barre.mal i{background:var(--vif)}
 /* Combat */
 #combat td,#combat th{padding:2px 6px}#combat td :is(select,input){padding:1px 4px;font-size:13px}#combat .bloc{padding:7px 10px}#combat td select{max-width:170px}
-#systeme{grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:minmax(0,1fr)}#systeme .cote{grid-area:auto}#systeme .cote>.bloc{flex:1 1 0}#systeme #carteAlerte{flex:none}.couches{position:absolute;left:8px;top:8px;right:8px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}.couches label{background:var(--bloc);border:1px solid var(--trait);border-radius:5px;padding:2px 8px}
+#systeme,#alentours{grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:minmax(0,1fr)}#systeme .cote,#alentours .cote{grid-area:auto}#systeme .cote>.bloc,#alentours .cote>.bloc{flex:1 1 0}#systeme #carteAlerte,#alentours #procheAlerte,#alentours #procheVoir{flex:none}#alentours #procheFiche,#alentours #procheListe{flex:2 1 0}.couches{position:absolute;left:8px;top:8px;right:8px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}.couches label{background:var(--bloc);border:1px solid var(--trait);border-radius:5px;padding:2px 8px}
 #accueil{max-width:920px;margin:24px auto;padding:0 16px 32px;display:grid;gap:12px}
 #accueil .carte{background:var(--bloc);border:1px solid var(--trait);border-radius:7px;padding:12px 14px}
 #accueil label{display:grid;gap:4px;margin:8px 0}
@@ -62,7 +62,7 @@ body:has(#combat:not([hidden])) #bord{min-height:42vh}
 #combat .panneaux{overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start}
 #combat .panneaux>.large{grid-column:1/-1}#combat .panneaux .bloc{overflow:visible}#combat th{position:static}
 .prop{display:grid;grid-template-columns:1fr auto;gap:2px 10px;border-left:3px solid var(--or);padding:5px 9px;background:var(--champ);border-radius:0 5px 5px 0;margin-bottom:5px}.prop .ligne{grid-row:1/3;grid-column:2}.prop.plat{display:block}.prop.plat>:is(b,span){display:block}.prop.plat .ligne{margin-top:4px}.palette{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 8px}.palette button{padding:3px 8px;font-size:13px}.terne{opacity:.5}
-@media(max-width:1000px){html,body{height:auto}#systeme,#atelier,#bord,#scene,#combat{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.vue{height:56vh}#vue,#vueScene,.bas,.cote{grid-area:auto}.bas{grid-template-columns:1fr}.bas .bloc,.cote>.bloc{max-height:60vh}#combat .gauche{grid-template-rows:auto}#combat .panneaux{grid-template-columns:1fr}}
+@media(max-width:1000px){html,body{height:auto}#systeme,#alentours,#atelier,#bord,#scene,#combat{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.vue{height:56vh}#vue,#vueScene,.bas,.cote{grid-area:auto}.bas{grid-template-columns:1fr}.bas .bloc,.cote>.bloc{max-height:60vh}#combat .gauche{grid-template-rows:auto}#combat .panneaux{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -71,7 +71,7 @@ body:has(#combat:not([hidden])) #bord{min-height:42vh}
   <h1 id="titre">À bord</h1><span class="heure" id="heure"></span>
   <div class="temps" id="temps" role="group" aria-label="Écoulement du temps"></div>
   <span id="resume"></span>
-  <div class="droite"><button id="versCarte" type="button">Carte du système</button><button id="style" type="button">Style tuiles</button><button id="sauver" type="button">Sauvegarder</button><button id="accueilBouton" type="button">Accueil</button></div>
+  <div class="droite"><button id="versAlentours" type="button">Vue tactique</button><button id="versCarte" type="button">Carte du système</button><button id="style" type="button">Style tuiles</button><button id="sauver" type="button">Sauvegarder</button><button id="accueilBouton" type="button">Accueil</button></div>
 </header>
 <main id="bord" class="ecran">
   <div class="vue" id="vue"><canvas id="carte" tabindex="0" role="img" aria-label="Plan du vaisseau et position de chacun"></canvas><div id="menu" hidden></div>
@@ -90,6 +90,10 @@ body:has(#combat:not([hidden])) #bord{min-height:42vh}
     <div class="zoom"><button type="button" data-ciel="-" aria-label="Éloigner">−</button><button type="button" data-ciel="+" aria-label="Rapprocher">+</button><button type="button" data-ciel="voyage">Notre route</button><button type="button" data-ciel="proche">Jusqu’à Mars</button><button type="button" data-ciel="0">Tout le système</button></div></div>
   <aside class="cote"><div class="bloc" id="carteAlerte" hidden></div><div class="bloc" id="carteFiche"></div><div class="bloc" id="carteListe"></div><div class="bloc"><h2>Fil du bord</h2><div class="fil" id="carteFil" role="log"></div></div></aside>
 </main>
+<main id="alentours" class="ecran" hidden>
+  <div class="vue"><canvas id="proche-toile" tabindex="0" role="img" aria-label="Vue tactique : les vaisseaux proches, en kilomètres"></canvas><div class="zoom"><button type="button" data-proche="-" aria-label="Dézoomer">−</button><button type="button" data-proche="+" aria-label="Zoomer">+</button><button type="button" data-proche="0">Cadrer</button></div></div>
+  <aside class="cote"><div class="bloc" id="procheAlerte" hidden></div><div class="bloc" id="procheListe"></div><div class="bloc" id="procheFiche"></div><div class="bloc" id="procheVoir"></div><div class="bloc"><h2>Fil du bord</h2><div class="fil" id="procheFil" role="log"></div></div></aside>
+</main>
 <main id="combat" class="ecran" hidden>
   <section class="gauche"><div class="vue"><canvas id="tactique" tabindex="0" role="img" aria-label="Carte tactique : positions, élans et portées"></canvas><div class="zoom"><button type="button" data-tac="-" aria-label="Dézoomer">−</button><button type="button" data-tac="+" aria-label="Zoomer">+</button><button type="button" data-tac="0">Cadrer</button></div></div>
     <div class="bloc" id="propositions"></div><div class="bloc"><h2>Journal de passerelle</h2><div class="fil" id="filCombat" role="log"></div></div></section>
@@ -99,6 +103,7 @@ body:has(#combat:not([hidden])) #bord{min-height:42vh}
 <script src="/personnages.js"></script>
 <script src="/atelier.js"></script>
 <script src="/carte.js"></script>
+<script src="/alentours.js"></script>
 <script src="/quai.js"></script>
 <script src="/cameras.js"></script>
 <script src="/route.js"></script>

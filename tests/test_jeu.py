@@ -7,7 +7,7 @@ from urllib.request import Request, urlopen
 
 from objets.catalogue import OBJETS
 from objets.drones import MODELES
-from vaisseau import campagne
+from vaisseau import campagne, scenarios
 from vaisseau.jeu import Jeu
 from vaisseau.serveur import creer_serveur
 
@@ -182,6 +182,20 @@ class Combats(unittest.TestCase):
         self.assertIsNone(c["bord"]["port"])
         self.assertNotIn("carte", j.agir({"type": "carte", "ouvrir": False}))
 
+    def test_les_deux_vues_s_ouvrent_en_voyage_comme_au_combat(self):
+        j = Jeu(graine="parole")
+        scenarios.appliquer(j, "voyage")
+        self.assertNotIn("alentours", j.etat())
+        pres = j.agir({"type": "alentours"})["alentours"]
+        proche = next(n for n in pres["contacts"] if n["a_vue"])
+        j.agir({"type": "carte", "ouvrir": True})
+        r = j.agir({"type": "ligne", "ligne": f"attaquer {proche['id']}"})
+        self.assertEqual(r["mode"], "bataille")
+        self.assertIn("carte", r, "la carte du système reste ouverte pendant le combat")
+        self.assertNotIn("alentours", r, "la vue tactique est alors celle du combat")
+        self.assertTrue(j.agir({"type": "ligne", "ligne": "approches taire"})["refus"])
+        self.assertNotIn("carte", j.agir({"type": "carte", "ouvrir": False}))
+
     def test_un_abordage_se_joue_sur_le_plan(self):
         j = Jeu()
         j._lancer(lambda lire, ecrire: campagne._livrer_abordage(j.c, "prendre", 0, lire, ecrire))
@@ -211,7 +225,7 @@ class Page(unittest.TestCase):
         Thread(target=s.serve_forever, daemon=True).start()
         try:
             base = f"http://127.0.0.1:{s.server_address[1]}"
-            for chemin in ("/", "/jeu.js", "/atelier.js", "/carte.js", "/personnages.js", "/rendu.js"):
+            for chemin in ("/", "/jeu.js", "/atelier.js", "/carte.js", "/alentours.js", "/personnages.js", "/rendu.js"):
                 self.assertEqual(urlopen(base + chemin).status, 200)
             r = urlopen(Request(base + "/commande", json.dumps({"type": "temps", "n": 5}).encode(), {"Content-Type": "application/json"}))
             self.assertEqual(json.loads(r.read())["minute"], 365)

@@ -1,6 +1,9 @@
 """La carrière du chantier, avec de rares combats en route dont les traces restent."""
 
+from chantier import alentours as AL
+from chantier import allegeance as A
 from chantier import bord3d as B3
+from chantier import approches as AP
 from chantier import branle_bas as BR
 from chantier import liaisons as CO
 from chantier import contenu as C
@@ -596,6 +599,33 @@ def rencontrer(c, adversaire, lire=input, ecrire=print, avec=None):
         _livrer_abordage(c, "prendre", 0, lire, ecrire)
 
 
+def ouvrir_le_feu(c, id_, lire=input, ecrire=print):
+    """Nous tirons les premiers, sur n'importe qui d'assez proche : un ennemi, un passant, l'un des nôtres. Le moteur est le même ; ce qui change, c'est ce qui suit."""
+    n, x = AL.cible(c, id_)
+    q, ami, connu = c.societe["coques"][n["coque"]], x["avis"] == "ami", x["avis"] != "inconnu" and x["avis"] != "poursuivant"
+    ennemi = A.hostile(c, q)
+    defend, avec, refuse = AL.camps(c, n)
+    lui, *autres = [inconnu(montrer(c, k["id"]), "reconnu" if connu else "designe") for k in (q, *defend)]
+    allies = tuple(g for g in notre_escorte(c) if g["coque"] in {k["id"] for k in avec})
+    for k in (*([q] if ami else ()), *defend, *refuse):
+        EC.quitter(c, k["id"])
+    ecrire(f"Vous ouvrez le feu sur {x['nom']}, à {x['distance']:_} km.".replace("_", " ")
+           + (f" Prennent sa défense : {', '.join(k['nom'] for k in defend)}." if defend else "") + (f"\n{_presenter(allies)}" if allies else "") + (f"\nRefusent de tirer, et nous quittent : {', '.join(k['nom'] for k in refuse)}." if refuse else ""))
+    combat = engager(c, lui, lire, autres=autres, allies=allies, geometrie={"distance": max(300.0, min(60_000.0, x["distance"])), "vitesse": max(.5, min(40.0, x["vitesse"]))})
+    _livrer(c, combat, lire, ecrire)
+    if (AP.poursuite(c) or {}).get("coque") == q["id"]:
+        c.vie.pop("poursuite")                   # c'est réglé, d'une façon ou d'une autre
+    if ennemi:
+        return c.noter(f"Nous avons ouvert le feu les premiers sur {x['nom']}, qui nous est hostile.")
+    detruit = bool(q.get("fin"))
+    qui = f"{x['genre']} {x['nom']}" + (", qui voyageait avec nous" if ami else "") if connu else "un vaisseau dont nous ne savions rien"
+    gravite = (100 if ami else 95) if detruit else (55 if ami else 60)
+    FA.commettre(c, "tir_ami" if ami else "tir_neutre", gravite, f"ouvert le feu sur {qui}" + (", et l'avoir détruit" if detruit else ""), envers=q["proprio"], preuve=70 if detruit else 95)
+    if q["proprio"] in c.societe["orgs"]:
+        T.lier(c, q["proprio"], -gravite)
+    c.noter(f"Nous avons ouvert le feu sur {qui}." + (" Il n'y a pas de survivant." if detruit else " Il a tout enregistré."))
+
+
 def _presenter(allies):
     noms = [a["nom"] for a in map(gabarit, allies)]
     return "À nos côtés : " + ", ".join(noms) + "."
@@ -609,6 +639,12 @@ def tour(c, ligne, lire=input, ecrire=print):
             EX.mener(c, ligne.split()[1], lire, ecrire)
         else:
             ecrire(EX.AIDE)
+        return c, True
+    if ligne.split()[:1] == ["attaquer"]:
+        if len(ligne.split()) > 1:
+            ouvrir_le_feu(c, " ".join(ligne.split()[1:]), lire, ecrire)
+        else:
+            ecrire(AL.AIDE)
         return c, True
     choix = objectif(c, ligne)
     if choix and choix["combat"] == "assaut":

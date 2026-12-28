@@ -348,6 +348,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         v, loin = VITESSE * (850 + self._de("vitesse") % 300) / 1000, DEPART
         if geometrie:
             v, loin = geometrie["vitesse"], geometrie["distance"]
+            passe = min(passe, loin * .4)            # tout près, il n'a pas la place de passer au large
         self.nous = Mobile(0.0, 0.0, v * .5, 0.0)
         self._dresser(self._a.gabarit["fiche"], Mobile(sqrt(loin ** 2 - passe ** 2), passe * cote, -v * .5, 0.0))
         self.pesee = bord.get("pesee")               # les corps et la structure sous l'accélération, voir pesee.py

@@ -120,15 +120,17 @@ function afficherAccueil() {
 function afficher() {
   if (!etat) return; if (enfonce) { attente = true; return; }
   const accueil = !!etat.accueil; $("accueil").hidden = !accueil; document.querySelector("header").hidden = accueil;
-  if (accueil) { vitesse = 0; for (const id of ["bord", "scene", "combat", "atelier", "systeme"]) $(id).hidden = true; return afficherAccueil(); }
-  const m = etat.mode, table_ = m === "bord" && ouvert && !!etat.atelier, ciel = m === "bord" && surCarte && !!etat.carte; $("systeme").hidden = !ciel; $("versCarte").hidden = m !== "bord"; $("versCarte").textContent = ciel ? "Revenir à bord" : "Carte du système"; $("atelier").hidden = !table_; $("bord").hidden = !(m === "bord" || m === "bataille") || table_ || ciel; $("scene").hidden = m !== "scene"; $("combat").hidden = m !== "bataille";
+  if (accueil) { vitesse = 0; for (const id of ["bord", "scene", "combat", "atelier", "systeme", "alentours"]) $(id).hidden = true; return afficherAccueil(); }
+  const m = etat.mode, table_ = m === "bord" && ouvert && !!etat.atelier, ciel = m !== "scene" && surCarte && !!etat.carte, pres = m === "bord" && !ciel && surAlentours && !!etat.alentours; $("systeme").hidden = !ciel; $("alentours").hidden = !pres; $("versCarte").hidden = m === "scene"; $("versCarte").textContent = !ciel ? "Carte du système" : m === "bataille" ? "Revenir au combat" : "Revenir à bord"; $("versAlentours").hidden = m !== "bord"; $("versAlentours").textContent = pres ? "Revenir à bord" : "Vue tactique"; $("atelier").hidden = !table_; $("bord").hidden = !(m === "bord" || m === "bataille") || table_ || ciel || pres; $("scene").hidden = m !== "scene"; $("combat").hidden = m !== "bataille" || ciel;
   if (table_) { vitesse = 0; $("temps").hidden = true; return afficherAtelier(); } $("temps").hidden = false;
   const temps = VITESSES[m], peut = m === "scene" ? !!etat.scene.auto : m === "bataille" ? !etat.bataille.fin : !etat.decision;
   if (!peut) vitesse = 0;
   maj("temps", [m, vitesse, peut], () => [bouton("❚❚", () => regler(0), {"aria-pressed": !vitesse, title: "Pause (espace)", "aria-label": "Pause"}), ...temps.map((v, i) => bouton(m === "bord" ? DITES[v] : m === "bataille" && v === 1 ? "Temps réel" : "×" + v, () => regler(v), {"aria-pressed": vitesse === v, disabled: !peut, title: `${v} ${UNITES[m]} (touche ${i + 1})`}))]);
-  $("sauver").disabled = m !== "bord"; $("style").hidden = ciel; $("style").textContent = style === "tuiles" ? "Style léché" : "Style tuiles";
+  $("sauver").disabled = m !== "bord"; $("style").hidden = ciel || pres; $("style").textContent = style === "tuiles" ? "Style léché" : "Style tuiles";
   if ($("accueilBouton")) $("accueilBouton").hidden = accueil;
-  if (ciel) { $("carteAlerte").hidden = !etat.decision; maj("carteAlerte", [etat.decision], () => [el("p", {textContent: etat.decision?.texte || ""}), bouton("Décider", () => basculerCarte(false), {className: "fort"})]); fil("carteFil", [...etat.journal.slice(-12).map(t => [t, "doux"]), ...notes.slice(-40)]); return afficherCarte(); }
+  if (pres) return afficherAlentours();
+  if (ciel) { const b = m === "bataille" ? etat.bataille : null, appel = b ? b.fin ? FINS[b.fin] + "." : b.propositions.length ? "Vos officiers attendent votre accord." : `Un combat est en cours. ${b.adversaire} à ${km(b.distance)}.` : etat.decision?.texte;
+    $("carteAlerte").hidden = !appel; maj("carteAlerte", [appel], () => [el("p", {textContent: appel || ""}), bouton(b ? "Revenir au combat" : "Décider", () => basculerCarte(false), {className: "fort"})]); fil("carteFil", b ? b.journal.slice(-40).map(([t, x]) => [`${duree(t)}  ${x}`]) : [...etat.journal.slice(-12).map(t => [t, "doux"]), ...notes.slice(-40)]); return afficherCarte(); }
   if (m === "bord" || m === "bataille") afficherBord();
   if (m === "scene") afficherScene();
   if (m === "bataille") afficherCombat();
@@ -405,8 +407,9 @@ new ResizeObserver(taille).observe(carte); addEventListener("resize", taille);
 document.querySelectorAll("[data-zoom]").forEach(b => b.onclick = () => b.dataset.zoom === "0" ? rendu.toutVoir() : rendu.zoomer(b.dataset.zoom === "+" ? 1.4 : 1 / 1.4));
 function animer(dt, t) {
   if (!etat || etat.accueil) return;
+  if (surCarte && etat.carte && etat.mode !== "scene") return animerCarte(dt);
+  if (surAlentours && etat.alentours && etat.mode === "bord") { if (sale) { sale = false; dessinerAlentours(); } return; }
   if (etat.mode === "bataille") { if (sale) { sale = false; tactique(); if (rendu.plan) dessinerBord(); } return; }
-  if (surCarte && etat.carte && etat.mode === "bord") return animerCarte(dt);
   if (!rendu.plan) return;
   // Les gens marchent toujours à leur pas : quand les heures défilent, on ne montre qu'une partie de leurs trajets.
   const pas = dt / 1000 * (vitesse > 10 ? 7 : 5);
