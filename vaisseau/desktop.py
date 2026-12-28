@@ -494,10 +494,7 @@ class Fenetre(QMainWindow):
     def pas(self, n):
         mode = self.e.get("mode")
         if mode in ("bord", "bataille"):
-            if self.e.get("bataille", {}).get("fin"):
-                self.regler(0)
-            else:
-                self.agir({"type": "temps", "secondes": n})
+            self.agir({"type": "temps", "secondes": n})
         elif mode == "scene":
             self.regler(0)
             if self.e["scene"].get("auto"):
@@ -514,8 +511,7 @@ class Fenetre(QMainWindow):
                 self.fil_alertes.append(str(ev.get("texte", "")))
             self.fil_alertes = self.fil_alertes[-100:]
             if (self.e.get("refus") or self.e.get("decision") or (avant != self.e.get("mode") and {avant, self.e.get("mode")} != {"bord", "bataille"})
-                    or any(ev.get("pause") for ev in self.e.get("evenements", []))
-                    or self.e.get("bataille", {}).get("fin")):
+                    or any(ev.get("pause") for ev in self.e.get("evenements", []))):
                 self.regler(0)
             if avant != self.e.get("mode"):
                 self.cellule = self.cible_scene = None
@@ -1194,7 +1190,9 @@ class Fenetre(QMainWindow):
         if b.get("fin"):
             self._label(l,b["fin"],True)
             self._label(l,texte(b.get("retour")))
-            self._bouton(l,"Reprendre la route",lambda:self.combat("quitter"))
+            self._label(l,"Le temps peut continuer sans clôture ; les drones restent à récupérer.")
+            if b["fin"] == "perdu" and b["drones"]["nombre"]:
+                self._bouton(l,"Abandonner les appareils non récupérés",lambda:self.combat("quitter") if QMessageBox.question(self,"Abandon","Confirmer l’abandon des appareils ?")==QMessageBox.StandardButton.Yes else None)
             return
         self._label(l,"Propositions des officiers",True)
         for p in b["propositions"]:

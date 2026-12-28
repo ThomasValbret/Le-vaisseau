@@ -152,6 +152,9 @@ class PanneauTactique(QWidget):
         self.rapport.setText("Modules : "+" · ".join(f"{x['nom']} {x['etat']/10:.0f}%" for x in d["modules"])+
             f"\nChaleur {d['machines']['chaleur']:.0f} · antimissiles {d['defense']['contres']}\n"+
             "\n".join(f"{x['nom']} : état {x['etat']/10:.0f}% · réserve {x.get('reserve',0):.2f} km/s" for x in d["drones"]["liste"]))
+        banc = self.a._banc()
+        self.fin.setVisible(banc or bool(d["fin"] == "perdu" and d["drones"]["nombre"]))
+        self.fin.setText("Clore le combat" if banc else "Abandonner les appareils non récupérés")
         self.fin.setEnabled(bool(d["fin"]));self.rappel.setEnabled(bool(d["fin"] and d["drones"]["nombre"]))
 
 
