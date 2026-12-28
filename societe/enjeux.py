@@ -23,7 +23,7 @@ SUJETS = {
     "verite": ("ce que l'on peut croire", "versions revelation accusation ecart silence mirage piratage scandale entorse", "media laboratoire onu ong", "verite", 1),
     "liberte": ("ceux qui ne sont pas libres", "servitude traite_humaine revolte_serfs affranchissement purge", "ong syndicat reseau", "liberte", 1),
     "ordre": ("la colère", "colere emeute soulevement agitation independance greve attentat", "etat cite parti onu", "liberte", -1),
-    "vivres": ("ce qui manque", "penurie embargo accaparement surplus panique", "corporation syndicat ong", "partage", 1),
+    "vivres": ("ce qui manque", "penurie faim embargo accaparement surplus panique", "corporation syndicat ong", "partage", 1),
     "sante": ("ceux qui souffrent", "epidemie detresse usure catastrophe accident refugies exode abandon", "ong onu laboratoire", "vie", 1),
     "pouvoir": ("qui gouverne", "election majorite chute traite traite_armes traite_rompu renversement saisie opposition loi mesure abrogation interdiction deuil", "parti etat cite media", "verite", -1),
     "argent": ("l'argent", "krach fin rachat dette", "banque corporation", "partage", -1),
