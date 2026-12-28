@@ -135,6 +135,31 @@ def probes():
             f=F.etat(z)["grossesses"][a];F.gestation(z,f)
             emit(etape="dose_foetus",dose=dose,croissance=f["croissance"],dose_enregistree=f["dose_foetale_mgy"],vivants=sum(v["vivant"] for v in f["foetus"]))
 
+def continu():
+    from chantier import sommeil as SOM
+    for seed in ("audit-continu-1","audit-continu-2"):
+        c=Carriere(seed);Q.activer(c)
+        for d in range(3):
+            debut=I.minute(c);Q.avancer(c,1440,30)
+            bilan(c,seed+":journee")
+            emit(etape="sommeil_continu",graine=seed,jour=c.jour,duree=I.minute(c)-debut,
+                 profils=[(n,p.get("profil_sommeil",{}).get("besoin_heures"),p.get("sommeil",{}).get("dette"),p.get("sommeil",{}).get("minutes_stades"),S.capacites(c,n).get("cognition")) for n,p in corps(c).items() if not p["decede"]])
+def contagion():
+    from chantier import hygiene as HY, medecine_bord as MB
+    c=Carriere("audit-contagion");Q.activer(c);n=next(iter(c.equipage))
+    S.infecter(c,n,"norovirus",300,I.minute(c))
+    for k in range(4):
+        debut=I.minute(c);Q.avancer(c,1440,30);bilan(c,"infection_continu")
+        emit(etape="suivi_infection",jour=c.jour,duree=I.minute(c)-debut,patient=n,
+            charges=[(x,[(i.get("agent"),i.get("charge"),i.get("resolue"),i.get("source")) for i in p["infections"]]) for x,p in corps(c).items()],
+            stocks={o:OB.nombre(c,o) for o in ("medicaments","antibiotiques","antiviraux","antifongiques")})
+def incendie():
+    j=Jeu(accueil=True)
+    j.agir({"type":"partie","faire":"scenario","scenario":"incendie","graine":"parole"})
+    c=j.c;bilan(c,"feu_depart")
+    for step in (15,45,120):
+        t=I.minute(c);Q.avancer(c,step,30);bilan(c,"feu_progression")
+        emit(etape="feu",minutes=I.minute(c)-t,actions=[(n,g.get("fait"),g.get("soin")) for n,g in c.vie["quarts"]["gens"].items()])
 def principal():
     nom=sys.argv[1]
     try:
