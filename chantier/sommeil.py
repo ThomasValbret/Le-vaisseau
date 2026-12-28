@@ -20,7 +20,7 @@ def avancer(p, debut, minutes, dort, qualite=1.0, phase_cible=360):
         s["phase"] = (s["phase"] + ecart / 7200) % 1440
         if dort:
             s["pression"] *= exp(-qualite / (4.2 * 60))
-            s["dette"] = max(0.0, s["dette"] + accrual - rendement / 60)
+            s["dette"] = min(72.0, max(0.0, s["dette"] + accrual - rendement / 60))
             s["veille"] = 0
             s["continu"] += 1
             s["inertie"] = min(.3, s["pression"] * .3)

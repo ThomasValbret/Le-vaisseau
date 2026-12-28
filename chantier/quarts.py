@@ -279,10 +279,10 @@ def allure(c, nom, tache):
     return r if p["specialite"] == V.TACHES[tache]["service"] else r * 0.6
 
 
-def moment(c, nom):
+def moment(c, nom, minute=None):
     """Ce que l'horaire prévoit : « manger », « travailler », « libre » ou « dormir »."""
     q = c.vie["quarts"]
-    t = (q["minute"] - QUARTS[q["gens"][nom]["quart"]]) % JOUR
+    t = ((q["minute"] if minute is None else minute) - QUARTS[q["gens"][nom]["quart"]]) % JOUR
     h = SE.heures(c, nom)
     fin = 2 * REPAS + int(h * HEURE)
     if t >= JOUR - int(SE.sommeil(h) * HEURE):
@@ -1232,6 +1232,45 @@ def _pressant(c):
     return bool(OB.etat(c)["feux"]) or any(g["ordre"] and g["ordre"]["quoi"] in ("porter", "eteindre") or INF.jours(c, n) >= INF.GRAVE and g["case"] != (g.get("soin") or {}).get("case") for n, g in gens.items())
 
 
+def _sante_pas(c, q, dt):
+    """Les gestes et positions du début du pas restent valides jusqu’au prochain
+    changement du moteur des quarts. Les états physiologiques, eux, évoluent
+    sur une minute canonique, y compris les émissions infectieuses.
+    """
+    contacts = {}
+    activites = {}
+    for nom, g in sorted(q["gens"].items()):
+        p = SA.corps(c, nom)
+        if not p or p.get("decede") or p.get("hors_bord"):
+            continue
+        fait = g.get("fait", "")
+        s = g.get("soin") or {}
+        alite = s.get("case") == g["case"] and s.get("ou") in ("lit", "couchette", "pont")
+        contacts[nom] = {"case": tuple(g["case"]), "lavage": fait == "se lave",
+                         "nettoyage": g.get("activite_sanitaire") == "nettoyage" or fait.casefold() == "nettoyage"}
+        activites[nom] = (fait, alite, s.get("ou"), QUARTS[g["quart"]])
+    eau = EAU.etat(c).get("confort", 1) if EAU.actif(c) else 1
+    gene = CLI.gene(c)
+    def exposition(i):
+        for nom, (fait, alite, ou, phase) in activites.items():
+            p = SA.corps(c, nom)
+            if not p or p.get("decede") or p.get("hors_bord"):
+                continue
+            possible = fait in ("dort", "somnole") or (alite and fait.startswith("guérit")
+                        and moment(c, nom, q["minute"]+i) == "dormir")
+            dort, qualite = False, .95
+            if possible:
+                douleur = SA._douleur(p)
+                dort = SOM.dort_en_repos(fait, moment(c, nom, q["minute"]+i),
+                                        alite, AP.urgent(c, nom), douleur)
+                qualite = max(.1, .95-gene/40-douleur/1500)
+                if alite and ou == "pont":
+                    qualite *= .75
+            SOM.avancer(p, p["minute"], 1, dort, qualite, phase)
+        HY.pas(c, contacts, 1, eau=eau)
+    SA.avancer(c, int(dt), avant_minute=exposition)
+
+
 def avancer(c, minutes=1, pas=1):
     """Joue des minutes, par pas de `pas` au plus. S'arrête quand il faut décider. Renvoie les évènements."""
     q = activer(c)
@@ -1254,7 +1293,7 @@ def avancer(c, minutes=1, pas=1):
                 gravite = min(1000, round(1000 * norme(bas))) if bas else 0
                 SA.regler_milieu(c, nom, corps["minute"], gravite=gravite)
                 INF.regler_repos(c, nom, g)
-        SA.avancer(c, int(dt))
+        _sante_pas(c, q, dt)
         evenements += _avertir(c) + _palier(c, g_bord)
         evenements += [_evenement("climat", texte, qui, q["gens"].get(qui), pause=grave) for texte, qui, grave in CLI.rapporter(c)]
         evenements += [_evenement("genie", texte, qui, q["gens"].get(qui), pause=True) for texte, qui in IV.reveler(c)]
@@ -1300,23 +1339,6 @@ def avancer(c, minutes=1, pas=1):
                 g.pop("besoin", None)
             elif not _besoin(c, plan, nom, g):
                 _courant(c, plan, nom, g)
-        contacts = {}
-        for nom, g in q["gens"].items():
-            corps = SA.corps(c, nom)
-            if not corps or corps.get("decede"):
-                continue
-            fait = g.get("fait", "")
-            s = g.get("soin") or {}
-            alite = s.get("case") == g["case"] and s.get("ou") in ("lit", "couchette", "pont")
-            dort = SOM.dort_en_repos(fait, moment(c, nom), alite, AP.urgent(c, nom), SA._douleur(corps))
-            qualite = max(.1, .95 - CLI.gene(c)/40 - SA._douleur(corps)/1500)
-            if alite and s.get("ou") == "pont":
-                qualite *= .75
-            SOM.avancer(corps, debut, int(dt), dort, qualite, QUARTS[g["quart"]])
-            contacts[nom] = {"case": g["case"], "lavage": fait == "se lave",
-                             "nettoyage": g.get("activite_sanitaire") == "nettoyage" or fait.casefold() == "nettoyage"}
-        eau = EAU.etat(c).get("confort", 1) if EAU.actif(c) else 1
-        HY.pas(c, contacts, int(dt), eau=eau)
         if OB.etat(c)["feux"]:
             _incendie(c, plan, evenements)
         for service in INT.pas(c, debut, dt):

@@ -349,6 +349,9 @@ def a_soigner(c, soignant=None):
 
 def regler_repos(c, nom, g, *, abstrait=False):
     """Support physique réel : une place assignée n'est pas un lit occupé."""
+    corps = SA.corps(c, nom)
+    if not corps or corps.get("decede") or corps.get("hors_bord") or (nom != c.capitaine["nom"] and nom not in c.equipage):
+        return
     s = g.get("soin")
     if s and s.get("ou") and (g.get("case") == s.get("case") or abstrait):
         base = {"pont": .55, "couchette": .85, "lit": .95}[s["ou"]]

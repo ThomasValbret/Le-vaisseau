@@ -56,3 +56,12 @@ class Contamination(unittest.TestCase):
         avant = HY.etat(c)["locaux"]["0,0"]["agents"]["norovirus"]
         HY.pas(c, {"B":{"case":(0,0), "nettoyage":True}}, 60)
         self.assertLess(HY.etat(c)["locaux"]["0,0"]["agents"]["norovirus"], avant)
+
+    def test_infectiosite_variable_meme_temps_meme_dose(self):
+        a,b = bord(),bord()
+        acts = {"A":{"case": (0,0)}, "B":{"case": (0,0)}}
+        SA.avancer(a, 60, avant_minute=lambda _: HY.pas(a, acts, 1))
+        for _ in range(6):
+            SA.avancer(b, 10, avant_minute=lambda _: HY.pas(b, dict(reversed(list(acts.items()))), 1))
+        self.assertEqual(HY.etat(a), HY.etat(b))
+        self.assertEqual(SA.corps(a,"A"), SA.corps(b,"A"))

@@ -1197,15 +1197,23 @@ def declarer_deces(c, nom, cause):
     return True
 
 
-def avancer(c, minutes=1):
-    """Fait avancer chaque corps du même nombre de minutes, sans saut de calcul."""
+def avancer(c, minutes=1, *, avant_minute=None):
+    """Avance les corps. Le bord peut injecter une exposition simultanée avant chaque minute."""
     if isinstance(minutes, bool) or not isinstance(minutes, int) or minutes < 0:
         raise ValueError("La durée doit être un nombre entier de minutes positif ou nul.")
     avant = {nom: len(p["journal"]) for nom, p in _etat(c)["gens"].items()}
-    for nom, p in _etat(c)["gens"].items():
-        if p.get("hors_bord"):
-            continue
-        _jusqua(c, nom, p, p["minute"] + minutes)
+    if avant_minute is None:
+        for nom, p in _etat(c)["gens"].items():
+            if not p.get("hors_bord"):
+                _jusqua(c, nom, p, p["minute"] + minutes)
+    else:
+        # Toutes les expositions de la minute n’utilisent que les états au début
+        # de cette minute, jamais un corps déjà avancé de plusieurs minutes.
+        for i in range(minutes):
+            avant_minute(i)
+            for nom, p in sorted(_etat(c)["gens"].items()):
+                if not p.get("hors_bord"):
+                    _jusqua(c, nom, p, p["minute"] + 1)
     return [
         json.loads(json.dumps(e))
         for nom, p in _etat(c)["gens"].items()
