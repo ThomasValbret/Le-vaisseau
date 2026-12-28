@@ -123,6 +123,28 @@ def en_route(s, mois):
     return [tracer(s, n) for n in s.get("navires", ()) if n["depart"] <= mois < n["arrivee"]]
 
 
+def voyage(s, coque):
+    """Le voyage en cours de cette coque, tel que en_route le donne, ou None."""
+    n = next((n for n in s.get("navires", ()) if n.get("coque") == coque), None)
+    return n and tracer(s, n)
+
+
+def au_registre(s, n):
+    """Ce même navire dans le registre : en_route ne rend que des copies, et ce que l'on y écrirait serait perdu. None s'il n'y est pas."""
+    return next((x for x in s.get("navires", ()) if x["id"] == n["id"]), None)
+
+
 def situer(n, mois):
-    """(x, y, z) d'un navire de en_route à une date. Avant le départ et après l'arrivée, il est au bout de sa route."""
-    return R.suivre(n, mois)
+    """(x, y, z) d'un navire de en_route à une date. Avant le départ et après l'arrivée, il est au bout de sa route.
+
+    deviation : il l'a quittée pour aller couper celle d'un autre, voir chantier/approches.py. Il tombe alors autour du Soleil avec l'élan qu'il a pris, puis regagne sa route peu à peu."""
+    ici, x = R.suivre(n, mois), n.get("deviation")
+    if not x or mois <= x["depuis"] or mois >= n["arrivee"]:
+        return ici
+    from chantier.transferts import UA, propager
+    t = min(mois, x["jusque"])
+    la = [k / UA for k in propager(tuple(x["p"]), tuple(x["v"]), max(1.0, (t - x["depuis"]) * H.MOIS * 86400))[0]]
+    if mois <= x["jusque"]:
+        return tuple(la)
+    reste = (n["arrivee"] - mois) / (n["arrivee"] - x["jusque"])
+    return tuple(a + (b - k) * reste for a, b, k in zip(ici, la, R.suivre(n, x["jusque"])))

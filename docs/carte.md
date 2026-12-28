@@ -31,12 +31,12 @@ La partie commence en octobre 2156 : Mars s'atteint alors après la première mi
 
 - **Transpondeur.** Cargos, paquebots et convois de réfugiés déclarent leur nom, leur charge et leur port. La fiabilité dépend de la franchise du propriétaire et de l'époque.
 - **Contrebande.** Elle déclare un faux port, sans que rien ne le signale. Vue de près, elle est marquée `douteux`.
-- **Patrouilles et vaisseaux de course.** Ils n'ont pas de transpondeur. On les voit de près, ou si leur propriétaire vous fait confiance (25).
+- **Patrouilles et vaisseaux de course.** Ils n'ont pas de transpondeur. De près, on n'en voit qu'un écho sans nom, jusqu'à ce que nos officiers le reconnaissent. On les connaît d'emblée si leur propriétaire vous fait confiance (25).
 - **Capteurs.** Ils portent à 0,02 ua, plus 0,06 par capteur, plus 0,05 à quai.
 - **Habitats secrets.** Ils n'y sont pas. Les gisements sont ceux que l'on annonce, pas les vrais.
 
 ## Les navires du monde
 
-`societe/navires.py` met en route les cargaisons, les voyageurs et les patrouilles du mois. Une cargaison compte dans les stocks dès son départ : le trajet la montre, il ne la retarde pas encore. On ne peut pas encore intercepter un navire depuis la carte. Les livraisons aux lieux habités, les lignes courtes et les escortes : [Le trafic](trafic.md).
+`societe/navires.py` met en route les cargaisons, les voyageurs et les patrouilles du mois. Une cargaison compte dans les stocks dès son départ : le trajet la montre, il ne la retarde pas encore. Un vaisseau qui vient sur nous s'y voit, relié à nous par un trait, dès que nos capteurs le tiennent : voir [Avant un combat](approches.md). Nous ne pouvons pas encore en intercepter un nous-mêmes. Les livraisons aux lieux habités, les lignes courtes et les escortes : [Le trafic](trafic.md).
 
 Le vaisseau de chaque voyage, son histoire et ce que montre `navire NOM` : [Les vaisseaux du monde](vaisseaux_du_monde.md).

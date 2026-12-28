@@ -1,11 +1,12 @@
 import unittest
 from unittest.mock import patch
 
+from chantier.approches import prevue
 from chantier.carriere import Carriere
 from vaisseau import assaut as module
 from vaisseau import campagne
 from vaisseau.assaut import DUREE, QUESTIONS, Assaut, executer_assaut, station, texte_assaut
-from vaisseau.campagne import _promise, tour
+from vaisseau.campagne import tour
 from vaisseau.moteur import OrdreInvalide
 
 
@@ -168,7 +169,7 @@ class EnCarriere(unittest.TestCase):
         c = Carriere("t")
         for type_, attendu in (("depeche", True), ("personnalite", True), ("fret", False)):
             c.choisie = {"type": type_, "etapes": []}
-            self.assertEqual(_promise(c), attendu)
+            self.assertEqual(prevue(c.mission_suivante()), attendu)
 
 
 if __name__ == "__main__":

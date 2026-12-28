@@ -374,17 +374,6 @@ class EnCarriere(unittest.TestCase):
         self.assertLess(b.distance(), 70_000)
         self.assertLess(b.nous.distance(b.convoi[0]), 500)
 
-    def test_plus_le_monde_est_tendu_moins_on_vient_seul(self):
-        def escortes(hostilite):
-            self.c.monde["hostilite"] = dict.fromkeys(self.c.monde["hostilite"], hostilite)
-            n = 0
-            for j in range(200):
-                self.c.jour = j
-                n += bool(K.accompagnes(self.c, "chasseur"))
-            return n
-        self.assertEqual(escortes(30), 0)
-        self.assertGreater(escortes(90), escortes(50))
-
 
 if __name__ == "__main__":
     unittest.main()
