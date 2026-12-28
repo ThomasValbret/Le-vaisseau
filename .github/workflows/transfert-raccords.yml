@@ -1,71 +1,31 @@
-name: Validation et transfert — defense persistante
+name: Sources pour observations persistantes
 on:
   push:
     branches: [codex/outillage-raccords-20261228]
     paths: [.github/workflows/transfert-raccords.yml]
 permissions:
-  contents: write
+  contents: read
 jobs:
   transfert:
     if: github.repository == 'ThomasValbret/Le-vaisseau'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
-    env:
-      BASE: c508053210e245d94a2e30db60aa4da6b7304cdf
-      BASE_TREE: fb486b49786956e33b71e7d7c39474075eb6f548
-      EXPECTED_TREE: b22035d14fc07ac9d138e7f802905d3a11474c28
-      TARGET: codex/defense-persistante-20261228
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: c508053210e245d94a2e30db60aa4da6b7304cdf
-          fetch-depth: 1
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Recevoir et verifier le correctif local
-        env:
-          GH_TOKEN: ${{ github.token }}
+          ref: 9cb346ddc77dce88b2fec8688e62415fa0d64ac6
+          fetch-depth: 0
+      - name: Archiver la base exacte
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$BASE"
-          test "$(git rev-parse HEAD^{tree})" = "$BASE_TREE"
-          gh api repos/ThomasValbret/Le-vaisseau/git/blobs/141f813b8839008c0ee02e68af6dda02da2fa969 --jq .content | base64 --decode > "$RUNNER_TEMP/defense.patch.xz"
-          python - <<'PY'
-          import os, hashlib, lzma
-          from pathlib import Path
-          d = Path(os.environ['RUNNER_TEMP'])
-          z = (d/'defense.patch.xz').read_bytes()
-          assert hashlib.sha256(z).hexdigest() == '9806d10eac133d0f3b7b783352b7edd2484802741652edc3a9034fb23674dadd'
-          p = lzma.decompress(z)
-          assert hashlib.sha256(p).hexdigest() == 'dee34988117847c34523fa1d72b5ae13a4a8c4eddccdc0601aa6783e8abb03e7'
-          (d/'defense.patch').write_bytes(p)
-          PY
-          git apply --index --check "$RUNNER_TEMP/defense.patch"
-          git apply --index "$RUNNER_TEMP/defense.patch"
-          test "$(git write-tree)" = "$EXPECTED_TREE"
-          git diff --cached --check
-      - name: Verifier le code et les invariants sous Python 3.12
-        run: |
-          set -euo pipefail
-          python -m compileall -q chantier vaisseau objets tests
-          python -m unittest -v tests.test_interceptions_monde tests.test_salves_monde tests.test_registre_spatial tests.test_impacts_monde tests.test_objets_vol_persistants 2>&1 | tee "$RUNNER_TEMP/validation-defense.txt"
-          test "$(git write-tree)" = "$EXPECTED_TREE"
-      - name: Publier seulement la branche de travail attendue
-        run: |
-          set -euo pipefail
-          test "$(git ls-remote origin "refs/heads/$TARGET" | cut -f1)" = "$BASE"
-          git config user.name Codex
-          git config user.email codex@users.noreply.github.com
-          git commit -m 'Defenses persistantes : contre-missiles physiques, magasins reels et temps commun'
-          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
-          git push origin "HEAD:refs/heads/$TARGET"
-          git rev-parse HEAD HEAD^{tree} | tee "$RUNNER_TEMP/preuve-defense.txt"
+          test "$(git rev-parse HEAD)" = '9cb346ddc77dce88b2fec8688e62415fa0d64ac6'
+          git branch instantane-observations HEAD
+          git bundle create sources-observations.bundle instantane-observations
+          sha256sum sources-observations.bundle > SHA256SUMS
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: validation-defense-persistante
+          name: sources-observations
           path: |
-            ${{ runner.temp }}/validation-defense.txt
-            ${{ runner.temp }}/preuve-defense.txt
+            sources-observations.bundle
+            SHA256SUMS
           retention-days: 7
