@@ -4,6 +4,7 @@ La vue d'un engagement est une sélection d'identifiants, pas une liste de
 projectiles propriétaire. Seuls les liens vers les opérateurs du calcul sont
 transitoires. Les positions et états physiques sont sérialisables en SI.
 """
+from copy import deepcopy
 from chantier import horloge as H, registre_spatial as RS
 from chantier.projectiles import SalveRegistre, avancer_sans_guidage as hors_engagement
 from chantier.salves import Salve, ATTENTE
@@ -40,7 +41,7 @@ class SalvesRegistre:
              "repere": self.repere.exporter(), "p": list(self.repere.place(s.x, s.y, getattr(source, "z", 0))),
              "v": list(self.repere.vecteur(s.vx, s.vy, getattr(source, "vz", 0))), "instant": instant, "naissance": instant,
              "allumage": instant + s.attend, "liens": {},
-             "etat": {k: v for k, v in vars(s).items() if k not in SalveRegistre._coordonnees | SalveRegistre._liens | {"id", "attend"}}}
+             "etat": deepcopy({k: v for k, v in vars(s).items() if k not in SalveRegistre._coordonnees | SalveRegistre._liens | {"id", "attend"}})}
         RS.enregistrer(self.c, p)
         vue = self.vue(p)
         for k in SalveRegistre._liens:

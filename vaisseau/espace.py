@@ -610,7 +610,10 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         attente = [s for s in attente if s.adv is base.adv]
         if not avec:
             self._partir(base, "croisiere")
-        for s in [s for s in attente if s.distance(base) > 300 or not s.gaz]:   # postée ailleurs : elle part de là où elle est
+        for s in [s for s in attente if s.distance(base) > 300 or not s.gaz or hasattr(s, "fiche")
+                  or any(k in base.modeles and base.modeles[k] != m for k, m in s.modeles.items())]:
+            # Un exemplaire inscrit au monde garde son identité, sa position,
+            # sa réserve et sa charge ; coordonner un tir ne fusionne pas la matière.
             self._partir(s, base.regime if base.regime != "direct" else "croisiere")
             attente.remove(s)
             self._noter(f"Salve {s.id} : elle s'allume de son côté.")
@@ -618,6 +621,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
             base.vivants += s.vivants
             base.faux += s.faux
             base.gene = min(500, base.gene + s.gene)
+            base.modeles.update(s.modeles)
             for k, n in s.charge.items():
                 base.charge[k] = base.charge.get(k, 0) + n
             self.salves.remove(s)
@@ -1103,7 +1107,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
             s.faux = max(0, s.faux - 1)
 
     def _impact(self, s):
-        vrais = [k for k in s.vivants if MISSILES[k]["degats"]]
+        vrais = [k for k in s.vivants if s.munition(k)["degats"]]
         vise = self._pour(s)
         touche = self._a if s.camp == "nous" else s.but
         vrai, sig = touche.eux, touche.signature(self)
@@ -1134,10 +1138,10 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
     def _frapper_lui(self, s, vrais, elan, sig, sol):
         """Des missiles arrivent sur celui dont on parle, d'où qu'ils viennent. sol : ce que valait la visée de qui les guidait."""
         touches = 0
-        for i, k in enumerate(k for k in vrais for _ in range(MISSILES[k]["tetes"])):
-            m = MISSILES[k]
+        for i, k in enumerate(k for k in vrais for _ in range(s.munition(k)["tetes"])):
+            m = s.munition(k)
             guidee = viser(sol) if i < s.guides else 600         # seule, elle n'a que son nez
-            chance = s.chance * guidee // ECHELLE * (ECHELLE - self.leurre_lui()) // ECHELLE * self._nez(k, sig) // ECHELLE
+            chance = s.chance * guidee // ECHELLE * (ECHELLE - self.leurre_lui()) // ECHELLE * self._nez(k, sig, s.munition(k)) // ECHELLE
             if any(self._reussit(chance, "touche", s.id, i, n) for n in range(m.get("passes", 1))):
                 part, choc, _ = self._eclater(m, elan, s.id, i)
                 if not part:
@@ -1151,11 +1155,11 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
     def _recevoir(self, s, vrais, elan, sig):
         c, o, touches = self.chances()["impact"], self.ordres, 0
         chance = c * (55 if self.posture == "profil" else 100) // 100 * (BROUILLAGES[self.brouillage_mode]["impact"] if self.brouiller else ECHELLE) // ECHELLE * viser(self.solution_lui) // ECHELLE
-        for i, k in enumerate(k for k in vrais for _ in range(MISSILES[k]["tetes"])):
-            if self._reussit(self.leurre(k), "leurre", s.id, i) or self._drone_leurre(s.id, i):
+        for i, k in enumerate(k for k in vrais for _ in range(s.munition(k)["tetes"])):
+            if self._reussit(self.leurre(k, s.munition(k)), "leurre", s.id, i) or self._drone_leurre(s.id, i):
                 continue
-            m = MISSILES[k]
-            if not any(self._reussit(chance * self._nez(k, sig) // ECHELLE, "impact", s.id, i, n) for n in range(m.get("passes", 1))):
+            m = s.munition(k)
+            if not any(self._reussit(chance * self._nez(k, sig, s.munition(k)) // ECHELLE, "impact", s.id, i, n) for n in range(m.get("passes", 1))):
                 continue
             part, choc, rayon = self._eclater(m, elan, s.id, i)
             if not part:
@@ -1238,11 +1242,15 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         self._noter(f"Des éclats restent dans la doublure du blindage ({S.MODULES[module]}).")
         return True
 
-    def _nez(self, k, sig):
-        """Ce que la tête chercheuse de ce missile voit de sa cible, sur 1000. Celle qui suit les émissions ne voit pas qui se tait."""
+    def _nez(self, k, sig, munition=None):
+        """La tête chercheuse de l'exemplaire, non la dernière version de son dessin."""
+        from chantier.charges_vol import capteur
         if k in SERIE:
             return ECHELLE
-        return min(ECHELLE, D.chance_impact(MISSILES[k].get("objet", k), sig) * ECHELLE // D.PISTAGE)
+        o = capteur(munition) if munition is not None else MISSILES[k].get("objet", k)
+        if o is None:
+            raise ValueError("La fiche du chercheur manque dans la munition en vol.")
+        return min(ECHELLE, D.chance_impact(o, sig) * ECHELLE // D.PISTAGE)
 
     def _blesser_lui(self, e):
         """e : effets d'un coup, voir _effets. Son électronique abîmée le rend sourd et lent, pas mort."""

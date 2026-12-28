@@ -6,6 +6,7 @@ moteurs de faire vivre la même seconde à la même salve.
 """
 from . import horloge as H, registre_spatial as RS
 from .salves import Salve
+from . import charges_vol as CV
 
 class SalveRegistre(Salve):
     """Adaptation de l'interface du solveur à un enregistrement unique."""
@@ -40,6 +41,24 @@ class SalveRegistre(Salve):
             self.fiche["allumage"] = H.instant_du_pas(self.mobile.c) + v
         else:
             self.fiche["etat"][k] = v
+
+    def munition(self, cle):
+        return CV.caracteristiques(self.fiche["etat"], cle)
+
+    def _attente_allumage(self):
+        # Le pas couvre [date précédente, date suivante]. Aucun compteur local
+        # ne décrémente ni ne réécrit la date d'allumage.
+        return self.fiche["instant"] < self.fiche["allumage"]
+
+    def voler(self, cible):
+        fin = H.instant_du_pas(self.mobile.c)
+        if self.fiche["instant"] > fin:
+            raise ValueError("L'échantillon du projectile est dans le futur du monde.")
+        if self.fiche["instant"] == fin:
+            return
+        if fin - self.fiche["instant"] != 1:
+            raise ValueError("La propulsion doit suivre les pas de l'horloge mondiale.")
+        return super().voler(cible)
 
     def avancer(self, ax=0., ay=0., dt=1):
         self.mobile.avancer(ax, ay, dt)

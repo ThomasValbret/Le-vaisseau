@@ -6,6 +6,7 @@ déjà utilisés, sans créer de seconde loi pour les projectiles hors vue.
 """
 from math import atan2, degrees, exp, hypot, sqrt
 from .mobile import Mobile
+from . import charges_vol as CV
 from vaisseau.arsenal import JET, MISSILES, TOURNER
 
 RAYON = 0.4              # km : ce qu'un missile rattrape en arrivant
@@ -65,24 +66,28 @@ class Salve(Mobile):
     def __init__(self, id_, camp, source, charge, regime, chance, guides, nez=None):
         """nez : où pointait le tube, en degrés ; None s'ils regardent déjà leur but."""
         super().__init__(source.x, source.y, source.vx, source.vy)
+        self.modeles = {k: CV.figer(k) for k in charge}
         self.nez, self.attend = nez, 0 if nez is None or regime == "direct" else LARGAGE
-        self.gaz, self.reperee, self.retour, self.limite = min(MISSILES[k].get("gaz", JET) for k in charge), False, False, None
-        self.tourner = max(MISSILES[k].get("tourner", TOURNER) for k in charge)
+        self.gaz, self.reperee, self.retour, self.limite = min(self.modeles[k].get("gaz", JET) for k in charge), False, False, None
+        self.tourner = max(self.modeles[k].get("tourner", TOURNER) for k in charge)
         self.id, self.camp, self.charge, self.regime, self.chance, self.guides = id_, camp, dict(charge), regime, chance, guides
         n = max(1, sum(charge.values()))
-        self.eclate = sum(MISSILES[k]["eclate"] * q for k, q in charge.items()) / n
-        lent = min(charge, key=lambda k: MISSILES[k]["dv"])          # tous s'accordent sur celui qui va le moins vite
-        self.etages, self.dv = MISSILES[lent]["etages"], MISSILES[lent]["dv"]
+        self.eclate = sum(self.modeles[k]["eclate"] * q for k, q in charge.items()) / n
+        lent = min(charge, key=lambda k: self.modeles[k]["dv"])          # tous s'accordent sur celui qui va le moins vite
+        self.etages, self.dv = self.modeles[lent]["etages"], self.modeles[lent]["dv"]
         self.reserve = self.dv
         self.bruler = self.dv * REGIMES[regime]["part"] / 100
-        self.vivants = [k for k, q in charge.items() if MISSILES[k]["tetes"] for _ in range(q)]
-        self.faux = sum(MISSILES[k].get("faux", 0) * q for k, q in charge.items())
-        self.gene = min(500, sum(MISSILES[k].get("gene", 0) * q for k, q in charge.items()))
-        self.furtif = max((MISSILES[k].get("furtif", 0) for k in self.vivants), default=0)
+        self.vivants = [k for k, q in charge.items() if self.modeles[k]["tetes"] for _ in range(q)]
+        self.faux = sum(self.modeles[k].get("faux", 0) * q for k, q in charge.items())
+        self.gene = min(500, sum(self.modeles[k].get("gene", 0) * q for k, q in charge.items()))
+        self.furtif = max((self.modeles[k].get("furtif", 0) for k in self.vivants), default=0)
         self.zem = 0.0
         self.adv, self.but = None, None              # celui qu'elle vise, ou qui l'a tirée ; pour les leurs, le vaisseau qu'elle vise
         self.sciemment = False                       # tirée sur quelqu'un que l'on savait ne pas être un ennemi
         self.tireur = None                           # celui de l'escorte qui l'a tirée ; None pour les nôtres et les leurs
+
+    def munition(self, cle):
+        return CV.caracteristiques({"modeles": self.modeles}, cle)
 
     @property
     def objets(self):
@@ -179,9 +184,14 @@ class Salve(Mobile):
         course = v * tb + self.acc * tb * tb / 2
         return (sqrt(v * v + 2 * self.acc * d) - v) / self.acc if course >= d else tb + (d - course) / (v + self.bruler)
 
+    def _attente_allumage(self):
+        if not self.attend:
+            return False
+        self.attend -= 1  # banc autonome ; la carrière lit une échéance absolue
+        return True
+
     def voler(self, cible):
-        if self.attend:
-            self.attend -= 1
+        if self._attente_allumage():
             return self.avancer()
         if self.retour:
             return self._revenir(cible)

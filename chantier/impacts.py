@@ -53,6 +53,7 @@ def resoudre(c, fiche):
     from . import registre_spatial as RS, horloge as H, chantier_naval as CN
     from . import bord3d as B3
     from vaisseau.arsenal import MISSILES, elan_missile
+    from .charges_vol import caracteristiques
     ev = fiche.get("terminal") or {}
     if ev.get("motif") != "contact physique" or ev["instant"] > H.instant(c):
         return False
@@ -67,7 +68,7 @@ def resoudre(c, fiche):
         v = CN.dessiner(c.societe, c.bord.monde, coque)
     touches = 0
     for i, cle in enumerate(fiche["etat"]["vivants"]):
-        m = MISSILES[cle]
+        m = caracteristiques(fiche["etat"], cle)
         if m["degats"] <= 0:
             continue
         # Même référence de dommage de coque que le missile de série du jeu.
