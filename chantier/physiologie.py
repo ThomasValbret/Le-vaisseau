@@ -11,7 +11,7 @@ JOUR = 1440
 # Excès persistants de nutriments : seuils relatifs de jeu, pas des posologies.
 TOLERANCE = {"energie": 0.35, "sodium": 0.7, "proteines": 0.7,
              "vitamine_c": 2.0, "vitamine_d": 0.8, "fer": 0.8,
-             "calcium": 0.8, "vitamine_b12": 3.0}
+             "calcium": 0.8, "vitamine_b12": 3.0, "folates": 1.0}
 
 def borne(x):
     return min(1000.0, max(0.0, float(x)))
@@ -45,7 +45,7 @@ def facteurs(p):
                      * (1 - .3 * max(niveau("vitamine_d"), niveau("calcium")))
                      * (1 - .25 * trop("sodium"))*(1-.5*froid)*(1-.4*chaud)*(1-decompression),
         "cognition": (1 - .35 * niveau("vitamine_b12")) * (1 - .2 * niveau("sodium")),
-        "transport_o2": 1 - .40 * max(niveau("fer"), niveau("vitamine_b12")),
+        "transport_o2": 1 - .40 * max(niveau("fer"), niveau("vitamine_b12"),niveau("folates")),
         "coagulation": 1 - .25 * niveau("vitamine_c"),
         "cicatrisation": (1 - .40 * niveau("proteines")) * (1 - .35 * niveau("vitamine_c")),
         "immunite": (1 - .3 * max(niveau("proteines"), niveau("vitamine_c"))) * (1 - min(.7, max(0., dose-500)/3000)),

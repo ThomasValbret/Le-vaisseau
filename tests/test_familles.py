@@ -28,6 +28,10 @@ class Familles(unittest.TestCase):
         self.assertFalse(F.debut_grossesse(self.c,self.a,self.b))
     def test_naissance_et_croissance(self):
         g=self.grossesse();self.c.jour=g["terme"];F.gestation(self.c,g)
+        self.assertEqual(len(F.presents(self.c)),0)
+        SA.corps(self.c,self.a)["minute"]=g["fin_travail"]
+        F.actualiser_travail(self.c)
+        F.actualiser_travail(self.c)
         self.assertEqual(len(F.presents(self.c)),1)
         n,e=next(iter(F.presents(self.c).items()));p=SA.corps(self.c,n)
         self.assertEqual(p["age_biologique"],0)

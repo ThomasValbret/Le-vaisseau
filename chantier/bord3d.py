@@ -2066,6 +2066,12 @@ def synchroniser(c):
         projeter_degats(c, reconcilier=False)
     sim.en_tenue = frozenset(TN.portees(c))
     _replacer_gens(c)
+    from . import familles as FAM
+    sim.dependants={}
+    for n,e in FAM.presents(c).items():
+        if e.get("case") is None:continue
+        case=case_volume(c,tuple(e["case"]))
+        sim.dependants[n]=(case,FAM.respiration_dependant(c,n))
     for k, n in _stocks(c).items():
         if k in ("eau",) and k in sim.stocks and not EAU.actif(c):
             continue
@@ -2243,6 +2249,18 @@ def _oxygene(c, minutes=1.0, *, ceinture=None):
         if apport != p["apport_o2"]:
             SA.regler_oxygene(c, nom, apport, int(p["minute"]))
     from . import medecine_bord as MB, physiologie as PH
+    for nom,(case,_) in getattr(c.bord3d,"dependants",{}).items():
+        p=gens.get(nom)
+        if not p or p["decede"]:continue
+        sim=c.bord3d
+        apport=_souffle(sim,case) if case in sim.gaz else 0
+        SA.regler_oxygene(c,nom,apport,p["minute"])
+        if case in sim.gaz:
+            PH.pression(c,nom,p,sim.pression_totale(case),minutes=minutes,azote_pa=max(0.,sim.p(case)-sim.o2(case)-sim.co2(case)))
+            PH.temperature(p,sim.temperature_air.get(case,20.),minutes,humidite=sim.humidite_relative(case))
+        if c.mission:
+            doses=PH.debit_local(c,case if case in sim.gaz else None,p["minute"],minutes,ceinture=ceinture)
+            PH.irradier(p,sum(doses.values()))
     PH.mesurer_rayonnement(c,minutes,ceinture=ceinture)
     MB.actualiser(c, minutes)
 

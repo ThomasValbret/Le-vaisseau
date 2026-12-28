@@ -248,8 +248,10 @@ def examiner(c, nom, patient, minute=None):
     competence = f["competence"] if f["specialite"] == "medecine" else f["competence"] // 4
     minute = int(corps["minute"] if minute is None else minute)
     lit = s.get("ou") == "lit" and c.vie["quarts"]["gens"][patient]["case"] == s.get("case")
-    from . import familles as FAM
-    FAM.examiner(c,patient,competence)
+    from . import familles as FAM, protection_personnes as PP
+    if f["specialite"]=="medecine":
+        FAM.examiner(c,patient,competence)
+        PP.visite(c,patient,competence)
     for categorie in ("lesions", "infections", "neurologiques", "maladies", "expositions"):
         for fiche in corps.get(categorie, ()):
             if not fiche.get("resolue") and fiche.get("active", fiche.get("actif", True)):
@@ -340,7 +342,10 @@ def priorite(c, nom):
     if degrade and dt >= 5:
         return 1
     from . import familles as FAM
+    if FAM.travail(c,nom) and dt>=URGENCE:return 0
     if FAM.demande_prenatale(c,nom):return 2
+    from . import protection_personnes as PP
+    if PP.besoin_soutien(c,nom):return 2
     if besoin_medicament(c, nom) and dt >= 30 and MB.choix_stock(c, nom):
         return 2
     if besoin_soin(c, nom, s) and dt >= SURVEILLANCE:

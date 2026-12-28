@@ -415,7 +415,7 @@ def _rapport_service(c):
     from . import infirmerie as INF, quarts as Q
     q=c.vie.get("quarts")
     if not q:return None
-    familles=("medicaments","antibiotiques","antalgiques","antiviraux","antifongiques","supplements_nutritionnels","boite_pansements")
+    familles=("medicaments","antibiotiques","antalgiques","antiviraux","antifongiques","supplements_nutritionnels","boite_pansements","contraceptifs","lait_infantile")
     piles=q.get("objets",{}).get("piles",[])
     stocks=[{"id":k,"nom":OB.fiche(k).nom,"nombre":sum(p["nombre"] for p in piles if p["objet"]==k),
              "utilisable":sum(p["nombre"] for p in piles if p["objet"]==k and p["etat"]>=300),

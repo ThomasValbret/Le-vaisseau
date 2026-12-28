@@ -54,6 +54,9 @@ def service_de(c, nom):
 def heures(c, nom):
     """Heures de service de cette personne, aujourd'hui."""
     base, e = V.RYTHMES[c.vie["rythme"]], _lu(c)
+    from . import protection_personnes as PP, familles as FAM
+    if FAM.travail(c,nom):return 0
+    if PP.repos_protection(c,nom):return min(base,RELACHE)
     if nom not in c.equipage:
         return base
     if c.mission and c.jour == e["relache"]:

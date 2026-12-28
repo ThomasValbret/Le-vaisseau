@@ -55,3 +55,5 @@
 - Lots 17–19 : base 0da02c1 entièrement verte, calibration documentée, transport spectral réduit et ceintures scénarisées par éphemerides, humidité massique et retour condensat, pupitre Infirmerie natif et web. Tests supplémentaires sans modification des tests historiques ; CI intégrale et playtest requis. PR 94 toujours brouillon.
 
 - Lot 21 : pupitres médicaux et terminal filtrés par connaissance du capitaine ; rapport explicite via médecin joignable, instantané daté et par identité, secret médical maintenu. Aucune modification des tests existants. Voir docs/sante-integration.md.
+
+- Familles et VSS : demande du responsable d'utiliser thomas-codex-sante-integration (PR 94, pas main). Socle familles.py, protection_personnes.py ; état civil dépendants distinct des postes, grossesse, anatomie, apprentissage et filiation, ressources physiques, confidentialité. Essais test_familles et test_protection_personnes. Aucun changement dans le dossier Claude. Voir docs/sante-integration.md pour hypothèses et limites.

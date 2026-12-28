@@ -649,7 +649,7 @@ def _capacites(p):
                     * _capacite_locale(p, "organe_reproducteur") / ECHELLE)
     organes=p.get("anatomie_reproductive",())
     if "uterus" in organes:
-        voies=max(min(_capacite_locale(p,"ovaire_"+cote),_capacite_locale(p,"trompe_"+cote)) for cote in ("gauche","droit"))
+        voies=max(min(_capacite_locale(p,"ovaire_"+cote),_capacite_locale(p,"trompe_"+("droite" if cote=="droit" else cote))) for cote in ("gauche","droit"))
         reproduction*=min(voies,_capacite_locale(p,"uterus"),_capacite_locale(p,"col_uterin"),_capacite_locale(p,"vagin"))/ECHELLE
     elif "prostate" in organes:
         voies=max(min(_capacite_locale(p,"testicule_"+cote),_capacite_locale(p,"epididyme_"+cote),_capacite_locale(p,"canal_deferent_"+cote)) for cote in ("gauche","droit"))
@@ -1956,6 +1956,12 @@ def _effets_contexte(p):
             ctx[cle] *= facteur
     if p.get("syncope_jusqua", 0) > p["minute"]:
         ctx["conscience"] *= .05
+    gest=p.get("grossesse_physio",{})
+    terme=max(0.,min(1.,gest.get("jour",0)/266))
+    ctx["motricite"]*=1-.15*terme**2
+    if gest.get("travail"):ctx["motricite"]*=.35
+    if p.get("postpartum_jusqua",0)>p["minute"]:
+        ctx["motricite"]*=1-.18*min(1.,(p["postpartum_jusqua"]-p["minute"])/(14*1440))
     t = p.get("temperature_centrale", 37.)
     if t < 35:
         _signe(ctx, "hypothermie", (35-t)*150)

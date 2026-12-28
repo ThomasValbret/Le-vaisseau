@@ -1266,6 +1266,10 @@ def _constater_deces(c):
         c.mourir(None if nom == c.capitaine["nom"] else nom, cause)
         if nom in gens:
             gens[nom]["carriere"] = True
+    from . import familles as FAM
+    for n,e in FAM.presents(c).items():
+        if (SA.corps(c,n) or {}).get("decede"):
+            FAM.grandir(c,n,e)
     return bool(morts)
 
 
@@ -1323,8 +1327,17 @@ def _sante_pas(c, q, dt):
                 if alite and ou == "pont":
                     qualite *= .75
             SOM.avancer(p,p["minute"],1,dort,qualite,phase,lumiere_reglee=lumiere_reglee)
+        from . import familles as FAM
+        for nom,enfant in FAM.presents(c).items():
+            p=SA.corps(c,nom)
+            if not p or p["decede"]:continue
+            heures=FAM.sommeil_heures(c,nom) or 8.
+            SOM.avancer(p,p["minute"],1,(p["minute"]%1440)<heures*60,.85,360)
+            if enfant.get("case") is not None:contacts[nom]={"case":tuple(enfant["case"]),"lavage":0.,"nettoyage":False}
         HY.pas(c, contacts, 1, eau=eau)
     SA.avancer(c, int(dt), avant_minute=exposition)
+    from . import familles as FAM
+    FAM.actualiser_travail(c)
 
 
 def avancer(c, minutes=1, pas=1):

@@ -182,9 +182,11 @@ def _air(c,activites):
     for nom in sorted(activites):
         g=sim.plan.gens.get(nom)
         p=SA.corps(c,nom)
-        if g is None or not p or p["decede"] or p.get("hors_bord") or nom in getattr(sim,"en_tenue",()):
+        if not p or p["decede"] or p.get("hors_bord") or nom in getattr(sim,"en_tenue",()):
             continue
-        zone=sim.zone_case.get(g.case)
+        case=g.case if g is not None else getattr(sim,"dependants",{}).get(nom,(None,0))[0]
+        if case is None:continue
+        zone=sim.zone_case.get(case)
         if zone is not None:
             groupes.setdefault(zone,[]).append((nom,p))
     for zi,z in enumerate(sim.zones):

@@ -125,7 +125,7 @@ def examiner(c,n,qualite):
     if not g:return
     j=c.jour-g["debut"]
     if j<14 or qualite<350:return
-    g["examen"]={"jour":c.jour,"age_gestationnel_j":j+14,"complication":g["complication"] if qualite>=600 else None}
+    g["examen"]={"jour":c.jour,"minute":(SA.corps(c,n) or {}).get("minute",0),"age_gestationnel_j":j+14,"complication":g["complication"] if qualite>=600 else None}
     g["demande_soin"]=False
 def diagnostic(c,n):
     g=lire(c).get("grossesses",{}).get(n);x=g and g.get("examen")
@@ -174,16 +174,21 @@ def naissance(c,g):
     return nom
 def gestation(c,g):
     m=g["mere"];p=SA.corps(c,m)
+    if lire(c).get("grossesses",{}).get(m) is not g:return
     if not p or p["decede"]:
         fin(c,g,"perte_grossesse");return
     if m not in adultes(c):
         fin(c,g,"suivi_hors_bord");return
+    if g["etat"]=="travail":
+        actualiser_travail(c)
+        return
     j=c.jour-g["debut"]
     if j<=0:return
     oxy=p.get("o2_cellulaire",1000)/1000.;nutrition=p["nutrition"]/1000.
     g["dose_foetale_mgy"]=max(0.,p.get("dose_cumulee_mgy",0.)-g["dose_initiale"])
     fer=p.get("carences_nutritionnelles",{}).get("fer",0)/1000.
     folates=p.get("carences_nutritionnelles",{}).get("folates",0)/1000.
+    # Risque de développement réduit, sans prétendre extrapoler une grossesse humaine en microgravité.
     g["croissance"]=borne(g["croissance"]-.003*max(0.,1-min(oxy,nutrition))-.0008*(fer+folates),.25,1.)
     p["grossesse_physio"]={"jour":j,"croissance":g["croissance"]}
     if j>=21 and (g["examen"] is None or c.jour-g["examen"]["jour"]>=28):g["demande_soin"]=True
@@ -194,10 +199,25 @@ def gestation(c,g):
         g["complication"]="risque d'accouchement prématuré";g["demande_soin"]=True
         g["terme"]=min(g["terme"],c.jour+7+_t(c,g["id"],"prema")%20)
     if c.jour>=g["terme"]:
-        g["etat"]="travail"
         if j<154:
             fin(c,g,"perte_grossesse");return
-        aide=bool(g.get("examen") and c.jour-g["examen"]["jour"]<=7 and c.vaisseau.nombre("medical"))
+        g.update(etat="travail",debut_travail=p["minute"],fin_travail=p["minute"]+240+_t(c,g["id"],"travail")%841,demande_soin=True)
+        p["grossesse_physio"]["travail"]=True
+
+def travail(c,n):
+    return lire(c).get("grossesses",{}).get(n,{}).get("etat")=="travail"
+
+def actualiser_travail(c):
+    # Appelé après la progression des corps : on ne modifie pas la collection
+    # des corps pendant leur itération. Un jour sauté rejoint la même échéance.
+    for g in list(lire(c).get("grossesses",{}).values()):
+        if g["etat"]!="travail":continue
+        m=g["mere"];p=SA.corps(c,m)
+        if not p or p["decede"]:
+            fin(c,g,"perte_grossesse");continue
+        if p["minute"]<g["fin_travail"]:continue
+        visite=g.get("examen")
+        aide=bool(visite and visite.get("minute",0)>=g["debut_travail"] and c.vaisseau.nombre("medical"))
         if _u(c,g["id"],"hemorragie")<(.012 if aide else .035):
             SA.traumatisme(c,m,"uterus","contondant",500,"organe",p["minute"],etiologie="hemorragie_postpartum")
         naissance(c,g)

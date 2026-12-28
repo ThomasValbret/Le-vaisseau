@@ -278,8 +278,9 @@ class Carriere:
         TI.jour(self)
         TR.jour(self)
         AP.jour(self)
-        from . import familles as FAM
+        from . import familles as FAM, protection_personnes as PP
         FAM.journee(self)
+        PP.journee(self)
 
     def dossier(self, nom=""):
         """Ce que le capitaine peut lire sur quelqu'un : jamais sa confiance ni ses liens."""

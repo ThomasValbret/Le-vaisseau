@@ -348,7 +348,9 @@ def _empreinte_materielle(carriere):
             for p in (carriere.vie.get("prises") or []))))
     else:
         prises = ("absentes",)
-    return (MIGRATION, tuiles, prises, round(float(carriere.charge()), 6), int(carriere.personnes()))
+    cle=(MIGRATION, tuiles, prises, round(float(carriere.charge()), 6), int(carriere.personnes()))
+    masse=_masse_familiale(carriere)
+    return cle+(round(masse,6),) if masse else cle
 
 
 def migrer_materiel(carriere, persister=True):
@@ -404,7 +406,7 @@ def migrer_materiel(carriere, persister=True):
         "parois": parois,
         "parois_creees_kg": sum(p["masse_kg"] for p in parois),
         "prises_kg": prises_kg,
-        "personnes_kg": MASSE_PERSONNE_KG * carriere.personnes(),
+        "personnes_kg": MASSE_PERSONNE_KG * carriere.personnes()+_masse_familiale(carriere),
     }
     carriere._migration_lue = fiche_m
     if persister:
@@ -641,3 +643,8 @@ def commander(carriere, action, case, face, type_=None, materiau=None):
         raise Interdit("Cette face ouvre sur un volume : posez la paroi dans la case voisine.")
     resultat = carriere.poser(type_, [cible], materiau)
     return {"case": cible, "action": action, **resultat}
+
+
+def _masse_familiale(c):
+    from . import familles as FAM
+    return FAM.masse_dependants(c)+FAM.masse_grossesses(c)-MASSE_PERSONNE_KG*len(FAM.presents(c))

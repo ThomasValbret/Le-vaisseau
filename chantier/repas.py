@@ -26,6 +26,7 @@ NUTRIMENTS = {
     "fer": {"nom": "Fer", "reserve": 90.0, "symptome": "essoufflement et pâleur"},
     "calcium": {"nom": "Calcium", "reserve": 120.0, "symptome": "fragilité musculaire et osseuse"},
     "vitamine_b12": {"nom": "Vitamine B12", "reserve": 180.0, "symptome": "fatigue et troubles neurologiques"},
+    "folates": {"nom": "Folates (vitamine B9)", "reserve": 30.0, "symptome": "fatigue et trouble de la production sanguine"},
 }
 
 

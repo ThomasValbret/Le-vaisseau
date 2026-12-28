@@ -629,6 +629,8 @@ class Simulation3D:
         vivants=defaultdict(int)
         for n,g,_ in self._vivants():
             if n not in self.en_tenue:vivants[self.zone_case.get(g.case,-1)]+=1
+        for case,poids in getattr(self,"dependants",{}).values():
+            vivants[self.zone_case.get(case,-1)]+=poids
         total=sum(vivants[i] for i in range(len(self.zones)))
         latent=min(self.eau_latente,total*(CAL.EAU_LATENTE_JOUR-CAL.EAU_METABOLIQUE_JOUR)*dt/86400.)
         self.eau_latente-=latent
