@@ -553,6 +553,7 @@ class Combat3D(Bataille):
         for g in self.groupes:self._affecter(g,"bord")
         for _ in range(secondes):
             self._mouvement_bord((0.,0.));self._voler_drones();self._etat_drones()
+            if getattr(self.carriere,"c",None) is not None:self._horloge()
             if self._drones_amarres or not self.flotte:break
 
     def solder_drones(self):

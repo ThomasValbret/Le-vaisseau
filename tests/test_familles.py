@@ -12,6 +12,16 @@ class Familles(unittest.TestCase):
     def grossesse(self):
         self.assertTrue(F.debut_grossesse(self.c,self.a,self.b))
         return F.etat(self.c)["grossesses"][self.a]
+    def _atteindre_naissance(self,g):
+        # Le scénario saute jusqu’au terme ; seul le calendrier de carrière
+        # autorise ensuite la naissance, jamais une avance du corps seul.
+        from chantier import intendance as INT
+        self.c.vie["quarts"]={"minute":g["fin_travail"]%1440}
+        self.c.jour=g["fin_travail"]//1440+1
+        SA.corps(self.c,self.a)["minute"]=INT.minute(self.c)
+        F.actualiser_travail(self.c)
+        # Les scénarios historiques suivants restent en carrière abstraite.
+        self.c.vie.pop("quarts")
     def test_heredite(self):
         a={"abo":["A","O"],"rh":["-","-"],"taille":[.95,1.05]}
         b={"abo":["B","O"],"rh":["+","-"],"taille":[1.,1.]}
@@ -29,8 +39,7 @@ class Familles(unittest.TestCase):
     def test_naissance_et_croissance(self):
         g=self.grossesse();self.c.jour=g["terme"];F.gestation(self.c,g)
         self.assertEqual(len(F.presents(self.c)),0)
-        SA.corps(self.c,self.a)["minute"]=g["fin_travail"]
-        F.actualiser_travail(self.c)
+        self._atteindre_naissance(g)
         F.actualiser_travail(self.c)
         self.assertEqual(len(F.presents(self.c)),1)
         n,e=next(iter(F.presents(self.c).items()));p=SA.corps(self.c,n)
@@ -61,7 +70,7 @@ class Familles(unittest.TestCase):
     def test_engagement_adulte(self):
         from chantier.vaisseau import Interdit
         g=self.grossesse();self.c.jour=g["terme"];F.gestation(self.c,g)
-        SA.corps(self.c,self.a)["minute"]=g["fin_travail"];F.actualiser_travail(self.c)
+        self._atteindre_naissance(g)
         n,e=next(iter(F.presents(self.c).items()))
         p=SA.corps(self.c,n);genome=deepcopy(e["genome"])
         with self.assertRaises(Interdit):F.engager(self.c,n)

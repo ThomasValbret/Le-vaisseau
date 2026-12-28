@@ -270,15 +270,14 @@ def travail(c,n):
     return lire(c).get("grossesses",{}).get(n,{}).get("etat")=="travail"
 
 def actualiser_travail(c,*,minute=None):
-    # En jeu le pilote fournit toujours la minute absolue réellement atteinte.
-    # L’API historique sans argument reste utilisable par les essais isolés
-    # qui avancent explicitement le corps, sans moteur de carrière actif.
+    # Une lecture sans argument prend exclusivement l’horloge de carrière.
+    # Le pilote peut fournir une échéance absolue pendant un rattrapage.
+    atteint=INT.minute(c) if minute is None else minute
     for g in list(lire(c).get("grossesses",{}).values()):
         if g["etat"]!="travail":continue
         m=g["mere"];p=SA.corps(c,m)
         if not p or p["decede"]:
-            fin(c,g,"perte_grossesse");continue
-        atteint=p["minute"] if minute is None else minute
+            fin(c,g,"perte_grossesse",minute=atteint);continue
         if atteint<g["fin_travail"] or p["minute"]<g["fin_travail"]:continue
         visite=g.get("examen")
         aide=bool(visite and visite.get("minute",0)>=g["debut_travail"] and c.vaisseau.nombre("medical"))
