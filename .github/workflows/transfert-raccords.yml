@@ -1,4 +1,4 @@
-name: Transfert local — registre spatial
+name: Transfert local — objets persistants
 on:
   push:
     branches: [codex/outillage-raccords-20261228]
@@ -13,16 +13,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: '0bcc0553a3c001c77c19c656f7f81b251fe54d28'
-      - name: Préparer le code de la PR 102
+          ref: '2bff036b56d8ae1a5139b3b915d39da40fe4dbc1'
+      - name: Préparer le code de la PR 104
         run: |
-          git branch instantane-registre HEAD
-          git bundle create sources-registre.bundle instantane-registre
-          sha256sum sources-registre.bundle > SHA256SUMS
+          git branch instantane-objets HEAD
+          git bundle create sources-objets.bundle instantane-objets
+          sha256sum sources-objets.bundle > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: sources-registre
+          name: sources-objets
           path: |
-            sources-registre.bundle
+            sources-objets.bundle
             SHA256SUMS
           retention-days: 7
