@@ -1413,6 +1413,13 @@ def avancer_nuit_si_besoin(c):
 # ---------------------------------------------------------------------------
 
 MALADIES = {
+    "mucoviscidose":{"organe":"poumon_gauche","description":"sécrétions visqueuses et malabsorption"},
+    "drepanocytose":{"organe":None,"description":"hémoglobine et crises vaso-occlusives"},
+    "phenylcetonurie":{"organe":None,"description":"métabolisme de la phénylalanine"},
+    "hemophilie":{"organe":None,"description":"déficit héréditaire de coagulation"},
+    "hypercholesterolemie_familiale":{"organe":None,"description":"risque cardiovasculaire héréditaire"},
+    "huntington":{"organe":"tete","description":"neurodégénérescence héréditaire"},
+    "mitochondriopathie":{"organe":None,"description":"métabolisme énergétique mitochondrial"},
     "diabete": {"organe": "pancreas", "description": "régulation glycémique et défenses"},
     "apnee_sommeil": {"organe":"voies_respiratoires","description":"interruptions respiratoires nocturnes"},
     "insomnie": {"organe":None,"description":"difficulté d’endormissement et maintien du sommeil"},
@@ -1996,6 +2003,20 @@ def _effets_contexte(p):
             _signe(ctx, "dyspnee", 800*g)
         elif type_maladie == "asthme":
             ctx["respiration"] *= 1 - 0.15 * g
+        elif type_maladie == "mucoviscidose":
+            ctx["respiration"]*=1-.4*g;ctx["digestion"]*=1-.45*g;ctx["immunite"]*=1-.2*g
+        elif type_maladie == "drepanocytose":
+            ctx["transport_o2"]*=1-.45*g;ctx["circulation"]*=1-.25*g
+        elif type_maladie == "phenylcetonurie":
+            ctx["conscience"]*=1-.18*g
+        elif type_maladie == "hemophilie":
+            ctx["coagulation"]*=1-.9*g
+        elif type_maladie == "hypercholesterolemie_familiale":
+            ctx["circulation"]*=1-.12*g
+        elif type_maladie == "huntington":
+            ctx["motricite"]*=1-.6*g
+        elif type_maladie == "mitochondriopathie":
+            ctx["utilisation_o2"]*=1-.45*g;ctx["motricite"]*=1-.3*g
         elif type_maladie == "anemie":
             ctx["transport_o2"] *= 1 - 0.70 * g
         elif type_maladie == "coagulopathie":

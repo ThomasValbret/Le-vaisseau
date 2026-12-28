@@ -107,6 +107,9 @@ def journee(c, nom, p, minute):
         exercice=min(1.,p.pop("exercice_charge_g",0.)/60.)
         gravite=1000.*(1-deficit)
         p["age_biologique"] += 1 / 365.25
+        if p.get("genome"):
+            from . import genetique as GEN
+            GEN.manifestations(c,nom,p,p["age_biologique"])
         if "dose_recente_mgy" in p:
             p["dose_recente_mgy"] *= exp(-1/14)
         age = p["age_biologique"]

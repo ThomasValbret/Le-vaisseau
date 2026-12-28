@@ -4,6 +4,7 @@ Les coefficients de risque et les courbes interpolées sont des modèles réduit
 from math import exp
 from .histoire import tirage
 from . import sante as SA, physiologie as PH, personnes as PE
+from . import genetique as GEN, endocrinologie as END
 
 JOUR=1440
 AN=365.25
@@ -33,7 +34,8 @@ def apte(c,n):
     return not p or (not p["decede"] and not p.get("hors_bord") and SA.capacites(c,n)["conscience"]>=850 and SA.capacites(c,n)["cognition"]>=700)
 def genome(c,n):
     if n in enfants(c):
-        return {k:list(v) for k,v in enfants(c)[n]["genome"].items()}
+        from copy import deepcopy
+        return deepcopy(enfants(c)[n]["genome"])
     pool=("A","A","B","O","O","O")
     return {"abo":[pool[_t(c,n,"abo",i)%len(pool)] for i in range(2)],
             "rh":["+" if _u(c,n,"rh",i)<.7 else "-" for i in range(2)],
@@ -53,8 +55,10 @@ def profil(c,n):
               "reserve":.65+.35*_u(c,n,"reserve"),"libido":.3+.7*_u(c,n,"libido"),
               "souhaite_enfant":_u(c,n,"projet")<.20,"genome":genome(c,n),
               "menopause":47+_t(c,n,"menopause")%9,"postpartum":0}
+    GEN.completer(c,n,e[n]["genome"],type_=e[n]["type"])
     p=SA.corps(c,n)
     if p:
+        p["genome"]=e[n]["genome"]
         p["anatomie_reproductive"]=list(ORGANES.get(e[n]["type"],()))
         p.setdefault("groupe_sanguin",groupe(e[n]["genome"]))
     return e[n]
@@ -68,7 +72,16 @@ def fertilite(c,n):
     else:return 0.
     cap=SA.capacites(c,n)["reproduction"]/1000 if p else 1.
     rad=exp(-max(0.,(p or {}).get("dose_cumulee_mgy",0.))/4000.)
-    return borne(facteur*r["reserve"]*cap*rad)
+    h=hormones(c,n,r)
+    # La fenêtre et l’anovulation sont contrôlées dans concevoir ; la fertilité
+    # exprime la capacité de fond (y compris hors fenêtre).
+    endocrine=h.get("reserve_spermatique",1.) if r["type"]=="spermatique" else max(.1,h["gnrh"])
+    return borne(facteur*r["reserve"]*cap*rad*endocrine)
+def hormones(c,n,r):
+    p=SA.corps(c,n)
+    g=lire(c).get("grossesses",{}).get(n)
+    lait=any(e["parents"][0]==n and age(c,e)<1 and e.get("allaitement",False) for e in presents(c).values())
+    return END.actualiser(c,n,r,p,c.age(adultes(c)[n]),g,lait)
 def fenetre(c,r):
     ovulation=r["cycle"]-14
     return ovulation-5<=(c.jour-r["origine"])%r["cycle"]<=ovulation
@@ -93,13 +106,17 @@ def debut_grossesse(c,mere,pere):
     e["suite"]+=1;cle="naissance-"+str(e["suite"])
     p=SA.corps(c,mere) or SA.initialiser(c,mere,(c.jour-1)*JOUR)
     PH.initialiser(p,c.age(adultes(c)[mere]),graine=c.graine,nom=mere)
-    e["grossesses"][mere]={"id":cle,"mere":mere,"pere":pere,"debut":c.jour,"terme":c.jour+245+_t(c,cle,"terme")%36,
-        "genome":heriter(c,r["genome"],s["genome"],cle),"croissance":1.,"dose_initiale":p.get("dose_cumulee_mgy",0.),
+    foetus=creer_foetus(c,cle,mere,pere,r,s)
+    terme=245+_t(c,cle,"terme")%36 if len(foetus)==1 else 224+_t(c,cle,"terme")%31 if len(foetus)==2 else 196+_t(c,cle,"terme")%29
+    e["grossesses"][mere]={"foetus":foetus,"id":cle,"mere":mere,"pere":pere,"debut":c.jour,"terme":c.jour+terme,
+        "genome":foetus[0]["genome"],"croissance":1.,"dose_initiale":p.get("dose_cumulee_mgy",0.),
         "dose_foetale_mgy":0.,"demande_soin":False,"examen":None,"complication":None,"etat":"gestation"}
+    hormones(c,mere,r)
     return True
 def concevoir(c,mere,pere):
     r,s=profil(c,mere),profil(c,pere)
     if r["type"]!="ovocytaire" or s["type"]!="spermatique" or not fenetre(c,r):return False
+    if hormones(c,mere,r)["qualite_gametes"]<=0:return False
     if _u(c,"conception",c.jour,mere,pere)>=.065*fertilite(c,mere)*fertilite(c,pere):return False
     return debut_grossesse(c,mere,pere)
 def intimite(c):
@@ -130,13 +147,21 @@ def examiner(c,n,qualite):
     if not g:return
     j=c.jour-g["debut"]
     if j<14 or qualite<350:return
+    # Le nombre de fœtus exige l’imagerie fonctionnelle, pas le seul examen.
+    from . import medecine_bord as MB
+    image=MB.examen(c,"maladie",True,n)>=600 if c.vie.get("quarts") else False
     g["examen"]={"jour":c.jour,"minute":(SA.corps(c,n) or {}).get("minute",0),"age_gestationnel_j":j+14,"complication":g["complication"] if qualite>=600 else None}
+    if image and j>=42:g["examen"]["nombre_foetus"]=sum(x["vivant"] for x in foetus_de(c,g))
     g["demande_soin"]=False
 def diagnostic(c,n):
     g=lire(c).get("grossesses",{}).get(n);x=g and g.get("examen")
     if not x:return []
-    return ["grossesse constatée au jour "+str(x["jour"])+" (âge gestationnel estimé "+str(x["age_gestationnel_j"])+" j)"]+(["complication obstétricale : "+x["complication"]] if x["complication"] else [])
+    return ["grossesse constatée au jour "+str(x["jour"])+" (âge gestationnel estimé "+str(x["age_gestationnel_j"])+" j)"]+(["complication obstétricale : "+x["complication"]] if x["complication"] else [])+([str(x["nombre_foetus"])+" fœtus observés"] if "nombre_foetus" in x else [])
 def besoins_grossesse(c,n):
+    g=lire(c).get("grossesses",{}).get(n)
+    multiplicateur=1+.6*max(0,sum(x["vivant"] for x in foetus_de(c,g))-1) if g else 1.
+    return {k:v*multiplicateur for k,v in _besoins_grossesse(c,n).items()}
+def _besoins_grossesse(c,n):
     g=lire(c).get("grossesses",{}).get(n);j=c.jour-g["debut"] if g else -1
     if j>=182:return {"energie":.20,"proteines":.22,"fer":.45,"folates":.35,"eau":.2}
     if j>=84:return {"energie":.15,"proteines":.18,"fer":.45,"folates":.35,"eau":.15}
@@ -157,25 +182,31 @@ def case(c,n):
     if n in q:return list(q[n]["case"])
     return next((list(k) for k,t in c.vaisseau.tuiles() if t["type"] in ("cabine","couchette","medical")),None)
 def naissance(c,g):
+    noms=[_naissance(c,g,x) for x in foetus_de(c,g) if x["vivant"]]
+    fin(c,g,"naissance" if noms else "perte_grossesse")
+    return noms[0] if noms else None
+def _naissance(c,g,x):
     e=etat(c);m=g["mere"];p=SA.corps(c,m);j=c.jour-g["debut"]
-    nom=c._nom_libre(g["id"])
-    a=max(.5,min(4.5,3.3*g["croissance"]*borne((j-140)/126,.20,1.05)))
-    n={"id":g["id"],"nom":nom,"parents":[m,g["pere"]],"jour_naissance":c.jour,"naissance":c.annee(),
-       "a_bord":True,"decede":False,"case":case(c,m),"genre":"femme" if _u(c,g["id"],"genre")<.5 else "homme",
-       "genome":g["genome"],"taille_m":.50*borne(a/3.3,.6,1.1)**.33,"croissance":g["croissance"],
+    nom=c._nom_libre(x["id"])
+    a=max(.4,min(4.5,3.3*x["croissance"]*borne((j-140)/126,.15,1.05)/(1+.16*(len(foetus_de(c,g))-1))))
+    n={"id":x["id"],"gestation_id":g["id"],"zygotie":x["zygote"],"placenta":x["placenta"],"nom":nom,"parents":[m,g["pere"]],"jour_naissance":c.jour,"naissance":c.annee(),
+       "a_bord":True,"decede":False,"case":case(c,m),"genre":"femme" if x["genome"]["chromosomes"]=="XX" else "homme",
+       "genome":x["genome"],"taille_m":.50*borne(a/3.3,.6,1.1)**.33,"croissance":x["croissance"],
        "apprentissage":dict.fromkeys(("motricite","langage","social","lecture","calcul","sciences","technique"),0.),
        "heures_soins":0.,"heures_etude":0.,"aidants":[],"enseignement":True,"jour_maj":c.jour}
-    corps=SA.initialiser(c,nom,p["minute"],masse_kg=a,constitution=round(350+300*_u(c,g["id"],"constitution")))
+    corps=SA.initialiser(c,nom,p["minute"],masse_kg=a,constitution=round(350+300*_u(c,x["id"],"constitution")))
     corps["naissance_bord"]=True;corps["groupe_sanguin"]=groupe(n["genome"]);corps["hors_bord"]=False
+    corps["genome"]=n["genome"]
+    corps["anatomie_reproductive"]=list(ORGANES["ovocytaire" if n["genre"]=="femme" else "spermatique"])
+    GEN.manifestations(c,nom,corps,0.)
     PH.initialiser(corps,0,graine=c.graine,nom=nom)
     corps["sang_total_ml"]=corps["sang_ml"]=a*85
     corps["maturation"]={"mobilite":.02,"manipulation":.05,"communication":.02,"cognition":.15,"memoire":.20,"equilibre":.02}
-    if j<245 or g["croissance"]<.65:
-        SA.regler_oxygene(c,nom,max(250,round(850*g["croissance"]*min(1,j/245))),corps["minute"])
+    if j<245 or x["croissance"]<.65:
+        SA.regler_oxygene(c,nom,max(250,round(850*x["croissance"]*min(1,j/245))),corps["minute"])
         corps["prematurite_j"]=max(0,245-j)
     e["enfants"][nom]=n
     c.noter(f"Naissance déclarée au bord : {nom}. Une personne supplémentaire est à charge.")
-    fin(c,g,"naissance")
     return nom
 def gestation(c,g):
     m=g["mere"];p=SA.corps(c,m)
@@ -194,12 +225,30 @@ def gestation(c,g):
     fer=p.get("carences_nutritionnelles",{}).get("fer",0)/1000.
     folates=p.get("carences_nutritionnelles",{}).get("folates",0)/1000.
     # Risque de développement réduit, sans prétendre extrapoler une grossesse humaine en microgravité.
-    g["croissance"]=borne(g["croissance"]-.003*max(0.,1-min(oxy,nutrition))-.0008*(fer+folates),.25,1.)
+    foetus=foetus_de(c,g)
+    for x in foetus:
+        if not x["vivant"]:continue
+        partage=sum(y["vivant"] and y["placenta"]==x["placenta"] for y in foetus)>1
+        x["croissance"]=borne(x["croissance"]-.003*max(0.,1-min(oxy,nutrition))-.0008*(fer+folates)-(.0003 if partage else 0),.25,1.)
+    g["croissance"]=sum(x["croissance"] for x in foetus if x["vivant"])/max(1,sum(x["vivant"] for x in foetus))
     p["grossesse_physio"]={"jour":j,"croissance":g["croissance"]}
-    if j>=21 and (g["examen"] is None or c.jour-g["examen"]["jour"]>=28):g["demande_soin"]=True
+    if j>=21 and (g["examen"] is None or c.jour-g["examen"]["jour"]>=(14 if len(foetus)>1 else 28)):g["demande_soin"]=True
     risque=(.0015 if j<84 else .00008)*(1+max(0,c.age(adultes(c)[m])-30)/10)+.02*max(0,.65-min(oxy,nutrition))
-    if _u(c,g["id"],"perte",c.jour)<risque and j<154:
+    for x in foetus:
+        if x["vivant"] and _u(c,x["id"],"perte",c.jour)<risque*(1+.25*(len(foetus)-1)) and j<154:
+            x.update(vivant=False,jour_perte=c.jour)
+    if not any(x["vivant"] for x in foetus):
         fin(c,g,"perte_grossesse");return
+    # Complication spécifique au placenta partagé : donneur et receveur évoluent séparément.
+    if j>=98 and len(foetus)>1 and not g.get("transfusion_foetale"):
+        for x in foetus:
+            autres=[y for y in foetus if y is not x and y["vivant"] and y["placenta"]==x["placenta"]]
+            if x["vivant"] and autres and _u(c,g["id"],"stt",c.jour)<.0008:
+                g["transfusion_foetale"]=[x["id"],autres[0]["id"]];g["complication"]="déséquilibre transfusionnel fœto-fœtal";break
+    if g.get("transfusion_foetale"):
+        for x in foetus:
+            if x["id"] in g["transfusion_foetale"]:x["croissance"]=max(.25,x["croissance"]-.0015)
+        g["demande_soin"]=True
     if j>=140 and g["complication"] is None and _u(c,g["id"],"complication",c.jour)<.00025*(1+3*(1-g["croissance"])):
         g["complication"]="risque d'accouchement prématuré";g["demande_soin"]=True
         g["terme"]=min(g["terme"],c.jour+7+_t(c,g["id"],"prema")%20)
@@ -223,7 +272,7 @@ def actualiser_travail(c):
         if p["minute"]<g["fin_travail"]:continue
         visite=g.get("examen")
         aide=bool(visite and visite.get("minute",0)>=g["debut_travail"] and c.vaisseau.nombre("medical"))
-        if _u(c,g["id"],"hemorragie")<(.012 if aide else .035):
+        if _u(c,g["id"],"hemorragie")<(.012 if aide else .035)*(1+.5*(len(foetus_de(c,g))-1)):
             SA.traumatisme(c,m,"uterus","contondant",500,"organe",p["minute"],etiologie="hemorragie_postpartum")
         naissance(c,g)
 def temps_libre(c,n):
@@ -251,9 +300,11 @@ def nourrir(c,n,e,a):
         mere=e["parents"][0];p=SA.corps(c,mere)
         disponible=mere in e["aidants"] and p and p["nutrition"]>=650 and p.get("soif",0)<1.5
         if disponible and _u(c,e["id"],"allaitement")<.75:
+            e["allaitement"]=True
             part=min(1.,p["nutrition"]/800.)
             if c.mission:p["nutrition"]=max(0.,p["nutrition"]-1.*part)
             return part
+        e["allaitement"]=False
         if not c.mission:return 1.
         return float(bool(c.vie.get("quarts") and OB.consommer(c,"lait_infantile",1)))
     if not c.mission:return 1.
@@ -275,8 +326,8 @@ def grandir(c,n,e):
     if not c.mission:SA.abreuver(c,n,1.)
     e["heures_soins"]+=heures
     e["croissance"]=borne(e["croissance"]+.0007*(part-.85)-.001*max(0,.65-p["nutrition"]/1000.),.35,1.08)
-    taille_gen=sum(e["genome"]["taille"])/2
-    cible=interpole(a,MASSE)*taille_gen**2*e["croissance"]
+    taille_gen=GEN.taille(e["genome"])
+    cible=interpole(a,MASSE)*taille_gen**2*GEN.masse(e["genome"])*e["croissance"]
     masse=p["masse_kg"]+max(-.03,min(.12,cible-p["masse_kg"]))
     fraction=p["sang_ml"]/p["sang_total_ml"]
     p["masse_kg"]=masse;p["sang_total_ml"]=masse*(85-15*min(1.,a/5));p["sang_ml"]=p["sang_total_ml"]*fraction
@@ -290,6 +341,8 @@ def grandir(c,n,e):
         e["apprentissage"][k]=min(1000.,e["apprentissage"][k]+gain)
     e["jour_maj"]=c.jour
     e["maturation_pubertaire"]=borne((a-10.5)/6.)
+    if "genome" not in p:p["genome"]=e["genome"]
+    END.actualiser(c,n,e.setdefault("endocrinien",{"type":"ovocytaire" if e["genre"]=="femme" else "spermatique","reserve":.9,"menopause":51,"cycle":28,"origine":e["jour_naissance"],"postpartum":0}),p,a)
     if p.get("prematurite_j",0)>0:p["prematurite_j"]-=1
     if a>=18 and not e.get("adulte"):
         e["adulte"]=True
@@ -297,7 +350,7 @@ def grandir(c,n,e):
             e["candidature"]="machines" if e["apprentissage"]["technique"]>=e["apprentissage"]["calcul"] else "intendance"
             c.noter(f"{n} souhaite candidater au service {e['candidature']}, à examiner au port.")
 def masse_dependants(c):return sum((SA.corps(c,n) or {}).get("masse_kg",0.) for n in presents(c))
-def masse_grossesses(c):return sum(8.*borne((c.jour-g["debut"])/266)**2 for g in lire(c).get("grossesses",{}).values())
+def masse_grossesses(c):return sum(8.*borne((c.jour-g["debut"])/266)**2*(1+.55*max(0,sum(x.get("vivant",True) for x in g.get("foetus",[{}]))-1)) for g in lire(c).get("grossesses",{}).values())
 def respiration_dependant(c,n):return borne(((SA.corps(c,n) or {}).get("masse_kg",3.3)/70.)**.75,.10,1.2)
 def sommeil_heures(c,n):
     e=enfants(c).get(n)
@@ -311,6 +364,8 @@ def journee(c):
     e["dernier_jour"]=c.jour
     for n,x in list(sorted(presents(c).items())):grandir(c,n,x)
     for g in list(e["grossesses"].values()):gestation(c,g)
+    for n,r in sorted(e["profils"].items()):
+        if n in adultes(c) and not (SA.corps(c,n) or {}).get("decede"):hormones(c,n,r)
     intimite(c)
     e["historique"]=[x for x in e["historique"] if x["type"]!="intimite" or x["jour"]>=c.jour-90]
 def registre(c):return [{"nom":n,"age":round(age(c,e),2),"adulte":bool(e.get("adulte")),"candidature":e.get("candidature")} for n,e in sorted(presents(c).items())]
@@ -339,3 +394,42 @@ def engager(c,nom):
     profil(c,nom)
     c.noter(f"{nom} entre volontairement en service comme matelot.")
     return f"{nom} entre en service."
+
+
+def probabilites_multiples(age_m,g,parite=0):
+    """Ancrage naturel historique (accouchements, utilisé comme proxy de
+    conception). Pas les taux récents gonflés par la PMA. Les triplés et plus
+    sont des ordres de grandeur, non une table démographique exhaustive."""
+    dz=.0051*interpole(age_m,((18,.65),(25,1.),(35,1.8),(39,2.),(45,.7),(50,0.)))
+    dz*=GEN.risque(g,"hyperovulation")*(1+.12*min(4,parite))
+    return {"monozygotes":.004,"dizygotes":min(.035,dz),"triples":min(.001,.00010*(dz/.0051)**2),"quadruples":.000001}
+
+def creer_foetus(c,cle,mere,pere,r,s):
+    from copy import deepcopy
+    am,ap=c.age(adultes(c)[mere]),c.age(adultes(c)[pere])
+    parite=sum(e["parents"][0]==mere for e in enfants(c).values())
+    proba=probabilites_multiples(am,r["genome"],parite)
+    u=_u(c,cle,"multiple")
+    n=1;zy=[0]
+    if u<proba["quadruples"]:n=4;zy=list(range(n))
+    elif u<proba["quadruples"]+proba["triples"]:
+        n=3;zy=[0,0,1] if _u(c,cle,"triple_mixte")<.2 else [0,1,2]
+    elif u<proba["quadruples"]+proba["triples"]+proba["monozygotes"]:n=2;zy=[0,0]
+    elif u<sum(proba.values()):n=2;zy=[0,1]
+    genomes={i:GEN.transmettre(c,r["genome"],s["genome"],cle+":"+str(i),am,ap) for i in set(zy)}
+    retour=[]
+    for i,z in enumerate(zy):
+        # ~2/3 des monozygotes partagent le chorion ; amnios séparé le plus souvent.
+        partage=zy.count(z)>1 and _u(c,cle,z,"chorion")<.70
+        placenta=cle+":placenta:"+str(z if partage else i+10)
+        amnios=placenta if partage and _u(c,cle,z,"amnios")<.02 else cle+":amnios:"+str(i)
+        retour.append({"id":cle if n==1 else cle+"-"+str(i+1),"zygote":cle+":zygote:"+str(z),
+                       "placenta":placenta,"amnios":amnios,"genome":deepcopy(genomes[z]),"croissance":1.,"vivant":True})
+    return retour
+
+def foetus_de(c,g):
+    """Migration des gestations à un seul fœtus déjà sauvegardées."""
+    if "foetus" not in g:
+        GEN.completer(c,g["id"],g["genome"])
+        g["foetus"]=[{"id":g["id"],"zygote":g["id"],"placenta":g["id"],"amnios":g["id"],"genome":g["genome"],"croissance":g["croissance"],"vivant":True}]
+    return g["foetus"]
