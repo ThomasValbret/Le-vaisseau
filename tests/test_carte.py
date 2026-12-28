@@ -26,6 +26,15 @@ class Orbites(unittest.TestCase):
                 self.assertAlmostEqual(R.distance(self.s, a, b, mois), K.distance(a, b, mois), places=2)
         self.assertEqual(R.distance(self.s, "Mars", "Mars", 120), 0)
 
+    def test_la_route_dessinee_est_celle_que_l_on_suit(self):
+        for n in N.en_route(self.s, R.mois_du_jour(self.s, self.c.jour))[:20]:
+            for derive in (0, 0.6, 1):
+                route = {**n, "derive": derive}
+                points = R.dessiner(route, 8)
+                self.assertEqual(len(points), 9)
+                for i, p in enumerate(points):
+                    self.assertLess(dist(p, R.suivre(route, n["depart"] + i * (n["arrivee"] - n["depart"]) / 8)), 2e-4)
+
     def test_chaque_astre_garde_son_orbite(self):
         corps = generer(self.s["graine"])
         for k, x in corps.items():

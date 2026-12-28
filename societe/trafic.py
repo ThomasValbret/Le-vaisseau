@@ -6,6 +6,8 @@ caboteurs et rondes se recalculent à toute date, toujours les mêmes, et n'entr
 Escortes, convois et escadres dépendent de la peur, des moyens et de la politique du moment.
 """
 
+from functools import lru_cache
+from math import dist
 from random import Random
 
 from chantier import histoire as H
@@ -169,11 +171,16 @@ def _aise(s, x):
     return p.get("aisance", 50)
 
 
-def _armateur(s, a, b, genre):
-    """Toujours le même tant qu'il existe : chaque prétendant tire une fois pour toutes son rang sur cette ligne."""
-    region = _region(s, a)
-    ici = [o for o in au(s, region) if org(s, o).genre in COURTS[genre][1]] or list(au(s, region))
-    return max(ici, key=lambda o: (H.tirage(s["graine"], "ligne", a, b, genre, o), o)) if ici else None
+_tirage = lru_cache(maxsize=16384)(H.tirage)        # les mêmes tirages reviennent à chaque regard sur la carte
+
+
+def _armateur(s, a, b, genre, connus):
+    """Toujours le même tant qu'il existe : chaque prétendant tire une fois pour toutes son rang sur cette ligne. connus : les prétendants déjà cherchés."""
+    cle = _region(s, a), genre
+    if cle not in connus:
+        tous = au(s, cle[0])
+        connus[cle] = [o for o in tous if org(s, o).genre in COURTS[genre][1]] or list(tous)
+    return max(connus[cle], key=lambda o: (_tirage(s["graine"], "ligne", a, b, genre, o), o), default=None)
 
 
 def _ouverte(s, m, a, b):
@@ -188,8 +195,9 @@ def _ouverte(s, m, a, b):
 def _voisins(s, mois):
     """[(a, b, distance)] : les lignes courtes. Un lieu habité vise les ports des astres voisins, puis le lieu le plus proche s'il n'y a pas de port."""
     lieux, r = [h for h, y in s["habitats"].items() if not y.get("secret") and y["population"] > 0], []
-    ou = {x: R.position(s, x, mois) for x in {R.astre_de(s, y) for y in (*LIEUX, *lieux)}}
-    ecart = lambda a, b: sum((p - q) ** 2 for p, q in zip(ou[R.astre_de(s, a)], ou[R.astre_de(s, b)])) ** 0.5
+    astres = {x: R.position(s, x, mois) for x in {R.astre_de(s, y) for y in (*LIEUX, *lieux)}}
+    ou = {x: astres[R.astre_de(s, x)] for x in (*LIEUX, *lieux)}
+    ecart = lambda a, b: dist(ou[a], ou[b])
     ports = list(LIEUX)
     for i, a in enumerate(ports):
         r += [(a, b, ecart(a, b)) for b in ports[i + 1:] if ecart(a, b) < F.COURT]
@@ -201,7 +209,7 @@ def _voisins(s, mois):
 
 def lignes(s, m, mois=None):
     """[{genre, a, b, ua, nombre, proprio, quoi}] : ce qui va et vient sans cesse entre lieux voisins."""
-    r, au_mois = [], int(m["mois"] if mois is None else mois)
+    r, connus, au_mois = [], {}, int(m["mois"] if mois is None else mois)
     for a, b, ua in _voisins(s, au_mois):
         poids, ouverte = (_poids(s, a) * _poids(s, b)) ** 0.5, _ouverte(s, m, a, b)
         riche = max(_aise(s, a), _aise(s, b)) / 100
@@ -210,7 +218,7 @@ def lignes(s, m, mois=None):
         combien = {"navette": max(1, round(poids / 2)) if ouverte else 0, "taxi": round(poids * riche / 1.5) if ouverte else 0, "yacht": round(max(0, riche - 0.35) * poids) if ouverte else 0,
                    "cargo": (1 + (poids > 4)) * bool(quoi), "patrouille": round(max(0, peur - 25) / 40) if a in LIEUX else 0}
         for genre, n in combien.items():
-            if n and (o := _armateur(s, a, b, genre)):
+            if n and (o := _armateur(s, a, b, genre, connus)):
                 r.append({"genre": genre, "a": a, "b": b, "ua": ua, "nombre": n, "proprio": o, "quoi": ", ".join(quoi)})
     return r
 
@@ -245,7 +253,7 @@ def courts(s, m, quand):
             id_ = _coque_id(s, l, k)
             if id_ in pris or id_ in s.get("coques", {}):
                 continue
-            n, t = divmod(quand * H.MOIS + H.tirage(s["graine"], id_) % 1000 / 1000 * tour, tour)
+            n, t = divmod(quand * H.MOIS + _tirage(s["graine"], id_) % 1000 / 1000 * tour, tour)
             retour = t >= vol + quai
             t -= (vol + quai) * retour
             if t >= vol:
@@ -255,7 +263,7 @@ def courts(s, m, quand):
             arrivee = depart + vol / H.MOIS
             hasard = Random(f"court|{s['graine']}|{id_}|{int(n)}|{retour}")
             dit = COURTS[l["genre"]][2]
-            nom = f"{NOMS[H.tirage(s['graine'], id_, 'nom') % len(NOMS)]} {2 + H.tirage(s['graine'], id_, 'numero') % 98}"
+            nom = f"{NOMS[_tirage(s['graine'], id_, 'nom') % len(NOMS)]} {2 + _tirage(s['graine'], id_, 'numero') % 98}"
             r.append(tracer(s, {"id": f"{id_}.{int(n)}{'r' if retour else 'a'}", "coque": id_, "nom": nom, "genre": l["genre"], "proprio": l["proprio"], "de": _region(s, a), "vers": _region(s, b), "quais": [a, b],
                       "depart": depart, "arrivee": arrivee, "charge": dit and dit.format(n=hasard.randint(*PLACES.get(l["genre"], (0, 0))), quoi=l["quoi"]), "clandestin": False}))
     return r

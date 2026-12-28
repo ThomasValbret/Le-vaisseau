@@ -132,7 +132,7 @@ def _vu(c, n, quand, nous, oeil):
     de, vers = TR.bouts(s, n) if dit is n else (n["de"], n["annonce"])
     la = N.situer(dit, quand)
     loin = dist(la, nous)
-    return {**{k: dit[k] for k in ("id", "nom", "genre", "proprio", "charge", "de", "vers")}, "trajet": f"{de} vers {vers}", "trace": R.dessiner(dit), "nom_genre": N.GENRES[n["genre"]], "nom_proprio": _nom(s, n["proprio"]), **_xyz(la),
+    return {**{k: dit[k] for k in ("id", "nom", "genre", "proprio", "charge", "de", "vers")}, "trajet": f"{de} vers {vers}", "trace": R.dessiner(dit, 8 if n["genre"] in TR.REGULIERS else 24), "nom_genre": N.GENRES[n["genre"]], "nom_proprio": _nom(s, n["proprio"]), **_xyz(la),
             "vitesse": round(dist(la, N.situer(dit, quand + 0.01 / H.MOIS)) * 100 * KM_S, 1), "distance": round(loin, 4), "delai": round(minutes(loin), 2), "depart": R.jour_du_mois(c.societe, n["depart"]), "arrivee": R.jour_du_mois(c.societe, n["arrivee"]),
             "vu": vu, "fiabilite": 95 if vu == "capteurs" else _parole(c, n["proprio"]), "douteux": n["clandestin"] and vu == "capteurs"}
 
