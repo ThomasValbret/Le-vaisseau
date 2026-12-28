@@ -134,6 +134,39 @@ class Amenager(unittest.TestCase):
 
 
 class Combats(unittest.TestCase):
+    def test_le_temps_reprend_sans_ordre_de_cloture(self):
+        from chantier import horloge as H, branle_bas as BR
+        j = Jeu()
+        j.agir({"type": "ligne", "ligne": "partir"})
+        j._lancer(lambda lire, ecrire: campagne.rencontrer(j.c, "chasseur", lire, ecrire))
+        b = j.b
+        self.assertIsNotNone(b)
+        self.assertFalse(b.flotte)
+        BR.sonner(j.c)
+        b.rendre()
+        t = H.instant(j.c)
+        e = j.avancer_secondes(1)
+        self.assertIsNone(e["refus"])
+        self.assertIsNone(j.b)
+        self.assertEqual(e["mode"], "bord")
+        self.assertEqual(H.instant(j.c), t + 1)
+        self.assertTrue(BR.etat(j.c))
+        nombre = sum("Combat contre un " in texte for _, texte in j.c.journal)
+        self.assertGreater(nombre, 0)
+        self.assertIsNone(j.avancer_secondes(1)["refus"])
+        self.assertEqual(H.instant(j.c), t + 2)
+        self.assertEqual(nombre, sum("Combat contre un " in texte for _, texte in j.c.journal))
+
+    def test_un_calcul_avec_drones_dehors_n_est_pas_restituable(self):
+        from types import SimpleNamespace
+        j = object.__new__(Jeu)
+        j.b = SimpleNamespace(fin="croisement", flotte=[object()], _drones_amarres=False)
+        self.assertFalse(j._calcul_restituable())
+        j.b._drones_amarres = True
+        self.assertTrue(j._calcul_restituable())
+        j.b.fin = None
+        self.assertFalse(j._calcul_restituable())
+
     def test_une_rencontre_se_joue_puis_laisse_ses_traces(self):
         j = Jeu()
         j.agir({"type": "ligne", "ligne": "partir"})

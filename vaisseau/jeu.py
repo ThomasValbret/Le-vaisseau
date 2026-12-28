@@ -184,7 +184,14 @@ class Jeu:
             raise Interdit("Durée impossible.")
         secondes = n if "secondes" in d else n * 60
         if self.b:
-            return self._avancer_bataille(min(secondes, SECONDES_MAX))
+            if self._calcul_restituable():
+                # Le monde reprend sans clic de clôture. Les suites historiques
+                # (dont un éventuel abordage) restent traitées par leur fil.
+                self._restituer_calcul()
+                if self.fil:
+                    return
+            else:
+                return self._avancer_bataille(min(secondes, SECONDES_MAX))
         self._au_calme()
         if self.c.capitaine["nom"] not in self.c.vie["quarts"]["gens"]:
             raise Interdit("Plus personne n'est en vie à bord. Reprenez une sauvegarde ou commencez une autre partie.")
@@ -215,6 +222,24 @@ class Jeu:
     def avancer_secondes(self, secondes):
         """Toutes les vues demandent des secondes au même calendrier sauvegardé."""
         return self.agir({"type": "temps", "secondes": secondes})
+
+    def _calcul_restituable(self):
+        """Transition provisoire : le solveur historique n'a plus de travail
+        rapproché, et aucun drone vivant n'est encore à récupérer."""
+        b = self.b
+        return bool(b and b.fin and (not b.flotte or getattr(b, "_drones_amarres", False)))
+
+    def _restituer_calcul(self):
+        """Rend le contrôle au monde sans avancer sa date ni lever l'alerte.
+        Le fil applique encore les conséquences historiques, une seule fois.
+        """
+        b = self.b
+        if not b or not b.fin:
+            raise Interdit("Le calcul rapproché est encore actif.")
+        if hasattr(b, "solder_drones"):
+            b.solder_drones()
+        self.b = None
+        self._repondre("")
 
     def _avancer_bataille(self, n):
         b = self.b
@@ -520,7 +545,7 @@ class Jeu:
             n = d["n"]
             if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= SECONDES_MAX:
                 raise Interdit("Durée impossible.")
-            self._avancer_bataille(n)
+            self._temps({"secondes": n})
         elif quoi == "forcer":
             b.forcer(d["pupitre"], d["ordre"])
         elif quoi == "valider":
@@ -542,10 +567,8 @@ class Jeu:
         elif quoi == "quitter":
             if not b.fin:
                 raise Interdit("On ne quitte pas un combat.")
-            if hasattr(b, "solder_drones"):
-                b.solder_drones()
-            self.b = None
-            self._repondre("")
+            # Compatibilité des anciens clients et abandon explicitement choisi.
+            self._restituer_calcul()
         else:
             raise Interdit("Demande inconnue.")
 

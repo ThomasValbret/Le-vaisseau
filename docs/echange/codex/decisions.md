@@ -32,6 +32,8 @@
 | X-D31 | Une seule date de simulation ; les calendriers locaux sont des lectures de cette date, les minuteurs et durées des objets des échéances dans le même temps. Supprimer le compteur mutable de Bataille en carrière et confier les trajectoires et projectiles au registre commun. | Mandat explicite du 28 décembre ; précise X-D26 et X-D29 |
 | X-D32 | Seul le capitaine libère ou change une affectation de combat. La relève est effective après arrivée réelle du remplaçant ; la clôture du combat/exercice ou l'horaire ne libèrent rien. Exceptions de service et d'urgence : médecin qui intervient sur place, réparateur indispensable, secours ; absence temporaire avec retour à l'affectation, pupitre vacant tant que non tenu. Incapacité physique constatée et décès ne valent pas présence. | Mandat explicite du 28 décembre ; précise X-D30. |
 
+| X-D33 | Le combat est une interaction émergente et non un état global du jeu. Supprimer la clôture obligatoire et, à terme, l'instance de bataille en carrière. Cessation des hostilités, perte de contact, levée des postes et choix de vue sont indépendants. | Confirmation explicite du responsable, 28 décembre ; précise X-D26, X-D31 et X-D32. |
+
 ## Contraintes observées dans le jeu
 
 | N° | Contrainte |
