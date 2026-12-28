@@ -1,6 +1,8 @@
 """Scénarios de playtest. Ils préparent un état réel du moteur, sans second simulateur."""
 
 from chantier import infirmerie as INF
+from chantier import medecine_bord as MB
+from chantier import sante as SA
 from chantier import objets_bord as OB
 from chantier import quarts as Q
 from chantier.vaisseau import Interdit
@@ -34,7 +36,7 @@ SCENARIOS = {
     },
     "medical": {
         "nom": "Gestion médicale",
-        "texte": "Un membre d'équipage est blessé. Ouvrez Équipage : l'infirmerie place le patient, et le médecin fait sa tournée.",
+        "texte": "Un membre d'équipage est blessé. Cet exercice commence après sa visite médicale : avec son consentement, le médecin vous a transmis un rapport. Ouvrez Équipage pour organiser la suite des soins.",
         "graine": "parole",
     },
     "repas": {
@@ -54,7 +56,7 @@ SCENARIOS = {
     },
     "escorte": {
         "nom": "Qui est qui",
-        "texte": "Laissez passer une minute. Un vaisseau coupe la trajectoire, un autre passait. Votre escorte est là ; les deux autres échos ne sont que des lettres : panneau Liaisons.",
+        "texte": "Laissez passer une minute. Un chasseur coupe la trajectoire, votre escorte est là, et un marchand passait. Sur la carte, chaque écho n'est qu'une lettre : panneau Liaisons.",
         "graine": "parole",
     },
     "abordage": {
@@ -141,13 +143,21 @@ def appliquer(jeu, nom):
         jeu.evenements.append({"type": "vide", "texte": "Dépressurisation près de l'infirmerie.", "qui": None, "case": [10, 8], "pause": True})
     elif nom == "medical":
         nom_b = next(iter(c.equipage))
-        c.equipage[nom_b]["repos"] = c.jour + 3
+        INF.marquer(c, nom_b, 3)
         INF.placer(c, Q.Plan(c))
+        # État préparé de cet exercice seulement : une vraie visite précède
+        # le rapport consenti. Les parties ordinaires ne reçoivent rien.
+        medecin = next(n for n, f in c.equipage.items()
+                       if f["specialite"] == "medecine" and n != nom_b)
+        INF.soigner(c, medecin, nom_b, medicament=False)
+        SA.consentir(c, nom_b, "commandement")
+        rapport = MB.demander_rapport(c)
+        c.noter(f"{rapport['source']} vous a transmis, avec son consentement, le rapport de {nom_b} après sa visite médicale.")
         c.noter(f"{nom_b} est blessé·e et doit être soigné·e.")
         jeu.evenements.append({"type": "blesse", "texte": f"{nom_b} est blessé·e ou malade.", "qui": nom_b, "case": None, "pause": True})
     elif nom in ("combat", "escorte", "abordage"):
         q = c.vie["quarts"]
         q["rencontre"] = ["corsaire" if nom == "abordage" else "chasseur", c.jour]
         if nom == "escorte":
-            q["rencontre"].append({"allies": ("escorteur", "escorteur"), "neutres": ("marchand",), "su": "poursuivant"})
+            q["rencontre"].append({"allies": ("escorteur", "escorteur"), "neutres": ("marchand",)})
         jeu.evenements.append({"type": "combat", "texte": "Un vaisseau coupe notre trajectoire.", "qui": None, "case": None, "pause": True})
