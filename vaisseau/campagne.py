@@ -1,6 +1,7 @@
 """La carrière du chantier, avec de rares combats en route dont les traces restent."""
 
 from chantier import bord3d as B3
+from chantier import branle_bas as BR
 from chantier import liaisons as CO
 from chantier import contenu as C
 from chantier import detours as DT
@@ -12,6 +13,7 @@ from chantier import sante as SANTE
 from chantier import travaux as T
 from chantier import machines as M
 from chantier import propulsions as PR
+from chantier import quarts as Q
 from chantier.histoire import tirage
 from chantier.vaisseau import contact
 from chantier.interface import AIDE, ecran_etat, ecran_mission, ecran_plan, executer
@@ -29,6 +31,7 @@ from .abordage import BUTS, Abordage, jouer_abordage
 from .assaut import mener
 from .batiments import gabarit, inconnu
 from .combat import Combat, jouer_combat
+from . import exercices as EX
 from .escadrille import embarques
 from .espace import Bataille, armes_du_bord
 from .missiles import apres_combat
@@ -51,7 +54,15 @@ ISSUES = {"rupture": "l'adversaire renonce", "detruit": "l'adversaire est détru
           "croisement": "les trajectoires s'écartent", "treve": "cessez-le-feu", "reddition": "vous vous rendez", "perdu": "le vaisseau est désemparé"}
 
 
-def engager(c, adversaire, lire=None, **mission):
+def engager(c, adversaire, lire=None, surprise=False, **mission):
+    """Le combat, et chacun là où il se trouve quand il commence : voir chantier/branle_bas.py. surprise : personne n'a donné l'alerte avant le premier tir."""
+    combat = _dresser(c, adversaire, lire, **mission)
+    if hasattr(combat, "gagner_les_postes"):
+        combat.gagner_les_postes(BR.retards(c, surprise))
+    return combat
+
+
+def _dresser(c, adversaire, lire=None, **mission):
     """Le combat du vaisseau tel qu'il est : ses tuiles, son équipage, ses technologies.
 
     lire : si elle sait montrer un combat spatial (voir jeu.py), il se joue en temps réel ; sinon, par tableaux.
@@ -573,7 +584,7 @@ def rencontrer(c, adversaire, lire=input, ecrire=print, avec=None):
     if vu and isinstance(adversaire, dict):
         devine = ID.pourquoi(adversaire["sorte"], adversaire["raison"]) if adversaire["connu"] else None
         ecrire(f"Pourquoi nous ? Sans doute parce que : {devine}." if devine else "Pourquoi nous ? Personne ne le sait.")
-    combat = engager(c, lui, lire, autres=autres, **avec)
+    combat = engager(c, lui, lire, autres=autres, surprise=not vu, **avec)
     _livrer(c, combat, lire, ecrire)
     if isinstance(adversaire, dict) and not adversaire["connu"] and combat.fin != "perdu":
         _nommer(c, combat, adversaire)
@@ -584,6 +595,13 @@ def rencontrer(c, adversaire, lire=input, ecrire=print, avec=None):
 
 def tour(c, ligne, lire=input, ecrire=print):
     """Une commande de la carrière, avec le combat que provoque un départ ou un choix de mission."""
+    if ligne.split()[:1] == ["manoeuvres"]:
+        if len(ligne.split()) > 1:
+            Q.activer(c)
+            EX.mener(c, ligne.split()[1], lire, ecrire)
+        else:
+            ecrire(EX.AIDE)
+        return c, True
     choix = objectif(c, ligne)
     if choix and choix["combat"] == "assaut":
         assaillir(c, choix, lire, ecrire)

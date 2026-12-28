@@ -12,6 +12,7 @@ from pathlib import Path
 from queue import Queue
 from threading import Lock, Thread
 
+from chantier import branle_bas as BR
 from chantier import bord3d as B3
 from chantier import plan3d as P3
 from chantier import acceleration as AC
@@ -52,6 +53,7 @@ from objets.drones import Refus
 from societe import arsenal as SA
 
 from . import arsenal, escadrille, espace, missiles, ondes, passerelle, quai, scenarios
+from . import exercices as EX
 from .abordage import DUREE
 from .approche import Approche, Pourparlers
 from .assaut import QUESTIONS, Assaut
@@ -401,6 +403,12 @@ class Jeu:
             ordre = d["ordre"] if d["ordre"].get("quoi") != "rassembler" else {"quoi": "aller", "case": c.vie["quarts"]["gens"][c.capitaine["nom"]]["case"]}
             noms = Q.ordonner_a_tous(c, ordre, poste, bool(d.get("ensuite")))
             self._ecrire((f"{c.postes[poste]} transmet : " if poste else "À tout le bord : ") + dire_ordre(ordre).lower() + ". " + (", ".join(noms) if poste else f"{len(noms)} personnes obéissent") + ".")
+        elif quoi == "postes":
+            self._ecrire(BR.commande(c, "branlebas", ["sonner" if d.get("tenir", True) else "rompre"]))
+        elif quoi == "manoeuvres":
+            if raison := EX.refus(c, d.get("contre")):
+                raise Interdit(raison)
+            self._lancer(lambda lire, ecrire: EX.mener(c, d["contre"], lire, ecrire))
         elif quoi == "compter":
             self._ecrire(VI.compter(c))
         elif quoi == "marge":
@@ -548,7 +556,7 @@ class Jeu:
              "gens": [self._personne(n, {p: C.POSTES[p]["nom"] for p, x in noms.items() if x == n}, vu["gens"][n], lieux) for n in q["gens"]],
              "travail": [{k: v for k, v in t.items() if k != "retard"} | {"retard": t["retard"] > 25} for t in Q.tableau(c)] if m else [], "rythme": c.vie["rythme"],
              "quarts": {k: f"{k}, lever à {v // 60} h" for k, v in Q.QUARTS.items()}, "taches": {k: t["nom"] for k, t in V.TACHES.items() if k in V.besoins(c)},
-             "infirmerie": INF.vue(c, plan), "objets": self._objets(plan, vu), "cameras": self._cameras(vu, lieux), "officiers": [{"poste": p, "titre": C.POSTES[p]["nom"], "nom": n, "gens": len(Q.service(c, p))} for p, n in noms.items() if n in c.equipage], "besoins": self._besoins(), "elan": self._elan(),
+             "infirmerie": INF.vue(c, plan), "postes": {**BR.vue(c), "exercices": EX.vue(c)}, "objets": self._objets(plan, vu), "cameras": self._cameras(vu, lieux), "officiers": [{"poste": p, "titre": C.POSTES[p]["nom"], "nom": n, "gens": len(Q.service(c, p))} for p, n in noms.items() if n in c.equipage], "besoins": self._besoins(), "elan": self._elan(),
              "bord3d": B3.vue(c, {n for n, vu_g in vu["gens"].items() if vu_g is None or n == c.capitaine["nom"]},
                               {tuple(p) for case in (*vu["cases"], *vu["formes"]) if (p := B3.case_volume(c, case)) is not None}),
              "journal": [f"Jour {j} : {t}" for j, t in c.journal[-40:]], "choix": espace.choix()}
@@ -683,7 +691,7 @@ def _phase(p, f):
 def dire_ordre(o):
     x = tuple(o.get("case", ()))
     return {"aller": f"aller en {x}", "reparer": f"réparer en {x}", "bidouiller": f"bidouiller en {x}", "inspecter": f"inspecter en {x}", "tache": "faire : " + V.TACHES[o["tache"]]["nom"].lower() if o["quoi"] == "tache" else "",
-            "soigner": f"soigner {o.get('cible')}", "eteindre": "éteindre le feu", "ranger": "ranger" + (f" en {x}" if x else " ce qui traîne"), "porter": f"porter {o.get('cible')}", "parler": f"parler à {o.get('cible')}", "etudier": "étudier", "repos": "se reposer"}[o["quoi"]].replace("(", "").replace(")", "")
+            "soigner": f"soigner {o.get('cible')}", "eteindre": "éteindre le feu", "poste": "gagner son poste de combat" + (f", {o['poste']}" if o.get("poste") else ""), "ranger": "ranger" + (f" en {x}" if x else " ce qui traîne"), "porter": f"porter {o.get('cible')}", "parler": f"parler à {o.get('cible')}", "etudier": "étudier", "repos": "se reposer"}[o["quoi"]].replace("(", "").replace(")", "")
 
 
 def vue_scene(a):

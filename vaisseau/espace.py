@@ -384,13 +384,42 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         self.reflexion = {k: 5 + i for i, k in enumerate(PUPITRES)}
         self.nommes = None if noms is None else set(noms.values())   # les officiers ; None : on n'en sait rien, chacun décide
         self.postes = self._armer_pupitres(noms or {})
+        self.prise = {}                              # {pupitre: seconde où celui qui le tient y arrive}, voir gagner_les_postes
         self._placer_veilleurs()
         self.modes = {k: m if m != "officier" or self.delegue(k) else "ia" if self.ia_sait(k) else "valider" for k, m in DEFAUT.items()}
         self._tirees = 0
         self.conduite_ia = {"mode": "proteger", "epargner": True, "delai": CO.DELAI, **(bord.get("conduite") or {})}
         self.coupee = False                          # la liaison avec les drones ; coupée, ils suivent leur conduite
         self.passes = {}                             # points de vie des réparations entamées
-        self._noter("Branle-bas. Chacun gagne son poste : " + ", ".join(f"{PUPITRES[k]['nom'].lower()}, {self.p.nom(u)}" for k, u in self.postes.items() if u) + ".")
+        self._annoncer_les_postes()
+
+    def _annoncer_les_postes(self):
+        loin = lambda k: f", dans {self.prise[k] - self.t} s" if self.t < self.prise.get(k, 0) else ""
+        self._noter("Branle-bas. Chacun gagne son poste : " + ", ".join(f"{PUPITRES[k]['nom'].lower()}, {self.p.nom(u)}{loin(k)}" for k, u in self.postes.items() if u) + ".")
+
+    def gagner_les_postes(self, retards):
+        """retards : {pupitre: (nom, secondes)}. Le combat commence là où sont les gens : jusqu'à ce que quelqu'un y arrive, un pupitre est vide, ou l'IA le garde si elle en est capable."""
+        uids = {self.p.nom(u): u for u in self.p.vivants()}
+        siens = {k: uids[nom] for k, (nom, _) in retards.items() if k in PUPITRES and nom in uids}
+        if not siens:
+            return
+        self.prise = {k: self.t + retards[k][1] for k in siens if retards[k][1] > 0}
+        self.postes = siens
+        for k in PUPITRES:                           # un pupitre que personne ne rejoint va au meilleur de ceux qui restent
+            self.postes.setdefault(k, None)
+            libres = [u for u in self.p.vivants() if u not in self.postes.values()]
+            if not self.postes[k] and libres:
+                self.postes[k] = max(libres, key=lambda u: self.p.efficacite(u, PUPITRES[k]["competence"]))
+        self.modes = {k: m if m != "officier" or self.delegue(k) else "ia" if self.ia_sait(k) else "valider" for k, m in DEFAUT.items()}
+        for x in self.appareils:
+            x["qui"] = None
+        self._placer_veilleurs()
+        self.journal = [x for x in self.journal if not x[1].startswith("Branle-bas")]
+        self._annoncer_les_postes()
+
+    def vide(self, k):
+        """Personne n'est encore à ce pupitre, et l'IA ne sait pas le garder."""
+        return self.t < self.prise.get(k, 0) and not self.ia_sait(k)
 
     def _dresser(self, f, lieu):
         """Met en place celui dont on parle, d'après sa fiche."""
@@ -437,6 +466,8 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         """Ce que vaut celui qui tient ce pupitre, sur 1000."""
         if self.modes[k] == "ia" and self.ia_active():
             return IAS[self.ia]["competence"]
+        if self.t < self.prise.get(k, 0):
+            return IAS[self.ia]["competence"] if self.ia_sait(k) else 100
         u = self.postes.get(k)
         if not u or self.p.equipage[u]["sante"] <= 0:
             return 100
@@ -454,6 +485,8 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         if ancien:
             self.postes[ancien] = self.postes[k]
         self.postes[k] = uid
+        if self.t < self.prise.get(k, 0):            # il est plus près, ou il marche encore
+            self.prise[k] = max(self.t + 30, self.prise.get(ancien, 0))
         for x in {k, ancien} & set(PUPITRES):
             if self.modes[x] == "officier" and not self.delegue(x):
                 self.modes[x] = "valider"
@@ -482,6 +515,8 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         """Un ordre direct du capitaine. L'officier s'y tient une minute avant de reprendre la main."""
         self._en_cours()
         self._present()
+        if self.vide(pupitre):
+            raise OrdreInvalide(f"Personne n'est encore à ce pupitre. {self._qui(pupitre)} y sera dans {self.prise[pupitre] - self.t} s.")
         self._appliquer(pupitre, ordre)
         self.force[pupitre] = self.t + (SILENCE if "silence" in ordre else GARDE)
         self.propositions = [p for p in self.propositions if p["pupitre"] != pupitre]
@@ -885,7 +920,9 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
                 self.modes[k] = mode = "officier" if self.delegue(k) else "valider"
                 self.reflexion[k] = self.t + 25
                 self._noter(f"L'IA ne répond plus. {self._qui(k)} reprend : {PUPITRES[k]['nom'].lower()}.")
-            if mode == "capitaine" or self.t < self.reflexion[k] or self.t < self.force.get(k, -1):
+            if self.t == self.prise.get(k):
+                self._noter(f"{self._qui(k)} est à son pupitre : {PUPITRES[k]['nom'].lower()}.")
+            if mode == "capitaine" or self.vide(k) or self.t < self.reflexion[k] or self.t < self.force.get(k, -1):
                 continue
             aise = self.aisance(k)
             self.reflexion[k] = self.t + (1 if mode == "ia" else 4 + (ECHELLE - aise) // 60)
@@ -1330,6 +1367,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
             self._noter(f"{self.p.nom(uid)} est touché·e" + (" de plein fouet : mort·e sur le coup." if direct else f" : santé {pct(q['sante'])}." if q["sante"] else " : mort·e."))
             k = next((k for k, u in self.postes.items() if u == uid), None)
             if k and q["sante"] < 300:
+                self.prise.pop(k, None)
                 self.postes[k] = None
                 self.postes = {**self.postes, k: self._armer_pupitres({}).get(k) if len(vivants) > len(PUPITRES) else None}
                 libres = [u for u in self.p.vivants() if u not in self.postes.values()]
@@ -1583,6 +1621,8 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
             d = self.nous.distance(self.cible())
             return {"contre": self._a.id if self._a is not self.vise else None, "distance": round(d), "chance": self._chance_monture(a, d) if d < a["portee"] else 0}
 
+    exercice = False                                 # charges inertes, sur une copie du bord : voir exercices.py
+
     def tableau(self):
         """Tout ce qu'une page montre, et rien que les capteurs ne sachent."""
         lui, su = self.cible(), self._reconnu(self._a)
@@ -1624,7 +1664,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
             "electronique": {"actif": self.actif, "brouiller": self.brouiller, "piratage": self.ordres["piratage"], "intrusion": self.intrusion, "possible": self.cyber != "aucun", "cyber": CYBERS[self.cyber]["nom"]},
             "machines": {"chaleur": self.chaleur, "produite": produite, "evacuee": evacuee, "radiateurs": self.ordres["radiateurs"], "arraches": ECHELLE - self.radiateurs, "bouclier": self.ordres["bouclier"], "a_bouclier": self.bouclier, "reparer": self.ordres["reparer"]},
             "modules": [{"cle": k, "nom": n, "etat": self.p.modules[k]} for k, n in S.MODULES.items()], "cargos": [self.cargos, self.escorte],
-            "pupitres": [{"cle": k, "nom": f["nom"], "qui": self._qui(k), "uid": self.postes.get(k), "mode": self.modes[k], "officier": self.delegue(k), "aisance": self.aisance(k), "ia": self.ia_sait(k), "force": max(0, self.force.get(k, 0) - self.t)} for k, f in PUPITRES.items()],
+            "exercice": self.exercice, "pupitres": [{"cle": k, "nom": f["nom"], "qui": self._qui(k), "uid": self.postes.get(k), "mode": self.modes[k], "officier": self.delegue(k), "aisance": self.aisance(k), "ia": self.ia_sait(k), "force": max(0, self.force.get(k, 0) - self.t), "arrive": max(0, self.prise.get(k, 0) - self.t)} for k, f in PUPITRES.items()],
             "gens": [{"uid": u, "nom": q["nom"], "metier": q["role"], "valide": q["sante"] > 0, "sante": q["sante"]} for u, q in self.p.equipage.items()],
             "propositions": self.propositions, "ia": {"nom": IAS[self.ia]["nom"], "competence": IAS[self.ia]["competence"], "muette": self.ia_muette}, "retour": self.retour() if self.fin else None}
 
