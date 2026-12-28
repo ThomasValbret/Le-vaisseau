@@ -1,0 +1,52 @@
+name: Publication contrôlée — objets en vol
+on:
+  push:
+    branches: [codex/outillage-raccords-20261228]
+    paths: [.github/workflows/publier-items.yml]
+permissions:
+  contents: write
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Vérifier le transport, le parent et l'arbre exact
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import base64, gzip, hashlib, subprocess
+          from pathlib import Path
+          commit = '726d72ad529d3ac973d7f4d3cd23e3eb9a3d5d9a'
+          transport = b''.join(subprocess.check_output(['git', 'show', f'{commit}:.github/patches/items-en-vol.{i}.b64']) for i in range(1, 5))
+          brut = gzip.decompress(base64.b64decode(transport, validate=True))
+          assert hashlib.sha256(brut).hexdigest() == 'a179c4fc685a1e8a7ade7e8cdc1769d0f430158840824e2d3f56d6ed77f28d18', 'Transport différent du patch validé'
+          Path('/tmp/items-en-vol.patch').write_bytes(brut)
+          print('Patch vérifié :', len(brut), 'octets')
+          PY
+          git switch --detach b917025841dce605745fb37e6c7a9abea7318d95
+          git apply --check /tmp/items-en-vol.patch
+          git apply --index /tmp/items-en-vol.patch
+          test "$(git write-tree)" = '26cec22026cfc3f671794b55d2943d6801eca5a9'
+          git diff --cached --check
+      - name: Vérifier les objets persistants sous Python 3.11
+        run: |
+          python -m compileall -q chantier vaisseau tests
+          python -m unittest -v tests.test_objets_vol_persistants tests.test_salves_monde
+      - name: Publier seulement la branche de travail autorisée
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git write-tree)" = '26cec22026cfc3f671794b55d2943d6801eca5a9'
+          test "$(git ls-remote origin refs/heads/codex/items-en-vol-20261228 | cut -f1)" = 'b917025841dce605745fb37e6c7a9abea7318d95'
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Objets en vol : leurres persistants, caractéristiques réalisées et pas mondial unique'
+          git push origin HEAD:refs/heads/codex/items-en-vol-20261228
+          git log -1 --format='Commit publié : %H%nArbre testé : %T'
