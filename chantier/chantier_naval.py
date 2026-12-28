@@ -16,14 +16,17 @@ from technologies.monde import DIFFUSION
 from . import contenu as C
 from . import flotte as F
 
-EQUIPAGE = {"cargo": 16, "passagers": 24, "patrouille": 42, "rodeur": 30}   # pour une taille de 1 et une automatisation moyenne
-POUSSEE = {"cargo": .004, "passagers": .0045, "patrouille": .006, "rodeur": .0066}   # m/s²
+EQUIPAGE = {"cargo": 16, "passagers": 24, "patrouille": 42, "rodeur": 30, "navette": 8, "taxi": 4, "yacht": 12}   # pour une taille de 1 et une automatisation moyenne
+POUSSEE = {"cargo": .004, "passagers": .0045, "patrouille": .006, "rodeur": .0066, "navette": .005, "taxi": .006, "yacht": .006}   # m/s²
 # Ce que l'on monte d'abord quand la place d'armes est comptée ; la liste recommence une fois épuisée.
 RATELIER = {
     "cargo": ("lance_leurres", "antimissile", "arme"),
     "passagers": ("lance_leurres", "antimissile", "antimissile"),
     "patrouille": ("antimissile", "arme", "lance_missiles", "antimissile", "hangar", "lance_leurres"),
     "rodeur": ("arme", "lance_missiles", "arme", "antimissile", "lance_leurres", "hangar"),
+    "navette": ("lance_leurres", "antimissile"),
+    "taxi": ("lance_leurres",),
+    "yacht": ("lance_leurres", "antimissile", "arme"),
 }
 CHOCS = {"repousse": 1, "pille": 3, "accrochage": 2, "attaque": 1, "capture": 3, "parole": 2}   # tuiles de coque marquées par chaque combat
 MEMOIRE = 24                       # vaisseaux entiers gardés sous la main
@@ -48,7 +51,7 @@ def cahier(coque, savoirs):
     sait = lambda tuile: C.TUILES[tuile].get("techno") in (None, *savoirs)
     seul = Q.axe(coque, "automatisation") >= Q.SEUL
     gens = 0 if seul else max(4, round(EQUIPAGE[metier] * taille * (1.4 - .9 * a["automatisation"])))
-    cabines = 0 if seul else round(18 * taille) if metier == "passagers" else round(3 * a["confort"] * taille)
+    cabines = 0 if seul else round({"passagers": 18, "navette": 10, "yacht": 12, "taxi": 4}[metier] * taille) if metier in Q.VOYAGEURS else round(3 * a["confort"] * taille)
     bord = gens + cabines
     n = {"cabine": cabines, "capteur": Q.capteurs(coque), "automate": ceil(4 * a["automatisation"] * taille) if a["automatisation"] > .3 else 0,
          "soute": {"cargo": round(14 * taille), "rodeur": round(5 * taille)}.get(metier, 0), "atelier": round((2 * a["endurance"] + a["automatisation"]) * taille), "archive": 1,

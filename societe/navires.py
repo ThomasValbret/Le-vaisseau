@@ -2,7 +2,8 @@
 
 Un navire part à une date, vise l'endroit où son port sera, et disparaît de la liste une fois arrivé.
 Chaque voyage est fait par une coque de coques.py, qui garde son nom, son histoire et ses cicatrices d'un voyage à l'autre.
-Les comptes du monde restent ceux de reseau.py : une cargaison y est livrée le mois de son départ, le voyage ne fait que la montrer.
+Les comptes entre régions restent ceux de reseau.py : une cargaison y est livrée le mois de son départ, le voyage ne fait que la montrer.
+Celles qui ravitaillent un lieu habité comptent vraiment : perdues, elles lui manquent. Voir trafic.py, qui ajoute aussi escortes et convois.
 """
 
 from random import Random
@@ -11,11 +12,12 @@ from chantier import histoire as H
 
 from . import coques as Q
 from . import orbites as R
+from . import trafic as TR
 from .catalogue import BESOINS, LIEUX, au, jours, org
 
 NOMS = ("Aubaine", "Bon-Retour", "Constance", "Demi-Tour", "Embellie", "Fidèle", "Grande-Ourse", "Hirondelle", "Indulgence", "Juste-Prix", "Kermesse", "Longue-Vue", "Marraine", "Nonchalante", "Obstinée", "Patiente",
         "Quatre-Vents", "Revenante", "Sans-Souci", "Tenace", "Une-Fois", "Vieille-Dame", "Wagon-Lit", "Yeux-Ouverts", "Zélée", "Bonne-Mère", "Clandestine", "Dernière-Chance", "Étourdie", "Fringale")
-GENRES = {"cargo": "cargo", "passagers": "paquebot", "exil": "convoi de réfugiés", "patrouille": "patrouille", "rodeur": "vaisseau de course"}
+GENRES = {"cargo": "cargo", "passagers": "paquebot", "exil": "convoi de réfugiés", "patrouille": "patrouille", "rodeur": "vaisseau de course", "navette": "navette", "taxi": "taxi", "yacht": "yacht"}
 DISCRETS = ("patrouille", "rodeur")   # sans transpondeur
 FOULE = 0.4       # milliers de voyageurs du mois à partir desquels un paquebot se remarque
 MENACE = 45       # hostilité au-delà de laquelle on envoie des patrouilles
@@ -24,10 +26,18 @@ ALLURE = {"cargo": 1.0, "passagers": 0.8, "exil": 1.2, "patrouille": 0.6, "rodeu
 
 def _lancer(s, r, genre, proprio, de, vers, mois, **plus):
     depart = mois + r.random()
-    v = R.rendez_vous(s, de, vers, depart, lambda ua: jours(ua) * ALLURE[genre])
+    v = R.rendez_vous(s, *plus.get("quais", (de, vers)), depart, lambda ua: jours(ua) * ALLURE[genre])
     s["numero"] = s.get("numero", 0) + 1
     return {"id": f"n{s['numero']}", "nom": f"{r.choice(NOMS)} {r.randint(2, 99)}", "genre": genre, "proprio": proprio, "de": de, "vers": vers, "depart": round(depart, 4), "arrivee": round(v["arrivee"], 4),
-            "trace": [[round(x, 5) for x in p] for p in v["trace"]], "elans": [[round(x, 5) for x in p] for p in v["elans"]], "charge": None, "clandestin": False, **plus}
+            "charge": None, "clandestin": False, **plus}
+
+
+def tracer(s, n):
+    """Le navire avec sa trace et ses élans. Ils se déduisent de ses bouts et de ses dates : les garder doublerait la place qu'il prend."""
+    if "trace" in n:                    # une partie d'avant, ou une route que l'on a déplacée
+        return n
+    a, b = n.get("quais", (n["de"], n["vers"]))
+    return {**n, "trace": [list(p) for p in R.tracer(R.position(s, a, n["depart"]), R.position(s, b, n["arrivee"]))[1]], "elans": [R.vitesse(s, a, n["depart"]), R.vitesse(s, b, n["arrivee"])]}
 
 
 def _partants(s, m, mois):
@@ -52,7 +62,9 @@ def _partants(s, m, mois):
         if n > MENACE:
             f, g = cle.split("|")[::r.choice((1, -1))]
             liste.append(_lancer(s, r, "patrouille", s["pouvoir"][f], H.LIEU[f], H.LIEU[g], mois))
-    return liste + _rodeurs(s, m, mois)
+    lancer = lambda genre, proprio, de, vers, **plus: _lancer(s, r, genre, proprio, de, vers, mois, **plus)
+    liste += TR.partants(s, m, mois, lancer) + _rodeurs(s, m, mois)
+    return liste + TR.grouper(s, m, r, liste, lancer)
 
 
 def _rodeurs(s, m, mois):
@@ -108,11 +120,22 @@ def avancer(s, m):
 
 
 def en_route(s, mois):
-    return [n for n in s.get("navires", ()) if n["depart"] <= mois < n["arrivee"]]
+    return [tracer(s, n) for n in s.get("navires", ()) if n["depart"] <= mois < n["arrivee"]]
+
+
+def voyage(s, coque):
+    """Le voyage en cours de cette coque, tel que en_route le donne, ou None."""
+    n = next((n for n in s.get("navires", ()) if n.get("coque") == coque), None)
+    return n and tracer(s, n)
+
+
+def au_registre(s, n):
+    """Ce même navire dans le registre : en_route ne rend que des copies, et ce que l'on y écrirait serait perdu. None s'il n'y est pas."""
+    return next((x for x in s.get("navires", ()) if x["id"] == n["id"]), None)
 
 
 def situer(n, mois):
-    """(x, y, z) d'un navire à une date. Avant le départ et après l'arrivée, il est au bout de sa route.
+    """(x, y, z) d'un navire de en_route à une date. Avant le départ et après l'arrivée, il est au bout de sa route.
 
     deviation : il l'a quittée pour aller couper celle d'un autre, voir chantier/approches.py. Il tombe alors autour du Soleil avec l'élan qu'il a pris, puis regagne sa route peu à peu."""
     ici, x = R.suivre(n, mois), n.get("deviation")

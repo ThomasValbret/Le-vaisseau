@@ -72,11 +72,13 @@ class Approches(unittest.TestCase):
         c, s, ici = self.c, self.c.societe, R.mois_du_jour(self.c.societe, self.c.jour)
         avant = N.situer(self.n, ici)
         self.assertEqual(self.venir(), "approche")
-        p = AP.poursuite(c)
+        p, self.n = AP.poursuite(c), N.voyage(s, self.q["id"])          # le registre a gardé sa nouvelle route
         self.assertLess(dist(avant, N.situer(self.n, ici + 1e-6)), 1e-4)
         self.assertLess(dist(N.situer(self.n, R.mois_du_jour(s, p["arrive"])), CA.notre_position(c, p["arrive"] - c.jour)), 1e-3)
         self.assertLess(dist(N.situer(self.n, self.n["arrivee"] - 1e-6), R.suivre(self.n, self.n["arrivee"])), 1e-3, "ensuite il regagne son port")
         json.dumps([c.vie, self.n])
+        AP._lacher(c, self.n)
+        self.assertLess(N.voyage(s, self.q["id"])["deviation"]["jusque"], R.mois_du_jour(s, p["arrive"]))
 
     def test_des_moteurs_trop_faibles_et_il_renonce(self):
         with patch.object(AP, "moteurs", lambda v: [(1e-7, 1.0)]):

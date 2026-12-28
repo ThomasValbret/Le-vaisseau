@@ -26,6 +26,15 @@ class Orbites(unittest.TestCase):
                 self.assertAlmostEqual(R.distance(self.s, a, b, mois), K.distance(a, b, mois), places=2)
         self.assertEqual(R.distance(self.s, "Mars", "Mars", 120), 0)
 
+    def test_la_route_dessinee_est_celle_que_l_on_suit(self):
+        for n in N.en_route(self.s, R.mois_du_jour(self.s, self.c.jour))[:20]:
+            for derive in (0, 0.6, 1):
+                route = {**n, "derive": derive}
+                points = R.dessiner(route, 8)
+                self.assertEqual(len(points), 9)
+                for i, p in enumerate(points):
+                    self.assertLess(dist(p, R.suivre(route, n["depart"] + i * (n["arrivee"] - n["depart"]) / 8)), 2e-4)
+
     def test_chaque_astre_garde_son_orbite(self):
         corps = generer(self.s["graine"])
         for k, x in corps.items():
@@ -126,6 +135,10 @@ class Carte(unittest.TestCase):
         self.c = Carriere("carte")
         self.s = self.c.societe
 
+    def _vus(self):
+        """Notre navire tel qu'on le voit, sans les navettes et les rondes des lignes courtes."""
+        return [n for n in CA.carte(self.c)["navires"] if n["id"] == "x"]
+
     def _navire(self, **plus):
         n = {"id": "x", "nom": "X", "genre": "cargo", "proprio": next(iter(self.s["orgs"])), "de": "Mars", "vers": "Ceinture", "depart": H.MOIS_DE_DEPART - 1.0, "arrivee": H.MOIS_DE_DEPART + 2.0, "charge": None, "clandestin": False}
         n |= plus
@@ -156,20 +169,20 @@ class Carte(unittest.TestCase):
 
     def test_une_patrouille_ne_se_montre_que_de_pres_ou_a_ses_amis(self):
         n = self._navire(genre="patrouille")
-        self.assertEqual(CA.carte(self.c)["navires"], [])
+        self.assertEqual(self._vus(), [])
         self.c.contacts[n["proprio"]] = 40
-        self.assertEqual(CA.carte(self.c)["navires"][0]["vu"], "allié")
+        self.assertEqual(self._vus()[0]["vu"], "allié")
         self.c.contacts[n["proprio"]] = 0
         n["trace"], n["elans"] = [list(R.position(self.s, "Terre", H.MOIS_DE_DEPART))] * 3, [[0, 0, 0], [0, 0, 0]]
-        self.assertEqual(CA.carte(self.c)["navires"][0]["vu"], "capteurs")
+        self.assertEqual(self._vus()[0]["vu"], "capteurs")
 
     def test_un_contrebandier_ment(self):
         n = self._navire(clandestin=True, annonce="Vénus")
-        vu = CA.carte(self.c)["navires"][0]
+        vu = self._vus()[0]
         self.assertEqual((vu["vers"], vu["douteux"], vu["vu"]), ("Vénus", False, "transpondeur"))
         self.assertNotIn("clandestin", vu)
         n["trace"], n["elans"] = [list(R.position(self.s, "Terre", H.MOIS_DE_DEPART))] * 3, [[0, 0, 0], [0, 0, 0]]
-        vu = CA.carte(self.c)["navires"][0]
+        vu = self._vus()[0]
         self.assertEqual((vu["vers"], vu["douteux"], vu["vu"]), ("Ceinture", True, "capteurs"))
 
     def test_le_monde_reste_peuple_de_navires(self):

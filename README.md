@@ -9,6 +9,7 @@ Le vaisseau : 2156-2256
 - [L'information](docs/information.md) : réseaux saturés, lignes piratées et dépêches officielles, `python3 -m societe 7 5 ondes`
 - [Habitats sur mesure et évènements du monde](docs/habitats_et_evenements.md) : origine, objectif, budget, défenses ; ce dont naissent les missions
 - [Factions et réserves](docs/factions_et_reserves.md) : à qui est chaque station, ce qu'elle pense des autres et de quoi elle vit, `python3 -m societe 7 5 factions`
+- [Le trafic](docs/trafic.md) : navettes, taxis, yachts, livraisons, convois et escortes, `python3 -m societe 7 5 trafic`
 - [Populations, politiques et communautés](docs/populations_et_politiques.md) : comment vont les gens, ce que l'on décide pour eux, ce qui les divise, `python3 -m societe 7 5 populations`
 - [La recherche et la société](docs/recherche_et_societe.md) : ce que l'on cherche, et ce que les découvertes changent, `python3 -m societe 7 5 recherche`
 - [Système solaire, personnalités et habitats](docs/systeme_et_volontes.md)

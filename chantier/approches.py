@@ -18,6 +18,7 @@ from societe import coques as Q
 from societe import guet as G
 from societe import navires as N
 from societe import orbites as R
+from societe import trafic
 from societe.catalogue import FACTION, org
 
 from . import carte as CA
@@ -198,19 +199,20 @@ def _arme(v):
 def _devier(c, n, s):
     """Sa route change pour de bon : voir navires.situer."""
     mois = R.mois_du_jour(c.societe, c.jour)
-    n["deviation"] = {"p": [round(k, 1) for k in s["place"]], "v": [round(k, 3) for k in s["depart"]], "depuis": mois, "jusque": R.mois_du_jour(c.societe, c.jour + s["jours"])}
+    N.au_registre(c.societe, n)["deviation"] = {"p": [round(k, 1) for k in s["place"]], "v": [round(k, 3) for k in s["depart"]], "depuis": mois, "jusque": R.mois_du_jour(c.societe, c.jour + s["jours"])}
 
 
 def _lacher(c, n):
     c.vie.pop("poursuite", None)
-    if n and "deviation" in n:                # il cesse de venir ici et reprend peu à peu sa route
-        n["deviation"]["jusque"] = min(n["deviation"]["jusque"], R.mois_du_jour(c.societe, c.jour))
+    x = (n and N.au_registre(c.societe, n) or {}).get("deviation")
+    if x:                                     # il cesse de venir ici et reprend peu à peu sa route
+        x["jusque"] = min(x["jusque"], R.mois_du_jour(c.societe, c.jour))
 
 
 def _suivre(c, montre):
     """Un jour de poursuite : nous voit-il encore, peut-il encore, est-il arrivé ? Et nous, le voyons-nous ?"""
     p = poursuite(c)
-    q, n = c.societe.get("coques", {}).get(p["coque"]), Q.voyage(c.societe, p["coque"])
+    q, n = c.societe.get("coques", {}).get(p["coque"]), N.voyage(c.societe, p["coque"])
     if not q or q.get("fin") or not n:
         return _lacher(c, n)
     e = remarquer(c, n, q, montre)
@@ -269,8 +271,8 @@ def _su(c, n, p):
 def _etudier(c):
     """Nos officiers étudient chaque écho à portée. Un nom peut éclairer une attaque d'hier."""
     z, sait = nos_zones(c), None
-    for n in N.en_route(c.societe, R.mois_du_jour(c.societe, c.jour)):
-        q = None if ID.connu(c, n) else Q.coque(c.societe, n)
+    for n in trafic.en_route(c.societe, c.monde, R.mois_du_jour(c.societe, c.jour)):
+        q = None if ID.connu(c, n) else trafic.coque(c.societe, c.monde, n)
         if not q:
             continue
         portee, d = G.porte(z, G.montre_de(q)), dist(_nous(c), _lui(c, n))
@@ -296,7 +298,7 @@ def jour(c):
         _etudier(c)
     if not c.mission or not situes:
         if p := poursuite(c):
-            _lacher(c, Q.voyage(c.societe, p["coque"]))
+            _lacher(c, N.voyage(c.societe, p["coque"]))
         c.vie.pop("echos", None)
         return
     if c.vie.get("rencontre"):
@@ -359,7 +361,7 @@ def vue(c):
             prix = f"{dv:.1f} km/s, {TR._tonnes(tonnes)} {PR.nom_carburant(ergol)}".replace(".", ",", 1)
         except Interdit:
             prix = None
-        nom, raison = _su(c, Q.voyage(c.societe, p["coque"]), p)
+        nom, raison = _su(c, N.voyage(c.societe, p["coque"]), p)
         r["vient"] = {"navire": p["navire"], "nom": nom, "arrive": p["arrive"], "raison": raison, "vitesse": p["vitesse"], "fuite": prix, "fuit": bool(p["fuite"])}
     return r
 

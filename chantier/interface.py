@@ -100,6 +100,7 @@ MONDE     carte                               où sont les ports, notre vaisseau
           nouvelles | flux                    ce que l'on entend ici, et ce qui circule
           organisations [LIEU] | organisation NOM
           factions [LIEU] | faction NOM       qui tient chaque lieu, ses réserves, et ce qu'il fait d'un inconnu
+          trafic [LIEU]                       navettes, taxis, yachts, livraisons, convois et escortes
           personnalites [LIEU] | personnalite NOM   qui compte, et ce qui les pousse
           astres [LIEU] | astre NOM           le système solaire, ses gisements, ses propriétaires
           habitats [LIEU] | habitat NOM       où l'on vit, sous quelles règles, dans quelles pièces

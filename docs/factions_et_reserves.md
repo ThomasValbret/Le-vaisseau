@@ -43,6 +43,4 @@ Une grève, une région qui manque, un propriétaire ruiné ou une guerre rédui
 
 Mesuré sur trois mondes pendant seize ans : d'une à six disettes selon la graine. L'ensemble tient en 15 ko environ dans la sauvegarde.
 
-## 6. Ce qui reste
-
-Le trafic qui porte tout cela d'un lieu à l'autre : navettes, taxis, yachts, cargos sans équipage, escortes.
+Ce qui porte tout cela d'un lieu à l'autre : [Le trafic](trafic.md).

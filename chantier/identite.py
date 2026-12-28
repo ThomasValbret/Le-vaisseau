@@ -13,6 +13,7 @@ from objets.catalogue import OBJETS, sues as connues_a_bord
 from societe import guet as G
 from societe import navires as N
 
+from . import histoire as H
 from . import travaux as T
 
 AMI = 25                 # confiance à partir de laquelle un propriétaire nous dit où sont ses vaisseaux armés
@@ -36,7 +37,8 @@ def connu(c, n):
 
 
 def echo(id_):
-    return f"Écho {id_.lstrip('n')}"
+    """Un navire de ligne courte porte sa ligne dans son identifiant : son écho ne doit pas la dire."""
+    return f"Écho {id_[1:] if id_[1:].isdigit() else 'C' + str(1000 + H.tirage(id_) % 9000)}"
 
 
 def nom(c, n):

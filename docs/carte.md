@@ -37,6 +37,6 @@ La partie commence en octobre 2156 : Mars s'atteint alors après la première mi
 
 ## Les navires du monde
 
-`societe/navires.py` met en route les cargaisons, les voyageurs et les patrouilles du mois. Une cargaison compte dans les stocks dès son départ : le trajet la montre, il ne la retarde pas encore. Un vaisseau qui vient sur nous s'y voit, relié à nous par un trait, dès que nos capteurs le tiennent : voir [Avant un combat](approches.md). Nous ne pouvons pas encore en intercepter un nous-mêmes.
+`societe/navires.py` met en route les cargaisons, les voyageurs et les patrouilles du mois. Une cargaison compte dans les stocks dès son départ : le trajet la montre, il ne la retarde pas encore. Un vaisseau qui vient sur nous s'y voit, relié à nous par un trait, dès que nos capteurs le tiennent : voir [Avant un combat](approches.md). Nous ne pouvons pas encore en intercepter un nous-mêmes. Les livraisons aux lieux habités, les lignes courtes et les escortes : [Le trafic](trafic.md).
 
 Le vaisseau de chaque voyage, son histoire et ce que montre `navire NOM` : [Les vaisseaux du monde](vaisseaux_du_monde.md).

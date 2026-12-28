@@ -17,6 +17,7 @@ from objets.drones import Refus
 from objets.munitions import COMMUN, MODELES, SERIE, assemblables, modele
 from societe import coques as Q
 from societe import habitats as B
+from societe import navires as N
 from societe import orbites as R
 
 from . import carte as CA
@@ -180,7 +181,7 @@ def _recaler(c, t):
     reste = t["arrive"] - c.jour
     if reste > TI.DERNIERS or c.jour - t["fixe"] < 1:
         return
-    q, n = c.societe.get("coques", {}).get(t["tireur"]), Q.voyage(c.societe, t["tireur"])
+    q, n = c.societe.get("coques", {}).get(t["tireur"]), N.voyage(c.societe, t["tireur"])
     if not q or q.get("fin") or not n:             # au port ou disparu, il ne guide plus rien
         return
     x = Tireur(c, q)

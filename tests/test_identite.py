@@ -14,6 +14,7 @@ from objets.munitions import SERIE
 from societe import coques as Q
 from societe import navires as N
 from societe import orbites as R
+from societe import trafic
 
 
 class Identite(unittest.TestCase):
@@ -66,6 +67,12 @@ class Identite(unittest.TestCase):
             self.assertIn("Personne à bord ne sait", CA.dossier(self.c, self.n["id"]))
             ID.apprendre(self.c, self.n)
             self.assertEqual(next(n for n in CA.carte(self.c)["navires"] if n["id"] == self.n["id"])["nom"], self.n["nom"])
+
+    def test_une_ronde_de_ligne_courte_est_un_echo_comme_un_autre(self):
+        s, ici = self.c.societe, R.mois_du_jour(self.c.societe, self.c.jour)
+        n = {**next(n for n in trafic.courts(s, self.c.monde, ici)), "genre": "patrouille", "id": "c0-patrouille-terre-lune-0.12a"}
+        nom = ID.nom(self.c, n)
+        self.assertRegex(nom, r"^Écho C\d{4}$", "sa ligne ne se lit pas dans son écho")
 
     def test_etudier_sa_coque_donne_son_nom_et_eclaire_l_attaque(self):
         self.salve(True)
