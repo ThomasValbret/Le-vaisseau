@@ -151,7 +151,7 @@ def _avancer_procedure(c,uid,prise,p):
             from . import physiologie as PH
             programme=programme_reeducation(c,nom)
             for objectif,detail in sorted(programme.items()):
-                PH.rehabiliter(p,detail["domaine"],30/max(1,len(programme)),prise["effet"])
+                PH.rehabiliter(p,detail["domaine"],30/max(1,len(programme)),prise["effet"],cible=detail["capacite"])
                 p.setdefault("reeducation_objectifs",{}).setdefault(objectif,0.)
                 p["reeducation_objectifs"][objectif]+=30/max(1,len(programme))
         proc["index"]+=1
@@ -337,7 +337,7 @@ def traiter(c, nom, qualite, lit, medicament, *, doses=None, soignant=None):
     return actes
 
 
-def reeduquer(c, nom, domaine, minutes, qualite):
+def reeduquer(c, nom, domaine, minutes, qualite, *, cible=None):
     """Séance au poste réel ; compensation, jamais suppression d'une nécrose."""
     from . import physiologie as PH
     if not reserver(c, "reeducation_medicale", nom, minutes, mode="reeducation"):
@@ -345,7 +345,7 @@ def reeduquer(c, nom, domaine, minutes, qualite):
     p = SA.corps(c, nom)
     if not p or p["decede"]:
         return False
-    return PH.rehabiliter(p, domaine, minutes, qualite)
+    return PH.rehabiliter(p, domaine, minutes, qualite,cible=cible)
 
 
 def programme_reeducation(c,nom):
@@ -371,7 +371,10 @@ def programme_reeducation(c,nom):
     if p.get("protheses"):
         objectifs["prothese"]={"domaine":"technologique","capacite":"manipulation","cible":800}
     if objectifs:
-        objectifs["poste"]={"domaine":"professionnel","capacite":"cognition","cible":800}
+        fiche=(getattr(c,"equipage",{}) or {}).get(nom,{})
+        poste={"medecine":"soigner","machines":"reparer","pilotage":"pilotage","transmissions":"radio"}.get(fiche.get("specialite"))
+        if poste:
+            objectifs["poste"]={"domaine":"professionnel","capacite":poste,"cible":800}
     return objectifs
 
 
@@ -384,7 +387,7 @@ def seance_personnalisee(c,nom,minutes,qualite):
     faits=[]
     for objectif, detail in sorted(programme.items()):
         duree=minutes/len(programme)
-        if reeduquer(c,nom,detail["domaine"],duree,qualite):
+        if reeduquer(c,nom,detail["domaine"],duree,qualite,cible=detail["capacite"]):
             suivi=p.setdefault("reeducation_objectifs",{})
             suivi[objectif]=suivi.get(objectif,0.)+duree
             faits.append(objectif)

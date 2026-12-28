@@ -906,7 +906,7 @@ class Carriere:
         from . import sante as SA, physiologie as PH
         if SA.presente(self):
             corps = SA.initialiser(self, nom, INT.minute(self))
-            PH.initialiser(corps, self.age(self.equipage[nom]) if "naissance" in self.equipage[nom] else 30)
+            PH.initialiser(corps, self.age(self.equipage[nom]) if "naissance" in self.equipage[nom] else 30,graine=self.graine,nom=nom)
             corps.setdefault("minute_arrivee", INT.minute(self))
 
     def _nom_libre(self, cle):
@@ -1180,7 +1180,7 @@ class Carriere:
                 vieux["hors_bord"] = True
             corps = SA.initialiser(self, nom, INT.minute(self))
             corps["hors_bord"] = False
-            PH.initialiser(corps, self.age(self.capitaine) if "naissance" in self.capitaine else 30)
+            PH.initialiser(corps, self.age(self.capitaine) if "naissance" in self.capitaine else 30,graine=self.graine,nom=nom)
             corps.setdefault("minute_arrivee", INT.minute(self))
         P.succession(self, ancien)
         for n, p in self.equipage.items():  # chacun regarde le nouveau capitaine selon ce qu'ils ont vécu ensemble

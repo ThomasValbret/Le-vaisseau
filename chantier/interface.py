@@ -88,6 +88,8 @@ BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           repas | repas collectif|personnel | repas matin oui|non
           vivres [ordinaire|seche|barres|pate]   ce que l'on embarque, ce que cela pèse et ce qu'on en pense
           repas attribuer NOM N               service, faim et rations supplémentaires
+          pharmacie [OBJET N]                 stocks spécialisés et achat à quai
+          rayonnement                         mesures des dosimètres actifs
 COMMANDER capitaine | verser N                vous, votre épargne, et ce que vous en donnez au vaisseau
           camp | rallier CAMP                 pour qui l'on navigue : onu, service, corsaire ou pirate
           agrandir                            achète une cale plus grande, quand l'ONU ne la donne plus
@@ -727,6 +729,24 @@ def executer(c, ligne):
             return c, FI.ecran(c.bord.arbre, c.bord.monde.connues), True
         if cmd == "repas":
             return c, INT.commande(c, args), True
+        if cmd == "pharmacie":
+            from . import objets_bord as OB, quarts as Q
+            if args:
+                if len(args)!=2:
+                    raise Interdit("pharmacie OBJET N")
+                c._a_quai()
+                Q.activer(c)
+                n=OB.commander_pharmacie(c,Q.Plan(c),args[0],int(args[1]))
+                return c,f"{n} unité(s) livrée(s).",True
+            if not Q.actif(c):
+                return c,"Le stock physique est disponible dans les quarts.",True
+            familles=("medicaments","antibiotiques","antalgiques","antiviraux","antifongiques","supplements_nutritionnels","boite_pansements")
+            return c,"\n".join(f"{OB.fiche(k).nom} : {OB.nombre(c,k)}" for k in familles),True
+        if cmd == "rayonnement":
+            mesures=(c.vie.get("rayonnement_bord") or {}).get("mesures",{})
+            sim=getattr(c,"bord3d",None)
+            lignes=[f"Dosimètre {uid} : {d['debit_mgy_j']} mGy/j (dernière mesure, minute {d['minute']})" for uid,d in mesures.items() if sim is not None and any(str(k)==uid and m.objet.type=="dosimetre_medical" and m.service>=.8 and m.objet.etat>=500 for k,m in sim.machines.items())]
+            return c,"\n".join(lignes) or "Aucune mesure instrumentale disponible.",True
         if cmd == "technos" and args:
             return c, ecran_champ(c, " ".join(args).lower()), True
         if cmd == "techno":

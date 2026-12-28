@@ -246,7 +246,10 @@ def _eprouver(c, lieux, t, heures):
         if corps and not corps["decede"]:
             fait = g.get("fait", "")
             effort = 1. if fait in ("combat le feu", "exercice") or fait.startswith("porte ") else .3 if fait.startswith("répare") else 0.
-            PH.temperature(corps, x, heures*60, effort=effort)
+            fiche=c.capitaine if nom==c.capitaine["nom"] else c.equipage.get(nom,{})
+            tenue=(fiche.get("perso",{}).get("objets",{}).get("corps") or {}).get("id")
+            isolation=.6 if nom in en_tenue else .25 if tenue in ("scaphandre_ajuste","scaphandre_mineur") else .1 if tenue=="combinaison_g" else 0.
+            PH.temperature(corps, x, heures*60, effort=effort,isolation=isolation)
         ecarts.append(max(TRANQUILLE[0] - x, x - TRANQUILLE[1], 0.0))
         dur = max((4.0 - x) / 6, (x - 36.0) / 4, 0.0)
         mal = e["mal"].get(nom, 0.0) + (dur * heures if dur else -heures)

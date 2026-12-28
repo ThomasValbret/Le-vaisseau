@@ -40,7 +40,7 @@ def facteur(c, nom, tache):
             return 0.0
         facteurs.append(min(1.0, v / plein))
     base = min(facteurs, default=1.0)
-    adaptation = p.get("compensation", {}).get("professionnel", 0)
+    adaptation = p.get("compensation", {}).get("professionnel", 0)+p.get("compensation_professionnelle",{}).get(tache,0)
     return min(1.0, base + (1-base)*adaptation/1000)
 
 def urgent(c, nom):

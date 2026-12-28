@@ -96,7 +96,7 @@ def activer(c):
         corps = SA.initialiser(c, nom, minute)
         if not corps.get("decede"):
             corps["hors_bord"] = False
-            PH.initialiser(corps, c.age(_fiche(c, nom)) if "naissance" in _fiche(c, nom) else 30)
+            PH.initialiser(corps, c.age(_fiche(c, nom)) if "naissance" in _fiche(c, nom) else 30,graine=c.graine,nom=nom)
             corps.setdefault("minute_arrivee", corps["minute"])
     return c.vie["quarts"]
 
@@ -1267,9 +1267,12 @@ def _sante_pas(c, q, dt):
         alite = s.get("case") == g["case"] and s.get("ou") in ("lit", "couchette", "pont")
         contacts[nom] = {"case": tuple(g["case"]), "lavage": fait == "se lave",
                          "nettoyage": g.get("activite_sanitaire") == "nettoyage" or fait.casefold() == "nettoyage"}
-        activites[nom] = (fait, alite, s.get("ou"), QUARTS[g["quart"]])
+        activites[nom] = (fait, alite, s.get("ou"), (QUARTS[g["quart"]]+p.get("profil_sommeil",{}).get("chronotype",0))%1440)
     eau = EAU.etat(c).get("confort", 1) if EAU.actif(c) else 1
     gene = CLI.gene(c)
+    from . import amenagement as AME
+    installes,poses=AME.actifs(c.vaisseau)
+    lumiere_reglee="lampes_jour" in installes+poses
     def exposition(i):
         MB.actualiser(c,1)
         for nom, (fait, alite, ou, phase) in activites.items():
@@ -1286,7 +1289,7 @@ def _sante_pas(c, q, dt):
                 qualite = max(.1, .95-gene/40-douleur/1500)
                 if alite and ou == "pont":
                     qualite *= .75
-            SOM.avancer(p, p["minute"], 1, dort, qualite, phase)
+            SOM.avancer(p,p["minute"],1,dort,qualite,phase,lumiere_reglee=lumiere_reglee)
         HY.pas(c, contacts, 1, eau=eau)
     SA.avancer(c, int(dt), avant_minute=exposition)
 

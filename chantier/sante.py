@@ -279,6 +279,8 @@ def traumatisme(c, nom, partie, mecanisme, gravite, profondeur, minute, *,
         raise ValueError("On ne peut plus blesser une personne décédée dans ce moteur.")
     prof = MECANISMES[mecanisme]
     couches = ANATOMIE[partie]["couches"]
+    if profondeur=="os" and mecanisme in ("contondant","ecrasement"):
+        gravite=min(1000,round(gravite*(1+.5*max(0.,1000-p.get("densite_osseuse",1000))/1000)))
     tissus = _degats(mecanisme, couches, profondeur, gravite)
     if ouvert is not None and not isinstance(ouvert, bool):
         raise ValueError("Le caractère ouvert doit être booléen ou laissé implicite.")
@@ -1100,6 +1102,7 @@ def _evoluer_oxygene(p):
 def _minute(c, nom, p):
     if p["decede"]:
         return
+    PH.accumuler_gravite(p,1)
     PH.journee(c, nom, p, p["minute"] + 1)
     for exposition in list(p.get("expositions", ())):
         _evoluer_exposition(c, nom, p, exposition)
@@ -1136,7 +1139,9 @@ def _jusqua(c, nom, p, minute):
         if stable and _stable(p):
             # Ne jamais sauter une échéance biologique modifiant les fonctions.
             limite = p.get("minute_biologique", minute) + JOUR - 1
-            p["minute"] = min(minute, max(p["minute"], limite))
+            prochain=min(minute,max(p["minute"],limite))
+            PH.accumuler_gravite(p,prochain-p["minute"])
+            p["minute"]=prochain
 
 
 JEUNE = 42             # jours sans rien manger avant d'en mourir
@@ -1371,7 +1376,7 @@ def avancer_jusqua_bord(c, minute):
                 while p["minute"] < minute and not p["decede"]:
                     fin = min(minute, p["minute"] + 60)
                     SOM.rattraper(p, p["minute"], fin, phase, heures=heures)
-                    PH.rayonnement(c, p, fin-p["minute"])
+                    PH.rayonnement(c,p,fin-p["minute"],nom=nom)
                     _jusqua(c, nom, p, fin)
             _jusqua(c, nom, p, minute)
 
@@ -1394,6 +1399,9 @@ def avancer_nuit_si_besoin(c):
 
 MALADIES = {
     "diabete": {"organe": "pancreas", "description": "régulation glycémique et défenses"},
+    "apnee_sommeil": {"organe":"voies_respiratoires","description":"interruptions respiratoires nocturnes"},
+    "insomnie": {"organe":None,"description":"difficulté d’endormissement et maintien du sommeil"},
+    "cancer_radio_induit": {"organe":None,"description":"pathologie tumorale différée après irradiation"},
     "asthme": {"organe": "voies_respiratoires", "description": "bronchoconstriction"},
     "embolie_pulmonaire": {"organe": "poumon_gauche", "description": "obstruction vasculaire pulmonaire"},
     "insuffisance_cardiaque": {"organe": "coeur", "description": "réserve de débit"},
@@ -1938,6 +1946,10 @@ def _effets_contexte(p):
         _signe(ctx, "hypothermie", (35-t)*150)
     elif t > 38.5:
         _signe(ctx, "hyperthermie", (t-38.5)*200)
+    if p.get("dose_recente_mgy",0.)>=500:
+        _signe(ctx,"fatigue",min(1000.,p["dose_recente_mgy"]/3))
+        if p["dose_recente_mgy"]>=1000:
+            _signe(ctx,"nausees",min(1000.,p["dose_recente_mgy"]/4))
     if p.get("charge_decompression",0.) >= 100:
         _signe(ctx, "douleurs_articulaires", min(1000., p["charge_decompression"]))
     if p.get("stress", 0) >= 400:
@@ -1967,6 +1979,12 @@ def _effets_contexte(p):
             ctx["transport_o2"] *= 1 - 0.70 * g
         elif type_maladie == "coagulopathie":
             ctx["coagulation"] *= 1 - 0.85 * g
+        elif type_maladie == "cancer_radio_induit":
+            ctx["transport_o2"] *= 1-.25*g
+            ctx["immunite"] *= 1-.25*g
+            _signe(ctx,"fatigue",500*g)
+        elif type_maladie == "apnee_sommeil" and p.get("sommeil",{}).get("stade") not in (None,"veille"):
+            ctx["respiration"] *= 1-.25*g
         elif type_maladie == "trouble_anxieux":
             _signe(ctx, "anxiete", 300 + 500 * g)
     if "insuffisance_renale" in maladies and "insuffisance_hepatique" in maladies:
