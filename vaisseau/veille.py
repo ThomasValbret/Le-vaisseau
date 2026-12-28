@@ -12,7 +12,6 @@ from objets import detection as D
 from objets.catalogue import OBJETS
 
 from .arsenal import CHAUFFE
-from .batiments import EUX
 from .moteur import ECHELLE, OrdreInvalide, clamp
 
 MARCHE = 300             # état sous lequel un appareil ne sert plus
@@ -228,7 +227,7 @@ class Veille:
         """Deux fois par minute, la solution rejoint ce que les yeux permettent ; perdue de vue, elle se défait."""
         but = 0 if self.piste_lui else solution(vues, parallaxe)
         self.solution += (but - self.solution) // 2
-        if self._a.camp != EUX:                      # lui ne nous vise pas
+        if not self._a.contre_nous:                  # lui ne nous vise pas
             return
         sig, d, v = self.signature(), self.distance(), self.vision_lui
         part = (ECHELLE - self.sourd) / ECHELLE

@@ -24,6 +24,7 @@ from societe.catalogue import FACTION, org
 from . import carte as CA
 from . import contenu as C
 from . import detours as DT
+from . import escortes as EC
 from . import histoire as H
 from . import identite as ID
 from . import motifs as MO
@@ -42,6 +43,7 @@ PRES = 60_000.0          # km : où commence un combat, voir vaisseau/espace.py
 SURPRISE = 25_000.0      # km : où il ouvre le feu si nous n'avons rien vu
 VITESSES = (4.0, 40.0)   # km/s : plus lent, il aurait attendu ; plus vite, on se croise sans se toucher
 SOUPCON = 0.15           # chance par jour qu'une patrouille interpelle un vaisseau qui ne dit pas son nom
+GARDEE = 0.4             # ce que chaque vaisseau à nos côtés laisse de l'envie de nous prendre quelque chose
 FUITE = 0.25             # part d'un réservoir que l'on brûle au plus pour lui échapper
 
 
@@ -86,7 +88,7 @@ def _nous(c, dans=0.0):
 
 
 def _lui(c, n, dans=0.0):
-    return N.situer(n, R.mois_du_jour(c.societe, c.jour + dans))
+    return CA.situer(c, n, R.mois_du_jour(c.societe, c.jour + dans))
 
 
 def _hasard(c, q, quoi):
@@ -199,13 +201,19 @@ def _arme(v):
 def _devier(c, n, s):
     """Sa route change pour de bon : voir navires.situer."""
     mois = R.mois_du_jour(c.societe, c.jour)
-    N.au_registre(c.societe, n)["deviation"] = {"p": [round(k, 1) for k in s["place"]], "v": [round(k, 3) for k in s["depart"]], "depuis": mois, "jusque": R.mois_du_jour(c.societe, c.jour + s["jours"])}
+    for x in _escadre(c, n):
+        x["deviation"] = {"p": [round(k, 1) for k in s["place"]], "v": [round(k, 3) for k in s["depart"]], "depuis": mois, "jusque": R.mois_du_jour(c.societe, c.jour + s["jours"])}
+
+
+def _escadre(c, n):
+    """Au registre, ce vaisseau d'abord, puis ceux de son bord, armés, qui voyagent avec lui : ils le suivent où il va."""
+    lui = N.au_registre(c.societe, n)
+    return [lui, *(x for x in trafic.groupe(c.societe, lui) if x is not lui and x["genre"] in N.DISCRETS and x["proprio"] == lui["proprio"] and x["arrivee"] == lui["arrivee"])] if lui else []
 
 
 def _lacher(c, n):
     c.vie.pop("poursuite", None)
-    x = (n and N.au_registre(c.societe, n) or {}).get("deviation")
-    if x:                                     # il cesse de venir ici et reprend peu à peu sa route
+    for x in filter(None, (k.get("deviation") for k in (_escadre(c, n) if n else ()))):      # il cesse de venir ici et reprend peu à peu sa route
         x["jusque"] = min(x["jusque"], R.mois_du_jour(c.societe, c.jour))
 
 
@@ -241,7 +249,8 @@ def _suivre(c, montre):
 def _joindre(c, p, q, n):
     """Il est là. Le combat commence quand il tire, à la distance où nous l'avons vu."""
     ici = R.mois_du_jour(c.societe, c.jour)
-    autres = [x["coque"] for x in N.en_route(c.societe, ici) if x["genre"] in N.DISCRETS and x.get("coque") not in (None, q["id"]) and x["proprio"] == n["proprio"] and dist(N.situer(x, ici), _nous(c)) < 0.002]
+    siens = {x.get("coque") for x in _escadre(c, n)}
+    autres = [x["coque"] for x in N.en_route(c.societe, ici) if x["genre"] in N.DISCRETS and x.get("coque") not in (None, q["id"]) and x.get("avec") != Q.AVEC_NOUS and x["proprio"] == n["proprio"] and (x["coque"] in siens or dist(N.situer(x, ici), _nous(c)) < 0.002)]
     c.vie["rencontre"] = {"coque": q["id"], "autres": autres[:2], "surprise": not p["vu"], "connu": bool(p["vu"]) and ID.connu(c, n), "sorte": p["sorte"], "raison": p["raison"], "geometrie": {"distance": PRES if p["vu"] else SURPRISE, "vitesse": max(VITESSES[0], min(VITESSES[1], p["vitesse"]))}}
     _lacher(c, n)
     _alarme(c, f"{ID.nom(c, n)} coupe notre route." if p["vu"] else "Des missiles, tout près. Personne n'avait rien vu venir.")
@@ -292,6 +301,11 @@ def _etudier(c):
         c.noter(f"{ID.echo(n['id'])}, {fait}, a un nom : {n['nom']}, {N.GENRES[n['genre']]}, {org(c.societe, q['proprio']).nom}. " + (f"Sans doute parce que : {raison}." if raison else ID.IGNORE[0].upper() + ID.IGNORE[1:] + "."))
 
 
+def _hardiesse(c, sorte):
+    """Une proie bien gardée en vaut moins la peine. Celui qui se venge ou fait la guerre, lui, ne compte pas."""
+    return GARDEE ** len(EC.compagnons(c)) if sorte in MO.PRENDRE else 1
+
+
 def jour(c):
     situes = not c.mission or {"de", "vers"} <= c.mission["contenu"].keys()      # sinon la carte ne sait pas où nous sommes
     if situes:
@@ -308,7 +322,7 @@ def jour(c):
         _suivre(c, montre)
     for n in N.en_route(c.societe, R.mois_du_jour(c.societe, c.jour)):
         q = Q.coque(c.societe, n) if n["genre"] in N.DISCRETS else None
-        if not q or poursuite(c) and poursuite(c)["coque"] == q["id"]:
+        if not q or n.get("avec") == Q.AVEC_NOUS or poursuite(c) and poursuite(c)["coque"] == q["id"]:
             continue
         e = remarquer(c, n, q, montre)
         if not e:
@@ -316,7 +330,7 @@ def jour(c):
         if not e["su"] and q["metier"] == "patrouille" and MO.politique(c, q) in ("identifier", "ecarter"):
             _interpeller(c, q, n)
         pourquoi = MO.raison(c, q) if e["su"] else MO.raison_inconnu(c, q)
-        if not pourquoi or c.jour - e.get("renonce", -RENONCE) < RENONCE or _hasard(c, q, "envie") >= MO.ENVIE[pourquoi[0]]:
+        if not pourquoi or c.jour - e.get("renonce", -RENONCE) < RENONCE or _hasard(c, q, "envie") >= MO.ENVIE[pourquoi[0]] * _hardiesse(c, pourquoi[0]):
             continue
         if not attaquer(c, n, q, pourquoi):
             e["renonce"] = c.jour

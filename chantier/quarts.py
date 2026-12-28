@@ -17,6 +17,7 @@ from . import acceleration as AC
 from . import detours as DT
 from . import eau as EAU
 from . import besoins as B
+from . import branle_bas as BR
 from . import climat as CLI
 from . import interventions as IV
 from . import commandement as COM
@@ -50,7 +51,7 @@ REPARER = 90             # état rendu par heure de travail, pour quelqu'un de p
 REPAS = 30
 SOMMEIL = 8 * HEURE
 QUARTS = {"matin": 6 * HEURE, "soir": 14 * HEURE, "nuit": 22 * HEURE, "midi": 12 * HEURE, "veille": 18 * HEURE}   # heure du lever ; les deux dernières servent aux équipes de 6 et de 12 heures
-ORDRES = ("aller", "tache", "reparer", "soigner", "etudier", "repos", "parler", "porter", "ranger", "eteindre", "bidouiller", "inspecter")
+ORDRES = ("aller", "tache", "reparer", "soigner", "etudier", "repos", "parler", "porter", "ranger", "eteindre", "bidouiller", "inspecter", "poste")
 OUTILS = {"reparer": "outils", "bidouiller": "outils", "soigner": "medicaments", "eteindre": "extincteur"}   # ce que l'on va prendre avant de commencer
 DUREES = {"aller": 30, "soigner": 60, "etudier": 120, "repos": SOMMEIL, "parler": 15, "bidouiller": 180, "inspecter": 120}
 # Où se fait ce qui n'est attaché à aucune tuile.
@@ -414,6 +415,8 @@ def _verifier(c, nom, ordre, plan):
     elif quoi == "eteindre":
         if not OB.etat(c)["feux"]:
             raise Interdit("Il n'y a pas de feu.")
+    elif quoi == "poste":
+        o = BR.ordre(c, plan, nom)
     elif quoi == "tache":
         if ordre.get("tache") not in V.besoins(c):
             raise Interdit("Aucun travail de ce nom à bord.")
@@ -442,7 +445,7 @@ def ordonner(c, nom, ordre, ensuite=False):
 
 
 ENVOYES = 2              # ceux qu'un officier envoie réparer : le reste du service garde son travail
-COMMUNS = ("aller", "tache", "reparer", "repos", "eteindre")
+COMMUNS = ("aller", "tache", "reparer", "repos", "eteindre", "poste")
 
 
 def service(c, poste):
@@ -463,6 +466,9 @@ def ordonner_a_tous(c, ordre, poste=None, ensuite=False):
     if poste is not None and not c.postes.get(poste):
         raise Interdit("Personne ne tient ce poste.")
     activer(c)
+    if ordre["quoi"] == "poste" and not poste:         # la voix du commandant, sur tout le bord : voir branle_bas.py
+        BR.sonner(c)
+        return BR.attendus(c)
     noms = service(c, poste) if poste else list(c.equipage)
     if poste and ordre["quoi"] not in ("eteindre", "repos"):
         noms = [n for n in noms if moment(c, n) != "dormir"]
@@ -482,6 +488,11 @@ def ordonner_a_tous(c, ordre, poste=None, ensuite=False):
 
 def _recevoir(c, nom, o, ensuite):
     g = c.vie["quarts"]["gens"][nom]
+    if o["quoi"] == "poste":                           # ce que l'on faisait attendra la fin de l'alerte
+        if (g["ordre"] or {}).get("quoi") != "poste":
+            g["avant"] = [x for x in (g["ordre"], *g["file"]) if x]
+        g.update(ordre=o, file=[], chemin=[])
+        return
     if ensuite and g["ordre"]:
         g["file"].append(o)
         return
@@ -729,6 +740,15 @@ def _travailler(c, plan, nom, g, k, minutes=None):
 def _executer(c, plan, nom, g, evenements):
     """Une minute d'un ordre du capitaine. Vrai quand il est rempli."""
     o, quoi = g["ordre"], g["ordre"]["quoi"]
+    if quoi == "poste":
+        if _aller(plan, g, {tuple(o["case"])}, PAS * BR.allure(c)):
+            o["arrive"], g["fait"] = True, "à son poste de combat : " + o["poste"]
+        elif g["chemin"]:
+            o["arrive"], g["fait"] = False, "court à son poste : " + o["poste"]
+        else:
+            evenements.append(_evenement("bloque", f"{nom} ne peut pas rejoindre son poste : {o['poste']}.", nom, g))
+            return True
+        return False
     if quoi == "tache":
         if restant(c, o["tache"]) <= 0:
             return True
@@ -1099,8 +1119,10 @@ def _incendie(c, plan, evenements):
         return
     foyer = max(feux, key=lambda f: f[-1])[:-1]
     deja = sum(bool(g["ordre"]) and g["ordre"]["quoi"] == "eteindre" for g in gens.values())
-    prets = sorted((n for n, g in gens.items() if n != c.capitaine["nom"] and not g["ordre"] and not INF.malade(c, n)), key=lambda n: (ecart(gens[n]["case"], foyer), n))
+    prets = sorted((n for n, g in gens.items() if n != c.capitaine["nom"] and (not g["ordre"] or g["ordre"]["quoi"] == "poste" and not g["ordre"]["pupitre"]) and not INF.malade(c, n)), key=lambda n: (ecart(gens[n]["case"], foyer), n))
     for n in prets[:max(0, 2 + len(feux) // 2 - deja)]:
+        if gens[n]["ordre"]:                           # le feu éteint, il retourne à son poste
+            gens[n]["file"].insert(0, {**gens[n]["ordre"], "arrive": False})
         gens[n].update(ordre={"quoi": "eteindre", "reste": None}, chemin=[])
 
 
@@ -1184,7 +1206,7 @@ def _constater_deces(c):
 def _pressant(c):
     """Vrai quand chaque minute compte : un feu, quelqu'un que l'on porte ou qui attend qu'on le porte."""
     gens = c.vie["quarts"]["gens"]
-    return bool(OB.etat(c)["feux"]) or any(g["ordre"] and g["ordre"]["quoi"] in ("porter", "eteindre") or INF.jours(c, n) >= INF.GRAVE and g["case"] != (g.get("soin") or {}).get("case") for n, g in gens.items())
+    return bool(OB.etat(c)["feux"]) or any(g["ordre"] and g["ordre"]["quoi"] in ("porter", "eteindre") or g["ordre"] and g["ordre"]["quoi"] == "poste" and not g["ordre"]["arrive"] or any(m["ordre"]["quoi"] == "poste" for m in g["messages"]) or INF.jours(c, n) >= INF.GRAVE and g["case"] != (g.get("soin") or {}).get("case") for n, g in gens.items())
 
 
 def avancer(c, minutes=1, pas=1):
@@ -1245,6 +1267,7 @@ def avancer(c, minutes=1, pas=1):
         for service in INT.pas(c, debut, dt):
             if service.get("manques"):
                 evenements.append(_evenement("repas", f"Repas de {service['creneau']} : {len(service['manques'])} personne(s) n'ont pas été servies.", pause=True))
+        evenements += [_evenement("postes", t, pause=pause) for t, pause in BR.passer(c, dt)]
         q["minute"] += dt
         if q["voyage"] and c.mission and q["voyage"].get("but") == "passage" and "passe" in (c.vie.get("solaire") or {}):
             evenements += _sur_place(c)

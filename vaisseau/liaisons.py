@@ -12,7 +12,7 @@ from math import ceil, sqrt
 
 from objets.catalogue import OBJETS
 
-from .batiments import EUX, NEUTRE, NOUS
+from .batiments import NEUTRE, NOUS
 from .melee import CONSIGNES
 from .moteur import ECHELLE, OrdreInvalide
 from .regards import REGARD
@@ -139,8 +139,6 @@ class Liaisons:
             raise OrdreInvalide("Ce chiffre n'est pas à bord, ou il n'en reste plus une page.")
         if (o.get("liee") or o.get("interroger") or o.get("masque")) and (muet := self._muet_a_bord()):
             raise OrdreInvalide(muet)
-        if (o.get("liee") or o.get("interroger")) and not self.mele:
-            raise OrdreInvalide("Il n'y a personne ici à qui parler, sinon celui d'en face : négociez.")
         if o.get("masque") and not self.ondes["feint"]:
             raise OrdreInvalide("Il faut un faux répondeur pour se faire passer pour un autre.")
         qui = None
@@ -160,7 +158,7 @@ class Liaisons:
             if not but:
                 raise OrdreInvalide("Ce contact n'est pas sur nos écrans.")
         sans_mot = {"consigne", "appui"} & set(o) and not self.relies and not o.get("liee")
-        if sans_mot and not (self.pages.get("plan_muet", 0) > 0 and self.mele):
+        if sans_mot and not (self.pages.get("plan_muet", 0) > 0):
             raise OrdreInvalide("L'escorte ne nous entend pas : ouvrez d'abord une liaison.")
         # Tout est permis : on agit.
         self.onde, self.chiffre = onde, chiffre
@@ -189,7 +187,7 @@ class Liaisons:
         ecoutent = [a for a in self.presents if a.camp == NOUS] if sans_mot else self.relies
         if sans_mot:
             self.pages["plan_muet"] -= 1
-        if but and but.camp != EUX and ecoutent:     # eux savent qui ils ont devant eux, mieux que nous
+        if but and not but.contre_nous and ecoutent:     # eux savent qui ils ont devant eux, mieux que nous
             self._juger_avis(but, "ami" if but.camp == NOUS else "neutre", ECHELLE, "l'escorte refuse de tirer dessus") if not sans_mot else None
             self._noter(f"L'escorte refuse : {but.id} est " + ("des nôtres." if but.camp == NOUS else "un marchand.") if not sans_mot else "L'escorte n'a pas bougé.")
             but = None
@@ -206,7 +204,7 @@ class Liaisons:
         for a in qui:
             a.demandes[self.onde] = self.t
             self.defis.append({"a": a, "onde": self.onde, "solidite": solidite, "t": self.t + DELAI + ceil(2 * self.nous.distance(a.eux) / CELERITE)})
-            if a.camp == EUX and self._repond_sur(self.onde, a):         # on ne demande pas son nom à quelqu'un sans lui donner le sien
+            if a.contre_nous and self._repond_sur(self.onde, a):         # on ne demande pas son nom à quelqu'un sans lui donner le sien
                 with self._sur(a):
                     self._etre_vus()
         self._noter(f"Qui êtes-vous ? Question posée {self._avec('au', qui[0]) if len(qui) == 1 else 'à tous'}, {OBJETS[self.onde].nom.lower()}.")
@@ -241,18 +239,16 @@ class Liaisons:
 
     # --- Le temps ------------------------------------------------------------------------------------------------------
     def _suivre_ondes(self):
-        if self.mele:
-            for x in [x for x in self.defis if x["t"] <= self.t]:
-                self.defis.remove(x)
-                self._recevoir_reponse(x)
-            if self.liee and self.t % 5 == 0:
-                self._tenir_liaison()
+        for x in [x for x in self.defis if x["t"] <= self.t]:
+            self.defis.remove(x)
+            self._recevoir_reponse(x)
+        if self.liee and self.t % 5 == 0:
+            self._tenir_liaison()
         if self.masque and self._muet_a_bord():
             self.masque = False
         if self.t % REGARD == 0:
             self._se_faire_entendre()
-            if self.mele:
-                self._tendre_l_oreille()
+            self._tendre_l_oreille()
 
     def _tenir_liaison(self):
         if muet := self._muet_a_bord():
@@ -277,7 +273,7 @@ class Liaisons:
         if joints and self.chiffre in self.pages and self.t % 60 == 0:
             self._tourner_la_page()
         for a in self.presents:                      # ce que l'escorte suit, nous le suivons
-            if a.camp == EUX and any(not m.pistes[a].perdue for m in joints):
+            if a.contre_nous and any(not m.pistes[a].perdue for m in joints):
                 if a.piste_lui or not a.apercu:
                     a.apercu = True
                     with self._sur(a):
@@ -348,14 +344,14 @@ class Liaisons:
         amis = [a for a in ici if a.avis in ("ami", "presume_ami")]
         if amis and not self.liee and self.t - self.liee_depuis > 180:
             for onde in self.ondes["appareils"]:
-                if any(self._a_portee_de_voix(onde, a) and onde in a.demandes for a in amis) and (v[onde]["emet"] <= DISCRET or montre):
+                if any(self._a_portee_de_voix(onde, a) and (onde in a.demandes or a.confiance == ECHELLE and self._repond_sur(onde, a)) for a in amis) and (v[onde]["emet"] <= DISCRET or montre):
                     return {"liee": True, "onde": onde}, f"ouvrir la liaison avec l'escorte, {OBJETS[onde].nom.lower()}", "Ce qu'elle voit, nous le verrons."
         return None
 
     # --- Ce que le capitaine en voit ---------------------------------------------------------------------------------------
     def vue_ondes(self):
         v = self.ondes["valeurs"]
-        return {"mele": self.mele, "onde": self.onde, "liee": self.liee, "chiffre": self.chiffre, "relies": [a.id for a in self.relies], "consigne": self.consigne, "appui": self.appui and self.appui.id,
+        return {"onde": self.onde, "liee": self.liee, "chiffre": self.chiffre, "relies": [a.id for a in self.relies], "consigne": self.consigne, "appui": self.appui and self.appui.id,
                 "attend": [x["a"].id for x in self.defis if x["a"].apercu], "masque": self.masque, "feint": bool(self.ondes["feint"]), "emet": self.emet_ondes(), "entendu": portee_ecoute(self.emet_ondes()), "sans_mot": self.pages.get("plan_muet", 0),
                 "appareils": {x: {"nom": OBJETS[x].nom, "texte": OBJETS[x].usage, "portee": v[x]["portee"], "entendu": portee_ecoute(v[x]["emet"]), "kw": v[x].get("kw", 0), "pointe": bool(v[x].get("pointe")), "liens": v[x]["liens"]} for x in self.ondes["appareils"]},
                 "chiffres": {x: {"nom": OBJETS[x].nom + (f" ({self.pages[x]})" if x in self.pages else ""), "texte": OBJETS[x].usage, "solidite": min(ECHELLE, v[x]["solidite"]), "reste": self.pages.get(x)} for x in self.ondes["chiffres"] if x != "plan_muet" and self.pages.get(x, 1) > 0},

@@ -38,7 +38,9 @@ Le danger d'une route vient de l'hostilité entre les régions et des vaisseaux 
 - **Convoi** : jusqu'à trois cargos se joignent à celui que l'on escorte, si leurs propriétaires s'entendent.
 - **Escadre** : au-delà de 70, les patrouilles partent à plusieurs, selon la ligne de leur camp sur la flotte. Il arrive que deux vaisseaux de course chassent ensemble.
 
-Un vaisseau de course s'en prend moins aux convois. S'il attaque, l'escorte s'interpose d'abord.
+Un vaisseau de course s'en prend moins aux convois. S'il attaque, l'escorte s'interpose d'abord. Une escadre qui vient sur nous vient entière.
+
+Notre propre escorte suit les mêmes règles : voir [Ceux qui font route avec nous](escortes.md).
 
 ## 5. Ce qui reste
 

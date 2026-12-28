@@ -19,6 +19,7 @@ from technologies.catalogue import TECHNOS
 
 from . import allegeance as A
 from . import contenu as C
+from . import escortes as EC
 from . import fautes as F
 from . import histoire as H
 from . import travaux as T
@@ -224,7 +225,8 @@ def dire_dossier(c, m):
     if d["exception"]:
         lignes.append(f"  Exception : {d['exception']}")
     if d["escorte"]:
-        lignes.append(f"  Escorte de l'ONU : {d['escorte']} vaisseau{'x' if d['escorte'] > 1 else ''} avec vous.")
+        a_quai = EC.attendent(c, m)
+        lignes.append(f"  Escorte de l'ONU : {d['escorte']} vaisseau{'x' if d['escorte'] > 1 else ''} avec vous." + (f" Déjà à quai : {' ; '.join(EC.dire(c, q) for q in a_quai)}." if a_quai else ""))
     return lignes
 
 

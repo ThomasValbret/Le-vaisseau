@@ -1,4 +1,4 @@
-"""Ce que les vaisseaux se font entre eux, quand nous ne sommes pas seuls en face d'eux.
+"""Ce que les vaisseaux se font entre eux, et ce que chacun sait des autres.
 
 Un escorteur et un corsaire se cherchent, se suivent, se tirent dessus et se défendent exactement comme ils le font avec nous :
 mêmes signatures, mêmes yeux, mêmes missiles, mêmes chances. Chacun choisit sa proie parmi ce qu'il suit, et l'escorte tient en
@@ -9,7 +9,7 @@ from objets import detection as D
 from objets.catalogue import OBJETS
 
 from .adversaires import MIEUX
-from .batiments import EUX, LETTRES, NOUS
+from .batiments import CONTRE_NOUS, LETTRES, NOUS, s_opposent
 from .moteur import ECHELLE
 from .regards import PERDUE, REGARD, Fantome
 
@@ -36,22 +36,31 @@ class Piste:
 class Melee:
     """La part de Bataille où les autres vaisseaux se battent entre eux."""
 
-    def _meler(self):
-        """Des amis ou des neutres sont là : plus personne ne porte son camp sur le dos."""
-        self.mele, self.pertes_amies, self.bavures = True, [], {}
-        ordre = sorted((a for a in self.batiments if a not in self.convoi), key=lambda a: self.p._hasard("combat", "nom", LETTRES[a.n]))
+    def _nommer_les_contacts(self):
+        """Une lettre chacun. Ceux que l'on connaît d'abord ; l'ordre des autres ne dit rien de leur camp."""
+        for a in self.batiments:
+            a.savoir_d_avance()
+        ordre = sorted((a for a in self.batiments if a not in self.convoi), key=lambda a: (0, a.n) if a.dossier else (1, self.p._hasard("combat", "nom", LETTRES[a.n])))
         for id_, a in zip(LETTRES, ordre):
-            a.id, a.avis, a.confiance, a.source = id_, "inconnu", 0, "rien encore"
-        self.vise = min((a for a in ordre if a.apercu), key=self._urgence)       # le bord vise l'écho le plus pressant ; il ne sait pas encore lequel est l'ennemi
+            a.id = id_
+        chef = self.adversaires[0]
+        self._designer(chef if chef in self.cibles() else min((a for a in ordre if a.apercu), key=self._urgence))      # à défaut d'un hostile, l'écho le plus pressant
+        self.a_l_aveugle = any(a.avis == "inconnu" for a in ordre)
 
     def _nouvelle_piste(self, a):
-        return Piste(a, 0)
+        return Piste(a, self.t)
 
     def _ouvrir_les_pistes(self):
-        """Ce que chaque camp sait de l'autre au départ. Seuls en face d'eux, il n'y a personne d'autre à suivre."""
-        self.a_suivre = any(a.camp == NOUS for a in self.batiments)
+        """Ce que chaque camp sait de l'autre au départ."""
         for a in self.batiments:
-            a.pistes.update({x: Piste(x, 0) for x in self.batiments if {x.camp, a.camp} == {NOUS, EUX}})
+            self._ouvrir_ses_pistes(a)
+
+    def _ouvrir_ses_pistes(self, a):
+        """Il suit ceux qu'il combat, et eux le suivent."""
+        for x in self.batiments:
+            if s_opposent(x, a):
+                a.pistes.setdefault(x, Piste(x, self.t))
+                x.pistes.setdefault(a, Piste(a, self.t))
 
     # --- Se voir -----------------------------------------------------------------------------------------
     def _se_regarder(self):
@@ -67,7 +76,7 @@ class Melee:
             with self._sur(a):
                 signatures[a] = a.signature(self)
         vus = {}                                     # {camp: ceux que l'un d'eux voit à l'instant, et peut dire aux autres}
-        parlent = {EUX: self._entendent(), NOUS: [a for a in self.relies if not a.fin]}
+        parlent = {**{camp: self._entendent(camp) for camp in CONTRE_NOUS}, NOUS: [a for a in self.relies if not a.fin]}
         for m in ici:
             v, part = m.vision_lui, (ECHELLE - m.sourd) / ECHELLE
             with self._sur(m):
@@ -82,7 +91,7 @@ class Melee:
                         rate *= 1 - chance
                     if not v["etape"] or self._reussit(round(1000 * (1 - rate)), "voit", LETTRES[a.n], self.t):
                         p.revoir(a, self.t)
-                        if m in parlent[m.camp]:
+                        if m in parlent.get(m.camp, ()):
                             vus.setdefault(m.camp, set()).add(a)
                     elif self.t - p.vu >= PERDUE and not p.perdue:
                         p.perdue = p.trace
@@ -103,7 +112,7 @@ class Melee:
     def _choisir_proie(self, m):
         """Celui sur qui ce vaisseau tire ; None : personne. Eux ont toujours quelqu'un à chercher : nous, faute de mieux."""
         suivis = {a: m.eux.distance(a.eux) for a, p in m.pistes.items() if not a.fin and not p.perdue}
-        if m.camp == EUX:
+        if m.contre_nous:
             if self.bord in suivis:                  # tant qu'il nous suit, un cargo n'est qu'un écho à côté de nous, voir _choisir_but
                 suivis = {a: d for a, d in suivis.items() if a not in self.convoi} | {self.bord: suivis[self.bord] * DEVANT}
         elif m.camp != NOUS or m.consigne in ("retenue", "repli"):
@@ -113,7 +122,7 @@ class Melee:
         elif m.consigne == "riposte" and not self.feu_ouvert:
             return None
         if not suivis:
-            return self.bord if m.camp == EUX else None
+            return self.bord if m.contre_nous else None
         mieux = min(suivis, key=lambda a: (suivis[a], a.n))
         return m.proie if m.proie in suivis and suivis[mieux] >= MIEUX * suivis[m.proie] else mieux
 
@@ -125,33 +134,35 @@ class Melee:
     # --- Tirer, encaisser ------------------------------------------------------------------------------------
     def _salves_contre(self, a):
         """Ce qui arrive sur ce vaisseau. Eux voient dans chacune des nôtres une menace, comme nous dans chacune des leurs."""
-        if a.camp == EUX:
-            return [s for s in self.salves if s.camp == "nous" and s.regime != "froid"]
+        if a.contre_nous:
+            return [s for s in self.salves if s.camp == "nous" and s.regime != "froid" or s.but is a]
         return [s for s in self.salves if s.but is a or s.camp == "nous" and s.adv is a and s.regime != "froid"]
 
     def _salves_a_arreter(self):
         """Ce sur quoi tire la défense de celui dont on parle : chacun couvre ses voisins."""
         a = self._a
-        if a.camp == EUX:
-            return [s for s in self.salves if s.camp == "nous" and (s.regime != "froid" or s.reperee)]
+        if a.contre_nous:
+            return [s for s in self.salves if s.camp == "nous" and (s.regime != "froid" or s.reperee) or s.but is a]
         return [s for s in self.salves if s.camp == "ennemi" and a.camp == NOUS or s.but is a or s.camp == "nous" and s.adv is a and s.regime != "froid"]
 
     def _oublier_ses_buts(self, a):
         """Un vaisseau sort du combat : les autres cessent de le viser, et les missiles de l'escorte qui couraient vers lui se perdent."""
         for m in self.batiments:
             if m.proie is a:
-                m.proie = self.bord if m.camp == EUX else None
+                m.proie = self.bord if m.contre_nous else None
             if m.appui is a:
                 m.appui = None
-        if self.mele and self.appui is a:
+        if self.appui is a:
             self.appui = None
         self.salves = [s for s in self.salves if not (s.tireur and s.adv is a)]
 
-    def _notre_coup(self):
-        """Nos propres tirs viennent de toucher quelqu'un. Ce n'était peut-être pas un ennemi."""
+    def _notre_coup(self, sciemment=None):
+        """Nos propres tirs viennent de toucher quelqu'un. Ce n'était peut-être pas un ennemi. sciemment : on le savait en tirant ; None : on vient de tirer."""
         a = self._a
-        if a.camp != EUX:
+        if not a.contre_nous:
             self.bavures[a] = self.bavures.get(a, 0) + 1
+            if self._sciemment(a) if sciemment is None else sciemment:
+                return self._offenser(a)
             if self._repond_sur("poste_radio", a):   # il n'a plus rien à cacher : il crie sur toutes les ondes
                 self._parler(a, "poste_radio")
                 self._juger_avis(a, *(("presume_ami", 700, "il nous crie de cesser le feu") if a.camp == NOUS else ("neutre", 700, "il crie qu'il est désarmé")))
@@ -160,7 +171,7 @@ class Melee:
         if a in self.convoi:
             self._noter(texte)
             return self._compter_convoi()
-        if a.camp == NOUS and a.fin == "detruit":
+        if a.origine == NOUS and a.fin == "detruit":
             self.pertes_amies.append(a)
         if a.apercu:
             self._noter(texte)
@@ -168,7 +179,7 @@ class Melee:
     def vues_amies(self, sig):
         """Ce que l'escorte reliée nous montre du contact dont on parle : ses yeux, et l'angle qui donne la distance."""
         lui, vues, places = self._a, [], []
-        if not self.mele or not self.relies:
+        if not self.relies:
             return vues, places
         for m in self.relies:
             if m is lui or m.fin or lui not in m.pistes or m.pistes[lui].perdue:

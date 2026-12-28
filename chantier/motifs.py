@@ -19,7 +19,7 @@ GUERRE = 75              # hostilité entre deux camps à partir de laquelle on 
 COURSE = 60              # celle où un État, un parti ou une compagnie arme des vaisseaux de course, voir navires.py
 ENNEMI = -45             # entente entre deux organismes sous laquelle aider l'un, c'est nuire à l'autre
 AUX_ABOIS = 15           # caisse sous laquelle un armateur envoie prendre n'importe quel vaisseau
-VEXANTS = ("arme", "tir_neutre", "violence", "vol", "traite", "trahison")
+VEXANTS = ("arme", "tir_ami", "tir_neutre", "violence", "vol", "traite", "trahison")
 BUTIN = {"fret": "le fret urgent que nous portons", "vaccins": "les remèdes que nous portons", "passager": "notre passager, qui vaut une rançon", "courrier_scelle": "le pli scellé que nous portons"}
 
 

@@ -468,7 +468,7 @@ class Derouler(unittest.TestCase):
             b._seconde()
         t = b.tableau()
         json.dumps(t)
-        self.assertIsNone(next(s for s in t["salves"] if s["camp"] == "ennemi")["vrais"])
+        self.assertIsNone(next(s for s in t["salves"] if s["camp"] == "hostile")["vrais"])
         self.assertIsNone(t["lui"]["portee"])
         self.assertEqual(t["lui"]["etat"], "état inconnu")
 

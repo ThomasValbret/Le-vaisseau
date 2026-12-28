@@ -12,7 +12,7 @@ from objets import detection as D
 from objets.catalogue import OBJETS
 
 from .arsenal import MISSILES
-from .batiments import EUX, NEUTRE, NOUS
+from .batiments import NEUTRE, NOUS
 from .veille import BROUILLAGES, percer
 
 REGARD = 30              # secondes entre deux regards : une chance vaut pour un regard, pas pour une seconde
@@ -103,7 +103,7 @@ class Regards:
         """Ceux de l'adversaire dont on parle, et ce que chacun croit savoir de l'autre."""
         n = self.vision["etape"]
         self.vision_lui = equipement_adverse(self._a.gabarit, min(4, n + (self.renfort >= 2)) if n else 0)
-        if self._a.camp == EUX:                              # nous sommes leur premier but
+        if self._a.contre_nous:                              # nous sommes leur premier but
             self._a.bord = self._a.proie = self.bord
             self._a.pistes[self.bord] = self._nouvelle_piste(self.bord)
         self.piste_lui = None                                 # fantôme ; None tant que la piste est bonne
@@ -164,20 +164,19 @@ class Regards:
         for a in self.presents:
             with self._sur(a):
                 self._un_regard()
-        if self.a_suivre:
-            self._se_regarder()
+        self._se_regarder()
         if len(self.vifs) > 1 and self.t % REGARD == 0:
             self._se_prevenir()
 
     def _un_regard(self):
         self._trace_lui.glisser()
-        if self._a.camp == EUX:
+        if self._a.contre_nous:
             self._trace_nous.glisser()
         if self.t % REGARD:
             return
         vues, parallaxe = self._nos_vues(self.signature_lui())
         self._affiner(vues, parallaxe)
-        if self._a.camp == EUX:
+        if self._a.contre_nous:
             self._croire_aux_sosies()
         if not self.vision["etape"] and self._a.apercu:
             self._etudier(self._a)
@@ -206,7 +205,7 @@ class Regards:
         elif self.t - self.vu_lui >= PERDUE:
             self.piste_lui = self._trace_lui
             self._noter(f"Contact perdu : {self._avec('le', self._a)} ne montre plus rien. Il court peut-être encore tout droit.")
-        if self._a.camp != EUX:
+        if not self._a.contre_nous:
             return
         vus = self._reussit(self._chance(self.vision_lui, self._il_eclaire(), self.signature(), d, percer(self._bruit(), d)), "vus", self.t)
         if vus and (not self.piste_nous or self._doute_nous):
