@@ -171,7 +171,7 @@ On gagne sa vie en transportant du fret, des passagers et des **témoignages**. 
 
 Chaque faction garde la mémoire de vos actes, ou de ce qu'on lui en a rapporté. Elle peut ouvrir un port, un crédit, une technologie, ou les fermer.
 
-Les lieux sont la Terre, la Lune, Vénus, Mars et la Ceinture, avec Alpha du Centaure à l'horizon. Leur politique évolue de façon procédurale : voir [Le monde autour du vaisseau](monde.md). Leurs vaisseaux vivent en abrégé et se dessinent en entier au besoin : voir [Les vaisseaux du monde](vaisseaux_du_monde.md). Chaque station a sa faction, ses réserves et ses fournisseurs : voir [Factions et réserves](factions_et_reserves.md).
+Les lieux sont la Terre, la Lune, Vénus, Mars et la Ceinture, avec Alpha du Centaure à l'horizon. Leur politique évolue de façon procédurale : voir [Le monde autour du vaisseau](monde.md). Leurs vaisseaux vivent en abrégé et se dessinent en entier au besoin : voir [Les vaisseaux du monde](vaisseaux_du_monde.md). Chaque station a sa faction, ses réserves et ses fournisseurs : voir [Factions et réserves](factions_et_reserves.md), et [Le trafic](trafic.md) pour ce qui les relie.
 
 **Évoluer.** Le vaisseau, l'équipage, l'IA et le monde changent au fil de la partie, et les missions avec eux. Voir [Évolution](evolution.md).
 

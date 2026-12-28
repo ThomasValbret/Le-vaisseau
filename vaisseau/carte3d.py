@@ -5,7 +5,7 @@ from chantier import contenu as CT,histoire as H
 from chantier.capacites3d import porte
 from chantier.carte import _vu,_nom
 from chantier.spatial3d import add,mul,sub,norme
-from societe import orbites as R,navires as N
+from societe import orbites as R,trafic as TR
 from societe.habitats import escales
 from societe.systeme import generer
 from .navigation3d import UA
@@ -45,7 +45,7 @@ def carte(partie,dans=0):
         adaptateur=SimpleNamespace(societe=s,monde=m,contacts=getattr(partie,"contacts",{}))
         # La fonction historique de visibilité est pure : capteurs,
         # déclarations des transpondeurs, informations des alliés.
-        navires=[x for n in N.en_route(s,maintenant) if (x:=_vu(adaptateur,n,maintenant,nous,oeil))]
+        navires=[x for n in TR.en_route(s,m,maintenant) if (x:=_vu(adaptateur,n,maintenant,nous,oeil))]
     bord=None if nous is None else {"id":"bord","nom":"Notre vaisseau",**xyz(nous),"portee":oeil,
             "vitesse":norme(v.vitesse)/1000,"projection":bool(dans),"trace":[]}
     mission=partie.mission

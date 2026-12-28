@@ -33,7 +33,7 @@ METIERS = {"machines": "#e08a3c", "navigation": "#a779c9", "transmissions": "#4f
            "combat": "#c9705c", "negociation": "#9fd38a"}
 ASTRES = {"etoile": "#ffd98a", "planète": "#8fb4d9", "géante": "#d9bf96",
           "lune": "#a9a6b3", "astéroïde": "#a48f72", "naine": "#c5a98a", "comète": "#9fe0e6"}
-NAVIRES = {"cargo": "#d9b26a", "passagers": "#9fd38a", "exil": "#c9a4e0", "patrouille": "#ff7d5c"}
+NAVIRES = {"cargo": "#d9b26a", "passagers": "#9fd38a", "exil": "#c9a4e0", "patrouille": "#ff7d5c", "navette": "#7fc6d9", "taxi": "#e6d66b", "yacht": "#f0f0ff"}
 
 
 def normaliser(s):

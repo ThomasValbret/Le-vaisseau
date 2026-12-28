@@ -23,10 +23,15 @@ _RANG = {k: i for i, k in enumerate(AXES)}
 METIERS = {  # le point de départ de chaque axe, dans l'ordre d'AXES
     "cargo": (40, 8, 5, 80, 15, 30, 50, 5),
     "passagers": (50, 5, 2, 25, 50, 75, 40, 0),
-    "patrouille": (60, 65, 8, 66, 35, 35, 50, 30),
+    "patrouille": (60, 65, 8, 74, 35, 35, 50, 30),
     "rodeur": (45, 55, 45, 45, 15, 20, 60, 60),
+    "navette": (45, 3, 2, 45, 25, 45, 8, 0),
+    "taxi": (45, 2, 12, 40, 8, 50, 5, 5),
+    "yacht": (68, 12, 14, 50, 45, 95, 30, 35),
 }
-NOM_METIER = {"cargo": "cargo", "passagers": "paquebot", "patrouille": "patrouilleur", "rodeur": "vaisseau de course"}
+NOM_METIER = {"cargo": "cargo", "passagers": "paquebot", "patrouille": "patrouilleur", "rodeur": "vaisseau de course", "navette": "navette", "taxi": "taxi", "yacht": "yacht"}
+TAILLE = {"navette": .8, "taxi": .5, "yacht": .8}   # ce que ces métiers retirent à la taille ordinaire
+VOYAGEURS = ("passagers", "navette", "taxi", "yacht")
 METIER = {"exil": "passagers"}   # un convoi de réfugiés, ce sont des paquebots que l'on remplit
 AGE_MAX = 30 * 12                # mois : le plus vieux que l'on trouve encore en service au départ
 OUBLI, MEMOIRE = 2, 8           # mois à quai avant de sortir du registre ; faits que garde un vaisseau
@@ -53,7 +58,8 @@ FAITS = {
     "parole": ("a croisé la Parole : {qui}", "militarisation", 10, False),
 }
 PASSE = {"cargo": ("avarie", "pille", "repousse", "mutinerie", "saisi"), "passagers": ("avarie", "epidemie", "exil", "repousse", "mutinerie"),
-         "patrouille": ("accrochage", "avarie", "secours", "accrochage"), "rodeur": ("attaque", "attaque", "accrochage", "avarie", "mutinerie")}
+         "patrouille": ("accrochage", "avarie", "secours", "accrochage"), "rodeur": ("attaque", "attaque", "accrochage", "avarie", "mutinerie"),
+         "navette": ("avarie", "avarie", "epidemie", "secours"), "taxi": ("avarie", "saisi", "avarie"), "yacht": ("avarie", "pille", "secours")}
 
 
 def borner(x, haut=100):
@@ -61,8 +67,10 @@ def borner(x, haut=100):
 
 
 # --- Naître ------------------------------------------------------------------------------
-def criteres(s, m, proprio, metier, r):
-    """Ce que ce propriétaire commande, d'après ses lignes, ses valeurs et ses peurs."""
+def criteres(s, m, proprio, metier, r, trajet=None):
+    """Ce que ce propriétaire commande, d'après ses lignes, ses valeurs et ses peurs. trajet : jours de la route à laquelle il le destine.
+
+    Nourrir des gens pendant des mois coûte cher : plus la route est longue, plus on s'en passe, surtout pour le fret et pour la guerre."""
     a, e, g = dict(zip(AXES, METIERS[metier])), s["orgs"][proprio], org(s, proprio).genre
     valeur = lambda v: e["culture"][v] / 100
 
@@ -75,12 +83,16 @@ def criteres(s, m, proprio, metier, r):
     a["militarisation"] += 8 * ligne("armee") + 8 * ligne("flotte") + max(0, peur - 40) / 4 - 10 * valeur("vie")
     a["interdits"] += 25 * (g == "reseau") - 15 * valeur("vie") - 12 * ligne("technoethique") - 8 * ligne("bioethique")
     a["automatisation"] -= 22 * ligne("ia") - 6 * ligne("autonomes") + 10 * ligne("travail")
+    if trajet is not None and metier in ("cargo", "patrouille"):
+        a["automatisation"] += max(-40, min(12, (trajet - 12) * (4 if trajet < 12 else .8)))
     a["medicalisation"] += 16 * ligne("soins") + 12 * valeur("vie")
     a["confort"] += 12 * ligne("travail") + 12 * valeur("partage")
     a["endurance"] += 10 * valeur("essor") + 8 * ligne("expansion")
     a["discretion"] += 15 * (g == "reseau") - 12 * valeur("verite")
     axes = {k: borner(x + r.gauss(0, 8)) for k, x in a.items()}
-    if metier == "passagers":
+    if metier == "rodeur" and r.random() < .2:
+        axes["automatisation"] = max(SEUL, axes["automatisation"])       # à la marge : une coque volée ou bricolée, que l'on guide d'ailleurs
+    if metier in VOYAGEURS:
         axes["automatisation"] = min(axes["automatisation"], SEUL - 1)   # personne ne confie des passagers à une machine
     return axes
 
@@ -131,15 +143,21 @@ def noter(coque, mois, quoi, qui=None):
     coque["vecu"] = [*coque["vecu"], [int(mois), quoi, qui]][-MEMOIRE:]
 
 
-def nouvelle(s, m, nom, proprio, metier, lieu, mois, neuve=False):
+def nouvelle(s, m, nom, proprio, metier, lieu, mois, neuve=False, trajet=None):
     """Un vaisseau entre au registre. S'il a de l'âge, il a déjà vécu."""
     s["numero_coque"] = s.get("numero_coque", 0) + 1
-    id_ = f"v{s['numero_coque']}"
+    c = faconner(s, m, f"v{s['numero_coque']}", nom, proprio, metier, lieu, mois, neuve, trajet)
+    s.setdefault("coques", {})[c["id"]] = c
+    return c
+
+
+def faconner(s, m, id_, nom, proprio, metier, lieu, mois, neuve=False, trajet=None):
+    """Une coque et son passé, sans l'inscrire. Même identifiant, même vaisseau."""
     r = Random(f"coque|{s['graine']}|{id_}")
     ne = int(mois) - (0 if neuve else int(AGE_MAX * r.random() ** 1.5))
-    veut = criteres(s, m, proprio, metier, r)
+    veut = criteres(s, m, proprio, metier, r, trajet)
     c = {"id": id_, "nom": nom, "metier": metier, "proprio": proprio, "chantier": org(s, proprio).lieu if org(s, proprio).lieu in H.LIEU.values() else lieu, "ne": ne, "refonte": ne,
-         "lieu": lieu, "depuis": int(mois), "taille": round(min(1.8, max(.6, r.lognormvariate(0, .3))), 2), "etat": 1000, "axes": list(veut.values()), "vecu": []}
+         "lieu": lieu, "depuis": int(mois), "taille": round(min(1.8, max(.6, r.lognormvariate(0, .3))) * TAILLE.get(metier, 1), 2), "etat": 1000, "axes": list(veut.values()), "vecu": []}
     if armes := _armes_interdites(s, proprio, veut, r):
         c["interdits"] = armes
     for quand in range(ne + r.randint(12, 60), int(mois), 60):   # un fait tous les cinq ans, un passage au chantier tous les dix
@@ -150,7 +168,6 @@ def nouvelle(s, m, nom, proprio, metier, lieu, mois, neuve=False):
             _refondre(c, quand + 35)
     c["vecu"].sort(key=lambda f: f[0])
     c["etat"] = borner(1000 - (mois - c["refonte"]) * r.uniform(.5, 3), 1000)
-    s.setdefault("coques", {})[id_] = c
     return c
 
 
@@ -182,7 +199,7 @@ def affecter(s, m, partants, mois):
         if c:
             libres.remove(c)
         else:
-            c = nouvelle(s, m, n["nom"], n["proprio"], metier, n["de"], mois, r.random() < .1)
+            c = nouvelle(s, m, n["nom"], n["proprio"], metier, n["de"], mois, r.random() < .1, (n["arrivee"] - n["depart"]) * H.MOIS)
         c["lieu"], c["depuis"] = None, int(mois)
         n["nom"], n["coque"], n["proprio"] = c["nom"], c["id"], c["proprio"]
         if n["genre"] == "exil":
@@ -212,7 +229,19 @@ def _user(c, n):
 def finir(s, c, quoi):
     """Il ne rentrera pas. quoi : « detruit » ou « perdu »."""
     c["fin"] = quoi
+    _priver(s, c)
+    _trafic().remplacer(s, c["id"])
     s["navires"] = [n for n in s["navires"] if n.get("coque") != c["id"]]
+
+
+def _trafic():
+    from . import trafic                                           # il lit ce module
+    return trafic
+
+
+def _priver(s, c, part=1.0):
+    """Ce qu'il portait à un lieu habité n'arrivera pas."""
+    _trafic().priver(s, voyage(s, c["id"]), part)
 
 
 def _perdre(s, c, quoi, perdus):
@@ -220,8 +249,20 @@ def _perdre(s, c, quoi, perdus):
     perdus.append(c)
 
 
+def _forcer(mois, r, raider, garde):
+    """L'escorte s'interpose d'abord. Vrai si le vaisseau de course passe."""
+    passe = r.gauss(force(raider) - force(garde), 20) > 0
+    for un, autre, coups in ((raider, garde, 120 if passe else 320), (garde, raider, 320 if passe else 120)):
+        noter(un, mois, "accrochage", _nom(autre))
+        _user(un, r.randint(coups // 3, coups))
+    return passe
+
+
 def _attaquer(s, mois, r, raider, proie, perdus):
     """Un vaisseau de course contre un autre. Chacun en garde la trace, vainqueur ou non."""
+    gardes = _trafic().gardes(s, voyage(s, proie["id"]) or {"genre": "rodeur"})
+    if gardes and not _forcer(mois, r, raider, max(gardes, key=lambda c: (force(c), c["id"]))):
+        return
     x = r.gauss(force(proie) - force(raider), 20)
     noter(raider, mois, "attaque", _nom(proie))
     if x > 0:
@@ -230,9 +271,11 @@ def _attaquer(s, mois, r, raider, proie, perdus):
         _user(proie, r.randint(30, 200))
     elif x > -55 or r.random() < .7:
         noter(proie, mois, "pille", _nom(raider))
+        _priver(s, proie, .6)
         _user(proie, r.randint(150, 400))
     elif r.random() < .5:
         noter(proie, mois, "capture", _nom(raider))
+        _priver(s, proie)
         proie.update(metier="rodeur", proprio=raider["proprio"], lieu=proie["chantier"], depuis=int(mois))
         s["navires"] = [n for n in s["navires"] if n.get("coque") != proie["id"]]
         _user(proie, 200)
@@ -247,7 +290,7 @@ def _en_route(s, m, mois, r, c, n, courses, patrouilles, perdus):
     if c["metier"] in ("cargo", "passagers"):
         haine = m["hostilite"].get(H.paire(f, g), 30) if f and g and f != g else 30
         chasseurs = [x for x in courses if not x.get("fin") and x["proprio"] != c["proprio"] and s["ententes"].get(H.paire(x["proprio"], c["proprio"]), 0) < 30]
-        if chasseurs and r.random() < .006 * len(chasseurs) * (.5 + haine / 60):
+        if chasseurs and r.random() < .006 * len(chasseurs) * (.5 + haine / 60) * (.5 if _trafic().gardes(s, n) else 1):
             _attaquer(s, mois, r, r.choice(chasseurs), c, perdus)
         elif n["clandestin"] and patrouilles and r.random() < .15 * (1 - a["discretion"] / 130):
             noter(c, mois, "saisi", _nom(r.choice(patrouilles)))

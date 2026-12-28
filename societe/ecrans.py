@@ -18,6 +18,7 @@ from . import doctrines as DO
 from . import politiques as P
 from . import programmes as PG
 from . import servitude as SV
+from . import trafic as TR
 from . import querelles as Q
 from . import recherche as K
 from . import reseau as R
@@ -518,7 +519,7 @@ def depeches(s, lieu=None):
 
 
 # Ce que la partie et python3 -m societe savent montrer.
-LISTES = {"organisations": organisations, "factions": FA.ecran, "personnalites": personnalites, "astres": astres, "habitats": habitats, "ondes": ondes, "depeches": depeches, "evenements": evenements, "populations": populations, "politiques": politiques, "doctrines": lambda s, l=None: DO.ecran(s, l), "querelles": querelles, "communautes": communautes, "arsenaux": arsenaux, "recherche": recherche, "enjeux": None, "servitude": lambda s, l=None: SV.ecran(s), "interdits": None}
+LISTES = {"organisations": organisations, "factions": FA.ecran, "trafic": None, "personnalites": personnalites, "astres": astres, "habitats": habitats, "ondes": ondes, "depeches": depeches, "evenements": evenements, "populations": populations, "politiques": politiques, "doctrines": lambda s, l=None: DO.ecran(s, l), "querelles": querelles, "communautes": communautes, "arsenaux": arsenaux, "recherche": recherche, "enjeux": None, "servitude": lambda s, l=None: SV.ecran(s), "interdits": None}
 FICHES = {"organisation": organisation, "personnalite": personnalite, "astre": astre, "habitat": habitat, "faction": faction, "concevoir": concevoir_un_habitat, "politique": politique, "doctrine": doctrine}
 
 
@@ -529,4 +530,4 @@ def ecran(s, m, commande, mots):
     l = trouver({l: l for l in LIEUX}, mots) if mots else None
     if mots and not l:
         raise ValueError("Lieux : " + ", ".join(LIEUX) + ".")
-    return evenements(s, l, m) if commande == "evenements" else FA.ecran(s, l, m) if commande == "factions" else J.ecran(s, m, l) if commande == "enjeux" else EN.ecran(s, m, l) if commande == "interdits" else LISTES[commande](s, l)
+    return evenements(s, l, m) if commande == "evenements" else FA.ecran(s, l, m) if commande == "factions" else TR.ecran(s, l, m) if commande == "trafic" else J.ecran(s, m, l) if commande == "enjeux" else EN.ecran(s, m, l) if commande == "interdits" else LISTES[commande](s, l)
