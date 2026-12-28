@@ -278,7 +278,6 @@ Trois choses à savoir. L'adversaire arrête trois ou quatre missiles par salve 
 - `sauvegarde.py` : lit les sauvegardes du chantier.
 - `serveur.py`, `page.html` et `plan.html` : les pages graphiques, sans dépendance.
 - `rendu.js` : dessine tout vaisseau au format `Vaisseau.exporter()`. Un nouvel équipement s'ajoute dans `EQUIPEMENTS` et `_meuble` ; sans cela, il apparaît comme une caisse.
-- `exemples/la-parole.json` : copie du vaisseau de départ du chantier.
 
 ```sh
 python3 -m unittest

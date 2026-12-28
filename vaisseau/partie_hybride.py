@@ -18,6 +18,7 @@ from chantier import quarts as Q
 from chantier import repas as RP
 from chantier import savoir as S
 from chantier.carriere import Carriere
+from chantier.fichiers import ecrire
 from chantier.interface import executer
 from chantier.histoire import tirage
 from chantier.spatial3d import add, mul, norme
@@ -63,7 +64,7 @@ class PartieHybride:
         return cls(Carriere.importer(d), str(p))
 
     def sauver(self, fichier):
-        Path(fichier).write_text(json.dumps(self.c.exporter(), ensure_ascii=False), encoding="utf-8")
+        ecrire(fichier, json.dumps(self.c.exporter(), ensure_ascii=False))
         self.fichier = str(fichier)
 
     @property

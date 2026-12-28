@@ -44,6 +44,7 @@ from chantier import quarts as Q
 from chantier import travaux as T
 from chantier import vie as V
 from chantier.carriere import Carriere
+from chantier.fichiers import ecrire
 from chantier.vaisseau import AUTRES_NOMS, MODULES, Vaisseau, Interdit
 from objets.atelier import Interdit as PoseInterdite
 from objets.atelier import Plan
@@ -501,11 +502,12 @@ class Jeu:
 
     def _sauver(self, d):
         self._au_calme()
-        if d.get("fichier"):
-            self.fichier = Path(str(d["fichier"]))
-        if not self.fichier:
-            self.fichier = Path("partie.json")
-        self.fichier.write_text(json.dumps(self.c.exporter(), ensure_ascii=False), encoding="utf-8")
+        fichier = Path(str(d["fichier"])) if d.get("fichier") else self.fichier or Path("partie.json")
+        try:
+            ecrire(fichier, json.dumps(self.c.exporter(), ensure_ascii=False))
+        except OSError as e:
+            raise Interdit(f"Sauvegarde impossible : {e.strerror or e}. La sauvegarde précédente est intacte.") from e
+        self.fichier = fichier
         self._ecrire(f"Partie sauvegardée : {self.fichier}.")
 
     # --- Ce que la page montre ------------------------------------------------------------------------

@@ -6,7 +6,7 @@ L'idée : le capitaine n'a que sa parole. Il s'en sert pour ouvrir un port, vide
 
 ## 1. Ce que l'on peut dire
 
-`radio` liste ceux que l'on peut joindre, `radio N` ce que l'on peut leur dire, `dire N SUJET CHOIX` parle. La réponse met le temps de la lumière à revenir : de rien, à quai, à plus d'une heure pour la Ceinture au plus loin.
+`radio` liste ceux que l'on peut joindre, `radio N` ce que l'on peut leur dire, `dire N SUJET CHOIX` parle. La réponse met le temps de la lumière à revenir : de rien, à quai, à plus d'une heure pour la Ceinture au plus loin. Ce que l'on a demandé attend ce temps-là aussi : ni crédits, ni droit de quai, ni réputation ne changent avant la réponse. Si la caisse s'est vidée ou si l'interlocuteur a disparu entre-temps, la réponse le dit et rien d'autre ne bouge. Un message en route est gardé dans la sauvegarde.
 
 | Sujet | Condition | Ce que cela change |
 |---|---|---|
@@ -60,7 +60,7 @@ Dans les essais, 3 à 6 organismes le pratiquent au départ. Des révoltes, des 
 
 ## Pour le code
 
-- `communications` : `interlocuteurs(c)`, `sujets(c, id)`, `parler(c, id, cle, choix)` qui rend `{reponse, suites, attend}`, avec `attend` en minutes ; l'effet est déjà appliqué. Aussi `ecrouer`, `pretexter`, `risque_pretexte`.
+- `communications` : `interlocuteurs(c)`, `sujets(c, id)`, `parler(c, id, cle, choix)` qui rend `{reponse, suites, attend}`, avec `attend` en minutes. De loin, `reponse` vaut `None` et rien n'est appliqué : `recevoir(c)`, appelé par l'horloge (`quarts.avancer`, `_un_jour`), tire la réponse et applique ses effets à l'arrivée. Aussi `ecrouer`, `pretexter`, `risque_pretexte`.
 - `occasions` : `occasions(c)`, `saisir(c, id, choix)`, `proposer(c, modele)`.
 - `fautes` : `commettre`, `apprendre`, `apprises`, `juger`, `avouer`, `etouffer`, `aptitude`.
 - `servitude` : `degre(s, o)`, `comptoirs(s)`, `abolir(...)`.

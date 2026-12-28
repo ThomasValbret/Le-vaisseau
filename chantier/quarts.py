@@ -14,6 +14,7 @@ from heapq import heappop, heappush
 from math import ceil
 
 from . import acceleration as AC
+from . import communications as CO
 from . import detours as DT
 from . import eau as EAU
 from . import besoins as B
@@ -1246,6 +1247,7 @@ def avancer(c, minutes=1, pas=1):
             if service.get("manques"):
                 evenements.append(_evenement("repas", f"Repas de {service['creneau']} : {len(service['manques'])} personne(s) n'ont pas été servies.", pause=True))
         q["minute"] += dt
+        evenements += [_evenement("radio", f"Réponse de {x['nom']} : {x['reponse']}", pause=True) for x in CO.recevoir(c)]
         if q["voyage"] and c.mission and q["voyage"].get("but") == "passage" and "passe" in (c.vie.get("solaire") or {}):
             evenements += _sur_place(c)
         if q["voyage"] and c.mission and B3.au_port(c) and not DT.accoster(c):

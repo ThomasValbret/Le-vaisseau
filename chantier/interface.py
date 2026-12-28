@@ -45,6 +45,7 @@ from . import personnes as PE
 from . import interventions as IV
 from . import pieces as PI
 from . import tenues as TN
+from .fichiers import ecrire
 from . import vues as VU
 from . import pesanteur as PS
 from . import savoir as S
@@ -979,7 +980,11 @@ def executer(c, ligne):
             c.partir()
             return c, apres(c, avant), True
         if cmd == "sauver":
-            Path(argument()).write_text(json.dumps(c.exporter(), ensure_ascii=False), encoding="utf-8")
+            fichier = argument()
+            try:
+                ecrire(fichier, json.dumps(c.exporter(), ensure_ascii=False))
+            except OSError as e:
+                return c, f"Sauvegarde impossible : {e.strerror or e}. La sauvegarde précédente est intacte.", True
             return c, "Partie sauvegardée.", True
         if cmd == "charger":
             c = Carriere.importer(json.loads(Path(argument()).read_text(encoding="utf-8")))

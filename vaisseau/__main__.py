@@ -9,9 +9,9 @@ from .moteur import Partie
 from .sauvegarde import SauvegardeIllisible, armer, equiper, lire_plan, ouvrir
 
 
-def main():
+def arguments():
     a = argparse.ArgumentParser(prog="python3 -m vaisseau", description="Le vaisseau : la carrière, et des exercices hors carrière.")
-    a.add_argument("--graine", help="rejoue une situation précise ; sinon elle est tirée au sort")
+    a.add_argument("--graine", help="rejoue une situation précise. Sans elle : parole pour la carrière (--jouer, --desktop, ou aucune option), tirée au sort pour les exercices")
     a.add_argument("--jouer", nargs="?", const="", metavar="FICHIER", help="joue la carrière dans la page, avec pause active ; FICHIER : la partie à reprendre, ou à créer")
     a.add_argument("--desktop", nargs="?", const="", metavar="FICHIER", help="ouvre la vue 3D de la même carrière ; Qt est requis")
     a.add_argument("--combat", action="store_true", help="exercice de combat hors carrière, dans le terminal")
@@ -28,6 +28,11 @@ def main():
                    help="banc hors carrière : montre un vaisseau sauvegardé ; sans fichier, La Parole")
     a.add_argument("--port", type=int, default=0, help="port de la page graphique")
     a.add_argument("--sans-navigateur", action="store_true", help="n'ouvre pas le navigateur")
+    return a
+
+
+def main():
+    a = arguments()
     o = a.parse_args()
     if o.desktop is not None:
         from .desktop_3d import main as voir_3d
@@ -51,8 +56,7 @@ def main():
             a.error(str(erreur))
     graine = o.graine or secrets.token_hex(3)
     if o.abordage or o.assaut:
-        from .serveur import EXEMPLE
-        d, cyber = ouvrir(o.vaisseau or EXEMPLE), bord[1]["cyber"] if bord else o.cyber
+        d, cyber = ouvrir(o.vaisseau), bord[1]["cyber"] if bord else o.cyber
         if o.assaut:
             options = {**equiper(d)[1], "cyber": cyber}
 
@@ -71,10 +75,10 @@ def main():
     elif o.combat:
         jouer_combat(Combat(Partie(graine), o.techno, o.ia, o.adversaire, o.cyber, armes=o.armes))
     elif o.plan is not None:
-        from .serveur import EXEMPLE, lancer
-        fichier = o.plan or EXEMPLE
+        from .serveur import DEPART, lancer
+        fichier = o.plan or DEPART
         try:
-            lire_plan(fichier)
+            lire_plan(o.plan or None)
         except SauvegardeIllisible as erreur:
             a.error(str(erreur))
         lancer(None, o.port, not o.sans_navigateur, fichier)
