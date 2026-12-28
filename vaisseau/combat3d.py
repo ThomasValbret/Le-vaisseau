@@ -192,6 +192,9 @@ class Combat3D(Bataille):
                 self.ancrage = Ancrage(self, etat)
                 from .projectiles_registre import SalvesRegistre
                 self.salves = SalvesRegistre(self, self.ancrage.repere)
+                if all(a in self.ancrage.acteurs for a in self.batiments):
+                    from .contres_registre import ContresRegistre
+                    self.contres = ContresRegistre(self)
         if carriere is not None:
             from .leurres_registre import SosiesRegistre
             self.sosies = SosiesRegistre(self)

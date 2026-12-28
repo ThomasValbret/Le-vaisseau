@@ -1003,10 +1003,13 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         if hasattr(s, "memoriser_piste"):
             s.memoriser_piste(cible)
         avant = s.distance(cible)
+        echantillon = (tuple(s.fiche["p"]), tuple(s.fiche["v"])) if hasattr(s, "fiche") else None
         s.voler(cible)
         if self._minuterie(s):
             self.salves.remove(s)
             return
+        if hasattr(self.contres, "intercepter"):
+            self.contres.intercepter(s, echantillon)
         if s.regime == "froid" and s.camp == "nous" and not s.reperee and self.instant % 30 == 0:
             portee = FROID_VU * (1 - s.furtif / 1250) * (2 if self._il_eclaire() else 1)
             s.reperee = s.distance(self.eux) < portee and self._reussit(500, "froid", s.id, self.instant)
@@ -1032,24 +1035,29 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
     # --- Défense, des deux côtés ---------------------------------------------------------------------------------
     def _defendre(self):
         t = self.instant
-        for c in [c for c in self.contres if c[0] <= t]:
-            self.contres.remove(c)
-            _, s, camp, chance, i = c
-            if s in self.salves:
-                self._abattre(s, chance, "contre", i)
+        if not hasattr(self.contres, "intercepter"):  # banc historique non ancré
+            for c in [c for c in self.contres if c[0] <= t]:
+                self.contres.remove(c)
+                _, s, camp, chance, i = c
+                if s in self.salves:
+                    self._abattre(s, chance, "contre", i)
         # Nous.
         menaces = [(s.distance(self.nous), s) for s in self.salves if s.camp == "ennemi" and self.vue(s)]
         menaces.sort(key=lambda e: e[0])
         aise = self.aisance("defense") * self.p.modules["com"] // ECHELLE
         canaux = max(1, int(self._arrets()) // (2 if self.posture == "profil" else 1))
+        if menaces and self.pret_contre <= t and hasattr(self.contres, "disponible"):
+            self.stocks["antimissiles"] = self.contres.disponible(self.nous)
         if menaces and self.pret_contre <= t and self.stocks["antimissiles"] > self.reserve_contre:
             for d, s in menaces:
-                en_vol = sum(c[1] is s for c in self.contres)
+                en_vol = self._contres_visant(s, self.nous)
                 vise = s.objets * self.par_missile - en_vol
                 if d < self.engage and vise > 0:
                     n = min(vise, canaux, self.stocks["antimissiles"] - self.reserve_contre)
                     self._lancer_contres(s, "nous", n, min(850, 380 + aise * 350 // ECHELLE) * self._part("tir") // ECHELLE * (ECHELLE - self.gene()) // ECHELLE * self.pointage // ECHELLE, self.nous)
                     self.stocks["antimissiles"] -= n
+                    if hasattr(self.contres, "intercepter"):
+                        self._stocks_reels()  # projection du même débit effectué au registre
                     self.pret_contre = t + CONTRE["cadence"]
                     break
         if menaces and self.rapprochee and self.pret_proche <= t and menaces[0][0] < 2000:
@@ -1066,8 +1074,10 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
     def _se_defendre(self):
         t = self.instant
         for d, s in sorted(((s.distance(self.eux), s) for s in self._salves_a_arreter()), key=lambda e: e[0]):
+            if self.pret_lui <= t and d < CONTRE["portee"] and hasattr(self.contres, "disponible"):
+                self.f["contre"] = self.contres.disponible(self.eux)
             if self.pret_lui <= t and d < CONTRE["portee"] and self.f["contre"] > 0:
-                en_vol = sum(c[1] is s for c in self.contres)
+                en_vol = self._contres_visant(s, self.eux)
                 n = min(s.objets * 2 - en_vol, max(1, self.defense() * (1500 - self.sourd) // 1500), self.f["contre"])
                 if n > 0:
                     self._lancer_contres(s, "nous" if self._a.camp == NOUS else "ennemi", n, 480 * (1500 - self.sourd) // 1500 * self._de_face(s), self.eux)
@@ -1086,12 +1096,17 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         ecart = abs((degrees(atan2(elle[1], elle[0])) - degrees(atan2(nous[1], nous[0])) + 180) % 360 - 180)
         return 1 - .5 * min(1, max(0, ecart - 15) / 105)
 
+    def _contres_visant(self, s, source):
+        return self.contres.nombre(s, source) if hasattr(self.contres, "nombre") else sum(c[1] is s for c in self.contres)
+
     def _lancer_contres(self, s, camp, n, chance, d_ou):
         dx, dy, vx, vy = d_ou.vers(s)
         d = hypot(dx, dy)
         v = -(dx * vx + dy * vy) / d if d else 0
         # Plus il arrive vite, plus il est dur à croiser ; plus il lui reste de réserve, plus il se dérobe.
         chance = chance * (ECHELLE - s.gene) / ECHELLE * min(1, 55 / max(20, v)) * (1 - .25 * min(1, s.reserve / 3.3))
+        if hasattr(self.contres, "lancer"):
+            return self.contres.lancer(s, camp, n, chance, d_ou)
         for i in range(n):
             self.contres.append((self.instant + max(2, round(d / (CONTRE["vitesse"] + max(0, v)))), s, camp, int(chance), f"{self.instant}:{i}" if d_ou is self.nous or not self._a.n else f"{self._a.id}{self.instant}:{i}"))
 
@@ -1508,7 +1523,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
                            "vrais": len(s.vivants) if ami or niveau == 3 else None, "arrivee": a and round(a), "allumee": s.allumee(), "froid": s.regime == "froid", "retour": s.retour, "reperee": s.reperee, "gaz": bool(s.gaz) and ami,
                            "nez": s.nez and round(s.nez), "guidee": guidee, "contre": sur.id if ami else s.but.id if s.but and s.but is not self.bord else None, "detruite": max(0, s.limite - self.instant) if ami and s.limite else None,
                            "distance": round(s.distance(self.nous)), "reserve": round(100 * s.reserve / s.dv) if ami else None,
-                           "charge": _dire(s.charge) if ami else "missiles", "vises": sum(c[1] is s for c in self.contres)})
+                           "charge": _dire(s.charge) if ami else "missiles", "vises": self._contres_visant(s, self.nous)})
         produite, evacuee = self.bilan_chaleur()
         return {
             "t": self.t, "instant": self.instant, "fin": self.fin, "adversaire": self._nommer(self._a), "adverses": self.vue_adverses(), "convoi": self.vue_convoi(), "journal": self.journal[-80:],

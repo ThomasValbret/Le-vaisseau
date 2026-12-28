@@ -219,7 +219,14 @@ def preparer_projectiles(c):
     """Positions au début du pas. Mémoire transitoire de calcul, non sauvegardée."""
     ids = {cible_projectile(p) for p in projectiles(c).values()
            if p["mode"] == "detail" and not p.get("terminal")}
-    return {i: etat_cible(c, i, H.instant(c)) for i in ids if i is not None}
+    avant = {i: etat_cible(c, i, H.instant(c)) for i in ids if i is not None}
+    # Échantillons temporaires pour les collisions, pas un état sauvegardé.
+    cibles = {p["cible"] for p in projectiles(c).values() if p["mode"] == "contre" and p["etat"] == "actif"}
+    for ident in cibles:
+        f = projectiles(c).get(ident)
+        if f and f["mode"] == "detail":
+            avant["projectile", ident] = tuple(f["p"]), tuple(f["v"])
+    return avant
 
 
 def avancer_projectiles(c, avant):
@@ -238,6 +245,12 @@ def avancer_projectiles(c, avant):
             from .projectiles import avancer_sans_guidage
             ident = cible_projectile(p)
             avancer_sans_guidage(c, p, fin, avant.get(ident))
+    # Toutes les cibles ont vécu le pas. La date de chaque contre protège
+    # d'une seconde application si le solveur détaillé l'a déjà traité.
+    from . import interceptions as IN
+    for p in list(projectiles(c).values()):
+        if p["mode"] == "contre":
+            IN.avancer(c, p, fin, avant.get(("projectile", p["cible"])))
 
 
 def resoudre_contacts(c):
@@ -252,4 +265,5 @@ def pas_detail(c):
     from . import leurres as L
     t = H.instant(c)
     return any((p["mode"] == "detail" and not p.get("terminal")) or
-               (p["mode"] == "leurre" and L.a_avancer(p, t)) for p in projectiles(c).values())
+               (p["mode"] == "leurre" and L.a_avancer(p, t)) or
+               (p["mode"] == "contre" and p["etat"] == "actif") for p in projectiles(c).values())
