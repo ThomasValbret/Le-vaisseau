@@ -25,7 +25,7 @@ from .scenarios import liste as liste_scenarios
 from .desktop_3d import Atelier3D
 from .identification import CAMPS
 from .desktop_vues import Vues, TAILLE, COUCHES_CARTE, COUCHES_BORD, objets_carte, distance_ua, normaliser
-VITESSES = (1, 5, 15, 60, 360, 1440)
+VITESSES = (1, 10, 60, 600, 3600, 21600)
 FOND, BORD, ENCRE = "#10141c", "#344155", "#e7edf5"
 COULEURS = {"structure": "#36475a", "equipement": "#24605d"}
 STYLE = """
@@ -482,7 +482,7 @@ class Fenetre(QMainWindow):
         self.vitesse = n
         if n:
             self.dernier = n
-        self.temps.setText("PAUSE" if not n else f"{n} {'s' if self.e.get('mode') == 'bataille' else 'min'} / pas")
+        self.temps.setText("PAUSE" if not n else f"{n} s / pas")
         self.b_pause.setEnabled(bool(n))
         for b, v in zip(self.b_vitesses, VITESSES):
             b.setEnabled(v != n)
@@ -493,13 +493,11 @@ class Fenetre(QMainWindow):
 
     def pas(self, n):
         mode = self.e.get("mode")
-        if mode == "bord":
-            self.agir({"type": "temps", "n": n})
-        elif mode == "bataille":
-            if self.e["bataille"].get("fin"):
+        if mode in ("bord", "bataille"):
+            if self.e.get("bataille", {}).get("fin"):
                 self.regler(0)
             else:
-                self.combat("avancer", n=min(n, 120))
+                self.agir({"type": "temps", "secondes": n})
         elif mode == "scene":
             self.regler(0)
             if self.e["scene"].get("auto"):
@@ -515,7 +513,7 @@ class Fenetre(QMainWindow):
             for ev in self.e.get("evenements", []):
                 self.fil_alertes.append(str(ev.get("texte", "")))
             self.fil_alertes = self.fil_alertes[-100:]
-            if (self.e.get("refus") or self.e.get("decision") or avant != self.e.get("mode")
+            if (self.e.get("refus") or self.e.get("decision") or (avant != self.e.get("mode") and {avant, self.e.get("mode")} != {"bord", "bataille"})
                     or any(ev.get("pause") for ev in self.e.get("evenements", []))
                     or self.e.get("bataille", {}).get("fin")):
                 self.regler(0)

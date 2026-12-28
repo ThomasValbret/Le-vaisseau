@@ -241,11 +241,7 @@ class PartieHybride:
             r = self.combat.avancer(max(1, min(60, int(dt))))
             self.combat.pause = r["pause"]
             return self.sim.tableau()
-        self._reste_s = getattr(self, "_reste_s", 0.0) + float(dt)
-        minutes = int(self._reste_s // 60)
-        self._reste_s -= minutes * 60
-        if minutes:
-            Q.avancer(self.c, minutes, 1 if minutes <= 30 else 10)
+        Q.avancer_secondes(self.c, dt, 1 if dt <= 1800 else 10)
         return self.sim.tableau()
 
     def partir(self):

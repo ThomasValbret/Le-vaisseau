@@ -136,8 +136,9 @@ class Combat:
         if ia not in IAS:
             raise OrdreInvalide("IA inconnue. Choix : " + ", ".join(IAS) + ".")
         self.p, self.techno, self.ia = partie, techno, ia
-        self.depart = {"modules": dict(partie.modules),
-                       "sante": {u: q["sante"] for u, q in partie.equipage.items()}, "drones": drones}
+        self.depart = {"drones": drones}
+        if not getattr(partie, "carriere_reelle", False):
+            self.depart.update(modules=dict(partie.modules), sante={u: q["sante"] for u, q in partie.equipage.items()})
         self.pas = 0
         self.stocks = {"missiles": missiles, "antimissiles": antimissiles, "leurres": leurres}
         self.pointage, self.guidage = pointage, guidage

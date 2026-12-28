@@ -93,7 +93,7 @@ class Desktop(unittest.TestCase):
 
     def test_combat_et_pause(self):
         self.f.nouvelle("combat")
-        self.f.pas(1)
+        self.f.pas(60)
         self.assertEqual(self.f.e["mode"], "bataille")
         self.assertEqual(self.f.vitesse, 0)
         self.assertIsNotNone(self.f.e["bataille"]["adversaire"])
@@ -110,7 +110,7 @@ class Desktop(unittest.TestCase):
     def test_ouvrir_3d_pendant_une_bataille_conserve_le_bord(self):
         from vaisseau.desktop_3d import Atelier3D
         self.f.nouvelle("escorte")
-        self.f.pas(1)
+        self.f.pas(60)
         j=self.f.jeu
         self.assertIsNotNone(j.b)
         b,sim,t=j.b,j.c.bord3d,j.b.t

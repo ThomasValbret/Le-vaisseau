@@ -65,7 +65,9 @@ Chaque module a un **état** (0 à 1000), une **consommation**, une **chaleur** 
 
 **Un seul univers, plusieurs vues (décision du 28 décembre 2026).** Le combat se passe dans le monde, et pas seulement entre des vaisseaux venus du monde. Les entités, leur identité, leur position, leur élan, leur horloge, leurs ressources, leurs dommages et leur histoire sont continus. Un calcul local plus détaillé peut prendre en charge une interaction, jamais créer une arène indépendante. Le monde doit pouvoir combattre aussi sans notre présence ; les tirs et leurs conséquences ne dépendent pas de la vue ouverte. Les vues intérieure, tactique et stellaire sont disponibles à tout moment. La simulation tient la vérité ; les instruments et les rapports ne donnent au capitaine que ce qu'il a pu apprendre.
 
-La posture du bord est ordonnée par le commandant. Une alerte automatique exige un ciblage détecté par les instruments **et** une arme identifiée comme arme ou un vaisseau reconnu ennemi. Un balayage actif quelconque, une émission, un contact inconnu ou la seule présence d'un ennemi ne suffisent pas. L'alerte ne vaut ni ordre aux postes ni autorisation de tir.
+**Un seul registre.** Les systèmes du jeu ne possèdent pas de second état faisant autorité sur les mêmes personnes, objets, positions, mouvements, ressources ou dates. Un calcul spécialisé interroge et modifie le registre commun ; les vues et valeurs dérivées ne sont pas un nouveau monde. Prélever les fonctions utiles d'un module concurrent et les intégrer à l'autorité commune plutôt que maintenir deux copies synchronisées. Les bancs d'essai hors carrière ne constituent pas une seconde voie de jeu réelle.
+
+Une alerte valide déclenchée par le commandant ou par l'ordinateur met le bord en condition de combat : changement d'éclairage et mobilisation physique aux postes, avec transmission, réaction, trajet, équipements et aptitude réelle. Une alerte automatique exige un ciblage détecté par les instruments **et** une arme identifiée comme arme ou un vaisseau reconnu ennemi. Un balayage actif quelconque, une émission, un contact inconnu ou la seule présence d'un ennemi ne suffisent pas. L'alerte ne vaut pas autorisation générale de tir. La veille médicale et les secours utilisent les mêmes personnes, gestes, délais, stocks et lésions qu'en dehors d'un engagement.
 
 Ce canon fixe une cible d'intégration, et non une certification de l'implémentation actuelle. Les limites restantes sont suivies dans [la reprise technique](echange/codex/reprise-audit-2026-12-28.md).
 
@@ -88,7 +90,7 @@ Les brèches, les blessés, les morts, les stocks vides et les rancunes existent
 5. **Encaisser.** Pas de barre de vie : un impact touche un module et ceux qui s'y trouvent. Le capitaine arbitre entre réparer, soigner et continuer à tirer.
 6. **Rompre ou se rendre.** Fuir, négocier et se rendre sont de vraies issues, avec des suites diplomatiques.
 
-Le temps passe à la minute et s'arrête à chaque décision.
+L'horloge de carrière est commune, à la seconde ; la minute est une unité de commande ou de traitement de certains services. Les calculs peuvent avoir des pas adaptés à leurs phénomènes mais suivent les mêmes échéances physiques. Les valeurs de distance, de durée ou d'accélération résultent des lois et des états réels, sans plafond artificiel imposé pour conserver un test. Les tests vérifient les invariants, les conséquences et les décisions du responsable ; une ancienne assertion incompatible doit être explicitement remplacée, sans masquer les erreurs nouvelles.
 
 **Technologie : une science crédible, un peu élargie.** Les lois physiques connues tiennent toujours ; seule l'ingénierie a progressé. Pas de gravité artificielle, de bouclier gravitique ni de vitesse supérieure à la lumière. Trois limites pèsent sur tout : la masse à éjecter pour accélérer, l'énergie disponible, la chaleur à évacuer. L'accélération est aussi bornée par ce que les corps supportent.
 

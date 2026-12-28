@@ -216,6 +216,9 @@ class Toile3D(QWidget):
             if cell.accessible and self.couches["locaux"]:
                 cle=cell.nom.lower()
                 couleur=("#536b80" if "command" in cle else "#756b59" if "vie" in cle else "#575d69" if "machine" in cle else "#576574")
+            if cell.accessible and getattr(self,"eclairage_alerte",False):
+                lumiere=QColor(couleur)
+                couleur=QColor(min(255,lumiere.red()+35),int(lumiere.green()*.67),int(lumiere.blue()*.67)).name()
             danger=self.couches["degats"] and (cell.etat<300 or cell.accessible and hasattr(self,"sim") and not self.sim.respirable(c))
             if danger:couleur="#783a45"
             if self.couches["degats"] and hasattr(self,"sim") and c in self.sim.feux:couleur="#a84a26"
@@ -1105,6 +1108,8 @@ class Atelier3D(QDialog):
     def actualiser(self):
         if not hasattr(self,"info_vol"):return
         t=self.toile; c=t.selectionnee
+        from chantier import branle_bas as BR
+        t.eclairage_alerte = not self._banc() and bool(BR.etat(self.partie.c))
         a,b=t.limites()
         self.info.setText(f"{len(self.plan.cases)} volumes · {len(self.plan.gens)} personnes · devis {self.plan.budget:,.1f} crédits\n"
             f"{NOMS_AXES[t.angle]} : niveaux {a} à {b} · sélection {c if c is not None else 'aucune'}")

@@ -143,7 +143,11 @@ class Combats(unittest.TestCase):
         self.assertEqual(e["mode"], "bataille")
         self.assertTrue(e.get("gens"))
         self.assertTrue(e.get("bataille"))
-        self.assertIsNotNone(j.agir({"type": "temps", "n": 1})["refus"])
+        from chantier.horloge import instant
+        avant = instant(j.c)
+        e = j.agir({"type": "temps", "secondes": 1})
+        self.assertIsNone(e["refus"])
+        self.assertEqual(instant(j.c), avant + 1)
         self.assertIsNotNone(j.agir({"type": "bataille", "action": "quitter"})["refus"])
         while not e["bataille"]["fin"]:
             p = e["bataille"]["propositions"]

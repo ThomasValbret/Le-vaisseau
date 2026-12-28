@@ -959,7 +959,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         if self.modes[k] == "ia" and self.ia_active():
             return "L'IA"
         u = self.postes.get(k)
-        return self.p.nom(u) if u and self.p.equipage[u]["sante"] > 0 else "Personne"
+        return self.p.nom(u) if u and (self.p.capacite(u) > 0 if getattr(self.p, "carriere_reelle", False) else self.p.equipage[u]["sante"] > 0) else "Personne"
 
     # --- Le temps ------------------------------------------------------------------------------------------
     def distance(self, pas=None):
@@ -1359,24 +1359,32 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         vivants = self.p.vivants()
         if vivants and self._reussit(350, "blesse", *a) and not self._arreter_eclats(famille, module, *a):
             uid = vivants[self._de("qui", *a) % len(vivants)]
-            q = self.p.equipage[uid]
             perce = A.FAMILLES["missile" if famille == "eclats" else famille]["perce"]
             passe = int((ECHELLE - (self._paroi(module) if module else 0) * (ECHELLE - perce) // ECHELLE) * part)     # ce qui reste du coup derrière la paroi
             direct = famille != "impulsion" and self._reussit(PLEIN_FOUET * passe // ECHELLE, "plein_fouet", *a)
-            q["sante"] = 0 if direct else clamp(q["sante"] - (150 + self._de("gravite", *a) % 500) * passe // ECHELLE)
-            self._atteintes[uid] = famille
-            self._noter(f"{self.p.nom(uid)} est touché·e" + (" de plein fouet : mort·e sur le coup." if direct else f" : santé {pct(q['sante'])}." if q["sante"] else " : mort·e."))
-            k = next((k for k, u in self.postes.items() if u == uid), None)
-            if k and q["sante"] < 300:
-                self.prise.pop(k, None)
-                self.postes[k] = None
-                self.postes = {**self.postes, k: self._armer_pupitres({}).get(k) if len(vivants) > len(PUPITRES) else None}
-                libres = [u for u in self.p.vivants() if u not in self.postes.values()]
-                self.postes[k] = max(libres, key=lambda u: self.p.efficacite(u, PUPITRES[k]["competence"])) if libres else None
-                if self.modes[k] == "officier" and not self.delegue(k):
-                    self.modes[k] = "valider"          # la relève n'est pas officier : le capitaine reprend la main
-                self.reflexion[k] = self.t + 40
-                self._noter(f"{PUPITRES[k]['nom']} : {self._qui(k)} prend la relève.")
+            perte = ECHELLE if direct else (150 + self._de("gravite", *a) % 500) * passe // ECHELLE
+            self._atteindre_personne(uid, perte, direct, famille)
+
+    def _atteindre_personne(self, uid, perte, direct, famille, *, releve=True):
+        """Les exercices ont leurs figurants ; la carrière écrit dans le corps réel."""
+        q = self.p.equipage[uid]
+        vivants = self.p.vivants()
+        q["sante"] = 0 if direct else clamp(q["sante"] - perte)
+        if not releve:
+            return
+        self._atteintes[uid] = famille
+        self._noter(f"{self.p.nom(uid)} est touché·e" + (" de plein fouet : mort·e sur le coup." if direct else f" : santé {pct(q['sante'])}." if q["sante"] else " : mort·e."))
+        k = next((k for k, u in self.postes.items() if u == uid), None)
+        if k and q["sante"] < 300:
+            self.prise.pop(k, None)
+            self.postes[k] = None
+            self.postes = {**self.postes, k: self._armer_pupitres({}).get(k) if len(vivants) > len(PUPITRES) else None}
+            libres = [u for u in self.p.vivants() if u not in self.postes.values()]
+            self.postes[k] = max(libres, key=lambda u: self.p.efficacite(u, PUPITRES[k]["competence"])) if libres else None
+            if self.modes[k] == "officier" and not self.delegue(k):
+                self.modes[k] = "valider"          # la relève n'est pas officier : le capitaine reprend la main
+            self.reflexion[k] = self.t + 40
+            self._noter(f"{PUPITRES[k]['nom']} : {self._qui(k)} prend la relève.")
 
     def _arreter_eclats(self, famille, module, *a):
         if famille not in ECLATS or not module or not self._reussit(self._doublure(module), "doublure", *a):
@@ -1407,8 +1415,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         vivants = self.p.vivants()
         if e["equipage"] and vivants:
             for uid in vivants:
-                q = self.p.equipage[uid]
-                q["sante"] = clamp(q["sante"] - int(e["equipage"] * force) // 3)
+                self._atteindre_personne(uid, int(e["equipage"] * force) // 3, False, "particules", releve=False)
             self._noter("Le rayonnement traverse la coque : tout le monde en prend sa part.")
 
     # --- Armes à vue ----------------------------------------------------------------------------------------------------
@@ -1666,7 +1673,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
             "machines": {"chaleur": self.chaleur, "produite": produite, "evacuee": evacuee, "radiateurs": self.ordres["radiateurs"], "arraches": ECHELLE - self.radiateurs, "bouclier": self.ordres["bouclier"], "a_bouclier": self.bouclier, "reparer": self.ordres["reparer"]},
             "modules": [{"cle": k, "nom": n, "etat": self.p.modules[k]} for k, n in S.MODULES.items()], "cargos": [self.cargos, self.escorte],
             "exercice": self.exercice, "pupitres": [{"cle": k, "nom": f["nom"], "qui": self._qui(k), "uid": self.postes.get(k), "mode": self.modes[k], "officier": self.delegue(k), "aisance": self.aisance(k), "ia": self.ia_sait(k), "force": max(0, self.force.get(k, 0) - self.t), "arrive": max(0, self.prise.get(k, 0) - self.t)} for k, f in PUPITRES.items()],
-            "gens": [{"uid": u, "nom": q["nom"], "metier": q["role"], "valide": q["sante"] > 0, "sante": q["sante"]} for u, q in self.p.equipage.items()],
+            "gens": [{"uid": u, "nom": q["nom"], "metier": q["role"], "valide": q["sante"] > 0, **({} if getattr(self.p, "carriere_reelle", False) else {"sante": q["sante"]})} for u, q in self.p.equipage.items()],
             "propositions": self.propositions, "ia": {"nom": IAS[self.ia]["nom"], "competence": IAS[self.ia]["competence"], "muette": self.ia_muette}, "retour": self.retour() if self.fin else None}
 
 

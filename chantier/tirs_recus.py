@@ -28,6 +28,7 @@ from . import motifs as MO
 from . import munitions as MU
 from . import propulsions as PR
 from . import tirs as TI
+from . import horloge as HEURE
 from .transferts import UA
 from .vaisseau import Interdit
 
@@ -160,6 +161,13 @@ def _guetter(c, t):
 
 
 # --- Le temps passe -------------------------------------------------------------------------------------
+def echeances(c, date):
+    if c.mission:
+        for t in list(en_route(c)):
+            if date >= t["arrive"]:
+                _arriver(c, t)
+
+
 def jour(c):
     if not c.mission:
         for t in en_route(c):
@@ -336,8 +344,9 @@ def _risque(c, t):
     return round(100 * TI.chance(TI.ecart(t), t["vue"], t["approche"], t["reste"]) * (1 - defense(c, t)))
 
 
-def vue(c, dans=0):
+def vue(c, dans=None):
     """Pour la carte : seulement ce que nous avons vu. On calcule son erreur comme si c'était la nôtre."""
+    dans = HEURE.dans_le_jour(c) / TI.JOUR if dans is None else dans
     r = []
     for t in connues(c):
         x, y, z = (k / UA for k in TI.place(t, c.jour + dans))

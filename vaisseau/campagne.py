@@ -19,6 +19,7 @@ from chantier import machines as M
 from chantier import propulsions as PR
 from chantier import quarts as Q
 from chantier.histoire import tirage
+from chantier.traumatismes import a_bord as _a_bord, appliquer as _soigner, _atteinte
 from chantier.vaisseau import contact
 from chantier.interface import AIDE, ecran_etat, ecran_mission, ecran_plan, executer
 
@@ -61,7 +62,9 @@ ISSUES = {"rupture": "l'adversaire renonce", "detruit": "l'adversaire est détru
 def engager(c, adversaire, lire=None, surprise=False, **mission):
     """Le combat, et chacun là où il se trouve quand il commence : voir chantier/branle_bas.py. surprise : personne n'a donné l'alerte avant le premier tir."""
     combat = _dresser(c, adversaire, lire, **mission)
-    if hasattr(combat, "gagner_les_postes"):
+    if hasattr(combat, "suivre_postes") and getattr(combat.carriere, "c", None) is c:
+        combat.suivre_postes()
+    elif hasattr(combat, "gagner_les_postes"):
         combat.gagner_les_postes(BR.retards(c, surprise))
     return combat
 
@@ -81,8 +84,10 @@ def _dresser(c, adversaire, lire=None, **mission):
         mission.pop("geometrie", None)
         mission["cargos"] = len(mission["cargos"]) if isinstance(mission.get("cargos"), tuple) else mission.get("cargos", 0)
         mission["renfort"] = max(0, mission.get("renfort", 0) + len(autres) - len(mission.pop("allies", ())))
-    p, options, _ = equiper(c.exporter())
-    p.graine = f"{c.graine}|{c.jour}"
+    detail = hasattr(lire, "bataille") and getattr(c, "bord3d", None) is not None
+    p, options, _ = equiper(c.exporter(), exercice=not detail)
+    if p is not None:
+        p.graine = f"{c.graine}|{c.jour}"
 
     def niveau(cle, paliers, defaut):
         return next((nom for seuil, nom in paliers if options["effets"].get(cle, 0) >= seuil), defaut)
@@ -97,7 +102,6 @@ def _dresser(c, adversaire, lire=None, **mission):
             d["proue"] = combat["freinage"] / combat["poussee"] if combat["poussee"] else 0
         d["demi_tour"] = 60 * M.retournement(c.vaisseau, PR.masse(c))
         d["translation"] = PR.translation(c)
-        d["pesee"] = Pesee(c)        # ce que les corps et la structure supportent
         if getattr(c, "bord3d", None) is not None:
             # Import tardif : partie_hybride écrit les suites par campagne.appliquer.
             from .combat3d import Combat3D
@@ -106,6 +110,7 @@ def _dresser(c, adversaire, lire=None, **mission):
             hybride._preparer_drones()
             hybride.sim.arreter()
             return Combat3D(hybride, adversaire, techno=niveau("capteurs", CAPTEURS, "optique"), ia=niveau("ia", IAS_DE_BORD, "aucune"), cyber=regles["cyber"], effets=regles["effets"], bouclier=regles["bouclier"], armement=regles["armement"], autres=autres, **mission)
+        d["pesee"] = Pesee(c)        # modèle historique
         bord = {**armes_du_bord(d, SA.titres(c.societe, SA.BORD)), "flotte": embarques(d), "conduite": CO.reglee(c)}
         return Bataille(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, bord=bord, noms=c.postes, autres=autres, **regles)
     return Combat(p, niveau("capteurs", CAPTEURS, "optique"), niveau("ia", IAS_DE_BORD, "aucune"), adversaire, **regles)
@@ -124,103 +129,6 @@ def _cle_scene(c, scene, prefixe):
         if scene is not None:
             scene.identifiant = ident
     return ident
-
-
-def _a_bord(c, nom):
-    """Le capitaine n'est pas dans l'équipage, et pourtant il peut être blessé."""
-    return nom == c.capitaine["nom"] or nom in c.equipage
-
-
-# Ce que l'arme fait au corps, une fois la coque passée : (mécanisme, faut-il tirer l'endroit touché). Le souffle prend le thorax ;
-# un éclat ou un faisceau prend ce qu'il trouve, selon la surface de chaque partie (règle des neuf, en %).
-ATTEINTES = {**dict.fromkeys(("canon", "rail", "grenaille", "guide", "percant", "eclats"), ("perforant", True)),
-             **dict.fromkeys(("laser", "plasma", "micro_ondes", "tete_laser"), ("brulure", True)), **dict.fromkeys(("particules", "neutre", "muons"), ("irradiation", True)),
-             "toxique": ("chimique", True)}
-POISON = ("sarin", "cutanee")   # ce que répand une charge chimique ; la dose, en mg/kg, suit la gravité du coup
-DOSE = (0.3, 2.2)               # mg/kg : le moins qu'une goutte dépose, et ce que la gravité ajoute. Choix d'équilibre
-PATHOGENE = ("bacterie", 30, 120)        # agent, et charge semée du coup le plus léger au plus grave
-CORPS = {"tete": 9, "thorax": 18, "abdomen": 18, "bras_gauche": 9, "bras_droit": 9, "jambe_gauche": 18, "jambe_droite": 18}
-PANSEMENT = 24 * 60        # minutes que tient le pansement compressif posé par un voisin de poste
-
-
-def _atteinte(famille, perte, adresse):
-    """(partie, mécanisme, profondeur) d'une blessure reçue derrière la coque. Plus elle est grave, plus elle est profonde."""
-    mecanisme, tirer = ATTEINTES.get(famille, ("contondant", False))
-    if not tirer:
-        return "thorax", mecanisme, "muscle"
-    n = tirage(adresse, "partie", 0) % sum(CORPS.values())
-    for partie, part in CORPS.items():
-        if n < part:
-            break
-        n -= part
-    couches = SANTE.ANATOMIE[partie]["couches"]
-    return partie, mecanisme, couches[1 if perte < 250 else 2 if perte < 450 else 3]
-
-
-def _contaminer(c, nom, famille, minute, partie, part):
-    """Une charge chimique ou biologique agit sur le corps, pas sur la coque. Une tenue d'EVA en protège entièrement.
-
-    part : la gravité du coup, de 0 à 1."""
-    if nom in TENUES.portees(c):
-        return False
-    if famille == "toxique":
-        SANTE.exposer(c, nom, POISON[0], DOSE[0] + DOSE[1] * part, POISON[1], minute, origine="combat", partie=partie)
-    elif famille == "contagion":
-        SANTE.infecter(c, nom, PATHOGENE[0], round(PATHOGENE[1] + (PATHOGENE[2] - PATHOGENE[1]) * part), minute, partie=partie, source="combat")
-    else:
-        return False
-    return True
-
-
-def _panser(c, nom, lesion, minute):
-    """Le voisin de poste comprime ce qui saigne au-dehors. Il ne peut rien contre une hémorragie interne."""
-    if lesion and lesion["hemorragie_externe"] > 0 and any(n != nom and not f.get("mort") for n, f in {**c.equipage, c.capitaine["nom"]: c.capitaine}.items()):
-        SANTE.traiter(c, nom, lesion["id"], "compression", minute, duree=PANSEMENT)
-
-
-def _soigner(c, pertes, evenement="combat", famille=None):
-    """pertes : {nom: (santé perdue, mort)}. famille : celle de l'arme, qui décide de la blessure. Renvoie (morts, lignes) ; les blessés sont au repos."""
-    morts, lignes = [], []
-    for nom, (perte, mort) in pertes.items():
-        if perte <= 0 or not _a_bord(c, nom):
-            continue
-        corps = ((c.vie.get("sante") or {}).get("gens") or {}).get(nom)
-        if corps is not None:
-            minute = int(corps.get("minute", 0))
-            partie, mecanisme, profondeur = _atteinte(famille, perte, f"{c.graine}|{evenement}|{nom}")
-            if _contaminer(c, nom, famille, minute, partie, min(1.0, perte / 1000)) and famille == "contagion":
-                continue        # un pathogène ne blesse pas : il se multiplie
-            lesion = SANTE.evenement(c, nom, f"{evenement}|{nom}", partie, mecanisme,
-                                     min(1000, max(80, int(perte))), profondeur, minute, etiologie="combat")
-            _panser(c, nom, lesion, minute)
-            # Une conscience nulle n'est pas un décès. Le corps, ou un fait létal déjà résolu, le dit.
-            if corps.get("decede") or mort:
-                SANTE.declarer_deces(c, nom, "au combat")
-                mort = True
-        if mort:
-            morts.append(nom)
-            if corps is not None:
-                corps["carriere"] = True
-            continue
-        jours = max(1, C.REPOS_BLESSURE * 4 * perte // ECHELLE // (2 if c.postes.get("medecin") else 1))
-        if personnel and nom in c.equipage:
-            jours = personnel.repos(c, nom, jours)
-            personnel.blessure(c, nom)
-        if corps is not None:
-            # Le corps porte déjà la lésion. Le repos n'est plus qu'une lecture.
-            SANTE.projeter_repos(c, nom)
-            jours = max(jours, SANTE.jours_projetes(c, nom))
-        elif nom in c.equipage:
-            c.equipage[nom]["repos"] = max(c.equipage[nom].get("repos", 0), c.jour + jours)
-        lignes.append(f"{nom} est blessé·e : {jours} jours de repos.")
-    for nom in morts:
-        if hasattr(c, "mourir"):
-            lignes += c.mourir(nom, "au combat") or [f"{nom} est mort·e au combat."]
-        else:
-            c.noter(f"{nom} meurt au combat.")
-            c._quitter(nom)
-            lignes.append(f"{nom} est mort·e au combat.")
-    return morts, lignes
 
 
 def _frapper(c, graine, impacts, depuis=0):
@@ -318,14 +226,18 @@ def appliquer(c, combat):
         lignes += _frapper(c, p.graine, combat.impacts)
     retard = 0
     if _fuites(c) > avant:
-        retard += JOURS_BRECHE
-        lignes.append(f"Un compartiment s'ouvre sur le vide. Colmater coûte {JOURS_BRECHE} jours.")
+        if getattr(combat, "_degats_directs", False):
+            lignes.append("Un compartiment s'ouvre sur le vide. La brèche persiste jusqu'au colmatage effectif.")
+        else:
+            retard += JOURS_BRECHE
+            lignes.append(f"Un compartiment s'ouvre sur le vide. Colmater coûte {JOURS_BRECHE} jours.")
     if getattr(combat, "_construite", False):
         lignes += _drones_rentres(c, combat)
     else:
         lignes += _drones_perdus(c, combat.depart["drones"] - combat.drones)
     # Équipage
-    c.vie["fatigue"] = min(100, c.vie["fatigue"] + min(24, 2 * combat.pas))
+    if not getattr(combat, "_sante_directe", False):
+        c.vie["fatigue"] = min(100, c.vie["fatigue"] + min(24, 2 * combat.pas))
     if getattr(combat, "_sante_directe", False):
         from chantier import quarts as QQ
         QQ._constater_deces(c)
@@ -350,12 +262,14 @@ def appliquer(c, combat):
         c.credits -= pris
         lignes.append(f"Le {_nom(combat)} emporte {pris} crédits de marchandises.")
     elif combat.fin == "perdu":
-        retard += JOURS_REMORQUAGE
-        lignes.append(f"Le vaisseau dérive jusqu'à l'arrivée d'un remorqueur : {JOURS_REMORQUAGE} jours perdus.")
-        # De quoi rentrer : l'équipage remet en marche ce qui commande et alimente le bord.
-        for _, t in v.tuiles():
-            if t["type"] in ("reacteur", "reacteur_fission", "pilotage"):
-                t["etat"] = max(t["etat"], 300)
+        if getattr(combat, "_degats_directs", False):
+            lignes.append("Le vaisseau reste dans son état réel. Il faut réparer ou obtenir une assistance.")
+        else:
+            retard += JOURS_REMORQUAGE
+            lignes.append(f"Le vaisseau dérive jusqu'à l'arrivée d'un remorqueur : {JOURS_REMORQUAGE} jours perdus.")
+            for _, t in v.tuiles():
+                if t["type"] in ("reacteur", "reacteur_fission", "pilotage"):
+                    t["etat"] = max(t["etat"], 300)
     lignes += _tirs_fratricides(c, combat)
     solder(c, combat)
     if retard and c.mission:
