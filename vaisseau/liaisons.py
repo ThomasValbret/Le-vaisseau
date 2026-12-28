@@ -64,7 +64,7 @@ class Liaisons:
     def emet_ondes(self):
         """Ce que nos liaisons ajoutent à nos émissions, en ce moment."""
         ouverte = self.ondes["valeurs"][self.onde]["emet"] if self.liee else 0
-        return max(ouverte, self._voix if self.t <= self._voix_jusqu else 0) + (DISCRET if self.masque else 0) + self._emet_drones()
+        return max(ouverte, self._voix if self.instant <= self._voix_jusqu else 0) + (DISCRET if self.masque else 0) + self._emet_drones()
 
     def _emet_drones(self):
         """Une radio commande nos drones ; un fil de lumière ou une tête qui pense seule ne disent rien."""
@@ -75,14 +75,14 @@ class Liaisons:
         return DRONES * any(x["id"] == "liaison_radio" for g in self.groupes_dehors() for p in g.plans for x in p.actives)
 
     def _dire(self, onde):
-        self._voix, self._voix_jusqu = max(self.ondes["valeurs"][onde]["emet"], self._voix if self.t <= self._voix_jusqu else 0), self.t + REGARD
+        self._voix, self._voix_jusqu = max(self.ondes["valeurs"][onde]["emet"], self._voix if self.instant <= self._voix_jusqu else 0), self.instant + REGARD
 
     def _parler(self, a, onde=None):
         """Un autre vaisseau parle, avec l'appareil qu'il a."""
-        a.voix, a.voix_jusqu = OBJETS[onde or a.gabarit["ondes"][0]].valeurs["emet"], self.t + REGARD
+        a.voix, a.voix_jusqu = OBJETS[onde or a.gabarit["ondes"][0]].valeurs["emet"], self.instant + REGARD
 
     def voix_lui(self):
-        return self._a.voix if self.t <= self._a.voix_jusqu else 0
+        return self._a.voix if self.instant <= self._a.voix_jusqu else 0
 
     def kw_ondes(self):
         return self.ondes["valeurs"][self.onde].get("kw", 0) if self.liee else 0
@@ -173,7 +173,7 @@ class Liaisons:
             self._ordonner_escorte(o.get("consigne", self.consigne), but if "appui" in o else self.appui, sans_mot)
 
     def _ouvrir_liaison(self):
-        self.liee, self.liee_depuis = True, self.t
+        self.liee, self.liee_depuis = True, self.instant
         self._tourner_la_page()
         self._noter(f"Liaison ouverte : {OBJETS[self.onde].nom.lower()}, {OBJETS[self.chiffre].nom.lower()}.")
         self._tenir_liaison()
@@ -202,8 +202,8 @@ class Liaisons:
         self._dire(self.onde)
         self._tourner_la_page()
         for a in qui:
-            a.demandes[self.onde] = self.t
-            self.defis.append({"a": a, "onde": self.onde, "solidite": solidite, "t": self.t + DELAI + ceil(2 * self.nous.distance(a.eux) / CELERITE)})
+            a.demandes[self.onde] = self.instant
+            self.defis.append({"a": a, "onde": self.onde, "solidite": solidite, "t": self.instant + DELAI + ceil(2 * self.nous.distance(a.eux) / CELERITE)})
             if a.contre_nous and self._repond_sur(self.onde, a):         # on ne demande pas son nom à quelqu'un sans lui donner le sien
                 with self._sur(a):
                     self._etre_vus()
@@ -223,7 +223,7 @@ class Liaisons:
                     r = bonne
                 elif a.camp == NEUTRE:
                     r = marchand
-                elif self._reussit(a.gabarit["ruse"], "ruse", onde, self.t):        # il connaît le mot de passe, ou il improvise
+                elif self._reussit(a.gabarit["ruse"], "ruse", onde, self.instant):        # il connaît le mot de passe, ou il improvise
                     r = bonne if a.gabarit["perce"] + 60 * a.vision_lui["etape"] > solidite else marchand if a.lui["rupture"] else None
             if r and not (muet and a.camp == NOUS):
                 self._parler(a, onde if onde in a.gabarit["ondes"] else None)
@@ -239,14 +239,14 @@ class Liaisons:
 
     # --- Le temps ------------------------------------------------------------------------------------------------------
     def _suivre_ondes(self):
-        for x in [x for x in self.defis if x["t"] <= self.t]:
+        for x in [x for x in self.defis if x["t"] <= self.instant]:
             self.defis.remove(x)
             self._recevoir_reponse(x)
-        if self.liee and self.t % 5 == 0:
+        if self.liee and self.instant % 5 == 0:
             self._tenir_liaison()
         if self.masque and self._muet_a_bord():
             self.masque = False
-        if self.t % REGARD == 0:
+        if self.instant % REGARD == 0:
             self._se_faire_entendre()
             self._tendre_l_oreille()
 
@@ -268,9 +268,9 @@ class Liaisons:
         for a in avant:
             if a not in joints and not a.fin:
                 self._noter(f"{self._avec('Le', a)} ne répond plus.")
-        if not joints and self.t - self.liee_depuis >= MUET_APRES:
+        if not joints and self.instant - self.liee_depuis >= MUET_APRES:
             return self._fermer_liaison("Personne ne répond : liaison fermée.")
-        if joints and self.chiffre in self.pages and self.t % 60 == 0:
+        if joints and self.chiffre in self.pages and self.instant % 60 == 0:
             self._tourner_la_page()
         for a in self.presents:                      # ce que l'escorte suit, nous le suivons
             if a.contre_nous and any(not m.pistes[a].perdue for m in joints):
@@ -287,26 +287,26 @@ class Liaisons:
         for a in self.vifs:
             with self._sur(a):
                 part = (ECHELLE - a.sourd) / ECHELLE
-                if emet and self._reussit(self._entendu(emet, self.distance(), part), "oreille", self.t):
+                if emet and self._reussit(self._entendu(emet, self.distance(), part), "oreille", self.instant):
                     self._etre_vus()
-                    if self.masque and not a.trompe and not self.tirs and self._reussit(max(0, self.ondes["valeurs"][self.ondes["feint"]]["feint"] - a.gabarit["perce"] // 2), "dupe d'un nom", self.t):
+                    if self.masque and not a.trompe and not self.tirs and self._reussit(max(0, self.ondes["valeurs"][self.ondes["feint"]]["feint"] - a.gabarit["perce"] // 2), "dupe d'un nom", self.instant):
                         a.trompe = True
-                    if self.relies and self._sait_lire(a) and self._reussit(LIRE, "lire", self.t):
+                    if self.relies and self._sait_lire(a) and self._reussit(LIRE, "lire", self.instant):
                         self.lus += 1
                         for m in self.relies:
-                            a.pistes[m].revoir(m, self.t)
+                            a.pistes[m].revoir(m, self.instant)
                 if a.trompe and (not self.masque or self.tirs or self.distance() < FAUX_NEZ):
                     a.trompe = False
                 for m, p in a.pistes.items():
-                    if not m.fin and self.t <= m.voix_jusqu and self._reussit(self._entendu(m.voix, a.eux.distance(m.eux), part), "oreille", m.n, self.t):
-                        p.revoir(m, self.t)
+                    if not m.fin and self.instant <= m.voix_jusqu and self._reussit(self._entendu(m.voix, a.eux.distance(m.eux), part), "oreille", m.n, self.instant):
+                        p.revoir(m, self.instant)
 
     def _tendre_l_oreille(self):
         """La même loi pour nous : qui parle se montre."""
         for a in self.presents:
-            if self.t <= a.voix_jusqu and a.voix:
+            if self.instant <= a.voix_jusqu and a.voix:
                 with self._sur(a):
-                    if self._reussit(self._entendu(a.voix, self.distance(), self._part("capteurs") / ECHELLE), "entendre", self.t):
+                    if self._reussit(self._entendu(a.voix, self.distance(), self._part("capteurs") / ECHELLE), "entendre", self.instant):
                         self._decouvrir(a)
                         self._le_revoir()
                         a.dossier += self.ondes["analyse"] // 2
@@ -337,12 +337,12 @@ class Liaisons:
                 continue
             pres = self.nous.distance(a.piste_lui or a.eux) < OUVERTURE
             for onde in self.ondes["appareils"]:
-                if self.t - a.demandes.get(onde, -10 ** 6) < 240 or not self._a_portee_de_voix(onde, a) or v[onde]["emet"] > DISCRET and not (montre or pres):
+                if self.instant - a.demandes.get(onde, -10 ** 6) < 240 or not self._a_portee_de_voix(onde, a) or v[onde]["emet"] > DISCRET and not (montre or pres):
                     continue
                 return {"interroger": a.id, "onde": onde}, f"demander son nom {self._avec('au', a)}, {OBJETS[onde].nom.lower()}", \
                     "Cela ne s'entend presque pas." if v[onde]["emet"] <= DISCRET else "On nous entendra, mais il nous voit déjà sans doute." if montre else "Il arrive à portée de tir, et nous ne savons pas qui il est."
         amis = [a for a in ici if a.avis in ("ami", "presume_ami")]
-        if amis and not self.liee and self.t - self.liee_depuis > 180:
+        if amis and not self.liee and self.instant - self.liee_depuis > 180:
             for onde in self.ondes["appareils"]:
                 if any(self._a_portee_de_voix(onde, a) and (onde in a.demandes or a.confiance == ECHELLE and self._repond_sur(onde, a)) for a in amis) and (v[onde]["emet"] <= DISCRET or montre):
                     return {"liee": True, "onde": onde}, f"ouvrir la liaison avec l'escorte, {OBJETS[onde].nom.lower()}", "Ce qu'elle voit, nous le verrons."

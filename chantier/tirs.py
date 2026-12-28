@@ -8,7 +8,7 @@ ce temps, et la réserve du missile est celle de objets/munitions.py. Ce qui dé
 - la discrétion : un moteur qui s'allume se voit de loin. Largué à froid, le missile n'a que ses jets de gaz et l'élan du bord. S'il est vu, la cible s'écarte ;
 - l'attente : sans cœur de veille, il s'éteint au bout de quelques jours.
 
-Tout tient dans c.vie["tirs"], des nombres simples. Un missile qui manque son but se détruit une minute après l'heure prévue.
+Les salves sont dans le registre spatial de la société, des nombres simples. Un missile qui manque son but se détruit une minute après l'heure prévue.
 """
 from functools import lru_cache
 from math import dist, exp, sqrt
@@ -30,6 +30,7 @@ from . import chantier_naval as CN
 from . import fautes as F
 from . import histoire as H
 from . import horloge as HEURE
+from . import registre_spatial as RS
 from . import identite as ID
 from . import munitions as MU
 from .transferts import UA, joindre, norme, propager
@@ -141,6 +142,8 @@ def nous(c):
     """(place en m, vitesse en m/s) du vaisseau : le missile commence avec elles."""
     from . import detours as DT
     solaire = c.vie.get("solaire") or {}
+    if solaire.get("vol_solaire") and getattr(getattr(c, "bord3d", None), "vol", None):
+        return c.bord3d.vol.position, c.bord3d.vol.vitesse
     if DT.en_vol(c) and solaire.get("vitesse"):
         return tuple(solaire["position"]), tuple(solaire["vitesse"])
     return _m(CA.notre_position(c, HEURE.dans_le_jour(c) / JOUR)), _elan(lambda d: CA.notre_position(c, d + HEURE.dans_le_jour(c) / JOUR))
@@ -221,7 +224,7 @@ def salve(id_, modele, m, nombre, facon, s, jour, place, erreur, **plus):
 
 # --- Tirer ----------------------------------------------------------------------------------------------
 def en_route(c):
-    return c.vie.get("tirs", [])
+    return RS.routes(c, "emis")
 
 
 def _debiter(c, cle, n):
@@ -263,7 +266,8 @@ def lancer(c, id_, facon, nombre=1, modele=None):
     c.vie["numero_tir"] = c.vie.get("numero_tir", 0) + 1
     t = salve(f"t{c.vie['numero_tir']}", nom, m, nombre, facon, s, HEURE.date(c), nous(c)[0], erreurs(c), cible=n["id"], nom=ID.nom(c, n))
     _debiter(c, cle, nombre)
-    c.vie["tirs"] = [*en_route(c), t]
+    t.update(mode="route", sens="emis")
+    RS.enregistrer(c, t)
     texte = f"Tir {t['id']} : {nombre} × {nom.lower()} vers {ID.nom(c, n)}, {FACONS[facon]}. Impact attendu dans {_jours(s['jours'])}."
     c.noter(texte)
     if facon != "froid":        # l'éclair trahit aussi celui qui tire
@@ -352,7 +356,7 @@ def detruire(c, id_):
     t = _tir(c, id_)
     if not liaison(c):
         raise Interdit("Nos transmissions sont muettes : elle ne vous entend plus.")
-    c.vie["tirs"] = [x for x in en_route(c) if x is not t]
+    RS.retirer(c, t)
     texte = f"Salve {t['id']} détruite sur votre ordre."
     c.noter(texte)
     return texte
@@ -396,7 +400,7 @@ def _suivre_de_pres(c, t):
 
 
 def _finir(c, t, texte):
-    c.vie["tirs"] = [x for x in en_route(c) if x is not t]
+    RS.retirer(c, t)
     c.noter(texte)
 
 

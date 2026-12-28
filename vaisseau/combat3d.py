@@ -145,7 +145,8 @@ class Combat3D(Bataille):
         super().__init__(p,techno,ia,
             adversaire,cyber=cyber,bord=bord,noms={k:v for k,v in partie.postes.items() if partie.poste_actif(k)},
             drones=len(appareils) or simples,leurres=leurres,effets=effets,bouclier=bouclier,missiles=missiles,
-            antimissiles=antimissiles,tourelles=len(montures),armement=armement,**mission)
+            antimissiles=antimissiles,tourelles=len(montures),armement=armement,
+            horloge=(lambda: H.instant_du_pas(carriere)) if carriere is not None else None,**mission)
         self._ids_drones={id(plan):uid for (uid,_),plan in zip(appareils,self.flotte)}
         self._drones_init=list(self.flotte)
         for plan in self.flotte:
@@ -181,9 +182,16 @@ class Combat3D(Bataille):
         self._vu_journal=0
         self.ancrage = None
         etat = (mission.get("geometrie") or {}).get("ancrage")
-        if etat and carriere is not None and len(self.batiments) == 1 and self.adversaires[0].gabarit.get("coque") == etat["coque"] and (carriere.vie.get("solaire") or {}).get("vol_solaire"):
-            from .ancrage import Ancrage
-            self.ancrage = Ancrage(self, etat)
+        if carriere is not None and (carriere.vie.get("solaire") or {}).get("vol_solaire"):
+            from .ancrage import Ancrage, capturer
+            from societe import navires as N
+            coque = self.adversaires[0].gabarit.get("coque")
+            if etat is None and coque and (n := N.voyage(carriere.societe, coque)):
+                etat = capturer(carriere, n)
+            if etat and coque == etat["coque"]:
+                self.ancrage = Ancrage(self, etat)
+                from .projectiles_registre import SalvesRegistre
+                self.salves = SalvesRegistre(self, self.ancrage.repere)
         self._relire()
         if carriere is not None:
             self.suivre_postes()
@@ -299,7 +307,7 @@ class Combat3D(Bataille):
             self.pointage,self.guidage=MU.valeur(marche,"poste_tir"),MU.valeur(marche,"poste_drones")
             if not self.pointage:   # plus personne ne peut ordonner le tir
                 for x in self.montures:x["etat"]=0
-                self.tubes=[max(t,self.t+2) for t in self.tubes]
+                self.tubes=[max(t,self.instant+2) for t in self.tubes]
             dispo = self._acc_max()
             self.moteur = dispo
             self.acc = max(0.0, dispo) / 1000
@@ -323,7 +331,7 @@ class Combat3D(Bataille):
         for x,u in zip(self.montures,self.ids_montures):
             m=s.machines.get(u);x["etat"]=clamp(m.objet.etat) if m and m.capable else 0
         for i,u in enumerate(self.ids_tubes):
-            if u not in s.machines or not s.machines[u].capable:self.tubes[i]=max(self.tubes[i],self.t+2)
+            if u not in s.machines or not s.machines[u].capable:self.tubes[i]=max(self.tubes[i],self.instant+2)
         self.rapprochee=sum(m.capable and CAP.porte(m.fiche,"antimissile",m.objet.type,("antimissile",)) for m in s.machines.values())
         self.canaux=2+2*self.rapprochee+sum(m.capable and CAP.porte(m.fiche,"detection",m.objet.type,("capteur",)) for m in s.machines.values())//2
         self.bouclier=any(m.capable and CAP.porte(m.fiche,"bouclier",m.objet.type,("bouclier",)) for m in s.machines.values())
@@ -380,8 +388,9 @@ class Combat3D(Bataille):
         v=s.vol
         d=sub(sub(v.position,self.origine),mul(self.vref,v.temps-self.temps_origine))
         dv=sub(v.vitesse,self.vref)
-        self.nous.x,self.nous.y=dot(d,self.ex)/1000,dot(d,self.ey)/1000
-        self.nous.vx,self.nous.vy=dot(dv,self.ex)/1000,dot(dv,self.ey)/1000
+        if self.ancrage is None:
+            self.nous.x,self.nous.y=dot(d,self.ex)/1000,dot(d,self.ey)/1000
+            self.nous.vx,self.nous.vy=dot(dv,self.ex)/1000,dot(dv,self.ey)/1000
         a=qrot(v.attitude,v.acceleration)
         self.acc_nous=norme(a)/1000
         nez=qrot(v.attitude,s.plan.axe)
@@ -405,7 +414,7 @@ class Combat3D(Bataille):
             return
         s=self.sim;machines=[m for m in s.machines.values() if est_du_module(m.objet.type,module) and m.objet.etat>0]
         if machines and perte>0:
-            m=machines[self._de("degat3d",module,self.t,len(self.journal))%len(machines)]
+            m=machines[self._de("degat3d",module,self.instant,len(self.journal))%len(machines)]
             m.objet.etat=max(0,m.objet.etat-perte)
             s.noter(f"{cause} : {m.objet.nom} en {m.case}, état {m.objet.etat:.0f}/1000.")
             s.reconcilier();s.alimenter()
@@ -443,7 +452,7 @@ class Combat3D(Bataille):
         s = self.sim
         machines = [m for m in s.machines.values() if est_du_module(m.objet.type, module) and m.objet.etat > 0]
         if machines:
-            m = machines[self._de("degat3d", module, self.t, len(self.journal)) % len(machines)]
+            m = machines[self._de("degat3d", module, self.instant, len(self.journal)) % len(machines)]
             m.objet.etat = max(0, m.objet.etat - perte)
             s.noter(f"{cause} : {m.objet.nom} en {m.case}, état {m.objet.etat:.0f}/1000.")
         B3.projeter_degats(c)
@@ -478,8 +487,6 @@ class Combat3D(Bataille):
         self.evenements_bord.extend(ev)
         if H.seconde(c) == 0 or ev:
             self._synchroniser_bord()
-        if self.ancrage is not None:
-            self.ancrage.inscrire(self)
         if any(e.get("pause") for e in self.evenements_bord):
             self.arret = True
 
@@ -504,7 +511,7 @@ class Combat3D(Bataille):
                 m=s.machines[u];m.objet.etat=max(0,m.objet.etat-(avant-x["etat"]))
         perte=max(0,self._avant_radiateurs-self.radiateurs)
         if perte and self.ids_radiateurs:
-            u=self.ids_radiateurs[self._de("radiateur3d",self.t)%len(self.ids_radiateurs)]
+            u=self.ids_radiateurs[self._de("radiateur3d",self.instant)%len(self.ids_radiateurs)]
             if u in s.machines:s.machines[u].objet.etat=max(0,s.machines[u].objet.etat-perte)
         if carriere is None:
             for _ in range(self.impacts-impacts):self.carriere.choc_narratif(700)
@@ -532,7 +539,7 @@ class Combat3D(Bataille):
     def _blesser(self, nom, perte, mort, famille=None):
         from chantier.traumatismes import appliquer
         c = self.carriere.c
-        _, lignes = appliquer(c, {nom: (perte, mort)}, f"combat|{getattr(self, 'identifiant', self.t)}|{self.t}|{len(c.journal)}|{len(self.journal)}", famille)
+        _, lignes = appliquer(c, {nom: (perte, mort)}, f"combat|{getattr(self, 'identifiant', self.instant)}|{self.instant}|{len(c.journal)}|{len(self.journal)}", famille)
         for ligne in lignes:
             self._noter(ligne)
         corps = SANTE.corps(c, nom)
@@ -657,11 +664,13 @@ class Combat3D(Bataille):
     def rappel_apres_combat(self,secondes):
         if not self.fin or self._drones_amarres or not self.flotte:return
         if self.fin=="perdu":return
+        if hasattr(self.salves, "liberer"):
+            self.salves.liberer()
         for g in self.groupes:self._affecter(g,"bord")
         c = getattr(self.carriere, "c", None)
         self.evenements_bord = []
         def pas(_):
-            self.t += 1
+            self._pas_du_banc()
             self._mouvement_bord((0.,0.));self._voler_drones();self._etat_drones()
         for _ in range(secondes):
             if c is None:
@@ -670,11 +679,11 @@ class Combat3D(Bataille):
                 self.evenements_bord.extend(Q.avancer_secondes(c, 1, physique=pas))
                 if H.seconde(c) == 0:
                     self._synchroniser_bord()
-                if self.ancrage is not None:
-                    self.ancrage.inscrire(self)
             if self._drones_amarres or not self.flotte or any(e.get("pause") for e in self.evenements_bord):break
 
     def solder_drones(self):
+        if hasattr(self.salves, "liberer"):
+            self.salves.liberer()
         self._etat_drones()
         for p in self.flotte:
             d=self.carriere.drones_3d[self._ids_drones[id(p)]]

@@ -314,7 +314,7 @@ class Jeu:
                  "recus": TR.vue(self.c, dans), "approches": AP.vue(self.c)}
         if self.b and getattr(self.b, "ancrage", None):
             if avance:
-                carte["navires"] = [n for n in carte["navires"] if n["id"] != self.b.ancrage.id]
+                carte["navires"] = [n for n in carte["navires"] if n["id"] not in self.b.ancrage.acteurs.values()]
             else:
                 self.b.ancrage.carte_connue(self.b, carte)
         return carte

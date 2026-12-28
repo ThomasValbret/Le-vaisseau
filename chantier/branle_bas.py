@@ -75,7 +75,8 @@ def allure(c):
 def danger(c):
     """Quelqu'un, dehors, donne-t-il une raison d'être aux postes ? Seulement ce que le bord en sait."""
     p = c.vie.get("poursuite")
-    return bool(p and p["vu"]) or any(t["reperee"] for t in c.vie.get("recus", ())) or bool((etat(c) or {}).get("source") == "ordinateur")
+    from . import tirs_recus as TR
+    return bool(p and p["vu"]) or bool(TR.connues(c)) or bool((etat(c) or {}).get("source") == "ordinateur")
 
 
 def _pour_rien(c):

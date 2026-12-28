@@ -650,7 +650,7 @@ class Escadrille:
                 continue
             for j, (f, cotes, missile) in enumerate(self._armes[id(p)]):
                 cle = self._cle_coup(p,j,f)
-                if self._prets_drones.get(cle, 0) > self.t or f["munitions"] and self._coups.get(cle, 0) >= f["munitions"]:
+                if self._prets_drones.get(cle, 0) > self.instant or f["munitions"] and self._coups.get(cle, 0) >= f["munitions"]:
                     continue
                 if missile:
                     if d > f["portee"] / 2:
@@ -660,15 +660,15 @@ class Escadrille:
                     continue
                 elif "avant" in cotes or len(cotes) > 2:       # le drone se tourne vers sa cible : une arme arrière ne la voit pas
                     chance = A.chance_toucher(f, d, travers, min(ECHELLE, self.acc_lui * 1e3 / 30 * ECHELLE)) * (ECHELLE if self.coupee else self.guidage) // ECHELLE * (100 if tete else 60) // 100
-                    if self._reussit(chance, "drone tire", i, j, self.t):
+                    if self._reussit(chance, "drone tire", i, j, self.instant):
                         self._coup_porte(self._coup_de_drone(f, d))
                 self._coups[cle] = self._coups.get(cle, 0) + 1
-                self._prets_drones[cle] = self.t + max(1, round(f["recharge"]))
-        exposes = [p for p in self.flotte if vues.get(self._groupe_de[id(p)].nom, (ZONE,))[0] < ZONE] if self.t % TIR_LUI == 0 and self.ennemi else ()
+                self._prets_drones[cle] = self.instant + max(1, round(f["recharge"]))
+        exposes = [p for p in self.flotte if vues.get(self._groupe_de[id(p)].nom, (ZONE,))[0] < ZONE] if self.instant % TIR_LUI == 0 and self.ennemi else ()
         if exposes:
-            p = exposes[self._de("vise", self.t) % len(exposes)]
-            if self._reussit(max(80, 420 * self.f["rapprochee"] - p.drone().profil()["esquive"] // 3), "contre drone", self.t):
-                self._frapper_drone(p, 500, "defense", self.t)
+            p = exposes[self._de("vise", self.instant) % len(exposes)]
+            if self._reussit(max(80, 420 * self.f["rapprochee"] - p.drone().profil()["esquive"] // 3), "contre drone", self.instant):
+                self._frapper_drone(p, 500, "defense", self.instant)
 
     def _coup_de_drone(self, f, d):
         from .espace import _effets
@@ -679,7 +679,7 @@ class Escadrille:
         self._salves_drones = getattr(self, "_salves_drones", 0) + 1
         s = Salve(f"D{self._salves_drones}", "nous", self._groupe_de[id(p)], {missile: 1}, "croisiere", self.chances()["missile"], 1)
         s.adv, s.sciemment = self._a, self._sciemment(self._a)
-        self.salves.append(s)
+        self._inscrire_salve(s, self._groupe_de[id(p)])
         self._noter(f"{p.nom} tire : {MISSILES[missile]['nom']}.")
 
     def vue_drones(self):

@@ -12,9 +12,9 @@ from vaisseau import campagne, scenarios
 
 class Horloge(unittest.TestCase):
     def test_echeance_fractionnaire_et_minuit(self):
-        c = SimpleNamespace(jour=3, mission=None, vie={"quarts": {"minute": 1439}, "horloge": {"seconde": 53}})
+        c = SimpleNamespace(jour=3, mission=None, societe={}, vie={"quarts": {"minute": 1439}, "horloge": {"seconde": 53}})
         cible = H.instant(c) + 3
-        c.vie["tirs"] = [{"arrive": 1 + cible / H.JOUR}]
+        c.vie["tirs"] = [{"id": "essai", "arrive": 1 + cible / H.JOUR}]
         physique, minutes, impacts = [], [], []
         def minute(n):
             minutes.append(n)
@@ -24,8 +24,8 @@ class Horloge(unittest.TestCase):
                 c.vie["quarts"]["minute"] = 0
             return []
         def echeance():
-            if c.vie["tirs"] and H.instant(c) >= cible:
-                impacts.append(H.instant(c)); c.vie["tirs"].clear()
+            if TI.en_route(c) and H.instant(c) >= cible:
+                impacts.append(H.instant(c)); c.societe["projectiles"].clear()
             return []
         initial = H.instant(c)
         H.avancer(c, 12, physique.append, minute, lambda: 10, echeances=echeance)
@@ -36,7 +36,7 @@ class Horloge(unittest.TestCase):
         self.assertEqual((c.jour, c.vie["quarts"]["minute"], H.seconde(c)), (4, 0, 5))
 
     def test_interruption_ne_stocke_pas_le_temps_non_joue(self):
-        c = SimpleNamespace(jour=1, mission=None, vie={"quarts": {"minute": 0}})
+        c = SimpleNamespace(jour=1, mission=None, societe={}, vie={"quarts": {"minute": 0}})
         physique = []
         def minute(n):
             c.vie["quarts"]["minute"] += n
@@ -95,7 +95,7 @@ class CarriereCommune(unittest.TestCase):
         c.vie["recus"] = [{"id": "essai-date", "arrive": 1 + t / H.JOUR}]
         dates = []
         def arriver(c, salve):
-            dates.append(H.instant(c)); c.vie["recus"].remove(salve)
+            dates.append(H.instant(c)); c.societe["projectiles"].pop(salve["id"])
         # Le calcul d'impact existant a ses propres tests. Ici on vérifie son échéance réelle.
         with patch.object(TR, "_arriver", side_effect=arriver):
             self.assertIsNone(j.avancer_secondes(13)["refus"])

@@ -30,6 +30,8 @@
 | X-D29 | Un seul registre faisant autorité dans le monde, sans doublons de date, de comportement, d'état physique ni de personne. Prélever les fonctions utiles des moteurs concurrents et réécrire celles qui se substituent au monde. Les vues sont des projections. Les pas de calcul et les distances découlent du fonctionnement et non d'une assertion historique ; modifier les tests incompatibles avec une décision explicite et vérifier les conséquences réelles. | Précise X-D26, X-D17 et C-D79 ; [règles §5](../../regles.md) |
 | X-D30 | Une alerte valide, donnée par le commandant ou par l'ordinateur, entraîne la mise en condition du bord et le changement d'éclairage. Les personnes rejoignent physiquement leurs postes ; veille médicale, secours et tâches restent dans les quarts communs. L'alerte automatique exige les preuves de X-D27, et n'autorise pas généralement le tir. | Précise et remplace la formulation antérieure sur la mobilisation de X-D27 |
 
+| X-D31 | Une seule date de simulation ; les calendriers locaux sont des lectures de cette date, les minuteurs et durées des objets des échéances dans le même temps. Supprimer le compteur mutable de Bataille en carrière et confier les trajectoires et projectiles au registre commun. | Mandat explicite du 28 décembre ; précise X-D26 et X-D29 |
+
 ## Contraintes observées dans le jeu
 
 | N° | Contrainte |

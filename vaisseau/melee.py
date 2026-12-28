@@ -48,7 +48,7 @@ class Melee:
         self.a_l_aveugle = any(a.avis == "inconnu" for a in ordre)
 
     def _nouvelle_piste(self, a):
-        return Piste(a, self.t)
+        return Piste(a, self.instant)
 
     def _ouvrir_les_pistes(self):
         """Ce que chaque camp sait de l'autre au départ."""
@@ -59,8 +59,8 @@ class Melee:
         """Il suit ceux qu'il combat, et eux le suivent."""
         for x in self.batiments:
             if s_opposent(x, a):
-                a.pistes.setdefault(x, Piste(x, self.t))
-                x.pistes.setdefault(a, Piste(a, self.t))
+                a.pistes.setdefault(x, Piste(x, self.instant))
+                x.pistes.setdefault(a, Piste(a, self.instant))
 
     # --- Se voir -----------------------------------------------------------------------------------------
     def _se_regarder(self):
@@ -69,7 +69,7 @@ class Melee:
             for a, p in m.pistes.items():
                 if a is not self.bord:               # nous regarder, c'est regards.py : il y a nos sosies et notre brouillage
                     p.trace.glisser()
-        if self.t % REGARD:
+        if self.instant % REGARD:
             return
         signatures = {}
         for a in ici:
@@ -89,17 +89,17 @@ class Melee:
                     rate = 1.0
                     for chance, _, _ in vues:
                         rate *= 1 - chance
-                    if not v["etape"] or self._reussit(round(1000 * (1 - rate)), "voit", LETTRES[a.n], self.t):
-                        p.revoir(a, self.t)
+                    if not v["etape"] or self._reussit(round(1000 * (1 - rate)), "voit", LETTRES[a.n], self.instant):
+                        p.revoir(a, self.instant)
                         if m in parlent.get(m.camp, ()):
                             vus.setdefault(m.camp, set()).add(a)
-                    elif self.t - p.vu >= PERDUE and not p.perdue:
+                    elif self.instant - p.vu >= PERDUE and not p.perdue:
                         p.perdue = p.trace
                     p.solution += ((0 if p.perdue else self._resoudre(vues)) - p.solution) // 2
         for camp, eux in vus.items():
             for m in parlent[camp]:
                 for a in eux:
-                    m.pistes[a].revoir(a, self.t)
+                    m.pistes[a].revoir(a, self.instant)
         for m in ici:
             m.proie = self._choisir_proie(m)
 
@@ -154,7 +154,9 @@ class Melee:
                 m.appui = None
         if self.appui is a:
             self.appui = None
-        self.salves = [s for s in self.salves if not (s.tireur and s.adv is a)]
+        for s in list(self.salves):
+            if s.tireur and s.adv is a:
+                self.salves.remove(s)
 
     def _notre_coup(self, sciemment=None):
         """Nos propres tirs viennent de toucher quelqu'un. Ce n'était peut-être pas un ennemi. sciemment : on le savait en tirant ; None : on vient de tirer."""

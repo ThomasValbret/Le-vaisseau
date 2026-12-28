@@ -5,6 +5,10 @@ est un état sauvegardé, non une dette de temps dans un client ou une bataille.
 Le pas de calcul est choisi par les systèmes, mais ils ne possèdent pas de date.
 """
 from math import ceil, isfinite
+from contextvars import ContextVar
+
+# La date de calcul d’un pas est fournie par le calendrier, jamais par un solveur.
+_PAS_EN_COURS = ContextVar("pas_mondial", default=None)
 
 JOUR = 86400
 MINUTE = 60
@@ -22,6 +26,16 @@ def dans_le_jour(c):
 def instant(c):
     """Secondes écoulées depuis le début du jour 1."""
     return (c.jour - 1) * JOUR + dans_le_jour(c)
+
+
+def instant_du_pas(c):
+    """Date de fin du pas physique en cours, sinon date civile effective.
+
+    Le calendrier publie ce contexte transitoire aux solveurs. Il ne constitue
+    pas un compteur sauvegardé ou une seconde avance du temps.
+    """
+    pas = _PAS_EN_COURS.get()
+    return pas[1] if pas is not None and pas[0] is c else instant(c)
 
 
 def date(c):
@@ -53,7 +67,10 @@ def reprendre(c):
 def prochaine_salve(c):
     """Échéance future du registre, arrondie à la première seconde atteinte."""
     t = date(c)
-    arrivees = [x["arrive"] for cle in ("tirs", "recus") for x in c.vie.get(cle, ()) if x["arrive"] > t]
+    from . import registre_spatial as RS
+    if RS.pas_detail(c):
+        return 1
+    arrivees = [x["arrive"] for x in RS.routes(c) if x["arrive"] > t]
     return max(1, ceil((min(arrivees) - t) * JOUR - 1e-6)) if arrivees else None
 
 
@@ -85,7 +102,13 @@ def avancer(c, secondes, physique, minutes, limite, interrompre=lambda: False, *
         h = min(reste, borne, prochaine_salve(c) or reste)
         if s + h >= MINUTE and (s + h) % MINUTE:
             h -= (s + h) % MINUTE
-        physique(h)
+        jeton = _PAS_EN_COURS.set((c, instant(c) + h))
+        try:
+            physique(h)
+            from . import registre_spatial as RS
+            RS.avancer_projectiles(c)
+        finally:
+            _PAS_EN_COURS.reset(jeton)
         n, fraction = divmod(s + h, MINUTE)
         c.vie["horloge"]["seconde"] = fraction
         reste -= h

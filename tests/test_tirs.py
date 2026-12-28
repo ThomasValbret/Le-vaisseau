@@ -30,7 +30,7 @@ class Tirs(unittest.TestCase):
 
     def tirer(self, facon="froid", nombre=2):
         TI.lancer(self.c, self.n["id"], facon, nombre)
-        return self.c.vie["tirs"][-1]
+        return TI.en_route(self.c)[-1]
 
     def test_le_missile_passe_ou_sera_la_cible(self):
         t = self.tirer("sobre")
@@ -84,7 +84,7 @@ class Tirs(unittest.TestCase):
         self.c.jour = int(t["arrive"]) + 1
         with patch.object(TI, "reussite", lambda *a: de):
             TI.jour(self.c)
-        self.assertEqual(self.c.vie["tirs"], [])
+        self.assertEqual(TI.en_route(self.c), [])
 
     def test_manque_il_se_detruit(self):
         self.jusqu_a_l_impact(self.tirer(), 0)
@@ -111,7 +111,7 @@ class Tirs(unittest.TestCase):
         self.assertIn("Tir t1", executer(self.c, f"tirs lancer {i} froid 2")[1])
         self.assertIn("t1", executer(self.c, "tirs")[1])
         self.assertEqual(len(TI.vue(self.c)[0]["trace"]), 25)
-        json.dumps(self.c.vie["tirs"])
+        json.dumps(TI.en_route(self.c))
         self.assertIn("détruite", executer(self.c, "tirs detruire t1")[1])
 
     def test_a_quai_on_ne_tire_pas(self):

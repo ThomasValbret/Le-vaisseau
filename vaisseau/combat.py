@@ -116,6 +116,14 @@ def rencontre(tirage, conflits=0):
 
 
 class Combat:
+    @property
+    def pas(self):
+        return self._pas
+
+    @pas.setter
+    def pas(self, n):
+        self._pas = n
+
     def __init__(self, partie, techno="fusion", ia="militaire", adversaire="chasseur", cyber="aucun", drones=DRONES,
                  effets=None, bouclier=True, antimissiles=28, missiles=24, tourelles=0, armement=False,
                  renfort=0, cargos=0, couverture=500, profil=None, armes="missiles", leurres=4, pointage=ECHELLE, guidage=ECHELLE):
@@ -139,7 +147,7 @@ class Combat:
         self.depart = {"drones": drones}
         if not getattr(partie, "carriere_reelle", False):
             self.depart.update(modules=dict(partie.modules), sante={u: q["sante"] for u, q in partie.equipage.items()})
-        self.pas = 0
+        self._pas = 0
         self.stocks = {"missiles": missiles, "antimissiles": antimissiles, "leurres": leurres}
         self.pointage, self.guidage = pointage, guidage
         self.effets, self.bouclier, self.tourelles, self.armement = effets or {}, bouclier, tourelles, armement

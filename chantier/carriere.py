@@ -1672,4 +1672,6 @@ class Carriere:
         elif "quarts" in p.vie:
             B3.ouvrir(p)
         ANC.remettre_en_place(p)
+        from . import registre_spatial as RS
+        RS.projectiles(p)  # une seule collection, y compris les anciennes sauvegardes
         return p

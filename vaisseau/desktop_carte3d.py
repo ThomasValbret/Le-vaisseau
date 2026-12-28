@@ -161,8 +161,8 @@ class FenetreCarte3D(QDialog):
             self.horloge=QTimer(self);self.horloge.setInterval(500);self.horloge.timeout.connect(self.suivre);self.horloge.start()
             self.finished.connect(lambda _:self.horloge.stop())
     def suivre(self):
-        c=self.partie.c;b=self.partie.combat
-        instant=(c.jour,c.vie["quarts"]["minute"],b.t if b else None)
+        from chantier.horloge import instant as date_monde
+        instant=date_monde(self.partie.c)
         if instant!=self._instant:
             self._instant=instant;self.actualiser()
     def couche(self,k,v):

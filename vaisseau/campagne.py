@@ -531,12 +531,16 @@ def ouvrir_le_feu(c, id_, lire=input, ecrire=print):
     # Avant de rompre une escorte : l'état réel du voyage, pas un gabarit.
     from .ancrage import capturer
     cargos = notre_convoi(c)
-    ancrage = capturer(c, n) if hasattr(lire, "bataille") and not (autres or allies or cargos) else None
+    ancrage = capturer(c, n) if hasattr(lire, "bataille") else None
+    # Capturer aussi les compagnons avant de rompre une formation.
+    if ancrage:
+        ancrage["compagnons"] = [capturer(c, v) for v in c.societe.get("navires", ())
+                                  if v.get("coque") in {g["coque"] for g in (*autres, *allies, *cargos) if isinstance(g, dict) and "coque" in g}]
     for k in (*([q] if ami else ()), *defend, *refuse):
         EC.quitter(c, k["id"])
     ecrire(f"Vous ouvrez le feu sur {x['nom']}, à {x['distance']:_} km.".replace("_", " ")
            + (f" Prennent sa défense : {', '.join(k['nom'] for k in defend)}." if defend else "") + (f"\n{_presenter(allies)}" if allies else "") + (f"\nRefusent de tirer, et nous quittent : {', '.join(k['nom'] for k in refuse)}." if refuse else ""))
-    combat = engager(c, lui, lire, autres=autres, allies=allies, cargos=notre_convoi(c), geometrie={"distance": max(300.0, min(60_000.0, x["distance"])), "vitesse": max(.5, min(40.0, x["vitesse"])), "ancrage": ancrage})
+    combat = engager(c, lui, lire, autres=autres, allies=allies, cargos=notre_convoi(c), geometrie={"distance": max(0.0, x["distance"]), "vitesse": max(0.0, x["vitesse"]), "ancrage": ancrage})
     _livrer(c, combat, lire, ecrire)
     if (AP.poursuite(c) or {}).get("coque") == q["id"]:
         c.vie.pop("poursuite")                   # c'est réglé, d'une façon ou d'une autre
