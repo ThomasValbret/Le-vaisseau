@@ -2,12 +2,12 @@ import json
 import unittest
 from unittest.mock import patch
 
-from chantier import convoitises, renseignement, travaux
+from chantier import approches, convoitises, renseignement, travaux
 from chantier.carriere import Carriere
 from chantier.spatial3d import G
 from chantier.interface import ecran_etape
 from vaisseau import campagne
-from vaisseau.campagne import appliquer, croiser, engager, objectif, tour
+from vaisseau.campagne import appliquer, engager, objectif, tour
 from vaisseau.jeu import Jeu
 from vaisseau.moteur import OrdreInvalide
 from vaisseau.objectifs import OBJECTIFS
@@ -95,42 +95,31 @@ class Traces(unittest.TestCase):
         self.assertEqual(c.vaisseau.exporter(), avant)
 
 
-class Rencontres(unittest.TestCase):
-    def test_rares_au_debut_et_plus_frequentes_en_crise(self):
-        def compte(hostilite):
-            n = 0
-            for i in range(400):
-                c.jour, c.courriers = i, 1
-                c.monde["hostilite"] = dict.fromkeys(c.monde["hostilite"], hostilite) if hostilite else depart
-                n += croiser(c) is not None
-            return n
-        c = Carriere("r")
-        depart = dict(c.monde["hostilite"])
-        self.assertIsNone(croiser(c), "jamais au premier voyage")
-        self.assertLess(compte(None), 40)
-        self.assertGreater(compte(95), 80)
+def attendu(c):
+    """Quelqu'un du registre vient de nous joindre : ce qu'écrit chantier/approches.py."""
+    id_ = min(k for k, q in c.societe["coques"].items() if q["metier"] == "rodeur" and not q.get("fin"))
+    c.vie["rencontre"] = {"coque": id_, "autres": [], "surprise": False, "raison": "il veut le fret urgent que nous portons", "geometrie": {"distance": 60_000.0, "vitesse": 20.0}}
+    return c
 
+
+class Rencontres(unittest.TestCase):
     def test_la_boucle_enchaine_depart_combat_et_suite(self):
-        c, ecrans = carriere(), []
+        c, ecrans = attendu(carriere()), []
         reponses = iter(["quitter", "danser", "fin", "rendre"])
-        with patch.object(campagne, "croiser", lambda c: "corsaire"):
-            c, continuer = tour(c, "partir", lambda _: next(reponses), ecrans.append)
+        c, continuer = tour(c, "partir", lambda _: next(reponses), ecrans.append)
         texte = "\n".join(ecrans)
         self.assertTrue(continuer)
-        for attendu in ("un vaisseau coupe votre trajectoire", "On ne quitte pas un combat", "CE QUI RESTE", "Départ de"):
-            self.assertIn(attendu, texte)
-        with patch.object(campagne, "croiser", lambda c: "corsaire"):  # déjà en route : pas de second combat
-            ecrans.clear()
-            tour(c, "partir", None, ecrans.append)
-            tour(c, "", None, ecrans.append)
+        for phrase in ("un vaisseau coupe votre trajectoire", "Pourquoi nous : il veut", "On ne quitte pas un combat", "CE QUI RESTE", "Départ de"):
+            self.assertIn(phrase, texte)
+        ecrans.clear()                                   # il est passé : pas de second combat
+        tour(c, "partir", None, ecrans.append)
+        tour(c, "", None, ecrans.append)
         self.assertNotIn("trajectoire", "\n".join(ecrans))
 
     def test_fin_de_saisie_pendant_un_combat(self):
         def coupe(_):
             raise EOFError
-        c = carriere()
-        with patch.object(campagne, "croiser", lambda c: "chasseur"):
-            c, _ = tour(c, "partir", coupe, lambda _: None)
+        c, _ = tour(attendu(carriere()), "partir", coupe, lambda _: None)
         self.assertTrue(any("Combat contre" in t for _, t in c.journal))
 
 
@@ -297,8 +286,8 @@ class Missions(unittest.TestCase):
         self.assertIsNone(objectif(c, "1"))
 
     def test_un_seul_combat_par_trajet_et_l_ecran_l_annonce(self):
-        with patch.object(campagne, "croiser", side_effect=AssertionError("pas de rencontre")):
-            c = self.en_route("convoi")
+        c = self.en_route("convoi")
+        self.assertTrue(approches.prevue(c.mission["contenu"]))
         self.assertEqual(ecran_etape(c).count("[combat]"), 2)
 
     def test_le_niveau_renforce_l_adversaire(self):

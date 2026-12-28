@@ -50,7 +50,7 @@ def cahier(coque, savoirs):
     gens = 0 if seul else max(4, round(EQUIPAGE[metier] * taille * (1.4 - .9 * a["automatisation"])))
     cabines = 0 if seul else round(18 * taille) if metier == "passagers" else round(3 * a["confort"] * taille)
     bord = gens + cabines
-    n = {"cabine": cabines, "capteur": 1 + round(2 * a["technique"] + 2 * a["discretion"] * taille + 2 * (metier == "patrouille")), "automate": ceil(4 * a["automatisation"] * taille) if a["automatisation"] > .3 else 0,
+    n = {"cabine": cabines, "capteur": Q.capteurs(coque), "automate": ceil(4 * a["automatisation"] * taille) if a["automatisation"] > .3 else 0,
          "soute": {"cargo": round(14 * taille), "rodeur": round(5 * taille)}.get(metier, 0), "atelier": round((2 * a["endurance"] + a["automatisation"]) * taille), "archive": 1,
          "baie_intrusion": (a["interdits"] > .4) + (a["discretion"] > .55) + (a["automatisation"] > .7 and a["militarisation"] > .5)}
     if bord:

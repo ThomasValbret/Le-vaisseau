@@ -7,6 +7,7 @@ Unités astronomiques, Soleil en (0, 0, 0), z au nord du plan de l'orbite terres
 from math import dist, hypot, sqrt
 
 from societe import coques as Q
+from societe import guet as G
 from societe import navires as N
 from societe import orbites as R
 from societe import reseau as SO
@@ -25,7 +26,7 @@ from . import travaux as T
 from .transferts import UA
 from .vaisseau import Interdit
 
-OEIL, CAPTEUR, PORT = 0.02, 0.06, 0.05  # ua : ce que l'on voit sans rien, par capteur, et en plus à quai
+PORT = 0.05                             # ua : ce que l'on voit de plus loin, à quai
 AMI = 25                                # contact à partir duquel on nous confie où sont les patrouilles
 KM_S = R.UA_KM / 86400                  # une ua par jour, en km/s
 
@@ -39,7 +40,7 @@ def _xyz(p):
 
 
 def portee(c):
-    return round(OEIL + CAPTEUR * c.vaisseau.nombre("capteur") + (0 if c.mission else PORT), 3)
+    return round(G.zones(c.vaisseau.nombre("capteur"))["passive"] + (0 if c.mission else PORT), 3)
 
 
 # --- Nous --------------------------------------------------------------------------------
@@ -118,11 +119,13 @@ def _parole(c, o):
     return round(100 * (0.5 + c.societe["orgs"][o]["franchise"] / 200) * SO._doute(c.monde))
 
 
-def _vu(c, n, quand, nous, oeil):
+def _vu(c, n, quand, nous, oeil, radar=0.0):
     """Ce que l'on sait d'un navire, ou None."""
     s = c.societe
     vrai = N.situer(n, quand)
-    vu = "capteurs" if dist(vrai, nous) <= oeil else "allié" if n["genre"] in N.DISCRETS and T.contact(c, n["proprio"]) >= AMI else "transpondeur" if n["genre"] not in N.DISCRETS else None
+    q = Q.coque(s, n)
+    p = c.vie.get("poursuite")                 # celui qui vient sur nous, une fois repéré, on ne le lâche plus des yeux
+    vu = "capteurs" if p and p["vu"] and p["navire"] == n["id"] or dist(vrai, nous) <= G.porte({"passive": oeil, "active": radar}, G.montre_de(q) if q else (1.0, 1.0)) else "allié" if n["genre"] in N.DISCRETS and T.contact(c, n["proprio"]) >= AMI else "transpondeur" if n["genre"] not in N.DISCRETS else None
     if vu is None:
         return None
     dit = n
@@ -140,8 +143,9 @@ def carte(c, dans=0):
     s, quand, corps = c.societe, R.mois_du_jour(c.societe, c.jour + dans), generer(c.societe["graine"])
     places = {k: R.position(s, k, quand) for k in corps}
     bord, oeil = _bord(c, dans), portee(c)
+    radar = G.zones(c.vaisseau.nombre("capteur"), c.vie.get("presence") == "eclaire")["active"]
     nous = bord["x"], bord["y"], bord["z"]
-    vus = [_vu(c, n, quand, nous, oeil) for n in N.en_route(s, quand)]
+    vus = [_vu(c, n, quand, nous, oeil, radar) for n in N.en_route(s, quand)]
     return {
         "date": f"{int(quand % 1 * H.MOIS + 1e-6) + 1} {H.date(int(quand))}", "jour": c.jour + dans,
         "astres": [{"id": k, "nom": x.nom, "genre": x.genre, "region": x.region, "rayon": x.rayon, **_xyz(places[k]), "parent": R.parent(k), "orbite": R.orbite(x), "sonde": bool(s["astres"][k]["annonce"]), "gisements": dict(s["astres"][k]["annonce"])} for k, x in corps.items()],

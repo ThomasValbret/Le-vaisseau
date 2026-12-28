@@ -14,7 +14,6 @@ from chantier.interface import executer
 from chantier.vaisseau import Interdit
 from objets import detection as D
 from societe import coques as Q
-from societe import navires as N
 from societe.catalogue import FACTION, org
 from technologies.catalogue import TECHNOS
 from vaisseau import campagne as K
@@ -222,7 +221,7 @@ class Rencontres(unittest.TestCase):
             vus.append(combat)
             combat.fin, combat.ennemi = fin, ennemi
             K.appliquer(c, combat)
-        with patch.object(K, "_livrer", livrer), patch.object(K, "_livrer_abordage", lambda *a: vus.append("abordage")), patch.object(K, "accompagnes", lambda *a: []):
+        with patch.object(K, "_livrer", livrer), patch.object(K, "_livrer_abordage", lambda *a: vus.append("abordage")):
             K.rencontrer(self.c, genre, None, lambda t: None)
         return vus
 
@@ -285,6 +284,12 @@ class Missions(unittest.TestCase):
     def face(self, combat, force=0, **effets):
         d = X.vis_a_vis(self.c, {"combat": combat, "effets": effets}, {**OB.OBJECTIFS, "interception": {"adversaire": OB.INTERCEPTEUR}}[combat]["adversaire"], force)
         return d, self.s["coques"][d["coque"]]
+
+    def test_au_service_d_un_camp_l_adversaire_n_en_est_pas(self):
+        self.c.allegeance = {**self.c.allegeance, "statut": "service", "camp": "Mars"}
+        for combat in OB.OBJECTIFS:
+            _, q = self.face(combat)
+            self.assertNotEqual(FACTION.get(org(self.s, q["proprio"]).lieu), "Mars")
 
     def test_chaque_histoire_garde_ses_contraintes(self):
         for combat, o in OB.OBJECTIFS.items():

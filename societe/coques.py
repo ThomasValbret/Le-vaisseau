@@ -104,6 +104,11 @@ def axe(coque, nom):
     return coque["axes"][_RANG[nom]]
 
 
+def capteurs(coque):
+    """Combien il en porte : sa commande le dit, sans qu'on le dessine. Voir guet.py et chantier_naval.cahier."""
+    return 1 + round(2 * axe(coque, "technique") / 100 + 2 * axe(coque, "discretion") / 100 * coque["taille"] + 2 * (coque["metier"] == "patrouille"))
+
+
 def renforcer(coque, nom, n):
     coque["axes"][_RANG[nom]] = borner(axe(coque, nom) + n)
 

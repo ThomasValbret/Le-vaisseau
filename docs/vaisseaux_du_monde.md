@@ -41,7 +41,7 @@ Même graine et même histoire donnent le même vaisseau, tuile pour tuile. Un d
 
 `dictionnaire(s, monde, coque, etape)` compte les armes, les munitions, la masse, la poussée et les capteurs du vaisseau dessiné, avec les fonctions qui servent à la Parole. `etape` est celle de la détection à notre bord : l'autre n'a jamais plus d'une étape d'avance.
 
-`face_a(c, genre)` choisit qui coupe notre route : d'abord un vaisseau en voyage vers l'un de nos deux ports, ou parti de là, puis un vaisseau de course où qu'il soit, puis ceux qui attendent dans ces ports. Un vaisseau de course s'en prend à tous sauf aux siens ; une patrouille, à ceux que son camp n'aime pas. S'il n'y a personne, un vaisseau de course inconnu sort d'un réseau clandestin.
+En route, personne n'est tiré au sort : le vaisseau qui nous rejoint est celui qui a coupé notre route sur la carte, avec sa raison. Voir [Avant un combat](approches.md). `face_a(c, genre)` ne sert plus qu'aux combats écrits d'avance.
 
 `solder(c, combat)` rend au registre chacun de ceux qui se sont battus : état, ligne d'histoire, perte. Un vaisseau abîmé par nous le reste jusqu'à son passage au chantier, et peut nous recroiser. Un passant que rien n'a touché n'est pas noté.
 
