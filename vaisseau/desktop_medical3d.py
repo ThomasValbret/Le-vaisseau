@@ -14,6 +14,7 @@ class PanneauMedical(QWidget):
         super().__init__();self.a=a
         l=QVBoxLayout(self)
         self.resume=QLabel();self.resume.setWordWrap(True);l.addWidget(self.resume)
+        a.bouton(l,"Demander un rapport au médecin",self.demander)
         self.patients=a.liste(l,[])
         rang=QHBoxLayout();l.addLayout(rang)
         a.bouton(rang,"Attribuer un lit",lambda:self.aliter(True))
@@ -40,13 +41,15 @@ class PanneauMedical(QWidget):
             self.resume.setText("Pupitre disponible dans une carrière active.")
             return
         i=d["infirmerie"]
-        self.resume.setText(f"{sum(p['lit'] for p in i['patients'])}/{i['lits']} lits attribués · {len(i['patients'])} patients\n"+"\n".join(f"{p['nom']} — {p['ou']}, {p['jours']} j" for p in i["patients"]))
+        self.resume.setText(("Rapport de "+d["source"]+f" · jour {d['jour']}, {d['minute']//60:02} h {d['minute']%60:02}\n"+f"{i['lits']} lits utilisables · dossiers communiqués : {len(i['patients'])}\n"+"\n".join(f"{p['nom']} — {p['ou']}, {p['jours']} j" for p in i["patients"])+"\n"+"\n".join(n+" : "+" ; ".join(x) for n,x in d["diagnostics"].items())) if d["source"] else "Aucun rapport médical reçu. Demandez-le au médecin.")
         remplir(self.patients,[(p["nom"],p["nom"]) for p in i["patients"]])
         self.stocks.setText("\n".join(f"{s['nom']} : {s['utilisable']}/{s['nombre']} unités utilisables" for s in d["stocks"]))
         remplir(self.choix,[(f"{s['nom']} · {s['prix']} crédits",s["id"]) for s in d["stocks"] if s["prix"] is not None])
-        self.achat.setEnabled(d["achat"])
-        self.appareils.setText("\n".join(m["nom"]+" — "+("actif" if m["actif"] else "indisponible")+(" · occupé" if m["occupe"] else "")+(f" · {m['mesure']['valeur']} {m['mesure']['unite']}" if "mesure" in m else "") for m in d["appareils"]) or "Aucun appareil médical installé.")
+        self.achat.setEnabled(d["achat"] and bool(d["stocks"]))
+        self.appareils.setText("\n".join(m["nom"]+" — "+("actif" if m["actif"] else "indisponible")+(" · occupé" if m.get("occupe") else "")+(f" · {m['mesure']['valeur']} {m['mesure']['unite']}" if "mesure" in m else "") for m in d["appareils"]) or "Aucun appareil médical installé.")
         remplir(self.poste,[(m["nom"]+" "+str(m["case3d"]),m["id"]) for m in d["appareils"]])
+    def demander(self):
+        MB.demander_rapport(self.c())
     def commander(self):
         n=MB.acheter(self.c(),self.choix.currentData(),int(self.nombre.value()))
         self.a.message.setText(f"{n} unité(s) livrée(s).")
@@ -55,8 +58,9 @@ class PanneauMedical(QWidget):
         if not nom:raise ValueError("Aucun patient sélectionné.")
         Q.aliter(self.c(),nom,lit)
     def localiser(self):
-        m=next((m for uid,m in self.a.sim.machines.items() if str(uid)==self.poste.currentData()),None)
-        if not m:raise ValueError("Appareil absent.")
-        self.a.toile.mode="coupe";self.a.toile.selectionnee=m.case
-        self.a.toile.niveau=m.case[self.a.toile.axe]
+        m=next((m for m in MB.vue_bord(self.c())["appareils"] if m["id"]==self.poste.currentData()),None)
+        if not m:raise ValueError("Aucun emplacement communiqué.")
+        case=tuple(m["case3d"])
+        self.a.toile.mode="coupe";self.a.toile.selectionnee=case
+        self.a.toile.niveau=case[self.a.toile.axe]
         self.a.toile.update()

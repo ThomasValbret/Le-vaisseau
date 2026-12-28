@@ -410,8 +410,8 @@ def score_lit(c,nom,case):
     return sum(1 for k,t in c.vaisseau.tuiles() if t["type"] in types and t["etat"]>=500 and _distance(tuple(case),tuple(k))<=1)
 
 
-def vue_bord(c):
-    """Rapport de service sans état anatomique brut ni diagnostic caché."""
+def _rapport_service(c):
+    """État de service interne, jamais envoyé directement au client."""
     from . import infirmerie as INF, quarts as Q
     q=c.vie.get("quarts")
     if not q:return None
@@ -448,3 +448,78 @@ def acheter(c,objet,nombre):
         raise Interdit("Quantité pharmaceutique invalide.")
     if not Q.actif(c):raise Interdit("Ouvrez d'abord les quarts.")
     return OB.commandner_pharmacie(c,Q.Plan(c),objet,nombre)
+
+
+def _identite_commandant(c):
+    # Le successeur ne reçoit pas les souvenirs médicaux privés du précédent.
+    return str(c.capitaine["nom"])+"|"+str(c.capitaine.get("naissance",""))
+
+def vue_bord(c):
+    """Copie des seuls renseignements effectivement reçus par ce capitaine.
+    L'actualisation d'une interface ne constitue pas un acte de connaissance.
+    """
+    from copy import deepcopy
+    if not c.vie.get("quarts"):
+        return None
+    d=deepcopy(c.vie.get("rapports_medicaux_commandement",{}).get(_identite_commandant(c)))
+    if d is None:
+        d={"infirmerie":{"lits":0,"poses":0,"patients":[]},"stocks":[],"appareils":[],
+           "diagnostics":{},"source":None,"jour":None,"minute":None}
+    d["achat"]=not bool(c.mission)
+    return d
+
+def diagnostics_connus(c,nom):
+    d=vue_bord(c)
+    return (d or {}).get("diagnostics",{}).get(nom)
+
+def demander_rapport(c):
+    """Un échange explicite avec un médecin joignable transmet un instantané.
+    Les dossiers individuels restent soumis à la politique médicale canonique ;
+    ni un ordre du capitaine ni une lecture de la vue ne crée un consentement.
+    """
+    from . import quarts as Q, infirmerie as INF
+    from .vaisseau import Interdit
+    from copy import deepcopy
+    q=c.vie.get("quarts")
+    if not q:raise Interdit("Le service médical n'est pas actif.")
+    chef=c.capitaine["nom"]
+    candidats=[n for n in q["gens"] if Q._fiche(c,n).get("specialite")=="medecine"]
+    prioritaire=c.postes.get("medecin")
+    candidats.sort(key=lambda n:(n!=prioritaire,n))
+    source=None
+    for n in candidats:
+        corps=SA.corps(c,n)
+        if not corps or corps["decede"] or corps.get("hors_bord") or SA.capacites(c,n)["communication"]<500:
+            continue
+        moyen,_=Q.canal(c,n)
+        if moyen in ("lui-même","de vive voix","intercom"):
+            source=n
+            break
+    if source is None:
+        raise Interdit("Aucun médecin joignable. Faites venir le médecin ou rétablissez les communications.")
+    d=_rapport_service(c)
+    diagnostics={}
+    patients=[]
+    lignes={r["nom"]:r for r in d["infirmerie"]["patients"]}
+    for n in sorted(q["gens"]):
+        p=SA.corps(c,n)
+        if not p:continue
+        if n!=chef and not SA._acces_diagnostics(c,n,"commandement",int(p["minute"])):
+            continue
+        # Un diagnostic existe seulement s'il a été enregistré par un examen.
+        connus=INF.diagnostics(c,n)
+        if connus:
+            diagnostics[n]=list(connus)
+        # Pas de pronostic dérivé d'un corps jamais examiné ou surveillé.
+        if n in lignes and (p.get("suivi_medical",{}).get("minute") is not None or connus):
+            r=deepcopy(lignes[n])
+            # La charge d'infection historique n'est pas une mesure clinique communiquée.
+            r.pop("infection",None)
+            patients.append(r)
+    d["infirmerie"]["patients"]=patients
+    # L'occupation nominative et les données de patient ne quittent pas le service.
+    for appareil in d["appareils"]:
+        appareil.pop("occupe",None)
+    d.update(diagnostics=diagnostics,source=source,jour=c.jour,minute=q["minute"])
+    c.vie.setdefault("rapports_medicaux_commandement",{})[_identite_commandant(c)]=deepcopy(d)
+    return vue_bord(c)

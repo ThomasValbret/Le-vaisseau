@@ -89,7 +89,8 @@ BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           repas | repas collectif|personnel | repas matin oui|non
           vivres [ordinaire|seche|barres|pate]   ce que l'on embarque, ce que cela pèse et ce qu'on en pense
           repas attribuer NOM N               service, faim et rations supplémentaires
-          pharmacie [OBJET N]                 stocks spécialisés et achat à quai
+          rapportmedical                      demander un rapport au médecin
+          pharmacie [OBJET N]                 dernier rapport et achat à quai
           rayonnement                         mesures des dosimètres actifs
 COMMANDER capitaine | verser N                vous, votre épargne, et ce que vous en donnez au vaisseau
           camp | rallier CAMP                 pour qui l'on navigue : onu, service, corsaire ou pirate
@@ -730,8 +731,12 @@ def executer(c, ligne):
             return c, FI.ecran(c.bord.arbre, c.bord.monde.connues), True
         if cmd == "repas":
             return c, INT.commande(c, args), True
+        if cmd == "rapportmedical":
+            from . import medecine_bord as MB
+            d=MB.demander_rapport(c)
+            return c,f"Rapport de {d['source']} (jour {d['jour']}).\n"+"\n".join(n+" : "+" ; ".join(x) for n,x in d["diagnostics"].items()),True
         if cmd == "pharmacie":
-            from . import objets_bord as OB, quarts as Q
+            from . import objets_bord as OB, quarts as Q, medecine_bord as MB
             if args:
                 if len(args)!=2:
                     raise Interdit("pharmacie OBJET N")
@@ -741,13 +746,13 @@ def executer(c, ligne):
                 return c,f"{n} unité(s) livrée(s).",True
             if not Q.actif(c):
                 return c,"Le stock physique est disponible dans les quarts.",True
-            familles=("medicaments","antibiotiques","antalgiques","antiviraux","antifongiques","supplements_nutritionnels","boite_pansements")
-            return c,"\n".join(f"{OB.fiche(k).nom} : {OB.nombre(c,k)}" for k in familles),True
+            d=MB.vue_bord(c) or {}
+            return c,"\n".join(f"{s['nom']} : {s['nombre']}" for s in d.get("stocks",[])) or "Aucun rapport de pharmacie reçu.",True
         if cmd == "rayonnement":
-            mesures=(c.vie.get("rayonnement_bord") or {}).get("mesures",{})
-            sim=getattr(c,"bord3d",None)
-            lignes=[f"Dosimètre {uid} : {d['debit_mgy_j']} mGy/j (dernière mesure, minute {d['minute']})" for uid,d in mesures.items() if sim is not None and any(str(k)==uid and m.objet.type=="dosimetre_medical" and m.service>=.8 and m.objet.etat>=500 for k,m in sim.machines.items())]
-            return c,"\n".join(lignes) or "Aucune mesure instrumentale disponible.",True
+            from . import medecine_bord as MB
+            d=MB.vue_bord(c) or {}
+            lignes=[f"{m['nom']} : {m['mesure']['valeur']} mGy/j" for m in d.get("appareils",[]) if m["type"]=="dosimetre_medical" and "mesure" in m]
+            return c,"\n".join(lignes) or "Aucune mesure communiquée. Demandez un rapport médical.",True
         if cmd == "technos" and args:
             return c, ecran_champ(c, " ".join(args).lower()), True
         if cmd == "techno":

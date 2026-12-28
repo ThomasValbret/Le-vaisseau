@@ -53,3 +53,5 @@
 - Santé lot 16 : fusion de main 61ec628 (approches/rencontres), retour au contrat historique des quarts accélérés et lavage agrégé sans modifier les envies ; scénario de récupération métabolique prolongé pour respecter la dette de sommeil. PR 94 toujours brouillon.
 
 - Lots 17–19 : base 0da02c1 entièrement verte, calibration documentée, transport spectral réduit et ceintures scénarisées par éphemerides, humidité massique et retour condensat, pupitre Infirmerie natif et web. Tests supplémentaires sans modification des tests historiques ; CI intégrale et playtest requis. PR 94 toujours brouillon.
+
+- Lot 21 : pupitres médicaux et terminal filtrés par connaissance du capitaine ; rapport explicite via médecin joignable, instantané daté et par identité, secret médical maintenu. Aucune modification des tests existants. Voir docs/sante-integration.md.

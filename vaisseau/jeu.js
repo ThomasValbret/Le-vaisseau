@@ -210,7 +210,7 @@ function sante(g) {   // ce que l'on voit de cette personne, puis ce que l'exame
   const r = g.signes.map(s => el("p", {className: s.grave ? "mal" : "", textContent: premiere(s.texte) + "."}));
   if (g.vu) r.push(el("p", {className: "doux", textContent: "Hors de vue : on ne sait pas comment va cette personne."}));
   else if (!r.length) r.push(el("p", {className: "doux", textContent: g.repos ? "Rien de visible, mais il faut du repos." : "Rien d'inquiétant à voir."}));
-  if (g.diagnostics === null) r.push(el("p", {className: "doux", textContent: "Le médecin a un avis, et le garde : secret médical."}));
+  if (g.diagnostics === null) r.push(el("p", {className: "doux", textContent: "Aucun diagnostic ne vous a été communiqué."}));
   else if (g.diagnostics.length) r.push(el("p", {}, el("b", {textContent: "Examen : "}), g.diagnostics.join(" ; ") + "."));
   else if (g.repos) r.push(el("p", {className: "doux", textContent: "Pas encore d'examen. Envoyez quelqu'un soigner cette personne."}));
   return [el("h3", {textContent: "Santé"}), ...r];
@@ -218,11 +218,13 @@ function sante(g) {   // ce que l'on voit de cette personne, puis ce que l'exame
 function panneauMedical() {
   const d=etat.medical;
   if (!d) return [el("p",{textContent:"Pupitre médical indisponible."})];
-  const r=[...infirmerie(),el("h2",{textContent:"Pharmacie physique"})];
+  const r=[bouton("Demander un rapport au médecin",()=>demander({type:"medical",action:"rapport"}))];
+  if(!d.source)return [...r,el("p",{textContent:"Aucun rapport médical reçu."})];
+  r.push(el("p",{textContent:"Rapport de "+d.source+" · jour "+d.jour+" · dernière communication, pas une vue en direct."}),...infirmerie(),el("h2",{textContent:"Pharmacie physique"}));
   const choix=el("select",{"aria-label":"Famille pharmaceutique"},d.stocks.filter(s=>s.prix!==null).map(s=>el("option",{value:s.id,textContent:s.nom+" · "+s.prix+" crédits"})));
   const nombre=el("input",{type:"number",min:1,max:10000,value:1,"aria-label":"Quantité"});
   r.push(el("table",{},el("tr",{},["Famille","Utilisables","Total"].map(x=>el("th",{textContent:x}))),d.stocks.map(s=>ligne(s.nom,s.utilisable,s.nombre))));
-  if(d.achat)r.push(el("div",{className:"ligne"},choix,nombre,bouton("Commander à quai",()=>demander({type:"medical",action:"acheter",objet:choix.value,nombre:Number(nombre.value)}))));
+  if(d.achat&&d.stocks.length)r.push(el("div",{className:"ligne"},choix,nombre,bouton("Commander à quai",()=>demander({type:"medical",action:"acheter",objet:choix.value,nombre:Number(nombre.value)}))));
   r.push(el("h2",{textContent:"Appareils et mesures"}));
   for(const m of d.appareils)r.push(el("div",{className:"ligne"},el("span",{style:"flex:1",textContent:m.nom+" · "+(m.actif?"actif":"indisponible")+(m.occupe?" · occupé":"")+(m.mesure?" · "+m.mesure.valeur+" "+m.mesure.unite:"")}),...(m.case.length?[bouton("Voir l’étage",()=>{const z=etageDe(m.case);changerEtage(z);sale=true;})]:[])));
   if(!d.appareils.length)r.push(el("p",{className:"doux",textContent:"Aucun appareil médical installé."}));
