@@ -55,6 +55,10 @@ def finesse(coque):
     return .3 + .6 * Q.axe(coque, "technique") / 100
 
 
+def reconnaitre(part, savoir):
+    """Chances, par jour, de mettre un nom sur un écho. part : sa distance rapportée à la zone, de 0 (tout contre) à 1 (au bord) ; savoir, de 0 à 1."""
+    return max(0.05, 1 - part) * (.3 + .7 * savoir)
+
+
 def discernement(coque, part):
-    """part : distance rapportée à sa zone, de 0 (contre nous) à 1 (au bord)."""
-    return max(0.05, 1 - part) * (.3 + .7 * Q.axe(coque, "technique") / 100)
+    return reconnaitre(part, Q.axe(coque, "technique") / 100)

@@ -48,7 +48,7 @@ Code : `chantier/tirs_recus.py`. Les lois sont les mêmes, et les fonctions auss
 
 **Pourquoi.** Il lui faut nous avoir reconnus, et une raison que le contexte explique : voir [Avant un combat](approches.md). Un vaisseau qui vit de ses prises tire moins de missiles. Tous gardent les leurs s'ils ont moins d'une chance sur quatre de toucher.
 
-**Ce que nous voyons.** L'éclair du départ, une liaison surprise, ou des points froids le dernier jour. Plus de capteurs voient de plus loin. Le jeu s'arrête alors et l'annonce. L'éclair et la liaison disent qui a tiré ; sinon, seuls les débris donnent un indice.
+**Ce que nous voyons.** L'éclair du départ, une liaison surprise, ou des points froids le dernier jour. Plus de capteurs voient de plus loin. Le jeu s'arrête alors et l'annonce. L'éclair et la liaison disent d'où le tir est parti, pas qui était là : pour cela, il faut avoir reconnu ce vaisseau (voir [Avant un combat](approches.md)). Sinon, seuls les débris donnent un indice.
 
 **Ce que nous pouvons faire**, depuis la carte ou au clavier :
 

@@ -1,5 +1,6 @@
 """Personne ne nous attaque sans une raison que l'état du monde explique."""
 import unittest
+from unittest.mock import patch
 
 from chantier import fautes as F
 from chantier import histoire as H
@@ -61,6 +62,13 @@ class Motifs(unittest.TestCase):
         sorte, texte = MO.raison(self.c, self.patrouille)
         self.assertEqual(sorte, "client")
         self.assertIn(org(self.s, client).nom, texte)
+
+    def test_celui_qui_ne_nous_reconnait_pas_suit_la_politique_des_siens(self):
+        for politique, sorte in (("tirer", "peur"), ("ranconner", "rancon"), ("ouvrir", None), ("identifier", None)):
+            with patch.object(MO.FA, "inconnu", lambda s, m, f: politique):
+                r = MO.raison_inconnu(self.c, self.patrouille)
+            self.assertEqual(r and r[0], sorte)
+            self.assertTrue(sorte is None or sorte in MO.ENVIE and org(self.s, self.patrouille["proprio"]).nom in r[1])
 
 
 if __name__ == "__main__":

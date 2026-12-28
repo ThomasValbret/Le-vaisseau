@@ -87,7 +87,8 @@ class Approches(unittest.TestCase):
         self.venir()
         with patch.object(AP, "visible", lambda c, n: True):
             AP._suivre(self.c, (1, 1))
-        self.assertIn("Pourquoi : il veut le fret", self.c.vie["alarme_salve"])
+        self.assertIn("nous ne savons pas pourquoi", self.c.vie["alarme_salve"])
+        self.assertNotIn(self.n["nom"], self.c.vie["alarme_salve"])
         self.assertEqual(AP.vue(self.c)["vient"]["navire"], self.n["id"])
         self.assertIn("VIENT SUR NOUS", executer(self.c, "approches")[1])
         self.arriver(True)

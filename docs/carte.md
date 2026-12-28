@@ -31,7 +31,7 @@ La partie commence en octobre 2156 : Mars s'atteint alors après la première mi
 
 - **Transpondeur.** Cargos, paquebots et convois de réfugiés déclarent leur nom, leur charge et leur port. La fiabilité dépend de la franchise du propriétaire et de l'époque.
 - **Contrebande.** Elle déclare un faux port, sans que rien ne le signale. Vue de près, elle est marquée `douteux`.
-- **Patrouilles et vaisseaux de course.** Ils n'ont pas de transpondeur. On les voit de près, ou si leur propriétaire vous fait confiance (25).
+- **Patrouilles et vaisseaux de course.** Ils n'ont pas de transpondeur. De près, on n'en voit qu'un écho sans nom, jusqu'à ce que nos officiers le reconnaissent. On les connaît d'emblée si leur propriétaire vous fait confiance (25).
 - **Capteurs.** Ils portent à 0,02 ua, plus 0,06 par capteur, plus 0,05 à quai.
 - **Habitats secrets.** Ils n'y sont pas. Les gisements sont ceux que l'on annonce, pas les vrais.
 

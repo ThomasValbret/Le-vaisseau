@@ -3,7 +3,7 @@
 Ici, seulement ce qui change quand la cible, c'est nous : qui tire et pourquoi, ce que nous en voyons, ce que nous pouvons faire, et l'impact.
 
 - Celui qui tire est un vaisseau du registre (societe/coques.py). Il porte les missiles que son port sait faire, et ce qu'il tire lui manque ensuite.
-- Il lui faut une raison, tirée de l'état du monde : voir motifs.py. Elle suit la salve, et se dit à qui sait d'où elle vient.
+- Il lui faut une raison, tirée de l'état du monde : voir motifs.py. Elle suit la salve, mais nous l'ignorons, comme le nom du tireur, tant que rien ne nous l'apprend : voir identite.py.
 - Il doit nous avoir remarqués et reconnus, puis décider : tout cela est dans approches.py, qui appelle ce fichier.
 - Pour corriger sa salve, il doit être encore là, et sa liaison peut s'entendre chez nous aussi.
 
@@ -22,6 +22,8 @@ from societe import orbites as R
 from . import carte as CA
 from . import chantier_naval as CN
 from . import detours as DT
+from . import identite as ID
+from . import motifs as MO
 from . import munitions as MU
 from . import propulsions as PR
 from . import tirs as TI
@@ -112,10 +114,10 @@ def _nous_situe(c, n, q):
 
 def tirer(c, n, q, x, pourquoi, nom, m, facon, s):
     """La salve part. Un pilleur ménage sa prise ; les autres tirent pour tuer."""
-    nombre = max(1, min(x.tubes, x.missiles, 1 + Q.axe(q, "militarisation") // (60 if pourquoi[0] == "proie" else 30)))
+    nombre = max(1, min(x.tubes, x.missiles, 1 + Q.axe(q, "militarisation") // (60 if pourquoi[0] in MO.PRENDRE else 30)))
     CN.tirer(q, nombre)
     c.vie["numero_recu"] = c.vie.get("numero_recu", 0) + 1
-    t = TI.salve(f"r{c.vie['numero_recu']}", nom, m, nombre, facon, s, c.jour, TI.cible(c, n, c.jour)[0], x.erreur, tireur=q["id"], nom=n["nom"], raison=pourquoi[1], reperee=False, esquive=0.0)
+    t = TI.salve(f"r{c.vie['numero_recu']}", nom, m, nombre, facon, s, c.jour, TI.cible(c, n, c.jour)[0], x.erreur, tireur=q["id"], navire=n["id"], nom=n["nom"], proprio=q["proprio"], sorte=pourquoi[0], raison=pourquoi[1], reperee=False, esquive=0.0)
     c.vie["recus"], c.vie["dernier_recu"] = [*en_route(c), t], c.jour
     if facon != "froid" and _voir(c, t, TI.ECLAIR, "l'allumage", _ici(c)):
         _alarme(c, t, "un moteur s'est allumé au loin", qui=True)
@@ -137,8 +139,9 @@ def _alarme(c, t, comment, qui=False):
     t["reperee"], t["signe"] = t["reperee"] or c.jour, t["signe"] or qui
     if t["signe"]:
         c.vie["agresseurs"] = sorted({*c.vie.get("agresseurs", ()), t["tireur"]})
+    nom, raison = ID.tireur(c, t)
     c.noter(f"SALVE EN APPROCHE ({t['id']}) : {comment}. {t['nombre']} missile{'s' if t['nombre'] > 1 else ''}, impact dans {TI._jours(max(0.04, t['arrive'] - c.jour))}"
-            + (f", tirés par {t['nom']} : {t['raison']}" if t["signe"] else ", tireur inconnu") + f". Tapez : tirs esquiver {t['id']}, ou tirs intercepter {t['id']}.")
+            + (f", partis de {nom}" + (f". Sans doute parce que : {raison}" if raison else f" ; {ID.IGNORE}") if nom else ", tireur inconnu") + f". Tapez : tirs esquiver {t['id']}, ou tirs intercepter {t['id']}.")
     c.vie["alarme_salve"] = c.journal[-1][1]
     if "quarts" not in c.vie:            # personne ne peut nous arrêter en route : le pilote fait son métier
         try:
@@ -223,7 +226,8 @@ def _arriver(c, t):
     if not touches:
         c.noter(f"Salve {t['id']} : {viennent} missile{'s' if viennent > 1 else ''} sur nous, tous arrêtés par notre défense.")
         return
-    d_ou = f"{t['nom']} : {t['raison']}" if t["signe"] else "un tireur que nous n'avons pas vu" + (f". Les débris sortent d'un chantier : {q['chantier']}" if q else "")
+    nom, raison = ID.tireur(c, t)
+    d_ou = nom + (f". Sans doute parce que : {raison}" if raison else f" ; {ID.IGNORE}") if nom else "un tireur que nous n'avons pas vu" + (f". Les débris sortent d'un chantier : {q['chantier']}" if q else "")
     c.noter(f"Frappés par {touches} missile{'s' if touches > 1 else ''} venu{'s' if touches > 1 else ''} de très loin, à {t['approche']:.0f} km/s" + ("" if t["reperee"] else ", sans que personne ne les ait vus venir") + f". Tiré par {d_ou}.")
     c.vie["alarme_salve"] = c.journal[-1][1]
     for i in range(touches):
@@ -342,9 +346,9 @@ def vue(c, dans=0):
         except Interdit:
             prix = None
         r.append({"id": t["id"], "nombre": t["nombre"], "arrive": t["arrive"], "x": x, "y": y, "z": z, "trace": [[k / UA for k in TI.place(t, c.jour + (t["arrive"] - c.jour) * i / 24)] for i in range(25)],
-                  "tireur": t["nom"] if t["signe"] else None, "raison": t["raison"] if t["signe"] else None, "ecart": round(TI.ecart(t)), "risque": _risque(c, t), "esquive": prix, "ecarte": bool(t["alerte"])})
+                  "tireur": ID.tireur(c, t)[0], "raison": ID.tireur(c, t)[1], "ecart": round(TI.ecart(t)), "risque": _risque(c, t), "esquive": prix, "ecarte": bool(t["alerte"])})
     return r
 
 
 def dire(c):
-    return [f"  {t['id']} VIENT SUR NOUS : {t['nombre']} missile{'s' if t['nombre'] > 1 else ''}, {t['nom'] if t['signe'] else 'tireur inconnu'}, impact dans {TI._jours(max(0.04, t['arrive'] - c.jour))}, passerait à {TI._km(TI.ecart(t))}, {_risque(c, t)} % de risque par missile. tirs esquiver {t['id']}, tirs intercepter {t['id']} 2" for t in connues(c)]
+    return [f"  {t['id']} VIENT SUR NOUS : {t['nombre']} missile{'s' if t['nombre'] > 1 else ''}, {ID.tireur(c, t)[0] or 'tireur inconnu'}, impact dans {TI._jours(max(0.04, t['arrive'] - c.jour))}, passerait à {TI._km(TI.ecart(t))}, {_risque(c, t)} % de risque par missile. tirs esquiver {t['id']}, tirs intercepter {t['id']} 2" for t in connues(c)]

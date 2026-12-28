@@ -5,6 +5,7 @@ from chantier import liaisons as CO
 from chantier import contenu as C
 from chantier import detours as DT
 from chantier import fautes as FA
+from chantier import identite as ID
 from chantier import psyche as PSY
 from chantier import tenues as TENUES
 from chantier import sante as SANTE
@@ -526,6 +527,13 @@ def _livrer(c, combat, lire, ecrire):
     ecrire("\nCE QUI RESTE\n  " + "\n  ".join(appliquer(c, combat)) + "\n")
 
 
+def _nommer(c, la):
+    """Le combat fini, sa coque a été vue d'assez près pour que l'on sache qui c'était. Ses raisons, seulement si elles sont publiques."""
+    q, raison = c.societe["coques"][la["coque"]], ID.pourquoi(la["sorte"], la["raison"])
+    ID.reconnus(c)[la["coque"]] = c.jour
+    c.noter(f"Nos officiers ont reconnu la coque de celui qui nous a attaqués : {q['nom']}, {O.org(c.societe, q['proprio']).nom}. " + (f"Sans doute parce que : {raison}." if raison else "Nous ne savons pas pourquoi il s'en est pris à nous."))
+
+
 def rencontrer(c, adversaire, lire=input, ecrire=print, avec=None):
     """Un combat en route, et ce qu'il laisse. adversaire : ce qu'a écrit chantier/approches.py, {coque, autres, surprise, geometrie}. Ils étaient déjà là, et viennent
     d'un endroit précis. Pour une scène d'essai seulement, « corsaire » ou « chasseur » : le registre en désigne un.
@@ -534,6 +542,8 @@ def rencontrer(c, adversaire, lire=input, ecrire=print, avec=None):
     if isinstance(adversaire, dict):
         lui, autres = gabarit(montrer(c, adversaire["coque"])), [montrer(c, k) for k in adversaire["autres"]]
         avec["geometrie"], vu = adversaire["geometrie"], not adversaire["surprise"]
+        if not adversaire["connu"]:            # un écho : ni son nom, ni son métier ne sont écrits dessus
+            lui, *autres = [{**x, "nom": "vaisseau inconnu", "texte": "personne à bord ne sait à qui il est"} for x in (lui, *autres)]
     else:
         lui, autres = gabarit(face_a(c, adversaire)), []
     ecrire(f"En route, un vaisseau coupe votre trajectoire : un {lui['nom']}, {lui['texte']}." if vu else f"Un {lui['nom']} tire sur vous. Personne ne l'avait vu venir : {lui['texte']}.")
@@ -541,13 +551,13 @@ def rencontrer(c, adversaire, lire=input, ecrire=print, avec=None):
         ecrire("Il n'est pas seul : " + ("un autre le suit de près." if len(autres) == 1 else f"{len(autres)} autres le suivent de près."))
     if avec.get("allies"):
         ecrire("Votre escorte est là aussi. Sur les écrans, chaque écho n'est qu'une lettre : à vous de savoir qui est qui.")
-    pourquoi = adversaire["raison"].rstrip(".") if isinstance(adversaire, dict) else None
-    if pourquoi and vu:
-        ecrire(f"Pourquoi nous : {pourquoi}.")
+    if vu and isinstance(adversaire, dict):
+        devine = ID.pourquoi(adversaire["sorte"], adversaire["raison"]) if adversaire["connu"] else None
+        ecrire(f"Pourquoi nous ? Sans doute parce que : {devine}." if devine else "Pourquoi nous ? Personne ne le sait.")
     combat = engager(c, lui, lire, autres=autres, **avec)
     _livrer(c, combat, lire, ecrire)
-    if pourquoi:          # si l'on n'a rien vu venir, on ne le comprend qu'après
-        c.noter(f"Pourquoi un {lui['nom']} nous a attaqués : {pourquoi}.")
+    if isinstance(adversaire, dict) and not adversaire["connu"] and combat.fin != "perdu":
+        _nommer(c, adversaire)
     if combat.fin == "perdu" and pilleur(c, lui):  # une patrouille ne prend rien, un vaisseau de course vit de ses prises
         ecrire(f"Le {lui['nom']} revient, et s'amarre.")
         _livrer_abordage(c, "prendre", 0, lire, ecrire)

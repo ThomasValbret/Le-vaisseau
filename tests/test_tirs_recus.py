@@ -28,7 +28,7 @@ class Recus(unittest.TestCase):
         c, x = self.c, TR.Tireur(self.c, self.q)
         p, v = TI.nous(c)
         s = {"jours": jours, "reste": 3.0, "approche": 15.0, "depart": v}
-        t = TI.salve("r1", "Missile de série", SERIE, 3, "sobre", s, c.jour, p, x.erreur, tireur=self.q["id"], nom=self.n["nom"], raison="guerre", esquive=0.0, reperee=reperee and c.jour, **plus)
+        t = TI.salve("r1", "Missile de série", SERIE, 3, "sobre", s, c.jour, p, x.erreur, tireur=self.q["id"], navire=self.n["id"], nom=self.n["nom"], proprio=self.q["proprio"], sorte="guerre", raison="Mars nous tient pour ennemis", esquive=0.0, reperee=reperee and c.jour, **plus)
         c.vie["recus"] = [t]
         return t
 

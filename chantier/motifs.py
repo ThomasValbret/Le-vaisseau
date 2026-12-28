@@ -3,6 +3,7 @@
 Chaque motif part d'un fait que la partie a déjà écrit : une faute que l'on connaît, le tort fait à un camp, celui pour qui nous voyageons, ce que nous
 portons, une caisse vide. Sans un tel fait, un vaisseau armé nous croise et passe son chemin, même s'il vit de ses prises.
 """
+from societe import factions as FA
 from societe.catalogue import FACTION, de, org
 
 from . import allegeance as A
@@ -11,7 +12,8 @@ from . import fautes as F
 from . import histoire as H
 
 # Chances par jour que celui qui nous a reconnus passe à l'acte. Encore faut-il qu'il ait de quoi nous atteindre.
-ENVIE = {"riposte": 0.5, "guerre": 0.3, "course": 0.15, "proie": 0.1, "client": 0.05}
+ENVIE = {"riposte": 0.5, "guerre": 0.3, "course": 0.15, "proie": 0.1, "client": 0.05, "peur": 0.1, "rancon": 0.05}
+PRENDRE = ("proie", "rancon")  # ceux qui veulent quelque chose de nous : peu de missiles, et plutôt venir que détruire de loin
 RANCUNE_LONGUE = 720     # jours où l'on se venge encore d'une faute
 GUERRE = 75              # hostilité entre deux camps à partir de laquelle on tire sur ceux de l'autre
 COURSE = 60              # celle où un État, un parti ou une compagnie arme des vaisseaux de course, voir navires.py
@@ -93,3 +95,18 @@ def raison(c, q):
         return r
     camp = FACTION.get(org(c.societe, q["proprio"]).lieu)
     return _client(c, q) if camp != c.allegeance["camp"] and not (c.onu and org(c.societe, q["proprio"]).genre == "onu") else None
+
+
+def politique(c, q):
+    """Ce que son propriétaire fait d'un vaisseau qui tait son nom : une clé de factions.INCONNU, ou None."""
+    return FA.inconnu(c.societe, c.monde, q["proprio"]) if q["proprio"] in c.societe["orgs"] else None
+
+
+def raison_inconnu(c, q):
+    """La même chose que raison, quand il nous a remarqués sans savoir qui nous sommes. Seule la politique des siens peut alors l'y pousser."""
+    p = politique(c, q)
+    if p == "tirer":
+        return "peur", f"{_nom(c, q['proprio'])} craint une attaque, et ses vaisseaux tirent sur ceux qui taisent leur nom"
+    if p == "ranconner":
+        return "rancon", f"{_nom(c, q['proprio'])} réclame un péage à ceux qui passent sans dire leur nom, et le prend de force"
+    return None

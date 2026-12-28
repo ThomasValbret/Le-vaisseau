@@ -95,10 +95,10 @@ class Traces(unittest.TestCase):
         self.assertEqual(c.vaisseau.exporter(), avant)
 
 
-def attendu(c):
+def attendu(c, connu=False):
     """Quelqu'un du registre vient de nous joindre : ce qu'écrit chantier/approches.py."""
     id_ = min(k for k, q in c.societe["coques"].items() if q["metier"] == "rodeur" and not q.get("fin"))
-    c.vie["rencontre"] = {"coque": id_, "autres": [], "surprise": False, "raison": "il veut le fret urgent que nous portons", "geometrie": {"distance": 60_000.0, "vitesse": 20.0}}
+    c.vie["rencontre"] = {"coque": id_, "autres": [], "surprise": False, "connu": connu, "sorte": "proie", "raison": "il veut le fret urgent que nous portons", "geometrie": {"distance": 60_000.0, "vitesse": 20.0}}
     return c
 
 
@@ -109,12 +109,21 @@ class Rencontres(unittest.TestCase):
         c, continuer = tour(c, "partir", lambda _: next(reponses), ecrans.append)
         texte = "\n".join(ecrans)
         self.assertTrue(continuer)
-        for phrase in ("un vaisseau coupe votre trajectoire", "Pourquoi nous : il veut", "On ne quitte pas un combat", "CE QUI RESTE", "Départ de"):
+        for phrase in ("un vaisseau coupe votre trajectoire", "vaisseau inconnu", "Personne ne le sait", "On ne quitte pas un combat", "CE QUI RESTE", "Départ de"):
             self.assertIn(phrase, texte)
         ecrans.clear()                                   # il est passé : pas de second combat
         tour(c, "partir", None, ecrans.append)
         tour(c, "", None, ecrans.append)
         self.assertNotIn("trajectoire", "\n".join(ecrans))
+
+    def test_reconnu_il_a_un_nom_mais_garde_ses_raisons(self):
+        c, ecrans = attendu(carriere(), connu=True), []
+        reponses = iter(["rendre"])
+        tour(c, "partir", lambda _: next(reponses), ecrans.append)
+        texte = "\n".join(ecrans)
+        self.assertNotIn("vaisseau inconnu", texte)
+        self.assertNotIn("fret urgent que nous portons", texte)
+        self.assertIn("Personne ne le sait", texte)
 
     def test_fin_de_saisie_pendant_un_combat(self):
         def coupe(_):

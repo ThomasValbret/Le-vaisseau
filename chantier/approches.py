@@ -4,7 +4,7 @@ Il n'y a qu'un espace. Un combat commence quand quelqu'un tire, et celui qui tir
 
 1. remarquer : un vaisseau abrégé (societe/coques.py) a une zone passive, une zone active et une finesse, voir societe/guet.py ;
 2. reconnaître : un écho n'est pas un nom. Notre transpondeur le donne ; sans lui, il faut approcher ou être savant ;
-3. décider : il lui faut une raison, voir motifs.py. Tant qu'il n'a rien décidé, il reste abrégé ;
+3. décider : il lui faut une raison, voir motifs.py. S'il ne sait pas qui nous sommes, c'est la politique des siens qui parle. Tant qu'il n'a rien décidé, il reste abrégé ;
 4. être dessiné : alors seulement on regarde ses tuiles, ses moteurs, ses ergols et ses missiles, pour savoir ce qu'il peut faire ;
 5. attaquer comme il le peut : tirer de loin, venir couper notre route, ou renoncer.
 
@@ -24,6 +24,7 @@ from . import carte as CA
 from . import contenu as C
 from . import detours as DT
 from . import histoire as H
+from . import identite as ID
 from . import motifs as MO
 from . import propulsions as PR
 from . import tirs as TI
@@ -176,7 +177,7 @@ def prevue(m):
 def attaquer(c, n, q, pourquoi):
     """Il a décidé. On le dessine, et ses tuiles disent comment il s'y prend : « tir », « approche », ou None s'il n'a pas de quoi."""
     x = TR.Tireur(c, q)
-    veut = ("approche", "tir") if pourquoi[0] == "proie" else ("tir", "approche")
+    veut = ("approche", "tir") if pourquoi[0] in MO.PRENDRE else ("tir", "approche")
     for facon in veut:
         if facon == "tir" and min(x.tubes, x.missiles) >= 1 and not TR.en_route(c) and c.jour - c.vie.get("dernier_recu", -TR.REPIT) >= TR.REPIT:
             if trouve := TR.etudier(c, n, x):
@@ -184,7 +185,7 @@ def attaquer(c, n, q, pourquoi):
                 return "tir"
         if facon == "approche" and not poursuite(c) and not _novice(c) and not prevue(c.mission["contenu"]) and _arme(x.v):
             if s := couper(c, n, x.v):
-                c.vie["poursuite"] = {"coque": q["id"], "navire": n["id"], "nom": n["nom"], "raison": pourquoi[1], "depuis": c.jour, "arrive": c.jour + s["jours"], "vitesse": round(s["vitesse"], 1), "vu": None, "fuite": 0.0}
+                c.vie["poursuite"] = {"coque": q["id"], "navire": n["id"], "nom": n["nom"], "sorte": pourquoi[0], "raison": pourquoi[1], "depuis": c.jour, "arrive": c.jour + s["jours"], "vitesse": round(s["vitesse"], 1), "vu": None, "fuite": 0.0}
                 _devier(c, n, s)
                 return "approche"
     return None
@@ -215,10 +216,11 @@ def _suivre(c, montre):
     e = remarquer(c, n, q, montre)
     if not p["vu"] and visible(c, n):
         p["vu"] = c.jour
-        _alarme(c, f"{n['nom']} a quitté sa route et vient couper la nôtre, dans {TI._jours(max(0.04, p['arrive'] - c.jour))}. Pourquoi : {p['raison'].rstrip('.')}. Tapez : approches.")
+        nom, raison = _su(c, n, p)
+        _alarme(c, f"{nom} a changé de route et vient couper la nôtre, dans {TI._jours(max(0.04, p['arrive'] - c.jour))}" + (f". Sans doute parce que : {raison}" if raison else f" ; {ID.IGNORE}") + ". Tapez : approches.")
     if not e:
         if p["vu"]:
-            c.noter(f"{n['nom']} cherche où nous sommes passés. Il ne nous tient plus.")
+            c.noter(f"{ID.nom(c, n)} cherche où nous sommes passés. Il ne nous tient plus.")
         return _lacher(c, n)
     if c.jour >= p["arrive"]:
         return _joindre(c, p, q, n)
@@ -227,7 +229,7 @@ def _suivre(c, montre):
         p["fuite"] = 0.0                      # il a refait son calcul avec notre nouvel élan
         if not s:
             if p["vu"]:
-                c.noter(f"{n['nom']} n'a plus de quoi nous rejoindre : il reprend sa route.")
+                c.noter(f"{ID.nom(c, n)} n'a plus de quoi nous rejoindre : il reprend sa route.")
             echos(c)[q["id"]]["renonce"] = c.jour
             return _lacher(c, n)
         p.update(arrive=c.jour + s["jours"], vitesse=round(s["vitesse"], 1))
@@ -238,9 +240,9 @@ def _joindre(c, p, q, n):
     """Il est là. Le combat commence quand il tire, à la distance où nous l'avons vu."""
     ici = R.mois_du_jour(c.societe, c.jour)
     autres = [x["coque"] for x in N.en_route(c.societe, ici) if x["genre"] in N.DISCRETS and x.get("coque") not in (None, q["id"]) and x["proprio"] == n["proprio"] and dist(N.situer(x, ici), _nous(c)) < 0.002]
-    c.vie["rencontre"] = {"coque": q["id"], "autres": autres[:2], "surprise": not p["vu"], "raison": p["raison"], "geometrie": {"distance": PRES if p["vu"] else SURPRISE, "vitesse": max(VITESSES[0], min(VITESSES[1], p["vitesse"]))}}
+    c.vie["rencontre"] = {"coque": q["id"], "autres": autres[:2], "surprise": not p["vu"], "connu": bool(p["vu"]) and ID.connu(c, n), "sorte": p["sorte"], "raison": p["raison"], "geometrie": {"distance": PRES if p["vu"] else SURPRISE, "vitesse": max(VITESSES[0], min(VITESSES[1], p["vitesse"]))}}
     _lacher(c, n)
-    _alarme(c, f"{n['nom']} coupe notre route." if p["vu"] else "Des missiles, tout près. Personne n'avait rien vu venir.")
+    _alarme(c, f"{ID.nom(c, n)} coupe notre route." if p["vu"] else "Des missiles, tout près. Personne n'avait rien vu venir.")
 
 
 def _alarme(c, texte):
@@ -254,11 +256,42 @@ def _interpeller(c, q, n):
     if camp not in c.relations or c.jour - c.vie.get("interpelle", -30) < 30 or _hasard(c, q, "soupcon") >= SOUPCON:
         return
     c.vie["interpelle"] = c.jour
+    ID.apprendre(c, n)                        # pour demander un nom, il faut donner le sien
     c.relations[camp] -= 1
     c.noter(f"{n['nom']}, patrouille {H.DE.get(camp, camp)}, nous a demandé notre nom sur toutes les fréquences. Un vaisseau sans transpondeur inquiète ({camp} : -1).")
 
 
+def _su(c, n, p):
+    """(nom, raison) de celui qui vient, tels que nous les savons."""
+    return ID.nom(c, n), ID.pourquoi(p["sorte"], p["raison"]) if ID.connu(c, n) else None
+
+
+def _etudier(c):
+    """Nos officiers étudient chaque écho à portée. Un nom peut éclairer une attaque d'hier."""
+    z, sait = nos_zones(c), None
+    for n in N.en_route(c.societe, R.mois_du_jour(c.societe, c.jour)):
+        q = None if ID.connu(c, n) else Q.coque(c.societe, n)
+        if not q:
+            continue
+        portee, d = G.porte(z, G.montre_de(q)), dist(_nous(c), _lui(c, n))
+        sait = ID.savoir(c) if sait is None else sait
+        if d > portee or not ID.etudier(c, n, d / portee, sait):
+            continue
+        p = poursuite(c)
+        if p and p["vu"] and p["coque"] == q["id"]:
+            sorte, phrase, fait = p["sorte"], p["raison"], "qui vient sur nous"
+        elif t := next((t for t in reversed(TR.connues(c)) if t["signe"] and t["tireur"] == q["id"]), None):
+            sorte, phrase, fait = t["sorte"], t["raison"], "qui nous a tiré dessus"
+        elif q["id"] in c.vie.get("agresseurs", ()):
+            (sorte, phrase), fait = MO.raison(c, q) or (None, ""), "qui nous avait tiré dessus"
+        else:
+            continue
+        raison = ID.pourquoi(sorte, phrase)
+        c.noter(f"{ID.echo(n['id'])}, {fait}, a un nom : {n['nom']}, {N.GENRES[n['genre']]}, {org(c.societe, q['proprio']).nom}. " + (f"Sans doute parce que : {raison}." if raison else ID.IGNORE[0].upper() + ID.IGNORE[1:] + "."))
+
+
 def jour(c):
+    _etudier(c)
     if not c.mission or not {"de", "vers"} <= c.mission["contenu"].keys():
         if p := poursuite(c):
             _lacher(c, Q.voyage(c.societe, p["coque"]))
@@ -276,11 +309,9 @@ def jour(c):
         e = remarquer(c, n, q, montre)
         if not e:
             continue
-        if not e["su"]:
-            if q["metier"] == "patrouille":
-                _interpeller(c, q, n)
-            continue
-        pourquoi = MO.raison(c, q)
+        if not e["su"] and q["metier"] == "patrouille" and MO.politique(c, q) in ("identifier", "ecarter"):
+            _interpeller(c, q, n)
+        pourquoi = MO.raison(c, q) if e["su"] else MO.raison_inconnu(c, q)
         if not pourquoi or c.jour - e.get("renonce", -RENONCE) < RENONCE or _hasard(c, q, "envie") >= MO.ENVIE[pourquoi[0]]:
             continue
         if not attaquer(c, n, q, pourquoi):
@@ -326,7 +357,8 @@ def vue(c):
             prix = f"{dv:.1f} km/s, {TR._tonnes(tonnes)} {PR.nom_carburant(ergol)}".replace(".", ",", 1)
         except Interdit:
             prix = None
-        r["vient"] = {"navire": p["navire"], "nom": p["nom"], "arrive": p["arrive"], "raison": p["raison"], "vitesse": p["vitesse"], "fuite": prix, "fuit": bool(p["fuite"])}
+        nom, raison = _su(c, Q.voyage(c.societe, p["coque"]), p)
+        r["vient"] = {"navire": p["navire"], "nom": nom, "arrive": p["arrive"], "raison": raison, "vitesse": p["vitesse"], "fuite": prix, "fuit": bool(p["fuite"])}
     return r
 
 
@@ -336,7 +368,7 @@ def ecran(c):
               f"Nos capteurs écoutent jusqu'à {x['passive']:g} ua" + (f", notre radar éclaire jusqu'à {x['active']:g} ua" if x["active"] else ", radar éteint") + ".",
               "Notre transpondeur dit à tous où nous sommes." if x["vus_de"] is None else f"Un bon patrouilleur nous remarquerait à {x['vus_de']:g} ua."]
     if v := x["vient"]:
-        lignes.append(f"  {v['nom']} VIENT SUR NOUS, là dans {TI._jours(max(0.04, v['arrive'] - c.jour))} : {v['raison'].rstrip('.')}. " + ("Nous changeons d'élan." if v["fuit"] else f"approches fuir {v['navire']} : {v['fuite']}." if v["fuite"] else "Rien à brûler pour fuir.") + f" tirs viser {v['navire']} pour tirer d'abord.")
+        lignes.append(f"  {v['nom']} VIENT SUR NOUS, là dans {TI._jours(max(0.04, v['arrive'] - c.jour))} : {'sans doute parce que : ' + v['raison'] if v['raison'] else ID.IGNORE}. " + ("Nous changeons d'élan." if v["fuit"] else f"approches fuir {v['navire']} : {v['fuite']}." if v["fuite"] else "Rien à brûler pour fuir.") + f" tirs viser {v['navire']} pour tirer d'abord.")
     return "\n".join(lignes)
 
 
