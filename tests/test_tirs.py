@@ -88,12 +88,12 @@ class Tirs(unittest.TestCase):
 
     def test_manque_il_se_detruit(self):
         self.jusqu_a_l_impact(self.tirer(), 0)
-        self.assertIn(self.n, self.c.societe["navires"])
+        self.assertIn(self.n["id"], [n["id"] for n in self.c.societe["navires"]])
         self.assertIn("se détruit", self.c.journal[-1][1])
 
     def test_au_but_personne_n_a_rien_vu_mais_c_est_une_faute(self):
         self.jusqu_a_l_impact(self.tirer(nombre=2), 1)
-        self.assertNotIn(self.n, self.c.societe["navires"])
+        self.assertNotIn(self.n["id"], [n["id"] for n in self.c.societe["navires"]])
         q = self.c.societe["coques"].get(self.n.get("coque"))
         self.assertEqual((q["fin"], q["vecu"][-1][1]), ("detruit", "frappe"))       # le registre le sait aussi
         self.assertIsNone(TI.F.etat(self.c)["fautes"][-1]["sue"])

@@ -8,7 +8,7 @@ Tous les camps suivent les mêmes règles. Deux vaisseaux diffèrent par leur m�
 
 | Champ | Contenu |
 |---|---|
-| `id`, `nom`, `metier`, `proprio`, `chantier` | qui il est ; `metier` : cargo, passagers, patrouille, rodeur |
+| `id`, `nom`, `metier`, `proprio`, `chantier` | qui il est ; `metier` : cargo, passagers, patrouille, rodeur, navette, taxi, yacht |
 | `ne`, `refonte` | mois de construction, et du dernier passage au chantier |
 | `lieu`, `depuis` | son port ; `lieu` vaut `None` en route |
 | `taille`, `etat` | 1 pour l'ordinaire ; 0 à 1000 |

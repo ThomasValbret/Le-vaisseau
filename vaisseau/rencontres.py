@@ -18,7 +18,8 @@ from .moteur import ECHELLE
 from .regards import equipement
 
 TEXTES = {"cargo": "un cargo : il fuit plus volontiers qu'il ne tire", "passagers": "des passagers à bord, et peu de quoi les défendre",
-          "patrouille": "habité, armé, et il fait son métier", "rodeur": "il vit de ce qu'il prend : il renonce quand cela coûte trop"}
+          "patrouille": "habité, armé, et il fait son métier", "rodeur": "il vit de ce qu'il prend : il renonce quand cela coûte trop",
+          "navette": "une ligne régulière, et des gens qui rentrent chez eux", "taxi": "un pilote, quelques clients, aucune arme qui compte", "yacht": "du luxe, et quelqu'un d'important à bord"}
 SEUL = "sans équipage : il ne négocie pas, mais se pirate entièrement"
 
 
@@ -51,7 +52,7 @@ def dictionnaire(s, monde, coque, etape):
     return {
         "cle": coque["id"], "coque": coque["id"], "nom": f"{Q.NOM_METIER[coque['metier']]} {coque['nom']}", "texte": SEUL if seul else TEXTES[coque["metier"]],
         "table": {"defense": min(8, 1 + arme["antimissiles"]), "esquive": max(750, min(1000, round(700 + arme["masse"] / 12))), "degats": min(200, 40 + crocs),
-                  "rupture": 0 if seul else round({"cargo": 700, "passagers": 800, "patrouille": 350, "rodeur": 500}[coque["metier"]] * (1.2 - a["militarisation"] / 200)),
+                  "rupture": 0 if seul else round({"cargo": 700, "passagers": 800, "patrouille": 350, "rodeur": 500, "navette": 850, "taxi": 900, "yacht": 850}[coque["metier"]] * (1.2 - a["militarisation"] / 200)),
                   "piratable": ECHELLE if seul else round(ECHELLE * (.35 + a["automatisation"] / 300)), "intrusion": min(500, 40 + 120 * arme["intrusion"] + a["technique"]),
                   **({} if hardi or seul else {"cede": "coupe ses moteurs et appelle à l'aide"})},
         "fiche": {"masse": arme["masse"], "acc": round(2 * b["acc"], 2), "missiles": missiles, "tubes": tubes, "recharge": round(380 - 1.2 * a["technique"]), "contre": contre, "canaux": b["canaux"] if contre else 0,

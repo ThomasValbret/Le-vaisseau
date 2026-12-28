@@ -10,6 +10,7 @@ from societe import coques as Q
 from societe import navires as N
 from societe import orbites as R
 from societe import reseau as SO
+from societe import trafic as TR
 from societe.catalogue import minutes, org
 from societe.habitats import escales
 from societe.systeme import generer
@@ -128,9 +129,10 @@ def _vu(c, n, quand, nous, oeil):
     dit = n
     if n["clandestin"] and vu != "capteurs":  # il déclare un autre port, et l'on calcule sa place d'après cela
         dit = {**n, "vers": n["annonce"], "trace": [list(x) for x in R.tracer(R.position(s, n["de"], n["depart"]), R.position(s, n["annonce"], n["arrivee"]))[1]], "elans": [n["elans"][0], R.vitesse(s, n["annonce"], n["arrivee"])]}
+    de, vers = TR.bouts(s, n) if dit is n else (n["de"], n["annonce"])
     la = N.situer(dit, quand)
     loin = dist(la, nous)
-    return {**{k: dit[k] for k in ("id", "nom", "genre", "proprio", "charge", "de", "vers")}, "trace": R.dessiner(dit), "nom_genre": N.GENRES[n["genre"]], "nom_proprio": _nom(s, n["proprio"]), **_xyz(la),
+    return {**{k: dit[k] for k in ("id", "nom", "genre", "proprio", "charge", "de", "vers")}, "trajet": f"{de} vers {vers}", "trace": R.dessiner(dit, 8 if n["genre"] in TR.REGULIERS else 24), "nom_genre": N.GENRES[n["genre"]], "nom_proprio": _nom(s, n["proprio"]), **_xyz(la),
             "vitesse": round(dist(la, N.situer(dit, quand + 0.01 / H.MOIS)) * 100 * KM_S, 1), "distance": round(loin, 4), "delai": round(minutes(loin), 2), "depart": R.jour_du_mois(c.societe, n["depart"]), "arrivee": R.jour_du_mois(c.societe, n["arrivee"]),
             "vu": vu, "fiabilite": 95 if vu == "capteurs" else _parole(c, n["proprio"]), "douteux": n["clandestin"] and vu == "capteurs"}
 
@@ -141,7 +143,7 @@ def carte(c, dans=0):
     places = {k: R.position(s, k, quand) for k in corps}
     bord, oeil = _bord(c, dans), portee(c)
     nous = bord["x"], bord["y"], bord["z"]
-    vus = [_vu(c, n, quand, nous, oeil) for n in N.en_route(s, quand)]
+    vus = [_vu(c, n, quand, nous, oeil) for n in TR.en_route(s, c.monde, quand)]
     return {
         "date": f"{int(quand % 1 * H.MOIS + 1e-6) + 1} {H.date(int(quand))}", "jour": c.jour + dans,
         "astres": [{"id": k, "nom": x.nom, "genre": x.genre, "region": x.region, "rayon": x.rayon, **_xyz(places[k]), "parent": R.parent(k), "orbite": R.orbite(x), "sonde": bool(s["astres"][k]["annonce"]), "gisements": dict(s["astres"][k]["annonce"])} for k, x in corps.items()],
@@ -160,9 +162,22 @@ def ecran(c):
         d = dist(nous, (p["x"], p["y"], p["z"]))
         lignes.append(f"  {p['nom']:9} {d:6.2f} ua   message : {minutes(d):5.1f} min" + ("   port fermé" if p["ferme"] else ""))
     lignes.append(f"{len(x['navires'])} NAVIRES CONNUS, les plus proches d'abord")
-    for n in sorted(x["navires"], key=lambda n: (n["distance"], n["id"]))[:14]:
-        lignes.append(f"  {n['nom']:20} {n['nom_genre']:20} {n['distance']:5.2f} ua  {n['vitesse']:4.0f} km/s  {n['de']} vers {n['vers']}, {n['charge'] or 'rien de déclaré'}  [{n['vu']}, {n['fiabilite']} %{', transpondeur menteur' if n['douteux'] else ''}]")
+    proches, courts = [], {}
+    for n in sorted(x["navires"], key=lambda n: (n["distance"], n["id"])):
+        if n["genre"] in TR.REGULIERS:       # les lignes courtes passent sans cesse : on les compte
+            courts[n["nom_genre"]] = courts.get(n["nom_genre"], 0) + 1
+        else:
+            proches.append(n)
+    if courts:
+        lignes.append("  Sur les lignes courtes : " + ", ".join(f"{k} {n}" for k, n in sorted(courts.items())) + ". Le détail : trafic.")
+    for n in proches[:14]:
+        lignes.append(f"  {n['nom']:20} {n['nom_genre']:20} {n['distance']:5.2f} ua  {n['vitesse']:4.0f} km/s  {n['trajet']}, {n['charge'] or 'rien de déclaré'}  [{n['vu']}, {n['fiabilite']} %{', transpondeur menteur' if n['douteux'] else ''}]")
     return "\n".join(lignes)
+
+
+def oreille(c):
+    """De 0 à 100 : ce que nos appareils saisissent des ordres que reçoit un autre."""
+    return min(100, 30 + 8 * c.vaisseau.nombre("capteur") + 30 * c.vaisseau.nombre("baie_intrusion"))
 
 
 def dossier(c, nom):
@@ -170,18 +185,21 @@ def dossier(c, nom):
 
     C'est là que le vaisseau entier est dessiné, pour la première fois. Ce que ses parois cachent n'est pas dit."""
     connus = carte(c)["navires"]
-    x = next((n for n in connus if nom.strip().lower() in (n["nom"].lower(), n["id"])), None)
+    x = next((n for n in connus if nom.strip().lower() in (n["nom"].lower(), n["id"].lower())), None)
     if not x:
         raise Interdit("Aucun navire connu ne porte ce nom. La liste : carte.")
-    s, voyage = c.societe, next(n for n in c.societe["navires"] if n["id"] == x["id"])
-    q = Q.coque(s, voyage)
-    lignes = [f"{x['nom']}, {x['nom_genre']}, {x['nom_proprio']}. {x['de']} vers {x['vers']}, à {x['distance']:.2f} ua. {H.maj(x['charge'] or 'rien de déclaré')}."]
+    s = c.societe
+    voyage = next(n for n in TR.en_route(s, c.monde, R.mois_du_jour(s, c.jour)) if n["id"] == x["id"])
+    q = TR.coque(s, c.monde, voyage)
+    lignes = [f"{x['nom']}, {x['nom_genre']}, {x['nom_proprio']}. {x['trajet']}, à {x['distance']:.2f} ua. {H.maj(x['charge'] or 'rien de déclaré')}."]
     if not q:
         return "\n".join([*lignes, "On ne sait rien de plus de ce vaisseau."])
     lignes.append(f"Construit en {H.date(q['ne']).split()[-1]}, port d'attache : {q['chantier']}." + (f" Dernier passage au chantier : {H.date(q['refonte'])}." if q["refonte"] > q["ne"] else ""))
     lignes += ["CE QUE L'ON RACONTE", *([f"  {H.date(mois)} : il {phrase}" for mois, phrase in Q.raconter(s, q, x["vu"] == "allié")] or ["  Rien. C'est parfois bon signe."])]
     if x["vu"] != "capteurs":
         return "\n".join([*lignes, "Trop loin pour juger de ce qu'il porte."])
+    if ecoute := TR.ecoute(s, q, voyage, oreille(c)):
+        lignes.append(ecoute)
     v = CN.dessiner(s, c.bord.monde, q)
     k, parois = CN.capacites(v), next(t["materiau"] for _, t in v.tuiles() if t["type"] == "coque")
     dehors = [f"{k[cle]} {un if k[cle] == 1 else plusieurs}" for cle, un, plusieurs in (("tourelles", "tourelle", "tourelles"), ("lanceurs", "lance-missiles", "lance-missiles"), ("antimissiles", "batterie antimissile", "batteries antimissiles"), ("capteurs", "mât de capteurs", "mâts de capteurs")) if k[cle]]
