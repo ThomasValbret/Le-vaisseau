@@ -1,0 +1,23 @@
+name: Régressions santé ciblées
+on:
+  push:
+    branches: [thomas-codex-sante-integration]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sante:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      QT_QPA_PLATFORM: offscreen
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [test_sante_connaissance, test_sante_catalogue, test_sante_pupitre, test_humidite_physique, test_sante_calibration, test_sante_longue_duree, test_sante_procedures, test_sante_transmission, test_sante_pharmacie, test_sante_precision, test_sommeil_hygiene_regression, test_medecine_env_regression, test_soins_integration, test_sante_integration, test_infirmerie, test_objets_bord, test_besoins, test_quarts]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m unittest -v tests.${{ matrix.module }}

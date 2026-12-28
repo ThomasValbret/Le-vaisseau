@@ -188,6 +188,11 @@ def _soigner(c, pertes, evenement="combat", famille=None):
         if corps is not None:
             minute = int(corps.get("minute", 0))
             partie, mecanisme, profondeur = _atteinte(famille, perte, f"{c.graine}|{evenement}|{nom}")
+            cle = f"{evenement}|{nom}"
+            vus = c.vie["sante"].setdefault("combats_appliques", [])
+            if cle in vus:
+                continue
+            vus.append(cle)
             if _contaminer(c, nom, famille, minute, partie, min(1.0, perte / 1000)) and famille == "contagion":
                 continue        # un pathogène ne blesse pas : il se multiplie
             lesion = SANTE.evenement(c, nom, f"{evenement}|{nom}", partie, mecanisme,

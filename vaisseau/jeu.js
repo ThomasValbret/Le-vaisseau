@@ -191,12 +191,13 @@ function afficherBord() {
   const e = etat, m = e.mission; placerCarte($("vue"));
   $("titre").textContent = e.vaisseau; $("heure").textContent = `Jour ${e.jour}, ${heure(e.minute)}`;
   $("resume").textContent = `${e.capitaine}, ${e.grade || "capitaine"} · ` + (m ? `${m.titre} : ${m.de} vers ${m.vers}, jour ${m.jours} sur ${m.duree}` : `À quai : ${e.lieu}. ${e.credits.toLocaleString("fr")} crédits`);
-  maj("onglets", [onglet, !!m, e.occasions.ouvertes.length], () => [["commandement", "Commandement"], ["equipage", "Équipage"], ["dossier", "Dossier et ordres"], ["travail", "Travail"], ["cale", "Cale"], ["cameras", "Caméras"], ["radio", "Radio"], ["renseignement", "Renseignement"], ["occasions", "Occasions" + (e.occasions.ouvertes.length ? ` (${e.occasions.ouvertes.length})` : "")], ["rapports", "Rapports"], ["monde", "Monde connu"], ["port", m ? "Mission" : "Port"], ...(m ? [] : [["vivier", "Recruter"], ["chantier", "Chantier"], ["flotte", "Vaisseaux"]])].map(([k, t]) => bouton(t, () => ouvrirOnglet(k), {"aria-pressed": onglet === k})));
+  maj("onglets", [onglet, !!m, e.occasions.ouvertes.length], () => [["commandement", "Commandement"], ["equipage", "Équipage"], ["medical", "Infirmerie"], ["dossier", "Dossier et ordres"], ["travail", "Travail"], ["cale", "Cale"], ["cameras", "Caméras"], ["radio", "Radio"], ["renseignement", "Renseignement"], ["occasions", "Occasions" + (e.occasions.ouvertes.length ? ` (${e.occasions.ouvertes.length})` : "")], ["rapports", "Rapports"], ["monde", "Monde connu"], ["port", m ? "Mission" : "Port"], ...(m ? [] : [["vivier", "Recruter"], ["chantier", "Chantier"], ["flotte", "Vaisseaux"]])].map(([k, t]) => bouton(t, () => ouvrirOnglet(k), {"aria-pressed": onglet === k})));
   if (m && ["chantier", "flotte", "vivier"].includes(onglet)) onglet = "port";
   if (onglet === "chantier") maj("panneau", [onglet, e.chantier, e.credits, pose], panneauChantier);
   else if (onglet === "flotte") maj("panneau", [onglet, e.flotte, e.vitrine], panneauFlotte);
   else if (onglet === "commandement") maj("panneau", [onglet, e.capitaine, e.grade, e.mission, e.port, e.repas, e.gravite, e.besoins, e.bilan, e.console.at(-1), e.officiers, e.objets.alarmes, commun, e.passerelle, e.bord3d], commandement);
   else if (onglet === "equipage") maj("panneau", [onglet, choisi, e.infirmerie, e.besoins, e.gens.map(g => [g.nom, g.fait, g.postes, g.repos, g.vu, g.signes])], listeEquipage);
+  else if (onglet === "medical") maj("panneau", [onglet,e.medical,e.infirmerie,e.gens.map(g=>[g.nom,g.signes]),e.credits], panneauMedical);
   else if (onglet === "dossier") { const g = personne(choisi); maj("panneau", [onglet, {...g, case: 0, trace: 0}, e.taches, e.elan.gens, {...e.passerelle, vivier: 0}], () => dossier(g)); }
   else if (onglet === "vivier") maj("panneau", [onglet, e.passerelle, e.credits, e.lieu], panneauVivier);
   else if (onglet === "travail") maj("panneau", [onglet, e.travail, e.rythme], travail);
@@ -218,10 +219,25 @@ function sante(g) {   // ce que l'on voit de cette personne, puis ce que l'exame
   const r = g.signes.map(s => el("p", {className: s.grave ? "mal" : "", textContent: premiere(s.texte) + "."}));
   if (g.vu) r.push(el("p", {className: "doux", textContent: "Hors de vue : on ne sait pas comment va cette personne."}));
   else if (!r.length) r.push(el("p", {className: "doux", textContent: g.repos ? "Rien de visible, mais il faut du repos." : "Rien d'inquiétant à voir."}));
-  if (g.diagnostics === null) r.push(el("p", {className: "doux", textContent: "Le médecin a un avis, et le garde : secret médical."}));
+  if (g.diagnostics === null) r.push(el("p", {className: "doux", textContent: "Aucun diagnostic ne vous a été communiqué."}));
   else if (g.diagnostics.length) r.push(el("p", {}, el("b", {textContent: "Examen : "}), g.diagnostics.join(" ; ") + "."));
   else if (g.repos) r.push(el("p", {className: "doux", textContent: "Pas encore d'examen. Envoyez quelqu'un soigner cette personne."}));
   return [el("h3", {textContent: "Santé"}), ...r];
+}
+function panneauMedical() {
+  const d=etat.medical;
+  if (!d) return [el("p",{textContent:"Pupitre médical indisponible."})];
+  const r=[bouton("Demander un rapport au médecin",()=>demander({type:"medical",action:"rapport"}))];
+  if(!d.source)return [...r,el("p",{textContent:"Aucun rapport médical reçu."})];
+  r.push(el("p",{textContent:"Rapport de "+d.source+" · jour "+d.jour+" · dernière communication, pas une vue en direct."}),...infirmerie(),el("h2",{textContent:"Pharmacie physique"}));
+  const choix=el("select",{"aria-label":"Famille pharmaceutique"},d.stocks.filter(s=>s.prix!==null).map(s=>el("option",{value:s.id,textContent:s.nom+" · "+s.prix+" crédits"})));
+  const nombre=el("input",{type:"number",min:1,max:10000,value:1,"aria-label":"Quantité"});
+  r.push(el("table",{},el("tr",{},["Famille","Utilisables","Total"].map(x=>el("th",{textContent:x}))),d.stocks.map(s=>ligne(s.nom,s.utilisable,s.nombre))));
+  if(d.achat&&d.stocks.length)r.push(el("div",{className:"ligne"},choix,nombre,bouton("Commander à quai",()=>demander({type:"medical",action:"acheter",objet:choix.value,nombre:Number(nombre.value)}))));
+  r.push(el("h2",{textContent:"Appareils et mesures"}));
+  for(const m of d.appareils)r.push(el("div",{className:"ligne"},el("span",{style:"flex:1",textContent:m.nom+" · "+(m.actif?"actif":"indisponible")+(m.occupe?" · occupé":"")+(m.mesure?" · "+m.mesure.valeur+" "+m.mesure.unite:"")}),...(m.case.length?[bouton("Voir l’étage",()=>{const z=etageDe(m.case);changerEtage(z);sale=true;})]:[])));
+  if(!d.appareils.length)r.push(el("p",{className:"doux",textContent:"Aucun appareil médical installé."}));
+  return r;
 }
 function infirmerie() {
   const i = etat.infirmerie; if (!i.patients.length) return [];

@@ -1,0 +1,530 @@
+"""Infrastructure médicale : les machines et stocks existants restent propriétaires.
+Les paramètres sont ceux d'un jeu, non des protocoles cliniques.
+"""
+from . import sante as SA, objets_bord as OB
+
+MACHINES = {
+    "analyse_medicale": ("Analyseur biologique", 0.08, 3, 12, 1, 0.5),
+    "imagerie_medicale": ("Imagerie multimodale", 0.30, 8, 24, 5, 3),
+    "bloc_medical": ("Bloc opératoire compact", 0.25, 8, 24, 4, 2),
+    "ventilation_medicale": ("Ventilateur médical", 0.08, 3, 12, 1, .5),
+    "reeducation_medicale": ("Station de rééducation instrumentée", 0.18, 5, 16, 2, 1),
+}
+def _distance(a,b):
+    return sum(abs(x-y) for x,y in zip(a,b)) if len(a)==len(b) else 10**9
+
+
+def _appareils(c, type_, nom=None):
+    """Identité stable de l'objet réel, pas une capacité virtuelle d'hôpital."""
+    sim = getattr(c, "bord3d", None)
+    if sim is not None:
+        personne = sim.plan.gens.get(nom) if nom else None
+        if nom is not None and personne is None:
+            return []
+        return sorted("3d:"+str(uid) for uid, m in sim.machines.items()
+                      if m.objet.type == type_ and m.objet.etat >= 500 and m.service >= .8
+                      and sim.respirable(m.case)
+                      and (personne is None or sim.zone_case.get(personne.case) is not None
+                           and sim.zone_case.get(personne.case) == sim.zone_case.get(m.case)
+                           and _distance(personne.case,m.case) <= 1))
+    personne = ((c.vie.get("quarts") or {}).get("gens") or {}).get(nom)
+    return sorted("2d:"+",".join(map(str, case)) for case, t in c.vaisseau.tuiles()
+                  if t["type"] == type_ and t["etat"] >= 500
+                  and (personne is None or _distance(tuple(personne["case"]),tuple(case)) <= 1))
+
+
+def _libre(c, uid, nom):
+    prise = c.vie.get("medical_appareils", {}).get(uid)
+    if not prise or prise["patient"] == nom:
+        return True
+    p = SA.corps(c, prise["patient"])
+    return not p or p["decede"] or p.get("hors_bord") or (
+        prise["mode"] != "respiratoire" and prise["jusqua"] <= p["minute"])
+
+
+def disponible(c, type_, nom=None):
+    return any(_libre(c, uid, nom) for uid in _appareils(c, type_, nom))
+
+
+def reserver(c, type_, nom, duree, *, mode="examen", effet=0):
+    p = SA.corps(c, nom)
+    if not p or p["decede"] or p.get("hors_bord"):
+        return None
+    candidats = _appareils(c, type_, nom)
+    prises = c.vie.get("medical_appareils", {})
+    deja = next((uid for uid in candidats if prises.get(uid, {}).get("patient") == nom
+                 and prises[uid]["mode"] == mode), None)
+    uid = deja or next((u for u in candidats if _libre(c, u, nom)), None)
+    if uid is None:
+        return None
+    prises = c.vie.setdefault("medical_appareils", {})
+    prises[uid] = {"patient": nom, "type": type_, "mode": mode,
+                   "jusqua": p["minute"] + max(1, int(duree)), "effet": effet}
+    return uid
+
+
+PHASES = {"chirurgie": (("preparation",15),("intervention",60),("surveillance",30)),
+          "installation_respiratoire": (("preparation",5),("connexion",5)),
+          "reeducation": (("seance",30),)}
+
+def procedure(c, type_, nom, soignant, mode, effet, cible=None):
+    """Le médecin et le patient doivent rester au poste de soin ; aucun acte
+    invasif n'est appliqué avant sa phase d'intervention.
+    """
+    if mode not in PHASES or not soignant or en_cours(c,soignant):
+        return None
+    if not _ensemble(c,nom,soignant):
+        return None
+    uid=reserver(c,type_,nom,sum(t for _,t in PHASES[mode]),mode=mode,effet=effet)
+    if not uid:
+        return None
+    p=SA.corps(c,nom)
+    prise=c.vie["medical_appareils"][uid]
+    prise["procedure"]={"soignant":soignant,"cible":cible,"index":0,
+                       "reste":PHASES[mode][0][1],"minute":p["minute"],
+                       "phase":PHASES[mode][0][0]}
+    return uid
+
+def en_cours(c,soignant,nom=None):
+    return next((uid for uid,p in sorted(c.vie.get("medical_appareils",{}).items())
+                 if p.get("procedure",{}).get("soignant")==soignant
+                 and (nom is None or p["patient"]==nom)),None)
+
+def _ensemble(c,patient,soignant):
+    if patient==soignant:
+        return False
+    gens=((c.vie.get("quarts") or {}).get("gens") or {})
+    a,b=gens.get(patient),gens.get(soignant)
+    if a is None or b is None:
+        return False
+    corps=SA.corps(c,soignant)
+    if not corps or corps["decede"] or corps.get("hors_bord"):
+        return False
+    from . import aptitudes as AP
+    if AP.urgent(c,soignant) or AP.facteur(c,soignant,"soigner")<=0:
+        return False
+    return _distance(tuple(a["case"]),tuple(b["case"]))<=1
+
+def _sterile(c,soignant):
+    gens=((c.vie.get("quarts") or {}).get("gens") or {})
+    g=gens.get(soignant)
+    if g is None:
+        return False
+    piles=[p for p in OB.etat(c)["piles"] if p["objet"]=="boite_pansements" and p["etat"]>=500
+           and _distance(tuple(p["case"]),tuple(g["case"]))<=1]
+    return bool(piles and OB.retirer(c,min(piles,key=lambda p:p["id"]),1)==1)
+
+def _trace_procedure(p,mode,etat):
+    p.setdefault("suivi_medical",{}).setdefault("procedures",[]).append(
+        {"minute":p["minute"],"mode":mode,"etat":etat})
+
+def _avancer_procedure(c,uid,prise,p):
+    proc=prise["procedure"]
+    mode=prise["mode"]
+    nom=prise["patient"]
+    soignant=proc["soignant"]
+    g=((c.vie.get("quarts") or {}).get("gens") or {}).get(soignant,{})
+    ordre=g.get("ordre") or {}
+    if not _ensemble(c,nom,soignant) or ordre.get("quoi")!="soigner" or ordre.get("cible")!=nom:
+        _trace_procedure(p,mode,"interrompue")
+        return False
+    elapsed=max(0,p["minute"]-proc["minute"])
+    proc["minute"]=p["minute"]
+    phases=PHASES[mode]
+    while elapsed>=proc["reste"]:
+        elapsed-=proc["reste"]
+        phase=proc["phase"]
+        if mode=="chirurgie" and phase=="preparation":
+            from . import hygiene as HY
+            HY.instrument(c,uid,nom,sterile=_sterile(c,soignant))
+        if mode=="chirurgie" and phase=="intervention":
+            r=SA.traiter(c,nom,proc["cible"],"chirurgie",p["minute"],effet=prise["effet"])
+            _trace_procedure(p,mode,"acte effectue" if r["applique"] else "acte refuse")
+        if mode=="installation_respiratoire" and phase=="connexion":
+            SA.assistance(c,nom,"respiratoire",p["minute"],duree=60,effet=prise["effet"])
+            prise.pop("procedure")
+            prise["mode"]="respiratoire"
+            prise["jusqua"]=p["minute"]+60
+            _trace_procedure(p,mode,"connecte")
+            return True
+        if mode=="reeducation" and phase=="seance":
+            from . import physiologie as PH
+            programme=programme_reeducation(c,nom)
+            for objectif,detail in sorted(programme.items()):
+                PH.rehabiliter(p,detail["domaine"],30/max(1,len(programme)),prise["effet"],cible=detail["capacite"])
+                p.setdefault("reeducation_objectifs",{}).setdefault(objectif,0.)
+                p["reeducation_objectifs"][objectif]+=30/max(1,len(programme))
+        proc["index"]+=1
+        if proc["index"]>=len(phases):
+            _trace_procedure(p,mode,"terminee")
+            return False
+        proc["phase"],proc["reste"]=phases[proc["index"]]
+    proc["reste"]-=elapsed
+    return True
+
+def actualiser(c, minutes=1):
+    """Surveillance liée aux appareils réels : coupure, déplacement ou panne
+    interrompent immédiatement l'assistance. Les examens gardent une durée."""
+    prises = c.vie.get("medical_appareils", {})
+    for uid, prise in sorted(list(prises.items())):
+        nom = prise["patient"]
+        p = SA.corps(c, nom)
+        valide = bool(p and not p["decede"] and not p.get("hors_bord")
+                      and uid in _appareils(c, prise["type"], nom))
+        ventilation = prise["mode"] == "respiratoire"
+        if prise.get("procedure"):
+            if not valide or not _avancer_procedure(c,uid,prise,p):
+                if p and not valide:
+                    _trace_procedure(p,prise["mode"],"appareil indisponible")
+                prises.pop(uid,None)
+            continue
+        if not valide or (not ventilation and p["minute"] >= prise["jusqua"]):
+            if ventilation and p and not p["decede"]:
+                SA.arreter_assistance(c, nom, "respiratoire", p["minute"])
+            prises.pop(uid, None)
+            continue
+        if ventilation:
+            if SA._respiration(p, sans_assistance=True) >= 750:
+                SA.arreter_assistance(c, nom, "respiratoire", p["minute"])
+                prises.pop(uid, None)
+                continue
+            support = p.get("supports", {}).get("respiratoire")
+            if not SA._actif(support, p["minute"]):
+                SA.assistance(c, nom, "respiratoire", p["minute"], duree=max(60,int(minutes)), effet=prise["effet"])
+            else:
+                support["jusqua"] = max(support["jusqua"], p["minute"]+max(60,int(minutes)))
+            prise["jusqua"] = p["minute"]+max(60,int(minutes))
+            suivi = p.setdefault("suivi_medical", {})
+            # Mesure instrumentale, pas une visite médicale ni un diagnostic public.
+            suivi["mesure"] = {"minute":p["minute"], "oxygene":p["oxygenation"],
+                               "respiration":SA.capacites(c,nom)["respiration"]}
+
+
+def materiel(c, categorie, lit, nom=None):
+    type_ = "analyse_medicale" if categorie in ("infection", "maladie", "exposition") else "imagerie_medicale"
+    return 950 if disponible(c, type_, nom) else 700 if lit else 300
+
+
+def examen(c, categorie, lit, nom):
+    type_ = "analyse_medicale" if categorie in ("infection", "maladie", "exposition") else "imagerie_medicale"
+    return 950 if reserver(c, type_, nom, 15) else 700 if lit else 300
+
+PHARMACIE = {"analgesie":"antalgiques", "antibiotique":"antibiotiques", "antiviral":"antiviraux", "antifongique":"antifongiques"}
+OBJETS_MEDICAUX = frozenset(PHARMACIE.values()) | {"medicaments"}
+
+
+def objets_action(action):
+    # Le kit historique est un ensemble scellé d’une dose de chaque famille ;
+    # une seule utilisation consomme le kit, pour conserver les vieilles sauvegardes.
+    return (PHARMACIE[action], "medicaments") if action in PHARMACIE else ("medicaments",)
+
+
+def indications(c, nom):
+    p = SA.corps(c,nom)
+    if not p or p["decede"]:
+        return []
+    actions = [SA.AGENTS[i["agent"]]["traitement"] for i in p["infections"]
+               if not i["resolue"] and not SA._actif(i.get("traitement"),p["minute"])
+               and p["diagnostics"].get(i["id"],{}).get("confirme") and SA.AGENTS[i["agent"]]["traitement"]]
+    if SA._douleur(p) >= SEUIL_ANTALGIE and not SA._actif(p["analgesie"],p["minute"]):
+        actions.append("analgesie")
+    return actions
+
+
+def choix_stock(c,nom):
+    actions = indications(c,nom)
+    for action in actions:
+        for objet in objets_action(action):
+            if any(p["objet"]==objet and p["etat"]>=300 and p["nombre"]>0 for p in OB.etat(c)["piles"]):
+                return objet
+    return None
+
+SEUIL_ANTALGIE = 100  # douleur sur l’échelle de jeu 0–1000
+
+
+class Doses:
+    """Une seule provenance : objet porté OU stock abstrait explicite.
+    Le trajet réel des quarts ne peut jamais débiter une seconde pile.
+    """
+    def __init__(self, c, autorise, *, porteur=None):
+        self.c, self.autorise, self.porteur = c, bool(autorise), porteur
+
+    def disponible(self, action=None):
+        if not self.autorise:
+            return False
+        if self.porteur is not None:
+            p = self.porteur.get("porte") or {}
+            return p.get("objet") in (objets_action(action) if action else OBJETS_MEDICAUX) and p.get("nombre",0)>=1 and p.get("etat",1000)>=300
+        return self._pile(action) is not None
+
+    def _pile(self, action):
+        objets = objets_action(action) if action else ("medicaments",)
+        for objet in objets:
+            piles = [p for p in OB.etat(self.c)["piles"] if p["objet"]==objet and p["nombre"]>0 and p["etat"]>=300]
+            if piles:
+                return min(piles,key=lambda p:(p["etat"],p["id"]))
+        return None
+
+    def consommer(self, action=None):
+        if not self.disponible(action):
+            return False
+        if self.porteur is not None:
+            p = self.porteur["porte"]
+            p["nombre"] -= 1
+            if not p["nombre"]:
+                self.porteur["porte"] = None
+            return True
+        return OB.retirer(self.c,self._pile(action),1)==1
+
+    def administrer(self, nom, cible, action, minute, *, effet, duree=180):
+        if not self.disponible(action):
+            return False
+        etat = self.porteur["porte"].get("etat",1000) if self.porteur is not None else self._pile(action)["etat"]
+        r = SA.traiter(self.c, nom, cible, action, minute, effet=max(1,int(effet*etat/1000)), duree=duree)
+        if not r["applique"]:
+            return False
+        if not self.consommer(action):
+            raise RuntimeError("Dose administrée sans provenance")
+        return True
+
+
+def premiers_secours(c, nom, qualite):
+    """À portée de la victime, avant le reste de l'examen."""
+    p = SA.corps(c, nom)
+    if not p or p["decede"]:
+        return []
+    minute = p["minute"]
+    actes = []
+    for fiche in p["lesions"]:
+        externe, _ = SA._debits(p, fiche)
+        if externe > .05 and fiche["ouvert"] and not SA._actif(fiche["compression"], minute):
+            if SA.traiter(c, nom, fiche["id"], "compression", minute, effet=max(200,qualite))["applique"]:
+                actes.append("compression")
+    return actes
+
+
+def traiter(c, nom, qualite, lit, medicament, *, doses=None, soignant=None):
+    p = SA.corps(c, nom)
+    if not p or p["decede"]:
+        return []
+    minute = p["minute"]
+    actes = premiers_secours(c, nom, qualite)
+    doses = doses if doses is not None else Doses(c, medicament)
+    for fiche in p["infections"]:
+        if fiche["resolue"] or not p["diagnostics"].get(fiche["id"], {}).get("confirme"):
+            continue
+        action = SA.AGENTS[fiche["agent"]]["traitement"]
+        if action and not SA._actif(fiche.get("traitement"), minute):
+            if doses.administrer(nom, fiche["id"], action, minute, duree=1440, effet=qualite):
+                actes.append(action)
+    # La ventilation prime sur les autres interventions invasives.
+    if lit and SA._respiration(p,sans_assistance=True)<650 and not SA._actif(p.get("supports",{}).get("respiratoire"),minute):
+        if procedure(c,"ventilation_medicale",nom,soignant,"installation_respiratoire",qualite):
+            actes.append("ventilation en installation")
+    for fiche in p["lesions"]:
+        if not p["diagnostics"].get(fiche["id"], {}).get("confirme"):
+            continue
+        if lit and not fiche["chirurgie"] and fiche["hemorragie_interne"] > 0 and qualite >= 500:
+            if procedure(c,"bloc_medical",nom,soignant,"chirurgie",qualite,fiche["id"]):
+                actes.append("chirurgie programmee")
+        if "os" in fiche["tissus"] and not fiche["immobilise"] and fiche["tissus"]["os"]["vivant"] > 0:
+            if SA.traiter(c, nom, fiche["id"], "immobilisation", minute, effet=qualite)["applique"]:
+                actes.append("immobilisation")
+
+    if SA._douleur(p) >= SEUIL_ANTALGIE and not SA._actif(p["analgesie"], minute):
+        if doses.administrer(nom, None, "analgesie", minute, effet=qualite):
+            actes.append("analgesie")
+    return actes
+
+
+def reeduquer(c, nom, domaine, minutes, qualite, *, cible=None):
+    """Séance au poste réel ; compensation, jamais suppression d'une nécrose."""
+    from . import physiologie as PH
+    if not reserver(c, "reeducation_medicale", nom, minutes, mode="reeducation"):
+        return False
+    p = SA.corps(c, nom)
+    if not p or p["decede"]:
+        return False
+    return PH.rehabiliter(p, domaine, minutes, qualite,cible=cible)
+
+
+def programme_reeducation(c,nom):
+    """Objectifs par fonction déficitaire, à partir de l’examen et des capacités.
+    Aucun programme de rééducation d'un sujet sain ni d'un patient instable.
+    """
+    from . import aptitudes as AP
+    p=SA.corps(c,nom)
+    if not p or p["decede"] or AP.urgent(c,nom):
+        return {}
+    cap=SA.capacites(c,nom)
+    objectifs={}
+    if cap["mobilite"]<800 or cap["equilibre"]<800:
+        objectifs["marche"]={"domaine":"fonctionnel","capacite":"mobilite","cible":800}
+    if cap["manipulation"]<800:
+        objectifs["dexterite"]={"domaine":"fonctionnel","capacite":"manipulation","cible":800}
+    if cap["communication"]<800:
+        objectifs["langage"]={"domaine":"neurologique","capacite":"communication","cible":800}
+    if cap["memoire"]<800 or cap["cognition"]<800:
+        objectifs["cognition"]={"domaine":"neurologique","capacite":"cognition","cible":800}
+    if p.get("densite_osseuse",1000)<900:
+        objectifs["osseux"]={"domaine":"osseux","capacite":"mobilite","cible":900}
+    if p.get("protheses"):
+        objectifs["prothese"]={"domaine":"technologique","capacite":"manipulation","cible":800}
+    if objectifs:
+        fiche=(getattr(c,"equipage",{}) or {}).get(nom,{})
+        poste={"medecine":"soigner","machines":"reparer","pilotage":"pilotage","transmissions":"radio"}.get(fiche.get("specialite"))
+        if poste:
+            objectifs["poste"]={"domaine":"professionnel","capacite":poste,"cible":800}
+    return objectifs
+
+
+def seance_personnalisee(c,nom,minutes,qualite):
+    p=SA.corps(c,nom)
+    programme=programme_reeducation(c,nom)
+    if not programme or not p:
+        return []
+    p["programme_reeducation"]=programme
+    faits=[]
+    for objectif, detail in sorted(programme.items()):
+        duree=minutes/len(programme)
+        if reeduquer(c,nom,detail["domaine"],duree,qualite,cible=detail["capacite"]):
+            suivi=p.setdefault("reeducation_objectifs",{})
+            suivi[objectif]=suivi.get(objectif,0.)+duree
+            faits.append(objectif)
+    return faits
+
+
+def score_lit(c,nom,case):
+    """Préférer un lit réellement proche de la machine indiquée. Ne déplace
+    jamais un patient dont le capitaine a choisi la place."""
+    p=SA.corps(c,nom)
+    if not p or p["decede"]:
+        return 0
+    types=[]
+    if SA._respiration(p,sans_assistance=True)<650:
+        types.append("ventilation_medicale")
+    if any(l["hemorragie_interne"]>0 and not l["chirurgie"] and p["diagnostics"].get(l["id"],{}).get("confirme") for l in p["lesions"]):
+        types.append("bloc_medical")
+    if not types:
+        return 0
+    return sum(1 for k,t in c.vaisseau.tuiles() if t["type"] in types and t["etat"]>=500 and _distance(tuple(case),tuple(k))<=1)
+
+
+def _rapport_service(c):
+    """État de service interne, jamais envoyé directement au client."""
+    from . import infirmerie as INF, quarts as Q
+    q=c.vie.get("quarts")
+    if not q:return None
+    familles=("medicaments","antibiotiques","antalgiques","antiviraux","antifongiques","supplements_nutritionnels","boite_pansements")
+    piles=q.get("objets",{}).get("piles",[])
+    stocks=[{"id":k,"nom":OB.fiche(k).nom,"nombre":sum(p["nombre"] for p in piles if p["objet"]==k),
+             "utilisable":sum(p["nombre"] for p in piles if p["objet"]==k and p["etat"]>=300),
+             "prix":OB.PRIX[k] if k!="medicaments" else None} for k in familles]
+    sim=getattr(c,"bord3d",None)
+    appareils=[]
+    types={"dosimetre_medical","hygrometre_medical","analyse_medicale","imagerie_medicale","bloc_medical","ventilation_medicale","reeducation_medicale"}
+    if sim:
+        mesures=(c.vie.get("rayonnement_bord") or {}).get("mesures",{})
+        for uid,m in sorted(sim.machines.items()):
+            if m.objet.type not in types:continue
+            actif=m.objet.etat>=500 and m.service>=.8
+            item={"id":str(uid),"nom":m.objet.nom,"type":m.objet.type,"case3d":list(m.case),
+                  "case":list(getattr(c,"cases_chantier",{}).get(tuple(m.case),())),
+                  "actif":actif,"occupe":("3d:"+str(uid)) in c.vie.get("medical_appareils",{})}
+            if actif and m.objet.type=="hygrometre_medical":
+                hr=sim.humidite_relative(m.case)
+                if hr is not None:item["mesure"]={"valeur":round(100*hr,1),"unite":"% HR"}
+            if actif and m.objet.type=="dosimetre_medical" and str(uid) in mesures:
+                d=mesures[str(uid)]
+                item["mesure"]={"valeur":d["debit_mgy_j"],"unite":"mGy/j","minute":d["minute"]}
+            appareils.append(item)
+    return {"infirmerie":INF.vue(c,Q.Plan(c)),"stocks":stocks,"appareils":appareils,"achat":not bool(c.mission)}
+
+def acheter(c,objet,nombre):
+    from . import quarts as Q
+    from .vaisseau import Interdit
+    c._a_quai()
+    if type(nombre) is not int or not 1<=nombre<=10000:
+        raise Interdit("Quantité pharmaceutique invalide.")
+    if not Q.actif(c):raise Interdit("Ouvrez d'abord les quarts.")
+    return OB.commandner_pharmacie(c,Q.Plan(c),objet,nombre)
+
+
+def _identite_commandant(c):
+    # Le successeur ne reçoit pas les souvenirs médicaux privés du précédent.
+    return str(c.capitaine["nom"])+"|"+str(c.capitaine.get("naissance",""))
+
+def vue_bord(c):
+    """Copie des seuls renseignements effectivement reçus par ce capitaine.
+    L'actualisation d'une interface ne constitue pas un acte de connaissance.
+    """
+    from copy import deepcopy
+    if not c.vie.get("quarts"):
+        return None
+    d=deepcopy(c.vie.get("rapports_medicaux_commandement",{}).get(_identite_commandant(c)))
+    if d is None:
+        d={"infirmerie":{"lits":0,"poses":0,"patients":[]},"stocks":[],"appareils":[],
+           "diagnostics":{},"nutrition":{},"source":None,"jour":None,"minute":None}
+    d["achat"]=not bool(c.mission)
+    return d
+
+def diagnostics_connus(c,nom):
+    d=vue_bord(c)
+    return (d or {}).get("diagnostics",{}).get(nom)
+
+def demander_rapport(c):
+    """Un échange explicite avec un médecin joignable transmet un instantané.
+    Les dossiers individuels restent soumis à la politique médicale canonique ;
+    ni un ordre du capitaine ni une lecture de la vue ne crée un consentement.
+    """
+    from . import quarts as Q, infirmerie as INF
+    from .vaisseau import Interdit
+    from copy import deepcopy
+    q=c.vie.get("quarts")
+    if not q:raise Interdit("Le service médical n'est pas actif.")
+    chef=c.capitaine["nom"]
+    candidats=[n for n in q["gens"] if Q._fiche(c,n).get("specialite")=="medecine"]
+    prioritaire=c.postes.get("medecin")
+    candidats.sort(key=lambda n:(n!=prioritaire,n))
+    source=None
+    for n in candidats:
+        corps=SA.corps(c,n)
+        if not corps or corps["decede"] or corps.get("hors_bord") or SA.capacites(c,n)["communication"]<500:
+            continue
+        moyen,_=Q.canal(c,n)
+        if moyen in ("lui-même","de vive voix","intercom"):
+            source=n
+            break
+    if source is None:
+        raise Interdit("Aucun médecin joignable. Faites venir le médecin ou rétablissez les communications.")
+    d=_rapport_service(c)
+    diagnostics={}
+    nutrition={}
+    patients=[]
+    from . import repas as RP
+    for n in sorted(q["gens"]):
+        p=SA.corps(c,n)
+        if not p:continue
+        if n!=chef and not SA._acces_diagnostics(c,n,"commandement",int(p["minute"])):
+            continue
+        # Un diagnostic existe seulement s'il a été enregistré par un examen.
+        connus=INF.diagnostics(c,n)
+        if connus:
+            diagnostics[n]=list(connus)
+        # Reprendre uniquement les valeurs enregistrées à l’examen, jamais les
+        # carences et lésions actuelles calculées en coulisse depuis cet examen.
+        ns=(c.vie.get("repas") or {}).get("gens",{}).get(n,{})
+        mesures={k:{"nom":RP.NUTRIMENTS[k]["nom"],"gravite":v["gravite"],"jour":v["jour"]}
+                 for k,v in ns.get("diagnostics",{}).items() if k in RP.NUTRIMENTS}
+        if mesures:nutrition[n]=mesures
+        r=p.get("suivi_medical",{}).get("rapport_patient")
+        if r:
+            r=deepcopy(r);r["vu"]=r.get("jour")==c.jour
+            patients.append(r)
+    d["infirmerie"]["patients"]=patients
+    # L'occupation nominative et les données de patient ne quittent pas le service.
+    for appareil in d["appareils"]:
+        appareil.pop("occupe",None)
+    d.update(diagnostics=diagnostics,nutrition=nutrition,source=source,jour=c.jour,minute=q["minute"])
+    c.vie.setdefault("rapports_medicaux_commandement",{})[_identite_commandant(c)]=deepcopy(d)
+    return vue_bord(c)

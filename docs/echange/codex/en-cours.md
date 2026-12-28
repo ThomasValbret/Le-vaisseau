@@ -36,3 +36,22 @@
 - **Fichiers réservés** — `chantier/gravite.py`, `tests/test_gravite.py`, `docs/gravite.md` et dossier d’échange Codex. Les modifications de `chantier/vie.py` et les raccords dans `chantier/carriere.py` et `chantier/interface.py` sont terminés. Ces trois fichiers sont libres de notre côté.
 - **Effets** — Données sous `c.vie["gravite"]`, sans changer le format des plans ni les autres modèles. Aucun nouveau plan de flotte.
 - **Dépendances** — C-M20 confirme les essais avec les quarts. Après l’intégration de la PR 15 dans `main`, conserver les deux commandes et raccorder la pesanteur au plan de vol (C-M21). L’heure à la minute dépend aussi de C-T12.
+
+## X-T8 · Santé intégrée et aptitudes
+
+- **État** — lot de consolidation en brouillon, base main 83723a3. Les travaux santé X-T7 sont conservés. Voir [état et limites](../../sante-integration.md).
+- **Branche** — thomas-codex-sante-integration.
+- **Fichiers concernés** — santé, aptitudes, physiologie, quarts, repas, intendance, eau, infirmerie, campagne et essais dédiés. Aucun changement de construction ou de propulsion. Coordination requise avant fusion.
+- **But** — conserver la santé comme autorité du corps, éviter doubles effets et rendre les capacités utiles à chaque tâche. Suite complète et playtest requis (C-D79).
+
+- **Lot 7** — main 30cc91e intégré à la branche par commit de fusion 0358602 ; modifications Claude conservées. Corrections doses réelles, dépistage et suivi, cicatrisation continue, tests test_soins_integration. PR 94 toujours brouillon jusqu'à validation complète.
+
+- **Lot 8** — corrections après CI intégrale 1995/2000, sans modifier les tests de Claude : doses, soin abstrait, ordre explicite, conséquences des privations, sommeil et contamination simultanée. PR 94 toujours brouillon ; validation du nouveau SHA nécessaire.
+
+- **Lots 11–15** — main 39378bd intégré sans recouvrement, décompression analytique, âge initial, gestes accélérés, pharmacie spécialisée, procédures séquentielles, transmission par voies, rééducation ciblée, physiologie chronique et rayonnements. Commandes terminal pharmacie/rayonnement ajoutées dans interface.py après intégration du trafic de Claude. Tests dédiés test_sante_precision, test_sante_pharmacie, test_sante_transmission, test_sante_procedures, test_sante_longue_duree. PR 94 toujours brouillon ; 2012/2012 correspond au point de départ c3d114b, pas aux nouveaux lots. Voir docs/sante-integration.md.
+
+- Santé lot 16 : fusion de main 61ec628 (approches/rencontres), retour au contrat historique des quarts accélérés et lavage agrégé sans modifier les envies ; scénario de récupération métabolique prolongé pour respecter la dette de sommeil. PR 94 toujours brouillon.
+
+- Lots 17–19 : base 0da02c1 entièrement verte, calibration documentée, transport spectral réduit et ceintures scénarisées par éphemerides, humidité massique et retour condensat, pupitre Infirmerie natif et web. Tests supplémentaires sans modification des tests historiques ; CI intégrale et playtest requis. PR 94 toujours brouillon.
+
+- Lot 21 : pupitres médicaux et terminal filtrés par connaissance du capitaine ; rapport explicite via médecin joignable, instantané daté et par identité, secret médical maintenu. Aucune modification des tests existants. Voir docs/sante-integration.md.

@@ -171,6 +171,8 @@ def renouveler_air(c):
             for case in zone:
                 if sim.p(case) >= P_MIN:
                     sim.gaz[case] = tuple(AIR)
+                    from . import humidite as HU
+                    sim.vapeur[case]=HU.masse_reference(sim.temperature_air.get(case,20.),VOLUME)
 
 
 def autonomie_air(c):
@@ -1713,6 +1715,12 @@ def _reprendre_vol(sim, ancien):
     for case, gaz in ancien.gaz.items():
         if case in sim.gaz:
             sim.gaz[case] = tuple(gaz)
+            sim.vapeur[case]=ancien.vapeur.get(case,0.)
+            sim.temperature_air[case]=ancien.temperature_air.get(case,20.)
+    for case in sim.gaz:
+        if case not in ancien.gaz:sim.vapeur[case]=0.
+    sim.condensat=ancien.condensat;sim.eau_latente=ancien.eau_latente
+    sim.perte_vapeur=ancien.perte_vapeur+sum(x for k,x in ancien.vapeur.items() if k not in sim.gaz)
     for case, ouverte in ancien.portes.items():
         if case in sim.portes:
             sim.portes[case] = ouverte
@@ -2208,7 +2216,7 @@ def _souffle(sim, case):
     return round(1000 * min(1.0, max(0.0, min(oxygene, carbone))))
 
 
-def _oxygene(c, minutes=1.0):
+def _oxygene(c, minutes=1.0, *, ceinture=None):
     """L'air de la case, ou celui de la tenue, règle l'apport d'oxygène du corps anatomique."""
     gens = (c.vie.get("sante") or {}).get("gens") or {}
     if not gens or getattr(c, "bord3d", None) is None:
@@ -2223,8 +2231,20 @@ def _oxygene(c, minutes=1.0):
     tenues = TN.avancer(c, minutes, souffles)
     for nom, apport in souffles.items():
         p, apport = gens[nom], tenues.get(nom, apport)
+        from . import physiologie as PH
+        personne = c.bord3d.plan.gens[nom]
+        if nom not in tenues:
+            pression = c.bord3d.pression_totale(personne.case)
+            azote = max(0., c.bord3d.p(personne.case)-c.bord3d.o2(personne.case)-c.bord3d.co2(personne.case))
+            PH.pression(c, nom, p, pression, minutes=minutes, azote_pa=azote)
+        else:
+            PH.pression(c,nom,p,TN.PRESSION_INTERNE_PA,minutes=minutes,azote_pa=0.)
+        PH.rayonnement(c, p, minutes, nom=nom,ceinture=ceinture)
         if apport != p["apport_o2"]:
             SA.regler_oxygene(c, nom, apport, int(p["minute"]))
+    from . import medecine_bord as MB, physiologie as PH
+    PH.mesurer_rayonnement(c,minutes,ceinture=ceinture)
+    MB.actualiser(c, minutes)
 
 
 def avancer(c, minutes):
@@ -2238,6 +2258,8 @@ def avancer(c, minutes):
     reste = float(minutes) * 60.0
     placer_vol_solaire(c)
     _consigne(c)
+    from . import rayonnement as RAD
+    ceinture=[0.,0.]
     while reste > 1e-9:
         h = _pas_de_vol(c, reste)
         _consigne(c, h)
@@ -2250,13 +2272,22 @@ def avancer(c, minutes):
             raise
         reste -= h
         CLI.avancer(c, h)
+        solaire=c.vie.get("solaire") or {}
+        pos=tuple(solaire["position"]) if solaire.get("position") else None
+        jour=float(solaire.get("jour0") or c.jour)+float(solaire.get("secondes",0.))/86400.
         integrer_vol(c, h)
+        solaire=c.vie.get("solaire") or {}
+        fin=solaire.get("position")
+        if c.mission and pos is not None and fin is not None:
+            jfin=float(solaire.get("jour0") or c.jour)+float(solaire.get("secondes",0.))/86400.
+            dp,de=RAD.ceintures(c,pos,fin,h/60.,jour,jfin)
+            ceinture[0]+=dp;ceinture[1]+=de
         _avancer_travaux_reseau(c, h / 60.0)
     _reprendre_ergols(c)
     if c.bord3d.gaz:
         c.bord3d.stocks["air"] = _air_du_volume(c.bord3d)
     _rapporter(c, avant)
-    _oxygene(c, minutes)
+    _oxygene(c, minutes,ceinture=tuple(ceinture))
     _rendre_usure(c)
 
 

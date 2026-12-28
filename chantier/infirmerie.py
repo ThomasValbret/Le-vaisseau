@@ -8,6 +8,8 @@ L'état tient dans q["gens"][nom]["soin"] = {ou, case, choisi, jour, qualite, av
 """
 
 from . import sante as SA
+from . import medecine_bord as MB
+from . import aptitudes as AP
 from .histoire import tirage
 from .vaisseau import Interdit
 
@@ -86,12 +88,27 @@ def placer(c, plan):
             _coucher(c, plan, nom)
         else:
             attente.append(nom)
-    for nom in sorted(attente, key=lambda n: (-jours(c, n), n)):
+    for nom in sorted(attente, key=lambda n: (not AP.urgent(c, n), -jours(c, n), n)):
         s = gens[nom]["soin"]
         neuf = s["ou"] in (None, "lit")
-        _coucher(c, plan, nom, libres.pop(0) if libres else None)
+        choix = max(libres,key=lambda k:MB.score_lit(c,nom,k)) if libres else None
+        if choix is not None:
+            libres.remove(choix)
+        _coucher(c, plan, nom, choix)
         if neuf and s["ou"] != "lit" and jours(c, nom) > LEGER:
             exclus.append(nom)
+    # Transfert vers un lit mieux équipé seulement s’il est libre et si le
+    # commandant n’a pas imposé la place ; l’ordre porter existant fera le trajet.
+    for nom,g in gens.items():
+        s=g.get("soin") or {}
+        if s.get("ou")!="lit" or s.get("choisi") or not libres:
+            continue
+        ancien=tuple(s["case"])
+        choix=max(libres,key=lambda k:MB.score_lit(c,nom,k))
+        if MB.score_lit(c,nom,choix)>MB.score_lit(c,nom,ancien):
+            libres.remove(choix)
+            libres.append(ancien)
+            _coucher(c,plan,nom,choix)
     return exclus
 
 
@@ -123,29 +140,44 @@ def aliter(c, plan, nom, lit, a_la_place=None):
     s["choisi"] = True
 
 
-def soigner(c, nom, patient, medicament=True):
-    """Un soin par jour compte : le meilleur. Renvoie sa qualité, de 0 à 1000."""
+def soigner(c, nom, patient, medicament=True, *, porteur=None):
+    """Examen suivi d'actes justifiés. La dose transportée est la seule source en quarts."""
     g = c.vie["quarts"]["gens"][patient]
-    s = g.get("soin")
-    if not s:
+    corps = SA.corps(c, patient)
+    if not corps or corps["decede"]:
         return 0
+    s = g.get("soin")
     f = c.capitaine if nom == c.capitaine["nom"] else c.equipage[nom]
     q = f["competence"] if f["specialite"] == "medecine" else f["competence"] // 4
-    q = q if medicament else q // 2
-    q = q * {"lit": 100, "couchette": 75, "pont": 50}[s["ou"]] // 100
-    s["qualite"] = max(q, s["qualite"] if s["jour"] == c.jour else 0)
-    s["jour"] = c.jour
-    corps = ((c.vie.get("sante") or {}).get("gens") or {}).get(patient)
-    if corps and not corps.get("decede") and corps.get("lesions"):
-        lesion = max(corps["lesions"], key=lambda l: l.get("hemorragie_externe", 0) + l.get("hemorragie_interne", 0))
-        minute = int(corps.get("minute", 0))
-        action = "compression" if medicament and lesion.get("hemorragie_externe", 0) > 0 else "analgesie"
-        try:
-            SA.traiter(c, patient, None if action == "analgesie" else lesion["id"], action, minute, effet=max(200, q))
-        except (KeyError, ValueError):
-            pass
+    doses = MB.Doses(c, medicament, porteur=porteur)
+    # porteur=None : appel du mode abstrait, sans déplacement simulé.
+    lit = bool(s and s.get("ou") == "lit" and (g["case"] == s["case"] or porteur is None))
+    # L'examen et les gestes non pharmacologiques ne dépendent pas d'une boîte.
+    q = q * (100 if lit else 75 if s and s.get("ou") == "couchette" else 60) // 100
     examiner(c, nom, patient)
-    return q
+    actes = MB.traiter(c, patient, q, lit, medicament, doses=doses, soignant=nom)
+    # Support de nursing (positionnement, surveillance, pansement), pas de dommage effacé.
+    if s and SA.vivant(corps) >= 20:
+        SA.soutien_tissulaire(c, patient, q)
+    # Le résultat de la visite distingue compétence et soulagement effectivement administré.
+    resultat = min(1000, q + (100 if "analgesie" in actes else 0))
+    if s:
+        s["qualite"] = max(resultat, s["qualite"] if s["jour"] == c.jour else 0)
+        s["jour"] = c.jour
+    suivi = corps.setdefault("suivi_medical", {})
+    suivi.update(minute=corps["minute"], observation=observation(c, patient), actes=actes)
+    if f["specialite"]=="medecine" and s:
+        suivi["rapport_patient"]={"nom":patient,"jours":jours(c,patient),"ou":LIEUX[s["ou"]][0],
+                                 "lit":s["ou"]=="lit","vu":True,"arrive":g["case"]==s["case"],"jour":c.jour}
+    # Prescrire n'est pas administrer : intendance débite le stock au service.
+    from . import repas as RP
+    if "repas" in c.vie:
+        for carence in RP.diagnostiquer(c, patient, c.jour - 1, min(1000, q)):
+            k = carence["nutriment"]
+            traitement = c.vie["repas"]["gens"][patient].get("traitements", {})
+            if k not in traitement:
+                RP.prescrire(c, patient, k, c.jour - 1, jours=3)
+    return resultat
 
 
 # --- Ce que l'on voit d'un corps, et ce que l'examen en apprend -------------------------------------------
@@ -215,10 +247,11 @@ def examiner(c, nom, patient, minute=None):
     s = c.vie["quarts"]["gens"][patient].get("soin") or {}
     competence = f["competence"] if f["specialite"] == "medecine" else f["competence"] // 4
     minute = int(corps["minute"] if minute is None else minute)
+    lit = s.get("ou") == "lit" and c.vie["quarts"]["gens"][patient]["case"] == s.get("case")
     for categorie in ("lesions", "infections", "neurologiques", "maladies", "expositions"):
         for fiche in corps.get(categorie, ()):
-            if not fiche.get("resolue"):
-                SA.diagnostiquer(c, patient, fiche["id"], minute, competence=min(1000, competence), materiel=700 if s.get("ou") == "lit" else 300)
+            if not fiche.get("resolue") and fiche.get("active", fiche.get("actif", True)):
+                SA.diagnostiquer(c, patient, fiche["id"], minute, competence=min(1000, competence), materiel=MB.examen(c, fiche["categorie"], lit, patient))
 
 
 def diagnostics(c, nom):
@@ -244,70 +277,161 @@ def diagnostics(c, nom):
     return r
 
 
-def a_soigner(c):
-    """Les patients que personne n'a vus aujourd'hui, les plus atteints d'abord."""
+# Les intervalles sont des paramètres de jeu, non des protocoles médicaux.
+DEPISTAGE = 7 * 1440
+SURVEILLANCE = 6 * 60
+URGENCE = 30
+
+def observation(c, nom):
+    s = SA.signes(c, nom)
+    return {"etat": s["etat"], "douleur": round(s["douleur"]),
+            "fievre": bool(s["fievre"]), "paleur": bool(s["paleur"]),
+            "essoufflement": bool(s["essoufflement"]),
+            "mobilite": s["mobilite"], "communication": s["communication"],
+            "saignement": max(({"absent":0,"faible":1,"modere":2,"abondant":3}[x["saignement"]] for x in s["plaies"]), default=0),
+            "symptomes": sorted(s["symptomes"])}
+
+def deterioration(avant, apres):
+    return (avant.get("etat", "conscient") != apres["etat"] and apres["etat"] != "conscient"
+            or any(apres[k] and not avant.get(k) for k in ("fievre", "paleur", "essoufflement"))
+            or apres["saignement"] > avant.get("saignement", 0)
+            or apres["douleur"] >= avant.get("douleur", 0) + 150
+            or any(apres[k] < avant.get(k, 1000)-150 for k in ("mobilite", "communication"))
+            or bool(set(apres["symptomes"]) - set(avant.get("symptomes", ()))))
+
+def besoin_soin(c, nom, signes_actuels=None):
+    """Signes ou diagnostic connu, jamais sélection par maladie cachée."""
+    p = SA.corps(c, nom)
+    if not p or p["decede"] or p.get("hors_bord"):
+        return False
+    s = signes_actuels if signes_actuels is not None else observation(c, nom)
+    return (malade(c, nom) or s["etat"] != "conscient" or s["fievre"] or s["paleur"]
+            or s["essoufflement"] or s["saignement"] > 0 or s["douleur"] >= 200
+            or bool(s["symptomes"])
+            or any(i["id"] in p["diagnostics"] and p["diagnostics"][i["id"]].get("confirme")
+                   and not i["resolue"] for i in p["infections"]))
+
+def besoin_medicament(c, nom):
+    """Indication connue ou douleur constatée ; aucun médicament préventif fictif."""
+    p = SA.corps(c, nom)
+    if not p or p["decede"]:
+        return False
+    return bool(MB.indications(c, nom))
+
+
+def priorite(c, nom):
+    """0 urgent, 1 aggravation, 2 surveillance, 3 dépistage, None pas dû."""
+    p = SA.corps(c, nom)
+    if not p or p["decede"] or p.get("hors_bord"):
+        return None
+    s = observation(c, nom)
+    suivi = p.get("suivi_medical", {})
+    dernier = suivi.get("minute")
+    dt = p["minute"] - dernier if dernier is not None else 10**9
+    grave = AP.urgent(c, nom) or s["etat"] != "conscient" or s["saignement"] == 3 or s["essoufflement"]
+    degrade = dernier is not None and deterioration(suivi.get("observation", {}), s)
+    if grave and (dt >= URGENCE or degrade):
+        return 0
+    if degrade and dt >= 5:
+        return 1
+    if besoin_medicament(c, nom) and dt >= 30 and MB.choix_stock(c, nom):
+        return 2
+    if besoin_soin(c, nom, s) and dt >= SURVEILLANCE:
+        return 2
+    # Dépistage de tous les membres, sans utiliser leurs maladies inconnues.
+    # Échelonner la première tournée depuis l'arrivée du corps.
+    premiere = p.get("minute_arrivee", 0) + 1440 * (1 + tirage(c.graine, "depistage", nom) % 7)
+    if (dernier is None and p["minute"] >= premiere) or (dernier is not None and dt >= DEPISTAGE):
+        return 3
+    return None
+
+def a_soigner(c, soignant=None):
+    """Tournée déléguée, recontrôle et prévention ; éviter les visites en double."""
     gens = c.vie["quarts"]["gens"]
-    return sorted((n for n, g in gens.items() if g.get("soin") and g["soin"]["jour"] != c.jour), key=lambda n: (-gens[n]["soin"]["infection"], -jours(c, n), n))
+    assignes = {g["ordre"]["cible"] for g in gens.values()
+                if g.get("ordre") and g["ordre"].get("quoi") == "soigner"}
+    r = [(p, n) for n in gens if n != soignant and n not in assignes
+         and (p := priorite(c, n)) is not None]
+    # À priorité égale, signes les plus sévères puis délai depuis la visite.
+    def tri(item):
+        prior, n = item
+        corps = SA.corps(c, n)
+        s = observation(c, n)
+        attente = corps["minute"] - corps.get("suivi_medical", {}).get("minute", corps.get("minute_arrivee", 0))
+        return (prior, -s["saignement"], s["etat"] == "conscient", not s["essoufflement"], -attente, n)
+    return [n for _, n in sorted(r, key=tri)]
+
+
+def regler_repos(c, nom, g, *, abstrait=False):
+    """Support physique réel : une place assignée n'est pas un lit occupé."""
+    corps = SA.corps(c, nom)
+    if not corps or corps.get("decede") or corps.get("hors_bord") or (nom != c.capitaine["nom"] and nom not in c.equipage):
+        return
+    s = g.get("soin")
+    if s and s.get("ou") and (g.get("case") == s.get("case") or abstrait):
+        base = {"pont": .55, "couchette": .85, "lit": .95}[s["ou"]]
+        if s["ou"] == "couchette" and jours(c, nom) <= LEGER:
+            base = 1.0
+        qualite = s.get("qualite", 0) / 1000 if s.get("jour") in (c.jour, c.jour-1) else 0
+        SA.regler_repos(c, nom, min(1., base + .05*qualite))
+    else:
+        SA.regler_repos(c, nom, .65 if s else 1.)
 
 
 def nuit(c, hier):
     """À minuit, une fois le jour compté : ce que chacun a vraiment guéri. Renvoie [(nom, texte, pause)]."""
     r = []
-    anatomie = SA.presente(c)
-    if anatomie:
-        SA.avancer_nuit_si_besoin(c)
+    # Les quarts ont toujours un corps ; une sauvegarde ancienne est migrée une fois.
     for nom, g in list(c.vie["quarts"]["gens"].items()):
-        s = g.get("soin")
-        if not s or nom != c.capitaine["nom"] and nom not in c.equipage:
+        if nom != c.capitaine["nom"] and nom not in c.equipage:
             continue
-        reste, soigne = jours(c, nom), s["jour"] == hier
-        q = s["qualite"] / 1000 if soigne else 0
-        _, base, plus = LIEUX[s["ou"]]
-        if s["ou"] == "couchette" and reste <= LEGER and not s["infection"]:
-            base = 1.0
-        f = c.capitaine if nom == c.capitaine["nom"] else c.equipage[nom]
-        if anatomie:
-            # Le repos ne guérit plus à côté du corps : le lit et le soin retirent du dommage réversible.
-            SA.assister_cicatrisation(c, nom, base + plus * q)
-        else:
-            s["avance"] += base + plus * q - 1
-            n = int(s["avance"])
-            s["avance"] -= n
-            f["repos"] = max(c.jour, f.get("repos", 0) - n)
-        if s["infection"]:
-            s["infection"] += 220 - round((300 + (100 if s["ou"] == "lit" else 0)) * (0.5 + q) if soigne else 0)
-            corps = SA.corps(c, nom) if anatomie else None
-            if corps and not corps.get("decede") and not any(i.get("source") == "infirmerie" and not i.get("resolue") for i in corps.get("infections", ())):
-                try:
-                    SA.infecter(c, nom, "bacterie", max(1, int(s["infection"])), int(corps.get("minute", 0)), source="infirmerie")
-                except ValueError:
-                    pass
-            if s["infection"] <= 0:
-                s["infection"] = 0
-                if corps:
-                    for infection in corps.get("infections", ()):
-                        if infection.get("source") == "infirmerie":
-                            infection["resolue"] = True
-                            infection["charge"] = 0
-                r.append((nom, f"L'infection de {nom} est vaincue.", False))
-            elif s["infection"] >= MORTELLE and nom in c.equipage:
-                if anatomie:
-                    SA.declarer_deces(c, nom, "une infection que personne n'a arrêtée")
-                c.mourir(nom, "une infection que personne n'a arrêtée")
-                r.append((nom, f"{nom} est mort·e de son infection.", True))
-                continue
-            else:
-                if not anatomie:
-                    f["repos"] = max(f["repos"], c.jour + 3)
-                elif SA.corps(c, nom):
-                    SA.projeter_repos(c, nom)
-                if s["infection"] >= 600:
-                    r.append((nom, f"L'infection de {nom} gagne. Sans soins, c'est une affaire de jours.", True))
-        elif reste >= GRAVE and tirage(c.graine, "infection", nom, c.jour) % 100 < INFECTION[s["ou"]] * (1 - q):
-            s["infection"] = 250
-            r.append((nom, f"La plaie de {nom} s'infecte.", True))
-        elif anatomie:
+        s = g.get("soin") or {}
+        corps = SA.corps(c, nom)
+        if not corps:
+            corps = SA.initialiser(c, nom, max(0, (hier-1)*1440))
+            historique = jours(c, nom)
+            if historique:
+                SA.blesser_jours(c, nom, historique)
+        charge = s.get("infection", 0)
+        if not corps["decede"] and charge and not s.get("infection_migree"):
+            if not any(not i["resolue"] for i in corps["infections"]):
+                inf = SA.infecter(c, nom, "bacterie", min(1000, int(charge)), corps["minute"], source="migration_infirmerie")
+                if s.get("jour") == hier:
+                    SA.traiter(c, nom, inf["id"], "antibiotique", corps["minute"], duree=1440, effet=max(200, s["qualite"]))
+            s["infection_migree"] = True
+    # Le repos déjà vécu reste un facteur minute par minute ; aucun effacement nocturne.
+    cible = (c.jour - 1) * 1440 + int(c.vie["quarts"].get("minute", 0))
+    for nom, g in c.vie["quarts"]["gens"].items():
+        corps = SA.corps(c, nom)
+        # Si la journée n’a pas été jouée en continu, l’attribution de place
+        # représente le séjour abstrait. Elle ne vaut jamais occupation en temps réel.
+        abstrait = bool(corps and cible - corps["minute"] >= 1440)
+        regler_repos(c, nom, g, abstrait=abstrait)
+    SA.avancer_nuit_si_besoin(c)
+    for nom, g in list(c.vie["quarts"]["gens"].items()):
+        if nom != c.capitaine["nom"] and nom not in c.equipage:
+            continue
+        corps = SA.corps(c, nom)
+        if not corps:
+            continue
+        if corps["decede"]:
+            if not corps.get("carriere"):
+                c.mourir(nom, corps.get("cause") or "des suites de sa maladie")
+                corps["carriere"] = True
+            continue
+        s = g.get("soin")
+        if not s:
             SA.projeter_repos(c, nom)
+            continue
+        ancien = s.get("infection", 0)
+        charge = max((i["charge"] for i in corps["infections"] if not i["resolue"]), default=0)
+        s["infection"] = round(charge)  # vue de l'unique infection anatomique
+        s["infection_migree"] = True
+        if ancien and not charge:
+            r.append((nom, f"L'infection de {nom} est vaincue.", False))
+        elif charge >= 600 and ancien < 600:
+            r.append((nom, f"L'infection de {nom} gagne.", True))
+        SA.projeter_repos(c, nom)
     return r
 
 

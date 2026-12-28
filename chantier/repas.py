@@ -284,6 +284,7 @@ def _servir(c, jour, nom_creneau, minute, prendre_paquets):
     voraces = [n for n in encore if n in servis and n not in supplements]
     supplements = supplements + (_distribuer_un(c, voraces, gens, prendre_paquets, e.get("mode") == "personnel") if c.mission else voraces)
     en_plus = set(supplements)
+    _exposition_service(c,servis+supplements)
     for nom in servis:
         gens[nom].update(faim=max(0, valeurs[nom] - RASSASIE * (2 if nom in en_plus else 1)), minute=minute)
     return {"jour": jour, "creneau": nom_creneau, "ferme": False,
@@ -316,6 +317,7 @@ def _rattraper(c, code, minute, prendre_paquets):
     demandes.sort(key=lambda nom: (-valeurs[nom], tirage(c.graine, "service_repas", jour, "rattrapage", code, nom), nom))
     servis = _distribuer_un(c, demandes, gens, prendre_paquets, e.get("mode") == "personnel") if c.mission else demandes
     manges = set(servis)
+    _exposition_service(c,servis)
     for nom in servis:
         gens[nom].update(faim=max(0, valeurs[nom] - RASSASIE), minute=minute)
     evenement = {"jour": jour, "creneau": "rattrapage", "urgence": code,
@@ -397,8 +399,12 @@ def _avancer_nutrition(c, jour, noms, gens, apports, prendre_supplements):
         reserves, carences = _nutrition(p)
         besoins = _besoins_nutritionnels(c, nom, p, jour)
         ration_reference = apports[nom] / RASSASIE / PORTIONS_PAQUET
+        exces = p.setdefault("exces", {})
+        from . import physiologie as PH
         for k in NUTRIMENTS:
             delta = ration_reference + doses[nom][k] - besoins[k]
+            surplus = max(0.0, delta - PH.TOLERANCE[k])
+            exces[k] = round(max(0.0, min(100.0, exces.get(k, 0) + 6 * surplus - (2 if not surplus else 0))), 6)
             if delta >= 0:
                 reserves[k] = min(NUTRIMENTS[k]["reserve"], reserves[k] + delta)
                 carences[k] = max(0.0, carences[k] - 12 * delta)
@@ -409,6 +415,9 @@ def _avancer_nutrition(c, jour, noms, gens, apports, prendre_supplements):
                 carences[k] = min(100.0, carences[k] + 12 * (deficit - puise))
             reserves[k] = round(reserves[k], 6)
             carences[k] = round(carences[k], 6)
+        corps = SA.corps(c, nom)
+        if corps and not corps.get("decede"):
+            PH.nutrition(corps, carences, exces)
 
 
 def diagnostiquer(c, nom, jour, qualite):
@@ -647,3 +656,17 @@ def commande(c, args, minute):
         lignes.extend(f"  Traitement : {NUTRIMENTS[k]['nom']}, {t['doses']} dose(s) par jour, {t['reste']} jour(s) restant(s)."
                       for k, t in p["traitements"].items())
     return "\n".join(lignes)
+
+
+def _exposition_service(c,servis):
+    """Associe le lot consommé à l'exposition alimentaire du service collectif.
+    L’attribution individuelle du paquet reste agrégée, comme le service existant.
+    """
+    lots=_etat(c).pop("lots_sanitaires",[])
+    if not servis or not lots or not SA.presente(c):
+        return
+    from . import hygiene as HY
+    total=sum(l["nombre"] for l in lots)
+    for nom in servis:
+        for lot in lots:
+            HY.aliment(c,nom,lot["case"],lot["nombre"]/max(1,total))

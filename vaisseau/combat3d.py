@@ -426,6 +426,10 @@ class Combat3D(Bataille):
         if self._reste_sante < 60:
             return
         self._reste_sante -= 60
+        from chantier import sommeil as SOM
+        for corps in ((c.vie.get("sante") or {}).get("gens") or {}).values():
+            if not corps.get("decede") and not corps.get("hors_bord"):
+                SOM.avancer(corps, corps["minute"], 1, False, phase_cible=int(corps.get("sommeil", {}).get("phase", 360)))
         B3._oxygene(c)
         SA.avancer(c, 1)
         q = c.vie.get("quarts")
