@@ -123,10 +123,9 @@ def journee(c, jour, eau=1.0):
             continue
         dose = e["contacts"][nom]
         cap = SA.capacites(c, nom)
-        risque = 1 - exp(-dose / 25000 * (1 + (1000-cap["immunite"])/1000))
-        if not any(i["agent"] == "bacterie" and not i["resolue"] for i in p["infections"]):
-            if tirage(c.graine, "hygiene", nom, jour) % 1000000 < risque * 1000000:
-                SA.infecter(c, nom, "bacterie", 40, p["minute"], source="contact")
+        # La saleté seule n’est pas une source d’infection systémique.
+        # La flore opportuniste peut contaminer les plaies dans pas()/sante.
+        # Les infections transmissibles exigent une dose d’un agent identifié.
         for agent, dose_agent in sorted(e.get("agents_contacts", {}).get(nom, {}).items()):
             if any(i["agent"] == agent and not i["resolue"] for i in p["infections"]):
                 continue

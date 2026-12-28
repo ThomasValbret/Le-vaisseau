@@ -549,7 +549,8 @@ def infecter(c, nom, agent, charge, minute, *, partie=None, source=None,
 
 
 def _inflammation(p):
-    return max((i["charge"] for i in p["infections"] if not i["resolue"]), default=0.0)
+    return max((i["charge"] * AGENTS[i["agent"]].get("inflammation_systemique",1.)
+                for i in p["infections"] if not i["resolue"]), default=0.0)
 
 
 def _volume(p):
@@ -679,7 +680,7 @@ def _capacites(p):
     for k,v in p.get("maturation",{}).items():
         if k in valeurs:valeurs[k]=round(valeurs[k]*v)
     if p.get("naissance_bord") and p.get("age_biologique",0)<18:valeurs["reproduction"]=0
-    return valeurs
+    return dict.fromkeys(valeurs,0) if p["decede"] else valeurs
 
 
 def capacites(c, nom):
@@ -858,6 +859,8 @@ def diagnostiquer(c, nom, cible, minute, *, competence=500, materiel=500):
 
 
 def _debits(p, lesion):
+    if lesion.get("hemostase") >= 1 or lesion.get("cicatrisee"):
+        return 0.,0.
     externe = lesion["hemorragie_externe"] * (1 - lesion["hemostase"])
     interne = lesion["hemorragie_interne"] * (1 - lesion["hemostase"])
     if lesion["chirurgie"]:
@@ -981,13 +984,13 @@ def _evoluer_lesion(c, nom, p, lesion):
     contexte = _effets_contexte(p)
     # L'hémostase dépend de la coagulation et des gestes locaux ; elle ne
     # répare ni les tissus ni l'os. La chirurgie a déjà fixé l'hémostase à 1.
-    if not lesion["chirurgie"]:
+    if not lesion["chirurgie"] and lesion["hemostase"] < 1:
         naturelle = (0.00008 + 0.00016 * p["constitution"] / ECHELLE) * contexte["coagulation"]
         # Un petit vaisseau se bouche seul en une heure environ ; au-delà de CAILLOT mL/min, le sang emporte le caillot.
         # Comprimer aide donc deux fois : la main ralentit le sang, et le caillot tient.
         naturelle += 0.02 * max(0.0, 1 - sum(_debits(p, lesion)) / CAILLOT) ** 2 * contexte["coagulation"]
         compression = 0.003 * _effet(lesion["compression"], minute)
-        lesion["hemostase"] = _borne(lesion["hemostase"] + naturelle + compression, 0, 0.995)
+        lesion["hemostase"] = _borne(lesion["hemostase"] + naturelle + compression, 0, 1.)
     externe, interne = _debits(p, lesion)
     total = externe + interne
     if total > 0 and p["sang_ml"] > 0:
@@ -1027,7 +1030,17 @@ def _evoluer_lesion(c, nom, p, lesion):
                 vitesse *= .65 + .35 * _effet(p.get("soutien_tissulaire"), minute)
             etat["vivant"] = max(0.0, etat["vivant"] - vitesse)
 
-    if lesion["contamination"] > 0:
+    # La fermeture naturelle concerne la peau ; les dommages profonds et
+    # les séquelles restent dans la même fiche anatomique.
+    peau=[t for k,t in lesion["tissus"].items() if k in ("epiderme","derme")]
+    if peau and all(t["vivant"]<=1e-8 and t["necrotique"]<=1e-8 for t in peau):
+        lesion["ferme"]=True
+        lesion["contamination"]=0
+    if all(t["vivant"]<=1e-8 and t["necrotique"]<=1e-8 for t in lesion["tissus"].values()):
+        lesion["cicatrisee"]=True
+        lesion["hemostase"]=1.
+        lesion["contamination"]=0
+    if lesion["contamination"] > 0 and not lesion["ferme"]:
         deja = any(i.get("source") == lesion["id"] for i in p["infections"])
         if not deja:
             risque = lesion["contamination"] * (0.35 if lesion["debride"] else 1.0)
@@ -1051,9 +1064,17 @@ def _evoluer_infection(p, infection):
         charge -= 0.05
     else:
         immunite = _capacites(p)["immunite"] / ECHELLE
-        croissance = AGENTS[infection["agent"]]["croissance"] * (1.15 - immunite)
-        charge += charge * croissance
-        charge -= 0.02 * immunite
+        profil=AGENTS[infection["agent"]]
+        age=p["minute"]-infection["minute"]
+        # Les infections autolimitées acquièrent une réponse immunitaire
+        # adaptative ; elles ne sont pas un sepsis croissant par défaut.
+        if profil.get("reponse_jours") and age>=profil["reponse_jours"]*JOUR:
+            defense=max(.08,p["immunite"]/1000* _effets_contexte(p)["immunite"])
+            charge-=charge*.003*defense + .06*defense
+        else:
+            croissance = profil["croissance"] * (1.15 - immunite)
+            charge += charge * croissance
+            charge -= 0.02 * immunite
     infection["charge"] = _borne(charge, 0, 1800)
     infection["charge_max"] = max(infection["charge_max"], infection["charge"])
     if infection["charge"] < 1:
@@ -1122,6 +1143,17 @@ def _minute(c, nom, p):
         _evoluer_lesion(c, nom, p, lesion)
     for infection in p["infections"]:
         _evoluer_infection(p, infection)
+    # Une perte digestive aggrave la dette hydrique existante, pas un choc
+    # septique fictif. Un apport réel la compense via abreuver().
+    pertes=sum(AGENTS[i["agent"]].get("perte_hydrique",0.)*min(1.,i["charge"]/300)/JOUR
+               for i in p["infections"] if not i["resolue"] and p["minute"]-i["minute"]>=AGENTS[i["agent"]]["incubation"])
+    if pertes:
+        p["soif"]=p.get("soif",0.)+pertes
+        if p["soif"]>=SOIF:_decede(p,"déshydratation")
+    # Remplacement lent du volume sanguin lorsque la perte est maîtrisée.
+    # Pas de restitution instantanée, ni de création pendant l’hémorragie.
+    if (p["nutrition"]>=650 and p.get("soif",0)<1 and not any(sum(_debits(p,l))>1e-8 for l in p["lesions"])):
+        p["sang_ml"]=min(p["sang_total_ml"],p["sang_ml"]+p["sang_total_ml"]*.025/JOUR)
     _evoluer_cerveau(p)
     _evoluer_environnement(p)
     _evoluer_oxygene(p)
@@ -1130,7 +1162,7 @@ def _minute(c, nom, p):
 def _stable(p):
     """Vrai pour un corps sain et au repos : une minute de plus n'y change rien."""
     milieu = p.get("environnement") or {}
-    return (not (p["lesions"] or p["infections"] or p.get("expositions") or p.get("neurologiques") or p.get("maladies") or p.get("supports"))
+    return (p["sang_ml"]>=p["sang_total_ml"] and not (p["lesions"] or p["infections"] or p.get("expositions") or p.get("neurologiques") or p.get("maladies") or p.get("supports"))
             and p["apport_o2"] == p["oxygenation"] == p.get("o2_cellulaire", p["oxygenation"]) == ECHELLE
             and not p["anoxie_minutes"] and not p["choc_minutes"] and not p.get("stress", 0)
             and p.get("syncope_jusqua", 0) <= p["minute"]
@@ -1410,6 +1442,8 @@ def _rattraper_corps(c, minute):
                 phase = int(p.get("sommeil", {}).get("phase", 360))
                 from . import service as SE
                 heures = SE.sommeil(SE.heures(c, nom)) if hasattr(c, "equipage") and hasattr(c, "capitaine") and "rythme" in c.vie else 8.
+                if not p.get("naissance_bord"):
+                    heures=SOM.duree_planifiee(p,heures,libre=not getattr(c,"mission",None))
                 if p.get("naissance_bord"):
                     from . import familles as FAM
                     heures=FAM.sommeil_heures(c,nom) or heures
@@ -1499,6 +1533,7 @@ AGENTS.update({
     "norovirus": {
         "croissance": 0.0011, "traitement": None, "classe": "virus",
         "incubation": 12 * 60, "symptomes": ((40, "vomissements"), (120, "diarrhee"), (300, "dehydratation")),
+        "reponse_jours": 1.5, "inflammation_systemique": .12, "perte_hydrique": .6,
     },
     "hepatite_a": {
         "croissance": 0.0004, "traitement": None, "classe": "virus",
@@ -2085,15 +2120,15 @@ def _effets_contexte(p):
         if age >= profil["incubation"]:
             for seuil, symptome in profil["symptomes"]:
                 _signe(ctx, symptome, (charge - seuil) / max(100, 2 * seuil) * 1000)
-        if charge >= 200:
-            _signe(ctx, "fievre", (charge - 100) / 2)
+        if age >= profil["incubation"] and charge*profil.get("inflammation_systemique",1.) >= 200:
+            _signe(ctx, "fievre", (charge*profil.get("inflammation_systemique",1.) - 100) / 2)
         if "diabete" in maladies:
             ctx["immunite"] *= 0.85
             ctx["cicatrisation"] *= 0.80
             _interaction(ctx, "diabete_infection")
         if "asthme" in maladies and (infection.get("partie") in (
                 "poumon_gauche", "poumon_droit", "voies_respiratoires")
-                or profil["classe"] == "virus"):
+                or infection["agent"] == "virus"):
             ctx["respiration"] *= 0.80
             _signe(ctx, "bronchospasme_infectieux", 500)
             _interaction(ctx, "asthme_infection_respiratoire")

@@ -87,6 +87,14 @@ def dort_en_repos(fait, horaire, alite=False, critique=False, douleur=0):
                     and horaire == "dormir" and douleur < 750)
 
 
+def duree_planifiee(p, heures, *, libre=False):
+    """Besoin individuel + récupération modérée quand le service le permet."""
+    besoin=max(7.,min(9.,p.get("profil_sommeil",{}).get("besoin_heures",8.)))
+    base=max(0.,heures+besoin-8.)
+    if libre:base+=min(2.,p.get("sommeil",{}).get("dette",0.)/8.)
+    return min(12.,base)
+
+
 def rattraper(p, debut, fin, phase_cible=360, heures=8., qualite=.9):
     """Temps abstrait hors quarts joués : hypothèse déclarée de 8 h au lit avant le lever.
     Ne rejoue jamais une minute déjà comptée. Ne simule pas de tâches fictives.

@@ -121,7 +121,7 @@ def _esprit(c, nom):
     if "esprit" not in f:
         e = f["esprit"] = {"equilibre": float(min(95, 55 + solidite(c, nom) * 2 // 5)), "mal": {}, "chocs": 0, "attente": [], "effets": {}}
         for k, x in TROUBLES.items():
-            if "age" in x and k not in AU_DOSSIER and _t(c, nom, "avant", k) % 100000 < 100 * x["vie"] * _deja(x["age"], c.age(f)) * MEDICALE:
+            if "age" in x and k not in AU_DOSSIER and _t(c, nom, "avant", k) % 100000 < 100 * x["vie"] * _deja(x["age"], c.age(f)) * MEDICALE * .01:
                 _declarer(c, nom, k, e, _t(c, nom, "recul", k) % 60)
     e = f["esprit"]
     for k in AU_DOSSIER:       # soignées ou apparues ailleurs : la fiche de santé fait foi

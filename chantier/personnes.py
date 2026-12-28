@@ -135,7 +135,7 @@ def _naitre(c, nom, fiche):
     n = _t(c, nom, "vie")
     prenom = nom.split()[0]
     fiche.update(corps, competences=savoir, traits=traits, idee=list(IDEES)[n % len(IDEES)], religion=RELIGIONS[n // 10 % len(RELIGIONS)], attirance=ATTIRANCES[n // 1000 % len(ATTIRANCES)],
-                 genre=GENRES[prenom not in FEMMES], sante=[list(SANTE)[n // 10**5 % len(SANTE)]] if n // 10**4 % 5 < 2 else [], contact=n // 10**7 % len(CONTACTS) if n // 10**6 % 4 == 0 else None,
+                 genre=GENRES[prenom not in FEMMES], sante=[list(SANTE)[n // 10**5 % len(SANTE)]] if _t(c,nom,"depistage_militaire") % 1000 == 0 else [], contact=n // 10**7 % len(CONTACTS) if n // 10**6 % 4 == 0 else None,
                  vol="spatial" if metier == "navigation" or n // 10**8 % 5 == 0 else "chasse", decouvert=[])
     return fiche
 

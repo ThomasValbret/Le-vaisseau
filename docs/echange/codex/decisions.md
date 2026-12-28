@@ -41,3 +41,5 @@
 ## Précision de périmètre décidée par le responsable — 28 décembre 2026
 
 - La suite santé reste sur `thomas-codex-sante-integration` (PR 94). Elle lit l’horloge du jeu, sans horloge autonome médicale, familiale ou pédiatrique. La temporalité générale des combats, trajets et drones n’est pas à réécrire dans cette branche ; respecter le chantier parallèle PR 102. Cette précision ne modifie pas les décisions d’architecture mondiale de l’autre agent.
+
+- 29/12 — Décision du responsable : personnel militaire sélectionné physiquement et mentalement avant embarquement ; troubles préexistants dissimulés exceptionnellement rares. La santé reste discrète hors causes réelles, sans réduire la contagiosité conditionnelle des agents ni effacer les maladies acquises. Paramètres de prévalence de jeu à vérifier sur campagnes longues.

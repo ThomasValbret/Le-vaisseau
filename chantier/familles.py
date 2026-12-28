@@ -228,7 +228,11 @@ def gestation(c,g):
     j=c.jour-g["debut"]
     if j<=0:return
     oxy=p.get("o2_cellulaire",1000)/1000.;nutrition=p["nutrition"]/1000.
-    g["dose_foetale_mgy"]=max(0.,p.get("dose_cumulee_mgy",0.)-g["dose_initiale"])
+    # Proxy de dose fœtale, faute de dosimétrie utérine individuelle.
+    dose=max(0.,p.get("dose_cumulee_mgy",0.)-g["dose_initiale"])
+    supplement=max(0.,max(0.,dose-100)-max(0.,g.get("dose_foetale_mgy",0.)-100))
+    g["dose_foetale_mgy"]=dose
+    effet_rad=min(.5,supplement/1000*.25*(1.5 if 14<=j<=105 else .7))
     fer=p.get("carences_nutritionnelles",{}).get("fer",0)/1000.
     folates=p.get("carences_nutritionnelles",{}).get("folates",0)/1000.
     # Risque de développement réduit, sans prétendre extrapoler une grossesse humaine en microgravité.
@@ -236,7 +240,7 @@ def gestation(c,g):
     for x in foetus:
         if not x["vivant"]:continue
         partage=sum(y["vivant"] and y["placenta"]==x["placenta"] for y in foetus)>1
-        x["croissance"]=borne(x["croissance"]-.003*max(0.,1-min(oxy,nutrition))-.0008*(fer+folates)-(.0003 if partage else 0),.25,1.)
+        x["croissance"]=borne(x["croissance"]-.003*max(0.,1-min(oxy,nutrition))-.0008*(fer+folates)-(.0003 if partage else 0)-effet_rad,.25,1.)
     g["croissance"]=sum(x["croissance"] for x in foetus if x["vivant"])/max(1,sum(x["vivant"] for x in foetus))
     p["grossesse_physio"]={"jour":j,"croissance":g["croissance"]}
     if j>=21 and (g["examen"] is None or c.jour-g["examen"]["jour"]>=(14 if len(foetus)>1 else 28)):g["demande_soin"]=True
@@ -331,8 +335,11 @@ def grandir(c,n,e):
     if not e["a_bord"] or e["jour_maj"]>=c.jour:return
     a=age(c,e)
     from . import enfance as EN
-    if c.vie.get("quarts"):
+    if c.vie.get("quarts") and e.get("jour_soins_reels")==c.jour-1:
         proches,heures,etude=EN.soins_reels(c,e)
+    elif c.vie.get("quarts") and c.mission:
+        # En route, aucun soin inventé si aucun geste n’a été joué.
+        proches,heures,etude=[],0.,0.
     else:
         proches,heures=aidants(c,e);etude=None
     e["aidants"]=proches
