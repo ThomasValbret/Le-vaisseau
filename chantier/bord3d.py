@@ -171,6 +171,8 @@ def renouveler_air(c):
             for case in zone:
                 if sim.p(case) >= P_MIN:
                     sim.gaz[case] = tuple(AIR)
+                    from . import humidite as HU
+                    sim.vapeur[case]=HU.masse_reference(sim.temperature_air.get(case,20.),VOLUME)
 
 
 def autonomie_air(c):
@@ -1713,6 +1715,12 @@ def _reprendre_vol(sim, ancien):
     for case, gaz in ancien.gaz.items():
         if case in sim.gaz:
             sim.gaz[case] = tuple(gaz)
+            sim.vapeur[case]=ancien.vapeur.get(case,0.)
+            sim.temperature_air[case]=ancien.temperature_air.get(case,20.)
+    for case in sim.gaz:
+        if case not in ancien.gaz:sim.vapeur[case]=0.
+    sim.condensat=ancien.condensat;sim.eau_latente=ancien.eau_latente
+    sim.perte_vapeur=ancien.perte_vapeur+sum(x for k,x in ancien.vapeur.items() if k not in sim.gaz)
     for case, ouverte in ancien.portes.items():
         if case in sim.portes:
             sim.portes[case] = ouverte
@@ -2226,8 +2234,8 @@ def _oxygene(c, minutes=1.0, *, ceinture=None):
         from . import physiologie as PH
         personne = c.bord3d.plan.gens[nom]
         if nom not in tenues:
-            pression = c.bord3d.p(personne.case)
-            azote = max(0., pression-c.bord3d.o2(personne.case)-c.bord3d.co2(personne.case))
+            pression = c.bord3d.pression_totale(personne.case)
+            azote = max(0., c.bord3d.p(personne.case)-c.bord3d.o2(personne.case)-c.bord3d.co2(personne.case))
             PH.pression(c, nom, p, pression, minutes=minutes, azote_pa=azote)
         else:
             PH.pression(c,nom,p,TN.PRESSION_INTERNE_PA,minutes=minutes,azote_pa=0.)

@@ -77,6 +77,11 @@ def journee(c):
     from . import sante as SA
     e, n = etat(c, True), c.personnes()
     place = capacite(c)
+    sim=getattr(c,"bord3d",None)
+    if sim is not None:
+        # Le condensat est de l’eau usée, jamais de l’eau potable gratuite.
+        recu=min(sim.condensat,max(0.,place-e["propre"]-e["usee"]))
+        e["usee"]+=recu;sim.condensat-=recu
     fuite = min(e["propre"], CD.FUITE_EAU * len(CD.percees(c.vaisseau)))
     e["propre"] = min(e["propre"], place) - fuite
     potable_avant,usee_avant=e["propre"],e["usee"]
@@ -87,7 +92,14 @@ def journee(c):
     if CD.coupes(c.vaisseau) and any(k == "sanitaires" for _, k in CD.coupes(c.vaisseau)):
         e["confort"] = min(e["confort"], 0.3)
     e["propre"] -= pris
-    e["usee"] += pris
+    latent=0.
+    if sim is not None:
+        from . import calibration_sante as CAL
+        # Part latente de l’eau déjà consommée : transfert, pas double débit.
+        plafond=(CAL.EAU_LATENTE_JOUR-CAL.EAU_METABOLIQUE_JOUR)*n
+        latent=min(pris,max(0.,plafond-sim.eau_latente))
+        sim.eau_latente+=latent
+    e["usee"] += pris-latent
     traite = min(e["usee"], debit(c))
     e["usee"] -= traite
     e["propre"] = min(place, e["propre"] + RENDEMENT * traite)

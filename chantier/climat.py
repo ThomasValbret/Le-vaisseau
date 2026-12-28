@@ -201,6 +201,9 @@ def avancer(c, secondes):
         t, j = EQ.pas(lieux.locaux, t, apports, h, EMISSIVITE, soleil, circuit)
         pris, fait = pris + j, fait + h
     e["t"] = {k: round(x, 3) for k, x in t.items()}
+    # Même température que le circuit thermique, pas une seconde consigne.
+    inverse=getattr(c,"cases_chantier",{})
+    sim.temperature_air={case:t.get(lieux.ou.get(inverse.get(case)),sim.temperature_air.get(case,CONSIGNE)) for case in sim.gaz}
     sim.chaleur_locale = pris / dt / 1000 - compte
     e["calme"] = max((abs(t[k] - avant[k]) for k in t), default=0.0) < 0.02
     e["vu"] = _empreinte(sim)
@@ -249,7 +252,9 @@ def _eprouver(c, lieux, t, heures):
             fiche=c.capitaine if nom==c.capitaine["nom"] else c.equipage.get(nom,{})
             tenue=(fiche.get("perso",{}).get("objets",{}).get("corps") or {}).get("id")
             isolation=.6 if nom in en_tenue else .25 if tenue in ("scaphandre_ajuste","scaphandre_mineur") else .1 if tenue=="combinaison_g" else 0.
-            PH.temperature(corps, x, heures*60, effort=effort,isolation=isolation)
+            personne=c.bord3d.plan.gens.get(nom)
+            hr=c.bord3d.humidite_relative(personne.case,x) if personne is not None and nom not in en_tenue else None
+            PH.temperature(corps,x,heures*60,effort=effort,isolation=isolation,humidite=hr)
         ecarts.append(max(TRANQUILLE[0] - x, x - TRANQUILLE[1], 0.0))
         dur = max((4.0 - x) / 6, (x - 36.0) / 4, 0.0)
         mal = e["mal"].get(nom, 0.0) + (dur * heures if dur else -heures)

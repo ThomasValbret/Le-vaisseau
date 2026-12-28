@@ -237,7 +237,7 @@ def irradier(p, dose_mgy):
     p["dose_recente_mgy"] = p.get("dose_recente_mgy", 0.0) + dose_mgy
 
 
-def temperature(p, ambiante, minutes, *, effort=0., isolation=0., humidite=.5):
+def temperature(p, ambiante, minutes, *, effort=0., isolation=0., humidite=None):
     """Compartiment thermique central réduit : la température de l'air n'est pas celle du corps.
     Les coefficients de transfert sont des paramètres de jeu, non un modèle clinique.
     """
@@ -246,9 +246,13 @@ def temperature(p, ambiante, minutes, *, effort=0., isolation=0., humidite=.5):
     effort = min(1., max(0., effort))
     deshydratation = min(1., p.get("soif",0.)/3.)
     isolation=max(0.,min(.8,isolation))
-    humidite=max(0.,min(1.,humidite))
+    # Une mesure absente (tenue fermée ou milieu non simulé) ne reçoit pas
+    # une humidité fictive. Le facteur humide n’intervient que si connu.
+    exces_humide=0. if humidite is None else max(0.,min(1.,humidite)-.5)
+    if humidite is not None:p["humidite_exposition"]=max(0.,humidite)
+    else:p.pop("humidite_exposition",None)
     # L’effort produit de la chaleur ; la déshydratation limite la dissipation.
-    cible = (37. + .22*max(0., ambiante-30.)*(1+.7*deshydratation+.5*isolation+.5*max(0.,humidite-.5))
+    cible = (37. + .22*max(0., ambiante-30.)*(1+.7*deshydratation+.5*isolation+.5*exces_humide)
              - .28*max(0., 16.-ambiante)*(1-.35*effort)*(1-isolation)
              + .6*effort*max(0., min(1., (ambiante-20.)/12.)))
     actuelle = p.get("temperature_centrale", 37.)
