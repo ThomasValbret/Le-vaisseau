@@ -4,7 +4,7 @@ Repas possède les réserves alimentaires, santé possède les effets sur le cor
 Les adaptations sont sérialisées dans le corps existant, jamais dans un second registre.
 """
 from .histoire import tirage
-from math import exp
+from math import exp, log
 
 JOUR = 1440
 # Excès persistants de nutriments : seuils relatifs de jeu, pas des posologies.
@@ -52,15 +52,33 @@ def facteurs(p):
         "circulation": (.7 + .3 * organes.get("coeur", 1000)/1000) * (1 - .15 * trop("energie")) * (1 - .2 * trop("sodium")),
     }
 
+ORGANE_USURE = {"coeur": .012, "poumons": .016, "reins": .022, "foie": .008}
+
+
+def reserve_initiale(age, organe, constitution=500):
+    """Intégrale de la même loi d’usure que celle des journées vécues.
+    Variabilité individuelle bornée ; indice de réserve de jeu, pas un biomarqueur.
+    """
+    pente = ORGANE_USURE[organe] * (.75 + .5*(1000-constitution)/1000)
+    perte = pente * 365.25 * max(0., age-40)**2 / 60.
+    return max(300., 1000.-perte)
+
+
 def initialiser(p, age):
     p.setdefault("age_initial", max(18.0, float(age)))
     p.setdefault("age_biologique", p["age_initial"])
     p.setdefault("minute_biologique", p["minute"])
-    p.setdefault("densite_osseuse", 1000.0)
+    p.setdefault("densite_osseuse", max(350., 1000.-.003*365.25*max(0., p["age_initial"]-50)**2/2))
     p.setdefault("adaptation_gravite", 1000.0)
     # La liste maladies de santé est seule propriétaire des pathologies.
     p.setdefault("rehabilitation", {})
-    p.setdefault("reserve_organes", {k: 1000.0 for k in ("coeur", "poumons", "reins", "foie")})
+    p.setdefault("reserve_organes", {k: reserve_initiale(p["age_initial"], k, p.get("constitution",500)) for k in ORGANE_USURE})
+    # Migrer une seule fois les corps créés par l’ancien modèle, sans rétablir les réserves perdues.
+    if not p.get("reserve_age_v2"):
+        for k in ORGANE_USURE:
+            p["reserve_organes"][k] = min(p["reserve_organes"].get(k,1000.), reserve_initiale(p["age_biologique"], k, p.get("constitution",500)))
+        p["reserve_age_v2"] = True
+    p.setdefault("profil_sommeil", {"besoin_heures": 7. + 2.*p.get("constitution",500)/1000})
 
 def journee(c, nom, p, minute):
     if "age_initial" not in p or p.get("decede"):
@@ -73,9 +91,10 @@ def journee(c, nom, p, minute):
         if "dose_recente_mgy" in p:
             p["dose_recente_mgy"] *= exp(-1/14)
         age = p["age_biologique"]
-        for organe, vitesse in (("coeur", .012), ("poumons", .016), ("reins", .022), ("foie", .008)):
+        for organe, vitesse in ORGANE_USURE.items():
             reserves = p.setdefault("reserve_organes", {})
-            reserves[organe] = borne(reserves.get(organe, 1000) - vitesse * max(0, age-40)/30)
+            vitesse *= .75+.5*(1000-p.get("constitution",500))/1000
+            reserves[organe] = borne(reserves.get(organe,1000.) - vitesse*max(0,age-40)/30)
         p["densite_osseuse"] = borne(p["densite_osseuse"] + (-.35 if gravite < 200 else .08)
                                     - max(0, age - 50) * .003)
         cible = min(1000, gravite)
@@ -138,6 +157,31 @@ def rehabiliter(p, domaine, minutes, qualite):
     return True
 
 
+def sursaturation(tension, azote, pression, charge, duree, tau=60., elimination=120.):
+    """Solution de dN/dt=(Nair-N)/tau et dC/dt=-C/elimination+max(N-P,0)/30000.
+    Intégrale exacte par morceaux (le gradient peut traverser zéro une fois).
+    Les unités de C sont celles du jeu. Sans arrondi ni écrêtage intermédiaire.
+    """
+    if duree < 0 or tau <= 0 or elimination <= 0:
+        raise ValueError("Durée ou constante invalide")
+    a, b = azote-pression, tension-azote
+    finale = azote+b*exp(-duree/tau)
+    debut, fin = 0., duree
+    g0, g1 = tension-pression, finale-pression
+    if g0 <= 0 and g1 <= 0:
+        return finale, charge*exp(-duree/elimination)
+    if g0*g1 < 0 and b:
+        croisement = max(0., min(duree, -tau*log(-a/b)))
+        if g0 > 0:
+            fin = croisement
+        else:
+            debut = croisement
+    k = 1/elimination-1/tau
+    i1 = elimination*(exp((fin-duree)/elimination)-exp((debut-duree)/elimination))
+    i2 = exp(-duree/elimination)*((exp(k*fin)-exp(k*debut))/k if abs(k)>1e-12 else fin-debut)
+    return finale, max(0., charge*exp(-duree/elimination)+(a*i1+b*i2)/30000.)
+
+
 def pression(c, nom, p, pascals, *, minutes=1., azote_pa=None):
     """Pression absolue reçue du moteur, sans refaire sa simulation."""
     from . import sante as SA
@@ -151,11 +195,9 @@ def pression(c, nom, p, pascals, *, minutes=1., azote_pa=None):
         # Un compartiment tissulaire réduit : pression partielle réelle du N2.
         # Indicateur de sursaturation, pas un calculateur de plongée ni un seuil clinique.
         tension = p.get("azote_tissulaire_pa", azote_pa)
-        nouvelle = azote_pa + (tension-azote_pa)*exp(-minutes/60.)
+        nouvelle, charge = sursaturation(tension, azote_pa, pascals, p.get("charge_decompression",0.), minutes)
         p["azote_tissulaire_pa"] = nouvelle
-        gradient = max(0., (tension+nouvelle)/2 - pascals)
-        ancien = p.get("charge_decompression", 0.)
-        p["charge_decompression"] = borne(ancien*exp(-minutes/120.) + gradient/1000*minutes/30.)
+        p["charge_decompression"] = charge
 
 def irradier(p, dose_mgy):
     """Dose absorbée fournie par le milieu, en mGy ; aucune source inventée."""

@@ -10,7 +10,7 @@ def avancer(p, debut, minutes, dort, qualite=1.0, phase_cible=360):
     if minutes < 0:
         raise ValueError("Durée négative")
     qualite = max(0.0, min(1.0, qualite))
-    besoin = max(7., min(9., float(s.setdefault("besoin_heures", 8.))))
+    besoin = max(7., min(9., float(s.setdefault("besoin_heures", p.get("profil_sommeil",{}).get("besoin_heures",8.)))))
     # À chaque minute le besoin s’accumule, pendant le sommeil il est satisfait.
     # 8 h de sommeil de qualité de référence .9 équilibrent 24 h, pas 4,8 h.
     rendement = min(1., qualite/.9)
@@ -23,12 +23,24 @@ def avancer(p, debut, minutes, dort, qualite=1.0, phase_cible=360):
             s["dette"] = min(72.0, max(0.0, s["dette"] + accrual - rendement / 60))
             s["veille"] = 0
             s["continu"] += 1
-            s["inertie"] = min(.3, s["pression"] * .3)
+            # Architecture réduite : état statistique par phase, pas de fausse mesure EEG.
+            cycle = (s["continu"]-1) % 90
+            numero = (s["continu"]-1)//90
+            profond = max(10, 35-5*numero)
+            paradoxal = min(35, 15+4*numero)
+            stade = "N3" if 15 <= cycle < 15+profond else "REM" if cycle >= 90-paradoxal else "N1_N2"
+            s["stade"] = stade
+            stades = s.setdefault("minutes_stades", {})
+            stades[stade] = stades.get(stade,0) + qualite
+            s["inertie"] = min(.3, s["pression"] * (.45 if stade == "N3" else .25))
         else:
             s["pression"] = 1 - (1 - s["pression"]) * exp(-1 / (18.2 * 60))
             s["dette"] = min(72.0, s["dette"] + accrual)
             s["veille"] += 1
+            if s["continu"]:
+                s["reveils"] = s.get("reveils",0)+1
             s["continu"] = 0
+            s["stade"] = "veille"
             s["inertie"] *= exp(-1 / 20)
         s["dernier"] = minute + 1
     return s

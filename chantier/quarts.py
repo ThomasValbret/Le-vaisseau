@@ -1281,7 +1281,10 @@ def avancer(c, minutes=1, pas=1):
     for g in q["gens"].values():
         g["trace"] = []
     while minutes > 0:
-        dt = plan.dt = 1 if pas == 1 or _pressant(c) else min(pas - q["minute"] % pas, minutes, JOUR - q["minute"])
+        # Le pas UI ne doit pas faire disparaître les besoins individuels de Claude.
+        # Plafond sur l’ordonnanceur détaillé, pas sur la vitesse de lecture affichée.
+        limite = min(pas, PAS_GESTES)
+        dt = plan.dt = 1 if limite == 1 or _pressant(c) else min(limite - q["minute"] % limite, minutes, JOUR - q["minute"])
         # La physique précède les gestes : un pas refusé ne laisse pas les quarts avancer seuls.
         from . import bord3d as B3
         B3.avancer(c, dt)
