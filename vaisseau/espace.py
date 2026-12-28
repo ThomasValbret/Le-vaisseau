@@ -328,10 +328,11 @@ class Salve(Mobile):
 class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Escadrille, Combat):
     """Un combat joué seconde par seconde. Les ordres simples de Combat (flanc, radiateurs, drones…) y gardent leur sens."""
 
-    def __init__(self, partie, techno="fusion", ia="militaire", adversaire="chasseur", cyber="aucun", bord=None, noms=None, autres=(), allies=(), neutres=(), cargos=0, **options):
+    def __init__(self, partie, techno="fusion", ia="militaire", adversaire="chasseur", cyber="aucun", bord=None, noms=None, autres=(), allies=(), neutres=(), cargos=0, geometrie=None, **options):
         """bord : voir armes_du_bord. noms : {poste: nom} des officiers nommés. autres : les adversaires qui accompagnent le premier, voir adversaires.py.
         allies, neutres : notre escorte, et ceux qui passaient par là. Chacun est un nom ou un gabarit, voir batiments.py.
-        cargos : ceux que nous protégeons, un nombre ou une liste de gabarits."""
+        cargos : ceux que nous protégeons, un nombre ou une liste de gabarits.
+        geometrie : {distance (km), vitesse (km/s)} de la rencontre, si la carte du système l'a calculée."""
         cargos = ["cargo"] * cargos if isinstance(cargos, int) else list(cargos)
         self._ouvrir_la_liste()
         super().__init__(partie, techno, ia, adversaire if isinstance(adversaire, str) else "chasseur", cyber, cargos=len(cargos), **options)
@@ -343,9 +344,11 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         self._atteintes = {}                         # {personne: famille de l'arme qui vient de la toucher}
         cote = 1 if self._de("cote") % 2 else -1
         passe = CROISEMENT * (600 + self._de("passe") % 800) / 1000
-        v = VITESSE * (850 + self._de("vitesse") % 300) / 1000
+        v, loin = VITESSE * (850 + self._de("vitesse") % 300) / 1000, DEPART
+        if geometrie:
+            v, loin = geometrie["vitesse"], geometrie["distance"]
         self.nous = Mobile(0.0, 0.0, v * .5, 0.0)
-        self._dresser(self._a.gabarit["fiche"], Mobile(sqrt(DEPART ** 2 - passe ** 2), passe * cote, -v * .5, 0.0))
+        self._dresser(self._a.gabarit["fiche"], Mobile(sqrt(loin ** 2 - passe ** 2), passe * cote, -v * .5, 0.0))
         self.pesee = bord.get("pesee")               # les corps et la structure sous l'accélération, voir pesee.py
         self.moteur = bord["acc"] * POUSSEE_COMBAT * self._part("poussee", "manoeuvre") / ECHELLE      # m/s² : ce que les machines savent donner
         self.acc = max(.5, self.moteur if self.pesee else min(bord.get("tolere", 34), POUSSEE_MAX, self.moteur)) / 1000    # km/s²

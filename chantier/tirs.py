@@ -29,6 +29,7 @@ from . import carte as CA
 from . import chantier_naval as CN
 from . import fautes as F
 from . import histoire as H
+from . import identite as ID
 from . import munitions as MU
 from .transferts import UA, joindre, norme, propager
 from .vaisseau import SEUIL_MARCHE, Interdit
@@ -257,13 +258,10 @@ def lancer(c, id_, facon, nombre=1, modele=None):
         raise Interdit("Ce missile ne peut pas l'atteindre ainsi. Tapez : tirs viser " + id_ + ".")
     trafic.inscrire(c.societe, c.monde, n)       # un vaisseau de ligne courte n'était pas au registre : il y entre, puisqu'il va lui arriver quelque chose
     c.vie["numero_tir"] = c.vie.get("numero_tir", 0) + 1
-    calcul, suivi = erreurs(c)
-    p, _ = nous(c)
-    t = {"id": f"t{c.vie['numero_tir']}", "cible": n["id"], "nom": n["nom"], "modele": nom, "nombre": nombre, "facon": facon, "jour": c.jour, "arrive": c.jour + s["jours"], "p": list(p), "v": list(s["depart"]), "reste": s["reste"], "fixe": c.jour,
-         "calcul": calcul, "suivi": suivi, "approche": s["approche"], "vue": _nez(m), "furtif": m.objet.valeurs.get("furtif", 0), "degats": m.objet.valeurs["degats"], "tetes": m.tetes, "alerte": False, "signe": False}
+    t = salve(f"t{c.vie['numero_tir']}", nom, m, nombre, facon, s, c.jour, nous(c)[0], erreurs(c), cible=n["id"], nom=ID.nom(c, n))
     _debiter(c, cle, nombre)
     c.vie["tirs"] = [*en_route(c), t]
-    texte = f"Tir {t['id']} : {nombre} × {nom.lower()} vers {n['nom']}, {FACONS[facon]}. Impact attendu dans {_jours(s['jours'])}."
+    texte = f"Tir {t['id']} : {nombre} × {nom.lower()} vers {ID.nom(c, n)}, {FACONS[facon]}. Impact attendu dans {_jours(s['jours'])}."
     c.noter(texte)
     if facon != "froid":        # l'éclair trahit aussi celui qui tire
         _reperer(c, t, n, ECLAIR, "l'allumage", True)
@@ -338,11 +336,11 @@ def corriger(c, id_):
         raise Interdit("Nos transmissions sont muettes.")
     if t["fixe"] == c.jour:
         raise Interdit("Rien n'a encore eu le temps de dériver.")
-    n = _navire(c, t["cible"])
+    _navire(c, t["cible"])                   # il faut encore savoir où elle est
     cout = recaler(t, c.jour, erreurs(c))
     if not t["alerte"] and _hasard(c, t, "liaison") < ENTENDU[par]:
         t["alerte"], t["signe"] = c.jour, True
-    texte = f"Salve {t['id']} remise sur sa route pour {_kms(cout)}, par {'un faisceau étroit' if par == 'faisceau' else 'radio'}. " + (f"{n['nom']} change de cap : on nous a entendus." if t["alerte"] == c.jour else "Rien ne dit qu'on nous ait entendus.")
+    texte = f"Salve {t['id']} remise sur sa route pour {_kms(cout)}, par {'un faisceau étroit' if par == 'faisceau' else 'radio'}. " + (f"{t['nom']} change de cap : on nous a entendus." if t["alerte"] == c.jour else "Rien ne dit qu'on nous ait entendus.")
     c.noter(texte)
     return texte
 
@@ -428,7 +426,7 @@ def _arriver(c, t, n):
     elif detruit:                      # un voyage d'une vieille sauvegarde
         c.societe["navires"] = [x for x in c.societe["navires"] if x["id"] != n["id"]]
     B.fait(c.societe, c.monde, "frappe", n["vers"], f"{n['nom']} ({genre}) {'est perdu corps et biens' if detruit else 'arrive criblé'}, frappé par {'un missile venu' if touches == 1 else 'des missiles venus'} de très loin")
-    _finir(c, t, f"Salve {t['id']} : {touches} missile{'s' if touches > 1 else ''} au but, à {t['approche']:.0f} km/s. {n['nom']} est {'détruit' if detruit else 'touché, mais il tient sa route'}.")
+    _finir(c, t, f"Salve {t['id']} : {touches} missile{'s' if touches > 1 else ''} au but, à {t['approche']:.0f} km/s. {t['nom']} est {'détruit' if detruit else 'touché, mais il tient sa route'}.")
     from . import tirs_recus as TR
     riposte = TR.nous_a_vises(c, n.get("coque"))        # on lui rend la pareille : cela se reproche bien moins
     f = F.commettre(c, "arme", GRAVITE[n["genre"]] * (1 if detruit else 0.6) * (0.3 if riposte else 1), f"avoir tiré de très loin sur {n['nom']} ({genre})", envers=n["proprio"], preuve=60 if t["signe"] else 15)
@@ -458,7 +456,7 @@ def _pct(p):
 def viser(c, id_, modele=None):
     n, cle = _navire(c, id_), _modele(c, modele)
     nom, m, soute = modeles(c)[cle]
-    lignes = [f"{n['nom']} ({N.GENRES[n['genre']]}), avec {nom.lower()} : {soute} en soute, {_kms(m.reserve)} de réserve, {m.veille} jours de veille."]
+    lignes = [f"{ID.nom(c, n)} ({N.GENRES[n['genre']] if ID.connu(c, n) else 'vaisseau inconnu'}), avec {nom.lower()} : {soute} en soute, {_kms(m.reserve)} de réserve, {m.veille} jours de veille."]
     x = facons(c, n, m)
     for k, s in x.items():
         lignes.append(f"  {k} : impact dans {_jours(s['jours'])}, {_kms(s['elan'])} au départ, {_kms(s['reste'])} pour la suite, erreur de {_km(s['sigma'])} sans correction, {_pct(s['chance'])} de toucher ainsi.")

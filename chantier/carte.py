@@ -7,6 +7,7 @@ Unités astronomiques, Soleil en (0, 0, 0), z au nord du plan de l'orbite terres
 from math import dist, hypot, sqrt
 
 from societe import coques as Q
+from societe import guet as G
 from societe import navires as N
 from societe import orbites as R
 from societe import reseau as SO
@@ -20,14 +21,14 @@ from . import chantier_naval as CN
 from . import contenu as C
 from . import detours as DT
 from . import histoire as H
+from . import identite as ID
 from . import navigation as NAV
 from . import propulsions as PR
 from . import travaux as T
 from .transferts import UA
 from .vaisseau import Interdit
 
-OEIL, CAPTEUR, PORT = 0.02, 0.06, 0.05  # ua : ce que l'on voit sans rien, par capteur, et en plus à quai
-AMI = 25                                # contact à partir duquel on nous confie où sont les patrouilles
+PORT = 0.05                             # ua : ce que l'on voit de plus loin, à quai
 KM_S = R.UA_KM / 86400                  # une ua par jour, en km/s
 
 
@@ -40,7 +41,7 @@ def _xyz(p):
 
 
 def portee(c):
-    return round(OEIL + CAPTEUR * c.vaisseau.nombre("capteur") + (0 if c.mission else PORT), 3)
+    return round(G.zones(c.vaisseau.nombre("capteur"))["passive"] + (0 if c.mission else PORT), 3)
 
 
 # --- Nous --------------------------------------------------------------------------------
@@ -119,13 +120,18 @@ def _parole(c, o):
     return round(100 * (0.5 + c.societe["orgs"][o]["franchise"] / 200) * SO._doute(c.monde))
 
 
-def _vu(c, n, quand, nous, oeil):
-    """Ce que l'on sait d'un navire, ou None."""
+def _vu(c, n, quand, nous, oeil, radar=0.0, suivi=None, connu=lambda n: True):
+    """Ce que l'on sait d'un navire, ou None. suivi : celui qui vient sur nous, que l'on ne lâche plus des yeux une fois repéré. connu : savons-nous qui est ce navire ?"""
     s = c.societe
     vrai = N.situer(n, quand)
-    vu = "capteurs" if dist(vrai, nous) <= oeil else "allié" if n["genre"] in N.DISCRETS and T.contact(c, n["proprio"]) >= AMI else "transpondeur" if n["genre"] not in N.DISCRETS else None
+    q = Q.coque(s, n)
+    vu = "capteurs" if n["id"] == suivi or dist(vrai, nous) <= G.porte({"passive": oeil, "active": radar}, G.montre_de(q) if q else (1.0, 1.0)) else "allié" if n["genre"] in N.DISCRETS and T.contact(c, n["proprio"]) >= ID.AMI else "transpondeur" if n["genre"] not in N.DISCRETS else None
     if vu is None:
         return None
+    if vu == "capteurs" and not connu(n):      # un écho : sa place et son élan, rien d'autre
+        loin, va = dist(vrai, nous), [(b - a) * 100 for a, b in zip(vrai, N.situer(n, quand + 0.01 / H.MOIS))]
+        return {"id": n["id"], "nom": ID.echo(n["id"]), "genre": "inconnu", "proprio": None, "charge": None, "de": None, "vers": None, "trajet": None, "trace": [list(vrai), [a + 5 * v for a, v in zip(vrai, va)]], "nom_genre": "vaisseau inconnu", "nom_proprio": None, **_xyz(vrai),
+                "vitesse": round(hypot(*va) * KM_S, 1), "distance": round(loin, 4), "delai": round(minutes(loin), 2), "depart": None, "arrivee": None, "vu": vu, "fiabilite": 95, "douteux": False}
     dit = n
     if n["clandestin"] and vu != "capteurs":  # il déclare un autre port, et l'on calcule sa place d'après cela
         dit = {**n, "vers": n["annonce"], "trace": [list(x) for x in R.tracer(R.position(s, n["de"], n["depart"]), R.position(s, n["annonce"], n["arrivee"]))[1]], "elans": [n["elans"][0], R.vitesse(s, n["annonce"], n["arrivee"])]}
@@ -142,8 +148,11 @@ def carte(c, dans=0):
     s, quand, corps = c.societe, R.mois_du_jour(c.societe, c.jour + dans), generer(c.societe["graine"])
     places = {k: R.position(s, k, quand) for k in corps}
     bord, oeil = _bord(c, dans), portee(c)
+    radar = G.zones(c.vaisseau.nombre("capteur"), c.vie.get("presence") == "eclaire")["active"]
     nous = bord["x"], bord["y"], bord["z"]
-    vus = [_vu(c, n, quand, nous, oeil) for n in TR.en_route(s, c.monde, quand)]
+    p = c.vie.get("poursuite")
+    suivi = p["navire"] if p and p["vu"] else None
+    vus = [_vu(c, n, quand, nous, oeil, radar, suivi, lambda n: ID.connu(c, n)) for n in TR.en_route(s, c.monde, quand)]
     return {
         "date": f"{int(quand % 1 * H.MOIS + 1e-6) + 1} {H.date(int(quand))}", "jour": c.jour + dans,
         "astres": [{"id": k, "nom": x.nom, "genre": x.genre, "region": x.region, "rayon": x.rayon, **_xyz(places[k]), "parent": R.parent(k), "orbite": R.orbite(x), "sonde": bool(s["astres"][k]["annonce"]), "gisements": dict(s["astres"][k]["annonce"])} for k, x in corps.items()],
@@ -171,7 +180,7 @@ def ecran(c):
     if courts:
         lignes.append("  Sur les lignes courtes : " + ", ".join(f"{k} {n}" for k, n in sorted(courts.items())) + ". Le détail : trafic.")
     for n in proches[:14]:
-        lignes.append(f"  {n['nom']:20} {n['nom_genre']:20} {n['distance']:5.2f} ua  {n['vitesse']:4.0f} km/s  {n['trajet']}, {n['charge'] or 'rien de déclaré'}  [{n['vu']}, {n['fiabilite']} %{', transpondeur menteur' if n['douteux'] else ''}]")
+        lignes.append(f"  {n['nom']:20} {n['nom_genre']:20} {n['distance']:5.2f} ua  {n['vitesse']:4.0f} km/s  {n['trajet'] or 'route inconnue'}, {n['charge'] or 'rien de déclaré'}  [{n['vu']}, {n['fiabilite']} %{', transpondeur menteur' if n['douteux'] else ''}]")
     return "\n".join(lignes)
 
 
@@ -194,8 +203,11 @@ def dossier(c, nom):
     lignes = [f"{x['nom']}, {x['nom_genre']}, {x['nom_proprio']}. {x['trajet']}, à {x['distance']:.2f} ua. {H.maj(x['charge'] or 'rien de déclaré')}."]
     if not q:
         return "\n".join([*lignes, "On ne sait rien de plus de ce vaisseau."])
-    lignes.append(f"Construit en {H.date(q['ne']).split()[-1]}, port d'attache : {q['chantier']}." + (f" Dernier passage au chantier : {H.date(q['refonte'])}." if q["refonte"] > q["ne"] else ""))
-    lignes += ["CE QUE L'ON RACONTE", *([f"  {H.date(mois)} : il {phrase}" for mois, phrase in Q.raconter(s, q, x["vu"] == "allié")] or ["  Rien. C'est parfois bon signe."])]
+    if x["genre"] == "inconnu":
+        lignes = [f"{x['nom']}, à {x['distance']:.2f} ua. Personne à bord ne sait encore qui c'est."]
+    else:
+        lignes.append(f"Construit en {H.date(q['ne']).split()[-1]}, port d'attache : {q['chantier']}." + (f" Dernier passage au chantier : {H.date(q['refonte'])}." if q["refonte"] > q["ne"] else ""))
+        lignes += ["CE QUE L'ON RACONTE", *([f"  {H.date(mois)} : il {phrase}" for mois, phrase in Q.raconter(s, q, x["vu"] == "allié")] or ["  Rien. C'est parfois bon signe."])]
     if x["vu"] != "capteurs":
         return "\n".join([*lignes, "Trop loin pour juger de ce qu'il porte."])
     if ecoute := TR.ecoute(s, q, voyage, oreille(c)):

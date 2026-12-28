@@ -21,6 +21,7 @@ from chantier import cameras as CAM
 from chantier import carte as CA
 from chantier import tirs as TI
 from chantier import tirs_recus as TR
+from chantier import approches as AP
 from chantier import contenu as C
 from chantier import detours as DT
 from chantier import dossiers as D
@@ -179,7 +180,10 @@ class Jeu:
         avant = ondes.ouvertes(self.c)
         self.evenements = Q.avancer(self.c, n, 1 if n <= 30 else 10 if n <= 120 else Q.PAS_MAX)   # de près, à la minute ; en voyage, par pas
         self.evenements += ondes.nouvelles(self.c, avant)
-        q = self.c.vie["quarts"]
+        q, la = self.c.vie["quarts"], self.c.vie.pop("rencontre", None)
+        if la and self.c.mission:
+            self.evenements.append({"type": "combat", "texte": "On nous tire dessus." if la["surprise"] else "Un vaisseau coupe notre route.", "qui": None, "case": None, "pause": True})
+            return self._lancer(lambda lire, ecrire: rencontrer(self.c, la, lire, ecrire))
         if q.get("rencontre") and (self.c.jour >= q["rencontre"][1] or not q["voyage"]):
             adversaire, _, *avec = q.pop("rencontre")
             if self.c.mission:
@@ -572,7 +576,7 @@ class Jeu:
             r["radio"] = ondes.radio(c, self.onde)
         if self.ciel is not None:
             dans = self.ciel + q["minute"] / Q.JOUR
-            r["carte"] = {**CA.carte(c, dans), "tirs": TI.vue(c, dans), "recus": TR.vue(c, dans)}
+            r["carte"] = {**CA.carte(c, dans), "tirs": TI.vue(c, dans), "recus": TR.vue(c, dans), "approches": AP.vue(c)}
         if self.dessin:
             d = c.exporter()
             sues, titres = espace.connues(d), SA.titres(c.societe, SA.BORD)

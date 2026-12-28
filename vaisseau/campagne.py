@@ -5,6 +5,7 @@ from chantier import liaisons as CO
 from chantier import contenu as C
 from chantier import detours as DT
 from chantier import fautes as FA
+from chantier import identite as ID
 from chantier import psyche as PSY
 from chantier import tenues as TENUES
 from chantier import sante as SANTE
@@ -26,7 +27,7 @@ from societe import habitats as HAB
 from .abordage import BUTS, Abordage, jouer_abordage
 from .assaut import mener
 from .batiments import gabarit
-from .combat import Combat, jouer_combat, rencontre
+from .combat import Combat, jouer_combat
 from .escadrille import embarques
 from .espace import Bataille, armes_du_bord
 from .missiles import apres_combat
@@ -35,7 +36,7 @@ from .moteur import ECHELLE, clamp
 from .objectifs import INTERCEPTEUR, OBJECTIFS, SCENES, conclure, conclure_assaut, conclure_scene, renfort
 from .pesee import Pesee
 from .sauvegarde import DRONE, TUILE_DU_MODULE, equiper, est_du_module
-from .rencontres import face_a, passant, pilleur, solder, vis_a_vis
+from .rencontres import face_a, montrer, passant, pilleur, solder, vis_a_vis
 from .section import PAR_ARMURERIE, ROBOT
 
 FORCE_IMPACT = 700      # choc d'un missile sur la coque ; moitié pour les tuiles voisines
@@ -46,25 +47,6 @@ CAPTEURS = ((60, "reseau"), (20, "fusion"))
 IAS_DE_BORD = ((60, "militaire"), (10, "fret"))
 ISSUES = {"rupture": "l'adversaire renonce", "detruit": "l'adversaire est détruit", "retourne": "l'adversaire est pris à distance",
           "croisement": "les trajectoires s'écartent", "treve": "cessez-le-feu", "reddition": "vous vous rendez", "perdu": "le vaisseau est désemparé"}
-
-
-def tension(c):
-    """Conflits, de 0 à 100, d'après l'hostilité moyenne entre les factions. Le monde de départ est vers 5."""
-    h = c.monde["hostilite"].values()
-    return max(0, min(100, round((sum(h) / len(h) - 30) * 1.5)))
-
-
-def croiser(c):
-    """Adversaire rencontré pendant ce trajet, ou None. Jamais au premier voyage."""
-    if not c.acte and not c.courriers:
-        return None
-    return rencontre(tirage(c.graine, "combat", c.jour, c.acte, c.courriers) % 1000, tension(c))
-
-
-def accompagnes(c, adversaire):
-    """Ceux qui suivent un adversaire croisé en route : rares en paix, un sur quatre vient à deux en guerre ouverte."""
-    n = tirage(c.graine, "suite", c.jour, adversaire) % 100
-    return [adversaire] if n < tension(c) / 4 else ["suiveur"] if n < tension(c) else []
 
 
 def engager(c, adversaire, lire=None, **mission):
@@ -79,6 +61,7 @@ def engager(c, adversaire, lire=None, **mission):
         autres = (*autres, *["suiveur"] * mission.pop("renfort", 0))
     else:
         mission.pop("neutres", ())
+        mission.pop("geometrie", None)
         mission["renfort"] = max(0, mission.get("renfort", 0) + len(autres) - len(mission.pop("allies", ())))
     p, options, _ = equiper(c.exporter())
     p.graine = f"{c.graine}|{c.jour}"
@@ -536,12 +519,6 @@ def objectif(c, ligne):
     return choix if choix and not obstacle and choix.get("combat") in (*OBJECTIFS, *SCENES) else None
 
 
-def _promise(c):
-    """La mission qui attend au départ contient déjà un combat : la route n'en ajoute pas un autre."""
-    m = c.mission_suivante()  # les étapes d'une dépêche ne s'écrivent qu'au départ
-    return m.get("type") in ("depeche", "personnalite", "evenement") or any("combat" in x for e in m["etapes"] for x in e["choix"])
-
-
 def _livrer(c, combat, lire, ecrire):
     if hasattr(lire, "bataille"):
         lire.bataille(combat)
@@ -550,20 +527,37 @@ def _livrer(c, combat, lire, ecrire):
     ecrire("\nCE QUI RESTE\n  " + "\n  ".join(appliquer(c, combat)) + "\n")
 
 
+def _nommer(c, la):
+    """Le combat fini, sa coque a été vue d'assez près pour que l'on sache qui c'était. Ses raisons, seulement si elles sont publiques."""
+    q, raison = c.societe["coques"][la["coque"]], ID.pourquoi(la["sorte"], la["raison"])
+    ID.reconnus(c)[la["coque"]] = c.jour
+    c.noter(f"Nos officiers ont reconnu la coque de celui qui nous a attaqués : {q['nom']}, {O.org(c.societe, q['proprio']).nom}. " + (f"Sans doute parce que : {raison}." if raison else "Nous ne savons pas pourquoi il s'en est pris à nous."))
+
+
 def rencontrer(c, adversaire, lire=input, ecrire=print, avec=None):
-    """Un combat en route, et ce qu'il laisse. adversaire : corsaire ou chasseur ; un vrai vaisseau du monde en tient le rôle, voir rencontres.py.
+    """Un combat en route, et ce qu'il laisse. adversaire : ce qu'a écrit chantier/approches.py, {coque, autres, surprise, geometrie}. Ils étaient déjà là, et viennent
+    d'un endroit précis. Pour une scène d'essai seulement, « corsaire » ou « chasseur » : le registre en désigne un.
     avec : {"allies": …, "neutres": …}, ceux qui sont là aussi, voir engager."""
-    lui, autres = gabarit(face_a(c, adversaire)), accompagnes(c, adversaire)
-    ecrire(f"En route, un vaisseau coupe votre trajectoire : un {lui['nom']}, {lui['texte']}.")
-    double = autres == [adversaire]
-    if double:
-        autres = [face_a(c, adversaire, (lui["cle"],))]
+    avec, vu = dict(avec or {}), True
+    if isinstance(adversaire, dict):
+        lui, autres = gabarit(montrer(c, adversaire["coque"])), [montrer(c, k) for k in adversaire["autres"]]
+        avec["geometrie"], vu = adversaire["geometrie"], not adversaire["surprise"]
+        if not adversaire["connu"]:            # un écho : ni son nom, ni son métier ne sont écrits dessus
+            lui, *autres = [{**x, "nom": "vaisseau inconnu", "texte": "personne à bord ne sait à qui il est"} for x in (lui, *autres)]
+    else:
+        lui, autres = gabarit(face_a(c, adversaire)), []
+    ecrire(f"En route, un vaisseau coupe votre trajectoire : un {lui['nom']}, {lui['texte']}." if vu else f"Un {lui['nom']} tire sur vous. Personne ne l'avait vu venir : {lui['texte']}.")
     if autres:
-        ecrire("Il n'est pas seul : " + ("un autre le suit de près." if double else "un petit engin sans équipage l'accompagne."))
-    if avec and avec.get("allies"):
+        ecrire("Il n'est pas seul : " + ("un autre le suit de près." if len(autres) == 1 else f"{len(autres)} autres le suivent de près."))
+    if avec.get("allies"):
         ecrire("Votre escorte est là aussi. Sur les écrans, chaque écho n'est qu'une lettre : à vous de savoir qui est qui.")
-    combat = engager(c, lui, lire, autres=autres, **(avec or {}))
+    if vu and isinstance(adversaire, dict):
+        devine = ID.pourquoi(adversaire["sorte"], adversaire["raison"]) if adversaire["connu"] else None
+        ecrire(f"Pourquoi nous ? Sans doute parce que : {devine}." if devine else "Pourquoi nous ? Personne ne le sait.")
+    combat = engager(c, lui, lire, autres=autres, **avec)
     _livrer(c, combat, lire, ecrire)
+    if isinstance(adversaire, dict) and not adversaire["connu"] and combat.fin != "perdu":
+        _nommer(c, adversaire)
     if combat.fin == "perdu" and pilleur(c, lui):  # une patrouille ne prend rien, un vaisseau de course vit de ses prises
         ecrire(f"Le {lui['nom']} revient, et s'amarre.")
         _livrer_abordage(c, "prendre", 0, lire, ecrire)
@@ -593,15 +587,9 @@ def tour(c, ligne, lire=input, ecrire=print):
                    else "\nVotre escorte en occupe une partie. Le reste est pour vous.") if escorte and (force or getattr(combat, "mele", False)) else ""))
         _livrer(c, combat, lire, ecrire)
         conclure(choix, combat, m["niveau"])
-    a_quai = c.mission is None
-    adversaire = croiser(c) if a_quai and ligne.split()[:1] and ligne.split()[0].lower() == "partir" and not _promise(c) else None
-    fait = len(c.journal)
     c, texte, continuer = executer(c, ligne)
-    if adversaire and any(t.startswith("Départ de") for _, t in c.journal[fait:]):
-        if "quarts" in c.vie:  # le voyage dure vraiment : la rencontre attend son heure, voir rencontrer()
-            c.vie["quarts"]["rencontre"] = [adversaire, c.jour + (c.vie["quarts"].get("voyage") or {"jours": 0})["jours"] // 2]
-        else:
-            rencontrer(c, adversaire, lire, ecrire)
+    if "quarts" not in c.vie and (la := c.vie.pop("rencontre", None)):     # au jour le jour, c'est jeu.py qui l'annonce
+        rencontrer(c, la, lire, ecrire)
     ecrire(texte)
     return c, continuer
 

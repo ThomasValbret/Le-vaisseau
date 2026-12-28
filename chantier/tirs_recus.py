@@ -3,13 +3,13 @@
 Ici, seulement ce qui change quand la cible, c'est nous : qui tire et pourquoi, ce que nous en voyons, ce que nous pouvons faire, et l'impact.
 
 - Celui qui tire est un vaisseau du registre (societe/coques.py). Il porte les missiles que son port sait faire, et ce qu'il tire lui manque ensuite.
-- Il lui faut une raison : ce que l'on a fait aux siens, une guerre avec son camp, ou le métier de prendre.
-- Il doit nous situer. Notre transpondeur le fait pour lui, tant que nous naviguons au grand jour.
+- Il lui faut une raison, tirée de l'état du monde : voir motifs.py. Elle suit la salve, mais nous l'ignorons, comme le nom du tireur, tant que rien ne nous l'apprend : voir identite.py.
+- Il doit nous avoir remarqués et reconnus, puis décider : tout cela est dans approches.py, qui appelle ce fichier.
 - Pour corriger sa salve, il doit être encore là, et sa liaison peut s'entendre chez nous aussi.
 
 Tout tient dans c.vie["recus"], comme c.vie["tirs"]. Une salve que personne n'a vue n'est montrée nulle part.
 """
-from math import dist, exp, log
+from math import dist, exp, inf, log
 from random import Random
 
 from objets.catalogue import OBJETS
@@ -19,22 +19,18 @@ from societe import coques as Q
 from societe import habitats as B
 from societe import navires as N
 from societe import orbites as R
-from societe.catalogue import FACTION, org
 
-from . import allegeance as A
 from . import carte as CA
 from . import chantier_naval as CN
 from . import detours as DT
-from . import fautes as F
+from . import identite as ID
+from . import motifs as MO
 from . import munitions as MU
 from . import propulsions as PR
 from . import tirs as TI
 from .transferts import UA
 from .vaisseau import Interdit
 
-# Chances par jour qu'un vaisseau qui nous situe prenne la décision, selon sa raison. Encore faut-il qu'un de ses missiles puisse nous atteindre.
-ENVIE = {"riposte": 0.5, "guerre": 0.3, "proie": 0.1}
-DIRE = {"riposte": "il venge les siens", "guerre": "son camp est en guerre avec nous", "proie": "il vit de ce qu'il désempare"}
 VAUT = 0.25              # chance par missile, corrections comprises, sous laquelle on garde ses missiles
 REPIT = 60               # jours sans autre salve lointaine contre nous
 IMPACT = 3.5             # choc sur la coque par point de dégâts : 200 points font 700, comme dans vaisseau/campagne.py
@@ -61,24 +57,6 @@ def nous_a_vises(c, coque):
 
 
 # --- Celui qui tire -------------------------------------------------------------------------------------
-def au_grand_jour(c):
-    """Notre transpondeur dit-il où nous sommes ? Un pirate et un vaisseau sans pavillon coupent le leur."""
-    return c.allegeance["statut"] not in ("pirate", "libre")
-
-
-def raison(c, q):
-    """« riposte », « guerre », « proie », ou None s'il n'a rien contre nous."""
-    if q["proprio"] not in c.societe["orgs"]:
-        return None
-    if any(f["envers"] == q["proprio"] and f["sue"] is not None and f["sorte"] in ("arme", "tir_neutre", "violence") and c.jour - f["jour"] < 720 for f in F.etat(c)["fautes"]):
-        return "riposte"
-    if not A.hostile(c, q):
-        return None
-    if q["metier"] == "rodeur":
-        return "proie"
-    return "guerre" if c.relations.get(FACTION.get(org(c.societe, q["proprio"]).lieu), 0) <= A.RANCUNE else None
-
-
 class Tireur:
     """Un vaisseau du monde, dessiné une fois, avec ce qu'il faut pour tirer : les fonctions sont celles de notre bord."""
     def __init__(self, c, q):
@@ -129,34 +107,18 @@ def etudier(c, n, x):
     return (nom, m, k, s, p) if p >= VAUT else None
 
 
-def _nous_situe(c, n, capteurs):
-    return au_grand_jour(c) or dist(TI.nous(c)[0], TI.cible(c, n, c.jour)[0]) / UA <= CA.OEIL + CA.CAPTEUR * capteurs
-
-
-def _decider(c):
-    """Quelqu'un, quelque part, choisit-il ce jour pour tirer ?"""
-    if en_route(c) or c.jour - c.vie.get("dernier_recu", -REPIT) < REPIT:
-        return
-    if not {"de", "vers"} <= c.mission["contenu"].keys():       # un voyage sans ports n'a pas de place sur la carte : personne ne peut le viser
-        return
-    for n in N.en_route(c.societe, R.mois_du_jour(c.societe, c.jour)):
-        q = Q.coque(c.societe, n) if n["genre"] in N.DISCRETS else None
-        pourquoi = q and raison(c, q)
-        if not pourquoi or Random(f"{c.graine}|envie|{q['id']}|{c.jour}").random() >= ENVIE[pourquoi]:
-            continue
-        x = Tireur(c, q)
-        if min(x.tubes, x.missiles) < 1 or not _nous_situe(c, n, x.capteurs):
-            continue
-        if trouve := etudier(c, n, x):
-            return tirer(c, n, q, x, pourquoi, *trouve[:4])
+def _nous_situe(c, n, q):
+    """Nous a-t-il encore sous les yeux ? Voir approches.py."""
+    from . import approches as AP
+    return AP.remarquer(c, n, q, AP._montre(c)) is not None
 
 
 def tirer(c, n, q, x, pourquoi, nom, m, facon, s):
     """La salve part. Un pilleur ménage sa prise ; les autres tirent pour tuer."""
-    nombre = max(1, min(x.tubes, x.missiles, 1 + Q.axe(q, "militarisation") // (60 if pourquoi == "proie" else 30)))
+    nombre = max(1, min(x.tubes, x.missiles, 1 + Q.axe(q, "militarisation") // (60 if pourquoi[0] in MO.PRENDRE else 30)))
     CN.tirer(q, nombre)
     c.vie["numero_recu"] = c.vie.get("numero_recu", 0) + 1
-    t = TI.salve(f"r{c.vie['numero_recu']}", nom, m, nombre, facon, s, c.jour, TI.cible(c, n, c.jour)[0], x.erreur, tireur=q["id"], nom=n["nom"], raison=pourquoi, reperee=False, esquive=0.0)
+    t = TI.salve(f"r{c.vie['numero_recu']}", nom, m, nombre, facon, s, c.jour, TI.cible(c, n, c.jour)[0], x.erreur, tireur=q["id"], navire=n["id"], nom=n["nom"], proprio=q["proprio"], sorte=pourquoi[0], raison=pourquoi[1], reperee=False, esquive=0.0)
     c.vie["recus"], c.vie["dernier_recu"] = [*en_route(c), t], c.jour
     if facon != "froid" and _voir(c, t, TI.ECLAIR, "l'allumage", _ici(c)):
         _alarme(c, t, "un moteur s'est allumé au loin", qui=True)
@@ -178,8 +140,9 @@ def _alarme(c, t, comment, qui=False):
     t["reperee"], t["signe"] = t["reperee"] or c.jour, t["signe"] or qui
     if t["signe"]:
         c.vie["agresseurs"] = sorted({*c.vie.get("agresseurs", ()), t["tireur"]})
+    nom, raison = ID.tireur(c, t)
     c.noter(f"SALVE EN APPROCHE ({t['id']}) : {comment}. {t['nombre']} missile{'s' if t['nombre'] > 1 else ''}, impact dans {TI._jours(max(0.04, t['arrive'] - c.jour))}"
-            + (f", tirés par {t['nom']} : {DIRE[t['raison']]}" if t["signe"] else ", tireur inconnu") + f". Tapez : tirs esquiver {t['id']}, ou tirs intercepter {t['id']}.")
+            + (f", partis de {nom}" + (f". Sans doute parce que : {raison}" if raison else f" ; {ID.IGNORE}") if nom else ", tireur inconnu") + f". Tapez : tirs esquiver {t['id']}, ou tirs intercepter {t['id']}.")
     c.vie["alarme_salve"] = c.journal[-1][1]
     if "quarts" not in c.vie:            # personne ne peut nous arrêter en route : le pilote fait son métier
         try:
@@ -211,7 +174,6 @@ def jour(c):
         _recaler(c, t)
         if not t["reperee"] and _guetter(c, t):
             _alarme(c, t, "nos capteurs suivent des points froids qui ne dévient pas")
-    _decider(c)
 
 
 def _recaler(c, t):
@@ -219,11 +181,11 @@ def _recaler(c, t):
     reste = t["arrive"] - c.jour
     if reste > TI.DERNIERS or c.jour - t["fixe"] < 1:
         return
-    q, n = c.societe.get("coques", {}).get(t["tireur"]), Q.voyage(c.societe, t["tireur"])
+    q, n = c.societe.get("coques", {}).get(t["tireur"]), N.voyage(c.societe, t["tireur"])
     if not q or q.get("fin") or not n:             # au port ou disparu, il ne guide plus rien
         return
     x = Tireur(c, q)
-    if not x.liaison or x.liaison == "radio" and reste > 1.5 or not _nous_situe(c, n, x.capteurs):
+    if not x.liaison or x.liaison == "radio" and reste > 1.5 or not _nous_situe(c, n, q):
         return
     try:
         TI.recaler(t, c.jour, x.erreur)
@@ -265,7 +227,8 @@ def _arriver(c, t):
     if not touches:
         c.noter(f"Salve {t['id']} : {viennent} missile{'s' if viennent > 1 else ''} sur nous, tous arrêtés par notre défense.")
         return
-    d_ou = f"{t['nom']} : {DIRE[t['raison']]}" if t["signe"] else "un tireur que nous n'avons pas vu" + (f". Les débris sortent d'un chantier : {q['chantier']}" if q else "")
+    nom, raison = ID.tireur(c, t)
+    d_ou = nom + (f". Sans doute parce que : {raison}" if raison else f" ; {ID.IGNORE}") if nom else "un tireur que nous n'avons pas vu" + (f". Les débris sortent d'un chantier : {q['chantier']}" if q else "")
     c.noter(f"Frappés par {touches} missile{'s' if touches > 1 else ''} venu{'s' if touches > 1 else ''} de très loin, à {t['approche']:.0f} km/s" + ("" if t["reperee"] else ", sans que personne ne les ait vus venir") + f". Tiré par {d_ou}.")
     c.vie["alarme_salve"] = c.journal[-1][1]
     for i in range(touches):
@@ -292,22 +255,34 @@ def _ergols(c, sorte):
     return PR.reste(c).get(sorte, 0) if c.mission.get("plan") else c.vaisseau.carburants().get(sorte, 0)
 
 
-def prix_esquive(c, t):
-    """(m/s de côté, ergol, tonnes) : l'écart qu'il faut dans le temps qui reste, ou ce qui s'en approche le plus, par le moteur le plus sobre. Tonnes comptées aller et retour."""
-    reste = max(0.04, t["arrive"] - c.jour) * TI.JOUR
-    m, voulu, choix = PR.masse(c), min(VIF, LARGE * 1000 / reste), []
+def prix_ecart(c, reste, voulu, part=PART):
+    """(m/s de côté, ergol, tonnes) : l'élan voulu, pris dans les `reste` secondes, ou ce qui s'en approche le plus, par le moteur le plus sobre. Tonnes comptées aller et retour."""
+    m, choix = PR.masse(c), []
     for k in PR.moteurs(c.vaisseau):
         x = PR.caracteristiques(c, k)
         if not x["tonnes"] or not x["poussee"] or not x["carburant"] or not x["ejection"]:
             continue
-        jet, dispo = x["ejection"] * 1000, PART * _ergols(c, x["carburant"])
+        jet, dispo = x["ejection"] * 1000, part * _ergols(c, x["carburant"])
         dv = min(voulu, x["poussee"] / m * min(reste / 2, x["duree"] * 3600), -jet * log(max(1e-9, 1 - min(dispo / 2 / m, 0.9))))
         if dv >= 1:
-            choix.append((-round(dv / voulu, 2), 2 * m * (1 - exp(-dv / jet)), dv, x["carburant"]))
+            choix.append((-round(dv / voulu, 2) if voulu < inf else -dv, 2 * m * (1 - exp(-dv / jet)), dv, x["carburant"]))
     if not choix:
         raise Interdit("Plus de moteur ou plus d'ergols : nous ne pouvons pas nous écarter.")
     _, tonnes, dv, ergol = min(choix)
     return dv, ergol, round(tonnes, 1)
+
+
+def prix_esquive(c, t):
+    reste = max(0.04, t["arrive"] - c.jour) * TI.JOUR
+    return prix_ecart(c, reste, min(VIF, LARGE * 1000 / reste))
+
+
+def bruler(c, ergol, tonnes):
+    sim = getattr(c, "bord3d", None)
+    if sim is not None:
+        sim.vol.ergols[ergol] = max(0.0, sim.vol.ergols.get(ergol, 0.0) - tonnes * 1000)
+    brule = c.mission.setdefault("brule", {})
+    brule[ergol] = round(brule.get(ergol, 0) + tonnes, 3)
 
 
 def esquiver(c, id_):
@@ -316,11 +291,7 @@ def esquiver(c, id_):
     if t["alerte"] == c.jour and t["fixe"] < c.jour:
         raise Interdit("Nous nous écartons déjà.")
     dv, ergol, tonnes = prix_esquive(c, t)
-    sim = getattr(c, "bord3d", None)
-    if sim is not None:
-        sim.vol.ergols[ergol] = max(0.0, sim.vol.ergols.get(ergol, 0.0) - tonnes * 1000)
-    brule = c.mission.setdefault("brule", {})
-    brule[ergol] = round(brule.get(ergol, 0) + tonnes, 3)
+    bruler(c, ergol, tonnes)
     t["alerte"], t["esquive"] = c.jour, dv
     texte = f"Nous nous écartons à {dv:.0f} m/s de la route prévue, pour {_tonnes(tonnes)} {PR.nom_carburant(ergol)} retour compris. La salve {id_} passerait à {TI._km(TI.ecart(t))}, si personne ne la recale."
     c.noter(texte)
@@ -376,9 +347,9 @@ def vue(c, dans=0):
         except Interdit:
             prix = None
         r.append({"id": t["id"], "nombre": t["nombre"], "arrive": t["arrive"], "x": x, "y": y, "z": z, "trace": [[k / UA for k in TI.place(t, c.jour + (t["arrive"] - c.jour) * i / 24)] for i in range(25)],
-                  "tireur": t["nom"] if t["signe"] else None, "raison": DIRE[t["raison"]] if t["signe"] else None, "ecart": round(TI.ecart(t)), "risque": _risque(c, t), "esquive": prix, "ecarte": bool(t["alerte"])})
+                  "tireur": ID.tireur(c, t)[0], "raison": ID.tireur(c, t)[1], "ecart": round(TI.ecart(t)), "risque": _risque(c, t), "esquive": prix, "ecarte": bool(t["alerte"])})
     return r
 
 
 def dire(c):
-    return [f"  {t['id']} VIENT SUR NOUS : {t['nombre']} missile{'s' if t['nombre'] > 1 else ''}, {t['nom'] if t['signe'] else 'tireur inconnu'}, impact dans {TI._jours(max(0.04, t['arrive'] - c.jour))}, passerait à {TI._km(TI.ecart(t))}, {_risque(c, t)} % de risque par missile. tirs esquiver {t['id']}, tirs intercepter {t['id']} 2" for t in connues(c)]
+    return [f"  {t['id']} VIENT SUR NOUS : {t['nombre']} missile{'s' if t['nombre'] > 1 else ''}, {ID.tireur(c, t)[0] or 'tireur inconnu'}, impact dans {TI._jours(max(0.04, t['arrive'] - c.jour))}, passerait à {TI._km(TI.ecart(t))}, {_risque(c, t)} % de risque par missile. tirs esquiver {t['id']}, tirs intercepter {t['id']} 2" for t in connues(c)]

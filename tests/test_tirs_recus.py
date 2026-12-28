@@ -4,7 +4,6 @@ import unittest
 from unittest.mock import patch
 
 from chantier import chantier_naval as CN
-from chantier import fautes as F
 from chantier import tirs as TI
 from chantier import tirs_recus as TR
 from chantier.carriere import Carriere
@@ -29,22 +28,9 @@ class Recus(unittest.TestCase):
         c, x = self.c, TR.Tireur(self.c, self.q)
         p, v = TI.nous(c)
         s = {"jours": jours, "reste": 3.0, "approche": 15.0, "depart": v}
-        t = TI.salve("r1", "Missile de série", SERIE, 3, "sobre", s, c.jour, p, x.erreur, tireur=self.q["id"], nom=self.n["nom"], raison="guerre", esquive=0.0, reperee=reperee and c.jour, **plus)
+        t = TI.salve("r1", "Missile de série", SERIE, 3, "sobre", s, c.jour, p, x.erreur, tireur=self.q["id"], navire=self.n["id"], nom=self.n["nom"], proprio=self.q["proprio"], sorte="guerre", raison="Mars nous tient pour ennemis", esquive=0.0, reperee=reperee and c.jour, **plus)
         c.vie["recus"] = [t]
         return t
-
-    def test_il_faut_une_raison(self):
-        c, q = self.c, {**self.q, "metier": "patrouille"}
-        self.assertIsNone(TR.raison(c, q))
-        with patch.object(TR.A, "hostile", lambda c, q: True):
-            c.relations = dict.fromkeys(c.relations, -20)
-            self.assertEqual(TR.raison(c, q), "guerre")
-            self.assertEqual(TR.raison(c, {**q, "metier": "rodeur"}), "proie")
-        f = F.commettre(c, "arme", 50, "avoir tiré", envers=q["proprio"])
-        c.relations = dict.fromkeys(c.relations, 0)
-        self.assertIsNone(TR.raison(c, q))                # personne ne le sait encore
-        f["sue"] = c.jour
-        self.assertEqual(TR.raison(c, q), "riposte")
 
     def test_les_memes_lois_que_nous(self):
         x, tuiles = TR.Tireur(self.c, self.q), [t for _, t in self.c.vaisseau.tuiles()]
@@ -55,17 +41,18 @@ class Recus(unittest.TestCase):
     def test_ce_qu_il_tire_lui_manque(self):
         x = TR.Tireur(self.c, self.q)
         s = {"jours": 3.5, "reste": 3.0, "approche": 15.0, "depart": (0.0, 0.0, 0.0), "elan": 3.0}
-        t = TR.tirer(self.c, self.n, self.q, x, "guerre", "Missile de série", SERIE, "froid", s)
+        t = TR.tirer(self.c, self.n, self.q, x, ("guerre", "Mars nous tient pour ennemis"), "Missile de série", SERIE, "froid", s)
         self.assertEqual(TR.Tireur(self.c, self.q).missiles, x.missiles - t["nombre"])
         self.q["refonte"] += 1
         self.assertEqual(CN.missiles(self.q, x.v), x.v.somme("missiles"))
         json.dumps(self.c.vie["recus"])
 
     def test_un_pirate_ne_dit_pas_ou_il_est(self):
-        self.assertTrue(TR._nous_situe(self.c, self.n, 1))
+        self.assertTrue(TR._nous_situe(self.c, self.n, self.q))
         self.c.allegeance["statut"] = "pirate"
-        with patch.object(TR, "dist", lambda a, b: TR.UA):
-            self.assertFalse(TR._nous_situe(self.c, self.n, 3))
+        self.c.vie["echos"] = {}
+        with patch("chantier.approches.dist", lambda a, b: 3.0):
+            self.assertFalse(TR._nous_situe(self.c, self.n, self.q))
 
     def test_une_salve_que_personne_n_a_vue_n_est_montree_nulle_part(self):
         self.salve()

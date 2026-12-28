@@ -11,7 +11,7 @@ from chantier import chantier_naval as N
 from chantier import contenu as C
 from objets import detection as D
 from societe import coques as Q
-from societe.catalogue import LIEUX, org
+from societe.catalogue import FACTION, LIEUX, org
 
 from .espace import armes_du_bord, connues
 from .moteur import ECHELLE
@@ -112,8 +112,13 @@ def _montrer(c, coque):
     return dictionnaire(c.societe, c.bord.monde, coque, D.etape(connues(c.exporter())))
 
 
+def montrer(c, id_):
+    """Cette coque du registre, dessinée et prête pour la bataille."""
+    return _montrer(c, c.societe["coques"][id_])
+
+
 def face_a(c, genre, sauf=()):
-    """Le vaisseau du monde qui nous coupe la route, prêt pour la bataille. genre : corsaire ou chasseur, d'après combat.rencontre."""
+    """Pour une scène d'essai : un vaisseau du monde qui conviendrait, sans chercher d'où il vient. En voyage, voir chantier/approches.py."""
     q = choisir(c, METIERS[genre], sauf) or (None if sauf else _inconnu(c))
     return _montrer(c, q) if q else genre
 
