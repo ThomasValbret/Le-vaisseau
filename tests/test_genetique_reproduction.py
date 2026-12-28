@@ -65,3 +65,22 @@ class Reproduction(unittest.TestCase):
         self.assertAlmostEqual(p["monozygotes"],.004)
         self.assertAlmostEqual(p["dizygotes"],.0051)
         self.assertLess(p["triples"],p["dizygotes"])
+    def test_distribution_nominale(self):
+        from random import Random
+        rng=Random(123);n=200000
+        p=F.probabilites_multiples(25,{"loci":{}})
+        mz=dz=0
+        for _ in range(n):
+            z=F.tirer_zygotie(p,rng.random(),rng.random())
+            mz+=z==[0,0];dz+=z==[0,1]
+        self.assertLess(abs(mz/n-.004),.0008)
+        self.assertLess(abs(dz/n-.0051),.0008)
+    def test_perte_partielle(self):
+        with patch.object(F,"_u",return_value=.001):
+            self.assertTrue(F.debut_grossesse(self.c,self.a,self.b))
+        g=F.etat(self.c)["grossesses"][self.a]
+        self.assertEqual(len(g["foetus"]),2)
+        g["foetus"][0]["vivant"]=False
+        self.c.jour=g["terme"]
+        F.naissance(self.c,g)
+        self.assertEqual(len(F.presents(self.c)),1)

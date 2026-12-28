@@ -2046,7 +2046,7 @@ def _replacer_gens(c):
         voulus[nom] = sim.plan.gens[nom]
     from . import familles as FAM, sante as SA
     sim.dependants={}
-    masses={}
+    masses={};tailles={}
     for nom,e in FAM.presents(c).items():
         p=case_volume(c,tuple(e["case"])) if e.get("case") is not None else None
         sim.dependants[nom]=(p,FAM.respiration_dependant(c,nom))
@@ -2056,7 +2056,9 @@ def _replacer_gens(c):
         personne.case=p
         voulus[nom]=personne
         masses[nom]=(SA.corps(c,nom) or {}).get("masse_kg",3.3)
+        tailles[nom]=e.get("taille_m",.50)
     sim.plan.masses_personnes=masses
+    sim.plan.tailles_personnes=tailles
     for nom in list(sim.plan.gens):
         if nom not in voulus:
             del sim.plan.gens[nom]

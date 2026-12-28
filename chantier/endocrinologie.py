@@ -33,10 +33,10 @@ def calculer(c,n,r,p,age,g=None,allaitement=False):
             a.update(phase="menopause",fsh=1.6*commande,lh=.9*commande,estradiol=.08,progesterone=.03)
         elif g is not None:
             j=max(0,c.jour-g["debut"]);placenta=borne((j-42)/35)
-            hcg=0. if j<6 else 2.8*cloche(j,56,35)+.25
+            hcg=0. if j<g.get("implantation_j",6) else 2.8*cloche(j,56,35)+.25
             nombre=sum(f.get("vivant",True) for f in g.get("foetus",[])) or 1
             a.update(phase="gestation",hcg=hcg*(1+.35*(nombre-1)),
-                estradiol=.7+2.2*borne(j/266),progesterone=.85+1.8*placenta,
+                estradiol=.7+2.2*borne(j/266),progesterone=.85*(1-placenta)+2.65*placenta,
                 fsh=.03,lh=.03,inhibine=.5,prolactine=.3+1.3*borne(j/266),
                 ocytocine=1.8 if g.get("etat")=="travail" else .15,endometre=1.)
             a["gnrh"]*=.08

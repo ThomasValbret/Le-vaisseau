@@ -22,6 +22,8 @@ TYPES={
  "jeu":("salle_commune","serre","alcove","cabine","dortoir"),
  "etude":("bibliotheque","salle_commune","cabine","alcove","dortoir"),
  "hygiene":("sanitaires","cabine"),
+ "social":("salle_commune","mess","serre","alcove","dortoir"),
+ "lecture":("bibliotheque","cabine","alcove","salle_commune"),
 }
 INTERDITS={"sas","armurerie","reacteur","machines","atelier","moteur","magasin_munitions","pilotage","transmissions"}
 def maturation(a):
@@ -85,7 +87,9 @@ def _choisir(c,plan,n,e,activite,urgence):
     return None
 
 def _parents(c,e):
-    return [n for n in e["parents"] if n in _q(c) and F.apte(c,n)]
+    parents=[n for n in e["parents"] if n in _q(c) and F.apte(c,n)]
+    if parents:return parents
+    return sorted(n for n in _q(c) if n!=c.capitaine["nom"] and F.apte(c,n) and F._u(c,n,e["id"],"aidant",c.jour//30)<.25)[:1]
 def _soins_du_jour(c,e):
     if e.get("jour_soins_reels")!=c.jour:
         e["jour_soins_reels"]=c.jour;e["soins_reels"]={};e["etude_reelle"]=0
@@ -96,7 +100,7 @@ def occuper_aidant(c,plan,nom,g,quand):
     """
     from . import quarts as Q, aptitudes as AP, infirmerie as INF
     from . import medecine_bord as MB
-    if nom==c.capitaine["nom"] or not F.apte(c,nom):return False
+    if not F.presents(c) or nom==c.capitaine["nom"] or not F.apte(c,nom):return False
     med=c.equipage.get(nom,{}).get("specialite")=="medecine"
     candidats=[]
     for n,e in F.presents(c).items():
@@ -186,6 +190,8 @@ def pas(c,plan,minute,*,alerte=False):
         elif 420<=minute%1440<480 or 720<=minute%1440<780 or 1080<=minute%1440<1140:activite="repas"
         elif 480<=minute%1440<510:activite="hygiene"
         elif a>=5 and 540<=minute%1440<690:activite="etude"
+        elif a>=12 and 900<=minute%1440<1080:activite="lecture"
+        elif a>=6 and 780<=minute%1440<900:activite="social"
         else:activite="jeu"
         # Petite enfance : seulement si un adulte responsable est dans le
         # compartiment (le parent vient via occuper_aidant).

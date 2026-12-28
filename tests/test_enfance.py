@@ -38,3 +38,27 @@ class Enfance(unittest.TestCase):
         self.assertNotIn(self.n,B3.vue(self.c,set(),set())["gens"])
         case=self.c.bord3d.plan.gens[self.n].case
         self.assertTrue(B3.vue(self.c,set(),{case})["gens"][self.n]["dependant"])
+    def test_deplacement_reel_et_feu(self):
+        c=self.c;sim=c.bord3d
+        c.jour+=8*366
+        corps=S.corps(c,self.n);corps["age_biologique"]=8
+        corps["maturation"]=E.maturation(8)
+        paire=None
+        for a in sorted(sim.gaz):
+            if a not in c.cases_chantier or not E._safe(sim,a):continue
+            for b in sorted(sim.gaz):
+                if b not in c.cases_chantier or sum(abs(x-y) for x,y in zip(a,b))!=1:continue
+                ca,cb=c.cases_chantier[a],c.cases_chantier[b]
+                ch=E._route(c,self.n,ca,cb)
+                if ch and len(ch)==2 and sim._pas_possible(a,b,False):
+                    paire=(ca,cb,b);break
+            if paire:break
+        self.assertIsNotNone(paire,"aucun passage praticable")
+        ca,cb,b=paire
+        self.e.update(case=list(ca),couche=list(ca),destination=list(cb),objectif="jeu",urgence=False,budget_marche=30.)
+        E.pas(c,Q.Plan(c),701)
+        self.assertEqual(self.e["case"],list(cb))
+        B3._replacer_gens(c)
+        self.assertEqual(sim.plan.gens[self.n].case,b)
+        sim.feux[b]=.5
+        self.assertIsNone(E._route(c,self.n,ca,cb))

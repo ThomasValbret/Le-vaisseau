@@ -521,6 +521,12 @@ def demander_rapport(c):
         if r:
             r=deepcopy(r);r["vu"]=r.get("jour")==c.jour
             patients.append(r)
+    from . import familles as FAM
+    for n in sorted(FAM.presents(c)):
+        p=SA.corps(c,n)
+        if p and SA._acces_diagnostics(c,n,"commandement",int(p["minute"])):
+            connus=INF.diagnostics(c,n)
+            if connus:diagnostics[n]=list(connus)
     d["infirmerie"]["patients"]=patients
     # L'occupation nominative et les données de patient ne quittent pas le service.
     for appareil in d["appareils"]:

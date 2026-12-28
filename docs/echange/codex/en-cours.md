@@ -57,3 +57,5 @@
 - Lot 21 : pupitres médicaux et terminal filtrés par connaissance du capitaine ; rapport explicite via médecin joignable, instantané daté et par identité, secret médical maintenu. Aucune modification des tests existants. Voir docs/sante-integration.md.
 
 - Familles et VSS : demande du responsable d'utiliser thomas-codex-sante-integration (PR 94, pas main). Socle familles.py, protection_personnes.py ; état civil dépendants distinct des postes, grossesse, anatomie, apprentissage et filiation, ressources physiques, confidentialité. Essais test_familles et test_protection_personnes. Aucun changement dans le dossier Claude. Voir docs/sante-integration.md pour hypothèses et limites.
+
+- Approfondissement reproduction et enfance (PR 94, branche thomas-codex-sante-integration uniquement) : endocrinologie.py, genetique.py, enfance.py ; gestations multiples/placentas, héritage/mutations, maturation, déplacements physiques et soins. Tests test_genetique_reproduction/test_enfance, aucun test historique retouché. Calibration et limites : docs/sante-integration.md. CI et playtest à distinguer.

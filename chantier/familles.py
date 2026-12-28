@@ -108,7 +108,7 @@ def debut_grossesse(c,mere,pere):
     PH.initialiser(p,c.age(adultes(c)[mere]),graine=c.graine,nom=mere)
     foetus=creer_foetus(c,cle,mere,pere,r,s)
     terme=245+_t(c,cle,"terme")%36 if len(foetus)==1 else 224+_t(c,cle,"terme")%31 if len(foetus)==2 else 196+_t(c,cle,"terme")%29
-    e["grossesses"][mere]={"foetus":foetus,"id":cle,"mere":mere,"pere":pere,"debut":c.jour,"terme":c.jour+terme,
+    e["grossesses"][mere]={"foetus":foetus,"id":cle,"mere":mere,"pere":pere,"debut":c.jour,"terme":c.jour+terme,"implantation_j":6+_t(c,cle,"implantation")%5,
         "genome":foetus[0]["genome"],"croissance":1.,"dose_initiale":p.get("dose_cumulee_mgy",0.),
         "dose_foetale_mgy":0.,"demande_soin":False,"examen":None,"complication":None,"etat":"gestation"}
     hormones(c,mere,r)
@@ -411,18 +411,22 @@ def probabilites_multiples(age_m,g,parite=0):
     dz*=GEN.risque(g,"hyperovulation")*(1+.12*min(4,parite))
     return {"monozygotes":.004,"dizygotes":min(.035,dz),"triples":min(.001,.00010*(dz/.0051)**2),"quadruples":.000001}
 
+def tirer_zygotie(proba,u,mixte):
+    """Tirage d'un ensemble de zygotes ; une valeur répétée signifie division."""
+    if u<proba["quadruples"]:return [0,1,2,3]
+    if u<proba["quadruples"]+proba["triples"]:
+        return [0,0,1] if mixte<.2 else [0,1,2]
+    if u<proba["quadruples"]+proba["triples"]+proba["monozygotes"]:return [0,0]
+    if u<sum(proba.values()):return [0,1]
+    return [0]
+
 def creer_foetus(c,cle,mere,pere,r,s):
     from copy import deepcopy
     am,ap=c.age(adultes(c)[mere]),c.age(adultes(c)[pere])
     parite=sum(e["parents"][0]==mere for e in enfants(c).values())
     proba=probabilites_multiples(am,r["genome"],parite)
-    u=_u(c,cle,"multiple")
-    n=1;zy=[0]
-    if u<proba["quadruples"]:n=4;zy=list(range(n))
-    elif u<proba["quadruples"]+proba["triples"]:
-        n=3;zy=[0,0,1] if _u(c,cle,"triple_mixte")<.2 else [0,1,2]
-    elif u<proba["quadruples"]+proba["triples"]+proba["monozygotes"]:n=2;zy=[0,0]
-    elif u<sum(proba.values()):n=2;zy=[0,1]
+    zy=tirer_zygotie(proba,_u(c,cle,"multiple"),_u(c,cle,"triple_mixte"))
+    n=len(zy)
     genomes={i:GEN.transmettre(c,r["genome"],s["genome"],cle+":"+str(i),am,ap) for i in set(zy)}
     retour=[]
     for i,z in enumerate(zy):
