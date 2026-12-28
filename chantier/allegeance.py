@@ -6,7 +6,7 @@ retenues : paies en retard, choix qui ont blessé, liens entre les gens, tort fa
 """
 
 from societe import arsenal as W
-from societe.catalogue import OU
+from societe.catalogue import FACTION, OU, org
 
 from . import contenu as C
 from . import histoire as H
@@ -56,6 +56,17 @@ def refuse(c, lieu):
 def servi(c):
     """La faction que l'on sert ; à défaut, la Ceinture, qui prend tout le monde."""
     return "ONU" if c.onu else c.allegeance["camp"] or "Ceinture"
+
+
+def hostile(c, coque):
+    """Un vaisseau de course s'en prend à tout le monde, sauf aux siens ; une patrouille, à qui son camp n'aime pas."""
+    o = coque["proprio"]
+    if o not in c.societe["orgs"] or org(c.societe, o).genre == "onu" and c.onu:
+        return False
+    camp = FACTION.get(org(c.societe, o).lieu)
+    if camp and camp == c.allegeance["camp"]:
+        return False
+    return coque["metier"] == "rodeur" or c.relations.get(camp, 0) < 0
 
 
 def ouverts(c):

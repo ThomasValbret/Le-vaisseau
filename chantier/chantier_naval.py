@@ -157,3 +157,15 @@ def capacites(v):
     n = lambda *types: sum(v.nombre(k) for k in types)
     return {"masse": round(v.bilan()["masse"]), "couchages": v.somme("couchages"), "lits": n("medical"), "tourelles": n("arme"), "lanceurs": n("lance_missiles", "affut_missiles"), "antimissiles": n("antimissile"), "leurres": n("lance_leurres"),
             "drones": 2 * n("hangar"), "capteurs": n("capteur"), "soutes": n("soute"), "intrusion": n("baie_intrusion"), "automates": n("automate"), "bouclier": n("bouclier")}
+
+
+def missiles(coque, v):
+    """Ceux qu'il lui reste : le plein de ses râteliers, moins ce qu'il a tiré de loin depuis son dernier passage au chantier."""
+    quand, partis = coque.get("tires", (None, 0))
+    return max(0, v.somme("missiles") - (partis if quand == coque["refonte"] else 0))
+
+
+def tirer(coque, n):
+    """La clé n'existe que chez ceux qui ont tiré : il y a des centaines de coques dans chaque sauvegarde."""
+    quand, partis = coque.get("tires", (None, 0))
+    coque["tires"] = [coque["refonte"], n + (partis if quand == coque["refonte"] else 0)]

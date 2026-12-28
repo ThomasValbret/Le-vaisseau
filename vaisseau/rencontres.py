@@ -6,11 +6,12 @@ Le résultat est un dictionnaire, dont les champs sont ceux d'ADVERSAIRES (table
 
 from random import Random
 
+from chantier import allegeance as A
 from chantier import chantier_naval as N
 from chantier import contenu as C
 from objets import detection as D
 from societe import coques as Q
-from societe.catalogue import FACTION, LIEUX, org
+from societe.catalogue import LIEUX, org
 
 from .espace import armes_du_bord, connues
 from .moteur import ECHELLE
@@ -42,7 +43,7 @@ def dictionnaire(s, monde, coque, etape):
     vision, seul, arme = equipement(savoirs, v.nombre("capteur")), a["automatisation"] >= Q.SEUL, N.capacites(v)
     # Le magasin range les antimissiles ; les tubes des coques sans magasin ne comptent que s'il porte vraiment un lanceur.
     tubes = b["tubes"] if arme["lanceurs"] else 0
-    missiles, contre = v.somme("missiles") if tubes else 0, v.somme("antimissiles") if arme["antimissiles"] else 0
+    missiles, contre = N.missiles(coque, v) if tubes else 0, v.somme("antimissiles") if arme["antimissiles"] else 0
     hardi = coque["metier"] in ("patrouille", "rodeur")
     crocs = 18 * tubes + 14 * len(b["montures"])
     parois = [t for _, t in v.tuiles() if t["type"] == "coque"]
@@ -76,13 +77,7 @@ def _route(c):
 
 def _hostile(c, coque):
     """Un vaisseau de course s'en prend à tout le monde, sauf aux siens ; une patrouille, à qui son camp n'aime pas."""
-    o = coque["proprio"]
-    if o not in c.societe["orgs"] or org(c.societe, o).genre == "onu" and c.onu:
-        return False
-    camp = FACTION.get(org(c.societe, o).lieu)
-    if camp and camp == c.allegeance["camp"]:
-        return False
-    return coque["metier"] == "rodeur" or c.relations.get(camp, 0) < 0
+    return A.hostile(c, coque)
 
 
 def choisir(c, metiers, sauf=(), hostile=True):

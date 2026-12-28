@@ -1367,13 +1367,15 @@ def _jour(c):
             OB.ravitailler(c, plan)
             from . import bord3d as B3
             B3.renouveler_air(c)
-    rappel = c.allegeance.pop("rappel", None)
-    r += [_evenement("journal", t) for _, t in c.journal[avant:] if t != rappel]
+    rappel, alarme = c.allegeance.pop("rappel", None), c.vie.pop("alarme_salve", None)
+    r += [_evenement("journal", t) for _, t in c.journal[avant:] if t not in (rappel, alarme)]
     for n, p in c.equipage.items():
         if INF.malade(c, n) and n not in blesses:
             r.append(_evenement("blesse", f"{n} est blessé·e ou malade.", n, q["gens"].get(n), pause=True))
     if rappel:
         r.append(_evenement("alerte", rappel, pause=True))
+    if alarme:
+        r.append(_evenement("alerte", alarme, pause=True))
     if c.mission and c.etape():
         r.append(_evenement("decision", "On attend votre décision.", pause=True))
     elif voyage and not c.mission:

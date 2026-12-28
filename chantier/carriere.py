@@ -60,6 +60,7 @@ from . import relations as R
 from . import renseignement as RE
 from . import savoir as S
 from . import tirs as TI
+from . import tirs_recus as TR
 from . import travaux as T
 from . import vie as V
 from .missions import COURRIERS, MISSIONS
@@ -267,6 +268,7 @@ class Carriere:
         INS.jour(self)
         CV.jour(self)
         TI.jour(self)
+        TR.jour(self)
 
     def dossier(self, nom=""):
         """Ce que le capitaine peut lire sur quelqu'un : jamais sa confiance ni ses liens."""
@@ -1521,10 +1523,10 @@ class Carriere:
         self._avancer()
         return resultat
 
-    def _choc(self, force):
-        """Un impact sur une tuile de coque, plus faible sur ses voisines."""
+    def _choc(self, force, rang=0):
+        """Un impact sur une tuile de coque, plus faible sur ses voisines. rang : le combientième du même jour."""
         coques = sorted(c for c, d in self.vaisseau.cases.items() if d["structure"] and d["structure"]["type"] == "coque")
-        n = int.from_bytes(sha256(f"{self.graine}|choc|{self.jour}|{self.service}".encode()).digest()[:4], "big")
+        n = int.from_bytes(sha256((f"{self.graine}|choc|{self.jour}|{self.service}" + (f"|{rang}" if rang else "")).encode()).digest()[:4], "big")
         ou = coques[n % len(coques)]
         self.decouvrir("attaque")
         protege = (0.6 if self.vaisseau.nombre("bouclier") else 1) * (1 - PR.esquive(self))  # il dévie la part ionisée du souffle
