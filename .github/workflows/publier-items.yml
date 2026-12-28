@@ -15,7 +15,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
       - name: Vérifier le transport, le parent et l'arbre exact
         shell: bash
         run: |
@@ -35,7 +35,7 @@ jobs:
           git apply --index /tmp/items-en-vol.patch
           test "$(git write-tree)" = '26cec22026cfc3f671794b55d2943d6801eca5a9'
           git diff --cached --check
-      - name: Vérifier les objets persistants sous Python 3.11
+      - name: Vérifier les objets persistants sous Python 3.12
         run: |
           python -m compileall -q chantier vaisseau tests
           python -m unittest -v tests.test_objets_vol_persistants tests.test_salves_monde
