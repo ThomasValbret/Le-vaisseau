@@ -231,7 +231,10 @@ def avancer_projectiles(c, avant):
     """
     fin = H.instant_du_pas(c)
     for p in list(projectiles(c).values()):
-        if p["mode"] == "detail" and not p.get("terminal") and p["instant"] < fin:
+        if p["mode"] == "leurre":
+            from . import leurres as L
+            L.avancer(c, p, fin)
+        elif p["mode"] == "detail" and not p.get("terminal") and p["instant"] < fin:
             from .projectiles import avancer_sans_guidage
             ident = cible_projectile(p)
             avancer_sans_guidage(c, p, fin, avant.get(ident))
@@ -246,4 +249,7 @@ def resoudre_contacts(c):
 
 
 def pas_detail(c):
-    return any(p["mode"] == "detail" and not p.get("terminal") for p in projectiles(c).values())
+    from . import leurres as L
+    t = H.instant(c)
+    return any((p["mode"] == "detail" and not p.get("terminal")) or
+               (p["mode"] == "leurre" and L.a_avancer(p, t)) for p in projectiles(c).values())

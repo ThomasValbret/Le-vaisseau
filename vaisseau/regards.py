@@ -7,6 +7,7 @@ Les règles arrivent peu à peu, avec les technologies du bord (detection.etape)
 """
 
 from math import hypot, sqrt
+from chantier.leurres import SOSIE
 
 from objets import detection as D
 from objets.catalogue import OBJETS
@@ -27,7 +28,6 @@ GENRES_LEURRES = {   # canaux : ce que trompe ce largage ; force : ce qu'il vaut
     "paillettes": {"nom": "paillettes", "canaux": ("radar",), "force": 1700, "duree": 40, "texte": "contre les têtes radar, 40 secondes"},
 }
 DUREE = {None: 90, "simple": 90, "calibre": 300, "algorithme": 420, "mouvant": 420}   # ce que dure un largage
-SOSIE = {"duree": 900, "acc": .02, "pousse": 180, "thermique": 450}    # s, km/s², s : à 2 g pendant trois minutes, il finit à 3,6 km/s de nous ; ce qu'il rayonne
 RADIATEURS = {"sortis": "sortis", "rentres": "rentrés", "orientes": "orientés"}
 NOMS = {"thermique": "chaleur", "optique": "reflet", "radar": "écho radar", "emissions": "émissions", "sillage": "sillage", "neutrinos": "neutrinos"}
 
@@ -272,7 +272,7 @@ class Regards:
         lot = self.lot()
         return DUREE[lot["niveau"] if lot else None]
 
-    def leurre(self, missile=None):
+    def leurre(self, missile=None, munition=None):
         """Chance, sur 1000, qu'un missile prenne un de nos leurres pour nous, en ce moment. Un feu ne trompe pas un radar :
         missile dit lequel arrive ; None : un missile qui cherche ce que ce largage imite."""
         if self.leurres_jusqu < self.instant:
@@ -280,7 +280,7 @@ class Regards:
         g = GENRES_LEURRES[self.leurres_genre]
         if g["canaux"] is None:
             return self._leurre_complet()
-        sens = MISSILES[missile].get("chercheur") or ["thermique"] if missile else g["canaux"]
+        sens = (munition if munition is not None else MISSILES[missile]).get("chercheur") or ["thermique"] if missile else g["canaux"]
         # Une tête à plusieurs sens compare : il faut les tromper tous.
         part = (sum(c in g["canaux"] for c in sens) / len(sens)) ** 2
         return min(850, round(min(700, 400 * self._part("leurres") // 1000) * g["force"] / 1000 * part))
@@ -306,14 +306,19 @@ class Regards:
     def _lancer_sosie(self):
         self._sosies_lances += 1
         lot = {**(self.lot() or {"nom": "sosie", "niveau": "simple"}), "nombre": 1}
-        self.sosies.append(Sosie(f"S{self._sosies_lances}", self.nous, self.instant, lot, 1 if self._de("sosie", self._sosies_lances) % 2 else -1))
-        self._noter(f"Sosie S{self._sosies_lances} lancé : il s'écarte et rayonne comme un vaisseau. Plus nous sommes discrets, mieux on y croit.")
+        cote = 1 if self._de("sosie", self._sosies_lances) % 2 else -1
+        if hasattr(self.sosies, "lancer"):
+            s = self.sosies.lancer(lot, cote)
+        else:
+            s = Sosie(f"S{self._sosies_lances}", self.nous, self.instant, lot, cote)
+            self.sosies.append(s)
+        self._noter(f"Sosie {s.id} lancé : il s'écarte et rayonne comme un vaisseau. Plus nous sommes discrets, mieux on y croit.")
 
     def credit_sosie(self, s):
         """Chance, sur 1000, qu'il prenne ce sosie pour nous. Un vaisseau bien plus chaud que son sosie se trahit."""
         v = self.vision_lui
         credit = D.credibilite(s.lot, self.instant - s.t, v.get("ia", 0), len(D.canaux(v["yeux"])), self._part("ia"))
-        semblant = min(1, SOSIE["thermique"] / max(1, self.signature()["thermique"]))
+        semblant = min(1, getattr(s, "thermique", SOSIE["thermique"]) / max(1, self.signature()["thermique"]))
         return round((1000 - D.part_sur_le_vrai(s.lot, credit)) * semblant * (0 if self.actif or self.brouiller else 1))
 
     def _croire_aux_sosies(self):
@@ -328,14 +333,20 @@ class Regards:
             self._noter(f"{self._avec('Le', self._a)} suit {self.dupe.id} à notre place." if self.dupe else f"{self._avec('Le', self._a)} ne croit plus à {avant.id}.")
 
     def _voler_sosies(self):
+        if hasattr(self.sosies, "actualiser"):
+            self.sosies.actualiser()
+            return
         for s in list(self.sosies):
             s.glisser(self.instant)
             if self.instant > s.fin:
                 self._perdre_sosie(s, "à bout de souffle, il s'éteint")
 
     def _perdre_sosie(self, s, comment):
-        self.sosies.remove(s)
-        for a in self.adversaires:
+        if hasattr(self.sosies, "detruire"):
+            self.sosies.detruire(s, comment)
+        else:
+            self.sosies.remove(s)
+        for a in self.batiments:
             if a.dupe is s:
                 a.dupe = None
         self._noter(f"{s.id} : {comment}.")
