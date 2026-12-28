@@ -1113,6 +1113,7 @@ def _stable(p):
     return (not (p["lesions"] or p["infections"] or p.get("expositions") or p.get("neurologiques") or p.get("maladies") or p.get("supports"))
             and p["apport_o2"] == p["oxygenation"] == p.get("o2_cellulaire", p["oxygenation"]) == ECHELLE
             and not p["anoxie_minutes"] and not p["choc_minutes"] and not p.get("stress", 0)
+            and p.get("syncope_jusqua", 0) <= p["minute"]
             and milieu.get("gravite", ECHELLE) >= 200 and milieu.get("confinement", 0) < 700
             and all(effet["jusqua"] <= p["minute"] for effet in (p["analgesie"], p["rehydratation"])))
 
@@ -1366,6 +1367,7 @@ def avancer_nuit_si_besoin(c):
 MALADIES = {
     "diabete": {"organe": "pancreas", "description": "régulation glycémique et défenses"},
     "asthme": {"organe": "voies_respiratoires", "description": "bronchoconstriction"},
+    "embolie_pulmonaire": {"organe": "poumon_gauche", "description": "obstruction vasculaire pulmonaire"},
     "insuffisance_cardiaque": {"organe": "coeur", "description": "réserve de débit"},
     "insuffisance_renale": {"organe": "rein_gauche", "description": "clairance rénale"},
     "insuffisance_hepatique": {"organe": "foie", "description": "métabolisme et coagulation"},
@@ -1899,6 +1901,13 @@ def _effets_contexte(p):
     for cle, facteur in SOM.facteurs(p).items():
         if cle in ctx:
             ctx[cle] *= facteur
+    if p.get("syncope_jusqua", 0) > p["minute"]:
+        ctx["conscience"] *= .05
+    t = p.get("temperature_centrale", 37.)
+    if t < 35:
+        _signe(ctx, "hypothermie", (35-t)*150)
+    elif t > 38.5:
+        _signe(ctx, "hyperthermie", (t-38.5)*200)
     if p.get("stress", 0) >= 400:
         _signe(ctx, "stress_de_confinement", p["stress"])
     maladies = {m["type"]: m["gravite"] / ECHELLE for m in p.get("maladies", ()) if m["active"]}
@@ -1916,6 +1925,10 @@ def _effets_contexte(p):
             ctx["cicatrisation"] *= 1 - 0.40 * g
         elif type_maladie == "immunodepression":
             ctx["immunite"] *= 1 - 0.85 * g
+        elif type_maladie == "embolie_pulmonaire":
+            ctx["circulation"] *= 1-.55*g
+            ctx["transport_o2"] *= 1-.30*g
+            _signe(ctx, "dyspnee", 800*g)
         elif type_maladie == "asthme":
             ctx["respiration"] *= 1 - 0.15 * g
         elif type_maladie == "anemie":

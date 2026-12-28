@@ -160,11 +160,11 @@ def _incident(c, s, noms, m):
         from . import sante as SA
         corps = SA.corps(c, n)
         if corps:
-            if not any(not i["resolue"] for i in corps["infections"]):
-                SA.infecter(c, n, "salmonella" if k == "eau" else "bacterie", 50, corps["minute"], source=k)
+            from . import hygiene as HY
+            HY.exposition(c, n, 200 + m[k]*5)
         else:
             INF.marquer(c, n, P.repos(c, n, 3))
-        c.noter(f"{n} est malade. " + ("L'eau en est la cause." if k == "eau" else "On se lave mal, et cela finit par une infection."))
+        c.noter(f"{n} signale un risque sanitaire lié à " + ("l'eau." if k == "eau" else "l'hygiène."))
     elif k in ("compagnie", "intimite") and len(noms) > 1:
         autre = [x for x in noms if x != n][tirage(c.graine, "autre", c.jour, s) % (len(noms) - 1)]
         V.lier(c, n, autre, -8, "veillee")

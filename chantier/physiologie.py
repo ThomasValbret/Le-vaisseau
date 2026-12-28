@@ -4,6 +4,7 @@ Repas possède les réserves alimentaires, santé possède les effets sur le cor
 Les adaptations sont sérialisées dans le corps existant, jamais dans un second registre.
 """
 from .histoire import tirage
+from math import exp
 
 JOUR = 1440
 # Excès persistants de nutriments : seuils relatifs de jeu, pas des posologies.
@@ -27,18 +28,22 @@ def facteurs(p):
         return e.get(k, 0) / 1000
     # L'énergie manque déjà via la faim. Ne pas appliquer un second malus.
     organes = p.get("reserve_organes", {})
-    dose = p.get("dose_cumulee_mgy", 0)
+    dose = p.get("dose_recente_mgy", 0)
+    t = p.get("temperature_centrale", 37.)
+    froid = min(.8, max(0., 35.-t)/8)
+    chaud = min(.8, max(0., t-38.5)/5)
     sla = max((m["gravite"] for m in p.get("maladies", ()) if m["type"] == "sla" and m["active"]), default=0)/1000
     return {
-        "respiration": (.7 + .3 * organes.get("poumons", 1000)/1000)*(1-.7*sla),
+        "respiration": (.7 + .3 * organes.get("poumons", 1000)/1000)*(1-.7*sla)*(1-.4*froid),
+        "conscience": (1-froid)*(1-chaud),
         "motricite": (1 - .35 * niveau("proteines")) * (1 - .3 * niveau("sodium"))
                      * (1 - .3 * max(niveau("vitamine_d"), niveau("calcium")))
-                     * (1 - .25 * trop("sodium")),
+                     * (1 - .25 * trop("sodium"))*(1-.5*froid)*(1-.4*chaud),
         "cognition": (1 - .35 * niveau("vitamine_b12")) * (1 - .2 * niveau("sodium")),
         "transport_o2": 1 - .40 * max(niveau("fer"), niveau("vitamine_b12")),
         "coagulation": 1 - .25 * niveau("vitamine_c"),
         "cicatrisation": (1 - .40 * niveau("proteines")) * (1 - .35 * niveau("vitamine_c")),
-        "immunite": (1 - .3 * max(niveau("proteines"), niveau("vitamine_c"))) * (1 - min(.5, dose/10000)),
+        "immunite": (1 - .3 * max(niveau("proteines"), niveau("vitamine_c"))) * (1 - min(.7, max(0., dose-500)/3000)),
         "clairance_renale": (.6 + .4 * organes.get("reins", 1000)/1000) * (1 - .25 * trop("calcium")) * (1 - .3 * trop("vitamine_d"))
                             * (1 - .15 * trop("proteines")),
         "clairance_hepatique": (.7 + .3 * organes.get("foie", 1000)/1000) * (1 - .3 * trop("fer")),
@@ -64,6 +69,8 @@ def journee(c, nom, p, minute):
         debut += JOUR
         gravite = p.get("environnement", {}).get("gravite", 1000)
         p["age_biologique"] += 1 / 365.25
+        if "dose_recente_mgy" in p:
+            p["dose_recente_mgy"] *= exp(-1/14)
         age = p["age_biologique"]
         for organe, vitesse in (("coeur", .012), ("poumons", .016), ("reins", .022), ("foie", .008)):
             reserves = p.setdefault("reserve_organes", {})
@@ -145,3 +152,24 @@ def irradier(p, dose_mgy):
     if dose_mgy < 0:
         raise ValueError("Dose négative")
     p["dose_cumulee_mgy"] = p.get("dose_cumulee_mgy", 0.0) + dose_mgy
+    p["dose_recente_mgy"] = p.get("dose_recente_mgy", 0.0) + dose_mgy
+
+
+def temperature(p, ambiante, minutes):
+    """Compartiment thermique central réduit : la température de l'air n'est pas celle du corps.
+    Les coefficients de transfert sont des paramètres de jeu, non un modèle clinique.
+    """
+    if minutes < 0:
+        raise ValueError("Durée négative")
+    cible = 37. + .22*max(0., ambiante-30.) - .28*max(0., 16.-ambiante)
+    actuelle = p.get("temperature_centrale", 37.)
+    p["temperature_centrale"] = actuelle + (cible-actuelle)*(1-exp(-minutes/120.))
+    return p["temperature_centrale"]
+
+
+def rayonnement(c, p, minutes):
+    """Ordre de grandeur GCR en transit, référence MSL/RAD 0,48 mGy/j.
+    Pas de météo solaire ni de transport de particules : ne pas inventer une précision.
+    """
+    if getattr(c, "mission", None) and minutes > 0:
+        irradier(p, .48*minutes/JOUR)

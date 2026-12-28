@@ -17,9 +17,16 @@ def contact(c, nom, case, minutes, *, lavage=False, nettoyage=False, eau=1.0):
         return
     main = p.setdefault("souillure", 0.0)
     infectieux = any(not i["resolue"] for i in p["infections"])
+    agents = local.setdefault("agents", {})
+    for i in p["infections"]:
+        if not i["resolue"]:
+            agent = i["agent"]
+            agents[agent] = min(1000., agents.get(agent, 0.) + minutes*.4*min(1., i["charge"]/200))
     local["charge"] = min(1000., local["charge"] + minutes * (.02 + .4 * infectieux))
     if nettoyage:
         local["charge"] *= exp(-minutes * .025 * eau)
+        for agent in agents:
+            agents[agent] *= exp(-minutes*.025*eau)
     if lavage:
         main *= exp(-minutes * .08 * eau)
     else:
@@ -27,6 +34,9 @@ def contact(c, nom, case, minutes, *, lavage=False, nettoyage=False, eau=1.0):
     p["souillure"] = main
     dose = e["contacts"].setdefault(nom, 0.0)
     e["contacts"][nom] = dose + minutes * (main + local["charge"]) / 1440
+    expositions = e.setdefault("agents_contacts", {}).setdefault(nom, {})
+    for agent, charge in agents.items():
+        expositions[agent] = expositions.get(agent, 0.) + minutes*charge/1440*(.25 if lavage else 1.)
 
 def journee(c, jour, eau=1.0):
     e = etat(c)
@@ -43,9 +53,23 @@ def journee(c, jour, eau=1.0):
         if not any(i["agent"] == "bacterie" and not i["resolue"] for i in p["infections"]):
             if tirage(c.graine, "hygiene", nom, jour) % 1000000 < risque * 1000000:
                 SA.infecter(c, nom, "bacterie", 40, p["minute"], source="contact")
-        if eau < .8 and not any(i["agent"] == "salmonella" and not i["resolue"] for i in p["infections"]):
-            if tirage(c.graine, "eau_hygiene", nom, jour) % 1000000 < (1-eau)*2000:
-                SA.infecter(c, nom, "salmonella", 30, p["minute"], source="eau_suspecte")
+        for agent, dose_agent in sorted(e.get("agents_contacts", {}).get(nom, {}).items()):
+            if any(i["agent"] == agent and not i["resolue"] for i in p["infections"]):
+                continue
+            risque_agent = 1-exp(-dose_agent/18000*(2-eau)*(2-cap["immunite"]/1000))
+            if tirage(c.graine, "transmission", nom, agent, jour) % 1000000 < risque_agent*1000000:
+                SA.infecter(c, nom, agent, 30, p["minute"], source="transmission_surfaces")
     e["contacts"].clear()
+    e.pop("agents_contacts", None)
     for local in e["locaux"].values():
         local["charge"] *= .85
+        for agent in list(local.get("agents", {})):
+            local["agents"][agent] *= .65
+            if local["agents"][agent] < .01:
+                del local["agents"][agent]
+
+
+def exposition(c, nom, dose):
+    """Une mauvaise hygiène augmente la dose, sans décider une infection."""
+    contacts = etat(c)["contacts"]
+    contacts[nom] = contacts.get(nom, 0.) + max(0., dose)

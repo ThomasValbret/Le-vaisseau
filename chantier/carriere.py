@@ -238,9 +238,9 @@ class Carriere:
         """Le temps passe pour le bord et, chaque mois, pour le monde."""
         self.jour += 1
         from . import sante as SA, hygiene as HY
-        SA.avancer_jusqua_bord(self, (self.jour - 1) * 1440)
+        SA.avancer_jusqua_bord(self, (self.jour - 1) * 1440 + int((self.vie.get("quarts") or {}).get("minute", 0)) % 1440)
         if "hygiene" in self.vie:
-            HY.journee(self, self.jour - 1)
+            HY.journee(self, self.jour - 1, EAU.etat(self).get("confort", 1) if EAU.actif(self) else 1)
         if AME.actifs(self.vaisseau) != self.vaisseau.servent:  # une machine posée, cassée ou réparée
             self._actualiser()
         while self.monde["mois"] < self.mois(self.jour):
@@ -620,7 +620,13 @@ class Carriere:
         if H.tirage(self.graine, "sortie", self.jour) % 1000 < (120 - 80 * habilete) / entrainement * P.risque(self, valides) * (1.3 - sum(PE.aptitude(self, "agilite", n) for n in valides) / 4):
             blesse = valides[H.tirage(self.graine, "blesse", self.jour) % 2]
             repos = P.repos(self, blesse, C.REPOS_BLESSURE // (2 if self.postes.get("medecin") else 1))
-            INF.marquer(self, blesse, repos)
+            from . import sante as SA
+            corps = SA.corps(self, blesse)
+            if corps and not corps["decede"]:
+                SA.evenement(self, blesse, f"eva|{self.jour}", "bras_gauche", "contondant", 300, "muscle", corps["minute"], etiologie="accident_eva")
+                SA.projeter_repos(self, blesse)
+            else:
+                INF.marquer(self, blesse, repos)
             D.compter(self.equipage[blesse], "blessures")
             self.decouvrir("amputation")
             self.noter(f"Sortie interrompue : {blesse} se blesse, {repos} jours de repos.")

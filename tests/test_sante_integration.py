@@ -80,3 +80,35 @@ class Integration(unittest.TestCase):
         p["souillure"] = 500
         HY.contact(c, "A", (0,0), 10, lavage=True)
         self.assertLess(p["souillure"], 500)
+
+    def test_temperature_dose_et_recuperation(self):
+        c = partie()
+        p = SA.corps(c, "A")
+        PH.temperature(p, -10, 180)
+        self.assertLess(p["temperature_centrale"], 35)
+        self.assertLess(PH.facteurs(p)["conscience"], 1)
+        PH.temperature(p, 22, 600)
+        self.assertGreater(p["temperature_centrale"], 36)
+        PH.irradier(p, 12)
+        PH.irradier(p, 8)
+        self.assertEqual(p["dose_cumulee_mgy"], 20)
+        self.assertEqual(PH.facteurs(p)["immunite"], 1)
+
+    def test_neurodegeneration_dans_registre(self):
+        c = partie()
+        p = SA.corps(c, "A")
+        PH.initialiser(p, 70)
+        SA.maladie(c, "A", "alzheimer", 500, 0)
+        avant = SA.capacites(c, "A")["memoire"]
+        SA.avancer(c, 1440)
+        self.assertGreater(p["maladies"][0]["gravite"], 500)
+        self.assertLessEqual(SA.capacites(c, "A")["memoire"], avant)
+
+    def test_transmission_agregee_agent(self):
+        from chantier import hygiene as HY
+        c = partie()
+        SA.infecter(c, "A", "norovirus", 300, 0)
+        HY.contact(c, "A", (0,0), 60)
+        self.assertGreater(HY.etat(c)["locaux"]["0,0"]["agents"]["norovirus"], 0)
+        HY.contact(c, "A", (0,0), 60, nettoyage=True)
+        self.assertLess(HY.etat(c)["locaux"]["0,0"]["agents"]["norovirus"], 48)

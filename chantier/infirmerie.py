@@ -266,84 +266,55 @@ def a_soigner(c):
 def nuit(c, hier):
     """À minuit, une fois le jour compté : ce que chacun a vraiment guéri. Renvoie [(nom, texte, pause)]."""
     r = []
-    anatomie = SA.presente(c)
-    if anatomie:
-        # Migration unique de l'ancien compteur, avant l'avancement du corps.
-        for nom, g in list(c.vie["quarts"]["gens"].items()):
-            s = g.get("soin") or {}
-            corps = SA.corps(c, nom)
-            charge = s.get("infection", 0)
-            if corps and not corps["decede"] and charge and not s.get("infection_migree"):
-                if not any(not i["resolue"] for i in corps["infections"]):
-                    inf = SA.infecter(c, nom, "bacterie", min(1000, int(charge)), corps["minute"], source="migration_infirmerie")
-                    if s.get("jour") == hier:
-                        SA.traiter(c, nom, inf["id"], "antibiotique", corps["minute"], duree=1440, effet=max(200, s["qualite"]))
-                s["infection_migree"] = True
-        SA.avancer_nuit_si_besoin(c)
+    # Les quarts ont toujours un corps ; une sauvegarde ancienne est migrée une fois.
     for nom, g in list(c.vie["quarts"]["gens"].items()):
+        if nom != c.capitaine["nom"] and nom not in c.equipage:
+            continue
+        s = g.get("soin") or {}
+        corps = SA.corps(c, nom)
+        if not corps:
+            corps = SA.initialiser(c, nom, max(0, (hier-1)*1440))
+            historique = jours(c, nom)
+            if historique:
+                SA.blesser_jours(c, nom, historique)
+        charge = s.get("infection", 0)
+        if not corps["decede"] and charge and not s.get("infection_migree"):
+            if not any(not i["resolue"] for i in corps["infections"]):
+                inf = SA.infecter(c, nom, "bacterie", min(1000, int(charge)), corps["minute"], source="migration_infirmerie")
+                if s.get("jour") == hier:
+                    SA.traiter(c, nom, inf["id"], "antibiotique", corps["minute"], duree=1440, effet=max(200, s["qualite"]))
+            s["infection_migree"] = True
+    SA.avancer_nuit_si_besoin(c)
+    for nom, g in list(c.vie["quarts"]["gens"].items()):
+        if nom != c.capitaine["nom"] and nom not in c.equipage:
+            continue
+        corps = SA.corps(c, nom)
+        if not corps:
+            continue
+        if corps["decede"]:
+            if not corps.get("carriere"):
+                c.mourir(nom, corps.get("cause") or "des suites de sa maladie")
+                corps["carriere"] = True
+            continue
         s = g.get("soin")
-        if not s or nom != c.capitaine["nom"] and nom not in c.equipage:
+        if not s:
+            SA.projeter_repos(c, nom)
             continue
         reste, soigne = jours(c, nom), s["jour"] == hier
         q = s["qualite"] / 1000 if soigne else 0
         _, base, plus = LIEUX[s["ou"]]
         if s["ou"] == "couchette" and reste <= LEGER and not s["infection"]:
             base = 1.0
-        f = c.capitaine if nom == c.capitaine["nom"] else c.equipage[nom]
-        if anatomie:
-            # Le repos ne guérit plus à côté du corps : le lit et le soin retirent du dommage réversible.
-            SA.assister_cicatrisation(c, nom, base + plus * q)
-            corps = SA.corps(c, nom)
-            if corps:
-                if corps["decede"]:
-                    if not corps.get("carriere"):
-                        c.mourir(nom, corps.get("cause") or "des suites de sa maladie")
-                        corps["carriere"] = True
-                    continue
-                charge = max((i["charge"] for i in corps["infections"] if not i["resolue"]), default=0)
-                s["infection"] = round(charge)  # projection uniquement
-                s["infection_migree"] = True
-                SA.projeter_repos(c, nom)
-                continue
-        else:
-            s["avance"] += base + plus * q - 1
-            n = int(s["avance"])
-            s["avance"] -= n
-            f["repos"] = max(c.jour, f.get("repos", 0) - n)
-        if s["infection"]:
-            s["infection"] += 220 - round((300 + (100 if s["ou"] == "lit" else 0)) * (0.5 + q) if soigne else 0)
-            corps = SA.corps(c, nom) if anatomie else None
-            if corps and not corps.get("decede") and not any(i.get("source") == "infirmerie" and not i.get("resolue") for i in corps.get("infections", ())):
-                try:
-                    SA.infecter(c, nom, "bacterie", max(1, int(s["infection"])), int(corps.get("minute", 0)), source="infirmerie")
-                except ValueError:
-                    pass
-            if s["infection"] <= 0:
-                s["infection"] = 0
-                if corps:
-                    for infection in corps.get("infections", ()):
-                        if infection.get("source") == "infirmerie":
-                            infection["resolue"] = True
-                            infection["charge"] = 0
-                r.append((nom, f"L'infection de {nom} est vaincue.", False))
-            elif s["infection"] >= MORTELLE and nom in c.equipage:
-                if anatomie:
-                    SA.declarer_deces(c, nom, "une infection que personne n'a arrêtée")
-                c.mourir(nom, "une infection que personne n'a arrêtée")
-                r.append((nom, f"{nom} est mort·e de son infection.", True))
-                continue
-            else:
-                if not anatomie:
-                    f["repos"] = max(f["repos"], c.jour + 3)
-                elif SA.corps(c, nom):
-                    SA.projeter_repos(c, nom)
-                if s["infection"] >= 600:
-                    r.append((nom, f"L'infection de {nom} gagne. Sans soins, c'est une affaire de jours.", True))
-        elif reste >= GRAVE and tirage(c.graine, "infection", nom, c.jour) % 100 < INFECTION[s["ou"]] * (1 - q):
-            s["infection"] = 250
-            r.append((nom, f"La plaie de {nom} s'infecte.", True))
-        elif anatomie:
-            SA.projeter_repos(c, nom)
+        SA.assister_cicatrisation(c, nom, base + plus*q)
+        ancien = s.get("infection", 0)
+        charge = max((i["charge"] for i in corps["infections"] if not i["resolue"]), default=0)
+        s["infection"] = round(charge)  # vue de l'unique infection anatomique
+        s["infection_migree"] = True
+        if ancien and not charge:
+            r.append((nom, f"L'infection de {nom} est vaincue.", False))
+        elif charge >= 600 and ancien < 600:
+            r.append((nom, f"L'infection de {nom} gagne.", True))
+        SA.projeter_repos(c, nom)
     return r
 
 

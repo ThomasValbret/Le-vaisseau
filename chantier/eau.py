@@ -91,8 +91,9 @@ def journee(c):
     e["usee"] -= traite
     e["propre"] = min(place, e["propre"] + RENDEMENT * traite)
     e["usee"] = min(e["usee"], max(0.0, place - e["propre"]))   # les mêmes cuves gardent les deux
-    for nom in list((c.vie.get("sante") or {}).get("gens") or {}):
-        SA.abreuver(c, nom, e["bu"])
+    for nom, corps in list(((c.vie.get("sante") or {}).get("gens") or {}).items()):
+        if not corps.get("hors_bord") and not corps.get("decede"):
+            SA.abreuver(c, nom, e["bu"])
 
 
 def a_quai(c):

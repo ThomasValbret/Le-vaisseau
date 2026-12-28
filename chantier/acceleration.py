@@ -275,7 +275,14 @@ def consequences(c, avant, apres):
         from . import sante as SA
         corps = SA.corps(c, nom)
         if corps and not corps["decede"]:
-            SA.evenement(c, nom, f"acceleration|{corps['minute']}|{rang}", "colonne", "contondant", min(900, rang * 100), "os", corps["minute"], etiologie="acceleration")
+            minute = corps["minute"]
+            if rang == 4:
+                corps["syncope_jusqua"] = max(corps.get("syncope_jusqua", 0), minute+5)
+            elif rang == 5:
+                if not any(m["type"] == "embolie_pulmonaire" and m["active"] for m in corps["maladies"]):
+                    SA.maladie(c, nom, "embolie_pulmonaire", 450, minute, etiologie="acceleration")
+            elif rang == 6:
+                SA.avc_ischemique(c, nom, "moteur_gauche", 650, minute, origine="acceleration")
             SA.projeter_repos(c, nom)
         elif not capitaine:
             INF.marquer(c, nom, P.repos(c, nom, max(1, JOURS[rang] // medecin)))
