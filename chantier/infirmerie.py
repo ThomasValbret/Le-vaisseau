@@ -248,6 +248,8 @@ def examiner(c, nom, patient, minute=None):
     competence = f["competence"] if f["specialite"] == "medecine" else f["competence"] // 4
     minute = int(corps["minute"] if minute is None else minute)
     lit = s.get("ou") == "lit" and c.vie["quarts"]["gens"][patient]["case"] == s.get("case")
+    from . import familles as FAM
+    FAM.examiner(c,patient,competence)
     for categorie in ("lesions", "infections", "neurologiques", "maladies", "expositions"):
         for fiche in corps.get(categorie, ()):
             if not fiche.get("resolue") and fiche.get("active", fiche.get("actif", True)):
@@ -257,11 +259,14 @@ def examiner(c, nom, patient, minute=None):
 def diagnostics(c, nom):
     """Ce que l'examen a établi, si le commandement y a accès. None : le médecin garde le secret."""
     corps = SA.corps(c, nom) if SA.presente(c) else None
-    if not corps or not corps["diagnostics"]:
+    if not corps:
         return []
+    from . import familles as FAM
+    obstetrique=FAM.diagnostic(c,nom)
+    if not corps["diagnostics"] and not obstetrique:return []
     if nom != c.capitaine["nom"] and not SA._acces_diagnostics(c, nom, "commandement", int(corps["minute"])):
         return None
-    r = []
+    r = list(obstetrique)
     for d in corps["diagnostics"].values():
         x = d.get("details")
         if not x:
@@ -334,6 +339,8 @@ def priorite(c, nom):
         return 0
     if degrade and dt >= 5:
         return 1
+    from . import familles as FAM
+    if FAM.demande_prenatale(c,nom):return 2
     if besoin_medicament(c, nom) and dt >= 30 and MB.choix_stock(c, nom):
         return 2
     if besoin_soin(c, nom, s) and dt >= SURVEILLANCE:

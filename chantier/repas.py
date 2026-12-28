@@ -362,6 +362,9 @@ def _besoins_nutritionnels(c, nom, p, jour):
     besoins["energie"] += 0.30 * modere + 0.65 * intense
     besoins["proteines"] += 0.10 * modere + 0.25 * intense
     besoins["sodium"] += 0.20 * modere + 0.60 * intense
+    from . import familles as FAM
+    for k,v in FAM.besoins_grossesse(c,nom).items():
+        if k in besoins:besoins[k]+=v*min(1.,presence)
     return besoins
 
 

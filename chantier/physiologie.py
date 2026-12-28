@@ -69,7 +69,7 @@ def reserve_initiale(age, organe, constitution=500):
 
 
 def initialiser(p, age, *, graine=None, nom=None):
-    p.setdefault("age_initial", max(18.0, float(age)))
+    p.setdefault("age_initial", max(0.0 if p.get("naissance_bord") else 18.0, float(age)))
     p.setdefault("age_biologique", p["age_initial"])
     p.setdefault("minute_biologique", p["minute"])
     p.setdefault("densite_osseuse", max(350., 1000.-.003*365.25*max(0., p["age_initial"]-50)**2/2))

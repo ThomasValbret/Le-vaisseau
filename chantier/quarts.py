@@ -93,7 +93,8 @@ def activer(c):
     minute = INT.minute(c)
     presents = {c.capitaine["nom"], *c.equipage}
     for nom, corps in ((c.vie.get("sante") or {}).get("gens") or {}).items():
-        corps["hors_bord"] = nom not in presents
+        from . import familles as FAM
+        corps["hors_bord"] = nom not in presents and nom not in FAM.presents(c)
     for nom in sorted(presents):
         corps = SA.initialiser(c, nom, minute)
         if not corps.get("decede"):

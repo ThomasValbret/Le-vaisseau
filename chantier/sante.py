@@ -51,6 +51,7 @@ ANATOMIE = {
     "rate": {"couches": ("organe",), "sang": 20.0},
     "gonades": {"couches": ("organe",), "sang": 8.0},
     "organe_reproducteur": {"couches": ("organe",), "sang": 10.0},
+    **{k:{"couches":("organe",),"sang":v} for k,v in (("ovaire_gauche",8.),("ovaire_droit",8.),("trompe_gauche",3.),("trompe_droite",3.),("uterus",30.),("col_uterin",8.),("vagin",8.),("testicule_gauche",8.),("testicule_droit",8.),("epididyme_gauche",3.),("epididyme_droit",3.),("canal_deferent_gauche",2.),("canal_deferent_droit",2.),("prostate",8.),("penis",10.))},
 }
 
 NERFS_PARTIES = (
@@ -646,6 +647,13 @@ def _capacites(p):
     nutrition = _borne(p["nutrition"])
     reproduction = (_capacite_locale(p, "gonades")
                     * _capacite_locale(p, "organe_reproducteur") / ECHELLE)
+    organes=p.get("anatomie_reproductive",())
+    if "uterus" in organes:
+        voies=max(min(_capacite_locale(p,"ovaire_"+cote),_capacite_locale(p,"trompe_"+cote)) for cote in ("gauche","droit"))
+        reproduction*=min(voies,_capacite_locale(p,"uterus"),_capacite_locale(p,"col_uterin"),_capacite_locale(p,"vagin"))/ECHELLE
+    elif "prostate" in organes:
+        voies=max(min(_capacite_locale(p,"testicule_"+cote),_capacite_locale(p,"epididyme_"+cote),_capacite_locale(p,"canal_deferent_"+cote)) for cote in ("gauche","droit"))
+        reproduction*=min(voies,_capacite_locale(p,"prostate"),_capacite_locale(p,"penis"))/ECHELLE
     valeurs = {k: int(round(_borne(v))) for k, v in {
         "conscience": conscience,
         "mobilite": (jambe_gauche + jambe_droite) / 2 * conscience * contexte["motricite"] / ECHELLE * _vigueur(p),
@@ -667,7 +675,11 @@ def _capacites(p):
     }.items()}
     valeurs["cognition"] = round(valeurs["cognition"] * PH.facteurs(p)["cognition"] * SOM.facteurs(p)["cognition"])
     valeurs["memoire"] = round(valeurs["memoire"] * SOM.facteurs(p)["memoire"])
-    return PH.capacites(p, valeurs)
+    valeurs=PH.capacites(p,valeurs)
+    for k,v in p.get("maturation",{}).items():
+        if k in valeurs:valeurs[k]=round(valeurs[k]*v)
+    if p.get("naissance_bord") and p.get("age_biologique",0)<18:valeurs["reproduction"]=0
+    return valeurs
 
 
 def capacites(c, nom):
@@ -1371,6 +1383,9 @@ def avancer_jusqua_bord(c, minute):
                 phase = int(p.get("sommeil", {}).get("phase", 360))
                 from . import service as SE
                 heures = SE.sommeil(SE.heures(c, nom)) if hasattr(c, "equipage") and hasattr(c, "capitaine") and "rythme" in c.vie else 8.
+                if p.get("naissance_bord"):
+                    from . import familles as FAM
+                    heures=FAM.sommeil_heures(c,nom) or heures
                 # Intercaler les effets plutôt que d'appliquer la fin de journée
                 # rétroactivement à tous les tissus. Pas de temps médical fixe.
                 while p["minute"] < minute and not p["decede"]:

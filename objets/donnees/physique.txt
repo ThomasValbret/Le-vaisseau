@@ -299,6 +299,8 @@ medicaments | Kit médical polyvalent (ancien stock) | 0.2 | 1 | 20 | cat=medica
 antalgiques | Doses antalgiques | 0.05 | 0.2 | 20 | cat=medicament cons=sec garde=700 craint=chaud,eau usages=soigner
 antiviraux | Doses antivirales | 0.1 | 0.3 | 20 | cat=medicament cons=sec garde=365 craint=chaud,eau usages=soigner
 antifongiques | Doses antifongiques | 0.1 | 0.3 | 20 | cat=medicament cons=sec garde=365 craint=chaud,eau usages=soigner
+contraceptifs | Protection contraceptive individuelle | 0.01 | 0.04 | 10 | cat=medicament cons=sec garde=730 craint=chaud,eau
+lait_infantile | Préparation infantile journalière | 0.15 | 0.4 | 20 | cat=vivres cons=sec garde=365 craint=chaud,eau usages=manger
 supplements_nutritionnels | Suppléments nutritionnels | 0.1 | 0.3 | 20 | cat=medicament cons=sec garde=365 craint=chaud,eau usages=soigner
 antibiotiques | Antibiotiques et vaccins | 1 | 3 | 15 | cat=medicament cons=froid garde=20 craint=chaud usages=soigner
 sang | Poches de sang | 3 | 4 | 0 | cat=medicament cons=froid garde=2 craint=chaud usages=soigner

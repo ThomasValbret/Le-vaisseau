@@ -278,13 +278,16 @@ class Carriere:
         TI.jour(self)
         TR.jour(self)
         AP.jour(self)
+        from . import familles as FAM
+        FAM.journee(self)
 
     def dossier(self, nom=""):
         """Ce que le capitaine peut lire sur quelqu'un : jamais sa confiance ni ses liens."""
         return D.dossier(self, nom)
 
     def personnes(self, mission=None):
-        return len(self.equipage) + 1 + (mission or {}).get("passagers", 0)
+        from . import familles as FAM
+        return len(self.equipage) + 1 + len(FAM.presents(self)) + (mission or {}).get("passagers", 0)
 
     def talent(self, poste):
         """Compétence de l'officier en poste, de 0 à 1 ; 0 si le poste est vacant."""
@@ -916,7 +919,7 @@ class Carriere:
 
     def _nom_libre(self, cle):
         n, total = H.tirage(self.graine, "nom", self.jour, cle), len(C.PRENOMS) * len(C.NOMS)
-        pris = {self.capitaine["nom"], *self.equipage, *(a["nom"] for a in self.anciens), *self.perso["absents"]}
+        pris = {self.capitaine["nom"], *self.equipage, *(a["nom"] for a in self.anciens), *self.perso["absents"], *((self.vie.get("familles") or {}).get("enfants") or {})}
         for i in range(total + len(pris) + 1):  # au-delà des noms connus, on numérote
             j = (n + i) % total
             nom = f"{C.PRENOMS[j % len(C.PRENOMS)]} {C.NOMS[j // len(C.PRENOMS)]}" + (f" {i // total + 1}" if i >= total else "")
