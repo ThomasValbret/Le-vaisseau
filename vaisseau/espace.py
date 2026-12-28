@@ -25,7 +25,7 @@ from . import scenario as S
 from . import missiles as MI
 from .adversaires import Adversaires
 from .arsenal import DEGATS, JET, CONTACT, FUSEE, MISSILE, MISSILES, SERIE, TOURNER, arme, charger, choisir_tourelles, conduite, eclatement, elan_missile, elan_obus, monture, permis
-from .batiments import EUX, NEUTRE, NOUS, tenir_place
+from .batiments import NEUTRE, NOUS, tenir_place
 from .combat import BROUILLE, CYBERS, IAS, MISSIONS, PIRATAGES, Combat
 from .escadrille import GROUPES, Escadrille
 from .identification import Identification
@@ -205,6 +205,7 @@ class Salve(Mobile):
         self.furtif = max((MISSILES[k].get("furtif", 0) for k in self.vivants), default=0)
         self.zem = 0.0
         self.adv, self.but = None, None              # celui qu'elle vise, ou qui l'a tirée ; pour les leurs, le vaisseau qu'elle vise
+        self.sciemment = False                       # tirée sur quelqu'un que l'on savait ne pas être un ennemi
         self.tireur = None                           # celui de l'escorte qui l'a tirée ; None pour les nôtres et les leurs
 
     @property
@@ -558,7 +559,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
                 raise OrdreInvalide("Cette salve n'est plus là.")
             if not self._tenue(s):
                 raise OrdreInvalide("Plus personne ne guide cette salve.")
-            self._reorienter([s], a)
+            self._reorienter([s], a, True)
         elif pupitre == "tir" and "salve" in o:
             s = next((s for s in self.salves if s.camp == "nous" and not s.tireur and s.id == o["salve"] and s.regime == "froid"), None)
             if not s:
@@ -675,7 +676,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         self.tirs += 1
         self.chaleur = clamp(self.chaleur + (40 if regime == "direct" else 25) * nb)      # chauffé dans le tube, il nous en laisse une part
         s = Salve(f"V{self._tirees}", "nous", self.nous, charge, regime, self.chances()["missile"], self._guides(), None if pointe else self.nez)
-        s.adv = self._a
+        s.adv, s.sciemment = self._a, self._sciemment(self._a)
         s.doser(self._cible_de_salve(s), self.acc_lui)
         self.salves.append(s)
         self._noter(f"Salve {s.id} : {nb} missile{'s' if nb > 1 else ''}, {REGIMES[regime]['nom']}" + (f", vers {self._avec('le', self._a)}." if self.plusieurs else "."))
@@ -813,7 +814,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
                 return {"par_missile": par}, f"{par} contre-missile{'s' if par > 1 else ''} par écho", "Nous en avons assez." if par == 2 else "Il faut que cela dure."
             return None
         if k == "electronique":
-            if self.mele and (avis := self._conseiller_ondes(m)) and avis[0] != self._refus.get(k, (0, None))[1]:
+            if (avis := self._conseiller_ondes(m)) and avis[0] != self._refus.get(k, (0, None))[1]:
                 return avis
             face = self.inquietants()
             perdu, pres = any(a.piste_lui for a in face), min(self.nous.distance(a.piste_lui or a.eux) for a in face)
@@ -1110,6 +1111,8 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         self.eux.avancer(*self._pousser(self.eux, self.piste_nous or self.nous, "fuite" if self.ennemi < 500 and self.lui["rupture"] == 0 and self.cap_lui != "balistique" else self.cap_lui, force))
 
     def _voler_salve(self, s):
+        if s.sciemment and s.allumee():              # la flamme se voit, et il voit vers qui elle va
+            self._offenser(s.adv)
         cible = self._pour(s)
         avant = s.distance(cible)
         s.voler(cible)
@@ -1242,7 +1245,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         with self._sur(touche):
             touches = self._frapper_lui(s, vrais, elan, sig, sol)
         if touche.apercu:
-            self._noter(f"Salve {s.id} : {_arrivent(vrais)}{f' sur {touche.id}' if self.mele or s.camp != 'nous' else ''}, {touches} au but.")
+            self._noter(f"Salve {s.id} : {_arrivent(vrais)}{f' sur {touche.id}' if self.plusieurs or s.camp != 'nous' else ''}, {touches} au but.")
 
     def _frapper_lui(self, s, vrais, elan, sig, sol):
         """Des missiles arrivent sur celui dont on parle, d'où qu'ils viennent. sol : ce que valait la visée de qui les guidait."""
@@ -1257,7 +1260,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
                     continue
                 touches += 1
                 if s.camp == "nous" and not s.tireur:
-                    self._notre_coup()
+                    self._notre_coup(s.sciemment)
                 self._blesser_lui(_effets(m["famille"], m["degats"] * part * elan_missile(m, choc) / MISSILE, 0, 0, ECHELLE - self._a.gabarit["blindage"], MISSILE))
         return touches
 
@@ -1597,7 +1600,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
             with self._sur(sur):
                 guidee = self._tenue(s) if s.camp == "nous" else None
             ami = s.camp == "nous" and not s.tireur
-            salves.append({"id": s.id, "camp": "nous" if ami else (s.tireur or s.adv).avis if self.mele else "ennemi", "x": s.x, "y": s.y, "vx": s.vx, "vy": s.vy, "echos": self._estime(s),
+            salves.append({"id": s.id, "camp": "nous" if ami else (s.tireur or s.adv).avis, "x": s.x, "y": s.y, "vx": s.vx, "vy": s.vy, "echos": self._estime(s),
                            "vrais": len(s.vivants) if ami or niveau == 3 else None, "arrivee": a and round(a), "allumee": s.allumee(), "froid": s.regime == "froid", "retour": s.retour, "reperee": s.reperee, "gaz": bool(s.gaz) and ami,
                            "nez": s.nez and round(s.nez), "guidee": guidee, "contre": sur.id if ami else s.but.id if s.but and s.but is not self.bord else None, "detruite": max(0, s.limite - self.t) if ami and s.limite else None,
                            "distance": round(s.distance(self.nous)), "reserve": round(100 * s.reserve / s.dv) if ami else None,

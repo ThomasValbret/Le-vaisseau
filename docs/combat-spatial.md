@@ -86,11 +86,20 @@ Pour une escorte de quatre cargos, sur 30 batailles : 4,0 cargos arrivent face a
 
 ## Qui est qui
 
-Un vaisseau ami, ennemi ou neutre est le même objet (`batiments.Batiment`), sous les mêmes lois. Ce qui change d'un vaisseau à l'autre est son **gabarit** : ses armes, ses yeux, ses liaisons, son chiffre, sa machine. Le camp décide seulement sur qui il tire. Un gabarit se donne par son nom ou par un dictionnaire, même partiel.
+Un vaisseau ami, ennemi ou neutre est le même objet (`batiments.Batiment`), sous les mêmes lois. Ce qui change d'un vaisseau à l'autre est son **gabarit** : ses armes, ses yeux, ses liaisons, son chiffre, sa machine. Le camp décide seulement sur qui il tire, et il peut changer en cours de bataille. Un gabarit se donne par son nom ou par un dictionnaire, même partiel.
 
 **Notre vaisseau** suit la même règle (`bord.Bord`). Pour les autres, il est une proie, une piste et une cible ordinaires, avec sa signature et son élan. Une seule différence : ses chiffres ne sont pas des totaux, ils se lisent dans la simulation de ses salles, de ses machines et de son équipage.
 
-Dès qu'une escorte ou un passant est là, le bord ne sait plus d'avance à qui il a affaire. Chaque écho est une lettre, et la carte dit ce que l'on **croit** : inconnu, sans doute ami, ami, neutre, sans doute hostile, hostile. Un allié passe par les mêmes capteurs que les autres : il se découvre, il se perd de vue. On apprend qui il est de quatre façons :
+**Avec ou sans escorte, le moteur est le même.** Rien n'y dépend de qui d'autre est là. Chaque contact commence avec ce que l'on savait de lui avant (le champ `su` de son gabarit, voir `batiments.SU`) :
+
+| Qui | Ce que le bord en sait au départ |
+|---|---|
+| Celui qu'une mission nous a annoncé, ou que nous avions reconnu en route | son nom, et qu'il est hostile |
+| Un poursuivant que personne n'a reconnu | une lettre, « sans doute hostile » : il a coupé notre route |
+| L'escorte et le convoi, partis avec nous | leur nom, et qu'ils sont des nôtres |
+| Un passant | une lettre, rien d'autre |
+
+La radio sert donc aussi face à un seul vaisseau. La carte dit ce que l'on **croit** : inconnu, sans doute ami, ami, neutre, sans doute hostile, hostile. Un allié passe par les mêmes capteurs que les autres : il se perd de vue comme eux. Voir quelqu'un tirer dit de quel côté il est, pas comment il s'appelle : pour cela, il faut étudier sa coque. On apprend qui il est de quatre façons :
 
 | Comment | Ce que cela vaut | Ce que cela coûte |
 |---|---|---|
@@ -99,7 +108,12 @@ Dès qu'une escorte ou un passant est là, le bord ne sait plus d'avance à qui 
 | Ouvrir une liaison avec lui | certain | émettre tant qu'elle est ouverte |
 | Étudier sa coque et sa chaleur | 65 %, et une erreur sur huit | du temps, sans un mot |
 
-Un officier ne tire que sur ce qu'il croit hostile. Vous pouvez viser qui vous voulez, sauf un ami certain. Toucher un allié ou un marchand devient une faute : tout le monde l'a vu.
+Un officier ne tire de lui-même que sur ce qu'il croit hostile. **Vous pouvez viser et tirer sur qui vous voulez, un ami compris.** Pour un ami certain, le désigner ne suffit pas : il faut ordonner le tir, tube par tube ou tourelle par tourelle.
+
+Toucher un allié ou un marchand est une faute : tout le monde l'a vu.
+
+- **Par erreur**, il crie sur toutes les ondes, et l'on peut encore cesser le feu.
+- **En sachant qui il était**, il devient un ennemi de plus dès que la flamme de nos missiles se voit, et ses compagnons armés avec lui. Ils sont contre nous sans passer dans l'autre camp : eux et l'adversaire se battent toujours. La faute est bien plus grave, et l'organisme à qui appartient le vaisseau s'en souvient.
 
 **Parler se paie en discrétion.** Ce qu'un appareil émet s'ajoute à nos émissions, donc à ce que lisent leurs goniomètres et leurs têtes chercheuses. La même loi vaut pour eux.
 

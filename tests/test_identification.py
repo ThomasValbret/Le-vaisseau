@@ -12,7 +12,7 @@ from objets.detection import ETAPES
 from tests.test_veille import DEPART, equipement
 from vaisseau import campagne as K
 from vaisseau import espace as E
-from vaisseau.batiments import EUX, GABARITS, NEUTRE, NOUS, Batiment, connus, gabarit
+from vaisseau.batiments import EUX, GABARITS, NEUTRE, NOUS, Batiment, connus, gabarit, inconnu
 from vaisseau.liaisons import portee_ecoute
 from vaisseau.moteur import OrdreInvalide
 
@@ -20,7 +20,9 @@ TOUTES = {t for o in OBJETS.values() if o.type == "liaison" for t in {*(t for g 
 
 
 def melee(*autres, allies=("escorteur",), neutres=(), **o):
-    return passif(bataille(*autres, allies=allies, neutres=neutres, **o))
+    """Personne à bord n'a rien reconnu d'avance : chaque écho est à identifier, le premier compris."""
+    premier = inconnu(o.pop("adversaire", "chasseur"))
+    return passif(bataille(*map(inconnu, autres), adversaire=premier, allies=[inconnu(x) for x in allies], neutres=[inconnu(x) for x in neutres], **o))
 
 
 def seul(b, camp):
@@ -62,9 +64,8 @@ class MemeNature(unittest.TestCase):
         self.assertTrue(b.fin)
         self.assertRaises(OrdreInvalide, gabarit, "dragon")
 
-    def test_sans_ami_ni_passant_rien_ne_change(self):
+    def test_celui_qu_on_nous_a_annonce_est_connu(self):
         b = bataille("suiveur")
-        self.assertFalse(b.mele)
         self.assertEqual({a.avis for a in b.batiments}, {"hostile"})
         self.assertEqual(b.cibles(), b.vifs)
 
@@ -277,6 +278,95 @@ class SeParler(unittest.TestCase):
         self.assertNotEqual(b.chiffre, "carnet_unique")
         with self.assertRaises(OrdreInvalide):
             b.forcer("electronique", {"chiffre": "carnet_unique"})
+
+
+class UnSeulMoteur(unittest.TestCase):
+    """Avec ou sans escorte, à deux ou à dix : ce que l'on sait et ce que l'on peut faire ne dépend que de chacun."""
+
+    def test_un_passant_de_plus_ne_change_rien_a_ce_que_l_on_sait_des_autres(self):
+        for allies, neutres in ((), ()), (("escorteur",), ()), ((), ("marchand",)), (("escorteur",) * 2, ("marchand",)):
+            b = bataille("suiveur", allies=allies, neutres=neutres)
+            self.assertEqual({a.avis for a in b.adversaires}, {"hostile"})
+            self.assertIs(b.vise, b.adversaires[0])
+            self.assertEqual([a.avis for a in b.batiments if a.camp == NOUS], ["ami"] * len(allies))
+            self.assertEqual([a.avis for a in b.batiments if a.camp == NEUTRE], ["inconnu"] * len(neutres))
+
+    def test_en_duel_aussi_la_radio_sert_et_un_echo_se_reconnait(self):
+        b = passif(bataille(adversaire=inconnu("chasseur", "poursuivant")))
+        lui = pres(b, b.vise, 30_000)
+        self.assertEqual((b.tableau()["adversaire"], lui.avis), ("contact E", "presume_hostile"))
+        self.assertTrue(b._tirable(lui))
+        b.forcer("electronique", {"interroger": "E"})
+        self.assertEqual(len(b.defis), 1)
+        for _ in range(60):
+            b._etudier(lui)
+        self.assertEqual(b.tableau()["adversaire"], lui.lui["nom"])
+
+    def test_le_voir_tirer_ne_dit_pas_son_nom(self):
+        b = passif(bataille(adversaire=inconnu("chasseur", "poursuivant")))
+        lui = b.vise
+        b._etudier = lambda a: None
+        while not lui.ouvert_le_feu and b.t < 2000:
+            b._seconde()
+        self.assertEqual((lui.avis, b._nommer(lui)), ("hostile", "contact E"))
+
+
+class TirerSurLesSiens(unittest.TestCase):
+    def test_les_missiles_du_capitaine_partent_et_l_escorte_se_retourne(self):
+        b = passif(bataille("suiveur", allies=("escorteur",) * 2, neutres=("marchand",)))
+        a, autre = [x for x in b.batiments if x.camp == NOUS]
+        pres(b, a, 4000)
+        b.forcer("electronique", {"liee": True})
+        self.assertIn(a, b.relies)
+        b.forcer("tir", {"viser": a.id})
+        self.assertFalse(b._tirable(a))              # pas de leur propre chef
+        b.forcer("tir", {"charge": {"penetrant": 1}})
+        attendre(b, 60)
+        self.assertEqual((a.camp, autre.camp, a.avis, a.origine), ("offenses", "offenses", "hostile", NOUS))
+        self.assertFalse(b.relies)
+        self.assertIn(a, b.vifs)
+        self.assertIn(b.bord, a.pistes)
+        self.assertIn(b.adversaires[0], a.pistes)    # contre nous, mais pas avec eux
+        self.assertNotIn(autre, a.pistes)
+        E.derouler(b)
+        self.assertTrue(b.fin and json.dumps(b.tableau()))
+
+    def test_offenses_ils_tirent_sur_nous(self):
+        for g in range(4):
+            b = passif(bataille(allies=("escorteur",), graine=f"g{g}"))
+            a = pres(b, seul(b, NOUS), 20_000)
+            b._offenser(a)
+            while b.t < 1500 and not b.fin and not a.ouvert_le_feu:
+                b._seconde()
+            if a.ouvert_le_feu:
+                break
+        self.assertTrue(a.ouvert_le_feu)
+        self.assertTrue(any(s.adv is a and s.camp == "ennemi" for s in b.salves))
+
+    def test_un_marchand_ne_peut_que_crier(self):
+        b = passif(bataille(neutres=(inconnu("marchand", "neutre"),)))
+        m = seul(b, NEUTRE)
+        with b._sur(m):
+            b._notre_coup()
+        self.assertEqual((m.camp, b.offenses, len(b.vifs)), (NEUTRE, [m], 1))
+
+    def test_une_erreur_n_est_pas_une_trahison(self):
+        b = melee()
+        a = pres(b, seul(b, NOUS))
+        with b._sur(a):
+            b._notre_coup()
+        self.assertEqual((a.camp, a.avis, b.offenses), (NOUS, "presume_ami", []))
+
+    def test_l_avoir_voulu_coute_plus_cher(self):
+        graves = []
+        for su in ("inconnu", "ami"):
+            c = officiers(Carriere("7"))
+            b = bataille(allies=(inconnu("escorteur", su),))
+            with b._sur(seul(b, NOUS)):
+                b._notre_coup()
+            K._tirs_fratricides(c, b)
+            graves.append(fautes.etat(c)["fautes"][-1]["gravite"])
+        self.assertGreater(graves[1], graves[0] + 20)
 
 
 class Suites(unittest.TestCase):

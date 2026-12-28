@@ -136,7 +136,7 @@ class PanneauTactique(QWidget):
         if not d:self.resume.setText("Aucun contact hostile engagé.");return
         self.resume.setText(f"{d['adversaire']} · {d['distance']:,} km · T+{d['t']} s\n{d['lui']['etat']}"+(f" · {d['fin']}" if d["fin"] else ""))
         remplir(self.proposition,[(x["qui"]+" · "+x["texte"],x["id"]) for x in d["propositions"]]);self.lire()
-        remplir(self.cible,[(x["nom"]+(f" ({x['avis_nom']})" if d["ondes"]["mele"] else "")+f" · {x['distance']:,} km"+(" · visé" if x["vise"] else ""),x["id"]) for x in d["adverses"] if not x["fin"]])
+        remplir(self.cible,[(x["nom"]+f" ({x['avis_nom']})"+f" · {x['distance']:,} km"+(" · visé" if x["vise"] else ""),x["id"]) for x in d["adverses"] if not x["fin"]])
         remplir(self.pupitre,[(x["nom"]+" · "+str(x["qui"])+" · "+str(x["mode"]),x["cle"]) for x in d["pupitres"]])
         remplir(self.charge,[(x["nom"]+" × "+str(x["nombre"]),x["cle"]) for x in d["soute"] if x["nombre"]])
         self.rapport.setText("Modules : "+" · ".join(f"{x['nom']} {x['etat']/10:.0f}%" for x in d["modules"])+

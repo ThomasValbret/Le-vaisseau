@@ -1165,7 +1165,7 @@ class Fenetre(QMainWindow):
         def cible(suite,bord=True):
             return lambda:self.choix("Cible",([(None,"cible du bord")] if bord else [])+[(a["id"],a["nom"]) for a in vifs],suite)
         if len(b["adverses"])>1:
-            self._label(l,"Contacts" if b["ondes"]["mele"] else "Adversaires",True)
+            self._label(l,"Contacts",True)
             for a in b["adverses"]:
                 self._label(l,f"{a['nom']} · {a['distance']} km · {'hors du combat' if a['fin'] else a['etat']}"+(" · cible du bord" if a["vise"] and not a["fin"] else ""))
         if len(vifs)>1:
@@ -1241,16 +1241,15 @@ class Fenetre(QMainWindow):
             self._label(l,f"Nous émettons : on nous entend jusqu'à {w['entendu']} km environ.")
         if w["feint"]:
             self._bouton(l,"Couper le faux répondeur" if w["masque"] else "Se faire passer pour un marchand",dire(masque=not w["masque"]))
-        if not w["mele"]:
-            return
         self._label(l,"Liaisons, et qui est qui",True)
         a=w["appareils"][w["onde"]]
         self._label(l,f"{a['nom']} : porte à {a['portee']} km, s'entend à {a['entendu']} km · {w['chiffres'][w['chiffre']]['nom']}")
         self._rang(l,[("Appareil",lambda:self.choix("Appareil",[(k,x["nom"]) for k,x in w["appareils"].items()],lambda k:self.forcer("electronique",onde=k))),
                       ("Chiffre",lambda:self.choix("Chiffre",[(k,x["nom"]) for k,x in w["chiffres"].items()],lambda k:self.forcer("electronique",chiffre=k))),
                       ("Fermer la liaison" if w["liee"] else "Ouvrir la liaison",dire(liee=not w["liee"]))])
-        self._rang(l,[("Consigne à l'escorte",lambda:self.choix("Consigne",[(k,x["nom"]) for k,x in w["consignes"].items()],lambda k:self.forcer("electronique",consigne=k))),
-                      ("But de l'escorte",cible(lambda k:self.forcer("electronique",appui=k)))])
+        if any(x["avis"] in ("ami","presume_ami") for x in b["adverses"]):
+            self._rang(l,[("Consigne à l'escorte",lambda:self.choix("Consigne",[(k,x["nom"]) for k,x in w["consignes"].items()],lambda k:self.forcer("electronique",consigne=k))),
+                          ("But de l'escorte",cible(lambda k:self.forcer("electronique",appui=k)))])
         for x in b["adverses"]:
             self._label(l,f"{x['nom']} : {x['avis_nom']}, {x['source']}")
             if not x["fin"] and not x["relie"] and x["id"] not in w["attend"]:
