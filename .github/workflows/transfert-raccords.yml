@@ -1,0 +1,29 @@
+name: Transfert des raccords natifs
+on:
+  push:
+    branches: [codex/outillage-raccords-20261228]
+    paths: [.github/workflows/transfert-raccords.yml]
+permissions:
+  contents: read
+jobs:
+  transfert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Préparer les sources et les dépendances natives
+        run: |
+          mkdir -p transfert/roues
+          git bundle create transfert/sources.bundle --all
+          python -m pip download --only-binary=:all: -r requirements-desktop.txt -d transfert/roues
+          sha256sum transfert/sources.bundle transfert/roues/* > transfert/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sources-et-qt-raccords
+          path: transfert/
+          retention-days: 7
