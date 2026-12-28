@@ -92,7 +92,7 @@ BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           repas | repas collectif|personnel | repas matin oui|non
           vivres [ordinaire|seche|barres|pate]   ce que l'on embarque, ce que cela pèse et ce qu'on en pense
           repas attribuer NOM N               service, faim et rations supplémentaires
-          familles                            état civil des personnes à charge
+          familles [engager NOM]              état civil et candidatures adultes
           vss [prevention|soutien ID|protection ID|enquete ID]  signalements communiqués
           rapportmedical                      demander un rapport au médecin
           pharmacie [OBJET N]                 dernier rapport et achat à quai
@@ -738,7 +738,10 @@ def executer(c, ligne):
             return c, INT.commande(c, args), True
         if cmd == "familles":
             from . import familles as FAM
-            return c,"\n".join(f"{e['nom']} : {e['age']:.2f} ans, personne à charge" for e in FAM.registre(c)) or "Aucune personne à charge déclarée.",True
+            if args:
+                if args[0]!="engager":raise Interdit("familles [engager NOM]")
+                return c,FAM.engager(c," ".join(args[1:])),True
+            return c,"\n".join(f"{e['nom']} : {e['age']:.2f} ans, personne à charge"+(f" ; candidature {e['candidature']}" if e["candidature"] else "") for e in FAM.registre(c)) or "Aucune personne à charge déclarée.",True
         if cmd == "vss":
             from . import protection_personnes as PP
             if not args:return c,"\n".join(f"{r['id']} : {r['etat']}" for r in PP.vue(c)) or "Aucun signalement communiqué.",True

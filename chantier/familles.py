@@ -314,3 +314,28 @@ def journee(c):
     intimite(c)
     e["historique"]=[x for x in e["historique"] if x["type"]!="intimite" or x["jour"]>=c.jour-90]
 def registre(c):return [{"nom":n,"age":round(age(c,e),2),"adulte":bool(e.get("adulte")),"candidature":e.get("candidature")} for n,e in sorted(presents(c).items())]
+
+
+def engager(c,nom):
+    """Accepte uniquement une candidature adulte spontanée, au port, sans recréer le corps."""
+    from .vaisseau import Interdit
+    from . import contenu as C
+    c._a_quai()
+    e=presents(c).get(nom)
+    p=SA.corps(c,nom)
+    if not e or age(c,e)<18 or not e.get("candidature") or not p or p["decede"]:
+        raise Interdit("Aucune candidature adulte disponible sous ce nom.")
+    if SA.capacites(c,nom)["conscience"]<850:
+        raise Interdit("La personne ne peut pas commencer son service actuellement.")
+    specialite=e["candidature"]
+    niveau=e["apprentissage"]["technique" if specialite=="machines" else "calcul"]
+    c.embaucher(nom,{"specialite":specialite,"competence":min(500,round(150+niveau*.35)),
+        "technique":min(500,round(100+e["apprentissage"]["technique"]*.4)),
+        "grade":C.MATELOT,"confiance":500,"naissance":e["naissance"],"epargne":0,
+        "type_reproductif":"ovocytaire" if e["genre"]=="femme" else "spermatique"})
+    c.equipage[nom]["genre"]=e["genre"]
+    e.update(a_bord=False,engage=True,candidature=None)
+    p["hors_bord"]=False;p["maturation"]={}
+    profil(c,nom)
+    c.noter(f"{nom} entre volontairement en service comme matelot.")
+    return f"{nom} entre en service."

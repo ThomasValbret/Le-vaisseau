@@ -23,3 +23,14 @@ class Protection(unittest.TestCase):
     def test_prevention(self):
         P.commander(self.c,"prevention")
         self.assertTrue(P.etat(self.c)["prevention"])
+
+    def test_dossier_service_unique(self):
+        fait={"nom":"autre","victime":self.n,"jour":self.c.jour}
+        P.reprendre_service(self.c,fait)
+        self.assertEqual(P.vue(self.c),[])
+        P.reprendre_service(self.c,fait,communique=True)
+        P.reprendre_service(self.c,fait,communique=True)
+        self.assertEqual(len(P.etat(self.c)["cas"]),1)
+        self.assertEqual(len(P.vue(self.c)),1)
+        P.repare_service(self.c,fait)
+        self.assertEqual(P.vue(self.c)[0]["etat"],"traitement disciplinaire")

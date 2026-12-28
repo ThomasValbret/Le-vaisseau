@@ -50,3 +50,26 @@ class Familles(unittest.TestCase):
     def test_sauvegarde(self):
         self.grossesse();c=Carriere.importer(self.c.exporter())
         self.assertEqual(c.vie["familles"],self.c.vie["familles"])
+
+    def test_budget_unique(self):
+        h=F.temps_libre(self.c,self.a)
+        self.assertAlmostEqual(F.prendre_temps(self.c,self.a,h+1),h)
+        self.assertEqual(F.prendre_temps(self.c,self.a,1),0)
+    def test_refus_intimite(self):
+        F.profil(self.c,self.a)["refus"]=True
+        self.assertFalse(F.accord(self.c,self.a,self.b))
+    def test_engagement_adulte(self):
+        from chantier.vaisseau import Interdit
+        g=self.grossesse();self.c.jour=g["terme"];F.gestation(self.c,g)
+        SA.corps(self.c,self.a)["minute"]=g["fin_travail"];F.actualiser_travail(self.c)
+        n,e=next(iter(F.presents(self.c).items()))
+        p=SA.corps(self.c,n);genome=deepcopy(e["genome"])
+        with self.assertRaises(Interdit):F.engager(self.c,n)
+        self.c.jour+=19*366
+        p["age_biologique"]=19;p["maturation"]={}
+        e["candidature"]="machines";e["apprentissage"]["technique"]=500
+        F.engager(self.c,n)
+        self.assertIn(n,self.c.equipage)
+        self.assertNotIn(n,F.presents(self.c))
+        self.assertIs(SA.corps(self.c,n),p)
+        self.assertEqual(F.profil(self.c,n)["genome"],genome)

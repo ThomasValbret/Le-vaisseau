@@ -90,3 +90,5 @@ Accouchement en travail de 4–18 heures sur le temps du corps ; suivi médical,
 
 ### Consolidation familiale
 Les loisirs sont désormais un budget partagé par jour entre les soins aux enfants et l’intimité adulte. La maturation et une éventuelle candidature à 18 ans sont autonomes. Le circuit historique des plaintes sexistes conserve ses règles et ses preuves ; il référence le dossier de protection unique. Pas de recrutement automatique. Références de calibration, non validation clinique : ACOG (https://www.acog.org/womens-health/faqs/evaluating-infertility), CDC (https://www.cdc.gov/maternal-infant-health/pregnancy-weight/index.html), OMS (https://www.who.int/tools/child-growth-standards).
+
+Une candidature volontaire peut être acceptée à quai avec `familles engager NOM`. Elle utilise l'embauche existante sans nouveau tirage du génome ni création de corps. Niveau d'apprentissage converti en compétence initiale ; pas de brevet offert. Les tests ajoutés vérifient le refus des mineurs, l'identité persistante, le budget de temps et le dossier unique de protection. La formation de l'adulte reste celle du système de carrière.
