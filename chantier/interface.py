@@ -27,6 +27,7 @@ from . import amenagement as AME
 from . import besoins as B
 from . import carte as CA
 from . import tirs as TI
+from . import alentours as AL
 from . import approches as AP
 from . import branle_bas as BR
 from . import contenu as C
@@ -137,7 +138,7 @@ SERVIR    missions | accepter N | renoncer    ce que ce port propose, au lieu de
           partir | 1, 2, 3                    part en mission, puis répond aux évènements
           sortie                              une journée de réparations dans l'espace, en mission
           reporter                            fait un courrier avant une longue mission, ou la reprend
-""" + "\n".join(x.AIDE for x in (NAV, INS, P, AM, TI, AP, BR, CV, COM, EF, SE, CO, OC, FA, RE, TN, IV)) + """
+""" + "\n".join(x.AIDE for x in (NAV, INS, P, AM, TI, AP, AL, BR, CV, COM, EF, SE, CO, OC, FA, RE, TN, IV)) + """
 AUTRE     sauver FICHIER | charger FICHIER | aide | quitter"""
 
 
@@ -741,7 +742,7 @@ def executer(c, ligne):
             return c, ("Signé" if signe else "Résilié") + f" : {C.CONTRATS[args[0]]['nom']}.", True
         if cmd in ecrans:
             return c, ecrans[cmd](c), True
-        texte = next((r for x in (P, AM, CV, COM, EF, SE, CO, OC, FA, RE, INS, TI, AP, BR) if (r := x.commande(c, cmd, args))), None)
+        texte = next((r for x in (P, AM, CV, COM, EF, SE, CO, OC, FA, RE, INS, TI, AP, AL, BR) if (r := x.commande(c, cmd, args))), None)
         if texte is not None:
             return c, texte, True
         if cmd == "quitter":

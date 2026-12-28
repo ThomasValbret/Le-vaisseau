@@ -19,6 +19,7 @@ from chantier import acceleration as AC
 from chantier import amenagement as AME
 from chantier import besoins as B
 from chantier import cameras as CAM
+from chantier import alentours as AL
 from chantier import carte as CA
 from chantier import tirs as TI
 from chantier import tirs_recus as TR
@@ -119,6 +120,7 @@ class Jeu:
         self.onde = None                          # à qui l'on parle à la radio, « » si l'on n'a choisi personne, None si elle est fermée
         self.offres_vues = (None, [])             # les missions du port telles que la page les numérote, voir _offres
         self.dit = ""                             # ce qu'a donné la dernière occasion saisie
+        self.pres = False                         # la vue tactique est-elle ouverte hors combat ?
         self.ciel = None                          # jours d'avance de la carte du système, ou None si elle est fermée
 
     # --- Le fil des scènes ----------------------------------------------------------------------
@@ -157,7 +159,7 @@ class Jeu:
         """Une demande de la page ; renvoie l'état. Une demande refusée ne change rien."""
         self.evenements, refus = [], None
         try:
-            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement, "atelier": self._atelier, "missile": self._missile, "carte": self._carte, "depasser": self._depasser, "partie": self._partie, "quai": self._quai, "camera": self._camera, "radio": self._radio, "commander": self._commander}
+            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement, "atelier": self._atelier, "missile": self._missile, "carte": self._carte, "alentours": self._alentours, "depasser": self._depasser, "partie": self._partie, "quai": self._quai, "camera": self._camera, "radio": self._radio, "commander": self._commander}
             if not isinstance(d, dict) or d.get("type") not in actions:
                 raise Interdit("Demande inconnue.")
             if self.accueil and d.get("type") != "partie":
@@ -260,6 +262,10 @@ class Jeu:
         if isinstance(n, bool) or not isinstance(n, (int, float)) or not 0 <= n <= 4000:
             raise Interdit("On ne prévoit pas si loin.")
         self.ciel = n if d.get("ouvrir", True) else None
+
+    def _alentours(self, d):
+        """Ouvre ou ferme la vue tactique du voyage ordinaire : ce qui passe assez près pour que l'on compte en kilomètres."""
+        self.pres = bool(d.get("ouvrir", True))
 
     def _depasser(self, d):
         """Le capitaine valide un g de plus que la limite de l'IA de bord, ou y revient."""
@@ -587,6 +593,8 @@ class Jeu:
         if self.ciel is not None:
             dans = self.ciel + q["minute"] / Q.JOUR
             r["carte"] = {**CA.carte(c, dans), "tirs": TI.vue(c, dans), "recus": TR.vue(c, dans), "approches": AP.vue(c)}
+        if self.pres and not self.b:
+            r["alentours"] = AL.vue(c, q["minute"] / Q.JOUR)
         if self.dessin:
             d = c.exporter()
             sues, titres = espace.connues(d), SA.titres(c.societe, SA.BORD)

@@ -393,7 +393,7 @@ class Suites(unittest.TestCase):
     def test_la_mission_met_l_escorte_dans_la_bataille(self):
         from unittest.mock import patch
         c, vus = officiers(Carriere("7")), []
-        c.mission = {"contenu": {"niveau": 1, "type": "otages", "escorte": 2}, "duree": 60, "jours": 0}
+        c.mission = {"contenu": {"niveau": 1, "type": "otages", "escorte": 2, "de": c.lieu, "vers": "Mars"}, "duree": 60, "jours": 0}
 
         class Fin(Exception):
             pass
@@ -402,7 +402,7 @@ class Suites(unittest.TestCase):
             bataille = None
 
         def engager(c, adversaire, lire, **o):
-            vus.append((o["renfort"], o["allies"]))
+            vus.append((o["renfort"] + len(o["autres"]), o["allies"]))
             raise Fin
         with patch.object(K, "objectif", lambda *_: {"combat": "percer", "texte": "x"}), patch.object(K, "engager", engager), patch.object(Carriere, "etape", lambda _: {"force": 2}):
             self.assertRaises(Fin, K.tour, c, "1", Lire(), lambda _: None)
@@ -417,10 +417,10 @@ class Suites(unittest.TestCase):
         for lire, part in ((type("Lire", (), {"bataille": None})(), 2), (None, 1)):
             c, vus = officiers(Carriere("7")), []
             m = {"niveau": 3, "type": "otages", "grade": 0}
-            c.mission = {"contenu": m}
+            c.mission = {"contenu": {**m, "de": c.lieu, "vers": "Mars"}, "duree": 60, "jours": 0}
 
             def engager(c, adversaire, lire, **o):
-                vus.append(o["renfort"])
+                vus.append(o["renfort"] + len(o["autres"]))
                 raise InterruptedError
             with patch.object(K, "objectif", lambda *_: {"combat": "percer", "texte": "x"}), patch.object(K, "engager", engager), patch.object(Carriere, "etape", lambda _: {}):
                 self.assertRaises(InterruptedError, K.tour, c, "1", lire, lambda _: None)
