@@ -66,10 +66,16 @@ jobs:
               p.write_text(result)
               subprocess.run(['git', 'add', '--', name], check=True)
               print('CONFLIT_RESOLU', name, count)
+          p = pathlib.Path('docs/sante-integration.md')
+          lines = p.read_text().splitlines(keepends=True)
+          assert lines[67].startswith('Référence de non-régression : 0da02c1')
+          lines[67] = lines[67].rstrip() + '\n'
+          p.write_text(''.join(lines))
+          subprocess.run(['git', 'add', '--', str(p)], check=True)
           PY
           git diff --cached --check
           python3 -m compileall -q fiches chantier vaisseau societe technologies objets tests
-          git commit -m 'Reunir main 2c8c8e8 et sante 08c4ddf sans perdre les apports Claude' -m 'Radio differee et evolution du corps conservees ; aptitudes et procedures medicales avant les postes de combat ; actions alentours et medical reunies ; rapports medicaux filtres et postes visibles. Aucun test historique supprime ou assoupli. Validation CI distincte, pas de fusion dans main.'
+          git commit -m 'Reunir main 2c8c8e8 et sante 08c4ddf sans perdre les apports Claude' -m 'Radio differee et evolution du corps conservees ; aptitudes et procedures medicales avant les postes de combat ; actions alentours et medical reunies ; rapports medicaux filtres et postes visibles. Un espace final documentaire retire. Aucun test historique supprime ou assoupli. Validation CI distincte, pas de fusion dans main.'
           SHA=$(git rev-parse HEAD)
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           git show -s --format='%H %T %P' HEAD
