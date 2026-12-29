@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "session": "LV-SPATIAL-20261229-82aea8a3",
+  "agent_declare": "ChatGPT/Codex",
+  "signature": "declarative_non_cryptographique",
+  "mandat": "Spatial/combat : D1 puis D2, D3, D4",
+  "branche": "codex/continuations-spatiales-20261229",
+  "pr": 109,
+  "parent_examine": "e74ddadc350fe8bb461081481ae37930507a0b5e",
+  "arbre_parent": "360cc9d707466e25e1982ebb609331bfee77c3cb",
+  "main_examine": "cfd729dc3f97b192f6d6b45dcedefc1725ccd2b5",
+  "publication": "avance_rapide_tete_attendue_sans_force",
+  "en_cas_ecart": "arret_examen_attribution_sans_confiance_dans_le_seul_nom",
+  "protocole": "docs/echange/codex/coordination-spatial-2026-12-29.md",
+  "tests_executables": [
+    "tests.test_garde_branche",
+    "tests.test_contrat_livraison",
+    "tests.test_coques"
+  ],
+  "sources_sha256": {
+    "outils/garde_branche.py": "40473c4b8c20b6f1468d744f11e1c321502a00cd04ad6501403980bf0907f1c2",
+    "tests/test_garde_branche.py": "4deb30765b016118c7e027fad5498d6c9ada8ce6ac90ceb8beefd9d56f03342d",
+    "tests/test_contrat_livraison.py": "2e880b0861d45a223d8b3bcf551d87107d32d3ca3c48ad112aaada4ba6159516",
+    "tests/test_coques.py": "9a10a587f9f5f9c89ab231678a14740aa5c9bbf722d66ff7b9ff9a843f802e30"
+  }
+}
