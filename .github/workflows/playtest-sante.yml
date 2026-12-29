@@ -1,0 +1,30 @@
+name: Playtests santé — campagnes longues
+on:
+  push:
+    branches: [thomas-codex-sante-integration]
+    paths: ['tests/playtest_sante.py', '.github/workflows/playtest-sante.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  simulation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {scenario: quai, graine: calme-1}
+          - {scenario: quai, graine: calme-2}
+          - {scenario: quai, graine: calme-3}
+          - {scenario: bord, graine: controle-1}
+          - {scenario: trauma, graine: coupures-1}
+          - {scenario: infection, graine: foyer-1}
+          - {scenario: infection, graine: foyer-2}
+          - {scenario: selection, graine: selection-1}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -u -m tests.playtest_sante ${{ matrix.scenario }} ${{ matrix.graine }}
