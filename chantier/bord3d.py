@@ -2340,6 +2340,15 @@ def vue(c, connus=None, vues=None):
             "cables": sum(1 for s in reseaux.segments.values() if s["sorte"] == "cable" and s["etat"] >= 300),
             "connexions": len(reseaux.liaisons),
         }
+    if connus is not None:
+        from . import cameras as CAM
+        # Être visible ne vaut pas porter un manomètre : les images ne sont pas
+        # un diagnostic des réseaux, de l'air ou de l'ensemble des avaries.
+        for g in gens.values():
+            g["pression"] = g["respirable"] = None
+        return {"temps": t["temps"], "alertes": [], "chaleur": None, "energie": None,
+                "zones": None, "fuites": None, "feux": len(feux), "gens": gens,
+                "stocks_index": {}, "reseaux": None, "rapport_machines": CAM.rapport_bord(c, "machines")}
     return {"temps": t["temps"], "alertes": t["alertes"], "chaleur": t["chaleur"], "energie": t["energie"],
             "zones": t["zones"], "fuites": t["fuites"], "feux": len(feux), "gens": gens, "stocks_index": dict(c.bord3d.stocks),
             "reseaux": couches}

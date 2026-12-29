@@ -52,9 +52,9 @@ REPARER = 90             # état rendu par heure de travail, pour quelqu'un de p
 REPAS = 30
 SOMMEIL = 8 * HEURE
 QUARTS = {"matin": 6 * HEURE, "soir": 14 * HEURE, "nuit": 22 * HEURE, "midi": 12 * HEURE, "veille": 18 * HEURE}   # heure du lever ; les deux dernières servent aux équipes de 6 et de 12 heures
-ORDRES = ("aller", "tache", "reparer", "soigner", "etudier", "repos", "parler", "porter", "ranger", "eteindre", "bidouiller", "inspecter", "poste")
-OUTILS = {"reparer": "outils", "bidouiller": "outils", "soigner": "medicaments", "eteindre": "extincteur"}   # ce que l'on va prendre avant de commencer
-DUREES = {"aller": 30, "soigner": 60, "etudier": 120, "repos": SOMMEIL, "parler": 15, "bidouiller": 180, "inspecter": 120}
+ORDRES = ("aller", "tache", "reparer", "soigner", "etudier", "repos", "parler", "porter", "ranger", "eteindre", "bidouiller", "inspecter", "poste", "porte", "colmater")
+OUTILS = {"reparer": "outils", "bidouiller": "outils", "soigner": "medicaments", "eteindre": "extincteur", "colmater": "composants"}   # ce que l'on va prendre avant de commencer
+DUREES = {"aller": 30, "soigner": 60, "etudier": 120, "repos": SOMMEIL, "parler": 15, "bidouiller": 180, "inspecter": 120, "porte": 1, "colmater": HEURE}
 # Où se fait ce qui n'est attaché à aucune tuile.
 LIEUX = {
     "eau": ("recycleur_eau", "recycleur"), "pilotage": ("pilotage",), "trajectoire": ("pilotage",), "radio": ("transmissions",), "visites": ("medical",),
@@ -374,7 +374,17 @@ def canal(c, nom, plan=None):
     if c.vaisseau.nombre("transmissions"):
         return "intercom", 0
     route = plan.chemin(a, [b])
-    return "messager", 5 + len(route or ()) // PAS
+    if route is None:
+        return "injoignable", None
+    return "messager", 5 + len(route) // PAS
+
+
+def verifier_canal(c, nom, plan=None):
+    """Un refus de transmission précède toute modification de l'ordre."""
+    moyen, delai = canal(c, nom, plan)
+    if delai is None:
+        raise Interdit("Aucun moyen de transmettre cet ordre : ni liaison ni passage.")
+    return moyen, delai
 
 
 def _verifier(c, nom, ordre, plan):
@@ -400,6 +410,34 @@ def _verifier(c, nom, ordre, plan):
                 raise Interdit("Il n'y a rien à réparer ici.")
             if t["etat"] >= remise(t["type"]):
                 raise Interdit(f"{TUILES[t['type']]['nom']} : {t['etat'] // 10} %. En route, on ne fait pas mieux que {remise(t['type']) // 10} %.")
+        if plan.chemin(tuple(c.vie["quarts"]["gens"][nom]["case"]), plan.pres(case), nom) is None:
+            raise Interdit("Aucun passage n'y mène.")
+    elif quoi in ("porte", "colmater"):
+        sim = getattr(c, "bord3d", None)
+        try:
+            case3d = tuple(ordre["case3d"])
+            if len(case3d) != 3 or any(isinstance(x, bool) or not isinstance(x, int) for x in case3d):
+                raise ValueError()
+            case = getattr(c, "cases_chantier", {}).get(case3d)
+            if sim is None or case is None:
+                raise ValueError()
+        except (KeyError, TypeError, ValueError):
+            raise Interdit("Cet emplacement n'appartient pas au volume du bord.") from None
+        o.update(case=list(case), case3d=list(case3d))
+        if quoi == "porte":
+            if case3d not in sim.portes or not isinstance(ordre.get("ouvrir"), bool):
+                raise Interdit("Indiquez une porte et l'état demandé, ouvrir ou fermer.")
+            o["ouvrir"] = ordre["ouvrir"]
+        else:
+            from .spatial3d import AXES
+            try:
+                face = tuple(ordre["face"])
+            except (KeyError, TypeError):
+                raise Interdit("Indiquez une face de paroi.") from None
+            if face not in AXES:
+                raise Interdit("Indiquez une face de paroi.")
+            o["face"] = list(face)
+        # La géométrie est connue du plan ; l'avarie n'est vérifiée que sur place.
         if plan.chemin(tuple(c.vie["quarts"]["gens"][nom]["case"]), plan.pres(case), nom) is None:
             raise Interdit("Aucun passage n'y mène.")
     elif quoi in ("soigner", "parler", "porter"):
@@ -435,6 +473,10 @@ def _verifier(c, nom, ordre, plan):
         if ordre.get("tache") not in V.besoins(c):
             raise Interdit("Aucun travail de ce nom à bord.")
         o["tache"] = ordre["tache"]
+    if "rapport" in ordre:
+        if quoi != "parler" or o.get("cible") != c.capitaine["nom"] or ordre["rapport"] not in ("machines", "securite"):
+            raise Interdit("Un compte rendu se remet au capitaine lors d'un entretien.")
+        o["rapport"] = ordre["rapport"]
     return o
 
 
@@ -449,14 +491,15 @@ def ordonner(c, nom, ordre, ensuite=False):
     nom = _personne(c, nom)
     if INF.malade(c, nom):
         raise Interdit(f"{nom} est blessé·e ou malade, et ne peut pas se lever.")
+    moyen, delai = verifier_canal(c, nom, plan)
     o = _verifier(c, nom, ordre, plan)
     if BR.protege(c, nom) and o["quoi"] != "poste":
         if not BR.intervention(c, nom, o):
             raise Interdit("Cette personne tient un poste de combat. Ordonnez sa relève ou dispensez-la explicitement.")
         o["intervention"] = True  # instruction compatible, donnée pendant l'alerte
-    moyen, delai = canal(c, nom, plan)
     if delai:
-        q["gens"][nom]["messages"].append({"dans": delai, "ordre": o, "ensuite": bool(ensuite)})
+        q["gens"][nom]["messages"].append({"dans": delai, "ordre": o, "ensuite": bool(ensuite),
+                                         "moyen": moyen, "emetteur": c.capitaine["nom"]})
     else:
         _recevoir(c, nom, o, ensuite)
     return nom, moyen, delai
@@ -514,6 +557,8 @@ def _recevoir(c, nom, o, ensuite):
         g.setdefault("avant", []).append(o)
         return
     if o["quoi"] == "poste":                           # ce que l'on faisait attendra la fin de l'alerte
+        if (alerte := BR.etat(c)) is not None and "recus" in alerte and nom not in alerte["recus"]:
+            alerte["recus"].append(nom)
         if (g["ordre"] or {}).get("quoi") != "poste":
             g["avant"] = [x for x in (g["ordre"], *g["file"]) if x and x["quoi"] != "poste" and not x.get("intervention")] + g.get("avant", [])
         g.update(ordre=o, file=[], chemin=[])
@@ -772,6 +817,8 @@ def _travailler(c, plan, nom, g, k, minutes=None):
 def _executer(c, plan, nom, g, evenements):
     """Une minute d'un ordre du capitaine. Vrai quand il est rempli."""
     o, quoi = g["ordre"], g["ordre"]["quoi"]
+    if quoi in ("porte", "colmater"):
+        return _intervenir_volume(c, plan, nom, g, evenements)
     if quoi == "poste":
         if o.get("pupitre"):
             possibles = BR.cases_pupitre(plan, o["pupitre"])
@@ -891,6 +938,9 @@ def _executer(c, plan, nom, g, evenements):
         g["porte"] = None if _tient(g, "medicaments") else g.get("porte")
         evenements.append(_evenement("fait", f"{nom} a soigné {o['cible']}." + ("" if medecin else " Ce n'est pas son métier."), nom, g))
     elif quoi == "parler":
+        if o.get("rapport"):
+            from . import cameras as CAM
+            evenements.append(_evenement("fait", CAM.transmettre_rapport(c, nom, o["rapport"]), nom, g))
         a, b = nom, o["cible"]
         if c.capitaine["nom"] in (a, b):
             autre = b if a == c.capitaine["nom"] else a
@@ -900,6 +950,55 @@ def _executer(c, plan, nom, g, evenements):
                 evenements.append(_evenement("fait", EQ.confidence(c, autre), autre, g))
         else:
             V.lier(c, a, b, 2 if tirage(c.graine, "parler", a, b, c.jour) % 4 else -3, "veillee")
+    return True
+
+
+def _intervenir_volume(c, plan, nom, g, evenements):
+    """Un geste dans le volume reste un travail du même équipage et de sa file."""
+    o = g["ordre"]
+    sim = getattr(c, "bord3d", None)
+    case3d, case = tuple(o["case3d"]), tuple(o["case"])
+    if sim is None or case3d not in sim.plan.cases:
+        evenements.append(_evenement("bloque", f"{nom} ne trouve plus cet emplacement.", nom, g))
+        return True
+    if o["quoi"] == "colmater":
+        if not _prendre(c, plan, g, o):
+            return False
+        if not _tient(g, "composants"):
+            evenements.append(_evenement("bloque", f"{nom} ne trouve aucun composant accessible pour colmater.", nom, g))
+            return True
+    if not _aller(plan, g, set(plan.pres(case))):
+        g["fait"] = "va intervenir sur la porte" if o["quoi"] == "porte" else "va colmater"
+        if not g["chemin"]:
+            evenements.append(_evenement("bloque", f"{nom} ne peut plus rejoindre l'intervention.", nom, g))
+            return True
+        return False
+    g["fait"] = "manœuvre la porte" if o["quoi"] == "porte" else "colmate la paroi"
+    rendement = 1 if o["quoi"] == "porte" else .4 + _fiche(c, nom)["technique"] / 1000
+    o["reste"] -= plan.dt * rendement
+    if o["reste"] > 0:
+        return False
+    try:
+        if o["quoi"] == "porte":
+            sim.porte(case3d, o["ouvrir"])
+        else:
+            # Le composant a été prélevé et transporté par cette personne, pas
+            # débité d'une pile éloignée au moment du clic dans la vue 3D.
+            def prelever():
+                if not _tient(g, "composants"):
+                    return 0
+                g["porte"]["nombre"] -= 1
+                if g["porte"]["nombre"] <= 0:
+                    g["porte"] = None
+                return 1
+            sim.colmater(case3d, tuple(o["face"]), prelever=prelever)
+            from . import bord3d as B3
+            B3.synchroniser(c)
+    except ValueError as erreur:
+        evenements.append(_evenement("bloque", f"{nom} : {erreur}.", nom, g))
+        return True
+    texte = f"{nom} a colmaté la paroi." if o["quoi"] == "colmater" else f"{nom} : porte {'ouverte' if o['ouvrir'] else 'fermée'}."
+    evenements.append(_evenement("fait", texte, nom, g))
     return True
 
 
@@ -1270,7 +1369,7 @@ def _constater_deces(c):
 def _pressant(c):
     """Vrai quand chaque minute compte : un feu, quelqu'un que l'on porte ou qui attend qu'on le porte."""
     gens = c.vie["quarts"]["gens"]
-    return bool(OB.etat(c)["feux"]) or any(g["ordre"] and (g["ordre"]["quoi"] in ("porter", "eteindre") or g["ordre"].get("intervention")) or g["ordre"] and g["ordre"]["quoi"] == "poste" and not g["ordre"]["arrive"] or any(m["ordre"]["quoi"] == "poste" for m in g["messages"]) or INF.jours(c, n) >= INF.GRAVE and g["case"] != (g.get("soin") or {}).get("case") for n, g in gens.items())
+    return bool(OB.etat(c)["feux"]) or any(g["ordre"] and (g["ordre"]["quoi"] in ("porter", "eteindre", "porte", "colmater") or g["ordre"].get("intervention")) or g["ordre"] and g["ordre"]["quoi"] == "poste" and not g["ordre"]["arrive"] or any(m["ordre"]["quoi"] == "poste" for m in g["messages"]) or INF.jours(c, n) >= INF.GRAVE and g["case"] != (g.get("soin") or {}).get("case") for n, g in gens.items())
 
 
 def avancer(c, minutes=1, pas=1):
@@ -1340,6 +1439,12 @@ def _pas_bord(c, plan, dt):
         for m in g["messages"]:
             m["dans"] -= dt
             if m["dans"] <= 0:
+                if m.get("moyen") == "messager":
+                    source = q["gens"].get(m.get("emetteur"))
+                    if source is None or plan.chemin(tuple(source["case"]), [tuple(g["case"])]) is None:
+                        # Le message reste en attente, sans prétendre avoir été reçu.
+                        m["dans"] = 1
+                        continue
                 _recevoir(c, nom, m["ordre"], m["ensuite"])
         g["messages"] = [m for m in g["messages"] if m["dans"] > 0]
         if "soin" in g:
@@ -1353,10 +1458,10 @@ def _pas_bord(c, plan, dt):
             if _executer(c, plan, nom, g, evenements):
                 g.update(ordre=g["file"].pop(0) if g["file"] else None, chemin=[])
             g.pop("besoin", None)
-        elif BR.protege(c, nom):
+        elif BR.protege(c, nom) and BR.recu(c, nom):
             # Après une incapacité médicale, reprendre l'affectation autorisée
             # plutôt que retourner de sa propre initiative à l'horaire ordinaire.
-            if not any(m["ordre"]["quoi"] == "poste" for m in g["messages"]):
+            if not any(m["ordre"]["quoi"] == "poste" for m in g["messages"]) and canal(c, nom, plan)[1] is not None:
                 try:
                     g.update(ordre=BR.ordre(c, plan, nom), chemin=[])
                 except Interdit:
@@ -1369,6 +1474,11 @@ def _pas_bord(c, plan, dt):
         if service.get("manques"):
             evenements.append(_evenement("repas", f"Repas de {service['creneau']} : {len(service['manques'])} personne(s) n'ont pas été servies.", pause=True))
     evenements += [_evenement("postes", t, pause=pause) for t, pause in BR.passer(c, dt)]
+    from . import cameras as CAM
+    for nom in q["gens"]:
+        cap = SA.capacites(c, nom)
+        if min(cap["conscience"], cap["cognition"]) > 0:
+            CAM.observer_bord(c, nom)
     q["minute"] += dt
     evenements += [_evenement("radio", f"Réponse de {x['nom']} : {x['reponse']}", pause=True) for x in CO.recevoir(c)]
     if q["voyage"] and c.mission and q["voyage"].get("but") == "passage" and "passe" in (c.vie.get("solaire") or {}):

@@ -381,6 +381,14 @@ def embarquer(c, modele):
     if not rendu:
         c.quais.append({"modele": c.modele, "lieu": c.lieu, "propriete": c.propriete, "installees": sorted(c.bord.installees), "vaisseau": c.vaisseau.exporter()})
     ancien = c.modele
+    # Un reçu garde son histoire, mais ses coordonnées ne décrivent pas la
+    # nouvelle coque. Ne pas importer les observations de l'ancien bord.
+    rapports = c.vie.get("rapports_bord")
+    if rapports:
+        c.vie.setdefault("archives_rapports_bord", []).append(
+            {"modele": ancien, "jour": c.jour, "rapports": rapports})
+    for cle in ("vues", "piles_vues", "capitaine_vues", "observations_bord", "rapports_bord"):
+        c.vie.pop(cle, None)
     c.vaisseau, c.modele, c.propriete = Vaisseau.importer(q["vaisseau"]), q["modele"], q["propriete"]
     # Logiciels et formations suivent l'équipage ; pièces et circuits restent dans la coque.
     suivent = {k for k in c.bord.installees if TECHNOS[k].installation in ("logiciel", "equipage", "monde")}
