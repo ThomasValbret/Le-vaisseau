@@ -1,7 +1,7 @@
 """Infrastructure médicale : les machines et stocks existants restent propriétaires.
 Les paramètres sont ceux d'un jeu, non des protocoles cliniques.
 """
-from . import sante as SA, objets_bord as OB
+from . import sante as SA, objets_bord as OB, immunologie as IM
 
 MACHINES = {
     "analyse_medicale": ("Analyseur biologique", 0.08, 3, 12, 1, 0.5),
@@ -225,7 +225,7 @@ def indications(c, nom):
         return []
     actions = [SA.AGENTS[i["agent"]]["traitement"] for i in p["infections"]
                if not i["resolue"] and not SA._actif(i.get("traitement"),p["minute"])
-               and p["diagnostics"].get(i["id"],{}).get("confirme") and SA.AGENTS[i["agent"]]["traitement"]]
+               and p["diagnostics"].get(i["id"],{}).get("confirme") and IM.indication_antimicrobienne(p,i,SA.AGENTS[i["agent"]])]
     if SA._douleur(p) >= SEUIL_ANTALGIE and not SA._actif(p["analgesie"],p["minute"]):
         actions.append("analgesie")
     return actions
@@ -314,7 +314,7 @@ def traiter(c, nom, qualite, lit, medicament, *, doses=None, soignant=None):
         if fiche["resolue"] or not p["diagnostics"].get(fiche["id"], {}).get("confirme"):
             continue
         action = SA.AGENTS[fiche["agent"]]["traitement"]
-        if action and not SA._actif(fiche.get("traitement"), minute):
+        if action and IM.indication_antimicrobienne(p,fiche,SA.AGENTS[fiche["agent"]]) and not SA._actif(fiche.get("traitement"), minute):
             if doses.administrer(nom, fiche["id"], action, minute, duree=1440, effet=qualite):
                 actes.append(action)
     # La ventilation prime sur les autres interventions invasives.
@@ -324,7 +324,7 @@ def traiter(c, nom, qualite, lit, medicament, *, doses=None, soignant=None):
     for fiche in p["lesions"]:
         if not p["diagnostics"].get(fiche["id"], {}).get("confirme"):
             continue
-        if lit and not fiche["chirurgie"] and fiche["hemorragie_interne"] > 0 and qualite >= 500:
+        if lit and not fiche["chirurgie"] and SA._debits(p,fiche)[1] > .05 and qualite >= 500:
             if procedure(c,"bloc_medical",nom,soignant,"chirurgie",qualite,fiche["id"]):
                 actes.append("chirurgie programmee")
         if "os" in fiche["tissus"] and not fiche["immobilise"] and fiche["tissus"]["os"]["vivant"] > 0:
@@ -534,3 +534,21 @@ def demander_rapport(c):
     d.update(diagnostics=diagnostics,nutrition=nutrition,source=source,jour=c.jour,minute=q["minute"])
     c.vie.setdefault("rapports_medicaux_commandement",{})[_identite_commandant(c)]=deepcopy(d)
     return vue_bord(c)
+
+def orientation_clinique(s):
+    """Hypothèses du médecin à partir des signes observés uniquement.
+    Ni diagnostic confirmé, ni connaissance automatiquement transmise au capitaine.
+    """
+    signes=set(s.get("symptomes",()))
+    pistes=[]
+    if s.get("saignement",0)>=2 or s.get("paleur"):
+        pistes.append("perte_sanguine_ou_anemie")
+    if s.get("essoufflement"):
+        pistes.append("atteinte_respiratoire_ou_circulatoire")
+    if signes & {"diarrhee","diarrhee_aqueuse","diarrhee_sanglante","vomissements","crampes"}:
+        pistes.append("syndrome_digestif")
+    if s.get("fievre"):pistes.append("syndrome_inflammatoire")
+    if s.get("etat","conscient") not in ("conscient","deces"):
+        pistes.append("trouble_conscience")
+    return {"hypotheses":pistes,"recontrole_urgent":bool(s.get("saignement",0)==3 or s.get("essoufflement") or s.get("etat")=="inconscient"),
+            "precautions_contact":bool("syndrome_digestif" in pistes)}

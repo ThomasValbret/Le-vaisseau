@@ -134,17 +134,8 @@ def retour_escale(c):
 
 
 def infection_deja_couverte(p,agent):
-    """Protection de jeu contre la répétition immédiate du même épisode.
-
-    Pas d'immunité à vie, ni de généralisation aux autres agents.
-    Durée conventionnelle, à remplacer si le jeu distingue les souches.
-    """
-    for i in p["infections"]:
-        if i["agent"]!=agent:continue
-        if not i["resolue"]:return True
-        if agent=="norovirus" and "minute_resolution" in i and p["minute"]-i["minute_resolution"]<30*1440:
-            return True
-    return False
+    from . import immunologie as IM
+    return IM.couverte(p,agent,SA.AGENTS)
 
 
 def journee(c, jour, eau=1.0):

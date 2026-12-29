@@ -12,6 +12,7 @@ import json
 from .histoire import tirage
 from . import physiologie as PH
 from . import sommeil as SOM
+from . import immunologie as IM, pharmacologie as PK, metabolisme as MET
 
 ECHELLE = 1000
 JOUR = 1440
@@ -366,7 +367,7 @@ def _actif(dispositif, minute):
 
 
 def _effet(dispositif, minute):
-    return dispositif.get("effet", 0) / ECHELLE if _actif(dispositif, minute) else 0.0
+    return PK.effet(dispositif) if _actif(dispositif, minute) else 0.0
 
 
 def _fiche(p, identifiant):
@@ -704,7 +705,7 @@ def traiter(c, nom, cible, action, minute, *, duree=180, effet=700):
     if p["decede"]:
         raise ValueError("Le moteur ne traite plus une personne décédée.")
     if action == "analgesie":
-        p["analgesie"] = {"jusqua": int(minute + duree), "effet": effet}
+        p["analgesie"] = PK.administrer(p,p.get("analgesie"),action,minute,duree,effet)
         return _resultat(p, action, minute, True)
     if not cible:
         raise ValueError("Ce traitement exige une lésion ou un épisode cible.")
@@ -728,9 +729,7 @@ def traiter(c, nom, cible, action, minute, *, duree=180, effet=700):
                              f"agent non sensible à {action} ou absence d'indication")
         if fiche["resolue"]:
             return _resultat(p, action, minute, False, cible, "infection déjà résolue")
-        fiche["traitement"] = {
-            "type": action, "jusqua": int(minute + duree), "effet": effet,
-        }
+        fiche["traitement"] = PK.administrer(p,fiche.get("traitement"),action,minute,duree,effet)
         return _resultat(p, action, minute, True, cible)
 
     if action == "reperfusion":
@@ -999,6 +998,7 @@ def _evoluer_lesion(c, nom, p, lesion):
         interne *= facteur
         lesion["perte_externe_ml"] += externe
         lesion["perte_interne_ml"] += interne
+        MET.perte_sang(p,externe+interne)
         p["sang_ml"] = max(0.0, p["sang_ml"] - externe - interne)
 
     garrot = _effet(lesion["garrot"], minute)
@@ -1059,7 +1059,7 @@ def _evoluer_infection(p, infection):
     traitement = infection.get("traitement")
     if _actif(traitement, p["minute"]):
         # Seul le traitement validé pour cet agent a pu être enregistré.
-        effet = traitement["effet"] / ECHELLE
+        effet = _effet(traitement,p["minute"])
         charge *= 1 - 0.004 * effet
         charge -= 0.05
     else:
@@ -1068,7 +1068,7 @@ def _evoluer_infection(p, infection):
         age=p["minute"]-infection["minute"]
         # Les infections autolimitées acquièrent une réponse immunitaire
         # adaptative ; elles ne sont pas un sepsis croissant par défaut.
-        if profil.get("reponse_jours") and age>=profil["reponse_jours"]*JOUR:
+        if IM.reponse(p,infection,profil,immunite):
             defense=max(.08,p["immunite"]/1000* _effets_contexte(p)["immunite"])
             charge-=charge*.003*defense + .06*defense
         else:
@@ -1142,6 +1142,17 @@ def _minute(c, nom, p):
         _evoluer_exposition(c, nom, p, exposition)
     for lesion in list(p["lesions"]):
         _evoluer_lesion(c, nom, p, lesion)
+    # Une seule progression à la minute du corps ; les traitements gardent
+    # leur état de concentration dans leur fiche historique.
+    if (p["lesions"] or p["infections"] or p.get("maladies") or p.get("soif",0)
+        or p.get("o2_cellulaire",1000)<500 or PK.actif_metabolique(p.get("analgesie"))
+        or any(p.get(k,0) for k in ("charge_acide","charge_renale","charge_hepatique"))
+        or p.get("masse_erythrocytaire",1)<1):
+        ctx=_effets_contexte(p)
+        rein,foie=ctx["clairance_renale"],ctx["clairance_hepatique"]
+        MET.avancer(p,rein,foie)
+        PK.avancer(p.get("analgesie"),rein,foie)
+        for infection in p["infections"]:PK.avancer(infection.get("traitement"),rein,foie)
     for infection in p["infections"]:
         _evoluer_infection(p, infection)
     # Une perte digestive aggrave la dette hydrique existante, pas un choc
@@ -1163,7 +1174,9 @@ def _minute(c, nom, p):
 def _stable(p):
     """Vrai pour un corps sain et au repos : une minute de plus n'y change rien."""
     milieu = p.get("environnement") or {}
-    return (p["sang_ml"]>=p["sang_total_ml"] and not (p["lesions"] or p["infections"] or p.get("expositions") or p.get("neurologiques") or p.get("maladies") or p.get("supports"))
+    return (not PK.actif_metabolique(p.get("analgesie")) and p.get("masse_erythrocytaire",1)>=1
+            and not any(p.get(k,0)>1e-8 for k in ("charge_acide","charge_renale","charge_hepatique"))
+            and p["sang_ml"]>=p["sang_total_ml"] and not (p["lesions"] or p["infections"] or p.get("expositions") or p.get("neurologiques") or p.get("maladies") or p.get("supports"))
             and p["apport_o2"] == p["oxygenation"] == p.get("o2_cellulaire", p["oxygenation"]) == ECHELLE
             and not p["anoxie_minutes"] and not p["choc_minutes"] and not p.get("stress", 0)
             and p.get("syncope_jusqua", 0) <= p["minute"]
@@ -1551,6 +1564,7 @@ AGENTS.update({
         "incubation": 0, "symptomes": ((160, "toux"), (400, "insuffisance_respiratoire")),
     },
 })
+IM.completer(AGENTS)
 for _agent in AGENTS.values():
     _agent.setdefault("classe", "bacterie")
     _agent.setdefault("incubation", 0)
@@ -2024,6 +2038,11 @@ def _effets_contexte(p):
     for cle, facteur in SOM.facteurs(p).items():
         if cle in ctx:
             ctx[cle] *= facteur
+    for effets in (MET.facteurs(p),PK.effets(p)):
+        for cle,facteur in effets.items():ctx[cle]*=facteur
+    if p["lesions"]:
+        ctx["clairance_renale"]*=(_fonction_partie(p,"rein_gauche")+_fonction_partie(p,"rein_droit"))/2000
+        ctx["clairance_hepatique"]*=_fonction_partie(p,"foie")/1000
     if p.get("syncope_jusqua", 0) > p["minute"]:
         ctx["conscience"] *= .05
     gest=p.get("grossesse_physio",{})
