@@ -1398,6 +1398,18 @@ def _sante_pas(c, q, dt):
                 qualite = max(.1, .95-gene/40-douleur/1500)
                 if alite and ou == "pont":
                     qualite *= .75
+            # Bilan sanitaire du sommeil réellement vécu, réservé au moteur
+            # et aux bancs QA. Aucune modification du roulement ni des ordres.
+            if p["minute"] >= p.get("sommeil",{}).get("dernier",p["minute"]):
+                bilan=p.setdefault("bilan_sommeil",{})
+                prevu=moment(c,nom,q["minute"]+i)=="dormir"
+                for cle,val in (("minutes",1),("prevues",int(prevu)),("dormies",int(dort)),
+                                ("efficaces",min(1.,qualite/.9) if dort else 0.),
+                                ("prevues_non_dormies",int(prevu and not dort))):
+                    bilan[cle]=bilan.get(cle,0)+val
+                if prevu and not dort:
+                    raisons=bilan.setdefault("interruptions",{})
+                    raisons[fait or "sans activité"]=raisons.get(fait or "sans activité",0)+1
             SOM.avancer(p,p["minute"],1,dort,qualite,phase,lumiere_reglee=lumiere_reglee)
         from . import familles as FAM
         for nom,enfant in FAM.presents(c).items():

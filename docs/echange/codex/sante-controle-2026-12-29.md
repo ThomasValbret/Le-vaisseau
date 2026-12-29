@@ -28,3 +28,6 @@ Version cd080e7 : essai rapide réussi ; 23 groupes santé terminés avec succè
 - 2/2000 antécédents générés ; 9 variants LDLR exprimables au sens de la règle actuelle (ne prouve pas une maladie clinique).
 
 Correctifs issus du relevé : arrondi des durées de sommeil à la minute supérieure ; protection temporaire contre le même agent dans le modèle de jeu, sans immunité universelle ni modification des coefficients de transmission. Nouvelle campagne sur ces correctifs, ajout d'un vrai trajet de carrière et suivi des absents. Aucune prétention de calibration biologique réelle.
+
+## P0 — audit du sommeil en voyage
+La tête 940f9e2 a 24/24 groupes santé et 9/9 processus de playtest réussis. Voyage réel jusqu'au jour 9, dette maximale 6,73 h, aucun décès ni maladie. Ajout d'une télémétrie interne par minute vécue : sommeil prévu, réalisé, efficacité, activité empêchant le sommeil. Ne modifie pas les horaires, gestes, horloge ou connaissances du capitaine. La CI intégrale précédente reste à contrôler ; le relevé ne prouve pas une absence d'anomalie de sommeil.

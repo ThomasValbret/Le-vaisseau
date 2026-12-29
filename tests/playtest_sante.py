@@ -28,6 +28,7 @@ def bilan(c):
         nutrition_min=min((p["nutrition"] for p in vivants.values()),default=0),
         soif_max=round(max((p.get("soif",0) for p in vivants.values()),default=0),3),
         sommeil_max=round(max((p.get("sommeil",{}).get("dette",0) for p in vivants.values()),default=0),2),
+        sommeil_detail={n:{"besoin":p.get("profil_sommeil",{}).get("besoin_heures",8.),"dette":round(p.get("sommeil",{}).get("dette",0),3),**p.get("bilan_sommeil",{})} for n,p in vivants.items() if "bilan_sommeil" in p},
         repos=[n for n in vivants if S.jours_projetes(c,n)>0],
         conscience_min=min((S.capacites(c,n)["conscience"] for n in vivants),default=0),
         sang_min=round(min((p["sang_ml"]/p["sang_total_ml"] for p in vivants.values()),default=0),4),
