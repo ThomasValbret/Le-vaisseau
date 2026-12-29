@@ -138,14 +138,18 @@ def sonner(c, exercice=False, *, source="commandant", motif=None):
     for nom, g in q["gens"].items():
         if nom not in qui:
             continue
+        moyen, transmission = Q.canal(c, nom, plan)
+        if transmission is None:
+            continue
         dort = nom in c.equipage and Q.moment(c, nom) == "dormir" and not g["ordre"]
         dormeurs += [nom] * dort
-        delai = reaction(c, dort) + Q.canal(c, nom, plan)[1]
-        messages.append((g, {"dans": ceil(delai), "ordre": ordre(c, plan, nom, qui), "ensuite": False}))
+        delai = reaction(c, dort) + transmission
+        messages.append((g, {"dans": ceil(delai), "ordre": ordre(c, plan, nom, qui), "ensuite": False,
+                             "moyen": moyen, "emetteur": c.capitaine["nom"]}))
     for g, message in messages:
         g["messages"].append(message)
     q["postes"] = {"debut": _maintenant(c), "prets": None, "danger": source == "ordinateur" or danger(c), "dormeurs": len(dormeurs),
-                   "source": source, "motif": motif, "affectations": {n: list(x) for n, x in qui.items()}}
+                   "source": source, "motif": motif, "recus": [], "affectations": {n: list(x) for n, x in qui.items()}}
     if exercice:
         V._confiance(c, dormeurs, -1)
     elif not danger(c):
@@ -154,7 +158,7 @@ def sonner(c, exercice=False, *, source="commandant", motif=None):
         if (n := len(q["fausses"]) - TOLERE) > 0:
             V._confiance(c, c.equipage, -2 * n)
     c.noter("Aux postes de combat." + (f" Alerte automatique : {motif}." if source == "ordinateur" else "" if danger(c) else " Personne n’est en vue : c’est pour s’exercer."))
-    return len(qui)
+    return len(messages)
 
 
 def alerter(c, *, ciblage_observe, arme_identifiee=False, ennemi_identifie=False, motif="ciblage détecté"):
@@ -225,6 +229,12 @@ def protege(c, nom):
     return bool(etat(c)) and nom in affectations(c)
 
 
+def recu(c, nom):
+    """La mobilisation connue du capitaine n'est pas un ordre déjà entendu."""
+    x = etat(c) or {}
+    return nom in x.get("recus", affectations(c))
+
+
 def intervention(c, nom, o):
     """Une tâche de secours compatible avec l'affectation, pas une dispense.
 
@@ -243,6 +253,11 @@ def intervention(c, nom, o):
     if quoi == "porter":
         cible = o.get("cible")
         return poste in ("avaries", "infirmerie", "sas") and cible in c.vie["quarts"]["gens"] and cible != nom and INF.malade(c, cible)
+    if quoi == "colmater":
+        sim = getattr(c, "bord3d", None)
+        cell = sim.plan.cases.get(tuple(o.get("case3d", ()))) if sim is not None else None
+        surface = cell.surface(tuple(o.get("face", ()))) if cell is not None else None
+        return (poste == "avaries" or metier == "machines" or k == "machines") and bool(surface and surface.etat < 300)
     if quoi == "reparer":
         from . import quarts as Q
         t = c.vaisseau.dessus(tuple(o["case"])) if "case" in o else None
@@ -276,10 +291,11 @@ def partir_en_intervention(c, plan, nom, o):
 def _transmettre(c, plan, nom, o):
     from . import quarts as Q
     g = c.vie["quarts"]["gens"][nom]
-    delai = Q.canal(c, nom, plan)[1]
+    moyen, delai = Q.verifier_canal(c, nom, plan)
     g["messages"] = [m for m in g["messages"] if m["ordre"]["quoi"] != "poste"]
     g["file"] = [a for a in g["file"] if a["quoi"] != "poste"]
-    g["messages"].append({"dans": max(1, ceil(delai)), "ordre": o, "ensuite": False})
+    g["messages"].append({"dans": max(1, ceil(delai)), "ordre": o, "ensuite": False,
+                          "moyen": moyen, "emetteur": c.capitaine["nom"]})
 
 
 def _releve_en_cours(x, nom):
@@ -303,6 +319,7 @@ def reaffecter(c, k, nom):
         return
     if k in x.get("releves", {}) or _releve_en_cours(x, nom) or _releve_en_cours(x, ancien):
         raise Interdit("Une relève autorisée est déjà en cours pour ce poste ou cette personne.")
+    Q.verifier_canal(c, nom, plan)  # avant toute mutation des affectations
     secours = qui.get(nom) or (None, *AVARIES)
     titre, _, _, tuiles = PUPITRES[k]
     qui[nom] = (k, titre, tuiles)

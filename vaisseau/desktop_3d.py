@@ -204,7 +204,7 @@ class Toile3D(QWidget):
             z=sum(dot(v,n) for v in vertices)/len(vertices)+priorite
             primitives.append((z,poly(vertices),c,couleur,trait,motif))
         sim=getattr(self,"sim",None)
-        force=10 if not sim else max(2,min(10,round(10*sim.reseau["servie"]/max(1,sim.reseau["demande"])))) if sim.reseau["demande"] else 10
+        force=10 if not sim or self.cases_vues is not None else max(2,min(10,round(10*sim.reseau["servie"]/max(1,sim.reseau["demande"])))) if sim.reseau["demande"] else 10
         def motif(cell,c,couleur,genre):
             if not self.couches["detail"] or scale<13:return None
             return texture(cell.materiau,couleur,genre,c,force)
@@ -220,16 +220,18 @@ class Toile3D(QWidget):
             if cell.accessible and getattr(self,"eclairage_alerte",False):
                 lumiere=QColor(couleur)
                 couleur=QColor(min(255,lumiere.red()+35),int(lumiere.green()*.67),int(lumiere.blue()*.67)).name()
-            danger=self.couches["degats"] and (cell.etat<300 or cell.accessible and hasattr(self,"sim") and not self.sim.respirable(c))
+            vu = self.cases_vues is None or c in self.cases_vues
+            # Une image révèle une dégradation visible, pas la composition de l'air.
+            danger=self.couches["degats"] and vu and (cell.etat<300 or self.cases_vues is None and cell.accessible and hasattr(self,"sim") and not self.sim.respirable(c))
             if danger:couleur="#783a45"
-            if self.couches["degats"] and hasattr(self,"sim") and c in self.sim.feux:couleur="#a84a26"
+            if self.couches["degats"] and vu and hasattr(self,"sim") and c in self.sim.feux:couleur="#a84a26"
             if self.mode=="coupe":
                 genre="quartiers" if "vie" in cell.nom.lower() else "chassis" if cell.type=="chassis" else "sol" if cell.accessible else "paroi"
                 ajouter(face(c,n,-.49),c,couleur,"#28394a",motif=motif(cell,c,couleur,genre))
                 # Les six faces sont inspectables ; celles vues de côté ont un bord.
                 for s in cell.surfaces:
-                    if not s.ferme:
-                        if self.couches["degats"] and s.etat<300:traces.append((c,s.normale))
+                    if not s.ferme and (vu or s.etat>=300):
+                        if self.couches["degats"] and vu and s.etat<300:traces.append((c,s.normale))
                         continue
                     if dot(s.normale,n)==0:
                         # Bande le long de la vraie arête visible : les quatre
@@ -248,8 +250,8 @@ class Toile3D(QWidget):
                 # Coupe ouverte : on ne dessine que le dos des parois
                 # regardées de l'intérieur. Coque opaque = inspection externe.
                 for s in cell.surfaces:
-                    if not s.ferme:
-                        if self.couches["degats"] and s.etat<300:traces.append((c,s.normale))
+                    if not s.ferme and (vu or s.etat>=300):
+                        if self.couches["degats"] and vu and s.etat<300:traces.append((c,s.normale))
                         continue
                     if not self.coque and dot(s.normale,n)<-.001:continue
                     col=couleur if s.normale==tuple(self.plan.axe) else MURS.get(s.materiau,"#8793a0")
@@ -578,7 +580,10 @@ class Atelier3D(QDialog):
     def basculer_porte(self):
         ouvrir=not self.sim.portes.get(self.case(),False)
         porte=getattr(self.partie,"porte",None)
-        if porte:porte(self.case(),ouvrir)
+        if porte:
+            if not self._banc():
+                self.message.setText(str(porte(self.case(),ouvrir,nom=self.personne.currentData())))
+            else:porte(self.case(),ouvrir)
         else:self.sim.porte(self.case(),ouvrir)
 
     def breche(self):
@@ -588,7 +593,9 @@ class Atelier3D(QDialog):
     def colmater(self):
         colmater=getattr(self.partie,"colmater",None)
         if colmater:
-            colmater(self.case(),self.face(self.face_montage))
+            if not self._banc():
+                self.message.setText(str(colmater(self.case(),self.face(self.face_montage),nom=self.personne.currentData())))
+            else:colmater(self.case(),self.face(self.face_montage))
             return
         self._refuser_banc("Le colmatage")
         self.sim.colmater(self.case(),self.face(self.face_montage))
@@ -1160,15 +1167,27 @@ class Atelier3D(QDialog):
         if hasattr(self,"info_repas"):
             car={} if not g else ((MB.vue_bord(carriere) or {}).get("nutrition",{}).get(g.nom,{}) if carriere is not None else ({} if hors else self.sim.carences_connues(g.nom)))
             self.info_repas.setText(f"Mode {self.sim.mode_repas} · repas {'ouvert' if self.sim.repas_autorise() else 'fermé'} · rations {self.sim.stock('rations'):.1f}\nCréneaux fermés : {', '.join(self.sim.repas_fermes) or 'aucun'}\n"+("\n".join(f"{v['nom']} : {v['gravite']}/100" for v in car.values()) or "Aucune carence communiquée pour la sélection."))
-        if c in self.sim.gaz:
-            self.info.setText(self.info.text()+f"\nPression {self.sim.p(c)/1000:.1f} kPa · O₂ {self.sim.o2(c)/1000:.1f} kPa")
-        if c in self.plan.cases:
-            self.info.setText(self.info.text()+"\n"+"\n".join(f"{m.objet.nom} : {m.motif}, {m.service:.0%}" for m in self.sim.machines.values() if m.case==c))
-        e=self.sim.reseau
-        self.info_sim.setText(f"Temps propre {self.vol.propre:.0f} s · {len(self.sim.zones)} zones · {sum(self.sim.fuites.values())} fuites\n"
-            f"Énergie {e['servie']:.1f}/{e['demande']:.1f} · production {e['production']:.1f} · chaleur {self.sim.chaleur:.1f}\n"
-            +" · ".join(f"{k} {v:.1f}" for k,v in sorted(self.sim.stocks.items()))+"\n"+"\n".join(self.sim.alertes[:7]))
-        journal="\n".join(f"{j['temps']:.0f} s — {j['texte']}" for j in self.sim.journal[-30:])
+        if self._banc():
+            if c in self.sim.gaz:
+                self.info.setText(self.info.text()+f"\nPression {self.sim.p(c)/1000:.1f} kPa · O₂ {self.sim.o2(c)/1000:.1f} kPa")
+            if c in self.plan.cases:
+                self.info.setText(self.info.text()+"\n"+"\n".join(f"{m.objet.nom} : {m.motif}, {m.service:.0%}" for m in self.sim.machines.values() if m.case==c))
+            e=self.sim.reseau
+            self.info_sim.setText(f"Temps propre {self.vol.propre:.0f} s · {len(self.sim.zones)} zones · {sum(self.sim.fuites.values())} fuites\n"
+                f"Énergie {e['servie']:.1f}/{e['demande']:.1f} · production {e['production']:.1f} · chaleur {self.sim.chaleur:.1f}\n"
+                +" · ".join(f"{k} {v:.1f}" for k,v in sorted(self.sim.stocks.items()))+"\n"+"\n".join(self.sim.alertes[:7]))
+            journal="\n".join(f"{j['temps']:.0f} s — {j['texte']}" for j in self.sim.journal[-30:])
+        else:
+            from chantier import cameras as CAM
+            rapporte = CAM.rapport_bord(self.partie.c, "machines")
+            self.info.setText(self.info.text()+"\nPlan du bord ; pression et rendement non certifiés par cette vue.")
+            self.info_sim.setText(rapporte["rapport"] +
+                (f"\nSource : {rapporte['source']} · reçu à {rapporte['date']:.0f} s" if rapporte["source"] else ""))
+            # Ne pas substituer le journal omniscient du solveur au compte rendu.
+            journal = "\n".join(f"{o['date']:.0f} s · {o['case']} : " +
+                ("feu observé" if o["feu"] else "pas de feu observé") +
+                (", élément visiblement dégradé" if o["degrade"] else "")
+                for o in rapporte.get("observations", ()))
         if self.journal_sim.toPlainText()!=journal:
             self.journal_sim.setPlainText(journal)
             self.journal_sim.verticalScrollBar().setValue(self.journal_sim.verticalScrollBar().maximum())

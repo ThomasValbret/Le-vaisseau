@@ -5,10 +5,12 @@ prendre de place au sol, ou se loge dans la machine qui la porte, ou suit quelqu
 les portes et la fumée arrêtent son regard, sauf si elle est faite pour les traverser. Celle qui ne lit pas les visages
 montre des formes. Le capitaine voit aussi par ses propres yeux. Le reste du bord garde sa dernière image.
 
-Le plan et l'état des machines restent connus : ils viennent de l'IA de bord, pas des caméras.
+Le plan connu n'est pas une mesure courante. Les comptes rendus humains ne
+certifient que les observations enregistrées, pas le diagnostic du solveur.
 """
 
 from functools import lru_cache
+from copy import deepcopy
 from math import atan2, degrees
 
 from objets import cameras as F
@@ -211,24 +213,37 @@ def regard(c):
 
 
 # --- Ce que l'on en retient -----------------------------------------------------------------------------
+def _memoire(c):
+    """Une ancienne image n'est pas un savoir automatiquement transmis au successeur."""
+    if c.vie.get("capitaine_vues") != c.capitaine["nom"]:
+        c.vie["vues"] = {}
+        c.vie["piles_vues"] = []
+        c.vie["capitaine_vues"] = c.capitaine["nom"]
+    return c.vie.setdefault("vues", {})
+
+
 def retenir(c, nom):
-    """On sait à l'instant où est cette personne : on l'a vue, ou elle l'a dit."""
+    """Image datée, pas une référence vivante vers les ordres de la personne."""
     q = c.vie["quarts"]
-    c.vie.setdefault("vues", {})[nom] = {"case": list(q["gens"][nom]["case"]), "jour": c.jour, "minute": q["minute"], "repos": INF.jours(c, nom)}
+    g = q["gens"][nom]
+    _memoire(c)[nom] = {"case": list(g["case"]), "jour": c.jour, "minute": q["minute"],
+                       "repos": INF.jours(c, nom), "fait": g["fait"],
+                       "ordre": deepcopy(g["ordre"]), "file": deepcopy(g["file"]),
+                       "moment": Q.moment(c, nom)}
 
 
 def suivre(c):
     """Met à jour ce que le capitaine a vu. Renvoie {"cases", "formes", "cameras", "chaleurs", "gens", "piles", "feux", "alarmes"}."""
     vues, formes, etats = regard(c)
     gens, silhouettes = {}, []
-    dernieres = c.vie.setdefault("vues", {})
+    dernieres = _memoire(c)
     for nom, g in c.vie["quarts"]["gens"].items():
         case = tuple(g["case"])
-        if case in vues or nom == c.capitaine["nom"] or nom not in dernieres:   # à la prise de commandement, on a fait l'appel
+        if case in vues or nom == c.capitaine["nom"]:
             retenir(c, nom)
             gens[nom] = None
         else:
-            gens[nom] = dernieres[nom]
+            gens[nom] = deepcopy(dernieres.get(nom, {"case": None, "jour": None, "minute": None}))
             if case in formes:
                 silhouettes.append(list(case))
     for nom in [n for n in dernieres if n not in gens]:
@@ -336,3 +351,65 @@ def vitrine(c):
         r.append({"cle": k, "nom": o.nom, "usage": o.usage, "prix": o.prix, "portee": f["portee"], "angle": f["champ"], "lit": _lit(f), "nuit": bool(f["nuit"]), "fumee": bool(f["fumee"]), "mur": bool(f["mur"]),
                   "reserve": f["reserve"], "suppose": f["suppose"], "intime": f["intime"], "dans": dans and C.TUILES[dans]["nom"].lower(), "suit": suit(k)})
     return r
+
+
+# --- Comptes rendus humains, non médicaux ------------------------------------------------------
+def observer_bord(c, nom):
+    """Ce que cette personne a effectivement traversé du regard, sans capteur inventé.
+    Appelé par le temps des quarts, jamais par un panneau qui voudrait un rapport.
+    """
+    from . import horloge as HOR
+    q = c.vie.get("quarts") or {}
+    g = q.get("gens", {}).get(nom)
+    if not g:
+        return
+    feux = {tuple(f[:-1]) for f in OB.etat(c)["feux"]}
+    vues = champ(tuple(g["case"]), YEUX, 360, 0, _murs(c.vaisseau) | feux, _bord(c.vaisseau))
+    memoire = c.vie.setdefault("observations_bord", {}).setdefault(nom, {})
+    for case in sorted(vues):
+        # Pas de pourcentage de fonctionnement ni de pression déduits d'une image.
+        tuiles = c.vaisseau.cases[case]
+        memoire[",".join(map(str, case))] = {"case": list(case), "date": HOR.instant(c),
+            "feu": case in feux, "degrade": any(t and t["etat"] < 300 for t in tuiles.values())}
+
+
+def demander_rapport(c, service, nom=None):
+    """Une demande de compte rendu est une convocation réelle, pas une lecture."""
+    if service not in ("machines", "securite"):
+        raise Interdit("Ce compte rendu concerne les avaries ou la sécurité.")
+    nom = nom or c.postes.get(service)
+    if not nom:
+        nom = next((n for n, f in c.equipage.items() if f["specialite"] == service), None)
+    if not nom:
+        raise Interdit("Aucun interlocuteur dans ce service : désignez une personne à interroger.")
+    return Q.ordonner(c, nom, {"quoi": "parler", "cible": c.capitaine["nom"], "rapport": service})
+
+
+def transmettre_rapport(c, nom, service):
+    """Le témoin a rejoint le capitaine : transmet ses observations, pas tout le bord."""
+    from . import horloge as HOR
+    if service not in ("machines", "securite"):
+        raise Interdit("Ce compte rendu concerne les avaries ou la sécurité.")
+    if Q.canal(c, nom)[0] != "de vive voix":
+        raise Interdit("Le témoin doit vous avoir rejoint pour rendre ce compte rendu.")
+    observer_bord(c, nom)
+    donnees = deepcopy(list(c.vie.get("observations_bord", {}).get(nom, {}).values()))
+    rapport = {"capitaine": c.capitaine["nom"], "auteur": nom, "date": HOR.instant(c),
+               "canal": "de vive voix", "observations": donnees}
+    c.vie.setdefault("rapports_bord", {})[service] = rapport
+    return f"{nom} vous remet son compte rendu : {len(donnees)} emplacements observés, pas une inspection exhaustive du bord."
+
+
+def rapport_bord(c, service):
+    """Projection du rapport reçu : ne rafraîchit jamais les observations à la lecture."""
+    from . import horloge as HOR
+    r = c.vie.get("rapports_bord", {}).get(service)
+    if not r or r.get("capitaine") != c.capitaine["nom"]:
+        return {"rapport": "Aucun compte rendu reçu. Convoquez un membre du service.", "source": None, "date": None, "statut": "inconnu"}
+    observations = r["observations"]
+    feux = sum(o["feu"] for o in observations)
+    abimes = sum(o["degrade"] for o in observations)
+    return {"rapport": f"{len(observations)} emplacements observés : {feux} feu(x), {abimes} élément(s) visiblement dégradé(s). "
+                       "Le reste du bord n'est pas certifié.", "source": r["auteur"], "date": r["date"],
+            "statut": "rapporté" if HOR.instant(c) == r["date"] else "daté",
+            "observations": deepcopy(observations)}

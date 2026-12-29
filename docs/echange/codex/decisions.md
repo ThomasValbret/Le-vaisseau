@@ -36,6 +36,10 @@
 
 | X-D34 | Architecture confirmée : une horloge mondiale unique ; un registre persistant d'entités, ressources, trajectoires, personnes et connaissances ; les systèmes navigation, détection, armement, drones, santé et comportements calculent sur cet état ; les interfaces ne montrent que les observations et rapports accessibles au capitaine. Aucun système n'est propriétaire de l'existence des autres. | Validation explicite du responsable, 28 décembre ; synthèse de X-D26 à X-D33. |
 
+### Précision de X-D34 — 29 décembre 2026
+
+Le responsable demande de poursuivre les raccords **hors système de santé**, en corrigeant l'omniscience et l'omnipotence du capitaine. Celui-ci reste un interlocuteur situé : ses informations viennent de ce qu'il observe et reçoit ; une commande n'est pas son exécution instantanée partout. Cette confirmation précise C-D56, C-D88, C-D90, C-D98–99 et C-D109 ; elle ne retire pas les capacités réelles des officiers, instruments et automatismes installés. Les paramètres du premier correctif et ses limites sont des choix d'implémentation, pas des décisions générales supplémentaires du responsable. Voir [le lot capitaine situé](capitaine-situe-2026-12-29.md).
+
 ## Contraintes observées dans le jeu
 
 | N° | Contrainte |

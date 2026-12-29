@@ -849,6 +849,8 @@ class Fenetre(QMainWindow):
         self._label(l, f"{g['nom']} · {g['grade']}", True)
         self._label(l, g["fait"])
         self._rang(l, [("Appeler", lambda: self.homme("appeler")), ("Réunir ici", lambda: self.homme("reunir"))])
+        if g["nom"] != e["capitaine"] and g["specialite"] in ("machines", "securite"):
+            self._bouton(l, "Demander un compte rendu", lambda: self.homme("rapport", service=g["specialite"]))
         self._label(l, f"Ordre : {texte(g.get('ordre'))} · Messages : {texte(g.get('en_chemin'))}")
         for i, o in enumerate(g.get("file", [])):
             self._label(l, f"{i+1}. {o}")
@@ -1000,7 +1002,13 @@ class Fenetre(QMainWindow):
         self._cmds(l, [(x.capitalize(),x) for x in ("monde","nouvelles","flux","carte","habitats","organisations","factions","trafic","personnalites","populations","politiques","depeches","ondes","evenements","recherche")])
 
     def _rapports(self, l):
-        self._label(l, "Les rapports sont affichés dans le journal inférieur. Ils ne révèlent pas les états cachés du moteur.")
+        for service, r in self.e.get("rapports_bord", {}).items():
+            self._label(l, service.capitalize(), True)
+            self._label(l, r["rapport"])
+            if r["source"]:
+                self._label(l, f"Source : {r['source']} · reçu à {r['date']:.0f} s · {r['statut']}")
+            self._bouton(l, "Convoquer le service", lambda service=service: self.agir({"type":"homme", "action":"rapport", "service":service}))
+        self._label(l, "Les autres comptes rendus restent dans le journal inférieur.")
 
     def _carte(self, l):
         c=self.e.get("carte",{})

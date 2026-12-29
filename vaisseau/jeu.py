@@ -489,7 +489,7 @@ class Jeu:
 
     def _homme(self, d):
         c, nom, quoi = self.c, d.get("nom"), d["action"]
-        if not self.b or quoi not in ("postes", "ordonner", "ordonner_a_tous", "annuler", "aliter", "purger"):
+        if not self.b or quoi not in ("postes", "ordonner", "ordonner_a_tous", "annuler", "aliter", "purger", "rapport"):
             self._au_calme()
         if quoi == "ordonner":
             nom, moyen, delai = Q.ordonner(c, nom, d["ordre"], bool(d.get("ensuite")))
@@ -535,6 +535,10 @@ class Jeu:
             Q.laisser(c, d["pile"], d.get("laisse", True))
         elif quoi == "aliter":
             Q.aliter(c, nom, bool(d.get("lit", True)), d.get("a_la_place"))
+        elif quoi == "rapport":
+            destinataire, moyen, delai = CAM.demander_rapport(c, d.get("service"), nom)
+            self._ecrire(f"Compte rendu demandé à {destinataire} par {moyen}. L'entretien reste à tenir."
+                         + (f" Transmission estimée : {delai} minutes." if delai else ""))
         elif quoi == "appeler":
             self._ecrire(Q.appeler(c, nom))
             if Q.canal(c, nom)[0] != "messager":
@@ -663,6 +667,7 @@ class Jeu:
              "infirmerie": MB.vue_bord(c)["infirmerie"], "medical": MB.vue_bord(c), "postes": {**BR.vue(c), "exercices": EX.vue(c)}, "objets": self._objets(plan, vu), "cameras": self._cameras(vu, lieux), "officiers": [{"poste": p, "titre": C.POSTES[p]["nom"], "nom": n, "gens": len(Q.service(c, p))} for p, n in noms.items() if n in c.equipage], "besoins": self._besoins(), "elan": self._elan(),
              "bord3d": B3.vue(c, {n for n, vu_g in vu["gens"].items() if vu_g is None or n == c.capitaine["nom"]},
                               {tuple(p) for case in (*vu["cases"], *vu["formes"]) if (p := B3.case_volume(c, case)) is not None}),
+             "rapports_bord": {s: CAM.rapport_bord(c, s) for s in ("machines", "securite")},
              "journal": [f"Jour {j} : {t}" for j, t in c.journal[-40:]], "choix": espace.choix()}
         if m:
             r["mission"] = {"titre": m["contenu"]["titre"], "de": m["contenu"]["de"], "vers": m["contenu"]["vers"], "jours": m["jours"], "duree": m["duree"], "ordre": m["contenu"].get("ordre", ""),
@@ -773,10 +778,13 @@ class Jeu:
                 "taches": g["taches"], "quart": g["quart"], "moment": Q.moment(c, nom), "repos": INF.jours(c, nom), "canal": moyen, "delai": delai,
                 "porte": g.get("porte") and {"objet": g["porte"]["objet"], "nom": OB.fiche(g["porte"]["objet"]).nom, "nombre": g["porte"]["nombre"]}, "vu": None,
                 "signes": INF.signes(c, nom), "diagnostics": MB.diagnostics_connus(c, nom)}
-        if vu:   # hors de vue : on garde la dernière image, et rien de ce qui se passe depuis
-            quand = f"{vu['minute'] // 60:02} h {vu['minute'] % 60:02}" + ("" if vu["jour"] == c.jour else f", jour {vu['jour']}")
-            r.update(signes=[], case=vu["case"], trace=[], porte=None, vu=quand, repos=vu.get("repos", r["repos"]),
-                     fait=f"Hors de vue depuis {quand}. Dernière image : {lieux.get(tuple(vu['case']), 'une porte').lower()}")
+        if vu:   # ni position initiale inventée, ni file autonome révélée à distance
+            connue = vu.get("case") is not None and vu.get("minute") is not None
+            quand = (f"{vu['minute'] // 60:02} h {vu['minute'] % 60:02}" + ("" if vu["jour"] == c.jour else f", jour {vu['jour']}")) if connue else "position inconnue"
+            r.update(signes=[], case=vu.get("case"), trace=[], porte=None, vu=quand, repos=vu.get("repos", 0),
+                     ordre=dire_ordre(vu["ordre"]) if vu.get("ordre") else None,
+                     file=[dire_ordre(o) for o in vu.get("file", ())], en_chemin=[], moment=vu.get("moment"),
+                     fait=(f"Hors de vue depuis {quand}. Dernière image : {(lieux or {}).get(tuple(vu['case']), 'une porte').lower()}" if connue else "Position et activité non observées."))
         return r
 
 
@@ -795,7 +803,7 @@ def _phase(p, f):
 
 def dire_ordre(o):
     x = tuple(o.get("case", ()))
-    return {"aller": f"aller en {x}", "reparer": f"réparer en {x}", "bidouiller": f"bidouiller en {x}", "inspecter": f"inspecter en {x}", "tache": "faire : " + V.TACHES[o["tache"]]["nom"].lower() if o["quoi"] == "tache" else "",
+    return {"porte": f"manœuvrer la porte en {x}", "colmater": f"colmater en {x}", "aller": f"aller en {x}", "reparer": f"réparer en {x}", "bidouiller": f"bidouiller en {x}", "inspecter": f"inspecter en {x}", "tache": "faire : " + V.TACHES[o["tache"]]["nom"].lower() if o["quoi"] == "tache" else "",
             "soigner": f"soigner {o.get('cible')}", "eteindre": "éteindre le feu", "poste": "gagner son poste de combat" + (f", {o['poste']}" if o.get("poste") else ""), "ranger": "ranger" + (f" en {x}" if x else " ce qui traîne"), "porter": f"porter {o.get('cible')}", "parler": f"parler à {o.get('cible')}", "etudier": "étudier", "repos": "se reposer"}[o["quoi"]].replace("(", "").replace(")", "")
 
 

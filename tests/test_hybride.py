@@ -143,7 +143,8 @@ class Liaison(unittest.TestCase):
         j = Jeu(accueil=False)
         e = j.etat()
         self.assertIn("bord3d", e)
-        self.assertEqual(len(e["bord3d"]["gens"]), len(e["gens"]))
+        # Le rôle est complet, mais une vue ne localise que les personnes vues.
+        self.assertEqual(set(e["bord3d"]["gens"]), {g["nom"] for g in e["gens"] if g["vu"] is None})
         j.agir({"type": "temps", "n": 2})
         self.assertGreater(j.c.bord3d.vol.propre, 0)
 
@@ -330,6 +331,16 @@ class Liaison(unittest.TestCase):
         p.sim.breche(*cible)
         avant = OB.nombre(c, "composants")
         p.colmater(*cible)
+        self.assertEqual(OB.nombre(c, "composants"), avant, "un clic ne consomme ni ne répare")
+        g, plan = c.vie["quarts"]["gens"][p.capitaine], Q.Plan(c)
+        # Essai des gestes discrets : le trajet et la durée restent exécutés
+        # par le même processeur d'ordres, sans faire varier la santé du témoin.
+        plan.marcheur = p.capitaine
+        for _ in range(240):
+            if Q._executer(c, plan, p.capitaine, g, []):
+                break
+        self.assertGreaterEqual(_, 1, "le travail n'est pas instantané")
+        self.assertGreaterEqual(p.sim.plan.cases[cible[0]].surface(cible[1]).etat, 300)
         self.assertEqual(OB.nombre(c, "composants"), avant - 1)
         self.assertAlmostEqual(c.bord3d.stock("composants"), float(OB.nombre(c, "composants")))
 
