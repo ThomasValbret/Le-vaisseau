@@ -1,3 +1,5 @@
+> **Actualisation de publication — 29 décembre 2026.** La PR #107 est fusionnée dans `main` au commit `3d2b552ab7c0880ff1e679cfbe87c3ad61327537`. La branche `codex/interface-commandement-20261229` reprend le commit original `9b0966d4a09086d2516bc6b42d92c1111bb728f9`, rattaché à ce nouveau main, sans modification fonctionnelle. Le texte ci-dessous décrit la livraison initialement locale ; son ancien statut « non publié » est historique. La validation intégrale de la nouvelle PR est distincte de celle de #107. Aucun apport de la branche santé.
+
 # Interface et commandement — livraison locale du 29 décembre 2026
 
 ## Statut et références
