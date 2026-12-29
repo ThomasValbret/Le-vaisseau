@@ -58,3 +58,50 @@ class P1(unittest.TestCase):
         self.assertTrue(a["precautions_contact"])
         self.assertIn("syndrome_digestif",a["hypotheses"])
         self.assertNotIn("norovirus",str(a))
+
+    def test_preparer_sommeil_ne_prend_pas_travail(self):
+        from chantier import sommeil as SOM
+        self.assertTrue(SOM.preparer_coucher(55,10,lambda t:"libre" if t<60 else "dormir"))
+        self.assertFalse(SOM.preparer_coucher(55,10,lambda t:"travailler" if t<60 else "dormir"))
+    def test_transfusion_stock_et_phase(self):
+        from tests.test_sante_procedures import bord
+        from chantier import hematologie as H, objets_bord as OB
+        c=bord();p=S.corps(c,"A");p["groupe_sanguin"]="A+"
+        p["sang_ml"]*=.65
+        p["suivi_medical"]={"groupe_confirme":{"groupe":"A+","minute":0}}
+        OB.poser(c,"sang_b_pos",1,(0,0))
+        OB.poser(c,"sang_a_pos",1,(0,0))
+        self.assertFalse(H.compatible("B+","A+"))
+        self.assertFalse(H.compatible("A+","A-"))
+        self.assertTrue(H.compatible("O-","A+"))
+        self.assertEqual(MB.choix_stock(c,"A"),"sang_a_pos")
+        avant=p["sang_ml"]
+        self.assertTrue(MB.debut_transfusion(c,"A","M",MB.Doses(c,True),800))
+        self.assertEqual(OB.nombre(c,"sang_a_pos"),0)
+        self.assertEqual(OB.nombre(c,"sang_b_pos"),1)
+        p["minute"]=10;MB.actualiser(c)
+        self.assertEqual(p["sang_ml"],avant)
+        p["minute"]=40;MB.actualiser(c)
+        self.assertGreater(p["sang_ml"],avant)
+        self.assertEqual(len([j for j in p["journal"] if j["type"]=="transfusion"]),1)
+        p["minute"]=55;MB.actualiser(c)
+        self.assertIsNone(MB.en_cours(c,"M"))
+    def test_poche_inconnue_ne_peut_pas_remplacer_sang(self):
+        from tests.test_sante_procedures import bord
+        from chantier import objets_bord as OB
+        c=bord();p=S.corps(c,"A")
+        p["groupe_sanguin"]="O-";p["sang_ml"]*=.65
+        OB.poser(c,"medicaments",1,(0,0))
+        OB.poser(c,"sang",1,(0,0))
+        self.assertFalse(MB.debut_transfusion(c,"A","M",MB.Doses(c,True),800))
+        self.assertEqual(OB.nombre(c,"sang"),1)
+    def test_groupage_attend_machine(self):
+        from tests.test_sante_procedures import bord
+        c=bord();p=S.corps(c,"A")
+        p["groupe_sanguin"]="O-";p["sang_ml"]*=.65
+        self.assertIsNone(MB.demander_groupage(c,"A"))
+        c.vaisseau.tuiles=lambda:[((0,0),{"type":"analyse_medicale","etat":1000})]
+        self.assertTrue(MB.demander_groupage(c,"A"))
+        self.assertNotIn("groupe_confirme",p.get("suivi_medical",{}))
+        p["minute"]=15;MB.actualiser(c)
+        self.assertEqual(p["suivi_medical"]["groupe_confirme"]["groupe"],"O-")

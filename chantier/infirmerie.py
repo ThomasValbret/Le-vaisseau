@@ -259,6 +259,8 @@ def examiner(c, nom, patient, minute=None):
         for fiche in corps.get(categorie, ()):
             if not fiche.get("resolue") and fiche.get("active", fiche.get("actif", True)):
                 SA.diagnostiquer(c, patient, fiche["id"], minute, competence=min(1000, competence), materiel=MB.examen(c, fiche["categorie"], lit, patient))
+    if f["specialite"]=="medecine" and competence>=500:
+        MB.demander_groupage(c,patient)
 
 
 def diagnostics(c, nom):

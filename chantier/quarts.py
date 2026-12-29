@@ -999,7 +999,9 @@ def _courant(c, plan, nom, g):
         if a_table and plan.dt <= PAS_GESTES:
             B.satisfaire(c, nom, "manger", 2 * plan.dt)
             B.satisfaire(c, nom, "boire", plan.dt / 5)
-    elif quand == "dormir":
+    elif quand == "dormir" or (quand=="libre" and SOM.preparer_coucher(c.vie["quarts"]["minute"],plan.dt,lambda t:moment(c,nom,t))):
+        # En pas groupé, préparer le coucher pendant le temps personnel qui
+        # précède la plage. L’état dort exige toujours l’arrivée à la couchette.
         g["fait"] = "dort" if _aller(plan, g, _lit(c, plan, nom)) else "va se coucher"
     else:
         from . import familles as FAM

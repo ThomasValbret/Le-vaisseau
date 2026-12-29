@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 from objets.physique import abime, physique
 
-from . import besoins as B
+from . import besoins as B, hematologie as HEM
 from . import rangements as R
 from .contenu import TUILES
 from .rangements import froid, specialises
@@ -29,6 +29,8 @@ PRIX = {"medicaments": 8, "composants": 10, "outils": 20, "extincteur": 10, "com
 
 PLACES.update({"contraceptifs":("medical",),"lait_infantile":("cuisine","medical")})
 PRIX.update({"contraceptifs":1,"lait_infantile":4,"boite_pansements":5,"antibiotiques":12,"antalgiques":4,"antiviraux":20,"antifongiques":12,"supplements_nutritionnels":3})
+PLACES.update({k:("medical",) for k in HEM.POCHES})
+PRIX.update({k:25 for k in HEM.POCHES})
 
 
 def fiche(id_):
@@ -263,6 +265,13 @@ def nuit(c, plan):
     for p in list(etat(c)["piles"]):
         f = fiche(p["objet"])
         dehors = tuple(p["case"]) not in plan.air
+        if p["objet"] in HEM.POCHES and not dehors and range_(c,p):
+            # Produit biologique périssable même sous conservation correcte.
+            p["etat"]=max(0,p["etat"]-20)
+            if p["etat"]<=0:
+                etat(c)["piles"].remove(p)
+                poser(c,"dechets",max(1,round(p["nombre"]*f.masse)),p["case"])
+            continue
         if dehors or not range_(c, p):
             jours = 1 if dehors or f.garde < 50 else 10 * ((c.jour + p["id"]) % 10 == 0)      # l'état est entier : une perte lente se compte par dix jours
             p["etat"] = abime(f, p["etat"], jours, conserve=False, subit=("vide", "froid") if dehors else ())
@@ -371,7 +380,7 @@ def vue(c, plan):
 
 def commander_pharmacie(c, plan, objet, nombre):
     """Approvisionnement explicite au port, débité et limité par le rangement réel."""
-    if c.mission or objet not in ("antibiotiques","antalgiques","antiviraux","antifongiques","supplements_nutritionnels","boite_pansements","contraceptifs","lait_infantile") or not isinstance(nombre,int) or nombre<1:
+    if c.mission or objet not in ("antibiotiques","antalgiques","antiviraux","antifongiques","supplements_nutritionnels","boite_pansements","contraceptifs","lait_infantile",*HEM.POCHES) or not isinstance(nombre,int) or nombre<1:
         raise Interdit("Commande pharmaceutique indisponible.")
     restant = min(nombre, max(0,c.credits)//PRIX[objet]) if not c.onu else nombre
     livre = 0

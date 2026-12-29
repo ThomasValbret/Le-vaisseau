@@ -121,3 +121,5 @@ def selection(graine):
 
 if __name__=="__main__":
     globals()[sys.argv[1]](sys.argv[2])
+
+# La campagne de voyage mesure désormais l'effet de la préparation du coucher.

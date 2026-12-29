@@ -304,6 +304,14 @@ lait_infantile | Préparation infantile journalière | 0.15 | 0.4 | 20 | cat=viv
 supplements_nutritionnels | Suppléments nutritionnels | 0.1 | 0.3 | 20 | cat=medicament cons=sec garde=365 craint=chaud,eau usages=soigner
 antibiotiques | Antibiotiques et vaccins | 1 | 3 | 15 | cat=medicament cons=froid garde=20 craint=chaud usages=soigner
 sang | Poches de sang | 3 | 4 | 0 | cat=medicament cons=froid garde=2 craint=chaud usages=soigner
+sang_o_neg | Poche erythrocytaire O- | 0.35 | 0.4 | 0 | cat=medicament cons=froid garde=2 craint=chaud usages=soigner
+sang_o_pos | Poche erythrocytaire O+ | 0.35 | 0.4 | 0 | cat=medicament cons=froid garde=2 craint=chaud usages=soigner
+sang_a_neg | Poche erythrocytaire A- | 0.35 | 0.4 | 0 | cat=medicament cons=froid garde=2 craint=chaud usages=soigner
+sang_a_pos | Poche erythrocytaire A+ | 0.35 | 0.4 | 0 | cat=medicament cons=froid garde=2 craint=chaud usages=soigner
+sang_b_neg | Poche erythrocytaire B- | 0.35 | 0.4 | 0 | cat=medicament cons=froid garde=2 craint=chaud usages=soigner
+sang_b_pos | Poche erythrocytaire B+ | 0.35 | 0.4 | 0 | cat=medicament cons=froid garde=2 craint=chaud usages=soigner
+sang_ab_neg | Poche erythrocytaire AB- | 0.35 | 0.4 | 0 | cat=medicament cons=froid garde=2 craint=chaud usages=soigner
+sang_ab_pos | Poche erythrocytaire AB+ | 0.35 | 0.4 | 0 | cat=medicament cons=froid garde=2 craint=chaud usages=soigner
 oxygene | Bouteille d'oxygène | 18 | 25 | 0 | cat=ergol danger=explosif craint=chaud usages=porter,soigner
 tissu | Rouleau de tissu | 9 | 40 | 80 | cat=materiau garde=0 craint=eau usages=reparer,bruler
 vetements | Vêtements de bord | 3 | 15 | 75 | cat=vetement usure=400 garde=0 usages=porter,bruler

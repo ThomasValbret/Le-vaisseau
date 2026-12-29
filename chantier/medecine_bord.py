@@ -1,7 +1,7 @@
 """Infrastructure médicale : les machines et stocks existants restent propriétaires.
 Les paramètres sont ceux d'un jeu, non des protocoles cliniques.
 """
-from . import sante as SA, objets_bord as OB, immunologie as IM
+from . import sante as SA, objets_bord as OB, immunologie as IM, hematologie as HEM
 
 MACHINES = {
     "analyse_medicale": ("Analyseur biologique", 0.08, 3, 12, 1, 0.5),
@@ -54,7 +54,14 @@ def reserver(c, type_, nom, duree, *, mode="examen", effet=0):
     prises = c.vie.get("medical_appareils", {})
     deja = next((uid for uid in candidats if prises.get(uid, {}).get("patient") == nom
                  and prises[uid]["mode"] == mode), None)
-    uid = deja or next((u for u in candidats if _libre(c, u, nom)), None)
+    if deja and (prises[deja].get("procedure") or prises[deja]["mode"] in ("respiratoire","groupage")):
+        return deja  # une visite ne réinitialise pas une procédure en cours
+    def admissible(u):
+        prise=prises.get(u,{})
+        if prise.get("patient")==nom and (prise.get("procedure") or prise.get("mode") in ("respiratoire","groupage")):
+            return False
+        return _libre(c,u,nom)
+    uid = deja or next((u for u in candidats if admissible(u)), None)
     if uid is None:
         return None
     prises = c.vie.setdefault("medical_appareils", {})
@@ -65,7 +72,8 @@ def reserver(c, type_, nom, duree, *, mode="examen", effet=0):
 
 PHASES = {"chirurgie": (("preparation",15),("intervention",60),("surveillance",30)),
           "installation_respiratoire": (("preparation",5),("connexion",5)),
-          "reeducation": (("seance",30),)}
+          "reeducation": (("seance",30),),
+          "transfusion": (("preparation",10),("administration",30),("surveillance",15))}
 
 def procedure(c, type_, nom, soignant, mode, effet, cible=None):
     """Le médecin et le patient doivent rester au poste de soin ; aucun acte
@@ -147,6 +155,10 @@ def _avancer_procedure(c,uid,prise,p):
             prise["jusqua"]=p["minute"]+60
             _trace_procedure(p,mode,"connecte")
             return True
+        if mode=="transfusion" and phase=="administration":
+            volume=HEM.apport(p,proc["cible"],proc.get("qualite_poche",0))
+            _trace_procedure(p,mode,"poche administree" if volume else "acte refuse")
+            if volume:p["journal"].append({"type":"transfusion","minute":p["minute"],"objet":proc["cible"],"volume_jeu_ml":volume})
         if mode=="reeducation" and phase=="seance":
             from . import physiologie as PH
             programme=programme_reeducation(c,nom)
@@ -177,6 +189,11 @@ def actualiser(c, minutes=1):
                 if p and not valide:
                     _trace_procedure(p,prise["mode"],"appareil indisponible")
                 prises.pop(uid,None)
+            continue
+        if valide and prise["mode"]=="groupage" and p["minute"]>=prise["jusqua"]:
+            if p.get("groupe_sanguin") in HEM.POCHES.values():
+                p.setdefault("suivi_medical",{})["groupe_confirme"]={"groupe":p["groupe_sanguin"],"minute":p["minute"]}
+            prises.pop(uid,None)
             continue
         if not valide or (not ventilation and p["minute"] >= prise["jusqua"]):
             if ventilation and p and not p["decede"]:
@@ -210,12 +227,13 @@ def examen(c, categorie, lit, nom):
     return 950 if reserver(c, type_, nom, 15) else 700 if lit else 300
 
 PHARMACIE = {"analgesie":"antalgiques", "antibiotique":"antibiotiques", "antiviral":"antiviraux", "antifongique":"antifongiques"}
-OBJETS_MEDICAUX = frozenset(PHARMACIE.values()) | {"medicaments"}
+OBJETS_MEDICAUX = frozenset(PHARMACIE.values()) | {"medicaments"} | frozenset(HEM.POCHES)
 
 
 def objets_action(action):
     # Le kit historique est un ensemble scellé d’une dose de chaque famille ;
     # une seule utilisation consomme le kit, pour conserver les vieilles sauvegardes.
+    if action in HEM.POCHES:return (action,)  # aucun kit polyvalent ne remplace le sang
     return (PHARMACIE[action], "medicaments") if action in PHARMACIE else ("medicaments",)
 
 
@@ -228,7 +246,7 @@ def indications(c, nom):
                and p["diagnostics"].get(i["id"],{}).get("confirme") and IM.indication_antimicrobienne(p,i,SA.AGENTS[i["agent"]])]
     if SA._douleur(p) >= SEUIL_ANTALGIE and not SA._actif(p["analgesie"],p["minute"]):
         actions.append("analgesie")
-    return actions
+    return indications_transfusion(c,nom)+actions
 
 
 def choix_stock(c,nom):
@@ -310,6 +328,10 @@ def traiter(c, nom, qualite, lit, medicament, *, doses=None, soignant=None):
     minute = p["minute"]
     actes = premiers_secours(c, nom, qualite)
     doses = doses if doses is not None else Doses(c, medicament)
+    # En urgence, les gestes de stabilisation ont priorité sur les doses ordinaires.
+    if lit and qualite>=500 and debut_transfusion(c,nom,soignant,doses,qualite):
+        actes.append("transfusion en preparation")
+        return actes
     for fiche in p["infections"]:
         if fiche["resolue"] or not p["diagnostics"].get(fiche["id"], {}).get("confirme"):
             continue
@@ -403,7 +425,7 @@ def score_lit(c,nom,case):
     types=[]
     if SA._respiration(p,sans_assistance=True)<650:
         types.append("ventilation_medicale")
-    if any(l["hemorragie_interne"]>0 and not l["chirurgie"] and p["diagnostics"].get(l["id"],{}).get("confirme") for l in p["lesions"]):
+    if HEM.besoin(p) or any(SA._debits(p,l)[1]>.05 and not l["chirurgie"] and p["diagnostics"].get(l["id"],{}).get("confirme") for l in p["lesions"]):
         types.append("bloc_medical")
     if not types:
         return 0
@@ -415,7 +437,7 @@ def _rapport_service(c):
     from . import infirmerie as INF, quarts as Q
     q=c.vie.get("quarts")
     if not q:return None
-    familles=("medicaments","antibiotiques","antalgiques","antiviraux","antifongiques","supplements_nutritionnels","boite_pansements","contraceptifs","lait_infantile")
+    familles=("medicaments","antibiotiques","antalgiques","antiviraux","antifongiques","supplements_nutritionnels","boite_pansements","contraceptifs","lait_infantile",*HEM.POCHES)
     piles=q.get("objets",{}).get("piles",[])
     stocks=[{"id":k,"nom":OB.fiche(k).nom,"nombre":sum(p["nombre"] for p in piles if p["objet"]==k),
              "utilisable":sum(p["nombre"] for p in piles if p["objet"]==k and p["etat"]>=300),
@@ -552,3 +574,36 @@ def orientation_clinique(s):
         pistes.append("trouble_conscience")
     return {"hypotheses":pistes,"recontrole_urgent":bool(s.get("saignement",0)==3 or s.get("essoufflement") or s.get("etat")=="inconscient"),
             "precautions_contact":bool("syndrome_digestif" in pistes)}
+
+def demander_groupage(c,nom):
+    p=SA.corps(c,nom)
+    if not p or not HEM.besoin(p) or p.get("suivi_medical",{}).get("groupe_confirme"):return None
+    if not p.get("groupe_sanguin"):return None
+    return reserver(c,"analyse_medicale",nom,15,mode="groupage")
+
+
+def indications_transfusion(c,nom):
+    p=SA.corps(c,nom)
+    if not p or not HEM.besoin(p):return []
+    if any(x.get("patient")==nom and x.get("mode")=="transfusion" for x in c.vie.get("medical_appareils",{}).values()):return []
+    groupe=p.get("suivi_medical",{}).get("groupe_confirme",{}).get("groupe")
+    return HEM.choix(groupe)
+
+
+def debut_transfusion(c,nom,soignant,doses,qualite):
+    """Une poche réelle, à portée et compatible, utilisée pour une procédure
+    réservée. Si une panne interrompt l'acte préparé, la poche est perdue.
+    """
+    if not soignant or qualite<500:return False
+    for objet in indications_transfusion(c,nom):
+        if not doses.disponible(objet):continue
+        etat=doses.porteur["porte"].get("etat",1000) if doses.porteur is not None else doses._pile(objet)["etat"]
+        if etat<700:continue
+        uid=procedure(c,"bloc_medical",nom,soignant,"transfusion",qualite,objet)
+        if not uid:return False
+        if not doses.consommer(objet):
+            c.vie["medical_appareils"].pop(uid,None)
+            return False
+        c.vie["medical_appareils"][uid]["procedure"]["qualite_poche"]=etat
+        return True
+    return False

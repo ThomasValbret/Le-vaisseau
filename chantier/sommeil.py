@@ -107,3 +107,9 @@ def rattraper(p, debut, fin, phase_cible=360, heures=8., qualite=.9):
         dt = min(fin-debut, (1440 if dort else seuil)-depuis_lever)
         avancer(p, debut, dt, dort, qualite, phase_cible)
         debut += dt
+
+def preparer_coucher(minute,pas,horaire):
+    """Ne pas manquer le début de la nuit entre deux pas de service.
+    Aucun sommeil attribué ici : le déplacement et l'action restent aux quarts.
+    """
+    return pas>1 and horaire(minute)=="libre" and horaire(minute+pas)=="dormir"
