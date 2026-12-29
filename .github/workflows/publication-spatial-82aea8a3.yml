@@ -1,0 +1,79 @@
+name: Controle signe de session spatiale
+on:
+  push:
+    branches: [codex/outillage-spatial-82aea8a3]
+permissions:
+  contents: write
+jobs:
+  publication:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Reconstituer uniquement les sept fichiers examines
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import base64, hashlib, lzma
+          from pathlib import Path
+          p = lzma.decompress(base64.b64decode(Path('.github/patches/spatial-session-82aea8a3.b64').read_text().strip(), validate=True))
+          assert len(p) == 26655
+          assert hashlib.sha256(p).hexdigest() == 'e3779346c280384103caddc0e99063af3034c6a5a1b7998cb5454691f0d140cb'
+          Path('/tmp/spatial-session.patch').write_bytes(p)
+          PY
+          git switch --detach e74ddadc350fe8bb461081481ae37930507a0b5e
+          test "$(git rev-parse HEAD^{tree})" = '360cc9d707466e25e1982ebb609331bfee77c3cb'
+          git apply --check /tmp/spatial-session.patch
+          git apply --index /tmp/spatial-session.patch
+          git diff --cached --check
+          test "$(git write-tree)" = 'd339bfae707829e6f5b010d984f06f9b2d3a0116'
+          test "$(git diff --cached --name-only | wc -l)" = 7
+          git config user.name Codex
+          git config user.email codex@users.noreply.github.com
+          git commit -m 'Stabiliser la livraison spatiale et tracer les sessions paralleles' -m 'Agent-Session: LV-SPATIAL-20261229-82aea8a3
+          Agent-Scope: spatial-combat
+          Base-Observed: e74ddadc350fe8bb461081481ae37930507a0b5e'
+      - name: Controler les tetes avant les tests
+        run: |
+          python -m outils.garde_branche --branche codex/continuations-spatiales-20261229 --attendu e74ddadc350fe8bb461081481ae37930507a0b5e --base-attendue cfd729dc3f97b192f6d6b45dcedefc1725ccd2b5 --arbre d339bfae707829e6f5b010d984f06f9b2d3a0116 --session LV-SPATIAL-20261229-82aea8a3 --recu /tmp/controle-spatial-avant.json
+      - name: Verifier les contrats et la persistance
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m compileall -q chantier vaisseau outils tests
+          python - <<'PY' 2>&1 | tee /tmp/preuves-spatial-session.log
+          import json, unittest
+          from pathlib import Path
+          noms = ['tests.test_garde_branche', 'tests.test_contrat_livraison', 'tests.test_coques', 'tests.test_continuations_spatiales', 'tests.test_dependances_carriere', 'tests.test_inventaire_carriere']
+          r = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromNames(noms))
+          p = {'session': 'LV-SPATIAL-20261229-82aea8a3', 'arbre': 'd339bfae707829e6f5b010d984f06f9b2d3a0116', 'tests': r.testsRun, 'echecs': len(r.failures), 'erreurs': len(r.errors), 'ignores': len(r.skipped), 'succes': r.wasSuccessful(), 'selection': noms}
+          Path('/tmp/validation-spatial-session.json').write_text(json.dumps(p, ensure_ascii=False, indent=2) + '\n')
+          if not r.wasSuccessful() or r.skipped or r.testsRun != 74:
+              raise SystemExit(1)
+          PY
+      - name: Controler apres les tests et publier sans ecraser la PR
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m outils.garde_branche --branche codex/continuations-spatiales-20261229 --attendu e74ddadc350fe8bb461081481ae37930507a0b5e --base-attendue cfd729dc3f97b192f6d6b45dcedefc1725ccd2b5 --arbre d339bfae707829e6f5b010d984f06f9b2d3a0116 --session LV-SPATIAL-20261229-82aea8a3 --recu /tmp/controle-spatial-apres.json
+          target='codex/livraison-spatial-82aea8a3'
+          test -z "$(git ls-remote --heads origin refs/heads/$target)"
+          git push origin "HEAD:refs/heads/$target"
+          git rev-parse HEAD > /tmp/commit-spatial-session.txt
+          python -m outils.garde_branche --branche "$target" --attendu "$(git rev-parse HEAD)" --base-attendue cfd729dc3f97b192f6d6b45dcedefc1725ccd2b5 --arbre d339bfae707829e6f5b010d984f06f9b2d3a0116 --session LV-SPATIAL-20261229-82aea8a3 --recu /tmp/controle-spatial-publication.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: controle-spatial-session-82aea8a3
+          path: |
+            /tmp/controle-spatial-*.json
+            /tmp/validation-spatial-session.json
+            /tmp/preuves-spatial-session.log
+            /tmp/commit-spatial-session.txt
+          retention-days: 7
