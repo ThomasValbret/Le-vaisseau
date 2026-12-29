@@ -83,7 +83,7 @@ class Combat3D(Bataille):
         if carriere is not None:
             # La carrière porte déjà ses tubes, sa soute et ses drones. Le volume 3D
             # ne les remplace pas quand la conversion n'a pas encore de machine d'arme.
-            hist=armes_du_bord(carriere.exporter(),SA.titres(carriere.societe,SA.BORD))
+            hist=armes_du_bord(carriere.exporter(avec_activite=False),SA.titres(carriere.societe,SA.BORD))
             armes_migrees=any(CAP.porte(m.fiche,"arme",m.objet.type,("arme",)) for m in s.machines.values())
             tubes_migres=bool(lanceurs)
             hangars_migres=any(CAP.porte(m.fiche,"drones",m.objet.type,("hangar",)) for m in s.machines.values())
@@ -96,7 +96,7 @@ class Combat3D(Bataille):
             charges=hist["charges"] or charges
             sues=frozenset(hist["sues"]) or sues
             # La réserve de carrière est l'état canonique : voir chantier/munitions.py.
-            _,options,_=equiper(carriere.exporter(),exercice=False)
+            _,options,_=equiper(carriere.exporter(avec_activite=False),exercice=False)
             missiles,antimissiles,leurres=(options[k] for k in ("missiles","antimissiles","leurres"))
             ammo=dict(hist["soute"])
             carriere.vie["munitions"]={"missiles":missiles,"antimissiles":antimissiles,"leurres":leurres,"soute":MU.charge(carriere.vie,missiles)}

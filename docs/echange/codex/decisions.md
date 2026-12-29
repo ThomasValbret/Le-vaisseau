@@ -60,3 +60,7 @@ Le responsable demande de poursuivre, hors santé, les informations encore omnis
 ## Précision du mandat — 29 décembre 2026, parité et contenus
 
 Le responsable demande de vérifier les trois clients et les derniers raccords, de suivre systématiquement les fonctionnalités destinées à la carrière, les technologies dans leurs arbres, les objets dans leurs catégories naturelles et les histoires prévues pour le bord. Armes, protections et détecteurs restent des objets du même monde ; ne pas réintroduire de mode combat. Le registre distingue présence, raccord testé, partiel et réserve. Le choix technique d'une reprise sélective, ses coefficients de jeu et ses limites ne sont pas attribués au responsable comme une nouvelle règle physique. Voir [le registre](../../integration-carriere/README.md).
+
+## Précision du mandat — 29 décembre 2026, dépendances avant contenu
+
+Le responsable demande de poursuivre les chantiers ouverts en traitant d'abord les dépendances : états indépendants des scènes, sauvegarde, autonomie des drones et tiers ; fondements des preuves et témoignages avant mensonges et épilogue ; catalogues et récits intégrés progressivement dans le monde existant. L'ordre détaillé et les critères de portée limitée du [graphe de dépendances](../../integration-carriere/registre.json) sont des choix d'implémentation, pas une autorisation de réintroduire un mode combat ni une décision de déclarer les contenus de réserve livrés. Santé reste hors lot.

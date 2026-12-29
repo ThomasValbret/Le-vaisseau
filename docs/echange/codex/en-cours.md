@@ -2,6 +2,10 @@
 
 [Protocole de la PR nº 7](https://github.com/ThomasValbret/Le-vaisseau/blob/claude/project-thread-ye4bgx/AGENTS.md) · [Travaux côté Claude](https://github.com/ThomasValbret/Le-vaisseau/blob/claude/project-thread-ye4bgx/docs/echange/claude/en-cours.md)
 
+## Dépendances et continuations — 29 décembre 2026
+
+La CI intégrale de `eeeae19` a échoué sur les parcours historiques. Le correctif `1b85ac8` de #108 supprime l'activation implicite des quarts par un choix narratif ; cinq tests dédiés et les 87 essais historiques ont réussi localement, sans retoucher ces derniers. La CI corrigée reste une preuve distincte. La suite, `codex/continuations-spatiales-20261229`, porte les continuations explicites et la reprise active de trois parcours spatiaux, pas la suppression générale de `Bataille`. [Périmètre, recette et dépendances](dependances-continuations-2026-12-29.md). Les statuts distants de publication/fusion sont donnés dans les PR ; aucune branche de santé intégrée.
+
 ## Parité et inventaire — 29 décembre 2026
 
 Référence actuelle : `main@3d2b552` inclut #107 ; les travaux d'interface et de raccordement sont dans la PR #108, branche `codex/interface-commandement-20261229`. Les mentions « local seulement » ci-dessous sont historiques, non l'état présent. La CI initiale #108 a échoué ; ne pas la déclarer verte sur la base de l'ancienne campagne ciblée. Le [rapport de parité](parite-carriere-2026-12-29.md) précise les correctifs, le registre systématique et les limites. Aucun changement de santé ni nouvelle autorité de combat ; pas de fusion avant validation de la tête corrigée.

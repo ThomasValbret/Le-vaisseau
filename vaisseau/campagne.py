@@ -85,13 +85,13 @@ def _dresser(c, adversaire, lire=None, **mission):
         mission["cargos"] = len(mission["cargos"]) if isinstance(mission.get("cargos"), tuple) else mission.get("cargos", 0)
         mission["renfort"] = max(0, mission.get("renfort", 0) + len(autres) - len(mission.pop("allies", ())))
     detail = hasattr(lire, "bataille") and getattr(c, "bord3d", None) is not None
-    p, options, _ = equiper(c.exporter(), exercice=not detail)
+    p, options, _ = equiper(c.exporter(avec_activite=False), exercice=not detail)
     if p is not None:
         p.graine = f"{c.graine}|{c.jour}"
 
     def niveau(cle, paliers, defaut):
         return next((nom for seuil, nom in paliers if options["effets"].get(cle, 0) >= seuil), defaut)
-    d = c.exporter()
+    d = c.exporter(avec_activite=False)
     regles = {**options, **mission, "profil": groupe(d, options["drones"])}
     if hasattr(lire, "bataille"):
         d["acceleration"], moteur = PR.utile(c, habite=False, delai=10)     # un moteur plus lent à allumer ne sert pas ; les corps, eux, sont comptés par pesee.py
@@ -148,7 +148,7 @@ def _plan_sans_id(brut):
 def _drones_rentres(c, combat):
     """Les drones construits rentrent comme ils sont : abîmés, ou pas du tout. Ceux restés au hangar n'ont pas bougé."""
     a, n = c.vie["quarts"]["atelier"], combat.depart["drones"]
-    partis = [_plan_sans_id(p.exporter()) for p in embarques(c.exporter())]
+    partis = [_plan_sans_id(p.exporter()) for p in embarques(c.exporter(avec_activite=False))]
     gardes, ids_partis = [], []
     for brut in a["drones"]:
         nu = _plan_sans_id(brut)
@@ -309,7 +309,7 @@ def _protege(c):
 
 def aborder(c, but, force):
     """Un abordage du vaisseau tel qu'il est."""
-    return Abordage(c.exporter(), but, force, f"{c.graine}|{c.jour}", equiper(c.exporter())[1]["cyber"], but != "prendre" and _protege(c))
+    return Abordage(c.exporter(avec_activite=False), but, force, f"{c.graine}|{c.jour}", equiper(c.exporter(avec_activite=False))[1]["cyber"], but != "prendre" and _protege(c))
 
 
 def _place_forte(c):
@@ -331,9 +331,9 @@ def assaillir(c, choix, lire, ecrire):
         combat = engager(c, "drones", lire, renfort=force // 2, armes=armement(graine))
         ecrire(f"Ils portent {ARMEMENTS[combat.armes]['texte']}.")
         _livrer(c, combat, lire, ecrire)
-        return combat, c.exporter()
+        return combat, c.exporter(avec_activite=False)
     place = None if otages else _place_forte(c)
-    fin, civils, impacts, a, drones = mener(c.exporter(), equiper(c.exporter())[1], force, graine, otages, combattre, lire, ecrire, place)
+    fin, civils, impacts, a, drones = mener(c.exporter(avec_activite=False), equiper(c.exporter(avec_activite=False))[1], force, graine, otages, combattre, lire, ecrire, place)
     if place and fin != "rendue":
         pris = fin == "prise"
         HAB.endommager(c.societe, c.monde, place["id"], place["pertes"], 15 if pris else 5, civils, place["drones"] // (1 if pris else 2), place["automates"] // 2 * pris, place["garnison"] // 2 * pris, c.mission["contenu"].get("client"))
@@ -448,19 +448,23 @@ def scene(c, choix, lire, ecrire):
 
 def objectif(c, ligne):
     """Le choix de mission que cette commande retient, s'il ouvre un combat et reste possible."""
-    if not (c.mission and ligne.strip().isdecimal()):
+    if not (c.mission and c.etape() is not None and ligne.strip().isdecimal()):
         return None
     options, n = c.choix(), int(ligne)
     choix, obstacle = options[n - 1] if 1 <= n <= len(options) else (None, None)
     return choix if choix and not obstacle and choix.get("combat") in (*OBJECTIFS, *SCENES) else None
 
 
-def _livrer(c, combat, lire, ecrire):
+def _livrer(c, combat, lire, ecrire, suite=None):
+    if suite is not None and hasattr(lire, "suspendre"):
+        lire.suspendre(combat, suite)
+        return False
     if hasattr(lire, "bataille"):
         lire.bataille(combat)
     else:
         jouer_combat(combat, lire, ecrire, quittable=False)
     ecrire("\nCE QUI RESTE\n  " + "\n  ".join(appliquer(c, combat)) + "\n")
+    return True
 
 
 def _nom(combat):
@@ -509,7 +513,12 @@ def rencontrer(c, adversaire, lire=input, ecrire=print, avec=None):
         devine = ID.pourquoi(adversaire["sorte"], adversaire["raison"]) if adversaire["connu"] else None
         ecrire(f"Pourquoi nous ? Sans doute parce que : {devine}." if devine else "Pourquoi nous ? Personne ne le sait.")
     combat = engager(c, lui, lire, autres=autres, surprise=not vu, **avec)
-    _livrer(c, combat, lire, ecrire)
+    if not _livrer(c, combat, lire, ecrire, {"type": "rencontre", "adversaire": adversaire, "lui": lui}):
+        return
+    _suite_rencontre(c, combat, adversaire, lui, lire, ecrire)
+
+
+def _suite_rencontre(c, combat, adversaire, lui, lire, ecrire):
     if isinstance(adversaire, dict) and not adversaire["connu"] and combat.fin != "perdu":
         _nommer(c, combat, adversaire)
     if combat.fin == "perdu" and pilleur(c, lui):  # une patrouille ne prend rien, un vaisseau de course vit de ses prises
@@ -538,7 +547,13 @@ def ouvrir_le_feu(c, id_, lire=input, ecrire=print):
     ecrire(f"Vous ouvrez le feu sur {x['nom']}, à {x['distance']:_} km.".replace("_", " ")
            + (f" Prennent sa défense : {', '.join(k['nom'] for k in defend)}." if defend else "") + (f"\n{_presenter(allies)}" if allies else "") + (f"\nRefusent de tirer, et nous quittent : {', '.join(k['nom'] for k in refuse)}." if refuse else ""))
     combat = engager(c, lui, lire, autres=autres, allies=allies, cargos=notre_convoi(c), geometrie={"distance": max(0.0, x["distance"]), "vitesse": max(0.0, x["vitesse"]), "ancrage": ancrage})
-    _livrer(c, combat, lire, ecrire)
+    if not _livrer(c, combat, lire, ecrire, {"type": "attaque", "coque": q["id"], "contact": x, "ami": ami, "connu": connu, "ennemi": ennemi}):
+        return
+    _suite_attaque(c, q["id"], x, ami, connu, ennemi)
+
+
+def _suite_attaque(c, coque, x, ami, connu, ennemi):
+    q = c.societe["coques"][coque]
     if (AP.poursuite(c) or {}).get("coque") == q["id"]:
         c.vie.pop("poursuite")                   # c'est réglé, d'une façon ou d'une autre
     if ennemi:
@@ -595,7 +610,8 @@ def tour(c, ligne, lire=input, ecrire=print):
                + (f"\n{_presenter(allies)}" if allies else "")
                + ((" Ouvrez une liaison pour partager ce que l'on voit, si vous voulez bien que l'on vous entende." if tempsreel else " Ils en occupent une partie. Le reste est pour vous.") if allies else "")
                + ("\nUn écho que personne n'attendait passe entre vous." if getattr(combat, "a_l_aveugle", False) else ""))
-        _livrer(c, combat, lire, ecrire)
+        if not _livrer(c, combat, lire, ecrire, {"type": "objectif", "ligne": ligne, "mission": m["id"], "etape": c.mission["etape"], "choix": next(i for i, x in enumerate(c.etape()["choix"]) if x is choix), "texte": choix["texte"]}):
+            return c, True
         conclure(choix, combat, m["niveau"])
     c, texte, continuer = executer(c, ligne)
     if "quarts" not in c.vie and (la := c.vie.pop("rencontre", None)):     # au jour le jour, c'est jeu.py qui l'annonce

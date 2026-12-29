@@ -61,6 +61,7 @@ from .abordage import DUREE
 from .approche import Approche, Pourparlers
 from .assaut import QUESTIONS, Assaut
 from .campagne import rencontrer, tour
+from .continuations import LecteurContinu, commande_directe, contexte as contexte_interaction, reprendre as reprendre_interaction
 from .moteur import OrdreInvalide
 from .pesee import Pesee
 from .sauvegarde import equiper
@@ -124,6 +125,8 @@ class Jeu:
         self.dit = ""                             # ce qu'a donné la dernière occasion saisie
         self.pres = False                         # la vue tactique est-elle ouverte hors combat ?
         self.ciel = None                          # jours d'avance de la carte du système, ou None si elle est fermée
+        if activite := getattr(self.c, "activite_spatiale", None):
+            self.b = activite["calcul"]
 
     # --- Le fil des scènes ----------------------------------------------------------------------
     def _lancer(self, quoi):
@@ -176,7 +179,7 @@ class Jeu:
 
     def _au_calme(self):
         if self.fil:
-            raise Interdit("Pas maintenant : on se bat.")
+            raise Interdit("Ce dialogue attend encore une réponse ; terminez cet échange avant cette action.")
 
     def _temps(self, d):
         n = d["secondes"] if "secondes" in d else d["n"]
@@ -208,11 +211,11 @@ class Jeu:
             return  # les rencontres de ce planificateur sont datées à la minute
         la = self.c.vie.pop("rencontre", None)
         if la and self.c.mission:
-            return self._lancer(lambda lire, ecrire: rencontrer(self.c, la, lire, ecrire))
+            return rencontrer(self.c, la, LecteurContinu(self), self._ecrire)
         if q.get("rencontre") and (self.c.jour >= q["rencontre"][1] or not q["voyage"]):
             adversaire, _, *avec = q.pop("rencontre")
             if self.c.mission:
-                self._lancer(lambda lire, ecrire: rencontrer(self.c, adversaire, lire, ecrire, *avec))
+                rencontrer(self.c, adversaire, LecteurContinu(self), self._ecrire, *avec)
 
     @property
     def reste_secondes(self):
@@ -235,10 +238,20 @@ class Jeu:
         b = self.b
         if not b or not b.fin:
             raise Interdit("Le calcul rapproché est encore actif.")
+        activite = getattr(self.c, "activite_spatiale", None)
+        if activite is not None:
+            contexte_interaction(self.c, activite["suite"])
         if hasattr(b, "solder_drones"):
             b.solder_drones()
         self.b = None
-        self._repondre("")
+        if activite is not None:
+            # Consommer avant la suite ; aucun deuxième appel ne peut solder
+            # deux fois les mêmes pertes/indemnités. Le fil n'est utilisé que
+            # si la suite ouvre encore un abordage historique.
+            self.c.activite_spatiale = None
+            self._lancer(lambda lire, ecrire: reprendre_interaction(self.c, b, activite["suite"], lire, ecrire))
+        else:
+            self._repondre("")
 
     def _avancer_bataille(self, n):
         b = self.b
@@ -276,26 +289,29 @@ class Jeu:
         if ligne.strip().lower() == "journal":
             self.console = [r["texte"] for r in CAM.journal_recu(self.c)[-CONSOLE:]]
             return
+        if self.b:
+            mots = ligne.split()
+            if mots[:1] == ["branlebas"]:
+                self._ecrire(BR.commande(self.c, mots[0], mots[1:]))
+                if hasattr(self.b, "suivre_postes"):
+                    self.b.suivre_postes()
+                return
+            raise Interdit("Donnez vos ordres aux pupitres, ou depuis le panneau du bord.")
         if self.fil:
-            if self.b:
-                mots = ligne.split()
-                if mots[:1] == ["branlebas"]:
-                    self._ecrire(BR.commande(self.c, mots[0], mots[1:]))
-                    if hasattr(self.b, "suivre_postes"):
-                        self.b.suivre_postes()
-                    return
-                raise Interdit("Donnez vos ordres aux pupitres, ou depuis le panneau du bord.")
             return self._repondre(ligne)
         if ligne.split()[:1] == ["quitter"]:
             raise Interdit("Fermez simplement la page.")
 
-        def jouer(lire, ecrire):
-            self.c, _ = tour(self.c, ligne, lire, ecrire)
-        self._lancer(jouer)
+        if commande_directe(self.c, ligne):
+            self.c, _ = tour(self.c, ligne, LecteurContinu(self), self._ecrire)
+        else:
+            def jouer(lire, ecrire):
+                self.c, _ = tour(self.c, ligne, lire, ecrire)
+            self._lancer(jouer)
 
     def _armer(self):
         """(tuiles de tourelle, missiles en soute, technologies, titres, ce que le capitaine a choisi, missiles dessinés à bord)."""
-        d = self.c.exporter()
+        d = self.c.exporter(avec_activite=False)
         options, sues, titres = equiper(d)[1], espace.connues(d), SA.titres(self.c.societe, SA.BORD)
         return sum(t["type"] == "arme" and t["etat"] >= 300 for t in d["vaisseau"]["tuiles"]), options["missiles"], sues, titres, espace.armement(d), missiles.propres(d, sues, titres)
 
@@ -305,7 +321,7 @@ class Jeu:
         r = arsenal.vitrine(nombre, total, sues, titres, voulu, propres=siens)
         for x in r["missiles"]:
             x["supplement"] = missiles.supplement(siens[x["cle"]], moitie) if x["cle"] in siens else 0
-        return r | {"table": missiles.table(self.missile, self.c.exporter(), sues, titres, moitie)}
+        return r | {"table": missiles.table(self.missile, self.c.exporter(avec_activite=False), sues, titres, moitie)}
 
     def _missile(self, d):
         """La table à dessin des missiles. Un dessin gardé se charge ensuite dans la soute."""
@@ -439,7 +455,7 @@ class Jeu:
         c, faire = self.c, d["faire"]
         q = c.vie["quarts"]
         a = {"plans": {}, "drones": []} | q.get("atelier", {})
-        export = c.exporter()
+        export = c.exporter(avec_activite=False)
         sues, titres = espace.connues(export), SA.titres(c.societe, SA.BORD)
         try:
             if faire in ("montrer", "fermer"):
@@ -704,7 +720,7 @@ class Jeu:
         if self.pres and not self.b:
             r["alentours"] = AL.vue(c, AL.heure(c))
         if self.dessin:
-            d = c.exporter()
+            d = c.exporter(avec_activite=False)
             sues, titres = espace.connues(d), SA.titres(c.societe, SA.BORD)
             r["atelier"] = {**escadrille.table_a_dessin(self.plan, d, sues, titres, c.credits, missiles.propres(d, sues, titres)), "a_quai": not m}
         return r
