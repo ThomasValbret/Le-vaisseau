@@ -93,7 +93,11 @@ class Bord(unittest.TestCase):
         j = Jeu()
         e = j.etat()
         self.assertIn("plan", e)
-        self.assertNotIn("plan", j.agir({"type": "temps", "n": 1, "plan": e["empreinte"]}))
+        # Une nouvelle connaissance peut changer le plan public sans chantier.
+        self.assertNotIn("plan", j.etat(e["empreinte"]))
+        suivant = j.agir({"type": "temps", "n": 1, "plan": e["empreinte"]})
+        self.assertEqual("plan" in suivant, suivant["empreinte"] != e["empreinte"])
+        self.assertNotIn("plan", j.etat(suivant["empreinte"]))
 
     def test_les_vrais_caracteres_restent_caches(self):
         j = Jeu()
@@ -188,7 +192,10 @@ class Combats(unittest.TestCase):
         e = j.agir({"type": "bataille", "action": "quitter"})
         self.assertEqual(e["mode"], "bord")
         self.assertIn("CE QUI RESTE", "\n".join(e["console"]))
-        self.assertIn(f"Combat contre un {lui}", e["journal"][-1])
+        # Le moteur garde son bilan réel ; le capitaine reçoit des témoignages,
+        # pas la copie de cette entrée interne qui nomme l'adversaire caché.
+        self.assertTrue(any(f"Combat contre un {lui}" in t for _,t in j.c.journal))
+        self.assertTrue(any("CE QUI RESTE" in t for t in e["journal"]))
 
     def test_changer_de_vol_en_route(self):
         j = Jeu()

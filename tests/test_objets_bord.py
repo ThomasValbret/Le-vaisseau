@@ -196,12 +196,16 @@ class Bruler(unittest.TestCase):
         c, case = self.feu()
         plan = Q.Plan(c)
         gens(c)["Lin"]["case"] = list(case)
+        # La sûreté appartient au geste physique. La commande du capitaine
+        # est différée : ne pas rétablir une purge instantanée pour ce test.
         with self.assertRaises(Interdit):
-            Q.purger(c, case)
+            OB.purger(c, plan, case)
         ailleurs = next(k for k in plan.libres if plan.piece[k] != plan.piece[case])
         for g in gens(c).values():
             g["case"] = list(ailleurs)
         Q.purger(c, case)
+        self.assertTrue(OB.etat(c)["feux"])  # pas d'effet au clic
+        OB.purger(c, plan, case)
         self.assertEqual(OB.etat(c)["feux"], [])
 
 

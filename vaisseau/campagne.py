@@ -493,8 +493,9 @@ def rencontrer(c, adversaire, lire=input, ecrire=print, avec=None):
         lui, autres = inconnu(face_a(c, adversaire), avec.pop("su", None)), []
     lui = gabarit(lui)
     nom, texte = ("vaisseau inconnu", SANS_NOM) if lui["su"] == "poursuivant" else (lui["nom"], lui["texte"])
-    ecrire(f"En route, un vaisseau coupe votre trajectoire : un {nom}, {texte}." if vu else f"Un {nom} tire sur vous. Personne ne l'avait vu venir : {texte}.")
-    if autres:
+    if not hasattr(lire, "bataille"):
+        ecrire(f"En route, un vaisseau coupe votre trajectoire : un {nom}, {texte}." if vu else f"Un {nom} tire sur vous. Personne ne l'avait vu venir : {texte}.")
+    if autres and not hasattr(lire, "bataille"):
         ecrire("Il n'est pas seul : " + ("un autre le suit de près." if len(autres) == 1 else f"{len(autres)} autres le suivent de près."))
     if escorte := notre_escorte(c):
         avec["allies"] = (*avec.get("allies", ()), *escorte)

@@ -2,6 +2,8 @@
 
 Le jeu jouable est la carrière historique. Le moteur 3D en est la physique : plan, air, énergie, chaleur, feu, portes et vol. La page 2D et la vue 3D lisent le même état.
 
+**Référence de lancement et classement des branches : [Clients graphiques de carrière](../clients-graphiques.md).** Le « Socle » ci-dessous retrace une intégration passée, pas une instruction de revenir à une ancienne branche.
+
 ## Lancer
 
 ```sh

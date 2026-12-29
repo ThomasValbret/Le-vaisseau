@@ -80,7 +80,10 @@ def resoudre(c, fiche):
         if ident == "bord":
             B3.projeter_degats(c)
             c.noter(f"Impact : {touches} charge(s) atteignent la coque.")
-            c.vie["alarme_salve"] = c.journal[-1][1]
+            # Le choc local est perceptible, pas le nombre de charges ni
+            # l'identité du tireur conservés dans le journal physique.
+            c.vie["alarme_salve"] = "Un choc est perçu contre notre coque."
+            c.vie["preuve_alarme_salve"] = {"source": "Notre coque", "canal": "choc perçu"}
         else:
             CN.rendre(c.societe, c.bord.monde, coque, RS.date_mois(c), "impact d'une salve en vol", apres=v, type_="frappe", observe=False)
     RS.retirer(c, fiche)

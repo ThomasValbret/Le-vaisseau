@@ -74,7 +74,9 @@ SECTEURS = {
     "transport": ("Coût du fret", "couts", -1, "conteneurs"), "naissances": ("Soutien aux familles", "demographie", 1, "demographie_colonies"),
 }
 RANGS_LIEU = (", plan local", ", plan élargi", ", plan général")
-MAXIMUM = 1400
+MAXIMUM = 1400  # taille historique, pas un plafond effaçant des identifiants
+SPECIFIQUES_HISTORIQUES = 1099  # catalogue à 6d2754a, avant les ajouts de carrière
+RESERVE_GENERIQUES = MAXIMUM - SPECIFIQUES_HISTORIQUES
 # caractéristique d'une propulsion ou d'un réservoir : (libellé, signe voulu)
 CHAMPS_MOTEUR = {
     "poussee": ("de poussée", 1), "ejection": ("de vitesse d'éjection", 1), "duree": ("de durée de poussée", 1),
@@ -184,7 +186,7 @@ def generer(specifiques, Techno):
     technos.update((t.id, t) for t in _ameliorations(specifiques, Techno))
     for rang in range(3):
         for cle, domaine, ouverture, installation, cible, noms, vaisseau, monde, tv, tm in series:
-            if rang >= len(noms) or len(specifiques) + len(technos) >= MAXIMUM:
+            if rang >= len(noms) or len(technos) >= RESERVE_GENERIQUES:
                 continue
             requis = ((f"gen_{cle}_{rang}",),) if rang else ((ouverture,),)
             palier = max(rang + 1, specifiques[ouverture].palier)

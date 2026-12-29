@@ -113,4 +113,11 @@ class Flotte(unittest.TestCase):
         self.assertNotEqual(e["plan"], j.c.vaisseau.exporter())
         Vaisseau.importer(e["plan"])
         e = j.agir({"type": "quai", "faire": "montrer", "quoi": "flotte"})
-        self.assertEqual(json.dumps(e["plan"]), json.dumps(j.c.vaisseau.exporter()))
+        from chantier import cameras as CAM
+        brut = j.c.vaisseau.exporter()
+        self.assertEqual(e["plan"], CAM.plan_connu(j.c, brut))
+        # Même installation, mais pas de rendement révélé hors observation.
+        self.assertEqual([(t["x"], t["y"], t.get("z"), t["type"]) for t in e["plan"]["tuiles"]],
+                         [(t["x"], t["y"], t.get("z"), t["type"]) for t in brut["tuiles"]])
+        self.assertTrue(any(t["etat"] is None for t in e["plan"]["tuiles"]))
+        self.assertEqual(j.c.vaisseau.exporter(), brut)

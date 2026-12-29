@@ -148,6 +148,7 @@ def _alarme(c, t, comment, qui=False):
     c.noter(f"SALVE EN APPROCHE ({t['id']}) : {comment}. {t['nombre']} missile{'s' if t['nombre'] > 1 else ''}, impact dans {TI._jours(max(0.04, t['arrive'] - c.jour))}"
             + (f", partis de {nom}" + (f". Sans doute parce que : {raison}" if raison else f" ; {ID.IGNORE}") if nom else ", tireur inconnu") + f". Tapez : tirs esquiver {t['id']}, ou tirs intercepter {t['id']}.")
     c.vie["alarme_salve"] = c.journal[-1][1]
+    c.vie["preuve_alarme_salve"] = {"source": "Veille instrumentale", "canal": "capteurs"}
     if "quarts" not in c.vie:            # personne ne peut nous arrêter en route : le pilote fait son métier
         try:
             esquiver(c, t["id"])
@@ -242,7 +243,10 @@ def _arriver(c, t):
     nom, raison = ID.tireur(c, t)
     d_ou = nom + (f". Sans doute parce que : {raison}" if raison else f" ; {ID.IGNORE}") if nom else "un tireur que nous n'avons pas vu" + (f". Les débris sortent d'un chantier : {q['chantier']}" if q else "")
     c.noter(f"Frappés par {touches} missile{'s' if touches > 1 else ''} venu{'s' if touches > 1 else ''} de très loin, à {t['approche']:.0f} km/s" + ("" if t["reperee"] else ", sans que personne ne les ait vus venir") + f". Tiré par {d_ou}.")
-    c.vie["alarme_salve"] = c.journal[-1][1]
+    # Le choc sur notre coque se perçoit ; il ne révèle ni le tireur ni
+    # l'origine industrielle de débris que personne n'a encore examinés.
+    c.vie["alarme_salve"] = "Un choc est perçu à bord. L'origine et l'étendue des dégâts restent à établir."
+    c.vie["preuve_alarme_salve"] = {"source": "Notre coque", "canal": "choc perçu"}
     for i in range(touches):
         c._choc(IMPACT * t["degats"] * t["tetes"] * TI.choc(t), i)
     B.fait(c.societe, c.monde, "frappe", c.mission["contenu"]["vers"], "La Parole est frappée en pleine route par des missiles venus de très loin", du_bord=True)

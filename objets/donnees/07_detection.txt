@@ -48,3 +48,7 @@ A | missile_chaleur | Missile infrarouge | autodirecteur_infrarouge, +infrarouge
 A | missile_radar | Missile à radar actif | autodirecteur_radar, +radar_balayage | s'annonce, puis arrive [genre=missile famille=missile chercheur=radar vue=450 degats=320 portee=25000 cadence=2 munitions=4 chaleur=5 masse=650 kw=4 sur=dbs]
 A | missile_silence | Missile antiradar | missile_antiradar, +ecoute_emissions | éteignez tout, ou recevez-le [genre=missile famille=missile chercheur=emissions vue=3000 degats=350 portee=30000 cadence=1 munitions=4 chaleur=5 masse=650 kw=2 sur=dbs]
 A | missile_multimode | Missile à plusieurs sens | autodirecteur_multimode, +discrimination_ia, +polarimetrie | compare avant de mordre [genre=missile famille=missile chercheur=thermique+radar+optique vue=450 tri=500 degats=380 portee=30000 cadence=1 munitions=4 chaleur=6 masse=750 kw=5 sur=dbs]
+
+# Appareils de catalogue : mêmes lecteurs et contraintes d'atelier, aucune instance de bataille nécessaire.
+T | lidar_multispectral | Lidar multispectral | lidar, spectrometrie_distance, +detecteurs_quantiques, +traitement_signal_avance | mesure un écho optique ; ne révèle pas automatiquement la composition d'une cible [canal=optique mode=actif portee=12000 precision=950 emet=60 masse=220 kw=45 tri=350 sur=dbs]
+T | interferometre_optique | Interféromètre optique | interferometrie, vision_artificielle, +atomes_froids, +traitement_signal_avance | combine des observations optiques ; une mesure reste une estimation [canal=optique mode=passif portee=30000 precision=800 masse=600 kw=40 sur=dbs]

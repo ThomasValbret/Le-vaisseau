@@ -255,7 +255,7 @@ function dossier(g) {
   if (!moi) r.push(el("div", {className: "ligne"}, bouton(g.canal === "de vive voix" ? "Parler" : "Appeler", () => homme("appeler", g.nom), {disabled: malade}), bouton("Aller le voir", () => homme("ordonner", etat.capitaine, {ordre: {quoi: "parler", cible: g.nom}}), {title: "Le capitaine se déplace"}),
     el("span", {className: "doux", textContent: {"de vive voix": "dans la même pièce", intercom: "joignable à l'intercom", messager: `il faut envoyer quelqu'un : ${g.delai} min`, injoignable: "aucune liaison ni passage"}[g.canal]})));
   else r.push(el("div", {className: "ligne"}, bouton("Réunir l'équipage ici", () => homme("reunir")), el("span", {className: "doux", textContent: "Cliquez une case du plan pour vous déplacer."})));
-  if (!moi && ["machines", "securite"].includes(g.specialite)) {
+  if (!moi && ["machines", "securite", "navigation", "intendance"].includes(g.specialite)) {
     r.push(bouton("Demander un compte rendu", () => homme("rapport", g.nom, {service: g.specialite}), {disabled: malade}));
     const rapport = etat.rapports_bord?.[g.specialite];
     if (rapport) r.push(el("p", {textContent: rapport.rapport + (rapport.source ? ` Source : ${rapport.source}, reçu à ${rapport.date} s (${rapport.statut}).` : "")}));
@@ -271,10 +271,11 @@ function dossier(g) {
     el("div", {className: "ligne", style: "margin-top:6px"}, bouton("Étudier", () => donner({quoi: "etudier"}), {disabled: malade}), bouton("Se reposer", () => donner({quoi: "repos"}), {disabled: malade}), autre, bouton("Lui parler", () => donner({quoi: "parler", cible: autre.value}), {disabled: malade}), bouton("Le soigner", () => donner({quoi: "soigner", cible: autre.value}), {disabled: malade})),
     el("div", {className: "ligne", style: "margin-top:6px"}, el("label", {}, suite, " à la suite des autres ordres"), bouton("Tout annuler", () => homme("annuler", g.nom), {disabled: !g.ordre && !g.file.length && !g.en_chemin.length})));
   r.push(el("h3", {textContent: "Chaque jour, dans cet ordre"}));
-  if (!g.taches.length) r.push(el("p", {className: "doux", textContent: "Aucune tâche confiée."}));
+  if (!g.taches.length) r.push(el("p", {className: "doux", textContent: g.vu ? "Répartition actuelle non confirmée. Une consigne envoyée n'est pas encore un accusé de réception." : "Aucune tâche confiée."}));
   g.taches.forEach((k, i) => r.push(el("div", {className: "ligne"}, el("span", {style: "flex:1", textContent: `${i + 1}. ${etat.taches[k] || k}`}), bouton("↑", () => { const t = [...g.taches]; [t[i - 1], t[i]] = [t[i], t[i - 1]]; homme("affecter", g.nom, {taches: t}); }, {disabled: !i, "aria-label": "Faire plus tôt"}), bouton("✕", () => homme("affecter", g.nom, {taches: g.taches.filter(x => x !== k)}), {"aria-label": "Ne plus confier"}))));
-  const plus = el("select", {"aria-label": "Tâche à confier"}, taches.filter(([k]) => !g.taches.includes(k)).map(([k, t]) => el("option", {value: k, textContent: t}))), quart = el("select", {"aria-label": "Quart", onchange: () => { const v = quart.value; quart.blur(); homme("horaire", g.nom, {quart: v}); }}, Object.entries(etat.quarts).map(([k, t]) => el("option", {value: k, textContent: "Quart du " + t, selected: k === g.quart})));
-  r.push(el("div", {className: "ligne", style: "margin-top:4px"}, plus, bouton("Confier", () => homme("affecter", g.nom, {taches: [...g.taches, plus.value]})), quart));
+  const plus = el("select", {"aria-label": "Tâche à confier", title: "Tâche quotidienne à transmettre"}, taches.filter(([k]) => !g.taches.includes(k)).map(([k, t]) => el("option", {value: k, textContent: t}))), quart = el("select", {"aria-label": "Quart", onchange: () => { const v = quart.value; quart.blur(); homme("horaire", g.nom, {quart: v}); }}, Object.entries(etat.quarts).map(([k, t]) => el("option", {value: k, textContent: "Quart du " + t, selected: k === g.quart})));
+  if (g.quart == null) quart.prepend(el("option", {value: "", selected: true, disabled: true, textContent: "Quart actuel non confirmé"}));
+  r.push(el("div", {className: "ligne", style: "margin-top:4px"}, el("label", {}, "Tâche ", plus), bouton("Confier", () => homme("affecter", g.nom, {taches: [...g.taches, plus.value]})), el("label", {}, "Horaire ", quart)));
   const faible = etat.elan.gens.find(x => x.nom === g.nom);
   if (faible) r.push(el("h3", {textContent: "Accélération"}), el("p", {className: "mal", textContent: faible.texte}));
   r.push(el("h3", {textContent: "Formations validées"}), ...d.formations.map(x => el("p", {textContent: x + "."})), el("p", {}, "Appréciation : ", el("b", {textContent: d.appreciation.toLowerCase()}), "."),
@@ -305,13 +306,14 @@ function vivres(o) {     // le chiffre est celui de l'intendance : il peut être
 }
 function cale() {
   const o = etat.objets, vrac = o.piles.filter(p => !p.range), par = {}; for (const p of o.piles) (par[p.objet] ||= []).push(p);
-  const r = [el("h2", {textContent: `À bord : ${String(o.tonnes).replace(".", ",")} t de matériel`}), el("p", {textContent: `${o.air == null ? "L'air se renouvelle" : `Air pour ${o.air} jours`}. Une soute range ${o.litres} litres et ${o.charge} kg.`})];
+  const r = [el("h2", {textContent: `Piles connues : ${String(o.tonnes).replace(".", ",")} t de matériel`}), el("p", {textContent: `${o.air == null ? "Autonomie d’air non mesurée" : `Air pour ${o.air} jours`}. Une soute range ${o.litres} litres et ${o.charge} kg.`})];
+  r.push(el("p", {className: "doux", textContent: o.couverture || "Inventaire déclaré"}));
   if (o.eau) { const w = o.eau, L = v => `${v.toLocaleString("fr")} L`;
     r.push(el("div", {className: "ligne"}, el("span", {style: "flex:1", className: w.jours != null && etat.mission && w.jours < etat.mission.duree - etat.mission.jours ? "mal" : "", textContent: `Eau potable : ${L(w.propre)} sur ${L(w.capacite)}, ${w.jours == null ? "la réserve ne baisse pas" : `pour ${w.jours} jours`}. L'équipage en demande ${L(w.demande)} par jour, le recycleur en traite ${L(w.debit)}.`}),
       bouton(w.consigne === "normale" ? "Restreindre l'eau" : "Rétablir l'eau", () => demander({type: "ligne", ligne: `eau ${w.consigne === "normale" ? "restreinte" : "normale"}`}), {title: "Restreinte : 10 litres par personne au lieu de 25. On se lave moins et l'humeur baisse."})));
     if (w.percees) r.push(el("p", {className: "mal", textContent: `${w.percees} paroi${w.percees > 1 ? "s percées" : " percée"} : les conduites fuient.`}));
     if (w.coupes) r.push(el("p", {className: "mal", textContent: `Privés d'eau : ${w.coupes}.`})); }
-  if (o.alarmes.length) r.push(el("p", {className: "mal", textContent: "Au feu ! Cliquez la pièce sur le plan pour la vider de son air, si tout le monde en est sorti."}));
+  if (o.alarmes.length) r.push(el("p", {className: "mal", textContent: "Feu observé. Une purge est un ordre à exécuter au poste, après évacuation du local."}));
   r.push(...vivres(o));
   const b = etat.besoins, n = v => v.toLocaleString("fr");
   if (b.dechets) r.push(el("div", {className: "ligne"}, el("span", {style: "flex:1", className: b.dechets > b.place ? "mal" : "", textContent: `Déchets : ${n(b.dechets)} kg, place pour ${n(b.place)} kg.`}), etat.mission ? bouton("Larguer dans l'espace", () => demander({type: "ligne", ligne: "larguer"}), {title: "L'ONU n'aime pas les débris sur les routes."}) : ""));
@@ -460,7 +462,7 @@ function dessinerBord() {
   if (etat.postes?.eclairage === "alerte") {
     g.save(); g.fillStyle = "rgba(175, 26, 22, .18)"; g.fillRect(0, 0, carte.width, carte.height); g.restore();
   }
-  dessinerVoile(); rendu.passages();
+  dessinerVoile(); rendu.passages(); rendu.etiquettesMateriel();
   const pile = new Map();
   for (const g of [...etat.gens].sort((a, b) => (gens[a.nom]?.y || 0) - (gens[b.nom]?.y || 0))) { const p = gens[g.nom]; if (!p || p.z !== etage) continue; const cle = Math.round(p.x) + "," + Math.round(p.y), n = pile.get(cle) || 0; pile.set(cle, n + 1);
     if (!g.vu) silhouette(g, p, n); else if (!p.route.length) { rendu.g.globalAlpha = g.nom === choisi ? .6 : .28; silhouette(g, p, n); rendu.g.globalAlpha = 1; } }
@@ -476,12 +478,12 @@ function cliquer(x, y) {
   if (deplace != null) { const id = deplace; deplace = null; menu.hidden = true; ranger(id, {case: caseIci(a, b)}); return; }
   const r = [];
   for (const g of ici) r.push(bouton(`Voir ${g.nom}`, () => choisir(g.nom)));
-  if (t) { r.push(el("span", {className: "doux", textContent: `${t.nom}, ${pct(t.etat)}`}));
+  if (t) { r.push(el("span", {className: "doux", textContent: `${t.nom}, ${t.etat == null ? "état non observé" : pct(t.etat)}`}));
     if (rendu.s(a, b)?.trappe) r.push(bouton("Trappe : voir l'étage du dessous", () => changerEtage(etage - 1)));
     if (rendu.s(a, b)?.type === "echelle") r.push(bouton("Échelle : voir l'étage du dessus", () => changerEtage(etage + 1)));
     const ordre = (quoi, ensuite) => { menu.hidden = true; homme("ordonner", choisi, {ordre: {quoi, case: caseIci(a, b)}, ensuite}); };
     if (rendu.s(a, b)?.franchissable) r.push(bouton(`${choisi} : aller ici`, () => ordre("aller")), bouton(`${choisi} : y aller ensuite`, () => ordre("aller", true)));
-    if (t.etat < (t.type === "recycleur" ? 850 : 600)) r.push(bouton(`${choisi} : réparer`, () => ordre("reparer")), bouton(`${choisi} : réparer ensuite`, () => ordre("reparer", true)));
+    if (t.etat != null && t.etat < (t.type === "recycleur" ? 850 : 600)) r.push(bouton(`${choisi} : réparer`, () => ordre("reparer")), bouton(`${choisi} : réparer ensuite`, () => ordre("reparer", true)));
     if (t.couche === "equipement") r.push(bouton("Voir sa fiche", () => { menu.hidden = true; taper("fiche " + caseIci(a, b).join()); }), bouton(`${choisi} : bidouiller`, () => ordre("bidouiller")), t.modifs?.some(m => m.copie && !m.sain) ? bouton(`${choisi} : inspecter`, () => ordre("inspecter")) : null); }
   for (const p of etat.objets.piles.filter(p => p.case[0] === a && p.case[1] === b && surEtage(p.case))) r.push(el("span", {className: "doux", textContent: `${p.nom} × ${p.nombre}, ${pct(p.etat)}`}), p.range ? null : bouton(`${choisi} : ranger`, () => { menu.hidden = true; ranger(p.id); }));
   if (etat.objets.alarmes.length) r.push(bouton(`${choisi} : combattre le feu`, () => { menu.hidden = true; homme("ordonner", choisi, {ordre: {quoi: "eteindre"}}); }), bouton("Vider cette pièce de son air", () => { menu.hidden = true; demander({type: "homme", action: "purger", case: caseIci(a, b)}); }));
