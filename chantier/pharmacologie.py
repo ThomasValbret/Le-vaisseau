@@ -4,10 +4,10 @@ La fiche du traitement est le seul état, avancée par la minute de sante.
 from math import exp
 
 # Fraction initiale, absorption et élimination relatives au créneau de jeu.
-PROFILS={"analgesie":(.75,.35,.30,"hepatique"),
-         "antibiotique":(.65,.50,.40,"mixte"),
-         "antiviral":(.60,.50,.45,"mixte"),
-         "antifongique":(.65,.45,.35,"hepatique")}
+PROFILS={"analgesie":(.75,.35,1.2,"hepatique"),
+         "antibiotique":(.65,.50,1.3,"mixte"),
+         "antiviral":(.60,.50,1.4,"mixte"),
+         "antifongique":(.65,.45,1.2,"hepatique")}
 
 def administrer(p,ancien,action,minute,duree,effet):
     """Un appel = une dose déjà autorisée par le moteur de soins.

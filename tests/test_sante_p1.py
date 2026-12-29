@@ -105,3 +105,53 @@ class P1(unittest.TestCase):
         self.assertNotIn("groupe_confirme",p.get("suivi_medical",{}))
         p["minute"]=15;MB.actualiser(c)
         self.assertEqual(p["suivi_medical"]["groupe_confirme"]["groupe"],"O-")
+
+    def test_vaccin_reel_delai_et_refus(self):
+        from tests.test_sante_procedures import bord
+        from chantier import objets_bord as OB
+        c=bord();p=S.corps(c,"A")
+        c.equipage={"M":{"specialite":"medecine"}}
+        p["suivi_medical"]={"observation":{"etat":"conscient"}}
+        OB.poser(c,"vaccin_hepatite_a",1,(0,0))
+        self.assertIn("vaccin_hepatite_a",MB.indications(c,"A"))
+        p["vaccins_refuses"]=["vaccin_hepatite_a"]
+        self.assertNotIn("vaccin_hepatite_a",MB.indications(c,"A"))
+        p["vaccins_refuses"]=[]
+        self.assertIn("vaccin_hepatite_a",MB.traiter(c,"A",800,True,True,soignant="M"))
+        self.assertEqual(OB.nombre(c,"vaccin_hepatite_a"),0)
+        self.assertEqual(IM.protection(p,"hepatite_a",S.AGENTS,0),0)
+        self.assertGreater(IM.protection(p,"hepatite_a",S.AGENTS,14*1440),0)
+        self.assertEqual(IM.protection(p,"hepatite_b",S.AGENTS,14*1440),0)
+        self.assertEqual(IM.protection(p,"hepatite_a",S.AGENTS,365*1440),0)
+    def test_stock_sanguin_degrade_ignore(self):
+        from tests.test_sante_procedures import bord
+        from chantier import objets_bord as OB
+        c=bord();p=S.corps(c,"A");p["groupe_sanguin"]="A+"
+        p["sang_ml"]*=.65
+        p["suivi_medical"]={"groupe_confirme":{"groupe":"A+","minute":0}}
+        OB.poser(c,"sang_a_pos",1,(0,0),etat_=600)
+        self.assertIsNone(MB.choix_stock(c,"A"))
+        self.assertFalse(MB.Doses(c,True).disponible("sang_a_pos"))
+    def test_prevention_organes_non_satures(self):
+        _,p=self.bord()
+        d=None
+        for n in range(12):
+            d=PK.administrer(p,d,"analgesie",n*180,180,800)
+            self.assertLess(d["concentration"],1.2)
+            for _ in range(180):PK.avancer(d,1.,1.)
+    def test_isolement_necessite_cabine_et_acces(self):
+        from tests.test_sante_procedures import bord
+        from chantier import infirmerie as INF
+        c=bord();p=S.corps(c,"A")
+        p["suivi_medical"]={"plan_soins":{"precautions_contact":True}}
+        c.vie["quarts"]["gens"]["A"]["case"]=[0,0]
+        c.vie["quarts"]["gens"]["M"]["case"]=[1,0]
+        plan=SimpleNamespace(tuiles={"cabine":[((2,0),{"etat":1000})]},
+              air={(2,0)},piece={(0,0):0,(1,0):1,(2,0):2},
+              chemin=lambda *a:[(2,0)])
+        # Le seul couchage attribué appartient à A ; M ne partage pas la pièce.
+        self.assertEqual(INF.cabine_precautions(c,plan,"A"),(2,0))
+        plan.piece[(1,0)]=2
+        self.assertIsNone(INF.cabine_precautions(c,plan,"A"))
+        plan.piece[(1,0)]=1;plan.chemin=lambda *a:None
+        self.assertIsNone(INF.cabine_precautions(c,plan,"A"))

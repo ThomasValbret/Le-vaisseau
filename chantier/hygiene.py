@@ -158,7 +158,8 @@ def journee(c, jour, eau=1.0):
             voies = e.get("doses_voies",{}).get(nom,{}).get(agent,{})
             # Un seul tirage pour toutes les voies du même agent ; attribution à la voie dominante.
             doses = dict(voies) or {"contact":dose_agent}
-            risque_agent = risque_exposition(agent,doses,eau,cap["immunite"])
+            from . import immunologie as IM
+            risque_agent = risque_exposition(agent,doses,eau,cap["immunite"])*(1-IM.protection(p,agent,SA.AGENTS))
             if tirage(c.graine, "transmission", nom, agent, jour) % 1000000 < risque_agent*1000000:
                 voie = max(sorted(doses),key=doses.get)
                 SA.infecter(c, nom, agent, SA.AGENTS[agent].get("charge_cas",30), p["minute"], source="transmission_"+voie)

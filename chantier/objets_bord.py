@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 from objets.physique import abime, physique
 
-from . import besoins as B, hematologie as HEM
+from . import besoins as B, hematologie as HEM, immunologie as IM
 from . import rangements as R
 from .contenu import TUILES
 from .rangements import froid, specialises
@@ -31,6 +31,8 @@ PLACES.update({"contraceptifs":("medical",),"lait_infantile":("cuisine","medical
 PRIX.update({"contraceptifs":1,"lait_infantile":4,"boite_pansements":5,"antibiotiques":12,"antalgiques":4,"antiviraux":20,"antifongiques":12,"supplements_nutritionnels":3})
 PLACES.update({k:("medical",) for k in HEM.POCHES})
 PRIX.update({k:25 for k in HEM.POCHES})
+PLACES.update({k:("medical",) for k in IM.VACCINS})
+PRIX.update({k:15 for k in IM.VACCINS})
 
 
 def fiche(id_):
@@ -93,6 +95,8 @@ def peut_ranger(vaisseau, objet, case, kg=0, litres=0):
         return "Il n'y a rien ici pour ranger."
     if t["etat"] < SEUIL:
         return "Ce rangement est hors d'usage."
+    if objet in HEM.POCHES or objet in IM.VACCINS:
+        if t["type"]!="armoire_froide_medicale":return "Produit à conserver dans une armoire froide médicale."
     if t["type"] in specialises.LOCAUX:
         return froid.motif(vaisseau, fiche(objet), case, t["type"])
     if t["type"] != "soute" and t["type"] not in PLACES.get(objet, ()):
@@ -270,7 +274,12 @@ def nuit(c, plan):
             p["etat"]=max(0,p["etat"]-20)
             if p["etat"]<=0:
                 etat(c)["piles"].remove(p)
-                poser(c,"dechets",max(1,round(p["nombre"]*f.masse)),p["case"])
+                kg=max(1,round(p["nombre"]*f.masse))
+                poser(c,"dechets",kg,p["case"])
+                if c.mission:
+                    B.jeter(c,kg)
+                    etat(c)["sacs"]=B.kilos(c)
+                r.append((f"{f.nom} : {p['nombre']} de périmés.",False))
             continue
         if dehors or not range_(c, p):
             jours = 1 if dehors or f.garde < 50 else 10 * ((c.jour + p["id"]) % 10 == 0)      # l'état est entier : une perte lente se compte par dix jours
@@ -380,7 +389,7 @@ def vue(c, plan):
 
 def commander_pharmacie(c, plan, objet, nombre):
     """Approvisionnement explicite au port, débité et limité par le rangement réel."""
-    if c.mission or objet not in ("antibiotiques","antalgiques","antiviraux","antifongiques","supplements_nutritionnels","boite_pansements","contraceptifs","lait_infantile",*HEM.POCHES) or not isinstance(nombre,int) or nombre<1:
+    if c.mission or objet not in ("antibiotiques","antalgiques","antiviraux","antifongiques","supplements_nutritionnels","boite_pansements","contraceptifs","lait_infantile",*HEM.POCHES,*IM.VACCINS) or not isinstance(nombre,int) or nombre<1:
         raise Interdit("Commande pharmaceutique indisponible.")
     restant = min(nombre, max(0,c.credits)//PRIX[objet]) if not c.onu else nombre
     livre = 0

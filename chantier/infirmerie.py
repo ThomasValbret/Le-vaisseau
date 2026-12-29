@@ -67,6 +67,7 @@ def bannette(c, plan, nom):
 
 def _coucher(c, plan, nom, case=None):
     s = c.vie["quarts"]["gens"][nom]["soin"]
+    s.pop("isolement",None)
     if case is None:
         b = bannette(c, plan, nom)
         s.update(ou="couchette" if b else "pont", case=list(b or min(plan.air or plan.sol or {(0, 0)})))
@@ -82,6 +83,10 @@ def placer(c, plan):
             g.pop("soin", None)
             continue
         s = g.setdefault("soin", {"ou": None, "case": None, "choisi": False, "jour": 0, "qualite": 0, "avance": 0.0, "infection": 0})
+        if not s["choisi"] and (cabine:=cabine_precautions(c,plan,nom)) is not None:
+            s.update(ou="couchette",case=list(cabine),isolement=True)
+            continue
+        s.pop("isolement",None)
         if s["ou"] == "lit" and tuple(s["case"]) in libres:
             libres.remove(tuple(s["case"]))
         elif s["ou"] != "lit" and s["choisi"]:
@@ -168,6 +173,7 @@ def soigner(c, nom, patient, medicament=True, *, porteur=None):
     suivi.update(minute=corps["minute"], observation=observation(c, patient), actes=actes)
     if f["specialite"]=="medecine":
         suivi["orientation"]=MB.orientation_clinique(suivi["observation"])
+        suivi["plan_soins"]=MB.plan_soins(c,patient,suivi["observation"])
     if f["specialite"]=="medecine" and s:
         suivi["rapport_patient"]={"nom":patient,"jours":jours(c,patient),"ou":LIEUX[s["ou"]][0],
                                  "lit":s["ou"]=="lit","vu":True,"arrive":g["case"]==s["case"],"jour":c.jour}
@@ -353,6 +359,8 @@ def priorite(c, nom):
     if PP.besoin_soutien(c,nom):return 2
     if besoin_medicament(c, nom) and dt >= 30 and MB.choix_stock(c, nom):
         return 2
+    if besoin_soin(c,nom,s) and p["minute"]>=suivi.get("plan_soins",{}).get("prochain_controle",10**12):
+        return 2
     if besoin_soin(c, nom, s) and dt >= SURVEILLANCE:
         return 2
     # Dépistage de tous les membres, sans utiliser leurs maladies inconnues.
@@ -458,3 +466,21 @@ def vue(c, plan):
     return {"lits": len(lits(plan)), "poses": len(plan.tuiles.get("medical", ())), "patients": [
         {"nom": n, "jours": jours(c, n), "ou": LIEUX[g["soin"]["ou"]][0], "lit": g["soin"]["ou"] == "lit", "vu": g["soin"]["jour"] == c.jour, "infection": g["soin"]["infection"], "arrive": g["case"] == g["soin"]["case"]}
         for n, g in gens.items() if g.get("soin")]}
+
+def cabine_precautions(c,plan,nom):
+    """Une cabine réellement séparée et libre, jamais un isolement magique.
+    Priorité au traitement d'urgence et à la place imposée par le commandant.
+    """
+    p=SA.corps(c,nom)
+    if not p or not p.get("suivi_medical",{}).get("plan_soins",{}).get("precautions_contact") or AP.urgent(c,nom):
+        return None
+    gens=c.vie["quarts"]["gens"]
+    occupees=set()
+    for n,g in gens.items():
+        if n==nom:continue
+        for case in (g.get("case"),bannette(c,plan,n),(g.get("soin") or {}).get("case")):
+            if case is not None:
+                piece=plan.piece.get(tuple(case))
+                if piece is not None:occupees.add(piece)
+    candidates=[k for k,t in plan.tuiles.get("cabine",()) if k in plan.air and t["etat"]>=SEUIL and k in plan.piece and plan.piece[k] not in occupees]
+    return next((k for k in sorted(candidates) if plan.chemin(tuple(gens[nom]["case"]),[k],nom) is not None),None)

@@ -227,13 +227,17 @@ def examen(c, categorie, lit, nom):
     return 950 if reserver(c, type_, nom, 15) else 700 if lit else 300
 
 PHARMACIE = {"analgesie":"antalgiques", "antibiotique":"antibiotiques", "antiviral":"antiviraux", "antifongique":"antifongiques"}
-OBJETS_MEDICAUX = frozenset(PHARMACIE.values()) | {"medicaments"} | frozenset(HEM.POCHES)
+OBJETS_MEDICAUX = frozenset(PHARMACIE.values()) | {"medicaments"} | frozenset(HEM.POCHES) | frozenset(IM.VACCINS)
+
+
+def seuil_stock(objet):
+    return 700 if objet in HEM.POCHES or objet in IM.VACCINS else 300
 
 
 def objets_action(action):
     # Le kit historique est un ensemble scellé d’une dose de chaque famille ;
     # une seule utilisation consomme le kit, pour conserver les vieilles sauvegardes.
-    if action in HEM.POCHES:return (action,)  # aucun kit polyvalent ne remplace le sang
+    if action in HEM.POCHES or action in IM.VACCINS:return (action,)  # aucun kit ne remplace un produit spécifique
     return (PHARMACIE[action], "medicaments") if action in PHARMACIE else ("medicaments",)
 
 
@@ -246,14 +250,17 @@ def indications(c, nom):
                and p["diagnostics"].get(i["id"],{}).get("confirme") and IM.indication_antimicrobienne(p,i,SA.AGENTS[i["agent"]])]
     if SA._douleur(p) >= SEUIL_ANTALGIE and not SA._actif(p["analgesie"],p["minute"]):
         actions.append("analgesie")
-    return indications_transfusion(c,nom)+actions
+    # La prévention n'est proposée qu'après une visite et si une unité a été achetée.
+    stocks=(c.vie.get("quarts") or {}).get("objets",{}).get("piles",[])
+    vaccines=[v for v in vaccins_eligibles(p) if any(x["objet"]==v and x["nombre"]>0 and x["etat"]>=seuil_stock(v) for x in stocks)]
+    return indications_transfusion(c,nom)+actions+vaccines
 
 
 def choix_stock(c,nom):
     actions = indications(c,nom)
     for action in actions:
         for objet in objets_action(action):
-            if any(p["objet"]==objet and p["etat"]>=300 and p["nombre"]>0 for p in OB.etat(c)["piles"]):
+            if any(p["objet"]==objet and p["etat"]>=seuil_stock(objet) and p["nombre"]>0 for p in OB.etat(c)["piles"]):
                 return objet
     return None
 
@@ -272,13 +279,13 @@ class Doses:
             return False
         if self.porteur is not None:
             p = self.porteur.get("porte") or {}
-            return p.get("objet") in (objets_action(action) if action else OBJETS_MEDICAUX) and p.get("nombre",0)>=1 and p.get("etat",1000)>=300
+            return p.get("objet") in (objets_action(action) if action else OBJETS_MEDICAUX) and p.get("nombre",0)>=1 and p.get("etat",1000)>=seuil_stock(p.get("objet"))
         return self._pile(action) is not None
 
     def _pile(self, action):
         objets = objets_action(action) if action else ("medicaments",)
         for objet in objets:
-            piles = [p for p in OB.etat(self.c)["piles"] if p["objet"]==objet and p["nombre"]>0 and p["etat"]>=300]
+            piles = [p for p in OB.etat(self.c)["piles"] if p["objet"]==objet and p["nombre"]>0 and p["etat"]>=seuil_stock(objet)]
             if piles:
                 return min(piles,key=lambda p:(p["etat"],p["id"]))
         return None
@@ -328,10 +335,12 @@ def traiter(c, nom, qualite, lit, medicament, *, doses=None, soignant=None):
     minute = p["minute"]
     actes = premiers_secours(c, nom, qualite)
     doses = doses if doses is not None else Doses(c, medicament)
-    # En urgence, les gestes de stabilisation ont priorité sur les doses ordinaires.
+    # Assistance respiratoire prioritaire avant transfusion.
+    if lit and SA._respiration(p,sans_assistance=True)<650 and not SA._actif(p.get("supports",{}).get("respiratoire"),minute):
+        if procedure(c,"ventilation_medicale",nom,soignant,"installation_respiratoire",qualite):
+            return actes+["ventilation en installation"]
     if lit and qualite>=500 and debut_transfusion(c,nom,soignant,doses,qualite):
-        actes.append("transfusion en preparation")
-        return actes
+        return actes+["transfusion en preparation"]
     for fiche in p["infections"]:
         if fiche["resolue"] or not p["diagnostics"].get(fiche["id"], {}).get("confirme"):
             continue
@@ -339,10 +348,6 @@ def traiter(c, nom, qualite, lit, medicament, *, doses=None, soignant=None):
         if action and IM.indication_antimicrobienne(p,fiche,SA.AGENTS[fiche["agent"]]) and not SA._actif(fiche.get("traitement"), minute):
             if doses.administrer(nom, fiche["id"], action, minute, duree=1440, effet=qualite):
                 actes.append(action)
-    # La ventilation prime sur les autres interventions invasives.
-    if lit and SA._respiration(p,sans_assistance=True)<650 and not SA._actif(p.get("supports",{}).get("respiratoire"),minute):
-        if procedure(c,"ventilation_medicale",nom,soignant,"installation_respiratoire",qualite):
-            actes.append("ventilation en installation")
     for fiche in p["lesions"]:
         if not p["diagnostics"].get(fiche["id"], {}).get("confirme"):
             continue
@@ -356,6 +361,14 @@ def traiter(c, nom, qualite, lit, medicament, *, doses=None, soignant=None):
     if SA._douleur(p) >= SEUIL_ANTALGIE and not SA._actif(p["analgesie"], minute):
         if doses.administrer(nom, None, "analgesie", minute, effet=qualite):
             actes.append("analgesie")
+    # Convention de jeu : les stocks vaccinaux achetés autorisent une campagne
+    # de prévention du service ; un refus individuel enregistré reste respecté.
+    f=getattr(c,"capitaine",{}) if soignant==getattr(c,"capitaine",{}).get("nom") else getattr(c,"equipage",{}).get(soignant,{})
+    if f.get("specialite")=="medecine" and qualite>=500 and not actes and not en_cours(c,soignant):
+        for vaccin in vaccins_eligibles(p):
+            if doses.consommer(vaccin) and IM.enregistrer_vaccination(p,vaccin):
+                actes.append(vaccin)
+                break
     return actes
 
 
@@ -437,10 +450,10 @@ def _rapport_service(c):
     from . import infirmerie as INF, quarts as Q
     q=c.vie.get("quarts")
     if not q:return None
-    familles=("medicaments","antibiotiques","antalgiques","antiviraux","antifongiques","supplements_nutritionnels","boite_pansements","contraceptifs","lait_infantile",*HEM.POCHES)
+    familles=("medicaments","antibiotiques","antalgiques","antiviraux","antifongiques","supplements_nutritionnels","boite_pansements","contraceptifs","lait_infantile",*HEM.POCHES,*IM.VACCINS)
     piles=q.get("objets",{}).get("piles",[])
     stocks=[{"id":k,"nom":OB.fiche(k).nom,"nombre":sum(p["nombre"] for p in piles if p["objet"]==k),
-             "utilisable":sum(p["nombre"] for p in piles if p["objet"]==k and p["etat"]>=300),
+             "utilisable":sum(p["nombre"] for p in piles if p["objet"]==k and p["etat"]>=seuil_stock(k)),
              "prix":OB.PRIX[k] if k!="medicaments" else None} for k in familles]
     sim=getattr(c,"bord3d",None)
     appareils=[]
@@ -607,3 +620,20 @@ def debut_transfusion(c,nom,soignant,doses,qualite):
         c.vie["medical_appareils"][uid]["procedure"]["qualite_poche"]=etat
         return True
     return False
+
+def vaccins_eligibles(p):
+    observation=p.get("suivi_medical",{}).get("observation")
+    if not observation or observation.get("etat")!="conscient" or observation.get("fievre") or observation.get("symptomes"):
+        return []
+    if observation.get("saignement",0) or observation.get("essoufflement") or observation.get("douleur",0)>=SEUIL_ANTALGIE:
+        return []
+    return [v for v in IM.VACCINS if IM.vaccin_du(p,v)]
+
+def plan_soins(c,nom,observation):
+    """Recommandations après examen, échéances sur la minute existante."""
+    p=SA.corps(c,nom)
+    orientation=orientation_clinique(observation)
+    controle=30 if orientation["recontrole_urgent"] else 120 if orientation["hypotheses"] else 7*1440
+    return {"prochain_controle":p["minute"]+controle,
+            "precautions_contact":orientation["precautions_contact"],
+            "reevaluer_evacuation":orientation["recontrole_urgent"] and not disponible(c,"bloc_medical",nom) and not disponible(c,"ventilation_medicale",nom)}

@@ -1132,14 +1132,14 @@ def _prendre(c, plan, g, o):
     if o["quoi"] == "soigner":
         porte = g.get("porte") or {}
         actions = MB.indications(c,o["cible"])
-        if any(porte.get("objet") in MB.objets_action(a) and porte.get("etat",1000)>=300 for a in actions):
+        if any(porte.get("objet") in MB.objets_action(a) and porte.get("etat",1000)>=MB.seuil_stock(porte.get("objet")) for a in actions):
             return True
         objet = MB.choix_stock(c,o["cible"])
         if not objet:
             return True
     if _tient(g, objet) or o.get("sans"):
         return True
-    piles = [p for p in OB.etat(c)["piles"] if p["objet"] == objet and (o["quoi"]!="soigner" or p["etat"]>=300)]
+    piles = [p for p in OB.etat(c)["piles"] if p["objet"] == objet and (o["quoi"]!="soigner" or p["etat"]>=MB.seuil_stock(objet))]
     route = plan.chemin(tuple(g["case"]), {k for p in piles for k in plan.pres(tuple(p["case"]))}, _nom_du_pas(plan, g)) if piles else None
     if route is None:
         o["sans"] = True
@@ -1301,6 +1301,10 @@ def _patient(c, plan, nom, g):
                 gens[pres].update(ordre=o, chemin=[])
             g["fait"] = "à terre, on arrive"
             return
+    cap=SA.capacites(c,nom)
+    if cap["conscience"]<600 or cap["mobilite"]<200:
+        g["fait"]="attend des secours"
+        return
     g["fait"] = "va s'allonger"
     _aller(plan, g, {tuple(s["case"])}, CHARGE)
 

@@ -5,6 +5,11 @@ Aucune production de pathogène, aucun nouveau pilote temporel.
 from math import exp
 JOUR=1440
 
+# Unités de jeu de prévention, sans calendrier vaccinal clinique.
+VACCINS={"vaccin_hepatite_a":"hepatite_a","vaccin_hepatite_b":"hepatite_b"}
+DELAI_PROTECTION=14*JOUR
+DUREE_PROTECTION=365*JOUR
+
 # Familles cliniques : distinction locale/systémique et résolution spontanée.
 # Les dates sont des réglages de simulation, non des délais cliniques garantis.
 DIGESTIFS={
@@ -28,11 +33,13 @@ def protection(p,agent,profils,minute=None):
     """Mémoire dérivée des épisodes guéris ; pas de deuxième registre infectieux."""
     minute=p["minute"] if minute is None else minute
     duree=profils[agent].get("protection_jours",0)*JOUR
-    if not duree:return 0.
     for i in p.get("infections",()):
         if i["agent"]==agent and i["resolue"] and "minute_resolution" in i:
             age=minute-i["minute_resolution"]
             if 0<=age<duree:return 1.
+    v=p.get("vaccinations",{}).get(agent)
+    if v and DELAI_PROTECTION<=minute-v["minute"]<DUREE_PROTECTION:
+        return .8  # réduction conventionnelle du risque de jeu, non efficacité clinique
     return 0.
 
 def couverte(p,agent,profils):
@@ -64,3 +71,17 @@ def indication_antimicrobienne(p,i,profil):
                 or bool(p.get("grossesse_physio",{}).get("jour",0))
                 or any(m.get("active") and m["type"]=="immunodepression" for m in p.get("maladies",())))
     return vulnerable or i["charge"]>=900 or p.get("soif",0)>=2.
+
+def vaccin_du(p,objet):
+    agent=VACCINS.get(objet)
+    if not agent or p.get("decede") or objet in p.get("vaccins_refuses",()):return False
+    v=p.get("vaccinations",{}).get(agent)
+    return not v or p["minute"]-v["minute"]>=DUREE_PROTECTION
+
+def enregistrer_vaccination(p,objet):
+    """Appelé uniquement après administration et débit du consommable réel."""
+    if not vaccin_du(p,objet):return False
+    agent=VACCINS[objet]
+    p.setdefault("vaccinations",{})[agent]={"minute":p["minute"],"objet":objet}
+    p["journal"].append({"type":"vaccination","minute":p["minute"],"objet":objet})
+    return True
