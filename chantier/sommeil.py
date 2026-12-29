@@ -3,7 +3,7 @@ Restriction chronique : Van Dongen et al. 2003, PMID 12683469 (4, 6, 8 h).
 Effets métaboliques/endocriniens : Spiegel et al. 1999, PMID 10543671.
 Les constantes et les conséquences sont des paramètres de jeu, non un modèle clinique.
 """
-from math import cos, exp, pi
+from math import ceil, cos, exp, pi
 
 def avancer(p, debut, minutes, dort, qualite=1.0, phase_cible=360, *, lumiere_reglee=False):
     s = p.setdefault("sommeil", {"pression": .30, "dette": 0.0, "phase": float(phase_cible),
@@ -100,7 +100,7 @@ def rattraper(p, debut, fin, phase_cible=360, heures=8., qualite=.9):
     Ne rejoue jamais une minute déjà comptée. Ne simule pas de tâches fictives.
     """
     debut = max(debut, p.get("sommeil", {}).get("dernier", debut))
-    seuil = 1440 - int(60 * max(0., min(24., heures)))
+    seuil = 1440 - ceil(60 * max(0., min(24., heures)) - 1e-9)
     while debut < fin:
         depuis_lever = (debut-phase_cible) % 1440
         dort = depuis_lever >= seuil

@@ -61,3 +61,19 @@ class Anomalies(unittest.TestCase):
         with patch.object(B,"_lire",return_value={"couples":[[a,b]]}), patch.object(F,"accord") as accord:
             F.intimite(c)
             accord.assert_not_called()
+
+    def test_sommeil_fraction_minute_sans_dette(self):
+        p={"profil_sommeil":{"besoin_heures":8.317}}
+        for d in range(90):
+            SOM.rattraper(p,d*1440,(d+1)*1440,phase_cible=0,heures=SOM.duree_planifiee(p,8.))
+        self.assertLess(p["sommeil"]["dette"],.02)
+
+    def test_pas_de_reinfection_immediate_meme_episode(self):
+        c=self.bord();p=S.corps(c,"A")
+        i=S.infecter(c,"A","norovirus",300,0)
+        S.avancer(c,4*1440)
+        self.assertTrue(i["resolue"])
+        self.assertTrue(H.infection_deja_couverte(p,"norovirus"))
+        self.assertFalse(H.infection_deja_couverte(p,"salmonella"))
+        p["minute"]=i["minute_resolution"]+30*1440
+        self.assertFalse(H.infection_deja_couverte(p,"norovirus"))

@@ -20,7 +20,7 @@ def corps(c):
 def bilan(c):
     ps={n:p for n,p in corps(c).items() if not p.get("hors_bord")}
     vivants={n:p for n,p in ps.items() if not p["decede"]}
-    return dict(effectif=len(ps),deces={n:p.get("cause") for n,p in ps.items() if p["decede"]},
+    return dict(effectif=len(ps),absents={n:{"decede":p["decede"],"cause":p.get("cause")} for n,p in corps(c).items() if p.get("hors_bord")},deces={n:p.get("cause") for n,p in corps(c).items() if p["decede"]},
         infections=sum(len(p["infections"]) for p in ps.values()),
         actifs=sum(not i["resolue"] for p in vivants.values() for i in p["infections"]),
         lesions=sum(len(p["lesions"]) for p in ps.values()),
@@ -90,6 +90,21 @@ def infection(graine):
             personnes_touchees=sum(bool(p["infections"]) for p in corps(c).values()),
             reinfections=sum(max(0,len(p["infections"])-1) for p in corps(c).values()),**bilan(c))
         c.jour+=1
+
+def voyage(graine):
+    from chantier import bord3d as B3
+    c=Carriere(graine);Q.activer(c);B3.ouvrir(c)
+    c.choisie=c.mission_suivante();c.partir();B3.synchroniser(c)
+    emit(scenario="voyage",graine=graine,jour=c.jour,minute=INT.minute(c),**bilan(c))
+    for k in range(20):
+        if not c.mission or c.etape():break
+        avant=INT.minute(c)
+        Q.avancer(c,1440,30)
+        emit(scenario="voyage",graine=graine,jour=c.jour,minute=INT.minute(c),avance=INT.minute(c)-avant,
+             ecarts_horloge={n:p["minute"]-INT.minute(c) for n,p in corps(c).items() if not p.get("hors_bord") and p["minute"]!=INT.minute(c)},**bilan(c))
+        if INT.minute(c)==avant:break
+    e=c.etape() if c.mission else None
+    emit(scenario="voyage_fin",graine=graine,jour=c.jour,lieu=c.lieu,etape=e.get("moment") if e else None,mission=bool(c.mission))
 
 def selection(graine):
     c=SimpleNamespace(graine=graine)

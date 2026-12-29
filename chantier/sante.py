@@ -1080,6 +1080,7 @@ def _evoluer_infection(p, infection):
     if infection["charge"] < 1:
         infection["charge"] = 0.0
         infection["resolue"] = True
+        infection["minute_resolution"] = p["minute"]
         infection["traitement"] = None
 
 

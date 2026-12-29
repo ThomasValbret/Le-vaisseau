@@ -133,6 +133,20 @@ def retour_escale(c):
         SA.infecter(c,n,"norovirus",SA.AGENTS["norovirus"]["charge_cas"],SA.corps(c,n)["minute"],source="exposition_escale")
 
 
+def infection_deja_couverte(p,agent):
+    """Protection de jeu contre la répétition immédiate du même épisode.
+
+    Pas d'immunité à vie, ni de généralisation aux autres agents.
+    Durée conventionnelle, à remplacer si le jeu distingue les souches.
+    """
+    for i in p["infections"]:
+        if i["agent"]!=agent:continue
+        if not i["resolue"]:return True
+        if agent=="norovirus" and "minute_resolution" in i and p["minute"]-i["minute_resolution"]<30*1440:
+            return True
+    return False
+
+
 def journee(c, jour, eau=1.0):
     e = etat(c)
     if jour <= e["dernier_jour"]:
@@ -148,7 +162,7 @@ def journee(c, jour, eau=1.0):
         # La flore opportuniste peut contaminer les plaies dans pas()/sante.
         # Les infections transmissibles exigent une dose d’un agent identifié.
         for agent, dose_agent in sorted(e.get("agents_contacts", {}).get(nom, {}).items()):
-            if any(i["agent"] == agent and not i["resolue"] for i in p["infections"]):
+            if infection_deja_couverte(p,agent):
                 continue
             voies = e.get("doses_voies",{}).get(nom,{}).get(agent,{})
             # Un seul tirage pour toutes les voies du même agent ; attribution à la voie dominante.

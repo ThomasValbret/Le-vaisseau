@@ -22,6 +22,7 @@ jobs:
           - {scenario: infection, graine: foyer-1}
           - {scenario: infection, graine: foyer-2}
           - {scenario: selection, graine: selection-1}
+          - {scenario: voyage, graine: trace}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

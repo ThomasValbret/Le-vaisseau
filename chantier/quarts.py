@@ -305,7 +305,7 @@ def moment(c, nom, minute=None):
     h = SE.heures(c, nom)
     fin = 2 * REPAS + int(h * HEURE)
     sommeil=SOM.duree_planifiee(SA.corps(c,nom) or {},SE.sommeil(h),libre=not c.mission)
-    if t >= JOUR - int(sommeil * HEURE):
+    if t >= JOUR - ceil(sommeil * HEURE - 1e-9):
         return "dormir"
     if t < REPAS or (fin - REPAS) // 2 <= t - REPAS // 2 < (fin - REPAS) // 2 + REPAS or fin + HEURE <= t < fin + HEURE + REPAS:
         return "manger"

@@ -16,3 +16,15 @@ Mandat : équipage militaire physiquement et mentalement sélectionné ; trouble
 ## Validation et limites
 
 Version cd080e7 : essai rapide réussi ; 23 groupes santé terminés avec succès sur 24 au relevé, dernier en cours. Les changements ultérieurs déclenchent une nouvelle CI ; ne pas assimiler ces résultats à ceux de la tête finale. La simulation de propagation complète, le playtest de 30/90/400 jours après corrections, la calibration des autres agents et la sélection génétique clinique des nouvelles recrues restent à contrôler. Les coefficients sont des hypothèses de jeu, pas des données médicales réelles. Le recrutement de personnes ayant déjà un corps doit conserver leur histoire.
+
+## Campagne de simulations — 29 décembre, commit 888f5b1
+
+[Exécution](https://github.com/ThomasValbret/Le-vaisseau/actions/runs/52418313556) : 8/8 scénarios exécutés. Le succès du processus n'est pas une validation médicale.
+
+- Trois carrières à quai, 10 personnes au départ chacune, 30/90/400 jours : aucune lésion, maladie, infection, carence ni grossesse observée sur les présents ; aucune divergence de minute. Effectifs présents finaux 10, 8 et 9 ; sorties à analyser (le premier rapport ne détaille pas les absents). Dette maximale 0,12 h.
+- Banc à 1g, apports et sommeil prescrits, 6 adultes / 400 jours : aucune atteinte ni décès. Dette maximale 6,53 h, due à la troncature des minutes de sommeil.
+- Sept petites coupures en sept jours puis sept jours de récupération : fermeture, aucun saignement résiduel, volume sanguin normal, pas de décès ni infection ; événements dupliqués rejetés.
+- Deux foyers simulés de 8 personnes partageant un local, avec 1 cas initial : 8/8 personnes atteintes dans chaque foyer, 0 décès ; 20 et 24 épisodes cumulés dont 12 et 16 réinfections, 5 et 7 infections encore actives au jour 10. Les réinfections immédiates entretiennent artificiellement le foyer.
+- 2/2000 antécédents générés ; 9 variants LDLR exprimables au sens de la règle actuelle (ne prouve pas une maladie clinique).
+
+Correctifs issus du relevé : arrondi des durées de sommeil à la minute supérieure ; protection temporaire contre le même agent dans le modèle de jeu, sans immunité universelle ni modification des coefficients de transmission. Nouvelle campagne sur ces correctifs, ajout d'un vrai trajet de carrière et suivi des absents. Aucune prétention de calibration biologique réelle.
