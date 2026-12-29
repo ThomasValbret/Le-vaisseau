@@ -50,3 +50,14 @@ class Anomalies(unittest.TestCase):
         n=2000
         malades=sum(bool(PE._naitre(c,"Recrue "+str(i),{"specialite":"navigation","competence":500})["sante"]) for i in range(n))
         self.assertLess(malades,n*.01)
+
+    def test_journee_jouee_sans_rencontre(self):
+        from unittest.mock import patch
+        from chantier.carriere import Carriere
+        from chantier import familles as F, besoins as B
+        c=Carriere("rencontres-test")
+        a,b=sorted(c.equipage)[:2]
+        c.vie["quarts"]={"jour_rencontres":c.jour-1,"rencontres":{}}
+        with patch.object(B,"_lire",return_value={"couples":[[a,b]]}), patch.object(F,"accord") as accord:
+            F.intimite(c)
+            accord.assert_not_called()

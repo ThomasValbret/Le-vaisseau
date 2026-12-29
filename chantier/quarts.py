@@ -1002,7 +1002,8 @@ def _courant(c, plan, nom, g):
     elif quand == "dormir":
         g["fait"] = "dort" if _aller(plan, g, _lit(c, plan, nom)) else "va se coucher"
     else:
-        _flaner(c, plan, nom, g)
+        from . import familles as FAM
+        if not FAM.rencontre(c,plan,nom,g):_flaner(c, plan, nom, g)
 
 
 def _envies(c, plan):
@@ -1458,6 +1459,8 @@ def _pas_bord(c, plan, dt):
     from . import bord3d as B3
     q, evenements = c.vie["quarts"], []
     plan.dt = dt
+    from . import familles as FAM
+    FAM.compter_rencontres(c,plan,dt)
     g_bord = pesee(c)
     for nom, g in q["gens"].items():
         corps = SA.corps(c, nom)

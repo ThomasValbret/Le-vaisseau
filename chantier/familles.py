@@ -122,13 +122,62 @@ def concevoir(c,mere,pere):
     if hormones(c,mere,r)["qualite_gametes"]<=0:return False
     if _u(c,"conception",c.jour,mere,pere)>=.065*fertilite(c,mere)*fertilite(c,pere):return False
     return debut_grossesse(c,mere,pere)
+def _couples(c):
+    from . import besoins as B
+    return sorted(tuple(sorted(p)) for p in B._lire(c).get("couples",()))
+
+
+def _lieux_prives(plan):
+    return sorted({k for t in ("alcove","cabine") for case,_ in plan.tuiles.get(t,()) for k in plan.pres(case) if k in plan.air})
+
+
+def rencontre(c,plan,nom,g):
+    """Temps personnel entre adultes consentants, soumis aux déplacements existants."""
+    from . import quarts as Q, branle_bas as BR, infirmerie as INF
+    q=c.vie["quarts"]["gens"]
+    if BR.etat(c) or not apte(c,nom):return False
+    couple=next((p for p in _couples(c) if nom in p),None)
+    if not couple:return False
+    autre=next(n for n in couple if n!=nom)
+    h=q.get(autre)
+    if not h or h.get("ordre") or h.get("soin") or h.get("besoin") or INF.malade(c,autre) or Q.moment(c,autre)!="libre":return False
+    if not (PE.compatibles(c,*couple) and accord(c,nom,autre) and accord(c,autre,nom)):return False
+    lieux=_lieux_prives(plan)
+    if not lieux:return False
+    cible=lieux[_t(c,"rencontre",c.jour,*couple)%len(lieux)]
+    arrive=Q._aller(plan,g,{cible})
+    g["fait"]="temps personnel" if arrive else "se promène"
+    return True
+
+
+def compter_rencontres(c,plan,minutes):
+    """Le pas déjà vécu est la seule source du temps commun ; aucune horloge locale."""
+    q=c.vie["quarts"]
+    if q.get("jour_rencontres")!=c.jour:
+        q["jour_rencontres"]=c.jour;q["rencontres"]={}
+    if not _couples(c):return
+    from . import quarts as Q, branle_bas as BR
+    if BR.etat(c):return
+    lieux=set(_lieux_prives(plan));gens=q["gens"]
+    for a,b in _couples(c):
+        if a not in gens or b not in gens:continue
+        x,y=gens[a],gens[b]
+        if x.get("ordre") or y.get("ordre") or x.get("soin") or y.get("soin"):continue
+        if not (apte(c,a) and apte(c,b) and x.get("fait")==y.get("fait")=="temps personnel"):continue
+        if tuple(x["case"])!=tuple(y["case"]) or tuple(x["case"]) not in lieux:continue
+        duree=sum(Q.moment(c,a,q["minute"]+i)==Q.moment(c,b,q["minute"]+i)=="libre" for i in range(minutes))
+        cle="|".join((a,b));q["rencontres"][cle]=q["rencontres"].get(cle,0)+duree
+
+
 def intimite(c):
     from . import besoins as B, objets_bord as OB
     couples=B._lire(c).get("couples",())
     if not couples:return
     places=sum(c.vaisseau.nombre(k) for k in ("alcove","cabine","chambre_commandant","couchette")) if c.mission else len(couples)
     if not places:return
+    q=c.vie.get("quarts") or {}
     for a,b in sorted(tuple(sorted(p)) for p in couples):
+        if q.get("jour_rencontres")==c.jour-1 and q.get("rencontres",{}).get("|".join((a,b)),0)<45:continue
         if not (apte(c,a) and apte(c,b) and PE.compatibles(c,a,b)):continue
         if places<=0 or min(temps_libre(c,a),temps_libre(c,b))<.75:continue
         if not (accord(c,a,b) and accord(c,b,a)):continue
