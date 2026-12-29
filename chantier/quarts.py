@@ -88,6 +88,15 @@ def activer(c):
     minute = c.vie["quarts"]["minute"]
     for nom in (c.capitaine["nom"], *c.equipage):
         SA.initialiser(c, nom, minute)
+    # La reprise explicite consomme les intentions historiques une seule fois.
+    # Retirer la liste avant les appels réentrants de horaire/activer ; les
+    # messages ordinaires portent ensuite leur propre réception différée.
+    for consigne in c.vie.pop("consignes_quart", []):
+        if consigne.get("auteur") == c.capitaine["nom"]:
+            for texte in V.appliquer_quarts(c, {"quarts_bord": consigne}):
+                c.noter(texte)
+        else:
+            c.vie.setdefault("consignes_quart_archivees", []).append(consigne)
     return c.vie["quarts"]
 
 # Un besoin pressant, dit simplement. Au travail ou au lit, on ne se lève que pour les premiers ; le reste attend d'être libre.

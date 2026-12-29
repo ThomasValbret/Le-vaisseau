@@ -383,7 +383,16 @@ def appliquer_quarts(c, effets):
     a, b = demande["noms"]
     if a not in c.equipage or b not in c.equipage:
         return ["La consigne de quart n'a pas été transmise : un destinataire n'est plus au rôle."]
-    gens = Q.activer(c)["gens"]
+    if not Q.actif(c):
+        # Le parcours historique par journées n'est pas une ouverture de
+        # passerelle. Garder l'intention, sans changer de pilote temporel ni
+        # créer un bord matériel lors d'une simple réponse narrative.
+        c.vie.setdefault("consignes_quart", []).append({
+            "noms": [a, b], "ensemble": bool(demande["ensemble"]),
+            "jour": c.jour, "auteur": c.capitaine["nom"],
+        })
+        return ["Consigne de quart enregistrée ; sa transmission attend la prise de service à la passerelle."]
+    gens = c.vie["quarts"]["gens"]
     quart_a, quart_b = gens[a]["quart"], gens[b]["quart"]
     ensemble = demande["ensemble"]
     if (quart_a == quart_b) == ensemble:
