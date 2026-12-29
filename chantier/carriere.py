@@ -1369,6 +1369,8 @@ class Carriere:
         if m.get("passagers"):
             self.decouvrir("personnalite")
         self.choisie = None
+        from . import hygiene as HY
+        HY.retour_escale(self)
         self.mission = {"contenu": m, "etape": -1, "duree": duree, "jours": 0, "plan": vol, **su}
         self.vie.pop("solaire", None)   # repartir dans la minute de l'arrivée gardait la route du voyage fini
         B3.faire_les_pleins(self)

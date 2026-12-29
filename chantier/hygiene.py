@@ -15,10 +15,10 @@ PROFILS = {
     "campylobacter": {"contact":.2,"aliment":1.,"eau":.5,"survie":.35},
     "e_coli_stec": {"contact":.8,"aliment":1.,"eau":.9,"survie":.75},
     "listeria": {"contact":.2,"aliment":1.,"survie":.85},
-    "shigella": {"contact":1.,"aliment":.7,"eau":1.,"survie":.6},
+    "shigella": {"contact":1.,"aliment":.7,"eau":1.,"survie":.6,"classe_contagion":"forte"},
     "vibrio_cholerae": {"contact":.15,"aliment":.4,"eau":1.,"survie":.55},
     "clostridium_perfringens": {"aliment":1.,"survie":.9},
-    "norovirus": {"contact":1.,"aliment":1.,"eau":.8,"survie":.9},
+    "norovirus": {"contact":1.,"aliment":1.,"eau":.8,"survie":.9,"classe_contagion":"forte"},
     "hepatite_a": {"contact":.8,"aliment":1.,"eau":1.,"survie":.85},
     "candida": {"contact":.1,"plaie":.6,"instrument":.7,"survie":.5},
     "aspergillus": {"air":.8,"plaie":.1,"survie":.9},
@@ -112,6 +112,27 @@ def pas(c, activites, minutes, *, eau=1.0):
         _air(c,activites)
         _sang(c,activites)
 
+def risque_exposition(agent,doses,eau,immunite):
+    """Probabilité de jeu en unités d’exposition fictives, pas un modèle de dose infectieuse réelle."""
+    categorie=profil(agent).get("classe_contagion","ordinaire")
+    sensibilite={"ordinaire":1.,"forte":12.}[categorie]
+    return 1-exp(-sensibilite*sum(v*(2-eau if k in ("contact","eau") else 1.) for k,v in doses.items())/18000*(2-immunite/1000))
+
+
+def retour_escale(c):
+    """Importation exceptionnelle après une escale vécue, pas de maladie créée en mer."""
+    if c.mission or not getattr(c,"quai",0) or not SA.presente(c):return
+    cle=(c.lieu,c.jour)
+    e=etat(c)
+    if e.get("derniere_importation") == list(cle):return
+    e["derniere_importation"]=list(cle)
+    # Probabilité narrative de rencontre avec une source extérieure, indépendante de la contagion à bord.
+    noms=[n for n in sorted(c.equipage) if (p:=SA.corps(c,n)) and not p["decede"] and not p.get("hors_bord") and not any(not i["resolue"] for i in p["infections"])]
+    if noms and tirage(c.graine,"exposition_exterieure",*cle)%1000==0:
+        n=noms[tirage(c.graine,"retour_escale",*cle)%len(noms)]
+        SA.infecter(c,n,"norovirus",SA.AGENTS["norovirus"]["charge_cas"],SA.corps(c,n)["minute"],source="exposition_escale")
+
+
 def journee(c, jour, eau=1.0):
     e = etat(c)
     if jour <= e["dernier_jour"]:
@@ -132,19 +153,20 @@ def journee(c, jour, eau=1.0):
             voies = e.get("doses_voies",{}).get(nom,{}).get(agent,{})
             # Un seul tirage pour toutes les voies du même agent ; attribution à la voie dominante.
             doses = dict(voies) or {"contact":dose_agent}
-            risque_agent = 1-exp(-sum(v*(2-eau if k in ("contact","eau") else 1.) for k,v in doses.items())/18000*(2-cap["immunite"]/1000))
+            risque_agent = risque_exposition(agent,doses,eau,cap["immunite"])
             if tirage(c.graine, "transmission", nom, agent, jour) % 1000000 < risque_agent*1000000:
                 voie = max(sorted(doses),key=doses.get)
-                SA.infecter(c, nom, agent, 30, p["minute"], source="transmission_"+voie)
+                SA.infecter(c, nom, agent, SA.AGENTS[agent].get("charge_cas",30), p["minute"], source="transmission_"+voie)
     # Ne rapporter que les signes publics de maladie, jamais l'agent caché.
     signalements = e.setdefault("signalements", {})
     for nom in sorted(e["contacts"]):
         p = SA.corps(c, nom)
         if not p or p.get("decede") or p.get("hors_bord"):
             continue
-        malade = SA.signes(c, nom)["fievre"]
+        signes=SA.signes(c,nom)
+        malade = signes["fievre"] or bool(set(signes["symptomes"]) & {"vomissements","diarrhee","diarrhee_aqueuse","diarrhee_sanglante","dehydratation"})
         if malade and not signalements.get(nom) and hasattr(c, "noter"):
-            c.noter(f"{nom} est malade : de la fièvre est constatée.")
+            c.noter(f"{nom} présente des signes de maladie.")
         signalements[nom] = malade
     e["contacts"].clear()
     e.pop("agents_contacts", None)

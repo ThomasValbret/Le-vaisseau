@@ -1533,7 +1533,7 @@ AGENTS.update({
     "norovirus": {
         "croissance": 0.0011, "traitement": None, "classe": "virus",
         "incubation": 12 * 60, "symptomes": ((40, "vomissements"), (120, "diarrhee"), (300, "dehydratation")),
-        "reponse_jours": 1.5, "inflammation_systemique": .12, "perte_hydrique": .6,
+        "reponse_jours": 1.5, "inflammation_systemique": .12, "perte_hydrique": .6, "charge_cas": 250,
     },
     "hepatite_a": {
         "croissance": 0.0004, "traitement": None, "classe": "virus",

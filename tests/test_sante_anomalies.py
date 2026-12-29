@@ -40,6 +40,11 @@ class Anomalies(unittest.TestCase):
         for d in range(14):
             SOM.rattraper(p,360+d*1440,360+(d+1)*1440,heures=SOM.duree_planifiee(p,8.,libre=True))
         self.assertLess(p["sommeil"]["dette"],2.)
+    def test_contagiosite_distincte_de_gravite(self):
+        doses={"contact":500.}
+        self.assertGreater(H.risque_exposition("norovirus",doses,1.,1000),H.risque_exposition("bacterie",doses,1.,1000))
+        self.assertEqual(H.risque_exposition("norovirus",{},1.,1000),0.)
+        self.assertLess(S.AGENTS["norovirus"]["inflammation_systemique"],1.)
     def test_selection_initiale(self):
         c=SimpleNamespace(graine="audit-selection")
         n=2000
