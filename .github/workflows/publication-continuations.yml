@@ -1,0 +1,87 @@
+name: Publication vérifiée des continuations spatiales
+on:
+  push:
+    branches: [codex/outillage-continuations-20261229]
+permissions:
+  contents: write
+jobs:
+  publication:
+    if: github.repository == 'ThomasValbret/Le-vaisseau'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Vérifier le transfert et appliquer le lot sur sa base exacte
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import base64, hashlib, lzma
+          from pathlib import Path
+          data = ''.join(Path(f'.github/patches/continuations.{i}.b64').read_text().strip() for i in range(1, 5))
+          patch = lzma.decompress(base64.b64decode(data, validate=True))
+          assert len(patch) == 76130
+          assert hashlib.sha256(patch).hexdigest() == 'a816bf6f3c790c789ca83f09f299d950dd661c40abe9c17459a872685a976c56'
+          Path('/tmp/continuations.patch').write_bytes(patch)
+          PY
+          git switch --detach 1b85ac87b7baba27ebaffe8cb2cce202321a75c1
+          test "$(git rev-parse HEAD^{tree})" = '3e1d5b16981aa97aabe585052da0dba47e648a7f'
+          git apply --unidiff-zero --check /tmp/continuations.patch
+          git apply --unidiff-zero --index /tmp/continuations.patch
+          test "$(git write-tree)" = '360cc9d707466e25e1982ebb609331bfee77c3cb'
+          test "$(git diff --cached --name-only | wc -l)" = 21
+          git diff --cached --check
+      - name: Installer et vérifier les vrais widgets Qt
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libfontconfig1 libdbus-1-3 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0
+          python -m pip install -r requirements-desktop.txt
+          python -c 'from PySide6.QtWidgets import QApplication; a = QApplication([]); print("Qt opérationnel")'
+      - name: Vérifier les continuations, la reprise et les dépendances
+        run: |
+          set -euo pipefail
+          python -m compileall -q chantier vaisseau outils tests
+          node --check vaisseau/jeu.js
+          node --check vaisseau/rendu.js
+          python - <<'PY' 2>&1 | tee /tmp/preuves-continuations.log
+          import json, unittest
+          from pathlib import Path
+          noms = ['tests.test_continuations_spatiales', 'tests.test_continuations_spatiales_qt', 'tests.test_dependances_carriere', 'tests.test_inventaire_carriere', 'tests.test_univers_desktop']
+          r = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromNames(noms))
+          preuve = {'base': '1b85ac87b7baba27ebaffe8cb2cce202321a75c1', 'arbre': '360cc9d707466e25e1982ebb609331bfee77c3cb', 'tests': r.testsRun, 'echecs': len(r.failures), 'erreurs': len(r.errors), 'ignores': len(r.skipped), 'succes': r.wasSuccessful(), 'selection': noms}
+          Path('/tmp/validation-continuations.json').write_text(json.dumps(preuve, ensure_ascii=False, indent=2) + '\n')
+          if not r.wasSuccessful() or r.skipped or r.testsRun != 32:
+              raise SystemExit(1)
+          PY
+          python -m outils.inventaire_carriere --markdown /tmp/inventaire.md --json /tmp/inventaire-carriere.json
+          cmp /tmp/inventaire.md docs/integration-carriere/inventaire.md
+          git diff --exit-code
+          test "$(git write-tree)" = '360cc9d707466e25e1982ebb609331bfee77c3cb'
+      - name: Publier seulement la nouvelle branche de proposition
+        run: |
+          set -euo pipefail
+          target='codex/continuations-spatiales-20261229'
+          test -z "$(git ls-remote --heads origin refs/heads/$target)"
+          git config user.name Codex
+          git config user.email codex@users.noreply.github.com
+          git commit -m 'Continuités spatiales : suites explicites et sauvegarde active du monde existant'
+          test "$(git rev-parse HEAD^{tree})" = '360cc9d707466e25e1982ebb609331bfee77c3cb'
+          test "$(git rev-parse HEAD^)" = '1b85ac87b7baba27ebaffe8cb2cce202321a75c1'
+          git push origin "HEAD:refs/heads/$target"
+          echo "COMMIT_PUBLIE=$(git rev-parse HEAD)"
+          echo "ARBRE_PUBLIE=$(git rev-parse HEAD^{tree})"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: validation-continuations-spatiales
+          path: |
+            /tmp/validation-continuations.json
+            /tmp/preuves-continuations.log
+            /tmp/inventaire-carriere.json
+          retention-days: 7
