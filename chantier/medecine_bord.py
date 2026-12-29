@@ -33,13 +33,17 @@ def _appareils(c, type_, nom=None):
                   and (personne is None or _distance(tuple(personne["case"]),tuple(case)) <= 1))
 
 
+MODES_ANALYSE = ("groupage","antibiogramme","bilan_organes")
+
+
 def _libre(c, uid, nom):
     prise = c.vie.get("medical_appareils", {}).get(uid)
     if not prise or prise["patient"] == nom:
         return True
     p = SA.corps(c, prise["patient"])
     return not p or p["decede"] or p.get("hors_bord") or (
-        prise["mode"] != "respiratoire" and prise["jusqua"] <= p["minute"])
+        prise["mode"] != "respiratoire" and prise["mode"] not in MODES_ANALYSE
+        and not prise.get("procedure") and prise["jusqua"] <= p["minute"])
 
 
 def disponible(c, type_, nom=None):
@@ -54,11 +58,11 @@ def reserver(c, type_, nom, duree, *, mode="examen", effet=0):
     prises = c.vie.get("medical_appareils", {})
     deja = next((uid for uid in candidats if prises.get(uid, {}).get("patient") == nom
                  and prises[uid]["mode"] == mode), None)
-    if deja and (prises[deja].get("procedure") or prises[deja]["mode"] in ("respiratoire","groupage")):
+    if deja and (prises[deja].get("procedure") or prises[deja]["mode"] in ("respiratoire",*MODES_ANALYSE)):
         return deja  # une visite ne réinitialise pas une procédure en cours
     def admissible(u):
         prise=prises.get(u,{})
-        if prise.get("patient")==nom and (prise.get("procedure") or prise.get("mode") in ("respiratoire","groupage")):
+        if prise.get("patient")==nom and (prise.get("procedure") or prise.get("mode") in ("respiratoire",*MODES_ANALYSE)):
             return False
         return _libre(c,u,nom)
     uid = deja or next((u for u in candidats if admissible(u)), None)
@@ -193,6 +197,20 @@ def actualiser(c, minutes=1):
         if valide and prise["mode"]=="groupage" and p["minute"]>=prise["jusqua"]:
             if p.get("groupe_sanguin") in HEM.POCHES.values():
                 p.setdefault("suivi_medical",{})["groupe_confirme"]={"groupe":p["groupe_sanguin"],"minute":p["minute"]}
+            prises.pop(uid,None)
+            continue
+        if valide and prise["mode"] in ("antibiogramme","bilan_organes") and p["minute"]>=prise["jusqua"]:
+            echantillon=prise.get("echantillon")
+            if echantillon is not None:
+                if prise["mode"]=="antibiogramme":
+                    resultat=IM.enregistrer_antibiogramme(p,echantillon["cible"],echantillon["action"],echantillon["sensibilite"],p["minute"])
+                    resultat["prelevement"]=echantillon["minute"]
+                else:
+                    p.setdefault("suivi_medical",{})["bilan_organes"]={**echantillon,"resultat_minute":p["minute"]}
+                    p["journal"].append({"type":"bilan_organes","minute":p["minute"]})
+                suivi=p.setdefault("suivi_medical",{})
+                plan=suivi.get("plan_soins")
+                if plan is not None:plan["prochain_controle"]=min(plan["prochain_controle"],p["minute"])
             prises.pop(uid,None)
             continue
         if not valide or (not ventilation and p["minute"] >= prise["jusqua"]):
@@ -339,6 +357,15 @@ def traiter(c, nom, qualite, lit, medicament, *, doses=None, soignant=None):
     if lit and SA._respiration(p,sans_assistance=True)<650 and not SA._actif(p.get("supports",{}).get("respiratoire"),minute):
         if procedure(c,"ventilation_medicale",nom,soignant,"installation_respiratoire",qualite):
             return actes+["ventilation en installation"]
+    # Une hémorragie interne identifiée et opérable doit être maîtrisée.
+    # Éviter la répétition de transfusions qui mobilisent indéfiniment le bloc.
+    if lit and qualite>=500:
+        lesions=sorted((l for l in p["lesions"] if not l["chirurgie"]
+                        and p["diagnostics"].get(l["id"],{}).get("confirme")
+                        and SA._debits(p,l)[1]>.05),
+                       key=lambda l:(-SA._debits(p,l)[1],l["id"]))
+        if lesions and procedure(c,"bloc_medical",nom,soignant,"chirurgie",qualite,lesions[0]["id"]):
+            return actes+["chirurgie programmee"]
     if lit and qualite>=500 and debut_transfusion(c,nom,soignant,doses,qualite):
         return actes+["transfusion en preparation"]
     for fiche in p["infections"]:
@@ -351,9 +378,6 @@ def traiter(c, nom, qualite, lit, medicament, *, doses=None, soignant=None):
     for fiche in p["lesions"]:
         if not p["diagnostics"].get(fiche["id"], {}).get("confirme"):
             continue
-        if lit and not fiche["chirurgie"] and SA._debits(p,fiche)[1] > .05 and qualite >= 500:
-            if procedure(c,"bloc_medical",nom,soignant,"chirurgie",qualite,fiche["id"]):
-                actes.append("chirurgie programmee")
         if "os" in fiche["tissus"] and not fiche["immobilise"] and fiche["tissus"]["os"]["vivant"] > 0:
             if SA.traiter(c, nom, fiche["id"], "immobilisation", minute, effet=qualite)["applique"]:
                 actes.append("immobilisation")
@@ -637,3 +661,66 @@ def plan_soins(c,nom,observation):
     return {"prochain_controle":p["minute"]+controle,
             "precautions_contact":orientation["precautions_contact"],
             "reevaluer_evacuation":orientation["recontrole_urgent"] and not disponible(c,"bloc_medical",nom) and not disponible(c,"ventilation_medicale",nom)}
+
+def demander_antibiogramme(c,nom):
+    """Prélèvement fictif sur un épisode identifié, analyse différée.
+    Le médecin peut traiter empiriquement pendant le délai. Pas de lecture
+    de la sensibilité réelle en dehors de l'analyseur réservé.
+    """
+    p=SA.corps(c,nom)
+    if not p or p["decede"] or p.get("hors_bord"):return None
+    mesures=p.get("suivi_medical",{}).get("antibiogrammes",{})
+    for i in sorted(p["infections"],key=lambda i:i["id"]):
+        if i["resolue"] or SA.AGENTS[i["agent"]].get("traitement")!="antibiotique":continue
+        if not p["diagnostics"].get(i["id"],{}).get("confirme"):continue
+        ancien=mesures.get(i["id"])
+        # Un résultat ancien n'est pas réactualisé en silence. Refaire une
+        # analyse si l'épisode reste présent après un nouveau traitement.
+        if ancien:
+            dernier=ancien.get("prelevement",ancien["minute"])
+            nouveau=any(j.get("type")=="traitement" and j.get("cible")==i["id"]
+                        and j.get("action")=="antibiotique" and j.get("applique")
+                        and j["minute"]>dernier for j in p["journal"])
+            if not nouveau or p["minute"]-ancien["minute"]<1440:continue
+        uid=reserver(c,"analyse_medicale",nom,60,mode="antibiogramme")
+        if not uid:return None
+        prise=c.vie["medical_appareils"][uid]
+        prise.setdefault("echantillon",{"cible":i["id"],"action":"antibiotique",
+                         "sensibilite":IM.sensibilite(i,"antibiotique"),"minute":p["minute"]})
+        return uid
+    return None
+
+def demander_bilan_organes(c,nom,observation):
+    """Indices de jeu mesurés après un examen motivé, pas des unités cliniques."""
+    p=SA.corps(c,nom)
+    if not p or p["decede"] or p.get("hors_bord"):return None
+    if not orientation_clinique(observation)["hypotheses"]:return None
+    ancien=p.get("suivi_medical",{}).get("bilan_organes",{})
+    if ancien and p["minute"]-ancien["minute"]<360:return None
+    uid=reserver(c,"analyse_medicale",nom,30,mode="bilan_organes")
+    if not uid:return None
+    prise=c.vie["medical_appareils"][uid]
+    if "echantillon" not in prise:
+        ctx=SA._effets_contexte(p)
+        prise["echantillon"]={"minute":p["minute"],
+            "indices":{"rein":round(1000*ctx["clairance_renale"]),
+                       "foie":round(1000*ctx["clairance_hepatique"]),
+                       "globules":round(1000*p.get("masse_erythrocytaire",p["sang_ml"]/p["sang_total_ml"])),
+                       "charge_acide":round(1000*p.get("charge_acide",0.))}}
+    return uid
+
+def resultats_labo(p):
+    """Copies textuelles de mesures acquises, à filtrer via la politique médicale."""
+    suivi=p.get("suivi_medical",{})
+    textes=[]
+    for identifiant,m in sorted(suivi.get("antibiogrammes",{}).items()):
+        # Le résultat reste lié à l'épisode qui a effectivement été identifié.
+        d=p["diagnostics"].get(identifiant,{})
+        if d.get("confirme"):
+            agent=(d.get("details") or {}).get("agent","agent identifié")
+            textes.append(f"Antibiogramme {agent} : {m['categorie']} (minute {m['minute']}).")
+    b=suivi.get("bilan_organes")
+    if b:
+        indices=", ".join(f"{k} {v}/1000" for k,v in sorted(b["indices"].items()))
+        textes.append(f"Bilan biologique (indices de jeu, minute {b['resultat_minute']}) : {indices}.")
+    return textes

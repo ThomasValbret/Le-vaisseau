@@ -40,8 +40,28 @@ def effet(t):
 def actif_metabolique(t):
     return bool(t and (t.get("concentration",0)>1e-6 or t.get("reservoir",0)>1e-6))
 
+def concentrations(p):
+    """Exposition systémique cumulée des fiches de traitements existantes.
+    Une même fiche référencée deux fois n'est jamais comptée deux fois.
+    """
+    total={}
+    vus=set()
+    for t in (p.get("analgesie"),*(i.get("traitement") for i in p.get("infections",()))):
+        if not t or t.get("type") not in PROFILS or id(t) in vus:continue
+        vus.add(id(t))
+        action=t["type"]
+        total[action]=total.get(action,0.)+max(0.,t.get("concentration",0.))
+    return total
+
 def effets(p):
-    # Le kit antalgique n'est pas assimilé à une molécule réelle : excès
-    # abstrait et borné. Les intoxications précises restent dans expositions.
-    exc=max(0.,p.get("analgesie",{}).get("concentration",0.)-1.2)
-    return {"conscience":max(.6,1-.10*exc),"digestion":max(.6,1-.08*exc)}
+    # Indices de jeu fictifs : retentissement d'une exposition excessive,
+    # non interactions ou doses de médicaments réels.
+    c=concentrations(p)
+    exc=max(0.,c.get("analgesie",0.)-1.2)
+    antimicrobiens=sum(c.get(k,0.) for k in ("antibiotique","antiviral","antifongique"))
+    surcharge=max(0.,antimicrobiens-1.5)
+    combine=max(0.,sum(c.values())-2.5)
+    return {"conscience":max(.6,1-.10*exc-.03*combine),
+            "digestion":max(.6,1-.08*exc-.08*surcharge),
+            "clairance_renale":max(.7,1-.04*surcharge),
+            "clairance_hepatique":max(.7,1-.04*combine)}

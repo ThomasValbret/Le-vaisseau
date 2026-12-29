@@ -155,3 +155,74 @@ class P1(unittest.TestCase):
         self.assertIsNone(INF.cabine_precautions(c,plan,"A"))
         plan.piece[(1,0)]=1;plan.chemin=lambda *a:None
         self.assertIsNone(INF.cabine_precautions(c,plan,"A"))
+
+    def test_antibiogramme_snapshot_et_panne(self):
+        from tests.test_sante_procedures import bord
+        c=bord();p=S.corps(c,"A")
+        i=S.infecter(c,"A","bacterie",100,0)
+        self.assertIsNone(MB.demander_antibiogramme(c,"A"))
+        c.vaisseau.tuiles=lambda:[((0,0),{"type":"analyse_medicale","etat":1000})]
+        self.assertIsNone(MB.demander_antibiogramme(c,"A"))
+        S.diagnostiquer(c,"A",i["id"],0,competence=1000,materiel=1000)
+        i["resistances"]["antibiotique"]=.9
+        uid=MB.demander_antibiogramme(c,"A")
+        self.assertIsNotNone(uid)
+        self.assertFalse(MB.resultats_labo(p))
+        i["resistances"]["antibiotique"]=.01
+        p["minute"]=30
+        self.assertEqual(MB.demander_antibiogramme(c,"A"),uid)
+        self.assertIsNone(MB.reserver(c,"analyse_medicale","A",15))
+        MB.actualiser(c)
+        self.assertFalse(MB.resultats_labo(p))
+        p["minute"]=60;MB.actualiser(c)
+        mesure=p["suivi_medical"]["antibiogrammes"][i["id"]]
+        self.assertEqual(mesure["categorie"],"résistant")
+        self.assertEqual(mesure["prelevement"],0)
+        self.assertFalse(IM.indication_antimicrobienne(p,i,S.AGENTS[i["agent"]]))
+        # Le prochain prélèvement n'est pas magiquement terminé après une panne.
+        p["suivi_medical"]["antibiogrammes"]={}
+        self.assertIsNotNone(MB.demander_antibiogramme(c,"A"))
+        c.vaisseau.tuiles=lambda:[]
+        p["minute"]=120;MB.actualiser(c)
+        self.assertFalse(p["suivi_medical"]["antibiogrammes"])
+
+    def test_bilan_organes_mesure_differee_confidentielle(self):
+        from tests.test_sante_procedures import bord
+        from chantier import infirmerie as INF
+        c=bord();p=S.corps(c,"A");c.capitaine={"nom":"M"}
+        c.vaisseau.tuiles=lambda:[((0,0),{"type":"analyse_medicale","etat":1000})]
+        self.assertIsNone(MB.demander_bilan_organes(c,"A",{"etat":"conscient"}))
+        p["masse_erythrocytaire"]=.65
+        self.assertIsNotNone(MB.demander_bilan_organes(c,"A",{"etat":"conscient","paleur":True}))
+        self.assertFalse(MB.resultats_labo(p))
+        p["masse_erythrocytaire"]=.9
+        p["minute"]=30;MB.actualiser(c)
+        self.assertEqual(p["suivi_medical"]["bilan_organes"]["indices"]["globules"],650)
+        self.assertIsNone(INF.diagnostics(c,"A"))
+        from unittest.mock import patch
+        with patch.object(S,"_acces_diagnostics",return_value=True):
+            self.assertIn("globules 650/1000",INF.diagnostics(c,"A")[0])
+
+    def test_exposition_cumulee_et_neutralite(self):
+        c,p=self.bord()
+        self.assertTrue(all(v==1. for v in PK.effets(p).values()))
+        i=S.infecter(c,"A","bacterie",100,0)
+        i["traitement"]={"type":"antibiotique","concentration":1.}
+        j=S.infecter(c,"A","champignon",100,0)
+        j["traitement"]={"type":"antifongique","concentration":1.}
+        self.assertEqual(PK.concentrations(p),{"antibiotique":1.,"antifongique":1.})
+        self.assertLess(PK.effets(p)["digestion"],1.)
+        self.assertLess(PK.effets(p)["clairance_renale"],1.)
+
+    def test_urgence_hemorragie_avant_transfusion(self):
+        from tests.test_sante_procedures import bord
+        from chantier import objets_bord as OB
+        c=bord();p=S.corps(c,"A")
+        l=S.traumatisme(c,"A","abdomen","tranchant",800,"organe",0)
+        S.diagnostiquer(c,"A",l["id"],0,competence=1000,materiel=1000)
+        p["groupe_sanguin"]="A+";p["sang_ml"]*=.65
+        p["suivi_medical"]={"groupe_confirme":{"groupe":"A+","minute":0}}
+        OB.poser(c,"sang_a_pos",1,(0,0))
+        actes=MB.traiter(c,"A",800,True,True,soignant="M")
+        self.assertIn("chirurgie programmee",actes)
+        self.assertEqual(OB.nombre(c,"sang_a_pos"),1)

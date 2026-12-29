@@ -267,6 +267,8 @@ def examiner(c, nom, patient, minute=None):
                 SA.diagnostiquer(c, patient, fiche["id"], minute, competence=min(1000, competence), materiel=MB.examen(c, fiche["categorie"], lit, patient))
     if f["specialite"]=="medecine" and competence>=500:
         MB.demander_groupage(c,patient)
+        MB.demander_antibiogramme(c,patient)
+        MB.demander_bilan_organes(c,patient,observation(c,patient))
 
 
 def diagnostics(c, nom):
@@ -276,10 +278,11 @@ def diagnostics(c, nom):
         return []
     from . import familles as FAM
     obstetrique=FAM.diagnostic(c,nom)
-    if not corps["diagnostics"] and not obstetrique:return []
+    labo=MB.resultats_labo(corps)
+    if not corps["diagnostics"] and not obstetrique and not labo:return []
     if nom != c.capitaine["nom"] and not SA._acces_diagnostics(c, nom, "commandement", int(corps["minute"])):
         return None
-    r = list(obstetrique)
+    r = list(obstetrique)+labo
     for d in corps["diagnostics"].values():
         x = d.get("details")
         if not x:
