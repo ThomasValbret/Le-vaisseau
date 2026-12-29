@@ -206,6 +206,8 @@ class ABord(unittest.TestCase):
         Q.activer(c)
         B3.ouvrir(c)
         c.vie["quarts"].setdefault("atelier", {"plans": {}, "drones": []})["drones"] = [atelier.modele(k).exporter() for k in ("eclaireur", "chasseur")]
+        from .aide import tenir_pupitre
+        tenir_pupitre(c, "drones")
         b = Combat3D(PartieHybride(c), "chasseur")
         b.modes = dict.fromkeys(b.modes, "capitaine")
         self.assertEqual(len(b.flotte), 2)

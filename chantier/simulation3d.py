@@ -233,7 +233,10 @@ class Simulation3D:
     def pression_totale(self,c):
         return self.p(c)+self.vapeur.get(c,0.)*HU.R_VAPEUR*(self.temperature_air.get(c,20.)+273.15)/VOLUME
     def respirable(self,c):return _respirable(self.gaz.get(c,ZERO))
-    def _vivants(self):return [(n,g,self.vies[n]) for n,g in sorted(self.plan.gens.items()) if self.vies[n].sante>0]
+    def _vivants(self):
+        vivants = self.vivants_carriere() if hasattr(self, "vivants_carriere") else None
+        return [(n,g,self.vies[n]) for n,g in sorted(self.plan.gens.items())
+                if (n in vivants if vivants is not None else self.vies[n].sante>0)]
 
     def _uid(self):
         uid=f"eq-{self.suite}"

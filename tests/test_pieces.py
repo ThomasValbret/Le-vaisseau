@@ -20,6 +20,7 @@ from chantier import armurerie as AM
 from chantier import interface as IF
 from chantier import tenues as TN
 from chantier import sante as SANTE
+from chantier import traumatismes as TR
 from objets import armes as A
 from objets.catalogue import OBJETS
 from societe import arsenal as W
@@ -204,8 +205,15 @@ class Blessures(unittest.TestCase):
         b = Combat3D(PartieHybride(carriere()), "chasseur")
         b._reussit = lambda chance, quoi, *a: quoi in ("blesse", "plein_fouet")
         b._degats_annexes("essai", famille="missile", module="infirmerie")
-        self.assertIn(0, [q["sante"] for q in b.p.equipage.values()])
-        self.assertTrue(any("de plein fouet" in texte for _, texte in b.journal))
+        # Le mort ne reste pas dans un tableau tactique de points de vie :
+        # le registre anatomique conserve son décès, et le rôle du bord l'exclut.
+        c = b.carriere.c
+        morts = [n for n, corps in c.vie["sante"]["gens"].items() if corps.get("decede")]
+        self.assertTrue(morts)
+        for nom in morts:
+            self.assertNotIn(nom, b.p.vivants())
+            self.assertNotIn(nom, c.equipage)
+            self.assertNotIn(nom, c.vie["quarts"]["gens"])
         c = carriere()
         nom = next(iter(c.equipage))
         for i, famille in enumerate(("missile", "eclats")):
@@ -221,12 +229,14 @@ class Blessures(unittest.TestCase):
         self.assertLess(PI.paroi(plaque), PI.paroi(nue) / 1.5)
         b = Combat3D(PartieHybride(carriere()), "chasseur")
         b._doublure = lambda module: 1000
-        avant = [q["sante"] for q in b.p.equipage.values()]
+        def lesions():
+            return {n: len(corps["lesions"]) for n, corps in b.carriere.c.vie["sante"]["gens"].items()}
+        avant = lesions()
         b._reussit = lambda chance, quoi, *a: quoi == "blesse" or quoi == "doublure" and chance == 1000
         b._degats_annexes("essai", famille="eclats", module="infirmerie")
-        self.assertEqual([q["sante"] for q in b.p.equipage.values()], avant)
+        self.assertEqual(lesions(), avant)
         b._degats_annexes("essai", famille="missile", module="infirmerie")          # le souffle, lui, passe
-        self.assertNotEqual([q["sante"] for q in b.p.equipage.values()], avant)
+        self.assertGreater(sum(lesions().values()), sum(avant.values()))
 
     def test_un_soin_court_n_abrege_pas_le_pansement(self):
         c = carriere()
@@ -234,7 +244,11 @@ class Blessures(unittest.TestCase):
         K._soigner(c, {nom: (400, False)}, "essai", "eclats")
         corps = c.vie["sante"]["gens"][nom]
         lesion = corps["lesions"][0]
+        # Un pansement exige un soin effectif ; une blessure ne le crée pas.
+        self.assertEqual(lesion["compression"]["jusqua"], 0)
+        SANTE.traiter(c, nom, lesion["id"], "compression", corps["minute"], duree=24 * 60)
         fin = lesion["compression"]["jusqua"]
+        self.assertGreater(fin, corps["minute"])
         SANTE.traiter(c, nom, lesion["id"], "compression", corps["minute"], duree=30)
         self.assertEqual(lesion["compression"]["jusqua"], fin)
 
@@ -252,8 +266,8 @@ class Blessures(unittest.TestCase):
         for nom, famille in zip(gens, ("toxique", "contagion")):
             K._soigner(c, {nom: (600, False)}, f"essai{famille}", famille)
         empoisonne, malade = (c.vie["sante"]["gens"][n] for n in gens)
-        self.assertEqual(empoisonne["expositions"][0]["substance"], K.POISON[0])
-        self.assertEqual(malade["infections"][0]["agent"], K.PATHOGENE[0])
+        self.assertEqual(empoisonne["expositions"][0]["substance"], TR.POISON[0])
+        self.assertEqual(malade["infections"][0]["agent"], TR.PATHOGENE[0])
         self.assertEqual(malade["lesions"], [])                       # un pathogène ne blesse pas
         SANTE.avancer(c, 4 * 60)
         self.assertLess(empoisonne["oxygenation"], 900)

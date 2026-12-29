@@ -48,6 +48,7 @@ def dictionnaire(s, monde, coque, etape):
     # Le magasin range les antimissiles ; les tubes des coques sans magasin ne comptent que s'il porte vraiment un lanceur.
     tubes = b["tubes"] if arme["lanceurs"] else 0
     missiles, contre = N.missiles(coque, v) if tubes else 0, v.somme("antimissiles") if arme["antimissiles"] else 0
+    contre = max(0, min(contre, coque.get("munitions", {}).get("antimissiles", contre)))
     hardi = coque["metier"] in ("patrouille", "rodeur")
     crocs = 18 * tubes + 14 * len(b["montures"])
     parois = [t for _, t in v.tuiles() if t["type"] == "coque"]

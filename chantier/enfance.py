@@ -163,6 +163,7 @@ def pas(c,plan,minute,*,alerte=False):
     for n,e in sorted(F.presents(c).items()):
         p=SA.corps(c,n)
         if not p or p["decede"]:continue
+        e["jour_presence_quarts"]=c.jour
         a=F.age(c,e);e["stade"]=profil_age(a)
         if e.get("case") is None:continue
         ici=tuple(e["case"]);vol=_volume(c,ici)

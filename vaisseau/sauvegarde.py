@@ -6,14 +6,13 @@ from pathlib import Path
 from chantier.interventions import exposer
 from chantier import munitions as MU
 from chantier.personnes import au_combat
+from chantier.operateurs import METIERS, PROFANE
 
 from .moteur import Partie, clamp
 
 # Tuile dont l'état moyen donne celui d'un module du combat. Le réacteur à fission tient la place du réacteur à fusion.
 TUILE_DU_MODULE = {"reacteur": "reacteur", "vie": "recycleur", "passerelle": "pilotage", "com": "transmissions", "infirmerie": "medical"}
 EQUIVALENTS = {"reacteur": ("reacteur", "reacteur_fission")}
-METIERS = {"signal": ("transmissions", "piratage", "armement"), "pilotage": ("navigation",), "soin": ("medecine",)}
-PROFANE = 150        # compétence hors de son métier
 EN_MARCHE = 300      # sous cet état, une tuile ne sert plus, comme au chantier
 DRONE = 500          # état d'un hangar que représente chacun de ses deux drones
 
@@ -94,7 +93,7 @@ def est_du_module(type_, module):
     return type_ in EQUIVALENTS.get(k, (k,))
 
 
-def equiper(d, fichier="partie"):
+def equiper(d, fichier="partie", *, exercice=True):
     """(partie, options de Combat, résumé) pour s'exercer avec un vaisseau sauvegardé."""
     lu = verifier(d, fichier)
     tuiles = lu["plan"]["tuiles"]
@@ -109,23 +108,25 @@ def equiper(d, fichier="partie"):
     def nombre(type_):
         return sum(t["type"] == type_ and t["etat"] >= EN_MARCHE for t in tuiles)
 
-    p = Partie(d.get("graine", "exercice"))
-    for module in TUILE_DU_MODULE:
-        etats = [t["etat"] for t in tuiles if est_du_module(t["type"], module)]
-        p.modules[module] = sum(etats) // len(etats) if etats else 0
-    try:
-        fatigue = clamp(int(10 * d.get("vie", {}).get("fatigue", 20)))
-        modele = p.equipage[1]
-        p.equipage = {}
-        for uid, (nom, q) in enumerate(d["equipage"].items(), 1):
-            metier, talent = q["specialite"], clamp(int(q["competence"]))
-            p.equipage[uid] = {**modele, "nom": nom, "role": metier, "fatigue": fatigue, "confiance": clamp(int(q.get("confiance", 550))),
-                               "competences": {"technique": clamp(au_combat(q, "technique", int(q["technique"]))),
-                                               **{k: clamp(au_combat(q, k, talent if metier in m else PROFANE)) for k, m in METIERS.items()}}}
-    except (KeyError, TypeError, ValueError, AttributeError) as e:
-        raise SauvegardeIllisible(f"{fichier} : équipage illisible.") from e
-    p.ordres = {uid: ("repos", None, False) for uid in p.equipage}
-    p.liens = {(a, b): 500 for a in p.equipage for b in p.equipage if a != b}
+    p = None
+    if exercice:
+        p = Partie(d.get("graine", "exercice"))
+        for module in TUILE_DU_MODULE:
+            etats = [t["etat"] for t in tuiles if est_du_module(t["type"], module)]
+            p.modules[module] = sum(etats) // len(etats) if etats else 0
+        try:
+            fatigue = clamp(int(10 * d.get("vie", {}).get("fatigue", 20)))
+            modele = p.equipage[1]
+            p.equipage = {}
+            for uid, (nom, q) in enumerate(d["equipage"].items(), 1):
+                metier, talent = q["specialite"], clamp(int(q["competence"]))
+                p.equipage[uid] = {**modele, "nom": nom, "role": metier, "fatigue": fatigue, "confiance": clamp(int(q.get("confiance", 550))),
+                                   "competences": {"technique": clamp(au_combat(q, "technique", int(q["technique"]))),
+                                                   **{k: clamp(au_combat(q, k, talent if metier in m else PROFANE)) for k, m in METIERS.items()}}}
+        except (KeyError, TypeError, ValueError, AttributeError) as e:
+            raise SauvegardeIllisible(f"{fichier} : équipage illisible.") from e
+        p.ordres = {uid: ("repos", None, False) for uid in p.equipage}
+        p.liens = {(a, b): 500 for a in p.equipage for b in p.equipage if a != b}
     postes = d.get("postes", {})
     cyber = "equipe_rouge" if postes.get("equipe_rouge") and nombre("baie_intrusion") else "hacker" if postes.get("hacker") or postes.get("equipe_rouge") else "aucun"
     muet = tir_muet(tuiles)   # personne ne peut plus ordonner le tir
@@ -135,7 +136,7 @@ def equiper(d, fichier="partie"):
     if (((d.get("vie") or {}).get("quarts") or {}).get("atelier") or {}).get("drones"):
         from .escadrille import embarques
         options["drones"] = len(embarques(d))
-    resume = [f"{len(p.equipage)} personnes", f"{options['drones']} drones" if options["drones"] else "aucun drone (il faut un hangar)",
+    resume = [f"{len(lu['equipage'])} personnes", f"{options['drones']} drones" if options["drones"] else "aucun drone (il faut un hangar)",
               f"{options['missiles']} missiles", f"{options['antimissiles']} antimissiles", f"tourelles : {options['tourelles']}", "bouclier magnétique" if options["bouclier"] else "pas de bouclier",
               {"aucun": "aucun hacker", "hacker": "un hacker", "equipe_rouge": "une équipe rouge"}[cyber]]
     return p, options, {"nom": lu["nom"], "resume": ", ".join(resume)}

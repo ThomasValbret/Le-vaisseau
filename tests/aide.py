@@ -92,3 +92,15 @@ IONIQUES = """\
 .....................
 .....................
 """
+
+
+def tenir_pupitre(c, pupitre):
+    """Prépare un scénario physique de test, sans téléporter un opérateur."""
+    from chantier import branle_bas as BR, quarts as Q
+    if not BR.etat(c):
+        BR.sonner(c)
+    for _ in range(20):
+        if pupitre in BR.occupants(c):
+            return BR.occupants(c)[pupitre]
+        Q.avancer(c, 1)
+    raise AssertionError(f"Personne n'a rejoint le pupitre {pupitre}.")

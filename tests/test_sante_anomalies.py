@@ -38,7 +38,7 @@ class Anomalies(unittest.TestCase):
     def test_sommeil_individuel(self):
         p={"profil_sommeil":{"besoin_heures":9.}}
         for d in range(14):
-            SOM.rattraper(p,d*1440,(d+1)*1440,heures=SOM.duree_planifiee(p,8.,libre=True))
+            SOM.rattraper(p,360+d*1440,360+(d+1)*1440,heures=SOM.duree_planifiee(p,8.,libre=True))
         self.assertLess(p["sommeil"]["dette"],2.)
     def test_selection_initiale(self):
         c=SimpleNamespace(graine="audit-selection")

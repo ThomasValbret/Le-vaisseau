@@ -25,7 +25,7 @@ from .scenarios import liste as liste_scenarios
 from .desktop_3d import Atelier3D
 from .identification import CAMPS
 from .desktop_vues import Vues, TAILLE, COUCHES_CARTE, COUCHES_BORD, objets_carte, distance_ua, normaliser
-VITESSES = (1, 5, 15, 60, 360, 1440)
+VITESSES = (1, 10, 60, 600, 3600, 21600)
 FOND, BORD, ENCRE = "#10141c", "#344155", "#e7edf5"
 COULEURS = {"structure": "#36475a", "equipement": "#24605d"}
 STYLE = """
@@ -157,9 +157,11 @@ class Toile(Vues, QGraphicsView):
             self._carte(e)
         elif genre == "bataille":
             self._combat(e["bataille"])
+        elif genre == "alentours":
+            self._alentours(e["alentours"])
         else:
             self._plan(e, genre)
-        cadre = self.scene().itemsBoundingRect().adjusted(-16,-16,16,16) if genre=="bataille" else self._cadre_plan
+        cadre = self.scene().itemsBoundingRect().adjusted(-16,-16,16,16) if genre in ("bataille", "alentours") else self._cadre_plan
         self._cadre = cadre
         self.scene().setSceneRect(cadre)
         if nouveau or premier:
@@ -184,6 +186,13 @@ class Toile(Vues, QGraphicsView):
         ymin, ymax = min(y for _, y in coords), max(y for _, y in coords)
         k = 680 / max(xmax-xmin, ymax-ymin, .001)
         return lambda x, y: ((x-(xmin+xmax)/2)*k, (y-(ymin+ymax)/2)*k*(-1 if inverse else 1)), k
+
+    def _alentours(self, d):
+        points=[({"x":0,"y":0},"Nous","#6fb7ff")]+[(a,a["nom"],CAMPS.get(a["avis"],"#94a9bb")) for a in d["contacts"]]
+        pos,k=self._positions(points,inverse=True)
+        for p,nom,c in points:
+            x,y=pos(p["x"],p["y"]);self._point(x,y,c,7,nom)
+        if len(points)==1:self._texte(20,35,"Aucun contact connu", "#94a9bb")
 
     def _combat(self, b):
         points = [(b["nous"], "Nous", "#6fb7ff")] + [(a, a["nom"], "#7d6a66" if a["fin"] else CAMPS[a["avis"]]) for a in b["adverses"]]
@@ -223,6 +232,7 @@ class Fenetre(QMainWindow):
         self.carte_filtre = ""
         self.carte_jours = 0
         self.dernier_onglet_bord = 0
+        self.vue_spatiale = "interieur"
         self.setWindowTitle("Le Vaisseau — poste de commandement")
         self.resize(1450, 900)
         self.setMinimumSize(820, 560)
@@ -314,7 +324,8 @@ class Fenetre(QMainWindow):
         self.b_interieur = self._bouton(r, "Intérieur", self.voir_interieur)
         self.b_3d = self._bouton(r, "Atelier 3D", self.ouvrir_3d)
         self.dernier_projet_3d = None
-        self.b_carte = self._bouton(r, "Carte du système", lambda: self.onglets.setCurrentIndex(8))
+        self.b_carte = self._bouton(r, "Carte du système", self.voir_carte)
+        self.b_tactique = self._bouton(r, "Tactique", self.voir_tactique)
         self.temps = QLabel("")
         r.addWidget(self.temps)
         self.alerte = self._label(l, "")
@@ -471,7 +482,7 @@ class Fenetre(QMainWindow):
         self.vitesse = n
         if n:
             self.dernier = n
-        self.temps.setText("PAUSE" if not n else f"{n} {'s' if self.e.get('mode') == 'bataille' else 'min'} / pas")
+        self.temps.setText("PAUSE" if not n else f"{n} s / pas")
         self.b_pause.setEnabled(bool(n))
         for b, v in zip(self.b_vitesses, VITESSES):
             b.setEnabled(v != n)
@@ -482,13 +493,8 @@ class Fenetre(QMainWindow):
 
     def pas(self, n):
         mode = self.e.get("mode")
-        if mode == "bord":
-            self.agir({"type": "temps", "n": n})
-        elif mode == "bataille":
-            if self.e["bataille"].get("fin"):
-                self.regler(0)
-            else:
-                self.combat("avancer", n=min(n, 120))
+        if mode in ("bord", "bataille"):
+            self.agir({"type": "temps", "secondes": n})
         elif mode == "scene":
             self.regler(0)
             if self.e["scene"].get("auto"):
@@ -504,9 +510,8 @@ class Fenetre(QMainWindow):
             for ev in self.e.get("evenements", []):
                 self.fil_alertes.append(str(ev.get("texte", "")))
             self.fil_alertes = self.fil_alertes[-100:]
-            if (self.e.get("refus") or self.e.get("decision") or avant != self.e.get("mode")
-                    or any(ev.get("pause") for ev in self.e.get("evenements", []))
-                    or self.e.get("bataille", {}).get("fin")):
+            if (self.e.get("refus") or self.e.get("decision") or (avant != self.e.get("mode") and {avant, self.e.get("mode")} != {"bord", "bataille"})
+                    or any(ev.get("pause") for ev in self.e.get("evenements", []))):
                 self.regler(0)
             if avant != self.e.get("mode"):
                 self.cellule = self.cible_scene = None
@@ -577,7 +582,7 @@ class Fenetre(QMainWindow):
     def changer_onglet(self, i):
         if not hasattr(self, "scroll") or self.e.get("mode") != "bord":
             return
-        self.regler(0)
+        self.vue_spatiale="carte" if i==8 else "interieur"
         if i < 8:
             self.dernier_onglet_bord=i
         if i != 8 and "carte" in self.e:
@@ -596,10 +601,11 @@ class Fenetre(QMainWindow):
         if self.e.get("accueil"):
             QMessageBox.warning(self, "Atelier 3D", "Prenez d'abord le commandement.")
             return
-        B3.ouvrir(self.jeu.c)
+        if getattr(self.jeu.c, "bord3d", None) is None:
+            B3.ouvrir(self.jeu.c)
         if self.dernier_projet_3d is None or self.dernier_projet_3d.c is not self.jeu.c:
             self.dernier_projet_3d = PartieHybride(
-                self.jeu.c, str(self.jeu.fichier) if self.jeu.fichier else None)
+                self.jeu.c, str(self.jeu.fichier) if self.jeu.fichier else None, jeu=self.jeu)
         partie = self.dernier_projet_3d
         atelier = Atelier3D(partie.sim.plan, partie.sim.vol, parent=self, partie=partie)
         atelier.exec()
@@ -607,7 +613,22 @@ class Fenetre(QMainWindow):
         self.afficher(force=True)
 
     def voir_interieur(self):
-        self.onglets.setCurrentIndex(self.dernier_onglet_bord)
+        self.vue_spatiale="interieur"
+        if self.e.get("mode")=="bord" and self.onglets.currentIndex()!=self.dernier_onglet_bord:
+            self.onglets.setCurrentIndex(self.dernier_onglet_bord)
+        if "carte" in self.e:self.agir({"type":"carte","ouvrir":False})
+        elif "alentours" in self.e:self.agir({"type":"alentours","ouvrir":False})
+        else:self.afficher(force=True)
+
+    def voir_carte(self):
+        self.vue_spatiale="carte"
+        if self.e.get("mode")=="bord" and self.onglets.currentIndex()!=8:
+            self.onglets.setCurrentIndex(8)
+        else:self.agir({"type":"carte","ouvrir":True,"dans":self.carte_jours})
+
+    def voir_tactique(self):
+        self.vue_spatiale="tactique"
+        self.agir({"type":"alentours","ouvrir":True})
 
     def changer_etage(self, pas):
         self.toile.etage=max(0,min(self.toile.etages-1,(self.toile.etage or 0)+pas))
@@ -712,12 +733,17 @@ class Fenetre(QMainWindow):
         self.alerte.setText(e.get("refus") or "\n".join(self.fil_alertes[-2:]))
         self.regler(self.vitesse)
         onglet = self.onglets.currentIndex()
-        genre = ("carte" if onglet == 8 and "carte" in e else "atelier" if onglet == 9 and "atelier" in e else mode) if bord else mode
-        self.b_interieur.setVisible(bord)
-        self.b_3d.setVisible(bord)
-        self.b_carte.setVisible(bord)
-        self.b_interieur.setEnabled(genre!="bord")
+        genre = ("carte" if self.vue_spatiale=="carte" and "carte" in e else
+                 "bataille" if self.vue_spatiale=="tactique" and mode=="bataille" else
+                 "alentours" if self.vue_spatiale=="tactique" and "alentours" in e else
+                 "atelier" if bord and onglet==9 and "atelier" in e else "scene" if mode=="scene" else "bord")
+        self.b_interieur.setVisible(True)
+        self.b_3d.setVisible(mode!="scene")
+        self.b_carte.setVisible(True)
+        self.b_tactique.setVisible(True)
+        self.b_interieur.setEnabled(genre not in ("bord","scene"))
         self.b_carte.setEnabled(genre!="carte")
+        self.b_tactique.setEnabled(genre not in ("bataille","alentours"))
         self.options_bord.setVisible(genre in ("bord","scene"))
         self.options_carte.setVisible(genre=="carte")
         self.b_style.setVisible(genre in ("bord","scene"))
@@ -741,6 +767,8 @@ class Fenetre(QMainWindow):
             ancien.deleteLater()
         w = QWidget()
         l = QVBoxLayout(w)
+        if genre == "carte":
+            self._carte(l)
         if mode == "bataille":
             self._bataille(l)
         elif mode == "scene":
@@ -755,10 +783,19 @@ class Fenetre(QMainWindow):
                                   lambda c=c: self.ligne(c["n"]), not c.get("obstacle"))
             fonctions = (self._commandement, self._equipage, self._dossier, self._travail, self._cale,
                          self._port, self._monde, self._rapports, self._carte, self._atelier)
-            fonctions[onglet](l)
+            if genre=="alentours":self._panneau_alentours(l)
+            elif genre!="carte":fonctions[onglet](l)
         l.addStretch()
         self.scroll.setWidget(w)
         self.scroll.verticalScrollBar().setValue(position)
+
+    def _panneau_alentours(self,l):
+        self._label(l,"Alentours · observations du bord",True)
+        self._cmds(l,[("Aux postes de combat","branlebas sonner"),("Rompre les postes","branlebas rompre")])
+        for x in self.e.get("alentours",{}).get("contacts",[]):
+            self._label(l,f"{x['nom']} · {x['avis']} · {x['distance']:,} km")
+            self._bouton(l,"Ouvrir le feu",lambda x=x:self.ligne("attaquer "+x["id"]) if self.confirmer("Confirmer cet ordre de tir ?") else None,
+                         bool(x["a_vue"] and self.e.get("en_route") and not self.e.get("decision")))
 
     def _cmds(self, l, cmds):
         for i in range(0, len(cmds), 2):
@@ -1153,7 +1190,9 @@ class Fenetre(QMainWindow):
         if b.get("fin"):
             self._label(l,b["fin"],True)
             self._label(l,texte(b.get("retour")))
-            self._bouton(l,"Reprendre la route",lambda:self.combat("quitter"))
+            self._label(l,"Le temps peut continuer sans clôture ; les drones restent à récupérer.")
+            if b["fin"] == "perdu" and b["drones"]["nombre"]:
+                self._bouton(l,"Abandonner les appareils non récupérés",lambda:self.combat("quitter") if QMessageBox.question(self,"Abandon","Confirmer l’abandon des appareils ?")==QMessageBox.StandardButton.Yes else None)
             return
         self._label(l,"Propositions des officiers",True)
         for p in b["propositions"]:

@@ -47,8 +47,13 @@ def debit(c):
     return total * (1 - c.vie["retards"].get("eau", 0) / 200)
 
 
+def _surplus_grossesse(c):
+    from . import familles as FAM
+    return BOIRE*sum(FAM.besoins_grossesse(c,n).get("eau",0.) for n in FAM.lire(c).get("grossesses",{}))
+
+
 def demande(c):
-    return CONSIGNES[etat(c)["consigne"]] * c.personnes()
+    return CONSIGNES[etat(c)["consigne"]] * c.personnes()+_surplus_grossesse(c)
 
 
 def perte(c):
@@ -85,7 +90,7 @@ def journee(c):
     fuite = min(e["propre"], CD.FUITE_EAU * len(CD.percees(c.vaisseau)))
     e["propre"] = min(e["propre"], place) - fuite
     potable_avant,usee_avant=e["propre"],e["usee"]
-    voulu, soif = demande(c), BOIRE * n
+    voulu, soif = demande(c), BOIRE * n + _surplus_grossesse(c)
     pris = min(e["propre"], voulu)
     e["bu"] = min(1.0, pris / soif) if soif else 1.0
     e["confort"] = max(0.0, pris - soif) / max(1e-9, voulu - soif) if n else 1.0

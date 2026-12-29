@@ -255,6 +255,19 @@ def _accorder(c, plan):
             g.update(case=list(min(plan.sol, key=lambda k: (ecart(k, g["case"]), k))), chemin=[])
 
 
+
+def accorder_effectif(c):
+    """Synchronise le rôle physique après une mort, une succession ou un départ,
+    y compris entre deux minutes civiles. Ne fait pas avancer le temps.
+    """
+    morts = {n for n, p in ((c.vie.get("sante") or {}).get("gens") or {}).items() if p.get("decede")}
+    attendus = {c.capitaine["nom"], *c.equipage} - morts
+    if attendus != set(c.vie["quarts"]["gens"]):
+        _accorder(c, Plan(c))
+        return True
+    return False
+
+
 # --- Ce que chacun doit faire ------------------------------------------------------------------
 def _personne(c, nom):
     if nom.lower() in ("moi", "capitaine", c.capitaine["nom"].lower()):
@@ -271,7 +284,7 @@ def allure(c, nom, tache):
     if nom == c.capitaine["nom"]:
         return AP.facteur(c, nom, tache)
     p, fatigue = c.equipage[nom], c.vie["fatigue"]
-    base = (1.1 if fatigue < 10 else 1 - max(0, fatigue - 30) / 200) * c.encadrement()[2]
+    base = V.facteur_fatigue(c) * c.encadrement()[2]
     r = base * (0.5 + p["competence"] / 2000) * (0.6 + 0.8 * p["confiance"] / 1000) * P.rendement(p) * PE.ardeur(p) * COM.efficacite(c, p["specialite"])
     if INT.actif(c):
         r *= RP.rendement(c, nom)
@@ -456,6 +469,10 @@ def ordonner(c, nom, ordre, ensuite=False):
     o = _verifier(c, nom, ordre, plan)
     if AP.facteur(c, nom, o.get("tache", o["quoi"])) <= 0:
         raise Interdit(f"{nom} ne peut pas accomplir cette activité dans son état.")
+    if BR.protege(c, nom) and o["quoi"] != "poste":
+        if not BR.intervention(c, nom, o):
+            raise Interdit("Cette personne tient un poste de combat. Ordonnez sa relève ou dispensez-la explicitement.")
+        o["intervention"] = True  # instruction compatible, donnée pendant l'alerte
     moyen, delai = canal(c, nom, plan)
     if delai:
         q["gens"][nom]["messages"].append({"dans": delai, "ordre": o, "ensuite": bool(ensuite)})
@@ -508,9 +525,16 @@ def ordonner_a_tous(c, ordre, poste=None, ensuite=False):
 
 def _recevoir(c, nom, o, ensuite):
     g = c.vie["quarts"]["gens"][nom]
+    if o["quoi"] != "poste" and BR.protege(c, nom):
+        if o.get("intervention") and BR.partir_en_intervention(c, Plan(c), nom, o):
+            return
+        # Un ordre parti avant l'alerte peut arriver après elle. Il attend la
+        # permission de quitter le poste ; un message différé ne la vaut pas.
+        g.setdefault("avant", []).append(o)
+        return
     if o["quoi"] == "poste":                           # ce que l'on faisait attendra la fin de l'alerte
         if (g["ordre"] or {}).get("quoi") != "poste":
-            g["avant"] = [x for x in (g["ordre"], *g["file"]) if x]
+            g["avant"] = [x for x in (g["ordre"], *g["file"]) if x and x["quoi"] != "poste" and not x.get("intervention")] + g.get("avant", [])
         g.update(ordre=o, file=[], chemin=[])
         return
     if ensuite and g["ordre"]:
@@ -528,6 +552,8 @@ def annuler(c, nom, i=None):
     q = activer(c)
     nom = _personne(c, nom)
     g = q["gens"][nom]
+    if BR.protege(c, nom) and (i is None or 0 <= i < len(g["file"]) and g["file"][i]["quoi"] == "poste"):
+        raise Interdit("Seul un ordre explicite de relève ou de dispense libère un poste de combat.")
     if i is None:
         g.update(ordre=None, file=[], chemin=[], messages=[])
     elif 0 <= i < len(g["file"]):
@@ -538,9 +564,12 @@ def annuler(c, nom, i=None):
 
 
 def deplacer(c, nom, i, j):
-    f = activer(c)["gens"][_personne(c, nom)]["file"]
+    nom = _personne(c, nom)
+    f = activer(c)["gens"][nom]["file"]
     if not (0 <= i < len(f) and 0 <= j < len(f)):
         raise Interdit("Cet ordre n'existe pas.")
+    if BR.protege(c, nom) and (f[i]["quoi"] == "poste" or f[j]["quoi"] == "poste"):
+        raise Interdit("La relève et le retour au poste ne se déplacent pas dans la file ordinaire.")
     f.insert(j, f.pop(i))
 
 
@@ -562,6 +591,8 @@ def appeler(c, nom):
 def reunir(c):
     """Tout le monde auprès du capitaine, une demi-heure. Une fois par jour au plus."""
     q, chef = activer(c), c.capitaine["nom"]
+    if BR.etat(c):
+        raise Interdit("Le bord est aux postes de combat ; donnez d’abord la permission de rompre.")
     if q["reunion"] == c.jour:
         raise Interdit("Vous avez déjà réuni l'équipage aujourd'hui.")
     q["reunion"] = c.jour
@@ -778,13 +809,31 @@ def _executer(c, plan, nom, g, evenements):
         evenements.append(_evenement("bloque", f"{nom} ne peut plus exécuter cet ordre.", nom, g))
         return True
     if quoi == "poste":
+        if o.get("pupitre"):
+            possibles = BR.cases_pupitre(plan, o["pupitre"])
+            if not possibles:
+                o["arrive"], g["fait"] = False, "pupitre indisponible : " + o["poste"]
+                return False
+            if tuple(o["case"]) not in possibles:
+                o["case"] = list(min(possibles, key=lambda p: (ecart(p, g["case"]), p)))
+                o["arrive"], g["chemin"] = False, []
         if _aller(plan, g, {tuple(o["case"])}, PAS * BR.allure(c)):
+            if not o.get("arrive"):
+                c.noter(f"{nom} est à son pupitre : {o['poste']}.")
             o["arrive"], g["fait"] = True, "à son poste de combat : " + o["poste"]
+            if o["poste"] == "infirmerie" and BR.protege(c, nom):
+                # Une veille médicale est une affectation ; le médecin agit avec
+                # les mêmes ordres de soins, trajet, matériel et durée que d'habitude.
+                deja = {x["ordre"]["cible"] for x in c.vie["quarts"]["gens"].values() if (x["ordre"] or {}).get("quoi") == "soigner"}
+                patient = next((n for n in INF.a_soigner(c) if n != nom and n not in deja), None)
+                if patient is not None:
+                    BR.partir_en_intervention(c, plan, nom, {"quoi": "soigner", "cible": patient, "reste": DUREES["soigner"]})
+                    return False
         elif g["chemin"]:
             o["arrive"], g["fait"] = False, "court à son poste : " + o["poste"]
         else:
             evenements.append(_evenement("bloque", f"{nom} ne peut pas rejoindre son poste : {o['poste']}.", nom, g))
-            return True
+            return False  # poste inaccessible : ne pas le déclarer rempli
         return False
     if quoi == "tache":
         if restant(c, o["tache"]) <= 0:
@@ -1191,11 +1240,16 @@ def _incendie(c, plan, evenements):
         return
     foyer = max(feux, key=lambda f: f[-1])[:-1]
     deja = sum(bool(g["ordre"]) and g["ordre"]["quoi"] == "eteindre" for g in gens.values())
-    prets = sorted((n for n, g in gens.items() if n != c.capitaine["nom"] and (not g["ordre"] or g["ordre"]["quoi"] == "poste" and not g["ordre"]["pupitre"]) and not INF.malade(c, n)), key=lambda n: (ecart(gens[n]["case"], foyer), n))
+    o = {"quoi": "eteindre", "reste": None}
+    prets = sorted((n for n, g in gens.items() if n != c.capitaine["nom"] and
+                    (not g["ordre"] or g["ordre"]["quoi"] == "poste") and not INF.malade(c, n)
+                    and (not BR.protege(c, n) or BR.intervention(c, n, o))),
+                   key=lambda n: (BR.protege(c, n) and BR.affectations(c)[n][0] is not None, ecart(gens[n]["case"], foyer), n))
     for n in prets[:max(0, 2 + len(feux) // 2 - deja)]:
-        if gens[n]["ordre"]:                           # le feu éteint, il retourne à son poste
-            gens[n]["file"].insert(0, {**gens[n]["ordre"], "arrive": False})
-        gens[n].update(ordre={"quoi": "eteindre", "reste": None}, chemin=[])
+        if BR.protege(c, n):
+            BR.partir_en_intervention(c, plan, n, o)
+        else:
+            gens[n].update(ordre=dict(o), chemin=[])
 
 
 def _porter(c, plan, nom, g, o):
@@ -1229,10 +1283,19 @@ def _patient(c, plan, nom, g):
             if not g["fait"].startswith("est porté"):
                 g["fait"] = "à terre, on arrive"
             return
-        aide = [n for n, x in gens.items() if n != c.capitaine["nom"] and not x["ordre"] and not INF.malade(c, n) and plan.chemin(tuple(x["case"]), [tuple(g["case"])], n) is not None]
+        # Les équipes d'avaries et de secours peuvent quitter leur poste de
+        # réserve pour porter un blessé, puis y revenir. Jamais un pupitre armé.
+        o = {"quoi": "porter", "cible": nom, "reste": None}
+        def disponible(n, x):
+            a = x["ordre"] or {}
+            return (not a or a.get("quoi") == "poste" and a.get("arrive")) and (not BR.protege(c, n) or BR.intervention(c, n, o))
+        aide = [n for n, x in gens.items() if n not in (nom, c.capitaine["nom"]) and disponible(n, x) and not INF.malade(c, n) and plan.chemin(tuple(x["case"]), [tuple(g["case"])], n) is not None]
         if aide:
             pres = min(aide, key=lambda n: (moment(c, n) == "dormir", ecart(gens[n]["case"], g["case"]), n))
-            gens[pres].update(ordre={"quoi": "porter", "cible": nom, "reste": None}, chemin=[])
+            if BR.protege(c, pres):
+                BR.partir_en_intervention(c, plan, pres, o)
+            else:
+                gens[pres].update(ordre=o, chemin=[])
             g["fait"] = "à terre, on arrive"
             return
     g["fait"] = "va s'allonger"
@@ -1283,9 +1346,8 @@ def _pressant(c):
     """Vrai quand chaque minute compte : un feu, quelqu'un que l'on porte ou qui attend qu'on le porte."""
     gens = c.vie["quarts"]["gens"]
     from . import familles as FAM
-    # Un enfant ou un accouchement exige le même rythme physique quel que soit le pas demandé.
     if FAM.presents(c) or any(FAM.travail(c,n) for n in gens):return True
-    return bool(OB.etat(c)["feux"]) or any(g["ordre"] and g["ordre"]["quoi"] in ("porter", "eteindre") or g["ordre"] and g["ordre"]["quoi"] == "poste" and not g["ordre"]["arrive"] or any(m["ordre"]["quoi"] == "poste" for m in g["messages"]) or INF.jours(c, n) >= INF.GRAVE and g["case"] != (g.get("soin") or {}).get("case") for n, g in gens.items())
+    return bool(OB.etat(c)["feux"]) or any(g["ordre"] and (g["ordre"]["quoi"] in ("porter", "eteindre") or g["ordre"].get("intervention")) or g["ordre"] and g["ordre"]["quoi"] == "poste" and not g["ordre"]["arrive"] or any(m["ordre"]["quoi"] == "poste" for m in g["messages"]) or INF.jours(c, n) >= INF.GRAVE and g["case"] != (g.get("soin") or {}).get("case") for n, g in gens.items())
 
 
 def _sante_pas(c, q, dt):
@@ -1354,101 +1416,138 @@ def _sante_pas(c, q, dt):
 
 
 def avancer(c, minutes=1, pas=1):
-    """Joue des minutes, par pas de `pas` au plus. S'arrête quand il faut décider. Renvoie les évènements."""
-    q = activer(c)
-    if c.mission and c.etape():
+    """La minute est une unité de commande, pas une horloge différente."""
+    return avancer_secondes(c, minutes * 60, pas=pas)
+
+
+def avancer_secondes(c, secondes, pas=1, *, physique=None, interrompre=lambda: False):
+    """Même échéancier pour les quarts en voyage, pendant un engagement ou
+    pendant la récupération d'un engin. Le mouvement est injecté : lui seul
+    dépend des ordres et de la granularité du calcul spatial.
+    """
+    from . import bord3d as B3, horloge as H
+    if physique is None and c.mission and c.etape():
         return [_evenement("decision", "On attend votre décision.", pause=True)]
-    plan, evenements = Plan(c), []
-    jouees = 0
-    for g in q["gens"].values():
-        g["trace"] = []
-    while minutes > 0:
-        dt = plan.dt = 1 if pas == 1 or _pressant(c) else min(pas - q["minute"] % pas, minutes, JOUR - q["minute"])
-        # La physique précède les gestes : un pas refusé ne laisse pas les quarts avancer seuls.
-        from . import bord3d as B3
-        B3.avancer(c, dt)
-        g_bord = pesee(c)
-        for nom, g in q["gens"].items():
-            corps = SA.corps(c, nom)
-            if corps and not corps.get("decede"):
-                bas = PS.bas(c.vaisseau, tuple(g["case"]), g_bord)
-                gravite = min(1000, round(1000 * norme(bas))) if bas else 0
-                SA.regler_milieu(c, nom, corps["minute"], gravite=gravite)
-                INF.regler_repos(c, nom, g)
-        _sante_pas(c, q, dt)
-        evenements += _avertir(c) + _palier(c, g_bord)
-        evenements += [_evenement("climat", texte, qui, q["gens"].get(qui), pause=grave) for texte, qui, grave in CLI.rapporter(c)]
-        evenements += [_evenement("genie", texte, qui, q["gens"].get(qui), pause=True) for texte, qui in IV.reveler(c)]
-        if _constater_deces(c):
+    if physique is None or not actif(c):
+        activer(c)
+    plan = None
+    def minutes(dt):
+        nonlocal plan
+        if plan is None:
             plan = Plan(c)
-            _accorder(c, plan)
-        jouees += dt
-        plan.besoins = None
-        debut = INT.minute(c)
-        minutes -= dt
-        if any(INF.malade(c, n) or "soin" in g for n, g in q["gens"].items()):
-            for nom in INF.placer(c, plan):
-                evenements.append(_evenement("lits", f"Plus de lit pour {nom}, qui guérira moins bien sur sa couchette. À vous de dire qui garde l'infirmerie.", nom, q["gens"][nom], pause=True))
-        _envies(c, plan)
-        plan.g = g_bord
-        for nom, g in q["gens"].items():
-            g["activite_sanitaire"] = None
-            plan.marcheur = nom
-            if ((c.vie.get("sante") or {}).get("gens") or {}).get(nom, {}).get("decede"):
-                continue
-            for m in g["messages"]:
-                m["dans"] -= dt
-                if m["dans"] <= 0:
-                    _recevoir(c, nom, m["ordre"], m["ensuite"])
-            g["messages"] = [m for m in g["messages"] if m["dans"] > 0]
-            if "soin" in g:
-                g.pop("besoin", None)
-                _lacher(c, g)
-                _patient(c, plan, nom, g)
-                continue
-            if g.get("porte") and (not g["ordre"] or not g["ordre"].get("charge") and not (_tient(g, OUTILS.get(g["ordre"]["quoi"])) or (g["ordre"]["quoi"]=="soigner" and g["porte"]["objet"] in MB.OBJETS_MEDICAUX))):
-                _lacher(c, g)  # l'ordre a changé : on pose ce que l'on tenait
-            if g["ordre"] and g["ordre"].get("auto_medical") and not g["ordre"].get("procedure"):
-                cible = g["ordre"]["cible"]
-                if cible in q["gens"] and not AP.urgent(c, cible):
-                    urgences = INF.a_soigner(c, nom)
-                    if urgences and INF.priorite(c, urgences[0]) == 0:
-                        g.update(ordre={"quoi": "soigner", "cible": urgences[0], "reste": 10,
-                                        "auto_medical": True, "premiers_secours": True}, chemin=[])
-            if g["ordre"]:
-                if _executer(c, plan, nom, g, evenements):
-                    g.update(ordre=g["file"].pop(0) if g["file"] else None, chemin=[])
-                g.pop("besoin", None)
-            elif not _besoin(c, plan, nom, g):
-                _courant(c, plan, nom, g)
-        if OB.etat(c)["feux"]:
-            _incendie(c, plan, evenements)
-        for service in INT.pas(c, debut, dt):
-            if service.get("manques"):
-                evenements.append(_evenement("repas", f"Repas de {service['creneau']} : {len(service['manques'])} personne(s) n'ont pas été servies.", pause=True))
-        evenements += [_evenement("postes", t, pause=pause) for t, pause in BR.passer(c, dt)]
-        from . import enfance as EN, familles as FAM
-        if FAM.presents(c):
-            EN.pas(c,plan,q["minute"],alerte=bool(BR.etat(c)))
-            B3._replacer_gens(c)
-        q["minute"] += dt
-        evenements += [_evenement("radio", f"Réponse de {x['nom']} : {x['reponse']}", pause=True) for x in CO.recevoir(c)]
-        if q["voyage"] and c.mission and q["voyage"].get("but") == "passage" and "passe" in (c.vie.get("solaire") or {}):
-            evenements += _sur_place(c)
-        if q["voyage"] and c.mission and B3.au_port(c) and not DT.accoster(c):
-            evenements += _arriver(c)
-            q = c.vie["quarts"]
-        if q["minute"] >= JOUR:
-            q["minute"] = 0
-            evenements += _jour(c)
-            q = c.vie["quarts"]
-            plan = Plan(c)
-            _accorder(c, plan)
-        for nom in q["gens"]:
-            INT.accorder_faim(c, nom)
-        if any(e["pause"] for e in evenements):
-            break
-    return evenements
+            for g in c.vie["quarts"]["gens"].values():
+                g["trace"] = []
+        plan, ev = _pas_bord(c, plan, dt)
+        return ev
+    def echeances():
+        from . import tirs as TI, tirs_recus as TR, registre_spatial as RS
+        debut = len(c.journal)
+        RS.resoudre_contacts(c)
+        TI.echeances(c, H.date(c))
+        TR.echeances(c, H.date(c))
+        alarme = c.vie.pop("alarme_salve", None)
+        return [_evenement("impact" if t == alarme else "journal", t, pause=t == alarme) for _, t in c.journal[debut:]]
+    return H.avancer(c, secondes, physique or (lambda dt: B3.avancer(c, dt / 60)), minutes,
+                     lambda: 1 if pas == 1 or _pressant(c) else pas, interrompre, echeances=echeances)
+
+
+def _pas_bord(c, plan, dt):
+    """Services discrets du bord, exactement une fois par minute vécue.
+    Pas de mouvement global ici : la physique a déjà avancé.
+    """
+    from . import bord3d as B3
+    q, evenements = c.vie["quarts"], []
+    plan.dt = dt
+    g_bord = pesee(c)
+    for nom, g in q["gens"].items():
+        corps = SA.corps(c, nom)
+        if corps and not corps.get("decede"):
+            bas = PS.bas(c.vaisseau, tuple(g["case"]), g_bord)
+            gravite = min(1000, round(1000 * norme(bas))) if bas else 0
+            SA.regler_milieu(c, nom, corps["minute"], gravite=gravite)
+            INF.regler_repos(c, nom, g)
+    _sante_pas(c, q, dt)
+    evenements += _avertir(c) + _palier(c, g_bord)
+    evenements += [_evenement("climat", texte, qui, q["gens"].get(qui), pause=grave) for texte, qui, grave in CLI.rapporter(c)]
+    evenements += [_evenement("genie", texte, qui, q["gens"].get(qui), pause=True) for texte, qui in IV.reveler(c)]
+    deces = _constater_deces(c)
+    if accorder_effectif(c) or deces:
+        plan = Plan(c)
+        _accorder(c, plan)
+        plan.dt = dt
+    plan.besoins = None
+    debut = INT.minute(c)
+    if any(INF.malade(c, n) or "soin" in g for n, g in q["gens"].items()):
+        for nom in INF.placer(c, plan):
+            evenements.append(_evenement("lits", f"Plus de lit pour {nom}, qui guérira moins bien sur sa couchette. À vous de dire qui garde l'infirmerie.", nom, q["gens"][nom], pause=True))
+    _envies(c, plan)
+    plan.g = g_bord
+    for nom, g in q["gens"].items():
+        g["activite_sanitaire"] = None
+        plan.marcheur = nom
+        if ((c.vie.get("sante") or {}).get("gens") or {}).get(nom, {}).get("decede"):
+            continue
+        for m in g["messages"]:
+            m["dans"] -= dt
+            if m["dans"] <= 0:
+                _recevoir(c, nom, m["ordre"], m["ensuite"])
+        g["messages"] = [m for m in g["messages"] if m["dans"] > 0]
+        if "soin" in g:
+            g.pop("besoin", None)
+            _lacher(c, g)
+            _patient(c, plan, nom, g)
+            continue
+        if g.get("porte") and (not g["ordre"] or not g["ordre"].get("charge") and not (_tient(g, OUTILS.get(g["ordre"]["quoi"])) or (g["ordre"]["quoi"]=="soigner" and g["porte"]["objet"] in MB.OBJETS_MEDICAUX))):
+            _lacher(c, g)  # l'ordre a changé : on pose ce que l'on tenait
+        if g["ordre"] and g["ordre"].get("auto_medical") and not g["ordre"].get("procedure"):
+            cible=g["ordre"]["cible"]
+            if cible in q["gens"] and not AP.urgent(c,cible):
+                urgences=INF.a_soigner(c,nom)
+                if urgences and INF.priorite(c,urgences[0])==0:
+                    o={"quoi":"soigner","cible":urgences[0],"reste":10,"auto_medical":True,"premiers_secours":True}
+                    if BR.protege(c,nom):
+                        if BR.intervention(c,nom,o):BR.partir_en_intervention(c,plan,nom,o)
+                    else:g.update(ordre=o,chemin=[])
+        if g["ordre"]:
+            if _executer(c, plan, nom, g, evenements):
+                g.update(ordre=g["file"].pop(0) if g["file"] else None, chemin=[])
+            g.pop("besoin", None)
+        elif BR.protege(c, nom):
+            # Après une incapacité médicale, reprendre l'affectation autorisée
+            # plutôt que retourner de sa propre initiative à l'horaire ordinaire.
+            if not any(m["ordre"]["quoi"] == "poste" for m in g["messages"]):
+                try:
+                    g.update(ordre=BR.ordre(c, plan, nom), chemin=[])
+                except Interdit:
+                    g["fait"] = "attend un poste accessible"
+        elif not _besoin(c, plan, nom, g):
+            _courant(c, plan, nom, g)
+    if OB.etat(c)["feux"]:
+        _incendie(c, plan, evenements)
+    for service in INT.pas(c, debut, dt):
+        if service.get("manques"):
+            evenements.append(_evenement("repas", f"Repas de {service['creneau']} : {len(service['manques'])} personne(s) n'ont pas été servies.", pause=True))
+    evenements += [_evenement("postes", t, pause=pause) for t, pause in BR.passer(c, dt)]
+    from . import enfance as EN, familles as FAM
+    if FAM.presents(c):
+        EN.pas(c,plan,q["minute"],alerte=bool(BR.etat(c)))
+        B3._replacer_gens(c)
+    q["minute"] += dt
+    evenements += [_evenement("radio", f"Réponse de {x['nom']} : {x['reponse']}", pause=True) for x in CO.recevoir(c)]
+    if q["voyage"] and c.mission and q["voyage"].get("but") == "passage" and "passe" in (c.vie.get("solaire") or {}):
+        evenements += _sur_place(c)
+    if q["voyage"] and c.mission and B3.au_port(c) and not DT.accoster(c):
+        evenements += _arriver(c)
+        q = c.vie["quarts"]
+    if q["minute"] >= JOUR:
+        q["minute"] = 0
+        evenements += _jour(c)
+        q = c.vie["quarts"]
+        plan = Plan(c)
+        _accorder(c, plan)
+    for nom in q["gens"]:
+        INT.accorder_faim(c, nom)
+    return plan, evenements
 
 
 SEUILS = (30, 10, 3)     # jours d'air ou de vivres restants où l'on arrête le jeu
@@ -1527,8 +1626,9 @@ def _jour(c):
     """Minuit : le moteur de la carrière compte ce qui a été fait."""
     q, avant, r = c.vie["quarts"], len(c.journal), []
     hier, voyage, blesses = c.jour, q["voyage"], {n for n in c.equipage if INF.malade(c, n)}
+    if c.mission:
+        c._route(1, continu=True)
     if c.mission and voyage:
-        c._route(1)
         voyage["jours"] -= 1
         DT.prevoir(c)
         q["faits"] = {}

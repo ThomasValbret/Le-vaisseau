@@ -102,9 +102,9 @@ def _embarquer(s, m, mois):
 
 
 def _arriver(s, m):
-    finis = [n for n in s["navires"] if n["arrivee"] <= m["mois"]]
+    finis = [n for n in s["navires"] if not en_derive(n) and n["arrivee"] <= m["mois"]]
     Q.accoster(s, finis)
-    s["navires"] = [n for n in s["navires"] if n["arrivee"] > m["mois"]]
+    s["navires"] = [n for n in s["navires"] if en_derive(n) or n["arrivee"] > m["mois"]]
 
 
 def avancer(s, m):
@@ -119,8 +119,12 @@ def avancer(s, m):
     s["navires"] += _embarquer(s, m, m["mois"])
 
 
+def en_derive(n):
+    return (n.get("deviation") or {}).get("origine") == "engagement"
+
+
 def en_route(s, mois):
-    return [tracer(s, n) for n in s.get("navires", ()) if n["depart"] <= mois < n["arrivee"]]
+    return [tracer(s, n) for n in s.get("navires", ()) if n["depart"] <= mois and (mois < n["arrivee"] or en_derive(n))]
 
 
 def voyage(s, coque):
@@ -138,12 +142,19 @@ def situer(n, mois):
     """(x, y, z) d'un navire de en_route à une date. Avant le départ et après l'arrivée, il est au bout de sa route.
 
     deviation : il l'a quittée pour aller couper celle d'un autre, voir chantier/approches.py. Il tombe alors autour du Soleil avec l'élan qu'il a pris, puis regagne sa route peu à peu."""
-    ici, x = R.suivre(n, mois), n.get("deviation")
-    if not x or mois <= x["depuis"] or mois >= n["arrivee"]:
+    x = n.get("deviation")
+    if en_derive(n) and mois >= x["depuis"]:
+        from chantier.transferts import UA, propager
+        return tuple(k / UA for k in propager(tuple(x["p"]), tuple(x["v"]), (mois-x["depuis"]) * H.MOIS * 86400)[0])
+    ici = R.suivre(n, mois)
+    if not x or mois < x["depuis"] or mois >= n["arrivee"]:
         return ici
+    if mois == x["depuis"] and x.get("origine") != "engagement":
+        return ici  # compatibilité des anciennes déviations
     from chantier.transferts import UA, propager
     t = min(mois, x["jusque"])
-    la = [k / UA for k in propager(tuple(x["p"]), tuple(x["v"]), max(1.0, (t - x["depuis"]) * H.MOIS * 86400))[0]]
+    dt = (t - x["depuis"]) * H.MOIS * 86400
+    la = [k / UA for k in propager(tuple(x["p"]), tuple(x["v"]), max(0.0 if x.get("origine") == "engagement" else 1.0, dt))[0]]
     if mois <= x["jusque"]:
         return tuple(la)
     reste = (n["arrivee"] - mois) / (n["arrivee"] - x["jusque"])

@@ -32,7 +32,7 @@ from vaisseau.jeu import Jeu
 from vaisseau.partie3d import la_parole
 from vaisseau.partie_hybride import PartieHybride
 
-from .aide import module_ancien_vaisseau
+from .aide import module_ancien_vaisseau, tenir_pupitre
 
 setUpModule = module_ancien_vaisseau   # ces essais visent des cases précises
 
@@ -431,15 +431,19 @@ class Liaison(unittest.TestCase):
     def test_la_page_joue_le_combat_3d_avec_la_pesee(self):
         from vaisseau import campagne
         j = Jeu()
+        tenir_pupitre(j.c, "manoeuvre")
         j._lancer(lambda lire, ecrire: campagne.rencontrer(j.c, "chasseur", lire, ecrire))
         self.assertIsInstance(j.b, Combat3D)
         self.assertIsNotNone(j.b.pesee)
         j.b.moteur, j.b.acc, j.b.demi_tour = 300, .3, 0
         for _ in range(6):
-            if not j.b.fin and not j.b.pesee.capitaine_absent():
+            if j.b.fin:
+                break  # une fin réelle interdit de faire avancer un combat terminé
+            if not j.b.pesee.capitaine_absent():
                 j.b.forcer("manoeuvre", {"mode": "cap", "angle": 0, "poussee": 100})
             j.b.avancer(10)
         obtenue = j.b.acc_nous * 1000 / G
+        self.assertGreater(obtenue, 0)
         self.assertLess(obtenue, j.b.pesee.limite)
         self.assertAlmostEqual(j.b.pesee.g, obtenue, places=3)
 
@@ -1009,7 +1013,9 @@ class Pesanteur(unittest.TestCase):
         nom = next(iter(p.c.equipage))
         fiche = de(p.c, nom)
         attendu = au_combat(fiche, "pilotage", int(fiche.get("competence", 150)) if fiche.get("specialite") == "navigation" else 150)
-        lu = next(q["competences"]["pilotage"] for q in p.combat.p.equipage.values() if q["nom"] == nom)
+        from chantier import operateurs as OP
+        self.assertIs(p.combat.p.c, p.c)
+        lu = OP.competence(p.combat.p.c, nom, "pilotage")
         self.assertEqual(lu, attendu)
 
     def test_reparer_un_drone_consomme_et_ne_ressuscite_pas(self):
@@ -1336,6 +1342,7 @@ class Pesanteur(unittest.TestCase):
         p.c.choisie = p.c.mission_suivante()
         p.liberer()
         croisiere = B3.acceleration_disponible(p.c)
+        tenir_pupitre(p.c, "manoeuvre")
         p.engager_combat("chasseur")
         avant = tuple(p.sim.vol.vitesse)
         p.combat.forcer("manoeuvre", {"mode": "cap", "angle": 0, "poussee": 100})

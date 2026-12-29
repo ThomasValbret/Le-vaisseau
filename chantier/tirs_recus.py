@@ -7,7 +7,7 @@ Ici, seulement ce qui change quand la cible, c'est nous : qui tire et pourquoi, 
 - Il doit nous avoir remarqués et reconnus, puis décider : tout cela est dans approches.py, qui appelle ce fichier.
 - Pour corriger sa salve, il doit être encore là, et sa liaison peut s'entendre chez nous aussi.
 
-Tout tient dans c.vie["recus"], comme c.vie["tirs"]. Une salve que personne n'a vue n'est montrée nulle part.
+Toutes les salves sont dans le registre spatial de la société. Une salve que personne n'a vue n'est montrée nulle part.
 """
 from math import dist, exp, inf, log
 from random import Random
@@ -28,6 +28,8 @@ from . import motifs as MO
 from . import munitions as MU
 from . import propulsions as PR
 from . import tirs as TI
+from . import horloge as HEURE
+from . import registre_spatial as RS
 from .transferts import UA
 from .vaisseau import Interdit
 
@@ -43,7 +45,7 @@ PETIT = 4                # un missile est une cible bien plus petite qu'un vaiss
 
 
 def en_route(c):
-    return c.vie.get("recus", [])
+    return RS.routes(c, "recu")
 
 
 def connues(c):
@@ -118,8 +120,10 @@ def tirer(c, n, q, x, pourquoi, nom, m, facon, s):
     nombre = max(1, min(x.tubes, x.missiles, 1 + Q.axe(q, "militarisation") // (60 if pourquoi[0] in MO.PRENDRE else 30)))
     CN.tirer(q, nombre)
     c.vie["numero_recu"] = c.vie.get("numero_recu", 0) + 1
-    t = TI.salve(f"r{c.vie['numero_recu']}", nom, m, nombre, facon, s, c.jour, TI.cible(c, n, c.jour)[0], x.erreur, tireur=q["id"], navire=n["id"], nom=n["nom"], proprio=q["proprio"], sorte=pourquoi[0], raison=pourquoi[1], reperee=False, esquive=0.0)
-    c.vie["recus"], c.vie["dernier_recu"] = [*en_route(c), t], c.jour
+    t = TI.salve(f"r{c.vie['numero_recu']}", nom, m, nombre, facon, s, HEURE.date(c), TI.cible(c, n, HEURE.date(c))[0], x.erreur, tireur=q["id"], navire=n["id"], nom=n["nom"], proprio=q["proprio"], sorte=pourquoi[0], raison=pourquoi[1], reperee=False, esquive=0.0)
+    t.update(mode="route", sens="recu")
+    RS.enregistrer(c, t)
+    c.vie["dernier_recu"] = c.jour
     if facon != "froid" and _voir(c, t, TI.ECLAIR, "l'allumage", _ici(c)):
         _alarme(c, t, "un moteur s'est allumé au loin", qui=True)
     return t
@@ -160,12 +164,20 @@ def _guetter(c, t):
 
 
 # --- Le temps passe -------------------------------------------------------------------------------------
+def echeances(c, date):
+    if c.mission:
+        for t in list(en_route(c)):
+            if date >= t["arrive"]:
+                _arriver(c, t)
+
+
 def jour(c):
     if not c.mission:
         for t in en_route(c):
             if t["reperee"]:
                 c.noter(f"Salve {t['id']} : elle arrive trop tard, nous sommes au port.")
-        c.vie.pop("recus", None)
+        for t in en_route(c):
+            RS.retirer(c, t)
         return
     for t in list(en_route(c)):
         if c.jour >= t["arrive"]:
@@ -211,7 +223,7 @@ def _depenser(c, t):
 
 
 def _arriver(c, t):
-    c.vie["recus"] = [x for x in en_route(c) if x is not t]
+    RS.retirer(c, t)
     p, r = TI.chance(TI.ecart(t), t["vue"], t["approche"], t["reste"]), Random(f"{c.graine}|recu|{t['id']}")
     viennent = sum(r.random() < p for _ in range(t["nombre"]))
     if not viennent:
@@ -325,7 +337,7 @@ def intercepter(c, id_, nombre=1):
     abattus = min(t["nombre"], sum(r.random() < p for _ in range(nombre)))
     t["nombre"] -= abattus
     if not t["nombre"]:
-        c.vie["recus"] = [x for x in en_route(c) if x is not t]
+        RS.retirer(c, t)
     texte = f"{nombre} × {nom.lower()} à la rencontre de la salve {id_} : {abattus or 'aucun'} abattu{'s' if abattus > 1 else ''}, " + (f"il en reste {t['nombre']}." if t["nombre"] else "il n'en reste rien.")
     c.noter(texte)
     return texte
@@ -336,8 +348,9 @@ def _risque(c, t):
     return round(100 * TI.chance(TI.ecart(t), t["vue"], t["approche"], t["reste"]) * (1 - defense(c, t)))
 
 
-def vue(c, dans=0):
+def vue(c, dans=None):
     """Pour la carte : seulement ce que nous avons vu. On calcule son erreur comme si c'était la nôtre."""
+    dans = HEURE.dans_le_jour(c) / TI.JOUR if dans is None else dans
     r = []
     for t in connues(c):
         x, y, z = (k / UA for k in TI.place(t, c.jour + dans))

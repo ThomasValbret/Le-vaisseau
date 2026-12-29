@@ -100,11 +100,20 @@ class Postes(unittest.TestCase):
         self.assertTrue(b.vide("tir"))
         with self.assertRaises(OrdreInvalide):
             b.forcer("machines", {"radiateurs": False})
-        aise = b.aisance("tir")
-        b.prise = {k: 2 for k in b.prise}
-        b.avancer(3)
-        self.assertGreater(b.aisance("tir"), aise)
-        self.assertTrue(any("est à son pupitre" in t for _, t in b.journal))
+        # L'ancien compte à rebours fictif ne doit plus rendre un poste actif.
+        self.assertIsNone(BR.etat(self.c))
+        self.assertFalse(b.prise)
+        BR.sonner(self.c)
+        b.confier("tir", "capitaine")
+        self.assertTrue(b.vide("tir"))
+        for _ in range(20):
+            self.tenir(1)
+            b.suivre_postes()
+            if not b.vide("tir"):
+                break
+        self.assertFalse(b.vide("tir"))
+        self.assertEqual(b.p.nom(b.postes["tir"]), BR.occupants(self.c)["tir"])
+        self.assertTrue(any("est à son pupitre" in t for _, t in self.c.journal))
 
     def test_deja_aux_postes_les_pupitres_sont_tenus(self):
         self.dormir()

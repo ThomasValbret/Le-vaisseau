@@ -335,7 +335,7 @@ def grandir(c,n,e):
     if not e["a_bord"] or e["jour_maj"]>=c.jour:return
     a=age(c,e)
     from . import enfance as EN
-    if c.vie.get("quarts") and e.get("jour_soins_reels")==c.jour-1:
+    if c.vie.get("quarts") and (e.get("jour_presence_quarts")==c.jour-1 or e.get("jour_soins_reels")==c.jour-1):
         proches,heures,etude=EN.soins_reels(c,e)
     elif c.vie.get("quarts") and c.mission:
         # En route, aucun soin inventé si aucun geste n’a été joué.
@@ -345,6 +345,8 @@ def grandir(c,n,e):
     e["aidants"]=proches
     soins=min(1.,heures/(6 if a<1 else 4 if a<5 else 2))
     part=nourrir(c,n,e,a);SA.nourrir(c,n,part)
+    from . import repas as RP
+    RP.apport_dependant(c,n,part,c.jour-1)
     if not c.mission:SA.abreuver(c,n,1.)
     e["heures_soins"]+=heures
     e["croissance"]=borne(e["croissance"]+.0007*(part-.85)-.001*max(0,.65-p["nutrition"]/1000.),.35,1.08)

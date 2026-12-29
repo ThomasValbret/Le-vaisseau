@@ -103,7 +103,7 @@ class Identification:
         a.ouvert_le_feu = self.feu_ouvert = a.apercu = True
         for m in self.presents:
             if a in m.pistes:
-                m.pistes[a].revoir(a, self.t)
+                m.pistes[a].revoir(a, self.instant)
         if a.contre_nous:
             if s.but.avis in AMIS:
                 self._juger_avis(a, "hostile", ECHELLE, f"il a tiré sur {s.but.id}")

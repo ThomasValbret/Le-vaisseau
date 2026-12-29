@@ -1415,13 +1415,16 @@ class Carriere:
 
         return [(c, obstacle(c)) for c in self.etape()["choix"] if c.get("si") in (None, *self.drapeaux)]
 
-    def _route(self, jours):
+    def _route(self, jours, *, continu=False):
         while jours > 0:
             jours -= 1
             self._un_jour()
             self.mission["jours"] += 1
             PR.surveiller(self)
-            jours += self.mission.pop("retard", 0)  # un moteur a faibli en route
+            retard = self.mission.pop("retard", 0)
+            if not continu:
+                jours += retard  # ancien jeu au jour le jour
+            # En temps continu la nouvelle durée du trajet n'est pas du temps vécu.
             self._travailler(HEURES_ROUTE, True)
             self._rechercher(HEURES_ROUTE)
             V.journee(self)
@@ -1669,7 +1672,9 @@ class Carriere:
         EC.arriver(self, m["vers"])
         self.vie.pop("route", None)
         self.vie.pop("g_valides", None)
-        self.vie.pop("corps_g", None)
+        # Le corps récupère avec le temps ; une arrivée ne le remet pas à zéro.
+        if "quarts" not in self.vie:
+            self.vie.pop("corps_g", None)
         if self.onu and not self.echelon:
             self._monter("Pour votre première mission")
         elif eclat:
@@ -1706,4 +1711,6 @@ class Carriere:
         elif "quarts" in p.vie:
             B3.ouvrir(p)
         ANC.remettre_en_place(p)
+        from . import registre_spatial as RS
+        RS.projectiles(p)  # une seule collection, y compris les anciennes sauvegardes
         return p

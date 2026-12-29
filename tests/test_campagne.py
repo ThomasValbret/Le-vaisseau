@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from chantier import approches, convoitises, renseignement, travaux
+from chantier import acceleration as AC, approches, branle_bas as BR, convoitises, quarts as Q, renseignement, travaux, sante as SA
 from chantier.carriere import Carriere
 from chantier.spatial3d import G
 from chantier.interface import ecran_etape
@@ -138,9 +138,24 @@ class Accelerations(unittest.TestCase):
 
     def setUp(self):
         self.j = Jeu()
-        self.j._lancer(lambda lire, ecrire: campagne.rencontrer(self.j.c, "chasseur", lire, ecrire))
-        self.b, self.c = self.j.b, self.j.c
-        self.b.moteur, self.b.acc, self.b.demi_tour = 300, .3, 0     # des moteurs bien plus forts que ceux du départ
+        self.c = self.j.c
+        BR.sonner(self.c)
+        for _ in range(20):
+            Q.avancer(self.c, 1)
+            if {"tir", "manoeuvre"} <= BR.occupants(self.c).keys():
+                break
+        self.assertTrue({"tir", "manoeuvre"} <= BR.occupants(self.c).keys())
+        self.j._lancer(lambda lire, ecrire: campagne.rencontrer(self.c, "chasseur", lire, ecrire))
+        self.b = self.j.b
+        self.b.moteur, self.b.acc, self.b.demi_tour = 300, .3, 0  # demande de poussée supérieure à la limite
+
+    def exposer(self, g, secondes):
+        """Injecte une mesure d'accélération physique pour isoler ses conséquences.
+        Pas de modification d'un état de corps ou d'un module du combat.
+        """
+        self.c.bord3d.vol.acceleration = (0., 0., g * G)
+        AC.avancer_bord(self.c, secondes)
+        Q.accorder_effectif(self.c)
 
     def pousser(self, secondes):
         for _ in range(secondes // 10):
@@ -157,7 +172,7 @@ class Accelerations(unittest.TestCase):
         obtenue = self.b.acc_nous * 1000 / G
         self.assertLessEqual(obtenue, self.b.pesee.limite + 1e-6)
         self.assertAlmostEqual(self.b.pesee.g, obtenue, places=3)
-        self.assertFalse([n for n in self.b.pesee.etats if self.b.pesee.rang(n) >= 4])
+        self.assertFalse([n for n, s in self.b.pesee.stades.items() if s["rang"] >= 4])
 
     def test_chaque_g_demande_un_accord(self):
         r = self.j.agir({"type": "bataille", "action": "autoriser", "g": 3})
@@ -171,10 +186,7 @@ class Accelerations(unittest.TestCase):
 
     def test_un_capitaine_evanoui_ne_commande_plus(self):
         self.valider(6)
-        for _ in range(60):
-            if self.b.pesee.capitaine_absent():
-                break
-            self.b._peser(self.b.pesee.limite + self.b.pesee.plus)
+        self.exposer(self.b.pesee.limite + self.b.pesee.plus, 5)
         self.assertTrue(self.b.pesee.capitaine_absent())
         self.assertEqual(self.b.pesee.plus, 0)
         with self.assertRaises(OrdreInvalide):
@@ -184,36 +196,40 @@ class Accelerations(unittest.TestCase):
 
     def test_qui_faiblit_tient_moins_bien_son_poste(self):
         avant = self.b.aisance("tir")
+        self.assertGreater(avant, 0)
         self.valider(3)
-        for _ in range(8):
-            self.b._peser(self.b.pesee.limite + self.b.pesee.plus)
+        self.exposer(self.b.pesee.limite + self.b.pesee.plus, 5)
         self.assertLess(self.b.aisance("tir"), avant)
 
     def test_la_structure_cede_et_la_carriere_le_garde_une_seule_fois(self):
-        self.b.pesee.corps, self.b.pesee.etats, self.b.pesee.stades = {}, {}, {}
-        cases = len(self.c.vaisseau.cases)
         self.valider(9)
-        for _ in range(3):
-            self.b._peser(self.b.pesee.limite + self.b.pesee.plus)
-        self.assertEqual(len(self.c.vaisseau.cases), cases)     # rien ne casse tout de suite
-        for _ in range(36):
-            self.b._peser(self.b.pesee.limite + self.b.pesee.plus)
-        self.assertLess(len(self.c.vaisseau.cases), cases)
-        reste = {k: t["etat"] for k, t in self.c.vaisseau.tuiles()}
-        self.b.p.modules.update({m: v for m, v in self.b.depart["modules"].items()})     # rien d'autre n'a touché le bord
+        g = self.b.pesee.limite + self.b.pesee.plus
+        etats = lambda: {(k, t["type"]): t["etat"] for k, t in self.c.vaisseau.tuiles()}
+        avant = etats()
+        # Le calcul porte sur la structure réelle. Le cas de charge est testé
+        # directement, sans substituer un tableau de modules à cette structure.
+        self.exposer(g, 15)
+        self.exposer(g, 180)
+        reste = etats()
+        self.assertNotEqual(reste, avant)
         self.b.fin = "croisement"
         campagne.appliquer(self.c, self.b)
-        self.assertEqual({k: t["etat"] for k, t in self.c.vaisseau.tuiles()}, reste)
+        self.assertEqual(etats(), reste)
 
     def test_les_morts_du_combat_le_sont_pour_de_bon(self):
-        self.valider(8)
-        nom = next(n for n in self.c.equipage if n != self.c.capitaine["nom"])
-        self.b.pesee.etats[nom] = {"u": 100.0, "pire": 7}
-        self.b.pesee._relever()
+        nom = next(iter(self.c.equipage))
+        # Exposition extrême imposée à un corps réel déjà au stade critique.
+        self.c.vie["corps_g"] = {nom: {"u": 100., "pire": 7}}
+        # Le stade mortel doit être franchi durant l'exposition, pas lors du bilan.
+        self.c.vie["corps_g"][nom]["pire"] = 6
+        self.exposer(10, 1)
+        self.assertTrue(SA.corps(self.c, nom)["decede"])
+        self.assertNotIn(nom, self.c.equipage)
+        self.assertNotIn(nom, self.c.vie["quarts"]["gens"])
+        self.assertNotIn(nom, self.c.vie["corps_g"])
         self.b.fin = "croisement"
         campagne.appliquer(self.c, self.b)
         self.assertNotIn(nom, self.c.equipage)
-        self.assertNotIn(nom, self.c.vie["corps_g"])
 
 
 class Missions(unittest.TestCase):

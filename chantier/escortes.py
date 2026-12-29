@@ -95,6 +95,10 @@ def jour(c):
 def arriver(c, lieu):
     """Le voyage est fini : chacun s'amarre et reprend sa vie."""
     for n in _voyages(c):
+        from societe.navires import en_derive
+        if en_derive(n):
+            n.pop("avec", None)
+            continue
         if q := Q.coque(c.societe, n):
             q["lieu"], q["depuis"] = lieu, c.monde["mois"]
         c.societe["navires"].remove(n)

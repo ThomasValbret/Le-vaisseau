@@ -1157,7 +1157,8 @@ def surveiller(c):
     if not (m and m.get("plan") and m["plan"].get("vol")):
         return
     plan = m["plan"]
-    AC.traverser(c, efforts(plan, (m["jours"] - 1) * min(1, plan["jours"] / max(1, m["duree"])), instant(c)))
+    if not (getattr(c, "bord3d", None) is not None and "quarts" in c.vie):
+        AC.traverser(c, efforts(plan, (m["jours"] - 1) * min(1, plan["jours"] / max(1, m["duree"])), instant(c)))
     ici, types = situer(plan, instant(c)), PROPULSIONS[plan["moteur"]]["tuiles"]
     if ici["acceleration"]:
         M.user(c, types, 1)

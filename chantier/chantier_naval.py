@@ -135,7 +135,7 @@ def traces(avant, apres):
     return {k: la.get(k, 0) for c, t in avant.tuiles() if la.get(k := _adresse(c, t), 0) != t["etat"]}
 
 
-def rendre(s, monde, coque, mois, quoi, apres=None, etat=None, fin=None, type_="parole"):
+def rendre(s, monde, coque, mois, quoi, apres=None, etat=None, fin=None, type_="parole", *, observe=True):
     """Le vaisseau s'éloigne : on n'en garde que ce qui a changé. quoi : ce qui s'est passé avec nous, en quelques mots.
 
     apres : le vaisseau dessiné, tel qu'on le laisse ; ou etat, ce qu'il en reste sur 1000 à la fin d'une bataille. fin : « detruit », « perdu »."""
@@ -148,7 +148,8 @@ def rendre(s, monde, coque, mois, quoi, apres=None, etat=None, fin=None, type_="
     if etat is not None:
         coque["etat"] = Q.borner(min(coque["etat"], etat), 1000)
     Q.noter(coque, mois, type_, quoi)
-    coque["connue"] = int(mois)
+    if observe:
+        coque["connue"] = int(mois)
     if fin:
         Q.finir(s, coque, fin)
     return coque

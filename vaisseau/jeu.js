@@ -19,9 +19,10 @@ try { style = localStorage.getItem("vaisseau-style") || style; } catch {}
 const gens = {};              // positions affichées
 let etage = 0, etages = 1, planRecu = null, premierPlan = true, nomsEtages = [];   // on montre un étage à la fois ; une case y est [x, y], ou [x, y, étage]
 const etageDe = c => c[2] || 0, surEtage = c => etageDe(c) === etage, caseIci = (x, y) => etage ? [x, y, etage] : [x, y];
-const VITESSES = {bord: [1, 10, 60, 360, 1440, 4320], bataille: [1, 10, 30, 60], scene: [1, 2, 4]};
-const UNITES = {bord: "minutes de bord par seconde", bataille: "secondes de combat par seconde", scene: "minutes par trois secondes"};
-const DITES = {1: "1 min/s", 10: "10 min/s", 60: "1 h/s", 360: "6 h/s", 1440: "1 jour/s", 4320: "3 jours/s"};
+const VITESSES_COMMUNES = [1, 10, 60, 600, 3600, 21600];
+const VITESSES = {bord: VITESSES_COMMUNES, bataille: VITESSES_COMMUNES, scene: [1, 2, 4]};
+const UNITES = {bord: "secondes simulées par seconde", bataille: "secondes simulées par seconde", scene: "minutes par trois secondes"};
+const DITES = {1: "Temps réel", 10: "×10", 60: "1 min/s", 600: "10 min/s", 3600: "1 h/s", 21600: "6 h/s"};
 
 /* ---------- Échanges ---------- */
 async function demander(d) {
@@ -44,11 +45,11 @@ function recevoir(e) {
   if (e.plan) { empreinte = e.empreinte; planRecu = e.plan; etages = compterEtages(); if (premierPlan) { premierPlan = false; etage = etageDe(e.gens?.find(g => g.nom === e.capitaine)?.case || [0, 0]); } if (etage >= etages) etage = 0; nomsEtages = rendu.noms = nommerEtages(e.plan); rendu.charger(e.plan, etage); montrerEtage(); const l = e.vitrine === "chantier" ? 1 : 2; if (l === 1) rendu.bornes = [0, 0, e.plan.largeur, e.plan.hauteur]; if (rendu.marge !== l || vueDe !== e.vitrine) { rendu.marge = l; vueDe = e.vitrine; if (rendu.T) rendu.toutVoir(); } }
   if (e.refus && !e.accueil) noter(e.refus, "mal");
   for (const x of e.evenements) if (e.mode === "bord" || x.type !== "bataille") noter(x.texte, x.pause ? "mal" : "");
-  if (e.evenements.some(x => x.pause) || avant && avant.mode !== e.mode || e.scene?.question && e.scene.question.texte !== avant?.scene?.question?.texte) vitesse = 0;
+  if (e.evenements.some(x => x.pause) || avant && avant.mode !== e.mode && !([avant.mode, e.mode].every(m => m === "bord" || m === "bataille")) || e.scene?.question && e.scene.question.texte !== avant?.scene?.question?.texte) vitesse = 0;
   if (e.gens) for (const g of e.gens) { metiers[g.nom] = g.specialite; const p = gens[g.nom], revenu = p && p.cache && !g.vu; if (p) p.cache = !!g.vu; if (revenu || p && g.vu) { p.route = []; [p.x, p.y] = g.case; } if (!p) gens[g.nom] = {x: g.case[0], y: g.case[1], route: []}; else { p.but = g.case; if (calme) { p.route = []; [p.x, p.y] = g.case; } else if (!p.route.length && g.trace.length && Math.abs(g.trace[0][0] - p.x) + Math.abs(g.trace[0][1] - p.y) <= 1) p.route = [...g.trace]; } }
   if (e.gens) for (const g of e.gens) { const p = gens[g.nom], z = etageDe(g.case); if (p.z !== z || z !== etage) { p.route = []; [p.x, p.y] = g.case; p.but = g.case; p.z = z; } }   // on ne marche que sur l'étage montré
   if (e.gens && (!choisi || !e.gens.some(g => g.nom === choisi))) choisi = e.capitaine;
-  if (avant?.mode !== e.mode) { derniere = 1; vus.clear(); $("menu").hidden = true; }
+  if (avant?.mode !== e.mode) { if (![avant?.mode, e.mode].every(m => m === "bord" || m === "bataille")) derniere = 1; vus.clear(); $("menu").hidden = true; }
   afficher();
 }
 const notes = [];
@@ -77,7 +78,7 @@ function horloge(t) {
   if (vitesse && etat && !occupe && !document.hidden) {
     compte += dt / 1000 * vitesse / (etat.mode === "scene" ? 3 : 1);
     if (etat.mode === "scene") { if (compte >= 1 && etat.scene.auto) { compte = 0; taper(etat.scene.auto); } }
-    else if (compte >= 1 && (vitesse === 1 || t - envoi > 200)) { const n = Math.min(etat.mode === "bord" ? 1440 : 120, Math.floor(compte)); compte -= n; envoi = t; etat.mode === "bataille" ? combat("avancer", {n}) : demander({type: "temps", n}); }
+    else if (compte >= 1 && (vitesse === 1 || t - envoi > 200)) { const n = Math.min(etat.mode === "bord" ? 86400 : 120, Math.floor(compte)); compte = Math.max(0, compte - Math.floor(compte)); envoi = t; demander({type: "temps", secondes: n}); }
   } else if (!vitesse) compte = 0;
   animer(dt, t); requestAnimationFrame(horloge);
 }
@@ -123,9 +124,9 @@ function afficher() {
   if (accueil) { vitesse = 0; for (const id of ["bord", "scene", "combat", "atelier", "systeme", "alentours"]) $(id).hidden = true; return afficherAccueil(); }
   const m = etat.mode, table_ = m === "bord" && ouvert && !!etat.atelier, ciel = m !== "scene" && surCarte && !!etat.carte, pres = m === "bord" && !ciel && surAlentours && !!etat.alentours; $("systeme").hidden = !ciel; $("alentours").hidden = !pres; $("versCarte").hidden = m === "scene"; $("versCarte").textContent = !ciel ? "Carte du système" : m === "bataille" ? "Revenir au combat" : "Revenir à bord"; $("versAlentours").hidden = m !== "bord"; $("versAlentours").textContent = pres ? "Revenir à bord" : "Vue tactique"; $("atelier").hidden = !table_; $("bord").hidden = !(m === "bord" || m === "bataille") || table_ || ciel || pres; $("scene").hidden = m !== "scene"; $("combat").hidden = m !== "bataille" || ciel;
   if (table_) { vitesse = 0; $("temps").hidden = true; return afficherAtelier(); } $("temps").hidden = false;
-  const temps = VITESSES[m], peut = m === "scene" ? !!etat.scene.auto : m === "bataille" ? !etat.bataille.fin : !etat.decision;
+  const temps = VITESSES[m], peut = m === "scene" ? !!etat.scene.auto : m === "bataille" ? true : !etat.decision;
   if (!peut) vitesse = 0;
-  maj("temps", [m, vitesse, peut], () => [bouton("❚❚", () => regler(0), {"aria-pressed": !vitesse, title: "Pause (espace)", "aria-label": "Pause"}), ...temps.map((v, i) => bouton(m === "bord" ? DITES[v] : m === "bataille" && v === 1 ? "Temps réel" : "×" + v, () => regler(v), {"aria-pressed": vitesse === v, disabled: !peut, title: `${v} ${UNITES[m]} (touche ${i + 1})`}))]);
+  maj("temps", [m, vitesse, peut], () => [bouton("❚❚", () => regler(0), {"aria-pressed": !vitesse, title: "Pause (espace)", "aria-label": "Pause"}), ...temps.map((v, i) => bouton(m !== "scene" ? DITES[v] : "×" + v, () => regler(v), {"aria-pressed": vitesse === v, disabled: !peut, title: `${v} ${UNITES[m]} (touche ${i + 1})`}))]);
   $("sauver").disabled = m !== "bord"; $("style").hidden = ciel || pres; $("style").textContent = style === "tuiles" ? "Style léché" : "Style tuiles";
   if ($("accueilBouton")) $("accueilBouton").hidden = accueil;
   if (pres) return afficherAlentours();
@@ -169,7 +170,7 @@ function auxPostes() {   // un ordre de la vie du bord : à toute heure, ennemi 
   return [el("h3", {textContent: "Postes de combat"}), el("p", {textContent: p.tenus ? (p.attendus ? `L'équipage gagne ses postes : ${p.attendus} n'y sont pas encore.` : `Tout le monde est à son poste depuis ${p.depuis} minutes.`) : "L'équipage vit selon l'horaire."}),
     el("div", {className: "ligne"}, bouton(p.tenus ? "Fin des postes de combat" : "Aux postes de combat", () => homme("postes", null, {tenir: !p.tenus}), {className: "fort"}),
       ...Object.entries(p.exercices).map(([k, x]) => bouton(`S'exercer contre ${x.nom}`, () => homme("manoeuvres", null, {contre: k}), {disabled: !!x.refus, title: x.refus || "Même combat, mêmes gens, charges inertes. L'équipage part d'où il est."}))),
-    el("p", {className: "doux", textContent: p.tenus ? "Personne ne travaille, ne mange à table ni ne dort tant que l'ordre tient." : `Exercice de l'équipage : ${p.pratique} %. Un dormeur met environ ${p.reveil.toLocaleString("fr")} minutes à se mettre en route.` + (p.pour_rien > 1 ? ` ${p.pour_rien} alertes sans personne en vue ces derniers jours : on commence à traîner.` : "")})];
+    el("p", {className: "doux", textContent: p.tenus ? "Les postes restent tenus jusqu’à votre ordre explicite de rompre ou de relever. Secours, veille médicale et avaries restent actifs." : `Exercice de l'équipage : ${p.pratique} %. Un dormeur met environ ${p.reveil.toLocaleString("fr")} minutes à se mettre en route.` + (p.pour_rien > 1 ? ` ${p.pour_rien} alertes sans personne en vue ces derniers jours : on commence à traîner.` : "")})];
 }
 function ordreCommun() {   // la voix du capitaine à tout le bord, ou la voie des officiers
   const o = etat.officiers, feu = etat.objets.alarmes.length, choix = {rassembler: "Me rejoindre", ...(Object.keys(etat.taches).length ? {tache: "Faire un travail"} : {}), repos: "Se reposer", ...(commun.poste ? {poste: "Aux postes de combat"} : {}), ...(feu ? {eteindre: "Combattre le feu"} : {})}; if (!choix[commun.quoi]) commun.quoi = "rassembler";
@@ -463,6 +464,9 @@ function dessinerBord() {
   if (etat.vitrine && etat.vitrine !== "flotte") return dessinerChantier();
   const {g, T} = rendu, loin = T < LOIN * rendu.dpr;
   if (!loin) { const vues = {}; for (const p of etat.objets.piles.filter(p => surEtage(p.case))) { const c = p.case.join(), n = vues[c] = (vues[c] || 0) + 1; if (p.range && n > 2) continue; dessinerObjet(g, p.objet, rendu.px(p.case[0] + (p.range ? .28 + .44 * (n - 1) : .5)), rendu.py(p.case[1] + (p.range ? .97 : .9)), p.range ? T * .52 : T, p.nombre); } }
+  if (etat.postes?.eclairage === "alerte") {
+    g.save(); g.fillStyle = "rgba(175, 26, 22, .18)"; g.fillRect(0, 0, carte.width, carte.height); g.restore();
+  }
   dessinerVoile(); rendu.passages();
   const pile = new Map();
   for (const g of [...etat.gens].sort((a, b) => (gens[a.nom]?.y || 0) - (gens[b.nom]?.y || 0))) { const p = gens[g.nom]; if (!p || p.z !== etage) continue; const cle = Math.round(p.x) + "," + Math.round(p.y), n = pile.get(cle) || 0; pile.set(cle, n + 1);
@@ -536,7 +540,7 @@ const FINS = {rupture: "L'adversaire rompt", detruit: "L'adversaire est détruit
 function afficherCombat() {
   const b = etat.bataille; sale = true; const face = b.adverses.filter(a => !a.fin).length; $("titre").textContent = `${b.exercice ? "Exercice" : "Combat"} : ${b.adverses.length > 1 && face > 1 ? face + " contacts" : b.adversaire}`; $("heure").textContent = "T+" + duree(b.t);
   $("resume").textContent = b.fin ? FINS[b.fin] : `${face > 1 ? b.adversaire + " à " : ""}${km(b.distance)}, ${b.vitesse.toLocaleString("fr")} km/s. ` + (b.croisement.dans ? `Croisement dans ${duree(b.croisement.dans)}, à ${km(b.croisement.distance)}.` : "Il s'éloigne.");
-  maj("propositions", [b.propositions, b.fin, b.retour], () => b.fin ? [el("h2", {textContent: FINS[b.fin]}), ...b.retour.map(t => el("p", {textContent: t})), bouton("Reprendre la route", () => combat("quitter"), {className: "fort"})]
+  maj("propositions", [b.propositions, b.fin, b.retour], () => b.fin ? [el("h2", {textContent: FINS[b.fin]}), ...b.retour.map(t => el("p", {textContent: t})), el("p", {textContent: "Le temps peut continuer sans clôture. Les appareils encore dehors restent à récupérer."}), ...(b.fin === "perdu" && b.drones.nombre ? [bouton("Abandonner les appareils non récupérés", () => { if (confirm("Confirmer l’abandon des appareils encore dehors ?")) combat("quitter"); })] : [])]
     : [el("h2", {textContent: "Vos officiers proposent"}), ...(b.propositions.length ? b.propositions.map(p => el("div", {className: "prop"}, el("span", {}, el("b", {textContent: `${p.qui} : `}), p.texte), el("span", {className: "doux", textContent: p.raison}), el("div", {className: "ligne"}, bouton("Valider", () => combat("valider", {id: p.id}), {className: "fort"}), bouton("Refuser", () => combat("refuser", {id: p.id}))))) : [el("p", {className: "doux", textContent: "Rien pour l'instant. Tout ordre que vous donnez vous-même prime pendant une minute sur l'avis du pupitre."})])]);
   fil("filCombat", b.journal.slice(-50).map(([t, x]) => [`${duree(t)}  ${x}`, /nous touche|Impact|touché·e|SURCHAUFFE|PIRATAGE|Départ de missiles|perdu/.test(x) ? "mal" : /au but|touche :/.test(x) ? "bon" : ""]));
   if (!$("p-tir")) $("panneaux").replaceChildren(...["salves", "tir", "manoeuvre", "corps", "drones", "montures", "pupitres", "defense", "machines", "capteurs", "regards", "electronique", "ondes", "modules"].map(k => el("div", {id: "p-" + k, className: "bloc" + (/pupitres|salves|montures|capteurs|ondes/.test(k) ? " large" : "")})));
@@ -554,7 +558,7 @@ function panneaux(b) {
   const q = b.electronique, C = choixCombat, fini = !!b.fin, titre = (t, p) => el("h2", {}, t, p ? el("span", {className: "doux", style: "font-weight:400", textContent: `  ${p.qui}, ${pct(p.aisance)}` + (p.force ? `  (votre ordre tient encore ${p.force} s)` : "")}) : ""), pup = k => b.pupitres.find(p => p.cle === k), court = p => [p.qui, p.aisance, p.force > 0];
   if (!C) return;
   maj("p-pupitres", [b.pupitres.map(p => ({...p, force: 0})), b.ia, b.gens], () => [el("h2", {textContent: "Pupitres"}), el("p", {className: "doux", textContent: b.ia.muette ? "L'IA de bord est isolée : l'équipage tient tout à la main." : b.ia.competence ? `IA de bord : ${b.ia.nom}. Elle peut tenir les pupitres où son nom apparaît.` : "Aucune IA à bord : elle viendrait avec la technologie."}),
-    table(["Pupitre", "Tenu par", "Aisance", "Consigne"], b.pupitres.map(p => ligne(p.nom, p.mode === "ia" ? el("span", {className: "ia", textContent: "L'IA"}) : liste(p.uid, Object.fromEntries(b.gens.filter(g => g.valide).map(g => [g.uid, `${g.nom}, ${dire(g.metier)}`])), v => combat("affecter", {pupitre: p.cle, uid: +v}), "Qui tient : " + p.nom), el("span", {}, barre(p.aisance), " " + pct(p.aisance) + (p.arrive ? `, au pupitre dans ${p.arrive} s` : "")), liste(p.mode, Object.fromEntries(Object.entries(C.modes).filter(([k]) => k === "ia" ? p.ia : k !== "officier" || p.officier)), v => combat("confier", {pupitre: p.cle, mode: v}), "Consigne : " + p.nom))))]);
+    table(["Pupitre", "Tenu par", "Aisance", "Consigne"], b.pupitres.map(p => ligne(p.nom, p.mode === "ia" ? el("span", {className: "ia", textContent: "L'IA"}) : liste(p.uid, Object.fromEntries(b.gens.filter(g => g.valide).map(g => [g.uid, `${g.nom}, ${dire(g.metier)}`])), v => combat("affecter", {pupitre: p.cle, uid: b.gens.find(g => String(g.uid) === v)?.uid}), "Qui tient : " + p.nom), el("span", {}, barre(p.aisance), " " + pct(p.aisance) + (p.arrive ? `, au pupitre dans ${p.arrive} s` : "")), liste(p.mode, Object.fromEntries(Object.entries(C.modes).filter(([k]) => k === "ia" ? p.ia : k !== "officier" || p.officier)), v => combat("confier", {pupitre: p.cle, mode: v}), "Consigne : " + p.nom))))]);
   maj("p-salves", [b.salves.map(s => [s.id, s.echos, s.vrais, s.arrivee, s.vises, s.distance, s.reserve, s.froid, s.retour, s.reperee, s.gaz, s.guidee, s.guidee === false && s.detruite, s.contre]), b.adverses.map(a => [a.etat, a.distance, a.vise, a.fin, a.controle, a.flou, a.avis]), b.lui.etat, b.distance, b.lui.controle], () => [el("h2", {textContent: "Contacts et salves"}),
     table(["", "Distance", "Échos, état", "Vrais", "Arrivée", aPlusieurs ? "Vise, ou visés par" : "Visés par", "Réserve"], [...contacts(),
       ...b.salves.map(s => ligne(el("b", {style: `color:var(--${s.camp === "nous" ? "nous" : CAMP[s.camp]?.[0] || "eux"})`, textContent: s.id + (s.camp !== "nous" && s.contre ? ` vers ${s.contre}` : ""), title: s.charge}), km(s.distance), s.echos, s.vrais ?? "?", s.guidee === false ? el("span", {className: "mal", textContent: `non guidée, se détruit dans ${duree(s.detruite)}`}) : s.froid ? eteinte(s) : s.retour ? "se retourne" : s.arrivee == null ? "passe au large" : duree(s.arrivee), s.camp === "nous" && aPlusieurs && s.guidee ? liste(s.contre, noms, v => forcer("tir", {salve: s.id, contre: v}), "But de la salve " + s.id) : s.vises ? `${s.vises} contre-missiles` : "", s.reserve != null ? `${s.reserve}\u00a0%` : ""))])]);
@@ -587,7 +591,7 @@ function panneaux(b) {
   const o = b.regards, v = b.capteurs, lecteurs = Object.fromEntries([["", "personne"], ...(b.ia.competence && !b.ia.muette ? [["ia", "l'IA"]] : []), ...b.gens.filter(g => g.valide).map(g => [g.uid, g.nom])]);
   maj("p-capteurs", [v.appareils, Math.round(v.solution / 20), v.kw, v.chaleur, v.secours && v.batterie, v.suivi, b.gens, fini], () => [el("h2", {textContent: "Capteurs et suivi des armes"}),
     table(["Appareil", "Lit", "Portée", "Précision", "Courant", "État", "Lu par", ""], v.appareils.map(x => { const l = ligne(x.nom, `${{thermique: "chaleur", optique: "reflet", radar: "écho radar", emissions: "émissions", sillage: "sillage", neutrinos: "neutrinos"}[x.canal]}${x.actif ? ", actif" : ""}`, km(x.portee), pct(x.precision), `${x.kw} kW`, pct(x.etat),
-      el("select", {"aria-label": "Qui lit : " + x.nom, onchange: e => { const q = e.target.value; e.target.blur(); forcer("electronique", {capteur: x.id, servant: !q ? null : q === "ia" ? "ia" : +q}); }}, Object.entries(lecteurs).sort(([a], [z]) => (a !== "") - (z !== "")).map(([k, t]) => el("option", {value: k, textContent: t, selected: k === String(x.qui ?? "")}))),
+      el("select", {"aria-label": "Qui lit : " + x.nom, onchange: e => { const q = e.target.value; e.target.blur(); forcer("electronique", {capteur: x.id, servant: !q ? null : q === "ia" ? "ia" : b.gens.find(g => String(g.uid) === q)?.uid}); }}, Object.entries(lecteurs).sort(([a], [z]) => (a !== "") - (z !== "")).map(([k, t]) => el("option", {value: k, textContent: t, selected: k === String(x.qui ?? "")}))),
       bouton(x.marche ? "Éteindre" : "Allumer", () => forcer("electronique", {capteur: x.id, marche: !x.marche}), {disabled: fini || x.etat < 300, title: x.actif ? "Il donne la distance, et votre adresse." : "Il écoute sans se montrer."})); l.title = x.texte; return l; })),
     table(["", ""], [ligne("Solution de tir", el("span", {title: "Ce que nos appareils savent de lui. Un radar, ou des drones qui regardent d'ailleurs, donnent la distance."}, barre(v.solution), ` ${pct(v.solution)} : nos tirs valent ${pct(v.vise)}`)),
       ligne("Suivi des armes", liste(v.suivi, v.suivis, k => forcer("tir", {suivi: k}), "Suivi des armes")), ligne("Les capteurs demandent", `${v.kw} kW, ${pct(v.chaleur)} de chaleur en deux minutes`),

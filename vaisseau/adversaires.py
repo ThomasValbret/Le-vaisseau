@@ -251,7 +251,9 @@ class Adversaires:
             self.fin = chef.fin
             return
         if issue in ("retourne", "treve"):           # il rappelle ce qu'il avait en vol
-            self.salves = [s for s in self.salves if s.camp == "nous" or not s.adv or not s.adv.fin or s.adv.fin == "detruit"]
+            for s in list(self.salves):
+                if s.camp != "nous" and s.adv and s.adv.fin and s.adv.fin != "detruit":
+                    self.salves.remove(s)
         if self.vise.fin:
             self.vise_a_la_main = False
             self._designer(min(self.inquietants(), key=self._urgence))
@@ -289,7 +291,7 @@ class Adversaires:
                 for a in lies:
                     self._parler(a)
             for a in lies:
-                if a.piste_nous and any(not x.piste_nous and x.vu_nous == self.t for x in lies):
+                if a.piste_nous and any(not x.piste_nous and x.vu_nous == self.instant for x in lies):
                     with self._sur(a):
                         self._etre_vus()
 

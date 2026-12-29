@@ -8,7 +8,7 @@ ce temps, et la réserve du missile est celle de objets/munitions.py. Ce qui dé
 - la discrétion : un moteur qui s'allume se voit de loin. Largué à froid, le missile n'a que ses jets de gaz et l'élan du bord. S'il est vu, la cible s'écarte ;
 - l'attente : sans cœur de veille, il s'éteint au bout de quelques jours.
 
-Tout tient dans c.vie["tirs"], des nombres simples. Un missile qui manque son but se détruit une minute après l'heure prévue.
+Les salves sont dans le registre spatial de la société, des nombres simples. Un missile qui manque son but se détruit une minute après l'heure prévue.
 """
 from functools import lru_cache
 from math import dist, exp, sqrt
@@ -29,6 +29,8 @@ from . import carte as CA
 from . import chantier_naval as CN
 from . import fautes as F
 from . import histoire as H
+from . import horloge as HEURE
+from . import registre_spatial as RS
 from . import identite as ID
 from . import munitions as MU
 from .transferts import UA, joindre, norme, propager
@@ -140,9 +142,11 @@ def nous(c):
     """(place en m, vitesse en m/s) du vaisseau : le missile commence avec elles."""
     from . import detours as DT
     solaire = c.vie.get("solaire") or {}
+    if solaire.get("vol_solaire") and getattr(getattr(c, "bord3d", None), "vol", None):
+        return c.bord3d.vol.position, c.bord3d.vol.vitesse
     if DT.en_vol(c) and solaire.get("vitesse"):
         return tuple(solaire["position"]), tuple(solaire["vitesse"])
-    return _m(CA.notre_position(c)), _elan(lambda d: CA.notre_position(c, d))
+    return _m(CA.notre_position(c, HEURE.dans_le_jour(c) / JOUR)), _elan(lambda d: CA.notre_position(c, d + HEURE.dans_le_jour(c) / JOUR))
 
 
 def cible(c, n, jour):
@@ -151,8 +155,8 @@ def cible(c, n, jour):
 
 
 def _navire(c, id_):
-    n = next((n for n in trafic.en_route(c.societe, c.monde, R.mois_du_jour(c.societe, c.jour)) if n["id"].lower() == id_.lower()), None)
-    if not n or not any(x["id"] == n["id"] for x in CA.carte(c)["navires"]):
+    n = next((n for n in trafic.en_route(c.societe, c.monde, R.mois_du_jour(c.societe, HEURE.date(c))) if n["id"].lower() == id_.lower()), None)
+    if not n or not any(x["id"] == n["id"] for x in CA.carte(c, HEURE.dans_le_jour(c) / JOUR)["navires"]):
         raise Interdit("Nous ne savons pas où est ce vaisseau. Tapez carte.")
     if n.get("avec") == Q.AVEC_NOUS:
         raise Interdit("Il est à côté de nous : à cette distance, on tire à vue, pas pour dans plusieurs jours.")
@@ -195,7 +199,7 @@ def vols(depart, but, jour, fin, m, erreur):
 
 def solutions(c, n, m):
     """Nos vols possibles vers ce navire, avant qu'il soit au port."""
-    return vols(nous(c), lambda jour: cible(c, n, jour), c.jour, R.jour_du_mois(c.societe, n["arrivee"]) - 0.5, m, erreurs(c))
+    return vols(nous(c), lambda jour: cible(c, n, jour), HEURE.date(c), R.jour_du_mois(c.societe, n["arrivee"]) - 0.5, m, erreurs(c))
 
 
 def choisir(x):
@@ -220,7 +224,7 @@ def salve(id_, modele, m, nombre, facon, s, jour, place, erreur, **plus):
 
 # --- Tirer ----------------------------------------------------------------------------------------------
 def en_route(c):
-    return c.vie.get("tirs", [])
+    return RS.routes(c, "emis")
 
 
 def _debiter(c, cle, n):
@@ -260,9 +264,10 @@ def lancer(c, id_, facon, nombre=1, modele=None):
         raise Interdit("Ce missile ne peut pas l'atteindre ainsi. Tapez : tirs viser " + id_ + ".")
     trafic.inscrire(c.societe, c.monde, n)       # un vaisseau de ligne courte n'était pas au registre : il y entre, puisqu'il va lui arriver quelque chose
     c.vie["numero_tir"] = c.vie.get("numero_tir", 0) + 1
-    t = salve(f"t{c.vie['numero_tir']}", nom, m, nombre, facon, s, c.jour, nous(c)[0], erreurs(c), cible=n["id"], nom=ID.nom(c, n))
+    t = salve(f"t{c.vie['numero_tir']}", nom, m, nombre, facon, s, HEURE.date(c), nous(c)[0], erreurs(c), cible=n["id"], nom=ID.nom(c, n))
     _debiter(c, cle, nombre)
-    c.vie["tirs"] = [*en_route(c), t]
+    t.update(mode="route", sens="emis")
+    RS.enregistrer(c, t)
     texte = f"Tir {t['id']} : {nombre} × {nom.lower()} vers {ID.nom(c, n)}, {FACONS[facon]}. Impact attendu dans {_jours(s['jours'])}."
     c.noter(texte)
     if facon != "froid":        # l'éclair trahit aussi celui qui tire
@@ -283,10 +288,10 @@ def _capteurs(c, n):
 
 def _reperer(c, t, n, portee, quoi, signe):
     """Le voit-il ? Vu, il s'écarte, et sait peut-être d'où cela vient."""
-    d = dist(place(t, c.jour), cible(c, n, c.jour)[0]) / UA
+    d = dist(place(t, HEURE.date(c)), cible(c, n, HEURE.date(c))[0]) / UA
     if t["alerte"] or _hasard(c, t, quoi) >= visible(d, portee, _capteurs(c, n)):
         return False
-    t["alerte"], t["signe"] = c.jour, t["signe"] or signe
+    t["alerte"], t["signe"] = HEURE.date(c), t["signe"] or signe
     return True
 
 
@@ -336,13 +341,13 @@ def corriger(c, id_):
     t, par = _tir(c, id_), liaison(c)
     if not par:
         raise Interdit("Nos transmissions sont muettes.")
-    if t["fixe"] == c.jour:
+    if t["fixe"] >= HEURE.date(c):
         raise Interdit("Rien n'a encore eu le temps de dériver.")
     _navire(c, t["cible"])                   # il faut encore savoir où elle est
-    cout = recaler(t, c.jour, erreurs(c))
+    cout = recaler(t, HEURE.date(c), erreurs(c))
     if not t["alerte"] and _hasard(c, t, "liaison") < ENTENDU[par]:
-        t["alerte"], t["signe"] = c.jour, True
-    texte = f"Salve {t['id']} remise sur sa route pour {_kms(cout)}, par {'un faisceau étroit' if par == 'faisceau' else 'radio'}. " + (f"{t['nom']} change de cap : on nous a entendus." if t["alerte"] == c.jour else "Rien ne dit qu'on nous ait entendus.")
+        t["alerte"], t["signe"] = HEURE.date(c), True
+    texte = f"Salve {t['id']} remise sur sa route pour {_kms(cout)}, par {'un faisceau étroit' if par == 'faisceau' else 'radio'}. " + (f"{t['nom']} change de cap : on nous a entendus." if t["alerte"] == HEURE.date(c) else "Rien ne dit qu'on nous ait entendus.")
     c.noter(texte)
     return texte
 
@@ -351,15 +356,26 @@ def detruire(c, id_):
     t = _tir(c, id_)
     if not liaison(c):
         raise Interdit("Nos transmissions sont muettes : elle ne vous entend plus.")
-    c.vie["tirs"] = [x for x in en_route(c) if x is not t]
+    RS.retirer(c, t)
     texte = f"Salve {t['id']} détruite sur votre ordre."
     c.noter(texte)
     return texte
 
 
 # --- Le temps passe -------------------------------------------------------------------------------------
+def echeances(c, date):
+    """Les impacts ont une date physique, pas seulement un numéro de jour."""
+    for t in list(en_route(c)):
+        if date >= t["arrive"]:
+            n = next((n for n in c.societe.get("navires", ()) if n["id"] == t["cible"]), None)
+            if n is None:
+                _finir(c, t, f"Salve {t['id']} : {t['nom']} n'est plus là. Elle se détruit.")
+            else:
+                _arriver(c, t, n)
+
+
 def jour(c):
-    """Chaque jour : la cible peut voir la salve, puis vient l'heure de l'impact."""
+    """Veille macroscopique quotidienne ; l'échéancier continu résout aussi les impacts entre deux jours."""
     for t in list(en_route(c)):
         n = next((n for n in c.societe.get("navires", ()) if n["id"] == t["cible"]), None)
         if n is None:           # arrivé, ou disparu
@@ -384,7 +400,7 @@ def _suivre_de_pres(c, t):
 
 
 def _finir(c, t, texte):
-    c.vie["tirs"] = [x for x in en_route(c) if x is not t]
+    RS.retirer(c, t)
     c.noter(texte)
 
 
@@ -469,8 +485,9 @@ def viser(c, id_, modele=None):
     return "\n".join(lignes)
 
 
-def vue(c, dans=0):
+def vue(c, dans=None):
     """Ce que montre la carte : les salves en route, et leur place dans tant de jours."""
+    dans = HEURE.dans_le_jour(c) / JOUR if dans is None else dans
     r = []
     for t in en_route(c):
         n = next((n for n in c.societe.get("navires", ()) if n["id"] == t["cible"]), None)
@@ -488,7 +505,7 @@ def ecran(c):
         lignes.append(f"  {t['id']} : {t['nombre']} × {t['modele'].lower()} vers {t['nom']}, impact dans {_jours(t['arrive'] - c.jour)}, reste {_kms(t['reste'])}, erreur de {_km(t['ecart'])}, {t['chance']} % par missile" + (", la cible s'écarte" if t["alerte"] else ""))
     from . import tirs_recus as TR
     lignes += TR.dire(c)
-    proches = sorted(CA.carte(c)["navires"], key=lambda n: n["distance"])[:10]
+    proches = sorted(CA.carte(c, HEURE.dans_le_jour(c) / JOUR)["navires"], key=lambda n: n["distance"])[:10]
     if modeles(c):
         lignes += ["VAISSEAUX CONNUS, les plus proches d'abord", *(f"  {n['id']:6} {n['nom']:20} {n['nom_genre']:20} {n['distance']:5.2f} ua" for n in proches), "tirs viser NAVIRE dit s'il est à portée."]
     else:
