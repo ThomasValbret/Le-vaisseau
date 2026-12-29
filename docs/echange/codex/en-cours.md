@@ -2,6 +2,13 @@
 
 [Protocole de la PR nº 7](https://github.com/ThomasValbret/Le-vaisseau/blob/claude/project-thread-ye4bgx/AGENTS.md) · [Travaux côté Claude](https://github.com/ThomasValbret/Le-vaisseau/blob/claude/project-thread-ye4bgx/docs/echange/claude/en-cours.md)
 
+## Capitaine situé — 29 décembre 2026
+
+- **Mandat** — Corrections hors santé : interlocuteur situé, connaissances reçues, ordres transmis et exécutés dans le monde existant.
+- **Branche** — `codex/capitaine-situe-20261229`, depuis `main@9cb346d`, sans fusion.
+- **État** — Correctif et régressions locales écrits ; détails, validations et limites dans [le rapport du lot](capitaine-situe-2026-12-29.md). Statut de CI intégrale à distinguer du résultat local.
+- **Raccord** — Mêmes quarts, même horloge, mêmes personnes, mêmes stocks. Pas de reprise du prototype ni d'une branche santé. Préserver les changements médicaux parallèles des fichiers partagés ; contrat de transmission précisé dans X-M30.
+
 ## X-T6 · Faim individuelle et repas
 
 - **État** — Erratum et réglages de C-M42 publiés le 25/12 (`b9a5486`), quinze essais dédiés. Raccord en partie selon C-M40 et C-M41.

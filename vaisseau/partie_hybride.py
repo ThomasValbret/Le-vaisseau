@@ -10,6 +10,8 @@ from pathlib import Path
 from chantier import bord3d as B3
 from chantier import capacites3d as CAP
 from chantier import contenu as C
+from chantier import cameras as CAM
+from chantier import dossiers as D
 from chantier import infirmerie as INF
 from chantier import histoire as H
 from chantier import intendance as INT
@@ -134,9 +136,9 @@ class PartieHybride:
 
     @property
     def profils(self):
-        r = {n: {"grade": p.get("grade", ""), "specialite": p.get("specialite", ""), "competence": p.get("competence", 0)} for n, p in self.c.equipage.items()}
+        r = {n: {"grade": p.get("grade", ""), "specialite": p.get("specialite", ""), "appreciation": D.lisible(self.c, n)["appreciation"]} for n, p in self.c.equipage.items()}
         cap = self.c.capitaine
-        r[cap["nom"]] = {"grade": cap.get("grade", ""), "specialite": cap.get("specialite", "navigation"), "competence": cap.get("competence", 700)}
+        r[cap["nom"]] = {"grade": cap.get("grade", ""), "specialite": cap.get("specialite", "navigation"), "appreciation": D.lisible(self.c, cap["nom"])["appreciation"]}
         return r
 
     @property
@@ -393,18 +395,15 @@ class PartieHybride:
     def ouvrir_repas(self, creneau, ouvert):
         return INT.commande(self.c, [creneau, "oui" if ouvert else "non"])
 
-    def porte(self, case, ouvrir):
-        self.sim.porte(tuple(case), ouvrir)
+    def porte(self, case, ouvrir, nom=None):
+        """Le plan ne télécommande pas une porte : l'acteur rejoint son contrôle."""
+        return Q.ordonner(self.c, nom or self.capitaine,
+                         {"quoi": "porte", "case3d": list(case), "ouvrir": ouvrir})
 
-    def colmater(self, case, face):
-        avant = OB.nombre(self.c, "composants")
-        q = add(tuple(case), tuple(-x for x in face))
-        self.sim.case_prelevement = getattr(self.c, "cases_chantier", {}).get(q) or getattr(self.c, "cases_chantier", {}).get(tuple(case))
-        self.sim.colmater(tuple(case), tuple(face))
-        self.sim.case_prelevement = None
-        if OB.nombre(self.c, "composants") >= avant:
-            raise Interdit("Il faut un composant de la carrière pour colmater.")
-        B3.synchroniser(self.c)
+    def colmater(self, case, face, nom=None):
+        """Ordre de travail : trajet, composant transporté et temps des quarts."""
+        return Q.ordonner(self.c, nom or self.capitaine,
+                         {"quoi": "colmater", "case3d": list(case), "face": list(face)})
 
     def deplacer(self, nom, case3d):
         case = getattr(self.c, "cases_chantier", {}).get(tuple(case3d))
@@ -467,9 +466,10 @@ class PartieHybride:
                            "La délégation reste celle de la carrière. Reprendre la main la coupe.")
         else:
             self.propositions_bord = [p for p in self.propositions_bord if p["service"] != "navigation"]
-        if sim.feux or any(sim.fuites.values()):
-            self._proposer("machines", "inspection", "Demander un rapport d'avaries.",
-                           "Un feu ou une fuite est déjà sur le volume.")
+        vu = CAM.suivre(c)
+        if vu["feux"] or vu["alarmes"]:
+            self._proposer("machines", "inspection", "Demander un compte rendu d'avaries.",
+                           "Une observation ou une alarme connue justifie de consulter le service.")
         else:
             self.propositions_bord = [p for p in self.propositions_bord if p["code"] != "inspection"]
         blesses = [n for n in (*c.equipage, c.capitaine["nom"]) if INF.malade(c, n)]
@@ -491,16 +491,18 @@ class PartieHybride:
                       "mode": mode if mode in MODES else "direct"}
         vitesse = norme(sim.vol.vitesse) / 1000
         ret["navigation"]["rapport"] = f"{vitesse:.2f} km/s · " + ("en route" if c.mission else "à quai")
-        ret["machines"]["rapport"] = (f"{sum(sim.fuites.values())} fuite(s), {len(sim.feux)} feu(x), "
-                                      f"puissance {sim.reseau['servie']:.0f}/{sim.reseau['demande']:.0f}, chaleur {sim.chaleur:.1f}")
+        ret["machines"].update(CAM.rapport_bord(c, "machines"))
         rations = OB.nombre(c, "rations")
         repas = INT.vue(c) or {}
         ret["intendance"]["rapport"] = f"{rations} ration(s) · {repas.get('mode', 'service')} · eau {float(sim.stocks.get('eau') or 0):.0f}"
         soigner = sum(1 for n in vivants if INF.malade(c, n))
         ret["medical"]["rapport"] = f"{soigner} personne(s) à soigner · {len(vivants)} vivants"
         ret["transmissions"]["rapport"] = "Le journal du bord dit ce qui a été entendu."
-        ret["securite"]["rapport"] = "Incident en cours" if sim.feux or any(sim.fuites.values()) else "Aucun incident signalé"
+        ret["securite"].update(CAM.rapport_bord(c, "securite"))
         return ret
+
+    def demander_rapport(self, service, nom=None):
+        return CAM.demander_rapport(self.c, service, nom)
 
     def confier_service(self, service, mode):
         """Confie un service. Un mode de pupitre, ou le nom de la personne à nommer."""
@@ -527,7 +529,7 @@ class PartieHybride:
             self.c.vie.setdefault("navigation", {})["delegation"] = "prudent"
             B3.synchroniser(self.c)
         elif oui and avis["code"] == "inspection":
-            self.sim.noter("Rapport d'avaries demandé.")
+            self.demander_rapport("machines")
         elif oui and avis["code"] == "soin":
             self.sim.noter("Les blessés restent à l'infirmerie de la carrière.")
         elif not oui:

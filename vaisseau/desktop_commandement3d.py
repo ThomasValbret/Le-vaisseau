@@ -35,6 +35,8 @@ class PanneauServices(QWidget):
         self.service=a.liste(p,[(n,k) for k,(n,_) in SERVICES.items()])
         self.mode=a.liste(p,[(v,k) for k,v in MODES.items()])
         a.bouton(p,"Confier ce service",lambda:a.partie.confier_service(self.service.currentData(),self.mode.currentData()))
+        if hasattr(a.partie,"demander_rapport"):
+            a.bouton(p,"Convoquer pour un compte rendu",lambda:a.partie.demander_rapport(self.service.currentData()))
         self.avis=a.liste(p,[]);self.detail=rapport(p)
         self.avis.currentIndexChanged.connect(self.lire)
         r=QHBoxLayout();p.addLayout(r)
@@ -45,7 +47,9 @@ class PanneauServices(QWidget):
         self.detail.setText(x["texte"]+"\n"+x["raison"] if x else "Aucun arbitrage demandé.")
     def actualiser(self):
         p=self.a.partie
-        self.rapports.setText("\n\n".join(f"{r['nom']} — {r['responsable']}\n{r['rapport']} · {MODES[r['mode']]}" for r in p.rapports_services().values()))
+        self.rapports.setText("\n\n".join(f"{r['nom']} — {r.get('source') or r['responsable']}\n{r['rapport']} · {MODES[r['mode']]}"
+            + (f" · reçu à {r['date']:.0f} s ({r['statut']})" if r.get("date") is not None else "")
+            for r in p.rapports_services().values()))
         remplir(self.avis,[(x["qui"]+" : "+x["texte"],x["id"]) for x in p.propositions_bord])
         self.lire()
 

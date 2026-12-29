@@ -470,12 +470,15 @@ class Simulation3D:
         self.reconcilier();self.alimenter()
         return q
 
-    def colmater(self,c,n):
+    def colmater(self,c,n,*,prelever=None):
+        """Le banc prélève son stock ; les quarts apportent un composant réel."""
         n=tuple(n);cell=self.plan.cases[c];surface=cell.surface(n)
         if not surface or surface.etat>=300:raise ValueError("Aucune brèche sur cette face")
-        if self.stock("composants")<1:raise ValueError("Il faut un composant")
+        if prelever is None and self.stock("composants")<1:raise ValueError("Il faut un composant")
+        eu = prelever() if prelever is not None else self.prendre("composants",1)
+        if eu < 1:raise ValueError("Il faut un composant accessible")
         q=add(c,mul(n,-1))
-        self.prendre("composants",1);PA.appliquer_etat_paroi(self.plan,c,n,etat=1000,ouverture=False)
+        PA.appliquer_etat_paroi(self.plan,c,n,etat=1000,ouverture=False)
         if q in self.plan.cases and self.plan.cases[q].type=="coque":
             self.plan.cases[q].etat=1000
         apres=getattr(self,"apres_colmater",None)

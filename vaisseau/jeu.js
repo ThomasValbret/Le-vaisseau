@@ -46,8 +46,8 @@ function recevoir(e) {
   if (e.refus && !e.accueil) noter(e.refus, "mal");
   for (const x of e.evenements) if (e.mode === "bord" || x.type !== "bataille") noter(x.texte, x.pause ? "mal" : "");
   if (e.evenements.some(x => x.pause) || avant && avant.mode !== e.mode && !([avant.mode, e.mode].every(m => m === "bord" || m === "bataille")) || e.scene?.question && e.scene.question.texte !== avant?.scene?.question?.texte) vitesse = 0;
-  if (e.gens) for (const g of e.gens) { metiers[g.nom] = g.specialite; const p = gens[g.nom], revenu = p && p.cache && !g.vu; if (p) p.cache = !!g.vu; if (revenu || p && g.vu) { p.route = []; [p.x, p.y] = g.case; } if (!p) gens[g.nom] = {x: g.case[0], y: g.case[1], route: []}; else { p.but = g.case; if (calme) { p.route = []; [p.x, p.y] = g.case; } else if (!p.route.length && g.trace.length && Math.abs(g.trace[0][0] - p.x) + Math.abs(g.trace[0][1] - p.y) <= 1) p.route = [...g.trace]; } }
-  if (e.gens) for (const g of e.gens) { const p = gens[g.nom], z = etageDe(g.case); if (p.z !== z || z !== etage) { p.route = []; [p.x, p.y] = g.case; p.but = g.case; p.z = z; } }   // on ne marche que sur l'étage montré
+  if (e.gens) for (const g of e.gens) { if (!g.case) { delete gens[g.nom]; continue; } metiers[g.nom] = g.specialite; const p = gens[g.nom], revenu = p && p.cache && !g.vu; if (p) p.cache = !!g.vu; if (revenu || p && g.vu) { p.route = []; [p.x, p.y] = g.case; } if (!p) gens[g.nom] = {x: g.case[0], y: g.case[1], route: []}; else { p.but = g.case; if (calme) { p.route = []; [p.x, p.y] = g.case; } else if (!p.route.length && g.trace.length && Math.abs(g.trace[0][0] - p.x) + Math.abs(g.trace[0][1] - p.y) <= 1) p.route = [...g.trace]; } }
+  if (e.gens) for (const g of e.gens) { if (!g.case) continue; const p = gens[g.nom], z = etageDe(g.case); if (p.z !== z || z !== etage) { p.route = []; [p.x, p.y] = g.case; p.but = g.case; p.z = z; } }   // on ne marche que sur l'étage montré
   if (e.gens && (!choisi || !e.gens.some(g => g.nom === choisi))) choisi = e.capitaine;
   if (avant?.mode !== e.mode) { if (![avant?.mode, e.mode].every(m => m === "bord" || m === "bataille")) derniere = 1; vus.clear(); $("menu").hidden = true; }
   afficher();
@@ -64,7 +64,7 @@ function nommerEtages(plan) {   // le nom d'un étage est ce qu'on y trouve de p
   return noms;
 }
 const compterEtages = () => Math.max(etat.vitrine === "chantier" && planRecu.etages || 1, ...planRecu.tuiles.map(t => (t.z || 0) + 1));   // au chantier, on montre aussi ceux qui restent à bâtir
-function montrerEtage() { if (planRecu) etages = Math.max(etage + 1, compterEtages()); const b = $("etages"); b.hidden = etages < 2; const gens = etat?.gens || []; b.querySelector("span").textContent = Array.from({length: etages}, (_, i) => { const n = gens.filter(g => etageDe(g.case) === i).length; const nom = `${i} ${nomsEtages[i] || "étage"}${n ? ` (${n})` : ""}`; return i === etage ? `[${nom}]` : nom; }).join(" · "); }
+function montrerEtage() { if (planRecu) etages = Math.max(etage + 1, compterEtages()); const b = $("etages"); b.hidden = etages < 2; const gens = etat?.gens || []; b.querySelector("span").textContent = Array.from({length: etages}, (_, i) => { const n = gens.filter(g => g.case && etageDe(g.case) === i).length; const nom = `${i} ${nomsEtages[i] || "étage"}${n ? ` (${n})` : ""}`; return i === etage ? `[${nom}]` : nom; }).join(" · "); }
 function changerEtage(n) {
   if (n === etage || n < 0 || n >= etages || !planRecu) return;
   etage = n; pose.coin = pose.sous = null; $("menu").hidden = true; rendu.charger(planRecu, etage); if (etat.vitrine === "chantier") rendu.bornes = [0, 0, planRecu.largeur, planRecu.hauteur]; montrerEtage(); sale = true;
@@ -178,10 +178,14 @@ function ordreCommun() {   // la voix du capitaine à tout le bord, ou la voie d
   return [el("h3", {textContent: "Donner un ordre"}), el("div", {className: "ligne"}, liste(commun.poste, {"": "À tout le vaisseau", ...Object.fromEntries(o.map(x => [x.poste, `Par ${x.nom}, ${x.titre.toLowerCase()} (${x.gens})`]))}, v => { commun.poste = v; refaire(); }, "À qui"),
       liste(commun.quoi, choix, v => { commun.quoi = v; refaire(); }, "Ordre"), commun.quoi === "tache" ? liste(commun.tache, etat.taches, v => { commun.tache = v; refaire(); }, "Travail") : null,
       bouton("Ordonner", () => homme("ordonner_a_tous", null, {poste: commun.poste, ordre: {quoi: commun.quoi, ...(commun.quoi === "tache" ? {tache: commun.tache} : {})}}), {className: "fort"})),
-    el("p", {className: "doux", textContent: commun.poste ? "Un officier choisit qui envoyer, et laisse dormir ceux qui ne sont pas de quart." : o.length ? "Tout le monde lâche son travail, même ceux qui dorment." : "Aucun officier à bord : votre voix atteint tout le monde, même ceux qui dorment."})];
+    el("p", {className: "doux", textContent: commun.poste ? "Un officier choisit qui envoyer, et laisse dormir ceux qui ne sont pas de quart." : o.length ? "Tout le monde lâche son travail, même ceux qui dorment." : "Aucun officier à bord : vos ordres passent par les liaisons disponibles."})];
 }
 function rapports() {
-  return [el("h2", {textContent: "Rapports et réponses"}), ...(etat.console.slice(-8).map(t => ecrit(t))), el("h3", {textContent: "Journal"}), ...etat.journal.slice(-20).map(t => el("p", {textContent: t}))];
+  const comptes = Object.entries(etat.rapports_bord || {}).flatMap(([service, r]) => [
+    el("h3", {textContent: service === "machines" ? "Avaries observées" : "Sécurité observée"}),
+    el("p", {textContent: r.rapport + (r.source ? ` Source : ${r.source}, reçu à ${r.date} s (${r.statut}).` : "")}),
+    bouton("Convoquer pour un compte rendu", () => homme("rapport", null, {service}))]);
+  return [el("h2", {textContent: "Rapports et réponses"}), ...comptes, ...(etat.console.slice(-8).map(t => ecrit(t))), el("h3", {textContent: "Journal"}), ...etat.journal.slice(-20).map(t => el("p", {textContent: t}))];
 }
 function monde() {
   return [el("h2", {textContent: "Monde connu"}), el("p", {textContent: `Vous êtes à ${etat.lieu}. Ce qui suit est ce que le bord a entendu, avec sa fiabilité quand le moteur la donne.`}),
@@ -206,14 +210,14 @@ function afficherBord() {
   else if (onglet === "radio") maj("panneau", [onglet, e.radio], panneauRadio);
   else if (onglet === "renseignement") maj("panneau", [onglet, e.renseignement, e.lieu], panneauRenseignement);
   else if (onglet === "occasions") maj("panneau", [onglet, e.occasions, e.credits], panneauOccasions);
-  else if (onglet === "rapports") maj("panneau", [onglet, e.journal, e.console], rapports);
+  else if (onglet === "rapports") maj("panneau", [onglet, e.journal, e.console, e.rapports_bord], rapports);
   else if (onglet === "monde") maj("panneau", [onglet, e.lieu, e.journal, e.console.at(-1)], monde);
   else maj("panneau", [onglet, m, e.port, e.elan, e.navigation, e.ordres, capVise, e.console.at(-1)], m ? mission : port);
   $("bord").classList.toggle("voix", !!e.decision?.audiences?.length);
   maj("decision", [e.decision, e.console.at(-1), e.port?.attend], decision);
   fil("fil", [...e.journal.slice(-12).map(t => [t, "doux"]), ...notes.slice(-40)]);
 }
-const choisir = (nom, voir = true) => { choisi = nom; const g = etat.gens?.find(g => g.nom === nom); if (g) changerEtage(etageDe(g.case)); if (voir) onglet = "dossier"; $("menu").hidden = true; sale = true; afficher(); };
+const choisir = (nom, voir = true) => { choisi = nom; const g = etat.gens?.find(g => g.nom === nom); if (g?.case) changerEtage(etageDe(g.case)); if (voir) onglet = "dossier"; $("menu").hidden = true; sale = true; afficher(); };
 const premiere = t => t.charAt(0).toUpperCase() + t.slice(1);
 function sante(g) {   // ce que l'on voit de cette personne, puis ce que l'examen a établi
   const r = g.signes.map(s => el("p", {className: s.grave ? "mal" : "", textContent: premiere(s.texte) + "."}));
@@ -249,12 +253,17 @@ function dossier(g) {
   r.push(el("div", {className: "qui"}, buste(g, moi, 60), el("h2", {textContent: `${g.nom}, ${moi ? "capitaine" : g.grade}`})), el("p", {textContent: [d.age && `${d.age} ans`, d.origine, dire(g.specialite), ...g.postes].filter(Boolean).join(", ")}),
     el("p", {}, el("b", {textContent: g.fait}), malade ? el("span", {className: "mal", textContent: ` (encore ${g.repos} jours)`}) : ""));
   if (!moi) r.push(el("div", {className: "ligne"}, bouton(g.canal === "de vive voix" ? "Parler" : "Appeler", () => homme("appeler", g.nom), {disabled: malade}), bouton("Aller le voir", () => homme("ordonner", etat.capitaine, {ordre: {quoi: "parler", cible: g.nom}}), {title: "Le capitaine se déplace"}),
-    el("span", {className: "doux", textContent: {"de vive voix": "dans la même pièce", intercom: "joignable à l'intercom", messager: `il faut envoyer quelqu'un : ${g.delai} min`}[g.canal]})));
+    el("span", {className: "doux", textContent: {"de vive voix": "dans la même pièce", intercom: "joignable à l'intercom", messager: `il faut envoyer quelqu'un : ${g.delai} min`, injoignable: "aucune liaison ni passage"}[g.canal]})));
   else r.push(el("div", {className: "ligne"}, bouton("Réunir l'équipage ici", () => homme("reunir")), el("span", {className: "doux", textContent: "Cliquez une case du plan pour vous déplacer."})));
+  if (!moi && ["machines", "securite"].includes(g.specialite)) {
+    r.push(bouton("Demander un compte rendu", () => homme("rapport", g.nom, {service: g.specialite}), {disabled: malade}));
+    const rapport = etat.rapports_bord?.[g.specialite];
+    if (rapport) r.push(el("p", {textContent: rapport.rapport + (rapport.source ? ` Source : ${rapport.source}, reçu à ${rapport.date} s (${rapport.statut}).` : "")}));
+  }
   if (g.porte) r.push(el("p", {textContent: `Porte : ${g.porte.nom.toLowerCase()}` + (g.porte.nombre > 1 ? ` × ${g.porte.nombre}` : "")}));
   r.push(...sante(g), el("h3", {textContent: "Ordres"}));
   const ordres = [g.ordre && `En cours : ${g.ordre}`, ...g.en_chemin.map(o => `En route vers ${g.nom} : ${o}`)].filter(Boolean);
-  r.push(...(ordres.length ? ordres.map(o => el("p", {textContent: o})) : [el("p", {className: "doux", textContent: "Aucun ordre particulier : l'horaire et les tâches confiées suffisent."})]));
+  r.push(...(ordres.length ? ordres.map(o => el("p", {textContent: o})) : [el("p", {className: "doux", textContent: g.vu ? "Activité actuelle non confirmée : la dernière observation peut être périmée." : "Aucun ordre particulier : l'horaire et les tâches confiées suffisent."})]));
   g.file.forEach((o, i) => r.push(el("div", {className: "ligne"}, el("span", {style: "flex:1", textContent: `${i + 1}. ${o}`}), bouton("↑", () => homme("deplacer", g.nom, {i, j: i - 1}), {disabled: !i, "aria-label": "Avancer dans la file"}), bouton("↓", () => homme("deplacer", g.nom, {i, j: i + 1}), {disabled: i === g.file.length - 1, "aria-label": "Reculer dans la file"}), bouton("✕", () => homme("annuler", g.nom, {i}), {"aria-label": "Retirer"}))));
   const suite = el("input", {type: "checkbox", id: "suite"}), donner = ordre => homme("ordonner", g.nom, {ordre, ensuite: suite.checked});
   const taches = Object.entries(etat.taches), quoi = el("select", {"aria-label": "Tâche"}, taches.map(([k, t]) => el("option", {value: k, textContent: t}))), autre = el("select", {"aria-label": "Personne"}, etat.gens.filter(x => x.nom !== g.nom).map(x => el("option", {textContent: x.nom})));
