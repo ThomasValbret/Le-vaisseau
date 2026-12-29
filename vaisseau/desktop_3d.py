@@ -377,7 +377,7 @@ class Toile3D(QWidget):
                 pos,marche,delta=self._position_visuelle(g)
                 q=proj(add(pos,mul(g.face,-.08)))+QPointF((i%3-1)*scale*.2,(i//3)*scale*.15)
                 profil=self.profils.get(g.nom,{})
-                vie=sim.vies.get(g.nom) if sim else None
+                vie=sim.vies.get(g.nom) if sim and not getattr(self,"carriere",False) else None
                 if self.couches["detail"] and scale>=19:
                     dx,dy=dot(delta,d),-dot(delta,h)
                     sens="droite" if abs(dx)>abs(dy) and dx>0 else "gauche" if abs(dx)>abs(dy) else "bas" if dy>=0 else "haut"
@@ -431,13 +431,15 @@ class Toile3D(QWidget):
         for moteur in self.vol.propulseurs:
             pos=mul(add(moteur.position,self.plan.origine),1/PAS)
             if self.mode=="coupe" and abs(pos[self.axe]-self.niveau)>.51: continue
-            q=proj(pos); fin=proj(add(pos,mul(moteur.direction,.9)))
-            couleur="#ff9d67" if moteur.gaz else "#7491aa"
+            carriere = getattr(self, "carriere", False)
+            direction = moteur.axe if carriere else moteur.direction
+            q=proj(pos); fin=proj(add(pos,mul(direction,.9)))
+            couleur="#7491aa" if carriere else "#ff9d67" if moteur.gaz else "#7491aa"
             p.setPen(QPen(QColor(couleur),2)); p.drawLine(q,fin)
             p.setBrush(QColor(couleur));p.drawEllipse(q,3,3)
         # Champ local dessiné comme un vecteur projeté, pas comme un faux sol.
         c=self.selectionnee if self.selectionnee in self.plan.cases else visibles[len(visibles)//2]
-        grav=pesanteur(getattr(self,"prevu",self.vol),self.plan.position(c),self.plan.tambour)
+        grav = (0., 0., 0.) if getattr(self, "carriere", False) else pesanteur(getattr(self,"prevu",self.vol),self.plan.position(c),self.plan.tambour)
         q=proj(c)
         if norme(grav)>.001:
             tip=proj(add(c,mul(unit(grav),1.25)))
@@ -447,7 +449,7 @@ class Toile3D(QWidget):
         titre="Perspective orthographique · bouton droit : rotation" if self.mode=="orbite" else f"Coupe {NOMS_AXES[self.angle]} · niveau {self.niveau}"
         p.drawText(14,24,titre+(" · étage isolé" if self.mode=="orbite" and self.isoler and not self.coque else ""))
         p.setPen(QColor("#9db2c5")); p.drawText(14,self.height()-36,f"Grille {self.plan.pas:g} m · zoom {self.zoom:.2f}× · {len(visibles)} volumes visibles")
-        p.drawText(14,self.height()-15,f"Pesanteur locale prévue : {norme(grav)/G:.3f} g · vecteur {texte_vec(mul(grav,1/G),3)} g")
+        p.drawText(14,self.height()-15,"Plan installé · axes nominaux ; mesures dans les rapports reçus" if getattr(self,"carriere",False) else f"Pesanteur locale prévue : {norme(grav)/G:.3f} g · vecteur {texte_vec(mul(grav,1/G),3)} g")
         # Trièdre du repère de coque dans la vue.
         origine=QPointF(self.width()-61,self.height()-66)
         for v,col,nom in (((1,0,0),"#ee8b81","X"),((0,1,0),"#89d4a0","Y"),((0,0,1),"#85b9fa","Z")):
@@ -483,6 +485,8 @@ class Atelier3D(QDialog):
         self.bouton(bar,"Vue par étage",lambda:self.toile.basculer("coupe"))
         self.bouton(bar,"Carte du système",self.carte_systeme)
         self.bouton(bar,"Tactique (afficher/masquer)",self.basculer_tactique)
+        if not self._banc():
+            self.bouton(bar,"Passerelle complète",self.ouvrir_passerelle)
         self.bouton(bar,"← Angle",lambda:self.toile.changer_angle(self.toile.angle-1))
         self.bouton(bar,"Angle →",lambda:self.toile.changer_angle(self.toile.angle+1))
         self.bouton(bar,"↑ Étage",lambda:self.toile.etage(1))
@@ -496,6 +500,8 @@ class Atelier3D(QDialog):
         gauche=QSplitter(Qt.Orientation.Vertical);split.addWidget(gauche)
         self.toile=Toile3D(self.plan,self.vol);self.toile.sim=self.sim;gauche.addWidget(self.toile)
         self.toile.profils=self.partie.profils;self.toile.capitaine=self.partie.capitaine
+        self.toile.carriere = not self._banc()
+        self.toile.personnes_publiques = {}
         if not self._banc() and self.partie.capitaine in self.plan.gens:
             self.toile.niveau=self.plan.gens[self.partie.capitaine].case[self.toile.axe]
         self.savoir=None
@@ -515,7 +521,7 @@ class Atelier3D(QDialog):
         self.commandement()
         self.panneau_services=PanneauServices(self);self.pan.addWidget(self.panneau_services)
         self.pan.addStretch()
-        self._onglet("Combat")
+        self._onglet("Tactique")
         if not self._banc():
             self.panneau_alentours()
         self.panneau_tactique=PanneauTactique(self);self.pan.addWidget(self.panneau_tactique);self.pan.addStretch()
@@ -1200,6 +1206,8 @@ class Atelier3D(QDialog):
 
     def actualiser(self):
         if not hasattr(self,"info_vol"):return
+        if not self._banc():
+            return self._actualiser_carriere()
         t=self.toile; c=t.selectionnee
         from chantier import branle_bas as BR
         t.eclairage_alerte = not self._banc() and bool(BR.etat(self.partie.c))
@@ -1316,6 +1324,105 @@ class Atelier3D(QDialog):
             if b is not self._combat_affiche:
                 self._combat_affiche=b
                 if b and self._banc():self.onglets.setCurrentIndex(1)
+
+    def preparer_passerelle(self, onglet=0):
+        """Les vrais panneaux Qt du contrôleur courant, pas une autre partie."""
+        if self._banc():
+            raise ValueError("Un banc n'a pas de carrière à administrer.")
+        from .desktop import Fenetre
+        self.horloge.stop()
+        dialogue = QDialog(self)
+        dialogue.setWindowTitle("Passerelle complète · même carrière")
+        dialogue.resize(1450, 900)
+        layout = QVBoxLayout(dialogue)
+        fenetre = Fenetre(jeu=self.partie.jeu, parent=dialogue)
+        fenetre.setWindowFlags(Qt.WindowType.Widget)
+        fenetre.b_3d.hide()  # pas d'empilement récursif des mêmes vues
+        layout.addWidget(fenetre)
+        fenetre.onglets.setCurrentIndex(onglet)
+        dialogue.finished.connect(lambda _: fenetre.horloge.stop())
+        return dialogue, fenetre
+
+    def ouvrir_passerelle(self):
+        dialogue, fenetre = self.preparer_passerelle()
+        try:
+            dialogue.exec()
+        finally:
+            fenetre.horloge.stop()
+            dialogue.deleteLater()
+            self.synchroniser()
+            self.actualiser()
+            self.toile.update()
+
+    def _actualiser_carriere(self):
+        """La présentation 3D consomme la même réponse que web et Qt 2D."""
+        from .lecture_bord import lecture_carriere
+        from chantier import alentours as AL, branle_bas as BR
+        jeu = self.partie.jeu
+        etat = jeu.etat()
+        self.etat_public = etat
+        t = self.toile
+        t.eclairage_alerte = bool(BR.etat(self.partie.c))
+        t.personnes_publiques = {p["nom"]: p for p in etat.get("gens", ())}
+        lecture = lecture_carriere(etat, self.personne.currentData())
+        a, b = t.limites()
+        self.info.setText(f"Plan installé · {len(self.plan.cases)} volumes · {len(self.partie.profils)} personnes au rôle\n"
+                          f"{NOMS_AXES[t.angle]} : niveaux {a} à {b}\nLes mesures proviennent des instruments et des comptes rendus reçus.")
+        cell = self.plan.cases.get(t.selectionnee)
+        if cell:
+            self.info.setText(self.info.text() + f"\n{cell.nom} · équipements du plan : " + ", ".join(o.nom for o in cell.objets))
+        self.info_vol.setText(lecture["navigation"])
+        self.info_orbite.setText("Consulter la carte et les relevés de navigation reçus.")
+        self.info_personne.setText(lecture["personne"])
+        personne = lecture["personne_vue"]
+        if personne:
+            im = portrait(personne["nom"], personne.get("specialite", ""), chef=personne["nom"]==self.partie.capitaine,
+                          blesse=bool(personne.get("signes")) and not personne.get("vu"))
+            self.portrait_personne.setPixmap(QPixmap.fromImage(im).scaled(60,80,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.FastTransformation))
+        else:
+            self.portrait_personne.clear()
+        self.info_repas.setText(lecture["intendance"])
+        self.info_sim.setText(lecture["machines"])
+        self.journal_sim.setVisible(bool(lecture["journal"]))
+        self.journal_sim.setPlainText(lecture["journal"])
+        m = etat.get("mission") or etat.get("port", {}).get("attend") or {}
+        texte = f"{self.partie.grade} {self.partie.capitaine} · {self.partie.lieu}\nJour {etat.get('jour', self.partie.c.jour)}\n"
+        texte += m.get("titre", "") + "\n" + m.get("ordre", "")
+        decision = lecture["decision"]
+        choix = []
+        if decision:
+            texte += "\n" + decision["texte"]
+            # Les options conditionnelles ont déjà été filtrées par Carriere.choix.
+            choix = [(x["texte"] + (f" [refus : {x['obstacle']}]" if x.get("obstacle") else ""), x["n"]-1)
+                     for x in decision["choix"]]
+        if etat.get("scene"):
+            texte += "\nUn interlocuteur attend : ouvrir la Passerelle complète pour la scène en cours."
+        self.info_mission.setText(texte)
+        if choix != self._signature_choix:
+            self._signature_choix = choix
+            self.choix_mission.clear()
+            for lib, k in choix:
+                self.choix_mission.addItem(lib, k)
+        self.afficher_prix()
+        self.partie.actualiser_commandement()
+        self.panneau_services.actualiser()
+        tactique = etat.get("bataille")
+        local = AL.vue(self.partie.c, AL.heure(self.partie.c)) if not tactique and (self.vue_tactique or self.onglets.currentIndex()==1) else {}
+        contacts = local.get("contacts", [])
+        ancien = self.contact_local.currentData()
+        self.contact_local.clear()
+        for x in contacts:
+            self.contact_local.addItem(f"{x['nom']} · {x['distance']:,} km · {x['avis']}", x["id"])
+        i = self.contact_local.findData(ancien)
+        if i >= 0:
+            self.contact_local.setCurrentIndex(i)
+        self.b_tir_local.setEnabled(not tactique and not decision and bool(self.partie.c.mission) and any(x['a_vue'] for x in contacts))
+        self.info_alentours.setText(BR.ecran(self.partie.c)+f"\n{len(contacts)} contact(s) connus.")
+        self.toile_tactique.donnees = tactique or local
+        self.toile_tactique.setVisible(self.vue_tactique)
+        self.toile_tactique.update()
+        self.panneau_tactique.actualiser(tactique)
+        self.panneau_drones.actualiser()
 
     def sauver(self):
         self.horloge.stop()

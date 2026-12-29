@@ -30,9 +30,12 @@ def comprendre(bord, id_):
 
 class Catalogue(unittest.TestCase):
     def test_mille_quatre_cents_technologies(self):
-        self.assertEqual(len(TECHNOS), 1400)
+        # Un ajout nommé ne doit plus évincer une amélioration historique.
+        from technologies.generiques import RESERVE_GENERIQUES
+        self.assertGreaterEqual(len(TECHNOS), 1400)
         self.assertGreater(len(SPECIFIQUES), 800)
-        self.assertEqual(len({t.nom for t in TECHNOS.values()}), 1400)
+        self.assertEqual(len(TECHNOS) - len(SPECIFIQUES), RESERVE_GENERIQUES)
+        self.assertEqual(len({t.nom for t in TECHNOS.values()}), len(TECHNOS))
 
     def test_references_valides(self):
         for t in TECHNOS.values():

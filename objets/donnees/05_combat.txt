@@ -106,3 +106,6 @@ C | outils_mineurs | Outils de mine | drones_mineurs, +extraction_autonome, +dec
 C | trousse_secours_drone | Treuil de secours | drone_secours, +sauvetage_epave, +ligne_vie_intelligente | ramasse les naufragés [masse=180 kw=10 secours=1]
 C | voix_affranchie | Module d'affranchissement | drones_affranchis, +droits_ia | peut refuser un ordre [politique=autonome masse=10 kw=1 autonomie=15 protection=300]
 C | faux_visage | Signature empruntée | usurpation_identite, +appontage_furtif, +vaisseau_fantome | s'annonce comme un cargo [masse=40 kw=8 signature=-90 brouillage=80]
+
+# Protection de drone et d'installation : effets consommés par les lecteurs existants, pas d'invulnérabilité.
+D | blindage_ceramique | Blindage céramique | ceramique, alliage_refractaire, +blindage_gradue | protection matérielle contre éclats et échauffement, avec masse et limites [genre=blindage cinetique=450 faisceau=300 masse=700 blindage=120 kw=0 sur=dbs]

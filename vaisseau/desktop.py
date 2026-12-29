@@ -215,9 +215,10 @@ class Toile(Vues, QGraphicsView):
 class Fenetre(QMainWindow):
     ONGLETS = ("Commandement", "Équipage", "Dossier", "Travail", "Cale",
                "Port / Mission", "Monde", "Rapports", "Carte", "Atelier")
-    def __init__(self, fichier=None, graine="parole"):
-        super().__init__()
-        self.jeu = Jeu(fichier, graine, accueil=not fichier)
+    def __init__(self, fichier=None, graine="parole", *, jeu=None, parent=None):
+        super().__init__(parent)
+        # Un panneau ouvert depuis la 3D ne crée ni carrière ni horloge.
+        self.jeu = jeu if jeu is not None else Jeu(fichier, graine, accueil=not fichier)
         self.e = self.jeu.etat()
         self.vitesse = 0
         self.dernier = 1
@@ -488,7 +489,9 @@ class Fenetre(QMainWindow):
             b.setEnabled(v != n)
 
     def tick(self):
-        if self.vitesse and not self.occupe and QApplication.activeModalWidget() is None and not isinstance(QApplication.focusWidget(),(QLineEdit,QSpinBox)):
+        modal = QApplication.activeModalWidget()
+        disponible = modal is None or modal.isAncestorOf(self)
+        if self.vitesse and not self.occupe and disponible and not isinstance(QApplication.focusWidget(),(QLineEdit,QSpinBox)):
             self.pas(self.vitesse)
 
     def pas(self, n):

@@ -1520,6 +1520,7 @@ class Carriere:
         P.appliquer(self, e)
         resultat += PL.appliquer(self, e) + AM.appliquer(self, e) + RE.appliquer(self, e) + CV.appliquer(self, e)
         resultat += PAS.appliquer(self, e)
+        resultat += V.appliquer_quarts(self, e)
         if "drapeau" in e:
             self.drapeaux.append(e["drapeau"])
         if "jours" in e:

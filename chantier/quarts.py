@@ -841,10 +841,11 @@ def _palier(c, g):
     """Dit une fois que la poussée gêne ou cloue l'équipage, et une fois qu'elle retombe."""
     q, n = c.vie["quarts"], AC.palier(g)
     avant, q["palier_g"] = q.get("palier_g", 0), n
-    if n == avant:
+    capitaine = c.capitaine["nom"]
+    if n == avant or SA.capacites(c, capitaine)["conscience"] <= 0:
         return []
     dit = f"{g:.1f}".replace(".", ",") + " g"
-    return [_evenement("pesanteur", f"{dit} : {AC.PALIERS[n - 1][1]}." if n else "La poussée retombe : on se déplace normalement.")]
+    return [_evenement("pesanteur", f"{dit} : {AC.PALIERS[n - 1][1]}." if n else "La poussée retombe : on se déplace normalement.", capitaine, q["gens"].get(capitaine))]
 
 
 def _allure_marche(plan, allure):
@@ -1816,15 +1817,15 @@ def _jour(c):
             OB.ravitailler(c, plan)
             from . import bord3d as B3
             B3.renouveler_air(c)
-    rappel, alarme = c.allegeance.pop("rappel", None), c.vie.pop("alarme_salve", None)
+    rappel = c.allegeance.pop("rappel", None)
+    # Une alarme, même à minuit, sera traitée avec sa preuve par les échéances.
+    alarme = c.vie.get("alarme_salve")
     r += [_evenement("journal", t) for _, t in c.journal[avant:] if t not in (rappel, alarme)]
     for n, p in c.equipage.items():
         if INF.malade(c, n) and n not in blesses:
             r.append(_evenement("blesse", f"{n} est blessé·e ou malade.", n, q["gens"].get(n), pause=True))
     if rappel:
         r.append(_evenement("alerte", rappel, pause=True))
-    if alarme:
-        r.append(_evenement("alerte", alarme, pause=True))
     if c.mission and c.etape():
         r.append(_evenement("decision", "On attend votre décision.", pause=True))
     elif voyage and not c.mission:

@@ -359,9 +359,39 @@ def etape(c):
         return {"moment": "route", "texte": f"{a} et {b} ne se parlent plus. La dispute a commencé pendant une tâche banale ({nom}). Le quart entier choisit son camp.",
                 "choix": [{"texte": "Les entendre ensemble", "effets": {"jours": 1, "lien": [a, b, 35], "confiances": [[a, 40], [b, 40]]},
                            "suite": "Une heure de reproches, puis un rire malgré eux. Ce n'est pas réglé, mais c'est dit."},
-                          {"texte": "Les séparer", "effets": {"lien": [a, b, 10]}, "suite": "Deux quarts différents. Le bord respire."},
+                          {"texte": "Les séparer", "effets": {"lien": [a, b, 10], "quarts_bord": {"noms": [a, b], "ensemble": False}}, "suite": "Vous demandez deux quarts différents. La consigne doit encore leur parvenir."},
                           {"texte": f"Donner raison à {a}", "effets": {"lien": [a, b, -20], "confiances": [[a, 60], [b, -90]]},
                            "suite": f"{a} vous remercie. {b} ne vous regarde plus."}]}
     return {"moment": "route", "texte": f"{a} et {b} demandent à partager le même quart. Tout a commencé par une tâche banale ({nom}).",
-            "choix": [{"texte": "Accepter", "effets": {"lien": [a, b, 15], "confiances": [[a, 40], [b, 40]]}, "suite": "On les entend rire depuis la coursive."},
+            "choix": [{"texte": "Accepter", "effets": {"lien": [a, b, 15], "confiances": [[a, 40], [b, 40]], "quarts_bord": {"noms": [a, b], "ensemble": True}}, "suite": "Vous acceptez de les réunir au même quart. La consigne doit encore parvenir."},
                       {"texte": "Refuser : le service d'abord", "effets": {"service": 1, "confiances": [[a, -40], [b, -40]]}, "suite": "Ils obéissent, chacun de son côté."}]}
+
+
+
+def appliquer_quarts(c, effets):
+    """Une décision d'histoire émet la même consigne qu'un ordre de passerelle.
+
+    La décision n'est ni une réception ni une dispense de poste de combat. Un
+    destinataire absent ou injoignable laisse une suite explicite au capitaine.
+    Les messages existants portent le délai, la sauvegarde et l'exécution.
+    """
+    demande = effets.get("quarts_bord")
+    if not demande:
+        return []
+    from . import quarts as Q
+    from .vaisseau import Interdit
+    a, b = demande["noms"]
+    if a not in c.equipage or b not in c.equipage:
+        return ["La consigne de quart n'a pas été transmise : un destinataire n'est plus au rôle."]
+    gens = Q.activer(c)["gens"]
+    quart_a, quart_b = gens[a]["quart"], gens[b]["quart"]
+    ensemble = demande["ensemble"]
+    if (quart_a == quart_b) == ensemble:
+        return ["Les horaires reçus correspondent déjà à cette décision."]
+    quart = quart_a if ensemble else next(k for k in Q.QUARTS if k != quart_a)
+    try:
+        Q.horaire(c, b, quart)
+    except Interdit as refus:
+        return [f"Consigne de quart non transmise à {b} : {refus}"]
+    recu = gens[b]["quart"] == quart
+    return [f"{b} : consigne de quart {quart} " + ("reçue." if recu else "envoyée ; réception en attente.")]

@@ -1,0 +1,406 @@
+{
+  "reference_initiale": "PR108@6d2754a81a911fd82485fd5e0ad170f4367d22d1",
+  "statuts": {
+    "raccord_teste": "Des tests ciblés existent, pas une recette exhaustive.",
+    "code_present": "Code et appels lus, comportement complet non certifié.",
+    "partiel": "Fournisseur réel avec limites encore ouvertes.",
+    "reserve": "Idée conservée, non livrée.",
+    "hors_lot": "Fournisseur parallèle à préserver.",
+    "portage_a_etudier": "Pas de fusion brute."
+  },
+  "features": [
+    {
+      "id": "clients",
+      "nom": "Navigateur, Qt 2D et Qt 3D",
+      "statut": "raccord_teste",
+      "sources": [
+        "vaisseau/clients.py",
+        "vaisseau/jeu.py",
+        "vaisseau/desktop.py",
+        "vaisseau/desktop_3d.py"
+      ],
+      "limite": "Qt 3D ouvre les dix panneaux complets du même Jeu ; présentation différente, validation visuelle web encore ouverte.",
+      "tests": [
+        "tests/test_parite_carriere_qt.py"
+      ]
+    },
+    {
+      "id": "horloge",
+      "nom": "Une carrière, une date et un bord",
+      "statut": "raccord_teste",
+      "sources": [
+        "chantier/horloge.py",
+        "vaisseau/partie_hybride.py"
+      ],
+      "limite": "Le calcul historique Bataille subsiste ; aucune nouvelle autorité introduite.",
+      "tests": [
+        "tests/test_parite_carriere_qt.py"
+      ]
+    },
+    {
+      "id": "connaissance",
+      "nom": "Observations et rapports du capitaine",
+      "statut": "partiel",
+      "sources": [
+        "chantier/cameras.py",
+        "vaisseau/lecture_bord.py"
+      ],
+      "limite": "Rapports reçus et inventaires datés ; panneaux historiques restant à auditer, mensonges non généralisés.",
+      "tests": [
+        "tests/test_interface_commandement.py"
+      ]
+    },
+    {
+      "id": "ordres",
+      "nom": "Transmission, files et consignes",
+      "statut": "partiel",
+      "sources": [
+        "chantier/quarts.py",
+        "chantier/branle_bas.py"
+      ],
+      "limite": "Canaux et exécution communs ; messager encore délai et trajet, pas personnage porteur.",
+      "tests": [
+        "tests/test_parite_carriere.py"
+      ]
+    },
+    {
+      "id": "gestes",
+      "nom": "Porte, colmatage, purge, équipements",
+      "statut": "partiel",
+      "sources": [
+        "chantier/quarts.py",
+        "chantier/simulation3d.py"
+      ],
+      "limite": "Gestes réels sur ces voies ; opérations de port et certaines commandes textuelles encore abstraites.",
+      "tests": []
+    },
+    {
+      "id": "alertes",
+      "nom": "Incendie, accélération et impact perçus",
+      "statut": "partiel",
+      "sources": [
+        "chantier/cameras.py",
+        "chantier/quarts.py",
+        "chantier/impacts.py"
+      ],
+      "limite": "Les capteurs détaillés et toutes les annonces historiques ne sont pas certifiés.",
+      "tests": [
+        "tests/test_impacts_monde.py"
+      ]
+    },
+    {
+      "id": "dossier",
+      "nom": "Qualifications connues et secrets personnels",
+      "statut": "code_present",
+      "sources": [
+        "chantier/personnes.py",
+        "chantier/passes.py",
+        "vaisseau/passerelle.py"
+      ],
+      "limite": "Ne pas confondre dossier avec attributs cachés ; audit complet des consommateurs à poursuivre.",
+      "tests": []
+    },
+    {
+      "id": "carriere",
+      "nom": "Grades, recrutement, renvoi et succession",
+      "statut": "code_present",
+      "sources": [
+        "chantier/carriere.py",
+        "chantier/commandement.py"
+      ],
+      "limite": "Parcours manuel complet jusqu’au dernier grade non certifié.",
+      "tests": []
+    },
+    {
+      "id": "loyautes",
+      "nom": "Confiance, griefs, liens et mutinerie",
+      "statut": "partiel",
+      "sources": [
+        "chantier/allegeance.py",
+        "chantier/relations.py",
+        "chantier/insoumission.py"
+      ],
+      "limite": "Modèle réparti ; les quatre axes indépendants et la totalité des enquêtes ne sont pas livrés.",
+      "tests": []
+    },
+    {
+      "id": "missions",
+      "nom": "Cinq missions écrites et suites contextuelles",
+      "statut": "code_present",
+      "sources": [
+        "chantier/missions.py",
+        "chantier/carriere.py"
+      ],
+      "limite": "Choix publics maintenant utilisés en Qt 3D ; cinq parcours complets non rejoués dans ce lot.",
+      "tests": []
+    },
+    {
+      "id": "histoires",
+      "nom": "Passés, demandes, promesses et plaidoyers",
+      "statut": "code_present",
+      "sources": [
+        "chantier/passes.py",
+        "chantier/voix.py"
+      ],
+      "limite": "16 passés, 8 situations et 8 demandes inventoriés ; pas toutes les idées de la réserve.",
+      "tests": []
+    },
+    {
+      "id": "quarts_histoires",
+      "nom": "Réunir ou séparer les quarts dans une histoire",
+      "statut": "raccord_teste",
+      "sources": [
+        "chantier/vie.py",
+        "chantier/carriere.py",
+        "chantier/quarts.py"
+      ],
+      "limite": "Une décision émet une consigne ; absence de réception clairement rapportée.",
+      "tests": [
+        "tests/test_parite_carriere.py"
+      ]
+    },
+    {
+      "id": "occasions",
+      "nom": "Occasions politiques et morales",
+      "statut": "code_present",
+      "sources": [
+        "chantier/occasions.py",
+        "chantier/fautes.py"
+      ],
+      "limite": "53 modèles inventoriés ; conditions à jouer individuellement, pas 53 playtests certifiés.",
+      "tests": []
+    },
+    {
+      "id": "preuves",
+      "nom": "Pièces, signature, témoignage et falsification",
+      "statut": "partiel",
+      "sources": [
+        "chantier/plis.py",
+        "chantier/identite.py"
+      ],
+      "limite": "Le dispositif complet de traces découvrables et l’épilogue vérité/croyance restent ouverts.",
+      "tests": []
+    },
+    {
+      "id": "technologies",
+      "nom": "Arbres, savoir du bord et diffusion locale",
+      "statut": "raccord_teste",
+      "sources": [
+        "technologies/catalogue.py",
+        "technologies/generiques.py",
+        "technologies/monde.py"
+      ],
+      "limite": "Catalogue additif ; ajout nommé ne supprime plus de générique historique.",
+      "tests": [
+        "tests/test_parite_carriere.py"
+      ]
+    },
+    {
+      "id": "objets",
+      "nom": "Armes, protections et détecteurs du catalogue commun",
+      "statut": "raccord_teste",
+      "sources": [
+        "objets/catalogue.py",
+        "objets/atelier.py",
+        "objets/detection.py",
+        "objets/drones.py"
+      ],
+      "limite": "Quatre reprises sélectives ; supports indiqués ne certifient pas tous les adaptateurs de vaisseau ou station.",
+      "tests": [
+        "tests/test_parite_carriere.py"
+      ]
+    },
+    {
+      "id": "drones",
+      "nom": "Drones construits, hangars et pièces persistantes",
+      "statut": "partiel",
+      "sources": [
+        "vaisseau/escadrille.py",
+        "vaisseau/jeu.py"
+      ],
+      "limite": "Réalité matérielle à l’atelier ; autonomie complète hors calcul historique encore à extraire.",
+      "tests": []
+    },
+    {
+      "id": "projectiles",
+      "nom": "Projectiles et défense du monde",
+      "statut": "partiel",
+      "sources": [
+        "chantier/registre_spatial.py",
+        "chantier/projectiles.py",
+        "chantier/impacts.py"
+      ],
+      "limite": "Échéances permanentes ; tous les armements et acteurs tiers ne sont pas indépendants de Bataille.",
+      "tests": []
+    },
+    {
+      "id": "monde",
+      "nom": "Ports, organisations, politiques et économie",
+      "statut": "code_present",
+      "sources": [
+        "societe/systeme.py",
+        "chantier/travaux.py"
+      ],
+      "limite": "Raccord existant ; finesse et accès par connaissance à vérifier fonctionnalité par fonctionnalité.",
+      "tests": []
+    },
+    {
+      "id": "sauvegarde",
+      "nom": "Sauvegarde de la carrière commune",
+      "statut": "partiel",
+      "sources": [
+        "chantier/carriere.py",
+        "vaisseau/jeu.py"
+      ],
+      "limite": "Sauvegarde en scène active et ancienne boucle de fil restent à reprendre.",
+      "tests": []
+    },
+    {
+      "id": "sante",
+      "nom": "Système de santé en chantier parallèle",
+      "statut": "hors_lot",
+      "sources": [
+        "chantier/sante.py"
+      ],
+      "limite": "PR94 indépendante ; aucun coefficient ni module médical modifié. Rapprocher les fichiers partagés sans les écraser.",
+      "tests": []
+    },
+    {
+      "id": "reserve",
+      "nom": "Histoires et missions proposées non scénarisées",
+      "statut": "reserve",
+      "sources": [
+        "docs/a-faire/05-idees.md"
+      ],
+      "limite": "24 événements de bord, 22 missions et tous les autres paragraphes de réserve sont relevés ; pas déclarés livrés.",
+      "tests": []
+    },
+    {
+      "id": "prototype",
+      "nom": "Enquêtes du prototype TypeScript",
+      "statut": "portage_a_etudier",
+      "sources": [
+        "docs/systeme-de-combat.md"
+      ],
+      "limite": "Taupe, missiles périmés et pharmacie : idées à rapprocher ; ne pas importer le second moteur. Le dernier cas relève aussi du chantier santé.",
+      "tests": []
+    }
+  ],
+  "technologies_prevues": [
+    {
+      "idee": "sommeil froid fiable",
+      "technologies": [
+        "cryopreservation",
+        "cryosommeil_guide_ia"
+      ],
+      "limite": "Effets sociaux et saut volontaire d’années non certifiés ; physiologie hors lot.",
+      "source": "docs/a-faire/05-idees.md#5-technologies-avec-revers"
+    },
+    {
+      "idee": "témoin certifié sans IA",
+      "technologies": [
+        "corps_temoin",
+        "protocole_temoin"
+      ],
+      "limite": "Profession et certification déjà nommées ; toutes les intrigues de caste restent à écrire.",
+      "source": "docs/a-faire/05-idees.md#5-technologies-avec-revers"
+    },
+    {
+      "idee": "traduction parfaite",
+      "technologies": [
+        "traduction_automatique"
+      ],
+      "limite": "Ne pas promettre une traduction infaillible ni la lecture des intentions.",
+      "source": "docs/a-faire/05-idees.md#5-technologies-avec-revers"
+    },
+    {
+      "idee": "plantes sous peu de lumière",
+      "technologies": [
+        "photosynthese_amelioree"
+      ],
+      "limite": "Pas une nouvelle souche gratuite ; autonomie et brevet à raccorder à leurs fournisseurs.",
+      "source": "docs/a-faire/05-idees.md#5-technologies-avec-revers"
+    },
+    {
+      "idee": "gestation artificielle",
+      "technologies": [
+        "ectogenese"
+      ],
+      "limite": "Technologie existante, implementation médicale hors lot.",
+      "source": "docs/a-faire/05-idees.md#5-technologies-avec-revers"
+    },
+    {
+      "idee": "copie partielle d'esprit",
+      "technologies": [
+        "copie_partielle"
+      ],
+      "limite": "Conseil du mort, consentement et héritage non certifiés.",
+      "source": "docs/a-faire/05-idees.md#5-technologies-avec-revers"
+    },
+    {
+      "idee": "radiateur pliant",
+      "technologies": [
+        "radiateurs_deployables"
+      ],
+      "limite": "Équipement et conséquences thermiques préexistants, ne pas dupliquer.",
+      "source": "docs/a-faire/05-idees.md#5-technologies-avec-revers"
+    },
+    {
+      "idee": "essaim réparateur",
+      "technologies": [
+        "essaim_reparation"
+      ],
+      "limite": "Pas encore une flotte réparatrice entièrement autonome dans le monde.",
+      "source": "docs/a-faire/05-idees.md#5-technologies-avec-revers"
+    },
+    {
+      "idee": "sang de réserve cultivé",
+      "technologies": [
+        "sang_synthetique"
+      ],
+      "limite": "Hors lot santé ; présence dans l’arbre ne certifie pas l’acte clinique.",
+      "source": "docs/a-faire/05-idees.md#5-technologies-avec-revers"
+    },
+    {
+      "idee": "catapulte lunaire",
+      "technologies": [
+        "catapulte_electromagnetique"
+      ],
+      "limite": "Fret et arme partagent un objet physique, pas un mode combat séparé.",
+      "source": "docs/a-faire/05-idees.md#5-technologies-avec-revers"
+    },
+    {
+      "idee": "antimatière",
+      "technologies": [
+        "production_antimatiere",
+        "piegeage_antimatiere",
+        "propulsion_antimatiere",
+        "arme_antimatiere"
+      ],
+      "limite": "Les titres politiques et lieux producteurs restent nécessaires ; aucune dotation gratuite.",
+      "source": "docs/a-faire/05-idees.md#5-technologies-avec-revers"
+    },
+    {
+      "idee": "capteur de mensonge",
+      "technologies": [
+        "detection_mensonge"
+      ],
+      "limite": "Une indication n’est jamais une vérité absolue ; scènes d’interrogatoire à reprendre.",
+      "source": "docs/a-faire/05-idees.md#5-technologies-avec-revers"
+    }
+  ],
+  "reprises_selectives": {
+    "source": "Game-generation/Le-vaisseau@32de8335056123f443c8ed1ff4dffc4af5f81897 (proposition PR100)",
+    "technologies": [
+      "traitement_signal_avance"
+    ],
+    "objets": [
+      "lidar_multispectral",
+      "interferometre_optique",
+      "blindage_ceramique",
+      "missile_eclair"
+    ],
+    "adaptations": "Seulement champs consommés, prérequis existants, effets réduits ; pas de sonar dans le vide, bouclier gravitationnel, niveau de leurre inconnu ni procédure médicale.",
+    "restant": "Les autres propositions de PR100 ne sont pas approuvées ni intégrées par cet inventaire."
+  }
+}

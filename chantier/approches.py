@@ -227,7 +227,7 @@ def _suivre(c, montre):
     if not p["vu"] and visible(c, n):
         p["vu"] = c.jour
         nom, raison = _su(c, n, p)
-        _alarme(c, f"{nom} a changé de route et vient couper la nôtre, dans {TI._jours(max(0.04, p['arrive'] - c.jour))}" + (f". Sans doute parce que : {raison}" if raison else f" ; {ID.IGNORE}") + ". Tapez : approches.")
+        _alarme(c, f"{nom} a changé de route et vient couper la nôtre, dans {TI._jours(max(0.04, p['arrive'] - c.jour))}" + (f". Sans doute parce que : {raison}" if raison else f" ; {ID.IGNORE}") + ". Tapez : approches.", observe=True)
     if not e:
         if p["vu"]:
             c.noter(f"{ID.nom(c, n)} cherche où nous sommes passés. Il ne nous tient plus.")
@@ -253,12 +253,19 @@ def _joindre(c, p, q, n):
     autres = [x["coque"] for x in N.en_route(c.societe, ici) if x["genre"] in N.DISCRETS and x.get("coque") not in (None, q["id"]) and x.get("avec") != Q.AVEC_NOUS and x["proprio"] == n["proprio"] and (x["coque"] in siens or dist(N.situer(x, ici), _nous(c)) < 0.002)]
     c.vie["rencontre"] = {"coque": q["id"], "autres": autres[:2], "surprise": not p["vu"], "connu": bool(p["vu"]) and ID.connu(c, n), "sorte": p["sorte"], "raison": p["raison"], "geometrie": {"distance": PRES if p["vu"] else SURPRISE, "vitesse": max(VITESSES[0], min(VITESSES[1], p["vitesse"]))}}
     _lacher(c, n)
-    _alarme(c, f"{ID.nom(c, n)} coupe notre route." if p["vu"] else "Des missiles, tout près. Personne n'avait rien vu venir.")
+    _alarme(c, f"{ID.nom(c, n)} coupe notre route.", observe=bool(p["vu"]) and visible(c, n))
 
 
-def _alarme(c, texte):
+def _alarme(c, texte, *, observe=False):
+    """Une poursuite physique n'est pas une information reçue.
+
+    Le producteur atteste ici une détection, jamais la seule échéance de la
+    rencontre. Une information cachée n'écrase pas une alarme déjà attestée.
+    """
     c.noter(texte)
-    c.vie["alarme_salve"] = c.journal[-1][1]
+    if observe:
+        c.vie["alarme_salve"] = texte
+        c.vie["preuve_alarme_salve"] = {"source": "Veille instrumentale", "canal": "capteurs", "type": "approche"}
 
 
 def _interpeller(c, q, n):

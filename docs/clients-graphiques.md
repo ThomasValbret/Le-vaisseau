@@ -18,11 +18,12 @@ La vue 3D représente le bord physique et ses occupants ; la tactique et la cart
 
 | Référence | Statut vérifié / usage |
 | --- | --- |
-| `main@9cb346d` | Référence distante intégrée, après les PR 104–106 ; contient déjà les trois clients. |
-| `codex/capitaine-situe-20261229@b672b6d` | PR #107 distante ouverte, en brouillon au contrôle initial. Première correction du capitaine situé, pas encore dans main. |
-| `codex/interface-commandement-20261229` | **Branche locale de cette livraison**, descendante exacte de `b672b6d`. Commandes explicites, rapports/ordres et lisibilité de ce lot. Publication distante non effectuée ; le manifeste livré donne son SHA. |
+| `main@3d2b552` | Référence intégrée après fusion de #107 ; contient les trois clients. |
+| `codex/capitaine-situe-20261229@b672b6d` | PR #107 fusionnée, CI intégrale réussie ; ce n'est plus une branche à réintégrer. |
+| `codex/interface-commandement-20261229` | PR #108 publiée, ouverte en brouillon. Tête initiale `6d2754a`, puis corrections de parité sur cette même PR. |
+| `thomas-kimi-personnalisation-graphique` | Tête `9cb346d` au contrôle : aucun commit propre face à #108. Pas un quatrième client plus avancé. |
 
-Les options `--client`, `--partie`, `--clients` et le nouveau rendu appartiennent à cette livraison locale, **pas encore au main distant**. Rien ne doit laisser entendre qu'une PR supplémentaire aurait été ouverte ou fusionnée.
+Les options `--client`, `--partie`, `--clients` et le rendu amélioré sont dans la proposition #108, **pas encore dans le main contrôlé**. La CI initiale `52440109677` de #108 a échoué ; cinq assertions ont été reproduites puis traitées. Le résultat de la tête corrigée doit être vérifié séparément. Voir [le rapport de parité](echange/codex/parite-carriere-2026-12-29.md).
 
 ## Références historiques, pas clients à lancer
 
@@ -40,7 +41,18 @@ Ce classement ne supprime ni ne renomme de branche distante. Les anciens documen
 
 Carrière, missions, personnes, sauvegarde, temps et conséquences passent par les autorités communes. Les comptes rendus machines/sécurité/navigation/intendance utilisent le même fournisseur de connaissance ; les demandes et les ordres courants suivent les quarts.
 
-Cela ne certifie pas la parité de tous les boutons. Le chantier historique reste particulièrement complet côté navigateur et Qt 2D. Le client Qt 3D conserve des limites de widgets et certaines commandes avancées historiques. La sauvegarde en scène active et les verrouillages du fil de scène ne sont pas résolus par cette livraison. Les dossiers médicaux relèvent du chantier santé indépendant.
+Qt 3D présente ses propres panneaux résumés à partir de la réponse publique `Jeu.etat()`. **Passerelle complète** y ouvre les dix panneaux de Qt 2D avec ce même contrôleur, sans recréer la carrière : commandement, équipage, dossier, travail, cale, port/mission, monde, rapports, carte et atelier. Le minuteur parent est arrêté ; seul le panneau actif demande l'avancement. La fermeture arrête le minuteur de ce panneau.
+
+| Fonction | Navigateur | Qt 2D | Qt 3D |
+|---|---|---|---|
+| Date, état reçu, commandes | API `Jeu` | Même API | Façade vers le même `Jeu` |
+| Vue du bord | Vue web | Coupe Qt | Projection 3D du même bord |
+| Rapports et décisions | Réponse publique | Réponse publique | Résumés publics et Passerelle complète |
+| Panneaux de carrière avancés | Panneaux web | Dix panneaux natifs | Les mêmes dix panneaux, accessibles sans nouvelle partie |
+| Tactique et carte | Vues canoniques | Vues canoniques | Vues canoniques ; aucune arène ajoutée |
+| Banc technique | Lancement explicite | Lancement explicite | Diagnostics seulement en banc explicite |
+
+Un test associe un vrai serveur HTTP et les widgets des deux clients Qt au même contrôleur. Cela vérifie données, commandes et calendrier sur les cas exercés, **pas la parité exhaustive de tous les boutons**. Le rendu web n'est pas validé visuellement par ce test. Les contraintes de sauvegarde/scène, dossiers médicaux de #94 et actions historiques à reprendre restent identiques ou explicitement ouvertes ; aucun écran ne vaut preuve de leur achèvement.
 
 ## Lire la vue
 

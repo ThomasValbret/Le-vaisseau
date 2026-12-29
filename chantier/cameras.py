@@ -505,7 +505,11 @@ def _memoriser_piles(c, plan, vu):
         e.clear(); e.update(capitaine=c.capitaine["nom"], piles={})
     memo = e["piles"]
     vues = {tuple(x) for x in vu["cases"]}
-    piles = OB.vue(c, plan)["piles"]
+    from . import vivres as VI
+    # Voir des caisses n'est pas compter leur contenu : garder le registre
+    # comptable pour les rations. Un inventaire réellement effectué peut,
+    # lui, rapporter un autre décompte daté.
+    piles = VI.selon_le_compte(c, OB.vue(c, plan)["piles"])
     presents = {str(p["id"]) for p in piles if tuple(p["case"]) in vues}
     for uid in list(memo):
         if tuple(memo[uid]["case"]) in vues and uid not in presents:
