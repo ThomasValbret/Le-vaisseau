@@ -1,14 +1,14 @@
-# Mode d'emploi du prototype
+# Jouer la carrière — clients intégrés
 
-Vous commandez un cargo qui doit freiner pour se mettre en orbite de Cérès, en 2155. Un module tombe en panne, puis un message arrive. Il est peut-être faux. Une partie dure de 8 à 10 quarts de 6 heures.
+La carrière de La Parole débute avec la mission Première parole. Le navigateur et les deux clients Qt commandent la même carrière. [Choisir le client, identifier la branche et distinguer les bancs](../docs/clients-graphiques.md). L'ancien scénario de cargo freiné vers Cérès n'est pas le lancement de carrière actuel.
 
 ## Lancer
 
 Il faut Python 3.11 ou plus récent, et rien d'autre. Depuis la racine du dépôt :
 
 ```sh
-python3 -m vaisseau              # page graphique, situation tirée au sort
-python3 -m vaisseau --graine 2   # rejoue toujours la même situation
+python3 -m vaisseau              # accueil de la carrière
+python3 -m vaisseau --graine 2   # graine reproductible de carrière
 python3 -m vaisseau --jouer partie.json   # joue la carrière à bord, en tuiles
 python3 -m vaisseau --desktop             # vue 3D de la même carrière
 python3 -m vaisseau.desktop               # client Qt 2D de la même carrière
@@ -29,7 +29,7 @@ En combat, seul un officier nommé peut décider seul à son pupitre. Sans lui, 
 
 ## Les caméras du bord
 
-Le capitaine ne voit de l'intérieur que ce que montrent les caméras, et ce qu'il a sous les yeux. Ailleurs, le plan garde la dernière image de chacun, avec son heure. Les murs, les portes et la fumée arrêtent le regard. Une caméra thermique voit à travers la fumée, mais ne reconnaît personne. L'état des machines et l'alarme incendie viennent de l'IA de bord : on sait quelle pièce brûle, pas où ni qui s'y trouve. Appeler quelqu'un à l'intercom dit où il est.
+Le capitaine ne voit de l'intérieur que ce que montrent les caméras, et ce qu'il a sous les yeux. Ailleurs, le plan garde la dernière image de chacun, avec son heure. Les murs, les portes et la fumée arrêtent le regard. Une caméra thermique voit à travers la fumée, mais ne reconnaît personne. Un plan connu n'est pas un diagnostic actuel. Une alarme incendie n'est plus créée à partir de tous les feux cachés ; dans ce lot elle exige une observation accessible. Les comptes rendus sont reçus d'un interlocuteur et datés, pas recalculés à chaque consultation. Appeler quelqu'un à l'intercom dit où il est.
 
 Les types viennent de `objets/` : certaines voient dans le noir, dans la fumée ou à travers une cloison, tiennent sans courant, se logent dans une machine, ou suivent quelqu'un.
 

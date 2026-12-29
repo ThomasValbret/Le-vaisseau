@@ -1,3 +1,5 @@
+> **Référence actuelle : [Clients graphiques de carrière](docs/clients-graphiques.md).** Qt 2D et Qt 3D vivent dans le même dépôt que le navigateur et partagent la carrière ; aucune ancienne branche de portage n'est à récupérer séparément.
+
 > Sur cette branche, `--jouer` ouvre la carrière dans la page, `--desktop` ouvre la vue 3D de la même carrière, et `python3 -m vaisseau.desktop` ouvre le client Qt 2D de cette carrière. Voir [docs/integration-hybride/README.md](docs/integration-hybride/README.md).
 
 # Playtest natif — Qt
@@ -53,4 +55,4 @@ Les tests Qt utilisent la plateforme offscreen et sont ignorés si PySide6 est a
 
 ## Chantier expérimental 3D
 
-Dans `python -m vaisseau.desktop`, ouvrir une partie puis cliquer **Atelier 3D** dans la barre supérieure. La fenêtre principale est mise en pause ; l'atelier partage désormais la même carrière et la même simulation physique, via `PartieHybride`. Ce n'est plus une copie indépendante. Cela ne garantit pas la parité des boucles d'événements : les rencontres automatiques et les scènes de commandement doivent encore être raccordées à `Jeu`. Le banc `Partie3D`, ses essais et ses captures historiques restent distincts de cette carrière.
+Dans `python -m vaisseau.desktop`, ouvrir une partie puis cliquer **Atelier 3D** dans la barre supérieure. La fenêtre principale est mise en pause ; l'atelier partage désormais la même carrière et la même simulation physique, via `PartieHybride`. Ce n'est plus une copie indépendante. Le raccord à `Jeu` est désormais présent : rencontres, temps et scènes passent par le contrôleur commun. Cela ne garantit pas la parité de tous les widgets ni la disparition des verrous de scène. Le banc `Partie3D`, ses essais et ses captures historiques restent distincts de cette carrière.

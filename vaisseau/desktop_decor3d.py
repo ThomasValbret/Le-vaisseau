@@ -66,7 +66,11 @@ def meuble(c,o,regard,ajouter,symbole="?",profondeur=.45):
     r=Relief(c,o.face,regard,ajouter,o.etat,profondeur)
     k=o.type
     if k=="fauteuil":k="siege"
-    if k=="caisson":
+    if k=="guide_fils":
+        # Une poignée n'est pas une caisse posée sur tout le mobilier.
+        r._rect(1,7,3,4,"#667c8d");r._rect(1,26,3,4,"#667c8d")
+        r._trait(2.5,9,2.5,28,"#d1ba8c",1.8)
+    elif k=="caisson":
         r._rect(3,3,30,30,"#64758c")
         r._rect(6,5,24,26,"#bed7df")
         r._rect(9,8,18,8,"#3e5a72")
@@ -79,12 +83,33 @@ def meuble(c,o,regard,ajouter,symbole="?",profondeur=.45):
         r._rect(14,6,8,25,"#d6e0e9")
         r._rect(7,15,22,6,"#708da5")
         r._rect(16,12,4,5,"#84cbd0")
-    elif k in ("lance_missiles","affut_missiles","antimissile","arme"):
+    elif k in ("lance_missiles","affut_missiles"):
+        # Trois tubes sur un berceau, pas une tourelle à canons.
         r._rect(2,2,32,32,"#394a5a")
         for i in range(3):
             r._rect(5+i*9,6,7,24,"#a4aebb")
-            r._ellipse(5+i*9,4,7,7,"#344356")
+            r._ellipse(5+i*9,4,7,7,"#15232f")
+            r._ellipse(7+i*9,6,3,3,"#d2aa70")
         r._rect(4,28,28,4,"#dfa366")
+    elif k=="arme":
+        r._ellipse(5,9,26,24,"#43566a")
+        r._ellipse(9,12,18,18,"#9eb1bf")
+        for x in (11,22):
+            r._rect(x,1,4,22,"#c7d4da")
+            r._rect(x,0,4,3,"#182937")
+        r._rect(13,23,10,5,"#ba8b55")
+    elif k=="antimissile":
+        r._ellipse(6,12,24,21,"#526575")
+        r._rect(8,9,21,15,"#9aaebb")
+        for x in (10,15,20,25):r._rect(x,3,3,14,"#d4dfe3")
+        r._ellipse(25,23,6,6,"#7ebbc7")
+    elif k in ("reserve_eau","oxygene","reserve_oxygene","recycleur_eau"):
+        r._rect(5,4,26,28,"#557383")
+        for x in (7,20):
+            r._rect(x,7,9,21,"#a1bdc6")
+            r._ellipse(x,4,9,8,"#d0e0e2")
+            r._rect(x,17,9,3,"#4d9dc9" if k!="oxygene" else "#89bca2")
+        r._rect(10,30,16,2,"#69848f")
     elif k in ("transmissions","antenne","archive","automate","baie_intrusion","condensateurs"):
         r._rect(2,2,32,32,"#354458")
         if k in ("transmissions","antenne"):

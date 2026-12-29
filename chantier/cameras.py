@@ -229,7 +229,7 @@ def retenir(c, nom):
     _memoire(c)[nom] = {"case": list(g["case"]), "jour": c.jour, "minute": q["minute"],
                        "repos": INF.jours(c, nom), "fait": g["fait"],
                        "ordre": deepcopy(g["ordre"]), "file": deepcopy(g["file"]),
-                       "moment": Q.moment(c, nom)}
+                       "moment": Q.moment(c, nom), "taches": list(g["taches"]), "quart": g["quart"]}
 
 
 def suivre(c):
@@ -253,7 +253,9 @@ def suivre(c):
     c.vie["piles_vues"] = sorted(p["id"] for p in objets["piles"] if p["id"] in ids and not OB.range_(c, p))
     feux = [list(f) for f in objets["feux"] if tuple(f[:-1]) in vues | formes]
     piece = Q.Plan(c).piece if objets["feux"] else {}
-    alarmes = sorted({piece[k] for f in objets["feux"] if (k := tuple(f[:-1])) in piece})
+    # Aucun détecteur incendie universel n’est installé implicitement.
+    alarmes = sorted({piece[k] for f in feux if (k := tuple(f[:-1])) in piece})
+    _memoriser_piles(c, Q.Plan(c), {"cases": vues})
     return {"cases": sorted(map(list, vues)), "formes": sorted(map(list, formes)), "cameras": etats, "chaleurs": silhouettes, "gens": gens, "piles": ids, "feux": feux, "alarmes": alarmes}
 
 
@@ -353,6 +355,8 @@ def vitrine(c):
     return r
 
 
+SERVICES_RAPPORTS = ("machines", "securite", "navigation", "intendance")
+
 # --- Comptes rendus humains, non médicaux ------------------------------------------------------
 def observer_bord(c, nom):
     """Ce que cette personne a effectivement traversé du regard, sans capteur inventé.
@@ -363,6 +367,10 @@ def observer_bord(c, nom):
     g = q.get("gens", {}).get(nom)
     if not g:
         return
+    from . import sante as SA
+    cap = SA.capacites(c, nom)
+    if min(cap["conscience"], cap["cognition"]) <= 0:
+        return
     feux = {tuple(f[:-1]) for f in OB.etat(c)["feux"]}
     vues = champ(tuple(g["case"]), YEUX, 360, 0, _murs(c.vaisseau) | feux, _bord(c.vaisseau))
     memoire = c.vie.setdefault("observations_bord", {}).setdefault(nom, {})
@@ -371,12 +379,26 @@ def observer_bord(c, nom):
         tuiles = c.vaisseau.cases[case]
         memoire[",".join(map(str, case))] = {"case": list(case), "date": HOR.instant(c),
             "feu": case in feux, "degrade": any(t and t["etat"] < 300 for t in tuiles.values())}
+    # Un instrument est lu à son poste, par la personne réelle ; un inventaire
+    # suppose une activité de comptage, pas le seul accès à la simulation.
+    mesures = c.vie.setdefault("mesures_bord", {}).setdefault(nom, {})
+    sim = getattr(c, "bord3d", None)
+    plan = Q.Plan(c)
+    if sim is not None:
+        for machine in sim.machines.values():
+            case = getattr(c, "cases_chantier", {}).get(tuple(machine.case))
+            if machine.objet.type == "pilotage" and machine.capable and machine.service > 0 and case is not None and tuple(g["case"]) in plan.pres(case):
+                from .spatial3d import norme
+                mesures["navigation"] = {"vitesse_kms": norme(sim.vol.vitesse) / 1000, "date": HOR.instant(c), "instrument": machine.uid}
+                break
+    if "inventaire" in g.get("fait", "").casefold() and not g.get("fait", "").startswith("va "):
+        mesures["intendance"] = {"date": HOR.instant(c), "piles": deepcopy([p for p in OB.vue(c, plan)["piles"] if tuple(p["case"]) in vues])}
 
 
 def demander_rapport(c, service, nom=None):
     """Une demande de compte rendu est une convocation réelle, pas une lecture."""
-    if service not in ("machines", "securite"):
-        raise Interdit("Ce compte rendu concerne les avaries ou la sécurité.")
+    if service not in SERVICES_RAPPORTS:
+        raise Interdit("Ce service ne propose pas encore de compte rendu.")
     nom = nom or c.postes.get(service)
     if not nom:
         nom = next((n for n, f in c.equipage.items() if f["specialite"] == service), None)
@@ -388,16 +410,23 @@ def demander_rapport(c, service, nom=None):
 def transmettre_rapport(c, nom, service):
     """Le témoin a rejoint le capitaine : transmet ses observations, pas tout le bord."""
     from . import horloge as HOR
-    if service not in ("machines", "securite"):
-        raise Interdit("Ce compte rendu concerne les avaries ou la sécurité.")
+    if service not in SERVICES_RAPPORTS:
+        raise Interdit("Ce service ne propose pas encore de compte rendu.")
     if Q.canal(c, nom)[0] != "de vive voix":
         raise Interdit("Le témoin doit vous avoir rejoint pour rendre ce compte rendu.")
+    from . import sante as SA
+    cap = SA.capacites(c, nom)
+    if min(cap["conscience"], cap["cognition"]) <= 0:
+        raise Interdit("Cette personne n'est pas en état de rendre un compte rendu.")
     observer_bord(c, nom)
     donnees = deepcopy(list(c.vie.get("observations_bord", {}).get(nom, {}).values()))
     rapport = {"capitaine": c.capitaine["nom"], "auteur": nom, "date": HOR.instant(c),
                "canal": "de vive voix", "observations": donnees}
     c.vie.setdefault("rapports_bord", {})[service] = rapport
-    return f"{nom} vous remet son compte rendu : {len(donnees)} emplacements observés, pas une inspection exhaustive du bord."
+    rapport["mesures"] = deepcopy(c.vie.get("mesures_bord", {}).get(nom, {}).get(service, {}))
+    texte = f"{nom} vous remet son compte rendu : {len(donnees)} emplacements observés, pas une inspection exhaustive du bord."
+    recevoir_notice(c, texte, nom, "de vive voix")
+    return texte
 
 
 def rapport_bord(c, service):
@@ -406,6 +435,15 @@ def rapport_bord(c, service):
     r = c.vie.get("rapports_bord", {}).get(service)
     if not r or r.get("capitaine") != c.capitaine["nom"]:
         return {"rapport": "Aucun compte rendu reçu. Convoquez un membre du service.", "source": None, "date": None, "statut": "inconnu"}
+    if service in ("navigation", "intendance"):
+        m = r.get("mesures") or {}
+        texte = "Aucune mesure instrumentale relevée au poste." if service == "navigation" else "Aucun inventaire local effectué."
+        if m and service == "navigation":
+            texte = f"Vitesse relevée : {m['vitesse_kms']:.2f} km/s. Ce relevé n'est pas une télémétrie permanente."
+        elif m:
+            texte = f"Inventaire local : {len(m['piles'])} pile(s) comptée(s). Le reste du stock n'est pas certifié."
+        return {"rapport": texte, "source": r["auteur"], "date": r["date"],
+                "statut": "rapporté" if HOR.instant(c) == r["date"] else "daté", "mesures": deepcopy(m)}
     observations = r["observations"]
     feux = sum(o["feu"] for o in observations)
     abimes = sum(o["degrade"] for o in observations)
@@ -413,3 +451,99 @@ def rapport_bord(c, service):
                        "Le reste du bord n'est pas certifié.", "source": r["auteur"], "date": r["date"],
             "statut": "rapporté" if HOR.instant(c) == r["date"] else "daté",
             "observations": deepcopy(observations)}
+
+
+# --- Documents reçus et projections publiques -------------------------------------------------
+def recevoir_notice(c, texte, source, canal, type_="rapport"):
+    """Écriture explicite d’une information reçue ; jamais un miroir du journal réel."""
+    from . import horloge as HOR
+    r = {"capitaine": c.capitaine["nom"], "date": HOR.instant(c), "texte": str(texte),
+         "source": source, "canal": canal, "type": type_}
+    c.vie.setdefault("journal_recu", []).append(r)
+    c.vie["journal_recu"] = c.vie["journal_recu"][-400:]
+
+
+def journal_recu(c):
+    return deepcopy([r for r in c.vie.get("journal_recu", ()) if r["capitaine"] == c.capitaine["nom"]])
+
+
+def evenements_connus(c, evenements):
+    """Un événement local n'est pas reçu parce que le moteur l'a calculé.
+    Les autres notifications doivent être explicitement destinées au capitaine.
+    """
+    vues, formes, _ = regard(c)
+    publics = {"radio", "arrivee", "depart", "decision", "mission"}
+    recus = []
+    for ev in evenements:
+        case, qui = ev.get("case"), ev.get("qui")
+        source, canal = None, None
+        if case is not None and tuple(case) in vues | formes:
+            source, canal = "Observation du bord", "vue"
+        elif qui in (c.vie.get("quarts") or {}).get("gens", {}):
+            moyen, delai = Q.canal(c, qui)
+            if delai == 0:
+                source, canal = qui, moyen
+        elif ev.get("type") == "postes":
+            from . import branle_bas as BR
+            affectes = tuple(BR.affectations(c))
+            if affectes and all(Q.canal(c, n)[1] == 0 for n in affectes):
+                source, canal = "Accusés de réception des postes", "liaisons du bord"
+        elif ev.get("type") in publics:
+            source, canal = "Notification reçue", "interface"
+        if source is not None:
+            connus = dict(ev, source=source, canal=canal)
+            recus.append(connus)
+            recevoir_notice(c, ev["texte"], source, canal, ev.get("type", "rapport"))
+    return recus
+
+
+def _memoriser_piles(c, plan, vu):
+    """Dernier état vu ou compté, jamais une référence à une pile hors de vue."""
+    from . import horloge as HOR
+    e = c.vie.setdefault("inventaire_vu", {})
+    if e.get("capitaine") != c.capitaine["nom"]:
+        e.clear(); e.update(capitaine=c.capitaine["nom"], piles={})
+    memo = e["piles"]
+    vues = {tuple(x) for x in vu["cases"]}
+    piles = OB.vue(c, plan)["piles"]
+    presents = {str(p["id"]) for p in piles if tuple(p["case"]) in vues}
+    for uid in list(memo):
+        if tuple(memo[uid]["case"]) in vues and uid not in presents:
+            del memo[uid]
+    for p in piles:
+        if tuple(p["case"]) in vues:
+            memo[str(p["id"])] = dict(deepcopy(p), date=HOR.instant(c), source="vue")
+    rapport = c.vie.get("rapports_bord", {}).get("intendance", {})
+    if rapport.get("capitaine") == c.capitaine["nom"] and rapport.get("date", -1) > e.get("rapport_integre", -1):
+        e["rapport_integre"] = rapport["date"]
+        mesures = rapport.get("mesures") or {}
+        for p in mesures.get("piles", ()):
+            ancien = memo.get(str(p["id"]))
+            if ancien is None or ancien["date"] < mesures["date"]:
+                memo[str(p["id"])] = dict(deepcopy(p), date=mesures["date"], source=rapport["auteur"])
+    return deepcopy(list(memo.values()))
+
+
+def piles_connues(c, plan=None, vu=None):
+    """Lecture pure des dernières piles observées ou comptées."""
+    e=c.vie.get("inventaire_vu", {})
+    return deepcopy(list(e.get("piles", {}).values())) if e.get("capitaine")==c.capitaine["nom"] else []
+
+
+def plan_connu(c, plan):
+    """Le plan d'installation est connu ; l'état courant non observé ne l'est pas.
+    None veut dire non mesuré, jamais détruit. Les clients dessinent alors la
+    silhouette nominale et indiquent explicitement l'absence de mesure.
+    """
+    r = deepcopy(plan)
+    vues, _, _ = regard(c)
+    for t in r.get("tuiles", ()):
+        case = (t["x"], t["y"], t["z"]) if t.get("z") else (t["x"], t["y"])
+        t["etat_connu"] = case in vues
+        if not t["etat_connu"]:
+            t["etat"] = None
+            for k in ("contrainte", "temperature", "service"):
+                t.pop(k, None)
+    for p in r.get("compartiments", ()):
+        p["etanche"] = None  # le plan de construction n'est pas un manomètre
+    return r

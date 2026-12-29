@@ -1,3 +1,5 @@
+> **Archive technique du premier banc 3D, pas mode d'emploi de la carrière actuelle.** Les paragraphes ci-dessous décrivent des états historiques, y compris le projet JSON autonome et l'ancienne branche `quentin/playtest-3d`. Ils ne constituent plus des instructions pour lancer le jeu. La référence actuelle, les trois clients et les limites sont dans [Clients graphiques de carrière](docs/clients-graphiques.md). La carrière réelle utilise `PartieHybride → Jeu`, pas `Partie3D`.
+
 > Prototype d'atelier 3D. Sur cette branche, le lancement de la carrière est dans [docs/integration-hybride/README.md](docs/integration-hybride/README.md). `python3 -m vaisseau --desktop` ouvre la vue 3D de cette carrière, pas un second jeu.
 
 # Chantier spatial 3D — première tranche jouable
