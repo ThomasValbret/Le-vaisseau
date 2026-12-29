@@ -1,0 +1,107 @@
+name: Publication vérifiée interface après PR 107
+on:
+  push:
+    branches: [codex/publication-interface-20261229]
+    paths: [.github/workflows/publication-interface.yml]
+permissions:
+  contents: write
+jobs:
+  publication:
+    if: github.repository == 'ThomasValbret/Le-vaisseau'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Vérifier le transfert et reconstruire le commit original
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import base64, hashlib, lzma
+          from pathlib import Path
+          data = ''.join(Path(f'.github/patches/interface-20261229.{i}.b64').read_text().strip() for i in range(1, 7))
+          patch = lzma.decompress(base64.b64decode(data, validate=True))
+          assert hashlib.sha256(patch).hexdigest() == '6a1dfc6e6cc921fd1d02015027cb33fac3eeb0c43d10c1149a964e5cd99291d4'
+          Path('/tmp/interface-source.patch').write_bytes(patch)
+          PY
+          git switch --detach b672b6d33fb8356e83ad572f1febaf7dfa2e67e5
+          git apply --unidiff-zero --check /tmp/interface-source.patch
+          git apply --unidiff-zero --index /tmp/interface-source.patch
+          git diff --cached --check
+          test "$(git write-tree)" = '8740ac93622abd26551acd4d685bf8ecaced4929'
+          python - <<'PY'
+          import subprocess
+          raw = ('tree 8740ac93622abd26551acd4d685bf8ecaced4929\n'
+                 'parent b672b6d33fb8356e83ad572f1febaf7dfa2e67e5\n'
+                 'author Codex <codex@users.noreply.github.com> 1798511331 +0000\n'
+                 'committer Codex <codex@users.noreply.github.com> 1798511331 +0000\n\n'
+                 'Carrière lisible : rapports acquis, ordres transmis et clients graphiques explicites\n')
+          sha = subprocess.check_output(['git', 'hash-object', '-t', 'commit', '-w', '--stdin'], input=raw.encode()).decode().strip()
+          assert sha == '9b0966d4a09086d2516bc6b42d92c1111bb728f9', sha
+          PY
+          git reset --hard 9b0966d4a09086d2516bc6b42d92c1111bb728f9
+      - name: Rattacher la livraison au main fusionné, sans changer le code
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = '3d2b552ab7c0880ff1e679cfbe87c3ad61327537'
+          test "$(git rev-parse origin/main^{tree})" = '85c120359743c680d56a7cea82b91066bd6ebde2'
+          if [ -n "$(git ls-remote --heads origin refs/heads/codex/interface-commandement-20261229)" ]; then
+            echo 'Branche cible déjà présente : aucun écrasement.'
+            exit 1
+          fi
+          git config user.name Codex
+          git config user.email codex@users.noreply.github.com
+          git switch -c codex/interface-commandement-20261229 3d2b552ab7c0880ff1e679cfbe87c3ad61327537
+          git merge --no-ff 9b0966d4a09086d2516bc6b42d92c1111bb728f9 -m 'Rattacher la livraison interface au main après fusion de PR 107'
+          test "$(git rev-parse HEAD^{tree})" = '8740ac93622abd26551acd4d685bf8ecaced4929'
+          python - <<'PY'
+          from pathlib import Path
+          p = Path('docs/echange/codex/interface-commandement-2026-12-29.md')
+          notice = '> **Actualisation de publication — 29 décembre 2026.** La PR #107 est fusionnée dans `main` au commit `3d2b552ab7c0880ff1e679cfbe87c3ad61327537`. La branche `codex/interface-commandement-20261229` reprend le commit original `9b0966d4a09086d2516bc6b42d92c1111bb728f9`, rattaché à ce nouveau main, sans modification fonctionnelle. Le texte ci-dessous décrit la livraison initialement locale ; son ancien statut « non publié » est historique. La validation intégrale de la nouvelle PR est distincte de celle de #107. Aucun apport de la branche santé.\n\n'
+          p.write_text(notice + p.read_text())
+          PY
+          git add docs/echange/codex/interface-commandement-2026-12-29.md
+          test "$(git write-tree)" = '5e0588499f8eec91b01f49a91a7b7ad0897dcb95'
+          git commit -m 'Documenter la publication de la livraison initialement locale'
+          test "$(git diff --name-only 9b0966d4a09086d2516bc6b42d92c1111bb728f9 HEAD)" = 'docs/echange/codex/interface-commandement-2026-12-29.md'
+          git merge-base --is-ancestor 3d2b552ab7c0880ff1e679cfbe87c3ad61327537 HEAD
+          git merge-base --is-ancestor 9b0966d4a09086d2516bc6b42d92c1111bb728f9 HEAD
+      - name: Installer Qt pour ne pas ignorer les essais graphiques
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libfontconfig1 libdbus-1-3 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0
+          python -m pip install -r requirements-desktop.txt
+          python -c 'from PySide6.QtWidgets import QApplication; a = QApplication([]); print("Qt opérationnel")'
+      - name: Contrôler le lot exact avant publication
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m compileall -q chantier vaisseau tests
+          node --check vaisseau/jeu.js
+          node --check vaisseau/rendu.js
+          python -m unittest -q tests.test_interface_commandement tests.test_interface_graphique_qt tests.test_capitaine_situe tests.test_capitaine_situe_qt
+          git diff --check
+          git diff --exit-code
+          test "$(git rev-parse HEAD^{tree})" = '5e0588499f8eec91b01f49a91a7b7ad0897dcb95'
+      - name: Publier seulement la nouvelle branche
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = '3d2b552ab7c0880ff1e679cfbe87c3ad61327537'
+          if [ -n "$(git ls-remote --heads origin refs/heads/codex/interface-commandement-20261229)" ]; then
+            echo 'Branche cible créée entre-temps : aucun écrasement.'
+            exit 1
+          fi
+          git push origin HEAD:refs/heads/codex/interface-commandement-20261229
+          echo "COMMIT_PUBLIE=$(git rev-parse HEAD)"
+          echo "ARBRE_PUBLIE=$(git rev-parse HEAD^{tree})"
