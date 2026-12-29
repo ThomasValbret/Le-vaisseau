@@ -99,7 +99,7 @@ class Combat3D(Bataille):
             _,options,_=equiper(carriere.exporter(avec_activite=False),exercice=False)
             missiles,antimissiles,leurres=(options[k] for k in ("missiles","antimissiles","leurres"))
             ammo=dict(hist["soute"])
-            carriere.vie["munitions"]={"missiles":missiles,"antimissiles":antimissiles,"leurres":leurres,"soute":MU.charge(carriere.vie,missiles)}
+            # Le stock typé déjà acquis ne dépend pas du choix d'armement de ce calcul.
             pesee=AC.VueAcceleration(carriere)
             acc_combat,_moteur=PR.utile(carriere,habite=False,delai=10)
             if _moteur:
@@ -147,6 +147,10 @@ class Combat3D(Bataille):
             drones=len(appareils) or simples,leurres=leurres,effets=effets,bouclier=bouclier,missiles=missiles,
             antimissiles=antimissiles,tourelles=len(montures),armement=armement,
             horloge=(lambda: H.instant_du_pas(carriere)) if carriere is not None else None,**mission)
+        if carriere is not None:
+            self._charges_bord = list(charges)
+            MU.constater(carriere, self.soute)
+            self._stocks_reels()
         self._ids_drones={id(plan):uid for (uid,_),plan in zip(appareils,self.flotte)}
         self._drones_init=list(self.flotte)
         for plan in self.flotte:
@@ -517,10 +521,14 @@ class Combat3D(Bataille):
         self.evenements_bord.extend(ev)
         if H.seconde(c) == 0 or ev:
             self._synchroniser_bord()
+        # Le calendrier peut avoir consommé du matériel APRÈS le calcul local.
+        MU.constater(c)
+        self._stocks_reels()
         if any(e.get("pause") for e in self.evenements_bord):
             self.arret = True
 
     def _physique_seconde(self):
+        self._actualiser_munitions()
         self._relire()
         impacts=self.impacts
         super()._seconde()
@@ -584,28 +592,57 @@ class Combat3D(Bataille):
         """Les tâches et soins ont déjà été exécutés sur le bord commun."""
         c = self.carriere.c
         B3.synchroniser(c, piloter=False)
-        # Les tirs lointains et les dégâts de soute peuvent aussi consommer les
-        # réserves à une échéance du monde. Ne pas les recréditer au pas suivant.
-        r = MU.reserve([t for _, t in c.vaisseau.tuiles()], c.vie, c.vaisseau.effets.get("missiles", 0))
-        for k in ("antimissiles", "leurres"):
-            self.stocks[k] = min(self.stocks[k], r[k])
-        manque = max(0, sum(self.soute.values()) - r["missiles"])
-        for k in sorted(self.soute):
-            n = min(manque, self.soute[k]); self.soute[k] -= n; manque -= n
+        MU.constater(c)
         self._stocks_reels()
         self._relire()
         self.suivre_postes()
 
+    @property
+    def _munitions_canoniques(self):
+        return getattr(self.carriere, "c", None) is not None
+
+    def _actualiser_munitions(self):
+        if not self._munitions_canoniques:
+            return
+        c = self.carriere.c
+        r = MU.etat(c)
+        # Compatibilité avec un instantané antérieur : une ancienne réserve non
+        # typée se lit selon l'armement acquis, jamais selon un cache périmé.
+        if not hasattr(self, "_charges_bord"):
+            self._charges_bord = armes_du_bord(c.exporter(avec_activite=False), SA.titres(c.societe, SA.BORD))["charges"]
+        soute = r["soute"]
+        if not soute and r["missiles"]:
+            from .arsenal import charger
+            from .espace import armement
+            soute = charger(r["missiles"], self._charges_bord, armement(c.exporter(avec_activite=False))["soute"])
+        # Les modèles non utilisables restent dans le magasin réel.
+        self.soute = {k: n for k, n in soute.items() if k in self._charges_bord and k in MISSILES}
+        self.stocks = {k: r[k] for k in MU.GENRES}
+
+    def _debiter_munitions(self, genre, nombre, lots=None):
+        if not self._munitions_canoniques:
+            return super()._debiter_munitions(genre, nombre, lots)
+        from chantier.vaisseau import Interdit
+        try:
+            if genre == "missiles" and not MU.etat(self.carriere.c)["soute"]:
+                MU.constater(self.carriere.c, self.soute)
+            MU.debiter(self.carriere.c, genre, nombre, lots)
+        except Interdit as e:
+            raise OrdreInvalide(str(e)) from e
+        self._stocks_reels()
+
     def _stocks_reels(self):
+        self._actualiser_munitions()
+        # Le volume affiche le magasin : une vieille projection ne peut le recréditer.
+        for k in list(self.sim.stocks):
+            if k.startswith("missile:"):
+                self.sim.stocks[k] = 0.0
         for k,n in self.soute.items():self.sim.stocks["missile:"+k]=float(n)
         self.sim.stocks["antimissiles"]=float(self.stocks["antimissiles"])
         self.sim.stocks["leurres"]=float(self.stocks["leurres"])
-        c = getattr(self.carriere, "c", None)
-        if c is not None:
-            self.stocks["missiles"] = sum(self.soute.values())
-            c.vie["munitions"] = {**{k: int(self.stocks[k]) for k in ("missiles", "antimissiles", "leurres")}, "soute": dict(self.soute)}
 
     def _appliquer(self,pupitre,o):
+        self._actualiser_munitions()
         super()._appliquer(pupitre,o);self._stocks_reels()
         # Une salve autorisée pendant la pause consomme immédiatement.
         self.sim.chaleur=max(self.sim.chaleur,self.chaleur/10)

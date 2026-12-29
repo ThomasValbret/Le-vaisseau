@@ -229,15 +229,7 @@ def en_route(c):
 
 def _debiter(c, cle, n):
     """Les missiles partis quittent la soute, comme après un combat."""
-    tuiles = [t for _, t in c.vaisseau.tuiles()]
-    reste = MU.reserve(tuiles, c.vie, c.vaisseau.effets.get("missiles", 0))
-    note = dict(MU.charge(c.vie, reste["missiles"]))
-    if note:
-        note[cle] = max(0, note.get(cle, 0) - n)
-    c.vie["munitions"] = {**reste, "missiles": reste["missiles"] - n, "soute": {k: x for k, x in note.items() if x}}
-    voulu = _armement(c).get("soute")
-    if voulu and cle.startswith("bord:"):
-        c.vie["quarts"]["armement"]["soute"] = {k: x for k, y in voulu.items() if (x := y - n if k == cle else y) > 0}
+    MU.debiter(c, "missiles", n, {cle: n})
 
 
 def tubes(c):

@@ -462,9 +462,10 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
             res = entier("reserve", 0, 200) if "reserve" in o else self.reserve_contre
             if o.get("leurres"):
                 genre = "complet" if o["leurres"] is True else parmi("leurres", GENRES_LEURRES)
+                self._actualiser_munitions()
                 if not self.stocks["leurres"]:
                     raise OrdreInvalide("Il n'y a plus de leurres.")
-                self.stocks["leurres"] -= 1
+                self._debiter_munitions("leurres", 1)
                 self.leurres_genre, duree = genre, GENRES_LEURRES[genre]["duree"] or self.duree_leurres()
                 self.leurres_jusqu = self.instant + duree
                 self._noter(f"Leurres largués : pendant {duree // 60} minute{'s' if duree >= 120 else ' et demie'}, nous sommes plusieurs." if genre == "complet" else f"{GENRES_LEURRES[genre]['nom'].capitalize()} : {duree} secondes d'écran.")
@@ -514,7 +515,20 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         self.propositions = [p for p in self.propositions if p["pupitre"] not in ("manoeuvre", "electronique", "machines")]
         self._noter("Silence à bord : moteurs coupés, radiateurs rentrés, plus rien n'émet. La chaleur monte.")
 
+    def _actualiser_munitions(self):
+        """Banc autonome : ses stocks locaux sont la réserve de l'exercice."""
+
+    def _debiter_munitions(self, genre, nombre, lots=None):
+        if lots:
+            for k, n in lots.items():
+                self.soute[k] -= n
+        if genre == "missiles" and lots:
+            self.stocks[genre] = sum(self.soute.values())
+        else:
+            self.stocks[genre] -= nombre
+
     def _tirer(self, o):
+        self._actualiser_munitions()
         charge, regime = o.get("charge"), o.get("regime", "croisiere")
         if not isinstance(charge, dict) or regime not in REGIMES:
             raise OrdreInvalide("Il faut une charge et un régime.")
@@ -540,11 +554,9 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
             if nb > len(prets):
                 raise OrdreInvalide(f"Il est à {self._hors_axe():.0f} degrés de la proue : "
                                     + (f"seuls {self.orientables} tubes orientables le voient, dont {len(prets)} prêts." if self.orientables else "nos tubes sont fixes.") + " Tournez le vaisseau, ou larguez.")
+        self._debiter_munitions("missiles", nb, charge)
         for i in prets[:nb]:
             self.tubes[i] = self.instant + self.recharge
-        for k, n in charge.items():
-            self.soute[k] -= n
-        self.stocks["missiles"] = sum(self.soute.values())
         if "sosie" in charge:                       # ce n'est pas un tir : il ne vise personne, et ne nous trahit pas
             return self._lancer_sosie()
         self._tirees += 1
@@ -1034,6 +1046,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
 
     # --- Défense, des deux côtés ---------------------------------------------------------------------------------
     def _defendre(self):
+        self._actualiser_munitions()
         t = self.instant
         if not hasattr(self.contres, "intercepter"):  # banc historique non ancré
             for c in [c for c in self.contres if c[0] <= t]:
@@ -1055,9 +1068,10 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
                 if d < self.engage and vise > 0:
                     n = min(vise, canaux, self.stocks["antimissiles"] - self.reserve_contre)
                     self._lancer_contres(s, "nous", n, min(850, 380 + aise * 350 // ECHELLE) * self._part("tir") // ECHELLE * (ECHELLE - self.gene()) // ECHELLE * self.pointage // ECHELLE, self.nous)
-                    self.stocks["antimissiles"] -= n
                     if hasattr(self.contres, "intercepter"):
-                        self._stocks_reels()  # projection du même débit effectué au registre
+                        self._stocks_reels()  # le lanceur du registre a déjà débité
+                    else:
+                        self._debiter_munitions("antimissiles", n)
                     self.pret_contre = t + CONTRE["cadence"]
                     break
         if menaces and self.rapprochee and self.pret_proche <= t and menaces[0][0] < 2000:
@@ -1504,6 +1518,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
 
     def tableau(self):
         """Tout ce qu'une page montre, et rien que les capteurs ne sachent."""
+        self._actualiser_munitions()
         lui, su = self.cible(), self._reconnu(self._a)
         t, passe = croisement(self.nous, lui)
         dx, dy, vx, vy = self.nous.vers(lui)

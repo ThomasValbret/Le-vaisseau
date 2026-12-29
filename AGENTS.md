@@ -69,3 +69,14 @@ même quand l'auteur porte le nom d'un agent connu. Pas de réécriture forcée.
 Le protocole et les frontières proposées sont dans
 [coordination spatial](docs/echange/codex/coordination-spatial-2026-12-29.md).
 Une signature textuelle n'est pas une authentification cryptographique.
+
+## Tests évolutifs — décision du responsable du 29 décembre 2026
+
+Un test protège un comportement justifié par les règles du jeu, non un
+mécanisme historique ni un quota arbitraire. On peut ajouter, retirer ou
+faire évoluer une fonctionnalité, en révisant les tests devenus caducs.
+Conserver les invariants utiles (identité, conservation, causalité, droits,
+références), documenter le changement voulu et vérifier les nouveaux
+comportements. Ne jamais affaiblir un test pour masquer un défaut.
+Les inventaires doivent suivre les données et les preuves, pas fixer à
+jamais le nombre de technologies ni les lots encore ouverts.

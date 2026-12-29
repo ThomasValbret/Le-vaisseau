@@ -223,6 +223,10 @@ def importer(c, d):
                 if obj is not b.nous:
                     raise ValueError('projection non reconnue')
                 obj._lire = lambda: (c.bord3d.vol.position, c.bord3d.vol.vitesse)
+        # Les modèles assemblés sont reconstruits depuis les dessins de la carrière,
+        # même dans un processus neuf dont le catalogue ne les connaît pas encore.
+        b.__dict__.pop('_charges_bord', None)
+        b._actualiser_munitions()
         return {'calcul': b, 'suite': deepcopy(d['suite'])}
     except (KeyError, TypeError, ValueError, AttributeError, IndexError, RecursionError) as e:
         raise Interdit(f'Sauvegarde spatiale invalide : {e}.') from e

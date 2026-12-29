@@ -73,7 +73,7 @@ Inventaire de développement, non preuve de recette exhaustive ; aucune donnée 
 
 ## Catalogue proposé dans la PR 100 — suivi de chaque entrée
 
-La présence ci-dessous ne signifie pas adoption. Les cinq reprises adaptées ont des tests ; les autres restent ouvertes ou incompatibles telles quelles.
+La présence ci-dessous ne signifie pas adoption. Les reprises adaptées et testées sont signalées par entrée ; les autres restent ouvertes ou incompatibles telles quelles.
 
 - `technologies:centrale_inertielle` — Centrale inertielle compacte ; `technologies/donnees/02_propulsion.txt` ; **a_reconcilier_non_livre**. Catégorie/arbre identifiés ; vérifier doublons, prérequis, lecteur effectif, acquisition, stocks et conséquences avant adoption. [Source](https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/technologies/donnees/02_propulsion.txt#L124).
 - `technologies:capteurs_miniatures` — Miniaturisation des capteurs embarqués ; `technologies/donnees/14_capteurs.txt` ; **a_reconcilier_non_livre**. Catégorie/arbre identifiés ; vérifier doublons, prérequis, lecteur effectif, acquisition, stocks et conséquences avant adoption. [Source](https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/technologies/donnees/14_capteurs.txt#L48).

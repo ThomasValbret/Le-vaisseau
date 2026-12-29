@@ -16,6 +16,7 @@ from chantier import tenues as TENUES
 from chantier import sante as SANTE
 from chantier import travaux as T
 from chantier import machines as M
+from chantier import munitions as MU
 from chantier import propulsions as PR
 from chantier import quarts as Q
 from chantier.histoire import tirage
@@ -273,8 +274,12 @@ def appliquer(c, combat):
     c.noter(f"Combat contre un {_nom(combat)} : {ISSUES[combat.fin]}. "
             + (f"{combat.impacts} impacts" if combat.impacts else "Aucun impact") + (f", {len(morts)} mort(s)." if morts else "."))
     if "missiles" in (getattr(combat, "stocks", None) or {}):
-        c.vie["munitions"] = {"missiles": int(combat.stocks["missiles"]), "antimissiles": int(combat.stocks.get("antimissiles", 0)),
-                              "soute": dict(getattr(combat, "soute", {}) or {}), "leurres": int(combat.stocks.get("leurres", 0))}
+        if getattr(combat, "_munitions_canoniques", False):
+            MU.constater(c)
+            combat._stocks_reels()
+        else:  # lecteur historique abstrait : pas encore un magasin partagé
+            c.vie["munitions"] = {"missiles": int(combat.stocks["missiles"]), "antimissiles": int(combat.stocks.get("antimissiles", 0)),
+                                  "soute": dict(getattr(combat, "soute", {}) or {}), "leurres": int(combat.stocks.get("leurres", 0))}
         apres_combat(c.vie.get("quarts", {}).get("armement", {}), c.vie["munitions"]["soute"])
     if getattr(c, "bord3d", None) is not None:
         # Les tuiles ont changé. On reporte leurs états, sans reconstruire le vol.

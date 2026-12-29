@@ -1,5 +1,6 @@
 """Le registre est complet pour ses sources annoncées, pas un certificat de jeu."""
 import json
+from collections import Counter
 from pathlib import Path
 import unittest
 from outils import inventaire_carriere as I
@@ -40,10 +41,15 @@ class Inventaire(unittest.TestCase):
         self.assertTrue(all(e['raccord'] and e['source'] for e in h))
 
     def test_la_proposition_ancienne_reste_un_suivi_pas_une_fusion(self):
+        from technologies.catalogue import TECHNOS
+        from objets.catalogue import OBJETS
         p=self.d['proposition_externe']
-        self.assertEqual(p['comptes'],{'technologies:ajout_propose':56,'objets:modification_proposee':64,'objets:ajout_propose':168})
-        self.assertEqual(sum(e['statut']=='repris_adapte_teste' for e in p['entrees']),5)
+        self.assertEqual(p['comptes'], dict(Counter(f"{e['type']}:{e['difference']}" for e in p['entrees'])))
+        self.assertEqual(len({(e['type'], e['id'], e['difference']) for e in p['entrees']}), len(p['entrees']))
         self.assertTrue(all(e['source'] and e['cible_naturelle'] and e['raison'] for e in p['entrees']))
+        for e in p['entrees']:
+            if e['statut']=='repris_adapte_teste':
+                self.assertIn(e.get('cible_id', e['id']), {'technologies':TECHNOS,'objets':OBJETS}[e['type']])
 
     def test_document_genere_correspond_au_code(self):
         self.assertEqual(I.markdown(self.d),(I.REGISTRE.parent/'inventaire.md').read_text(encoding='utf-8'))
@@ -69,10 +75,11 @@ class Inventaire(unittest.TestCase):
                 self.assertTrue((I.RACINE / chemin).is_file(), chemin)
             if d['statut'] == 'raccord_teste': self.assertTrue(d['tests'])
 
-    def test_grands_chantiers_non_declares_termines_par_la_sauvegarde(self):
-        dep = {x['id']: x for x in self.d['dependances']}
-        for k in ('D2', 'D3', 'D4', 'D5', 'K0', 'K1', 'K2', 'K3', 'C1', 'R1'):
-            self.assertIn(dep[k]['statut'], ('partiel', 'reserve'))
+    def test_statuts_de_dependances_sont_documentes(self):
+        statuts = json.loads(I.REGISTRE.read_text(encoding='utf-8'))['statuts']
+        for d in self.d['dependances']:
+            self.assertIn(d['statut'], statuts)
+            self.assertTrue(statuts[d['statut']])
 
 if __name__=='__main__':
     unittest.main()
