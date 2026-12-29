@@ -1,0 +1,62 @@
+name: Transfert vérifié du lot capitaine situé
+on:
+  push:
+    branches: [codex/transfert-capitaine-20261229]
+    paths: [.github/workflows/transfert-capitaine.yml]
+permissions:
+  contents: write
+jobs:
+  transfert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Vérifier et appliquer le patch sur sa base exacte
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import base64, hashlib, lzma
+          from pathlib import Path
+          data = ''.join(Path(f'.github/patches/capitaine-situe.{i}.b64').read_text().strip() for i in (1, 2, 3))
+          patch = lzma.decompress(base64.b64decode(data, validate=True))
+          assert hashlib.sha256(patch).hexdigest() == 'f481716ce61f65c9b7cdd3aa076735153edbf9cfbeaca2504ba64f7b5a8146ea'
+          Path('/tmp/capitaine-situe.patch').write_bytes(patch)
+          PY
+          git switch --detach 9cb346ddc77dce88b2fec8688e62415fa0d64ac6
+          git apply --unidiff-zero --check /tmp/capitaine-situe.patch
+          git apply --unidiff-zero --index /tmp/capitaine-situe.patch
+          git diff --cached --check
+          test "$(git write-tree)" = '85c120359743c680d56a7cea82b91066bd6ebde2'
+          python - <<'PY'
+          import subprocess
+          expected = {'chantier/bord3d.py','chantier/branle_bas.py','chantier/cameras.py','chantier/flotte.py','chantier/quarts.py','chantier/simulation3d.py','docs/echange/codex/capitaine-situe-2026-12-29.md','docs/echange/codex/decisions.md','docs/echange/codex/en-cours.md','docs/echange/codex/messages.md','tests/test_capitaine_situe.py','tests/test_capitaine_situe_qt.py','tests/test_hybride.py','vaisseau/desktop.py','vaisseau/desktop_3d.py','vaisseau/desktop_commandement3d.py','vaisseau/jeu.js','vaisseau/jeu.py','vaisseau/partie_hybride.py'}
+          actual = set(subprocess.check_output(['git','diff','--cached','--name-only'], text=True).splitlines())
+          assert actual == expected, actual ^ expected
+          PY
+          python -m compileall -q chantier vaisseau tests
+          node --check vaisseau/jeu.js
+          python -m unittest -q tests.test_capitaine_situe
+          test "$(git write-tree)" = '85c120359743c680d56a7cea82b91066bd6ebde2'
+          git diff --exit-code
+      - name: Publier une nouvelle branche, sans modifier main ni santé
+        shell: bash
+        run: |
+          set -euo pipefail
+          target='codex/capitaine-situe-20261229'
+          if git ls-remote --exit-code --heads origin "refs/heads/$target"; then
+            echo 'La branche cible existe déjà : aucun écrasement.'
+            exit 1
+          fi
+          git config user.name Codex
+          git config user.email codex@users.noreply.github.com
+          git commit -m 'Capitaine situé : observations reçues et interventions exécutées par les quarts'
+          test "$(git rev-parse HEAD^{tree})" = '85c120359743c680d56a7cea82b91066bd6ebde2'
+          git push origin "HEAD:refs/heads/$target"
+          echo "COMMIT_PUBLIE=$(git rev-parse HEAD)"
+          echo "ARBRE_PUBLIE=$(git rev-parse HEAD^{tree})"
