@@ -1,0 +1,27 @@
+name: Recensement des propositions de catalogue
+on:
+  push:
+    branches: [codex/outillage-parite-20261229]
+    paths: [.github/workflows/recensement-proposition.yml]
+permissions:
+  contents: read
+jobs:
+  lecture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lire la proposition exacte, aucun code source exécuté
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 https://github.com/Game-generation/Le-vaisseau.git 32de8335056123f443c8ed1ff4dffc4af5f81897
+          test "$(git rev-parse FETCH_HEAD)" = '32de8335056123f443c8ed1ff4dffc4af5f81897'
+          git archive --format=tar FETCH_HEAD objets/donnees technologies/donnees docs/systeme-de-combat.md docs/audit-qa-branche-combat.md > proposition-catalogues.tar
+          sha256sum proposition-catalogues.tar > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: proposition-catalogues
+          path: |
+            proposition-catalogues.tar
+            SHA256SUMS
+          retention-days: 7
