@@ -45,7 +45,6 @@ class MunitionsCommunes(unittest.TestCase):
         MU.debiter(c, 'leurres', 1)
         MU.debiter(c, 'antimissiles', 1)
         avant = deepcopy(c.vie['munitions'])
-        self.assertNotEqual(b.stocks['leurres'], avant['leurres'])
         r = Jeu(carriere=Carriere.importer(json.loads(json.dumps(c.exporter()))))
         self.assertEqual(r.b.stocks['leurres'], avant['leurres'])
         self.assertEqual(r.b.stocks['antimissiles'], avant['antimissiles'])

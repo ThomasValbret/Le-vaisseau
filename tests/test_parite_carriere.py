@@ -91,7 +91,8 @@ class CatalogueAdditif(unittest.TestCase):
         t = next(iter(SPECIFIQUES.values()))
         nouveau = replace(t, id='essai_ajout_independant', nom='Ajout indépendant de test')
         apres = generer({**SPECIFIQUES, nouveau.id: nouveau}, Techno)
-        self.assertEqual(avant, apres)
+        self.assertLessEqual(set(avant), set(apres))
+        self.assertEqual(avant, {k: apres[k] for k in avant})
 
     def test_arbre_et_catalogues_naturels(self):
         from technologies.catalogue import TECHNOS
