@@ -1,0 +1,119 @@
+name: Publication vérifiée de la parité carrière
+on:
+  push:
+    branches: [codex/outillage-parite-20261229]
+    paths: [.github/workflows/publication-parite.yml]
+permissions:
+  contents: write
+jobs:
+  publication:
+    if: github.repository == 'ThomasValbret/Le-vaisseau'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Vérifier les fragments et conserver les identifiants historiques
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import base64, hashlib, lzma
+          from pathlib import Path
+          data = ''.join(Path(f'.github/patches/parite.{i}.b64').read_text().strip() for i in range(1, 9))
+          patch = lzma.decompress(base64.b64decode(data, validate=True))
+          assert hashlib.sha256(patch).hexdigest() == '6066d9f665306703d58d94a9b4ba1c6721a2cb398ae12cab8fe8ab87eee6582d'
+          Path('/tmp/parite.patch').write_bytes(patch)
+          PY
+          git fetch origin codex/interface-commandement-20261229
+          test "$(git rev-parse origin/codex/interface-commandement-20261229)" = '6d2754a81a911fd82485fd5e0ad170f4367d22d1'
+          git switch --detach 6d2754a81a911fd82485fd5e0ad170f4367d22d1
+          test "$(git rev-parse HEAD^{tree})" = '5e0588499f8eec91b01f49a91a7b7ad0897dcb95'
+          python - <<'PY'
+          import hashlib
+          from pathlib import Path
+          from technologies.catalogue import TECHNOS
+          ids = sorted(TECHNOS)
+          assert len(ids) == 1400
+          texte = '\n'.join(ids)
+          assert hashlib.sha256(texte.encode()).hexdigest() == '15d79e260ee7b54b2fe05412c99b17f6380374f5d61aea2339fcd84bd84c385f'
+          Path('/tmp/technologies_6d2754a.txt').write_text(texte + '\n', encoding='utf-8')
+          PY
+      - name: Appliquer le lot et reproduire son inventaire
+        run: |
+          set -euo pipefail
+          git apply --unidiff-zero --check /tmp/parite.patch
+          git apply --unidiff-zero --index /tmp/parite.patch
+          mkdir -p tests/donnees
+          cp /tmp/technologies_6d2754a.txt tests/donnees/technologies_6d2754a.txt
+          python -m outils.inventaire_carriere --markdown docs/integration-carriere/inventaire.md --json /tmp/inventaire-carriere.json
+          git add tests/donnees/technologies_6d2754a.txt docs/integration-carriere/inventaire.md
+          git diff --cached --check
+          test "$(git write-tree)" = '3a0f5d7574d4beea20c454d4a5466155ccd67ded'
+          test "$(git diff --cached --name-only | wc -l)" = 33
+      - name: Installer et vérifier Qt
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libfontconfig1 libdbus-1-3 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0
+          python -m pip install -r requirements-desktop.txt
+          python -c 'from PySide6.QtWidgets import QApplication; a = QApplication([]); print("Qt opérationnel")'
+      - name: Vérifier les tests métier, clients et régressions reproduites
+        run: |
+          set -euo pipefail
+          python -m compileall -q chantier vaisseau technologies objets outils tests
+          node --check vaisseau/jeu.js
+          node --check vaisseau/rendu.js
+          python - <<'PY' 2>&1 | tee /tmp/preuves-parite.log
+          import json, unittest
+          from pathlib import Path
+          noms = [
+              'tests.test_parite_carriere', 'tests.test_parite_carriere_qt', 'tests.test_inventaire_carriere',
+              'tests.test_interface_commandement', 'tests.test_interface_graphique_qt',
+              'tests.test_capitaine_situe', 'tests.test_capitaine_situe_qt',
+              'tests.test_vivres.Compter.test_la_page_montre_le_compte_pas_le_stock',
+              'tests.test_acceleration.Marche.test_une_forte_poussee_cloue_l_equipage',
+              'tests.test_objets_bord.Bruler.test_sans_air_pas_de_feu',
+              'tests.test_quai.Flotte.test_on_regarde_le_plan_d_un_vaisseau_sans_quitter_le_sien',
+              'tests.test_impacts_monde.ImpactsMonde.test_impact_sur_bord_sans_vue_tactique',
+          ]
+          r = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromNames(noms))
+          preuve = {'base': '6d2754a81a911fd82485fd5e0ad170f4367d22d1', 'arbre': '3a0f5d7574d4beea20c454d4a5466155ccd67ded',
+                    'tests': r.testsRun, 'echecs': len(r.failures), 'erreurs': len(r.errors), 'ignores': len(r.skipped), 'succes': r.wasSuccessful(), 'selection': noms}
+          Path('/tmp/validation-parite.json').write_text(json.dumps(preuve, ensure_ascii=False, indent=2) + '\n')
+          if not r.wasSuccessful() or r.skipped or r.testsRun != 85:
+              raise SystemExit(1)
+          PY
+          git diff --exit-code
+          test "$(git write-tree)" = '3a0f5d7574d4beea20c454d4a5466155ccd67ded'
+      - name: Publier seulement la branche isolée, sans modifier main ni la PR
+        run: |
+          set -euo pipefail
+          target='codex/outillage-parite-livraison-20261229'
+          git fetch origin codex/interface-commandement-20261229
+          test "$(git rev-parse origin/codex/interface-commandement-20261229)" = '6d2754a81a911fd82485fd5e0ad170f4367d22d1'
+          if [ -n "$(git ls-remote --heads origin refs/heads/$target)" ]; then
+            echo 'La branche isolée existe déjà : aucun écrasement.'
+            exit 1
+          fi
+          git config user.name Codex
+          git config user.email codex@users.noreply.github.com
+          git commit -m 'Parité de carrière : clients communs, histoires raccordées et catalogue additif'
+          test "$(git rev-parse HEAD^{tree})" = '3a0f5d7574d4beea20c454d4a5466155ccd67ded'
+          test "$(git rev-parse HEAD^)" = '6d2754a81a911fd82485fd5e0ad170f4367d22d1'
+          git push origin "HEAD:refs/heads/$target"
+          echo "COMMIT_PUBLIE=$(git rev-parse HEAD)"
+          echo "ARBRE_PUBLIE=$(git rev-parse HEAD^{tree})"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: validation-parite-carriere
+          path: |
+            /tmp/validation-parite.json
+            /tmp/preuves-parite.log
+            /tmp/inventaire-carriere.json
+          retention-days: 7
