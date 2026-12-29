@@ -183,7 +183,7 @@ class Rendu {
       if (s) { const m = this._materiau(s); carre(g, x * t, y * t, t, t, SOL.has(s.type) ? this._sol(this.piece(x, y), s) : s.type === "porte" || s.type === "sas" ? "#e0a25a" : m.mur[0]); }
       if (s && (s.trappe || s.type === "echelle")) carre(g, x * t, y * t, t, t, "#e6c66a");
       if (e) { const r = Math.max(1, Math.floor(t * .14)); carre(g, x * t + r, y * t + r, t - 2 * r, t - 2 * r, (EQUIPEMENTS[e.type] || ["#c59b5f"])[0]); }
-      if ((e || s).etat < ABIME) carre(g, x * t, y * t, t, t, (e || s).etat < HORS_USAGE ? "#ff4a2ccc" : "#ff7d5c66");
+      if (((e || s).etat ?? 1000) < ABIME) carre(g, x * t, y * t, t, t, ((e || s).etat ?? 1000) < HORS_USAGE ? "#ff4a2ccc" : "#ff7d5c66");
     }
   }
   _tuiles(g, zone, t) {
@@ -191,7 +191,7 @@ class Rendu {
     for (const [x, y, s, e] of this._cases(zone)) {
       const p = this.piece(x, y), v = e || s, X = x * t, Y = y * t; carre(g, X, Y, t, t, "#000");
       if (p) { g.globalAlpha = .4; carre(g, X, Y, t, t, this._sol(p, s)); g.globalAlpha = 1; }
-      const casse = v.etat < HORS_USAGE;
+      const casse = (v.etat ?? 1000) < HORS_USAGE;
       if (e) signe((EQUIPEMENTS[e.type] || [0, "■"])[1], x, y, casse ? "#ff6a48" : (EQUIPEMENTS[e.type] || ["#c59b5f"])[0], true);
       else if (s.trappe && SOL.has(s.type)) signe("▼", x, y, casse ? "#ff6a48" : "#e6c66a", true);
       else if (SOL.has(s.type)) signe(casse ? "≈" : s.type === "chassis" ? "," : [".", ",", "·", "'"][Math.floor(bruit(x, y) * 4)], x, y, casse ? "#ff6a48" : "#8f8896", casse);
@@ -207,7 +207,7 @@ class Rendu {
   passages() {
     const {g, T: t} = this;
     for (const s of this.tuiles) {
-      if (s.couche !== "structure" || s.etat < ABIME || this.e(s.x, s.y) || !(s.trappe || s.type === "echelle")) continue;
+      if (s.couche !== "structure" || (s.etat ?? 1000) < ABIME || this.e(s.x, s.y) || !(s.trappe || s.type === "echelle")) continue;
       const X = this.px(s.x), Y = this.py(s.y), monte = s.type === "echelle";
       if (t < LOIN * this.dpr) carre(g, X, Y, t, t, "#e6c66a");
       else if (this.style === "tuiles") glyphe(g, monte ? "H" : "▼", X + t * .5, Y + t * .54, t, "#e6c66a", true);
@@ -259,7 +259,7 @@ class Rendu {
     const faits = new Set();
     for (const [, , , e] of cases) if (e && !faits.has(e.tete)) { faits.add(e.tete); this._meuble(g, e.tete, t); }
     // Dégâts
-    for (const [x, y, s, e] of cases) { const etat = (e || s).etat; if (etat >= ABIME) continue; const a = (x + .5) * t, b = (y + .5) * t, grave = etat < HORS_USAGE;
+    for (const [x, y, s, e] of cases) { const etat = ((e || s).etat ?? 1000); if (etat >= ABIME) continue; const a = (x + .5) * t, b = (y + .5) * t, grave = etat < HORS_USAGE;
       if (grave) { g.fillStyle = "#1a0f0c99"; g.beginPath(); g.ellipse(a, b, t * .46, t * .34, bruit(x, y) * 3, 0, 7); g.fill(); }
       g.strokeStyle = grave ? "#ff7d5c" : "#1a0f0ca0"; g.lineWidth = t * .07; g.beginPath(); g.moveTo(a - t * .3, b - t * .1); g.lineTo(a - t * .05, b + t * .08); g.lineTo(a + t * .06, b - t * .12); g.lineTo(a + t * .3, b + t * .12); g.stroke(); }
     // Lumière : elle baisse avec l'état de la pièce, et suit sa forme
@@ -341,6 +341,20 @@ class Rendu {
     for (const {x, y} of p.cases) for (const [i, j, a, b, c, d] of [[0, -1, 0, 0, 1, 0], [0, 1, 0, 1, 1, 1], [-1, 0, 0, 0, 0, 1], [1, 0, 1, 0, 1, 1]])
       if (this.piece(x + i, y + j) !== p) { g.moveTo(this.px(x + a), this.py(y + b)); g.lineTo(this.px(x + c), this.py(y + d)); }
     g.stroke();
+  }
+  etiquettesMateriel() {
+    const {g,T}=this; if(T<33*this.dpr) return;
+    const courts={arme:"Tourelle",antimissile:"Défense",lance_missiles:"Tubes missiles",affut_missiles:"Affût missiles",pilotage:"Navigation",reacteur:"Réacteur",transmissions:"Transmissions",capteur:"Capteurs",reserve_eau:"Eau",recycleur:"Air"};
+    g.save();g.font=`${10*this.dpr}px system-ui,sans-serif`;g.textAlign="center";g.textBaseline="middle";
+    const rectangles=[];
+    for (const t of this.tuiles) {
+      if(t.couche!=="equipement" || !courts[t.type])continue;
+      const lib=courts[t.type],w=g.measureText(lib).width+8*this.dpr,h=15*this.dpr,x=this.px(t.x+.5),y=this.py(t.y+.95);
+      const q=[x-w/2,y-h/2,w,h];
+      if(rectangles.some(a=>q[0]<a[0]+a[2]+3 && q[0]+w>a[0]-3 && q[1]<a[1]+a[3]+3 && q[1]+h>a[1]-3))continue;
+      rectangles.push(q);rond(g,...q,3*this.dpr,"#0d1829db");g.fillStyle="#c3d0da";g.fillText(lib,x,y);
+    }
+    g.restore();
   }
   /* Le nom va sur une paroi de la pièce. textes : du plus long au plus court ; rien si aucun ne tient. */
   etiquette(p, textes, alerte) {

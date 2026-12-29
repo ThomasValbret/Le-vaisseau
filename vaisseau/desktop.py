@@ -233,7 +233,7 @@ class Fenetre(QMainWindow):
         self.carte_jours = 0
         self.dernier_onglet_bord = 0
         self.vue_spatiale = "interieur"
-        self.setWindowTitle("Le Vaisseau — poste de commandement")
+        self.setWindowTitle("Le Vaisseau — carrière · client Qt 2D")
         self.resize(1450, 900)
         self.setMinimumSize(820, 560)
         self.setStyleSheet(STYLE)

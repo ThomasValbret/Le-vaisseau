@@ -387,7 +387,7 @@ def embarquer(c, modele):
     if rapports:
         c.vie.setdefault("archives_rapports_bord", []).append(
             {"modele": ancien, "jour": c.jour, "rapports": rapports})
-    for cle in ("vues", "piles_vues", "capitaine_vues", "observations_bord", "rapports_bord"):
+    for cle in ("vues", "piles_vues", "capitaine_vues", "observations_bord", "rapports_bord", "mesures_bord", "inventaire_vu"):
         c.vie.pop(cle, None)
     c.vaisseau, c.modele, c.propriete = Vaisseau.importer(q["vaisseau"]), q["modele"], q["propriete"]
     # Logiciels et formations suivent l'équipage ; pièces et circuits restent dans la coque.

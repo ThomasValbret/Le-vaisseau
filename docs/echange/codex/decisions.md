@@ -52,3 +52,7 @@ Le responsable demande de poursuivre les raccords **hors système de santé**, e
 |---|---|
 | X-D5 | Distinguer une pièce par son usage, un compartiment par son étanchéité et un module par ses interfaces de raccordement. Plusieurs usages peuvent partager un compartiment. |
 | X-D6 | Décrire chaque type de local par son encombrement, ses besoins en accès et en maintenance, ses raccordements, ses risques et ses contraintes de voisinage. La grille, le nombre de ponts et les dimensions restent à discuter. |
+
+## Précision du mandat — 29 décembre 2026, interface et commandement
+
+Le responsable demande de poursuivre, hors santé, les informations encore omniscientes et les pouvoirs encore instantanés, puis d'identifier sans ambiguïté les clients graphiques réellement raccordés. Il demande des étiquettes discrètes, des objets reconnaissables et les armes effectivement placées sur le vaisseau. Cela n'autorise ni une copie du monde ni des armes gratuites. La réalisation locale, ses validations et ses limites sont distinguées du mandat dans [le rapport](interface-commandement-2026-12-29.md). Aucun arbitrage nouveau sur la physique ou la santé.

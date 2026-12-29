@@ -11,6 +11,9 @@ from .sauvegarde import SauvegardeIllisible, armer, equiper, lire_plan, ouvrir
 
 def arguments():
     a = argparse.ArgumentParser(prog="python3 -m vaisseau", description="Le vaisseau : la carrière, et des exercices hors carrière.")
+    a.add_argument("--clients", action="store_true", help="liste les trois clients réellement raccordés à la carrière")
+    a.add_argument("--client", choices=("web", "qt2d", "qt3d"), help="client de la même carrière ; pas une autre branche ni un banc")
+    a.add_argument("--partie", metavar="FICHIER", help="sauvegarde de carrière pour --client")
     a.add_argument("--graine", help="rejoue une situation précise. Sans elle : parole pour la carrière (--jouer, --desktop, ou aucune option), tirée au sort pour les exercices")
     a.add_argument("--jouer", nargs="?", const="", metavar="FICHIER", help="joue la carrière dans la page, avec pause active ; FICHIER : la partie à reprendre, ou à créer")
     a.add_argument("--desktop", nargs="?", const="", metavar="FICHIER", help="ouvre la vue 3D de la même carrière ; Qt est requis")
@@ -34,6 +37,23 @@ def arguments():
 def main():
     a = arguments()
     o = a.parse_args()
+    if o.clients:
+        from .clients import catalogue
+        print(catalogue())
+        return
+    if o.partie and not o.client:
+        a.error("--partie s'utilise avec --client web, qt2d ou qt3d.")
+    if o.client:
+        if o.combat or o.abordage or o.assaut or o.plan is not None or o.desktop is not None or o.jouer is not None or o.vaisseau:
+            a.error("Choisissez un client de carrière OU un ancien raccourci/exercice, pas les deux.")
+        args = ([o.partie] if o.partie else []) + ["--graine", o.graine or "parole"]
+        if o.client == "qt2d":
+            from .desktop import main as bureau
+            return bureau(args)
+        if o.client == "qt3d":
+            from .desktop_3d import main as bureau
+            return bureau(args)
+        o.jouer = o.partie or ""
     if o.desktop is not None:
         from .desktop_3d import main as voir_3d
         args = ["--graine", o.graine or "parole"]

@@ -2,6 +2,23 @@
 
 Le vaisseau : 2156-2256
 
+## Jouer à la carrière intégrée
+
+**Une seule branche d'intégration : `main`. Trois clients du même jeu, pas trois branches graphiques.** Le navigateur, Qt 2D et Qt 3D utilisent la carrière réelle. Les anciennes branches `quentin/playtest-*` et les démonstrations ne sont pas les versions à récupérer.
+
+```sh
+python -m vaisseau --clients
+python -m vaisseau --client web
+python -m vaisseau --client qt2d
+python -m vaisseau --client qt3d
+```
+
+Pour reprendre un fichier existant, ajouter `--partie partie.json`.
+
+Ces options explicites et le correctif d'interface sont livrés sur la branche **locale** `codex/interface-commandement-20261229`, après la PR #107 ; ils ne sont pas encore publiés dans main. Les alias historiques restent disponibles. [Références exactes, installation, clients, bancs et limites](docs/clients-graphiques.md).
+
+## Règles et systèmes
+
 - [Règles du jeu (version 0.5)](docs/regles.md)
 - [Équipage et histoires](docs/equipage_et_histoires.md)
 - [Le monde autour du vaisseau](docs/monde.md)
