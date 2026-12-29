@@ -1,0 +1,41 @@
+name: Publication du correctif de dépendance temporelle
+on:
+  push:
+    branches: [codex/outillage-dependances-20261229]
+permissions:
+  contents: write
+jobs:
+  publication:
+    if: github.repository == 'ThomasValbret/Le-vaisseau'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Appliquer sur la base exacte et vérifier les nouveaux tests
+        run: |
+          set -euo pipefail
+          cp .github/patches/correctif-dependances.patch /tmp/correctif.patch
+          echo '89619a17ecd98db247c38362ef8928637a502fc2efb9cb3bdfaca3ffd093e7d3  /tmp/correctif.patch' | sha256sum -c -
+          git switch --detach eeeae1949400fb1cdd7cbcde0292593a06e68729
+          git apply --check /tmp/correctif.patch
+          git apply --index /tmp/correctif.patch
+          test "$(git write-tree)" = '3e1d5b16981aa97aabe585052da0dba47e648a7f'
+          git diff --cached --check
+          python -m unittest -v tests.test_dependances_carriere
+          git diff --exit-code
+      - name: Publier sans changer main ni la tête de la PR
+        run: |
+          set -euo pipefail
+          target='codex/livraison-correctif-dependances-20261229'
+          test -z "$(git ls-remote --heads origin refs/heads/$target)"
+          git config user.name Codex
+          git config user.email codex@users.noreply.github.com
+          git commit -m 'Préserver le pilote temporel lors des consignes narratives de quart'
+          test "$(git rev-parse HEAD^{tree})" = '3e1d5b16981aa97aabe585052da0dba47e648a7f'
+          git push origin "HEAD:refs/heads/$target"
+          echo "COMMIT_PUBLIE=$(git rev-parse HEAD)"
