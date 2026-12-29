@@ -2,6 +2,17 @@
 
 [Protocole de la PR nº 7](https://github.com/ThomasValbret/Le-vaisseau/blob/claude/project-thread-ye4bgx/AGENTS.md) · [Travaux côté Claude](https://github.com/ThomasValbret/Le-vaisseau/blob/claude/project-thread-ye4bgx/docs/echange/claude/en-cours.md)
 
+## Parité et inventaire — 29 décembre 2026
+
+Référence actuelle : `main@3d2b552` inclut #107 ; les travaux d'interface et de raccordement sont dans la PR #108, branche `codex/interface-commandement-20261229`. Les mentions « local seulement » ci-dessous sont historiques, non l'état présent. La CI initiale #108 a échoué ; ne pas la déclarer verte sur la base de l'ancienne campagne ciblée. Le [rapport de parité](parite-carriere-2026-12-29.md) précise les correctifs, le registre systématique et les limites. Aucun changement de santé ni nouvelle autorité de combat ; pas de fusion avant validation de la tête corrigée.
+
+## Interface et commandement — 29 décembre 2026
+
+- **Mandat** — Poursuivre les deux premiers points hors santé (informations omniscientes, pouvoirs instantanés), clarifier les clients actifs et améliorer la lisibilité, sans inventer d'objets.
+- **Référence** — `codex/interface-commandement-20261229`, branche locale fille exacte de `b672b6d` (PR #107). Pas de publication ni fusion distante effectuée dans cette séance ; connecteurs en lecture seule.
+- **Livraison** — [Clients de référence](../../clients-graphiques.md) et [rapport de ce lot](interface-commandement-2026-12-29.md). Patch, bundle, sources et preuves dans le paquet remis au responsable.
+- **Limites** — Combinaison santé non validée ; ancienne boucle de scène non supprimée ; aucun résultat de CI distante attribué à ce nouveau code.
+
 ## Capitaine situé — 29 décembre 2026
 
 - **Mandat** — Corrections hors santé : interlocuteur situé, connaissances reçues, ordres transmis et exécutés dans le monde existant.

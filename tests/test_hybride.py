@@ -1223,6 +1223,11 @@ class Pesanteur(unittest.TestCase):
         p.c.choisie = p.c.mission_suivante()
         p.liberer()
         p.navigation(False)
+        # La demande est transmise puis exécutée au poste, pas au clic.
+        for _ in range(30):
+            Q.avancer(p.c, 1)
+            if B3.delegation_navigation(p.c) is None:
+                break
         self.assertIsNone(B3.delegation_navigation(p.c))
         B3.avancer(p.c, 2)
         self.assertLess(norme(p.c.bord3d.vol.acceleration), 1e-6)

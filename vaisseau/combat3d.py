@@ -259,7 +259,30 @@ class Combat3D(Bataille):
             return super().vide(k)
         return not (self._present_au_poste(k) or self.modes[k] == "ia" and self.ia_sait(k))
 
+    def _liaison_commandement(self, pupitre):
+        c = getattr(self.carriere, "c", None)
+        if c is None: return
+        from chantier import quarts as Q
+        if self.modes.get(pupitre) == "ia" and self.ia_sait(pupitre):
+            # Une IA ne fournit pas une télécommande indépendante du réseau.
+            if c.vaisseau.nombre("transmissions"): return
+        nom = self.postes.get(pupitre)
+        if not nom or Q.canal(c, nom)[1] != 0:
+            raise OrdreInvalide("Pas de liaison immédiate avec ce pupitre. Rejoignez l’opérateur ou rétablissez la transmission ; aucun ordre tactique n’est exécuté à distance sans canal.")
+
+    def confier(self, k, mode):
+        # Le choix « je valide » est une politique du capitaine, pas un ordre
+        # exécuté au pupitre ni une présence inventée. L’exécution reste gardée.
+        if mode == "ia":
+            c=getattr(self.carriere, "c", None)
+            if c is not None and not c.vaisseau.nombre("transmissions"):
+                self._liaison_commandement(k)
+        elif mode == "officier":
+            self._liaison_commandement(k)
+        return super().confier(k, mode)
+
     def forcer(self, pupitre, ordre):
+        self._liaison_commandement(pupitre)
         if getattr(self.carriere, "c", None) is not None and pupitre in PUPITRES and self.vide(pupitre):
             raise OrdreInvalide("Ce pupitre n'est pas tenu. Mobilisez un opérateur ou confiez-le à une IA capable.")
         return super().forcer(pupitre, ordre)
@@ -352,6 +375,7 @@ class Combat3D(Bataille):
             raise OrdreInvalide("Le commandant ne peut plus tenir son poste.")
 
     def valider(self,id_):
+        self._liaison_commandement(self._trouver(id_)["pupitre"])
         self._present()
         if getattr(self.carriere, "c", None) is not None and self.vide(self._trouver(id_)["pupitre"]):
             raise OrdreInvalide("Le pupitre n'est plus tenu.")

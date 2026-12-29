@@ -12,6 +12,7 @@ Tout tient dans c.vie["quarts"]. Sans cette clé, la carrière se joue par jours
 
 from heapq import heappop, heappush
 from math import ceil
+from copy import deepcopy
 
 from . import acceleration as AC
 from . import communications as CO
@@ -58,9 +59,9 @@ REPARER = 90             # état rendu par heure de travail, pour quelqu'un de p
 REPAS = 30
 SOMMEIL = 8 * HEURE
 QUARTS = {"matin": 6 * HEURE, "soir": 14 * HEURE, "nuit": 22 * HEURE, "midi": 12 * HEURE, "veille": 18 * HEURE}   # heure du lever ; les deux dernières servent aux équipes de 6 et de 12 heures
-ORDRES = ("aller", "tache", "reparer", "soigner", "etudier", "repos", "parler", "porter", "ranger", "eteindre", "bidouiller", "inspecter", "poste", "porte", "colmater")
+ORDRES = ("aller", "tache", "reparer", "soigner", "etudier", "repos", "parler", "porter", "ranger", "eteindre", "bidouiller", "inspecter", "poste", "porte", "colmater", "purger", "navigation", "equipement")
 OUTILS = {"reparer": "outils", "bidouiller": "outils", "soigner": "medicaments", "eteindre": "extincteur", "colmater": "composants"}   # ce que l'on va prendre avant de commencer
-DUREES = {"aller": 30, "soigner": 60, "etudier": 120, "repos": SOMMEIL, "parler": 15, "bidouiller": 180, "inspecter": 120, "porte": 1, "colmater": HEURE}
+DUREES = {"aller": 30, "soigner": 60, "etudier": 120, "repos": SOMMEIL, "parler": 15, "bidouiller": 180, "inspecter": 120, "porte": 1, "colmater": HEURE, "purger": 1, "navigation": 1, "equipement": 1}
 # Où se fait ce qui n'est attaché à aucune tuile.
 LIEUX = {
     "eau": ("recycleur_eau", "recycleur"), "pilotage": ("pilotage",), "trajectoire": ("pilotage",), "radio": ("transmissions",), "visites": ("medical",),
@@ -104,6 +105,15 @@ def activer(c):
             if "genome" not in corps and "naissance" in _fiche(c,nom):
                 from . import familles as FAM
                 FAM.hormones(c,nom,FAM.profil(c,nom))
+    # La reprise explicite consomme les intentions historiques une seule fois.
+    # Retirer la liste avant les appels réentrants de horaire/activer ; les
+    # messages ordinaires portent ensuite leur propre réception différée.
+    for consigne in c.vie.pop("consignes_quart", []):
+        if consigne.get("auteur") == c.capitaine["nom"]:
+            for texte in V.appliquer_quarts(c, {"quarts_bord": consigne}):
+                c.noter(texte)
+        else:
+            c.vie.setdefault("consignes_quart_archivees", []).append(consigne)
     return c.vie["quarts"]
 
 # Un besoin pressant, dit simplement. Au travail ou au lit, on ne se lève que pour les premiers ; le reste attend d'être libre.
@@ -325,7 +335,86 @@ def tableau(c):
 
 
 # --- Décisions du capitaine -----------------------------------------------------------------------
+def _signature_ordres(g):
+    # La durée restante n'identifie pas un ordre ; sa cible et son geste oui.
+    def cle(o):
+        return {k: deepcopy(v) for k, v in (o or {}).items() if k in
+                ("quoi", "case", "case3d", "cible", "tache", "pile", "ouvrir", "face", "poste")}
+    return [cle(g.get("ordre")), *[cle(o) for o in g["file"]]]
+
+
+def _transmettre_consigne(c, nom, action, donnees):
+    q = activer(c)
+    nom = _personne(c, nom)
+    moyen, delai = verifier_canal(c, nom)
+    from . import operateurs as OP
+    if OP.capacite(c, nom) <= 0:
+        raise Interdit("Cette personne n'est pas en état de recevoir la consigne.")
+    o = {"quoi": "consigne", "action": action, **deepcopy(donnees)}
+    if action in ("annuler", "deplacer"):
+        o["attendu"] = _signature_ordres(q["gens"][nom])
+    if delai:
+        q["gens"][nom]["messages"].append({"dans": delai, "ordre": o,
+            "ensuite": False, "moyen": moyen, "emetteur": c.capitaine["nom"]})
+    else:
+        _appliquer_consigne(c, nom, o)
+    return nom
+
+
+def _appliquer_consigne(c, nom, o):
+    from . import operateurs as OP
+    if OP.capacite(c, nom) <= 0:
+        raise Interdit("Cette personne n'est plus en état de recevoir la consigne.")
+    g = c.vie["quarts"]["gens"][nom]
+    if "attendu" in o and o["attendu"] != _signature_ordres(g):
+        raise Interdit("La file a changé depuis l'envoi : cette consigne périmée n'est pas appliquée.")
+    a = o["action"]
+    if a == "affecter": _affecter_recu(c, nom, o["taches"])
+    elif a == "horaire": _horaire_recu(c, nom, o["quart"])
+    elif a == "annuler": _annuler_recu(c, nom, o.get("i"))
+    elif a == "deplacer": _deplacer_recu(c, nom, o["i"], o["j"])
+    elif a == "service": c.vie.setdefault("delegations_services", {})[o["service"]] = o["mode"]
+    else: raise Interdit("Consigne inconnue.")
+    from . import cameras as CAM
+    moyen, delai = canal(c, nom)
+    if delai == 0:
+        CAM.recevoir_notice(c, f"{nom} accuse réception de la consigne : {a}.", nom, moyen, "ordre")
+
+
 def affecter(c, nom, taches):
+    taches = list(dict.fromkeys(taches))
+    if any(t not in V.besoins(c) for t in taches):
+        raise Interdit("Travail inconnu à bord.")
+    return _transmettre_consigne(c, nom, "affecter", {"taches": taches})
+
+
+def horaire(c, nom, quart):
+    if quart not in QUARTS:
+        raise Interdit("Quart inconnu.")
+    return _transmettre_consigne(c, nom, "horaire", {"quart": quart})
+
+
+def annuler(c, nom, i=None):
+    nom = _personne(c, nom)
+    g = activer(c)["gens"][nom]
+    if i is not None and (isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < len(g["file"])):
+        raise Interdit("Cet ordre n'existe pas.")
+    if BR.protege(c, nom) and (i is None or g["file"][i]["quoi"] == "poste"):
+        raise Interdit("Seule une relève ou une dispense libère un poste de combat.")
+    return _transmettre_consigne(c, nom, "annuler", {"i": i})
+
+
+def deplacer(c, nom, i, j):
+    nom = _personne(c, nom)
+    file = activer(c)["gens"][nom]["file"]
+    if any(isinstance(k, bool) or not isinstance(k, int) or not 0 <= k < len(file) for k in (i, j)):
+        raise Interdit("Cet ordre n'existe pas.")
+    if BR.protege(c, nom) and any(file[k]["quoi"] == "poste" for k in (i, j)):
+        raise Interdit("Le retour au poste ne se déplace pas dans la file ordinaire.")
+    return _transmettre_consigne(c, nom, "deplacer", {"i": i, "j": j})
+
+
+def _affecter_recu(c, nom, taches):
     """Confie à quelqu'un une liste de tâches, dans l'ordre. Elles se font ensuite chaque jour, jusqu'à nouvel ordre."""
     activer(c)
     nom, connues = _personne(c, nom), V.besoins(c)
@@ -336,7 +425,7 @@ def affecter(c, nom, taches):
     return nom
 
 
-def horaire(c, nom, quart):
+def _horaire_recu(c, nom, quart):
     activer(c)
     if quart not in QUARTS:
         raise Interdit("Quarts : " + ", ".join(QUARTS) + ".")
@@ -371,12 +460,18 @@ def proposer(c):
 
 def accepter(c):
     """Le capitaine suit la proposition du second, et répartit les quarts pour que le bord ne dorme jamais."""
-    for nom, taches in proposer(c).items():
+    proposition = proposer(c)
+    from . import operateurs as OP
+    for nom in proposition:
+        verifier_canal(c, nom)
+        if OP.capacite(c, nom) <= 0:
+            raise Interdit("Une personne n'est pas en état de recevoir la répartition ; aucun ordre n'est envoyé.")
+    for nom, taches in proposition.items():
         affecter(c, nom, taches)
     rangs = {}
     for nom, p in c.equipage.items():
         i = rangs[p["specialite"]] = rangs.get(p["specialite"], -1) + 1
-        c.vie["quarts"]["gens"][nom]["quart"] = list(QUARTS)[i % 3]
+        horaire(c, nom, list(QUARTS)[i % 3])
 
 
 def canal(c, nom, plan=None):
@@ -429,6 +524,41 @@ def _verifier(c, nom, ordre, plan):
                 raise Interdit(f"{TUILES[t['type']]['nom']} : {t['etat'] // 10} %. En route, on ne fait pas mieux que {remise(t['type']) // 10} %.")
         if plan.chemin(tuple(c.vie["quarts"]["gens"][nom]["case"]), plan.pres(case), nom) is None:
             raise Interdit("Aucun passage n'y mène.")
+    elif quoi == "equipement":
+        action = ordre.get("action")
+        if getattr(c, "bord3d", None) is None or action not in ("bottes", "attacher", "orienter"):
+            raise Interdit("Geste d'équipement inconnu.")
+        o["action"] = action
+        if action == "bottes":
+            if not isinstance(ordre.get("porter"), bool):
+                raise Interdit("Précisez mettre ou retirer les bottes.")
+            o["porter"] = ordre["porter"]
+        elif action == "attacher":
+            if ordre.get("protection") not in ("", "fauteuil", "caisson"):
+                raise Interdit("Protection inconnue.")
+            o["protection"] = ordre["protection"]
+        else:
+            from .spatial3d import AXES
+            try: face = tuple(ordre["face"])
+            except (KeyError, TypeError): raise Interdit("Indiquez une face.") from None
+            if face not in AXES: raise Interdit("Indiquez une face.")
+            o["face"] = list(face)
+    elif quoi == "purger":
+        try: case = lire_case(ordre["case"])
+        except (KeyError, TypeError, ValueError): raise Interdit("Indiquez le compartiment.") from None
+        if case not in plan.piece:
+            raise Interdit("Ce compartiment n'est pas sur le plan.")
+        o["case"] = list(case)
+        o["poste_purge"] = list(_poste_purge(c, plan, nom, case))
+    elif quoi == "navigation":
+        if ordre.get("mode") not in (None, "prudent", "rapide", "economique"):
+            raise Interdit("Consigne de navigation inconnue.")
+        o["mode"] = ordre.get("mode")
+        postes = [p for k,t in plan.tuiles.get("pilotage", ()) if t["etat"] >= MARCHE for p in plan.pres(k)]
+        chemin = plan.chemin(tuple(c.vie["quarts"]["gens"][nom]["case"]), postes, nom)
+        if chemin is None or not postes:
+            raise Interdit("Aucun poste de navigation accessible.")
+        o["case"] = list(chemin[-1] if chemin else c.vie["quarts"]["gens"][nom]["case"])
     elif quoi in ("porte", "colmater"):
         sim = getattr(c, "bord3d", None)
         try:
@@ -491,7 +621,7 @@ def _verifier(c, nom, ordre, plan):
             raise Interdit("Aucun travail de ce nom à bord.")
         o["tache"] = ordre["tache"]
     if "rapport" in ordre:
-        if quoi != "parler" or o.get("cible") != c.capitaine["nom"] or ordre["rapport"] not in ("machines", "securite"):
+        if quoi != "parler" or o.get("cible") != c.capitaine["nom"] or ordre["rapport"] not in ("machines", "securite", "navigation", "intendance"):
             raise Interdit("Un compte rendu se remet au capitaine lors d'un entretien.")
         o["rapport"] = ordre["rapport"]
     return o
@@ -567,6 +697,9 @@ def ordonner_a_tous(c, ordre, poste=None, ensuite=False):
 
 
 def _recevoir(c, nom, o, ensuite):
+    if o["quoi"] == "consigne":
+        _appliquer_consigne(c, nom, o)
+        return
     g = c.vie["quarts"]["gens"][nom]
     if o["quoi"] != "poste" and BR.protege(c, nom):
         if o.get("intervention") and BR.partir_en_intervention(c, Plan(c), nom, o):
@@ -592,7 +725,7 @@ def _recevoir(c, nom, o, ensuite):
     g.update(ordre=o, chemin=[])
 
 
-def annuler(c, nom, i=None):
+def _annuler_recu(c, nom, i=None):
     """Retire un ordre de la file, ou tout : la personne reprend son horaire."""
     q = activer(c)
     nom = _personne(c, nom)
@@ -600,7 +733,7 @@ def annuler(c, nom, i=None):
     if BR.protege(c, nom) and (i is None or 0 <= i < len(g["file"]) and g["file"][i]["quoi"] == "poste"):
         raise Interdit("Seul un ordre explicite de relève ou de dispense libère un poste de combat.")
     if i is None:
-        g.update(ordre=None, file=[], chemin=[], messages=[])
+        g.update(ordre=None, file=[], chemin=[])
     elif 0 <= i < len(g["file"]):
         del g["file"][i]
     else:
@@ -608,7 +741,7 @@ def annuler(c, nom, i=None):
     return nom
 
 
-def deplacer(c, nom, i, j):
+def _deplacer_recu(c, nom, i, j):
     nom = _personne(c, nom)
     f = activer(c)["gens"][nom]["file"]
     if not (0 <= i < len(f) and 0 <= j < len(f)):
@@ -736,10 +869,11 @@ def _palier(c, g):
     """Dit une fois que la poussée gêne ou cloue l'équipage, et une fois qu'elle retombe."""
     q, n = c.vie["quarts"], AC.palier(g)
     avant, q["palier_g"] = q.get("palier_g", 0), n
-    if n == avant:
+    capitaine = c.capitaine["nom"]
+    if n == avant or SA.capacites(c, capitaine)["conscience"] <= 0:
         return []
     dit = f"{g:.1f}".replace(".", ",") + " g"
-    return [_evenement("pesanteur", f"{dit} : {AC.PALIERS[n - 1][1]}." if n else "La poussée retombe : on se déplace normalement.")]
+    return [_evenement("pesanteur", f"{dit} : {AC.PALIERS[n - 1][1]}." if n else "La poussée retombe : on se déplace normalement.", capitaine, q["gens"].get(capitaine))]
 
 
 def _allure_marche(plan, allure):
@@ -852,6 +986,56 @@ def _executer(c, plan, nom, g, evenements):
         return True
     if AP.facteur(c, nom, o.get("tache", quoi)) <= 0:
         evenements.append(_evenement("bloque", f"{nom} ne peut plus exécuter cet ordre.", nom, g))
+        return True
+    if quoi == "equipement":
+        o["reste"] -= plan.dt
+        if o["reste"] > 0:
+            return False
+        from . import bord3d as B3, pesanteur as PS
+        sim = getattr(c, "bord3d", None)
+        try:
+            if sim is None: raise Interdit("Le volume du bord est indisponible.")
+            B3._replacer_gens(c)
+            if o["action"] == "bottes":
+                PS.porter_bottes(c, nom, o["porter"])
+                B3._replacer_gens(c)
+            elif o["action"] == "attacher":
+                sim.plan.attacher(nom, o["protection"])
+            else:
+                sim.plan.orienter(nom, o["face"], sim.vol)
+        except (Interdit, ValueError, KeyError) as erreur:
+            evenements.append(_evenement("bloque", f"{nom} : geste d'équipement impossible ({erreur}).", nom, g))
+            return True
+        evenements.append(_evenement("fait", f"{nom} a exécuté le geste d'équipement demandé.", nom, g))
+        return True
+    if quoi in ("purger", "navigation"):
+        lieu = tuple(o["poste_purge"] if quoi == "purger" else o["case"])
+        if not _aller(plan, g, {lieu}):
+            g["fait"] = "rejoint le poste de commande"
+            if not g["chemin"]:
+                evenements.append(_evenement("bloque", f"{nom} ne peut plus atteindre le poste.", nom, g))
+                return True
+            return False
+        o["reste"] -= plan.dt
+        if o["reste"] > 0: return False
+        try:
+            if quoi == "purger":
+                _poste_purge(c, plan, nom, tuple(o["case"]))
+                OB.purger(c, plan, tuple(o["case"]))
+                sim = getattr(c, "bord3d", None)
+                if sim is not None:
+                    from . import bord3d as B3
+                    piece = plan.piece[tuple(o["case"])]
+                    for k,n in plan.piece.items():
+                        p = B3.case_volume(c, k)
+                        if n == piece and p in sim.gaz:
+                            sim.gaz[p] = (0., 0., 0.)
+            else:
+                _navigation_recue(c, o["mode"])
+        except (Interdit, ValueError) as erreur:
+            evenements.append(_evenement("bloque", f"{nom} : {erreur}", nom, g))
+            return True
+        evenements.append(_evenement("fait", f"{nom} a exécuté : {quoi}.", nom, g))
         return True
     if quoi in ("porte", "colmater"):
         return _intervenir_volume(c, plan, nom, g, evenements)
@@ -1408,10 +1592,42 @@ def _patient(c, plan, nom, g):
     _aller(plan, g, {tuple(s["case"])}, CHARGE)
 
 
-def purger(c, case):
-    """Vider l'air d'une pièce, pour y tuer le feu."""
-    activer(c)
-    OB.purger(c, Plan(c), tuple(case))
+def _poste_purge(c, plan, nom, case):
+    piece = plan.piece.get(tuple(case))
+    # Commande depuis un sas extérieur au local ou la passerelle, pas depuis
+    # une case arbitraire. Le contrôle final des occupants reste dans OB.purger.
+    possibles = [p for type_ in ("pilotage", "sas") for k,t in plan.tuiles.get(type_, ())
+                 if t["etat"] >= MARCHE for p in plan.pres(k) if plan.piece.get(p) != piece]
+    origine = tuple(c.vie["quarts"]["gens"][nom]["case"])
+    chemin = plan.chemin(origine, possibles, nom) if possibles else None
+    if chemin is None:
+        raise Interdit("Aucune commande de purge accessible hors du compartiment.")
+    return chemin[-1] if chemin else origine
+
+
+def purger(c, case, nom=None):
+    """Ordre de purge, pas une suppression d’air au clic."""
+    return ordonner(c, nom or c.capitaine["nom"], {"quoi": "purger", "case": list(case)})
+
+
+def naviguer(c, mode):
+    nom = c.postes.get("navigation") or next((n for n, f in c.equipage.items() if f["specialite"] == "navigation"), c.capitaine["nom"])
+    return ordonner(c, nom, {"quoi": "navigation", "mode": mode})
+
+
+def _navigation_recue(c, mode):
+    from . import bord3d as B3
+    sim = getattr(c, "bord3d", None)
+    if not c.vaisseau.nombre("pilotage"):
+        raise Interdit("Le poste de navigation ne fonctionne plus.")
+    if mode is not None:
+        allure = {"prudent": "derive", "rapide": "continue", "economique": "longue_derive"}[mode]
+        if c.mission and c.vol: c.virer(c.vol[0], allure)
+        elif not c.mission: c.voler(None, allure)
+    c.vie.setdefault("navigation", {})["delegation"] = mode
+    if mode is None and sim is not None: sim.arreter()
+
+
 
 
 def laisser(c, id_, laisse=True):
@@ -1559,12 +1775,18 @@ def avancer_secondes(c, secondes, pas=1, *, physique=None, interrompre=lambda: F
         return ev
     def echeances():
         from . import tirs as TI, tirs_recus as TR, registre_spatial as RS
-        debut = len(c.journal)
         RS.resoudre_contacts(c)
         TI.echeances(c, H.date(c))
         TR.echeances(c, H.date(c))
+        # Le journal de simulation contient aussi les impacts lointains inconnus.
+        # Une échéance n'en fait pas une transmission instantanée au capitaine.
         alarme = c.vie.pop("alarme_salve", None)
-        return [_evenement("impact" if t == alarme else "journal", t, pause=t == alarme) for _, t in c.journal[debut:]]
+        preuve = c.vie.pop("preuve_alarme_salve", None)
+        if not alarme or not preuve:
+            return []
+        from . import cameras as CAM
+        CAM.recevoir_notice(c, alarme, preuve["source"], preuve["canal"], "alerte")
+        return [dict(_evenement("impact", alarme, pause=True), **preuve)]
     return H.avancer(c, secondes, physique or (lambda dt: B3.avancer(c, dt / 60)), minutes,
                      lambda: 1 if pas == 1 or _pressant(c) else pas, interrompre, echeances=echeances)
 
@@ -1607,7 +1829,7 @@ def _pas_bord(c, plan, dt):
         plan.marcheur = nom
         if ((c.vie.get("sante") or {}).get("gens") or {}).get(nom, {}).get("decede"):
             continue
-        for m in g["messages"]:
+        for m in list(g["messages"]):
             m["dans"] -= dt
             if m["dans"] <= 0:
                 if m.get("moyen") == "messager":
@@ -1616,7 +1838,10 @@ def _pas_bord(c, plan, dt):
                         # Le message reste en attente, sans prétendre avoir été reçu.
                         m["dans"] = 1
                         continue
-                _recevoir(c, nom, m["ordre"], m["ensuite"])
+                try:
+                    _recevoir(c, nom, m["ordre"], m["ensuite"])
+                except Interdit as erreur:
+                    evenements.append(_evenement("bloque", f"{nom} : {erreur}", nom, g))
         g["messages"] = [m for m in g["messages"] if m["dans"] > 0]
         if "soin" in g:
             g.pop("besoin", None)
@@ -1678,7 +1903,7 @@ def _pas_bord(c, plan, dt):
         _accorder(c, plan)
     for nom in q["gens"]:
         INT.accorder_faim(c, nom)
-    return plan, evenements
+    return plan, CAM.evenements_connus(c, evenements)
 
 
 SEUILS = (30, 10, 3)     # jours d'air ou de vivres restants où l'on arrête le jeu
@@ -1785,15 +2010,15 @@ def _jour(c):
             OB.ravitailler(c, plan)
             from . import bord3d as B3
             B3.renouveler_air(c)
-    rappel, alarme = c.allegeance.pop("rappel", None), c.vie.pop("alarme_salve", None)
+    rappel = c.allegeance.pop("rappel", None)
+    # Une alarme, même à minuit, sera traitée avec sa preuve par les échéances.
+    alarme = c.vie.get("alarme_salve")
     r += [_evenement("journal", t) for _, t in c.journal[avant:] if t not in (rappel, alarme)]
     for n, p in c.equipage.items():
         if INF.malade(c, n) and n not in blesses:
             r.append(_evenement("blesse", f"{n} est blessé·e ou malade.", n, q["gens"].get(n), pause=True))
     if rappel:
         r.append(_evenement("alerte", rappel, pause=True))
-    if alarme:
-        r.append(_evenement("alerte", alarme, pause=True))
     if c.mission and c.etape():
         r.append(_evenement("decision", "On attend votre décision.", pause=True))
     elif voyage and not c.mission:

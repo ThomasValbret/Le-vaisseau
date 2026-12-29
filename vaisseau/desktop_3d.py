@@ -7,6 +7,8 @@ import sys
 import argparse
 from time import monotonic
 from copy import deepcopy
+from dataclasses import replace
+from .lecture_bord import ARMES, REPÈRES, nom_court, description
 from pathlib import Path
 from itertools import product
 
@@ -37,7 +39,7 @@ from chantier import parois as PA
 
 FOND="#0c121c"
 COULEURS={"pont":"#526477","porte":"#d1a26d","sas":"#ad8154",
-          "coque":"#8493a3","cloison":"#8190a0","chassis":"#5f636e","exterieur":"#bd783f"}
+          "coque":"#8493a3","cloison":"#8190a0","chassis":"#5f636e","exterieur":"#536776"}
 
 
 def texte_vec(v,dec=2):
@@ -66,6 +68,10 @@ class Toile3D(QWidget):
         self.azimut=-.82
         self.elevation=.66
         self.angle,self.niveau=coupe_du_pont(plan)
+        axe=next(i for i,v in enumerate(AXES[self.angle]) if v)
+        faces=[o.face for c,cell in plan.cases.items() if c[axe]==self.niveau for o in cell.objets if o.type!="guide_fils"]
+        if faces:
+            self.angle=max((self.angle,self.angle^1),key=lambda a:sum(dot(f,AXES[a])>0 for f in faces))
         self.couches=dict.fromkeys(("locaux","equipage","noms","materiel","degats","detail","conduites","cables","connexions"),True)
         self.isoler=True
         self.profils={};self.capitaine=""
@@ -80,6 +86,8 @@ class Toile3D(QWidget):
         self.selectionnee=None
         self._drag=None
         self._hit=[]
+        self.survolee=None
+        self.etiquettes_affichees=[]
         self.setMinimumSize(420,360)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMouseTracking(True)
@@ -135,7 +143,20 @@ class Toile3D(QWidget):
             self.mode="orbite"; self.azimut+=d.x()*.008
             self.elevation=max(-1.54,min(1.54,self.elevation+d.y()*.008))
             self.change.emit(); self.update(); e.accept()
-        else: super().mouseMoveEvent(e)
+        else:
+            case=next((c for poly,c in reversed(self._hit) if poly.containsPoint(e.position(),Qt.FillRule.OddEvenFill)),None)
+            if case!=self.survolee:
+                self.survolee=case
+                cell=self.plan.cases.get(case)
+                vu=self.cases_vues is None or case in self.cases_vues
+                textes=[description(o.type,o.nom,vu) for o in cell.objets] if cell and cell.objets else ([cell.nom] if cell else [])
+                textes += [g.nom for g in self.plan.gens.values() if g.case == case and (self.connus is None or g.nom in self.connus)]
+                self.setToolTip("\n\n".join(textes))
+                self.update()
+            super().mouseMoveEvent(e)
+
+    def leaveEvent(self,e):
+        self.survolee=None;self.update();super().leaveEvent(e)
 
     def mouseReleaseEvent(self,e):
         if e.button()==Qt.MouseButton.RightButton: self._drag=None; e.accept()
@@ -265,11 +286,15 @@ class Toile3D(QWidget):
                 ajouter(face(c,(0,0,1),-.43),c,"#758493")
             if self.mode=="orbite" and cell.type=="coque" and not self.coque:
                 ajouter(face(c,(0,0,1),-.45),c,"#334858")
-            if not self.couches["materiel"] or self.mode=="orbite" and self.coque and cell.accessible:continue
+            if not self.couches["materiel"]:continue
             for o in cell.objets:
+                if self.mode=="orbite" and self.coque and cell.accessible and o.type not in ARMES:continue
                 if cell.accessible and self.mode=="coupe" and dot(o.face,n)<-.001:continue
                 if self.couches["detail"]:
-                    meuble(c,o,n,ajouter,CT.TUILES.get(o.type,{}).get("symbole","?"),.42)
+                    # Projection nominale inconnue : ne pas masquer une panne par
+                    # la couleur tout en la révélant dans le dessin du meuble.
+                    affiche=o if vu else replace(o,etat=1000)
+                    meuble(c,affiche,n,ajouter,CT.TUILES.get(o.type,{}).get("symbole","?"),.42)
                 else:
                     centre=add(c,mul(o.face,-.27))
                     col="#e1ae6b" if o.type in PROTECTIONS else "#89c5b7" if o.variante!="pont" else "#8bb0d0"
@@ -302,38 +327,58 @@ class Toile3D(QWidget):
                 cell=self.plan.cases[c]
                 if cell.type not in ("porte","sas","echelle"):continue
                 q=proj(c);s=scale*.36
-                ouvert=getattr(self,"sim",None) and self.sim.portes.get(c,False)
+                vu=self.cases_vues is None or c in self.cases_vues
+                ouvert=(getattr(self,"sim",None) and self.sim.portes.get(c,False)) if vu else None
                 p.setPen(QPen(QColor("#c8a572"),max(1,scale*.035)));p.setBrush(QColor("#28323b" if ouvert else "#8a7560"))
                 p.drawRect(QRectF(q.x()-s,q.y()-s,2*s,2*s))
                 p.setPen(QPen(QColor("#d1b18a"),1))
                 for i in (-.6,-.2,.2,.6):
                     p.drawLine(QPointF(q.x()-s*.72,q.y()+i*s),QPointF(q.x()+s*.72,q.y()+i*s))
-                p.setPen(QColor("#f4e3ba"));p.drawText(QRectF(q.x()-s,q.y()+s*.35,2*s,s*.6),Qt.AlignmentFlag.AlignCenter,"OUV" if ouvert else "FER")
+                p.setPen(QColor("#f4e3ba"));p.drawText(QRectF(q.x()-s,q.y()+s*.35,2*s,s*.6),Qt.AlignmentFlag.AlignCenter,"?" if ouvert is None else "OUV" if ouvert else "FER")
         if self.couches["noms"] and self.couches["locaux"] and noms_locaux:
             p.setPen(QColor("#cfdae4"))
             p.drawText(14,46," · ".join(sorted(noms_locaux))[:100])
-        # Les meubles sont identifiables par leur silhouette et, à un zoom
-        # suffisant, leur nom. Les équipements d'une autre face ne se superposent pas.
-        if self.mode=="coupe" and self.couches["materiel"] and self.couches["noms"] and scale>43:
-            font=p.font();font.setPixelSize(max(8,min(12,int(scale*.13))));p.setFont(font)
+        # Étiquettes en espace écran : police stable, pas de recouvrement,
+        # noms complets au survol ; aucune mesure ajoutée au plan connu.
+        self.etiquettes_affichees=[]
+        occupes=[]
+        if self.couches["materiel"] and self.couches["noms"]:
+            p.save();font=p.font();font.setPixelSize(10);p.setFont(font)
+            candidats=[]
             for c in visibles:
                 for o in self.plan.cases[c].objets:
-                    if dot(o.face,n)<-.001:continue
-                    q=proj(c);w=scale*.98;hauteur_etiquette=max(12,scale*.19)
-                    lib=o.nom if scale>=85 else o.nom.split(" ")[0]
-                    rect=QRectF(q.x()-w/2,q.y()+scale*.27,w,hauteur_etiquette)
-                    p.fillRect(rect,QColor(11,20,30,200));p.setPen(QColor("#e4edf4"))
-                    p.drawText(rect,Qt.AlignmentFlag.AlignCenter,p.fontMetrics().elidedText(lib,Qt.TextElideMode.ElideRight,int(w-2)))
+                    if self.mode=="coupe" and dot(o.face,n)<-.001:continue
+                    if self.mode=="orbite" and self.coque and o.type not in ARMES:continue
+                    choisi=c in (self.selectionnee,self.survolee)
+                    if o.type=="guide_fils" and not choisi:continue
+                    if not choisi and scale<30:continue
+                    if not choisi and scale<44 and o.type not in REPÈRES:continue
+                    candidats.append((not choisi,o.type not in ARMES,c,o))
+            for _,_,c,o in sorted(candidats,key=lambda x:(x[0],x[1],x[2],x[3].nom)):
+                q=proj(c);choisi=c in (self.selectionnee,self.survolee)
+                lib=o.nom if choisi else nom_court(o.type,o.nom)
+                largeur=min(230,max(50,p.fontMetrics().horizontalAdvance(lib)+12))
+                lib=p.fontMetrics().elidedText(lib,Qt.TextElideMode.ElideRight,int(largeur-10))
+                for decal in (scale*.32, -scale*.50-18, scale*.32+20):
+                    rect=QRectF(q.x()-largeur/2,q.y()+decal,largeur,17)
+                    if rect.left()<6 or rect.right()>self.width()-6 or rect.top()<60 or rect.bottom()>self.height()-52:continue
+                    if any(rect.adjusted(-3,-2,3,2).intersects(a) for a in occupes):continue
+                    occupes.append(rect);self.etiquettes_affichees.append((o.type,lib,(rect.x(),rect.y(),rect.width(),rect.height())))
+                    p.setPen(QPen(QColor("#526474"),.7));p.setBrush(QColor(13,24,34,220));p.drawRoundedRect(rect,3,3)
+                    p.setPen(QColor("#e9d8b7" if o.type in ARMES else "#bdced9"))
+                    p.drawText(rect,Qt.AlignmentFlag.AlignCenter,lib)
+                    break
+            p.restore()
         if self.couches["equipage"] and not (self.mode=="orbite" and self.coque):
             comptes={}
-            for g in self.plan.gens.values():
+            for g in sorted(self.plan.gens.values(), key=lambda x: (x.nom != self.capitaine, x.nom)):
                 if g.case not in visibles:continue
                 if self.connus is not None and g.nom not in self.connus:continue
                 i=comptes.get(g.case,0);comptes[g.case]=i+1
                 pos,marche,delta=self._position_visuelle(g)
                 q=proj(add(pos,mul(g.face,-.08)))+QPointF((i%3-1)*scale*.2,(i//3)*scale*.15)
                 profil=self.profils.get(g.nom,{})
-                vie=sim.vies.get(g.nom) if sim else None
+                vie=sim.vies.get(g.nom) if sim and not getattr(self,"carriere",False) else None
                 if self.couches["detail"] and scale>=19:
                     dx,dy=dot(delta,d),-dot(delta,h)
                     sens="droite" if abs(dx)>abs(dy) and dx>0 else "gauche" if abs(dx)>abs(dy) else "bas" if dy>=0 else "haut"
@@ -353,7 +398,19 @@ class Toile3D(QWidget):
                     p.setPen(QPen(QColor("#172332"),1));p.setBrush(QColor(METIERS.get(profil.get("specialite"),"#a2c6de")))
                     p.drawEllipse(q,5,5)
                 if self.couches["noms"] and scale>32:
-                    p.setPen(QColor("#f3eee1"));p.drawText(q+QPointF(12,-5),g.nom)
+                    p.save();font=p.font();font.setPixelSize(10);p.setFont(font)
+                    largeur=min(130,p.fontMetrics().horizontalAdvance(g.nom)+12)
+                    lib=p.fontMetrics().elidedText(g.nom,Qt.TextElideMode.ElideRight,int(largeur-8))
+                    for dy in (-scale*.48-18,scale*.32,scale*.32+20,-scale*.48-38):
+                        rect=QRectF(q.x()-largeur/2,q.y()+dy,largeur,17)
+                        if rect.left()<6 or rect.right()>self.width()-6 or rect.top()<60 or rect.bottom()>self.height()-52:continue
+                        if any(rect.adjusted(-3,-2,3,2).intersects(a) for a in occupes):continue
+                        occupes.append(rect)
+                        self.etiquettes_affichees.append(("personne",g.nom,(rect.x(),rect.y(),rect.width(),rect.height())))
+                        p.setPen(QPen(QColor("#756b52"),.7));p.setBrush(QColor(29,28,25,225));p.drawRoundedRect(rect,3,3)
+                        p.setPen(QColor("#e8dbc1"));p.drawText(rect,Qt.AlignmentFlag.AlignCenter,lib)
+                        break
+                    p.restore()
         if self.couches["degats"]:
             p.setPen(QPen(QColor("#ff765e"),2))
             for c,normal in traces:
@@ -375,13 +432,15 @@ class Toile3D(QWidget):
         for moteur in self.vol.propulseurs:
             pos=mul(add(moteur.position,self.plan.origine),1/PAS)
             if self.mode=="coupe" and abs(pos[self.axe]-self.niveau)>.51: continue
-            q=proj(pos); fin=proj(add(pos,mul(moteur.direction,.9)))
-            couleur="#ff9d67" if moteur.gaz else "#7491aa"
+            carriere = getattr(self, "carriere", False)
+            direction = moteur.axe if carriere else moteur.direction
+            q=proj(pos); fin=proj(add(pos,mul(direction,.9)))
+            couleur="#7491aa" if carriere else "#ff9d67" if moteur.gaz else "#7491aa"
             p.setPen(QPen(QColor(couleur),2)); p.drawLine(q,fin)
             p.setBrush(QColor(couleur));p.drawEllipse(q,3,3)
         # Champ local dessiné comme un vecteur projeté, pas comme un faux sol.
         c=self.selectionnee if self.selectionnee in self.plan.cases else visibles[len(visibles)//2]
-        grav=pesanteur(getattr(self,"prevu",self.vol),self.plan.position(c),self.plan.tambour)
+        grav = (0., 0., 0.) if getattr(self, "carriere", False) else pesanteur(getattr(self,"prevu",self.vol),self.plan.position(c),self.plan.tambour)
         q=proj(c)
         if norme(grav)>.001:
             tip=proj(add(c,mul(unit(grav),1.25)))
@@ -390,8 +449,8 @@ class Toile3D(QWidget):
         p.setPen(QColor("#dce8f4"))
         titre="Perspective orthographique · bouton droit : rotation" if self.mode=="orbite" else f"Coupe {NOMS_AXES[self.angle]} · niveau {self.niveau}"
         p.drawText(14,24,titre+(" · étage isolé" if self.mode=="orbite" and self.isoler and not self.coque else ""))
-        p.setPen(QColor("#9db2c5")); p.drawText(14,self.height()-36,f"Case 2 m · zoom {self.zoom:.2f}× · {len(visibles)} volumes visibles")
-        p.drawText(14,self.height()-15,f"Pesanteur locale prévue : {norme(grav)/G:.3f} g · vecteur {texte_vec(mul(grav,1/G),3)} g")
+        p.setPen(QColor("#9db2c5")); p.drawText(14,self.height()-36,f"Grille {self.plan.pas:g} m · zoom {self.zoom:.2f}× · {len(visibles)} volumes visibles")
+        p.drawText(14,self.height()-15,"Plan installé · axes nominaux ; mesures dans les rapports reçus" if getattr(self,"carriere",False) else f"Pesanteur locale prévue : {norme(grav)/G:.3f} g · vecteur {texte_vec(mul(grav,1/G),3)} g")
         # Trièdre du repère de coque dans la vue.
         origine=QPointF(self.width()-61,self.height()-66)
         for v,col,nom in (((1,0,0),"#ee8b81","X"),((0,1,0),"#89d4a0","Y"),((0,0,1),"#85b9fa","Z")):
@@ -420,26 +479,32 @@ class Atelier3D(QDialog):
         self.resize(1380,870)
         self.setStyleSheet("QWidget{background:#121c29;color:#e3eaf3} QGroupBox{border:1px solid #35495e;margin-top:12px;padding-top:8px} QGroupBox::title{subcontrol-origin:margin;left:8px} QPushButton,QComboBox,QSpinBox,QDoubleSpinBox{background:#223449;border:1px solid #435b72;padding:5px} QPushButton:hover{background:#36536c}")
         l=QVBoxLayout(self)
-        avis=QLabel("Moteur 3D actif · temps, ressources, équipage, construction et vol partagent le même état.")
+        avis=QLabel("CARRIÈRE · CLIENT Qt 3D — même partie que le navigateur et Qt 2D · le plan ne révèle pas les états inconnus.")
         avis.setWordWrap(True); l.addWidget(avis)
         bar=QHBoxLayout();l.addLayout(bar)
         self.bouton(bar,"Vue 3D",lambda:self.toile.basculer("orbite"))
         self.bouton(bar,"Vue par étage",lambda:self.toile.basculer("coupe"))
         self.bouton(bar,"Carte du système",self.carte_systeme)
         self.bouton(bar,"Tactique (afficher/masquer)",self.basculer_tactique)
+        if not self._banc():
+            self.bouton(bar,"Passerelle complète",self.ouvrir_passerelle)
         self.bouton(bar,"← Angle",lambda:self.toile.changer_angle(self.toile.angle-1))
         self.bouton(bar,"Angle →",lambda:self.toile.changer_angle(self.toile.angle+1))
         self.bouton(bar,"↑ Étage",lambda:self.toile.etage(1))
         self.bouton(bar,"↓ Étage",lambda:self.toile.etage(-1))
         self.coque=QCheckBox("Coque opaque");bar.addWidget(self.coque)
         self.coque.toggled.connect(self._coque)
-        self.bouton(bar,"Sauver le projet",self.sauver)
-        self.bouton(bar,"Ouvrir un projet",self.ouvrir)
+        self.bouton(bar,"Sauvegarder la carrière" if not self._banc() else "Sauver le banc",self.sauver)
+        self.bouton(bar,"Reprendre une carrière",self.ouvrir)
         self.bouton(bar,"Quitter",self.accept)
         split=QSplitter();l.addWidget(split,1)
         gauche=QSplitter(Qt.Orientation.Vertical);split.addWidget(gauche)
         self.toile=Toile3D(self.plan,self.vol);self.toile.sim=self.sim;gauche.addWidget(self.toile)
         self.toile.profils=self.partie.profils;self.toile.capitaine=self.partie.capitaine
+        self.toile.carriere = not self._banc()
+        self.toile.personnes_publiques = {}
+        if not self._banc() and self.partie.capitaine in self.plan.gens:
+            self.toile.niveau=self.plan.gens[self.partie.capitaine].case[self.toile.axe]
         self.savoir=None
         couches=QHBoxLayout();l.insertLayout(2,couches)
         for k,nom in (("locaux","Locaux"),("equipage","Équipage"),("noms","Noms"),("materiel","Matériel"),("degats","Dégâts"),("detail","Détail")):
@@ -457,7 +522,7 @@ class Atelier3D(QDialog):
         self.commandement()
         self.panneau_services=PanneauServices(self);self.pan.addWidget(self.panneau_services)
         self.pan.addStretch()
-        self._onglet("Combat")
+        self._onglet("Tactique")
         if not self._banc():
             self.panneau_alentours()
         self.panneau_tactique=PanneauTactique(self);self.pan.addWidget(self.panneau_tactique);self.pan.addStretch()
@@ -515,8 +580,11 @@ class Atelier3D(QDialog):
             self.horloge.stop();self.synchroniser();self.actualiser();self.message.setText(str(e))
     def groupe(self,t):
         b=QGroupBox(t);l=QVBoxLayout(b);self.pan.addWidget(b);return l
-    def liste(self,l,items):
+    def liste(self,l,items,titre=None):
         w=QComboBox()
+        if titre:
+            label=QLabel(titre);label.setStyleSheet("color:#acbdc9;font-size:11px")
+            label.setBuddy(w);l.addWidget(label);w.setAccessibleName(titre);w.setToolTip(titre)
         for texte,val in items:w.addItem(texte,val)
         l.addWidget(w);return w
     def nombre(self,l,t,v,lo,hi,dec=2):
@@ -558,10 +626,15 @@ class Atelier3D(QDialog):
         self.bouton(rang,"Pause",self.horloge.stop)
         self.bouton(rang,"Pas +5 s",lambda:self.avancer_de(5))
         self.info_sim=QLabel();self.info_sim.setWordWrap(True);l.addWidget(self.info_sim)
-        self.journal_sim=QPlainTextEdit();self.journal_sim.setReadOnly(True);self.journal_sim.setMaximumHeight(155);l.addWidget(self.journal_sim)
+        self.journal_sim=QPlainTextEdit();self.journal_sim.setReadOnly(True);self.journal_sim.setMaximumHeight(90);l.addWidget(self.journal_sim)
     def incidents(self):
         l=self.groupe("Interventions" if not self._banc() else "Interventions et exercices")
-        self.bouton(l,"Ouvrir / fermer la porte",self.basculer_porte)
+        if self._banc():
+            self.bouton(l,"Ouvrir / fermer la porte",self.basculer_porte)
+        else:
+            rang=QHBoxLayout();l.addLayout(rang)
+            self.bouton(rang,"Ordonner l'ouverture",lambda:self.manoeuvrer_porte(True))
+            self.bouton(rang,"Ordonner la fermeture",lambda:self.manoeuvrer_porte(False))
         self.bouton(l,"Colmater avec un composant",self.colmater)
         if self._banc():
             self.bouton(l,"Incident : incendie",self.allumer_incendie)
@@ -578,7 +651,13 @@ class Atelier3D(QDialog):
             raise ValueError(f"{quoi} se joue dans la carrière.")
 
     def basculer_porte(self):
-        ouvrir=not self.sim.portes.get(self.case(),False)
+        # Le banc peut agir directement ; la carrière formule une intention
+        # explicite, sans lire l'état caché pour choisir le sens du geste.
+        if not self._banc():
+            raise ValueError("Ordonnez explicitement l'ouverture ou la fermeture.")
+        self.manoeuvrer_porte(not self.sim.portes.get(self.case(),False))
+
+    def manoeuvrer_porte(self,ouvrir):
         porte=getattr(self.partie,"porte",None)
         if porte:
             if not self._banc():
@@ -644,7 +723,7 @@ class Atelier3D(QDialog):
     def panneau_alentours(self):
         l=self.groupe("Veille et postes du bord")
         self.info_alentours=QLabel();self.info_alentours.setWordWrap(True);l.addWidget(self.info_alentours)
-        self.contact_local=self.liste(l,[])
+        self.contact_local=self.liste(l,[],"Contact connu à désigner")
         self.b_tir_local=self.bouton(l,"Ouvrir le feu sur le contact",self.attaquer_contact)
         self.bouton(l,"Aux postes de combat",lambda:self.lire_commande("branlebas sonner"))
         self.bouton(l,"Rompre les postes",lambda:self.lire_commande("branlebas rompre"))
@@ -664,7 +743,7 @@ class Atelier3D(QDialog):
         self.bouton(l,"Reprendre la main",lambda:self.partie.navigation(False))
         self.bouton(l,"Larguer les amarres (vol libre)",lambda:self.partie.liberer())
         self.bouton(l,"Accoster au port actuel",lambda:self.partie.accoster())
-        self.choix_mission=self.liste(l,[])
+        self.choix_mission=self.liste(l,[],"Décision de mission en attente")
         self.bouton(l,"Valider la décision",lambda:self.partie.choisir(self.choix_mission.currentData()))
         self._signature_choix=None
         self.bouton(l,"Rapport du monde et dépêches reçues",self.rapport_monde)
@@ -763,12 +842,12 @@ class Atelier3D(QDialog):
         self.bouton(l,"Ajouter un étage dans le sens de la vue",self.ajouter_etage)
         self.bouton(l,"Ajouter un volume adjacent",self.ajouter_volume)
         self.bouton(l,"Fermer les faces manquantes",self.sim_enveloppe)
-        self.materiau=self.liste(l,[(v["nom"],k) for k,v in CT.MATERIAUX.items()])
+        self.materiau=self.liste(l,[(v["nom"],k) for k,v in CT.MATERIAUX.items()],"Matériau de construction")
         self.bouton(l,"Créer / modifier la paroi sur cette face",lambda:self.plan.ajouter_surface(self.case(),self.face(self.face_montage),self.materiau.currentData()))
         self.bouton(l,"Ouvrir un passage sur cette face",lambda:self.plan.ajouter_surface(self.case(),self.face(self.face_montage),self.materiau.currentData(),True))
         self.objet=self.liste(l,[("Fauteuil à accélération","fauteuil"),("Caisson de protection","caisson")]+
             [(f["nom"],k) for k,f in CT.TUILES.items() if f["couche"]=="equipement"])
-        self.variante=self.liste(l,[(v["nom"]+f" · ×{v['prix']:.2f}",k) for k,v in VARIANTES.items()])
+        self.variante=self.liste(l,[(v["nom"]+f" · ×{v['prix']:.2f}",k) for k,v in VARIANTES.items()],"Mode de fixation")
         self.prix=QLabel();l.addWidget(self.prix)
         for w in (self.objet,self.variante,self.materiau):
             w.currentIndexChanged.connect(lambda _:self.afficher_prix())
@@ -887,21 +966,34 @@ class Atelier3D(QDialog):
 
     def equipage(self):
         l=self.groupe("Équipage · déplacements et appuis")
-        self.personne=self.liste(l,[(n,n) for n in self.plan.gens if self._banc() or n not in getattr(self.sim,"dependants",{})])
+        self.personne=self.liste(l,[(n,n) for n in self.plan.gens if self._banc() or n not in getattr(self.sim,"dependants",{})],"Membre d’équipage")
         self.bouton(l,"Ordonner le déplacement",self.deplacer)
         self.bouton(l,"Annuler l’ordre",self.annuler_ordre)
-        self.bouton(l,"Orienter les pieds sur la face choisie",lambda:self.plan.orienter(self.personne.currentData(),self.face(self.face_montage),self.prevision()))
-        self.bouton(l,"Activer / retirer les bottes",self.bottes)
+        self.bouton(l,"Orienter les pieds sur la face choisie",lambda:self.equiper_personne("orienter",face=self.face(self.face_montage)))
+        if self._banc():
+            self.bouton(l,"Activer / retirer les bottes",self.bottes)
+        else:
+            r=QHBoxLayout();l.addLayout(r)
+            self.bouton(r,"Mettre les bottes",lambda:self.equiper_personne("bottes",porter=True))
+            self.bouton(r,"Retirer les bottes",lambda:self.equiper_personne("bottes",porter=False))
         r=QHBoxLayout();l.addLayout(r)
-        self.bouton(r,"Fauteuil",lambda:self.plan.attacher(self.personne.currentData(),"fauteuil"))
-        self.bouton(r,"Caisson",lambda:self.plan.attacher(self.personne.currentData(),"caisson"))
-        self.bouton(r,"Détacher",lambda:self.plan.attacher(self.personne.currentData(),""))
+        self.bouton(r,"S'attacher au fauteuil",lambda:self.equiper_personne("attacher",protection="fauteuil"))
+        self.bouton(r,"Entrer dans le caisson",lambda:self.equiper_personne("attacher",protection="caisson"))
+        self.bouton(r,"Se détacher",lambda:self.equiper_personne("attacher",protection=""))
         self.portrait_personne=QLabel();l.addWidget(self.portrait_personne)
         self.info_personne=QLabel();self.info_personne.setWordWrap(True);l.addWidget(self.info_personne)
         self.personne.currentIndexChanged.connect(lambda _:self.actualiser())
         self.bouton(l,"Dossier de service",self.dossier_personne)
         self.bouton(l,"Soigner l’équipier sélectionné",self.soigner_personne)
         self.bouton(l,"Donner / libérer un lit",self.lit_personne)
+
+    def equiper_personne(self,action,**donnees):
+        nom=self.personne.currentData()
+        if not self._banc():
+            return Q.ordonner(self.partie.c,nom,{"quoi":"equipement","action":action,**donnees})
+        if action=="attacher":return self.plan.attacher(nom,donnees["protection"])
+        if action=="orienter":return self.plan.orienter(nom,donnees["face"],self.prevision())
+        return self.bottes()
 
     def soigner_personne(self):
         patient=self.personne.currentData()
@@ -925,7 +1017,7 @@ class Atelier3D(QDialog):
         self.info_repas=QLabel();self.info_repas.setWordWrap(True);l.addWidget(self.info_repas)
         self.bouton(l,"Repas collectifs (créneaux)",lambda:self.regler_repas("collectif"))
         self.bouton(l,"Repas personnels (à la demande)",lambda:self.regler_repas("personnel"))
-        self.creneau=self.liste(l,[(x,x) for x in ("matin","midi","soir")])
+        self.creneau=self.liste(l,[(x,x) for x in ("matin","midi","soir")],"Créneau de repas")
         self.bouton(l,"Ouvrir / fermer ce créneau",self.ouvrir_repas)
         self.bouton(l,"Examiner l’équipier sélectionné",self.diagnostic)
         self.bouton(l,"Prescrire un complément",self.prescription)
@@ -952,7 +1044,7 @@ class Atelier3D(QDialog):
 
     def annuler_ordre(self):
         if not self._banc():
-            Q.ordonner(self.partie.c,self.personne.currentData(),{"quoi":"repos"})
+            Q.annuler(self.partie.c,self.personne.currentData())
             return
         self.sim.vies[self.personne.currentData()].ordre=None
 
@@ -979,7 +1071,7 @@ class Atelier3D(QDialog):
 
     def propulsion(self):
         l=self.groupe("Vol · poussée, tuyères et rétrofusées")
-        self.moteur=self.liste(l,[])
+        self.moteur=self.liste(l,[],"Moteur installé")
         self.moteur.currentIndexChanged.connect(lambda _:self.lire_moteur())
         self.gaz=self.nombre(l,"Gaz (%)",0,0,100,1)
         self.limite=QLabel();self.limite.setWordWrap(True);l.addWidget(self.limite)
@@ -1118,6 +1210,8 @@ class Atelier3D(QDialog):
 
     def actualiser(self):
         if not hasattr(self,"info_vol"):return
+        if not self._banc():
+            return self._actualiser_carriere()
         t=self.toile; c=t.selectionnee
         from chantier import branle_bas as BR
         t.eclairage_alerte = not self._banc() and bool(BR.etat(self.partie.c))
@@ -1188,6 +1282,7 @@ class Atelier3D(QDialog):
                 ("feu observé" if o["feu"] else "pas de feu observé") +
                 (", élément visiblement dégradé" if o["degrade"] else "")
                 for o in rapporte.get("observations", ()))
+        self.journal_sim.setVisible(bool(journal))
         if self.journal_sim.toPlainText()!=journal:
             self.journal_sim.setPlainText(journal)
             self.journal_sim.verticalScrollBar().setValue(self.journal_sim.verticalScrollBar().maximum())
@@ -1241,9 +1336,108 @@ class Atelier3D(QDialog):
                 self._combat_affiche=b
                 if b and self._banc():self.onglets.setCurrentIndex(1)
 
+    def preparer_passerelle(self, onglet=0):
+        """Les vrais panneaux Qt du contrôleur courant, pas une autre partie."""
+        if self._banc():
+            raise ValueError("Un banc n'a pas de carrière à administrer.")
+        from .desktop import Fenetre
+        self.horloge.stop()
+        dialogue = QDialog(self)
+        dialogue.setWindowTitle("Passerelle complète · même carrière")
+        dialogue.resize(1450, 900)
+        layout = QVBoxLayout(dialogue)
+        fenetre = Fenetre(jeu=self.partie.jeu, parent=dialogue)
+        fenetre.setWindowFlags(Qt.WindowType.Widget)
+        fenetre.b_3d.hide()  # pas d'empilement récursif des mêmes vues
+        layout.addWidget(fenetre)
+        fenetre.onglets.setCurrentIndex(onglet)
+        dialogue.finished.connect(lambda _: fenetre.horloge.stop())
+        return dialogue, fenetre
+
+    def ouvrir_passerelle(self):
+        dialogue, fenetre = self.preparer_passerelle()
+        try:
+            dialogue.exec()
+        finally:
+            fenetre.horloge.stop()
+            dialogue.deleteLater()
+            self.synchroniser()
+            self.actualiser()
+            self.toile.update()
+
+    def _actualiser_carriere(self):
+        """La présentation 3D consomme la même réponse que web et Qt 2D."""
+        from .lecture_bord import lecture_carriere
+        from chantier import alentours as AL, branle_bas as BR
+        jeu = self.partie.jeu
+        etat = jeu.etat()
+        self.etat_public = etat
+        t = self.toile
+        t.eclairage_alerte = bool(BR.etat(self.partie.c))
+        t.personnes_publiques = {p["nom"]: p for p in etat.get("gens", ())}
+        lecture = lecture_carriere(etat, self.personne.currentData())
+        a, b = t.limites()
+        self.info.setText(f"Plan installé · {len(self.plan.cases)} volumes · {len(self.partie.profils)} personnes au rôle\n"
+                          f"{NOMS_AXES[t.angle]} : niveaux {a} à {b}\nLes mesures proviennent des instruments et des comptes rendus reçus.")
+        cell = self.plan.cases.get(t.selectionnee)
+        if cell:
+            self.info.setText(self.info.text() + f"\n{cell.nom} · équipements du plan : " + ", ".join(o.nom for o in cell.objets))
+        self.info_vol.setText(lecture["navigation"])
+        self.info_orbite.setText("Consulter la carte et les relevés de navigation reçus.")
+        self.info_personne.setText(lecture["personne"])
+        personne = lecture["personne_vue"]
+        if personne:
+            im = portrait(personne["nom"], personne.get("specialite", ""), chef=personne["nom"]==self.partie.capitaine,
+                          blesse=bool(personne.get("signes")) and not personne.get("vu"))
+            self.portrait_personne.setPixmap(QPixmap.fromImage(im).scaled(60,80,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.FastTransformation))
+        else:
+            self.portrait_personne.clear()
+        self.info_repas.setText(lecture["intendance"])
+        self.info_sim.setText(lecture["machines"])
+        self.journal_sim.setVisible(bool(lecture["journal"]))
+        self.journal_sim.setPlainText(lecture["journal"])
+        m = etat.get("mission") or etat.get("port", {}).get("attend") or {}
+        texte = f"{self.partie.grade} {self.partie.capitaine} · {self.partie.lieu}\nJour {etat.get('jour', self.partie.c.jour)}\n"
+        texte += m.get("titre", "") + "\n" + m.get("ordre", "")
+        decision = lecture["decision"]
+        choix = []
+        if decision:
+            texte += "\n" + decision["texte"]
+            # Les options conditionnelles ont déjà été filtrées par Carriere.choix.
+            choix = [(x["texte"] + (f" [refus : {x['obstacle']}]" if x.get("obstacle") else ""), x["n"]-1)
+                     for x in decision["choix"]]
+        if etat.get("scene"):
+            texte += "\nUn interlocuteur attend : ouvrir la Passerelle complète pour la scène en cours."
+        self.info_mission.setText(texte)
+        if choix != self._signature_choix:
+            self._signature_choix = choix
+            self.choix_mission.clear()
+            for lib, k in choix:
+                self.choix_mission.addItem(lib, k)
+        self.afficher_prix()
+        self.partie.actualiser_commandement()
+        self.panneau_services.actualiser()
+        tactique = etat.get("bataille")
+        local = AL.vue(self.partie.c, AL.heure(self.partie.c)) if not tactique and (self.vue_tactique or self.onglets.currentIndex()==1) else {}
+        contacts = local.get("contacts", [])
+        ancien = self.contact_local.currentData()
+        self.contact_local.clear()
+        for x in contacts:
+            self.contact_local.addItem(f"{x['nom']} · {x['distance']:,} km · {x['avis']}", x["id"])
+        i = self.contact_local.findData(ancien)
+        if i >= 0:
+            self.contact_local.setCurrentIndex(i)
+        self.b_tir_local.setEnabled(not tactique and not decision and bool(self.partie.c.mission) and any(x['a_vue'] for x in contacts))
+        self.info_alentours.setText(BR.ecran(self.partie.c)+f"\n{len(contacts)} contact(s) connus.")
+        self.toile_tactique.donnees = tactique or local
+        self.toile_tactique.setVisible(self.vue_tactique)
+        self.toile_tactique.update()
+        self.panneau_tactique.actualiser(tactique)
+        self.panneau_drones.actualiser()
+
     def sauver(self):
         self.horloge.stop()
-        f,_=QFileDialog.getSaveFileName(self,"Sauvegarder la partie 3D",self.partie.fichier or "partie-3d.json","Partie 3D (*.json)")
+        f,_=QFileDialog.getSaveFileName(self,"Sauvegarder le banc" if self._banc() else "Sauvegarder la carrière commune",self.partie.fichier or ("banc-3d.json" if self._banc() else "partie.json"),"Partie JSON (*.json)")
         if not f:return
         try:
             self.partie.sauver(f)
@@ -1251,7 +1445,7 @@ class Atelier3D(QDialog):
             QMessageBox.warning(self,"Sauvegarde impossible",f"{e}\nLa sauvegarde précédente est intacte.")
     def ouvrir(self):
         self.horloge.stop()
-        f,_=QFileDialog.getOpenFileName(self,"Ouvrir une partie 3D ou importer une escale 2D","","Partie JSON (*.json)")
+        f,_=QFileDialog.getOpenFileName(self,"Reprendre une carrière — même fichier que les autres clients","","Partie JSON (*.json)")
         if not f:return
         try:
             if isinstance(self.partie,PartieHybride) and self.partie.jeu is not None:

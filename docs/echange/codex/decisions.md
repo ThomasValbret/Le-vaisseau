@@ -58,3 +58,11 @@ Le responsable demande de poursuivre les raccords **hors système de santé**, e
 - La suite santé reste sur `thomas-codex-sante-integration` (PR 94). Elle lit l’horloge du jeu, sans horloge autonome médicale, familiale ou pédiatrique. La temporalité générale des combats, trajets et drones n’est pas à réécrire dans cette branche ; respecter le chantier parallèle PR 102. Cette précision ne modifie pas les décisions d’architecture mondiale de l’autre agent.
 
 - 29/12 — Décision du responsable : personnel militaire sélectionné physiquement et mentalement avant embarquement ; troubles préexistants dissimulés exceptionnellement rares. La santé reste discrète hors causes réelles, sans réduire la contagiosité conditionnelle des agents ni effacer les maladies acquises. Paramètres de prévalence de jeu à vérifier sur campagnes longues.
+
+## Précision du mandat — 29 décembre 2026, interface et commandement
+
+Le responsable demande de poursuivre, hors santé, les informations encore omniscientes et les pouvoirs encore instantanés, puis d'identifier sans ambiguïté les clients graphiques réellement raccordés. Il demande des étiquettes discrètes, des objets reconnaissables et les armes effectivement placées sur le vaisseau. Cela n'autorise ni une copie du monde ni des armes gratuites. La réalisation locale, ses validations et ses limites sont distinguées du mandat dans [le rapport](interface-commandement-2026-12-29.md). Aucun arbitrage nouveau sur la physique ou la santé.
+
+## Précision du mandat — 29 décembre 2026, parité et contenus
+
+Le responsable demande de vérifier les trois clients et les derniers raccords, de suivre systématiquement les fonctionnalités destinées à la carrière, les technologies dans leurs arbres, les objets dans leurs catégories naturelles et les histoires prévues pour le bord. Armes, protections et détecteurs restent des objets du même monde ; ne pas réintroduire de mode combat. Le registre distingue présence, raccord testé, partiel et réserve. Le choix technique d'une reprise sélective, ses coefficients de jeu et ses limites ne sont pas attribués au responsable comme une nouvelle règle physique. Voir [le registre](../../integration-carriere/README.md).

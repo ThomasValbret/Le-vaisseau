@@ -123,7 +123,7 @@ def _lire():
         domaine = fichier.stem[3:]
         for ligne in fichier.read_text(encoding="utf-8").splitlines():
             if ligne.startswith("#"):
-                noms[domaine] = ligne[1:].strip()
+                noms.setdefault(domaine, ligne[1:].strip())
                 continue
             if not ligne.strip():
                 continue

@@ -7,7 +7,7 @@ import math
 import unicodedata
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QBrush, QPen, QFont, QPainterPath, QPolygonF
+from PySide6.QtGui import QColor, QBrush, QPen, QFont, QFontMetricsF, QPainterPath, QPolygonF
 
 TAILLE = 36
 UA = 1000  # unités de scène par unité astronomique, indépendantes du zoom
@@ -83,6 +83,8 @@ class Vues:
         r = item.boundingRect()
         fond = self._rect(x-2, y, r.width()+4, r.height(), "#21232e", "#353b49")
         fond.setZValue(30)
+        if hasattr(self, "_etiquettes_bord"):
+            self._etiquettes_bord.append(QRectF(x-2, y, r.width()+4, r.height()))
         return item
 
     def _meuble(self, t, x, y):
@@ -95,7 +97,24 @@ class Vues:
         def trait(a,b,u,v,c,l=1):
             return self._trait(x+s*a,y+s*b,x+s*u,y+s*v,c,l)
         base = boite(.07,.07,.86,.86,"#3b4652")
-        if k in ("medical", "couchette", "cabine", "dortoir", "alcove"):
+        if k in ("arme", "antimissile"):
+            cercle(.5,.60,.34,"#526575")
+            boite(.25,.36,.5,.38,"#a2b3bf")
+            for a in ((.33,.58) if k=="arme" else (.25,.40,.55,.70)):
+                boite(a,.07,.09,.46 if k=="arme" else .30,"#d2dee5")
+            trait(.27,.78,.73,.78,"#d1a26d",2)
+        elif k in ("lance_missiles", "affut_missiles"):
+            boite(.14,.20,.72,.64,"#6f8395")
+            for a in (.27,.50,.73):
+                boite(a-.08,.21,.16,.50,"#b9c9d0")
+                cercle(a,.24,.08,"#223848")
+            trait(.17,.79,.83,.79,"#d1a26d",2)
+        elif k in ("reserve_eau", "oxygene", "reserve_oxygene", "recycleur_eau"):
+            for a in (.32,.68):
+                boite(a-.13,.22,.26,.56,"#a7c3ca")
+                cercle(a,.22,.13,"#cbdedc")
+                trait(a-.13,.55,a+.13,.55,"#599cc3" if k!="oxygene" else "#89bca2",3)
+        elif k in ("medical", "couchette", "cabine", "dortoir", "alcove"):
             c = "#e7eeea" if k == "medical" else "#b67d65"
             if k == "dortoir":
                 for i in range(3):
@@ -173,6 +192,8 @@ class Vues:
         return base
 
     def _plan(self, e, genre):
+        self._etiquettes_bord = []
+        self.etiquettes_personnes = []
         plan = (e.get("atelier", {}).get("plan") if genre == "atelier" else e.get("plan")) or {}
         s = e.get("scene", {}) if genre == "scene" else {}
         lieux = {l["cle"]: l for l in s.get("lieux", [])}
@@ -203,7 +224,7 @@ class Vues:
             cle = t.get("compartiment")
             lieu = lieux.get(cle)
             inconnu = lieu is not None and not lieu.get("vu")
-            etat = t.get("etat",1000)
+            etat = t.get("etat") if t.get("etat") is not None else 1000
             p = pieces.get(cle,{})
             if t["couche"] == "structure":
                 k = t["type"]
@@ -262,7 +283,10 @@ class Vues:
                 else:
                     item = self._rect(x+3,y+3,TAILLE-6,TAILLE-6,"#263944","#688b97")
                     self._texte(x+7,y+3,t.get("symbole","?"),"#d5ede9",15)
-            item.setToolTip(f"{t.get('nom',t['type'])} — {etat/10:g} %"+("\nTrappe vers l'étage du dessous" if t.get("trappe") else "")+(f"\n{p.get('nom','')}" if p else ""))
+            item.setToolTip(f"{t.get('nom',t['type'])} — " + (f"{etat/10:g} %" if t.get('etat') is not None else "état non observé")+("\nTrappe vers l'étage du dessous" if t.get("trappe") else "")+(f"\n{p.get('nom','')}" if p else ""))
+            if genre == "bord" and t["couche"] == "equipement" and t["type"] in ("arme","antimissile","lance_missiles","affut_missiles","pilotage","reacteur"):
+                from .lecture_bord import nom_court
+                self._etiquette(x-2,y+TAILLE-3,nom_court(t["type"],t.get("nom",t["type"])),"#b5c6cf",6)
             if self.couches_bord["degats"] and etat < 700:
                 pen = QPen(QColor("#ff795d" if etat<300 else "#e2a261"),2)
                 pen.setCosmetic(True)
@@ -279,9 +303,9 @@ class Vues:
                     # Le nom se place sur une paroi plutôt qu'au milieu des meubles.
                     y = (b-.52 if (b+d)/2 < self._cadre_plan.center().y()/TAILLE else d+.84)*TAILLE
                     nom = p.get("nom","Local")
-                    if not p.get("etanche",True):
+                    if p.get("etanche") is False:
                         nom += " · non étanche"
-                    item = self._etiquette(a*TAILLE,y,nom,"#ffac8c" if not p.get("etanche",True) else "#f1ece2",8)
+                    item = self._etiquette(a*TAILLE,y,nom,"#ffac8c" if p.get("etanche") is False else "#f1ece2",8)
                     item.setToolTip(nom)
             if self.couches_bord["objets"]:
                 comptes = {}
@@ -299,7 +323,7 @@ class Vues:
                     item.setToolTip(f"{p['nom']} × {p['nombre']} · {'rangé' if p.get('range') else 'au sol'}")
             if self.couches_bord["personnes"]:
                 comptes = {}
-                for g in e.get("gens",[]):
+                for g in sorted(e.get("gens",[]), key=lambda x: (x["nom"] != e.get("capitaine"), x["nom"] != self.personne_selection, x["nom"])):
                     if not g.get("case") or not ici(g["case"]):
                         continue
                     i,j = g["case"][:2]
@@ -314,7 +338,18 @@ class Vues:
                         item.setZValue(20)
                         item.setToolTip(f"{g['nom']} — {g['fait']}")
                     if self.couches_bord["noms"] or g["nom"]==self.personne_selection:
-                        self._etiquette(x-8,y+7,g["nom"],marque if marque!="#28303b" else "#e7edf5",7)
+                        fm = QFontMetricsF(QFont("Sans Serif", 7))
+                        largeur, hauteur = fm.horizontalAdvance(g["nom"])+6, fm.height()+2
+                        # Noms discrets sans chevauchement ; le survol du corps
+                        # reste disponible quand la place manque.
+                        for dy in (7, -22, 23, -38, 39):
+                            rect = QRectF(x-largeur/2, y+dy, largeur, hauteur)
+                            if any(rect.adjusted(-2,-1,2,1).intersects(a) for a in self._etiquettes_bord):
+                                continue
+                            item = self._etiquette(rect.x()+2, rect.y(), g["nom"], marque if marque!="#28303b" else "#e7edf5", 7)
+                            item.setToolTip(f"{g['nom']} — {g['fait']}")
+                            self.etiquettes_personnes.append((g["nom"], self._etiquettes_bord[-1]))
+                            break
             for x,y,*suite in e.get("objets",{}).get("feux",[]):
                 if not ici((x,y,suite[0] if len(suite)>1 else 0)):
                     continue

@@ -118,7 +118,7 @@ class Cameras(unittest.TestCase):
         self.assertIsNone(K.suivre(c)["gens"][nom])
         self.assertIn(case, K.regard(c)[0])
 
-    def test_le_feu_cache_ne_donne_que_l_alarme(self):
+    def test_le_feu_cache_ne_declenche_pas_un_detecteur_invente(self):
         c = neuve()
         K.suivre(c)
         c.vaisseau.cameras = []
@@ -127,7 +127,9 @@ class Cameras(unittest.TestCase):
         OB.etat(c)["feux"] = [[*case, 200]]
         vu = K.suivre(c)
         self.assertEqual(vu["feux"], [])
-        self.assertEqual(vu["alarmes"], [Q.Plan(c).piece[case]])
+        self.assertEqual(vu["alarmes"], [])
+        c.vie["quarts"]["gens"][c.capitaine["nom"]]["case"] = list(case)
+        self.assertIn(Q.Plan(c).piece[case], K.suivre(c)["alarmes"])
 
     def test_la_page_ne_recoit_pas_la_vraie_place(self):
         j = Jeu(graine="cameras")

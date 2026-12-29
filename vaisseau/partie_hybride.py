@@ -51,7 +51,7 @@ class PartieHybride:
             self._preparer_drones()
         self.combat = None
         self.fin_partie = None
-        self.delegations = {}
+        self.delegations = self.c.vie.setdefault("delegations_services", {})
         self.propositions_bord = []
         self.sequence_bord = 0
         self.instructions = {}
@@ -306,23 +306,12 @@ class PartieHybride:
     def navigation(self, actif=True):
         if actif:
             return self.autoriser_navigation(B3.delegation_navigation(self.c) or "prudent")
-        self.c.vie.setdefault("navigation", {})["delegation"] = None
-        self.delegations["navigation"] = None
-        if getattr(self.c, "bord3d", None) is not None:
-            self.c.bord3d.arreter()
-        return None
+        return Q.naviguer(self.c, None)
 
     def autoriser_navigation(self, mode="prudent"):
         if mode not in ("prudent", "rapide", "economique"):
             raise ValueError("Navigation déléguée : prudent, rapide ou economique.")
-        self.c.vie.setdefault("navigation", {})["delegation"] = mode
-        self.delegations["navigation"] = mode
-        allure = {"prudent": "derive", "rapide": "continue", "economique": "longue_derive"}[mode]
-        if self.c.mission and self.c.vol:
-            self.c.virer(self.c.vol[0], allure)
-        elif not self.c.mission:
-            self.c.voler(None, allure)
-        return mode
+        return Q.naviguer(self.c, mode)
 
     def distance(self):
         if not self.c.mission or not self.c.vie.get("solaire"):
@@ -459,7 +448,8 @@ class PartieHybride:
 
     def actualiser_commandement(self):
         """Lit la carrière et propose ce que le capitaine doit trancher."""
-        self.delegations = {k: self.delegations.get(k, "direct") for k in SERVICES}
+        self.delegations = self.c.vie.setdefault("delegations_services", {})
+        for k in SERVICES: self.delegations.setdefault(k, "direct")
         c, sim = self.c, self.sim
         if c.mission and B3.delegation_navigation(c) and not self.combat:
             self._proposer("navigation", "route", "Laisser la navigation suivre le plan choisi.",
@@ -489,12 +479,8 @@ class PartieHybride:
             mode = self.delegations.get(k, "direct")
             ret[k] = {"nom": nom, "responsable": self._responsable(poste), "officier": bool(c.postes.get(poste)),
                       "mode": mode if mode in MODES else "direct"}
-        vitesse = norme(sim.vol.vitesse) / 1000
-        ret["navigation"]["rapport"] = f"{vitesse:.2f} km/s · " + ("en route" if c.mission else "à quai")
-        ret["machines"].update(CAM.rapport_bord(c, "machines"))
-        rations = OB.nombre(c, "rations")
-        repas = INT.vue(c) or {}
-        ret["intendance"]["rapport"] = f"{rations} ration(s) · {repas.get('mode', 'service')} · eau {float(sim.stocks.get('eau') or 0):.0f}"
+        for service in CAM.SERVICES_RAPPORTS:
+            ret[service].update(CAM.rapport_bord(c, service))
         from chantier import medecine_bord as MB
         rapport=MB.vue_bord(c) or {}
         ret["medical"]["rapport"] = (f"Rapport de {rapport['source']} · jour {rapport['jour']} · {len(rapport['infirmerie']['patients'])} dossiers communiqués" if rapport.get("source") else "Aucun rapport médical reçu.")
@@ -508,11 +494,11 @@ class PartieHybride:
     def confier_service(self, service, mode):
         """Confie un service. Un mode de pupitre, ou le nom de la personne à nommer."""
         if service in SERVICES and mode in MODES:
-            self.delegations[service] = mode
-            if mode == "direct" and service == "navigation":
-                c_nav = self.c.vie.setdefault("navigation", {})
-                c_nav["delegation"] = None
-            self.sim.noter(f"Consigne de service : {SERVICES[service][0]} — {MODES[mode]}.")
+            poste = SERVICES[service][1]
+            nom = self.c.postes.get(poste) or next((n for n,f in self.c.equipage.items() if f["specialite"] == service), None)
+            if not nom:
+                raise Interdit("Aucun interlocuteur nommé dans ce service.")
+            Q._transmettre_consigne(self.c, nom, "service", {"service": service, "mode": mode})
             return mode
         poste = SERVICES[service][1] if service in SERVICES else service
         if mode in (None, "", "direct", "delegue"):
@@ -527,8 +513,7 @@ class PartieHybride:
         if avis is None:
             raise ValueError("Avis périmé")
         if oui and avis["code"] == "route":
-            self.c.vie.setdefault("navigation", {})["delegation"] = "prudent"
-            B3.synchroniser(self.c)
+            self.autoriser_navigation("prudent")
         elif oui and avis["code"] == "inspection":
             self.demander_rapport("machines")
         elif oui and avis["code"] == "soin":

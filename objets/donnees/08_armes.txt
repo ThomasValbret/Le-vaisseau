@@ -79,3 +79,6 @@ U | jets_froids | Jets de gaz froid | propulseurs_gaz_froid, munition_modulaire,
 U | coeur_veille | Cœur de veille | munition_modulaire, batterie_nucleaire/demarrage_froid | un an dans le noir, et il se souvient encore de l'heure [masse=20 veille=360]
 U | peinture_munition | Peinture absorbante | peinture_absorbante, munition_modulaire, +films_minces | noire au radar, tant que rien ne brûle dessous [masse=8 furtif=250]
 U | peau_munition | Peau furtive | missile_discret, +revetement_large_bande | le radar l'aperçoit, puis doute [masse=30 furtif=500]
+
+# Munition de la proposition #100, ramenée aux caractéristiques effectivement lues.
+A | missile_eclair | Missile éclair | guidage_autonome, ergols_denses, +salve_coordonnee | variante légère à portée accrue ; réserve et vol suivent le modèle de munition existant [genre=missile famille=missile chercheur=thermique vue=800 degats=180 portee=30000 cadence=4 munitions=6 chaleur=4 masse=420 kw=2 sur=dbs]

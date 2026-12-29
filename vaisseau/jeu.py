@@ -155,6 +155,7 @@ class Jeu:
     def _ecrire(self, texte):
         if str(texte).strip():
             self.console = [*self.console, str(texte).strip("\n")][-CONSOLE:]
+            CAM.recevoir_notice(self.c, texte, "Échange avec le commandement", "dialogue")
 
     # --- Ce que la page demande --------------------------------------------------------------------
     def agir(self, d):
@@ -207,12 +208,10 @@ class Jeu:
             return  # les rencontres de ce planificateur sont datées à la minute
         la = self.c.vie.pop("rencontre", None)
         if la and self.c.mission:
-            self.evenements.append({"type": "combat", "texte": "On nous tire dessus." if la["surprise"] else "Un vaisseau coupe notre route.", "qui": None, "case": None, "pause": True})
             return self._lancer(lambda lire, ecrire: rencontrer(self.c, la, lire, ecrire))
         if q.get("rencontre") and (self.c.jour >= q["rencontre"][1] or not q["voyage"]):
             adversaire, _, *avec = q.pop("rencontre")
             if self.c.mission:
-                self.evenements.append({"type": "combat", "texte": "Un vaisseau coupe notre trajectoire.", "qui": None, "case": None, "pause": True})
                 self._lancer(lambda lire, ecrire: rencontrer(self.c, adversaire, lire, ecrire, *avec))
 
     @property
@@ -260,6 +259,23 @@ class Jeu:
 
     def _ligne(self, d):
         ligne = str(d["ligne"])[:300]
+        mots = ligne.strip().lower().split()
+        if mots[:1] == ["etat"] and not self.fil:
+            textes=[CAM.rapport_bord(self.c,s)["rapport"] for s in CAM.SERVICES_RAPPORTS]
+            self.console=textes
+            return
+        if mots[:1] == ["fiche"] and not self.fil:
+            try:
+                case=Q.lire_case(mots[1])
+            except (IndexError, ValueError, TypeError):
+                raise Interdit("Indiquez une case du plan.") from None
+            vues,_,_=CAM.regard(self.c)
+            if case not in vues:
+                self._ecrire("Plan installé connu ; état actuel non observé. Faites inspecter cet emplacement.")
+                return
+        if ligne.strip().lower() == "journal":
+            self.console = [r["texte"] for r in CAM.journal_recu(self.c)[-CONSOLE:]]
+            return
         if self.fil:
             if self.b:
                 mots = ligne.split()
@@ -530,7 +546,7 @@ class Jeu:
             Q.horaire(c, nom, d["quart"])
         elif quoi == "purger":
             Q.purger(c, d["case"])
-            self._ecrire("La pièce est vide d'air. Le feu s'éteint faute de rien avoir à respirer.")
+            self._ecrire("Ordre de purge transmis. La manœuvre reste à exécuter au poste ; le local ne doit plus être occupé.")
         elif quoi == "laisser":
             Q.laisser(c, d["pile"], d.get("laisse", True))
         elif quoi == "aliter":
@@ -635,6 +651,8 @@ class Jeu:
             scene = vue_scene(self.a)
             plan = scene.pop("plan", None) or plan
             r["scene"] = scene
+        if self.vitrine in (None, "flotte", "chantier") and r["mode"] != "scene":
+            plan = CAM.plan_connu(self.c, plan)
         empreinte = str(hash(json.dumps(plan, sort_keys=True)))
         r["empreinte"] = empreinte
         if empreinte != connu:
@@ -667,8 +685,8 @@ class Jeu:
              "infirmerie": MB.vue_bord(c)["infirmerie"], "medical": MB.vue_bord(c), "postes": {**BR.vue(c), "exercices": EX.vue(c)}, "objets": self._objets(plan, vu), "cameras": self._cameras(vu, lieux), "officiers": [{"poste": p, "titre": C.POSTES[p]["nom"], "nom": n, "gens": len(Q.service(c, p))} for p, n in noms.items() if n in c.equipage], "besoins": self._besoins(), "elan": self._elan(),
              "bord3d": B3.vue(c, {n for n, vu_g in vu["gens"].items() if vu_g is None or n == c.capitaine["nom"]},
                               {tuple(p) for case in (*vu["cases"], *vu["formes"]) if (p := B3.case_volume(c, case)) is not None}),
-             "rapports_bord": {s: CAM.rapport_bord(c, s) for s in ("machines", "securite")},
-             "journal": [f"Jour {j} : {t}" for j, t in c.journal[-40:]], "choix": espace.choix()}
+             "rapports_bord": {s: CAM.rapport_bord(c, s) for s in CAM.SERVICES_RAPPORTS},
+             "journal": [f"{r['source']} · {r['date']:.0f} s : {r['texte']}" for r in CAM.journal_recu(c)[-40:]], "choix": espace.choix()}
         if m:
             r["mission"] = {"titre": m["contenu"]["titre"], "de": m["contenu"]["de"], "vers": m["contenu"]["vers"], "jours": m["jours"], "duree": m["duree"], "ordre": m["contenu"].get("ordre", ""),
                             "vol": dire_vol(m["plan"]), "phase": DT.dire_vol(c) or _phase(m["plan"], (m["jours"] + (q["minute"] / 1440 if voyage else 0)) / max(1, m["duree"])),
@@ -746,13 +764,19 @@ class Jeu:
             return None
         repos = [n for n in c.equipage if INF.malade(c, n)]
         return {"lieu": c.lieu, "jour": c.jour, "credits": c.credits, "actes": c.acte, "grade": c.grade["nom"],
-                "equipage": len(c.equipage) + 1, "repos": repos, "journal": [t for _, t in c.journal[-8:]]}
+                "equipage": len(c.equipage) + 1, "repos": repos, "journal": [r["texte"] for r in CAM.journal_recu(c)[-8:]]}
 
     def _objets(self, plan, vu):
-        """Le registre des rangements est sûr. Ce qui traîne, il faut l'avoir vu ; le feu, l'alarme le dit partout."""
+        """Piles vues ou comptées, distinctes de la vérité des stocks."""
         from chantier import bord3d as B3
-        o, air = OB.vue(self.c, plan), B3.autonomie_air(self.c)
-        return {**o, "air": None if air is None else int(air), "eau": EAU.vue(self.c), "piles": VI.selon_le_compte(self.c, [p for p in o["piles"] if p["id"] in vu["piles"]]), "vivres": VI.vue(self.c), "couches": EQ.regle(self.c), "feux": vu["feux"], "alarmes": vu["alarmes"]}
+        o = OB.vue(self.c, plan)
+        piles = CAM.piles_connues(self.c, plan, vu)
+        vivres = VI.vue(self.c)  # registre déclaré de l'intendance, pas diagnostic
+        return {"piles": piles, "tonnes": round(sum(p["kg"] for p in piles) / 1000, 3),
+                "jours": vivres["jours"], "litres": o["litres"], "charge": o["charge"],
+                "air": None, "eau": None, "vivres": vivres, "couches": EQ.regle(self.c),
+                "feux": vu["feux"], "alarmes": vu["alarmes"],
+                "couverture": "Dernières piles vues ou comptées ; inventaire partiel, daté."}
 
     def _cameras(self, vu, lieux):
         return {"cases": vu["cases"], "formes": vu["formes"], "chaleurs": vu["chaleurs"], "liste": [{**k, "lieu": f"Sur {k['porteur']}" if k["porteur"] else lieux.get(tuple(k["case"]), "Dans une porte")} for k in vu["cameras"]],
@@ -784,6 +808,7 @@ class Jeu:
             r.update(signes=[], case=vu.get("case"), trace=[], porte=None, vu=quand, repos=vu.get("repos", 0),
                      ordre=dire_ordre(vu["ordre"]) if vu.get("ordre") else None,
                      file=[dire_ordre(o) for o in vu.get("file", ())], en_chemin=[], moment=vu.get("moment"),
+                     taches=list(vu.get("taches", ())), quart=vu.get("quart"),
                      fait=(f"Hors de vue depuis {quand}. Dernière image : {(lieux or {}).get(tuple(vu['case']), 'une porte').lower()}" if connue else "Position et activité non observées."))
         return r
 
@@ -803,7 +828,7 @@ def _phase(p, f):
 
 def dire_ordre(o):
     x = tuple(o.get("case", ()))
-    return {"porte": f"manœuvrer la porte en {x}", "colmater": f"colmater en {x}", "aller": f"aller en {x}", "reparer": f"réparer en {x}", "bidouiller": f"bidouiller en {x}", "inspecter": f"inspecter en {x}", "tache": "faire : " + V.TACHES[o["tache"]]["nom"].lower() if o["quoi"] == "tache" else "",
+    return {"equipement": "équipement : " + o.get("action", ""), "consigne": "consigne : " + o.get("action", ""), "navigation": "régler la navigation", "purger": f"purger le compartiment en {x}", "porte": f"manœuvrer la porte en {x}", "colmater": f"colmater en {x}", "aller": f"aller en {x}", "reparer": f"réparer en {x}", "bidouiller": f"bidouiller en {x}", "inspecter": f"inspecter en {x}", "tache": "faire : " + V.TACHES[o["tache"]]["nom"].lower() if o["quoi"] == "tache" else "",
             "soigner": f"soigner {o.get('cible')}", "eteindre": "éteindre le feu", "poste": "gagner son poste de combat" + (f", {o['poste']}" if o.get("poste") else ""), "ranger": "ranger" + (f" en {x}" if x else " ce qui traîne"), "porter": f"porter {o.get('cible')}", "parler": f"parler à {o.get('cible')}", "etudier": "étudier", "repos": "se reposer"}[o["quoi"]].replace("(", "").replace(")", "")
 
 
