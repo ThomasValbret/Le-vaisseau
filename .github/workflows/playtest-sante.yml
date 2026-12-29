@@ -2,7 +2,18 @@ name: Playtests santé — campagnes longues
 on:
   push:
     branches: [thomas-codex-sante-integration]
-    paths: ['tests/playtest_sante.py', '.github/workflows/playtest-sante.yml']
+    paths:
+      - 'tests/playtest_sante.py'
+      - '.github/workflows/playtest-sante.yml'
+      - 'chantier/sante.py'
+      - 'chantier/immunologie.py'
+      - 'chantier/metabolisme.py'
+      - 'chantier/pharmacologie.py'
+      - 'chantier/medecine_bord.py'
+      - 'chantier/infirmerie.py'
+      - 'chantier/hygiene.py'
+      - 'chantier/quarts.py'
+      - 'chantier/sommeil.py'
   workflow_dispatch:
 permissions:
   contents: read

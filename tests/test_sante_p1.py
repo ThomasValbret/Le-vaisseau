@@ -226,3 +226,49 @@ class P1(unittest.TestCase):
         actes=MB.traiter(c,"A",800,True,True,soignant="M")
         self.assertIn("chirurgie programmee",actes)
         self.assertEqual(OB.nombre(c,"sang_a_pos"),1)
+
+    def test_metabolisme_sain_neutre(self):
+        c,p=self.bord()
+        S.avancer(c,30*1440)
+        self.assertFalse(M.actif(p))
+        self.assertFalse(M.symptomes(p))
+        self.assertTrue(all(v==1. for v in M.facteurs(p).values()))
+        self.assertFalse(p["decede"])
+
+    def test_desequilibre_hydrique_et_reprise(self):
+        c,p=self.bord();p["soif"]=2.
+        S.avancer(c,1440)
+        avant=p["charge_electrolytique"]
+        self.assertGreater(avant,0.)
+        S.abreuver(c,"A",1.)
+        self.assertEqual(p["soif"],0.)
+        S.avancer(c,1440)
+        self.assertLess(p["charge_electrolytique"],avant)
+        self.assertFalse(p["decede"])
+
+    def test_desequilibre_glycemique_persistant_sans_horloge(self):
+        c,p=self.bord();p["nutrition"]=200
+        S.avancer(c,1440)
+        avant=p["desequilibre_glycemique"]
+        self.assertLess(avant,0.)
+        # Rétablissement contrôlé des apports, puis intégration des mêmes minutes.
+        p["nutrition"]=1000
+        S.avancer(c,1440)
+        self.assertGreater(p["desequilibre_glycemique"],avant)
+        self.assertLess(p["desequilibre_glycemique"],0.)
+        self.assertFalse(p["decede"])
+
+    def test_diabete_ne_vaut_pas_hypoglycemie_de_jeune(self):
+        c,p=self.bord()
+        S.maladie(c,"A","diabete",800,0)
+        S.avancer(c,1440)
+        self.assertGreater(p["desequilibre_glycemique"],0.)
+        self.assertLess(M.facteurs(p)["conscience"],1.)
+        self.assertFalse(p["decede"])
+
+    def test_anemie_paleur_apres_recuperation_volume(self):
+        c,p=self.bord()
+        p["masse_erythrocytaire"]=.65
+        self.assertEqual(p["sang_ml"],p["sang_total_ml"])
+        self.assertTrue(S.signes(c,"A")["paleur"])
+        self.assertFalse(p["maladies"])

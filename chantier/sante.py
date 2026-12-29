@@ -933,7 +933,7 @@ def signes(c, nom):
         "douleur": _douleur(p),
         "plaies": plaies,
         "fievre": _inflammation(p) >= 200,
-        "paleur": _volume(p) < 750,
+        "paleur": _volume(p) < 750 or MET.transport(p)<.75,
         "essoufflement": p.get("o2_cellulaire", p["oxygenation"]) < 750,
         "mobilite": cap["mobilite"],
         "communication": cap["communication"],
@@ -1155,7 +1155,7 @@ def _minute(c, nom, p):
     # leur état de concentration dans leur fiche historique.
     if (p["lesions"] or p["infections"] or p.get("maladies") or p.get("soif",0)
         or p.get("o2_cellulaire",1000)<500 or PK.actif_metabolique(p.get("analgesie"))
-        or any(p.get(k,0) for k in ("charge_acide","charge_renale","charge_hepatique"))
+        or MET.actif(p) or p["nutrition"]<350
         or p.get("masse_erythrocytaire",1)<1):
         ctx=_effets_contexte(p)
         rein,foie=ctx["clairance_renale"],ctx["clairance_hepatique"]
@@ -1184,7 +1184,7 @@ def _stable(p):
     """Vrai pour un corps sain et au repos : une minute de plus n'y change rien."""
     milieu = p.get("environnement") or {}
     return (not PK.actif_metabolique(p.get("analgesie")) and p.get("masse_erythrocytaire",1)>=1
-            and not any(p.get(k,0)>1e-8 for k in ("charge_acide","charge_renale","charge_hepatique"))
+            and not MET.actif(p) and p["nutrition"]>=350
             and p["sang_ml"]>=p["sang_total_ml"] and not (p["lesions"] or p["infections"] or p.get("expositions") or p.get("neurologiques") or p.get("maladies") or p.get("supports"))
             and p["apport_o2"] == p["oxygenation"] == p.get("o2_cellulaire", p["oxygenation"]) == ECHELLE
             and not p["anoxie_minutes"] and not p["choc_minutes"] and not p.get("stress", 0)
@@ -2049,6 +2049,7 @@ def _effets_contexte(p):
             ctx[cle] *= facteur
     for effets in (MET.facteurs(p),PK.effets(p)):
         for cle,facteur in effets.items():ctx[cle]*=facteur
+    for signe,niveau in MET.symptomes(p).items():_signe(ctx,signe,niveau)
     if p["lesions"]:
         ctx["clairance_renale"]*=(_fonction_partie(p,"rein_gauche")+_fonction_partie(p,"rein_droit"))/2000
         ctx["clairance_hepatique"]*=_fonction_partie(p,"foie")/1000

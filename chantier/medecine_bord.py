@@ -706,7 +706,9 @@ def demander_bilan_organes(c,nom,observation):
             "indices":{"rein":round(1000*ctx["clairance_renale"]),
                        "foie":round(1000*ctx["clairance_hepatique"]),
                        "globules":round(1000*p.get("masse_erythrocytaire",p["sang_ml"]/p["sang_total_ml"])),
-                       "charge_acide":round(1000*p.get("charge_acide",0.))}}
+                       "charge_acide":round(1000*p.get("charge_acide",0.)),
+                       "desequilibre_electrolytique":round(1000*p.get("charge_electrolytique",0.)),
+                       "desequilibre_glycemique":round(1000*p.get("desequilibre_glycemique",0.))}}
     return uid
 
 def resultats_labo(p):
