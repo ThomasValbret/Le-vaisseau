@@ -72,6 +72,7 @@ HEURES_QUAI = 8      # par personne et par jour de chantier
 HEURES_ROUTE = 3     # temps libre en route, pour étudier
 PAR_TACHE = 2        # deux personnes au plus sur une tuile
 SAUVEGARDE = 10
+SAUVEGARDE_ACTIVE = 11  # un ancien lecteur doit refuser, jamais perdre le calcul en silence
 
 
 PRIX_ERGOLS = 1.0   # crédits par tonne de gaz
@@ -1649,18 +1650,29 @@ class Carriere:
     CHAMPS = ("graine", "jour", "lieu", "credits", "service", "relations", "stock", "poses", "equipage", "contrats", "vecus", "prochain_champ", "monde", "societe", "vie", "perso", "postes", "recrues",
               "travaux", "drapeaux", "modele", "propriete", "quais", "echelon", "eclats", "contacts", "quetes", "choisie", "vol", "reglages", "garant", "capitaine", "anciens", "allegeance", "griefs", "arrieres", "dus", "dette", "promu", "acte", "courriers", "reportee", "mission", "quai", "journal")
 
-    def exporter(self):
+    def exporter(self, *, avec_activite=True):
+        """État sauvegardable ; les lecteurs techniques peuvent omettre le calcul.
+
+        Les vues de catalogue ne sont pas des sauvegardes. Elles n'ont pas à
+        parcourir un calcul en cours, notamment au milieu d'un pas physique.
+        """
         d = {k: getattr(self, k) for k in self.CHAMPS}
         sauve = json.loads(json.dumps({"version": SAUVEGARDE, "vaisseau": self.vaisseau.exporter(), "savoir": S.exporter(self.bord), **d}))
         bord = B3.exporter(self)
         if bord:
             sauve["bord3d"] = json.loads(json.dumps(bord))
+        if avec_activite and (activite := getattr(self, "activite_spatiale", None)):
+            from vaisseau.persistance_spatiale import exporter
+            sauve["activite_spatiale"] = exporter(self, activite)
+            sauve["version"] = SAUVEGARDE_ACTIVE
         return sauve
 
     @classmethod
     def importer(cls, d):
-        if d.get("version") != SAUVEGARDE:
+        if d.get("version") not in (SAUVEGARDE, SAUVEGARDE_ACTIVE):
             raise Interdit("Cette sauvegarde vient d'une autre version.")
+        if (d["version"] == SAUVEGARDE_ACTIVE) != ("activite_spatiale" in d):
+            raise Interdit("Le format de sauvegarde et son interaction active ne correspondent pas.")
         p = cls(d["graine"])
         d = json.loads(json.dumps(d))
         for k in cls.CHAMPS:
@@ -1675,4 +1687,7 @@ class Carriere:
         ANC.remettre_en_place(p)
         from . import registre_spatial as RS
         RS.projectiles(p)  # une seule collection, y compris les anciennes sauvegardes
+        if "activite_spatiale" in d:
+            from vaisseau.persistance_spatiale import importer
+            p.activite_spatiale = importer(p, d["activite_spatiale"])
         return p

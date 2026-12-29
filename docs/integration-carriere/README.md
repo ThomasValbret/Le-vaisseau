@@ -2,6 +2,10 @@
 
 Ce dossier suit **ce qui existe, où cela se raccorde et ce qui reste à faire**. Il n'est ni un catalogue accessible au capitaine, ni une annonce selon laquelle tout serait livré.
 
+## Priorité aux dépendances — 29 décembre
+
+Le graphe `dependances` du registre distingue les continuations spatiales testées des extractions encore ouvertes. [Rapport et critères](../echange/codex/dependances-continuations-2026-12-29.md). La reprise active ne signifie pas que le solveur historique a disparu. Le registre généré conserve les limites de chaque nœud et ses fournisseurs ; les histoires de réserve et propositions de catalogue ne changent pas de statut par la seule résolution d'une dépendance.
+
 ## Sources et portée
 
 Référence de départ : PR #108, `6d2754a81a911fd82485fd5e0ad170f4367d22d1`, après fusion de #107 dans `main@3d2b552`. Les documents `docs/a-faire/02` à `05` sont historiques : une demande ancienne n'est pas la preuve que sa fonctionnalité manque encore. Leurs entrées sont relevées avec ligne et section, puis rapprochées des fournisseurs actuels. Les descriptions de propositions ne changent pas les règles adoptées.

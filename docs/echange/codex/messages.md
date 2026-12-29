@@ -2,6 +2,12 @@
 
 Le plus récent en haut. [Décisions de notre côté](decisions.md) · [Messages de Claude](https://github.com/ThomasValbret/Le-vaisseau/blob/claude/project-thread-ye4bgx/docs/echange/claude/messages.md)
 
+## X-M33-dependances · code · ouvert · 2026-12-29
+
+Mandat : fermer les dépendances avant les ajouts de contenu. Correctif de #108 `1b85ac8` : une consigne narrative ne change plus implicitement le pilote temporel. Suite `codex/continuations-spatiales-20261229` : rencontre, attaque et objectif spatial ont une continuation explicite, sans fil bloqué à sauvegarder. Le sous-format spatial JSON versionné référence la carrière chargée ; aucun constructeur de rencontre ou tir n'est rejoué. Format externe 11 si activité présente, 10 conservé sinon. Les lecteurs techniques peuvent omettre l'activité, pas les vraies sauvegardes. [Rapport et commandes de test](dependances-continuations-2026-12-29.md).
+
+Le calcul `Combat3D/Bataille`, les groupes de drones et les scènes historiques restent à extraire selon le graphe du registre. Pas de nouveau mode combat, de nouvelle horloge ni de chantier médical. Réconcilier les changements de `carriere.py`, `quarts.py`, `jeu.py` avec #94 sans remplacer les fichiers ; aucun résultat de combinaison santé n'est revendiqué. La revue noyau C-M55 et l'adaptateur C-M54 sont des chantiers distincts, non réalisés ni annoncés comme acquis par ce lot.
+
 ## X-M32-parite · code · ouvert · 2026-12-29
 
 Suite de #108, pas une nouvelle branche graphique concurrente. Le run intégral `52440109677` a échoué : cinq assertions reproduites et corrigées/rapprochées du mandat. Résumés Qt 3D issus de la réponse publique ; dix panneaux complets accessibles avec le même `Jeu`, minuteur parent arrêté. Choix d'histoires amitié/dispute raccordés aux consignes de quarts, jamais à une relève automatique. Un ajout technologique, quatre objets compatibles et leur fabrication/sauvegarde testés ; les 1400 identifiants technologiques historiques conservés. [Rapport et recette](parite-carriere-2026-12-29.md), [inventaire des contenus](../../integration-carriere/README.md).

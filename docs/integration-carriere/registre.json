@@ -154,9 +154,10 @@
         "chantier/carriere.py",
         "chantier/quarts.py"
       ],
-      "limite": "Une décision émet une consigne ; absence de réception clairement rapportée.",
+      "limite": "Consigne transmise dans les quarts actifs ; en parcours historique, intention sauvegardée sans activer implicitement un autre pilote temporel. Consommation une fois à la prise de service explicite ; postes protégés conservés.",
       "tests": [
-        "tests/test_parite_carriere.py"
+        "tests/test_parite_carriere.py",
+        "tests/test_dependances_carriere.py"
       ]
     },
     {
@@ -218,8 +219,10 @@
         "vaisseau/escadrille.py",
         "vaisseau/jeu.py"
       ],
-      "limite": "Réalité matérielle à l’atelier ; autonomie complète hors calcul historique encore à extraire.",
-      "tests": []
+      "limite": "Drones construits conservés en reprise active, groupes et index reconstruits sans adresse mémoire. Leur pilotage dépend encore du solveur rapproché : autonomie mondiale non clôturée.",
+      "tests": [
+        "tests/test_continuations_spatiales.py"
+      ]
     },
     {
       "id": "projectiles",
@@ -250,10 +253,15 @@
       "statut": "partiel",
       "sources": [
         "chantier/carriere.py",
-        "vaisseau/jeu.py"
+        "vaisseau/jeu.py",
+        "vaisseau/persistance_spatiale.py",
+        "vaisseau/continuations.py"
       ],
-      "limite": "Sauvegarde en scène active et ancienne boucle de fil restent à reprendre.",
-      "tests": []
+      "limite": "Reprise active des rencontres spatiales, attaques et objectifs déclarés, sans rejouer leurs suites. Les dialogues/abordages/exercices historiques bloquants restent explicitement non sauvegardables.",
+      "tests": [
+        "tests/test_continuations_spatiales.py",
+        "tests/test_continuations_spatiales_qt.py"
+      ]
     },
     {
       "id": "sante",
@@ -402,5 +410,210 @@
     ],
     "adaptations": "Seulement champs consommés, prérequis existants, effets réduits ; pas de sonar dans le vide, bouclier gravitationnel, niveau de leurre inconnu ni procédure médicale.",
     "restant": "Les autres propositions de PR100 ne sont pas approuvées ni intégrées par cet inventaire."
-  }
+  },
+  "dependances": [
+    {
+      "id": "D0",
+      "nom": "Continuité du parcours historique et des consignes narratives",
+      "depend_de": [],
+      "statut": "raccord_teste",
+      "critere": "Une décision de quart ne change pas le pilote temporel ; export/import identique et transmission différée une fois après activation explicite.",
+      "sources": [
+        "chantier/vie.py",
+        "chantier/quarts.py"
+      ],
+      "tests": [
+        "tests/test_dependances_carriere.py",
+        "tests/test_chantier.py"
+      ],
+      "limite": "Critère circonscrit aux consignes narratives, pas une certification générale de toutes les transitions."
+    },
+    {
+      "id": "D1",
+      "nom": "Continuations spatiales explicites et sauvegarde active",
+      "depend_de": [
+        "D0"
+      ],
+      "statut": "raccord_teste",
+      "critere": "Rencontre, attaque et objectif spatial reprennent sans création d’acteur, nouvelle date, nouveau tir ou double application de leur suite.",
+      "sources": [
+        "vaisseau/continuations.py",
+        "vaisseau/persistance_spatiale.py",
+        "vaisseau/jeu.py"
+      ],
+      "tests": [
+        "tests/test_continuations_spatiales.py",
+        "tests/test_continuations_spatiales_qt.py"
+      ],
+      "limite": "Trois parcours déclarés seulement ; le solveur historique reste présent. Les fils d’abordage, de dialogue et d’exercice ne sont pas sérialisés."
+    },
+    {
+      "id": "D2",
+      "nom": "Extraire les états encore privés du solveur rapproché",
+      "depend_de": [
+        "D1"
+      ],
+      "statut": "partiel",
+      "critere": "Armes, groupes, missions de drones et pistes ont un fournisseur mondial unique ; aucun objet ne dépend du pointeur Jeu.b.",
+      "sources": [
+        "vaisseau/espace.py",
+        "vaisseau/escadrille.py",
+        "chantier/registre_spatial.py"
+      ],
+      "tests": [
+        "tests/test_registre_spatial.py"
+      ],
+      "limite": "Les trajectoires/projectiles ancrés sont déjà communs ; l’instantané de D1 conserve encore les caches et états historiques non extraits, sans les déclarer mondialisés."
+    },
+    {
+      "id": "D3",
+      "nom": "Pilotage autonome des drones hors calcul rapproché",
+      "depend_de": [
+        "D2"
+      ],
+      "statut": "reserve",
+      "critere": "Une mission de drone continue hors hostilités, conserve ressources/ordre/propriétaire et survit à la perte de contact ainsi qu’à une reprise.",
+      "sources": [
+        "vaisseau/escadrille.py",
+        "chantier/registre_spatial.py"
+      ],
+      "tests": [],
+      "limite": "Pas de pilote mondial ajouté dans ce lot ; aucun rappel obligatoire transformé en prétendue autonomie."
+    },
+    {
+      "id": "D4",
+      "nom": "Engagements entre tiers indépendants du joueur",
+      "depend_de": [
+        "D2",
+        "D3"
+      ],
+      "statut": "reserve",
+      "critere": "Deux tiers peuvent tirer, subir et cesser indépendamment des vues et du capitaine, avec effets mondiaux persistants.",
+      "sources": [
+        "chantier/registre_spatial.py",
+        "chantier/projectiles.py"
+      ],
+      "tests": [],
+      "limite": "Existence des projectiles entre tiers ne certifie pas tous leurs décideurs ni leur chaîne de détection."
+    },
+    {
+      "id": "D5",
+      "nom": "Remplacer les dialogues et abordages bloquants",
+      "depend_de": [
+        "D1"
+      ],
+      "statut": "reserve",
+      "critere": "Chaque séquence restante dispose d’un état déclaratif, d’une reprise et de conséquences appliquées une fois.",
+      "sources": [
+        "vaisseau/approche.py",
+        "vaisseau/assaut.py",
+        "vaisseau/abordage.py"
+      ],
+      "tests": [],
+      "limite": "Les anciennes piles de fils restent refusées à la sauvegarde, sans effacer le fichier antérieur."
+    },
+    {
+      "id": "K0",
+      "nom": "Historique durable des faits, traces et versions de témoignage",
+      "depend_de": [
+        "D0"
+      ],
+      "statut": "partiel",
+      "critere": "Fait, observation, rapport reçu et croyance restent distingués et datés ; la lecture ne réécrit ni le passé ni ce que sait le capitaine.",
+      "sources": [
+        "chantier/cameras.py",
+        "chantier/fautes.py",
+        "chantier/occasions.py"
+      ],
+      "tests": [
+        "tests/test_capitaine_situe.py",
+        "tests/test_interface_commandement.py"
+      ],
+      "limite": "Rapports reçus et pièces historiques existent ; pas encore un journal exhaustif des versions et de toutes les traces."
+    },
+    {
+      "id": "K1",
+      "nom": "Mensonges issus de mobiles et occasions avec trace découvrable",
+      "depend_de": [
+        "K0"
+      ],
+      "statut": "reserve",
+      "critere": "Chaque mensonge jouable vient d’un acteur et d’une occasion ; au moins une vérification accessible peut en éprouver le contenu.",
+      "sources": [
+        "chantier/occasions.py",
+        "chantier/fautes.py"
+      ],
+      "tests": [],
+      "limite": "Ne pas convertir un tirage arbitraire ou un trait caché en aveu automatique."
+    },
+    {
+      "id": "K2",
+      "nom": "Confrontation des témoignages reçus",
+      "depend_de": [
+        "K0"
+      ],
+      "statut": "reserve",
+      "critere": "Comparer des affirmations compatibles en sujet/date ; convoquer ou joindre les auteurs, sans détecteur universel de vérité.",
+      "sources": [
+        "chantier/quarts.py",
+        "chantier/cameras.py"
+      ],
+      "tests": [],
+      "limite": "Les entretiens existent ; pas encore de confrontation générique des pièces."
+    },
+    {
+      "id": "K3",
+      "nom": "Épilogue vérité et croyance",
+      "depend_de": [
+        "K0",
+        "K1",
+        "K2"
+      ],
+      "statut": "reserve",
+      "critere": "En fin de partie choisie, confronter faits enregistrés et croyances de l’époque, sans rétroprojection de vérité pendant la partie.",
+      "sources": [
+        "chantier/carriere.py"
+      ],
+      "tests": [],
+      "limite": "Pas d’épilogue omniscient consultable pendant une carrière en cours."
+    },
+    {
+      "id": "C1",
+      "nom": "Reprise sélective des catalogues restants",
+      "depend_de": [
+        "D0"
+      ],
+      "statut": "partiel",
+      "critere": "Chaque technologie reste additive ; chaque objet a catégorie, acquisition, consommation et fournisseur physique testés hors engagement.",
+      "sources": [
+        "docs/integration-carriere/propositions-100.json",
+        "objets/catalogue.py",
+        "technologies/catalogue.py"
+      ],
+      "tests": [
+        "tests/test_inventaire_carriere.py",
+        "tests/test_parite_carriere.py"
+      ],
+      "limite": "Les objets dépendant d’états privés de D2 attendent D2 ; ne pas bloquer les autres catégories déjà compatibles, ni fusionner #100 en bloc."
+    },
+    {
+      "id": "R1",
+      "nom": "Récits de réserve raccordés progressivement",
+      "depend_de": [
+        "D0"
+      ],
+      "statut": "partiel",
+      "critere": "Chaque récit a une cause réelle, des acteurs présents, des choix transmis et des conséquences persistantes testées.",
+      "sources": [
+        "docs/a-faire/05-idees.md",
+        "chantier/vie.py",
+        "chantier/missions.py"
+      ],
+      "tests": [
+        "tests/test_parite_carriere.py",
+        "tests/test_dependances_carriere.py"
+      ],
+      "limite": "Les intrigues de faux témoignages dépendent aussi de K0/K1/K2 ; les scènes spatiales de D2/D3/D4 selon leur besoin. La réserve n’est pas déclarée livrée."
+    }
+  ]
 }

@@ -48,5 +48,31 @@ class Inventaire(unittest.TestCase):
     def test_document_genere_correspond_au_code(self):
         self.assertEqual(I.markdown(self.d),(I.REGISTRE.parent/'inventaire.md').read_text(encoding='utf-8'))
 
+    def test_dependances_sans_cycle_et_references_existantes(self):
+        dep = {x['id']: x for x in self.d['dependances']}
+        self.assertEqual(len(dep), len(self.d['dependances']))
+        termine, pile = set(), set()
+        def visiter(k):
+            self.assertIn(k, dep)
+            self.assertNotIn(k, pile, 'cycle de dépendance')
+            if k in termine: return
+            pile.add(k)
+            for parent in dep[k]['depend_de']: visiter(parent)
+            pile.remove(k); termine.add(k)
+        for k in dep: visiter(k)
+        self.assertEqual(termine, set(dep))
+
+    def test_dependance_testee_n_est_pas_une_cloture_sans_critere(self):
+        for d in self.d['dependances']:
+            self.assertTrue(d['critere'] and d['limite'])
+            for chemin in d['sources'] + d['tests']:
+                self.assertTrue((I.RACINE / chemin).is_file(), chemin)
+            if d['statut'] == 'raccord_teste': self.assertTrue(d['tests'])
+
+    def test_grands_chantiers_non_declares_termines_par_la_sauvegarde(self):
+        dep = {x['id']: x for x in self.d['dependances']}
+        for k in ('D2', 'D3', 'D4', 'D5', 'K0', 'K1', 'K2', 'K3', 'C1', 'R1'):
+            self.assertIn(dep[k]['statut'], ('partiel', 'reserve'))
+
 if __name__=='__main__':
     unittest.main()

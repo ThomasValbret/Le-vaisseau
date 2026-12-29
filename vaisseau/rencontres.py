@@ -113,7 +113,7 @@ def _inconnu(c):
 
 
 def _montrer(c, coque):
-    return dictionnaire(c.societe, c.bord.monde, coque, D.etape(connues(c.exporter())))
+    return dictionnaire(c.societe, c.bord.monde, coque, D.etape(connues(c.exporter(avec_activite=False))))
 
 
 def montrer(c, id_):

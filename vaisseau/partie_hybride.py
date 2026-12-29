@@ -58,6 +58,10 @@ class PartieHybride:
         self.banc_seul = False
         if jeu is not None:
             self.raccorder(jeu)
+        elif getattr(self.c, "activite_spatiale", None):
+            # Une carrière reprise en vol ne doit pas revenir à Q.avancer
+            # seul et abandonner son calcul déjà enregistré.
+            self.raccorder()
 
     def raccorder(self, jeu=None):
         """Une façade native adopte le contrôleur existant. Les façades internes
@@ -635,7 +639,7 @@ class PartieHybride:
         return r
 
     def catalogue_drones(self):
-        export = self.c.exporter()
+        export = self.c.exporter(avec_activite=False)
         sues = espace.connues(export)
         r = []
         for k in montables(sues):
@@ -649,7 +653,7 @@ class PartieHybride:
         q = self.c.vie["quarts"]
         atelier = {"plans": {}, "drones": []} | q.get("atelier", {})
         drones = list(atelier["drones"])
-        export = self.c.exporter()
+        export = self.c.exporter(avec_activite=False)
         pris = sum(escadrille.places(Plan.importer(x)) for x in drones)
         if pris + escadrille.places(plan) > escadrille.places_du_bord(export):
             raise ValueError("Il n'y a pas assez de place dans les hangars.")
@@ -666,7 +670,7 @@ class PartieHybride:
         return neuf
 
     def construire_drone(self, k, nom, technicien):
-        sues = espace.connues(self.c.exporter())
+        sues = espace.connues(self.c.exporter(avec_activite=False))
         if k not in montables(sues):
             raise ValueError("Ce modèle n'est pas constructible avec les technologies connues.")
         return self._poser_drone(plan_modele(k, sues), nom)
