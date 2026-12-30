@@ -246,6 +246,9 @@ def avancer_projectiles(c, avant):
         if p["mode"] == "leurre":
             from . import leurres as L
             L.avancer(c, p, fin)
+        elif p['mode'] == 'ecran_leurres':
+            from . import contre_mesures as CM
+            CM.expirer(c, p, fin)
         elif p['mode'] == 'tir_direct':
             from . import tirs_directs as TD
             TD.avancer(c, p, fin, avant)
