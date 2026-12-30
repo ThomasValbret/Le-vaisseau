@@ -15,6 +15,7 @@ from math import atan2, ceil, cos, degrees, exp, hypot, radians, sin, sqrt
 from chantier import liaisons as CO
 from chantier import munitions as MU
 from chantier.echeances_armes import RECHARGE_TUBE
+from chantier import cadences_defense as CD
 from chantier.salves import (Salve, croisement, besoin, plans, bon_moment, trop_pres,
                              REGIMES, RAYON, LARGAGE, ATTENTE, DEROBE, VOLS)
 from chantier.contenu import TUILES
@@ -61,7 +62,7 @@ FROID_VU = 5000          # km : là où l'autre peut remarquer un missile étein
 GARDE = 60               # secondes pendant lesquelles un ordre forcé du capitaine prime sur le pupitre
 
 EMPLOIS = {"attaque": "sur lui", "defense": "contre les missiles", "cesse": "cesse le feu"}
-CONTRE = {"portee": 8000, "vitesse": 8, "cadence": 8}      # contre-missiles
+CONTRE = {"portee": 8000, "vitesse": 8, "cadence": CD.CONTRE_BORD}      # contre-missiles
 CAPS = {
     "ecart": {"nom": "ouvrir la distance", "texte": "pousser en travers pour passer plus loin de lui"},
     "approche": {"nom": "resserrer", "texte": "pousser en travers pour passer au plus près"},
@@ -1057,8 +1058,24 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         return d <= max(s.eclate, hypot(vx, vy)) or (d > avant and not s.allumee() and dx * vx + dy * vy > 0)
 
     # --- Défense, des deux côtés ---------------------------------------------------------------------------------
+    def _actualiser_defense(self):
+        """Banc autonome : ses échéances sont locales."""
+
+    def _echeance_defense(self, genre, fin):
+        if genre == "contre":
+            self.pret_contre = fin
+        else:
+            self.pret_proche = fin
+
+    def _actualiser_defense_lui(self):
+        """Banc autonome : les dates adverses sont locales."""
+
+    def _echeance_defense_lui(self, fin):
+        self.pret_lui = fin
+
     def _defendre(self):
         self._actualiser_munitions()
+        self._actualiser_defense()
         t = self.instant
         if not hasattr(self.contres, "intercepter"):  # banc historique non ancré
             for c in [c for c in self.contres if c[0] <= t]:
@@ -1084,12 +1101,12 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
                         self._stocks_reels()  # le lanceur du registre a déjà débité
                     else:
                         self._debiter_munitions("antimissiles", n)
-                    self.pret_contre = t + CONTRE["cadence"]
+                    self._echeance_defense("contre", t + CD.CONTRE_BORD)
                     break
         if menaces and self.rapprochee and self.pret_proche <= t and menaces[0][0] < 2000:
             for i in range(self.rapprochee):
                 self._abattre(menaces[0][1], min(800, 250 + aise // 3) * self.pointage // ECHELLE, "proche", i)
-            self.pret_proche = t + 4
+            self._echeance_defense("proche", t + CD.PROCHE_BORD)
         if menaces and t % 20 == 0:
             self._drones_interceptent([s for _, s in menaces])
         # Eux, avec les mêmes règles : chacun tire sur ce qui passe à sa portée, même destiné à un autre.
@@ -1098,6 +1115,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
                 self._se_defendre()
 
     def _se_defendre(self):
+        self._actualiser_defense_lui()
         t = self.instant
         for d, s in sorted(((s.distance(self.eux), s) for s in self._salves_a_arreter()), key=lambda e: e[0]):
             if self.pret_lui <= t and d < CONTRE["portee"] and hasattr(self.contres, "disponible"):
@@ -1108,7 +1126,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
                 if n > 0:
                     self._lancer_contres(s, "nous" if self._a.camp == NOUS else "ennemi", n, 480 * (1500 - self.sourd) // 1500 * self._de_face(s), self.eux)
                     self.f["contre"] -= n
-                    self.pret_lui = t + CONTRE["cadence"] * 2
+                    self._echeance_defense_lui(t + CD.CONTRE_TIERS)
             if d < 1500 and t % 5 == 0:
                 for i in range(self.f["rapprochee"]):
                     self._abattre(s, 400 * self._de_face(s), "proche", i)

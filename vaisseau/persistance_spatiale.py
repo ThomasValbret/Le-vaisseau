@@ -233,6 +233,7 @@ def importer(c, d):
             b._echeances_communes = True
         b._actualiser_echeances()
         b._reprendre_montures()
+        b._reprendre_defense()
         return {'calcul': b, 'suite': deepcopy(d['suite'])}
     except (KeyError, TypeError, ValueError, AttributeError, IndexError, RecursionError) as e:
         raise Interdit(f'Sauvegarde spatiale invalide : {e}.') from e

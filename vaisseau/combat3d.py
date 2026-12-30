@@ -27,6 +27,7 @@ from chantier import machines as M
 from chantier import munitions as MU
 from chantier import echeances_armes as EA
 from chantier import tourelles as TU
+from chantier import cadences_defense as CD
 from chantier import pieces as PI
 from chantier import propulsions as PR
 from chantier import sante as SANTE
@@ -170,6 +171,7 @@ class Combat3D(Bataille):
         if carriere is not None:
             self._montures_communes = True
             self._reprendre_montures_tiers()
+            self._reprendre_defense()
         # Chaque appareil tient à la machine qui le porte : touchée, elle emporte le sien.
         capteurs=[m.uid for m in s.machines.values() if CAP.porte(m.fiche,"detection",m.objet.type,("capteur",))]
         self.ids_capteurs=[capteurs[x["id"]%len(capteurs)] if capteurs else None for x in self.appareils]
@@ -624,6 +626,48 @@ class Combat3D(Bataille):
         tubes = EA.supports(self.carriere.c)
         EA.inscrire([tubes[i] for i in indices], self.instant + self.recharge)
         self._actualiser_echeances()
+
+    def _reprendre_defense(self):
+        """Une ancienne sauvegarde active peut encore porter les dates privées."""
+        c = self.carriere.c
+        if not getattr(self, "_defense_commune", False):
+            CD.inscrire(c, "contre", self.pret_contre)
+            CD.inscrire(c, "proche", self.pret_proche)
+            for a in self.batiments:
+                with self._sur(a):
+                    q = self._coque_montures()
+                    if q is not None:
+                        CD.inscrire(c, "contre", self.pret_lui, q)
+            self._defense_commune = True
+        self._actualiser_defense()
+        for a in self.batiments:
+            with self._sur(a):
+                self._actualiser_defense_lui()
+
+    def _actualiser_defense(self):
+        if self._munitions_canoniques:
+            c = self.carriere.c
+            self.pret_contre = CD.lire(c, "contre")
+            self.pret_proche = CD.lire(c, "proche")
+
+    def _echeance_defense(self, genre, fin):
+        if not self._munitions_canoniques:
+            return super()._echeance_defense(genre, fin)
+        CD.inscrire(self.carriere.c, genre, fin)
+        self._actualiser_defense()
+
+    def _actualiser_defense_lui(self):
+        if self._munitions_canoniques:
+            q = self._coque_montures()
+            if q is not None:
+                self.pret_lui = CD.lire(self.carriere.c, "contre", q)
+
+    def _echeance_defense_lui(self, fin):
+        q = self._coque_montures() if self._munitions_canoniques else None
+        if q is None:
+            return super()._echeance_defense_lui(fin)
+        CD.inscrire(self.carriere.c, "contre", fin, q)
+        self._actualiser_defense_lui()
 
     def _reprendre_montures(self):
         """Migration des instantanés anciens, jamais un retour à zéro des dates."""

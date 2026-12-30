@@ -7,7 +7,7 @@ rayon de collision sont un modèle réduit, pas une simulation de fragmentation.
 from copy import deepcopy
 from math import acos, cos, isfinite, pi, sin, sqrt
 
-from . import horloge as H, registre_spatial as RS
+from . import horloge as H, registre_spatial as RS, cadences_defense as CD
 from .histoire import tirage
 from .salves import acceleration_etages
 from .spatial3d import add, sub, mul, dot, cross, unit, norme, ZERO
@@ -88,6 +88,9 @@ def lancer(c, origine, cible, piste, nombre, efficacite, discrimination, *, sues
     magasin, valeurs, disponible = _magasin(c, origine)
     if nombre > disponible:
         raise ValueError("Le lanceur n'a plus assez de contre-missiles.")
+    coque = None if origine == "bord" else magasin
+    if not CD.prete(c, "contre", coque):
+        raise ValueError("La batterie de contre-missiles se recharge.")
     spec = realiser(sues)
     p, v = source
     d = sub(observee["p"], p)
@@ -99,6 +102,7 @@ def lancer(c, origine, cible, piste, nombre, efficacite, discrimination, *, sues
         MU.debiter(c, "antimissiles", nombre)
     else:
         magasin["munitions"] = {**valeurs, **magasin.get("munitions", {}), "antimissiles": disponible - nombre}
+    CD.inscrire(c, "contre", fin + (CD.CONTRE_BORD if coque is None else CD.CONTRE_TIERS), coque)
     for _ in range(nombre):
         f = {"id": RS.identifiant(c, "contre-"), "mode": "contre", "proprietaire": origine,
              "cible": cible, "p": list(p), "v": list(v), "instant": fin, "naissance": fin,
