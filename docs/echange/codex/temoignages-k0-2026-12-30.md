@@ -16,3 +16,15 @@ Les changements sont techniques, pas de nouveau choix de gameplay. Aucune signat
 ## Frontières et validation
 Le raccord de cameras.py et du contrôleur doit constituer un commit distinct et être relu avec l'intégrateur spatial. Aucun changement de quarts, santé, sauvegarde, spatial ou registre commun. Ne pas déclarer K0 clos sur les tests isolés. K1/K2/K3 et histoires de réserve non livrés.
 Le clonage réseau local est indisponible (DNS) ; tests du socle à exécuter sur copie vérifiée ou CI, recette carrière sur CI exacte. Aucun test non exécuté ne vaut réussite.
+
+## Raccords du premier lot (commits distincts)
+- fautes.py : commission, divulgation, aveu, jugement, étouffement historisés sans changer l'effet métier ni rendre les anciennes preuves disponibles. La représentation scalaire de la preuve et l'attribution historique des témoins ne sont pas validées comme traces matérielles pour K1.
+- cameras.py : au terme de l'entretien, la version complète du rapport est conservée ; le dernier rapport reste le cache compatible du fournisseur. Les notices ne sont plus supprimées à la 401e ; la lecture habituelle reste bornée aux 400 dernières notices du destinataire.
+- Jeu._ligne : commande archives, archives journal [page], archives machines|securite|navigation|intendance [version]. Une version expose ses observations et mesures reçues, avec leur date, sans acquisition ni révélation de la vérité.
+- Pas de modification de la réception des ordres par quarts.py. Le raccord de cameras.py et jeu.py est à coordonner avec la session d'intégration avant fusion.
+
+## Recette
+python -m unittest -v tests.test_temoignages tests.test_interface_commandement
+
+Les cas isolés vérifient dates, versions, mutation du cache, confidentialité, succession, reprise JSON. Les cas carrière vérifient un vrai rapport de navigation, la consultation terminal, la reprise par Carriere, le canal refusé et l'accès aux notices anciennes ; le test de faute vérifie l'étouffement dans le fournisseur réel.
+À ce stade, tests écrits, non exécutés localement. CI à relever sur la tête exacte de la PR. Aucun statut livré pour l'ensemble du mandat K0 : raccords de dépêches, confidences/dossiers personnels, historique du monde et traces physiques restent ouverts. La confidentialité médicale existante n'est pas modifiée.

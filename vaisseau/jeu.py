@@ -289,6 +289,20 @@ class Jeu:
         if ligne.strip().lower() == "journal":
             self.console = [r["texte"] for r in CAM.journal_recu(self.c)[-CONSOLE:]]
             return
+        if mots[:1] == ["archives"]:
+            from chantier import temoignages as TEM
+            if len(mots) == 1:
+                self.console = ["archives journal [page] — notices reçues",
+                                "archives SERVICE [version] — rapports reçus",
+                                "Services : " + ", ".join(CAM.SERVICES_RAPPORTS)]
+                return
+            if len(mots) > 3 or mots[1] not in ("journal", *CAM.SERVICES_RAPPORTS):
+                raise Interdit("Tapez archives pour les formes de consultation.")
+            try:
+                self.console = TEM.archives(self.c, mots[1], int(mots[2]) if len(mots) == 3 else None)
+            except ValueError as e:
+                raise Interdit(str(e)) from None
+            return
         if self.b:
             mots = ligne.split()
             if mots[:1] == ["branlebas"]:

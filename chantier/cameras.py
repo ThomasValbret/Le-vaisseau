@@ -420,10 +420,12 @@ def transmettre_rapport(c, nom, service):
         raise Interdit("Cette personne n'est pas en état de rendre un compte rendu.")
     observer_bord(c, nom)
     donnees = deepcopy(list(c.vie.get("observations_bord", {}).get(nom, {}).values()))
-    rapport = {"capitaine": c.capitaine["nom"], "auteur": nom, "date": HOR.instant(c),
+    rapport = {"capitaine": c.capitaine["nom"], "auteur": nom, "date": HOR.instant_du_pas(c),
                "canal": "de vive voix", "observations": donnees}
-    c.vie.setdefault("rapports_bord", {})[service] = rapport
     rapport["mesures"] = deepcopy(c.vie.get("mesures_bord", {}).get(nom, {}).get(service, {}))
+    from . import temoignages as TEM
+    TEM.recevoir_rapport(c, service, rapport)
+    c.vie.setdefault("rapports_bord", {})[service] = rapport
     texte = f"{nom} vous remet son compte rendu : {len(donnees)} emplacements observés, pas une inspection exhaustive du bord."
     recevoir_notice(c, texte, nom, "de vive voix")
     return texte
@@ -457,14 +459,15 @@ def rapport_bord(c, service):
 def recevoir_notice(c, texte, source, canal, type_="rapport"):
     """Écriture explicite d’une information reçue ; jamais un miroir du journal réel."""
     from . import horloge as HOR
-    r = {"capitaine": c.capitaine["nom"], "date": HOR.instant(c), "texte": str(texte),
+    r = {"capitaine": c.capitaine["nom"], "date": HOR.instant_du_pas(c), "texte": str(texte),
          "source": source, "canal": canal, "type": type_}
     c.vie.setdefault("journal_recu", []).append(r)
-    c.vie["journal_recu"] = c.vie["journal_recu"][-400:]
 
 
 def journal_recu(c):
-    return deepcopy([r for r in c.vie.get("journal_recu", ()) if r["capitaine"] == c.capitaine["nom"]])
+    """Fenêtre récente du journal reçu ; les archives ne sont pas effacées."""
+    from . import temoignages as TEM
+    return TEM.notices_recues(c, limite=400)
 
 
 def evenements_connus(c, evenements):

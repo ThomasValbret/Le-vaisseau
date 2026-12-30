@@ -122,5 +122,70 @@ class FautesReelles(unittest.TestCase):
         self.assertNotIn("avoir trompé", str(T.archives(repris, "journal")))
 
 
+class RapportsReels(unittest.TestCase):
+    def setUp(self):
+        from vaisseau.jeu import Jeu
+        self.j = Jeu(graine="parole")
+        self.c = self.j.c
+
+    def test_deux_rapports_mesures_et_consultation_sans_acquisition(self):
+        from chantier import cameras as CAM, quarts as Q
+        c = self.c
+        nom = "Solène"
+        g = c.vie["quarts"]["gens"][nom]
+        plan = Q.Plan(c)
+        case = plan.tuiles["pilotage"][0][0]
+        for vitesse in (10000, 20000):
+            g["case"] = list(plan.pres(case)[0])
+            c.bord3d.vol._vitesse((vitesse, 0, 0))
+            CAM.observer_bord(c, nom)
+            g["case"] = list(c.vie["quarts"]["gens"][c.capitaine["nom"]]["case"])
+            CAM.transmettre_rapport(c, nom, "navigation")
+        c.bord3d.vol._vitesse((50000, 0, 0))
+        archives = T.rapports_recus(c, "navigation")
+        self.assertEqual([x["mesures"]["vitesse_kms"] for x in archives], [10, 20])
+        avant = deepcopy(c.vie)
+        self.j._ligne({"ligne": "archives navigation 1"})
+        self.assertIn("10.00 km/s", str(self.j.console))
+        self.assertNotIn("50.00 km/s", str(self.j.console))
+        self.assertEqual(c.vie, avant)
+        self.assertEqual(CAM.rapport_bord(c, "navigation")["mesures"]["vitesse_kms"], 20)
+
+    def test_reprise_et_successeur_sans_transfert_prive(self):
+        from chantier import cameras as CAM
+        from chantier.carriere import Carriere
+        c = self.c
+        nom = "Solène"
+        c.vie["quarts"]["gens"][nom]["case"] = list(
+            c.vie["quarts"]["gens"][c.capitaine["nom"]]["case"])
+        CAM.transmettre_rapport(c, nom, "machines")
+        CAM.recevoir_notice(c, "SECRET DU CAPITAINE", nom, "de vive voix")
+        repris = Carriere.importer(c.exporter())
+        self.assertEqual(T.rapports_recus(repris, "machines"),
+                         T.rapports_recus(c, "machines"))
+        self.assertEqual(T.notices_recues(repris), T.notices_recues(c))
+        repris.succeder("Maud", "retraite")
+        self.assertEqual(T.rapports_recus(repris, "machines"), [])
+        self.assertNotIn("SECRET DU CAPITAINE", str(T.archives(repris, "journal")))
+
+    def test_pas_de_rapport_recu_si_canal_invalide(self):
+        from unittest.mock import patch
+        from chantier import cameras as CAM, quarts as Q
+        from chantier.vaisseau import Interdit
+        avant = deepcopy(self.c.vie)
+        with patch.object(Q, "canal", return_value=("injoignable", None)):
+            with self.assertRaises(Interdit):
+                CAM.transmettre_rapport(self.c, "Solène", "machines")
+        self.assertEqual(self.c.vie, avant)
+
+    def test_notices_anciennes_accessibles_sans_changer_le_journal_recent(self):
+        from chantier import cameras as CAM
+        for i in range(430):
+            CAM.recevoir_notice(self.c, f"Notice {i}", "radio", "ondes")
+        self.assertIn("Notice 0", str(T.archives(self.c, "journal", 22)))
+        self.assertIn("Notice 429", str(CAM.journal_recu(self.c)))
+        self.assertNotIn("'texte': 'Notice 0'", str(CAM.journal_recu(self.c)))
+
+
 if __name__ == "__main__":
     unittest.main()
