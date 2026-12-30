@@ -145,6 +145,7 @@ def _refondre(coque, mois):
     coque.pop("traces", None)
     coque.pop("echeances_tourelles", None)
     coque.pop("echeances_defense", None)
+    coque.pop("ecran_leurres", None)
     noter(coque, mois, "refonte", ", ".join("plus de " + {"technique": "technique", "militarisation": "défenses", "medicalisation": "lits", "confort": "place pour l'équipage", "discretion": "discrétion"}[k] for k in quoi) or "la même chose, en neuf")
 
 

@@ -8,6 +8,7 @@ Les règles arrivent peu à peu, avec les technologies du bord (detection.etape)
 
 from math import hypot, sqrt
 from chantier.leurres import SOSIE
+from chantier.contre_mesures import GENRES_LEURRES, DUREE
 
 from objets import detection as D
 from objets.catalogue import OBJETS
@@ -22,12 +23,6 @@ OEIL_DE_SERIE = "veille_froide"
 VIEILLE_OPTIQUE = 0.7    # part de la portée qu'atteint l'optique de série, faute de vrai détecteur
 OUVERTURE_TETE = 300     # km : là où une munition ouvre les yeux
 VUE_TETE = 900           # km : ce que voit la tête chercheuse ordinaire d'une cible ordinaire
-GENRES_LEURRES = {   # canaux : ce que trompe ce largage ; force : ce qu'il vaut là, sur 1000 ; duree : s, None pour celle du lot
-    "complet": {"nom": "leurres complets", "canaux": None, "force": 1000, "duree": None, "texte": "un peu de tout, assez longtemps"},
-    "feux": {"nom": "feux", "canaux": ("thermique", "optique"), "force": 1700, "duree": 40, "texte": "contre les têtes qui cherchent la chaleur, 40 secondes"},
-    "paillettes": {"nom": "paillettes", "canaux": ("radar",), "force": 1700, "duree": 40, "texte": "contre les têtes radar, 40 secondes"},
-}
-DUREE = {None: 90, "simple": 90, "calibre": 300, "algorithme": 420, "mouvant": 420}   # ce que dure un largage
 RADIATEURS = {"sortis": "sortis", "rentres": "rentrés", "orientes": "orientés"}
 NOMS = {"thermique": "chaleur", "optique": "reflet", "radar": "écho radar", "emissions": "émissions", "sillage": "sillage", "neutrinos": "neutrinos"}
 
@@ -272,10 +267,17 @@ class Regards:
         lot = self.lot()
         return DUREE[lot["niveau"] if lot else None]
 
+    def _actualiser_leurres(self):
+        """Banc autonome : son écran est local."""
+
+    def _actualiser_leurres_lui(self):
+        """Banc autonome : son adversaire garde ses propres données locales."""
+
     def leurre(self, missile=None, munition=None):
         """Chance, sur 1000, qu'un missile prenne un de nos leurres pour nous, en ce moment. Un feu ne trompe pas un radar :
         missile dit lequel arrive ; None : un missile qui cherche ce que ce largage imite."""
-        if self.leurres_jusqu < self.instant:
+        self._actualiser_leurres()
+        if self.leurres_jusqu <= self.instant:
             return 0
         g = GENRES_LEURRES[self.leurres_genre]
         if g["canaux"] is None:
@@ -286,11 +288,11 @@ class Regards:
         return min(850, round(min(700, 400 * self._part("leurres") // 1000) * g["force"] / 1000 * part))
 
     def _leurre_complet(self):
-        lot = self.lot()
+        lot = self._lot_largue if hasattr(self, "_lot_largue") else self.lot()
         if not lot:
             return min(700, 400 * self._part("leurres") // 1000)
         v = self.vision_lui
-        depuis = self.instant - (self.leurres_jusqu - self.duree_leurres())
+        depuis = self.instant - getattr(self, "_debut_largage", self.leurres_jusqu - self.duree_leurres())
         credit = D.credibilite(lot, depuis, v.get("ia", 0), len(D.canaux(v["yeux"])), self._part("ia"))
         return min(850, (1000 - D.part_sur_le_vrai(lot, credit)) * self._part("leurres") // 1000)
 
@@ -352,7 +354,8 @@ class Regards:
         self._noter(f"{s.id} : {comment}.")
 
     def leurre_lui(self):
-        if not self.lot_lui or self.instant - self.lot_lui_t > DUREE[self.lot_lui["niveau"]]:
+        self._actualiser_leurres_lui()
+        if not self.lot_lui or self.instant - self.lot_lui_t >= DUREE[self.lot_lui["niveau"]]:
             return 0
         from .combat import IAS
         ia = IAS[self.ia]["competence"] if self.ia_active() else 0
@@ -362,6 +365,7 @@ class Regards:
     # --- Ce que le capitaine en voit --------------------------------------------------------------------------
     def vue_regards(self):
         """Selon l'étape : rien de plus que ce que le bord sait déjà lire."""
+        self._actualiser_leurres()
         n, sig, lot = self.vision["etape"], self.signature(), self.lot()
         alerte = n and self._il_eclaire() and "alerte_illumination" in self.vision["sues"]
         return {"etape": n, "titre": D.ETAPES[n]["nom"], "texte": D.ETAPES[n]["texte"], "vus": self.distance_vus() if n else None,
@@ -369,7 +373,7 @@ class Regards:
                 "signature": [{"nom": NOMS[c], "force": x} for c, x in sig.items()] if n >= 2 else [],
                 "yeux": [{"nom": OBJETS[x].nom, "canal": NOMS[OBJETS[x].details["canal"]], "actif": OBJETS[x].details["mode"] == "actif",
                           "portee": D.distance_detection(x, {c: D.REFERENCE for c in NOMS}, self.vision["sues"])} for x in self.vision["yeux"]] if n >= 2 else [],
-                "leurres_genre": self.leurres_genre if self.leurres_jusqu >= self.instant else None, "sosies": [{"id": s.id, "x": s.x, "y": s.y, "reste": s.fin - self.instant, "suivi": s is self.dupe} for s in self.sosies],
+                "leurres_genre": self.leurres_genre if self.leurres_jusqu > self.instant else None, "sosies": [{"id": s.id, "x": s.x, "y": s.y, "reste": s.fin - self.instant, "suivi": s is self.dupe} for s in self.sosies],
                 "ombres": [OBJETS[x].nom for x in self.vision["ombres"]],
                 "leurres": lot["nom"] if lot else "leurres simples", "leurre": self.leurre(),
                 "radiateurs": {k: v for k, v in RADIATEURS.items() if k != "orientes" or self.peut_orienter()}, "silence": max(0, self.force.get("machines", 0) - self.instant) if self.silencieux() else 0}

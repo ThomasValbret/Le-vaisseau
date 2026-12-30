@@ -28,6 +28,7 @@ from chantier import munitions as MU
 from chantier import echeances_armes as EA
 from chantier import tourelles as TU
 from chantier import cadences_defense as CD
+from chantier import contre_mesures as CM
 from chantier import pieces as PI
 from chantier import propulsions as PR
 from chantier import sante as SANTE
@@ -172,6 +173,8 @@ class Combat3D(Bataille):
             self._montures_communes = True
             self._reprendre_montures_tiers()
             self._reprendre_defense()
+            self._leurres_communs = True
+            self._reprendre_leurres()
         # Chaque appareil tient à la machine qui le porte : touchée, elle emporte le sien.
         capteurs=[m.uid for m in s.machines.values() if CAP.porte(m.fiche,"detection",m.objet.type,("capteur",))]
         self.ids_capteurs=[capteurs[x["id"]%len(capteurs)] if capteurs else None for x in self.appareils]
@@ -668,6 +671,89 @@ class Combat3D(Bataille):
             return super()._echeance_defense_lui(fin)
         CD.inscrire(self.carriere.c, "contre", fin, q)
         self._actualiser_defense_lui()
+
+    def _engager_proche_lui(self):
+        if not self._munitions_canoniques:
+            return super()._engager_proche_lui()
+        q = self._coque_montures()
+        if q is None:
+            return 0 if self._a.gabarit.get("coque") else super()._engager_proche_lui()
+        return CD.engager_proche_tiers(self.carriere.c, q)
+
+    def _reprendre_leurres(self):
+        """Ancienne sauvegarde active : seul l'effet déjà payé est repris."""
+        c = self.carriere.c
+        if not getattr(self, "_leurres_communs", False):
+            if self.leurres_jusqu > self.instant:
+                lot = getattr(self, "_lot_largue", self.lot())
+                debut = getattr(self, "_debut_largage", self.leurres_jusqu - CM.duree(self.leurres_genre, lot))
+                CM.reprendre(c, self.leurres_genre, lot, debut, self.leurres_jusqu)
+            for a in self.batiments:
+                with self._sur(a):
+                    q = self._coque_montures()
+                    if q is None or not self.vision_lui["leurres"]:
+                        continue
+                    q.setdefault("munitions", {}).setdefault("leurres", self._lots_lui)
+                    if self.lot_lui:
+                        CM.reprendre(c, "complet", self.lot_lui, self.lot_lui_t,
+                                    self.lot_lui_t + CM.duree("complet", self.lot_lui), q)
+            self._leurres_communs = True
+        self._actualiser_leurres()
+        for a in self.batiments:
+            with self._sur(a):
+                self._actualiser_leurres_lui()
+
+    def _actualiser_leurres(self):
+        if not self._munitions_canoniques:
+            return
+        note = CM.lire(self.carriere.c)
+        self.leurres_genre = note["genre"] if note else "complet"
+        self.leurres_jusqu = note["fin"] if note else -1
+        self._lot_largue = note["lot"] if note else None
+        self._debut_largage = note["debut"] if note else 0
+
+    def _larguer_leurres(self, genre):
+        if not self._munitions_canoniques:
+            return super()._larguer_leurres(genre)
+        from chantier.vaisseau import Interdit
+        if self.vide("defense"):
+            raise OrdreInvalide("Le pupitre de défense n'est pas tenu.")
+        try:
+            note = CM.lancer_bord(self.carriere.c, genre, self.lot())
+        except Interdit as e:
+            raise OrdreInvalide(str(e)) from e
+        self._actualiser_leurres()
+        self._stocks_reels()
+        return note["fin"] - note["debut"]
+
+    def _actualiser_leurres_lui(self):
+        if not self._munitions_canoniques:
+            return
+        q = self._coque_montures()
+        if q is None:
+            if self._a.gabarit.get("coque"):
+                self.lot_lui, self.lot_lui_t, self._lots_lui = None, 0, 0
+            return
+        note = CM.lire(self.carriere.c, q)
+        self.lot_lui, self.lot_lui_t = (note["lot"], note["debut"]) if note else (None, 0)
+        self._lots_lui = q.get("munitions", {}).get("leurres", self.f.get("leurres_stock", 0))
+
+    def _leurrer_lui(self, arrivee):
+        if not self._munitions_canoniques:
+            return super()._leurrer_lui(arrivee)
+        q = self._coque_montures()
+        if q is None:
+            if not self._a.gabarit.get("coque"):
+                return super()._leurrer_lui(arrivee)
+            return
+        self._actualiser_leurres_lui()
+        if arrivee >= 60 or self.lot_lui or not self._lots_lui or not self.vision_lui["leurres"]:
+            return
+        from objets import detection as D
+        note = CM.lancer_tiers(self.carriere.c, q, D.leurres(self.vision_lui["leurres"]))
+        self._actualiser_leurres_lui()
+        if note and self._a.apercu:
+            self._noter(f"{self._avec('Le', self._a)} se dédouble : {note['lot']['nombre'] + 1} échos pareils.")
 
     def _reprendre_montures(self):
         """Migration des instantanés anciens, jamais un retour à zéro des dates."""

@@ -10,6 +10,7 @@ from . import horloge as H
 CONTRE_BORD = 8
 CONTRE_TIERS = 16
 PROCHE_BORD = 4
+PROCHE_TIERS = 5
 GENRES = ("contre", "proche")
 
 
@@ -38,3 +39,19 @@ def inscrire(c, genre, fin, coque=None):
 
 def prete(c, genre, coque=None):
     return lire(c, genre, coque) <= H.instant_du_pas(c)
+
+
+def engager_proche_tiers(c, coque):
+    """Batterie de cette coque prête : réserver sa cadence réelle une fois.
+
+    L'acteur a déjà choisi une menace. L'absence de matériel ou de commande
+    n'engendre aucune date. Les figurants d'exercice n'appellent pas ce service.
+    """
+    from . import chantier_naval as CN, munitions as MU
+    if coque.get("fin") or not prete(c, "proche", coque):
+        return 0
+    v = CN.dessiner(c.societe, c.bord.monde, coque)
+    n = v.nombre("antimissile") if MU.pointage(t for _, t in v.tuiles()) else 0
+    if n:
+        inscrire(c, "proche", H.instant_du_pas(c) + PROCHE_TIERS, coque)
+    return n
