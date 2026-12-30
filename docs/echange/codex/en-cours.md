@@ -2,6 +2,10 @@
 
 [Protocole de la PR nº 7](https://github.com/ThomasValbret/Le-vaisseau/blob/claude/project-thread-ye4bgx/AGENTS.md) · [Travaux côté Claude](https://github.com/ThomasValbret/Le-vaisseau/blob/claude/project-thread-ye4bgx/docs/echange/claude/en-cours.md)
 
+## Dépendances et continuations — 29 décembre 2026
+
+La CI intégrale de `eeeae19` a échoué sur les parcours historiques. Le correctif `1b85ac8` de #108 supprime l'activation implicite des quarts par un choix narratif ; cinq tests dédiés et les 87 essais historiques ont réussi localement, sans retoucher ces derniers. La CI corrigée reste une preuve distincte. La suite, `codex/continuations-spatiales-20261229`, porte les continuations explicites et la reprise active de trois parcours spatiaux, pas la suppression générale de `Bataille`. [Périmètre, recette et dépendances](dependances-continuations-2026-12-29.md). Les statuts distants de publication/fusion sont donnés dans les PR ; aucune branche de santé intégrée.
+
 ## Parité et inventaire — 29 décembre 2026
 
 Référence actuelle : `main@3d2b552` inclut #107 ; les travaux d'interface et de raccordement sont dans la PR #108, branche `codex/interface-commandement-20261229`. Les mentions « local seulement » ci-dessous sont historiques, non l'état présent. La CI initiale #108 a échoué ; ne pas la déclarer verte sur la base de l'ancienne campagne ciblée. Le [rapport de parité](parite-carriere-2026-12-29.md) précise les correctifs, le registre systématique et les limites. Aucun changement de santé ni nouvelle autorité de combat ; pas de fusion avant validation de la tête corrigée.
@@ -54,32 +58,3 @@ Référence actuelle : `main@3d2b552` inclut #107 ; les travaux d'interface et d
 - **Fichiers réservés** — `chantier/gravite.py`, `tests/test_gravite.py`, `docs/gravite.md` et dossier d’échange Codex. Les modifications de `chantier/vie.py` et les raccords dans `chantier/carriere.py` et `chantier/interface.py` sont terminés. Ces trois fichiers sont libres de notre côté.
 - **Effets** — Données sous `c.vie["gravite"]`, sans changer le format des plans ni les autres modèles. Aucun nouveau plan de flotte.
 - **Dépendances** — C-M20 confirme les essais avec les quarts. Après l’intégration de la PR 15 dans `main`, conserver les deux commandes et raccorder la pesanteur au plan de vol (C-M21). L’heure à la minute dépend aussi de C-T12.
-
-## X-T8 · Santé intégrée et aptitudes
-
-- **État** — lot de consolidation en brouillon, base main 83723a3. Les travaux santé X-T7 sont conservés. Voir [état et limites](../../sante-integration.md).
-- **Branche** — thomas-codex-sante-integration.
-- **Fichiers concernés** — santé, aptitudes, physiologie, quarts, repas, intendance, eau, infirmerie, campagne et essais dédiés. Aucun changement de construction ou de propulsion. Coordination requise avant fusion.
-- **But** — conserver la santé comme autorité du corps, éviter doubles effets et rendre les capacités utiles à chaque tâche. Suite complète et playtest requis (C-D79).
-
-- **Lot 7** — main 30cc91e intégré à la branche par commit de fusion 0358602 ; modifications Claude conservées. Corrections doses réelles, dépistage et suivi, cicatrisation continue, tests test_soins_integration. PR 94 toujours brouillon jusqu'à validation complète.
-
-- **Lot 8** — corrections après CI intégrale 1995/2000, sans modifier les tests de Claude : doses, soin abstrait, ordre explicite, conséquences des privations, sommeil et contamination simultanée. PR 94 toujours brouillon ; validation du nouveau SHA nécessaire.
-
-- **Lots 11–15** — main 39378bd intégré sans recouvrement, décompression analytique, âge initial, gestes accélérés, pharmacie spécialisée, procédures séquentielles, transmission par voies, rééducation ciblée, physiologie chronique et rayonnements. Commandes terminal pharmacie/rayonnement ajoutées dans interface.py après intégration du trafic de Claude. Tests dédiés test_sante_precision, test_sante_pharmacie, test_sante_transmission, test_sante_procedures, test_sante_longue_duree. PR 94 toujours brouillon ; 2012/2012 correspond au point de départ c3d114b, pas aux nouveaux lots. Voir docs/sante-integration.md.
-
-- Santé lot 16 : fusion de main 61ec628 (approches/rencontres), retour au contrat historique des quarts accélérés et lavage agrégé sans modifier les envies ; scénario de récupération métabolique prolongé pour respecter la dette de sommeil. PR 94 toujours brouillon.
-
-- Lots 17–19 : base 0da02c1 entièrement verte, calibration documentée, transport spectral réduit et ceintures scénarisées par éphemerides, humidité massique et retour condensat, pupitre Infirmerie natif et web. Tests supplémentaires sans modification des tests historiques ; CI intégrale et playtest requis. PR 94 toujours brouillon.
-
-- Lot 21 : pupitres médicaux et terminal filtrés par connaissance du capitaine ; rapport explicite via médecin joignable, instantané daté et par identité, secret médical maintenu. Aucune modification des tests existants. Voir docs/sante-integration.md.
-
-- Familles et VSS : demande du responsable d'utiliser thomas-codex-sante-integration (PR 94, pas main). Socle familles.py, protection_personnes.py ; état civil dépendants distinct des postes, grossesse, anatomie, apprentissage et filiation, ressources physiques, confidentialité. Essais test_familles et test_protection_personnes. Aucun changement dans le dossier Claude. Voir docs/sante-integration.md pour hypothèses et limites.
-
-- Approfondissement reproduction et enfance (PR 94, branche thomas-codex-sante-integration uniquement) : endocrinologie.py, genetique.py, enfance.py ; gestations multiples/placentas, héritage/mutations, maturation, déplacements physiques et soins. Tests test_genetique_reproduction/test_enfance, aucun test historique retouché. Calibration et limites : docs/sante-integration.md. CI et playtest à distinguer.
-
-- Validation temporelle : même branche, aucune horloge reproductive/pédiatrique ajoutée. Raccord absolu à INT.minute, reliquat de secondes de combat dans les quarts existants, minuit commun même à une étape sans voyage, échéance de naissance exacte au rattrapage, retard continu sans saut de jours. Essais test_horloge_familles. Exclusion des dépendants du roster de combat ; pas de modification des travaux Claude ni des anciens tests. Voir docs/sante-integration.md.
-
-- Complément d’audit : récupération des drones après combat raccordée à la même horloge. Suppression de la lecture implicite du temps maternel dans actualiser_travail. Deux préparations d’essais historiques mises en conformité avec le calendrier, assertions préservées. Comparaison accélérée/enfant, rappel drones, naissance non anticipée. Signaler à Claude la modification de combat3d.py, aucun moteur orbital créé.
-
-- Rectification de périmètre (28/12, décision du responsable) : PR 94 strictement santé. La PR 102 @0bcc0553 porte l’horloge mondiale et le combat/route/rappel ; sa CI 52339849133 est en échec. Retrait sélectif des changements généraux de 46678ad/15b86e2 ; conservation des raccords médicaux, naissance exacte, échéances, filtre des dépendants. Les trois nouveaux essais hors périmètre sont retirés de la suite santé ; les essais historiques restent. Ne pas importer 102 ici ; raccord au pas commun à coordonner avec son agent avant fusion.

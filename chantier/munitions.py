@@ -37,9 +37,67 @@ def reserve(tuiles, vie, bonus=0):
 
 
 def charge(vie, total):
-    """{type de missile: nombre} encore en soute, tant que rien n'a été acheté ni rechargé depuis ; sinon {}."""
-    r = dict(((vie or {}).get("munitions") or {}).get("soute") or {})
-    return r if sum(r.values()) == total else {}
+    """Composition connue, réduite par les pertes de capacité ; {} si non typée."""
+    note = (vie or {}).get("munitions") or {}
+    r = dict(note.get("soute") or {})
+    if sum(r.values()) != note.get("missiles", total) or any(type(n) is not int or n < 0 for n in r.values()):
+        return {}  # ancien stock non typé
+    manque = max(0, sum(r.values()) - total)
+    for k in sorted(r):  # perte faute de place : même convention que l'ancien calcul détaillé
+        n = min(manque, r[k]); r[k] -= n; manque -= n
+    return {k: n for k, n in r.items() if n}
+
+
+def etat(c):
+    """Lecture matérielle commune, sans mutation ni réapprovisionnement."""
+    r = reserve(_tuiles(c), c.vie, _bonus(c))
+    return {**r, "soute": charge(c.vie, r["missiles"])}
+
+
+def constater(c, composition=None):
+    """Consigne les pertes de capacité ; matérialise une ancienne réserve non typée une fois.
+
+    Une composition existante ne se remplace pas par les choix d'un calculateur.
+    Les données non typées historiques restent telles quelles en l'absence de composition.
+    """
+    r = etat(c)
+    if composition is not None and not r["soute"] and r["missiles"]:
+        if sum(composition.values()) != r["missiles"] or any(type(n) is not int or n < 0 for n in composition.values()):
+            raise ValueError("La composition doit correspondre à la réserve réelle.")
+        r["soute"] = {k: n for k, n in composition.items() if n}
+    c.vie["munitions"] = r
+    return r
+
+
+def debiter(c, genre, nombre, lots=None):
+    """Dépense une seule fois dans la carrière, avant la création du tir.
+
+    Les stocks typés imposent la disponibilité de chaque modèle ; les anciennes
+    réserves non typées sont utilisables par les lecteurs historiques qui ont
+    déjà vérifié leur modèle. Aucun changement sur un refus.
+    """
+    r = etat(c)
+    if genre not in GENRES or type(nombre) is not int or nombre < 1 or nombre > r[genre]:
+        raise Interdit("Réserve de munitions insuffisante ou débit invalide.")
+    if lots is not None:
+        if genre != "missiles" or not isinstance(lots, dict) or any(type(n) is not int or n < 1 for n in lots.values()) or sum(lots.values()) != nombre:
+            raise Interdit("Charge de missiles invalide.")
+    if genre == "missiles" and r["soute"]:
+        if not lots or any(n > r["soute"].get(k, 0) for k, n in lots.items()):
+            raise Interdit("Ce modèle n'est plus disponible en soute.")
+        for k, n in lots.items():
+            r["soute"][k] -= n
+        r["soute"] = {k: n for k, n in r["soute"].items() if n}
+    r[genre] -= nombre
+    c.vie["munitions"] = r
+    voulu = ((c.vie.get("quarts") or {}).get("armement") or {}).get("soute")
+    if voulu and lots:
+        for k, n in lots.items():
+            if k.startswith("bord:") and k in voulu:
+                reste = max(0, voulu[k] - n)
+                if reste: voulu[k] = reste
+                else: del voulu[k]
+    return r
 
 
 def _commande(tuiles, poste):

@@ -94,6 +94,7 @@ def inventaire() -> dict[str, Any]:
     externes = json.loads((REGISTRE.parent / 'propositions-100.json').read_text(encoding='utf-8'))
     return {'version': 1, 'avertissement': 'Inventaire de développement, non preuve de recette exhaustive ; aucune donnée de partie.',
             'reference_initiale': suivi['reference_initiale'], 'features': suivi['features'],
+            'dependances': suivi.get('dependances', []),
             'correspondances_technologies_prevues': suivi['technologies_prevues'],
             'reprises_selectives': suivi['reprises_selectives'],
             'proposition_externe': externes,
@@ -111,11 +112,15 @@ def markdown(d: dict[str, Any]) -> str:
     lignes += ['', '## Fonctionnalités et limites', '', '| Fonction | Statut | Fournisseurs / limite |', '|---|---|---|']
     for f in d['features']:
         lignes.append(f"| {f['nom']} | {f['statut']} | {', '.join(f['sources'])} — {f['limite']} |")
+    lignes += ['', '## Ordre des dépendances — critères limités, pas clôture générale', '',
+               '| Lot | Dépend de | Statut | Critère et limite |', '|---|---|---|---|']
+    for x in d.get('dependances', []):
+        lignes.append(f"| {x['id']} — {x['nom']} | {', '.join(x['depend_de']) or 'aucun'} | {x['statut']} | {x['critere']} {x['limite']} |")
     lignes += ['', '## Technologies prévues : correspondances, pas doublons', '']
     for t in d['correspondances_technologies_prevues']:
         lignes.append(f"- **{t['idee']}** : {', '.join(t['technologies'])} — {t['limite']}")
     lignes += ['', '## Catalogue proposé dans la PR 100 — suivi de chaque entrée', '',
-               'La présence ci-dessous ne signifie pas adoption. Les cinq reprises adaptées ont des tests ; les autres restent ouvertes ou incompatibles telles quelles.', '']
+               'La présence ci-dessous ne signifie pas adoption. Les reprises adaptées et testées sont signalées par entrée ; les autres restent ouvertes ou incompatibles telles quelles.', '']
     for e in d['proposition_externe']['entrees']:
         lignes.append(f"- `{e['type']}:{e['id']}` — {e['nom']} ; `{e['cible_naturelle']}` ; **{e['statut']}**. {e['raison']} [Source]({e['source']}).")
     lignes += ['', '## Toutes les histoires du corpus de code relevé', '']

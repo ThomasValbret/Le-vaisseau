@@ -34,8 +34,11 @@ class UniversDesktop(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f=Path(d)/"partie.json"
             f.write_text("ancien")
-            with self.assertRaises(Interdit):p.sauver(f)
-            self.assertEqual(f.read_text(),"ancien")
+            p.sauver(f)
+            repris = PartieHybride.charger(f)
+            self.assertIsNotNone(repris.combat)
+            self.assertEqual(repris.combat.t, b.t)
+            self.assertIs(repris.combat.sim, repris.sim)
         b.rendre()
         p.terminer_combat()
         self.assertIsNone(j.b)

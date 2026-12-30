@@ -97,6 +97,8 @@ class Vaisseau:
         self.retouchees = set()  # cases dont une pièce a une histoire, voir interventions.py
         self.procedes = {}  # {type de moteur: procédé monté}, voir procedes.py ; absent : celui d'origine
         self.versions = {}  # {type de pièce: {composant: choix}}, voir versions.py ; absent : la version la plus basse
+        self.echeances_armes = {}  # tubes intégrés et batteries de cette coque
+        self.ecran_leurres = None  # dernier largage agrégé, voir contre_mesures.py
         self.cases = cases  # {(x, y) ou (x, y, z): {"structure": tuile|None, "equipement": tuile|None}}
         self.etages, self.axe = 1, list(COUCHE)  # étages permis, et sens de la poussée
         self.debattement = 1.0  # tuyères : 0 fixes, 1 comme sur leur fiche, 2 très orientables
@@ -138,7 +140,7 @@ class Vaisseau:
         return v
 
     def copie(self):
-        v = Vaisseau({c: {k: deepcopy(t) if t and any(h in t for h in HISTOIRE) else dict(t) if t else None for k, t in d.items()} for c, d in self.cases.items()},
+        v = Vaisseau({c: {k: deepcopy(t) if t and any(h in t for h in (*HISTOIRE, "echeances_armes")) else dict(t) if t else None for k, t in d.items()} for c, d in self.cases.items()},
                      self.largeur, self.hauteur)
         v.effets, v.amenagements = dict(self.effets), list(self.amenagements)
         v.debattement, v.procedes = self.debattement, dict(self.procedes)
@@ -146,6 +148,8 @@ class Vaisseau:
         v.etages, v.axe, v.tambours = self.etages, list(self.axe), [dict(t) for t in self.tambours]
         v.cameras = None if self.cameras is None else [dict(k) for k in self.cameras]
         v.retouchees = set(self.retouchees)
+        v.echeances_armes = dict(self.echeances_armes)
+        v.ecran_leurres = deepcopy(self.ecran_leurres)
         return v
 
     def retoucher(self, c, modif):
@@ -432,8 +436,8 @@ class Vaisseau:
             p.append(f"{b['couchages']} couchages pour {equipage} membres d'équipage.")
         return p
 
-    def exporter(self):
-        """Format destiné à l'affichage. x vers la droite, y vers le bas.
+    def exporter(self, *, avec_echeances=False):
+        """Format destiné à l'affichage (dates privées sur demande). x vers la droite, y vers le bas.
 
         Une case sans rien n'apparaît pas : c'est l'espace. Un équipement extérieur
         a un compartiment nul.
@@ -457,17 +461,22 @@ class Vaisseau:
             f = C.TUILES[t["type"]]
             tuiles.append({**reperes(c), "couche": f["couche"], "type": t["type"], "nom": f["nom"],
                            "symbole": f["symbole"], "materiau": t["materiau"], "etat": t["etat"], **{k: t[k] for k in ("config", "face", *HISTOIRE) if k in t},
+                           **({"echeances_armes": dict(t["echeances_armes"])} if avec_echeances and t.get("echeances_armes") else {}),
                            **({"trappe": True} if f["couche"] == "structure" and etage(c) and self.monte(decaler(c, 0, 0, -1)) else {}),  # l'échelle du dessous débouche ici
                            "compartiment": numero.get(c),
                            "franchissable": bool(f.get("passage") or (f["couche"] == "equipement" and f["lieu"] == "interieur" and self.cases[c]["structure"]["type"] == "pont"))})
         from . import machines as MA  # il a besoin de ce fichier
         return {**MA.orientation(self), "version": 1, "largeur": self.largeur, "hauteur": self.hauteur, "etages": self.etages, "axe": list(self.axe), "tambours": [dict(t) for t in self.tambours], "debattement": self.debattement, "effets": dict(self.effets), "procedes": dict(self.procedes), "versions": {k: dict(x) for k, x in self.versions.items()}, "amenagements": list(self.amenagements), "cameras": None if self.cameras is None else [dict(k) for k in self.cameras],
-                "tuiles": tuiles, "compartiments": compartiments}
+                "tuiles": tuiles, "compartiments": compartiments,
+                **({"echeances_armes": dict(self.echeances_armes)} if avec_echeances and self.echeances_armes else {}),
+                **({"ecran_leurres": deepcopy(self.ecran_leurres)} if avec_echeances and self.ecran_leurres else {})}
 
     @classmethod
     def importer(cls, d):
         v = cls({}, d["largeur"], d["hauteur"])
         v.effets, v.amenagements = dict(d.get("effets", {})), list(d.get("amenagements", ()))
+        v.echeances_armes = dict(d.get("echeances_armes", {}))
+        v.ecran_leurres = deepcopy(d.get("ecran_leurres"))
         v.debattement, v.procedes = d.get("debattement", 1.0), dict(d.get("procedes", {}))
         v.versions = {k: dict(x) for k, x in d.get("versions", {}).items()}
         v.etages, v.axe, v.tambours = d.get("etages", 1), list(d.get("axe", COUCHE)), [dict(t) for t in d.get("tambours", ())]
@@ -477,6 +486,8 @@ class Vaisseau:
             v.placer(c, t["type"], t["materiau"], t.get("config", "fixe"), t.get("face", "sol"))
             v.cases[c][t["couche"]]["etat"] = t["etat"]
             v.cases[c][t["couche"]].update({k: t[k] for k in HISTOIRE if k in t})
+            if t.get("echeances_armes"):
+                v.cases[c][t["couche"]]["echeances_armes"] = dict(t["echeances_armes"])
             if t.get("modifs"):
                 v.retouchees.add(c)
         return v

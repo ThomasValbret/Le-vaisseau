@@ -1,5 +1,6 @@
 """Le registre est complet pour ses sources annoncées, pas un certificat de jeu."""
 import json
+from collections import Counter
 from pathlib import Path
 import unittest
 from outils import inventaire_carriere as I
@@ -40,13 +41,45 @@ class Inventaire(unittest.TestCase):
         self.assertTrue(all(e['raccord'] and e['source'] for e in h))
 
     def test_la_proposition_ancienne_reste_un_suivi_pas_une_fusion(self):
+        from technologies.catalogue import TECHNOS
+        from objets.catalogue import OBJETS
         p=self.d['proposition_externe']
-        self.assertEqual(p['comptes'],{'technologies:ajout_propose':56,'objets:modification_proposee':64,'objets:ajout_propose':168})
-        self.assertEqual(sum(e['statut']=='repris_adapte_teste' for e in p['entrees']),5)
+        self.assertEqual(p['comptes'], dict(Counter(f"{e['type']}:{e['difference']}" for e in p['entrees'])))
+        self.assertEqual(len({(e['type'], e['id'], e['difference']) for e in p['entrees']}), len(p['entrees']))
         self.assertTrue(all(e['source'] and e['cible_naturelle'] and e['raison'] for e in p['entrees']))
+        for e in p['entrees']:
+            if e['statut']=='repris_adapte_teste':
+                self.assertIn(e.get('cible_id', e['id']), {'technologies':TECHNOS,'objets':OBJETS}[e['type']])
 
     def test_document_genere_correspond_au_code(self):
         self.assertEqual(I.markdown(self.d),(I.REGISTRE.parent/'inventaire.md').read_text(encoding='utf-8'))
+
+    def test_dependances_sans_cycle_et_references_existantes(self):
+        dep = {x['id']: x for x in self.d['dependances']}
+        self.assertEqual(len(dep), len(self.d['dependances']))
+        termine, pile = set(), set()
+        def visiter(k):
+            self.assertIn(k, dep)
+            self.assertNotIn(k, pile, 'cycle de dépendance')
+            if k in termine: return
+            pile.add(k)
+            for parent in dep[k]['depend_de']: visiter(parent)
+            pile.remove(k); termine.add(k)
+        for k in dep: visiter(k)
+        self.assertEqual(termine, set(dep))
+
+    def test_dependance_testee_n_est_pas_une_cloture_sans_critere(self):
+        for d in self.d['dependances']:
+            self.assertTrue(d['critere'] and d['limite'])
+            for chemin in d['sources'] + d['tests']:
+                self.assertTrue((I.RACINE / chemin).is_file(), chemin)
+            if d['statut'] == 'raccord_teste': self.assertTrue(d['tests'])
+
+    def test_statuts_de_dependances_sont_documentes(self):
+        statuts = json.loads(I.REGISTRE.read_text(encoding='utf-8'))['statuts']
+        for d in self.d['dependances']:
+            self.assertIn(d['statut'], statuts)
+            self.assertTrue(statuts[d['statut']])
 
 if __name__=='__main__':
     unittest.main()

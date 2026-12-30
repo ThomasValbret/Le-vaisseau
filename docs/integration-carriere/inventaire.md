@@ -26,18 +26,35 @@ Inventaire de développement, non preuve de recette exhaustive ; aucune donnée 
 | Confiance, griefs, liens et mutinerie | partiel | chantier/allegeance.py, chantier/relations.py, chantier/insoumission.py — Modèle réparti ; les quatre axes indépendants et la totalité des enquêtes ne sont pas livrés. |
 | Cinq missions écrites et suites contextuelles | code_present | chantier/missions.py, chantier/carriere.py — Choix publics maintenant utilisés en Qt 3D ; cinq parcours complets non rejoués dans ce lot. |
 | Passés, demandes, promesses et plaidoyers | code_present | chantier/passes.py, chantier/voix.py — 16 passés, 8 situations et 8 demandes inventoriés ; pas toutes les idées de la réserve. |
-| Réunir ou séparer les quarts dans une histoire | raccord_teste | chantier/vie.py, chantier/carriere.py, chantier/quarts.py — Une décision émet une consigne ; absence de réception clairement rapportée. |
+| Réunir ou séparer les quarts dans une histoire | raccord_teste | chantier/vie.py, chantier/carriere.py, chantier/quarts.py — Consigne transmise dans les quarts actifs ; en parcours historique, intention sauvegardée sans activer implicitement un autre pilote temporel. Consommation une fois à la prise de service explicite ; postes protégés conservés. |
 | Occasions politiques et morales | code_present | chantier/occasions.py, chantier/fautes.py — 53 modèles inventoriés ; conditions à jouer individuellement, pas 53 playtests certifiés. |
 | Pièces, signature, témoignage et falsification | partiel | chantier/plis.py, chantier/identite.py — Le dispositif complet de traces découvrables et l’épilogue vérité/croyance restent ouverts. |
 | Arbres, savoir du bord et diffusion locale | raccord_teste | technologies/catalogue.py, technologies/generiques.py, technologies/monde.py — Catalogue additif ; ajout nommé ne supprime plus de générique historique. |
 | Armes, protections et détecteurs du catalogue commun | raccord_teste | objets/catalogue.py, objets/atelier.py, objets/detection.py, objets/drones.py — Quatre reprises sélectives ; supports indiqués ne certifient pas tous les adaptateurs de vaisseau ou station. |
-| Drones construits, hangars et pièces persistantes | partiel | vaisseau/escadrille.py, vaisseau/jeu.py — Réalité matérielle à l’atelier ; autonomie complète hors calcul historique encore à extraire. |
+| Drones construits, hangars et pièces persistantes | partiel | vaisseau/escadrille.py, vaisseau/jeu.py — Drones construits conservés en reprise active, groupes et index reconstruits sans adresse mémoire. Leur pilotage dépend encore du solveur rapproché : autonomie mondiale non clôturée. |
 | Projectiles et défense du monde | partiel | chantier/registre_spatial.py, chantier/projectiles.py, chantier/impacts.py — Échéances permanentes ; tous les armements et acteurs tiers ne sont pas indépendants de Bataille. |
 | Ports, organisations, politiques et économie | code_present | societe/systeme.py, chantier/travaux.py — Raccord existant ; finesse et accès par connaissance à vérifier fonctionnalité par fonctionnalité. |
-| Sauvegarde de la carrière commune | partiel | chantier/carriere.py, vaisseau/jeu.py — Sauvegarde en scène active et ancienne boucle de fil restent à reprendre. |
+| Sauvegarde de la carrière commune | partiel | chantier/carriere.py, vaisseau/jeu.py, vaisseau/persistance_spatiale.py, vaisseau/continuations.py — Reprise active des rencontres spatiales, attaques et objectifs déclarés, sans rejouer leurs suites. Les dialogues/abordages/exercices historiques bloquants restent explicitement non sauvegardables. |
 | Système de santé en chantier parallèle | hors_lot | chantier/sante.py — PR94 indépendante ; aucun coefficient ni module médical modifié. Rapprocher les fichiers partagés sans les écraser. |
 | Histoires et missions proposées non scénarisées | reserve | docs/a-faire/05-idees.md — 24 événements de bord, 22 missions et tous les autres paragraphes de réserve sont relevés ; pas déclarés livrés. |
 | Enquêtes du prototype TypeScript | portage_a_etudier | docs/systeme-de-combat.md — Taupe, missiles périmés et pharmacie : idées à rapprocher ; ne pas importer le second moteur. Le dernier cas relève aussi du chantier santé. |
+
+## Ordre des dépendances — critères limités, pas clôture générale
+
+| Lot | Dépend de | Statut | Critère et limite |
+|---|---|---|---|
+| D0 — Continuité du parcours historique et des consignes narratives | aucun | raccord_teste | Une décision de quart ne change pas le pilote temporel ; export/import identique et transmission différée une fois après activation explicite. Critère circonscrit aux consignes narratives, pas une certification générale de toutes les transitions. |
+| D1 — Continuations spatiales explicites et sauvegarde active | D0 | raccord_teste | Rencontre, attaque et objectif spatial reprennent sans création d’acteur, nouvelle date, nouveau tir ou double application de leur suite. Trois parcours déclarés seulement ; le solveur historique reste présent. Les fils d’abordage, de dialogue et d’exercice ne sont pas sérialisés. |
+| D2 — Extraire les états encore privés du solveur rapproché | D1 | partiel | Armes, groupes, missions de drones et pistes ont un fournisseur mondial unique ; aucun objet ne dépend du pointeur Jeu.b. Les trajectoires/projectiles ancrés sont déjà communs ; l’instantané de D1 conserve encore les caches et états historiques non extraits, sans les déclarer mondialisés. |
+| D3 — Pilotage autonome des drones hors calcul rapproché | D2 | reserve | Une mission de drone continue hors hostilités, conserve ressources/ordre/propriétaire et survit à la perte de contact ainsi qu’à une reprise. Pas de pilote mondial ajouté dans ce lot ; aucun rappel obligatoire transformé en prétendue autonomie. |
+| D4 — Engagements entre tiers indépendants du joueur | D2, D3 | reserve | Deux tiers peuvent tirer, subir et cesser indépendamment des vues et du capitaine, avec effets mondiaux persistants. Existence des projectiles entre tiers ne certifie pas tous leurs décideurs ni leur chaîne de détection. |
+| D5 — Remplacer les dialogues et abordages bloquants | D1 | reserve | Chaque séquence restante dispose d’un état déclaratif, d’une reprise et de conséquences appliquées une fois. Les anciennes piles de fils restent refusées à la sauvegarde, sans effacer le fichier antérieur. |
+| K0 — Historique durable des faits, traces et versions de témoignage | D0 | partiel | Fait, observation, rapport reçu et croyance restent distingués et datés ; la lecture ne réécrit ni le passé ni ce que sait le capitaine. Rapports reçus et pièces historiques existent ; pas encore un journal exhaustif des versions et de toutes les traces. |
+| K1 — Mensonges issus de mobiles et occasions avec trace découvrable | K0 | reserve | Chaque mensonge jouable vient d’un acteur et d’une occasion ; au moins une vérification accessible peut en éprouver le contenu. Ne pas convertir un tirage arbitraire ou un trait caché en aveu automatique. |
+| K2 — Confrontation des témoignages reçus | K0 | reserve | Comparer des affirmations compatibles en sujet/date ; convoquer ou joindre les auteurs, sans détecteur universel de vérité. Les entretiens existent ; pas encore de confrontation générique des pièces. |
+| K3 — Épilogue vérité et croyance | K0, K1, K2 | reserve | En fin de partie choisie, confronter faits enregistrés et croyances de l’époque, sans rétroprojection de vérité pendant la partie. Pas d’épilogue omniscient consultable pendant une carrière en cours. |
+| C1 — Reprise sélective des catalogues restants | D0 | partiel | Chaque technologie reste additive ; chaque objet a catégorie, acquisition, consommation et fournisseur physique testés hors engagement. Les objets dépendant d’états privés de D2 attendent D2 ; ne pas bloquer les autres catégories déjà compatibles, ni fusionner #100 en bloc. |
+| R1 — Récits de réserve raccordés progressivement | D0 | partiel | Chaque récit a une cause réelle, des acteurs présents, des choix transmis et des conséquences persistantes testées. Les intrigues de faux témoignages dépendent aussi de K0/K1/K2 ; les scènes spatiales de D2/D3/D4 selon leur besoin. La réserve n’est pas déclarée livrée. |
 
 ## Technologies prévues : correspondances, pas doublons
 
@@ -56,7 +73,7 @@ Inventaire de développement, non preuve de recette exhaustive ; aucune donnée 
 
 ## Catalogue proposé dans la PR 100 — suivi de chaque entrée
 
-La présence ci-dessous ne signifie pas adoption. Les cinq reprises adaptées ont des tests ; les autres restent ouvertes ou incompatibles telles quelles.
+La présence ci-dessous ne signifie pas adoption. Les reprises adaptées et testées sont signalées par entrée ; les autres restent ouvertes ou incompatibles telles quelles.
 
 - `technologies:centrale_inertielle` — Centrale inertielle compacte ; `technologies/donnees/02_propulsion.txt` ; **a_reconcilier_non_livre**. Catégorie/arbre identifiés ; vérifier doublons, prérequis, lecteur effectif, acquisition, stocks et conséquences avant adoption. [Source](https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/technologies/donnees/02_propulsion.txt#L124).
 - `technologies:capteurs_miniatures` — Miniaturisation des capteurs embarqués ; `technologies/donnees/14_capteurs.txt` ; **a_reconcilier_non_livre**. Catégorie/arbre identifiés ; vérifier doublons, prérequis, lecteur effectif, acquisition, stocks et conséquences avant adoption. [Source](https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/technologies/donnees/14_capteurs.txt#L48).

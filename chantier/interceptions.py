@@ -7,7 +7,7 @@ rayon de collision sont un modèle réduit, pas une simulation de fragmentation.
 from copy import deepcopy
 from math import acos, cos, isfinite, pi, sin, sqrt
 
-from . import horloge as H, registre_spatial as RS
+from . import horloge as H, registre_spatial as RS, cadences_defense as CD
 from .histoire import tirage
 from .salves import acceleration_etages
 from .spatial3d import add, sub, mul, dot, cross, unit, norme, ZERO
@@ -66,6 +66,27 @@ def disponible(c, origine):
     return _magasin(c, origine)[2]
 
 
+def reserver(c, origine, nombre):
+    """Débit et cadence partagés par les lecteurs du monde, sans créer de vol.
+
+    Les appelants vérifient la cible, la capacité matérielle et les ordres.
+    """
+    if type(nombre) is not int or nombre < 1:
+        raise ValueError("Nombre de contre-missiles invalide.")
+    magasin, valeurs, disponible = _magasin(c, origine)
+    if nombre > disponible:
+        raise ValueError("Le lanceur n'a plus assez de contre-missiles.")
+    coque = None if origine == "bord" else magasin
+    if not CD.prete(c, "contre", coque):
+        raise ValueError("La batterie de contre-missiles se recharge.")
+    if origine == "bord":
+        from . import munitions as MU
+        MU.debiter(c, "antimissiles", nombre)
+    else:
+        magasin["munitions"] = {**valeurs, **magasin.get("munitions", {}), "antimissiles": disponible - nombre}
+    CD.inscrire(c, "contre", H.instant_du_pas(c) + (CD.CONTRE_BORD if coque is None else CD.CONTRE_TIERS), coque)
+
+
 def lancer(c, origine, cible, piste, nombre, efficacite, discrimination, *, sues=()):
     """Valider, consommer le stock réel, puis enregistrer les objets une fois.
 
@@ -79,22 +100,21 @@ def lancer(c, origine, cible, piste, nombre, efficacite, discrimination, *, sues
         raise ValueError("Efficacité et discrimination doivent être comprises entre 0 et 1000.")
     fin = H.instant_du_pas(c)
     cible_f = RS.projectiles(c).get(cible)
-    if cible_f is None or cible_f["mode"] != "detail":
+    if cible_f is None or cible_f["mode"] not in ("detail", "route"):
         raise ValueError("Cette cible n'est pas une salve du registre spatial.")
+    if cible_f["mode"] == "route" and RS.etat_projectile(c, cible_f, fin) is None:
+        raise ValueError("Cette salve de route n'est plus en vol.")
     source = RS.etat_cible(c, origine, fin)
     if source is None or not all(_vecteur(v) for v in source):
         raise ValueError("Le lanceur doit appartenir au monde physique.")
     observee = _piste(piste, fin)
-    magasin, valeurs, disponible = _magasin(c, origine)
-    if nombre > disponible:
-        raise ValueError("Le lanceur n'a plus assez de contre-missiles.")
     spec = realiser(sues)
     p, v = source
     d = sub(observee["p"], p)
     direction = unit(d) if norme(d) else (1., 0., 0.)
     objets = []
     # Tout ce qui peut refuser l'ordre précède la mutation du stock.
-    magasin["munitions"] = {**valeurs, **magasin.get("munitions", {}), "antimissiles": disponible - nombre}
+    reserver(c, origine, nombre)
     for _ in range(nombre):
         f = {"id": RS.identifiant(c, "contre-"), "mode": "contre", "proprietaire": origine,
              "cible": cible, "p": list(p), "v": list(v), "instant": fin, "naissance": fin,
@@ -155,6 +175,17 @@ def _poussee(c, f, fin):
 
 def _effet(c, f, cible, fin):
     """Un contact dépense l'intercepteur ; un écho n'est pas forcément une tête."""
+    if cible["mode"] == "route":
+        # La trajectoire nominale de l'agrégat a été rencontrée. Une tentative
+        # ne peut retirer qu'une charge ; pas de copie tactique de la salve.
+        resultat = "interception manquée"
+        if cible["nombre"] > 0 and tirage(c.graine, "contre", f["id"], cible["id"], "efficacite") % 1000 < f["efficacite"]:
+            cible["nombre"] -= 1
+            resultat = "munition neutralisée"
+            if not cible["nombre"]:
+                RS.retirer(c, cible)
+        f.update(etat="detruit", evenement={"instant": fin, "cible": cible["id"], "resultat": resultat})
+        return
     e = cible["etat"]
     n = len(e["vivants"]) + e["faux"]
     resultat = "aucun objet"
@@ -191,9 +222,14 @@ def avancer(c, f, fin, avant_cible=None):
     p, v = RS.pas(f["p"], f["v"], pousse, 1)
     f.update(p=list(p), v=list(v), instant=fin)
     cible = RS.projectiles(c).get(f["cible"])
-    if avant_cible is not None and cible and cible["mode"] == "detail" and cible["instant"] == fin and cible["naissance"] < fin:
+    # La route peut se terminer au milieu du pas : ne pas tester une
+    # collision après l'arrivée, mais conserver le segment de vol antérieur.
+    fin_contact = min(fin, (cible["arrive"] - 1) * H.JOUR) if cible and cible["mode"] == "route" else fin
+    apres_cible = RS.etat_projectile(c, cible, fin_contact) if cible and avant_cible is not None and fin_contact > fin - 1 else None
+    if apres_cible is not None and (cible["mode"] == "route" or cible["naissance"] < fin):
         from .impacts import distance_segment
-        distance = distance_segment(sub(avant, avant_cible[0]), sub(p, cible["p"]))
+        point = add(avant, mul(sub(p, avant), fin_contact - (fin - 1)))
+        distance = distance_segment(sub(avant, avant_cible[0]), sub(point, apres_cible[0]))
         if distance <= f["caracteristiques"]["rayon"]:
             _effet(c, f, cible, fin)
     if f["etat"] == "actif" and fin >= f["fin_veille"]:

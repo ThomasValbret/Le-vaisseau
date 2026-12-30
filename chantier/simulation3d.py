@@ -1467,7 +1467,7 @@ class Simulation3D:
             "alertes":list(self.alertes),"journal":list(self.journal),"mode":self.mode}
 
     def exporter(self):
-        return {"version":1,"plan":self.plan.exporter(),"vol":self.vol.exporter(),"stocks":dict(self.stocks),
+        return {"version":1,"plan":self.plan.exporter(avec_echeances=True),"vol":self.vol.exporter(),"stocks":dict(self.stocks),
             "gaz":[[c,list(g)] for c,g in sorted(self.gaz.items())],
             "humidite":{"vapeur":[[c,v] for c,v in sorted(self.vapeur.items())],"temperature":[[c,v] for c,v in sorted(self.temperature_air.items())],"condensat":self.condensat,"eau_latente":self.eau_latente,"perte":self.perte_vapeur},"portes":[[c,v] for c,v in sorted(self.portes.items())],
             "feux":[[c,f] for c,f in sorted(self.feux.items())],"vies":{n:asdict(v) for n,v in self.vies.items()},

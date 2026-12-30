@@ -30,7 +30,7 @@ SAVOIRS = {"manoeuvre": "vol", "tir": "missiles", "defense": "projectiles", "ele
 
 
 def _drones(c):
-    d = c.exporter()
+    d = c.exporter(avec_activite=False)
     return min(EN_VOL, len(embarques(d)) or equiper(d)[1]["drones"])
 
 

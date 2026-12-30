@@ -217,10 +217,14 @@ class Rencontres(unittest.TestCase):
     def combattre(self, fin, ennemi, genre="chasseur"):
         """Un combat par tableaux dont on écrit l'issue."""
         vus = []
-        def livrer(c, combat, lire, ecrire):
+        def livrer(c, combat, lire, ecrire, suite=None):
+            # Même contrat que _livrer : True signifie terminé, False suspendu.
+            self.assertEqual(suite["type"], "rencontre")
+            self.assertEqual(suite["adversaire"], genre)
             vus.append(combat)
             combat.fin, combat.ennemi = fin, ennemi
             K.appliquer(c, combat)
+            return True
         with patch.object(K, "_livrer", livrer), patch.object(K, "_livrer_abordage", lambda *a: vus.append("abordage")):
             K.rencontrer(self.c, genre, None, lambda t: None)
         return vus

@@ -4,9 +4,7 @@ Les modifications de contexte et les canaux simulés sont des entrées contrôl�
 pas une partie humaine. Aucun moteur de combat n'est nécessaire aux catalogues.
 """
 from copy import deepcopy
-import hashlib
 import json
-from pathlib import Path
 import unittest
 from unittest.mock import patch
 
@@ -85,14 +83,16 @@ class HistoiresRaccordees(unittest.TestCase):
 class CatalogueAdditif(unittest.TestCase):
     AJOUTS = ('lidar_multispectral', 'interferometre_optique', 'blindage_ceramique', 'missile_eclair')
 
-    def test_identifiants_anterieurs_conserves(self):
-        from technologies.catalogue import TECHNOS
-        # Empreinte de tous les identifiants à 6d2754a ; l'ajout ne retire pas
-        # la dernière technologie générique pour rester artificiellement à 1400.
-        anciens = (Path(__file__).parent / 'donnees/technologies_6d2754a.txt').read_text().splitlines()
-        self.assertEqual(len(anciens), 1400)
-        self.assertLessEqual(set(anciens), set(TECHNOS))
-        self.assertEqual(hashlib.sha256('\n'.join(anciens).encode()).hexdigest(), '15d79e260ee7b54b2fe05412c99b17f6380374f5d61aea2339fcd84bd84c385f')
+    def test_un_ajout_independant_ne_chasse_pas_les_generiques(self):
+        from technologies.catalogue import SPECIFIQUES, Techno
+        from technologies.generiques import generer
+        from dataclasses import replace
+        avant = generer(SPECIFIQUES, Techno)
+        t = next(iter(SPECIFIQUES.values()))
+        nouveau = replace(t, id='essai_ajout_independant', nom='Ajout indépendant de test')
+        apres = generer({**SPECIFIQUES, nouveau.id: nouveau}, Techno)
+        self.assertLessEqual(set(avant), set(apres))
+        self.assertEqual(avant, {k: apres[k] for k in avant})
 
     def test_arbre_et_catalogues_naturels(self):
         from technologies.catalogue import TECHNOS

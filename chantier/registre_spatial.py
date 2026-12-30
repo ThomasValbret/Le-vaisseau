@@ -215,17 +215,41 @@ def rayon_cible(c, ident):
     return I.rayon(CN.dessiner(c.societe, c.bord.monde, q)) if q and not q.get("fin") else None
 
 
+def etat_projectile(c, f, instant):
+    """Echantillon physique privé, jamais une observation.
+
+    Une salve de route reste agrégée : on n'invente pas les positions de ses
+    charges individuelles. En dehors de sa durée de vol elle n'est pas une
+    cible de collision, même si sa fiche est encore en attente de résolution.
+    """
+    if f["mode"] == "detail" and f["instant"] == instant:
+        return tuple(f["p"]), tuple(f["v"])
+    if f["mode"] == "route" and f["nombre"] > 0:
+        jour = 1 + instant / H.JOUR
+        if f["jour"] <= jour <= f["arrive"]:
+            from . import tirs as TI
+            return TI.etat_vol(f, jour)
+    return None
+
+
 def preparer_projectiles(c):
     """Positions au début du pas. Mémoire transitoire de calcul, non sauvegardée."""
     ids = {cible_projectile(p) for p in projectiles(c).values()
            if p["mode"] == "detail" and not p.get("terminal")}
+    tirs = [p for p in projectiles(c).values() if p['mode'] == 'tir_direct' and not p.get('terminal')]
+    if tirs:
+        from . import tirs_directs as TD
+        ids.update(TD.candidats(c))
+        ids.update(p['cible'] for p in tirs if not TD.vers_salve(p))
     avant = {i: etat_cible(c, i, H.instant(c)) for i in ids if i is not None}
     # Échantillons temporaires pour les collisions, pas un état sauvegardé.
     cibles = {p["cible"] for p in projectiles(c).values() if p["mode"] == "contre" and p["etat"] == "actif"}
+    if tirs:
+        cibles.update(p['cible'] for p in tirs if TD.vers_salve(p))
     for ident in cibles:
         f = projectiles(c).get(ident)
-        if f and f["mode"] == "detail":
-            avant["projectile", ident] = tuple(f["p"]), tuple(f["v"])
+        if f and (etat := etat_projectile(c, f, H.instant(c))) is not None:
+            avant["projectile", ident] = etat
     return avant
 
 
@@ -241,10 +265,19 @@ def avancer_projectiles(c, avant):
         if p["mode"] == "leurre":
             from . import leurres as L
             L.avancer(c, p, fin)
+        elif p['mode'] == 'ecran_leurres':
+            from . import contre_mesures as CM
+            CM.expirer(c, p, fin)
         elif p["mode"] == "detail" and not p.get("terminal") and p["instant"] < fin:
             from .projectiles import avancer_sans_guidage
             ident = cible_projectile(p)
             avancer_sans_guidage(c, p, fin, avant.get(ident))
+    # Les tirs directs lisent les salves après leur déplacement. Le lecteur
+    # actif peut avoir déjà traité un tir au même instant, sans le rejouer.
+    from . import tirs_directs as TD
+    for p in list(projectiles(c).values()):
+        if p['mode'] == TD.MODE:
+            TD.avancer(c, p, fin, avant)
     # Toutes les cibles ont vécu le pas. La date de chaque contre protège
     # d'une seconde application si le solveur détaillé l'a déjà traité.
     from . import interceptions as IN
@@ -259,11 +292,14 @@ def resoudre_contacts(c):
     for p in list(projectiles(c).values()):
         if p["mode"] == "detail" and p.get("terminal"):
             I.resoudre(c, p)
+        elif p["mode"] == "tir_direct" and p.get("terminal"):
+            from . import tirs_directs as TD
+            TD.resoudre(c, p)
 
 
 def pas_detail(c):
     from . import leurres as L
     t = H.instant(c)
-    return any((p["mode"] == "detail" and not p.get("terminal")) or
+    return any((p["mode"] in ("detail", "tir_direct") and not p.get("terminal")) or
                (p["mode"] == "leurre" and L.a_avancer(p, t)) or
                (p["mode"] == "contre" and p["etat"] == "actif") for p in projectiles(c).values())
