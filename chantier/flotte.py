@@ -379,7 +379,7 @@ def embarquer(c, modele):
     q = c.quais.pop(i)
     rendu = c.propriete == "attribue"
     if not rendu:
-        c.quais.append({"modele": c.modele, "lieu": c.lieu, "propriete": c.propriete, "installees": sorted(c.bord.installees), "vaisseau": c.vaisseau.exporter()})
+        c.quais.append({"modele": c.modele, "lieu": c.lieu, "propriete": c.propriete, "installees": sorted(c.bord.installees), "vaisseau": c.vaisseau.exporter(avec_echeances=True)})
     ancien = c.modele
     # Un reçu garde son histoire, mais ses coordonnées ne décrivent pas la
     # nouvelle coque. Ne pas importer les observations de l'ancien bord.

@@ -1440,7 +1440,7 @@ class Simulation3D:
             "alertes":list(self.alertes),"journal":list(self.journal),"mode":self.mode}
 
     def exporter(self):
-        return {"version":1,"plan":self.plan.exporter(),"vol":self.vol.exporter(),"stocks":dict(self.stocks),
+        return {"version":1,"plan":self.plan.exporter(avec_echeances=True),"vol":self.vol.exporter(),"stocks":dict(self.stocks),
             "gaz":[[c,list(g)] for c,g in sorted(self.gaz.items())],"portes":[[c,v] for c,v in sorted(self.portes.items())],
             "feux":[[c,f] for c,f in sorted(self.feux.items())],"vies":{n:asdict(v) for n,v in self.vies.items()},
             "chaleur":self.chaleur,"charge":self.charge,"suite":self.suite,"journal":deepcopy(self.journal),"alertes":list(self.alertes),

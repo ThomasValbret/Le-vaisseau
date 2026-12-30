@@ -14,6 +14,7 @@ from math import atan2, ceil, cos, degrees, exp, hypot, radians, sin, sqrt
 
 from chantier import liaisons as CO
 from chantier import munitions as MU
+from chantier.echeances_armes import RECHARGE_TUBE
 from chantier.salves import (Salve, croisement, besoin, plans, bon_moment, trop_pres,
                              REGIMES, RAYON, LARGAGE, ATTENTE, DEROBE, VOLS)
 from chantier.contenu import TUILES
@@ -179,7 +180,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         self.soute = charger(self.stocks["missiles"], bord["charges"], bord.get("soute"))
         self.tubes = [0] * bord["tubes"]             # seconde où chaque tube sera prêt
         self.orientables = min(len(self.tubes), bord.get("orientables", 0))      # les derniers de la liste : ils se pointent sans tourner le vaisseau
-        self.recharge = 90
+        self.recharge = RECHARGE_TUBE
         self.canaux, self.rapprochee = bord["canaux"], bord["rapprochee"]
         self.sues, self.titres = frozenset(bord.get("sues", ())), tuple(bord.get("titres", ()))
         self.montures = [{"id": i, "type": k, "emploi": "cesse", "pret": 0, "etat": ECHELLE, "monture": monture(k, self.sues)} for i, k in enumerate(bord["montures"])]
@@ -527,8 +528,16 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         else:
             self.stocks[genre] -= nombre
 
+    def _actualiser_echeances(self):
+        """Banc autonome : ses échéances restent locales."""
+
+    def _recharger_tubes(self, indices):
+        for i in indices:
+            self.tubes[i] = self.instant + self.recharge
+
     def _tirer(self, o):
         self._actualiser_munitions()
+        self._actualiser_echeances()
         charge, regime = o.get("charge"), o.get("regime", "croisiere")
         if not isinstance(charge, dict) or regime not in REGIMES:
             raise OrdreInvalide("Il faut une charge et un régime.")
@@ -555,8 +564,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
                 raise OrdreInvalide(f"Il est à {self._hors_axe():.0f} degrés de la proue : "
                                     + (f"seuls {self.orientables} tubes orientables le voient, dont {len(prets)} prêts." if self.orientables else "nos tubes sont fixes.") + " Tournez le vaisseau, ou larguez.")
         self._debiter_munitions("missiles", nb, charge)
-        for i in prets[:nb]:
-            self.tubes[i] = self.instant + self.recharge
+        self._recharger_tubes(prets[:nb])
         if "sosie" in charge:                       # ce n'est pas un tir : il ne vise personne, et ne nous trahit pas
             return self._lancer_sosie()
         self._tirees += 1
@@ -734,6 +742,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
 
     def _conseiller_salve(self):
         """Ce qu'il faut tirer sur celui dont on parle, et comment ; None s'il n'y a rien à tirer."""
+        self._actualiser_echeances()
         d, (t, _) = self.nous.distance(self.cible()), croisement(self.nous, self.cible())
         prets = sum(x <= self.instant for x in self.tubes)
         utiles = {c: n for c, n in self.soute.items() if n and MISSILES[c]["degats"] and not MISSILES[c].get("politique")}  # celles-là, le capitaine seul
@@ -1519,6 +1528,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
     def tableau(self):
         """Tout ce qu'une page montre, et rien que les capteurs ne sachent."""
         self._actualiser_munitions()
+        self._actualiser_echeances()
         lui, su = self.cible(), self._reconnu(self._a)
         t, passe = croisement(self.nous, lui)
         dx, dy, vx, vy = self.nous.vers(lui)

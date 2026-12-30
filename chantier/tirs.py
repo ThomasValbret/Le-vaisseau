@@ -33,6 +33,7 @@ from . import horloge as HEURE
 from . import registre_spatial as RS
 from . import identite as ID
 from . import munitions as MU
+from . import echeances_armes as EA
 from .transferts import UA, joindre, norme, propager
 from .vaisseau import SEUIL_MARCHE, Interdit
 
@@ -233,10 +234,8 @@ def _debiter(c, cle, n):
 
 
 def tubes(c):
-    """Missiles que nos lanceurs peuvent envoyer d'un coup ; 0 si personne ne les commande."""
-    tuiles = [t for _, t in c.vaisseau.tuiles()]
-    n = 3 * c.vaisseau.nombre("lance_missiles") + 2 * c.vaisseau.nombre("affut_missiles") + (0 if any(t["type"] == "magasin_munitions" for t in tuiles) else 2)
-    return n if MU.pointage(tuiles) else 0
+    """Tubes effectivement prêts, dans le monde, sans calcul de bataille."""
+    return len(EA.prets(c))
 
 
 def lancer(c, id_, facon, nombre=1, modele=None):
@@ -257,7 +256,7 @@ def lancer(c, id_, facon, nombre=1, modele=None):
     trafic.inscrire(c.societe, c.monde, n)       # un vaisseau de ligne courte n'était pas au registre : il y entre, puisqu'il va lui arriver quelque chose
     c.vie["numero_tir"] = c.vie.get("numero_tir", 0) + 1
     t = salve(f"t{c.vie['numero_tir']}", nom, m, nombre, facon, s, HEURE.date(c), nous(c)[0], erreurs(c), cible=n["id"], nom=ID.nom(c, n))
-    _debiter(c, cle, nombre)
+    EA.tirer_route(c, cle, nombre)
     t.update(mode="route", sens="emis")
     RS.enregistrer(c, t)
     texte = f"Tir {t['id']} : {nombre} × {nom.lower()} vers {ID.nom(c, n)}, {FACONS[facon]}. Impact attendu dans {_jours(s['jours'])}."

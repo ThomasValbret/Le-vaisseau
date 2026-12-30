@@ -148,19 +148,30 @@ class LeurresMonde(unittest.TestCase):
 
 
 class IntegrationMonde(unittest.TestCase):
-    def partie(self):
+    def partie(self, preparer=None):
         from .test_impacts_monde import ImpactsMonde
-        return ImpactsMonde().partie()
+        return ImpactsMonde().partie(preparer)
 
     def test_sosie_survit_au_calcul_et_a_la_sauvegarde(self):
         from chantier.carriere import Carriere
         from vaisseau.leurres_registre import SosiesRegistre
-        j,b,n = self.partie(); c = j.c
-        b.soute["sosie"] = 1  # matériel du scénario, pas création par la vue
+        from chantier import munitions as MU
+        def preparer(c):
+            # Un exemplaire acquis et un stock réellement embarqué avant le calcul.
+            c.bord.etats["leurres_actifs"] = 1
+            r = MU.etat(c)
+            self.assertGreaterEqual(r["missiles"], 1)
+            r["soute"] = {"sosie": 1, "penetrant": r["missiles"] - 1}
+            c.vie["munitions"] = r
+        j,b,n = self.partie(preparer); c = j.c
+        avant = MU.etat(c)["missiles"]
+        self.assertEqual(MU.etat(c)["soute"]["sosie"], 1)
         prets = sum(t <= b.instant for t in b.tubes)
         self.assertGreater(prets, 0)
         b._tirer({"charge":{"sosie":1}})
-        self.assertEqual(b.soute["sosie"], 0)
+        self.assertEqual(MU.etat(c)["soute"].get("sosie", 0), 0)
+        self.assertEqual(MU.etat(c)["missiles"], avant - 1)
+        self.assertEqual(b.soute.get("sosie", 0), 0)
         s = b.sosies[0]; f = s.fiche
         self.assertIs(RS.projectiles(c)[s.id], f)
         self.assertEqual(tuple(f["p"]), c.bord3d.vol.position)

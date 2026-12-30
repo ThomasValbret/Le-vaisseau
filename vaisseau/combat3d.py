@@ -25,6 +25,7 @@ from chantier import capacites3d as CAP
 from chantier import liaisons as CO
 from chantier import machines as M
 from chantier import munitions as MU
+from chantier import echeances_armes as EA
 from chantier import pieces as PI
 from chantier import propulsions as PR
 from chantier import sante as SANTE
@@ -149,6 +150,8 @@ class Combat3D(Bataille):
             horloge=(lambda: H.instant_du_pas(carriere)) if carriere is not None else None,**mission)
         if carriere is not None:
             self._charges_bord = list(charges)
+            self._echeances_communes = True
+            self._actualiser_echeances()
             MU.constater(carriere, self.soute)
             self._stocks_reels()
         self._ids_drones={id(plan):uid for (uid,_),plan in zip(appareils,self.flotte)}
@@ -340,7 +343,7 @@ class Combat3D(Bataille):
             self.pointage,self.guidage=MU.valeur(marche,"poste_tir"),MU.valeur(marche,"poste_drones")
             if not self.pointage:   # plus personne ne peut ordonner le tir
                 for x in self.montures:x["etat"]=0
-                self.tubes=[max(t,self.instant+2) for t in self.tubes]
+            self._actualiser_echeances()
             dispo = self._acc_max()
             self.moteur = dispo
             self.acc = max(0.0, dispo) / 1000
@@ -600,6 +603,20 @@ class Combat3D(Bataille):
     @property
     def _munitions_canoniques(self):
         return getattr(self.carriere, "c", None) is not None
+
+    def _actualiser_echeances(self):
+        if not self._munitions_canoniques:
+            return
+        tubes = EA.supports(self.carriere.c)
+        self.tubes = [EA.date(t) for t in tubes]
+        self.orientables = sum(t[2] for t in tubes)
+
+    def _recharger_tubes(self, indices):
+        if not self._munitions_canoniques:
+            return super()._recharger_tubes(indices)
+        tubes = EA.supports(self.carriere.c)
+        EA.inscrire([tubes[i] for i in indices], self.instant + self.recharge)
+        self._actualiser_echeances()
 
     def _actualiser_munitions(self):
         if not self._munitions_canoniques:

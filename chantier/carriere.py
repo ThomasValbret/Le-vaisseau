@@ -1657,7 +1657,7 @@ class Carriere:
         parcourir un calcul en cours, notamment au milieu d'un pas physique.
         """
         d = {k: getattr(self, k) for k in self.CHAMPS}
-        sauve = json.loads(json.dumps({"version": SAUVEGARDE, "vaisseau": self.vaisseau.exporter(), "savoir": S.exporter(self.bord), **d}))
+        sauve = json.loads(json.dumps({"version": SAUVEGARDE, "vaisseau": self.vaisseau.exporter(avec_echeances=True), "savoir": S.exporter(self.bord), **d}))
         bord = B3.exporter(self)
         if bord:
             sauve["bord3d"] = json.loads(json.dumps(bord))

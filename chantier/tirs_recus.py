@@ -335,7 +335,7 @@ def intercepter(c, id_, nombre=1):
         raise Interdit("Nos missiles sont déjà partis à sa rencontre aujourd'hui.")
     if not 1 <= nombre <= min(tubes, soute):
         raise Interdit(f"De 1 à {min(tubes, soute)} missiles à la fois.")
-    TI._debiter(c, cle, nombre)
+    TI.EA.tirer_route(c, cle, nombre)
     t["interceptee"], p, r = c.jour, chance_interception(c, t, m), Random(f"{c.graine}|rencontre|{t['id']}|{c.jour}")
     abattus = min(t["nombre"], sum(r.random() < p for _ in range(nombre)))
     t["nombre"] -= abattus
