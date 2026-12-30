@@ -276,3 +276,75 @@ def joindre_auteur(c, service, numero):
     if nom not in c.equipage:
         raise Interdit("Cet auteur ne fait plus partie de l'équipage.")
     return CAM.demander_rapport(c, service, nom)
+
+
+# --- Consultation du dossier de commandement (projection, pas un état métier) ---
+CATEGORIES = {
+    "machines": "Machines", "securite": "Sécurité", "navigation": "Navigation",
+    "intendance": "Intendance", "renseignement": "Renseignement",
+    "depeches": "Dépêches", "confidences": "Entretiens privés",
+    "inspections": "Mes inspections", "occasions": "Propositions traitées",
+    "avis_second": "Avis du second", "relations_rapportees": "Relations signalées",
+    "vivres": "Recomptages de vivres",
+}
+PAR_PAGE = 12
+
+
+def date_lisible(date):
+    if date is None:
+        return "Date précise inconnue"
+    jour, seconde = divmod(int(date), HOR.JOUR)
+    heure, seconde = divmod(seconde, 3600)
+    minute, seconde = divmod(seconde, 60)
+    return f"Jour {jour + 1}, {heure:02d}:{minute:02d}:{seconde:02d}"
+
+
+def vue_consultation(c, service="machines", page=1, a=None, b=None):
+    """Sélection paginée de pièces déjà reçues, strictement en lecture.
+
+    Le numéro reste celui du fournisseur, même lorsque d'autres pièces
+    arrivent. Les notes institutionnelles ne sont pas des souvenirs privés.
+    Une comparaison ne crée pas de nouveau témoignage.
+    """
+    from . import cameras as CAM
+    from . import renseignement as RE
+    if service not in CATEGORIES:
+        raise ValueError("Dossier inconnu.")
+    if any(type(n) is not int or n < 1 for n in (page, *[x for x in (a, b) if x is not None])):
+        raise ValueError("Choisissez une page et des pièces existantes.")
+    rapport = service in CAM.SERVICES_RAPPORTS
+    if rapport:
+        docs = [{"id": i, "source": r["auteur"], "date": date_lisible(r["date"]),
+                 "resume": f"{len(r.get('observations', ()))} emplacement(s) observé(s) ; "
+                           f"{len(r.get('inspections', ()))} constat(s) d'inspection"
+                           + (" ; mesure jointe" if r.get("mesures") else "")}
+                for i, r in enumerate(rapports_recus(c, service), 1)]
+    elif service == "renseignement":
+        docs = [{"id": r["reference"], "source": r["donnees"]["source_lue"],
+                 "date": date_lisible(r["date"]),
+                 "resume": (r["donnees"]["texte"] or "Affirmation ancienne")[:180]
+                           + f" (mois déclaré {r['donnees']['mois']})"}
+                for r in RE._origines_archive(c)]
+    else:
+        docs = [{"id": i, "source": r["donnees"]["source"], "date": date_lisible(r["date"]),
+                 "resume": r["donnees"]["texte"][:180]}
+                for i, r in enumerate(documents_prives(c, service), 1)]
+    docs.reverse()
+    ids = {x["id"]: x for x in docs}
+    pages = max(1, (len(docs) + PAR_PAGE - 1) // PAR_PAGE)
+    if page > pages or any(n is not None and n not in ids for n in (a, b)):
+        raise ValueError("Cette page ou cette pièce n'est pas disponible dans votre dossier.")
+    comparer = rapport or service == "renseignement"
+    if b is not None and (a is None or a == b or not comparer):
+        raise ValueError("Choisissez deux pièces distinctes du même dossier comparable.")
+    contenu = []
+    if a is not None:
+        contenu = RE.archives(c, a).splitlines() if service == "renseignement" else archives(c, service, a)
+    if b is not None:
+        contenu = RE.confronter(c, a, b).splitlines() if service == "renseignement" else confronter_rapports(c, service, a, b)
+    return {"service": service, "page": page, "pages": pages, "total": len(docs),
+            "pieces": docs[(page - 1) * PAR_PAGE:page * PAR_PAGE],
+            "a": a, "b": b, "contenu": contenu, "comparer": comparer,
+            "joindre": bool(rapport and a is not None and ids[a]["source"] in c.equipage),
+            "institutionnel": service == "renseignement",
+            "selection": ids.get(a)}
