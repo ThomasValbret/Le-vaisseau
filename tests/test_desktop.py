@@ -66,6 +66,43 @@ class Desktop(unittest.TestCase):
                 self.assertIn("atelier", self.f.e)
                 self.assertNotIn("carte", self.f.e)
 
+    def test_dossier_de_commandement_sans_saisie_terminal(self):
+        from PySide6.QtWidgets import QPushButton
+        from chantier import cameras as CAM, temoignages as TEM
+        self.f.nouvelle()
+        c = self.f.jeu.c
+        nom = "Solène"
+        # Fixture de présence : deux comptes rendus du fournisseur réel,
+        # et non deux textes injectés dans la console du client.
+        gens = c.vie["quarts"]["gens"]
+        gens[nom]["case"] = list(gens[c.capitaine["nom"]]["case"])
+        CAM.transmettre_rapport(c, nom, "machines")
+        CAM.transmettre_rapport(c, nom, "machines")
+        self.f.e = self.f.jeu.etat()
+        self.f.onglets.setCurrentIndex(self.f.ONGLETS.index("Rapports"))
+        self.app.processEvents()
+
+        def cliquer(texte):
+            boutons = self.f.scroll.widget().findChildren(QPushButton)
+            b = next((b for b in boutons if b.text() == texte), None)
+            self.assertIsNotNone(b, texte)
+            self.assertTrue(b.isEnabled(), texte)
+            b.click()
+            self.app.processEvents()
+            self.assertIsNone(self.f.e.get("refus"))
+
+        cliquer("Historique — Machines")
+        self.assertEqual(self.f.e["archives"]["total"], 2)
+        cliquer("Lire la pièce 1")
+        self.assertEqual(self.f.e["archives"]["a"], 1)
+        cliquer("Comparer 1 et 2")
+        self.assertEqual(self.f.e["archives"]["b"], 2)
+        self.assertIn("Même auteur", str(self.f.e["archives"]["contenu"]))
+        cliquer("Demander un nouveau compte rendu à " + nom)
+        self.assertIn("reste à recevoir", self.f.e["archives"]["message"])
+        self.assertEqual(len(TEM.rapports_recus(c, "machines")), 2)
+        self.assertEqual(gens[nom]["ordre"]["rapport"], "machines")
+
     def test_repas_et_incendie(self):
         self.f.nouvelle("incendie")
         # Le feu n'est listé que s'il est vu ; l'alarme, elle, dit la pièce partout.
