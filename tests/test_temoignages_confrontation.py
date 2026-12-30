@@ -56,5 +56,19 @@ class Confrontation(unittest.TestCase):
             TEM.confronter_rapports(c, "machines", 1, 2)
 
 
+    def test_terminal_compare_sans_acquisition(self):
+        from vaisseau.jeu import Jeu
+        j = Jeu(graine="parole")
+        c = j.c
+        h = un_habitat(c)
+        ids = [RE._verser(c, {"sujet": "defense", "cle": [h], "valeur": v,
+                             "source": RE.bureau(c), "mois": c.monde["mois"],
+                             "precision": 2})["id"] for v in (1, 2)]
+        avant = deepcopy(c.vie)
+        j._ligne({"ligne": f"renseignement confronter {ids[0]} {ids[1]}"})
+        self.assertIn("divergentes", str(j.console))
+        self.assertEqual(c.vie, avant)
+
+
 if __name__ == "__main__":
     unittest.main()

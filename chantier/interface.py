@@ -348,8 +348,11 @@ def _virgule(x):
 
 
 def ecran_liens(c):
-    vus = D.vus(c)
-    return "\n".join(f"  {a} et {b} " + ("sont toujours à la même table." if amis else "ne se parlent plus.") for a, b, amis in vus[:20]) or "Rien ne vous a frappé à table."
+    rapport = D.rapport_relations(c)
+    if rapport is None:
+        return "Aucun compte rendu de relations reçu. Convoquez votre second."
+    d = rapport["donnees"]
+    return f"{d['source']}, rapport reçu à {rapport['date']} s : {d['texte']}."
 
 
 def ecran_dossier(c, nom=""):

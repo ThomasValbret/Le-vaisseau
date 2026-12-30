@@ -28,6 +28,7 @@ from chantier import approches as AP
 from chantier import contenu as C
 from chantier import detours as DT
 from chantier import dossiers as D
+from chantier import passes as PAS
 from chantier import eau as EAU
 from chantier import gravite as G
 from chantier import infirmerie as INF
@@ -289,6 +290,9 @@ class Jeu:
         if ligne.strip().lower() == "journal":
             self.console = [r["texte"] for r in CAM.journal_recu(self.c)[-CONSOLE:]]
             return
+        if mots[:2] == ["renseignement", "confronter"]:
+            self.console = RE.commande(self.c, "renseignement", mots[1:]).splitlines()
+            return
         if mots[:1] == ["archives"]:
             from chantier import temoignages as TEM
             if mots[1:2] == ["confronter"]:
@@ -300,6 +304,8 @@ class Jeu:
                     raise Interdit(str(e)) from None
                 return
             if mots[1:2] == ["joindre"]:
+                if self.fil:
+                    raise Interdit("Terminez d'abord l'entretien ou la scène en cours.")
                 if len(mots) != 4 or mots[2] not in CAM.SERVICES_RAPPORTS or not mots[3].isdigit():
                     raise Interdit("Exemple : archives joindre machines 1.")
                 try:
@@ -316,11 +322,12 @@ class Jeu:
                                 "archives inspections [N] — vos propres constats",
                                 "archives occasions [N] — réponses aux propositions",
                                 "archives avis_second [N] — appréciations reçues",
+                                "archives relations_rapportees [N] — relations signalées",
                                 "archives confronter SERVICE N M — comparer deux rapports",
                                 "archives joindre SERVICE N — redemander un rapport à son auteur",
                                 "Services : " + ", ".join(CAM.SERVICES_RAPPORTS)]
                 return
-            if len(mots) > 3 or mots[1] not in ("journal", "depeches", "confidences", "inspections", "occasions", "avis_second", *CAM.SERVICES_RAPPORTS):
+            if len(mots) > 3 or mots[1] not in ("journal", "depeches", "confidences", "inspections", "occasions", "avis_second", "relations_rapportees", *CAM.SERVICES_RAPPORTS):
                 raise Interdit("Tapez archives pour les formes de consultation.")
             try:
                 self.console = TEM.archives(self.c, mots[1], int(mots[2]) if len(mots) == 3 else None)
@@ -737,7 +744,7 @@ class Jeu:
                             "suites": [{"cle": f"{p['moteur']} {p['allure']}", "nom": f"{PR.PROPULSIONS[p['moteur']]['nom']}, {PR.ALLURES[p['allure']]['nom'].lower()}", "jours": p["jours"] and p["jours"] - m["jours"], "tonnes": round(sum((p.get("tonnes") or {}).values()), 1), "refus": p["refus"],
                                         "actuel": (p["moteur"], p["allure"]) == (m["plan"]["moteur"], m["plan"]["allure"])} for p in PR.suites_affichees(c)] if voyage and not e else []}
             if e:
-                r["decision"] = {"texte": e["texte"], "audiences": [{"nom": x["nom"], "dit": x["dit"], "texte": x["texte"]} for x in (m.get("audiences") or {}).get("gens", ()) if x["nom"] in c.equipage], "choix": [{"n": i, "texte": o["texte"], "combat": "combat" in o, "obstacle": x, "prix": DT.dire(devis) if not x and (devis := c.devis(o)) else ""} for i, (o, x) in enumerate(c.choix(), 1)]}
+                r["decision"] = {"texte": e["texte"], "audiences": [{"nom": x["nom"], "dit": x["dit"], "texte": x["texte"]} for x in PAS.audiences_recues(c) if x["nom"] in c.equipage], "choix": [{"n": i, "texte": o["texte"], "combat": "combat" in o, "obstacle": x, "prix": DT.dire(devis) if not x and (devis := c.devis(o)) else ""} for i, (o, x) in enumerate(c.choix(), 1)]}
         else:
             attend = c.mission_suivante()
             if self.vitrine == "chantier":
