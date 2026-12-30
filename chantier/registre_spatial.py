@@ -215,6 +215,23 @@ def rayon_cible(c, ident):
     return I.rayon(CN.dessiner(c.societe, c.bord.monde, q)) if q and not q.get("fin") else None
 
 
+def etat_projectile(c, f, instant):
+    """Echantillon physique privé, jamais une observation.
+
+    Une salve de route reste agrégée : on n'invente pas les positions de ses
+    charges individuelles. En dehors de sa durée de vol elle n'est pas une
+    cible de collision, même si sa fiche est encore en attente de résolution.
+    """
+    if f["mode"] == "detail" and f["instant"] == instant:
+        return tuple(f["p"]), tuple(f["v"])
+    if f["mode"] == "route" and f["nombre"] > 0:
+        jour = 1 + instant / H.JOUR
+        if f["jour"] <= jour <= f["arrive"]:
+            from . import tirs as TI
+            return TI.etat_vol(f, jour)
+    return None
+
+
 def preparer_projectiles(c):
     """Positions au début du pas. Mémoire transitoire de calcul, non sauvegardée."""
     ids = {cible_projectile(p) for p in projectiles(c).values()
@@ -229,8 +246,8 @@ def preparer_projectiles(c):
     cibles = {p["cible"] for p in projectiles(c).values() if p["mode"] == "contre" and p["etat"] == "actif"}
     for ident in cibles:
         f = projectiles(c).get(ident)
-        if f and f["mode"] == "detail":
-            avant["projectile", ident] = tuple(f["p"]), tuple(f["v"])
+        if f and (etat := etat_projectile(c, f, H.instant(c))) is not None:
+            avant["projectile", ident] = etat
     return avant
 
 

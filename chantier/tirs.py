@@ -298,9 +298,14 @@ def _suivre(p, v, dt):
     return propager(p, v, dt)
 
 
+def etat_vol(t, jour):
+    """Etat SI de la trajectoire nominale, encore agrégée, de cette salve."""
+    return _suivre(tuple(t["p"]), tuple(t["v"]), max(0.0, min(jour, t["arrive"]) - t["jour"]) * JOUR)
+
+
 def place(t, jour):
     """Où est la salve ce jour-là, en m : elle tombe autour du Soleil comme tout le reste."""
-    return _suivre(tuple(t["p"]), tuple(t["v"]), max(0.0, min(jour, t["arrive"]) - t["jour"]) * JOUR)[0]
+    return etat_vol(t, jour)[0]
 
 
 def ecart(t):
