@@ -149,7 +149,11 @@ def se_raconter(c, nom):
     if not reste or _t(c, nom, "confie", c.jour) % 100 >= 50:
         return ""
     connaitre(c, nom, reste[0])
-    return f" Puis : « {HISTOIRES[reste[0]]['dit']} »"
+    texte = HISTOIRES[reste[0]]["dit"]
+    from . import temoignages as TEM
+    TEM.recevoir_document_prive(c, "confidences", nom, "histoire_personnelle",
+                               texte, nom, "entretien individuel")
+    return f" Puis : « {texte} »"
 
 
 # --- Plaider ----------------------------------------------------------------------------------
@@ -280,7 +284,10 @@ def plaideurs(c):
         connaitre(c, nom, k)
         demande = f"Je vous demande la même chose que {premiers[n]}." if n in premiers else _demande(x)
         premiers.setdefault(n, nom)
-        gens.append({"nom": nom, "choix": n, "texte": x["texte"], "dit": HISTOIRES[k]["dit"] + " " + demande})
+        dit = HISTOIRES[k]["dit"] + " " + demande
+        gens.append({"nom": nom, "choix": n, "texte": x["texte"], "dit": dit})
+        from . import temoignages as TEM
+        TEM.recevoir_document_prive(c, "confidences", nom, "plaidoyer", dit, nom, "audience")
     c.mission["audiences"] = {"cle": _cle(c), "gens": gens}
     if gens:
         c.noter(("Vient" if len(gens) == 1 else "Viennent") + " vous parler avant votre décision : " + ", ".join(x["nom"] for x in gens) + ".")

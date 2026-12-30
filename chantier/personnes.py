@@ -321,16 +321,19 @@ def convoquer(c, nom):
     f["convoque"] = c.jour
     f["confiance"] = min(1000, f["confiance"] + 10)
     from . import service as SE
+    from . import dossiers as D
+    nombre = D.transmettre_avis(c, nom)
+    rappel = f" {nom} vous remet {nombre} appréciation(s) datée(s)." if nombre else ""
     if dit := SE.confier(c, nom):
-        return dit
+        return dit + rappel
     n = _t(c, nom, "convocation", c.jour)
     chance = 25 + 40 * aptitude(c, "charisme", c.capitaine["nom"]) + f["confiance"] / 25 - 30 * ("felon" in f["traits"])
     sujets = reste_a_decouvrir(_fiche_connue(c, f))
     if not sujets:
-        return f"{nom} n'a plus rien à vous apprendre. Vous parlez d'autre chose."
+        return f"{nom} n'a plus rien à vous apprendre. Vous parlez d'autre chose." + rappel
     if n % 100 >= chance:
-        return f"{nom} répond poliment, et regarde la porte."
-    return f"{nom} se confie. {decouvrir(c, nom, sujets[n // 100 % len(sujets)])}"
+        return f"{nom} répond poliment, et regarde la porte." + rappel
+    return f"{nom} se confie. {decouvrir(c, nom, sujets[n // 100 % len(sujets)])}" + rappel
 
 
 # --- S'entraîner -------------------------------------------------------------------------------

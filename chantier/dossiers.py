@@ -55,19 +55,54 @@ def formations(c, nom, fiche):
             PE.FORMATION_G[PE.de(c, nom, fiche)["vol"]][0], *([brevet] if brevet else []), *(P.FORMATIONS[k]["nom"] for k in fiche.get("perso", {}).get("diplomes", ()))]
 
 
+def _former_avis(c, second, nom):
+    """Appréciation imparfaite du second, selon le modèle relationnel existant."""
+    valeur = c.equipage[nom]["confiance"] + 3 * c.vie["liens"].get(V._cle(nom, second), 0) + H.tirage(c.graine, "avis", second, nom, c.jour // 60) % (2 * ERREUR + 1) - ERREUR
+    if c.equipage[second]["confiance"] < 300:
+        valeur = max(valeur, 600)
+    return next(t for seuil, t in AVIS if valeur >= seuil)
+
+
+def transmettre_avis(c, second):
+    """Au terme d'un entretien attesté par le fournisseur de personnes.
+
+    Pas d'appréciation au simple affichage. La règle relationnelle historique
+    reste une approximation du jugement humain et non une mesure de loyauté.
+    """
+    if second != c.postes.get("second") or second not in c.equipage:
+        return 0
+    from . import temoignages as TEM
+    from . import sante as SA
+    if "quarts" in c.vie:
+        for n in (second, c.capitaine["nom"]):
+            cap = SA.capacites(c, n)
+            if min(cap["conscience"], cap["cognition"]) <= 0:
+                return 0
+    nombre = 0
+    for nom in sorted(c.equipage):
+        if nom == second:
+            continue
+        TEM.recevoir_document_prive(c, "avis_second", nom, "appreciation",
+                                   _former_avis(c, second, nom), second, "entretien individuel")
+        nombre += 1
+    return nombre
+
+
 def avis(c, nom):
-    """Une phrase du second, revue tous les deux mois."""
-    second = c.postes.get("second")
+    """Dernière appréciation reçue, jamais un calcul du caractère en direct."""
     if nom == c.capitaine["nom"]:
         return ""
+    from . import temoignages as TEM
+    docs = [x for x in TEM.documents_prives(c, "avis_second") if x["reference"] == nom]
+    if docs:
+        d = docs[-1]
+        return f"{d['donnees']['source']}, avis reçu à {d['date']} s : « {d['donnees']['texte']} »"
+    second = c.postes.get("second")
     if not second:
         return "Personne ne vous en parle : il n'y a pas de second à bord."
     if nom == second:
         return "C'est votre second. À vous de juger."
-    vrai = c.equipage[nom]["confiance"] + 3 * c.vie["liens"].get(V._cle(nom, second), 0) + H.tirage(c.graine, "avis", second, nom, c.jour // 60) % (2 * ERREUR + 1) - ERREUR
-    if c.equipage[second]["confiance"] < 300:  # il ne vous dira pas ce qui se prépare
-        vrai = max(vrai, 600)
-    return f"{second}, second : « {next(t for seuil, t in AVIS if vrai >= seuil)} »"
+    return "Aucun avis reçu. Convoquez votre second."
 
 
 def dossier(c, nom=""):
