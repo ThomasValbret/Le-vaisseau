@@ -133,8 +133,18 @@ def marque(c, nom, quoi, neutre=1):
     return r
 
 
-def connaitre(c, nom, cle):
+def _cles_connues(c, e):
+    return list(dict.fromkeys([*e.get("connues", ()),
+                              *e.get("connues_par", {}).get(c.capitaine["nom"], ())]))
+
+
+def connaitre(c, nom, cle, *, prive=False):
     e = _gens(c, nom)
+    if prive:
+        if cle in _cles_connues(c, e):
+            return False
+        e.setdefault("connues_par", {}).setdefault(c.capitaine["nom"], []).append(cle)
+        return True
     if cle not in e["connues"]:
         e["connues"].append(cle)
         return True
@@ -145,10 +155,10 @@ def se_raconter(c, nom):
     """En tête à tête, quelqu'un qui vous fait confiance finit par parler de lui. Rend la phrase, ou une chaîne vide."""
     if nom not in c.equipage or c.equipage[nom]["confiance"] < 450:
         return ""
-    reste = [k for k in histoires(c, nom) if k not in _gens(c, nom)["connues"]]
+    reste = [k for k in histoires(c, nom) if k not in _cles_connues(c, _gens(c, nom))]
     if not reste or _t(c, nom, "confie", c.jour) % 100 >= 50:
         return ""
-    connaitre(c, nom, reste[0])
+    connaitre(c, nom, reste[0], prive=True)
     texte = HISTOIRES[reste[0]]["dit"]
     from . import temoignages as TEM
     TEM.recevoir_document_prive(c, "confidences", nom, "histoire_personnelle",
@@ -281,7 +291,7 @@ def plaideurs(c):
     gens, premiers = [], {}
     for _, nom, i, k in gardes:
         n, x = ouverts[i]
-        connaitre(c, nom, k)
+        connaitre(c, nom, k, prive=True)
         demande = f"Je vous demande la même chose que {premiers[n]}." if n in premiers else _demande(x)
         premiers.setdefault(n, nom)
         dit = HISTOIRES[k]["dit"] + " " + demande
@@ -539,7 +549,8 @@ def journee(c):
 
 def connues(c, nom):
     """Ce que vous savez de son histoire. Regarder ne change rien."""
-    return [HISTOIRES[k]["resume"] for k in _lire(c).get("gens", {}).get(nom, {}).get("connues", ())]
+    e = _lire(c).get("gens", {}).get(nom, {})
+    return [HISTOIRES[k]["resume"] for k in _cles_connues(c, e)]
 
 
 def vue(c):

@@ -280,36 +280,67 @@ def reste_a_decouvrir(fiche):
     return [s for s in SUJETS if s not in sus or s == "traits" and _phrase(fiche, s)]
 
 
-def decouvertes(c, fiche):
+def decouvertes(c, fiche, destinataire=None):
     """Découvertes institutionnelles et confidences reçues par ce capitaine.
 
     Une ancienne fiche sans destinataire conserve son statut historique ;
     on ne peut pas attribuer rétrospectivement ses entrées à une personne.
     """
-    nom = c.capitaine["nom"]
+    nom = destinataire if destinataire is not None else c.capitaine["nom"]
     return [d for d in fiche["decouvert"] if d.get("destinataire", nom) == nom]
 
 
-def _fiche_connue(c, fiche):
-    return {**fiche, "decouvert": decouvertes(c, fiche)}
+def _fiche_connue(c, fiche, destinataire=None):
+    return {**fiche, "decouvert": decouvertes(c, fiche, destinataire)}
 
 
-def decouvrir(c, nom, sujet, par="vous"):
+def decouvrir(c, nom, sujet, par="vous", *, observation_officier=False):
     """Une chose de plus au dossier. Rend la phrase, ou None s'il n'y a rien de neuf."""
     f = de(c, nom)
     prive = par == "vous" and sujet not in ("sante", "constitution")
-    connu = _fiche_connue(c, f) if prive else f
+    if observation_officier and sujet in ("sante", "constitution"):
+        return None  # ne pas transformer une observation du second en examen médical
+    connu = (_fiche_connue(c, f, par) if observation_officier
+             else _fiche_connue(c, f) if prive else f)
     if sujet not in SUJETS or sujet not in reste_a_decouvrir(connu):
         return None
     cle, texte = _phrase(connu, sujet)
     d = {"sujet": sujet, "cle": cle, "texte": texte, "par": par, "jour": c.jour}
-    if prive:
+    if observation_officier:
+        d.update(destinataire=par, origine="observation_officier")
+    elif prive:
         from . import temoignages as TEM
         d["destinataire"] = c.capitaine["nom"]
         TEM.recevoir_document_prive(c, "confidences", nom, "entretien",
                                    texte, nom, "entretien individuel")
     f["decouvert"].append(d)
     return texte
+
+
+def transmettre_decouvertes(c, officier):
+    """Transmettre seulement les observations déjà formées par cet officier."""
+    if officier != c.postes.get("second") or officier not in c.equipage:
+        return 0
+    from . import temoignages as TEM
+    capitaine = c.capitaine["nom"]
+    nombre = 0
+    for nom, f in c.equipage.items():
+        connues = {(x["sujet"], x["cle"], x["texte"]) for x in decouvertes(c, f)
+                   } if "decouvert" in f else set()
+        for d in list(f.get("decouvert", ())):
+            if d.get("origine") != "observation_officier" or d.get("destinataire") != officier:
+                continue
+            cle = d["sujet"], d["cle"], d["texte"]
+            if cle in connues:
+                continue
+            f["decouvert"].append({**d, "destinataire": capitaine,
+                                    "origine": "rapport_officier", "jour_reception": c.jour})
+            TEM.recevoir_document_prive(c, "confidences", nom, "observation_rapportee",
+                                       f"{nom} : {d['texte']} (observé jour {d['jour']})",
+                                       officier, "entretien individuel")
+            connues.add(cle)
+            nombre += 1
+    return nombre
 
 
 def convoquer(c, nom):
@@ -324,6 +355,8 @@ def convoquer(c, nom):
     from . import dossiers as D
     nombre = D.transmettre_avis(c, nom)
     rappel = f" {nom} vous remet {nombre} appréciation(s) datée(s)." if nombre else ""
+    if nombre and (observations := transmettre_decouvertes(c, nom)):
+        rappel += f" Il vous rapporte {observations} observation(s) antérieure(s)."
     if dit := SE.confier(c, nom):
         return dit + rappel
     n = _t(c, nom, "convocation", c.jour)
@@ -426,11 +459,20 @@ def mois(c):
                 c.noter(f"{n} va mieux. On en parle peu, et tout le monde l'a vu.")
     observe = c.postes.get("second")
     if observe and c.equipage[observe]["confiance"] >= 300:
-        autres = [n for n in sorted(c.equipage) if n != observe and reste_a_decouvrir(de(c, n))]
+        # Le mode historique conserve son rapport mensuel abstrait. Dans
+        # les quarts actifs, le second forme sa connaissance propre ; elle
+        # n'entre au dossier du capitaine qu'à un entretien.
+        prive = "quarts" in c.vie
+        def a_decouvrir(n):
+            fiche = de(c, n)
+            sujets = reste_a_decouvrir(_fiche_connue(c, fiche, observe) if prive else fiche)
+            return [s for s in sujets if s not in ("sante", "constitution")] if prive else sujets
+        autres = [n for n in sorted(c.equipage) if n != observe and a_decouvrir(n)]
         if autres:
             n = autres[_t(c, observe, "observe", c.jour) % len(autres)]
-            sujets = reste_a_decouvrir(c.equipage[n])
-            decouvrir(c, n, sujets[_t(c, n, "observe", c.jour) % len(sujets)], observe)
+            sujets = a_decouvrir(n)
+            decouvrir(c, n, sujets[_t(c, n, "observe", c.jour) % len(sujets)], observe,
+                     observation_officier=prive)
     if soigne:  # la visite du mois
         autres = [n for n in sorted(c.equipage) if "sante" in reste_a_decouvrir(de(c, n))]
         if autres and _t(c, "visite", c.jour) % 100 < 100 * aptitude(c, "medecine"):
