@@ -324,11 +324,12 @@ class Jeu:
                                 "archives occasions [N] — réponses aux propositions",
                                 "archives avis_second [N] — appréciations reçues",
                                 "archives relations_rapportees [N] — relations signalées",
+                                "archives vivres [N] — vos recomptages de rations",
                                 "archives confronter SERVICE N M — comparer deux rapports",
                                 "archives joindre SERVICE N — redemander un rapport à son auteur",
                                 "Services : " + ", ".join(CAM.SERVICES_RAPPORTS)]
                 return
-            if len(mots) > 3 or mots[1] not in ("journal", "depeches", "confidences", "inspections", "occasions", "avis_second", "relations_rapportees", *CAM.SERVICES_RAPPORTS):
+            if len(mots) > 3 or mots[1] not in ("journal", "depeches", "confidences", "inspections", "occasions", "avis_second", "relations_rapportees", "vivres", *CAM.SERVICES_RAPPORTS):
                 raise Interdit("Tapez archives pour les formes de consultation.")
             try:
                 self.console = TEM.archives(self.c, mots[1], int(mots[2]) if len(mots) == 3 else None)

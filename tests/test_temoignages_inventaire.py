@@ -50,6 +50,21 @@ class OmissionInventaire(unittest.TestCase):
                              for x in c.vie.get(TEM.CLE, {}).get("faits", ())))
 
 
+    def test_terminal_consulte_un_recomptage_passe_sans_actualisation(self):
+        from vaisseau.jeu import Jeu
+        j = Jeu(graine="parole")
+        c = j.c
+        c.partir()
+        pris = VI.voler(c, VI.responsable(c), 10)
+        self.assertGreater(pris, 0)
+        VI.compter(c)
+        VI.egarer(c)
+        avant = deepcopy(c.vie)
+        j._ligne({"ligne": "archives vivres 1"})
+        self.assertIn(f"Il en manque {pris}", str(j.console))
+        self.assertEqual(c.vie, avant)
+
+
 class InventairesContradictoires(unittest.TestCase):
     def test_comparer_les_lignes_communes_pas_les_piles_absentes(self):
         c = en_route()
