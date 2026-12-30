@@ -14,7 +14,7 @@ from vaisseau.projectiles_registre import SalvesRegistre
 
 def monde():
     vol = SimpleNamespace(position=(1_000., 0., 0.), vitesse=(0., 0., 0.))
-    v = SimpleNamespace(tuiles=lambda: [], effets={})
+    v = SimpleNamespace(tuiles=lambda: [], effets={}, echeances_armes={})
     return SimpleNamespace(graine="contres-monde", jour=1, mission={}, societe={}, vaisseau=v,
                            bord3d=SimpleNamespace(vol=vol),
                            vie={"quarts": {"minute": 0}, "solaire": {"vol_solaire": True},

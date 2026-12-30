@@ -26,6 +26,8 @@ from chantier import liaisons as CO
 from chantier import machines as M
 from chantier import munitions as MU
 from chantier import echeances_armes as EA
+from chantier import tourelles as TU
+from chantier import cadences_defense as CD
 from chantier import pieces as PI
 from chantier import propulsions as PR
 from chantier import sante as SANTE
@@ -85,13 +87,18 @@ class Combat3D(Bataille):
             # La carrière porte déjà ses tubes, sa soute et ses drones. Le volume 3D
             # ne les remplace pas quand la conversion n'a pas encore de machine d'arme.
             hist=armes_du_bord(carriere.exporter(avec_activite=False),SA.titres(carriere.societe,SA.BORD))
-            armes_migrees=any(CAP.porte(m.fiche,"arme",m.objet.type,("arme",)) for m in s.machines.values())
+            supports = TU.supports_bord(carriere)
+            from .espace import armement as choix_armement
+            montures = choisir_tourelles(len(supports), frozenset(hist["sues"]), hist["titres"],
+                                         choix_armement(carriere.exporter(avec_activite=False))["tourelles"])
+            self._supports_montures = TU.repartir(montures, supports)
+            # Un index de tableau n'est jamais l'identité de son matériel.
+            self.ids_montures = [supports[g[0]]["machine"].uid if g and supports[g[0]]["machine"] else None
+                                 for g in self._supports_montures]
             tubes_migres=bool(lanceurs)
             hangars_migres=any(CAP.porte(m.fiche,"drones",m.objet.type,("hangar",)) for m in s.machines.values())
             # Une machine absente n'est pas une machine détruite. On ne reprend
             # le catalogue historique que tant que le volume n'a pas encore l'arme.
-            if not montures and not armes_migrees:
-                montures=hist["montures"]
             if not tubes and not tubes_migres:
                 tubes,orientables=hist["tubes"],hist["orientables"]
             charges=hist["charges"] or charges
@@ -129,6 +136,7 @@ class Combat3D(Bataille):
               "vision":equipement(sues,n("detection",("capteur",))),"tolere":12*G,"demi_tour":0,"pesee":pesee,"capteurs":n("detection",("capteur",))}
         if carriere is not None:
             bord["acc"]=acc_combat
+            bord["titres"]=hist["titres"]
             bord["conduite"]=CO.reglee(carriere)
             bord["demi_tour"]=60*M.retournement(carriere.vaisseau,PR.masse(carriere))
             bord["translation"]=PR.translation(carriere)
@@ -160,6 +168,10 @@ class Combat3D(Bataille):
             d=partie.drones_3d[self._ids_drones[id(plan)]]
             for k,n in d["coups"].items():self._coups[id(plan),k]=n
         self.ids_montures=self.ids_montures[:len(self.montures)]
+        if carriere is not None:
+            self._montures_communes = True
+            self._reprendre_montures_tiers()
+            self._reprendre_defense()
         # Chaque appareil tient à la machine qui le porte : touchée, elle emporte le sien.
         capteurs=[m.uid for m in s.machines.values() if CAP.porte(m.fiche,"detection",m.objet.type,("capteur",))]
         self.ids_capteurs=[capteurs[x["id"]%len(capteurs)] if capteurs else None for x in self.appareils]
@@ -336,13 +348,9 @@ class Combat3D(Bataille):
         # En carrière, le tableau de combat lit les capacités encore disponibles.
         if getattr(self.carriere,"c",None) is not None:
             s=self.sim
-            for x,u in zip(self.montures,self.ids_montures):
-                m=s.machines.get(u)
-                x["etat"]=clamp(m.objet.etat) if m else 0
             marche={m.objet.type for m in s.machines.values() if m.capable}
             self.pointage,self.guidage=MU.valeur(marche,"poste_tir"),MU.valeur(marche,"poste_drones")
-            if not self.pointage:   # plus personne ne peut ordonner le tir
-                for x in self.montures:x["etat"]=0
+            self._actualiser_montures()
             self._actualiser_echeances()
             dispo = self._acc_max()
             self.moteur = dispo
@@ -544,9 +552,10 @@ class Combat3D(Bataille):
                 if v:
                     v.sante=max(0.,v.sante-perte_pts/1000)
                     if v.sante<=0:v.tache="décédé"
-        for x,u in zip(self.montures,self.ids_montures):
-            if u in s.machines:
-                m=s.machines[u];m.objet.etat=max(0,m.objet.etat-max(0,self._avant_montures[x["id"]]-x["etat"]))
+        if carriere is None:
+            for x,u in zip(self.montures,self.ids_montures):
+                if u in s.machines:
+                    m=s.machines[u];m.objet.etat=max(0,m.objet.etat-max(0,self._avant_montures[x["id"]]-x["etat"]))
         for x,u,avant in zip(self.appareils,self.ids_capteurs,self._avant_capteurs):
             if u in s.machines and x["etat"]<avant:
                 m=s.machines[u];m.objet.etat=max(0,m.objet.etat-(avant-x["etat"]))
@@ -617,6 +626,147 @@ class Combat3D(Bataille):
         tubes = EA.supports(self.carriere.c)
         EA.inscrire([tubes[i] for i in indices], self.instant + self.recharge)
         self._actualiser_echeances()
+
+    def _reprendre_defense(self):
+        """Une ancienne sauvegarde active peut encore porter les dates privées."""
+        c = self.carriere.c
+        if not getattr(self, "_defense_commune", False):
+            CD.inscrire(c, "contre", self.pret_contre)
+            CD.inscrire(c, "proche", self.pret_proche)
+            for a in self.batiments:
+                with self._sur(a):
+                    q = self._coque_montures()
+                    if q is not None:
+                        CD.inscrire(c, "contre", self.pret_lui, q)
+            self._defense_commune = True
+        self._actualiser_defense()
+        for a in self.batiments:
+            with self._sur(a):
+                self._actualiser_defense_lui()
+
+    def _actualiser_defense(self):
+        if self._munitions_canoniques:
+            c = self.carriere.c
+            self.pret_contre = CD.lire(c, "contre")
+            self.pret_proche = CD.lire(c, "proche")
+
+    def _echeance_defense(self, genre, fin):
+        if not self._munitions_canoniques:
+            return super()._echeance_defense(genre, fin)
+        CD.inscrire(self.carriere.c, genre, fin)
+        self._actualiser_defense()
+
+    def _actualiser_defense_lui(self):
+        if self._munitions_canoniques:
+            q = self._coque_montures()
+            if q is not None:
+                self.pret_lui = CD.lire(self.carriere.c, "contre", q)
+
+    def _echeance_defense_lui(self, fin):
+        q = self._coque_montures() if self._munitions_canoniques else None
+        if q is None:
+            return super()._echeance_defense_lui(fin)
+        CD.inscrire(self.carriere.c, "contre", fin, q)
+        self._actualiser_defense_lui()
+
+    def _reprendre_montures(self):
+        """Migration des instantanés anciens, jamais un retour à zéro des dates."""
+        c = self.carriere.c
+        supports = TU.supports_bord(c)
+        if not getattr(self, "_montures_communes", False):
+            # Les UID historiques sont connus du volume chargé. En l'absence
+            # d'un appariement certain, conserver les dates sur tous les
+            # candidats plutôt que de rendre une arme prête par erreur.
+            par_uid = {x["machine"].uid: k for k, x in supports.items() if x["machine"]}
+            groupes = TU.repartir([x["type"] for x in self.montures], supports)
+            ambigus = []
+            for i, x in enumerate(self.montures):
+                uid = self.ids_montures[i] if i < len(self.ids_montures) else None
+                if par_uid.get(uid) in groupes[i]:
+                    TU.inscrire(supports, groupes[i], x["pret"])
+                else:
+                    ambigus.append(x["pret"])
+            if ambigus:
+                TU.inscrire(supports, tuple(supports), max(ambigus))
+            self._supports_montures = groupes
+            self._montures_communes = True
+        self._reprendre_montures_tiers()
+        self._actualiser_montures()
+
+    def _actualiser_montures(self):
+        if not self._munitions_canoniques:
+            return
+        supports = TU.supports_bord(self.carriere.c)
+        for x, cles in zip(self.montures, self._supports_montures):
+            etat, pret = TU.lire(supports, cles)
+            x["etat"], x["pret"] = clamp(etat) if self.pointage else 0, pret
+
+    def _engager_monture(self, x, duree):
+        if not self._munitions_canoniques:
+            return super()._engager_monture(x, duree)
+        pupitre = "defense" if x["emploi"] == "defense" else "tir"
+        if self.vide(pupitre):
+            return False
+        cles = self._supports_montures[x["id"]]
+        ok = TU.engager(self.carriere.c, cles, duree)
+        self._actualiser_montures()
+        return ok
+
+    def _endommager_monture(self, x, perte):
+        if not self._munitions_canoniques:
+            return super()._endommager_monture(x, perte)
+        TU.abimer(TU.supports_bord(self.carriere.c), self._supports_montures[x["id"]], perte)
+        self._actualiser_montures()
+
+    def _coque_montures(self):
+        return self.carriere.c.societe.get("coques", {}).get(self._a.gabarit.get("coque"))
+
+    def _reprendre_montures_tiers(self):
+        """Les coques réelles gardent leurs propres dates, même hors sélection."""
+        from .rencontres import dictionnaire
+        from objets import detection as D
+        c = self.carriere.c
+        for a in self.batiments:
+            with self._sur(a):
+                q = self._coque_montures()
+                if q is None:
+                    continue
+                if "montures_supports" not in self.f:
+                    # Ancien instantané : reconstruire les emplacements. Ne
+                    # pas donner le délai d'une arme fantôme à un nouveau canon.
+                    f = dictionnaire(c.societe, c.bord.monde, q, D.etape(self.sues))["fiche"]
+                    anciens = list(self.montures_lui)
+                    self.f["montures_supports"] = f["montures_supports"]
+                    self.f["montures_refonte"] = f["montures_refonte"]
+                    self.f["montures"] = f["montures"]
+                    self.montures_lui = [{"type": k, "pret": 0} for k in f["montures"]]
+                    for i, x in enumerate(self.montures_lui):
+                        cles = self.f["montures_supports"][i]
+                        date = max((y["pret"] for y in anciens if y["type"] == x["type"]), default=0)
+                        TU.inscrire_tiers(q, cles, date)
+                self._actualiser_montures_lui()
+
+    def _actualiser_montures_lui(self):
+        if not self._munitions_canoniques:
+            return
+        q = self._coque_montures()
+        if q is not None:
+            for x, cles in zip(self.montures_lui, self.f.get("montures_supports", ())):
+                x["pret"] = TU.date_tiers(q, cles)
+
+    def _engager_monture_lui(self, x, duree):
+        if not self._munitions_canoniques:
+            return super()._engager_monture_lui(x, duree)
+        q = self._coque_montures()
+        if q is None:
+            # Une coque réelle disparue ne devient pas un adversaire fictif.
+            return False if self._a.gabarit.get("coque") else super()._engager_monture_lui(x, duree)
+        i = next(i for i, y in enumerate(self.montures_lui) if y is x)
+        groupes = self.f.get("montures_supports", ())
+        ok = (self.f.get("montures_refonte") == q["refonte"] and i < len(groupes)
+              and TU.engager_tiers(self.carriere.c, q, groupes[i], duree))
+        self._actualiser_montures_lui()
+        return ok
 
     def _actualiser_munitions(self):
         if not self._munitions_canoniques:

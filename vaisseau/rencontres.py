@@ -10,6 +10,8 @@ from chantier import alentours as AL
 from chantier import allegeance as A
 from chantier import chantier_naval as N
 from chantier import contenu as C
+from chantier import tourelles as TU, munitions as MU
+from .arsenal import choisir_tourelles
 from chantier import escortes as EC
 from chantier import histoire as H
 from objets import detection as D
@@ -50,7 +52,11 @@ def dictionnaire(s, monde, coque, etape):
     missiles, contre = N.missiles(coque, v) if tubes else 0, v.somme("antimissiles") if arme["antimissiles"] else 0
     contre = max(0, min(contre, coque.get("munitions", {}).get("antimissiles", contre)))
     hardi = coque["metier"] in ("patrouille", "rodeur")
-    crocs = 18 * tubes + 14 * len(b["montures"])
+    supports = TU.supports_tiers(v)
+    modeles = choisir_tourelles(len(supports), savoirs, tuple(coque.get("interdits", ())))
+    groupes = TU.repartir(modeles, supports)
+    armes = [(k, g) for k, g in zip(modeles, groupes) if g and all(supports[x] >= 300 for x in g)] if MU.pointage(t for _, t in v.tuiles()) else []
+    crocs = 18 * tubes + 14 * len(armes)
     parois = [t for _, t in v.tuiles() if t["type"] == "coque"]
     dure = sum(C.MATERIAUX[t["materiau"]]["resistance"] * t["etat"] / 1000 for t in parois) / len(parois)
     return {
@@ -60,7 +66,7 @@ def dictionnaire(s, monde, coque, etape):
                   "piratable": ECHELLE if seul else round(ECHELLE * (.35 + a["automatisation"] / 300)), "intrusion": min(500, 40 + 120 * arme["intrusion"] + a["technique"]),
                   **({} if hardi or seul else {"cede": "coupe ses moteurs et appelle à l'aide"})},
         "fiche": {"masse": arme["masse"], "acc": round(2 * b["acc"], 2), "missiles": missiles, "tubes": tubes, "recharge": round(380 - 1.2 * a["technique"]), "contre": contre, "canaux": b["canaux"] if contre else 0,
-                  "rapprochee": b["rapprochee"], "montures": tuple(b["montures"]), "cap": "approche" if hardi else "balistique"},
+                  "rapprochee": b["rapprochee"], "montures": tuple(k for k, _ in armes), "montures_supports": [list(g) for _, g in armes], "montures_refonte": coque["refonte"], "cap": "approche" if hardi else "balistique"},
         "ondes": ("radio_sautante",) if seul else ("poste_radio", "faisceau_hertzien") if a["technique"] > 45 else ("poste_radio",),
         "chiffre": "chiffreur_bord" if a["technique"] > 55 or a["discretion"] > 55 else "livre_codes", "perce": min(600, round(5 * a["technique"] + 80 * arme["intrusion"])), "ruse": min(700, round(6 * a["interdits"] + 3 * a["discretion"])),
         "blindage": max(500, min(950, round(950 - dure * .45))),

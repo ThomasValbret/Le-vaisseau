@@ -15,6 +15,7 @@ from math import atan2, ceil, cos, degrees, exp, hypot, radians, sin, sqrt
 from chantier import liaisons as CO
 from chantier import munitions as MU
 from chantier.echeances_armes import RECHARGE_TUBE
+from chantier import cadences_defense as CD
 from chantier.salves import (Salve, croisement, besoin, plans, bon_moment, trop_pres,
                              REGIMES, RAYON, LARGAGE, ATTENTE, DEROBE, VOLS)
 from chantier.contenu import TUILES
@@ -61,7 +62,7 @@ FROID_VU = 5000          # km : là où l'autre peut remarquer un missile étein
 GARDE = 60               # secondes pendant lesquelles un ordre forcé du capitaine prime sur le pupitre
 
 EMPLOIS = {"attaque": "sur lui", "defense": "contre les missiles", "cesse": "cesse le feu"}
-CONTRE = {"portee": 8000, "vitesse": 8, "cadence": 8}      # contre-missiles
+CONTRE = {"portee": 8000, "vitesse": 8, "cadence": CD.CONTRE_BORD}      # contre-missiles
 CAPS = {
     "ecart": {"nom": "ouvrir la distance", "texte": "pousser en travers pour passer plus loin de lui"},
     "approche": {"nom": "resserrer", "texte": "pousser en travers pour passer au plus près"},
@@ -269,7 +270,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
                   "canaux": f["canaux"] + self.renfort // 2}
         self.tubes_lui = [self.instant + self._de("tube", i) % 60 for i in range(self.f["tubes"])]
         self.montures_lui = [{"type": k, "pret": 0} for k in f["montures"]]
-        if self.armes == "faisceaux":
+        if self.armes == "faisceaux" and "montures_supports" not in f:
             self.montures_lui.append({"type": "laser_lourd", "pret": 0})
         self.acc_lui = self.f["acc"] / 1000
         self.jet_lui = force_jet(self.f["masse"] * self.f["acc"] * JET_LUI / 2 / 1000)      # t x m/s² = kN ; kN x km/s / 2 = MW
@@ -420,7 +421,10 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
             x = self.montures[i]
             emploi = parmi("emploi", EMPLOIS) if "emploi" in o or "contre" not in o else x["emploi"]
             if "contre" in o:
-                x["contre"] = None if o["contre"] is None else self._adverse(o["contre"])
+                cible = None if o["contre"] is None else self._adverse(o["contre"])
+                if cible is not x.get("contre"):
+                    x["choisie"] = False  # seul un ordre direct autorise la nouvelle cible
+                x["contre"] = cible
             x["emploi"] = emploi
         elif pupitre == "tir" and "viser" in o:
             self._changer_de_cible(o["viser"])
@@ -700,7 +704,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
                 a = self.arme(x)
                 sur = self.vise if not self.plusieurs else self._de_preference(x["contre"]) if x.get("choisie") else self._a_portee(a["portee"])
                 contre = sur if sur is not self.vise else None
-                emploi = "defense" if proche < 240 and a["defense"] >= 300 else "attaque" if self.nous.distance(sur.piste_lui or sur.eux) < a["portee"] and not sur.piste_lui and self._tirable(sur, bool(x.get("choisie"))) and not self.surchauffe() else "defense" if a["defense"] >= 300 else "cesse"
+                emploi = "defense" if proche < 240 and a["defense"] >= 300 else "attaque" if self.nous.distance(sur.piste_lui or sur.eux) < a["portee"] and not sur.piste_lui and self._tirable(sur, self._choix_monture(x, sur)) and not self.surchauffe() else "defense" if a["defense"] >= 300 else "cesse"
                 ordre = {"monture": x["id"], "emploi": emploi} | ({"contre": contre and contre.id} if self.plusieurs else {})
                 if (x["emploi"] != emploi or emploi == "attaque" and self._de_preference(x.get("contre")) is not sur) and x["etat"] >= 300 and self._refus.get(k, (0, None))[1] != ordre:
                     return ordre, f"{a['nom']} {x['id'] + 1} : " + (f"sur {self._avec('le', sur)}" if emploi == "attaque" and self.plusieurs else EMPLOIS[emploi]), "Il est à portée." if emploi == "attaque" else "Des missiles arrivent." if proche < 240 else "Rien à sa portée."
@@ -1054,8 +1058,24 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         return d <= max(s.eclate, hypot(vx, vy)) or (d > avant and not s.allumee() and dx * vx + dy * vy > 0)
 
     # --- Défense, des deux côtés ---------------------------------------------------------------------------------
+    def _actualiser_defense(self):
+        """Banc autonome : ses échéances sont locales."""
+
+    def _echeance_defense(self, genre, fin):
+        if genre == "contre":
+            self.pret_contre = fin
+        else:
+            self.pret_proche = fin
+
+    def _actualiser_defense_lui(self):
+        """Banc autonome : les dates adverses sont locales."""
+
+    def _echeance_defense_lui(self, fin):
+        self.pret_lui = fin
+
     def _defendre(self):
         self._actualiser_munitions()
+        self._actualiser_defense()
         t = self.instant
         if not hasattr(self.contres, "intercepter"):  # banc historique non ancré
             for c in [c for c in self.contres if c[0] <= t]:
@@ -1081,12 +1101,12 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
                         self._stocks_reels()  # le lanceur du registre a déjà débité
                     else:
                         self._debiter_munitions("antimissiles", n)
-                    self.pret_contre = t + CONTRE["cadence"]
+                    self._echeance_defense("contre", t + CD.CONTRE_BORD)
                     break
         if menaces and self.rapprochee and self.pret_proche <= t and menaces[0][0] < 2000:
             for i in range(self.rapprochee):
                 self._abattre(menaces[0][1], min(800, 250 + aise // 3) * self.pointage // ECHELLE, "proche", i)
-            self.pret_proche = t + 4
+            self._echeance_defense("proche", t + CD.PROCHE_BORD)
         if menaces and t % 20 == 0:
             self._drones_interceptent([s for _, s in menaces])
         # Eux, avec les mêmes règles : chacun tire sur ce qui passe à sa portée, même destiné à un autre.
@@ -1095,6 +1115,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
                 self._se_defendre()
 
     def _se_defendre(self):
+        self._actualiser_defense_lui()
         t = self.instant
         for d, s in sorted(((s.distance(self.eux), s) for s in self._salves_a_arreter()), key=lambda e: e[0]):
             if self.pret_lui <= t and d < CONTRE["portee"] and hasattr(self.contres, "disponible"):
@@ -1105,7 +1126,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
                 if n > 0:
                     self._lancer_contres(s, "nous" if self._a.camp == NOUS else "ennemi", n, 480 * (1500 - self.sourd) // 1500 * self._de_face(s), self.eux)
                     self.f["contre"] -= n
-                    self.pret_lui = t + CONTRE["cadence"] * 2
+                    self._echeance_defense_lui(t + CD.CONTRE_TIERS)
             if d < 1500 and t % 5 == 0:
                 for i in range(self.f["rapprochee"]):
                     self._abattre(s, 400 * self._de_face(s), "proche", i)
@@ -1242,7 +1263,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         valides = [x for x in self.montures if x["etat"] >= 300]
         if valides and self._reussit(200, "monture", *a):
             x = valides[self._de("laquelle", *a) % len(valides)]
-            x["etat"] = clamp(x["etat"] - 500)
+            self._endommager_monture(x, 500)
             self._noter(f"{self.arme(x)['nom']} {x['id'] + 1} : {pct(x['etat'])}.")
         vivants = self.p.vivants()
         if vivants and self._reussit(350, "blesse", *a) and not self._arreter_eclats(famille, module, *a):
@@ -1332,7 +1353,34 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         """Pointée avec ce que les capteurs donnent de lui : sans distance, on arrose."""
         return self._toucher(a, d, self.acc_lui, self.aisance("tir")) * self.pointage // ECHELLE * viser(self.solution) // ECHELLE
 
+    def _actualiser_montures(self):
+        """Dans un banc, les montures du calcul sont les objets de l'exercice."""
+
+    def _engager_monture(self, x, duree):
+        if x["etat"] < 300 or x["pret"] > self.instant:
+            return False
+        x["pret"] = self.instant + duree
+        return True
+
+    def _endommager_monture(self, x, perte):
+        x["etat"] = clamp(x["etat"] - perte)
+
+    def _actualiser_montures_lui(self):
+        """Banc autonome : les dates restent locales."""
+
+    def _engager_monture_lui(self, x, duree):
+        if x["pret"] > self.instant:
+            return False
+        x["pret"] = self.instant + duree
+        return True
+
+    @staticmethod
+    def _choix_monture(x, cible):
+        """Une autorisation explicite ne se reporte pas sur une autre cible."""
+        return bool(x.get("choisie") and x.get("contre") is cible)
+
     def _tirer_montures(self):
+        self._actualiser_montures()
         for x in self.montures:
             if x["emploi"] == "cesse" or x["etat"] < 300 or x["pret"] > self.instant:
                 continue
@@ -1344,10 +1392,10 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         if (moitie and x["id"] % 2) or self.surchauffe():
             return
         if x["emploi"] == "attaque" and d < a["portee"] and not self.piste_lui:
-            if not self._tirable(self._a, bool(x.get("choisie"))):      # tenir le doigt tant qu'on ne sait pas
+            if not self._tirable(self._a, self._choix_monture(x, self._a)):      # tenir le doigt tant qu'on ne sait pas
                 return
             chance = self._chance_monture(a, d)
-            if chance < 60:
+            if chance < 60 or not self._engager_monture(x, a["cadence"]):
                 return
             self.tirs += 1
             self._etre_vus(True)
@@ -1357,12 +1405,11 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
                 self._noter(f"{a['nom']} {x['id'] + 1} touche {a['vise']}{f" {self._avec('du', self._a)}" if self.plusieurs else ""} : {self._etat_lui()}.")
         elif x["emploi"] == "defense" and a["defense"]:
             cible = min((s for s in self.salves if s.camp == "ennemi" and self.vue(s) and s.distance(self.nous) < min(3000, a["portee"])), key=lambda s: s.distance(self.nous), default=None)
-            if not cible:
+            if not cible or not self._engager_monture(x, max(3, a["cadence"] // 3)):
                 return
             self._abattre(cible, a["defense"] * (500 + self.aisance("tir") // 2) // ECHELLE * self.pointage // ECHELLE, "monture", x["id"])
         else:
             return
-        x["pret"] = self.instant + (a["cadence"] if x["emploi"] == "attaque" else max(3, a["cadence"] // 3))
         self._chaud = getattr(self, "_chaud", 0.0) + a["chaleur"] * a["cadence"] / PAS / (1 if x["emploi"] == "attaque" else 3)
 
     def _son_missile(self):
@@ -1388,11 +1435,13 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         dupe = self.dupe and proie is self.bord
         if perdue and not dupe:  # il ne tire pas sur ce qu'il a perdu
             return
+        self._actualiser_montures_lui()
         for i, x in enumerate(self.montures_lui):
             a = self.arme_lui(x)
             if dupe or x["pret"] > self.instant or d >= a["portee"] or not self.ennemi:
                 continue
-            x["pret"] = self.instant + a["cadence"] * CADENCE_LUI
+            if not self._engager_monture_lui(x, a["cadence"] * CADENCE_LUI):
+                continue
             self.chaud_lui += 25
             self._tirer_a_vue(a, i, d, proie, sol)
         prets = [i for i, t in enumerate(self.tubes_lui) if t <= self.instant]
@@ -1529,6 +1578,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         """Tout ce qu'une page montre, et rien que les capteurs ne sachent."""
         self._actualiser_munitions()
         self._actualiser_echeances()
+        self._actualiser_montures()
         lui, su = self.cible(), self._reconnu(self._a)
         t, passe = croisement(self.nous, lui)
         dx, dy, vx, vy = self.nous.vers(lui)
