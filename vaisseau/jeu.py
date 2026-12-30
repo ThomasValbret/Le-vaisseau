@@ -39,6 +39,7 @@ from chantier import interface as I
 from chantier import liaisons as CO
 from chantier import insoumission as INS
 from chantier import munitions as MU
+from chantier import tourelles as TU
 from chantier import navigation as NAV
 from chantier import objets_bord as OB
 from chantier import propulsions as PR
@@ -358,7 +359,8 @@ class Jeu:
         """(tuiles de tourelle, missiles en soute, technologies, titres, ce que le capitaine a choisi, missiles dessinés à bord)."""
         d = self.c.exporter(avec_activite=False)
         options, sues, titres = equiper(d)[1], espace.connues(d), SA.titres(self.c.societe, SA.BORD)
-        return sum(t["type"] == "arme" and t["etat"] >= 300 for t in d["vaisseau"]["tuiles"]), options["missiles"], sues, titres, espace.armement(d), missiles.propres(d, sues, titres)
+        # On monte sur les emplacements installés, pas seulement ceux prêts à tirer.
+        return len(TU.supports_bord(self.c)), options["missiles"], sues, titres, espace.armement(d), missiles.propres(d, sues, titres)
 
     def _vitrine_armes(self):
         nombre, total, sues, titres, voulu, siens = self._armer()

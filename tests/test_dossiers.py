@@ -52,7 +52,17 @@ class Dossiers(unittest.TestCase):
         c = Carriere(3)
         c.postes["second"] = "Maud"
         c.equipage["Jun"]["confiance"] = 100
-        dit = lambda: [setattr(c, "jour", 60 * i + 1) or D.avis(c, "Jun") for i in range(20)]
+        # Une appréciation est reçue lors d'un entretien, pas calculée
+        # lorsque le capitaine ouvre le dossier. Garder les mêmes invariants
+        # statistiques sur les avis effectivement transmis.
+        self.assertIn("Aucun avis reçu", D.avis(c, "Jun"))
+        def dit():
+            avis = []
+            for _ in range(20):
+                c.jour += 60
+                D.transmettre_avis(c, "Maud")
+                avis.append(D.avis(c, "Jun"))
+            return avis
         self.assertTrue(all("Méfiez" in x or "Quelque chose" in x for x in dit()))
         self.assertGreater(sum("Méfiez" in x for x in dit()), 10)
         c.vie["liens"][V._cle("Maud", "Jun")] = 90
