@@ -148,3 +148,28 @@ def documents(c, fournisseur, destinataire):
 def references_documents(c, fournisseur, destinataire):
     return {r["reference"] for r in _lire(c).get("documents", ())
             if r["fournisseur"] == fournisseur and r["destinataire"] == destinataire}
+
+
+def recevoir_document_prive(c, fournisseur, reference, nature, texte, source, canal):
+    """Réception attestée par l'appelant métier, non par la lecture.
+
+    Le texte reçu est distinct de la vérité privée. Le destinataire est
+    une personne, pas le poste de capitaine ni un dossier institutionnel.
+    """
+    verser_document(c, fournisseur, reference, nature,
+                    {"texte": str(texte), "source": source, "canal": canal},
+                    destinataire="personne:" + c.capitaine["nom"])
+
+
+def documents_prives(c, fournisseur):
+    return documents(c, fournisseur, "personne:" + c.capitaine["nom"])
+
+
+def lire_documents_prives(c, fournisseur, numero=None):
+    """Projection des seuls textes effectivement acquis par le capitaine."""
+    docs = documents_prives(c, fournisseur)
+    if numero is not None and not 1 <= numero <= len(docs):
+        raise ValueError("Aucun document reçu ne porte ce numéro.")
+    choisis = enumerate(docs, 1) if numero is None else [(numero, docs[numero - 1])]
+    return [f"{i} · {d['date']} s · {d['donnees']['source']} ({d['donnees']['canal']}) : "
+            f"{d['donnees']['texte']}" for i, d in choisis] or ["Aucun document reçu."]

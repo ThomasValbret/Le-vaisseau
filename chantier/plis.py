@@ -17,6 +17,7 @@ from societe import reseau as SO
 from . import allegeance as A
 from . import contenu as C
 from . import histoire as H
+from . import temoignages as TEM
 from . import personnel as P
 from . import travaux as T
 from .conversions import choix as _c
@@ -156,7 +157,12 @@ def embarquer(c, m):
     if g == COGITATEUR:
         m["indemnite"] = round(m["indemnite"] * (1 - PART))
     genes = D.opposants(c.societe, c.monde, m["pli"])
-    D.confier(c.societe, c.monde, m["pli"])
+    d = D.confier(c.societe, c.monde, m["pli"])
+    TEM.fait(c, "depeches", m["pli"], "prise_en_charge", {"acte": d, "garant": g})
+    # L'objet annoncé est connu ; le contenu secret et la véracité restent privés.
+    TEM.recevoir_document_prive(c, "depeches", m["pli"], "prise_en_charge",
+                               f"Pli confié : {m['objet']}. Garant : {_dit(g)}.",
+                               d["emetteur"], "remise à quai")
     return {**m, "genes": genes[:3], "etapes": _etapes_pli(c, m, genes)}
 
 
@@ -391,10 +397,27 @@ def appliquer(c, e):
     """Les lignes à montrer au joueur. Le reste des effets est appliqué par la carrière."""
     r, m, etat = [], c.mission, c.mission
     if "pli" in e:
+        avant = _etat(c)
         etat["depeche"] = e["pli"]
+        if m["contenu"].get("type") == "depeche":
+            TEM.fait(c, "depeches", m["contenu"]["pli"], "changement_du_pli",
+                     {"avant": avant, "apres": e["pli"], "par": e.get("par")})
     for k in ("promis", "sait", "juge", "par"):
         if k in e:
             etat[k] = e[k]
+    if m["contenu"].get("type") == "depeche" and e.get("sait"):
+        # Le choix existant effectue le recoupement ; ouvrir le panneau
+        # ou connaître l'état privé du pli n'est pas une consultation.
+        contenu = m["contenu"]
+        if _etat(c) not in PERDU:
+            texte = ("Le texte diffère des notes du départ." if _etat(c) == "changee"
+                     else "Le texte correspond aux notes du départ.")
+            if e.get("juge"):
+                texte += (" L'archive ne le contredit pas." if _vrai(c, contenu)
+                          else " L'archive contredit l'acte.")
+            TEM.recevoir_document_prive(c, "depeches", contenu["pli"], "recoupement",
+                                       texte, _dit(contenu["garant"]),
+                                       "archive du bord" if e.get("juge") else "relecture devant témoin")
     if "garant" in e:
         m["contenu"]["garant"] = e["garant"]
     if "hostile" in e:
@@ -437,6 +460,16 @@ def _livrer(c, issue, par, tenir):
     elif o and issue in ("exacte", "doute"):
         T.lier(c, o, -20)
         r.append(f"On s'en souviendra, du côté {O.de(O.org(c.societe, o))} : vous aviez promis autre chose.")
+    d = c.societe["depeches"][contenu["pli"]]
+    # D.livrer retire l'acte de la collection active. Conserver le document
+    # avant sa disparition, sans le remettre dans le monde ni dans le savoir.
+    from copy import deepcopy
+    acte = deepcopy(d)
     phrase = D.livrer(c.societe, c.monde, contenu["pli"], issue, par)
     c.mission["livree"] = issue
+    TEM.fait(c, "depeches", contenu["pli"], "livraison",
+             {"acte": acte, "issue": issue, "par": par, "garant": contenu["garant"]})
+    if phrase:
+        TEM.recevoir_document_prive(c, "depeches", contenu["pli"], "retour_de_livraison",
+                                   phrase, acte["destinataire"], "remise au destinataire")
     return r + ([phrase] if phrase else [])
