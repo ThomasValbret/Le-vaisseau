@@ -96,7 +96,7 @@ def archives(c, service, numero=None):
     Un numéro désigne une version parmi les seuls documents du capitaine.
     Les observations et mesures sont des traces rapportées, pas des diagnostics.
     """
-    if service in ("depeches", "confidences", "inspections", "occasions", "avis_second", "relations_rapportees"):
+    if service in ("depeches", "confidences", "inspections", "occasions", "avis_second", "relations_rapportees", "vivres"):
         return lire_documents_prives(c, service, numero)
     if service == "journal":
         r = notices_recues(c)
@@ -248,6 +248,19 @@ def confronter_rapports(c, service, a, b):
         a_lu, b_lu = f"{u:.2f}", f"{v:.2f}"
         lignes.append(f"Vitesse à {mx['date']} s : {a_lu} / {b_lu} km/s ; "
                       + ("concordance à la précision affichée." if a_lu == b_lu else "divergence à la précision affichée."))
+    if service == "intendance" and "piles" in mx and "piles" in my and mx.get("date") == my.get("date"):
+        # Les inventaires sont locaux. Seules deux lignes sur la même pile
+        # identifiée et au même emplacement se comparent. Ne jamais déduire
+        # la disparition d'une pile de sa seule absence dans l'autre relevé.
+        px = {(p["id"], p["objet"], tuple(p["case"])): p for p in mx["piles"]}
+        py = {(p["id"], p["objet"], tuple(p["case"])): p for p in my["piles"]}
+        for cle in sorted(px.keys() & py.keys()):
+            comparable = True
+            u, v = px[cle]["nombre"], py[cle]["nombre"]
+            lignes.append(f"Pile {cle[0]} ({cle[1]}) en {cle[2]} à {mx['date']} s : {u} / {v} unités ; "
+                          + ("concordance." if u == v else "divergence de quantité."))
+        if px.keys() != py.keys():
+            lignes.append("Couvertures d'inventaire différentes : une pile absente d'un relevé n'est pas une perte démontrée.")
     if not comparable:
         lignes.append("Aucune observation de même objet à la même date ; pas de contradiction établie.")
     lignes.append("Les documents ne désignent pas lequel dit vrai. Un nouvel entretien peut apporter un autre rapport.")

@@ -191,7 +191,10 @@ def voler(c, nom, nombre, objet="rations", raison=None):
     pris = OB.consommer(c, objet, nombre)
     if pris:
         e = _etat(c)
-        e["larcins"] = [x for x in e.get("larcins", []) if c.jour - x["jour"] <= MEMOIRE] + [{"nom": nom, "jour": c.jour, "nombre": pris, "objet": objet, "raison": raison}]
+        larcin = {"nom": nom, "jour": c.jour, "nombre": pris, "objet": objet, "raison": raison}
+        e["larcins"] = [x for x in e.get("larcins", []) if c.jour - x["jour"] <= MEMOIRE] + [larcin]
+        from . import temoignages as TEM
+        TEM.fait(c, "vivres", nom, "larcin", larcin)
         if objet == "rations":
             e["ecart"] = e.get("ecart", 0) + pris
             p = c.vie.get("repas", {}).get("gens", {}).get(nom)
@@ -272,6 +275,16 @@ def journee(c):
         return
     e["inventaire"], qui, ecart = c.jour, responsable(c), e.get("ecart", 0)
     if qui in _voleurs(c):
+        # Le fournisseur conserve sa règle historique : pas de correction
+        # du compte. Seule une différence réelle rend le silence matériel.
+        if ecart:
+            from . import temoignages as TEM
+            larcins = [x for x in e.get("larcins", ())
+                       if x["nom"] == qui and c.jour - x["jour"] <= MEMOIRE]
+            TEM.fait(c, "vivres", qui, "inventaire_non_corrige",
+                     {"acteur": qui, "occasion": "inventaire_echu",
+                      "larcins_recents": larcins, "ecart": ecart,
+                      "compte_maintenu": compte(c), "jour": c.jour})
         return                      # il connaît la différence, et ne l'écrit pas
     adresse = 0.3 if qui is None else min(1.0, 0.25 + adresse_compte(c, qui))
     trouve = round(ecart * adresse)
@@ -295,6 +308,7 @@ def compter(c):
     if e.get("recompte") == c.jour:
         raise Interdit("Vous avez déjà compté aujourd'hui.")
     ecart, voleurs = e.get("ecart", 0), _voleurs(c)
+    compte_avant = compte(c)
     pour, contre, aide = [], [], manque_de_bras(c)
     for nom in sorted(c.equipage):
         f = PE.de(c, nom)
@@ -312,6 +326,12 @@ def compter(c):
     e.update(ecart=0, recompte=c.jour, inventaire=c.jour, compte_par=c.capitaine["nom"], compte_jour=c.jour)
     juste = "Le compte est bon" if not ecart else f"Il en manque {ecart}" if ecart > 0 else f"Il y en a {-ecart} de plus que prévu"
     texte = f"Vous comptez vous-même : {reel(c)} rations. {juste}."
+    from . import temoignages as TEM
+    TEM.verser_document(c, "vivres", "rations", "recomptage",
+                        {"texte": texte, "source": c.capitaine["nom"],
+                         "canal": "recomptage du stock", "compte_avant": compte_avant,
+                         "quantite_comptee": reel(c), "ecart": ecart},
+                        destinataire="personne:" + c.capitaine["nom"])
     if pour:
         texte += f" {_noms(pour)} {'apprécie' if len(pour) == 1 else 'apprécient'} de vous voir au travail."
     if contre:
