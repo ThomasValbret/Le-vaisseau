@@ -236,6 +236,7 @@ def importer(c, d):
         b._reprendre_defense()
         b._reprendre_leurres()
         b._reprendre_coques_monde()
+        b._reprendre_decisions_pupitres()
         return {'calcul': b, 'suite': deepcopy(d['suite'])}
     except (KeyError, TypeError, ValueError, AttributeError, IndexError, RecursionError) as e:
         raise Interdit(f'Sauvegarde spatiale invalide : {e}.') from e
