@@ -52,7 +52,9 @@ def retour_possible(c, d):
 
 
 def pas_detail(c):
-    return any(retour_possible(c, d) and d.get('reserve', 0) > 0 for d in actifs(c))
+    # Même sans poussée, un rendez-vous reste possible sur l'élan acquis.
+    return any(retour_possible(c, d) and (d.get('reserve', 0) > 0 or _hangar(c, d))
+               for d in actifs(c))
 
 
 def _hangar(c, d):
@@ -112,7 +114,7 @@ def avancer(c):
         if dt <= 0:
             continue
         # Un ancien saut abstrait ne fabrique pas des ordres au passé.
-        if dt == 1 and retour_possible(c, d):
+        if dt == 1 and retour_possible(c, d) and d.get('reserve', 0) > 0:
             poussee = _retour(c, d, d['instant_vol'])
             p, v = RS.pas(d['position'], d['vitesse'], poussee, dt)
             d['reserve'] = max(0., d['reserve'] - norme(poussee) / 1000.)

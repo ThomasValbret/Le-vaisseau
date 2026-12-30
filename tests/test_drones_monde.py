@@ -88,6 +88,26 @@ class DronesMonde(unittest.TestCase):
         self.assertEqual(d['reserve'],avant['reserve'])
         self.assertNotEqual(d['position'],avant['position'])
 
+    def test_retour_sans_reserve_independant_du_pas_demande(self):
+        j, b, g, d = self.situation()
+        g.x, g.y = b.nous.x - .6, b.nous.y
+        g.vx, g.vy = b.nous.vx + .04, b.nous.vy
+        b._affecter(g, 'bord')
+        b._etat_drones()
+        b.rendre()
+        self.assertIsNone(j.agir({'type': 'bataille', 'action': 'quitter'})['refus'])
+        d['reserve'] = 0
+        sauvegarde = j.c.exporter(avec_activite=False)
+        continu = Carriere.importer(sauvegarde)
+        regroupe = Carriere.importer(sauvegarde)
+        for _ in range(4):
+            Q.avancer_secondes(continu, 1)
+        Q.avancer_secondes(regroupe, 4, pas=20)
+        f = continu.vie['drones'][d['id']]
+        self.assertEqual(f['statut'], 'bord')
+        self.assertEqual(f['reserve'], 0)
+        self.assertEqual(regroupe.vie['drones'][d['id']], f)
+
     def test_un_hangar_hors_service_ne_recupere_pas(self):
         j,b,g,d=self.situation();c=j.c
         g.x,g.y=b.nous.x+.1,b.nous.y
