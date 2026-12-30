@@ -219,6 +219,7 @@ def preparer_projectiles(c):
     """Positions au début du pas. Mémoire transitoire de calcul, non sauvegardée."""
     ids = {cible_projectile(p) for p in projectiles(c).values()
            if p["mode"] == "detail" and not p.get("terminal")}
+    ids.update(p['cible'] for p in projectiles(c).values() if p['mode'] == 'tir_direct' and not p.get('terminal'))
     avant = {i: etat_cible(c, i, H.instant(c)) for i in ids if i is not None}
     # Échantillons temporaires pour les collisions, pas un état sauvegardé.
     cibles = {p["cible"] for p in projectiles(c).values() if p["mode"] == "contre" and p["etat"] == "actif"}
@@ -241,6 +242,9 @@ def avancer_projectiles(c, avant):
         if p["mode"] == "leurre":
             from . import leurres as L
             L.avancer(c, p, fin)
+        elif p['mode'] == 'tir_direct':
+            from . import tirs_directs as TD
+            TD.avancer(c, p, fin, avant.get(p['cible']))
         elif p["mode"] == "detail" and not p.get("terminal") and p["instant"] < fin:
             from .projectiles import avancer_sans_guidage
             ident = cible_projectile(p)
@@ -259,11 +263,14 @@ def resoudre_contacts(c):
     for p in list(projectiles(c).values()):
         if p["mode"] == "detail" and p.get("terminal"):
             I.resoudre(c, p)
+        elif p["mode"] == "tir_direct" and p.get("terminal"):
+            from . import tirs_directs as TD
+            TD.resoudre(c, p)
 
 
 def pas_detail(c):
     from . import leurres as L
     t = H.instant(c)
-    return any((p["mode"] == "detail" and not p.get("terminal")) or
+    return any((p["mode"] in ("detail", "tir_direct") and not p.get("terminal")) or
                (p["mode"] == "leurre" and L.a_avancer(p, t)) or
                (p["mode"] == "contre" and p["etat"] == "actif") for p in projectiles(c).values())

@@ -118,6 +118,7 @@ def _nous_situe(c, n, q):
 def tirer(c, n, q, x, pourquoi, nom, m, facon, s):
     """La salve part. Un pilleur ménage sa prise ; les autres tirent pour tuer."""
     nombre = max(1, min(x.tubes, x.missiles, 1 + Q.axe(q, "militarisation") // (60 if pourquoi[0] in MO.PRENDRE else 30)))
+    CN.materialiser(c.societe, c.bord.monde, q)
     CN.tirer(q, nombre)
     c.vie["numero_recu"] = c.vie.get("numero_recu", 0) + 1
     t = TI.salve(f"r{c.vie['numero_recu']}", nom, m, nombre, facon, s, HEURE.date(c), TI.cible(c, n, HEURE.date(c))[0], x.erreur, tireur=q["id"], navire=n["id"], nom=n["nom"], proprio=q["proprio"], sorte=pourquoi[0], raison=pourquoi[1], reperee=False, esquive=0.0)
@@ -209,17 +210,9 @@ def _recaler(c, t):
 
 
 def defense(c, t):
-    """Part des missiles que nos batteries et nos leurres arrêtent : la même règle que pour les autres."""
-    reste = MU.reserve([x for _, x in c.vaisseau.tuiles()], c.vie, c.vaisseau.effets.get("missiles", 0))
-    return TI.arret(c.vaisseau.nombre("antimissile") if reste["antimissiles"] else 0, c.vaisseau.nombre("lance_leurres") if reste["leurres"] else 0, bool(t["reperee"]))
-
-
-def _depenser(c, t):
-    """Chaque missile qui arrive jusqu'à nous coûte un antimissile et un leurre, quand il y en a."""
-    for k, type_ in (("antimissiles", "antimissile"), ("leurres", "lance_leurres")):
-        n = min(MU.etat(c)[k], t["nombre"])
-        if n and c.vaisseau.nombre(type_):
-            MU.debiter(c, k, n)
+    """Risque indicatif, sans dépenser : mêmes ressources que le calcul terminal."""
+    from . import defense_route as DR
+    return DR.estimation(c, 'bord', t['nombre'], bool(t['reperee']))
 
 
 def _arriver(c, t):
@@ -230,9 +223,8 @@ def _arriver(c, t):
         if t["reperee"]:
             c.noter(f"Salve {t['id']} : elle passe à {TI._km(max(1000, TI.ecart(t)))} de nous, et se détruit une minute plus tard.")
         return
-    arret = defense(c, t)
-    touches = sum(r.random() >= arret for _ in range(viennent))
-    _depenser(c, t)
+    from . import defense_route as DR
+    touches = DR.filtrer(c, "bord", viennent, bool(t["reperee"]), r.random)
     q = c.societe.get("coques", {}).get(t["tireur"])
     if q:
         Q.noter(q, R.mois_du_jour(c.societe, c.jour), "attaque", "la Parole, de très loin")

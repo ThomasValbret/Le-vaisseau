@@ -254,6 +254,9 @@ def lancer(c, id_, facon, nombre=1, modele=None):
     if not s:
         raise Interdit("Ce missile ne peut pas l'atteindre ainsi. Tapez : tirs viser " + id_ + ".")
     trafic.inscrire(c.societe, c.monde, n)       # un vaisseau de ligne courte n'était pas au registre : il y entre, puisqu'il va lui arriver quelque chose
+    cible_reelle = RS.navire_cible(c, n["id"])
+    if cible_reelle and (q := Q.coque(c.societe, cible_reelle)):
+        CN.materialiser(c.societe, c.bord.monde, q)
     c.vie["numero_tir"] = c.vie.get("numero_tir", 0) + 1
     t = salve(f"t{c.vie['numero_tir']}", nom, m, nombre, facon, s, HEURE.date(c), nous(c)[0], erreurs(c), cible=n["id"], nom=ID.nom(c, n))
     EA.tirer_route(c, cle, nombre)
@@ -406,14 +409,6 @@ def arret(antimissiles, leurres, prevenu):
     return (1 - 0.75 ** antimissiles * 0.9 ** min(3, leurres)) * (1 if prevenu else 0.5)
 
 
-def _defense(c, t, n):
-    q = Q.coque(c.societe, n)
-    if not q:
-        return None
-    k = CN.capacites(CN.dessiner(c.societe, c.bord.monde, q))
-    return arret(k["antimissiles"], k["leurres"], t["alerte"])
-
-
 def choc(t):
     """Ce que sa vitesse ajoute, ou retire, aux dégâts écrits."""
     return min(2.0, 0.5 + 0.5 * (t["approche"] / CHOC) ** 2)
@@ -421,8 +416,10 @@ def choc(t):
 
 def _arriver(c, t, n):
     r = Random(f"{c.graine}|impact|{t['id']}")
-    p = reussite(t, n, _defense(c, t, n))
-    touches = sum(r.random() < p for _ in range(t["nombre"]))
+    from . import defense_route as DR
+    p = reussite(t, n, 0)
+    viennent = sum(r.random() < p for _ in range(t["nombre"]))
+    touches = DR.filtrer(c, n["id"], viennent, bool(t["alerte"]), r.random)
     if not touches:
         return _finir(c, t, f"Salve {t['id']} : elle passe au large de {t['nom']}, et se détruit une minute après l'heure prévue.")
     elan = choc(t)

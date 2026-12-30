@@ -66,6 +66,27 @@ def disponible(c, origine):
     return _magasin(c, origine)[2]
 
 
+def reserver(c, origine, nombre):
+    """Débit et cadence partagés par les lecteurs du monde, sans créer de vol.
+
+    Les appelants vérifient la cible, la capacité matérielle et les ordres.
+    """
+    if type(nombre) is not int or nombre < 1:
+        raise ValueError("Nombre de contre-missiles invalide.")
+    magasin, valeurs, disponible = _magasin(c, origine)
+    if nombre > disponible:
+        raise ValueError("Le lanceur n'a plus assez de contre-missiles.")
+    coque = None if origine == "bord" else magasin
+    if not CD.prete(c, "contre", coque):
+        raise ValueError("La batterie de contre-missiles se recharge.")
+    if origine == "bord":
+        from . import munitions as MU
+        MU.debiter(c, "antimissiles", nombre)
+    else:
+        magasin["munitions"] = {**valeurs, **magasin.get("munitions", {}), "antimissiles": disponible - nombre}
+    CD.inscrire(c, "contre", H.instant_du_pas(c) + (CD.CONTRE_BORD if coque is None else CD.CONTRE_TIERS), coque)
+
+
 def lancer(c, origine, cible, piste, nombre, efficacite, discrimination, *, sues=()):
     """Valider, consommer le stock réel, puis enregistrer les objets une fois.
 
@@ -85,24 +106,13 @@ def lancer(c, origine, cible, piste, nombre, efficacite, discrimination, *, sues
     if source is None or not all(_vecteur(v) for v in source):
         raise ValueError("Le lanceur doit appartenir au monde physique.")
     observee = _piste(piste, fin)
-    magasin, valeurs, disponible = _magasin(c, origine)
-    if nombre > disponible:
-        raise ValueError("Le lanceur n'a plus assez de contre-missiles.")
-    coque = None if origine == "bord" else magasin
-    if not CD.prete(c, "contre", coque):
-        raise ValueError("La batterie de contre-missiles se recharge.")
     spec = realiser(sues)
     p, v = source
     d = sub(observee["p"], p)
     direction = unit(d) if norme(d) else (1., 0., 0.)
     objets = []
     # Tout ce qui peut refuser l'ordre précède la mutation du stock.
-    if origine == "bord":
-        from . import munitions as MU
-        MU.debiter(c, "antimissiles", nombre)
-    else:
-        magasin["munitions"] = {**valeurs, **magasin.get("munitions", {}), "antimissiles": disponible - nombre}
-    CD.inscrire(c, "contre", fin + (CD.CONTRE_BORD if coque is None else CD.CONTRE_TIERS), coque)
+    reserver(c, origine, nombre)
     for _ in range(nombre):
         f = {"id": RS.identifiant(c, "contre-"), "mode": "contre", "proprietaire": origine,
              "cible": cible, "p": list(p), "v": list(v), "instant": fin, "naissance": fin,

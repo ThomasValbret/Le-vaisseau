@@ -29,6 +29,7 @@ from chantier import echeances_armes as EA
 from chantier import tourelles as TU
 from chantier import cadences_defense as CD
 from chantier import contre_mesures as CM
+from chantier import tirs_directs as TD, pistes_spatiales as PS, registre_spatial as RS
 from chantier import pieces as PI
 from chantier import propulsions as PR
 from chantier import sante as SANTE
@@ -214,6 +215,8 @@ class Combat3D(Bataille):
                 self.ancrage = Ancrage(self, etat)
                 from .projectiles_registre import SalvesRegistre
                 self.salves = SalvesRegistre(self, self.ancrage.repere)
+                self._initialiser_pistes_monde()
+                self._reprendre_coques_monde()
                 if all(a in self.ancrage.acteurs for a in self.batiments):
                     from .contres_registre import ContresRegistre
                     self.contres = ContresRegistre(self)
@@ -223,6 +226,175 @@ class Combat3D(Bataille):
         self._relire()
         if carriere is not None:
             self.suivre_postes()
+
+    def _id_monde(self, acteur):
+        if getattr(self, "ancrage", None) is None:
+            return None
+        return "bord" if acteur is self.bord else self.ancrage.acteurs.get(acteur)
+
+    def _relever_piste_monde(self, observateur, cible, qualite, source):
+        o, x = self._id_monde(observateur), self._id_monde(cible)
+        if not o or not x or o == x:
+            return
+        c = self.carriere.c
+        t = H.instant_du_pas(c)
+        mesure, depart = RS.etat_cible(c, x, t), RS.etat_cible(c, o, t)
+        if mesure and depart:
+            PS.relever(c, o, x, mesure[0], norme(sub(mesure[0], depart[0])), qualite, source)
+
+    def _initialiser_pistes_monde(self):
+        c = self.carriere.c
+        for a in self.batiments:
+            ident = self._id_monde(a)
+            if ident and a.apercu and PS.lire(c, "bord", ident) is None:
+                self._relever_piste_monde(self.bord, a, a.solution, "contact acquis à la sélection")
+        ident = self._id_monde(self.vise)
+        if ident:
+            TD.materialiser(c, ident)
+
+    def _distance_piste(self, observateur, cible):
+        """Le choix d'une cible lit les mesures de cet observateur."""
+        o, x = self._id_monde(observateur), self._id_monde(cible)
+        if not o or not x:
+            return super()._distance_piste(observateur, cible)
+        from .regards import PERDUE
+        c = self.carriere.c
+        p = PS.estimer(c, o, x)
+        depart = RS.etat_cible(c, o, H.instant_du_pas(c))
+        return norme(sub(p['p'], depart[0])) / 1000 if p and p['age'] < PERDUE and depart else float('inf')
+
+    def _choisir_proie(self, m):
+        a = super()._choisir_proie(m)
+        if self._id_monde(m) and a and self._id_monde(a):
+            if self._distance_piste(m, a) == float('inf'):
+                return None
+            TD.materialiser(self.carriere.c, self._id_monde(m))
+            TD.materialiser(self.carriere.c, self._id_monde(a))
+        return a
+
+    def _urgence(self, a):
+        if not self._id_monde(a):
+            return super()._urgence(a)
+        # Pas de bonus de priorité fondé sur un état de coque non mesuré.
+        return self._distance_piste(self.bord, a)
+
+    def _projection_piste(self, a):
+        """Coordonnées affichables de la mesure, jamais du plan réel."""
+        ident = self._id_monde(a)
+        if not ident:
+            return None
+        p = PS.estimer(self.carriere.c, "bord", ident)
+        if not p:
+            return None
+        from .mobile import Mobile
+        r = self.ancrage.repere
+        x, y, z, vx, vy, vz = r.coordonnees(p['p'], p['v'] or (0, 0, 0))
+        m = Mobile(x, y, vx, vy)
+        m.z, m.vz = z, vz
+        return m, p
+
+    def _vue_piste(self, a, vue):
+        projection = self._projection_piste(a)
+        if projection is None:
+            return
+        from .espace import croisement
+        m, p = projection
+        connue = p['v'] is not None
+        t, passe = croisement(self.nous, m) if connue else (None, None)
+        vue.update(x=m.x, y=m.y, z=m.z, vx=m.vx if connue else None,
+                   vy=m.vy if connue else None, vz=m.vz if connue else None,
+                   vitesse_connue=connue, distance=round(self.nous.distance(m)),
+                   flou=max(vue.get('flou', 0), p['marge'] / 1000),
+                   date_piste=p['mesure_instant'], marge_vitesse=p['marge_v'],
+                   source_piste=p['source'],
+                   croisement={'dans': round(t) if t is not None else None,
+                               'distance': round(passe) if passe is not None else None})
+
+    def vue_adverses(self):
+        r = super().vue_adverses()
+        for a in self.batiments:
+            x = next((v for v in r if v['id'] == a.id), None)
+            if x is not None:
+                self._vue_piste(a, x)
+        return r
+
+    def tableau(self):
+        r = super().tableau()
+        self._vue_piste(self._a, r['lui'])
+        p = self._projection_piste(self._a)
+        if p:
+            from math import atan2, degrees, hypot
+            m, mesure = p
+            dx, dy, vx, vy = self.nous.vers(m)
+            r.update(distance=r['lui']['distance'],
+                     vitesse=round(hypot(vx, vy), 1) if mesure['v'] is not None else None,
+                     cap_lui=round(degrees(atan2(dy, dx))) % 360,
+                     retard=round(r['lui']['distance'] / 299792.458, 2),
+                     croisement=r['lui']['croisement'])
+        return r
+
+    def _vue_visee(self, x, a):
+        with self._sur(self._de_preference(x.get('contre'))):
+            p = self._projection_piste(self._a)
+            if p is None:
+                return super()._vue_visee(x, a)
+            m, mesure = p
+            # Ne pas calculer une probabilité à partir de la vitesse réelle.
+            return {'contre': self._a.id if self._a is not self.vise else None,
+                    'distance': round(self.nous.distance(m)), 'chance': None,
+                    'piste_complete': mesure['v'] is not None}
+
+    def _reprendre_coques_monde(self):
+        """Les anciens dégâts agrégés encore dans un instantané sont versés
+        une fois. Ensuite le score tactique est une projection de la coque.
+        """
+        if getattr(self, "ancrage", None) is None:
+            return
+        for a in self.batiments:
+            ident = self._id_monde(a)
+            q = TD.coque(self.carriere.c, ident) if ident else None
+            if q is None:
+                continue
+            if not getattr(a, "_etat_coque_commun", False):
+                q["etat"] = clamp(q["etat"] * a.ennemi / ECHELLE)
+                a._etat_coque_commun = True
+                a._etat_coque_reference = max(1, a.gabarit.get("etat", q["etat"]))
+        self._actualiser_coques_monde()
+
+    def _actualiser_coques_monde(self):
+        for a in getattr(self, "batiments", ()):
+            if getattr(a, "_etat_coque_commun", False):
+                q = TD.coque(self.carriere.c, self._id_monde(a))
+                a.ennemi = clamp(q["etat"] * ECHELLE / a._etat_coque_reference) if q else 0
+
+    def _blesser_lui(self, e):
+        # Les impacts historiques non encore convertis gardent leurs effets
+        # agrégés, mais ne sont plus à solder une seconde fois en fin de scène.
+        a = self._a
+        q = TD.coque(self.carriere.c, self._id_monde(a)) if getattr(a, "_etat_coque_commun", False) else None
+        avant = a.ennemi
+        super()._blesser_lui(e)
+        if q is not None and avant:
+            q["etat"] = min(q["etat"], clamp(q["etat"] * a.ennemi / avant))
+            self._actualiser_coques_monde()
+
+    def _le_revoir(self):
+        super()._le_revoir()
+        if self._a.apercu:
+            self._relever_piste_monde(self.bord, self._a, self.solution, "contact acquis par la veille")
+
+    def _etre_suivis(self, tir):
+        super()._etre_suivis(tir)
+        self._relever_piste_monde(self._a, self.bord, self.solution_lui, "émission observée" if tir else "veille tierce")
+
+    def _relever_piste_tierce(self, observateur, cible, qualite):
+        self._relever_piste_monde(observateur, cible, qualite, "veille tierce")
+
+    def _designer(self, a):
+        super()._designer(a)
+        ident = self._id_monde(a)
+        if ident:
+            TD.materialiser(self.carriere.c, ident)
 
     def _annoncer_les_postes(self):
         if getattr(self.carriere, "c", None) is None:
@@ -532,6 +704,7 @@ class Combat3D(Bataille):
         if c is None:
             return self._physique_seconde()
         ev = Q.avancer_secondes(c, 1, physique=lambda _: self._physique_seconde())
+        self._actualiser_coques_monde()
         self.evenements_bord.extend(ev)
         if H.seconde(c) == 0 or ev:
             self._synchroniser_bord()
@@ -543,6 +716,7 @@ class Combat3D(Bataille):
 
     def _physique_seconde(self):
         self._actualiser_munitions()
+        self._actualiser_coques_monde()
         self._relire()
         impacts=self.impacts
         super()._seconde()
@@ -754,6 +928,47 @@ class Combat3D(Bataille):
         self._actualiser_leurres_lui()
         if note and self._a.apercu:
             self._noter(f"{self._avec('Le', self._a)} se dédouble : {note['lot']['nombre'] + 1} échos pareils.")
+
+    def _tirer_monture(self, x):
+        ident = self._id_monde(self._a)
+        if not ident or x["emploi"] != "attaque":
+            return super()._tirer_monture(x)
+        if (self.posture == "profil" and x["id"] % 2) or self.surchauffe() or self.piste_lui:
+            return
+        if not self._tirable(self._a, self._choix_monture(x, self._a)):
+            return
+        c = self.carriere.c
+        a = self.arme(x)
+        piste = PS.estimer(c, "bord", ident)
+        from .regards import PERDUE
+        if not piste or piste["age"] >= PERDUE:
+            return
+        f = TD.preparer(c, "bord", ident, piste, a, puissance=self._part("energie_tir") / ECHELLE,
+                        qualite_tir=self.aisance("tir") * self.pointage // ECHELLE, supports=self._supports_montures[x["id"]])
+        if not f or not self._engager_monture(x, a["cadence"]):
+            return
+        TD.inscrire(c, f)
+        self.tirs += 1
+        # Un tir ne donne pas une mesure parfaite à tous les observateurs.
+        self._chaud = getattr(self, "_chaud", 0.) + a["chaleur"] * a["cadence"] / PAS
+        self._noter(f"{a['nom']} {x['id'] + 1} : tir émis.")
+
+    def _emettre_monture_lui(self, x, a, i, d, proie, sol):
+        origine, cible = self._id_monde(self._a), self._id_monde(proie)
+        if not origine or not cible:
+            return super()._emettre_monture_lui(x, a, i, d, proie, sol)
+        c = self.carriere.c
+        piste = PS.estimer(c, origine, cible)
+        from .regards import PERDUE
+        if not piste or piste["age"] >= PERDUE:
+            return False
+        groupes = self.f.get("montures_supports", ())
+        f = TD.preparer(c, origine, cible, piste, a, qualite_tir=max(0, 500 - self.sourd // 2), supports=groupes[i] if i < len(groupes) else ())
+        from .espace import CADENCE_LUI
+        if not f or not self._engager_monture_lui(x, a["cadence"] * CADENCE_LUI):
+            return False
+        TD.inscrire(c, f)
+        return True
 
     def _reprendre_montures(self):
         """Migration des instantanés anciens, jamais un retour à zéro des dates."""
