@@ -229,6 +229,18 @@ def confronter_rapports(c, service, a, b):
     lignes = [f"Rapport {n} · {d['auteur']} · reçu à {d['date']} s" for n, d in ((a, x), (b, y))]
     if x["auteur"] == y["auteur"]:
         lignes.append("Même auteur : deux versions, pas deux témoins indépendants.")
+    details, divergences = _rapprocher_rapports(service, x, y)
+    return [*lignes, *details,
+            "Les documents ne désignent pas lequel dit vrai. Un nouvel entretien peut apporter un autre rapport."]
+
+
+def _rapprocher_rapports(service, x, y):
+    """Même comparaison pour le dossier et les repères du commandement.
+
+    Renvoie le texte des comparaisons et les seules divergences établies
+    ENTRE DOCUMENTS, non des anomalies du monde ni des mensonges prouvés.
+    """
+    lignes, divergences = [], []
     comparable = False
     ox = {(tuple(o["case"]), o["date"]): o for o in x.get("observations", ())}
     oy = {(tuple(o["case"]), o["date"]): o for o in y.get("observations", ())}
@@ -237,8 +249,10 @@ def confronter_rapports(c, service, a, b):
         u, v = ox[(case, date)], oy[(case, date)]
         for champ, label in (("feu", "feu observé"), ("degrade", "dégradation visible")):
             if u[champ] != v[champ]:
-                lignes.append(f"{case} à {date} s : divergence ({label}, {u[champ]} / {v[champ]}).")
-    if comparable and not any(" : divergence (" in l for l in lignes):
+                texte = f"{case} à {date} s : divergence ({label}, {u[champ]} / {v[champ]})."
+                lignes.append(texte)
+                divergences.append(texte)
+    if comparable and not divergences:
         lignes.append("Observations comparables sans divergence sur les états visibles.")
     mx, my = x.get("mesures") or {}, y.get("mesures") or {}
     if service == "navigation" and "vitesse_kms" in mx and "vitesse_kms" in my and mx.get("date") == my.get("date"):
@@ -246,8 +260,11 @@ def confronter_rapports(c, service, a, b):
         u, v = mx["vitesse_kms"], my["vitesse_kms"]
         # Comparer la précision affichée, pas le bruit du calcul flottant.
         a_lu, b_lu = f"{u:.2f}", f"{v:.2f}"
-        lignes.append(f"Vitesse à {mx['date']} s : {a_lu} / {b_lu} km/s ; "
-                      + ("concordance à la précision affichée." if a_lu == b_lu else "divergence à la précision affichée."))
+        texte = (f"Vitesse à {mx['date']} s : {a_lu} / {b_lu} km/s ; "
+                 + ("concordance à la précision affichée." if a_lu == b_lu else "divergence à la précision affichée."))
+        lignes.append(texte)
+        if a_lu != b_lu:
+            divergences.append(texte)
     if service == "intendance" and "piles" in mx and "piles" in my and mx.get("date") == my.get("date"):
         # Les inventaires sont locaux. Seules deux lignes sur la même pile
         # identifiée et au même emplacement se comparent. Ne jamais déduire
@@ -257,14 +274,16 @@ def confronter_rapports(c, service, a, b):
         for cle in sorted(px.keys() & py.keys()):
             comparable = True
             u, v = px[cle]["nombre"], py[cle]["nombre"]
-            lignes.append(f"Pile {cle[0]} ({cle[1]}) en {cle[2]} à {mx['date']} s : {u} / {v} unités ; "
-                          + ("concordance." if u == v else "divergence de quantité."))
+            texte = (f"Pile {cle[0]} ({cle[1]}) en {cle[2]} à {mx['date']} s : {u} / {v} unités ; "
+                     + ("concordance." if u == v else "divergence de quantité."))
+            lignes.append(texte)
+            if u != v:
+                divergences.append(texte)
         if px.keys() != py.keys():
             lignes.append("Couvertures d'inventaire différentes : une pile absente d'un relevé n'est pas une perte démontrée.")
     if not comparable:
         lignes.append("Aucune observation de même objet à la même date ; pas de contradiction établie.")
-    lignes.append("Les documents ne désignent pas lequel dit vrai. Un nouvel entretien peut apporter un autre rapport.")
-    return lignes
+    return lignes, divergences
 
 
 def joindre_auteur(c, service, numero):
@@ -348,3 +367,75 @@ def vue_consultation(c, service="machines", page=1, a=None, b=None):
             "joindre": bool(rapport and a is not None and ids[a]["source"] in c.equipage),
             "institutionnel": service == "renseignement",
             "selection": ids.get(a)}
+
+
+def reperes_commandement(c):
+    """Bref état des pièces connues, sans nouvelle archive ni alarme.
+
+    Pour chaque service : le dernier compte rendu effectivement reçu, et
+    éventuellement un rapprochement avec le précédent. Ne jamais présenter
+    l'absence de contradiction trouvée comme une certification de sécurité.
+    Le dossier du renseignement ne fournit que les divergences déjà signalées
+    par son officier, pas un calcul gratuit de la vérité ou de ses doutes.
+    Les identifiants sont ceux de vue_consultation, filtrés par destinataire.
+    """
+    from . import cameras as CAM
+    from . import renseignement as RE
+    nom = c.capitaine["nom"]
+    resultats = []
+    for service in CAM.SERVICES_RAPPORTS:
+        versions = [r for r in _versions(c, service) if r.get("capitaine") == nom]
+        if not versions:
+            continue
+        r = versions[-1]
+        point = {"genre": "rapport", "service": service, "a": len(versions), "b": None,
+                 "titre": CATEGORIES[service], "source": r["auteur"],
+                 "date": date_lisible(r["date"]),
+                 "texte": CAM.projeter_rapport(c, service, r)["rapport"]}
+        if len(versions) > 1:
+            precedent = versions[-2]
+            _, ecarts = _rapprocher_rapports(service, precedent, r)
+            if ecarts:
+                point.update(b=len(versions) - 1, divergence=ecarts[0],
+                             autre_source=precedent["auteur"],
+                             autre_date=date_lisible(precedent["date"]),
+                             nombre_divergences=len(ecarts))
+        resultats.append(point)
+
+    # Une relecture est un traitement du dossier de service, non une
+    # confession du capitaine. Seule une divergence réellement remarquée
+    # sur une note encore à examiner mérite un repère de ce dossier.
+    actives = {n["id"] for n in RE._lire(c)["notes"]
+               if n.get("doute") and n.get("juge") is None}
+    docs = _lire(c).get("documents", ())
+    for d in reversed(docs):
+        if (d["fournisseur"], d["destinataire"], d["nature"]) != (
+                "renseignement", RE.DOSSIER_ARCHIVE, "relecture"):
+            continue
+        donnees = d["donnees"]
+        if (d["reference"] not in actives or not donnees.get("divergence_remarquee")
+                or not donnees.get("officier") or not donnees.get("documents")):
+            continue
+        autre = donnees["documents"][0]
+        if autre == d["reference"]:
+            continue
+        resultats.append({"genre": "relecture", "service": "renseignement",
+                          "titre": "Renseignement — dossier du service",
+                          "source": donnees["officier"], "date": date_lisible(d["date"]),
+                          "a": d["reference"], "b": autre,
+                          "texte": "Une divergence entre deux affirmations de même objet et de même mois a été signalée. Ni l'auteur de l'erreur ni son intention ne sont établis."})
+        break
+
+    # Le dernier recomptage effectivement connu peut signaler un écart
+    # passé. Ne pas consulter le stock réel, ni la liste privée des larcins.
+    recomptages = [d for d in docs if d["fournisseur"] == "vivres"
+                   and d["destinataire"] == "personne:" + nom]
+    if recomptages and recomptages[-1]["nature"] == "recomptage":
+        d = recomptages[-1]
+        if d["donnees"].get("ecart"):
+            resultats.append({"genre": "recomptage", "service": "vivres",
+                              "titre": "Vivres — dernier recomptage",
+                              "source": d["donnees"]["source"], "date": date_lisible(d["date"]),
+                              "a": len(recomptages), "b": None,
+                              "texte": d["donnees"]["texte"] + " Constat passé, pas état actuel du stock."})
+    return resultats

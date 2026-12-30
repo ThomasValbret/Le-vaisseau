@@ -430,17 +430,25 @@ def transmettre_rapport(c, nom, service):
             rapport["inspections"] = inspections
     TEM.recevoir_rapport(c, service, rapport)
     c.vie.setdefault("rapports_bord", {})[service] = rapport
-    texte = f"{nom} vous remet son compte rendu : {len(donnees)} emplacements observés, pas une inspection exhaustive du bord."
+    texte = (f"{nom} vous remet son compte rendu ({TEM.CATEGORIES[service]}) : "
+             + projeter_rapport(c, service, rapport)["rapport"])
     recevoir_notice(c, texte, nom, "de vive voix")
     return texte
 
 
 def rapport_bord(c, service):
     """Projection du rapport reçu : ne rafraîchit jamais les observations à la lecture."""
-    from . import horloge as HOR
     r = c.vie.get("rapports_bord", {}).get(service)
     if not r or r.get("capitaine") != c.capitaine["nom"]:
         return {"rapport": "Aucun compte rendu reçu. Convoquez un membre du service.", "source": None, "date": None, "statut": "inconnu"}
+    return projeter_rapport(c, service, r)
+
+
+def projeter_rapport(c, service, r):
+    """Résumé d'une pièce déjà reçue, jamais d'un relevé à effectuer."""
+    from . import horloge as HOR
+    if r.get("capitaine") != c.capitaine["nom"]:
+        raise ValueError("Ce rapport n'est pas destiné au capitaine actuel.")
     if service in ("navigation", "intendance"):
         m = r.get("mesures") or {}
         texte = "Aucune mesure instrumentale relevée au poste." if service == "navigation" else "Aucun inventaire local effectué."
