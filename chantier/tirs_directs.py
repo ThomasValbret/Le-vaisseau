@@ -12,6 +12,13 @@ from .histoire import tirage
 from .spatial3d import C, add, sub, mul, dot, norme, unit
 
 MODE = 'tir_direct'
+# Enveloppe réduite de l'écho agrégé du jeu, pas les corps individuels.
+RAYON_SALVE = 10.
+
+
+def vers_salve(f):
+    return f.get('nature_cible') == 'salve'
+
 
 
 def coque(c, ident):
@@ -27,14 +34,21 @@ def materialiser(c, ident):
         CN.materialiser(c.societe, c.bord.monde, q)
 
 
-def preparer(c, origine, cible, piste, arme, *, puissance=1., qualite_tir=1000, supports=()):
+def preparer(c, origine, cible, piste, arme, *, puissance=1., qualite_tir=1000, supports=(),
+             nature_cible='coque', efficacite=1000, discrimination=0):
     """Prépare un événement sans mutation. L'opérateur et le matériel sont
     vérifiés par le fournisseur de tourelle AVANT son inscription.
     """
     t = H.instant_du_pas(c)
     if origine == cible or not piste or piste.get('v') is None or piste['instant'] != t:
         return None
-    if origine != 'bord' and coque(c, origine) is None or cible != 'bord' and coque(c, cible) is None:
+    if origine != 'bord' and coque(c, origine) is None:
+        return None
+    if nature_cible == 'salve':
+        salve = RS.projectiles(c).get(cible)
+        if not salve or salve['mode'] != 'detail' or salve.get('terminal') or not (salve['etat']['vivants'] or salve['etat']['faux']):
+            return None
+    elif nature_cible != 'coque' or cible != 'bord' and coque(c, cible) is None:
         return None
     depart = RS.etat_cible(c, origine, t)
     if depart is None:
@@ -66,15 +80,17 @@ def preparer(c, origine, cible, piste, arme, *, puissance=1., qualite_tir=1000, 
     return {'mode': MODE, 'origine': origine, 'cible': cible, 'p': list(p), 'v': list(vol),
             'instant': t, 'naissance': t, 'restant': portee / vitesse, 'distance': 0.,
             'vitesse_propre': vitesse, 'rayon': rayon, 'arme': deepcopy(arme['fiche']), 'puissance': puissance,
-            'piste': deepcopy(piste), 'supports': list(supports)}
+            'piste': deepcopy(piste), 'supports': list(supports), 'nature_cible': nature_cible,
+            'efficacite': max(0, min(1000, efficacite)), 'discrimination': max(0, min(1000, discrimination))}
 
 
 def inscrire(c, f):
     """L'arme a été réservée : fixer les formes et publier le tir une fois."""
     if not f or f['instant'] != H.instant_du_pas(c) or 'id' in f:
         raise ValueError('Départ de tir invalide.')
-    for ident in (f['origine'], f['cible']):
-        materialiser(c, ident)
+    materialiser(c, f['origine'])
+    if not vers_salve(f):
+        materialiser(c, f['cible'])
     f['id'] = RS.identifiant(c, 'tir-direct-')
     return RS.enregistrer(c, f)
 
@@ -136,6 +152,22 @@ def avancer(c, f, fin, avant_corps):
             candidat = (fraction, ident)
             if contact is None or candidat < contact:
                 contact = candidat
+    # Le même tir peut rencontrer l'écho matériel qu'il visait. Les faux
+    # échos ne deviennent pas des corps individuels inventés par ce modèle.
+    salve = RS.projectiles(c).get(f['cible']) if vers_salve(f) else None
+    avant = avant_corps.get(('projectile', f['cible'])) if salve else None
+    if (avant is not None and salve and salve['mode'] == 'detail' and salve['instant'] == fin
+            and (salve['etat']['vivants'] or salve['etat']['faux'])):
+        a, b = avant[0], add(avant[0], mul(sub(salve['p'], avant[0]), h / dt))
+        fraction = _premier_contact(sub(p, a), sub(q, b), RAYON_SALVE)
+        if fraction is not None and (contact is None or fraction < contact[0]):
+            from . import interceptions as IN
+            IN._effet(c, f, salve, fin)
+            f['p'] = list(add(p, mul(sub(q, p), fraction)))
+            f['distance'] += f['vitesse_propre'] * h * fraction
+            f['instant'] = fin
+            f['terminal'] = {'instant': fin, 'cible': salve['id'], 'motif': 'contact projectile'}
+            return
     if contact is not None:
         fraction, ident = contact
         f['p'] = list(add(p, mul(sub(q, p), fraction)))
@@ -153,6 +185,15 @@ def avancer(c, f, fin, avant_corps):
         RS.retirer(c, f)
 
 
+def intercepter(c, salve, avant):
+    """Les mêmes tirs du monde avant l'ancien lecteur d'impact actif."""
+    echantillons = dict(H.echantillons_du_pas(c))
+    echantillons['projectile', salve['id']] = avant
+    for f in list(RS.projectiles(c).values()):
+        if f['mode'] == MODE and vers_salve(f) and f['cible'] == salve['id']:
+            avancer(c, f, H.instant_du_pas(c), echantillons)
+
+
 def resoudre(c, f):
     """Applique une fois le dommage matériel de jeu, à la vraie coque.
 
@@ -164,6 +205,9 @@ def resoudre(c, f):
     ev = f.get('terminal')
     if RS.projectiles(c).get(f['id']) is not f or not ev or ev['instant'] > H.instant(c):
         return False
+    if ev['motif'] == 'contact projectile':
+        RS.retirer(c, f)  # la neutralisation a déjà eu lieu au contact
+        return True
     ident = ev['cible']
     q = None if ident == 'bord' else coque(c, ident)
     if ident != 'bord' and (q is None or ev.get('coque', q['id']) != q['id']):
