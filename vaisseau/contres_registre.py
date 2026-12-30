@@ -47,3 +47,5 @@ class ContresRegistre:
     def intercepter(self, s, avant):
         if avant is not None:
             I.intercepter(self.c, s.fiche, avant)
+            from chantier import tirs_directs as TD
+            TD.intercepter(self.c, s.fiche, avant)

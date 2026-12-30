@@ -38,6 +38,12 @@ def instant_du_pas(c):
     return pas[1] if pas is not None and pas[0] is c else instant(c)
 
 
+def echantillons_du_pas(c):
+    """Échantillons transitoires partagés avec les résolveurs du pas en cours."""
+    pas = _PAS_EN_COURS.get()
+    return pas[2] if pas is not None and pas[0] is c else {}
+
+
 def date(c):
     return c.jour + dans_le_jour(c) / JOUR
 
@@ -104,7 +110,7 @@ def avancer(c, secondes, physique, minutes, limite, interrompre=lambda: False, *
             h -= (s + h) % MINUTE
         from . import registre_spatial as RS
         avant = RS.preparer_projectiles(c)
-        jeton = _PAS_EN_COURS.set((c, instant(c) + h))
+        jeton = _PAS_EN_COURS.set((c, instant(c) + h, avant))
         try:
             physique(h)
             RS.avancer_projectiles(c, avant)

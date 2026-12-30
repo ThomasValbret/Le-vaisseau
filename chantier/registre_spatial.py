@@ -240,10 +240,12 @@ def preparer_projectiles(c):
     if tirs:
         from . import tirs_directs as TD
         ids.update(TD.candidats(c))
-        ids.update(p['cible'] for p in tirs)
+        ids.update(p['cible'] for p in tirs if not TD.vers_salve(p))
     avant = {i: etat_cible(c, i, H.instant(c)) for i in ids if i is not None}
     # Échantillons temporaires pour les collisions, pas un état sauvegardé.
     cibles = {p["cible"] for p in projectiles(c).values() if p["mode"] == "contre" and p["etat"] == "actif"}
+    if tirs:
+        cibles.update(p['cible'] for p in tirs if TD.vers_salve(p))
     for ident in cibles:
         f = projectiles(c).get(ident)
         if f and (etat := etat_projectile(c, f, H.instant(c))) is not None:
@@ -266,13 +268,16 @@ def avancer_projectiles(c, avant):
         elif p['mode'] == 'ecran_leurres':
             from . import contre_mesures as CM
             CM.expirer(c, p, fin)
-        elif p['mode'] == 'tir_direct':
-            from . import tirs_directs as TD
-            TD.avancer(c, p, fin, avant)
         elif p["mode"] == "detail" and not p.get("terminal") and p["instant"] < fin:
             from .projectiles import avancer_sans_guidage
             ident = cible_projectile(p)
             avancer_sans_guidage(c, p, fin, avant.get(ident))
+    # Les tirs directs lisent les salves après leur déplacement. Le lecteur
+    # actif peut avoir déjà traité un tir au même instant, sans le rejouer.
+    from . import tirs_directs as TD
+    for p in list(projectiles(c).values()):
+        if p['mode'] == TD.MODE:
+            TD.avancer(c, p, fin, avant)
     # Toutes les cibles ont vécu le pas. La date de chaque contre protège
     # d'une seconde application si le solveur détaillé l'a déjà traité.
     from . import interceptions as IN
