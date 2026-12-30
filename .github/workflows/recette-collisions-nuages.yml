@@ -1,0 +1,30 @@
+name: Recette collisions et nuages
+on:
+  push:
+    branches: ['codex/validation-collisions-nuages-20261230']
+permissions:
+  contents: read
+jobs:
+  recette:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '36eae4867c301f28637022fa0b75721ec8d78a7f'
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^{tree})" = 81a5b20c16cf3dae3ee75c99735bc08553a7256d
+          git archive --format=tar.gz --output=/tmp/sources-collisions-nuages.tar.gz HEAD
+          sha256sum /tmp/sources-collisions-nuages.tar.gz > /tmp/SHA256SUMS
+          python3 -m compileall -q chantier vaisseau societe tests
+          python3 -m unittest -v tests.test_collisions_tirs_directs tests.test_nuages_leurres tests.test_tirs_directs_monde tests.test_contre_mesures_communes tests.test_defense_route tests.test_impacts_monde tests.test_objets_vol_persistants 2>&1 | tee /tmp/recette-collisions-nuages.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: recette-collisions-nuages
+          path: |
+            /tmp/sources-collisions-nuages.tar.gz
+            /tmp/SHA256SUMS
+            /tmp/recette-collisions-nuages.log
+          retention-days: 7
