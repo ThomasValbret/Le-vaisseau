@@ -371,13 +371,15 @@ def observer_bord(c, nom):
     cap = SA.capacites(c, nom)
     if min(cap["conscience"], cap["cognition"]) <= 0:
         return
+    from . import flotte as F
+    coque = F.assurer_coque(c)
     feux = {tuple(f[:-1]) for f in OB.etat(c)["feux"]}
     vues = champ(tuple(g["case"]), YEUX, 360, 0, _murs(c.vaisseau) | feux, _bord(c.vaisseau))
     memoire = c.vie.setdefault("observations_bord", {}).setdefault(nom, {})
     for case in sorted(vues):
         # Pas de pourcentage de fonctionnement ni de pression déduits d'une image.
         tuiles = c.vaisseau.cases[case]
-        memoire[",".join(map(str, case))] = {"case": list(case), "date": HOR.instant(c),
+        memoire[",".join(map(str, case))] = {"coque": coque, "case": list(case), "date": HOR.instant(c),
             "feu": case in feux, "degrade": any(t and t["etat"] < 300 for t in tuiles.values())}
     # Un instrument est lu à son poste, par la personne réelle ; un inventaire
     # suppose une activité de comptage, pas le seul accès à la simulation.
@@ -389,10 +391,12 @@ def observer_bord(c, nom):
             case = getattr(c, "cases_chantier", {}).get(tuple(machine.case))
             if machine.objet.type == "pilotage" and machine.capable and machine.service > 0 and case is not None and tuple(g["case"]) in plan.pres(case):
                 from .spatial3d import norme
-                mesures["navigation"] = {"vitesse_kms": norme(sim.vol.vitesse) / 1000, "date": HOR.instant(c), "instrument": machine.uid}
+                mesures["navigation"] = {"coque": coque, "vitesse_kms": norme(sim.vol.vitesse) / 1000,
+                                          "date": HOR.instant(c), "instrument": machine.uid}
                 break
     if "inventaire" in g.get("fait", "").casefold() and not g.get("fait", "").startswith("va "):
-        mesures["intendance"] = {"date": HOR.instant(c), "piles": deepcopy([p for p in OB.vue(c, plan)["piles"] if tuple(p["case"]) in vues])}
+        mesures["intendance"] = {"coque": coque, "date": HOR.instant(c),
+                                  "piles": deepcopy([p for p in OB.vue(c, plan)["piles"] if tuple(p["case"]) in vues])}
 
 
 def demander_rapport(c, service, nom=None):
@@ -419,16 +423,18 @@ def transmettre_rapport(c, nom, service):
     if min(cap["conscience"], cap["cognition"]) <= 0:
         raise Interdit("Cette personne n'est pas en état de rendre un compte rendu.")
     observer_bord(c, nom)
-    donnees = deepcopy(list(c.vie.get("observations_bord", {}).get(nom, {}).values()))
+    from . import temoignages as TEM
+    donnees = deepcopy([o for o in c.vie.get("observations_bord", {}).get(nom, {}).values()
+                        if TEM.du_bord(c, o)])
     rapport = {"capitaine": c.capitaine["nom"], "auteur": nom, "date": HOR.instant_du_pas(c),
                "canal": "de vive voix", "observations": donnees}
-    rapport["mesures"] = deepcopy(c.vie.get("mesures_bord", {}).get(nom, {}).get(service, {}))
-    from . import temoignages as TEM
+    mesure = c.vie.get("mesures_bord", {}).get(nom, {}).get(service, {})
+    rapport["mesures"] = deepcopy(mesure) if TEM.du_bord(c, mesure) else {}
     if service in ("machines", "securite"):
-        inspections = TEM.inspections_connues(c, nom)
+        inspections = TEM.inspections_du_bord(c, nom)
         if inspections:
             rapport["inspections"] = inspections
-    TEM.recevoir_rapport(c, service, rapport)
+    rapport = TEM.recevoir_rapport(c, service, rapport)
     c.vie.setdefault("rapports_bord", {})[service] = rapport
     texte = (f"{nom} vous remet son compte rendu ({TEM.CATEGORIES[service]}) : "
              + projeter_rapport(c, service, rapport)["rapport"])
@@ -441,6 +447,10 @@ def rapport_bord(c, service):
     r = c.vie.get("rapports_bord", {}).get(service)
     if not r or r.get("capitaine") != c.capitaine["nom"]:
         return {"rapport": "Aucun compte rendu reçu. Convoquez un membre du service.", "source": None, "date": None, "statut": "inconnu"}
+    from . import temoignages as TEM
+    if not TEM.du_bord(c, r):
+        return {"rapport": "Un ancien compte rendu reste aux archives, mais sa coque n'est pas attestée comme celle-ci.",
+                "source": None, "date": None, "statut": "inconnu"}
     return projeter_rapport(c, service, r)
 
 
@@ -538,7 +548,9 @@ def _memoriser_piles(c, plan, vu):
         if tuple(p["case"]) in vues:
             memo[str(p["id"])] = dict(deepcopy(p), date=HOR.instant(c), source="vue")
     rapport = c.vie.get("rapports_bord", {}).get("intendance", {})
-    if rapport.get("capitaine") == c.capitaine["nom"] and rapport.get("date", -1) > e.get("rapport_integre", -1):
+    from . import temoignages as TEM
+    if (rapport.get("capitaine") == c.capitaine["nom"] and TEM.du_bord(c, rapport)
+            and rapport.get("date", -1) > e.get("rapport_integre", -1)):
         e["rapport_integre"] = rapport["date"]
         mesures = rapport.get("mesures") or {}
         for p in mesures.get("piles", ()):

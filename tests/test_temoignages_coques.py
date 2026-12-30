@@ -66,3 +66,38 @@ class IdentiteCoque(unittest.TestCase):
         self.assertEqual(TEM.rapports_recus(c, "machines"), [r])
         self.assertNotIn("coque", TEM.rapports_recus(c, "machines")[0])
         self.assertEqual(TEM.reperes_commandement(c), [])
+
+
+class AcquisitionCoque(unittest.TestCase):
+    def test_rapport_ne_recycle_pas_les_memoires_d_une_autre_coque(self):
+        from unittest.mock import patch
+        from chantier import cameras as CAM
+        from vaisseau.jeu import Jeu
+        c = Jeu(graine="identites").c
+        nom = next(iter(c.equipage))
+        gens = c.vie["quarts"]["gens"]
+        gens[nom]["case"] = list(gens[c.capitaine["nom"]]["case"])
+        coque = F.assurer_coque(c)
+        c.vie.setdefault("observations_bord", {}).setdefault(nom, {})["ancienne"] = {
+            "coque": "coque-ancienne", "case": [999, 999], "date": HOR.instant(c),
+            "feu": True, "degrade": True}
+        c.vie.setdefault("mesures_bord", {}).setdefault(nom, {})["navigation"] = {
+            "coque": "coque-ancienne", "date": HOR.instant(c), "vitesse_kms": 12345,
+            "instrument": "ancien"}
+        # Même personne et même canal, mais une inspection sur une autre coque.
+        TEM.constater_inspection(c, nom, (1, 2), "capteur", "Constat courant")
+        doc = c.vie[TEM.CLE]["documents"][-1]
+        doc["coque"] = "coque-ancienne"
+        # Le témoin n'acquiert pas de nouvelle mesure à un poste dans cette fixture.
+        with patch.object(CAM, "observer_bord", return_value=None):
+            CAM.transmettre_rapport(c, nom, "navigation")
+            CAM.transmettre_rapport(c, nom, "machines")
+        n = TEM.rapports_recus(c, "navigation")[-1]
+        m = TEM.rapports_recus(c, "machines")[-1]
+        self.assertEqual(n["coque"], coque)
+        self.assertEqual(n["mesures"], {})
+        self.assertFalse(any(o["case"] == [999, 999] for o in m["observations"]))
+        self.assertNotIn("inspections", m)
+        self.assertEqual(c.vie["rapports_bord"]["machines"], m)
+        self.assertEqual(len(TEM.inspections_connues(c, nom)), 1)
+        self.assertEqual(CAM.rapport_bord(c, "machines")["source"], nom)
