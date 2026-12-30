@@ -14,13 +14,13 @@ jobs:
           persist-credentials: false
       - run: |
           set -euo pipefail
-          test "$(git rev-parse 327c7514ec75f6c71ef1e9d06e38a1012aea7709^{tree})" = 38419aebaf5279e37a391995cf23b15da387fd98
-          git archive --format=tar.gz --output=/tmp/sources-tourelles.tar.gz 327c7514ec75f6c71ef1e9d06e38a1012aea7709
-          git ls-tree -r 327c7514ec75f6c71ef1e9d06e38a1012aea7709 > /tmp/arbre-tourelles.txt
+          test "$(git rev-parse 701d970c525647c00ec7c37770405e12afd490f5^{tree})" = afdb576c2596cf51dcfc3471f629477752103444
+          git archive --format=tar.gz --output=/tmp/sources-tourelles.tar.gz 701d970c525647c00ec7c37770405e12afd490f5
+          git ls-tree -r 701d970c525647c00ec7c37770405e12afd490f5 > /tmp/arbre-tourelles.txt
           sha256sum /tmp/sources-tourelles.tar.gz > /tmp/SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: sources-defense-base-exacte
+          name: sources-tirs-base-exacte
           path: |
             /tmp/sources-tourelles.tar.gz
             /tmp/arbre-tourelles.txt
