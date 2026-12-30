@@ -254,6 +254,9 @@ def lancer(c, id_, facon, nombre=1, modele=None):
     if not s:
         raise Interdit("Ce missile ne peut pas l'atteindre ainsi. Tapez : tirs viser " + id_ + ".")
     trafic.inscrire(c.societe, c.monde, n)       # un vaisseau de ligne courte n'était pas au registre : il y entre, puisqu'il va lui arriver quelque chose
+    cible_reelle = RS.navire_cible(c, n["id"])
+    if cible_reelle and (q := Q.coque(c.societe, cible_reelle)):
+        CN.materialiser(c.societe, c.bord.monde, q)
     c.vie["numero_tir"] = c.vie.get("numero_tir", 0) + 1
     t = salve(f"t{c.vie['numero_tir']}", nom, m, nombre, facon, s, HEURE.date(c), nous(c)[0], erreurs(c), cible=n["id"], nom=ID.nom(c, n))
     EA.tirer_route(c, cle, nombre)

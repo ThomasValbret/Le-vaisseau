@@ -118,6 +118,7 @@ def _nous_situe(c, n, q):
 def tirer(c, n, q, x, pourquoi, nom, m, facon, s):
     """La salve part. Un pilleur ménage sa prise ; les autres tirent pour tuer."""
     nombre = max(1, min(x.tubes, x.missiles, 1 + Q.axe(q, "militarisation") // (60 if pourquoi[0] in MO.PRENDRE else 30)))
+    CN.materialiser(c.societe, c.bord.monde, q)
     CN.tirer(q, nombre)
     c.vie["numero_recu"] = c.vie.get("numero_recu", 0) + 1
     t = TI.salve(f"r{c.vie['numero_recu']}", nom, m, nombre, facon, s, HEURE.date(c), TI.cible(c, n, HEURE.date(c))[0], x.erreur, tireur=q["id"], navire=n["id"], nom=n["nom"], proprio=q["proprio"], sorte=pourquoi[0], raison=pourquoi[1], reperee=False, esquive=0.0)

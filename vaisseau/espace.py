@@ -1450,10 +1450,8 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
             a = self.arme_lui(x)
             if dupe or x["pret"] > self.instant or d >= a["portee"] or not self.ennemi:
                 continue
-            if not self._engager_monture_lui(x, a["cadence"] * CADENCE_LUI):
-                continue
-            self.chaud_lui += 25
-            self._tirer_a_vue(a, i, d, proie, sol)
+            if self._emettre_monture_lui(x, a, i, d, proie, sol):
+                self.chaud_lui += 25
         prets = [i for i, t in enumerate(self.tubes_lui) if t <= self.instant]
         t, _ = croisement(self.eux, but)
         if len(prets) < len(self.tubes_lui) or self.f["missiles"] <= 0 or d > OUVERTURE or (not t and d > 20_000):
@@ -1486,6 +1484,12 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
             s.memoriser_piste(self._pour(s))
         self._voir_tirer(moi, s)
         self._le_revoir()
+
+    def _emettre_monture_lui(self, x, a, i, d, proie, sol):
+        if not self._engager_monture_lui(x, a["cadence"] * CADENCE_LUI):
+            return False
+        self._tirer_a_vue(a, i, d, proie, sol)
+        return True
 
     def _tirer_a_vue(self, a, i, d, proie, sol):
         """Une arme à vue, de celui dont on parle sur sa proie : la même chance de toucher, que ce soit nous ou un autre."""

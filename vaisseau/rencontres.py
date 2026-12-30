@@ -124,7 +124,9 @@ def _montrer(c, coque):
 
 def montrer(c, id_):
     """Cette coque du registre, dessinée et prête pour la bataille."""
-    return _montrer(c, c.societe["coques"][id_])
+    q = c.societe["coques"][id_]
+    N.materialiser(c.societe, c.bord.monde, q)
+    return _montrer(c, q)
 
 
 def notre_escorte(c):
@@ -267,4 +269,5 @@ def solder(c, combat):
         souvenir = "elle lui a tiré dessus" if trahi else "il s'est battu à ses côtés" if allie and issue != "detruit" else SOUVENIRS.get(issue, "un combat")
         if trahi:
             EC.quitter(c, q["id"])
-        N.rendre(c.societe, c.bord.monde, q, c.monde["mois"], souvenir, etat=q["etat"] * a.ennemi // ECHELLE, fin="detruit" if a.fin == "detruit" else None)
+        etat = None if getattr(a, "_etat_coque_commun", False) else q["etat"] * a.ennemi // ECHELLE
+        N.rendre(c.societe, c.bord.monde, q, c.monde["mois"], souvenir, etat=etat, fin="detruit" if a.fin == "detruit" else None)

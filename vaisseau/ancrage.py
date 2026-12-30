@@ -81,20 +81,20 @@ class Ancrage:
 
     def carte_connue(self, b, carte):
         """La vue publique ne reçoit jamais la position cachée du moteur."""
-        from .mobile import Mobile
         contacts = {x["id"]: x for x in b.vue_adverses()}
         for a, identifiant in self.acteurs.items():
             x = contacts.get(a.id)
             if not x or x.get("fin") == "detruit":
                 carte["navires"] = [n for n in carte["navires"] if n["id"] != identifiant]
                 continue
-            p = mul(self.position(b, Mobile(x["x"], x["y"], x["vx"], x["vy"])), 1/UA)
+            p = mul(self.repere.place(x["x"], x["y"], x.get("z", 0)), 1/UA)
             for n in carte["navires"]:
                 if n["id"] == identifiant:
                     n.update(zip(("x", "y", "z"), p))
                     n["distance"] = round(x["distance"] * 1000 / UA, 4)
                     n["delai"] = round(CA.minutes(x["distance"] * 1000 / UA), 2)
-                    n["vitesse"] = round(norme(self.vitesse(b, Mobile(x["x"], x["y"], x["vx"], x["vy"]))) / 1000, 1)
+                    n["vitesse"] = (round(norme(self.repere.vecteur(x["vx"], x["vy"], x.get("vz", 0))) / 1000, 1)
+                                     if x.get("vitesse_connue", True) else None)
                     n["vu"] = "dernière piste" if x["perdu"] else "capteurs"
                     if x["perdu"]:
                         n["fiabilite"] = min(n["fiabilite"], 50)

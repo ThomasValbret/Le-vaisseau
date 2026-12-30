@@ -143,6 +143,7 @@ def _refondre(coque, mois):
     quoi = _apprendre(coque, coque["refonte"])
     coque.update(refonte=mois, etat=1000)
     coque.pop("traces", None)
+    coque.pop("forme_physique", None)
     coque.pop("echeances_tourelles", None)
     coque.pop("echeances_defense", None)
     coque.pop("ecran_leurres", None)

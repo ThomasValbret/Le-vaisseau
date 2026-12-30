@@ -202,7 +202,7 @@ class Toile(Vues, QGraphicsView):
         for p, nom, c in points:
             x, y = pos(p["x"], p["y"])
             self._point(x, y, c, 7, nom)
-            if "vx" in p and "vy" in p:
+            if p.get("vx") is not None and p.get("vy") is not None:
                 u, v = pos(p["x"]+p["vx"]*60, p["y"]+p["vy"]*60)
                 self.scene().addLine(x, y, u, v, QPen(QColor(c), 1))
         x, y = pos(b["nous"]["x"], b["nous"]["y"])
@@ -729,7 +729,8 @@ class Fenetre(QMainWindow):
         elif mode == "bataille":
             b = e["bataille"]
             self.titre.setText(f"Combat · {b['adversaire']}")
-            self.resume.setText(f"T+{b['t']} s · {b['distance']} km · {b['vitesse']} km/s")
+            vitesse = "vitesse inconnue" if b["vitesse"] is None else f"{b['vitesse']} km/s"
+            self.resume.setText(f"T+{b['t']} s · {b['distance']} km · {vitesse}")
         else:
             self.titre.setText(e["scene"]["titre"])
             self.resume.setText(texte(e["scene"].get("materiel", "")))
