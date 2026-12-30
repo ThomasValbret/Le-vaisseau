@@ -195,3 +195,16 @@ def constater_inspection(c, nom, case, type_, texte):
                     {"case": list(case), "type": type_, "texte": str(texte),
                      "source": nom, "canal": "inspection sur place"},
                     destinataire="personne:" + nom)
+
+
+def relever_faits_monde(c):
+    """Instantanés privés du fournisseur mondial aux frontières de ses actes.
+
+    Une date de relevé n'est pas une date d'apparition. Les faits hérités
+    gardent leur mois d'origine. Le monde seul possède les fiches vivantes.
+    """
+    anciens = {x["reference"]: x["donnees"] for x in _lire(c).get("faits", ())
+               if x["fournisseur"] == "monde"}
+    for n in c.monde.get("faits", ()):
+        if anciens.get(n["id"]) != n:
+            fait(c, "monde", n["id"], "etat_releve", n)

@@ -245,6 +245,8 @@ class Carriere:
         if AME.actifs(self.vaisseau) != self.vaisseau.servent:  # une machine posée, cassée ou réparée
             self._actualiser()
         while self.monde["mois"] < self.mois(self.jour):
+            from . import temoignages as TEM
+            TEM.relever_faits_monde(self)
             self._mensuel()
             self._primes()
             self._murir()
@@ -265,6 +267,7 @@ class Carriere:
             if self.choisie and self.choisie["type"] == "depeche" and self.societe["depeches"].get(self.choisie["pli"], {}).get("etat") != "attend":
                 self.choisie = None
                 self.noter("La dépêche n'a pas attendu : un autre vaisseau garant l'a emportée.")
+            TEM.relever_faits_monde(self)
         proposition = OC.jour(self)
         if proposition:
             self.noter(proposition)
@@ -1471,6 +1474,8 @@ class Carriere:
         choix, obstacle = options[numero - 1]
         if obstacle:
             raise Interdit(f"Impossible : {obstacle}.")
+        from . import temoignages as TEM
+        TEM.relever_faits_monde(self)
         self.decouvrir(*self.etape().get("decouvre", ()))
         e, resultat = choix["effets"], [choix["suite"]] if choix["suite"] else []
         if "detour" in e:
@@ -1531,6 +1536,7 @@ class Carriere:
             resultat += self._choc(e["choc"])
         self.noter(f"Choix : {choix['texte']}.")
         resultat += A.appliquer(self, e)
+        TEM.relever_faits_monde(self)
         self._avancer()
         return resultat
 
@@ -1560,6 +1566,8 @@ class Carriere:
         return lignes
 
     def _terminer(self):
+        from . import temoignages as TEM
+        TEM.relever_faits_monde(self)
         m = self.mission["contenu"]
         self.lieu, self.quai, self.recrues, self.reportee = m["vers"], 0, 0, False
         self.vie["engages"] = []
@@ -1645,6 +1653,7 @@ class Carriere:
             self._eclat()
         EF.escale(self)
         COM.examiner(self)
+        TEM.relever_faits_monde(self)
 
     # --- Sauvegarde -------------------------------------------------------------------
     CHAMPS = ("graine", "jour", "lieu", "credits", "service", "relations", "stock", "poses", "equipage", "contrats", "vecus", "prochain_champ", "monde", "societe", "vie", "perso", "postes", "recrues",
