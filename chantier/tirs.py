@@ -409,14 +409,6 @@ def arret(antimissiles, leurres, prevenu):
     return (1 - 0.75 ** antimissiles * 0.9 ** min(3, leurres)) * (1 if prevenu else 0.5)
 
 
-def _defense(c, t, n):
-    q = Q.coque(c.societe, n)
-    if not q:
-        return None
-    k = CN.capacites(CN.dessiner(c.societe, c.bord.monde, q))
-    return arret(k["antimissiles"], k["leurres"], t["alerte"])
-
-
 def choc(t):
     """Ce que sa vitesse ajoute, ou retire, aux dégâts écrits."""
     return min(2.0, 0.5 + 0.5 * (t["approche"] / CHOC) ** 2)
@@ -424,8 +416,10 @@ def choc(t):
 
 def _arriver(c, t, n):
     r = Random(f"{c.graine}|impact|{t['id']}")
-    p = reussite(t, n, _defense(c, t, n))
-    touches = sum(r.random() < p for _ in range(t["nombre"]))
+    from . import defense_route as DR
+    p = reussite(t, n, 0)
+    viennent = sum(r.random() < p for _ in range(t["nombre"]))
+    touches = DR.filtrer(c, n["id"], viennent, bool(t["alerte"]), r.random)
     if not touches:
         return _finir(c, t, f"Salve {t['id']} : elle passe au large de {t['nom']}, et se détruit une minute après l'heure prévue.")
     elan = choc(t)
