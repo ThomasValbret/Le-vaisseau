@@ -88,7 +88,7 @@ def _reprendre_note(c, n):
         _archiver(c, n, "reprise_ancienne", _contenu_archive(c, n), ancien=True)
 
 
-def _verser(c, note, **plus):
+def _verser(c, note, *, provenance=None, **plus):
     """Range une note au dossier du bord. Rend sa fiche."""
     e = etat(c)
     e["numero"] += 1
@@ -97,6 +97,8 @@ def _verser(c, note, **plus):
         _reprendre_note(c, ancienne)
     e["notes"] = [*e["notes"], n][-GARDEES:]
     _archiver(c, n, "versement", _contenu_archive(c, n))
+    if provenance:
+        TEM.fait(c, "renseignement", n["id"], "falsification_deliberee", provenance)
     return n
 
 
@@ -353,12 +355,17 @@ def _composer_marche(c):
         if not x or x in vus or len(liste) >= AU_MARCHE:
             continue
         vus.add(x)
-        note = W.observer(s, m, r, o, *x)
+        provenance = {}
+        note = W.observer(s, m, r, o, *x, provenance=provenance)
         sujet = W.SUJETS[x[0]]
         frais = max(0.3, 1 - (m["mois"] - note["mois"]) / 18)
         par_influence = genre in ("onu", "etat", "cite", "parti")
         prix = max(1, round(PRIX_INFLUENCE * sujet["prix"] * frais)) if par_influence else round(PRIX_CREDITS * sujet["prix"] * frais * (1 + 0.25 * c.rang) / 10) * 10
-        liste.append({"id": f"{c.lieu}|{m['mois']}|{i}", "vendeur": o, "monnaie": "influence" if par_influence else "credits", "prix": prix, "faction": "ONU" if genre == "onu" else _credit_ici(c), "note": note})
+        offre = {"id": f"{c.lieu}|{m['mois']}|{i}", "vendeur": o, "monnaie": "influence" if par_influence else "credits", "prix": prix, "faction": "ONU" if genre == "onu" else _credit_ici(c), "note": note}
+        if provenance:
+            offre["_provenance"] = {**provenance, "occasion": offre["id"],
+                                    "lieu": c.lieu, "prix": prix, "monnaie": offre["monnaie"]}
+        liste.append(offre)
     return liste
 
 
@@ -372,7 +379,8 @@ def acheter(c, numero):
     e = etat(c)
     e["achats"] = [*e["achats"], x["id"]][-GARDEES:]
     # Ce que l'ONU et les États confient n'est pas à vous : le revendre est une fuite.
-    n = _verser(c, x["note"], secrete=O.org(c.societe, x["vendeur"]).genre in ("onu", "etat"), achetee=c.lieu)
+    n = _verser(c, x["note"], provenance=x.get("_provenance"),
+                secrete=O.org(c.societe, x["vendeur"]).genre in ("onu", "etat"), achetee=c.lieu)
     return f"Au dossier : {dire(c, n)}"
 
 
@@ -454,7 +462,13 @@ def constater(c, habitat=None):
     for n in notes(c):
         vu = n["sujet"] == "stock" and n["cle"][0] == c.lieu or n["sujet"] in ("defense", "sante") and n["cle"][0] == habitat
         if vu and n["juge"] is None and n["source"] != BORD:
-            juste = n["valeur"] == W.verite(s, c.monde, n["sujet"], n["cle"])
+            constat = W.verite(s, c.monde, n["sujet"], n["cle"])
+            _reprendre_note(c, n)
+            _archiver(c, n, "constat_sur_place",
+                      {"sujet": n["sujet"], "cle": n["cle"], "valeur": constat,
+                       "mois": _maintenant(c), "texte": W.dire(s, n["sujet"], n["cle"], constat),
+                       "source": BORD, "lieu": c.lieu, "habitat": habitat})
+            juste = n["valeur"] == constat
             vieux = not juste and age(c, n) > 6      # le monde a pu changer : on ne condamne pas la source
             if vieux:
                 _reprendre_note(c, n)
@@ -462,7 +476,7 @@ def constater(c, habitat=None):
                 _archiver(c, n, "perime", {"motif": "constat différent, monde possiblement changé"})
             else:
                 _juger(c, n, juste)
-            r.append(f"Vérifié : {W.dire(s, n['sujet'], n['cle'], n['valeur'])}. " + (f"{H.maj(nom_source(c, n['source']))} disait vrai." if juste else "Ce n'est plus vrai." if vieux else f"C'était faux, et cela venait de {nom_source(c, n['source'])}."))
+            r.append(f"Vérifié : {W.dire(s, n['sujet'], n['cle'], n['valeur'])}. " + (f"{H.maj(nom_source(c, n['source']))} disait vrai." if juste else "Ce n'est plus vrai." if vieux else f"C'était faux au moment du constat, par rapport à la note de {nom_source(c, n['source'])}. L'intention de sa source n'est pas établie."))
     return r
 
 
