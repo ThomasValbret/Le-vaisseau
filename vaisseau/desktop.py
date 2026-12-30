@@ -508,8 +508,11 @@ class Fenetre(QMainWindow):
             return
         self.occupe = True
         avant = self.e.get("mode")
+        capitaine = self.e.get("capitaine")
         try:
             self.e = self.jeu.agir(d)
+            if self.e.get("accueil") or (capitaine and self.e.get("capitaine") and capitaine != self.e["capitaine"]):
+                self.fil_alertes.clear()
             for ev in self.e.get("evenements", []):
                 self.fil_alertes.append(str(ev.get("texte", "")))
             self.fil_alertes = self.fil_alertes[-100:]
@@ -1005,14 +1008,55 @@ class Fenetre(QMainWindow):
     def _monde(self, l):
         self._cmds(l, [(x.capitalize(),x) for x in ("monde","nouvelles","flux","carte","habitats","organisations","factions","trafic","personnalites","populations","politiques","depeches","ondes","evenements","recherche")])
 
+    def _demande_piece(self, **d):
+        self.agir({"type": "archives", "capitaine": self.e.get("capitaine"), **d})
+
     def _rapports(self, l):
+        cats = self.e.get("archives_categories", {})
         for service, r in self.e.get("rapports_bord", {}).items():
-            self._label(l, service.capitalize(), True)
+            self._label(l, cats.get(service, service.capitalize()), True)
             self._label(l, r["rapport"])
             if r["source"]:
                 self._label(l, f"Source : {r['source']} · reçu à {r['date']:.0f} s · {r['statut']}")
             self._bouton(l, "Convoquer le service", lambda service=service: self.agir({"type":"homme", "action":"rapport", "service":service}))
-        self._label(l, "Les autres comptes rendus restent dans le journal inférieur.")
+            self._bouton(l, "Historique — " + cats.get(service, service), lambda service=service: self._demande_piece(service=service))
+        v = self.e.get("archives")
+        if not v:
+            self._bouton(l, "Consulter les pièces reçues", self._demande_piece)
+            return
+        self._label(l, "Dossier de commandement", True)
+        def choisir(**plus):
+            self._demande_piece(**({"service": v["service"], "page": v["page"], "a": v["a"], "b": v["b"]} | plus))
+        liste = QComboBox()
+        liste.setAccessibleName("Dossier à consulter")
+        for service, titre in cats.items():
+            liste.addItem(titre, service)
+        liste.setCurrentIndex(liste.findData(v["service"]))
+        liste.activated.connect(lambda i: self._demande_piece(service=liste.itemData(i)))
+        l.addWidget(liste)
+        self._rang(l, [("Actualiser", choisir), ("Fermer", lambda: self._demande_piece(action="fermer"))])
+        statut = "Dossier institutionnel du renseignement." if v["institutionnel"] else "Pièces reçues par ce capitaine."
+        self._label(l, f"{statut} {v['total']} pièce(s) · page {v['page']}/{v['pages']}. État du dernier affichage.")
+        self._bouton(l, "Plus récentes", lambda: choisir(page=v["page"] - 1), v["page"] > 1)
+        self._bouton(l, "Plus anciennes", lambda: choisir(page=v["page"] + 1), v["page"] < v["pages"])
+        for p in v["pieces"]:
+            self._label(l, f"Pièce {p['id']} · {p['source']} · {p['date']}")
+            self._label(l, p["resume"])
+            self._bouton(l, f"Lire la pièce {p['id']}", lambda p=p: choisir(a=p["id"], b=None))
+            if v["comparer"] and v["a"] is not None and v["a"] != p["id"]:
+                self._bouton(l, f"Comparer {v['a']} et {p['id']}", lambda p=p: choisir(b=p["id"]))
+        if not v["pieces"]:
+            self._label(l, "Aucune pièce reçue dans ce dossier.")
+        if v["a"] is not None:
+            self._label(l, f"Pièce {v['a']} · {v['selection']['source']} · {v['selection']['date']}" if v["b"] is None
+                        else f"Confrontation des pièces {v['a']} et {v['b']}", True)
+            self._label(l, "Ces documents ne sont pas un accès à la vérité du monde.")
+            for texte in v["contenu"]:
+                self._label(l, texte)
+            if v["joindre"]:
+                self._bouton(l, "Demander un nouveau compte rendu à " + v["selection"]["source"], lambda: choisir(action="joindre"))
+            if v.get("message"):
+                self._label(l, v["message"])
 
     def _carte(self, l):
         c=self.e.get("carte",{})

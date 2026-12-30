@@ -41,3 +41,42 @@ class Consultation(unittest.TestCase):
         for args in [(0, None, None), (1, 2, 2), (1, None, 2)]:
             with self.assertRaises(ValueError):
                 TEM.vue_consultation(c, "machines", *args)
+
+
+class ControleurConsultation(unittest.TestCase):
+    def test_action_structuree_et_succession(self):
+        from vaisseau.jeu import Jeu
+        from chantier.vaisseau import Interdit
+        j = Jeu(graine="parole")
+        c = j.c
+        ancien = c.capitaine["nom"]
+        auteur = next(iter(c.equipage))
+        TEM.recevoir_document_prive(c, "confidences", auteur, "entretien", "SECRET RECU", auteur, "de vive voix")
+        req = {"type": "archives", "capitaine": ancien, "service": "confidences", "a": 1}
+        memo = deepcopy(c.vie[TEM.CLE])
+        e = j.agir(req)
+        self.assertIsNone(e["refus"])
+        self.assertIn("SECRET RECU", str(e["archives"]["contenu"]))
+        self.assertEqual(c.vie[TEM.CLE], memo)
+        j._ligne({"ligne": "archives confidences 1"})
+        c.succeder(auteur, "retraite")
+        with self.assertRaises(Interdit):
+            j._archives(req)
+        self.assertIsNone(j._archives_vue)
+        self.assertNotIn("SECRET RECU", str(j.console))
+
+    def test_demande_de_rapport_reutilise_le_circuit_et_ne_cree_pas_de_reponse(self):
+        from vaisseau.jeu import Jeu
+        from unittest.mock import patch
+        j = Jeu(graine="parole")
+        c = j.c
+        auteur = next(iter(c.equipage))
+        TEM.recevoir_rapport(c, "machines", {"capitaine": c.capitaine["nom"], "auteur": auteur,
+            "date": HOR.instant(c), "canal": "de vive voix", "observations": [], "mesures": {}})
+        req = {"type": "archives", "capitaine": c.capitaine["nom"], "service": "machines", "a": 1, "action": "joindre"}
+        memo = TEM.rapports_recus(c, "machines")
+        with patch("chantier.cameras.demander_rapport", return_value=(auteur, "messager", 5)) as demande:
+            j._archives(req)
+        demande.assert_called_once_with(c, "machines", auteur)
+        self.assertIn("reste à recevoir", j._archives_vue["message"])
+        self.assertEqual(TEM.rapports_recus(c, "machines"), memo)

@@ -116,6 +116,8 @@ class Jeu:
         self.entrees, self.sorties = Queue(), Queue()
         self.fil = self.b = self.a = self.erreur = None
         self.console = [C.PROLOGUE] if neuf and not existe else []
+        self._console_capitaine = self.c.capitaine["nom"]
+        self._archives_vue = None
         self.evenements = []
         self.missile = None                       # le missile sur la table à dessin, voir missiles.py
         self.plan, self.dessin = None, False      # le drone sur la table à dessin, et si l'écran est ouvert
@@ -157,7 +159,16 @@ class Jeu:
         self.entrees.put(ligne)
         self._attendre()
 
+    def _verifier_destinataire(self):
+        # La console et le dossier ouvert sont des projections de session,
+        # pas des souvenirs automatiquement transmis à un successeur.
+        if self._console_capitaine != self.c.capitaine["nom"]:
+            self.console = []
+            self._archives_vue = None
+            self._console_capitaine = self.c.capitaine["nom"]
+
     def _ecrire(self, texte):
+        self._verifier_destinataire()
         if str(texte).strip():
             self.console = [*self.console, str(texte).strip("\n")][-CONSOLE:]
             CAM.recevoir_notice(self.c, texte, "Échange avec le commandement", "dialogue")
@@ -167,7 +178,7 @@ class Jeu:
         """Une demande de la page ; renvoie l'état. Une demande refusée ne change rien."""
         self.evenements, refus = [], None
         try:
-            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement, "atelier": self._atelier, "missile": self._missile, "carte": self._carte, "alentours": self._alentours, "depasser": self._depasser, "partie": self._partie, "quai": self._quai, "camera": self._camera, "radio": self._radio, "commander": self._commander}
+            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement, "atelier": self._atelier, "missile": self._missile, "carte": self._carte, "alentours": self._alentours, "depasser": self._depasser, "partie": self._partie, "quai": self._quai, "camera": self._camera, "radio": self._radio, "commander": self._commander, "archives": self._archives}
             if not isinstance(d, dict) or d.get("type") not in actions:
                 raise Interdit("Demande inconnue.")
             if self.accueil and d.get("type") != "partie":
@@ -178,6 +189,31 @@ class Jeu:
         except (KeyError, TypeError, ValueError, AttributeError):
             refus = "Demande illisible."
         return self.etat(d.get("plan") if isinstance(d, dict) else None, refus)
+
+    def _archives(self, d):
+        """Consultation structurée ; seule la demande de rapport donne un ordre."""
+        from chantier import temoignages as TEM
+        self._verifier_destinataire()
+        if d.get("capitaine") != self.c.capitaine["nom"]:
+            raise Interdit("Le destinataire a changé. Ouvrez votre propre dossier.")
+        action = d.get("action", "lire")
+        if action == "fermer":
+            self._archives_vue = None
+            return
+        if action not in ("lire", "joindre"):
+            raise Interdit("Action de dossier inconnue.")
+        try:
+            vue = TEM.vue_consultation(self.c, d.get("service", "machines"),
+                                       d.get("page", 1), d.get("a"), d.get("b"))
+            if action == "joindre":
+                self._au_calme()
+                if not vue["joindre"]:
+                    raise Interdit("Cet auteur ne peut pas être convoqué depuis cette pièce.")
+                nom, moyen, delai = TEM.joindre_auteur(self.c, vue["service"], vue["a"])
+                vue["message"] = f"Nouveau compte rendu demandé à {nom} par {moyen}. Le rapport reste à recevoir."
+        except ValueError as e:
+            raise Interdit(str(e)) from None
+        self._archives_vue = vue
 
     def _au_calme(self):
         if self.fil:
@@ -273,6 +309,7 @@ class Jeu:
             self.evenements = [{"type": "bataille", "texte": "Un officier attend votre accord.", "qui": None, "case": None, "pause": True}]
 
     def _ligne(self, d):
+        self._verifier_destinataire()
         ligne = str(d["ligne"])[:300]
         mots = ligne.strip().lower().split()
         if mots[:1] == ["etat"] and not self.fil:
@@ -693,6 +730,7 @@ class Jeu:
     # --- Ce que la page montre ------------------------------------------------------------------------
     def etat(self, connu=None, refus=None):
         """connu : empreinte du plan que la page a déjà ; il n'est renvoyé que s'il a changé."""
+        self._verifier_destinataire()
         if self.accueil:
             return {"refus": refus, "accueil": True, "mode": "accueil", "scenarios": scenarios.liste(), "graine": self.c.graine, "version": "playtest", "console": [], "evenements": []}
         r = {"refus": refus, "evenements": self.evenements, "console": self.console, "mode": "bataille" if self.b else "scene" if self.a and self.fil else "bord"}
@@ -727,6 +765,7 @@ class Jeu:
                 "dechets": B.kilos(self.c), "place": round(b["place"] * 1000)}
 
     def _bord(self):
+        from chantier import temoignages as TEM
         c, q = self.c, self.c.vie["quarts"]
         plan = Q.Plan(c)
         voyage, m, e = q["voyage"], c.mission, c.etape() if c.mission else None
@@ -740,6 +779,7 @@ class Jeu:
              "bord3d": B3.vue(c, {n for n, vu_g in vu["gens"].items() if vu_g is None or n == c.capitaine["nom"]},
                               {tuple(p) for case in (*vu["cases"], *vu["formes"]) if (p := B3.case_volume(c, case)) is not None}),
              "rapports_bord": {s: CAM.rapport_bord(c, s) for s in CAM.SERVICES_RAPPORTS},
+             "archives_categories": TEM.CATEGORIES, "archives": self._archives_vue,
              "journal": [f"{r['source']} · {r['date']:.0f} s : {r['texte']}" for r in CAM.journal_recu(c)[-40:]], "choix": espace.choix()}
         if m:
             r["mission"] = {"titre": m["contenu"]["titre"], "de": m["contenu"]["de"], "vers": m["contenu"]["vers"], "jours": m["jours"], "duree": m["duree"], "ordre": m["contenu"].get("ordre", ""),
