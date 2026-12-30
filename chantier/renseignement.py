@@ -541,19 +541,55 @@ def mois(c):
     return r
 
 
+def _divergences(n, origines):
+    """Références des affirmations incompatibles au même mois déclaré.
+
+    Même auteur ou plusieurs auteurs : une divergence n'identifie jamais
+    l'erreur, encore moins un mensonge. Une absence de données n'est pas
+    une preuve négative ; les états présents du monde sont hors sujet.
+    """
+    return sorted(d["reference"] for d in origines
+                  if d["reference"] != n["id"]
+                  and (d["donnees"]["sujet"], d["donnees"]["cle"], d["donnees"]["mois"])
+                  == (n["sujet"], n["cle"], n["mois"])
+                  and d["donnees"]["valeur"] != n["valeur"])
+
+
 def _relire(c):
-    """L'officier de renseignement compare les notes entre elles. Il trouve une partie des faux, et se trompe parfois."""
-    talent, r, s = c.talent("renseignement"), [], c.societe
+    """L'officier recoupe les affirmations réellement au dossier.
+
+    L'aptitude détermine si la divergence est remarquée, pas l'accès à
+    une vérité cachée. Un nouveau document peut motiver une nouvelle
+    relecture, sans répétition gratuite d'un même tirage.
+    """
+    talent, r = c.talent("renseignement"), []
     if not talent:
         return r
-    for n in [n for n in notes(c) if not n["relue"] and n["juge"] is None and n["source"] != BORD][:3]:
+    origines = _origines_archive(c)
+    travail = 0
+    for n in _lire(c)["notes"]:
+        if n["juge"] is not None or n["source"] == BORD:
+            continue
+        refs = _divergences(n, origines)
+        nouvelles = [k for k in refs if k not in n.get("relecture_refs", ())]
+        if not nouvelles:
+            continue
         _reprendre_note(c, n)
+        deja = n.get("relecture_refs", [])
+        tirage = H.tirage(c.graine, "relire", n["id"], *nouvelles) if deja else H.tirage(c.graine, "relire", n["id"])
         n["relue"] = True
-        faux = n["valeur"] != W.verite(s, c.monde, n["sujet"], n["cle"])
-        if H.tirage(c.graine, "relire", n["id"]) % 100 < (75 * talent if faux else 8 * (1 - talent)):
+        n["relecture_refs"] = sorted(set([*deja, *nouvelles]))
+        remarque = tirage % 100 < 75 * talent
+        if remarque:
             n["doute"] = True
-            r.append(f"{c.postes['renseignement']} doute d'une note de {nom_source(c, n['source'])} : {W.dire(s, n['sujet'], n['cle'], n['valeur'])}.")
-        _archiver(c, n, "relecture", {"officier": c.postes.get("renseignement"), "doute": n["doute"]})
+            autres = ", ".join(str(k) for k in nouvelles)
+            r.append(f"{c.postes['renseignement']} signale une divergence entre la note {n['id']} et les notes {autres}. Aucun auteur n'est confondu.")
+        _archiver(c, n, "relecture", {"officier": c.postes.get("renseignement"),
+                                     "documents": nouvelles, "divergence_remarquee": remarque,
+                                     "doute": n["doute"]})
+        travail += 1
+        if travail >= 3:
+            break
     return r
 
 
