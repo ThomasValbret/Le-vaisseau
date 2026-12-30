@@ -96,7 +96,7 @@ def archives(c, service, numero=None):
     Un numéro désigne une version parmi les seuls documents du capitaine.
     Les observations et mesures sont des traces rapportées, pas des diagnostics.
     """
-    if service in ("depeches", "confidences"):
+    if service in ("depeches", "confidences", "inspections"):
         return lire_documents_prives(c, service, numero)
     if service == "journal":
         r = notices_recues(c)
@@ -118,6 +118,9 @@ def archives(c, service, numero=None):
     for o in x.get("observations", ()):
         lignes.append(f"{o['case']} · {o['date']} s : feu {'oui' if o['feu'] else 'non'}, "
                       f"dégradation visible {'oui' if o['degrade'] else 'non'}")
+    for document in x.get("inspections", ()):
+        d = document["donnees"]
+        lignes.append(f"Inspection · {d['case']} · {document['date']} s · {d['source']} : {d['texte']}")
     m = x.get("mesures") or {}
     if "vitesse_kms" in m:
         lignes.append(f"{m['date']} s · instrument {m['instrument']} : {m['vitesse_kms']:.2f} km/s")

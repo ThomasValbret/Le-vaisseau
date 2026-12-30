@@ -424,6 +424,10 @@ def transmettre_rapport(c, nom, service):
                "canal": "de vive voix", "observations": donnees}
     rapport["mesures"] = deepcopy(c.vie.get("mesures_bord", {}).get(nom, {}).get(service, {}))
     from . import temoignages as TEM
+    if service in ("machines", "securite"):
+        inspections = TEM.inspections_connues(c, nom)
+        if inspections:
+            rapport["inspections"] = inspections
     TEM.recevoir_rapport(c, service, rapport)
     c.vie.setdefault("rapports_bord", {})[service] = rapport
     texte = f"{nom} vous remet son compte rendu : {len(donnees)} emplacements observés, pas une inspection exhaustive du bord."
@@ -449,10 +453,15 @@ def rapport_bord(c, service):
     observations = r["observations"]
     feux = sum(o["feu"] for o in observations)
     abimes = sum(o["degrade"] for o in observations)
-    return {"rapport": f"{len(observations)} emplacements observés : {feux} feu(x), {abimes} élément(s) visiblement dégradé(s). "
-                       "Le reste du bord n'est pas certifié.", "source": r["auteur"], "date": r["date"],
+    inspections = deepcopy(r.get("inspections", ()))
+    texte = (f"{len(observations)} emplacements observés : {feux} feu(x), {abimes} élément(s) visiblement dégradé(s). "
+             "Le reste du bord n'est pas certifié.")
+    if inspections:
+        texte += f" {len(inspections)} constat(s) d'inspection daté(s) dans les archives."
+    return {"rapport": texte, "source": r["auteur"], "date": r["date"],
             "statut": "rapporté" if HOR.instant(c) == r["date"] else "daté",
-            "observations": deepcopy(observations)}
+            "observations": deepcopy(observations),
+            **({"inspections": inspections} if inspections else {})}
 
 
 # --- Documents reçus et projections publiques -------------------------------------------------
