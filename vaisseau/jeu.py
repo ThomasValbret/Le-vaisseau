@@ -294,9 +294,11 @@ class Jeu:
             if len(mots) == 1:
                 self.console = ["archives journal [page] — notices reçues",
                                 "archives SERVICE [version] — rapports reçus",
+                                "archives depeches [N] — actes et recoupements reçus",
+                                "archives confidences [N] — entretiens privés reçus",
                                 "Services : " + ", ".join(CAM.SERVICES_RAPPORTS)]
                 return
-            if len(mots) > 3 or mots[1] not in ("journal", *CAM.SERVICES_RAPPORTS):
+            if len(mots) > 3 or mots[1] not in ("journal", "depeches", "confidences", *CAM.SERVICES_RAPPORTS):
                 raise Interdit("Tapez archives pour les formes de consultation.")
             try:
                 self.console = TEM.archives(self.c, mots[1], int(mots[2]) if len(mots) == 3 else None)

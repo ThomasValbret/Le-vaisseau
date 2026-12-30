@@ -51,5 +51,19 @@ class Confidences(unittest.TestCase):
         self.assertEqual(TEM.documents_prives(c, "confidences"), [])
 
 
+    def test_terminal_consulte_seulement_les_documents_recus(self):
+        j = Jeu(graine="parole")
+        c = j.c
+        nom = next(iter(c.equipage))
+        texte = PE.decouvrir(c, nom, "religion")
+        TEM.fait(c, "depeches", "d-test", "secret", {"texte": "NE PAS MONTRER"})
+        avant = deepcopy(c.vie)
+        j._ligne({"ligne": "archives confidences 1"})
+        self.assertIn(texte, str(j.console))
+        j._ligne({"ligne": "archives depeches"})
+        self.assertNotIn("NE PAS MONTRER", str(j.console))
+        self.assertEqual(c.vie, avant)
+
+
 if __name__ == "__main__":
     unittest.main()
