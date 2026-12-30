@@ -43,7 +43,10 @@ def commettre(c, sorte, gravite, texte, envers=None, complice=None, temoins=None
     pour ceux qui étaient forcément là. preuve : de 0 à 100, ce qui reste d'écrit. fait : le mensonge du monde que cette faute recouvre."""
     f = {"id": numero(c), "sorte": sorte, "gravite": max(1, min(100, round(gravite))), "texte": texte, "jour": c.jour, "lieu": c.lieu, "qui": c.capitaine["nom"], "envers": envers, "complice": complice,
          "temoins": _temoins(c) if temoins is None else [n for n in temoins if n in c.equipage], "preuve": max(0, min(100, preuve)), "fait": fait, "sue": None, "par": None, "peine": None}
-    etat(c)["fautes"] = [*etat(c)["fautes"], f][-GARDEES:]
+    anciennes = etat(c)["fautes"]
+    for sortie in anciennes[:max(0, len(anciennes) + 1 - GARDEES)]:
+        TEM.reprendre_faute(c, sortie)
+    etat(c)["fautes"] = [*anciennes, f][-GARDEES:]
     TEM.archiver_faute(c, f, "commission")
     return f
 
