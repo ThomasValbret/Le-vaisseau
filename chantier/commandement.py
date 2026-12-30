@@ -417,6 +417,7 @@ CARRIÈRE  grades                              votre grade, le suivant, et ce qu
           vivier | engager N [POSTE] [credits] | renvoyer NOM
           domaines                            qui relaie vos ordres, et ce qu'on y gagne
           convoquer NOM | ecouter NOM         parler seul à seul, ou l'envoyer au médecin
+          confidences [N]                    les confidences reçues par ce capitaine
           entrainer QUOI NOM [NOM…] | entrainements
           manquements | punir NOM PEINE       blame, corvee, retenue, arrets ou retrograder
           masque | excuse MOTIF               mentir à l'ONU quand on est corsaire en secret"""
@@ -490,7 +491,20 @@ def commande(c, cmd, args):
         renvoyer(c, reste())
         return c.journal[-1][1]
     if cmd == "convoquer":
-        return PE.convoquer(c, reste())
+        nom = reste()
+        if "quarts" in c.vie:
+            from . import quarts as Q
+            n, moyen, delai = Q.ordonner(c, nom, {"quoi": "parler", "cible": c.capitaine["nom"]})
+            return f"Entretien demandé à {n} par {moyen}. L'entretien reste à tenir."
+        return PE.convoquer(c, nom)
+    if cmd == "confidences":
+        from . import temoignages as TEM
+        if len(args) > 1 or args and not args[0].isdigit():
+            raise Interdit("Exemple : confidences 2.")
+        try:
+            return "\n".join(TEM.lire_documents_prives(c, "confidences", int(args[0]) if args else None))
+        except ValueError as e:
+            raise Interdit(str(e)) from None
     if cmd == "ecouter":
         return ecouter(c, reste())
     if cmd == "entrainements":

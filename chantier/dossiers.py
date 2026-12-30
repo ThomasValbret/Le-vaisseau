@@ -76,7 +76,7 @@ def dossier(c, nom=""):
     fiche, origine = PE.de(c, nom, p), H.origine(c.monde, nom)
     s = p.get("service", {"depuis": 1, "missions": 0, "eclats": 0, "blessures": 0})
     return {"nom": nom, "age": c.age(p), "origine": origine, "grade": p["grade"], "specialite": p["specialite"], "postes": [C.POSTES[k]["nom"] for k, x in c.postes.items() if x == nom],
-            "diplomes": formations(c, nom, p), "appreciation": PE.appreciation(fiche), "decouvert": [{k: d[k] for k in ("sujet", "texte", "par", "jour")} for d in fiche["decouvert"]],
+            "diplomes": formations(c, nom, p), "appreciation": PE.appreciation(fiche), "decouvert": [{k: d[k] for k in ("sujet", "texte", "par", "jour")} for d in PE.decouvertes(c, fiche)],
             "service": {"jours": c.jour - s["depuis"], **{k: s[k] for k in ("missions", "eclats", "blessures")}},
             "au_repos": INF.malade(c, nom) if "quarts" in c.vie else p.get("repos", 0) > c.jour, "avis": avis(c, nom)}
 

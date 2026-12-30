@@ -280,13 +280,35 @@ def reste_a_decouvrir(fiche):
     return [s for s in SUJETS if s not in sus or s == "traits" and _phrase(fiche, s)]
 
 
+def decouvertes(c, fiche):
+    """Découvertes institutionnelles et confidences reçues par ce capitaine.
+
+    Une ancienne fiche sans destinataire conserve son statut historique ;
+    on ne peut pas attribuer rétrospectivement ses entrées à une personne.
+    """
+    nom = c.capitaine["nom"]
+    return [d for d in fiche["decouvert"] if d.get("destinataire", nom) == nom]
+
+
+def _fiche_connue(c, fiche):
+    return {**fiche, "decouvert": decouvertes(c, fiche)}
+
+
 def decouvrir(c, nom, sujet, par="vous"):
     """Une chose de plus au dossier. Rend la phrase, ou None s'il n'y a rien de neuf."""
     f = de(c, nom)
-    if sujet not in SUJETS or sujet not in reste_a_decouvrir(f):
+    prive = par == "vous" and sujet not in ("sante", "constitution")
+    connu = _fiche_connue(c, f) if prive else f
+    if sujet not in SUJETS or sujet not in reste_a_decouvrir(connu):
         return None
-    cle, texte = _phrase(f, sujet)
-    f["decouvert"].append({"sujet": sujet, "cle": cle, "texte": texte, "par": par, "jour": c.jour})
+    cle, texte = _phrase(connu, sujet)
+    d = {"sujet": sujet, "cle": cle, "texte": texte, "par": par, "jour": c.jour}
+    if prive:
+        from . import temoignages as TEM
+        d["destinataire"] = c.capitaine["nom"]
+        TEM.recevoir_document_prive(c, "confidences", nom, "entretien",
+                                   texte, nom, "entretien individuel")
+    f["decouvert"].append(d)
     return texte
 
 
@@ -303,7 +325,7 @@ def convoquer(c, nom):
         return dit
     n = _t(c, nom, "convocation", c.jour)
     chance = 25 + 40 * aptitude(c, "charisme", c.capitaine["nom"]) + f["confiance"] / 25 - 30 * ("felon" in f["traits"])
-    sujets = reste_a_decouvrir(f)
+    sujets = reste_a_decouvrir(_fiche_connue(c, f))
     if not sujets:
         return f"{nom} n'a plus rien à vous apprendre. Vous parlez d'autre chose."
     if n % 100 >= chance:
