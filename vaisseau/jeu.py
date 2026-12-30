@@ -291,6 +291,23 @@ class Jeu:
             return
         if mots[:1] == ["archives"]:
             from chantier import temoignages as TEM
+            if mots[1:2] == ["confronter"]:
+                if len(mots) != 5 or mots[2] not in CAM.SERVICES_RAPPORTS:
+                    raise Interdit("Exemple : archives confronter machines 1 2.")
+                try:
+                    self.console = TEM.confronter_rapports(self.c, mots[2], int(mots[3]), int(mots[4]))
+                except ValueError as e:
+                    raise Interdit(str(e)) from None
+                return
+            if mots[1:2] == ["joindre"]:
+                if len(mots) != 4 or mots[2] not in CAM.SERVICES_RAPPORTS or not mots[3].isdigit():
+                    raise Interdit("Exemple : archives joindre machines 1.")
+                try:
+                    n, moyen, delai = TEM.joindre_auteur(self.c, mots[2], int(mots[3]))
+                except ValueError as e:
+                    raise Interdit(str(e)) from None
+                self.console = [f"Nouveau rapport demandé à {n} par {moyen}. L'entretien reste à tenir."]
+                return
             if len(mots) == 1:
                 self.console = ["archives journal [page] — notices reçues",
                                 "archives SERVICE [version] — rapports reçus",
@@ -298,9 +315,12 @@ class Jeu:
                                 "archives confidences [N] — entretiens privés reçus",
                                 "archives inspections [N] — vos propres constats",
                                 "archives occasions [N] — réponses aux propositions",
+                                "archives avis_second [N] — appréciations reçues",
+                                "archives confronter SERVICE N M — comparer deux rapports",
+                                "archives joindre SERVICE N — redemander un rapport à son auteur",
                                 "Services : " + ", ".join(CAM.SERVICES_RAPPORTS)]
                 return
-            if len(mots) > 3 or mots[1] not in ("journal", "depeches", "confidences", "inspections", "occasions", *CAM.SERVICES_RAPPORTS):
+            if len(mots) > 3 or mots[1] not in ("journal", "depeches", "confidences", "inspections", "occasions", "avis_second", *CAM.SERVICES_RAPPORTS):
                 raise Interdit("Tapez archives pour les formes de consultation.")
             try:
                 self.console = TEM.archives(self.c, mots[1], int(mots[2]) if len(mots) == 3 else None)

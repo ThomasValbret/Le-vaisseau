@@ -208,3 +208,58 @@ def relever_faits_monde(c):
     for n in c.monde.get("faits", ()):
         if anciens.get(n["id"]) != n:
             fait(c, "monde", n["id"], "etat_releve", n)
+
+
+def _rapport_recu(c, service, numero):
+    versions = rapports_recus(c, service)
+    if not 1 <= numero <= len(versions):
+        raise ValueError("Aucun rapport reçu ne porte ce numéro.")
+    return versions[numero - 1]
+
+
+def confronter_rapports(c, service, a, b):
+    """Comparer les observations de deux documents reçus sur la même case et date.
+
+    Une différence entre deux dates n'est pas une contradiction ; une même
+    source répétée ne devient pas un second témoin. Aucun état réel consulté.
+    """
+    if a == b:
+        raise ValueError("Choisissez deux rapports différents.")
+    x, y = (_rapport_recu(c, service, n) for n in (a, b))
+    lignes = [f"Rapport {n} · {d['auteur']} · reçu à {d['date']} s" for n, d in ((a, x), (b, y))]
+    if x["auteur"] == y["auteur"]:
+        lignes.append("Même auteur : deux versions, pas deux témoins indépendants.")
+    comparable = False
+    ox = {(tuple(o["case"]), o["date"]): o for o in x.get("observations", ())}
+    oy = {(tuple(o["case"]), o["date"]): o for o in y.get("observations", ())}
+    for case, date in sorted(ox.keys() & oy.keys()):
+        comparable = True
+        u, v = ox[(case, date)], oy[(case, date)]
+        for champ, label in (("feu", "feu observé"), ("degrade", "dégradation visible")):
+            if u[champ] != v[champ]:
+                lignes.append(f"{case} à {date} s : divergence ({label}, {u[champ]} / {v[champ]}).")
+    if comparable and not any(" : divergence (" in l for l in lignes):
+        lignes.append("Observations comparables sans divergence sur les états visibles.")
+    mx, my = x.get("mesures") or {}, y.get("mesures") or {}
+    if service == "navigation" and "vitesse_kms" in mx and "vitesse_kms" in my and mx.get("date") == my.get("date"):
+        comparable = True
+        u, v = mx["vitesse_kms"], my["vitesse_kms"]
+        # Comparer la précision affichée, pas le bruit du calcul flottant.
+        a_lu, b_lu = f"{u:.2f}", f"{v:.2f}"
+        lignes.append(f"Vitesse à {mx['date']} s : {a_lu} / {b_lu} km/s ; "
+                      + ("concordance à la précision affichée." if a_lu == b_lu else "divergence à la précision affichée."))
+    if not comparable:
+        lignes.append("Aucune observation de même objet à la même date ; pas de contradiction établie.")
+    lignes.append("Les documents ne désignent pas lequel dit vrai. Un nouvel entretien peut apporter un autre rapport.")
+    return lignes
+
+
+def joindre_auteur(c, service, numero):
+    """Demander un nouveau rapport au témoin identifié, par le circuit existant."""
+    r = _rapport_recu(c, service, numero)
+    from . import cameras as CAM
+    from .vaisseau import Interdit
+    nom = r["auteur"]
+    if nom not in c.equipage:
+        raise Interdit("Cet auteur ne fait plus partie de l'équipage.")
+    return CAM.demander_rapport(c, service, nom)

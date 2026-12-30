@@ -779,7 +779,49 @@ def ecran(c):
         lignes.append("EN PLACE : " + " ; ".join(f"{a['nom']}, {a['ou']}" + (" (en danger)" if a["danger"] else "") for a in v["agents"]))
     if v["sources"]:
         lignes.append("SOURCES ÉPROUVÉES : " + " ; ".join(f"{x['nom']} [{x['lettre']}], {x['juste']} fois juste, {x['faux']} fois faux" for x in v["sources"]))
-    return "\n".join([*lignes, "renseignement acheter N | vendre N A | verifier N (une mission du port) | archives [N]"])
+    return "\n".join([*lignes, "renseignement acheter N | vendre N A | verifier N (une mission du port) | archives [N] | confronter N M"])
+
+
+def _origines_archive(c):
+    """Les affirmations reçues, avec repli sur les seules anciennes notes encore disponibles."""
+    docs = TEM.documents(c, "renseignement", DOSSIER_ARCHIVE)
+    origine = [d for d in docs if d["nature"] in ("versement", "reprise_ancienne")]
+    connus = {d["reference"] for d in origine}
+    for n in _lire(c)["notes"]:
+        if n["id"] not in connus:
+            origine.append({"reference": n["id"], "date": None, "nature": "reprise_ancienne",
+                            "donnees": _contenu_archive(c, n)})
+    return sorted(origine, key=lambda d: d["reference"])
+
+
+def confronter(c, a, b):
+    """Comparer les affirmations déjà reçues, jamais les faits privés du monde."""
+    if a == b:
+        raise Interdit("Choisissez deux documents différents.")
+    docs = {d["reference"]: d for d in _origines_archive(c)}
+    if a not in docs or b not in docs:
+        raise Interdit("Une des notes n'a pas été reçue au dossier.")
+    x, y = (docs[k]["donnees"] for k in (a, b))
+    lignes = [f"Note {k} · {d['source_lue']} · mois déclaré {d['mois']} : "
+              + (d["texte"] or f"{d['sujet']} {d['cle']} : {d['valeur']}")
+              + f" [précision {d['precision']}]"
+              for k, d in ((a, x), (b, y))]
+    if (x["sujet"], x["cle"]) != (y["sujet"], y["cle"]):
+        lignes.append("Objets distincts : ces affirmations ne se comparent pas.")
+    elif x["mois"] != y["mois"]:
+        lignes.append("Dates déclarées différentes : une évolution est possible, pas de contradiction établie.")
+    elif x["valeur"] == y["valeur"]:
+        lignes.append("Affirmations concordantes à la date déclarée.")
+    else:
+        lignes.append("Affirmations divergentes sur le même objet et au même mois déclaré.")
+    if x["source"] == y["source"]:
+        lignes.append("Même source : deux versions, pas deux confirmations indépendantes.")
+    for d in TEM.documents(c, "renseignement", DOSSIER_ARCHIVE):
+        if d["reference"] in (a, b) and d["nature"] == "constat_sur_place":
+            constat = d["donnees"]
+            lignes.append(f"Constat reçu sur place · mois {constat['mois']} : {constat['texte']}.")
+    lignes.append("Ni la vérité passée ni l'intention d'un auteur ne sont établies par cette comparaison.")
+    return "\n".join(lignes)
 
 
 def archives(c, numero=None):
@@ -790,13 +832,7 @@ def archives(c, numero=None):
     Les anciennes évaluations ne sont pas recalculées.
     """
     docs = TEM.documents(c, "renseignement", DOSSIER_ARCHIVE)
-    origine = [d for d in docs if d["nature"] in ("versement", "reprise_ancienne")]
-    connus = {d["reference"] for d in origine}
-    for n in _lire(c)["notes"]:
-        if n["id"] not in connus:
-            origine.append({"reference": n["id"], "date": None, "nature": "reprise_ancienne",
-                            "donnees": _contenu_archive(c, n)})
-    origine.sort(key=lambda d: d["reference"])
+    origine = _origines_archive(c)
     if numero is not None:
         origine = [d for d in origine if d["reference"] == numero]
         if not origine:
@@ -822,6 +858,10 @@ def commande(c, cmd, args):
     if not args:
         return ecran(c)
     faire, n = args[0].lower(), args[1:]
+    if faire == "confronter":
+        if len(n) != 2 or not all(x.isdigit() for x in n):
+            raise Interdit("Exemple : renseignement confronter 2 3.")
+        return confronter(c, *map(int, n))
     if faire == "archives":
         if len(n) > 1 or n and not n[0].isdigit():
             raise Interdit("Exemple : renseignement archives 14.")
