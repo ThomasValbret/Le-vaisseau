@@ -929,7 +929,59 @@ class Combat3D(Bataille):
         if note and self._a.apercu:
             self._noter(f"{self._avec('Le', self._a)} se dédouble : {note['lot']['nombre'] + 1} échos pareils.")
 
+    def _pistes_salves_bord(self):
+        """Acquisitions de la veille existante, sans vitesse inventée.
+
+        La règle de visibilité des salves reste celle du jeu historique.
+        La position vraie entre dans la mesure, pas dans la décision de tir.
+        """
+        c = self.carriere.c
+        t = H.instant_du_pas(c)
+        depart = RS.etat_cible(c, 'bord', t)
+        if not depart:
+            return []
+        r = []
+        for s in self.salves:
+            f = getattr(s, 'fiche', None)
+            if s.camp != 'ennemi' or not f or f.get('terminal') or not self.vue(s) or not s.objets:
+                continue
+            if f['instant'] != t:
+                continue
+            PS.relever(c, 'bord', s.id, f['p'], norme(sub(f['p'], depart[0])),
+                       min(1000, self.mesures()['niveau'] * self.pointage // 3), 'veille des salves')
+            piste = PS.estimer(c, 'bord', s.id)
+            if piste and piste['v'] is not None:
+                r.append((norme(sub(piste['p'], depart[0])) / 1000, s, piste))
+        return sorted(r, key=lambda x: (x[0], x[1].id))
+
+    def _defendre(self):
+        if self._id_monde(self.bord):
+            self._pistes_salves_bord()  # même si aucune monture n'est prête
+        return super()._defendre()
+
+    def _tirer_monture_defensive(self, x):
+        a = self.arme(x)
+        if not a['defense'] or self.surchauffe() or (self.posture == 'profil' and x['id'] % 2):
+            return
+        c = self.carriere.c
+        for d, s, piste in self._pistes_salves_bord():
+            if d >= min(3000, a['portee']):
+                continue
+            chance = a['defense'] * (500 + self.aisance('tir') // 2) // ECHELLE * self.pointage // ECHELLE
+            f = TD.preparer(c, 'bord', s.id, piste, a, nature_cible='salve',
+                            qualite_tir=self.aisance('defense') * self.pointage // ECHELLE,
+                            puissance=self._part('energie_tir') / ECHELLE,
+                            efficacite=chance, discrimination={1: 0, 2: 400, 3: 1000}[self.mesures()['niveau']],
+                            supports=self._supports_montures[x['id']])
+            if not f or not self._engager_monture(x, max(3, a['cadence'] // 3)):
+                return
+            TD.inscrire(c, f)
+            self._chaud = getattr(self, '_chaud', 0.) + a['chaleur'] * a['cadence'] / PAS / 3
+            return
+
     def _tirer_monture(self, x):
+        if x['emploi'] == 'defense' and self._id_monde(self.bord):
+            return self._tirer_monture_defensive(x)
         ident = self._id_monde(self._a)
         if not ident or x["emploi"] != "attaque":
             return super()._tirer_monture(x)
