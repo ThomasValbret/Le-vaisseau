@@ -103,6 +103,36 @@ class Desktop(unittest.TestCase):
         self.assertEqual(len(TEM.rapports_recus(c, "machines")), 2)
         self.assertEqual(gens[nom]["ordre"]["rapport"], "machines")
 
+    def test_repere_du_commandement_ouvre_les_pieces_reelles(self):
+        from PySide6.QtWidgets import QPushButton
+        from chantier import temoignages as TEM, horloge as HOR
+        self.f.nouvelle()
+        c = self.f.jeu.c
+        date = HOR.instant(c)
+        # Fixture de deux documents reçus qui diffèrent sur la même case
+        # à la même date. Le client ne consulte pas l'état réel du feu.
+        for nom, feu in zip(list(c.equipage)[:2], (False, True)):
+            TEM.recevoir_rapport(c, "machines", {
+                "capitaine": c.capitaine["nom"], "auteur": nom, "date": date,
+                "canal": "de vive voix", "mesures": {},
+                "observations": [{"case": [1, 2], "date": date,
+                                  "feu": feu, "degrade": False}]})
+        self.f.e = self.f.jeu.etat()
+        self.f.onglets.setCurrentIndex(self.f.ONGLETS.index("Commandement"))
+        self.f.afficher(force=True)
+        self.app.processEvents()
+        avant = TEM.rapports_recus(c, "machines")
+        boutons = self.f.scroll.widget().findChildren(QPushButton)
+        b = next(b for b in boutons if b.text() == "Comparer les pièces — Machines")
+        b.click()
+        self.app.processEvents()
+        self.assertIsNone(self.f.e.get("refus"))
+        self.assertEqual(self.f.onglets.currentIndex(), self.f.ONGLETS.index("Rapports"))
+        self.assertEqual((self.f.e["archives"]["a"], self.f.e["archives"]["b"]), (2, 1))
+        self.assertIn("divergence", str(self.f.e["archives"]["contenu"]))
+        self.assertEqual(TEM.rapports_recus(c, "machines"), avant)
+        self.assertEqual(HOR.instant(c), date)
+
     def test_repas_et_incendie(self):
         self.f.nouvelle("incendie")
         # Le feu n'est listé que s'il est vu ; l'alarme, elle, dit la pièce partout.

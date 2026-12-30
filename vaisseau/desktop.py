@@ -814,6 +814,7 @@ class Fenetre(QMainWindow):
         m = e.get("mission") or e.get("port", {}).get("attend", {})
         self._label(l, f"{m.get('titre', '')} — {m.get('ordre', '')}")
         self._label(l, "Pesanteur : " + texte(e.get("gravite")))
+        self._reperes_commandement(l)
         if e.get("bilan"):
             self._arbre(l, e["bilan"], "Bilan de commandement")
         if e.get("repas"):
@@ -1007,6 +1008,31 @@ class Fenetre(QMainWindow):
 
     def _monde(self, l):
         self._cmds(l, [(x.capitalize(),x) for x in ("monde","nouvelles","flux","carte","habitats","organisations","factions","trafic","personnalites","populations","politiques","depeches","ondes","evenements","recherche")])
+
+    def _ouvrir_repere(self, p, comparer=False):
+        self.onglets.setCurrentIndex(self.ONGLETS.index("Rapports"))
+        self._demande_piece(service=p["service"], a=p["a"], b=p["b"] if comparer else None)
+
+    def _reperes_commandement(self, l):
+        points = self.e.get("reperes_commandement", [])
+        self._label(l, "Informations à votre disposition", True)
+        if not points:
+            self._label(l, "Aucun compte rendu ou constat signalé ici. Cela ne certifie pas l'état du bord.")
+        for p in points:
+            self._label(l, p["titre"], True)
+            self._label(l, p["source"] + " · " + p["date"])
+            self._label(l, p["texte"])
+            if p.get("divergence"):
+                suite = f" ({p['nombre_divergences']} écarts au total)" if p["nombre_divergences"] > 1 else ""
+                self._label(l, "Rapprochement de vos pièces : " + p["divergence"] + suite
+                            + " — autre pièce : " + p["autre_source"] + ", " + p["autre_date"]
+                            + ". La cause n'est pas établie.")
+            self._bouton(l, "Lire la pièce — " + p["titre"], lambda p=p: self._ouvrir_repere(p))
+            if p["b"] is not None:
+                self._bouton(l, "Comparer les pièces — " + p["titre"],
+                             lambda p=p: self._ouvrir_repere(p, True))
+        self._bouton(l, "Rapports et demandes",
+                     lambda: self.onglets.setCurrentIndex(self.ONGLETS.index("Rapports")))
 
     def _demande_piece(self, **d):
         self.agir({"type": "archives", "capitaine": self.e.get("capitaine"), **d})

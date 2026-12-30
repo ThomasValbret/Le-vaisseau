@@ -145,6 +145,7 @@ function commandement() {
   r.push(el("h2", {textContent: `${e.capitaine}, ${e.grade || "capitaine"}`}), el("p", {textContent: `Vous commandez ${e.vaisseau}. ${m ? "La mission est en cours : vous en répondez jusqu'à l'arrivée." : "À quai, vous préparez le départ, le bâtiment et l'équipage."}`}));
   r.push(el("p", {textContent: m ? `${m.titre}. ${m.ordre || ""}` : `${p.attend.titre} vers ${p.attend.vers}. ${p.attend.ordre || ""}`}));
   if (e.gravite) r.push(el("p", {textContent: `Pesanteur du moment : ${e.gravite}.`}));
+  r.push(...reperesCommandement());
   if (e.bord3d) {
     const b = e.bord3d, gens = Object.keys(b.gens || {}).length;
     r.push(el("h3", {textContent: "Bord physique"}),
@@ -182,6 +183,27 @@ function ordreCommun() {   // la voix du capitaine à tout le bord, ou la voie d
     el("p", {className: "doux", textContent: commun.poste ? "Un officier choisit qui envoyer, et laisse dormir ceux qui ne sont pas de quart." : o.length ? "Tout le monde lâche son travail, même ceux qui dorment." : "Aucun officier à bord : vos ordres passent par les liaisons disponibles."})];
 }
 const demandePiece = (d = {}) => demander({type: "archives", capitaine: etat.capitaine, ...d});
+function ouvrirRepere(p, comparer = false) {
+  onglet = "rapports";
+  demandePiece({service: p.service, a: p.a, b: comparer ? p.b : null});
+}
+function reperesCommandement() {
+  const points = etat.reperes_commandement || [];
+  const lignes = [el("h3", {textContent: "Informations à votre disposition"})];
+  if (!points.length) lignes.push(el("p", {className: "doux", textContent: "Aucun compte rendu ou constat signalé ici. Cela ne certifie pas l'état du bord."}));
+  for (const p of points) {
+    lignes.push(el("div", {},
+      el("b", {textContent: p.titre}),
+      el("p", {className: "doux", textContent: p.source + " · " + p.date}),
+      el("p", {textContent: p.texte}),
+      p.divergence ? el("p", {textContent: "Rapprochement de vos pièces : " + p.divergence + (p.nombre_divergences > 1 ? ` (${p.nombre_divergences} écarts au total)` : "") + " — autre pièce : " + p.autre_source + ", " + p.autre_date + ". La cause n'est pas établie."}) : null,
+      el("div", {className: "ligne"},
+        bouton("Lire la pièce", () => ouvrirRepere(p)),
+        p.b != null ? bouton("Comparer les pièces", () => ouvrirRepere(p, true)) : null)));
+  }
+  lignes.push(bouton("Rapports et demandes", () => { onglet = "rapports"; afficher(); }));
+  return lignes;
+}
 function piecesRecues() {
   const v = etat.archives, cats = etat.archives_categories || {};
   if (!v) return [bouton("Consulter les pièces reçues", () => demandePiece())];
@@ -228,7 +250,7 @@ function afficherBord() {
   if (m && ["chantier", "flotte", "vivier"].includes(onglet)) onglet = "port";
   if (onglet === "chantier") maj("panneau", [onglet, e.chantier, e.credits, pose], panneauChantier);
   else if (onglet === "flotte") maj("panneau", [onglet, e.flotte, e.vitrine], panneauFlotte);
-  else if (onglet === "commandement") maj("panneau", [onglet, e.capitaine, e.grade, e.mission, e.port, e.repas, e.gravite, e.besoins, e.bilan, e.console.at(-1), e.officiers, e.objets.alarmes, commun, e.passerelle, e.bord3d], commandement);
+  else if (onglet === "commandement") maj("panneau", [onglet, e.capitaine, e.grade, e.mission, e.port, e.repas, e.gravite, e.besoins, e.bilan, e.console.at(-1), e.officiers, e.objets.alarmes, commun, e.passerelle, e.bord3d, e.reperes_commandement], commandement);
   else if (onglet === "equipage") maj("panneau", [onglet, choisi, e.infirmerie, e.besoins, e.gens.map(g => [g.nom, g.fait, g.postes, g.repos, g.vu, g.signes])], listeEquipage);
   else if (onglet === "dossier") { const g = personne(choisi); maj("panneau", [onglet, {...g, case: 0, trace: 0}, e.taches, e.elan.gens, {...e.passerelle, vivier: 0}], () => dossier(g)); }
   else if (onglet === "vivier") maj("panneau", [onglet, e.passerelle, e.credits, e.lieu], panneauVivier);

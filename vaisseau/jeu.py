@@ -780,6 +780,7 @@ class Jeu:
                               {tuple(p) for case in (*vu["cases"], *vu["formes"]) if (p := B3.case_volume(c, case)) is not None}),
              "rapports_bord": {s: CAM.rapport_bord(c, s) for s in CAM.SERVICES_RAPPORTS},
              "archives_categories": TEM.CATEGORIES, "archives": self._archives_vue,
+             "reperes_commandement": TEM.reperes_commandement(c),
              "journal": [f"{r['source']} · {r['date']:.0f} s : {r['texte']}" for r in CAM.journal_recu(c)[-40:]], "choix": espace.choix()}
         if m:
             r["mission"] = {"titre": m["contenu"]["titre"], "de": m["contenu"]["de"], "vers": m["contenu"]["vers"], "jours": m["jours"], "duree": m["duree"], "ordre": m["contenu"].get("ordre", ""),
