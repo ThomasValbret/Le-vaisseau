@@ -38,6 +38,9 @@ def sues(s, monde, coque):
     """Les technologies à bord : connues là où il est entretenu, à la date de son dernier passage au chantier.
 
     Une invention sert d'abord où elle est née, plus tard ailleurs. Un propriétaire peu porté sur la technique attend encore, et renonce au plus savant."""
+    forme = coque.get("forme_physique")
+    if forme and forme["refonte"] == coque["refonte"]:
+        return set(forme["savoirs"])
     t, port, quand = Q.axe(coque, "technique"), coque["chantier"], coque["refonte"] - s["debut"]
     haut, retard = 1 + t // 18, 1.6 - t / 100
     return {k for k, (mois, lieu) in monde.connues.items()
@@ -96,15 +99,38 @@ def _parois(coque, a, savoirs):
 
 
 # --- Le vaisseau entier ----------------------------------------------------------------------
-def dessiner(s, monde, coque):
-    """Le vaisseau, tuile par tuile, tel qu'il est aujourd'hui. Chaque appel rend un objet neuf, que l'on peut abîmer."""
-    savoirs = sues(s, monde, coque)
+def _plan(s, coque, savoirs):
+    """Plan nominal, jamais une observation publique ni un second état usé."""
+    forme = coque.get("forme_physique")
+    if forme and forme["refonte"] == coque["refonte"]:
+        return forme["plan"]
     cle = repr((s["graine"], coque["id"], coque["metier"], coque["taille"], coque["chantier"], coque["axes"], sorted(savoirs)))
     if cle not in _faits:
         _faits[cle] = F.batir(cahier(coque, savoirs), coque["nom"]).exporter()
         while len(_faits) > MEMOIRE:
             del _faits[next(iter(_faits))]
-    v = F.Vaisseau.importer(_faits[cle])
+    return _faits[cle]
+
+
+def materialiser(s, monde, coque):
+    """Fixe la géométrie de cette refonte lors d’une interaction réelle.
+
+    Usure et dommages restent dans les champs historiques de la même coque.
+    Les lectures de carte et de catalogue ne matérialisent rien.
+    """
+    from copy import deepcopy
+    forme = coque.get("forme_physique")
+    if not forme or forme["refonte"] != coque["refonte"]:
+        savoirs = sues(s, monde, coque)
+        coque["forme_physique"] = {"refonte": coque["refonte"], "savoirs": sorted(savoirs),
+                                  "plan": deepcopy(_plan(s, coque, savoirs))}
+    return dessiner(s, monde, coque)
+
+
+def dessiner(s, monde, coque):
+    """Reconstitue la coque usée ; une forme matérialisée ne change plus."""
+    from copy import deepcopy
+    v = F.Vaisseau.importer(deepcopy(_plan(s, coque, sues(s, monde, coque))))
     _vieillir(s, coque, v)
     return v
 
@@ -142,8 +168,9 @@ def rendre(s, monde, coque, mois, quoi, apres=None, etat=None, fin=None, type_="
     if apres is not None:
         avant = dessiner(s, monde, coque)
         coque["traces"] = {**coque.get("traces", {}), **traces(avant, apres)}
-        machines = [t["etat"] for _, t in apres.tuiles() if C.TUILES[t["type"]]["couche"] == "equipement"]
-        fut = [t["etat"] for _, t in avant.tuiles() if C.TUILES[t["type"]]["couche"] == "equipement"]
+        detail = bool(coque.get("forme_physique"))
+        machines = [t["etat"] for _, t in apres.tuiles() if detail or C.TUILES[t["type"]]["couche"] == "equipement"]
+        fut = [t["etat"] for _, t in avant.tuiles() if detail or C.TUILES[t["type"]]["couche"] == "equipement"]
         etat = coque["etat"] * sum(machines) / max(1, sum(fut))
     if etat is not None:
         coque["etat"] = Q.borner(min(coque["etat"], etat), 1000)

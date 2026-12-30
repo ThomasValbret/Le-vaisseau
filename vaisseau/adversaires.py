@@ -147,8 +147,8 @@ class Adversaires:
 
     def _a_portee(self, portee):
         """Celui qu'une tourelle de cette portée peut viser : la cible du bord, sinon le plus proche ; à défaut, la cible du bord."""
-        vus = [a for a in self.cibles() if not a.piste_lui and self.nous.distance(a.eux) < portee]
-        return self.vise if self.vise in vus or not vus else min(vus, key=lambda a: self.nous.distance(a.eux))
+        vus = [a for a in self.cibles() if not a.piste_lui and self._distance_piste(self.bord, a) < portee]
+        return self.vise if self.vise in vus or not vus else min(vus, key=lambda a: self._distance_piste(self.bord, a))
 
     def _le_plus_dangereux(self):
         """Celui dont on passera le plus près, compté en portées de ses armes : c'est de lui qu'il faut s'écarter."""

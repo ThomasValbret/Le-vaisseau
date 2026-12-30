@@ -91,6 +91,7 @@ class Melee:
                         rate *= 1 - chance
                     if not v["etape"] or self._reussit(round(1000 * (1 - rate)), "voit", LETTRES[a.n], self.instant):
                         p.revoir(a, self.instant)
+                        self._relever_piste_tierce(m, a, p.solution)
                         if m in parlent.get(m.camp, ()):
                             vus.setdefault(m.camp, set()).add(a)
                     elif self.instant - p.vu >= PERDUE and not p.perdue:
@@ -103,15 +104,22 @@ class Melee:
         for m in ici:
             m.proie = self._choisir_proie(m)
 
+    def _relever_piste_tierce(self, observateur, cible, qualite):
+        """Banc autonome : sa piste n’est pas une observation de carrière."""
+
     @staticmethod
     def _resoudre(vues):
         from .veille import solution
         return solution(vues)
 
     # --- Choisir -------------------------------------------------------------------------------------------
+    def _distance_piste(self, observateur, cible):
+        return observateur.eux.distance(cible.eux)
+
     def _choisir_proie(self, m):
         """Celui sur qui ce vaisseau tire ; None : personne. Eux ont toujours quelqu'un à chercher : nous, faute de mieux."""
-        suivis = {a: m.eux.distance(a.eux) for a, p in m.pistes.items() if not a.fin and not p.perdue}
+        suivis = {a: self._distance_piste(m, a) for a, p in m.pistes.items() if not a.fin and not p.perdue}
+        suivis = {a: d for a, d in suivis.items() if d < float("inf")}
         if m.contre_nous:
             if self.bord in suivis:                  # tant qu'il nous suit, un cargo n'est qu'un écho à côté de nous, voir _choisir_but
                 suivis = {a: d for a, d in suivis.items() if a not in self.convoi} | {self.bord: suivis[self.bord] * DEVANT}
