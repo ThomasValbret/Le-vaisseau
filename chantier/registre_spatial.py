@@ -284,6 +284,8 @@ def avancer_projectiles(c, avant):
     for p in list(projectiles(c).values()):
         if p["mode"] == "contre":
             IN.avancer(c, p, fin, avant.get(("projectile", p["cible"])))
+    from . import drones_monde as DM
+    DM.avancer(c)
 
 
 def resoudre_contacts(c):
@@ -298,8 +300,8 @@ def resoudre_contacts(c):
 
 
 def pas_detail(c):
-    from . import leurres as L
+    from . import leurres as L, drones_monde as DM
     t = H.instant(c)
-    return any((p["mode"] in ("detail", "tir_direct") and not p.get("terminal")) or
+    return DM.pas_detail(c) or any((p["mode"] in ("detail", "tir_direct") and not p.get("terminal")) or
                (p["mode"] == "leurre" and L.a_avancer(p, t)) or
                (p["mode"] == "contre" and p["etat"] == "actif") for p in projectiles(c).values())

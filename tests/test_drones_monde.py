@@ -1,0 +1,101 @@
+"""Le vol du même drone subsiste sans lecteur de combat."""
+from copy import deepcopy
+import unittest
+from chantier import drones_monde as DM, bord3d as B3, quarts as Q, horloge as H, registre_spatial as RS
+from chantier.carriere import Carriere
+from objets.atelier import modele
+from vaisseau.partie_hybride import PartieHybride
+from chantier import alentours as AL
+from vaisseau.jeu import Jeu
+from vaisseau import scenarios
+
+
+class DronesMonde(unittest.TestCase):
+    def situation(self):
+        def preparer(c):
+            k, t = next((k, t) for k, t in c.vaisseau.tuiles() if t['type'] == 'soute')
+            c.vaisseau.placer(k, 'hangar', t['materiau'], face=t.get('face', 'sol'))
+            B3.reconstruire(c)
+            c.vie['quarts']['atelier'] = {'plans': {}, 'drones': [modele('eclaireur').exporter()]}
+        j=Jeu(accueil=True)
+        self.assertIsNone(j.agir({'type':'partie','faire':'nouvelle','graine':'parole'})['refus'])
+        preparer(j.c)
+        scenarios.appliquer(j,'voyage')
+        self.assertIsNone(j.agir({'type':'temps','n':1})['refus'])
+        x=next(x for x in AL.contacts(j.c,AL.heure(j.c)) if x['a_vue'])
+        self.assertIsNone(j.agir({'type':'ligne','ligne':'attaquer '+x['id']})['refus'])
+        b=j.b
+        self.assertIsNotNone(b.ancrage)
+        self.assertEqual(len(b.flotte), 1)
+        g = b.groupes[0]
+        # Fixture : drone lancé, séparé du bord, vol connu dans le repère.
+        g.amarre = False
+        g.x, g.y = b.nous.x + 2, b.nous.y
+        g.vx, g.vy = b.nous.vx, b.nous.vy + .1
+        b._affecter(g, 'eclairage')
+        b._etat_drones()
+        d = j.c.vie['drones'][b._ids_drones[id(b.flotte[0])]]
+        self.assertTrue(DM.ancre(d))
+        return j, b, g, d
+
+    def test_detachement_et_bilan_ne_reembarquent_pas(self):
+        j,b,g,d = self.situation();c=j.c
+        ident = d['id']; reserve=d['reserve']; avant=deepcopy(d)
+        b.rendre()
+        self.assertTrue(j._calcul_restituable())
+        self.assertIsNone(j.agir({'type':'bataille','action':'quitter'})['refus'])
+        self.assertIsNone(j.b)
+        self.assertEqual(d['statut'], 'déployé')
+        self.assertTrue(d['vol_autonome'])
+        self.assertEqual(d['mission'], avant['mission'])
+        self.assertEqual(d['position'], avant['position'])
+        self.assertFalse(PartieHybride(c).drones_embarquables())
+        r=Carriere.importer(c.exporter(avec_activite=False));f=r.vie['drones'][ident]
+        date=H.instant(r)
+        Q.avancer_secondes(r, 1)
+        self.assertEqual(f['instant_vol'], date+1)
+        self.assertNotEqual(f['position'], avant['position'])
+        self.assertEqual(f['reserve'], reserve)
+        self.assertEqual(f['statut'],'déployé')
+        self.assertFalse(PartieHybride(r).drones_embarquables())
+
+    def test_retour_deja_recu_rend_la_main_au_monde(self):
+        j,b,g,d=self.situation();c=j.c
+        g.x,g.y=b.nous.x+.1,b.nous.y
+        g.vx,g.vy=b.nous.vx,b.nous.vy
+        b._affecter(g,'bord')
+        b._etat_drones()
+        b.rendre()
+        self.assertIsNone(j.agir({'type':'bataille','action':'quitter'})['refus'])
+        self.assertEqual(d['statut'],'déployé')
+        plein=d['reserve']
+        Q.avancer_secondes(c,1)
+        self.assertEqual(d['statut'],'bord')
+        self.assertFalse(d['vol_autonome'])
+        self.assertLessEqual(d['reserve'],plein)
+        self.assertEqual([x[0] for x in PartieHybride(c).drones_embarquables()],[d['id']])
+
+    def test_une_autre_coque_ne_recupere_pas_le_drone(self):
+        j,b,g,d=self.situation();c=j.c
+        g.x,g.y=b.nous.x+.1,b.nous.y
+        g.vx,g.vy=b.nous.vx,b.nous.vy
+        b._affecter(g,'bord')
+        b._etat_drones();b.rendre();b.solder_drones()
+        c.vie['generation_coque']=c.vie.get('generation_coque',0)+1
+        avant=deepcopy(d)
+        Q.avancer_secondes(c,1)
+        self.assertEqual(d['statut'],'déployé')
+        self.assertEqual(d['reserve'],avant['reserve'])
+        self.assertNotEqual(d['position'],avant['position'])
+
+    def test_un_hangar_hors_service_ne_recupere_pas(self):
+        j,b,g,d=self.situation();c=j.c
+        g.x,g.y=b.nous.x+.1,b.nous.y
+        g.vx,g.vy=b.nous.vx,b.nous.vy
+        b._affecter(g,'bord');b._etat_drones();b.rendre();b.solder_drones()
+        for _,tuile in c.vaisseau.tuiles():
+            if tuile['type']=='hangar':tuile['etat']=0
+        B3.projeter_degats(c)
+        Q.avancer_secondes(c,1)
+        self.assertEqual(d['statut'],'déployé')
+        self.assertTrue(d['vol_autonome'])

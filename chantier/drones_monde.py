@@ -1,0 +1,123 @@
+"""Vol individuel des drones construits après restitution du lecteur tactique.
+
+La fiche existante de l'appareil est seule conservée. Le vol sans consigne de
+retour reste balistique : il ne déclenche pas de mission offensive inventée.
+"""
+from math import sqrt
+from . import horloge as H, registre_spatial as RS, capacites3d as CAP
+from .spatial3d import add, sub, mul, norme, ZERO, G
+from objets.atelier import Plan
+from objets.drones import IA_SEULE
+from objets import effort as E, tenue as T
+
+
+def memoriser(c, d, p, v, mission, cible=None):
+    """Échantillon SI de l'appareil réellement animé par le lecteur actif."""
+    d.update(position=list(p), vitesse=list(v), instant_vol=H.instant_du_pas(c),
+             mission=mission, cible=cible, coque_vol=c.vie.get('generation_coque', 0))
+    if mission == 'bord':
+        bord = RS.etat_cible(c, 'bord', H.instant_du_pas(c))
+        if bord is not None:
+            d['piste_retour'] = dict(p=list(bord[0]), v=list(bord[1]), instant=H.instant_du_pas(c))
+    else:
+        d.pop('piste_retour', None)
+
+
+def ancre(d):
+    return d.get('position') is not None and d.get('vitesse') is not None and 'instant_vol' in d
+
+
+def detacher(d):
+    """Aucun ordre de vol supplémentaire au seul retrait de la vue."""
+    if d.get('statut') != 'déployé' or not ancre(d):
+        return False
+    d['vol_autonome'] = True
+    return True
+
+
+def position(c, d, instant=None):
+    if not ancre(d):
+        return None
+    t = H.instant_du_pas(c) if instant is None else instant
+    return RS.etat_a(c, {'p': d['position'], 'v': d['vitesse'], 'instant': d['instant_vol']}, t)
+
+
+def actifs(c):
+    return [d for d in c.vie.get('drones', {}).values() if d.get('vol_autonome') and d.get('statut') == 'déployé' and ancre(d)]
+
+
+def retour_possible(c, d):
+    return (d.get('mission') == 'bord' and d.get('piste_retour') is not None
+            and d.get('coque_vol') == c.vie.get('generation_coque', 0))
+
+
+def pas_detail(c):
+    return any(retour_possible(c, d) and d.get('reserve', 0) > 0 for d in actifs(c))
+
+
+def _hangar(c, d):
+    sim = getattr(c, 'bord3d', None)
+    if sim is None:
+        return False
+    return any(m.uid == d.get('hangar') and m.capable and CAP.porte(m.fiche, 'drones', m.objet.type, ('hangar',))
+               for m in sim.machines.values())
+
+
+def _retour(c, d, t):
+    """Le retour vise la dernière piste reçue, jamais la position cachée.
+
+    Capture finale selon la convention de proximité du moteur historique.
+    Les contraintes d'amarrage détaillées restent à raccorder.
+    """
+    if not retour_possible(c, d):
+        return ZERO
+    try:
+        plan = Plan.importer(d['plan'])
+        drone = plan.drone()
+    except (ValueError, KeyError, TypeError):
+        return ZERO
+    if drone.ia < IA_SEULE:
+        return ZERO
+    a = max(0., E.permise(T.tenues(plan), drone.acceleration) * G)
+    reserve = max(0., d['reserve'] * 1000.)
+    p, v = RS.etat_a(c, d['piste_retour'], t)
+    dx, dv = sub(p, d['position']), sub(v, d['vitesse'])
+    loin = norme(dx)
+    voulu = mul(dx, min(sqrt(a * loin), reserve / 2.) / loin) if loin else ZERO
+    correction = add(voulu, dv)
+    n = norme(correction)
+    dv_ = min(a, reserve, n)
+    return mul(correction, dv_ / n) if n else ZERO
+
+
+def _capturer(c, d, t):
+    # La vraie coque sert exclusivement à la vérification physique finale.
+    # Un point sur la piste sans vaisseau réel ne permet pas de rentrer.
+    if not retour_possible(c, d) or not _hangar(c, d):
+        return
+    p, v = RS.etat_a(c, d['piste_retour'], t)
+    if norme(sub(p, d['position'])) >= 500 or norme(sub(v, d['vitesse'])) >= 50.:
+        return
+    bord = RS.etat_cible(c, 'bord', t)
+    if bord and norme(sub(bord[0], d['position'])) < 500 and norme(sub(bord[1], d['vitesse'])) < 50.:
+        d.update(statut='bord', vol_autonome=False, mission='bord', cible=None,
+                 position=list(bord[0]), vitesse=list(bord[1]), instant_vol=t)
+
+
+def avancer(c):
+    """Seul le calendrier appelle ce service, même pendant une autre rencontre."""
+    t = H.instant_du_pas(c)
+    for d in actifs(c):
+        dt = t - d['instant_vol']
+        if dt <= 0:
+            continue
+        # Un ancien saut abstrait ne fabrique pas des ordres au passé.
+        if dt == 1 and retour_possible(c, d):
+            poussee = _retour(c, d, d['instant_vol'])
+            p, v = RS.pas(d['position'], d['vitesse'], poussee, dt)
+            d['reserve'] = max(0., d['reserve'] - norme(poussee) / 1000.)
+        else:
+            p, v = position(c, d, t)
+        d.update(position=list(p), vitesse=list(v), instant_vol=t)
+        if dt == 1:
+            _capturer(c, d, t)
