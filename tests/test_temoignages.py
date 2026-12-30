@@ -45,6 +45,12 @@ class Historique(unittest.TestCase):
         r[0]["observations"].clear()
         self.assertTrue(T.rapports_recus(self.c, "machines")[0]["observations"])
 
+    def test_cache_modifie_ne_fabrique_pas_une_version(self):
+        r = self.recevoir(True)
+        r["observations"][0]["feu"] = False
+        self.assertEqual(len(T.rapports_recus(self.c, "machines")), 1)
+        self.assertTrue(T.rapports_recus(self.c, "machines")[0]["observations"][0]["feu"])
+
     def test_ancienne_sauvegarde_et_succession(self):
         self.c.vie["rapports_bord"] = {"machines": rapport(self.c, True)}
         avant = deepcopy(self.c.vie)
@@ -79,12 +85,12 @@ class Historique(unittest.TestCase):
 
     def test_faute_ancienne_et_etats_passes(self):
         f = {"id": 7, "preuve": 40, "jour": 2}
-        T.archiver_faute(self.c, f, "avant_etouffement")
+        T.reprendre_faute(self.c, f)
         f["preuve"] = 0
         T.archiver_faute(self.c, f, "etouffement")
         h = self.c.vie[T.CLE]["faits"]
         self.assertIsNone(h[0]["date"])
-        self.assertEqual([x["donnees"]["preuve"] for x in h], [40, 40, 0])
+        self.assertEqual([x["donnees"]["preuve"] for x in h], [40, 0])
 
     def test_journal_pages_et_destinataires(self):
         self.c.vie["journal_recu"] = [
@@ -95,6 +101,25 @@ class Historique(unittest.TestCase):
         self.assertEqual(len(T.notices_recues(self.c)), 450)
         self.assertIn("1 · 0 s", T.archives(self.c, "journal", 23)[0])
         self.assertNotIn("SECRET", str(T.archives(self.c, "journal")))
+
+
+class FautesReelles(unittest.TestCase):
+    def test_etouffement_conserve_le_fait_sans_recreer_la_preuve(self):
+        from chantier.carriere import Carriere
+        from chantier import fautes as F
+        c = Carriere("parole")
+        c.credits = 100000
+        f = F.commettre(c, "mensonge", 30, "avoir trompé un client",
+                       temoins=[], preuve=40)
+        F.etouffer(c, f["id"])
+        self.assertEqual(f["preuve"], 0)
+        h = [x for x in c.vie[T.CLE]["faits"]
+             if x["fournisseur"] == "fautes" and x["reference"] == f["id"]]
+        self.assertEqual([x["donnees"]["preuve"] for x in h], [40, 0])
+        self.assertEqual([x["date"] for x in h], [H.instant(c)] * 2)
+        repris = Carriere.importer(c.exporter())
+        self.assertEqual(repris.vie[T.CLE], c.vie[T.CLE])
+        self.assertNotIn("avoir trompé", str(T.archives(repris, "journal")))
 
 
 if __name__ == "__main__":

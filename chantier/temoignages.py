@@ -29,28 +29,31 @@ def fait(c, fournisseur, reference, nature, donnees):
     _ecrire(c)["faits"].append(r)
 
 
-def archiver_faute(c, f, nature):
-    """L'état de faute existant reste maître des sanctions et des preuves.
+def reprendre_faute(c, f):
+    """Avant la mutation d'une faute héritée, garder son dernier état connu.
 
-    Pour une faute héritée, garder le dernier état connu avant sa mutation,
-    sans fabriquer l'heure historique de sa commission.
+    La date de commission précise n'est pas inventée. Ne pas répéter cette
+    reprise à chaque transition ; les transitions nouvelles sont datées.
     """
     faits = _ecrire(c)["faits"]
-    if nature != "commission" and not any(
-            x["fournisseur"] == "fautes" and x["reference"] == f["id"]
-            for x in faits):
+    if not any(x["fournisseur"] == "fautes" and x["reference"] == f["id"]
+               for x in faits):
         faits.append({"fournisseur": "fautes", "reference": f["id"],
                       "nature": "reprise_ancienne", "date": None,
                       "donnees": deepcopy(f)})
+
+
+def archiver_faute(c, f, nature):
+    """L'état métier de la faute reste maître des sanctions et des preuves."""
     fait(c, "fautes", f["id"], nature, f)
 
 
 def _versions(c, service):
-    versions = list(_lire(c).get("rapports", {}).get(service, ()))
+    archives = _lire(c).get("rapports", {})
+    if service in archives:
+        return archives[service]
     ancien = c.vie.get("rapports_bord", {}).get(service)
-    if ancien and (not versions or versions[-1] != ancien):
-        versions.append(ancien)
-    return versions
+    return [ancien] if ancien else []
 
 
 def recevoir_rapport(c, service, rapport):
@@ -64,9 +67,10 @@ def recevoir_rapport(c, service, rapport):
         raise ValueError("Le rapport n'est pas destiné au capitaine actuel.")
     if rapport["date"] != HOR.instant_du_pas(c):
         raise ValueError("La réception doit être datée par l'horloge commune.")
-    versions = _versions(c, service)
-    versions.append(rapport)
-    _ecrire(c)["rapports"][service] = deepcopy(versions)
+    archives = _ecrire(c)["rapports"]
+    if service not in archives:
+        archives[service] = deepcopy(_versions(c, service))
+    archives[service].append(deepcopy(rapport))
 
 
 def rapports_recus(c, service):
