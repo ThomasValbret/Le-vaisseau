@@ -175,3 +175,20 @@ def lire_documents_prives(c, fournisseur, numero=None):
     choisis = enumerate(docs, 1) if numero is None else [(numero, docs[numero - 1])]
     return [f"{i} · {d['date']} s · {d['donnees']['source']} ({d['donnees']['canal']}) : "
             f"{d['donnees']['texte']}" for i, d in choisis] or ["Aucun document reçu."]
+
+
+def inspections_connues(c, nom):
+    """Constats de cette personne, produits uniquement par le travail achevé.
+
+    Ce sont des observations datées, pas des diagnostics actuels. Un autre
+    membre du bord ne les reçoit que par le circuit des rapports existant.
+    """
+    return documents(c, "inspections", "personne:" + nom)
+
+
+def constater_inspection(c, nom, case, type_, texte):
+    """Le fournisseur d'interventions atteste ici une inspection terminée."""
+    verser_document(c, "inspections", ",".join(map(str, case)), "constat",
+                    {"case": list(case), "type": type_, "texte": str(texte),
+                     "source": nom, "canal": "inspection sur place"},
+                    destinataire="personne:" + nom)

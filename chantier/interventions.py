@@ -121,7 +121,10 @@ def finir(c, nom, quoi, case):
     if not t or refus(c, nom, quoi, case):
         return f"{nom} renonce : la pièce a changé entre-temps."
     if quoi == "inspecter":
-        return _inspecter(c, nom, t)
+        texte = _inspecter(c, nom, t)
+        from . import temoignages as TEM
+        TEM.constater_inspection(c, nom, case, t["type"], texte)
+        return texte
     if _inspire(c, nom, tuple(case)):
         return _sauver(c, nom, tuple(case), t)
     projet, machine = idee(c, t), C.TUILES[t["type"]]["nom"]
@@ -187,7 +190,11 @@ def installee(c, techno):
         cibles = [k for k in S.cibles(techno) if PI.fiche(k).informatique] or ["pilotage"]
         la = next((case for case, t in sorted(v.tuiles(), key=lambda x: (len(x[0]), x[0])) if t["type"] in cibles), None)
         if la:
-            v.retoucher(la, modification("mise_a_jour", {}, "", c.jour, techno=techno, copie=copie["lieu"]))
+            modif = modification("mise_a_jour", {}, "", c.jour, techno=techno, copie=copie["lieu"])
+            v.retoucher(la, modif)
+            from . import temoignages as TEM
+            TEM.fait(c, "interventions", ",".join(map(str, la)), "copie_installee",
+                     {"case": list(la), "type": v.dessus(la)["type"], "modification": modif})
     _reporter(c)
 
 
