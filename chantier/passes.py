@@ -265,7 +265,7 @@ def plaideurs(c):
         return []
     s = c.mission.get("audiences")
     if s and s["cle"] == _cle(c):
-        return s["gens"]
+        return audiences_recues(c)
     ouverts, comment, tous = _ouverts(c), porte(c), []
     if len(ouverts) >= 2 and comment != "fermee":
         for nom in sorted(c.equipage):
@@ -298,10 +298,18 @@ def plaideurs(c):
         gens.append({"nom": nom, "choix": n, "texte": x["texte"], "dit": dit})
         from . import temoignages as TEM
         TEM.recevoir_document_prive(c, "confidences", nom, "plaidoyer", dit, nom, "audience")
-    c.mission["audiences"] = {"cle": _cle(c), "gens": gens}
+    c.mission["audiences"] = {"cle": _cle(c), "gens": gens, "capitaine": c.capitaine["nom"]}
     if gens:
         c.noter(("Vient" if len(gens) == 1 else "Viennent") + " vous parler avant votre décision : " + ", ".join(x["nom"] for x in gens) + ".")
     return gens
+
+
+def audiences_recues(c):
+    """Lecture pure : une audience adressée au prédécesseur n'est pas réentendue."""
+    s = (c.mission or {}).get("audiences") or {}
+    if s.get("capitaine", c.capitaine["nom"]) != c.capitaine["nom"]:
+        return []
+    return s.get("gens", [])
 
 
 def juger(c, numero):

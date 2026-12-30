@@ -85,6 +85,13 @@ def transmettre_avis(c, second):
         TEM.recevoir_document_prive(c, "avis_second", nom, "appreciation",
                                    _former_avis(c, second, nom), second, "entretien individuel")
         nombre += 1
+    paires = _former_relations(c)
+    texte = " ; ".join(f"{a} et {b} : {'semblent proches' if amis else 'semblent en froid'}"
+                       for a, b, amis in paires) or "Aucune relation notable signalée."
+    TEM.verser_document(c, "relations_rapportees", "bord", "appreciation",
+                        {"source": second, "canal": "entretien individuel", "texte": texte,
+                         "paires": [list(p) for p in paires]},
+                        destinataire="personne:" + c.capitaine["nom"])
     return nombre
 
 
@@ -123,13 +130,25 @@ def lisible(c, nom):
             "appreciation": d.get("appreciation") or next(t for seuil, t in MENTIONS if d["moyenne"] >= seuil).capitalize(), "service": d["service"], "avis": d["avis"], "decouvert": d.get("decouvert", [])}
 
 
-def vus(c):
-    """Ce que tout le monde remarque à table, sans dire à quel point : (a, b, amis ou non)."""
+def _former_relations(c):
+    """Approximation historique de ce que le second peut remarquer à table."""
     paires = []
     for cle, n in sorted(c.vie["liens"].items()):
         if (n >= V.AMIS or n <= V.FACHES) and H.tirage(c.graine, "vu", cle, c.jour // 60) % AVEUGLE:
             paires.append((*cle.split("|"), n > 0))
     return paires
+
+
+def rapport_relations(c):
+    from . import temoignages as TEM
+    docs = TEM.documents_prives(c, "relations_rapportees")
+    return docs[-1] if docs else None
+
+
+def vus(c):
+    """Relations rapportées à la date du dernier entretien, jamais recalculées."""
+    r = rapport_relations(c)
+    return [tuple(p) for p in r["donnees"]["paires"]] if r else []
 
 
 def murmures(c, bande):

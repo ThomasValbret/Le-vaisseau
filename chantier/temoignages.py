@@ -96,7 +96,7 @@ def archives(c, service, numero=None):
     Un numéro désigne une version parmi les seuls documents du capitaine.
     Les observations et mesures sont des traces rapportées, pas des diagnostics.
     """
-    if service in ("depeches", "confidences", "inspections", "occasions", "avis_second"):
+    if service in ("depeches", "confidences", "inspections", "occasions", "avis_second", "relations_rapportees"):
         return lire_documents_prives(c, service, numero)
     if service == "journal":
         r = notices_recues(c)

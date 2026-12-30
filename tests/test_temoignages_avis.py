@@ -29,5 +29,21 @@ class AvisSecond(unittest.TestCase):
         self.assertNotEqual(D.avis(repris, sujet), premier)
 
 
+    def test_liens_ne_sont_pas_actualises_a_la_lecture(self):
+        from chantier import vie as V
+        c = Carriere("parole")
+        second, a, b = list(c.equipage)[:3]
+        c.postes["second"] = second
+        c.vie["liens"][V._cle(a, b)] = V.AMIS + 1
+        self.assertEqual(D.vus(c), [])
+        PE.convoquer(c, second)
+        rapport = D.rapport_relations(c)
+        self.assertIsNotNone(rapport)
+        avant = D.vus(c)
+        c.vie["liens"][V._cle(a, b)] = V.FACHES - 1
+        self.assertEqual(D.vus(c), avant)
+        self.assertEqual(D.rapport_relations(c), rapport)
+
+
 if __name__ == "__main__":
     unittest.main()
