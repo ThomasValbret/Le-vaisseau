@@ -141,15 +141,18 @@ class RapportsReels(unittest.TestCase):
             CAM.observer_bord(c, nom)
             g["case"] = list(c.vie["quarts"]["gens"][c.capitaine["nom"]]["case"])
             CAM.transmettre_rapport(c, nom, "navigation")
-        c.bord3d.vol._vitesse((50000, 0, 0))
         archives = T.rapports_recus(c, "navigation")
-        self.assertEqual([x["mesures"]["vitesse_kms"] for x in archives], [10, 20])
+        self.assertEqual(len(archives), 2)
+        for version, attendue in zip(archives, (10, 20)):
+            self.assertAlmostEqual(version["mesures"]["vitesse_kms"], attendue)
+        c.bord3d.vol._vitesse((50000, 0, 0))
+        self.assertEqual(T.rapports_recus(c, "navigation"), archives)
         avant = deepcopy(c.vie)
         self.j._ligne({"ligne": "archives navigation 1"})
         self.assertIn("10.00 km/s", str(self.j.console))
         self.assertNotIn("50.00 km/s", str(self.j.console))
         self.assertEqual(c.vie, avant)
-        self.assertEqual(CAM.rapport_bord(c, "navigation")["mesures"]["vitesse_kms"], 20)
+        self.assertEqual(CAM.rapport_bord(c, "navigation")["mesures"], archives[-1]["mesures"])
 
     def test_reprise_et_successeur_sans_transfert_prive(self):
         from chantier import cameras as CAM
