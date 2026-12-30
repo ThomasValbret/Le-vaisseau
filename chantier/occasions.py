@@ -510,15 +510,16 @@ def proposer(c, id_, graine=None):
         n = _somme(c, x, y["prix"]) if y.get("prix") else 0
         choix.append({**y, "texte": _dire_mots(c, y["texte"], x, mots), "suite": _dire_mots(c, y["suite"], x, mots), "somme": n, "cout": _somme(c, x, y["cout"]) if y.get("cout") else 0})
     o = {"id": F.numero(c), "modele": id_, "titre": t["titre"], "texte": _dire_mots(c, t["texte"], x, mots), "choix": choix, "roles": x, "jour": c.jour, "fin": c.jour + DUREE, "mission": bool(c.mission)}
-    F.etat(c)["occasions"].append(json_simple(o))
+    o = json_simple(o)
+    F.etat(c)["occasions"].append(o)
     F.etat(c)["vues"][id_] = c.jour
     # Une proposition existante est une occasion, pas un acte commis.
     TEM.fait(c, "occasions", o["id"], "proposition",
              {"modele": id_, "titre": o["titre"], "texte": o["texte"],
               "roles": o["roles"], "capitaine": c.capitaine["nom"], "fin": o["fin"],
               "offres": [{"choix": y["texte"], "somme": y["somme"], "cout": y["cout"]}
-                         for y in choix]})
-    return F.etat(c)["occasions"][-1]
+                         for y in o["choix"]]})
+    return o
 
 
 def json_simple(o):
@@ -590,7 +591,7 @@ def saisir(c, id_, choix):
     suites = _appliquer(c, o, y)
     TEM.recevoir_document_prive(c, "occasions", o["id"], "reponse",
                                f"{o['titre']} : {y['texte']}. {y['suite']}",
-                               o["roles"].get("acheteur") or "interlocuteur", "occasion traitée")
+                               "Interlocuteur de l'occasion", "occasion traitée")
     c.noter(f"{o['titre']} : {y['texte'][0].lower() + y['texte'][1:]}.")
     return {"reponse": y["suite"], "suites": suites}
 

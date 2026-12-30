@@ -30,7 +30,10 @@ class ProvenanceOccasions(unittest.TestCase):
         self.assertEqual([x["nature"] for x in faits], ["proposition", "decision", "faute_commise"])
         self.assertEqual(faits[-1]["donnees"]["faute"], F.etat(c)["fautes"][-1]["id"])
         self.assertEqual(faits[1]["donnees"]["acteur"], c.capitaine["nom"])
-        self.assertEqual(len(TEM.documents_prives(c, "occasions")), 1)
+        documents = TEM.documents_prives(c, "occasions")
+        self.assertEqual(len(documents), 1)
+        self.assertEqual(documents[0]["donnees"]["source"], "Interlocuteur de l'occasion")
+        self.assertIn(o["choix"][k - 1]["texte"], str(TEM.archives(c, "occasions", 1)))
         repris = Carriere.importer(c.exporter())
         self.assertEqual(self.faits(repris, o), faits)
 
