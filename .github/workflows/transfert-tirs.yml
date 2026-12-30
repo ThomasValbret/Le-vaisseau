@@ -1,0 +1,42 @@
+name: Transfert vérifié tirs directs
+on:
+  push:
+    branches:
+      - 'codex/transfert-tirs-directs-20261230'
+permissions:
+  contents: write
+jobs:
+  transfer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Vérifier et reconstruire
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat .github/patches/tirs.aa.b64 .github/patches/tirs.ab.b64 .github/patches/tirs.ac.b64 | base64 -d | xz -d > /tmp/tirs.patch
+          echo '8ef2e875147158fce5841d6c156649a2dd7b0fb0f051eb60ebd0d311790e415b  /tmp/tirs.patch' | sha256sum -c
+          test "$(git rev-parse 701d970c525647c00ec7c37770405e12afd490f5^{tree})" = afdb576c2596cf51dcfc3471f629477752103444
+          git switch -c 'codex/extraction-tirs-directs-20261230' '701d970c525647c00ec7c37770405e12afd490f5'
+          git apply --unidiff-zero --index /tmp/tirs.patch
+          git diff --cached --check
+          test "$(git write-tree)" = 1a38790254bbc9ae5e490f02d1bcf4f3bce0ce47
+          python -m compileall -q chantier vaisseau societe tests/test_tirs_directs_monde.py
+          node --check vaisseau/jeu.js
+          python -m unittest -v tests.test_tirs_directs_monde tests.test_ancrage_combat tests.test_continuations_spatiales tests.test_registre_combat
+          git config user.name "Codex"
+          git config user.email "codex@users.noreply.github.com"
+          git commit -m "D2c.1 : tirs directs, formes et pistes du monde" -m "Agent-Session: LV-SPATIAL-20261229-82aea8a3
+          Agent-Scope: spatial-combat
+          Base-Observed: 701d970c525647c00ec7c37770405e12afd490f5"
+          test "$(git rev-parse HEAD^{tree})" = 1a38790254bbc9ae5e490f02d1bcf4f3bce0ce47
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = '701d970c525647c00ec7c37770405e12afd490f5'
+          test -z "$(git ls-remote origin refs/heads/codex/extraction-tirs-directs-20261230)"
+          git push origin HEAD:refs/heads/codex/extraction-tirs-directs-20261230
+          test "$(git ls-remote origin refs/heads/codex/extraction-tirs-directs-20261230 | cut -f1)" = "$(git rev-parse HEAD)"
+          echo "HEAD=$(git rev-parse HEAD) TREE=$(git rev-parse HEAD^{tree})"
