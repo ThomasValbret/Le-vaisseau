@@ -467,12 +467,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
             res = entier("reserve", 0, 200) if "reserve" in o else self.reserve_contre
             if o.get("leurres"):
                 genre = "complet" if o["leurres"] is True else parmi("leurres", GENRES_LEURRES)
-                self._actualiser_munitions()
-                if not self.stocks["leurres"]:
-                    raise OrdreInvalide("Il n'y a plus de leurres.")
-                self._debiter_munitions("leurres", 1)
-                self.leurres_genre, duree = genre, GENRES_LEURRES[genre]["duree"] or self.duree_leurres()
-                self.leurres_jusqu = self.instant + duree
+                duree = self._larguer_leurres(genre)
                 self._noter(f"Leurres largués : pendant {duree // 60} minute{'s' if duree >= 120 else ' et demie'}, nous sommes plusieurs." if genre == "complet" else f"{GENRES_LEURRES[genre]['nom'].capitalize()} : {duree} secondes d'écran.")
             self.par_missile, self.engage, self.reserve_contre = par, eng, res
         elif pupitre == "electronique" and set(o) & ORDRES_ONDES:
@@ -519,6 +514,16 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
             self.force[k] = self.instant + SILENCE
         self.propositions = [p for p in self.propositions if p["pupitre"] not in ("manoeuvre", "electronique", "machines")]
         self._noter("Silence à bord : moteurs coupés, radiateurs rentrés, plus rien n'émet. La chaleur monte.")
+
+    def _larguer_leurres(self, genre):
+        self._actualiser_munitions()
+        if not self.stocks["leurres"]:
+            raise OrdreInvalide("Il n'y a plus de leurres.")
+        self._debiter_munitions("leurres", 1)
+        duree = GENRES_LEURRES[genre]["duree"] or self.duree_leurres()
+        self.leurres_genre, self.leurres_jusqu = genre, self.instant + duree
+        self._lot_largue, self._debut_largage = self.lot(), self.instant
+        return duree
 
     def _actualiser_munitions(self):
         """Banc autonome : ses stocks locaux sont la réserve de l'exercice."""
@@ -715,9 +720,10 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
                     return avis if not self.plusieurs else (avis[0] | ({} if a is self.vise else {"contre": a.id}), f"{avis[1]}, vers {self._avec('le', a)}", avis[2])
             return None
         if k == "defense":
+            self._actualiser_leurres()
             objets = sum(s.objets for _, s in m)
             par = 2 if objets and self.stocks["antimissiles"] >= 2 * objets + 4 else 1
-            if proche < 50 and self.stocks["leurres"] and self.leurres_jusqu < self.instant:
+            if proche < 50 and self.stocks["leurres"] and self.leurres_jusqu <= self.instant:
                 return {"leurres": True}, "larguer des leurres", f"Impact dans {proche:.0f} secondes."
             if par != self.par_missile:
                 return {"par_missile": par}, f"{par} contre-missile{'s' if par > 1 else ''} par écho", "Nous en avons assez." if par == 2 else "Il faut que cela dure."
@@ -1114,6 +1120,10 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
             with self._sur(a):
                 self._se_defendre()
 
+    def _engager_proche_lui(self):
+        """Banc historique : la phase de son exercice reste locale."""
+        return self.f["rapprochee"] if self.instant % CD.PROCHE_TIERS == 0 else 0
+
     def _se_defendre(self):
         self._actualiser_defense_lui()
         t = self.instant
@@ -1127,8 +1137,8 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
                     self._lancer_contres(s, "nous" if self._a.camp == NOUS else "ennemi", n, 480 * (1500 - self.sourd) // 1500 * self._de_face(s), self.eux)
                     self.f["contre"] -= n
                     self._echeance_defense_lui(t + CD.CONTRE_TIERS)
-            if d < 1500 and t % 5 == 0:
-                for i in range(self.f["rapprochee"]):
+            if d < 1500:
+                for i in range(self._engager_proche_lui()):
                     self._abattre(s, 400 * self._de_face(s), "proche", i)
             break
 
@@ -1579,6 +1589,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         self._actualiser_munitions()
         self._actualiser_echeances()
         self._actualiser_montures()
+        self._actualiser_leurres()
         lui, su = self.cible(), self._reconnu(self._a)
         t, passe = croisement(self.nous, lui)
         dx, dy, vx, vy = self.nous.vers(lui)
