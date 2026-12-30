@@ -56,6 +56,41 @@ def _versions(c, service):
     return [ancien] if ancien else []
 
 
+def _coque_connue(c):
+    from . import flotte as F
+    return F.coque_bord(c)
+
+
+def _origine_bord(c):
+    from . import flotte as F
+    return {"coque": F.assurer_coque(c), "modele": getattr(c, "modele", None)}
+
+
+def du_bord(c, document):
+    """L'absence de référence n'est jamais une identité commune."""
+    ident = _coque_connue(c)
+    return ident is not None and document.get("coque") == ident
+
+
+def libelle_coque(document):
+    ident = document.get("coque")
+    if ident is None:
+        return "coque non attribuée (document ancien)"
+    modele = document.get("modele")
+    return f"{modele} · {ident}" if modele else ident
+
+
+def conserver_cache_bord(c):
+    """Avant de quitter une coque, garder les anciens reçus encore sans historique.
+
+    Leur provenance manquante reste inconnue : l'acte de transfert ne
+    prouve pas sur quelle coque ils avaient été enregistrés.
+    """
+    for service, rapport in c.vie.get("rapports_bord", {}).items():
+        if service not in _lire(c).get("rapports", {}):
+            _ecrire(c)["rapports"][service] = [deepcopy(rapport)]
+
+
 def recevoir_rapport(c, service, rapport):
     """Enregistrer uniquement à la réception attestée par le fournisseur.
 
@@ -67,10 +102,15 @@ def recevoir_rapport(c, service, rapport):
         raise ValueError("Le rapport n'est pas destiné au capitaine actuel.")
     if rapport["date"] != HOR.instant_du_pas(c):
         raise ValueError("La réception doit être datée par l'horloge commune.")
+    origine = _origine_bord(c)
+    if rapport.get("coque") not in (None, origine["coque"]):
+        raise ValueError("Ce rapport ne concerne pas la coque occupée.")
+    r = {**rapport, **origine}
     archives = _ecrire(c)["rapports"]
     if service not in archives:
         archives[service] = deepcopy(_versions(c, service))
-    archives[service].append(deepcopy(rapport))
+    archives[service].append(deepcopy(r))
+    return deepcopy(r)
 
 
 def rapports_recus(c, service):
@@ -109,12 +149,13 @@ def archives(c, service, numero=None):
                 for i, x in enumerate(r[debut:fin], debut)] or ["Aucune notice reçue sur cette page."]
     r = rapports_recus(c, service)
     if numero is None:
-        return [f"{i + 1} · {x['date']} s · {x['auteur']} ({x['canal']})"
+        return [f"{i + 1} · {x['date']} s · {x['auteur']} ({x['canal']}) · {libelle_coque(x)}"
                 for i, x in enumerate(r)] or ["Aucun rapport reçu pour ce service."]
     if not 1 <= numero <= len(r):
         raise ValueError("Aucun rapport reçu ne porte ce numéro.")
     x = r[numero - 1]
-    lignes = [f"{service} · version {numero} · {x['date']} s · {x['auteur']} ({x['canal']})"]
+    lignes = [f"{service} · version {numero} · {x['date']} s · {x['auteur']} ({x['canal']})",
+              f"Origine : {libelle_coque(x)}." + (" Rapport d'une autre coque ou d'origine incertaine." if not du_bord(c, x) else "")]
     for o in x.get("observations", ()):
         lignes.append(f"{o['case']} · {o['date']} s : feu {'oui' if o['feu'] else 'non'}, "
                       f"dégradation visible {'oui' if o['degrade'] else 'non'}")
@@ -141,6 +182,8 @@ def verser_document(c, fournisseur, reference, nature, donnees, *, destinataire,
     r = {"fournisseur": fournisseur, "reference": reference, "nature": nature,
          "date": None if ancien else HOR.instant_du_pas(c),
          "destinataire": destinataire, "donnees": deepcopy(donnees)}
+    if fournisseur in ("inspections", "vivres") and not ancien:
+        r.update(_origine_bord(c))
     _ecrire(c).setdefault("documents", []).append(r)
 
 
@@ -177,7 +220,8 @@ def lire_documents_prives(c, fournisseur, numero=None):
         raise ValueError("Aucun document reçu ne porte ce numéro.")
     choisis = enumerate(docs, 1) if numero is None else [(numero, docs[numero - 1])]
     return [f"{i} · {d['date']} s · {d['donnees']['source']} ({d['donnees']['canal']}) : "
-            f"{d['donnees']['texte']}" for i, d in choisis] or ["Aucun document reçu."]
+            f"{d['donnees']['texte']}" + (f" — {libelle_coque(d)}" if fournisseur in ("inspections", "vivres") else "")
+            for i, d in choisis] or ["Aucun document reçu."]
 
 
 def inspections_connues(c, nom):
@@ -187,6 +231,11 @@ def inspections_connues(c, nom):
     membre du bord ne les reçoit que par le circuit des rapports existant.
     """
     return documents(c, "inspections", "personne:" + nom)
+
+
+def inspections_du_bord(c, nom):
+    """Seuls les constats attribués à cette coque entrent dans son compte rendu."""
+    return [d for d in inspections_connues(c, nom) if du_bord(c, d)]
 
 
 def constater_inspection(c, nom, case, type_, texte):
@@ -240,6 +289,8 @@ def _rapprocher_rapports(service, x, y):
     Renvoie le texte des comparaisons et les seules divergences établies
     ENTRE DOCUMENTS, non des anomalies du monde ni des mensonges prouvés.
     """
+    if x.get("coque") is None or x.get("coque") != y.get("coque"):
+        return ["Coques distinctes ou origine non attestée : pas de contradiction physique établie."], []
     lignes, divergences = [], []
     comparable = False
     ox = {(tuple(o["case"]), o["date"]): o for o in x.get("observations", ())}
@@ -291,6 +342,8 @@ def joindre_auteur(c, service, numero):
     r = _rapport_recu(c, service, numero)
     from . import cameras as CAM
     from .vaisseau import Interdit
+    if not du_bord(c, r):
+        raise Interdit("Cette pièce ne concerne pas avec certitude la coque occupée.")
     nom = r["auteur"]
     if nom not in c.equipage:
         raise Interdit("Cet auteur ne fait plus partie de l'équipage.")
@@ -334,7 +387,8 @@ def vue_consultation(c, service="machines", page=1, a=None, b=None):
     rapport = service in CAM.SERVICES_RAPPORTS
     if rapport:
         docs = [{"id": i, "source": r["auteur"], "date": date_lisible(r["date"]),
-                 "resume": f"{len(r.get('observations', ()))} emplacement(s) observé(s) ; "
+                 "coque_courante": du_bord(c, r),
+                 "resume": libelle_coque(r) + " — " + f"{len(r.get('observations', ()))} emplacement(s) observé(s) ; "
                            f"{len(r.get('inspections', ()))} constat(s) d'inspection"
                            + (" ; mesure jointe" if r.get("mesures") else "")}
                 for i, r in enumerate(rapports_recus(c, service), 1)]
@@ -346,7 +400,8 @@ def vue_consultation(c, service="machines", page=1, a=None, b=None):
                 for r in RE._origines_archive(c)]
     else:
         docs = [{"id": i, "source": r["donnees"]["source"], "date": date_lisible(r["date"]),
-                 "resume": r["donnees"]["texte"][:180]}
+                 "resume": (libelle_coque(r) + " — " if service in ("vivres", "inspections") else "")
+                           + r["donnees"]["texte"][:180]}
                 for i, r in enumerate(documents_prives(c, service), 1)]
     docs.reverse()
     ids = {x["id"]: x for x in docs}
@@ -364,7 +419,8 @@ def vue_consultation(c, service="machines", page=1, a=None, b=None):
     return {"service": service, "page": page, "pages": pages, "total": len(docs),
             "pieces": docs[(page - 1) * PAR_PAGE:page * PAR_PAGE],
             "a": a, "b": b, "contenu": contenu, "comparer": comparer,
-            "joindre": bool(rapport and a is not None and ids[a]["source"] in c.equipage),
+            "joindre": bool(rapport and a is not None and ids[a]["coque_courante"]
+                            and ids[a]["source"] in c.equipage),
             "institutionnel": service == "renseignement",
             "selection": ids.get(a)}
 
@@ -385,18 +441,19 @@ def reperes_commandement(c):
     resultats = []
     for service in CAM.SERVICES_RAPPORTS:
         versions = [r for r in _versions(c, service) if r.get("capitaine") == nom]
-        if not versions:
+        courantes = [(i, r) for i, r in enumerate(versions, 1) if du_bord(c, r)]
+        if not courantes:
             continue
-        r = versions[-1]
-        point = {"genre": "rapport", "service": service, "a": len(versions), "b": None,
+        numero, r = courantes[-1]
+        point = {"genre": "rapport", "service": service, "a": numero, "b": None,
                  "titre": CATEGORIES[service], "source": r["auteur"],
                  "date": date_lisible(r["date"]),
                  "texte": CAM.projeter_rapport(c, service, r)["rapport"]}
-        if len(versions) > 1:
-            precedent = versions[-2]
+        if len(courantes) > 1:
+            ancien_numero, precedent = courantes[-2]
             _, ecarts = _rapprocher_rapports(service, precedent, r)
             if ecarts:
-                point.update(b=len(versions) - 1, divergence=ecarts[0],
+                point.update(b=ancien_numero, divergence=ecarts[0],
                              autre_source=precedent["auteur"],
                              autre_date=date_lisible(precedent["date"]),
                              nombre_divergences=len(ecarts))
@@ -430,12 +487,13 @@ def reperes_commandement(c):
     # passé. Ne pas consulter le stock réel, ni la liste privée des larcins.
     recomptages = [d for d in docs if d["fournisseur"] == "vivres"
                    and d["destinataire"] == "personne:" + nom]
-    if recomptages and recomptages[-1]["nature"] == "recomptage":
-        d = recomptages[-1]
+    courants = [(i, d) for i, d in enumerate(recomptages, 1) if du_bord(c, d)]
+    if courants and courants[-1][1]["nature"] == "recomptage":
+        numero, d = courants[-1]
         if d["donnees"].get("ecart"):
             resultats.append({"genre": "recomptage", "service": "vivres",
                               "titre": "Vivres — dernier recomptage",
                               "source": d["donnees"]["source"], "date": date_lisible(d["date"]),
-                              "a": len(recomptages), "b": None,
+                              "a": numero, "b": None,
                               "texte": d["donnees"]["texte"] + " Constat passé, pas état actuel du stock."})
     return resultats

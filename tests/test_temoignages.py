@@ -7,7 +7,7 @@ from chantier import temoignages as T, horloge as H
 
 
 def partie():
-    return SimpleNamespace(jour=4, vie={"quarts": {"minute": 12},
+    return SimpleNamespace(jour=4, vie={"coque_bord": "coque-fixture", "quarts": {"minute": 12},
                                          "horloge": {"seconde": 3}},
                            capitaine={"nom": "A"})
 
