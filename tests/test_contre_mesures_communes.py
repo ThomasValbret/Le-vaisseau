@@ -63,7 +63,10 @@ class ContreMesuresCommunes(unittest.TestCase):
         lot['nombre'] = 999
         note['lot']['nombre'] = 999
         self.assertEqual(CM.lire(c)['lot']['nombre'], 2)
-        copie = c.vaisseau.copie(); copie.ecran_leurres['lot']['nombre'] = 100
+        # La copie de coque ne duplique pas le nuage physique.
+        copie = c.vaisseau.copie()
+        copie.ecran_leurres['ids'].clear()
+        self.assertTrue(c.vaisseau.ecran_leurres['ids'])
         self.assertEqual(CM.lire(c)['lot']['nombre'], 2)
         self.assertNotIn('ecran_leurres', c.vaisseau.exporter())
         self.assertEqual(Vaisseau.importer(c.vaisseau.exporter(avec_echeances=True)).ecran_leurres,

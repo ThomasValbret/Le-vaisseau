@@ -236,7 +236,11 @@ def preparer_projectiles(c):
     """Positions au début du pas. Mémoire transitoire de calcul, non sauvegardée."""
     ids = {cible_projectile(p) for p in projectiles(c).values()
            if p["mode"] == "detail" and not p.get("terminal")}
-    ids.update(p['cible'] for p in projectiles(c).values() if p['mode'] == 'tir_direct' and not p.get('terminal'))
+    tirs = [p for p in projectiles(c).values() if p['mode'] == 'tir_direct' and not p.get('terminal')]
+    if tirs:
+        from . import tirs_directs as TD
+        ids.update(TD.candidats(c))
+        ids.update(p['cible'] for p in tirs)
     avant = {i: etat_cible(c, i, H.instant(c)) for i in ids if i is not None}
     # Échantillons temporaires pour les collisions, pas un état sauvegardé.
     cibles = {p["cible"] for p in projectiles(c).values() if p["mode"] == "contre" and p["etat"] == "actif"}
@@ -259,9 +263,12 @@ def avancer_projectiles(c, avant):
         if p["mode"] == "leurre":
             from . import leurres as L
             L.avancer(c, p, fin)
+        elif p['mode'] == 'ecran_leurres':
+            from . import contre_mesures as CM
+            CM.expirer(c, p, fin)
         elif p['mode'] == 'tir_direct':
             from . import tirs_directs as TD
-            TD.avancer(c, p, fin, avant.get(p['cible']))
+            TD.avancer(c, p, fin, avant)
         elif p["mode"] == "detail" and not p.get("terminal") and p["instant"] < fin:
             from .projectiles import avancer_sans_guidage
             ident = cible_projectile(p)
