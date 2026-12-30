@@ -124,3 +124,27 @@ def archives(c, service, numero=None):
         for p in m["piles"]:
             lignes.append(str(p))
     return lignes
+
+
+def verser_document(c, fournisseur, reference, nature, donnees, *, destinataire, ancien=False):
+    """Trace d'un document ou de son traitement par un fournisseur existant.
+
+    Le destinataire désigne son dossier réel, pas une personne supposée
+    informée. Les appréciations sont des documents, jamais des faits vrais
+    par construction. Une reprise héritée a une date précise inconnue.
+    """
+    r = {"fournisseur": fournisseur, "reference": reference, "nature": nature,
+         "date": None if ancien else HOR.instant_du_pas(c),
+         "destinataire": destinataire, "donnees": deepcopy(donnees)}
+    _ecrire(c).setdefault("documents", []).append(r)
+
+
+def documents(c, fournisseur, destinataire):
+    """Lecture technique des archives d'un dossier ; le fournisseur en règle l'accès."""
+    return deepcopy([r for r in _lire(c).get("documents", ())
+                     if r["fournisseur"] == fournisseur and r["destinataire"] == destinataire])
+
+
+def references_documents(c, fournisseur, destinataire):
+    return {r["reference"] for r in _lire(c).get("documents", ())
+            if r["fournisseur"] == fournisseur and r["destinataire"] == destinataire}

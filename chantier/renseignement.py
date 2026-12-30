@@ -22,6 +22,7 @@ from . import contenu as C
 from . import escortes as EC
 from . import fautes as F
 from . import histoire as H
+from . import temoignages as TEM
 from . import travaux as T
 from .conversions import choix as _c
 from .vaisseau import Interdit
@@ -64,12 +65,38 @@ def _lire(c):
     return c.vie.get("renseignement") or {"numero": 0, "notes": [], "sources": {}, "avis": {}, "agents": [], "retours": [], "achats": []}
 
 
+DOSSIER_ARCHIVE = "dossier du bord"
+
+
+def _contenu_archive(c, n):
+    """Le texte affirmé, figé au versement, sans comparaison avec la vérité."""
+    source = n["source"]
+    connue = source in (BORD, AGENT) or source in c.societe["orgs"] or source in c.societe.get("nees", {})
+    return {k: n[k] for k in ("sujet", "cle", "valeur", "source", "mois", "precision", "secrete")} | {
+        "source_lue": nom_source(c, source) if connue else str(source),
+        "texte": W.dire(c.societe, n["sujet"], n["cle"], n["valeur"])
+                 if W.existe(c.societe, n["sujet"], n["cle"]) else None}
+
+
+def _archiver(c, n, nature, donnees, ancien=False):
+    TEM.verser_document(c, "renseignement", n["id"], nature, donnees,
+                        destinataire=DOSSIER_ARCHIVE, ancien=ancien)
+
+
+def _reprendre_note(c, n):
+    if n["id"] not in TEM.references_documents(c, "renseignement", DOSSIER_ARCHIVE):
+        _archiver(c, n, "reprise_ancienne", _contenu_archive(c, n), ancien=True)
+
+
 def _verser(c, note, **plus):
     """Range une note au dossier du bord. Rend sa fiche."""
     e = etat(c)
     e["numero"] += 1
     n = {**note, "id": e["numero"], "secrete": False, "vendue": [], "juge": None, "doute": False, "relue": False, **plus}
+    for ancienne in e["notes"][:max(0, len(e["notes"]) + 1 - GARDEES)]:
+        _reprendre_note(c, ancienne)
     e["notes"] = [*e["notes"], n][-GARDEES:]
+    _archiver(c, n, "versement", _contenu_archive(c, n))
     return n
 
 
@@ -387,7 +414,9 @@ def vendre(c, id_, numero=1):
         raise Interdit("Personne n'en veut ici." if not liste else "Cet acheteur n'existe pas. Tapez renseignement.")
     x, s = liste[numero - 1], c.societe
     nom = O.org(s, x["qui"]).nom
+    _reprendre_note(c, n)
     n["vendue"].append(x["qui"])
+    _archiver(c, n, "cession", {"acheteur": x["qui"], "nom": nom, "valeur": n["valeur"]})
     c.encaisser(x["credits"])
     c.relations[x["faction"]] += x["influence"]
     T.lier(c, x["qui"], 2)
@@ -409,9 +438,11 @@ def vendre(c, id_, numero=1):
 
 
 # --- Vérifier de ses yeux -----------------------------------------------------------------------
-def _juger(c, n, juste):
+def _juger(c, n, juste, motif="constat"):
     """On sait maintenant. La source y gagne un peu, ou y perd beaucoup."""
+    _reprendre_note(c, n)
     n["juge"] = juste
+    _archiver(c, n, "evaluation", {"avis": juste, "motif": motif})
     if n["source"] not in (BORD, AGENT):
         x = etat(c)["sources"].setdefault(n["source"], [0, 0])
         x[0 if juste else 1] += 1
@@ -426,7 +457,9 @@ def constater(c, habitat=None):
             juste = n["valeur"] == W.verite(s, c.monde, n["sujet"], n["cle"])
             vieux = not juste and age(c, n) > 6      # le monde a pu changer : on ne condamne pas la source
             if vieux:
+                _reprendre_note(c, n)
                 n["juge"] = False
+                _archiver(c, n, "perime", {"motif": "constat différent, monde possiblement changé"})
             else:
                 _juger(c, n, juste)
             r.append(f"Vérifié : {W.dire(s, n['sujet'], n['cle'], n['valeur'])}. " + (f"{H.maj(nom_source(c, n['source']))} disait vrai." if juste else "Ce n'est plus vrai." if vieux else f"C'était faux, et cela venait de {nom_source(c, n['source'])}."))
@@ -459,7 +492,14 @@ def mois(c):
         return []
     e, s, r = etat(c), c.societe, []
     maintenant = _maintenant(c)
-    e["notes"] = [n for n in e["notes"] if maintenant - n["mois"] <= PERIME and W.existe(s, n["sujet"], n["cle"])]
+    gardees = []
+    for n in e["notes"]:
+        if maintenant - n["mois"] <= PERIME and W.existe(s, n["sujet"], n["cle"]):
+            gardees.append(n)
+        else:
+            _reprendre_note(c, n)
+            _archiver(c, n, "retrait_dossier_actif", {})
+    e["notes"] = gardees
     for a in list(e["agents"]):
         n = H.tirage(c.graine, "agent", a["nom"], maintenant) % 100
         if a["habitat"] not in s["habitats"]:
@@ -482,7 +522,7 @@ def mois(c):
             T.lier(c, x["qui"], -9)
             n = next((n for n in e["notes"] if n["id"] == x["note"]), None)
             if n and n["juge"] is None:
-                _juger(c, n, False)
+                _juger(c, n, False, motif="retour_acheteur")
             r.append(f"{H.maj(O.org(s, x['qui']).nom)} : « Ce que vous nous avez vendu était faux. » On ne vous demande pas de rembourser. On vous demande de vous en souvenir.")
     return r
 
@@ -493,11 +533,13 @@ def _relire(c):
     if not talent:
         return r
     for n in [n for n in notes(c) if not n["relue"] and n["juge"] is None and n["source"] != BORD][:3]:
+        _reprendre_note(c, n)
         n["relue"] = True
         faux = n["valeur"] != W.verite(s, c.monde, n["sujet"], n["cle"])
         if H.tirage(c.graine, "relire", n["id"]) % 100 < (75 * talent if faux else 8 * (1 - talent)):
             n["doute"] = True
             r.append(f"{c.postes['renseignement']} doute d'une note de {nom_source(c, n['source'])} : {W.dire(s, n['sujet'], n['cle'], n['valeur'])}.")
+        _archiver(c, n, "relecture", {"officier": c.postes.get("renseignement"), "doute": n["doute"]})
     return r
 
 
@@ -723,7 +765,41 @@ def ecran(c):
         lignes.append("EN PLACE : " + " ; ".join(f"{a['nom']}, {a['ou']}" + (" (en danger)" if a["danger"] else "") for a in v["agents"]))
     if v["sources"]:
         lignes.append("SOURCES ÉPROUVÉES : " + " ; ".join(f"{x['nom']} [{x['lettre']}], {x['juste']} fois juste, {x['faux']} fois faux" for x in v["sources"]))
-    return "\n".join([*lignes, "renseignement acheter N | vendre N A | verifier N (une mission du port)"])
+    return "\n".join([*lignes, "renseignement acheter N | vendre N A | verifier N (une mission du port) | archives [N]"])
+
+
+def archives(c, numero=None):
+    """Documents du service, déjà versés à son dossier institutionnel.
+
+    Ce n'est pas la mémoire privée d'un capitaine : aucune réception
+    personnelle n'est inventée. Une note archivée n'alimente pas croit().
+    Les anciennes évaluations ne sont pas recalculées.
+    """
+    docs = TEM.documents(c, "renseignement", DOSSIER_ARCHIVE)
+    origine = [d for d in docs if d["nature"] in ("versement", "reprise_ancienne")]
+    connus = {d["reference"] for d in origine}
+    for n in _lire(c)["notes"]:
+        if n["id"] not in connus:
+            origine.append({"reference": n["id"], "date": None, "nature": "reprise_ancienne",
+                            "donnees": _contenu_archive(c, n)})
+    origine.sort(key=lambda d: d["reference"])
+    if numero is not None:
+        origine = [d for d in origine if d["reference"] == numero]
+        if not origine:
+            raise Interdit("Aucune note archivée ne porte ce numéro.")
+    lignes = ["ARCHIVES DU DOSSIER DE RENSEIGNEMENT — affirmations historiques, pas état actuel."]
+    for d in origine:
+        n = d["donnees"]
+        date = f"{d['date']} s" if d["date"] is not None else "date précise inconnue (note héritée)"
+        texte = n["texte"] or f"{n['sujet']} {n['cle']} : valeur déclarée {n['valeur']}"
+        lignes.append(f"{d['reference']} · {date} · {n['source_lue']} · mois déclaré {n['mois']} : {texte} [précision {n['precision']}]"
+                       + (" (confié, à ne pas revendre)" if n["secrete"] else ""))
+        if numero is not None:
+            for x in docs:
+                if x["reference"] != numero or x["nature"] in ("versement", "reprise_ancienne"):
+                    continue
+                lignes.append(f"  {x['date']} s · {x['nature']} : {x['donnees']}")
+    return "\n".join(lignes if origine else [*lignes, "Aucune note archivée."])
 
 
 def commande(c, cmd, args):
@@ -732,6 +808,10 @@ def commande(c, cmd, args):
     if not args:
         return ecran(c)
     faire, n = args[0].lower(), args[1:]
+    if faire == "archives":
+        if len(n) > 1 or n and not n[0].isdigit():
+            raise Interdit("Exemple : renseignement archives 14.")
+        return archives(c, int(n[0]) if n else None)
     if faire not in ("acheter", "vendre", "verifier") or not n or not all(x.isdigit() for x in n) or len(n) > (2 if faire == "vendre" else 1):
         raise Interdit("Exemples : renseignement acheter 2, renseignement vendre 14 1, renseignement verifier 3.")
     return {"acheter": acheter, "vendre": vendre, "verifier": verifier}[faire](c, *map(int, n))
