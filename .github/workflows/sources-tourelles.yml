@@ -1,0 +1,28 @@
+name: Sources exactes D2b tourelles
+on:
+  push:
+    branches: ['codex/outillage-sources-tourelles-20261230']
+permissions:
+  contents: read
+jobs:
+  sources:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse 1a51093a3bc438b9937d891243fa2ac7dc16fd5d^{tree})" = 968f243ba41a8817c741e8c3c4ec4efe705f15c3
+          git archive --format=tar.gz --output=/tmp/sources-tourelles.tar.gz 1a51093a3bc438b9937d891243fa2ac7dc16fd5d
+          git ls-tree -r 1a51093a3bc438b9937d891243fa2ac7dc16fd5d > /tmp/arbre-tourelles.txt
+          sha256sum /tmp/sources-tourelles.tar.gz > /tmp/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sources-tourelles-base-exacte
+          path: |
+            /tmp/sources-tourelles.tar.gz
+            /tmp/arbre-tourelles.txt
+            /tmp/SHA256SUMS
+          retention-days: 7
