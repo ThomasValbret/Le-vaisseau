@@ -78,11 +78,13 @@ class MunitionsCommunes(unittest.TestCase):
     def test_defense_lointaine_et_vue_ne_retablissent_pas_le_stock(self):
         j = self.partie(); c, b = j.c, j.b
         avant = deepcopy(c.vie['munitions'])
-        TR._depenser(c, {'nombre': 2})
+        from chantier import defense_route as DR
+        n, _ = DR.moyens(c, "bord", 2, True)
+        DR.filtrer(c, "bord", 2, True, lambda: 1.)
         apres = deepcopy(c.vie['munitions'])
         self.assertEqual(apres['soute'], avant['soute'])
-        for k, type_ in [('antimissiles', 'antimissile'), ('leurres', 'lance_leurres')]:
-            self.assertEqual(apres[k], max(0, avant[k] - (2 if c.vaisseau.nombre(type_) else 0)))
+        self.assertEqual(apres['antimissiles'], avant['antimissiles'] - n)
+        self.assertEqual(apres['leurres'], avant['leurres'])
         b._stocks_reels()
         self.assertEqual(c.vie['munitions'], apres)
 

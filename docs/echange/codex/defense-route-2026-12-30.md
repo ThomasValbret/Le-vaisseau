@@ -1,0 +1,9 @@
+# D2c.2 — Partage des ressources de défense terminale
+
+Session `LV-SPATIAL-20261229-82aea8a3`, suite de D2c.1 (#114, arbre `1a38790254bbc9ae5e490f02d1bcf4f3bce0ce47`).
+
+Le calcul terminal des salves de route n'est **pas encore** un calcul d'intersection : il reste statistique. Mais il ne possède plus de défense gratuite et ne peut pas faire tirer une autre réserve. La réservation `interceptions.reserver` est commune au lancement physique et à la résolution macro. Les tentatives sont bornées par les lanceurs en état, le poste, la réserve réelle, la cadence et le nombre de missiles entrants. Une salve non repérée n'autorise aucune tentative automatique. Un écran de leurres doit déjà exister dans le monde, sans débit supplémentaire au moment de l'arrivée. Aucun lancement de leurres fictif. Le risque affiché est une estimation sans mutation.
+
+La convention d'un essai par lanceur disponible et les probabilités 25 %/10 % reprises du modèle antérieur sont des réglages transitoires de jeu. Chaque tentative peut arrêter au plus un missile. L'ancien `tirs intercepter` détruit encore statistiquement dès l'ordre : à remplacer par un vol à part entière. La propagation des salves longues, leurs observations et leur guidage terminal, les ordres effectivement attribués aux acteurs, et le rapprochement des dégâts macro avec les impacts physiques restent ouverts. Ce lot ne clôt donc pas la défense lointaine. Il ne modifie ni les drones, ni la santé, ni K0.
+
+Validation locale sur l'arbre de D2c.1 avec ce lot : 48 tests réussis (`test_defense_route`, `test_interceptions_monde`, `test_tirs`, `test_tirs_recus`, `test_munitions_communes`), dont quatre nouveaux. L'assertion de consommation historique a été remplacée par la vérification des réserves effectivement débitées, sans restauration à la lecture tactique. La CI intégrale reste requise.

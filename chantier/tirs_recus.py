@@ -210,17 +210,9 @@ def _recaler(c, t):
 
 
 def defense(c, t):
-    """Part des missiles que nos batteries et nos leurres arrêtent : la même règle que pour les autres."""
-    reste = MU.reserve([x for _, x in c.vaisseau.tuiles()], c.vie, c.vaisseau.effets.get("missiles", 0))
-    return TI.arret(c.vaisseau.nombre("antimissile") if reste["antimissiles"] else 0, c.vaisseau.nombre("lance_leurres") if reste["leurres"] else 0, bool(t["reperee"]))
-
-
-def _depenser(c, t):
-    """Chaque missile qui arrive jusqu'à nous coûte un antimissile et un leurre, quand il y en a."""
-    for k, type_ in (("antimissiles", "antimissile"), ("leurres", "lance_leurres")):
-        n = min(MU.etat(c)[k], t["nombre"])
-        if n and c.vaisseau.nombre(type_):
-            MU.debiter(c, k, n)
+    """Risque indicatif, sans dépenser : mêmes ressources que le calcul terminal."""
+    from . import defense_route as DR
+    return DR.estimation(c, 'bord', t['nombre'], bool(t['reperee']))
 
 
 def _arriver(c, t):
@@ -231,9 +223,8 @@ def _arriver(c, t):
         if t["reperee"]:
             c.noter(f"Salve {t['id']} : elle passe à {TI._km(max(1000, TI.ecart(t)))} de nous, et se détruit une minute plus tard.")
         return
-    arret = defense(c, t)
-    touches = sum(r.random() >= arret for _ in range(viennent))
-    _depenser(c, t)
+    from . import defense_route as DR
+    touches = DR.filtrer(c, "bord", viennent, bool(t["reperee"]), r.random)
     q = c.societe.get("coques", {}).get(t["tireur"])
     if q:
         Q.noter(q, R.mois_du_jour(c.societe, c.jour), "attaque", "la Parole, de très loin")
