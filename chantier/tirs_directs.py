@@ -93,7 +93,23 @@ def _premier_contact(a, b, rayon):
     return r if 0 <= r <= 1 else None
 
 
-def avancer(c, f, fin, avant_cible):
+def candidats(c):
+    """Corps déjà individualisés dans le monde, indépendamment des contacts vus.
+
+    Les voyages non matérialisés restent dans leur abstraction historique.
+    On ne crée pas une coque ni une piste pour effectuer une simple lecture.
+    """
+    ids = {'bord'}
+    coques = c.societe.get('coques', {})
+    for n in c.societe.get('navires', ()):
+        q = coques.get(n.get('coque'))
+        if q and not q.get('fin') and ((q.get('forme_physique') or {}).get('refonte') == q['refonte']
+                                      or (n.get('deviation') or {}).get('origine') == 'engagement'):
+            ids.add(n['id'])
+    return ids
+
+
+def avancer(c, f, fin, avant_corps):
     """Segment continu, y compris un rayon qui traverse en moins d'un pas.
 
     L'état réel de la cible n'est lu qu'ici, pour résoudre le contact.
@@ -104,16 +120,29 @@ def avancer(c, f, fin, avant_cible):
     h = min(dt, f['restant'])
     p = tuple(f['p'])
     q, v = (add(p, mul(f['v'], h)), f['v']) if f['rayon'] else RS.pas(p, f['v'], (0., 0., 0.), h)
-    apres = RS.etat_cible(c, f['cible'], fin) if avant_cible else None
-    rayon = RS.rayon_cible(c, f['cible']) if apres else None
-    fraction = None
-    if rayon is not None:
-        a, b = avant_cible[0], add(avant_cible[0], mul(sub(apres[0], avant_cible[0]), h / dt))
+    # La cible commandée n'est pas un droit de traverser les autres corps.
+    # Les positions physiques n'entrent jamais dans la décision de visée.
+    contact = None
+    for ident, avant in avant_corps.items():
+        if not isinstance(ident, str) or ident == f['origine'] or avant is None:
+            continue
+        apres = RS.etat_cible(c, ident, fin)
+        rayon = RS.rayon_cible(c, ident) if apres else None
+        if rayon is None:
+            continue
+        a, b = avant[0], add(avant[0], mul(sub(apres[0], avant[0]), h / dt))
         fraction = _premier_contact(sub(p, a), sub(q, b), rayon)
-    if fraction is not None:
+        if fraction is not None:
+            candidat = (fraction, ident)
+            if contact is None or candidat < contact:
+                contact = candidat
+    if contact is not None:
+        fraction, ident = contact
         f['p'] = list(add(p, mul(sub(q, p), fraction)))
         f['distance'] += f['vitesse_propre'] * h * fraction
-        f['terminal'] = {'instant': fin, 'cible': f['cible'], 'motif': 'contact physique'}
+        nav = RS.navire_cible(c, ident) if ident != 'bord' else None
+        f['terminal'] = {'instant': fin, 'cible': ident, 'coque': nav.get('coque') if nav else None,
+                         'motif': 'contact physique'}
     else:
         f['p'] = list(q)
         f['distance'] += f['vitesse_propre'] * h
@@ -133,14 +162,14 @@ def resoudre(c, f):
     from . import chantier_naval as CN, bord3d as B3
     from objets import armes as A
     ev = f.get('terminal')
-    if not ev or ev['instant'] > H.instant(c):
+    if RS.projectiles(c).get(f['id']) is not f or not ev or ev['instant'] > H.instant(c):
         return False
     ident = ev['cible']
     q = None if ident == 'bord' else coque(c, ident)
-    if ident != 'bord' and q is None:
+    if ident != 'bord' and (q is None or ev.get('coque', q['id']) != q['id']):
         RS.retirer(c, f)
         return True
-    v = c.vaisseau if q is None else CN.dessiner(c.societe, c.bord.monde, q)
+    v = c.vaisseau if q is None else CN.materialiser(c.societe, c.bord.monde, q)
     # Réutilise les familles et la chute de dégâts du catalogue. Le matériau
     # des tuiles absorbe ensuite le coup ; pas de deuxième blindage fictif.
     spec = f['arme']
