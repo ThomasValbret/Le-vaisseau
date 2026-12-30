@@ -1,0 +1,122 @@
+"""Historique K0 : faits passés et documents effectivement reçus.
+
+Les systèmes métier restent seuls propriétaires des états vivants. Les noms
+sont les identités de carrière existantes (pas les titres ni les postes).
+Aucune lecture publique ne parcourt les faits privés. Pas d'horloge locale.
+"""
+from copy import deepcopy
+from . import horloge as HOR
+
+CLE = "historique_temoignages"
+
+
+def _ecrire(c):
+    return c.vie.setdefault(CLE, {"version": 1, "faits": [], "rapports": {}})
+
+
+def _lire(c):
+    return c.vie.get(CLE, {})
+
+
+def fait(c, fournisseur, reference, nature, donnees):
+    """Appelé par le fournisseur après un acte réel, jamais par un écran.
+
+    Les références identifient le fait chez son fournisseur. Un instantané
+    n'est pas une nouvelle autorité, ni une preuve accessible à quiconque.
+    """
+    r = {"fournisseur": fournisseur, "reference": reference, "nature": nature,
+         "date": HOR.instant_du_pas(c), "donnees": deepcopy(donnees)}
+    _ecrire(c)["faits"].append(r)
+
+
+def archiver_faute(c, f, nature):
+    """L'état de faute existant reste maître des sanctions et des preuves.
+
+    Pour une faute héritée, garder le dernier état connu avant sa mutation,
+    sans fabriquer l'heure historique de sa commission.
+    """
+    faits = _ecrire(c)["faits"]
+    if nature != "commission" and not any(
+            x["fournisseur"] == "fautes" and x["reference"] == f["id"]
+            for x in faits):
+        faits.append({"fournisseur": "fautes", "reference": f["id"],
+                      "nature": "reprise_ancienne", "date": None,
+                      "donnees": deepcopy(f)})
+    fait(c, "fautes", f["id"], nature, f)
+
+
+def _versions(c, service):
+    versions = list(_lire(c).get("rapports", {}).get(service, ()))
+    ancien = c.vie.get("rapports_bord", {}).get(service)
+    if ancien and (not versions or versions[-1] != ancien):
+        versions.append(ancien)
+    return versions
+
+
+def recevoir_rapport(c, service, rapport):
+    """Enregistrer uniquement à la réception attestée par le fournisseur.
+
+    Le fournisseur vérifie présence, canal et capacité du témoin. Une
+    observation privée, un ordre émis ou un rapport préparé ne suffisent pas.
+    Le cache historique de l'ancien format est conservé sans le réécrire.
+    """
+    if rapport["capitaine"] != c.capitaine["nom"]:
+        raise ValueError("Le rapport n'est pas destiné au capitaine actuel.")
+    if rapport["date"] != HOR.instant_du_pas(c):
+        raise ValueError("La réception doit être datée par l'horloge commune.")
+    versions = _versions(c, service)
+    versions.append(rapport)
+    _ecrire(c)["rapports"][service] = deepcopy(versions)
+
+
+def rapports_recus(c, service):
+    """Versions effectivement reçues par cette personne, en ordre de réception.
+
+    Ne révèle pas l'existence des documents d'un prédécesseur. Une ancienne
+    sauvegarde ne gagne pas de savoir à la lecture. Les résultats sont copiés.
+    """
+    nom = c.capitaine["nom"]
+    return deepcopy([r for r in _versions(c, service) if r["capitaine"] == nom])
+
+
+def notices_recues(c, limite=None):
+    """Lire le journal reçu existant sans jamais consulter le journal réel."""
+    nom = c.capitaine["nom"]
+    r = [x for x in c.vie.get("journal_recu", ()) if x["capitaine"] == nom]
+    return deepcopy(r if limite is None else r[-limite:] if limite > 0 else [])
+
+
+def archives(c, service, numero=None):
+    """Projection terminal des documents reçus, sans accès à la vérité privée.
+
+    Un numéro désigne une version parmi les seuls documents du capitaine.
+    Les observations et mesures sont des traces rapportées, pas des diagnostics.
+    """
+    if service == "journal":
+        r = notices_recues(c)
+        page = 1 if numero is None else numero
+        if page < 1:
+            raise ValueError("La page doit être positive.")
+        fin = max(0, len(r) - 20 * (page - 1))
+        debut = max(0, fin - 20)
+        return [f"{i + 1} · {x['date']} s · {x['source']} ({x['canal']}) : {x['texte']}"
+                for i, x in enumerate(r[debut:fin], debut)] or ["Aucune notice reçue sur cette page."]
+    r = rapports_recus(c, service)
+    if numero is None:
+        return [f"{i + 1} · {x['date']} s · {x['auteur']} ({x['canal']})"
+                for i, x in enumerate(r)] or ["Aucun rapport reçu pour ce service."]
+    if not 1 <= numero <= len(r):
+        raise ValueError("Aucun rapport reçu ne porte ce numéro.")
+    x = r[numero - 1]
+    lignes = [f"{service} · version {numero} · {x['date']} s · {x['auteur']} ({x['canal']})"]
+    for o in x.get("observations", ()):
+        lignes.append(f"{o['case']} · {o['date']} s : feu {'oui' if o['feu'] else 'non'}, "
+                      f"dégradation visible {'oui' if o['degrade'] else 'non'}")
+    m = x.get("mesures") or {}
+    if "vitesse_kms" in m:
+        lignes.append(f"{m['date']} s · instrument {m['instrument']} : {m['vitesse_kms']:.2f} km/s")
+    if "piles" in m:
+        lignes.append(f"{m['date']} s · inventaire local : {len(m['piles'])} pile(s)")
+        for p in m["piles"]:
+            lignes.append(str(p))
+    return lignes
