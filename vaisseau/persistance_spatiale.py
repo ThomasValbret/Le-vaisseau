@@ -223,6 +223,15 @@ def importer(c, d):
                 if obj is not b.nous:
                     raise ValueError('projection non reconnue')
                 obj._lire = lambda: (c.bord3d.vol.position, c.bord3d.vol.vitesse)
+        # Les modèles assemblés sont reconstruits depuis les dessins de la carrière,
+        # même dans un processus neuf dont le catalogue ne les connaît pas encore.
+        b.__dict__.pop('_charges_bord', None)
+        b._actualiser_munitions()
+        if not getattr(b, "_echeances_communes", False):
+            from chantier import echeances_armes as EA
+            EA.reprendre_ancien(c, b.ids_tubes, b.tubes)
+            b._echeances_communes = True
+        b._actualiser_echeances()
         return {'calcul': b, 'suite': deepcopy(d['suite'])}
     except (KeyError, TypeError, ValueError, AttributeError, IndexError, RecursionError) as e:
         raise Interdit(f'Sauvegarde spatiale invalide : {e}.') from e

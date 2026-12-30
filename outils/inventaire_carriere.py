@@ -120,7 +120,7 @@ def markdown(d: dict[str, Any]) -> str:
     for t in d['correspondances_technologies_prevues']:
         lignes.append(f"- **{t['idee']}** : {', '.join(t['technologies'])} — {t['limite']}")
     lignes += ['', '## Catalogue proposé dans la PR 100 — suivi de chaque entrée', '',
-               'La présence ci-dessous ne signifie pas adoption. Les cinq reprises adaptées ont des tests ; les autres restent ouvertes ou incompatibles telles quelles.', '']
+               'La présence ci-dessous ne signifie pas adoption. Les reprises adaptées et testées sont signalées par entrée ; les autres restent ouvertes ou incompatibles telles quelles.', '']
     for e in d['proposition_externe']['entrees']:
         lignes.append(f"- `{e['type']}:{e['id']}` — {e['nom']} ; `{e['cible_naturelle']}` ; **{e['statut']}**. {e['raison']} [Source]({e['source']}).")
     lignes += ['', '## Toutes les histoires du corpus de code relevé', '']

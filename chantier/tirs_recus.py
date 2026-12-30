@@ -216,11 +216,10 @@ def defense(c, t):
 
 def _depenser(c, t):
     """Chaque missile qui arrive jusqu'à nous coûte un antimissile et un leurre, quand il y en a."""
-    reste = MU.reserve([x for _, x in c.vaisseau.tuiles()], c.vie, c.vaisseau.effets.get("missiles", 0))
     for k, type_ in (("antimissiles", "antimissile"), ("leurres", "lance_leurres")):
-        if c.vaisseau.nombre(type_):
-            reste[k] = max(0, reste[k] - t["nombre"])
-    c.vie["munitions"] = {**reste, "soute": dict(MU.charge(c.vie, reste["missiles"]))}
+        n = min(MU.etat(c)[k], t["nombre"])
+        if n and c.vaisseau.nombre(type_):
+            MU.debiter(c, k, n)
 
 
 def _arriver(c, t):
@@ -336,7 +335,7 @@ def intercepter(c, id_, nombre=1):
         raise Interdit("Nos missiles sont déjà partis à sa rencontre aujourd'hui.")
     if not 1 <= nombre <= min(tubes, soute):
         raise Interdit(f"De 1 à {min(tubes, soute)} missiles à la fois.")
-    TI._debiter(c, cle, nombre)
+    TI.EA.tirer_route(c, cle, nombre)
     t["interceptee"], p, r = c.jour, chance_interception(c, t, m), Random(f"{c.graine}|rencontre|{t['id']}|{c.jour}")
     abattus = min(t["nombre"], sum(r.random() < p for _ in range(nombre)))
     t["nombre"] -= abattus

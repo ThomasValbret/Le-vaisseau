@@ -433,6 +433,7 @@ class Objet:
     materiau: str="acier"
     capacites: dict=field(default_factory=dict)
     modifs: list=field(default_factory=list)   # l'histoire de l'exemplaire, voir pieces.py
+    echeances_armes: dict=field(default_factory=dict)
     def __post_init__(self):
         self.face=tuple(self.face)
         if self.face not in AXES or self.variante not in VARIANTES or self.prix_base<0 or self.masse<0 or not 0<=self.etat<=1000: raise ValueError("Objet invalide")
@@ -736,13 +737,18 @@ class Plan3D:
                     r.append((c,o.nom))
         return r
 
-    def exporter(self):
+    def exporter(self, *, avec_echeances=False):
         reseaux=getattr(self,"reseaux",None)
+        cases = [{"case": c, **asdict(t)} for c,t in sorted(self.cases.items())]
+        for case in cases:
+            for objet in case["objets"]:
+                if not avec_echeances or not objet["echeances_armes"]:
+                    objet.pop("echeances_armes")
         return {"version":1,"origine":self.origine,"budget":self.budget,"masse_ajoutee":self.masse_ajoutee,"axe":self.axe,"sol":getattr(self,"sol",(0,0,1)),"sols":{str(k):list(v) for k,v in getattr(self,"sols",{}).items()},"parois":dict(getattr(self,"parois",{})),"modele":self.modele,
                 "pas":float(getattr(self,"pas",PAS) or PAS),"region_m":float(getattr(self,"region_m",PAS) or PAS),
                 "migration_grille":getattr(self,"migration_grille",None),
                 "reseaux":reseaux.exporter() if reseaux is not None else None,
-                "cases":[{"case":c,**asdict(t)} for c,t in sorted(self.cases.items())],
+                "cases":cases,
                 "gens":[asdict(g) for g in self.gens.values()],
                 "tambour":asdict(self.tambour) if self.tambour else None}
 

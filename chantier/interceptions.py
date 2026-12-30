@@ -94,7 +94,11 @@ def lancer(c, origine, cible, piste, nombre, efficacite, discrimination, *, sues
     direction = unit(d) if norme(d) else (1., 0., 0.)
     objets = []
     # Tout ce qui peut refuser l'ordre précède la mutation du stock.
-    magasin["munitions"] = {**valeurs, **magasin.get("munitions", {}), "antimissiles": disponible - nombre}
+    if origine == "bord":
+        from . import munitions as MU
+        MU.debiter(c, "antimissiles", nombre)
+    else:
+        magasin["munitions"] = {**valeurs, **magasin.get("munitions", {}), "antimissiles": disponible - nombre}
     for _ in range(nombre):
         f = {"id": RS.identifiant(c, "contre-"), "mode": "contre", "proprietaire": origine,
              "cible": cible, "p": list(p), "v": list(v), "instant": fin, "naissance": fin,

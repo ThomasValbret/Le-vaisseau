@@ -64,3 +64,14 @@ Le responsable demande de vérifier les trois clients et les derniers raccords, 
 ## Précision du mandat — 29 décembre 2026, dépendances avant contenu
 
 Le responsable demande de poursuivre les chantiers ouverts en traitant d'abord les dépendances : états indépendants des scènes, sauvegarde, autonomie des drones et tiers ; fondements des preuves et témoignages avant mensonges et épilogue ; catalogues et récits intégrés progressivement dans le monde existant. L'ordre détaillé et les critères de portée limitée du [graphe de dépendances](../../integration-carriere/registre.json) sont des choix d'implémentation, pas une autorisation de réintroduire un mode combat ni une décision de déclarer les contenus de réserve livrés. Santé reste hors lot.
+
+## Précision du mandat — 29 décembre 2026, tests et extraction du spatial
+
+Le responsable valide la disparition de l'amarrage automatique du pillard
+après une défaite comme objectif : décision et rapprochement doivent découler
+du monde, non d'une fin de scène. Il confirme que les tests ne doivent pas
+interdire l'évolution ou le retrait voulu d'une fonctionnalité. Préserver les
+invariants, modifier les attentes devenues obsolètes et documenter la raison,
+sans cacher une régression. Le responsable lance K0 (faits et témoignages)
+en parallèle ; cette session garde le spatial/combat, sans écrire sur K0.
+Voir [D2a, magasin de carrière](extraction-munitions-2026-12-29.md).

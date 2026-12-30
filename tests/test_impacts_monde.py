@@ -11,11 +11,13 @@ from vaisseau.espace import Salve
 
 
 class ImpactsMonde(unittest.TestCase):
-    def partie(self):
+    def partie(self, preparer=None):
         j = Jeu(accueil=True)
         self.assertIsNone(j.agir({"type": "partie", "faire": "scenario", "scenario": "voyage", "graine": "parole"})["refus"])
         j.agir({"type": "temps", "n": 1})
         c = j.c
+        if preparer is not None:
+            preparer(c)
         x = next(x for x in AL.contacts(c, AL.heure(c)) if x["a_vue"])
         self.assertIsNone(j.agir({"type": "ligne", "ligne": "attaquer " + x["id"]})["refus"])
         b = j.b
