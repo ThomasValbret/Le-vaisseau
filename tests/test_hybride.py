@@ -3,6 +3,7 @@
 import json
 import math
 import unittest
+from copy import deepcopy
 from unittest.mock import patch
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -644,10 +645,12 @@ class Liaison(unittest.TestCase):
     def test_hqa_15_exporter_n_ouvre_pas_le_bord(self):
         c = Carriere("jour")
         self.assertIsNone(getattr(c, "bord3d", None))
+        avant = deepcopy(c.vie)
         sauve = c.exporter()
         self.assertIsNone(getattr(c, "bord3d", None))
         self.assertNotIn("bord3d", sauve)
-        self.assertNotIn("solaire", c.vie)
+        self.assertEqual(c.vie, avant)
+        self.assertEqual(sauve["vie"]["solaire"], avant["solaire"])
 
     def test_hqa_16_un_pas_refuse_ne_decale_pas_les_quarts(self):
         c = Carriere()
