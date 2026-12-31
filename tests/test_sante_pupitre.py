@@ -1,5 +1,6 @@
 import unittest
 from copy import deepcopy
+from math import nextafter
 from chantier import medecine_bord as MB
 from chantier import objets_bord as OB
 from chantier import communications as CO, detours as DT, identifiants as IDS, temoignages as TEM
@@ -114,6 +115,29 @@ class Pupitre(unittest.TestCase):
                 if de_la_reserve:
                     self.assertEqual(recus[0]["source"], reprise.lieu)
                     self.assertEqual(recus[0]["nombre"], 1)
+
+    def test_commande_respecte_la_frontiere_de_la_reserve(self):
+        ancien_vaisseau(self)
+        carriere = Carriere("parole")
+        carriere.allegeance["statut"] = "libre"
+        carriere.societe["vendeurs"]["médicaments"] = {}
+        objet = "lait_infantile"
+        points = OB.fiche(objet).masse / (1000 * CO.TONNES_PAR_POINT_STOCK)
+        seuil = 43 * points
+        for reserve, attendu in ((seuil, 43), (nextafter(seuil, 0.), 42)):
+            with self.subTest(reserve=reserve):
+                reprise = Carriere.importer(carriere.exporter())
+                stock = reprise.societe["stocks"][reprise.lieu]
+                stock["médicaments"] = reserve
+
+                _, texte, _ = executer(reprise, f"pharmacie {objet} 43")
+                _, suivante, _ = executer(reprise, f"pharmacie {objet} 1")
+
+                self.assertIn(f"{attendu} unité", texte)
+                self.assertIn("0 unité", suivante)
+                self.assertEqual(OB.nombre(reprise, objet), attendu)
+                self.assertEqual(reprise.credits, carriere.credits - attendu * OB.PRIX[objet])
+                self.assertEqual(stock["médicaments"], reserve - attendu * points)
 
     def test_terminal_achete_apres_reprise_ancienne_sans_ancrage(self):
         ancien_vaisseau(self)

@@ -5,6 +5,7 @@ qu'elle craint viennent de objets/physique.py. L'état tient dans q["objets"] = 
 [x, y, force], ou [x, y, étage, force] ; la force va de 0 à 1000.
 """
 
+from bisect import bisect_right
 from dataclasses import replace
 from types import SimpleNamespace
 
@@ -435,7 +436,9 @@ def commander_pharmacie(c, objet, nombre):
     prix = 0 if c.onu else PRIX[objet]
     restant = min(nombre, int(max(0, c.credits) // prix)) if prix else nombre
     points = fiche(objet).masse / (1000 * CO.TONNES_PAR_POINT_STOCK)
-    disponibles = int(max(0., reserve.get("médicaments", 0)) / points)
+    stock = max(0., reserve.get("médicaments", 0))
+    # Employer le même produit pour borner la livraison et débiter la réserve.
+    disponibles = bisect_right(range(restant + 1), stock, key=lambda unites: unites * points) - 1
     if vendeur is None:
         restant = min(restant, disponibles)
     if not restant:
