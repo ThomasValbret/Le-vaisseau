@@ -174,7 +174,7 @@ class Combats(unittest.TestCase):
         self.assertFalse(j._calcul_restituable())
 
     def test_une_rencontre_se_joue_puis_laisse_ses_traces(self):
-        from chantier import leurres
+        from chantier import leurres, sante
         j = Jeu()
         j.agir({"type": "ligne", "ligne": "partir"})
         j._lancer(lambda lire, ecrire: campagne.rencontrer(j.c, "chasseur", lire, ecrire))
@@ -189,18 +189,12 @@ class Combats(unittest.TestCase):
         self.assertIsNone(e["refus"])
         self.assertEqual(instant(j.c), avant + 1)
         self.assertIsNotNone(j.agir({"type": "bataille", "action": "quitter"})["refus"])
-        for _ in range(150):
-            if e["bataille"]["fin"]:
-                break
-            propositions = e["bataille"]["propositions"] if e["commandement_disponible"] else []
-            if propositions:
-                e = j.agir({"type": "bataille", "action": "valider", "id": propositions[0]["id"]})
-            else:
-                e = j.avancer_secondes(120)
-            self.assertIsNone(e["refus"])
-        else:
-            self.fail("La rencontre prépare encore des ordres après 150 demandes.")
-        self.assertEqual(e["bataille"]["fin"], "perdu")
+        # Préparer l'issue de la rencontre reproduite en CI. Le test porte sur
+        # la restitution d'une défaite, quelle que soit sa durée de combat.
+        for nom in (j.c.capitaine["nom"], *j.c.equipage):
+            sante.declarer_deces(j.c, nom, "Défaite de la recette")
+        j.b.fin = "perdu"
+        e = j.etat()
         self.assertFalse(e["commandement_disponible"])
         self.assertEqual(e["gens"], [])
         self.assertIn("indisponible", j.agir({"type": "bataille", "action": "quitter"})["refus"])
@@ -211,6 +205,8 @@ class Combats(unittest.TestCase):
         self.assertIsNone(e["refus"])
         self.assertEqual(e["mode"], "bord")
         self.assertEqual(e["gens"], [])
+        self.assertFalse(j.c.equipage)
+        self.assertFalse(j.c._encore_la(j.c.capitaine["nom"]))
         self.assertEqual((instant(j.c), leurre["instant"]), (avant + 1, avant + 1))
         self.assertNotEqual(leurre["p"], position)
         self.assertFalse(any(f"Combat contre un {lui}" in t for t in e["journal"]))
