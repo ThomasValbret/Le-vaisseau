@@ -74,6 +74,7 @@ HEURES_ROUTE = 3     # temps libre en route, pour étudier
 PAR_TACHE = 2        # deux personnes au plus sur une tuile
 SAUVEGARDE = 10
 SAUVEGARDE_ACTIVE = 11  # un ancien lecteur doit refuser, jamais perdre le calcul en silence
+SAUVEGARDE_POURPARLERS = 12
 
 
 PRIX_ERGOLS = 1.0   # crédits par tonne de gaz
@@ -1342,6 +1343,7 @@ class Carriere:
         if manque:
             raise Interdit("Hors de portée de ce vaisseau : " + ", ".join(manque) + ".")
         self.choisie = json.loads(json.dumps(offres[numero - 1]))
+        EV.enregistrer_contrat(self, self.choisie)
         return self.choisie
 
     def renoncer(self):
@@ -1746,14 +1748,26 @@ class Carriere:
             from vaisseau.persistance_spatiale import exporter
             sauve["activite_spatiale"] = exporter(self, activite)
             sauve["version"] = SAUVEGARDE_ACTIVE
+        if self.mission and "pourparlers" in self.mission:
+            if avec_activite:
+                sauve["version"] = SAUVEGARDE_POURPARLERS
+            else:
+                sauve["mission"].pop("pourparlers")
         return sauve
 
     @classmethod
     def importer(cls, d):
-        if d.get("version") not in (SAUVEGARDE, SAUVEGARDE_ACTIVE):
+        version = d.get("version")
+        if version not in (SAUVEGARDE, SAUVEGARDE_ACTIVE, SAUVEGARDE_POURPARLERS):
             raise Interdit("Cette sauvegarde vient d'une autre version.")
-        if (d["version"] == SAUVEGARDE_ACTIVE) != ("activite_spatiale" in d):
+        if version != SAUVEGARDE_POURPARLERS and (version == SAUVEGARDE_ACTIVE) != ("activite_spatiale" in d):
             raise Interdit("Le format de sauvegarde et son interaction active ne correspondent pas.")
+        mission = d.get("mission")
+        if (version == SAUVEGARDE_POURPARLERS) != (isinstance(mission, dict) and "pourparlers" in mission):
+            raise Interdit("Le format de sauvegarde et ses pourparlers ne correspondent pas.")
+        if version == SAUVEGARDE_POURPARLERS:
+            from vaisseau.pourparlers import verifier
+            verifier(mission["pourparlers"])
         p = cls(d["graine"])
         d = json.loads(json.dumps(d))
         for k in cls.CHAMPS:
@@ -1761,6 +1775,7 @@ class Carriere:
         # Les premières coques de #111 consommaient la série spatiale. En
         # reprendre le maximum évite de réutiliser même une coque déjà vendue.
         p.societe.setdefault("numero_coque_bord", p.societe.get("numero_spatial", 0))
+        EV.reprendre(p)
         p.vaisseau = Vaisseau.importer(d["vaisseau"])
         destinataire_ancien = "personne_id" not in p.capitaine
         for fiche in (p.capitaine, *(p.equipage[n] for n in sorted(p.equipage)),

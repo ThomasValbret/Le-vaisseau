@@ -40,9 +40,10 @@ GRAVE = 55         # à partir de là, on parle de ceux qui ne sont pas venus
 
 
 def nouveau(s, m):
-    s["enjeux"] = {"sujets": {}, "attendues": {}}
-    cours = V.en_cours(s, m)
-    _attendre(s, m, cours)
+    s["enjeux"] = {"sujets": {}, "attendues": {}, "occurrences": {}}
+    affaires = V.actualiser(s, m)
+    cours = V.selectionner(s, m, affaires.values())
+    _attendre(s, m, affaires.values())
     _mesurer(s, m, cours, 1)
     for x in s["enjeux"]["sujets"].values():
         x["avant"] = x["force"]
@@ -50,11 +51,31 @@ def nouveau(s, m):
 
 def _attendre(s, m, cours):
     x = s["enjeux"]["attendues"]
-    for e in cours:
+    for e in sorted(cours, key=lambda e: (-e["gravite"], e["id"])):
         if len(x) >= SUIVIES:
             break
-        if e["id"] not in x and e["id"] not in s["regles"]:
-            x[e["id"]] = {"depuis": m["mois"], "limite": m["mois"] + 2 + (100 - e["gravite"]) // 25}
+        if e["id"] not in x:
+            x[e["id"]] = {"depuis": m["mois"], "limite": m["mois"] + 2 + (100 - e["gravite"]) // 25,
+                          "occurrence": V.reference(s, e)}
+
+
+def _reprendre_echeances(s, cours):
+    x = s["enjeux"]["attendues"]
+    for cle, a in list(x.items()):
+        if cle not in cours:
+            del x[cle]
+            continue
+        ref = V.reference(s, cours[cle])
+        if "occurrence" not in a and s["regles"].get(cle, -1) < a["depuis"]:
+            a["occurrence"] = ref
+        if a.get("occurrence") != ref:
+            del x[cle]
+
+
+def reprendre(s, m):
+    """Rattache les échéances anciennes encore valables à l'état sauvegardé."""
+    if "occurrences" not in s["enjeux"]:
+        _reprendre_echeances(s, V.actualiser(s, m))
 
 
 def _cle(e):
@@ -77,22 +98,22 @@ def _mesurer(s, m, evenements, part=1 - INERTIE):
 def avancer(s, m):
     """Le mois passe : les sujets montent ou retombent, et les échéances tombent."""
     r, x = Random(f"enjeux|{s['graine']}|{m['mois']}"), s["enjeux"]
-    cours = {e["id"]: e for e in V.en_cours(s, m)}
-    x["attendues"] = {i: a for i, a in x["attendues"].items() if i in cours}
-    for i, a in list(x["attendues"].items()):
-        if m["mois"] <= a["limite"]:
-            continue
+    cours = V.actualiser(s, m)
+    _reprendre_echeances(s, cours)
+    dues = [i for i, a in x["attendues"].items() if m["mois"] > a["limite"]]
+    for i in dues:
         _echeance(s, m, r, cours[i])
-        del x["attendues"][i]
-        s["regles"][i] = m["mois"]
+    if dues:
+        cours = V.actualiser(s, m)
+        _reprendre_echeances(s, cours)
     _attendre(s, m, cours.values())
-    _mesurer(s, m, cours.values())
+    _mesurer(s, m, V.selectionner(s, m, cours.values()))
 
 
 def _echeance(s, m, r, e):
     besoin, venu = r.choice(e["besoins"]), r.random() < AUTRES
-    V.resoudre(s, m, e["id"], besoin, venu)
-    if e["gravite"] >= GRAVE and SUJET[e["type"]] in GENS:
+    issue = V.resoudre(s, m, e["id"], besoin, venu, a_echeance=True)
+    if issue and e["gravite"] >= GRAVE and SUJET[e["type"]] in GENS:
         texte = suite(e["texte"])
         B.fait(s, m, "reponse" if venu else "abandonnes", e["lieu"], f"un vaisseau a répondu à temps : {texte}" if venu else f"personne n'est venu à temps : {texte}", habitat=e["habitat"])
 
@@ -118,7 +139,8 @@ def force(s, e):
 def limite(s, e):
     """Le dernier mois où un vaisseau peut encore changer quelque chose."""
     a = s.get("enjeux", {}).get("attendues", {}).get(e["id"])
-    return a["limite"] if a else e["fin"]
+    ref = V.reference(s, e)
+    return a["limite"] if a and a.get("occurrence", ref) == ref else e["fin"]
 
 
 def principaux(s, m, lieu=None, combien=8):

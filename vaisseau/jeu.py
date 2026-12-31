@@ -62,11 +62,13 @@ from societe import arsenal as SA
 
 from . import arsenal, escadrille, espace, missiles, ondes, passerelle, quai, scenarios
 from . import exercices as EX
+from . import pourparlers as PP
 from .abordage import DUREE
-from .approche import Approche, Pourparlers
+from .approche import Approche, Pourparlers, executer_parole, texte_parole
 from .assaut import QUESTIONS, Assaut
-from .campagne import rencontrer, tour
+from .campagne import objectif, rencontrer, reprendre_assaut, tour
 from .continuations import LecteurContinu, commande_directe, contexte as contexte_interaction, reprendre as reprendre_interaction
+from .interface import simplifier
 from .moteur import OrdreInvalide
 from .pesee import Pesee
 from .sauvegarde import equiper
@@ -472,12 +474,41 @@ class Jeu:
         if ligne.split()[:1] == ["quitter"]:
             raise Interdit("Fermez simplement la page.")
 
+        reponse = simplifier(ligne).split()
+        if (point := PP.point(self.c)) and reponse and reponse[0] in PP.REPONSES:
+            return self._reponse_pourparlers(point, reponse)
+        choix = objectif(self.c, ligne)
+        if choix and choix.get("combat") == "assaut":
+            p = PP.ouvrir(self.c, choix)
+            cible = self.c.etape().get("cible")
+            annonce = f"{choix['texte']}." + (f" Cible : {cible}." if isinstance(cible, str) else "")
+            self._ecrire("\n".join((annonce, p.journal[0][1], texte_parole(p))))
+            return
         if commande_directe(self.c, ligne):
             self.c, _ = tour(self.c, ligne, LecteurContinu(self), self._ecrire)
         else:
             def jouer(lire, ecrire):
                 self.c, _ = tour(self.c, ligne, lire, ecrire)
             self._lancer(jouer)
+
+    def _reponse_pourparlers(self, point, mots):
+        attente = PP.reprendre(self.c, point)
+        if attente is None:
+            raise Interdit("Cet échange n'est pas disponible dans le contexte actuel.")
+        choix, p = attente
+        debut = len(p.journal)
+        texte = executer_parole(p, mots)
+        PP.noter(point, self.c, p)
+        self._ecrire(texte or "\n".join(t for _, t in p.journal[debut:]))
+        if p.fin:
+            mission = self.c.mission
+            def suite(lire, ecrire):
+                self.c = reprendre_assaut(self.c, choix, p, lire, ecrire)
+                mission.pop("pourparlers")
+
+            self._lancer(suite)
+        else:
+            self.console = [*self.console, texte_parole(p)][-CONSOLE:]
 
     def _armer(self):
         """(tuiles de tourelle, missiles en soute, technologies, titres, ce que le capitaine a choisi, missiles dessinés à bord)."""
@@ -833,22 +864,30 @@ class Jeu:
         self._verifier_destinataire()
         if self.accueil:
             return {"refus": refus, "accueil": True, "mode": "accueil", "scenarios": scenarios.liste(), "graine": self.c.graine, "version": "playtest", "console": [], "evenements": []}
+        scene_active, attente = (self.a if self.fil else None), None
+        if not self.b and not self.fil and (point := PP.point(self.c)):
+            attente = PP.reprendre(self.c, point)
+            if attente:
+                scene_active = attente[1]
         r = {"refus": refus, "evenements": self.evenements, "console": self.console,
              "commandement_disponible": self.commandement_disponible,
              "sauvegarde_disponible": self.fil is None,
              "jour": self.c.jour, "minute": self.c.vie["quarts"]["minute"],
              "seconde": H.seconde(self.c), "instant": H.instant(self.c), "lieu": self.c.lieu,
-             "mode": "bataille" if self.b else "scene" if self.a and self.fil else "bord"}
+             "mode": "bataille" if self.b else "scene" if scene_active else "bord"}
         bataille = {"bataille": self.b.tableau(), "choix": espace.choix()} if self.b else {}
         if self.vitrine and (self.c.mission or self.fil or self.vitrine not in ("chantier", "flotte") and not self._visible(self.vitrine)):
             self.vitrine = None
         plan = (self.c.prevu().exporter() if self.vitrine == "chantier" else quai.apercu(self.c, self.vitrine)) if self.vitrine not in (None, "flotte") else self.c.vaisseau.exporter()
         r["vitrine"] = self.vitrine
         if r["mode"] == "scene":
-            scene = vue_scene(self.a)
+            scene = vue_scene(scene_active)
             plan = scene.pop("plan", None) or plan
+            if attente:
+                scene["voix"] = sorted(point["voix_proposees"])
+                scene["invite"] = "Pour répondre, tapez « promettre », « prouver », « menacer » ou « rompre »."
             r["scene"] = scene
-        if self.vitrine in (None, "flotte", "chantier") and r["mode"] != "scene":
+        if self.vitrine in (None, "flotte", "chantier") and (r["mode"] != "scene" or attente):
             plan = CAM.plan_connu(self.c, plan)
         empreinte = str(hash(json.dumps(plan, sort_keys=True)))
         r["empreinte"] = empreinte
@@ -1042,9 +1081,11 @@ def dire_ordre(o):
 
 def vue_scene(a):
     """Une scène de campagne, telle que les équipes la voient. La page n'apprend jamais ce qu'elles ignorent."""
-    journal = [f"{m} min : {t}" for m, t in a.journal[-60:]]
     if isinstance(a, Pourparlers):
-        return {"genre": "pourparlers", "titre": "Pourparlers", "journal": journal, "auto": None, "voix": sorted(a.gens), "parle": a.porte_parole}
+        journal = [f"Échange {tour} · {texte}" for tour, texte in a.journal[-60:]]
+        return {"genre": "pourparlers", "titre": "Pourparlers", "journal": journal, "auto": None,
+                "voix": sorted(a.gens), "parle": a.porte_parole}
+    journal = [f"{m} min : {t}" for m, t in a.journal[-60:]]
     if isinstance(a, Approche):
         return {"genre": "approche", "titre": "Approche de la station", "journal": journal, "auto": None, "hacker": a.cyber != "aucun", "drones": a.drones}
     assaut = isinstance(a, Assaut)
