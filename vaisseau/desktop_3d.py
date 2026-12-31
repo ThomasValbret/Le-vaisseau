@@ -697,7 +697,7 @@ class Atelier3D(QDialog):
         except (ValueError,KeyError,OverflowError) as e:
             self.horloge.stop();self.synchroniser();self.message.setText(str(e))
         if self._banc() and self.partie.mission and self.partie.mission["phase"]=="decision":self.horloge.stop()
-        if self.partie.combat and self.partie.combat.pause:self.horloge.stop()
+        if self._banc() and self.partie.combat and self.partie.combat.pause:self.horloge.stop()
 
     def avancer_de(self,dt):
         try:
@@ -988,7 +988,8 @@ class Atelier3D(QDialog):
     def equiper_personne(self,action,**donnees):
         nom=self.personne.currentData()
         if not self._banc():
-            return Q.ordonner(self.partie.c,nom,{"quoi":"equipement","action":action,**donnees})
+            return self.partie.agir({"type": "homme", "action": "ordonner", "nom": nom,
+                                     "ordre": {"quoi": "equipement", "action": action, **donnees}})
         if action=="attacher":return self.plan.attacher(nom,donnees["protection"])
         if action=="orienter":return self.plan.orienter(nom,donnees["face"],self.prevision())
         return self.bottes()

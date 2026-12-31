@@ -835,7 +835,7 @@ class Jeu:
             return None
         repos = [n for n in c.equipage if INF.malade(c, n)]
         return {"lieu": c.lieu, "jour": c.jour, "credits": c.credits, "actes": c.acte, "grade": c.grade["nom"],
-                "equipage": len(c.equipage) + 1, "repos": repos, "journal": [r["texte"] for r in CAM.journal_recu(c)[-8:]]}
+                "equipage": len(c.vie["quarts"]["gens"]), "repos": repos, "journal": [r["texte"] for r in CAM.journal_recu(c)[-8:]]}
 
     def _objets(self, plan, vu):
         """Piles vues ou comptées, distinctes de la vérité des stocks."""
