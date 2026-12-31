@@ -1593,13 +1593,13 @@ def avancer(c, minutes=1, pas=1):
     return avancer_secondes(c, minutes * 60, pas=pas)
 
 
-def avancer_secondes(c, secondes, pas=1, *, physique=None, interrompre=lambda: False):
+def avancer_secondes(c, secondes, pas=1, *, physique=None, interrompre=lambda: False, attendre_decision=True):
     """Même échéancier pour les quarts en voyage, pendant un engagement ou
     pendant la récupération d'un engin. Le mouvement est injecté : lui seul
     dépend des ordres et de la granularité du calcul spatial.
     """
     from . import bord3d as B3, horloge as H
-    if physique is None and c.mission and c.etape():
+    if attendre_decision and physique is None and c.mission and c.etape():
         return [_evenement("decision", "On attend votre décision.", pause=True)]
     if physique is None or not actif(c):
         activer(c)

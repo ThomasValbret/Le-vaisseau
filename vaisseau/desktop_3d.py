@@ -473,12 +473,13 @@ class Atelier3D(QDialog):
         self.horloge=QTimer(self)
         self.horloge.setInterval(500)
         self.horloge.timeout.connect(self.tick)
-        self.finished.connect(lambda _:self.horloge.stop())
-        self.setWindowTitle("Le Vaisseau · commandement 3D")
+        self.vitesse_fermeture = None
+        self.finished.connect(self._arreter_horloge)
+        self.setWindowTitle("Le Vaisseau · banc Qt 3D" if self._banc() else "Le Vaisseau · commandement 3D")
         self.resize(1380,870)
         self.setStyleSheet("QWidget{background:#121c29;color:#e3eaf3} QGroupBox{border:1px solid #35495e;margin-top:12px;padding-top:8px} QGroupBox::title{subcontrol-origin:margin;left:8px} QPushButton,QComboBox,QSpinBox,QDoubleSpinBox{background:#223449;border:1px solid #435b72;padding:5px} QPushButton:hover{background:#36536c}")
         l=QVBoxLayout(self)
-        avis=QLabel("CARRIÈRE · CLIENT Qt 3D — même partie que le navigateur et Qt 2D · le plan ne révèle pas les états inconnus.")
+        avis = QLabel("BANC QT 3D · exercice hors carrière" if self._banc() else "CARRIÈRE · CLIENT Qt 3D")
         avis.setWordWrap(True); l.addWidget(avis)
         bar=QHBoxLayout();l.addLayout(bar)
         self.bouton(bar,"Vue 3D",lambda:self.toile.basculer("orbite"))
@@ -695,14 +696,15 @@ class Atelier3D(QDialog):
             self.actualiser();self.toile.update()
         except (ValueError,KeyError,OverflowError) as e:
             self.horloge.stop();self.synchroniser();self.message.setText(str(e))
-        if self.partie.mission and self.partie.mission["phase"]=="decision":self.horloge.stop()
+        if self._banc() and self.partie.mission and self.partie.mission["phase"]=="decision":self.horloge.stop()
         if self.partie.combat and self.partie.combat.pause:self.horloge.stop()
 
     def avancer_de(self,dt):
         try:
             self.partie.avancer(dt)
             e=getattr(self.partie,"dernier_etat",{})
-            if e.get("decision") or e.get("scene") or any(v.get("pause") for v in e.get("evenements",())):
+            if (e.get("commandement_disponible") and (e.get("decision") or e.get("scene"))
+                    or any(v.get("pause") for v in e.get("evenements",()))):
                 self.horloge.stop()
             if e.get("evenements"):
                 self.message.setText("\n".join(v["texte"] for v in e["evenements"]))
@@ -1330,6 +1332,7 @@ class Atelier3D(QDialog):
         if self._banc():
             raise ValueError("Un banc n'a pas de carrière à administrer.")
         from .desktop import Fenetre
+        vitesse = self.vitesse_sim.currentData() if self.horloge.isActive() else 0
         self.horloge.stop()
         dialogue = QDialog(self)
         dialogue.setWindowTitle("Passerelle complète · même carrière")
@@ -1340,8 +1343,30 @@ class Atelier3D(QDialog):
         fenetre.b_3d.hide()  # pas d'empilement récursif des mêmes vues
         layout.addWidget(fenetre)
         fenetre.onglets.setCurrentIndex(onglet)
-        dialogue.finished.connect(lambda _: fenetre.horloge.stop())
+        fenetre.horloge.setInterval(self.horloge.interval())
+        fenetre.regler(vitesse)
+
+        def restituer_horloge(_):
+            fenetre.horloge.stop()
+            self.regler_horloge(fenetre.vitesse)
+
+        dialogue.finished.connect(restituer_horloge)
         return dialogue, fenetre
+
+    def regler_horloge(self, vitesse):
+        if not vitesse:
+            self.horloge.stop()
+            return
+        indice = self.vitesse_sim.findData(vitesse)
+        if indice < 0:
+            self.vitesse_sim.addItem(f"{vitesse} secondes / pas", vitesse)
+            indice = self.vitesse_sim.count() - 1
+        self.vitesse_sim.setCurrentIndex(indice)
+        self.horloge.start()
+
+    def _arreter_horloge(self, _):
+        self.vitesse_fermeture = self.vitesse_sim.currentData() if self.horloge.isActive() else 0
+        self.horloge.stop()
 
     def ouvrir_passerelle(self):
         dialogue, fenetre = self.preparer_passerelle()
@@ -1386,7 +1411,8 @@ class Atelier3D(QDialog):
         self.journal_sim.setVisible(bool(lecture["journal"]))
         self.journal_sim.setPlainText(lecture["journal"])
         m = etat.get("mission") or etat.get("port", {}).get("attend") or {}
-        texte = f"{self.partie.grade} {self.partie.capitaine} · {self.partie.lieu}\nJour {etat.get('jour', self.partie.c.jour)}\n"
+        commandement = f"{self.partie.grade} {self.partie.capitaine}" if etat.get("commandement_disponible", True) else "Commandement indisponible"
+        texte = f"{commandement} · {self.partie.lieu}\nJour {etat.get('jour', self.partie.c.jour)}\n"
         texte += m.get("titre", "") + "\n" + m.get("ordre", "")
         decision = lecture["decision"]
         choix = []

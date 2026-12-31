@@ -345,13 +345,12 @@ class Liaison(unittest.TestCase):
         self.assertAlmostEqual(c.bord3d.stock("composants"), float(OB.nombre(c, "composants")))
 
     def test_le_client_3d_joue_le_combat_de_la_carriere(self):
-        p = PartieHybride.nouvelle("trace")
-        p.c.choisie = p.c.mission_suivante()
-        p.partir()
-        p.engager_combat("chasseur")
+        p = PartieHybride.nouvelle("parole")
+        p.agir({"type": "partie", "faire": "scenario", "scenario": "escorte"})
+        p.avancer(60)
         self.assertIsNotNone(p.combat)
-        self.assertTrue(p.combat.pause)
-        p.combat.rendre()
+        self.assertIs(p.combat, p.c.activite_spatiale["calcul"])
+        p.agir({"type": "bataille", "action": "rendre"})
         lignes = p.terminer_combat()
         self.assertTrue(lignes)
         self.assertIsNone(p.combat)
@@ -394,7 +393,7 @@ class Liaison(unittest.TestCase):
         self.assertNotIn(voisin, a.voisins(depart))
 
     def test_le_combat_3d_reprend_la_soute_de_la_carriere(self):
-        p = PartieHybride.nouvelle("trace")
+        p = PartieHybride(Carriere("trace"))  # calcul isolé pour mesurer les stocks
         p.c.choisie = p.c.mission_suivante()
         p.partir()
         p.engager_combat("chasseur")
@@ -930,7 +929,7 @@ class Pesanteur(unittest.TestCase):
         self.assertTrue(c.bord3d.chemin(gens[0].case, gens[1].case, bottes=False))
 
     def test_une_soute_vide_ne_se_remplit_pas(self):
-        p = PartieHybride.nouvelle("trace")
+        p = PartieHybride(Carriere("trace"))
         p.c.choisie = p.c.mission_suivante()
         p.partir()
         p.c.vie["munitions"] = {"missiles": 0, "antimissiles": 0, "soute": {}, "leurres": 0}
@@ -1017,7 +1016,7 @@ class Pesanteur(unittest.TestCase):
 
     def test_le_combat_lit_les_competences_detaillees(self):
         from chantier.personnes import au_combat, de
-        p = PartieHybride.nouvelle("trace")
+        p = PartieHybride(Carriere("trace"))
         p.c.choisie = p.c.mission_suivante()
         p.partir()
         p.engager_combat("chasseur")

@@ -1,5 +1,5 @@
 "use strict";
-/* La page tient l'horloge et montre ce que le moteur en dit. En pause, elle ne demande plus de temps. */
+/* La page demande des pas à l'horloge commune. En pause, elle n'en demande plus. */
 const $ = id => document.getElementById(id);
 const el = (nom, props = {}, ...enfants) => { const e = document.createElement(nom); for (const [k, v] of Object.entries(props)) k in e && !k.startsWith("aria") ? e[k] = v : e.setAttribute(k, v); e.append(...enfants.flat().filter(x => x != null && x !== false)); return e; };
 const bouton = (texte, onclick, props = {}) => Array.isArray(texte) ? el("button", {type: "button", onclick, ...props}, texte) : el("button", {type: "button", textContent: texte, onclick, ...props});
@@ -77,7 +77,7 @@ function horloge(t) {
   const dt = Math.min(500, t - dernier); dernier = t;
   if (vitesse && etat && !occupe && !document.hidden) {
     compte += dt / 1000 * vitesse / (etat.mode === "scene" ? 3 : 1);
-    if (etat.mode === "scene") { if (compte >= 1 && etat.scene.auto) { compte = 0; taper(etat.scene.auto); } }
+    if (etat.mode === "scene" && etat.commandement_disponible) { if (compte >= 1 && etat.scene.auto) { compte = 0; taper(etat.scene.auto); } }
     else if (compte >= 1 && (vitesse === 1 || t - envoi > 200)) { const n = Math.min(etat.mode === "bord" ? 86400 : 120, Math.floor(compte)); compte = Math.max(0, compte - Math.floor(compte)); envoi = t; demander({type: "temps", secondes: n}); }
   } else if (!vitesse) compte = 0;
   animer(dt, t); requestAnimationFrame(horloge);
@@ -123,12 +123,12 @@ function afficher() {
   const accueil = !!etat.accueil; $("accueil").hidden = !accueil; document.querySelector("header").hidden = accueil;
   if (accueil) { vitesse = 0; for (const id of ["bord", "scene", "combat", "atelier", "systeme", "alentours"]) $(id).hidden = true; return afficherAccueil(); }
   const m = etat.mode, table_ = m === "bord" && ouvert && !!etat.atelier, ciel = m !== "scene" && surCarte && !!etat.carte, pres = m === "bord" && !ciel && surAlentours && !!etat.alentours; $("systeme").hidden = !ciel; $("alentours").hidden = !pres; $("versCarte").hidden = m === "scene"; $("versCarte").textContent = !ciel ? "Carte du système" : m === "bataille" ? "Revenir au combat" : "Revenir à bord"; $("versAlentours").hidden = m !== "bord"; $("versAlentours").textContent = pres ? "Revenir à bord" : "Vue tactique"; $("atelier").hidden = !table_; $("bord").hidden = !(m === "bord" || m === "bataille") || table_ || ciel || pres; $("scene").hidden = m !== "scene"; $("combat").hidden = m !== "bataille" || ciel;
-  if (table_) { vitesse = 0; $("temps").hidden = true; return afficherAtelier(); } $("temps").hidden = false;
-  const temps = VITESSES[m], peut = m === "scene" ? !!etat.scene.auto : m === "bataille" ? true : !etat.decision;
+  const temps = VITESSES[m], peut = !etat.commandement_disponible || (m === "scene" ? !!etat.scene.auto : m === "bataille" || !etat.decision);
   if (!peut) vitesse = 0;
   maj("temps", [m, vitesse, peut], () => [bouton("❚❚", () => regler(0), {"aria-pressed": !vitesse, title: "Pause (espace)", "aria-label": "Pause"}), ...temps.map((v, i) => bouton(m !== "scene" ? DITES[v] : "×" + v, () => regler(v), {"aria-pressed": vitesse === v, disabled: !peut, title: `${v} ${UNITES[m]} (touche ${i + 1})`}))]);
-  $("sauver").disabled = m !== "bord"; $("style").hidden = ciel || pres; $("style").textContent = style === "tuiles" ? "Style léché" : "Style tuiles";
+  $("sauver").disabled = !etat.sauvegarde_disponible; $("style").hidden = ciel || pres; $("style").textContent = style === "tuiles" ? "Style léché" : "Style tuiles";
   if ($("accueilBouton")) $("accueilBouton").hidden = accueil;
+  if (table_) return afficherAtelier();
   if (pres) return afficherAlentours();
   if (ciel) { const b = m === "bataille" ? etat.bataille : null, appel = b ? b.fin ? FINS[b.fin] + "." : b.propositions.length ? "Vos officiers attendent votre accord." : `Un combat est en cours. ${b.adversaire} à ${km(b.distance)}.` : etat.decision?.texte;
     $("carteAlerte").hidden = !appel; maj("carteAlerte", [appel], () => [el("p", {textContent: appel || ""}), bouton(b ? "Revenir au combat" : "Décider", () => basculerCarte(false), {className: "fort"})]); fil("carteFil", b ? b.journal.slice(-40).map(([t, x]) => [`${duree(t)}  ${x}`]) : [...etat.journal.slice(-12).map(t => [t, "doux"]), ...notes.slice(-40)]); return afficherCarte(); }
@@ -141,13 +141,14 @@ function afficher() {
 const personne = nom => etat.gens.find(g => g.nom === nom);
 function commandement() {
   const e = etat, m = e.mission, p = e.port, r = [];
-  r.push(el("h2", {textContent: `${e.capitaine}, ${e.grade || "capitaine"}`}), el("p", {textContent: `Vous commandez ${e.vaisseau}. ${m ? "La mission est en cours : vous en répondez jusqu'à l'arrivée." : "À quai, vous préparez le départ, le bâtiment et l'équipage."}`}));
+  r.push(el("h2", {textContent: e.commandement_disponible ? `${e.capitaine}, ${e.grade || "capitaine"}` : "Commandement indisponible"}));
   r.push(el("p", {textContent: m ? `${m.titre}. ${m.ordre || ""}` : `${p.attend.titre} vers ${p.attend.vers}. ${p.attend.ordre || ""}`}));
   if (e.gravite) r.push(el("p", {textContent: `Pesanteur du moment : ${e.gravite}.`}));
   if (e.bord3d) {
-    const b = e.bord3d, gens = Object.keys(b.gens || {}).length;
+    const b = e.bord3d;
     r.push(el("h3", {textContent: "Bord physique"}),
-      el("p", {textContent: `Temps propre ${Math.round(b.temps)} s. Chaleur ${b.chaleur}. Zones ${b.zones}. Fuites ${b.fuites}. Feux ${b.feux || 0}. ${gens} personnes sur le volume.`}),
+      el("p", {textContent: `Temps propre ${Math.round(b.temps)} s. Personnes observées : ${Object.keys(b.gens || {}).length}. Feux observés : ${b.feux}.`}),
+      el("p", {textContent: b.rapport_machines?.rapport || "Aucun compte rendu des machines reçu."}),
       ...(b.alertes || []).slice(0, 6).map(t => el("p", {className: "mal", textContent: t})));
   }
   if (e.bilan) r.push(el("h3", {textContent: "Bilan de commandement"}),
@@ -182,8 +183,8 @@ function ordreCommun() {   // la voix du capitaine à tout le bord, ou la voie d
 }
 function rapports() {
   const comptes = Object.entries(etat.rapports_bord || {}).flatMap(([service, r]) => [
-    el("h3", {textContent: service === "machines" ? "Avaries observées" : "Sécurité observée"}),
-    el("p", {textContent: r.rapport + (r.source ? ` Source : ${r.source}, reçu à ${r.date} s (${r.statut}).` : "")}),
+    el("h3", {textContent: {machines: "Machines", securite: "Sécurité", navigation: "Navigation", intendance: "Intendance", medical: "Santé"}[service] || service}),
+    el("p", {textContent: r.rapport + (r.source ? ` Source : ${r.source}, reçu à ${r.date} s.` : "") + (r.statut ? ` · ${r.statut}` : "")}),
     bouton("Convoquer pour un compte rendu", () => homme("rapport", null, {service}))]);
   return [el("h2", {textContent: "Rapports et réponses"}), ...comptes, ...(etat.console.slice(-8).map(t => ecrit(t))), el("h3", {textContent: "Journal"}), ...etat.journal.slice(-20).map(t => el("p", {textContent: t}))];
 }
@@ -195,7 +196,8 @@ function monde() {
 function afficherBord() {
   const e = etat, m = e.mission; placerCarte($("vue"));
   $("titre").textContent = e.vaisseau; $("heure").textContent = `Jour ${e.jour}, ${heure(e.minute)}`;
-  $("resume").textContent = `${e.capitaine}, ${e.grade || "capitaine"} · ` + (m ? `${m.titre} : ${m.de} vers ${m.vers}, jour ${m.jours} sur ${m.duree}` : `À quai : ${e.lieu}. ${e.credits.toLocaleString("fr")} crédits`);
+  const commandement = e.commandement_disponible ? `${e.capitaine}, ${e.grade || "capitaine"}` : "Commandement indisponible";
+  $("resume").textContent = commandement + " · " + (m ? `${m.titre} : ${m.de} vers ${m.vers}, jour ${m.jours} sur ${m.duree}` : `À quai : ${e.lieu}. ${e.credits.toLocaleString("fr")} crédits`);
   maj("onglets", [onglet, !!m, e.occasions.ouvertes.length], () => [["commandement", "Commandement"], ["equipage", "Équipage"], ["dossier", "Dossier et ordres"], ["travail", "Travail"], ["cale", "Cale"], ["cameras", "Caméras"], ["radio", "Radio"], ["renseignement", "Renseignement"], ["occasions", "Occasions" + (e.occasions.ouvertes.length ? ` (${e.occasions.ouvertes.length})` : "")], ["rapports", "Rapports"], ["monde", "Monde connu"], ["port", m ? "Mission" : "Port"], ...(m ? [] : [["vivier", "Recruter"], ["chantier", "Chantier"], ["flotte", "Vaisseaux"]])].map(([k, t]) => bouton(t, () => ouvrirOnglet(k), {"aria-pressed": onglet === k})));
   if (m && ["chantier", "flotte", "vivier"].includes(onglet)) onglet = "port";
   if (onglet === "chantier") maj("panneau", [onglet, e.chantier, e.credits, pose], panneauChantier);
