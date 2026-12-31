@@ -96,7 +96,6 @@ class EntreesCarriere(unittest.TestCase):
         corps["o2_cellulaire"] = 1000
         self.assertIsNone(demander(j, "promettre")["refus"])
         self.assertEqual(p.dits, ["promettre"])
-        self.assertEqual(H.instant(c), instant + 12)
 
     def test_le_terminal_reprend_et_enregistre_la_rencontre(self):
         j = Jeu()

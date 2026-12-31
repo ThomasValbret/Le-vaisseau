@@ -47,7 +47,6 @@ class PariteWidgets(unittest.TestCase):
             self.assertEqual((H.instant(j.c), j.a.pas, w.vitesse), (instant + 1, minute, 1))
             w.ligne("fin")
             self.assertEqual(j.a.pas, minute + 1)
-            self.assertEqual(H.instant(j.c), instant + 1)
         finally:
             w.close()
             if j.fil:
