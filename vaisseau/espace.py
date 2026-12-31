@@ -581,10 +581,11 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         self.chaleur = clamp(self.chaleur + (40 if regime == "direct" else 25) * nb)      # chauffé dans le tube, il nous en laisse une part
         s = Salve(f"V{self._tirees}", "nous", self.nous, charge, regime, self.chances()["missile"], self._guides(), None if pointe else self.nez)
         s.adv, s.sciemment = self._a, self._sciemment(self._a)
-        s.doser(self._cible_de_salve(s), self.acc_lui)
         s = self._inscrire_salve(s, self.nous)
-        if hasattr(s, "memoriser_piste"):
-            s.memoriser_piste(self._pour(s))
+        if hasattr(s, "fiche"):
+            s.doser_sur_piste(self.conduite_ia['delai'])
+        else:
+            s.doser(self._cible_de_salve(s), self.acc_lui)
         self._noter(f"Salve {s.id} : {nb} missile{'s' if nb > 1 else ''}, {REGIMES[regime]['nom']}" + (f", vers {self._avec('le', self._a)}." if self.plusieurs else "."))
         if regime != "froid":
             self._allumer(s)
@@ -627,7 +628,10 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
     def _partir(self, s, regime):
         s.allumer(regime)
         with self._sur(s.adv or self._a):
-            s.doser(self._cible_de_salve(s), self.acc_lui)
+            if hasattr(s, "fiche"):
+                s.doser_sur_piste(self.conduite_ia['delai'])
+            else:
+                s.doser(self._cible_de_salve(s), self.acc_lui)
 
     def _allumer(self, avec):
         """Les salves qui attendaient à froid partent, réglées pour arriver avec la plus lente."""
@@ -1030,17 +1034,14 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
     def _voler_salve(self, s):
         if s.sciemment and s.allumee():              # la flamme se voit, et il voit vers qui elle va
             self._offenser(s.adv)
+        if hasattr(s, "fiche"):
+            return self.salves.avancer(s)
         cible = self._pour(s)
-        if hasattr(s, "memoriser_piste"):
-            s.memoriser_piste(cible)
         avant = s.distance(cible)
-        echantillon = (tuple(s.fiche["p"]), tuple(s.fiche["v"])) if hasattr(s, "fiche") else None
         s.voler(cible)
         if self._minuterie(s):
             self.salves.remove(s)
             return
-        if hasattr(self.contres, "intercepter"):
-            self.contres.intercepter(s, echantillon)
         if s.regime == "froid" and s.camp == "nous" and not s.reperee and self.instant % 30 == 0:
             portee = FROID_VU * (1 - s.furtif / 1250) * (2 if self._il_eclaire() else 1)
             s.reperee = s.distance(self.eux) < portee and self._reussit(500, "froid", s.id, self.instant)
@@ -1083,7 +1084,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         self._actualiser_munitions()
         self._actualiser_defense()
         t = self.instant
-        if not hasattr(self.contres, "intercepter"):  # banc historique non ancré
+        if not hasattr(self.contres, "lancer"):  # banc historique non ancré
             for c in [c for c in self.contres if c[0] <= t]:
                 self.contres.remove(c)
                 _, s, camp, chance, i = c
@@ -1103,7 +1104,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
                 if d < self.engage and vise > 0:
                     n = min(vise, canaux, self.stocks["antimissiles"] - self.reserve_contre)
                     self._lancer_contres(s, "nous", n, min(850, 380 + aise * 350 // ECHELLE) * self._part("tir") // ECHELLE * (ECHELLE - self.gene()) // ECHELLE * self.pointage // ECHELLE, self.nous)
-                    if hasattr(self.contres, "intercepter"):
+                    if hasattr(self.contres, "lancer"):
                         self._stocks_reels()  # le lanceur du registre a déjà débité
                     else:
                         self._debiter_munitions("antimissiles", n)
@@ -1478,10 +1479,11 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
             s.adv, s.tireur = proie, moi
         else:
             self._choisir_but(s)
-        s.doser(self._pour(s), acc)
         s = self._inscrire_salve(s, self.eux)
-        if hasattr(s, "memoriser_piste"):
-            s.memoriser_piste(self._pour(s))
+        if hasattr(s, "fiche"):
+            s.doser_sur_piste(self.conduite_ia['delai'])
+        else:
+            s.doser(self._pour(s), acc)
         self._voir_tirer(moi, s)
         self._le_revoir()
 

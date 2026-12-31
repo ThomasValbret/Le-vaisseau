@@ -236,13 +236,6 @@ def avancer(c, f, fin, avant_cible=None):
         f.update(etat="inerte", evenement={"instant": fin, "resultat": "autonomie épuisée"})
 
 
-def intercepter(c, cible, avant):
-    """Le solveur détaillé a déjà déplacé une salve : traiter ses poursuivants."""
-    for f in list(RS.projectiles(c).values()):
-        if f["mode"] == "contre" and f["cible"] == cible["id"]:
-            avancer(c, f, H.instant_du_pas(c), avant)
-
-
 def en_vol(c, cible=None, proprietaire=None):
     return [f for f in RS.projectiles(c).values() if f["mode"] == "contre" and f["etat"] == "actif"
             and (cible is None or f["cible"] == cible) and (proprietaire is None or f["proprietaire"] == proprietaire)]
