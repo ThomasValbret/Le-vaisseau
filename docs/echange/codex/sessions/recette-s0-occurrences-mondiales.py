@@ -189,6 +189,46 @@ def fait_commun_deux_situations():
           "situations distinctes après reprise, aucune nouvelle reçue au bord")
 
 
+def limite_des_controverses():
+    c = Carriere("parole")
+    societe, monde = c.societe, c.monde
+    mois = monde["mois"]
+    habitat = habitat_martien(societe)
+    sources = sorted(societe["orgs"])[:18]
+
+    def ouvrir(numero):
+        texte = f"Sinistre du témoin de controverses {numero}."
+        fait = B.fait(societe, monde, "catastrophe", "Mars", texte, habitat=habitat)
+        exactes = sources[numero * 6:numero * 6 + 3]
+        deformations = sources[numero * 6 + 3:numero * 6 + 6]
+        nouvelle = R._publier(societe, monde, texte, exactes, fait["id"], "catastrophe", lieu="Mars")
+        for source in deformations:
+            R._recevoir(societe, monde, nouvelle, source, 80, R.NIEE, exactes[0])
+        return f"versions|{fait['id']}", fait, nouvelle
+
+    cle, fait, nouvelle = ouvrir(0)
+    cours = {e["id"]: e for e in E.en_cours(societe, monde, "Mars")}
+    originale = cours[cle]
+    societe["enjeux"]["attendues"][cle] = {"depuis": mois, "limite": mois + 2}
+    deuxieme, _, _ = ouvrir(1)
+    cours = {e["id"]: e for e in E.en_cours(societe, monde, "Mars")}
+    assert originale == cours[cle] and originale["pour"] != cours[deuxieme]["pour"]
+
+    troisieme, _, _ = ouvrir(2)
+    c = Carriere.importer(c.exporter())
+    societe, monde = c.societe, c.monde
+    cours = {e["id"]: e for e in E.en_cours(societe, monde, "Mars")}
+    assert monde["mois"] == mois < originale["fin"] and fait in monde["faits"]
+    assert nouvelle in societe["nouvelles"] and R.BORD not in nouvelle["recues"]
+    assert len({originale["pour"], cours[deuxieme]["pour"], cours[troisieme]["pour"]}) == 3
+    assert cle not in cours and E.resoudre(societe, monde, cle, "enqueter", True) is None
+    J.avancer(societe, monde)
+    assert cle not in societe["enjeux"]["attendues"] and cle not in societe["regles"]
+    assert R.vu_du_bord(societe, monde, fait) is None
+    print("OW-012 controverses", cle, deuxieme, troisieme, mois,
+          "première échéance retirée, fait et versions en circulation conservés")
+
+
 if __name__ == "__main__":
     occurrence_reutilisee()
     situation_continue()
@@ -197,3 +237,4 @@ if __name__ == "__main__":
     expiration_et_confidentialite()
     references_des_anciens_contrats()
     fait_commun_deux_situations()
+    limite_des_controverses()
