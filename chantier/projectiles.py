@@ -152,7 +152,7 @@ def avancer(c, fiche, fin, avant_cible):
     ident = RS.cible_projectile(fiche)
     apres_cible = RS.etat_cible(c, ident, fin) if avant_cible else None
     if apres_cible:
-        if s.froid_a_reperer and fin % BALAYAGE_FROID == 0:
+        if s.froid_a_reperer and s.objets and fin % BALAYAGE_FROID == 0:
             _reperer_froid(c, s, ident, apres_cible[0], fin)
         distance = distance_segment(sub(avant, avant_cible[0]), sub(fiche["p"], apres_cible[0]))
         rayon = RS.rayon_cible(c, ident)

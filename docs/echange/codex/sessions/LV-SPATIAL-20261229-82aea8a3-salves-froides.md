@@ -6,7 +6,7 @@ Le balayage d'une salve froide sortante intervient toutes les 30 secondes du mon
 
 Le pas de vol de `chantier/projectiles.py` produit la mesure dans les deux régimes. `chantier/salves.py` partage le réglage de portée avec le banc historique. `vaisseau/melee.py`, `vaisseau/espace.py` et `vaisseau/contres_registre.py` consomment la piste pour la sélection, la visée et le lancement. Le registre de pistes, le stock et la cadence de défense restent ceux du monde.
 
-La recette `tests.test_impacts_monde.ImpactsMonde.test_salve_froide_relevee_par_le_defenseur_seulement` vérifie la cadence, l'absence de vitesse au premier relevé, la salve hors portée, le drapeau sans preuve, l'absence de divulgation et le lancement effectif après le second relevé avec le débit correspondant. Elle compare la même trajectoire avec le lecteur, sans lecteur à pas demandé différent et après une sauvegarde JSON entre les deux relevés. Commande locale sous CPython 3.12.14 et Qt hors écran.
+La recette `tests.test_impacts_monde.ImpactsMonde.test_salve_froide_relevee_par_le_defenseur_seulement` vérifie la cadence, l'absence de vitesse au premier relevé, les salves hors portée et neutralisées, le drapeau sans preuve, l'absence de divulgation et le lancement effectif après le second relevé avec le débit correspondant. Elle compare la même trajectoire avec le lecteur, sans lecteur à pas demandé différent et après une sauvegarde JSON entre les deux relevés. Commande locale sous CPython 3.12.14 et Qt hors écran.
 
 ```sh
 QT_QPA_PLATFORM=offscreen PYTHONHASHSEED=42 python -m unittest -v tests.test_impacts_monde.ImpactsMonde.test_salve_froide_relevee_par_le_defenseur_seulement

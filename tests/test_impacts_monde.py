@@ -210,6 +210,9 @@ class ImpactsMonde(unittest.TestCase):
 
         proche = placer(2_200_000)
         loin = placer(20_000_000)
+        neutralisee = placer(2_200_000)
+        neutralisee.vivants.clear()
+        neutralisee.faux = 0
         # L'ancien drapeau mondial ne prouve ni qui a observé ni quand.
         loin.reperee = True
         sans_lecteur = Carriere.importer(c.exporter(avec_activite=False))
@@ -218,6 +221,7 @@ class ImpactsMonde(unittest.TestCase):
             B3.avancer(c, dt / 60)
             b._voler_salve(proche)
             b._voler_salve(loin)
+            b._voler_salve(neutralisee)
 
         with patch.object(P, "tirage", return_value=0) as acquisition:
             for _ in range(29):
@@ -230,6 +234,7 @@ class ImpactsMonde(unittest.TestCase):
             self.assertIsNone(premiere["v"])
             self.assertNotEqual(premiere["p"], proche.fiche["p"])
             self.assertIsNone(PS.lire(c, ident, loin.id))
+            self.assertIsNone(PS.lire(c, ident, neutralisee.id))
             self.assertIsNone(PS.lire(c, "bord", proche.id))
             sorties = {x["id"]: x for x in b.tableau()["salves"]}
             self.assertFalse(sorties[proche.id]["reperee"])
