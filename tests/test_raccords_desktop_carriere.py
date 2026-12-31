@@ -2,7 +2,6 @@
 import unittest
 from copy import deepcopy
 
-from chantier import carte as CM
 from chantier import histoire as H
 from societe import reseau as SO
 from vaisseau.carte3d import carte, point
@@ -16,11 +15,11 @@ class VuesCarriere(unittest.TestCase):
         etat = jeu.agir({"type": "partie", "faire": "scenario",
                          "scenario": "voyage", "graine": "parole"})
         self.assertIsNone(etat["refus"])
-        return PartieHybride(jeu.c)
+        return PartieHybride(jeu.c, jeu=jeu)
 
     def test_notre_position_en_voyage_vient_de_la_carte_canonique(self):
         partie = self.voyage()
-        attendu = CM.carte(partie.c)
+        attendu = partie.jeu.carte_connue()
         vue = carte(partie)
         self.assertIsNotNone(vue["bord"])
         self.assertEqual(point(vue["bord"]), point(attendu["bord"]))
@@ -31,7 +30,7 @@ class VuesCarriere(unittest.TestCase):
 
     def test_les_contacts_et_habitats_restent_ceux_connus_du_capitaine(self):
         partie = self.voyage()
-        attendu = CM.carte(partie.c)
+        attendu = partie.jeu.carte_connue()
         vue = carte(partie)
         self.assertEqual(vue["navires"], attendu["navires"])
         self.assertEqual(vue["habitats"], attendu["habitats"])
@@ -42,7 +41,7 @@ class VuesCarriere(unittest.TestCase):
     def test_projection_sans_contacts_futurs_ni_avancement_du_monde(self):
         partie = self.voyage()
         avant = deepcopy(partie.c.exporter())
-        attendu = CM.carte(partie.c, 5)
+        attendu = partie.jeu.carte_connue(5)
         vue = carte(partie, 5)
         self.assertEqual(vue["projection"], 5)
         self.assertTrue(vue["bord"]["projection"])
@@ -52,7 +51,7 @@ class VuesCarriere(unittest.TestCase):
 
     def test_position_a_quai_et_coordonnees_des_ports(self):
         partie = PartieHybride.nouvelle("parole")
-        attendu = CM.carte(partie.c)
+        attendu = partie.jeu.carte_connue()
         vue = carte(partie)
         self.assertEqual(point(vue["bord"]), point(attendu["bord"]))
         self.assertEqual([point(x) for x in vue["ports"]],

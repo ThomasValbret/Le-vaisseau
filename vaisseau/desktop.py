@@ -495,25 +495,24 @@ class Fenetre(QMainWindow):
             self.pas(self.vitesse)
 
     def pas(self, n):
-        mode = self.e.get("mode")
-        if mode in ("bord", "bataille"):
+        if self.e.get("mode") in ("bord", "bataille", "scene"):
             self.agir({"type": "temps", "secondes": n})
-        elif mode == "scene":
-            self.regler(0)
-            if self.e["scene"].get("auto"):
-                self.ligne(self.e["scene"]["auto"])
 
     def agir(self, d):
         if self.occupe:
             return
         self.occupe = True
         avant = self.e.get("mode")
+        capitaine = self.e.get("capitaine")
         try:
             self.e = self.jeu.agir(d)
+            if self.e.get("accueil") or (capitaine and self.e.get("capitaine") and capitaine != self.e["capitaine"]):
+                self.fil_alertes.clear()
             for ev in self.e.get("evenements", []):
                 self.fil_alertes.append(str(ev.get("texte", "")))
             self.fil_alertes = self.fil_alertes[-100:]
-            if (self.e.get("refus") or self.e.get("decision") or (avant != self.e.get("mode") and {avant, self.e.get("mode")} != {"bord", "bataille"})
+            if (self.e.get("refus")
+                    or (avant != self.e.get("mode") and {avant, self.e.get("mode")} != {"bord", "bataille"})
                     or any(ev.get("pause") for ev in self.e.get("evenements", []))):
                 self.regler(0)
             if avant != self.e.get("mode"):
@@ -600,7 +599,6 @@ class Fenetre(QMainWindow):
             self.afficher(force=True)
 
     def ouvrir_3d(self):
-        self.regler(0)
         if self.e.get("accueil"):
             QMessageBox.warning(self, "Atelier 3D", "Prenez d'abord le commandement.")
             return
@@ -611,7 +609,20 @@ class Fenetre(QMainWindow):
                 self.jeu.c, str(self.jeu.fichier) if self.jeu.fichier else None, jeu=self.jeu)
         partie = self.dernier_projet_3d
         atelier = Atelier3D(partie.sim.plan, partie.sim.vol, parent=self, partie=partie)
-        atelier.exec()
+        active = self.horloge.isActive()
+        atelier.horloge.setInterval(self.horloge.interval())
+        self.horloge.stop()
+        atelier.regler_horloge(self.vitesse)
+        try:
+            atelier.exec()
+        finally:
+            vitesse = atelier.vitesse_fermeture
+            if vitesse is None:
+                vitesse = atelier.vitesse_sim.currentData() if atelier.horloge.isActive() else 0
+            atelier.horloge.stop()
+            if active:
+                self.horloge.start()
+            self.regler(vitesse)
         self.e = self.jeu.etat()
         self.afficher(force=True)
 
@@ -732,8 +743,11 @@ class Fenetre(QMainWindow):
             vitesse = "vitesse inconnue" if b["vitesse"] is None else f"{b['vitesse']} km/s"
             self.resume.setText(f"T+{b['t']} s · {b['distance']} km · {vitesse}")
         else:
-            self.titre.setText(e["scene"]["titre"])
-            self.resume.setText(texte(e["scene"].get("materiel", "")))
+            scene = e["scene"]
+            self.titre.setText(scene["titre"])
+            date = f"Jour {e['jour']} · {e['minute']//60:02d}:{e['minute']%60:02d}:{e['seconde']:02d}"
+            tour = f"Scène, minute {scene['minute']} sur {scene['duree']}" if "minute" in scene else ""
+            self.resume.setText(" · ".join(filter(None, (date, tour, texte(scene.get("materiel", ""))))))
         self.alerte.setText(e.get("refus") or "\n".join(self.fil_alertes[-2:]))
         self.regler(self.vitesse)
         onglet = self.onglets.currentIndex()
@@ -811,6 +825,7 @@ class Fenetre(QMainWindow):
         m = e.get("mission") or e.get("port", {}).get("attend", {})
         self._label(l, f"{m.get('titre', '')} — {m.get('ordre', '')}")
         self._label(l, "Pesanteur : " + texte(e.get("gravite")))
+        self._reperes_commandement(l)
         if e.get("bilan"):
             self._arbre(l, e["bilan"], "Bilan de commandement")
         if e.get("repas"):
@@ -825,15 +840,19 @@ class Fenetre(QMainWindow):
     def _equipage(self, l):
         e = self.e
         inf = e.get("infirmerie", {})
-        self._label(l, f"Infirmerie · {inf.get('lits', 0)} lits", True)
+        medical = e.get("medical") or {}
+        if medical.get("source"):
+            self._label(l, f"Infirmerie · rapport de {medical['source']} · jour {medical['jour']} · {medical['statut']}", True)
+        else:
+            self._label(l, "Aucun rapport médical reçu", True)
+        self._bouton(l, "Demander un rapport au médecin", lambda: self.agir({"type": "medical", "action": "rapport"}))
         alites = [p for p in inf.get("patients", []) if p.get("lit")]
         for p in inf.get("patients", []):
-            self._label(l, f"{p['nom']} — {p['jours']} j · {p.get('ou','')} · {'soigné' if p.get('vu') else 'sans soin aujourd’hui'}")
+            self._label(l, f"{p['nom']} · {p['jours']} j · {p['ou']} · visite jour {p['jour']}")
             if p.get("lit"):
                 self._bouton(l, "Libérer le lit", lambda p=p: self.homme("aliter", p["nom"], lit=False))
-            elif len(alites) < inf.get("lits", 0):
-                self._bouton(l, "Donner un lit", lambda p=p: self.homme("aliter", p["nom"]))
             else:
+                self._bouton(l, "Donner un lit", lambda p=p: self.homme("aliter", p["nom"]))
                 self._bouton(l, "Réattribuer un lit", lambda p=p: self.choix("Lit de", [(x["nom"],x["nom"]) for x in alites],
                     lambda n: self.homme("aliter", p["nom"], a_la_place=n)), bool(alites))
         self._arbre(l, e.get("besoins", {}), "Besoins connus")
@@ -1005,14 +1024,79 @@ class Fenetre(QMainWindow):
     def _monde(self, l):
         self._cmds(l, [(x.capitalize(),x) for x in ("monde","nouvelles","flux","carte","habitats","organisations","factions","trafic","personnalites","populations","politiques","depeches","ondes","evenements","recherche")])
 
+    def _ouvrir_repere(self, p, comparer=False):
+        self.onglets.setCurrentIndex(self.ONGLETS.index("Rapports"))
+        self._demande_piece(service=p["service"], a=p["a"], b=p["b"] if comparer else None)
+
+    def _reperes_commandement(self, l):
+        points = self.e.get("reperes_commandement", [])
+        self._label(l, "Informations à votre disposition", True)
+        if not points:
+            self._label(l, "Aucun compte rendu ou constat signalé ici. Cela ne certifie pas l'état du bord.")
+        for p in points:
+            self._label(l, p["titre"], True)
+            self._label(l, p["source"] + " · " + p["date"])
+            self._label(l, p["texte"])
+            if p.get("divergence"):
+                suite = f" ({p['nombre_divergences']} écarts au total)" if p["nombre_divergences"] > 1 else ""
+                self._label(l, "Rapprochement de vos pièces : " + p["divergence"] + suite
+                            + " — autre pièce : " + p["autre_source"] + ", " + p["autre_date"]
+                            + ". La cause n'est pas établie.")
+            self._bouton(l, "Lire la pièce — " + p["titre"], lambda p=p: self._ouvrir_repere(p))
+            if p["b"] is not None:
+                self._bouton(l, "Comparer les pièces — " + p["titre"],
+                             lambda p=p: self._ouvrir_repere(p, True))
+        self._bouton(l, "Rapports et demandes",
+                     lambda: self.onglets.setCurrentIndex(self.ONGLETS.index("Rapports")))
+
+    def _demande_piece(self, **d):
+        self.agir({"type": "archives", "capitaine": self.e.get("capitaine"), **d})
+
     def _rapports(self, l):
+        from .lecture_bord import rapport_texte
+        cats = self.e.get("archives_categories", {})
         for service, r in self.e.get("rapports_bord", {}).items():
-            self._label(l, service.capitalize(), True)
-            self._label(l, r["rapport"])
-            if r["source"]:
-                self._label(l, f"Source : {r['source']} · reçu à {r['date']:.0f} s · {r['statut']}")
+            self._label(l, cats.get(service, service.capitalize()), True)
+            self._label(l, rapport_texte(r))
             self._bouton(l, "Convoquer le service", lambda service=service: self.agir({"type":"homme", "action":"rapport", "service":service}))
-        self._label(l, "Les autres comptes rendus restent dans le journal inférieur.")
+            self._bouton(l, "Historique — " + cats.get(service, service), lambda service=service: self._demande_piece(service=service))
+        v = self.e.get("archives")
+        if not v:
+            self._bouton(l, "Consulter les pièces reçues", self._demande_piece)
+            return
+        self._label(l, "Dossier de commandement", True)
+        def choisir(**plus):
+            self._demande_piece(**({"service": v["service"], "page": v["page"], "a": v["a"], "b": v["b"]} | plus))
+        liste = QComboBox()
+        liste.setAccessibleName("Dossier à consulter")
+        for service, titre in cats.items():
+            liste.addItem(titre, service)
+        liste.setCurrentIndex(liste.findData(v["service"]))
+        liste.activated.connect(lambda i: self._demande_piece(service=liste.itemData(i)))
+        l.addWidget(liste)
+        self._rang(l, [("Actualiser", choisir), ("Fermer", lambda: self._demande_piece(action="fermer"))])
+        statut = "Dossier institutionnel du renseignement." if v["institutionnel"] else "Pièces reçues par ce capitaine."
+        self._label(l, f"{statut} {v['total']} pièce(s) · page {v['page']}/{v['pages']}. État du dernier affichage.")
+        self._bouton(l, "Plus récentes", lambda: choisir(page=v["page"] - 1), v["page"] > 1)
+        self._bouton(l, "Plus anciennes", lambda: choisir(page=v["page"] + 1), v["page"] < v["pages"])
+        for p in v["pieces"]:
+            self._label(l, f"Pièce {p['id']} · {p['source']} · {p['date']}")
+            self._label(l, p["resume"])
+            self._bouton(l, f"Lire la pièce {p['id']}", lambda p=p: choisir(a=p["id"], b=None))
+            if v["comparer"] and v["a"] is not None and v["a"] != p["id"]:
+                self._bouton(l, f"Comparer {v['a']} et {p['id']}", lambda p=p: choisir(b=p["id"]))
+        if not v["pieces"]:
+            self._label(l, "Aucune pièce reçue dans ce dossier.")
+        if v["a"] is not None:
+            self._label(l, f"Pièce {v['a']} · {v['selection']['source']} · {v['selection']['date']}" if v["b"] is None
+                        else f"Confrontation des pièces {v['a']} et {v['b']}", True)
+            self._label(l, "Ces documents ne sont pas un accès à la vérité du monde.")
+            for texte in v["contenu"]:
+                self._label(l, texte)
+            if v["joindre"]:
+                self._bouton(l, "Demander un nouveau compte rendu à " + v["selection"]["source"], lambda: choisir(action="joindre"))
+            if v.get("message"):
+                self._label(l, v["message"])
 
     def _carte(self, l):
         c=self.e.get("carte",{})

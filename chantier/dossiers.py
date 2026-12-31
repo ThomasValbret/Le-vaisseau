@@ -6,6 +6,7 @@ dans la partie. Le second donne son avis. Il ménage ses amis, il se trompe, et 
 from . import contenu as C
 from . import histoire as H
 from . import infirmerie as INF
+from . import medecine_bord as MB
 from . import personnel as P
 from . import personnes as PE
 from . import vie as V
@@ -55,19 +56,61 @@ def formations(c, nom, fiche):
             PE.FORMATION_G[PE.de(c, nom, fiche)["vol"]][0], *([brevet] if brevet else []), *(P.FORMATIONS[k]["nom"] for k in fiche.get("perso", {}).get("diplomes", ()))]
 
 
+def _former_avis(c, second, nom):
+    """Appréciation imparfaite du second, selon le modèle relationnel existant."""
+    valeur = c.equipage[nom]["confiance"] + 3 * c.vie["liens"].get(V._cle(nom, second), 0) + H.tirage(c.graine, "avis", second, nom, c.jour // 60) % (2 * ERREUR + 1) - ERREUR
+    if c.equipage[second]["confiance"] < 300:
+        valeur = max(valeur, 600)
+    return next(t for seuil, t in AVIS if valeur >= seuil)
+
+
+def transmettre_avis(c, second):
+    """Au terme d'un entretien attesté par le fournisseur de personnes.
+
+    Pas d'appréciation au simple affichage. La règle relationnelle historique
+    reste une approximation du jugement humain et non une mesure de loyauté.
+    """
+    if second != c.postes.get("second") or second not in c.equipage:
+        return 0
+    from . import temoignages as TEM
+    from . import sante as SA
+    if "quarts" in c.vie:
+        for n in (second, c.capitaine["nom"]):
+            cap = SA.capacites(c, n)
+            if min(cap["conscience"], cap["cognition"]) <= 0:
+                return 0
+    nombre = 0
+    for nom in sorted(c.equipage):
+        if nom == second:
+            continue
+        TEM.recevoir_document_prive(c, "avis_second", nom, "appreciation",
+                                   _former_avis(c, second, nom), second, "entretien individuel")
+        nombre += 1
+    paires = _former_relations(c)
+    texte = " ; ".join(f"{a} et {b} : {'semblent proches' if amis else 'semblent en froid'}"
+                       for a, b, amis in paires) or "Aucune relation notable signalée."
+    TEM.verser_document(c, "relations_rapportees", "bord", "appreciation",
+                        {"source": second, "canal": "entretien individuel", "texte": texte,
+                         "paires": [list(p) for p in paires]},
+                        destinataire=TEM.adresse_personnelle(c))
+    return nombre
+
+
 def avis(c, nom):
-    """Une phrase du second, revue tous les deux mois."""
-    second = c.postes.get("second")
+    """Dernière appréciation reçue, jamais un calcul du caractère en direct."""
     if nom == c.capitaine["nom"]:
         return ""
+    from . import temoignages as TEM
+    docs = [x for x in TEM.documents_prives(c, "avis_second") if x["reference"] == nom]
+    if docs:
+        d = docs[-1]
+        return f"{d['donnees']['source']}, avis reçu à {d['date']} s : « {d['donnees']['texte']} »"
+    second = c.postes.get("second")
     if not second:
         return "Personne ne vous en parle : il n'y a pas de second à bord."
     if nom == second:
         return "C'est votre second. À vous de juger."
-    vrai = c.equipage[nom]["confiance"] + 3 * c.vie["liens"].get(V._cle(nom, second), 0) + H.tirage(c.graine, "avis", second, nom, c.jour // 60) % (2 * ERREUR + 1) - ERREUR
-    if c.equipage[second]["confiance"] < 300:  # il ne vous dira pas ce qui se prépare
-        vrai = max(vrai, 600)
-    return f"{second}, second : « {next(t for seuil, t in AVIS if vrai >= seuil)} »"
+    return "Aucun avis reçu. Convoquez votre second."
 
 
 def dossier(c, nom=""):
@@ -75,10 +118,11 @@ def dossier(c, nom=""):
     nom, p = P.trouver(c, nom)
     fiche, origine = PE.de(c, nom, p), H.origine(c.monde, nom)
     s = p.get("service", {"depuis": 1, "missions": 0, "eclats": 0, "blessures": 0})
+    chef = c.capitaine["nom"]
     return {"nom": nom, "age": c.age(p), "origine": origine, "grade": p["grade"], "specialite": p["specialite"], "postes": [C.POSTES[k]["nom"] for k, x in c.postes.items() if x == nom],
-            "diplomes": formations(c, nom, p), "appreciation": PE.appreciation(fiche), "decouvert": [{k: d[k] for k in ("sujet", "texte", "par", "jour")} for d in fiche["decouvert"]],
+            "diplomes": formations(c, nom, p), "appreciation": PE.appreciation(fiche), "decouvert": [{k: d[k] for k in ("sujet", "texte", "par", "jour")} for d in PE.decouvertes(c, fiche)],
             "service": {"jours": c.jour - s["depuis"], **{k: s[k] for k in ("missions", "eclats", "blessures")}},
-            "au_repos": INF.malade(c, nom) if "quarts" in c.vie else p.get("repos", 0) > c.jour, "avis": avis(c, nom)}
+            "au_repos": INF.malade(c, nom) if nom == chef else bool(MB.repos_signales(c).get(nom)), "avis": avis(c, nom)}
 
 
 def lisible(c, nom):
@@ -88,13 +132,25 @@ def lisible(c, nom):
             "appreciation": d.get("appreciation") or next(t for seuil, t in MENTIONS if d["moyenne"] >= seuil).capitalize(), "service": d["service"], "avis": d["avis"], "decouvert": d.get("decouvert", [])}
 
 
-def vus(c):
-    """Ce que tout le monde remarque à table, sans dire à quel point : (a, b, amis ou non)."""
+def _former_relations(c):
+    """Approximation historique de ce que le second peut remarquer à table."""
     paires = []
     for cle, n in sorted(c.vie["liens"].items()):
         if (n >= V.AMIS or n <= V.FACHES) and H.tirage(c.graine, "vu", cle, c.jour // 60) % AVEUGLE:
             paires.append((*cle.split("|"), n > 0))
     return paires
+
+
+def rapport_relations(c):
+    from . import temoignages as TEM
+    docs = TEM.documents_prives(c, "relations_rapportees")
+    return docs[-1] if docs else None
+
+
+def vus(c):
+    """Relations rapportées à la date du dernier entretien, jamais recalculées."""
+    r = rapport_relations(c)
+    return [tuple(p) for p in r["donnees"]["paires"]] if r else []
 
 
 def murmures(c, bande):

@@ -146,16 +146,30 @@ class Croire(unittest.TestCase):
         for x in RE.marche(c):   # avant de payer, on ne lit pas la réponse
             self.assertNotIn(W.dire(c.societe, x["note"]["sujet"], x["note"]["cle"], x["note"]["valeur"]), [y["texte"] for y in RE.vue(c)["marche"]])
 
-    def test_l_officier_repere_une_partie_des_faux(self):
+    def test_l_officier_repere_une_partie_des_divergences_documentees(self):
         c = carriere()
-        h = un_habitat(c)
-        vrai = W.verite(c.societe, c.monde, "defense", (h,))
-        ns = [note(c, valeur=(vrai + 2) % 5) for _ in range(30)]
+        ns = [note(c, valeur=1) for _ in range(30)]
         c.postes["renseignement"] = next(iter(c.equipage))
-        with patch.object(Carriere, "talent", lambda *_: 1.0):
-            for _ in range(10):
+        # Des affirmations identiques, même fausses, ne se contredisent pas.
+        # L'ancienne recette fournissait la vérité au relecteur ; elle est
+        # remplacée par un contre-document effectivement reçu.
+        with patch.object(Carriere, "talent", lambda *_: 1.0), \
+                patch.object(W, "verite", side_effect=AssertionError("oracle interdit")):
+            self.assertEqual(RE._relire(c), [])
+            self.assertFalse(any(n["doute"] for n in ns))
+            note(c, valeur=2, source=deux_sources(c)[0], age=1)
+            self.assertEqual(RE._relire(c), [])
+            contre = note(c, valeur=2, source=deux_sources(c)[0])
+            for _ in range(11):
                 RE._relire(c)
-        self.assertTrue(10 < sum(n["doute"] for n in ns) < 30)
+            self.assertTrue(10 < sum(n["doute"] for n in ns) < 30)
+            self.assertTrue(all(contre["id"] in n["relecture_refs"] for n in ns))
+            self.assertTrue(all(n["juge"] is None for n in [*ns, contre]))
+            self.assertEqual(RE._relire(c), [])
+            nouveau = note(c, valeur=3, source=deux_sources(c)[1])
+            for _ in range(11):
+                RE._relire(c)
+            self.assertTrue(all(nouveau["id"] in n["relecture_refs"] for n in ns))
 
 
 class Commerce(unittest.TestCase):
