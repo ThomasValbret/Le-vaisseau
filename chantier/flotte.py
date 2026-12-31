@@ -380,11 +380,10 @@ def assurer_coque(c):
 def ranger(c, modele, v, propriete):
     """Un vaisseau nouvellement acquis attend à quai, ici."""
     assurer_coque(c)
-    from . import identifiants as IDS
     v = v.copie()
     for _, tuile in v.tuiles():
         tuile.pop("composant_id", None)
-    IDS.assurer_composants(c, v)
+    v.rattacher_composants(c.societe)
     c.quais.append({"modele": modele, "lieu": c.lieu, "propriete": propriete, "installees": None,
                     "coque_bord": _nouvelle_reference_coque(c), "vaisseau": v.exporter(avec_echeances=True)})
 
@@ -431,8 +430,7 @@ def embarquer(c, modele):
         c.vie.pop(cle, None)
     c.vie["generation_coque"] = c.vie.get("generation_coque", 0) + 1
     c.vaisseau, c.modele, c.propriete = Vaisseau.importer(q["vaisseau"]), q["modele"], q["propriete"]
-    from . import identifiants as IDS
-    IDS.assurer_composants(c, c.vaisseau)
+    c.vaisseau.rattacher_composants(c.societe)
     c.vie["coque_bord"] = nouvelle_coque
     # Logiciels et formations suivent l'équipage ; pièces et circuits restent dans la coque.
     suivent = {k for k in c.bord.installees if TECHNOS[k].installation in ("logiciel", "equipage", "monde")}

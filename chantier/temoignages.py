@@ -368,7 +368,7 @@ def inspections_du_bord(c, nom):
 def constater_inspection(c, nom, case, type_, texte, *, certitude=1):
     """Le fournisseur d'interventions atteste ici une inspection terminée."""
     tuile = c.vaisseau.dessus(tuple(case))
-    composant = IDS.assurer_composant(c, tuile) if tuile and type_ == tuile["type"] else None
+    composant = IDS.assurer_composant(c.societe, tuile) if tuile and type_ == tuile["type"] else None
     observation = None
     if composant is not None:
         observation = observer(c, IDS.personne(c, nom), composant, "inspection",
