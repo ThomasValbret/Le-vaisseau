@@ -425,9 +425,32 @@ class Combat3D(Bataille):
         u = self.postes.get(k)
         return bool(u and u in c.postes.values())
 
+    def _reprendre_decisions_pupitres(self):
+        c = getattr(self.carriere, 'c', None)
+        if c is None:
+            return
+        from chantier import decisions_pupitres as DP
+        ancien = getattr(self, '_commandant_decisions', None)
+        note, succession = DP.rattacher(c, self.modes, self.force, self.reflexion)
+        self.modes, self.force, self.reflexion = note['modes'], note['force'], note['reflexion']
+        self._commandant_decisions = note['capitaine']
+        if succession or (ancien is not None and ancien != note['capitaine']):
+            self.propositions.clear()
+            self._refus.clear()
+            # Une autorisation non exécutée de l'ancien commandant ne suit
+            # pas le nouveau. Les tirs déjà émis continuent dans le registre.
+            for x in self.montures:
+                x['choisie'] = False
+                x['emploi'] = 'cesse'
+
+    def _reflechir(self):
+        self._reprendre_decisions_pupitres()
+        return super()._reflechir()
+
     def suivre_postes(self):
         if getattr(self.carriere, "c", None) is None:
             return
+        self._reprendre_decisions_pupitres()
         self.prise.clear()
         for k, u in self.postes.items():
             if self.modes[k] == "officier" and u and not self.delegue(k):
@@ -456,6 +479,7 @@ class Combat3D(Bataille):
     def _liaison_commandement(self, pupitre):
         c = getattr(self.carriere, "c", None)
         if c is None: return
+        self._reprendre_decisions_pupitres()
         from chantier import quarts as Q
         if self.modes.get(pupitre) == "ia" and self.ia_sait(pupitre):
             # Une IA ne fournit pas une télécommande indépendante du réseau.
@@ -465,6 +489,7 @@ class Combat3D(Bataille):
             raise OrdreInvalide("Pas de liaison immédiate avec ce pupitre. Rejoignez l’opérateur ou rétablissez la transmission ; aucun ordre tactique n’est exécuté à distance sans canal.")
 
     def confier(self, k, mode):
+        self._reprendre_decisions_pupitres()
         # Le choix « je valide » est une politique du capitaine, pas un ordre
         # exécuté au pupitre ni une présence inventée. L’exécution reste gardée.
         if mode == "ia":
@@ -480,6 +505,21 @@ class Combat3D(Bataille):
         if getattr(self.carriere, "c", None) is not None and pupitre in PUPITRES and self.vide(pupitre):
             raise OrdreInvalide("Ce pupitre n'est pas tenu. Mobilisez un opérateur ou confiez-le à une IA capable.")
         return super().forcer(pupitre, ordre)
+
+    def _proposition_recue(self, id_):
+        self._reprendre_decisions_pupitres()
+        p = self._trouver(id_)
+        k = p['pupitre']
+        if self.vide(k) or p['qui'] != self._qui(k):
+            raise OrdreInvalide("Cette proposition n'est plus celle de l'opérateur en poste.")
+        self._liaison_commandement(k)
+        return p
+
+    def refuser(self, id_):
+        if getattr(self.carriere, 'c', None) is not None:
+            self._proposition_recue(id_)
+            self._present()
+        return super().refuser(id_)
 
     def affecter(self, k, uid):
         if getattr(self.carriere, "c", None) is None:
@@ -565,11 +605,14 @@ class Combat3D(Bataille):
             raise OrdreInvalide("Le commandant ne peut plus tenir son poste.")
 
     def valider(self,id_):
-        self._liaison_commandement(self._trouver(id_)["pupitre"])
+        if getattr(self.carriere, "c", None) is None:
+            self._present()
+            return super().valider(id_)
+        p = self._proposition_recue(id_)
         self._present()
-        if getattr(self.carriere, "c", None) is not None and self.vide(self._trouver(id_)["pupitre"]):
-            raise OrdreInvalide("Le pupitre n'est plus tenu.")
-        return super().valider(id_)
+        self._appliquer(p['pupitre'], p['ordre'])
+        if p in self.propositions:
+            self.propositions.remove(p)
 
     def _peser(self, g):
         if getattr(self.carriere, "c", None) is None:
