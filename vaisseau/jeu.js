@@ -86,7 +86,7 @@ function horloge(t) {
   if (vitesse && etat && !occupe && !document.hidden) {
     compte += dt / 1000 * vitesse / (etat.mode === "scene" ? 3 : 1);
     if (etat.mode === "scene" && etat.commandement_disponible) { if (compte >= 1 && etat.scene.auto) { compte = 0; taper(etat.scene.auto); } }
-    else if (compte >= 1 && (vitesse === 1 || t - envoi > 200)) { const n = Math.min(etat.mode === "bord" ? 86400 : 120, Math.floor(compte)); compte = Math.max(0, compte - Math.floor(compte)); envoi = t; demander({type: "temps", secondes: n}); }
+    else if (compte >= 1 && (vitesse === 1 || t - envoi > 200)) { const n = Math.min(etat.mode === "bord" ? 86400 : 120, Math.floor(compte)); compte -= n; envoi = t; demander({type: "temps", secondes: n}); }
   } else if (!vitesse) compte = 0;
   animer(dt, t); requestAnimationFrame(horloge);
 }
@@ -127,6 +127,10 @@ function afficherAccueil() {
       el("p", {className: "doux", textContent: "Ce que vous ne savez pas encore n'est pas affiché. Un dossier montre les formations et une appréciation ; le reste se découvre."})));
 }
 function afficher() {
+  const avance = etat?.avance, partielle = $("avance-partielle");
+  const texteAvance = avance?.restantes ? `${avance.jouees} s jouées sur ${avance.demandees} s · ${avance.restantes} s à jouer` : "";
+  partielle.hidden = !texteAvance;
+  if (partielle.textContent !== texteAvance) partielle.textContent = texteAvance;
   if (!etat) return; if (enfonce) { attente = true; return; }
   const accueil = !!etat.accueil; $("accueil").hidden = !accueil; document.querySelector("header").hidden = accueil;
   if (accueil) { vitesse = 0; for (const id of ["bord", "scene", "combat", "atelier", "systeme", "alentours"]) $(id).hidden = true; return afficherAccueil(); }

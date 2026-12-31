@@ -47,7 +47,7 @@ from .moteur import ECHELLE, clamp
 from .objectifs import INTERCEPTEUR, OBJECTIFS, SCENES, conclure, conclure_assaut, conclure_scene, renfort
 from .pesee import Pesee
 from .sauvegarde import DRONE, TUILE_DU_MODULE, equiper, est_du_module
-from .rencontres import face_a, montrer, notre_convoi, notre_escorte, passants, pilleur, solder, suite, vis_a_vis
+from .rencontres import face_a, montrer, notre_convoi, notre_escorte, passants, solder, suite, vis_a_vis
 from .section import PAR_ARMURERIE, ROBOT
 
 SANS_NOM = "personne à bord ne sait à qui il est"
@@ -539,15 +539,13 @@ def rencontrer(c, adversaire, lire=input, ecrire=print, avec=None):
     combat = engager(c, lui, lire, autres=autres, surprise=not vu, **avec)
     if not _livrer(c, combat, lire, ecrire, {"type": "rencontre", "adversaire": adversaire, "lui": lui}):
         return
-    _suite_rencontre(c, combat, adversaire, lui, lire, ecrire)
+    _suite_rencontre(c, combat, adversaire, ecrire)
 
 
-def _suite_rencontre(c, combat, adversaire, lui, lire, ecrire):
+def _suite_rencontre(c, combat, adversaire, ecrire):
+    """Restitue la rencontre. Un abordage requiert une approche et un accès effectifs."""
     if isinstance(adversaire, dict) and not adversaire["connu"] and combat.fin != "perdu":
         _nommer(c, combat, adversaire)
-    if combat.fin == "perdu" and pilleur(c, lui):  # une patrouille ne prend rien, un vaisseau de course vit de ses prises
-        ecrire(f"Le {_nom(combat)} revient, et s'amarre.")
-        _livrer_abordage(c, "prendre", 0, lire, ecrire)
 
 
 def ouvrir_le_feu(c, id_, lire=input, ecrire=print):
