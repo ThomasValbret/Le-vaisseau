@@ -132,6 +132,15 @@ TUILES = {
     "antimissile": {"symbole": "a", "nom": "Antimissiles", "lieu": "exterieur", "volume": 0.5, "composants": 6, "heures": 30, "niveau": 3, "energie": -6, "chaleur": 3, "techno": "antimissile", "antimissile": 1, "antimissiles": 8, "materiaux": METAUX},
     "lance_leurres": {"symbole": ";", "nom": "Lance-leurres (4)", "lieu": "exterieur", "volume": 0.3, "composants": 3, "heures": 16, "niveau": 2, "energie": -1, "chaleur": 0, "leurres": 4, "materiaux": METAUX},
 }
+TUILES.update({
+    "hygrometre_medical":{"symbole":"η","nom":"Hygromètre de compartiment","volume":0.01,"composants":1,"heures":4,"niveau":1,"energie":-0.05,"chaleur":0.01,"materiaux":METAUX},
+    "dosimetre_medical":{"symbole":"δ","nom":"Dosimètre de compartiment","volume":0.02,"composants":2,"heures":8,"niveau":2,"energie":-0.1,"chaleur":0.05,"materiaux":METAUX},
+    "analyse_medicale": {"symbole": "α", "nom": "Analyseur biologique", "volume": 0.08, "composants": 3, "heures": 12, "niveau": 2, "energie": -1, "chaleur": 0.5, "materiaux": METAUX},
+    "imagerie_medicale": {"symbole": "β", "nom": "Imagerie multimodale", "volume": 0.3, "composants": 8, "heures": 24, "niveau": 2, "energie": -5, "chaleur": 3, "materiaux": METAUX},
+    "bloc_medical": {"symbole": "χ", "nom": "Bloc opératoire compact", "volume": 0.25, "composants": 8, "heures": 24, "niveau": 2, "energie": -4, "chaleur": 2, "materiaux": METAUX},
+    "ventilation_medicale": {"symbole": "ψ", "nom": "Ventilateur médical", "volume": 0.08, "composants": 3, "heures": 12, "niveau": 2, "energie": -1, "chaleur": 0.5, "materiaux": METAUX},
+    "reeducation_medicale": {"symbole": "ω", "nom": "Station de rééducation instrumentée", "volume": 0.18, "composants": 5, "heures": 16, "niveau": 2, "energie": -2, "chaleur": 1, "materiaux": METAUX},
+})
 for _t in TUILES.values():
     _t.setdefault("couche", "equipement")
     _t.setdefault("lieu", "interieur")

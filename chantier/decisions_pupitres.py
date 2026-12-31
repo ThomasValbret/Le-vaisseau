@@ -1,9 +1,6 @@
-"""Politiques et échéances des pupitres, appartenant au commandement du bord.
-
-Les propositions qui portent encore des identifiants locaux de contact ne
-sont pas migrées ici. Aucun ordre exécuté n'est rejoué lors d'un raccord.
-"""
+"""Politiques et échéances des pupitres du commandement du bord."""
 from copy import deepcopy
+from . import horloge as H, identifiants as IDS
 
 CLE = 'decisions_pupitres'
 
@@ -16,16 +13,17 @@ def rattacher(c, modes, force, reflexion):
     Les décisions déjà exécutées dans le monde ne sont pas annulées.
     """
     nom = c.capitaine['nom']
+    identifiant = IDS.personne(c)
     precedent = c.vie.get(CLE)
-    if precedent is not None and precedent['capitaine'] == nom:
+    if precedent is not None and identifiant is not None and precedent.get('capitaine_id') == identifiant:
         return precedent, False
     succession = precedent is not None
     if succession:
         c.vie.setdefault('archives_decisions_pupitres', []).append(deepcopy(precedent))
         modes = dict.fromkeys(modes, 'valider')
         force = {}
-        from . import horloge as H
         reflexion = dict.fromkeys(modes, H.instant_du_pas(c))
-    note = {'capitaine': nom, 'modes': dict(modes), 'force': dict(force), 'reflexion': dict(reflexion)}
+    note = {'capitaine': nom, 'capitaine_id': identifiant, 'modes': dict(modes),
+            'force': dict(force), 'reflexion': dict(reflexion), 'delegues': {}}
     c.vie[CLE] = note
     return note, succession

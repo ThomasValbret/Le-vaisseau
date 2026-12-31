@@ -19,6 +19,7 @@ from fiches.fiche import facteur
 from .capacites3d import fiche,priorite,passif,propulsion,effort,valider,facteur_regime,limites_regime,maintien
 from . import nutrition3d as N
 from . import parois as PA
+from . import humidite as HU, calibration_sante as CAL
 
 PAS_SIM=5.0
 FOND=.1         # part de sa chaleur qu'un réacteur dégage encore quand rien ne lui est demandé
@@ -147,6 +148,11 @@ class Simulation3D:
         if not all(isfinite(v) and v>=0 for v in self.stocks.values()):raise ValueError("Stocks invalides")
         self.vies={}
         self.gaz={}
+        self.vapeur={}
+        self.temperature_air={}
+        self.condensat=0.
+        self.eau_latente=0.
+        self.perte_vapeur=0.
         self.portes={}
         self.feux={}
         self.chaleur=0.
@@ -220,6 +226,12 @@ class Simulation3D:
     def p(self,c):return pression(self.gaz.get(c,ZERO))
     def o2(self,c):return oxygene(self.gaz.get(c,ZERO))
     def co2(self,c):return self.gaz.get(c,ZERO)[2]*R[2]*TEMP/VOLUME
+    def humidite_relative(self,c,temperature=None):
+        if c not in self.gaz or self.p(c)<1000:return None
+        t=self.temperature_air.get(c,20.) if temperature is None else temperature
+        return HU.relatif(self.vapeur.get(c,0.),t,VOLUME)
+    def pression_totale(self,c):
+        return self.p(c)+self.vapeur.get(c,0.)*HU.R_VAPEUR*(self.temperature_air.get(c,20.)+273.15)/VOLUME
     def respirable(self,c):return _respirable(self.gaz.get(c,ZERO))
     def _vivants(self):
         vivants = self.vivants_carriere() if hasattr(self, "vivants_carriere") else None
@@ -268,6 +280,9 @@ class Simulation3D:
             self.masse_plan=self.plan.masse_ajoutee
         accessibles={c for c,v in self.plan.cases.items() if v.accessible}
         self.gaz={c:self.gaz.get(c,AIR if initial else ZERO) for c in sorted(accessibles)}
+        self.perte_vapeur+=sum(v for c,v in self.vapeur.items() if c not in accessibles)
+        self.vapeur={c:self.vapeur.get(c,HU.masse_reference(20.,VOLUME) if initial else 0.) for c in sorted(accessibles)}
+        self.temperature_air={c:self.temperature_air.get(c,20.) for c in sorted(accessibles)}
         self.vies={n:self.vies.get(n,Vie()) for n in self.plan.gens}
         self.portes={c:self.portes.get(c,False) for c in sorted(accessibles) if self.plan.cases[c].type in ("porte","sas")}
         self.feux={c:f for c,f in self.feux.items() if c in accessibles and f>1e-4}
@@ -295,7 +310,8 @@ class Simulation3D:
         if initial:
             for i,z in enumerate(self.zones):
                 if self.fuites[i]:
-                    for c in z:self.gaz[c]=ZERO
+                    for c in z:
+                        self.gaz[c]=ZERO;self.vapeur[c]=0.
         self._melanger()
         self._structure_vue=self._empreinte_structure()
         self._alloc_cle=None
@@ -420,7 +436,8 @@ class Simulation3D:
     def _melanger(self):
         for z in self.zones:
             g=tuple(sum(self.gaz[c][i] for c in z)/len(z) for i in range(3))
-            for c in z:self.gaz[c]=g
+            vapeur=sum(self.vapeur.get(c,0.) for c in z)/len(z)
+            for c in z:self.gaz[c]=g;self.vapeur[c]=vapeur
 
     def porte(self,c,ouvrir):
         if c not in self.portes:raise ValueError("Pas de porte")
@@ -617,7 +634,12 @@ class Simulation3D:
     def _air(self,dt):
         vivants=defaultdict(int)
         for n,g,_ in self._vivants():
-            if n not in self.en_tenue:vivants[self.zone_case.get(g.case,-1)]+=1
+            if n not in self.en_tenue and n not in getattr(self,"dependants",{}):vivants[self.zone_case.get(g.case,-1)]+=1
+        for case,poids in getattr(self,"dependants",{}).values():
+            vivants[self.zone_case.get(case,-1)]+=poids
+        total=sum(vivants[i] for i in range(len(self.zones)))
+        latent=min(self.eau_latente,total*(CAL.EAU_LATENTE_JOUR-CAL.EAU_METABOLIQUE_JOUR)*dt/86400.)
+        self.eau_latente-=latent
         for i,z in enumerate(self.zones):
             n=len(z);gas=[sum(self.gaz[c][j] for c in z) for j in range(3)]
             if self.fuites[i]:
@@ -641,6 +663,7 @@ class Simulation3D:
                 gas=list(add(gas,melange(x)))
             air=tuple(x/n for x in gas)
             for c in z:self.gaz[c]=air
+            HU.zone(self,z,dt,cons,occupants,recycle,latent*occupants/max(1,total),VOLUME)
 
     def _produire(self,dt):
         for m in self.machines.values():
@@ -821,6 +844,8 @@ class Simulation3D:
     def _securiser(self,prevu,dt,occupes):
         # Réserver les sièges et chercher un trajet réellement praticable sous le champ actuel.
         for nom,g,v in self._vivants():
+            # Le contrôleur de carrière conserve l’autorité du trajet pédiatrique.
+            if nom in getattr(self,"dependants",{}):continue
             if self._sur(g,prevu):continue
             a=pesanteur(prevu,self.plan.position(g.case),self.plan.tambour)
             if norme(a)<=DEBOUT*G:
@@ -1395,6 +1420,7 @@ class Simulation3D:
             for s in cell.surfaces:
                 surfaces.append((s,s.etat,s.ouverture,s.materiau,s.sorte))
         return {"vol":self.vol.exporter(),"stocks":dict(self.stocks),"gaz":dict(self.gaz),
+            "vapeur":dict(self.vapeur),"temperature_air":dict(self.temperature_air),"condensat":self.condensat,"eau_latente":self.eau_latente,"perte_vapeur":self.perte_vapeur,
             "portes":dict(self.portes),"feux":dict(self.feux),
             "vies":{n:asdict(v) for n,v in self.vies.items()},
             "cases":cases,"objets":objets,"surfaces":surfaces,
@@ -1418,6 +1444,7 @@ class Simulation3D:
         self.plan.masse_ajoutee=d["masse_ajoutee"]
         self.vol=Vol3D.importer(d["vol"])
         self.stocks=dict(d["stocks"]);self.gaz=dict(d["gaz"]);self.portes=dict(d["portes"]);self.feux=dict(d["feux"])
+        self.vapeur=dict(d["vapeur"]);self.temperature_air=dict(d["temperature_air"]);self.condensat=d["condensat"];self.eau_latente=d["eau_latente"];self.perte_vapeur=d["perte_vapeur"]
         self.vies={n:Vie(**v) for n,v in d["vies"].items()}
         self.chaleur=d["chaleur"];self.charge=d["charge"];self.appoint=d["appoint"];self.suite=d["suite"];self.journal=list(d["journal"])
         self.alertes=list(d["alertes"]);self._dernieres=set(d["dernieres"])
@@ -1441,7 +1468,8 @@ class Simulation3D:
 
     def exporter(self):
         return {"version":1,"plan":self.plan.exporter(avec_echeances=True),"vol":self.vol.exporter(),"stocks":dict(self.stocks),
-            "gaz":[[c,list(g)] for c,g in sorted(self.gaz.items())],"portes":[[c,v] for c,v in sorted(self.portes.items())],
+            "gaz":[[c,list(g)] for c,g in sorted(self.gaz.items())],
+            "humidite":{"vapeur":[[c,v] for c,v in sorted(self.vapeur.items())],"temperature":[[c,v] for c,v in sorted(self.temperature_air.items())],"condensat":self.condensat,"eau_latente":self.eau_latente,"perte":self.perte_vapeur},"portes":[[c,v] for c,v in sorted(self.portes.items())],
             "feux":[[c,f] for c,f in sorted(self.feux.items())],"vies":{n:asdict(v) for n,v in self.vies.items()},
             "chaleur":self.chaleur,"charge":self.charge,"suite":self.suite,"journal":deepcopy(self.journal),"alertes":list(self.alertes),
             "commandes":deepcopy(self.commandes),"mode":self.mode,"cible_acc":self.cible_acc,
@@ -1456,6 +1484,15 @@ class Simulation3D:
         if d.get("version")!=1:raise ValueError("Version de simulation 3D inconnue")
         s=cls(Plan3D.importer(d["plan"]),Vol3D.importer(d["vol"]),d.get("stocks"),False)
         s.gaz={tuple(c):tuple(g) for c,g in d.get("gaz",[])}
+        h=d.get("humidite")
+        if h is None:
+            # Migration unique, air initial d’une ancienne sauvegarde pressurisée.
+            s.vapeur={c:HU.masse_reference(20.,VOLUME)*min(1.,s.p(c)/P_NOM) for c in s.gaz}
+        else:
+            s.vapeur={tuple(c):float(v) for c,v in h["vapeur"]}
+            s.temperature_air={tuple(c):float(v) for c,v in h.get("temperature",[])}
+            s.condensat=float(h["condensat"]);s.eau_latente=float(h["eau_latente"]);s.perte_vapeur=float(h["perte"])
+            if not all(isfinite(x) and x>=0 for x in (*s.vapeur.values(),s.condensat,s.eau_latente,s.perte_vapeur)) or not all(isfinite(x) for x in s.temperature_air.values()):raise ValueError("Humidité illisible")
         s.portes={tuple(c):bool(v) for c,v in d.get("portes",[])}
         s.feux={tuple(c):float(f) for c,f in d.get("feux",[])}
         s.vies={n:Vie(**v) for n,v in d.get("vies",{}).items()}

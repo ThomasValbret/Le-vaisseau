@@ -39,6 +39,7 @@ from . import evenements as EV
 from . import communications as CO
 from . import fautes as FA
 from . import flotte as F
+from . import identifiants as IDS
 from . import gravite as G
 from . import anciennes_places as ANC
 from . import histoire as H
@@ -110,6 +111,10 @@ class Carriere:
         self.perso = P.nouveau()              # absents, places à pourvoir, testament, coffre
         self.bord = S.nouveau(self.graine, self.equipage)  # l'arbre des technologies, vu du bord
         self.societe = SO.nouveau(self.monde, self.bord.monde)  # les organisations et ce qui circule entre elles
+        self.societe["numero_coque_bord"] = 0
+        for fiche in (self.capitaine, *self.equipage.values()):
+            IDS.assurer_personne(self, fiche)
+        self.vaisseau.rattacher_composants(self.societe)
         FA.etat(self)
         self.postes = dict(C.POSTES_DEPART)   # poste d'officier -> nom
         self.recrues = 0                      # engagées pendant cette escale
@@ -242,9 +247,15 @@ class Carriere:
         """Le temps passe pour le bord et, chaque mois, pour le monde."""
         self.jour += 1
         CO.recevoir(self)     # un saut d'un jour laisse à toutes les réponses le temps de revenir
+        from . import sante as SA, hygiene as HY
+        SA.avancer_jusqua_bord(self, INT.minute(self))
+        if "hygiene" in self.vie and not self.mission:
+            HY.journee(self, self.jour - 1, EAU.etat(self).get("confort", 1) if EAU.actif(self) else 1)
         if AME.actifs(self.vaisseau) != self.vaisseau.servent:  # une machine posée, cassée ou réparée
             self._actualiser()
         while self.monde["mois"] < self.mois(self.jour):
+            from . import temoignages as TEM
+            TEM.relever_faits_monde(self)
             self._mensuel()
             self._primes()
             self._murir()
@@ -265,6 +276,7 @@ class Carriere:
             if self.choisie and self.choisie["type"] == "depeche" and self.societe["depeches"].get(self.choisie["pli"], {}).get("etat") != "attend":
                 self.choisie = None
                 self.noter("La dépêche n'a pas attendu : un autre vaisseau garant l'a emportée.")
+            TEM.relever_faits_monde(self)
         proposition = OC.jour(self)
         if proposition:
             self.noter(proposition)
@@ -275,13 +287,17 @@ class Carriere:
         TI.jour(self)
         TR.jour(self)
         AP.jour(self)
+        from . import familles as FAM, protection_personnes as PP
+        FAM.journee(self)
+        PP.journee(self)
 
     def dossier(self, nom=""):
         """Ce que le capitaine peut lire sur quelqu'un : jamais sa confiance ni ses liens."""
         return D.dossier(self, nom)
 
     def personnes(self, mission=None):
-        return len(self.equipage) + 1 + (mission or {}).get("passagers", 0)
+        from . import familles as FAM
+        return len(self.equipage) + 1 + len(FAM.presents(self)) + (mission or {}).get("passagers", 0)
 
     def talent(self, poste):
         """Compétence de l'officier en poste, de 0 à 1 ; 0 si le poste est vacant."""
@@ -624,7 +640,13 @@ class Carriere:
         if H.tirage(self.graine, "sortie", self.jour) % 1000 < (120 - 80 * habilete) / entrainement * P.risque(self, valides) * (1.3 - sum(PE.aptitude(self, "agilite", n) for n in valides) / 4):
             blesse = valides[H.tirage(self.graine, "blesse", self.jour) % 2]
             repos = P.repos(self, blesse, C.REPOS_BLESSURE // (2 if self.postes.get("medecin") else 1))
-            INF.marquer(self, blesse, repos)
+            from . import sante as SA
+            corps = SA.corps(self, blesse)
+            if corps and not corps["decede"]:
+                SA.evenement(self, blesse, f"eva|{self.jour}", "bras_gauche", "contondant", 300, "muscle", corps["minute"], etiologie="accident_eva")
+                SA.projeter_repos(self, blesse)
+            else:
+                INF.marquer(self, blesse, repos)
             D.compter(self.equipage[blesse], "blessures")
             self.decouvrir("amputation")
             self.noter(f"Sortie interrompue : {blesse} se blesse, {repos} jours de repos.")
@@ -894,15 +916,43 @@ class Carriere:
             noms.append(nom)
         return noms
 
-    def embaucher(self, nom, fiche):
+    def embaucher(self, nom, fiche, *, dependant=False):
         """Une personne de plus à bord, du vivier ou d'une annonce."""
+        from . import familles as FAM
+        nom_civil = nom
+        pris = self._adresses_equipage()
+        enfant = FAM.presents(self).get(nom) if dependant else None
+        if dependant and (enfant is None or nom in pris):
+            raise Interdit("La candidature ne correspond pas à une personne à charge disponible.")
+        pris.update(n for n in FAM.enfants(self) if enfant is None or n != nom)
+        numero = 2
+        while nom in pris:
+            nom = f"{nom_civil} ({numero})"
+            numero += 1
+        fiche = {**fiche, "nom_civil": nom_civil}
+        fiche.pop("personne_id", None)
+        if enfant is not None:
+            fiche["personne_id"] = IDS.assurer_personne(self, enfant)
+        IDS.assurer_personne(self, fiche)
         self.equipage[nom] = PE.de(self, nom, D.entree(fiche, self.jour))
         self.recrues += 1
         P.recrue(self, fiche["specialite"])
+        from . import sante as SA, physiologie as PH
+        if SA.presente(self):
+            corps = SA.initialiser(self, nom, INT.minute(self))
+            recrue = self.equipage[nom]
+            age = self.age(recrue) if "naissance" in recrue else 30
+            PH.initialiser(corps, age, graine=self.graine, nom=nom)
+            corps.setdefault("minute_arrivee", INT.minute(self))
+        return nom
+
+    def _adresses_equipage(self):
+        return {self.capitaine["nom"], *self.equipage, *(a["nom"] for a in self.anciens),
+                *self.perso["absents"], *self.vie.get("adresses_quittees", ())}
 
     def _nom_libre(self, cle):
         n, total = H.tirage(self.graine, "nom", self.jour, cle), len(C.PRENOMS) * len(C.NOMS)
-        pris = {self.capitaine["nom"], *self.equipage, *(a["nom"] for a in self.anciens), *self.perso["absents"]}
+        pris = self._adresses_equipage() | set((self.vie.get("familles") or {}).get("enfants", {}))
         for i in range(total + len(pris) + 1):  # au-delà des noms connus, on numérote
             j = (n + i) % total
             nom = f"{C.PRENOMS[j % len(C.PRENOMS)]} {C.NOMS[j // len(C.PRENOMS)]}" + (f" {i // total + 1}" if i >= total else "")
@@ -956,7 +1006,12 @@ class Carriere:
         return COM.renvoyer(self, nom)
 
     def _quitter(self, nom):
+        from . import sante as SA
+        corps = SA.corps(self, nom)
+        if corps:
+            corps["hors_bord"] = True
         self.postes = {k: v for k, v in self.postes.items() if v != nom}
+        self.vie.setdefault("adresses_quittees", []).append(nom)
         del self.equipage[nom]
         perdues = self.bord.perdre(nom)
         if perdues:
@@ -1097,6 +1152,13 @@ class Carriere:
 
     def mourir(self, nom=None, cause="victime du service"):
         """Une mort à bord. Sans nom, ou avec le sien, c'est le capitaine : la partie continue avec son successeur."""
+        from . import sante as SA
+        cible = self.capitaine["nom"] if nom is None else nom
+        corps = SA.corps(self, cible)
+        if corps:
+            SA.declarer_deces(self, cible, cause)
+            corps["carriere"] = True
+            corps["hors_bord"] = True
         if nom in (None, self.capitaine["nom"]):
             return self.succeder(None, cause)
         nom = self._personne(nom)
@@ -1139,7 +1201,8 @@ class Carriere:
         ancien, nom = self.capitaine, nom or self.successeur()
         if nom and not self._encore_la(nom):
             nom = self.successeur()
-        self.anciens.append({"nom": ancien["nom"], "jour": self.jour, "cause": cause})
+        self.anciens.append({"nom": ancien["nom"], "personne_id": ancien["personne_id"],
+                             "jour": self.jour, "cause": cause})
         self.bord.perdre(ancien["nom"])
         self.dus.pop(ancien["nom"], None)
         if nom:
@@ -1152,7 +1215,17 @@ class Carriere:
         else:
             self.noter(f"{ancien['nom']} : {cause}. Plus personne ne peut prendre le commandement.")
             return [self.journal[-1][1]]
+        IDS.assurer_personne(self, fiche)
         self.capitaine = {**fiche, "nom": nom, "grade": C.OFFICIER}
+        from . import sante as SA, physiologie as PH
+        if SA.presente(self):
+            vieux = SA.corps(self, ancien["nom"])
+            if vieux:
+                vieux["hors_bord"] = True
+            corps = SA.initialiser(self, nom, INT.minute(self))
+            corps["hors_bord"] = False
+            PH.initialiser(corps, self.age(self.capitaine) if "naissance" in self.capitaine else 30,graine=self.graine,nom=nom)
+            corps.setdefault("minute_arrivee", INT.minute(self))
         P.succession(self, ancien)
         for n, p in self.equipage.items():  # chacun regarde le nouveau capitaine selon ce qu'ils ont vécu ensemble
             p["confiance"] = min(1000, max(0, round((p["confiance"] + 500) / 2 + 3 * self.vie["liens"].get(V._cle(n, nom), 0))))
@@ -1331,6 +1404,8 @@ class Carriere:
         if m.get("passagers"):
             self.decouvrir("personnalite")
         self.choisie = None
+        from . import hygiene as HY
+        HY.retour_escale(self)
         self.mission = {"contenu": m, "etape": -1, "duree": duree, "jours": 0, "plan": vol, **su}
         self.vie.pop("solaire", None)   # repartir dans la minute de l'arrivée gardait la route du voyage fini
         B3.faire_les_pleins(self)
@@ -1471,6 +1546,8 @@ class Carriere:
         choix, obstacle = options[numero - 1]
         if obstacle:
             raise Interdit(f"Impossible : {obstacle}.")
+        from . import temoignages as TEM
+        TEM.relever_faits_monde(self)
         self.decouvrir(*self.etape().get("decouvre", ()))
         e, resultat = choix["effets"], [choix["suite"]] if choix["suite"] else []
         if "detour" in e:
@@ -1531,6 +1608,7 @@ class Carriere:
             resultat += self._choc(e["choc"])
         self.noter(f"Choix : {choix['texte']}.")
         resultat += A.appliquer(self, e)
+        TEM.relever_faits_monde(self)
         self._avancer()
         return resultat
 
@@ -1560,6 +1638,8 @@ class Carriere:
         return lignes
 
     def _terminer(self):
+        from . import temoignages as TEM
+        TEM.relever_faits_monde(self)
         m = self.mission["contenu"]
         self.lieu, self.quai, self.recrues, self.reportee = m["vers"], 0, 0, False
         self.vie["engages"] = []
@@ -1645,6 +1725,7 @@ class Carriere:
             self._eclat()
         EF.escale(self)
         COM.examiner(self)
+        TEM.relever_faits_monde(self)
 
     # --- Sauvegarde -------------------------------------------------------------------
     CHAMPS = ("graine", "jour", "lieu", "credits", "service", "relations", "stock", "poses", "equipage", "contrats", "vecus", "prochain_champ", "monde", "societe", "vie", "perso", "postes", "recrues",
@@ -1677,7 +1758,25 @@ class Carriere:
         d = json.loads(json.dumps(d))
         for k in cls.CHAMPS:
             setattr(p, k, d[k])
+        # Les premières coques de #111 consommaient la série spatiale. En
+        # reprendre le maximum évite de réutiliser même une coque déjà vendue.
+        p.societe.setdefault("numero_coque_bord", p.societe.get("numero_spatial", 0))
         p.vaisseau = Vaisseau.importer(d["vaisseau"])
+        destinataire_ancien = "personne_id" not in p.capitaine
+        for fiche in (p.capitaine, *(p.equipage[n] for n in sorted(p.equipage)),
+                      *(p.perso["absents"][n]["fiche"] for n in sorted(p.perso["absents"]))):
+            IDS.assurer_personne(p, fiche)
+        from . import familles as FAM
+        for nom, enfant in sorted(FAM.enfants(p).items()):
+            if enfant.get("engage") and "personne_id" not in enfant:
+                identifiant = IDS.personne(p, nom) or p.perso["absents"].get(nom, {}).get("fiche", {}).get("personne_id")
+                if identifiant is not None:
+                    enfant["personne_id"] = identifiant
+            IDS.assurer_personne(p, enfant)
+        p.vaisseau.rattacher_composants(p.societe)
+        if destinataire_ancien:
+            from . import temoignages as TEM
+            TEM.reprendre_destinataire(p)
         p.bord = S.importer(d["graine"], d["savoir"])
         SO.brancher(p.societe, p.bord.monde)
         if d.get("bord3d"):

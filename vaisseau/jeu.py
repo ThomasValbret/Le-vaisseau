@@ -14,6 +14,8 @@ from threading import Lock, Thread
 
 from chantier import branle_bas as BR
 from chantier import horloge as H
+from chantier import identifiants as IDS
+from chantier import temoignages as TEM
 from chantier import bord3d as B3
 from chantier import plan3d as P3
 from chantier import acceleration as AC
@@ -28,9 +30,10 @@ from chantier import approches as AP
 from chantier import contenu as C
 from chantier import detours as DT
 from chantier import dossiers as D
+from chantier import passes as PAS
 from chantier import eau as EAU
 from chantier import gravite as G
-from chantier import infirmerie as INF
+from chantier import infirmerie as INF, medecine_bord as MB
 from chantier import equite as EQ
 from chantier import intendance as INT
 from chantier import vivres as VI
@@ -115,6 +118,8 @@ class Jeu:
         self.entrees, self.sorties = Queue(), Queue()
         self.fil = self.b = self.a = self.erreur = None
         self.console = [C.PROLOGUE] if neuf and not existe else []
+        self._console_capitaine = IDS.personne(self.c)
+        self._archives_vue = None
         self.evenements = []
         self.missile = None                       # le missile sur la table à dessin, voir missiles.py
         self.plan, self.dessin = None, False      # le drone sur la table à dessin, et si l'écran est ouvert
@@ -156,7 +161,16 @@ class Jeu:
         self.entrees.put(ligne)
         self._attendre()
 
+    def _verifier_destinataire(self):
+        # La console et le dossier ouvert sont des projections de session,
+        # pas des souvenirs automatiquement transmis à un successeur.
+        if self._console_capitaine != IDS.personne(self.c):
+            self.console = []
+            self._archives_vue = None
+            self._console_capitaine = IDS.personne(self.c)
+
     def _ecrire(self, texte):
+        self._verifier_destinataire()
         if str(texte).strip():
             self.console = [*self.console, str(texte).strip("\n")][-CONSOLE:]
             CAM.recevoir_notice(self.c, texte, "Échange avec le commandement", "dialogue")
@@ -166,7 +180,14 @@ class Jeu:
         """Une demande de la page ; renvoie l'état. Une demande refusée ne change rien."""
         self.evenements, refus = [], None
         try:
-            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement, "atelier": self._atelier, "missile": self._missile, "carte": self._carte, "alentours": self._alentours, "depasser": self._depasser, "partie": self._partie, "quai": self._quai, "camera": self._camera, "radio": self._radio, "commander": self._commander}
+            actions = {
+                "temps": self._temps, "ligne": self._ligne, "homme": self._homme,
+                "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement,
+                "atelier": self._atelier, "missile": self._missile, "carte": self._carte,
+                "alentours": self._alentours, "depasser": self._depasser, "partie": self._partie,
+                "quai": self._quai, "camera": self._camera, "radio": self._radio,
+                "commander": self._commander, "medical": self._medical, "archives": self._archives,
+            }
             if not isinstance(d, dict) or d.get("type") not in actions:
                 raise Interdit("Demande inconnue.")
             if self.accueil and d.get("type") != "partie":
@@ -177,6 +198,30 @@ class Jeu:
         except (KeyError, TypeError, ValueError, AttributeError):
             refus = "Demande illisible."
         return self.etat(d.get("plan") if isinstance(d, dict) else None, refus)
+
+    def _archives(self, d):
+        """Consultation structurée ; seule la demande de rapport donne un ordre."""
+        self._verifier_destinataire()
+        if d.get("capitaine") != self.c.capitaine["nom"]:
+            raise Interdit("Le destinataire a changé. Ouvrez votre propre dossier.")
+        action = d.get("action", "lire")
+        if action == "fermer":
+            self._archives_vue = None
+            return
+        if action not in ("lire", "joindre"):
+            raise Interdit("Action de dossier inconnue.")
+        try:
+            vue = TEM.vue_consultation(self.c, d.get("service", "machines"),
+                                       d.get("page", 1), d.get("a"), d.get("b"))
+            if action == "joindre":
+                self._au_calme()
+                if not vue["joindre"]:
+                    raise Interdit("Cet auteur ne peut pas être convoqué depuis cette pièce.")
+                nom, moyen, delai = TEM.joindre_auteur(self.c, vue["service"], vue["a"])
+                vue["message"] = f"Nouveau compte rendu demandé à {nom} par {moyen}. Le rapport reste à recevoir."
+        except ValueError as e:
+            raise Interdit(str(e)) from None
+        self._archives_vue = vue
 
     def _au_calme(self):
         if self.fil:
@@ -272,6 +317,7 @@ class Jeu:
             self.evenements = [{"type": "bataille", "texte": "Un officier attend votre accord.", "qui": None, "case": None, "pause": True}]
 
     def _ligne(self, d):
+        self._verifier_destinataire()
         ligne = str(d["ligne"])[:300]
         mots = ligne.strip().lower().split()
         if mots[:1] == ["etat"] and not self.fil:
@@ -289,6 +335,56 @@ class Jeu:
                 return
         if ligne.strip().lower() == "journal":
             self.console = [r["texte"] for r in CAM.journal_recu(self.c)[-CONSOLE:]]
+            return
+        if mots == ["connaissances"]:
+            self.console = TEM.exposer_connaissances(self.c)
+            return
+        if mots[:2] == ["renseignement", "confronter"]:
+            self.console = RE.commande(self.c, "renseignement", mots[1:]).splitlines()
+            return
+        if mots[:1] == ["archives"]:
+            if mots[1:2] == ["confronter"]:
+                if len(mots) != 5 or mots[2] not in CAM.SERVICES_RAPPORTS:
+                    raise Interdit("Exemple : archives confronter machines 1 2.")
+                try:
+                    self.console = TEM.confronter_rapports(self.c, mots[2], int(mots[3]), int(mots[4]))
+                except ValueError as e:
+                    raise Interdit(str(e)) from None
+                return
+            if mots[1:2] == ["joindre"]:
+                if self.fil:
+                    raise Interdit("Terminez d'abord l'entretien ou la scène en cours.")
+                if len(mots) != 4 or mots[2] not in CAM.SERVICES_RAPPORTS or not mots[3].isdigit():
+                    raise Interdit("Exemple : archives joindre machines 1.")
+                try:
+                    n, moyen, delai = TEM.joindre_auteur(self.c, mots[2], int(mots[3]))
+                except ValueError as e:
+                    raise Interdit(str(e)) from None
+                self.console = [f"Nouveau rapport demandé à {n} par {moyen}. L'entretien reste à tenir."]
+                return
+            if len(mots) == 1:
+                self.console = ["archives journal [page] — notices reçues",
+                                "archives SERVICE [version] — rapports reçus",
+                                "archives medical [N] — vos rapports médicaux reçus",
+                                "archives depeches [N] — actes et recoupements reçus",
+                                "archives confidences [N] — entretiens privés reçus",
+                                "archives inspections [N] — vos propres constats",
+                                "archives occasions [N] — réponses aux propositions",
+                                "archives avis_second [N] — appréciations reçues",
+                                "archives relations_rapportees [N] — relations signalées",
+                                "archives vivres [N] — vos recomptages de rations",
+                                "archives radio [N] — vos réponses radio",
+                                "connaissances — observations accessibles",
+                                "archives confronter SERVICE N M — comparer deux rapports",
+                                "archives joindre SERVICE N — redemander un rapport à son auteur",
+                                "Services : " + ", ".join(CAM.SERVICES_RAPPORTS)]
+                return
+            if len(mots) > 3 or mots[1] not in ("journal", "medical", *TEM.DOCUMENTS_PRIVES, *CAM.SERVICES_RAPPORTS):
+                raise Interdit("Tapez archives pour les formes de consultation.")
+            try:
+                self.console = TEM.archives(self.c, mots[1], int(mots[2]) if len(mots) == 3 else None)
+            except ValueError as e:
+                raise Interdit(str(e)) from None
             return
         if self.b:
             mots = ligne.split()
@@ -511,6 +607,16 @@ class Jeu:
         except (PoseInterdite, Refus) as e:
             raise Interdit(str(e)) from None
 
+    def _medical(self,d):
+        self._au_calme()
+        if d.get("action")=="rapport":
+            r=MB.demander_rapport(self.c)
+            self._ecrire(f"Rapport transmis par {r['source']}.")
+            return
+        if d.get("action")!="acheter":raise Interdit("Demande médicale inconnue.")
+        n=MB.acheter(self.c,d["objet"],d["nombre"])
+        self._ecrire(f"{n} unité(s) pharmaceutique(s) livrée(s).")
+
     def _homme(self, d):
         c, nom, quoi = self.c, d.get("nom"), d["action"]
         if not self.b or quoi not in ("postes", "ordonner", "ordonner_a_tous", "annuler", "aliter", "purger", "rapport"):
@@ -560,9 +666,13 @@ class Jeu:
         elif quoi == "aliter":
             Q.aliter(c, nom, bool(d.get("lit", True)), d.get("a_la_place"))
         elif quoi == "rapport":
-            destinataire, moyen, delai = CAM.demander_rapport(c, d.get("service"), nom)
-            self._ecrire(f"Compte rendu demandé à {destinataire} par {moyen}. L'entretien reste à tenir."
-                         + (f" Transmission estimée : {delai} minutes." if delai else ""))
+            if d.get("service") == "medical":
+                rapport = MB.demander_rapport(c, nom)
+                self._ecrire(f"Rapport transmis par {rapport['source']}.")
+            else:
+                destinataire, moyen, delai = CAM.demander_rapport(c, d.get("service"), nom)
+                self._ecrire(f"Compte rendu demandé à {destinataire} par {moyen}. L'entretien reste à tenir."
+                             + (f" Transmission estimée : {delai} minutes." if delai else ""))
         elif quoi == "appeler":
             self._ecrire(Q.appeler(c, nom))
             if Q.canal(c, nom)[0] != "messager":
@@ -647,6 +757,7 @@ class Jeu:
     # --- Ce que la page montre ------------------------------------------------------------------------
     def etat(self, connu=None, refus=None):
         """connu : empreinte du plan que la page a déjà ; il n'est renvoyé que s'il a changé."""
+        self._verifier_destinataire()
         if self.accueil:
             return {"refus": refus, "accueil": True, "mode": "accueil", "scenarios": scenarios.liste(), "graine": self.c.graine, "version": "playtest", "console": [], "evenements": []}
         r = {"refus": refus, "evenements": self.evenements, "console": self.console, "mode": "bataille" if self.b else "scene" if self.a and self.fil else "bord"}
@@ -685,15 +796,18 @@ class Jeu:
         plan = Q.Plan(c)
         voyage, m, e = q["voyage"], c.mission, c.etape() if c.mission else None
         noms, vu, lieux = c.postes, CAM.suivre(c), self._lieux()
+        medical = MB.vue_bord(c)
         r = {"jour": c.jour, "minute": q["minute"], "seconde": H.seconde(c), "instant": H.instant(c), "lieu": c.lieu, "credits": c.credits, "capitaine": c.capitaine["nom"], "grade": c.grade["nom"], "vaisseau": C.NOM_VAISSEAU,
              "repas": INT.vue(c), "gravite": G.situation(c)[0] if G.actif(c) else None, "bilan": self._bilan(),
              "gens": [self._personne(n, {p: C.POSTES[p]["nom"] for p, x in noms.items() if x == n}, vu["gens"][n], lieux) for n in q["gens"]],
              "travail": [{k: v for k, v in t.items() if k != "retard"} | {"retard": t["retard"] > 25} for t in Q.tableau(c)] if m else [], "rythme": c.vie["rythme"],
              "quarts": {k: f"{k}, lever à {v // 60} h" for k, v in Q.QUARTS.items()}, "taches": {k: t["nom"] for k, t in V.TACHES.items() if k in V.besoins(c)},
-             "infirmerie": INF.vue(c, plan), "postes": {**BR.vue(c), "exercices": EX.vue(c)}, "objets": self._objets(plan, vu), "cameras": self._cameras(vu, lieux), "officiers": [{"poste": p, "titre": C.POSTES[p]["nom"], "nom": n, "gens": len(Q.service(c, p))} for p, n in noms.items() if n in c.equipage], "besoins": self._besoins(), "elan": self._elan(),
+             "infirmerie": medical["infirmerie"], "medical": medical, "postes": {**BR.vue(c), "exercices": EX.vue(c)}, "objets": self._objets(plan, vu), "cameras": self._cameras(vu, lieux), "officiers": [{"poste": p, "titre": C.POSTES[p]["nom"], "nom": n, "gens": len(Q.service(c, p))} for p, n in noms.items() if n in c.equipage], "besoins": self._besoins(), "elan": self._elan(),
              "bord3d": B3.vue(c, {n for n, vu_g in vu["gens"].items() if vu_g is None or n == c.capitaine["nom"]},
                               {tuple(p) for case in (*vu["cases"], *vu["formes"]) if (p := B3.case_volume(c, case)) is not None}),
              "rapports_bord": {s: CAM.rapport_bord(c, s) for s in CAM.SERVICES_RAPPORTS},
+             "archives_categories": TEM.CATEGORIES, "archives": self._archives_vue,
+             "reperes_commandement": TEM.reperes_commandement(c),
              "journal": [f"{r['source']} · {r['date']:.0f} s : {r['texte']}" for r in CAM.journal_recu(c)[-40:]], "choix": espace.choix()}
         if m:
             r["mission"] = {"titre": m["contenu"]["titre"], "de": m["contenu"]["de"], "vers": m["contenu"]["vers"], "jours": m["jours"], "duree": m["duree"], "ordre": m["contenu"].get("ordre", ""),
@@ -701,7 +815,7 @@ class Jeu:
                             "suites": [{"cle": f"{p['moteur']} {p['allure']}", "nom": f"{PR.PROPULSIONS[p['moteur']]['nom']}, {PR.ALLURES[p['allure']]['nom'].lower()}", "jours": p["jours"] and p["jours"] - m["jours"], "tonnes": round(sum((p.get("tonnes") or {}).values()), 1), "refus": p["refus"],
                                         "actuel": (p["moteur"], p["allure"]) == (m["plan"]["moteur"], m["plan"]["allure"])} for p in PR.suites_affichees(c)] if voyage and not e else []}
             if e:
-                r["decision"] = {"texte": e["texte"], "audiences": [{"nom": x["nom"], "dit": x["dit"], "texte": x["texte"]} for x in (m.get("audiences") or {}).get("gens", ()) if x["nom"] in c.equipage], "choix": [{"n": i, "texte": o["texte"], "combat": "combat" in o, "obstacle": x, "prix": DT.dire(devis) if not x and (devis := c.devis(o)) else ""} for i, (o, x) in enumerate(c.choix(), 1)]}
+                r["decision"] = {"texte": e["texte"], "audiences": [{"nom": x["nom"], "dit": x["dit"], "texte": x["texte"]} for x in PAS.audiences_recues(c) if x["nom"] in c.equipage], "choix": [{"n": i, "texte": o["texte"], "combat": "combat" in o, "obstacle": x, "prix": DT.dire(devis) if not x and (devis := c.devis(o)) else ""} for i, (o, x) in enumerate(c.choix(), 1)]}
         else:
             attend = c.mission_suivante()
             if self.vitrine == "chantier":
@@ -770,7 +884,7 @@ class Jeu:
         c = self.c
         if c.mission or not c.acte:
             return None
-        repos = [n for n in c.equipage if INF.malade(c, n)]
+        repos = [n for n, jours in MB.repos_signales(c).items() if jours and n in c.equipage]
         return {"lieu": c.lieu, "jour": c.jour, "credits": c.credits, "actes": c.acte, "grade": c.grade["nom"],
                 "equipage": len(c.equipage) + 1, "repos": repos, "journal": [r["texte"] for r in CAM.journal_recu(c)[-8:]]}
 
@@ -807,13 +921,13 @@ class Jeu:
         moyen, delai = Q.canal(c, nom)
         r = {"nom": nom, "grade": f["grade"], "specialite": f["specialite"], "postes": list(postes.values()), "dossier": dossier, "gestion": passerelle.personne(c, nom), "case": g["case"], "trace": g["trace"], "fait": Q.decrire(c, nom),
                 "ordre": g["ordre"] and dire_ordre(g["ordre"]), "file": [dire_ordre(o) for o in g["file"]], "en_chemin": [dire_ordre(m["ordre"]) for m in g["messages"]],
-                "taches": g["taches"], "quart": g["quart"], "moment": Q.moment(c, nom), "repos": INF.jours(c, nom), "canal": moyen, "delai": delai,
+                "taches": g["taches"], "quart": g["quart"], "moment": Q.moment(c, nom), "repos": INF.jours(c, nom) if nom == c.capitaine["nom"] else MB.repos_signales(c).get(nom, 0), "canal": moyen, "delai": delai,
                 "porte": g.get("porte") and {"objet": g["porte"]["objet"], "nom": OB.fiche(g["porte"]["objet"]).nom, "nombre": g["porte"]["nombre"]}, "vu": None,
-                "signes": INF.signes(c, nom), "diagnostics": INF.diagnostics(c, nom)}
+                "signes": INF.signes(c, nom), "diagnostics": MB.diagnostics_connus(c, nom)}
         if vu:   # ni position initiale inventée, ni file autonome révélée à distance
             connue = vu.get("case") is not None and vu.get("minute") is not None
             quand = (f"{vu['minute'] // 60:02} h {vu['minute'] % 60:02}" + ("" if vu["jour"] == c.jour else f", jour {vu['jour']}")) if connue else "position inconnue"
-            r.update(signes=[], case=vu.get("case"), trace=[], porte=None, vu=quand, repos=vu.get("repos", 0),
+            r.update(signes=[], case=vu.get("case"), trace=[], porte=None, vu=quand,
                      ordre=dire_ordre(vu["ordre"]) if vu.get("ordre") else None,
                      file=[dire_ordre(o) for o in vu.get("file", ())], en_chemin=[], moment=vu.get("moment"),
                      taches=list(vu.get("taches", ())), quart=vu.get("quart"),

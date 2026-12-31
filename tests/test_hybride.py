@@ -1284,6 +1284,8 @@ class Pesanteur(unittest.TestCase):
         self.assertGreaterEqual(minutes, 1)
         self.assertEqual(p.c.vie["sante"]["gens"][p.c.capitaine["nom"]]["minute"], minute + minutes)
         self.assertEqual(p.c.vie["quarts"]["minute"], (quart + minutes) % 1440)
+        corps = p.c.vie["sante"]["gens"][p.c.capitaine["nom"]]
+        self.assertEqual(corps["sommeil"]["dernier"], minute + minutes)
         p.combat.fin = p.combat.fin or "croisement"
         appliquer(p.c, p.combat)
         self.assertEqual(p.c.vie["sante"]["gens"][p.c.capitaine["nom"]]["minute"], minute + minutes)
