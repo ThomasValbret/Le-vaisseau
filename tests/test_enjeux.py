@@ -3,11 +3,16 @@ import json
 import unittest
 
 from chantier import demandes as DE
+from chantier import histoire as H
+from chantier import intendance as INT
+from chantier import quarts as Q
+from chantier import sante as SA
 from chantier import travaux as T
 from chantier.carriere import Carriere
 from chantier.interface import executer
 from societe import enjeux as J
 from societe import evenements as E
+from vaisseau.partie_hybride import PartieHybride
 
 
 class Enjeux(unittest.TestCase):
@@ -112,6 +117,79 @@ class Enjeux(unittest.TestCase):
                 except Exception:
                     continue
         self.assertTrue(any("ce qu'on avait promis" in t or "sans vous" in t for _, t in c.journal))
+
+
+class ReservationsEnjeux(unittest.TestCase):
+    evenement = "colere|Ceinture"
+
+    def preparer_echeance(self, c):
+        c.mission["contenu"]["evenement"] = self.evenement
+        c.jour = H.MOIS
+        if "quarts" in c.vie:
+            # Reconstituer la frontière de minuit sans rejouer le mois de santé.
+            c.vie["quarts"]["minute"] = 0
+            for nom in (c.capitaine["nom"], *c.equipage):
+                SA.corps(c, nom)["minute"] = INT.minute(c) + INT.JOUR - 1
+        c.societe["enjeux"]["attendues"][self.evenement]["limite"] = c.monde["mois"]
+
+    def vol(self):
+        partie = PartieHybride.nouvelle()
+        partie.partir()
+        return partie.c
+
+    def test_decision_pendante_avec_titulaire_apte(self):
+        c = self.vol()
+        c.vie["quarts"]["voyage"] = None
+        self.assertIsNotNone(c.etape())
+        self.preparer_echeance(c)
+        c._un_jour()
+        self.assertEqual(c.societe["enjeux"]["pris"], self.evenement)
+        self.assertIn(self.evenement, c.societe["enjeux"]["attendues"])
+
+    def test_inconscience_et_reprise_liberent_la_reservation_sans_trancher(self):
+        c = self.vol()
+        c.vie["quarts"]["voyage"] = None
+        self.preparer_echeance(c)
+        nom = c.capitaine["nom"]
+        SA.corps(c, nom).update(oxygenation=201, o2_cellulaire=201)
+        c = Carriere.importer(json.loads(json.dumps(c.exporter())))
+        self.assertEqual(SA.signes(c, nom)["etat"], "inconscient")
+        etape, drapeaux = c.etape(), list(c.drapeaux)
+        c._un_jour()
+        self.assertEqual(SA.signes(c, nom)["etat"], "inconscient")
+        self.assertIsNone(c.societe["enjeux"]["pris"])
+        self.assertEqual(c.societe["regles"][self.evenement], c.monde["mois"])
+        self.assertIs(c.etape(), etape)
+        self.assertEqual(c.drapeaux, drapeaux)
+
+    def test_trajet_delegue_continue_ou_cesse_de_proteger_l_echeance(self):
+        c = self.vol()
+        Q.avancer_secondes(c, 1)
+        self.preparer_echeance(c)
+        for nom in (c.capitaine["nom"], *c.equipage):
+            SA.declarer_deces(c, nom, "décès injecté pour la recette")
+        Q._constater_deces(c)
+        Q.accorder_effectif(c)
+        self.assertFalse(c.vie["quarts"]["gens"])
+        self.assertGreater(c.vie["solaire"]["secondes"], 0)
+        self.assertIn("arrivee", c.vie["solaire"])
+        sans_delegation = Carriere.importer(json.loads(json.dumps(c.exporter())))
+        sans_delegation.vie.setdefault("navigation", {})["delegation"] = None
+        for carriere, prise in ((c, self.evenement), (sans_delegation, None)):
+            with self.subTest(delegation=prise is not None):
+                self.assertTrue(carriere.vie["quarts"]["voyage"])
+                carriere._un_jour()
+                self.assertEqual(carriere.societe["enjeux"]["pris"], prise)
+                self.assertEqual(self.evenement in carriere.societe["regles"], prise is None)
+
+    def test_parcours_historique_par_jours(self):
+        c = Carriere("parole")
+        c.partir()
+        self.assertIsNotNone(c.mission)
+        self.assertNotIn("quarts", c.vie)
+        self.preparer_echeance(c)
+        c._un_jour()
+        self.assertEqual(c.societe["enjeux"]["pris"], self.evenement)
 
 
 if __name__ == "__main__":
