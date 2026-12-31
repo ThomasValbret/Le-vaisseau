@@ -227,10 +227,10 @@ class Jeu:
         return self.agir({"type": "temps", "secondes": secondes})
 
     def _calcul_restituable(self):
-        """Transition provisoire : le solveur historique n'a plus de travail
-        rapproché, et aucun drone vivant n'est encore à récupérer."""
+        """Un calcul clos ne retient que les drones sans trajectoire mondiale."""
         b = self.b
-        return bool(b and b.fin and (not b.flotte or getattr(b, "_drones_amarres", False)))
+        return bool(b and b.fin and (not b.flotte or getattr(b, "_drones_amarres", False)
+                    or getattr(b, "peut_liberer_drones", lambda: False)()))
 
     def _restituer_calcul(self):
         """Rend le contrôle au monde sans avancer sa date ni lever l'alerte.

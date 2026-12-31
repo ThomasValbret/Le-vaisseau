@@ -474,10 +474,10 @@ def accepter(c):
         horaire(c, nom, list(QUARTS)[i % 3])
 
 
-def canal(c, nom, plan=None):
-    """Comment le capitaine atteint quelqu'un : (« lui-même », « de vive voix », « intercom » ou « messager », minutes)."""
+def canal(c, nom, plan=None, *, emetteur=None):
+    """Canal de l'émetteur réel (capitaine par défaut), et délai en minutes."""
     plan, q = plan or Plan(c), activer(c)
-    nom, chef = _personne(c, nom), c.capitaine["nom"]
+    nom, chef = _personne(c, nom), _personne(c, emetteur) if emetteur is not None else c.capitaine["nom"]
     if nom == chef:
         return "lui-même", 0
     a, b = (tuple(q["gens"][n]["case"]) for n in (chef, nom))
@@ -1773,9 +1773,16 @@ def avancer_secondes(c, secondes, pas=1, *, physique=None, interrompre=lambda: F
                 g["trace"] = []
         plan, ev = _pas_bord(c, plan, dt)
         return ev
+    # La veille de la carrière ne se superpose pas au lecteur tactique actif.
+    from . import veille_monde as VM
+    dernier_releve = H.instant(c)
     def echeances():
+        nonlocal dernier_releve
         from . import tirs as TI, tirs_recus as TR, registre_spatial as RS
         RS.resoudre_contacts(c)
+        if physique is None and H.instant(c) > dernier_releve:
+            VM.avancer(c)
+            dernier_releve = H.instant(c)
         TI.echeances(c, H.date(c))
         TR.echeances(c, H.date(c))
         # Le journal de simulation contient aussi les impacts lointains inconnus.
@@ -1788,7 +1795,7 @@ def avancer_secondes(c, secondes, pas=1, *, physique=None, interrompre=lambda: F
         CAM.recevoir_notice(c, alarme, preuve["source"], preuve["canal"], "alerte")
         return [dict(_evenement("impact", alarme, pause=True), **preuve)]
     return H.avancer(c, secondes, physique or (lambda dt: B3.avancer(c, dt / 60)), minutes,
-                     lambda: 1 if pas == 1 or _pressant(c) else pas, interrompre, echeances=echeances)
+                     lambda: 1 if pas == 1 or _pressant(c) or (physique is None and VM.candidats(c)) else pas, interrompre, echeances=echeances)
 
 
 def _pas_bord(c, plan, dt):
