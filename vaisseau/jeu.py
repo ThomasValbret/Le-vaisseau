@@ -747,14 +747,20 @@ class Jeu:
         c, q = self.c, self.c.vie["quarts"]
         plan = Q.Plan(c)
         voyage, m, e = q["voyage"], c.mission, c.etape() if c.mission else None
-        noms, vu, lieux = c.postes, CAM.suivre(c), self._lieux()
+        noms, lieux = c.postes, self._lieux()
+        if self.commandement_disponible:
+            vu = CAM.suivre(c)
+            gens = [n for n in q["gens"] if c._encore_la(n)]
+        else:
+            vu = {cle: () for cle in ("cases", "formes", "cameras", "chaleurs", "feux", "alarmes")}
+            gens = []
         r = {"jour": c.jour, "minute": q["minute"], "seconde": H.seconde(c), "instant": H.instant(c), "lieu": c.lieu, "credits": c.credits, "capitaine": c.capitaine["nom"], "grade": c.grade["nom"], "vaisseau": C.NOM_VAISSEAU,
              "repas": INT.vue(c), "gravite": G.situation(c)[0] if G.actif(c) else None, "bilan": self._bilan(),
-             "gens": [self._personne(n, {p: C.POSTES[p]["nom"] for p, x in noms.items() if x == n}, vu["gens"][n], lieux) for n in q["gens"]],
+             "gens": [self._personne(n, {p: C.POSTES[p]["nom"] for p, x in noms.items() if x == n}, vu["gens"][n], lieux) for n in gens],
              "travail": [{k: v for k, v in t.items() if k != "retard"} | {"retard": t["retard"] > 25} for t in Q.tableau(c)] if m else [], "rythme": c.vie["rythme"],
              "quarts": {k: f"{k}, lever à {v // 60} h" for k, v in Q.QUARTS.items()}, "taches": {k: t["nom"] for k, t in V.TACHES.items() if k in V.besoins(c)},
              "infirmerie": INF.vue(c, plan), "postes": {**BR.vue(c), "exercices": EX.vue(c)}, "objets": self._objets(plan, vu), "cameras": self._cameras(vu, lieux), "officiers": [{"poste": p, "titre": C.POSTES[p]["nom"], "nom": n, "gens": len(Q.service(c, p))} for p, n in noms.items() if n in c.equipage], "besoins": self._besoins(), "elan": self._elan(),
-             "bord3d": B3.vue(c, {n for n, vu_g in vu["gens"].items() if vu_g is None or n == c.capitaine["nom"]},
+             "bord3d": B3.vue(c, {n for n in gens if vu["gens"][n] is None or n == c.capitaine["nom"]},
                               {tuple(p) for case in (*vu["cases"], *vu["formes"]) if (p := B3.case_volume(c, case)) is not None}),
              "rapports_bord": {s: CAM.rapport_bord(c, s) for s in CAM.SERVICES_RAPPORTS},
              "journal": [f"{r['source']} · {r['date']:.0f} s : {r['texte']}" for r in CAM.journal_recu(c)[-40:]], "choix": espace.choix()}
