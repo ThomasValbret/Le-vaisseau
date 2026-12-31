@@ -41,11 +41,16 @@ class PanneauMedical(QWidget):
             self.resume.setText("Pupitre disponible dans une carrière active.")
             return
         i=d["infirmerie"]
-        self.resume.setText(("Rapport de "+d["source"]+f" · jour {d['jour']}, {d['minute']//60:02} h {d['minute']%60:02}\n"+f"{i['lits']} lits utilisables · dossiers communiqués : {len(i['patients'])}\n"+"\n".join(f"{p['nom']} — {p['ou']}, {p['jours']} j" for p in i["patients"])+"\n"+"\n".join(n+" : "+" ; ".join(x) for n,x in d["diagnostics"].items())) if d["source"] else "Aucun rapport médical reçu. Demandez-le au médecin.")
+        resume = ["Aucun rapport médical reçu. Demandez-le au médecin."]
+        if d["source"]:
+            resume = [f"Rapport de {d['source']} · jour {d['jour']}, {d['minute']//60:02} h {d['minute']%60:02} · {d['statut']}"]
+            resume += [f"{p['nom']} · {p['ou']}, {p['jours']} j · visite jour {p['jour']}" for p in i["patients"]]
+            resume += [f"{n} · {' ; '.join(x)}" for n, x in d["diagnostics"].items()]
+        self.resume.setText("\n".join(resume))
         remplir(self.patients,[(p["nom"],p["nom"]) for p in i["patients"]])
-        self.stocks.setText("\n".join(f"{s['nom']} : {s['utilisable']}/{s['nombre']} unités utilisables" for s in d["stocks"]))
-        remplir(self.choix,[(f"{s['nom']} · {s['prix']} crédits",s["id"]) for s in d["stocks"] if s["prix"] is not None])
-        self.achat.setEnabled(d["achat"] and bool(d["stocks"]))
+        self.stocks.setText("\n".join(f"{s['nom']} · {s['utilisable']}/{s['nombre']} unités utilisables dans le relevé local" for s in d["stocks"]))
+        remplir(self.choix, [(f"{s['nom']} · {s['prix']} crédits", s["id"]) for s in d["offre"]])
+        self.achat.setEnabled(bool(d["offre"]))
         self.appareils.setText("\n".join(m["nom"]+" — "+("actif" if m["actif"] else "indisponible")+(" · occupé" if m.get("occupe") else "")+(f" · {m['mesure']['valeur']} {m['mesure']['unite']}" if "mesure" in m else "") for m in d["appareils"]) or ("Aucun appareil signalé dans ce rapport." if d["source"] else "État des appareils inconnu."))
         remplir(self.poste,[(m["nom"]+" "+str(m["case3d"]),m["id"]) for m in d["appareils"]])
     def demander(self):

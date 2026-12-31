@@ -176,7 +176,8 @@ def soigner(c, nom, patient, medicament=True, *, porteur=None):
         suivi["plan_soins"]=MB.plan_soins(c,patient,suivi["observation"])
     if f["specialite"]=="medecine" and s:
         suivi["rapport_patient"]={"nom":patient,"jours":jours(c,patient),"ou":LIEUX[s["ou"]][0],
-                                 "lit":s["ou"]=="lit","vu":True,"arrive":g["case"]==s["case"],"jour":c.jour}
+                                 "lit":s["ou"]=="lit","vu":True,"arrive":g["case"]==s["case"],"jour":c.jour,
+                                 "auteur":nom,"minute_observation":corps["minute"]}
     # Prescrire n'est pas administrer : intendance débite le stock au service.
     from . import repas as RP
     if "repas" in c.vie:
@@ -201,6 +202,9 @@ SYMPTOMES = {"detresse_respiratoire": "respire très mal", "depression_respirato
              "diarrhee": "a la diarrhée", "diarrhee_aqueuse": "a une forte diarrhée", "diarrhee_sanglante": "a une diarrhée sanglante", "dehydratation": "est déshydraté·e", "ictere": "a le teint jaune", "crampes": "a des crampes",
              "vomissements": "vomit", "toux": "tousse", "fatigue": "est épuisé·e", "convulsions": "convulse", "confusion": "tient des propos confus", "hyperthermie": "est brûlant·e", "saignements_anormaux": "saigne sans raison visible",
              "aggravation_respiratoire": "respire de plus en plus mal", "intolerance_a_l_effort": "s'essouffle au moindre effort", "trouble_cardiaque": "a le cœur qui s'emballe", "bronchospasme": "respire en sifflant"}
+SYMPTOMES_VISIBLES = {"detresse_respiratoire", "depression_respiratoire", "anxiete", "ictere", "vomissements",
+                     "toux", "convulsions", "confusion", "saignements_anormaux", "aggravation_respiratoire",
+                     "intolerance_a_l_effort", "bronchospasme"}
 
 
 def _ou(partie):
@@ -233,16 +237,15 @@ def signes(c, nom):
     if s["paleur"]:
         voir("très pâle", True)
     if s["fievre"]:
-        voir("a de la fièvre")
+        voir("semble fébrile")
     if s["douleur"] >= 200:
         voir("souffre beaucoup" if s["douleur"] >= 600 else "a mal", s["douleur"] >= 600)
     if s["mobilite"] < 700:
         voir("ne peut plus se déplacer" if s["mobilite"] < 250 else "se déplace avec peine", s["mobilite"] < 250)
     if s["etat"] == "conscient" and s["communication"] < 600:
         voir("a du mal à parler")
-    for k in s["symptomes"]:
-        if k != "fievre" or not s["fievre"]:
-            voir(SYMPTOMES.get(k, "présente ce signe : " + k.replace("_", " ")))
+    for k in sorted(SYMPTOMES_VISIBLES.intersection(s["symptomes"])):
+        voir(SYMPTOMES[k])
     return r
 
 
@@ -264,7 +267,7 @@ def examiner(c, nom, patient, minute=None):
     for categorie in ("lesions", "infections", "neurologiques", "maladies", "expositions"):
         for fiche in corps.get(categorie, ()):
             if not fiche.get("resolue") and fiche.get("active", fiche.get("actif", True)):
-                SA.diagnostiquer(c, patient, fiche["id"], minute, competence=min(1000, competence), materiel=MB.examen(c, fiche["categorie"], lit, patient))
+                SA.diagnostiquer(c, patient, fiche["id"], minute, competence=min(1000, competence), materiel=MB.examen(c, fiche["categorie"], lit, patient), soignant=nom)
     if f["specialite"]=="medecine" and competence>=500:
         MB.demander_groupage(c,patient)
         MB.demander_antibiogramme(c,patient)
@@ -282,19 +285,27 @@ def diagnostics(c, nom):
     if not corps["diagnostics"] and not obstetrique and not labo:return []
     if nom != c.capitaine["nom"] and not SA._acces_diagnostics(c, nom, "commandement", int(corps["minute"])):
         return None
-    r = list(obstetrique)+labo
+    textes = [r["texte"] for r in constats_diagnostic(corps)]
+    return list(dict.fromkeys([*obstetrique, *labo, *textes]))
+
+
+def constats_diagnostic(corps):
+    """Extraits du dossier clinique avec la provenance de l'examen inscrite à sa date."""
+    r = []
     for d in corps["diagnostics"].values():
         x = d.get("details")
+        suspicion = d.get("suspicion") or {}
         if not x:
-            texte = SOUPCONS[d["suspicion"]["orientation"]] if d.get("suspicion") else ""
+            texte = SOUPCONS[suspicion["orientation"]] if suspicion else ""
         elif x["type"] == "traumatisme":
             texte = f"{MECANISMES.get(x['mecanisme'], x['mecanisme'])} {_ou(x['partie'])}" + (", os touché" if "os" in x["tissus"] else "")
         elif x["type"] == "infection":
             texte = f"infection {AGENTS.get(x['agent']) or 'à ' + x['agent'].replace('_', ' ')} {_ou(x['partie'])}".strip()
         else:
             texte = {"exposition": "intoxication", "maladie": "maladie", "neurologique": "atteinte neurologique"}[x["type"]] + " : " + str(x.get("substance") or x.get("maladie") or x.get("mecanisme")).replace("_", " ")
-        if texte and texte not in r:
-            r.append(texte)
+        if texte:
+            r.append({"texte": texte, "confirme": bool(x), "minute_observation": d.get("minute", suspicion.get("minute")),
+                      "auteur": d.get("auteur", suspicion.get("auteur")), "fondement": "examen clinique"})
     return r
 
 

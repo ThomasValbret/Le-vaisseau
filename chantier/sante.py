@@ -790,7 +790,7 @@ def traiter(c, nom, cible, action, minute, *, duree=180, effet=700):
     return _resultat(p, action, minute, True, cible)
 
 
-def diagnostiquer(c, nom, cible, minute, *, competence=500, materiel=500):
+def diagnostiquer(c, nom, cible, minute, *, competence=500, materiel=500, soignant=None):
     """Tente une identification ; les échecs ne révèlent aucun détail caché."""
     competence = _entier(competence, "competence")
     materiel = _entier(materiel, "materiel")
@@ -820,7 +820,7 @@ def diagnostiquer(c, nom, cible, minute, *, competence=500, materiel=500):
     }[fiche["categorie"]]
     dossier["suspicion"] = {
         "minute": int(minute), "orientation": orientation,
-        "confiance_examen": probabilite,
+        "confiance_examen": probabilite, "auteur": soignant,
     }
     reussi = tirage(c.graine, "sante", "diagnostic", nom, cible, minute) % ECHELLE < probabilite
     if not reussi:
@@ -854,7 +854,7 @@ def diagnostiquer(c, nom, cible, minute, *, competence=500, materiel=500):
             "mecanisme": fiche["mecanisme"], "region": fiche.get("region"),
             "connexion": fiche.get("connexion"), "gravite": fiche["gravite"],
         }
-    dossier.update(confirme=True, minute=int(minute), details=details)
+    dossier.update(confirme=True, minute=int(minute), details=details, auteur=soignant)
     p["journal"].append({"minute": int(minute), "type": "diagnostic", "id": cible})
     return True
 

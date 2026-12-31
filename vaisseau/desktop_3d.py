@@ -1239,7 +1239,8 @@ class Atelier3D(QDialog):
         if g:
             profil=self.partie.profils.get(g.nom,{})
             vie=self.sim.vies.get(g.nom)
-            im=portrait(g.nom,profil.get("specialite",""),chef=g.nom==self.partie.capitaine,blesse=bool(vie and vie.sante<.6) and not hors)
+            im=portrait(g.nom,profil.get("specialite",""),chef=g.nom==self.partie.capitaine,
+                        blesse=bool(vie and vie.sante<.6) and getattr(self.partie,"c",None) is None)
             self.portrait_personne.setPixmap(QPixmap.fromImage(im).scaled(60,80,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.FastTransformation))
         else:self.portrait_personne.clear()
         if g and hors:

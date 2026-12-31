@@ -469,27 +469,35 @@ def score_lit(c,nom,case):
     return sum(1 for k,t in c.vaisseau.tuiles() if t["type"] in types and t["etat"]>=500 and _distance(tuple(case),tuple(k))<=1)
 
 
-def _rapport_service(c):
-    """État de service interne, jamais envoyé directement au client."""
+FAMILLES_PHARMACIE = ("medicaments", "antibiotiques", "antalgiques", "antiviraux", "antifongiques",
+                     "supplements_nutritionnels", "boite_pansements", "contraceptifs", "lait_infantile",
+                     *HEM.POCHES, *IM.VACCINS)
+
+
+def _releve_local(c, source):
+    """Le médecin relève les stocks et équipements à portée du poste où il répond."""
     from . import infirmerie as INF, quarts as Q
-    q=c.vie.get("quarts")
-    if not q:return None
-    familles=("medicaments","antibiotiques","antalgiques","antiviraux","antifongiques","supplements_nutritionnels","boite_pansements","contraceptifs","lait_infantile",*HEM.POCHES,*IM.VACCINS)
-    piles=q.get("objets",{}).get("piles",[])
+    q = c.vie["quarts"]
+    plan = Q.Plan(c)
+    ici = tuple(q["gens"][source]["case"])
+    proches = {ici, *plan.voisines(ici)}
+    piles = [p for p in (q.get("objets") or {}).get("piles", ())
+             if "case" in p and tuple(p["case"]) in proches]
     stocks=[{"id":k,"nom":OB.fiche(k).nom,"nombre":sum(p["nombre"] for p in piles if p["objet"]==k),
              "utilisable":sum(p["nombre"] for p in piles if p["objet"]==k and p["etat"]>=seuil_stock(k)),
-             "prix":OB.PRIX[k] if k!="medicaments" else None} for k in familles]
+             "prix":OB.PRIX.get(k)} for k in FAMILLES_PHARMACIE if any(p["objet"] == k for p in piles)]
     sim=getattr(c,"bord3d",None)
     appareils=[]
     types={"dosimetre_medical","hygrometre_medical","analyse_medicale","imagerie_medicale","bloc_medical","ventilation_medicale","reeducation_medicale"}
     if sim:
         mesures=(c.vie.get("rayonnement_bord") or {}).get("mesures",{})
         for uid,m in sorted(sim.machines.items()):
-            if m.objet.type not in types:continue
+            case = getattr(c, "cases_chantier", {}).get(tuple(m.case))
+            if m.objet.type not in types or case not in proches:
+                continue
             actif=m.objet.etat>=500 and m.service>=.8
             item={"id":str(uid),"nom":m.objet.nom,"type":m.objet.type,"case3d":list(m.case),
-                  "case":list(getattr(c,"cases_chantier",{}).get(tuple(m.case),())),
-                  "actif":actif,"occupe":("3d:"+str(uid)) in c.vie.get("medical_appareils",{})}
+                  "case":list(case),"actif":actif}
             if actif and m.objet.type=="hygrometre_medical":
                 hr=sim.humidite_relative(m.case)
                 if hr is not None:item["mesure"]={"valeur":round(100*hr,1),"unite":"% HR"}
@@ -497,7 +505,9 @@ def _rapport_service(c):
                 d=mesures[str(uid)]
                 item["mesure"]={"valeur":d["debit_mgy_j"],"unite":"mGy/j","minute":d["minute"]}
             appareils.append(item)
-    return {"infirmerie":INF.vue(c,Q.Plan(c)),"stocks":stocks,"appareils":appareils,"achat":not bool(c.mission)}
+    return {"infirmerie": {"lits": sum(k in proches for k in INF.lits(plan)),
+                           "poses": sum(k in proches for k, _ in plan.tuiles.get("medical", ()))},
+            "stocks": stocks, "appareils": appareils, "emplacement_releve": list(ici)}
 
 def acheter(c,objet,nombre):
     from . import quarts as Q
@@ -524,25 +534,39 @@ def vue_bord(c):
     if d is None:
         d={"infirmerie":{"lits":0,"poses":0,"patients":[]},"stocks":[],"appareils":[],
            "diagnostics":{},"nutrition":{},"source":None,"jour":None,"minute":None}
+    d["statut"] = "inconnu"
+    if d["source"]:
+        d["statut"] = "rapporté" if d.get("jour") == c.jour else "périmé"
     d["achat"]=not bool(c.mission)
+    d["offre"] = [{"id": k, "nom": OB.fiche(k).nom, "prix": OB.PRIX[k]}
+                  for k in FAMILLES_PHARMACIE if k in OB.PRIX and k != "medicaments"] if d["achat"] else []
     return d
 
 def diagnostics_connus(c,nom):
-    d=vue_bord(c)
-    return (d or {}).get("diagnostics",{}).get(nom)
+    from copy import deepcopy
+    rapport = c.vie.get("rapports_medicaux_commandement", {}).get(_identite_commandant(c), {})
+    return deepcopy(rapport.get("diagnostics", {}).get(nom))
 
-def demander_rapport(c):
+
+def repos_signales(c):
+    rapport = c.vie.get("rapports_medicaux_commandement", {}).get(_identite_commandant(c), {})
+    return {p["nom"]: p["jours"] for p in rapport.get("infirmerie", {}).get("patients", ())}
+
+def demander_rapport(c, medecin=None):
     """Un échange explicite avec un médecin joignable transmet un instantané.
     Les dossiers individuels restent soumis à la politique médicale canonique ;
     ni un ordre du capitaine ni une lecture de la vue ne crée un consentement.
     """
-    from . import quarts as Q, infirmerie as INF
+    from . import quarts as Q, infirmerie as INF, horloge as HOR
     from .vaisseau import Interdit
     from copy import deepcopy
     q=c.vie.get("quarts")
     if not q:raise Interdit("Le service médical n'est pas actif.")
     chef=c.capitaine["nom"]
-    candidats=[n for n in q["gens"] if Q._fiche(c,n).get("specialite")=="medecine"]
+    if SA.capacites(c, chef)["communication"] < 500:
+        raise Interdit("Vous ne pouvez pas recevoir un compte rendu maintenant.")
+    candidats = [n for n in q["gens"] if (medecin is None or n == medecin)
+                 and Q._fiche(c, n).get("specialite") == "medecine"]
     prioritaire=c.postes.get("medecin")
     candidats.sort(key=lambda n:(n!=prioritaire,n))
     source=None
@@ -550,18 +574,20 @@ def demander_rapport(c):
         corps=SA.corps(c,n)
         if not corps or corps["decede"] or corps.get("hors_bord") or SA.capacites(c,n)["communication"]<500:
             continue
-        moyen,_=Q.canal(c,n)
-        if moyen in ("lui-même","de vive voix","intercom"):
+        moyen, delai = Q.canal(c, n)
+        if delai == 0 and moyen in ("lui-même", "de vive voix", "intercom"):
             source=n
             break
     if source is None:
         raise Interdit("Aucun médecin joignable. Faites venir le médecin ou rétablissez les communications.")
-    d=_rapport_service(c)
+    d = _releve_local(c, source)
     diagnostics={}
+    constats = {}
     nutrition={}
     patients=[]
-    from . import repas as RP
-    for n in sorted(q["gens"]):
+    from . import repas as RP, familles as FAM
+    date = HOR.instant_du_pas(c)
+    for n in sorted(set(q["gens"]) | set(FAM.presents(c))):
         p=SA.corps(c,n)
         if not p:continue
         if n!=chef and not SA._acces_diagnostics(c,n,"commandement",int(p["minute"])):
@@ -570,6 +596,7 @@ def demander_rapport(c):
         connus=INF.diagnostics(c,n)
         if connus:
             diagnostics[n]=list(connus)
+            constats[n] = INF.constats_diagnostic(p)
         # Reprendre uniquement les valeurs enregistrées à l’examen, jamais les
         # carences et lésions actuelles calculées en coulisse depuis cet examen.
         ns=(c.vie.get("repas") or {}).get("gens",{}).get(n,{})
@@ -580,17 +607,16 @@ def demander_rapport(c):
         if r:
             r=deepcopy(r);r["vu"]=r.get("jour")==c.jour
             patients.append(r)
-    from . import familles as FAM
-    for n in sorted(FAM.presents(c)):
-        p=SA.corps(c,n)
-        if p and SA._acces_diagnostics(c,n,"commandement",int(p["minute"])):
-            connus=INF.diagnostics(c,n)
-            if connus:diagnostics[n]=list(connus)
+        if connus or mesures or r:
+            conf = SA._conf(c)
+            consent = conf["consentements"].get(n, {}).get("commandement")
+            conf["journal"].append({"nom": n, "canal": "commandement", "minute": date // 60,
+                                    "diagnostics": bool(connus), "source": source, "destinataire": chef,
+                                    "motif": "dossier propre" if n == chef else "consentement" if consent else "indiscrétion"})
     d["infirmerie"]["patients"]=patients
-    # L'occupation nominative et les données de patient ne quittent pas le service.
-    for appareil in d["appareils"]:
-        appareil.pop("occupe",None)
-    d.update(diagnostics=diagnostics,nutrition=nutrition,source=source,jour=c.jour,minute=q["minute"])
+    d.update(diagnostics=diagnostics, constats=constats, nutrition=nutrition, source=source,
+             auteur=source, capitaine=chef, canal=moyen, date=date,
+             jour=c.jour, minute=q["minute"])
     c.vie.setdefault("rapports_medicaux_commandement",{})[_identite_commandant(c)]=deepcopy(d)
     return vue_bord(c)
 

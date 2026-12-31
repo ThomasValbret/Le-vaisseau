@@ -454,7 +454,7 @@ class PartieHybride:
         """Lit la carrière et propose ce que le capitaine doit trancher."""
         self.delegations = self.c.vie.setdefault("delegations_services", {})
         for k in SERVICES: self.delegations.setdefault(k, "direct")
-        c, sim = self.c, self.sim
+        c = self.c
         if c.mission and B3.delegation_navigation(c) and not self.combat:
             self._proposer("navigation", "route", "Laisser la navigation suivre le plan choisi.",
                            "La délégation reste celle de la carrière. Reprendre la main la coupe.")
@@ -466,18 +466,11 @@ class PartieHybride:
                            "Une observation ou une alarme connue justifie de consulter le service.")
         else:
             self.propositions_bord = [p for p in self.propositions_bord if p["code"] != "inspection"]
-        blesses = [n for n in (*c.equipage, c.capitaine["nom"]) if INF.malade(c, n)]
-        if blesses:
-            self._proposer("medical", "soin", "Faire soigner " + ", ".join(blesses[:3]) + ".",
-                           "La lésion est celle du corps suivi par la carrière.")
-        else:
-            self.propositions_bord = [p for p in self.propositions_bord if p["code"] != "soin"]
+        self.propositions_bord = [p for p in self.propositions_bord if p["code"] != "soin"]
         return self.propositions_bord
 
     def rapports_services(self):
-        c, sim = self.c, self.sim
-        vivants = [n for n in (*c.equipage, c.capitaine["nom"])
-                   if not ((c.vie.get("sante") or {}).get("gens") or {}).get(n, {}).get("decede")]
+        c = self.c
         ret = {}
         for k, (nom, poste) in SERVICES.items():
             mode = self.delegations.get(k, "direct")
@@ -486,13 +479,21 @@ class PartieHybride:
         for service in CAM.SERVICES_RAPPORTS:
             ret[service].update(CAM.rapport_bord(c, service))
         from chantier import medecine_bord as MB
-        rapport=MB.vue_bord(c) or {}
-        ret["medical"]["rapport"] = (f"Rapport de {rapport['source']} · jour {rapport['jour']} · {len(rapport['infirmerie']['patients'])} dossiers communiqués" if rapport.get("source") else "Aucun rapport médical reçu.")
+        rapport = MB.vue_bord(c) or {}
+        source = rapport.get("source")
+        texte = (f"Rapport de {source} · jour {rapport['jour']} · {rapport['statut']}"
+                 if source else "Aucun rapport médical reçu.")
+        ret["medical"].update(rapport=texte, source=source, date=rapport.get("date"),
+                              statut=rapport.get("statut", "inconnu"))
         ret["transmissions"]["rapport"] = "Le journal du bord dit ce qui a été entendu."
         ret["securite"].update(CAM.rapport_bord(c, "securite"))
         return ret
 
     def demander_rapport(self, service, nom=None):
+        if service == "medical":
+            from chantier import medecine_bord as MB
+            rapport = MB.demander_rapport(self.c, nom)
+            return f"Rapport transmis par {rapport['source']}."
         return CAM.demander_rapport(self.c, service, nom)
 
     def confier_service(self, service, mode):
@@ -520,8 +521,6 @@ class PartieHybride:
             self.autoriser_navigation("prudent")
         elif oui and avis["code"] == "inspection":
             self.demander_rapport("machines")
-        elif oui and avis["code"] == "soin":
-            self.sim.noter("Les blessés restent à l'infirmerie de la carrière.")
         elif not oui:
             self.sim.noter("Avis refusé : " + avis["texte"])
         self.propositions_bord = [p for p in self.propositions_bord if p["id"] != i]

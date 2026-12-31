@@ -825,15 +825,19 @@ class Fenetre(QMainWindow):
     def _equipage(self, l):
         e = self.e
         inf = e.get("infirmerie", {})
-        self._label(l, f"Infirmerie · {inf.get('lits', 0)} lits", True)
+        medical = e.get("medical") or {}
+        if medical.get("source"):
+            self._label(l, f"Infirmerie · rapport de {medical['source']} · jour {medical['jour']} · {medical['statut']}", True)
+        else:
+            self._label(l, "Aucun rapport médical reçu", True)
+        self._bouton(l, "Demander un rapport au médecin", lambda: self.agir({"type": "medical", "action": "rapport"}))
         alites = [p for p in inf.get("patients", []) if p.get("lit")]
         for p in inf.get("patients", []):
-            self._label(l, f"{p['nom']} — {p['jours']} j · {p.get('ou','')} · {'soigné' if p.get('vu') else 'sans soin aujourd’hui'}")
+            self._label(l, f"{p['nom']} · {p['jours']} j · {p['ou']} · visite jour {p['jour']}")
             if p.get("lit"):
                 self._bouton(l, "Libérer le lit", lambda p=p: self.homme("aliter", p["nom"], lit=False))
-            elif len(alites) < inf.get("lits", 0):
-                self._bouton(l, "Donner un lit", lambda p=p: self.homme("aliter", p["nom"]))
             else:
+                self._bouton(l, "Donner un lit", lambda p=p: self.homme("aliter", p["nom"]))
                 self._bouton(l, "Réattribuer un lit", lambda p=p: self.choix("Lit de", [(x["nom"],x["nom"]) for x in alites],
                     lambda n: self.homme("aliter", p["nom"], a_la_place=n)), bool(alites))
         self._arbre(l, e.get("besoins", {}), "Besoins connus")

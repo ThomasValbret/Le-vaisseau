@@ -152,7 +152,7 @@ function commandement() {
   }
   if (e.bilan) r.push(el("h3", {textContent: "Bilan de commandement"}),
     el("p", {textContent: `À ${e.bilan.lieu}, jour ${e.bilan.jour}. ${e.bilan.actes} mission${e.bilan.actes > 1 ? "s" : ""} close${e.bilan.actes > 1 ? "s" : ""}. Caisse ${e.bilan.credits.toLocaleString("fr")} crédits. ${e.bilan.equipage} personnes à bord.`}),
-    e.bilan.repos.length ? el("p", {className: "mal", textContent: `Encore au repos : ${e.bilan.repos.join(", ")}.`}) : el("p", {textContent: "Personne n'est porté au repos."}),
+    ...(e.bilan.repos.length ? [el("p", {className: "mal", textContent: `Repos signalés dans le dernier rapport médical · ${e.bilan.repos.join(", ")}.`})] : []),
     ...e.bilan.journal.map(t => el("p", {textContent: t})),
     el("p", {className: "doux", textContent: "Ce bilan ne dit que ce que le bord sait. Il ne juge pas vos intentions."}));
   if (e.repas) r.push(el("h3", {textContent: "Service des repas"}), el("p", {textContent: `Distribution ${e.repas.mode}. Créneaux ouverts : ${e.repas.ouverts.join(", ") || "aucun"}. ${e.repas.servis} portions servies, ${e.repas.manques} manquantes.`}),
@@ -223,32 +223,33 @@ const premiere = t => t.charAt(0).toUpperCase() + t.slice(1);
 function sante(g) {   // ce que l'on voit de cette personne, puis ce que l'examen a établi
   const r = g.signes.map(s => el("p", {className: s.grave ? "mal" : "", textContent: premiere(s.texte) + "."}));
   if (g.vu) r.push(el("p", {className: "doux", textContent: "Hors de vue : on ne sait pas comment va cette personne."}));
-  else if (!r.length) r.push(el("p", {className: "doux", textContent: g.repos ? "Rien de visible, mais il faut du repos." : "Rien d'inquiétant à voir."}));
+  else if (!r.length) r.push(el("p", {className: "doux", textContent: "Aucun signe visible."}));
   if (g.diagnostics === null) r.push(el("p", {className: "doux", textContent: "Aucun diagnostic ne vous a été communiqué."}));
-  else if (g.diagnostics.length) r.push(el("p", {}, el("b", {textContent: "Examen : "}), g.diagnostics.join(" ; ") + "."));
-  else if (g.repos) r.push(el("p", {className: "doux", textContent: "Pas encore d'examen. Envoyez quelqu'un soigner cette personne."}));
+  else if (g.diagnostics.length) r.push(el("p", {}, el("b", {textContent: `Rapport de ${etat.medical.source}, jour ${etat.medical.jour} · ${etat.medical.statut} · `}), g.diagnostics.join(" ; ") + "."));
   return [el("h3", {textContent: "Santé"}), ...r];
 }
 function panneauMedical() {
   const d=etat.medical;
   if (!d) return [el("p",{textContent:"Pupitre médical indisponible."})];
   const r=[bouton("Demander un rapport au médecin",()=>demander({type:"medical",action:"rapport"}))];
-  if(!d.source)return [...r,el("p",{textContent:"Aucun rapport médical reçu."})];
-  r.push(el("p",{textContent:"Rapport de "+d.source+" · jour "+d.jour+" · dernière communication, pas une vue en direct."}),...infirmerie(),el("h2",{textContent:"Pharmacie physique"}));
-  const choix=el("select",{"aria-label":"Famille pharmaceutique"},d.stocks.filter(s=>s.prix!==null).map(s=>el("option",{value:s.id,textContent:s.nom+" · "+s.prix+" crédits"})));
+  r.push(el("p",{textContent:d.source ? `Rapport de ${d.source} · jour ${d.jour} · ${d.statut}` : "Aucun rapport médical reçu."}),...infirmerie());
+  for (const [nom, diagnostics] of Object.entries(d.diagnostics)) {
+    r.push(el("p", {}, el("b", {textContent: `${nom} · `}), diagnostics.join(" ; ")));
+  }
+  const choix=el("select",{"aria-label":"Famille pharmaceutique"},d.offre.map(s=>el("option",{value:s.id,textContent:s.nom+" · "+s.prix+" crédits"})));
   const nombre=el("input",{type:"number",min:1,max:10000,value:1,"aria-label":"Quantité"});
-  r.push(el("table",{},el("tr",{},["Famille","Utilisables","Total"].map(x=>el("th",{textContent:x}))),d.stocks.map(s=>ligne(s.nom,s.utilisable,s.nombre))));
-  if(d.achat&&d.stocks.length)r.push(el("div",{className:"ligne"},choix,nombre,bouton("Commander à quai",()=>demander({type:"medical",action:"acheter",objet:choix.value,nombre:Number(nombre.value)}))));
-  r.push(el("h2",{textContent:"Appareils et mesures"}));
+  if(d.stocks.length)r.push(el("h2",{textContent:"Stock relevé à proximité du médecin"}),el("table",{},el("tr",{},["Famille","Utilisables","Comptés"].map(x=>el("th",{textContent:x}))),d.stocks.map(s=>ligne(s.nom,s.utilisable,s.nombre))));
+  if(d.offre.length)r.push(el("div",{className:"ligne"},choix,nombre,bouton("Commander à quai",()=>demander({type:"medical",action:"acheter",objet:choix.value,nombre:Number(nombre.value)}))));
+  if(d.source)r.push(el("h2",{textContent:"Appareils relevés à proximité du médecin"}));
   for(const m of d.appareils)r.push(el("div",{className:"ligne"},el("span",{style:"flex:1",textContent:m.nom+" · "+(m.actif?"actif":"indisponible")+(m.occupe?" · occupé":"")+(m.mesure?" · "+m.mesure.valeur+" "+m.mesure.unite:"")}),...(m.case.length?[bouton("Voir l’étage",()=>{const z=etageDe(m.case);changerEtage(z);sale=true;})]:[])));
-  if(!d.appareils.length)r.push(el("p",{className:"doux",textContent:"Aucun appareil médical installé."}));
+  if(d.source&&!d.appareils.length)r.push(el("p",{className:"doux",textContent:"Aucun appareil signalé dans ce relevé."}));
   return r;
 }
 function infirmerie() {
   const i = etat.infirmerie; if (!i.patients.length) return [];
-  const alites = i.patients.filter(p => p.lit), r = [el("h2", {textContent: `Infirmerie : ${alites.length} sur ${i.lits} lit${i.lits > 1 ? "s" : ""}` + (i.poses > i.lits ? `, ${i.poses - i.lits} hors service` : "")})];
+  const alites = i.patients.filter(p => p.lit), r = [el("h2", {textContent: "Patients mentionnés dans le rapport médical"})];
   for (const p of i.patients) r.push(el("div", {className: "ligne"}, el("span", {style: "flex:1"}, el("b", {textContent: p.nom}), ` ${p.jours} jours, ${p.arrive ? "sur" : "attendu sur"} ${p.ou.replace(/^à même /, "")}. `, el("span", {className: p.vu ? "doux" : "mal", textContent: p.vu ? "Soigné·e aujourd'hui." : "Sans soin aujourd'hui."}), p.infection ? el("span", {className: "mal", textContent: ` Infection, ${pct(p.infection)}.`}) : "", ...(g => g && g.signes.length ? [el("br"), el("span", {className: g.signes.some(s => s.grave) ? "mal" : "doux", textContent: premiere(g.signes.map(s => s.texte).join(", ")) + "."})] : [])(personne(p.nom))),
-    p.lit ? bouton("Libérer le lit", () => homme("aliter", p.nom, {lit: false})) : alites.length < i.lits ? bouton("Donner un lit", () => homme("aliter", p.nom)) : alites.map(x => bouton(`Prendre le lit de ${x.nom}`, () => homme("aliter", p.nom, {a_la_place: x.nom})))));
+    p.lit ? bouton("Libérer le lit", () => homme("aliter", p.nom, {lit: false})) : [bouton("Donner un lit", () => homme("aliter", p.nom)), ...alites.map(x => bouton(`Prendre le lit de ${x.nom}`, () => homme("aliter", p.nom, {a_la_place: x.nom})))]));
   return [...r, el("p", {className: "doux", textContent: "Le médecin fait sa tournée seul. Pour envoyer quelqu'un d'autre, ouvrez son dossier."})];
 }
 function besoins() {
@@ -267,7 +268,7 @@ function dossier(g) {
   if (!g) return [];
   const d = g.dossier, moi = g.nom === etat.capitaine, malade = g.repos > 0, r = [];
   r.push(el("div", {className: "qui"}, buste(g, moi, 60), el("h2", {textContent: `${g.nom}, ${moi ? "capitaine" : g.grade}`})), el("p", {textContent: [d.age && `${d.age} ans`, d.origine, dire(g.specialite), ...g.postes].filter(Boolean).join(", ")}),
-    el("p", {}, el("b", {textContent: g.fait}), malade ? el("span", {className: "mal", textContent: ` (encore ${g.repos} jours)`}) : ""));
+    el("p", {}, el("b", {textContent: g.fait}), malade ? el("span", {className: "mal", textContent: ` (${g.repos} jours de repos${moi ? "" : " selon le dernier rapport"})`}) : ""));
   if (!moi) r.push(el("div", {className: "ligne"}, bouton(g.canal === "de vive voix" ? "Parler" : "Appeler", () => homme("appeler", g.nom), {disabled: malade}), bouton("Aller le voir", () => homme("ordonner", etat.capitaine, {ordre: {quoi: "parler", cible: g.nom}}), {title: "Le capitaine se déplace"}),
     el("span", {className: "doux", textContent: {"de vive voix": "dans la même pièce", intercom: "joignable à l'intercom", messager: `il faut envoyer quelqu'un : ${g.delai} min`, injoignable: "aucune liaison ni passage"}[g.canal]})));
   else r.push(el("div", {className: "ligne"}, bouton("Réunir l'équipage ici", () => homme("reunir")), el("span", {className: "doux", textContent: "Cliquez une case du plan pour vous déplacer."})));

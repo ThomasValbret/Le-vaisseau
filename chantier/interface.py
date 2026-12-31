@@ -749,7 +749,8 @@ def executer(c, ligne):
         if cmd == "rapportmedical":
             from . import medecine_bord as MB
             d=MB.demander_rapport(c)
-            return c,f"Rapport de {d['source']} (jour {d['jour']}).\n"+"\n".join(n+" : "+" ; ".join(x) for n,x in d["diagnostics"].items()),True
+            entete = f"Rapport de {d['source']} · jour {d['jour']} · {d['canal']}."
+            return c, "\n".join([entete, *(f"{n} · {' ; '.join(x)}" for n, x in d["diagnostics"].items())]), True
         if cmd == "pharmacie":
             from . import objets_bord as OB, quarts as Q, medecine_bord as MB
             if args:
