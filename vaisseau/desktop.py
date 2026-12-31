@@ -495,13 +495,8 @@ class Fenetre(QMainWindow):
             self.pas(self.vitesse)
 
     def pas(self, n):
-        mode = self.e.get("mode")
-        if mode in ("bord", "bataille") or self.e.get("commandement_disponible") is False:
+        if self.e.get("mode") in ("bord", "bataille", "scene"):
             self.agir({"type": "temps", "secondes": n})
-        elif mode == "scene":
-            self.regler(0)
-            if self.e["scene"].get("auto"):
-                self.ligne(self.e["scene"]["auto"])
 
     def agir(self, d):
         if self.occupe:
@@ -516,7 +511,7 @@ class Fenetre(QMainWindow):
             for ev in self.e.get("evenements", []):
                 self.fil_alertes.append(str(ev.get("texte", "")))
             self.fil_alertes = self.fil_alertes[-100:]
-            if (self.e.get("refus") or self.e.get("decision") and self.e.get("commandement_disponible", True)
+            if (self.e.get("refus")
                     or (avant != self.e.get("mode") and {avant, self.e.get("mode")} != {"bord", "bataille"})
                     or any(ev.get("pause") for ev in self.e.get("evenements", []))):
                 self.regler(0)
@@ -748,8 +743,11 @@ class Fenetre(QMainWindow):
             vitesse = "vitesse inconnue" if b["vitesse"] is None else f"{b['vitesse']} km/s"
             self.resume.setText(f"T+{b['t']} s · {b['distance']} km · {vitesse}")
         else:
-            self.titre.setText(e["scene"]["titre"])
-            self.resume.setText(texte(e["scene"].get("materiel", "")))
+            scene = e["scene"]
+            self.titre.setText(scene["titre"])
+            date = f"Jour {e['jour']} · {e['minute']//60:02d}:{e['minute']%60:02d}:{e['seconde']:02d}"
+            tour = f"Scène, minute {scene['minute']} sur {scene['duree']}" if "minute" in scene else ""
+            self.resume.setText(" · ".join(filter(None, (date, tour, texte(scene.get("materiel", ""))))))
         self.alerte.setText(e.get("refus") or "\n".join(self.fil_alertes[-2:]))
         self.regler(self.vitesse)
         onglet = self.onglets.currentIndex()

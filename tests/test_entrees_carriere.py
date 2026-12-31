@@ -8,13 +8,96 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from chantier import horloge as H, leurres as L, quarts as Q, sante as SA
+from chantier import histoire, intendance
 from chantier.vaisseau import Interdit
 from vaisseau import campagne
+from vaisseau.approche import Pourparlers, parlementer
 from vaisseau.jeu import Jeu
 from vaisseau.partie_hybride import PartieHybride
+from vaisseau.terminal import demander
 
 
 class EntreesCarriere(unittest.TestCase):
+    def test_decision_reportee_au_terminal_puis_reprise_de_la_sauvegarde(self):
+        j = Jeu()
+        demander(j, "partir")
+        j.c._parvenir()
+        decision = j.etat()["decision"]
+        instant = H.instant(j.c)
+        j.c.vie.update(alarme_salve="Alerte reçue pour la recette.",
+                       preuve_alarme_salve={"source": "Veille", "canal": "intercom"})
+        arret = demander(j, "temps 5")
+        self.assertTrue(any(e["pause"] for e in arret["evenements"]))
+        self.assertEqual(arret["avance"]["jouees"], 0)
+        reprise = demander(j, "temps 5")
+        self.assertEqual(reprise["decision"], decision)
+        self.assertEqual(reprise["avance"]["jouees"], 5)
+        corps = SA.corps(j.c, j.c.capitaine["nom"])
+        corps["o2_cellulaire"] = 100
+        self.assertIn("indisponible", demander(j, "1")["refus"])
+        self.assertEqual(demander(j, "temps 3")["avance"]["jouees"], 3)
+        corps["o2_cellulaire"] = 1000
+        with TemporaryDirectory() as dossier:
+            fichier = Path(dossier) / "partie.json"
+            self.assertIsNone(demander(j, f"sauver {fichier}")["refus"])
+            relu = Jeu(fichier)
+            self.assertEqual(relu.etat()["decision"], decision)
+            self.assertEqual(H.instant(relu.c), instant + 8)
+            self.assertEqual(demander(relu, "temps 5")["avance"]["jouees"], 5)
+            self.assertIsNone(demander(relu, "1")["refus"])
+
+    def test_minuit_ne_reannonce_pas_une_decision_pendante_et_traite_les_echeances(self):
+        j = Jeu()
+        demander(j, "partir")
+        c = j.c
+        c._parvenir()
+        etape, mois = c.etape(), c.monde["mois"]
+        id_, evenement = next(iter(c.societe["enjeux"]["attendues"].items()))
+        evenement["limite"] = mois
+        c.jour = histoire.MOIS
+        c.vie["quarts"]["minute"] = 1439
+        c.vie["horloge"]["seconde"] = 59
+        for nom in (c.capitaine["nom"], *c.equipage):
+            SA.corps(c, nom)["minute"] = intendance.minute(c)
+        instant = H.instant(c)
+        e = j.avancer_secondes(2)
+        self.assertIs(c.etape(), etape)
+        self.assertEqual(c.monde["mois"], mois + 1)
+        self.assertEqual(c.societe["regles"][id_], mois + 1)
+        self.assertNotIn(id_, c.societe["enjeux"]["attendues"])
+        self.assertFalse(any(x["type"] == "decision" for x in e["evenements"]))
+        self.assertEqual(H.instant(c), instant + 2)
+
+    def test_pourparlers_interruptibles_sans_usurper_la_reponse(self):
+        j = Jeu()
+        c = j.c
+        p = Pourparlers(c.exporter())
+        j._lancer(lambda lire, ecrire: parlementer(p, lire, ecrire))
+        self.addCleanup(lambda: j._repondre("rompre") if j.fil else None)
+        fil = j.fil
+        voix = p.porte_parole
+        instant = H.instant(c)
+        f = L.lancer(c, (0, 1, 0), {"niveau": "simple", "nombre": 1})
+        position = list(f["p"])
+        scene = j.etat()["scene"]
+        reprise = j.avancer_secondes(5)
+        self.assertEqual(reprise["scene"], scene)
+        self.assertEqual(reprise["instant"], instant + 5)
+        corps = SA.corps(c, c.capitaine["nom"])
+        corps["o2_cellulaire"] = 100
+        self.assertFalse(j.commandement_disponible)
+        self.assertIn("indisponible", demander(j, "promettre")["refus"])
+        self.assertEqual(j.avancer_secondes(7)["avance"]["jouees"], 7)
+        self.assertEqual((H.instant(c), f["instant"]), (instant + 12, instant + 12))
+        self.assertNotEqual(f["p"], position)
+        self.assertIs(j.fil, fil)
+        self.assertIs(j.a, p)
+        self.assertEqual((p.porte_parole, p.tours, p.dits, p.fin), (voix, 0, [], None))
+        corps["o2_cellulaire"] = 1000
+        self.assertIsNone(demander(j, "promettre")["refus"])
+        self.assertEqual(p.dits, ["promettre"])
+        self.assertEqual(H.instant(c), instant + 12)
+
     def test_le_terminal_reprend_et_enregistre_la_rencontre(self):
         j = Jeu()
         j.agir({"type": "partie", "faire": "scenario", "scenario": "escorte"})

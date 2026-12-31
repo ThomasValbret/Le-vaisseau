@@ -275,7 +275,7 @@ class Jeu:
                 # Le monde reprend sans clic de clôture. Les suites historiques
                 # (dont un éventuel abordage) restent traitées par leur fil.
                 self._restituer_calcul()
-                if self.fil:
+                if self.b or self.fil:
                     return
             elif self.b.fin == "perdu":
                 # Aucun rappel historique n'avance dans ce cas. Le monde
@@ -283,8 +283,7 @@ class Jeu:
                 return self._avancer_monde(min(secondes, SECONDES_MAX))
             else:
                 return self._avancer_bataille(min(secondes, SECONDES_MAX))
-        if self.commandement_disponible:
-            self._au_calme()
+        # Le lecteur historique reste au point d'attente jusqu'à une réponse explicite.
         self._avancer_monde(secondes)
 
     def _avancer_monde(self, secondes):
@@ -297,7 +296,8 @@ class Jeu:
                              and (self.c.jour >= q["rencontre"][1] or not q["voyage"]))))
 
         pas = 1 if secondes <= 1800 else 10 if secondes <= 7200 else Q.PAS_MAX
-        self.evenements = Q.avancer_secondes(self.c, secondes, pas, interrompre=rencontre_due)
+        self.evenements = Q.avancer_secondes(
+            self.c, secondes, pas, interrompre=rencontre_due, attendre_decision=False)
         self.evenements += ondes.nouvelles(self.c, avant)
         q = self.c.vie["quarts"]
         if not rencontre_due():
@@ -374,7 +374,6 @@ class Jeu:
                 return self._sauver({"fichier": fichier})
             return self._partie({"faire": "reprendre", "fichier": fichier or self.fichier})
         if mots[:1] in (["jours"], ["finir"]):
-            self._au_calme()
             self.c._a_quai()
             n = self.c.estimer() if mots[0] == "finir" else int(mots[1]) if len(mots) == 2 and mots[1].isdigit() else 0
             if not 1 <= n <= 400:
@@ -837,6 +836,8 @@ class Jeu:
         r = {"refus": refus, "evenements": self.evenements, "console": self.console,
              "commandement_disponible": self.commandement_disponible,
              "sauvegarde_disponible": self.fil is None,
+             "jour": self.c.jour, "minute": self.c.vie["quarts"]["minute"],
+             "seconde": H.seconde(self.c), "instant": H.instant(self.c), "lieu": self.c.lieu,
              "mode": "bataille" if self.b else "scene" if self.a and self.fil else "bord"}
         bataille = {"bataille": self.b.tableau(), "choix": espace.choix()} if self.b else {}
         if self.vitrine and (self.c.mission or self.fil or self.vitrine not in ("chantier", "flotte") and not self._visible(self.vitrine)):
@@ -881,7 +882,7 @@ class Jeu:
             gens = []
         medical = self.vue_medicale()
         infirmerie = medical["infirmerie"] if medical else {"lits": 0, "poses": 0, "patients": []}
-        r = {"jour": c.jour, "minute": q["minute"], "seconde": H.seconde(c), "instant": H.instant(c), "lieu": c.lieu, "credits": c.credits, "capitaine": c.capitaine["nom"], "grade": c.grade["nom"], "vaisseau": C.NOM_VAISSEAU,
+        r = {"credits": c.credits, "capitaine": c.capitaine["nom"], "grade": c.grade["nom"], "vaisseau": C.NOM_VAISSEAU,
              "repas": INT.vue(c), "gravite": G.situation(c)[0] if G.actif(c) else None, "bilan": self._bilan(),
              "gens": [self._personne(n, {p: C.POSTES[p]["nom"] for p, x in noms.items() if x == n}, vu["gens"][n], lieux) for n in gens],
              "travail": [{k: v for k, v in t.items() if k != "retard"} | {"retard": t["retard"] > 25} for t in Q.tableau(c)] if m else [], "rythme": c.vie["rythme"],

@@ -706,10 +706,11 @@ class Atelier3D(QDialog):
         if self._banc() and self.partie.combat and self.partie.combat.pause:self.horloge.stop()
 
     def avancer_de(self,dt):
+        avant=getattr(self.partie,"dernier_etat",{})
         try:
             self.partie.avancer(dt)
             e=getattr(self.partie,"dernier_etat",{})
-            if (e.get("commandement_disponible") and (e.get("decision") or e.get("scene"))
+            if (e.get("mode")=="scene" and avant.get("mode")!="scene"
                     or any(v.get("pause") for v in e.get("evenements",()))):
                 self.horloge.stop()
             if e.get("evenements"):

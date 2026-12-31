@@ -1998,6 +1998,7 @@ def _sur_place(c):
 def _jour(c):
     """Minuit : le moteur de la carrière compte ce qui a été fait."""
     q, avant, r = c.vie["quarts"], len(c.journal), []
+    mission_avant, etape_avant = c.mission, c.etape()
     hier, voyage, blesses = c.jour, q["voyage"], {n for n in c.equipage if INF.malade(c, n)}
     if c.mission:
         c._route(1, continu=True)
@@ -2036,7 +2037,8 @@ def _jour(c):
             r.append(_evenement("blesse", f"{n} est blessé·e ou malade.", n, q["gens"].get(n), pause=True))
     if rappel:
         r.append(_evenement("alerte", rappel, pause=True))
-    if c.mission and c.etape() and COM.titulaire_peut_agir(c):
+    etape = c.etape()
+    if etape and (c.mission is not mission_avant or etape is not etape_avant) and COM.titulaire_peut_agir(c):
         r.append(_evenement("decision", "On attend votre décision.", pause=True))
     elif voyage and not c.mission:
         r.append(_evenement("arrivee", f"Arrivée : {c.lieu}.", pause=True))

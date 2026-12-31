@@ -11,6 +11,7 @@ try:
 except ImportError:
     QApplication = None
 from vaisseau.jeu import Jeu
+from vaisseau import campagne
 from vaisseau.partie_hybride import PartieHybride
 from chantier import horloge as H, cameras as CAM, quarts as Q
 from chantier.carriere import Carriere
@@ -30,6 +31,42 @@ class PariteWidgets(unittest.TestCase):
 
     def tearDown(self):
         self.w.close(); self.app.processEvents()
+
+    def test_cadence_et_pause_en_qt2d_sans_jouer_la_scene(self):
+        j = self.jeu
+        j._lancer(lambda lire, ecrire: campagne._livrer_abordage(j.c, "prendre", 0, lire, ecrire))
+        w = Fenetre(jeu=j)
+        try:
+            w.horloge.stop()
+            instant, minute = H.instant(j.c), j.a.pas
+            w.regler(0)
+            w.tick()
+            self.assertEqual(H.instant(j.c), instant)
+            w.regler(1)
+            w.pas(1)
+            self.assertEqual((H.instant(j.c), j.a.pas, w.vitesse), (instant + 1, minute, 1))
+            w.ligne("fin")
+            self.assertEqual(j.a.pas, minute + 1)
+            self.assertEqual(H.instant(j.c), instant + 1)
+        finally:
+            w.close()
+            if j.fil:
+                j._repondre("rendre")
+
+    def test_pause_volontaire_et_decision_reportee_en_qt3d(self):
+        j = self.jeu
+        self.p.partir()
+        j.c._parvenir()
+        etape, instant = j.c.etape(), H.instant(j.c)
+        self.w.horloge.start()
+        self.w.tick()
+        self.w.tick()
+        self.assertTrue(self.w.horloge.isActive())
+        self.assertEqual(H.instant(j.c), instant + 10)
+        self.w.horloge.stop()
+        self.app.processEvents()
+        self.assertEqual(H.instant(j.c), instant + 10)
+        self.assertIs(j.c.etape(), etape)
 
     def test_passerelle_complete_meme_jeu_et_une_seule_horloge(self):
         avant = H.instant(self.jeu.c)
