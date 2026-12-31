@@ -1,4 +1,5 @@
 """Une salve détachée continue dans le monde, sans connaissance de sa vraie cible."""
+import json
 import unittest
 from copy import deepcopy
 
@@ -25,11 +26,11 @@ class ImpactsMonde(unittest.TestCase):
         n = N.au_registre(c.societe, x)
         return j, b, n
 
-    def salve(self, b, cible, ennemi=False, manque=False):
+    def salve(self, b, cible, ennemi=False, manque=False, munition='penetrant'):
         c = b.carriere.c
         a = b.adversaires[0]
         s = Salve("essai", "ennemi" if ennemi else "nous", a.eux if ennemi else b.nous,
-                  {"penetrant": 1}, "froid", 500, 1)
+                  {munition: 1}, "froid", 500, 1)
         s.adv = a
         if ennemi:
             s.but = b.bord
@@ -146,12 +147,111 @@ class ImpactsMonde(unittest.TestCase):
         def physique(dt):
             B3.avancer(c, dt / 60)
             s.avancer()
-        with patch.object(P, "avancer_sans_guidage", wraps=P.avancer_sans_guidage) as avance:
+        with patch.object(P, "avancer", wraps=P.avancer) as avance:
             Q.avancer_secondes(c, 1, physique=physique)
         avance.assert_not_called()
         self.assertEqual(H.instant(c), t + 1)
         self.assertEqual(f["instant"], t + 1)
         self.assertIs(RS.projectiles(c)[f["id"]], f)
+
+    def test_meme_vol_avec_le_lecteur_et_apres_reprise_du_monde(self):
+        from chantier import bord3d as B3, quarts as Q
+        from unittest.mock import patch
+
+        j, b, n = self.partie()
+        c = j.c
+        f = self.salve(b, n['id'], manque=True)
+        s = b.salves.vue(f)
+        s.regime = 'croisiere'
+        s.reserve = s.bruler = .4
+        s.nez = 0.
+        f['v'] = list(f['piste']['v'])
+        reprise = Carriere.importer(c.exporter(avec_activite=False))
+        mesure = deepcopy(f['piste'])
+
+        def physique(dt):
+            B3.avancer(c, dt / 60)
+            b._voler_salve(s)
+
+        with patch.object(b, '_pour', side_effect=AssertionError('aucune visée du solveur')):
+            Q.avancer_secondes(c, 1, physique=physique)
+            Q.avancer_secondes(c, 1, physique=physique)
+        Q.avancer_secondes(reprise, 2, pas=20)
+        self.assertEqual(H.instant(c), H.instant(reprise))
+        self.assertEqual(f['piste'], mesure)
+        self.assertLess(s.reserve, .4)
+        self.assertEqual(RS.projectiles(reprise)[f['id']], json.loads(json.dumps(f)))
+
+    def test_meme_contact_et_effet_avec_ou_sans_lecteur(self):
+        from chantier import bord3d as B3, quarts as Q
+
+        j, b, n = self.partie()
+        c = j.c
+        f = self.salve(b, n['id'])
+        s = b.salves.vue(f)
+        reprise = Carriere.importer(c.exporter(avec_activite=False))
+        coque = c.societe['coques'][n['coque']]
+        avant = deepcopy(coque.get('traces', {}))
+
+        def physique(dt):
+            B3.avancer(c, dt / 60)
+            b._voler_salve(s)
+
+        Q.avancer_secondes(c, 1, physique=physique)
+        Q.avancer_secondes(reprise, 1, pas=20)
+        self.assertNotEqual(coque.get('traces', {}), avant)
+        self.assertEqual(coque, reprise.societe['coques'][n['coque']])
+        self.assertNotIn(f['id'], RS.projectiles(c))
+        self.assertNotIn(f['id'], RS.projectiles(reprise))
+        apres = deepcopy(coque)
+        RS.resoudre_contacts(c)
+        self.assertEqual(coque, apres)
+
+    def test_vue_tactique_de_voyage_ne_change_pas_le_vol(self):
+        j, b, n = self.partie()
+        f = self.salve(b, n['id'], manque=True)
+        self.quitter(j, b)
+        r = Jeu(carriere=Carriere.importer(j.c.exporter()))
+        t = H.instant(j.c)
+        self.assertIsNone(j.agir({'type': 'alentours', 'ouvrir': True})['refus'])
+        self.assertIsNone(r.agir({'type': 'alentours', 'ouvrir': False})['refus'])
+        self.assertTrue(j.pres)
+        self.assertFalse(r.pres)
+        self.assertEqual(H.instant(j.c), t)
+        self.assertEqual(RS.projectiles(r.c)[f['id']], json.loads(json.dumps(f)))
+        self.assertIsNone(j.avancer_secondes(2)['refus'])
+        self.assertIsNone(r.avancer_secondes(2)['refus'])
+        self.assertEqual(H.instant(j.c), H.instant(r.c))
+        self.assertEqual(RS.projectiles(r.c)[f['id']], json.loads(json.dumps(f)))
+
+    def test_chercheur_realise_acquiert_apres_reprise_sans_solveur(self):
+        from chantier import chercheurs as CH, quarts as Q
+        from unittest.mock import patch
+
+        j, b, n = self.partie()
+        f = self.salve(b, n['id'], manque=True, munition='missile_chaleur')
+        f['etat'].update(regime='croisiere', reserve=1., bruler=.4)
+        f['v'] = list(f['piste']['v'])
+        piste_initiale = deepcopy(f['piste'])
+        c = Carriere.importer(j.c.exporter(avec_activite=False))
+        with patch.object(CH.D, 'chance_impact', return_value=0):
+            Q.avancer_secondes(c, 1)
+        f = RS.projectiles(c)[f['id']]
+        self.assertNotIn('echo_chercheur', f)
+        self.assertEqual(f['piste'], piste_initiale)
+        with patch.object(CH.D, 'chance_impact', return_value=1000) as chance:
+            Q.avancer_secondes(c, 1)
+            self.assertEqual(chance.call_args.args[0].details['chercheur'], 'thermique')
+            self.assertEqual(f['piste'], piste_initiale)
+            self.assertIsNone(f['echo_chercheur']['v'])
+            r = Carriere.importer(c.exporter(avec_activite=False))
+            Q.avancer_secondes(c, 1)
+            Q.avancer_secondes(r, 1)
+        self.assertNotIn('echo_chercheur', f)
+        self.assertEqual(f['piste']['source'], CH.SOURCE)
+        self.assertEqual(f['piste']['mesures'], 2)
+        self.assertNotEqual(f['piste']['p'], piste_initiale['p'])
+        self.assertEqual(RS.projectiles(r)[f['id']], f)
 
     def test_retrait_selection_ne_reinitialise_pas_minuterie(self):
         from chantier.salves import ATTENTE

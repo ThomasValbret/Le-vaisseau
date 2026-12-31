@@ -4,9 +4,9 @@
     "depot": "Game-generation/Le-vaisseau",
     "sha": "32de8335056123f443c8ed1ff4dffc4af5f81897",
     "pr_rapatriement": 100,
-    "base_comparee": "6d2754a81a911fd82485fd5e0ad170f4367d22d1"
+    "base_comparee": "d048d8e5d229e76ac377e256bdafef28d8880aca"
   },
-  "avertissement": "Recensement statique exact de la proposition, pas une validation. Aucun code de cette branche exécuté. Les identifiants sont rapprochés, pas fusionnés en bloc.",
+  "avertissement": "Recensement statique du diff historique depuis l’ancêtre commun de la PR. Les statuts signalent les reprises déjà vérifiées et les entrées à réconcilier.",
   "entrees": [
     {
       "id": "centrale_inertielle",
@@ -679,66 +679,6 @@
       "prerequis_proposes": "drone_haute_acceleration, batteries_solides, photovoltaique",
       "statut": "a_reconcilier_non_livre",
       "raison": "Catégorie/arbre identifiés ; vérifier doublons, prérequis, lecteur effectif, acquisition, stocks et conséquences avant adoption."
-    },
-    {
-      "id": "tuyere_chimique",
-      "type": "objets",
-      "nom": "Moteur chimique vif",
-      "source": "https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/objets/donnees/01_machines.txt#L50",
-      "cible_naturelle": "objets/donnees/01_machines.txt",
-      "difference": "modification_proposee",
-      "categorie": "C",
-      "prerequis_proposes": "vectorisation, +ergols_denses",
-      "statut": "ecart_historique_a_reconcilier",
-      "raison": "Ne pas écraser le catalogue courant : prérequis/effets et adoption partielle antérieure à comparer."
-    },
-    {
-      "id": "tuyere_nucleaire",
-      "type": "objets",
-      "nom": "Moteur nucléaire thermique",
-      "source": "https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/objets/donnees/01_machines.txt#L51",
-      "cible_naturelle": "objets/donnees/01_machines.txt",
-      "difference": "modification_proposee",
-      "categorie": "C",
-      "prerequis_proposes": "nucleaire_thermique, +alliage_refractaire, +moteur_eau_lourde_ouvert",
-      "statut": "ecart_historique_a_reconcilier",
-      "raison": "Ne pas écraser le catalogue courant : prérequis/effets et adoption partielle antérieure à comparer."
-    },
-    {
-      "id": "tuyere_plasma",
-      "type": "objets",
-      "nom": "Moteur à plasma de drone",
-      "source": "https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/objets/donnees/01_machines.txt#L52",
-      "cible_naturelle": "objets/donnees/01_machines.txt",
-      "difference": "modification_proposee",
-      "categorie": "C",
-      "prerequis_proposes": "plasma, +tuyere_magnetique, +postcombustion_plasma",
-      "statut": "ecart_historique_a_reconcilier",
-      "raison": "Ne pas écraser le catalogue courant : prérequis/effets et adoption partielle antérieure à comparer."
-    },
-    {
-      "id": "tuyere_pulsee",
-      "type": "objets",
-      "nom": "Micro-moteur pulsé",
-      "source": "https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/objets/donnees/01_machines.txt#L53",
-      "cible_naturelle": "objets/donnees/01_machines.txt",
-      "difference": "modification_proposee",
-      "categorie": "C",
-      "prerequis_proposes": "fusion_pulsee, +fusion_inertielle, +cibles_fusion, +fusion_pilotee_ia",
-      "statut": "ecart_historique_a_reconcilier",
-      "raison": "Ne pas écraser le catalogue courant : prérequis/effets et adoption partielle antérieure à comparer."
-    },
-    {
-      "id": "tuyere_antimatiere",
-      "type": "objets",
-      "nom": "Moteur amorcé à l'antimatière",
-      "source": "https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/objets/donnees/01_machines.txt#L54",
-      "cible_naturelle": "objets/donnees/01_machines.txt",
-      "difference": "modification_proposee",
-      "categorie": "C",
-      "prerequis_proposes": "propulsion_antimatiere, +piegeage_antimatiere",
-      "statut": "ecart_historique_a_reconcilier",
-      "raison": "Ne pas écraser le catalogue courant : prérequis/effets et adoption partielle antérieure à comparer."
     },
     {
       "id": "jumeau_coque",
@@ -2325,114 +2265,6 @@
       "raison": "Ne pas écraser le catalogue courant : prérequis/effets et adoption partielle antérieure à comparer."
     },
     {
-      "id": "point_emport",
-      "type": "objets",
-      "nom": "Point d'emport",
-      "source": "https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/objets/donnees/08_armes.txt#L38",
-      "cible_naturelle": "objets/donnees/08_armes.txt",
-      "difference": "modification_proposee",
-      "categorie": "C",
-      "prerequis_proposes": "emport_externe, +guidage_autonome",
-      "statut": "ecart_historique_a_reconcilier",
-      "raison": "Ne pas écraser le catalogue courant : prérequis/effets et adoption partielle antérieure à comparer."
-    },
-    {
-      "id": "soute_emport",
-      "type": "objets",
-      "nom": "Soute à munitions",
-      "source": "https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/objets/donnees/08_armes.txt#L39",
-      "cible_naturelle": "objets/donnees/08_armes.txt",
-      "difference": "modification_proposee",
-      "categorie": "C",
-      "prerequis_proposes": "drone_a_troncons, emport_externe, +coque_modulaire, +missile_discret",
-      "statut": "ecart_historique_a_reconcilier",
-      "raison": "Ne pas écraser le catalogue courant : prérequis/effets et adoption partielle antérieure à comparer."
-    },
-    {
-      "id": "corps_court",
-      "type": "objets",
-      "nom": "Corps court",
-      "source": "https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/objets/donnees/08_armes.txt#L48",
-      "cible_naturelle": "objets/donnees/08_armes.txt",
-      "difference": "modification_proposee",
-      "categorie": "U",
-      "prerequis_proposes": "munition_modulaire, +fibres_carbone",
-      "statut": "ecart_historique_a_reconcilier",
-      "raison": "Ne pas écraser le catalogue courant : prérequis/effets et adoption partielle antérieure à comparer."
-    },
-    {
-      "id": "corps_long",
-      "type": "objets",
-      "nom": "Corps long",
-      "source": "https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/objets/donnees/08_armes.txt#L49",
-      "cible_naturelle": "objets/donnees/08_armes.txt",
-      "difference": "modification_proposee",
-      "categorie": "U",
-      "prerequis_proposes": "munition_modulaire, emport_externe, +structures_treillis",
-      "statut": "ecart_historique_a_reconcilier",
-      "raison": "Ne pas écraser le catalogue courant : prérequis/effets et adoption partielle antérieure à comparer."
-    },
-    {
-      "id": "corps_lourd",
-      "type": "objets",
-      "nom": "Corps de torpille",
-      "source": "https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/objets/donnees/08_armes.txt#L50",
-      "cible_naturelle": "objets/donnees/08_armes.txt",
-      "difference": "modification_proposee",
-      "categorie": "U",
-      "prerequis_proposes": "lanceurs_caisson, munition_modulaire, +nanotubes",
-      "statut": "ecart_historique_a_reconcilier",
-      "raison": "Ne pas écraser le catalogue courant : prérequis/effets et adoption partielle antérieure à comparer."
-    },
-    {
-      "id": "moteur_poudre",
-      "type": "objets",
-      "nom": "Moteur à poudre",
-      "source": "https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/objets/donnees/08_armes.txt#L51",
-      "cible_naturelle": "objets/donnees/08_armes.txt",
-      "difference": "modification_proposee",
-      "categorie": "U",
-      "prerequis_proposes": "munition_modulaire, +ergols_denses",
-      "statut": "ecart_historique_a_reconcilier",
-      "raison": "Ne pas écraser le catalogue courant : prérequis/effets et adoption partielle antérieure à comparer."
-    },
-    {
-      "id": "moteur_liquide",
-      "type": "objets",
-      "nom": "Moteur à deux allumages",
-      "source": "https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/objets/donnees/08_armes.txt#L52",
-      "cible_naturelle": "objets/donnees/08_armes.txt",
-      "difference": "modification_proposee",
-      "categorie": "U",
-      "prerequis_proposes": "munition_modulaire, vectorisation, +ergols_denses",
-      "statut": "ecart_historique_a_reconcilier",
-      "raison": "Ne pas écraser le catalogue courant : prérequis/effets et adoption partielle antérieure à comparer."
-    },
-    {
-      "id": "moteur_etage_fusion",
-      "type": "objets",
-      "nom": "Étage à fusion",
-      "source": "https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/objets/donnees/08_armes.txt#L53",
-      "cible_naturelle": "objets/donnees/08_armes.txt",
-      "difference": "modification_proposee",
-      "categorie": "U",
-      "prerequis_proposes": "missile_fusion_etage, +fusion_compacte",
-      "statut": "ecart_historique_a_reconcilier",
-      "raison": "Ne pas écraser le catalogue courant : prérequis/effets et adoption partielle antérieure à comparer."
-    },
-    {
-      "id": "ergols_munition",
-      "type": "objets",
-      "nom": "Réservoir de munition",
-      "source": "https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/objets/donnees/08_armes.txt#L54",
-      "cible_naturelle": "objets/donnees/08_armes.txt",
-      "difference": "modification_proposee",
-      "categorie": "U",
-      "prerequis_proposes": "munition_modulaire, +ergols_optimises",
-      "statut": "ecart_historique_a_reconcilier",
-      "raison": "Ne pas écraser le catalogue courant : prérequis/effets et adoption partielle antérieure à comparer."
-    },
-    {
       "id": "missile_eclair",
       "type": "objets",
       "nom": "Missile éclair",
@@ -3319,155 +3151,11 @@
       "prerequis_proposes": "etages_programmes, calculateurs_embarques, autonomie_etendue, +guidage_autonome",
       "statut": "a_reconcilier_non_livre",
       "raison": "Catégorie/arbre identifiés ; vérifier doublons, prérequis, lecteur effectif, acquisition, stocks et conséquences avant adoption."
-    },
-    {
-      "id": "tuyere_sel",
-      "type": "objets",
-      "nom": "Moteur à eau salée",
-      "source": "https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/objets/donnees/09_propulsion.txt#L26",
-      "cible_naturelle": "objets/donnees/09_propulsion.txt",
-      "difference": "modification_proposee",
-      "categorie": "C",
-      "prerequis_proposes": "fusee_sel_nucleaire, +alliage_refractaire",
-      "statut": "ecart_historique_a_reconcilier",
-      "raison": "Ne pas écraser le catalogue courant : prérequis/effets et adoption partielle antérieure à comparer."
-    },
-    {
-      "id": "voile_fragments_drone",
-      "type": "objets",
-      "nom": "Voile à fragments",
-      "source": "https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/objets/donnees/09_propulsion.txt#L28",
-      "cible_naturelle": "objets/donnees/09_propulsion.txt",
-      "difference": "modification_proposee",
-      "categorie": "C",
-      "prerequis_proposes": "voile_fragments, +films_minces",
-      "statut": "ecart_historique_a_reconcilier",
-      "raison": "Ne pas écraser le catalogue courant : prérequis/effets et adoption partielle antérieure à comparer."
-    },
-    {
-      "id": "tuyere_photonique",
-      "type": "objets",
-      "nom": "Miroir à annihilation",
-      "source": "https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/objets/donnees/09_propulsion.txt#L30",
-      "cible_naturelle": "objets/donnees/09_propulsion.txt",
-      "difference": "modification_proposee",
-      "categorie": "C",
-      "prerequis_proposes": "fusee_photonique, +piegeage_antimatiere",
-      "statut": "ecart_historique_a_reconcilier",
-      "raison": "Ne pas écraser le catalogue courant : prérequis/effets et adoption partielle antérieure à comparer."
-    },
-    {
-      "id": "tuyere_solide",
-      "type": "objets",
-      "nom": "Propulseur solide de drone",
-      "source": "https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/objets/donnees/10_moteurs.txt#L2",
-      "cible_naturelle": "objets/donnees/10_moteurs.txt",
-      "difference": "modification_proposee",
-      "categorie": "C",
-      "prerequis_proposes": "propergol_solide, +propulsion_hybride, +propergol_pilotable",
-      "statut": "ecart_historique_a_reconcilier",
-      "raison": "Ne pas écraser le catalogue courant : prérequis/effets et adoption partielle antérieure à comparer."
-    },
-    {
-      "id": "tuyere_methane",
-      "type": "objets",
-      "nom": "Moteur au méthane",
-      "source": "https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/objets/donnees/10_moteurs.txt#L3",
-      "cible_naturelle": "objets/donnees/10_moteurs.txt",
-      "difference": "modification_proposee",
-      "categorie": "C",
-      "prerequis_proposes": "moteur_methane, +rallumage_vide, +detonation_rotative, +allumage_laser",
-      "statut": "ecart_historique_a_reconcilier",
-      "raison": "Ne pas écraser le catalogue courant : prérequis/effets et adoption partielle antérieure à comparer."
-    },
-    {
-      "id": "tuyere_hydrogene",
-      "type": "objets",
-      "nom": "Moteur à hydrogène",
-      "source": "https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/objets/donnees/10_moteurs.txt#L4",
-      "cible_naturelle": "objets/donnees/10_moteurs.txt",
-      "difference": "modification_proposee",
-      "categorie": "C",
-      "prerequis_proposes": "moteur_hydrogene, +detonation_rotative, +hydrogene_metallique, +allumage_laser",
-      "statut": "ecart_historique_a_reconcilier",
-      "raison": "Ne pas écraser le catalogue courant : prérequis/effets et adoption partielle antérieure à comparer."
-    },
-    {
-      "id": "tuyere_hall",
-      "type": "objets",
-      "nom": "Moteur à effet Hall de drone",
-      "source": "https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/objets/donnees/10_moteurs.txt#L5",
-      "cible_naturelle": "objets/donnees/10_moteurs.txt",
-      "difference": "modification_proposee",
-      "categorie": "C",
-      "prerequis_proposes": "propulsion_hall, +cathodes_durables, +ecran_magnetique_moteur",
-      "statut": "ecart_historique_a_reconcilier",
-      "raison": "Ne pas écraser le catalogue courant : prérequis/effets et adoption partielle antérieure à comparer."
-    },
-    {
-      "id": "tuyere_magnetoplasma",
-      "type": "objets",
-      "nom": "Moteur magnétoplasmadynamique",
-      "source": "https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/objets/donnees/10_moteurs.txt#L6",
-      "cible_naturelle": "objets/donnees/10_moteurs.txt",
-      "difference": "modification_proposee",
-      "categorie": "C",
-      "prerequis_proposes": "magnetoplasma, +plasma_ondes, +induction_pulsee",
-      "statut": "ecart_historique_a_reconcilier",
-      "raison": "Ne pas écraser le catalogue courant : prérequis/effets et adoption partielle antérieure à comparer."
-    },
-    {
-      "id": "tuyeres_gouttelettes",
-      "type": "objets",
-      "nom": "Tuyères à gouttelettes",
-      "source": "https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/objets/donnees/10_moteurs.txt#L7",
-      "cible_naturelle": "objets/donnees/10_moteurs.txt",
-      "difference": "modification_proposee",
-      "categorie": "C",
-      "prerequis_proposes": "electronebulisation, +cathodes_durables",
-      "statut": "ecart_historique_a_reconcilier",
-      "raison": "Ne pas écraser le catalogue courant : prérequis/effets et adoption partielle antérieure à comparer."
-    },
-    {
-      "id": "tuyeres_arc",
-      "type": "objets",
-      "nom": "Tuyères à arc",
-      "source": "https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/objets/donnees/10_moteurs.txt#L8",
-      "cible_naturelle": "objets/donnees/10_moteurs.txt",
-      "difference": "modification_proposee",
-      "categorie": "C",
-      "prerequis_proposes": "electrothermique, +solaire_thermique",
-      "statut": "ecart_historique_a_reconcilier",
-      "raison": "Ne pas écraser le catalogue courant : prérequis/effets et adoption partielle antérieure à comparer."
-    },
-    {
-      "id": "moteur_hybride_munition",
-      "type": "objets",
-      "nom": "Moteur à poudre commandée",
-      "source": "https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/objets/donnees/10_moteurs.txt#L24",
-      "cible_naturelle": "objets/donnees/10_moteurs.txt",
-      "difference": "modification_proposee",
-      "categorie": "U",
-      "prerequis_proposes": "propergol_pilotable, munition_modulaire, +propulsion_hybride",
-      "statut": "ecart_historique_a_reconcilier",
-      "raison": "Ne pas écraser le catalogue courant : prérequis/effets et adoption partielle antérieure à comparer."
-    },
-    {
-      "id": "tuyeres_jumelles",
-      "type": "objets",
-      "nom": "Moteurs tête-bêche",
-      "source": "https://github.com/Game-generation/Le-vaisseau/blob/32de8335056123f443c8ed1ff4dffc4af5f81897/objets/donnees/10_moteurs.txt#L39",
-      "cible_naturelle": "objets/donnees/10_moteurs.txt",
-      "difference": "modification_proposee",
-      "categorie": "C",
-      "prerequis_proposes": "jets_opposes, +jet_courbe, +moteurs_accordes",
-      "statut": "ecart_historique_a_reconcilier",
-      "raison": "Ne pas écraser le catalogue courant : prérequis/effets et adoption partielle antérieure à comparer."
     }
   ],
   "comptes": {
     "technologies:ajout_propose": 56,
-    "objets:modification_proposee": 64,
+    "objets:modification_proposee": 38,
     "objets:ajout_propose": 168
   }
 }
