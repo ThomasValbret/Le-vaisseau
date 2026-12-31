@@ -159,7 +159,7 @@ def soigner(c, nom, patient, medicament=True, *, porteur=None):
     lit = bool(s and s.get("ou") == "lit" and (g["case"] == s["case"] or porteur is None))
     # L'examen et les gestes non pharmacologiques ne dépendent pas d'une boîte.
     q = q * (100 if lit else 75 if s and s.get("ou") == "couchette" else 60) // 100
-    examiner(c, nom, patient)
+    examiner(c, nom, patient, communique=porteur is not None)
     actes = MB.traiter(c, patient, q, lit, medicament, doses=doses, soignant=nom)
     # Support de nursing (positionnement, surveillance, pansement), pas de dommage effacé.
     if s and SA.vivant(corps) >= 20:
@@ -249,7 +249,7 @@ def signes(c, nom):
     return r
 
 
-def examiner(c, nom, patient, minute=None):
+def examiner(c, nom, patient, minute=None, *, communique=False):
     """Qui soigne regarde aussi ce qu'il y a. Un bon médecin, à l'infirmerie, trouve plus souvent."""
     corps = SA.corps(c, patient) if SA.presente(c) else None
     if not corps or corps.get("decede"):
@@ -272,6 +272,11 @@ def examiner(c, nom, patient, minute=None):
         MB.demander_groupage(c,patient)
         MB.demander_antibiogramme(c,patient)
         MB.demander_bilan_organes(c,patient,observation(c,patient))
+    if communique and f["specialite"] == "medecine" and SA.capacites(c, patient)["communication"] >= 500:
+        entendus = corps.setdefault("suivi_medical", {}).setdefault("diagnostics_entendus", [])
+        for constat in constats_diagnostic(corps):
+            if constat["auteur"] == nom and constat["minute_observation"] == minute and constat not in entendus:
+                entendus.append(constat)
 
 
 def diagnostics(c, nom):

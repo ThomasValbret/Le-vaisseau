@@ -246,7 +246,7 @@ def _declarer(c, nom, k, e, recul=0):
     f = PE.de(c, nom)
     if k in AU_DOSSIER and k not in f["sante"]:
         f["sante"].append(k)          # personne ne le sait encore, pas même elle ou lui
-        f["decouvert"] = [d for d in f["decouvert"] if d["sujet"] != "sante"]
+        f["decouvert"] = [d for d in f["decouvert"] if d["sujet"] != "sante" or d.get("destinataire")]
 
 
 def _bien_suivi(c, e, k):
@@ -428,13 +428,23 @@ def regler_courrier(c, combien):
     return f"Messages des proches : {DITS[combien]}."
 
 
-def etat(c, nom):
-    """Ce que l'équipage remarque et ce que pense le médecin. Jamais un chiffre, jamais la vérité. Regarder ne change rien."""
+def avis_clinique(c, nom):
+    """Hypothèse écrite lors d'un examen, réservée au service médical."""
     if nom not in c.equipage:
         return None
-    e = c.equipage[nom].get("esprit") or {"equilibre": 100, "mal": {}}
-    x, avis = e["equilibre"], e.get("avis")
-    vues = sorted({s for m in e["mal"].values() if m["phase"] != "accalmie" for s in m["vues"]})
-    return {"allure": None if x >= 50 else "a l'air ailleurs, ces temps-ci" if x >= 30 else "tient avec peine" if x >= 15 else "est à bout",
-            "remarques": [SIGNES[s][0] for s in vues], "suivi": bool(e.get("suivi")), "menage": bool(e.get("menage")),
-            "avis": avis and f"{avis['par']} pense à {AUTRES.get(avis['mal']) or TROUBLES[avis['mal']]['nom']}, sans pouvoir l'affirmer (jour {avis['jour']})."}
+    avis = (c.equipage[nom].get("esprit") or {}).get("avis")
+    if avis:
+        hypothese = AUTRES.get(avis["mal"]) or TROUBLES[avis["mal"]]["nom"]
+        return {"auteur": avis["par"], "jour": avis["jour"], "confirme": False,
+                "texte": f"{avis['par']} pense à {hypothese}, sans pouvoir l'affirmer (jour {avis['jour']})."}
+    return None
+
+
+def etat(c, nom):
+    """Consignes de service et avis clinique déjà communiqué au commandant."""
+    from . import medecine_bord as MB
+    if nom not in c.equipage:
+        return None
+    e = c.equipage[nom].get("esprit") or {}
+    return {"allure": None, "remarques": [], "suivi": bool(e.get("suivi")),
+            "menage": bool(e.get("menage")), "avis": MB.avis_psychologique_connu(c, nom)}

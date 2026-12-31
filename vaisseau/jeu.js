@@ -286,6 +286,9 @@ function panneauMedical() {
   for (const [nom, diagnostics] of Object.entries(d.diagnostics)) {
     r.push(el("p", {}, el("b", {textContent: `${nom} · `}), diagnostics.join(" ; ")));
   }
+  for (const [nom, avis] of Object.entries(d.avis_psychologiques || {})) {
+    r.push(el("p", {}, el("b", {textContent: `${nom} · `}), avis.texte));
+  }
   const choix=el("select",{"aria-label":"Famille pharmaceutique"},d.offre.map(s=>el("option",{value:s.id,textContent:s.nom+" · "+s.prix+" crédits"})));
   const nombre=el("input",{type:"number",min:1,max:10000,value:1,"aria-label":"Quantité"});
   if(d.stocks.length)r.push(el("h2",{textContent:"Stock relevé à proximité du médecin"}),el("table",{},el("tr",{},["Famille","Utilisables","Comptés"].map(x=>el("th",{textContent:x}))),d.stocks.map(s=>ligne(s.nom,s.utilisable,s.nombre))));

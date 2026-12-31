@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from chantier import branle_bas as BR, cameras as CAM, horloge as HOR
 from chantier import infirmerie as INF, medecine_bord as MB, objets_bord as OB
-from chantier import personnes as PE, quarts as Q, sante as SA
+from chantier import personnes as PE, psyche as PSY, quarts as Q, sante as SA
 from chantier.carriere import Carriere
 from chantier.vaisseau import Interdit
 from tests.aide import ancien_vaisseau, officiers
@@ -93,8 +93,43 @@ class Reconciliation(unittest.TestCase):
         self.assertTrue(PE.decouvrir(c, self.patient, "sante"))
         confidence, = [d for d in c.dossier(self.patient)["decouvert"] if d["sujet"] == "sante"]
         self.assertEqual(confidence["par"], self.patient)
+        self.assertNotIn("apesanteur", confidence["texte"])
+        PSY._declarer(c, self.patient, "depression", PSY._esprit(c, self.patient))
+        self.assertIn(confidence, c.dossier(self.patient)["decouvert"])
         c.succeder("Solène", "relève du commandement d'essai")
         self.assertFalse(any(d["sujet"] == "sante" for d in c.dossier(self.patient)["decouvert"]))
+
+    def test_hypothese_psychologique_privee_jusqu_a_la_reception(self):
+        c, n = self.c, self.patient
+        def esprit_public():
+            return next(g for g in self.jeu.etat()["gens"] if g["nom"] == n)["gestion"]["esprit"]
+
+        avant = esprit_public()
+        esprit = PE.de(c, n).setdefault("esprit", {})
+        esprit.update(equilibre=10, mal={}, avis={"mal": "depression", "par": self.medecin, "jour": c.jour})
+        self.assertEqual(esprit_public(), avant)
+        self.assertNotIn(n, MB.demander_rapport(c)["avis_psychologiques"])
+        SA.consentir(c, n, "commandement")
+        self.assertEqual(esprit_public(), avant)
+        avis = MB.demander_rapport(c)["avis_psychologiques"][n]
+        self.assertEqual(avis["auteur"], self.medecin)
+        self.assertFalse(avis["confirme"])
+        self.assertEqual(esprit_public()["avis"], avis["texte"])
+        esprit["avis"]["mal"] = "fatigue"
+        self.assertEqual(esprit_public()["avis"], avis["texte"])
+
+    def test_le_patient_peut_rapporter_ce_que_le_medecin_lui_a_dit(self):
+        c, n = self.c, self.patient
+        minute = SA.corps(c, n)["minute"]
+        SA.traumatisme(c, n, "bras_gauche", "tranchant", 500, "muscle", minute)
+        self.gens[n]["case"] = list(self.gens[self.medecin]["case"])
+        c.equipage[self.medecin]["competence"] = 1000
+        with patch.object(MB, "examen", return_value=1000):
+            INF.examiner(c, self.medecin, n, communique=True)
+        self.assertIsNone(MB.diagnostics_connus(c, n))
+        parole = PE.decouvrir(c, n, "sante")
+        self.assertIn("coupure au bras gauche", parole)
+        self.assertIsNone(MB.diagnostics_connus(c, n))
 
     def test_veille_medicale_transmet_les_gestes_et_rejoint_son_poste(self):
         c, medic, patient = self.c, self.medecin, self.patient

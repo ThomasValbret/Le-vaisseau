@@ -43,6 +43,7 @@ class PanneauMedical(QWidget):
             resume = [f"Rapport de {d['source']} · jour {d['jour']}, {d['minute']//60:02} h {d['minute']%60:02} · {d['statut']}"]
             resume += [f"{p['nom']} · {p['ou']}, {p['jours']} j · visite jour {p['jour']}" for p in i["patients"]]
             resume += [f"{n} · {' ; '.join(x)}" for n, x in d["diagnostics"].items()]
+            resume += [f"{n} · {avis['texte']}" for n, avis in d.get("avis_psychologiques", {}).items()]
         self.resume.setText("\n".join(resume))
         remplir(self.patients,[(p["nom"],p["nom"]) for p in i["patients"]])
         self.stocks.setText("\n".join(f"{s['nom']} · {s['utilisable']}/{s['nombre']} unités utilisables dans le relevé local" for s in d["stocks"]))

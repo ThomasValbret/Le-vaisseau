@@ -309,18 +309,27 @@ def decouvrir(c, nom, sujet, par="vous", *, observation_officier=False):
              else _fiche_connue(c, f) if prive else f)
     if sujet not in SUJETS or sujet not in reste_a_decouvrir(connu):
         return None
-    cle, texte = _phrase(connu, sujet)
-    d = {"sujet": sujet, "cle": cle, "texte": texte, "par": par, "jour": c.jour}
     from . import identifiants as IDS
     if sujet == "sante":
-        d.update(par=nom, destinataire=c.capitaine["nom"], destinataire_id=IDS.personne(c))
-    elif observation_officier:
-        d.update(destinataire=par, destinataire_id=IDS.personne(c, par), origine="observation_officier")
-    elif prive:
-        from . import temoignages as TEM
-        d.update(destinataire=c.capitaine["nom"], destinataire_id=IDS.personne(c))
-        TEM.recevoir_document_prive(c, "confidences", nom, "entretien",
-                                   texte, nom, "entretien individuel")
+        from . import sante as SA
+        corps = SA.corps(c, nom) or {}
+        entendus = (corps.get("suivi_medical") or {}).get("diagnostics_entendus", ())
+        if entendus:
+            texte = "Le médecin m'a parlé de " + ", ".join(a["texte"] for a in entendus) + "."
+        else:
+            texte = "Je n'ai rien à vous signaler sur ma santé."
+        d = {"sujet": sujet, "cle": "sante", "texte": texte, "par": nom, "jour": c.jour,
+             "destinataire": c.capitaine["nom"], "destinataire_id": IDS.personne(c)}
+    else:
+        cle, texte = _phrase(connu, sujet)
+        d = {"sujet": sujet, "cle": cle, "texte": texte, "par": par, "jour": c.jour}
+        if observation_officier:
+            d.update(destinataire=par, destinataire_id=IDS.personne(c, par), origine="observation_officier")
+        elif prive:
+            from . import temoignages as TEM
+            d.update(destinataire=c.capitaine["nom"], destinataire_id=IDS.personne(c))
+            TEM.recevoir_document_prive(c, "confidences", nom, "entretien",
+                                       texte, nom, "entretien individuel")
     f["decouvert"].append(d)
     return texte
 
@@ -466,7 +475,7 @@ def mois(c):
                 continue  # on ne soigne pas ce que personne n'a vu
             if soigne and SANTE[s].get("soin") and tirage // 10**6 % 12 < 3 * aptitude(c, "soins") + 1:
                 f["sante"].remove(s)
-                f["decouvert"] = [d for d in f["decouvert"] if d["sujet"] != "sante"]
+                f["decouvert"] = [d for d in f["decouvert"] if d["sujet"] != "sante" or d.get("destinataire")]
                 c.noter(f"{n} va mieux. On en parle peu, et tout le monde l'a vu.")
     observe = c.postes.get("second")
     if observe and c.equipage[observe]["confiance"] >= 300:

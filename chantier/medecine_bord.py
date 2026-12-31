@@ -523,6 +523,11 @@ def _identite_commandant(c):
     # Le successeur ne reçoit pas les souvenirs médicaux privés du précédent.
     return str(c.capitaine["nom"])+"|"+str(c.capitaine.get("naissance",""))
 
+
+def _rapport_recu(c):
+    return c.vie.get("rapports_medicaux_commandement", {}).get(_identite_commandant(c), {})
+
+
 def vue_bord(c):
     """Copie des seuls renseignements effectivement reçus par ce capitaine.
     L'actualisation d'une interface ne constitue pas un acte de connaissance.
@@ -530,8 +535,8 @@ def vue_bord(c):
     from copy import deepcopy
     if not c.vie.get("quarts"):
         return None
-    d=deepcopy(c.vie.get("rapports_medicaux_commandement",{}).get(_identite_commandant(c)))
-    if d is None:
+    d = deepcopy(_rapport_recu(c))
+    if not d:
         d={"infirmerie":{"lits":0,"poses":0,"patients":[]},"stocks":[],"appareils":[],
            "diagnostics":{},"nutrition":{},"source":None,"jour":None,"minute":None}
     d["statut"] = "inconnu"
@@ -544,12 +549,16 @@ def vue_bord(c):
 
 def diagnostics_connus(c,nom):
     from copy import deepcopy
-    rapport = c.vie.get("rapports_medicaux_commandement", {}).get(_identite_commandant(c), {})
-    return deepcopy(rapport.get("diagnostics", {}).get(nom))
+    return deepcopy(_rapport_recu(c).get("diagnostics", {}).get(nom))
+
+
+def avis_psychologique_connu(c, nom):
+    avis = _rapport_recu(c).get("avis_psychologiques", {}).get(nom)
+    return avis["texte"] if avis else None
 
 
 def repos_signales(c):
-    rapport = c.vie.get("rapports_medicaux_commandement", {}).get(_identite_commandant(c), {})
+    rapport = _rapport_recu(c)
     return {p["nom"]: p["jours"] for p in rapport.get("infirmerie", {}).get("patients", ())}
 
 def demander_rapport(c, medecin=None):
@@ -582,10 +591,10 @@ def demander_rapport(c, medecin=None):
         raise Interdit("Aucun médecin joignable. Faites venir le médecin ou rétablissez les communications.")
     d = _releve_local(c, source)
     diagnostics={}
-    constats = {}
+    constats, avis_psychologiques = {}, {}
     nutrition={}
     patients=[]
-    from . import repas as RP, familles as FAM
+    from . import repas as RP, familles as FAM, psyche as PSY
     date = HOR.instant_du_pas(c)
     for n in sorted(set(q["gens"]) | set(FAM.presents(c))):
         p=SA.corps(c,n)
@@ -597,6 +606,9 @@ def demander_rapport(c, medecin=None):
         if connus:
             diagnostics[n]=list(connus)
             constats[n] = INF.constats_diagnostic(p)
+        avis = PSY.avis_clinique(c, n)
+        if avis:
+            avis_psychologiques[n] = avis
         # Reprendre uniquement les valeurs enregistrées à l’examen, jamais les
         # carences et lésions actuelles calculées en coulisse depuis cet examen.
         ns=(c.vie.get("repas") or {}).get("gens",{}).get(n,{})
@@ -607,14 +619,15 @@ def demander_rapport(c, medecin=None):
         if r:
             r=deepcopy(r);r["vu"]=r.get("jour")==c.jour
             patients.append(r)
-        if connus or mesures or r:
+        if connus or mesures or r or avis:
             conf = SA._conf(c)
             consent = conf["consentements"].get(n, {}).get("commandement")
             conf["journal"].append({"nom": n, "canal": "commandement", "minute": date // 60,
-                                    "diagnostics": bool(connus), "source": source, "destinataire": chef,
+                                    "diagnostics": bool(connus) or bool(avis), "source": source, "destinataire": chef,
                                     "motif": "dossier propre" if n == chef else "consentement" if consent else "indiscrétion"})
     d["infirmerie"]["patients"]=patients
-    d.update(diagnostics=diagnostics, constats=constats, nutrition=nutrition, source=source,
+    d.update(diagnostics=diagnostics, constats=constats, avis_psychologiques=avis_psychologiques,
+             nutrition=nutrition, source=source,
              auteur=source, capitaine=chef, canal=moyen, date=date,
              jour=c.jour, minute=q["minute"])
     c.vie.setdefault("rapports_medicaux_commandement",{})[_identite_commandant(c)]=deepcopy(d)

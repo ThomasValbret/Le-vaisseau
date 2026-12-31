@@ -439,7 +439,7 @@ def ecouter(c, nom):
     mal = [s for s in f["sante"] if PE.SANTE[s].get("soin")]
     if mal and H.tirage(c.graine, "ecoute", nom, c.jour) % 100 < 20 + 50 * PE.aptitude(c, "soins", qui):
         f["sante"].remove(mal[0])
-        f["decouvert"] = [d for d in f["decouvert"] if d["sujet"] != "sante"]
+        f["decouvert"] = [d for d in f["decouvert"] if d["sujet"] != "sante" or d.get("destinataire")]
         c.noter(f"{nom} sort de chez {qui} et demande ce qu'il y a à manger. C'est bon signe.")
     else:
         c.noter(f"{nom} parle longtemps avec {qui}.")
