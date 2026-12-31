@@ -25,14 +25,21 @@ const UNITES = {bord: "secondes simulées par seconde", bataille: "secondes simu
 const DITES = {1: "Temps réel", 10: "×10", 60: "1 min/s", 600: "10 min/s", 3600: "1 h/s", 21600: "6 h/s"};
 
 /* ---------- Échanges ---------- */
-async function demander(d) {
-  if (occupe) return; occupe = true;
-  try {
-    const r = await fetch("/commande", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({...d, plan: empreinte})});
-    if (!r.ok) throw 0;
-    recevoir(await r.json());
-  } catch (e) { vitesse = 0; $("resume").textContent = "Le jeu ne répond plus. Relancez « python3 -m vaisseau --jouer »."; console.error(e); }
-  finally { occupe = false; }
+let requete = Promise.resolve();
+function demander(d) {
+  requete = requete.then(async () => {
+    occupe = true;
+    try {
+      const r = await fetch("/commande", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({...d, plan: empreinte})});
+      if (!r.ok) throw new Error(`Réponse HTTP ${r.status}`);
+      recevoir(await r.json());
+    } catch (e) {
+      vitesse = 0;
+      $("resume").textContent = "Le jeu ne répond plus. Relancez « python3 -m vaisseau --jouer ».";
+      console.error(e);
+    } finally { occupe = false; }
+  });
+  return requete;
 }
 const homme = (action, nom, plus = {}) => demander({type: "homme", action, nom, ...plus});
 const taper = texte => demander({type: "ligne", ligne: texte});
