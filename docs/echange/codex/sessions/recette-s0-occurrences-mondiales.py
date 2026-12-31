@@ -3,7 +3,10 @@
 import json
 
 from chantier import demandes as DE
+from chantier import evenements as CE
+from chantier import travaux as T
 from chantier.carriere import Carriere
+from chantier.histoire import fait as lire_fait
 from societe import ecrans as M
 from societe import enjeux as J
 from societe import evenements as E
@@ -124,9 +127,39 @@ def expiration_et_confidentialite():
     print("OW-012 témoins", id_public, mois, fin, id_secret, "expiration réelle et confidentialité")
 
 
+def references_des_anciens_contrats():
+    c = Carriere("parole")
+    habitat = next(
+        ident for ident, habitat in c.societe["habitats"].items()
+        if habitat["region"] == "Terre" and not habitat.get("secret")
+    )
+    fait = B.fait(
+        c.societe, c.monde, "catastrophe", "Terre", "Sinistre à rattacher au contrat.",
+        habitat=habitat, morts=1500,
+    )
+    cle = f"f{fait['id']}"
+    directe = next(m for m in CE.offres(c) if m["evenement"] == cle)
+    travaux = next(m for m in T.offres(c) if m.get("evenement") == cle)
+    directe, travaux = json.loads(json.dumps([directe, travaux]))
+
+    assert directe["type"] == "evenement"
+    assert directe.get("fait") is None and directe.get("cause") is None
+    assert travaux["cause"] == fait["id"]
+    assert lire_fait(c.monde, travaux["cause"]) == fait
+    assert lire_fait(c.monde, int(directe["evenement"][1:])) == fait
+    offres_retenues = [m for m in c.offres() if m.get("evenement") == cle]
+    assert offres_retenues and all(m["type"] == "evenement" for m in offres_retenues)
+
+    recurrente = next(m for m in CE.offres(c) if m["evenement"] == "pirates|o51")
+    assert recurrente.get("fait") is None and recurrente.get("cause") is None
+    print("OW-011 références", cle, "fN dans l'offre directe,", travaux["cause"],
+          "dans cause de l'offre de travaux ; clé seule pour", recurrente["evenement"])
+
+
 if __name__ == "__main__":
     occurrence_reutilisee()
     situation_continue()
     fenetre_de_faits()
     deduplication_de_faits()
     expiration_et_confidentialite()
+    references_des_anciens_contrats()
