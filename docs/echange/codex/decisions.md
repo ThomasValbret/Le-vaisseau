@@ -75,3 +75,9 @@ invariants, modifier les attentes devenues obsolètes et documenter la raison,
 sans cacher une régression. Le responsable lance K0 (faits et témoignages)
 en parallèle ; cette session garde le spatial/combat, sans écrire sur K0.
 Voir [D2a, magasin de carrière](extraction-munitions-2026-12-29.md).
+
+## Décision validée — 30 décembre 2026, causalité et généricité du chantier K
+
+Le responsable valide la conservation des abstractions historiques pertinentes, notamment pour le renseignement extérieur. La formulation des textes peut être préécrite ; leur apparition, leur contenu factuel et leurs conséquences doivent découler de conditions génériques de simulation et non d'un scénario propre à La Parole. Ordre de priorité confirmé : identité persistante des entités observées ; perception et acquisition individuelles ; interprétation et mémoire ; décision humaine de transmettre ou dissimuler ; transmission effective ; projection au joueur et confrontation. Le responsable valide aussi les défauts et critères de recette exposés dans l'audit précédent, notamment l'absence de contamination entre bâtiments, les témoins non situés et les jugements trop omniscients.
+
+Choix d'implémentation (pas une nouvelle décision de gameplay) : le fournisseur flotte attribue au parc de carrière une référence de coque via l'allocateur commun registre_spatial.identifiant, transportée dans vie/quais ; les anciennes pièces non attribuables restent inconnues. Ce raccord ne prétend pas résoudre l'identité des composants ou des personnes ni la correspondance avec toutes les coques du registre extérieur. Aucun changement de physique ni suppression des abstractions du renseignement.

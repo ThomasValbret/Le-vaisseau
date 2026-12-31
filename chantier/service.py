@@ -303,7 +303,11 @@ def confier(c, nom):
         return None
     etat(c)["tus"].remove(fait)
     _signaler(c, fait)
-    return f"{nom} hésite, puis raconte. {fait['nom']} s'en est pris à sa personne, et pas à son travail."
+    texte = f"{nom} hésite, puis raconte. {fait['nom']} s'en est pris à sa personne, et pas à son travail."
+    from . import temoignages as TEM
+    TEM.recevoir_document_prive(c, "confidences", nom, "plainte_confiee",
+                               texte, nom, "entretien individuel")
+    return texte
 
 
 def repare(c, faute):

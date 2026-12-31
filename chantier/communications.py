@@ -30,6 +30,8 @@ from . import carte as CA
 from . import contenu as C
 from . import fautes as F
 from . import histoire as H
+from . import horloge as HOR
+from . import identifiants as IDS
 from . import savoir as S
 from . import travaux as T
 from .vaisseau import Interdit
@@ -778,12 +780,18 @@ def recevoir(c):
     r, maintenant = [], _minute(c)
     for y in [y for y in c.vie["radio"] if not y["lue"] and y["arrive"] <= maintenant]:
         y["lue"] = True
+        if y.get("capitaine_id") != IDS.personne(c):
+            y["perte"] = HOR.instant_du_pas(c)
+            for k in ("qui", "sujet", "choix", "pretexte"):
+                y.pop(k, None)
+            continue
         if "reponse" not in y:                   # une ancienne sauvegarde a déjà la réponse, et ses effets
             y["reponse"], suites = _repondre(c, y)
             y["suites"] = list(suites)
             for k in ("qui", "sujet", "choix", "pretexte"):
                 del y[k]
             c.noter(f"Réponse de {y['nom']} : {y['reponse']}")
+        _archiver_reponse(c, y)
         r.append(y)
     return r
 
@@ -799,7 +807,9 @@ def parler(c, id_, cle, choix):
         raise Interdit(f"Impossible : {sujet['refus'] or option and option['refus'] or 'cette réponse n’existe pas'}.")
     F.etat(c)["paroles"][f"{id_}|{cle}"] = c.jour
     attend, horloge = round(2 * x["delai_min"], 1), bool(c.vie.get("quarts"))
-    echange = {"nom": x["nom"], "dit": option["nom"], "lue": attend < 1}
+    echange = {"nom": x["nom"], "dit": option["nom"], "lue": attend < 1,
+               "capitaine_id": IDS.personne(c), "interlocuteur": x["id"],
+               "emission": HOR.instant_du_pas(c)}
     dit = f"Radio, {x['nom']} : {option['nom'][0].lower() + option['nom'][1:]}."
     if horloge and attend >= 1:
         c.noter(dit)
@@ -807,9 +817,19 @@ def parler(c, id_, cle, choix):
         return {"reponse": None, "suites": [], "attend": attend}
     reponse, suites = _dire(c, x, cle, str(choix))
     c.noter(dit)
+    echange.update(lue=True, reponse=reponse, suites=list(suites))
+    _archiver_reponse(c, echange)
     if horloge:
-        _ranger(c, {**echange, "arrive": _minute(c), "reponse": reponse, "suites": list(suites)})
+        _ranger(c, {**echange, "arrive": _minute(c)})
     return {"reponse": reponse, "suites": suites, "attend": attend}
+
+
+def _archiver_reponse(c, y):
+    from . import temoignages as TEM
+    TEM.verser_document(c, "radio", y.get("interlocuteur"), "reponse",
+                        {"texte": y["reponse"], "source": y["nom"], "canal": "radio",
+                         "emission_demande": y.get("emission"), "fondement": "réponse de l'interlocuteur",
+                         "demande": y["dit"]}, destinataire=TEM.adresse_personnelle(c))
 
 
 # --- Le double jeu ---------------------------------------------------------------------------

@@ -39,6 +39,7 @@ from . import evenements as EV
 from . import communications as CO
 from . import fautes as FA
 from . import flotte as F
+from . import identifiants as IDS
 from . import gravite as G
 from . import anciennes_places as ANC
 from . import histoire as H
@@ -110,6 +111,10 @@ class Carriere:
         self.perso = P.nouveau()              # absents, places à pourvoir, testament, coffre
         self.bord = S.nouveau(self.graine, self.equipage)  # l'arbre des technologies, vu du bord
         self.societe = SO.nouveau(self.monde, self.bord.monde)  # les organisations et ce qui circule entre elles
+        self.societe["numero_coque_bord"] = 0
+        for fiche in (self.capitaine, *self.equipage.values()):
+            IDS.assurer_personne(self, fiche)
+        self.vaisseau.rattacher_composants(self.societe)
         FA.etat(self)
         self.postes = dict(C.POSTES_DEPART)   # poste d'officier -> nom
         self.recrues = 0                      # engagées pendant cette escale
@@ -249,6 +254,8 @@ class Carriere:
         if AME.actifs(self.vaisseau) != self.vaisseau.servent:  # une machine posée, cassée ou réparée
             self._actualiser()
         while self.monde["mois"] < self.mois(self.jour):
+            from . import temoignages as TEM
+            TEM.relever_faits_monde(self)
             self._mensuel()
             self._primes()
             self._murir()
@@ -269,6 +276,7 @@ class Carriere:
             if self.choisie and self.choisie["type"] == "depeche" and self.societe["depeches"].get(self.choisie["pli"], {}).get("etat") != "attend":
                 self.choisie = None
                 self.noter("La dépêche n'a pas attendu : un autre vaisseau garant l'a emportée.")
+            TEM.relever_faits_monde(self)
         proposition = OC.jour(self)
         if proposition:
             self.noter(proposition)
@@ -910,18 +918,35 @@ class Carriere:
 
     def embaucher(self, nom, fiche):
         """Une personne de plus à bord, du vivier ou d'une annonce."""
+        nom_civil = nom
+        pris = self._adresses_equipage()
+        numero = 2
+        while nom in pris:
+            nom = f"{nom_civil} ({numero})"
+            numero += 1
+        fiche = {**fiche, "nom_civil": nom_civil}
+        fiche.pop("personne_id", None)
+        IDS.assurer_personne(self, fiche)
         self.equipage[nom] = PE.de(self, nom, D.entree(fiche, self.jour))
         self.recrues += 1
         P.recrue(self, fiche["specialite"])
         from . import sante as SA, physiologie as PH
         if SA.presente(self):
             corps = SA.initialiser(self, nom, INT.minute(self))
-            PH.initialiser(corps, self.age(self.equipage[nom]) if "naissance" in self.equipage[nom] else 30,graine=self.graine,nom=nom)
+            recrue = self.equipage[nom]
+            age = self.age(recrue) if "naissance" in recrue else 30
+            PH.initialiser(corps, age, graine=self.graine, nom=nom)
             corps.setdefault("minute_arrivee", INT.minute(self))
+        return nom
+
+    def _adresses_equipage(self):
+        enfants = (self.vie.get("familles") or {}).get("enfants", ())
+        return {self.capitaine["nom"], *self.equipage, *(a["nom"] for a in self.anciens),
+                *self.perso["absents"], *self.vie.get("adresses_quittees", ()), *enfants}
 
     def _nom_libre(self, cle):
         n, total = H.tirage(self.graine, "nom", self.jour, cle), len(C.PRENOMS) * len(C.NOMS)
-        pris = {self.capitaine["nom"], *self.equipage, *(a["nom"] for a in self.anciens), *self.perso["absents"], *((self.vie.get("familles") or {}).get("enfants") or {})}
+        pris = self._adresses_equipage()
         for i in range(total + len(pris) + 1):  # au-delà des noms connus, on numérote
             j = (n + i) % total
             nom = f"{C.PRENOMS[j % len(C.PRENOMS)]} {C.NOMS[j // len(C.PRENOMS)]}" + (f" {i // total + 1}" if i >= total else "")
@@ -980,6 +1005,7 @@ class Carriere:
         if corps:
             corps["hors_bord"] = True
         self.postes = {k: v for k, v in self.postes.items() if v != nom}
+        self.vie.setdefault("adresses_quittees", []).append(nom)
         del self.equipage[nom]
         perdues = self.bord.perdre(nom)
         if perdues:
@@ -1169,7 +1195,8 @@ class Carriere:
         ancien, nom = self.capitaine, nom or self.successeur()
         if nom and not self._encore_la(nom):
             nom = self.successeur()
-        self.anciens.append({"nom": ancien["nom"], "jour": self.jour, "cause": cause})
+        self.anciens.append({"nom": ancien["nom"], "personne_id": ancien["personne_id"],
+                             "jour": self.jour, "cause": cause})
         self.bord.perdre(ancien["nom"])
         self.dus.pop(ancien["nom"], None)
         if nom:
@@ -1182,6 +1209,7 @@ class Carriere:
         else:
             self.noter(f"{ancien['nom']} : {cause}. Plus personne ne peut prendre le commandement.")
             return [self.journal[-1][1]]
+        IDS.assurer_personne(self, fiche)
         self.capitaine = {**fiche, "nom": nom, "grade": C.OFFICIER}
         from . import sante as SA, physiologie as PH
         if SA.presente(self):
@@ -1512,6 +1540,8 @@ class Carriere:
         choix, obstacle = options[numero - 1]
         if obstacle:
             raise Interdit(f"Impossible : {obstacle}.")
+        from . import temoignages as TEM
+        TEM.relever_faits_monde(self)
         self.decouvrir(*self.etape().get("decouvre", ()))
         e, resultat = choix["effets"], [choix["suite"]] if choix["suite"] else []
         if "detour" in e:
@@ -1572,6 +1602,7 @@ class Carriere:
             resultat += self._choc(e["choc"])
         self.noter(f"Choix : {choix['texte']}.")
         resultat += A.appliquer(self, e)
+        TEM.relever_faits_monde(self)
         self._avancer()
         return resultat
 
@@ -1601,6 +1632,8 @@ class Carriere:
         return lignes
 
     def _terminer(self):
+        from . import temoignages as TEM
+        TEM.relever_faits_monde(self)
         m = self.mission["contenu"]
         self.lieu, self.quai, self.recrues, self.reportee = m["vers"], 0, 0, False
         self.vie["engages"] = []
@@ -1686,6 +1719,7 @@ class Carriere:
             self._eclat()
         EF.escale(self)
         COM.examiner(self)
+        TEM.relever_faits_monde(self)
 
     # --- Sauvegarde -------------------------------------------------------------------
     CHAMPS = ("graine", "jour", "lieu", "credits", "service", "relations", "stock", "poses", "equipage", "contrats", "vecus", "prochain_champ", "monde", "societe", "vie", "perso", "postes", "recrues",
@@ -1718,7 +1752,18 @@ class Carriere:
         d = json.loads(json.dumps(d))
         for k in cls.CHAMPS:
             setattr(p, k, d[k])
+        # Les premières coques de #111 consommaient la série spatiale. En
+        # reprendre le maximum évite de réutiliser même une coque déjà vendue.
+        p.societe.setdefault("numero_coque_bord", p.societe.get("numero_spatial", 0))
         p.vaisseau = Vaisseau.importer(d["vaisseau"])
+        destinataire_ancien = "personne_id" not in p.capitaine
+        for fiche in (p.capitaine, *(p.equipage[n] for n in sorted(p.equipage)),
+                      *(p.perso["absents"][n]["fiche"] for n in sorted(p.perso["absents"]))):
+            IDS.assurer_personne(p, fiche)
+        p.vaisseau.rattacher_composants(p.societe)
+        if destinataire_ancien:
+            from . import temoignages as TEM
+            TEM.reprendre_destinataire(p)
         p.bord = S.importer(d["graine"], d["savoir"])
         SO.brancher(p.societe, p.bord.monde)
         if d.get("bord3d"):

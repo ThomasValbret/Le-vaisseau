@@ -49,9 +49,8 @@ def routes(c, sens=None):
 
 
 def identifiant(c, prefixe):
-    n = c.societe.get("numero_spatial", 0) + 1
-    c.societe["numero_spatial"] = n
-    return f"{prefixe}{n}"
+    from .identifiants import allouer
+    return allouer(c.societe, prefixe)
 
 
 def date_mois(c, instant=None):
