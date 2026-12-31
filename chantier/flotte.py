@@ -389,6 +389,7 @@ def embarquer(c, modele):
             {"modele": ancien, "jour": c.jour, "rapports": rapports})
     for cle in ("vues", "piles_vues", "capitaine_vues", "observations_bord", "rapports_bord", "mesures_bord", "inventaire_vu"):
         c.vie.pop(cle, None)
+    c.vie["generation_coque"] = c.vie.get("generation_coque", 0) + 1
     c.vaisseau, c.modele, c.propriete = Vaisseau.importer(q["vaisseau"]), q["modele"], q["propriete"]
     # Logiciels et formations suivent l'équipage ; pièces et circuits restent dans la coque.
     suivent = {k for k in c.bord.installees if TECHNOS[k].installation in ("logiciel", "equipage", "monde")}
