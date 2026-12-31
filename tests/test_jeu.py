@@ -189,9 +189,17 @@ class Combats(unittest.TestCase):
         self.assertIsNone(e["refus"])
         self.assertEqual(instant(j.c), avant + 1)
         self.assertIsNotNone(j.agir({"type": "bataille", "action": "quitter"})["refus"])
-        while not e["bataille"]["fin"]:
-            p = e["bataille"]["propositions"]
-            e = j.agir({"type": "bataille", "action": "valider", "id": p[0]["id"]} if p else {"type": "bataille", "action": "avancer", "n": 120})
+        for _ in range(150):
+            if e["bataille"]["fin"]:
+                break
+            propositions = e["bataille"]["propositions"] if e["commandement_disponible"] else []
+            if propositions:
+                e = j.agir({"type": "bataille", "action": "valider", "id": propositions[0]["id"]})
+            else:
+                e = j.avancer_secondes(120)
+            self.assertIsNone(e["refus"])
+        else:
+            self.fail("La rencontre prépare encore des ordres après 150 demandes.")
         self.assertEqual(e["bataille"]["fin"], "perdu")
         self.assertFalse(e["commandement_disponible"])
         self.assertEqual(e["gens"], [])
