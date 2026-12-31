@@ -209,13 +209,20 @@ def limite_des_controverses():
     cle, fait, nouvelle = ouvrir(0)
     cours = {e["id"]: e for e in E.en_cours(societe, monde, "Mars")}
     originale = cours[cle]
-    societe["enjeux"]["attendues"][cle] = {"depuis": mois, "limite": mois + 2}
+    echeance = {"depuis": mois, "limite": mois + 2}
+    societe["enjeux"]["attendues"][cle] = echeance
     deuxieme, _, _ = ouvrir(1)
-    cours = {e["id"]: e for e in E.en_cours(societe, monde, "Mars")}
+
+    temoin = Carriere.importer(json.loads(json.dumps(c.exporter())))
+    cours = {e["id"]: e for e in E.en_cours(temoin.societe, temoin.monde, "Mars")}
     assert originale == cours[cle] and originale["pour"] != cours[deuxieme]["pour"]
+    J.avancer(temoin.societe, temoin.monde)
+    assert temoin.societe["enjeux"]["attendues"][cle] == echeance
+    assert R.vu_du_bord(temoin.societe, temoin.monde, fait) is None
+    assert E.resoudre(temoin.societe, temoin.monde, cle, "enqueter", True)
 
     troisieme, _, _ = ouvrir(2)
-    c = Carriere.importer(c.exporter())
+    c = Carriere.importer(json.loads(json.dumps(c.exporter())))
     societe, monde = c.societe, c.monde
     cours = {e["id"]: e for e in E.en_cours(societe, monde, "Mars")}
     assert monde["mois"] == mois < originale["fin"] and fait in monde["faits"]
@@ -226,7 +233,7 @@ def limite_des_controverses():
     assert cle not in societe["enjeux"]["attendues"] and cle not in societe["regles"]
     assert R.vu_du_bord(societe, monde, fait) is None
     print("OW-012 controverses", cle, deuxieme, troisieme, mois,
-          "première échéance retirée, fait et versions en circulation conservés")
+          "échéance conservée après reprise avec deux controverses, retirée avec trois")
 
 
 if __name__ == "__main__":
