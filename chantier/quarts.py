@@ -1055,11 +1055,11 @@ def _executer(c, plan, nom, g, evenements):
             if o["poste"] == "infirmerie" and BR.protege(c, nom):
                 # Une veille médicale est une affectation ; le médecin agit avec
                 # les mêmes ordres de soins, trajet, matériel et durée que d'habitude.
-                deja = {x["ordre"]["cible"] for x in c.vie["quarts"]["gens"].values() if (x["ordre"] or {}).get("quoi") == "soigner"}
-                patient = next((n for n in INF.a_soigner(c) if n != nom and n not in deja), None)
-                if patient is not None:
-                    BR.partir_en_intervention(c, plan, nom, {"quoi": "soigner", "cible": patient, "reste": DUREES["soigner"]})
-                    return False
+                for patient in INF.a_soigner(c, nom):
+                    soin = {"quoi": "soigner", "cible": patient, "reste": DUREES["soigner"],
+                            "premiers_secours": AP.urgent(c, patient)}
+                    if BR.partir_en_intervention(c, plan, nom, soin):
+                        break
         elif g["chemin"]:
             o["arrive"], g["fait"] = False, "court à son poste : " + o["poste"]
         else:
