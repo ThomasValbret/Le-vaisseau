@@ -516,7 +516,7 @@ def acheter(c,objet,nombre):
     if type(nombre) is not int or not 1<=nombre<=10000:
         raise Interdit("Quantité pharmaceutique invalide.")
     if not Q.actif(c):raise Interdit("Ouvrez d'abord les quarts.")
-    return OB.commandner_pharmacie(c,Q.Plan(c),objet,nombre)
+    return OB.commander_pharmacie(c,Q.Plan(c),objet,nombre)
 
 
 def _rapport_recu(c):
