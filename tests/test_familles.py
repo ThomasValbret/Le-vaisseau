@@ -1,6 +1,8 @@
 import unittest
 from copy import deepcopy
+from unittest.mock import patch
 from chantier import familles as F,sante as SA,personnes as PE
+from chantier import eau as EAU, enfance as EN, objets_bord as OB, quarts as Q
 from chantier.carriere import Carriere
 class Familles(unittest.TestCase):
     def setUp(self):
@@ -64,6 +66,84 @@ class Familles(unittest.TestCase):
         h=F.temps_libre(self.c,self.a)
         self.assertAlmostEqual(F.prendre_temps(self.c,self.a,h+1),h)
         self.assertEqual(F.prendre_temps(self.c,self.a,1),0)
+
+    def test_journee_enfant_suit_stocks_et_soin_effectif_apres_reprise(self):
+        g = self.grossesse()
+        self.c.jour = g["terme"]
+        F.gestation(self.c, g)
+        self._atteindre_naissance(g)
+        Q.activer(self.c)
+        nom, enfant = next(iter(F.presents(self.c).items()))
+        corps = SA.corps(self.c, nom)
+        corps.update(nutrition=700, soif=1)
+        SA.corps(self.c, self.a)["nutrition"] = 600
+        sans_ressource = self.c.exporter()
+
+        plan = Q.Plan(self.c)
+        plan.dt = 30
+        aidant = self.c.vie["quarts"]["gens"][self.b]
+        aidant["case"] = list(enfant["case"])
+        self.assertTrue(EN.occuper_aidant(self.c, plan, self.b, aidant, "libre"))
+        self.assertEqual(enfant["soins_reels"][self.b], 30)
+        OB.poser(self.c, "lait_infantile", 1, enfant["case"])
+        avec_ressource = self.c.exporter()
+
+        for sauvegarde, nourri, heures in ((sans_ressource, False, 0), (avec_ressource, True, 0.5)):
+            for avec_contrat in (False, True):
+                with self.subTest(nourri=nourri, contrat=avec_contrat):
+                    reprise = Carriere.importer(sauvegarde)
+                    if avec_contrat:
+                        reprise.mission = {"contenu": {}, "etape": -1, "duree": 1, "jours": 0}
+                    reprise.jour += 1
+                    F.journee(reprise)
+
+                    corps_repris = SA.corps(reprise, nom)
+                    self.assertEqual(OB.nombre(reprise, "lait_infantile"), 0)
+                    self.assertEqual(F.enfants(reprise)[nom]["heures_soins"], heures)
+                    self.assertEqual(corps_repris["soif"], 1)
+                    if nourri:
+                        self.assertGreater(corps_repris["nutrition"], 700)
+                    else:
+                        self.assertLess(corps_repris["nutrition"], 700)
+
+    def test_eau_des_enfants_issue_du_circuit_du_bord(self):
+        g = self.grossesse()
+        self.c.jour = g["terme"]
+        F.gestation(self.c, g)
+        self._atteindre_naissance(g)
+        nom = next(iter(F.presents(self.c)))
+        corps = SA.corps(self.c, nom)
+        corps["soif"] = 1
+        self.assertTrue(EAU.actif(self.c))
+        reserve = EAU.etat(self.c, garder=True)
+        reserve["propre"] = 0
+
+        EAU.journee(self.c)
+        self.assertGreater(corps["soif"], 1)
+
+        reserve["propre"] = EAU.capacite(self.c)
+        avant = reserve["propre"]
+        EAU.journee(self.c)
+        self.assertEqual(corps["soif"], 0)
+        self.assertLess(reserve["propre"], avant)
+
+    def test_allaitement_compte_le_cout_pour_laidante_sans_contrat(self):
+        g = self.grossesse()
+        self.c.jour = g["terme"]
+        F.gestation(self.c, g)
+        self._atteindre_naissance(g)
+        nom, enfant = next(iter(F.presents(self.c).items()))
+        mere = SA.corps(self.c, self.a)
+        mere.update(nutrition=800, soif=0)
+        enfant["aidants"] = [self.a]
+
+        with patch.object(F, "_u", return_value=0):
+            part = F.nourrir(self.c, nom, enfant, 0)
+
+        self.assertEqual(part, 1)
+        self.assertTrue(enfant["allaitement"])
+        self.assertEqual(mere["nutrition"], 799)
+
     def test_refus_intimite(self):
         F.profil(self.c,self.a)["refus"]=True
         self.assertFalse(F.accord(self.c,self.a,self.b))

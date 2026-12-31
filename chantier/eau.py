@@ -123,8 +123,10 @@ def a_quai(c):
         etat(c, True).update(propre=capacite(c), usee=0.0, bu=1.0, confort=1.0)
         if "hygiene" in c.vie:
             c.vie["hygiene"].pop("eau",None)
-        from . import sante as SA
-        for nom in (c.capitaine["nom"], *c.equipage):
+        from . import allegeance as A, detours as DT, familles as FAM, sante as SA
+        lieu = DT.port_amarrage(c)
+        dependants = FAM.presents(c) if lieu in C.LIEUX and not A.refuse(c, lieu) else ()
+        for nom in (c.capitaine["nom"], *c.equipage, *dependants):
             SA.abreuver(c, nom, 1.0)
 
 

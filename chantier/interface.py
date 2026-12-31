@@ -763,13 +763,11 @@ def executer(c, ligne):
             avis = [f"{n} · {a['texte']}" for n, a in d["avis_psychologiques"].items()]
             return c, "\n".join([entete, *diagnostics, *avis]), True
         if cmd == "pharmacie":
-            from . import objets_bord as OB, quarts as Q, medecine_bord as MB
+            from . import quarts as Q, medecine_bord as MB
             if args:
                 if len(args)!=2:
                     raise Interdit("pharmacie OBJET N")
-                c._a_quai()
-                Q.activer(c)
-                n=OB.commander_pharmacie(c,Q.Plan(c),args[0],int(args[1]))
+                n = MB.acheter(c, args[0], int(args[1]))
                 return c,f"{n} unité(s) livrée(s).",True
             if not Q.actif(c):
                 return c,"Le stock physique est disponible dans les quarts.",True

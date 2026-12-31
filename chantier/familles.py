@@ -366,12 +366,10 @@ def nourrir(c,n,e,a):
         if disponible and _u(c,e["id"],"allaitement")<.75:
             e["allaitement"]=True
             part=min(1.,p["nutrition"]/800.)
-            if c.mission:p["nutrition"]=max(0.,p["nutrition"]-1.*part)
+            p["nutrition"] = max(0., p["nutrition"] - part)
             return part
         e["allaitement"]=False
-        if not c.mission:return 1.
         return float(bool(c.vie.get("quarts") and OB.consommer(c,"lait_infantile",1)))
-    if not c.mission:return 1.
     from . import repas as RP
     if not c.vie.get("quarts"):return 0.
     portions=1 if a<4 else 2 if a<11 else RP.PORTIONS_PAQUET
@@ -386,11 +384,8 @@ def grandir(c,n,e):
     if not e["a_bord"] or e["jour_maj"]>=c.jour:return
     a=age(c,e)
     from . import enfance as EN
-    if c.vie.get("quarts") and (e.get("jour_presence_quarts")==c.jour-1 or e.get("jour_soins_reels")==c.jour-1):
-        proches,heures,etude=EN.soins_reels(c,e)
-    elif c.vie.get("quarts") and c.mission:
-        # En route, aucun soin inventé si aucun geste n’a été joué.
-        proches,heures,etude=[],0.,0.
+    if c.vie.get("quarts"):
+        proches, heures, etude = EN.soins_reels(c, e)
     else:
         proches,heures=aidants(c,e);etude=None
     e["aidants"]=proches
@@ -398,7 +393,6 @@ def grandir(c,n,e):
     part=nourrir(c,n,e,a);SA.nourrir(c,n,part)
     from . import repas as RP
     RP.apport_dependant(c,n,part,c.jour-1)
-    if not c.mission:SA.abreuver(c,n,1.)
     e["heures_soins"]+=heures
     e["croissance"]=borne(e["croissance"]+.0007*(part-.85)-.001*max(0,.65-p["nutrition"]/1000.),.35,1.08)
     taille_gen=GEN.taille(e["genome"])

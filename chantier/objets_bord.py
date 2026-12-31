@@ -12,7 +12,7 @@ from objets.physique import abime, physique
 
 from . import besoins as B, hematologie as HEM, immunologie as IM
 from . import rangements as R
-from .contenu import TUILES
+from .contenu import LIEUX, TUILES
 from .rangements import froid, specialises
 from .histoire import tirage
 from .vaisseau import VOISINS, Interdit, decaler
@@ -387,10 +387,35 @@ def vue(c, plan):
     return {"piles": piles, "feux": o["feux"], "tonnes": poids(c), "jours": nombre(c, "rations") // max(1, len(c.equipage) + 1 - c.vaisseau.somme("nourrit")), "litres": R.SUPPORTS["rack_arrimage"].volume_l, "charge": R.SUPPORTS["rack_arrimage"].charge_kg}
 
 
-def commander_pharmacie(c, plan, objet, nombre):
+def pharmacie_locale(c):
+    """Le quai est accessible et le marché local peut fournir des médicaments."""
+    from . import allegeance as A, detours as DT
+
+    lieu = DT.port_amarrage(c)
+    if lieu not in LIEUX or A.refuse(c, lieu):
+        return False
+    stocks = c.societe.get("stocks", {}).get(lieu, {})
+    vendeurs = c.societe.get("vendeurs", {}).get("médicaments", {})
+    return stocks.get("médicaments", 0) > 0 or any(
+        quantite > 0 and site.rpartition("@")[2] == lieu for site, quantite in vendeurs.items()
+    )
+
+
+def commander_pharmacie(c, objet, nombre):
     """Approvisionnement explicite au port, débité et limité par le rangement réel."""
-    if c.mission or objet not in ("antibiotiques","antalgiques","antiviraux","antifongiques","supplements_nutritionnels","boite_pansements","contraceptifs","lait_infantile",*HEM.POCHES,*IM.VACCINS) or not isinstance(nombre,int) or nombre<1:
-        raise Interdit("Commande pharmaceutique indisponible.")
+    from . import quarts as Q
+
+    if type(nombre) is not int or not 1 <= nombre <= 10000:
+        raise Interdit("Quantité pharmaceutique invalide.")
+    if objet not in ("antibiotiques", "antalgiques", "antiviraux", "antifongiques",
+                     "supplements_nutritionnels", "boite_pansements", "contraceptifs",
+                     "lait_infantile", *HEM.POCHES, *IM.VACCINS):
+        raise Interdit("Article pharmaceutique indisponible.")
+    if not pharmacie_locale(c):
+        raise Interdit("Le service pharmaceutique local n'est pas accessible.")
+    if not Q.actif(c):
+        Q.activer(c)
+    plan = Q.Plan(c)
     restant = min(nombre, max(0,c.credits)//PRIX[objet]) if not c.onu else nombre
     livre = 0
     for case in places(c,plan,objet):

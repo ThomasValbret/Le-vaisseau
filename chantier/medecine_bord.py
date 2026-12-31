@@ -510,13 +510,7 @@ def _releve_local(c, source):
             "stocks": stocks, "appareils": appareils, "emplacement_releve": list(ici)}
 
 def acheter(c,objet,nombre):
-    from . import quarts as Q
-    from .vaisseau import Interdit
-    c._a_quai()
-    if type(nombre) is not int or not 1<=nombre<=10000:
-        raise Interdit("Quantité pharmaceutique invalide.")
-    if not Q.actif(c):raise Interdit("Ouvrez d'abord les quarts.")
-    return OB.commander_pharmacie(c,Q.Plan(c),objet,nombre)
+    return OB.commander_pharmacie(c, objet, nombre)
 
 
 def _rapport_recu(c):
@@ -540,7 +534,7 @@ def vue_bord(c):
     d["statut"] = "inconnu"
     if d["source"]:
         d["statut"] = "rapporté" if d.get("jour") == c.jour and TEM.du_bord(c, d) else "périmé"
-    d["achat"]=not bool(c.mission)
+    d["achat"] = OB.pharmacie_locale(c)
     d["offre"] = [{"id": k, "nom": OB.fiche(k).nom, "prix": OB.PRIX[k]}
                   for k in FAMILLES_PHARMACIE if k in OB.PRIX and k != "medicaments"] if d["achat"] else []
     return d

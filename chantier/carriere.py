@@ -126,6 +126,7 @@ class Carriere:
         self.mission = None                # {"contenu", "etape", "duree", "jours"}
         self.quai = 0                      # jours passés à quai depuis la dernière mission
         self.journal = []
+        B3.placer_solaire(self)
         PE.toutes(self)                    # chacun est quelqu'un dès le premier jour
         PS.equiper(self)
 

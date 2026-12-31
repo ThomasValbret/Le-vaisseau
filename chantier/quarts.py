@@ -315,7 +315,7 @@ def moment(c, nom, minute=None):
     t = ((q["minute"] if minute is None else minute) - QUARTS[q["gens"][nom]["quart"]]) % JOUR
     h = SE.heures(c, nom)
     fin = 2 * REPAS + int(h * HEURE)
-    sommeil = SOM.duree_planifiee(SA.corps(c, nom) or {}, SE.sommeil(h), libre=DT.amarre(c))
+    sommeil = SOM.duree_planifiee(SA.corps(c, nom) or {}, SE.sommeil(h), libre=DT.port_amarrage(c) is not None)
     if t >= JOUR - ceil(sommeil * HEURE - 1e-9):
         return "dormir"
     if t < REPAS or (fin - REPAS) // 2 <= t - REPAS // 2 < (fin - REPAS) // 2 + REPAS or fin + HEURE <= t < fin + HEURE + REPAS:
