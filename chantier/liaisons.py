@@ -62,6 +62,11 @@ def vue(c):
 
 def commande(c, args):
     """liaison ; liaison proteger ; liaison epargner non ; liaison delai 120 ; liaison camp."""
+    if args and args[0] == 'rappeler':
+        from . import drones_monde as DM
+        if len(args) != 2:
+            raise ValueError('Tapez : liaison rappeler IDENTIFIANT.')
+        return DM.ordonner_retour(c, args[1])
     if args and args[0] == "camp":
         regler(c)
     elif len(args) > 1 and args[0] == "delai" and args[1].isdigit():
@@ -71,4 +76,4 @@ def commande(c, args):
     elif args:
         regler(c, mode=args[0])
     return (f"Sans liaison, vos drones ont pour conduite : {dire(reglee(c))}." + ("" if c.vie.get("conduite") else " C'est celle de votre camp.")
-            + "\nTapez : liaison " + "|".join(CONDUITES) + ", liaison epargner oui|non, liaison delai 120, ou liaison camp.")
+            + "\nTapez : liaison " + "|".join(CONDUITES) + ", liaison epargner oui|non, liaison delai 120, liaison camp ou liaison rappeler IDENTIFIANT.")
