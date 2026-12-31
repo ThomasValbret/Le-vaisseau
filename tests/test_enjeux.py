@@ -24,7 +24,9 @@ class Enjeux(unittest.TestCase):
         self.assertEqual([x["force"] for x in liste], sorted((x["force"] for x in liste), reverse=True))
         ids = {e["id"] for e in E.en_cours(self.s, self.m)}
         self.assertTrue(all(x["pire"]["id"] in ids for x in liste))
-        self.assertLessEqual(set(self.s["enjeux"]["attendues"]) - ids, set())
+        for suivi in self.s["enjeux"]["attendues"].values():
+            lecture = E.lire_occurrence(self.s, self.m, suivi["occurrence"])
+            self.assertEqual((lecture["etat"], lecture["limite"]), ("active", suivi["limite"]))
 
     def test_un_sujet_nourri_monte_puis_s_oublie(self):
         c = Carriere(7)
@@ -68,7 +70,8 @@ class Enjeux(unittest.TestCase):
             q = next(iter(s["stocks"]["Mars"]))
             s["stocks"]["Mars"][q] = 10
             e = next(e for e in E.en_cours(s, c.monde, "Mars") if e["type"] == "penurie" and e["ressource"] == q)
-            DE.issue_mission(c, {"raison": e["texte"], "evenement": e["id"], "besoin": "livrer", "camp": "pour", "vers": "Mars"}, reussie)
+            DE.issue_mission(c, {"raison": e["texte"], "evenement": e["id"], "occurrence": e["occurrence"],
+                                 "besoin": "livrer", "camp": "pour", "vers": "Mars"}, reussie)
             self.assertEqual(s["stocks"]["Mars"][q] > 10, reussie)
             self.assertEqual(e["id"] in [x["id"] for x in E.en_cours(s, c.monde)], not reussie)
 
@@ -79,17 +82,15 @@ class Enjeux(unittest.TestCase):
         E.resoudre(c.societe, c.monde, e["id"], "negocier", True)
         self.assertLess(c.monde["hostilite"]["Mars|ONU"], 80)
 
-    def test_personne_n_attend_pour_toujours(self):
+    def test_ancienne_reservation_ne_reporte_pas_l_echeance(self):
         c = Carriere(7)
         s, m = c.societe, c.monde
         id_, a = next(iter(s["enjeux"]["attendues"].items()))
         a["limite"] = m["mois"] - 1
         s["enjeux"]["pris"] = id_
         J.avancer(s, m)
-        self.assertIn(id_, s["enjeux"]["attendues"], "le vaisseau est en route : on l'attend encore")
-        s["enjeux"]["pris"] = None
-        J.avancer(s, m)
         self.assertNotIn(id_, s["enjeux"]["attendues"])
+        self.assertEqual(s["regles"][id_], m["mois"])
 
     def test_chaque_sorte_de_mission_a_une_cause_possible(self):
         utiles = {k for l in DE.TYPES.values() for k, _ in l}

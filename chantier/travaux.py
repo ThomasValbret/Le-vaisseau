@@ -374,7 +374,7 @@ def _offre(c, type_, client, d=None, ports=None):
     ordre, plus = t["ordre"], {}
     if d:
         ordre = f"{d['raison']} {DE.DEMANDES[d['besoin']]}"
-        plus = {"cause": d["fait"], "objet": d["raison"], "delai": max(5, min(60, d["jour_limite"] - c.jour + c.quai)), **{k: d[k] for k in ("raison", "jour_limite", "evenement", "besoin", "camp", "sujet")}}
+        plus = {"cause": d["fait"], "objet": d["raison"], "delai": max(5, min(60, d["jour_limite"] - c.jour + c.quai)), **{k: d[k] for k in ("raison", "jour_limite", "evenement", "occurrence", "besoin", "camp", "sujet")}}
     return exiger(c, {"id": "contrat", **detour, "type": type_, "client": client, "niveau": rang, "titre": t["nom"], "de": c.lieu, "vers": vers, "delai": 60,
             "indemnite": round(credits_ * c.statut()["indemnite"]), "influence": influence, **{k: t[k] for k in ("passagers", "requis") if k in t},
             "ordre": f"Client : {nom}.{ou} {ordre}", **plus, "etapes": [_etape(t["texte"], t["choix"], rang, f, **t.get("etape", {})), *(_etape(x, choix, rang, f, **t.get("suite", {})) for x, choix in t.get("suites", ()))]})

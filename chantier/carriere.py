@@ -258,7 +258,6 @@ class Carriere:
                     self.noter(f"Nouvelle [{n['id']}] : {H.texte(self.monde, n)}")
             for texte in (*AM.mois(self), *FA.mois(self), *CO.garder(self), *OC.rentes(self), *RE.mois(self), *ENT.mois(self)):
                 self.noter(texte)
-            self.societe["enjeux"]["pris"] = self.mission and self.mission["contenu"].get("evenement")
             for n, texte in SO.avancer(self.societe, self.monde, self.bord.monde, None if self.mission else self.lieu):
                 if "techno" not in n or self.bord.vue(n["techno"]) != "cachée":
                     self.noter(texte)
@@ -1269,6 +1268,7 @@ class Carriere:
         if manque:
             raise Interdit("Hors de portée de ce vaisseau : " + ", ".join(manque) + ".")
         self.choisie = json.loads(json.dumps(offres[numero - 1]))
+        EV.enregistrer_contrat(self, self.choisie)
         return self.choisie
 
     def renoncer(self):
@@ -1677,6 +1677,7 @@ class Carriere:
         d = json.loads(json.dumps(d))
         for k in cls.CHAMPS:
             setattr(p, k, d[k])
+        EV.reprendre(p)
         p.vaisseau = Vaisseau.importer(d["vaisseau"])
         p.bord = S.importer(d["graine"], d["savoir"])
         SO.brancher(p.societe, p.bord.monde)

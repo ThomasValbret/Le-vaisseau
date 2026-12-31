@@ -66,10 +66,11 @@ class Evenements(unittest.TestCase):
             e = evenement(c, lieu="Lune")
             c.choisie = json.loads(json.dumps(EV._mission(c, e, "pour", e["pour"], "evacuer")))
             c.choisie["etapes"] = [T._etape("Alors ?", [V.choix("Oui", "Bien."), V.choix("Bof", "Bon."), V.choix("Non", "Ah.", manque=0.9)], 0)]
-            with patch.object(E, "resoudre", return_value="C'est noté.") as r:
+            with patch.object(E, "resoudre_contrat", return_value="C'est noté.") as r:
                 c.partir()
                 c.choisir(choix)
-            self.assertEqual(r.call_args.args[2:], ("x1", "evacuer", reussi))
+            contrat, resultat = r.call_args.args[2:]
+            self.assertEqual((contrat["evenement"], contrat["besoin"], resultat), ("x1", "evacuer", reussi))
             self.assertTrue(any("C'est noté." in t for _, t in c.journal))
 
     def test_l_adversaire_fait_une_offre(self):
