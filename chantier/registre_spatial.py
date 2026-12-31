@@ -233,7 +233,9 @@ def etat_projectile(c, f, instant):
 
 
 def preparer_projectiles(c):
-    """Positions au début du pas. Mémoire transitoire de calcul, non sauvegardée."""
+    """Émet les pistes disponibles et échantillonne les positions de départ."""
+    from . import liaisons_salves as LS
+    LS.emettre(c)
     ids = {cible_projectile(p) for p in projectiles(c).values()
            if p["mode"] == "detail" and not p.get("terminal")}
     tirs = [p for p in projectiles(c).values() if p['mode'] == 'tir_direct' and not p.get('terminal')]
@@ -254,12 +256,7 @@ def preparer_projectiles(c):
 
 
 def avancer_projectiles(c, avant):
-    """Tout projectile non encore avancé vit ce pas dans le monde.
-
-    Un solveur détaillé peut avoir avancé la fiche à la date du pas, avec
-    guidage et interception. On ne la rejoue pas. L'identifiant de sélection
-    tactique n'est pas un droit de propriété sur la vie du projectile.
-    """
+    """Planifie les mêmes services pour toutes les salves du monde."""
     fin = H.instant_du_pas(c)
     for p in list(projectiles(c).values()):
         if p["mode"] == "leurre":
@@ -269,9 +266,9 @@ def avancer_projectiles(c, avant):
             from . import contre_mesures as CM
             CM.expirer(c, p, fin)
         elif p["mode"] == "detail" and not p.get("terminal") and p["instant"] < fin:
-            from .projectiles import avancer_sans_guidage
+            from .projectiles import avancer
             ident = cible_projectile(p)
-            avancer_sans_guidage(c, p, fin, avant.get(ident))
+            avancer(c, p, fin, avant.get(ident))
     # Les tirs directs lisent les salves après leur déplacement. Le lecteur
     # actif peut avoir déjà traité un tir au même instant, sans le rejouer.
     from . import tirs_directs as TD
@@ -284,6 +281,8 @@ def avancer_projectiles(c, avant):
     for p in list(projectiles(c).values()):
         if p["mode"] == "contre":
             IN.avancer(c, p, fin, avant.get(("projectile", p["cible"])))
+    from . import liaisons_salves as LS
+    LS.recevoir(c, fin)
     from . import drones_monde as DM
     DM.avancer(c)
 

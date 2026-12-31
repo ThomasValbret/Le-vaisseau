@@ -2,6 +2,8 @@
 from copy import deepcopy
 import unittest
 from chantier import drones_monde as DM, bord3d as B3, quarts as Q, horloge as H, registre_spatial as RS
+from chantier import branle_bas as BR
+from chantier.spatial3d import add, mul
 from chantier.carriere import Carriere
 from objets.atelier import modele
 from vaisseau.partie_hybride import PartieHybride
@@ -206,3 +208,70 @@ class DronesMonde(unittest.TestCase):
         Q.avancer_secondes(c,1)
         self.assertEqual(d['statut'],'déployé')
         self.assertTrue(d['vol_autonome'])
+
+    def preparer_rappel(self):
+        j, b, _, d = self.situation()
+        b.rendre()
+        self.assertIsNone(j.agir({'type': 'bataille', 'action': 'quitter'})['refus'])
+        c = j.c
+        if not BR.etat(c):
+            BR.sonner(c)
+        nom = next(nom for nom, affectation in BR.affectations(c).items()
+                   if affectation[0] == 'electronique')
+        ordre = BR.ordre(c, Q.Plan(c), nom)
+        ordre['arrive'] = True
+        c.vie['quarts']['gens'][nom].update(case=ordre['case'], ordre=ordre, messages=[])
+        self.assertEqual(BR.occupants(c).get('electronique'), nom)
+        return j, d, nom
+
+    def test_rappel_radio_recu_apres_reprise_et_sans_recharge(self):
+        j, d, nom = self.preparer_rappel()
+        self.assertEqual(d['mission'], 'eclairage')
+        t, reserve = H.instant(j.c), d['reserve']
+        commande = {'type': 'ligne', 'ligne': 'liaison rappeler ' + d['id']}
+        self.assertIsNone(j.agir(commande)['refus'])
+        self.assertEqual(H.instant(j.c), t)
+        self.assertEqual(d['mission'], 'eclairage')
+        Q.avancer_secondes(j.c, 0)
+        self.assertNotIn('ordre_recu', d)
+        r = Carriere.importer(j.c.exporter())
+        for c in (j.c, r):
+            Q.avancer_secondes(c, 1, pas=20)
+            f = c.vie['drones'][d['id']]
+            self.assertEqual(f['mission'], 'bord')
+            self.assertEqual(f['ordre_recu']['instant'], t + 1)
+            self.assertEqual(f['ordre_recu']['emetteur'], nom)
+            self.assertEqual(f['ordre_recu']['auteur'], c.capitaine['nom'])
+            self.assertEqual(f['reserve'], reserve)
+            self.assertEqual(f['statut'], 'déployé')
+            self.assertNotIn('rappel_radio', f)
+        self.assertEqual(r.vie['drones'][d['id']], d)
+
+    def test_rappel_refuse_si_veilleur_absent(self):
+        j, d, nom = self.preparer_rappel()
+        j.c.vie['quarts']['gens'][nom]['ordre'] = None
+        avant = deepcopy(d)
+        j.agir({'type': 'ligne', 'ligne': 'liaison rappeler ' + d['id']})
+        self.assertTrue(any('veilleur effectivement en poste' in texte for texte in j.console))
+        self.assertEqual(d, avant)
+
+    def test_rappel_non_recu_si_radio_du_drone_cassee(self):
+        j, d, _ = self.preparer_rappel()
+        for piece in d['plan']['pieces']:
+            if piece['id'] == 'liaison_radio':
+                piece['etat'] = 0
+        self.assertIsNone(j.agir({'type': 'ligne', 'ligne': 'liaison rappeler ' + d['id']})['refus'])
+        Q.avancer_secondes(j.c, 1)
+        self.assertNotIn('rappel_radio', d)
+        self.assertNotIn('ordre_recu', d)
+        self.assertEqual(d['mission'], 'eclairage')
+
+    def test_rappel_hors_portee_expire_sans_modifier_la_mission(self):
+        j, d, _ = self.preparer_rappel()
+        self.assertIsNone(j.agir({'type': 'ligne', 'ligne': 'liaison rappeler ' + d['id']})['refus'])
+        msg = d['rappel_radio']
+        d['position'] = list(add(msg['p'], mul((1., 0., 0.), 2 * msg['portee'])))
+        Q.avancer_secondes(j.c, 10, pas=20)
+        self.assertNotIn('rappel_radio', d)
+        self.assertNotIn('ordre_recu', d)
+        self.assertEqual(d['mission'], 'eclairage')
