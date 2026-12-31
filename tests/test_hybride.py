@@ -1096,9 +1096,12 @@ class Pesanteur(unittest.TestCase):
 
     def test_une_commande_de_carriere_passe_par_la_vue(self):
         p = PartieHybride.nouvelle("trace")
+        CAM.recevoir_notice(p.c, "Rapport transmis au capitaine", "Maud", "de vive voix")
+        p.c.noter("Événement interne au solveur")
         texte = p.commande("journal")
-        self.assertTrue(texte)
-        self.assertIn("Terre", p.commande("etat"))
+        self.assertIn("Rapport transmis au capitaine", texte)
+        self.assertNotIn("Événement interne au solveur", texte)
+        self.assertIn("Aucun compte rendu reçu", p.commande("etat"))
 
     def test_une_reparation_ne_change_pas_la_geometrie(self):
         c = self._bord()
