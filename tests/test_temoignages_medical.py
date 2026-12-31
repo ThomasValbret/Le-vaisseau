@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from chantier import horloge as HOR, identifiants as IDS, quarts as Q
+from chantier import sante as SA
 from chantier import temoignages as TEM
 from chantier.carriere import Carriere
 from tests.aide import ancien_vaisseau
@@ -23,6 +24,42 @@ def recevoir(c, texte):
 
 
 class ArchivesMedicales(unittest.TestCase):
+    def test_vacance_retire_les_projections_sans_effacer_le_recu(self):
+        ancien_vaisseau(self)
+        jeu = Jeu(accueil=False)
+        jeu.agir({"type": "ligne", "ligne": "partir"})
+        c = jeu.c
+        self.assertTrue(c.mission)
+        nom = c.capitaine["nom"]
+        identite = IDS.personne(c)
+        recu = recevoir(c, "Constat réservé au titulaire")
+        demande = {"type": "archives", "service": "medical", "a": 1, "capitaine": nom}
+        avant = jeu.agir(demande)
+        self.assertIn("Constat réservé au titulaire", str(avant["archives"]["contenu"]))
+        self.assertEqual(avant["medical"]["diagnostics"], recu["diagnostics"])
+
+        for occupant in (nom, *c.equipage):
+            SA.declarer_deces(c, occupant, "Vacance de recette")
+        Q._constater_deces(c)
+        Q.accorder_effectif(c)
+        self.assertFalse(c.equipage)
+        self.assertEqual(IDS.personne(c), identite)
+
+        with TemporaryDirectory() as dossier:
+            apres = jeu.etat()
+            self.assertFalse(apres["commandement_disponible"])
+            self.assertIsNone(apres["archives"])
+            self.assertIsNone(apres["medical"])
+            fichier = Path(dossier) / "vacance.json"
+            self.assertIsNone(jeu.agir({"type": "sauver", "fichier": str(fichier)})["refus"])
+            reprise = Jeu(fichier=fichier)
+            etat = reprise.etat()
+            self.assertFalse(etat["commandement_disponible"])
+            self.assertIsNone(etat["archives"])
+            self.assertIsNone(etat["medical"])
+            self.assertEqual(TEM.rapports_recus(reprise.c, "medical"), [recu])
+            self.assertIn("indisponible", reprise.agir(demande)["refus"])
+
     def test_pieces_recues_lisibles_sans_actualiser_leur_contenu(self):
         c = Carriere("parole")
         rapport = recevoir(c, "Constat déjà remis")

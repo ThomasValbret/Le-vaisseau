@@ -508,7 +508,7 @@ class PartieHybride:
         for service in CAM.SERVICES_RAPPORTS:
             ret[service].update(CAM.rapport_bord(c, service))
         from chantier import medecine_bord as MB
-        rapport = MB.vue_bord(c) or {}
+        rapport = (self.jeu.vue_medicale() if self.jeu is not None else MB.vue_bord(c)) or {}
         source = rapport.get("source")
         texte = (f"Rapport de {source} · jour {rapport['jour']} · {rapport['statut']}"
                  if source else "Aucun rapport médical reçu.")

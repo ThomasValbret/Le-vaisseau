@@ -237,6 +237,10 @@ class Jeu:
             return False
         return SANTE.corps(self.c, nom) is not None and SANTE.signes(self.c, nom)["etat"] != "inconscient"
 
+    def vue_medicale(self):
+        """Projection du reçu courant pour le titulaire en mesure de le consulter."""
+        return MB.vue_bord(self.c) if self.commandement_disponible else None
+
     @staticmethod
     def _sans_commandement(d):
         type_, faire = d["type"], d.get("faire")
@@ -868,13 +872,14 @@ class Jeu:
         else:
             vu = {cle: () for cle in ("cases", "formes", "cameras", "chaleurs", "feux", "alarmes")}
             gens = []
-        medical = MB.vue_bord(c)
+        medical = self.vue_medicale()
+        infirmerie = medical["infirmerie"] if medical else {"lits": 0, "poses": 0, "patients": []}
         r = {"jour": c.jour, "minute": q["minute"], "seconde": H.seconde(c), "instant": H.instant(c), "lieu": c.lieu, "credits": c.credits, "capitaine": c.capitaine["nom"], "grade": c.grade["nom"], "vaisseau": C.NOM_VAISSEAU,
              "repas": INT.vue(c), "gravite": G.situation(c)[0] if G.actif(c) else None, "bilan": self._bilan(),
              "gens": [self._personne(n, {p: C.POSTES[p]["nom"] for p, x in noms.items() if x == n}, vu["gens"][n], lieux) for n in gens],
              "travail": [{k: v for k, v in t.items() if k != "retard"} | {"retard": t["retard"] > 25} for t in Q.tableau(c)] if m else [], "rythme": c.vie["rythme"],
              "quarts": {k: f"{k}, lever à {v // 60} h" for k, v in Q.QUARTS.items()}, "taches": {k: t["nom"] for k, t in V.TACHES.items() if k in V.besoins(c)},
-             "infirmerie": medical["infirmerie"], "medical": medical, "postes": {**BR.vue(c), "exercices": EX.vue(c)}, "objets": self._objets(plan, vu), "cameras": self._cameras(vu, lieux), "officiers": [{"poste": p, "titre": C.POSTES[p]["nom"], "nom": n, "gens": len(Q.service(c, p))} for p, n in noms.items() if n in c.equipage], "besoins": self._besoins(), "elan": self._elan(),
+             "infirmerie": infirmerie, "medical": medical, "postes": {**BR.vue(c), "exercices": EX.vue(c)}, "objets": self._objets(plan, vu), "cameras": self._cameras(vu, lieux), "officiers": [{"poste": p, "titre": C.POSTES[p]["nom"], "nom": n, "gens": len(Q.service(c, p))} for p, n in noms.items() if n in c.equipage], "besoins": self._besoins(), "elan": self._elan(),
              "bord3d": B3.vue(c, {n for n in gens if vu["gens"][n] is None or n == c.capitaine["nom"]},
                               {tuple(p) for case in (*vu["cases"], *vu["formes"]) if (p := B3.case_volume(c, case)) is not None}),
              "rapports_bord": {s: CAM.rapport_bord(c, s) for s in CAM.SERVICES_RAPPORTS},
@@ -956,7 +961,8 @@ class Jeu:
         c = self.c
         if c.mission or not c.acte:
             return None
-        repos = [n for n, jours in MB.repos_signales(c).items() if jours and n in c.equipage]
+        signales = MB.repos_signales(c) if self.commandement_disponible else {}
+        repos = [n for n, jours in signales.items() if jours and n in c.equipage]
         return {"lieu": c.lieu, "jour": c.jour, "credits": c.credits, "actes": c.acte, "grade": c.grade["nom"],
                 "equipage": len(c.vie["quarts"]["gens"]), "repos": repos, "journal": [r["texte"] for r in CAM.journal_recu(c)[-8:]]}
 
