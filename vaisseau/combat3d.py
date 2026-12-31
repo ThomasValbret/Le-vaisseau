@@ -19,6 +19,7 @@ from chantier.spatial3d import G,ZERO,qrot,unit,dot,cross,sub,add,mul,norme
 from chantier.personnes import au_combat, de
 from chantier import bord3d as B3
 from chantier import horloge as H
+from chantier import identifiants as IDS
 from chantier import branle_bas as BR
 from chantier import quarts as Q
 from chantier import capacites3d as CAP
@@ -434,8 +435,8 @@ class Combat3D(Bataille):
         ancien = getattr(self, '_commandant_decisions', None)
         note, succession = DP.rattacher(c, self.modes, self.force, self.reflexion)
         self.modes, self.force, self.reflexion = note['modes'], note['force'], note['reflexion']
-        self._commandant_decisions = note['capitaine']
-        if succession or (ancien is not None and ancien != note['capitaine']):
+        self._commandant_decisions = note['capitaine_id']
+        if succession or (ancien is not None and ancien != note['capitaine_id']):
             self.propositions.clear()
             self._refus.clear()
             # Une autorisation non exécutée de l'ancien commandant ne suit
@@ -443,6 +444,17 @@ class Combat3D(Bataille):
             for x in self.montures:
                 x['choisie'] = False
                 x['emploi'] = 'cesse'
+        delegues = note['delegues']
+        postes_delegues = [k for k, mode in self.modes.items() if mode == "officier"]
+        presents = self.postes if postes_delegues else {}
+        for k in postes_delegues:
+            nom = presents.get(k)
+            if k not in delegues or nom and IDS.personne(c, nom) != delegues[k]:
+                self.modes[k] = "valider"
+                self.force.pop(k, None)
+                delegues.pop(k, None)
+                self.propositions = [p for p in self.propositions if p["pupitre"] != k]
+        return note
 
     def _reflechir(self):
         self._reprendre_decisions_pupitres()
@@ -490,7 +502,7 @@ class Combat3D(Bataille):
             raise OrdreInvalide("Pas de liaison immédiate avec ce pupitre. Rejoignez l’opérateur ou rétablissez la transmission ; aucun ordre tactique n’est exécuté à distance sans canal.")
 
     def confier(self, k, mode):
-        self._reprendre_decisions_pupitres()
+        note = self._reprendre_decisions_pupitres()
         # Le choix « je valide » est une politique du capitaine, pas un ordre
         # exécuté au pupitre ni une présence inventée. L’exécution reste gardée.
         if mode == "ia":
@@ -499,7 +511,12 @@ class Combat3D(Bataille):
                 self._liaison_commandement(k)
         elif mode == "officier":
             self._liaison_commandement(k)
-        return super().confier(k, mode)
+        super().confier(k, mode)
+        if note is not None:
+            if mode == "officier":
+                note["delegues"][k] = IDS.personne(self.carriere.c, self.postes[k])
+            else:
+                note["delegues"].pop(k, None)
 
     def forcer(self, pupitre, ordre):
         self._liaison_commandement(pupitre)
@@ -511,10 +528,43 @@ class Combat3D(Bataille):
         self._reprendre_decisions_pupitres()
         p = self._trouver(id_)
         k = p['pupitre']
-        if self.vide(k) or p['qui'] != self._qui(k):
+        if self.vide(k):
             raise OrdreInvalide("Cette proposition n'est plus celle de l'opérateur en poste.")
+        references = self._references_proposition(k, p["ordre"])
+        if references is None or references != p.get("references"):
+            raise OrdreInvalide("Les personnes, contacts ou supports ne correspondent plus à cette proposition.")
         self._liaison_commandement(k)
         return p
+
+    def _references_proposition(self, k, ordre):
+        c = getattr(self.carriere, "c", None)
+        nom = self.postes.get(k)
+        auteur = IDS.personne(c, nom) if c is not None and nom else None
+        if auteur is None:
+            return None
+        references = {"auteur": auteur, "commandant": IDS.personne(c)}
+        cibles = {champ: ordre[champ] for champ in ("viser", "contre", "de", "interroger", "appui")
+                  if ordre.get(champ) is not None}
+        if (("charge" in ordre or ordre.get("emploi") == "attaque") and "contre" not in cibles
+                or k == "manoeuvre" and ordre.get("mode") != "balistique" and "de" not in cibles):
+            cibles["cible_par_defaut"] = self.vise.id
+        for champ, adresse in cibles.items():
+            try:
+                cible = self._adverse(adresse)
+            except OrdreInvalide:
+                return None
+            identifiant = self._id_monde(cible)
+            if identifiant is None:
+                return None
+            references[champ] = identifiant
+        if "monture" in ordre:
+            supports = TU.supports_bord(c)
+            groupe = self._supports_montures[ordre["monture"]]
+            ids = [supports.get(cle, {}).get("support") for cle in groupe]
+            if not ids or any(not isinstance(s, dict) or not s.get("composant_id") for s in ids):
+                return None
+            references["monture"] = [s["composant_id"] for s in ids]
+        return references
 
     def refuser(self, id_):
         if getattr(self.carriere, 'c', None) is not None:

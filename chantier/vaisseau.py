@@ -462,6 +462,7 @@ class Vaisseau:
             tuiles.append({**reperes(c), "couche": f["couche"], "type": t["type"], "nom": f["nom"],
                            "symbole": f["symbole"], "materiau": t["materiau"], "etat": t["etat"], **{k: t[k] for k in ("config", "face", *HISTOIRE) if k in t},
                            **({"echeances_armes": dict(t["echeances_armes"])} if avec_echeances and t.get("echeances_armes") else {}),
+                           **({"composant_id": t["composant_id"]} if avec_echeances and "composant_id" in t else {}),
                            **({"trappe": True} if f["couche"] == "structure" and etage(c) and self.monte(decaler(c, 0, 0, -1)) else {}),  # l'échelle du dessous débouche ici
                            "compartiment": numero.get(c),
                            "franchissable": bool(f.get("passage") or (f["couche"] == "equipement" and f["lieu"] == "interieur" and self.cases[c]["structure"]["type"] == "pont"))})
@@ -488,6 +489,8 @@ class Vaisseau:
             v.cases[c][t["couche"]].update({k: t[k] for k in HISTOIRE if k in t})
             if t.get("echeances_armes"):
                 v.cases[c][t["couche"]]["echeances_armes"] = dict(t["echeances_armes"])
+            if "composant_id" in t:
+                v.cases[c][t["couche"]]["composant_id"] = t["composant_id"]
             if t.get("modifs"):
                 v.retouchees.add(c)
         return v

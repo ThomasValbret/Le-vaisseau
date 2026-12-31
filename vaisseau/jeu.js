@@ -41,6 +41,7 @@ const forcer = (pupitre, ordre) => combat("forcer", {pupitre, ordre});
 
 function recevoir(e) {
   const avant = etat; etat = e; sale = true; if (etages > 1) montrerEtage();
+  if (e.accueil || (avant?.capitaine && e.capitaine && avant.capitaine !== e.capitaine)) notes.length = 0;
   if (e.choix) choixCombat = e.choix;
   if (e.plan) { empreinte = e.empreinte; planRecu = e.plan; etages = compterEtages(); if (premierPlan) { premierPlan = false; etage = etageDe(e.gens?.find(g => g.nom === e.capitaine)?.case || [0, 0]); } if (etage >= etages) etage = 0; nomsEtages = rendu.noms = nommerEtages(e.plan); rendu.charger(e.plan, etage); montrerEtage(); const l = e.vitrine === "chantier" ? 1 : 2; if (l === 1) rendu.bornes = [0, 0, e.plan.largeur, e.plan.hauteur]; if (rendu.marge !== l || vueDe !== e.vitrine) { rendu.marge = l; vueDe = e.vitrine; if (rendu.T) rendu.toutVoir(); } }
   if (e.refus && !e.accueil) noter(e.refus, "mal");
@@ -144,6 +145,7 @@ function commandement() {
   r.push(el("h2", {textContent: `${e.capitaine}, ${e.grade || "capitaine"}`}), el("p", {textContent: `Vous commandez ${e.vaisseau}. ${m ? "La mission est en cours : vous en répondez jusqu'à l'arrivée." : "À quai, vous préparez le départ, le bâtiment et l'équipage."}`}));
   r.push(el("p", {textContent: m ? `${m.titre}. ${m.ordre || ""}` : `${p.attend.titre} vers ${p.attend.vers}. ${p.attend.ordre || ""}`}));
   if (e.gravite) r.push(el("p", {textContent: `Pesanteur du moment : ${e.gravite}.`}));
+  r.push(...reperesCommandement());
   if (e.bord3d) {
     const b = e.bord3d, gens = Object.keys(b.gens || {}).length;
     r.push(el("h3", {textContent: "Bord physique"}),
@@ -180,12 +182,60 @@ function ordreCommun() {   // la voix du capitaine à tout le bord, ou la voie d
       bouton("Ordonner", () => homme("ordonner_a_tous", null, {poste: commun.poste, ordre: {quoi: commun.quoi, ...(commun.quoi === "tache" ? {tache: commun.tache} : {})}}), {className: "fort"})),
     el("p", {className: "doux", textContent: commun.poste ? "Un officier choisit qui envoyer, et laisse dormir ceux qui ne sont pas de quart." : o.length ? "Tout le monde lâche son travail, même ceux qui dorment." : "Aucun officier à bord : vos ordres passent par les liaisons disponibles."})];
 }
+const demandePiece = (d = {}) => demander({type: "archives", capitaine: etat.capitaine, ...d});
+function ouvrirRepere(p, comparer = false) {
+  onglet = "rapports";
+  demandePiece({service: p.service, a: p.a, b: comparer ? p.b : null});
+}
+function reperesCommandement() {
+  const points = etat.reperes_commandement || [];
+  const lignes = [el("h3", {textContent: "Informations à votre disposition"})];
+  if (!points.length) lignes.push(el("p", {className: "doux", textContent: "Aucun compte rendu ou constat signalé ici. Cela ne certifie pas l'état du bord."}));
+  for (const p of points) {
+    lignes.push(el("div", {},
+      el("b", {textContent: p.titre}),
+      el("p", {className: "doux", textContent: p.source + " · " + p.date}),
+      el("p", {textContent: p.texte}),
+      p.divergence ? el("p", {textContent: "Rapprochement de vos pièces : " + p.divergence + (p.nombre_divergences > 1 ? ` (${p.nombre_divergences} écarts au total)` : "") + " — autre pièce : " + p.autre_source + ", " + p.autre_date + ". La cause n'est pas établie."}) : null,
+      el("div", {className: "ligne"},
+        bouton("Lire la pièce", () => ouvrirRepere(p)),
+        p.b != null ? bouton("Comparer les pièces", () => ouvrirRepere(p, true)) : null)));
+  }
+  lignes.push(bouton("Rapports et demandes", () => { onglet = "rapports"; afficher(); }));
+  return lignes;
+}
+function piecesRecues() {
+  const v = etat.archives, cats = etat.archives_categories || {};
+  if (!v) return [bouton("Consulter les pièces reçues", () => demandePiece())];
+  const choisir = (plus = {}) => demandePiece({service: v.service, page: v.page, a: v.a, b: v.b, ...plus});
+  const lignes = [
+    el("h3", {textContent: "Dossier de commandement"}),
+    el("div", {className: "ligne"}, liste(v.service, cats, service => demandePiece({service}), "Dossier à consulter"),
+      bouton("Actualiser", () => choisir()), bouton("Fermer", () => demandePiece({action: "fermer"}))),
+    el("p", {className: "doux", textContent: (v.institutionnel ? "Dossier institutionnel du renseignement." : "Pièces reçues par ce capitaine.") + ` ${v.total} pièce(s) · page ${v.page}/${v.pages}. État du dernier affichage.`}),
+    el("div", {className: "ligne"}, bouton("Plus récentes", () => choisir({page: v.page - 1}), {disabled: v.page <= 1}), bouton("Plus anciennes", () => choisir({page: v.page + 1}), {disabled: v.page >= v.pages}))];
+  for (const p of v.pieces) lignes.push(el("div", {},
+    el("b", {textContent: `Pièce ${p.id} · ${p.source} · ${p.date}`}), el("p", {textContent: p.resume}),
+    el("div", {className: "ligne"}, bouton("Lire", () => choisir({a: p.id, b: null}), {"aria-pressed": v.a === p.id && v.b == null}),
+      v.comparer && v.a != null && v.a !== p.id ? bouton(`Comparer avec la pièce ${v.a}`, () => choisir({b: p.id})) : null)));
+  if (!v.pieces.length) lignes.push(el("p", {textContent: "Aucune pièce reçue dans ce dossier."}));
+  if (v.a != null) {
+    lignes.push(el("h3", {textContent: v.b == null ? `Pièce ${v.a} · ${v.selection.source} · ${v.selection.date}` : `Confrontation des pièces ${v.a} et ${v.b}`}),
+      el("p", {className: "doux", textContent: "Ces documents ne sont pas un accès à la vérité du monde."}),
+      ...v.contenu.map(ecrit));
+    if (v.joindre) lignes.push(bouton("Demander un nouveau compte rendu à " + v.selection.source, () => choisir({action: "joindre"})));
+    if (v.message) lignes.push(el("p", {textContent: v.message}));
+  }
+  return lignes;
+}
 function rapports() {
+  const cats = etat.archives_categories || {};
   const comptes = Object.entries(etat.rapports_bord || {}).flatMap(([service, r]) => [
-    el("h3", {textContent: service === "machines" ? "Avaries observées" : "Sécurité observée"}),
+    el("h3", {textContent: cats[service] || service}),
     el("p", {textContent: r.rapport + (r.source ? ` Source : ${r.source}, reçu à ${r.date} s (${r.statut}).` : "")}),
-    bouton("Convoquer pour un compte rendu", () => homme("rapport", null, {service}))]);
-  return [el("h2", {textContent: "Rapports et réponses"}), ...comptes, ...(etat.console.slice(-8).map(t => ecrit(t))), el("h3", {textContent: "Journal"}), ...etat.journal.slice(-20).map(t => el("p", {textContent: t}))];
+    el("div", {className: "ligne"}, bouton("Convoquer pour un compte rendu", () => homme("rapport", null, {service})),
+      bouton("Historique", () => demandePiece({service})))]);
+  return [el("h2", {textContent: "Rapports et réponses"}), ...comptes, ...piecesRecues(), ...(etat.console.slice(-8).map(t => ecrit(t))), el("h3", {textContent: "Journal"}), ...etat.journal.slice(-20).map(t => el("p", {textContent: t}))];
 }
 function monde() {
   return [el("h2", {textContent: "Monde connu"}), el("p", {textContent: `Vous êtes à ${etat.lieu}. Ce qui suit est ce que le bord a entendu, avec sa fiabilité quand le moteur la donne.`}),
@@ -200,7 +250,7 @@ function afficherBord() {
   if (m && ["chantier", "flotte", "vivier"].includes(onglet)) onglet = "port";
   if (onglet === "chantier") maj("panneau", [onglet, e.chantier, e.credits, pose], panneauChantier);
   else if (onglet === "flotte") maj("panneau", [onglet, e.flotte, e.vitrine], panneauFlotte);
-  else if (onglet === "commandement") maj("panneau", [onglet, e.capitaine, e.grade, e.mission, e.port, e.repas, e.gravite, e.besoins, e.bilan, e.console.at(-1), e.officiers, e.objets.alarmes, commun, e.passerelle, e.bord3d], commandement);
+  else if (onglet === "commandement") maj("panneau", [onglet, e.capitaine, e.grade, e.mission, e.port, e.repas, e.gravite, e.besoins, e.bilan, e.console.at(-1), e.officiers, e.objets.alarmes, commun, e.passerelle, e.bord3d, e.reperes_commandement], commandement);
   else if (onglet === "equipage") maj("panneau", [onglet, choisi, e.infirmerie, e.besoins, e.gens.map(g => [g.nom, g.fait, g.postes, g.repos, g.vu, g.signes])], listeEquipage);
   else if (onglet === "medical") maj("panneau", [onglet,e.medical,e.infirmerie,e.gens.map(g=>[g.nom,g.signes]),e.credits], panneauMedical);
   else if (onglet === "dossier") { const g = personne(choisi); maj("panneau", [onglet, {...g, case: 0, trace: 0}, e.taches, e.elan.gens, {...e.passerelle, vivier: 0}], () => dossier(g)); }
@@ -211,7 +261,7 @@ function afficherBord() {
   else if (onglet === "radio") maj("panneau", [onglet, e.radio], panneauRadio);
   else if (onglet === "renseignement") maj("panneau", [onglet, e.renseignement, e.lieu], panneauRenseignement);
   else if (onglet === "occasions") maj("panneau", [onglet, e.occasions, e.credits], panneauOccasions);
-  else if (onglet === "rapports") maj("panneau", [onglet, e.journal, e.console, e.rapports_bord], rapports);
+  else if (onglet === "rapports") maj("panneau", [onglet, e.journal, e.console, e.rapports_bord, e.archives, e.archives_categories], rapports);
   else if (onglet === "monde") maj("panneau", [onglet, e.lieu, e.journal, e.console.at(-1)], monde);
   else maj("panneau", [onglet, m, e.port, e.elan, e.navigation, e.ordres, capVise, e.console.at(-1)], m ? mission : port);
   $("bord").classList.toggle("voix", !!e.decision?.audiences?.length);

@@ -280,21 +280,78 @@ def reste_a_decouvrir(fiche):
     return [s for s in SUJETS if s not in sus or s == "traits" and _phrase(fiche, s)]
 
 
-def decouvrir(c, nom, sujet, par="vous"):
+def decouvertes(c, fiche, destinataire=None):
+    """Découvertes institutionnelles et confidences reçues par ce capitaine.
+
+    Les entrées institutionnelles héritées restent lisibles. Un ancien
+    renseignement médical sans destinataire ne gagne pas de destinataire.
+    """
+    from . import identifiants as IDS
+    identifiant = IDS.personne(c, destinataire)
+    return [d for d in fiche["decouvert"]
+            if ("destinataire" not in d and d["sujet"] != "sante")
+            or (identifiant is not None and d.get("destinataire_id") == identifiant)]
+
+
+def _fiche_connue(c, fiche, destinataire=None):
+    return {**fiche, "decouvert": decouvertes(c, fiche, destinataire)}
+
+
+def decouvrir(c, nom, sujet, par="vous", *, observation_officier=False):
     """Une chose de plus au dossier. Rend la phrase, ou None s'il n'y a rien de neuf."""
     f = de(c, nom)
-    chef = c.capitaine["nom"]
-    connu = {**f, "decouvert": [d for d in f["decouvert"] if d["sujet"] != "sante" or d.get("destinataire") == chef]}
+    if sujet == "sante" and (par != "vous" or observation_officier):
+        return None
+    if observation_officier and sujet == "constitution":
+        return None
+    prive = par == "vous" and sujet != "constitution"
+    connu = (_fiche_connue(c, f, par) if observation_officier
+             else _fiche_connue(c, f) if prive else f)
     if sujet not in SUJETS or sujet not in reste_a_decouvrir(connu):
         return None
-    cle, texte = _phrase(f, sujet)
+    cle, texte = _phrase(connu, sujet)
     d = {"sujet": sujet, "cle": cle, "texte": texte, "par": par, "jour": c.jour}
+    from . import identifiants as IDS
     if sujet == "sante":
-        if par != "vous":
-            return None
-        d.update(par=nom, destinataire=chef)
+        d.update(par=nom, destinataire=c.capitaine["nom"], destinataire_id=IDS.personne(c))
+    elif observation_officier:
+        d.update(destinataire=par, destinataire_id=IDS.personne(c, par), origine="observation_officier")
+    elif prive:
+        from . import temoignages as TEM
+        d.update(destinataire=c.capitaine["nom"], destinataire_id=IDS.personne(c))
+        TEM.recevoir_document_prive(c, "confidences", nom, "entretien",
+                                   texte, nom, "entretien individuel")
     f["decouvert"].append(d)
     return texte
+
+
+def transmettre_decouvertes(c, officier):
+    """Transmettre seulement les observations déjà formées par cet officier."""
+    if officier != c.postes.get("second") or officier not in c.equipage:
+        return 0
+    from . import temoignages as TEM
+    from . import identifiants as IDS
+    capitaine = c.capitaine["nom"]
+    auteur = IDS.personne(c, officier)
+    nombre = 0
+    for nom, f in c.equipage.items():
+        connues = {(x["sujet"], x["cle"], x["texte"]) for x in decouvertes(c, f)
+                   } if "decouvert" in f else set()
+        for d in list(f.get("decouvert", ())):
+            if d.get("origine") != "observation_officier" or not auteur or d.get("destinataire_id") != auteur:
+                continue
+            cle = d["sujet"], d["cle"], d["texte"]
+            if cle in connues:
+                continue
+            f["decouvert"].append({**d, "destinataire": capitaine,
+                                    "destinataire_id": IDS.personne(c),
+                                    "origine": "rapport_officier", "jour_reception": c.jour})
+            TEM.recevoir_document_prive(c, "confidences", nom, "observation_rapportee",
+                                       f"{nom} : {d['texte']} (observé jour {d['jour']})",
+                                       officier, "entretien individuel")
+            connues.add(cle)
+            nombre += 1
+    return nombre
 
 
 def convoquer(c, nom):
@@ -306,17 +363,21 @@ def convoquer(c, nom):
     f["convoque"] = c.jour
     f["confiance"] = min(1000, f["confiance"] + 10)
     from . import service as SE
+    from . import dossiers as D
+    nombre = D.transmettre_avis(c, nom)
+    rappel = f" {nom} vous remet {nombre} appréciation(s) datée(s)." if nombre else ""
+    if nombre and (observations := transmettre_decouvertes(c, nom)):
+        rappel += f" Il vous rapporte {observations} observation(s) antérieure(s)."
     if dit := SE.confier(c, nom):
-        return dit
+        return dit + rappel
     n = _t(c, nom, "convocation", c.jour)
     chance = 25 + 40 * aptitude(c, "charisme", c.capitaine["nom"]) + f["confiance"] / 25 - 30 * ("felon" in f["traits"])
-    chef = c.capitaine["nom"]
-    sujets = reste_a_decouvrir({**f, "decouvert": [d for d in f["decouvert"] if d["sujet"] != "sante" or d.get("destinataire") == chef]})
+    sujets = reste_a_decouvrir(_fiche_connue(c, f))
     if not sujets:
-        return f"{nom} n'a plus rien à vous apprendre. Vous parlez d'autre chose."
+        return f"{nom} n'a plus rien à vous apprendre. Vous parlez d'autre chose." + rappel
     if n % 100 >= chance:
-        return f"{nom} répond poliment, et regarde la porte."
-    return f"{nom} se confie. {decouvrir(c, nom, sujets[n // 100 % len(sujets)])}"
+        return f"{nom} répond poliment, et regarde la porte." + rappel
+    return f"{nom} se confie. {decouvrir(c, nom, sujets[n // 100 % len(sujets)])}" + rappel
 
 
 # --- S'entraîner -------------------------------------------------------------------------------
@@ -409,10 +470,17 @@ def mois(c):
                 c.noter(f"{n} va mieux. On en parle peu, et tout le monde l'a vu.")
     observe = c.postes.get("second")
     if observe and c.equipage[observe]["confiance"] >= 300:
-        sujets_non_medicaux = {n: [s for s in reste_a_decouvrir(de(c, n)) if s != "sante"]
-                               for n in sorted(c.equipage) if n != observe}
-        autres = [n for n, sujets in sujets_non_medicaux.items() if sujets]
+        # En quarts actifs, le second rapporte ses observations à un entretien.
+        prive = "quarts" in c.vie
+        sujets_exclus = {"sante", "constitution"} if prive else {"sante"}
+        def a_decouvrir(n):
+            fiche = de(c, n)
+            sujets = reste_a_decouvrir(_fiche_connue(c, fiche, observe) if prive else fiche)
+            return [s for s in sujets if s not in sujets_exclus]
+        autres = {n: sujets for n in sorted(c.equipage) if n != observe
+                  and (sujets := a_decouvrir(n))}
         if autres:
-            n = autres[_t(c, observe, "observe", c.jour) % len(autres)]
-            sujets = sujets_non_medicaux[n]
-            decouvrir(c, n, sujets[_t(c, n, "observe", c.jour) % len(sujets)], observe)
+            n = tuple(autres)[_t(c, observe, "observe", c.jour) % len(autres)]
+            sujets = autres[n]
+            decouvrir(c, n, sujets[_t(c, n, "observe", c.jour) % len(sujets)], observe,
+                     observation_officier=prive)

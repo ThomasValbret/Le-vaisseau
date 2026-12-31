@@ -350,9 +350,43 @@ def obtenir(c, modele):
     return n, monnaie
 
 
+def coque_bord(c):
+    """Référence du bâtiment actuellement occupé, sans création à la lecture."""
+    return c.vie.get("coque_bord")
+
+
+def _nouvelle_reference_coque(c):
+    """Identité d'une coque du parc de carrière, dans l'espace d'identifiants commun.
+
+    Ce n'est ni son modèle ni le nom que l'équipage emporte avec lui.
+    Les coques externes du monde restent sous leur fournisseur existant.
+    """
+    from . import identifiants as IDS
+    return IDS.allouer(c.societe, "coque-bord-", "numero_coque_bord")
+
+
+def assurer_coque(c):
+    """À un acte physique ou de flotte, jamais à l'ouverture d'un panneau.
+
+    Sur une sauvegarde héritée, identifier la coque à partir de maintenant ;
+    ne pas réattribuer rétroactivement les observations sans référence.
+    """
+    ident = coque_bord(c)
+    if ident is None:
+        ident = c.vie["coque_bord"] = _nouvelle_reference_coque(c)
+    return ident
+
+
 def ranger(c, modele, v, propriete):
-    """Un vaisseau attend à quai, ici."""
-    c.quais.append({"modele": modele, "lieu": c.lieu, "propriete": propriete, "installees": None, "vaisseau": v.exporter()})
+    """Un vaisseau nouvellement acquis attend à quai, ici."""
+    assurer_coque(c)
+    from . import identifiants as IDS
+    v = v.copie()
+    for _, tuile in v.tuiles():
+        tuile.pop("composant_id", None)
+    IDS.assurer_composants(c, v)
+    c.quais.append({"modele": modele, "lieu": c.lieu, "propriete": propriete, "installees": None,
+                    "coque_bord": _nouvelle_reference_coque(c), "vaisseau": v.exporter(avec_echeances=True)})
 
 
 def nom(modele):
@@ -377,20 +411,29 @@ def embarquer(c, modele):
     if gene:
         raise Interdit("Ce vaisseau ne peut pas encore vous porter :\n- " + "\n- ".join(gene) + (f"\nPour le remettre en état : restaurer {modele}" if abime(c.quais[i]) else ""))
     q = c.quais.pop(i)
+    ancienne_coque = assurer_coque(c)
+    nouvelle_coque = q.get("coque_bord") or _nouvelle_reference_coque(c)
     rendu = c.propriete == "attribue"
     if not rendu:
-        c.quais.append({"modele": c.modele, "lieu": c.lieu, "propriete": c.propriete, "installees": sorted(c.bord.installees), "vaisseau": c.vaisseau.exporter(avec_echeances=True)})
+        c.quais.append({"modele": c.modele, "lieu": c.lieu, "propriete": c.propriete,
+                        "coque_bord": ancienne_coque, "installees": sorted(c.bord.installees),
+                        "vaisseau": c.vaisseau.exporter(avec_echeances=True)})
     ancien = c.modele
     # Un reçu garde son histoire, mais ses coordonnées ne décrivent pas la
     # nouvelle coque. Ne pas importer les observations de l'ancien bord.
     rapports = c.vie.get("rapports_bord")
     if rapports:
+        from . import temoignages as TEM
+        TEM.conserver_cache_bord(c)
         c.vie.setdefault("archives_rapports_bord", []).append(
-            {"modele": ancien, "jour": c.jour, "rapports": rapports})
+            {"modele": ancien, "coque_bord": ancienne_coque, "jour": c.jour, "rapports": rapports})
     for cle in ("vues", "piles_vues", "capitaine_vues", "observations_bord", "rapports_bord", "mesures_bord", "inventaire_vu"):
         c.vie.pop(cle, None)
     c.vie["generation_coque"] = c.vie.get("generation_coque", 0) + 1
     c.vaisseau, c.modele, c.propriete = Vaisseau.importer(q["vaisseau"]), q["modele"], q["propriete"]
+    from . import identifiants as IDS
+    IDS.assurer_composants(c, c.vaisseau)
+    c.vie["coque_bord"] = nouvelle_coque
     # Logiciels et formations suivent l'équipage ; pièces et circuits restent dans la coque.
     suivent = {k for k in c.bord.installees if TECHNOS[k].installation in ("logiciel", "equipage", "monde")}
     c.bord.installees = suivent | (set(q["installees"]) if q["installees"] is not None else S.installees_au_depart(c.graine))
