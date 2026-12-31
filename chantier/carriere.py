@@ -1783,6 +1783,10 @@ class Carriere:
             B3.ouvrir(p, d["bord3d"])
         elif "quarts" in p.vie:
             B3.ouvrir(p)
+        elif ("solaire" not in p.vie and "activite_spatiale" not in d
+              and p.mission is None and p.lieu in C.LIEUX):
+            # L'ancien terminal plaçait au port indiqué les carrières hors trajet.
+            B3.placer_solaire(p)
         ANC.remettre_en_place(p)
         from . import registre_spatial as RS
         RS.projectiles(p)  # une seule collection, y compris les anciennes sauvegardes

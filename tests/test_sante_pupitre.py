@@ -55,6 +55,18 @@ class Pupitre(unittest.TestCase):
                 self.assertEqual(OB.nombre(reprise, "antalgiques"), 1)
                 self.assertEqual(reprise.credits, carriere.credits - OB.PRIX["antalgiques"])
 
+    def test_terminal_achete_apres_reprise_ancienne_sans_ancrage(self):
+        ancien_vaisseau(self)
+        sauvegarde = Carriere("parole").exporter()
+        sauvegarde["vie"].pop("solaire")
+        reprise = Carriere.importer(sauvegarde)
+
+        _, texte, _ = executer(reprise, "pharmacie antalgiques 1")
+
+        self.assertIn("1 unité", texte)
+        self.assertEqual(OB.nombre(reprise, "antalgiques"), 1)
+        self.assertIsNone(getattr(reprise, "bord3d", None))
+
     def test_achat_refuse_en_vol_avec_ou_sans_contrat(self):
         jeu = Jeu(graine="parole")
         self.assertIsNone(jeu.agir({"type": "ligne", "ligne": "partir"})["refus"])
