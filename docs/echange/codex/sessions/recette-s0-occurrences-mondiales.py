@@ -2,8 +2,10 @@
 
 import json
 
+from chantier import cameras as CAM
 from chantier import demandes as DE
 from chantier import evenements as CE
+from chantier import horloge as H
 from chantier import travaux as T
 from chantier.carriere import Carriere
 from chantier.histoire import fait as lire_fait
@@ -12,6 +14,7 @@ from societe import enjeux as J
 from societe import evenements as E
 from societe import habitats as B
 from societe import reseau as R
+from vaisseau.jeu import Jeu
 
 
 def occurrence_reutilisee():
@@ -189,29 +192,29 @@ def fait_commun_deux_situations():
           "situations distinctes après reprise, aucune nouvelle reçue au bord")
 
 
+def ouvrir_controverse(c, numero):
+    societe, monde = c.societe, c.monde
+    habitat = habitat_martien(societe)
+    premier = numero * 6
+    sources = sorted(societe["orgs"])[premier:premier + 6]
+    texte = f"Sinistre du témoin de controverses {numero}."
+    fait = B.fait(societe, monde, "catastrophe", "Mars", texte, habitat=habitat)
+    nouvelle = R._publier(societe, monde, texte, sources[:3], fait["id"], "catastrophe", lieu="Mars")
+    for source in sources[3:]:
+        R._recevoir(societe, monde, nouvelle, source, 80, R.NIEE, sources[0])
+    return f"versions|{fait['id']}", fait, nouvelle
+
+
 def limite_des_controverses():
     c = Carriere("parole")
     societe, monde = c.societe, c.monde
     mois = monde["mois"]
-    habitat = habitat_martien(societe)
-    sources = sorted(societe["orgs"])[:18]
-
-    def ouvrir(numero):
-        texte = f"Sinistre du témoin de controverses {numero}."
-        fait = B.fait(societe, monde, "catastrophe", "Mars", texte, habitat=habitat)
-        exactes = sources[numero * 6:numero * 6 + 3]
-        deformations = sources[numero * 6 + 3:numero * 6 + 6]
-        nouvelle = R._publier(societe, monde, texte, exactes, fait["id"], "catastrophe", lieu="Mars")
-        for source in deformations:
-            R._recevoir(societe, monde, nouvelle, source, 80, R.NIEE, exactes[0])
-        return f"versions|{fait['id']}", fait, nouvelle
-
-    cle, fait, nouvelle = ouvrir(0)
+    cle, fait, nouvelle = ouvrir_controverse(c, 0)
     cours = {e["id"]: e for e in E.en_cours(societe, monde, "Mars")}
     originale = cours[cle]
     echeance = {"depuis": mois, "limite": mois + 2}
     societe["enjeux"]["attendues"][cle] = echeance
-    deuxieme, _, _ = ouvrir(1)
+    deuxieme, _, _ = ouvrir_controverse(c, 1)
 
     temoin = Carriere.importer(json.loads(json.dumps(c.exporter())))
     cours = {e["id"]: e for e in E.en_cours(temoin.societe, temoin.monde, "Mars")}
@@ -221,7 +224,7 @@ def limite_des_controverses():
     assert R.vu_du_bord(temoin.societe, temoin.monde, fait) is None
     assert E.resoudre(temoin.societe, temoin.monde, cle, "enqueter", True)
 
-    troisieme, _, _ = ouvrir(2)
+    troisieme, _, _ = ouvrir_controverse(c, 2)
     c = Carriere.importer(json.loads(json.dumps(c.exporter())))
     societe, monde = c.societe, c.monde
     cours = {e["id"]: e for e in E.en_cours(societe, monde, "Mars")}
@@ -236,6 +239,31 @@ def limite_des_controverses():
           "échéance conservée après reprise avec deux controverses, retirée avec trois")
 
 
+def projection_des_controverses():
+    texte = "Deux récits circulent"
+    for nombre in (2, 3):
+        c = Carriere("parole")
+        faits = [ouvrir_controverse(c, numero)[1] for numero in range(nombre)]
+        c = Carriere.importer(json.loads(json.dumps(c.exporter())))
+        jeu = Jeu(carriere=c)
+        instant = H.instant(c)
+        journal = CAM.journal_recu(c)
+        assert not any(texte in notice["texte"] for notice in journal)
+        assert all(R.vu_du_bord(c.societe, c.monde, fait) is None for fait in faits)
+
+        resultat = jeu.agir({"type": "ligne", "ligne": "evenements Mars"})
+        assert resultat["refus"] is None and H.instant(c) == instant
+        assert all(R.vu_du_bord(c.societe, c.monde, fait) is None for fait in faits)
+        ids = {fait["id"] for fait in faits}
+        assert all(R.BORD not in n["recues"] for n in c.societe["nouvelles"] if n["fait"] in ids)
+        assert sum(ligne.count(texte) for ligne in resultat["console"]) == 2
+        nouvelles_notices = CAM.journal_recu(c)[len(journal):]
+        assert sum(notice["texte"].count(texte) for notice in nouvelles_notices) == 2
+        assert any(notice["source"] == "Échange avec le commandement" and texte in notice["texte"]
+                   for notice in nouvelles_notices)
+        print("OW-012 projection", nombre, "controverses, 2 exposées et journalisées, 0 reçue, date", instant)
+
+
 if __name__ == "__main__":
     occurrence_reutilisee()
     situation_continue()
@@ -245,3 +273,4 @@ if __name__ == "__main__":
     references_des_anciens_contrats()
     fait_commun_deux_situations()
     limite_des_controverses()
+    projection_des_controverses()
