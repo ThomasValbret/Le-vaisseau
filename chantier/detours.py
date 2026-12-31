@@ -221,6 +221,10 @@ def port_amarrage(c):
     if solaire.get("integre") is False and not solaire.get("vol_solaire") and not voyage:
         if solaire.get("lieu") == c.lieu and "position" in solaire and "vitesse" in solaire:
             return c.lieu
+    # Dans l'ancien terminal, le lieu enregistré est le port tant que la carrière est hors trajet.
+    if ("solaire" not in c.vie and "quarts" not in c.vie and c.mission is None
+            and getattr(c, "bord3d", None) is None and getattr(c, "activite_spatiale", None) is None):
+        return c.lieu
     return None
 
 

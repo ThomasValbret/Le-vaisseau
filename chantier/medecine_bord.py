@@ -534,7 +534,7 @@ def vue_bord(c):
     d["statut"] = "inconnu"
     if d["source"]:
         d["statut"] = "rapporté" if d.get("jour") == c.jour and TEM.du_bord(c, d) else "périmé"
-    d["achat"] = OB.pharmacie_locale(c)
+    d["achat"] = OB.source_pharmacie(c) is not None
     d["offre"] = [{"id": k, "nom": OB.fiche(k).nom, "prix": OB.PRIX[k]}
                   for k in FAMILLES_PHARMACIE if k in OB.PRIX and k != "medicaments"] if d["achat"] else []
     return d

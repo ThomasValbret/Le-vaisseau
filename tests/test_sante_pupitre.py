@@ -2,6 +2,7 @@ import unittest
 from copy import deepcopy
 from chantier import medecine_bord as MB
 from chantier import objets_bord as OB
+from chantier import communications as CO, detours as DT, identifiants as IDS, temoignages as TEM
 from chantier.carriere import Carriere
 from chantier.interface import executer
 from vaisseau.jeu import Jeu
@@ -54,17 +55,49 @@ class Pupitre(unittest.TestCase):
                 self.assertIn("1 unité", texte)
                 self.assertEqual(OB.nombre(reprise, "antalgiques"), 1)
                 self.assertEqual(reprise.credits, carriere.credits - OB.PRIX["antalgiques"])
+                recu, = TEM.documents(reprise, "pharmacie", IDS.personne(reprise))
+                self.assertEqual(recu["donnees"]["nombre"], 1)
+                site = f"{recu['donnees']['source']}@{reprise.lieu}"
+                self.assertIn(site, reprise.societe["vendeurs"]["médicaments"])
+
+    def test_commande_debite_et_trace_la_reserve_regionale(self):
+        ancien_vaisseau(self)
+        carriere = Carriere("parole")
+        carriere.allegeance["statut"] = "libre"
+        carriere.societe["vendeurs"]["médicaments"] = {}
+        stock = carriere.societe["stocks"][carriere.lieu]
+        objet = "lait_infantile"
+        masse = OB.fiche(objet).masse
+        points = masse / (1000 * CO.TONNES_PAR_POINT_STOCK)
+        stock["médicaments"] = 1.5 * points
+        credits = carriere.credits
+
+        _, premiere, _ = executer(carriere, f"pharmacie {objet} 2")
+        _, seconde, _ = executer(carriere, f"pharmacie {objet} 1")
+
+        self.assertIn("1 unité", premiere)
+        self.assertIn("0 unité", seconde)
+        self.assertEqual(OB.nombre(carriere, objet), 1)
+        self.assertAlmostEqual(stock["médicaments"], 0.5 * points, places=12)
+        self.assertEqual(carriere.credits, credits - OB.PRIX[objet])
+        recu, = TEM.documents(carriere, "pharmacie", IDS.personne(carriere))
+        self.assertEqual(recu["donnees"]["source"], carriere.lieu)
+        self.assertEqual(recu["donnees"]["masse_kg"], masse)
+        self.assertEqual(recu["donnees"]["credits"], OB.PRIX[objet])
 
     def test_terminal_achete_apres_reprise_ancienne_sans_ancrage(self):
         ancien_vaisseau(self)
         sauvegarde = Carriere("parole").exporter()
         sauvegarde["vie"].pop("solaire")
         reprise = Carriere.importer(sauvegarde)
+        self.assertEqual(reprise.exporter(), sauvegarde)
+        self.assertNotIn("solaire", reprise.vie)
 
         _, texte, _ = executer(reprise, "pharmacie antalgiques 1")
 
         self.assertIn("1 unité", texte)
         self.assertEqual(OB.nombre(reprise, "antalgiques"), 1)
+        self.assertEqual(DT.port_amarrage(reprise), reprise.lieu)
         self.assertIsNone(getattr(reprise, "bord3d", None))
 
     def test_achat_refuse_en_vol_avec_ou_sans_contrat(self):

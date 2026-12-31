@@ -37,6 +37,7 @@ from . import travaux as T
 from .vaisseau import Interdit
 
 PRIX = {"eau": 8, "azote": 12, "métaux": 15, "carburant": 18, "vivres": 20, "pièces": 60, "médicaments": 150}  # crédits par tonne, au cours 100
+TONNES_PAR_POINT_STOCK = 25
 PAR_SOUTE, SANS_SOUTE = 8, 4     # tonnes de marchandises
 QUANTITES = (5, 20, 50)
 MARGE = 0.12                     # ce que garde le marchand, avant négociation
@@ -316,7 +317,7 @@ def _bouger(c, lieu, q, n):
     """Cent tonnes ne nourrissent pas une planète, mais un port les remarque."""
     stock = c.societe["stocks"].get(lieu, {})
     if q in stock:
-        stock[q] = F._borne(stock[q] + n / 25)
+        stock[q] = F._borne(stock[q] + n / TONNES_PAR_POINT_STOCK)
 
 
 def _interdite(c, lieu, q):
