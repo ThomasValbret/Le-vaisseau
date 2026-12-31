@@ -29,12 +29,7 @@ def membre(c, identifiant):
                  if fiche.get("personne_id") == identifiant), None)
 
 
-def assurer_composant(c, tuile):
+def assurer_composant(societe, tuile):
     if "composant_id" not in tuile:
-        tuile["composant_id"] = allouer(c.societe, "composant-", "numero_composant")
+        tuile["composant_id"] = allouer(societe, "composant-", "numero_composant")
     return tuile["composant_id"]
-
-
-def assurer_composants(c, vaisseau):
-    for _, tuile in sorted(vaisseau.tuiles(), key=lambda element: (element[0], element[1]["type"])):
-        assurer_composant(c, tuile)

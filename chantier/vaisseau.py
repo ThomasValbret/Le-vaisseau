@@ -9,6 +9,7 @@ from math import sqrt
 from objets import configurations as CF
 
 from . import contenu as C
+from . import identifiants as IDS
 from . import pieces as PI
 
 SEUIL_MARCHE = 300  # sous cet état, une tuile ne remplit plus son rôle
@@ -100,6 +101,7 @@ class Vaisseau:
         self.echeances_armes = {}  # tubes intégrés et batteries de cette coque
         self.ecran_leurres = None  # dernier largage agrégé, voir contre_mesures.py
         self.cases = cases  # {(x, y) ou (x, y, z): {"structure": tuile|None, "equipement": tuile|None}}
+        self._societe_composants = None
         self.etages, self.axe = 1, list(COUCHE)  # étages permis, et sens de la poussée
         self.debattement = 1.0  # tuyères : 0 fixes, 1 comme sur leur fiche, 2 très orientables
         self.tambours = []  # [{"etages": [z, z], "axe", "rayon", "tours_minute", "g"}], voir pesanteur.py
@@ -196,10 +198,19 @@ class Vaisseau:
         return C.MATERIAUX[materiau][champ] * (1 + self.effets.get(f"{materiau}.{champ}", 0) / 100)
 
     # --- Modifications ------------------------------------------------------
+    def rattacher_composants(self, societe):
+        """Les poses d'un bâtiment de carrière utilisent le compteur du monde."""
+        self._societe_composants = societe
+        for _, tuile in sorted(self.tuiles(), key=lambda element: (element[0], element[1]["type"])):
+            IDS.assurer_composant(societe, tuile)
+
     def placer(self, c, type_, materiau, config="fixe", face="sol"):
         case = self.cases.setdefault(c, {"structure": None, "equipement": None})
-        case[C.TUILES[type_]["couche"]] = {"type": type_, "materiau": materiau, "etat": 1000,
-                                           **({"config": config} if config != "fixe" else {}), **({"face": face} if face != "sol" else {})}
+        tuile = {"type": type_, "materiau": materiau, "etat": 1000,
+                 **({"config": config} if config != "fixe" else {}), **({"face": face} if face != "sol" else {})}
+        if self._societe_composants is not None:
+            IDS.assurer_composant(self._societe_composants, tuile)
+        case[C.TUILES[type_]["couche"]] = tuile
 
     def verifier_pose(self, c, type_, materiau):
         """Lève Interdit si la géométrie ou le matériau ne conviennent pas."""

@@ -500,7 +500,7 @@ def _verifier(c, nom, ordre, plan):
         elif quoi != "reparer":
             if raison := IV.refus(c, nom, quoi, case):
                 raise Interdit(raison)
-            o["composant_id"] = IDS.assurer_composant(c, c.vaisseau.cases[case]["equipement"])
+            o["composant_id"] = IDS.assurer_composant(c.societe, c.vaisseau.cases[case]["equipement"])
         else:
             t = c.vaisseau.dessus(case)
             if not t:

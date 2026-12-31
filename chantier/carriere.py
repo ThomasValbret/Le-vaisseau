@@ -114,7 +114,7 @@ class Carriere:
         self.societe["numero_coque_bord"] = 0
         for fiche in (self.capitaine, *self.equipage.values()):
             IDS.assurer_personne(self, fiche)
-        IDS.assurer_composants(self, self.vaisseau)
+        self.vaisseau.rattacher_composants(self.societe)
         FA.etat(self)
         self.postes = dict(C.POSTES_DEPART)   # poste d'officier -> nom
         self.recrues = 0                      # engagées pendant cette escale
@@ -688,9 +688,6 @@ class Carriere:
                 F.restaurees(self, t)
             return
         ancienne = self._appliquer(self.vaisseau, t)
-        if t["action"] == "poser":
-            case = de_tuile(t)
-            IDS.assurer_composant(self, self.vaisseau.cases[case][C.TUILES[t["type"]]["couche"]])
         if self.bord and {t.get("type"), (ancienne or {}).get("type")} & set(PCD.MM.PROCEDES):   # un moteur plus gros, ou plus petit, ne vaut plus la même chose par pièce
             self._actualiser()
         if self.bord and getattr(self, "bord3d", None) is not None:
@@ -1719,7 +1716,7 @@ class Carriere:
         for fiche in (p.capitaine, *(p.equipage[n] for n in sorted(p.equipage)),
                       *(p.perso["absents"][n]["fiche"] for n in sorted(p.perso["absents"]))):
             IDS.assurer_personne(p, fiche)
-        IDS.assurer_composants(p, p.vaisseau)
+        p.vaisseau.rattacher_composants(p.societe)
         if destinataire_ancien:
             from . import temoignages as TEM
             TEM.reprendre_destinataire(p)
