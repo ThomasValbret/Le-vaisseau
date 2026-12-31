@@ -124,7 +124,7 @@ def _bord(c, dans):
 
 
 # --- Les autres --------------------------------------------------------------------------
-def _vu(c, n, quand, nous, oeil, radar=0.0, suivi=None):
+def _vu(c, n, quand, nous, oeil, radar=0.0, suivi=None, *, identification=None):
     """Relèvement à portée, identification acquise et déclaration publique."""
     s = c.societe
     vrai = situer(c, n, quand)
@@ -135,7 +135,7 @@ def _vu(c, n, quand, nous, oeil, radar=0.0, suivi=None):
     if n["genre"] in N.DISCRETS:
         if not capteurs:
             return None
-        note = ID.identification(c, n)
+        note = identification(c, n) if identification else None
         genre = note["genre"] if note else "inconnu"
         loin, va = dist(vrai, nous), [(b - a) * 100 for a, b in zip(vrai, situer(c, n, quand + 0.01 / H.MOIS))]
         return {"id": n["id"], "nom": note["nom"] if note else ID.echo(n["id"]), "genre": genre,
@@ -168,7 +168,8 @@ def carte(c, dans=0):
     nous = bord["x"], bord["y"], bord["z"]
     p = c.vie.get("poursuite")
     suivi = p["navire"] if p and p["vu"] else None
-    vus = [_vu(c, n, quand, nous, oeil, radar, suivi) for n in TR.en_route(s, c.monde, quand)]
+    vus = [_vu(c, n, quand, nous, oeil, radar, suivi, identification=ID.identification)
+           for n in TR.en_route(s, c.monde, quand)]
     return {
         "date": f"{int(quand % 1 * H.MOIS + 1e-6) + 1} {H.date(int(quand))}", "jour": c.jour + dans,
         "astres": [{"id": k, "nom": x.nom, "genre": x.genre, "region": x.region, "rayon": x.rayon, **_xyz(places[k]), "parent": R.parent(k), "orbite": R.orbite(x), "sonde": bool(s["astres"][k]["annonce"]), "gisements": dict(s["astres"][k]["annonce"])} for k, x in corps.items()],
