@@ -71,7 +71,7 @@ def partir(c):
              "avec": Q.AVEC_NOUS, "coque": q["id"]}
         q["lieu"], q["depuis"] = None, int(mois)
         s["navires"].append(n)
-        ID.apprendre(c, n)
+        ID.apprendre(c, n, canal="radio", fondement="présentation au départ du convoi", source=q["nom"])
     _dater(c)
     if ceux:
         c.noter("Font route avec nous : " + ", ".join(dire(c, q) for q in ceux) + ".")

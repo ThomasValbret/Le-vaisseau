@@ -10,6 +10,9 @@ from .vaisseau import SEUIL_MARCHE, Interdit, ecart
 
 FICHE = PI.objet("combinaison")
 AUTONOMIE = FICHE.propre["autonomie"] * 60    # minutes
+# Choix de modèle du scaphandre : 30 kPa d’O2, proche d’une tenue EVA basse pression.
+# L’autonomie et la recharge restent régies par la fiche existante.
+PRESSION_INTERNE_PA = 30000.
 RECHARGE = FICHE.propre["recharge"] * 60      # minutes pour la remplir
 OXYGENE = FICHE.contenance["oxygene"]         # kg
 VITE = 6        # cases : on n'a que quelques secondes quand la pièce se vide

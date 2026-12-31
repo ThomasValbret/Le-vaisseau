@@ -23,6 +23,7 @@ from . import contenu as C
 from . import entorses as ENT
 from . import fautes as F
 from . import histoire as H
+from . import temoignages as TEM
 from . import travaux as T
 from .vaisseau import Interdit
 
@@ -509,9 +510,16 @@ def proposer(c, id_, graine=None):
         n = _somme(c, x, y["prix"]) if y.get("prix") else 0
         choix.append({**y, "texte": _dire_mots(c, y["texte"], x, mots), "suite": _dire_mots(c, y["suite"], x, mots), "somme": n, "cout": _somme(c, x, y["cout"]) if y.get("cout") else 0})
     o = {"id": F.numero(c), "modele": id_, "titre": t["titre"], "texte": _dire_mots(c, t["texte"], x, mots), "choix": choix, "roles": x, "jour": c.jour, "fin": c.jour + DUREE, "mission": bool(c.mission)}
-    F.etat(c)["occasions"].append(json_simple(o))
+    o = json_simple(o)
+    F.etat(c)["occasions"].append(o)
     F.etat(c)["vues"][id_] = c.jour
-    return F.etat(c)["occasions"][-1]
+    # Une proposition existante est une occasion, pas un acte commis.
+    TEM.fait(c, "occasions", o["id"], "proposition",
+             {"modele": id_, "titre": o["titre"], "texte": o["texte"],
+              "roles": o["roles"], "capitaine": c.capitaine["nom"], "fin": o["fin"],
+              "offres": [{"choix": y["texte"], "somme": y["somme"], "cout": y["cout"]}
+                         for y in o["choix"]]})
+    return o
 
 
 def json_simple(o):
@@ -574,8 +582,16 @@ def saisir(c, id_, choix):
     y = o["choix"][int(choix) - 1]
     if _refus(c, y):
         raise Interdit(f"Impossible : {_refus(c, y)}.")
+    # La décision et les mobiles proposés précèdent ses effets réels.
+    TEM.fait(c, "occasions", o["id"], "decision",
+             {"acteur": c.capitaine["nom"], "modele": o["modele"],
+              "choix": y["texte"], "roles": o["roles"],
+              "somme_proposee": y["somme"], "cout_propose": y["cout"]})
     e["occasions"] = [z for z in e["occasions"] if z is not o]
     suites = _appliquer(c, o, y)
+    TEM.recevoir_document_prive(c, "occasions", o["id"], "reponse",
+                               f"{o['titre']} : {y['texte']}. {y['suite']}",
+                               "Interlocuteur de l'occasion", "occasion traitée")
     c.noter(f"{o['titre']} : {y['texte'][0].lower() + y['texte'][1:]}.")
     return {"reponse": y["suite"], "suites": suites}
 
@@ -598,7 +614,8 @@ def _appliquer(c, o, y):
     if "faute" in y:
         sorte, gravite, fait, preuve = y["faute"]
         poids = s["orgs"][lese]["influence"] if lese else 30
-        F.commettre(c, sorte, gravite + (poids - 40) / 8, fait, envers=lese, complice=acheteur, preuve=preuve)  # on pardonne moins à qui trompe un puissant
+        f = F.commettre(c, sorte, gravite + (poids - 40) / 8, fait, envers=lese, complice=acheteur, preuve=preuve)  # on pardonne moins à qui trompe un puissant
+        TEM.fait(c, "occasions", o["id"], "faute_commise", {"faute": f["id"]})
         if acheteur and y.get("force"):
             T.lier(c, acheteur, 4)
     if y.get("denonce"):
@@ -639,6 +656,10 @@ def _achat(c, x, y, acheteur):
     if y.get("fin_rente"):
         rentes.pop(acheteur, None)
     if y.get("efface_rente"):
+        for f in e["fautes"]:
+            if f["complice"] == acheteur and f["sorte"] == "corruption" and f["sue"] is None:
+                TEM.reprendre_faute(c, f)
+                TEM.archiver_faute(c, f, "retrait_du_dossier_actif")
         e["fautes"] = [f for f in e["fautes"] if not (f["complice"] == acheteur and f["sorte"] == "corruption" and f["sue"] is None)]
     if y.get("pavillon"):
         camp = next((f for f, o in c.societe["pouvoir"].items() if o == acheteur), None)
@@ -657,7 +678,9 @@ def rentes(c):
         c.encaisser(d["solde"])
         for f in F.etat(c)["fautes"]:
             if f["complice"] == o and f["sorte"] == "corruption" and f["sue"] is None:
+                TEM.reprendre_faute(c, f)
                 f["preuve"], f["gravite"] = min(100, f["preuve"] + 1), min(75, f["gravite"] + 1)
+                TEM.archiver_faute(c, f, "versement_rente")
     return r
 
 

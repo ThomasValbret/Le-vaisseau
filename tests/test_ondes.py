@@ -87,7 +87,8 @@ class Ondes(unittest.TestCase):
     def test_une_vieille_reponse_deja_appliquee_ne_l_est_pas_deux_fois(self):
         j, _ = ouvert()
         service = j.c.service
-        j.c.vie["radio"] = [{"nom": "Mars", "dit": "x", "reponse": "Reçu.", "suites": [], "arrive": 0, "lue": False}]
+        j.c.vie["radio"] = [{"nom": "Mars", "dit": "x", "reponse": "Reçu.", "suites": [], "arrive": 0, "lue": False,
+                             "capitaine_id": j.c.capitaine["personne_id"]}]
         e = j.agir({"type": "temps", "n": 1})
         self.assertEqual(sum(v["type"] == "radio" for v in e["evenements"]), 1)
         self.assertEqual(j.c.service, service)

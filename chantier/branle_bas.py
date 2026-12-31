@@ -203,12 +203,13 @@ def cases_pupitre(plan, k):
 def occupants(c, plan=None):
     """Opérateurs effectivement disponibles à leur pupitre, non les personnes en route."""
     from . import quarts as Q
+    from . import operateurs as OP
     plan = plan or Q.Plan(c)
     gens = c.vie["quarts"]["gens"]
     r = {}
     for nom, (k, _, _) in affectations(c).items():
         g = gens.get(nom)
-        if not k or not g or g.get("soin") or INF.malade(c, nom):
+        if not k or not g or g.get("soin") or INF.malade(c, nom) or not OP.capacite(c, nom):
             continue
         o = g.get("ordre") or {}
         if tuple(g["case"]) not in cases_pupitre(plan, k):
@@ -219,7 +220,7 @@ def occupants(c, plan=None):
         n = rel["entrant"]
         g = gens.get(n, {})
         o = g.get("ordre") or {}
-        if g and n in c.equipage and not g.get("soin") and not INF.malade(c, n) and o.get("pupitre") == k and o.get("arrive") and tuple(g["case"]) in cases_pupitre(plan, k):
+        if g and n in c.equipage and not g.get("soin") and not INF.malade(c, n) and OP.capacite(c, n) and o.get("pupitre") == k and o.get("arrive") and tuple(g["case"]) in cases_pupitre(plan, k):
             r[k] = n
     return r
 
@@ -248,8 +249,11 @@ def intervention(c, nom, o):
     metier = c.equipage[nom].get("specialite")
     quoi = o.get("quoi")
     if quoi == "soigner":
+        from . import aptitudes as AP, familles as FAM
         cible = o.get("cible")
-        return (poste == "infirmerie" or metier == "medecine" or c.postes.get("medecin") == nom) and cible in c.vie["quarts"]["gens"] and cible != nom and INF.malade(c, cible)
+        return (poste == "infirmerie" or metier == "medecine" or c.postes.get("medecin") == nom) and (
+            cible in c.vie["quarts"]["gens"] and cible != nom and AP.facteur(c, nom, "soigner") > 0
+            and (INF.besoin_soin(c, cible) or AP.urgent(c, cible) or FAM.travail(c, cible)))
     if quoi == "porter":
         cible = o.get("cible")
         return poste in ("avaries", "infirmerie", "sas") and cible in c.vie["quarts"]["gens"] and cible != nom and INF.malade(c, cible)

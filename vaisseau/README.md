@@ -4,7 +4,7 @@ La carrière de La Parole débute avec la mission Première parole. Le navigateu
 
 ## Lancer
 
-Il faut Python 3.11 ou plus récent, et rien d'autre. Depuis la racine du dépôt :
+Utilisez Python 3.12 et installez `requirements-desktop.txt` pour les clients Qt. Depuis la racine du dépôt :
 
 ```sh
 python3 -m vaisseau              # accueil de la carrière
@@ -12,6 +12,7 @@ python3 -m vaisseau --graine 2   # graine reproductible de carrière
 python3 -m vaisseau --jouer partie.json   # joue la carrière à bord, en tuiles
 python3 -m vaisseau --desktop             # vue 3D de la même carrière
 python3 -m vaisseau.desktop               # client Qt 2D de la même carrière
+python3 -m chantier partie.json           # client clavier de la même carrière
 python3 -m vaisseau --plan       # visite La Parole, le vaisseau en tuiles
 python3 -m vaisseau --combat     # exercice de combat dans le terminal
 ```
@@ -135,9 +136,9 @@ Les abordages et les assauts se jouent sur le plan, avec un brouillard : vous do
 
 Survolez une tuile pour lire son matériau et son état. Cliquez sur un compartiment pour le cadrer. La liste d'équipage se filtre par nom, grade, spécialité ou poste. Cette page montre le vaisseau, elle ne permet pas encore de le construire.
 
-## Jouer un quart dans le terminal
+## Banc historique de Cérès
 
-Les règles sont les mêmes que dans la page.
+Lancez `python3 -m vaisseau.texte` pour cet exercice borné. Sa page historique peut aussi servir de banc dans les essais du serveur. Pour jouer la carrière au clavier, lancez `python3 -m chantier` et tapez `temps SECONDES` pour avancer l’horloge commune.
 
 1. Lisez l'écran. `->` indique la valeur prévue à la fin du quart avec vos ordres actuels.
 2. Donnez vos ordres. Chaque ordre affiche aussitôt son effet : `1 reparer vie`.
@@ -157,7 +158,7 @@ Les règles sont les mêmes que dans la page.
 
 Raccourcis : `r`, `t`, `v`, `c`, `s`, `d` (dormir). Exemple : `1 r vie p`. Les accents sont facultatifs. Les ordres restent d'un quart à l'autre, sauf la pièce de rechange. Il n'y a pas de sauvegarde.
 
-## Gagner ou perdre
+## Issues du banc historique
 
 - **Arrivée** : le freinage est terminé avant la fin du quart 10.
 - **Dérive** : le quart 10 s'achève trop tôt, Cérès est manquée.
@@ -178,9 +179,9 @@ L'épilogue révèle si le message était vrai. Il rejoue aussi vos mêmes ordre
 
 ## Le combat
 
-Les combats sont rares, et la plupart des vaisseaux de guerre n'ont personne à bord. Tout se lit dans des tableaux et se joue par pas de deux minutes. Depuis la page et `--combat`, c'est un **exercice** : il part de l'état réel du vaisseau, mais sur une copie, et ne change pas la partie.
+Les combats sont rares, et la plupart des vaisseaux de guerre n'ont personne à bord. Le banc historique et `--combat` proposent un exercice sur une copie, avec des tableaux et des pas de deux minutes.
 
-**En carrière, c'est pour de vrai.** `python3 -m chantier` peut ouvrir un combat pendant un trajet, dans le terminal. C'est rare : jamais au premier voyage, puis environ 2 % des départs, davantage si les factions se haïssent. Il en reste des traces : tuiles et coque abîmées, brèches, blessés au repos, morts, drones à remplacer, crédits pris si vous vous rendez. Un vaisseau désemparé dérive vingt jours avant d'être remorqué. Vos capteurs et votre IA viennent alors de vos technologies : au départ, optique ancienne et aucune IA.
+En carrière, le terminal, le navigateur et les clients Qt utilisent le même contrôleur. `temps SECONDES` peut atteindre une rencontre dans le terminal. `tactique` affiche les informations accessibles et `sauver FICHIER` conserve le calcul spatial et sa suite lorsqu’ils sont sérialisables. Les conséquences et les décisions de mission restent dans la carrière.
 
 **Trois missions du port se règlent en combat**, dès qu'on y retient un choix marqué `[combat]`. L'issue décide de la paie, de la confiance du client et de l'action d'éclat ; les dégâts restent.
 
@@ -263,7 +264,8 @@ Trois choses à savoir. L'adversaire arrête trois ou quatre missiles par salve 
 
 - `scenario.py` : équipage, liens, pannes, messages et réglages. C'est ici qu'on ajoute du contenu.
 - `moteur.py` : les règles, sans affichage.
-- `interface.py` : l'écran et les commandes du terminal.
+- `terminal.py` : le client clavier de carrière.
+- `interface.py` : l'écran et les commandes du banc historique.
 - `combat.py` : le combat et ses tableaux, communs au terminal et à la page.
 - `abordage.py` : l'abordage, compartiment par compartiment.
 - `section.py` : le commandement à bord : groupes, chefs, brouillard, robots et soins.
@@ -276,7 +278,7 @@ Trois choses à savoir. L'adversaire arrête trois ou quatre missiles par salve 
 - `pesee.py` : l'accélération pendant un combat : qui faiblit, ce qui s'arrache, ce que le capitaine valide. Les règles viennent de `chantier/acceleration.py`.
 - `campagne.py` : rencontres, missions et abordages pendant la carrière du chantier, et ce qu'ils y laissent.
 - `sauvegarde.py` : lit les sauvegardes du chantier.
-- `serveur.py`, `page.html` et `plan.html` : les pages graphiques, sans dépendance.
+- `serveur.py` sert `jeu.html` pour la carrière, `page.html` pour le banc historique et `plan.html` pour le banc du plan.
 - `rendu.js` : dessine tout vaisseau au format `Vaisseau.exporter()`. Un nouvel équipement s'ajoute dans `EQUIPEMENTS` et `_meuble` ; sans cela, il apparaît comme une caisse.
 
 ```sh

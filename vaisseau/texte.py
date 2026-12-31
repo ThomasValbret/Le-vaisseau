@@ -15,6 +15,7 @@ def main():
     a = argparse.ArgumentParser(prog="python3 -m vaisseau.texte", description="Exercice hors carrière : l'ancienne partie au clavier.")
     a.add_argument("--graine", help="rejoue une situation précise ; sinon elle est tirée au sort")
     o = a.parse_args()
+    print("Exercice historique · hors carrière")
     jouer(Partie(o.graine or secrets.token_hex(3)))
 
 
