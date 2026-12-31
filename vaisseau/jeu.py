@@ -14,6 +14,8 @@ from threading import Lock, Thread
 
 from chantier import branle_bas as BR
 from chantier import horloge as H
+from chantier import identifiants as IDS
+from chantier import temoignages as TEM
 from chantier import bord3d as B3
 from chantier import plan3d as P3
 from chantier import acceleration as AC
@@ -116,7 +118,7 @@ class Jeu:
         self.entrees, self.sorties = Queue(), Queue()
         self.fil = self.b = self.a = self.erreur = None
         self.console = [C.PROLOGUE] if neuf and not existe else []
-        self._console_capitaine = self.c.capitaine["nom"]
+        self._console_capitaine = IDS.personne(self.c)
         self._archives_vue = None
         self.evenements = []
         self.missile = None                       # le missile sur la table à dessin, voir missiles.py
@@ -162,10 +164,10 @@ class Jeu:
     def _verifier_destinataire(self):
         # La console et le dossier ouvert sont des projections de session,
         # pas des souvenirs automatiquement transmis à un successeur.
-        if self._console_capitaine != self.c.capitaine["nom"]:
+        if self._console_capitaine != IDS.personne(self.c):
             self.console = []
             self._archives_vue = None
-            self._console_capitaine = self.c.capitaine["nom"]
+            self._console_capitaine = IDS.personne(self.c)
 
     def _ecrire(self, texte):
         self._verifier_destinataire()
@@ -192,7 +194,6 @@ class Jeu:
 
     def _archives(self, d):
         """Consultation structurée ; seule la demande de rapport donne un ordre."""
-        from chantier import temoignages as TEM
         self._verifier_destinataire()
         if d.get("capitaine") != self.c.capitaine["nom"]:
             raise Interdit("Le destinataire a changé. Ouvrez votre propre dossier.")
@@ -328,11 +329,13 @@ class Jeu:
         if ligne.strip().lower() == "journal":
             self.console = [r["texte"] for r in CAM.journal_recu(self.c)[-CONSOLE:]]
             return
+        if mots == ["connaissances"]:
+            self.console = TEM.exposer_connaissances(self.c)
+            return
         if mots[:2] == ["renseignement", "confronter"]:
             self.console = RE.commande(self.c, "renseignement", mots[1:]).splitlines()
             return
         if mots[:1] == ["archives"]:
-            from chantier import temoignages as TEM
             if mots[1:2] == ["confronter"]:
                 if len(mots) != 5 or mots[2] not in CAM.SERVICES_RAPPORTS:
                     raise Interdit("Exemple : archives confronter machines 1 2.")
@@ -362,11 +365,13 @@ class Jeu:
                                 "archives avis_second [N] — appréciations reçues",
                                 "archives relations_rapportees [N] — relations signalées",
                                 "archives vivres [N] — vos recomptages de rations",
+                                "archives radio [N] — vos réponses radio",
+                                "connaissances — observations accessibles",
                                 "archives confronter SERVICE N M — comparer deux rapports",
                                 "archives joindre SERVICE N — redemander un rapport à son auteur",
                                 "Services : " + ", ".join(CAM.SERVICES_RAPPORTS)]
                 return
-            if len(mots) > 3 or mots[1] not in ("journal", "depeches", "confidences", "inspections", "occasions", "avis_second", "relations_rapportees", "vivres", *CAM.SERVICES_RAPPORTS):
+            if len(mots) > 3 or mots[1] not in ("journal", *TEM.DOCUMENTS_PRIVES, *CAM.SERVICES_RAPPORTS):
                 raise Interdit("Tapez archives pour les formes de consultation.")
             try:
                 self.console = TEM.archives(self.c, mots[1], int(mots[2]) if len(mots) == 3 else None)
@@ -765,7 +770,6 @@ class Jeu:
                 "dechets": B.kilos(self.c), "place": round(b["place"] * 1000)}
 
     def _bord(self):
-        from chantier import temoignages as TEM
         c, q = self.c, self.c.vie["quarts"]
         plan = Q.Plan(c)
         voyage, m, e = q["voyage"], c.mission, c.etape() if c.mission else None

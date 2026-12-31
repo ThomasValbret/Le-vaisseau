@@ -22,6 +22,7 @@ from . import besoins as B
 from . import branle_bas as BR
 from . import climat as CLI
 from . import interventions as IV
+from . import identifiants as IDS
 from . import commandement as COM
 from . import infirmerie as INF
 from . import presence as PC
@@ -499,6 +500,7 @@ def _verifier(c, nom, ordre, plan):
         elif quoi != "reparer":
             if raison := IV.refus(c, nom, quoi, case):
                 raise Interdit(raison)
+            o["composant_id"] = IDS.assurer_composant(c, c.vaisseau.cases[case]["equipement"])
         else:
             t = c.vaisseau.dessus(case)
             if not t:
@@ -607,6 +609,7 @@ def _verifier(c, nom, ordre, plan):
         if quoi != "parler" or o.get("cible") != c.capitaine["nom"] or ordre["rapport"] not in ("machines", "securite", "navigation", "intendance"):
             raise Interdit("Un compte rendu se remet au capitaine lors d'un entretien.")
         o["rapport"] = ordre["rapport"]
+        o["destinataire_id"] = IDS.personne(c)
     return o
 
 
@@ -1070,7 +1073,9 @@ def _executer(c, plan, nom, g, evenements):
         return False
     elif quoi in ("bidouiller", "inspecter"):
         case = tuple(o["case"])
-        if raison := IV.refus(c, nom, quoi, case):
+        raison = (IV.refus(c, nom, quoi, case, composant=o["composant_id"])
+                  if o.get("composant_id") else "La machine désignée par cet ancien ordre n'est pas attestée.")
+        if raison:
             evenements.append(_evenement("bloque", f"{nom} s'arrête. {raison}", nom, g))
             return True
         if quoi == "bidouiller" and not _prendre(c, plan, g, o):
@@ -1086,6 +1091,8 @@ def _executer(c, plan, nom, g, evenements):
     elif quoi == "eteindre":
         return _eteindre(c, plan, nom, g, o)
     elif quoi in ("soigner", "parler"):
+        if o.get("rapport") and o.get("destinataire_id") != IDS.personne(c):
+            return True
         if o["cible"] not in c.vie["quarts"]["gens"]:
             return True
         autre = c.vie["quarts"]["gens"][o["cible"]]

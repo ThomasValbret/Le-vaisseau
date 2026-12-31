@@ -25,6 +25,7 @@ from . import convoitises as CV
 from . import acceleration as AC
 from . import amenagement as AME
 from . import besoins as B
+from . import temoignages as TEM
 from . import carte as CA
 from . import tirs as TI
 from . import alentours as AL
@@ -66,7 +67,7 @@ from .vaisseau import FACES, Interdit, etage, lire_case, recette
 from .vaisseau import case as en_case
 
 AIDE = """\
-VOIR      plan | etat | fiche X,Y | catalogue | materiaux | technos | mission | journal
+VOIR      plan | etat | fiche X,Y | catalogue | materiaux | technos | mission | journal | connaissances
 BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           retirer X,Y | reparer | annuler     deux coins = un rectangle
           jours N | finir                     passe N jours, ou finit les travaux
@@ -677,7 +678,8 @@ def executer(c, ligne):
     try:
         ecrans = {"plan": ecran_plan, "carte": CA.ecran, "capitaine": ecran_capitaine, "camp": ecran_camp, "etat": ecran_etat, "catalogue": ecran_catalogue, "materiaux": ecran_materiaux,
                   "technos": ecran_technos, "contrats": ecran_contrats, "port": ecran_port, "equipage": ecran_equipage, "postes": ecran_postes, "monde": ecran_monde, "vie": ecran_vie, "besoins": ecran_besoins, "liens": ecran_liens, "mission": ecran_mission, "missions": ecran_missions, "vol": ecran_vol, "moteurs": ecran_moteurs, "amenagements": AME.ecran, "vaisseaux": ecran_vaisseaux,
-                  "journal": lambda c: "\n".join(f"[jour {j}] {t}" for j, t in c.journal) or "Rien encore.", "aide": lambda c: AIDE}
+                  "journal": lambda c: "\n".join(r["texte"] for r in TEM.notices_recues(c, limite=400)) or "Rien encore.",
+                  "connaissances": lambda c: "\n".join(TEM.exposer_connaissances(c)), "aide": lambda c: AIDE}
         if cmd == "navire":
             argument()
             return c, CA.dossier(c, " ".join(args)), True

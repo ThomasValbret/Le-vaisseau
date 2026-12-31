@@ -821,12 +821,14 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
             if self.instant < limite and refuse == ordre:
                 continue
             if mode == "valider" and ordre.get("emploi") not in ("defense", "cesse"):  # se protéger ne demande pas d'accord
-                if deja and deja["ordre"] == ordre:
+                references = self._references_proposition(k, ordre)
+                if deja and deja["ordre"] == ordre and deja.get("references") == references:
                     continue
                 if deja:
                     self.propositions.remove(deja)
                 self._n += 1
-                self.propositions.append({"id": self._n, "pupitre": k, "qui": self._qui(k), "texte": texte, "raison": raison, "ordre": ordre, "t": self.instant})
+                self.propositions.append({"id": self._n, "pupitre": k, "qui": self._qui(k), "texte": texte, "raison": raison, "ordre": ordre, "t": self.instant,
+                                          **({"references": references} if references is not None else {})})
                 continue
             try:
                 self._appliquer(k, ordre)
@@ -834,6 +836,9 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
                 continue
             if k != "tir" or "monture" in ordre:
                 self._noter(f"{self._qui(k)} : {texte}.")
+
+    def _references_proposition(self, k, ordre):
+        return None  # banc autonome
 
     def _qui(self, k):
         if self.modes[k] == "ia" and self.ia_active():
@@ -1635,7 +1640,8 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
             "modules": [{"cle": k, "nom": n, "etat": self.p.modules[k]} for k, n in S.MODULES.items()], "cargos": [self.cargos, self.escorte],
             "exercice": self.exercice, "pupitres": [{"cle": k, "nom": f["nom"], "qui": self._qui(k), "uid": self.postes.get(k), "mode": self.modes[k], "officier": self.delegue(k), "aisance": self.aisance(k), "ia": self.ia_sait(k), "force": max(0, self.force.get(k, 0) - self.instant), "arrive": max(0, self.prise.get(k, 0) - self.instant)} for k, f in PUPITRES.items()],
             "gens": [{"uid": u, "nom": q["nom"], "metier": q["role"], "valide": q["sante"] > 0, **({} if getattr(self.p, "carriere_reelle", False) else {"sante": q["sante"]})} for u, q in self.p.equipage.items()],
-            "propositions": self.propositions, "ia": {"nom": IAS[self.ia]["nom"], "competence": IAS[self.ia]["competence"], "muette": self.ia_muette}, "retour": self.retour() if self.fin else None}
+            "propositions": [{k: v for k, v in p.items() if k != "references"} for p in self.propositions],
+            "ia": {"nom": IAS[self.ia]["nom"], "competence": IAS[self.ia]["competence"], "muette": self.ia_muette}, "retour": self.retour() if self.fin else None}
 
 
 def _effets(famille, points, course, bouclier, blindage, echelle):
