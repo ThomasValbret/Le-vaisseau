@@ -3,6 +3,8 @@ import unittest
 from copy import deepcopy
 from types import SimpleNamespace
 from chantier import sommeil as SOM, hygiene as HY, sante as SA
+from chantier import bord3d as B3, detours as DT, quarts as Q
+from chantier.carriere import Carriere
 
 def bord():
     c = SimpleNamespace(vie={}, graine=71, jour=1)
@@ -36,6 +38,33 @@ class Sommeil(unittest.TestCase):
         p = {}
         SOM.rattraper(p, 0, 1440*14, heures=6)
         self.assertGreater(p["sommeil"]["dette"], 10)
+
+    def test_recuperation_suit_amarrage_apres_reprise(self):
+        carriere = Carriere("sommeil-quarts")
+        Q.activer(carriere)
+        nom = carriere.capitaine["nom"]
+        contrat = {"de": carriere.lieu, "vers": carriere.lieu, "etapes": []}
+        carriere.mission = {"contenu": contrat, "etape": -1, "duree": 1, "jours": 0}
+        solaire = B3.placer_solaire(carriere)
+        solaire["quai"] = 1
+        self.assertTrue(DT.accoster(carriere))
+        initial = carriere.exporter()
+
+        for amarre, dette, attendu in ((True, 16, 600), (False, 16, 480), (True, 0, 480)):
+            sauvegarde = deepcopy(initial)
+            if not amarre:
+                sauvegarde["vie"]["solaire"].pop("escale")
+            for avec_contrat in (False, True):
+                with self.subTest(amarre=amarre, dette=dette, contrat=avec_contrat):
+                    reprise = Carriere.importer(sauvegarde)
+                    if not avec_contrat:
+                        reprise.mission = None
+                    corps = SA.corps(reprise, nom)
+                    corps["profil_sommeil"]["besoin_heures"] = 8
+                    corps.setdefault("sommeil", {})["dette"] = dette
+                    self.assertEqual(DT.amarre(reprise), amarre)
+                    minutes = sum(Q.moment(reprise, nom, minute) == "dormir" for minute in range(Q.JOUR))
+                    self.assertEqual(minutes, attendu)
 
 class Contamination(unittest.TestCase):
     def test_pas_et_ordre_identiques(self):

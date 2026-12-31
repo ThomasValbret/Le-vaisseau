@@ -25,10 +25,13 @@ class Pupitre(unittest.TestCase):
     def test_achat_depose_une_unite_au_stock(self):
         ancien_vaisseau(self)
         jeu = Jeu(accueil=False)
-        demande = {"type": "medical", "action": "acheter", "objet": "antalgiques", "nombre": 1}
-        avant = OB.nombre(jeu.c, demande["objet"])
+        jeu.c.allegeance["statut"] = "libre"
+        objet = "antalgiques"
+        stock = OB.nombre(jeu.c, objet)
+        credits = jeu.c.credits
 
-        etat = jeu.agir(demande)
+        etat = jeu.agir({"type": "medical", "action": "acheter", "objet": objet, "nombre": 1})
 
         self.assertIsNone(etat["refus"])
-        self.assertEqual(OB.nombre(jeu.c, demande["objet"]), avant + 1)
+        self.assertEqual(OB.nombre(jeu.c, objet), stock + 1)
+        self.assertEqual(jeu.c.credits, credits - OB.PRIX[objet])
