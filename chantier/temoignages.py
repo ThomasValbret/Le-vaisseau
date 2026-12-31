@@ -290,11 +290,16 @@ def archives(c, service, numero=None):
                 for i, x in enumerate(r[debut:fin], debut)] or ["Aucune notice reçue sur cette page."]
     r = rapports_recus(c, service)
     if numero is None:
+        if service == "medical":
+            return [f"{i + 1} · {_date_recu_medical(x)} · {x['auteur']} · {libelle_coque(x)}"
+                    for i, x in enumerate(r)] or ["Aucun rapport reçu pour ce service."]
         return [f"{i + 1} · {x['date']} s · {x['auteur']} ({x['canal']}) · {libelle_coque(x)}"
                 for i, x in enumerate(r)] or ["Aucun rapport reçu pour ce service."]
     if not 1 <= numero <= len(r):
         raise ValueError("Aucun rapport reçu ne porte ce numéro.")
     x = r[numero - 1]
+    if service == "medical":
+        return _lire_recu_medical(x, numero)
     lignes = [f"{service} · version {numero} · {x['date']} s · {x['auteur']} ({x['canal']})",
               f"Origine : {libelle_coque(x)}." + (" Rapport d'une autre coque ou d'origine incertaine." if not du_bord(c, x) else "")]
     for o in x.get("observations", ()):
@@ -514,6 +519,7 @@ def joindre_auteur(c, service, numero):
 CATEGORIES = {
     "machines": "Machines", "securite": "Sécurité", "navigation": "Navigation",
     "intendance": "Intendance", "renseignement": "Renseignement",
+    "medical": "Rapports médicaux reçus",
     "depeches": "Dépêches", "confidences": "Entretiens privés",
     "inspections": "Mes inspections", "occasions": "Propositions traitées",
     "avis_second": "Avis du second", "relations_rapportees": "Relations signalées",
@@ -523,13 +529,51 @@ CATEGORIES = {
 PAR_PAGE = 12
 
 
-def date_lisible(date):
+def date_lisible(date, *, precision_secondes=1):
     if date is None:
         return "Date précise inconnue"
     jour, seconde = divmod(int(date), HOR.JOUR)
     heure, seconde = divmod(seconde, 3600)
     minute, seconde = divmod(seconde, 60)
-    return f"Jour {jour + 1}, {heure:02d}:{minute:02d}:{seconde:02d}"
+    instant = f"Jour {jour + 1}, {heure:02d}:{minute:02d}"
+    return instant if precision_secondes >= 60 else f"{instant}:{seconde:02d}"
+
+
+def _date_recu_medical(recu):
+    return date_lisible(recu.get("date"), precision_secondes=recu.get("precision_date_secondes", 1))
+
+
+def _lire_recu_medical(recu, numero):
+    """Formater l'instantané transmis, sans consulter le dossier clinique vivant."""
+    lignes = [f"Rapport médical · version {numero} · {_date_recu_medical(recu)}",
+              f"Reçu de {recu['auteur']} ({recu['canal']}).",
+              f"Origine : {libelle_coque(recu)}."]
+    for nom, diagnostics in recu.get("diagnostics", {}).items():
+        lignes.append(f"{nom} · {' ; '.join(diagnostics)}")
+        for constat in recu.get("constats", {}).get(nom, ()):
+            minute = constat.get("minute_observation")
+            date = date_lisible(None if minute is None else minute * 60, precision_secondes=60)
+            auteur = constat.get("auteur") or "auteur non consigné"
+            lignes.append(f"Examen · {constat['texte']} · {auteur} · {date}")
+    for nom, avis in recu.get("avis_psychologiques", {}).items():
+        lignes.append(f"{nom} · {avis['texte']}")
+    for nom, mesures in recu.get("nutrition", {}).items():
+        lignes.extend(f"{nom} · {mesure['nom']} · bilan du jour {mesure['jour']}"
+                      for mesure in mesures.values())
+    infirmerie = recu.get("infirmerie", {})
+    if "lits" in infirmerie and "poses" in infirmerie:
+        lignes.append(f"Infirmerie relevée · {infirmerie['lits']} lit(s) · {infirmerie['poses']} poste(s) de soin")
+    for patient in infirmerie.get("patients", ()):
+        lignes.append(f"{patient['nom']} · {patient['ou']} · {patient['jours']} j de soins signalés")
+    for stock in recu.get("stocks", ()):
+        lignes.append(f"{stock['nom']} · {stock['utilisable']}/{stock['nombre']} unités utilisables au relevé")
+    for appareil in recu.get("appareils", ()):
+        etat = "actif" if appareil["actif"] else "indisponible"
+        mesure = appareil.get("mesure")
+        if mesure:
+            etat += f" · {mesure['valeur']} {mesure['unite']}"
+        lignes.append(f"{appareil['nom']} · {etat} au relevé")
+    return lignes
 
 
 def vue_consultation(c, service="machines", page=1, a=None, b=None):
@@ -545,8 +589,13 @@ def vue_consultation(c, service="machines", page=1, a=None, b=None):
         raise ValueError("Dossier inconnu.")
     if any(type(n) is not int or n < 1 for n in (page, *[x for x in (a, b) if x is not None])):
         raise ValueError("Choisissez une page et des pièces existantes.")
-    rapport = service in CAM.SERVICES_RAPPORTS
-    if rapport:
+    medical = service == "medical"
+    rapport = not medical and service in CAM.SERVICES_RAPPORTS
+    if medical:
+        docs = [{"id": i, "source": r["auteur"], "date": _date_recu_medical(r),
+                 "coque_courante": du_bord(c, r), "resume": libelle_coque(r)}
+                for i, r in enumerate(rapports_recus(c, service), 1)]
+    elif rapport:
         recus = rapports_recus(c, service)
         docs = [{"id": i, "source": r["auteur"], "date": date_lisible(r["date"]),
                  "coque_courante": du_bord(c, r),
