@@ -43,9 +43,3 @@ class ContresRegistre:
         tri = {1: 0, 2: 400, 3: 1000}[self.b.mesures()["niveau"]] if s.camp == "ennemi" else 400
         sues = self.b.sues if ident == "bord" else ()
         return I.lancer(self.c, ident, s.id, piste, nombre, max(0., min(1000., chance)), tri, sues=sues)
-
-    def intercepter(self, s, avant):
-        if avant is not None:
-            I.intercepter(self.c, s.fiche, avant)
-            from chantier import tirs_directs as TD
-            TD.intercepter(self.c, s.fiche, avant)

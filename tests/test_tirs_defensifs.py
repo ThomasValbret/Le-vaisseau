@@ -47,20 +47,18 @@ class TirsDefensifs(unittest.TestCase):
 
     def test_memes_contacts_dans_le_pas_actif_et_mondial(self):
         c,b,s=self.situation();f=self.depart(c,s)
-        # Le lecteur actif a avancé la salve ; sa défense doit être traitée
-        # avant son impact historique, puis ignorée au passage mondial.
+        r = Carriere.importer(c.exporter(avec_activite=False))
         from chantier import bord3d as B3
         vue=b.salves.vue(s)
         def physique(dt):
-            avant=(tuple(s['p']),tuple(s['v']))
             B3.avancer(c,dt/60)
-            vue.avancer()
-            b.contres.intercepter(vue,avant)
-            self.assertEqual(s['etat']['vivants'],[])
-            self.assertEqual(f['terminal']['motif'],'contact projectile')
+            b._voler_salve(vue)
         Q.avancer_secondes(c,1,physique=physique)
+        Q.avancer_secondes(r,1)
         self.assertNotIn(f['id'],RS.projectiles(c))
+        self.assertNotIn(f['id'],RS.projectiles(r))
         self.assertEqual(s['etat']['vivants'],[])
+        self.assertEqual(s, RS.projectiles(r)[s['id']])
 
     def test_tourelle_exige_mesure_et_operateur_et_reserve_une_fois(self):
         c,b,s=self.situation();x=b.montures[0];x['emploi']='defense'

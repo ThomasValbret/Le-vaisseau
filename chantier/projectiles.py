@@ -1,11 +1,13 @@
-"""Projectile persistant du monde : sa fiche SI est son état physique.
+"""Programme des salves inscrites au monde et contact avec les coques."""
+from math import atan2, cos, degrees, radians, sin
 
-La propagation sans nouvelles mesures ne dépend ni d'une scène ni de
-l'existence d'un solveur tactique. La date d'échantillonnage empêche deux
-moteurs de faire vivre la même seconde à la même salve.
-"""
 from . import horloge as H, registre_spatial as RS
-from .salves import Salve
+from . import pistes_spatiales as PS
+from . import chercheurs as CH
+from .impacts import distance_segment
+from .liaisons import DELAI
+from .salves import RAYON, Salve
+from .spatial3d import norme, sub
 from . import charges_vol as CV
 
 class SalveRegistre(Salve):
@@ -66,36 +68,68 @@ class SalveRegistre(Salve):
     def distance(self, autre):
         return self.mobile.distance(autre)
 
-    def memoriser_piste(self, cible):
-        """Une observation estimée, non un deuxième état physique de la cible."""
-        r = self.mobile.repere
-        self.fiche["piste"] = {"p": list(r.place(cible.x, cible.y, getattr(cible, "z", 0))),
-                             "v": list(r.vecteur(cible.vx, cible.vy, getattr(cible, "vz", 0))),
-                             "instant": H.instant_du_pas(self.mobile.c)}
+    def charger_piste_de_depart(self, lanceur):
+        """Le lanceur transmet sa mesure au chargement du programme de vol."""
+        cible = RS.cible_projectile(self.fiche)
+        if lanceur is None or cible is None:
+            return
+        piste = PS.lire(self.mobile.c, lanceur, cible)
+        if piste and piste['instant'] <= self.fiche['naissance']:
+            self.fiche['piste'] = piste
+            if self.nez is None:
+                x, y, *_ = self.mobile.repere.coordonnees(piste['p'], (0, 0, 0))
+                self.nez = degrees(atan2(y - self.y, x - self.x))
+
+    def visee(self, t):
+        piste = self.fiche.get('piste')
+        if piste and piste['v'] is not None and piste['instant'] <= t:
+            etat = RS.etat_a(self.mobile.c, piste, t)
+            return RS.Projection(self.mobile.repere, lambda: etat)
+        return None
+
+    def doser_sur_piste(self):
+        visee = self.visee(H.instant_du_pas(self.mobile.c))
+        if visee is not None:
+            self.doser(visee, 0.)
+
+    def voler_sans_piste(self):
+        """Une poussée programmée part sur l'orientation déjà acquise."""
+        if (self._attente_allumage() or self.nez is None or self.reserve <= 0
+                or self.bruler <= 0.01):
+            return self.avancer()
+        a = min(self.acc, self.bruler, self.reserve)
+        angle = radians(self.nez)
+        self.bruler -= a
+        self.reserve -= a
+        self.avancer(cos(angle) * a, sin(angle) * a)
 
 
-def avancer_sans_guidage(c, fiche, fin, avant_cible):
-    """La dernière piste guide le vol ; seul le contact réel peut produire des dégâts.
-
-    Un passage au large ne fige plus la salve sur sa piste. Le contact est
-    enregistré à la fin du pas puis résolu par les services du monde.
-    """
-    from chantier.impacts import distance_segment
-    from chantier.spatial3d import sub, norme
-    if fiche.get("terminal") or fiche["instant"] >= fin:
+def avancer(c, fiche, fin, avant_cible):
+    """Une instruction par pas, puis un contact sur le mouvement physique."""
+    if fin != H.instant_du_pas(c) or fiche['instant'] > fin:
+        raise ValueError("Échantillon de projectile désaccordé de l'horloge mondiale.")
+    if fiche.get("terminal") or fiche["instant"] == fin:
         return
     if fiche["instant"] != fin - 1:
         raise ValueError("Échantillon de projectile désaccordé de l'horloge mondiale.")
     r = RS.Repere.importer(fiche["repere"])
     s = SalveRegistre(c, r, fiche, {})
     avant = tuple(fiche["p"])
-    piste = fiche.get("piste")
-    if piste:
-        cible = RS.Projection(r, lambda: RS.etat_a(c, piste, fin))
-        s.voler(cible)
+    acquis = CH.chercher(c, fiche, s, avant_cible)
+    visee = s.visee(fin)
+    if visee is not None:
+        avant_visee = s.distance(visee)
+        s.voler(visee)
+        # Le demi-tour découle du passage estimé par le programme, sans
+        # consultation de la cible physique ni renouvellement de sa piste.
+        dx, dy, vx, vy = s.vers(visee)
+        d = s.distance(visee)
+        if (d > avant_visee and dx * vx + dy * vy > 0 and not s.allumee()
+                and d > RAYON * 5 + s.eclate and s.zem > RAYON * 5 and s.peut_revenir(visee)):
+            s.retour = True
     else:
-        s.avancer()
-    if s.minuterie(fin):
+        s.voler_sans_piste()
+    if s.minuterie(fin, tenue=bool(acquis), cible=visee, delai=DELAI):
         RS.retirer(c, fiche)
         return
     ident = RS.cible_projectile(fiche)
