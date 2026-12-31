@@ -10,6 +10,7 @@ from societe import catalogue as O
 from societe import habitats as B
 
 from . import histoire as H
+from . import temoignages as TEM
 
 PALIERS = ((25, "légère"), (50, "sérieuse"), (75, "grave"), (101, "impardonnable"))  # au-dessous de chaque seuil
 SORTES = {"mensonge": "information falsifiée", "trahison": "mission trahie", "traite": "personne vendue", "corruption": "argent reçu", "contrebande": "marchandise interdite", "fuite": "secret livré", "vol": "bien détourné",
@@ -42,7 +43,11 @@ def commettre(c, sorte, gravite, texte, envers=None, complice=None, temoins=None
     pour ceux qui étaient forcément là. preuve : de 0 à 100, ce qui reste d'écrit. fait : le mensonge du monde que cette faute recouvre."""
     f = {"id": numero(c), "sorte": sorte, "gravite": max(1, min(100, round(gravite))), "texte": texte, "jour": c.jour, "lieu": c.lieu, "qui": c.capitaine["nom"], "envers": envers, "complice": complice,
          "temoins": _temoins(c) if temoins is None else [n for n in temoins if n in c.equipage], "preuve": max(0, min(100, preuve)), "fait": fait, "sue": None, "par": None, "peine": None}
-    etat(c)["fautes"] = [*etat(c)["fautes"], f][-GARDEES:]
+    anciennes = etat(c)["fautes"]
+    for sortie in anciennes[:max(0, len(anciennes) + 1 - GARDEES)]:
+        TEM.reprendre_faute(c, sortie)
+    etat(c)["fautes"] = [*anciennes, f][-GARDEES:]
+    TEM.archiver_faute(c, f, "commission")
     return f
 
 
@@ -104,7 +109,9 @@ def _mensonge_su(c, f, lignes):
 def apprendre(c, f, par, annoncer=True):
     """La faute est sue. Les gens lésés, puis tous les autres, revoient ce qu'ils pensaient du vaisseau. Rend une phrase."""
     from . import travaux as T
+    TEM.reprendre_faute(c, f)
     f["sue"], f["par"] = c.jour, par
+    TEM.archiver_faute(c, f, "divulgation")
     g, s = f["gravite"], c.societe
     if annoncer:
         lieu = O.org(s, f["envers"]).lieu if f["envers"] in s["orgs"] else f["lieu"]
@@ -134,7 +141,9 @@ def juger(c, id_, peine):
     """La sanction est tombée : on ne juge pas deux fois."""
     for f in etat(c)["fautes"]:
         if f["id"] == id_:
+            TEM.reprendre_faute(c, f)
             f["peine"] = peine
+            TEM.archiver_faute(c, f, "jugement")
             return f
     return None
 
@@ -208,7 +217,9 @@ def _secrete(c, id_):
 def avouer(c, id_):
     """Dire soi-même ce que l'on a fait. C'est moins grave, et le bord s'en souvient."""
     f = _secrete(c, id_)
+    TEM.reprendre_faute(c, f)
     f["gravite"] = max(1, round(f["gravite"] * 0.6))
+    TEM.archiver_faute(c, f, "aveu")
     if f["fait"] is not None:
         n = next((n for n in c.monde["faits"] if n["id"] == f["fait"]), None)
         if n:
@@ -232,9 +243,11 @@ def etouffer(c, id_):
         raise Interdit(f"Il faut {prix} crédits, vous en avez {c.credits}.")
     if not f["preuve"]:
         raise Interdit("Il ne reste rien d'écrit. Il ne reste que des gens.")
+    TEM.reprendre_faute(c, f)
     c.credits -= prix
     f["preuve"] = 0
     f["gravite"] = min(100, f["gravite"] + 5)
+    TEM.archiver_faute(c, f, "etouffement")
     for n in f["temoins"]:
         if n in c.equipage:
             c.equipage[n]["confiance"] = max(0, c.equipage[n]["confiance"] - 25)

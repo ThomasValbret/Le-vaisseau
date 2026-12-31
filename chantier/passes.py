@@ -133,8 +133,18 @@ def marque(c, nom, quoi, neutre=1):
     return r
 
 
-def connaitre(c, nom, cle):
+def _cles_connues(c, e):
+    return list(dict.fromkeys([*e.get("connues", ()),
+                              *e.get("connues_par", {}).get(c.capitaine["nom"], ())]))
+
+
+def connaitre(c, nom, cle, *, prive=False):
     e = _gens(c, nom)
+    if prive:
+        if cle in _cles_connues(c, e):
+            return False
+        e.setdefault("connues_par", {}).setdefault(c.capitaine["nom"], []).append(cle)
+        return True
     if cle not in e["connues"]:
         e["connues"].append(cle)
         return True
@@ -145,11 +155,15 @@ def se_raconter(c, nom):
     """En tête à tête, quelqu'un qui vous fait confiance finit par parler de lui. Rend la phrase, ou une chaîne vide."""
     if nom not in c.equipage or c.equipage[nom]["confiance"] < 450:
         return ""
-    reste = [k for k in histoires(c, nom) if k not in _gens(c, nom)["connues"]]
+    reste = [k for k in histoires(c, nom) if k not in _cles_connues(c, _gens(c, nom))]
     if not reste or _t(c, nom, "confie", c.jour) % 100 >= 50:
         return ""
-    connaitre(c, nom, reste[0])
-    return f" Puis : « {HISTOIRES[reste[0]]['dit']} »"
+    connaitre(c, nom, reste[0], prive=True)
+    texte = HISTOIRES[reste[0]]["dit"]
+    from . import temoignages as TEM
+    TEM.recevoir_document_prive(c, "confidences", nom, "histoire_personnelle",
+                               texte, nom, "entretien individuel")
+    return f" Puis : « {texte} »"
 
 
 # --- Plaider ----------------------------------------------------------------------------------
@@ -251,7 +265,7 @@ def plaideurs(c):
         return []
     s = c.mission.get("audiences")
     if s and s["cle"] == _cle(c):
-        return s["gens"]
+        return audiences_recues(c)
     ouverts, comment, tous = _ouverts(c), porte(c), []
     if len(ouverts) >= 2 and comment != "fermee":
         for nom in sorted(c.equipage):
@@ -277,14 +291,25 @@ def plaideurs(c):
     gens, premiers = [], {}
     for _, nom, i, k in gardes:
         n, x = ouverts[i]
-        connaitre(c, nom, k)
+        connaitre(c, nom, k, prive=True)
         demande = f"Je vous demande la même chose que {premiers[n]}." if n in premiers else _demande(x)
         premiers.setdefault(n, nom)
-        gens.append({"nom": nom, "choix": n, "texte": x["texte"], "dit": HISTOIRES[k]["dit"] + " " + demande})
-    c.mission["audiences"] = {"cle": _cle(c), "gens": gens}
+        dit = HISTOIRES[k]["dit"] + " " + demande
+        gens.append({"nom": nom, "choix": n, "texte": x["texte"], "dit": dit})
+        from . import temoignages as TEM
+        TEM.recevoir_document_prive(c, "confidences", nom, "plaidoyer", dit, nom, "audience")
+    c.mission["audiences"] = {"cle": _cle(c), "gens": gens, "capitaine": c.capitaine["nom"]}
     if gens:
         c.noter(("Vient" if len(gens) == 1 else "Viennent") + " vous parler avant votre décision : " + ", ".join(x["nom"] for x in gens) + ".")
     return gens
+
+
+def audiences_recues(c):
+    """Lecture pure : une audience adressée au prédécesseur n'est pas réentendue."""
+    s = (c.mission or {}).get("audiences") or {}
+    if s.get("capitaine", c.capitaine["nom"]) != c.capitaine["nom"]:
+        return []
+    return s.get("gens", [])
 
 
 def juger(c, numero):
@@ -532,7 +557,8 @@ def journee(c):
 
 def connues(c, nom):
     """Ce que vous savez de son histoire. Regarder ne change rien."""
-    return [HISTOIRES[k]["resume"] for k in _lire(c).get("gens", {}).get(nom, {}).get("connues", ())]
+    e = _lire(c).get("gens", {}).get(nom, {})
+    return [HISTOIRES[k]["resume"] for k in _cles_connues(c, e)]
 
 
 def vue(c):

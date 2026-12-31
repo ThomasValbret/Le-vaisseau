@@ -212,6 +212,22 @@ def amarre(c):
     return float(solaire.get("escale") or 0.0) > float(solaire.get("secondes") or 0.0)
 
 
+def port_amarrage(c):
+    """Port attesté par une escale en cours ou par l'ancrage du bord au port."""
+    solaire = c.vie.get("solaire") or {}
+    if amarre(c):
+        return solaire.get("lieu")
+    voyage = (c.vie.get("quarts") or {}).get("voyage")
+    if solaire.get("integre") is False and not solaire.get("vol_solaire") and not voyage:
+        if solaire.get("lieu") == c.lieu and "position" in solaire and "vitesse" in solaire:
+            return c.lieu
+    # Dans l'ancien terminal, le lieu enregistré est le port tant que la carrière est hors trajet.
+    if ("solaire" not in c.vie and "quarts" not in c.vie and c.mission is None
+            and getattr(c, "bord3d", None) is None and getattr(c, "activite_spatiale", None) is None):
+        return c.lieu
+    return None
+
+
 def accoster(c):
     """Au port : s'il reste du travail remis au quai, on s'amarre. Vrai si l'on attend encore."""
     solaire = c.vie.get("solaire") or {}

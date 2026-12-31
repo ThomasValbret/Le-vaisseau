@@ -185,15 +185,6 @@ def avancer(c, f, fin, avant_corps):
         RS.retirer(c, f)
 
 
-def intercepter(c, salve, avant):
-    """Les mêmes tirs du monde avant l'ancien lecteur d'impact actif."""
-    echantillons = dict(H.echantillons_du_pas(c))
-    echantillons['projectile', salve['id']] = avant
-    for f in list(RS.projectiles(c).values()):
-        if f['mode'] == MODE and vers_salve(f) and f['cible'] == salve['id']:
-            avancer(c, f, H.instant_du_pas(c), echantillons)
-
-
 def resoudre(c, f):
     """Applique une fois le dommage matériel de jeu, à la vraie coque.
 

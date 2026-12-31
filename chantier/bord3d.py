@@ -171,6 +171,8 @@ def renouveler_air(c):
             for case in zone:
                 if sim.p(case) >= P_MIN:
                     sim.gaz[case] = tuple(AIR)
+                    from . import humidite as HU
+                    sim.vapeur[case]=HU.masse_reference(sim.temperature_air.get(case,20.),VOLUME)
 
 
 def autonomie_air(c):
@@ -1732,6 +1734,12 @@ def _reprendre_vol(sim, ancien):
     for case, gaz in ancien.gaz.items():
         if case in sim.gaz:
             sim.gaz[case] = tuple(gaz)
+            sim.vapeur[case]=ancien.vapeur.get(case,0.)
+            sim.temperature_air[case]=ancien.temperature_air.get(case,20.)
+    for case in sim.gaz:
+        if case not in ancien.gaz:sim.vapeur[case]=0.
+    sim.condensat=ancien.condensat;sim.eau_latente=ancien.eau_latente
+    sim.perte_vapeur=ancien.perte_vapeur+sum(x for k,x in ancien.vapeur.items() if k not in sim.gaz)
     for case, ouverte in ancien.portes.items():
         if case in sim.portes:
             sim.portes[case] = ouverte
@@ -1931,7 +1939,8 @@ def brancher(c):
     sim.prendre_carriere = lambda k, n: _prendre_carriere(c, k, n)
     sim.apres_colmater = lambda case, n: _colmater_carriere(c, case, n)
     from . import operateurs as OP
-    sim.vivants_carriere = lambda: set(OP.vivants(c))
+    from . import familles as FAM, sante as SA
+    sim.vivants_carriere = lambda: set(OP.vivants(c)) | {n for n in FAM.presents(c) if not (SA.corps(c,n) or {}).get("decede")}
 
 
 def _prendre_carriere(c, k, n):
@@ -2057,6 +2066,21 @@ def _replacer_gens(c):
             personne.case = p
             personne.bottes = PS.bottes_de(c, nom)
         voulus[nom] = sim.plan.gens[nom]
+    from . import familles as FAM, sante as SA
+    sim.dependants={}
+    masses={};tailles={}
+    for nom,e in FAM.presents(c).items():
+        p=case_volume(c,tuple(e["case"])) if e.get("case") is not None else None
+        sim.dependants[nom]=(p,FAM.respiration_dependant(c,nom))
+        if p not in sim.plan.cases or not sim.plan.cases[p].accessible:continue
+        personne=sim.plan.gens.get(nom)
+        if personne is None:personne=sim.plan.gens[nom]=Personne(nom,p,bottes=False)
+        personne.case=p
+        voulus[nom]=personne
+        masses[nom]=(SA.corps(c,nom) or {}).get("masse_kg",3.3)
+        tailles[nom]=e.get("taille_m",.50)
+    sim.plan.masses_personnes=masses
+    sim.plan.tailles_personnes=tailles
     for nom in list(sim.plan.gens):
         if nom not in voulus:
             del sim.plan.gens[nom]
@@ -2230,7 +2254,7 @@ def _souffle(sim, case):
     return round(1000 * min(1.0, max(0.0, min(oxygene, carbone))))
 
 
-def _oxygene(c, minutes=1.0):
+def _oxygene(c, minutes=1.0, *, ceinture=None):
     """L'air de la case, ou celui de la tenue, règle l'apport d'oxygène du corps anatomique."""
     gens = (c.vie.get("sante") or {}).get("gens") or {}
     if not gens or getattr(c, "bord3d", None) is None:
@@ -2239,17 +2263,43 @@ def _oxygene(c, minutes=1.0):
     souffles = {}
     for nom, p in gens.items():
         personne = c.bord3d.plan.gens.get(nom)
-        if personne is None or p.get("decede"):
+        if personne is None or p.get("decede") or nom in getattr(c.bord3d,"dependants",{}):
             continue
         souffles[nom] = _souffle(c.bord3d, personne.case)
     tenues = TN.avancer(c, minutes, souffles)
     for nom, apport in souffles.items():
         p, apport = gens[nom], tenues.get(nom, apport)
+        from . import physiologie as PH
+        personne = c.bord3d.plan.gens[nom]
+        if nom not in tenues:
+            pression = c.bord3d.pression_totale(personne.case)
+            azote = max(0., c.bord3d.p(personne.case)-c.bord3d.o2(personne.case)-c.bord3d.co2(personne.case))
+            PH.pression(c, nom, p, pression, minutes=minutes, azote_pa=azote)
+        else:
+            PH.pression(c,nom,p,TN.PRESSION_INTERNE_PA,minutes=minutes,azote_pa=0.)
+        PH.rayonnement(c, p, minutes, nom=nom,ceinture=ceinture)
         if apport != p["apport_o2"]:
             SA.regler_oxygene(c, nom, apport, int(p["minute"]))
+    from . import medecine_bord as MB, physiologie as PH
+    for nom,(case,_) in getattr(c.bord3d,"dependants",{}).items():
+        p=gens.get(nom)
+        if not p or p["decede"]:continue
+        sim=c.bord3d
+        apport=_souffle(sim,case) if case in sim.gaz else 0
+        SA.regler_oxygene(c,nom,apport,p["minute"])
+        if case in sim.gaz:
+            PH.pression(c,nom,p,sim.pression_totale(case),minutes=minutes,azote_pa=max(0.,sim.p(case)-sim.o2(case)-sim.co2(case)))
+            from .spatial3d import norme,G
+            SA.regler_milieu(c,nom,p["minute"],gravite=min(1000,round(1000*norme(sim._pesanteur(case))/G)))
+            PH.temperature(p,sim.temperature_air.get(case,20.),minutes,humidite=sim.humidite_relative(case))
+        if c.mission:
+            doses=PH.debit_local(c,case if case in sim.gaz else None,p["minute"],minutes,ceinture=ceinture)
+            PH.irradier(p,sum(doses.values()))
+    PH.mesurer_rayonnement(c,minutes,ceinture=ceinture)
+    MB.actualiser(c, minutes)
 
 
-def _pas_physique(c, h, *, piloter=True):
+def _pas_physique(c, h, *, piloter=True, ceinture=None):
     """Un seul volume, un seul vol, mêmes systèmes continus quel que soit l'ordre."""
     try:
         c.bord3d.avancer(h, tableau=False)
@@ -2258,10 +2308,21 @@ def _pas_physique(c, h, *, piloter=True):
         c.noter("Pas physique refusé : " + str(erreur))
         raise
     CLI.avancer(c, h)
+    solaire=c.vie.get("solaire") or {}
+    pos=tuple(solaire["position"]) if solaire.get("position") else None
+    jour=float(solaire.get("jour0") or c.jour)+float(solaire.get("secondes",0.))/86400.
     if piloter:
         integrer_vol(c, h)
     else:
         suivre_vol(c, h, piloter=False)
+    if ceinture is not None and c.mission and pos is not None:
+        from . import rayonnement as RAD
+        solaire=c.vie.get("solaire") or {}
+        fin=solaire.get("position")
+        if fin is not None:
+            jfin=float(solaire.get("jour0") or c.jour)+float(solaire.get("secondes",0.))/86400.
+            dp,de=RAD.ceintures(c,pos,fin,h/60.,jour,jfin)
+            ceinture[0]+=dp;ceinture[1]+=de
     _avancer_travaux_reseau(c, h / 60.0)
     from . import acceleration as AC, quarts as Q
     AC.avancer_bord(c, h)
@@ -2269,12 +2330,12 @@ def _pas_physique(c, h, *, piloter=True):
         Q.accorder_effectif(c)
 
 
-def _fin_pas_physique(c, secondes, avant):
+def _fin_pas_physique(c, secondes, avant, ceinture=None):
     _reprendre_ergols(c)
     if c.bord3d.gaz:
         c.bord3d.stocks["air"] = _air_du_volume(c.bord3d)
     _rapporter(c, avant)
-    _oxygene(c, secondes / 60)
+    _oxygene(c, secondes / 60, ceinture=ceinture)
     _rendre_usure(c)
 
 
@@ -2289,12 +2350,13 @@ def avancer(c, minutes):
     reste = float(minutes) * 60.0
     placer_vol_solaire(c)
     _consigne(c)
+    ceinture=[0.,0.]
     while reste > 1e-9:
         h = _pas_de_vol(c, reste)
         _consigne(c, h)
-        _pas_physique(c, h)
+        _pas_physique(c, h, ceinture=ceinture)
         reste -= h
-    _fin_pas_physique(c, minutes * 60, avant)
+    _fin_pas_physique(c, minutes * 60, avant, tuple(ceinture))
 
 
 def avancer_sous_ordres(c, secondes):
@@ -2303,8 +2365,9 @@ def avancer_sous_ordres(c, secondes):
     Le même environnement continue à évoluer, jusque dans les conduites.
     """
     avant = set(c.bord3d.alertes)
-    _pas_physique(c, secondes, piloter=False)
-    _fin_pas_physique(c, secondes, avant)
+    ceinture=[0.,0.]
+    _pas_physique(c, secondes, piloter=False, ceinture=ceinture)
+    _fin_pas_physique(c, secondes, avant, tuple(ceinture))
 
 
 def _rendre_usure(c):
@@ -2324,10 +2387,15 @@ def vue(c, connus=None, vues=None):
     gens = {}
     inverse = getattr(c, "cases_chantier", {})
     for nom, g in c.bord3d.plan.gens.items():
-        if connus is not None and nom not in connus:
+        dependants=getattr(c.bord3d,"dependants",{})
+        if connus is not None and nom not in connus and not (nom in dependants and vues is not None and tuple(g.case) in vues):
             continue
         gens[nom] = {"case3d": list(g.case), "case": list(inverse.get(tuple(g.case), ())), "appui": c.bord3d.plan.appui(g, c.bord3d.vol),
                      "pression": round(c.bord3d.p(g.case)), "respirable": c.bord3d.respirable(g.case)}
+        if nom in dependants:
+            from . import familles as FAM
+            e=FAM.presents(c).get(nom)
+            if e:gens[nom].update(dependant=True,age=round(FAM.age(c,e),2),taille_m=e["taille_m"],activite=e.get("activite",""))
     feux = c.bord3d.feux
     if vues is not None:
         visibles = {tuple(p) for p in vues}

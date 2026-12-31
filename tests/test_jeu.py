@@ -155,11 +155,29 @@ class Combats(unittest.TestCase):
         self.assertEqual(e["mode"], "bord")
         self.assertEqual(H.instant(j.c), t + 1)
         self.assertTrue(BR.etat(j.c))
+        self.assertIn("CE QUI RESTE", "\n".join(e["console"]))
+        self.assertTrue(any("CE QUI RESTE" in t for t in e["journal"]))
         nombre = sum("Combat contre un " in texte for _, texte in j.c.journal)
         self.assertGreater(nombre, 0)
         self.assertIsNone(j.avancer_secondes(1)["refus"])
         self.assertEqual(H.instant(j.c), t + 2)
         self.assertEqual(nombre, sum("Combat contre un " in texte for _, texte in j.c.journal))
+
+    def test_le_pas_partiel_de_combat_annonce_sa_duree_reelle(self):
+        from chantier.horloge import instant
+
+        j = Jeu()
+        self.assertIsNone(j.agir({"type": "ligne", "ligne": "partir"})["refus"])
+        j._lancer(lambda lire, ecrire: campagne.rencontrer(j.c, "chasseur", lire, ecrire))
+        avant = instant(j.c)
+        e = j.avancer_secondes(121)
+        self.assertIsNone(e["refus"])
+        self.assertEqual(e["avance"], {"demandees": 121, "jouees": 120, "restantes": 1})
+        self.assertEqual(instant(j.c), avant + 120)
+        e = j.agir({"type": "bataille", "action": "avancer", "n": 1})
+        self.assertIsNone(e["refus"])
+        self.assertEqual(e["avance"], {"demandees": 1, "jouees": 1, "restantes": 0})
+        self.assertEqual(instant(j.c), avant + 121)
 
     def test_un_calcul_avec_drones_dehors_n_est_pas_restituable(self):
         from types import SimpleNamespace
@@ -172,6 +190,7 @@ class Combats(unittest.TestCase):
         self.assertFalse(j._calcul_restituable())
 
     def test_une_rencontre_se_joue_puis_laisse_ses_traces(self):
+        from chantier import leurres, sante
         j = Jeu()
         j.agir({"type": "ligne", "ligne": "partir"})
         j._lancer(lambda lire, ecrire: campagne.rencontrer(j.c, "chasseur", lire, ecrire))
@@ -186,16 +205,59 @@ class Combats(unittest.TestCase):
         self.assertIsNone(e["refus"])
         self.assertEqual(instant(j.c), avant + 1)
         self.assertIsNotNone(j.agir({"type": "bataille", "action": "quitter"})["refus"])
-        while not e["bataille"]["fin"]:
-            p = e["bataille"]["propositions"]
-            e = j.agir({"type": "bataille", "action": "valider", "id": p[0]["id"]} if p else {"type": "bataille", "action": "avancer", "n": 120})
-        e = j.agir({"type": "bataille", "action": "quitter"})
+        # Préparer l'issue de la rencontre reproduite en CI. Le test porte sur
+        # la restitution d'une défaite, quelle que soit sa durée de combat.
+        for nom in (j.c.capitaine["nom"], *j.c.equipage):
+            sante.declarer_deces(j.c, nom, "Défaite de la recette")
+        j.b.fin = "perdu"
+        e = j.etat()
+        self.assertFalse(e["commandement_disponible"])
+        self.assertEqual(e["gens"], [])
+        self.assertIn("indisponible", j.agir({"type": "bataille", "action": "quitter"})["refus"])
+
+        leurre = leurres.lancer(j.c, (0, 1, 0), {"niveau": "simple", "nombre": 1})
+        avant, position = instant(j.c), list(leurre["p"])
+        e = j.avancer_secondes(1)
+        self.assertIsNone(e["refus"])
         self.assertEqual(e["mode"], "bord")
-        self.assertIn("CE QUI RESTE", "\n".join(e["console"]))
-        # Le moteur garde son bilan réel ; le capitaine reçoit des témoignages,
-        # pas la copie de cette entrée interne qui nomme l'adversaire caché.
-        self.assertTrue(any(f"Combat contre un {lui}" in t for _,t in j.c.journal))
-        self.assertTrue(any("CE QUI RESTE" in t for t in e["journal"]))
+        self.assertEqual(e["gens"], [])
+        self.assertFalse(j.c.equipage)
+        self.assertFalse(j.c._encore_la(j.c.capitaine["nom"]))
+        self.assertEqual((instant(j.c), leurre["instant"]), (avant + 1, avant + 1))
+        self.assertNotEqual(leurre["p"], position)
+        self.assertFalse(any(f"Combat contre un {lui}" in t for t in e["journal"]))
+        trace = f"Combat contre un {lui}"
+        self.assertEqual(sum(trace in t for _, t in j.c.journal), 1)
+        self.assertFalse(any("s'amarre" in t for t in e["console"]))
+        with tempfile.TemporaryDirectory() as dossier:
+            fichier = Path(dossier) / "après la défaite.json"
+            self.assertIsNone(j.agir({"type": "sauver", "fichier": str(fichier)})["refus"])
+            reprise = Jeu(fichier)
+        self.assertIsNone(reprise.b)
+        self.assertIsNone(reprise.avancer_secondes(1)["refus"])
+        self.assertEqual(instant(reprise.c), avant + 2)
+        self.assertEqual(sum(trace in t for _, t in reprise.c.journal), 1)
+
+    def test_la_defaite_avec_equipage_ne_cree_pas_un_abordage(self):
+        from chantier.horloge import instant
+        from vaisseau.rencontres import pilleur
+
+        j = Jeu()
+        self.assertIsNone(j.agir({"type": "ligne", "ligne": "partir"})["refus"])
+        j._lancer(lambda lire, ecrire: campagne.rencontrer(j.c, "chasseur", lire, ecrire))
+        self.assertTrue(pilleur(j.c, j.b._a.gabarit))
+        effectif = set(j.c.equipage)
+        self.assertTrue(effectif)
+        avant = instant(j.c)
+        j.b.fin = "perdu"
+        e = j.avancer_secondes(1)
+        self.assertIsNone(e["refus"])
+        self.assertEqual(e["mode"], "bord")
+        self.assertIsNone(j.a)
+        self.assertEqual(instant(j.c), avant + 1)
+        self.assertEqual(set(j.c.equipage), effectif)
+        self.assertTrue(any("Combat contre un " in t for _, t in j.c.journal))
+        self.assertFalse(any("s'amarre" in t for t in e["console"]))
 
     def test_changer_de_vol_en_route(self):
         j = Jeu()

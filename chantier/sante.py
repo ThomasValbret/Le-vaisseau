@@ -10,6 +10,9 @@ aux combats n'est imposé : l'état vit dans ``c.vie["sante"]`` et reste en JSON
 import json
 
 from .histoire import tirage
+from . import physiologie as PH
+from . import sommeil as SOM
+from . import immunologie as IM, pharmacologie as PK, metabolisme as MET
 
 ECHELLE = 1000
 JOUR = 1440
@@ -49,6 +52,7 @@ ANATOMIE = {
     "rate": {"couches": ("organe",), "sang": 20.0},
     "gonades": {"couches": ("organe",), "sang": 8.0},
     "organe_reproducteur": {"couches": ("organe",), "sang": 10.0},
+    **{k:{"couches":("organe",),"sang":v} for k,v in (("ovaire_gauche",8.),("ovaire_droit",8.),("trompe_gauche",3.),("trompe_droite",3.),("uterus",30.),("col_uterin",8.),("vagin",8.),("testicule_gauche",8.),("testicule_droit",8.),("epididyme_gauche",3.),("epididyme_droit",3.),("canal_deferent_gauche",2.),("canal_deferent_droit",2.),("prostate",8.),("penis",10.))},
 }
 
 NERFS_PARTIES = (
@@ -277,6 +281,8 @@ def traumatisme(c, nom, partie, mecanisme, gravite, profondeur, minute, *,
         raise ValueError("On ne peut plus blesser une personne décédée dans ce moteur.")
     prof = MECANISMES[mecanisme]
     couches = ANATOMIE[partie]["couches"]
+    if profondeur=="os" and mecanisme in ("contondant","ecrasement"):
+        gravite=min(1000,round(gravite*(1+.5*max(0.,1000-p.get("densite_osseuse",1000))/1000)))
     tissus = _degats(mecanisme, couches, profondeur, gravite)
     if ouvert is not None and not isinstance(ouvert, bool):
         raise ValueError("Le caractère ouvert doit être booléen ou laissé implicite.")
@@ -361,7 +367,7 @@ def _actif(dispositif, minute):
 
 
 def _effet(dispositif, minute):
-    return dispositif.get("effet", 0) / ECHELLE if _actif(dispositif, minute) else 0.0
+    return PK.effet(dispositif) if _actif(dispositif, minute) else 0.0
 
 
 def _fiche(p, identifiant):
@@ -535,6 +541,8 @@ def infecter(c, nom, agent, charge, minute, *, partie=None, source=None,
         "traitement": None,
         "resolue": False,
     }
+    if AGENTS[agent].get("classe") == "bacterie":
+        infection["resistances"] = {"antibiotique": IM.RESISTANCE_INITIALE}
     p["infections"].append(infection)
     p["journal"].append({
         "minute": int(minute), "type": "infection", "id": infection["id"],
@@ -544,7 +552,8 @@ def infecter(c, nom, agent, charge, minute, *, partie=None, source=None,
 
 
 def _inflammation(p):
-    return max((i["charge"] for i in p["infections"] if not i["resolue"]), default=0.0)
+    return max((i["charge"] * AGENTS[i["agent"]].get("inflammation_systemique",1.)
+                for i in p["infections"] if not i["resolue"]), default=0.0)
 
 
 def _volume(p):
@@ -578,7 +587,7 @@ def _circulation(p):
     volume_effectif = _borne(_volume(p) + 180 * rehydratation)
     # En dessous d'environ 35 % du volume initial, le débit efficace s'effondre.
     volémie = _borne((volume_effectif - 350) / 650 * ECHELLE)
-    choc = _borne(ECHELLE - max(0.0, _inflammation(p) - 700) * 0.65)
+    choc = _borne(ECHELLE - max(0.0, _inflammation(p) - 700) * 0.80)
     base = _borne(coeur * volémie * choc / (ECHELLE * ECHELLE))
     naturelle = base * _effets_contexte(p)["circulation"]
     assistance = _effet(p.get("supports", {}).get("circulatoire"), p["minute"])
@@ -586,7 +595,7 @@ def _circulation(p):
     return _borne(max(naturelle, mecanique))
 
 
-def _respiration(p):
+def _respiration(p, *, sans_assistance=False):
     poumons = (_fonction_partie(p, "poumon_gauche")
                + _fonction_partie(p, "poumon_droit")) / 2
     commande = _fonction_region(p, "tronc_cerebral", connectee=False)
@@ -594,7 +603,7 @@ def _respiration(p):
     base = _borne(poumons * commande * voies / (ECHELLE * ECHELLE))
     naturelle = base * _effets_contexte(p)["respiration"]
     # Le ventilateur supplée la commande, pas le parenchyme ni les voies aériennes.
-    assistance = _effet(p.get("supports", {}).get("respiratoire"), p["minute"])
+    assistance = 0. if sans_assistance else _effet(p.get("supports", {}).get("respiratoire"), p["minute"])
     mecanique = assistance * poumons * voies / ECHELLE
     return _borne(max(naturelle, mecanique))
 
@@ -642,7 +651,14 @@ def _capacites(p):
     nutrition = _borne(p["nutrition"])
     reproduction = (_capacite_locale(p, "gonades")
                     * _capacite_locale(p, "organe_reproducteur") / ECHELLE)
-    return {k: int(round(_borne(v))) for k, v in {
+    organes=p.get("anatomie_reproductive",())
+    if "uterus" in organes:
+        voies=max(min(_capacite_locale(p,"ovaire_"+cote),_capacite_locale(p,"trompe_"+("droite" if cote=="droit" else cote))) for cote in ("gauche","droit"))
+        reproduction*=min(voies,_capacite_locale(p,"uterus"),_capacite_locale(p,"col_uterin"),_capacite_locale(p,"vagin"))/ECHELLE
+    elif "prostate" in organes:
+        voies=max(min(_capacite_locale(p,"testicule_"+cote),_capacite_locale(p,"epididyme_"+cote),_capacite_locale(p,"canal_deferent_"+cote)) for cote in ("gauche","droit"))
+        reproduction*=min(voies,_capacite_locale(p,"prostate"),_capacite_locale(p,"penis"))/ECHELLE
+    valeurs = {k: int(round(_borne(v))) for k, v in {
         "conscience": conscience,
         "mobilite": (jambe_gauche + jambe_droite) / 2 * conscience * contexte["motricite"] / ECHELLE * _vigueur(p),
         "manipulation": (bras_gauche + bras_droit) / 2 * contexte["motricite"] * _vigueur(p),
@@ -661,6 +677,13 @@ def _capacites(p):
         "immunite": p["immunite"] * nutrition * infection * contexte["immunite"] / (ECHELLE * ECHELLE),
         "reproduction": reproduction * min(nutrition, oxy, infection) / ECHELLE,
     }.items()}
+    valeurs["cognition"] = round(valeurs["cognition"] * PH.facteurs(p)["cognition"] * SOM.facteurs(p)["cognition"])
+    valeurs["memoire"] = round(valeurs["memoire"] * SOM.facteurs(p)["memoire"])
+    valeurs=PH.capacites(p,valeurs)
+    for k,v in p.get("maturation",{}).items():
+        if k in valeurs:valeurs[k]=round(valeurs[k]*v)
+    if p.get("naissance_bord") and p.get("age_biologique",0)<18:valeurs["reproduction"]=0
+    return dict.fromkeys(valeurs,0) if p["decede"] else valeurs
 
 
 def capacites(c, nom):
@@ -684,7 +707,7 @@ def traiter(c, nom, cible, action, minute, *, duree=180, effet=700):
     if p["decede"]:
         raise ValueError("Le moteur ne traite plus une personne décédée.")
     if action == "analgesie":
-        p["analgesie"] = {"jusqua": int(minute + duree), "effet": effet}
+        p["analgesie"] = PK.administrer(p,p.get("analgesie"),action,minute,duree,effet)
         return _resultat(p, action, minute, True)
     if not cible:
         raise ValueError("Ce traitement exige une lésion ou un épisode cible.")
@@ -708,9 +731,7 @@ def traiter(c, nom, cible, action, minute, *, duree=180, effet=700):
                              f"agent non sensible à {action} ou absence d'indication")
         if fiche["resolue"]:
             return _resultat(p, action, minute, False, cible, "infection déjà résolue")
-        fiche["traitement"] = {
-            "type": action, "jusqua": int(minute + duree), "effet": effet,
-        }
+        fiche["traitement"] = PK.administrer(p,fiche.get("traitement"),action,minute,duree,effet)
         return _resultat(p, action, minute, True, cible)
 
     if action == "reperfusion":
@@ -769,7 +790,7 @@ def traiter(c, nom, cible, action, minute, *, duree=180, effet=700):
     return _resultat(p, action, minute, True, cible)
 
 
-def diagnostiquer(c, nom, cible, minute, *, competence=500, materiel=500):
+def diagnostiquer(c, nom, cible, minute, *, competence=500, materiel=500, soignant=None):
     """Tente une identification ; les échecs ne révèlent aucun détail caché."""
     competence = _entier(competence, "competence")
     materiel = _entier(materiel, "materiel")
@@ -799,7 +820,7 @@ def diagnostiquer(c, nom, cible, minute, *, competence=500, materiel=500):
     }[fiche["categorie"]]
     dossier["suspicion"] = {
         "minute": int(minute), "orientation": orientation,
-        "confiance_examen": probabilite,
+        "confiance_examen": probabilite, "auteur": soignant,
     }
     reussi = tirage(c.graine, "sante", "diagnostic", nom, cible, minute) % ECHELLE < probabilite
     if not reussi:
@@ -833,12 +854,14 @@ def diagnostiquer(c, nom, cible, minute, *, competence=500, materiel=500):
             "mecanisme": fiche["mecanisme"], "region": fiche.get("region"),
             "connexion": fiche.get("connexion"), "gravite": fiche["gravite"],
         }
-    dossier.update(confirme=True, minute=int(minute), details=details)
+    dossier.update(confirme=True, minute=int(minute), details=details, auteur=soignant)
     p["journal"].append({"minute": int(minute), "type": "diagnostic", "id": cible})
     return True
 
 
 def _debits(p, lesion):
+    if lesion.get("hemostase") >= 1 or lesion.get("cicatrisee"):
+        return 0.,0.
     externe = lesion["hemorragie_externe"] * (1 - lesion["hemostase"])
     interne = lesion["hemorragie_interne"] * (1 - lesion["hemostase"])
     if lesion["chirurgie"]:
@@ -910,7 +933,7 @@ def signes(c, nom):
         "douleur": _douleur(p),
         "plaies": plaies,
         "fievre": _inflammation(p) >= 200,
-        "paleur": _volume(p) < 750,
+        "paleur": _volume(p) < 750 or MET.transport(p)<.75,
         "essoufflement": p.get("o2_cellulaire", p["oxygenation"]) < 750,
         "mobilite": cap["mobilite"],
         "communication": cap["communication"],
@@ -962,13 +985,13 @@ def _evoluer_lesion(c, nom, p, lesion):
     contexte = _effets_contexte(p)
     # L'hémostase dépend de la coagulation et des gestes locaux ; elle ne
     # répare ni les tissus ni l'os. La chirurgie a déjà fixé l'hémostase à 1.
-    if not lesion["chirurgie"]:
+    if not lesion["chirurgie"] and lesion["hemostase"] < 1:
         naturelle = (0.00008 + 0.00016 * p["constitution"] / ECHELLE) * contexte["coagulation"]
         # Un petit vaisseau se bouche seul en une heure environ ; au-delà de CAILLOT mL/min, le sang emporte le caillot.
         # Comprimer aide donc deux fois : la main ralentit le sang, et le caillot tient.
         naturelle += 0.02 * max(0.0, 1 - sum(_debits(p, lesion)) / CAILLOT) ** 2 * contexte["coagulation"]
         compression = 0.003 * _effet(lesion["compression"], minute)
-        lesion["hemostase"] = _borne(lesion["hemostase"] + naturelle + compression, 0, 0.995)
+        lesion["hemostase"] = _borne(lesion["hemostase"] + naturelle + compression, 0, 1.)
     externe, interne = _debits(p, lesion)
     total = externe + interne
     if total > 0 and p["sang_ml"] > 0:
@@ -977,6 +1000,7 @@ def _evoluer_lesion(c, nom, p, lesion):
         interne *= facteur
         lesion["perte_externe_ml"] += externe
         lesion["perte_interne_ml"] += interne
+        MET.perte_sang(p,externe+interne)
         p["sang_ml"] = max(0.0, p["sang_ml"] - externe - interne)
 
     garrot = _effet(lesion["garrot"], minute)
@@ -993,17 +1017,32 @@ def _evoluer_lesion(c, nom, p, lesion):
 
     if p["oxygenation"] > 500 and _volume(p) > 500 and _inflammation(p) < 800:
         for tissu, etat in lesion["tissus"].items():
-            vitesse = REPARATION[tissu]
+            # REPARATION est une fraction de tissu par minute, les dégâts sont sur 1000.
+            vitesse = ECHELLE * REPARATION[tissu]
             if tissu == "os":
                 vitesse *= 1.0 if lesion["immobilise"] else 0.12
             elif lesion["ouvert"] and not lesion["ferme"]:
                 vitesse *= 0.55
             vitesse *= (0.5 + p["nutrition"] / (2 * ECHELLE))
             vitesse *= 0.5 + p["oxygenation"] / (2 * ECHELLE)
-            vitesse *= contexte["cicatrisation"]
+            vitesse *= contexte["cicatrisation"] * p.get("facteur_repos", 1.0)
+            # Une atteinte importante requiert un soutien régulier ; au mieux on
+            # retrouve la vitesse nominale du tissu. Jamais de bonus surnaturel.
+            if lesion["gravite"] >= 500:
+                vitesse *= .65 + .35 * _effet(p.get("soutien_tissulaire"), minute)
             etat["vivant"] = max(0.0, etat["vivant"] - vitesse)
 
-    if lesion["contamination"] > 0:
+    # La fermeture naturelle concerne la peau ; les dommages profonds et
+    # les séquelles restent dans la même fiche anatomique.
+    peau=[t for k,t in lesion["tissus"].items() if k in ("epiderme","derme")]
+    if peau and all(t["vivant"]<=1e-8 and t["necrotique"]<=1e-8 for t in peau):
+        lesion["ferme"]=True
+        lesion["contamination"]=0
+    if all(t["vivant"]<=1e-8 and t["necrotique"]<=1e-8 for t in lesion["tissus"].values()):
+        lesion["cicatrisee"]=True
+        lesion["hemostase"]=1.
+        lesion["contamination"]=0
+    if lesion["contamination"] > 0 and not lesion["ferme"]:
         deja = any(i.get("source") == lesion["id"] for i in p["infections"])
         if not deja:
             risque = lesion["contamination"] * (0.35 if lesion["debride"] else 1.0)
@@ -1015,26 +1054,42 @@ def _evoluer_lesion(c, nom, p, lesion):
                          minute, partie=lesion["partie"], source=lesion["id"])
 
 
+def _charge_sans_antimicrobien(p,infection,charge):
+    immunite = _capacites(p)["immunite"] / ECHELLE
+    profil=AGENTS[infection["agent"]]
+    # Les infections autolimitées acquièrent une réponse immunitaire adaptative ;
+    # elles ne sont pas un sepsis croissant par défaut.
+    if IM.reponse(p,infection,profil,immunite):
+        defense=max(.08,p["immunite"]/1000* _effets_contexte(p)["immunite"])
+        return charge-charge*.003*defense-.06*defense
+    croissance = profil["croissance"] * (1.15 - immunite)
+    return charge+charge*croissance-.02*immunite
+
+
 def _evoluer_infection(p, infection):
     if infection["resolue"]:
         return
     charge = infection["charge"]
     traitement = infection.get("traitement")
     if _actif(traitement, p["minute"]):
-        # Seul le traitement validé pour cet agent a pu être enregistré.
-        effet = traitement["effet"] / ECHELLE
-        charge *= 1 - 0.004 * effet
-        charge -= 0.05
+        # Seul le traitement validé pour cet agent a pu être enregistré. Les
+        # fractions sensibles et résistantes restent un seul épisode agrégé :
+        # la seconde continue à croître ou à être contrôlée par l'immunité.
+        effet = _effet(traitement,p["minute"])
+        sensibilite=IM.sensibilite(infection,traitement["type"])
+        sensible=charge*sensibilite*(1-0.004*effet)-0.05*sensibilite
+        resistant=charge*(1-sensibilite)
+        if resistant>0:resistant=_charge_sans_antimicrobien(p,infection,resistant)
+        charge=sensible+resistant
+        IM.selectionner(infection,traitement["type"],effet)
     else:
-        immunite = _capacites(p)["immunite"] / ECHELLE
-        croissance = AGENTS[infection["agent"]]["croissance"] * (1.15 - immunite)
-        charge += charge * croissance
-        charge -= 0.02 * immunite
+        charge=_charge_sans_antimicrobien(p,infection,charge)
     infection["charge"] = _borne(charge, 0, 1800)
     infection["charge_max"] = max(infection["charge_max"], infection["charge"])
     if infection["charge"] < 1:
         infection["charge"] = 0.0
         infection["resolue"] = True
+        infection["minute_resolution"] = p["minute"]
         infection["traitement"] = None
 
 
@@ -1090,12 +1145,36 @@ def _evoluer_oxygene(p):
 def _minute(c, nom, p):
     if p["decede"]:
         return
+    PH.accumuler_gravite(p,1)
+    PH.journee(c, nom, p, p["minute"] + 1)
     for exposition in list(p.get("expositions", ())):
         _evoluer_exposition(c, nom, p, exposition)
     for lesion in list(p["lesions"]):
         _evoluer_lesion(c, nom, p, lesion)
+    # Une seule progression à la minute du corps ; les traitements gardent
+    # leur état de concentration dans leur fiche historique.
+    if (p["lesions"] or p["infections"] or p.get("maladies") or p.get("soif",0)
+        or p.get("o2_cellulaire",1000)<500 or PK.actif_metabolique(p.get("analgesie"))
+        or MET.actif(p) or p["nutrition"]<350
+        or p.get("masse_erythrocytaire",1)<1):
+        ctx=_effets_contexte(p)
+        rein,foie=ctx["clairance_renale"],ctx["clairance_hepatique"]
+        MET.avancer(p,rein,foie)
+        PK.avancer(p.get("analgesie"),rein,foie)
+        for infection in p["infections"]:PK.avancer(infection.get("traitement"),rein,foie)
     for infection in p["infections"]:
         _evoluer_infection(p, infection)
+    # Une perte digestive aggrave la dette hydrique existante, pas un choc
+    # septique fictif. Un apport réel la compense via abreuver().
+    pertes=sum(AGENTS[i["agent"]].get("perte_hydrique",0.)*min(1.,i["charge"]/300)/JOUR
+               for i in p["infections"] if not i["resolue"] and p["minute"]-i["minute"]>=AGENTS[i["agent"]]["incubation"])
+    if pertes:
+        p["soif"]=p.get("soif",0.)+pertes
+        if p["soif"]>=SOIF:_decede(p,"déshydratation")
+    # Remplacement lent du volume sanguin lorsque la perte est maîtrisée.
+    # Pas de restitution instantanée, ni de création pendant l’hémorragie.
+    if (p["nutrition"]>=650 and p.get("soif",0)<1 and not any(sum(_debits(p,l))>1e-8 for l in p["lesions"])):
+        p["sang_ml"]=min(p["sang_total_ml"],p["sang_ml"]+p["sang_total_ml"]*.025/JOUR)
     _evoluer_cerveau(p)
     _evoluer_environnement(p)
     _evoluer_oxygene(p)
@@ -1104,9 +1183,12 @@ def _minute(c, nom, p):
 def _stable(p):
     """Vrai pour un corps sain et au repos : une minute de plus n'y change rien."""
     milieu = p.get("environnement") or {}
-    return (not (p["lesions"] or p["infections"] or p.get("expositions") or p.get("neurologiques") or p.get("maladies") or p.get("supports"))
+    return (not PK.actif_metabolique(p.get("analgesie")) and p.get("masse_erythrocytaire",1)>=1
+            and not MET.actif(p) and p["nutrition"]>=350
+            and p["sang_ml"]>=p["sang_total_ml"] and not (p["lesions"] or p["infections"] or p.get("expositions") or p.get("neurologiques") or p.get("maladies") or p.get("supports"))
             and p["apport_o2"] == p["oxygenation"] == p.get("o2_cellulaire", p["oxygenation"]) == ECHELLE
             and not p["anoxie_minutes"] and not p["choc_minutes"] and not p.get("stress", 0)
+            and p.get("syncope_jusqua", 0) <= p["minute"]
             and milieu.get("gravite", ECHELLE) >= 200 and milieu.get("confinement", 0) < 700
             and all(effet["jusqua"] <= p["minute"] for effet in (p["analgesie"], p["rehydratation"])))
 
@@ -1114,12 +1196,19 @@ def _stable(p):
 def _jusqua(c, nom, p, minute):
     if isinstance(minute, bool) or not isinstance(minute, int) or minute < p["minute"]:
         raise ValueError("Le temps médical est absolu, entier et ne peut pas reculer.")
+    if p["decede"]:
+        p["minute"] = minute
+        return
     while p["minute"] < minute:
         stable = _stable(p)
         _minute(c, nom, p)
         p["minute"] += 1
-        if stable and _stable(p):  # la minute jouée l'a confirmé : les suivantes seraient les mêmes
-            p["minute"] = minute
+        if stable and _stable(p):
+            # Ne jamais sauter une échéance biologique modifiant les fonctions.
+            limite = p.get("minute_biologique", minute) + JOUR - 1
+            prochain=min(minute,max(p["minute"],limite))
+            PH.accumuler_gravite(p,prochain-p["minute"])
+            p["minute"]=prochain
 
 
 JEUNE = 42             # jours sans rien manger avant d'en mourir
@@ -1160,13 +1249,15 @@ def _vigueur(p):
 def evenement(c, nom, cle, partie, mecanisme, gravite, profondeur, minute, *, etiologie="indeterminee"):
     """Applique une blessure une seule fois pour une clé d'évènement. Renvoie la fiche, ou None si déjà vue."""
     vus = _etat(c).setdefault("evenements", [])
-    if cle in vus:
+    cle_personne = f"{nom}|{cle}"
+    if cle in vus or cle_personne in vus:
         return None
-    vus.append(cle)
     p = initialiser(c, nom, minute)
     if p["decede"]:
         return None
-    return traumatisme(c, nom, partie, mecanisme, gravite, profondeur, minute, etiologie=etiologie)
+    lesion = traumatisme(c, nom, partie, mecanisme, gravite, profondeur, minute, etiologie=etiologie)
+    vus.append(cle_personne)
+    return lesion
 
 
 def declarer_deces(c, nom, cause):
@@ -1174,22 +1265,45 @@ def declarer_deces(c, nom, cause):
     p = initialiser(c, nom)
     if p["decede"]:
         return False
-    p["decede"] = True
-    p["cause"] = cause
+    _decede(p, cause)
     return True
 
 
-def avancer(c, minutes=1):
-    """Fait avancer chaque corps du même nombre de minutes, sans saut de calcul."""
+def avancer(c, minutes=1, *, avant_minute=None, debut_bord=None):
+    """Avance les corps. Le bord peut injecter une exposition simultanée avant chaque minute."""
     if isinstance(minutes, bool) or not isinstance(minutes, int) or minutes < 0:
         raise ValueError("La durée doit être un nombre entier de minutes positif ou nul.")
     avant = {nom: len(p["journal"]) for nom, p in _etat(c)["gens"].items()}
-    for nom, p in _etat(c)["gens"].items():
-        _jusqua(c, nom, p, p["minute"] + minutes)
+    if debut_bord is not None:
+        # Le corps possède un curseur d’intégration, pas une horloge qui
+        # s’ajoute à celle du jeu. Rattraper une entrée ancienne sans rejouer.
+        avancer_jusqua_bord(c,debut_bord)
+        if avant_minute is None:
+            for nom,p in list(_etat(c)["gens"].items()):
+                if not p.get("hors_bord") and p["minute"]<debut_bord+minutes:
+                    _jusqua(c,nom,p,debut_bord+minutes)
+        else:
+            for i in range(minutes):
+                avant_minute(i)
+                for nom,p in sorted(_etat(c)["gens"].items()):
+                    if not p.get("hors_bord") and p["minute"]<debut_bord+i+1:
+                        _jusqua(c,nom,p,debut_bord+i+1)
+    elif avant_minute is None:
+        for nom, p in _etat(c)["gens"].items():
+            if not p.get("hors_bord"):
+                _jusqua(c, nom, p, p["minute"] + minutes)
+    else:
+        # Toutes les expositions de la minute n’utilisent que les états au début
+        # de cette minute, jamais un corps déjà avancé de plusieurs minutes.
+        for i in range(minutes):
+            avant_minute(i)
+            for nom, p in sorted(_etat(c)["gens"].items()):
+                if not p.get("hors_bord"):
+                    _jusqua(c, nom, p, p["minute"] + 1)
     return [
         json.loads(json.dumps(e))
         for nom, p in _etat(c)["gens"].items()
-        for e in p["journal"][avant[nom]:]
+        for e in p["journal"][avant.get(nom,0):]
     ]
 
 
@@ -1243,10 +1357,8 @@ def atteint(c, nom):
         return False
     if p.get("decede"):
         return True
-    if vivant(p) >= 20:
-        return True
-    cap = _capacites(p)
-    return min(cap["conscience"], cap["mobilite"], cap["manipulation"]) < 700
+    from . import aptitudes as AP
+    return AP.repos_necessaire(c, nom)
 
 
 def jours_projetes(c, nom):
@@ -1312,20 +1424,60 @@ def absorber_repos(c):
             projeter_repos(c, nom)
 
 
-def assister_cicatrisation(c, nom, jours):
-    """Le lit et le soin retirent une part de dommage réversible, lue ensuite en jours."""
+def soutien_tissulaire(c, nom, qualite, duree=1440):
+    """Conditions de réparation maintenues par un soin réellement effectué."""
     p = corps(c, nom)
-    if not p or p.get("decede"):
-        return
-    reste = max(0.0, float(jours)) * 135
-    for lesion in p.get("lesions", ()):
-        for etat in lesion["tissus"].values():
-            if reste <= 0:
-                break
-            pris = min(etat["vivant"], reste)
-            etat["vivant"] -= pris
-            reste -= pris
-    projeter_repos(c, nom)
+    if p and not p["decede"]:
+        p["soutien_tissulaire"] = {"jusqua": p["minute"] + duree, "effet": _entier(qualite)}
+
+
+def regler_repos(c, nom, facteur):
+    """Facteur de récupération borné : ni réparation instantanée ni nécrose effacée."""
+    p = corps(c, nom)
+    if p and not p.get("decede"):
+        p["facteur_repos"] = max(0.0, min(1.0, float(facteur)))
+
+
+def assister_cicatrisation(c, nom, jours):
+    """Compatibilité ancienne API : règle les conditions, ne soustrait plus de dégâts."""
+    regler_repos(c, nom, jours)
+
+
+def avancer_jusqua_bord(c, minute):
+    """Rattrape l’horloge de carrière, en respectant les échéances de naissance.
+    Une naissance dans un jour sauté ne décale pas l’âge ni le corps du bébé
+    à la fin du jour. Les nouveaux corps vivent le reliquat de ce même jour.
+    """
+    from . import familles as FAM
+    dates=sorted({g["fin_travail"] for g in FAM.lire(c).get("grossesses",{}).values()
+                  if g.get("etat")=="travail" and g["fin_travail"]<=minute})
+    for date in dates:
+        _rattraper_corps(c,date)
+        FAM.actualiser_travail(c,minute=date)
+    _rattraper_corps(c,minute)
+
+
+def _rattraper_corps(c, minute):
+    for nom, p in list(((c.vie.get("sante") or {}).get("gens") or {}).items()):
+        if not p.get("hors_bord") and p["minute"] < minute:
+            debut = p["minute"]
+            if not p["decede"] and ("quarts" in c.vie or "sommeil" in p):
+                phase = int(p.get("sommeil", {}).get("phase", 360))
+                from . import service as SE
+                heures = SE.sommeil(SE.heures(c, nom)) if hasattr(c, "equipage") and hasattr(c, "capitaine") and "rythme" in c.vie else 8.
+                if not p.get("naissance_bord"):
+                    heures=SOM.duree_planifiee(p,heures,libre=not getattr(c,"mission",None))
+                if p.get("naissance_bord"):
+                    from . import familles as FAM
+                    heures=FAM.sommeil_heures(c,nom) or heures
+                # Intercaler les effets plutôt que d'appliquer la fin de journée
+                # rétroactivement à tous les tissus. Pas de temps médical fixe.
+                while p["minute"] < minute and not p["decede"]:
+                    fin = min(minute, p["minute"] + 60)
+                    SOM.rattraper(p, p["minute"], fin, phase, heures=heures)
+                    PH.rayonnement(c,p,fin-p["minute"],nom=nom)
+                    _jusqua(c, nom, p, fin)
+            _jusqua(c, nom, p, minute)
 
 
 def avancer_nuit_si_besoin(c):
@@ -1336,16 +1488,8 @@ def avancer_nuit_si_besoin(c):
     gens = etat.get("gens") or {}
     if not gens:
         return
-    p = next(iter(gens.values()))
-    deja = etat.get("minute_nuit")
-    depart = p.get("arrivee", p["minute"])
-    if deja is None:
-        manque = p["minute"] < depart + 1000
-    else:
-        manque = p["minute"] < deja + 1000
-    if manque:
-        avancer(c, JOUR)
-    etat["minute_nuit"] = next(iter(etat["gens"].values()))["minute"]
+    from . import intendance as INT
+    avancer_jusqua_bord(c, INT.minute(c))
 
 
 # ---------------------------------------------------------------------------
@@ -1353,8 +1497,19 @@ def avancer_nuit_si_besoin(c):
 # ---------------------------------------------------------------------------
 
 MALADIES = {
+    "mucoviscidose":{"organe":"poumon_gauche","description":"sécrétions visqueuses et malabsorption"},
+    "drepanocytose":{"organe":None,"description":"hémoglobine et crises vaso-occlusives"},
+    "phenylcetonurie":{"organe":None,"description":"métabolisme de la phénylalanine"},
+    "hemophilie":{"organe":None,"description":"déficit héréditaire de coagulation"},
+    "hypercholesterolemie_familiale":{"organe":None,"description":"risque cardiovasculaire héréditaire"},
+    "huntington":{"organe":"tete","description":"neurodégénérescence héréditaire"},
+    "mitochondriopathie":{"organe":None,"description":"métabolisme énergétique mitochondrial"},
     "diabete": {"organe": "pancreas", "description": "régulation glycémique et défenses"},
+    "apnee_sommeil": {"organe":"voies_respiratoires","description":"interruptions respiratoires nocturnes"},
+    "insomnie": {"organe":None,"description":"difficulté d’endormissement et maintien du sommeil"},
+    "cancer_radio_induit": {"organe":None,"description":"pathologie tumorale différée après irradiation"},
     "asthme": {"organe": "voies_respiratoires", "description": "bronchoconstriction"},
+    "embolie_pulmonaire": {"organe": "poumon_gauche", "description": "obstruction vasculaire pulmonaire"},
     "insuffisance_cardiaque": {"organe": "coeur", "description": "réserve de débit"},
     "insuffisance_renale": {"organe": "rein_gauche", "description": "clairance rénale"},
     "insuffisance_hepatique": {"organe": "foie", "description": "métabolisme et coagulation"},
@@ -1363,6 +1518,9 @@ MALADIES = {
     "epilepsie": {"organe": None, "description": "seuil convulsif"},
     "immunodepression": {"organe": "rate", "description": "défenses anti-infectieuses"},
     "trouble_anxieux": {"organe": None, "description": "retentissement psychique"},
+    "alzheimer": {"organe": "tete", "description": "neurodégénérescence cognitive progressive"},
+    "parkinson": {"organe": "tete", "description": "neurodégénérescence motrice progressive"},
+    "sla": {"organe": "tete", "description": "atteinte progressive des motoneurones"},
 }
 
 AGENTS.update({
@@ -1398,6 +1556,7 @@ AGENTS.update({
     "norovirus": {
         "croissance": 0.0011, "traitement": None, "classe": "virus",
         "incubation": 12 * 60, "symptomes": ((40, "vomissements"), (120, "diarrhee"), (300, "dehydratation")),
+        "reponse_jours": 1.5, "inflammation_systemique": .12, "perte_hydrique": .6, "charge_cas": 250,
     },
     "hepatite_a": {
         "croissance": 0.0004, "traitement": None, "classe": "virus",
@@ -1407,11 +1566,14 @@ AGENTS.update({
         "croissance": 0.0008, "traitement": "antifongique", "classe": "champignon",
         "incubation": 0, "symptomes": ((200, "fievre"), (600, "sepsis")),
     },
+    "hepatite_b": {"croissance": 0.0003, "traitement": "antiviral", "classe": "virus",
+        "incubation": 60*JOUR, "symptomes": ((100,"fatigue"),(300,"ictere"),(600,"atteinte_hepatique"))},
     "aspergillus": {
         "croissance": 0.0006, "traitement": "antifongique", "classe": "champignon",
         "incubation": 0, "symptomes": ((160, "toux"), (400, "insuffisance_respiratoire")),
     },
 })
+IM.completer(AGENTS)
 for _agent in AGENTS.values():
     _agent.setdefault("classe", "bacterie")
     _agent.setdefault("incubation", 0)
@@ -1879,6 +2041,37 @@ def _effets_contexte(p):
         "transport_o2": 1.0, "utilisation_o2": 1.0,
         "symptomes": {}, "interactions": [],
     }
+    for cle, facteur in PH.facteurs(p).items():
+        if cle in ctx:
+            ctx[cle] *= facteur
+    for cle, facteur in SOM.facteurs(p).items():
+        if cle in ctx:
+            ctx[cle] *= facteur
+    for effets in (MET.facteurs(p),PK.effets(p)):
+        for cle,facteur in effets.items():ctx[cle]*=facteur
+    for signe,niveau in MET.symptomes(p).items():_signe(ctx,signe,niveau)
+    if p["lesions"]:
+        ctx["clairance_renale"]*=(_fonction_partie(p,"rein_gauche")+_fonction_partie(p,"rein_droit"))/2000
+        ctx["clairance_hepatique"]*=_fonction_partie(p,"foie")/1000
+    if p.get("syncope_jusqua", 0) > p["minute"]:
+        ctx["conscience"] *= .05
+    gest=p.get("grossesse_physio",{})
+    terme=max(0.,min(1.,gest.get("jour",0)/266))
+    ctx["motricite"]*=1-.15*terme**2
+    if gest.get("travail"):ctx["motricite"]*=.35
+    if p.get("postpartum_jusqua",0)>p["minute"]:
+        ctx["motricite"]*=1-.18*min(1.,(p["postpartum_jusqua"]-p["minute"])/(14*1440))
+    t = p.get("temperature_centrale", 37.)
+    if t < 35:
+        _signe(ctx, "hypothermie", (35-t)*150)
+    elif t > 38.5:
+        _signe(ctx, "hyperthermie", (t-38.5)*200)
+    if p.get("dose_recente_mgy",0.)>=500:
+        _signe(ctx,"fatigue",min(1000.,p["dose_recente_mgy"]/3))
+        if p["dose_recente_mgy"]>=1000:
+            _signe(ctx,"nausees",min(1000.,p["dose_recente_mgy"]/4))
+    if p.get("charge_decompression",0.) >= 100:
+        _signe(ctx, "douleurs_articulaires", min(1000., p["charge_decompression"]))
     if p.get("stress", 0) >= 400:
         _signe(ctx, "stress_de_confinement", p["stress"])
     maladies = {m["type"]: m["gravite"] / ECHELLE for m in p.get("maladies", ()) if m["active"]}
@@ -1896,12 +2089,36 @@ def _effets_contexte(p):
             ctx["cicatrisation"] *= 1 - 0.40 * g
         elif type_maladie == "immunodepression":
             ctx["immunite"] *= 1 - 0.85 * g
+        elif type_maladie == "embolie_pulmonaire":
+            ctx["circulation"] *= 1-.55*g
+            ctx["transport_o2"] *= 1-.30*g
+            _signe(ctx, "dyspnee", 800*g)
         elif type_maladie == "asthme":
             ctx["respiration"] *= 1 - 0.15 * g
+        elif type_maladie == "mucoviscidose":
+            ctx["respiration"]*=1-.4*g;ctx["digestion"]*=1-.45*g;ctx["immunite"]*=1-.2*g
+        elif type_maladie == "drepanocytose":
+            ctx["transport_o2"]*=1-.45*g;ctx["circulation"]*=1-.25*g
+        elif type_maladie == "phenylcetonurie":
+            ctx["conscience"]*=1-.18*g
+        elif type_maladie == "hemophilie":
+            ctx["coagulation"]*=1-.9*g
+        elif type_maladie == "hypercholesterolemie_familiale":
+            ctx["circulation"]*=1-.12*g
+        elif type_maladie == "huntington":
+            ctx["motricite"]*=1-.6*g
+        elif type_maladie == "mitochondriopathie":
+            ctx["utilisation_o2"]*=1-.45*g;ctx["motricite"]*=1-.3*g
         elif type_maladie == "anemie":
             ctx["transport_o2"] *= 1 - 0.70 * g
         elif type_maladie == "coagulopathie":
             ctx["coagulation"] *= 1 - 0.85 * g
+        elif type_maladie == "cancer_radio_induit":
+            ctx["transport_o2"] *= 1-.25*g
+            ctx["immunite"] *= 1-.25*g
+            _signe(ctx,"fatigue",500*g)
+        elif type_maladie == "apnee_sommeil" and p.get("sommeil",{}).get("stade") not in (None,"veille"):
+            ctx["respiration"] *= 1-.25*g
         elif type_maladie == "trouble_anxieux":
             _signe(ctx, "anxiete", 300 + 500 * g)
     if "insuffisance_renale" in maladies and "insuffisance_hepatique" in maladies:
@@ -1933,15 +2150,15 @@ def _effets_contexte(p):
         if age >= profil["incubation"]:
             for seuil, symptome in profil["symptomes"]:
                 _signe(ctx, symptome, (charge - seuil) / max(100, 2 * seuil) * 1000)
-        if charge >= 200:
-            _signe(ctx, "fievre", (charge - 100) / 2)
+        if age >= profil["incubation"] and charge*profil.get("inflammation_systemique",1.) >= 200:
+            _signe(ctx, "fievre", (charge*profil.get("inflammation_systemique",1.) - 100) / 2)
         if "diabete" in maladies:
             ctx["immunite"] *= 0.85
             ctx["cicatrisation"] *= 0.80
             _interaction(ctx, "diabete_infection")
         if "asthme" in maladies and (infection.get("partie") in (
                 "poumon_gauche", "poumon_droit", "voies_respiratoires")
-                or profil["classe"] == "virus"):
+                or infection["agent"] == "virus"):
             ctx["respiration"] *= 0.80
             _signe(ctx, "bronchospasme_infectieux", 500)
             _interaction(ctx, "asthme_infection_respiratoire")

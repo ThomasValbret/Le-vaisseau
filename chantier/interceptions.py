@@ -114,6 +114,7 @@ def lancer(c, origine, cible, piste, nombre, efficacite, discrimination, *, sues
     direction = unit(d) if norme(d) else (1., 0., 0.)
     objets = []
     # Tout ce qui peut refuser l'ordre précède la mutation du stock.
+    from . import liaisons_salves as LS
     reserver(c, origine, nombre)
     for _ in range(nombre):
         f = {"id": RS.identifiant(c, "contre-"), "mode": "contre", "proprietaire": origine,
@@ -122,13 +123,14 @@ def lancer(c, origine, cible, piste, nombre, efficacite, discrimination, *, sues
              "direction": list(direction), "piste": deepcopy(observee),
              "fin_veille": fin + spec["autonomie"], "etat": "actif",
              "efficacite": float(efficacite), "discrimination": float(discrimination)}
+        LS.raccorder(c, f, origine)
         RS.enregistrer(c, f)
         objets.append(f)
     return objets
 
 
 def renseigner(c, f, piste):
-    """Une mesure explicitement transmise change la piste, jamais la physique."""
+    """Appliquer une mesure déjà reçue, sans déplacer l'engin."""
     p = _piste(piste, H.instant_du_pas(c))
     if p["instant"] < f["piste"]["instant"] or f["etat"] != "actif":
         return False
@@ -234,13 +236,6 @@ def avancer(c, f, fin, avant_cible=None):
             _effet(c, f, cible, fin)
     if f["etat"] == "actif" and fin >= f["fin_veille"]:
         f.update(etat="inerte", evenement={"instant": fin, "resultat": "autonomie épuisée"})
-
-
-def intercepter(c, cible, avant):
-    """Le solveur détaillé a déjà déplacé une salve : traiter ses poursuivants."""
-    for f in list(RS.projectiles(c).values()):
-        if f["mode"] == "contre" and f["cible"] == cible["id"]:
-            avancer(c, f, H.instant_du_pas(c), avant)
 
 
 def en_vol(c, cible=None, proprietaire=None):

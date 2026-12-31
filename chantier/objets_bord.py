@@ -5,14 +5,15 @@ qu'elle craint viennent de objets/physique.py. L'état tient dans q["objets"] = 
 [x, y, force], ou [x, y, étage, force] ; la force va de 0 à 1000.
 """
 
+from bisect import bisect_right
 from dataclasses import replace
 from types import SimpleNamespace
 
 from objets.physique import abime, physique
 
-from . import besoins as B
+from . import besoins as B, hematologie as HEM, immunologie as IM
 from . import rangements as R
-from .contenu import TUILES
+from .contenu import LIEUX, TUILES
 from .rangements import froid, specialises
 from .histoire import tirage
 from .vaisseau import VOISINS, Interdit, decaler
@@ -22,8 +23,17 @@ SEUIL = 300
 # Où chaque chose a sa place, du meilleur endroit au pire ; la soute accepte tout.
 PLACES = {"rations": ("soute", "cuisine"), "medicaments": ("medical",), "composants": ("atelier",), "outils": ("atelier",), "extincteur": ("recycleur", "pilotage", "cuisine"),
           "combinaison": ("vestiaire", "armurerie"), "livres": ("couchette", "dortoir"), "tissus": ("couchette", "dortoir"), "dechets": ()}
+PLACES.update({k: ("medical",) for k in ("antibiotiques","antalgiques","antiviraux","antifongiques","supplements_nutritionnels","boite_pansements","sang")})
 AU_MUR = {"extincteur": 1, "combinaison": 2}   # accrochés près de là où ils servent : combien par tuile
 PRIX = {"medicaments": 8, "composants": 10, "outils": 20, "extincteur": 10, "combinaison": 60, "tissus": 2}
+
+
+PLACES.update({"contraceptifs":("medical",),"lait_infantile":("cuisine","medical")})
+PRIX.update({"contraceptifs":1,"lait_infantile":4,"boite_pansements":5,"antibiotiques":12,"antalgiques":4,"antiviraux":20,"antifongiques":12,"supplements_nutritionnels":3})
+PLACES.update({k:("medical",) for k in HEM.POCHES})
+PRIX.update({k:25 for k in HEM.POCHES})
+PLACES.update({k:("medical",) for k in IM.VACCINS})
+PRIX.update({k:15 for k in IM.VACCINS})
 
 
 def fiche(id_):
@@ -86,6 +96,8 @@ def peut_ranger(vaisseau, objet, case, kg=0, litres=0):
         return "Il n'y a rien ici pour ranger."
     if t["etat"] < SEUIL:
         return "Ce rangement est hors d'usage."
+    if objet in HEM.POCHES or objet in IM.VACCINS:
+        if t["type"]!="armoire_froide_medicale":return "Produit à conserver dans une armoire froide médicale."
     if t["type"] in specialises.LOCAUX:
         return froid.motif(vaisseau, fiche(objet), case, t["type"])
     if t["type"] != "soute" and t["type"] not in PLACES.get(objet, ()):
@@ -258,6 +270,18 @@ def nuit(c, plan):
     for p in list(etat(c)["piles"]):
         f = fiche(p["objet"])
         dehors = tuple(p["case"]) not in plan.air
+        if p["objet"] in HEM.POCHES and not dehors and range_(c,p):
+            # Produit biologique périssable même sous conservation correcte.
+            p["etat"]=max(0,p["etat"]-20)
+            if p["etat"]<=0:
+                etat(c)["piles"].remove(p)
+                kg=max(1,round(p["nombre"]*f.masse))
+                poser(c,"dechets",kg,p["case"])
+                if c.mission:
+                    B.jeter(c,kg)
+                    etat(c)["sacs"]=B.kilos(c)
+                r.append((f"{f.nom} : {p['nombre']} de périmés.",False))
+            continue
         if dehors or not range_(c, p):
             jours = 1 if dehors or f.garde < 50 else 10 * ((c.jour + p["id"]) % 10 == 0)      # l'état est entier : une perte lente se compte par dix jours
             p["etat"] = abime(f, p["etat"], jours, conserve=False, subit=("vide", "froid") if dehors else ())
@@ -362,3 +386,84 @@ def vue(c, plan):
         piles.append({"id": p["id"], "objet": p["objet"], "nom": f.nom, "case": p["case"], "nombre": p["nombre"], "kg": round(p["nombre"] * charge_de(c, p["objet"])[0], 1), "litres": round(p["nombre"] * charge_de(c, p["objet"])[1]), "etat": p["etat"],
                       "inflammable": f.inflammable, "danger": f.danger, "range": range_(c, p)})
     return {"piles": piles, "feux": o["feux"], "tonnes": poids(c), "jours": nombre(c, "rations") // max(1, len(c.equipage) + 1 - c.vaisseau.somme("nourrit")), "litres": R.SUPPORTS["rack_arrimage"].volume_l, "charge": R.SUPPORTS["rack_arrimage"].charge_kg}
+
+
+def sources_pharmacie(c):
+    """Le port atteint, sa réserve et son producteur de médicaments, selon leur disponibilité."""
+    from . import allegeance as A, detours as DT
+
+    lieu = DT.port_amarrage(c)
+    if lieu not in LIEUX or A.refuse(c, lieu):
+        return None
+    reserve = c.societe.get("stocks", {}).get(lieu, {})
+    vendeurs = c.societe.get("vendeurs", {}).get("médicaments", {})
+    for site, quantite in sorted(vendeurs.items()):
+        vendeur, _, region = site.rpartition("@")
+        if quantite > 0 and region == lieu and vendeur in c.societe.get("orgs", {}):
+            return lieu, reserve, vendeur
+    return (lieu, reserve, None) if reserve.get("médicaments", 0) > 0 else None
+
+
+def _recu_pharmacie(c, lieu, vendeur, objet, livre, cout):
+    from societe.catalogue import org
+    from . import identifiants as IDS, temoignages as TEM
+
+    origine = org(c.societe, vendeur).nom if vendeur else "la réserve régionale"
+    article = fiche(objet)
+    texte = f"{origine} livre {livre} unité(s) de {article.nom} à {lieu} pour {cout} crédits."
+    reference = IDS.allouer(c.societe, "pharmacie-", "numero_achat_pharmacie")
+    TEM.verser_document(c, "pharmacie", reference, "livraison", {
+        "source": vendeur or lieu, "lieu": lieu, "objet": objet, "nombre": livre,
+        "masse_kg": livre * article.masse, "credits": cout, "texte": texte,
+    }, destinataire=IDS.personne(c))
+    c.noter(texte)
+
+
+def commander_pharmacie(c, objet, nombre):
+    """Approvisionnement explicite au port, débité et limité par le rangement réel."""
+    from . import bord3d as B3, communications as CO, quarts as Q
+
+    if type(nombre) is not int or not 1 <= nombre <= 10000:
+        raise Interdit("Quantité pharmaceutique invalide.")
+    if objet not in ("antibiotiques", "antalgiques", "antiviraux", "antifongiques",
+                     "supplements_nutritionnels", "boite_pansements", "contraceptifs",
+                     "lait_infantile", *HEM.POCHES, *IM.VACCINS):
+        raise Interdit("Article pharmaceutique indisponible.")
+    sources = sources_pharmacie(c)
+    if sources is None:
+        raise Interdit("Le service pharmaceutique local n'est pas accessible.")
+    lieu, reserve, vendeur = sources
+    prix = 0 if c.onu else PRIX[objet]
+    restant = min(nombre, int(max(0, c.credits) // prix)) if prix else nombre
+    points = fiche(objet).masse / (1000 * CO.TONNES_PAR_POINT_STOCK)
+    stock = max(0., reserve.get("médicaments", 0))
+    # Employer le même produit pour borner la livraison et débiter la réserve.
+    disponibles = bisect_right(range(restant + 1), stock, key=lambda unites: unites * points) - 1
+    if vendeur is None:
+        restant = min(restant, disponibles)
+    if not restant:
+        return 0
+    if "solaire" not in c.vie:
+        B3.placer_solaire(c)
+    if not Q.actif(c):
+        Q.activer(c)
+    plan = Q.Plan(c)
+    livre = 0
+    for case in places(c, plan, objet):
+        n = min(restant, accueil(c, objet, case))
+        if n > 0:
+            poser(c, objet, n, case)
+            livre += n
+            restant -= n
+        if not restant:
+            break
+    de_la_reserve = min(livre, disponibles)
+    du_producteur = livre - de_la_reserve
+    c.credits -= livre * prix
+    if de_la_reserve:
+        # Un achat de quelques unités est inférieur à l'arrondi du commerce à la tonne.
+        reserve["médicaments"] = max(0., reserve["médicaments"] - de_la_reserve * points)
+        _recu_pharmacie(c, lieu, None, objet, de_la_reserve, de_la_reserve * prix)
+    if du_producteur:
+        _recu_pharmacie(c, lieu, vendeur, objet, du_producteur, du_producteur * prix)
+    return livre

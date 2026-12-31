@@ -12,6 +12,7 @@ from vaisseau.arsenal import JET, MISSILES, TOURNER
 RAYON = 0.4              # km : ce qu'un missile rattrape en arrivant
 LARGAGE = 8              # s : le temps de s'écarter du bord avant d'allumer
 ATTENTE = 600            # s : ce qu'un missile éteint attend un ordre, la liaison coupée
+FROID_VU = 5000          # km : portée passive de référence sur une salve froide
 
 # part de la réserve brûlée au départ.
 REGIMES = {
