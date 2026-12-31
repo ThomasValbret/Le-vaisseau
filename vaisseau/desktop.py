@@ -496,7 +496,7 @@ class Fenetre(QMainWindow):
 
     def pas(self, n):
         mode = self.e.get("mode")
-        if mode in ("bord", "bataille"):
+        if mode in ("bord", "bataille") or self.e.get("commandement_disponible") is False:
             self.agir({"type": "temps", "secondes": n})
         elif mode == "scene":
             self.regler(0)
@@ -516,7 +516,8 @@ class Fenetre(QMainWindow):
             for ev in self.e.get("evenements", []):
                 self.fil_alertes.append(str(ev.get("texte", "")))
             self.fil_alertes = self.fil_alertes[-100:]
-            if (self.e.get("refus") or self.e.get("decision") or (avant != self.e.get("mode") and {avant, self.e.get("mode")} != {"bord", "bataille"})
+            if (self.e.get("refus") or self.e.get("decision") and self.e.get("commandement_disponible", True)
+                    or (avant != self.e.get("mode") and {avant, self.e.get("mode")} != {"bord", "bataille"})
                     or any(ev.get("pause") for ev in self.e.get("evenements", []))):
                 self.regler(0)
             if avant != self.e.get("mode"):
@@ -603,7 +604,6 @@ class Fenetre(QMainWindow):
             self.afficher(force=True)
 
     def ouvrir_3d(self):
-        self.regler(0)
         if self.e.get("accueil"):
             QMessageBox.warning(self, "Atelier 3D", "Prenez d'abord le commandement.")
             return
@@ -614,7 +614,20 @@ class Fenetre(QMainWindow):
                 self.jeu.c, str(self.jeu.fichier) if self.jeu.fichier else None, jeu=self.jeu)
         partie = self.dernier_projet_3d
         atelier = Atelier3D(partie.sim.plan, partie.sim.vol, parent=self, partie=partie)
-        atelier.exec()
+        active = self.horloge.isActive()
+        atelier.horloge.setInterval(self.horloge.interval())
+        self.horloge.stop()
+        atelier.regler_horloge(self.vitesse)
+        try:
+            atelier.exec()
+        finally:
+            vitesse = atelier.vitesse_fermeture
+            if vitesse is None:
+                vitesse = atelier.vitesse_sim.currentData() if atelier.horloge.isActive() else 0
+            atelier.horloge.stop()
+            if active:
+                self.horloge.start()
+            self.regler(vitesse)
         self.e = self.jeu.etat()
         self.afficher(force=True)
 
@@ -1042,12 +1055,11 @@ class Fenetre(QMainWindow):
         self.agir({"type": "archives", "capitaine": self.e.get("capitaine"), **d})
 
     def _rapports(self, l):
+        from .lecture_bord import rapport_texte
         cats = self.e.get("archives_categories", {})
         for service, r in self.e.get("rapports_bord", {}).items():
             self._label(l, cats.get(service, service.capitalize()), True)
-            self._label(l, r["rapport"])
-            if r["source"]:
-                self._label(l, f"Source : {r['source']} · reçu à {r['date']:.0f} s · {r['statut']}")
+            self._label(l, rapport_texte(r))
             self._bouton(l, "Convoquer le service", lambda service=service: self.agir({"type":"homme", "action":"rapport", "service":service}))
             self._bouton(l, "Historique — " + cats.get(service, service), lambda service=service: self._demande_piece(service=service))
         v = self.e.get("archives")

@@ -1,7 +1,7 @@
 """Le jeu à bord, dans une page : la carrière minute par minute, et ses combats sans changer d'écran.
 
-La page demande une durée à l'horloge commune de la carrière et cesse d'en demander en pause.
-Fermer la page arrête le temps. Le moteur décide des pas de calcul et des événements.
+Les clients demandent une durée à l'horloge commune de la carrière. Le moteur
+décide des pas de calcul et des événements.
 
 Les scènes de campagne.py lisent des commandes au fur et à mesure. Elles tournent dans un fil à part, qui
 s'arrête chaque fois qu'il attend le capitaine : une seule des deux moitiés avance à la fois.
@@ -46,6 +46,7 @@ from chantier import navigation as NAV
 from chantier import objets_bord as OB
 from chantier import propulsions as PR
 from chantier import renseignement as RE
+from chantier import sante as SANTE
 from chantier import interventions as IV
 from chantier import quarts as Q
 from chantier import travaux as T
@@ -164,7 +165,7 @@ class Jeu:
     def _verifier_destinataire(self):
         # La console et le dossier ouvert sont des projections de session,
         # pas des souvenirs automatiquement transmis à un successeur.
-        if self._console_capitaine != IDS.personne(self.c):
+        if not self.commandement_disponible or self._console_capitaine != IDS.personne(self.c):
             self.console = []
             self._archives_vue = None
             self._console_capitaine = IDS.personne(self.c)
@@ -192,6 +193,8 @@ class Jeu:
                 raise Interdit("Demande inconnue.")
             if self.accueil and d.get("type") != "partie":
                 raise Interdit("Choisissez d'abord une partie.")
+            if not self.commandement_disponible and not self._sans_commandement(d):
+                raise Interdit("Le commandement est indisponible. Aucun ordre du capitaine ne peut être donné.")
             actions[d["type"]](d)
         except (Interdit, OrdreInvalide) as e:
             refus = str(e)
@@ -227,6 +230,27 @@ class Jeu:
         if self.fil:
             raise Interdit("Ce dialogue attend encore une réponse ; terminez cet échange avant cette action.")
 
+    @property
+    def commandement_disponible(self):
+        nom = self.c.capitaine["nom"]
+        if nom not in self.c.vie["quarts"]["gens"] or not self.c._encore_la(nom):
+            return False
+        return SANTE.corps(self.c, nom) is not None and SANTE.signes(self.c, nom)["etat"] != "inconscient"
+
+    @staticmethod
+    def _sans_commandement(d):
+        type_, faire = d["type"], d.get("faire")
+        if type_ in ("temps", "sauver", "partie", "carte", "alentours"):
+            return True
+        if type_ == "bataille":
+            return d.get("action") == "avancer"
+        if type_ == "ligne":
+            mots = str(d.get("ligne", "")).lower().split()
+            return mots[:1] in (["etat"], ["journal"], ["aide"], ["sauver"], ["charger"], ["jours"])
+        return ((type_ == "radio" and faire in ("ouvrir", "fermer"))
+                or (type_ == "atelier" and faire in ("montrer", "fermer"))
+                or (type_ == "quai" and faire in ("montrer", "vue")))
+
     def _temps(self, d):
         n = d["secondes"] if "secondes" in d else d["n"]
         limite = MINUTES_MAX * 60 if "secondes" in d else MINUTES_MAX
@@ -240,21 +264,33 @@ class Jeu:
                 self._restituer_calcul()
                 if self.fil:
                     return
+            elif self.b.fin == "perdu":
+                # Aucun rappel historique n'avance dans ce cas. Le monde
+                # continue même si le calcul ne peut pas encore être libéré.
+                return self._avancer_monde(min(secondes, SECONDES_MAX))
             else:
                 return self._avancer_bataille(min(secondes, SECONDES_MAX))
-        self._au_calme()
-        if self.c.capitaine["nom"] not in self.c.vie["quarts"]["gens"]:
-            raise Interdit("Plus personne n'est en vie à bord. Reprenez une sauvegarde ou commencez une autre partie.")
+        if self.commandement_disponible:
+            self._au_calme()
+        self._avancer_monde(secondes)
+
+    def _avancer_monde(self, secondes):
         avant = ondes.ouvertes(self.c)
         q = self.c.vie["quarts"]
+
         def rencontre_due():
-            return H.seconde(self.c) == 0 and bool(self.c.vie.get("rencontre") or (q.get("rencontre") and (self.c.jour >= q["rencontre"][1] or not q["voyage"])))
-        self.evenements = Q.avancer_secondes(self.c, secondes, 1 if secondes <= 1800 else 10 if secondes <= 7200 else Q.PAS_MAX,
-                                            interrompre=rencontre_due)
+            return (not self.b and not self.fil and H.seconde(self.c) == 0
+                    and bool(self.c.vie.get("rencontre") or (q.get("rencontre")
+                             and (self.c.jour >= q["rencontre"][1] or not q["voyage"]))))
+
+        pas = 1 if secondes <= 1800 else 10 if secondes <= 7200 else Q.PAS_MAX
+        self.evenements = Q.avancer_secondes(
+            self.c, secondes, pas, interrompre=rencontre_due,
+            attendre_decision=self.commandement_disponible)
         self.evenements += ondes.nouvelles(self.c, avant)
         q = self.c.vie["quarts"]
-        if H.seconde(self.c):
-            return  # les rencontres de ce planificateur sont datées à la minute
+        if not rencontre_due():
+            return
         la = self.c.vie.pop("rencontre", None)
         if la and self.c.mission:
             return rencontrer(self.c, la, LecteurContinu(self), self._ecrire)
@@ -320,9 +356,36 @@ class Jeu:
         self._verifier_destinataire()
         ligne = str(d["ligne"])[:300]
         mots = ligne.strip().lower().split()
-        if mots[:1] == ["etat"] and not self.fil:
+        if mots[:1] in (["sauver"], ["charger"]):
+            morceaux = ligne.split(maxsplit=1)
+            fichier = morceaux[1] if len(morceaux) > 1 else None
+            if mots[0] == "sauver":
+                return self._sauver({"fichier": fichier})
+            return self._partie({"faire": "reprendre", "fichier": fichier or self.fichier})
+        if mots[:1] in (["jours"], ["finir"]):
+            self._au_calme()
+            self.c._a_quai()
+            n = self.c.estimer() if mots[0] == "finir" else int(mots[1]) if len(mots) == 2 and mots[1].isdigit() else 0
+            if not 1 <= n <= 400:
+                raise Interdit("Indiquez de 1 à 400 jours, ou lancez des travaux à terminer.")
+            if mots[0] == "finir" and not self.c.travaux:
+                raise Interdit("Aucun travail en cours.")
+            cible = self.c.jour + n
+            evenements = []
+            while self.c.jour < cible and (mots[0] != "finir" or self.c.travaux):
+                avant = H.instant(self.c)
+                self._temps({"secondes": (1440 - self.c.vie["quarts"]["minute"]) * 60 - H.seconde(self.c)})
+                evenements.extend(self.evenements)
+                if self.b or H.instant(self.c) == avant or any(e.get("pause") for e in self.evenements):
+                    break
+            self.evenements = evenements
+            return
+        if mots[:1] == ["etat"]:
             textes=[CAM.rapport_bord(self.c,s)["rapport"] for s in CAM.SERVICES_RAPPORTS]
             self.console=textes
+            return
+        if mots[:1] == ["aide"]:
+            self.console = [I.AIDE]
             return
         if mots[:1] == ["fiche"] and not self.fil:
             try:
@@ -760,7 +823,10 @@ class Jeu:
         self._verifier_destinataire()
         if self.accueil:
             return {"refus": refus, "accueil": True, "mode": "accueil", "scenarios": scenarios.liste(), "graine": self.c.graine, "version": "playtest", "console": [], "evenements": []}
-        r = {"refus": refus, "evenements": self.evenements, "console": self.console, "mode": "bataille" if self.b else "scene" if self.a and self.fil else "bord"}
+        r = {"refus": refus, "evenements": self.evenements, "console": self.console,
+             "commandement_disponible": self.commandement_disponible,
+             "sauvegarde_disponible": self.fil is None,
+             "mode": "bataille" if self.b else "scene" if self.a and self.fil else "bord"}
         bataille = {"bataille": self.b.tableau(), "choix": espace.choix()} if self.b else {}
         if self.vitrine and (self.c.mission or self.fil or self.vitrine not in ("chantier", "flotte") and not self._visible(self.vitrine)):
             self.vitrine = None
@@ -795,19 +861,25 @@ class Jeu:
         c, q = self.c, self.c.vie["quarts"]
         plan = Q.Plan(c)
         voyage, m, e = q["voyage"], c.mission, c.etape() if c.mission else None
-        noms, vu, lieux = c.postes, CAM.suivre(c), self._lieux()
+        noms, lieux = c.postes, self._lieux()
+        if self.commandement_disponible:
+            vu = CAM.suivre(c)
+            gens = [n for n in q["gens"] if c._encore_la(n)]
+        else:
+            vu = {cle: () for cle in ("cases", "formes", "cameras", "chaleurs", "feux", "alarmes")}
+            gens = []
         medical = MB.vue_bord(c)
         r = {"jour": c.jour, "minute": q["minute"], "seconde": H.seconde(c), "instant": H.instant(c), "lieu": c.lieu, "credits": c.credits, "capitaine": c.capitaine["nom"], "grade": c.grade["nom"], "vaisseau": C.NOM_VAISSEAU,
              "repas": INT.vue(c), "gravite": G.situation(c)[0] if G.actif(c) else None, "bilan": self._bilan(),
-             "gens": [self._personne(n, {p: C.POSTES[p]["nom"] for p, x in noms.items() if x == n}, vu["gens"][n], lieux) for n in q["gens"]],
+             "gens": [self._personne(n, {p: C.POSTES[p]["nom"] for p, x in noms.items() if x == n}, vu["gens"][n], lieux) for n in gens],
              "travail": [{k: v for k, v in t.items() if k != "retard"} | {"retard": t["retard"] > 25} for t in Q.tableau(c)] if m else [], "rythme": c.vie["rythme"],
              "quarts": {k: f"{k}, lever à {v // 60} h" for k, v in Q.QUARTS.items()}, "taches": {k: t["nom"] for k, t in V.TACHES.items() if k in V.besoins(c)},
              "infirmerie": medical["infirmerie"], "medical": medical, "postes": {**BR.vue(c), "exercices": EX.vue(c)}, "objets": self._objets(plan, vu), "cameras": self._cameras(vu, lieux), "officiers": [{"poste": p, "titre": C.POSTES[p]["nom"], "nom": n, "gens": len(Q.service(c, p))} for p, n in noms.items() if n in c.equipage], "besoins": self._besoins(), "elan": self._elan(),
-             "bord3d": B3.vue(c, {n for n, vu_g in vu["gens"].items() if vu_g is None or n == c.capitaine["nom"]},
+             "bord3d": B3.vue(c, {n for n in gens if vu["gens"][n] is None or n == c.capitaine["nom"]},
                               {tuple(p) for case in (*vu["cases"], *vu["formes"]) if (p := B3.case_volume(c, case)) is not None}),
              "rapports_bord": {s: CAM.rapport_bord(c, s) for s in CAM.SERVICES_RAPPORTS},
              "archives_categories": TEM.CATEGORIES, "archives": self._archives_vue,
-             "reperes_commandement": TEM.reperes_commandement(c),
+             "reperes_commandement": TEM.reperes_commandement(c) if self.commandement_disponible else [],
              "journal": [f"{r['source']} · {r['date']:.0f} s : {r['texte']}" for r in CAM.journal_recu(c)[-40:]], "choix": espace.choix()}
         if m:
             r["mission"] = {"titre": m["contenu"]["titre"], "de": m["contenu"]["de"], "vers": m["contenu"]["vers"], "jours": m["jours"], "duree": m["duree"], "ordre": m["contenu"].get("ordre", ""),
@@ -886,7 +958,7 @@ class Jeu:
             return None
         repos = [n for n, jours in MB.repos_signales(c).items() if jours and n in c.equipage]
         return {"lieu": c.lieu, "jour": c.jour, "credits": c.credits, "actes": c.acte, "grade": c.grade["nom"],
-                "equipage": len(c.equipage) + 1, "repos": repos, "journal": [r["texte"] for r in CAM.journal_recu(c)[-8:]]}
+                "equipage": len(c.vie["quarts"]["gens"]), "repos": repos, "journal": [r["texte"] for r in CAM.journal_recu(c)[-8:]]}
 
     def _objets(self, plan, vu):
         """Piles vues ou comptées, distinctes de la vérité des stocks."""

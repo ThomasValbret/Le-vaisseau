@@ -23,7 +23,7 @@ from chantier.histoire import tirage
 from chantier.impacts import FORCE_IMPACT, frapper_coque
 from chantier.traumatismes import a_bord as _a_bord, appliquer as _soigner, _atteinte
 from chantier.vaisseau import contact
-from chantier.interface import AIDE, ecran_etat, ecran_mission, ecran_plan, executer
+from chantier.interface import executer
 
 try:
     from chantier import personnel  # matériel, implants et séquelles
@@ -645,11 +645,8 @@ def tour(c, ligne, lire=input, ecrire=print):
 
 
 def jouer(c, lire=input, ecrire=print):
-    ecrire("\n".join((C.PROLOGUE, "", ecran_plan(c), "", ecran_etat(c), "", ecran_mission(c), "", AIDE)))
-    continuer = True
-    while continuer:
-        try:
-            ligne = lire("\n> ")
-        except (EOFError, KeyboardInterrupt):
-            break
-        c, continuer = tour(c, ligne, lire, ecrire)
+    """Ouvre le terminal de carrière sur l'état fourni."""
+    from .jeu import Jeu
+    from .terminal import jouer as jouer_terminal
+
+    return jouer_terminal(Jeu(carriere=c), lire, ecrire)
