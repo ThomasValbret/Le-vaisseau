@@ -31,6 +31,12 @@ Sur l'arbre de fusion indiqué, CPython 3.12.14 et Qt hors écran :
 
 S0 attribue ces constats aux chantiers politiques, stratégiques et de simulation pertinents. S5 consomme les effets et connaissances projetés. Le même triage s'applique aux plafonds de génération ou d'amélioration de technologie : documenter leur cause et leur périmètre avec S6 et le fournisseur du catalogue avant d'ajuster une règle. Garder les essais de durée, de ressources, de compétences, d'équipement, de portée instrumentale et d'extension de catalogue dans leur domaine.
 
+## Candidat de reprise OW-003 et OW-007
+
+Sur la branche indépendante `codex/s5-monde-ouvert-a61e`, tête `665558a9c18c92b899a64c181d08679cc9087a03`, arbre `96f84392beadb0070a9ca3e396ddf2a01c421cee`, le delta OW-003 retire de la rencontre libre l'appel automatique de l'abordage à partir de `perdu` et du profil du pillard. Le monde reprend aussi avec un équipage vivant et conserve le bilan. L'abordage ouvert explicitement reste couvert, notamment dans le banc. La suite scénarisée d'interception dépend encore du raccord avec S7 et S2. La scène de test explicite reste distincte d'un fait d'amarrage attesté.
+
+Le delta OW-007 expose via `Jeu.agir` les secondes demandées, jouées et restantes pour les demandes de temps. La page affiche le décompte partiel et conserve le crédit qui dépasse la taille du paquet envoyé. Dans Chromium, la demande de 121 secondes en combat joue 120 secondes, affiche une seconde restante et la demande suivante joue cette seconde. Le pas de calcul et les propriétés des acteurs restent ceux des systèmes existants. La reprise d'un dialogue historique sans décision reste à raccorder. [Attribution et conditions S0](https://github.com/ThomasValbret/Le-vaisseau/pull/7#issuecomment-8243022415).
+
 ## Conditions d'entrée en revue
 
 Pour chaque lot, distinguer ce que le monde fait, ce que le joueur peut demander et ce que le client sait. Énumérer les comportements et les objets exposés, préservés ou réellement modifiés. Indiquer à quelle cause une interruption est liée et comment le temps peut repartir sans décision imposée. Sur l'arbre réellement intégré, rejouer une vacance, une décision pendante avec acteur capable, une échéance de tiers, une disparition du champ d'observation et le retour à l'échelle détaillée. Une qualification complète vérifie l'absence de double application après reprise, le bilan, les ressources et les trajectoires. S1 garde le verdict indépendant sur les assertions et leur conformité au canon.
