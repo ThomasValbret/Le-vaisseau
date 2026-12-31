@@ -222,18 +222,26 @@ class Combats(unittest.TestCase):
         self.assertEqual(instant(reprise.c), avant + 2)
         self.assertEqual(sum(trace in t for _, t in reprise.c.journal), 1)
 
-    def test_le_pillard_ouvre_la_scene_si_un_equipage_peut_y_prendre_part(self):
-        from vaisseau.abordage import Abordage
+    def test_la_defaite_avec_equipage_ne_cree_pas_un_abordage(self):
+        from chantier.horloge import instant
+        from vaisseau.rencontres import pilleur
+
         j = Jeu()
         self.assertIsNone(j.agir({"type": "ligne", "ligne": "partir"})["refus"])
         j._lancer(lambda lire, ecrire: campagne.rencontrer(j.c, "chasseur", lire, ecrire))
-        self.assertTrue(j.c.equipage)
+        self.assertTrue(pilleur(j.c, j.b.lui))
+        effectif = set(j.c.equipage)
+        self.assertTrue(effectif)
+        avant = instant(j.c)
         j.b.fin = "perdu"
         e = j.avancer_secondes(1)
         self.assertIsNone(e["refus"])
-        self.assertEqual(e["mode"], "scene")
-        self.assertIsInstance(j.a, Abordage)
-        self.assertTrue(j.a.gens)
+        self.assertEqual(e["mode"], "bord")
+        self.assertIsNone(j.a)
+        self.assertEqual(instant(j.c), avant + 1)
+        self.assertEqual(set(j.c.equipage), effectif)
+        self.assertTrue(any("Combat contre un " in t for _, t in j.c.journal))
+        self.assertFalse(any("s'amarre" in t for t in e["console"]))
 
     def test_changer_de_vol_en_route(self):
         j = Jeu()

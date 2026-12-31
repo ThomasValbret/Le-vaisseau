@@ -81,7 +81,7 @@ def reprendre(c, b, suite, lire, ecrire):
         raise Interdit('Le calcul spatial est encore actif.')
     ecrire('\nCE QUI RESTE\n  ' + '\n  '.join(CP.appliquer(c, b)) + '\n')
     if suite['type'] == 'rencontre':
-        CP._suite_rencontre(c, b, suite['adversaire'], suite['lui'], lire, ecrire)
+        CP._suite_rencontre(c, b, suite['adversaire'], ecrire)
     elif suite['type'] == 'attaque':
         CP._suite_attaque(c, suite['coque'], suite['contact'], suite['ami'], suite['connu'], suite['ennemi'])
     else:
