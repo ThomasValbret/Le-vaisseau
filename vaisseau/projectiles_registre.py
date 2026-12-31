@@ -6,7 +6,8 @@ transitoires. Les positions et états physiques sont sérialisables en SI.
 """
 from copy import deepcopy
 from chantier import horloge as H, registre_spatial as RS
-from chantier.projectiles import SalveRegistre, avancer_sans_guidage as hors_engagement
+from chantier import projectiles as P
+from chantier.projectiles import SalveRegistre
 from chantier.salves import Salve, ATTENTE
 
 
@@ -21,7 +22,7 @@ class SalvesRegistre:
 
     def __iter__(self):
         for p in RS.projectiles(self.c).values():
-            if p.get("engagement") == self.identifiant and p["mode"] == "detail":
+            if p.get("engagement") == self.identifiant and p["mode"] == "detail" and not p.get("terminal"):
                 yield self.vue(p)
 
     def __len__(self):
@@ -46,11 +47,21 @@ class SalvesRegistre:
         vue = self.vue(p)
         for k in SalveRegistre._liens:
             setattr(vue, k, getattr(s, k))
+        lanceur = 'bord' if source is getattr(self.b, 'nous', None) else next(
+            (i for a, i in self.b.ancrage.acteurs.items() if source is a.eux), None)
+        vue.charger_piste_de_depart(lanceur)
         return vue
 
     def remove(self, s):
         RS.retirer(self.c, s.fiche)
         self._vues.pop(s.id, None)
+
+    def avancer(self, s):
+        fiche = s.fiche
+        cible = RS.cible_projectile(fiche)
+        P.avancer(self.c, fiche, H.instant_du_pas(self.c), H.echantillons_du_pas(self.c).get(cible))
+        if fiche.get('terminal') or s.id not in RS.projectiles(self.c):
+            self._vues.pop(s.id, None)
 
     def liberer(self):
         """Fin de la prise en charge détaillée : les objets restent dans le monde."""

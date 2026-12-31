@@ -1,12 +1,18 @@
-"""Projectile persistant du monde : sa fiche SI est son état physique.
+"""Programme des salves inscrites au monde et contact avec les coques."""
+from math import atan2, cos, degrees, radians, sin
 
-La propagation sans nouvelles mesures ne dépend ni d'une scène ni de
-l'existence d'un solveur tactique. La date d'échantillonnage empêche deux
-moteurs de faire vivre la même seconde à la même salve.
-"""
 from . import horloge as H, registre_spatial as RS
-from .salves import Salve
+from . import pistes_spatiales as PS
+from . import chercheurs as CH
+from .histoire import tirage
+from .impacts import distance_segment
+from .liaisons import DELAI
+from .salves import FROID_VU, RAYON, Salve
+from .spatial3d import norme, sub
 from . import charges_vol as CV
+
+BALAYAGE_FROID = 30
+
 
 class SalveRegistre(Salve):
     """Adaptation de l'interface du solveur à un enregistrement unique."""
@@ -66,41 +72,88 @@ class SalveRegistre(Salve):
     def distance(self, autre):
         return self.mobile.distance(autre)
 
-    def memoriser_piste(self, cible):
-        """Une observation estimée, non un deuxième état physique de la cible."""
-        r = self.mobile.repere
-        self.fiche["piste"] = {"p": list(r.place(cible.x, cible.y, getattr(cible, "z", 0))),
-                             "v": list(r.vecteur(cible.vx, cible.vy, getattr(cible, "vz", 0))),
-                             "instant": H.instant_du_pas(self.mobile.c)}
+    @property
+    def froid_a_reperer(self):
+        return self.camp == 'nous' and self.regime == 'froid'
+
+    def piste_froide(self, observateur):
+        piste = PS.estimer(self.mobile.c, observateur, self.id)
+        if piste and piste['age'] < 3 * BALAYAGE_FROID:
+            return piste
+        return None
+
+    def charger_piste_de_depart(self, lanceur):
+        """Le lanceur transmet sa mesure au chargement du programme de vol."""
+        cible = RS.cible_projectile(self.fiche)
+        if lanceur is None or cible is None:
+            return
+        piste = PS.lire(self.mobile.c, lanceur, cible)
+        if piste and piste['instant'] <= self.fiche['naissance']:
+            self.fiche['piste'] = piste
+            if self.nez is None:
+                x, y, *_ = self.mobile.repere.coordonnees(piste['p'], (0, 0, 0))
+                self.nez = degrees(atan2(y - self.y, x - self.x))
+
+    def visee(self, t):
+        piste = self.fiche.get('piste')
+        if piste and piste['v'] is not None and piste['instant'] <= t:
+            etat = RS.etat_a(self.mobile.c, piste, t)
+            return RS.Projection(self.mobile.repere, lambda: etat)
+        return None
+
+    def doser_sur_piste(self, delai=DELAI):
+        t = H.instant_du_pas(self.mobile.c)
+        visee = self.visee(t)
+        if visee is not None:
+            self.doser(visee, 0.)
+            self.minuterie(t, tenue=True, cible=visee, delai=delai)
+
+    def voler_sans_piste(self):
+        """Une poussée programmée part sur l'orientation déjà acquise."""
+        if (self._attente_allumage() or self.nez is None or self.reserve <= 0
+                or self.bruler <= 0.01):
+            return self.avancer()
+        a = min(self.acc, self.bruler, self.reserve)
+        angle = radians(self.nez)
+        self.bruler -= a
+        self.reserve -= a
+        self.avancer(cos(angle) * a, sin(angle) * a)
 
 
-def avancer_sans_guidage(c, fiche, fin, avant_cible):
-    """La dernière piste guide le vol ; seul le contact réel peut produire des dégâts.
-
-    Un passage au large ne fige plus la salve sur sa piste. Le contact est
-    enregistré à la fin du pas puis résolu par les services du monde.
-    """
-    from chantier.impacts import distance_segment
-    from chantier.spatial3d import sub, norme
-    if fiche.get("terminal") or fiche["instant"] >= fin:
+def avancer(c, fiche, fin, avant_cible):
+    """Une instruction par pas, puis un contact sur le mouvement physique."""
+    if fin != H.instant_du_pas(c) or fiche['instant'] > fin:
+        raise ValueError("Échantillon de projectile désaccordé de l'horloge mondiale.")
+    if fiche.get("terminal") or fiche["instant"] == fin:
         return
     if fiche["instant"] != fin - 1:
         raise ValueError("Échantillon de projectile désaccordé de l'horloge mondiale.")
     r = RS.Repere.importer(fiche["repere"])
     s = SalveRegistre(c, r, fiche, {})
     avant = tuple(fiche["p"])
-    piste = fiche.get("piste")
-    if piste:
-        cible = RS.Projection(r, lambda: RS.etat_a(c, piste, fin))
-        s.voler(cible)
+    acquis = CH.chercher(c, fiche, s, avant_cible)
+    visee = s.visee(fiche['instant'])
+    if visee is not None:
+        avant_visee = s.distance(visee)
+        s.voler(visee)
+        # Le demi-tour découle du passage estimé par le programme, sans
+        # consultation de la cible physique ni renouvellement de sa piste.
+        visee = s.visee(fin)
+        dx, dy, vx, vy = s.vers(visee)
+        d = s.distance(visee)
+        if (d > avant_visee and dx * vx + dy * vy > 0 and not s.allumee()
+                and d > RAYON * 5 + s.eclate and s.zem > RAYON * 5 and s.peut_revenir(visee)):
+            s.retour = True
     else:
-        s.avancer()
-    if s.minuterie(fin):
+        s.voler_sans_piste()
+    if s.minuterie(fin, tenue=bool(acquis), cible=visee, delai=DELAI):
         RS.retirer(c, fiche)
         return
     ident = RS.cible_projectile(fiche)
     apres_cible = RS.etat_cible(c, ident, fin) if avant_cible else None
     if apres_cible:
+        if s.froid_a_reperer and s.objets and fin % BALAYAGE_FROID == 0:
+            _reperer_froid(c, s, ident, apres_cible[0], fin)
         distance = distance_segment(sub(avant, avant_cible[0]), sub(fiche["p"], apres_cible[0]))
         rayon = RS.rayon_cible(c, ident)
         if rayon is not None and distance <= rayon + 1000 * s.eclate:
@@ -108,3 +161,29 @@ def avancer_sans_guidage(c, fiche, fin, avant_cible):
             fiche["terminal"] = {"instant": fin, "motif": "contact physique", "cible": ident,
                                  "coque": nav.get("coque") if nav else None,
                                  "distance": distance, "elan": norme(sub(fiche["v"], apres_cible[1])) / 1000}
+
+
+def _reperer_froid(c, s, observateur, position, fin):
+    """Un balayage donne au navire visé une mesure de la salve."""
+    from societe import coques, guet
+    from . import chantier_naval as CN, tirs_directs as TD
+
+    p = s.fiche['p']
+    distance = norme(sub(p, position))
+    portee = FROID_VU * 1000 * (1 - s.furtif / 1250)
+    if distance >= 2 * portee:
+        return
+    coque = TD.coque(c, observateur)
+    if coque is None:
+        return
+    actif = guet.eclaire(coque)
+    if not actif and distance >= portee:
+        return
+    capteurs = CN.dessiner(c.societe, c.bord.monde, coque).nombre('capteur')
+    if not capteurs:
+        return
+    fraction = min(1., capteurs / coques.capteurs(coque))
+    if tirage(c.graine, 'froid', observateur, s.id, fin) % 1000 < 500 * fraction:
+        qualite = round(1000 * guet.finesse(coque) * fraction)
+        PS.relever(c, observateur, s.id, p, distance, qualite,
+                   'radar de veille' if actif else 'veille passive')
