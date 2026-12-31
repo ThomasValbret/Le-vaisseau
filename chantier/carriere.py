@@ -60,6 +60,7 @@ from . import procedes as PCD
 from . import propulsions as PR
 from . import relations as R
 from . import renseignement as RE
+from . import sante as SA
 from . import savoir as S
 from . import tirs as TI
 from . import tirs_recus as TR
@@ -243,6 +244,24 @@ class Carriere:
     def annee(self):
         return H.annee(self.mois(self.jour))
 
+    def _evenement_pris_en_charge(self):
+        """Une réservation suit la prise en charge, même si la mission reste ouverte."""
+        evenement = self.mission and self.mission["contenu"].get("evenement")
+        if not evenement:
+            return None
+        quarts = self.vie.get("quarts")
+        if (quarts and quarts.get("voyage") and B3.delegation_navigation(self)
+                and DT.en_vol(self) and B3.elan_restant(self) > 0):
+            return evenement  # la route déléguée se poursuit sans nouvel ordre
+        nom = self.capitaine["nom"]
+        corps = SA.corps(self, nom)
+        # Le parcours historique par jours peut jouer sans quarts ni corps anatomique.
+        if quarts is not None and (nom not in quarts["gens"] or corps is None):
+            return None
+        if self._encore_la(nom) and (corps is None or SA.signes(self, nom)["etat"] != "inconscient"):
+            return evenement
+        return None
+
     def _un_jour(self):
         """Le temps passe pour le bord et, chaque mois, pour le monde."""
         self.jour += 1
@@ -269,7 +288,7 @@ class Carriere:
                     self.noter(f"Nouvelle [{n['id']}] : {H.texte(self.monde, n)}")
             for texte in (*AM.mois(self), *FA.mois(self), *CO.garder(self), *OC.rentes(self), *RE.mois(self), *ENT.mois(self)):
                 self.noter(texte)
-            self.societe["enjeux"]["pris"] = self.mission and self.mission["contenu"].get("evenement")
+            self.societe["enjeux"]["pris"] = self._evenement_pris_en_charge()
             for n, texte in SO.avancer(self.societe, self.monde, self.bord.monde, None if self.mission else self.lieu):
                 if "techno" not in n or self.bord.vue(n["techno"]) != "cachée":
                     self.noter(texte)
