@@ -287,12 +287,18 @@ def decouvrir(c, nom, sujet, par="vous"):
     connu = {**f, "decouvert": [d for d in f["decouvert"] if d["sujet"] != "sante" or d.get("destinataire") == chef]}
     if sujet not in SUJETS or sujet not in reste_a_decouvrir(connu):
         return None
-    cle, texte = _phrase(f, sujet)
-    d = {"sujet": sujet, "cle": cle, "texte": texte, "par": par, "jour": c.jour}
     if sujet == "sante":
         if par != "vous":
             return None
-        d.update(par=nom, destinataire=chef)
+        from . import sante as SA
+        corps = SA.corps(c, nom) or {}
+        entendus = (corps.get("suivi_medical") or {}).get("diagnostics_entendus", ())
+        texte = ("Le médecin m'a parlé de " + ", ".join(a["texte"] for a in entendus) + "."
+                 if entendus else "Je n'ai rien à vous signaler sur ma santé.")
+        d = {"sujet": sujet, "cle": "sante", "texte": texte, "par": nom, "jour": c.jour, "destinataire": chef}
+    else:
+        cle, texte = _phrase(f, sujet)
+        d = {"sujet": sujet, "cle": cle, "texte": texte, "par": par, "jour": c.jour}
     f["decouvert"].append(d)
     return texte
 
@@ -405,7 +411,7 @@ def mois(c):
                 continue  # on ne soigne pas ce que personne n'a vu
             if soigne and SANTE[s].get("soin") and tirage // 10**6 % 12 < 3 * aptitude(c, "soins") + 1:
                 f["sante"].remove(s)
-                f["decouvert"] = [d for d in f["decouvert"] if d["sujet"] != "sante"]
+                f["decouvert"] = [d for d in f["decouvert"] if d["sujet"] != "sante" or d.get("destinataire")]
                 c.noter(f"{n} va mieux. On en parle peu, et tout le monde l'a vu.")
     observe = c.postes.get("second")
     if observe and c.equipage[observe]["confiance"] >= 300:
