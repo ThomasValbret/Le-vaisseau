@@ -5,9 +5,9 @@ retour reste balistique : il ne déclenche pas de mission offensive inventée.
 """
 from math import sqrt
 from . import horloge as H, registre_spatial as RS, capacites3d as CAP
-from .spatial3d import add, sub, mul, norme, ZERO, C, G
+from .spatial3d import add, sub, mul, norme, ZERO, G
 from objets.atelier import Plan
-from objets.catalogue import OBJETS, sues
+from .liaisons import etat_onde_radio, portee_radio
 from objets.drones import IA_SEULE
 from objets import effort as E, tenue as T
 
@@ -76,15 +76,14 @@ def ordonner_retour(c, ident):
         raise ValueError('Cet appareil ne figure pas dans le registre du bord.')
     chef = c.capitaine['nom']
     operateur = BR.occupants(c).get('electronique')
-    sim = getattr(c, 'bord3d', None)
-    if not (sim and any(m.capable and m.objet.type == 'transmissions' for m in sim.machines.values())):
+    portee = portee_radio(c)
+    if not portee:
         raise ValueError('Le bord ne dispose pas de transmissions en service.')
     if not OP.capacite(c, chef) or not operateur or not OP.capacite(c, operateur) or Q.canal(c, operateur)[1] != 0:
         raise ValueError('Il faut joindre le veilleur effectivement en poste pour émettre.')
     if not drone.get('rappel_radio'):
         t = H.instant(c)
         p, v = RS.etat_cible(c, 'bord', t)
-        portee = OBJETS['poste_radio'].ameliorees(sues(c.bord))['portee'] * 1000
         drone['rappel_radio'] = {'instant': t, 'p': list(p), 'v': list(v), 'portee': portee,
                                  'coque': c.vie.get('generation_coque', 0), 'auteur': chef,
                                  'emetteur': operateur}
@@ -93,25 +92,25 @@ def ordonner_retour(c, ident):
 
 def _recevoir_rappel(d, t):
     message = d.get('rappel_radio')
-    if not message or t <= message['instant']:
+    if not message:
         return
-    rayon = C * (t - message['instant'])
-    if d.get('vol_autonome') and d.get('statut') == 'déployé' and ancre(d):
-        if norme(sub(d['position'], message['p'])) <= min(rayon, message['portee']):
-            d.pop('rappel_radio')
-            try:
-                plan = Plan.importer(d['plan'])
-                radio = any(p['id'] == 'liaison_radio' for p in plan.actives) and plan.drone().total['energie'] > 0
-            except (ValueError, KeyError, TypeError):
-                return
-            if message['coque'] == d.get('coque_vol') and radio:
-                d.update(mission='bord', cible=None,
-                         piste_retour={k: message[k] for k in ('instant', 'p', 'v')},
-                         ordre_recu={'ordre': 'retour', 'instant': t, 'auteur': message['auteur'],
-                                     'emetteur': message['emetteur'], 'emis': message['instant']})
-            return
-    if rayon >= message['portee']:
-        d.pop('rappel_radio')
+    position = d['position'] if d.get('vol_autonome') and d.get('statut') == 'déployé' and ancre(d) else None
+    reception = etat_onde_radio(message, position, t)
+    if reception == 'en vol':
+        return
+    d.pop('rappel_radio')
+    if reception != 'reçue' or message['coque'] != d.get('coque_vol'):
+        return
+    try:
+        plan = Plan.importer(d['plan'])
+        radio = any(p['id'] == 'liaison_radio' for p in plan.actives) and plan.drone().total['energie'] > 0
+    except (ValueError, KeyError, TypeError):
+        return
+    if radio:
+        d.update(mission='bord', cible=None,
+                 piste_retour={k: message[k] for k in ('instant', 'p', 'v')},
+                 ordre_recu={'ordre': 'retour', 'instant': t, 'auteur': message['auteur'],
+                             'emetteur': message['emetteur'], 'emis': message['instant']})
 
 
 def _retour(c, d, t):

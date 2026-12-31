@@ -8,8 +8,10 @@ Un engin dont le noyau d'IA est détruit n'a pas de conduite : sans liaison, il 
 """
 
 from societe import doctrines as DO
+from objets.catalogue import OBJETS, sues
 
 from . import allegeance as AL
+from .spatial3d import C, norme, sub
 
 CONDUITES = {
     "proteger": {"nom": "protéger", "texte": "couvrir le vaisseau d'où ils viennent tant qu'il y reste des signes de vie, sinon tenir l'ennemi à distance"},
@@ -19,6 +21,24 @@ CONDUITES = {
 }
 SELON = ("rentrer", "proteger", "poursuivre", "achever")   # par cran de la doctrine « armes autonomes », de 0 à 3
 DELAI, DELAIS = 60, (10, 900)                               # s après l'impact prévu avant qu'un missile perdu se détruise
+
+
+def portee_radio(c):
+    """Portée SI d'une transmission radio du bord effectivement alimentée."""
+    machines = getattr(getattr(c, 'bord3d', None), 'machines', {})
+    if any(m.capable and m.objet.type == 'transmissions' for m in machines.values()):
+        return OBJETS['poste_radio'].ameliorees(sues(c.bord))['portee'] * 1000
+    return 0
+
+
+def etat_onde_radio(message, position, instant):
+    """Front lumineux examiné sur l'échantillon du récepteur à la date du monde."""
+    if instant <= message['instant']:
+        return 'en vol'
+    rayon = C * (instant - message['instant'])
+    if position is not None and norme(sub(position, message['p'])) <= min(rayon, message['portee']):
+        return 'reçue'
+    return 'expirée' if rayon >= message['portee'] else 'en vol'
 
 
 def du_camp(s, camp):

@@ -146,7 +146,8 @@ def avancer(c, fiche, fin, avant_cible):
             s.retour = True
     else:
         s.voler_sans_piste()
-    if s.minuterie(fin, tenue=bool(acquis), cible=visee, delai=DELAI):
+    arrivee_radio = fiche.get('reception_piste', {}).get('instant') == fin - 1
+    if s.minuterie(fin, tenue=bool(acquis or arrivee_radio), cible=visee, delai=DELAI):
         RS.retirer(c, fiche)
         return
     ident = RS.cible_projectile(fiche)
