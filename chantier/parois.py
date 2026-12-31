@@ -262,10 +262,12 @@ def oublier_masse(plan):
 
 def _cle_gens(plan):
     gens = getattr(plan, "gens", None) or {}
-    return tuple(sorted(
+    cle=tuple(sorted(
         (nom, tuple(personne.case if hasattr(personne, "case") else personne.get("case")))
         for nom, personne in gens.items()
     ))
+    masses=getattr(plan,"masses_personnes",{})
+    return (cle,tuple(sorted(masses.items()))) if masses else cle
 
 
 def masse_reseaux_kg(plan):
@@ -313,10 +315,10 @@ def masses_volume(plan):
             continue
         poids[case] += masse_paroi_kg(_sorte(surface), _materiau_surface(surface))
     gens = getattr(plan, "gens", None) or {}
-    for personne in gens.values():
+    for nom,personne in gens.items():
         lieu = tuple(personne.case if hasattr(personne, "case") else personne.get("case"))
         if lieu in poids:
-            poids[lieu] += MASSE_PERSONNE_KG
+            poids[lieu] += getattr(plan,"masses_personnes",{}).get(nom,MASSE_PERSONNE_KG)
     if hasattr(plan, "__dict__"):
         plan._masses_volume = poids
         plan._masses_volume_cle = cle
@@ -348,7 +350,9 @@ def _empreinte_materielle(carriere):
             for p in (carriere.vie.get("prises") or []))))
     else:
         prises = ("absentes",)
-    return (MIGRATION, tuiles, prises, round(float(carriere.charge()), 6), int(carriere.personnes()))
+    cle=(MIGRATION, tuiles, prises, round(float(carriere.charge()), 6), int(carriere.personnes()))
+    masse=_masse_familiale(carriere)
+    return cle+(round(masse,6),) if masse else cle
 
 
 def migrer_materiel(carriere, persister=True):
@@ -404,7 +408,7 @@ def migrer_materiel(carriere, persister=True):
         "parois": parois,
         "parois_creees_kg": sum(p["masse_kg"] for p in parois),
         "prises_kg": prises_kg,
-        "personnes_kg": MASSE_PERSONNE_KG * carriere.personnes(),
+        "personnes_kg": MASSE_PERSONNE_KG * carriere.personnes()+_masse_familiale(carriere),
     }
     carriere._migration_lue = fiche_m
     if persister:
@@ -641,3 +645,8 @@ def commander(carriere, action, case, face, type_=None, materiau=None):
         raise Interdit("Cette face ouvre sur un volume : posez la paroi dans la case voisine.")
     resultat = carriere.poser(type_, [cible], materiau)
     return {"case": cible, "action": action, **resultat}
+
+
+def _masse_familiale(c):
+    from . import familles as FAM
+    return FAM.masse_dependants(c)+FAM.masse_grossesses(c)-MASSE_PERSONNE_KG*len(FAM.presents(c))

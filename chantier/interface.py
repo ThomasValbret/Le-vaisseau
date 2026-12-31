@@ -25,6 +25,7 @@ from . import convoitises as CV
 from . import acceleration as AC
 from . import amenagement as AME
 from . import besoins as B
+from . import temoignages as TEM
 from . import carte as CA
 from . import tirs as TI
 from . import alentours as AL
@@ -67,7 +68,7 @@ from .vaisseau import FACES, Interdit, etage, lire_case, recette
 from .vaisseau import case as en_case
 
 AIDE = """\
-VOIR      plan | etat | fiche X,Y | catalogue | materiaux | technos | mission | journal
+VOIR      plan | etat | fiche X,Y | catalogue | materiaux | technos | mission | journal | connaissances
 BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           retirer X,Y | reparer | annuler     deux coins = un rectangle
           jours N | finir                     passe N jours, ou finit les travaux
@@ -93,6 +94,11 @@ BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           repas | repas collectif|personnel | repas matin oui|non
           vivres [ordinaire|seche|barres|pate]   ce que l'on embarque, ce que cela pèse et ce qu'on en pense
           repas attribuer NOM N               service, faim et rations supplémentaires
+          familles [engager NOM]              état civil et candidatures adultes
+          vss [prevention|soutien ID|protection ID|enquete ID]  signalements communiqués
+          rapportmedical                      demander un rapport au médecin
+          pharmacie [OBJET N]                 dernier rapport et achat à quai
+          rayonnement                         mesures des dosimètres actifs
 COMMANDER capitaine | verser N                vous, votre épargne, et ce que vous en donnez au vaisseau
           camp | rallier CAMP                 pour qui l'on navigue : onu, service, corsaire ou pirate
           agrandir                            achète une cale plus grande, quand l'ONU ne la donne plus
@@ -349,15 +355,21 @@ def _virgule(x):
 
 
 def ecran_liens(c):
-    vus = D.vus(c)
-    return "\n".join(f"  {a} et {b} " + ("sont toujours à la même table." if amis else "ne se parlent plus.") for a, b, amis in vus[:20]) or "Rien ne vous a frappé à table."
+    rapport = D.rapport_relations(c)
+    if rapport is None:
+        return "Aucun compte rendu de relations reçu. Convoquez votre second."
+    d = rapport["donnees"]
+    return f"{d['source']}, rapport reçu à {rapport['date']} s : {d['texte']}."
 
 
 def ecran_dossier(c, nom=""):
     d = c.dossier(nom)
     s, grade = d["service"], C.RANGS_COMBAT[d["grade"]] if d["specialite"] == "combat" else d["grade"]
     postes = [p.lower() for p in d["postes"]]
-    lignes = [f"{d['nom']}, {d['age']} ans, {', '.join([grade, *postes])}. A grandi {H.SUR[d['origine']]}." + (" Au repos." if d["au_repos"] else ""),
+    repos = ""
+    if d["au_repos"]:
+        repos = " Au repos." if d["nom"] == c.capitaine["nom"] else " Repos signalé dans le dernier rapport médical."
+    lignes = [f"{d['nom']}, {d['age']} ans, {', '.join([grade, *postes])}. A grandi {H.SUR[d['origine']]}." + repos,
               *(f"  {x}" for x in d["diplomes"]),
               f"Appréciation : {d['appreciation'].lower()}.", *(f"  {x['texte']} (jour {x['jour']}, par {x['par']})" for x in d["decouvert"]),
               f"À bord depuis {s['jours']} jour(s). Missions : {s['missions']}, dont {s['eclats']} d'éclat. Blessures : {s['blessures']}."]
@@ -675,7 +687,8 @@ def executer(c, ligne):
     try:
         ecrans = {"plan": ecran_plan, "carte": CA.ecran, "capitaine": ecran_capitaine, "camp": ecran_camp, "etat": ecran_etat, "catalogue": ecran_catalogue, "materiaux": ecran_materiaux,
                   "technos": ecran_technos, "contrats": ecran_contrats, "port": ecran_port, "equipage": ecran_equipage, "postes": ecran_postes, "monde": ecran_monde, "vie": ecran_vie, "besoins": ecran_besoins, "liens": ecran_liens, "mission": ecran_mission, "missions": ecran_missions, "vol": ecran_vol, "moteurs": ecran_moteurs, "amenagements": AME.ecran, "vaisseaux": ecran_vaisseaux,
-                  "journal": lambda c: "\n".join(f"[jour {j}] {t}" for j, t in c.journal) or "Rien encore.", "aide": lambda c: AIDE}
+                  "journal": lambda c: "\n".join(r["texte"] for r in TEM.notices_recues(c, limite=400)) or "Rien encore.",
+                  "connaissances": lambda c: "\n".join(TEM.exposer_connaissances(c)), "aide": lambda c: AIDE}
         if cmd == "navire":
             argument()
             return c, CA.dossier(c, " ".join(args)), True
@@ -732,6 +745,41 @@ def executer(c, ligne):
             return c, FI.ecran(c.bord.arbre, c.bord.monde.connues), True
         if cmd == "repas":
             return c, INT.commande(c, args), True
+        if cmd == "familles":
+            from . import familles as FAM
+            if args:
+                if args[0]!="engager":raise Interdit("familles [engager NOM]")
+                return c,FAM.engager(c," ".join(args[1:])),True
+            return c,"\n".join(f"{e['nom']} : {e['age']:.2f} ans, personne à charge"+(f" ; candidature {e['candidature']}" if e["candidature"] else "") for e in FAM.registre(c)) or "Aucune personne à charge déclarée.",True
+        if cmd == "vss":
+            from . import protection_personnes as PP
+            if not args:return c,"\n".join(f"{r['id']} : {r['etat']}" for r in PP.vue(c)) or "Aucun signalement communiqué.",True
+            return c,PP.commander(c,args[0],args[1] if len(args)>1 else None),True
+        if cmd == "rapportmedical":
+            from . import medecine_bord as MB
+            d=MB.demander_rapport(c)
+            entete = f"Rapport de {d['source']} · jour {d['jour']} · {d['canal']}."
+            diagnostics = [f"{n} · {' ; '.join(x)}" for n, x in d["diagnostics"].items()]
+            avis = [f"{n} · {a['texte']}" for n, a in d["avis_psychologiques"].items()]
+            return c, "\n".join([entete, *diagnostics, *avis]), True
+        if cmd == "pharmacie":
+            from . import objets_bord as OB, quarts as Q, medecine_bord as MB
+            if args:
+                if len(args)!=2:
+                    raise Interdit("pharmacie OBJET N")
+                c._a_quai()
+                Q.activer(c)
+                n=OB.commander_pharmacie(c,Q.Plan(c),args[0],int(args[1]))
+                return c,f"{n} unité(s) livrée(s).",True
+            if not Q.actif(c):
+                return c,"Le stock physique est disponible dans les quarts.",True
+            d=MB.vue_bord(c) or {}
+            return c,"\n".join(f"{s['nom']} : {s['nombre']}" for s in d.get("stocks",[])) or "Aucun rapport de pharmacie reçu.",True
+        if cmd == "rayonnement":
+            from . import medecine_bord as MB
+            d=MB.vue_bord(c) or {}
+            lignes=[f"{m['nom']} : {m['mesure']['valeur']} mGy/j" for m in d.get("appareils",[]) if m["type"]=="dosimetre_medical" and "mesure" in m]
+            return c,"\n".join(lignes) or "Aucune mesure communiquée. Demandez un rapport médical.",True
         if cmd == "technos" and args:
             return c, ecran_champ(c, " ".join(args).lower()), True
         if cmd == "techno":
@@ -1000,12 +1048,6 @@ def executer(c, ligne):
 
 
 def jouer(c):
-    print(C.PROLOGUE, "", ecran_plan(c), "", ecran_etat(c), "", ecran_mission(c), "", AIDE, sep="\n")
-    continuer = True
-    while continuer:
-        try:
-            ligne = input("\n> ")
-        except (EOFError, KeyboardInterrupt):
-            break
-        c, texte, continuer = executer(c, ligne)
-        print(texte)
+    from vaisseau.campagne import jouer as jouer_carriere
+
+    return jouer_carriere(c)

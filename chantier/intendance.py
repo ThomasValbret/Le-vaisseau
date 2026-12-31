@@ -28,7 +28,18 @@ def _prendre(c):
         if not n:
             return 0
         if c.vie.get("quarts"):
-            return OB.consommer(c, "rations", n)
+            # Suivre les lots effectivement prélevés, sans dupliquer l’inventaire.
+            lots = c.vie.setdefault("repas",{}).setdefault("lots_sanitaires",[])
+            eu=0
+            for pile in sorted((p for p in OB.etat(c)["piles"] if p["objet"]=="rations"),key=lambda p:(p["etat"],p["id"])):
+                if eu>=n:
+                    break
+                case=list(pile["case"])
+                k=OB.retirer(c,pile,n-eu)
+                if k:
+                    lots.append({"case":case,"nombre":k})
+                    eu+=k
+            return eu
         return n
     return prendre
 
@@ -53,9 +64,18 @@ def _deposer(c):
     return deposer
 
 
+def _supplements(c):
+    def prendre(nom, nutriment, n):
+        if not c.vie.get("quarts"):
+            return 0
+        eu=OB.consommer(c,"supplements_nutritionnels",n)
+        return eu+OB.consommer(c,"medicaments",n-eu)
+    return prendre
+
+
 def avancer(c, debut, minutes):
     """Même service que repas.avancer, branché sur le stock réel."""
-    return RP.avancer(c, debut, minutes, _prendre(c), deposer_production=_deposer(c))
+    return RP.avancer(c, debut, minutes, _prendre(c), deposer_production=_deposer(c), prendre_supplements=_supplements(c))
 
 
 def pas(c, debut, minutes):

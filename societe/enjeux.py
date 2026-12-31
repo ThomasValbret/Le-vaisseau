@@ -40,8 +40,7 @@ GRAVE = 55         # à partir de là, on parle de ceux qui ne sont pas venus
 
 
 def nouveau(s, m):
-    """pris : l'évènement dont notre vaisseau s'occupe, s'il est en route."""
-    s["enjeux"] = {"sujets": {}, "attendues": {}, "pris": None}
+    s["enjeux"] = {"sujets": {}, "attendues": {}}
     cours = V.en_cours(s, m)
     _attendre(s, m, cours)
     _mesurer(s, m, cours, 1)
@@ -81,7 +80,7 @@ def avancer(s, m):
     cours = {e["id"]: e for e in V.en_cours(s, m)}
     x["attendues"] = {i: a for i, a in x["attendues"].items() if i in cours}
     for i, a in list(x["attendues"].items()):
-        if m["mois"] <= a["limite"] or i == x["pris"]:  # un vaisseau en route a encore le droit d'arriver
+        if m["mois"] <= a["limite"]:
             continue
         _echeance(s, m, r, cours[i])
         del x["attendues"][i]

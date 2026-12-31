@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 from objets.physique import abime, physique
 
-from . import besoins as B
+from . import besoins as B, hematologie as HEM, immunologie as IM
 from . import rangements as R
 from .contenu import TUILES
 from .rangements import froid, specialises
@@ -22,8 +22,17 @@ SEUIL = 300
 # Où chaque chose a sa place, du meilleur endroit au pire ; la soute accepte tout.
 PLACES = {"rations": ("soute", "cuisine"), "medicaments": ("medical",), "composants": ("atelier",), "outils": ("atelier",), "extincteur": ("recycleur", "pilotage", "cuisine"),
           "combinaison": ("vestiaire", "armurerie"), "livres": ("couchette", "dortoir"), "tissus": ("couchette", "dortoir"), "dechets": ()}
+PLACES.update({k: ("medical",) for k in ("antibiotiques","antalgiques","antiviraux","antifongiques","supplements_nutritionnels","boite_pansements","sang")})
 AU_MUR = {"extincteur": 1, "combinaison": 2}   # accrochés près de là où ils servent : combien par tuile
 PRIX = {"medicaments": 8, "composants": 10, "outils": 20, "extincteur": 10, "combinaison": 60, "tissus": 2}
+
+
+PLACES.update({"contraceptifs":("medical",),"lait_infantile":("cuisine","medical")})
+PRIX.update({"contraceptifs":1,"lait_infantile":4,"boite_pansements":5,"antibiotiques":12,"antalgiques":4,"antiviraux":20,"antifongiques":12,"supplements_nutritionnels":3})
+PLACES.update({k:("medical",) for k in HEM.POCHES})
+PRIX.update({k:25 for k in HEM.POCHES})
+PLACES.update({k:("medical",) for k in IM.VACCINS})
+PRIX.update({k:15 for k in IM.VACCINS})
 
 
 def fiche(id_):
@@ -86,6 +95,8 @@ def peut_ranger(vaisseau, objet, case, kg=0, litres=0):
         return "Il n'y a rien ici pour ranger."
     if t["etat"] < SEUIL:
         return "Ce rangement est hors d'usage."
+    if objet in HEM.POCHES or objet in IM.VACCINS:
+        if t["type"]!="armoire_froide_medicale":return "Produit à conserver dans une armoire froide médicale."
     if t["type"] in specialises.LOCAUX:
         return froid.motif(vaisseau, fiche(objet), case, t["type"])
     if t["type"] != "soute" and t["type"] not in PLACES.get(objet, ()):
@@ -258,6 +269,18 @@ def nuit(c, plan):
     for p in list(etat(c)["piles"]):
         f = fiche(p["objet"])
         dehors = tuple(p["case"]) not in plan.air
+        if p["objet"] in HEM.POCHES and not dehors and range_(c,p):
+            # Produit biologique périssable même sous conservation correcte.
+            p["etat"]=max(0,p["etat"]-20)
+            if p["etat"]<=0:
+                etat(c)["piles"].remove(p)
+                kg=max(1,round(p["nombre"]*f.masse))
+                poser(c,"dechets",kg,p["case"])
+                if c.mission:
+                    B.jeter(c,kg)
+                    etat(c)["sacs"]=B.kilos(c)
+                r.append((f"{f.nom} : {p['nombre']} de périmés.",False))
+            continue
         if dehors or not range_(c, p):
             jours = 1 if dehors or f.garde < 50 else 10 * ((c.jour + p["id"]) % 10 == 0)      # l'état est entier : une perte lente se compte par dix jours
             p["etat"] = abime(f, p["etat"], jours, conserve=False, subit=("vide", "froid") if dehors else ())
@@ -362,3 +385,22 @@ def vue(c, plan):
         piles.append({"id": p["id"], "objet": p["objet"], "nom": f.nom, "case": p["case"], "nombre": p["nombre"], "kg": round(p["nombre"] * charge_de(c, p["objet"])[0], 1), "litres": round(p["nombre"] * charge_de(c, p["objet"])[1]), "etat": p["etat"],
                       "inflammable": f.inflammable, "danger": f.danger, "range": range_(c, p)})
     return {"piles": piles, "feux": o["feux"], "tonnes": poids(c), "jours": nombre(c, "rations") // max(1, len(c.equipage) + 1 - c.vaisseau.somme("nourrit")), "litres": R.SUPPORTS["rack_arrimage"].volume_l, "charge": R.SUPPORTS["rack_arrimage"].charge_kg}
+
+
+def commander_pharmacie(c, plan, objet, nombre):
+    """Approvisionnement explicite au port, débité et limité par le rangement réel."""
+    if c.mission or objet not in ("antibiotiques","antalgiques","antiviraux","antifongiques","supplements_nutritionnels","boite_pansements","contraceptifs","lait_infantile",*HEM.POCHES,*IM.VACCINS) or not isinstance(nombre,int) or nombre<1:
+        raise Interdit("Commande pharmaceutique indisponible.")
+    restant = min(nombre, max(0,c.credits)//PRIX[objet]) if not c.onu else nombre
+    livre = 0
+    for case in places(c,plan,objet):
+        n = min(restant, accueil(c,objet,case))
+        if n>0:
+            poser(c,objet,n,case)
+            livre += n
+            restant -= n
+        if not restant:
+            break
+    if not c.onu:
+        c.credits -= livre*PRIX[objet]
+    return livre

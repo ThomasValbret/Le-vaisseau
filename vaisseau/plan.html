@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
-<title>Plan du vaisseau</title>
+<title>Plan du vaisseau · banc</title>
 <link rel="icon" href="data:,">
 <style>
 :root{color-scheme:dark;--fond:#19171d;--plan:#0b0a0d;--bloc:#25222b;--trait:#413c4a;--encre:#f1ece2;--doux:#b5adb9;--vif:#ff7d5c}
@@ -29,7 +29,7 @@ h1{font-size:20px;margin:0 0 4px;overflow-wrap:anywhere}h2{font-size:16px;margin
 <div id="scene"><canvas id="carte" tabindex="0" role="img" aria-label="Plan du vaisseau. Plus et moins pour zoomer, flèches pour se déplacer, zéro pour tout voir"></canvas>
   <div class="outils"><button id="moins" aria-label="Dézoomer">−</button><button id="plus" aria-label="Zoomer">+</button><button id="tout">Tout voir</button><button id="style"></button></div>
   <div id="bulle" hidden></div></div>
-<aside><h1 id="nom">Plan du vaisseau</h1><p id="faits" class="doux"></p><p id="alerte" class="mal" role="status"></p>
+<aside><p class="doux">Banc du plan · hors carrière</p><h1 id="nom">Plan du vaisseau</h1><p id="faits" class="doux"></p><p id="alerte" class="mal" role="status"></p>
   <h2>Compartiments</h2><div id="pieces" class="liste"></div>
   <h2>Matériaux</h2><div id="materiaux"></div>
   <section id="equipage" hidden><h2 id="titreGens"></h2><input id="filtre" type="search" placeholder="Nom, grade, spécialité, poste" aria-label="Filtrer l'équipage"><ul id="gens"></ul></section></aside>

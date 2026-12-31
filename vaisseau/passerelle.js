@@ -82,7 +82,7 @@ function gerer(g) {   // dans le dossier de quelqu'un
   if (postes.length) r.push(el("h3", {textContent: "Lui confier un poste"}), el("div", {className: "ligne"}, ...postes.map(([k, t]) => bouton(t, () => commander("nommer", {nom: g.nom, poste: k})))));
   const s = x.esprit;
   if (x.histoire.length) r.push(el("h3", {textContent: "Son histoire"}), ...x.histoire.map(t => el("p", {textContent: t})));
-  r.push(el("h3", {textContent: "Comment va cette personne"}), ...(s.allure || s.remarques.length ? [s.allure, ...s.remarques].filter(Boolean).map(t => el("p", {textContent: majuscule(t) + "."})) : [el("p", {className: "doux", textContent: "Personne n'a rien remarqué. Cela ne prouve rien."})]),
+  r.push(el("h3", {textContent: "Suivi psychologique"}),
     s.avis ? el("p", {textContent: s.avis}) : null, el("div", {className: "ligne"}, bouton("L'envoyer parler au médecin", () => commander("ecouter", {nom: g.nom})), bouton(s.suivi ? "Arrêter le suivi" : "Faire suivre par le médecin", () => commander("suivre", {nom: g.nom})), bouton(s.menage ? "Reprendre à plein temps" : "Passer à mi-service", () => commander("menager", {nom: g.nom}))));
   r.push(el("h3", {textContent: "Discipline"}), ...(x.manquements.length ? x.manquements.map(t => el("p", {className: "mal", textContent: t + "."})) : [el("p", {className: "doux", textContent: "Rien à lui reprocher. Une peine sans motif choque tout le bord."})]),
     el("div", {className: "ligne"}, liste(vouloir.peine, p.peines, v => { vouloir.peine = v; refairePanneau(); }, "Peine"), bouton("Punir", () => commander("punir", {nom: g.nom, peine: vouloir.peine}))),
