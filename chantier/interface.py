@@ -93,6 +93,11 @@ BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           repas | repas collectif|personnel | repas matin oui|non
           vivres [ordinaire|seche|barres|pate]   ce que l'on embarque, ce que cela pèse et ce qu'on en pense
           repas attribuer NOM N               service, faim et rations supplémentaires
+          familles [engager NOM]              état civil et candidatures adultes
+          vss [prevention|soutien ID|protection ID|enquete ID]  signalements communiqués
+          rapportmedical                      demander un rapport au médecin
+          pharmacie [OBJET N]                 dernier rapport et achat à quai
+          rayonnement                         mesures des dosimètres actifs
 COMMANDER capitaine | verser N                vous, votre épargne, et ce que vous en donnez au vaisseau
           camp | rallier CAMP                 pour qui l'on navigue : onu, service, corsaire ou pirate
           agrandir                            achète une cale plus grande, quand l'ONU ne la donne plus
@@ -357,7 +362,10 @@ def ecran_dossier(c, nom=""):
     d = c.dossier(nom)
     s, grade = d["service"], C.RANGS_COMBAT[d["grade"]] if d["specialite"] == "combat" else d["grade"]
     postes = [p.lower() for p in d["postes"]]
-    lignes = [f"{d['nom']}, {d['age']} ans, {', '.join([grade, *postes])}. A grandi {H.SUR[d['origine']]}." + (" Au repos." if d["au_repos"] else ""),
+    repos = ""
+    if d["au_repos"]:
+        repos = " Au repos." if d["nom"] == c.capitaine["nom"] else " Repos signalé dans le dernier rapport médical."
+    lignes = [f"{d['nom']}, {d['age']} ans, {', '.join([grade, *postes])}. A grandi {H.SUR[d['origine']]}." + repos,
               *(f"  {x}" for x in d["diplomes"]),
               f"Appréciation : {d['appreciation'].lower()}.", *(f"  {x['texte']} (jour {x['jour']}, par {x['par']})" for x in d["decouvert"]),
               f"À bord depuis {s['jours']} jour(s). Missions : {s['missions']}, dont {s['eclats']} d'éclat. Blessures : {s['blessures']}."]
@@ -732,6 +740,41 @@ def executer(c, ligne):
             return c, FI.ecran(c.bord.arbre, c.bord.monde.connues), True
         if cmd == "repas":
             return c, INT.commande(c, args), True
+        if cmd == "familles":
+            from . import familles as FAM
+            if args:
+                if args[0]!="engager":raise Interdit("familles [engager NOM]")
+                return c,FAM.engager(c," ".join(args[1:])),True
+            return c,"\n".join(f"{e['nom']} : {e['age']:.2f} ans, personne à charge"+(f" ; candidature {e['candidature']}" if e["candidature"] else "") for e in FAM.registre(c)) or "Aucune personne à charge déclarée.",True
+        if cmd == "vss":
+            from . import protection_personnes as PP
+            if not args:return c,"\n".join(f"{r['id']} : {r['etat']}" for r in PP.vue(c)) or "Aucun signalement communiqué.",True
+            return c,PP.commander(c,args[0],args[1] if len(args)>1 else None),True
+        if cmd == "rapportmedical":
+            from . import medecine_bord as MB
+            d=MB.demander_rapport(c)
+            entete = f"Rapport de {d['source']} · jour {d['jour']} · {d['canal']}."
+            diagnostics = [f"{n} · {' ; '.join(x)}" for n, x in d["diagnostics"].items()]
+            avis = [f"{n} · {a['texte']}" for n, a in d["avis_psychologiques"].items()]
+            return c, "\n".join([entete, *diagnostics, *avis]), True
+        if cmd == "pharmacie":
+            from . import objets_bord as OB, quarts as Q, medecine_bord as MB
+            if args:
+                if len(args)!=2:
+                    raise Interdit("pharmacie OBJET N")
+                c._a_quai()
+                Q.activer(c)
+                n=OB.commander_pharmacie(c,Q.Plan(c),args[0],int(args[1]))
+                return c,f"{n} unité(s) livrée(s).",True
+            if not Q.actif(c):
+                return c,"Le stock physique est disponible dans les quarts.",True
+            d=MB.vue_bord(c) or {}
+            return c,"\n".join(f"{s['nom']} : {s['nombre']}" for s in d.get("stocks",[])) or "Aucun rapport de pharmacie reçu.",True
+        if cmd == "rayonnement":
+            from . import medecine_bord as MB
+            d=MB.vue_bord(c) or {}
+            lignes=[f"{m['nom']} : {m['mesure']['valeur']} mGy/j" for m in d.get("appareils",[]) if m["type"]=="dosimetre_medical" and "mesure" in m]
+            return c,"\n".join(lignes) or "Aucune mesure communiquée. Demandez un rapport médical.",True
         if cmd == "technos" and args:
             return c, ecran_champ(c, " ".join(args).lower()), True
         if cmd == "techno":

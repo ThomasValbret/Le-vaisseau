@@ -18,7 +18,6 @@ from objets.catalogue import OBJETS, sues
 
 from . import contenu as C
 from . import histoire as H
-from . import infirmerie as INF
 from . import objets_bord as OB
 from . import quarts as Q
 from . import vie as V
@@ -227,7 +226,7 @@ def retenir(c, nom):
     q = c.vie["quarts"]
     g = q["gens"][nom]
     _memoire(c)[nom] = {"case": list(g["case"]), "jour": c.jour, "minute": q["minute"],
-                       "repos": INF.jours(c, nom), "fait": g["fait"],
+                       "fait": g["fait"],
                        "ordre": deepcopy(g["ordre"]), "file": deepcopy(g["file"]),
                        "moment": Q.moment(c, nom), "taches": list(g["taches"]), "quart": g["quart"]}
 

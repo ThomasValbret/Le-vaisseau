@@ -22,7 +22,7 @@ from chantier import bord3d as B3
 from chantier import cameras as CAM
 from chantier import contenu as CT, machines
 from chantier import quarts as Q
-from chantier import repas as RP
+from chantier import repas as RP, medecine_bord as MB, infirmerie as INF
 from chantier.bord3d import coupe_du_pont
 from .desktop_carte3d import FenetreCarte3D
 from chantier.capacites3d import valider, fiche
@@ -32,6 +32,7 @@ from .desktop_vues import MURS,METIERS
 from .desktop_sprites3d import portrait
 from .desktop_textures3d import texture,plaquer,ciel
 from .desktop_commandement3d import PanneauServices,ToileTactique,PanneauTactique,PanneauDrones
+from .desktop_medical3d import PanneauMedical
 from chantier.spatial3d import (G,C,PAS,ZERO,AXES,NOMS_AXES,VARIANTES,PROTECTIONS,
     Plan3D,Vol3D,Propulseur,Tambour,ChampCentral,Objet,Cellule,Surface,add,sub,mul,dot,cross,unit,norme,pesanteur)
 from chantier import parois as PA
@@ -385,7 +386,7 @@ class Toile3D(QWidget):
                         g.nom==self.capitaine,bool(vie and vie.sante<.6),35)
                     p.save();p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform,False)
                     p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor(0,0,0,100))
-                    taille=max(1.,min(4.,round(scale*.72/16)))
+                    taille=max(1.,min(4.,round(scale*.72/16)))*max(.30,min(1.2,getattr(self.plan,"tailles_personnes",{}).get(g.nom,1.72)/1.72))
                     p.drawEllipse(q,5*taille,1.6*taille)
                     if g.protection or vie and vie.sante<=0:
                         p.translate(q);p.rotate(90)
@@ -534,6 +535,8 @@ class Atelier3D(QDialog):
         self.propulsion();self.gravite();self.orbites();self.pan.addStretch()
         self._onglet("Atelier")
         self.construction();self.incidents();self.pan.addStretch()
+        self._onglet("Infirmerie")
+        self.panneau_medical=PanneauMedical(self);self.pan.addWidget(self.panneau_medical)
         self.message=QLabel();self.message.setWordWrap(True);l.addWidget(self.message)
         self._appliquer_connaissance()
         self.onglets.currentChanged.connect(lambda _:self.actualiser())
@@ -556,6 +559,7 @@ class Atelier3D(QDialog):
             p=B3.case_volume(c,case)
             if p is not None:
                 vues.add(tuple(p))
+        self.toile.connus.update(n for n in getattr(self.sim,"dependants",{}) if n in self.plan.gens and self.plan.gens[n].case in vues)
         self.toile.cases_vues=vues
 
     def isoler_etage(self,actif):
@@ -605,7 +609,7 @@ class Atelier3D(QDialog):
         sig=tuple((p.source,p.nom) for p in self.vol.propulseurs)
         if hasattr(self,"moteur") and sig!=self.signature_moteurs:
             self.signature_moteurs=sig;self.liste_moteurs()
-        noms=tuple(self.plan.gens)
+        noms=tuple(n for n in self.plan.gens if self._banc() or n not in getattr(self.sim,"dependants",{}))
         if hasattr(self,"personne") and noms!=self.signature_personnes:
             self.signature_personnes=noms;ancien=self.personne.currentData()
             self.personne.blockSignals(True);self.personne.clear()
@@ -962,7 +966,7 @@ class Atelier3D(QDialog):
 
     def equipage(self):
         l=self.groupe("Équipage · déplacements et appuis")
-        self.personne=self.liste(l,[(n,n) for n in self.plan.gens],"Membre d’équipage")
+        self.personne=self.liste(l,[(n,n) for n in self.plan.gens if self._banc() or n not in getattr(self.sim,"dependants",{})],"Membre d’équipage")
         self.bouton(l,"Ordonner le déplacement",self.deplacer)
         self.bouton(l,"Annuler l’ordre",self.annuler_ordre)
         self.bouton(l,"Orienter les pieds sur la face choisie",lambda:self.equiper_personne("orienter",face=self.face(self.face_montage)))
@@ -1020,18 +1024,18 @@ class Atelier3D(QDialog):
 
     def diagnostic(self):
         self._refuser_banc("L'examen nutritionnel")
-        n=self.personne.currentData();d=self.sim.diagnostiquer(n)
-        QMessageBox.information(self,"Examen nutritionnel","\n".join(f"{v['nom']} : {v['gravite']}/100" for v in d.values()) or "Aucune carence détectée.")
+        self.soigner_personne()
+        QMessageBox.information(self,"Examen nutritionnel","Demande confiée au soignant. Demandez ensuite son rapport au pupitre Infirmerie.")
 
     def prescription(self):
         self._refuser_banc("La prescription")
-        n=self.personne.currentData();d=self.sim.carences_connues(n)
+        n=self.personne.currentData();d=(MB.vue_bord(self.partie.c) or {}).get("nutrition",{}).get(n,{})
         if not d:raise ValueError("Aucune carence diagnostiquée")
         ids=list(d);lib=[d[k]["nom"] for k in ids]
         t,ok=QInputDialog.getItem(self,"Prescription","Nutriment",lib,0,False)
         if not ok:return
         j,ok=QInputDialog.getInt(self,"Prescription","Jours de traitement",7,1,180)
-        if ok:self.sim.prescrire(n,ids[lib.index(t)],j)
+        if ok:RP.prescrire(self.partie.c,n,ids[lib.index(t)],self.partie.c.jour-1,jours=j)
 
     def deplacer(self):
         deplacer=getattr(self.partie,"deplacer",None)
@@ -1247,11 +1251,16 @@ class Atelier3D(QDialog):
             ch=self.vol.champ
             self.info_orbite.setText(f"Altitude : {(norme(sub(self.vol.position,ch.centre))-ch.rayon)/1000:,.2f} km · champ faible newtonien" if ch else "Vol en espace plat (pas de corps central).")
         vpersonne=self.sim.vies.get(self.personne.currentData())
+        carriere=getattr(self.partie,"c",None)
         if vpersonne and not hors:
-            self.info_personne.setText(self.info_personne.text()+f"\n{vpersonne.tache} · santé {vpersonne.sante:.0%} · faim {vpersonne.faim:.0%} · soif {vpersonne.soif:.0%} · fatigue {vpersonne.fatigue:.0%}")
+            if carriere is None:
+                self.info_personne.setText(self.info_personne.text()+f"\n{vpersonne.tache} · santé {vpersonne.sante:.0%} · faim {vpersonne.faim:.0%} · soif {vpersonne.soif:.0%} · fatigue {vpersonne.fatigue:.0%}")
+            elif g:
+                signes=INF.signes(carriere,g.nom)
+                self.info_personne.setText(self.info_personne.text()+"\n"+" ; ".join(s["texte"] for s in signes))
         if hasattr(self,"info_repas"):
-            car={} if hors or not g else self.sim.carences_connues(g.nom)
-            self.info_repas.setText(f"Mode {self.sim.mode_repas} · repas {'ouvert' if self.sim.repas_autorise() else 'fermé'} · rations {self.sim.stock('rations'):.1f}\nCréneaux fermés : {', '.join(self.sim.repas_fermes) or 'aucun'}\n"+("\n".join(f"{v['nom']} : {v['gravite']}/100" for v in car.values()) or "Aucune carence connue pour la sélection."))
+            car={} if not g else ((MB.vue_bord(carriere) or {}).get("nutrition",{}).get(g.nom,{}) if carriere is not None else ({} if hors else self.sim.carences_connues(g.nom)))
+            self.info_repas.setText(f"Mode {self.sim.mode_repas} · repas {'ouvert' if self.sim.repas_autorise() else 'fermé'} · rations {self.sim.stock('rations'):.1f}\nCréneaux fermés : {', '.join(self.sim.repas_fermes) or 'aucun'}\n"+("\n".join(f"{v['nom']} : {v['gravite']}/100" for v in car.values()) or "Aucune carence communiquée pour la sélection."))
         if self._banc():
             if c in self.sim.gaz:
                 self.info.setText(self.info.text()+f"\nPression {self.sim.p(c)/1000:.1f} kPa · O₂ {self.sim.o2(c)/1000:.1f} kPa")
@@ -1298,6 +1307,8 @@ class Atelier3D(QDialog):
             self._signature_choix=choix;self.choix_mission.clear()
             for lib,k in choix:self.choix_mission.addItem(lib,k)
         self.afficher_prix()
+        if hasattr(self,"panneau_medical"):
+            self.panneau_medical.actualiser()
         if hasattr(self,"panneau_services"):
             self.partie.actualiser_commandement()
             self.panneau_services.actualiser()
@@ -1406,6 +1417,7 @@ class Atelier3D(QDialog):
         self.afficher_prix()
         self.partie.actualiser_commandement()
         self.panneau_services.actualiser()
+        self.panneau_medical.actualiser(etat.get("medical"))
         tactique = etat.get("bataille")
         local = AL.vue(self.partie.c, AL.heure(self.partie.c)) if not tactique and (self.vue_tactique or self.onglets.currentIndex()==1) else {}
         contacts = local.get("contacts", [])
@@ -1449,7 +1461,8 @@ class Atelier3D(QDialog):
         self.toile.selectionnee=None
         self.toile.niveau=self.plan.bornes()[self.toile.axe][0]
         self.personne.blockSignals(True);self.personne.clear()
-        for nom in self.plan.gens:self.personne.addItem(nom,nom)
+        for nom in self.plan.gens:
+            if self._banc() or nom not in getattr(self.sim,"dependants",{}):self.personne.addItem(nom,nom)
         self.personne.blockSignals(False)
         self.carburant.clear()
         for k in sorted(set(self.vol.ergols)|{"essai"}):self.carburant.addItem(k,k)

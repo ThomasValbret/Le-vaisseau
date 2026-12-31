@@ -135,7 +135,7 @@ def _naitre(c, nom, fiche):
     n = _t(c, nom, "vie")
     prenom = nom.split()[0]
     fiche.update(corps, competences=savoir, traits=traits, idee=list(IDEES)[n % len(IDEES)], religion=RELIGIONS[n // 10 % len(RELIGIONS)], attirance=ATTIRANCES[n // 1000 % len(ATTIRANCES)],
-                 genre=GENRES[prenom not in FEMMES], sante=[list(SANTE)[n // 10**5 % len(SANTE)]] if n // 10**4 % 5 < 2 else [], contact=n // 10**7 % len(CONTACTS) if n // 10**6 % 4 == 0 else None,
+                 genre=GENRES[prenom not in FEMMES], sante=[list(SANTE)[n // 10**5 % len(SANTE)]] if _t(c,nom,"depistage_militaire") % 1000 == 0 else [], contact=n // 10**7 % len(CONTACTS) if n // 10**6 % 4 == 0 else None,
                  vol="spatial" if metier == "navigation" or n // 10**8 % 5 == 0 else "chasse", decouvert=[])
     return fiche
 
@@ -283,10 +283,23 @@ def reste_a_decouvrir(fiche):
 def decouvrir(c, nom, sujet, par="vous"):
     """Une chose de plus au dossier. Rend la phrase, ou None s'il n'y a rien de neuf."""
     f = de(c, nom)
-    if sujet not in SUJETS or sujet not in reste_a_decouvrir(f):
+    chef = c.capitaine["nom"]
+    connu = {**f, "decouvert": [d for d in f["decouvert"] if d["sujet"] != "sante" or d.get("destinataire") == chef]}
+    if sujet not in SUJETS or sujet not in reste_a_decouvrir(connu):
         return None
-    cle, texte = _phrase(f, sujet)
-    f["decouvert"].append({"sujet": sujet, "cle": cle, "texte": texte, "par": par, "jour": c.jour})
+    if sujet == "sante":
+        if par != "vous":
+            return None
+        from . import sante as SA
+        corps = SA.corps(c, nom) or {}
+        entendus = (corps.get("suivi_medical") or {}).get("diagnostics_entendus", ())
+        texte = ("Le médecin m'a parlé de " + ", ".join(a["texte"] for a in entendus) + "."
+                 if entendus else "Je n'ai rien à vous signaler sur ma santé.")
+        d = {"sujet": sujet, "cle": "sante", "texte": texte, "par": nom, "jour": c.jour, "destinataire": chef}
+    else:
+        cle, texte = _phrase(f, sujet)
+        d = {"sujet": sujet, "cle": cle, "texte": texte, "par": par, "jour": c.jour}
+    f["decouvert"].append(d)
     return texte
 
 
@@ -303,7 +316,8 @@ def convoquer(c, nom):
         return dit
     n = _t(c, nom, "convocation", c.jour)
     chance = 25 + 40 * aptitude(c, "charisme", c.capitaine["nom"]) + f["confiance"] / 25 - 30 * ("felon" in f["traits"])
-    sujets = reste_a_decouvrir(f)
+    chef = c.capitaine["nom"]
+    sujets = reste_a_decouvrir({**f, "decouvert": [d for d in f["decouvert"] if d["sujet"] != "sante" or d.get("destinataire") == chef]})
     if not sujets:
         return f"{nom} n'a plus rien à vous apprendre. Vous parlez d'autre chose."
     if n % 100 >= chance:
@@ -397,16 +411,14 @@ def mois(c):
                 continue  # on ne soigne pas ce que personne n'a vu
             if soigne and SANTE[s].get("soin") and tirage // 10**6 % 12 < 3 * aptitude(c, "soins") + 1:
                 f["sante"].remove(s)
-                f["decouvert"] = [d for d in f["decouvert"] if d["sujet"] != "sante"]
+                f["decouvert"] = [d for d in f["decouvert"] if d["sujet"] != "sante" or d.get("destinataire")]
                 c.noter(f"{n} va mieux. On en parle peu, et tout le monde l'a vu.")
     observe = c.postes.get("second")
     if observe and c.equipage[observe]["confiance"] >= 300:
-        autres = [n for n in sorted(c.equipage) if n != observe and reste_a_decouvrir(de(c, n))]
+        sujets_non_medicaux = {n: [s for s in reste_a_decouvrir(de(c, n)) if s != "sante"]
+                               for n in sorted(c.equipage) if n != observe}
+        autres = [n for n, sujets in sujets_non_medicaux.items() if sujets]
         if autres:
             n = autres[_t(c, observe, "observe", c.jour) % len(autres)]
-            sujets = reste_a_decouvrir(c.equipage[n])
+            sujets = sujets_non_medicaux[n]
             decouvrir(c, n, sujets[_t(c, n, "observe", c.jour) % len(sujets)], observe)
-    if soigne:  # la visite du mois
-        autres = [n for n in sorted(c.equipage) if "sante" in reste_a_decouvrir(de(c, n))]
-        if autres and _t(c, "visite", c.jour) % 100 < 100 * aptitude(c, "medecine"):
-            decouvrir(c, autres[_t(c, "qui", c.jour) % len(autres)], "sante", "le service médical")

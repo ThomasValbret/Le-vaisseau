@@ -264,7 +264,12 @@ def _negligence(c, k):
             return
         nom = sorted(c.equipage)[n % len(c.equipage)]
         jours = x / (2 if c.postes.get("medecin") else 1) / max(0.5, 1 + c.effet("soin"))
-        INF.marquer(c, nom, P.repos(c, nom, jours))
+        from . import sante as SA, hygiene as HY
+        corps = SA.corps(c, nom)
+        if corps and not corps["decede"]:
+            HY.exposition(c, nom, 1500)
+        else:
+            INF.marquer(c, nom, P.repos(c, nom, jours))
         c.decouvrir("epidemie")
     elif sorte == "jours":
         DT.retarder(c, x)

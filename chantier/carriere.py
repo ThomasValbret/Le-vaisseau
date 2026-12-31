@@ -242,6 +242,10 @@ class Carriere:
         """Le temps passe pour le bord et, chaque mois, pour le monde."""
         self.jour += 1
         CO.recevoir(self)     # un saut d'un jour laisse à toutes les réponses le temps de revenir
+        from . import sante as SA, hygiene as HY
+        SA.avancer_jusqua_bord(self, INT.minute(self))
+        if "hygiene" in self.vie and not self.mission:
+            HY.journee(self, self.jour - 1, EAU.etat(self).get("confort", 1) if EAU.actif(self) else 1)
         if AME.actifs(self.vaisseau) != self.vaisseau.servent:  # une machine posée, cassée ou réparée
             self._actualiser()
         while self.monde["mois"] < self.mois(self.jour):
@@ -275,13 +279,17 @@ class Carriere:
         TI.jour(self)
         TR.jour(self)
         AP.jour(self)
+        from . import familles as FAM, protection_personnes as PP
+        FAM.journee(self)
+        PP.journee(self)
 
     def dossier(self, nom=""):
         """Ce que le capitaine peut lire sur quelqu'un : jamais sa confiance ni ses liens."""
         return D.dossier(self, nom)
 
     def personnes(self, mission=None):
-        return len(self.equipage) + 1 + (mission or {}).get("passagers", 0)
+        from . import familles as FAM
+        return len(self.equipage) + 1 + len(FAM.presents(self)) + (mission or {}).get("passagers", 0)
 
     def talent(self, poste):
         """Compétence de l'officier en poste, de 0 à 1 ; 0 si le poste est vacant."""
@@ -624,7 +632,13 @@ class Carriere:
         if H.tirage(self.graine, "sortie", self.jour) % 1000 < (120 - 80 * habilete) / entrainement * P.risque(self, valides) * (1.3 - sum(PE.aptitude(self, "agilite", n) for n in valides) / 4):
             blesse = valides[H.tirage(self.graine, "blesse", self.jour) % 2]
             repos = P.repos(self, blesse, C.REPOS_BLESSURE // (2 if self.postes.get("medecin") else 1))
-            INF.marquer(self, blesse, repos)
+            from . import sante as SA
+            corps = SA.corps(self, blesse)
+            if corps and not corps["decede"]:
+                SA.evenement(self, blesse, f"eva|{self.jour}", "bras_gauche", "contondant", 300, "muscle", corps["minute"], etiologie="accident_eva")
+                SA.projeter_repos(self, blesse)
+            else:
+                INF.marquer(self, blesse, repos)
             D.compter(self.equipage[blesse], "blessures")
             self.decouvrir("amputation")
             self.noter(f"Sortie interrompue : {blesse} se blesse, {repos} jours de repos.")
@@ -899,10 +913,15 @@ class Carriere:
         self.equipage[nom] = PE.de(self, nom, D.entree(fiche, self.jour))
         self.recrues += 1
         P.recrue(self, fiche["specialite"])
+        from . import sante as SA, physiologie as PH
+        if SA.presente(self):
+            corps = SA.initialiser(self, nom, INT.minute(self))
+            PH.initialiser(corps, self.age(self.equipage[nom]) if "naissance" in self.equipage[nom] else 30,graine=self.graine,nom=nom)
+            corps.setdefault("minute_arrivee", INT.minute(self))
 
     def _nom_libre(self, cle):
         n, total = H.tirage(self.graine, "nom", self.jour, cle), len(C.PRENOMS) * len(C.NOMS)
-        pris = {self.capitaine["nom"], *self.equipage, *(a["nom"] for a in self.anciens), *self.perso["absents"]}
+        pris = {self.capitaine["nom"], *self.equipage, *(a["nom"] for a in self.anciens), *self.perso["absents"], *((self.vie.get("familles") or {}).get("enfants") or {})}
         for i in range(total + len(pris) + 1):  # au-delà des noms connus, on numérote
             j = (n + i) % total
             nom = f"{C.PRENOMS[j % len(C.PRENOMS)]} {C.NOMS[j // len(C.PRENOMS)]}" + (f" {i // total + 1}" if i >= total else "")
@@ -956,6 +975,10 @@ class Carriere:
         return COM.renvoyer(self, nom)
 
     def _quitter(self, nom):
+        from . import sante as SA
+        corps = SA.corps(self, nom)
+        if corps:
+            corps["hors_bord"] = True
         self.postes = {k: v for k, v in self.postes.items() if v != nom}
         del self.equipage[nom]
         perdues = self.bord.perdre(nom)
@@ -1097,6 +1120,13 @@ class Carriere:
 
     def mourir(self, nom=None, cause="victime du service"):
         """Une mort à bord. Sans nom, ou avec le sien, c'est le capitaine : la partie continue avec son successeur."""
+        from . import sante as SA
+        cible = self.capitaine["nom"] if nom is None else nom
+        corps = SA.corps(self, cible)
+        if corps:
+            SA.declarer_deces(self, cible, cause)
+            corps["carriere"] = True
+            corps["hors_bord"] = True
         if nom in (None, self.capitaine["nom"]):
             return self.succeder(None, cause)
         nom = self._personne(nom)
@@ -1153,6 +1183,15 @@ class Carriere:
             self.noter(f"{ancien['nom']} : {cause}. Plus personne ne peut prendre le commandement.")
             return [self.journal[-1][1]]
         self.capitaine = {**fiche, "nom": nom, "grade": C.OFFICIER}
+        from . import sante as SA, physiologie as PH
+        if SA.presente(self):
+            vieux = SA.corps(self, ancien["nom"])
+            if vieux:
+                vieux["hors_bord"] = True
+            corps = SA.initialiser(self, nom, INT.minute(self))
+            corps["hors_bord"] = False
+            PH.initialiser(corps, self.age(self.capitaine) if "naissance" in self.capitaine else 30,graine=self.graine,nom=nom)
+            corps.setdefault("minute_arrivee", INT.minute(self))
         P.succession(self, ancien)
         for n, p in self.equipage.items():  # chacun regarde le nouveau capitaine selon ce qu'ils ont vécu ensemble
             p["confiance"] = min(1000, max(0, round((p["confiance"] + 500) / 2 + 3 * self.vie["liens"].get(V._cle(n, nom), 0))))
@@ -1331,6 +1370,8 @@ class Carriere:
         if m.get("passagers"):
             self.decouvrir("personnalite")
         self.choisie = None
+        from . import hygiene as HY
+        HY.retour_escale(self)
         self.mission = {"contenu": m, "etape": -1, "duree": duree, "jours": 0, "plan": vol, **su}
         self.vie.pop("solaire", None)   # repartir dans la minute de l'arrivée gardait la route du voyage fini
         B3.faire_les_pleins(self)

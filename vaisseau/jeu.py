@@ -30,7 +30,7 @@ from chantier import detours as DT
 from chantier import dossiers as D
 from chantier import eau as EAU
 from chantier import gravite as G
-from chantier import infirmerie as INF
+from chantier import infirmerie as INF, medecine_bord as MB
 from chantier import equite as EQ
 from chantier import intendance as INT
 from chantier import vivres as VI
@@ -166,7 +166,7 @@ class Jeu:
         """Une demande de la page ; renvoie l'état. Une demande refusée ne change rien."""
         self.evenements, refus = [], None
         try:
-            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement, "atelier": self._atelier, "missile": self._missile, "carte": self._carte, "alentours": self._alentours, "depasser": self._depasser, "partie": self._partie, "quai": self._quai, "camera": self._camera, "radio": self._radio, "commander": self._commander}
+            actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement, "atelier": self._atelier, "missile": self._missile, "carte": self._carte, "alentours": self._alentours, "depasser": self._depasser, "partie": self._partie, "quai": self._quai, "camera": self._camera, "radio": self._radio, "commander": self._commander, "medical": self._medical}
             if not isinstance(d, dict) or d.get("type") not in actions:
                 raise Interdit("Demande inconnue.")
             if self.accueil and d.get("type") != "partie":
@@ -511,6 +511,16 @@ class Jeu:
         except (PoseInterdite, Refus) as e:
             raise Interdit(str(e)) from None
 
+    def _medical(self,d):
+        self._au_calme()
+        if d.get("action")=="rapport":
+            r=MB.demander_rapport(self.c)
+            self._ecrire(f"Rapport transmis par {r['source']}.")
+            return
+        if d.get("action")!="acheter":raise Interdit("Demande médicale inconnue.")
+        n=MB.acheter(self.c,d["objet"],d["nombre"])
+        self._ecrire(f"{n} unité(s) pharmaceutique(s) livrée(s).")
+
     def _homme(self, d):
         c, nom, quoi = self.c, d.get("nom"), d["action"]
         if not self.b or quoi not in ("postes", "ordonner", "ordonner_a_tous", "annuler", "aliter", "purger", "rapport"):
@@ -560,9 +570,13 @@ class Jeu:
         elif quoi == "aliter":
             Q.aliter(c, nom, bool(d.get("lit", True)), d.get("a_la_place"))
         elif quoi == "rapport":
-            destinataire, moyen, delai = CAM.demander_rapport(c, d.get("service"), nom)
-            self._ecrire(f"Compte rendu demandé à {destinataire} par {moyen}. L'entretien reste à tenir."
-                         + (f" Transmission estimée : {delai} minutes." if delai else ""))
+            if d.get("service") == "medical":
+                rapport = MB.demander_rapport(c, nom)
+                self._ecrire(f"Rapport transmis par {rapport['source']}.")
+            else:
+                destinataire, moyen, delai = CAM.demander_rapport(c, d.get("service"), nom)
+                self._ecrire(f"Compte rendu demandé à {destinataire} par {moyen}. L'entretien reste à tenir."
+                             + (f" Transmission estimée : {delai} minutes." if delai else ""))
         elif quoi == "appeler":
             self._ecrire(Q.appeler(c, nom))
             if Q.canal(c, nom)[0] != "messager":
@@ -685,12 +699,13 @@ class Jeu:
         plan = Q.Plan(c)
         voyage, m, e = q["voyage"], c.mission, c.etape() if c.mission else None
         noms, vu, lieux = c.postes, CAM.suivre(c), self._lieux()
+        medical = MB.vue_bord(c)
         r = {"jour": c.jour, "minute": q["minute"], "seconde": H.seconde(c), "instant": H.instant(c), "lieu": c.lieu, "credits": c.credits, "capitaine": c.capitaine["nom"], "grade": c.grade["nom"], "vaisseau": C.NOM_VAISSEAU,
              "repas": INT.vue(c), "gravite": G.situation(c)[0] if G.actif(c) else None, "bilan": self._bilan(),
              "gens": [self._personne(n, {p: C.POSTES[p]["nom"] for p, x in noms.items() if x == n}, vu["gens"][n], lieux) for n in q["gens"]],
              "travail": [{k: v for k, v in t.items() if k != "retard"} | {"retard": t["retard"] > 25} for t in Q.tableau(c)] if m else [], "rythme": c.vie["rythme"],
              "quarts": {k: f"{k}, lever à {v // 60} h" for k, v in Q.QUARTS.items()}, "taches": {k: t["nom"] for k, t in V.TACHES.items() if k in V.besoins(c)},
-             "infirmerie": INF.vue(c, plan), "postes": {**BR.vue(c), "exercices": EX.vue(c)}, "objets": self._objets(plan, vu), "cameras": self._cameras(vu, lieux), "officiers": [{"poste": p, "titre": C.POSTES[p]["nom"], "nom": n, "gens": len(Q.service(c, p))} for p, n in noms.items() if n in c.equipage], "besoins": self._besoins(), "elan": self._elan(),
+             "infirmerie": medical["infirmerie"], "medical": medical, "postes": {**BR.vue(c), "exercices": EX.vue(c)}, "objets": self._objets(plan, vu), "cameras": self._cameras(vu, lieux), "officiers": [{"poste": p, "titre": C.POSTES[p]["nom"], "nom": n, "gens": len(Q.service(c, p))} for p, n in noms.items() if n in c.equipage], "besoins": self._besoins(), "elan": self._elan(),
              "bord3d": B3.vue(c, {n for n, vu_g in vu["gens"].items() if vu_g is None or n == c.capitaine["nom"]},
                               {tuple(p) for case in (*vu["cases"], *vu["formes"]) if (p := B3.case_volume(c, case)) is not None}),
              "rapports_bord": {s: CAM.rapport_bord(c, s) for s in CAM.SERVICES_RAPPORTS},
@@ -770,7 +785,7 @@ class Jeu:
         c = self.c
         if c.mission or not c.acte:
             return None
-        repos = [n for n in c.equipage if INF.malade(c, n)]
+        repos = [n for n, jours in MB.repos_signales(c).items() if jours and n in c.equipage]
         return {"lieu": c.lieu, "jour": c.jour, "credits": c.credits, "actes": c.acte, "grade": c.grade["nom"],
                 "equipage": len(c.equipage) + 1, "repos": repos, "journal": [r["texte"] for r in CAM.journal_recu(c)[-8:]]}
 
@@ -807,13 +822,13 @@ class Jeu:
         moyen, delai = Q.canal(c, nom)
         r = {"nom": nom, "grade": f["grade"], "specialite": f["specialite"], "postes": list(postes.values()), "dossier": dossier, "gestion": passerelle.personne(c, nom), "case": g["case"], "trace": g["trace"], "fait": Q.decrire(c, nom),
                 "ordre": g["ordre"] and dire_ordre(g["ordre"]), "file": [dire_ordre(o) for o in g["file"]], "en_chemin": [dire_ordre(m["ordre"]) for m in g["messages"]],
-                "taches": g["taches"], "quart": g["quart"], "moment": Q.moment(c, nom), "repos": INF.jours(c, nom), "canal": moyen, "delai": delai,
+                "taches": g["taches"], "quart": g["quart"], "moment": Q.moment(c, nom), "repos": INF.jours(c, nom) if nom == c.capitaine["nom"] else MB.repos_signales(c).get(nom, 0), "canal": moyen, "delai": delai,
                 "porte": g.get("porte") and {"objet": g["porte"]["objet"], "nom": OB.fiche(g["porte"]["objet"]).nom, "nombre": g["porte"]["nombre"]}, "vu": None,
-                "signes": INF.signes(c, nom), "diagnostics": INF.diagnostics(c, nom)}
+                "signes": INF.signes(c, nom), "diagnostics": MB.diagnostics_connus(c, nom)}
         if vu:   # ni position initiale inventée, ni file autonome révélée à distance
             connue = vu.get("case") is not None and vu.get("minute") is not None
             quand = (f"{vu['minute'] // 60:02} h {vu['minute'] % 60:02}" + ("" if vu["jour"] == c.jour else f", jour {vu['jour']}")) if connue else "position inconnue"
-            r.update(signes=[], case=vu.get("case"), trace=[], porte=None, vu=quand, repos=vu.get("repos", 0),
+            r.update(signes=[], case=vu.get("case"), trace=[], porte=None, vu=quand,
                      ordre=dire_ordre(vu["ordre"]) if vu.get("ordre") else None,
                      file=[dire_ordre(o) for o in vu.get("file", ())], en_chemin=[], moment=vu.get("moment"),
                      taches=list(vu.get("taches", ())), quart=vu.get("quart"),

@@ -54,6 +54,9 @@ def service_de(c, nom):
 def heures(c, nom):
     """Heures de service de cette personne, aujourd'hui."""
     base, e = V.RYTHMES[c.vie["rythme"]], _lu(c)
+    from . import protection_personnes as PP, familles as FAM
+    if FAM.travail(c,nom):return 0
+    if PP.repos_protection(c,nom):return min(base,RELACHE)
     if nom not in c.equipage:
         return base
     if c.mission and c.jour == e["relache"]:
@@ -261,6 +264,8 @@ def _incidents(c):
         f, chef_ = c.equipage[a], a in c.postes.values()
         chance = (4 + 10 * (n - len(autres)) / n + 6 * chef_) * (1.5 - c.vie.get("discipline", 50) / 100)  # plus on est entre soi, plus on se permet
         chance *= (0.4 if e["dortoirs"] == "separes" else 1) * (0.3 if c.jour - f.get("puni", -999) < 360 else 1)
+        from . import protection_personnes as PP
+        if PP.lire(c).get("prevention"):chance*=.6
         t = PE._t(c, a, "sexisme", c.jour)
         if t % 1000 >= 10 * chance:
             continue
@@ -271,6 +276,8 @@ def _incidents(c):
         cle = V._cle(a, v)
         c.vie["liens"][cle] = max(-100, c.vie["liens"].get(cle, 0) - 15)
         fait = {"nom": a, "victime": v, "jour": c.jour}
+        from . import protection_personnes as PP
+        PP.reprendre_service(c,fait)
         if parle:
             _signaler(c, fait)
         else:
@@ -281,7 +288,9 @@ def _signaler(c, fait):
     a, v = fait["nom"], fait["victime"]
     femme = PE.de(c, v)["genre"] == "femme"
     texte = f"{a} a rabaissé {v} devant les autres, parce que c'est {'une femme' if femme else 'un homme'}"
-    PE.manquements(c).append({"nom": a, "sorte": "sexisme", "texte": texte, "jour": c.jour, "victime": v})
+    from . import protection_personnes as PP
+    PP.reprendre_service(c,fait,communique=True)
+    PE.manquements(c).append({"nom": a, "sorte": "sexisme", "texte": texte, "jour": c.jour, "victime": v,"protection_id":fait.get("protection_id")})
     etat(c)["plaintes"].append({**fait, "jour": c.jour})
     c.noter(texte + ". On attend de voir ce que vous ferez.")
 
@@ -301,6 +310,8 @@ def repare(c, faute):
     """Une faute vient d'être punie ou jugée : sa victime le voit."""
     v, e = faute.get("victime"), _lu(c)
     if v:
+        from . import protection_personnes as PP
+        PP.repare_service(c,faute)
         _bouger(c, v, 45)
         e["plaintes"] = [p for p in e["plaintes"] if (p["nom"], p["victime"]) != (faute["nom"], v)]
 

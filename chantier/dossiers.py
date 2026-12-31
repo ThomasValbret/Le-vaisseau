@@ -6,6 +6,7 @@ dans la partie. Le second donne son avis. Il ménage ses amis, il se trompe, et 
 from . import contenu as C
 from . import histoire as H
 from . import infirmerie as INF
+from . import medecine_bord as MB
 from . import personnel as P
 from . import personnes as PE
 from . import vie as V
@@ -75,10 +76,12 @@ def dossier(c, nom=""):
     nom, p = P.trouver(c, nom)
     fiche, origine = PE.de(c, nom, p), H.origine(c.monde, nom)
     s = p.get("service", {"depuis": 1, "missions": 0, "eclats": 0, "blessures": 0})
+    chef = c.capitaine["nom"]
+    decouvert = [d for d in fiche["decouvert"] if d["sujet"] != "sante" or d.get("destinataire") == chef]
     return {"nom": nom, "age": c.age(p), "origine": origine, "grade": p["grade"], "specialite": p["specialite"], "postes": [C.POSTES[k]["nom"] for k, x in c.postes.items() if x == nom],
-            "diplomes": formations(c, nom, p), "appreciation": PE.appreciation(fiche), "decouvert": [{k: d[k] for k in ("sujet", "texte", "par", "jour")} for d in fiche["decouvert"]],
+            "diplomes": formations(c, nom, p), "appreciation": PE.appreciation(fiche), "decouvert": [{k: d[k] for k in ("sujet", "texte", "par", "jour")} for d in decouvert],
             "service": {"jours": c.jour - s["depuis"], **{k: s[k] for k in ("missions", "eclats", "blessures")}},
-            "au_repos": INF.malade(c, nom) if "quarts" in c.vie else p.get("repos", 0) > c.jour, "avis": avis(c, nom)}
+            "au_repos": INF.malade(c, nom) if nom == chef else bool(MB.repos_signales(c).get(nom)), "avis": avis(c, nom)}
 
 
 def lisible(c, nom):

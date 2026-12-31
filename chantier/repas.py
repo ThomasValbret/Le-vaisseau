@@ -26,6 +26,7 @@ NUTRIMENTS = {
     "fer": {"nom": "Fer", "reserve": 90.0, "symptome": "essoufflement et pâleur"},
     "calcium": {"nom": "Calcium", "reserve": 120.0, "symptome": "fragilité musculaire et osseuse"},
     "vitamine_b12": {"nom": "Vitamine B12", "reserve": 180.0, "symptome": "fatigue et troubles neurologiques"},
+    "folates": {"nom": "Folates (vitamine B9)", "reserve": 30.0, "symptome": "fatigue et trouble de la production sanguine"},
 }
 
 
@@ -148,18 +149,24 @@ def _presents(c):
     return noms + [f"passager/{i + 1}" for i in range(mission.get("passagers", 0))]
 
 
+def _dependants(c):
+    from . import familles as FAM
+    return FAM.presents(c)
+
+
 def _personnes(c, jour):
     """Ajoute les arrivants, retire les absents, sans limite de taille d'équipage."""
     e = _etat(c)
     gens = e.setdefault("gens", {})
     noms = _presents(c)
-    for nom in set(gens).difference(noms):
+    dependants = _dependants(c)
+    for nom in set(gens).difference(set(noms)|set(dependants)):
         reste = gens.pop(nom).get("portions_ouvertes", 0)
         if reste:
             e["portions_ouvertes"] = e.get("portions_ouvertes", 0) + reste
     for nom in set(e.get("attributions", ())).difference(noms):
         del e["attributions"][nom]
-    for nom in noms:
+    for nom in [*noms, *dependants]:
         if nom not in gens:
             debut = max(jour * JOUR, e["origine"])
             gens[nom] = {"faim": 0, "minute": debut, "arrivee": debut}
@@ -284,6 +291,7 @@ def _servir(c, jour, nom_creneau, minute, prendre_paquets):
     voraces = [n for n in encore if n in servis and n not in supplements]
     supplements = supplements + (_distribuer_un(c, voraces, gens, prendre_paquets, e.get("mode") == "personnel") if c.mission else voraces)
     en_plus = set(supplements)
+    _exposition_service(c,servis+supplements)
     for nom in servis:
         gens[nom].update(faim=max(0, valeurs[nom] - RASSASIE * (2 if nom in en_plus else 1)), minute=minute)
     return {"jour": jour, "creneau": nom_creneau, "ferme": False,
@@ -316,6 +324,7 @@ def _rattraper(c, code, minute, prendre_paquets):
     demandes.sort(key=lambda nom: (-valeurs[nom], tirage(c.graine, "service_repas", jour, "rattrapage", code, nom), nom))
     servis = _distribuer_un(c, demandes, gens, prendre_paquets, e.get("mode") == "personnel") if c.mission else demandes
     manges = set(servis)
+    _exposition_service(c,servis)
     for nom in servis:
         gens[nom].update(faim=max(0, valeurs[nom] - RASSASIE), minute=minute)
     evenement = {"jour": jour, "creneau": "rattrapage", "urgence": code,
@@ -360,6 +369,9 @@ def _besoins_nutritionnels(c, nom, p, jour):
     besoins["energie"] += 0.30 * modere + 0.65 * intense
     besoins["proteines"] += 0.10 * modere + 0.25 * intense
     besoins["sodium"] += 0.20 * modere + 0.60 * intense
+    from . import familles as FAM
+    for k,v in FAM.besoins_grossesse(c,nom).items():
+        if k in besoins:besoins[k]+=v*min(1.,presence)
     return besoins
 
 
@@ -394,21 +406,45 @@ def _avancer_nutrition(c, jour, noms, gens, apports, prendre_supplements):
     doses = _administrer(c, jour, noms, gens, prendre_supplements)
     for nom in noms:
         p = gens[nom]
-        reserves, carences = _nutrition(p)
-        besoins = _besoins_nutritionnels(c, nom, p, jour)
-        ration_reference = apports[nom] / RASSASIE / PORTIONS_PAQUET
-        for k in NUTRIMENTS:
-            delta = ration_reference + doses[nom][k] - besoins[k]
-            if delta >= 0:
-                reserves[k] = min(NUTRIMENTS[k]["reserve"], reserves[k] + delta)
-                carences[k] = max(0.0, carences[k] - 12 * delta)
-            else:
-                deficit = -delta
-                puise = min(reserves[k], deficit)
-                reserves[k] -= puise
-                carences[k] = min(100.0, carences[k] + 12 * (deficit - puise))
-            reserves[k] = round(reserves[k], 6)
-            carences[k] = round(carences[k], 6)
+        _appliquer_nutrition(c,nom,p,_besoins_nutritionnels(c,nom,p,jour),apports[nom]/RASSASIE/PORTIONS_PAQUET,doses[nom])
+
+
+def _appliquer_nutrition(c,nom,p,besoins,ration_reference,doses):
+    reserves, carences = _nutrition(p)
+    exces = p.setdefault("exces", {})
+    from . import physiologie as PH
+    for k in NUTRIMENTS:
+        delta = ration_reference + doses[k] - besoins[k]
+        surplus = max(0.0, delta - PH.TOLERANCE[k])
+        exces[k] = round(max(0.0, min(100.0, exces.get(k, 0) + 6 * surplus - (2 if not surplus else 0))), 6)
+        if delta >= 0:
+            reserves[k] = min(NUTRIMENTS[k]["reserve"], reserves[k] + delta)
+            carences[k] = max(0.0, carences[k] - 12 * delta)
+        else:
+            deficit = -delta
+            puise = min(reserves[k], deficit)
+            reserves[k] -= puise
+            carences[k] = min(100.0, carences[k] + 12 * (deficit - puise))
+        reserves[k] = round(reserves[k], 6)
+        carences[k] = round(carences[k], 6)
+    corps = SA.corps(c, nom)
+    if corps and not corps.get("decede"):
+        PH.nutrition(corps, carences, exces)
+
+
+def apport_dependant(c,nom,part,jour):
+    """Réserves du même registre, en jours de besoins pédiatriques, sans second repas."""
+    e=_etat(c)
+    e.setdefault("origine",jour*JOUR)
+    _,gens=_personnes(c,jour)
+    p=gens[nom]
+    if p.get("jour_apport_dependant",-1)>=jour:return
+    from . import intendance as INT
+    journal=e.get("traitements_du_jour",[])
+    doses=_administrer(c,jour,[nom],gens,INT._supplements(c))
+    e["traitements_du_jour"]=journal+e.get("traitements_du_jour",[])
+    _appliquer_nutrition(c,nom,p,dict.fromkeys(NUTRIMENTS,1.),max(0.,min(1.,part)),doses[nom])
+    p["jour_apport_dependant"]=jour
 
 
 def diagnostiquer(c, nom, jour, qualite):
@@ -418,7 +454,7 @@ def diagnostiquer(c, nom, jour, qualite):
     examen détecte plus tôt ; il ne révèle jamais les réserves des autres
     nutriments et ne crée pas de faux positif.
     """
-    if nom not in _presents(c):
+    if nom not in _presents(c) and nom not in _dependants(c):
         raise Interdit("Cette personne n’est pas à bord.")
     if not isinstance(jour, int) or jour < 0 or not isinstance(qualite, int) or not 0 <= qualite <= 1000:
         raise Interdit("Le jour et la qualité de l’examen (0 à 1000) sont invalides.")
@@ -448,7 +484,7 @@ def carences(c, nom):
 
 def prescrire(c, nom, nutriment, jour, doses=1, jours=1):
     """Prescrit un apport ciblé après diagnostic. Le stock est fourni à avancer()."""
-    if nom not in _presents(c):
+    if nom not in _presents(c) and nom not in _dependants(c):
         raise Interdit("Cette personne n’est pas à bord.")
     if nutriment not in NUTRIMENTS:
         raise Interdit("Nutriment inconnu : " + str(nutriment))
@@ -647,3 +683,17 @@ def commande(c, args, minute):
         lignes.extend(f"  Traitement : {NUTRIMENTS[k]['nom']}, {t['doses']} dose(s) par jour, {t['reste']} jour(s) restant(s)."
                       for k, t in p["traitements"].items())
     return "\n".join(lignes)
+
+
+def _exposition_service(c,servis):
+    """Associe le lot consommé à l'exposition alimentaire du service collectif.
+    L’attribution individuelle du paquet reste agrégée, comme le service existant.
+    """
+    lots=_etat(c).pop("lots_sanitaires",[])
+    if not servis or not lots or not SA.presente(c):
+        return
+    from . import hygiene as HY
+    total=sum(l["nombre"] for l in lots)
+    for nom in servis:
+        for lot in lots:
+            HY.aliment(c,nom,lot["case"],lot["nombre"]/max(1,total))
