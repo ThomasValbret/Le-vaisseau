@@ -43,6 +43,7 @@ from chantier import navigation as NAV
 from chantier import objets_bord as OB
 from chantier import propulsions as PR
 from chantier import renseignement as RE
+from chantier import sante as SANTE
 from chantier import interventions as IV
 from chantier import quarts as Q
 from chantier import travaux as T
@@ -187,7 +188,9 @@ class Jeu:
     @property
     def commandement_disponible(self):
         nom = self.c.capitaine["nom"]
-        return nom in self.c.vie["quarts"]["gens"] and self.c._encore_la(nom)
+        if nom not in self.c.vie["quarts"]["gens"] or not self.c._encore_la(nom):
+            return False
+        return SANTE.corps(self.c, nom) is not None and SANTE.signes(self.c, nom)["etat"] != "inconscient"
 
     @staticmethod
     def _sans_commandement(d):

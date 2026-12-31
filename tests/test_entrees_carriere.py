@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 
 from chantier import horloge as H, leurres as L, quarts as Q, sante as SA
 from chantier.vaisseau import Interdit
+from vaisseau import campagne
 from vaisseau.jeu import Jeu
 from vaisseau.partie_hybride import PartieHybride
 
@@ -82,3 +83,48 @@ class EntreesCarriere(unittest.TestCase):
             p.engager_combat()
         self.assertEqual(p.c.exporter(), avant)
         self.assertIsNone(p.combat)
+
+    def test_point_entree_campagne_conserve_le_calcul_persistant(self):
+        j = Jeu()
+        j.agir({"type": "partie", "faire": "scenario", "scenario": "escorte"})
+        entree = iter(("temps 60", "quitter"))
+        sorties = []
+        instant = H.instant(j.c)
+        campagne.jouer(j.c, lambda _: next(entree), sorties.append)
+        self.assertEqual(H.instant(j.c), instant + 60)
+        self.assertEqual(j.c.activite_spatiale["suite"]["type"], "rencontre")
+        self.assertIs(j.c.activite_spatiale["calcul"].sim, j.c.bord3d)
+        self.assertTrue(any("Tactique" in texte for texte in sorties))
+
+    def test_titulaire_inconscient_ne_commande_pas_et_le_monde_avance(self):
+        for succession in (False, True):
+            with self.subTest(succession=succession):
+                j = Jeu()
+                j.agir({"type": "ligne", "ligne": "partir"})
+                c = j.c
+                titulaire = c.capitaine["nom"]
+                if succession:
+                    titulaire = next(iter(c.equipage))
+                    for nom in (c.capitaine["nom"], *c.equipage):
+                        if nom != titulaire:
+                            SA.declarer_deces(c, nom, "Situation d’essai")
+                    Q._constater_deces(c)
+                    Q.accorder_effectif(c)
+                self.assertEqual(c.capitaine["nom"], titulaire)
+                self.assertIn(titulaire, c.vie["quarts"]["gens"])
+                corps = SA.corps(c, titulaire)
+                corps["o2_cellulaire"] = 100
+                self.assertEqual(SA.signes(c, titulaire)["etat"], "inconscient")
+                leurre = L.lancer(c, (0, 1, 0), {"niveau": "simple", "nombre": 1})
+                position, instant = list(leurre["p"]), H.instant(c)
+                ordre = {"type": "ligne", "ligne": "branlebas sonner"}
+                etat = j.agir(ordre)
+                self.assertFalse(etat["commandement_disponible"])
+                self.assertIn("indisponible", etat["refus"])
+                self.assertEqual(H.instant(c), instant)
+                self.assertIsNone(j.avancer_secondes(1)["refus"])
+                self.assertEqual((H.instant(c), leurre["instant"]), (instant + 1, instant + 1))
+                self.assertNotEqual(leurre["p"], position)
+                self.assertEqual(c.capitaine["nom"], titulaire)
+                corps["o2_cellulaire"] = 1000
+                self.assertTrue(j.etat()["commandement_disponible"])

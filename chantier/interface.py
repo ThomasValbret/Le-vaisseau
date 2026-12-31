@@ -1000,12 +1000,6 @@ def executer(c, ligne):
 
 
 def jouer(c):
-    print(C.PROLOGUE, "", ecran_plan(c), "", ecran_etat(c), "", ecran_mission(c), "", AIDE, sep="\n")
-    continuer = True
-    while continuer:
-        try:
-            ligne = input("\n> ")
-        except (EOFError, KeyboardInterrupt):
-            break
-        c, texte, continuer = executer(c, ligne)
-        print(texte)
+    from vaisseau.campagne import jouer as jouer_carriere
+
+    return jouer_carriere(c)

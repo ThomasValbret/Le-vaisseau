@@ -304,7 +304,9 @@ class Toile3D(QWidget):
             p.drawPolygon(q)
             if motif_ is not None:plaquer(p,q,motif_)
             self._hit.append((q,c))
-        reseaux=getattr(self.plan,"reseaux",None)
+        # Le graphe brut est un diagnostic du banc. En carrière, seuls les
+        # rapports reçus peuvent renseigner sur le fonctionnement du réseau.
+        reseaux = None if getattr(self, "carriere", False) else getattr(self.plan, "reseaux", None)
         if reseaux is not None and (self.couches.get("conduites") or self.couches.get("cables") or self.couches.get("connexions")):
             for seg in reseaux.segments.values():
                 if seg["etat"]<300: continue
