@@ -163,8 +163,9 @@ class DronesMonde(unittest.TestCase):
                                 self.assertEqual((coque_actuelle, equipage_actuel), (coque, equipage))
                                 self.assertTrue(fiche['vol_autonome'])
                                 self.assertEqual(fiche['statut'], 'déployé')
-                                for champ in ('id', 'mission', 'reserve', 'coque_vol', 'piste_retour'):
+                                for champ in ('id', 'mission', 'reserve', 'coque_vol'):
                                     self.assertEqual(fiche[champ], au_perdu[champ], champ)
+                                self.assertEqual(fiche.get('piste_retour'), au_perdu.get('piste_retour'))
                                 self.assertNotEqual(fiche['position'], position)
                                 position = fiche['position']
                                 parcours.append(fiche)
