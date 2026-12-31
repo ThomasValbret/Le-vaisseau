@@ -233,7 +233,9 @@ def etat_projectile(c, f, instant):
 
 
 def preparer_projectiles(c):
-    """Positions au début du pas. Mémoire transitoire de calcul, non sauvegardée."""
+    """Émet les pistes disponibles et échantillonne les positions de départ."""
+    from . import liaisons_salves as LS
+    LS.emettre(c)
     ids = {cible_projectile(p) for p in projectiles(c).values()
            if p["mode"] == "detail" and not p.get("terminal")}
     tirs = [p for p in projectiles(c).values() if p['mode'] == 'tir_direct' and not p.get('terminal')]
@@ -279,6 +281,8 @@ def avancer_projectiles(c, avant):
     for p in list(projectiles(c).values()):
         if p["mode"] == "contre":
             IN.avancer(c, p, fin, avant.get(("projectile", p["cible"])))
+    from . import liaisons_salves as LS
+    LS.recevoir(c, fin)
     from . import drones_monde as DM
     DM.avancer(c)
 

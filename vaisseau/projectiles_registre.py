@@ -7,6 +7,7 @@ transitoires. Les positions et états physiques sont sérialisables en SI.
 from copy import deepcopy
 from chantier import horloge as H, registre_spatial as RS
 from chantier import projectiles as P
+from chantier import liaisons_salves as LS
 from chantier.projectiles import SalveRegistre
 from chantier.salves import Salve, ATTENTE
 
@@ -50,6 +51,7 @@ class SalvesRegistre:
         lanceur = 'bord' if source is getattr(self.b, 'nous', None) else next(
             (i for a, i in self.b.ancrage.acteurs.items() if source is a.eux), None)
         vue.charger_piste_de_depart(lanceur)
+        LS.raccorder(self.c, p, lanceur)
         return vue
 
     def remove(self, s):

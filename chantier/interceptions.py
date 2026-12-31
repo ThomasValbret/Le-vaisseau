@@ -114,6 +114,7 @@ def lancer(c, origine, cible, piste, nombre, efficacite, discrimination, *, sues
     direction = unit(d) if norme(d) else (1., 0., 0.)
     objets = []
     # Tout ce qui peut refuser l'ordre précède la mutation du stock.
+    from . import liaisons_salves as LS
     reserver(c, origine, nombre)
     for _ in range(nombre):
         f = {"id": RS.identifiant(c, "contre-"), "mode": "contre", "proprietaire": origine,
@@ -122,13 +123,14 @@ def lancer(c, origine, cible, piste, nombre, efficacite, discrimination, *, sues
              "direction": list(direction), "piste": deepcopy(observee),
              "fin_veille": fin + spec["autonomie"], "etat": "actif",
              "efficacite": float(efficacite), "discrimination": float(discrimination)}
+        LS.raccorder(c, f, origine)
         RS.enregistrer(c, f)
         objets.append(f)
     return objets
 
 
 def renseigner(c, f, piste):
-    """Une mesure explicitement transmise change la piste, jamais la physique."""
+    """Appliquer une mesure déjà reçue, sans déplacer l'engin."""
     p = _piste(piste, H.instant_du_pas(c))
     if p["instant"] < f["piste"]["instant"] or f["etat"] != "actif":
         return False
