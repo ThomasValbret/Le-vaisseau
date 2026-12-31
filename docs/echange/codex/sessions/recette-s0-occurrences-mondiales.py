@@ -4,6 +4,7 @@ import json
 
 from chantier import demandes as DE
 from chantier.carriere import Carriere
+from societe import ecrans as M
 from societe import enjeux as J
 from societe import evenements as E
 from societe import habitats as B
@@ -41,6 +42,22 @@ def habitat_martien(societe):
         ident for ident, habitat in societe["habitats"].items()
         if habitat["region"] == "Mars" and not habitat.get("secret")
     )
+
+
+def situation_continue():
+    c = Carriere(7)
+    societe, monde = c.societe, c.monde
+    cle = "pirates|echo"
+    situation = next(e for e in E.en_cours(societe, monde) if e["id"] == cle)
+    acteur = dict(societe["orgs"]["echo"])
+
+    monde["mois"] += 1
+    suivante = next(e for e in E.en_cours(societe, monde) if e["id"] == cle)
+    assert societe["orgs"]["echo"] == acteur
+    assert suivante["depuis"] == situation["depuis"] + 1
+    assert suivante["fin"] == situation["fin"] + 1
+    assert suivante["contre"] == situation["contre"] and suivante["pour"] == situation["pour"]
+    print("OW-011 continuité", cle, situation["depuis"], suivante["depuis"], "situation ininterrompue")
 
 
 def fenetre_de_faits():
@@ -82,7 +99,34 @@ def deduplication_de_faits():
     print("OW-012 déduplication", cle, cle_seconde, habitat, "seconde occurrence seule résoluble")
 
 
+def expiration_et_confidentialite():
+    c = Carriere(7)
+    societe, monde = c.societe, c.monde
+    habitat = habitat_martien(societe)
+    mois = monde["mois"]
+    texte_public = "Sinistre public du témoin."
+    texte_secret = "Sinistre confidentiel du témoin."
+    public = B.fait(societe, monde, "catastrophe", "Mars", texte_public, habitat=habitat)
+    secret = B.fait(societe, monde, "catastrophe", "Mars", texte_secret, habitat=habitat, secret=True)
+    id_public, id_secret = f"f{public['id']}", f"f{secret['id']}"
+    fin = next(e["fin"] for e in E.en_cours(societe, monde) if e["id"] == id_public)
+    avant = json.dumps(c.exporter(), sort_keys=True)
+
+    affichage = M.evenements(societe, "Mars", monde)
+    assert texte_public in affichage and texte_secret not in affichage
+    assert E.resoudre(societe, monde, id_secret, "soigner", True) is None
+    assert json.dumps(c.exporter(), sort_keys=True) == avant
+
+    monde["mois"] = fin
+    assert public in monde["faits"] and secret in monde["faits"]
+    assert E.resoudre(societe, monde, id_public, "soigner", True) is None
+    assert id_public not in societe["regles"] and id_secret not in societe["regles"]
+    print("OW-012 témoins", id_public, mois, fin, id_secret, "expiration réelle et confidentialité")
+
+
 if __name__ == "__main__":
     occurrence_reutilisee()
+    situation_continue()
     fenetre_de_faits()
     deduplication_de_faits()
+    expiration_et_confidentialite()
