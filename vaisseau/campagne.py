@@ -149,6 +149,25 @@ def _plan_sans_id(brut):
 def _drones_rentres(c, combat):
     """Les drones construits rentrent comme ils sont : abîmés, ou pas du tout. Ceux restés au hangar n'ont pas bougé."""
     a, n = c.vie["quarts"]["atelier"], combat.depart["drones"]
+    if getattr(combat, "_drones_soldes", False) and getattr(combat, "_ids_drones", None):
+        # Seuls les appareils participant à ce calcul peuvent changer de fiche.
+        # Un appareil détaché reste déployé ; le bilan ne le remet pas en cale.
+        ids = combat._ids_drones
+        partis = {ids[id(p)] for p in combat._drones_init}
+        registre = c.vie["drones"]
+        survivants = {ids[id(p)]: p for p in combat.flotte}
+        gardes = [x for x in a["drones"] if x.get("id") not in partis]
+        for uid, p in survivants.items():
+            d = registre[uid]
+            brut = {**p.exporter(), "id": uid}
+            d["plan"] = brut
+            gardes.append(brut)
+        for uid in partis - survivants.keys():
+            registre[uid]["statut"] = "perdu"
+            registre[uid]["vol_autonome"] = False
+        a["drones"] = gardes
+        perdus = len(partis - survivants.keys())
+        return [f"Drones perdus : {perdus}. Il faudra les reconstruire."] if perdus else []
     partis = [_plan_sans_id(p.exporter()) for p in embarques(c.exporter(avec_activite=False))]
     gardes, ids_partis = [], []
     for brut in a["drones"]:

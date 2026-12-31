@@ -28,6 +28,7 @@ from chantier import munitions as MU
 from chantier import echeances_armes as EA
 from chantier import tourelles as TU
 from chantier import cadences_defense as CD
+from chantier import drones_monde as DM
 from chantier import contre_mesures as CM
 from chantier import tirs_directs as TD, pistes_spatiales as PS, registre_spatial as RS
 from chantier import pieces as PI
@@ -1226,6 +1227,15 @@ class Combat3D(Bataille):
             d["plan"]=p.exporter()
             d["coups"]={k[1]:n for k,n in self._coups.items() if k[0]==id(p)}
             d["statut"]="perdu" if p not in self.flotte else "bord" if self._groupe_de[id(p)].amarre else "déployé"
+            c = getattr(self.carriere, "c", None)
+            if c is not None and self.ancrage is not None and p in self.flotte:
+                g = self._groupe_de[id(p)]
+                # L'ancien groupe ne possède que deux composantes ; la
+                # composante normale commune est celle du plan du porteur.
+                rep = self.ancrage.repere
+                DM.memoriser(c, d, rep.place(g.x, g.y, self.nous.z), rep.vecteur(g.vx, g.vy, self.nous.vz),
+                             self.mission(g), self._id_monde(self._cible_de(g)))
+                d["vol_autonome"] = False
 
     def _voler_groupe(self,e,m):
         if not self.flotte:return super()._voler_groupe(e,m)
@@ -1311,14 +1321,25 @@ class Combat3D(Bataille):
                     self._synchroniser_bord()
             if self._drones_amarres or not self.flotte or any(e.get("pause") for e in self.evenements_bord):break
 
+    def peut_liberer_drones(self):
+        """Tous les drones sortis disposent d'une trajectoire mondiale."""
+        return (getattr(self.carriere, "c", None) is not None and self.ancrage is not None
+                and self.fin != "perdu" and all(self._groupe_de[id(p)].amarre or
+                    DM.ancre(self.carriere.drones_3d[self._ids_drones[id(p)]]) for p in self.flotte))
+
     def solder_drones(self):
         if hasattr(self.salves, "liberer"):
             self.salves.liberer()
+        if getattr(self, "_drones_soldes", False):
+            return
         self._etat_drones()
         for p in self.flotte:
             d=self.carriere.drones_3d[self._ids_drones[id(p)]]
+            if not self._groupe_de[id(p)].amarre and self.peut_liberer_drones() and DM.detacher(d):
+                continue
             if not self._groupe_de[id(p)].amarre or self.fin=="perdu":
                 d["statut"]="abandonné";self.sim.noter("Drone non récupéré : "+p.nom)
+        self._drones_soldes = True
 
     def vue_drones(self):
         r=super().vue_drones()
