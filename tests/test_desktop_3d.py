@@ -17,6 +17,7 @@ except ImportError as e:
 
 from chantier import bord3d as B3
 from chantier import cameras as CAM
+from chantier.reseaux import Reseau
 from chantier.spatial3d import Plan3D,Cellule,Surface,Vol3D
 from chantier.simulation3d import Simulation3D
 from vaisseau.partie3d import Partie3D
@@ -119,6 +120,32 @@ class AtelierQt3D(unittest.TestCase):
         self.assertIsNone(banc.toile.connus)
         self.assertIsNone(banc.toile.cases_vues)
         a.close();banc.close()
+
+    def test_une_panne_de_conduite_reste_un_diagnostic_du_banc(self):
+        plan = Plan3D()
+        region = (0, 0, 0)
+        plan.cases[region] = Cellule(surfaces=[Surface((0, 0, 1))])
+        plan.reseaux = reseau = Reseau()
+        de = reseau.ajouter_port("amont", "liquide")
+        vers = reseau.ajouter_port("aval", "liquide")
+        uid = reseau.ajouter_segment("conduite", "liquide", de, vers, 1, .1, 1)
+        reseau.placer(uid, region, region)
+
+        toile = Toile3D(plan, Vol3D(1000))
+        self.addCleanup(toile.close)
+        toile.animation.stop()
+        toile.couche("detail", False)
+        toile.carriere = True
+        toile.cases_vues = set()
+        en_carriere = toile.grab().toImage()
+        reseau.segments[uid]["etat"] = 0
+        self.assertEqual(toile.grab().toImage(), en_carriere)
+
+        toile.carriere = False
+        toile.cases_vues = None
+        en_panne = toile.grab().toImage()
+        reseau.segments[uid]["etat"] = 1000
+        self.assertNotEqual(toile.grab().toImage(), en_panne)
 
     def test_banc_independant(self):
         p=Plan3D();p.cases[(0,0,0)]=Cellule(surfaces=[Surface((0,0,1))])

@@ -31,6 +31,13 @@ carre | réunit l'équipage autour d'une table | 3.0 | -20..60 | 800 |
 salle_repos | occupe ceux qui ne sont pas de quart | 3.0 | -20..60 | 600 |
 alcove | laisse quelqu'un seul un moment | 3.0 | -20..60 | 700 |
 medical | soigne, surveille et opère | 2.5 | 5..40 | 250 | informatique=1
+hygrometre_medical | mesure l’humidité relative du compartiment | 2.0 | 5..40 | 350 | informatique=1
+dosimetre_medical | mesure les rayonnements du compartiment | 2.0 | 5..40 | 350 | informatique=1
+analyse_medicale | Analyseur biologique | 2.0 | 5..40 | 350 | informatique=1
+imagerie_medicale | Imagerie multimodale | 2.0 | 5..40 | 350 | informatique=1
+bloc_medical | Bloc opératoire compact | 2.0 | 5..40 | 350 | informatique=1
+ventilation_medicale | Ventilateur médical | 2.0 | 5..40 | 350 | informatique=1
+reeducation_medicale | Station de rééducation instrumentée | 2.0 | 5..40 | 350 | informatique=1
 cuve_g | fait traverser une forte accélération dans un liquide | 5.0 | 5..45 | 400 | contient=liquide_immersion:1600
 recycleur | retire le gaz carbonique et rend de l'oxygène | 2.5 | 0..50 | 350 | informatique=1
 reserve_eau | garde l'eau potable et l'eau usée | 6.5 | 1..80 | 1000 |

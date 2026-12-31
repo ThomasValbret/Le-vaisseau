@@ -44,14 +44,13 @@ class PartieHybride:
         self._jeu = None
         self._c = carriere
         self.fichier = fichier
-        Q.activer(self.c)
-        if getattr(self.c, "bord3d", None) is None:
-            B3.ouvrir(self.c, (self.c.vie.get("bord3d") if isinstance(self.c.vie, dict) else None))
-        if jeu is None or jeu.b is None:
+        if jeu is None:
+            Q.activer(self.c)
+            if getattr(self.c, "bord3d", None) is None:
+                B3.ouvrir(self.c, self.c.vie.get("bord3d"))
             self._preparer_drones()
         self.combat = None
-        self.fin_partie = None
-        self.delegations = self.c.vie.setdefault("delegations_services", {})
+        self.delegations = self.c.vie.get("delegations_services", {})
         self.propositions_bord = []
         self.sequence_bord = 0
         self.instructions = {}
@@ -113,7 +112,9 @@ class PartieHybride:
 
     @classmethod
     def nouvelle(cls, graine="parole"):
-        return cls(Carriere(graine))
+        from .jeu import Jeu
+        jeu = Jeu(graine=graine)
+        return cls(jeu.c, jeu=jeu)
 
     @classmethod
     def charger(cls, fichier):
@@ -121,7 +122,9 @@ class PartieHybride:
         d = json.loads(p.read_text(encoding="utf-8"))
         if d.get("format") == "vaisseau-3d" or "simulation" in d:
             raise ValueError("Cette sauvegarde vient du banc 3D seul. Ouvrez une carrière : python3 -m vaisseau --jouer FICHIER")
-        return cls(Carriere.importer(d), str(p))
+        from .jeu import Jeu
+        jeu = Jeu(str(p), carriere=Carriere.importer(d))
+        return cls(jeu.c, str(p), jeu=jeu)
 
     def sauver(self, fichier):
         if self._jeu is not None:
@@ -251,6 +254,8 @@ class PartieHybride:
         return self.sim.tableau()
 
     def partir(self):
+        if self._jeu is not None:
+            return self.commande("partir")
         self.c.choisie = self.c.choisie or self.c.mission_suivante()
         self.c.partir()
         B3.synchroniser(self.c)
@@ -261,32 +266,41 @@ class PartieHybride:
         self.c.choisir(int(i) + 1)
 
     def promouvoir(self, merite=True):
+        self._exiger_commandement()
         if merite:
             raise Interdit("Le grade se gagne par les missions d'éclat. Il n'y a pas de promotion au clic.")
         return self.c.promotion()
 
     def nommer(self, poste, nom):
+        self._exiger_commandement()
         self.c.nommer(poste, nom)
 
     def soigner(self, nom, patient):
         """Ordonne un soin de carrière. L'infirmerie traite aussi la lésion anatomique."""
+        self._exiger_commandement()
         return Q.ordonner(self.c, nom, {"quoi": "soigner", "cible": patient})
 
     def aliter(self, nom, lit=True, a_la_place=None):
+        self._exiger_commandement()
         return INF.aliter(self.c, Q.Plan(self.c), nom, lit, a_la_place)
 
     def reparer_a_quai(self):
         """Commande les réparations de chantier. Le volume ne se reconstruit qu'après, et seulement si les cases changent."""
+        self._exiger_commandement()
         rendu = self.c.reparer()
         B3.actualiser(self.c)
         return rendu
 
     def passer_a_quai(self, jours=1):
+        if self._jeu is not None:
+            self.commande(f"jours {int(jours)}")
+            return self.c.jour
         self.c.passer(int(jours))
         B3.actualiser(self.c)
         return self.c.jour
 
     def liberer(self):
+        self._exiger_commandement()
         if self.c.mission:
             raise ValueError("Mission en cours : le départ a déjà largué les amarres.")
         if not self.c.choisie:
@@ -296,6 +310,7 @@ class PartieHybride:
         self.autoriser_navigation("prudent")
 
     def accoster(self):
+        self._exiger_commandement()
         if not self.c.mission:
             return "Déjà à quai."
         if not B3.peut_arriver(self.c):
@@ -308,11 +323,13 @@ class PartieHybride:
         return "Accostage confirmé."
 
     def navigation(self, actif=True):
+        self._exiger_commandement()
         if actif:
             return self.autoriser_navigation(B3.delegation_navigation(self.c) or "prudent")
         return Q.naviguer(self.c, None)
 
     def autoriser_navigation(self, mode="prudent"):
+        self._exiger_commandement()
         if mode not in ("prudent", "rapide", "economique"):
             raise ValueError("Navigation déléguée : prudent, rapide ou economique.")
         return Q.naviguer(self.c, mode)
@@ -368,43 +385,52 @@ class PartieHybride:
         return noms
 
     def acheter_technologie(self, k):
+        self._exiger_commandement()
         prix = self.c.acquerir(k)
         B3.synchroniser(self.c)
         return prix
 
     def etudier_technologie(self, k, nom=None):
+        self._exiger_commandement()
         return self.c.etudier(k)
 
     def installer_technologie(self, k, nom=None):
+        self._exiger_commandement()
         resultat = self.c.installer(k)
         B3.synchroniser(self.c)
         return resultat
 
     def regler_repas(self, mode):
+        self._exiger_commandement()
         if mode not in RP.MODES:
             raise Interdit("Distribution : collectif ou personnel.")
         return INT.commande(self.c, [mode])
 
     def ouvrir_repas(self, creneau, ouvert):
+        self._exiger_commandement()
         return INT.commande(self.c, [creneau, "oui" if ouvert else "non"])
 
     def porte(self, case, ouvrir, nom=None):
         """Le plan ne télécommande pas une porte : l'acteur rejoint son contrôle."""
+        self._exiger_commandement()
         return Q.ordonner(self.c, nom or self.capitaine,
                          {"quoi": "porte", "case3d": list(case), "ouvrir": ouvrir})
 
     def colmater(self, case, face, nom=None):
         """Ordre de travail : trajet, composant transporté et temps des quarts."""
+        self._exiger_commandement()
         return Q.ordonner(self.c, nom or self.capitaine,
                          {"quoi": "colmater", "case3d": list(case), "face": list(face)})
 
     def deplacer(self, nom, case3d):
+        self._exiger_commandement()
         case = getattr(self.c, "cases_chantier", {}).get(tuple(case3d))
         if case is None:
             raise Interdit("Cette case n'appartient pas au plan de la carrière.")
         return Q.ordonner(self.c, nom, {"quoi": "aller", "case": list(case)})
 
     def basculer_bottes(self, nom=None):
+        self._exiger_commandement()
         if not self.c.technos["bottes_magnetiques"]:
             raise Interdit("Personne ne sait encore faire des bottes magnétiques : il faut le découvrir.")
         if nom:
@@ -423,6 +449,10 @@ class PartieHybride:
 
     def refuser_banc(self, quoi):
         raise Interdit(f"{quoi} se joue dans la carrière, pas par un essai du banc 3D.")
+
+    def _exiger_commandement(self):
+        if self._jeu is not None and not self._jeu.commandement_disponible:
+            raise Interdit("Le commandement est indisponible.")
 
     def nouvelles_monde(self):
         """Les dépêches reçues, avec leur source, date et fiabilité ; pas le journal."""
@@ -452,9 +482,8 @@ class PartieHybride:
 
     def actualiser_commandement(self):
         """Lit la carrière et propose ce que le capitaine doit trancher."""
-        self.delegations = self.c.vie.setdefault("delegations_services", {})
-        for k in SERVICES: self.delegations.setdefault(k, "direct")
-        c, sim = self.c, self.sim
+        self.delegations = self.c.vie.get("delegations_services", {})
+        c = self.c
         if c.mission and B3.delegation_navigation(c) and not self.combat:
             self._proposer("navigation", "route", "Laisser la navigation suivre le plan choisi.",
                            "La délégation reste celle de la carrière. Reprendre la main la coupe.")
@@ -466,18 +495,11 @@ class PartieHybride:
                            "Une observation ou une alarme connue justifie de consulter le service.")
         else:
             self.propositions_bord = [p for p in self.propositions_bord if p["code"] != "inspection"]
-        blesses = [n for n in (*c.equipage, c.capitaine["nom"]) if INF.malade(c, n)]
-        if blesses:
-            self._proposer("medical", "soin", "Faire soigner " + ", ".join(blesses[:3]) + ".",
-                           "La lésion est celle du corps suivi par la carrière.")
-        else:
-            self.propositions_bord = [p for p in self.propositions_bord if p["code"] != "soin"]
+        self.propositions_bord = [p for p in self.propositions_bord if p["code"] != "soin"]
         return self.propositions_bord
 
     def rapports_services(self):
-        c, sim = self.c, self.sim
-        vivants = [n for n in (*c.equipage, c.capitaine["nom"])
-                   if not ((c.vie.get("sante") or {}).get("gens") or {}).get(n, {}).get("decede")]
+        c = self.c
         ret = {}
         for k, (nom, poste) in SERVICES.items():
             mode = self.delegations.get(k, "direct")
@@ -485,17 +507,28 @@ class PartieHybride:
                       "mode": mode if mode in MODES else "direct"}
         for service in CAM.SERVICES_RAPPORTS:
             ret[service].update(CAM.rapport_bord(c, service))
-        soigner = sum(1 for n in vivants if INF.malade(c, n))
-        ret["medical"]["rapport"] = f"{soigner} personne(s) à soigner · {len(vivants)} vivants"
+        from chantier import medecine_bord as MB
+        rapport = (self.jeu.vue_medicale() if self.jeu is not None else MB.vue_bord(c)) or {}
+        source = rapport.get("source")
+        texte = (f"Rapport de {source} · jour {rapport['jour']} · {rapport['statut']}"
+                 if source else "Aucun rapport médical reçu.")
+        ret["medical"].update(rapport=texte, source=source, date=rapport.get("date"),
+                              statut=rapport.get("statut", "inconnu"))
         ret["transmissions"]["rapport"] = "Le journal du bord dit ce qui a été entendu."
         ret["securite"].update(CAM.rapport_bord(c, "securite"))
         return ret
 
     def demander_rapport(self, service, nom=None):
+        self._exiger_commandement()
+        if service == "medical":
+            from chantier import medecine_bord as MB
+            rapport = MB.demander_rapport(self.c, nom)
+            return f"Rapport transmis par {rapport['source']}."
         return CAM.demander_rapport(self.c, service, nom)
 
     def confier_service(self, service, mode):
         """Confie un service. Un mode de pupitre, ou le nom de la personne à nommer."""
+        self._exiger_commandement()
         if service in SERVICES and mode in MODES:
             poste = SERVICES[service][1]
             nom = self.c.postes.get(poste) or next((n for n,f in self.c.equipage.items() if f["specialite"] == service), None)
@@ -512,6 +545,7 @@ class PartieHybride:
         return self.c.nommer(poste, mode)
 
     def repondre_avis(self, i, oui):
+        self._exiger_commandement()
         avis = next((x for x in self.propositions_bord if x["id"] == i), None)
         if avis is None:
             raise ValueError("Avis périmé")
@@ -519,8 +553,6 @@ class PartieHybride:
             self.autoriser_navigation("prudent")
         elif oui and avis["code"] == "inspection":
             self.demander_rapport("machines")
-        elif oui and avis["code"] == "soin":
-            self.sim.noter("Les blessés restent à l'infirmerie de la carrière.")
         elif not oui:
             self.sim.noter("Avis refusé : " + avis["texte"])
         self.propositions_bord = [p for p in self.propositions_bord if p["id"] != i]
@@ -648,6 +680,7 @@ class PartieHybride:
         return r
 
     def _poser_drone(self, plan, nom):
+        self._exiger_commandement()
         if self.c.mission:
             raise ValueError("Les drones se construisent à quai.")
         q = self.c.vie["quarts"]
@@ -682,6 +715,7 @@ class PartieHybride:
 
     def entretenir_drone(self, uid, nom=None):
         """Répare et recharge un appareil encore au registre. Un drone perdu ne revient pas."""
+        self._exiger_commandement()
         d = self.drones_3d.get(str(uid))
         if d is None:
             raise ValueError("Cet appareil n'est pas au registre.")

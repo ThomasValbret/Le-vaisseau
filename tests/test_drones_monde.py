@@ -61,6 +61,93 @@ class DronesMonde(unittest.TestCase):
         self.assertEqual(f['statut'],'déployé')
         self.assertFalse(PartieHybride(r).drones_embarquables())
 
+    def test_defaite_transfere_le_vol_avant_la_restitution_du_calcul(self):
+        j, b, g, d = self.situation()
+        c = j.c
+        for module in ('reacteur', 'passerelle'):
+            b._porter_module(module, 1000, 'Essai de défaite')
+            self.assertEqual(b.p.modules[module], 0)
+        self.assertIsNone(j.avancer_secondes(1)['refus'])
+        self.assertEqual(b.fin, 'perdu')
+        self.assertIs(j.b, b)
+        self.assertTrue(d['vol_autonome'])
+        instant, reserve, mission = H.instant(c), d['reserve'], b.mission(g)
+        self.assertEqual(d['instant_vol'], instant)
+        self.assertEqual(d['mission'], mission)
+        p, v = DM.position(c, d, instant + 1)
+
+        Q.avancer_secondes(c, 1)
+        self.assertIs(j.b, b)
+        self.assertEqual(d['position'], list(p))
+        self.assertEqual(d['vitesse'], list(v))
+        r = Jeu(carriere=Carriere.importer(c.exporter()))
+        f = r.c.vie['drones'][d['id']]
+        self.assertEqual(f, d)
+        self.assertIsNone(r.avancer_secondes(1)['refus'])
+        self.assertIsNone(r.b)
+        self.assertEqual((H.instant(r.c), f['instant_vol']), (instant + 2, instant + 2))
+        self.assertEqual((f['statut'], f['mission'], f['reserve']), ('déployé', mission, reserve))
+        self.assertFalse(PartieHybride(r.c).drones_embarquables())
+
+    def test_ancienne_defaite_reprend_le_dernier_echantillon_date(self):
+        j, b, _, d = self.situation()
+        c = j.c
+        b._finir('perdu', 'Défaite sauvegardée avant transfert du vol')
+        instant, reserve = H.instant(c), d['reserve']
+        Q.avancer_secondes(c, 2)
+        self.assertEqual(H.instant(c), instant + 2)
+        self.assertEqual(d['instant_vol'], instant)
+        r = Jeu(carriere=Carriere.importer(c.exporter()))
+        f = r.c.vie['drones'][d['id']]
+        p, v = DM.position(r.c, f, instant + 3)
+        self.assertTrue(r._calcul_restituable())
+        self.assertIsNone(r.avancer_secondes(1)['refus'])
+        self.assertIsNone(r.b)
+        self.assertEqual((H.instant(r.c), f['instant_vol']), (instant + 3, instant + 3))
+        self.assertEqual((f['position'], f['vitesse']), (list(p), list(v)))
+        self.assertEqual(f['reserve'], reserve)
+
+    def test_defaite_ne_remplace_pas_la_piste_de_retour(self):
+        j, b, g, d = self.situation()
+        g.x, g.y = b.nous.x + .1, b.nous.y
+        g.vx, g.vy = b.nous.vx, b.nous.vy
+        b._affecter(g, 'bord')
+        b._etat_drones()
+        b._finir('perdu', 'Défaite sauvegardée avant transfert du vol')
+        sauvegarde, reserve = j.c.exporter(), d['reserve']
+        for cas, statut in (('hangar utilisable', 'bord'), ('hangar hors service', 'déployé'),
+                            ('autre coque', 'déployé')):
+            with self.subTest(cas=cas):
+                r = Jeu(carriere=Carriere.importer(sauvegarde))
+                c = r.c
+                if cas == 'hangar hors service':
+                    for _, tuile in c.vaisseau.tuiles():
+                        if tuile['type'] == 'hangar':
+                            tuile['etat'] = 0
+                    B3.projeter_degats(c)
+                elif cas == 'autre coque':
+                    c.vie['generation_coque'] = c.vie.get('generation_coque', 0) + 1
+                f = c.vie['drones'][d['id']]
+                self.assertIsNone(r.avancer_secondes(1)['refus'])
+                self.assertEqual(f['statut'], statut)
+                self.assertEqual(f['piste_retour'], d['piste_retour'])
+                self.assertEqual(f['coque_vol'], d['coque_vol'])
+                self.assertLessEqual(f['reserve'], reserve)
+                if cas == 'autre coque':
+                    self.assertEqual(f['reserve'], reserve)
+
+    def test_defaite_conserve_un_appareil_deja_amarre(self):
+        j, b, g, d = self.situation()
+        g.amarre = True
+        b._affecter(g, 'bord')
+        b._etat_drones()
+        reserve = d['reserve']
+        b._finir('perdu', 'Défaite avec drone déjà amarré')
+        self.assertIsNone(j.avancer_secondes(1)['refus'])
+        self.assertIsNone(j.b)
+        self.assertEqual((d['statut'], d['reserve']), ('bord', reserve))
+        self.assertFalse(d['vol_autonome'])
+
     def test_retour_deja_recu_rend_la_main_au_monde(self):
         j,b,g,d=self.situation();c=j.c
         g.x,g.y=b.nous.x+.1,b.nous.y

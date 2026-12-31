@@ -121,7 +121,7 @@ def _esprit(c, nom):
     if "esprit" not in f:
         e = f["esprit"] = {"equilibre": float(min(95, 55 + solidite(c, nom) * 2 // 5)), "mal": {}, "chocs": 0, "attente": [], "effets": {}}
         for k, x in TROUBLES.items():
-            if "age" in x and k not in AU_DOSSIER and _t(c, nom, "avant", k) % 100000 < 100 * x["vie"] * _deja(x["age"], c.age(f)) * MEDICALE:
+            if "age" in x and k not in AU_DOSSIER and _t(c, nom, "avant", k) % 100000 < 100 * x["vie"] * _deja(x["age"], c.age(f)) * MEDICALE * .01:
                 _declarer(c, nom, k, e, _t(c, nom, "recul", k) % 60)
     e = f["esprit"]
     for k in AU_DOSSIER:       # soignées ou apparues ailleurs : la fiche de santé fait foi
@@ -187,7 +187,10 @@ def usure(c, nom, peine, loin):
     isole = min(1, c.mission["jours"] / HABITUDE) * lien * (0.75 if amis else 1) * (1.15 - seul / 200)
     bord = sum(EQ.SUJETS[k][0] * x for k, x in peine.items()) / 100
     h = SE.heures(c, nom)                    # trop de quarts prennent d'abord les loisirs, puis le sommeil
-    bord += 0.25 * max(0, 8 - SE.sommeil(h)) / 2 + 0.10 * max(0, 4 - SE.loisirs(h)) / 4 + 0.15 * SE.promiscuite(c) / 100 * (0.5 + seul / 200)
+    from . import sommeil as SOM, sante as SA
+    corps = SA.corps(c, nom)
+    sommeil = SOM.charge(corps) if corps and "sommeil" in corps else max(0, 8 - SE.sommeil(h)) / 8
+    bord += sommeil + 0.10 * max(0, 4 - SE.loisirs(h)) / 4 + 0.15 * SE.promiscuite(c) / 100 * (0.5 + seul / 200)
     foi = 0.92 if PE.de(c, nom)["religion"] != "aucune" else 1
     x = USURE["base"] + USURE["isolement"] * isole * foi + USURE["eloignement"] * loin + USURE["bord"] * bord
     return x * (1.6 - solidite(c, nom) / 100) * (1.2 - 0.4 * moral(c, nom) / 100) * (1.25 if e["mal"] else 1) * PAS.marque(c, nom, "usure")
@@ -205,6 +208,9 @@ def journee(c):
     for n in sorted(c.equipage):
         e, f = _esprit(c, n), c.equipage[n]
         charge = usure(c, n, peines.get(n, {}), loin) - repare - 0.2 * bool(e.get("suivi") and _soignants(c)) - 0.2 * bool(e.get("menage")) if route else 0
+        if not route:
+            from . import sommeil as SOM, sante as SA
+            charge += SOM.charge(SA.corps(c, n) or {})
         but = 60 + solidite(c, n) * 2 // 5 - POIDS * max(0, charge)
         e["equilibre"] = round(min(100, max(0, e["equilibre"] + (but - e["equilibre"]) / LENTEUR[route])), 3)
         _evoluer(c, n, e, f, route)
@@ -240,7 +246,7 @@ def _declarer(c, nom, k, e, recul=0):
     f = PE.de(c, nom)
     if k in AU_DOSSIER and k not in f["sante"]:
         f["sante"].append(k)          # personne ne le sait encore, pas même elle ou lui
-        f["decouvert"] = [d for d in f["decouvert"] if d["sujet"] != "sante"]
+        f["decouvert"] = [d for d in f["decouvert"] if d["sujet"] != "sante" or d.get("destinataire")]
 
 
 def _bien_suivi(c, e, k):
@@ -422,13 +428,23 @@ def regler_courrier(c, combien):
     return f"Messages des proches : {DITS[combien]}."
 
 
-def etat(c, nom):
-    """Ce que l'équipage remarque et ce que pense le médecin. Jamais un chiffre, jamais la vérité. Regarder ne change rien."""
+def avis_clinique(c, nom):
+    """Hypothèse écrite lors d'un examen, réservée au service médical."""
     if nom not in c.equipage:
         return None
-    e = c.equipage[nom].get("esprit") or {"equilibre": 100, "mal": {}}
-    x, avis = e["equilibre"], e.get("avis")
-    vues = sorted({s for m in e["mal"].values() if m["phase"] != "accalmie" for s in m["vues"]})
-    return {"allure": None if x >= 50 else "a l'air ailleurs, ces temps-ci" if x >= 30 else "tient avec peine" if x >= 15 else "est à bout",
-            "remarques": [SIGNES[s][0] for s in vues], "suivi": bool(e.get("suivi")), "menage": bool(e.get("menage")),
-            "avis": avis and f"{avis['par']} pense à {AUTRES.get(avis['mal']) or TROUBLES[avis['mal']]['nom']}, sans pouvoir l'affirmer (jour {avis['jour']})."}
+    avis = (c.equipage[nom].get("esprit") or {}).get("avis")
+    if avis:
+        hypothese = AUTRES.get(avis["mal"]) or TROUBLES[avis["mal"]]["nom"]
+        return {"auteur": avis["par"], "jour": avis["jour"], "confirme": False,
+                "texte": f"{avis['par']} pense à {hypothese}, sans pouvoir l'affirmer (jour {avis['jour']})."}
+    return None
+
+
+def etat(c, nom):
+    """Consignes de service et avis clinique déjà communiqué au commandant."""
+    from . import medecine_bord as MB
+    if nom not in c.equipage:
+        return None
+    e = c.equipage[nom].get("esprit") or {}
+    return {"allure": None, "remarques": [], "suivi": bool(e.get("suivi")),
+            "menage": bool(e.get("menage")), "avis": MB.avis_psychologique_connu(c, nom)}
