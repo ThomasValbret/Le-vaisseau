@@ -181,6 +181,20 @@ def reprendre_destinataire(c):
         for entree in fiche.get("decouvert", ()):
             if entree.get("destinataire") == nom:
                 entree.setdefault("destinataire_id", IDS.personne(c))
+    anciens_medicaux = c.vie.get("rapports_medicaux_commandement", {})
+    cle_medicale = f"{nom}|{c.capitaine.get('naissance', '')}"
+    medical = anciens_medicaux.get(cle_medicale)
+    if medical and medical.get("source") and medical.get("capitaine", nom) == nom:
+        medical.setdefault("capitaine", nom)
+        medical.setdefault("capitaine_id", IDS.personne(c))
+        medical.setdefault("auteur", medical["source"])
+        medical.setdefault("canal", "non consigné")
+        if "date" not in medical:
+            medical["date"] = ((medical["jour"] - 1) * 1440 + medical["minute"]) * 60
+            medical["precision_date_secondes"] = 60
+        _ecrire(c)["rapports"].setdefault("medical", []).insert(0, anciens_medicaux.pop(cle_medicale))
+        if not anciens_medicaux:
+            del c.vie["rapports_medicaux_commandement"]
 
 
 def _coque_connue(c):

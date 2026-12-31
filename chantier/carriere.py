@@ -916,16 +916,23 @@ class Carriere:
             noms.append(nom)
         return noms
 
-    def embaucher(self, nom, fiche):
+    def embaucher(self, nom, fiche, *, dependant=False):
         """Une personne de plus à bord, du vivier ou d'une annonce."""
+        from . import familles as FAM
         nom_civil = nom
         pris = self._adresses_equipage()
+        enfant = FAM.presents(self).get(nom) if dependant else None
+        if dependant and (enfant is None or nom in pris):
+            raise Interdit("La candidature ne correspond pas à une personne à charge disponible.")
+        pris.update(n for n in FAM.enfants(self) if enfant is None or n != nom)
         numero = 2
         while nom in pris:
             nom = f"{nom_civil} ({numero})"
             numero += 1
         fiche = {**fiche, "nom_civil": nom_civil}
         fiche.pop("personne_id", None)
+        if enfant is not None:
+            fiche["personne_id"] = IDS.assurer_personne(self, enfant)
         IDS.assurer_personne(self, fiche)
         self.equipage[nom] = PE.de(self, nom, D.entree(fiche, self.jour))
         self.recrues += 1
@@ -940,13 +947,12 @@ class Carriere:
         return nom
 
     def _adresses_equipage(self):
-        enfants = (self.vie.get("familles") or {}).get("enfants", ())
         return {self.capitaine["nom"], *self.equipage, *(a["nom"] for a in self.anciens),
-                *self.perso["absents"], *self.vie.get("adresses_quittees", ()), *enfants}
+                *self.perso["absents"], *self.vie.get("adresses_quittees", ())}
 
     def _nom_libre(self, cle):
         n, total = H.tirage(self.graine, "nom", self.jour, cle), len(C.PRENOMS) * len(C.NOMS)
-        pris = self._adresses_equipage()
+        pris = self._adresses_equipage() | set((self.vie.get("familles") or {}).get("enfants", {}))
         for i in range(total + len(pris) + 1):  # au-delà des noms connus, on numérote
             j = (n + i) % total
             nom = f"{C.PRENOMS[j % len(C.PRENOMS)]} {C.NOMS[j // len(C.PRENOMS)]}" + (f" {i // total + 1}" if i >= total else "")
@@ -1760,6 +1766,13 @@ class Carriere:
         for fiche in (p.capitaine, *(p.equipage[n] for n in sorted(p.equipage)),
                       *(p.perso["absents"][n]["fiche"] for n in sorted(p.perso["absents"]))):
             IDS.assurer_personne(p, fiche)
+        from . import familles as FAM
+        for nom, enfant in sorted(FAM.enfants(p).items()):
+            if enfant.get("engage") and "personne_id" not in enfant:
+                identifiant = IDS.personne(p, nom) or p.perso["absents"].get(nom, {}).get("fiche", {}).get("personne_id")
+                if identifiant is not None:
+                    enfant["personne_id"] = identifiant
+            IDS.assurer_personne(p, enfant)
         p.vaisseau.rattacher_composants(p.societe)
         if destinataire_ancien:
             from . import temoignages as TEM
