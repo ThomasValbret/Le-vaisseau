@@ -519,13 +519,10 @@ def acheter(c,objet,nombre):
     return OB.commandner_pharmacie(c,Q.Plan(c),objet,nombre)
 
 
-def _identite_commandant(c):
-    # Le successeur ne reçoit pas les souvenirs médicaux privés du précédent.
-    return str(c.capitaine["nom"])+"|"+str(c.capitaine.get("naissance",""))
-
-
 def _rapport_recu(c):
-    return c.vie.get("rapports_medicaux_commandement", {}).get(_identite_commandant(c), {})
+    from . import temoignages as TEM
+    recus = TEM.rapports_recus(c, "medical")
+    return recus[-1] if recus else {}
 
 
 def vue_bord(c):
@@ -533,6 +530,7 @@ def vue_bord(c):
     L'actualisation d'une interface ne constitue pas un acte de connaissance.
     """
     from copy import deepcopy
+    from . import temoignages as TEM
     if not c.vie.get("quarts"):
         return None
     d = deepcopy(_rapport_recu(c))
@@ -541,7 +539,7 @@ def vue_bord(c):
            "diagnostics":{},"nutrition":{},"source":None,"jour":None,"minute":None}
     d["statut"] = "inconnu"
     if d["source"]:
-        d["statut"] = "rapporté" if d.get("jour") == c.jour else "périmé"
+        d["statut"] = "rapporté" if d.get("jour") == c.jour and TEM.du_bord(c, d) else "périmé"
     d["achat"]=not bool(c.mission)
     d["offre"] = [{"id": k, "nom": OB.fiche(k).nom, "prix": OB.PRIX[k]}
                   for k in FAMILLES_PHARMACIE if k in OB.PRIX and k != "medicaments"] if d["achat"] else []
@@ -566,7 +564,7 @@ def demander_rapport(c, medecin=None):
     Les dossiers individuels restent soumis à la politique médicale canonique ;
     ni un ordre du capitaine ni une lecture de la vue ne crée un consentement.
     """
-    from . import quarts as Q, infirmerie as INF, horloge as HOR
+    from . import quarts as Q, infirmerie as INF, horloge as HOR, temoignages as TEM
     from .vaisseau import Interdit
     from copy import deepcopy
     q=c.vie.get("quarts")
@@ -630,7 +628,7 @@ def demander_rapport(c, medecin=None):
              nutrition=nutrition, source=source,
              auteur=source, capitaine=chef, canal=moyen, date=date,
              jour=c.jour, minute=q["minute"])
-    c.vie.setdefault("rapports_medicaux_commandement",{})[_identite_commandant(c)]=deepcopy(d)
+    TEM.recevoir_rapport(c, "medical", d)
     return vue_bord(c)
 
 def orientation_clinique(s):

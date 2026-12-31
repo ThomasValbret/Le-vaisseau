@@ -242,6 +242,7 @@ def naissance(c,g,minute=None):
     fin(c,g,"naissance" if noms else "perte_grossesse",minute)
     return noms[0] if noms else None
 def _naissance(c,g,x,minute):
+    from . import identifiants as IDS
     e=etat(c);m=g["mere"];p=SA.corps(c,m);jour=minute//JOUR+1;j=jour-g["debut"]
     nom=c._nom_libre(x["id"])
     a=max(.4,min(4.5,3.3*x["croissance"]*borne((j-140)/126,.15,1.05)/(1+.16*(len(foetus_de(c,g))-1))))
@@ -261,6 +262,7 @@ def _naissance(c,g,x,minute):
     if j<245 or x["croissance"]<.65:
         SA.regler_oxygene(c,nom,max(250,round(850*x["croissance"]*min(1,j/245))),corps["minute"])
         corps["prematurite_j"]=max(0,245-j)
+    IDS.assurer_personne(c, n)
     e["enfants"][nom]=n
     c.noter(f"Naissance déclarée au bord : {nom}. Une personne supplémentaire est à charge.")
     return nom
@@ -461,7 +463,7 @@ def engager(c,nom):
     c.embaucher(nom,{"specialite":specialite,"competence":min(500,round(150+niveau*.35)),
         "technique":min(500,round(100+e["apprentissage"]["technique"]*.4)),
         "grade":C.MATELOT,"confiance":500,"naissance":e["naissance"],"epargne":0,
-        "type_reproductif":"ovocytaire" if e["genre"]=="femme" else "spermatique"})
+        "type_reproductif":"ovocytaire" if e["genre"]=="femme" else "spermatique"}, dependant=True)
     c.equipage[nom]["genre"]=e["genre"]
     e.update(a_bord=False,engage=True,candidature=None)
     p["hors_bord"]=False;p["maturation"]={}

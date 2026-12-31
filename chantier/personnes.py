@@ -320,6 +320,8 @@ def decouvrir(c, nom, sujet, par="vous", *, observation_officier=False):
             texte = "Je n'ai rien à vous signaler sur ma santé."
         d = {"sujet": sujet, "cle": "sante", "texte": texte, "par": nom, "jour": c.jour,
              "destinataire": c.capitaine["nom"], "destinataire_id": IDS.personne(c)}
+        from . import temoignages as TEM
+        TEM.recevoir_document_prive(c, "confidences", nom, "entretien", texte, nom, "entretien individuel")
     else:
         cle, texte = _phrase(connu, sujet)
         d = {"sujet": sujet, "cle": cle, "texte": texte, "par": par, "jour": c.jour}

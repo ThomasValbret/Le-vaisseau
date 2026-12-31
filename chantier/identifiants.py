@@ -18,7 +18,10 @@ def personne(c, nom=None):
     """Résout une adresse de bord, sans créer d'identité à la lecture."""
     if nom is None or nom == c.capitaine["nom"]:
         return c.capitaine.get("personne_id")
-    return c.equipage.get(nom, {}).get("personne_id")
+    if nom in c.equipage:
+        return c.equipage[nom].get("personne_id")
+    enfant = (c.vie.get("familles") or {}).get("enfants", {}).get(nom)
+    return enfant.get("personne_id") if enfant and enfant.get("a_bord") else None
 
 
 def membre(c, identifiant):
