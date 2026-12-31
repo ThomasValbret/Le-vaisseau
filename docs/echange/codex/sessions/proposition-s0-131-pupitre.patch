@@ -1,0 +1,25 @@
+diff --git a/tests/test_decisions_pupitres.py b/tests/test_decisions_pupitres.py
+index 9a009cc..e25c99b 100644
+--- a/tests/test_decisions_pupitres.py
++++ b/tests/test_decisions_pupitres.py
+@@ -51,7 +51,7 @@ class DecisionsPupitres(unittest.TestCase):
+     def test_proposition_ne_vaut_pas_liaison_ou_presence(self):
+         j,b=self.partie();c=j.c
+         auteur, releve = list(c.equipage)[:2]
+-        ordre = {'viser': b.vise.id}
++        ordre = {'monture': 0, 'emploi': 'attaque'}
+         p = {'id': 999, 'pupitre': 'tir', 'qui': auteur, 'ordre': ordre, 't': H.instant(c)}
+         with patch.object(type(b), 'postes', new_callable=PropertyMock, return_value={'tir': auteur}) as postes:
+             p['references'] = b._references_proposition('tir', ordre)
+@@ -71,9 +71,11 @@ class DecisionsPupitres(unittest.TestCase):
+                     with self.assertRaises(OrdreInvalide):
+                         b.refuser(999)
+                 self.assertIn(p, b.propositions)
++                self.assertEqual(b.montures[0]['emploi'], 'cesse')
+                 with patch.object(b, '_liaison_commandement'):
+                     b.valider(999)
+         self.assertNotIn(p,b.propositions)
++        self.assertEqual(b.montures[0]['emploi'], 'attaque')
+
+     def test_migration_active_sans_fournisseur_conserve_les_dates(self):
+         j,b=self.partie();c=j.c
