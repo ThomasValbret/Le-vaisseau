@@ -85,6 +85,36 @@ class Pupitre(unittest.TestCase):
         self.assertEqual(recu["donnees"]["masse_kg"], masse)
         self.assertEqual(recu["donnees"]["credits"], OB.PRIX[objet])
 
+    def test_commande_complete_la_reserve_aupres_du_producteur(self):
+        ancien_vaisseau(self)
+        carriere = Carriere("parole")
+        carriere.allegeance["statut"] = "libre"
+        objet = "lait_infantile"
+        masse = OB.fiche(objet).masse
+        points = masse / (1000 * CO.TONNES_PAR_POINT_STOCK)
+        prix = OB.PRIX[objet]
+        for unites_en_reserve in (0, 0.5, 1.5):
+            with self.subTest(unites_en_reserve=unites_en_reserve):
+                reprise = Carriere.importer(carriere.exporter())
+                stock = reprise.societe["stocks"][reprise.lieu]
+                stock["médicaments"] = unites_en_reserve * points
+
+                _, texte, _ = executer(reprise, f"pharmacie {objet} 2")
+
+                self.assertIn("2 unité", texte)
+                self.assertEqual(OB.nombre(reprise, objet), 2)
+                self.assertEqual(reprise.credits, carriere.credits - 2 * prix)
+                de_la_reserve = int(unites_en_reserve)
+                recus = [doc["donnees"] for doc in TEM.documents(reprise, "pharmacie", IDS.personne(reprise))]
+                self.assertAlmostEqual(stock["médicaments"], (unites_en_reserve - de_la_reserve) * points)
+                self.assertEqual(len(recus), 1 + de_la_reserve)
+                fournisseur = recus[-1]
+                self.assertEqual(fournisseur["nombre"], 2 - de_la_reserve)
+                self.assertIn(f"{fournisseur['source']}@{reprise.lieu}", reprise.societe["vendeurs"]["médicaments"])
+                if de_la_reserve:
+                    self.assertEqual(recus[0]["source"], reprise.lieu)
+                    self.assertEqual(recus[0]["nombre"], 1)
+
     def test_terminal_achete_apres_reprise_ancienne_sans_ancrage(self):
         ancien_vaisseau(self)
         sauvegarde = Carriere("parole").exporter()
