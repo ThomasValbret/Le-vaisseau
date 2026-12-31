@@ -11,6 +11,7 @@ from societe import ecrans as M
 from societe import enjeux as J
 from societe import evenements as E
 from societe import habitats as B
+from societe import reseau as R
 
 
 def occurrence_reutilisee():
@@ -156,6 +157,38 @@ def references_des_anciens_contrats():
           "dans cause de l'offre de travaux ; clé seule pour", recurrente["evenement"])
 
 
+def fait_commun_deux_situations():
+    c = Carriere("parole")
+    societe, monde = c.societe, c.monde
+    habitat = habitat_martien(societe)
+    fait = B.fait(societe, monde, "catastrophe", "Mars", "Sinistre et versions opposées.", habitat=habitat)
+    sources = sorted(societe["orgs"])[:6]
+    nouvelle = R._publier(
+        societe, monde, fait["texte"], sources[:3], fait["id"], "catastrophe", lieu="Mars",
+    )
+    for source in sources[3:]:
+        R._recevoir(societe, monde, nouvelle, source, 80, R.NIEE, sources[0])
+
+    cle_sinistre = f"f{fait['id']}"
+    cle_versions = f"versions|{fait['id']}"
+    c = Carriere.importer(c.exporter())
+    societe, monde = c.societe, c.monde
+    cours = {e["id"]: e for e in E.en_cours(societe, monde, "Mars")}
+    assert cours[cle_sinistre]["fait"] == cours[cle_versions]["fait"] == fait["id"]
+    assert cours[cle_sinistre]["type"] == "catastrophe"
+    assert cours[cle_versions]["type"] == "versions"
+    assert any(n["id"] == nouvelle["id"] and R.BORD not in n["recues"] for n in societe["nouvelles"])
+    avant = R.entendues(societe, monde)
+    assert R.vu_du_bord(societe, monde, fait) is None
+
+    assert E.resoudre(societe, monde, cle_sinistre, "soigner", True)
+    assert cle_sinistre in societe["regles"] and cle_versions not in societe["regles"]
+    assert cle_versions in {e["id"] for e in E.en_cours(societe, monde, "Mars")}
+    assert R.vu_du_bord(societe, monde, fait) is None and R.entendues(societe, monde) == avant
+    print("OW-011/012 fait partagé", cle_sinistre, cle_versions,
+          "situations distinctes après reprise, aucune nouvelle reçue au bord")
+
+
 if __name__ == "__main__":
     occurrence_reutilisee()
     situation_continue()
@@ -163,3 +196,4 @@ if __name__ == "__main__":
     deduplication_de_faits()
     expiration_et_confidentialite()
     references_des_anciens_contrats()
+    fait_commun_deux_situations()
