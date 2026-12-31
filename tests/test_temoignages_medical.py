@@ -15,8 +15,10 @@ from vaisseau.jeu import Jeu
 
 def recevoir(c, texte):
     return TEM.recevoir_rapport(c, "medical", {
-        "capitaine": c.capitaine["nom"], "auteur": "Awa", "canal": "de vive voix",
-        "date": HOR.instant_du_pas(c), "diagnostics": {"Lin": [texte]},
+        "capitaine": c.capitaine["nom"], "auteur": "Awa", "source": "Awa", "canal": "de vive voix",
+        "date": HOR.instant_du_pas(c), "jour": c.jour, "minute": c.vie.get("quarts", {}).get("minute", 0),
+        "diagnostics": {"Lin": [texte]}, "avis_psychologiques": {}, "nutrition": {},
+        "infirmerie": {"lits": 0, "poses": 0, "patients": []}, "stocks": [], "appareils": [],
     })
 
 
