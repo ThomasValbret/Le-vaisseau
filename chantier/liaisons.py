@@ -25,8 +25,8 @@ DELAI, DELAIS = 60, (10, 900)                               # s après l'impact 
 
 def portee_radio(c):
     """Portée SI d'une transmission radio du bord effectivement alimentée."""
-    sim = getattr(c, 'bord3d', None)
-    if sim and any(m.capable and m.objet.type == 'transmissions' for m in sim.machines.values()):
+    machines = getattr(getattr(c, 'bord3d', None), 'machines', {})
+    if any(m.capable and m.objet.type == 'transmissions' for m in machines.values()):
         return OBJETS['poste_radio'].ameliorees(sues(c.bord))['portee'] * 1000
     return 0
 
