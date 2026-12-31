@@ -1,4 +1,5 @@
 """Le tir défensif est un départ, puis un contact dans le monde."""
+import json
 import unittest
 from unittest.mock import patch
 
@@ -58,7 +59,7 @@ class TirsDefensifs(unittest.TestCase):
         self.assertNotIn(f['id'],RS.projectiles(c))
         self.assertNotIn(f['id'],RS.projectiles(r))
         self.assertEqual(s['etat']['vivants'],[])
-        self.assertEqual(s, RS.projectiles(r)[s['id']])
+        self.assertEqual(json.loads(json.dumps(s)), RS.projectiles(r)[s['id']])
 
     def test_tourelle_exige_mesure_et_operateur_et_reserve_une_fois(self):
         c,b,s=self.situation();x=b.montures[0];x['emploi']='defense'

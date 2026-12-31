@@ -1,4 +1,5 @@
 """Une salve détachée continue dans le monde, sans connaissance de sa vraie cible."""
+import json
 import unittest
 from copy import deepcopy
 
@@ -163,6 +164,7 @@ class ImpactsMonde(unittest.TestCase):
         s = b.salves.vue(f)
         s.regime = 'croisiere'
         s.reserve = s.bruler = .4
+        s.nez = 0.
         f['v'] = list(f['piste']['v'])
         reprise = Carriere.importer(c.exporter(avec_activite=False))
         mesure = deepcopy(f['piste'])
@@ -178,7 +180,7 @@ class ImpactsMonde(unittest.TestCase):
         self.assertEqual(H.instant(c), H.instant(reprise))
         self.assertEqual(f['piste'], mesure)
         self.assertLess(s.reserve, .4)
-        self.assertEqual(RS.projectiles(reprise)[f['id']], f)
+        self.assertEqual(RS.projectiles(reprise)[f['id']], json.loads(json.dumps(f)))
 
     def test_meme_contact_et_effet_avec_ou_sans_lecteur(self):
         from chantier import bord3d as B3, quarts as Q
@@ -216,11 +218,11 @@ class ImpactsMonde(unittest.TestCase):
         self.assertTrue(j.pres)
         self.assertFalse(r.pres)
         self.assertEqual(H.instant(j.c), t)
-        self.assertEqual(RS.projectiles(r.c)[f['id']], f)
+        self.assertEqual(RS.projectiles(r.c)[f['id']], json.loads(json.dumps(f)))
         self.assertIsNone(j.avancer_secondes(2)['refus'])
         self.assertIsNone(r.avancer_secondes(2)['refus'])
         self.assertEqual(H.instant(j.c), H.instant(r.c))
-        self.assertEqual(RS.projectiles(r.c)[f['id']], f)
+        self.assertEqual(RS.projectiles(r.c)[f['id']], json.loads(json.dumps(f)))
 
     def test_chercheur_realise_acquiert_apres_reprise_sans_solveur(self):
         from chantier import chercheurs as CH, quarts as Q

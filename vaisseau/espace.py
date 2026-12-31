@@ -1084,7 +1084,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         self._actualiser_munitions()
         self._actualiser_defense()
         t = self.instant
-        if not hasattr(self.contres, "intercepter"):  # banc historique non ancré
+        if not hasattr(self.contres, "lancer"):  # banc historique non ancré
             for c in [c for c in self.contres if c[0] <= t]:
                 self.contres.remove(c)
                 _, s, camp, chance, i = c
@@ -1104,7 +1104,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
                 if d < self.engage and vise > 0:
                     n = min(vise, canaux, self.stocks["antimissiles"] - self.reserve_contre)
                     self._lancer_contres(s, "nous", n, min(850, 380 + aise * 350 // ECHELLE) * self._part("tir") // ECHELLE * (ECHELLE - self.gene()) // ECHELLE * self.pointage // ECHELLE, self.nous)
-                    if hasattr(self.contres, "intercepter"):
+                    if hasattr(self.contres, "lancer"):
                         self._stocks_reels()  # le lanceur du registre a déjà débité
                     else:
                         self._debiter_munitions("antimissiles", n)
