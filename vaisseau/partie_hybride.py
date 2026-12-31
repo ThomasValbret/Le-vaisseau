@@ -687,6 +687,8 @@ class PartieHybride:
             raise ValueError("Cet appareil n'est pas au registre.")
         if d.get("statut") in ("perdu", "abandonné", "détruit"):
             raise ValueError("Un drone perdu ne se répare pas.")
+        if d.get("statut") != "bord":
+            raise ValueError("Ce drone doit d'abord être récupéré à bord.")
         if self.c.mission:
             raise ValueError("L'entretien des drones se fait à quai.")
         besoin = 1 + sum(int(n) for n in (d.get("coups") or {}).values())
