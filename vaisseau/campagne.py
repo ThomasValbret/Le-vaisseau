@@ -546,6 +546,10 @@ def _suite_rencontre(c, combat, adversaire, lui, lire, ecrire):
     if isinstance(adversaire, dict) and not adversaire["connu"] and combat.fin != "perdu":
         _nommer(c, combat, adversaire)
     if combat.fin == "perdu" and pilleur(c, lui):  # une patrouille ne prend rien, un vaisseau de course vit de ses prises
+        # La section historique exige des personnes embarquées à affecter.
+        # Le bilan est déjà appliqué. Un amarrage éventuel relève du monde.
+        if not any(c._encore_la(nom) for nom in c.equipage):
+            return
         ecrire(f"Le {_nom(combat)} revient, et s'amarre.")
         _livrer_abordage(c, "prendre", 0, lire, ecrire)
 
