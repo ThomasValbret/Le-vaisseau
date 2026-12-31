@@ -795,6 +795,8 @@ class Combat3D(Bataille):
         s.chaleur=max(0.,s.chaleur+(self.chaleur-self._avant_chaleur)/10)
         self._stocks_reels()
         self._etat_drones()
+        if self.fin == "perdu" and self.peut_liberer_drones():
+            self._solder_drones()
         s.reconcilier();s.alimenter();self._relire()
         for _,texte in self.journal[self._vu_journal:]:s.noter(texte)
         self._vu_journal=len(self.journal)
@@ -1321,24 +1323,37 @@ class Combat3D(Bataille):
                     self._synchroniser_bord()
             if self._drones_amarres or not self.flotte or any(e.get("pause") for e in self.evenements_bord):break
 
+    def _drones_du_monde(self):
+        return getattr(self.carriere, "c", None) is not None and self.ancrage is not None
+
     def peut_liberer_drones(self):
         """Tous les drones sortis disposent d'une trajectoire mondiale."""
-        return (getattr(self.carriere, "c", None) is not None and self.ancrage is not None
-                and self.fin != "perdu" and all(self._groupe_de[id(p)].amarre or
-                    DM.ancre(self.carriere.drones_3d[self._ids_drones[id(p)]]) for p in self.flotte))
+        return self._drones_du_monde() and all(
+            self._groupe_de[id(p)].amarre or DM.ancre(self.carriere.drones_3d[self._ids_drones[id(p)]])
+            for p in self.flotte)
 
     def solder_drones(self):
         if hasattr(self.salves, "liberer"):
             self.salves.liberer()
+        self._solder_drones()
+
+    def _solder_drones(self):
         if getattr(self, "_drones_soldes", False):
             return
-        self._etat_drones()
+        monde = self._drones_du_monde()
+        # Le dernier pas de défaite a déjà mémorisé les appareils. Une reprise
+        # plus tardive conserve cette date et la dernière piste du porteur.
+        if not monde or self.fin != "perdu":
+            self._etat_drones()
         for p in self.flotte:
-            d=self.carriere.drones_3d[self._ids_drones[id(p)]]
-            if not self._groupe_de[id(p)].amarre and self.peut_liberer_drones() and DM.detacher(d):
+            d = self.carriere.drones_3d[self._ids_drones[id(p)]]
+            amarre = self._groupe_de[id(p)].amarre
+            if amarre and (monde or self.fin != "perdu"):
                 continue
-            if not self._groupe_de[id(p)].amarre or self.fin=="perdu":
-                d["statut"]="abandonné";self.sim.noter("Drone non récupéré : "+p.nom)
+            if not amarre and monde and DM.detacher(d):
+                continue
+            d["statut"] = "abandonné"
+            self.sim.noter("Drone non récupéré : " + p.nom)
         self._drones_soldes = True
 
     def vue_drones(self):
