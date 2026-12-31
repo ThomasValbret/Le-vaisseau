@@ -1342,6 +1342,7 @@ class Carriere:
         if manque:
             raise Interdit("Hors de portée de ce vaisseau : " + ", ".join(manque) + ".")
         self.choisie = json.loads(json.dumps(offres[numero - 1]))
+        EV.enregistrer_contrat(self, self.choisie)
         return self.choisie
 
     def renoncer(self):
@@ -1773,6 +1774,7 @@ class Carriere:
         # Les premières coques de #111 consommaient la série spatiale. En
         # reprendre le maximum évite de réutiliser même une coque déjà vendue.
         p.societe.setdefault("numero_coque_bord", p.societe.get("numero_spatial", 0))
+        EV.reprendre(p)
         p.vaisseau = Vaisseau.importer(d["vaisseau"])
         destinataire_ancien = "personne_id" not in p.capitaine
         for fiche in (p.capitaine, *(p.equipage[n] for n in sorted(p.equipage)),
