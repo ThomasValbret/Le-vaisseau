@@ -4,6 +4,7 @@ import unittest
 
 from chantier import demandes as DE
 from chantier import histoire as H
+from chantier import horloge as HOR
 from chantier import intendance as INT
 from chantier import quarts as Q
 from chantier import sante as SA
@@ -161,6 +162,23 @@ class ReservationsEnjeux(unittest.TestCase):
         self.assertEqual(c.societe["regles"][self.evenement], c.monde["mois"])
         self.assertIs(c.etape(), etape)
         self.assertEqual(c.drapeaux, drapeaux)
+
+    def test_quarts_nisolent_pas_une_decision_sans_titulaire_apte(self):
+        c = self.vol()
+        c.vie["quarts"]["voyage"] = None
+        etape = c.etape()
+        self.assertIsNotNone(etape)
+        instant = HOR.instant(c)
+        evenements = Q.avancer_secondes(c, 1)
+        self.assertTrue(any(e["type"] == "decision" and e["pause"] for e in evenements))
+        self.assertEqual(HOR.instant(c), instant)
+
+        corps = SA.corps(c, c.capitaine["nom"])
+        corps.update(oxygenation=201, o2_cellulaire=201)
+        evenements = Q.avancer_secondes(c, 1)
+        self.assertFalse(any(e["type"] == "decision" and e["pause"] for e in evenements))
+        self.assertEqual(HOR.instant(c), instant + 1)
+        self.assertIs(c.etape(), etape)
 
     def test_trajet_delegue_continue_ou_cesse_de_proteger_l_echeance(self):
         c = self.vol()

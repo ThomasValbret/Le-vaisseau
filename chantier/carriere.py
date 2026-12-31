@@ -60,7 +60,6 @@ from . import procedes as PCD
 from . import propulsions as PR
 from . import relations as R
 from . import renseignement as RE
-from . import sante as SA
 from . import savoir as S
 from . import tirs as TI
 from . import tirs_recus as TR
@@ -253,14 +252,7 @@ class Carriere:
         if (quarts and quarts.get("voyage") and B3.delegation_navigation(self)
                 and DT.en_vol(self) and B3.elan_restant(self) > 0):
             return evenement  # la route déléguée se poursuit sans nouvel ordre
-        nom = self.capitaine["nom"]
-        corps = SA.corps(self, nom)
-        # Le parcours historique par jours peut jouer sans quarts ni corps anatomique.
-        if quarts is not None and (nom not in quarts["gens"] or corps is None):
-            return None
-        if self._encore_la(nom) and (corps is None or SA.signes(self, nom)["etat"] != "inconscient"):
-            return evenement
-        return None
+        return evenement if COM.titulaire_peut_agir(self) else None
 
     def _un_jour(self):
         """Le temps passe pour le bord et, chaque mois, pour le monde."""

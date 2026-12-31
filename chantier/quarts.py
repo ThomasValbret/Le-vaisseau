@@ -1767,7 +1767,7 @@ def avancer_secondes(c, secondes, pas=1, *, physique=None, interrompre=lambda: F
     dépend des ordres et de la granularité du calcul spatial.
     """
     from . import bord3d as B3, horloge as H
-    if attendre_decision and physique is None and c.mission and c.etape():
+    if attendre_decision and physique is None and c.mission and c.etape() and COM.titulaire_peut_agir(c):
         return [_evenement("decision", "On attend votre décision.", pause=True)]
     if physique is None or not actif(c):
         activer(c)
@@ -1979,7 +1979,7 @@ def _arriver(c):
         from . import bord3d as B3
         B3.renouveler_air(c)
     r = [_evenement("journal", t) for _, t in c.journal[avant:]]
-    if c.mission and c.etape():
+    if c.mission and c.etape() and COM.titulaire_peut_agir(c):
         return r + [_evenement("decision", "On attend votre décision.", pause=True)]
     return r + ([] if c.mission else [_evenement("arrivee", f"Arrivée : {c.lieu}.", pause=True)])
 
@@ -1989,7 +1989,10 @@ def _sur_place(c):
     c.vie["solaire"].pop("passe")
     avant = len(c.journal)
     c._parvenir()
-    return [_evenement("journal", t) for _, t in c.journal[avant:]] + [_evenement("decision", "Nous y sommes. On attend votre décision.", pause=True)]
+    r = [_evenement("journal", t) for _, t in c.journal[avant:]]
+    if COM.titulaire_peut_agir(c):
+        r.append(_evenement("decision", "Nous y sommes. On attend votre décision.", pause=True))
+    return r
 
 
 def _jour(c):
@@ -2033,7 +2036,7 @@ def _jour(c):
             r.append(_evenement("blesse", f"{n} est blessé·e ou malade.", n, q["gens"].get(n), pause=True))
     if rappel:
         r.append(_evenement("alerte", rappel, pause=True))
-    if c.mission and c.etape():
+    if c.mission and c.etape() and COM.titulaire_peut_agir(c):
         r.append(_evenement("decision", "On attend votre décision.", pause=True))
     elif voyage and not c.mission:
         r.append(_evenement("arrivee", f"Arrivée : {c.lieu}.", pause=True))

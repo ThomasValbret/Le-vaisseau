@@ -17,6 +17,7 @@ from . import personnes as PE
 from . import presence as PC
 from . import psyche as PSY
 from . import relations as R
+from . import sante as SA
 from . import service as SE
 from . import vie as V
 from . import vivres as VI
@@ -29,6 +30,24 @@ except ImportError:
 
 SANS_OFFICIER = "intendance"   # le mess obéit directement au capitaine
 PAR_OFFICIER = 10              # personnes à bord qu'il faut pour chaque officier
+
+
+def titulaire_peut_agir(c):
+    """Le titulaire actuel est à bord et apte à prendre une décision.
+
+    Les droits d'accès, la position au poste et les délégations se vérifient
+    séparément. La carrière historique par jours peut ne pas avoir de corps.
+    """
+    nom = c.capitaine["nom"]
+    if nom in c.perso["absents"]:
+        return False
+    corps = SA.corps(c, nom)
+    quarts = c.vie.get("quarts")
+    if quarts is not None and (nom not in quarts["gens"] or corps is None):
+        return False
+    if corps is None:
+        return True
+    return not corps.get("hors_bord") and SA.signes(c, nom)["etat"] not in ("deces", "inconscient")
 
 
 # --- Le grade, et ce qu'il permet ---------------------------------------------------------------

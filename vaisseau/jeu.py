@@ -27,6 +27,7 @@ from chantier import carte as CA
 from chantier import tirs as TI
 from chantier import tirs_recus as TR
 from chantier import approches as AP
+from chantier import commandement as COM
 from chantier import contenu as C
 from chantier import detours as DT
 from chantier import dossiers as D
@@ -46,7 +47,6 @@ from chantier import navigation as NAV
 from chantier import objets_bord as OB
 from chantier import propulsions as PR
 from chantier import renseignement as RE
-from chantier import sante as SANTE
 from chantier import interventions as IV
 from chantier import quarts as Q
 from chantier import travaux as T
@@ -232,10 +232,7 @@ class Jeu:
 
     @property
     def commandement_disponible(self):
-        nom = self.c.capitaine["nom"]
-        if nom not in self.c.vie["quarts"]["gens"] or not self.c._encore_la(nom):
-            return False
-        return SANTE.corps(self.c, nom) is not None and SANTE.signes(self.c, nom)["etat"] != "inconscient"
+        return COM.titulaire_peut_agir(self.c)
 
     def vue_medicale(self):
         """Projection du reçu courant pour le titulaire en mesure de le consulter."""
@@ -288,9 +285,7 @@ class Jeu:
                              and (self.c.jour >= q["rencontre"][1] or not q["voyage"]))))
 
         pas = 1 if secondes <= 1800 else 10 if secondes <= 7200 else Q.PAS_MAX
-        self.evenements = Q.avancer_secondes(
-            self.c, secondes, pas, interrompre=rencontre_due,
-            attendre_decision=self.commandement_disponible)
+        self.evenements = Q.avancer_secondes(self.c, secondes, pas, interrompre=rencontre_due)
         self.evenements += ondes.nouvelles(self.c, avant)
         q = self.c.vie["quarts"]
         if not rencontre_due():
