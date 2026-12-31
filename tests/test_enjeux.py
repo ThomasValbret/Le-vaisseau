@@ -85,17 +85,15 @@ class Enjeux(unittest.TestCase):
         E.resoudre(c.societe, c.monde, e["id"], "negocier", True)
         self.assertLess(c.monde["hostilite"]["Mars|ONU"], 80)
 
-    def test_personne_n_attend_pour_toujours(self):
+    def test_ancienne_reservation_ne_reporte_pas_l_echeance(self):
         c = Carriere(7)
         s, m = c.societe, c.monde
         id_, a = next(iter(s["enjeux"]["attendues"].items()))
         a["limite"] = m["mois"] - 1
         s["enjeux"]["pris"] = id_
         J.avancer(s, m)
-        self.assertIn(id_, s["enjeux"]["attendues"], "le vaisseau est en route : on l'attend encore")
-        s["enjeux"]["pris"] = None
-        J.avancer(s, m)
         self.assertNotIn(id_, s["enjeux"]["attendues"])
+        self.assertEqual(s["regles"][id_], m["mois"])
 
     def test_chaque_sorte_de_mission_a_une_cause_possible(self):
         utiles = {k for l in DE.TYPES.values() for k, _ in l}
@@ -120,34 +118,63 @@ class Enjeux(unittest.TestCase):
         self.assertTrue(any("ce qu'on avait promis" in t or "sans vous" in t for _, t in c.journal))
 
 
-class ReservationsEnjeux(unittest.TestCase):
-    evenement = "colere|Ceinture"
+class EcheancesEnjeux(unittest.TestCase):
+    evenement = "pirates|o51"
 
-    def preparer_echeance(self, c):
-        c.mission["contenu"]["evenement"] = self.evenement
+    def preparer_echeance(self, c, evenement=None):
+        evenement = evenement or self.evenement
         c.jour = H.MOIS
         if "quarts" in c.vie:
             # Reconstituer la frontière de minuit sans rejouer le mois de santé.
             c.vie["quarts"]["minute"] = 0
             for nom in (c.capitaine["nom"], *c.equipage):
                 SA.corps(c, nom)["minute"] = INT.minute(c) + INT.JOUR - 1
-        c.societe["enjeux"]["attendues"][self.evenement]["limite"] = c.monde["mois"]
+        c.societe["enjeux"]["attendues"][evenement]["limite"] = c.monde["mois"]
+
+    def constater_echeance(self, c, evenement=None):
+        evenement = evenement or self.evenement
+        mois = c.monde["mois"]
+        c._un_jour()
+        self.assertEqual(c.monde["mois"], mois + 1)
+        self.assertEqual(c.societe["regles"][evenement], mois + 1)
+        self.assertNotIn(evenement, c.societe["enjeux"]["attendues"])
+        self.assertNotIn(evenement, {e["id"] for e in E.en_cours(c.societe, c.monde)})
+
+    def offre(self, c):
+        return next(i for i, m in enumerate(c.offres(), 1) if m.get("evenement") == self.evenement)
 
     def vol(self):
         partie = PartieHybride.nouvelle()
+        partie.c.accepter(self.offre(partie.c))
         partie.partir()
         return partie.c
+
+    def test_echeance_mission_offerte_ou_acceptee_au_port(self):
+        for acceptee in (False, True):
+            with self.subTest(acceptee=acceptee):
+                c = PartieHybride.nouvelle().c
+                numero = self.offre(c)
+                if acceptee:
+                    c.accepter(numero)
+                contrat = c.choisie
+                self.preparer_echeance(c)
+                self.constater_echeance(c)
+                self.assertIsNone(c.mission)
+                self.assertIs(c.choisie, contrat)
+                self.assertNotIn(self.evenement, {m.get("evenement") for m in c.offres()})
 
     def test_decision_pendante_avec_titulaire_apte(self):
         c = self.vol()
         c.vie["quarts"]["voyage"] = None
-        self.assertIsNotNone(c.etape())
+        etape, drapeaux = c.etape(), list(c.drapeaux)
+        self.assertIsNotNone(etape)
+        self.assertNotEqual(SA.signes(c, c.capitaine["nom"])["etat"], "inconscient")
         self.preparer_echeance(c)
-        c._un_jour()
-        self.assertEqual(c.societe["enjeux"]["pris"], self.evenement)
-        self.assertIn(self.evenement, c.societe["enjeux"]["attendues"])
+        self.constater_echeance(c)
+        self.assertIs(c.etape(), etape)
+        self.assertEqual(c.drapeaux, drapeaux)
 
-    def test_inconscience_et_reprise_liberent_la_reservation_sans_trancher(self):
+    def test_inconscience_et_reprise_ne_retennent_pas_l_echeance(self):
         c = self.vol()
         c.vie["quarts"]["voyage"] = None
         self.preparer_echeance(c)
@@ -156,10 +183,8 @@ class ReservationsEnjeux(unittest.TestCase):
         c = Carriere.importer(json.loads(json.dumps(c.exporter())))
         self.assertEqual(SA.signes(c, nom)["etat"], "inconscient")
         etape, drapeaux = c.etape(), list(c.drapeaux)
-        c._un_jour()
+        self.constater_echeance(c)
         self.assertEqual(SA.signes(c, nom)["etat"], "inconscient")
-        self.assertIsNone(c.societe["enjeux"]["pris"])
-        self.assertEqual(c.societe["regles"][self.evenement], c.monde["mois"])
         self.assertIs(c.etape(), etape)
         self.assertEqual(c.drapeaux, drapeaux)
 
@@ -180,7 +205,7 @@ class ReservationsEnjeux(unittest.TestCase):
         self.assertEqual(HOR.instant(c), instant + 1)
         self.assertIs(c.etape(), etape)
 
-    def test_trajet_delegue_continue_ou_cesse_de_proteger_l_echeance(self):
+    def test_echeance_en_vol_avec_ou_sans_delegation_apres_deces(self):
         c = self.vol()
         Q.avancer_secondes(c, 1)
         self.preparer_echeance(c)
@@ -193,21 +218,24 @@ class ReservationsEnjeux(unittest.TestCase):
         self.assertIn("arrivee", c.vie["solaire"])
         sans_delegation = Carriere.importer(json.loads(json.dumps(c.exporter())))
         sans_delegation.vie.setdefault("navigation", {})["delegation"] = None
-        for carriere, prise in ((c, self.evenement), (sans_delegation, None)):
-            with self.subTest(delegation=prise is not None):
-                self.assertTrue(carriere.vie["quarts"]["voyage"])
-                carriere._un_jour()
-                self.assertEqual(carriere.societe["enjeux"]["pris"], prise)
-                self.assertEqual(self.evenement in carriere.societe["regles"], prise is None)
+        for carriere in (c, sans_delegation):
+            with self.subTest(delegation=carriere is c):
+                voyage = carriere.vie["quarts"]["voyage"]
+                self.assertTrue(voyage)
+                self.constater_echeance(carriere)
+                self.assertIs(carriere.vie["quarts"]["voyage"], voyage)
+                self.assertEqual(carriere.mission["contenu"]["evenement"], self.evenement)
+                self.assertIsNone(E.resoudre(carriere.societe, carriere.monde, self.evenement, "proteger", True))
 
     def test_parcours_historique_par_jours(self):
         c = Carriere("parole")
         c.partir()
         self.assertIsNotNone(c.mission)
         self.assertNotIn("quarts", c.vie)
-        self.preparer_echeance(c)
-        c._un_jour()
-        self.assertEqual(c.societe["enjeux"]["pris"], self.evenement)
+        evenement = "colere|Ceinture"
+        c.mission["contenu"]["evenement"] = evenement
+        self.preparer_echeance(c, evenement)
+        self.constater_echeance(c, evenement)
 
 
 if __name__ == "__main__":
