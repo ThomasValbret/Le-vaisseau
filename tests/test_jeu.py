@@ -163,6 +163,22 @@ class Combats(unittest.TestCase):
         self.assertEqual(H.instant(j.c), t + 2)
         self.assertEqual(nombre, sum("Combat contre un " in texte for _, texte in j.c.journal))
 
+    def test_le_pas_partiel_de_combat_annonce_sa_duree_reelle(self):
+        from chantier.horloge import instant
+
+        j = Jeu()
+        self.assertIsNone(j.agir({"type": "ligne", "ligne": "partir"})["refus"])
+        j._lancer(lambda lire, ecrire: campagne.rencontrer(j.c, "chasseur", lire, ecrire))
+        avant = instant(j.c)
+        e = j.avancer_secondes(121)
+        self.assertIsNone(e["refus"])
+        self.assertEqual(e["avance"], {"demandees": 121, "jouees": 120, "restantes": 1})
+        self.assertEqual(instant(j.c), avant + 120)
+        e = j.agir({"type": "bataille", "action": "avancer", "n": 1})
+        self.assertIsNone(e["refus"])
+        self.assertEqual(e["avance"], {"demandees": 1, "jouees": 1, "restantes": 0})
+        self.assertEqual(instant(j.c), avant + 121)
+
     def test_un_calcul_avec_drones_dehors_n_est_pas_restituable(self):
         from types import SimpleNamespace
         j = object.__new__(Jeu)
@@ -229,7 +245,7 @@ class Combats(unittest.TestCase):
         j = Jeu()
         self.assertIsNone(j.agir({"type": "ligne", "ligne": "partir"})["refus"])
         j._lancer(lambda lire, ecrire: campagne.rencontrer(j.c, "chasseur", lire, ecrire))
-        self.assertTrue(pilleur(j.c, j.b.lui))
+        self.assertTrue(pilleur(j.c, j.b._a.gabarit))
         effectif = set(j.c.equipage)
         self.assertTrue(effectif)
         avant = instant(j.c)

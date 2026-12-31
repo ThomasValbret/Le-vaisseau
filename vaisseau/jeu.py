@@ -166,12 +166,19 @@ class Jeu:
     def agir(self, d):
         """Une demande de la page ; renvoie l'état. Une demande refusée ne change rien."""
         self.evenements, refus = [], None
+        duree_demandee = None
         try:
             actions = {"temps": self._temps, "ligne": self._ligne, "homme": self._homme, "bataille": self._bataille, "sauver": self._sauver, "armement": self._armement, "atelier": self._atelier, "missile": self._missile, "carte": self._carte, "alentours": self._alentours, "depasser": self._depasser, "partie": self._partie, "quai": self._quai, "camera": self._camera, "radio": self._radio, "commander": self._commander}
             if not isinstance(d, dict) or d.get("type") not in actions:
                 raise Interdit("Demande inconnue.")
             if self.accueil and d.get("type") != "partie":
                 raise Interdit("Choisissez d'abord une partie.")
+            if d["type"] == "temps" or (d["type"] == "bataille" and d.get("action") == "avancer"):
+                duree = d.get("secondes", d.get("n")) if d["type"] == "temps" else d.get("n")
+                if type(duree) is int and duree > 0:
+                    minutes = d["type"] == "temps" and "secondes" not in d
+                    instant_avant = H.instant(self.c)
+                    duree_demandee = duree * 60 if minutes else duree
             if not self.commandement_disponible and not self._sans_commandement(d):
                 raise Interdit("Le commandement est indisponible. Aucun ordre du capitaine ne peut être donné.")
             actions[d["type"]](d)
@@ -179,7 +186,12 @@ class Jeu:
             refus = str(e)
         except (KeyError, TypeError, ValueError, AttributeError):
             refus = "Demande illisible."
-        return self.etat(d.get("plan") if isinstance(d, dict) else None, refus)
+        resultat = self.etat(d.get("plan") if isinstance(d, dict) else None, refus)
+        if duree_demandee is not None:
+            jouees = H.instant(self.c) - instant_avant
+            resultat["avance"] = {"demandees": duree_demandee, "jouees": jouees,
+                                  "restantes": max(0, duree_demandee - jouees)}
+        return resultat
 
     def _au_calme(self):
         if self.fil:
