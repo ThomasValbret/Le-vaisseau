@@ -87,10 +87,12 @@ class SalveRegistre(Salve):
             return RS.Projection(self.mobile.repere, lambda: etat)
         return None
 
-    def doser_sur_piste(self):
-        visee = self.visee(H.instant_du_pas(self.mobile.c))
+    def doser_sur_piste(self, delai=DELAI):
+        t = H.instant_du_pas(self.mobile.c)
+        visee = self.visee(t)
         if visee is not None:
             self.doser(visee, 0.)
+            self.minuterie(t, tenue=True, cible=visee, delai=delai)
 
     def voler_sans_piste(self):
         """Une poussée programmée part sur l'orientation déjà acquise."""
@@ -116,12 +118,13 @@ def avancer(c, fiche, fin, avant_cible):
     s = SalveRegistre(c, r, fiche, {})
     avant = tuple(fiche["p"])
     acquis = CH.chercher(c, fiche, s, avant_cible)
-    visee = s.visee(fin)
+    visee = s.visee(fiche['instant'])
     if visee is not None:
         avant_visee = s.distance(visee)
         s.voler(visee)
         # Le demi-tour découle du passage estimé par le programme, sans
         # consultation de la cible physique ni renouvellement de sa piste.
+        visee = s.visee(fin)
         dx, dy, vx, vy = s.vers(visee)
         d = s.distance(visee)
         if (d > avant_visee and dx * vx + dy * vy > 0 and not s.allumee()

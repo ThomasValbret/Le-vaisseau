@@ -583,7 +583,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         s.adv, s.sciemment = self._a, self._sciemment(self._a)
         s = self._inscrire_salve(s, self.nous)
         if hasattr(s, "fiche"):
-            s.doser_sur_piste()
+            s.doser_sur_piste(self.conduite_ia['delai'])
         else:
             s.doser(self._cible_de_salve(s), self.acc_lui)
         self._noter(f"Salve {s.id} : {nb} missile{'s' if nb > 1 else ''}, {REGIMES[regime]['nom']}" + (f", vers {self._avec('le', self._a)}." if self.plusieurs else "."))
@@ -629,7 +629,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         s.allumer(regime)
         with self._sur(s.adv or self._a):
             if hasattr(s, "fiche"):
-                s.doser_sur_piste()
+                s.doser_sur_piste(self.conduite_ia['delai'])
             else:
                 s.doser(self._cible_de_salve(s), self.acc_lui)
 
@@ -1481,7 +1481,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
             self._choisir_but(s)
         s = self._inscrire_salve(s, self.eux)
         if hasattr(s, "fiche"):
-            s.doser_sur_piste()
+            s.doser_sur_piste(self.conduite_ia['delai'])
         else:
             s.doser(self._pour(s), acc)
         self._voir_tirer(moi, s)
