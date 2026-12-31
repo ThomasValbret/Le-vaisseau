@@ -146,7 +146,6 @@ POLITIQUES = {p.id: p for texte, privee in ((LOIS, False), (MESURES, True)) for 
 # Certaines politiques attendent une découverte.
 TECHNIQUES = {"planification": "planification_ia", "notation": "credit_social", "prevision": "previsions_sociales", "naissances": "ectogenese", "memoire": "memoire_assistee"}
 ENTREPRISES = ("corporation", "banque", "media", "laboratoire")
-AU_PLUS = 9
 
 
 def palier(id_):
@@ -236,9 +235,13 @@ def decider(s, m, r):
         if not (gouverne(s, o) or x.genre in ENTREPRISES) or r.random() > (0.05 if o in s["pouvoir"].values() else 0.016):
             continue
         peuple = _domaine(s, o)
-        usees = [(note(s, o, p, peuple), p) for p in e["politiques"] if not any(POLITIQUES[q].requis == p for q in e["politiques"])]
-        if usees and (min(usees)[0] < -22 or len(e["politiques"]) >= AU_PLUS):
-            p = POLITIQUES[min(usees)[1]]
+        requises = {POLITIQUES[p].requis for p in e["politiques"]}
+        soutien, politique = min(
+            ((note(s, o, p, peuple), p) for p in e["politiques"] if p not in requises),
+            default=(0, None),
+        )
+        if soutien < -22:
+            p = POLITIQUES[politique]
             e["politiques"].remove(p.id)
             if palier(p.id) > 1 and gouverne(s, o):
                 _annoncer(s, m, o, p, f"{A.verbe(s, o, 'revient', 'reviennent')} {OU[org(s, o).lieu]} sur une décision : {p.nom}, c'est fini", "abrogation")
