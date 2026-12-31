@@ -68,7 +68,8 @@ class Informations(unittest.TestCase):
         c=self.c;plan=Q.Plan(c);p=OB.vue(c,plan)["piles"][0];uid=p["id"];case=tuple(p["case"])
         from chantier import flotte as F
         coque = F.assurer_coque(c)
-        c.vie["rapports_bord"]={"intendance":{"coque":coque,"capitaine":c.capitaine["nom"],"date":H.instant(c),"auteur":"Pavel","mesures":{"coque":coque,"date":H.instant(c),"piles":[deepcopy(p)]}}}
+        c.vie["rapports_bord"]={"intendance":{"coque":coque,"capitaine":c.capitaine["nom"],"capitaine_id":c.capitaine["personne_id"],
+                                            "date":H.instant(c),"auteur":"Pavel","mesures":{"coque":coque,"date":H.instant(c),"piles":[deepcopy(p)]}}}
         CAM._memoriser_piles(c,plan,{"cases":[]})
         OB.etat(c)["piles"][:]=[p for p in OB.etat(c)["piles"] if p["id"]!=uid]
         for _ in range(2):CAM._memoriser_piles(c,plan,{"cases":[case]})

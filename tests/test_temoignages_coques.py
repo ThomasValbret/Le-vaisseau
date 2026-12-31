@@ -24,7 +24,7 @@ class IdentiteCoque(unittest.TestCase):
         TEM.verser_document(c, "vivres", "rations", "recomptage",
                              {"texte": "Ancien écart", "source": c.capitaine["nom"],
                               "canal": "recomptage", "ecart": 10},
-                             destinataire="personne:" + c.capitaine["nom"])
+                             destinataire=TEM.adresse_personnelle(c))
         modele = c.modele
         F.ranger(c, modele, Vaisseau.importer(c.vaisseau.exporter()), "bord")
         b = c.quais[0]["coque_bord"]
@@ -57,6 +57,11 @@ class IdentiteCoque(unittest.TestCase):
         r = {"capitaine": c.capitaine["nom"], "auteur": next(iter(c.equipage)),
              "date": HOR.instant(c), "canal": "de vive voix", "mesures": {}, "observations": []}
         c.vie["rapports_bord"] = {"machines": r}
+        sauve = c.exporter()
+        del sauve["capitaine"]["personne_id"]
+        c = Carriere.importer(sauve)
+        r = c.vie["rapports_bord"]["machines"]
+        self.assertNotIn("auteur_id", r)
         avant = deepcopy(c.vie)
         self.assertEqual(TEM.reperes_commandement(c), [])
         self.assertIn("coque non attribuée", str(TEM.archives(c, "machines", 1)))

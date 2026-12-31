@@ -361,8 +361,8 @@ def _nouvelle_reference_coque(c):
     Ce n'est ni son modèle ni le nom que l'équipage emporte avec lui.
     Les coques externes du monde restent sous leur fournisseur existant.
     """
-    from . import registre_spatial as RS
-    return RS.identifiant(c, "coque-bord-")
+    from . import identifiants as IDS
+    return IDS.allouer(c.societe, "coque-bord-", "numero_coque_bord")
 
 
 def assurer_coque(c):
@@ -380,8 +380,13 @@ def assurer_coque(c):
 def ranger(c, modele, v, propriete):
     """Un vaisseau nouvellement acquis attend à quai, ici."""
     assurer_coque(c)
+    from . import identifiants as IDS
+    v = v.copie()
+    for _, tuile in v.tuiles():
+        tuile.pop("composant_id", None)
+    IDS.assurer_composants(c, v)
     c.quais.append({"modele": modele, "lieu": c.lieu, "propriete": propriete, "installees": None,
-                    "coque_bord": _nouvelle_reference_coque(c), "vaisseau": v.exporter()})
+                    "coque_bord": _nouvelle_reference_coque(c), "vaisseau": v.exporter(avec_echeances=True)})
 
 
 def nom(modele):
@@ -425,6 +430,8 @@ def embarquer(c, modele):
     for cle in ("vues", "piles_vues", "capitaine_vues", "observations_bord", "rapports_bord", "mesures_bord", "inventaire_vu"):
         c.vie.pop(cle, None)
     c.vaisseau, c.modele, c.propriete = Vaisseau.importer(q["vaisseau"]), q["modele"], q["propriete"]
+    from . import identifiants as IDS
+    IDS.assurer_composants(c, c.vaisseau)
     c.vie["coque_bord"] = nouvelle_coque
     # Logiciels et formations suivent l'équipage ; pièces et circuits restent dans la coque.
     suivent = {k for k in c.bord.installees if TECHNOS[k].installation in ("logiciel", "equipage", "monde")}

@@ -1,13 +1,15 @@
 """Historique K0 : faits passés et documents effectivement reçus.
 
-Les systèmes métier restent seuls propriétaires des états vivants. Les noms
-sont les identités de carrière existantes (pas les titres ni les postes).
+Les systèmes métier restent seuls propriétaires des états vivants.
 Aucune lecture publique ne parcourt les faits privés. Pas d'horloge locale.
 """
 from copy import deepcopy
 from . import horloge as HOR
+from . import identifiants as IDS
 
 CLE = "historique_temoignages"
+DOCUMENTS_PRIVES = ("depeches", "confidences", "inspections", "occasions", "avis_second",
+                    "relations_rapportees", "vivres", "radio")
 
 
 def _ecrire(c):
@@ -27,6 +29,92 @@ def fait(c, fournisseur, reference, nature, donnees):
     r = {"fournisseur": fournisseur, "reference": reference, "nature": nature,
          "date": HOR.instant_du_pas(c), "donnees": deepcopy(donnees)}
     _ecrire(c)["faits"].append(r)
+
+
+def observer(c, observateur, sujet, aspect, *, libelle, signal, perception,
+             interpretation, certitude, fondement, perime_a=None):
+    """Un fournisseur atteste un signal accessible à une personne précise.
+
+    Le signal, ce qui en a été perçu et l'affirmation retenue peuvent diverger.
+    Le fournisseur règle accès, compétence et durée de validité.
+    """
+    date = HOR.instant_du_pas(c)
+    if not observateur or not sujet or not aspect or not fondement or not 0 <= certitude <= 1:
+        raise ValueError("Observation sans identité, fondement ou certitude valide.")
+    if perime_a is not None and perime_a <= date:
+        raise ValueError("La fin de validité doit suivre l'observation.")
+    observations = _ecrire(c).setdefault("observations", [])
+    observations.append(deepcopy({"observateur": observateur, "sujet": sujet, "aspect": aspect, "date": date,
+                                  "libelle": libelle, "signal": signal, "perception": perception,
+                                  "interpretation": interpretation, "certitude": certitude,
+                                  "fondement": fondement, "perime_a": perime_a}))
+    return len(observations)
+
+
+def _piece(c, collection, reference):
+    pieces = _lire(c).get(collection, ())
+    if not 1 <= reference <= len(pieces):
+        raise ValueError("Référence de connaissance inconnue.")
+    return pieces[reference - 1]
+
+
+def decider_transmission(c, observation, auteur, destinataire, *, source, canal):
+    """Décision de partager une observation personnelle, sans émission."""
+    doc = _piece(c, "observations", observation)
+    if doc["observateur"] != auteur or not destinataire or not source or not canal:
+        raise ValueError("Transmission sans auteur habilité, destinataire ou canal.")
+    transmissions = _ecrire(c).setdefault("transmissions", [])
+    transmissions.append({"observation": observation, "auteur": auteur, "destinataire": destinataire,
+                           "source": source, "canal": canal, "decision": HOR.instant_du_pas(c)})
+    return len(transmissions)
+
+
+def emettre(c, reference, delai):
+    """Le canal atteste le départ et son délai minimal, en secondes mondiales."""
+    t = _piece(c, "transmissions", reference)
+    date = HOR.instant_du_pas(c)
+    if type(delai) is not int or delai < 0 or "emission" in t or date < t["decision"]:
+        raise ValueError("Émission ou délai invalide.")
+    t.update(emission=date, arrivee_possible=date + delai)
+
+
+def clore_transmission(c, reference, *, recue):
+    """Le fournisseur atteste la livraison ou la perte. Rejouer est sans effet."""
+    t = _piece(c, "transmissions", reference)
+    if "reception" in t or "perte" in t:
+        return False
+    date = HOR.instant_du_pas(c)
+    if "emission" not in t or date < t["emission"] or recue and date < t["arrivee_possible"]:
+        raise ValueError("Cette transmission ne peut pas être close maintenant.")
+    t["reception" if recue else "perte"] = date
+    return True
+
+
+def vue_connaissances(c):
+    """Affirmations visibles du capitaine, enrichies par les seules pièces accessibles."""
+    capitaine = IDS.personne(c)
+    if capitaine is None:
+        return []
+    date = HOR.instant_du_pas(c)
+    donnees = _lire(c)
+    observations = donnees.get("observations", ())
+    visibles = [(o, {"statut": "vu"}) for o in observations if o["observateur"] == capitaine]
+    for t in donnees.get("transmissions", ()):
+        if t["destinataire"] == capitaine and "reception" in t:
+            visibles.append((observations[t["observation"] - 1],
+                             {"statut": "rapporté", **{k: t[k] for k in ("source", "canal", "emission", "reception")}}))
+    comparables = {}
+    for o, _ in visibles:
+        cle = o["sujet"], o["aspect"], o["date"]
+        comparables.setdefault(cle, []).append(o["interpretation"])
+    resultats = []
+    for o, vue in visibles:
+        cle = o["sujet"], o["aspect"], o["date"]
+        vue.update({k: o[k] for k in ("libelle", "aspect", "date", "interpretation", "certitude", "fondement")})
+        vue["périmé"] = o["perime_a"] is not None and date >= o["perime_a"]
+        vue["contredit"] = any(o["interpretation"] != autre for autre in comparables[cle])
+        resultats.append(vue)
+    return deepcopy(resultats)
 
 
 def reprendre_faute(c, f):
@@ -54,6 +142,45 @@ def _versions(c, service):
         return archives[service]
     ancien = c.vie.get("rapports_bord", {}).get(service)
     return [ancien] if ancien else []
+
+
+def adresse_personnelle(c, nom=None):
+    identifiant = IDS.personne(c, nom)
+    if identifiant is None:
+        raise ValueError("Cette personne n'a pas d'identité attestée.")
+    return "personne:" + identifiant
+
+
+def destine_au_capitaine(c, rapport):
+    identifiant = IDS.personne(c)
+    return identifiant is not None and rapport.get("capitaine_id") == identifiant
+
+
+def reprendre_destinataire(c):
+    """Reprise de l'ancien mode à noms uniques, pour le capitaine sauvegardé.
+
+    Ni les anciens auteurs ni les personnes absentes ne sont déduits d'un
+    homonyme. Si le nom est ambigu, le document reste archivé sans accès.
+    """
+    nom = c.capitaine["nom"]
+    if nom in c.equipage or nom in c.perso["absents"] or any(a["nom"] == nom for a in c.anciens):
+        return
+    interne = _lire(c)
+    rapports = list(c.vie.get("rapports_bord", {}).values())
+    for service in interne.get("rapports", {}).values():
+        rapports.extend(service)
+    for archive in c.vie.get("archives_rapports_bord", ()):
+        rapports.extend(archive.get("rapports", {}).values())
+    for rapport in (*rapports, *c.vie.get("journal_recu", ())):
+        if rapport.get("capitaine") == nom:
+            rapport.setdefault("capitaine_id", IDS.personne(c))
+    for doc in interne.get("documents", ()):
+        if doc.get("destinataire") == "personne:" + nom:
+            doc["destinataire"] = adresse_personnelle(c)
+    for fiche in c.equipage.values():
+        for entree in fiche.get("decouvert", ()):
+            if entree.get("destinataire") == nom:
+                entree.setdefault("destinataire_id", IDS.personne(c))
 
 
 def _coque_connue(c):
@@ -98,14 +225,16 @@ def recevoir_rapport(c, service, rapport):
     observation privée, un ordre émis ou un rapport préparé ne suffisent pas.
     Le cache historique de l'ancien format est conservé sans le réécrire.
     """
-    if rapport["capitaine"] != c.capitaine["nom"]:
+    if rapport["capitaine"] != c.capitaine["nom"] or (
+            "capitaine_id" in rapport and not destine_au_capitaine(c, rapport)):
         raise ValueError("Le rapport n'est pas destiné au capitaine actuel.")
     if rapport["date"] != HOR.instant_du_pas(c):
         raise ValueError("La réception doit être datée par l'horloge commune.")
     origine = _origine_bord(c)
     if rapport.get("coque") not in (None, origine["coque"]):
         raise ValueError("Ce rapport ne concerne pas la coque occupée.")
-    r = {**rapport, **origine}
+    r = {**rapport, **origine, "capitaine_id": IDS.personne(c),
+         "auteur_id": IDS.personne(c, rapport["auteur"])}
     archives = _ecrire(c)["rapports"]
     if service not in archives:
         archives[service] = deepcopy(_versions(c, service))
@@ -119,14 +248,12 @@ def rapports_recus(c, service):
     Ne révèle pas l'existence des documents d'un prédécesseur. Une ancienne
     sauvegarde ne gagne pas de savoir à la lecture. Les résultats sont copiés.
     """
-    nom = c.capitaine["nom"]
-    return deepcopy([r for r in _versions(c, service) if r["capitaine"] == nom])
+    return deepcopy([r for r in _versions(c, service) if destine_au_capitaine(c, r)])
 
 
 def notices_recues(c, limite=None):
     """Lire le journal reçu existant sans jamais consulter le journal réel."""
-    nom = c.capitaine["nom"]
-    r = [x for x in c.vie.get("journal_recu", ()) if x["capitaine"] == nom]
+    r = [x for x in c.vie.get("journal_recu", ()) if destine_au_capitaine(c, x)]
     return deepcopy(r if limite is None else r[-limite:] if limite > 0 else [])
 
 
@@ -136,7 +263,7 @@ def archives(c, service, numero=None):
     Un numéro désigne une version parmi les seuls documents du capitaine.
     Les observations et mesures sont des traces rapportées, pas des diagnostics.
     """
-    if service in ("depeches", "confidences", "inspections", "occasions", "avis_second", "relations_rapportees", "vivres"):
+    if service in DOCUMENTS_PRIVES:
         return lire_documents_prives(c, service, numero)
     if service == "journal":
         r = notices_recues(c)
@@ -206,11 +333,11 @@ def recevoir_document_prive(c, fournisseur, reference, nature, texte, source, ca
     """
     verser_document(c, fournisseur, reference, nature,
                     {"texte": str(texte), "source": source, "canal": canal},
-                    destinataire="personne:" + c.capitaine["nom"])
+                    destinataire=adresse_personnelle(c))
 
 
 def documents_prives(c, fournisseur):
-    return documents(c, fournisseur, "personne:" + c.capitaine["nom"])
+    return documents(c, fournisseur, adresse_personnelle(c))
 
 
 def lire_documents_prives(c, fournisseur, numero=None):
@@ -230,7 +357,7 @@ def inspections_connues(c, nom):
     Ce sont des observations datées, pas des diagnostics actuels. Un autre
     membre du bord ne les reçoit que par le circuit des rapports existant.
     """
-    return documents(c, "inspections", "personne:" + nom)
+    return documents(c, "inspections", adresse_personnelle(c, nom))
 
 
 def inspections_du_bord(c, nom):
@@ -238,12 +365,31 @@ def inspections_du_bord(c, nom):
     return [d for d in inspections_connues(c, nom) if du_bord(c, d)]
 
 
-def constater_inspection(c, nom, case, type_, texte):
+def constater_inspection(c, nom, case, type_, texte, *, certitude=1):
     """Le fournisseur d'interventions atteste ici une inspection terminée."""
+    tuile = c.vaisseau.dessus(tuple(case))
+    composant = IDS.assurer_composant(c, tuile) if tuile and type_ == tuile["type"] else None
+    observation = None
+    if composant is not None:
+        observation = observer(c, IDS.personne(c, nom), composant, "inspection",
+                               libelle=f"{type_} en {tuple(case)}", signal="lecture sur place",
+                               perception=str(texte), interpretation=str(texte),
+                               certitude=certitude,
+                               fondement="inspection sur place")
     verser_document(c, "inspections", ",".join(map(str, case)), "constat",
                     {"case": list(case), "type": type_, "texte": str(texte),
+                     "composant_id": composant, "observation": observation,
                      "source": nom, "canal": "inspection sur place"},
-                    destinataire="personne:" + nom)
+                    destinataire=adresse_personnelle(c, nom))
+
+
+def exposer_connaissances(c):
+    lignes = []
+    for vue in vue_connaissances(c):
+        statuts = ", ".join([vue["statut"], *(s for s in ("périmé", "contredit") if vue[s])])
+        source = f" · {vue['source']} ({vue['canal']})" if vue["statut"] == "rapporté" else ""
+        lignes.append(f"{date_lisible(vue['date'])} · {statuts}{source} · {vue['libelle']} : {vue['interpretation']}")
+    return lignes or ["Aucune observation accessible."]
 
 
 def relever_faits_monde(c):
@@ -276,7 +422,7 @@ def confronter_rapports(c, service, a, b):
         raise ValueError("Choisissez deux rapports différents.")
     x, y = (_rapport_recu(c, service, n) for n in (a, b))
     lignes = [f"Rapport {n} · {d['auteur']} · reçu à {d['date']} s" for n, d in ((a, x), (b, y))]
-    if x["auteur"] == y["auteur"]:
+    if x.get("auteur_id") is not None and x["auteur_id"] == y.get("auteur_id"):
         lignes.append("Même auteur : deux versions, pas deux témoins indépendants.")
     details, divergences = _rapprocher_rapports(service, x, y)
     return [*lignes, *details,
@@ -344,9 +490,9 @@ def joindre_auteur(c, service, numero):
     from .vaisseau import Interdit
     if not du_bord(c, r):
         raise Interdit("Cette pièce ne concerne pas avec certitude la coque occupée.")
-    nom = r["auteur"]
-    if nom not in c.equipage:
-        raise Interdit("Cet auteur ne fait plus partie de l'équipage.")
+    nom = IDS.membre(c, r.get("auteur_id"))
+    if nom is None:
+        raise Interdit("L'identité de cet auteur n'est pas attestée dans l'équipage actuel.")
     return CAM.demander_rapport(c, service, nom)
 
 
@@ -358,6 +504,7 @@ CATEGORIES = {
     "inspections": "Mes inspections", "occasions": "Propositions traitées",
     "avis_second": "Avis du second", "relations_rapportees": "Relations signalées",
     "vivres": "Recomptages de vivres",
+    "radio": "Réponses radio",
 }
 PAR_PAGE = 12
 
@@ -386,12 +533,13 @@ def vue_consultation(c, service="machines", page=1, a=None, b=None):
         raise ValueError("Choisissez une page et des pièces existantes.")
     rapport = service in CAM.SERVICES_RAPPORTS
     if rapport:
+        recus = rapports_recus(c, service)
         docs = [{"id": i, "source": r["auteur"], "date": date_lisible(r["date"]),
                  "coque_courante": du_bord(c, r),
                  "resume": libelle_coque(r) + " — " + f"{len(r.get('observations', ()))} emplacement(s) observé(s) ; "
                            f"{len(r.get('inspections', ()))} constat(s) d'inspection"
                            + (" ; mesure jointe" if r.get("mesures") else "")}
-                for i, r in enumerate(rapports_recus(c, service), 1)]
+                for i, r in enumerate(recus, 1)]
     elif service == "renseignement":
         docs = [{"id": r["reference"], "source": r["donnees"]["source_lue"],
                  "date": date_lisible(r["date"]),
@@ -420,7 +568,7 @@ def vue_consultation(c, service="machines", page=1, a=None, b=None):
             "pieces": docs[(page - 1) * PAR_PAGE:page * PAR_PAGE],
             "a": a, "b": b, "contenu": contenu, "comparer": comparer,
             "joindre": bool(rapport and a is not None and ids[a]["coque_courante"]
-                            and ids[a]["source"] in c.equipage),
+                            and IDS.membre(c, recus[a - 1].get("auteur_id")) is not None),
             "institutionnel": service == "renseignement",
             "selection": ids.get(a)}
 
@@ -437,10 +585,9 @@ def reperes_commandement(c):
     """
     from . import cameras as CAM
     from . import renseignement as RE
-    nom = c.capitaine["nom"]
     resultats = []
     for service in CAM.SERVICES_RAPPORTS:
-        versions = [r for r in _versions(c, service) if r.get("capitaine") == nom]
+        versions = [r for r in _versions(c, service) if destine_au_capitaine(c, r)]
         courantes = [(i, r) for i, r in enumerate(versions, 1) if du_bord(c, r)]
         if not courantes:
             continue
@@ -485,8 +632,7 @@ def reperes_commandement(c):
 
     # Le dernier recomptage effectivement connu peut signaler un écart
     # passé. Ne pas consulter le stock réel, ni la liste privée des larcins.
-    recomptages = [d for d in docs if d["fournisseur"] == "vivres"
-                   and d["destinataire"] == "personne:" + nom]
+    recomptages = documents_prives(c, "vivres")
     courants = [(i, d) for i, d in enumerate(recomptages, 1) if du_bord(c, d)]
     if courants and courants[-1][1]["nature"] == "recomptage":
         numero, d = courants[-1]

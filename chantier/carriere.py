@@ -39,6 +39,7 @@ from . import evenements as EV
 from . import communications as CO
 from . import fautes as FA
 from . import flotte as F
+from . import identifiants as IDS
 from . import gravite as G
 from . import anciennes_places as ANC
 from . import histoire as H
@@ -110,6 +111,10 @@ class Carriere:
         self.perso = P.nouveau()              # absents, places à pourvoir, testament, coffre
         self.bord = S.nouveau(self.graine, self.equipage)  # l'arbre des technologies, vu du bord
         self.societe = SO.nouveau(self.monde, self.bord.monde)  # les organisations et ce qui circule entre elles
+        self.societe["numero_coque_bord"] = 0
+        for fiche in (self.capitaine, *self.equipage.values()):
+            IDS.assurer_personne(self, fiche)
+        IDS.assurer_composants(self, self.vaisseau)
         FA.etat(self)
         self.postes = dict(C.POSTES_DEPART)   # poste d'officier -> nom
         self.recrues = 0                      # engagées pendant cette escale
@@ -683,6 +688,9 @@ class Carriere:
                 F.restaurees(self, t)
             return
         ancienne = self._appliquer(self.vaisseau, t)
+        if t["action"] == "poser":
+            case = de_tuile(t)
+            IDS.assurer_composant(self, self.vaisseau.cases[case][C.TUILES[t["type"]]["couche"]])
         if self.bord and {t.get("type"), (ancienne or {}).get("type")} & set(PCD.MM.PROCEDES):   # un moteur plus gros, ou plus petit, ne vaut plus la même chose par pièce
             self._actualiser()
         if self.bord and getattr(self, "bord3d", None) is not None:
@@ -899,13 +907,27 @@ class Carriere:
 
     def embaucher(self, nom, fiche):
         """Une personne de plus à bord, du vivier ou d'une annonce."""
+        nom_civil = nom
+        pris = self._adresses_equipage()
+        numero = 2
+        while nom in pris:
+            nom = f"{nom_civil} ({numero})"
+            numero += 1
+        fiche = {**fiche, "nom_civil": nom_civil}
+        fiche.pop("personne_id", None)
+        IDS.assurer_personne(self, fiche)
         self.equipage[nom] = PE.de(self, nom, D.entree(fiche, self.jour))
         self.recrues += 1
         P.recrue(self, fiche["specialite"])
+        return nom
+
+    def _adresses_equipage(self):
+        return {self.capitaine["nom"], *self.equipage, *(a["nom"] for a in self.anciens),
+                *self.perso["absents"], *self.vie.get("adresses_quittees", ())}
 
     def _nom_libre(self, cle):
         n, total = H.tirage(self.graine, "nom", self.jour, cle), len(C.PRENOMS) * len(C.NOMS)
-        pris = {self.capitaine["nom"], *self.equipage, *(a["nom"] for a in self.anciens), *self.perso["absents"]}
+        pris = self._adresses_equipage()
         for i in range(total + len(pris) + 1):  # au-delà des noms connus, on numérote
             j = (n + i) % total
             nom = f"{C.PRENOMS[j % len(C.PRENOMS)]} {C.NOMS[j // len(C.PRENOMS)]}" + (f" {i // total + 1}" if i >= total else "")
@@ -960,6 +982,7 @@ class Carriere:
 
     def _quitter(self, nom):
         self.postes = {k: v for k, v in self.postes.items() if v != nom}
+        self.vie.setdefault("adresses_quittees", []).append(nom)
         del self.equipage[nom]
         perdues = self.bord.perdre(nom)
         if perdues:
@@ -1142,7 +1165,8 @@ class Carriere:
         ancien, nom = self.capitaine, nom or self.successeur()
         if nom and not self._encore_la(nom):
             nom = self.successeur()
-        self.anciens.append({"nom": ancien["nom"], "jour": self.jour, "cause": cause})
+        self.anciens.append({"nom": ancien["nom"], "personne_id": ancien["personne_id"],
+                             "jour": self.jour, "cause": cause})
         self.bord.perdre(ancien["nom"])
         self.dus.pop(ancien["nom"], None)
         if nom:
@@ -1155,6 +1179,7 @@ class Carriere:
         else:
             self.noter(f"{ancien['nom']} : {cause}. Plus personne ne peut prendre le commandement.")
             return [self.journal[-1][1]]
+        IDS.assurer_personne(self, fiche)
         self.capitaine = {**fiche, "nom": nom, "grade": C.OFFICIER}
         P.succession(self, ancien)
         for n, p in self.equipage.items():  # chacun regarde le nouveau capitaine selon ce qu'ils ont vécu ensemble
@@ -1686,7 +1711,17 @@ class Carriere:
         d = json.loads(json.dumps(d))
         for k in cls.CHAMPS:
             setattr(p, k, d[k])
+        # Les premières coques de #111 consommaient la série spatiale. En
+        # reprendre le maximum évite de réutiliser même une coque déjà vendue.
+        p.societe.setdefault("numero_coque_bord", p.societe.get("numero_spatial", 0))
         p.vaisseau = Vaisseau.importer(d["vaisseau"])
+        destinataire_ancien = "personne_id" not in p.capitaine
+        for fiche in (p.capitaine, *(p.equipage[n] for n in sorted(p.equipage)),
+                      *(p.perso["absents"][n]["fiche"] for n in sorted(p.perso["absents"]))):
+            IDS.assurer_personne(p, fiche)
+        IDS.assurer_composants(p, p.vaisseau)
+        if destinataire_ancien:
+            TEM.reprendre_destinataire(p)
         p.bord = S.importer(d["graine"], d["savoir"])
         SO.brancher(p.societe, p.bord.monde)
         if d.get("bord3d"):

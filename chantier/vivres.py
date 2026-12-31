@@ -331,7 +331,7 @@ def compter(c):
                         {"texte": texte, "source": c.capitaine["nom"],
                          "canal": "recomptage du stock", "compte_avant": compte_avant,
                          "quantite_comptee": reel(c), "ecart": ecart},
-                        destinataire="personne:" + c.capitaine["nom"])
+                        destinataire=TEM.adresse_personnelle(c))
     if pour:
         texte += f" {_noms(pour)} {'apprécie' if len(pour) == 1 else 'apprécient'} de vous voir au travail."
     if contre:

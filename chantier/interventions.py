@@ -92,11 +92,13 @@ def _avis(n):
     return "très bonnes" if n >= 80 else "bonnes" if n >= 60 else "moyennes" if n >= 40 else "faibles"
 
 
-def refus(c, nom, quoi, case):
+def refus(c, nom, quoi, case, *, composant=None):
     """Pourquoi on ne peut pas bidouiller ou inspecter ici, ou None."""
     t = c.vaisseau.cases.get(tuple(case), {}).get("equipement")
     if not t:
         return "Il n'y a pas de machine ici."
+    if composant is not None and t.get("composant_id") != composant:
+        return "La machine désignée par cet ordre a changé."
     if quoi == "inspecter":
         return None if PI.fiche(t["type"]).informatique else f"{C.TUILES[t['type']]['nom']} : aucun programme à inspecter."
     if _inspire(c, nom, tuple(case)):
@@ -121,9 +123,9 @@ def finir(c, nom, quoi, case):
     if not t or refus(c, nom, quoi, case):
         return f"{nom} renonce : la pièce a changé entre-temps."
     if quoi == "inspecter":
-        texte = _inspecter(c, nom, t)
+        texte, certitude = _inspecter(c, nom, t)
         from . import temoignages as TEM
-        TEM.constater_inspection(c, nom, case, t["type"], texte)
+        TEM.constater_inspection(c, nom, case, t["type"], texte, certitude=certitude)
         return texte
     if _inspire(c, nom, tuple(case)):
         return _sauver(c, nom, tuple(case), t)
@@ -217,15 +219,15 @@ def exposer(graine, tuiles, effets):
 def _inspecter(c, nom, t):
     copies, machine = [m for m in t.get("modifs", ()) if m.get("copie") and not m.get("sain")], C.TUILES[t["type"]]["nom"]
     if tirage(c.graine, "inspecte", nom, t["type"], c.jour) % 100 >= 30 + 70 * PE.aptitude(c, "informatique", nom):
-        return f"{machine} : {nom} n'a rien trouvé, mais n'en jurerait pas."
+        return f"{machine} : {nom} n'a rien trouvé, mais n'en jurerait pas.", 0.5
     trouvees = [m for m in copies if ouverte(c.graine, m)]
     for m in copies:
         m["sain"] = True
     if trouvees:
         texte = f"{machine} : {nom} a trouvé et fermé une porte, laissée par la copie achetée ici : {', '.join(sorted({m['copie'] for m in trouvees}))}."
         c.noter(texte)
-        return texte
-    return f"{machine} : {nom} a tout relu. Le programme est sain."
+        return texte, 1
+    return f"{machine} : {nom} a tout relu. Le programme est sain.", 1
 
 
 # --- Le génie à bord --------------------------------------------------------------------------------

@@ -72,7 +72,7 @@ class ReperesCommandement(unittest.TestCase):
             TEM.verser_document(c, "vivres", "rations", "recomptage",
                                  {"texte": f"Écart constaté : {ecart}.", "source": c.capitaine["nom"],
                                   "canal": "recomptage du stock", "ecart": ecart},
-                                 destinataire="personne:" + c.capitaine["nom"])
+                                 destinataire=TEM.adresse_personnelle(c))
         TEM.fait(c, "vivres", "inconnu", "larcin", {"acteur": "VOLEUR SECRET"})
         verser(20)
         p = TEM.reperes_commandement(c)[0]

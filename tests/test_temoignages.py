@@ -9,11 +9,12 @@ from chantier import temoignages as T, horloge as H
 def partie():
     return SimpleNamespace(jour=4, vie={"coque_bord": "coque-fixture", "quarts": {"minute": 12},
                                          "horloge": {"seconde": 3}},
-                           capitaine={"nom": "A"})
+                           capitaine={"nom": "A", "personne_id": "personne-1"},
+                           equipage={"B": {"personne_id": "personne-2"}})
 
 
 def rapport(c, feu=False):
-    return {"capitaine": c.capitaine["nom"], "auteur": "B",
+    return {"capitaine": c.capitaine["nom"], "capitaine_id": c.capitaine["personne_id"], "auteur": "B",
             "date": H.instant(c), "canal": "de vive voix",
             "observations": [{"case": [1, 2, 0], "date": H.instant(c),
                               "feu": feu, "degrade": feu}], "mesures": {}}
@@ -56,10 +57,11 @@ class Historique(unittest.TestCase):
         avant = deepcopy(self.c.vie)
         self.assertEqual(len(T.rapports_recus(self.c, "machines")), 1)
         self.assertEqual(self.c.vie, avant)
-        self.c.capitaine["nom"] = "B"
+        ancien = self.c.capitaine
+        self.c.capitaine = {"nom": "A", "personne_id": "personne-3"}
         self.assertEqual(T.rapports_recus(self.c, "machines"), [])
         self.recevoir(False)
-        self.c.capitaine["nom"] = "A"
+        self.c.capitaine = ancien
         self.assertTrue(T.rapports_recus(self.c, "machines")[0]["observations"][0]["feu"])
 
     def test_date_et_destinataire(self):
@@ -94,9 +96,9 @@ class Historique(unittest.TestCase):
 
     def test_journal_pages_et_destinataires(self):
         self.c.vie["journal_recu"] = [
-            {"capitaine": "A", "date": i, "source": "B", "canal": "radio", "texte": str(i)}
+            {"capitaine": "A", "capitaine_id": "personne-1", "date": i, "source": "B", "canal": "radio", "texte": str(i)}
             for i in range(450)]
-        self.c.vie["journal_recu"].append({"capitaine": "C", "date": 450,
+        self.c.vie["journal_recu"].append({"capitaine": "A", "capitaine_id": "personne-3", "date": 450,
                                            "source": "B", "canal": "radio", "texte": "SECRET"})
         self.assertEqual(len(T.notices_recues(self.c)), 450)
         self.assertIn("1 · 0 s", T.archives(self.c, "journal", 23)[0])

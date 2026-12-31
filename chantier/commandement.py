@@ -188,7 +188,7 @@ def engager(c, id_, poste=None, payer="influence"):
     c.relations[f] -= influence
     c.credits -= credits_
     c.vie.setdefault("engages", []).append(id_)
-    c.embaucher(nom, fiche)
+    nom = c.embaucher(nom, fiche)
     if poste:
         c.nommer(poste, nom)
     return nom

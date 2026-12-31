@@ -91,7 +91,7 @@ def transmettre_avis(c, second):
     TEM.verser_document(c, "relations_rapportees", "bord", "appreciation",
                         {"source": second, "canal": "entretien individuel", "texte": texte,
                          "paires": [list(p) for p in paires]},
-                        destinataire="personne:" + c.capitaine["nom"])
+                        destinataire=TEM.adresse_personnelle(c))
     return nombre
 
 

@@ -167,14 +167,13 @@ class Carte(unittest.TestCase):
         for a in CA.carte(self.c)["astres"]:
             self.assertEqual(a["gisements"], self.s["astres"][a["id"]]["annonce"])
 
-    def test_une_patrouille_ne_se_montre_que_de_pres_ou_a_ses_amis(self):
+    def test_une_patrouille_ne_se_montre_que_de_pres(self):
         n = self._navire(genre="patrouille")
         self.assertEqual(self._vus(), [])
         self.c.contacts[n["proprio"]] = 40
-        self.assertEqual(self._vus()[0]["vu"], "allié")
-        self.c.contacts[n["proprio"]] = 0
+        self.assertEqual(self._vus(), [])
         n["trace"], n["elans"] = [list(R.position(self.s, "Terre", H.MOIS_DE_DEPART))] * 3, [[0, 0, 0], [0, 0, 0]]
-        self.assertEqual(self._vus()[0]["vu"], "capteurs")
+        self.assertEqual((self._vus()[0]["vu"], self._vus()[0]["genre"]), ("capteurs", "inconnu"))
 
     def test_un_contrebandier_ment(self):
         n = self._navire(clandestin=True, annonce="Vénus")
@@ -183,7 +182,8 @@ class Carte(unittest.TestCase):
         self.assertNotIn("clandestin", vu)
         n["trace"], n["elans"] = [list(R.position(self.s, "Terre", H.MOIS_DE_DEPART))] * 3, [[0, 0, 0], [0, 0, 0]]
         vu = self._vus()[0]
-        self.assertEqual((vu["vers"], vu["douteux"], vu["vu"]), ("Ceinture", True, "capteurs"))
+        self.assertEqual((vu["vers"], vu["douteux"], vu["vu"]), ("Vénus", True, "capteurs"))
+        self.assertIn("écart au trajet annoncé", CA.ecran(self.c))
 
     def test_le_monde_reste_peuple_de_navires(self):
         self.assertGreater(len(N.en_route(self.s, H.MOIS_DE_DEPART)), 15)

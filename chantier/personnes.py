@@ -286,8 +286,10 @@ def decouvertes(c, fiche, destinataire=None):
     Une ancienne fiche sans destinataire conserve son statut historique ;
     on ne peut pas attribuer rétrospectivement ses entrées à une personne.
     """
-    nom = destinataire if destinataire is not None else c.capitaine["nom"]
-    return [d for d in fiche["decouvert"] if d.get("destinataire", nom) == nom]
+    from . import identifiants as IDS
+    identifiant = IDS.personne(c, destinataire)
+    return [d for d in fiche["decouvert"]
+            if "destinataire" not in d or (identifiant is not None and d.get("destinataire_id") == identifiant)]
 
 
 def _fiche_connue(c, fiche, destinataire=None):
@@ -306,11 +308,13 @@ def decouvrir(c, nom, sujet, par="vous", *, observation_officier=False):
         return None
     cle, texte = _phrase(connu, sujet)
     d = {"sujet": sujet, "cle": cle, "texte": texte, "par": par, "jour": c.jour}
+    from . import identifiants as IDS
     if observation_officier:
-        d.update(destinataire=par, origine="observation_officier")
+        d.update(destinataire=par, destinataire_id=IDS.personne(c, par), origine="observation_officier")
     elif prive:
         from . import temoignages as TEM
         d["destinataire"] = c.capitaine["nom"]
+        d["destinataire_id"] = IDS.personne(c)
         TEM.recevoir_document_prive(c, "confidences", nom, "entretien",
                                    texte, nom, "entretien individuel")
     f["decouvert"].append(d)
@@ -322,18 +326,21 @@ def transmettre_decouvertes(c, officier):
     if officier != c.postes.get("second") or officier not in c.equipage:
         return 0
     from . import temoignages as TEM
+    from . import identifiants as IDS
     capitaine = c.capitaine["nom"]
+    auteur = IDS.personne(c, officier)
     nombre = 0
     for nom, f in c.equipage.items():
         connues = {(x["sujet"], x["cle"], x["texte"]) for x in decouvertes(c, f)
                    } if "decouvert" in f else set()
         for d in list(f.get("decouvert", ())):
-            if d.get("origine") != "observation_officier" or d.get("destinataire") != officier:
+            if d.get("origine") != "observation_officier" or not auteur or d.get("destinataire_id") != auteur:
                 continue
             cle = d["sujet"], d["cle"], d["texte"]
             if cle in connues:
                 continue
             f["decouvert"].append({**d, "destinataire": capitaine,
+                                    "destinataire_id": IDS.personne(c),
                                     "origine": "rapport_officier", "jour_reception": c.jour})
             TEM.recevoir_document_prive(c, "confidences", nom, "observation_rapportee",
                                        f"{nom} : {d['texte']} (observé jour {d['jour']})",
