@@ -137,15 +137,26 @@ function afficher() {
   $("sauver").disabled = !etat.sauvegarde_disponible; $("style").hidden = ciel || pres; $("style").textContent = style === "tuiles" ? "Style léché" : "Style tuiles";
   if ($("accueilBouton")) $("accueilBouton").hidden = accueil;
   if (table_) return afficherAtelier();
+  if (m === "bord" || m === "bataille") {
+    placerCommandement(ciel ? "cote-systeme" : pres ? "cote-alentours" : "cote-bord");
+    afficherBord();
+  }
   if (pres) return afficherAlentours();
   if (ciel) { const b = m === "bataille" ? etat.bataille : null, appel = b ? b.fin ? FINS[b.fin] + "." : b.propositions.length ? "Vos officiers attendent votre accord." : `Un combat est en cours. ${b.adversaire} à ${km(b.distance)}.` : etat.decision?.texte;
     $("carteAlerte").hidden = !appel; maj("carteAlerte", [appel], () => [el("p", {textContent: appel || ""}), bouton(b ? "Revenir au combat" : "Décider", () => basculerCarte(false), {className: "fort"})]); fil("carteFil", b ? b.journal.slice(-40).map(([t, x]) => [`${duree(t)}  ${x}`]) : [...etat.journal.slice(-12).map(t => [t, "doux"]), ...notes.slice(-40)]); return afficherCarte(); }
-  if (m === "bord" || m === "bataille") afficherBord();
   if (m === "scene") afficherScene();
   if (m === "bataille") afficherCombat();
 }
 
 /* ---------- À bord ---------- */
+function placerCommandement(cote) {
+  const panneau = $("panneau-commandement"), destination = $(cote);
+  if (panneau.parentElement === destination) return;
+  const focus = panneau.contains(document.activeElement) ? document.activeElement : null;
+  destination.prepend(panneau);
+  focus?.focus({preventScroll: true});
+}
+
 const personne = nom => etat.gens.find(g => g.nom === nom);
 function commandement() {
   const e = etat, m = e.mission, p = e.port, r = [];
