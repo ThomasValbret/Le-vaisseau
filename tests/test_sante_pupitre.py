@@ -124,7 +124,8 @@ class Pupitre(unittest.TestCase):
         objet = "lait_infantile"
         points = OB.fiche(objet).masse / (1000 * CO.TONNES_PAR_POINT_STOCK)
         seuil = 43 * points
-        for reserve, attendu in ((seuil, 43), (nextafter(seuil, 0.), 42)):
+        cas = ((seuil, 43, "service pharmaceutique"), (nextafter(seuil, 0.), 42, "0 unité"))
+        for reserve, attendu, refus in cas:
             with self.subTest(reserve=reserve):
                 reprise = Carriere.importer(carriere.exporter())
                 stock = reprise.societe["stocks"][reprise.lieu]
@@ -134,7 +135,7 @@ class Pupitre(unittest.TestCase):
                 _, suivante, _ = executer(reprise, f"pharmacie {objet} 1")
 
                 self.assertIn(f"{attendu} unité", texte)
-                self.assertIn("0 unité", suivante)
+                self.assertIn(refus, suivante)
                 self.assertEqual(OB.nombre(reprise, objet), attendu)
                 self.assertEqual(reprise.credits, carriere.credits - attendu * OB.PRIX[objet])
                 self.assertEqual(stock["médicaments"], reserve - attendu * points)
