@@ -185,6 +185,14 @@ class Carte(unittest.TestCase):
         self.assertEqual((vu["vers"], vu["douteux"], vu["vu"]), ("Vénus", True, "capteurs"))
         self.assertIn("écart au trajet annoncé", CA.ecran(self.c))
 
+    def test_franchise_privee_sans_effet_sur_le_transpondeur_affiche(self):
+        n = self._navire()
+        avant = self._vus()
+        self.assertEqual(avant[0]["vu"], "transpondeur")
+        pays = self.s["orgs"][n["proprio"]]
+        pays["franchise"] = 0 if pays["franchise"] else 100
+        self.assertEqual(self._vus(), avant)
+
     def test_le_monde_reste_peuple_de_navires(self):
         self.assertGreater(len(N.en_route(self.s, H.MOIS_DE_DEPART)), 15)
         self.c.passer(200)

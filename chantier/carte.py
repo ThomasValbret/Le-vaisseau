@@ -1,7 +1,7 @@
 """La carte du système, telle que notre vaisseau peut la dresser.
 
 Les astres et les ports sont publics. Pour les vaisseaux, on ne dispose que de trois sources : ce que leur transpondeur déclare,
-ce que nos amis nous disent de leurs patrouilles, et ce que nos capteurs voient. Un transpondeur peut mentir. Rien ici ne change la partie.
+les identifications effectivement reçues et ce que nos capteurs voient. Un transpondeur peut mentir. Rien ici ne change la partie.
 Unités astronomiques, Soleil en (0, 0, 0), z au nord du plan de l'orbite terrestre, dates en jours de la partie.
 """
 from math import cos, dist, hypot, sin, sqrt
@@ -10,7 +10,6 @@ from societe import coques as Q
 from societe import guet as G
 from societe import navires as N
 from societe import orbites as R
-from societe import reseau as SO
 from societe import trafic as TR
 from societe.catalogue import minutes, org
 from societe.habitats import escales
@@ -125,11 +124,6 @@ def _bord(c, dans):
 
 
 # --- Les autres --------------------------------------------------------------------------
-def _parole(c, o):
-    """Ce que vaut, sur 100, ce que déclare ce propriétaire."""
-    return round(100 * (0.5 + c.societe["orgs"][o]["franchise"] / 200) * SO._doute(c.monde))
-
-
 def _vu(c, n, quand, nous, oeil, radar=0.0, suivi=None):
     """Relèvement à portée, identification acquise et déclaration publique."""
     s = c.societe
@@ -149,7 +143,8 @@ def _vu(c, n, quand, nous, oeil, radar=0.0, suivi=None):
                 "trajet": None, "trace": [list(vrai), [a + 5 * v for a, v in zip(vrai, va)]],
                 "nom_genre": N.GENRES[genre] if note else "vaisseau inconnu",
                 "nom_proprio": _nom(s, note["proprio"]) if note else None, **_xyz(vrai),
-                "vitesse": round(hypot(*va) * KM_S, 1), "distance": round(loin, 4), "delai": round(minutes(loin), 2), "depart": None, "arrivee": None, "vu": vu, "fiabilite": 95, "douteux": False}
+                "vitesse": round(hypot(*va) * KM_S, 1), "distance": round(loin, 4), "delai": round(minutes(loin), 2), "depart": None, "arrivee": None, "vu": vu, "fiabilite": 95, "douteux": False,
+                "avec_nous": n.get("avec") == Q.AVEC_NOUS}
     dit = n
     if n["clandestin"]:  # le transpondeur continue d'annoncer le même trajet
         dit = {**n, "vers": n["annonce"], "trace": [list(x) for x in R.tracer(R.position(s, n["de"], n["depart"]), R.position(s, n["annonce"], n["arrivee"]))[1]], "elans": [n["elans"][0], R.vitesse(s, n["annonce"], n["arrivee"])]}
@@ -161,7 +156,7 @@ def _vu(c, n, quand, nous, oeil, radar=0.0, suivi=None):
     loin = dist(la, nous)
     return {**{k: dit[k] for k in ("id", "nom", "genre", "proprio", "charge", "de", "vers")}, "trajet": f"{de} vers {vers}", "trace": R.dessiner(dit, 8 if n["genre"] in TR.REGULIERS else 24), "nom_genre": N.GENRES[n["genre"]], "nom_proprio": _nom(s, n["proprio"]), **_xyz(la),
             "vitesse": round(dist(la, suite) * 100 * KM_S, 1), "distance": round(loin, 4), "delai": round(minutes(loin), 2), "depart": R.jour_du_mois(c.societe, n["depart"]), "arrivee": R.jour_du_mois(c.societe, n["arrivee"]),
-            "vu": vu, "fiabilite": 95 if capteurs else _parole(c, n["proprio"]), "douteux": ecart, "avec_nous": n.get("avec") == Q.AVEC_NOUS}
+            "vu": vu, "fiabilite": 95 if capteurs else 50, "douteux": ecart, "avec_nous": n.get("avec") == Q.AVEC_NOUS}
 
 
 def carte(c, dans=0):
