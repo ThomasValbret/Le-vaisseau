@@ -1,0 +1,36 @@
+--- a/S3-OW011-PRE-RACCORD-fixture.py
++++ b/S3-OW011-PRE-RACCORD-fixture.py
+@@ -54 +54,7 @@
+-    return {"occurrence": e, "mois": c.monde["mois"], "effet": c.societe["regles"].get(cle),
++    ancienne = point(c) and point(c).get("occurrence")
++    courante = e and E.lire_occurrence(c.societe, c.monde, e["occurrence"])
++    retour = ancienne and E.lire_occurrence(c.societe, c.monde, ancienne)
++    return {"reference_du_point": ancienne,
++            "lecture_du_point": retour and retour["etat"],
++            "lecture_courante": courante and courante["evenement"]["occurrence"],
++            "occurrence": e, "mois": c.monde["mois"], "effet": c.societe["regles"].get(cle),
+@@ -79,0 +86 @@
++                assert E.lire_occurrence(c.societe, c.monde, point(c)["occurrence"])["etat"] == "caduque"
+--- a/S3-OW011-PRE-RACCORD.mjs
++++ b/S3-OW011-PRE-RACCORD.mjs
+@@ -149,0 +150,6 @@
++    assert.deepEqual(debut.reference_du_point, {cle:"pirates|o51",numero:1});
++    assert.deepEqual(debut.lecture_courante, debut.reference_du_point);
++    assert.equal(debut.lecture_du_point,"active");
++    assert.deepEqual(reprise.reference_du_point,debut.reference_du_point);
++    assert.deepEqual(reprise.lecture_courante,debut.reference_du_point);
++    assert.equal(reprise.lecture_du_point,"active");
+@@ -156,0 +163,3 @@
++    assert.deepEqual(remplace.reference_du_point,debut.reference_du_point);
++    assert.equal(remplace.lecture_du_point,"remplacee");
++    assert.deepEqual(remplace.lecture_courante,{cle:"pirates|o51",numero:2});
+@@ -174,0 +184,2 @@
++    assert.deepEqual(repondu.reference_du_point, debut.reference_du_point);
++    assert.deepEqual(repondu.lecture_courante, remplace.lecture_courante);
+@@ -213,0 +225,6 @@
++    assert.deepEqual(restaure.reference_du_point, debut.reference_du_point);
++    assert.equal(restaure.lecture_du_point,"remplacee");
++    assert.deepEqual(restaure.lecture_courante, remplace.lecture_courante);
++    console.log(JSON.stringify({processus:processes.map(p=>p.pid), avant:debut.lecture_courante,
++        apresSauvegarde:reprise.lecture_courante, pointApresReleve:restaure.reference_du_point,
++        remplacement:restaure.lecture_courante, ancienne:restaure.lecture_du_point}));
