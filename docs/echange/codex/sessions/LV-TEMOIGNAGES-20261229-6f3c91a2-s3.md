@@ -91,3 +91,17 @@ Résultats relevés avant publication.
 - Le détail final des campagnes et la CI de la tête publiée figurent dans [#111](https://github.com/ThomasValbret/Le-vaisseau/pull/111). Le dossier ne vaut pas accord de fusion avec S2 ou S4.
 
 Pour l'intégration, S0 et S1 vérifient l'allocation en sauvegarde, puis S2 reprend les clés de délégation et de réception de veille. S4 et S5 rapprochent les routes et leurs droits sur les trois fichiers en conflit. Après ces raccords, les résolutions situées de K3 et la recette qui manque à chaque forme de falsification restent à mener dans les parcours de jeu.
+
+## Correction après CI rapide
+
+La [CI rapide 52869224325](https://github.com/ThomasValbret/Le-vaisseau/actions/runs/52869224325) a exécuté 221 tests sous CPython 3.12.16 sur `9f6cedd530451c91a7f03f2f3486d115da0fdd13`, arbre `e52fed6c12a70ba8b9c0b59390878d9b6125f33a`. Deux estimations de chantier avançaient le compteur des composants de la carrière. Le parcours de combat puis sauvegarde chargeait un plan avec des identifiants absents de l'état exporté, car l'attribution manquait sur les poses directes.
+
+Sur `89cc8a91aa3dbc2c63aade34a28210af4c3210cc`, arbre `5705b016480d90c2c3b2d54603c8e9d8e76c86d8`, le bâtiment réel acquiert la référence du compteur à son rattachement. Toute pose définitive acquiert sa référence au point d'entrée de `Vaisseau.placer`. La copie de prévision possède seulement les identités des pièces copiées. Les trois essais en échec et les quatre essais d'identité ont réussi localement avec Python 3.12.14, sans changement des assertions.
+
+```sh
+python -m unittest -v \
+  tests.test_quai.Chantier.test_estimer_ne_change_pas_la_partie \
+  tests.test_quai.Chantier.test_une_estimation_a_plusieurs_etages_ne_reconstruit_pas \
+  tests.test_campagne.Missions.test_combat_joue_jusqu_au_bout_puis_sauvegarde \
+  tests.test_temoignages_s3.Identites
+```
