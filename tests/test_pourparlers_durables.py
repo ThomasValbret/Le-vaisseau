@@ -1,6 +1,7 @@
 """Reprise des pourparlers de carrière depuis un autre processus."""
 
 import json
+from copy import deepcopy
 import subprocess
 import sys
 import unittest
@@ -12,6 +13,7 @@ from chantier import cameras as CAM, horloge as H, identifiants as IDS, leurres 
 from chantier import quarts as Q, registre_spatial as RS, sante as SA
 from chantier.carriere import Carriere
 from chantier.vaisseau import Interdit
+from societe import enjeux as J, evenements as E
 from vaisseau.jeu import Jeu
 from vaisseau.pourparlers import point
 
@@ -44,18 +46,20 @@ def reprendre(chemin, identifiant):
 
 
 class PourparlersDurables(unittest.TestCase):
-    def ouvrir(self):
-        j = Jeu(graine="pourparlers")
+    def ouvrir(self, avec_occurrence=False):
+        j = Jeu(graine="parole" if avec_occurrence else "pourparlers")
         c = j.c
-        c.choisie = {
-            "id": "libre", "titre": "Une station", "de": c.lieu, "vers": "Lune",
-            "indemnite": 100, "ordre": "", "delai": 60,
-            "etapes": [{
-                "moment": "depart", "texte": "La voilà.", "force": 0, "cible": "Sable-la-Neuve",
-                "choix": [{"texte": "Négocier", "suite": "", "combat": "assaut",
-                           "effets": {"choc": 900, "service": 2}}],
-            }],
-        }
+        if avec_occurrence:
+            from tests.test_occurrences import accepter_pirates
+            accepter_pirates(c)
+        else:
+            c.choisie = {"id": "libre", "titre": "Une station", "de": c.lieu, "vers": "Lune",
+                         "indemnite": 100, "ordre": "", "delai": 60}
+        c.choisie["etapes"] = [{
+            "moment": "depart", "texte": "La voilà.", "force": 0, "cible": "Sable-la-Neuve",
+            "choix": [{"texte": "Négocier", "suite": "", "combat": "assaut",
+                       "effets": {"choc": 900, "service": 2}}],
+        }]
         with patch.object(c, "empechements", return_value=[]), patch("chantier.vie.etape", return_value=None), \
                 patch("chantier.allegeance.etape", return_value=None):
             self.assertIsNone(j.agir({"type": "ligne", "ligne": "partir"})["refus"])
@@ -156,3 +160,49 @@ class PourparlersDurables(unittest.TestCase):
             Carriere.importer(d)
         d["mission"].pop("pourparlers")
         self.assertIsNone(point(Carriere.importer(d)))
+
+    def test_le_point_repris_ne_suit_pas_le_remplacement_de_l_occurrence(self):
+        initial = self.ouvrir(avec_occurrence=True)
+        ref = deepcopy(point(initial.c)["occurrence"])
+        self.assertEqual(ref, initial.c.mission["contenu"]["occurrence"])
+        self.assertIsNot(point(initial.c)["occurrence"], initial.c.mission["contenu"]["occurrence"])
+        j = Jeu(carriere=Carriere.importer(initial.c.exporter()))
+        c = j.c
+        self.assertEqual(point(c)["occurrence"], ref)
+        self.assertEqual(E.lire_occurrence(c.societe, c.monde, ref)["etat"], "active")
+        self.assertEqual(j.etat()["scene"], initial.etat()["scene"])
+        self.assertIsNone(j.agir({"type": "ligne", "ligne": "prouver"})["refus"])
+
+        acteur = c.societe["orgs"]["o51"]
+        influence = acteur["influence"]
+        for valeur, etat in ((0, "caduque"), (influence, "remplacee")):
+            acteur["influence"] = valeur
+            c.monde["mois"] += 1
+            J.avancer(c.societe, c.monde)
+            self.assertEqual(E.lire_occurrence(c.societe, c.monde, ref)["etat"], etat)
+            self.assertNotIn("scene", j.etat())
+
+        nouvelle = next(e["occurrence"] for e in E.en_cours(c.societe, c.monde) if e["id"] == ref["cle"])
+        self.assertEqual(nouvelle, {"cle": ref["cle"], "numero": ref["numero"] + 1})
+        lecture = E.lire_occurrence(c.societe, c.monde, nouvelle)
+        self.assertEqual(lecture["etat"], "active")
+        checkpoint = deepcopy(point(c))
+        self.assertIn("contexte actuel", j.agir({"type": "ligne", "ligne": "menacer"})["refus"])
+        self.assertIn("contexte actuel", j.agir({"type": "ligne", "ligne": "1"})["refus"])
+        self.assertEqual(point(c), checkpoint)
+        self.assertEqual(point(c)["occurrence"], ref)
+        self.assertEqual(E.lire_occurrence(c.societe, c.monde, nouvelle), lecture)
+
+    def test_reprise_d_un_dialogue_evenementiel_sans_reference_propre(self):
+        initial = self.ouvrir(avec_occurrence=True)
+        sauve = initial.c.exporter()
+        ancien = sauve["mission"]["pourparlers"]
+        ancien.pop("occurrence")
+        j = Jeu(carriere=Carriere.importer(sauve))
+        self.assertNotIn("scene", j.etat())
+        self.assertIn("contexte actuel", j.agir({"type": "ligne", "ligne": "prouver"})["refus"])
+        self.assertEqual(point(j.c), ancien)
+        instant = H.instant(j.c)
+        self.assertEqual(j.avancer_secondes(5)["avance"]["jouees"], 5)
+        self.assertEqual(H.instant(j.c), instant + 5)
+        self.assertEqual(point(j.c), ancien)

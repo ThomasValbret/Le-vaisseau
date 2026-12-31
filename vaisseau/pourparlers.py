@@ -1,6 +1,7 @@
 """Le point d'attente des pourparlers appartient à l'occurrence de mission."""
 
 from chantier import commandement as COM, horloge as H, identifiants as IDS, sante as SA
+from chantier import evenements as CE
 from chantier.vaisseau import Interdit
 
 from .approche import ARGUMENTS, ECHANGES, Pourparlers, voix
@@ -12,6 +13,16 @@ ISSUES = (None, "rendue", "canots", "rompus")
 
 def point(c):
     return c.mission and c.mission.get("pourparlers")
+
+
+def _occurrence_disponible(c, point_):
+    contrat = c.mission["contenu"]
+    ref = point_.get("occurrence")
+    if ref != contrat.get("occurrence"):
+        return False
+    if ref is None:
+        return "evenement" not in contrat and contrat.get("type") != "evenement"
+    return CE.lire_occurrence(c, point_)["etat"] == "active"
 
 
 def _contexte(c, etape):
@@ -38,7 +49,13 @@ def ouvrir(c, choix):
     etape = c.etape()
     contexte = _contexte(c, etape)
     indice = next(i for i, x in enumerate(etape["choix"]) if x is choix)
-    if (ancien := point(c)) and ancien["contexte"]["etape"] == contexte["etape"] and ancien["choix"] == indice:
+    contrat = c.mission["contenu"]
+    if not _occurrence_disponible(c, contrat):
+        raise Interdit("Cet échange n'est pas disponible dans le contexte actuel.")
+    ref = contrat.get("occurrence")
+    ancien = point(c)
+    if (ancien and ancien.get("occurrence") == ref
+            and ancien["contexte"]["etape"] == contexte["etape"] and ancien["choix"] == indice):
         raise Interdit("Cette étape a déjà un échange enregistré.")
     p = Pourparlers(_bord(c), contexte["force"], f"{c.graine}|{c.jour}", contexte["otages"])
     nouveau = {
@@ -46,6 +63,8 @@ def ouvrir(c, choix):
         "option": choix["texte"], "destinataire": IDS.personne(c),
         "graine": p.graine, "voix_proposees": {nom: IDS.personne(c, nom) for nom in p.gens},
     }
+    if ref is not None:
+        nouveau["occurrence"] = dict(ref)
     noter(nouveau, c, p)
     c.mission["pourparlers"] = nouveau
     return p
@@ -61,6 +80,8 @@ def noter(point_, c, p):
 def reprendre(c, point_):
     """Revalider l'accès à ce point, sans statuer sur la fin d'un échange."""
     if point_["fin"] or point_["destinataire"] != IDS.personne(c) or not COM.titulaire_peut_agir(c):
+        return None
+    if not _occurrence_disponible(c, point_):
         return None
     etape = c.etape()
     contexte = point_["contexte"]
@@ -97,6 +118,10 @@ def verifier(p):
 
     if not isinstance(p, dict) or type(p.get("version")) is not int or p["version"] != VERSION:
         raise Interdit("Version du point d’attente des pourparlers inconnue.")
+    ref = p.get("occurrence")
+    if ref is not None and (not isinstance(ref, dict) or not texte(ref.get("cle"))
+                            or not entier(ref.get("numero")) or ref["numero"] == 0):
+        raise Interdit("La référence d’occurrence des pourparlers est illisible.")
     contexte = p.get("contexte")
     if (not isinstance(contexte, dict)
             or not entier(contexte.get("etape")) or not isinstance(contexte.get("texte"), str)
