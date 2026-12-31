@@ -1721,6 +1721,7 @@ class Carriere:
             IDS.assurer_personne(p, fiche)
         IDS.assurer_composants(p, p.vaisseau)
         if destinataire_ancien:
+            from . import temoignages as TEM
             TEM.reprendre_destinataire(p)
         p.bord = S.importer(d["graine"], d["savoir"])
         SO.brancher(p.societe, p.bord.monde)
