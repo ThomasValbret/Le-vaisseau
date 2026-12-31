@@ -4,11 +4,15 @@ from math import atan2, cos, degrees, radians, sin
 from . import horloge as H, registre_spatial as RS
 from . import pistes_spatiales as PS
 from . import chercheurs as CH
+from .histoire import tirage
 from .impacts import distance_segment
 from .liaisons import DELAI
-from .salves import RAYON, Salve
+from .salves import FROID_VU, RAYON, Salve
 from .spatial3d import norme, sub
 from . import charges_vol as CV
+
+BALAYAGE_FROID = 30
+
 
 class SalveRegistre(Salve):
     """Adaptation de l'interface du solveur à un enregistrement unique."""
@@ -67,6 +71,16 @@ class SalveRegistre(Salve):
 
     def distance(self, autre):
         return self.mobile.distance(autre)
+
+    @property
+    def froid_a_reperer(self):
+        return self.camp == 'nous' and self.regime == 'froid'
+
+    def piste_froide(self, observateur):
+        piste = PS.estimer(self.mobile.c, observateur, self.id)
+        if piste and piste['age'] < 3 * BALAYAGE_FROID:
+            return piste
+        return None
 
     def charger_piste_de_depart(self, lanceur):
         """Le lanceur transmet sa mesure au chargement du programme de vol."""
@@ -138,6 +152,8 @@ def avancer(c, fiche, fin, avant_cible):
     ident = RS.cible_projectile(fiche)
     apres_cible = RS.etat_cible(c, ident, fin) if avant_cible else None
     if apres_cible:
+        if s.froid_a_reperer and fin % BALAYAGE_FROID == 0:
+            _reperer_froid(c, s, ident, apres_cible[0], fin)
         distance = distance_segment(sub(avant, avant_cible[0]), sub(fiche["p"], apres_cible[0]))
         rayon = RS.rayon_cible(c, ident)
         if rayon is not None and distance <= rayon + 1000 * s.eclate:
@@ -145,3 +161,29 @@ def avancer(c, fiche, fin, avant_cible):
             fiche["terminal"] = {"instant": fin, "motif": "contact physique", "cible": ident,
                                  "coque": nav.get("coque") if nav else None,
                                  "distance": distance, "elan": norme(sub(fiche["v"], apres_cible[1])) / 1000}
+
+
+def _reperer_froid(c, s, observateur, position, fin):
+    """Un balayage donne au navire visé une mesure de la salve."""
+    from societe import coques, guet
+    from . import chantier_naval as CN, tirs_directs as TD
+
+    p = s.fiche['p']
+    distance = norme(sub(p, position))
+    portee = FROID_VU * 1000 * (1 - s.furtif / 1250)
+    if distance >= 2 * portee:
+        return
+    coque = TD.coque(c, observateur)
+    if coque is None:
+        return
+    actif = guet.eclaire(coque)
+    if not actif and distance >= portee:
+        return
+    capteurs = CN.dessiner(c.societe, c.bord.monde, coque).nombre('capteur')
+    if not capteurs:
+        return
+    fraction = min(1., capteurs / coques.capteurs(coque))
+    if tirage(c.graine, 'froid', observateur, s.id, fin) % 1000 < 500 * fraction:
+        qualite = round(1000 * guet.finesse(coque) * fraction)
+        PS.relever(c, observateur, s.id, p, distance, qualite,
+                   'radar de veille' if actif else 'veille passive')

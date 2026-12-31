@@ -16,8 +16,9 @@ from chantier import liaisons as CO
 from chantier import munitions as MU
 from chantier.echeances_armes import RECHARGE_TUBE
 from chantier import cadences_defense as CD
+from chantier.registre_spatial import Projection
 from chantier.salves import (Salve, croisement, besoin, plans, bon_moment, trop_pres,
-                             REGIMES, RAYON, LARGAGE, ATTENTE, DEROBE, VOLS)
+                             REGIMES, RAYON, LARGAGE, ATTENTE, DEROBE, VOLS, FROID_VU)
 from chantier.contenu import TUILES
 from chantier.propulsions import G
 from objets import armes as A
@@ -58,7 +59,6 @@ CADENCE_LUI = 2           # il tire deux fois moins vite que l'arme ne le permet
 TUBES_AFFUT = 2          # tubes d'un lanceur orientable : lui se tourne vers la cible, quelle que soit la proue
 AXE = 20                 # degrés : un tube fixe ne tire droit que ce qui passe devant la proue
 SANS_NOUS = 600          # sur 1000 : ce que vaut un missile tiré entre deux autres vaisseaux, avant ce que les capteurs y ajoutent ou en retirent
-FROID_VU = 5000          # km : là où l'autre peut remarquer un missile éteint, s'il n'est pas furtif
 GARDE = 60               # secondes pendant lesquelles un ordre forcé du capitaine prime sur le pupitre
 
 EMPLOIS = {"attaque": "sur lui", "defense": "contre les missiles", "cesse": "cesse le feu"}
@@ -1125,22 +1125,33 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         """Banc historique : la phase de son exercice reste locale."""
         return self.f["rapprochee"] if self.instant % CD.PROCHE_TIERS == 0 else 0
 
+    def _visees_des_salves(self):
+        for s in self._salves_a_arreter():
+            if getattr(s, "froid_a_reperer", False):
+                p = s.piste_froide(self._id_monde(self._a))
+                visee = Projection(s.mobile.repere, lambda p=p: (p["p"], p["v"] or (0, 0, 0)))
+                yield self.eux.distance(visee), s, visee, p["v"] is not None
+            else:
+                yield s.distance(self.eux), s, s, True
+
     def _se_defendre(self):
         self._actualiser_defense_lui()
         t = self.instant
-        for d, s in sorted(((s.distance(self.eux), s) for s in self._salves_a_arreter()), key=lambda e: e[0]):
-            if self.pret_lui <= t and d < CONTRE["portee"] and hasattr(self.contres, "disponible"):
+        for d, s, visee, vitesse_connue in sorted(self._visees_des_salves(), key=lambda e: e[0]):
+            peut_tirer = vitesse_connue and self.pret_lui <= t and d < CONTRE["portee"]
+            if peut_tirer and hasattr(self.contres, "disponible"):
                 self.f["contre"] = self.contres.disponible(self.eux)
-            if self.pret_lui <= t and d < CONTRE["portee"] and self.f["contre"] > 0:
+            if peut_tirer and self.f["contre"] > 0:
                 en_vol = self._contres_visant(s, self.eux)
                 n = min(s.objets * 2 - en_vol, max(1, self.defense() * (1500 - self.sourd) // 1500), self.f["contre"])
                 if n > 0:
-                    self._lancer_contres(s, "nous" if self._a.camp == NOUS else "ennemi", n, 480 * (1500 - self.sourd) // 1500 * self._de_face(s), self.eux)
+                    chance = 480 * (1500 - self.sourd) // 1500 * self._de_face(visee)
+                    self._lancer_contres(s, "nous" if self._a.camp == NOUS else "ennemi", n, chance, self.eux, visee=visee)
                     self.f["contre"] -= n
                     self._echeance_defense_lui(t + CD.CONTRE_TIERS)
             if d < 1500:
                 for i in range(self._engager_proche_lui()):
-                    self._abattre(s, 400 * self._de_face(s), "proche", i)
+                    self._abattre(s, 400 * self._de_face(visee), "proche", i)
             break
 
     def _de_face(self, s):
@@ -1154,8 +1165,8 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
     def _contres_visant(self, s, source):
         return self.contres.nombre(s, source) if hasattr(self.contres, "nombre") else sum(c[1] is s for c in self.contres)
 
-    def _lancer_contres(self, s, camp, n, chance, d_ou):
-        dx, dy, vx, vy = d_ou.vers(s)
+    def _lancer_contres(self, s, camp, n, chance, d_ou, visee=None):
+        dx, dy, vx, vy = d_ou.vers(s if visee is None else visee)
         d = hypot(dx, dy)
         v = -(dx * vx + dy * vy) / d if d else 0
         # Plus il arrive vite, plus il est dur à croiser ; plus il lui reste de réserve, plus il se dérobe.
@@ -1612,7 +1623,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
                 guidee = self._tenue(s) if s.camp == "nous" else None
             ami = s.camp == "nous" and not s.tireur
             salves.append({"id": s.id, "camp": "nous" if ami else (s.tireur or s.adv).avis, "x": s.x, "y": s.y, "vx": s.vx, "vy": s.vy, "echos": self._estime(s),
-                           "vrais": len(s.vivants) if ami or niveau == 3 else None, "arrivee": a and round(a), "allumee": s.allumee(), "froid": s.regime == "froid", "retour": s.retour, "reperee": s.reperee, "gaz": bool(s.gaz) and ami,
+                           "vrais": len(s.vivants) if ami or niveau == 3 else None, "arrivee": a and round(a), "allumee": s.allumee(), "froid": s.regime == "froid", "retour": s.retour, "reperee": not hasattr(s, "fiche") and s.reperee, "gaz": bool(s.gaz) and ami,
                            "nez": s.nez and round(s.nez), "guidee": guidee, "contre": sur.id if ami else s.but.id if s.but and s.but is not self.bord else None, "detruite": max(0, s.limite - self.instant) if ami and s.limite else None,
                            "distance": round(s.distance(self.nous)), "reserve": round(100 * s.reserve / s.dv) if ami else None,
                            "charge": _dire(s.charge) if ami else "missiles", "vises": self._contres_visant(s, self.nous)})

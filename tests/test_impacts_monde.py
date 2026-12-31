@@ -182,6 +182,84 @@ class ImpactsMonde(unittest.TestCase):
         self.assertLess(s.reserve, .4)
         self.assertEqual(RS.projectiles(reprise)[f['id']], json.loads(json.dumps(f)))
 
+    def test_salve_froide_relevee_par_le_defenseur_seulement(self):
+        from chantier import bord3d as B3, quarts as Q, pistes_spatiales as PS
+        from chantier import interceptions as IN, projectiles as P, tirs_directs as TD
+        from societe import coques as CQ
+        from unittest.mock import patch
+
+        j, b, n = self.partie()
+        c, ident = j.c, n["id"]
+        defenseur = b.adversaires[0]
+        coque = TD.coque(c, ident)
+        coque["metier"] = "patrouille"
+        coque["axes"][list(CQ.AXES).index("militarisation")] = 100
+        coque.pop("forme_physique", None)
+        TD.materialiser(c, ident)
+        stock = IN.disponible(c, ident)
+        self.assertGreater(stock, 0)
+        debut = H.instant(c)
+        p, v = RS.etat_cible(c, ident, debut)
+
+        def placer(distance):
+            f = self.salve(b, ident, manque=True)
+            f.update(p=list(add(p, mul(b.ancrage.repere.ey, distance))), v=list(v))
+            s = b.salves.vue(f)
+            s.limite = debut + 120
+            return s
+
+        proche = placer(2_200_000)
+        loin = placer(20_000_000)
+        # L'ancien drapeau mondial ne prouve ni qui a observé ni quand.
+        loin.reperee = True
+        sans_lecteur = Carriere.importer(c.exporter(avec_activite=False))
+
+        def physique(dt):
+            B3.avancer(c, dt / 60)
+            b._voler_salve(proche)
+            b._voler_salve(loin)
+
+        with patch.object(P, "tirage", return_value=0) as acquisition:
+            for _ in range(29):
+                Q.avancer_secondes(c, 1, physique=physique)
+            acquisition.assert_not_called()
+            Q.avancer_secondes(c, 1, physique=physique)
+            premiere = PS.lire(c, ident, proche.id)
+            self.assertEqual(premiere["instant"], debut + 30)
+            self.assertEqual(premiere["mesures"], 1)
+            self.assertIsNone(premiere["v"])
+            self.assertNotEqual(premiere["p"], proche.fiche["p"])
+            self.assertIsNone(PS.lire(c, ident, loin.id))
+            self.assertIsNone(PS.lire(c, "bord", proche.id))
+            sorties = {x["id"]: x for x in b.tableau()["salves"]}
+            self.assertFalse(sorties[proche.id]["reperee"])
+            self.assertFalse(sorties[loin.id]["reperee"])
+            with b._sur(defenseur):
+                self.assertEqual(b._salves_a_arreter(), [proche])
+                b._se_defendre()
+            self.assertEqual(IN.disponible(c, ident), stock)
+            self.assertFalse(IN.en_vol(c, proche.id, ident))
+
+            Q.avancer_secondes(sans_lecteur, 30, pas=20)
+            recharge = Carriere.importer(json.loads(json.dumps(sans_lecteur.exporter(avec_activite=False))))
+            self.assertEqual(PS.lire(recharge, ident, proche.id), premiere)
+            Q.avancer_secondes(recharge, 30, pas=20)
+            Q.avancer_secondes(c, 30, pas=1, physique=physique)
+
+        seconde = PS.lire(c, ident, proche.id)
+        self.assertEqual(seconde["instant"], debut + 60)
+        self.assertEqual(seconde["mesures"], 2)
+        self.assertEqual(seconde, PS.lire(recharge, ident, proche.id))
+        self.assertEqual(json.loads(json.dumps(proche.fiche)), RS.projectiles(recharge)[proche.id])
+        self.assertNotEqual(seconde["v"], proche.fiche["v"])
+        with b._sur(defenseur):
+            b._se_defendre()
+        contres = IN.en_vol(c, proche.id, ident)
+        self.assertTrue(contres)
+        self.assertEqual(IN.disponible(c, ident), stock - len(contres))
+        for f in contres:
+            self.assertEqual(f["piste"], {k: seconde[k] for k in ("instant", "p", "v")})
+
     def test_meme_contact_et_effet_avec_ou_sans_lecteur(self):
         from chantier import bord3d as B3, quarts as Q
 

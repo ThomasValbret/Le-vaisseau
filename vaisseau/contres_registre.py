@@ -36,10 +36,13 @@ class ContresRegistre:
         ident = self.origine(source)
         if ident is None or not hasattr(s, "fiche"):
             raise ValueError("La défense persistante demande un lanceur et une cible du registre.")
-        # Le solveur a déjà confirmé une observation de la salve. Il n'expose
-        # pas encore de piste instrumentale distincte pour les missiles : cette
-        # précision parfaite au lancement reste une limite du modèle existant.
-        piste = {"p": list(s.fiche["p"]), "v": list(s.fiche["v"]), "instant": s.fiche["instant"]}
+        if s.froid_a_reperer:
+            piste = s.piste_froide(ident)
+            if not piste or piste["v"] is None:
+                return []
+        else:
+            # Les autres signatures doivent encore fournir une piste instrumentale.
+            piste = {"p": list(s.fiche["p"]), "v": list(s.fiche["v"]), "instant": s.fiche["instant"]}
         tri = {1: 0, 2: 400, 3: 1000}[self.b.mesures()["niveau"]] if s.camp == "ennemi" else 400
         sues = self.b.sues if ident == "bord" else ()
         return I.lancer(self.c, ident, s.id, piste, nombre, max(0., min(1000., chance)), tri, sues=sues)
