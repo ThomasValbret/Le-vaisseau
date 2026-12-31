@@ -345,11 +345,14 @@ def _place_forte(c):
     return {**HAB.defense(c.societe, id_), "id": id_, "pertes": {}}
 
 
-def assaillir(c, choix, lire, ecrire):
+def assaillir(c, choix, lire, ecrire, *, negociation=None):
     """Une étape de guerre ou d'otages : parler, approcher, entrer. Écrit c.mission["assaut"] et c.mission["civils"]."""
     e = c.etape()
-    force, otages, graine = max(0, min(3, e.get("force", 0))), bool(e.get("otages")), f"{c.graine}|{c.jour}"
-    ecrire(f"{choix['texte']}." + (f" Cible : {e['cible']}." if isinstance(e.get("cible"), str) else ""))
+    if negociation is None:
+        force, otages, graine = max(0, min(3, e.get("force", 0))), bool(e.get("otages")), f"{c.graine}|{c.jour}"
+        ecrire(f"{choix['texte']}." + (f" Cible : {e['cible']}." if isinstance(e.get("cible"), str) else ""))
+    else:
+        force, otages, graine = negociation.force, negociation.otages, negociation.graine
 
     def combattre():
         combat = engager(c, "drones", lire, renfort=force // 2, armes=armement(graine))
@@ -357,7 +360,9 @@ def assaillir(c, choix, lire, ecrire):
         _livrer(c, combat, lire, ecrire)
         return combat, c.exporter(avec_activite=False)
     place = None if otages else _place_forte(c)
-    fin, civils, impacts, a, drones = mener(c.exporter(avec_activite=False), equiper(c.exporter(avec_activite=False))[1], force, graine, otages, combattre, lire, ecrire, place)
+    donnees = c.exporter(avec_activite=False)
+    fin, civils, impacts, a, drones = mener(donnees, equiper(donnees)[1], force, graine, otages, combattre,
+                                          lire, ecrire, place, negociation=negociation)
     if place and fin != "rendue":
         pris = fin == "prise"
         HAB.endommager(c.societe, c.monde, place["id"], place["pertes"], 15 if pris else 5, civils, place["drones"] // (1 if pris else 2), place["automates"] // 2 * pris, place["garnison"] // 2 * pris, c.mission["contenu"].get("client"))
@@ -592,6 +597,15 @@ def _suite_attaque(c, coque, x, ami, connu, ennemi):
 def _presenter(allies):
     noms = [a["nom"] for a in map(gabarit, allies)]
     return "À nos côtés : " + ", ".join(noms) + "."
+
+
+def reprendre_assaut(c, choix, negociation, lire, ecrire):
+    """Donne suite à une réponse explicite, au même choix déjà commencé."""
+    numero = next(i for i, (x, _) in enumerate(c.choix(), 1) if x is choix)
+    assaillir(c, choix, lire, ecrire, negociation=negociation)
+    c, texte, _ = executer(c, str(numero))
+    ecrire(texte)
+    return c
 
 
 def tour(c, ligne, lire=input, ecrire=print):
