@@ -105,3 +105,9 @@ python -m unittest -v \
   tests.test_campagne.Missions.test_combat_joue_jusqu_au_bout_puis_sauvegarde \
   tests.test_temoignages_s3.Identites
 ```
+
+## Correction des projections après CI intégrale
+
+La [CI intégrale 52869923049](https://github.com/ThomasValbret/Le-vaisseau/actions/runs/52869923049) a signalé deux défauts sur `1f0a9e7748b9043db94a75888a28daa9f7a172bb`, arbre `8dfada7c654d8483dd6f4f7ced8f7bf279146a2d`. Le plan de démonstration renvoyait la référence des composants. La carte 3D hors carrière utilisait la projection commune sans disposer d'un dossier de capitaine. La CI rapide de cette même tête et sa reproduction locale ont chacune réussi les 221 essais, sans échec ni ignoré.
+
+`d26bd14c35d56eebe3087031883b3e5e2554c375`, arbre `193abbca07ac2dd34379e7afdf4169eb0f689d33`, retire les références des plans lisibles et conserve les sauvegardes complètes. `python -m unittest -v tests.test_audit tests.test_page` a réussi 21 essais. `2499ee4a75d4474471f2b8306ce2ff25bfb136db`, arbre `eec45e5f225c97f6a651fd2b15da230b0fc21b5d`, rend le dossier de reconnaissance explicite à l'entrée de la projection. Le banc montre ses échos sans leur attribuer un nom, une faction ou une destination. La carte de carrière conserve ses reconnaissances reçues. Sous Python 3.12.14, `python -m unittest -v tests.test_carte3d tests.test_carte.Carte.test_elle_ne_change_rien_et_se_transmet tests.test_identite.Identite.test_la_carte_ne_nomme_pas_un_echo` a réussi les trois essais.
