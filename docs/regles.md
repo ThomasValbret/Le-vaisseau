@@ -188,7 +188,7 @@ Les lieux sont la Terre, la Lune, Vénus, Mars et la Ceinture, avec Alpha du Cen
 ## 8. Choix ouverts
 
 1. **Les étoiles** : **décidé**, un premier vaisseau part vers 2157 et atteint Alpha du Centaure vers 2200, puis viennent les exoplanètes.
-2. **Fin de partie** : proposition, la partie va jusqu'en 2256. Pour garder un seul équipage, l'ONU fait dormir ses témoins entre deux époques : ils se réveillent pour dire ce qu'ils ont vu. À confirmer.
+2. **Continuité de la carrière** : les missions, arcs et arbitrages peuvent se résoudre au fil du jeu. Le monde continue, sans échéance de fin générale ni épilogue.
 3. **Taille de l'équipage** : **décidé**, une dizaine de personnes au départ, avec des postes d'officier vacants. Le plus grand vaisseau est prévu pour environ 200 personnes, sans limite fixe.
 4. **Autorité** : proposition, le joueur incarne le capitaine, qui peut être trompé, blessé ou destitué.
 5. **Mort** : proposition, définitive, sans retour à une sauvegarde antérieure.

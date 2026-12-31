@@ -4,7 +4,7 @@ Jeu de gestion d'un vaisseau, 2156-2256. Le jeu est en français : code, textes,
 
 - Règles du jeu : `docs/regles.md`, qui renvoie aux autres pages.
 - Ce qui reste à faire, l'ordre des fusions et les pièges : `docs/a-faire/README.md`. À lire avant d'intégrer une branche ou de commencer un nouveau système.
-- Essais : `python3 -m unittest` (Python 3.11 ou plus récent, sans dépendance).
+- Essais : `python3 -m unittest`. La CI qualifie Python 3.12 et installe `requirements-desktop.txt` pour la recette complète avec Qt en mode hors écran. Les essais rapides de push utilisent uniquement la bibliothèque standard.
 
 ## Deux équipes, un seul jeu
 
