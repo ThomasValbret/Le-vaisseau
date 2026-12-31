@@ -87,6 +87,16 @@ class VaisseauParDefaut(unittest.TestCase):
         self.assertEqual(SV.lire_plan(None)["plan"], neuf)
         self.assertEqual(SV.ouvrir(None)["vaisseau"], neuf)
 
+    def test_le_plan_lisible_ne_transmet_pas_l_identite_des_composants(self):
+        c = Carriere("parole")
+        donnees = c.exporter()
+        self.assertIn("composant_id", donnees["vaisseau"]["tuiles"][0])
+        with TemporaryDirectory() as dossier:
+            fichier = Path(dossier) / "carriere.json"
+            fichier.write_text(json.dumps(donnees), encoding="utf-8")
+            self.assertEqual(SV.lire_plan(fichier)["plan"], c.vaisseau.exporter())
+            self.assertEqual(SV.ouvrir(fichier), donnees)
+
 
 class Graine(unittest.TestCase):
     def test_l_aide_dit_ce_que_fait_chaque_mode(self):
