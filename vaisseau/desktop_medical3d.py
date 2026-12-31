@@ -1,6 +1,5 @@
 """Pupitre médical de la carrière, à côté de la toile 3D existante."""
 from PySide6.QtWidgets import QWidget,QVBoxLayout,QHBoxLayout,QLabel,QGroupBox
-from chantier import medecine_bord as MB,quarts as Q
 
 def remplir(w,items):
     ancien=w.currentData();w.blockSignals(True);w.clear()
@@ -29,16 +28,14 @@ class PanneauMedical(QWidget):
         self.poste=a.liste(p,[])
         a.bouton(p,"Localiser dans le volume",self.localiser)
         l.addStretch()
-    def c(self):
-        c=getattr(self.a.partie,"c",None)
-        if c is None:raise ValueError("Le banc ne contient pas la carrière médicale.")
-        return c
-    def actualiser(self):
-        c=getattr(self.a.partie,"c",None)
-        d=MB.vue_bord(c) if c is not None else None
+    def actualiser(self, d=None):
         self.setEnabled(bool(d))
         if not d:
             self.resume.setText("Pupitre disponible dans une carrière active.")
+            self.stocks.clear()
+            self.appareils.clear()
+            for liste in (self.patients, self.choix, self.poste):
+                remplir(liste, [])
             return
         i=d["infirmerie"]
         resume = ["Aucun rapport médical reçu. Demandez-le au médecin."]
@@ -54,16 +51,18 @@ class PanneauMedical(QWidget):
         self.appareils.setText("\n".join(m["nom"]+" — "+("actif" if m["actif"] else "indisponible")+(" · occupé" if m.get("occupe") else "")+(f" · {m['mesure']['valeur']} {m['mesure']['unite']}" if "mesure" in m else "") for m in d["appareils"]) or ("Aucun appareil signalé dans ce rapport." if d["source"] else "État des appareils inconnu."))
         remplir(self.poste,[(m["nom"]+" "+str(m["case3d"]),m["id"]) for m in d["appareils"]])
     def demander(self):
-        MB.demander_rapport(self.c())
+        self.a.partie.agir({"type": "medical", "action": "rapport"})
     def commander(self):
-        n=MB.acheter(self.c(),self.choix.currentData(),int(self.nombre.value()))
-        self.a.message.setText(f"{n} unité(s) livrée(s).")
+        etat = self.a.partie.agir({"type": "medical", "action": "acheter", "objet": self.choix.currentData(),
+                                  "nombre": int(self.nombre.value())})
+        self.a.message.setText(etat["console"][-1])
     def aliter(self,lit):
         nom=self.patients.currentData()
         if not nom:raise ValueError("Aucun patient sélectionné.")
-        Q.aliter(self.c(),nom,lit)
+        self.a.partie.agir({"type": "homme", "action": "aliter", "nom": nom, "lit": lit})
     def localiser(self):
-        m=next((m for m in MB.vue_bord(self.c())["appareils"] if m["id"]==self.poste.currentData()),None)
+        d = self.a.etat_public.get("medical") or {}
+        m = next((m for m in d.get("appareils", ()) if m["id"] == self.poste.currentData()), None)
         if not m:raise ValueError("Aucun emplacement communiqué.")
         case=tuple(m["case3d"])
         self.a.toile.mode="coupe";self.a.toile.selectionnee=case

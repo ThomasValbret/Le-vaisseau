@@ -361,7 +361,10 @@ def ecran_dossier(c, nom=""):
     d = c.dossier(nom)
     s, grade = d["service"], C.RANGS_COMBAT[d["grade"]] if d["specialite"] == "combat" else d["grade"]
     postes = [p.lower() for p in d["postes"]]
-    lignes = [f"{d['nom']}, {d['age']} ans, {', '.join([grade, *postes])}. A grandi {H.SUR[d['origine']]}." + (" Au repos." if d["au_repos"] else ""),
+    repos = ""
+    if d["au_repos"]:
+        repos = " Au repos." if d["nom"] == c.capitaine["nom"] else " Repos signalé dans le dernier rapport médical."
+    lignes = [f"{d['nom']}, {d['age']} ans, {', '.join([grade, *postes])}. A grandi {H.SUR[d['origine']]}." + repos,
               *(f"  {x}" for x in d["diplomes"]),
               f"Appréciation : {d['appreciation'].lower()}.", *(f"  {x['texte']} (jour {x['jour']}, par {x['par']})" for x in d["decouvert"]),
               f"À bord depuis {s['jours']} jour(s). Missions : {s['missions']}, dont {s['eclats']} d'éclat. Blessures : {s['blessures']}."]

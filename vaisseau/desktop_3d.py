@@ -1239,8 +1239,7 @@ class Atelier3D(QDialog):
         if g:
             profil=self.partie.profils.get(g.nom,{})
             vie=self.sim.vies.get(g.nom)
-            im=portrait(g.nom,profil.get("specialite",""),chef=g.nom==self.partie.capitaine,
-                        blesse=bool(vie and vie.sante<.6) and getattr(self.partie,"c",None) is None)
+            im=portrait(g.nom,profil.get("specialite",""),chef=g.nom==self.partie.capitaine,blesse=bool(vie and vie.sante<.6) and not hors)
             self.portrait_personne.setPixmap(QPixmap.fromImage(im).scaled(60,80,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.FastTransformation))
         else:self.portrait_personne.clear()
         if g and hors:
@@ -1418,6 +1417,7 @@ class Atelier3D(QDialog):
         self.afficher_prix()
         self.partie.actualiser_commandement()
         self.panneau_services.actualiser()
+        self.panneau_medical.actualiser(etat.get("medical"))
         tactique = etat.get("bataille")
         local = AL.vue(self.partie.c, AL.heure(self.partie.c)) if not tactique and (self.vue_tactique or self.onglets.currentIndex()==1) else {}
         contacts = local.get("contacts", [])
