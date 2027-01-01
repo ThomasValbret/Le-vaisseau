@@ -4,7 +4,7 @@ os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 import unittest
 
 try:
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication, QCheckBox
     from PySide6.QtCore import Qt, QPoint
     from PySide6.QtTest import QTest
     from vaisseau.desktop_3d import Atelier3D,Toile3D,importer_partie
@@ -86,6 +86,37 @@ class AtelierQt3D(unittest.TestCase):
         a.toile.basculer("orbite");self.app.processEvents()
         self.assertFalse(a.toile.grab().isNull())
         a.close()
+
+    def test_rotation_libre_et_parois_reversibles_sans_effet_sur_la_carriere(self):
+        partie = PartieHybride.nouvelle("parole")
+        fenetre = Atelier3D(partie.sim.plan, partie.sim.vol, partie=partie)
+        fenetre.toile.cadrer_interieur()
+        fenetre.show()
+        self.app.processEvents()
+        try:
+            toile = fenetre.toile
+            avant = partie.c.exporter()
+            point = toile.rect().center()
+            QTest.mousePress(toile, Qt.MouseButton.RightButton, pos=point)
+            QTest.mouseMove(toile, point + QPoint(40, 130))
+            QTest.mouseRelease(toile, Qt.MouseButton.RightButton, pos=point + QPoint(40, 130))
+            self.assertGreater(toile.elevation, 1.57)
+            toile.cadrer_interieur()
+            affichage = toile.grab().toImage()
+            parois = next(c for c in fenetre.findChildren(QCheckBox) if c.text() == "Masquer les parois")
+            parois.click()
+            self.assertTrue(toile.masquer_parois)
+            self.assertNotEqual(toile.grab().toImage(), affichage)
+            polygones = [poly for poly, case in toile._hit if toile.plan.cases[case].accessible]
+            self.assertTrue(polygones)
+            point = polygones[-1].boundingRect().center().toPoint()
+            QTest.mouseClick(toile, Qt.MouseButton.LeftButton, pos=point)
+            self.assertIn(toile.selectionnee, toile.plan.cases)
+            parois.click()
+            self.assertFalse(toile.masquer_parois)
+            self.assertEqual(partie.c.exporter(), avant)
+        finally:
+            fenetre.close()
 
     def test_textures_et_portraits(self):
         from vaisseau.desktop_textures3d import texture

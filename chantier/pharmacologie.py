@@ -30,8 +30,8 @@ def avancer(t,rein,foie):
     t["reservoir"]-=d
     clairance=rein if voie=="renale" else foie if voie=="hepatique" else .5*(rein+foie)
     t["concentration"]=(t["concentration"]+d)*exp(-elimination*max(.02,clairance)/duree)
-    if t["reservoir"]<1e-8:t["reservoir"]=0.
-    if t["concentration"]<1e-8:t["concentration"]=0.
+    if t["reservoir"]<=1e-6:t["reservoir"]=0.
+    if t["concentration"]<=1e-6:t["concentration"]=0.
 
 def effet(t):
     if "concentration" not in t:return t.get("effet",0)/1000

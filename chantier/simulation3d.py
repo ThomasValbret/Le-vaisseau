@@ -991,9 +991,13 @@ class Simulation3D:
         self.mode="manuel";self.commandes[source]=(gaz,d)
 
     def tenir(self,acc,omega=ZERO,pas=0.):
-        """Consigne automatique. `pas` : durée pendant laquelle la commande sera tenue sans être relue."""
+        """Consigne automatique répartie entre les propulseurs disponibles.
+
+        `pas` est la durée pendant laquelle la commande sera tenue sans être relue.
+        """
         if not all(isfinite(x) for x in (*acc,*omega)) or len(acc)!=3 or len(omega)!=3:raise ValueError("Consigne invalide")
-        if norme(acc)>12*G or norme(omega)>.2:raise ValueError("Consigne hors domaine du banc")
+        if not isfinite(norme(acc)*self.vol.masse):raise ValueError("Consigne invalide")
+        if norme(omega)>.2:raise ValueError("Consigne hors domaine du banc")
         self.cible_acc=tuple(acc);self.cible_rotation=tuple(omega);self.mode="auto"
         self.horizon=max(HORIZON,float(pas))
         self._tenue_tuyeres=None

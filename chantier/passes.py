@@ -111,11 +111,23 @@ def _imaginer(c, nom):
     return r
 
 
-def _gens(c, nom):
-    """Ce que l'on suit pour cette personne : ce que vous savez d'elle, et les dates qui l'attendent."""
+def attribuer(c, nom):
+    """Fixe le passé de la personne sans le révéler ni déclencher de demande."""
     e = _etat(c)["gens"].setdefault(nom, {"connues": [], "finies": [], "dates": {}})
     if "histoires" not in e:
         e["histoires"] = _imaginer(c, nom)
+    return e
+
+
+def preparer(c):
+    """Même ordre que la journée du bord, avant toute lecture ou confidence."""
+    for nom in sorted(c.equipage):
+        attribuer(c, nom)
+
+
+def _gens(c, nom):
+    """Le calendrier et les entretiens gardent la charge des échéances."""
+    e = attribuer(c, nom)
     for k in histoires(c, nom):
         if "delai" in HISTOIRES[k] and k not in e["dates"]:
             mini, maxi = HISTOIRES[k]["delai"]
@@ -525,7 +537,8 @@ def _echeances(c, nom, e):
 
 def journee(c):
     e = _etat(c)
-    e["gens"] = {n: x for n, x in e["gens"].items() if n in c.equipage}
+    # Une personne en formation à terre conserve son passé sans participer à la vie du bord.
+    e["gens"] = {n: x for n, x in e["gens"].items() if n in c.equipage or n in c.perso["absents"]}
     e["promesses"] = [p for p in e["promesses"] if p["nom"] in c.equipage]
     for n in sorted(c.equipage):
         _echeances(c, n, _gens(c, n))

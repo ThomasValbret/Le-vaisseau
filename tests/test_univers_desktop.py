@@ -32,13 +32,27 @@ class UniversDesktop(unittest.TestCase):
         self.assertIs(p.combat,b)
         self.assertEqual(carte(p)["bord"]["x"],j.carte_connue()["bord"]["x"])
         with tempfile.TemporaryDirectory() as d:
-            f=Path(d)/"partie.json"
-            f.write_text("ancien")
+            ancien = Path(d) / "partie.json"
+            ancien.write_bytes(b"ancien")
+            with self.assertRaisesRegex(Interdit, "déjà utilisé"):
+                p.sauver(ancien)
+            self.assertEqual(ancien.read_bytes(), b"ancien")
+            self.assertIs(p.combat, b)
+            self.assertEqual(b.t, temps)
+
+            f = Path(d) / "escorte.json"
             p.sauver(f)
             repris = PartieHybride.charger(f)
             self.assertIsNotNone(repris.combat)
             self.assertEqual(repris.combat.t, b.t)
             self.assertIs(repris.combat.sim, repris.sim)
+            repris.avancer(1)
+            self.assertEqual(repris.combat.t, temps + 1)
+            repris.sauver(f)
+            suite = PartieHybride.charger(f)
+            self.assertEqual(suite.combat.t, temps + 1)
+            self.assertIs(suite.combat.sim, suite.sim)
+            self.assertEqual(ancien.read_bytes(), b"ancien")
         b.rendre()
         p.terminer_combat()
         self.assertIsNone(j.b)

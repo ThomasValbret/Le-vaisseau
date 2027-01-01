@@ -18,12 +18,12 @@ def choix(groupe):
 def besoin(p):
     return not p.get("decede") and p["sang_ml"]<.80*p["sang_total_ml"]
 
-def apport(p,objet,qualite):
+def apport(p,objet,qualite,volume_max=250.):
     """Restitution bornée après une procédure réalisée. Aucun effet sur la
     plaie ni sur les tissus détruits. Le consommable est débité par le soin.
     """
     if not compatible(POCHES.get(objet),p.get("groupe_sanguin")) or p["decede"]:return 0.
-    volume=min(250.,max(0.,p["sang_total_ml"]-p["sang_ml"]))
+    volume=min(250.,max(0.,volume_max),max(0.,p["sang_total_ml"]-p["sang_ml"]))
     if volume<=0:return 0.
     masse=p.get("masse_erythrocytaire",p["sang_ml"]/p["sang_total_ml"])
     p["masse_erythrocytaire"]=min(1.,masse+volume/p["sang_total_ml"]*max(0.,min(1.,qualite/1000)))

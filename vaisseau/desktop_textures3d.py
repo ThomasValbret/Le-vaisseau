@@ -77,3 +77,23 @@ def ciel(largeur,hauteur):
         p.setBrush(QColor(255,240,225,round(55+bruit((i,4,0))*140)))
         p.drawEllipse(QPointF(x,y),r,r)
     p.end();return im
+
+
+@lru_cache(maxsize=12)
+def table_tracage(largeur, hauteur):
+    """Grille d'affichage sans astres ni mesure physique."""
+    image = QImage(max(1, largeur), max(1, hauteur), QImage.Format.Format_RGB32)
+    p = QPainter(image)
+    degrades = QLinearGradient(0, 0, largeur, hauteur)
+    degrades.setColorAt(0, QColor("#17282e"))
+    degrades.setColorAt(1, QColor("#0b1318"))
+    p.fillRect(image.rect(), degrades)
+    for pas, couleur in ((24, QColor(121, 177, 175, 13)), (120, QColor(121, 177, 175, 27))):
+        p.setPen(couleur)
+        for x in range(largeur // 2 % pas, largeur, pas):
+            p.drawLine(x, 58, x, max(58, hauteur - 58))
+        for y in range(hauteur // 2 % pas, hauteur, pas):
+            if 58 <= y <= hauteur - 58:
+                p.drawLine(0, y, largeur, y)
+    p.end()
+    return image
