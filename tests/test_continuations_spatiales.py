@@ -2,6 +2,7 @@
 from copy import deepcopy
 import json
 import errno
+from os import environ
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -12,7 +13,7 @@ from chantier.carriere import Carriere
 from chantier.vaisseau import Interdit
 from vaisseau.jeu import Jeu
 from vaisseau.partie_hybride import PartieHybride
-from vaisseau.espace import Salve
+from vaisseau.espace import ECART, Salve
 from vaisseau import campagne as CP
 
 
@@ -33,6 +34,109 @@ class Continuations(unittest.TestCase):
         with patch.object(CP, 'engager', side_effect=AssertionError('recréation de rencontre')):
             r = Jeu(carriere=Carriere.importer(donnees))
         return r
+
+    def engagement_au_seuil(self, distance=2000):
+        j = self.ouvrir('voyage')
+        b, c = j.b, j.c
+        cible = b.adversaires[0]
+        # Le témoin commence près du seuil sans déplacer l'horloge mondiale.
+        b.debut = H.instant(c) - 5998
+        b.modes = dict.fromkeys(b.modes, 'capitaine')
+        # La navette de la fixture ne se rend pas d'emblée à cause de sa classe.
+        cible.lui = {**cible.lui, 'rupture': 0}
+        cible.eux.x, cible.eux.y = b.nous.x + distance, b.nous.y
+        cible.eux.vx, cible.eux.vy = b.nous.vx + .4, b.nous.vy
+        salve = Salve('essai-6000', 'nous', b.nous, {'penetrant': 1}, 'croisiere', 500, 1)
+        salve.adv = cible
+        salve = b._inscrire_salve(salve, b.nous)
+        return j, b.ancrage.acteurs[cible], salve.id
+
+    def test_engagement_poursuivi_au_dela_de_6000_selon_la_vue_et_la_reprise(self):
+        environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+        try:
+            from PySide6.QtWidgets import QApplication
+        except ModuleNotFoundError as e:
+            if e.name != 'PySide6':
+                raise
+            self.skipTest('installer requirements-desktop.txt pour tester Qt')
+        from vaisseau.desktop import Fenetre
+
+        app = QApplication.instance() or QApplication([])
+        j, ident, id_salve = self.engagement_au_seuil()
+        debut, instant = j.b.debut, H.instant(j.c)
+
+        def sauvegarder(fenetre, fichier):
+            fenetre.agir({'type': 'sauver', 'fichier': str(fichier)})
+            self.assertIsNone(fenetre.e['refus'])
+
+        def ouvrir(fenetre, fichier, tactique):
+            fenetre.agir({'type': 'partie', 'faire': 'reprendre', 'fichier': str(fichier)})
+            self.assertIsNone(fenetre.e['refus'])
+            if tactique:
+                fenetre.voir_tactique()
+            else:
+                fenetre.voir_interieur()
+            self.assertEqual(fenetre.toile.genre, 'bataille' if tactique else 'bord')
+
+        def relever(fenetre, duree):
+            b, c = fenetre.jeu.b, fenetre.jeu.c
+            self.assertIsNotNone(b)
+            self.assertIsNone(b.fin)
+            self.assertIs(c.activite_spatiale['calcul'], b)
+            self.assertEqual(c.activite_spatiale['suite']['type'], 'attaque')
+            self.assertEqual((b.debut, b.t, H.instant(c)), (debut, duree, instant + duree - 5998))
+            cible = b.adversaires[0]
+            self.assertEqual(b.ancrage.acteurs[cible], ident)
+            navire = RS.navire_cible(c, ident)
+            self.assertIs(cible.eux.etat, navire['deviation'])
+            self.assertFalse(b._au_large(cible))
+            self.assertFalse(any(s.camp == 'ennemi' for s in b.salves))
+            salve = next(s for s in b.salves if s.id == id_salve)
+            self.assertIs(salve.adv, cible)
+            self.assertIs(salve.fiche, RS.projectiles(c)[id_salve])
+            self.assertEqual(salve.fiche['instant'], H.instant(c))
+            return (deepcopy(navire['deviation']), deepcopy(salve.fiche), deepcopy(c.vie['solaire']))
+
+        reference = None
+        with TemporaryDirectory() as dossier, patch(
+            'vaisseau.desktop.QMessageBox.warning', side_effect=AssertionError('Avertissement Qt')
+        ):
+            depart = Path(dossier) / 'depart.json'
+            reprise = Path(dossier) / 'reprise.json'
+            self.assertIsNone(j.agir({'type': 'sauver', 'fichier': str(depart)})['refus'])
+            for tactique in (False, True):
+                for seuil in (None, 5999, 6000):
+                    with self.subTest(tactique=tactique, reprise=seuil):
+                        fenetre = Fenetre(jeu=Jeu(accueil=True))
+                        try:
+                            ouvrir(fenetre, depart, tactique)
+                            b = fenetre.jeu.b
+                            parcours = [relever(fenetre, 5998)]
+                            for duree in range(5999, 6003):
+                                fenetre.pas(1)
+                                self.assertIsNone(fenetre.e['refus'])
+                                self.assertIs(fenetre.jeu.b, b)
+                                etat = relever(fenetre, duree)
+                                self.assertNotEqual(etat[0]['p'], parcours[-1][0]['p'])
+                                self.assertNotEqual(etat[1]['p'], parcours[-1][1]['p'])
+                                parcours.append(etat)
+                                if duree == seuil:
+                                    sauvegarder(fenetre, reprise)
+                                    ouvrir(fenetre, reprise, tactique)
+                                    self.assertEqual(relever(fenetre, duree), etat)
+                                    b = fenetre.jeu.b
+                            if reference is None:
+                                reference = parcours
+                            self.assertEqual(parcours, reference)
+                        finally:
+                            fenetre.close()
+                            app.processEvents()
+
+    def test_croisement_hors_portee_peut_toujours_terminer_une_rencontre(self):
+        j, _, _ = self.engagement_au_seuil(distance=ECART + 1000)
+        b = j.b
+        self.assertIsNone(j.avancer_secondes(1)['refus'])
+        self.assertEqual((b.t, b.fin), (5999, 'croisement'))
 
     def test_sauvegarde_active_par_facade_et_reprise_sans_avance(self):
         j = self.ouvrir()

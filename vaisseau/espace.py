@@ -46,7 +46,6 @@ LUMIERE = 299_792        # km/s
 PAS = 120                # secondes d'un pas du combat par tableaux : ses cadences servent encore ici
 DEPART, CROISEMENT, VITESSE = 60_000, 5_000, 25.0    # km, km, km/s
 ECART = 30_000           # au-delà, et en s'éloignant, on ne se peut plus rien
-LIMITE = 6_000           # secondes
 SALLE = 6.0              # mètres de côté d'une salle
 PLEIN_FOUET = round(1000 * .7 / SALLE ** 2)   # chance qu'un blessé soit sur la trajectoire même : un corps de 0,7 m² dans une salle
 ECLATS = ("eclats", "percant", "canon", "rail", "grenaille", "guide")   # ce qui blesse par des éclats, qu'une doublure peut retenir
@@ -1565,7 +1564,8 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
             if not a.fin:
                 with self._sur(a):
                     self._juger_lui()
-        if not self.fin and (self.t >= LIMITE or all(self._au_large(a) for a in self.vifs)) and not any(s.camp == "ennemi" and s.arrivee(s.but) for s in self.salves):
+        if (not self.fin and all(self._au_large(a) for a in self.vifs)
+                and not any(s.camp == "ennemi" and s.arrivee(s.but) for s in self.salves)):
             self._designer(max(self.vifs, key=lambda a: (not a.n, a.ennemi)))       # on retient le meneur, sinon celui qui s'en tire le mieux
             self._finir("croisement", "Les trajectoires s'écartent : vous êtes hors de portée.")
 
@@ -1684,8 +1684,8 @@ def choix():
             "drones": {k: m["nom"] for k, m in MISSIONS.items()}, "groupes": list(GROUPES), "piratages": PIRATAGES, "leurres": textes(GENRES_LEURRES)}
 
 
-def derouler(b, limite=LIMITE + 600):
-    """Joue tout le combat sans capitaine : chaque officier décide à son pupitre."""
+def derouler(b, limite=6_600):
+    """Déroule le banc sans capitaine dans la durée réservée à l'essai."""
     b.modes = {k: "officier" if m != "ia" else m for k, m in b.modes.items()}
     while not b.fin and b.t < limite:
         b._seconde()
