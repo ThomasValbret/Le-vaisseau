@@ -248,10 +248,8 @@ class Carriere:
         """Le temps passe pour le bord et, chaque mois, pour le monde."""
         self.jour += 1
         CO.recevoir(self)     # un saut d'un jour laisse à toutes les réponses le temps de revenir
-        from . import sante as SA, hygiene as HY
+        from . import sante as SA
         SA.avancer_jusqua_bord(self, INT.minute(self))
-        if "hygiene" in self.vie and not self.mission:
-            HY.journee(self, self.jour - 1, EAU.etat(self).get("confort", 1) if EAU.actif(self) else 1)
         if AME.actifs(self.vaisseau) != self.vaisseau.servent:  # une machine posée, cassée ou réparée
             self._actualiser()
         while self.monde["mois"] < self.mois(self.jour):
@@ -749,11 +747,21 @@ class Carriere:
         self._a_quai()
         if jours < 1:
             raise Interdit("Il faut au moins un jour.")
+        from . import hygiene as HY
+
         delai = self.delai()
         for _ in range(jours):
             self._un_jour()
+            if "solaire" in self.vie:
+                port = DT.port_amarrage(self)
+                if port not in C.LIEUX or A.refuse(self, port):
+                    self._services_en_route()
+                    continue
             self.quai += 1
             V.a_quai(self)
+            if "hygiene" in self.vie:
+                confort = EAU.etat(self).get("confort", 1) if EAU.actif(self) else 1
+                HY.journee(self, self.jour - 1, confort)
             EAU.a_quai(self)
             B.a_quai(self)
             P.journee(self)
@@ -1462,21 +1470,27 @@ class Carriere:
             if not continu:
                 jours += retard  # ancien jeu au jour le jour
             # En temps continu la nouvelle durée du trajet n'est pas du temps vécu.
-            self._travailler(HEURES_ROUTE, True)
-            self._rechercher(HEURES_ROUTE)
-            V.journee(self)
+            self._services_en_route()
+
+    def _services_en_route(self):
+        """Les services du bord avancent aussi sans contrat."""
+        self._travailler(HEURES_ROUTE, True)
+        self._rechercher(HEURES_ROUTE)
+        V.journee(self)
+        if not EAU.a_quai(self):
             EAU.journee(self)
-            B3.fuites_oxygene(self)
-            B3.electrolyser(self)
-            B.journee(self)
-            P.journee(self)
-            COM.journee(self)
+        B3.fuites_oxygene(self)
+        B3.electrolyser(self)
+        B.journee(self)
+        P.journee(self)
+        COM.journee(self)
+        if self.mission:
             COM.imprevus(self)
-            INT.journee(self)
-            VI.journee(self)
-            EQ.journee(self)
-            PSY.journee(self)
-            PAS.journee(self)
+        INT.journee(self)
+        VI.journee(self)
+        EQ.journee(self)
+        PSY.journee(self)
+        PAS.journee(self)
 
     def _avancer(self):
         m, etapes = self.mission, self.mission["contenu"]["etapes"]

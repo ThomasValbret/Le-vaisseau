@@ -159,9 +159,10 @@ class Repas(unittest.TestCase):
         self.assertEqual(reserve.production, [production])
         avant = list(reserve.demandes)
         c.mission = None
-        services = repas.journee(c, 1, reserve.prendre)
+        services = repas.journee(c, 1, reserve.prendre, deposer_production=reserve.stocker)
         self.assertTrue(any(s["servis"] for s in services))
-        self.assertEqual(reserve.demandes, avant)
+        self.assertGreater(len(reserve.demandes), len(avant))
+        self.assertEqual(reserve.production, [production, production])
 
     def test_recolte_non_stockee_ne_nourrit_personne(self):
         c, reserve = en_route(), Reserve(0)
@@ -171,6 +172,21 @@ class Repas(unittest.TestCase):
         self.assertGreater(repas.resume(c, 0)["recolte"]["produites"], 0)
         self.assertTrue(any(s["manques"] for s in resultats))
         self.assertFalse(any(s["servis"] for s in resultats))
+
+    def test_le_vol_sans_contrat_epuise_les_rations_du_bord(self):
+        from chantier import bord3d, intendance
+
+        c = Carriere("repas-sans-contrat")
+        quarts.activer(c)
+        solaire = bord3d.placer_solaire(c)
+        solaire["vol_solaire"] = True
+        objets_bord.consommer(c, "rations", objets_bord.nombre(c, "rations"))
+        objets_bord.poser(c, "rations", 1, quarts.Plan(c).libres[0])
+        resultat = intendance.avancer(c, 0, repas.JOUR)
+        self.assertEqual(objets_bord.nombre(c, "rations"), 0)
+        portions = sum(len(s["servis"]) + len(s.get("supplements", ())) for s in resultat)
+        self.assertEqual(portions, repas.PORTIONS_PAQUET)
+        self.assertTrue(any(s["manques"] for s in resultat))
 
     def test_la_ration_nominative_reste_a_la_personne(self):
         c, reserve = en_route(), Reserve(1)

@@ -2000,8 +2000,12 @@ def _sur_place(c):
 
 def _jour(c):
     """Minuit : le moteur de la carrière compte ce qui a été fait."""
+    from . import allegeance as A, bord3d as B3, contenu as C
+
     q, avant, r = c.vie["quarts"], len(c.journal), []
     mission_avant, etape_avant = c.mission, c.etape()
+    port = DT.port_amarrage(c)
+    service_port = port in C.LIEUX and not A.refuse(c, port)
     hier, voyage, blesses = c.jour, q["voyage"], {n for n in c.equipage if INF.malade(c, n)}
     if c.mission:
         c._route(1, continu=True)
@@ -2012,7 +2016,6 @@ def _jour(c):
         if c.gronder(max(1, voyage["jours"]), voyage.get("but", "arrivee")):
             pass   # le trajet reprendra après votre décision
         elif voyage["jours"] <= 0:
-            from . import bord3d as B3
             if voyage.get("but") == "passage" and "passage" in (c.vie.get("solaire") or {}):
                 voyage["jours"] = 1   # on n'y est pas encore
             elif voyage.get("but") in ("route", "passage") or B3.peut_arriver(c) and not DT.amarre(c):  # une étape en route n'attend pas le port
@@ -2021,15 +2024,17 @@ def _jour(c):
                 voyage["jours"] = 1
                 c.mission["duree"] += 1
                 c.noter(f"Un jour de retard : {B3.dire_distance(c)}.")
-    elif not c.mission:
+    elif not mission_avant and service_port:
         c.passer(1)
+    elif not mission_avant:
+        c._un_jour()
+        c._services_en_route()
     if c.jour > hier:
         r += [_evenement("soin", t, n, c.vie["quarts"]["gens"].get(n), pause) for n, t, pause in INF.nuit(c, hier)]
         plan = Plan(c)
         r += [_evenement("objets", t, pause=pause) for t, pause in OB.nuit(c, plan)]
-        if not c.mission:
+        if service_port:
             OB.ravitailler(c, plan)
-            from . import bord3d as B3
             B3.renouveler_air(c)
     rappel = c.allegeance.pop("rappel", None)
     # Une alarme, même à minuit, sera traitée avec sa preuve par les échéances.
