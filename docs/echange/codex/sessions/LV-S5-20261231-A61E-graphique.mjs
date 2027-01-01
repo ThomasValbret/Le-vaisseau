@@ -32,7 +32,7 @@ let messagesChrome = "";
 chrome.stderr.on("data", data => messagesChrome += data);
 const sockets = [];
 async function attendre(f, message) {
-    for (let i = 0; i < 80; i++) {
+    for (let i = 0; i < 240; i++) {
         const valeur = await f();
         if (valeur) return valeur;
         await delay(150);
