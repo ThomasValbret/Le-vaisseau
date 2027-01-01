@@ -6,6 +6,7 @@ from copy import copy, deepcopy
 from hashlib import sha256
 from math import ceil
 
+from societe import enjeux as ENJ
 from societe import orbites as OR
 from societe import querelles as QU
 from societe import reseau as SO
@@ -1739,6 +1740,8 @@ class Carriere:
         parcourir un calcul en cours, notamment au milieu d'un pas physique.
         """
         d = {k: getattr(self, k) for k in self.CHAMPS}
+        if avec_activite:
+            d["societe"] = ENJ.compacter(d["societe"])
         sauve = json.loads(json.dumps({"version": SAUVEGARDE, "vaisseau": self.vaisseau.exporter(avec_echeances=True), "savoir": S.exporter(self.bord), **d}))
         bord = B3.exporter(self)
         if bord:
@@ -1755,8 +1758,12 @@ class Carriere:
             raise Interdit("Cette sauvegarde vient d'une autre version.")
         if (d["version"] == SAUVEGARDE_ACTIVE) != ("activite_spatiale" in d):
             raise Interdit("Le format de sauvegarde et son interaction active ne correspondent pas.")
-        p = cls(d["graine"])
         d = json.loads(json.dumps(d))
+        try:
+            ENJ.decompacter(d["societe"])
+        except ValueError as erreur:
+            raise Interdit(str(erreur)) from erreur
+        p = cls(d["graine"])
         for k in cls.CHAMPS:
             setattr(p, k, d[k])
         # Les premières coques de #111 consommaient la série spatiale. En
