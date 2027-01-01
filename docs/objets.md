@@ -13,29 +13,26 @@ python3 -m objets missiles              # les munitions assemblées
 python3 -m objets drone chassis_leger tuyere_chimique reservoir_drone pile_drone cerveau_simple canon_court
 ```
 
-| Type | Nombre |
-|---|---|
-| Salles du vaisseau | 101 |
-| Matériel de salle | 121 |
-| Métiers | 59 |
-| Outils personnels | 36 |
-| Salles de station | 70 |
-| Matériel de station | 41 |
-| Armes | 41 |
-| Défenses, leurres compris | 26 |
-| Composants de drone | 84 |
-| Détecteurs | 13 |
-| Furtivité | 10 |
-| Pièces de munition | 26 |
-| Objets déjà dans le jeu, reliés à leurs technologies | 88 |
+Sur la base de #140 après #141, le lecteur renvoie 824 entrées. Pour le décompte du catalogue installé, utiliser `python3 -m objets`.
+
+| Famille | Nombre | Famille | Nombre |
+|---|---:|---|---:|
+| Salles du vaisseau | 109 | Matériel de salle | 146 |
+| Métiers | 61 | Outils personnels | 50 |
+| Salles de station | 72 | Matériel de station | 41 |
+| Armes | 42 | Défenses et leurres | 27 |
+| Composants de drone | 85 | Pièces de munition | 33 |
+| Détecteurs | 18 | Furtivité | 10 |
+| Caméras | 22 | Liaisons | 19 |
+| Objets existants reliés aux technologies | 89 | | |
 
 ### Améliorations et fabrication
 
-Le numéro de version compte les aides distinctes connues. Pour connaître le gain d’une propriété, consulter `Objet.version(sues, propriete)` et `Objet.aides_pour(propriete, sues)`. Une sixième aide compatible peut encore augmenter la puissance d’un réacteur sans allonger son autonomie. Les masses, consommations fixes et défauts restent inchangés par ce calcul. Les moteurs à procédé conservent leur calcul de régime.
+Le numéro de version compte les aides distinctes connues. Consulter `Objet.aides_pour(propriete, sues, materiau=...)` pour les sources effectives. Une sixième aide compatible peut encore améliorer l'efficacité du leurre `silence` contre les missiles sans augmenter celle contre les projectiles cinétiques. Aucune courbe universelle de doublement ne s'applique.
 
-Le [fichier des propriétés](../objets/donnees/proprietes.txt) précise les associations de certaines fiches. Chaque ligne prend la forme `objet | grandeur | aide1 aide2`. Les aides doivent déjà figurer sur l’objet par `+`, par `liens.txt` ou par son procédé. Pour une fiche détaillée, seules les associations écrites augmentent la grandeur. Les autres fiches gardent la portée historique des aides à l’échelle de l’équipement. La tenue mécanique demande une association explicite ou un effet structurel.
+Le [fichier des propriétés](../objets/donnees/proprietes.txt) précise les associations de certaines fiches. Chaque ligne prend la forme `objet | grandeur | aide1 aide2`. Pour les grandeurs physiques des composants et munitions listées dans `DIMENSIONNEES`, écrire l'effet technologique à lire, par exemple `reacteur_drone | energie | cycle_brayton:energie nucleaire_electrique:reacteur_fission.energie`. Le champ `usage` conserve un lien de conception sans gain chiffré. Le moteur à procédé garde son propre calcul. Les autres fiches gardent la portée historique des aides à l'échelle de l'équipement.
 
-Le [lot OW-010](echange/codex/s6-ow010-proprietes-2027-01-01.md) propose un premier gain de 8 % et des gains suivants décroissants. Les paramètres et les associations restent à valider. Le calcul arrondit une seule fois à l’unité du champ. L’arrondi peut masquer un petit gain.
+Les effets identifiés portent sur le nominal. Leur valeur de fabrication provient de la partie et de la maîtrise du procédé. L'arrondi final peut masquer un petit gain. La [proposition S6](echange/codex/sessions/LV-S6-20270101-rendements.md) détaille les compromis et la calibration à revoir avec Catalogue et S2. La [première proposition](echange/codex/s6-ow010-proprietes-2027-01-01.md) reste consultable pour l'historique.
 
 Un plan dessiné décrit ce qu’on souhaite construire. À la fabrication, les pièces, le châssis et les emports d’un drone conservent leurs valeurs et leurs sources. Les procédés de résistance installés à cette date s’appliquent aux pièces faites du matériau concerné. Les salles et matériels achetés par la commande `amenager` gardent aussi leur fiche jusqu’au démontage. Une découverte ultérieure ne transforme aucun de ces exemplaires.
 

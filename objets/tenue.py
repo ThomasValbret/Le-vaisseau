@@ -8,7 +8,7 @@ from zlib import crc32
 
 from technologies.catalogue import TECHNOS
 
-from .catalogue import OBJETS, rendement
+from .catalogue import OBJETS
 
 ECART = 10              # la qualité va de -10 à +10 %
 # nature : (g supportés, matériau habituel)
@@ -73,6 +73,11 @@ def apport(sues):
     return max(-0.5, sum(TECHNOS[x].vaisseau.get("tenue_g", 0) for x in sues if x in TECHNOS and TECHNOS[x].palier) / 100)
 
 
+def gain_assemblage(nombre):
+    """Résorber par moitié les défauts de montage dans la tolérance de fabrication."""
+    return ECART / 100 * (1 - 0.5 ** nombre)
+
+
 def base_g(id_, materiau, gain, resistance_matiere=0):
     """Tenue de la pièce nue, avant charge, appuis, renforts, qualité et usure."""
     return NATURES[nature(id_)][0] * MATERIAUX[materiau][0] * (1 + gain) * (1 + resistance_matiere / 100)
@@ -83,7 +88,7 @@ def resistance(id_, sues=(), materiau=None, qualite=0, charge=None, appui=1.0, e
     if fabrication is None:
         o = OBJETS[id_]
         valeurs = o.valeurs
-        n = base_g(id_, materiau or materiau_habituel(id_), rendement(o.version(sues, "tenue_g") - 1, 0.05))
+        n = base_g(id_, materiau or materiau_habituel(id_), gain_assemblage(o.version(sues, "tenue_g", materiau=materiau) - 1))
         structure = apport(sues)
     else:
         valeurs = fabrication["valeurs"]

@@ -1,40 +1,60 @@
 # Objet | propriété | aides de la fiche applicables à cette propriété
 # Pour une fiche détaillée, seules les associations écrites donnent un gain de version.
 # La propulsion reste calculée par le procédé. tenue_g concerne la structure de la pièce.
-reacteur_drone | energie | cycle_brayton conversion_directe fusion_catalysee reacteur_caloducs nucleaire_electrique fusion_grilles
-reacteur_drone | autonomie | cycle_brayton conversion_directe
-pile_drone | energie | supercondensateurs
-coeur_isotope | energie | thermophotovoltaique
-condensateurs_drone | energie | supraconducteur_ambiant delestage
-condensateurs_drone | autonomie | delestage
-second_reacteur | energie | reacteur_surcritique_actinides fusion_p_bore nef_fragments reacteur_caloducs turbine_potassium coeur_vapeur reacteur_deux_usages
+# Les apports dimensionnés indiquent la clé de la fiche technologique, en % du nominal.
+# « usage » garde les liens de conception qui ne donnent pas de gain physique.
+# Fission compacte : énergie du cycle et de la conversion électrique. Les filières de
+# fusion sont d'autres coeurs. Les caloducs privilégient la fiabilité, pas la puissance.
+reacteur_drone | energie | cycle_brayton:energie nucleaire_electrique:reacteur_fission.energie
+reacteur_drone | chaleur | nucleaire_electrique:chaleur
+reacteur_drone | usage | conversion_directe fusion_catalysee fusion_grilles reacteur_caloducs
+pile_drone | energie | supercondensateurs:energie_tir
+coeur_isotope | energie | thermophotovoltaique:energie
+condensateurs_drone | energie | supraconducteur_ambiant:energie
+condensateurs_drone | usage | delestage
+second_reacteur | energie | turbine_potassium
 second_reacteur | securite | blindage_en_ombre reacteur_caloducs
+second_reacteur | usage | reacteur_surcritique_actinides fusion_p_bore nef_fragments coeur_vapeur reacteur_deux_usages
+chassis_lourd | blindage | titane
+chassis_lourd | usage | drones_combat
+chassis_lourd | charge | titane:resistance nanotubes:resistance
+chassis_repliable | usage | pilote_embarque materiaux_memoire
+chassis_repliable | tenue_g | materiaux_memoire
+chassis_porteur | charge | nanotubes:resistance
+chassis_porteur | usage | essaim_gigogne
+chassis_porteur | blindage | nanotubes
+chassis_ligne | charge | nanotubes:resistance
+chassis_ligne | usage | essaim_gigogne
+chassis_ligne | blindage | blindage_gradue
+reservoir_drone | usage | ergols_denses iode_solide
+ailettes_drone | evacue | caloducs:evacue radiateurs_brulants:radiateur.evacue
+ailettes_drone | usage | ailettes_autoreparantes radiateurs_deployables
+gouttes_drone | usage | fluides_vide radiateur_ruban
+bloc_glace | usage | puits_thermiques extraction_glace
+benne | usage | capture_asteroide
+gyroscopes | couple | drone_haute_acceleration:manoeuvre
+gyroscopes_supra | usage | aimants_haute_temperature
+ergols_munition | usage | ergols_optimises
+jets_froids | usage | electrothermique
+reservoir_hydrures | usage | hydrogene_sans_perte reservoirs_tresses
+reservoir_tresse | ergols | ergols_gelifies:reservoir_liquide.tonnes
 
-chassis_leger | charge | graphene coque_alveolee
-chassis_leger | blindage | graphene coque_sandwich
+chassis_leger | usage | graphene
+chassis_leger | charge | coque_alveolee:resistance
+chassis_leger | blindage | coque_sandwich
 chassis_leger | tenue_g | coque_alveolee coque_sandwich
-chassis_moyen | charge | verre_metallique mousse_metallique
+chassis_moyen | charge | verre_metallique:resistance mousse_metallique:resistance
 chassis_moyen | blindage | verre_metallique
 chassis_moyen | tenue_g | mousse_metallique
-chassis_lourd | charge | titane nanotubes
-chassis_lourd | blindage | titane drones_combat
-chassis_lourd | tenue_g | drones_combat
-chassis_micro | charge | impression_multimateriaux aerogel
+chassis_micro | usage | impression_multimateriaux aerogel
 chassis_micro | blindage | plasma_ablatif
 chassis_micro | tenue_g | impression_multimateriaux
-chassis_repliable | charge | materiaux_memoire
-chassis_repliable | blindage | pilote_embarque
-chassis_repliable | tenue_g | materiaux_memoire
-chassis_vivant | charge | materiaux_programmables
+chassis_vivant | usage | materiaux_programmables
 chassis_vivant | blindage | polymeres_autocicatrisants
 chassis_vivant | tenue_g | materiaux_programmables
-chassis_troncons | charge | structures_treillis
+chassis_troncons | usage | structures_treillis
 chassis_troncons | blindage | materiaux_programmables
 chassis_troncons | tenue_g | structures_treillis
-chassis_porteur | charge | nanotubes essaim_gigogne
-chassis_porteur | blindage | nanotubes
-chassis_ligne | charge | nanotubes essaim_gigogne
-chassis_ligne | blindage | blindage_gradue
 plaque_graduee | blindage | mousse_metallique basalte composites_gradues
 plaque_graduee | tenue_g | composites_gradues
 
@@ -58,18 +78,18 @@ yeux_quantiques | tri | detecteurs_quantiques
 yeux_quantiques | capteurs | radar_quantique detecteurs_quantiques gravimetrie
 
 # Le calcul du jet sélectionne ses propres composants. Les réservoirs et l'orientation sont distincts.
-tuyeres_jumelles | couple | jet_courbe moteurs_accordes
-tuyeres_arc | couple | aimants_haute_temperature
-tuyeres_gouttelettes | couple | emission_champ
-moteur_poudre | ergols | ergols_denses reservoirs_tresses
-moteur_liquide | ergols | ergols_denses
-etage_poudre | ergols | ergols_denses reservoirs_tresses
-etage_liquide | ergols | ergols_denses ergols_optimises
-moteur_hybride_munition | ergols | reservoirs_tresses
+tuyeres_jumelles | couple | jet_courbe:manoeuvre
+tuyeres_jumelles | usage | moteurs_accordes
+tuyeres_arc | usage | aimants_haute_temperature
+tuyeres_gouttelettes | usage | emission_champ
+moteur_poudre | usage | ergols_denses reservoirs_tresses
+moteur_liquide | usage | ergols_denses
+etage_poudre | usage | ergols_denses reservoirs_tresses
+etage_liquide | usage | ergols_denses ergols_optimises
+moteur_hybride_munition | ergols | reservoirs_tresses:reservoir_liquide.tonnes
 
 # Autres composants de drone à plusieurs propriétés.
-voile_drone | poussee | freinage_interstellaire bulle_plasma voile_diffractive
-voile_drone | ejection | bulle_plasma
+voile_drone | usage | freinage_interstellaire bulle_plasma voile_diffractive
 nid_drone | repare | essaim_reparation
 neurones_culture | ia | calcul_neuromorphique
 neurones_culture | autonomie | repliement_proteines
@@ -77,9 +97,9 @@ liaison_lumiere | liaison | capteurs_quantiques drone_relais
 liaison_lumiere | protection | emission_furtive
 liaison_quantique | liaison | intrication_distribuee repeteurs_quantiques
 liaison_quantique | protection | sceau_quantique
-tuyeres_attitude | couple | vectorisation drone_haute_acceleration
-tuyeres_attitude | poussee | plasma_ablatif emission_champ
-tuyeres_attitude | ejection | monergol_propre
+tuyeres_attitude | couple | vectorisation:manoeuvre drone_haute_acceleration:manoeuvre
+tuyeres_attitude | poussee | plasma_ablatif:tuyeres_electriques.lateral emission_champ:tuyeres_electriques.lateral
+tuyeres_attitude | usage | monergol_propre
 cabine_pilote | ia | manoeuvre_evasive
 cabine_pilote | autonomie | ordre_humain
 cabine_pilote | protection | endurance_g
@@ -96,10 +116,9 @@ conduite_assistee | conduite | tir_surveille
 conduite_surveillee | ia | guidage_terminal
 conduite_surveillee | conduite | reseau_tir guidage_terminal
 conduite_reseau | conduite | calcul_neuromorphique
-banc_recharge | recharge | supraconducteur_ambiant
-plateau_bombes | poussee | amortisseurs_poussee meduse mini_impulsions
-plateau_bombes | ejection | microfission_antiprotons
-filet_micro_ondes | poussee | films_minces metamateriaux
+banc_recharge | usage | supraconducteur_ambiant
+plateau_bombes | usage | amortisseurs_poussee meduse mini_impulsions microfission_antiprotons
+filet_micro_ondes | usage | films_minces metamateriaux
 
 # Autres équipements à plusieurs propriétés qui atteignaient l'ancienne limite.
 centrale_orbite | prosperite | essaim_solaire films_minces fusion mine_mercure porte_faisceaux conversion_mhd

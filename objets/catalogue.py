@@ -10,12 +10,12 @@ Une ligne de donnees/ : type | identifiant | nom | technologies | usage [valeurs
 
 from dataclasses import dataclass, field
 from functools import lru_cache
-from math import atanh, tanh
+from math import isfinite, log2
 from pathlib import Path
 import re
 
 from technologies.bord import COMPRISE, UTILISEE
-from technologies.catalogue import TECHNOS
+from technologies.catalogue import TECHNOS, favorable
 
 from . import moteurs
 
@@ -39,9 +39,14 @@ FIXES = {"masse", "kw", "chaleur", "prises", "attaches", "longueur", "g_max", "p
 CANAUX = ("thermique", "optique", "radar", "emissions", "sillage", "neutrinos")   # par où l'on se trahit, voir detection.py
 
 
-def rendement(nombre, premier=GAIN_VERSION):
-    """Gain relatif. Chaque apport réduit la marge de progrès sur la même grandeur."""
-    return tanh(nombre * atanh(premier))
+# Les coefficients de ces grandeurs viennent de la fiche du procédé.
+# Une simple association au catalogue ne fournit pas de kg, kW, N ou m/s.
+DIMENSIONNEES = {"chaleur", "energie", "poussee", "ejection", "charge", "couple", "ergols", "evacue", "fret", "gaz", "recharge"}
+
+
+def _residuel(valeur, limite, nombre):
+    """Chaque amélioration corrige une fraction des erreurs encore présentes."""
+    return valeur + (limite - valeur) * (1 - (1 - GAIN_VERSION) ** nombre)
 
 
 @dataclass(frozen=True)
@@ -55,6 +60,7 @@ class Objet:
     valeurs: dict = field(default_factory=dict)
     details: dict = field(default_factory=dict)   # salle où il se pose, spécialité, genre, supports…
     proprietes: dict = field(default_factory=dict)  # grandeur -> aides compatibles
+    apports: dict = field(default_factory=dict)  # grandeur -> {procédé: effet du catalogue technologique}
 
     @property
     def palier(self):
@@ -86,32 +92,84 @@ class Objet:
             return True
         return cle not in FIXES and self.valeurs[cle] > 0
 
-    def aides_pour(self, cle, sues):
+    def aides_pour(self, cle, sues, *, materiau=None):
         """Sources d'une grandeur. Le procédé moteur a son propre calcul."""
-        if cle != "tenue_g" and not self._variable(cle):
+        if self.type == "furtivite" and cle in CANAUX and self.valeurs.get(cle, 0) >= 0:
+            return ()  # un surcroît de signature est un défaut
+        if cle != "tenue_g" and cle not in self.apports and not self._variable(cle):
             return ()
         if self.proprietes or cle == "tenue_g" or "procede" in self.details:
             aides = self.proprietes.get(cle, ())
         else:
             # Contrat historique de +technologie sans précision, à l'échelle de l'équipement.
             aides = self.aides
+        if self.type in ("composant", "munition") and cle in DIMENSIONNEES:
+            aides = (x for x in aides if x in self.apports.get(cle, {}))
+        if self.type == "composant" and self.proprietes:
+            from . import tenue
+            matiere = materiau or tenue.materiau_habituel(self.id)
+            aides = (x for x in aides if x not in tenue.MATERIAUX or x == matiere)
         return tuple(dict.fromkeys(x for x in aides if x in sues))
 
-    def version(self, sues, propriete=None):
+    def version(self, sues, propriete=None, *, materiau=None):
         """Numéro indicatif de l'équipement ou d'une propriété, sans quota."""
         if propriete is None:
             return 1 + len(set(self.aides).intersection(sues))
-        return 1 + len(self.aides_pour(propriete, sues))
+        return 1 + len(self.aides_pour(propriete, sues, materiau=materiau))
 
-    def ameliorees(self, sues):
+    def variations(self, sues, *, materiau=None, bord=None):
+        """Contributions en % du nominal, comme Bord.effets, avec leur provenance."""
+        table = bord.arbre.technos if bord is not None else TECHNOS
+        effets = {}
+        for cle, liens in self.apports.items():
+            for x in self.aides_pour(cle, sues, materiau=materiau):
+                champ = liens[x]
+                taux = table[x].vaisseau[champ]
+                if bord is not None and bord.etats.get(x) == UTILISEE and favorable(champ, taux):
+                    taux /= 2
+                effets.setdefault(cle, {})[x] = taux
+        return effets
+
+    def ameliorees(self, sues, *, materiau=None, bord=None):
         """Les apports se cumulent séparément, avec un seul arrondi par grandeur."""
-        return self._calcul(sues, lambda k: rendement(self.version(sues, k) - 1))
+        r = self.valeurs.copy()
+        sues = frozenset(sues)
+        effets = self.variations(sues, materiau=materiau, bord=bord)
+        for cle, valeur in self.valeurs.items():
+            aides = self.aides_pour(cle, sues, materiau=materiau)
+            if not aides:
+                continue
+            n = len(aides)
+            if cle in self.apports:
+                # Les gains portent sur le nominal. Les améliorations d'un
+                # même objet ne se multiplient pas les unes par les autres.
+                v = valeur * (1 + sum(effets[cle].values()) / 100)
+            elif self.type == "defense" and cle in GENRES_ARME:
+                v = _residuel(valeur, max(950, valeur), n)
+            elif self.type == "furtivite" and cle in CANAUX:
+                v = _residuel(valeur, min(-90, valeur), n)
+            elif cle == "precision" and "canal" in self.details:
+                v = _residuel(valeur, max(1000, valeur), n)
+            elif cle == "portee":
+                # Comme distance_detection : aller-retour pour un écho actif.
+                exposant = 0.25 if self.details.get("mode") == "actif" else 0.5
+                v = valeur * (1 + GAIN_VERSION * n) ** exposant
+            else:
+                # Points de jeu historiques : le premier apport conserve le
+                # gain initial. Pour le même supplément il faut doubler les
+                # solutions distinctes (version de départ comprise).
+                v = valeur * (1 + GAIN_VERSION * log2(1 + n))
+            r[cle] = round(v)
+        if "procede" in self.details:
+            r.update(_moteur(self.valeurs, self.details, sues))
+        return r
 
-    def _calcul(self, sues, gain):
+    def _valeurs_v1(self, sues, nombre):
+        """Lecture des sauvegardes qui ne stockaient pas les valeurs réalisées."""
         r = self.valeurs.copy()
         for cle, valeur in self.valeurs.items():
             if self._variable(cle):
-                n = round(valeur * (1 + gain(cle)))
+                n = round(valeur * (1 + GAIN_VERSION * nombre))
                 r[cle] = max(-90, n) if valeur < 0 else n
         if "procede" in self.details:
             r.update(_moteur(self.valeurs, self.details, sues))
@@ -174,13 +232,28 @@ def _lire():
             continue
         ident, champ, sources = (x.strip() for x in ligne.split("|"))
         o = fiches[ident]
-        aides = tuple(sources.split())
+        termes = [x.partition(":") for x in sources.split()]
+        aides = tuple(x for x, _, _ in termes)
+        dimensionnee = o.type in ("composant", "munition") and champ in DIMENSIONNEES
+        if any(bool(sep) != dimensionnee for _, sep, _ in termes):
+            raise ValueError(f"Coefficient manquant ou inattendu : {ligne}")
+        if dimensionnee:
+            apports = {x: effet for x, _, effet in termes}
+            if not all(x in TECHNOS and effet in TECHNOS[x].vaisseau
+                       and isfinite(TECHNOS[x].vaisseau[effet]) and TECHNOS[x].vaisseau[effet] > 0
+                       for x, effet in apports.items()):
+                raise ValueError(f"Apport invalide : {ligne}")
+            o.apports[champ] = apports
         if (champ in o.proprietes or not aides or not set(aides) <= set(o.aides)
-                or len(set(aides)) != len(aides) or (champ != "tenue_g" and not o._variable(champ))
+                or len(set(aides)) != len(aides) or (champ not in ("tenue_g", "usage") and not o._variable(champ)
+                    and not (champ == "chaleur" and dimensionnee and o.valeurs.get(champ, 0) > 0))
                 or ("procede" in o.details and champ in ("poussee", "ejection"))):
             raise ValueError(f"Amélioration incompatible ou en double : {ligne}")
         o.proprietes[champ] = aides
     for o in fiches.values():
+        if o.type in ("composant", "munition") and o.aides and not o.proprietes and "procede" not in o.details:
+            if any(o._variable(k) for k in DIMENSIONNEES):
+                raise ValueError(f"{o.id} : préciser les apports physiques ou l’usage")
         if o.proprietes and "procede" not in o.details:
             absentes = set(o.aides).difference(*o.proprietes.values())
             if absentes:

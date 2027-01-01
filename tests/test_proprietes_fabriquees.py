@@ -10,9 +10,9 @@ from unittest.mock import patch
 
 from chantier import amenagement
 from chantier.carriere import Carriere
-from objets import tenue
+from objets import fabrication, tenue
 from objets.atelier import Plan, Interdit, modele
-from objets.catalogue import OBJETS, defense, rendement
+from objets.catalogue import OBJETS, defense
 from technologies.bord import Bord, COMPRISE, UTILISEE
 from technologies.catalogue import TECHNOS
 from technologies.monde import Monde
@@ -39,28 +39,104 @@ def mesures(plan):
 
 class Proprietes(unittest.TestCase):
     def test_sixieme_gain_sur_la_seule_propriete_visee(self):
-        o = OBJETS["reacteur_drone"]
-        aides = o.proprietes["energie"]
+        # Six aides réelles visant les missiles. La sixième ne
+        # cible pas la cinétique, qui doit conserver sa valeur.
+        o = OBJETS["silence"]
+        aides = o.proprietes["missile"]
         cinq, six = aides[:5], aides[:6]
         self.assertEqual(o.version(six), 7)
-        self.assertEqual(o.version(six, "energie"), 7)
-        self.assertGreater(o.ameliorees(six)["energie"], o.ameliorees(cinq)["energie"])
-        for champ in ("autonomie", "masse", "chaleur", "prises"):
+        self.assertEqual(o.version(six, "missile"), 7)
+        self.assertGreater(o.ameliorees(six)["missile"], o.ameliorees(cinq)["missile"])
+        for champ in ("cinetique", "masse", "kw", "signature"):
             self.assertEqual(o.ameliorees(six)[champ], o.ameliorees(cinq)[champ])
         self.assertEqual(o.ameliorees(six), o.ameliorees((*reversed(six), *six, "interferometrie")))
         self.assertEqual(tenue.resistance(o.id, six), tenue.resistance(o.id))
-        self.assertAlmostEqual(rendement(1), 0.08)
-        self.assertLess(rendement(7) - rendement(6), rendement(2) - rendement(1))
-        self.assertLessEqual(rendement(10000), 1)
+        scores = [o.ameliorees(six[:n])["missile"] for n in range(7)]
+        self.assertLess(scores[6] - scores[5], scores[2] - scores[1])
+
+    def test_pas_de_doublement_universel_ni_defense_parfaite(self):
+        o = OBJETS["silence"]
+        aides = tuple(f"voie_{n}" for n in range(50))
+        temoin = replace(o, aides=aides, proprietes={"missile": aides})
+        score = temoin.ameliorees(aides)["missile"]
+        self.assertGreater(score, 2 * o.valeurs["missile"])
+        self.assertLessEqual(score, 950)
+        self.assertEqual(temoin.ameliorees(aides)["essaim"], o.valeurs["essaim"])
 
     def test_extension_sans_eviction_ni_confusion_de_proprietes(self):
         o = OBJETS["reacteur_drone"]
-        aides = (*o.aides, "turbine_ceramique")
-        autre = replace(o, aides=aides, proprietes={**o.proprietes, "energie": aides})
-        self.assertGreater(autre.ameliorees(aides)["energie"], o.ameliorees(aides)["energie"])
-        self.assertEqual(autre.ameliorees(aides)["autonomie"], o.ameliorees(aides)["autonomie"])
-        self.assertEqual(autre.version(aides, "masse"), 1)
-        self.assertEqual(autre.ameliorees(o.aides), o.ameliorees(o.aides))
+        # Banc de capacité, chaque procédé a son apport déclaré en % du nominal.
+        aides = tuple(f"conversion_{n}" for n in range(7))
+        essais = replace(o, aides=aides, proprietes={"energie": aides},
+                         apports={"energie": {x: "energie" for x in aides}})
+        with patch.dict(TECHNOS, {x: replace(TECHNOS["cycle_brayton"], id=x) for x in aides}):
+            self.assertEqual(essais.ameliorees(aides[:1])["energie"], 972)
+            for n in range(1, len(aides) + 1):
+                v = essais.ameliorees(aides[:n])
+                self.assertGreater(v["energie"], essais.ameliorees(aides[:n-1])["energie"])
+                for champ in ("autonomie", "masse", "chaleur", "prises"):
+                    self.assertEqual(v[champ], o.valeurs[champ])
+            self.assertEqual(essais.version(aides, "masse"), 1)
+            self.assertEqual(essais.ameliorees((*reversed(aides), *aides)), essais.ameliorees(aides))
+
+    def test_la_matiere_choisie_conditionne_le_gain_et_son_prix(self):
+        o = OBJETS["chassis_lourd"]
+        acier, titane, tubes = [fabrication.piece(o.id, o.aides, m, {})
+                                for m in ("acier", "titane", "nanotubes")]
+        self.assertEqual(acier["valeurs"], o.valeurs)
+        self.assertEqual(titane["sources"]["charge"], ["titane"])
+        self.assertEqual(tubes["sources"]["charge"], ["nanotubes"])
+        self.assertEqual(tubes["materiau"], "nanotubes")
+        self.assertGreater(tubes["valeurs"]["charge"], titane["valeurs"]["charge"])
+        self.assertEqual(tubes["valeurs"]["blindage"], o.valeurs["blindage"])
+        self.assertGreater(tubes["prix"], titane["prix"])
+
+    def test_calibrage_du_monde_et_defaut_entier_au_premier_usage(self):
+        b = Bord(Monde(Arbre("parole")))
+        x = "nucleaire_electrique"
+        b._savoir(x, UTILISEE, ["Maud"])
+        tech = b.arbre.technos[x]
+        with patch.dict(tech.vaisseau, {"reacteur_fission.energie": 6, "chaleur": 2}):
+            realise = fabrication.piece("reacteur_drone", {x}, "acier", {}, bord=b)
+            self.assertEqual(realise["apports"], {"energie": {x: 3}, "chaleur": {x: 2}})
+            b._savoir(x, COMPRISE, ["Maud"])
+            suivant = fabrication.piece("reacteur_drone", {x}, "acier", {}, bord=b)
+            self.assertEqual(suivant["valeurs"]["energie"], 954)
+        self.assertEqual(realise["valeurs"]["energie"], 927)
+        self.assertEqual(realise["valeurs"]["chaleur"], 459)
+
+    def test_relecture_fiche_v2_anterieure_aux_nouveaux_rendements(self):
+        plan = modele("brute", OBJETS["reacteur_drone"].aides)
+        plan._realiser(plan.sues, {})
+        r = piece(plan, "reacteur_drone")["fabrication"]
+        r.pop("apports")
+        r.pop("materiau")
+        r["valeurs"].update(energie=1302, autonomie=35, chaleur=450)
+        r["sources"] = {"energie": list(OBJETS["reacteur_drone"].aides),
+                        "autonomie": ["cycle_brayton", "conversion_directe"]}
+        d = json.loads(json.dumps(plan.exporter()))
+        repris = Plan.importer(d)
+        self.assertEqual(repris.exporter(), d)
+        self.assertEqual(repris.valeurs(piece(repris, "reacteur_drone"))["energie"], 1302)
+
+    def test_pas_de_fusion_gratuite_ni_de_blindage_par_le_pilote(self):
+        o = OBJETS["reacteur_drone"]
+        self.assertEqual(o.ameliorees({"fusion_grilles", "conversion_directe", "fusion_catalysee",
+                                      "reacteur_caloducs"}), o.valeurs)
+        self.assertEqual(o.ameliorees({"cycle_brayton"})["energie"], 972)
+        self.assertEqual(o.ameliorees({"nucleaire_electrique"})["energie"], 936)
+        self.assertEqual(o.ameliorees(o.aides)["autonomie"], 30)
+        repliable = OBJETS["chassis_repliable"]
+        self.assertEqual(repliable.ameliorees({"pilote_embarque"}), repliable.valeurs)
+        self.assertIn("pilote_embarque", repliable.aides)
+        peau = OBJETS["coque_peinte"]
+        self.assertEqual(peau.ameliorees(peau.aides)["thermique"], peau.valeurs["thermique"])
+        self.assertLess(peau.ameliorees(peau.aides)["radar"], peau.valeurs["radar"])
+
+    def test_la_portee_suit_le_trajet_du_signal(self):
+        for k, exposant in (("radar_veille", 0.25), ("lunette_bord", 0.5)):
+            o = OBJETS[k]
+            self.assertEqual(o.ameliorees(o.aides[:1])["portee"], round(o.valeurs["portee"] * 1.08 ** exposant))
 
     def test_tenue_structurelle_et_modele_du_jet(self):
         o = OBJETS["chassis_leger"]

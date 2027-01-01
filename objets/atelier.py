@@ -145,30 +145,30 @@ class Plan:
         """Produit un exemplaire indépendant. Un plan importé ne fournit ni procédés ni bonus."""
         exemplaire = deepcopy(self)
         connues = savoirs(bord)
-        exemplaire._realiser(connues, F.matieres(bord))
+        exemplaire._realiser(connues, F.matieres(bord), bord=bord)
         if problemes := exemplaire.problemes(connues, titres):
             raise Interdit(problemes[0])
         return exemplaire
 
-    def _realiser(self, connues, traitements, *, ancien=False):
+    def _realiser(self, connues, traitements, *, ancien=False, bord=None):
         self.sues = self.sues.intersection(connues)
-        self.fabrication = F.piece(self.chassis, self.sues, self.materiau, traitements, ancien=ancien)
+        self.fabrication = F.piece(self.chassis, self.sues, self.materiau, traitements, ancien=ancien, bord=bord)
         for p in self.pieces:
             matiere = p.get("materiau") or S.materiau_habituel(p["id"])
-            p["fabrication"] = F.piece(p["id"], self.sues, matiere, traitements, ancien=ancien)
+            p["fabrication"] = F.piece(p["id"], self.sues, matiere, traitements, ancien=ancien, bord=bord)
             for i, x in enumerate(p["emports"]):
                 if isinstance(x, Plan):
                     if not ancien:  # En v1, importer a déjà repris le sous-plan avec ses propres savoirs.
-                        x._realiser(connues, traitements)
+                        x._realiser(connues, traitements, bord=bord)
                 else:
-                    fiches = [F.caracteristiques(k, self.sues, ancien=ancien) for k in x.pieces]
+                    fiches = [F.caracteristiques(k, self.sues, ancien=ancien, bord=bord) for k in x.pieces]
                     p["emports"][i] = Munition(x.pieces, self.sues, x.nom, fabrication=fiches)
 
     # --- Lire -------------------------------------------------------------------------
     def valeurs(self, piece=None):
         if piece is not None:
             return _valeurs(piece, self.sues)
-        return self.fabrication["valeurs"] if self.fabrication else OBJETS[self.chassis].ameliorees(self.sues)
+        return self.fabrication["valeurs"] if self.fabrication else OBJETS[self.chassis].ameliorees(self.sues, materiau=self.materiau)
 
     def mecanique(self, piece=None):
         fiche = piece.get("fabrication") if piece is not None else self.fabrication
@@ -371,7 +371,7 @@ def _masse(x):
 
 
 def _valeurs(p, sues):
-    return p["fabrication"]["valeurs"] if p.get("fabrication") else OBJETS[p["id"]].ameliorees(sues)
+    return p["fabrication"]["valeurs"] if p.get("fabrication") else OBJETS[p["id"]].ameliorees(sues, materiau=p.get("materiau"))
 
 
 def _masse_piece(p, sues):
