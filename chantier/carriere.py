@@ -1225,6 +1225,8 @@ class Carriere:
             return [self.journal[-1][1]]
         IDS.assurer_personne(self, fiche)
         self.capitaine = {**fiche, "nom": nom, "grade": C.OFFICIER}
+        from . import personnalites as PN
+        PN.initialiser(self, nom, self.capitaine)
         from . import sante as SA, physiologie as PH
         if SA.presente(self):
             vieux = SA.corps(self, ancien["nom"])

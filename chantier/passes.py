@@ -117,11 +117,16 @@ def attribuer(c, nom):
     e = _etat(c)["gens"].setdefault(nom, {"connues": [], "finies": [], "dates": {}})
     if "histoires" not in e:
         e["histoires"] = _imaginer(c, nom)
+    from . import personnalites as PN
+    if nom in c.equipage:
+        PN.initialiser(c, nom, c.equipage[nom], e["histoires"])
     return e
 
 
 def preparer(c):
     """Même ordre que la journée du bord, avant toute lecture ou confidence."""
+    from . import personnalites as PN
+    PN.initialiser(c, c.capitaine["nom"], c.capitaine)
     for nom in sorted(c.equipage):
         attribuer(c, nom)
 
@@ -270,9 +275,13 @@ def _tient(c, nom):
         for cause, x in HISTOIRES[k]["tient"].items():
             poids[cause] = poids.get(cause, 0) + x
             sources.setdefault(cause, []).append((abs(x), k))
-    for t in PE.de(c, nom)["traits"]:
+    fiche = PE.de(c, nom)
+    for t in fiche["traits"]:
         for cause, x in CARACTERE.get(t, {}).items():
             poids[cause] = poids.get(cause, 0) + x
+    from . import personnalites as PN
+    for cause, x in PN.poids_decision(fiche).items():
+        poids[cause] = poids.get(cause, 0) + x
     return poids, sources
 
 
