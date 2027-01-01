@@ -107,9 +107,11 @@ class Jeu:
         self._ouvrir(fichier, graine, carriere=carriere)
 
     def _ouvrir(self, fichier=None, graine="parole", *, carriere=None):
-        self.fichier = Path(fichier) if fichier else None
-        existe = self.fichier and self.fichier.exists()
-        self.c = carriere if carriere is not None else (Carriere.importer(json.loads(self.fichier.read_text(encoding="utf-8"))) if existe else Carriere(graine))
+        chemin = Path(fichier) if fichier else None
+        existe = chemin and chemin.exists()
+        self.c = carriere if carriere is not None else (Carriere.importer(json.loads(chemin.read_text(encoding="utf-8"))) if existe else Carriere(graine))
+        self.fichier = chemin
+        self._fichier_enregistre = chemin if existe else None
         neuf = not Q.actif(self.c)
         Q.activer(self.c)
         if getattr(self.c, "bord3d", None) is None:
@@ -817,8 +819,8 @@ class Jeu:
             fichier = Path(d.get("fichier") or "partie.json")
             if not fichier.exists():
                 raise Interdit("Aucune sauvegarde à reprendre.")
-            self.accueil = False
             self._ouvrir(fichier)
+            self.accueil = False
             return
         if faire == "accueil":
             self._au_calme()
@@ -830,7 +832,8 @@ class Jeu:
         fichier = Path(d.get("fichier") or "partie.json")
         if fichier.exists() or fichier.is_symlink():
             raise Interdit("Ce nom de sauvegarde est déjà utilisé. Choisissez un autre nom, ou utilisez Reprendre.")
-        self._ouvrir(fichier, carriere=Carriere(graine))
+        self._ouvrir(carriere=Carriere(graine))
+        self.fichier = fichier  # nom proposé, encore libre à vérifier au premier enregistrement
         if faire == "scenario":
             scenarios.appliquer(self, d.get("scenario") or "commandement")
         self.accueil = False
@@ -839,10 +842,14 @@ class Jeu:
         self._au_calme()
         fichier = Path(str(d["fichier"])) if d.get("fichier") else self.fichier or Path("partie.json")
         try:
-            ecrire(fichier, json.dumps(self.c.exporter(), ensure_ascii=False))
+            ecrire(fichier, json.dumps(self.c.exporter(), ensure_ascii=False),
+                   creation=fichier != self._fichier_enregistre)
+        except FileExistsError as e:
+            raise Interdit("Nom déjà utilisé. La sauvegarde précédente est intacte. "
+                           "Utilisez sauver avec un autre nom de fichier.") from e
         except OSError as e:
             raise Interdit(f"Sauvegarde impossible : {e.strerror or e}. La sauvegarde précédente est intacte.") from e
-        self.fichier = fichier
+        self.fichier = self._fichier_enregistre = fichier
         self._ecrire(f"Partie sauvegardée : {self.fichier}.")
 
     # --- Ce que la page montre ------------------------------------------------------------------------
