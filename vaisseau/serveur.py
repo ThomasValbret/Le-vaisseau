@@ -67,6 +67,11 @@ def creer_serveur(port=0, graine=None, fichier=None, bord=None, jeu=None):
     session = jeu or (None if fichier else Session(graine, bord))
     depart = lire_plan(None) if fichier is DEPART else None
     pages = {"/": ("plan.html" if fichier else "jeu.html" if jeu else "page.html", "text/html"), "/rendu.js": ("rendu.js", "text/javascript"), "/jeu.js": ("jeu.js", "text/javascript"), "/personnages.js": ("personnages.js", "text/javascript"), "/carte.js": ("carte.js", "text/javascript"), "/alentours.js": ("alentours.js", "text/javascript"), "/quai.js": ("quai.js", "text/javascript"), "/cameras.js": ("cameras.js", "text/javascript"), "/route.js": ("route.js", "text/javascript"), "/ondes.js": ("ondes.js", "text/javascript"), "/passerelle.js": ("passerelle.js", "text/javascript"), "/atelier.js": ("atelier.js", "text/javascript")}
+    if jeu:
+        pages.update({
+            "/illustrations/passerelle.webp": ("illustrations/passerelle.webp", "image/webp"),
+            "/illustrations/exercices.webp": ("illustrations/exercices.webp", "image/webp"),
+        })
 
     class Requete(BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -82,7 +87,8 @@ def creer_serveur(port=0, graine=None, fichier=None, bord=None, jeu=None):
         def _repondre(self, code, corps, nature="application/json"):
             donnees = corps if isinstance(corps, bytes) else json.dumps(corps, ensure_ascii=False).encode()
             self.send_response(code)
-            self.send_header("Content-Type", nature + "; charset=utf-8")
+            autocaracteres = nature.startswith("text/") or nature == "application/json"
+            self.send_header("Content-Type", nature + ("; charset=utf-8" if autocaracteres else ""))
             self.send_header("Content-Length", str(len(donnees)))
             self.send_header("Cache-Control", "no-store")
             self.end_headers()

@@ -6,7 +6,7 @@
 <title>Le Vaisseau · carrière · navigateur</title>
 <link rel="icon" href="data:,">
 <style>
-:root{color-scheme:dark;--fond:#14161c;--plan:#0a0b0f;--bloc:#1d2028;--champ:#262a34;--trait:#383d4a;--encre:#e9e6df;--doux:#a3a8b5;--vif:#ff7d5c;--bon:#74c9b4;--ia:#b9a3f2;--or:#f0c75e;--eux:#ff6b57;--nous:#6fb7ff;--ami:#7fd68c;--neutre:#c9b98a;--inconnu:#e3c1ff}
+:root{color-scheme:dark;--fond:#10191e;--plan:#0b151a;--bloc:#17252a;--champ:#22353b;--trait:#395159;--encre:#eef0e9;--doux:#b0c2c2;--vif:#ff9279;--bon:#87c5b5;--ia:#b9a3f2;--or:#e3b17d;--eux:#ff6b57;--nous:#6fb7ff;--ami:#7fd68c;--neutre:#c9b98a;--inconnu:#e3c1ff}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--fond);color:var(--encre);font:14px/1.42 "Segoe UI",system-ui,-apple-system,"Noto Sans",sans-serif;display:flex;flex-direction:column}
@@ -15,7 +15,7 @@ button{background:var(--champ);border:1px solid var(--trait);border-radius:5px;p
 button:hover:not(:disabled):not([aria-pressed=true]){background:#323745}button:disabled{opacity:.45;cursor:default}
 :is(button,input,select,canvas):focus-visible{outline:2px solid var(--or);outline-offset:1px}
 button[aria-pressed=true]{background:var(--encre);border-color:var(--encre);color:#14161c}
-button.fort{background:var(--vif);border-color:var(--vif);color:#200e08;font-weight:650}button.fort:hover:not(:disabled){background:#ff9579}
+button.fort{background:var(--or);border-color:var(--or);color:#211b16;font-weight:650}button.fort:hover:not(:disabled){background:#f1cb9f}
 #panneau select{max-width:100%}select,input{background:var(--champ);border:1px solid var(--trait);border-radius:5px;padding:4px 7px}
 input[type=number]{width:62px}
 h1{font-size:16px;margin:0;font-weight:650}h2{font-size:14px;margin:0 0 6px;font-weight:650}h3{font-size:13px;margin:10px 0 4px;color:var(--doux);font-weight:600}p{margin:0 0 7px}
@@ -34,6 +34,10 @@ header .heure{font-variant-numeric:tabular-nums;font-size:17px;font-weight:650}
 #menu{position:absolute;z-index:3;display:grid;gap:3px;background:var(--bloc);border:1px solid var(--trait);border-radius:7px;padding:7px;box-shadow:0 6px 24px #000a;width:230px}
 #vue,#vueScene{grid-area:1/1}.bas{grid-area:2/1}.cote{grid-area:1/2/3/3;display:flex;flex-direction:column;gap:8px;min-height:0}.cote>.bloc{flex:1}
 .onglets{display:flex;gap:4px;flex-wrap:wrap}
+.briefing{margin:10px 0;padding:13px;border:1px solid var(--trait);border-left:3px solid var(--or);border-radius:6px;background:#1a2b31}
+.briefing h3{margin:0 0 7px;font-size:17px;color:var(--encre)}
+.briefing .ligne{margin-top:11px}
+.actions-commandement{margin:0 0 12px}
 .bas{display:grid;grid-template-columns:3fr 2fr;gap:8px;min-height:0}
 .fil{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}.fil p{margin:0 0 5px}
 .prose{white-space:pre-wrap;overflow-wrap:anywhere}pre{white-space:pre;overflow:auto;font:12px/1.4 ui-monospace,Menlo,Consolas,"DejaVu Sans Mono",monospace;margin:0 0 8px}
@@ -48,9 +52,27 @@ td.n,th.n{text-align:right}
 /* Combat */
 #combat td,#combat th{padding:2px 6px}#combat td :is(select,input){padding:1px 4px;font-size:13px}#combat .bloc{padding:7px 10px}#combat td select{max-width:170px}
 #systeme,#alentours{grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:minmax(0,1fr)}#systeme .cote,#alentours .cote{grid-area:auto}#systeme .cote>.bloc,#alentours .cote>.bloc{flex:1 1 0}#systeme #carteAlerte,#alentours #procheAlerte,#alentours #procheVoir{flex:none}#alentours #procheFiche,#alentours #procheListe{flex:2 1 0}.couches{position:absolute;left:8px;top:8px;right:8px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}.couches label{background:var(--bloc);border:1px solid var(--trait);border-radius:5px;padding:2px 8px}
-#accueil{max-width:920px;margin:24px auto;padding:0 16px 32px;display:grid;gap:12px}
-#accueil .carte{background:var(--bloc);border:1px solid var(--trait);border-radius:7px;padding:12px 14px}
-#accueil label{display:grid;gap:4px;margin:8px 0}
+#accueil{width:min(1360px,100%);margin:0 auto;padding:clamp(16px,4vw,48px);display:grid;gap:18px}
+.accueil-carriere{min-height: min(590px,80vh);display:flex;align-items:center;padding:clamp(24px,6vw,84px);
+  border:1px solid var(--trait);border-radius:10px;background:
+  linear-gradient(90deg,#0d151a 0%,#10181aee 31%,#10181a33 65%,transparent),url("/illustrations/passerelle.webp") 70% center/cover}
+.accueil-texte{width:min(430px,100%)}
+#accueil h1{font:400 clamp(42px,8vw,95px)/1 Georgia,serif;letter-spacing:-.05em;margin:0 0 16px}
+.accueil-intro{font-size:15px;max-width:39ch;margin:0 0 22px}
+.accueil-intro h2{color:#f0dfc8;font-size:21px}
+.accueil-carriere .ligne button{padding:10px 15px}
+#accueil label{display:grid;gap:5px;margin:8px 0;color:var(--doux)}
+.accueil-champs{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-bottom:12px}
+.accueil-exercices,.accueil-aide{border:1px solid var(--trait);border-radius:8px;background:var(--bloc)}
+#accueil summary{cursor:pointer;padding:15px 20px;font-weight:650}
+.accueil-exercices summary{min-height:75px;align-content:center;border-radius:8px;
+  background:linear-gradient(90deg,#17252a 0%,#17252aa8 45%,transparent),url("/illustrations/exercices.webp") right 74%/cover}
+.accueil-exercices .essai{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;border-top:1px solid var(--trait);padding:10px 20px}
+.accueil-aide p{padding:0 20px 10px}
+@media(max-width:600px){
+  .accueil-carriere{background:linear-gradient(90deg,#0d151aee,#10181aa6),url("/illustrations/passerelle.webp") 60% center/cover}
+  .accueil-champs{grid-template-columns:1fr;gap:0}
+}
 #atelier{grid-template-columns:330px minmax(0,1fr) 390px}#atelier .bloc{overflow:auto}
 #atelier .piece{display:block;width:100%;text-align:left;margin-bottom:4px;padding:5px 8px}#atelier .piece small{display:block;opacity:.75;font-size:12px}
 .drone{display:grid;gap:4px;justify-content:center;margin:14px 0}.drone button{width:78px;height:78px;padding:3px;font-size:12px;line-height:1.15;overflow:hidden;border-width:2px;overflow-wrap:anywhere;hyphens:auto}.drone button.vide{background:#1b1f28;border-style:dashed;color:var(--doux)}
@@ -73,7 +95,8 @@ body:has(#combat:not([hidden])) #bord{min-height:42vh}
   <div class="temps" id="temps" role="group" aria-label="Écoulement du temps"></div>
   <span id="avance-partielle" class="doux" role="status" hidden></span>
   <span id="resume"></span>
-  <div class="droite"><button id="versAlentours" type="button">Vue tactique</button><button id="versCarte" type="button">Carte du système</button><button id="style" type="button">Style tuiles</button><button id="sauver" type="button">Sauvegarder</button><button id="accueilBouton" type="button">Accueil</button></div>
+  <div class="droite" role="group" aria-label="Vues"><button id="versAlentours" type="button">Vue tactique</button><button id="versCarte" type="button">Carte du système</button><button id="style" type="button">Style tuiles</button></div>
+  <div class="ligne" role="group" aria-label="Carrière"><button id="sauver" type="button">Sauvegarder</button><button id="accueilBouton" type="button">Accueil</button></div>
 </header>
 <main id="bord" class="ecran">
   <div class="vue" id="vue"><canvas id="carte" tabindex="0" role="img" aria-label="Plan installé et dernières observations du capitaine"></canvas><div id="menu" hidden></div>

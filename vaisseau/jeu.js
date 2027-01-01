@@ -111,17 +111,32 @@ function maj(id, donnees, dessiner) {   // ne touche qu'à ce qui a changé, et 
 const heure = m => `${String(Math.floor(m / 60)).padStart(2, "0")} h ${String(m % 60).padStart(2, "0")}`;
 function fil(id, lignes) { const d = $(id), p = d.parentElement, bas = p.scrollHeight - p.scrollTop - p.clientHeight < 40; const cle = JSON.stringify(lignes); if (vus.get(id) === cle) return; vus.set(id, cle); d.replaceChildren(...lignes.map(([t, c]) => /\S {2,}\S/.test(t) && t.includes("\n") ? el("pre", {textContent: t}) : el("p", {textContent: t, className: c || ""}))); if (bas) p.scrollTop = p.scrollHeight; }
 function afficherAccueil() {
-  const e = etat, graine = el("input", {id: "graine", value: e.graine || "parole", "aria-label": "Graine"}), fichier = el("input", {id: "fichier", value: "partie.json", "aria-label": "Fichier de sauvegarde"});
+  const e = etat;
+  const graine = el("input", {id: "graine", value: e.graine || "parole", "aria-label": "Graine"});
+  const fichier = el("input", {id: "fichier", value: "partie.json", "aria-label": "Fichier de sauvegarde"});
+  const nomSauvegarde = () => fichier.value.trim() || "partie.json";
+  const scenarios = e.scenarios || [];
+  const briefing = scenarios.find(s => s.id === "commandement")?.briefing;
   $("accueil").replaceChildren(
-    el("div", {className: "carte"}, el("h1", {textContent: "Le Vaisseau"}), e.refus ? el("p", {className: "mal", textContent: e.refus}) : null, el("p", {textContent: "Vous prenez le commandement d'un vaisseau habité. Cette version de playtest s'ouvre ici. Les rapports et les ordres se lisent dans la page."}),
-      el("p", {className: "doux", textContent: "Le premier voyage peut être calme. Votre responsabilité commence avant tout incident : rapports, priorités, équipage, départ."})),
-    el("div", {className: "carte"}, el("h2", {textContent: "Nouvelle partie"}), el("label", {}, "Graine", graine), el("label", {}, "Sauvegarde", fichier),
-      el("div", {className: "ligne"}, bouton("Prendre le commandement", () => demander({type: "partie", faire: "nouvelle", graine: graine.value.trim() || "parole", fichier: fichier.value.trim() || "partie.json"}), {className: "fort"}),
-        bouton("Reprendre", () => demander({type: "partie", faire: "reprendre", fichier: fichier.value.trim() || "partie.json"})))),
-    el("div", {className: "carte"}, el("h2", {textContent: "Scénarios d'essai"}), el("p", {className: "doux", textContent: "Ils utilisent le même moteur. Ils ne remplacent pas la carrière."}),
-      ...(e.scenarios || []).map(s => el("div", {className: "ligne", style: "margin:6px 0"}, el("span", {style: "flex:1"}, el("b", {textContent: s.nom}), el("br"), el("span", {className: "doux", textContent: s.texte})), bouton("Ouvrir", () => demander({type: "partie", faire: "scenario", scenario: s.id, graine: graine.value.trim() || s.graine, fichier: fichier.value.trim() || "partie.json"}))))),
-    el("div", {className: "carte"}, el("h2", {textContent: "Aide"}), el("p", {textContent: "Espace met en pause. Les touches 1 à 6 règlent l'allure. Le champ de commande accepte les ordres du bord : etat, postes, repas, gravite, monde, poser, aide."}),
-      el("p", {className: "doux", textContent: "Ce que vous ne savez pas encore n'est pas affiché. Un dossier montre les formations et une appréciation ; le reste se découvre."})));
+    el("section", {className: "accueil-carriere", "aria-labelledby": "titre-accueil"},
+      el("div", {className: "accueil-texte"},
+        el("h1", {id: "titre-accueil", textContent: "Le Vaisseau"}),
+        briefing ? el("div", {className: "accueil-intro"},
+          el("p", {className: "doux", textContent: `Mission d’ouverture · ${briefing.de} → ${briefing.vers}`}),
+          el("h2", {textContent: briefing.titre}),
+          el("p", {textContent: briefing.ordre})) : null,
+        e.refus ? el("p", {className: "mal", role: "alert", textContent: e.refus}) : null,
+        el("div", {className: "accueil-champs"}, el("label", {}, "Graine", graine), el("label", {}, "Fichier de sauvegarde", fichier)),
+        el("div", {className: "ligne"},
+          bouton("Prendre le commandement", () => demander({type: "partie", faire: "nouvelle", graine: graine.value.trim() || "parole", fichier: nomSauvegarde()}), {className: "fort"}),
+          bouton("Reprendre", () => demander({type: "partie", faire: "reprendre", fichier: nomSauvegarde()}))))),
+    el("details", {className: "accueil-exercices"},
+      el("summary", {textContent: "Exercices et scénarios d’essai"}),
+      ...scenarios.map(s => el("div", {className: "essai"},
+        el("span", {}, el("b", {textContent: s.nom}), el("br"), el("span", {className: "doux", textContent: s.texte})),
+        bouton("Ouvrir", () => demander({type: "partie", faire: "scenario", scenario: s.id, graine: graine.value.trim() || s.graine, fichier: nomSauvegarde()}), {"aria-label": "Ouvrir : " + s.nom})))),
+    el("details", {className: "accueil-aide"}, el("summary", {textContent: "Aide de jeu"}),
+      el("p", {textContent: "Espace met en pause. Les touches 1 à 6 règlent l’allure. Le champ de commande du bord accepte aide, état, postes, repas, gravité et les autres ordres de carrière."})));
 }
 function afficher() {
   const avance = etat?.avance, partielle = $("avance-partielle");
@@ -149,7 +164,26 @@ const personne = nom => etat.gens.find(g => g.nom === nom);
 function commandement() {
   const e = etat, m = e.mission, p = e.port, r = [];
   r.push(el("h2", {textContent: e.commandement_disponible ? `${e.capitaine}, ${e.grade || "capitaine"}` : "Commandement indisponible"}));
-  r.push(el("p", {textContent: m ? `${m.titre}. ${m.ordre || ""}` : `${p.attend.titre} vers ${p.attend.vers}. ${p.attend.ordre || ""}`}));
+  const ordre = m || p.attend;
+  const situation = m ? `${m.de} → ${m.vers} · ${m.phase}` : `À quai · ${e.lieu} → ${ordre.vers}`;
+  const obstacles = p?.obstacles || [];
+  const actionsMission = e.decision
+    ? [bouton("Lire les choix", () => {
+        $("decision").scrollIntoView({block: "nearest"});
+        $("decision").querySelector(".choix button:not(:disabled)")?.focus();
+      }, {className: "fort"})]
+    : m ? [bouton("Suivre le vol", () => ouvrirOnglet("port"))]
+      : [bouton("Appareiller", () => taper("partir"), {className: "fort", disabled: !e.commandement_disponible || !!obstacles.length}),
+        bouton("Préparer le départ", () => ouvrirOnglet("port"))];
+  r.push(el("section", {className: "briefing"},
+    el("p", {className: "doux", textContent: situation}),
+    el("h3", {textContent: ordre.titre}),
+    el("p", {textContent: ordre.ordre || ""}),
+    obstacles.length ? el("p", {className: "mal", textContent: obstacles.join(" ")}) : null,
+    el("div", {className: "ligne"}, actionsMission)));
+  r.push(el("div", {className: "ligne actions-commandement"},
+    bouton("Rapports reçus", () => ouvrirOnglet("rapports")),
+    bouton("Équipage et ordres", () => ouvrirOnglet("equipage"))));
   if (e.gravite) r.push(el("p", {textContent: `Pesanteur du moment : ${e.gravite}.`}));
   r.push(...reperesCommandement());
   if (e.bord3d) {
@@ -167,7 +201,7 @@ function commandement() {
   if (e.repas) r.push(el("h3", {textContent: "Service des repas"}), el("p", {textContent: `Distribution ${e.repas.mode}. Créneaux ouverts : ${e.repas.ouverts.join(", ") || "aucun"}. ${e.repas.servis} portions servies, ${e.repas.manques} manquantes.`}),
     el("div", {className: "ligne"}, bouton("Distribution collective", () => taper("repas collectif")), bouton("Paquets personnels", () => taper("repas personnel")), bouton("Fermer le déjeuner", () => taper("repas midi non")), bouton("Rouvrir le déjeuner", () => taper("repas midi oui"))));
   r.push(...ordreCommun(), ...auxPostes(), ...carriere());
-  r.push(el("h3", {textContent: "Ce que vous pouvez faire maintenant"}), el("div", {className: "ligne"},
+  r.push(el("h3", {textContent: "Commandes du bord"}), el("div", {className: "ligne"},
     ...[["etat", "État du bord"], ["postes", "Postes"], ["capitaine", "Vous"], ["promotion", "Grade"], ["camp", "Pavillon"], ["besoins", "Besoins"], ["repas", "Repas"], ["gravite", "Pesanteur"], ["vie", "Vie à bord"], ["equipage", "Rôle"], ["technos", "Technologies"], ["port", "Offre du port"], ["contrats", "Contrats"], ["journal", "Journal"]].map(([cmd, nom]) => bouton(nom, () => taper(cmd)))));
   r.push(el("h3", {textContent: "Dernière réponse"}), ecrit(e.console.at(-1) || "Rien encore."));
   r.push(el("p", {className: "doux", textContent: "Les officiers et l'horaire tiennent le courant. Un ordre particulier se donne depuis le dossier."}));
@@ -258,7 +292,7 @@ function afficherBord() {
   if (m && ["chantier", "flotte", "vivier"].includes(onglet)) onglet = "port";
   if (onglet === "chantier") maj("panneau", [onglet, e.chantier, e.credits, pose], panneauChantier);
   else if (onglet === "flotte") maj("panneau", [onglet, e.flotte, e.vitrine], panneauFlotte);
-  else if (onglet === "commandement") maj("panneau", [onglet, e.capitaine, e.grade, e.commandement_disponible, e.mission, e.port, e.repas, e.gravite, e.besoins, e.bilan, e.console.at(-1), e.officiers, e.objets.alarmes, commun, e.passerelle, e.bord3d, e.reperes_commandement], commandement);
+  else if (onglet === "commandement") maj("panneau", [onglet, e.capitaine, e.grade, e.commandement_disponible, e.mission, e.port, e.decision, e.repas, e.gravite, e.besoins, e.bilan, e.console.at(-1), e.officiers, e.objets.alarmes, commun, e.passerelle, e.bord3d, e.reperes_commandement], commandement);
   else if (onglet === "equipage") maj("panneau", [onglet, choisi, e.infirmerie, e.besoins, e.gens.map(g => [g.nom, g.fait, g.postes, g.repos, g.vu, g.signes])], listeEquipage);
   else if (onglet === "medical") maj("panneau", [onglet,e.medical,e.infirmerie,e.gens.map(g=>[g.nom,g.signes]),e.credits], panneauMedical);
   else if (onglet === "dossier") { const g = personne(choisi); maj("panneau", [onglet, {...g, case: 0, trace: 0}, e.taches, e.elan.gens, {...e.passerelle, vivier: 0}], () => dossier(g)); }
