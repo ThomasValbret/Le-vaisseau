@@ -1,6 +1,6 @@
 # L'arbre des technologies
 
-1 400 technologies en 35 branches et 6 paliers : 1 099 écrites une par une, 301 génériques, dont 188 améliorations de moteurs et de réservoirs. Le code est dans [`technologies/`](../technologies), sans dépendance.
+L’arbre répartit les technologies nommées et génériques en 35 branches et 6 paliers. Certaines génériques améliorent les moteurs et les réservoirs. La taille du catalogue n’a pas de maximum. Le code est dans [`technologies/`](../technologies), sans dépendance.
 
 ```
 python3 -m technologies 7                 # résumé de la partie n° 7
@@ -124,7 +124,9 @@ identifiant | nom | palier | prérequis | vaisseau [effets] | civilisation [effe
 - prérequis `a, b/c, !d` : a, et b ou c selon la partie, et jamais à bord avec d ;
 - effets `[poussee+30 discretion-15]`, dont la liste est dans `catalogue.py`.
 
-L'installation vient de `installations.cfg`. Le total reste à 1 400 : une technologie propre en plus retire une générique.
+L'installation vient de `installations.cfg`. L’ajout d’une technologie nommée conserve les identifiants génériques déjà pris en charge. Le [générateur actuel](../technologies/generiques.py) utilise encore la réserve historique de 301 pour certaines séries génériques. La suppression de cette limite technique relève d’OW-010.
+
+**Améliorer un objet.** Le nombre d’améliorations applicables à un objet n’a pas de plafond. Chaque amélioration agit sur les propriétés concernées. Par exemple, une technologie qui renforce un matériau améliore aussi la résistance des objets fabriqués dans ce matériau. Le [calcul actuel des versions](../objets/catalogue.py) compte au plus cinq aides génériques par objet. La suppression de ce plafond technique relève aussi d’OW-010.
 
 **Améliorer un moteur.** Les mécanismes propres à chaque propulsion sont dans `mecanismes.cfg` : réflecteurs ioniques, puis réflecteurs ioniques améliorés, puis de troisième génération. Chaque moteur en a plusieurs, sur des caractéristiques différentes, et chaque rang demande une technologie liée, souvent d'une autre branche. Des technologies écrites une par une agissent sur les mêmes caractéristiques, par exemple `[moteur_ionique.duree+16]` : il y a donc toujours plus d'une façon de progresser.
 
