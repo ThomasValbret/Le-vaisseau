@@ -516,7 +516,8 @@ class Jeu:
             self._ecrire("\n".join((annonce, p.journal[0][1], texte_parole(p))))
             return
         if commande_directe(self.c, ligne):
-            self.c, _ = tour(self.c, ligne, LecteurContinu(self), self._ecrire)
+            self.c, _ = tour(self.c, ligne, LecteurContinu(self), self._ecrire,
+                             propager_refus_choix=choix is None and self.c.etape() is not None)
         else:
             def jouer(lire, ecrire):
                 self.c, _ = tour(self.c, ligne, lire, ecrire)
