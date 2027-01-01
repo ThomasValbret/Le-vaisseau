@@ -3,6 +3,7 @@
 import json
 import unittest
 from copy import deepcopy
+from random import Random
 from unittest.mock import patch
 
 from chantier import histoire as H
@@ -15,6 +16,7 @@ from societe import habitats as B
 from societe import origines as O
 from societe import populations as G
 from societe import reseau as R
+from societe import volontes as V
 from societe.catalogue import org
 from tests.test_societe import mois
 
@@ -32,7 +34,7 @@ class HistoireLocale(unittest.TestCase):
             c = Carriere(graine)
             m, s = c.monde, c.societe
             ancien = H.nouveau(graine)
-            pallas, = [f for f in ancien["faits"] if f["type"] == "faux_message"]
+            pallas, = [f for f in ancien["faits"] if f.get("lieu") == "Pallas" and f["type"] == "faux_message"]
             auteurs.add(pallas["f"])
             self.assertEqual((H.INCIDENT, 1312, "Pallas"), (pallas["mois"], pallas["morts"], pallas["lieu"]))
             self.assertEqual(m["faits"][:pallas["id"] + 1], ancien["faits"][:pallas["id"] + 1])
@@ -71,6 +73,21 @@ class HistoireLocale(unittest.TestCase):
         date, _, _, source = s["bord"][str(fait["id"])]
         self.assertEqual(date, m["mois"])
         self.assertIn(source, cours["institutions"])
+
+    def test_succession_sans_reecriture_de_la_signature(self):
+        c = Carriere("parole")
+        acte, = O.contextes(c.societe, c.monde, debut=136, fin=136, habitat="h248")
+        preuve = acte["signatures"][0]
+        personne, o = preuve["personne"], preuve["institution"]
+        self.assertEqual(preuve["nom"], c.societe["ames"][personne]["nom"])
+        V.mourir(c.societe, c.monde, Random(42), personne, None)
+        c = reprendre(c)
+        self.assertNotIn(personne, c.societe["ames"])
+        self.assertNotEqual(c.societe["orgs"][o]["dirigeant"], personne)
+        lu, = O.contextes(c.societe, c.monde, debut=136, fin=136, habitat="h248")
+        self.assertEqual(lu, acte)
+        lu["signatures"][0].clear()
+        self.assertEqual(H.fait(c.monde, acte["fait"])["signatures"][0], preuve)
 
     def test_convention_en_cours_travail_unique_et_formation_collective(self):
         m, s = R.origines("parole")
@@ -140,6 +157,26 @@ class HistoireLocale(unittest.TestCase):
         self.assertEqual(E.lire_occurrence(s, m, ref)["etat"], "caduque")
         self.assertEqual(O.contextes(s, m, debut=m["mois"], fin=m["mois"], habitat=h)[-1]["causes"], [demande["fait"]])
         self.assertEqual((stock, outils), (F.reserves(s, h), y["equipements"]))
+
+    def test_reapprovisionnement_du_lieu_sans_contrat_ni_debit_du_bord(self):
+        c = Carriere("x")
+        h = "h247"
+        s, m = c.societe, c.monde
+        besoin = O.demande_reemploi(s, m, h)
+        # Apport témoin au stock local réel, en jours. Aucun lot industriel déduit.
+        for q in (*F.VITALES, "pièces"):
+            F.ravitailler(s, h, q, 60)
+        H.avancer(m)
+        AP.avancer(s, m)
+        E.actualiser(s, m)
+        self.assertIsNone(O.demande_reemploi(s, m, h))
+        cours = H.fait(m, s["habitats"][h]["convention_ecole"])
+        self.assertEqual((cours["type"], cours["causes"]), ("apprentissage", [besoin["fait"]]))
+        ref = besoin["occurrence"]
+        self.assertEqual(E.lire_occurrence(s, m, ref)["etat"], "caduque")
+        ancien = {"occurrence": ref, "evenement": ref["cle"], "besoin": "inspecter", "camp": "pour"}
+        self.assertIsNone(E.resoudre_contrat(s, m, ancien, True))
+        self.assertEqual(c.credits, 1500)
 
     def test_hors_selection_puis_hors_actualite_sans_navire_anonyme(self):
         m, s = R.origines("x")

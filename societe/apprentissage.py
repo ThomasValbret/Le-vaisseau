@@ -66,12 +66,16 @@ def _signer(s, m, y):
         return  # cette collaboration n'améliorerait pas les postes de l'école
     specialite = _specialite(s["infras"][site])
     signataires = [_responsable(s, o) for o in (client, partenaire)]
+    # L'acte garde sa teneur après une succession ou une dissolution. Les
+    # fiches vivantes et leur histoire personnelle restent chez les personnes.
+    signatures = [{"personne": p, "nom": s["ames"][p]["nom"], "institution": o, "maison": org(s, o).nom}
+                  for p, o in zip(signataires, (client, partenaire))]
     objet = ("réviser les établis de l’école avec les apprentis de la fabrique"
              if specialite == "maintenance" else "former les apprentis au contrôle des pièces sur les établis de l’école")
     texte = f"{a_ville(y['nom'])}, {org(s, client).nom} et {org(s, partenaire).nom} s’associent pour {objet}"
     acte = B.fait(s, m, "convention_ecole", y["region"], texte, habitat=y["id"], corps=y["corps"],
                   qui=client, partenaire=partenaire, site=site, signataires=signataires, specialite=specialite,
-                  pouvoir=s["pouvoir"].get(FACTION.get(y["region"])), prix=TARIF,
+                  pouvoir=s["pouvoir"].get(FACTION.get(y["region"])), prix=TARIF, signatures=signatures,
                   etat_etablis=y["equipements"]["metiers"], cible=cible)
     y["convention_ecole"] = acte["id"]
     for p in signataires:
