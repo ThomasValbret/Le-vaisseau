@@ -39,3 +39,18 @@ Le contrôle porte sur une graine, quatre mois et ces quatorze domaines. Un essa
 `PLAFOND` dans `societe/volontes.py` bloque trois mécanismes différents au même seuil global, fondation par une personne, indépendance d’un habitat et scission d’une organisation. Pour la fondation, étudier la fortune, les personnes et les moyens mobilisables sur place. Pour l’indépendance, partir de la population, de l’autonomie réelle et des moyens de l’habitat. Pour la scission, mesurer le transfert des membres et des actifs. Avant de retirer le seuil chez ces trois appelants, mesurer en charge les relations binaires, les organes poursuivant leur activité et les coûts d’une sauvegarde-reprise avec plus d’organisations.
 
 `SUIVIES` reste un plafond d’ouverture d’échéances dans OW-011/012. Le calendrier des occurrences déjà suivies est désormais indépendant de la sélection d’affichage. La politique d’ouverture demande une étude séparée avec S0 pour préserver les affaires et leurs échéances, même au-delà de la capacité de présentation.
+
+## Reprise après #131 et #130
+
+Le changement politique est identique après recalage sur `f5e227cb1683577455da5474d47f9d39436ca97f` (`e7ac6ab5191e1d7cfa639732585abb4e18793b99`). Les 18 tests ciblés ci-dessus réussissent sur `81912b7a56df60b754f000e9a8222315af7e3d50`, arbre `fe0d032b59e2078716120b16fac3cb2a207e6ca3`, CPython 3.12.14. Le main de publication `393aa9ca7c4d3b20e2ead865a57563beea3709c4` (`26832ab8f3a7f5b564d0c14dba5cc2a9f94a2fb3`) ajoute uniquement le delta documentaire de #130.
+
+Deux exécutions par arbre, graines `x` et `y`, appellent `tests.test_societe.monde(graine)` puis `tests.test_societe.mois(m, t, s, 240)`. Le volume est `len(json.dumps(s))`. L’environnement est CPython 3.12.14, `PYTHONHASHSEED=42`, `QT_QPA_PLATFORM=offscreen`.
+
+| Graine | Base après #131 | #133 recalée | Écart | Maximum de politiques simultanées, base puis lot |
+| --- | ---: | ---: | ---: | ---: |
+| `x` | 998 965 | 1 009 450 | +10 485 | 9 puis 16 |
+| `y` | 962 726 | 984 461 | +21 735 | 9 puis 14 |
+
+Sur `x`, les plus grands écarts de champs sont les coques (+15 314 caractères), les nouvelles (−11 712), les habitats (+3 906) et les ententes (+2 356). Sur `y`, ce sont les nouvelles (+32 793), les habitats (−7 144), les navires (−3 627) et les savoirs (+2 519). Le volume des listes de politiques passe de 5 145 à 5 095 sur `x` et de 5 511 à 5 890 sur `y`. La société a suivi des trajectoires différentes, jusqu'à la production de faits. Le registre d’occurrences de #132 est absent de ces quatre exécutions. Eux-mêmes séparés de l’intégrale, les relevés confirment que le seuil historique échoue sur `x` même avec la reprise de `main`.
+
+Les mesures adoptées restent soumises aux conditions d’application que le modèle représente déjà. Le lot conserve la connaissance requise pour une mesure technique. Il ne chiffre pas les moyens matériels ou financiers d’exécution d’une loi. La qualification du seuil au regard des nouvelles trajectoires est soumise à S1. [Constat et coordination](https://github.com/ThomasValbret/Le-vaisseau/pull/7#issuecomment-8269559337)
