@@ -69,12 +69,18 @@ function services(p) {   // quarts, repos, loisirs : ce que chacun donne, et ce 
   return r;
 }
 
-function gerer(g) {   // dans le dossier de quelqu'un
+function formationIndividuelle(g) {   // cursus individuel déjà engagé
   const x = g.gestion, p = etat.passerelle, malade = g.repos > 0; if (!x) return [];
   const offres = {...p.entrainements}; if (g.dossier.formations.includes("Vol spatial")) delete offres.spatial; const quoi = offres[vouloir.quoi] ? vouloir.quoi : Object.keys(offres)[0];
   const r = [el("h3", {textContent: "Le former"})];
   if (x.entraine) r.push(el("div", {className: "ligne"}, el("span", {style: "flex:1", textContent: `${x.entraine.nom}, encore ${x.entraine.reste} jour${x.entraine.reste > 1 ? "s" : ""}.`}), bouton("Arrêter", () => commander("cesser", {nom: g.nom}))));
   else r.push(el("div", {className: "ligne"}, liste(quoi, offres, v => { vouloir.quoi = v; refairePanneau(); }, "Entraînement"), bouton("Entraîner", () => commander("entrainer", {nom: g.nom, quoi}), {disabled: malade || p.inscrits >= p.places}), el("span", {className: "doux", textContent: `${p.inscrits} sur ${p.places} places`})));
+  return r;
+}
+function gerer(g) {
+  const x = g.gestion, p = etat.passerelle, malade = g.repos > 0;
+  if (!x) return [];
+  const r = [bouton("Santé et formation", () => ouvrirOnglet("medical"))];
   if (x.pretable) { const m = Object.fromEntries(p.metiers.filter(k => k !== g.specialite).map(k => [k, dire(k)])), vers = x.prete || (m[vouloir.vers] ? vouloir.vers : Object.keys(m)[0]);
     r.push(el("h3", {textContent: "Où travaille cette personne"}), el("div", {className: "ligne"}, x.prete ? el("span", {style: "flex:1", textContent: `Prêt : ${dire(x.prete)}.`}) : liste(vers, m, v => { vouloir.vers = v; refairePanneau(); }, "Service"),
       x.prete ? bouton("Faire revenir", () => commander("preter", {nom: g.nom, service: null})) : bouton("L'y envoyer", () => commander("preter", {nom: g.nom, service: vers})))); }
@@ -96,7 +102,7 @@ function gerer(g) {   // dans le dossier de quelqu'un
 function carriere() {   // dans l'onglet Commandement
   const p = etat.passerelle, g = p.grades, relais = p.domaines.filter(d => d.officier || d.sous_officier);
   return [...(p.manquements.length ? [el("h3", {textContent: "À punir, ou à laisser passer"}), ...p.manquements.map(m => el("div", {className: "ligne"}, el("span", {className: "mal", style: "flex:1", textContent: `Jour ${m.jour} : ${m.texte}.`}), bouton("Dossier", () => choisir(m.nom))))] : []),
-    ...effectif(p), ...services(p), el("h3", {textContent: "Votre carrière"}), el("p", {textContent: `${g.grade}. Réputation (${g.aupres}) : ${g.reputation}. Missions d'éclat : ${g.eclats}.` + (p.masque ? " L'ONU vous croit encore des siens." : "")}),
+    ...effectif(p), el("h3", {textContent: "Votre carrière"}), el("p", {textContent: `${g.grade}. Réputation (${g.aupres}) : ${g.reputation}. Missions d'éclat : ${g.eclats}.` + (p.masque ? " L'ONU vous croit encore des siens." : "")}),
     ...(g.suivant ? [el("p", {textContent: `Pour devenir ${g.suivant.toLowerCase()} : ${g.manque.join(" ; ")}.`}), g.debloque.length ? el("p", {className: "doux", textContent: `Ce grade ouvre : ${g.debloque.join(", ")}.`}) : null] : []),
     ...p.passes.demandes.length ? [el("h3", {textContent: "On demande à vous parler"}), ...p.passes.demandes.map(d => el("div", {className: "prop plat"}, el("b", {textContent: d.nom}), el("span", {textContent: `« ${d.texte} »`}), el("div", {className: "ligne"}, bouton(d.oui, () => commander("repondre", {nom: d.nom, cle: d.cle, oui: true})), bouton("Refuser", () => commander("repondre", {nom: d.nom, cle: d.cle, oui: false})))))] : [],
     ...p.passes.promesses.length ? [el("h3", {textContent: "Vos promesses"}), ...p.passes.promesses.map(t => el("p", {textContent: t + "."}))] : [],

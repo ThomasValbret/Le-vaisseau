@@ -227,6 +227,49 @@ input[data-volume-musique]{width:88px;padding:0;cursor:pointer;accent-color:#eeb
   .destinations,.choix-graine{width:min(265px,85vw)}
   .destinations button{padding:9px 10px}
 }
+/* Organisation du bord */
+#onglets .groupe:has(>:last-child:nth-child(3)){grid-template-columns:repeat(3,minmax(0,1fr))}
+#onglets .groupe:has(>:last-child:nth-child(5)){grid-template-columns:repeat(5,minmax(0,1fr))}
+#onglets .groupe:has(>:last-child:nth-child(4)){grid-template-columns:1fr .95fr .8fr 1.25fr}
+#onglets button{min-width:0;overflow-wrap:anywhere;padding:4px 2px;line-height:1.18}
+#panneau :is(.service-bord,.planifier-bord,.agenda-bord,.quart-bord){border:1px solid #3c555a;
+  border-radius:7px;background:#102126;padding:10px;margin:8px 0}
+#panneau .service-bord{padding:0;overflow:hidden}
+#panneau .service-bord>summary{padding:10px 11px;background:#20373e;cursor:pointer;color:#f6eee2}
+#panneau .service-bord>summary span{float:right;color:#c4d9d9;font-size:12px}
+#panneau .service-bord.complet{border-color:#67cb9d;box-shadow:inset 0 0 0 1px #67cb9d}
+#panneau .service-bord.complet>summary{background:#154338}
+#panneau .service-bord .quart-bord{margin:0;border:0;border-radius:0;border-top:1px solid #30484e}
+#panneau .quart-bord.vacant{border-left:3px solid #edb369}
+#panneau .quart-bord.pourvu,#panneau .agenda-bord.maintenant{border-left:3px solid #75d6a5;background:#16332f}
+.entete-quart,.inscrit{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.entete-quart b{font-size:15px}
+.entete-quart span,.inscrit small{font-size:12px;font-variant-numeric:tabular-nums;color:#c7d9d9}
+.entete-quart em,.agenda-bord>small{font-size:12px;font-style:normal;color:var(--or)}
+.pourvu .entete-quart em,.maintenant>small{color:#8ce4b5}
+.inscrit{border-top:1px solid #ffffff1a;padding:7px 0 0;margin-top:7px}
+.inscrit small{display:block;margin-top:4px}
+.inscrit button{padding:4px 7px;font-size:12px}
+.saisie-quart,.horaire-bord{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:7px;align-items:end}
+.horaire-bord{grid-template-columns:1fr 1fr .76fr}
+#panneau :is(.saisie-quart,.horaire-bord,.planifier-bord,.choix-veille) label:not([hidden]){display:grid;gap:4px;min-width:0;margin-top:6px}
+#panneau label>span{font-size:12px;color:#c1d5d5}
+#panneau label :is(input:not([type=checkbox],[type=radio]),select){width:100%;min-width:0;box-sizing:border-box;font-size:13px}
+#panneau .saisie-quart button{height:31px}
+#panneau .quart-bord p,#panneau .planifier-bord p{font-size:12px;margin:6px 0 0}
+#panneau .participants{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--trait);padding:8px;margin:10px 0}
+#panneau .participants label:not([hidden]){display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+#panneau .participants input{accent-color:#eac18a}
+#panneau .detail-bord{margin:10px 0}
+#panneau .detail-bord summary{color:#f4c996;cursor:pointer}
+.choix-veille{align-items:flex-end;margin:6px 10px 10px}
+.choix-veille label{flex:1}
+#panneau .service-bord>.doux{padding:0 10px}
+#panneau select{min-width:0}
+@media(max-width:600px){
+  #onglets .groupe:has(>:last-child:nth-child(5)){grid-template-columns:repeat(3,1fr)}
+  #onglets button{font-size:11px}
+}
 </style>
 </head>
 <body>
@@ -306,6 +349,7 @@ input[data-volume-musique]{width:88px;padding:0;cursor:pointer;accent-color:#eeb
 <script src="/volume.js"></script>
 <script src="/musique.js"></script>
 <script src="/accueil.js"></script>
+<script src="/organisation.js"></script>
 <script src="/jeu.js"></script>
 </body>
 </html>
