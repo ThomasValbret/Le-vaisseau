@@ -137,6 +137,18 @@ try {
     await a.lire("requete");
     assert.deepEqual(await a.lire("derniereAvance"), {demandees:13,jouees:13,restantes:0});
     assert.equal(await a.lire("etat.instant"), avant + 20);
+    await a.lire("regler(1)");
+    await attendre(() => a.lire("vitesse === 1"), "Temps réel indisponible");
+    const instantChantier = await attendre(() => a.lire(`(async () => {
+        if (occupe) return 0;
+        await ouvrirOnglet("chantier");
+        return etat.vitrine === "chantier" ? etat.instant : 0;
+    })()`), "Chantier inaccessible pendant l’avance");
+    assert.equal(await a.lire("vitesse"), 1);
+    await attendre(() => a.lire("etat.instant > " + instantChantier), "Temps arrêté par l’ouverture du chantier");
+    await a.lire("regler(0)");
+    await a.lire("requete");
+    assert.equal(await a.lire("vitesse"), 0);
     assert.ok(ancienTicket);
     assert.deepEqual(a.erreurs.concat(b.erreurs), []);
     console.log(JSON.stringify({service:service.pid, chromium:chrome.pid, instantInitial:avant,
