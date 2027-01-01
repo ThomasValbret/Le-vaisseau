@@ -12,7 +12,7 @@ Tout tient dans c.vie["quarts"]. Sans cette clé, la carrière se joue par jours
 
 from heapq import heappop, heappush
 from math import ceil
-from copy import deepcopy
+from copy import copy, deepcopy
 
 from . import acceleration as AC
 from . import communications as CO
@@ -329,7 +329,10 @@ def restant(c, tache, besoins=None):
 
 
 def tableau(c):
-    """Le travail du jour : [{tache, nom, service, besoin, fait, retard, qui}]. C'est ce que voit le capitaine."""
+    """« qui » indique les affectations reçues et « fait » le travail effectué.
+
+    Une variation d'aptitude privée ne réécrit pas les consignes du capitaine.
+    """
     q = c.vie["quarts"]
     return [{"tache": k, "nom": V.TACHES[k]["nom"], "service": V.TACHES[k]["service"], "besoin": round(b, 1), "fait": round(min(b, q["faits"].get(k, 0)), 1),
              "retard": round(c.vie["retards"].get(k, 0)), "qui": [n for n, g in q["gens"].items() if k in g["taches"]]} for k, b in V.besoins(c).items()]
@@ -355,11 +358,15 @@ def _transmettre_consigne(c, nom, action, donnees):
     if action in ("annuler", "deplacer"):
         o["attendu"] = _signature_ordres(q["gens"][nom])
     if delai:
-        q["gens"][nom]["messages"].append({"dans": delai, "ordre": o,
-            "ensuite": False, "moyen": moyen, "emetteur": c.capitaine["nom"]})
+        _differer_consigne(c, nom, o, moyen, delai)
     else:
         _appliquer_consigne(c, nom, o)
     return nom
+
+
+def _differer_consigne(c, nom, o, moyen, delai):
+    c.vie["quarts"]["gens"][nom]["messages"].append({"dans": delai, "ordre": o,
+        "ensuite": False, "moyen": moyen, "emetteur": c.capitaine["nom"]})
 
 
 def _appliquer_consigne(c, nom, o):
@@ -369,29 +376,46 @@ def _appliquer_consigne(c, nom, o):
     g = c.vie["quarts"]["gens"][nom]
     if "attendu" in o and o["attendu"] != _signature_ordres(g):
         raise Interdit("La file a changé depuis l'envoi : cette consigne périmée n'est pas appliquée.")
+    if o["action"] == "affecter":
+        _verifier_taches(o["taches"], V.besoins(c))
+    elif o["action"] == "horaire":
+        _verifier_quart(o["quart"])
+    moyen, delai = canal(c, nom)
+    _inscrire_consigne(c, nom, o, moyen if delai == 0 else None)
+
+
+def _inscrire_consigne(c, nom, o, accuse):
+    g = c.vie["quarts"]["gens"][nom]
     a = o["action"]
-    if a == "affecter": _affecter_recu(c, nom, o["taches"])
-    elif a == "horaire": _horaire_recu(c, nom, o["quart"])
+    if a == "affecter": g["taches"] = list(dict.fromkeys(o["taches"]))
+    elif a == "horaire": g.update(quart=o["quart"], fixe=True)
     elif a == "annuler": _annuler_recu(c, nom, o.get("i"))
     elif a == "deplacer": _deplacer_recu(c, nom, o["i"], o["j"])
     elif a == "service": c.vie.setdefault("delegations_services", {})[o["service"]] = o["mode"]
     else: raise Interdit("Consigne inconnue.")
-    from . import cameras as CAM
-    moyen, delai = canal(c, nom)
-    if delai == 0:
-        CAM.recevoir_notice(c, f"{nom} accuse réception de la consigne : {a}.", nom, moyen, "ordre")
+    if accuse is not None:
+        from . import cameras as CAM
+        CAM.recevoir_notice(c, f"{nom} accuse réception de la consigne : {a}.", nom, accuse, "ordre")
+
+
+def _verifier_taches(taches, connues):
+    if any(t not in connues for t in taches):
+        raise Interdit("Travail inconnu à bord.")
+
+
+def _verifier_quart(quart):
+    if quart not in QUARTS:
+        raise Interdit("Quart inconnu.")
 
 
 def affecter(c, nom, taches):
     taches = list(dict.fromkeys(taches))
-    if any(t not in V.besoins(c) for t in taches):
-        raise Interdit("Travail inconnu à bord.")
+    _verifier_taches(taches, V.besoins(c))
     return _transmettre_consigne(c, nom, "affecter", {"taches": taches})
 
 
 def horaire(c, nom, quart):
-    if quart not in QUARTS:
-        raise Interdit("Quart inconnu.")
+    _verifier_quart(quart)
     return _transmettre_consigne(c, nom, "horaire", {"quart": quart})
 
 
@@ -415,43 +439,39 @@ def deplacer(c, nom, i, j):
     return _transmettre_consigne(c, nom, "deplacer", {"i": i, "j": j})
 
 
-def _affecter_recu(c, nom, taches):
-    """Confie à quelqu'un une liste de tâches, dans l'ordre. Elles se font ensuite chaque jour, jusqu'à nouvel ordre."""
-    activer(c)
-    nom, connues = _personne(c, nom), V.besoins(c)
-    inconnue = next((k for k in taches if k not in connues), None)
-    if inconnue is not None:
-        raise Interdit(f"Aucun travail de ce nom à bord : {inconnue}.")
-    c.vie["quarts"]["gens"][nom]["taches"] = list(dict.fromkeys(taches))
-    return nom
-
-
-def _horaire_recu(c, nom, quart):
-    activer(c)
-    if quart not in QUARTS:
-        raise Interdit("Quarts : " + ", ".join(QUARTS) + ".")
-    nom = _personne(c, nom)
-    c.vie["quarts"]["gens"][nom].update(quart=quart, fixe=True)   # vous l'avez décidé : l'officier n'y touche plus
-    return nom
+def _lecture_repartition(c):
+    """Isoler les champs que la lecture des aptitudes complète sur les anciens fichiers."""
+    vue = copy(c)
+    vue.capitaine = c.capitaine.copy()
+    vue.equipage = {n: p.copy() for n, p in c.equipage.items()}
+    vue.vie = c.vie.copy()
+    if "sante" in c.vie:
+        sante = c.vie["sante"]
+        gens = {n: deepcopy(p) for n, p in sante.get("gens", {}).items()
+                if n in c.equipage or n == c.capitaine["nom"]}
+        vue.vie["sante"] = dict(sante, gens=gens)
+    return vue
 
 
 def proposer(c):
     """Ce que le second suggère : {nom: [tâches]}. Ne change rien : au capitaine d'accepter."""
-    activer(c)
+    c = _lecture_repartition(c)
     b = V.besoins(c)
     libre = {n: float(SE.heures(c, n)) for n, p in c.equipage.items() if not INF.malade(c, n)}
     r = {n: [] for n in c.equipage}
     ordre = sorted(b, key=lambda k: (-V.priorite(c, k), -c.vie["retards"].get(k, 0), -b[k]))
     for metier in (True, False):  # les gens du métier d'abord, puis qui a du temps
         for k in ordre:
-            if not V.priorite(c, k):
+            if not V.priorite(c, k) or b[k] <= 0.05:
                 continue
-            while b[k] > 0.05:
-                noms = [n for n, h in libre.items() if h > 0.1 and k not in r[n] and (not metier or SE.service_de(c, n) == V.TACHES[k]["service"])]
-                if not noms:
+            candidats = (n for n, h in libre.items() if h > 0.1 and k not in r[n]
+                          and (not metier or SE.service_de(c, n) == V.TACHES[k]["service"]))
+            for n in sorted(candidats, key=lambda n: (libre[n], c.equipage[n]["competence"]), reverse=True):
+                if b[k] <= 0.05:
                     break
-                n = max(noms, key=lambda n: (libre[n], c.equipage[n]["competence"]))
                 a = allure(c, n, k)
+                if a <= 0:
+                    continue  # garder les heures pour un autre geste, et le besoin pour un autre titulaire
                 h = min(libre[n], b[k] / a)
                 libre[n] -= h
                 b[k] -= h * a
@@ -460,28 +480,51 @@ def proposer(c):
 
 
 def accepter(c):
-    """Le capitaine suit la proposition du second, et répartit les quarts pour que le bord ne dorme jamais."""
-    proposition = proposer(c)
+    """Valider les deux consignes de chacun avant la première émission."""
     from . import operateurs as OP
-    for nom in proposition:
-        verifier_canal(c, nom)
-        if OP.capacite(c, nom) <= 0:
-            raise Interdit("Une personne n'est pas en état de recevoir la répartition ; aucun ordre n'est envoyé.")
-    for nom, taches in proposition.items():
-        affecter(c, nom, taches)
-    rangs = {}
+    proposition = proposer(c)
+    vue = _lecture_repartition(c)
+    plan = Plan(vue)
+    # Même placement qu'à la prise de service, sans activer les quarts, ravitailler
+    # le bord ni consommer les intentions d'une ancienne sauvegarde.
+    q = c.vie.get("quarts", {})
+    vue.vie["quarts"] = dict(q, gens={n: g.copy() for n, g in q.get("gens", {}).items()})
+    _accorder(vue, plan)
+    gens = vue.vie["quarts"]["gens"]
+    if c.capitaine["nom"] not in gens or proposition.keys() != c.equipage.keys():
+        raise Interdit("La répartition ne correspond plus au rôle du bord.")
+    connues = V.besoins(vue)
+    rangs, canaux, horaires = {}, {}, {}
     for nom, p in c.equipage.items():
+        if nom not in gens or _personne(vue, nom) != nom or OP.capacite(vue, nom) <= 0:
+            raise Interdit("Une personne n'est pas en état de recevoir la répartition. Aucun ordre n'est envoyé.")
+        canaux[nom] = verifier_canal(vue, nom, plan, lecture=True)
+        _verifier_taches(proposition[nom], connues)
         i = rangs[p["specialite"]] = rangs.get(p["specialite"], -1) + 1
-        horaire(c, nom, list(QUARTS)[i % 3])
+        horaires[nom] = list(QUARTS)[i % 3]
+        _verifier_quart(horaires[nom])
+
+    # Aucun contrôle susceptible de refuser après la première émission.
+    # La réception différée reste soumise à l'état réel à l'arrivée.
+    activer(c)
+    for action, cle, donnees in (("affecter", "taches", proposition), ("horaire", "quart", horaires)):
+        for nom, valeur in donnees.items():
+            ordre = {"quoi": "consigne", "action": action, cle: valeur}
+            moyen, delai = canaux[nom]
+            if delai:
+                _differer_consigne(c, nom, ordre, moyen, delai)
+            else:
+                _inscrire_consigne(c, nom, ordre, moyen)
 
 
-def canal(c, nom, plan=None, *, emetteur=None):
+def canal(c, nom, plan=None, *, emetteur=None, lecture=False):
     """Canal de l'émetteur réel (capitaine par défaut), et délai en minutes."""
-    plan, q = plan or Plan(c), activer(c)
+    plan = plan or Plan(c)
+    gens = (c.vie["quarts"] if lecture else activer(c))["gens"]
     nom, chef = _personne(c, nom), _personne(c, emetteur) if emetteur is not None else c.capitaine["nom"]
     if nom == chef:
         return "lui-même", 0
-    a, b = (tuple(q["gens"][n]["case"]) for n in (chef, nom))
+    a, b = (tuple(gens[n]["case"]) for n in (chef, nom))
     if a == b or plan.piece.get(a) is not None and plan.piece.get(a) == plan.piece.get(b):
         return "de vive voix", 0
     if c.vaisseau.nombre("transmissions"):
@@ -492,9 +535,9 @@ def canal(c, nom, plan=None, *, emetteur=None):
     return "messager", 5 + len(route) // PAS
 
 
-def verifier_canal(c, nom, plan=None):
+def verifier_canal(c, nom, plan=None, *, lecture=False):
     """Un refus de transmission précède toute modification de l'ordre."""
-    moyen, delai = canal(c, nom, plan)
+    moyen, delai = canal(c, nom, plan, lecture=lecture)
     if delai is None:
         raise Interdit("Aucun moyen de transmettre cet ordre : ni liaison ni passage.")
     return moyen, delai
@@ -1282,7 +1325,10 @@ def _courant(c, plan, nom, g):
         if _menage(c, plan, g):
             return
         _flaner(c, plan, nom, g)
-        g["fait"] = ("a fini son travail" if g["taches"] else "sans affectation") + ", " + g["fait"]
+        if not g["taches"]:
+            g["fait"] = "sans affectation, " + g["fait"]
+        elif all(restant(c, k, plan.besoins) <= 0 for k in g["taches"]):
+            g["fait"] = "a fini son travail, " + g["fait"]
     elif quand == "manger":
         a_table = _aller(plan, g, _place(c, plan, nom, MANGER, "table"))
         g["fait"] = "mange" if a_table else "va manger"
