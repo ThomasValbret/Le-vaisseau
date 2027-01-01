@@ -177,6 +177,25 @@ class Jeu:
             CAM.recevoir_notice(self.c, texte, "Échange avec le commandement", "dialogue")
 
     # --- Ce que la page demande --------------------------------------------------------------------
+    def duree_demandee(self, d):
+        """Secondes demandées par les commandes explicites de temps."""
+        type_ = d.get("type")
+        if type_ == "temps" or (type_ == "bataille" and d.get("action") == "avancer"):
+            secondes = type_ == "bataille" or "secondes" in d
+            n = d.get("secondes" if type_ == "temps" and secondes else "n")
+            return n * (1 if secondes else 60) if type(n) is int and n > 0 else None
+        if type_ == "ligne":
+            mots = str(d.get("ligne", ""))[:300].lower().split()
+            if mots[:1] == ["finir"] and self.c.travaux:
+                jours = self.c.estimer()
+            elif mots[:1] == ["jours"] and len(mots) == 2 and mots[1].isdecimal():
+                jours = int(mots[1])
+            else:
+                return None
+            if 1 <= jours <= 400:
+                return jours * H.JOUR - H.dans_le_jour(self.c)
+        return None
+
     def agir(self, d):
         """Une demande de la page ; renvoie l'état. Une demande refusée ne change rien."""
         self.evenements, refus = [], None
@@ -194,12 +213,9 @@ class Jeu:
                 raise Interdit("Demande inconnue.")
             if self.accueil and d.get("type") != "partie":
                 raise Interdit("Choisissez d'abord une partie.")
-            if d["type"] == "temps" or (d["type"] == "bataille" and d.get("action") == "avancer"):
-                duree = d.get("secondes", d.get("n")) if d["type"] == "temps" else d.get("n")
-                if type(duree) is int and duree > 0:
-                    minutes = d["type"] == "temps" and "secondes" not in d
-                    instant_avant = H.instant(self.c)
-                    duree_demandee = duree * 60 if minutes else duree
+            duree_demandee = self.duree_demandee(d)
+            if duree_demandee is not None:
+                instant_avant = H.instant(self.c)
             if not self.commandement_disponible and not self._sans_commandement(d):
                 raise Interdit("Le commandement est indisponible. Aucun ordre du capitaine ne peut être donné.")
             actions[d["type"]](d)
@@ -850,10 +866,20 @@ class Jeu:
             r["scene"] = scene
         if self.vitrine in (None, "flotte", "chantier") and r["mode"] != "scene":
             plan = CAM.plan_connu(self.c, plan)
-        empreinte = str(hash(json.dumps(plan, sort_keys=True)))
+        volumes = {}
+        if self.vitrine in (None, "flotte") and r["mode"] != "scene":
+            # Repères du plan installé dans le moteur. L'état des tuiles
+            # reste celui du plan autorisé, issu des observations.
+            for tuile in plan["tuiles"]:
+                case = (tuile["x"], tuile["y"], tuile.get("z", 0))
+                volume = B3.case_volume(self.c, case)
+                if volume is not None:
+                    volumes[",".join(map(str, case))] = volume
+        empreinte = str(hash(json.dumps((plan, volumes), sort_keys=True)))
         r["empreinte"] = empreinte
         if empreinte != connu:
             r["plan"] = plan
+            r["volumes_plan"] = volumes
         if r["mode"] == "scene":
             if self.ciel is not None:
                 r["carte"] = self.carte_connue(self.ciel)

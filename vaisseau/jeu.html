@@ -31,8 +31,12 @@ header .heure{font-variant-numeric:tabular-nums;font-size:17px;font-weight:650}
 .vue{position:relative;background:var(--plan);border:1px solid var(--trait);border-radius:7px;overflow:hidden}
 .vue canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .vue .zoom{position:absolute;right:8px;bottom:8px;display:flex;gap:4px}
+.vue .volume-outils{position:absolute;left:8px;top:8px;right:8px;display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.volume-outils span{background:var(--bloc);border-radius:4px;padding:4px 8px}
 #menu{position:absolute;z-index:3;display:grid;gap:3px;background:var(--bloc);border:1px solid var(--trait);border-radius:7px;padding:7px;box-shadow:0 6px 24px #000a;width:230px}
 #vue,#vueScene{grid-area:1/1}.bas{grid-area:2/1}.cote{grid-area:1/2/3/3;display:flex;flex-direction:column;gap:8px;min-height:0}.cote>.bloc{flex:1}
+#panneau-commandement{display:flex;flex-direction:column;flex:1;gap:8px;min-height:0}#panneau-commandement>#panneau{flex:1}#panneau-commandement .saisie{position:static;padding:0}
+#cote-systeme,#cote-alentours{overflow-y:auto}#cote-systeme>#panneau-commandement,#cote-alentours>#panneau-commandement{flex:1 0 16rem}#carteFiche,#carteListe,#procheListe,#procheFiche{min-height:7rem}
 .onglets{display:flex;gap:4px;flex-wrap:wrap}
 .briefing{margin:10px 0;padding:13px;border:1px solid var(--trait);border-left:3px solid var(--or);border-radius:6px;background:#1a2b31}
 .briefing h3{margin:0 0 7px;font-size:17px;color:var(--encre)}
@@ -94,14 +98,24 @@ body:has(#combat:not([hidden])) #bord{min-height:42vh}
   <h1 id="titre">À bord</h1><span class="heure" id="heure"></span>
   <div class="temps" id="temps" role="group" aria-label="Écoulement du temps"></div>
   <span id="avance-partielle" class="doux" role="status" hidden></span>
+  <button id="avance-reste" type="button" hidden>Jouer le reste</button>
   <span id="resume"></span>
-  <div class="droite" role="group" aria-label="Vues"><button id="versAlentours" type="button">Vue tactique</button><button id="versCarte" type="button">Carte du système</button><button id="style" type="button">Style tuiles</button></div>
+  <div class="droite ligne" role="group" aria-label="Représentation">
+    <button id="vue2d" type="button">Intérieur 2D</button><button id="vue3d" type="button">Intérieur 3D</button>
+    <button id="versAlentours" type="button">Vue tactique</button><button id="versCarte" type="button">Carte du système</button>
+    <button id="style" type="button">Style tuiles</button>
+  </div>
   <div class="ligne" role="group" aria-label="Carrière"><button id="sauver" type="button">Sauvegarder</button><button id="accueilBouton" type="button">Accueil</button></div>
 </header>
 <main id="bord" class="ecran">
   <div class="vue" id="vue"><canvas id="carte" tabindex="0" role="img" aria-label="Plan installé et dernières observations du capitaine"></canvas><div id="menu" hidden></div>
+    <canvas id="volume" tabindex="0" role="img" aria-label="Projection du plan installé en trois dimensions" hidden></canvas>
+    <div class="volume-outils" id="volume-outils" hidden><button type="button" data-volume="-1" aria-label="Pivoter à gauche">↶</button><button type="button" data-volume="1" aria-label="Pivoter à droite">↷</button><button type="button" id="coupe-volume" aria-pressed="false">Isoler le pont</button><span class="doux">Plan installé · état selon observation</span></div>
     <div class="zoom"><div id="etages" class="ligne" hidden><button type="button" data-etage="-1" aria-label="Étage du dessous">▼</button><span></span><button type="button" data-etage="1" aria-label="Étage du dessus">▲</button></div><button type="button" data-zoom="-" aria-label="Dézoomer">−</button><button type="button" data-zoom="+" aria-label="Zoomer">+</button><button type="button" data-zoom="0">Tout voir</button></div></div>
-  <aside class="cote"><div class="onglets" id="onglets"></div><div class="bloc" id="panneau"></div></aside>
+  <aside class="cote" id="cote-bord"><div id="panneau-commandement"><div class="onglets" id="onglets"></div><div class="bloc" id="panneau"></div>
+    <output id="reponse-navigation" class="bloc prose" style="max-height:8rem" hidden></output>
+    <form class="saisie"><input aria-label="Commande" placeholder="Saisir une commande" autocomplete="off"><button type="submit">Envoyer</button></form>
+  </div></aside>
   <div class="bas"><div class="bloc" id="decision"></div><div class="bloc"><h2>Fil du bord</h2><div class="fil" id="fil" role="log"></div></div></div>
 </main>
 <main id="scene" class="ecran" hidden>
@@ -113,11 +127,11 @@ body:has(#combat:not([hidden])) #bord{min-height:42vh}
 <main id="systeme" class="ecran" hidden>
   <div class="vue"><canvas id="systeme-toile" tabindex="0" role="img" aria-label="Carte du système : astres, ports et vaisseaux connus"></canvas><div class="couches" id="cartePlus"></div>
     <div class="zoom"><button type="button" data-ciel="-" aria-label="Éloigner">−</button><button type="button" data-ciel="+" aria-label="Rapprocher">+</button><button type="button" data-ciel="voyage">Notre route</button><button type="button" data-ciel="proche">Jusqu’à Mars</button><button type="button" data-ciel="0">Tout le système</button></div></div>
-  <aside class="cote"><div class="bloc" id="carteAlerte" hidden></div><div class="bloc" id="carteFiche"></div><div class="bloc" id="carteListe"></div><div class="bloc"><h2>Fil du bord</h2><div class="fil" id="carteFil" role="log"></div></div></aside>
+  <aside class="cote" id="cote-systeme"><div class="bloc" id="carteAlerte" hidden></div><div class="bloc" id="carteFiche"></div><div class="bloc" id="carteListe"></div><div class="bloc"><h2>Fil du bord</h2><div class="fil" id="carteFil" role="log"></div></div></aside>
 </main>
 <main id="alentours" class="ecran" hidden>
   <div class="vue"><canvas id="proche-toile" tabindex="0" role="img" aria-label="Vue tactique : les vaisseaux proches, en kilomètres"></canvas><div class="zoom"><button type="button" data-proche="-" aria-label="Dézoomer">−</button><button type="button" data-proche="+" aria-label="Zoomer">+</button><button type="button" data-proche="0">Cadrer</button></div></div>
-  <aside class="cote"><div class="bloc" id="procheAlerte" hidden></div><div class="bloc" id="procheListe"></div><div class="bloc" id="procheFiche"></div><div class="bloc" id="procheVoir"></div><div class="bloc"><h2>Fil du bord</h2><div class="fil" id="procheFil" role="log"></div></div></aside>
+  <aside class="cote" id="cote-alentours"><div class="bloc" id="procheAlerte" hidden></div><div class="bloc" id="procheListe"></div><div class="bloc" id="procheFiche"></div><div class="bloc" id="procheVoir"></div><div class="bloc"><h2>Fil du bord</h2><div class="fil" id="procheFil" role="log"></div></div></aside>
 </main>
 <main id="combat" class="ecran" hidden>
   <section class="gauche"><div class="vue"><canvas id="tactique" tabindex="0" role="img" aria-label="Carte tactique : positions, élans et portées"></canvas><div class="zoom"><button type="button" data-tac="-" aria-label="Dézoomer">−</button><button type="button" data-tac="+" aria-label="Zoomer">+</button><button type="button" data-tac="0">Cadrer</button></div></div>
@@ -134,6 +148,7 @@ body:has(#combat:not([hidden])) #bord{min-height:42vh}
 <script src="/route.js"></script>
 <script src="/ondes.js"></script>
 <script src="/passerelle.js"></script>
+<script src="/volume.js"></script>
 <script src="/jeu.js"></script>
 </body>
 </html>

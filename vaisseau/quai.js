@@ -9,7 +9,7 @@ async function ouvrirOnglet(k) {   // le serveur ne calcule le chantier ou les v
   if (occupe) return;
   onglet = k; pose.coin = null; $("menu").hidden = true;
   const quoi = ["chantier", "flotte"].includes(k) ? k : null;
-  if ((etat.vitrine || null) !== quoi) { if (quoi) vitesse = 0; await surQuai({faire: "montrer", quoi}); }
+  if ((etat.vitrine || null) !== quoi) await surQuai({faire: "montrer", quoi});
   if (!!etat.radio !== (k === "radio")) await surOnde({faire: k === "radio" ? "ouvrir" : "fermer"});
   sale = true; afficher();
 }

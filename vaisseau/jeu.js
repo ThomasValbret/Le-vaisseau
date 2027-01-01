@@ -17,41 +17,78 @@ const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let choixCombat = null, etat, empreinte = null, choisi = null, onglet = "commandement", vitesse = 0, derniere = 1, occupe = false, enfonce = false, attente = false, style = "leche";
 try { style = localStorage.getItem("vaisseau-style") || style; } catch {}
 const gens = {};              // positions affichées
-let etage = 0, etages = 1, planRecu = null, premierPlan = true, nomsEtages = [];   // on montre un étage à la fois ; une case y est [x, y], ou [x, y, étage]
+let etage = 0, etages = 1, planRecu = null, volumesPlan = {}, premierPlan = true, nomsEtages = [];   // les coordonnées de chantier sont [x, y] ou [x, y, étage]
 const etageDe = c => c[2] || 0, surEtage = c => etageDe(c) === etage, caseIci = (x, y) => etage ? [x, y, etage] : [x, y];
 const VITESSES = [1, 10, 60, 600, 3600, 21600];
 const DITES = {1: "Temps réel", 10: "×10", 60: "1 min/s", 600: "10 min/s", 3600: "1 h/s", 21600: "6 h/s"};
 
 /* ---------- Échanges ---------- */
 let requete = Promise.resolve();
-function demander(d) {
+const fenetreTemps = crypto.randomUUID();
+let ticketTemps = null, derniereAvance = null, avanceIncertaine = null, intentionTemps = 0;
+const controleTemps = faire => ({type: "controle_temps", faire});
+const avanceManuelle = d => d.type === "bataille" && d.action === "avancer"
+   || d.type === "ligne" && /^(jours|finir)(\s|$)/i.test(d.ligne.trim());
+async function envoyer(d, suite = null) {
+  const r = await fetch("/commande", {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({...d, plan: empreinte, fenetre: fenetreTemps, ticket_temps: ticketTemps})});
+  if (!r.ok) throw new Error(`Réponse HTTP ${r.status}`);
+  const e = await r.json();
+  ticketTemps = e.ticket_temps;
+  recevoir(e, suite);
+}
+function demander(d, acquerir = avanceManuelle(d), suite = null) {
   requete = requete.then(async () => {
     occupe = true;
     try {
-      const r = await fetch("/commande", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({...d, plan: empreinte})});
-      if (!r.ok) throw new Error(`Réponse HTTP ${r.status}`);
-      recevoir(await r.json());
+      if (acquerir && !ticketTemps) await envoyer(controleTemps("prendre"));
+      if (suite && suite !== derniereAvance) return false;
+      await envoyer(d, suite);
+      return true;
     } catch (e) {
       vitesse = 0;
-      $("resume").textContent = "Le jeu ne répond plus. Relancez « python3 -m vaisseau --jouer ».";
+      if (d.type === "temps" || avanceManuelle(d)) {
+        avanceIncertaine = d.secondes ?? d.n ?? d.ligne;
+        afficher();
+      }
+      $("resume").textContent = "Le serveur ne répond plus.";
       console.error(e);
+      return false;
     } finally { occupe = false; }
   });
   return requete;
 }
 const homme = (action, nom, plus = {}) => demander({type: "homme", action, nom, ...plus});
 const taper = texte => demander({type: "ligne", ligne: texte});
+document.querySelector("#panneau-commandement .saisie").onsubmit = ev => {
+  ev.preventDefault();
+  const saisie = ev.currentTarget.querySelector("input"), texte = saisie.value.trim();
+  if (texte) { saisie.value = ""; saisie.blur(); taper(texte); }
+};
 const combat = (action, plus = {}) => demander({type: "bataille", action, ...plus});
 const forcer = (pupitre, ordre) => combat("forcer", {pupitre, ordre});
 
-function recevoir(e) {
+function recevoir(e, suite = null) {
   const avant = etat; etat = e; sale = true; if (etages > 1) montrerEtage();
+  const changementPartie = avant && avant.session_temps !== e.session_temps;
+  if (changementPartie) {
+    derniereAvance = avanceIncertaine = null;
+    vitesse = 0;
+  }
+  if (e.avance && !changementPartie) {
+    const jouees = (suite?.jouees || 0) + e.avance.jouees;
+    derniereAvance = suite ? {...suite, jouees, restantes: suite.demandees - jouees} : e.avance;
+    avanceIncertaine = null;
+    if (derniereAvance.restantes) vitesse = 0;
+  }
+  if (e.accueil) derniereAvance = avanceIncertaine = null;
   if (e.accueil || (avant?.capitaine && e.capitaine && avant.capitaine !== e.capitaine)) notes.length = 0;
   if (e.choix) choixCombat = e.choix;
+  if (e.plan) volumesPlan = e.volumes_plan || {};
   if (e.plan) { empreinte = e.empreinte; planRecu = e.plan; etages = compterEtages(); if (premierPlan) { premierPlan = false; etage = etageDe(e.gens?.find(g => g.nom === e.capitaine)?.case || [0, 0]); } if (etage >= etages) etage = 0; nomsEtages = rendu.noms = nommerEtages(e.plan); rendu.charger(e.plan, etage); montrerEtage(); const l = e.vitrine === "chantier" ? 1 : 2; if (l === 1) rendu.bornes = [0, 0, e.plan.largeur, e.plan.hauteur]; if (rendu.marge !== l || vueDe !== e.vitrine) { rendu.marge = l; vueDe = e.vitrine; if (rendu.T) rendu.toutVoir(); } }
   if (e.refus && !e.accueil) noter(e.refus, "mal");
   for (const x of e.evenements) if (e.mode === "bord" || x.type !== "bataille") noter(x.texte, x.pause ? "mal" : "");
-  if (e.evenements.some(x => x.pause) || avant && avant.mode !== e.mode && !([avant.mode, e.mode].every(m => m === "bord" || m === "bataille")) || e.scene?.question && e.scene.question.texte !== avant?.scene?.question?.texte) vitesse = 0;
+  if (e.evenements.some(x => x.pause) || e.scene?.question && e.scene.question.texte !== avant?.scene?.question?.texte) vitesse = 0;
   if (e.gens) for (const g of e.gens) { if (!g.case) { delete gens[g.nom]; continue; } metiers[g.nom] = g.specialite; const p = gens[g.nom], revenu = p && p.cache && !g.vu; if (p) p.cache = !!g.vu; if (revenu || p && g.vu) { p.route = []; [p.x, p.y] = g.case; } if (!p) gens[g.nom] = {x: g.case[0], y: g.case[1], route: []}; else { p.but = g.case; if (calme) { p.route = []; [p.x, p.y] = g.case; } else if (!p.route.length && g.trace.length && Math.abs(g.trace[0][0] - p.x) + Math.abs(g.trace[0][1] - p.y) <= 1) p.route = [...g.trace]; } }
   if (e.gens) for (const g of e.gens) { if (!g.case) continue; const p = gens[g.nom], z = etageDe(g.case); if (p.z !== z || z !== etage) { p.route = []; [p.x, p.y] = g.case; p.but = g.case; p.z = z; } }   // on ne marche que sur l'étage montré
   if (e.gens && (!choisi || !e.gens.some(g => g.nom === choisi))) choisi = e.capitaine;
@@ -88,9 +125,32 @@ function horloge(t) {
   animer(dt, t); requestAnimationFrame(horloge);
 }
 let envoi = 0;
-function regler(v) { if (v) derniere = v; vitesse = v; compte = v ? 1 : 0; vus.delete("temps"); afficher(); }
+function regler(v) {
+  const intention = ++intentionTemps, session = etat.session_temps;
+  vitesse = compte = 0;
+  if (v) {
+    derniere = v;
+    demander(controleTemps("prendre")).then(ok => {
+      if (ok && ticketTemps && intention === intentionTemps && session === etat.session_temps) {
+        vitesse = v;
+        compte = 1;
+        vus.delete("temps");
+        afficher();
+      }
+    });
+  } else if (ticketTemps) demander(controleTemps("rendre"));
+  vus.delete("temps");
+  afficher();
+}
+$("avance-reste").onclick = () => {
+  if (derniereAvance?.restantes) {
+    const taillePas = etat.mode === "bataille" ? 120 : 86400;
+    const secondes = Math.min(taillePas, derniereAvance.restantes);
+    demander({type: "temps", secondes}, true, derniereAvance);
+  }
+};
 document.addEventListener("keydown", e => {
-  if (!etat || etat.accueil || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || !$("atelier").hidden) return;
+  if (!etat || etat.accueil || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey) return;
   if (e.code === "Space") { e.preventDefault(); regler(vitesse ? 0 : derniere); }
   else if (/^[1-6]$/.test(e.key)) regler(VITESSES[e.key - 1]);
   else if (e.key === "PageUp" || e.key === "PageDown") { e.preventDefault(); changerEtage(etage + (e.key === "PageUp" ? 1 : -1)); }
@@ -139,27 +199,52 @@ function afficherAccueil() {
       el("p", {textContent: "Espace met en pause. Les touches 1 à 6 règlent l’allure. Le champ de commande du bord accepte aide, état, postes, repas, gravité et les autres ordres de carrière."})));
 }
 function afficher() {
-  const avance = etat?.avance, partielle = $("avance-partielle");
-  const texteAvance = avance?.restantes ? `${avance.jouees} s jouées sur ${avance.demandees} s · ${avance.restantes} s à jouer` : "";
+  const avance = derniereAvance, partielle = $("avance-partielle");
+  const texteAvance = avanceIncertaine != null ? `Avance sans confirmation (${avanceIncertaine}). Consultez l'heure du serveur avant de la redemander.`
+    : avance ? `${avance.demandees} s demandées · ${avance.jouees} s jouées · ${avance.restantes} s restantes` : "";
   partielle.hidden = !texteAvance;
+  $("avance-reste").hidden = !avance?.restantes || avanceIncertaine != null || !!vitesse;
   if (partielle.textContent !== texteAvance) partielle.textContent = texteAvance;
   if (!etat) return; if (enfonce) { attente = true; return; }
   const accueil = !!etat.accueil; $("accueil").hidden = !accueil; document.querySelector("header").hidden = accueil;
   if (accueil) { vitesse = 0; for (const id of ["bord", "scene", "combat", "atelier", "systeme", "alentours"]) $(id).hidden = true; return afficherAccueil(); }
   const m = etat.mode, table_ = m === "bord" && ouvert && !!etat.atelier, ciel = m !== "scene" && surCarte && !!etat.carte, pres = m === "bord" && !ciel && surAlentours && !!etat.alentours; $("systeme").hidden = !ciel; $("alentours").hidden = !pres; $("versCarte").hidden = m === "scene"; $("versCarte").textContent = !ciel ? "Carte du système" : m === "bataille" ? "Revenir au combat" : "Revenir à bord"; $("versAlentours").hidden = m !== "bord"; $("versAlentours").textContent = pres ? "Revenir à bord" : "Vue tactique"; $("atelier").hidden = !table_; $("bord").hidden = !(m === "bord" || m === "bataille") || table_ || ciel || pres; $("scene").hidden = m !== "scene"; $("combat").hidden = m !== "bataille" || ciel;
+  const interieur = !$("bord").hidden && !etat.vitrine;
+  $("vue2d").hidden = $("vue3d").hidden = m === "scene";
+  $("vue3d").disabled = !!etat.vitrine || !Object.keys(volumesPlan).length;
+  $("vue2d").setAttribute("aria-pressed", interieur && !enVolume);
+  $("vue3d").setAttribute("aria-pressed", interieur && enVolume);
+  $("versCarte").setAttribute("aria-pressed", ciel);
+  $("versAlentours").setAttribute("aria-pressed", pres);
+  $("volume").hidden = $("volume-outils").hidden = !interieur || !enVolume;
+  $("carte").hidden = interieur && enVolume;
   maj("temps", [vitesse], () => [bouton("❚❚", () => regler(0), {"aria-pressed": !vitesse, title: "Pause (espace)", "aria-label": "Pause"}), ...VITESSES.map((v, i) => bouton(DITES[v], () => regler(v), {"aria-pressed": vitesse === v, title: `${v} secondes simulées par seconde (touche ${i + 1})`}))]);
-  $("sauver").disabled = !etat.sauvegarde_disponible; $("style").hidden = ciel || pres; $("style").textContent = style === "tuiles" ? "Style léché" : "Style tuiles";
+  $("sauver").disabled = !etat.sauvegarde_disponible; $("style").hidden = ciel || pres || !$("volume").hidden; $("style").textContent = style === "tuiles" ? "Style léché" : "Style tuiles";
   if ($("accueilBouton")) $("accueilBouton").hidden = accueil;
   if (table_) return afficherAtelier();
+  if (m === "bord" || m === "bataille") {
+    placerCommandement(ciel ? "cote-systeme" : pres ? "cote-alentours" : "cote-bord");
+    afficherBord();
+    const reponse = $("reponse-navigation"), texte = etat.console.at(-1) || "";
+    reponse.hidden = !(ciel || pres) || !texte;
+    if (!reponse.hidden && reponse.textContent !== texte) reponse.textContent = texte;
+  }
   if (pres) return afficherAlentours();
   if (ciel) { const b = m === "bataille" ? etat.bataille : null, appel = b ? b.fin ? FINS[b.fin] + "." : b.propositions.length ? "Vos officiers attendent votre accord." : `Un combat est en cours. ${b.adversaire} à ${km(b.distance)}.` : etat.decision?.texte;
     $("carteAlerte").hidden = !appel; maj("carteAlerte", [appel], () => [el("p", {textContent: appel || ""}), bouton(b ? "Revenir au combat" : "Décider", () => basculerCarte(false), {className: "fort"})]); fil("carteFil", b ? b.journal.slice(-40).map(([t, x]) => [`${duree(t)}  ${x}`]) : [...etat.journal.slice(-12).map(t => [t, "doux"]), ...notes.slice(-40)]); return afficherCarte(); }
-  if (m === "bord" || m === "bataille") afficherBord();
   if (m === "scene") afficherScene();
   if (m === "bataille") afficherCombat();
 }
 
 /* ---------- À bord ---------- */
+function placerCommandement(cote) {
+  const panneau = $("panneau-commandement"), destination = $(cote);
+  if (panneau.parentElement === destination) return;
+  const focus = panneau.contains(document.activeElement) ? document.activeElement : null;
+  destination.prepend(panneau);
+  focus?.focus({preventScroll: true});
+}
+
 const personne = nom => etat.gens.find(g => g.nom === nom);
 function commandement() {
   const e = etat, m = e.mission, p = e.port, r = [];
@@ -500,7 +585,7 @@ function armement(a) {
 }
 function amenagements(a) {
   const ce = (x, fin) => el("div", {className: "ligne"}, el("span", {style: "flex:1", className: x.refus ? "doux" : ""}, `${x.nom} : ${x.effet} %`.replace(/([a-zé.]) %$/, "$1"), x.refus ? `. Impossible, ${x.refus}.` : ""), fin);
-  const quai = (cmd, x) => { regler(0); taper(`${cmd} ${x.id}`); };
+  const quai = (cmd, x) => taper(`${cmd} ${x.id}`);
   return [el("h3", {textContent: `Aménagements (${a.prises} salles sur ${a.total})`}), ...(a.bord.length ? a.bord.map(x => ce(x, bouton("Débarquer", () => quai("debarrasser", x), {title: "Rend la moitié du prix de l'objet"}))) : [el("p", {className: "doux", textContent: "Rien d'ajouté pour l'instant."})]),
     el("details", {open: deplie.amenager, ontoggle: e => deplie.amenager = e.target.open}, el("summary", {textContent: `Installer (${a.choix.length})`}), a.choix.map(x => ce(x, bouton(`${x.prix.toLocaleString("fr")} crédits, ${x.jours} j`, () => quai("amenager", x), {disabled: !!x.refus || x.prix > etat.credits}))))];
 }
@@ -517,18 +602,50 @@ function port() {
       ...m.savoir.map(x => el("div", {textContent: x})), m.manque.length ? el("div", {className: "mal", textContent: "Hors de portée : " + m.manque.join(", ") + "."}) : null))];
 }
 function decision() {
-  const d = etat.decision, saisie = el("input", {placeholder: "Commande : etat, technos, poser cloison 5,5, aide…", "aria-label": "Commande", autocomplete: "off"});
-  const formulaire = el("form", {className: "saisie", onsubmit: ev => { ev.preventDefault(); const v = saisie.value.trim(); if (v) { saisie.value = ""; saisie.blur(); taper(v); } }}, saisie, bouton("Envoyer", null, {type: "submit"}));
-  if (d) return [el("h2", {textContent: "Votre décision"}), el("p", {textContent: d.texte}), ...(d.audiences || []).map(x => el("div", {className: "prop plat"}, el("b", {textContent: x.nom}), el("span", {textContent: `« ${x.dit} »`}))), el("div", {className: "choix"}, d.choix.map(c => bouton(c.texte + (c.combat ? "  [combat]" : "") + (c.obstacle ? `  (${c.obstacle})` : c.prix ? `  (${c.prix})` : ""), () => taper(String(c.n)), {disabled: !!c.obstacle}))), formulaire];
-  return [el("h2", {textContent: "Dernière réponse"}), ecrit(etat.console.at(-1) || "Rien encore."), formulaire];
+  const d = etat.decision;
+  if (d) return [el("h2", {textContent: "Votre décision"}), el("p", {textContent: d.texte}), ...(d.audiences || []).map(x => el("div", {className: "prop plat"}, el("b", {textContent: x.nom}), el("span", {textContent: `« ${x.dit} »`}))), el("div", {className: "choix"}, d.choix.map(c => bouton(c.texte + (c.combat ? "  [combat]" : "") + (c.obstacle ? `  (${c.obstacle})` : c.prix ? `  (${c.prix})` : ""), () => taper(String(c.n)), {disabled: !!c.obstacle})))];
+  return [el("h2", {textContent: "Dernière réponse"}), ecrit(etat.console.at(-1) || "Rien encore.")];
 }
 
 /* ---------- Plan ---------- */
 const carte = $("carte"), rendu = new Rendu(carte, {style, clic: cliquer, survol: survoler, change: () => { $("menu").hidden = true; sale = true; }});
 let sale = true, dessine = 0, viseScene = null;
+let enVolume = false, isolerVolume = false;
+const volume = creerVueVolume($("volume"), (visee, point) => {
+  if (!visee) { $("menu").hidden = true; return; }
+  if (visee.nom) { choisir(visee.nom); return; }
+  const [x, y, z] = visee.case;
+  changerEtage(z);
+  cliquer(x + .5, y + .5, point);
+});
+function choisirInterieur(troisDimensions) {
+  surCarte = surAlentours = ouvert = false;
+  enVolume = troisDimensions;
+  $("menu").hidden = true;
+  sale = true;
+  afficher();
+  if (!enVolume) taille();
+}
+$("vue2d").onclick = () => choisirInterieur(false);
+$("vue3d").onclick = () => choisirInterieur(true);
+document.querySelectorAll("[data-volume]").forEach(b => b.onclick = () => {
+  volume.pivoter(+b.dataset.volume); $("menu").hidden = true; sale = true;
+});
+$("coupe-volume").onclick = () => {
+  isolerVolume = !isolerVolume;
+  $("coupe-volume").setAttribute("aria-pressed", isolerVolume);
+  $("menu").hidden = true;
+  sale = true;
+};
+new ResizeObserver(() => { sale = true; }).observe($("volume"));
 function taille() { const p = carte.parentElement; if (!p.clientWidth || !rendu.plan) return; const f = rendu.dpr; rendu.taille(Math.round(p.clientWidth * f), Math.round(p.clientHeight * f)); sale = true; }
 new ResizeObserver(taille).observe(carte); addEventListener("resize", taille);
-document.querySelectorAll("[data-zoom]").forEach(b => b.onclick = () => b.dataset.zoom === "0" ? rendu.toutVoir() : rendu.zoomer(b.dataset.zoom === "+" ? 1.4 : 1 / 1.4));
+document.querySelectorAll("[data-zoom]").forEach(b => b.onclick = () => {
+  const facteur = b.dataset.zoom === "0" ? 0 : b.dataset.zoom === "+" ? 1.4 : 1 / 1.4;
+  if (!$("volume").hidden) { volume.zoomer(facteur); sale = true; }
+  else if (facteur) rendu.zoomer(facteur);
+  else rendu.toutVoir();
+});
 function animer(dt, t) {
   if (!etat || etat.accueil) return;
   if (surCarte && etat.carte && etat.mode !== "scene") return animerCarte(dt);
@@ -567,6 +684,12 @@ function silhouette(q, p, n) {
   if (q.nom === choisi || T > 46 * rendu.dpr) { g.font = `600 ${Math.max(11 * rendu.dpr, T * .3)}px system-ui,sans-serif`; g.textAlign = "center"; g.textBaseline = "top"; g.lineWidth = 3 * rendu.dpr; g.strokeStyle = "#14161c"; g.strokeText(q.nom, X, Y + T * .08); g.fillStyle = "#f5f1e8"; g.fillText(q.nom, X, Y + T * .08); }
 }
 function dessinerBord() {
+  if (!$("volume").hidden && planRecu && etat.gens) {
+    volume.dessiner(planRecu, volumesPlan, etat.gens.map(g => ({nom: g.nom, case: g.case, vu: g.vu,
+      choisi: g.nom === choisi, couleur: METIERS[g.specialite] || "#a3a8b5"})),
+      etat.objets.feux, isolerVolume ? etage : null);
+    return;
+  }
   if (!rendu.T) taille(); if (!rendu.T) return; rendu.fond(); if (!etat.gens) return;
   if (etat.vitrine && etat.vitrine !== "flotte") return dessinerChantier();
   const {g, T} = rendu, loin = T < LOIN * rendu.dpr;
@@ -582,10 +705,10 @@ function dessinerBord() {
   dessinerCameras();
   for (const p of rendu.pieces) { if (!p.cases.length) continue; const feu = etat.objets.alarmes.includes(p.cle); if (feu) rendu.contour(p, "#ff7d5c"); if (!p.automatise && (feu || p.cases.length > 5)) rendu.etiquette(p, feu ? [`${p.nom} : alarme incendie`, `${p.nom} : au feu`, "Au feu"] : [p.nom], feu); }
 }
-function cliquer(x, y) {
+function cliquer(x, y, point = [rendu.px(x) / rendu.dpr, rendu.py(y) / rendu.dpr]) {
   if (etat.mode === "scene") { const p = rendu.piece(Math.floor(x), Math.floor(y)); if (p) { viseScene = p.cle; vus.delete("ordresScene"); sale = true; afficher(); } return; }
   if (etat.vitrine === "chantier") return poserIci(Math.floor(x), Math.floor(y)); if (etat.vitrine && etat.vitrine !== "flotte") return; if (poserCamera(Math.floor(x), Math.floor(y))) return;
-  const a = Math.floor(x), b = Math.floor(y), menu = $("menu"), ici = etat.gens.filter(g => gens[g.nom].z === etage && Math.hypot(gens[g.nom].x + .5 - x, gens[g.nom].y + .5 - y) < .95), t = rendu.e(a, b) || rendu.s(a, b);
+  const a = Math.floor(x), b = Math.floor(y), menu = $("menu"), ici = etat.gens.filter(g => gens[g.nom]?.z === etage && Math.hypot(gens[g.nom].x + .5 - x, gens[g.nom].y + .5 - y) < .95), t = rendu.e(a, b) || rendu.s(a, b);
   if (!t && !ici.length) { menu.hidden = true; return; }
   if (deplace != null) { const id = deplace; deplace = null; menu.hidden = true; ranger(id, {case: caseIci(a, b)}); return; }
   const r = [];
@@ -599,7 +722,7 @@ function cliquer(x, y) {
     if (t.couche === "equipement") r.push(bouton("Voir sa fiche", () => { menu.hidden = true; taper("fiche " + caseIci(a, b).join()); }), bouton(`${choisi} : bidouiller`, () => ordre("bidouiller")), t.modifs?.some(m => m.copie && !m.sain) ? bouton(`${choisi} : inspecter`, () => ordre("inspecter")) : null); }
   for (const p of etat.objets.piles.filter(p => p.case[0] === a && p.case[1] === b && surEtage(p.case))) r.push(el("span", {className: "doux", textContent: `${p.nom} × ${p.nombre}, ${pct(p.etat)}`}), p.range ? null : bouton(`${choisi} : ranger`, () => { menu.hidden = true; ranger(p.id); }));
   if (etat.objets.alarmes.length) r.push(bouton(`${choisi} : combattre le feu`, () => { menu.hidden = true; homme("ordonner", choisi, {ordre: {quoi: "eteindre"}}); }), bouton("Vider cette pièce de son air", () => { menu.hidden = true; demander({type: "homme", action: "purger", case: caseIci(a, b)}); }));
-  menu.replaceChildren(...r.filter(Boolean)); menu.hidden = false; const v = $("vue"), f = rendu.dpr; menu.style.left = Math.max(4, Math.min(v.clientWidth - 238, rendu.px(x) / f + 12)) + "px"; menu.style.top = Math.max(4, Math.min(v.clientHeight - menu.offsetHeight - 6, rendu.py(y) / f + 8)) + "px"; r[0].focus();
+  menu.replaceChildren(...r.filter(Boolean)); menu.hidden = false; const v = $("vue"); menu.style.left = Math.max(4, Math.min(v.clientWidth - 238, point[0] + 12)) + "px"; menu.style.top = Math.max(4, Math.min(v.clientHeight - menu.offsetHeight - 6, point[1] + 8)) + "px"; menu.querySelector("button")?.focus();
 }
 
 /* ---------- Scènes à bord : abordage, assaut, pourparlers ---------- */

@@ -42,6 +42,8 @@ def afficher(etat, cmd, console, ecrire):
         ecrire(ligne)
     if "instant" in etat:
         ecrire(f"{etat['lieu']} · jour {etat['jour']} · t={etat['instant']} s")
+    if avance := etat.get("avance"):
+        ecrire(f"{avance['demandees']} s demandées · {avance['jouees']} s jouées · {avance['restantes']} s restantes")
     if etat.get("commandement_disponible") is False:
         ecrire("Commandement indisponible.")
     if scene := etat.get("scene"):
