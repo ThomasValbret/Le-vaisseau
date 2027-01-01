@@ -1,5 +1,8 @@
 import argparse
 import secrets
+import shutil
+import subprocess
+from urllib.parse import urlsplit
 
 from .abordage import BUTS, Abordage, jouer_abordage
 from .assaut import mener
@@ -31,12 +34,24 @@ def arguments():
                    help="banc hors carrière : montre un vaisseau sauvegardé ; sans fichier, La Parole")
     a.add_argument("--port", type=int, default=0, help="port de la page graphique")
     a.add_argument("--sans-navigateur", action="store_true", help="n'ouvre pas le navigateur")
+    a.add_argument("--fenetre", metavar="ADRESSE", help="ouvre la page d'un serveur local déjà lancé dans une fenêtre Chromium")
     return a
 
 
 def main():
     a = arguments()
     o = a.parse_args()
+    if o.fenetre:
+        adresse = urlsplit(o.fenetre)
+        if (adresse.scheme != "http" or adresse.hostname not in ("127.0.0.1", "localhost")
+                or adresse.username or adresse.password or adresse.path not in ("", "/")
+                or adresse.query or adresse.fragment):
+            a.error("--fenetre attend l'adresse locale affichée par le serveur de carrière.")
+        navigateur = next((p for nom in ("chromium", "chromium-browser", "google-chrome", "chrome.exe")
+                           if (p := shutil.which(nom))), None)
+        if navigateur is None:
+            a.error("Chromium ou Chrome est requis pour --fenetre. La même adresse s'ouvre dans un navigateur ordinaire.")
+        return subprocess.call([navigateur, f"--app={adresse.geturl()}"])
     if o.clients:
         from .clients import catalogue
         print(catalogue())

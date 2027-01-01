@@ -68,6 +68,36 @@ def creer_serveur(port=0, graine=None, fichier=None, bord=None, jeu=None):
     depart = lire_plan(None) if fichier is DEPART else None
     pages = {"/": ("plan.html" if fichier else "jeu.html" if jeu else "page.html", "text/html"), "/rendu.js": ("rendu.js", "text/javascript"), "/jeu.js": ("jeu.js", "text/javascript"), "/personnages.js": ("personnages.js", "text/javascript"), "/carte.js": ("carte.js", "text/javascript"), "/alentours.js": ("alentours.js", "text/javascript"), "/quai.js": ("quai.js", "text/javascript"), "/cameras.js": ("cameras.js", "text/javascript"), "/route.js": ("route.js", "text/javascript"), "/ondes.js": ("ondes.js", "text/javascript"), "/passerelle.js": ("passerelle.js", "text/javascript"), "/atelier.js": ("atelier.js", "text/javascript")}
 
+    pages["/volume.js"] = ("volume.js", "text/javascript")
+    fenetre_temps, ticket_temps = None, None
+
+    def commande_carriere(demande):
+        """Le serveur change d'arbitre et consomme les tickets sous le verrou du jeu."""
+        nonlocal fenetre_temps, ticket_temps
+        fenetre = demande.get("fenetre")
+        if demande.get("type") == "controle_temps":
+            if not isinstance(fenetre, str) or not 1 <= len(fenetre) <= 80:
+                return jeu.etat(demande.get("plan"), "Fenêtre de contrôle inconnue.")
+            if demande.get("faire") == "prendre":
+                fenetre_temps, ticket_temps = fenetre, secrets.token_urlsafe(16)
+            elif demande.get("faire") == "rendre" and fenetre == fenetre_temps:
+                fenetre_temps, ticket_temps = None, None
+            return {**jeu.etat(demande.get("plan")), "ticket_temps": ticket_temps if fenetre == fenetre_temps else None}
+
+        duree = jeu.duree_demandee(demande)
+        if duree is not None:
+            if ticket_temps is None or fenetre != fenetre_temps or demande.get("ticket_temps") != ticket_temps:
+                etat = jeu.etat(demande.get("plan"), "Durée non engagée. Reprenez le contrôle du temps pour la jouer.")
+                return {**etat, "ticket_temps": None,
+                        "avance": {"demandees": duree, "jouees": 0, "restantes": duree}}
+            ticket_temps = secrets.token_urlsafe(16)
+
+        carriere, accueil = jeu.c, jeu.accueil
+        etat = jeu.agir(demande)
+        if jeu.c is not carriere or jeu.accueil != accueil:
+            fenetre_temps, ticket_temps = None, None
+        return {**etat, "ticket_temps": ticket_temps if fenetre == fenetre_temps else None}
+
     class Requete(BaseHTTPRequestHandler):
         def log_message(self, *_):
             pass
@@ -120,7 +150,7 @@ def creer_serveur(port=0, graine=None, fichier=None, bord=None, jeu=None):
             except (ValueError, KeyError, TypeError):
                 return self._repondre(400, {"erreur": "commande illisible"})
             with session.verrou:
-                return self._repondre(200, jeu.agir(ligne) if jeu else session.commander(ligne))
+                return self._repondre(200, commande_carriere(ligne) if jeu else session.commander(ligne))
 
     serveur = ThreadingHTTPServer(("127.0.0.1", port), Requete)
     serveur.daemon_threads = True
