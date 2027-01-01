@@ -2,6 +2,7 @@
 from copy import deepcopy
 import json
 import errno
+from itertools import product
 from os import environ
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -13,7 +14,7 @@ from chantier.carriere import Carriere
 from chantier.vaisseau import Interdit
 from vaisseau.jeu import Jeu
 from vaisseau.partie_hybride import PartieHybride
-from vaisseau.espace import ECART, Salve
+from vaisseau.espace import ECART, Salve, croisement
 from vaisseau import campagne as CP
 
 
@@ -132,11 +133,140 @@ class Continuations(unittest.TestCase):
                             fenetre.close()
                             app.processEvents()
 
-    def test_croisement_hors_portee_peut_toujours_terminer_une_rencontre(self):
-        j, _, _ = self.engagement_au_seuil(distance=ECART + 1000)
+    def poursuite_au_seuil(self):
+        j, ident, id_salve = self.engagement_au_seuil(distance=ECART - .001)
         b = j.b
-        self.assertIsNone(j.avancer_secondes(1)['refus'])
-        self.assertEqual((b.t, b.fin), (5999, 'croisement'))
+        cible = b.adversaires[0]
+        cible.eux.vx = b.nous.vx + .0015
+        with b._sur(cible):
+            # Les deux bords viennent de s'observer. Le poursuivant a des moteurs
+            # et l'ordre d'approcher, mais s'éloigne encore sur son élan.
+            b._etre_vus(tir=True)
+            b._le_revoir()
+            b.cap_lui = 'approche'
+        self.assertGreater(cible.f['acc'], 0)
+        self.assertLess(b.nous.distance(cible.eux), ECART)
+        self.assertEqual(croisement(b.nous, cible.eux)[0], 0)
+        return j, ident, id_salve
+
+    def test_poursuite_ancree_au_dela_de_30000_km(self):
+        j, ident, id_salve = self.poursuite_au_seuil()
+        b, c = j.b, j.c
+        cible = b.adversaires[0]
+        depart = H.instant(c)
+
+        with self.subTest('franchissement'):
+            self.assertIsNone(j.avancer_secondes(3)['refus'])
+            self.assertIsNone(b.fin)
+            self.assertGreater(b.nous.distance(cible.eux), ECART)
+            self.assertEqual(croisement(b.nous, cible.eux)[0], 0)
+
+        with self.subTest('rapprochement'):
+            distance = b.nous.distance(cible.eux)
+            self.assertIsNone(j.avancer_secondes(9)['refus'])
+            self.assertIs(j.b, b)
+            self.assertIsNone(b.fin)
+            self.assertEqual(H.instant(c), depart + 12)
+            self.assertGreater(b.nous.distance(cible.eux), ECART)
+            self.assertLess(b.nous.distance(cible.eux), distance)
+            self.assertGreater(croisement(b.nous, cible.eux)[0], 0)
+            self.assertIs(cible.eux.etat, RS.navire_cible(c, ident)['deviation'])
+            self.assertEqual(RS.projectiles(c)[id_salve]['instant'], H.instant(c))
+
+    def test_poursuite_selon_la_vue_le_pas_et_la_reprise(self):
+        environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+        try:
+            from PySide6.QtWidgets import QApplication
+        except ModuleNotFoundError as e:
+            if e.name != 'PySide6':
+                raise
+            self.skipTest('installer requirements-desktop.txt pour tester Qt')
+        from vaisseau.desktop import Fenetre
+
+        app = QApplication.instance() or QApplication([])
+        j, ident, id_salve = self.poursuite_au_seuil()
+        instant = H.instant(j.c)
+
+        def ouvrir(fenetre, fichier, tactique, pas_bord):
+            fenetre.agir({'type': 'partie', 'faire': 'reprendre', 'fichier': str(fichier)})
+            self.assertIsNone(fenetre.e['refus'])
+            if tactique:
+                fenetre.voir_tactique()
+            else:
+                fenetre.voir_interieur()
+            self.assertEqual(fenetre.toile.genre, 'bataille' if tactique else 'bord')
+            # La cadence numérique est un réglage d'essai, réappliqué après chargement.
+            fenetre.jeu.b.sim.pas_max = pas_bord
+
+        def avancer(fenetre, durees, pas_bord):
+            sim = fenetre.jeu.b.sim
+            with patch.object(sim, '_pas', wraps=sim._pas) as pas:
+                for duree in durees:
+                    fenetre.pas(duree)
+                    self.assertIsNone(fenetre.e['refus'])
+            self.assertEqual([appel.args[0] for appel in pas.call_args_list],
+                             [pas_bord] * int(sum(durees) / pas_bord))
+
+        def relever(jeu, secondes):
+            b, c = jeu.b, jeu.c
+            self.assertIsNotNone(b)
+            self.assertIsNone(b.fin)
+            self.assertIs(c.activite_spatiale['calcul'], b)
+            self.assertEqual(H.instant(c), instant + secondes)
+            cible = b.adversaires[0]
+            self.assertEqual(cible.cap_lui, 'approche')
+            self.assertEqual(b.ancrage.acteurs[cible], ident)
+            navire = RS.navire_cible(c, ident)['deviation']
+            salve = RS.projectiles(c)[id_salve]
+            self.assertIs(cible.eux.etat, navire)
+            self.assertIs(next(s for s in b.salves if s.id == id_salve).fiche, salve)
+            self.assertEqual((navire['instant'], salve['instant']), (H.instant(c),) * 2)
+            distance = b.nous.distance(cible.eux)
+            self.assertGreater(distance, ECART)
+            self.assertEqual(croisement(b.nous, cible.eux)[0] > 0, secondes == 12)
+            vol = b.sim.vol
+            return (distance, (*vol.position, *navire['p'], *salve['p']),
+                    (*vol.vitesse, *navire['v'], *salve['v']),
+                    salve['etat']['reserve'], dict(vol.ergols))
+
+        references = {}
+        with TemporaryDirectory() as dossier, patch(
+            'vaisseau.desktop.QMessageBox.warning', side_effect=AssertionError('Avertissement Qt')
+        ):
+            initial = Path(dossier) / 'depart.json'
+            reprise = Path(dossier) / 'au-large.json'
+            self.assertIsNone(j.agir({'type': 'sauver', 'fichier': str(initial)})['refus'])
+            for tactique, pas_bord, sauvegarde in product((False, True), (1., .25), (False, True)):
+                groupe = tactique != sauvegarde
+                with self.subTest(tactique=tactique, groupe=groupe, pas_bord=pas_bord,
+                                  sauvegarde=sauvegarde):
+                    fenetre = Fenetre(jeu=Jeu(accueil=True))
+                    try:
+                        ouvrir(fenetre, initial, tactique, pas_bord)
+                        avancer(fenetre, (3,) if groupe else (1,) * 3, pas_bord)
+                        franchi = relever(fenetre.jeu, 3)
+                        if sauvegarde:
+                            fenetre.agir({'type': 'sauver', 'fichier': str(reprise)})
+                            self.assertIsNone(fenetre.e['refus'])
+                            ouvrir(fenetre, reprise, tactique, pas_bord)
+                            self.assertEqual(relever(fenetre.jeu, 3), franchi)
+                        avancer(fenetre, (9,) if groupe else (1,) * 9, pas_bord)
+                        rapproche = relever(fenetre.jeu, 12)
+                        self.assertLess(rapproche[0], franchi[0])
+                        parcours = (franchi, rapproche)
+                        self.assertEqual(parcours, references.setdefault(pas_bord, parcours))
+                    finally:
+                        fenetre.close()
+                        app.processEvents()
+        # La résolution interne du pilotage donne de petits écarts de trajectoire.
+        # Les ergols du bord sont comparés à pas égal, la réserve de la salve aux deux pas.
+        for fin, nominal in zip(references[.25], references[1.]):
+            self.assertAlmostEqual(fin[0], nominal[0], delta=.0001)
+            for position, temoin in zip(fin[1], nominal[1]):
+                self.assertAlmostEqual(position, temoin, delta=.1)
+            for vitesse, temoin in zip(fin[2], nominal[2]):
+                self.assertAlmostEqual(vitesse, temoin, delta=.02)
+            self.assertEqual(fin[3], nominal[3])
 
     def test_sauvegarde_active_par_facade_et_reprise_sans_avance(self):
         j = self.ouvrir()
