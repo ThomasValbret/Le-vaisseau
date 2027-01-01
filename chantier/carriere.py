@@ -1816,6 +1816,7 @@ class Carriere:
             TEM.reprendre_destinataire(p)
         p.bord = S.importer(d["graine"], d["savoir"])
         SO.brancher(p.societe, p.bord.monde)
+        PAS.reprendre_identites(p)
         PAS.preparer(p)
         if d.get("bord3d"):
             B3.ouvrir(p, d["bord3d"])
