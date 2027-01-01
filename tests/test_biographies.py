@@ -212,6 +212,51 @@ class Biographies(unittest.TestCase):
         self.assertFalse(TEM.vue_connaissances(c))
 
 
+class Vol(unittest.TestCase):
+    def test_tolerance_sans_titre_puis_formation_effective_et_releve(self):
+        c = Carriere(3)
+        n = next(n for n, f in c.equipage.items() if f["vol"] == "spatial")
+        for nom, f in c.equipage.items():
+            self.assertNotIn(PE.FORMATION_G[f["vol"]][0], interface.ecran_dossier(c, nom))
+        PE.entrainer(c, [n], "spatial")
+        PE.journee(c)
+        PE.cesser(c, n)
+        self.assertNotIn("Vol spatial", interface.ecran_dossier(c, n))
+        PE.entrainer(c, [n], "spatial")
+        for _ in range(PE.JOURS_ENTRAINEMENT["spatial"] - 1):
+            c.jour += 1
+            PE.journee(c)
+        r = Carriere.importer(c.exporter())
+        f = r.equipage[n]
+        self.assertNotIn("Vol spatial", interface.ecran_dossier(r, n))
+        autre = r.embaucher(n, f)
+        self.assertNotIn("entraine", r.equipage[autre])
+        r.jour += 1
+        PE.journee(r)
+        acte = f["service"]["formation_vol"]
+        self.assertEqual(acte, {"personne_id": f["personne_id"], "date": horloge.instant(r), "type": "spatial"})
+        self.assertIn("Vol spatial", interface.ecran_dossier(r, n))
+        self.assertNotIn("Vol spatial", interface.ecran_dossier(r, autre))
+        self.assertIsNone(PE.formation_vol(dict(f, personne_id=IDS.personne(r, autre))))
+        r.succeder(n, "relève")
+        self.assertIn("Vol spatial", interface.ecran_dossier(Carriere.importer(r.exporter())))
+
+    def test_absence_ne_valide_pas_la_derniere_journee(self):
+        c = Carriere(3)
+        quarts.activer(c)
+        PE.entrainer(c, ["Maud"], "spatial")
+        f = c.equipage["Maud"]
+        f["entraine"]["reste"] = 1
+        corps = c.vie["sante"]["gens"]["Maud"]
+        corps["hors_bord"] = True
+        PE.journee(c)
+        self.assertEqual(f["entraine"]["reste"], 1)
+        self.assertIsNone(PE.formation_vol(f))
+        corps["hors_bord"] = False
+        PE.journee(c)
+        self.assertEqual(PE.formation_vol(f), "spatial")
+
+
 class PersonnalitesExterieures(unittest.TestCase):
     def test_souvenirs_sans_plafond_et_annuaire_sans_vie_privee(self):
         c = Carriere("parole")

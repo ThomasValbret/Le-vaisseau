@@ -431,6 +431,14 @@ def en_formation(c):
     return [n for n, f in c.equipage.items() if f.get("entraine")]
 
 
+def formation_vol(fiche):
+    """Seule une attestation personnelle de service prouve le cursus suivi."""
+    acte = fiche.get("service", {}).get("formation_vol")
+    if (acte and fiche.get("personne_id") and acte.get("personne_id") == fiche["personne_id"]
+            and isinstance(acte.get("date"), int) and acte.get("type") in FORMATION_G):
+        return acte["type"]
+
+
 def entrainer(c, noms, quoi):
     """Inscrit des gens à un entraînement du bord. Il avance chaque jour, et prend du temps sur leur service."""
     if quoi not in entrainements():
@@ -438,7 +446,7 @@ def entrainer(c, noms, quoi):
     noms = [c._personne(n) for n in noms]
     if len(set(en_formation(c)) | set(noms)) > places_entrainement(c):
         raise Interdit(f"Pas plus de {places_entrainement(c)} personnes à l'entraînement en même temps.")
-    if quoi == "spatial" and any(de(c, n)["vol"] == "spatial" for n in noms):
+    if quoi == "spatial" and any(formation_vol(de(c, n)) == "spatial" for n in noms):
         raise Interdit("Cette personne a déjà la formation au vol spatial.")
     for n in noms:
         de(c, n)["entraine"] = {"quoi": quoi, "reste": JOURS_ENTRAINEMENT.get(quoi, 30)}
@@ -450,10 +458,13 @@ def cesser(c, nom):
 
 def journee(c):
     """Un jour d'entraînement pour ceux qui y sont inscrits."""
+    from . import biographies as BIO, horloge
     for n in en_formation(c):
         f = de(c, n)
         e = f["entraine"]
         if f.get("repos", 0) > c.jour:
+            continue
+        if e["quoi"] == "spatial" and not BIO.disponible(c, n):
             continue
         e["reste"] -= 1
         if e["reste"] > 0:
@@ -462,6 +473,8 @@ def journee(c):
         k = e["quoi"]
         if k == "spatial":
             f["vol"] = "spatial"
+            f.setdefault("service", {"depuis": 1, "missions": 0, "eclats": 0, "blessures": 0})["formation_vol"] = {
+                "personne_id": f["personne_id"], "date": horloge.instant_du_pas(c), "type": k}
         elif k == "constitution":
             f["constitution"] = min(95, f["constitution"] + 3)
         else:

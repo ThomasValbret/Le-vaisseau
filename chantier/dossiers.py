@@ -26,7 +26,9 @@ AVEUGLE = 3     # une paire sur trois passe inaperçue
 
 def entree(fiche, jour):
     """À l'embarquement : le niveau au sortir de l'école ne changera plus, et les états de service commencent."""
-    return {**fiche, "ecole": [fiche["competence"], fiche["technique"]], "service": {"depuis": jour, "missions": 0, "eclats": 0, "blessures": 0}}
+    nouvelle = {**fiche, "ecole": [fiche["competence"], fiche["technique"]], "service": {"depuis": jour, "missions": 0, "eclats": 0, "blessures": 0}}
+    nouvelle.pop("entraine", None)  # une inscription au cours du bord appartient à la recrue d'origine
+    return nouvelle
 
 
 def compter(fiche, quoi):
@@ -71,7 +73,10 @@ def formations(c, nom, fiche):
         mention = next(t for seuil, t in MENTIONS if m >= seuil)
         initiale.append(f"{ecole[0]}, spécialité {fiche['specialite']}, promotion {ecole[1]}, mention {mention}")
     brevet = "Brevet d'officier" if fiche["competence"] >= C.COMPETENCE_OFFICIER else "Brevet de sous-officier" if fiche["competence"] >= C.COMPETENCE_SOUS_OFFICIER else None
-    return [*initiale, PE.FORMATION_G[PE.de(c, nom, fiche)["vol"]][0], *([brevet] if brevet else []),
+    vol = PE.formation_vol(fiche)
+    if vol:
+        initiale.append(PE.FORMATION_G[vol][0])
+    return [*initiale, *([brevet] if brevet else []),
             *(P.FORMATIONS[k]["nom"] for k in fiche.get("perso", {}).get("diplomes", ()))]
 
 
