@@ -290,14 +290,20 @@ class Besoins(unittest.TestCase):
             Q.avancer(c)
         self.assertNotIn("besoin", g)
 
-    def test_en_accelere_on_ne_suit_plus_les_gestes(self):
-        c = neuve()
-        avant = {n: dict(B._envies(c, n)) for n in c.vie["quarts"]["gens"]}
-        Q.avancer(c, 1440, 30)
-        apres = {n: B._envies(c, n) for n in avant}
-        for n in avant:
-            self.assertEqual({k: v for k, v in avant[n].items() if k != "manger"}, {k: v for k, v in apres[n].items() if k != "manger"})
-            self.assertEqual(apres[n]["manger"], RP.faim(c, n, INT.minute(c)))
+    def test_a_quai_les_besoins_et_les_positions_suivent_les_memes_gestes_en_accelere(self):
+        def journee(pas):
+            c = neuve()
+            avant = {n: dict(B._envies(c, n)) for n in c.vie["quarts"]["gens"]}
+            Q.avancer(c, 1440, pas)
+            apres = {n: B._envies(c, n) for n in avant}
+            for n in avant:
+                self.assertEqual(apres[n]["manger"], RP.faim(c, n, INT.minute(c)), n)
+            # L'accélération ne peut suspendre les besoins qui font marcher le bord.
+            self.assertTrue(any(avant[n][k] != apres[n][k] for n in avant for k in avant[n] if k != "manger"))
+            cases = {n: g["case"] for n, g in c.vie["quarts"]["gens"].items()}
+            return INT.minute(c), apres, cases
+
+        self.assertEqual(journee(1), journee(30))
 
     def test_les_jours_passes_a_quai_d_un_coup_sont_servis(self):
         c = neuve()
