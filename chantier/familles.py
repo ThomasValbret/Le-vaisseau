@@ -155,6 +155,7 @@ def compter_rencontres(c,plan,minutes):
     q=c.vie["quarts"]
     if q.get("jour_rencontres")!=c.jour:
         q["jour_rencontres"]=c.jour;q["rencontres"]={}
+        q["lieux_rencontres"] = {}
     if not _couples(c):return
     from . import quarts as Q, branle_bas as BR
     if BR.etat(c):return
@@ -166,18 +167,42 @@ def compter_rencontres(c,plan,minutes):
         if not (apte(c,a) and apte(c,b) and x.get("fait")==y.get("fait")=="temps personnel"):continue
         if tuple(x["case"])!=tuple(y["case"]) or tuple(x["case"]) not in lieux:continue
         duree=sum(Q.moment(c,a,q["minute"]+i)==Q.moment(c,b,q["minute"]+i)=="libre" for i in range(minutes))
-        cle="|".join((a,b));q["rencontres"][cle]=q["rencontres"].get(cle,0)+duree
+        if duree:
+            cle = "|".join((a, b))
+            q["rencontres"][cle] = q["rencontres"].get(cle, 0) + duree
+            q.setdefault("lieux_rencontres", {})[cle] = list(x["case"])
+
+
+def _contraception(c, gens, couple, lieu):
+    """Un objet porté ou disponible au lieu de la rencontre."""
+    from . import objets_bord as OB
+
+    for nom in couple:
+        personne = gens.get(nom) or {}
+        porte = personne.get("porte") or {}
+        if porte.get("objet") == "contraceptifs" and porte.get("nombre", 0) > 0 and porte.get("etat", 0) > 0:
+            porte["nombre"] -= 1
+            if not porte["nombre"]:
+                personne["porte"] = None
+            return True
+    for pile in sorted((c.vie.get("quarts") or {}).get("objets", {}).get("piles", ()), key=lambda p: p["id"]):
+        if pile["objet"] == "contraceptifs" and pile["case"] == lieu and pile["etat"] > 0:
+            return OB.retirer(c, pile, 1) == 1
+    return False
 
 
 def intimite(c):
-    from . import besoins as B, objets_bord as OB
+    from . import besoins as B
     couples=B._lire(c).get("couples",())
     if not couples:return
-    places=sum(c.vaisseau.nombre(k) for k in ("alcove","cabine","chambre_commandant","couchette")) if c.mission else len(couples)
+    places = sum(c.vaisseau.nombre(k) for k in ("alcove", "cabine", "chambre_commandant", "couchette"))
     if not places:return
     q=c.vie.get("quarts") or {}
+    gens = q.get("gens", {})
     for a,b in sorted(tuple(sorted(p)) for p in couples):
-        if q.get("jour_rencontres")==c.jour-1 and q.get("rencontres",{}).get("|".join((a,b)),0)<45:continue
+        cle = "|".join((a, b))
+        if q and (q.get("jour_rencontres") != c.jour - 1 or q.get("rencontres", {}).get(cle, 0) < 45):
+            continue
         if not (apte(c,a) and apte(c,b) and PE.compatibles(c,a,b)):continue
         if places<=0 or min(temps_libre(c,a),temps_libre(c,b))<.75:continue
         if not (accord(c,a,b) and accord(c,b,a)):continue
@@ -186,7 +211,8 @@ def intimite(c):
         mixte={x["type"],y["type"]}=={"ovocytaire","spermatique"}
         protege=False
         if mixte and not (x["souhaite_enfant"] and y["souhaite_enfant"]):
-            if c.mission and (not c.vie.get("quarts") or not OB.consommer(c,"contraceptifs",1)):continue
+            if not _contraception(c, gens, (a, b), q.get("lieux_rencontres", {}).get(cle)):
+                continue
             protege=True
         prendre_temps(c,a,.75);prendre_temps(c,b,.75);places-=1
         etat(c)["historique"].append({"jour":c.jour,"type":"intimite","adultes":[a,b],"protege":protege})

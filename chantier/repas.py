@@ -273,7 +273,7 @@ def _servir(c, jour, nom_creneau, minute, prendre_paquets):
             cle = f"{jour}:{nom_creneau}"
             if actif and cle not in reports:
                 reports.append(cle)
-    servis = _distribuer_un(c, demandes, gens, prendre_paquets, e.get("mode") == "personnel") if c.mission else demandes
+    servis = _distribuer_un(c, demandes, gens, prendre_paquets, e.get("mode") == "personnel")
     ont_mange = set(servis)
     manques = [nom for nom in demandes if nom not in ont_mange]
     attributions = e.get("attributions", {})
@@ -284,12 +284,12 @@ def _servir(c, jour, nom_creneau, minute, prendre_paquets):
         compte = e["supplements_servis"]
         eligibles = [n for n in servis if valeurs[n] >= RASSASIE + 20
                      and compte.get(n, 0) < PORTIONS_PAQUET * attributions.get(n, 0)]
-        supplements = _distribuer_un(c, eligibles, gens, prendre_paquets, True) if c.mission else eligibles
+        supplements = _distribuer_un(c, eligibles, gens, prendre_paquets, True)
         for nom in supplements:
             compte[nom] = compte.get(nom, 0) + 1
 
     voraces = [n for n in encore if n in servis and n not in supplements]
-    supplements = supplements + (_distribuer_un(c, voraces, gens, prendre_paquets, e.get("mode") == "personnel") if c.mission else voraces)
+    supplements += _distribuer_un(c, voraces, gens, prendre_paquets, e.get("mode") == "personnel")
     en_plus = set(supplements)
     _exposition_service(c,servis+supplements)
     for nom in servis:
@@ -322,7 +322,7 @@ def _rattraper(c, code, minute, prendre_paquets):
         seuil = 20 + tirage(c.graine, "envie_de_manger", nom, jour, "rattrapage", code) % 18
         (sautes if _mobilisations(c, nom, minute) or valeurs[nom] < seuil else demandes).append(nom)
     demandes.sort(key=lambda nom: (-valeurs[nom], tirage(c.graine, "service_repas", jour, "rattrapage", code, nom), nom))
-    servis = _distribuer_un(c, demandes, gens, prendre_paquets, e.get("mode") == "personnel") if c.mission else demandes
+    servis = _distribuer_un(c, demandes, gens, prendre_paquets, e.get("mode") == "personnel")
     manges = set(servis)
     _exposition_service(c,servis)
     for nom in servis:
@@ -386,9 +386,7 @@ def _administrer(c, jour, noms, gens, prendre_supplements):
             if t["debut"] > jour:
                 continue
             demande = t["doses"]
-            if not c.mission:
-                recu = demande
-            elif prendre_supplements:
+            if prendre_supplements:
                 recu = max(0, min(demande, int(prendre_supplements(nom, k, demande) or 0)))
             else:
                 recu = 0
