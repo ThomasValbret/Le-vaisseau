@@ -25,12 +25,14 @@ VEILLE = 4               # jours que tiennent les piles d'une munition ordinaire
 
 
 class Munition:
-    def __init__(self, pieces, sues=(), nom="Munition"):
+    def __init__(self, pieces, sues=(), nom="Munition", *, fabrication=None):
         self.nom, self.pieces = nom, tuple(pieces)
         for x in self.pieces:
             if x not in OBJETS or OBJETS[x].type != "munition":
                 raise Refus(f"« {x} » n'entre pas dans une munition.")
-        v = [OBJETS[x].ameliorees(sues) for x in self.pieces]
+        self.fabrication = fabrication
+        v = ([OBJETS[x].ameliorees(sues) for x in self.pieces] if fabrication is None else
+             [fiche["valeurs"] for _, fiche in zip(self.pieces, fabrication, strict=True)])
         self._valeurs = v
 
         def seul(cle, quoi):
@@ -98,6 +100,8 @@ class Munition:
 
     @property
     def prix(self):
+        if self.fabrication is not None:
+            return sum(f["prix"] for f in self.fabrication)
         return sum(OBJETS[x].prix for x in self.pieces)
 
     @cached_property
@@ -106,7 +110,8 @@ class Munition:
         vitesse = round(self.reserve, 1)
         degats = self._valeurs[self._charge]["degats"]
         valeurs = {"degats": round(degats * (1.25 if self.tetes > 1 else 1)), "portee": round(self.reserve * COURSE), "vol": vitesse, "cadence": 1, "munitions": 1, "chaleur": 3, "masse": self.masse, "kw": 1,
-                   "vue": max(x.valeurs["vue"] for x in self.nez) + self._valeurs[self._charge].get("vue", 0), "tetes": self.tetes, "passes": 1 + self._somme("passes"), "acceleration": self.acceleration}
+                   "vue": max(v["vue"] for k, v in zip(self.pieces, self._valeurs) if "canal" in OBJETS[k].details) + self._valeurs[self._charge].get("vue", 0),
+                   "tetes": self.tetes, "passes": 1 + self._somme("passes"), "acceleration": self.acceleration}
         valeurs |= {k: n for k in ("tri", "pointage", "leurres", "furtif") if (n := self._somme(k))}
         if "furtif" in valeurs:
             valeurs["furtif"] = min(FURTIF_MAX, valeurs["furtif"])

@@ -33,6 +33,7 @@ except ImportError:
 from societe import arsenal as SA
 from societe import catalogue as O
 from societe import habitats as HAB
+from objets.atelier import Plan
 
 from .abordage import BUTS, Abordage, jouer_abordage
 from .assaut import mener
@@ -143,6 +144,9 @@ def _frapper(c, graine, impacts, depuis=0):
 
 def _plan_sans_id(brut):
     """Le plan exporté, sans l'identité persistante ajoutée à l'atelier."""
+    if brut.get("version", 1) == 1:
+        # Le plan embarqué a déjà été repris au format des pièces réalisées.
+        return Plan.importer(brut).exporter()
     return {k: v for k, v in brut.items() if k != "id"}
 
 

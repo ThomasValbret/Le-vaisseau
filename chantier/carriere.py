@@ -1804,6 +1804,7 @@ class Carriere:
             from . import temoignages as TEM
             TEM.reprendre_destinataire(p)
         p.bord = S.importer(d["graine"], d["savoir"])
+        AME.reprendre(p)
         SO.brancher(p.societe, p.bord.monde)
         if d.get("bord3d"):
             B3.ouvrir(p, d["bord3d"])

@@ -10,6 +10,7 @@ Une ligne de donnees/ : type | identifiant | nom | technologies | usage [valeurs
 
 from dataclasses import dataclass, field
 from functools import lru_cache
+from math import atanh, tanh
 from pathlib import Path
 import re
 
@@ -32,10 +33,15 @@ GENRES_ARME = ("cinetique", "faisceau", "missile", "essaim", "brouilleur", "intr
 GENRES_DEFENSE = ("canon", "laser", "antimissile", "leurre", "bouclier", "blindage", "durcissement", "garde_ia")
 SUPPORTS = {"d": "drone", "b": "bord", "s": "station"}
 TEXTES = ("dans", "specialite", "place", "genre", "sur", "risque", "canal", "mode", "niveau", "chercheur", "famille", "politique", "support", "procede", "voie")   # valeurs qui ne sont pas des nombres
-GAIN_VERSION, VERSION_MAX = 0.08, 5
+GAIN_VERSION = 0.08
 # Ce qu'une version n'améliore pas : poids, besoins, et ce qui décrit l'objet.
 FIXES = {"masse", "kw", "chaleur", "prises", "attaches", "longueur", "g_max", "passagers", "cadence", "portee", "munitions", "signature", "nombre", "vue", "emet", "porte", "emports", "places", "ergols_munition", "tetes", "vol", "champ", "nuit", "fumee", "mur", "watts", "mobile", "intime", "suppose", "lit", "chaud", "etage", "etages", "vif", "duree", "pointe", "gene", "muet", "liens"}
 CANAUX = ("thermique", "optique", "radar", "emissions", "sillage", "neutrinos")   # par où l'on se trahit, voir detection.py
+
+
+def rendement(nombre, premier=GAIN_VERSION):
+    """Gain relatif. Chaque apport réduit la marge de progrès sur la même grandeur."""
+    return tanh(nombre * atanh(premier))
 
 
 @dataclass(frozen=True)
@@ -48,6 +54,7 @@ class Objet:
     usage: str = ""
     valeurs: dict = field(default_factory=dict)
     details: dict = field(default_factory=dict)   # salle où il se pose, spécialité, genre, supports…
+    proprietes: dict = field(default_factory=dict)  # grandeur -> aides compatibles
 
     @property
     def palier(self):
@@ -70,23 +77,45 @@ class Objet:
         """Les technologies nécessaires sont-elles toutes dans sues ?"""
         return all(any(x in sues for x in g) for g in self.requis)
 
-    def version(self, sues):
-        """1 pour l'objet de base, une de plus par technologie qui l'améliore."""
-        return 1 + min(VERSION_MAX, sum(x in sues for x in self.aides))
+    def _variable(self, cle):
+        if cle not in self.valeurs:
+            return False
+        if cle == "portee" and ("canal" in self.details or self.type == "liaison"):
+            return True
+        if self.type == "furtivite" and cle in CANAUX and self.valeurs[cle] < 0:
+            return True
+        return cle not in FIXES and self.valeurs[cle] > 0
+
+    def aides_pour(self, cle, sues):
+        """Sources d'une grandeur. Le procédé moteur a son propre calcul."""
+        if cle != "tenue_g" and not self._variable(cle):
+            return ()
+        if self.proprietes or cle == "tenue_g" or "procede" in self.details:
+            aides = self.proprietes.get(cle, ())
+        else:
+            # Contrat historique de +technologie sans précision, à l'échelle de l'équipement.
+            aides = self.aides
+        return tuple(dict.fromkeys(x for x in aides if x in sues))
+
+    def version(self, sues, propriete=None):
+        """Numéro indicatif de l'équipement ou d'une propriété, sans quota."""
+        if propriete is None:
+            return 1 + len(set(self.aides).intersection(sues))
+        return 1 + len(self.aides_pour(propriete, sues))
 
     def ameliorees(self, sues):
-        """Les valeurs de l'objet pour qui connaît ces technologies : les avantages montent, les défauts restent."""
-        gain = 1 + GAIN_VERSION * (self.version(sues) - 1)
+        """Les apports se cumulent séparément, avec un seul arrondi par grandeur."""
+        return self._calcul(sues, lambda k: rendement(self.version(sues, k) - 1))
 
-        def mieux(k, v):
-            if self.type == "furtivite" and k in CANAUX and v < 0:
-                return max(-90, round(v * gain))          # on ne disparaît jamais tout à fait
-            if k == "portee" and ("canal" in self.details or self.type == "liaison"):
-                return round(v * gain)                    # voir plus loin est le progrès d'un détecteur
-            return v if k in FIXES or v < 0 else round(v * gain)
-
-        r = {k: mieux(k, v) for k, v in self.valeurs.items()}
-        return r | _moteur(self.valeurs, self.details, sues) if "procede" in self.details else r
+    def _calcul(self, sues, gain):
+        r = self.valeurs.copy()
+        for cle, valeur in self.valeurs.items():
+            if self._variable(cle):
+                n = round(valeur * (1 + gain(cle)))
+                r[cle] = max(-90, n) if valeur < 0 else n
+        if "procede" in self.details:
+            r.update(_moteur(self.valeurs, self.details, sues))
+        return r
 
     def sur(self, support):
         """L'arme ou la défense se monte-t-elle sur un « drone », le « bord » ou une « station » ?"""
@@ -139,7 +168,24 @@ def _lire():
             techno, cibles = (x.strip() for x in ligne.split("|"))
             for id_ in cibles.split(","):
                 objets[id_.strip()][4].append(techno)
-    return {k: Objet(*v[:4], tuple(dict.fromkeys(v[4])), *v[5:]) for k, v in objets.items()}
+    fiches = {k: Objet(*v[:4], tuple(dict.fromkeys(v[4])), *v[5:]) for k, v in objets.items()}
+    for ligne in (DONNEES / "proprietes.txt").read_text(encoding="utf-8").splitlines():
+        if not ligne.strip() or ligne.startswith("#"):
+            continue
+        ident, champ, sources = (x.strip() for x in ligne.split("|"))
+        o = fiches[ident]
+        aides = tuple(sources.split())
+        if (champ in o.proprietes or not aides or not set(aides) <= set(o.aides)
+                or len(set(aides)) != len(aides) or (champ != "tenue_g" and not o._variable(champ))
+                or ("procede" in o.details and champ in ("poussee", "ejection"))):
+            raise ValueError(f"Amélioration incompatible ou en double : {ligne}")
+        o.proprietes[champ] = aides
+    for o in fiches.values():
+        if o.proprietes and "procede" not in o.details:
+            absentes = set(o.aides).difference(*o.proprietes.values())
+            if absentes:
+                raise ValueError(f"{o.id} : propriété manquante pour {sorted(absentes)}")
+    return fiches
 
 
 OBJETS = _lire()
@@ -181,10 +227,10 @@ def arme(id_, sues=()):
     return {"id": id_, "nom": o.nom, "genre": o.details["genre"], **{k: v.get(k, 0) for k in ("degats", "portee", "cadence", "munitions", "chaleur")}}
 
 
-def defense(id_, sues=()):
+def defense(id_, sues=(), *, valeurs=None):
     """Une défense telle que le combat la lit. efficacite : sur 1000, contre chaque genre d'arme."""
     o = OBJETS[id_]
-    v = o.ameliorees(sues)
+    v = o.ameliorees(sues) if valeurs is None else valeurs
     return {"id": id_, "nom": o.nom, "genre": o.details["genre"], "efficacite": {g: min(950, v.get(g, 0)) for g in GENRES_ARME},
             **{k: v.get(k, 0) for k in ("degats", "portee", "cadence", "munitions", "protection")}}
 

@@ -29,7 +29,15 @@ python3 -m objets drone chassis_leger tuyere_chimique reservoir_drone pile_drone
 | Pièces de munition | 26 |
 | Objets déjà dans le jeu, reliés à leurs technologies | 88 |
 
-Une technologie qui améliore un objet en donne une meilleure version : 8 % d'avantages en plus, cinq fois au maximum. Les poids, les besoins et les défauts ne changent pas. Les objets déjà présents dans `chantier/` et `societe/` sont cités par leur identifiant, sans être redéfinis.
+### Améliorations et fabrication
+
+Le numéro de version compte les aides distinctes connues. Pour connaître le gain d’une propriété, consulter `Objet.version(sues, propriete)` et `Objet.aides_pour(propriete, sues)`. Une sixième aide compatible peut encore augmenter la puissance d’un réacteur sans allonger son autonomie. Les masses, consommations fixes et défauts restent inchangés par ce calcul. Les moteurs à procédé conservent leur calcul de régime.
+
+Le [fichier des propriétés](../objets/donnees/proprietes.txt) précise les associations de certaines fiches. Chaque ligne prend la forme `objet | grandeur | aide1 aide2`. Les aides doivent déjà figurer sur l’objet par `+`, par `liens.txt` ou par son procédé. Pour une fiche détaillée, seules les associations écrites augmentent la grandeur. Les autres fiches gardent la portée historique des aides à l’échelle de l’équipement. La tenue mécanique demande une association explicite ou un effet structurel.
+
+Le [lot OW-010](echange/codex/s6-ow010-proprietes-2027-01-01.md) propose un premier gain de 8 % et des gains suivants décroissants. Les paramètres et les associations restent à valider. Le calcul arrondit une seule fois à l’unité du champ. L’arrondi peut masquer un petit gain.
+
+Un plan dessiné décrit ce qu’on souhaite construire. À la fabrication, les pièces, le châssis et les emports d’un drone conservent leurs valeurs et leurs sources. Les procédés de résistance installés à cette date s’appliquent aux pièces faites du matériau concerné. Les salles et matériels achetés par la commande `amenager` gardent aussi leur fiche jusqu’au démontage. Une découverte ultérieure ne transforme aucun de ces exemplaires.
 
 ## Armes et défenses
 
@@ -177,7 +185,7 @@ Les objets de type `camera` sont les yeux de l'intérieur. Trois existent dès l
 | Nature de la pièce | de 9 g pour une voile à 30 g pour une plaque de blindage |
 | Matériau | aluminium 1, titane 1,2, graphène 1,4, nanotubes 1,55, diamant 1,8 ; plus cher, et il faut la technologie |
 | Attaches | une pièce lourde sur peu d'attaches, ou posée au bord, tient moins bien |
-| Technologies | celles qui donnent `tenue_g`, et celles qui améliorent la pièce |
+| Technologies | fixations et structure, aides visant `tenue_g` et procédés de résistance du matériau réellement employé |
 | Qualité | de -10 à +10 %, fixée à la fabrication et gardée par la pièce |
 | État | une pièce abîmée tient moins bien |
 

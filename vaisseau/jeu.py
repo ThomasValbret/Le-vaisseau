@@ -680,15 +680,13 @@ class Jeu:
                     raise Interdit("Seul l'atelier d'un port peut faire cela.")
                 drones = list(a["drones"])
                 if faire == "construire":
-                    if not self.plan or (pb := self.plan.problemes(sues, titres)):
-                        raise Interdit(pb[0] if self.plan else "Il n'y a pas de plan sur la table.")
+                    if not self.plan:
+                        raise Interdit("Il n'y a pas de plan sur la table.")
+                    exemplaire = self.plan.fabriquer(c.bord, titres)
                     pris = sum(escadrille.places(Plan.importer(x)) for x in drones)
                     if pris + escadrille.places(self.plan) > escadrille.places_du_bord(export):
                         raise Interdit("Il n'y a pas assez de place dans les hangars.")
-                    cout, neuf = self.plan.prix, self.plan.exporter()
-                    c.vie["drone_seq"] = int(c.vie.get("drone_seq") or 0) + 1
-                    neuf["id"] = f"dr-{c.vie['drone_seq']}"
-                    drones.append(neuf)
+                    cout, neuf = exemplaire.prix, exemplaire.exporter()
                 else:
                     n = d["n"]
                     if isinstance(n, bool) or not isinstance(n, int) or not 0 <= n < len(drones):
@@ -708,6 +706,10 @@ class Jeu:
                         del drones[n]
                 if cout > c.credits:
                     raise Interdit(f"Il faut {cout} crédits, vous en avez {c.credits}.")
+                if faire == "construire":
+                    c.vie["drone_seq"] = int(c.vie.get("drone_seq") or 0) + 1
+                    neuf["id"] = f"dr-{c.vie['drone_seq']}"
+                    drones.append(neuf)
                 c.credits -= cout
                 q["atelier"] = {**a, "drones": drones}
             else:
@@ -983,7 +985,7 @@ class Jeu:
         c = self.c
         prises, total = AME.places(c.vaisseau)
         connues = sues(c.bord)
-        dire = lambda k: ", ".join(f"{GRANDEURS.get(g, g.replace('_', ' '))} {n:+g}" for g, n in OBJETS[k].ameliorees(connues).items()) or OBJETS[k].usage
+        dire = lambda k: ", ".join(f"{GRANDEURS.get(g, g.replace('_', ' '))} {n:+g}" for g, n in AME.valeurs(c.vaisseau, k, connues).items()) or OBJETS[k].usage
         fiche = lambda k: {"id": k, "nom": OBJETS[k].nom, "salle": OBJETS[k].type == "salle", "effet": dire(k)}
         return {"prises": prises, "total": total, "bord": [fiche(k) for k in c.vaisseau.amenagements],
                 "choix": [{**fiche(k), "prix": AME.cout(c, k), "jours": AME.duree(k), "refus": AME.refus(c, k)} for k in AME.catalogue(c) if k not in c.vaisseau.amenagements]}
