@@ -1,4 +1,6 @@
-"""Mises à jour de piste des salves du bord à l'horloge mondiale."""
+"""Mises à jour de piste émises à la date du monde."""
+
+from functools import cache
 
 from . import horloge as H, registre_spatial as RS, pistes_spatiales as PS
 from . import liaisons as L, branle_bas as BR, operateurs as OP
@@ -6,8 +8,42 @@ from . import liaisons as L, branle_bas as BR, operateurs as OP
 
 def raccorder(c, fiche, lanceur):
     """Au lancement, rattacher un récepteur à sa coque émettrice."""
-    if lanceur == 'bord' and (fiche['mode'] == 'contre' or fiche['etat'].get('guides', 0) > 0):
+    if fiche['mode'] != 'contre' and fiche['etat'].get('guides', 0) <= 0:
+        return
+    if lanceur == 'bord':
         fiche['liaison_pistes'] = {'coque': c.vie.get('generation_coque', 0), 'ondes': []}
+    elif lanceur and (coque := _coque_automatisee(c, lanceur)):
+        fiche['liaison_pistes'] = {'navire': lanceur, 'coque': coque['id'], 'ondes': []}
+
+
+def _coque_automatisee(c, lanceur):
+    from societe import coques
+    from . import tirs_directs as TD
+
+    q = TD.coque(c, lanceur)
+    if q is not None and coques.axe(q, 'automatisation') >= coques.SEUL:
+        return q
+    return None
+
+
+def _portee_tiers(c, lanceur, coque):
+    from objets.catalogue import OBJETS
+    from . import chantier_naval as CN
+
+    q = _coque_automatisee(c, lanceur)
+    if q is None or q['id'] != coque:
+        return 0
+    v = CN.dessiner(c.societe, c.bord.monde, q)
+    if not v.nombre('transmissions') or not v.nombre('automate'):
+        return 0
+    bilan = v.bilan()
+    if bilan['energie_produite'] < bilan['energie_utilisee'] - bilan['energie_reglable']:
+        return 0
+    savoirs = CN.sues(c.societe, c.bord.monde, q)
+    radio = OBJETS['radio_sautante']
+    if not radio.ouvert(savoirs):
+        radio = OBJETS['poste_radio']
+    return radio.ameliorees(savoirs)['portee'] * 1000
 
 
 def _en_vol(fiche):
@@ -21,31 +57,42 @@ def _cible(fiche):
 
 
 def emettre(c):
-    """Au début du pas, le pupitre transmet uniquement une mesure déjà acquise."""
-    generation = c.vie.get('generation_coque', 0)
-    destinataires = [f for f in RS.projectiles(c).values()
-                     if (liaison := f.get('liaison_pistes')) is not None
-                     and liaison['coque'] == generation and _en_vol(f)]
-    if not destinataires or 'quarts' not in c.vie or not (portee := L.portee_radio(c)):
-        return
-    operateurs = BR.occupants(c)
+    """Un pupitre ou l'automate d'une coque sans équipage transmet sa mesure."""
     t = H.instant(c)
-    source = RS.etat_cible(c, 'bord', t)
-    if source is None:
-        return
-    for f in destinataires:
-        operateur = operateurs.get('defense' if f['mode'] == 'contre' else 'tir')
-        if not operateur or OP.capacite(c, operateur) <= 0:
+
+    @cache
+    def emission(lanceur, coque, pupitre):
+        if lanceur == 'bord':
+            if coque != c.vie.get('generation_coque', 0) or 'quarts' not in c.vie:
+                return None
+            emetteur = BR.occupants(c).get(pupitre)
+            if not emetteur or OP.capacite(c, emetteur) <= 0:
+                return None
+            portee = L.portee_radio(c)
+        else:
+            emetteur = coque
+            portee = _portee_tiers(c, lanceur, coque)
+        if portee and (source := RS.etat_cible(c, lanceur, t)):
+            return emetteur, portee, source[0]
+        return None
+
+    for f in RS.projectiles(c).values():
+        radio = f.get('liaison_pistes')
+        if not radio or not _en_vol(f):
             continue
+        lanceur = radio.get('navire', 'bord')
         cible = _cible(f)
-        piste = PS.lire(c, 'bord', cible)
-        radio = f['liaison_pistes']
+        piste = PS.lire(c, lanceur, cible)
         precedente = (f.get('piste') or {}).get('instant', -1)
         if not piste or piste['v'] is None or not (
                 max(precedente, radio.get('derniere_emission', -1)) < piste['instant'] <= t):
             continue
-        radio['ondes'].append({'instant': t, 'p': list(source[0]), 'portee': portee,
-                               'piste': piste, 'cible': cible, 'emetteur': operateur})
+        moyen = emission(lanceur, radio['coque'], 'defense' if f['mode'] == 'contre' else 'tir')
+        if moyen is None:
+            continue
+        emetteur, portee, position = moyen
+        radio['ondes'].append({'instant': t, 'p': list(position), 'portee': portee,
+                               'piste': piste, 'cible': cible, 'emetteur': emetteur})
         radio['derniere_emission'] = piste['instant']
 
 
