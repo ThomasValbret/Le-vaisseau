@@ -168,14 +168,12 @@ def creer_serveur(port=0, graine=None, fichier=None, bord=None, jeu=None):
 
 
 def lancer(graine=None, port=0, ouvrir=True, fichier=None, bord=None, jeu=None):
-    serveur = creer_serveur(port, graine, fichier, bord, jeu)
-    adresse = f"http://127.0.0.1:{serveur.server_address[1]}/"
-    print(f"Le vaisseau est ouvert sur {adresse}\nCtrl+C pour quitter.", flush=True)
-    if ouvrir:
-        webbrowser.open(adresse)
-    try:
-        serveur.serve_forever()
-    except KeyboardInterrupt:
-        pass
-    finally:
-        serveur.server_close()
+    with creer_serveur(port, graine, fichier, bord, jeu) as serveur:
+        adresse = f"http://127.0.0.1:{serveur.server_address[1]}/"
+        print(f"Le vaisseau est ouvert sur {adresse}\nCtrl+C pour quitter.", flush=True)
+        try:
+            if ouvrir:
+                (ouvrir if callable(ouvrir) else webbrowser.open)(adresse)
+            serveur.serve_forever()
+        except KeyboardInterrupt:
+            pass

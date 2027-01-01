@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
+import {createHash} from "node:crypto";
 import {mkdtemp, writeFile, rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join, resolve} from "node:path";
@@ -30,6 +31,7 @@ const chrome = spawn(process.env.CHROMIUM || "chromium", ["--headless", "--no-sa
     "--window-size=1440,1000", "--remote-debugging-port=0", `--user-data-dir=${profil}`, url]);
 let messagesChrome = "";
 chrome.stderr.on("data", data => messagesChrome += data);
+let bureau;
 const sockets = [];
 async function attendre(f, message) {
     for (let i = 0; i < 240; i++) {
@@ -75,6 +77,43 @@ try {
     const initial = await sauvegarde();
     const cliquer = (page, id) => page.lire(`document.getElementById(${JSON.stringify(id)}).click()`);
     const visible = (page, id) => page.lire(`!document.getElementById(${JSON.stringify(id)}).hidden`);
+    const imageVolume = async page => {
+        const donnees = await page.lire(`new Promise(resolve => requestAnimationFrame(() =>
+            requestAnimationFrame(() => resolve(document.getElementById("volume").toDataURL()))))`);
+        return createHash("sha256").update(donnees).digest("hex");
+    };
+    async function verifierProjection(page, suffixe) {
+        await cliquer(page, "vue3d");
+        assert.ok(await visible(page, "volume"));
+        assert.match(await page.lire('document.querySelector(".briefing").innerText'), /Première parole/);
+        assert.match(await page.lire('document.querySelector(".briefing").innerText'), /Terre → Lune/);
+        const cadre = await imageVolume(page);
+        await page.lire('document.querySelector("[data-volume=\\"15\\"]").click()');
+        assert.notEqual(await imageVolume(page), cadre);
+        await page.lire('for (let i=0; i<23; i++) document.querySelector("[data-volume=\\"15\\"]").click()');
+        assert.equal(await imageVolume(page), cadre);
+        const toile = await page.lire(`(() => {
+            const r = document.getElementById("volume").getBoundingClientRect();
+            return {x:r.x+r.width*.5, y:r.y+r.height*.46};
+        })()`);
+        await page.cdp("Input.dispatchMouseEvent", {type:"mousePressed", ...toile, button:"left", buttons:1, clickCount:1});
+        await page.cdp("Input.dispatchMouseEvent", {type:"mouseMoved", x:toile.x+70, y:toile.y+120, buttons:1});
+        await page.cdp("Input.dispatchMouseEvent", {type:"mouseReleased", x:toile.x+70, y:toile.y+120, button:"left", clickCount:1});
+        assert.notEqual(await imageVolume(page), cadre);
+        await page.lire('document.getElementById("volume").dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",shiftKey:true}))');
+        const rouleau = await imageVolume(page);
+        await page.lire('document.getElementById("volume").dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowLeft",shiftKey:true}))');
+        assert.notEqual(await imageVolume(page), rouleau);
+        await cliquer(page, "recadrer-volume");
+        assert.equal(await imageVolume(page), cadre);
+        await cliquer(page, "parois-volume");
+        assert.equal(await page.lire('document.getElementById("parois-volume").getAttribute("aria-pressed")'), "true");
+        assert.notEqual(await imageVolume(page), cadre);
+        const capture = await page.cdp("Page.captureScreenshot", {format: "png"});
+        await writeFile(join(sortie, `parois-masquees-${suffixe}.png`), Buffer.from(capture.result.data, "base64"));
+        await cliquer(page, "parois-volume");
+        assert.equal(await imageVolume(page), cadre);
+    }
     for (let i = 0; i < 2; i++) {
         await cliquer(a, "vue3d");
         await attendre(() => visible(a, "volume"), "Volume absent");
@@ -98,6 +137,8 @@ try {
         for (let i=0; i<p.length; i+=4) if (p[i + 2] > 44 && p[i + 3] === 255) return true; return false;
     })()`), "Le plan 3D ne dessine aucun volume");
     assert.equal(await sauvegarde(), initial);
+    await verifierProjection(a, "web");
+    assert.equal(await sauvegarde(), initial);
     const capture = await a.cdp("Page.captureScreenshot", {format: "png"});
     await writeFile(join(sortie, "interieur-3d.png"), Buffer.from(capture.result.data, "base64"));
 
@@ -116,9 +157,27 @@ try {
     assert.equal(menu, true);
     assert.equal(await sauvegarde(), initial);
 
-    const autrePage = await (await fetch(api + "/json/new?" + url, {method: "PUT"})).json();
+    let autrePage;
+    if (process.env.DISPLAY && process.env.ESSAI_BUREAU === "1") {
+        const navigateur = join(profil, "lanceur");
+        await writeFile(navigateur, '#!/bin/sh\nexec "$CHROMIUM_S5" --no-sandbox --disable-dev-shm-usage --window-size=1440,1000 --remote-debugging-port=0 --user-data-dir="$PROFIL_BUREAU" "$@"\n', {mode:0o700});
+        bureau = spawn(process.env.PYTHON || "python3", ["-m", "vaisseau", "--fenetre", url], {
+            env:{...process.env, VAISSEAU_CHROMIUM:navigateur, CHROMIUM_S5:process.env.CHROMIUM || "chromium",
+                PROFIL_BUREAU:join(profil,"bureau")}, detached:true
+        });
+        let messagesBureau = "";
+        bureau.stderr.on("data", data => messagesBureau += data);
+        const portBureau = await attendre(() => /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)/.exec(messagesBureau)?.[1], "Fenêtre bureau indisponible");
+        const apiBureau = adresse + portBureau;
+        const version = await (await fetch(apiBureau + "/json/version")).json();
+        assert.doesNotMatch(version["User-Agent"], /HeadlessChrome/);
+        autrePage = await attendre(async () => (await (await fetch(apiBureau + "/json/list")).json()).find(x => x.url === url), "Carrière absente du bureau");
+    } else {
+        autrePage = await (await fetch(api + "/json/new?" + url, {method: "PUT"})).json();
+    }
     const b = await relier(autrePage);
     await attendre(() => b.lire("typeof etat !== 'undefined' && !!etat"), "Deuxième fenêtre absente");
+    await verifierProjection(b, bureau ? "bureau" : "seconde-page");
     assert.equal(await sauvegarde(), initial);
     const avant = await a.lire("etat.instant");
     await a.lire('demander(controleTemps("prendre"))');
@@ -153,12 +212,13 @@ try {
     assert.equal(await a.lire("vitesse"), 0);
     assert.ok(ancienTicket);
     assert.deepEqual(a.erreurs.concat(b.erreurs), []);
-    console.log(JSON.stringify({service:service.pid, chromium:chrome.pid, instantInitial:avant,
+    console.log(JSON.stringify({service:service.pid, chromium:chrome.pid, bureau:!!bureau, instantInitial:avant,
         instantApresDoublon:avant + 7, instantApresReprise:avant + 20,
         revendicationPerimee:refuse, doublon:resultats.map(r => r.avance)}));
 } finally {
     sockets.forEach(s => s.close());
     chrome.kill();
+    if (bureau && bureau.exitCode === null) process.kill(-bureau.pid);
     service.kill();
     await delay(400);
     await rm(profil, {recursive:true, force:true});

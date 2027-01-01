@@ -827,11 +827,13 @@ class Jeu:
         if faire not in ("nouvelle", "scenario"):
             raise Interdit("Indiquez nouvelle, reprendre, scenario ou accueil.")
         graine = str(d.get("graine") or "parole")[:40]
-        fichier = d.get("fichier")
-        self.accueil = False
-        self._ouvrir(fichier, graine)
+        fichier = Path(d.get("fichier") or "partie.json")
+        if fichier.exists() or fichier.is_symlink():
+            raise Interdit("Ce nom de sauvegarde est déjà utilisé. Choisissez un autre nom, ou utilisez Reprendre.")
+        self._ouvrir(fichier, carriere=Carriere(graine))
         if faire == "scenario":
             scenarios.appliquer(self, d.get("scenario") or "commandement")
+        self.accueil = False
 
     def _sauver(self, d):
         self._au_calme()

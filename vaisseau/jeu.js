@@ -172,8 +172,8 @@ const heure = m => `${String(Math.floor(m / 60)).padStart(2, "0")} h ${String(m 
 function fil(id, lignes) { const d = $(id), p = d.parentElement, bas = p.scrollHeight - p.scrollTop - p.clientHeight < 40; const cle = JSON.stringify(lignes); if (vus.get(id) === cle) return; vus.set(id, cle); d.replaceChildren(...lignes.map(([t, c]) => /\S {2,}\S/.test(t) && t.includes("\n") ? el("pre", {textContent: t}) : el("p", {textContent: t, className: c || ""}))); if (bas) p.scrollTop = p.scrollHeight; }
 function afficherAccueil() {
   const e = etat;
-  const graine = el("input", {id: "graine", value: e.graine || "parole", "aria-label": "Graine"});
-  const fichier = el("input", {id: "fichier", value: "partie.json", "aria-label": "Fichier de sauvegarde"});
+  const graine = el("input", {id: "graine", value: $("graine")?.value ?? (e.graine || "parole"), "aria-label": "Graine"});
+  const fichier = el("input", {id: "fichier", value: $("fichier")?.value ?? "partie.json", "aria-label": "Fichier de sauvegarde"});
   const nomSauvegarde = () => fichier.value.trim() || "partie.json";
   const scenarios = e.scenarios || [];
   const briefing = scenarios.find(s => s.id === "commandement")?.briefing;
@@ -617,6 +617,9 @@ const volume = creerVueVolume($("volume"), (visee, point) => {
   const [x, y, z] = visee.case;
   changerEtage(z);
   cliquer(x + .5, y + .5, point);
+}, () => {
+  $("menu").hidden = true;
+  sale = true;
 });
 function choisirInterieur(troisDimensions) {
   surCarte = surAlentours = ouvert = false;
@@ -629,8 +632,15 @@ function choisirInterieur(troisDimensions) {
 $("vue2d").onclick = () => choisirInterieur(false);
 $("vue3d").onclick = () => choisirInterieur(true);
 document.querySelectorAll("[data-volume]").forEach(b => b.onclick = () => {
-  volume.pivoter(+b.dataset.volume); $("menu").hidden = true; sale = true;
+  volume.tourner(+b.dataset.volume, 0);
 });
+$("recadrer-volume").onclick = () => volume.recadrer();
+$("parois-volume").onclick = e => {
+  const b = e.currentTarget;
+  const masque = b.getAttribute("aria-pressed") !== "true";
+  b.setAttribute("aria-pressed", masque);
+  volume.masquer(masque);
+};
 $("coupe-volume").onclick = () => {
   isolerVolume = !isolerVolume;
   $("coupe-volume").setAttribute("aria-pressed", isolerVolume);
@@ -642,7 +652,7 @@ function taille() { const p = carte.parentElement; if (!p.clientWidth || !rendu.
 new ResizeObserver(taille).observe(carte); addEventListener("resize", taille);
 document.querySelectorAll("[data-zoom]").forEach(b => b.onclick = () => {
   const facteur = b.dataset.zoom === "0" ? 0 : b.dataset.zoom === "+" ? 1.4 : 1 / 1.4;
-  if (!$("volume").hidden) { volume.zoomer(facteur); sale = true; }
+  if (!$("volume").hidden) volume.zoomer(facteur);
   else if (facteur) rendu.zoomer(facteur);
   else rendu.toutVoir();
 });

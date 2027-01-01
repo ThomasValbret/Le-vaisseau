@@ -30,6 +30,7 @@ header .heure{font-variant-numeric:tabular-nums;font-size:17px;font-weight:650}
 .bloc{background:var(--bloc);border:1px solid var(--trait);border-radius:7px;padding:9px 11px;overflow:auto}
 .vue{position:relative;background:var(--plan);border:1px solid var(--trait);border-radius:7px;overflow:hidden}
 .vue canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#volume{touch-action:none;cursor:grab}#volume:active{cursor:grabbing}
 .vue .zoom{position:absolute;right:8px;bottom:8px;display:flex;gap:4px}
 .vue .volume-outils{position:absolute;left:8px;top:8px;right:8px;display:flex;gap:5px;flex-wrap:wrap;align-items:center}
 .volume-outils span{background:var(--bloc);border-radius:4px;padding:4px 8px}
@@ -94,7 +95,7 @@ body:has(#combat:not([hidden])) #bord{min-height:42vh}
 <body>
 <main id="accueil" hidden></main>
 <header>
-  <span class="doux" title="Même carrière et mêmes règles que les clients Qt. Les anciennes démos ne sont pas ce jeu." style="font-size:11px;letter-spacing:.06em">CARRIÈRE · NAVIGATEUR</span>
+  <span class="doux" style="font-size:11px;letter-spacing:.06em">CARRIÈRE</span>
   <h1 id="titre">À bord</h1><span class="heure" id="heure"></span>
   <div class="temps" id="temps" role="group" aria-label="Écoulement du temps"></div>
   <span id="avance-partielle" class="doux" role="status" hidden></span>
@@ -109,8 +110,15 @@ body:has(#combat:not([hidden])) #bord{min-height:42vh}
 </header>
 <main id="bord" class="ecran">
   <div class="vue" id="vue"><canvas id="carte" tabindex="0" role="img" aria-label="Plan installé et dernières observations du capitaine"></canvas><div id="menu" hidden></div>
-    <canvas id="volume" tabindex="0" role="img" aria-label="Projection du plan installé en trois dimensions" hidden></canvas>
-    <div class="volume-outils" id="volume-outils" hidden><button type="button" data-volume="-1" aria-label="Pivoter à gauche">↶</button><button type="button" data-volume="1" aria-label="Pivoter à droite">↷</button><button type="button" id="coupe-volume" aria-pressed="false">Isoler le pont</button><span class="doux">Plan installé · état selon observation</span></div>
+    <canvas id="volume" tabindex="0" role="img" aria-label="Plan installé en trois dimensions" aria-describedby="aide-volume" hidden></canvas>
+    <div class="volume-outils" id="volume-outils" role="group" aria-label="Réglages de la vue 3D" hidden>
+      <button type="button" data-volume="-15" aria-label="Pivoter à gauche">↶</button>
+      <button type="button" data-volume="15" aria-label="Pivoter à droite">↷</button>
+      <button type="button" id="recadrer-volume">Recentrer</button>
+      <button type="button" id="parois-volume" aria-pressed="false">Masquer les parois</button>
+      <button type="button" id="coupe-volume" aria-pressed="false">Isoler le pont</button>
+      <span class="doux" id="aide-volume">Glisser ou utiliser les flèches pour tourner · Maj : roulis</span>
+    </div>
     <div class="zoom"><div id="etages" class="ligne" hidden><button type="button" data-etage="-1" aria-label="Étage du dessous">▼</button><span></span><button type="button" data-etage="1" aria-label="Étage du dessus">▲</button></div><button type="button" data-zoom="-" aria-label="Dézoomer">−</button><button type="button" data-zoom="+" aria-label="Zoomer">+</button><button type="button" data-zoom="0">Tout voir</button></div></div>
   <aside class="cote" id="cote-bord"><div id="panneau-commandement"><div class="onglets" id="onglets"></div><div class="bloc" id="panneau"></div>
     <output id="reponse-navigation" class="bloc prose" style="max-height:8rem" hidden></output>

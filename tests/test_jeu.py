@@ -123,6 +123,24 @@ class Bord(unittest.TestCase):
             j.agir({"type": "sauver"})
             self.assertEqual(Jeu(f).etat()["minute"], j.etat()["minute"])
 
+    def test_creation_et_exercice_ne_reprennent_pas_une_sauvegarde(self):
+        with tempfile.TemporaryDirectory() as dossier:
+            f = Path(dossier) / "existante.json"
+            j = Jeu(f)
+            j.agir({"type": "sauver"})
+            avant = f.read_bytes()
+            j.agir({"type": "partie", "faire": "accueil"})
+            for faire in ("nouvelle", "scenario"):
+                with self.subTest(faire=faire):
+                    e = j.agir({"type": "partie", "faire": faire, "fichier": str(f), "graine": "nouvelle"})
+                    self.assertTrue(e["accueil"])
+                    self.assertIn("déjà utilisé", e["refus"])
+                    self.assertEqual(f.read_bytes(), avant)
+            e = j.agir({"type": "partie", "faire": "reprendre", "fichier": str(f)})
+            self.assertIsNone(e["refus"])
+            self.assertFalse(j.accueil)
+            self.assertEqual(j.c.graine, "parole")
+
 
 class Amenager(unittest.TestCase):
     def test_des_sieges_poses_a_quai_font_tenir_plus_longtemps(self):

@@ -1,7 +1,9 @@
 import argparse
+import os
 import secrets
 import shutil
 import subprocess
+from functools import partial
 from urllib.parse import urlsplit
 
 from .abordage import BUTS, Abordage, jouer_abordage
@@ -14,8 +16,8 @@ from .sauvegarde import SauvegardeIllisible, armer, equiper, lire_plan, ouvrir
 
 def arguments():
     a = argparse.ArgumentParser(prog="python3 -m vaisseau", description="Le vaisseau : la carrière, et des exercices hors carrière.")
-    a.add_argument("--clients", action="store_true", help="liste les trois clients réellement raccordés à la carrière")
-    a.add_argument("--client", choices=("web", "qt2d", "qt3d"), help="client de la même carrière ; pas une autre branche ni un banc")
+    a.add_argument("--clients", action="store_true", help="liste les clients de carrière")
+    a.add_argument("--client", choices=("web", "bureau", "qt2d", "qt3d"), help="client de carrière ; bureau ouvre la page Web dans Chromium ou Chrome")
     a.add_argument("--partie", metavar="FICHIER", help="sauvegarde de carrière pour --client")
     a.add_argument("--graine", help="rejoue une situation précise. Sans elle : parole pour la carrière (--jouer, --desktop, ou aucune option), tirée au sort pour les exercices")
     a.add_argument("--jouer", nargs="?", const="", metavar="FICHIER", help="joue la carrière dans la page, avec pause active ; FICHIER : la partie à reprendre, ou à créer")
@@ -38,6 +40,19 @@ def arguments():
     return a
 
 
+def navigateur_bureau(a):
+    prefere = os.environ.get("VAISSEAU_CHROMIUM")
+    noms = (prefere,) if prefere else ("chromium", "chromium-browser", "google-chrome", "chrome.exe", "chrome")
+    navigateur = next((chemin for nom in noms if (chemin := shutil.which(nom))), None)
+    if navigateur is None:
+        a.error("Chromium ou Chrome est requis pour la fenêtre bureau. Indiquez son exécutable avec VAISSEAU_CHROMIUM, ou utilisez le client Web.")
+    return navigateur
+
+
+def ouvrir_fenetre(navigateur, adresse):
+    return subprocess.Popen([navigateur, f"--app={adresse}"])
+
+
 def main():
     a = arguments()
     o = a.parse_args()
@@ -47,17 +62,13 @@ def main():
                 or adresse.username or adresse.password or adresse.path not in ("", "/")
                 or adresse.query or adresse.fragment):
             a.error("--fenetre attend l'adresse locale affichée par le serveur de carrière.")
-        navigateur = next((p for nom in ("chromium", "chromium-browser", "google-chrome", "chrome.exe")
-                           if (p := shutil.which(nom))), None)
-        if navigateur is None:
-            a.error("Chromium ou Chrome est requis pour --fenetre. La même adresse s'ouvre dans un navigateur ordinaire.")
-        return subprocess.call([navigateur, f"--app={adresse.geturl()}"])
+        return ouvrir_fenetre(navigateur_bureau(a), adresse.geturl()).wait()
     if o.clients:
         from .clients import catalogue
         print(catalogue())
         return
     if o.partie and not o.client:
-        a.error("--partie s'utilise avec --client web, qt2d ou qt3d.")
+        a.error("--partie s'utilise avec --client web, bureau, qt2d ou qt3d.")
     if o.client:
         if o.combat or o.abordage or o.assaut or o.plan is not None or o.desktop is not None or o.jouer is not None or o.vaisseau:
             a.error("Choisissez un client de carrière OU un ancien raccourci/exercice, pas les deux.")
@@ -78,11 +89,14 @@ def main():
     if o.jouer is not None:
         from .jeu import Jeu
         from .serveur import lancer
+        ouvrir_interface = not o.sans_navigateur
+        if o.client == "bureau" and ouvrir_interface:
+            ouvrir_interface = partial(ouvrir_fenetre, navigateur_bureau(a))
         try:
             jeu = Jeu(o.jouer or None, o.graine or "parole", accueil=not o.jouer)
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as erreur:
             a.error(f"{o.jouer} n'est pas une partie que l'on puisse reprendre. {erreur}")
-        return lancer(None, o.port, not o.sans_navigateur, jeu=jeu)
+        return lancer(None, o.port, ouvrir_interface, jeu=jeu)
     bord = None
     if o.vaisseau:
         try:
