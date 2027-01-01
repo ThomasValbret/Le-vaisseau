@@ -15,9 +15,19 @@ class MarcheQuai(unittest.TestCase):
         depart = tuple(c.vie["quarts"]["gens"][nom]["case"])
         destination = next(iter(Q.Plan(c).voisines(depart)))
         Q.ordonner(c, nom, {"quoi": "aller", "case": destination})
-        Q.avancer_secondes(c, 59, pas=10)
+        # À 25 cases/min au plus, la première seconde ne suffit pas.
+        Q.avancer_secondes(c, 1, pas=10)
         self.assertEqual(tuple(c.vie["quarts"]["gens"][nom]["case"]), depart)
+        Q.avancer_secondes(c, 58, pas=10)
+        # La reprise garde la position réellement atteinte, y compris si
+        # la marche intermédiaire a déjà franchi la case voisine.
+        position = tuple(c.vie["quarts"]["gens"][nom]["case"])
+        self.assertIn(position, (depart, destination))
+        self.assertEqual(c.bord3d.plan.gens[nom].case, c.cases3d[position])
         c = reprendre(c)
+        self.assertEqual(H.instant(c), debut + 59)
+        self.assertEqual(tuple(c.vie["quarts"]["gens"][nom]["case"]), position)
+        self.assertEqual(c.bord3d.plan.gens[nom].case, c.cases3d[position])
         Q.avancer_secondes(c, 1, pas=10)
         self.assertEqual(tuple(c.vie["quarts"]["gens"][nom]["case"]), destination)
         for bord in (c, reprendre(c)):
