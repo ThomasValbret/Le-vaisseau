@@ -27,6 +27,7 @@ cam_mur | 8 | 12 | 20 | usure=2500
 cam_peau | 2 | 3 | 20 | usure=2000
 
 [materiel]
+presse_reprise | 240 | 480 | 5 | craint=eau usure=2400
 sol_magnetique | 90 | 45 | 5 |
 guide_fils | 30 | 60 | 10 |
 recup_gouttes | 18 | 40 | 5 |
@@ -239,6 +240,8 @@ instrument | 3 | 25 | 70 | cat=souvenir craint=eau,chaud
 jardin | 6 | 30 | 30 | cat=vivant cons=vivant usure=0 garde=12 craint=froid,chaud
 
 [materiel_station]
+tour | 1650 | 3600 | 5 | craint=eau usure=6000
+presse_quartier | 2250 | 4500 | 5 | craint=eau usure=5400
 pile_quartier | 90000 | 120000 | 0 | cons=blinde danger=radioactif
 mur_accumulateurs | 14000 | 9000 | 35 |
 rail_guide | 60000 | 90000 | 0 |

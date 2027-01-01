@@ -3,6 +3,7 @@
 Une ligne de donnees/ : identifiant | nom | palier | prérequis | vaisseau | civilisation
 
 - palier : 0 (connu de tous au départ) à 5 (horizon). « ? » : la piste peut être une impasse.
+  « + » après le palier : extension à découvrir, tirage indépendant des parties antérieures.
 - prérequis : « a, b/c, !d » veut dire a, et b ou c (la partie tranche), et jamais à bord avec d.
 - vaisseau et civilisation : une phrase, puis des effets entre crochets, en %, ou en points pour le monde.
   « moteur_ionique.duree+16 » ne touche qu'une tuile ; ses caractéristiques sont dans donnees/mecanismes.cfg.
@@ -83,6 +84,7 @@ class Techno:
     texte_monde: str = ""
     installation: str = "monde"
     cible: str | None = None  # tuile de chantier/, ou « arme », « baie », « combinaison » à venir
+    extension: bool = False
 
     def camps(self):
         """{camp: avis}, positif si le camp soutient la technologie."""
@@ -130,13 +132,18 @@ def _lire():
             id_, nom, palier, requis, v, m = (x.strip() for x in ligne.split("|"))
             if id_ in technos:
                 raise ValueError(f"identifiant en double : {id_}")
+            extension = palier.endswith("+")
+            if extension:
+                palier = palier[:-1]
+                if not re.fullmatch(r"[1-5]\??", palier):
+                    raise ValueError(f"palier d’extension invalide pour {id_}")
             requis = [x.strip() for x in requis.split(",") if x.strip()]
             tv, ev = _effets(v)
             tm, em = _effets(m)
             type_, cible = exceptions.get(id_, par_domaine[fichier.stem])
             technos[id_] = Techno(
                 id_, nom, domaine, int(palier[0]), tuple(tuple(x.split("/")) for x in requis if x[0] != "!"), tuple(x[1:] for x in requis if x[0] == "!"),
-                palier.endswith("?"), False, ev, em, tv, tm, type_, cible)
+                palier.endswith("?"), False, ev, em, tv, tm, type_, cible, extension)
     return technos, noms
 
 
