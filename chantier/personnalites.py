@@ -124,6 +124,10 @@ def initialiser(c, nom, fiche, histoires=()):
     ancien = fiche.get(CLE)
     if ancien and ancien.get("personne_id") == ident:
         return ancien
+    if ancien:
+        # Un modèle de recrutement copié d'une autre personne peut encore
+        # contenir ses confidences. Ne pas modifier le modèle lui-même.
+        fiche["decouvert"] = []
     axes = {k: (H.tirage(c.graine, ident, "personnalite", k, 0) % 81
                 + H.tirage(c.graine, ident, "personnalite", k, 1) % 81 - 80)
             for k in (*DISPOSITIONS, *VALEURS)}
@@ -167,6 +171,41 @@ def _profil(fiche):
 def valeur(fiche, axe):
     p = _profil(fiche)
     return p.get("valeurs", {}).get(axe, p.get("dispositions", {}).get(axe, 0))
+
+
+def retenir(fiche, genre, source, texte, lecture, axe, sens, *, date=None, annee=None):
+    """Un épisode privé sur la fiche qui porte déjà les convictions.
+
+    La date de l'acte du bord est précise. Pour les études antérieures
+    au départ, seule la période du cours est connue. Jamais de nouvelle
+    date, de nouvelle influence ni de nouveau tirage à la relecture.
+    """
+    p = _profil(fiche)
+    if not p or (date is None) == (annee is None):
+        return
+    avant = p["valeurs"][axe]
+    ampleur = 4 + round(valeur(fiche, "souplesse") / 40)
+    apres = _borne(avant + sens * ampleur)
+    p["valeurs"][axe] = apres
+    p["influences"].append({"genre": genre, "source": source, "texte": texte,
+                            "lecture": lecture, "effets": {axe: apres - avant},
+                            **({"annee": annee} if date is None else {"date": date})})
+
+
+def souvenirs(fiche):
+    """Lecture métier privée. L'indice est celui de l'influence sur cette fiche."""
+    for i, entree in enumerate(_profil(fiche).get("influences", ())):
+        if "lecture" in entree:
+            yield i, entree
+
+
+def confidence(fiche):
+    """Une seule confidence choisie pour cet entretien, jamais le dossier brut."""
+    dits = {d["cle"] for d in fiche["decouvert"] if d["sujet"] == "parcours"}
+    for i, souvenir in reversed(list(souvenirs(fiche))):
+        texte = f"« {souvenir['texte']} {souvenir['lecture']} »"
+        if i not in dits and souvenir["lecture"] and all(d["texte"] != texte for d in fiche["decouvert"]):
+            return i, texte
 
 
 def affinite(a, b):

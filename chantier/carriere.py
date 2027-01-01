@@ -131,7 +131,7 @@ class Carriere:
         self.journal = []
         B3.placer_solaire(self)
         PE.toutes(self)                    # chacun est quelqu'un dès le premier jour
-        PAS.preparer(self)
+        PAS.preparer(self, creation=True)
         PS.equiper(self)
 
     # --- Lecture ----------------------------------------------------------------
@@ -1224,6 +1224,8 @@ class Carriere:
             self.noter(f"{ancien['nom']} : {cause}. Plus personne ne peut prendre le commandement.")
             return [self.journal[-1][1]]
         IDS.assurer_personne(self, fiche)
+        if ancien.get("personnalite"):
+            self.anciens[-1]["personnalite"] = ancien["personnalite"]
         self.capitaine = {**fiche, "nom": nom, "grade": C.OFFICIER}
         from . import personnalites as PN
         PN.initialiser(self, nom, self.capitaine)

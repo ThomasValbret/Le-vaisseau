@@ -107,6 +107,9 @@ SANTE = {
 CONTACTS = (("un amiral de l'ONU", 3), ("un ministre", 3), ("une famille d'armateurs", 2), ("un syndicat des équipages", 2), ("un juge", 2), ("un journaliste", 1), ("un professeur de l'Académie", 1))
 SUJETS = {"constitution": "corps", "traits": "caractère", "idee": "politique", "religion": "religion", "sante": "santé", "contact": "relations", "attirance": "vie privée", "talent": "talent caché", "dispositions": "tempérament déclaré", "valeurs": "convictions déclarées"}
 
+SUJETS["parcours"] = "souvenir confié"
+CONFIDENCES = {"dispositions", "valeurs", "parcours"}
+
 FORMATION_G = {"chasse": ("Pilote de chasse", 2.0), "spatial": ("Vol spatial", 3.0)}
 JOURS_ENTRAINEMENT = {"spatial": 60, "constitution": 45}   # une compétence : 30 jours
 GAIN = 60           # points d'une compétence débutante gagnés par entraînement, bien encadré
@@ -256,6 +259,9 @@ def appreciation(fiche):
 
 
 def _phrase(f, sujet):
+    if sujet == "parcours":
+        from . import personnalites as PN
+        return PN.confidence(f)
     if sujet in ("dispositions", "valeurs"):
         from . import personnalites as PN
         return PN.propos(f, sujet)
@@ -281,7 +287,7 @@ def _phrase(f, sujet):
 
 def reste_a_decouvrir(fiche):
     sus = {d["sujet"] for d in fiche["decouvert"]}
-    repetables = {"traits", "dispositions", "valeurs"}
+    repetables = {"traits"} | CONFIDENCES
     return [s for s in SUJETS if (_phrase(fiche, s) if s in repetables else s not in sus)]
 
 
@@ -311,8 +317,11 @@ def decouvrir(c, nom, sujet, par="vous", *, observation_officier=False):
         return None
     # Une conviction intime n'est pas déduite d'un titre, d'une apparence
     # ou de l'origine. Seule une confidence effective peut la faire connaître.
-    if sujet in ("dispositions", "valeurs") and (par != "vous" or observation_officier):
-        return None
+    if sujet in CONFIDENCES:
+        from . import biographies as BIO, commandement as COM
+        if (par != "vous" or observation_officier or not COM.titulaire_peut_agir(c)
+                or not BIO.disponible(c, nom, parole=True)):
+            return None
     prive = par == "vous" and sujet != "constitution"
     connu = (_fiche_connue(c, f, par) if observation_officier
              else _fiche_connue(c, f) if prive else f)
@@ -339,7 +348,11 @@ def decouvrir(c, nom, sujet, par="vous", *, observation_officier=False):
         elif prive:
             from . import temoignages as TEM
             d.update(destinataire=c.capitaine["nom"], destinataire_id=IDS.personne(c))
-            TEM.recevoir_document_prive(c, "confidences", nom, "entretien",
+            reference = nom
+            if sujet == "parcours":
+                d["par"] = nom
+                reference = f"parcours:{IDS.personne(c, nom)}:{cle}"
+            TEM.recevoir_document_prive(c, "confidences", reference, "entretien",
                                        texte, nom, "entretien individuel")
     f["decouvert"].append(d)
     return texte
@@ -494,7 +507,7 @@ def mois(c):
     if observe and c.equipage[observe]["confiance"] >= 300:
         # En quarts actifs, le second rapporte ses observations à un entretien.
         prive = "quarts" in c.vie
-        sujets_exclus = {"sante", "dispositions", "valeurs"} | ({"constitution"} if prive else set())
+        sujets_exclus = {"sante"} | CONFIDENCES | ({"constitution"} if prive else set())
         def a_decouvrir(n):
             fiche = de(c, n)
             sujets = reste_a_decouvrir(_fiche_connue(c, fiche, observe) if prive else fiche)

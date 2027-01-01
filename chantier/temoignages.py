@@ -48,6 +48,9 @@ def observer(c, observateur, sujet, aspect, *, libelle, signal, perception,
                                   "libelle": libelle, "signal": signal, "perception": perception,
                                   "interpretation": interpretation, "certitude": certitude,
                                   "fondement": fondement, "perime_a": perime_a}))
+    if aspect == "geste_familial":
+        from . import biographies
+        biographies.geste_familial(c, observations[-1], len(observations))
     return len(observations)
 
 

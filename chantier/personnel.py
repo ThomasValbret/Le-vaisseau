@@ -456,9 +456,13 @@ def recrue(c, specialite, nombre=1):
 
 
 def _diplomer(c, nom, fiche, id_):
+    from . import biographies
     p, f = vie(fiche), FORMATIONS[id_]
+    cours = p["etude"] or c.perso["absents"].get(nom)
     p["etude"] = None
     p["diplomes"].append(id_)
+    if cours:
+        biographies.diplome(c, fiche, id_, f["nom"], cours)
     if "gain" in f:
         cle, part = f["gain"]
         fiche[cle] += int((1000 - fiche[cle]) * part / 100)
