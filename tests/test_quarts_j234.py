@@ -65,6 +65,55 @@ class Repartition(unittest.TestCase):
             self.assertFalse(any(Q.proposer(c).values()))
         self.assertTrue(any(Q.proposer(c).values()))
 
+    def test_consignes_recues_et_travail_reel_si_aptitude_perdue_en_chemin(self):
+        c = self.c
+        Q.activer(c)
+        c.partir()
+        c.vie["priorites"] = dict.fromkeys(vie.TACHES, "arret")
+        c.vie["priorites"]["trajectoire"] = "haute"
+        for n in c.equipage:
+            if n != "Lin":
+                sante.corps(c, n)["cerveau"]["regions"]["prefrontal"] = 600
+        for _, tuile in c.vaisseau.tuiles():
+            if tuile["type"] == "transmissions":
+                tuile["etat"] = 0
+        plan = Q.Plan(c)
+        gens = c.vie["quarts"]["gens"]
+        chef = tuple(gens[c.capitaine["nom"]]["case"])
+        loin = next(k for k in sorted(plan.ilot(chef)) if plan.piece.get(k) != plan.piece.get(chef))
+        gens["Lin"]["case"] = list(loin)
+        moyen, delai = Q.canal(c, "Lin", plan)
+        self.assertEqual(moyen, "messager")
+        self.assertGreater(delai, 0)
+
+        def route():
+            return next(t for t in Q.tableau(c) if t["tache"] == "trajectoire")
+
+        self.assertGreater(Q.allure(c, "Lin", "trajectoire"), 0)
+        Q.accepter(c)
+        Q.avancer(c, delai - 1)
+        self.assertEqual(route()["qui"], [])
+        sante.corps(c, "Lin")["cerveau"]["regions"]["prefrontal"] = 600
+        c = Carriere.importer(c.exporter())
+        self.assertGreater(operateurs.capacite(c, "Lin"), 0)
+        self.assertEqual(Q.allure(c, "Lin", "trajectoire"), 0)
+        Q.avancer(c, 1)
+        self.assertEqual(route()["qui"], ["Lin"])
+        Q.avancer(c, 37, 5)
+        self.assertEqual(Q.moment(c, "Lin"), "travailler")
+        self.assertEqual(route()["fait"], 0)
+        self.assertEqual(Q.restant(c, "trajectoire"), vie.besoins(c)["trajectoire"])
+        self.assertNotIn("a fini son travail", c.vie["quarts"]["gens"]["Lin"]["fait"])
+
+        # Une variation médicale privée ne change pas le tableau. La consigne
+        # reçue reste valable et le geste redevient possible sans nouvel ordre.
+        avant = Q.tableau(c)
+        sante.corps(c, "Lin")["cerveau"]["regions"]["prefrontal"] = 0
+        self.assertGreater(Q.allure(c, "Lin", "trajectoire"), 0)
+        self.assertEqual(Q.tableau(c), avant)
+        Q.avancer(c, 30, 5)
+        self.assertGreater(route()["fait"], 0)
+
     def test_deux_refus_sans_effet_puis_reception_unique_et_reprise(self):
         c = self.c
         Q.activer(c)

@@ -329,7 +329,10 @@ def restant(c, tache, besoins=None):
 
 
 def tableau(c):
-    """Le travail du jour : [{tache, nom, service, besoin, fait, retard, qui}]. C'est ce que voit le capitaine."""
+    """« qui » indique les affectations reçues et « fait » le travail effectué.
+
+    Une variation d'aptitude privée ne réécrit pas les consignes du capitaine.
+    """
     q = c.vie["quarts"]
     return [{"tache": k, "nom": V.TACHES[k]["nom"], "service": V.TACHES[k]["service"], "besoin": round(b, 1), "fait": round(min(b, q["faits"].get(k, 0)), 1),
              "retard": round(c.vie["retards"].get(k, 0)), "qui": [n for n, g in q["gens"].items() if k in g["taches"]]} for k, b in V.besoins(c).items()]
@@ -1322,7 +1325,10 @@ def _courant(c, plan, nom, g):
         if _menage(c, plan, g):
             return
         _flaner(c, plan, nom, g)
-        g["fait"] = ("a fini son travail" if g["taches"] else "sans affectation") + ", " + g["fait"]
+        if not g["taches"]:
+            g["fait"] = "sans affectation, " + g["fait"]
+        elif all(restant(c, k, plan.besoins) <= 0 for k in g["taches"]):
+            g["fait"] = "a fini son travail, " + g["fait"]
     elif quand == "manger":
         a_table = _aller(plan, g, _place(c, plan, nom, MANGER, "table"))
         g["fait"] = "mange" if a_table else "va manger"
