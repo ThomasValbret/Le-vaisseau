@@ -8,6 +8,9 @@ Les situations les plus graves ont une échéance. Passé ce mois, un autre vais
 s'en souvient dans les deux cas. Les missions du port en découlent (chantier/demandes.py).
 """
 
+import base64
+import json
+import zlib
 from math import log2
 from random import Random
 
@@ -37,6 +40,46 @@ SUIVIES = 14       # situations dont on attend l'issue en même temps
 AUTRES = 0.38      # chance qu'un autre vaisseau s'en charge à temps
 GENS = ("guerre", "liberte", "ordre", "vivres", "sante")  # ce que l'on se reproche de n'avoir pas empêché
 GRAVE = 55         # à partir de là, on parle de ceux qui ne sont pas venus
+ENCODAGE_OCCURRENCES = "json-zlib-base64-1"
+
+
+def compacter(s):
+    """Image de sauvegarde. Le moteur garde ses dictionnaires et leurs références."""
+    enjeux = s["enjeux"]
+    if "occurrences" not in enjeux:
+        return s
+    occurrences = {cle: enjeux[cle] for cle in ("occurrences", "historique_occurrences") if cle in enjeux}
+    donnees = json.dumps(occurrences, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    copie = {cle: valeur for cle, valeur in enjeux.items() if cle not in occurrences}
+    copie["occurrences"] = {"encodage": ENCODAGE_OCCURRENCES,
+                            "donnees": base64.b64encode(zlib.compress(donnees)).decode("ascii")}
+    return {**s, "enjeux": copie}
+
+
+def decompacter(s):
+    """Restaure le bloc sur une copie de sauvegarde ou accepte les dictionnaires historiques."""
+    enjeux = s["enjeux"]
+    bloc = enjeux.get("occurrences", {})
+    if not isinstance(bloc, dict):
+        raise ValueError("Le registre d’occurrences de cette sauvegarde est illisible.")
+    if "encodage" not in bloc:
+        return
+    try:
+        if bloc["encodage"] != ENCODAGE_OCCURRENCES:
+            raise ValueError("encodage inconnu")
+        zip_ = zlib.decompressobj()
+        donnees = zip_.decompress(base64.b64decode(bloc["donnees"], validate=True))
+        if not zip_.eof or zip_.unused_data:
+            raise ValueError("bloc incomplet ou suivi de données")
+        occurrences = json.loads(donnees)
+        if (not isinstance(occurrences, dict) or not isinstance(occurrences.get("occurrences"), dict)
+                or set(occurrences) - {"occurrences", "historique_occurrences"}
+                or not isinstance(occurrences.get("historique_occurrences", {}), dict)
+                or "historique_occurrences" in enjeux):
+            raise ValueError("registre invalide")
+    except (KeyError, TypeError, ValueError, zlib.error) as erreur:
+        raise ValueError("Le registre d’occurrences de cette sauvegarde est illisible.") from erreur
+    enjeux.update(occurrences)
 
 
 def nouveau(s, m):
@@ -112,10 +155,12 @@ def avancer(s, m):
 
 def _echeance(s, m, r, e):
     besoin, venu = r.choice(e["besoins"]), r.random() < AUTRES
+    ref = V.reference(s, e)
     issue = V.resoudre(s, m, e["id"], besoin, venu, a_echeance=True)
     if issue and e["gravite"] >= GRAVE and SUJET[e["type"]] in GENS:
         texte = suite(e["texte"])
-        B.fait(s, m, "reponse" if venu else "abandonnes", e["lieu"], f"un vaisseau a répondu à temps : {texte}" if venu else f"personne n'est venu à temps : {texte}", habitat=e["habitat"])
+        fait = B.fait(s, m, "reponse" if venu else "abandonnes", e["lieu"], f"un vaisseau a répondu à temps : {texte}" if venu else f"personne n'est venu à temps : {texte}", habitat=e["habitat"], occurrence=ref)
+        V.rattacher_fait_d_effet(s, ref, fait["id"])
 
 
 def suite(texte):

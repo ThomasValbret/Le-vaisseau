@@ -1,10 +1,12 @@
 import json
 import unittest
+from copy import deepcopy
 
 from chantier import demandes as DE
 from chantier import evenements as CE
 from chantier import travaux as T
 from chantier.carriere import Carriere
+from chantier.vaisseau import Interdit
 from societe import enjeux as J
 from societe import evenements as E
 from societe import habitats as B
@@ -58,16 +60,26 @@ class ContratsOccurrents(unittest.TestCase):
         c = reprendre(c)
         contrat = c.mission["contenu"]
         ancienne = contrat["occurrence"]
+        debut = c.monde["mois"]
+        c.societe["enjeux"]["attendues"][ancienne["cle"]] = {"depuis": debut, "limite": debut + 2, "occurrence": ancienne}
         acteur = c.societe["orgs"]["o51"]
         influence = acteur["influence"]
         acteur["influence"] = 0
         c.monde["mois"] += 1
         J.avancer(c.societe, c.monde)
         self.assertEqual(CE.lire_occurrence(c, contrat)["etat"], "caduque")
+        cloture = CE.lire_occurrence(c, contrat)
+        self.assertEqual(cloture["fin"], debut + 1)
+        self.assertEqual(cloture["echeance"], {"depuis": debut, "limite": debut + 2})
         acteur["influence"] = influence
         c.monde["mois"] += 1
         J.avancer(c.societe, c.monde)
-        self.assertEqual(CE.lire_occurrence(c, contrat)["etat"], "remplacee")
+        c = reprendre(c)
+        contrat = c.mission["contenu"]
+        lecture = CE.lire_occurrence(c, contrat)
+        self.assertEqual(lecture, {"etat": "remplacee", "historique": cloture})
+        lecture["historique"]["contexte"]["pour"] = "autre acteur"
+        self.assertEqual(CE.lire_occurrence(c, contrat)["historique"], cloture)
         nouvelle = next(e for e in E.en_cours(c.societe, c.monde) if e["id"] == ancienne["cle"])
         self.assertEqual(nouvelle["occurrence"], {"cle": ancienne["cle"], "numero": 2})
         avant = c.exporter()
@@ -81,6 +93,13 @@ class ContratsOccurrents(unittest.TestCase):
         self.assertIsNone(E.resoudre_contrat(c.societe, c.monde, nouveau_contrat, False))
         self.assertEqual(c.exporter(), avant)
         self.assertEqual(CE.lire_occurrence(c, nouveau_contrat)["etat"], "active")
+
+        # La sauvegarde du lecteur initial connaît le dernier numéro seulement.
+        ancienne_sauvegarde = c.exporter(avec_activite=False)
+        ancienne_sauvegarde["societe"]["enjeux"].pop("historique_occurrences")
+        reprise_ancienne = Carriere.importer(ancienne_sauvegarde)
+        self.assertEqual(CE.lire_occurrence(reprise_ancienne, contrat), {"etat": "remplacee"})
+        self.assertEqual(CE.lire_occurrence(reprise_ancienne, nouveau_contrat)["etat"], "active")
 
     def test_reprise_ancienne_route_et_cle_recurrente_indeterminee(self):
         partie = PartieHybride.nouvelle()
@@ -116,6 +135,42 @@ class ContratsOccurrents(unittest.TestCase):
 
 
 class CalendrierOccurrences(unittest.TestCase):
+    def test_sauvegarde_compacte_restitue_le_registre_et_la_suite_d_echeance(self):
+        c = Carriere("parole")
+        s, m = c.societe, c.monde
+        fait = B.fait(s, m, "catastrophe", "Mars", "Sinistre du témoin.", habitat=habitat_martien(s))
+        ref = {"cle": f"f{fait['id']}", "numero": 1}
+        suivi = {"depuis": m["mois"], "limite": m["mois"] + 2, "occurrence": ref}
+        s["enjeux"]["attendues"][ref["cle"]] = suivi
+        E.actualiser(s, m)
+        for i in range(160):
+            B.fait(s, m, "discours", "Mars", f"Annonce sans rapport {i}.")
+        brut = c.exporter(avec_activite=False)
+        compact = c.exporter()
+        bloc = compact["societe"]["enjeux"]["occurrences"]
+        self.assertEqual(bloc["encodage"], J.ENCODAGE_OCCURRENCES)
+        self.assertLess(len(json.dumps(bloc)), len(json.dumps(s["enjeux"]["occurrences"])))
+        tronque = deepcopy(compact)
+        tronque["societe"]["enjeux"]["occurrences"]["donnees"] = bloc["donnees"][:16]
+        with self.assertRaisesRegex(Interdit, "registre d’occurrences"):
+            Carriere.importer(tronque)
+        c = Carriere.importer(json.loads(json.dumps(compact)))
+        self.assertEqual(c.exporter(avec_activite=False), brut)
+        s, m = c.societe, c.monde
+        self.assertNotIn(ref["cle"], {e["id"] for e in E.en_cours(s, m)})
+        self.assertEqual(E.lire_occurrence(s, m, ref)["limite"], suivi["limite"])
+        m["mois"] = suivi["limite"] + 1
+        J.avancer(s, m)
+        c = reprendre(c)
+        cloture = E.lire_occurrence(c.societe, c.monde, ref)
+        self.assertEqual(cloture["etat"], "echue")
+        self.assertEqual(cloture["contexte"]["fait"], fait["id"])
+        self.assertEqual(cloture["echeance"]["limite"], suivi["limite"])
+        effet, = cloture["effets"]
+        self.assertEqual(effet["mode"], "echeance")
+        suite, = [c.monde["faits"][n] for n in effet["faits"] if c.monde["faits"][n].get("occurrence") == ref]
+        self.assertIn(suite["type"], ("reponse", "abandonnes"))
+
     def test_160_faits_et_un_second_sinistre_ne_masquent_pas_l_occurrence_metier(self):
         c = Carriere(7)
         s, m = c.societe, c.monde
@@ -181,4 +236,8 @@ class CalendrierOccurrences(unittest.TestCase):
         self.assertIsNotNone(DE.issue_mission(c, {"raison": "Le débat reste ouvert.", "evenement": cle,
                                                  "occurrence": premier, "besoin": "enqueter", "camp": "pour",
                                                  "vers": "Mars"}, True))
-        self.assertEqual(E.lire_occurrence(s, m, premier)["etat"], "resolue")
+        cloture = E.lire_occurrence(s, m, premier)
+        self.assertEqual(cloture["etat"], "resolue")
+        effet, = cloture["effets"]
+        self.assertEqual(effet["mode"], "contrat")
+        self.assertEqual(m["faits"][effet["faits"][-1]]["occurrence"], premier)
