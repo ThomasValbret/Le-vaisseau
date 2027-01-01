@@ -793,6 +793,10 @@ class Combat3D(Bataille):
         self.evenements_bord = []
         return super().avancer(secondes)
 
+    def _croisement_termine(self):
+        """Les navires ancrés gardent leurs manœuvres quand les trajectoires s'écartent."""
+        return self.ancrage is None and super()._croisement_termine()
+
     def _seconde(self):
         c = getattr(self.carriere, "c", None)
         if c is None:

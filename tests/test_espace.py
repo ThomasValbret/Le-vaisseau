@@ -26,6 +26,13 @@ def calme(b):
 
 
 class Elan(unittest.TestCase):
+    def test_le_banc_peut_terminer_un_croisement_hors_portee(self):
+        b = calme(bataille())
+        b.eux.x, b.eux.y = b.nous.x + E.ECART + 1, b.nous.y
+        b.eux.vx, b.eux.vy = b.nous.vx + .4, b.nous.vy
+        b.avancer(1)
+        self.assertEqual(b.fin, 'croisement')
+
     def test_sans_poussee_on_file_droit(self):
         b = calme(bataille())
         t, passe = E.croisement(b.nous, b.eux)
