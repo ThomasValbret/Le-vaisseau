@@ -389,7 +389,10 @@ def transmettre_decouvertes(c, officier):
 
 def convoquer(c, nom):
     """Parler seul à seul. Plus vous avez de charisme et de sa confiance, plus la personne se livre. Un félon ne se livre pas."""
+    from . import biographies, commandement
     nom = c._personne(nom)
+    if not commandement.titulaire_peut_agir(c) or not biographies.disponible(c, nom, parole=True):
+        raise Interdit("Cet entretien ne peut pas avoir lieu maintenant.")
     f = de(c, nom)
     if c.jour - f.get("convoque", -CONVOCATION) < CONVOCATION:
         return f"{nom} : « Nous venons d'en parler, il me semble. »"

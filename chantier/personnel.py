@@ -358,9 +358,11 @@ def loger(c, type_):
 
 
 def _loger(c, fiche, type_):
+    from . import biographies
     prix = prix_logement(c, type_)
     _payer(fiche, prix)
     vie(fiche)["foyer"] = {"type": type_, "lieu": c.lieu, "impayes": 0, "depuis": c.jour}
+    biographies.logement(c, fiche, vie(fiche)["foyer"])
     return prix
 
 
@@ -407,6 +409,14 @@ def _peut_apprendre(fiche, id_):
         raise Interdit("Ce diplôme est déjà obtenu.")
 
 
+def _inscription(c, id_, mode):
+    from . import biographies
+    cours = {"mode": mode, "lieu": c.lieu}
+    if cas := biographies.programme(c, id_):
+        cours["programme"] = cas
+    return cours
+
+
 def former(c, id_, mode, nom=""):
     """mode : « distance » (depuis le vaisseau) ou « place » (à terre, et le poste devient vacant)."""
     c._a_quai()
@@ -425,7 +435,7 @@ def former(c, id_, mode, nom=""):
     if offert:
         _remercier(c, nom, 60)
     if fiche is c.capitaine or mode == "distance":
-        vie(fiche)["etude"] = {"id": id_, "faits": 0, "mode": mode, "lieu": c.lieu}
+        vie(fiche)["etude"] = {"id": id_, "faits": 0, **_inscription(c, id_, mode)}
     else:
         _partir(c, nom, id_)
     return nom, offert
@@ -438,7 +448,8 @@ def _partir(c, nom, id_):
     savoirs = sorted(k for k, qui in c.bord.detenteurs.items() if nom in qui)
     copie = deepcopy(fiche)
     c._quitter(nom)
-    c.perso["absents"][nom] = {"fiche": copie, "etude": id_, "lieu": c.lieu, "retour": c.jour + FORMATIONS[id_]["jours"], "savoirs": savoirs, "fini": False}
+    c.perso["absents"][nom] = {"fiche": copie, "etude": id_, **_inscription(c, id_, "place"),
+                               "retour": c.jour + FORMATIONS[id_]["jours"], "savoirs": savoirs, "fini": False}
     c.perso["a_pourvoir"].append({"nom": nom, "specialite": copie["specialite"], "poste": poste})
     c.noter(f"{nom} part étudier : {FORMATIONS[id_]['nom'].lower()}, {c.lieu}, {FORMATIONS[id_]['jours']} jours.")
 
@@ -649,7 +660,7 @@ def appliquer(c, effets):
         p["depart"] = id_
     elif not p["etude"] and f["epargne"] >= FORMATIONS[id_]["prix"]:
         f["epargne"] -= FORMATIONS[id_]["prix"]
-        p["etude"] = {"id": id_, "faits": 0, "mode": "distance", "lieu": c.lieu}
+        p["etude"] = {"id": id_, "faits": 0, **_inscription(c, id_, "distance")}
 
 
 # --- Succession et deuil -------------------------------------------------------------------------

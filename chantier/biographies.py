@@ -86,6 +86,14 @@ LECONS = {
                ("verite", "Je voudrais que les équipages puissent lire les clauses.")),
     "chute": (("autonomie", "Je préfère laisser les équipes locales décider."),
               ("verite", "Je tiens à garder les ordres signés, même quand les responsables changent.")),
+    "convention_ecole": (("institutions", "Je voudrais négocier une place pour nos apprentis."),
+                         ("autonomie", "Je veux qu'on puisse former la relève à bord.")),
+    "apprentissage": (("solidarite", "Je voudrais ouvrir notre atelier aux apprentis."),
+                      ("securite", "Je veux contrôler l'établi avant de confier l'outil.")),
+    "reemploi": (("autonomie", "Je veux savoir réparer avec le métal qu'il nous reste."),
+                 ("securite", "Je veux pouvoir retracer la provenance des pièces.")),
+    "retrait_ecole": (("equite", "Je tiens à ce que les apprentis puissent finir leur année."),
+                      ("autonomie", "Je préfère travailler avec plusieurs écoles.")),
 }
 
 
@@ -154,6 +162,52 @@ def transmettre_exercice(c, maitre, eleve):
         return
 
 
+def logement(c, fiche, foyer):
+    """Un contrat crée une attache. Il ne prouve ni voyage ni résidence continue."""
+    lieu = foyer["lieu"]
+    source = {"reference": "foyer", "lieu": lieu, "jour": foyer["depuis"], "type": foyer["type"]}
+    ancien = next((s["source"]["lieu"] for _, s in reversed(list(PN.souvenirs(fiche)))
+                   if s["source"]["reference"] == "foyer"), None)
+    precision = H.SUR.get("ONU" if lieu == "Terre" else lieu, f"à {lieu}")
+    texte = f"J'ai pris un logement {precision}."
+    if ancien and lieu != ancien:
+        source["precedent"] = ancien
+        texte += f" Avant, j'en avais un {H.SUR.get('ONU' if ancien == 'Terre' else ancien, 'à ' + ancien)}."
+    partage = PN.valeur(fiche, "solidarite") > PN.valeur(fiche, "autonomie")
+    lecture = "Je voudrais pouvoir y recevoir les collègues." if partage else "Je tiens à avoir un endroit à moi."
+    # La transaction seule ne change pas une conviction.
+    PN.retenir(fiche, "vecu", source, texte, lecture, "solidarite" if partage else "autonomie",
+               0, date=horloge.instant_du_pas(c))
+
+
+def programme(c, cle):
+    """Les pièces publiques retenues à l'inscription, sans acquisition anticipée.
+
+    L'école étudie les précédents de sa région. L'élève n'est ni signataire
+    ni nécessairement sur place. Un ancien cours ne reçoit pas de programme
+    rétroactif en ouvrant la sauvegarde.
+    """
+    sujets = {
+        "brevet": ("apprentissage", "reemploi"),
+        "chantier_naval": ("apprentissage", "reemploi"),
+        "droit": ("convention_ecole", "retrait_ecole"),
+        "commandement": ("convention_ecole", "retrait_ecole"),
+    }
+    if cle not in sujets:
+        return []
+    try:
+        from societe.origines import contextes
+    except ModuleNotFoundError as erreur:
+        if erreur.name != "societe.origines":
+            raise
+        return []
+    dossiers = contextes(c.societe, c.monde, debut=0, fin=c.monde["mois"], region=c.lieu)
+    return [{"reference": d["reference"], "mois_fait": d["mois"], "type": d["type"],
+             "extrait": d["texte"], "habitat": d["habitat"], "region": d["region"],
+             "institutions": d["institutions"], "formation": cle}
+            for d in dossiers if d["type"] in sujets[cle] and d["visibilite"] == "publique"]
+
+
 def diplome(c, fiche, cle, titre, cours):
     """Le diplôme est délivré, même si le titulaire est encore à terre."""
     mode = cours.get("mode", "place")
@@ -172,6 +226,11 @@ def diplome(c, fiche, cle, titre, cours):
     }.get(cle, ("autonomie", "J'aimerais travailler sans supervision."))
     PN.retenir(fiche, "etudie", source, f"J'ai suivi la formation « {titre} » {precision}.",
                lecture, axe, 1, date=horloge.instant_du_pas(c))
+    for cas in cours.get("programme", ()):
+        axe, lecture = _lecon(fiche, cas)
+        texte = f"Pendant le cours « {titre} », on a étudié ce cas de {H.date(cas['mois_fait'])}. {cas['extrait']}"
+        PN.retenir(fiche, "etudie", {**cas, "mode": mode}, texte, lecture,
+                   axe, 1, date=horloge.instant_du_pas(c))
 
 
 def lien(c, a, b, tache, geste, *, amis):

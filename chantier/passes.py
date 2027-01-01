@@ -324,8 +324,8 @@ def avis(c, nom, choix):
         vecu = [sum(HISTOIRES[k]["tient"].get(a, 0) * v for a, v in offre.items())
                 for offre in tous]
         if vecu[i] == max(vecu):
-            moyenne_vecue = sum(vecu) / len(vecu)
-            ecarts = [v - moyenne_vecue for v in vecu]
+            echelle = apport[k] / ecarts[i]
+            ecarts = [v * echelle for v in ecarts]
     return i, ecarts, k if k and apport[k] >= 0.3 else None
 
 
@@ -676,6 +676,7 @@ def remettre_courrier(c, nom):
 
 
 def journee(c):
+    from . import biographies, commandement
     e = _etat(c)
     # Une personne en formation à terre conserve son passé sans participer à la vie du bord.
     e["gens"] = {n: x for n, x in e["gens"].items()
@@ -693,10 +694,13 @@ def journee(c):
         if _adressee(c, d):
             V._confiance(c, [d["nom"]], -8)
             c.noter(f"{d['nom']} n'attend plus votre réponse.")
-    if porte(c) == "fermee" or c.jour < e.get("prochaine", 0) or e["demandes"]:
+    if (porte(c) == "fermee" or c.jour < e.get("prochaine", 0) or e["demandes"]
+            or not commandement.titulaire_peut_agir(c)):
         return
     possibles = []
     for n in sorted(c.equipage):
+        if not biographies.disponible(c, n, parole=True):
+            continue
         x = _gens(c, n)
         for k in histoires(c, n):
             if k in DEMANDES and k not in x.get("demandees", ()) and c.equipage[n]["confiance"] >= (450 if porte(c) == "second" else RESERVE):

@@ -204,7 +204,7 @@ def confidence(fiche):
     dits = {d["cle"] for d in fiche["decouvert"] if d["sujet"] == "parcours"}
     for i, souvenir in reversed(list(souvenirs(fiche))):
         texte = f"« {souvenir['texte']} {souvenir['lecture']} »"
-        if i not in dits and souvenir["lecture"] and all(d["texte"] != texte for d in fiche["decouvert"]):
+        if i not in dits and souvenir["lecture"] and all(d.get("texte") != texte for d in fiche["decouvert"]):
             return i, texte
 
 

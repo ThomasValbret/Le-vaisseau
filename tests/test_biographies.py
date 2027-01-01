@@ -8,6 +8,7 @@ from chantier import interface, passes as PAS, personnalites as PN, personnel, p
 from chantier import psyche, quarts, temoignages as TEM, vie
 from chantier.carriere import Carriere
 from chantier.vaisseau import Interdit
+from societe import ames
 
 
 def episodes(fiche):
@@ -95,6 +96,8 @@ class Biographies(unittest.TestCase):
         self.assertFalse(episodes(c.equipage["Jun"]))
         c.vie["sante"]["gens"]["Maud"]["hors_bord"] = True
         self.assertIsNone(PE.decouvrir(c, "Maud", "parcours"))
+        with self.assertRaises(Interdit):
+            PE.convoquer(c, "Maud")
         self.assertFalse(TEM.documents_prives(c, "confidences"))
 
     def test_experience_relationnelle_change_un_avis_et_survit_a_la_releve(self):
@@ -141,6 +144,21 @@ class Biographies(unittest.TestCase):
         self.assertEqual(s[:-1], avant)
         self.assertEqual(s[-1]["source"], {"reference": "diplome:secourisme", "mode": "place", "lieu": "Terre"})
         self.assertEqual(s[-1]["date"], horloge.instant(c))
+
+    def test_deux_foyers_ne_prouvent_ni_trajet_ni_changement_de_conviction(self):
+        c = Carriere("parole")
+        valeurs = deepcopy(c.capitaine[PN.CLE]["valeurs"])
+        personnel.loger(c, "chambre")
+        personnel.rendre(c)
+        # Seconde escale préparée. La trajectoire elle-même n'est pas testée.
+        c.lieu = "Mars"
+        personnel.loger(c, "chambre")
+        r = Carriere.importer(c.exporter())
+        lieux = [s["source"] for s in episodes(r.capitaine) if s["source"]["reference"] == "foyer"]
+        self.assertEqual([x["lieu"] for x in lieux], ["Terre", "Mars"])
+        self.assertEqual(lieux[-1]["precedent"], "Terre")
+        self.assertEqual(valeurs, r.capitaine[PN.CLE]["valeurs"])
+        self.assertFalse(TEM.documents_prives(r, "confidences"))
 
     def test_confidence_figee_privee_et_non_copiee_sur_une_recrue(self):
         c = Carriere(10)
@@ -192,6 +210,32 @@ class Biographies(unittest.TestCase):
                      interpretation="aide", certitude=1, fondement="familles:absent")
         self.assertEqual(c.equipage, avant)
         self.assertFalse(TEM.vue_connaissances(c))
+
+
+class PersonnalitesExterieures(unittest.TestCase):
+    def test_souvenirs_sans_plafond_et_annuaire_sans_vie_privee(self):
+        c = Carriere("parole")
+        o, org = next((o, e) for o, e in c.societe["orgs"].items() if e["dirigeant"])
+        ident = org["dirigeant"]
+        p = c.societe["ames"][ident]
+        commandes = [f"personnalite {ident}", f"personnalites {p['lieu']}",
+                     f"organisation {ident}", f"organisation {o}"]
+        def terminal():
+            return [interface.executer(c, cmd)[1] for cmd in commandes]
+        avant = terminal()
+        self.assertTrue(all(p["nom"] in texte for texte in avant))
+        vecu = deepcopy(p["vecu"])
+        for i in range(12):
+            ames.vivre(p, c.monde["mois"], f"témoignage privé {i}")
+        p["valeurs"] = {k: -v for k, v in org["culture"].items()}
+        p["directions"] = ["ambition privée"]
+        p["traits"].update(empathie=99, orgueil=1)
+        p["fortune"] += 37
+        self.assertEqual(terminal(), avant)
+        r = Carriere.importer(c.exporter())
+        self.assertEqual(r.societe["ames"][ident]["vecu"],
+                         vecu + [[c.monde["mois"], f"témoignage privé {i}"] for i in range(12)])
+        self.assertFalse(TEM.documents_prives(r, "confidences"))
 
 
 class Courrier(unittest.TestCase):

@@ -116,7 +116,9 @@ def vivre(p, mois, texte, **valeurs):
     souple = 1.3 - p["traits"]["constance"] / 100
     for v, d in valeurs.items():
         p["valeurs"][v] = round(borne(p["valeurs"][v] + d * souple))
-    p["vecu"] = [*p["vecu"][-5:], [mois, texte]]
+    # Une expérience ultérieure n'efface ni la signature d'une convention
+    # ni la perte d'un proche. Le format des anciennes carrières reste lisible.
+    p["vecu"].append([mois, texte])
 
 
 def portrait(p):

@@ -112,7 +112,7 @@ MONDE     carte                               où sont les ports, notre vaisseau
           organisations [LIEU] | organisation NOM
           factions [LIEU] | faction NOM       qui tient chaque lieu, ses réserves, et ce qu'il fait d'un inconnu
           trafic [LIEU]                       navettes, taxis, yachts, livraisons, convois et escortes
-          personnalites [LIEU] | personnalite NOM   qui compte, et ce qui les pousse
+          personnalites [LIEU] | personnalite NOM   annuaire des personnalités et fonctions
           astres [LIEU] | astre NOM           le système solaire, ses gisements, ses propriétaires
           habitats [LIEU] | habitat NOM       où l'on vit, sous quelles règles, dans quelles pièces
           ondes [LIEU] | depeches [LIEU]      les réseaux saturés, et ce qui attend un garant humain
