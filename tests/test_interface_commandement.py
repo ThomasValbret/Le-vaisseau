@@ -268,10 +268,12 @@ class Intentions(unittest.TestCase):
 
 
 class Clients(unittest.TestCase):
-    def test_manifest_trois_clients_et_aucun_banc(self):
+    def test_manifest_clients_de_carriere_et_aucun_banc(self):
         from vaisseau.clients import CLIENTS,catalogue
         from vaisseau.__main__ import arguments
-        self.assertEqual(set(CLIENTS),{"web","qt2d","qt3d"})
+        self.assertEqual(set(CLIENTS),{"web","bureau","qt2d","qt3d"})
+        for cle in ("controleur", "entree"):
+            self.assertEqual(CLIENTS["bureau"][cle], CLIENTS["web"][cle])
         self.assertIn("hors carrière",catalogue())
         for client in CLIENTS:
             o=arguments().parse_args(["--client",client,"--partie","partie.json"])

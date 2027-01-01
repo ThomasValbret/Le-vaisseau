@@ -14,7 +14,7 @@ from itertools import product
 
 from PySide6.QtCore import Qt, QPointF, QRectF, Signal, QTimer
 from PySide6.QtGui import QPainter, QColor, QPen, QBrush, QPolygonF, QPixmap, QRadialGradient, QPainterPath
-from PySide6.QtWidgets import (QDialog,QWidget,QVBoxLayout,QHBoxLayout,QGridLayout,
+from PySide6.QtWidgets import (QDialog,QWidget,QVBoxLayout,QHBoxLayout,QGridLayout,QButtonGroup,QMenu,QToolButton,
     QPushButton,QLabel,QComboBox,QSpinBox,QDoubleSpinBox,QCheckBox,QSplitter,
     QScrollArea,QFileDialog,QMessageBox,QInputDialog,QGroupBox,QFormLayout,QApplication,QPlainTextEdit,QTabWidget,QLineEdit)
 
@@ -30,16 +30,43 @@ from .partie_hybride import PartieHybride
 from .desktop_decor3d import meuble,base_face,eclaircir
 from .desktop_vues import MURS,METIERS
 from .desktop_sprites3d import portrait
-from .desktop_textures3d import texture,plaquer,ciel
+from .desktop_textures3d import texture,plaquer,ciel,table_tracage
 from .desktop_commandement3d import PanneauServices,ToileTactique,PanneauTactique,PanneauDrones
 from .desktop_medical3d import PanneauMedical
 from chantier.spatial3d import (G,C,PAS,ZERO,AXES,NOMS_AXES,VARIANTES,PROTECTIONS,
     Plan3D,Vol3D,Propulseur,Tambour,ChampCentral,Objet,Cellule,Surface,add,sub,mul,dot,cross,unit,norme,pesanteur)
 from chantier import parois as PA
 
-FOND="#0c121c"
-COULEURS={"pont":"#526477","porte":"#d1a26d","sas":"#ad8154",
-          "coque":"#8493a3","cloison":"#8190a0","chassis":"#5f636e","exterieur":"#536776"}
+FOND="#0b151a"
+COULEURS={"pont":"#536c73","porte":"#d6a36e","sas":"#b77f50",
+          "coque":"#89999c","cloison":"#82989b","chassis":"#5b686e","exterieur":"#4f6b73"}
+STYLE_PASSERELLE = """
+QDialog, QWidget { background: #10191e; color: #e4e6df; }
+QLabel[role="legende"] { color: #a4b9ba; font-size: 11px; font-weight: 600; }
+QLabel[role="identite"] { color: #f0dfc8; font-size: 23px; font-weight: 600; }
+QLabel[role="ordre"] { color: #f0dfc8; font-size: 16px; font-weight: 600; }
+QGroupBox { border: 1px solid #35454a; border-radius: 6px; margin-top: 16px; padding: 10px 6px 6px; }
+QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 5px; color: #c3cccc; }
+QPushButton, QComboBox, QSpinBox, QDoubleSpinBox, QToolButton, QLineEdit {
+    background: #1b2b31; border: 1px solid #3a5158; border-radius: 5px; padding: 6px 9px;
+}
+QPushButton:hover, QToolButton:hover { background: #263d43; }
+QPushButton:checked { background: #28444a; border-color: #83b3b0; color: #e3f2ed; }
+QPushButton[role="principal"] { background: #e3b17d; border-color: #e3b17d; color: #211b16; font-weight: 700; }
+QPushButton[role="principal"]:hover { background: #f1cb9f; }
+QPushButton:disabled, QComboBox:disabled { background: #172126; color: #7e9093; border-color: #314349; }
+QPushButton:focus, QToolButton:focus, QComboBox:focus, QLineEdit:focus { border-color: #e3b17d; }
+QMenu { background: #1b2b31; border: 1px solid #3a5158; padding: 4px; }
+QMenu::item { padding: 6px 16px; }
+QMenu::item:selected { background: #28444a; }
+QCheckBox::indicator { width: 14px; height: 14px; border: 1px solid #729896; border-radius: 3px; }
+QCheckBox::indicator:checked { background: #85b7ae; border: 2px solid #2e5b58; }
+QScrollBar:vertical { width: 8px; background: #17252a; }
+QScrollBar::handle:vertical { min-height: 28px; background: #4a666a; border-radius: 4px; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+QTabBar::tab { background: #17252a; border-bottom: 2px solid #35454a; padding: 8px; }
+QTabBar::tab:selected { background: #22373a; border-bottom-color: #e3b17d; }
+"""
 
 
 def texte_vec(v,dec=2):
@@ -67,6 +94,7 @@ class Toile3D(QWidget):
         self.mode="coupe"
         self.azimut=-.82
         self.elevation=.66
+        self.roulis = 0.
         self.angle,self.niveau=coupe_du_pont(plan)
         axe=next(i for i,v in enumerate(AXES[self.angle]) if v)
         faces=[o.face for c,cell in plan.cases.items() if c[axe]==self.niveau for o in cell.objets if o.type!="guide_fils"]
@@ -83,6 +111,7 @@ class Toile3D(QWidget):
         self.animation.start()
         self.zoom=1.
         self.coque=False
+        self.masquer_parois = False
         self.selectionnee=None
         self._drag=None
         self._hit=[]
@@ -118,6 +147,10 @@ class Toile3D(QWidget):
         self.mode=mode; self.zoom=1.
         self.change.emit(); self.update(); self.setFocus()
 
+    def cadrer_interieur(self):
+        self.azimut, self.elevation, self.roulis = -.27, .93, 0.
+        self.basculer("orbite")
+
     def keyPressEvent(self,e):
         k=e.key()
         if k==Qt.Key.Key_Left: self.changer_angle(self.angle-1)
@@ -140,8 +173,12 @@ class Toile3D(QWidget):
     def mouseMoveEvent(self,e):
         if self._drag is not None:
             d=e.position()-self._drag; self._drag=e.position()
-            self.mode="orbite"; self.azimut+=d.x()*.008
-            self.elevation=max(-1.54,min(1.54,self.elevation+d.y()*.008))
+            self.mode = "orbite"
+            if e.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+                self.roulis = (self.roulis + d.x() * .008) % math.tau
+            else:
+                self.azimut = (self.azimut + d.x() * .008) % math.tau
+                self.elevation = (self.elevation + d.y() * .008) % math.tau
             self.change.emit(); self.update(); e.accept()
         else:
             case=next((c for poly,c in reversed(self._hit) if poly.containsPoint(e.position(),Qt.FillRule.OddEvenFill)),None)
@@ -176,6 +213,9 @@ class Toile3D(QWidget):
             droite=(0,1,0) if self.axe==0 else (1,0,0)
             if self.sens<0: droite=mul(droite,-1)
         haut=unit(cross(n,droite))
+        if self.mode == "orbite" and self.roulis:
+            c, s = math.cos(self.roulis), math.sin(self.roulis)
+            droite, haut = add(mul(droite,c),mul(haut,s)), add(mul(haut,c),mul(droite,-s))
         return n,droite,haut
 
     def _visible(self):
@@ -201,7 +241,9 @@ class Toile3D(QWidget):
     def paintEvent(self,e):
         p=QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        if self.couches["detail"]:p.drawImage(0,0,ciel(self.width(),self.height()))
+        if self.couches["detail"]:
+            fond = table_tracage if getattr(self, "carriere", False) else ciel
+            p.drawImage(0,0,fond(self.width(),self.height()))
         else:p.fillRect(self.rect(),QColor(FOND))
         n,d,h=self.base(); visibles=self._visible(); self._hit=[]
         if not visibles:
@@ -221,6 +263,7 @@ class Toile3D(QWidget):
                 q=list(centre);q[j]+=u*half;q[k]+=v*half;r.append(tuple(q))
             return r
         primitives=[]
+        coque_visible = self.coque and not self.masquer_parois
         def ajouter(vertices,c,couleur,trait="#172330",priorite=0,motif=None):
             z=sum(dot(v,n) for v in vertices)/len(vertices)+priorite
             primitives.append((z,poly(vertices),c,couleur,trait,motif))
@@ -229,15 +272,22 @@ class Toile3D(QWidget):
         def motif(cell,c,couleur,genre):
             if not self.couches["detail"] or scale<13:return None
             return texture(cell.materiau,couleur,genre,c,force)
-        noms_locaux={}
         traces=[]
         for c in visibles:
             cell=self.plan.cases[c]
-            if cell.accessible:noms_locaux.setdefault(cell.nom,[]).append(c)
             couleur=COULEURS.get(cell.type,"#536677")
             if cell.accessible and self.couches["locaux"]:
                 cle=cell.nom.lower()
-                couleur=("#536b80" if "command" in cle else "#756b59" if "vie" in cle else "#575d69" if "machine" in cle else "#576574")
+                if "command" in cle or "pilot" in cle:
+                    couleur = "#547783"
+                elif "infirmerie" in cle:
+                    couleur = "#77938a"
+                elif "vie" in cle or "cuisine" in cle:
+                    couleur = "#806d54"
+                elif "machine" in cle:
+                    couleur = "#6e615b"
+                else:
+                    couleur = "#576b70"
             if cell.accessible and getattr(self,"eclairage_alerte",False):
                 lumiere=QColor(couleur)
                 couleur=QColor(min(255,lumiere.red()+35),int(lumiere.green()*.67),int(lumiere.blue()*.67)).name()
@@ -246,7 +296,13 @@ class Toile3D(QWidget):
             danger=self.couches["degats"] and vu and (cell.etat<300 or self.cases_vues is None and cell.accessible and hasattr(self,"sim") and not self.sim.respirable(c))
             if danger:couleur="#783a45"
             if self.couches["degats"] and vu and hasattr(self,"sim") and c in self.sim.feux:couleur="#a84a26"
-            if self.mode=="coupe":
+            if self.masquer_parois:
+                if cell.accessible:
+                    axe = n if self.mode == "coupe" else tuple(self.plan.axe)
+                    ajouter(face(c,axe,-.47,.48),c,couleur,"#425c61",motif=motif(cell,c,couleur,"sol"))
+                elif cell.type == "chassis":
+                    ajouter(face(c,n if self.mode == "coupe" else tuple(self.plan.axe),-.45),c,couleur)
+            elif self.mode=="coupe":
                 genre="quartiers" if "vie" in cell.nom.lower() else "chassis" if cell.type=="chassis" else "sol" if cell.accessible else "paroi"
                 ajouter(face(c,n,-.49),c,couleur,"#28394a",motif=motif(cell,c,couleur,genre))
                 # Les six faces sont inspectables ; celles vues de côté ont un bord.
@@ -277,7 +333,11 @@ class Toile3D(QWidget):
                     if not self.coque and dot(s.normale,n)<-.001:continue
                     col=couleur if s.normale==tuple(self.plan.axe) else MURS.get(s.materiau,"#8793a0")
                     if self.coque:col=MURS.get(s.materiau,"#8793a0")
-                    ajouter(face(c,s.normale,-.47,.48),c,col,"#34485a",motif=motif(cell,c,col,"sol" if s.normale==tuple(self.plan.axe) and not self.coque else "paroi"))
+                    sol = s.normale == tuple(self.plan.axe) and not self.coque
+                    if not sol:
+                        lumiere = 105 + round(17 * dot(s.normale, (.64, -.42, .63)))
+                        col = QColor(col).lighter(lumiere).name()
+                    ajouter(face(c,s.normale,-.47,.48),c,col,"#31454a",motif=motif(cell,c,col,"sol" if sol else "paroi"))
                 if not cell.surfaces: ajouter(face(c,tuple(self.plan.axe),-.45),c,couleur)
             elif self.coque or cell.type not in ("coque","cloison"):
                 for normal in AXES:
@@ -288,7 +348,7 @@ class Toile3D(QWidget):
                 ajouter(face(c,(0,0,1),-.45),c,"#334858")
             if not self.couches["materiel"]:continue
             for o in cell.objets:
-                if self.mode=="orbite" and self.coque and cell.accessible and o.type not in ARMES:continue
+                if self.mode=="orbite" and coque_visible and cell.accessible and o.type not in ARMES:continue
                 if cell.accessible and self.mode=="coupe" and dot(o.face,n)<-.001:continue
                 if self.couches["detail"]:
                     # Projection nominale inconnue : ne pas masquer une panne par
@@ -337,9 +397,6 @@ class Toile3D(QWidget):
                 for i in (-.6,-.2,.2,.6):
                     p.drawLine(QPointF(q.x()-s*.72,q.y()+i*s),QPointF(q.x()+s*.72,q.y()+i*s))
                 p.setPen(QColor("#f4e3ba"));p.drawText(QRectF(q.x()-s,q.y()+s*.35,2*s,s*.6),Qt.AlignmentFlag.AlignCenter,"?" if ouvert is None else "OUV" if ouvert else "FER")
-        if self.couches["noms"] and self.couches["locaux"] and noms_locaux:
-            p.setPen(QColor("#cfdae4"))
-            p.drawText(14,46," · ".join(sorted(noms_locaux))[:100])
         # Étiquettes en espace écran : police stable, pas de recouvrement,
         # noms complets au survol ; aucune mesure ajoutée au plan connu.
         self.etiquettes_affichees=[]
@@ -350,7 +407,7 @@ class Toile3D(QWidget):
             for c in visibles:
                 for o in self.plan.cases[c].objets:
                     if self.mode=="coupe" and dot(o.face,n)<-.001:continue
-                    if self.mode=="orbite" and self.coque and o.type not in ARMES:continue
+                    if self.mode=="orbite" and coque_visible and o.type not in ARMES:continue
                     choisi=c in (self.selectionnee,self.survolee)
                     if o.type=="guide_fils" and not choisi:continue
                     if not choisi and scale<30:continue
@@ -371,7 +428,7 @@ class Toile3D(QWidget):
                     p.drawText(rect,Qt.AlignmentFlag.AlignCenter,lib)
                     break
             p.restore()
-        if self.couches["equipage"] and not (self.mode=="orbite" and self.coque):
+        if self.couches["equipage"] and not (self.mode=="orbite" and coque_visible):
             comptes={}
             for g in sorted(self.plan.gens.values(), key=lambda x: (x.nom != self.capitaine, x.nom)):
                 if g.case not in visibles:continue
@@ -449,8 +506,11 @@ class Toile3D(QWidget):
             p.setPen(QPen(QColor("#f7cd75"),3)); p.drawLine(q,tip)
             p.setBrush(QColor("#f7cd75")); p.drawEllipse(tip,3,3)
         p.setPen(QColor("#dce8f4"))
-        titre="Perspective orthographique · bouton droit : rotation" if self.mode=="orbite" else f"Coupe {NOMS_AXES[self.angle]} · niveau {self.niveau}"
-        p.drawText(14,24,titre+(" · étage isolé" if self.mode=="orbite" and self.isoler and not self.coque else ""))
+        titre="Plan intérieur 3D" if self.mode=="orbite" else f"Coupe {NOMS_AXES[self.angle]} · niveau {self.niveau}"
+        p.drawText(18,26,titre+(" · étage isolé" if self.mode=="orbite" and self.isoler and not self.coque else ""))
+        if self.mode == "orbite":
+            aide = "Clic droit glissé : rotation · Maj : roulis · Molette : zoom"
+            p.drawText(18,44,p.fontMetrics().elidedText(aide, Qt.TextElideMode.ElideRight, max(0,self.width()-36)))
         p.setPen(QColor("#9db2c5")); p.drawText(14,self.height()-36,f"Grille {self.plan.pas:g} m · zoom {self.zoom:.2f}× · {len(visibles)} volumes visibles")
         p.drawText(14,self.height()-15,"Plan installé · axes nominaux ; mesures dans les rapports reçus" if getattr(self,"carriere",False) else f"Pesanteur locale prévue : {norme(grav)/G:.3f} g · vecteur {texte_vec(mul(grav,1/G),3)} g")
         # Trièdre du repère de coque dans la vue.
@@ -480,40 +540,29 @@ class Atelier3D(QDialog):
         self.finished.connect(self._arreter_horloge)
         self.setWindowTitle("Le Vaisseau · banc Qt 3D" if self._banc() else "Le Vaisseau · commandement 3D")
         self.resize(1380,870)
-        self.setStyleSheet("QWidget{background:#121c29;color:#e3eaf3} QGroupBox{border:1px solid #35495e;margin-top:12px;padding-top:8px} QGroupBox::title{subcontrol-origin:margin;left:8px} QPushButton,QComboBox,QSpinBox,QDoubleSpinBox{background:#223449;border:1px solid #435b72;padding:5px} QPushButton:hover{background:#36536c}")
+        self.setStyleSheet(STYLE_PASSERELLE)
         l=QVBoxLayout(self)
-        avis = QLabel("BANC QT 3D · exercice hors carrière" if self._banc() else "CARRIÈRE · CLIENT Qt 3D")
-        avis.setWordWrap(True); l.addWidget(avis)
-        bar=QHBoxLayout();l.addLayout(bar)
-        self.bouton(bar,"Vue 3D",lambda:self.toile.basculer("orbite"))
-        self.bouton(bar,"Vue par étage",lambda:self.toile.basculer("coupe"))
-        self.bouton(bar,"Carte du système",self.carte_systeme)
-        self.bouton(bar,"Tactique (afficher/masquer)",self.basculer_tactique)
-        if not self._banc():
-            self.bouton(bar,"Passerelle complète",self.ouvrir_passerelle)
-        self.bouton(bar,"← Angle",lambda:self.toile.changer_angle(self.toile.angle-1))
-        self.bouton(bar,"Angle →",lambda:self.toile.changer_angle(self.toile.angle+1))
-        self.bouton(bar,"↑ Étage",lambda:self.toile.etage(1))
-        self.bouton(bar,"↓ Étage",lambda:self.toile.etage(-1))
-        self.coque=QCheckBox("Coque opaque");bar.addWidget(self.coque)
-        self.coque.toggled.connect(self._coque)
-        self.bouton(bar,"Sauvegarder la carrière" if not self._banc() else "Sauver le banc",self.sauver)
-        self.bouton(bar,"Reprendre une carrière",self.ouvrir)
-        self.bouton(bar,"Quitter",self.accept)
+        l.setContentsMargins(16, 12, 16, 12)
+        l.setSpacing(10)
+        self.barre_passerelle(l)
         split=QSplitter();l.addWidget(split,1)
-        gauche=QSplitter(Qt.Orientation.Vertical);split.addWidget(gauche)
+        vue=QWidget()
+        disposition=QVBoxLayout(vue)
+        disposition.setContentsMargins(0,0,0,0)
+        outils=QHBoxLayout()
+        disposition.addLayout(outils)
+        gauche=QSplitter(Qt.Orientation.Vertical)
+        disposition.addWidget(gauche,1)
+        split.addWidget(vue)
         self.toile=Toile3D(self.plan,self.vol);self.toile.sim=self.sim;gauche.addWidget(self.toile)
         self.toile.profils=self.partie.profils;self.toile.capitaine=self.partie.capitaine
         self.toile.carriere = not self._banc()
         self.toile.personnes_publiques = {}
         if not self._banc() and self.partie.capitaine in self.plan.gens:
             self.toile.niveau=self.plan.gens[self.partie.capitaine].case[self.toile.axe]
+            self.toile.isoler = False
         self.savoir=None
-        couches=QHBoxLayout();l.insertLayout(2,couches)
-        for k,nom in (("locaux","Locaux"),("equipage","Équipage"),("noms","Noms"),("materiel","Matériel"),("degats","Dégâts"),("detail","Détail")):
-            ch=QCheckBox(nom);ch.setChecked(True);ch.toggled.connect(lambda v,k=k:self.toile.couche(k,v));couches.addWidget(ch)
-        self.etage_isole=QCheckBox("Étage isolé en 3D");self.etage_isole.setChecked(True);couches.addWidget(self.etage_isole)
-        self.etage_isole.toggled.connect(self.isoler_etage);couches.addStretch()
+        self.outils_projection(outils)
         self.toile_tactique=ToileTactique();gauche.addWidget(self.toile_tactique);self.toile_tactique.hide()
         gauche.setSizes([580,300])
         self.toile.change.connect(self.actualiser)
@@ -521,7 +570,6 @@ class Atelier3D(QDialog):
         self.onglets=QTabWidget();split.addWidget(self.onglets);split.setSizes([850,530])
         self._combat_affiche=None
         self._onglet("Commandement")
-        self.autonomie()
         self.commandement()
         self.panneau_services=PanneauServices(self);self.pan.addWidget(self.panneau_services)
         self.pan.addStretch()
@@ -545,6 +593,77 @@ class Atelier3D(QDialog):
         self.onglets.currentChanged.connect(lambda _:self.actualiser())
         self.actualiser()
         self.toile.setFocus()
+
+    def barre_passerelle(self, conteneur):
+        haut = QHBoxLayout()
+        conteneur.addLayout(haut)
+        identite = QVBoxLayout()
+        haut.addLayout(identite)
+        self.nom_bord = QLabel("Banc 3D" if self._banc() else "")
+        self.nom_bord.setProperty("role", "identite")
+        identite.addWidget(self.nom_bord)
+        self.situation_bord = QLabel("Exercice de simulation" if self._banc() else "")
+        self.situation_bord.setProperty("role", "legende")
+        identite.addWidget(self.situation_bord)
+        haut.addStretch()
+        self.bouton(haut, "Sauver le banc" if self._banc() else "Sauvegarder", self.sauver)
+        self.bouton(haut, "Reprendre", self.ouvrir)
+        self.bouton(haut, "Quitter", self.accept)
+
+    def outils_projection(self, outils):
+        groupe = QButtonGroup(self)
+        boutons_vue = {}
+        for mode, titre in (("orbite", "Intérieur 3D"), ("coupe", "Coupe 2D")):
+            bouton = QPushButton(titre)
+            bouton.setCheckable(True)
+            bouton.setChecked(self.toile.mode == mode)
+            bouton.clicked.connect(lambda _, m=mode: self.toile.basculer(m))
+            groupe.addButton(bouton)
+            boutons_vue[mode] = bouton
+            outils.addWidget(bouton)
+        self.toile.change.connect(lambda: boutons_vue[self.toile.mode].setChecked(True))
+        self.bouton_tactique = QPushButton("Tactique")
+        self.bouton_tactique.setCheckable(True)
+        self.bouton_tactique.setToolTip("Afficher la tactique à côté de la vue intérieure")
+        self.bouton_tactique.clicked.connect(self.basculer_tactique)
+        outils.addWidget(self.bouton_tactique)
+        carte = QPushButton("Stellaire")
+        carte.setToolTip("Ouvrir la carte du système")
+        carte.clicked.connect(self.carte_systeme)
+        outils.addWidget(carte)
+        outils.addStretch()
+        parois = QCheckBox("Masquer les parois")
+        parois.toggled.connect(self.masquer_parois)
+        outils.addWidget(parois)
+        options = QToolButton()
+        options.setText("Projection")
+        options.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        menu = QMenu(options)
+        options.setMenu(menu)
+        menu.addAction("Cadrer l’intérieur", self.toile.cadrer_interieur)
+        for nom, f in (("Orientation précédente", lambda: self.toile.changer_angle(self.toile.angle-1)),
+                       ("Orientation suivante", lambda: self.toile.changer_angle(self.toile.angle+1)),
+                       ("Niveau supérieur", lambda: self.toile.etage(1)),
+                       ("Niveau inférieur", lambda: self.toile.etage(-1))):
+            menu.addAction(nom, f)
+        menu.addSeparator()
+        for k, nom in (("locaux","Locaux"), ("equipage","Équipage"), ("noms","Noms"),
+                       ("materiel","Matériel"), ("degats","Dégâts observés"), ("detail","Détails graphiques")):
+            action = menu.addAction(nom)
+            action.setCheckable(True)
+            action.setChecked(self.toile.couches[k])
+            action.toggled.connect(lambda visible, couche=k: self.toile.couche(couche, visible))
+        for nom, actif, f in (("Coque opaque", self.toile.coque, self._coque),
+                              ("Isoler le niveau", self.toile.isoler, self.isoler_etage)):
+            action = menu.addAction(nom)
+            action.setCheckable(True)
+            action.setChecked(actif)
+            action.toggled.connect(f)
+        outils.addWidget(options)
+
+    def masquer_parois(self, actif):
+        self.toile.masquer_parois = actif
+        self.toile.update()
 
     def _appliquer_connaissance(self):
         """La vue de carrière ne montre que les personnes et les feux déjà connus du capitaine."""
@@ -621,11 +740,12 @@ class Atelier3D(QDialog):
             self.personne.blockSignals(False)
 
     def autonomie(self):
-        l=self.groupe("Horloge · exploitation autonome")
-        self.vitesse_sim=self.liste(l,[("1 seconde / pas",1),("5 secondes / pas",5),("30 secondes / pas",30),("60 secondes / pas",60)])
+        l=self.groupe("Temps")
+        self.vitesse_sim=self.liste(l,[("1 seconde par pas",1),("5 secondes par pas",5),("30 secondes par pas",30),("60 secondes par pas",60)])
+        self.vitesse_sim.setAccessibleName("Secondes par pas")
         self.vitesse_sim.setCurrentIndex(1)
         rang=QHBoxLayout();l.addLayout(rang)
-        self.bouton(rang,"Démarrer",self.horloge.start)
+        self.bouton(rang,"Laisser avancer",self.horloge.start)
         self.bouton(rang,"Pause",self.horloge.stop)
         self.bouton(rang,"Pas +5 s",lambda:self.avancer_de(5))
         self.info_sim=QLabel();self.info_sim.setWordWrap(True);l.addWidget(self.info_sim)
@@ -723,6 +843,7 @@ class Atelier3D(QDialog):
 
     def basculer_tactique(self):
         self.vue_tactique=not self.vue_tactique
+        self.bouton_tactique.setChecked(self.vue_tactique)
         self.actualiser()
 
     def panneau_alentours(self):
@@ -741,32 +862,72 @@ class Atelier3D(QDialog):
 
 
     def commandement(self):
-        l=self.groupe("Commandement · mission")
-        self.info_mission=QLabel();self.info_mission.setWordWrap(True);l.addWidget(self.info_mission)
-        self.bouton(l,"Appareiller pour la mission proposée",self.partie_partir)
-        self.bouton(l,"Déléguer la navigation",lambda:self.partie.autoriser_navigation("prudent"))
-        self.bouton(l,"Reprendre la main",lambda:self.partie.navigation(False))
-        self.bouton(l,"Larguer les amarres (vol libre)",lambda:self.partie.liberer())
-        self.bouton(l,"Accoster au port actuel",lambda:self.partie.accoster())
-        self.choix_mission=self.liste(l,[],"Décision de mission en attente")
-        self.bouton(l,"Valider la décision",lambda:self.partie.choisir(self.choix_mission.currentData()))
-        self._signature_choix=None
-        self.bouton(l,"Rapport du monde et dépêches reçues",self.rapport_monde)
-        self.bouton(l,"Technologies et travaux",self.technologies)
-        self.bouton(l,"Promotion au mérite",lambda:self.partie.promouvoir(True))
-        self.bouton(l,"Promotion par influence",lambda:self.partie.promouvoir(False))
-        self.bouton(l,"Nommer / relever un officier",self.nommer_officier)
-        self.bouton(l,"Réparer à quai",lambda:self.partie.reparer_a_quai())
-        self.bouton(l,"Passer un jour à quai",lambda:self.partie.passer_a_quai(1))
-        self.bouton(l,"Journal",lambda:self.lire_commande("journal"))
-        self.bouton(l,"Équipage et postes",lambda:self.lire_commande("equipage"))
-        self.bouton(l,"État du bord",lambda:self.lire_commande("etat"))
+        l = self.groupe("Mission")
+        self.titre_mission = QLabel()
+        self.titre_mission.setProperty("role", "ordre")
+        self.titre_mission.setWordWrap(True)
+        l.addWidget(self.titre_mission)
+        self.route_mission = QLabel()
+        self.route_mission.setProperty("role", "legende")
+        self.route_mission.setWordWrap(True)
+        l.addWidget(self.route_mission)
+        self.info_mission = QLabel()
+        self.info_mission.setWordWrap(True)
+        l.addWidget(self.info_mission)
+        self.depart_mission = self.bouton(l, "Appareiller pour la mission", self.partie_partir)
+        self.depart_mission.setProperty("role", "principal")
+        self.decision_mission = QWidget()
+        choix = QVBoxLayout(self.decision_mission)
+        choix.setContentsMargins(0, 0, 0, 0)
+        self.choix_mission = self.liste(choix, [], "Décision de mission")
+        valider = self.bouton(choix, "Confirmer le choix", lambda: self.partie.choisir(self.choix_mission.currentData()))
+        valider.setProperty("role", "principal")
+        self.decision_mission.hide()
+        l.addWidget(self.decision_mission)
+        self._signature_choix = None
+        self.autonomie()
+
+        l = self.groupe("Conduite du bord")
+        rang = QHBoxLayout()
+        l.addLayout(rang)
+        self.bouton(rang,"Déléguer la navigation",lambda:self.partie.autoriser_navigation("prudent"))
+        self.bouton(rang,"Reprendre la main",lambda:self.partie.navigation(False))
+        rang = QHBoxLayout()
+        l.addLayout(rang)
+        self.bouton(rang, "État du bord", lambda: self.lire_commande("etat"))
+        self.bouton(rang, "Équipage et postes", lambda: self.lire_commande("equipage"))
+
+        l = self.groupe("Rapports et ordres")
+        rang = QHBoxLayout()
+        l.addLayout(rang)
+        self.bouton(rang, "Journal", lambda: self.lire_commande("journal"))
+        self.bouton(rang, "Dépêches et monde connu", self.rapport_monde)
+        if not self._banc():
+            self.bouton(l, "Passerelle complète", self.ouvrir_passerelle)
         self.saisie=QLineEdit();self.saisie.setPlaceholderText("Commande de carrière : port, journal, poser cloison 5,5…")
+        self.saisie.setAccessibleName("Commande de carrière")
         self.saisie.returnPressed.connect(self.executer_saisie)
-        l.addWidget(self.saisie)
-        self.bouton(l,"Exécuter la commande",self.executer_saisie)
+        rang = QHBoxLayout()
+        l.addLayout(rang)
+        rang.addWidget(self.saisie, 1)
+        self.bouton(rang,"Exécuter",self.executer_saisie)
         self.reponse_commande=QPlainTextEdit();self.reponse_commande.setReadOnly(True);self.reponse_commande.setMaximumHeight(140)
+        self.reponse_commande.setAccessibleName("Réponse du bord")
+        self.reponse_commande.textChanged.connect(lambda: self.reponse_commande.setVisible(not self.reponse_commande.document().isEmpty()))
+        self.reponse_commande.hide()
         l.addWidget(self.reponse_commande)
+
+        l = self.groupe("Port et administration")
+        for gauche, droite in (
+            (("Départ délégué" if not self._banc() else "Vol libre", self.partie.liberer), ("Accoster", self.partie.accoster)),
+            (("Réparer à quai", lambda: self.partie.reparer_a_quai()), ("Passer un jour à quai", lambda: self.partie.passer_a_quai(1))),
+            (("Technologies et travaux", self.technologies), ("Nommer / relever un officier", self.nommer_officier)),
+            (("Promotion au mérite", lambda: self.partie.promouvoir(True)), ("Promotion par influence", lambda: self.partie.promouvoir(False))),
+        ):
+            rang = QHBoxLayout()
+            l.addLayout(rang)
+            for titre, action in (gauche, droite):
+                self.bouton(rang, titre, action)
 
     def lire_commande(self,ligne):
         commande=getattr(self.partie,"commande",None)
@@ -1309,6 +1470,10 @@ class Atelier3D(QDialog):
                     choix=[(x["texte"]+(f" [refus : {refus}]" if (refus:=self.partie.refus_choix(i)) else ""),i) for i,x in enumerate(etape["choix"])]
                 if m.get("attente",0)>0:texte+=f"\nRetard restant : {m['attente']/86400:.2f} jours propres."
         self.info_mission.setText(texte)
+        self.titre_mission.setText(offre.get("titre", "") if offre else "")
+        self.route_mission.setText(offre.get("vers", "") if offre else "")
+        self.decision_mission.setVisible(bool(choix))
+        self.depart_mission.setVisible(not m)
         if choix!=self._signature_choix:
             self._signature_choix=choix;self.choix_mission.clear()
             for lib,k in choix:self.choix_mission.addItem(lib,k)
@@ -1427,8 +1592,20 @@ class Atelier3D(QDialog):
         self.journal_sim.setPlainText(lecture["journal"])
         m = etat.get("mission") or etat.get("port", {}).get("attend") or {}
         commandement = f"{self.partie.grade} {self.partie.capitaine}" if etat.get("commandement_disponible", True) else "Commandement indisponible"
-        texte = f"{commandement} · {self.partie.lieu}\nJour {etat.get('jour', self.partie.c.jour)}\n"
-        texte += m.get("titre", "") + "\n" + m.get("ordre", "")
+        minutes = etat["minute"]
+        if etat.get("vaisseau"):
+            self.nom_bord.setText(etat["vaisseau"])
+        trajet = etat.get("mission")
+        lieu = f"{trajet['de']} → {trajet['vers']}" if etat.get("en_route") and trajet else etat["lieu"]
+        self.situation_bord.setText(f"{commandement} · {lieu} · Jour {etat['jour']}, {minutes//60:02d} h {minutes%60:02d}")
+        self.titre_mission.setText(m.get("titre", "Mission"))
+        texte = m.get("ordre", "")
+        route = f"{m.get('de', etat['lieu'])} → {m['vers']}" if m.get("vers") else ""
+        phase = m.get("phase") if trajet else "À quai" if route else ""
+        self.route_mission.setText(" · ".join(info for info in (route, phase) if info))
+        obstacles = etat.get("port", {}).get("obstacles", ())
+        if obstacles:
+            texte += "\n" + " ".join(obstacles)
         decision = lecture["decision"]
         choix = []
         if decision:
@@ -1439,6 +1616,9 @@ class Atelier3D(QDialog):
         if etat.get("scene"):
             texte += "\nUn interlocuteur attend : ouvrir la Passerelle complète pour la scène en cours."
         self.info_mission.setText(texte)
+        self.decision_mission.setVisible(bool(choix))
+        self.depart_mission.setVisible(bool(etat.get("port")) and not decision and not etat.get("scene"))
+        self.depart_mission.setEnabled(etat.get("commandement_disponible", True) and not obstacles)
         if choix != self._signature_choix:
             self._signature_choix = choix
             self.choix_mission.clear()
@@ -1514,6 +1694,7 @@ def main(argv=None):
     except (OSError,ValueError,KeyError,TypeError) as e:
         p.error(str(e))
     f=Atelier3D(partie.sim.plan,partie.sim.vol,partie=partie)
+    f.toile.cadrer_interieur()
     f.show()
     return app.exec()
 

@@ -123,6 +123,24 @@ class Bord(unittest.TestCase):
             j.agir({"type": "sauver"})
             self.assertEqual(Jeu(f).etat()["minute"], j.etat()["minute"])
 
+    def test_creation_et_exercice_ne_reprennent_pas_une_sauvegarde(self):
+        with tempfile.TemporaryDirectory() as dossier:
+            f = Path(dossier) / "existante.json"
+            j = Jeu(f)
+            j.agir({"type": "sauver"})
+            avant = f.read_bytes()
+            j.agir({"type": "partie", "faire": "accueil"})
+            for faire in ("nouvelle", "scenario"):
+                with self.subTest(faire=faire):
+                    e = j.agir({"type": "partie", "faire": faire, "fichier": str(f), "graine": "nouvelle"})
+                    self.assertTrue(e["accueil"])
+                    self.assertIn("déjà utilisé", e["refus"])
+                    self.assertEqual(f.read_bytes(), avant)
+            e = j.agir({"type": "partie", "faire": "reprendre", "fichier": str(f)})
+            self.assertIsNone(e["refus"])
+            self.assertFalse(j.accueil)
+            self.assertEqual(j.c.graine, "parole")
+
 
 class Amenager(unittest.TestCase):
     def test_des_sieges_poses_a_quai_font_tenir_plus_longtemps(self):
@@ -331,10 +349,26 @@ class Page(unittest.TestCase):
         Thread(target=s.serve_forever, daemon=True).start()
         try:
             base = f"http://127.0.0.1:{s.server_address[1]}"
-            for chemin in ("/", "/jeu.js", "/atelier.js", "/carte.js", "/alentours.js", "/personnages.js", "/rendu.js"):
+            for chemin in ("/", "/jeu.js", "/atelier.js", "/carte.js", "/alentours.js", "/personnages.js", "/rendu.js", "/volume.js"):
                 self.assertEqual(urlopen(base + chemin).status, 200)
-            r = urlopen(Request(base + "/commande", json.dumps({"type": "temps", "n": 5}).encode(), {"Content-Type": "application/json"}))
-            self.assertEqual(json.loads(r.read())["minute"], 365)
+            def agir(**demande):
+                with urlopen(Request(base + "/commande", json.dumps(demande).encode(),
+                                     {"Content-Type": "application/json"})) as r:
+                    return json.load(r)
+            a = agir(type="controle_temps", faire="prendre", fenetre="a")
+            demande = {"type": "temps", "n": 5, "fenetre": "a", "ticket_temps": a["ticket_temps"]}
+            joue = agir(**demande)
+            self.assertEqual(joue["minute"], 365)
+            self.assertEqual(joue["avance"], {"demandees": 300, "jouees": 300, "restantes": 0})
+            repete = agir(**demande)
+            self.assertEqual(repete["instant"], joue["instant"])
+            self.assertEqual(repete["avance"], {"demandees": 300, "jouees": 0, "restantes": 300})
+            b = agir(type="controle_temps", faire="prendre", fenetre="b")
+            obsolete = agir(type="temps", secondes=1, fenetre="a", ticket_temps=joue["ticket_temps"])
+            self.assertEqual(obsolete["instant"], joue["instant"])
+            self.assertEqual(obsolete["avance"]["restantes"], 1)
+            reprise = agir(type="temps", secondes=1, fenetre="b", ticket_temps=b["ticket_temps"])
+            self.assertEqual(reprise["instant"], joue["instant"] + 1)
         finally:
             s.shutdown()
             s.server_close()
