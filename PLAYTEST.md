@@ -50,6 +50,8 @@ Une partie du chantier et de l’économie s’explore encore par les commandes 
 
 Dans une poursuite, le franchissement de 30 000 km peut encore provoquer la restitution du calcul spatial alors qu’un ordre d’approche est en cours. Le témoin reproduit ce cas sur la référence A. [Anomalie et correctif en qualification](https://github.com/ThomasValbret/Le-vaisseau/pull/137)
 
+Une reddition peut encore débiter la moitié de la caisse à la restitution d’un combat. Le scénario de carrière **Combat spatial** reproduit le débit à distance, 1 500 → 750 crédits, sans modification du stock. La prise ou la remise matérielle doit être raccordée avant de qualifier ce parcours. [Constat indépendant S1](https://github.com/ThomasValbret/Le-vaisseau/pull/7#issuecomment-8272473479) · [Reproduction et responsables](https://github.com/ThomasValbret/Le-vaisseau/pull/7#issuecomment-8272500128)
+
 Pour signaler une anomalie, indiquer `playtest-A-943d225c`, le client, le système, la graine, le jour et l’heure de bord, les étapes et le résultat observé. Joindre une copie de la sauvegarde si elle permet de reproduire le cas.
 
 ## Parcours vérifié sur l’archive A
