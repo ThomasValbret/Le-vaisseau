@@ -3,13 +3,14 @@ from copy import deepcopy
 import json
 import errno
 from itertools import product
+from math import hypot
 from os import environ
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from chantier import alentours as AL, horloge as H, registre_spatial as RS
+from chantier import alentours as AL, bord3d as B3, horloge as H, registre_spatial as RS
 from chantier.carriere import Carriere
 from chantier.vaisseau import Interdit
 from vaisseau.jeu import Jeu
@@ -174,6 +175,15 @@ class Continuations(unittest.TestCase):
             self.assertEqual(RS.projectiles(c)[id_salve]['instant'], H.instant(c))
 
     def test_poursuite_selon_la_vue_le_pas_et_la_reprise(self):
+        self.comparer_poursuite(('gaz', 'liquide'))
+
+    def test_poursuite_sous_faible_poussee(self):
+        self.comparer_poursuite(('gaz',))
+
+    def test_poursuite_sans_ergols(self):
+        self.comparer_poursuite(())
+
+    def comparer_poursuite(self, carburants):
         environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
         try:
             from PySide6.QtWidgets import QApplication
@@ -185,6 +195,11 @@ class Continuations(unittest.TestCase):
 
         app = QApplication.instance() or QApplication([])
         j, ident, id_salve = self.poursuite_au_seuil()
+        # À matériel identique, ne garder que les réserves du cas à éprouver.
+        for k in j.b.sim.vol.ergols:
+            if k not in carburants:
+                j.b.sim.vol.ergols[k] = 0.
+        B3._reprendre_ergols(j.c)
         instant = H.instant(j.c)
 
         def ouvrir(fenetre, fichier, tactique, pas_bord):
@@ -225,9 +240,18 @@ class Continuations(unittest.TestCase):
             self.assertGreater(distance, ECART)
             self.assertEqual(croisement(b.nous, cible.eux)[0] > 0, secondes == 12)
             vol = b.sim.vol
+            for carburant, kg in vol.ergols.items():
+                self.assertEqual(c.vie['reserves']['ergols'][carburant], kg / 1000)
+                if carburant not in carburants:
+                    self.assertEqual(kg, 0)
+            if not carburants:
+                self.assertEqual(hypot(*vol.acceleration), 0)
+            elif 'liquide' not in carburants:
+                self.assertGreater(hypot(*vol.acceleration), 0)
+                self.assertLess(hypot(*vol.acceleration), .005)
             return (distance, (*vol.position, *navire['p'], *salve['p']),
                     (*vol.vitesse, *navire['v'], *salve['v']),
-                    salve['etat']['reserve'], dict(vol.ergols))
+                    salve['etat']['reserve'], dict(vol.ergols), vol.attitude, vol.omega, vol.acceleration)
 
         references = {}
         with TemporaryDirectory() as dossier, patch(
@@ -253,20 +277,16 @@ class Continuations(unittest.TestCase):
                         avancer(fenetre, (9,) if groupe else (1,) * 9, pas_bord)
                         rapproche = relever(fenetre.jeu, 12)
                         self.assertLess(rapproche[0], franchi[0])
+                        self.assertLess(rapproche[3], franchi[3])
+                        for carburant in carburants:
+                            self.assertLess(rapproche[4][carburant], franchi[4][carburant])
                         parcours = (franchi, rapproche)
                         self.assertEqual(parcours, references.setdefault(pas_bord, parcours))
                     finally:
                         fenetre.close()
                         app.processEvents()
-        # La résolution interne du pilotage donne de petits écarts de trajectoire.
-        # Les ergols du bord sont comparés à pas égal, la réserve de la salve aux deux pas.
-        for fin, nominal in zip(references[.25], references[1.]):
-            self.assertAlmostEqual(fin[0], nominal[0], delta=.0001)
-            for position, temoin in zip(fin[1], nominal[1]):
-                self.assertAlmostEqual(position, temoin, delta=.1)
-            for vitesse, temoin in zip(fin[2], nominal[2]):
-                self.assertAlmostEqual(vitesse, temoin, delta=.02)
-            self.assertEqual(fin[3], nominal[3])
+        # Le pas du bord ne doit modifier ni la trajectoire ni le coût de la poursuite.
+        self.assertEqual(references[.25], references[1.])
 
     def test_sauvegarde_active_par_facade_et_reprise_sans_avance(self):
         j = self.ouvrir()
