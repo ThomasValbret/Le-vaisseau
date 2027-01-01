@@ -162,7 +162,10 @@ def nouveau(m, monde=None, *, avant_depart=False):
         F.ouvrir_entrepots(s)
         while m["mois"] < H.MOIS_DE_DEPART:
             faits = H.avancer(m)
-            _gouverner(s, m, Random(f"societe|{s['graine']}|{m['mois']}"), None, faits)
+            # Les chutes et les scrutins sont datés. L'influence de fond
+            # est déjà tirée au départ. Sans histoire des techniques, ne
+            # pas lui appliquer six mois d'une tendance supposée neutre.
+            _scrutins(s, m, Random(f"societe|{s['graine']}|{m['mois']}"), faits)
             AP.avancer(s, m)
             # Ces archives locales ont des dépositaires. Le bord ne les a
             # encore ni consultées au port ni reçues par radio.
@@ -532,6 +535,10 @@ def _gouverner(s, m, r, monde, nouveaux):
         e = elans.get(org(s, o).camp, 0)
         x["influence"] += (org(s, o).influence + 25 * e / (abs(e) + 100) - x["influence"]) * 0.03  # l'époque donne raison à certains
         x["franchise"] += (x["franchise"] < GENRES[org(s, o).genre].franchise) * 0.2
+    _scrutins(s, m, r, nouveaux)
+
+
+def _scrutins(s, m, r, nouveaux):
     chutes = {n["f"]: n["id"] for n in nouveaux if n["type"] == "chute"}
     for i, f in enumerate(H.LIEU):
         if f not in chutes and (m["mois"] + 11 * i) % 48:

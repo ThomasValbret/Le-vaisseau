@@ -178,6 +178,20 @@ class HistoireLocale(unittest.TestCase):
         self.assertIsNone(E.resoudre_contrat(s, m, ancien, True))
         self.assertEqual(c.credits, 1500)
 
+    def test_outils_en_etat_ou_ecole_fermee_sans_demande_artificielle(self):
+        m, s = R.origines("parole")
+        y = s["habitats"]["h267"]
+        del y["convention_ecole"]
+        avant = len(m["faits"])
+        etat = y["equipements"]["metiers"]
+        y["equipements"]["metiers"] = 100
+        AP._signer(s, m, y)
+        y["equipements"]["metiers"] = etat
+        y["pieces"]["ecole"] = 0
+        AP._signer(s, m, y)
+        self.assertNotIn("convention_ecole", y)
+        self.assertEqual(len(m["faits"]), avant)
+
     def test_hors_selection_puis_hors_actualite_sans_navire_anonyme(self):
         m, s = R.origines("x")
         besoin = O.demande_reemploi(s, m, "h247")
