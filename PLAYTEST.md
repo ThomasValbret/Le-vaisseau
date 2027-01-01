@@ -36,6 +36,8 @@ Le fichier par défaut est `partie.json` dans le dossier de lancement. Conserver
 
 Le champ de commande accepte notamment `aide`, `etat`, `postes`, `capitaine`, `besoins`, `repas`, `gravite`, `vie`, `journal`, `monde` et `depeches`. L’accueil propose aussi des situations préparées sur le même moteur. Le premier trajet de la carrière peut rester calme.
 
+Pour poursuivre cette campagne en Qt, sauvegarder, arrêter le serveur web puis ouvrir le même fichier avec `python3.12 -m vaisseau --client qt2d --partie partie.json` ou `python3.12 -m vaisseau --client qt3d --partie partie.json`. En Qt 2D, l’ouverture de l’Atelier 3D réutilise le contrôleur déjà ouvert. Dans le parcours continu, contrôler la date et la situation avant et après chaque changement de vue ou de client.
+
 ## Portée de cette version
 
 | Statut | Fonctionnalités |
@@ -53,6 +55,8 @@ Pour signaler une anomalie, indiquer `playtest-A-943d225c`, le client, le systè
 ## Parcours vérifié sur l’archive A
 
 L’archive GitHub a été téléchargée et ses 736 fichiers ont été comparés aux blobs du commit. Le parcours S0 a utilisé CPython 3.12.14 et Chromium 156.0.8078.79 sous Linux, depuis une extraction neuve. Accueil, prise de commandement, équipage, carte stellaire et départ ont été exercés dans le navigateur. Les demandes de temps et la décision d’arrivée ont emprunté le serveur local. La carrière est revenue à quai. Le fichier au format 10 a ensuite été repris par un nouveau processus serveur, à la même minute de bord, 930.
+
+La même sauvegarde web est aussi reprise dans un contrôle hors écran des fenêtres Qt 2D et Qt 3D raccordées au même `Jeu`. L’ouverture et la lecture de la vue conservent l’état de la carrière et son instant. Un pas d’une seconde fait avancer les deux fenêtres sur la même horloge. Les deux fenêtres conservent les mêmes objets de domaine pour la société et l’histoire du monde.
 
 ## Publier une livraison suivante depuis main
 
