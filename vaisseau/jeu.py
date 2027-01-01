@@ -406,8 +406,11 @@ class Jeu:
             if case not in vues:
                 self._ecrire("Plan installé connu ; état actuel non observé. Faites inspecter cet emplacement.")
                 return
-        if ligne.strip().lower() == "journal":
-            self.console = [r["texte"] for r in CAM.journal_recu(self.c)[-CONSOLE:]]
+        if mots == ["journal"]:
+            self.console = I.journal_recus(self.c, limite=CONSOLE)
+            return
+        if mots[:1] == ["evenements"]:
+            self.console = ["\n".join(I.evenements_recus(self.c, " ".join(mots[1:])))]
             return
         if mots == ["connaissances"]:
             self.console = TEM.exposer_connaissances(self.c)
@@ -436,7 +439,7 @@ class Jeu:
                 self.console = [f"Nouveau rapport demandé à {n} par {moyen}. L'entretien reste à tenir."]
                 return
             if len(mots) == 1:
-                self.console = ["archives journal [page] — notices reçues",
+                self.console = ["archives journal [page] — notices et versions d'événements reçues",
                                 "archives SERVICE [version] — rapports reçus",
                                 "archives medical [N] — vos rapports médicaux reçus",
                                 "archives depeches [N] — actes et recoupements reçus",
@@ -455,7 +458,9 @@ class Jeu:
             if len(mots) > 3 or mots[1] not in ("journal", "medical", *TEM.DOCUMENTS_PRIVES, *CAM.SERVICES_RAPPORTS):
                 raise Interdit("Tapez archives pour les formes de consultation.")
             try:
-                self.console = TEM.archives(self.c, mots[1], int(mots[2]) if len(mots) == 3 else None)
+                numero = int(mots[2]) if len(mots) == 3 else None
+                self.console = (I.journal_recus(self.c, page=1 if numero is None else numero)
+                                if mots[1] == "journal" else TEM.archives(self.c, mots[1], numero))
             except ValueError as e:
                 raise Interdit(str(e)) from None
             return
@@ -893,7 +898,7 @@ class Jeu:
              "rapports_bord": {s: CAM.rapport_bord(c, s) for s in CAM.SERVICES_RAPPORTS},
              "archives_categories": TEM.CATEGORIES, "archives": self._archives_vue,
              "reperes_commandement": TEM.reperes_commandement(c) if self.commandement_disponible else [],
-             "journal": [f"{r['source']} · {r['date']:.0f} s : {r['texte']}" for r in CAM.journal_recu(c)[-40:]], "choix": espace.choix()}
+             "journal": I.journal_recus(c, limite=40), "choix": espace.choix()}
         if m:
             r["mission"] = {"titre": m["contenu"]["titre"], "de": m["contenu"]["de"], "vers": m["contenu"]["vers"], "jours": m["jours"], "duree": m["duree"], "ordre": m["contenu"].get("ordre", ""),
                             "vol": dire_vol(m["plan"]), "phase": DT.dire_vol(c) or _phase(m["plan"], (m["jours"] + (q["minute"] / 1440 if voyage else 0)) / max(1, m["duree"])),
@@ -972,7 +977,7 @@ class Jeu:
         signales = MB.repos_signales(c) if self.commandement_disponible else {}
         repos = [n for n, jours in signales.items() if jours and n in c.equipage]
         return {"lieu": c.lieu, "jour": c.jour, "credits": c.credits, "actes": c.acte, "grade": c.grade["nom"],
-                "equipage": len(c.vie["quarts"]["gens"]), "repos": repos, "journal": [r["texte"] for r in CAM.journal_recu(c)[-8:]]}
+                "equipage": len(c.vie["quarts"]["gens"]), "repos": repos, "journal": I.journal_recus(c, limite=8)}
 
     def _objets(self, plan, vu):
         """Piles vues ou comptées, distinctes de la vérité des stocks."""
