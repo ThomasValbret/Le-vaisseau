@@ -76,6 +76,22 @@ class Elan(unittest.TestCase):
             b._seconde()
         self.assertEqual((b.nous.vx, b.nous.vy), vitesse)
 
+    def test_poussee_nulle_ou_faible_suit_la_capacite_reelle(self):
+        fiche = {"vaisseau": {"tuiles": [{"type": "moteur", "etat": 1000},
+                                       {"type": "pilotage", "etat": 1000}]}}
+        self.assertGreater(E.armes_du_bord(fiche)["acc"], 0)
+        for disponible in (0., .005):
+            with self.subTest(disponible=disponible):
+                bord = E.armes_du_bord({**fiche, "acceleration": disponible})
+                self.assertEqual(bord["acc"], disponible)
+                b = calme(bataille(bord=bord))
+                b.forcer("manoeuvre", {"mode": "cap", "angle": 90, "poussee": 100})
+                vx, vy = b.nous.vx, b.nous.vy
+                elan = b.moteur / 1000 * (b.p.modules["reacteur"] / E.ECHELLE)
+                b._seconde()
+                self.assertAlmostEqual(b.nous.vx, vx)
+                self.assertAlmostEqual(b.nous.vy - vy, elan)
+
 
     def test_les_corps_bornent_la_manoeuvre(self):
         fort = {**BORD, "acc": 5}
