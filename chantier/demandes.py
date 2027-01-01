@@ -87,7 +87,7 @@ def _type(c, e, besoins, deja, onu, garant):
 
 def besoins_du_monde(c, sauf=()):
     """Ce que ce port demande aujourd'hui, le plus pesant d'abord :
-    [{type, client, vers, niveau, raison, fait, jour_limite, evenement, besoin, camp, habitat, sujet}]. sauf : évènements déjà proposés."""
+    sauf : évènements déjà proposés. Chaque demande transporte la référence de son occurrence."""
     ports, s = [l for l in A.ouverts(c) if l != c.lieu], c.societe
     if c.mission or not ports:
         return []
@@ -107,7 +107,7 @@ def besoins_du_monde(c, sauf=()):
             besoin, type_ = quoi
             # Une petite affaire ne demande pas un croiseur ; l'ONU n'envoie personne au-dessus de son grade.
             niveau = max(T.TYPES[type_]["grade"], min(T.niveau(c, e["id"], onu), round(poids / 20)))
-            r.append({"type": type_, "client": o, "vers": vers, "niveau": min(T.NIVEAU_MAX, niveau), "raison": e["texte"].rstrip(".") + ".", "fait": e["fait"], "jour_limite": jour, "evenement": e["id"], "besoin": besoin, "camp": camp, "habitat": e["habitat"], "sujet": J.SUJET[e["type"]]})
+            r.append({"type": type_, "client": o, "vers": vers, "niveau": min(T.NIVEAU_MAX, niveau), "raison": e["texte"].rstrip(".") + ".", "fait": e["fait"], "jour_limite": jour, "evenement": e["id"], "occurrence": e["occurrence"], "besoin": besoin, "camp": camp, "habitat": e["habitat"], "sujet": J.SUJET[e["type"]]})
             clients.append(o)
             sujets.append(J.SUJET[e["type"]])
             break
@@ -118,11 +118,11 @@ def issue_mission(c, m, reussie):
     """Le monde apprend ce qui a été fait. Rend une phrase pour le journal, ou None si l'affaire s'est réglée sans vous."""
     if "besoin" not in m or "raison" not in m:
         return None
-    phrase = E.resoudre(c.societe, c.monde, m["evenement"], m["besoin"], reussie, camp=m["camp"])
-    if phrase:
-        c.societe["enjeux"]["attendues"].pop(m["evenement"], None)
-        if reussie:
-            B.fait(c.societe, c.monde, "reponse", m["vers"], f"La Parole est venue : {J.suite(m['raison'])}", du_bord=True)
+    phrase = E.resoudre_contrat(c.societe, c.monde, m, reussie)
+    if phrase and reussie:
+        rep = B.fait(c.societe, c.monde, "reponse", m["vers"], f"La Parole est venue : {J.suite(m['raison'])}",
+                     du_bord=True, occurrence=m["occurrence"])
+        E.rattacher_fait_d_effet(c.societe, m["occurrence"], rep["id"])
     return phrase
 
 

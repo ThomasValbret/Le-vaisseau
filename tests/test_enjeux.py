@@ -30,7 +30,9 @@ class Enjeux(unittest.TestCase):
         self.assertEqual([x["force"] for x in liste], sorted((x["force"] for x in liste), reverse=True))
         ids = {e["id"] for e in E.en_cours(self.s, self.m)}
         self.assertTrue(all(x["pire"]["id"] in ids for x in liste))
-        self.assertLessEqual(set(self.s["enjeux"]["attendues"]) - ids, set())
+        for suivi in self.s["enjeux"]["attendues"].values():
+            lecture = E.lire_occurrence(self.s, self.m, suivi["occurrence"])
+            self.assertEqual((lecture["etat"], lecture["limite"]), ("active", suivi["limite"]))
 
     def test_un_sujet_nourri_monte_puis_s_oublie(self):
         c = Carriere(7)
@@ -74,7 +76,8 @@ class Enjeux(unittest.TestCase):
             q = next(iter(s["stocks"]["Mars"]))
             s["stocks"]["Mars"][q] = 10
             e = next(e for e in E.en_cours(s, c.monde, "Mars") if e["type"] == "penurie" and e["ressource"] == q)
-            DE.issue_mission(c, {"raison": e["texte"], "evenement": e["id"], "besoin": "livrer", "camp": "pour", "vers": "Mars"}, reussie)
+            DE.issue_mission(c, {"raison": e["texte"], "evenement": e["id"], "occurrence": e["occurrence"],
+                                 "besoin": "livrer", "camp": "pour", "vers": "Mars"}, reussie)
             self.assertEqual(s["stocks"]["Mars"][q] > 10, reussie)
             self.assertEqual(e["id"] in [x["id"] for x in E.en_cours(s, c.monde)], not reussie)
 

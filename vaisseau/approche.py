@@ -59,16 +59,24 @@ def voix(d):
 
 
 class Pourparlers:
-    def __init__(self, d, force=0, graine="exercice", otages=False):
+    def __init__(self, d, force=0, graine="exercice", otages=False, *, reprise=None):
         """Trois échanges au plus. fin : « rendue », « canots » (les civils sortent) ou « rompus »."""
         self.d, self.force, self.graine, self.otages = d, force, graine, otages
         self.gens = voix(d)
         self.capitaine = capitaine(d)["nom"]
+        self.caractere = list(CARACTERES)[self._de("caractere") % len(CARACTERES)]
+        self.depart = 950 + 200 * force
+        self.fin = None
+        if reprise is not None:
+            self.porte_parole, point = reprise
+            self.refus, self.compris = point["refus"], point["compris"]
+            self.dits = list(point["dits"])
+            self.tours, self.journal = len(self.dits), [tuple(ligne) for ligne in point["journal"]]
+            return
         poste = d.get("postes", {}).get("negociateur")
         self.porte_parole = poste if poste in self.gens else max(sorted(self.gens), key=lambda n: parole(self.gens[n]))
-        self.caractere = list(CARACTERES)[self._de("caractere") % len(CARACTERES)]
-        self.refus = self.depart = 950 + 200 * force
-        self.tours, self.fin, self.journal, self.dits = 0, None, [], []
+        self.refus = self.depart
+        self.tours, self.journal, self.dits = 0, [], []
         self._noter("Leur chef répond. Il écoute, pour l'instant.")
         self._ecouter()
 
