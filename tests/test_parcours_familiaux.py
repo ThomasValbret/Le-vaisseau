@@ -148,6 +148,23 @@ class ParcoursFamiliaux(unittest.TestCase):
         self.assertEqual(TEM.vue_connaissances(c), [])
         self.assertEqual(TEM.rapports_recus(c, "medical"), [])
 
+    def test_neuf_minutes_ne_changent_pas_de_soignant_a_la_reprise(self):
+        self.naissance()
+        self.visite("Awa", 9, medical=True)
+        self.c = c = reprendre(self.c)
+        self.e = F.enfants(c)[self.nom]
+        med = IDS.personne(c, "Awa")
+        # Même adresse de service, deux personnes distinctes.
+        c.equipage["Awa"], c.equipage["Lin"] = c.equipage["Lin"], c.equipage["Awa"]
+        c.equipage["Awa"]["specialite"] = "medecine"
+        c.vie["quarts"]["minute"] += 9
+        self.visite("Awa", medical=True)
+        self.assertFalse(PF.parcours(c, IDS.personne(c, "Awa")))
+        c.vie["quarts"]["minute"] += 1
+        self.visite("Lin", medical=True)
+        acte, = PF.parcours(c, med)
+        self.assertEqual(acte["participants"]["soignant"], med)
+
     def test_continuite_du_relais_seulement_entre_volontaires_aptes(self):
         c = self.c
         self.naissance()

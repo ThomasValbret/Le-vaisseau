@@ -3,7 +3,7 @@ Le registre familles possède leurs positions ; le Plan3D est la projection
 physique utilisée pour les passages, l'air, les appuis et les masses.
 Aucun enfant n'entre dans les tâches, ordres professionnels ou postes.
 """
-from . import familles as F, sante as SA, parcours_familiaux as PF
+from . import familles as F, identifiants as IDS, sante as SA, parcours_familiaux as PF
 from .histoire import tirage
 from .spatial3d import G,norme
 
@@ -125,14 +125,21 @@ def occuper_aidant(c,plan,nom,g,quand):
         if not medical:F.prendre_temps(c,nom,plan.dt/60)
         return bool(g.get("chemin"))
     if medical:
-        g["fait"]="examine "+n
-        visites=e.setdefault("visites_en_cours",{})
-        visites[nom]=visites.get(nom,0)+plan.dt
-        if visites[nom]>=10:
+        # Une adresse réattribuée ne certifie pas les minutes d'un autre médecin.
+        # Les anciennes entrées nominatives restent conservées sans être créditées.
+        soignant = IDS.personne(c, nom)
+        if not soignant:
+            return False
+        g["fait"] = "examine " + n
+        visites = e.setdefault("visites_en_cours", {})
+        cle = "soignant:" + soignant
+        visites[cle] = visites.get(cle, 0) + plan.dt
+        if visites[cle] >= 10:
             MB.premiers_secours(c,n,c.equipage[nom]["competence"])
             INF.examiner(c,nom,n)
             PF._accompagner(c, e, nom, "examen")
-            e["minute_visite"]=SA.corps(c,n)["minute"];visites[nom]=0
+            e["minute_visite"] = SA.corps(c, n)["minute"]
+            visites.pop(cle)
         return True
     F.prendre_temps(c,nom,plan.dt/60)
     s=_soins_du_jour(c,e);s[nom]=s.get(nom,0)+plan.dt
