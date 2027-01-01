@@ -147,11 +147,19 @@ def conclure_assaut(choix, fin, civils):
 
 
 def conclure_scene(choix, sort, gagne, personne=False):
-    """La paie se décide à la lecture : ici, seulement la réputation. Une dépêche changée ne se voit pas."""
+    """L'interception seule ne renseigne ni le client ni le bord sur le contenu du coffre."""
     effets = {k: v for k, v in choix["effets"].items() if k not in ("choc", "eclat", "manque", "contact")}
-    effets["contact"] = {"intacte": 4, "volee": -4, "detruite": -4}.get(sort, 0)
+    if choix.get("combat") == "abordage":
+        suite = (SUITES_PERSONNE if personne else SUITES)[sort]
+        effets["contact"] = {"intacte": 4, "volee": -4, "detruite": -4}.get(sort, 0)
+    else:
+        # La lecture du pli aura ses propres conséquences. Même un contact à zéro
+        # créerait une relation et le service prévu peut suffire à donner un éclat.
+        suite = ""
+        if not gagne:
+            effets.pop("service", None)
     if sort == "intacte" and gagne:
         effets.update(eclat=True, service=max(5, effets.get("service", 0)))
-    choix.update(effets=effets, suite=(SUITES_PERSONNE if personne else SUITES)[sort])
+    choix.update(effets=effets, suite=suite)
     for cle in ("exige", "poste", "combat"):
         choix.pop(cle, None)

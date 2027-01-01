@@ -1,15 +1,18 @@
 """Restitution d'une reddition sans opération de prise, avant et après sauvegarde."""
+import json
 import math
+from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from chantier import fautes, horloge, registre_spatial
+from chantier import fautes, horloge, registre_spatial, travaux
+from chantier.carriere import Carriere
 from chantier.vaisseau import Interdit
-from vaisseau import campagne
+from vaisseau import campagne, objectifs
 from vaisseau.jeu import Jeu
 
-from . import test_abordage, test_continuations_spatiales
+from . import test_abordage, test_continuations_spatiales, test_plis
 
 
 class Reddition(unittest.TestCase):
@@ -66,3 +69,63 @@ class Reddition(unittest.TestCase):
         with self.assertRaises(Interdit):
             campagne.appliquer_abordage(c, a)
         self.assertEqual(c.exporter(), avant)
+
+    def test_interception_sans_inspection_ni_avis_au_client(self):
+        recits = {}
+        for sort in ("intacte", "changee", "lue", "volee", "detruite"):
+            for gagne in (False, True):
+                with self.subTest(sort=sort, gagne=gagne):
+                    choix = {"combat": "interception", "effets": {"contact": 6, "service": 9, "eclat": True}}
+                    objectifs.conclure_scene(choix, sort, gagne)
+                    self.assertNotIn("contact", choix["effets"])
+                    self.assertNotIn(choix["suite"], objectifs.SUITES.values())
+                    self.assertEqual(choix["suite"], recits.setdefault(gagne, choix["suite"]))
+                    if not gagne:
+                        self.assertNotIn("service", choix["effets"])
+                        self.assertNotIn("eclat", choix["effets"])
+                    elif sort == "intacte":
+                        self.assertTrue(choix["effets"]["eclat"])
+
+    def test_le_tir_precedant_la_reddition_garde_sa_consequence(self):
+        opposant = test_plis.opposant(test_plis.porteur())
+        c = test_plis.depart([opposant])
+        client = c.mission["contenu"]["client"]
+        ordres = iter(("missiles 1", "fin", "rendre"))
+        campagne.tour(c, "1", lambda *_: next(ordres), lambda _: None)
+        self.assertLess(travaux.contact(c, opposant["qui"]), 0)
+        self.assertNotIn(client, c.contacts)
+        self.assertEqual(c.mission["depeche"], "intacte")
+
+    def test_la_lecture_apres_reprise_engage_le_client(self):
+        porteur = test_plis.porteur()
+        for substitution in (False, True):
+            with self.subTest(substitution=substitution):
+                genes = [test_plis.opposant(porteur)]
+                if substitution:
+                    genes.insert(0, test_plis.opposant(porteur, moyens=["substitution"]))
+                c = test_plis.depart(genes)
+                if substitution:
+                    test_plis.choisir(c, "La laisser faire")
+                    self.assertEqual(c.mission["depeche"], "changee")
+                contenu = c.mission["contenu"]
+                pli, client = contenu["pli"], contenu["client"]
+                acte = deepcopy(c.societe["depeches"][pli])
+                contacts, service = dict(c.contacts), c.service
+                self.assertEqual(c.etape()["choix"][0]["combat"], "interception")
+                campagne.tour(c, "1", lambda *_: "rendre", lambda _: None)
+                reprise = Carriere.importer(json.loads(json.dumps(c.exporter())))
+                for bord in (c, reprise):
+                    self.assertEqual(bord.mission["contenu"]["pli"], pli)
+                    self.assertEqual(bord.societe["depeches"][pli], acte)
+                    self.assertEqual(bord.mission["depeche"], "changee" if substitution else "intacte")
+                    self.assertEqual(bord.contacts, contacts)
+                    self.assertEqual(bord.service, service)
+                    self.assertFalse(bord.mission.get("eclat"))
+                test_plis.choisir(reprise, "Entrer")
+                test_plis.choisir(reprise, "Lire l'acte tel")
+                self.assertNotIn(pli, reprise.societe["depeches"])
+                variation = travaux.contact(reprise, client) - contacts.get(client, 0)
+                if substitution:
+                    self.assertLess(variation, 0)
+                else:
+                    self.assertGreater(variation, 0)

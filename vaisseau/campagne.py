@@ -465,12 +465,15 @@ def scene(c, choix, lire, ecrire):
         # Ni la défaite ni la reddition n'attestent le passage entre les coques.
         c.mission.setdefault("depeche", "intacte")
         gagne = combat.fin not in ("perdu", "reddition")
+        # Le choix initial de résister ne suffit pas à imputer une attaque.
+        if not gagne and not combat.tirs:
+            choix["effets"].pop("hostile", None)
     else:
         ecrire(f"{choix['texte']}. Des automates s'amarrent{qui}.")
         gagne = _livrer_abordage(c, but, force, lire, ecrire).fin in ("repousse", "retrait")
     conclure_scene(choix, c.mission["depeche"], gagne, _protege(c))
     if "client" not in c.mission["contenu"]:
-        choix["effets"].pop("contact")
+        choix["effets"].pop("contact", None)
 
 
 def objectif(c, ligne):
