@@ -1,7 +1,7 @@
 """Les politiques appartiennent au commandant et aux pupitres réels."""
 from copy import deepcopy
 import unittest
-from unittest.mock import patch
+from unittest.mock import PropertyMock, patch
 
 from chantier import decisions_pupitres as DP, horloge as H
 from chantier.carriere import Carriere
@@ -50,20 +50,32 @@ class DecisionsPupitres(unittest.TestCase):
 
     def test_proposition_ne_vaut_pas_liaison_ou_presence(self):
         j,b=self.partie();c=j.c
-        p={'id':999,'pupitre':'tir','qui':'opérateur précédent','ordre':{'monture':0,'emploi':'attaque'},'t':H.instant(c)}
-        b.propositions.append(p)
-        with patch.object(b,'vide',return_value=False),patch.object(b,'_qui',return_value='nouvel opérateur'):
-            with self.assertRaises(OrdreInvalide): b.valider(999)
-        self.assertIn(p,b.propositions)
-        self.assertEqual(b.montures[0]['emploi'],'cesse')
-        with patch.object(b,'vide',return_value=False),patch.object(b,'_qui',return_value=p['qui']),patch.object(b,'_liaison_commandement',side_effect=OrdreInvalide('isolé')):
-            with self.assertRaises(OrdreInvalide): b.valider(999)
-            with self.assertRaises(OrdreInvalide): b.refuser(999)
-        self.assertIn(p,b.propositions)
-        with patch.object(b,'vide',return_value=False),patch.object(b,'_qui',return_value=p['qui']),patch.object(b,'_liaison_commandement'):
-            b.valider(999)
+        auteur, releve = list(c.equipage)[:2]
+        ordre = {'monture': 0, 'emploi': 'attaque'}
+        p = {'id': 999, 'pupitre': 'tir', 'qui': auteur, 'ordre': ordre, 't': H.instant(c)}
+        with patch.object(type(b), 'postes', new_callable=PropertyMock, return_value={'tir': auteur}) as postes:
+            p['references'] = b._references_proposition('tir', ordre)
+            self.assertIsNotNone(p['references'])
+            b.propositions.append(p)
+            with patch.object(b, 'vide', return_value=True):
+                with self.assertRaises(OrdreInvalide):
+                    b.valider(999)
+            with patch.object(b, 'vide', return_value=False), patch.object(b, '_qui', return_value=auteur):
+                postes.return_value = {'tir': releve}
+                with self.assertRaises(OrdreInvalide):
+                    b.valider(999)
+                postes.return_value = {'tir': auteur}
+                with patch.object(b, '_liaison_commandement', side_effect=OrdreInvalide('isolé')):
+                    with self.assertRaises(OrdreInvalide):
+                        b.valider(999)
+                    with self.assertRaises(OrdreInvalide):
+                        b.refuser(999)
+                self.assertIn(p, b.propositions)
+                self.assertEqual(b.montures[0]['emploi'], 'cesse')
+                with patch.object(b, '_liaison_commandement'):
+                    b.valider(999)
         self.assertNotIn(p,b.propositions)
-        self.assertEqual(b.montures[0]['emploi'],'attaque')
+        self.assertEqual(b.montures[0]['emploi'], 'attaque')
 
     def test_migration_active_sans_fournisseur_conserve_les_dates(self):
         j,b=self.partie();c=j.c
@@ -73,3 +85,32 @@ class DecisionsPupitres(unittest.TestCase):
         self.assertEqual(r.b.modes['tir'],'capitaine')
         self.assertEqual(r.b.force['tir'],H.instant(r.c)+40)
         self.assertIs(r.b.force,r.c.vie[DP.CLE]['force'])
+
+    def test_un_echo_reutilise_ne_redirige_pas_la_proposition(self):
+        j, b = self.partie()
+        auteur = next(iter(j.c.equipage))
+        cible = b.vise
+        ordre = {"viser": cible.id}
+        with patch.object(type(b), "postes", new_callable=PropertyMock, return_value={"tir": auteur}):
+            references = b._references_proposition("tir", ordre)
+            self.assertIsNotNone(references)
+            b.propositions.append({"id": 999, "pupitre": "tir", "qui": auteur, "ordre": ordre,
+                                  "t": H.instant(j.c), "references": references})
+            b.ancrage.acteurs[cible] = "autre-coque"
+            with patch.object(b, "vide", return_value=False), patch.object(b, "_appliquer") as appliquer:
+                with self.assertRaisesRegex(OrdreInvalide, "ne correspondent plus"):
+                    b.valider(999)
+                appliquer.assert_not_called()
+
+    def test_une_releve_n_herite_pas_de_la_delegation(self):
+        j, b = self.partie()
+        a, releve = list(j.c.equipage)[:2]
+        j.c.postes.update(armes=a, defense=releve)
+        with patch.object(type(b), "postes", new_callable=PropertyMock, return_value={"tir": a}) as postes:
+            with patch.object(b, "_liaison_commandement"):
+                b.confier("tir", "officier")
+            self.assertEqual(b.modes["tir"], "officier")
+            postes.return_value = {"tir": releve}
+            b._reprendre_decisions_pupitres()
+            self.assertEqual(b.modes["tir"], "valider")
+            self.assertNotIn("tir", j.c.vie[DP.CLE]["delegues"])

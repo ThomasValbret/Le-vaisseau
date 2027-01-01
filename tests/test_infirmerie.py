@@ -205,8 +205,15 @@ class Voir(unittest.TestCase):
         j.agir({"type": "ligne", "ligne": "partir"})
         for nom in [*j.c.equipage, j.c.capitaine["nom"]]:
             SA.declarer_deces(j.c, nom, "essai")
-        self.assertEqual(j.agir({"type": "temps", "n": 10})["gens"], [])
-        self.assertIn("en vie", j.agir({"type": "temps", "n": 10})["refus"])
+        instant = j.etat()["instant"]
+        etat = j.agir({"type": "temps", "n": 10})
+        self.assertEqual(etat["gens"], [])
+        self.assertFalse(etat["commandement_disponible"])
+        self.assertIsNone(etat["refus"])
+        self.assertEqual(etat["instant"], instant + 600)
+        refus = j.agir({"type": "ligne", "ligne": "branlebas sonner"})
+        self.assertIn("indisponible", refus["refus"])
+        self.assertEqual(refus["instant"], etat["instant"])
 
 
 class Flaner(unittest.TestCase):

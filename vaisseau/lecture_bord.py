@@ -23,6 +23,8 @@ def rapport_texte(rapport):
     texte = rapport.get("rapport") or "Aucun compte rendu reçu."
     if rapport.get("source") and rapport.get("date") is not None:
         texte += f"\nSource : {rapport['source']} · reçu à {rapport['date']:.0f} s"
+    if rapport.get("statut"):
+        texte += f" · {rapport['statut']}"
     return texte
 
 

@@ -4,7 +4,7 @@ let ouvert = false, enMain = null, couche = false, choisie = null, rayon = "comp
 const dessin = (faire, plus = {}) => demander({type: "atelier", faire, ...plus});
 const RAYONS = {composant: "Machines", arme: "Armes", defense: "Défenses", detecteur: "Détecteurs", furtivite: "Furtivité"};
 const REGLES = {arriere: "à l'arrière", bord: "contre le vide", axe: "au milieu", partout: "n'importe où"};
-function basculerAtelier(oui) { ouvert = oui; enMain = choisie = null; vitesse = 0; dessin(oui ? "montrer" : "fermer"); }
+function basculerAtelier(oui) { ouvert = oui; enMain = choisie = null; dessin(oui ? "montrer" : "fermer"); }
 function afficherAtelier() {
   const a = etat.atelier, p = a.plan;
   $("titre").textContent = "Atelier des drones"; $("heure").textContent = `Hangars : ${a.places} places`; $("resume").textContent = `${etat.credits.toLocaleString("fr")} crédits`;

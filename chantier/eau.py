@@ -47,8 +47,13 @@ def debit(c):
     return total * (1 - c.vie["retards"].get("eau", 0) / 200)
 
 
+def _surplus_grossesse(c):
+    from . import familles as FAM
+    return BOIRE*sum(FAM.besoins_grossesse(c,n).get("eau",0.) for n in FAM.lire(c).get("grossesses",{}))
+
+
 def demande(c):
-    return CONSIGNES[etat(c)["consigne"]] * c.personnes()
+    return CONSIGNES[etat(c)["consigne"]] * c.personnes()+_surplus_grossesse(c)
 
 
 def perte(c):
@@ -77,28 +82,52 @@ def journee(c):
     from . import sante as SA
     e, n = etat(c, True), c.personnes()
     place = capacite(c)
+    sim=getattr(c,"bord3d",None)
+    if sim is not None:
+        # Le condensat est de l’eau usée, jamais de l’eau potable gratuite.
+        recu=min(sim.condensat,max(0.,place-e["propre"]-e["usee"]))
+        e["usee"]+=recu;sim.condensat-=recu
     fuite = min(e["propre"], CD.FUITE_EAU * len(CD.percees(c.vaisseau)))
     e["propre"] = min(e["propre"], place) - fuite
-    voulu, soif = demande(c), BOIRE * n
+    potable_avant,usee_avant=e["propre"],e["usee"]
+    voulu, soif = demande(c), BOIRE * n + _surplus_grossesse(c)
     pris = min(e["propre"], voulu)
     e["bu"] = min(1.0, pris / soif) if soif else 1.0
     e["confort"] = max(0.0, pris - soif) / max(1e-9, voulu - soif) if n else 1.0
     if CD.coupes(c.vaisseau) and any(k == "sanitaires" for _, k in CD.coupes(c.vaisseau)):
         e["confort"] = min(e["confort"], 0.3)
     e["propre"] -= pris
-    e["usee"] += pris
+    latent=0.
+    if sim is not None:
+        from . import calibration_sante as CAL
+        # Part latente de l’eau déjà consommée : transfert, pas double débit.
+        plafond=(CAL.EAU_LATENTE_JOUR-CAL.EAU_METABOLIQUE_JOUR)*n
+        latent=min(pris,max(0.,plafond-sim.eau_latente))
+        sim.eau_latente+=latent
+    e["usee"] += pris-latent
     traite = min(e["usee"], debit(c))
     e["usee"] -= traite
     e["propre"] = min(place, e["propre"] + RENDEMENT * traite)
     e["usee"] = min(e["usee"], max(0.0, place - e["propre"]))   # les mêmes cuves gardent les deux
-    for nom in list((c.vie.get("sante") or {}).get("gens") or {}):
-        SA.abreuver(c, nom, e["bu"])
+    if SA.presente(c):
+        from . import hygiene as HY
+        HY.eau_journee(c,e,potable_avant,pris,traite,e["propre"],usee_avant)
+    for nom, corps in list(((c.vie.get("sante") or {}).get("gens") or {}).items()):
+        if not corps.get("hors_bord") and not corps.get("decede"):
+            SA.abreuver(c, nom, e["bu"])
 
 
 def a_quai(c):
     """Le port remplit les cuves et reprend l'eau usée."""
     if actif(c):
         etat(c, True).update(propre=capacite(c), usee=0.0, bu=1.0, confort=1.0)
+        if "hygiene" in c.vie:
+            c.vie["hygiene"].pop("eau",None)
+        from . import allegeance as A, detours as DT, familles as FAM, sante as SA
+        lieu = DT.port_amarrage(c)
+        dependants = FAM.presents(c) if lieu in C.LIEUX and not A.refuse(c, lieu) else ()
+        for nom in (c.capitaine["nom"], *c.equipage, *dependants):
+            SA.abreuver(c, nom, 1.0)
 
 
 def tonnes(c):

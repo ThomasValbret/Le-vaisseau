@@ -6,5 +6,7 @@ CLIENTS = {
 }
 
 def catalogue():
-    return "Une carrière, trois clients du même dépôt :\n" + "\n".join(
-        f"  {k:5} {v['nom']:14} {v['controleur']}" for k,v in CLIENTS.items()) + "\nLes options --combat, --abordage, --assaut, --plan et Partie3D sont des bancs hors carrière."
+    lancement = "\n".join(f"  {k:5} {v['nom']:14} {v['controleur']}" for k, v in CLIENTS.items())
+    return ("Une carrière et trois clients graphiques :\n" + lancement
+            + "\nTerminal : python -m chantier [FICHIER] · Jeu"
+            + "\nLes options --combat, --abordage, --assaut, --plan et Partie3D sont des bancs hors carrière.")
