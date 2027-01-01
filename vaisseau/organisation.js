@@ -22,9 +22,15 @@ const Organisation = (() => {
   }
   const action = (texte, fn, options = {}) => bouton(texte, fn, {className:"fort", ...options});
   const nomTache = x => x.medecin ? "Examen médical" : etat.taches[x.tache] || x.tache;
+  function observation(x) {
+    const g = personne(x.nom);
+    return !g || g.vu ? "Activité non confirmée" : "En vue · " + g.fait;
+  }
   function inscrits(x) {
+    const date = "J" + (1 + Math.floor(x.date / 86400)) + " à " + hh(Math.floor(x.date / 60));
     const ligne = el("div", {className:"inscrit"}, el("div", {}, el("b", {textContent:x.nom}),
-      " · " + nomTache(x), el("small", {textContent:plage(x) + " · " + x.etat + " · " + x.canal})));
+      " · " + nomTache(x), el("small", {textContent:plage(x) + " · " + x.etat + " · " + x.canal + " · " + date}),
+      x.en_plage && el("small", {textContent:observation(x)})));
     if (x.etat === "Reçu") ligne.append(bouton("Retirer", () => homme("retirer_creneau", x.nom, {id:x.id}),
       {"aria-label":"Retirer " + x.nom + " · " + nomTache(x) + " · " + hh(x.minute)}));
     return ligne;
@@ -35,9 +41,18 @@ const Organisation = (() => {
     if (!o) return [];
     const liste = o.planning.filter(x => x.nom === g.nom);
     const h = o.heures[g.nom], depart = o.roulement[g.quart] ?? ({veille:1080, midi:720})[g.quart];
-    const repos = depart == null ? "Horaire de base non confirmé" :
+    const repos = depart == null ? "Lever non confirmé" :
       "Lever " + hh(depart) + " · service " + hh(depart + 30) + " – " + hh(depart + 60 + h * 60) + " avec pause";
-    return [titre("Heures de service"), el("p", {textContent:h + " h au rôle · " + repos}),
+    // La journée civile inclut la fin du quart de nuit commencé la veille.
+    const minutes = liste.reduce((s,x) => {
+      if (x.etat !== "Reçu") return s;
+      if (x.jour == null) return s + x.duree;
+      const debut = (x.jour - etat.jour) * 1440 + x.minute;
+      return s + Math.max(0, Math.min(debut + x.duree, 1440) - Math.max(0, debut));
+    }, 0);
+    return [titre("Heures de service"), el("p", {textContent:"Horaire de base · " + h + " h · " + repos}),
+      minutes > 0 && el("p", {className:minutes > h * 60 ? "mal" : "doux", textContent:
+        "Créneaux confirmés aujourd’hui · " + heure(minutes) + (minutes > h * 60 ? " · au-delà de l’horaire de base" : "")}),
       ...liste.map(x => el("p", {textContent:(x.jour == null ? "Chaque jour" : "J" + x.jour) +
         " · " + plage(x) + " · " + nomTache(x) + " · " + x.etat})),
       bouton("Modifier dans Travail et corvées", () => ouvrirOnglet("travail"))];
@@ -88,7 +103,7 @@ const Organisation = (() => {
     const offres = Object.entries(etat.taches).filter(([k]) => sante ? suivi.includes(k) : !suivi.includes(k));
     if (sante && etat.taches.visites) offres.push(["examen", "Examen médical individuel"]);
     const quoi = select("Activité à programmer", offres, sante ? "exercice" : "menage");
-    const debut = el("input", {type:"time", value:heureChamp(etat.minute + 15), required:true});
+    const debut = el("input", {type:"time", lang:"fr", value:heureChamp(etat.minute + 15), required:true});
     const duree = el("input", {type:"number", min:1, max:1440, value:60, required:true});
     const jour = select("Jour de l’activité", [[0,"Aujourd’hui"], [1,"Demain"]], etat.minute + 15 >= 1440 ? 1 : 0);
     const soignant = personnes("Médecin", null, g => g.specialite === "medecine");
@@ -127,11 +142,11 @@ const Organisation = (() => {
   }
 
   function agenda(sante) {
-    const liste = etat.organisation.planning.filter(x => x.jour != null && suivi.includes(x.tache) === sante);
+    const liste = etat.organisation.planning.filter(x => (x.jour != null || sante) && suivi.includes(x.tache) === sante);
     return [titre(sante ? "Séances et examens" : "Corvées du jour"),
       ...(liste.length ? liste.map(x => el("div", {className:"agenda-bord" + (x.en_plage ? " maintenant" : "")},
-        el("small", {textContent:x.en_plage ? "Créneau en cours" : x.jour > etat.jour ? "Demain" :
-          x.minute + x.duree <= etat.minute && x.jour <= etat.jour ? "Créneau passé" : "Aujourd’hui"}),
+        el("small", {textContent:x.en_plage ? "Créneau en cours" : x.jour == null ? "Chaque jour" :
+          x.jour > etat.jour ? "Demain" : x.jour < etat.jour || x.minute + x.duree <= etat.minute ? "Créneau passé" : "Aujourd’hui"}),
         inscrits(x), aide(etat.organisation.services[x.tache]?.geste || "")))
         : [aide("Aucune activité programmée.")]),
       programmer(sante)];
@@ -143,7 +158,7 @@ const Organisation = (() => {
     return [el("div", {className:"ligne"}, voir("quarts-services", "Quarts"), voir("corvees", "Corvées"),
       voir("besoins-travail","Heures et besoins")),
       el("section", {id:"quarts-services"}, titre("Roulement quotidien"),
-        aide("Vert après réception. Une affectation ne prouve ni la présence ni le travail réalisé."),
+        aide("Le quart revient chaque jour. Le vert confirme la réception de la consigne. La présence et le travail accompli sont indiqués séparément."),
         Object.entries(groupes).map(([s,t]) => groupe(s,t,o.planning))),
       el("section", {id:"corvees"}, agenda(false)),
       el("section", {id:"besoins-travail"}, titre("Heures et besoins"), travail()),
@@ -202,7 +217,7 @@ const Organisation = (() => {
         el("summary", {}, el("strong", {textContent:premiere(nom)}),
           el("span", {textContent:designe.permanent || Object.values(designe).filter(Boolean).length + " / 3"})));
       if (p.tenus) {
-        const present = occupe.find(([cle]) => cle === k)?.[1];
+        const present = occupe.find(([cle,n]) => cle === k && personne(n) && !personne(n).vu)?.[1];
         carte.append(aide(present ? "Présence au pupitre · " + present : "Présence non confirmée"));
         if (!["sas","avaries","infirmerie"].includes(k)) {
           const qui = personnes("Relève · " + nom, null, g => g.nom !== etat.capitaine);
@@ -228,6 +243,8 @@ const Organisation = (() => {
   function passerelle() {
     const m = etat.mission, b = etat.bord3d, o = m || etat.port.attend;
     const eta = etat.organisation.arrivee;
+    if (!o) return [titre("Passerelle"), aide("Aucun plan de vol en cours."), ...reperesCommandement(),
+      bouton("Rapports reçus", () => ouvrirOnglet("rapports"))];
     const alertes = [...(b?.alertes || []), ...(etat.port?.obstacles || [])];
     return [el("section", {className:"briefing"}, titre(o.titre),
       el("p", {textContent:(m ? m.de : etat.lieu) + " → " + o.vers}),

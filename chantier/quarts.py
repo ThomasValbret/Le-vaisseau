@@ -129,6 +129,7 @@ class Plan:
 
     def __init__(self, c):
         self.dt = 1              # minutes que dure le pas en cours
+        self.trajets_visite = set()
         self.g = 0.0             # pesanteur due à la poussée pendant ce pas
         self.besoins = None      # ce que le bord demande de travail pendant ce pas
         self.c = c
@@ -315,7 +316,7 @@ def moment(c, nom, minute=None):
     q = c.vie["quarts"]
     g = q["gens"][nom]
     t = q["minute"] if minute is None else minute
-    if any(ORG.actif(x, c.jour * JOUR + t) for x in g.get("planning", ())):
+    if any(ORG.actif(x, (c.jour - 1) * JOUR + t) for x in g.get("planning", ())):
         return "travailler"
     t = (t - QUARTS[g["quart"]]) % JOUR
     h = SE.heures(c, nom)
@@ -1029,7 +1030,10 @@ def _destination_travail(c, plan, nom, k, seance):
                   if objet["etat"] >= MARCHE for p in plan.pres(tuile)]
         if not places:
             return set()
-        return {places[tirage(c.graine, "seance", seance) % len(places)]}
+        indice = tirage(c.graine, "seance", seance)
+        if k == "rondes":
+            indice += (INT.minute(c) + phase) // 45
+        return {places[indice % len(places)]}
     return _place(c, plan, nom, types, poste)
 
 
@@ -1040,9 +1044,16 @@ def _travailler(c, plan, nom, g, k, minutes=None, *, seance=None):
     if not dest:
         g["fait"] = "attend un local disponible"
         return
-    g["fait"] = "va travailler : " + t["nom"].lower() if not _aller(plan, g, dest) else t["nom"].lower()
-    if g["fait"].startswith("va "):
+    trajet = seance and (tuple(g["case"]) not in dest or g.get("marche_deja"))
+    if not _aller(plan, g, dest):
+        g["fait"] = "va travailler : " + t["nom"].lower()
         return
+    if trajet:
+        # Un créneau est traité à la minute. Ne pas compter deux fois
+        # celle de l'arrivée, y compris si la marche a été découpée.
+        g["fait"] = "arrive sur place"
+        return
+    g["fait"] = t["nom"].lower()
     if k == "menage":
         g["activite_sanitaire"] = "nettoyage"
     faits = c.vie["quarts"]["faits"]
@@ -1944,16 +1955,30 @@ def _marche_intermediaire(c, plan, secondes):
             if o["quoi"] != "aller" or AP.facteur(c, nom, "aller") <= 0:
                 continue
             but = {tuple(o["case"])}
-        elif g.get("besoin") or g["messages"] or INF.malade(c, nom):
+        elif g["messages"] or INF.malade(c, nom):
             continue
-        elif x := ORG.courant(c, g):
-            if x.get("medecin") or allure(c, nom, x["tache"]) <= 0 or SE.heures(c, nom) <= 0:
+        elif besoin := g.get("besoin"):
+            if not besoin.get("case"):
                 continue
-            but = _destination_travail(c, plan, nom, x["tache"], x["id"])
-        elif moment(c, nom) == "manger" and _depart_repas(c, nom):
-            but = _place(c, plan, nom, MANGER, "table")
+            but = {tuple(besoin["case"])}
+        elif x := ORG.courant(c, g):
+            if (allure(c, nom, x["tache"]) <= 0 or SE.heures(c, nom) <= 0
+                    or x["personne"] != IDS.personne(c, nom)):
+                continue
+            but = (ORG.consultation(plan) if x.get("medecin") else
+                   _destination_travail(c, plan, nom, x["tache"], x["id"]))
         else:
-            continue
+            quand = moment(c, nom)
+            if quand == "manger" and _depart_repas(c, nom):
+                but = _place(c, plan, nom, MANGER, "table")
+            elif quand == "dormir":
+                but = _lit(c, plan, nom)
+            elif quand == "libre" and g["chemin"]:
+                # Poursuivre la promenade déjà commencée. Une personne
+                # immobile ou en conversation n'a aucun trajet à inventer.
+                but = {tuple(g["chemin"][-1])}
+            else:
+                continue
         if not but or tuple(g["case"]) in but:
             continue
         ici = g["case"]
@@ -1998,6 +2023,7 @@ def _pas_bord(c, plan, dt):
         for nom in INF.placer(c, plan):
             evenements.append(_evenement("lits", f"Plus de lit pour {nom}, qui guérira moins bien sur sa couchette. À vous de dire qui garde l'infirmerie.", nom, q["gens"][nom], pause=True))
     _envies(c, plan)
+    plan.trajets_visite.clear()
     plan.g = g_bord
     for nom, g in q["gens"].items():
         g["activite_sanitaire"] = None

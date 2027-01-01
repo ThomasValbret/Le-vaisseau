@@ -38,7 +38,7 @@ class Organisation(unittest.TestCase):
         with self.assertRaises(Interdit):
             self.inscrire(15, 20, "Maud", "Lin", jour=self.c.jour + 1)
         self.assertEqual(json.dumps(self.c.exporter()), avant)
-        self.assertTrue(ORG.actif(ORG.connus(self.c)[0], (self.c.jour + 1) * 1440 + 359))
+        self.assertTrue(ORG.actif(ORG.connus(self.c)[0], self.c.jour * 1440 + 359))
         self.inscrire(360, 20, "Maud", "Lin", jour=self.c.jour + 1)
 
     def test_message_en_route_et_reprise_ne_valent_pas_reception(self):
@@ -52,6 +52,48 @@ class Organisation(unittest.TestCase):
         Q.avancer(c, 1)
         self.assertTrue(ORG.courant(c, c.vie["quarts"]["gens"]["Lin"]))
         self.assertEqual(ORG.connus(c)[0]["etat"], "Reçu")
+
+    def test_aptitude_au_geste_recontrolee_sans_modification_du_recu(self):
+        c = self.c
+        self.inscrire(360, 20, "Solène", tache="trajectoire", jour=c.jour)
+        g, plan = self.gens["Solène"], Q.Plan(c)
+        x = ORG.courant(c, g)
+        g["case"] = list(next(iter(Q._destination_travail(c, plan, "Solène", x["tache"], x["id"]))))
+        cerveau = sante.corps(c, "Solène")["cerveau"]["regions"]
+        avant, recu = cerveau["prefrontal"], ORG.connus(c)
+        cerveau["prefrontal"] = 600
+        self.assertGreater(Q.allure(c, "Solène", "pilotage"), 0)
+        for _ in range(2):
+            ORG.effectuer(c, plan, "Solène", g, x)
+            self.assertNotIn("trajectoire", c.vie["quarts"]["faits"])
+            self.assertEqual(ORG.connus(c), recu)
+        cerveau["prefrontal"] = avant
+        ORG.effectuer(c, plan, "Solène", g, x)
+        self.assertAlmostEqual(c.vie["quarts"]["faits"]["trajectoire"], Q.allure(c, "Solène", "trajectoire") / 60)
+
+    def test_seance_de_groupe_et_absence_de_local(self):
+        c = self.c
+        self.inscrire(360, 30, "Maud", "Tomas", tache="exercice", jour=c.jour)
+        plan = Q.Plan(c)
+        lieux = []
+        for n in ("Maud", "Tomas"):
+            g = self.gens[n]
+            x = ORG.courant(c, g)
+            lieux.append(Q._destination_travail(c, plan, n, "exercice", x["id"]))
+        self.assertTrue(lieux[0])
+        self.assertEqual(lieux[0], lieux[1])
+        for type_ in Q.LIEUX["exercice"]:
+            for _, objet in plan.tuiles.get(type_, ()):
+                objet["etat"] = 0
+        ORG.effectuer(c, plan, "Tomas", g, x)
+        self.assertNotIn("exercice", c.vie["quarts"]["faits"])
+
+    def test_mess_ne_deplace_pas_le_lever(self):
+        g = self.gens["Maud"]
+        g["quart"] = "nuit"
+        self.inscrire(720, 60, "Maud", tache="cuisine")
+        self.assertEqual(g["quart"], "nuit")
+        self.assertEqual(ORG.connus(self.c)[0]["minute"], 720)
 
     def test_succession_et_vie_privee(self):
         self.inscrire(500, 60, "Maud", "Lin", tache="exercice", jour=self.c.jour)
@@ -98,9 +140,34 @@ class Organisation(unittest.TestCase):
                 ORG.effectuer(c, plan, "Awa", g, x)
             examen.assert_not_called()
             self.gens["Lin"].update(case=list(g["case"]), ordre=None)
-            for _ in range(12):
+            plan.trajets_visite = {"Lin"}
+            ORG.effectuer(c, plan, "Awa", g, x)
+            plan.trajets_visite.clear()
+            for _ in range(9):
+                ORG.effectuer(c, plan, "Awa", g, x)
+            examen.assert_not_called()
+            for _ in range(3):
                 ORG.effectuer(c, plan, "Awa", g, x)
             examen.assert_called_once_with(c, "Awa", "Lin", communique=False)
+
+    def test_trajet_non_compte_comme_travail_meme_en_temps_fractionne(self):
+        c = self.c
+        self.inscrire(360, 20, "Maud", jour=c.jour)
+        g, plan = self.gens["Maud"], Q.Plan(c)
+        x = ORG.courant(c, g)
+        but, = Q._destination_travail(c, plan, "Maud", "menage", x["id"])
+        g["case"] = list(next(k for k in sorted(plan.ilot(but)) if Q.ecart(k, but) == 1))
+        origine = c.exporter()
+        for pas in ((60,), (30, 30)):
+            with self.subTest(pas=pas):
+                reprise = Carriere.importer(origine)
+                for s in pas:
+                    Q.avancer_secondes(reprise, s)
+                q = reprise.vie["quarts"]
+                self.assertEqual(tuple(q["gens"]["Maud"]["case"]), but)
+                self.assertFalse(q["faits"].get("menage"))
+                Q.avancer_secondes(reprise, 60)
+                self.assertGreater(q["faits"]["menage"], 0)
 
     def test_permanence_jusqua_alerte_sans_presence_fictive(self):
         c = self.c

@@ -428,9 +428,12 @@ function afficherBord() {
   else if (onglet === "equipage") maj("panneau", [onglet, choisi, e.infirmerie, e.besoins, e.gens.map(g => [g.nom, g.fait, g.postes, g.repos, g.vu, g.signes])], listeEquipage);
   else if (["travail", "medical", "postes", "passerelle", "vie"].includes(onglet)) {
     const cle = [onglet, e.jour, e.organisation, e.gens.map(g => [g.nom, g.quart, g.taches, g.gestion?.entraine])];
+    if (onglet === "travail" || onglet === "medical") {
+      cle.push(e.organisation?.planning.filter(x => x.en_plage).map(x => personne(x.nom)?.fait));
+    }
     if (onglet === "travail") cle.push(e.travail, e.rythme);
     if (onglet === "medical") cle.push(e.medical, e.infirmerie, e.gens.map(g => [g.nom, g.signes]));
-    if (onglet === "postes") cle.push(e.postes);
+    if (onglet === "postes") cle.push(e.postes, e.gens.map(g => !!g.vu));
     if (onglet === "passerelle") cle.push(e.mission, e.port, e.navigation, e.reperes_commandement, e.bord3d, capVise);
     if (onglet === "vie") cle.push(e.repas, e.passerelle, e.objets.vivres, e.besoins);
     maj("panneau", cle, () => e.organisation ? Organisation[onglet]() : [el("p", {textContent:"Commandement indisponible."})]);
@@ -498,7 +501,7 @@ function besoins() {
     ...(b.pire ? [el("p", {className: "mal", textContent: `Le plus dur : ${b.pire.nom.toLowerCase()}, chez ceux du service ${dire(b.pire.service)}.`})] : [])];
 }
 function listeEquipage() {
-  return [...infirmerie(), ...besoins(), el("p", {className: "doux", textContent: `${etat.gens.length} personnes. Cliquez pour ouvrir un dossier et donner des ordres.`}),
+  return [...infirmerie(), ...besoins(), el("p", {className: "doux", textContent: `${etat.gens.length} personnes. Ouvrez une fiche pour consulter ses horaires. Les ordres se donnent dans Commandement.`}),
     el("table", {}, el("tr", {}, ["Nom", "Métier", "Appréciation", "En ce moment"].map(t => el("th", {textContent: t}))), etat.gens.map(g => {
       const r = el("tr", {className: "clic", tabIndex: 0, onclick: () => choisir(g.nom), onkeydown: ev => { if (ev.key === "Enter") choisir(g.nom); }, "aria-selected": g.nom === choisi},
         el("td", {}, el("div", {className: "qui"}, buste(g, g.nom === etat.capitaine), el("div", {}, el("b", {textContent: g.nom}), el("br"), el("span", {className: "doux", textContent: g.nom === etat.capitaine ? "capitaine" : g.postes[0] || g.grade})))),
@@ -527,7 +530,7 @@ function ordresIndividuels(g) {
 function fond(g) {
   const taches = Object.entries(etat.taches), r = [];
   r.push(el("h3", {textContent: "Chaque jour, dans cet ordre"}));
-  if (!g.taches.length) r.push(el("p", {className: "doux", textContent: g.vu ? "Répartition actuelle non confirmée. Une consigne envoyée n'est pas encore un accusé de réception." : "Aucune tâche confiée."}));
+  if (!g.taches.length) r.push(el("p", {className: "doux", textContent: g.vu ? "Répartition actuelle non confirmée. Une consigne envoyée n'est pas encore un accusé de réception." : "Aucune tâche de fond confiée."}));
   g.taches.forEach((k, i) => r.push(el("div", {className: "ligne"}, el("span", {style: "flex:1", textContent: `${i + 1}. ${etat.taches[k] || k}`}), bouton("↑", () => { const t = [...g.taches]; [t[i - 1], t[i]] = [t[i], t[i - 1]]; homme("affecter", g.nom, {taches: t}); }, {disabled: !i, "aria-label": "Faire plus tôt"}), bouton("✕", () => homme("affecter", g.nom, {taches: g.taches.filter(x => x !== k)}), {"aria-label": "Ne plus confier"}))));
   const plus = el("select", {"aria-label": "Tâche à confier", title: "Tâche quotidienne à transmettre"}, taches.filter(([k]) => !g.taches.includes(k)).map(([k, t]) => el("option", {value: k, textContent: t}))), quart = el("select", {"aria-label": "Quart", onchange: () => { const v = quart.value; quart.blur(); homme("horaire", g.nom, {quart: v}); }}, Object.entries(etat.quarts).map(([k, t]) => el("option", {value: k, textContent: "Quart du " + t, selected: k === g.quart})));
   if (g.quart == null) quart.prepend(el("option", {value: "", selected: true, disabled: true, textContent: "Quart actuel non confirmé"}));
@@ -554,7 +557,14 @@ function travail() {
   const r = [el("div", {className: "ligne"}, bouton("Accepter la répartition du second", () => homme("accepter")), el("span", {className: "doux", textContent: `Rythme ${etat.rythme}`}))];
   if (!etat.travail.length) return [...r, el("p", {className: "doux", style: "margin-top:8px", textContent: "Les besoins de voyage seront affichés au départ. Les créneaux programmés restent actifs à quai."})];
   return [...r, el("p", {className: "doux", style: "margin-top:8px", textContent: "Heures d'aujourd'hui. En rouge, ce qui s'accumule ou que personne ne fait."}),
-    table(["Travail", "Fait", "Demandé", "Confié à"], etat.travail.map(t => { const l = ligne(t.nom, String(t.fait).replace(".", ","), String(t.besoin).replace(".", ","), t.qui.join(", ") || "personne"); if (t.retard || !t.qui.length) l.className = "mal"; return l; }))];
+    table(["Travail", "Fait", "Demandé", "Confié à"], etat.travail.map(t => {
+      const inscrits = etat.organisation?.planning.filter(x => x.tache === t.tache && !x.medecin &&
+        x.etat === "Reçu" && (x.jour == null || x.jour <= etat.jour)) || [];
+      const qui = [...new Set([...t.qui, ...inscrits.map(x => x.nom)])];
+      const l = ligne(t.nom, String(t.fait).replace(".", ","), String(t.besoin).replace(".", ","), qui.join(", ") || "personne");
+      if (t.retard || !qui.length) l.className = "mal";
+      return l;
+    }))];
 }
 const ranger = (id, plus = {}) => homme("ordonner", choisi, {ordre: {quoi: "ranger", pile: id, ...plus}});
 let deplace = null;     // la pile dont on choisit la prochaine place sur le plan
