@@ -1002,6 +1002,13 @@ class Simulation3D:
         self.horizon=max(HORIZON,float(pas))
         self._tenue_tuyeres=None
 
+    def maintien_restant(self,acc,omega=ZERO):
+        """Temps propre restant sur une consigne déjà engagée et identique."""
+        if (self.mode!="auto" or self._tenue_tuyeres is None
+                or self.cible_acc!=tuple(acc) or self.cible_rotation!=tuple(omega)):
+            return 0.
+        return max(0.,self._tenue_tuyeres[0]-self.vol.propre)
+
     def arreter(self):
         self._tenue_tuyeres=None
         self.mode="manuel";self.commandes={p.source:(0.,p.axe) for p in self.vol.propulseurs};self.vol.volants=ZERO

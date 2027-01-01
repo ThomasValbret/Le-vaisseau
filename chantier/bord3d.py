@@ -27,12 +27,13 @@ from . import longues as LG
 from . import navigation as NAV
 from . import deux_temps as DX
 from . import quarts as Q
+from .horloge import MINUTE
 from math import atan2, ceil, inf, log, pi, radians, sin, sqrt
 
 from objets.catalogue import OBJETS
 from objets.physique import physique
 
-from .spatial3d import AXES, G, Effort, Objet, Personne, Plan3D, Vol3D, add, cross, dot, mul, norme, qrot, sub, unit
+from .spatial3d import AXES, G, ZERO, Effort, Objet, Personne, Plan3D, Vol3D, add, cross, dot, mul, norme, qrot, sub, unit
 from .simulation3d import AIR, CO2_S, HORIZON, O2_S, O_MIN, P_MIN, R as GAZ_R, TEMP, VOLUME, Simulation3D
 from . import composition as COMP
 from . import espace as ESP
@@ -45,6 +46,7 @@ PAS_CALME = 300.0  # secondes : hors incendie et fuite, un pas de cinq minutes d
 GYROSCOPES = 3.5e-5  # rad/s² : un demi-tour en dix minutes, comme dans les combats (espace.DEMI_TOUR)
 PAS_TRACE = 21600.0  # secondes entre deux points de la route gardée pour la carte
 PAS_LARGE = 1800.0  # rien ne presse : à quai, ou des mois durant avec un moteur faible, une demi-heure suffit
+SEUIL_ROTATION = 2e-4  # rad/s : au-delà, le pilote freine la rotation sur l'erre
 
 
 def coupe_du_pont(plan):
@@ -1344,16 +1346,28 @@ def _cap_a_prendre(c):
         return _angle_poussee(c, direction)
 
 
+def _reste_a_quai(c):
+    solaire = c.vie.get("solaire") or {}
+    return float(solaire.get("escale") or 0.0) - float(solaire.get("secondes") or 0.0)
+
+
 def _pas_de_vol(c, reste):
     """Durée du prochain pas : fine en manœuvre et en approche, longue quand le cap est tenu."""
     sim = c.bord3d
+    a_quai = _reste_a_quai(c)
+    if a_quai > 0:
+        # Le bord peut être interrompu à chaque seconde. Garder ce pas pour
+        # les efforts du freinage, sans réallouer les tuyères à chaque tranche.
+        tenue = sim.maintien_restant(ZERO)
+        if tenue:
+            return min(1.0, tenue, reste, a_quai)
+        limite = 1.0 if sim.mode == "auto" and norme(sim.vol.omega) > SEUIL_ROTATION else PAS_LARGE
+        return min(limite, reste, a_quai)
     pousse = any(p.gaz > 0 for p in sim.vol.propulseurs) or any(norme(e.force()) > 1e-12 for e in sim.vol.efforts)
     cap, omega = _cap_a_prendre(c), norme(sub(tuple(sim.vol.omega), _rotation_de_route(c)))
-    if float((c.vie.get("solaire") or {}).get("escale") or 0.0) > float((c.vie.get("solaire") or {}).get("secondes") or 0.0):
-        return min(PAS_LARGE if omega <= 2e-4 else PAS_CALME, reste)
     lent = (c.vie.get("solaire") or {}).get("arrivee") is not None   # un moteur faible tourne le vaisseau en un quart d'heure
     h = min(PAS_CALME, reste)
-    if (lent or not c.mission) and (omega * PAS_LARGE < 0.005 if pousse or cap else omega <= 2e-4):
+    if (lent or not c.mission) and (omega * PAS_LARGE < 0.005 if pousse or cap else omega <= SEUIL_ROTATION):
         h = min(PAS_LARGE, reste)   # la coque ne tourne presque pas, et rien n'arrive plus vite que cela
     if cap > 0.06 or omega > 0.004:
         h = min(h, min(20.0, max(2.0, 0.02 / max(omega, 1e-9))) if lent else 2.0)
@@ -1446,17 +1460,19 @@ def integrer_vol(c, secondes):
     solaire["delegation"] = delegation
 
 
-def _vol(c, plan):
-    ergols = {k: max(0.0, float(v) * 1000) for k, v in PA.ergols_presents_t(c).items()}
-    # Même masse que la navigation : tuiles, parois migrées, poignées, charge, personnes.
-    seche = max(1.0, PA.masse_seche_carriere_t(c) * 1000.0)
+def _inertie(plan, masse):
     xs = [c3[0] for c3 in plan.cases] or [0]
     ys = [c3[1] for c3 in plan.cases] or [0]
     zs = [c3[2] for c3 in plan.cases] or [0]
     dx, dy, dz = ((max(a) - min(a) + 1) * 2 for a in (xs, ys, zs))
-    masse = seche + sum(ergols.values())
-    inertie = tuple(max(1.0, masse * d / 12) for d in (dy * dy + dz * dz, dx * dx + dz * dz, dx * dx + dy * dy))
-    return Vol3D(seche, ergols, inertie, centre_masse=PA.centre_vol(plan))
+    return tuple(max(1.0, masse * d / 12) for d in (dy * dy + dz * dz, dx * dx + dz * dz, dx * dx + dy * dy))
+
+
+def _vol(c, plan):
+    ergols = {k: max(0.0, float(v) * 1000) for k, v in PA.ergols_presents_t(c).items()}
+    # Même masse que la navigation : tuiles, parois migrées, poignées, charge, personnes.
+    seche = max(1.0, PA.masse_seche_carriere_t(c) * 1000.0)
+    return Vol3D(seche, ergols, _inertie(plan, seche + sum(ergols.values())), centre_masse=PA.centre_vol(plan))
 
 
 def rafraichir_masse(c, oublier=True):
@@ -2191,10 +2207,17 @@ def _commander(c, pas):
             sim.arreter()
         return
     _garder_appoint(c)   # avant de choisir l'heure d'arrivée : l'appoint fausserait la poussée dont on dispose
+    a_quai = _reste_a_quai(c)
+    if a_quai > 0 and sim.maintien_restant(ZERO):
+        # La masse diminue même sans synchronisation par le client.
+        sim.vol.inertie = _inertie(sim.plan, sim.vol.masse)
+        return  # la relecture du bord ne révoque pas le freinage en cours
     g = consigne_poussee(c)
     if g < poussee_mini(c):
-        if (c.vie.get("solaire") or {}).get("arrivee") is not None and norme(sim.vol.omega) > 2e-4:
-            sim.tenir((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), pas)   # avant de filer sur l'erre, on arrête de tourner
+        if (c.vie.get("solaire") or {}).get("arrivee") is not None and norme(sim.vol.omega) > SEUIL_ROTATION:
+            # À quai, le pilote vise la rotation nulle sur une minute du bord,
+            # même si la demande d'avance se termine pendant cette minute.
+            sim.tenir(ZERO, pas=min(MINUTE, a_quai) if a_quai > 0 else pas)
         else:
             sim.arreter()
         return
