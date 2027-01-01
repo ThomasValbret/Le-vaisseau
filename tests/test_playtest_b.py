@@ -10,6 +10,48 @@ from vaisseau.jeu import Jeu
 
 
 class MenuCampagne(unittest.TestCase):
+    def test_premier_lancement_sans_monde_implicite(self):
+        with TemporaryDirectory() as dossier, patch.object(Path, "cwd", return_value=Path(dossier)):
+            with patch("vaisseau.jeu.Carriere", side_effect=AssertionError("monde prématuré")):
+                jeu = Jeu(accueil=True, choisir_monde=True, graine="Méridien")
+                debut = jeu.etat()
+                self.assertTrue(debut["premier_lancement"])
+                self.assertEqual(debut["graine"], "Méridien")
+                self.assertNotIn("chronique", debut)
+                for action in ({"type": "temps", "secondes": 1}, {"type": "ligne", "ligne": "finir"},
+                               {"type": "partie", "faire": "nouvelle"},
+                               {"type": "partie", "faire": "generer", "graine": "sans accord"},
+                               {"type": "partie", "faire": "reprendre", "fichier": str(Path(dossier) / "absent")}):
+                    self.assertTrue(jeu.agir(action)["refus"])
+                    self.assertIsNone(jeu.c)
+            creation = {"type": "partie", "faire": "generer", "graine": "2",
+                        "confirmation": True, "premier_lancement": True}
+            fait = jeu.agir(creation)
+            self.assertTrue(fait["chronique"])
+            monde = jeu.c
+            self.assertEqual(monde.graine, "2")
+            self.assertTrue(jeu.agir({**creation, "graine": "autre"})["refus"])
+            self.assertIs(jeu.c, monde)
+            self.assertEqual(list(Path(dossier).iterdir()), [])
+
+    def test_import_sans_generer_et_retour_avec_sauvegarde(self):
+        with TemporaryDirectory() as dossier, patch.object(Path, "cwd", return_value=Path(dossier)):
+            partie = Path(dossier) / "ailleurs.json"
+            original = Jeu(graine="voyage")
+            partie.write_text(json.dumps(original.c.exporter()), encoding="utf-8")
+            avant = partie.read_bytes()
+            jeu = Jeu(accueil=True, choisir_monde=True)
+            self.assertIsNone(jeu.c)
+            with patch.object(jeu, "_offres", return_value=[]):
+                e = jeu.agir({"type": "partie", "faire": "reprendre", "fichier": str(partie)})
+            self.assertIsNone(e["refus"])
+            self.assertEqual(jeu.c.graine, original.c.graine)
+            self.assertEqual(partie.read_bytes(), avant)
+            partie.rename(Path(dossier) / "partie-voyage.json")
+            menu = Jeu(accueil=True, choisir_monde=True).etat()
+            self.assertFalse(menu.get("premier_lancement"))
+            self.assertEqual(menu["sauvegardes"], ["partie-voyage.json"])
+
     def test_confirmer_puis_embarquer_dans_le_monde_presente(self):
         jeu = Jeu(accueil=True)
         avant = jeu.c

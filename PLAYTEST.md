@@ -1,4 +1,4 @@
-# Le Vaisseau · Playtest B
+# Le Vaisseau · Playtest B.1
 
 Vous commandez **La Parole**. La carrière, les contrats du port, les déplacements, les personnes et les rencontres partagent la même sauvegarde. Le temps est en pause à l’ouverture. Vous pouvez d’abord examiner le bord.
 
@@ -16,7 +16,9 @@ Une fenêtre de bureau Chromium ou Chrome est également disponible via `python3
 
 ## Première traversée
 
-1. **Nouvelle partie** puis **Prendre le commandement** démarre la campagne. Choisissez un nom de fichier libre. Gardez le monde initial `parole` pour retrouver le parcours de référence.
+L’archive ne contient aucune partie enregistrée. Au premier lancement Web ou bureau Chromium, gardez la graine `parole` pour le parcours de référence, saisissez la vôtre ou choisissez **Au hasard**. Cliquez sur **Générer un monde**. Lisez son histoire, puis commencez votre carrière dans ce même monde. Si vous avez déjà une partie ailleurs, **Charger** permet de saisir son chemin dès le premier écran.
+
+1. **Nouvelle partie** puis **Prendre le commandement** démarre la campagne. Choisissez un nom de fichier libre. Le jeu écrit la partie lorsque vous choisissez **Sauvegarder**.
 2. Dans **Commandement**, lisez l’ordre **Première parole**. Ouvrez un portrait pour consulter un dossier. **Rapports** permet de solliciter un service et de comparer des témoignages. **Monde connu** montre ce qui est parvenu au bord. L’absence de compte rendu ne prouve pas l’absence de problème.
 3. **Préparer le départ** ouvre le port. Pour le premier vol vers la Lune, conservez l’ordre initial, puis **Appareiller** dans Commandement. Les offres du port sont des alternatives. Elles changent selon le monde, le lieu et la date. La durée estimée du vol et le délai à quai sont deux données différentes.
 4. Cliquez sur **6 h/s** pour accélérer. Les touches 1 à 6 règlent l’allure, Espace met en pause et permet de repartir. L’allure réelle dépend du calcul. Les vues **Intérieur 2D**, **Intérieur 3D**, **Vue tactique** et **Carte du système** ne créent aucune rencontre.
@@ -36,6 +38,8 @@ Pour essayer directement le combat, sauvegardez votre carrière puis choisissez 
 - Pour charger depuis le terminal, utilisez `python3.12 -m vaisseau --client web --partie partie.json`. Travaillez sur une copie de vos anciennes parties. Évitez de faire écrire deux serveurs dans le même fichier.
 
 ## Limites à signaler
+
+**Répartition des quarts par Pavel.** Ce choix peut échouer après avoir déjà modifié la confiance de l’équipage. En cas d’erreur, évitez de répéter l’ordre ou d’enregistrer par-dessus votre dernière partie. Rechargez la sauvegarde précédant le choix. Si elle est proposée, l’option **Alléger le service, et donner un jour de relâche** permet de poursuivre par une autre décision.
 
 Le calcul des offres, les changements de jour et les reprises peuvent être longs. Certaines actions restent accessibles par le champ de commande, notamment `aide`, `postes`, `repas`, `monde` et `depeches`. La restitution des connaissances et le comportement de tous les tiers restent à qualifier. Un défaut de reddition à distance peut encore retirer des ressources sans transfert physique établi. Conservez une copie avant ce type d’essai.
 

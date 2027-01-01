@@ -103,10 +103,15 @@ GRANDEURS = {"conscience_g": "lucidité sous les g", "endurance_g": "endurance a
 
 
 class Jeu:
-    def __init__(self, fichier=None, graine="parole", accueil=False, *, carriere=None):
+    def __init__(self, fichier=None, graine="parole", accueil=False, *, carriere=None, choisir_monde=False):
         self.verrou = Lock()
         self.accueil = bool(accueil) and not (fichier and Path(fichier).exists())
         self.en_cours = not self.accueil
+        if self.accueil and choisir_monde and carriere is None and not self._sauvegardes():
+            # Aucun monde provisoire à faire tourner, remplacer ou sauvegarder.
+            self.c = self.fil = None
+            self.graine_proposee = graine
+            return
         self._ouvrir(fichier, graine, carriere=carriere)
 
     def _ouvrir(self, fichier=None, graine="parole", *, carriere=None):
@@ -184,6 +189,8 @@ class Jeu:
     # --- Ce que la page demande --------------------------------------------------------------------
     def duree_demandee(self, d):
         """Secondes demandées par les commandes explicites de temps."""
+        if self.c is None:
+            return None
         type_ = d.get("type")
         if type_ == "temps" or (type_ == "bataille" and d.get("action") == "avancer"):
             secondes = type_ == "bataille" or "secondes" in d
@@ -265,7 +272,7 @@ class Jeu:
 
     @property
     def commandement_disponible(self):
-        return COM.titulaire_peut_agir(self.c)
+        return self.c is not None and COM.titulaire_peut_agir(self.c)
 
     def vue_medicale(self):
         """Projection du reçu courant pour le titulaire en mesure de le consulter."""
@@ -852,6 +859,10 @@ class Jeu:
         """Nouvelle partie, reprise ou scénario, depuis l'accueil."""
         faire = d.get("faire")
         self._au_calme()
+        if self.c is None and faire not in ("generer", "reprendre"):
+            raise Interdit("Générez un monde ou chargez une partie avant de commencer.")
+        if faire == "generer" and d.get("premier_lancement") and self.c is not None:
+            raise Interdit("Un monde a déjà été ouvert dans une autre fenêtre.")
         if faire == "reprendre":
             fichier = Path(d.get("fichier") or "partie.json")
             if not fichier.exists():
@@ -912,6 +923,10 @@ class Jeu:
     # --- Ce que la page montre ------------------------------------------------------------------------
     def etat(self, connu=None, refus=None):
         """connu : empreinte du plan que la page a déjà ; il n'est renvoyé que s'il a changé."""
+        if self.c is None:
+            return {"refus": refus, "accueil": True, "mode": "accueil", "premier_lancement": True,
+                    "graine": self.graine_proposee, "sauvegardes": self._sauvegardes(),
+                    "en_cours": False, "version": "Playtest B.1", "console": [], "evenements": []}
         self._verifier_destinataire()
         if self.accueil:
             from chantier import histoire
@@ -925,7 +940,7 @@ class Jeu:
                          and (vu := reseau.vu_du_bord(c.societe, c.monde, f))]
             return {"refus": refus, "accueil": True, "mode": "accueil", "scenarios": scenarios.liste(),
                     "sauvegardes": self._sauvegardes(),
-                    "graine": c.graine, "version": "Playtest B", "en_cours": self.en_cours,
+                    "graine": c.graine, "version": "Playtest B.1", "en_cours": self.en_cours,
                     "prologue": C.PROLOGUE, "chronique": chronique, "console": [], "evenements": []}
         scene_active, attente = (self.a if self.fil else None), None
         if not self.b and not self.fil and (point := PP.point(self.c)):
