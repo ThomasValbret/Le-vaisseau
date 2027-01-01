@@ -7,8 +7,11 @@ from copy import deepcopy
 from unittest.mock import patch
 from chantier import cameras as CAM, quarts as Q, bord3d as B3, objets_bord as OB
 from chantier import horloge as H, vie as V
+from chantier import receptions_evenements as REC
+from chantier import temoignages as TEM
 from chantier.carriere import Carriere
 from chantier.vaisseau import Interdit
+from societe import reseau
 from vaisseau.jeu import Jeu
 from vaisseau.partie_hybride import PartieHybride
 
@@ -25,6 +28,41 @@ class Informations(unittest.TestCase):
         self.assertNotIn("SECRET NON TRANSMIS",str(self.j.console))
         CAM.recevoir_notice(self.c,"Témoignage reçu","Maud","de vive voix")
         self.assertIn("Témoignage reçu",str(self.j.etat()["journal"]))
+
+    def test_consultation_differee_des_versions_recues(self):
+        c = self.c
+        societe, monde = c.societe, c.monde
+        source = sorted(reseau.au(societe, "Mars"))[0]
+        nouvelle = reseau._publier(societe, monde, "Témoignage de recette.", (source,),
+                                   None, "catastrophe", lieu="Mars")
+        for nouvelle_recue, _ in reseau._a_bord(societe, monde, "Mars"):
+            if nouvelle_recue is nouvelle:
+                REC.attester_reception(c, nouvelle_recue, "Mars")
+        date = H.instant(c)
+        reference = {"nouvelle": nouvelle["id"], "fait": None, "lieu": "Mars", "reception": date}
+        TEM.recevoir_document_prive(c, REC.FOURNISSEUR, reference, REC.NATURE,
+                                   "Document du seul titulaire.", "Maud", "entretien")
+        c = Carriere.importer(json.loads(json.dumps(c.exporter())))
+        jeu = Jeu(carriere=c)
+        jeu.avancer_secondes(7)
+        journal = deepcopy(c.vie.get("journal_recu", []))
+        contenu = f"{date} s · {source} (à quai) · Version rapportée · Témoignage de recette."
+        for commande in ("evenements Mars", "journal", "archives journal"):
+            with self.subTest(commande=commande):
+                etat = jeu.agir({"type": "ligne", "ligne": commande})
+                console = "\n".join(etat["console"])
+                self.assertIn(contenu, console)
+                self.assertIn("Document du seul titulaire.", console)
+                self.assertEqual(etat["journal"].count(contenu), 1)
+                self.assertEqual(c.vie.get("journal_recu", []), journal)
+                self.assertEqual(H.instant(c), date + 7)
+        etat = jeu.agir({"type": "ligne", "ligne": "evenements Terre"})
+        self.assertNotIn(contenu, "\n".join(etat["console"]))
+        c.succeder("Solène", "relève de recette")
+        jeu = Jeu(carriere=Carriere.importer(json.loads(json.dumps(c.exporter()))))
+        etat = jeu.agir({"type": "ligne", "ligne": "evenements Mars"})
+        self.assertIn(contenu, etat["console"])
+        self.assertNotIn("Document du seul titulaire.", "\n".join(etat["console"] + etat["journal"]))
 
     def test_rapports_navigation_intendance_inconnus_sans_interlocuteur(self):
         p=PartieHybride(self.c)
