@@ -5,6 +5,7 @@ from chantier import medecine_bord as MB
 from chantier import sante as SA
 from chantier import objets_bord as OB
 from chantier import quarts as Q
+from chantier.missions import MISSIONS
 from chantier.vaisseau import Interdit
 
 
@@ -78,7 +79,10 @@ SCENARIOS = {
 
 
 def liste():
-    return [{"id": k, **v} for k, v in SCENARIOS.items()]
+    premiere = MISSIONS[0]
+    briefing = {cle: premiere[cle] for cle in ("titre", "de", "vers", "ordre")}
+    return [{"id": k, **v, **({"briefing": briefing} if k == "commandement" else {})}
+            for k, v in SCENARIOS.items()]
 
 
 def _partir(c):
