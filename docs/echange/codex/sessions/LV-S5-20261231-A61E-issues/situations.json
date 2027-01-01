@@ -1,0 +1,208 @@
+[
+  {
+    "n": 1,
+    "source": "types",
+    "germe": "parole",
+    "lieu": "Terre",
+    "rang": 3,
+    "contact": null,
+    "attendu": [
+      "flotte_blanche",
+      "evacuation",
+      "fret"
+    ]
+  },
+  {
+    "n": 2,
+    "source": "types",
+    "germe": "parole",
+    "lieu": "Mars",
+    "rang": 3,
+    "contact": null,
+    "attendu": [
+      "pacification",
+      "vaccins",
+      "essai_moteur",
+      "courrier_scelle"
+    ]
+  },
+  {
+    "n": 3,
+    "source": "types",
+    "germe": "parole",
+    "lieu": "Ceinture",
+    "rang": 3,
+    "contact": null,
+    "attendu": [
+      "passager",
+      "noms_de_pallas"
+    ]
+  },
+  {
+    "n": 4,
+    "source": "types",
+    "germe": "parole",
+    "lieu": "Lune",
+    "rang": 3,
+    "contact": null,
+    "attendu": [
+      "convoi",
+      "enquete"
+    ]
+  },
+  {
+    "n": 5,
+    "source": "types",
+    "germe": "parole",
+    "lieu": "Terre",
+    "rang": 0,
+    "contact": null,
+    "attendu": [
+      "temoin"
+    ]
+  },
+  {
+    "n": 6,
+    "source": "types",
+    "germe": "parole",
+    "lieu": "Vénus",
+    "rang": 3,
+    "contact": null,
+    "attendu": [
+      "piraterie",
+      "inspection"
+    ]
+  },
+  {
+    "n": 7,
+    "source": "types",
+    "germe": "parole",
+    "lieu": "Vénus",
+    "rang": 1,
+    "contact": null,
+    "attendu": [
+      "reparation"
+    ]
+  },
+  {
+    "n": 8,
+    "source": "types",
+    "germe": "parole",
+    "lieu": "Lune",
+    "rang": 0,
+    "contact": null,
+    "attendu": [
+      "sauvetage"
+    ]
+  },
+  {
+    "n": 9,
+    "source": "types",
+    "germe": "parole",
+    "lieu": "Vénus",
+    "rang": 0,
+    "contact": null,
+    "attendu": [
+      "mine"
+    ]
+  },
+  {
+    "n": 10,
+    "source": "port_autres",
+    "germe": "0",
+    "lieu": "Lune",
+    "rang": 3,
+    "contact": null,
+    "attendu": [
+      "sommet"
+    ]
+  },
+  {
+    "n": 11,
+    "source": "port_autres",
+    "germe": "0",
+    "lieu": "Vénus",
+    "rang": 3,
+    "contact": null,
+    "attendu": [
+      "ligne"
+    ]
+  },
+  {
+    "n": 12,
+    "source": "port_autres",
+    "germe": "2",
+    "lieu": "Vénus",
+    "rang": 3,
+    "contact": null,
+    "attendu": [
+      "mediation"
+    ]
+  },
+  {
+    "n": 13,
+    "source": "port_autres",
+    "germe": "2",
+    "lieu": "Mars",
+    "rang": 3,
+    "contact": null,
+    "attendu": [
+      "blocus"
+    ]
+  },
+  {
+    "n": 14,
+    "source": "contacts",
+    "germe": "39",
+    "lieu": "Terre",
+    "rang": 3,
+    "contact": "o38",
+    "attendu": [
+      "repris"
+    ]
+  },
+  {
+    "n": 15,
+    "source": "contacts",
+    "germe": "32",
+    "lieu": "Terre",
+    "rang": 3,
+    "contact": "asclepe",
+    "attendu": [
+      "otages"
+    ]
+  },
+  {
+    "n": 16,
+    "source": "contacts",
+    "germe": "2",
+    "lieu": "Terre",
+    "rang": 3,
+    "contact": "helion",
+    "attendu": [
+      "assaut"
+    ]
+  },
+  {
+    "n": 17,
+    "source": "cibles",
+    "germe": "1",
+    "lieu": "Terre",
+    "rang": 3,
+    "contact": "geneve",
+    "attendu": [
+      "releves"
+    ]
+  },
+  {
+    "n": 18,
+    "source": "cibles",
+    "germe": "2",
+    "lieu": "Lune",
+    "rang": 3,
+    "contact": "marees",
+    "attendu": [
+      "epave"
+    ]
+  }
+]

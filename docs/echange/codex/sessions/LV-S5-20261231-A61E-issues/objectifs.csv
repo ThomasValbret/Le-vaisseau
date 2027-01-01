@@ -1,0 +1,28 @@
+﻿Traces avec relecture;Objectif;Sort observé;Banc témoin;Fichier;Graine;Coque;Ordre;Perte explicite;Δ contact depuis action;Arrivée;Motifs de rejet internes relevés
+6;arraisonner;Il coupe ses moteurs. On trouve des enfants dans la cale, vivants, et des registres.;renforts;piraterie-0.json;0;fregate;sommation;0;10;Arrivée : Lune. Mission accomplie, 2986 crédits d'indemnité.;3
+1;arraisonner;Il n'y a plus rien à aborder. Dans les débris, on trouve des registres, et des vêtements d'enfants.;pirates;piraterie-50.json;50;patrouilleur;forcer;0;6;Arrivée : Lune. Mission accomplie, 2980 crédits d'indemnité.;3
+8;arraisonner;Il vous échappe, touché peut-être. Le client paie la moitié, et ne vous remercie pas.;combat;piraterie-0.json;0;fregate;fin;0.5;-8;Arrivée : Lune. Mission accomplie, 1493 crédits d'indemnité.;0
+1;arraisonner;Le pirate s'éloigne sans se presser. Il prendra un autre cargo le mois prochain.;combat;piraterie-0.json;0;fregate;repli;1;-11;Arrivée : Lune. Mission manquée, 0 crédits d'indemnité.;0
+18;assaut;La place est à vous. On compte les vivants, puis les autres.;combat;otages-0.json;0;tharsis;promettre;;10;Arrivée : Lune. Mission accomplie, 1321 crédits d'indemnité.;0
+3;assaut;La place s'est rendue à un humain, sur sa parole.;combat;otages-1.json;4;tharsis;prouver;;10;Arrivée : Lune. Mission accomplie, 790 crédits d'indemnité.;0
+12;assaut;La place tient. On soigne, et l'on ne parle pas.;combat;assaut-0.json;3;fregate;repli;;-9;Arrivée : Lune. Mission accomplie, 916 crédits d'indemnité.;0
+7;assaut;Vous rentrez avec tous ceux qui pouvaient rentrer.;combat;otages-0.json;0;tharsis;repli;;-9;Arrivée : Lune. Mission accomplie, 265 crédits d'indemnité.;0
+1;bouclier;Aucun cargo ne répond plus à l'appel.;cargos;convoi-29.json;29;fregate;fin;0.8;-8;Arrivée : Lune. Mission accomplie, 281 crédits d'indemnité.;0
+2;bouclier;Deux cargos ne répondent plus à l'appel.;manoeuvres;convoi-0.json;16;fregate;protection;0.4;2;Arrivée : Lune. Mission accomplie, 840 crédits d'indemnité.;3
+2;bouclier;Les quatre cargos arrivent. Ils n'ont pas dévié d'un degré.;renforts;convoi-0.json;16;fregate;sommation;0;10;Arrivée : Lune. Mission accomplie, 1400 crédits d'indemnité.;3
+1;bouclier;Sans vous, le convoi n'avait plus de témoin. On retrouve deux cargos, vides.;combat;convoi-0.json;16;fregate;repli;0.8;-11;Arrivée : Lune. Mission accomplie, 280 crédits d'indemnité.;0
+5;bouclier;Trois cargos ne répondent plus à l'appel.;combat;convoi-0.json;16;fregate;fin;0.6;-8;Arrivée : Lune. Mission accomplie, 560 crédits d'indemnité.;0
+1;bouclier;Un cargo ne répond plus à l'appel.;renforts;convoi-0.json;16;fregate;salve-huit;0.2;7;Arrivée : Lune. Mission accomplie, 1120 crédits d'indemnité.;3
+13;escorte;Aucun cargo ne répond plus à l'appel.;combat;convoi-0.json;16;fregate;fin;0.8;-8;Arrivée : Lune. Mission accomplie, 280 crédits d'indemnité.;0
+1;escorte;Deux cargos ne répondent plus à l'appel.;cargos;convoi-21.json;21;fregate;salve-huit;0.4;2;Arrivée : Lune. Mission accomplie, 840 crédits d'indemnité.;3
+2;escorte;Les quatre cargos arrivent. Ils n'ont pas dévié d'un degré.;renforts;convoi-0.json;16;fregate;sommation;0;10;Arrivée : Lune. Mission accomplie, 1400 crédits d'indemnité.;3
+1;escorte;Sans vous, le convoi n'avait plus de témoin. On retrouve deux cargos, vides.;combat;convoi-0.json;16;fregate;repli;0.8;-11;Arrivée : Lune. Mission accomplie, 280 crédits d'indemnité.;0
+1;escorte;Trois cargos ne répondent plus à l'appel.;cargos;convoi-31.json;31;fregate;salve-huit;0.6;-8;Arrivée : Lune. Mission accomplie, 560 crédits d'indemnité.;3
+1;escorte;Un cargo ne répond plus à l'appel.;renforts;convoi-0.json;16;fregate;salve-huit;0.2;7;Arrivée : Lune. Mission accomplie, 1120 crédits d'indemnité.;3
+1;passer;La ligne s'ouvre devant un équipage que tout le monde regarde, et qui n'a pas tiré.;blocus;blocus-1.json;1;croiseur;signaler;0;15;Arrivée : Lune. Mission accomplie, 3709 crédits d'indemnité.;3
+2;passer;La ligne se referme derrière un vaisseau que l'on remorque. Le port reste clos.;combat;blocus-0.json;2;fregate;repli;0.9;-13;Arrivée : Lune. Mission accomplie, 370 crédits d'indemnité.;0
+1;passer;Le port se rouvre, mais les images montrent que vous avez tiré. Chacun racontera la sienne.;blocus;blocus-1.json;1;croiseur;riposter;0.3;7;Arrivée : Lune. Mission accomplie, 2596 crédits d'indemnité.;5
+14;passer;Vous passez, mais en épave. Le port regarde, et n'ouvre pas.;combat;blocus-0.json;2;fregate;fin;0.6;-5;Arrivée : Lune. Mission accomplie, 1480 crédits d'indemnité.;0
+2;percer;La ligne se referme derrière un vaisseau que l'on remorque. Le port reste clos.;combat;blocus-0.json;2;fregate;repli;0.9;-13;Arrivée : Lune. Mission accomplie, 370 crédits d'indemnité.;0
+1;percer;Le port se rouvre, et quelqu'un comptera les morts.;blocus;blocus-150.json;150;porte_drones;forcer;0;10;Arrivée : Lune. Mission accomplie, 3690 crédits d'indemnité.;5
+12;percer;Vous passez, et la ligne se referme derrière vous. Personne ne vous suit.;combat;blocus-0.json;2;fregate;fin;0.4;3;Arrivée : Lune. Mission accomplie, 2220 crédits d'indemnité.;0

@@ -1,0 +1,34 @@
+﻿Type;Titre;Choix;Décisions;Graine;Coque;Origine;Destination;Première décision (s);Arrivée (s);Indemnité;Δ service;Δ contact;Départ;Calcul armé
+assaut;Forteresse volante;3.1;Tirer avant qu'il ne soit prêt → Entrer, arme basse;11;fregate;Terre;Lune;86400;190800;4560;16;11;Contrat ciblé;
+blocus;Couloir fermé;1;Avancer, transpondeur allumé, sans tirer;12;fregate;Terre;Lune;86400;491400;370;5;-13;Contrat ciblé;passer · Combat3D rechargé · reddition
+blocus;Couloir fermé;2;Percer avec vos drones;12;fregate;Terre;Lune;86400;491400;370;5;-13;Contrat ciblé;percer · Combat3D rechargé · reddition
+blocus;Couloir fermé;3;Faire demi-tour;12;fregate;Terre;Lune;86400;190800;370;5;-13;Contrat ciblé;
+convoi;Escorte de convoi;1;Les abattre les premiers;16;fregate;Terre;Lune;86400;491400;280;5;-11;Contrat ciblé;escorte · Combat3D rechargé · reddition
+convoi;Escorte de convoi;2;Se placer au milieu, transpondeur allumé;16;fregate;Terre;Lune;86400;491400;280;5;-11;Contrat ciblé;bouclier · Combat3D rechargé · reddition
+convoi;Escorte de convoi;3;Disperser le convoi;16;fregate;Terre;Lune;86400;190800;980;5;2;Contrat ciblé;
+courrier_scelle;Pli scellé;1;Refuser, et porter le pli fermé;7;aviso;Terre;Lune;86400;171000;420;5;5;Contrat ciblé;
+enquete;Transpondeur volé;1;Remonter le relais avec le hacker de bord;1;aviso;Terre;Lune;86400;171000;1124;12;13;Contrat ciblé;
+enquete;Transpondeur volé;2;Donner les trois noms;1;aviso;Terre;Lune;86400;171000;1124;5;5;Contrat ciblé;
+enquete;Transpondeur volé;3;Ne donner que les deux faux;1;aviso;Terre;Lune;86400;171000;1124;5;9;Contrat ciblé;
+epave;Épave à récupérer;3;Relever la position, et laisser les morts en paix;7;aviso;Terre;Lune;86400;171000;210;5;11;Contrat ciblé;
+evacuation;Paquebot en perdition;1;Faire des allers et retours en navette;1;patrouilleur;Terre;Lune;86400;174600;1144;14;15;Contrat ciblé;
+evacuation;Paquebot en perdition;2;Prendre tout le monde, en rationnant l'air;1;patrouilleur;Terre;Lune;86400;347400;1144;14;11;Contrat ciblé;
+evacuation;Paquebot en perdition;3;Prendre soixante personnes;1;patrouilleur;Terre;Lune;86400;174600;1144;5;3;Contrat ciblé;
+flotte_blanche;La flotte blanche;3;Suivre la route prévue;5;aviso;Terre;Lune;86400;171000;350;5;-5;Contrat ciblé;
+fret;Fret urgent;1;Couper la poussée et tout arrimer;2;garant;Terre;Lune;345600;923400;490;5;5;Offre 11, nouvelle carrière;
+fret;Fret urgent;2;Entrer dans la soute pendant la poussée;2;garant;Terre;Lune;345600;748800;490;5;5;Offre 11, nouvelle carrière;
+fret;Fret urgent;3;Larguer ce qui bouge;2;garant;Terre;Lune;345600;748800;318;5;2;Offre 11, nouvelle carrière;
+inspection;Contrôle en vol;2;Signer avec des réserves;0;aviso;Terre;Lune;86400;171000;630;5;5;Contrat ciblé;
+ligne;Tenir une ligne;1.1;Refuser : tant que personne n'a tiré, rien n'est commencé → Croire votre veilleur, et couvrir le transport;1;patrouilleur;Terre;Lune;86400;174600;2640;16;13;Contrat ciblé;
+mediation;Mutinerie à juger;2;Leur lire à voix haute ce qu'ils risquent;3;aviso;Terre;Lune;86400;171000;1320;5;5;Contrat ciblé;
+mine;Équipage prisonnier;1;Signer, et descendre avec le robot;12;aviso;Terre;Lune;86400;171000;530;14;13;Contrat ciblé;
+otages;Vaisseau détourné;1.3;Donner l'air tout de suite, sans rien demander → Attendre l'ordre;4;aviso;Terre;Lune;86400;171000;316;7;-9;Contrat ciblé;
+pacification;Escorte de trêve;2.1;Trancher d'après l'archive → Vous placer devant, tous feux allumés;1;aviso;Terre;Lune;86400;171000;1054;16;16;Contrat ciblé;
+passager;Passager sous garde;1;Assister à l'entretien;1;aviso;Terre;Lune;86400;171000;883;5;5;Contrat ciblé;
+piraterie;Chasse aux pirates;3;Les laisser filer;0;patrouilleur;Terre;Lune;86400;172800;596;5;-11;Contrat ciblé;
+releves;Vol d'essai scientifique;2;Noter la valeur avec un doute;3;aviso;Terre;Lune;86400;171000;770;5;5;Contrat ciblé;
+reparation;Dépannage en vol;2;Poser une pièce standard;11;aviso;Terre;Lune;86400;171000;1190;5;5;Contrat ciblé;
+repris;Vaisseau volé à reprendre;2;Racheter le vaisseau aux voleurs;20;aviso;Terre;Lune;86400;171000;965;5;-2;Contrat ciblé;
+sauvetage;Appel de détresse;1;S'amarrer malgré la rotation;1;aviso;Terre;Lune;86400;171000;351;12;11;Contrat ciblé;
+temoin;Boîte noire;3;Dire ce qu'il veut entendre;2;aviso;Terre;Lune;86400;171000;756;5;11;Contrat ciblé;
+vaccins;Remèdes à livrer;1;Donner le froid du bord aux remèdes;6;aviso;Terre;Lune;86400;171000;490;12;9;Contrat ciblé;

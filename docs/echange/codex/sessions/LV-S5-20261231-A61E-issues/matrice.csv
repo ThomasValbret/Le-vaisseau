@@ -1,0 +1,27 @@
+﻿Famille;Type;Versions;Chemins au jour;Chemins prévus;Dont armés;Port · arrivées;Port · refus;Port · objectifs transmis;Port · erreurs;Jeu #139 · arrivées rechargées;Jeu #139 · décisions ou arrêt de l’essai;Points de contrôle;Jeu B.2 · contrôle supplémentaire;Arrivée confirmée dans Jeu · au moins un contexte
+Fret urgent;fret;Fret urgent / Entrepôt à vider;6;6;0;3;0;0;0;3;Fret urgent (1) / Fret urgent (2) / Fret urgent (3);;;oui
+Pli scellé;courrier_scelle;Pli scellé;3;3;0;3;0;0;0;1;Pli scellé (1);;;oui
+Passager sous garde;passager;Passager sous garde / Témoin à faire sortir;6;6;0;2;1;0;0;1;Passager sous garde (1);;;oui
+Remèdes à livrer;vaccins;Remèdes à livrer / Quarantaine;6;6;0;2;1;0;0;1;Remèdes à livrer (1);;;oui
+Appel de détresse;sauvetage;Appel de détresse / Habitat à la dérive;6;6;0;3;0;0;0;1;Appel de détresse (1);;;oui
+Aller voir;temoin;Aller voir / Boîte noire;6;6;0;3;0;0;0;1;Boîte noire (3);;;oui
+Relevés scientifiques;releves;Relevés scientifiques / Vol d'essai scientifique;6;6;0;3;0;0;0;1;Vol d'essai scientifique (2);;;oui
+Escorte de convoi;convoi;Escorte de convoi / Garde d'un chantier orbital;6;6;2;2;1;0;0;3;Escorte de convoi (1) / Escorte de convoi (2) / Escorte de convoi (3);Bilan de réussite avec tous les cargos muets;;oui
+Inspection;inspection;Inspection / Contrôle en vol;6;6;0;3;0;0;0;1;Contrôle en vol (2);;;oui
+Dépannage en vol;reparation;Dépannage en vol / Régulateur d'air;6;6;0;3;0;0;0;1;Dépannage en vol (2);;;oui
+Enquête sur un faux;enquete;Enquête sur un faux / Transpondeur volé;6;6;0;2;1;0;0;3;Transpondeur volé (1) / Transpondeur volé (2) / Transpondeur volé (3);;;oui
+Évacuation;evacuation;Évacuation / Paquebot en perdition;6;6;0;2;1;0;0;3;Paquebot en perdition (1) / Paquebot en perdition (2) / Paquebot en perdition (3);;;oui
+Médiation;mediation;Médiation / Mutinerie à juger;6;6;0;2;1;0;0;1;Mutinerie à juger (2);;;oui
+Chasse aux pirates;piraterie;Chasse aux pirates / Repaire de pirates;6;6;2;2;1;0;0;1;Chasse aux pirates (3);Fuite et détention simultanées au banc;;oui
+Levée de blocus;blocus;Levée de blocus / Couloir fermé;6;6;4;1;0;2;0;3;Couloir fermé (1) / Couloir fermé (2) / Couloir fermé (3);Bilan de réussite malgré le port fermé;;oui
+Sommet à bord;sommet;Sommet à bord / Sommet sous dôme;6;6;0;2;1;0;0;0;Borne du script atteinte à 2592000 s en casques;;vedette · Entrer seul, et s'asseoir entre eux · 158400 s · Arrivée : Lune. Mission accomplie, 3160 crédits d'indemnité.;oui
+Épave à récupérer;epave;Épave à récupérer / Habitat abandonné;6;6;0;3;0;0;0;1;Épave à récupérer (3);;;oui
+Vaisseau volé à reprendre;repris;Vaisseau volé à reprendre / Coque volée au chantier;8;8;0;4;0;0;0;1;Vaisseau volé à reprendre (2);Condition de prise à vérifier;;oui
+Galerie effondrée;mine;Galerie effondrée / Équipage prisonnier;6;6;0;3;0;0;0;1;Équipage prisonnier (1);;;oui
+Prise d'otages;otages;Prise d'otages / Vaisseau détourné;18;18;6;2;5;0;0;1;Vaisseau détourné (1.3);Condition de prise à vérifier;;oui
+Maintien de la paix;pacification;Maintien de la paix / Escorte de trêve;18;18;0;9;0;0;0;1;Escorte de trêve (2.1);;;oui
+Tenir une ligne;ligne;Tenir une ligne / Tenir un port;18;18;0;9;0;0;0;1;Tenir une ligne (1.1);;;oui
+Assaut d'une station;assaut;Assaut d'une station / Forteresse volante;18;18;6;6;0;1;0;1;Forteresse volante (3.1);Condition de prise à vérifier;;oui
+Les voix de Pallas;noms_de_pallas;Les voix de Pallas;3;3;0;3;0;0;0;0;Commande refusée à 7034400 s après reprise, commandement indisponible;;État du titulaire à 1245600 s et après reprise · inconscient;non
+Essai d'un moteur;essai_moteur;Essai d'un moteur;3;3;0;3;0;0;0;0;Commande refusée à 5909520 s après reprise, commandement indisponible;;État du titulaire à 1762320 s et après reprise · inconscient · Ordre refusé à 5909520 s · reprise à 5995920 s · décision conservée True;non
+La flotte blanche;flotte_blanche;La flotte blanche;3;3;0;2;1;0;0;1;La flotte blanche (3);;;oui
