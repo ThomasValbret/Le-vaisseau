@@ -879,7 +879,7 @@ class Atelier3D(QDialog):
         self.decision_mission = QWidget()
         choix = QVBoxLayout(self.decision_mission)
         choix.setContentsMargins(0, 0, 0, 0)
-        self.choix_mission = self.liste(choix, [], "Décision de mission")
+        self.choix_mission = self.liste(choix, [], "Décision de mission en attente")
         valider = self.bouton(choix, "Confirmer le choix", lambda: self.partie.choisir(self.choix_mission.currentData()))
         valider.setProperty("role", "principal")
         self.decision_mission.hide()
