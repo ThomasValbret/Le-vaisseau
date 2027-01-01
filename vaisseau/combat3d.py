@@ -635,8 +635,8 @@ class Combat3D(Bataille):
             v=s.vies.get(q["nom"])
             q["sante"]=clamp(v.sante*1000) if v else 0
             if v:q["fatigue"]=clamp(v.fatigue*1000)
-        self.acc=max(0.,min(self._acc_max(),12*G))/1000
         self.moteur=self._acc_max()
+        self.acc=max(0.,self.moteur)/1000
         self.radiateurs=clamp(sum(s.machines[u].objet.etat if u in s.machines else 0 for u in self.ids_radiateurs)/max(1,len(self.ids_radiateurs)))
         for x,u in zip(self.montures,self.ids_montures):
             m=s.machines.get(u);x["etat"]=clamp(m.objet.etat) if m and m.capable else 0
@@ -686,7 +686,7 @@ class Combat3D(Bataille):
             if dot(avant,cible)<-.99 and norme(axe)<.01:
                 axe=unit(cross(avant,(0,0,1) if abs(avant[2])<.9 else (0,1,0)))
             omega=mul(axe,.035)
-            if dot(avant,cible)>.999 and norme(v.omega)<.01:accel=mul(avant,min(norme(demande),12*G))
+            if dot(avant,cible)>.999 and norme(v.omega)<.01:accel=mul(avant,norme(demande))
         carriere=getattr(self.carriere,"c",None)
         if carriere is not None:
             B3.regime_poussee(carriere, POUSSEE_COMBAT)
