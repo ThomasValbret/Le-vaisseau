@@ -40,6 +40,12 @@ async function envoyer(d, suite = null) {
 function demander(d, acquerir = avanceManuelle(d), suite = null) {
   requete = requete.then(async () => {
     occupe = true;
+    const attenteServeur = setTimeout(() => {
+      $("traitement").textContent = d.type === "temps" ? "Le monde évolue…"
+        : d.type === "sauver" ? "Sauvegarde en cours…"
+        : d.type === "partie" ? "Préparation de la campagne…" : "Traitement de l’ordre…";
+      $("traitement").hidden = false;
+    }, 500);
     try {
       if (acquerir && !ticketTemps) await envoyer(controleTemps("prendre"));
       if (suite && suite !== derniereAvance) return false;
@@ -54,7 +60,11 @@ function demander(d, acquerir = avanceManuelle(d), suite = null) {
       $("resume").textContent = "Le serveur ne répond plus.";
       console.error(e);
       return false;
-    } finally { occupe = false; }
+    } finally {
+      clearTimeout(attenteServeur);
+      $("traitement").hidden = true;
+      occupe = false;
+    }
   });
   return requete;
 }
@@ -69,6 +79,7 @@ const combat = (action, plus = {}) => demander({type: "bataille", action, ...plu
 const forcer = (pupitre, ordre) => combat("forcer", {pupitre, ordre});
 
 function recevoir(e, suite = null) {
+  Musique.suivre(e);
   const avant = etat; etat = e; sale = true; if (etages > 1) montrerEtage();
   const changementPartie = avant && avant.session_temps !== e.session_temps;
   if (changementPartie) {
@@ -94,6 +105,7 @@ function recevoir(e, suite = null) {
   if (e.gens && (!choisi || !e.gens.some(g => g.nom === choisi))) choisi = e.capitaine;
   if (avant?.mode !== e.mode) { if (![avant?.mode, e.mode].every(m => m === "bord" || m === "bataille")) derniere = 1; vus.clear(); $("menu").hidden = true; }
   afficher();
+  Musique.afficher();
 }
 const notes = [];
 function noter(texte, classe = "") { const h = etat?.minute != null ? heure(etat.minute) + " " : ""; notes.push([h + texte, classe]); if (notes.length > 120) notes.shift(); }
@@ -167,6 +179,7 @@ $("avance-reste").onclick = () => {
   }
 };
 document.addEventListener("keydown", e => {
+  if (e.target.closest?.("[data-musique], [data-volume]")) return;
   if (!etat || etat.accueil || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey) return;
   if (e.code === "Space") { e.preventDefault(); regler(vitesse ? 0 : derniere); }
   else if (/^[1-6]$/.test(e.key)) regler(VITESSES[e.key - 1]);
@@ -188,34 +201,7 @@ function maj(id, donnees, dessiner) {   // ne touche qu'à ce qui a changé, et 
 }
 const heure = m => `${String(Math.floor(m / 60)).padStart(2, "0")} h ${String(m % 60).padStart(2, "0")}`;
 function fil(id, lignes) { const d = $(id), p = d.parentElement, bas = p.scrollHeight - p.scrollTop - p.clientHeight < 40; const cle = JSON.stringify(lignes); if (vus.get(id) === cle) return; vus.set(id, cle); d.replaceChildren(...lignes.map(([t, c]) => /\S {2,}\S/.test(t) && t.includes("\n") ? el("pre", {textContent: t}) : el("p", {textContent: t, className: c || ""}))); if (bas) p.scrollTop = p.scrollHeight; }
-function afficherAccueil() {
-  const e = etat;
-  const graine = el("input", {id: "graine", value: $("graine")?.value ?? (e.graine || "parole"), "aria-label": "Graine"});
-  const fichier = el("input", {id: "fichier", value: $("fichier")?.value ?? "partie.json", "aria-label": "Fichier de sauvegarde"});
-  const nomSauvegarde = () => fichier.value.trim() || "partie.json";
-  const scenarios = e.scenarios || [];
-  const briefing = scenarios.find(s => s.id === "commandement")?.briefing;
-  $("accueil").replaceChildren(
-    el("section", {className: "accueil-carriere", "aria-labelledby": "titre-accueil"},
-      el("div", {className: "accueil-texte"},
-        el("h1", {id: "titre-accueil", textContent: "Le Vaisseau"}),
-        briefing ? el("div", {className: "accueil-intro"},
-          el("p", {className: "doux", textContent: `Mission d’ouverture · ${briefing.de} → ${briefing.vers}`}),
-          el("h2", {textContent: briefing.titre}),
-          el("p", {textContent: briefing.ordre})) : null,
-        e.refus ? el("p", {className: "mal", role: "alert", textContent: e.refus}) : null,
-        el("div", {className: "accueil-champs"}, el("label", {}, "Graine", graine), el("label", {}, "Fichier de sauvegarde", fichier)),
-        el("div", {className: "ligne"},
-          bouton("Prendre le commandement", () => demander({type: "partie", faire: "nouvelle", graine: graine.value.trim() || "parole", fichier: nomSauvegarde()}), {className: "fort"}),
-          bouton("Reprendre", () => demander({type: "partie", faire: "reprendre", fichier: nomSauvegarde()}))))),
-    el("details", {className: "accueil-exercices"},
-      el("summary", {textContent: "Exercices et scénarios d’essai"}),
-      ...scenarios.map(s => el("div", {className: "essai"},
-        el("span", {}, el("b", {textContent: s.nom}), el("br"), el("span", {className: "doux", textContent: s.texte})),
-        bouton("Ouvrir", () => demander({type: "partie", faire: "scenario", scenario: s.id, graine: graine.value.trim() || s.graine, fichier: nomSauvegarde()}), {"aria-label": "Ouvrir : " + s.nom})))),
-    el("details", {className: "accueil-aide"}, el("summary", {textContent: "Aide de jeu"}),
-      el("p", {textContent: "Espace met en pause. Les touches 1 à 6 règlent l’allure. Le champ de commande du bord accepte aide, état, postes, repas, gravité et les autres ordres de carrière."})));
-}
+function afficherAccueil() { Salon.afficherAccueil(); }
 function afficher() {
   const avance = derniereAvance, partielle = $("avance-partielle");
   const texteAvance = avanceIncertaine != null ? `Avance sans confirmation (${avanceIncertaine}). Consultez l'heure du serveur avant de la redemander.`
@@ -303,7 +289,8 @@ function commandement() {
       }, {className: "fort"})]
     : m ? [bouton("Suivre le vol", () => ouvrirOnglet("port"))]
       : [bouton("Appareiller", () => taper("partir"), {className: "fort", disabled: !e.commandement_disponible || !!obstacles.length}),
-        bouton("Préparer le départ", () => ouvrirOnglet("port"))];
+        bouton("Préparer le départ", () => ouvrirOnglet("port")),
+        boutonOffres(p)];
   r.push(el("section", {className: "briefing"},
     el("p", {className: "doux", textContent: situation}),
     el("h3", {textContent: ordre.titre}),
@@ -312,7 +299,8 @@ function commandement() {
     el("div", {className: "ligne"}, actionsMission)));
   r.push(el("div", {className: "ligne actions-commandement"},
     bouton("Rapports reçus", () => ouvrirOnglet("rapports")),
-    bouton("Équipage et ordres", () => ouvrirOnglet("equipage"))));
+    bouton("Équipage et ordres", () => ouvrirOnglet("equipage")),
+    e.postes && bouton("Postes de combat", () => $("postes-bord")?.focus())));
   if (e.gens.length) {
     r.push(el("div", {className: "portraits", role: "group", "aria-label": "Ouvrir un dossier"},
       e.gens.map(g => bouton([buste(g, g.nom === e.capitaine, 42)], () => choisir(g.nom),
@@ -344,7 +332,7 @@ function commandement() {
 const commun = {poste: "", quoi: "rassembler", tache: ""};
 function auxPostes() {   // un ordre de la vie du bord : à toute heure, ennemi ou pas
   const p = etat.postes; if (!p) return [];
-  return [el("h3", {textContent: "Postes de combat"}), el("p", {textContent: p.tenus ? (p.attendus ? `L'équipage gagne ses postes : ${p.attendus} n'y sont pas encore.` : `Tout le monde est à son poste depuis ${p.depuis} minutes.`) : "L'équipage vit selon l'horaire."}),
+  return [el("h3", {id: "postes-bord", tabIndex: -1, textContent: "Postes de combat"}), el("p", {textContent: p.tenus ? (p.attendus ? `L'équipage gagne ses postes : ${p.attendus} n'y sont pas encore.` : `Tout le monde est à son poste depuis ${p.depuis} minutes.`) : "L'équipage vit selon l'horaire."}),
     el("div", {className: "ligne"}, bouton(p.tenus ? "Fin des postes de combat" : "Aux postes de combat", () => homme("postes", null, {tenir: !p.tenus}), {className: "fort"}),
       ...Object.entries(p.exercices).map(([k, x]) => bouton(`S'exercer contre ${x.nom}`, () => homme("manoeuvres", null, {contre: k}), {disabled: !!x.refus, title: x.refus || "Même combat, mêmes gens, charges inertes. L'équipage part d'où il est."}))),
     el("p", {className: "doux", textContent: p.tenus ? "Les postes restent tenus jusqu’à votre ordre explicite de rompre ou de relever. Secours, veille médicale et avaries restent actifs." : `Exercice de l'équipage : ${p.pratique} %. Un dormeur met environ ${p.reveil.toLocaleString("fr")} minutes à se mettre en route.` + (p.pour_rien > 1 ? ` ${p.pour_rien} alertes sans personne en vue ces derniers jours : on commence à traîner.` : "")})];
@@ -644,16 +632,38 @@ function amenagements(a) {
     el("details", {open: deplie.amenager, ontoggle: e => deplie.amenager = e.target.open}, el("summary", {textContent: `Installer (${a.choix.length})`}), a.choix.map(x => ce(x, bouton(`${x.prix.toLocaleString("fr")} crédits, ${x.jours} j`, () => quai("amenager", x), {disabled: !!x.refus || x.prix > etat.credits}))))];
 }
 const deplie = {amenager: false};
+function boutonOffres(p) {
+  return bouton("Missions du port (" + p.missions.length + ")", async () => {
+    if (onglet !== "port") await ouvrirOnglet("port");
+    $("offres-port")?.scrollIntoView({block: "start"});
+    $("offres-port")?.focus({preventScroll: true});
+  });
+}
 function port() {
   const p = etat.port;
   return [el("h2", {textContent: p.attend.choisie ? "Mission acceptée" : "Ordre en cours"}), el("p", {}, el("b", {textContent: p.attend.titre}), ` vers ${p.attend.vers}. `, p.attend.ordre),
     p.obstacles.length ? el("p", {className: "mal", textContent: "Départ impossible : " + p.obstacles.join(" ")}) : null,
     el("div", {className: "ligne"}, bouton("Partir", () => taper("partir"), {className: "fort", disabled: !!p.obstacles.length}), p.attend.choisie ? bouton("Rendre la mission", () => taper("renoncer")) : null, bouton("Réparer le vaisseau", () => taper("reparer")), bouton(`Finir les travaux (${p.travaux})`, () => taper("finir"), {disabled: !p.travaux})),
+    boutonOffres(p),
     el("h3", {textContent: "Façon de voler"}), liste(p.auto ? "auto" : (p.vols.find(v => v.choisi) || {}).cle, {auto: "laisser faire le pilote", ...Object.fromEntries(p.vols.filter(v => !v.refus).map(v => [v.cle, v.texte]))}, v => taper("vol " + v), "Façon de voler"),
     p.auto && p.vols.some(v => v.choisi) ? el("p", {className: "doux", textContent: `Le pilote propose : ${p.vols.find(v => v.choisi).texte}.`}) : null, p.recommandation ? el("p", {textContent: p.recommandation}) : null, el("p", {className: "doux", textContent: p.fragile}), ...route(), ...ordres(), ...p.vols.filter(v => v.refus).map(v => el("p", {className: "doux", textContent: `Impossible : ${v.texte}. ${/^il faut/i.test(v.refus) ? v.refus[0].toUpperCase() + v.refus.slice(1) : "Il manque : " + v.refus}.`})),
     ...acceleration(), ...amenagements(p.amenagements), ...munitions(p.munitions), ...conduite(p.conduite), ...armement(p.armement), el("h3", {textContent: "Drones"}), bouton("Ouvrir l'atelier des drones", () => basculerAtelier(true)),
-    el("h3", {textContent: "Proposé par ce port"}), ...p.missions.map(m => el("div", {style: "margin-bottom:9px"}, el("div", {className: "ligne"}, el("b", {style: "flex:1", textContent: `${m.titre}, vers ${m.vers}`}), bouton("Se renseigner", () => taper("renseignement verifier " + m.n), {title: "Un second avis, contre de l'influence ou des crédits"}), bouton("Accepter", () => taper("accepter " + m.n), {disabled: p.attend.choisie || !!m.manque.length})), el("span", {className: "doux", textContent: `${m.paie} crédits, ${m.delai} jours. ${m.ordre}`}),
-      ...m.savoir.map(x => el("div", {textContent: x})), m.manque.length ? el("div", {className: "mal", textContent: "Hors de portée : " + m.manque.join(", ") + "."}) : null))];
+    el("h3", {id: "offres-port", tabIndex: -1, textContent: "Missions du port"}),
+    !p.missions.length ? el("p", {textContent: "Aucune autre mission proposée à cette escale."})
+      : el("p", {className:"doux", textContent: p.attend.choisie ? "Vous avez déjà accepté une mission."
+        : "Accessibles avec ce bâtiment • " + p.missions.filter(m => !m.manque.length).length + " sur " + p.missions.length}),
+    ...p.missions.map(m => el("article", {className:"offre"},
+      el("div", {className:"ligne"}, el("h3", {textContent:m.titre}), el("span", {className:"prix", textContent:m.paie.toLocaleString("fr") + " crédits"})),
+      el("p", {className:"doux", textContent:"Vers " + m.vers + " · Vol estimé " + (m.vol_estime == null ? "indisponible" : m.vol_estime + " j") + " · Délai à quai de base " + m.delai + " j"}),
+      el("p", {textContent:m.ordre}), ...m.savoir.map(x => el("p", {textContent:x})),
+      m.manque.length ? el("p", {className:"mal", textContent:"Hors de portée • " + m.manque.join(", ") + "."}) : null,
+      el("div", {className:"ligne actions"},
+        bouton("Accepter", async () => {
+          if (occupe) return;
+          const ok = await taper("accepter " + m.n);
+          if (ok && !etat.refus) $("panneau").scrollTop = 0;
+        }, {className: !p.attend.choisie && !m.manque.length ? "fort" : "", disabled:p.attend.choisie || !!m.manque.length}),
+        bouton("Se renseigner", () => taper("renseignement verifier " + m.n), {title:"Un second avis, contre de l’influence ou des crédits"}))))];
 }
 function decision() {
   const d = etat.decision;

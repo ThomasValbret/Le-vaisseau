@@ -68,6 +68,11 @@ def creer_serveur(port=0, graine=None, fichier=None, bord=None, jeu=None):
     depart = lire_plan(None) if fichier is DEPART else None
     pages = {"/": ("plan.html" if fichier else "jeu.html" if jeu else "page.html", "text/html"), "/rendu.js": ("rendu.js", "text/javascript"), "/jeu.js": ("jeu.js", "text/javascript"), "/personnages.js": ("personnages.js", "text/javascript"), "/carte.js": ("carte.js", "text/javascript"), "/alentours.js": ("alentours.js", "text/javascript"), "/quai.js": ("quai.js", "text/javascript"), "/cameras.js": ("cameras.js", "text/javascript"), "/route.js": ("route.js", "text/javascript"), "/ondes.js": ("ondes.js", "text/javascript"), "/passerelle.js": ("passerelle.js", "text/javascript"), "/atelier.js": ("atelier.js", "text/javascript")}
     if jeu:
+        for module in ("musique", "accueil"):
+            pages[f"/{module}.js"] = (f"{module}.js", "text/javascript")
+        for nom in ("orbite", "veille", "alerte"):
+            pages[f"/musique/{nom}.mp3"] = (f"musique/{nom}.mp3", "audio/mpeg")
+        pages["/illustrations/capitaine.webp"] = ("illustrations/capitaine.webp", "image/webp")
         pages["/illustrations.js"] = ("illustrations.js", "text/javascript")
         pages["/carene.js"] = ("carene.js", "text/javascript")
         for nom in ("carene", "passerelle", "exercices", "equipage", "materiel", "ponts", "rubriques", "services"):
@@ -125,7 +130,11 @@ def creer_serveur(port=0, graine=None, fichier=None, bord=None, jeu=None):
             self.send_header("Content-Length", str(len(donnees)))
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-            self.wfile.write(donnees)
+            try:
+                self.wfile.write(donnees)
+            except (BrokenPipeError, ConnectionResetError):
+                # L'onglet a été rechargé ou fermé pendant la réponse.
+                pass
 
         def do_GET(self):
             if not self._local():
@@ -146,6 +155,13 @@ def creer_serveur(port=0, graine=None, fichier=None, bord=None, jeu=None):
             return self._repondre(404, {"erreur": "inconnu"})
 
         def do_POST(self):
+            if self.path == "/quitter" and jeu and self._local():
+                with session.verrou:
+                    if not jeu.accueil or self.headers.get("X-Session-Jeu") != session_temps:
+                        return self._repondre(403, {"erreur": "Retournez à l’accueil avant de quitter."})
+                    self._repondre(200, {"quitte": True})
+                self.server.shutdown()
+                return
             if not self._local() or not session or self.path != "/commande":
                 return self._repondre(403, {"erreur": "refusé"})
             try:

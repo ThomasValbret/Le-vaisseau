@@ -4,6 +4,8 @@ Le vaisseau : 2156-2256
 
 ## Jouer à la carrière intégrée
 
+[Guide du playtest B](PLAYTEST.md) · Python 3.12, puis **Lancer.cmd** sous Windows ou `sh Lancer.command` sous macOS et Linux.
+
 La même carrière est accessible dans le navigateur, dans une fenêtre Web de bureau et avec les clients historiques Qt.
 
 ```sh

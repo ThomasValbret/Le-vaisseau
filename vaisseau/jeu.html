@@ -177,9 +177,53 @@ header .droite button[aria-pressed=true],#onglets button[aria-pressed=true],#vue
   #vue .zoom{flex-wrap:wrap;justify-content:end}
   #resume{flex-basis:100%}
 }
+/* Salon du capitaine. Les commandes du jeu restent dans la même page. */
+#accueil{width:100%;margin:0;padding:0;min-height:100%;overflow:auto;display:block;position:relative;
+  background:linear-gradient(90deg,#030b11b8,transparent 58%),url("/illustrations/capitaine.webp") 63% 45%/cover no-repeat,#061016}
+.cabine{width:min(580px,100%);min-height:100%;padding:clamp(34px,7vh,100px) clamp(28px,6vw,120px);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:17px}
+#accueil:not([data-page="menu"]) .cabine{background:linear-gradient(90deg,#061117fa 65%,#07131ae8 95%,transparent);width:min(680px,100%);padding-right:clamp(40px,7vw,100px)}
+#accueil h1{color:#f5e6ca;font:400 clamp(36px,4.2vw,68px)/1.07 Georgia,serif;letter-spacing:-.04em;margin:0 0 12px;outline:none}
+#accueil[data-page="menu"] h1{font-size:clamp(49px,6.1vw,106px);white-space:nowrap;letter-spacing:-.056em}
+.repere{display:flex;align-items:center;gap:16px;flex-wrap:wrap;font-size:10px;font-weight:600;letter-spacing:.21em;color:#eabe83;overflow-wrap:anywhere}
+.repere span+span{color:#afc7c7;border-left:1px solid #9a7958;padding-left:16px;letter-spacing:.13em}
+.destinations{display:grid;width:min(330px,100%);gap:3px}
+.destinations button{padding:10px 16px;font:400 clamp(18px,2.2vh,25px)/1.24 Georgia,serif;background:none;border:1px solid transparent;color:#f5e6ca;border-radius:3px}
+.destinations button.fort{background:#e5b87d;color:#181917;display:flex;align-items:center;justify-content:space-between}
+.destinations button.fort:after{content:"→" / "";font:20px system-ui}
+.destinations button:hover:not(:disabled),.destinations button:focus-visible{background:#c9e6ef20;border-color:#b9d1da4f;color:white}
+.destinations button.fort:hover:not(:disabled){background:#ffd794;color:#15232a}
+.options-salon,.actions-salon,.reglage-son{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.options-salon button{background:transparent;color:#a6c1ca;border-color:#89adbc55;font-size:13px}
+#accueil footer{display:grid;gap:14px;color:#acc3c6;font-size:12px;padding-top:16px;border-top:1px solid #92b6b842;width:100%}
+.reglage-son button{color:#eac18a;background:#0a1a1fcc;border-color:#96754d}
+.reglage-son span{color:#cae2e1;font-size:12px}
+input[data-volume]{width:88px;padding:0;cursor:pointer;accent-color:#eebe85}
+#accueil label{width:100%;margin:0 0 4px;gap:6px}
+#accueil label input{padding:10px}
+.cabine article{border-top:1px solid #51656a;padding:14px 0 0;width:100%}
+.cabine article small{color:#eac18a}
+.cabine p{max-width:52ch;margin:0;line-height:1.55}
+.cabine article p{margin:5px 0 10px}
+.cabine h2{color:#f0dfc8;font-size:19px}
+#offres-port{color:var(--or);font-size:17px;outline:none}
+.offre{margin-top:12px;padding:12px 0 0;border-top:1px solid var(--trait)}
+.offre h3{margin:0;color:var(--encre);font:20px/1.2 Georgia,serif}
+.offre .prix{margin-left:auto;color:var(--or);font-variant-numeric:tabular-nums}
+.offre .doux{margin:6px 0}
+.offre .actions{margin-top:8px}
+#traitement{position:fixed;z-index:30;top:14px;left:50%;transform:translateX(-50%);background:#10232df5;color:#ffddaa;
+  border:1px solid #977655;padding:10px 18px;border-radius:4px;box-shadow:0 6px 18px #0007;pointer-events:none}
+@media(max-width:850px){
+  #accueil{background-position:72% center}
+  .cabine{background:linear-gradient(90deg,#08141af2,#08141aae 70%,transparent);width:100%;padding:32px 7vw}
+  #accueil[data-page="menu"] h1{font-size:clamp(42px,10vw,62px)}
+  .destinations{width:min(265px,85vw)}
+  .destinations button{padding:9px 10px}
+}
 </style>
 </head>
 <body>
+<div role="status" id="traitement" hidden></div>
 <main id="accueil" hidden></main>
 <header>
   <svg class="insigne" width="48" height="36" viewBox="0 0 48 36" aria-hidden="true">
@@ -197,7 +241,7 @@ header .droite button[aria-pressed=true],#onglets button[aria-pressed=true],#vue
     <button id="versAlentours" type="button">Vue tactique</button><button id="versCarte" type="button">Carte du système</button>
     <button id="style" type="button">Style tuiles</button>
   </div>
-  <div class="ligne" role="group" aria-label="Carrière"><button id="sauver" type="button">Sauvegarder</button><button id="accueilBouton" type="button">Accueil</button></div>
+  <div class="ligne" role="group" aria-label="Carrière"><button type="button" data-musique>♪ Musique</button><input type="range" min="0" max="100" data-volume aria-label="Volume musical"><button id="sauver" type="button">Sauvegarder</button><button id="accueilBouton" type="button">Accueil</button></div>
 </header>
 <main id="bord" class="ecran">
   <div class="vue" id="vue"><canvas id="carte" tabindex="0" role="img" aria-label="Plan installé et dernières observations du capitaine"></canvas><div id="menu" hidden></div>
@@ -252,6 +296,8 @@ header .droite button[aria-pressed=true],#onglets button[aria-pressed=true],#vue
 <script src="/passerelle.js"></script>
 <script src="/carene.js"></script>
 <script src="/volume.js"></script>
+<script src="/musique.js"></script>
+<script src="/accueil.js"></script>
 <script src="/jeu.js"></script>
 </body>
 </html>

@@ -106,6 +106,7 @@ class Jeu:
     def __init__(self, fichier=None, graine="parole", accueil=False, *, carriere=None):
         self.verrou = Lock()
         self.accueil = bool(accueil) and not (fichier and Path(fichier).exists())
+        self.en_cours = not self.accueil
         self._ouvrir(fichier, graine, carriere=carriere)
 
     def _ouvrir(self, fichier=None, graine="parole", *, carriere=None):
@@ -855,20 +856,40 @@ class Jeu:
             fichier = Path(d.get("fichier") or "partie.json")
             if not fichier.exists():
                 raise Interdit("Aucune sauvegarde à reprendre.")
-            self._ouvrir(fichier)
+            precedent = vars(self).copy()
+            try:
+                self._ouvrir(fichier)
+            except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as erreur:
+                # La reprise peut échouer après l’import, pendant le raccord au bord.
+                vars(self).update(precedent)
+                raise Interdit("Impossible de charger cette sauvegarde. Vérifiez le fichier.") from erreur
+            self.en_cours = True
             self.accueil = False
+            return
+        if faire == "continuer" and self.accueil and self.en_cours:
+            self.accueil = False
+            return
+        if faire == "generer" and self.accueil:
+            graine = str(d.get("graine") or "").strip()
+            if not graine or len(graine) > 40 or d.get("confirmation") is not True:
+                raise Interdit("Confirmez la création du monde avec une graine de 1 à 40 caractères.")
+            self._ouvrir(carriere=Carriere(graine))
+            self.en_cours = False
             return
         if faire == "accueil":
             self._au_calme()
             self.accueil = True
             return
         if faire not in ("nouvelle", "scenario"):
-            raise Interdit("Indiquez nouvelle, reprendre, scenario ou accueil.")
+            raise Interdit("Choisissez une action disponible depuis le menu de la campagne.")
         graine = str(d.get("graine") or "parole")[:40]
         fichier = Path(d.get("fichier") or "partie.json")
         if fichier.exists() or fichier.is_symlink():
             raise Interdit("Ce nom de sauvegarde est déjà utilisé. Choisissez un autre nom, ou utilisez Reprendre.")
-        self._ouvrir(carriere=Carriere(graine))
+        # Le monde tout juste généré est celui du briefing et du départ.
+        if self.en_cours or not self.accueil or faire == "scenario" or self.c.graine != graine:
+            self._ouvrir(carriere=Carriere(graine))
+        self.en_cours = True
         self.fichier = fichier  # nom proposé, encore libre à vérifier au premier enregistrement
         if faire == "scenario":
             scenarios.appliquer(self, d.get("scenario") or "commandement")
@@ -893,7 +914,19 @@ class Jeu:
         """connu : empreinte du plan que la page a déjà ; il n'est renvoyé que s'il a changé."""
         self._verifier_destinataire()
         if self.accueil:
-            return {"refus": refus, "accueil": True, "mode": "accueil", "scenarios": scenarios.liste(), "graine": self.c.graine, "version": "playtest", "console": [], "evenements": []}
+            from chantier import histoire
+            from societe import reseau
+            c = self.c
+            # Archives publiques antérieures à la prise de commandement uniquement.
+            debut = c.societe.get("depart", 0)
+            chronique = [{"date": histoire.date(f["mois"]), "texte": vu[0], "fiabilite": vu[1]}
+                         for f in c.monde["faits"][:debut][-18:]
+                         if f["id"] < debut and not f.get("secret")
+                         and (vu := reseau.vu_du_bord(c.societe, c.monde, f))]
+            return {"refus": refus, "accueil": True, "mode": "accueil", "scenarios": scenarios.liste(),
+                    "sauvegardes": self._sauvegardes(),
+                    "graine": c.graine, "version": "Playtest B", "en_cours": self.en_cours,
+                    "prologue": C.PROLOGUE, "chronique": chronique, "console": [], "evenements": []}
         scene_active, attente = (self.a if self.fil else None), None
         if not self.b and not self.fil and (point := PP.point(self.c)):
             attente = PP.reprendre(self.c, point)
@@ -940,6 +973,22 @@ class Jeu:
                 r["alentours"] = AL.vue(self.c, AL.heure(self.c))
             return r
         return {**r, **self._bord(), **bataille}
+
+    @staticmethod
+    def _sauvegardes():
+        """Noms de parties locales usuelles. Un autre emplacement reste saisissable."""
+        noms = []
+        for chemin in Path.cwd().glob("partie*.json"):
+            try:
+                if chemin.is_symlink() or not chemin.is_file():
+                    continue
+                with chemin.open("rb") as f:
+                    debut = f.read(80)
+                if debut.startswith(b'{"version":') and b'"vaisseau":' in debut:
+                    noms.append(chemin.name)
+            except OSError:
+                continue
+        return sorted(noms)
 
     def _besoins(self):
         """Ce que tout le monde sent à bord. Qui aime qui n'y est pas : cela se devine."""
@@ -1010,7 +1059,7 @@ class Jeu:
         c = self.c
         cle = (id(c), c.jour, c.lieu, len(c.journal), len(c.equipage), c.credits, repr(c.relations), repr(c.contacts), len(c.travaux), bool(c.choisie), repr(c.vol), repr(c.postes))
         if self.offres_vues[0] != cle:
-            self.offres_vues = cle, [{"n": i, "titre": o["titre"], "vers": o["vers"], "ordre": o.get("ordre", ""), "paie": o.get("indemnite", 0), "delai": o.get("delai", 0), "manque": T.obstacles(c, o), "savoir": RE.dire_dossier(c, o)} for i, o in enumerate(c.offres(), 1)]
+            self.offres_vues = cle, [{"n": i, "titre": o["titre"], "vers": o["vers"], "ordre": o.get("ordre", ""), "paie": o.get("indemnite", 0), "delai": o.get("delai", 0), "vol_estime": c.trajet(o), "manque": T.obstacles(c, o), "savoir": RE.dire_dossier(c, o)} for i, o in enumerate(c.offres(), 1)]
         return self.offres_vues[1]
 
     def _amenagements(self):
