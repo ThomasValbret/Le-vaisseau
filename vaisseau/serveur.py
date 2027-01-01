@@ -70,10 +70,11 @@ def creer_serveur(port=0, graine=None, fichier=None, bord=None, jeu=None):
 
     pages["/volume.js"] = ("volume.js", "text/javascript")
     fenetre_temps, ticket_temps = None, None
+    session_temps = secrets.token_urlsafe(16) if jeu else None
 
     def commande_carriere(demande):
         """Le serveur change d'arbitre et consomme les tickets sous le verrou du jeu."""
-        nonlocal fenetre_temps, ticket_temps
+        nonlocal fenetre_temps, ticket_temps, session_temps
         fenetre = demande.get("fenetre")
         if demande.get("type") == "controle_temps":
             if not isinstance(fenetre, str) or not 1 <= len(fenetre) <= 80:
@@ -96,6 +97,7 @@ def creer_serveur(port=0, graine=None, fichier=None, bord=None, jeu=None):
         etat = jeu.agir(demande)
         if jeu.c is not carriere or jeu.accueil != accueil:
             fenetre_temps, ticket_temps = None, None
+            session_temps = secrets.token_urlsafe(16)
         return {**etat, "ticket_temps": ticket_temps if fenetre == fenetre_temps else None}
 
     class Requete(BaseHTTPRequestHandler):
@@ -132,7 +134,7 @@ def creer_serveur(port=0, graine=None, fichier=None, bord=None, jeu=None):
             if session and self.path == "/etat":
                 with session.verrou:
                     if jeu:
-                        return self._repondre(200, jeu.etat())
+                        return self._repondre(200, {**jeu.etat(), "session_temps": session_temps})
                     return self._repondre(200, {**session.etat(), "plan": plan(), "options": options_combat(), "bord": session.decrire_bord()})
             return self._repondre(404, {"erreur": "inconnu"})
 
@@ -150,7 +152,9 @@ def creer_serveur(port=0, graine=None, fichier=None, bord=None, jeu=None):
             except (ValueError, KeyError, TypeError):
                 return self._repondre(400, {"erreur": "commande illisible"})
             with session.verrou:
-                return self._repondre(200, commande_carriere(ligne) if jeu else session.commander(ligne))
+                etat = ({**commande_carriere(ligne), "session_temps": session_temps} if jeu
+                        else session.commander(ligne))
+                return self._repondre(200, etat)
 
     serveur = ThreadingHTTPServer(("127.0.0.1", port), Requete)
     serveur.daemon_threads = True

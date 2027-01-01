@@ -29,20 +29,21 @@ let ticketTemps = null, derniereAvance = null, avanceIncertaine = null, intentio
 const controleTemps = faire => ({type: "controle_temps", faire});
 const avanceManuelle = d => d.type === "bataille" && d.action === "avancer"
    || d.type === "ligne" && /^(jours|finir)(\s|$)/i.test(d.ligne.trim());
-async function envoyer(d) {
+async function envoyer(d, suite = null) {
   const r = await fetch("/commande", {method: "POST", headers: {"Content-Type": "application/json"},
     body: JSON.stringify({...d, plan: empreinte, fenetre: fenetreTemps, ticket_temps: ticketTemps})});
   if (!r.ok) throw new Error(`Réponse HTTP ${r.status}`);
   const e = await r.json();
   ticketTemps = e.ticket_temps;
-  recevoir(e);
+  recevoir(e, suite);
 }
-function demander(d, acquerir = avanceManuelle(d)) {
+function demander(d, acquerir = avanceManuelle(d), suite = null) {
   requete = requete.then(async () => {
     occupe = true;
     try {
       if (acquerir && !ticketTemps) await envoyer(controleTemps("prendre"));
-      await envoyer(d);
+      if (suite && suite !== derniereAvance) return false;
+      await envoyer(d, suite);
       return true;
     } catch (e) {
       vitesse = 0;
@@ -67,12 +68,18 @@ document.querySelector("#panneau-commandement .saisie").onsubmit = ev => {
 const combat = (action, plus = {}) => demander({type: "bataille", action, ...plus});
 const forcer = (pupitre, ordre) => combat("forcer", {pupitre, ordre});
 
-function recevoir(e) {
+function recevoir(e, suite = null) {
   const avant = etat; etat = e; sale = true; if (etages > 1) montrerEtage();
-  if (e.avance) {
-    derniereAvance = e.avance;
+  const changementPartie = avant && avant.session_temps !== e.session_temps;
+  if (changementPartie) {
+    derniereAvance = avanceIncertaine = null;
+    vitesse = 0;
+  }
+  if (e.avance && !changementPartie) {
+    const jouees = (suite?.jouees || 0) + e.avance.jouees;
+    derniereAvance = suite ? {...suite, jouees, restantes: suite.demandees - jouees} : e.avance;
     avanceIncertaine = null;
-    if (e.avance.restantes) vitesse = 0;
+    if (derniereAvance.restantes) vitesse = 0;
   }
   if (e.accueil) derniereAvance = avanceIncertaine = null;
   if (e.accueil || (avant?.capitaine && e.capitaine && avant.capitaine !== e.capitaine)) notes.length = 0;
@@ -118,12 +125,12 @@ function horloge(t) {
 }
 let envoi = 0;
 function regler(v) {
-  const intention = ++intentionTemps;
+  const intention = ++intentionTemps, session = etat.session_temps;
   vitesse = compte = 0;
   if (v) {
     derniere = v;
     demander(controleTemps("prendre")).then(ok => {
-      if (ok && ticketTemps && intention === intentionTemps) {
+      if (ok && ticketTemps && intention === intentionTemps && session === etat.session_temps) {
         vitesse = v;
         compte = 1;
         vus.delete("temps");
@@ -135,7 +142,11 @@ function regler(v) {
   afficher();
 }
 $("avance-reste").onclick = () => {
-  if (derniereAvance?.restantes) demander({type: "temps", secondes: derniereAvance.restantes}, true);
+  if (derniereAvance?.restantes) {
+    const taillePas = etat.mode === "bataille" ? 120 : 86400;
+    const secondes = Math.min(taillePas, derniereAvance.restantes);
+    demander({type: "temps", secondes}, true, derniereAvance);
+  }
 };
 document.addEventListener("keydown", e => {
   if (!etat || etat.accueil || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || !$("atelier").hidden) return;

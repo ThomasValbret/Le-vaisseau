@@ -131,10 +131,16 @@ try {
         headers:{"Content-Type":"application/json"}, body:demande}).then(r => r.json())));
     assert.deepEqual(resultats.map(r => r.avance.jouees).sort(), [0,7]);
     assert.ok(resultats.every(r => r.instant === avant + 7));
+    await cliquer(a, "avance-reste");
+    await attendre(() => a.lire("etat.instant"), "Reprise du solde indisponible");
+    await a.lire("requete");
+    assert.deepEqual(await a.lire("derniereAvance"), {demandees:13,jouees:13,restantes:0});
+    assert.equal(await a.lire("etat.instant"), avant + 20);
     assert.ok(ancienTicket);
     assert.deepEqual(a.erreurs.concat(b.erreurs), []);
     console.log(JSON.stringify({service:service.pid, chromium:chrome.pid, instantInitial:avant,
-        instantFinal:avant + 7, revendicationPerimee:refuse, doublon:resultats.map(r => r.avance)}));
+        instantApresDoublon:avant + 7, instantApresReprise:avant + 20,
+        revendicationPerimee:refuse, doublon:resultats.map(r => r.avance)}));
 } finally {
     sockets.forEach(s => s.close());
     chrome.kill();
