@@ -2,6 +2,7 @@
 import json
 import unittest
 from copy import deepcopy
+from random import Random
 from unittest.mock import patch
 
 from chantier import (bord3d as B3, branle_bas as BR, chantier_naval as CN, contenu as CT,
@@ -9,8 +10,9 @@ from chantier import (bord3d as B3, branle_bas as BR, chantier_naval as CN, cont
                       pistes_spatiales as PS, quarts as Q, registre_spatial as RS, tirs_directs as TD)
 from chantier.carriere import Carriere
 from chantier.spatial3d import C, add, mul
-from societe import coques as CQ
+from societe import coques as CQ, navires as N
 from tests import test_impacts_monde as IM
+from tests.test_coques import coque as creer_coque
 from vaisseau.jeu import Jeu
 
 
@@ -199,6 +201,39 @@ class PistesEnVol(unittest.TestCase):
         self.assertEqual(apres['piste'], mesure)
         self.assertEqual(apres['reception_piste'], r['reception_piste'])
         self.assertFalse(apres['liaison_pistes']['ondes'])
+
+    def test_contre_missile_tiers_recoit_la_piste_sans_debiter_le_bord(self):
+        jeu, b, _ = IM.ImpactsMonde().partie()
+        c = jeu.c
+        coque = creer_coque(c, militarisation=80, technique=80, automatisation=CQ.SEUL)
+        voyage = N._lancer(c.societe, Random('relais-contre-tiers'), 'patrouille', coque['proprio'],
+                           'Terre', 'Mars', RS.date_mois(c), coque=coque['id'])
+        coque['lieu'] = None
+        c.societe['navires'].append(voyage)
+        tiers = voyage['id']
+        TD.materialiser(c, tiers)
+        menace = IM.ImpactsMonde().salve(b, 'bord', ennemi=True, manque=True)
+        menace['liens']['but'] = tiers
+        t = H.instant(c)
+        position, vitesse = RS.etat_cible(c, tiers, t)
+        menace.update(p=list(add(position, mul(b.ancrage.repere.ey, .25 * C))), v=list(vitesse))
+        piste = self.mesurer(c, menace['id'], t - 1, menace['p'], observateur=tiers)
+        stock_tiers, stock_bord = IN.disponible(c, tiers), IN.disponible(c, 'bord')
+        contre, = IN.lancer(c, tiers, menace['id'], piste, 1, 1000, 1000)
+        piste_depart = deepcopy(contre['piste'])
+        self.assertEqual(IN.disponible(c, tiers), stock_tiers - 1)
+        self.assertEqual(IN.disponible(c, 'bord'), stock_bord)
+        mesure = self.mesurer(c, menace['id'], t, menace['p'], observateur=tiers)
+
+        monde_seul = Carriere.importer(json.loads(json.dumps(c.exporter(avec_activite=False))))
+        fiche = RS.projectiles(monde_seul)[contre['id']]
+        self.assertEqual(fiche['piste'], piste_depart)
+        Q.avancer_secondes(monde_seul, 1)
+        self.assertEqual(fiche['piste'], mesure)
+        self.assertEqual(fiche['reception_piste']['emetteur'], coque['id'])
+        self.assertEqual(fiche['reception_piste']['instant'], t + 1)
+        self.assertEqual(IN.disponible(monde_seul, tiers), stock_tiers - 1)
+        self.assertEqual(IN.disponible(monde_seul, 'bord'), stock_bord)
 
     def test_sauvegarde_active_retrouve_la_meme_reception_apres_rupture(self):
         c, _, f, mesure, _ = self.salve_lointaine()
