@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from chantier import biographies as BIO, dossiers, histoire, horloge, identifiants as IDS
 from chantier import interface, passes as PAS, personnalites as PN, personnel, personnes as PE
-from chantier import quarts, temoignages as TEM, vie
+from chantier import psyche, quarts, temoignages as TEM, vie
 from chantier.carriere import Carriere
 from chantier.vaisseau import Interdit
 
@@ -192,3 +192,89 @@ class Biographies(unittest.TestCase):
                      interpretation="aide", certitude=1, fondement="familles:absent")
         self.assertEqual(c.equipage, avant)
         self.assertFalse(TEM.vue_connaissances(c))
+
+
+class Courrier(unittest.TestCase):
+    def setUp(self):
+        self.c = c = Carriere("date")
+        self.g = PAS._gens(c, "Maud")
+        self.g.update(dates={"naissance": c.jour}, histoires=["naissance"])
+        self.adresse = TEM.adresse_personnelle(c, "Maud")
+
+    def test_sans_nouvelles_meme_en_mission_puis_remise_tardive_et_releve(self):
+        c = self.c
+        psyche.regler_courrier(c, "aucun")
+        avant = deepcopy((c.equipage["Maud"], c.journal, PAS.connues(c, "Maud")))
+        autre = Carriere.importer(c.exporter())
+        autre.mission = {"contenu": {}, "jours": 1, "duree": 5}
+        for monde in (c, autre):
+            e = PAS._gens(monde, "Maud")
+            PAS._echeances(monde, "Maud", e)
+            self.assertEqual((monde.equipage["Maud"], monde.journal, PAS.connues(monde, "Maud")), avant)
+            self.assertEqual(TEM._lire(monde)["faits"][-1]["nature"], "naissance")
+            self.assertFalse(TEM.documents(monde, "courrier", self.adresse))
+            self.assertNotIn("naissance", PAS.histoires(monde, "Maud"))
+        self.assertEqual(TEM._lire(c)["faits"][-1], TEM._lire(autre)["faits"][-1])
+        c.passer(2)
+        c = Carriere.importer(c.exporter())
+        self.assertFalse(TEM.documents(c, "courrier", self.adresse))
+        psyche.regler_courrier(c, "jour")
+        c.passer(1)
+        doc, = TEM.documents(c, "courrier", self.adresse)
+        s = episodes(c.equipage["Maud"])[-1]
+        self.assertEqual((doc["date"], doc["donnees"]["emission"]), (3 * horloge.JOUR, 0))
+        self.assertEqual((s["genre"], s["date"], s["source"]["reference"]),
+                         ("rapporte", doc["date"], doc["reference"]))
+        self.assertFalse(TEM.vue_consultation(c, "courrier")["pieces"])
+        self.assertFalse(PAS.connues(c, "Maud"))
+        self.assertNotIn(doc["donnees"]["texte"], str(c.journal))
+        c.succeder("Maud", "relève")
+        c = Carriere.importer(c.exporter())
+        self.assertEqual(PAS.remettre_courrier(c, "Maud"), 0)
+        self.assertEqual(TEM.documents_prives(c, "courrier"), [doc])
+        self.assertIn(doc["donnees"]["texte"], str(TEM.vue_consultation(c, "courrier", a=1)["contenu"]))
+        self.assertEqual(episodes(c.capitaine)[-1], s)
+        c.succeder("Tomas", "relève")
+        self.assertFalse(TEM.documents_prives(c, "courrier"))
+
+    def test_bonne_adresse_liaison_conscience_et_date_du_pas(self):
+        c = self.c
+        self.g.update(dates={"parent_malade": c.jour}, histoires=["parent_malade"])
+        PAS._echeances(c, "Maud", self.g)
+        psyche.regler_courrier(c, "jour")
+        self.assertEqual(PAS.remettre_courrier(c, "Maud"), 0)
+        c.jour += 1
+        with patch.dict(c.equipage["Maud"], personne_id="homonyme"):
+            self.assertEqual(PAS.remettre_courrier(c, "Maud"), 0)
+        with patch.object(c.vaisseau, "nombre", return_value=0):
+            self.assertEqual(PAS.remettre_courrier(c, "Maud"), 0)
+        quarts.activer(c)
+        with patch.dict(c.vie["sante"]["gens"]["Maud"], decede=True):
+            self.assertEqual(PAS.remettre_courrier(c, "Maud"), 0)
+        with patch.object(BIO.sante, "signes", return_value={"etat": "inconscient"}):
+            self.assertEqual(PAS.remettre_courrier(c, "Maud"), 0)
+        self.assertFalse(TEM.documents(c, "courrier", self.adresse))
+        moral = psyche._esprit(c, "Maud")["equilibre"]
+        date = horloge.instant(c) + 7
+        with patch.object(horloge, "instant_du_pas", return_value=date):
+            self.assertEqual(PAS.remettre_courrier(c, "Maud"), 1)
+            self.assertEqual(PAS.remettre_courrier(c, "Maud"), 0)
+        doc, = TEM.documents(c, "courrier", self.adresse)
+        self.assertEqual((doc["nature"], doc["date"]), ("deces_parent", date))
+        self.assertLess(psyche._esprit(c, "Maud")["equilibre"], moral)
+        self.assertNotIn("adieu", episodes(c.equipage["Maud"])[-1]["texte"])
+
+    def test_promesse_constatee_sans_prejuger_de_la_naissance(self):
+        c = self.c
+        PAS._etat(c)["promesses"].append({"nom": "Maud", "cle": "naissance", "date": c.jour,
+                                          "auteur": IDS.personne(c, "Maud"), "destinataire": IDS.personne(c)})
+        PAS._echeances(c, "Maud", self.g)
+        s = episodes(c.equipage["Maud"])[-1]
+        self.assertEqual((s["genre"], s["source"]["port"]), ("vecu", "Terre"))
+        self.assertNotIn("enfant", s["texte"])
+        self.assertFalse(TEM.documents(c, "courrier", self.adresse))
+        self.assertFalse(PAS.connues(c, "Maud"))
+        c.succeder("Maud", "relève")
+        c.passer(7)
+        self.assertEqual(len(TEM.documents_prives(c, "courrier")), 1)
+        self.assertEqual(episodes(c.capitaine)[-1]["genre"], "rapporte")

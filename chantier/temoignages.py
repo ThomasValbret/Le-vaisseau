@@ -9,7 +9,7 @@ from . import identifiants as IDS
 
 CLE = "historique_temoignages"
 DOCUMENTS_PRIVES = ("depeches", "confidences", "inspections", "occasions", "avis_second",
-                    "relations_rapportees", "vivres", "radio")
+                    "relations_rapportees", "vivres", "radio", "courrier")
 
 
 def _ecrire(c):
@@ -527,7 +527,7 @@ CATEGORIES = {
     "inspections": "Mes inspections", "occasions": "Propositions traitées",
     "avis_second": "Avis du second", "relations_rapportees": "Relations signalées",
     "vivres": "Recomptages de vivres",
-    "radio": "Réponses radio",
+    "radio": "Réponses radio", "courrier": "Courrier des proches",
 }
 PAR_PAGE = 12
 

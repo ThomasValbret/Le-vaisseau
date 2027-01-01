@@ -4,7 +4,7 @@ Le monde porte les événements, les familles portent les gestes et le registre
 des témoignages porte les observations. Ici on conserve ce qu'une personne en
 a retenu. Un dossier ou une reprise ne déclenche jamais une acquisition.
 """
-from . import histoire as H, horloge, identifiants as IDS, personnalites as PN, sante
+from . import histoire as H, horloge, identifiants as IDS, personnalites as PN, personnes as PE, sante
 
 
 def disponible(c, nom, *, parole=False):
@@ -205,23 +205,21 @@ def reponse(c, nom, demande, oui):
                1 if oui else -1, date=horloge.instant_du_pas(c))
 
 
-def echeance(c, nom, cle, jour, present, promesse):
-    if not disponible(c, nom):
-        return
-    source = {"reference": "passes:" + cle, "jour": jour,
-              "lieu": c.lieu if present else None}
-    texte = {
-        "mariage": ("Mon mariage a eu lieu.", "J'étais en vol le jour prévu pour mon mariage."),
-        "naissance": ("J'ai pu présenter mon enfant.", "J'ai appris la naissance par une photo."),
-        "parent_malade": ("J'ai pu faire mes adieux à mon père.", "Le courrier m'a appris la mort de mon père."),
-    }[cle][not present]
-    genre = "rapporte" if not present and cle != "mariage" else "vecu"
-    if promesse:
-        source["promis_par"] = promesse.get("destinataire")
-        lecture = "On a tenu parole." if present else "On m'avait promis de rentrer à temps."
-        axe, sens = "institutions", 1 if present else -1
-    else:
-        axe, sens = "solidarite", 1
-        lecture = "Je comprends ceux qui demandent à rentrer."
-    PN.retenir(c.equipage[nom], genre, source, texte, lecture, axe, sens,
+def promesse(c, nom, engagement, port):
+    """Le retour se constate à bord, sans en déduire ce qui se passe à terre."""
+    tenu = port is not None
+    source = {"reference": "promesse:" + engagement["cle"], "jour": engagement["date"],
+              "promis_par": engagement["destinataire"], "port": port}
+    texte = f"Nous étions à quai ({port}) le jour convenu." if tenu else "Nous étions en vol le jour convenu."
+    lecture = "On a tenu parole." if tenu else "On m'avait promis de rentrer à temps."
+    PN.retenir(PE.de(c, nom), "vecu", source, texte, lecture, "institutions",
+               1 if tenu else -1, date=horloge.instant_du_pas(c))
+
+
+def nouvelle(c, nom, pli):
+    """Le souvenir porte la date de remise, le message conserve sa provenance."""
+    source = {k: pli[k] for k in ("reference", "jour", "emission", "source", "canal")}
+    texte = "J'ai reçu des nouvelles de mes proches. " + pli["texte"]
+    PN.retenir(PE.de(c, nom), "rapporte", source, texte,
+               "Je comprends ceux qui demandent à rentrer.", "solidarite", 1,
                date=horloge.instant_du_pas(c))

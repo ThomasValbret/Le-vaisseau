@@ -598,34 +598,81 @@ def repondre(c, nom, cle, oui):
     return texte
 
 
+# Les proches à terre sont les relations déjà portées par le passé.
+# Aucun nouveau parent, aucune présence au chevet ne sont déduits du quai.
+NOUVELLES = {
+    "naissance": ("naissance", "Ton enfant est né. Voici la première photo.", -4),
+    "parent_malade": ("deces_parent", "Ton père est mort.", -14),
+}
+
+
+def _promesse(c, nom, engagement):
+    from . import biographies, detours
+    if (c.jour != engagement["date"] or engagement.get("auteur") != IDS.personne(c, nom)
+            or not engagement.get("destinataire") or not biographies.disponible(c, nom)):
+        return
+    port = detours.port_amarrage(c)
+    if port is None and not (c.vie.get("solaire") or {}).get("vol_solaire"):
+        return  # Aucune preuve dans un sens ou dans l'autre.
+    biographies.promesse(c, nom, engagement, port)
+    if _adressee(c, engagement):
+        V._confiance(c, [nom], 20 if port is not None else -45)
+
+
 def _echeances(c, nom, e):
-    """Le jour attendu arrive, que l'on soit rentré ou non."""
+    """La date prévue passe indépendamment des déplacements et des nouvelles."""
+    from . import horloge, temoignages as TEM
     for k, jour in list(e["dates"].items()):
         if c.jour < jour:
             continue
         del e["dates"][k]
         e["finies"].append(k)
-        promis = next((p for p in _etat(c)["promesses"] if p["nom"] == nom and p["cle"] == k), None)
-        if promis:
-            _etat(c)["promesses"].remove(promis)
-        la = not c.mission
-        points, moral, texte = {
-            ("mariage", True): (30, 15, f"{nom} se marie. Tout le bord est invité, et presque tout le monde vient."),
-            ("mariage", False): (-15, -8, f"C'était aujourd'hui le mariage de {nom}. Personne n'ose en parler."),
-            ("naissance", True): (30, 15, f"{nom} a un enfant, et le montre à tout le quai."),
-            ("naissance", False): (-10, -4, f"L'enfant de {nom} est né. La photo a mis du temps à arriver."),
-            ("parent_malade", True): (10, -5, f"{nom} a pu dire adieu à son père."),
-            ("parent_malade", False): (-20, -14, f"Le père de {nom} est mort. La nouvelle arrive par le courrier du soir."),
-        }[k, la]
-        if promis and _adressee(c, promis):
-            points += 20 if la else -45
-            texte += " Vous aviez tenu parole." if la else " Vous aviez promis."
-        from . import biographies
-        biographies.echeance(c, nom, k, jour, la, promis)
-        V._confiance(c, [nom], points)
-        PSY.secouer(c, nom, moral)
-        connaitre(c, nom, k)
-        c.noter(texte)
+        ident = IDS.personne(c, nom)
+        engagement = next((p for p in _etat(c)["promesses"] if p["cle"] == k
+                           and p.get("auteur") == ident and p["date"] == jour), None)
+        if engagement:
+            _etat(c)["promesses"].remove(engagement)
+            _promesse(c, nom, engagement)
+        if not ident:
+            continue
+        ref = f"passes:{k}:{ident}:{jour}"
+        nature = NOUVELLES[k][0] if k in NOUVELLES else "date_mariage"
+        TEM.fait(c, "passes", ref, nature, {"jour": jour, "personne": ident})
+        if k in NOUVELLES:
+            e.setdefault("courrier", []).append({
+                "reference": ref, "cle": k, "jour": jour, "destinataire": ident,
+                "source": "Proches à terre", "canal": "courrier familial",
+                "emission": horloge.instant_du_pas(c), "texte": NOUVELLES[k][1]})
+
+
+def remettre_courrier(c, nom):
+    """Distribution privée au rythme choisi dans le service des transmissions."""
+    from . import biographies, horloge, temoignages as TEM
+    e = _lire(c).get("gens", {}).get(nom, {})
+    attente = e.get("courrier")
+    cadence = PSY.courrier(c)
+    if not attente or cadence == "aucun" or not c.vaisseau.nombre("transmissions"):
+        return 0
+    sim = getattr(c, "bord3d", None)
+    if sim is not None and not any(m.capable and m.objet.type == "transmissions"
+                                  for m in sim.machines.values()):
+        return 0
+    if not biographies.disponible(c, nom):
+        return 0
+    date = horloge.instant_du_pas(c)
+    delai = (7 if cadence == "semaine" else 1) * horloge.JOUR
+    for pli in attente:
+        if (pli["destinataire"] != IDS.personne(c, nom)
+                or date < max(pli["emission"], e.get("derniere_remise", 0)) + delai):
+            continue
+        TEM.verser_document(c, "courrier", pli["reference"], NOUVELLES[pli["cle"]][0],
+                            pli, destinataire=TEM.adresse_personnelle(c, nom))
+        attente.remove(pli)
+        e["derniere_remise"] = date
+        biographies.nouvelle(c, nom, pli)
+        PSY.secouer(c, nom, NOUVELLES[pli["cle"]][2])
+        return 1
+    return 0
 
 
 def journee(c):
@@ -636,6 +683,11 @@ def journee(c):
     e["promesses"] = [p for p in e["promesses"] if p["nom"] in c.equipage]
     for n in sorted(c.equipage):
         _echeances(c, n, _gens(c, n))
+        remettre_courrier(c, n)
+    titulaire = c.capitaine["nom"]
+    if titulaire in e["gens"]:
+        _echeances(c, titulaire, e["gens"][titulaire])
+        remettre_courrier(c, titulaire)
     for d in [d for d in e["demandes"] if d["nom"] not in c.equipage or c.jour - d["jour"] > ATTENTE]:
         e["demandes"].remove(d)
         if _adressee(c, d):
