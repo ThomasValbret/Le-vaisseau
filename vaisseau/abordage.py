@@ -33,7 +33,7 @@ BUTS = {
     "detruire": {"nom": "détruire la dépêche", "tenir": 1, "sort": "detruite", "fin": "Ils brûlent la dépêche sur place, et se laissent éteindre."},
     "voler": {"nom": "voler la dépêche", "tenir": 2, "sort": "volee", "fin": "Ils emportent la dépêche. Le sas claque derrière eux."},
     "changer": {"nom": "atteindre la dépêche", "tenir": 3, "sort": "changee", "fin": "Ils repartent sans rien emporter. C'est ce qui devrait vous inquiéter."},
-    "prendre": {"nom": "prendre la passerelle", "tenir": 3, "sort": None, "fin": "Ils tiennent la passerelle. Le vaisseau est à eux, le temps de vider la soute."},
+    "prendre": {"nom": "prendre la passerelle", "tenir": 3, "sort": None, "fin": "Ils tiennent la passerelle."},
 }
 AIDE = AIDE_ORDRES + """
   A proteger           le groupe A reste auprès de la dépêche, ou de la passerelle
@@ -310,7 +310,7 @@ class Abordage(Section):
 
     def rendre(self):
         self._verifier()
-        self._finir("reddition", "Vous cessez le combat. " + BUTS[self.but]["fin"], BUTS[self.but]["sort"])
+        self._finir("reddition", "Vous cessez le combat.", "lue" if self.lue else "intacte")
 
     # --- Une minute ----------------------------------------------------------------------
     def _noter(self, texte):
@@ -421,11 +421,18 @@ class Abordage(Section):
         self._noter(f"{self.nom(lieu)} : {abattus} automate(s) arrêté(s), il en reste {self.intrus(lieu)}."
                     + (" Touché·e : " + ", ".join(blesses) + "." if blesses else "") + (f" Robots perdus : {casses}." if casses else ""))
 
-    def _juger(self):
+    def _occupent_cible(self):
         cible = self.cible()
         libre = not any(e["lieu"] == cible and self.debout(k) for k, e in self.equipes.items())
         actifs = any(g["lieu"] == cible and g["pv"] and not g["fige"] for g in self.groupes)
-        self.tenue = self.tenue + 1 if actifs and libre else 0
+        return actifs and libre
+
+    def prise_effective(self):
+        """Les assaillants ont tenu leur cible sans opposition pendant le temps requis."""
+        return self.tenue >= BUTS[self.but]["tenir"] and self._occupent_cible()
+
+    def _juger(self):
+        self.tenue = self.tenue + 1 if self._occupent_cible() else 0
         if self.tenue >= BUTS[self.but]["tenir"]:
             self._finir("pris", BUTS[self.but]["fin"], BUTS[self.but]["sort"])
             return

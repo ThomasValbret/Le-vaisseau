@@ -171,20 +171,54 @@ class EnCarriere(unittest.TestCase):
             x._finir(combat, "")
 
         def bord(x, *_, **__):
-            x._finir(*abordage)
+            self.assertIsNotNone(abordage, "aucun accès établi")
+            desarmer(x)
+            while not x.fin:
+                x.jouer()
+            self.assertEqual((x.fin, x.sort), (abordage[0], abordage[2]))
         fiche, ecrans = c.mission, []
         with patch.object(campagne, "jouer_combat", espace), patch.object(campagne, "jouer_abordage", bord):
             tour(c, "1", None, ecrans.append)
         self.assertIsNone(c.mission)
         return fiche, "\n".join(ecrans)
 
-    def test_interception_puis_abordage(self):
-        for combat, suite, sort in (("croisement", None, "intacte"), ("reddition", None, "volee"), ("perdu", ("repousse", "", "lue"), "lue"), ("perdu", ("pris", "", "volee"), "volee")):
-            fiche, texte = self.resoudre(self.etape("interception"), combat, suite)
-            self.assertEqual(fiche["depeche"], sort)
-            self.assertNotIn("manque", fiche)
-            self.assertEqual("s'amarre" in texte, combat == "perdu")
-            self.assertIn("la Dérive", texte)
+    def test_interception_sans_passage_entre_coques(self):
+        for combat in ("croisement", "reddition", "perdu"):
+            for but in ("voler", "changer", "detruire"):
+                with self.subTest(combat=combat, but=but):
+                    fiche, texte = self.resoudre(self.etape("interception", but), combat)
+                    self.assertEqual(fiche["depeche"], "intacte")
+                    self.assertNotIn("manque", fiche)
+                    self.assertNotIn("s'amarre", texte)
+                    self.assertIn("la Dérive", texte)
+
+    def test_cesser_le_combat_ne_livre_ni_la_personne_ni_le_pli(self):
+        for personne in (False, True):
+            for lu in (False, True):
+                c = self.etape("abordage")
+                a = campagne.aborder(c, "voler", 1)
+                a.personne, a.lue = personne, lu
+                a.rendre()
+                attendu = "lue" if lu else "intacte"
+                self.assertEqual(a.sort, attendu)
+                appliquer_abordage(c, a)
+                self.assertEqual(c.mission["depeche"], attendu)
+
+    def test_la_passerelle_ne_donne_pas_la_caisse(self):
+        for fin in ("reddition", "pris"):
+            c = Carriere("t")
+            avant = c.credits, dict(c.stock)
+            a = campagne.aborder(c, "prendre", 0)
+            if fin == "reddition":
+                a.rendre()
+            else:
+                desarmer(a)
+                while not a.fin:
+                    a.jouer()
+                self.assertTrue(a.prise_effective())
+            self.assertEqual(a.fin, fin)
+            appliquer_abordage(c, a)
+            self.assertEqual((c.credits, c.stock), avant)
 
     def test_une_depeche_changee_ne_se_voit_pas(self):
         fiche, texte = self.resoudre(self.etape("abordage", "changer"), abordage=("pris", BUTS["changer"]["fin"], "changee"))
