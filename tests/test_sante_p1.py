@@ -272,3 +272,79 @@ class P1(unittest.TestCase):
         self.assertEqual(p["sang_ml"],p["sang_total_ml"])
         self.assertTrue(S.signes(c,"A")["paleur"])
         self.assertFalse(p["maladies"])
+
+    def test_p1_reliquat_medicament_apres_guerison(self):
+        c,p=self.bord()
+        i=S.infecter(c,"A","bacterie",100,0)
+        S.traiter(c,"A",i["id"],"antibiotique",0,duree=1440,effet=800)
+        i["charge"]=.001
+        S.avancer(c,1)
+        self.assertTrue(i["resolue"])
+        a=PK.concentrations(p)["antibiotique"]
+        self.assertGreater(a,0)
+        S.avancer(c,3*1440)
+        self.assertLess(PK.concentrations(p).get("antibiotique",0),a)
+        self.assertTrue(i["resolue"])
+
+    def test_p1_microbiote_sans_pathogene_ni_horloge(self):
+        c,p=self.bord()
+        self.assertEqual(IM.facteur_digestif(p),1.)
+        self.assertFalse(IM.microbiote_actif(p))
+        i=S.infecter(c,"A","bacterie",100,0)
+        S.traiter(c,"A",i["id"],"antibiotique",0,duree=1440,effet=800)
+        i["charge"]=.001
+        S.avancer(c,1440)
+        self.assertGreater(p["desequilibre_microbiote"],0.)
+        self.assertLess(IM.facteur_digestif(p),1.)
+        self.assertEqual(len(p["infections"]),1)
+        S.avancer(c,15*1440)
+        a=p["desequilibre_microbiote"]
+        S.avancer(c,30*1440)
+        self.assertLess(p["desequilibre_microbiote"],a)
+        self.assertEqual(len(p["infections"]),1)
+        self.assertEqual(p["minute"],46*1440)
+
+    def test_p1_transfusion_progressive_interrompue(self):
+        from tests.test_sante_procedures import bord
+        from chantier import objets_bord as OB
+        c=bord();p=S.corps(c,"A");p["groupe_sanguin"]="A+";p["sang_ml"]*=.65
+        p["suivi_medical"]={"groupe_confirme":{"groupe":"A+","minute":0}}
+        OB.poser(c,"sang_a_pos",1,(0,0))
+        v=p["sang_ml"]
+        self.assertTrue(MB.debut_transfusion(c,"A","M",MB.Doses(c,True),800))
+        p["minute"]=10;MB.actualiser(c)
+        self.assertAlmostEqual(p["sang_ml"],v)
+        p["minute"]=25;MB.actualiser(c)
+        self.assertAlmostEqual(p["sang_ml"],v+125.)
+        MB.actualiser(c)
+        self.assertAlmostEqual(p["sang_ml"],v+125.)
+        c.vaisseau.tuiles=lambda:[]
+        p["minute"]=30;MB.actualiser(c)
+        self.assertAlmostEqual(p["sang_ml"],v+125.)
+        self.assertEqual(OB.nombre(c,"sang_a_pos"),0)
+        self.assertEqual([j["volume_jeu_ml"] for j in p["journal"] if j["type"]=="transfusion"],[125.])
+
+    def test_p1_procedure_non_ecrasable(self):
+        from tests.test_sante_procedures import bord
+        c=bord();p=S.corps(c,"A")
+        l=S.traumatisme(c,"A","abdomen","tranchant",800,"organe",0)
+        uid=MB.procedure(c,"bloc_medical","A","M","chirurgie",800,l["id"])
+        self.assertIsNotNone(uid)
+        S.initialiser(c,"N")
+        c.vie["quarts"]["gens"]["N"]={"case":[0,1],"ordre":{"quoi":"soigner","cible":"A"}}
+        p["minute"]=10;MB.actualiser(c)
+        self.assertIsNone(MB.procedure(c,"bloc_medical","A","N","chirurgie",800,l["id"]))
+        proc=c.vie["medical_appareils"][uid]["procedure"]
+        self.assertEqual(proc["soignant"],"M")
+        self.assertEqual(proc["reste"],5)
+
+    def test_p1_evacuation_selon_equipement_necessaire(self):
+        from tests.test_sante_procedures import bord
+        c=bord()
+        # Un bloc ne remplace pas un respirateur.
+        a=MB.plan_soins(c,"A",{"etat":"conscient","essoufflement":True})
+        self.assertTrue(a["reevaluer_evacuation"])
+        self.assertIn("ventilation_medicale",a["equipements_a_verifier"])
+        c.vaisseau.tuiles=lambda:[((0,0),{"type":"ventilation_medicale","etat":1000})]
+        a=MB.plan_soins(c,"A",{"etat":"conscient","essoufflement":True})
+        self.assertFalse(a["reevaluer_evacuation"])

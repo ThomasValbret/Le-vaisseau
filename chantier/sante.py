@@ -1090,7 +1090,9 @@ def _evoluer_infection(p, infection):
         infection["charge"] = 0.0
         infection["resolue"] = True
         infection["minute_resolution"] = p["minute"]
-        infection["traitement"] = None
+        # La fin de la maladie ne fait pas disparaître le médicament déjà absorbé.
+        if not PK.actif_metabolique(infection.get("traitement")):
+            infection["traitement"] = None
 
 
 def _evoluer_cerveau(p):
@@ -1155,13 +1157,17 @@ def _minute(c, nom, p):
     # leur état de concentration dans leur fiche historique.
     if (p["lesions"] or p["infections"] or p.get("maladies") or p.get("soif",0)
         or p.get("o2_cellulaire",1000)<500 or PK.actif_metabolique(p.get("analgesie"))
-        or MET.actif(p) or p["nutrition"]<350
+        or MET.actif(p) or IM.microbiote_actif(p) or p["nutrition"]<350
         or p.get("masse_erythrocytaire",1)<1):
         ctx=_effets_contexte(p)
         rein,foie=ctx["clairance_renale"],ctx["clairance_hepatique"]
         MET.avancer(p,rein,foie)
         PK.avancer(p.get("analgesie"),rein,foie)
-        for infection in p["infections"]:PK.avancer(infection.get("traitement"),rein,foie)
+        for infection in p["infections"]:
+            PK.avancer(infection.get("traitement"),rein,foie)
+            if infection["resolue"] and not PK.actif_metabolique(infection.get("traitement")):
+                infection["traitement"]=None
+        IM.avancer_microbiote(p,PK.concentrations(p).get("antibiotique",0.))
     for infection in p["infections"]:
         _evoluer_infection(p, infection)
     # Une perte digestive aggrave la dette hydrique existante, pas un choc
@@ -1184,7 +1190,7 @@ def _stable(p):
     """Vrai pour un corps sain et au repos : une minute de plus n'y change rien."""
     milieu = p.get("environnement") or {}
     return (not PK.actif_metabolique(p.get("analgesie")) and p.get("masse_erythrocytaire",1)>=1
-            and not MET.actif(p) and p["nutrition"]>=350
+            and not MET.actif(p) and not IM.microbiote_actif(p) and p["nutrition"]>=350
             and p["sang_ml"]>=p["sang_total_ml"] and not (p["lesions"] or p["infections"] or p.get("expositions") or p.get("neurologiques") or p.get("maladies") or p.get("supports"))
             and p["apport_o2"] == p["oxygenation"] == p.get("o2_cellulaire", p["oxygenation"]) == ECHELLE
             and not p["anoxie_minutes"] and not p["choc_minutes"] and not p.get("stress", 0)
@@ -2050,6 +2056,8 @@ def _effets_contexte(p):
     for effets in (MET.facteurs(p),PK.effets(p)):
         for cle,facteur in effets.items():ctx[cle]*=facteur
     for signe,niveau in MET.symptomes(p).items():_signe(ctx,signe,niveau)
+    # Indice de récupération digestive du sujet, sans créer d’agent infectieux.
+    ctx["digestion"]*=IM.facteur_digestif(p)
     if p["lesions"]:
         ctx["clairance_renale"]*=(_fonction_partie(p,"rein_gauche")+_fonction_partie(p,"rein_droit"))/2000
         ctx["clairance_hepatique"]*=_fonction_partie(p,"foie")/1000
