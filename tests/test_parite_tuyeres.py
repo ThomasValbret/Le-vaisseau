@@ -24,6 +24,36 @@ def reprendre(sim):
 
 
 class PariteTuyeres(unittest.TestCase):
+    def test_ordre_long_et_gaz_manuels(self):
+        for mode in ('auto', 'manuel'):
+            with self.subTest(mode=mode):
+                sim = banc()
+                if mode == 'auto':
+                    sim.tenir((2., 0, 0), pas=60)
+                else:
+                    moteur = sim.vol.propulseurs[0]
+                    sim.manuel(moteur.source, .4, moteur.axe)
+                sim.pas_max = 1.
+                autre = reprendre(sim)
+                autre.pas_max = .25
+                sim.avancer(1)
+                autre.avancer(1)
+                self.assertLess(sim.vol.ergols['essai'], 1000)
+                self.assertEqual(sim.vol.exporter(), autre.vol.exporter())
+
+    def test_reprise_entre_deux_petites_corrections(self):
+        sim = banc()
+        sim.pas_max = 1.
+        autre = reprendre(sim)
+        autre.pas_max = .25
+        for seconde in range(6):
+            if seconde == 3:
+                autre = reprendre(autre)
+            for pilote in (sim, autre):
+                pilote.tenir((.005, 0, 0))
+                pilote.avancer(1)
+            self.assertEqual(sim.vol.exporter(), autre.vol.exporter())
+
     def test_commande_en_cours_et_renouvellement(self):
         # La masse diminue. Recalculer les gaz à chaque appel changerait le débit.
         for poussee in (90, .01):

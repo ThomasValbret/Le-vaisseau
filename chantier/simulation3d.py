@@ -1051,12 +1051,13 @@ class Simulation3D:
         return m.service if m else 1.
 
     def _cle_allocation(self):
-        return (self.mode,self.horizon,tuple(self.cible_acc),tuple(self.cible_rotation),
-            tuple(round(x,5) for x in self.vol.omega),tuple(round(x,3) for x in self.vol.inertie),
-            round(self.vol.masse,1),tuple(round(x,4) for x in self.vol.centre_masse),
-            tuple((p.source,round(p.poussee,3),round(self._plafond(p),4),round(self.vol.ergols.get(p.carburant,0),3),
+        # Après reprise, le cache est vide. En continu il doit donner la même
+        # solution, même si la masse n'a varié que de quelques milligrammes.
+        return (self.mode,self.horizon,self.gyroscopes,tuple(self.cible_acc),tuple(self.cible_rotation),
+            tuple(self.vol.omega),tuple(self.vol.inertie),self.vol.masse,tuple(self.vol.centre_masse),
+            tuple((p.source,p.poussee,self._plafond(p),p.gaz,tuple(p.direction),
                    tuple(p.position),tuple(p.axe),p.angle) for p in self.vol.propulseurs),
-            tuple((e.source,round(float(getattr(e,"gaz",0) or 0),4),tuple(round(x,4) for x in self.vol._poussee(e))) for e in self.vol.efforts),
+            tuple((e.source,tuple(e.position),tuple(self.vol._poussee(e))) for e in self.vol.efforts),
             self._structure_vue)
 
     def _repartir_ensemble(self,actives,cible,poids,sortie,total,effet):
@@ -1310,10 +1311,10 @@ class Simulation3D:
         return v
 
     def _integrer_vol(self,vol,dt):
-        # Résoudre la rotation et la variation de masse à 5 % de l'horizon
-        # de correction au plus, sans réinterroger le pilote à chaque fraction.
-        # Vol3D conserve ses propres bornes plus fines si nécessaire.
-        limite=self.horizon/20 if self.mode=="auto" else dt
+        # Une consigne longue ne réduit pas la précision d'une manœuvre courte.
+        # Résolution de 0,25 s sur le pas ordinaire, au plus vingt tranches
+        # en croisière. Vol3D conserve ses bornes adaptatives dans chaque tranche.
+        limite=max(PAS_SIM,dt)/20
         while dt>1e-9:
             h=min(dt,limite)
             vol.avancer(h)
