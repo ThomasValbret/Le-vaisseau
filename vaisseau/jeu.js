@@ -434,7 +434,7 @@ function afficherBord() {
     if (onglet === "travail") cle.push(e.travail, e.rythme);
     if (onglet === "medical") cle.push(e.medical, e.infirmerie, e.gens.map(g => [g.nom, g.signes]));
     if (onglet === "postes") cle.push(e.postes, e.gens.map(g => !!g.vu));
-    if (onglet === "passerelle") cle.push(e.mission, e.port, e.navigation, e.reperes_commandement, e.bord3d, capVise);
+    if (onglet === "passerelle") cle.push(e.lieu, e.gravite, e.mission, e.port, e.navigation, e.reperes_commandement, e.bord3d, capVise);
     if (onglet === "vie") cle.push(e.repas, e.passerelle, e.objets.vivres, e.besoins);
     maj("panneau", cle, () => e.organisation ? Organisation[onglet]() : [el("p", {textContent:"Commandement indisponible."})]);
   }
