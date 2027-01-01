@@ -109,11 +109,10 @@ class Carriere:
         self.griefs = []                      # ce que l'on reproche au capitaine
         self.arrieres, self.dus, self.dette = 0, {}, 0  # paies en retard, à qui, et ce que l'on doit aux ports
         self.promu = 0                        # dernier grade dont la refonte a été versée
-        self.monde = H.nouveau(self.graine)
         self.vie = V.nouvelle()
         self.perso = P.nouveau()              # absents, places à pourvoir, testament, coffre
         self.bord = S.nouveau(self.graine, self.equipage)  # l'arbre des technologies, vu du bord
-        self.societe = SO.nouveau(self.monde, self.bord.monde)  # les organisations et ce qui circule entre elles
+        self.monde, self.societe = SO.origines(self.graine, self.bord.monde)
         self.societe["numero_coque_bord"] = 0
         for fiche in (self.capitaine, *self.equipage.values()):
             IDS.assurer_personne(self, fiche)
@@ -1791,7 +1790,9 @@ class Carriere:
             ENJ.decompacter(d["societe"])
         except ValueError as erreur:
             raise Interdit(str(erreur)) from erreur
-        p = cls(d["graine"])
+        # Tous les champs persistants suivent, puis le vaisseau et le savoir.
+        # Ne rejouer ni l'histoire ni la génération de l'équipage à l'ouverture.
+        p = cls.__new__(cls)
         for k in cls.CHAMPS:
             setattr(p, k, d[k])
         # Les premières coques de #111 consommaient la série spatiale. En
