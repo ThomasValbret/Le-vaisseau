@@ -12,7 +12,7 @@ La base publiée de ce lot est `393aa9ca7c4d3b20e2ead865a57563beea3709c4`, arbre
 
 ## Lot graphique
 
-`codex/s5-convergence-main-a61e` reprend le panneau commun existant à `7785c79`. Le code est dans `eac2072a31eae9b5fdaa4461c549d6955eaa4b97` / `30d460055b8e08b8a90a760f2d2518d0da040ca7`. Il se projette sans conflit de fusion sur l’arbre provisoire OW-011/012. Le périmètre couvre la présentation et la frontière de commandes HTTP. Le raccord à l’intégration reste à ordonner par S0.
+`codex/s5-convergence-main-a61e` reprend le panneau commun existant à `7785c79`. Le code testé est `07ce0d37add7966a31f7d676944cc3fdb1bb8cdf` / `0c7ba4d6f71d69a688c9759b4c0055b1f9c1b256`. Le périmètre couvre la présentation et la frontière de commandes HTTP. Le raccord à l’intégration reste à ordonner par S0. Pour C-M2, le lot s’appuie sur la carrière Python et la géométrie du moteur 3D de référence établi par C-D118. Il reprend la page et ses commandes déjà raccordées.
 
 | Accès | Lot livré | Portage à poursuivre |
 | --- | --- | --- |
@@ -22,13 +22,17 @@ La base publiée de ce lot est `393aa9ca7c4d3b20e2ead865a57563beea3709c4`, arbre
 | Ordinateur | `--fenetre ADRESSE` ouvre la même page dans Chromium ou Chrome, sur le serveur local déjà lancé | Recette humaine du bureau et distribution sur les autres plateformes |
 | Qt 2D, Qt 3D, terminal, bancs | Points d’entrée conservés | Qualifier les équivalences avant tout retrait |
 
+Les parcours détaillés des clients historiques et la comparaison des stratégies figurent dans [l’inventaire de convergence](https://github.com/ThomasValbret/Le-vaisseau/blob/cac6d4d3d5b40b519c3eef6c03c57d8286fe3d64/docs/echange/codex/sessions/LV-S5-20261231-A61E-convergence.md).
+
 Les tuiles 3D proviennent du plan autorisé. Le lecteur de coordonnées de S2 ne transmet ici que le repère du plan installé. L’état d’une tuile reste soumis à l’observation existante. Les géométries d’installation et les états de fonctionnement des câbles, conduites, emprises complexes et appareils demandent un raccord avec leurs propriétaires S2 et S6.
 
-Le serveur conserve un seul contrôleur `Jeu`. Chaque reprise explicite du temps remet à la fenêtre un ticket consommé sous le verrou du contrôleur. Toute tentative avec un ticket périmé, répété ou d’une autre fenêtre conserve les secondes demandées à l’état restant. La réponse indique les secondes demandées, jouées et restantes. Une alerte connue peut interrompre un pas et le solde peut être demandé au même moteur. La fenêtre desktop se rattache à l’URL existante. Le navigateur fonctionne hors ligne avec le serveur en boucle locale. Le partage d’une sauvegarde entre deux processus indépendants et l’hébergement distant demandent des contrats séparés.
+Le serveur conserve un seul contrôleur `Jeu`. Chaque reprise explicite du temps remet à la fenêtre un ticket consommé sous le verrou du contrôleur. Toute tentative avec un ticket périmé, répété ou d’une autre fenêtre conserve les secondes demandées à l’état restant. La réponse indique les secondes demandées, jouées et restantes. Une alerte connue peut interrompre un pas. Le joueur peut demander de jouer le solde par pas compatibles avec le moteur, avec un décompte cumulé. La reprise d’une sauvegarde invalide le ticket précédent. La fenêtre desktop se rattache à l’URL existante. Le navigateur fonctionne hors ligne avec le serveur en boucle locale. Le partage d’une sauvegarde entre deux processus indépendants et l’hébergement distant demandent des contrats séparés.
 
 ## Essais graphiques exécutés
 
-Sur `eac2072`, les 32 essais ciblés passent sous CPython 3.12.14 et Qt hors écran. Le témoin sous Node 24.22.3 et Chromium 156.0.8078.79 compare la sauvegarde complète avant et après deux cycles de vues, le changement de pont et la sélection d’une case. Une seconde fenêtre s’ouvre sur le même serveur. Une demande de 13 s avec un contrôle périmé joue 0 s, avec 13 s restantes. Deux envois concurrents du même ticket à 7 s aboutissent à une seule avance de 7 s. Le lancement `--fenetre` a été essayé avec Chromium hors écran et l’URL du serveur déjà lancé. L’essai couvre La Parole au départ, avec une capture 1440 × 857. Les performances sur de grands plans et la distribution desktop interactive restent à qualifier.
+Le témoin sous Node 24.22.3 et Chromium 156.0.8078.79 compare la sauvegarde complète avant et après deux cycles de vues, le changement de pont et la sélection d’une case. Une seconde fenêtre s’ouvre sur le même serveur. Une demande de 13 s avec un contrôle périmé joue 0 s, avec 13 s restantes. Deux envois concurrents du même ticket à 7 s aboutissent à une seule avance de 7 s. La commande « Jouer le reste » joue ensuite les 13 s explicites. Le lancement `--fenetre` a été essayé avec Chromium hors écran et l’URL du serveur déjà lancé. L’essai couvre La Parole au départ, avec une capture 1440 × 857. Les performances sur de grands plans et la distribution desktop interactive restent à qualifier.
+
+Le contrôle HTTP de sauvegarde et reprise a confirmé qu’un ticket de la carrière précédente ne joue aucune seconde. Les 32 essais ciblés ci-dessous réussissent sous CPython 3.12.14 et Qt hors écran.
 
 ```sh
 export PYTHONHASHSEED=42 PYTHONDONTWRITEBYTECODE=1 QT_QPA_PLATFORM=offscreen
