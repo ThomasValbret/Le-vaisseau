@@ -108,13 +108,15 @@ class Organismes(unittest.TestCase):
 
         nouveau = V.naissance(self.s, self.m, Random(91), "laboratoire", "Mars", None, None)
         self.assertEqual(nouveau, f"o{compteur}")
-        self.assertEqual(self.s["naissances"], compteur + 1)
+        dirigeant = self.s["orgs"][nouveau]["dirigeant"]
+        self.assertEqual(dirigeant, f"p{compteur + 1}")
+        self.assertEqual(self.s["naissances"], compteur + 2)
         self.assertEqual(nouveau, V.naissance(copie_s, copie_m, Random(91), "laboratoire", "Mars", None, None))
         self.assertEqual(self.s, copie_s)
         self.assertEqual(self.m, copie_m)
         self.assertNotIn(org(self.s, nouveau).nom, noms.values())
         self.assertEqual({o: org(self.s, o).nom for o in noms}, noms)
-        self.assertEqual(self.s["ames"][self.s["orgs"][nouveau]["dirigeant"]]["org"], nouveau)
+        self.assertEqual(self.s["ames"][dirigeant]["org"], nouveau)
 
     def test_sans_argent_on_se_conduit_moins_bien(self):
         o = next(iter(self.s["orgs"]))
