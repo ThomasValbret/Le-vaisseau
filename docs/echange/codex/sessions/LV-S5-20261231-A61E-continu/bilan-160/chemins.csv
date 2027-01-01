@@ -1,0 +1,161 @@
+﻿Version;Mission;Chemin;Coque;Montage;Décision (s);Dernière relecture (s);Δ service;Δ contact;Δ courriers;Δ dégâts coque;Issue relue
+fret-1;Entrepôt à vider;1;aviso;catalogue;777600;777660;2;0;0;25;en vol
+fret-1;Entrepôt à vider;2;aviso;catalogue;777600;1866600;5;5;1;1711;accomplie
+fret-1;Entrepôt à vider;3;aviso;catalogue;777600;1875600;5;2;1;1405;accomplie
+courrier_scelle-0;Pli scellé;2;aviso;catalogue;86400;343800;12;9;1;8;accomplie
+courrier_scelle-0;Pli scellé;3;aviso;catalogue;86400;171000;5;-11;1;3;accomplie
+passager-0;Passager sous garde;2;fregate;sanglee;86400;194400;5;5;1;3;accomplie
+passager-0;Passager sous garde;3;fregate;sanglee;86400;194400;14;10;1;3;accomplie
+passager-1;Témoin à faire sortir;1;hopital;catalogue;1123200;1123260;2;0;0;454;en vol
+passager-1;Témoin à faire sortir;2;hopital;catalogue;1123200;1123260;2;2;0;454;en vol
+passager-1;Témoin à faire sortir;3;hopital;catalogue;1123200;1123260;11;5;0;454;en vol
+vaccins-0;Remèdes à livrer;2;aviso;catalogue;86400;171000;5;7;1;0;accomplie
+vaccins-0;Remèdes à livrer;3;aviso;catalogue;86400;171000;5;-10;1;0;accomplie
+vaccins-1;Quarantaine;1;aviso;catalogue;777600;777660;11;6;0;31;en vol
+vaccins-1;Quarantaine;2;aviso;catalogue;777600;777660;2;4;0;31;en vol
+vaccins-1;Quarantaine;3;aviso;catalogue;777600;777660;2;0;0;31;en vol
+sauvetage-0;Appel de détresse;2;aviso;catalogue;86400;430200;5;7;1;7;accomplie
+sauvetage-0;Appel de détresse;3;aviso;catalogue;86400;171000;5;-5;1;2;accomplie
+sauvetage-1;Habitat à la dérive;1;aviso;catalogue;777600;777660;11;6;0;1356;en vol
+sauvetage-1;Habitat à la dérive;2;aviso;catalogue;777600;777660;2;2;0;174;en vol
+sauvetage-1;Habitat à la dérive;3;aviso;catalogue;777600;777660;2;0;0;174;en vol
+temoin-0;Aller voir;1;aviso;catalogue;777600;777660;9;-1;0;25;en vol
+temoin-0;Aller voir;2;aviso;catalogue;777600;777660;2;0;0;25;en vol
+temoin-0;Aller voir;3;aviso;catalogue;777600;777660;2;6;0;25;en vol
+temoin-1;Boîte noire;1;aviso;catalogue;86400;171000;10;4;1;3;accomplie
+temoin-1;Boîte noire;2;aviso;catalogue;86400;171000;5;5;1;3;accomplie
+releves-0;Relevés scientifiques;1;aviso;catalogue;777600;777660;11;6;0;174;en vol
+releves-0;Relevés scientifiques;2;aviso;catalogue;777600;777660;2;0;0;174;en vol
+releves-0;Relevés scientifiques;3;aviso;catalogue;777600;777660;2;-6;0;174;en vol
+releves-1;Vol d'essai scientifique;1;aviso;catalogue;86400;432000;12;11;1;16;accomplie
+releves-1;Vol d'essai scientifique;3;aviso;catalogue;86400;171000;5;-1;1;2;accomplie
+convoi-1;Garde d'un chantier orbital;1;patrouilleur;catalogue;777600;777660;11;5;0;438;en vol
+convoi-1;Garde d'un chantier orbital;2;patrouilleur;catalogue;777600;777660;2;3;0;1011;en vol
+convoi-1;Garde d'un chantier orbital;3;patrouilleur;catalogue;777600;777660;2;-3;0;13;en vol
+inspection-0;Inspection;1;aviso;catalogue;777600;777660;11;6;0;275;en vol
+inspection-0;Inspection;2;aviso;catalogue;777600;1695600;5;5;1;1512;accomplie
+inspection-0;Inspection;3;aviso;catalogue;777600;777660;2;-10;0;275;en vol
+inspection-1;Contrôle en vol;1;aviso;catalogue;86400;345600;14;11;1;7;accomplie
+inspection-1;Contrôle en vol;3;aviso;catalogue;86400;171000;5;-5;1;2;accomplie
+reparation-0;Dépannage en vol;1;aviso;catalogue;86400;345600;12;10;1;7;accomplie
+reparation-0;Dépannage en vol;3;aviso;catalogue;86400;171000;5;-9;1;2;accomplie
+reparation-1;Régulateur d'air;1;aviso;catalogue;777600;777660;9;5;0;25;en vol
+reparation-1;Régulateur d'air;2;aviso;catalogue;777600;777660;2;0;0;25;en vol
+reparation-1;Régulateur d'air;3;aviso;catalogue;777600;777660;2;-4;0;25;en vol
+enquete-0;Enquête sur un faux;1;aviso;catalogue;777600;777660;9;8;0;25;en vol
+enquete-0;Enquête sur un faux;2;aviso;catalogue;777600;777660;2;0;0;25;en vol
+enquete-0;Enquête sur un faux;3;aviso;catalogue;777600;777660;2;4;0;25;en vol
+evacuation-0;Évacuation;1;patrouilleur;catalogue;777600;777660;11;10;0;1150;en vol
+evacuation-0;Évacuation;2;patrouilleur;catalogue;777600;777660;11;6;0;2134;en vol
+evacuation-0;Évacuation;3;patrouilleur;catalogue;777600;777660;2;-2;0;168;en vol
+mediation-0;Médiation;1;aviso;catalogue;777600;777660;9;6;0;174;en vol
+mediation-0;Médiation;2;aviso;catalogue;777600;777660;2;0;0;174;en vol
+mediation-0;Médiation;3;aviso;catalogue;777600;777660;2;-4;0;174;en vol
+mediation-1;Mutinerie à juger;1;aviso;catalogue;86400;691200;14;11;1;22;accomplie
+mediation-1;Mutinerie à juger;3;aviso;catalogue;86400;171000;5;1;1;2;accomplie
+piraterie-0;Chasse aux pirates;1;fourgon;catalogue;86400;451800;5;-11;1;4;manquée
+piraterie-0;Chasse aux pirates;2;fourgon;catalogue;86400;342000;5;7;1;263;accomplie
+piraterie-1;Repaire de pirates;1;fourgon;catalogue;691200;691260;9;-4;0;316;en vol
+piraterie-1;Repaire de pirates;2;fourgon;catalogue;691200;691260;2;3;0;316;en vol
+piraterie-1;Repaire de pirates;3;fourgon;catalogue;691200;691260;2;2;0;316;en vol
+blocus-0;Levée de blocus;1;fregate;catalogue;864000;864120;2;-8;0;36;en vol
+blocus-0;Levée de blocus;2;fregate;catalogue;864000;864120;2;-8;0;36;en vol
+blocus-0;Levée de blocus;3;fregate;catalogue;864000;864060;2;-8;0;36;en vol
+sommet-0;Sommet à bord;2;briseur;sanglee;86400;169200;5;9;1;3;accomplie
+sommet-0;Sommet à bord;3;briseur;sanglee;86400;169200;5;-13;1;3;accomplie
+sommet-1;Sommet sous dôme;1;hopital;catalogue;1123200;1123260;11;10;0;155;en vol
+sommet-1;Sommet sous dôme;2;hopital;catalogue;1123200;1123260;2;4;0;155;en vol
+sommet-1;Sommet sous dôme;3;hopital;catalogue;1123200;1123260;2;-8;0;155;en vol
+epave-0;Épave à récupérer;1;aviso;catalogue;86400;862200;5;5;1;1824;accomplie
+epave-0;Épave à récupérer;2;aviso;catalogue;86400;430200;5;5;1;11;accomplie
+epave-1;Habitat abandonné;1;aviso;catalogue;777600;777660;2;0;0;327;en vol
+epave-1;Habitat abandonné;2;aviso;catalogue;777600;777660;2;0;0;327;en vol
+epave-1;Habitat abandonné;3;aviso;catalogue;777600;1868400;5;11;1;1632;accomplie
+repris-0;Vaisseau volé à reprendre;1;aviso;catalogue;86400;343800;14;11;1;8;accomplie
+repris-0;Vaisseau volé à reprendre;3;aviso;catalogue;86400;343800;5;-20;1;8;manquée
+repris-0;Vaisseau volé à reprendre;4;aviso;catalogue;86400;171000;5;-9;1;3;accomplie
+repris-1;Coque volée au chantier;1;aviso;catalogue;777600;777660;9;6;0;31;en vol
+repris-1;Coque volée au chantier;2;aviso;catalogue;777600;777660;2;3;0;31;en vol
+repris-1;Coque volée au chantier;3;aviso;catalogue;777600;777660;2;-15;0;31;en vol
+repris-1;Coque volée au chantier;4;aviso;catalogue;777600;777660;2;-4;0;31;en vol
+mine-0;Galerie effondrée;1;aviso;catalogue;777600;777660;11;8;0;697;en vol
+mine-0;Galerie effondrée;2;aviso;catalogue;777600;777660;2;5;0;174;en vol
+mine-0;Galerie effondrée;3;aviso;catalogue;777600;777660;2;-8;0;174;en vol
+mine-1;Équipage prisonnier;2;aviso;catalogue;86400;345600;5;10;1;9;accomplie
+mine-1;Équipage prisonnier;3;aviso;catalogue;86400;171000;5;-13;1;2;accomplie
+otages-0;Prise d'otages;1.1;tharsis;catalogue;777600;777660;13;-2;0;184;en vol
+otages-0;Prise d'otages;1.2;tharsis;catalogue;777600;777660;13;8;0;184;en vol
+otages-0;Prise d'otages;1.3;tharsis;catalogue;777600;777660;4;-4;0;184;en vol
+otages-0;Prise d'otages;2.1;tharsis;catalogue;777600;777660;13;-4;0;184;en vol
+otages-0;Prise d'otages;2.2;tharsis;catalogue;777600;777660;13;6;0;184;en vol
+otages-0;Prise d'otages;2.3;tharsis;catalogue;777600;777660;4;-6;0;184;en vol
+otages-0;Prise d'otages;3.1;tharsis;catalogue;777600;777660;13;-6;0;184;en vol
+otages-0;Prise d'otages;3.2;tharsis;catalogue;777600;777660;13;4;0;184;en vol
+otages-0;Prise d'otages;3.3;tharsis;catalogue;777600;777660;4;-8;0;184;en vol
+otages-1;Vaisseau détourné;1.1;tharsis;catalogue;86400;174600;12;-7;1;6;accomplie
+otages-1;Vaisseau détourné;1.2;tharsis;catalogue;86400;174600;12;13;1;6;accomplie
+otages-1;Vaisseau détourné;2.1;tharsis;catalogue;86400;349200;12;-9;1;16;accomplie
+otages-1;Vaisseau détourné;2.2;tharsis;catalogue;86400;349200;12;11;1;16;accomplie
+otages-1;Vaisseau détourné;2.3;tharsis;catalogue;86400;349200;7;-11;1;16;accomplie
+otages-1;Vaisseau détourné;3.1;tharsis;catalogue;86400;174600;12;-11;1;6;accomplie
+otages-1;Vaisseau détourné;3.2;tharsis;catalogue;86400;174600;12;9;1;6;accomplie
+otages-1;Vaisseau détourné;3.3;tharsis;catalogue;86400;174600;7;-13;1;6;accomplie
+pacification-0;Maintien de la paix;1.1;douanier;catalogue;864000;864060;11;12;0;1045;en vol
+pacification-0;Maintien de la paix;1.2;douanier;catalogue;864000;864060;4;5;0;310;en vol
+pacification-0;Maintien de la paix;1.3;douanier;catalogue;864000;864060;4;-3;0;310;en vol
+pacification-0;Maintien de la paix;2.1;douanier;catalogue;864000;864060;11;11;0;1045;en vol
+pacification-0;Maintien de la paix;2.2;douanier;catalogue;864000;864060;4;4;0;310;en vol
+pacification-0;Maintien de la paix;2.3;douanier;catalogue;864000;864060;4;-4;0;310;en vol
+pacification-0;Maintien de la paix;3.1;douanier;catalogue;864000;864060;11;4;0;1045;en vol
+pacification-0;Maintien de la paix;3.2;douanier;catalogue;864000;864060;4;-3;0;310;en vol
+pacification-0;Maintien de la paix;3.3;douanier;catalogue;864000;864060;4;-11;0;310;en vol
+pacification-1;Escorte de trêve;1.1;aviso;catalogue;86400;257400;16;17;1;612;accomplie
+pacification-1;Escorte de trêve;1.2;douanier;catalogue;86400;385200;7;10;1;2;accomplie
+pacification-1;Escorte de trêve;1.3;aviso;catalogue;86400;257400;7;-8;1;2;accomplie
+pacification-1;Escorte de trêve;2.2;douanier;catalogue;86400;212400;7;9;1;1;accomplie
+pacification-1;Escorte de trêve;2.3;aviso;catalogue;86400;171000;7;-9;1;2;accomplie
+pacification-1;Escorte de trêve;3.1;aviso;catalogue;86400;171000;16;9;1;612;accomplie
+pacification-1;Escorte de trêve;3.2;douanier;catalogue;86400;212400;7;2;1;1;accomplie
+pacification-1;Escorte de trêve;3.3;aviso;catalogue;86400;171000;7;-16;1;2;accomplie
+ligne-0;Tenir une ligne;1.2;sentinelle;catalogue;86400;172800;7;11;1;668;accomplie
+ligne-0;Tenir une ligne;1.3;patrouilleur;catalogue;86400;174600;7;-13;1;655;accomplie
+ligne-0;Tenir une ligne;2.1;patrouilleur;catalogue;86400;174600;16;11;1;2453;accomplie
+ligne-0;Tenir une ligne;2.2;sentinelle;catalogue;86400;172800;7;9;1;1169;accomplie
+ligne-0;Tenir une ligne;2.3;patrouilleur;catalogue;86400;174600;7;-15;1;1148;accomplie
+ligne-0;Tenir une ligne;3.1;patrouilleur;catalogue;86400;174600;16;7;1;3272;accomplie
+ligne-0;Tenir une ligne;3.2;sentinelle;catalogue;86400;172800;7;5;1;2002;accomplie
+ligne-0;Tenir une ligne;3.3;patrouilleur;catalogue;86400;174600;7;-19;1;1967;accomplie
+ligne-1;Tenir un port;1.1;sentinelle;catalogue;777600;777660;13;8;0;2077;en vol
+ligne-1;Tenir un port;1.2;sentinelle;catalogue;777600;777660;4;6;0;772;en vol
+ligne-1;Tenir un port;1.3;sentinelle;catalogue;777600;777660;4;-8;0;772;en vol
+ligne-1;Tenir un port;2.1;sentinelle;catalogue;777600;777660;13;6;0;2406;en vol
+ligne-1;Tenir un port;2.2;sentinelle;catalogue;777600;777660;4;4;0;1101;en vol
+ligne-1;Tenir un port;2.3;sentinelle;catalogue;777600;777660;4;-10;0;1101;en vol
+ligne-1;Tenir un port;3.1;sentinelle;catalogue;777600;777660;13;2;0;2952;en vol
+ligne-1;Tenir un port;3.2;sentinelle;catalogue;777600;777660;4;0;0;1647;en vol
+ligne-1;Tenir un port;3.3;sentinelle;catalogue;777600;777660;4;-14;0;1647;en vol
+assaut-0;Assaut d'une station;1.1;patrouilleur;sanglee;777600;777660;13;10;0;2102;en vol
+assaut-0;Assaut d'une station;1.2;patrouilleur;sanglee;777600;777660;4;6;0;1283;en vol
+assaut-0;Assaut d'une station;1.3;patrouilleur;sanglee;777600;777660;4;-6;0;1283;en vol
+assaut-0;Assaut d'une station;2.1;patrouilleur;sanglee;777600;777660;16;13;0;1148;en vol
+assaut-0;Assaut d'une station;2.2;patrouilleur;sanglee;777600;777660;7;9;0;328;en vol
+assaut-0;Assaut d'une station;2.3;patrouilleur;sanglee;777600;777660;7;-3;0;328;en vol
+assaut-0;Assaut d'une station;3.1;patrouilleur;sanglee;777600;777660;13;6;0;1623;en vol
+assaut-0;Assaut d'une station;3.2;patrouilleur;sanglee;777600;777660;4;2;0;804;en vol
+assaut-0;Assaut d'une station;3.3;patrouilleur;sanglee;777600;777660;4;-10;0;804;en vol
+assaut-1;Forteresse volante;1.1;patrouilleur;catalogue;86400;174600;16;15;1;1640;accomplie
+assaut-1;Forteresse volante;1.2;patrouilleur;catalogue;86400;433800;7;11;1;997;accomplie
+assaut-1;Forteresse volante;1.3;patrouilleur;catalogue;86400;174600;7;-11;1;985;accomplie
+assaut-1;Forteresse volante;2.1;patrouilleur;catalogue;86400;174600;19;18;1;656;accomplie
+assaut-1;Forteresse volante;2.2;patrouilleur;catalogue;86400;433800;10;14;1;13;accomplie
+assaut-1;Forteresse volante;2.3;patrouilleur;catalogue;86400;174600;10;-8;1;1;accomplie
+assaut-1;Forteresse volante;3.2;patrouilleur;catalogue;86400;433800;7;7;1;503;accomplie
+assaut-1;Forteresse volante;3.3;patrouilleur;catalogue;86400;174600;7;-15;1;491;accomplie
+noms_de_pallas-0;Les voix de Pallas;1;aviso;sanglee;6998400;6998460;9;10;0;4959;en vol
+noms_de_pallas-0;Les voix de Pallas;2;aviso;sanglee;6998400;6998460;2;5;0;4959;en vol
+noms_de_pallas-0;Les voix de Pallas;3;aviso;sanglee;6998400;6998460;2;-30;0;4959;en vol
+essai_moteur-0;Essai d'un moteur;1;aviso;sanglee;6220800;6220860;11;10;0;8366;en vol
+essai_moteur-0;Essai d'un moteur;2;aviso;sanglee;6220800;6220860;2;4;0;6839;en vol
+essai_moteur-0;Essai d'un moteur;3;aviso;sanglee;6220800;6220860;2;-8;0;6839;en vol
+flotte_blanche-0;La flotte blanche;1;patrouilleur;catalogue;86400;172800;12;17;1;5;accomplie
+flotte_blanche-0;La flotte blanche;2;patrouilleur;catalogue;86400;347400;5;13;1;13;accomplie
