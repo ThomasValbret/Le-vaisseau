@@ -133,7 +133,9 @@ header .droite button[aria-pressed=true],#onglets button[aria-pressed=true],#vue
 .portraits .buste{display:block;width:34px!important;height:34px!important}
 .portraits button:hover .buste{background:#59747a;border-color:var(--or)}
 #panneau .qui{gap:6px}
-#panneau td,#panneau th{padding:5px 4px;overflow-wrap:anywhere}
+#panneau td,#panneau th{padding:5px 4px;overflow-wrap:break-word}
+#panneau table:has(.qui){font-size:13px}
+#panneau table:has(.vignette) td:nth-child(3){white-space:nowrap}
 #panneau .barre{max-width:52px}
 #panneau .qui .doux{font-size:12px}
 #vue .zoom{max-width:calc(100% - 16px);align-items:center}
