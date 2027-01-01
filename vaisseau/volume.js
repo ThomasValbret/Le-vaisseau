@@ -12,8 +12,8 @@ function creerVueVolume(toile, selectionner, rafraichir) {
     {indices: [0, 1, 5, 4], normale: [0, -1, 0], lumiere: "#00000025"},
     {indices: [3, 2, 6, 7], normale: [0, 1, 0], lumiere: "#00000053"}
   ];
-  const initiale = [318, 52, 0];
-  let orientation = [...initiale], zoom = 1, montrerParois = true;
+  const initiale = [298, 43, 0];
+  let orientation = [...initiale], zoom = 1, montrerParois = true, entier = false;
   let formes = [], occupees = [], geste = null;
   const cle = (x, y, z = 0) => [x, y, z].join();
   const scalaire = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
@@ -43,6 +43,22 @@ function creerVueVolume(toile, selectionner, rafraichir) {
       [x-rayon,y-rayon,z+haut], [x+rayon,y-rayon,z+haut], [x+rayon,y+rayon,z+haut], [x-rayon,y+rayon,z+haut]];
   }
 
+  // Pour les autres appareils, reprendre le pictogramme du plan 2D. Le
+  // cache ne contient que le dessin nominal, jamais une observation.
+  const dessusParType = new Map();
+  function dessus(t) {
+    const cle = [t.type, t.materiau].join();
+    if (!dessusParType.has(cle)) {
+      const toile = document.createElement("canvas");
+      toile.width = toile.height = 64;
+      const dessin = new Rendu(toile);
+      dessin.plan = {largeur: 0, hauteur: 0};
+      dessin._meuble(dessin.g, {type:t.type, materiau:t.materiau, x:0, y:0, bloc:[1,1]}, 64);
+      dessusParType.set(cle, toile);
+    }
+    return dessusParType.get(cle);
+  }
+
   function dessiner(plan, volumesPlan, personnes, feux, niveau) {
     const l = toile.clientWidth, h = toile.clientHeight;
     if (!l || !h) return;
@@ -51,12 +67,16 @@ function creerVueVolume(toile, selectionner, rafraichir) {
     if (toile.width !== largeur) toile.width = largeur;
     if (toile.height !== hauteur) toile.height = hauteur;
     contexte.setTransform(dpr, 0, 0, dpr, 0, 0);
-    contexte.fillStyle = "#101b21";
+    contexte.lineWidth = 1;
+    const fond = contexte.createRadialGradient(l/2, h/2, 0, l/2, h/2, Math.max(l,h)*.6);
+    fond.addColorStop(0, "#203d45");
+    fond.addColorStop(1, "#071216");
+    contexte.fillStyle = fond;
     contexte.fillRect(0, 0, l, h);
     contexte.beginPath();
     for (let x = (l / 2) % 28; x < l; x += 28) { contexte.moveTo(x, 0); contexte.lineTo(x, h); }
     for (let y = (h / 2) % 28; y < h; y += 28) { contexte.moveTo(0, y); contexte.lineTo(l, y); }
-    contexte.strokeStyle = "#213339";
+    contexte.strokeStyle = "#77adba14";
     contexte.stroke();
 
     const cases = new Map();
@@ -64,7 +84,12 @@ function creerVueVolume(toile, selectionner, rafraichir) {
       const id = cle(t.x, t.y, t.z);
       const volume = volumesPlan[id];
       if (!volume || (niveau != null && (t.z || 0) !== niveau)) continue;
-      const cellule = cases.get(id) || {case: [t.x, t.y, t.z || 0], volume};
+      // Repère de vue seulement. Pour une tour, la proue est en -X dans
+      // le moteur (chantier.plan3d._Coque), et non en +Z. Conserver les
+      // distances entre volumes, même si les ponts ne sont pas empilés.
+      const [x,y,z] = volume;
+      const repere = plan.axe?.[2] ? [-y, z, -x] : volume;
+      const cellule = cases.get(id) || {case: [t.x, t.y, t.z || 0], volume: repere};
       cellule[t.couche] = t;
       cases.set(id, cellule);
     }
@@ -87,14 +112,28 @@ function creerVueVolume(toile, selectionner, rafraichir) {
     const placer = ([x, y]) => [l / 2 + (x - (minX + maxX) / 2) * echelle, h / 2 + (y - (minY + maxY) / 2) * echelle];
 
     const aDessiner = [], positions = new Map();
+    function ajouter(cellule, sommets, couleur, options = {}) {
+      const points = sommets.map(point);
+      const profondeur = points.reduce((total, p) => total + p[2], 0) / points.length;
+      aDessiner.push({points, profondeur, couleur, case:cellule.case, ...options});
+    }
+    const bati = carene.bati(plan, cases, entier, devant, ajouter);
     function ajouterPrisme(cellule, tuile, altitude, rayon, epaisseur, couleurNormale) {
       const [x, y, z] = cellule.volume;
       const coins = sommets([x, y, z + altitude], rayon, epaisseur).map(point);
-      const couleur = tuile.etat == null ? "#3d495b" : tuile.etat < 600 ? "#a7624d" : couleurNormale;
+      const dommage = tuile.etat != null && tuile.etat < ABIME;
+      const couleur = dommage ? "#c15942" : couleurNormale;
+      const motif = illustrations.motif(tuile);
+      const opacite = dommage ? .22 : tuile.couche === "structure" ? .46 : .76;
       for (const face of facesVisibles) {
         const points = face.indices.map(i => coins[i]);
         const profondeur = points.reduce((total, p) => total + p[2], 0) / points.length;
-        aDessiner.push({points, profondeur, couleur, lumiere: face.lumiere, case: cellule.case});
+        const haut = face.normale[2] > 0;
+        const texture = haut || motif === 14 ? motif : parois.has(tuile.type) ? 1 : 6;
+        aDessiner.push({points, profondeur, couleur, texture, opacite: haut ? opacite : opacite * .62,
+          tuile: haut ? tuile : null,
+          appareil: haut && tuile.couche === "equipement" && motif == null ? tuile : null,
+          lumiere: face.lumiere, case: cellule.case});
       }
     }
 
@@ -102,12 +141,16 @@ function creerVueVolume(toile, selectionner, rafraichir) {
       const {structure, equipement} = cellule;
       const paroi = parois.has(structure?.type);
       const masquee = paroi && !montrerParois;
-      const sol = paroi && !masquee ? .84 : .19;
-      if (structure && (!masquee || structure.franchissable)) {
-        ajouterPrisme(cellule, structure, 0, .48, sol, paroi && !masquee ? "#596e88" : "#4f6571");
+      const sol = paroi && !masquee ? .88 : .16;
+      if (structure && (entier || (structure.type === "coque" && !masquee))) {
+        bati.coque(cellule);
+      } else if (structure && (!masquee || structure.franchissable)) {
+        const teinte = paroi && !masquee ? (MATERIAUX[structure.materiau] || MATERIAUX.acier).mur[0] : carene.finition(structure).fond;
+        ajouterPrisme(cellule, structure, 0, .5, sol, teinte);
       }
-      if (equipement) {
-        ajouterPrisme(cellule, equipement, sol, .32, .55, "#65867f");
+      const exterieur = equipement && !structure && bati.appareil(cellule);
+      if (equipement && !exterieur && (!entier || !structure)) {
+        ajouterPrisme(cellule, equipement, sol, .398, .55, carene.finition(equipement).fond);
       }
       const [x, y, z] = cellule.volume;
       positions.set(id, placer(point([x, y, z + sol + (equipement ? .55 : 0)])));
@@ -115,15 +158,44 @@ function creerVueVolume(toile, selectionner, rafraichir) {
     aDessiner.sort((a, b) => a.profondeur - b.profondeur);
     for (const face of aDessiner) {
       const forme = new Path2D();
-      face.points.forEach((p, i) => forme[i ? "lineTo" : "moveTo"](...placer(p)));
+      const points = face.points.map(placer);
+      points.forEach((p, i) => forme[i ? "lineTo" : "moveTo"](...p));
       forme.closePath();
       contexte.fillStyle = face.couleur;
       contexte.fill(forme);
-      contexte.fillStyle = face.lumiere;
-      contexte.fill(forme);
-      contexte.strokeStyle = "#1c2633";
-      contexte.stroke(forme);
-      formes.push({forme, case: face.case});
+      // Chaque quadrilatère projeté est un parallélogramme. Le motif reste
+      // solidaire de la face sous tous les angles, roulis compris.
+      if (face.peau && echelle >= 5) {
+        const [[x,y], [u,v], [a,b]] = face.support ? face.support.map(point).map(placer)
+          : [points[0], points[1], points[3]];
+        contexte.save();
+        contexte.clip(forme);
+        contexte.transform(u-x, v-y, a-x, b-y, x, y);
+        illustrations.panneau(contexte, face.peau);
+        contexte.restore();
+      } else if (echelle >= 9 && (face.texture != null || face.appareil)) {
+        const [[x,y], [u,v], , [a,b]] = points;
+        contexte.save();
+        contexte.transform(u-x, v-y, a-x, b-y, x, y);
+        if (face.appareil) {
+          contexte.globalAlpha = face.opacite;
+          contexte.drawImage(dessus(face.appareil), 0, 0, 1, 1);
+        } else {
+          illustrations.plaque(contexte, face.texture, 0, 0, 1, 1, face.opacite);
+        }
+        if (face.tuile) carene.marquer(contexte, plan, face.tuile, 0, 0, 1, 1);
+        contexte.restore();
+      }
+      if (face.lumiere) {
+        contexte.fillStyle = face.lumiere;
+        contexte.fill(forme);
+      }
+      if (face.joint !== false) {
+        contexte.lineWidth = Math.min(1.25, echelle * .035);
+        contexte.strokeStyle = "#09181ecc";
+        contexte.stroke(forme);
+      }
+      formes.push({forme, case: face.case, exterieur: entier});
     }
 
     for (const f of feux) {
@@ -134,19 +206,39 @@ function creerVueVolume(toile, selectionner, rafraichir) {
       contexte.arc(...p, 4, 0, 2 * Math.PI);
       contexte.fill();
     }
+    if (entier) return;
+    const presents = new Map();
     for (const g of personnes) {
-      const p = g.case && positions.get(cle(...g.case));
-      if (!p) continue;
-      const [x, y] = p;
-      const forme = new Path2D();
-      forme.arc(x, y - 6, 6, 0, 2 * Math.PI);
-      contexte.globalAlpha = g.vu ? .45 : 1;
-      contexte.fillStyle = g.couleur;
-      contexte.fill(forme);
-      contexte.strokeStyle = g.choisi ? "#f0e9db" : "#121923";
-      contexte.stroke(forme);
-      contexte.globalAlpha = 1;
-      occupees.push({forme, case: g.case, nom: g.nom});
+      if (!g.case) continue;
+      const id = cle(...g.case);
+      if (!positions.has(id)) continue;
+      if (!presents.has(id)) presents.set(id, []);
+      presents.get(id).push(g);
+    }
+    for (const [id, groupe] of presents) {
+      const [cx, cy] = positions.get(id);
+      const hauteur = Math.min(90, echelle * (groupe.length > 1 ? 1.04 : 1.28));
+      // Repères ancrés sur la case connue, légers décalages entre cooccupants.
+      groupe.forEach((g, i) => {
+        const x = cx + (i-(groupe.length-1)/2) * Math.min(.47, 1/groupe.length) * hauteur;
+        const y = cy - (i%2) * hauteur*.19;
+        const forme = new Path2D();
+        contexte.save();
+        contexte.globalAlpha = g.vu ? .45 : 1;
+        contexte.lineWidth = g.choisi ? 2 : 1;
+        contexte.strokeStyle = g.choisi ? "#ffdd94" : "#102029";
+        if (hauteur >= 22 && illustrations.personnage(contexte, g.nom, x, y, hauteur,
+            g.couleur, {pose: g.couche ? "couche" : "debout"})) {
+          forme.roundRect(x - hauteur*.26, y-hauteur, hauteur*.52, hauteur+3, 4);
+        } else {
+          forme.arc(x, y - 6, 6, 0, 2 * Math.PI);
+          contexte.fillStyle = g.couleur;
+          contexte.fill(forme);
+        }
+        if (g.choisi || hauteur < 22) contexte.stroke(forme);
+        contexte.restore();
+        occupees.push({forme, case: g.case, nom: g.nom});
+      });
     }
   }
 
@@ -200,7 +292,8 @@ function creerVueVolume(toile, selectionner, rafraichir) {
   }, {passive: false});
 
   return {dessiner, tourner, zoomer,
+    dessus() { orientation = [270, 90, 0]; zoomer(0); },
     recadrer() { orientation = [...initiale]; zoomer(0); },
-    masquer(masque) { montrerParois = !masque; rafraichir(); }
+    habiller(masque, exterieur) { montrerParois = !masque; entier = exterieur; rafraichir(); }
   };
 }

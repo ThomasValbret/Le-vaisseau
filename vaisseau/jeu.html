@@ -29,7 +29,7 @@ header .heure{font-variant-numeric:tabular-nums;font-size:17px;font-weight:650}
 #bord,#scene{grid-template-columns:minmax(0,1fr) 430px;grid-template-rows:minmax(0,1fr) 210px}#bord.voix{grid-template-rows:minmax(0,1fr) min(50vh,470px)}
 .bloc{background:var(--bloc);border:1px solid var(--trait);border-radius:7px;padding:9px 11px;overflow:auto}
 .vue{position:relative;background:var(--plan);border:1px solid var(--trait);border-radius:7px;overflow:hidden}
-.vue canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.vue>canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #volume{touch-action:none;cursor:grab}#volume:active{cursor:grabbing}
 .vue .zoom{position:absolute;right:8px;bottom:8px;display:flex;gap:4px}
 .vue .volume-outils{position:absolute;left:8px;top:8px;right:8px;display:flex;gap:5px;flex-wrap:wrap;align-items:center}
@@ -90,12 +90,101 @@ body:has(#combat:not([hidden])) #bord{min-height:42vh}
 #combat .panneaux>.large{grid-column:1/-1}#combat .panneaux .bloc{overflow:visible}#combat th{position:static}
 .prop{display:grid;grid-template-columns:1fr auto;gap:2px 10px;border-left:3px solid var(--or);padding:5px 9px;background:var(--champ);border-radius:0 5px 5px 0;margin-bottom:5px}.prop .ligne{grid-row:1/3;grid-column:2}.prop.plat{display:block}.prop.plat>:is(b,span){display:block}.prop.plat .ligne{margin-top:4px}.palette{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 8px}.palette button{padding:3px 8px;font-size:13px}.terne{opacity:.5}
 @media(max-width:1000px){html,body{height:auto}#systeme,#alentours,#atelier,#bord,#scene,#combat{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.vue{height:56vh}#vue,#vueScene,.bas,.cote{grid-area:auto}.bas{grid-template-columns:1fr}.bas .bloc,.cote>.bloc{max-height:60vh}#combat .gauche{grid-template-rows:auto}#combat .panneaux{grid-template-columns:1fr}}
+/* Cartographie du bord. Les illustrations ne portent aucune mesure. */
+:root{--fond:#091318;--bloc:#132329;--champ:#1c3137;--trait:#314b52;--encre:#f6f1e4;--doux:#adc1c2;--or:#efb76f}
+body{background:linear-gradient(115deg,#11242a 0,var(--fond) 55%)}
+header{background:#101f25;gap:6px 12px;border-bottom:1px solid #816248}
+.insigne{color:var(--or);margin-right:-4px}
+#titre{font:23px Georgia,serif;color:#f4d8ad;letter-spacing:.01em}
+header .heure{padding-left:12px;border-left:1px solid var(--trait);font-weight:500;font-size:15px}
+#resume{color:#c6d5d3;font-size:13px;flex:1 1 270px}
+.temps{gap:2px;flex-wrap:wrap}
+.temps button,header .ligne button,.volume-outils button,.zoom button{font-size:13px;padding:6px 9px}
+header .droite{margin-left:0;gap:3px}
+header .ligne:last-child{margin-left:auto}
+.temps button{background:#0d191e;border-color:#263e46}
+.temps button[aria-pressed=true]{color:#ffcb8c;background:#3a3127;border-color:#9c7242}
+#sauver{color:#eed0a6}
+header .droite button[aria-pressed=true],#onglets button[aria-pressed=true],#vue button[aria-pressed=true]{
+  background:#eac18a;color:#1b2225;border-color:#f5d6a9;font-weight:650}
+#onglets{display:grid;gap:3px}
+#onglets .groupe{display:grid;grid-template-columns:1.39fr 1.15fr 1fr .9fr;gap:3px}
+#onglets .groupe:has(>:last-child:nth-child(3)){grid-template-columns:1.39fr 1.15fr 1fr}
+#onglets .groupe:has(>:last-child:nth-child(2)){grid-template-columns:1fr 1fr}
+#onglets button{font-size:12px;line-height:1.3;text-align:center;padding:6px 2px;border-radius:4px}
+#onglets button:not([aria-pressed=true]){background:#172a31;border-color:#2d464c;color:#cedddb}
+#onglets button:hover:not([aria-pressed=true]){background:#2b4750;border-color:#7dacad;color:white}
+#panneau{scrollbar-color:#516e73 #112125;scrollbar-width:thin}
+#bandeau{--image:url("/illustrations/rubriques.webp");position:relative;isolation:isolate;overflow:hidden;
+  display:flex;align-items:center;margin:-9px -11px 12px;min-height:clamp(72px,10vh,105px);padding:10px 16px;
+  color:#fff1d2;font:26px/1.1 Georgia,serif;text-shadow:0 2px 6px #000;border-bottom:1px solid #795f45}
+#bandeau.services{--image:url("/illustrations/services.webp")}
+#bandeau:before,#bandeau:after{content:"";position:absolute;inset:0;z-index:-1}
+#bandeau:before{background:var(--image) center calc(var(--scene) * 100% / 3) / 100% 404% no-repeat}
+#bandeau:after{background:linear-gradient(90deg,#091315df,#091315aa 31%,transparent 73%)}
+.briefing{background:linear-gradient(115deg,#23353b,#18282e);border-color:#42565a;border-left-color:#edb369}
+.briefing h3{font:23px/1.1 Georgia,serif;color:#f8dfb8}
+.briefing .doux{color:#ecc38f;font-size:13px;font-weight:600;letter-spacing:.03em}
+.bas h2{color:#ecc38f;font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase}
+.buste.illustre{background:linear-gradient(140deg,#38535b,#142229);image-rendering:auto;border:1px solid #446169;border-bottom:3px solid var(--service)}
+.vignette{width:38px;height:38px;flex:none}
+.portraits{display:flex;gap:4px;margin:6px 0 11px;padding:2px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#57717a transparent}
+.portraits button{flex:none;padding:0;background:transparent;border:0}
+.portraits .buste{display:block;width:34px!important;height:34px!important}
+.portraits button:hover .buste{background:#59747a;border-color:var(--or)}
+#panneau .qui{gap:6px}
+#panneau td,#panneau th{padding:5px 4px;overflow-wrap:anywhere}
+#panneau .barre{max-width:52px}
+#panneau .qui .doux{font-size:12px}
+#vue .zoom{max-width:calc(100% - 16px);align-items:center}
+#etages{font-size:12px;color:#e3ddca;gap:7px;flex-wrap:nowrap;background:#0a151be0;border-radius:4px}
+#etages span{display:flex;gap:2px;overflow:auto;scrollbar-width:thin}
+#etages span button{font-size:12px;white-space:nowrap;padding:6px 9px}
+#etages span button:not([aria-pressed=true]){background:transparent;border-color:transparent;color:#c5d6d5}
+#etages span button:hover:not([aria-pressed=true]){background:var(--champ)}
+#etages{max-width:100%}
+#vue .zoom{left:8px;justify-content:flex-end;pointer-events:none}#vue .zoom>*{pointer-events:auto}
+#vue .zoom #etages{margin-right:auto}
+#vue .zoom button{flex:none}
+#aide-volume{font-size:12px}
+#menu{max-height:calc(100% - 12px);overflow:auto;overflow-wrap:anywhere}
+.matiere,.composant{display:flex;align-items:center;gap:7px}
+.matiere{margin:4px 0;font-weight:600}
+.composant{margin:0 3px 3px;color:#d4e5e5}
+.composant i{display:block;width:8px;height:8px;flex:none;border-radius:50%}
+.echantillon{display:block;width:52px;height:23px;border-radius:3px}
+.nuancier{display:flex;gap:4px;flex-wrap:wrap}
+.nuancier button{padding:3px}
+.nuancier .echantillon{width:44px}
+.nuancier button.terne .echantillon{opacity:.55}
+.nuancier button[aria-pressed=true]{outline:1px solid #f1c986;outline-offset:1px}
+@media(min-width:1001px){
+  header{display:grid;grid-template-columns:auto auto auto auto 1fr auto}
+  #resume{grid-column:5/7;grid-row:1;text-align:right}
+  #avance-partielle:not([hidden]){grid-column:1/6;grid-row:3}
+  #avance-reste{grid-column:6;grid-row:3}
+  header .droite{grid-column:1/6;grid-row:2}
+  header .ligne:last-child{grid-row:2;grid-column:6}
+  #bord:not(.voix){grid-template-rows:minmax(0,1fr) clamp(130px,20vh,210px)}
+}
+@media(max-width:1100px){#aide-volume{display:none}}
+@media(max-width:600px){
+  #onglets .groupe{grid-template-columns:1.3fr 1fr}
+  #onglets .groupe:has(>:last-child:nth-child(3)){grid-template-columns:1.3fr 1fr 1fr}
+  #etages span{max-height:4.7em;overflow:auto}
+  #vue .zoom{flex-wrap:wrap;justify-content:end}
+  #resume{flex-basis:100%}
+}
 </style>
 </head>
 <body>
 <main id="accueil" hidden></main>
 <header>
-  <span class="doux" style="font-size:11px;letter-spacing:.06em">CARRIÈRE</span>
+  <svg class="insigne" width="48" height="36" viewBox="0 0 48 36" aria-hidden="true">
+    <g fill="none" stroke="currentColor" stroke-width="1.5">
+      <circle cx="24" cy="18" r="13"/><path d="M1 14h10m-7 4h11m-8 4h5M47 14H37m7 4H33m8 4h-5"/>
+    </g><path fill="currentColor" d="M24 0l3.5 14 7 4-7 3L24 36l-3.5-15-7-3 7-4z"/>
+  </svg>
   <h1 id="titre">À bord</h1><span class="heure" id="heure"></span>
   <div class="temps" id="temps" role="group" aria-label="Écoulement du temps"></div>
   <span id="avance-partielle" class="doux" role="status" hidden></span>
@@ -115,12 +204,14 @@ body:has(#combat:not([hidden])) #bord{min-height:42vh}
       <button type="button" data-volume="-15" aria-label="Pivoter à gauche">↶</button>
       <button type="button" data-volume="15" aria-label="Pivoter à droite">↷</button>
       <button type="button" id="recadrer-volume">Recentrer</button>
+      <button type="button" id="dessus-volume">De dessus</button>
+      <button type="button" id="exterieur-volume" aria-pressed="false">Vue extérieure</button>
       <button type="button" id="parois-volume" aria-pressed="false">Masquer les parois</button>
       <button type="button" id="coupe-volume" aria-pressed="false">Isoler le pont</button>
-      <span class="doux" id="aide-volume">Glisser ou utiliser les flèches pour tourner · Maj : roulis</span>
+      <span class="doux" id="aide-volume">Glisser ou flèches · Maj pour le roulis</span>
     </div>
     <div class="zoom"><div id="etages" class="ligne" hidden><button type="button" data-etage="-1" aria-label="Étage du dessous">▼</button><span></span><button type="button" data-etage="1" aria-label="Étage du dessus">▲</button></div><button type="button" data-zoom="-" aria-label="Dézoomer">−</button><button type="button" data-zoom="+" aria-label="Zoomer">+</button><button type="button" data-zoom="0">Tout voir</button></div></div>
-  <aside class="cote" id="cote-bord"><div id="panneau-commandement"><div class="onglets" id="onglets"></div><div class="bloc" id="panneau"></div>
+  <aside class="cote" id="cote-bord"><div id="panneau-commandement"><nav class="onglets" id="onglets" aria-label="Services du bord"></nav><div class="bloc" id="panneau"><div id="bandeau" role="heading" aria-level="2"></div></div>
     <output id="reponse-navigation" class="bloc prose" style="max-height:8rem" hidden></output>
     <form class="saisie"><input aria-label="Commande" placeholder="Saisir une commande" autocomplete="off"><button type="submit">Envoyer</button></form>
   </div></aside>
@@ -148,6 +239,7 @@ body:has(#combat:not([hidden])) #bord{min-height:42vh}
 </main>
 <script src="/rendu.js"></script>
 <script src="/personnages.js"></script>
+<script src="/illustrations.js"></script>
 <script src="/atelier.js"></script>
 <script src="/carte.js"></script>
 <script src="/alentours.js"></script>
@@ -156,6 +248,7 @@ body:has(#combat:not([hidden])) #bord{min-height:42vh}
 <script src="/route.js"></script>
 <script src="/ondes.js"></script>
 <script src="/passerelle.js"></script>
+<script src="/carene.js"></script>
 <script src="/volume.js"></script>
 <script src="/jeu.js"></script>
 </body>

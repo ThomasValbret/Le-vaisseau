@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from threading import Thread
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from objets.catalogue import OBJETS
@@ -349,8 +350,22 @@ class Page(unittest.TestCase):
         Thread(target=s.serve_forever, daemon=True).start()
         try:
             base = f"http://127.0.0.1:{s.server_address[1]}"
-            for chemin in ("/", "/jeu.js", "/atelier.js", "/carte.js", "/alentours.js", "/personnages.js", "/rendu.js", "/volume.js"):
+            for chemin in ("/", "/jeu.js", "/atelier.js", "/carte.js", "/alentours.js", "/personnages.js", "/rendu.js", "/volume.js",
+                           "/illustrations.js", "/carene.js"):
                 self.assertEqual(urlopen(base + chemin).status, 200)
+            for nom in ("carene", "equipage", "materiel", "ponts", "rubriques", "services",
+                        "passerelle", "exercices"):
+                with urlopen(f"{base}/illustrations/{nom}.webp") as r:
+                    self.assertEqual(r.headers.get_content_type(), "image/webp")
+                    debut = r.read(12)
+                    self.assertEqual(debut[:4] + debut[8:], b"RIFFWEBP")
+            with self.assertRaises(HTTPError) as e:
+                urlopen(base + "/illustrations/absente.webp")
+            self.assertEqual(e.exception.code, 404)
+            with self.assertRaises(HTTPError) as e:
+                urlopen(Request(base + "/illustrations/carene.webp", headers={"Origin": "https://example.org"}))
+            self.assertEqual(e.exception.code, 403)
+
             def agir(**demande):
                 with urlopen(Request(base + "/commande", json.dumps(demande).encode(),
                                      {"Content-Type": "application/json"})) as r:

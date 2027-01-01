@@ -77,7 +77,17 @@ try {
     const initial = await sauvegarde();
     const cliquer = (page, id) => page.lire(`document.getElementById(${JSON.stringify(id)}).click()`);
     const visible = (page, id) => page.lire(`!document.getElementById(${JSON.stringify(id)}).hidden`);
+    async function stable(page) {
+        await attendre(() => page.lire("!sale"), "Vue non rafraîchie");
+        await page.lire('document.fonts.ready.then(() => true)');
+    }
+    async function capturer(page, nom) {
+        await stable(page);
+        const c = await page.cdp("Page.captureScreenshot", {format:"png"});
+        await writeFile(join(sortie, nom+".png"), Buffer.from(c.result.data, "base64"));
+    }
     const imageVolume = async page => {
+        await stable(page);
         const donnees = await page.lire(`new Promise(resolve => requestAnimationFrame(() =>
             requestAnimationFrame(() => resolve(document.getElementById("volume").toDataURL()))))`);
         return createHash("sha256").update(donnees).digest("hex");
@@ -113,7 +123,122 @@ try {
         await writeFile(join(sortie, `parois-masquees-${suffixe}.png`), Buffer.from(capture.result.data, "base64"));
         await cliquer(page, "parois-volume");
         assert.equal(await imageVolume(page), cadre);
+        const pont = await page.lire("etage");
+        await cliquer(page, "exterieur-volume");
+        const exterieur = await imageVolume(page);
+        assert.notEqual(exterieur, cadre);
+        await capturer(page, "exterieur-" + suffixe);
+        await page.lire("volume.tourner(0,-95)");
+        assert.notEqual(await imageVolume(page), exterieur);
+        await capturer(page, "propulsion-" + suffixe);
+        await page.lire("volume.tourner(360,95,360)");
+        assert.equal(await imageVolume(page), exterieur);
+        await cliquer(page, "dessus-volume");
+        assert.notEqual(await imageVolume(page), exterieur);
+        await capturer(page, "dessus-"+suffixe);
+        const cible = await page.lire(`(() => {
+            const r = $("volume").getBoundingClientRect();
+            return {x:r.x+r.width*.5,y:r.y+r.height*.46,button:"left",clickCount:1};
+        })()`);
+        for (const type of ["mousePressed","mouseReleased"]) {
+            await page.cdp("Input.dispatchMouseEvent", {...cible,type});
+        }
+        assert.ok(await visible(page, "menu"));
+        assert.match(await page.lire('$("menu").textContent'), /Voir ce pont en coupe/);
+        await page.lire('document.querySelector("#menu button").click()');
+        assert.equal(await page.lire('isolerVolume && $("exterieur-volume").getAttribute("aria-pressed") === "false"'), true);
+        await cliquer(page, "coupe-volume");
+        await cliquer(page, "exterieur-volume");
+        await cliquer(page, "recadrer-volume");
+        await cliquer(page, "coupe-volume");
+        const images = new Set();
+        const nombre = await page.lire("etages");
+        for (let i = 0; i < nombre; i++) {
+            await page.lire('document.querySelectorAll("[data-pont]")['+i+'].click()');
+            assert.equal(await page.lire("etage"), i);
+            images.add(await imageVolume(page));
+            if (i === 4) await capturer(page, "pont-haut-" + suffixe);
+        }
+        assert.equal(images.size, nombre);
+        await page.lire("changerEtage("+pont+")");
+        await cliquer(page, "coupe-volume");
+        await cliquer(page, "exterieur-volume");
+        assert.equal(await imageVolume(page), cadre);
     }
+    // Variations d'atelier hors carrière. Comparer les pixels des mêmes
+    // pièces en ne variant que le matériau ou la version, sans ordre au jeu.
+    const variantes = await a.lire(`(() => {
+        const c = document.createElement("canvas");
+        c.width = c.height = 96;
+        const g = c.getContext("2d");
+        const rendu = (materiau, aimants) => {
+            const t = {type:"reacteur",materiau};
+            g.fillStyle = carene.finition(t).fond;
+            g.fillRect(0,0,96,96);
+            carene.marquer(g,{versions:{reacteur:{aimants}}}, t,0,0,96,96);
+            return c.toDataURL();
+        };
+        return [new Set(Object.keys(MATERIAUX).map(m => rendu(m,"niobium"))).size,
+            new Set(["niobium","haute_temperature","nues","ambiantes"].map(a => rendu("acier",a))).size,
+            carene.technologie({}, {type:"reacteur"}).variantes.length,
+            carene.finition({}).fond !== carene.finition({materiau:"acier"}).fond];
+    })()`);
+    assert.deepEqual(variantes, [6,4,0,true]);
+    await attendre(() => a.lire('document.querySelectorAll(".portraits button canvas").length===etat.gens.length'), "Portraits");
+    await attendre(() => a.lire('Array.from(document.querySelectorAll(".portraits canvas")).every(c=>c.width===120)'),"Images non chargées");
+    await capturer(a,"commandement-2d");
+    const habitation = await a.lire("etage");
+    await a.lire("changerEtage(1)");
+    await capturer(a, "machines");
+    await a.lire(`(() => {
+        const t = planRecu.tuiles.find(t => t.type === "reacteur" && t.z === etage);
+        cliquer(t.x+.5,t.y+.5);
+    })()`);
+    const fiche = await a.lire('$("menu").textContent');
+    assert.match(fiche, /haute température/);
+    assert.match(fiche, /hélium 3/);
+    assert.ok(await a.lire(`(() => {
+        const c = document.querySelector("#menu .echantillon"), bouton = document.querySelector("#menu button");
+        if (!c || !bouton || c.offsetWidth > 60 || c.offsetHeight > 30) return false;
+        const r = bouton.getBoundingClientRect();
+        return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2) === bouton;
+    })()`), "L'échantillon masque les commandes");
+    await capturer(a,"montage");
+    await a.lire("changerEtage(4)");
+    await capturer(a,"passerelle");
+    await a.lire("changerEtage("+habitation+")");
+    await a.lire('ouvrirOnglet("chantier")');
+    const palette = await a.lire(`(() => {
+        const liste = () => document.querySelector('select[aria-label="Matériau"]');
+        const boutons = () => [...document.querySelectorAll(".nuancier button")];
+        const initial = liste().selectedIndex, n = boutons().length;
+        if (!n || n !== liste().length) return false;
+        const apercus = new Set();
+        for (let i=0; i<n; i++) {
+            boutons()[i].click();
+            if (liste().selectedIndex !== i || boutons()[i].getAttribute("aria-pressed") !== "true") return false;
+            apercus.add(boutons()[i].querySelector("canvas").toDataURL());
+        }
+        boutons()[initial].click();
+        document.querySelector(".nuancier").scrollIntoView({block:"center"});
+        return apercus.size === n && n > 1;
+    })()`);
+    assert.equal(palette, true);
+    await capturer(a,"materiaux");
+    await a.lire('ouvrirOnglet("commandement")');
+    await a.lire('document.querySelector(".portraits button").click()');
+    await attendre(() => a.lire('onglet==="dossier"'), "Dossier");
+    for (const nom of ["equipage","medical","rapports","travail","renseignement","port","cale","commandement"]) {
+        await a.lire('ouvrirOnglet("'+nom+'")');
+        assert.equal(await a.lire("onglet"), nom);
+        await a.lire('$("panneau").scrollTop=0');
+        await capturer(a,nom);
+        if (nom === "cale") {
+            await a.lire('$("panneau").scrollTop=$("panneau").scrollHeight');
+            await capturer(a,"inventaire");
+        }
+    }
+    assert.equal(await sauvegarde(), initial);
     for (let i = 0; i < 2; i++) {
         await cliquer(a, "vue3d");
         await attendre(() => visible(a, "volume"), "Volume absent");
