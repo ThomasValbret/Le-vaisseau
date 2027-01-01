@@ -8,20 +8,20 @@ Le portage Qt historique a été intégré dans `main`. Les anciennes branches `
 
 ## Installation et lancement
 
-Python 3.11 ou plus récent, sous Windows, Linux ou macOS :
+La référence du [playtest A](PLAYTEST.md) utilise Python 3.12. Depuis le répertoire extrait de son archive, créer l’environnement virtuel puis l’activer :
 
 ```sh
 python -m venv .venv
 # Activer l'environnement virtuel selon le système.
 python -m pip install -r requirements-desktop.txt
-python -m vaisseau.desktop
+python -m vaisseau --client qt2d
 ```
 
-Sous Windows, utiliser éventuellement `py -3` à la place de `python`. Sous Linux, Qt peut demander les bibliothèques système EGL, GL, X11/XCB ou Wayland. Sous Ubuntu/Debian, installer au besoin `sudo apt install libegl1 libgl1 libfontconfig1 libdbus-1-3 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0`. Seul PySide6 Essentials est requis : le paquet WebEngine n'est pas installé. Aucun navigateur, WebView, serveur HTTP ou accès réseau n'est utilisé par le client après installation.
+Sous Windows, créer l’environnement avec `py -3.12 -m venv .venv`. Sous Linux, Qt peut demander les bibliothèques système EGL, GL, X11/XCB ou Wayland. Sous Ubuntu/Debian, installer au besoin `sudo apt install libegl1 libgl1 libfontconfig1 libdbus-1-3 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0`. L’exécution native utilise PySide6 Essentials. Après installation, elle fonctionne en local.
 
-`--desktop` ouvre la vue 3D de la même carrière, pas ce client à plat.
+Pour ouvrir la vue 3D, utiliser `python -m vaisseau --client qt3d`.
 
-Pour ouvrir une sauvegarde : `python -m vaisseau.desktop partie.json`.
+Pour ouvrir une sauvegarde, utiliser `python -m vaisseau --client qt2d --partie partie.json`.
 
 ## Usage
 

@@ -4,26 +4,19 @@
 
 **Le jeu intégré vit dans `ThomasValbret/Le-vaisseau:main`. Il n'existe pas une branche graphique à récupérer séparément pour obtenir ses fonctionnalités.** Les trois clients ci-dessous vivent dans le même arbre et utilisent la même carrière. Les branches de développement sont des candidatures à l'intégration, pas trois variantes du jeu.
 
-| Client | Commande explicite de cette livraison | Alias déjà présent dans main | Contrôleur |
+| Client | Commande de la carrière intégrée | Alias historique | Contrôleur |
 | --- | --- | --- | --- |
 | Navigateur | `python -m vaisseau --client web --partie partie.json` | `python -m vaisseau --jouer partie.json` | `vaisseau.jeu.Jeu` |
 | Bureau Qt 2D | `python -m vaisseau --client qt2d --partie partie.json` | `python -m vaisseau.desktop partie.json` | le même `Jeu` |
 | Bureau Qt 3D | `python -m vaisseau --client qt3d --partie partie.json` | `python -m vaisseau --desktop partie.json` | `PartieHybride` raccordée à `Jeu` |
 
-`python -m vaisseau --clients` énumère ces entrées. `--partie` est facultatif ; pour commencer sans sauvegarde, omettre cette option. Les exemples avec `--partie partie.json` désignent une sauvegarde existante. Python 3.11 ou plus récent ; les clients Qt demandent `python -m pip install -r requirements-desktop.txt`. Sous Windows, `py` peut remplacer `python`.
+`python -m vaisseau --clients` énumère ces entrées. Omettre `--partie` pour afficher l’accueil. Les exemples avec `--partie partie.json` reprennent une sauvegarde existante. Le playtest utilise Python 3.12. Les clients Qt demandent `python -m pip install -r requirements-desktop.txt`. Sous Windows, utiliser `py -3.12` lors de la création de l’environnement virtuel.
 
 La vue 3D représente le bord physique et ses occupants ; la tactique et la carte du système sont d'autres vues, pas d'autres parties. L'ouverture de l'Atelier 3D depuis Qt 2D partage le contrôleur existant. Les trois clients lisent le même format de carrière. **Ne pas ouvrir simultanément deux processus indépendants sur un même fichier de sauvegarde : ce n'est pas un mode multiclient synchronisé.**
 
-## État exact au contrôle du 29 décembre 2026
+## Référence de la livraison
 
-| Référence | Statut vérifié / usage |
-| --- | --- |
-| `main@3d2b552` | Référence intégrée après fusion de #107 ; contient les trois clients. |
-| `codex/capitaine-situe-20261229@b672b6d` | PR #107 fusionnée, CI intégrale réussie ; ce n'est plus une branche à réintégrer. |
-| `codex/interface-commandement-20261229` | PR #108 publiée, ouverte en brouillon. Tête initiale `6d2754a`, puis corrections de parité sur cette même PR. |
-| `thomas-kimi-personnalisation-graphique` | Tête `9cb346d` au contrôle : aucun commit propre face à #108. Pas un quatrième client plus avancé. |
-
-Les options `--client`, `--partie`, `--clients` et le rendu amélioré sont dans la proposition #108, **pas encore dans le main contrôlé**. La CI initiale `52440109677` de #108 a échoué ; cinq assertions ont été reproduites puis traitées. Le résultat de la tête corrigée doit être vérifié séparément. Voir [le rapport de parité](echange/codex/parite-carriere-2026-12-29.md).
+Le [playtest A](../PLAYTEST.md) fixe le SHA et son arbre, donne les commandes de démarrage et indique les parcours réellement vérifiés. Les options `--client`, `--partie` et `--clients` sont intégrées sur `main` depuis [#108](https://github.com/ThomasValbret/Le-vaisseau/pull/108). Le [rapport de parité du 29 décembre](echange/codex/parite-carriere-2026-12-29.md) conserve l’historique de leur intégration.
 
 ## Références historiques, pas clients à lancer
 
