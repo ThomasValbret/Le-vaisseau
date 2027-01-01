@@ -164,6 +164,9 @@ def nouveau(m, monde=None, *, avant_depart=False):
             faits = H.avancer(m)
             _gouverner(s, m, Random(f"societe|{s['graine']}|{m['mois']}"), None, faits)
             AP.avancer(s, m)
+            # Ces archives locales ont des dépositaires. Le bord ne les a
+            # encore ni consultées au port ni reçues par radio.
+            _ecouter_l_histoire(s, m, ateliers_seuls=True)
         s["debut"] = m["mois"]
         s["vus"] = s["depart"] = len(m["faits"])
     E.appris(s, monde)
@@ -214,9 +217,11 @@ def _fait(s, m, type_, f, texte, cles=(), causes=(), **plus):
     return H.ajouter(m, type_, f, None, [*H.causes_de(m, cles), *causes], texte=texte, **plus)
 
 
-def _ecouter_l_histoire(s, m):
+def _ecouter_l_histoire(s, m, *, ateliers_seuls=False):
     """Tout fait du monde devient une nouvelle, qui doit encore voyager."""
     for n in m["faits"][s["vus"]:]:
+        if ateliers_seuls and n["type"] not in AP.FAITS:
+            continue
         if n["f"] == BORD:
             continue  # le vaisseau porte lui-même sa parole : voir temoigner
         if n["type"] == "rumeur" and not {n["auteur"], n["cible"]} <= set(s["orgs"]):
@@ -352,7 +357,8 @@ def version(m, n, ecart):
 
 def vu_du_bord(s, m, fait):
     """(texte entendu, fiabilité) d'un fait de histoire.py, ou None si le bord n'en sait rien."""
-    if fait["id"] < s["depart"] or fait["f"] == BORD or fait.get("porte"):  # de l'histoire ancienne, ou un dossier tenu en main
+    ancienne = fait["id"] < s["depart"] and fait["type"] not in AP.FAITS
+    if ancienne or fait["f"] == BORD or fait.get("porte"):
         return H.texte(m, fait), 95
     v = s.get("bord", {}).get(str(fait["id"]))
     return v and (version(m, {"texte": H.texte(m, fait), "type": fait["type"]}, v[2]), v[1])

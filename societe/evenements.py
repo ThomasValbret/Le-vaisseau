@@ -321,7 +321,8 @@ def _ouvrir(s, m, e):
         if fiche is not None:
             archives = enjeux.setdefault("historique_occurrences", {}).setdefault(cle, {})
             archives[str(fiche["numero"])] = fiche
-        fiche = identites[cle] = {"numero": reference(s, e)["numero"], "etat": "active", "depuis": m["mois"]}
+        depuis = e["depuis"] if e["type"] in AP.FAITS else m["mois"]
+        fiche = identites[cle] = {"numero": reference(s, e)["numero"], "etat": "active", "depuis": depuis}
     fiche["contexte"] = {k: e[k] for k in ("type", "lieu", "fait", "pour", "contre", "habitat", "corps", "ressource")
                          if e[k] is not None}
     return fiche
