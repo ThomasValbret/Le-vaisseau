@@ -119,7 +119,7 @@ function montrerEtage() {
   for (let i=0; i<etages; i++) {
     const n = (etat?.gens || []).filter(g => g.case && etageDe(g.case) === i).length;
     const touche = liste.children[i];
-    const nom = `${i} · ${premiere(nomsEtages[i] || "pont")}${n ? ` (${n})` : ""}`;
+    const nom = `${i} · ${premiere(nomsEtages[i] || "étage")}${n ? ` (${n})` : ""}`;
     if (touche.textContent !== nom) touche.textContent = nom;
     touche.setAttribute("aria-pressed", i === etage);
     touche.title = n ? `${n} positions connues sur ce pont` : "Afficher ce pont";
