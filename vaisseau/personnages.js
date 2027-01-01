@@ -37,6 +37,12 @@ function portrait(nom, metier, {sens = "bas", pose = "debout", chef = false, ble
 }
 /* Pose les pieds au bas de la case (x, y) ; T : taille d'une case à l'écran, en points. */
 function dessinerPersonne(g, nom, metier, X, Y, T, o = {}) {
+  if (o.illustre) {
+    const h = T * (o.pose === "couche" ? .98 : 1.36);
+    if (illustrations.personnage(g, nom, X, Y, h, COMBINAISONS[metier] || "#adb9bb", o)) {
+      return [X, Y - h, h * .49, h];
+    }
+  }
   const u = Math.max(1, Math.round(T * 1.3 / 16)), L = 12 * u, H = 16 * u; g.imageSmoothingEnabled = false;
   if (o.pose === "couche") { const im = portrait(nom, metier, {...o, sens: "bas", pose: "debout"}), h = 8 * u; g.drawImage(im, 0, 0, 12, 8, Math.round(X - L / 2), Math.round(Y - T * .95), L, h); g.fillStyle = o.lit ? "#dfe8e4" : "#5b7480"; g.fillRect(Math.round(X - T * .34), Math.round(Y - T * .95 + h - u), Math.round(T * .68), Math.round(T * .95 - h + u)); g.fillStyle = "#00000026"; g.fillRect(Math.round(X - T * .34), Math.round(Y - T * .95 + h + u), Math.round(T * .68), u); }
   else { g.fillStyle = "#0006"; g.beginPath(); g.ellipse(X, Y - u * .5, L * .36, u * 1.7, 0, 0, 7); g.fill(); g.drawImage(portrait(nom, metier, o), Math.round(X - L / 2), Math.round(Y - H), L, H); }
@@ -48,7 +54,16 @@ function dessinerRobot(g, X, Y, T, corps, oeil, doute) {
 }
 /* Une pile d'objets, posée au bas de la case. */
 const OBJETS_COULEURS = {rations: ["#c9a25a", "#8f6a32"], medicaments: ["#eef2ef", "#d2503f"], composants: ["#9aa3ab", "#5b636b"], outils: ["#bb4335", "#e4e9ec"], extincteur: ["#d2403a", "#2b2731"], combinaison: ["#e9e4d8", "#79d0d6"], livres: ["#4f7480", "#c9b03e"], tissus: ["#8a7a9c", "#c4b6d6"], dechets: ["#5a5148", "#3a332d"]};
-function dessinerObjet(g, objet, X, Y, T, n = 1) {
+function dessinerObjet(g, objet, X, Y, T, n = 1, id = 0) {
+  if (typeof illustrations !== "undefined" && style !== "tuiles" &&
+      illustrations.objet(g, objet, id, X, Y, T * .86)) {
+    if (n > 1) {
+      // La seconde marque indique une pile, le nombre exact reste dans la fiche.
+      g.fillStyle = "#ffda8f";
+      g.fillRect(X - T*.28, Y, T*.56, Math.max(1, T*.06));
+    }
+    return;
+  }
   const [c, d] = OBJETS_COULEURS[objet] || ["#a27b47", "#7d5c33"], u = Math.max(1, Math.round(T / 16)), p = (x, y, l, h, k) => { g.fillStyle = k; g.fillRect(Math.round(X) + x * u, Math.round(Y) + y * u, l * u, h * u); };
   const boite = (x, y) => { p(x, y, 6, 5, sombre(c, .55)); p(x, y, 6, 4, c); };
   if (objet === "extincteur") { p(-2, -8, 4, 8, c); p(-1, -10, 2, 2, d); p(1, -9, 3, 1, d); return; }
@@ -66,4 +81,15 @@ function dessinerFeu(g, X, Y, T, force, t) {
 }
 const allonge = f => /guérit|^dort|à terre|porté/i.test(f);
 /* Le buste seul, pour les listes et les dossiers. */
-function buste(gens, chef, taille = 36) { const c = document.createElement("canvas"); c.width = 12; c.height = 12; c.className = "buste"; c.style.width = c.style.height = taille + "px"; c.getContext("2d").drawImage(portrait(gens.nom, gens.specialite, {chef, blesse: gens.repos > 0, age: gens.dossier?.age || 35}), 0, 0); c.setAttribute("aria-hidden", "true"); return c; }
+function buste(gens, chef, taille = 40) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 12;
+  c.className = "buste";
+  c.style.width = c.style.height = taille + "px";
+  c.style.setProperty("--service", COMBINAISONS[gens.specialite] || "#adb9bb");
+  c.getContext("2d").drawImage(portrait(gens.nom, gens.specialite,
+    {chef, blesse: gens.repos > 0, age: gens.dossier?.age || 35}), 0, 0);
+  c.setAttribute("aria-hidden", "true");
+  if (typeof illustrations !== "undefined") illustrations.visage(c, gens.nom);
+  return c;
+}

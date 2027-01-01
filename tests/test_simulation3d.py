@@ -82,6 +82,31 @@ class SimulationAutonome(unittest.TestCase):
         self.assertGreater(norme(s.vol.acceleration),2*G)
         self.assertLess(s.vol.ergols["essai"],1000)
 
+    def test_poussee_au_dela_de_douze_g_depend_du_moteur_et_des_ergols(self):
+        case = (0, 0, 0)
+        simulation = Simulation3D(plan(case), Vol3D(1000, {"essai": 1000}))
+        moteur = Objet("Moteur", (1, 0, 0), 0, "renforce", "extension", 1,
+                       capacites={"lieu": "exterieur", "vide": True, "poussee": 420,
+                                  "ejection": 100, "carburant": "essai"})
+        simulation.poser(case, moteur)
+        consigne = (14 * G, 0, 0)
+        simulation.tenir(consigne)
+        simulation.pas_max = .25
+        reprise = Simulation3D.importer(json.loads(json.dumps(simulation.exporter())))
+        self.assertEqual(reprise.cible_acc, consigne)
+        simulation.avancer(1)
+        for _ in range(4):
+            reprise.avancer(.25)
+        for sim in (simulation, reprise):
+            self.assertEqual(sim.vol.propre, 1)
+            self.assertAlmostEqual(norme(sim.vol.acceleration), 14 * G, delta=.1 * G)
+            self.assertLess(sim.vol.ergols["essai"], 1000)
+        self.assertAlmostEqual(reprise.vol.ergols["essai"], simulation.vol.ergols["essai"])
+        self.assertAlmostEqual(norme(reprise.vol.vitesse), norme(simulation.vol.vitesse))
+        simulation.vol.ergols["essai"] = 0
+        simulation.avancer(1)
+        self.assertEqual(norme(simulation.vol.acceleration), 0)
+
     def test_deux_types_de_propulseurs_donnent_leur_poussee(self):
         from chantier.capacites3d import fiche
         c=(0,0,0);p=plan(c)

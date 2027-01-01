@@ -134,3 +134,22 @@ def enregistrer_vaccination(p,objet):
     p.setdefault("vaccinations",{})[agent]={"minute":p["minute"],"objet":objet}
     p["journal"].append({"type":"vaccination","minute":p["minute"],"objet":objet})
     return True
+
+def microbiote_actif(p):
+    """Indice abstrait du déséquilibre digestif du patient, pas des bactéries."""
+    return p.get("desequilibre_microbiote",0.)>1e-8
+
+def avancer_microbiote(p,exposition):
+    """Coût digestif transitoire de l'exposition médicamenteuse du jeu.
+    Ne change ni les agents, ni leurs propriétés, ni leur transmission.
+    Une personne non exposée et équilibrée ne développe aucun déséquilibre.
+    """
+    avant=p.get("desequilibre_microbiote",0.)
+    exposition=max(0.,min(1.,exposition))
+    nutrition=max(0.,min(1.,p["nutrition"]/750))
+    v=max(0.,min(1.,avant+(.04*exposition*(1-avant)-.025*nutrition*avant)/JOUR))
+    if v<1e-8:v=0.
+    if v or "desequilibre_microbiote" in p:p["desequilibre_microbiote"]=v
+
+def facteur_digestif(p):
+    return 1-.15*max(0.,min(1.,p.get("desequilibre_microbiote",0.)))

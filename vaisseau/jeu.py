@@ -106,12 +106,15 @@ class Jeu:
     def __init__(self, fichier=None, graine="parole", accueil=False, *, carriere=None):
         self.verrou = Lock()
         self.accueil = bool(accueil) and not (fichier and Path(fichier).exists())
+        self.en_cours = not self.accueil
         self._ouvrir(fichier, graine, carriere=carriere)
 
     def _ouvrir(self, fichier=None, graine="parole", *, carriere=None):
-        self.fichier = Path(fichier) if fichier else None
-        existe = self.fichier and self.fichier.exists()
-        self.c = carriere if carriere is not None else (Carriere.importer(json.loads(self.fichier.read_text(encoding="utf-8"))) if existe else Carriere(graine))
+        chemin = Path(fichier) if fichier else None
+        existe = chemin and chemin.exists()
+        self.c = carriere if carriere is not None else (Carriere.importer(json.loads(chemin.read_text(encoding="utf-8"))) if existe else Carriere(graine))
+        self.fichier = chemin
+        self._fichier_enregistre = chemin if existe else None
         neuf = not Q.actif(self.c)
         Q.activer(self.c)
         if getattr(self.c, "bord3d", None) is None:
@@ -179,6 +182,25 @@ class Jeu:
             CAM.recevoir_notice(self.c, texte, "Échange avec le commandement", "dialogue")
 
     # --- Ce que la page demande --------------------------------------------------------------------
+    def duree_demandee(self, d):
+        """Secondes demandées par les commandes explicites de temps."""
+        type_ = d.get("type")
+        if type_ == "temps" or (type_ == "bataille" and d.get("action") == "avancer"):
+            secondes = type_ == "bataille" or "secondes" in d
+            n = d.get("secondes" if type_ == "temps" and secondes else "n")
+            return n * (1 if secondes else 60) if type(n) is int and n > 0 else None
+        if type_ == "ligne":
+            mots = str(d.get("ligne", ""))[:300].lower().split()
+            if mots[:1] == ["finir"] and self.c.travaux:
+                jours = self.c.estimer()
+            elif mots[:1] == ["jours"] and len(mots) == 2 and mots[1].isdecimal():
+                jours = int(mots[1])
+            else:
+                return None
+            if 1 <= jours <= 400:
+                return jours * H.JOUR - H.dans_le_jour(self.c)
+        return None
+
     def agir(self, d):
         """Une demande de la page ; renvoie l'état. Une demande refusée ne change rien."""
         self.evenements, refus = [], None
@@ -196,12 +218,9 @@ class Jeu:
                 raise Interdit("Demande inconnue.")
             if self.accueil and d.get("type") != "partie":
                 raise Interdit("Choisissez d'abord une partie.")
-            if d["type"] == "temps" or (d["type"] == "bataille" and d.get("action") == "avancer"):
-                duree = d.get("secondes", d.get("n")) if d["type"] == "temps" else d.get("n")
-                if type(duree) is int and duree > 0:
-                    minutes = d["type"] == "temps" and "secondes" not in d
-                    instant_avant = H.instant(self.c)
-                    duree_demandee = duree * 60 if minutes else duree
+            duree_demandee = self.duree_demandee(d)
+            if duree_demandee is not None:
+                instant_avant = H.instant(self.c)
             if not self.commandement_disponible and not self._sans_commandement(d):
                 raise Interdit("Le commandement est indisponible. Aucun ordre du capitaine ne peut être donné.")
             actions[d["type"]](d)
@@ -837,30 +856,57 @@ class Jeu:
             fichier = Path(d.get("fichier") or "partie.json")
             if not fichier.exists():
                 raise Interdit("Aucune sauvegarde à reprendre.")
+            precedent = vars(self).copy()
+            try:
+                self._ouvrir(fichier)
+            except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as erreur:
+                # La reprise peut échouer après l’import, pendant le raccord au bord.
+                vars(self).update(precedent)
+                raise Interdit("Impossible de charger cette sauvegarde. Vérifiez le fichier.") from erreur
+            self.en_cours = True
             self.accueil = False
-            self._ouvrir(fichier)
+            return
+        if faire == "continuer" and self.accueil and self.en_cours:
+            self.accueil = False
+            return
+        if faire == "generer" and self.accueil:
+            graine = str(d.get("graine") or "").strip()
+            if not graine or len(graine) > 40 or d.get("confirmation") is not True:
+                raise Interdit("Confirmez la création du monde avec une graine de 1 à 40 caractères.")
+            self._ouvrir(carriere=Carriere(graine))
+            self.en_cours = False
             return
         if faire == "accueil":
             self._au_calme()
             self.accueil = True
             return
         if faire not in ("nouvelle", "scenario"):
-            raise Interdit("Indiquez nouvelle, reprendre, scenario ou accueil.")
+            raise Interdit("Choisissez une action disponible depuis le menu de la campagne.")
         graine = str(d.get("graine") or "parole")[:40]
-        fichier = d.get("fichier")
-        self.accueil = False
-        self._ouvrir(fichier, graine)
+        fichier = Path(d.get("fichier") or "partie.json")
+        if fichier.exists() or fichier.is_symlink():
+            raise Interdit("Ce nom de sauvegarde est déjà utilisé. Choisissez un autre nom, ou utilisez Reprendre.")
+        # Le monde tout juste généré est celui du briefing et du départ.
+        if self.en_cours or not self.accueil or faire == "scenario" or self.c.graine != graine:
+            self._ouvrir(carriere=Carriere(graine))
+        self.en_cours = True
+        self.fichier = fichier  # nom proposé, encore libre à vérifier au premier enregistrement
         if faire == "scenario":
             scenarios.appliquer(self, d.get("scenario") or "commandement")
+        self.accueil = False
 
     def _sauver(self, d):
         self._au_calme()
         fichier = Path(str(d["fichier"])) if d.get("fichier") else self.fichier or Path("partie.json")
         try:
-            ecrire(fichier, json.dumps(self.c.exporter(), ensure_ascii=False))
+            ecrire(fichier, json.dumps(self.c.exporter(), ensure_ascii=False),
+                   creation=fichier != self._fichier_enregistre)
+        except FileExistsError as e:
+            raise Interdit("Nom déjà utilisé. La sauvegarde précédente est intacte. "
+                           "Utilisez sauver avec un autre nom de fichier.") from e
         except OSError as e:
             raise Interdit(f"Sauvegarde impossible : {e.strerror or e}. La sauvegarde précédente est intacte.") from e
-        self.fichier = fichier
+        self.fichier = self._fichier_enregistre = fichier
         self._ecrire(f"Partie sauvegardée : {self.fichier}.")
 
     # --- Ce que la page montre ------------------------------------------------------------------------
@@ -868,7 +914,19 @@ class Jeu:
         """connu : empreinte du plan que la page a déjà ; il n'est renvoyé que s'il a changé."""
         self._verifier_destinataire()
         if self.accueil:
-            return {"refus": refus, "accueil": True, "mode": "accueil", "scenarios": scenarios.liste(), "graine": self.c.graine, "version": "playtest", "console": [], "evenements": []}
+            from chantier import histoire
+            from societe import reseau
+            c = self.c
+            # Archives publiques antérieures à la prise de commandement uniquement.
+            debut = c.societe.get("depart", 0)
+            chronique = [{"date": histoire.date(f["mois"]), "texte": vu[0], "fiabilite": vu[1]}
+                         for f in c.monde["faits"][:debut][-18:]
+                         if f["id"] < debut and not f.get("secret")
+                         and (vu := reseau.vu_du_bord(c.societe, c.monde, f))]
+            return {"refus": refus, "accueil": True, "mode": "accueil", "scenarios": scenarios.liste(),
+                    "sauvegardes": self._sauvegardes(),
+                    "graine": c.graine, "version": "Playtest B", "en_cours": self.en_cours,
+                    "prologue": C.PROLOGUE, "chronique": chronique, "console": [], "evenements": []}
         scene_active, attente = (self.a if self.fil else None), None
         if not self.b and not self.fil and (point := PP.point(self.c)):
             attente = PP.reprendre(self.c, point)
@@ -894,10 +952,20 @@ class Jeu:
             r["scene"] = scene
         if self.vitrine in (None, "flotte", "chantier") and (r["mode"] != "scene" or attente):
             plan = CAM.plan_connu(self.c, plan)
-        empreinte = str(hash(json.dumps(plan, sort_keys=True)))
+        volumes = {}
+        if self.vitrine in (None, "flotte") and r["mode"] != "scene":
+            # Repères du plan installé dans le moteur. L'état des tuiles
+            # reste celui du plan autorisé, issu des observations.
+            for tuile in plan["tuiles"]:
+                case = (tuile["x"], tuile["y"], tuile.get("z", 0))
+                volume = B3.case_volume(self.c, case)
+                if volume is not None:
+                    volumes[",".join(map(str, case))] = volume
+        empreinte = str(hash(json.dumps((plan, volumes), sort_keys=True)))
         r["empreinte"] = empreinte
         if empreinte != connu:
             r["plan"] = plan
+            r["volumes_plan"] = volumes
         if r["mode"] == "scene":
             if self.ciel is not None:
                 r["carte"] = self.carte_connue(self.ciel)
@@ -905,6 +973,22 @@ class Jeu:
                 r["alentours"] = AL.vue(self.c, AL.heure(self.c))
             return r
         return {**r, **self._bord(), **bataille}
+
+    @staticmethod
+    def _sauvegardes():
+        """Noms de parties locales usuelles. Un autre emplacement reste saisissable."""
+        noms = []
+        for chemin in Path.cwd().glob("partie*.json"):
+            try:
+                if chemin.is_symlink() or not chemin.is_file():
+                    continue
+                with chemin.open("rb") as f:
+                    debut = f.read(80)
+                if debut.startswith(b'{"version":') and b'"vaisseau":' in debut:
+                    noms.append(chemin.name)
+            except OSError:
+                continue
+        return sorted(noms)
 
     def _besoins(self):
         """Ce que tout le monde sent à bord. Qui aime qui n'y est pas : cela se devine."""
@@ -975,7 +1059,7 @@ class Jeu:
         c = self.c
         cle = (id(c), c.jour, c.lieu, len(c.journal), len(c.equipage), c.credits, repr(c.relations), repr(c.contacts), len(c.travaux), bool(c.choisie), repr(c.vol), repr(c.postes))
         if self.offres_vues[0] != cle:
-            self.offres_vues = cle, [{"n": i, "titre": o["titre"], "vers": o["vers"], "ordre": o.get("ordre", ""), "paie": o.get("indemnite", 0), "delai": o.get("delai", 0), "manque": T.obstacles(c, o), "savoir": RE.dire_dossier(c, o)} for i, o in enumerate(c.offres(), 1)]
+            self.offres_vues = cle, [{"n": i, "titre": o["titre"], "vers": o["vers"], "ordre": o.get("ordre", ""), "paie": o.get("indemnite", 0), "delai": o.get("delai", 0), "vol_estime": c.trajet(o), "manque": T.obstacles(c, o), "savoir": RE.dire_dossier(c, o)} for i, o in enumerate(c.offres(), 1)]
         return self.offres_vues[1]
 
     def _amenagements(self):

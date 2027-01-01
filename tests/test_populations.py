@@ -1,5 +1,6 @@
 import unittest
 from random import Random
+from unittest.mock import patch
 
 from chantier import histoire as H
 from societe import communautes as C
@@ -58,6 +59,38 @@ class Politiques(unittest.TestCase):
         self.s["orgs"][o]["culture"] |= {"vie": 40, "partage": 40}
         bien = dict.fromkeys(G.CLES, 50.0) | {"colere": 40}
         self.assertGreater(P.note(self.s, o, "soins", bien | {"sante": 10.0}), P.note(self.s, o, "soins", bien))
+
+    def test_un_gouvernement_peut_conserver_dix_politiques_compatibles(self):
+        o = self.s["pouvoir"]["Mars"]
+        lois = self.s["orgs"][o]["politiques"] = []
+        programme = ("soins", "prevention", "quarantaine", "assemblees", "amnistie",
+                     "autonomie", "fichage", "prediction", "presse", "registres")
+        for loi in programme[:-1]:
+            self.assertTrue(P.peut(self.s, o, loi), loi)
+            lois.append(loi)
+        self.assertTrue(P.peut(self.s, o, "registres"))
+
+        def soutien(s, org, loi, peuple=None):
+            return 30 if org == o and loi in programme else 0
+
+        r = Random(42)
+        with patch.object(P, "note", soutien), patch.object(r, "random", return_value=0), patch.object(r, "gauss", return_value=0):
+            P.decider(self.s, self.m, r)
+        self.assertEqual(lois, list(programme))
+
+    def test_une_abrogation_preserve_le_prerequis_d_une_loi_en_vigueur(self):
+        o = self.s["pouvoir"]["Mars"]
+        lois = self.s["orgs"][o]["politiques"] = ["fichage", "prediction"]
+
+        def soutien(s, org, loi, peuple=None):
+            return {"fichage": -50, "prediction": -30}.get(loi, 0) if org == o else 0
+
+        r = Random(42)
+        with patch.object(P, "note", soutien), patch.object(r, "random", return_value=0), patch.object(r, "gauss", return_value=0):
+            P.decider(self.s, self.m, r)
+            self.assertEqual(lois, ["fichage"])
+            P.decider(self.s, self.m, r)
+            self.assertEqual(lois, [])
 
 
 class Populations(unittest.TestCase):

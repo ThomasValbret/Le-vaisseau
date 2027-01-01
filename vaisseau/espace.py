@@ -128,12 +128,14 @@ def armes_du_bord(d, titres=()):
     voulu = armement(d)
     note = (d.get("vie") or {}).get("munitions") or {}
     soute = MU.charge(d.get("vie"), int(note.get("missiles", 0))) or voulu["soute"]
-    masse = sum(1 for _ in v["tuiles"])
     siens = MI.propres(d, sues, titres)
-    poussee = sum(TUILES[k]["poussee"] * n.get(k, 0) for k in ("moteur", "moteur_plasma"))
+    acceleration = d.get("acceleration")
+    if acceleration is None:
+        poussee = sum(TUILES[k]["poussee"] * n.get(k, 0) for k in ("moteur", "moteur_plasma"))
+        acceleration = poussee / max(1, 5 * len(v["tuiles"]))
     return {"tubes": tubes + affuts, "orientables": affuts, "montures": choisir_tourelles(tourelles, sues, titres, voulu["tourelles"]), "soute": soute, "sues": sorted(sues), "titres": sorted(titres), "canaux": 2 + 2 * n.get("antimissile", 0) + n.get("capteur", 0) // 2,
             "rapprochee": n.get("antimissile", 0), "charges": [k for k in MISSILES if permis(k, sues, titres) or k in siens],
-            "acc": d.get("acceleration") or poussee / max(1, 5 * masse), "vision": equipement(sues, n.get("capteur", 0)), "tolere": d.get("tolere", 34), "translation": d.get("translation", 0),
+            "acc": acceleration, "vision": equipement(sues, n.get("capteur", 0)), "tolere": d.get("tolere", 34), "translation": d.get("translation", 0),
             "demi_tour": d.get("demi_tour", 0), "proue": d.get("proue", 0), "jet": d.get("jet"), "capteurs": n.get("capteur", 0), "pesee": d.get("pesee")}
 
 
@@ -169,7 +171,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         self._dresser(self._a.gabarit["fiche"], Mobile(sqrt(loin ** 2 - passe ** 2), passe * cote, -v * .5, 0.0))
         self.pesee = bord.get("pesee")               # les corps et la structure sous l'accélération, voir pesee.py
         self.moteur = bord["acc"] * POUSSEE_COMBAT * self._part("poussee", "manoeuvre") / ECHELLE      # m/s² : ce que les machines savent donner
-        self.acc = max(.5, self.moteur if self.pesee else min(bord.get("tolere", 34), POUSSEE_MAX, self.moteur)) / 1000    # km/s²
+        self.acc = max(0., self.moteur if self.pesee else min(bord.get("tolere", 34), POUSSEE_MAX, self.moteur)) / 1000    # km/s²
         self.arret = False                           # quelqu'un vient de tomber : on rend la main au capitaine
         self.cote = bord.get("translation", 0) / 1000   # ce que les tuyères ajoutent pour s'écarter d'un tir, moteurs coupés ou non
         self.demi_tour, self.proue = min(DEMI_TOUR, bord.get("demi_tour", 0)), min(1, bord.get("proue", 0))   # secondes pour présenter la poupe à l'avant ; part de la poussée que donnent les moteurs de proue

@@ -92,6 +92,8 @@ def procedure(c, type_, nom, soignant, mode, effet, cible=None):
         return None
     p=SA.corps(c,nom)
     prise=c.vie["medical_appareils"][uid]
+    if prise.get("procedure"):
+        return None  # ne remplace jamais le soignant ni le temps déjà joué
     prise["procedure"]={"soignant":soignant,"cible":cible,"index":0,
                        "reste":PHASES[mode][0][1],"minute":p["minute"],
                        "phase":PHASES[mode][0][0]}
@@ -130,6 +132,26 @@ def _trace_procedure(p,mode,etat):
     p.setdefault("suivi_medical",{}).setdefault("procedures",[]).append(
         {"minute":p["minute"],"mode":mode,"etat":etat})
 
+def _transfusion_intervalle(p,proc,minutes):
+    """Une poche payée, distribuée au fil de sa phase d'administration.
+    Le reliquat non administré lors d'une interruption n'est pas recréé.
+    Les anciennes sauvegardes sans volume_delivre n'avaient rien administré
+    avant la fin de la phase ; leur volume restant est toujours borné.
+    """
+    if minutes<=0:return
+    planifie=min(max(0.,250.-proc.get("volume_planifie",0.)),250.*minutes/30.)
+    if planifie<=0:return
+    proc["volume_planifie"]=proc.get("volume_planifie",0.)+planifie
+    volume=HEM.apport(p,proc["cible"],proc.get("qualite_poche",0),volume_max=planifie)
+    proc["volume_delivre"]=proc.get("volume_delivre",0.)+volume
+
+def _journal_transfusion(p,proc,etat):
+    if proc.get("transfusion_journalisee"):return
+    proc["transfusion_journalisee"]=True
+    if proc.get("volume_delivre",0)>0:
+        p["journal"].append({"type":"transfusion","minute":p["minute"],"objet":proc["cible"],
+                              "volume_jeu_ml":proc["volume_delivre"],"etat":etat})
+
 def _avancer_procedure(c,uid,prise,p):
     proc=prise["procedure"]
     mode=prise["mode"]
@@ -138,6 +160,7 @@ def _avancer_procedure(c,uid,prise,p):
     g=((c.vie.get("quarts") or {}).get("gens") or {}).get(soignant,{})
     ordre=g.get("ordre") or {}
     if not _ensemble(c,nom,soignant) or ordre.get("quoi")!="soigner" or ordre.get("cible")!=nom:
+        if mode=="transfusion":_journal_transfusion(p,proc,"interrompue")
         _trace_procedure(p,mode,"interrompue")
         return False
     elapsed=max(0,p["minute"]-proc["minute"])
@@ -160,9 +183,9 @@ def _avancer_procedure(c,uid,prise,p):
             _trace_procedure(p,mode,"connecte")
             return True
         if mode=="transfusion" and phase=="administration":
-            volume=HEM.apport(p,proc["cible"],proc.get("qualite_poche",0))
-            _trace_procedure(p,mode,"poche administree" if volume else "acte refuse")
-            if volume:p["journal"].append({"type":"transfusion","minute":p["minute"],"objet":proc["cible"],"volume_jeu_ml":volume})
+            _transfusion_intervalle(p,proc,proc["reste"])
+            _trace_procedure(p,mode,"poche administree" if proc.get("volume_delivre",0)>0 else "acte refuse")
+            _journal_transfusion(p,proc,"administration terminee")
         if mode=="reeducation" and phase=="seance":
             from . import physiologie as PH
             programme=programme_reeducation(c,nom)
@@ -175,6 +198,8 @@ def _avancer_procedure(c,uid,prise,p):
             _trace_procedure(p,mode,"terminee")
             return False
         proc["phase"],proc["reste"]=phases[proc["index"]]
+    if mode=="transfusion" and proc["phase"]=="administration":
+        _transfusion_intervalle(p,proc,elapsed)
     proc["reste"]-=elapsed
     return True
 
@@ -191,6 +216,7 @@ def actualiser(c, minutes=1):
         if prise.get("procedure"):
             if not valide or not _avancer_procedure(c,uid,prise,p):
                 if p and not valide:
+                    if prise["mode"]=="transfusion":_journal_transfusion(p,prise["procedure"],"appareil indisponible")
                     _trace_procedure(p,prise["mode"],"appareil indisponible")
                 prises.pop(uid,None)
             continue
@@ -689,9 +715,14 @@ def plan_soins(c,nom,observation):
     p=SA.corps(c,nom)
     orientation=orientation_clinique(observation)
     controle=30 if orientation["recontrole_urgent"] else 120 if orientation["hypotheses"] else 7*1440
+    besoins=[]
+    if observation.get("essoufflement"):besoins.append("ventilation_medicale")
+    if observation.get("saignement",0)>=3:besoins.append("bloc_medical")
+    manque=[t for t in besoins if not disponible(c,t,nom)]
     return {"prochain_controle":p["minute"]+controle,
             "precautions_contact":orientation["precautions_contact"],
-            "reevaluer_evacuation":orientation["recontrole_urgent"] and not disponible(c,"bloc_medical",nom) and not disponible(c,"ventilation_medicale",nom)}
+            "reevaluer_evacuation":orientation["recontrole_urgent"] and (bool(manque) or (not besoins and not disponible(c,"bloc_medical",nom) and not disponible(c,"ventilation_medicale",nom))),
+            "equipements_a_verifier":manque}
 
 def demander_antibiogramme(c,nom):
     """Prélèvement fictif sur un épisode identifié, analyse différée.

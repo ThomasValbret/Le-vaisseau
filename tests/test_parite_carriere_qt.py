@@ -131,7 +131,13 @@ class PariteWidgets(unittest.TestCase):
         try:
             url = f'http://127.0.0.1:{serveur.server_address[1]}'
             t = H.instant(self.jeu.c)
-            with urlopen(Request(url+'/commande', json.dumps({'type':'temps','secondes':1}).encode(), {'Content-Type':'application/json'})) as reponse:
+            with urlopen(Request(url + '/commande', json.dumps({
+                'type': 'controle_temps', 'faire': 'prendre', 'fenetre': 'recette',
+            }).encode(), {'Content-Type': 'application/json'})) as reponse:
+                jeton = json.load(reponse)['ticket_temps']
+            with urlopen(Request(url + '/commande', json.dumps({
+                'type': 'temps', 'secondes': 1, 'fenetre': 'recette', 'ticket_temps': jeton,
+            }).encode(), {'Content-Type': 'application/json'})) as reponse:
                 e = json.loads(reponse.read())
             self.assertIsNone(e['refus'])
             self.assertEqual(H.instant(self.jeu.c),t+1)

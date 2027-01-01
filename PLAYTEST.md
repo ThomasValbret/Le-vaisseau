@@ -1,70 +1,42 @@
-# Playtest intégré de Le Vaisseau
+# Le Vaisseau · Playtest B
 
-**Le jeu à essayer est celui de `main`**, lancé par `python3 -m vaisseau --jouer`. Notez le commit (`git rev-parse --short HEAD`) avec la graine : sans lui, un résultat d'essai ne se compare à rien.
+Vous commandez **La Parole**. La carrière, les contrats du port, les déplacements, les personnes et les rencontres partagent la même sauvegarde. Le temps est en pause à l’ouverture. Vous pouvez d’abord examiner le bord.
 
-Deux autres versions existent encore dans le dépôt et ne sont **pas** la référence : l'ancienne branche `cursor/playtest-integre-9758`, déjà fusionnée, et la démonstration TypeScript de `claude/gifted-brown-w0lj5n` (dossier `demo/`), jamais intégrée. Une recette ou un reçu écrit pour elles ne dit rien de ce jeu.
+## Ouvrir le jeu
 
-## Prérequis
+Décompressez l’archive dans un dossier accessible en écriture. Utilisez Python 3.12 et un navigateur récent. Le client Web fonctionne hors ligne avec la bibliothèque standard.
 
-Python 3.11 ou plus récent. Aucune dépendance. Le jeu reste local et hors ligne.
+- Sous Windows, ouvrez **Lancer.cmd**.
+- Sous macOS ou Linux, ouvrez un terminal dans le dossier décompressé et tapez `sh Lancer.command`.
+- Autre possibilité sur les trois systèmes, lancez `python3.12 -m vaisseau --client web --port 8760`. Sous Windows, remplacez `python3.12` par `py -3.12`.
 
-## Lancer
+Gardez le terminal ouvert. Le navigateur doit afficher [le jeu local](http://127.0.0.1:8760/). Si ce port est occupé, utilisez `--port 0` et ouvrez l’adresse indiquée dans le terminal. La musique démarre après un premier geste. Le bouton ♪ et le volume restent accessibles en jeu. Le navigateur conserve les réglages pour l’adresse utilisée.
 
-Depuis la racine du dépôt :
+Une fenêtre de bureau Chromium ou Chrome est également disponible via `python3.12 -m vaisseau --client bureau`. Les clients Qt historiques ont des dépendances distinctes. Les nouveaux graphismes et la musique concernent la passerelle Web et sa fenêtre de bureau.
 
-```sh
-python3 -m vaisseau --jouer
-```
+## Première traversée
 
-La page s'ouvre sur `http://127.0.0.1:<port>/`. Sans navigateur :
+1. **Nouvelle partie** puis **Prendre le commandement** démarre la campagne. Choisissez un nom de fichier libre. Gardez le monde initial `parole` pour retrouver le parcours de référence.
+2. Dans **Commandement**, lisez l’ordre **Première parole**. Ouvrez un portrait pour consulter un dossier. **Rapports** permet de solliciter un service et de comparer des témoignages. **Monde connu** montre ce qui est parvenu au bord. L’absence de compte rendu ne prouve pas l’absence de problème.
+3. **Préparer le départ** ouvre le port. Pour le premier vol vers la Lune, conservez l’ordre initial, puis **Appareiller** dans Commandement. Les offres du port sont des alternatives. Elles changent selon le monde, le lieu et la date. La durée estimée du vol et le délai à quai sont deux données différentes.
+4. Cliquez sur **6 h/s** pour accélérer. Les touches 1 à 6 règlent l’allure, Espace met en pause et permet de repartir. L’allure réelle dépend du calcul. Les vues **Intérieur 2D**, **Intérieur 3D**, **Vue tactique** et **Carte du système** ne créent aucune rencontre.
+5. Les décisions et alertes peuvent interrompre l’avance demandée. Lisez les informations disponibles. Les acteurs continuent à agir quand vous relancez le temps. À la Lune, la résolution de votre ordre laisse la carrière ouverte.
+6. Ouvrez **Missions du port** depuis Commandement ou Port. Cherchez par exemple le sauvetage **Habitat à la dérive** ou la dépêche **Actes d’état civil** lorsqu’ils sont proposés. Vérifiez les conditions, choisissez **Accepter**, puis **Appareiller**. Le bouton **Se renseigner** peut coûter des crédits ou de l’influence.
 
-```sh
-python3 -m vaisseau --jouer --port 8770 --sans-navigateur
-```
+## Contacts et combat
 
-`--jouer partie.json` reprend ce fichier s'il existe, sinon le crée à la sauvegarde.
-`--graine parole` fixe la situation. Sous Windows, `py` remplace `python3`.
+Un vol peut rester calme. La vue tactique permet de consulter les contacts. Une identification peut être incertaine. Dans **Commandement**, le raccourci **Postes de combat** présente les ordres du capitaine. Consulter cette section ne mobilise personne. En cas d’engagement, les actions dépendent du matériel et de l’équipage. **Agrandir la tactique** donne toute la place à la carte et aux ordres de combat. **Afficher aussi le bord** rétablit les deux vues.
 
-Les anciens points d'entrée restent disponibles : `python3 -m vaisseau --plan`, `--combat`, `--abordage`, `--assaut`, et `python3 -m chantier`.
+Pour essayer directement le combat, sauvegardez votre carrière puis choisissez **Accueil → Exercices → Combat spatial**, avec un nom de sauvegarde distinct. Cette situation préparée ne constitue pas une rencontre spontanée de votre traversée.
 
-Le serveur écoute seulement `127.0.0.1`.
+## Reprendre la même carrière
 
-## Parcours conseillé
+- **Sauvegarder** écrit le fichier dans le dossier de lancement. **Accueil → Continuer** revient à la partie en mémoire. **Charger** puis **Reprendre** relit la sauvegarde. Le menu propose les fichiers usuels `partie*.json` du dossier. Vous pouvez aussi saisir le chemin d’un autre fichier de confiance.
+- **Histoire du monde** présente le prologue et un extrait des archives publiques antérieures à la prise de commandement. **Générer un monde** change la graine après confirmation. Cette opération et **Quitter** abandonnent la progression non enregistrée. Aucune sauvegarde existante n’est effacée par la génération.
+- Pour charger depuis le terminal, utilisez `python3.12 -m vaisseau --client web --partie partie.json`. Travaillez sur une copie de vos anciennes parties. Évitez de faire écrire deux serveurs dans le même fichier.
 
-1. Lire l'accueil. Choisir la graine, puis **Prendre le commandement**.
-2. Lire l'onglet Commandement : grade de carrière, bâtiment, mission, pesanteur, repas.
-3. Ouvrir Équipage et un dossier. La répartition du second n'agit qu'après accord.
-4. Au Port, lire le plan de vol. Le pilote propose la longue dérive. Solène, chef navigateur, peut recommander un trajet plus court. Le choix reste le vôtre. **Partir**.
-5. Laisser le temps avancer. Un voyage calme est une partie valide.
-6. À l'arrivée, trancher la décision. Le bilan dit ce que le bord sait. La carrière continue à quai.
-7. **Sauvegarder**, puis **Accueil**, puis **Reprendre**.
+## Limites à signaler
 
-Espace met en pause. Les touches 1 à 6 règlent l'allure.
+Le calcul des offres, les changements de jour et les reprises peuvent être longs. Certaines actions restent accessibles par le champ de commande, notamment `aide`, `postes`, `repas`, `monde` et `depeches`. La restitution des connaissances et le comportement de tous les tiers restent à qualifier. Un défaut de reddition à distance peut encore retirer des ressources sans transfert physique établi. Conservez une copie avant ce type d’essai.
 
-## Commandes utiles
-
-Le champ sous le plan accepte les commandes du bord : `etat`, `postes`, `capitaine`, `besoins`, `repas`, `gravite`, `vie`, `journal`, `monde`, `depeches`, `aide`.
-
-Repas : `repas collectif`, `repas personnel`, `repas midi non`, `repas attribuer Nom 1`.
-
-Les boutons de Commandement et de Monde connu appellent ces mêmes commandes et affichent la réponse.
-
-## Scénarios
-
-L'accueil propose douze essais sur le même moteur : prise de commandement, voyage calme, panne, incendie, vide, blessure, repas, froid, combat, abordage, suite après le premier voyage, monde et dépêches. Ils ne remplacent pas la carrière. Le premier voyage canonique ne force ni combat ni catastrophe.
-
-## Sauvegarde
-
-**Sauvegarder** écrit le fichier indiqué, `partie.json` par défaut, dans le dossier d'où le jeu a été lancé. **Reprendre** relit ce fichier. Une sauvegarde absente est refusée sur l'accueil.
-
-## Limites
-
-Le chantier complet, une partie du monde et plusieurs catalogues restent plus riches en commande qu'en panneaux dédiés. Les tableaux de postes défilent dans le panneau. Recharger la page ne quitte pas la partie en cours : le serveur la garde. Le détail est dans `docs/playtest/non-integres.md`.
-
-## Anomalies
-
-Noter la graine, le jour, l'heure de bord, la commande, et le texte affiché. Joindre la sauvegarde si elle existe.
-
-## Client de bureau expérimental
-
-Le client Qt 2D se lance par `python3 -m vaisseau.desktop`. La vue 3D de la même carrière se lance par `python3 -m vaisseau --desktop`. Voir [DESKTOP.md](DESKTOP.md) et [docs/integration-hybride/README.md](docs/integration-hybride/README.md).
+Pour signaler un problème, notez la référence de l’archive, la graine, le jour, l’heure, l’action et le texte affiché. Dans un dépôt Git, `git rev-parse HEAD` identifie précisément la version.
