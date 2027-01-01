@@ -131,6 +131,7 @@ class Carriere:
         self.journal = []
         B3.placer_solaire(self)
         PE.toutes(self)                    # chacun est quelqu'un dès le premier jour
+        PAS.preparer(self)
         PS.equiper(self)
 
     # --- Lecture ----------------------------------------------------------------
@@ -941,6 +942,7 @@ class Carriere:
             fiche["personne_id"] = IDS.assurer_personne(self, enfant)
         IDS.assurer_personne(self, fiche)
         self.equipage[nom] = PE.de(self, nom, D.entree(fiche, self.jour))
+        PAS.attribuer(self, nom)
         self.recrues += 1
         P.recrue(self, fiche["specialite"])
         from . import sante as SA, physiologie as PH
@@ -1805,6 +1807,7 @@ class Carriere:
             TEM.reprendre_destinataire(p)
         p.bord = S.importer(d["graine"], d["savoir"])
         SO.brancher(p.societe, p.bord.monde)
+        PAS.preparer(p)
         if d.get("bord3d"):
             B3.ouvrir(p, d["bord3d"])
         elif "quarts" in p.vie:

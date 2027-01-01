@@ -109,9 +109,11 @@ class Jeu:
         self._ouvrir(fichier, graine, carriere=carriere)
 
     def _ouvrir(self, fichier=None, graine="parole", *, carriere=None):
-        self.fichier = Path(fichier) if fichier else None
-        existe = self.fichier and self.fichier.exists()
-        self.c = carriere if carriere is not None else (Carriere.importer(json.loads(self.fichier.read_text(encoding="utf-8"))) if existe else Carriere(graine))
+        chemin = Path(fichier) if fichier else None
+        existe = chemin and chemin.exists()
+        self.c = carriere if carriere is not None else (Carriere.importer(json.loads(chemin.read_text(encoding="utf-8"))) if existe else Carriere(graine))
+        self.fichier = chemin
+        self._fichier_enregistre = chemin if existe else None
         neuf = not Q.actif(self.c)
         Q.activer(self.c)
         if getattr(self.c, "bord3d", None) is None:
@@ -179,6 +181,25 @@ class Jeu:
             CAM.recevoir_notice(self.c, texte, "Échange avec le commandement", "dialogue")
 
     # --- Ce que la page demande --------------------------------------------------------------------
+    def duree_demandee(self, d):
+        """Secondes demandées par les commandes explicites de temps."""
+        type_ = d.get("type")
+        if type_ == "temps" or (type_ == "bataille" and d.get("action") == "avancer"):
+            secondes = type_ == "bataille" or "secondes" in d
+            n = d.get("secondes" if type_ == "temps" and secondes else "n")
+            return n * (1 if secondes else 60) if type(n) is int and n > 0 else None
+        if type_ == "ligne":
+            mots = str(d.get("ligne", ""))[:300].lower().split()
+            if mots[:1] == ["finir"] and self.c.travaux:
+                jours = self.c.estimer()
+            elif mots[:1] == ["jours"] and len(mots) == 2 and mots[1].isdecimal():
+                jours = int(mots[1])
+            else:
+                return None
+            if 1 <= jours <= 400:
+                return jours * H.JOUR - H.dans_le_jour(self.c)
+        return None
+
     def agir(self, d):
         """Une demande de la page ; renvoie l'état. Une demande refusée ne change rien."""
         self.evenements, refus = [], None
@@ -196,12 +217,9 @@ class Jeu:
                 raise Interdit("Demande inconnue.")
             if self.accueil and d.get("type") != "partie":
                 raise Interdit("Choisissez d'abord une partie.")
-            if d["type"] == "temps" or (d["type"] == "bataille" and d.get("action") == "avancer"):
-                duree = d.get("secondes", d.get("n")) if d["type"] == "temps" else d.get("n")
-                if type(duree) is int and duree > 0:
-                    minutes = d["type"] == "temps" and "secondes" not in d
-                    instant_avant = H.instant(self.c)
-                    duree_demandee = duree * 60 if minutes else duree
+            duree_demandee = self.duree_demandee(d)
+            if duree_demandee is not None:
+                instant_avant = H.instant(self.c)
             if not self.commandement_disponible and not self._sans_commandement(d):
                 raise Interdit("Le commandement est indisponible. Aucun ordre du capitaine ne peut être donné.")
             actions[d["type"]](d)
@@ -837,8 +855,8 @@ class Jeu:
             fichier = Path(d.get("fichier") or "partie.json")
             if not fichier.exists():
                 raise Interdit("Aucune sauvegarde à reprendre.")
-            self.accueil = False
             self._ouvrir(fichier)
+            self.accueil = False
             return
         if faire == "accueil":
             self._au_calme()
@@ -847,20 +865,27 @@ class Jeu:
         if faire not in ("nouvelle", "scenario"):
             raise Interdit("Indiquez nouvelle, reprendre, scenario ou accueil.")
         graine = str(d.get("graine") or "parole")[:40]
-        fichier = d.get("fichier")
-        self.accueil = False
-        self._ouvrir(fichier, graine)
+        fichier = Path(d.get("fichier") or "partie.json")
+        if fichier.exists() or fichier.is_symlink():
+            raise Interdit("Ce nom de sauvegarde est déjà utilisé. Choisissez un autre nom, ou utilisez Reprendre.")
+        self._ouvrir(carriere=Carriere(graine))
+        self.fichier = fichier  # nom proposé, encore libre à vérifier au premier enregistrement
         if faire == "scenario":
             scenarios.appliquer(self, d.get("scenario") or "commandement")
+        self.accueil = False
 
     def _sauver(self, d):
         self._au_calme()
         fichier = Path(str(d["fichier"])) if d.get("fichier") else self.fichier or Path("partie.json")
         try:
-            ecrire(fichier, json.dumps(self.c.exporter(), ensure_ascii=False))
+            ecrire(fichier, json.dumps(self.c.exporter(), ensure_ascii=False),
+                   creation=fichier != self._fichier_enregistre)
+        except FileExistsError as e:
+            raise Interdit("Nom déjà utilisé. La sauvegarde précédente est intacte. "
+                           "Utilisez sauver avec un autre nom de fichier.") from e
         except OSError as e:
             raise Interdit(f"Sauvegarde impossible : {e.strerror or e}. La sauvegarde précédente est intacte.") from e
-        self.fichier = fichier
+        self.fichier = self._fichier_enregistre = fichier
         self._ecrire(f"Partie sauvegardée : {self.fichier}.")
 
     # --- Ce que la page montre ------------------------------------------------------------------------
@@ -894,10 +919,20 @@ class Jeu:
             r["scene"] = scene
         if self.vitrine in (None, "flotte", "chantier") and (r["mode"] != "scene" or attente):
             plan = CAM.plan_connu(self.c, plan)
-        empreinte = str(hash(json.dumps(plan, sort_keys=True)))
+        volumes = {}
+        if self.vitrine in (None, "flotte") and r["mode"] != "scene":
+            # Repères du plan installé dans le moteur. L'état des tuiles
+            # reste celui du plan autorisé, issu des observations.
+            for tuile in plan["tuiles"]:
+                case = (tuile["x"], tuile["y"], tuile.get("z", 0))
+                volume = B3.case_volume(self.c, case)
+                if volume is not None:
+                    volumes[",".join(map(str, case))] = volume
+        empreinte = str(hash(json.dumps((plan, volumes), sort_keys=True)))
         r["empreinte"] = empreinte
         if empreinte != connu:
             r["plan"] = plan
+            r["volumes_plan"] = volumes
         if r["mode"] == "scene":
             if self.ciel is not None:
                 r["carte"] = self.carte_connue(self.ciel)
