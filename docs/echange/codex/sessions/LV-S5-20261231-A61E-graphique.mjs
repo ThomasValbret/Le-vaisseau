@@ -137,6 +137,8 @@ try {
     await a.lire("requete");
     assert.deepEqual(await a.lire("derniereAvance"), {demandees:13,jouees:13,restantes:0});
     assert.equal(await a.lire("etat.instant"), avant + 20);
+    await a.cdp("Page.bringToFront");
+    await attendre(() => a.lire("!document.hidden"), "Première fenêtre restée en arrière-plan");
     await a.lire("regler(1)");
     await attendre(() => a.lire("vitesse === 1"), "Temps réel indisponible");
     const instantChantier = await attendre(() => a.lire(`(async () => {
