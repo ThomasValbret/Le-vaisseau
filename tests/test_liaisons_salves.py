@@ -4,10 +4,12 @@ import unittest
 from copy import deepcopy
 from unittest.mock import patch
 
-from chantier import (bord3d as B3, branle_bas as BR, horloge as H, interceptions as IN,
-                      liaisons as L, pistes_spatiales as PS, quarts as Q, registre_spatial as RS)
+from chantier import (bord3d as B3, branle_bas as BR, chantier_naval as CN, contenu as CT,
+                      horloge as H, interceptions as IN, liaisons as L, liaisons_salves as LS,
+                      pistes_spatiales as PS, quarts as Q, registre_spatial as RS, tirs_directs as TD)
 from chantier.carriere import Carriere
 from chantier.spatial3d import C, add, mul
+from societe import coques as CQ
 from tests import test_impacts_monde as IM
 from vaisseau.jeu import Jeu
 
@@ -28,10 +30,10 @@ class PistesEnVol(unittest.TestCase):
         self.assertGreater(L.portee_radio(c), 0)
         return presents
 
-    def mesurer(self, c, cible, t, p):
-        precedent = PS.mesurer(c.graine, 'bord', cible, t - 1, p, 5000., 800, 'capteur')
-        piste = PS.mesurer(c.graine, 'bord', cible, t, add(p, (0, 100, 0)), 5000., 900, 'capteur', precedent)
-        c.societe.setdefault('pistes_spatiales', {}).setdefault('bord', {})[cible] = piste
+    def mesurer(self, c, cible, t, p, observateur='bord'):
+        precedent = PS.mesurer(c.graine, observateur, cible, t - 1, p, 5000., 800, 'capteur')
+        piste = PS.mesurer(c.graine, observateur, cible, t, add(p, (0, 100, 0)), 5000., 900, 'capteur', precedent)
+        c.societe.setdefault('pistes_spatiales', {}).setdefault(observateur, {})[cible] = piste
         return deepcopy(piste)
 
     def salve_lointaine(self):
@@ -137,6 +139,66 @@ class PistesEnVol(unittest.TestCase):
         self.assertEqual(f['reception_piste']['emetteur'], presents['defense'])
         self.assertEqual(f['cible'], cible['id'])
         self.assertFalse(f['liaison_pistes']['ondes'])
+
+    def test_salve_entre_tiers_recoit_la_piste_de_sa_coque_sans_equipage(self):
+        jeu, b, navire = IM.ImpactsMonde().partie()
+        c, tiers = jeu.c, navire['id']
+        coque = TD.coque(c, tiers)
+        cible = next(n['id'] for n in c.societe['navires']
+                     if n.get('coque') != coque['id'] and TD.coque(c, n['id']) is not None)
+        coque['metier'] = 'rodeur'
+        coque['axes'][list(CQ.AXES).index('automatisation')] = CQ.SEUL
+        coque.pop('forme_physique', None)
+        TD.materialiser(c, tiers)
+        f = IM.ImpactsMonde().salve(b, 'bord', ennemi=True, manque=True)
+        f['liens']['but'] = cible
+        self.assertIn('liaison_pistes', f)
+        self.assertEqual(f['liaison_pistes']['navire'], tiers)
+        t = H.instant(c)
+        source, v = RS.etat_cible(c, tiers, t)
+        position_cible, _ = RS.etat_cible(c, cible, t)
+        f.update(p=list(add(source, mul(b.ancrage.repere.ey, .25 * C))), v=list(v))
+        f['piste']['instant'] = t - 1
+        self.mesurer(c, cible, t, position_cible)
+        LS.emettre(c)
+        self.assertFalse(f['liaison_pistes']['ondes'])
+        mesure = self.mesurer(c, cible, t, position_cible, observateur=tiers)
+
+        plan = CN.dessiner(c.societe, c.bord.monde, coque)
+        producteurs = {piece['type'] for _, piece in plan.tuiles()
+                        if CT.TUILES[piece['type']].get('energie', 0) > 0}
+        for panne, types in (('radio', {'transmissions'}), ('automate', {'automate'}), ('énergie', producteurs)):
+            with self.subTest(panne=panne):
+                endommage = deepcopy(plan)
+                for _, piece in endommage.tuiles():
+                    if piece['type'] in types:
+                        piece['etat'] = 0
+                traces = {**coque.get('traces', {}), **CN.traces(plan, endommage)}
+                self.assertTrue(traces)
+                with patch.dict(coque, traces=traces):
+                    LS.emettre(c)
+                    self.assertFalse(f['liaison_pistes']['ondes'])
+        with patch.dict(coque, fin='detruit'):
+            LS.emettre(c)
+            self.assertFalse(f['liaison_pistes']['ondes'])
+
+        monde_seul = Carriere.importer(c.exporter(avec_activite=False))
+        Q.avancer_secondes(monde_seul, 1)
+        r = RS.projectiles(monde_seul)[f['id']]
+        self.assertEqual(r['piste'], mesure)
+        self.assertEqual(r['reception_piste'], {'instant': t + 1, 'emission': t,
+                                                'cible': cible, 'emetteur': coque['id']})
+
+        LS.emettre(c)
+        self.assertNotEqual(f['piste'], mesure)
+        self.assertEqual(len(f['liaison_pistes']['ondes']), 1)
+        coque['fin'] = 'detruit'
+        reprise = Carriere.importer(json.loads(json.dumps(c.exporter(avec_activite=False))))
+        Q.avancer_secondes(reprise, 1)
+        apres = RS.projectiles(reprise)[f['id']]
+        self.assertEqual(apres['piste'], mesure)
+        self.assertEqual(apres['reception_piste'], r['reception_piste'])
+        self.assertFalse(apres['liaison_pistes']['ondes'])
 
     def test_sauvegarde_active_retrouve_la_meme_reception_apres_rupture(self):
         c, _, f, mesure, _ = self.salve_lointaine()
