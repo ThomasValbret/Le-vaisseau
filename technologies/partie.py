@@ -10,8 +10,7 @@ from dataclasses import replace
 from functools import cached_property
 from random import Random
 
-from .catalogue import SPECIFIQUES, TECHNOS
-from .generiques import MAXIMUM  # noqa: F401  (réexporté pour les tests)
+from .catalogue import DONNEES, SPECIFIQUES, TECHNOS
 
 HEURES = (20, 60, 120, 220, 400, 800)
 CHANCE_IMPASSE = 0.35
@@ -57,6 +56,15 @@ REVELATIONS = {
 # Déjà à bord au départ, mais personne ne sait vraiment les refaire.
 A_BORD = ("fusion", "moteur_fusion", "tuyere_magnetique", "amarrage_automatique")
 
+# Les sauvegardes reconstruisent les connaissances de 2155 et les travaux de
+# recherche à partir de la graine. Les nouvelles séries sont tirées à part et
+# restent à découvrir, afin de conserver ces données dans les parties reprises.
+GENERIQUE_HERITAGE = frozenset(
+    ligne for ligne in (DONNEES / "generiques_heritage.cfg").read_text(encoding="utf-8").splitlines()
+    if ligne and not ligne.startswith("#")
+)
+AJOUTS_GENERIQUES = {t for t, techno in TECHNOS.items() if techno.generique and t not in GENERIQUE_HERITAGE}
+
 
 def _ordre():
     """Tous les identifiants, chacun après tout ce dont il pourrait dépendre. Refuse les cycles."""
@@ -74,7 +82,7 @@ def _ordre():
         vus[t] = 2
         ordre.append(t)
 
-    for t in sorted(TECHNOS, key=lambda t: (TECHNOS[t].palier, t)):
+    for t in sorted(TECHNOS, key=lambda t: (t in AJOUTS_GENERIQUES, TECHNOS[t].palier, t)):
         visiter(t)
     return ordre
 
@@ -97,29 +105,30 @@ class Arbre:
         par_domaine = {}
         for id_ in ORDRE:
             t = TECHNOS[id_]
-            if t.impasse_possible and r.random() < CHANCE_IMPASSE:
+            tirage = Random(f"arbre|{graine}|{id_}") if id_ in AJOUTS_GENERIQUES else r
+            if t.impasse_possible and tirage.random() < CHANCE_IMPASSE:
                 self.impasses.add(id_)
             perdues = self.impasses | self.fermees
             choisis, sans_issue = [], id_ in FILIERES and id_ != self.filiere
             for groupe in t.requis:
                 libres = [x for x in groupe if x not in perdues]
                 sans_issue |= not libres
-                choisis.append(r.choice(libres or groupe))
+                choisis.append(tirage.choice(libres or groupe))
             choisis = list(dict.fromkeys(choisis))
             if sans_issue:
                 self.fermees.add(id_)
                 self.impasses.discard(id_)
             voisins = [x for x in par_domaine.get(t.domaine, ()) if x not in choisis and x not in perdues and TECHNOS[x].palier]
             plus_simples = [x for x in voisins if TECHNOS[x].palier < t.palier and not set(TECHNOS[x].exclut)]
-            if plus_simples and (t.generique and t.palier > 1 or not t.generique and t.palier > 1 and r.random() < CHANCE_DETOUR):
-                self.detours[id_] = r.choice(plus_simples)
+            if plus_simples and (t.generique and t.palier > 1 or not t.generique and t.palier > 1 and tirage.random() < CHANCE_DETOUR):
+                self.detours[id_] = tirage.choice(plus_simples)
                 choisis.append(self.detours[id_])
             self.requis[id_] = tuple(choisis)
             aides = [x for x in voisins if x not in choisis]
-            self.aides[id_] = tuple(r.sample(aides, min(len(aides), r.randint(0, 2)))) if t.palier else ()
-            self.heures[id_] = round(HEURES[t.palier] * r.uniform(0.8, 1.25) * (0.4 if t.generique else 1))
+            self.aides[id_] = tuple(tirage.sample(aides, min(len(aides), tirage.randint(0, 2)))) if t.palier else ()
+            self.heures[id_] = round(HEURES[t.palier] * tirage.uniform(0.8, 1.25) * (0.4 if t.generique else 1))
             if t.generique:
-                ampleur = r.choice((1, 2, 2, 3))  # les effets de base sont pairs
+                ampleur = tirage.choice((1, 2, 2, 3))  # les effets de base sont pairs
                 t = replace(t, vaisseau={k: v * ampleur // 2 for k, v in t.vaisseau.items()})
             else:
                 par_domaine.setdefault(t.domaine, []).append(id_)
@@ -140,7 +149,7 @@ class Arbre:
         connues = set()
         for id_ in ORDRE:
             t = self.technos[id_]
-            if id_ in self.fermees | self.impasses or not set(self.requis[id_]) <= connues:
+            if id_ in AJOUTS_GENERIQUES or id_ in self.fermees | self.impasses or not set(self.requis[id_]) <= connues:
                 continue
             if t.generique:
                 su = t.palier == 1 and r.random() < CHANCE_GENERIQUE

@@ -1,6 +1,6 @@
 """Les technologies génériques : de petits pourcentages, déclinés par matériau, par tuile, par moteur, par métier et par lieu.
 
-Une série compte trois rangs. Chaque rang exige le précédent, plus un nœud que la partie
+Une série fournit les rangs qu'elle décrit. Chaque rang exige le précédent, plus un nœud que la partie
 tire au sort parmi des voisins plausibles. Le pourcentage affiché ici est la moyenne ; la partie
 tire de la moitié à une fois et demie. Les mécanismes d'un moteur (donnees/mecanismes.cfg) sont plus forts,
 et chaque rang demande en plus une technologie liée.
@@ -74,9 +74,7 @@ SECTEURS = {
     "transport": ("Coût du fret", "couts", -1, "conteneurs"), "naissances": ("Soutien aux familles", "demographie", 1, "demographie_colonies"),
 }
 RANGS_LIEU = (", plan local", ", plan élargi", ", plan général")
-MAXIMUM = 1400  # taille historique, pas un plafond effaçant des identifiants
-SPECIFIQUES_HISTORIQUES = 1099  # catalogue à 6d2754a, avant les ajouts de carrière
-RESERVE_GENERIQUES = MAXIMUM - SPECIFIQUES_HISTORIQUES
+PALIER_HORIZON = 5  # dernier palier de recherche, distinct du nombre de rangs d'une série
 # caractéristique d'une propulsion ou d'un réservoir : (libellé, signe voulu)
 CHAMPS_MOTEUR = {
     "poussee": ("de poussée", 1), "ejection": ("de vitesse d'éjection", 1), "duree": ("de durée de poussée", 1),
@@ -173,23 +171,32 @@ def _ameliorations(specifiques, Techno):
             champ, precedent, palier = next(iter(effets)), ouverture, specifiques[ouverture].palier
             for rang, liee in enumerate(liees):
                 id_ = f"gen_meca_{tuile}_{n}_{rang + 1}"
-                palier = max(rang + 1, palier, *(specifiques[x].palier for x in liee))
-                yield Techno(id_, nom + RANGS_MOTEUR[genre][rang], "propulsion", palier, ((precedent,), liee), (), False, True, {f"{tuile}.{k}": v for k, v in effets.items()},
+                palier = max(min(rang + 1, PALIER_HORIZON), palier, *(specifiques[x].palier for x in liee))
+                suffixes = RANGS_MOTEUR[genre]
+                suffixe = suffixes[rang] if rang < len(suffixes) else f" de rang {rang + 1}"
+                yield Techno(id_, nom + suffixe, "propulsion", palier, ((precedent,), liee), (), False, True, {f"{tuile}.{k}": v for k, v in effets.items()},
                              {"couts": -1} if rang == len(liees) - 1 else {}, "Une pièce du moteur, changée au port." if champ != "allumage" else "Un réglage, que l'on peut faire en voyage.",
                              "Les autres vaisseaux finissent par l'avoir aussi.", "reglage" if champ == "allumage" else "equipement", "reservoir" if tuile.startswith("reservoir") else "moteur")
                 precedent = id_
 
 
 def generer(specifiques, Techno):
-    """Les améliorations de moteur, puis les autres génériques, rang par rang, jusqu'à compléter le catalogue."""
+    """Les mécanismes de moteur et tous les rangs déclarés des autres séries."""
     series, technos = list(_series(specifiques)), {}
-    technos.update((t.id, t) for t in _ameliorations(specifiques, Techno))
-    for rang in range(3):
+
+    def ajouter(t):
+        if t.id in technos or t.id in specifiques:
+            raise ValueError(f"identifiant en double : {t.id}")
+        technos[t.id] = t
+
+    for t in _ameliorations(specifiques, Techno):
+        ajouter(t)
+    for rang in range(max((len(serie[5]) for serie in series), default=0)):
         for cle, domaine, ouverture, installation, cible, noms, vaisseau, monde, tv, tm in series:
-            if rang >= len(noms) or len(technos) >= RESERVE_GENERIQUES:
+            if rang >= len(noms):
                 continue
             requis = ((f"gen_{cle}_{rang}",),) if rang else ((ouverture,),)
-            palier = max(rang + 1, specifiques[ouverture].palier)
+            palier = max(min(rang + 1, PALIER_HORIZON), specifiques[ouverture].palier)
             id_ = f"gen_{cle}_{rang + 1}"
-            technos[id_] = Techno(id_, noms[rang], domaine, palier, requis, (), False, True, vaisseau, monde, tv, tm, installation, cible)
+            ajouter(Techno(id_, noms[rang], domaine, palier, requis, (), False, True, vaisseau, monde, tv, tm, installation, cible))
     return technos
