@@ -21,11 +21,11 @@ Une fenêtre de bureau Chromium ou Chrome est également disponible via `python3
 3. **Préparer le départ** ouvre le port. Pour le premier vol vers la Lune, conservez l’ordre initial, puis **Appareiller** dans Commandement. Les offres du port sont des alternatives. Elles changent selon le monde, le lieu et la date. La durée estimée du vol et le délai à quai sont deux données différentes.
 4. Cliquez sur **6 h/s** pour accélérer. Les touches 1 à 6 règlent l’allure, Espace met en pause et permet de repartir. L’allure réelle dépend du calcul. Les vues **Intérieur 2D**, **Intérieur 3D**, **Vue tactique** et **Carte du système** ne créent aucune rencontre.
 5. Les décisions et alertes peuvent interrompre l’avance demandée. Lisez les informations disponibles. Les acteurs continuent à agir quand vous relancez le temps. À la Lune, la résolution de votre ordre laisse la carrière ouverte.
-6. Ouvrez **Missions du port** depuis Commandement ou Port. Vous pouvez notamment chercher **Actes d’état civil** lorsqu’il est proposé. Vérifiez les conditions, choisissez **Accepter**, puis **Appareiller**. Le bouton **Se renseigner** peut coûter des crédits ou de l’influence.
+6. Ouvrez **Missions du port** depuis Commandement ou Port. Cherchez par exemple le sauvetage **Habitat à la dérive** ou la dépêche **Actes d’état civil** lorsqu’ils sont proposés. Vérifiez les conditions, choisissez **Accepter**, puis **Appareiller**. Le bouton **Se renseigner** peut coûter des crédits ou de l’influence.
 
 ## Contacts et combat
 
-Un vol peut rester calme. La vue tactique permet de consulter les contacts. Une identification peut être incertaine. Dans **Commandement**, le raccourci **Postes de combat** présente les ordres du capitaine. Consulter cette section ne mobilise personne. En cas d’engagement, les actions dépendent du matériel et de l’équipage.
+Un vol peut rester calme. La vue tactique permet de consulter les contacts. Une identification peut être incertaine. Dans **Commandement**, le raccourci **Postes de combat** présente les ordres du capitaine. Consulter cette section ne mobilise personne. En cas d’engagement, les actions dépendent du matériel et de l’équipage. **Agrandir la tactique** donne toute la place à la carte et aux ordres de combat. **Afficher aussi le bord** rétablit les deux vues.
 
 Pour essayer directement le combat, sauvegardez votre carrière puis choisissez **Accueil → Exercices → Combat spatial**, avec un nom de sauvegarde distinct. Cette situation préparée ne constitue pas une rencontre spontanée de votre traversée.
 

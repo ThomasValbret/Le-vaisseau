@@ -197,7 +197,7 @@ header .droite button[aria-pressed=true],#onglets button[aria-pressed=true],#vue
 #accueil footer{display:grid;gap:14px;color:#acc3c6;font-size:12px;padding-top:16px;border-top:1px solid #92b6b842;width:100%}
 .reglage-son button{color:#eac18a;background:#0a1a1fcc;border-color:#96754d}
 .reglage-son span{color:#cae2e1;font-size:12px}
-input[data-volume]{width:88px;padding:0;cursor:pointer;accent-color:#eebe85}
+input[data-volume-musique]{width:88px;padding:0;cursor:pointer;accent-color:#eebe85}
 #accueil label{width:100%;margin:0 0 4px;gap:6px}
 #accueil label input{padding:10px}
 .cabine article{border-top:1px solid #51656a;padding:14px 0 0;width:100%}
@@ -238,10 +238,11 @@ input[data-volume]{width:88px;padding:0;cursor:pointer;accent-color:#eebe85}
   <span id="resume"></span>
   <div class="droite ligne" role="group" aria-label="Représentation">
     <button id="vue2d" type="button">Intérieur 2D</button><button id="vue3d" type="button">Intérieur 3D</button>
+    <button id="agrandir-tactique" type="button" aria-controls="combat bord" hidden>Agrandir la tactique</button>
     <button id="versAlentours" type="button">Vue tactique</button><button id="versCarte" type="button">Carte du système</button>
     <button id="style" type="button">Style tuiles</button>
   </div>
-  <div class="ligne" role="group" aria-label="Carrière"><button type="button" data-musique>♪ Musique</button><input type="range" min="0" max="100" data-volume aria-label="Volume musical"><button id="sauver" type="button">Sauvegarder</button><button id="accueilBouton" type="button">Accueil</button></div>
+  <div class="ligne" role="group" aria-label="Carrière"><button type="button" data-musique>♪ Musique</button><input type="range" min="0" max="100" data-volume-musique aria-label="Volume musical"><button id="sauver" type="button">Sauvegarder</button><button id="accueilBouton" type="button">Accueil</button></div>
 </header>
 <main id="bord" class="ecran">
   <div class="vue" id="vue"><canvas id="carte" tabindex="0" role="img" aria-label="Plan installé et dernières observations du capitaine"></canvas><div id="menu" hidden></div>

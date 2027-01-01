@@ -17,6 +17,7 @@ const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let choixCombat = null, etat, empreinte = null, choisi = null, onglet = "commandement", vitesse = 0, derniere = 1, occupe = false, enfonce = false, attente = false, style = "leche";
 try { style = localStorage.getItem("vaisseau-style") || style; } catch {}
 const gens = {};              // positions affichées
+let tactiqueSeule = false;
 let etage = 0, etages = 1, planRecu = null, volumesPlan = {}, premierPlan = true, nomsEtages = [];   // les coordonnées de chantier sont [x, y] ou [x, y, étage]
 const etageDe = c => c[2] || 0, surEtage = c => etageDe(c) === etage, caseIci = (x, y) => etage ? [x, y, etage] : [x, y];
 const VITESSES = [1, 10, 60, 600, 3600, 21600];
@@ -179,7 +180,7 @@ $("avance-reste").onclick = () => {
   }
 };
 document.addEventListener("keydown", e => {
-  if (e.target.closest?.("[data-musique], [data-volume]")) return;
+  if (e.target.closest?.("[data-musique], [data-volume-musique], #agrandir-tactique")) return;
   if (!etat || etat.accueil || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey) return;
   if (e.code === "Space") { e.preventDefault(); regler(vitesse ? 0 : derniere); }
   else if (/^[1-6]$/.test(e.key)) regler(VITESSES[e.key - 1]);
@@ -213,6 +214,12 @@ function afficher() {
   const accueil = !!etat.accueil; $("accueil").hidden = !accueil; document.querySelector("header").hidden = accueil;
   if (accueil) { vitesse = 0; for (const id of ["bord", "scene", "combat", "atelier", "systeme", "alentours"]) $(id).hidden = true; return afficherAccueil(); }
   const m = etat.mode, table_ = m === "bord" && ouvert && !!etat.atelier, ciel = m !== "scene" && surCarte && !!etat.carte, pres = m === "bord" && !ciel && surAlentours && !!etat.alentours; $("systeme").hidden = !ciel; $("alentours").hidden = !pres; $("versCarte").hidden = m === "scene"; $("versCarte").textContent = !ciel ? "Carte du système" : m === "bataille" ? "Revenir au combat" : "Revenir à bord"; $("versAlentours").hidden = m !== "bord"; $("versAlentours").textContent = pres ? "Revenir à bord" : "Vue tactique"; $("atelier").hidden = !table_; $("bord").hidden = !(m === "bord" || m === "bataille") || table_ || ciel || pres; $("scene").hidden = m !== "scene"; $("combat").hidden = m !== "bataille" || ciel;
+  if (m !== "bataille") tactiqueSeule = false;
+  const agrandir = $("agrandir-tactique");
+  agrandir.hidden = m !== "bataille" || ciel;
+  agrandir.textContent = tactiqueSeule ? "Afficher aussi le bord" : "Agrandir la tactique";
+  agrandir.setAttribute("aria-pressed", String(tactiqueSeule));
+  if (tactiqueSeule) $("bord").hidden = true;
   const interieur = !$("bord").hidden && !etat.vitrine;
   $("vue2d").hidden = $("vue3d").hidden = m === "scene";
   $("vue3d").disabled = !!etat.vitrine || !Object.keys(volumesPlan).length;
@@ -436,6 +443,12 @@ function afficherBord() {
   $("bord").classList.toggle("voix", !!e.decision?.audiences?.length);
   maj("decision", [e.decision, e.console.at(-1), e.port?.attend], decision);
   fil("fil", [...e.journal.slice(-12).map(t => [t, "doux"]), ...notes.slice(-40)]);
+  // Le rendu peut être différé jusqu'au relâchement du pointeur.
+  if (rejoindreOffres) {
+    rejoindreOffres = false;
+    $("offres-port")?.scrollIntoView({block: "start"});
+    $("offres-port")?.focus({preventScroll: true});
+  }
 }
 const choisir = (nom, voir = true) => { choisi = nom; const g = etat.gens?.find(g => g.nom === nom); if (g?.case) changerEtage(etageDe(g.case)); if (voir) onglet = "dossier"; $("menu").hidden = true; sale = true; afficher(); };
 const premiere = t => t.charAt(0).toUpperCase() + t.slice(1);
@@ -632,11 +645,12 @@ function amenagements(a) {
     el("details", {open: deplie.amenager, ontoggle: e => deplie.amenager = e.target.open}, el("summary", {textContent: `Installer (${a.choix.length})`}), a.choix.map(x => ce(x, bouton(`${x.prix.toLocaleString("fr")} crédits, ${x.jours} j`, () => quai("amenager", x), {disabled: !!x.refus || x.prix > etat.credits}))))];
 }
 const deplie = {amenager: false};
+let rejoindreOffres = false;
 function boutonOffres(p) {
-  return bouton("Missions du port (" + p.missions.length + ")", async () => {
-    if (onglet !== "port") await ouvrirOnglet("port");
-    $("offres-port")?.scrollIntoView({block: "start"});
-    $("offres-port")?.focus({preventScroll: true});
+  return bouton("Missions du port (" + p.missions.length + ")", () => {
+    if (occupe) return;
+    rejoindreOffres = true;
+    ouvrirOnglet("port");
   });
 }
 function port() {
@@ -686,6 +700,7 @@ const volume = creerVueVolume($("volume"), (visee, point) => {
   sale = true;
 });
 function choisirInterieur(troisDimensions) {
+  tactiqueSeule = false;
   surCarte = surAlentours = ouvert = false;
   enVolume = troisDimensions;
   $("menu").hidden = true;
@@ -694,6 +709,11 @@ function choisirInterieur(troisDimensions) {
   if (!enVolume) taille();
 }
 $("vue2d").onclick = () => choisirInterieur(false);
+$("agrandir-tactique").onclick = () => {
+  tactiqueSeule = !tactiqueSeule;
+  sale = true;
+  afficher();
+};
 $("vue3d").onclick = () => choisirInterieur(true);
 document.querySelectorAll("[data-volume]").forEach(b => b.onclick = () => {
   volume.tourner(+b.dataset.volume, 0);
@@ -729,7 +749,7 @@ function animer(dt, t) {
   if (!etat || etat.accueil) return;
   if (surCarte && etat.carte && etat.mode !== "scene") return animerCarte(dt);
   if (surAlentours && etat.alentours && etat.mode === "bord") { if (sale) { sale = false; dessinerAlentours(); } return; }
-  if (etat.mode === "bataille") { if (sale) { sale = false; tactique(); if (rendu.plan) dessinerBord(); } return; }
+  if (etat.mode === "bataille") { if (sale) { sale = false; tactique(); if (!tactiqueSeule && rendu.plan) dessinerBord(); } return; }
   if (!rendu.plan) return;
   // Les gens marchent toujours à leur pas : quand les heures défilent, on ne montre qu'une partie de leurs trajets.
   const pas = dt / 1000 * (vitesse > 10 ? 7 : 5);

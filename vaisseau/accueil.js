@@ -32,7 +32,7 @@ const Salon = (() => {
     }
     const son = el("div", {className: "reglage-son"},
       bouton("Musique", null, {"data-musique": ""}),
-      el("input", {type: "range", min: 0, max: 100, "aria-label": "Volume musical", "data-volume": ""}),
+      el("input", {type: "range", min: 0, max: 100, "aria-label": "Volume musical", "data-volume-musique": ""}),
       el("span", {"data-piste": ""}));
     let contenu;
     if (page === "menu") {

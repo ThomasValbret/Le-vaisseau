@@ -23,7 +23,7 @@ const Musique = (() => {
       bouton.textContent = muet ? "♪  Activer" : "♪  Musique";
       bouton.title = muet ? "Activer la musique" : "Couper la musique";
     }
-    for (const curseur of document.querySelectorAll("[data-volume]")) curseur.value = volume;
+    for (const curseur of document.querySelectorAll("[data-volume-musique]")) curseur.value = volume;
     for (const info of document.querySelectorAll("[data-piste]")) {
       info.textContent = muet ? "Musique coupée" : noms[choix] + "  ·  " + volume + " %";
     }
@@ -87,7 +87,7 @@ const Musique = (() => {
   });
   document.addEventListener("keydown", autoriser);
   document.addEventListener("input", e => {
-    if (!e.target.matches("[data-volume]")) return;
+    if (!e.target.matches("[data-volume-musique]")) return;
     volume = Number(e.target.value);
     muet = false;
     pret = true;
