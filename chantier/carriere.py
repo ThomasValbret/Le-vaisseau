@@ -60,6 +60,7 @@ from . import procedes as PCD
 from . import propulsions as PR
 from . import relations as R
 from . import renseignement as RE
+from . import receptions_evenements as REC
 from . import savoir as S
 from . import tirs as TI
 from . import tirs_recus as TR
@@ -270,7 +271,10 @@ class Carriere:
                     self.noter(f"Nouvelle [{n['id']}] : {H.texte(self.monde, n)}")
             for texte in (*AM.mois(self), *FA.mois(self), *CO.garder(self), *OC.rentes(self), *RE.mois(self), *ENT.mois(self)):
                 self.noter(texte)
-            for n, texte in SO.avancer(self.societe, self.monde, self.bord.monde, None if self.mission else self.lieu):
+            lieu_ecoute = None if self.mission else self.lieu
+            for n, texte in SO.avancer(self.societe, self.monde, self.bord.monde, lieu_ecoute):
+                if n["fait"] is not None:
+                    REC.attester_reception(self, n, lieu_ecoute)
                 if "techno" not in n or self.bord.vue(n["techno"]) != "cachée":
                     self.noter(texte)
             if self.choisie and self.choisie["type"] == "depeche" and self.societe["depeches"].get(self.choisie["pli"], {}).get("etat") != "attend":
