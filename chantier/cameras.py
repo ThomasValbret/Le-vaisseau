@@ -523,10 +523,24 @@ def projeter_rapport(c, service, r):
 
 
 # --- Documents reçus et projections publiques -------------------------------------------------
+def _destinataire(c):
+    """Un décès laisse les notices antérieures intactes, sans nouveau reçu personnel."""
+    from . import sante as SA
+    corps = SA.corps(c, c.capitaine["nom"])
+    return None if corps and corps.get("decede") else IDS.personne(c)
+
+
 def recevoir_notice(c, texte, source, canal, type_="rapport"):
     """Écriture explicite d’une information reçue ; jamais un miroir du journal réel."""
     from . import horloge as HOR
-    r = {"capitaine": c.capitaine["nom"], "capitaine_id": IDS.personne(c),
+    titulaire = _destinataire(c)
+    if titulaire is None:
+        return
+    # Une réponse du client (dont la confirmation de sauvegarde) ne prouve
+    # pas qu'un dialogue a eu lieu avec une personne inconsciente.
+    if canal == "dialogue" and Q.actif(c) and not _facultes(c, c.capitaine["nom"]):
+        return
+    r = {"capitaine": c.capitaine["nom"], "capitaine_id": titulaire,
          "date": HOR.instant_du_pas(c), "texte": str(texte),
          "source": source, "canal": canal, "type": type_}
     c.vie.setdefault("journal_recu", []).append(r)
@@ -542,7 +556,7 @@ def evenements_connus(c, evenements):
     """Un événement local n'est pas reçu parce que le moteur l'a calculé.
     Les autres notifications doivent être explicitement destinées au capitaine.
     """
-    if not evenements:
+    if not evenements or _destinataire(c) is None:
         return []
     facultes = _facultes(c, c.capitaine["nom"])
     vues, formes, _ = regard(c) if facultes.get("vision", 0) > 0 else (set(), set(), [])

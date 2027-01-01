@@ -35,15 +35,20 @@ class SavoirJ353(unittest.TestCase):
         self.assertIn(tuple(pile["case"]), CAM.regard(c)[0])
         instant = H.instant(c)
         self.assertEqual(jeu.avancer_secondes(7)["instant"], instant + 7)
+        journal = deepcopy(c.vie["journal_recu"])
         with TemporaryDirectory() as dossier:
             fichier = str(Path(dossier) / "bord.json")
             for _ in range(2):
-                self.assertIsNone(jeu.agir({"type": "sauver", "fichier": fichier})["refus"])
+                # La première confirmation survient après l'écriture du fichier.
+                # Une deuxième sauvegarde révèle une fausse réception persistée.
+                for _ in range(2):
+                    self.assertIsNone(jeu.agir({"type": "sauver", "fichier": fichier})["refus"])
+                    self.assertEqual(jeu.c.vie["journal_recu"], journal)
                 jeu = Jeu(accueil=True, choisir_monde=True)
                 vue = jeu.agir({"type": "partie", "faire": "reprendre", "fichier": fichier})
                 self.assertIsNone(vue["refus"])
                 self.assertEqual(savoir(jeu.c), avant)
-                journal = deepcopy(jeu.c.vie["journal_recu"])
+                self.assertEqual(jeu.c.vie["journal_recu"], journal)
                 for _ in range(2):
                     vue = jeu.etat()
                     self.assertEqual(vue["instant"], instant + 7)
@@ -67,6 +72,7 @@ class SavoirJ353(unittest.TestCase):
         case = next(iter(CAM.regard(c)[0]))
         self.assertFalse(CAM.evenements_connus(c, [{"texte": "étincelle", "case": case}]))
         self.assertFalse(CAM.evenements_connus(c, [{"texte": "étincelle", "case": case, "qui": nom}]))
+        self.assertFalse(CAM.evenements_connus(c, [{"texte": "arrivée", "type": "arrivee"}]))
         self.assertFalse(CAM.suivre(c)["cases"])
         self.assertEqual(savoir(c), avant)
 
@@ -79,6 +85,7 @@ class SavoirJ353(unittest.TestCase):
         self.assertFalse(CAM.suivre(c)["cases"])
         recu, = CAM.evenements_connus(c, [{"texte": "étincelle", "case": case, "qui": "Maud"}])
         self.assertEqual((recu["source"], recu["canal"]), ("Maud", "de vive voix"))
+        self.assertEqual(CAM.journal_recu(c)[-1]["texte"], "étincelle")
 
     def test_sans_observation_les_images_restent_personnelles(self):
         c = Jeu(graine="cameras").c
@@ -124,6 +131,9 @@ class SavoirJ353(unittest.TestCase):
                 if etat == "inconscient":
                     self.assertEqual(SA.signes(c, nom)["etat"], "inconscient")
                     self.assertGreater(SA.capacites(c, nom)["conscience"], 0)
+                    journal = CAM.journal_recu(c)
+                    CAM.recevoir_notice(c, "Réponse", "Commandement", "dialogue")
+                    self.assertEqual(CAM.journal_recu(c), journal)
                 if etat == "sans_corps":
                     del c.vie["sante"]["gens"][nom]
                 self.assertFalse(CAM.suivre(c)["cases"])
