@@ -103,11 +103,11 @@ class Continuations(unittest.TestCase):
             'vaisseau.desktop.QMessageBox.warning', side_effect=AssertionError('Avertissement Qt')
         ):
             depart = Path(dossier) / 'depart.json'
-            reprise = Path(dossier) / 'reprise.json'
             self.assertIsNone(j.agir({'type': 'sauver', 'fichier': str(depart)})['refus'])
             for tactique in (False, True):
                 for seuil in (None, 5999, 6000):
                     with self.subTest(tactique=tactique, reprise=seuil):
+                        reprise = Path(dossier) / f'reprise-{tactique}-{seuil}.json'
                         fenetre = Fenetre(jeu=Jeu(accueil=True))
                         try:
                             ouvrir(fenetre, depart, tactique)
@@ -234,7 +234,6 @@ class Continuations(unittest.TestCase):
             'vaisseau.desktop.QMessageBox.warning', side_effect=AssertionError('Avertissement Qt')
         ):
             initial = Path(dossier) / 'depart.json'
-            reprise = Path(dossier) / 'au-large.json'
             self.assertIsNone(j.agir({'type': 'sauver', 'fichier': str(initial)})['refus'])
             for tactique, pas_bord, sauvegarde in product((False, True), (1., .25), (False, True)):
                 groupe = tactique != sauvegarde
@@ -246,6 +245,7 @@ class Continuations(unittest.TestCase):
                         avancer(fenetre, (3,) if groupe else (1,) * 3, pas_bord)
                         franchi = relever(fenetre.jeu, 3)
                         if sauvegarde:
+                            reprise = Path(dossier) / f'au-large-{tactique}-{pas_bord}.json'
                             fenetre.agir({'type': 'sauver', 'fichier': str(reprise)})
                             self.assertIsNone(fenetre.e['refus'])
                             ouvrir(fenetre, reprise, tactique, pas_bord)
@@ -442,11 +442,15 @@ class Continuations(unittest.TestCase):
         b = j.b
         with TemporaryDirectory() as dossier:
             fichier = Path(dossier) / 'partie.json'
-            fichier.write_text('ancienne')
-            with patch('chantier.fichiers.os.replace', side_effect=OSError(errno.ENOSPC, 'disque plein')):
+            self.assertIsNone(j.agir({'type': 'sauver', 'fichier': str(fichier)})['refus'])
+            ancienne = fichier.read_bytes()
+            self.assertIsNone(j.avancer_secondes(1)['refus'])
+            with patch('chantier.fichiers.os.replace', side_effect=OSError(errno.ENOSPC, 'disque plein')) as remplacer:
                 e = j.agir({'type': 'sauver', 'fichier': str(fichier)})
+            remplacer.assert_called_once()
+            self.assertIn('disque plein', e['refus'])
             self.assertIn('intacte', e['refus'])
-            self.assertEqual(fichier.read_text(), 'ancienne')
+            self.assertEqual(fichier.read_bytes(), ancienne)
             self.assertEqual(list(Path(dossier).glob('*.tmp')), [])
         self.assertIs(j.b, b)
         self.assertIs(j.c.activite_spatiale['calcul'], b)
