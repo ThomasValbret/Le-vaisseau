@@ -124,7 +124,7 @@ def formation_initiale(c):
             source = {"reference": ref, "mois_fait": fait["mois"], "ecole": ecole,
                       "formation": metier, "type": fait["type"], "extrait": H.texte(c.monde, fait)}
             axe, lecture = _lecon(fiche, source)
-            texte = f"En formation, on a étudié ce dossier de {H.date(fait['mois'])}. {source['extrait']}"
+            texte = f"En formation, on a étudié ce dossier ({H.date(fait['mois'])}). {source['extrait']}"
             PN.retenir(fiche, "etudie", source, texte, lecture, axe, 1, annee=annee)
 
 
@@ -152,7 +152,7 @@ def transmettre_exercice(c, maitre, eleve):
         # Le formateur partage l'exemple, pas son avis intime ni ses autres souvenirs.
         source = {k: sujet[k] for k in ("reference", "mois_fait", "type", "extrait")}
         source.update(formateur=a["personne_id"], exercice=i)
-        texte = f"{maitre} m'a parlé en formation de {H.date(source['mois_fait'])}. {source['extrait']}"
+        texte = f"En formation, {maitre} m'a raconté cet épisode ({H.date(source['mois_fait'])}). {source['extrait']}"
         TEM.verser_document(c, "confidences", f"formation:{a['personne_id']}:{i}",
                             "exercice_rapporte", {"source": maitre, "auteur": a["personne_id"],
                                                  "canal": "formation", "texte": texte},
@@ -162,17 +162,20 @@ def transmettre_exercice(c, maitre, eleve):
         return
 
 
+def _sur(lieu):
+    return H.SUR.get("ONU" if lieu == "Terre" else lieu, f"à {lieu}")
+
+
 def logement(c, fiche, foyer):
     """Un contrat crée une attache. Il ne prouve ni voyage ni résidence continue."""
     lieu = foyer["lieu"]
     source = {"reference": "foyer", "lieu": lieu, "jour": foyer["depuis"], "type": foyer["type"]}
     ancien = next((s["source"]["lieu"] for _, s in reversed(list(PN.souvenirs(fiche)))
                    if s["source"]["reference"] == "foyer"), None)
-    precision = H.SUR.get("ONU" if lieu == "Terre" else lieu, f"à {lieu}")
-    texte = f"J'ai pris un logement {precision}."
+    texte = f"J'ai pris un logement {_sur(lieu)}."
     if ancien and lieu != ancien:
         source["precedent"] = ancien
-        texte += f" Avant, j'en avais un {H.SUR.get('ONU' if ancien == 'Terre' else ancien, 'à ' + ancien)}."
+        texte += f" Avant, j'en avais un {_sur(ancien)}."
     partage = PN.valeur(fiche, "solidarite") > PN.valeur(fiche, "autonomie")
     lecture = "Je voudrais pouvoir y recevoir les collègues." if partage else "Je tiens à avoir un endroit à moi."
     # La transaction seule ne change pas une conviction.
@@ -213,7 +216,7 @@ def diplome(c, fiche, cle, titre, cours):
     mode = cours.get("mode", "place")
     if mode == "place":
         lieu = cours["lieu"]
-        precision = H.SUR.get("ONU" if lieu == "Terre" else lieu, f"à {lieu}")
+        precision = _sur(lieu)
     else:
         lieu, precision = None, "à distance"
     source = {"reference": "diplome:" + cle, "mode": mode, "lieu": lieu}
@@ -228,7 +231,7 @@ def diplome(c, fiche, cle, titre, cours):
                lecture, axe, 1, date=horloge.instant_du_pas(c))
     for cas in cours.get("programme", ()):
         axe, lecture = _lecon(fiche, cas)
-        texte = f"Pendant le cours « {titre} », on a étudié ce cas de {H.date(cas['mois_fait'])}. {cas['extrait']}"
+        texte = f"Pendant le cours « {titre} », on a étudié ce cas ({H.date(cas['mois_fait'])}). {cas['extrait']}"
         PN.retenir(fiche, "etudie", {**cas, "mode": mode}, texte, lecture,
                    axe, 1, date=horloge.instant_du_pas(c))
 
@@ -278,7 +281,7 @@ def promesse(c, nom, engagement, port):
 def nouvelle(c, nom, pli):
     """Le souvenir porte la date de remise, le message conserve sa provenance."""
     source = {k: pli[k] for k in ("reference", "jour", "emission", "source", "canal")}
-    texte = "J'ai reçu des nouvelles de mes proches. " + pli["texte"]
+    texte = f"Mes proches m'ont écrit « {pli['texte']} »."
     PN.retenir(PE.de(c, nom), "rapporte", source, texte,
                "Je comprends ceux qui demandent à rentrer.", "solidarite", 1,
                date=horloge.instant_du_pas(c))
