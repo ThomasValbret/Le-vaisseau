@@ -1454,7 +1454,8 @@ def avancer_jusqua_bord(c, minute):
     Une naissance dans un jour sauté ne décale pas l’âge ni le corps du bébé
     à la fin du jour. Les nouveaux corps vivent le reliquat de ce même jour.
     """
-    from . import familles as FAM
+    from . import familles as FAM, medecine_bord as MB
+    MB.interrompre_avance_agregee(c, minute)
     dates=sorted({g["fin_travail"] for g in FAM.lire(c).get("grossesses",{}).values()
                   if g.get("etat")=="travail" and g["fin_travail"]<=minute})
     for date in dates:

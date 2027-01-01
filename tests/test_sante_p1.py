@@ -324,6 +324,61 @@ class P1(unittest.TestCase):
         self.assertEqual(OB.nombre(c,"sang_a_pos"),0)
         self.assertEqual([j["volume_jeu_ml"] for j in p["journal"] if j["type"]=="transfusion"],[125.])
 
+    def test_p1_transfusion_sauvee_interruption_et_horloge_commune(self):
+        from chantier import horloge as H, objets_bord as OB, quarts as Q
+        from chantier.carriere import Carriere
+
+        c = Carriere("p1-transfusion-sauvee")
+        Q.activer(c)
+        case = Q.Plan(c).libres[0]
+        c.vaisseau.placer(case, "bloc_medical", "acier")
+        patient, soignante = "Lin", "Awa"
+        gens = c.vie["quarts"]["gens"]
+        gens[patient]["case"] = list(case)
+        gens[soignante]["case"] = list(case)
+        ordre = gens[soignante]["ordre"] = {"quoi": "soigner", "cible": patient, "reste": 1}
+        corps = S.corps(c, patient)
+        corps["groupe_sanguin"] = "A+"
+        corps["sang_ml"] *= .65
+        corps["suivi_medical"] = {"groupe_confirme": {"groupe": "A+", "minute": corps["minute"]}}
+        OB.poser(c, "sang_a_pos", 1, case)
+        self.assertTrue(MB.debut_transfusion(c, patient, soignante, MB.Doses(c, True), 800))
+        uid = MB.en_cours(c, soignante)
+        self.assertIsNotNone(uid)
+        ordre["procedure"] = uid
+        # Le patient reste au bloc pour vivre la première moitié de l'administration.
+        date = H.instant(c)
+        corps["minute"] += 25
+        c.vie["quarts"]["minute"] += 25
+        MB.actualiser(c)
+        self.assertEqual(H.instant(c), date + 25 * 60)
+        sauve = c.exporter()
+
+        for rattrapage in (False, True):
+            with self.subTest(rattrapage=rattrapage):
+                reprise = Carriere.importer(sauve)
+                corps = S.corps(reprise, patient)
+                self.assertEqual(MB.en_cours(reprise, soignante), uid)
+                self.assertEqual(OB.nombre(reprise, "sang_a_pos"), 0)
+                if rattrapage:
+                    S.avancer_jusqua_bord(reprise, corps["minute"] + 60)
+                    ordre = reprise.vie["quarts"]["gens"][soignante]["ordre"]
+                    self.assertEqual(ordre["issue_procedure"], "interrompue")
+                else:
+                    reprise.vaisseau.dessus(case)["etat"] = 0
+                    depart = H.instant(reprise)
+                    pas_physiques = []
+                    evenements = Q.avancer_secondes(reprise, 3 * 60, pas=60,
+                                                    physique=pas_physiques.append, attendre_decision=False)
+                    self.assertEqual(H.instant(reprise), depart + 3 * 60)
+                    self.assertEqual(sum(pas_physiques), 3 * 60)
+                    self.assertTrue(any("s'est interrompue" in e["texte"] for e in evenements))
+                MB.actualiser(reprise)
+                self.assertIsNone(MB.en_cours(reprise, soignante))
+                self.assertEqual(OB.nombre(reprise, "sang_a_pos"), 0)
+                volumes = [j["volume_jeu_ml"] for j in corps["journal"] if j["type"] == "transfusion"]
+                self.assertEqual(volumes, [125.])
+
     def test_p1_procedure_non_ecrasable(self):
         from tests.test_sante_procedures import bord
         c=bord();p=S.corps(c,"A")
@@ -348,3 +403,7 @@ class P1(unittest.TestCase):
         c.vaisseau.tuiles=lambda:[((0,0),{"type":"ventilation_medicale","etat":1000})]
         a=MB.plan_soins(c,"A",{"etat":"conscient","essoufflement":True})
         self.assertFalse(a["reevaluer_evacuation"])
+        self.assertIsNotNone(MB.reserver(c, "ventilation_medicale", "M", 60, mode="respiratoire"))
+        a = MB.plan_soins(c, "A", {"etat": "conscient", "essoufflement": True})
+        self.assertTrue(a["reevaluer_evacuation"])
+        self.assertIn("ventilation_medicale", a["equipements_a_verifier"])

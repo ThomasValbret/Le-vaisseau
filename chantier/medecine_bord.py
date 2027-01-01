@@ -152,6 +152,32 @@ def _journal_transfusion(p,proc,etat):
         p["journal"].append({"type":"transfusion","minute":p["minute"],"objet":proc["cible"],
                               "volume_jeu_ml":proc["volume_delivre"],"etat":etat})
 
+
+def _clore_procedure(c, uid, prise, patient, etat):
+    procedure = prise["procedure"]
+    if patient:
+        if prise["mode"] == "transfusion":
+            _journal_transfusion(patient, procedure, etat)
+        _trace_procedure(patient, prise["mode"], etat)
+    soignant = (c.vie.get("quarts") or {}).get("gens", {}).get(procedure["soignant"], {})
+    ordre = soignant.get("ordre") or {}
+    if ordre.get("quoi") == "soigner" and ordre.get("procedure") == uid:
+        ordre["issue_procedure"] = etat
+
+
+def interrompre_avance_agregee(c, minute):
+    """Un rattrapage physiologique ne certifie pas du temps passé à un appareil."""
+    prises = c.vie.get("medical_appareils", {})
+    for uid, prise in sorted(list(prises.items())):
+        if not prise.get("procedure"):
+            continue
+        patient = SA.corps(c, prise["patient"])
+        if patient and patient["minute"] >= minute:
+            continue
+        _clore_procedure(c, uid, prise, patient, "interrompue")
+        prises.pop(uid)
+
+
 def _avancer_procedure(c,uid,prise,p):
     proc=prise["procedure"]
     mode=prise["mode"]
@@ -160,8 +186,7 @@ def _avancer_procedure(c,uid,prise,p):
     g=((c.vie.get("quarts") or {}).get("gens") or {}).get(soignant,{})
     ordre=g.get("ordre") or {}
     if not _ensemble(c,nom,soignant) or ordre.get("quoi")!="soigner" or ordre.get("cible")!=nom:
-        if mode=="transfusion":_journal_transfusion(p,proc,"interrompue")
-        _trace_procedure(p,mode,"interrompue")
+        _clore_procedure(c, uid, prise, p, "interrompue")
         return False
     elapsed=max(0,p["minute"]-proc["minute"])
     proc["minute"]=p["minute"]
@@ -177,10 +202,10 @@ def _avancer_procedure(c,uid,prise,p):
             _trace_procedure(p,mode,"acte effectue" if r["applique"] else "acte refuse")
         if mode=="installation_respiratoire" and phase=="connexion":
             SA.assistance(c,nom,"respiratoire",p["minute"],duree=60,effet=prise["effet"])
+            _clore_procedure(c, uid, prise, p, "connecte")
             prise.pop("procedure")
             prise["mode"]="respiratoire"
             prise["jusqua"]=p["minute"]+60
-            _trace_procedure(p,mode,"connecte")
             return True
         if mode=="transfusion" and phase=="administration":
             _transfusion_intervalle(p,proc,proc["reste"])
@@ -195,7 +220,7 @@ def _avancer_procedure(c,uid,prise,p):
                 p["reeducation_objectifs"][objectif]+=30/max(1,len(programme))
         proc["index"]+=1
         if proc["index"]>=len(phases):
-            _trace_procedure(p,mode,"terminee")
+            _clore_procedure(c, uid, prise, p, "terminee")
             return False
         proc["phase"],proc["reste"]=phases[proc["index"]]
     if mode=="transfusion" and proc["phase"]=="administration":
@@ -214,10 +239,10 @@ def actualiser(c, minutes=1):
                       and uid in _appareils(c, prise["type"], nom))
         ventilation = prise["mode"] == "respiratoire"
         if prise.get("procedure"):
-            if not valide or not _avancer_procedure(c,uid,prise,p):
-                if p and not valide:
-                    if prise["mode"]=="transfusion":_journal_transfusion(p,prise["procedure"],"appareil indisponible")
-                    _trace_procedure(p,prise["mode"],"appareil indisponible")
+            if not valide:
+                _clore_procedure(c, uid, prise, p, "appareil indisponible")
+                prises.pop(uid, None)
+            elif not _avancer_procedure(c,uid,prise,p):
                 prises.pop(uid,None)
             continue
         if valide and prise["mode"]=="groupage" and p["minute"]>=prise["jusqua"]:
