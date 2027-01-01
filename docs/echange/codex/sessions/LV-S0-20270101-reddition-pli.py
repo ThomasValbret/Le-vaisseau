@@ -7,6 +7,7 @@ import sys
 sys.path.insert(0, str(Path.cwd()))
 
 from chantier import horloge as H
+from chantier import travaux as T
 from tests.test_plis import depart, opposant, porteur
 from vaisseau.jeu import Jeu
 
@@ -29,6 +30,8 @@ def mesurer(intention):
     assert d["etat"] == "en_route"
     t, caisse, stock = H.instant(c), c.credits, deepcopy(c.stock)
     statut = c.mission.get("depeche", "intacte")
+    client = c.mission["contenu"]["client"]
+    contact = T.contact(c, client)
     agir(type="bataille", action="rendre")
     assert j.b.fin == "reddition" and H.instant(c) == t
     with TemporaryDirectory() as dossier:
@@ -45,14 +48,19 @@ def mesurer(intention):
         assert k.mission["contenu"]["pli"] == pli
         assert k.mission.get("depeche", "intacte") == evenement
         assert H.instant(k) == t + 1 and k.credits == c.credits and k.stock == c.stock
+        assert k.mission["contenu"]["client"] == client
+        assert T.contact(k, client) == T.contact(c, client)
         meme = k.societe["depeches"][pli] == c.societe["depeches"][pli] == d
         bilan = dict(intention=intention, graine=c.graine, pli=pli, distance_km=distance,
                      seconde=t, caisse=[caisse,c.credits], stock_identique=c.stock == stock,
                      statut=[statut,evenement], registre_identique=meme,
+                     client=client, contact=[contact, T.contact(k, client)],
                      etat_repris=k.societe["depeches"][pli]["etat"],
                      avant_refus=refus, apres_reprise=True)
         print(json.dumps(bilan,ensure_ascii=False),flush=True)
-        return evenement == statut and c.credits == caisse and c.stock == stock and meme
+        # Ici le client n'a reçu aucune information nouvelle pendant la seconde observée.
+        return (evenement == statut and c.credits == caisse and c.stock == stock
+                and meme and T.contact(k, client) == contact)
 
 
 if __name__ == "__main__":
