@@ -200,6 +200,10 @@ header .droite button[aria-pressed=true],#onglets button[aria-pressed=true],#vue
 input[data-volume-musique]{width:88px;padding:0;cursor:pointer;accent-color:#eebe85}
 #accueil label{width:100%;margin:0 0 4px;gap:6px}
 #accueil label input{padding:10px}
+.choix-graine{width:min(330px,100%);display:flex;align-items:flex-end;gap:8px}
+#accueil .choix-graine label{min-width:0;margin:0}
+.choix-graine input{width:100%;min-width:0}
+.choix-graine button{flex:none;white-space:nowrap;min-height:40px}
 .cabine article{border-top:1px solid #51656a;padding:14px 0 0;width:100%}
 .cabine article small{color:#eac18a}
 .cabine p{max-width:52ch;margin:0;line-height:1.55}
@@ -213,11 +217,14 @@ input[data-volume-musique]{width:88px;padding:0;cursor:pointer;accent-color:#eeb
 .offre .actions{margin-top:8px}
 #traitement{position:fixed;z-index:30;top:14px;left:50%;transform:translateX(-50%);background:#10232df5;color:#ffddaa;
   border:1px solid #977655;padding:10px 18px;border-radius:4px;box-shadow:0 6px 18px #0007;pointer-events:none}
+@media(max-width:1000px){
+  #accueil .cabine{min-height:100vh;min-height:100dvh}
+}
 @media(max-width:850px){
   #accueil{background-position:72% center}
   .cabine{background:linear-gradient(90deg,#08141af2,#08141aae 70%,transparent);width:100%;padding:32px 7vw}
   #accueil[data-page="menu"] h1{font-size:clamp(42px,10vw,62px)}
-  .destinations{width:min(265px,85vw)}
+  .destinations,.choix-graine{width:min(265px,85vw)}
   .destinations button{padding:9px 10px}
 }
 </style>

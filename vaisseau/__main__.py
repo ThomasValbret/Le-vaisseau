@@ -19,7 +19,7 @@ def arguments():
     a.add_argument("--clients", action="store_true", help="liste les clients de carrière")
     a.add_argument("--client", choices=("web", "bureau", "qt2d", "qt3d"), help="client de carrière ; bureau ouvre la page Web dans Chromium ou Chrome")
     a.add_argument("--partie", metavar="FICHIER", help="sauvegarde de carrière pour --client")
-    a.add_argument("--graine", help="rejoue une situation précise. Sans elle : parole pour la carrière (--jouer, --desktop, ou aucune option), tirée au sort pour les exercices")
+    a.add_argument("--graine", help="graine proposée pour générer le monde. Par défaut, parole pour la carrière et tirage au sort pour les exercices")
     a.add_argument("--jouer", nargs="?", const="", metavar="FICHIER", help="joue la carrière dans la page, avec pause active ; FICHIER : la partie à reprendre, ou à créer")
     a.add_argument("--desktop", nargs="?", const="", metavar="FICHIER", help="ouvre la vue 3D de la même carrière ; Qt est requis")
     a.add_argument("--combat", action="store_true", help="exercice de combat hors carrière, dans le terminal")
@@ -93,7 +93,7 @@ def main():
         if o.client == "bureau" and ouvrir_interface:
             ouvrir_interface = partial(ouvrir_fenetre, navigateur_bureau(a))
         try:
-            jeu = Jeu(o.jouer or None, o.graine or "parole", accueil=not o.jouer)
+            jeu = Jeu(o.jouer or None, o.graine or "parole", accueil=not o.jouer, choisir_monde=True)
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as erreur:
             a.error(f"{o.jouer} n'est pas une partie que l'on puisse reprendre. {erreur}")
         return lancer(None, o.port, ouvrir_interface, jeu=jeu)
@@ -134,7 +134,7 @@ def main():
     else:
         from .jeu import Jeu
         from .serveur import lancer
-        jeu = Jeu(None, o.graine or "parole", accueil=True)
+        jeu = Jeu(None, o.graine or "parole", accueil=True, choisir_monde=True)
         return lancer(None, o.port, not o.sans_navigateur, jeu=jeu)
 
 

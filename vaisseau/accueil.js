@@ -35,7 +35,8 @@ const Salon = (() => {
       el("input", {type: "range", min: 0, max: 100, "aria-label": "Volume musical", "data-volume-musique": ""}),
       el("span", {"data-piste": ""}));
     let contenu;
-    if (page === "menu") {
+    const premier = e.premier_lancement && page === "menu";
+    if (page === "menu" && !premier) {
       contenu = [titre("Le Vaisseau"), el("nav", {className: "destinations", "aria-label": "Menu principal"},
         e.en_cours && action("Continuer", () => partie("continuer")),
         go("Nouvelle partie", "nouvelle", e.en_cours ? "" : "fort"),
@@ -57,31 +58,38 @@ const Salon = (() => {
         }))) : null, champ,
         liste(action("Reprendre", () => partie("reprendre")), retour)];
     } else if (page === "histoire") {
-      contenu = [titre("Histoire du monde"), retour,
+      contenu = [titre("Histoire du monde"), liste(!e.en_cours && go("Nouvelle partie", "nouvelle", "fort"), retour),
         ...e.prologue.split("\n\n").map(p), el("h2", {textContent: "Archives publiques du bord"}),
         ...e.chronique.map(f => el("article", {}, el("small", {textContent: f.date + " · Fiabilité " + f.fiabilite + " %"}), p(f.texte))),
         go("Retour au menu", "menu")];
-    } else if (page === "generer") {
+    } else if (premier || page === "generer") {
       const hasard = () => crypto.randomUUID().slice(0, 12);
-      if (!proposition) proposition = hasard();
+      if (!proposition) proposition = premier ? e.graine : hasard();
       const graine = el("input", {id: "graine", maxLength: 40, value: proposition, oninput: () => proposition = graine.value});
-      contenu = [titre("Générer un monde"), p("Une même graine reconstitue la même histoire initiale."),
-        el("label", {}, "Graine du monde", graine), bouton("Au hasard", () => proposition = graine.value = hasard()),
-        p("Le nouveau monde remplacera « " + e.graine + " » en mémoire. Toute progression non sauvegardée sera perdue. Vos fichiers de sauvegarde sont conservés."),
-        liste(action("Confirmer la génération", async () => {
+      const generer = action(premier ? "Générer un monde" : "Confirmer la génération", async () => {
           if (occupe) return;
           const valeur = graine.value.trim();
-          if (!valeur) { graine.focus(); return; }
+          if (!valeur) { graine.value = proposition = ""; graine.focus(); graine.required = true; graine.reportValidity(); return; }
           erreur = "Génération en cours…";
           afficherAccueil();
-          await partie("generer", {graine: valeur, confirmation: true});
+          await partie("generer", {graine: valeur, confirmation: true, premier_lancement: !!premier});
+          if (!etat.accueil) return;
           if (etat.refus) { erreur = etat.refus; afficherAccueil(); }
           else if (erreur === "Génération en cours…" && etat.graine === valeur && !etat.en_cours) {
             proposition = "";
             nom = "partie-" + valeur.replace(/[^a-zA-Z0-9_-]/g, "-") + ".json";
             ouvrir("histoire");
           }
-        }), go("Annuler", "menu"))];
+      });
+      graine.onkeydown = ev => { if (ev.key === "Enter" && !ev.isComposing) generer.click(); };
+      contenu = [titre(premier ? "Le Vaisseau" : "Générer un monde"),
+        p(premier ? "Choisissez une graine pour créer votre monde. Vous découvrirez son histoire avant de prendre le commandement."
+          : "Une même graine reconstitue la même histoire initiale."),
+        el("div", {className:"choix-graine"}, el("label", {}, "Graine du monde", graine),
+          bouton("Au hasard", () => { proposition = graine.value = hasard(); graine.focus(); })),
+        !premier && p("Le nouveau monde remplacera « " + e.graine + " » en mémoire. Toute progression non sauvegardée sera perdue. Vos fichiers de sauvegarde sont conservés."),
+        premier ? el("nav", {className: "destinations", "aria-label": "Premier lancement"}, generer, go("Charger", "charger"), go("Quitter", "quitter"))
+          : liste(generer, go("Annuler", "menu"))];
     } else if (page === "parametres") {
       contenu = [titre("Paramètres"), son, p("Le thème change à l’escale et pendant les combats connus du bord. Le réglage est conservé dans ce navigateur."), retour];
     } else if (page === "quitter") {
@@ -108,7 +116,7 @@ const Salon = (() => {
     }
     racine.dataset.page = page;
     racine.replaceChildren(el("section", {className:"cabine", "aria-labelledby":"titre-accueil"},
-      el("div", {className:"repere"}, el("span",{textContent:"CAMPAGNE"}), el("span",{textContent:"MONDE  /  " + e.graine})),
+      el("div", {className:"repere"}, el("span",{textContent:"CAMPAGNE"}), el("span",{textContent:e.premier_lancement ? "PREMIER VOYAGE" : "MONDE  /  " + e.graine})),
       ...contenu, (erreur || (e !== precedent && e.refus)) && el("p", {role:"alert", className:"mal", textContent:erreur || e.refus}),
       el("footer", {}, page === "menu" && son, el("small",{textContent:e.version}))));
     Musique.afficher();
