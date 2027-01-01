@@ -5,6 +5,7 @@ import subprocess
 import sys
 import unittest
 from collections import Counter
+from copy import deepcopy
 from random import Random
 
 from chantier.carriere import Carriere
@@ -14,7 +15,7 @@ from societe import ecrans as E
 from societe import habitats as B
 from societe import pieces as P
 from societe import volontes as V
-from societe.catalogue import LIEUX, org
+from societe.catalogue import COINS, LIEUX, MOTS, RACINES, org
 from societe.systeme import generer
 from tests.test_societe import mois, monde
 
@@ -93,6 +94,27 @@ class Personnes(unittest.TestCase):
 class Organismes(unittest.TestCase):
     def setUp(self):
         self.m, self.t, self.s = monde("org")
+
+    def test_un_laboratoire_peut_naitre_quand_tous_les_noms_locaux_sont_pris(self):
+        possibles = {patron.format(x=coin, r=racine)
+                     for patron in MOTS["laboratoire"] for coin in COINS["Mars"] for racine in RACINES}
+        r = Random(53)
+        for nom in sorted(possibles - {org(self.s, o).nom for o in self.s["orgs"]}):
+            V.naissance(self.s, self.m, r, "laboratoire", "Mars", None, None, nom=nom)
+        noms = {o: org(self.s, o).nom for o in self.s["orgs"]}
+        self.assertLessEqual(possibles, set(noms.values()))
+        compteur = self.s["naissances"]
+        copie_s, copie_m = deepcopy(self.s), deepcopy(self.m)
+
+        nouveau = V.naissance(self.s, self.m, Random(91), "laboratoire", "Mars", None, None)
+        self.assertEqual(nouveau, f"o{compteur}")
+        self.assertEqual(self.s["naissances"], compteur + 1)
+        self.assertEqual(nouveau, V.naissance(copie_s, copie_m, Random(91), "laboratoire", "Mars", None, None))
+        self.assertEqual(self.s, copie_s)
+        self.assertEqual(self.m, copie_m)
+        self.assertNotIn(org(self.s, nouveau).nom, noms.values())
+        self.assertEqual({o: org(self.s, o).nom for o in noms}, noms)
+        self.assertEqual(self.s["ames"][self.s["orgs"][nouveau]["dirigeant"]]["org"], nouveau)
 
     def test_sans_argent_on_se_conduit_moins_bien(self):
         o = next(iter(self.s["orgs"]))

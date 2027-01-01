@@ -291,15 +291,31 @@ BUTS = {"Fédéralistes": "tenir le système ensemble", "Autonomistes": "n'obéi
         "Compagnies": "gagner plus que l'an dernier", "Gardiens": "laisser les mondes intacts", "Sécuritaires": "que rien ne bouge sans permission"}
 
 
+def _nom_organisme(s, r, genre, lieu, pris):
+    coins = CHARGES_ONU if genre == "onu" else COINS[lieu]
+    patrons = MOTS[genre]
+    # Le tirage historique reste le chemin courant. Une série de collisions lance une recherche exhaustive.
+    for _ in range(32):
+        coin = r.choice(coins)
+        nom = r.choice(patrons).format(x=coin, r=r.choice(RACINES))
+        if nom not in pris:
+            return nom
+    libres = {patron.format(x=coin, r=racine)
+              for patron in patrons for coin in coins for racine in RACINES} - pris
+    if libres:
+        return r.choice(sorted(libres))
+    numero = s["naissances"]
+    while f"{nom} {numero}" in pris:
+        numero += 1
+    return f"{nom} {numero}"
+
+
 def decrire(s, r, genre, lieu, camp=None, nom=None, influence=None, domaines=None):
     """La fiche d'une organisation qui n'existait pas. Rend un tableau, rangé dans s["nees"]."""
     from technologies.catalogue import DOMAINES
     pris = {org(s, o).nom for o in s["orgs"]}
-    while nom is None or nom in pris:
-        x = r.choice(CHARGES_ONU) if genre == "onu" else r.choice(COINS[lieu])
-        nom = r.choice(MOTS[genre]).format(x=x, r=r.choice(RACINES))
-        if nom in pris:
-            nom = None
+    if nom is None or nom in pris:
+        nom = _nom_organisme(s, r, genre, lieu, pris)
     camp = camp or r.choice(PENCHANTS[lieu] or list(CAMPS))
     if domaines is None:
         domaines = r.sample([d for d in DOMAINES if d not in ("equipage", "commerce")], r.randint(1, 3)) if genre in ("etat", "corporation", "laboratoire", "reseau", "onu") else []
