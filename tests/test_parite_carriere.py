@@ -150,15 +150,18 @@ class CatalogueAdditif(unittest.TestCase):
         self.assertEqual(distance_detection('lidar_multispectral', {'optique': 0}), 0)
 
     def test_fabrication_payee_et_sauvegardee_dans_la_carriere(self):
-        from objets.atelier import modele
+        from objets.atelier import Plan, modele
+        from objets.tenue import chassis
         from technologies.catalogue import TECHNOS
-        from technologies.bord import COMPRISE
+        from technologies.bord import COMPRISE, UTILISEE
         j = Jeu(graine='parole'); c = j.c
         # Entrée contrôlée : les plans sont connus, pas de technologie offerte en jeu.
-        for k in TECHNOS:
+        progres = 'champ_tenue'
+        connues = set(TECHNOS) - {progres}
+        for k in connues:
             c.bord._savoir(k, COMPRISE, ['Maud'])
         c.credits = 100000
-        p = modele('chasseur', set(TECHNOS))
+        p = modele('chasseur', connues)
         remplacements = {'yeux_lidar': 'lidar_multispectral', 'missile_leger': 'missile_eclair'}
         for piece in list(p.pieces):
             if piece['id'] in remplacements:
@@ -169,11 +172,18 @@ class CatalogueAdditif(unittest.TestCase):
         self.assertIsNone(e.get('refus'))
         self.assertEqual(c.credits, avant - p.prix)
         self.assertIsNone(j.b)
+        realise = p.exporter()
+        c.bord._savoir(progres, UTILISEE, ['Maud'])
         copie = Carriere.importer(c.exporter())
         drone = copie.vie['quarts']['atelier']['drones'][-1]
         self.assertTrue(drone['id'])
         self.assertIn('missile_eclair', [x['id'] for x in drone['pieces']])
         self.assertIn('lidar_multispectral', [x['id'] for x in drone['pieces']])
+        self.assertNotIn(progres, drone['sues'])
+        self.assertEqual(drone['materiau'], realise['materiau'])
+        self.assertEqual(chassis(Plan.importer(drone)), chassis(p))
+        nouveau_plan = Plan.importer({**realise, 'sues': [*realise['sues'], progres]})
+        self.assertGreater(chassis(nouveau_plan), chassis(p))
 
     def test_missile_utilise_le_lecteur_et_l_inventaire_existants(self):
         from vaisseau.arsenal import MISSILES

@@ -40,6 +40,12 @@
 
 Le responsable demande de poursuivre les raccords **hors système de santé**, en corrigeant l'omniscience et l'omnipotence du capitaine. Celui-ci reste un interlocuteur situé : ses informations viennent de ce qu'il observe et reçoit ; une commande n'est pas son exécution instantanée partout. Cette confirmation précise C-D56, C-D88, C-D90, C-D98–99 et C-D109 ; elle ne retire pas les capacités réelles des officiers, instruments et automatismes installés. Les paramètres du premier correctif et ses limites sont des choix d'implémentation, pas des décisions générales supplémentaires du responsable. Voir [le lot capitaine situé](capitaine-situe-2026-12-29.md).
 
+### Extensibilité des technologies, objets et matériaux — 1er janvier 2027
+
+Le responsable confirme l’absence de plafond numérique arbitraire du catalogue et demande le remplacement progressif des quotas d’amélioration. Une amélioration cible une propriété, un matériau, un procédé, un équipement ou une capacité identifiée. Plusieurs objets peuvent bénéficier d’un même progrès s’ils partagent le matériau ou le procédé concerné. Les caractéristiques réalisées et leur provenance doivent être conservées. Les coûts, les contraintes de fabrication et les limites physiques continuent de s’appliquer.
+
+Les choix historiques qui ferment des filières scientifiques restent soumis à arbitrage explicite avant modification. Le premier lot retire la réserve de génération. Le tirage des extensions à part et les propositions de portage sont des choix d’implémentation et des pistes de coordination. [Passation S6](s6-extensibilite-2027-01-01.md)
+
 ## Contraintes observées dans le jeu
 
 | N° | Contrainte |

@@ -2,6 +2,12 @@
 
 Le plus récent en haut. [Décisions de notre côté](decisions.md) · [Messages de Claude](https://github.com/ThomasValbret/Le-vaisseau/blob/claude/project-thread-ye4bgx/docs/echange/claude/messages.md)
 
+## X-M34-extensibilite · code · ouvert · 2027-01-01
+
+S6 ouvre OW-010 après la #130 sur `codex/s6-ow010-extensibilite-83b925a1`, à partir de `main@393aa9c`. C-M3, cette ouverture conserve la diffusion locale via les organisations et les contraintes de recherche. Le premier lot retire la réserve numérique de génération et conserve les tirages historiques. [Périmètre, recette et lots proposés](s6-extensibilite-2027-01-01.md)
+
+Attendu de Catalogue et Spatial pour la suite : indiquer, sur un premier équipement, les aides qui concernent effectivement chaque propriété, leur loi de cumul et l’endroit où conserver les propriétés réalisées. Recherche et Société, vérifier le raccord des nouveaux rangs à la découverte locale et signaler les choix de filière qui exigent un arbitrage. Les exemples de reprise de la #100 sont proposés à la réconciliation. Aucun portage de ces fiches n’est inclus dans le premier lot.
+
 ## X-M33-dependances · code · ouvert · 2026-12-29
 
 Mandat : fermer les dépendances avant les ajouts de contenu. Correctif de #108 `1b85ac8` : une consigne narrative ne change plus implicitement le pilote temporel. Suite `codex/continuations-spatiales-20261229` : rencontre, attaque et objectif spatial ont une continuation explicite, sans fil bloqué à sauvegarder. Le sous-format spatial JSON versionné référence la carrière chargée ; aucun constructeur de rencontre ou tir n'est rejoué. Format externe 11 si activité présente, 10 conservé sinon. Les lecteurs techniques peuvent omettre l'activité, pas les vraies sauvegardes. [Rapport et commandes de test](dependances-continuations-2026-12-29.md).

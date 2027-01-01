@@ -3,16 +3,17 @@
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from technologies.calendrier import ANNEE_DE_DEPART
 from technologies.conditions import CADRES, CONDITIONS, LOIS, remplies
 from technologies.bord import APERCU_DEPART, COMPRISE, UTILISEE, Bord, Refus
 from technologies.catalogue import DOMAINES, INSTALLATIONS, MONDE, SPECIFIQUES, TECHNOS, VAISSEAU, favorable, libelle_effet
-from technologies.generiques import AGENCEMENTS, MOTEURS
+from technologies.generiques import AGENCEMENTS, MOTEURS, PALIER_HORIZON, generer
 from technologies.monde import PAS_AVANT, Monde
 from technologies.page import ecrire
 from technologies.principes import CONFLIT, PRINCIPES, accepte, chance_conflit, conflictuelles, heurts, objets_refuses
-from technologies.partie import BRANCHES_DEPART, FILIERES, ORDRE, REVELATIONS, Arbre
+from technologies.partie import AJOUTS_GENERIQUES, BRANCHES_DEPART, FILIERES, ORDRE, REVELATIONS, Arbre
 
 GRAINES = range(30)
 
@@ -31,11 +32,41 @@ def comprendre(bord, id_):
 class Catalogue(unittest.TestCase):
     def test_catalogue_sans_collision(self):
         from technologies.catalogue import Techno
-        from technologies.generiques import generer
         generiques = generer(SPECIFIQUES, Techno)
         self.assertFalse(set(SPECIFIQUES) & set(generiques))
         self.assertEqual(set(TECHNOS), set(SPECIFIQUES) | set(generiques))
         self.assertEqual(len({t.nom for t in TECHNOS.values()}), len(TECHNOS))
+
+    def test_ajouter_une_serie_ne_supprime_aucun_autre_rang(self):
+        from technologies.catalogue import Techno
+        from technologies.generiques import _series
+
+        avant = generer(SPECIFIQUES, Techno)
+        noms = [f"Finition de test {n}" for n in range(1, 8)]
+        supplement = ("test_acier", "materiaux", "metallurgie", "equipement", "coque",
+                      noms, {"acier.resistance": 2}, {}, "Affiner l'acier.", "")
+        with patch("technologies.generiques._series", return_value=[supplement, *_series(SPECIFIQUES)]):
+            apres = generer(SPECIFIQUES, Techno)
+        self.assertEqual({k: apres[k] for k in avant}, avant)
+        self.assertEqual(set(apres) - set(avant), {f"gen_test_acier_{n}" for n in range(1, 8)})
+        septieme = apres["gen_test_acier_7"]
+        self.assertEqual(septieme.requis, (("gen_test_acier_6",),))
+        self.assertEqual(septieme.palier, PALIER_HORIZON)
+
+    def test_les_rangs_deja_declares_sont_complets(self):
+        from technologies.generiques import _series
+
+        for cle, _, _, _, _, noms, *_ in _series(SPECIFIQUES):
+            for rang, nom in enumerate(noms, 1):
+                self.assertEqual(TECHNOS[f"gen_{cle}_{rang}"].nom, nom)
+
+    def test_un_identifiant_generique_en_double_est_refuse(self):
+        from technologies.catalogue import Techno
+
+        id_ = "gen_acier_resistance_1"
+        doublon = Techno(id_, "Doublon", "materiaux", 1)
+        with self.assertRaisesRegex(ValueError, id_):
+            generer({**SPECIFIQUES, id_: doublon}, Techno)
 
     def test_references_valides(self):
         for t in TECHNOS.values():
@@ -96,6 +127,30 @@ class Catalogue(unittest.TestCase):
 
 
 class Tirage(unittest.TestCase):
+    def test_les_extensions_preservent_les_tirages_existants(self):
+        historique = {k: t for k, t in TECHNOS.items() if k not in AJOUTS_GENERIQUES}
+        graine = "compatibilite-s6"
+        avec = Arbre(graine)
+        with patch.multiple("technologies.partie", TECHNOS=historique, AJOUTS_GENERIQUES=set(),
+                            ORDRE=[k for k in ORDRE if k in historique]):
+            avant = Arbre(graine)
+
+        self.assertEqual(avec.connues_2155, avant.connues_2155)
+        self.assertEqual(avec.revelations, avant.revelations)
+        self.assertEqual(avec.fermees & historique.keys(), avant.fermees)
+        self.assertEqual(avec.impasses & historique.keys(), avant.impasses)
+        for nom in ("requis", "aides", "heures", "technos"):
+            etendu = getattr(avec, nom)
+            self.assertEqual({k: etendu[k] for k in historique}, getattr(avant, nom))
+
+    def test_un_rang_nouveau_peut_etre_decouvert_en_jeu(self):
+        m = Monde(Arbre("compatibilite-s6"))
+        nouveau = "gen_acier_resistance_2"
+        self.assertFalse(m.connue(nouveau))
+        self.assertGreater(m.chance(nouveau), 0)
+        m.decouvrir(nouveau, "Mars")
+        self.assertEqual(m.connues[nouveau], (0, "Mars"))
+
     def test_meme_graine_meme_partie(self):
         a, b, c = Arbre(5), Arbre(5), Arbre(6)
         self.assertEqual((a.requis, a.heures, a.impasses, a.connues_2155), (b.requis, b.heures, b.impasses, b.connues_2155))
@@ -239,6 +294,24 @@ class File(unittest.TestCase):
 
 
 class Savoir(unittest.TestCase):
+    def test_six_ameliorations_installees_sur_deux_proprietes_d_un_materiau(self):
+        _, b = partie()
+        proprietes = ("resistance", "conduction")
+        ajouts = {f"gen_acier_{champ}_{rang}" for champ in proprietes for rang in range(1, 4)}
+        avant = b.effets()
+        for id_ in sorted(ajouts):
+            comprendre(b, id_)
+        self.assertEqual(b.effets(), avant)
+
+        for id_ in sorted(ajouts):
+            b.installer(id_, a_quai=True)
+        self.assertLessEqual(ajouts, b.installees)
+        attendu = dict(avant)
+        for champ in proprietes:
+            cle = f"acier.{champ}"
+            attendu[cle] = avant.get(cle, 0) + sum(b.arbre.technos[x].vaisseau.get(cle, 0) for x in ajouts)
+        self.assertEqual(b.effets(), attendu)
+
     def test_le_savoir_part_avec_la_personne(self):
         _, b = partie()
         comprendre(b, "titane")
