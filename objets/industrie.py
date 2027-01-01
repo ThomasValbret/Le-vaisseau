@@ -120,3 +120,43 @@ def prevoir_bord(c, *, ferraille, kwh, heures, interdit=False):
     if type(ferraille) is not int or ferraille > stock:
         raise ValueError("Ébauches non attestées à bord.")
     return _prevoir(machine, support, etat, sues(c.bord), ferraille, kwh, heures, interdit)
+
+
+def prevoir_rangement(devis, *, place_composants_l, place_residus_l):
+    """Limiter le devis courant à deux volumes libres, attestés et disjoints.
+
+    Les pièces de rechange restent au sec. Le bac reçoit les chutes de la
+    même nuance. Une place inconnue n'est pas une capacité disponible.
+    L'appelant garde le lot d'origine, ses droits et les réservations.
+    """
+    cycle = devis["cycle"]
+    pieces = cycle["composants"]
+    if type(devis["lots"]) is not int or devis["lots"] < 0 or type(pieces) is not int or pieces <= 0:
+        raise ValueError("Nombre de lots ou de pièces invalide.")
+    matiere, produit, chute = map(physique, ("ferraille", "composants", "chutes_triees"))
+    residus = _quantite(cycle["residus_kg"]) / _quantite(chute.masse)
+    if (residus.denominator != 1 or pieces * _quantite(produit.masse) + residus * _quantite(chute.masse)
+            != _quantite(matiere.masse)):
+        raise ValueError("Charge incompatible avec le conditionnement ou le bilan de masse.")
+    volumes = {"composants": pieces * _quantite(produit.litres),
+               "chutes_triees": int(residus) * _quantite(chute.litres)}
+    lots = devis["lots"]
+    manques, inconnues = {}, []
+    for bien, place in (("composants", place_composants_l), ("chutes_triees", place_residus_l)):
+        besoin = volumes[bien]
+        if not besoin:
+            continue
+        if place is None:
+            inconnues.append(bien)
+            lots = 0
+            continue
+        libre = _quantite(place)
+        lots = min(lots, libre // besoin)
+        if libre < besoin:
+            manques[bien] = float(besoin - libre)
+    return dict(machine=devis["machine"], lots=lots, lots_sans_place=devis["lots"] - lots,
+                entrees={"ferraille": lots},
+                sorties={"composants": lots * pieces, "chutes_triees": lots * int(residus)},
+                volumes_l={k: float(lots * v) for k, v in volumes.items()},
+                cycle_l={k: float(v) for k, v in volumes.items()},
+                manques_l=manques, places_inconnues=inconnues, motifs_procede=list(devis["motifs"]))

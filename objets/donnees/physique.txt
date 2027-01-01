@@ -347,6 +347,7 @@ souvenirs | Affaires personnelles | 6 | 25 | 55 | cat=souvenir garde=0 craint=ea
 corps | Dépouille | 75 | 250 | 15 | cat=vivant cons=congele garde=4 danger=toxique craint=chaud usages=porter
 dechets | Déchets | 1 | 4 | 50 | cat=dechet danger=toxique usages=bruler
 ferraille | Ferraille | 40 | 30 | 0 | cat=dechet garde=0 usages=reparer
+chutes_triees | Chutes métalliques triées en bac | 1 | 1 | 0 | cat=dechet garde=0 usages=porter
 
 # Matériaux de l'atelier, par unité de 100 kg
 [materiau]
