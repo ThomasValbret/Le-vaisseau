@@ -1,0 +1,24 @@
+﻿Version;Mission;Chemin concerné;État du contrôle;Coque;Dernière commande;Motif;Trace
+sommet-0;Sommet à bord;2;observation;hopital;2;;arrivees/sommet-0_2.json
+sommet-0;Sommet à bord;3;observation;hopital;3;;arrivees/sommet-0_3.json
+pacification-1;Escorte de trêve;1.2;refus;aviso;1.2;Impossible : il faut : tourelle.;etapes/pacification-1_1.2.json
+pacification-1;Escorte de trêve;2.2;refus;aviso;2.2;Impossible : il faut : tourelle.;etapes/pacification-1_2.2.json
+pacification-1;Escorte de trêve;3.2;refus;aviso;3.2;Impossible : il faut : tourelle.;etapes/pacification-1_3.2.json
+ligne-0;Tenir une ligne;1.2;refus;patrouilleur;1.2;Impossible : il faut : hangar à drones (2).;etapes/ligne-0_1.2.json
+ligne-0;Tenir une ligne;2.2;refus;patrouilleur;2.2;Impossible : il faut : hangar à drones (2).;etapes/ligne-0_2.2.json
+ligne-0;Tenir une ligne;3.2;refus;patrouilleur;3.2;Impossible : il faut : hangar à drones (2).;etapes/ligne-0_3.2.json
+assaut-0;Assaut d'une station;1.1;préfixe refus;patrouilleur;1;Le commandement est indisponible. Aucun ordre du capitaine ne peut être donné.;etapes/assaut-0_1.json
+assaut-0;Assaut d'une station;1.2;préfixe refus;patrouilleur;1;Le commandement est indisponible. Aucun ordre du capitaine ne peut être donné.;etapes/assaut-0_1.json
+assaut-0;Assaut d'une station;1.3;préfixe refus;patrouilleur;1;Le commandement est indisponible. Aucun ordre du capitaine ne peut être donné.;etapes/assaut-0_1.json
+assaut-0;Assaut d'une station;2.1;préfixe refus;patrouilleur;2;Le commandement est indisponible. Aucun ordre du capitaine ne peut être donné.;etapes/assaut-0_2.json
+assaut-0;Assaut d'une station;2.2;préfixe refus;patrouilleur;2;Le commandement est indisponible. Aucun ordre du capitaine ne peut être donné.;etapes/assaut-0_2.json
+assaut-0;Assaut d'une station;2.3;préfixe refus;patrouilleur;2;Le commandement est indisponible. Aucun ordre du capitaine ne peut être donné.;etapes/assaut-0_2.json
+assaut-0;Assaut d'une station;3.1;préfixe refus;patrouilleur;3;Le commandement est indisponible. Aucun ordre du capitaine ne peut être donné.;etapes/assaut-0_3.json
+assaut-0;Assaut d'une station;3.2;préfixe refus;patrouilleur;3;Le commandement est indisponible. Aucun ordre du capitaine ne peut être donné.;etapes/assaut-0_3.json
+assaut-0;Assaut d'une station;3.3;préfixe refus;patrouilleur;3;Le commandement est indisponible. Aucun ordre du capitaine ne peut être donné.;etapes/assaut-0_3.json
+noms_de_pallas-0;Les voix de Pallas;1;refus;aviso;1;Le commandement est indisponible. Aucun ordre du capitaine ne peut être donné.;mesures/noms_de_pallas.json
+noms_de_pallas-0;Les voix de Pallas;2;refus;aviso;2;Le commandement est indisponible. Aucun ordre du capitaine ne peut être donné.;mesures/noms_de_pallas.json
+noms_de_pallas-0;Les voix de Pallas;3;refus;aviso;3;Le commandement est indisponible. Aucun ordre du capitaine ne peut être donné.;mesures/noms_de_pallas.json
+essai_moteur-0;Essai d'un moteur;1;refus;aviso;1;Le commandement est indisponible. Aucun ordre du capitaine ne peut être donné.;mesures/essai_moteur.json
+essai_moteur-0;Essai d'un moteur;2;refus;aviso;2;Le commandement est indisponible. Aucun ordre du capitaine ne peut être donné.;mesures/essai_moteur.json
+essai_moteur-0;Essai d'un moteur;3;refus;aviso;3;Le commandement est indisponible. Aucun ordre du capitaine ne peut être donné.;mesures/essai_moteur.json

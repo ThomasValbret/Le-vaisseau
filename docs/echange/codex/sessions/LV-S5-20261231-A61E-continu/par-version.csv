@@ -1,0 +1,44 @@
+﻿Version;Mission;À examiner;Arrivées rechargées;Décisions relues en vol;Autres
+fret-1;Entrepôt à vider;3;0;3;0
+courrier_scelle-0;Pli scellé;2;2;0;0
+passager-0;Passager sous garde;2;2;0;0
+passager-1;Témoin à faire sortir;3;0;3;0
+vaccins-0;Remèdes à livrer;2;2;0;0
+vaccins-1;Quarantaine;3;0;3;0
+sauvetage-0;Appel de détresse;2;2;0;0
+sauvetage-1;Habitat à la dérive;3;0;3;0
+temoin-0;Aller voir;3;0;3;0
+temoin-1;Boîte noire;2;2;0;0
+releves-0;Relevés scientifiques;3;0;3;0
+releves-1;Vol d'essai scientifique;2;2;0;0
+convoi-1;Garde d'un chantier orbital;3;0;3;0
+inspection-0;Inspection;3;0;3;0
+inspection-1;Contrôle en vol;2;2;0;0
+reparation-0;Dépannage en vol;2;2;0;0
+reparation-1;Régulateur d'air;3;0;3;0
+enquete-0;Enquête sur un faux;3;0;3;0
+evacuation-0;Évacuation;3;0;3;0
+mediation-0;Médiation;3;0;3;0
+mediation-1;Mutinerie à juger;2;1;1;0
+piraterie-0;Chasse aux pirates;2;2;0;0
+piraterie-1;Repaire de pirates;3;0;3;0
+blocus-0;Levée de blocus;3;0;3;0
+sommet-0;Sommet à bord;2;2;0;0
+sommet-1;Sommet sous dôme;3;0;3;0
+epave-0;Épave à récupérer;2;1;1;0
+epave-1;Habitat abandonné;3;0;3;0
+repris-0;Vaisseau volé à reprendre;3;3;0;0
+repris-1;Coque volée au chantier;4;0;4;0
+mine-0;Galerie effondrée;3;0;3;0
+mine-1;Équipage prisonnier;2;2;0;0
+otages-0;Prise d'otages;9;0;9;0
+otages-1;Vaisseau détourné;8;5;3;0
+pacification-0;Maintien de la paix;9;0;9;0
+pacification-1;Escorte de trêve;8;8;0;0
+ligne-0;Tenir une ligne;8;8;0;0
+ligne-1;Tenir un port;9;0;9;0
+assaut-0;Assaut d'une station;9;0;9;0
+assaut-1;Forteresse volante;8;8;0;0
+noms_de_pallas-0;Les voix de Pallas;3;0;0;3
+essai_moteur-0;Essai d'un moteur;3;0;3;0
+flotte_blanche-0;La flotte blanche;2;2;0;0
