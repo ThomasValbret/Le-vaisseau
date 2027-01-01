@@ -3,6 +3,7 @@ Les coefficients de risque et les courbes interpolées sont des modèles réduit
 """
 from math import exp
 from .histoire import tirage
+from . import identifiants as IDS, parcours_familiaux as PF
 from . import sante as SA, physiologie as PH, personnes as PE
 from . import genetique as GEN, endocrinologie as END, intendance as INT
 
@@ -82,7 +83,7 @@ def fertilite(c,n):
 def hormones(c,n,r):
     p=SA.corps(c,n)
     g=lire(c).get("grossesses",{}).get(n)
-    lait=any(e["parents"][0]==n and age(c,e)<1 and e.get("allaitement",False) for e in presents(c).values())
+    lait=any(PF.parent(c,e,0)==n and age(c,e)<1 and e.get("allaitement",False) for e in presents(c).values())
     return END.actualiser(c,n,r,p,c.age(adultes(c)[n]),g,lait)
 def fenetre(c,r):
     ovulation=r["cycle"]-14
@@ -114,6 +115,7 @@ def debut_grossesse(c,mere,pere):
     e["grossesses"][mere]={"foetus":foetus,"id":cle,"mere":mere,"pere":pere,"debut":c.jour,"terme":c.jour+terme,"implantation_j":6+_t(c,cle,"implantation")%5,
         "genome":foetus[0]["genome"],"croissance":1.,"dose_initiale":p.get("dose_cumulee_mgy",0.),
         "dose_foetale_mgy":0.,"demande_soin":False,"examen":None,"complication":None,"etat":"gestation"}
+    e["grossesses"][mere]["parents_ids"] = [IDS.personne(c, mere), IDS.personne(c, pere)]
     hormones(c,mere,r)
     return True
 def concevoir(c,mere,pere):
@@ -242,7 +244,7 @@ def naissance(c,g,minute=None):
     fin(c,g,"naissance" if noms else "perte_grossesse",minute)
     return noms[0] if noms else None
 def _naissance(c,g,x,minute):
-    from . import identifiants as IDS
+    from . import flotte
     e=etat(c);m=g["mere"];p=SA.corps(c,m);jour=minute//JOUR+1;j=jour-g["debut"]
     nom=c._nom_libre(x["id"])
     a=max(.4,min(4.5,3.3*x["croissance"]*borne((j-140)/126,.15,1.05)/(1+.16*(len(foetus_de(c,g))-1))))
@@ -262,6 +264,9 @@ def _naissance(c,g,x,minute):
     if j<245 or x["croissance"]<.65:
         SA.regler_oxygene(c,nom,max(250,round(850*x["croissance"]*min(1,j/245))),corps["minute"])
         corps["prematurite_j"]=max(0,245-j)
+    n["coque_naissance"] = flotte.assurer_coque(c)
+    if "parents_ids" in g:
+        n["parents_ids"] = list(g["parents_ids"])
     IDS.assurer_personne(c, n)
     e["enfants"][nom]=n
     c.noter(f"Naissance déclarée au bord : {nom}. Une personne supplémentaire est à charge.")
@@ -350,8 +355,9 @@ def prendre_temps(c,n,h):
     etat(c)["budget"][n]-=pris
     return pris
 def aidants(c,e):
-    proches=[n for n in e["parents"] if apte(c,n)]
-    if not proches:proches=[n for n in sorted(c.equipage) if apte(c,n) and _u(c,n,e["id"],"aidant",c.jour//30)<.25][:1]
+    proches=[n for n in PF.parents(c,e) if apte(c,n)]
+    if not proches:
+        proches = PF.relais(c, e, [n for n in sorted(c.equipage) if apte(c,n) and _u(c,n,e["id"],"aidant",c.jour//30)<.25])
     a=age(c,e);besoin=6. if a<1 else 4. if a<5 else 3. if a<18 else 1.
     heures=0.;actifs=[]
     for n in proches:
@@ -361,7 +367,7 @@ def aidants(c,e):
 def nourrir(c,n,e,a):
     from . import objets_bord as OB
     if a<1:
-        mere=e["parents"][0];p=SA.corps(c,mere)
+        mere=PF.parent(c,e,0);p=SA.corps(c,mere) if mere else None
         disponible=mere in e["aidants"] and p and p["nutrition"]>=650 and p.get("soif",0)<1.5
         if disponible and _u(c,e["id"],"allaitement")<.75:
             e["allaitement"]=True
@@ -459,6 +465,11 @@ def engager(c,nom):
         "grade":C.MATELOT,"confiance":500,"naissance":e["naissance"],"epargne":0,
         "type_reproductif":"ovocytaire" if e["genre"]=="femme" else "spermatique"}, dependant=True)
     c.equipage[nom]["genre"]=e["genre"]
+    from . import flotte, horloge
+    etat(c)["historique"].append({
+        "reference": "familles:engagement:" + e["id"], "type": "engagement",
+        "date": horloge.instant_du_pas(c), "jour": c.jour, "coque": flotte.assurer_coque(c),
+        "participants": {"recrue": e["personne_id"]}, "specialite": specialite})
     e.update(a_bord=False,engage=True,candidature=None)
     p["hors_bord"]=False;p["maturation"]={}
     profil(c,nom)
@@ -486,7 +497,7 @@ def tirer_zygotie(proba,u,mixte):
 def creer_foetus(c,cle,mere,pere,r,s):
     from copy import deepcopy
     am,ap=c.age(adultes(c)[mere]),c.age(adultes(c)[pere])
-    parite=sum(e["parents"][0]==mere for e in enfants(c).values())
+    parite=sum(PF.parent(c,e,0)==mere for e in enfants(c).values())
     proba=probabilites_multiples(am,r["genome"],parite)
     zy=tirer_zygotie(proba,_u(c,cle,"multiple"),_u(c,cle,"triple_mixte"))
     n=len(zy)
