@@ -47,17 +47,24 @@ class Identite(unittest.TestCase):
         self.assertNotIn(self.n["nom"], self.c.vie["alarme_salve"])
         self.assertIn(ID.IGNORE, self.c.vie["alarme_salve"])
 
-    def test_vu_et_reconnu_on_devine_une_raison_publique_seulement(self):
+    def test_vu_et_reconnu_le_mobile_reste_prive(self):
         t = self.salve(True)
         ID.apprendre(self.c, self.n)
-        self.assertEqual(ID.tireur(self.c, t), (self.n["nom"], "Mars nous tient pour ennemis"))
+        self.assertEqual(ID.tireur(self.c, t), (self.n["nom"], None))
         t["sorte"] = "proie"
         self.assertEqual(ID.tireur(self.c, t), (self.n["nom"], None))
 
-    def test_un_ami_nous_dit_qui_sont_les_siens(self):
+    def test_un_ami_doit_transmettre_l_identite_de_chaque_coque(self):
         self.assertFalse(ID.connu(self.c, self.n))
         self.c.contacts[self.q["proprio"]] = ID.AMI
+        self.assertFalse(ID.connu(self.c, self.n))
+        ID.apprendre(self.c, self.n, canal="radio", fondement="identification déclarée", source="autorité du port")
         self.assertTrue(ID.connu(self.c, self.n))
+        t = self.salve(True)
+        ancien = ID.tireur(self.c, t)
+        self.n["nom"] = t["nom"] = "Nouveau nom jamais annoncé"
+        self.assertEqual(ID.tireur(self.c, t), ancien)
+        self.assertEqual(ID.nom(self.c, self.n), ancien[0])
 
     def test_la_carte_ne_nomme_pas_un_echo(self):
         with patch.object(CA, "portee", lambda c: 50.0):
@@ -79,7 +86,7 @@ class Identite(unittest.TestCase):
         with patch.object(ID.G, "reconnaitre", lambda part, savoir: 1.0), patch.object(AP, "nos_zones", lambda c: {"passive": 50.0, "active": 0.0}):
             AP._etudier(self.c)
         texte = next(t for _, t in self.c.journal if "qui nous a tiré dessus" in t)
-        for mot in (ID.echo(self.n["id"]), self.n["nom"], "Mars nous tient pour ennemis"):
+        for mot in (ID.echo(self.n["id"]), self.n["nom"], "Nous ne savons pas pourquoi"):
             self.assertIn(mot, texte)
 
     def test_un_fichier_de_signatures_fait_reconnaitre_plus_vite(self):

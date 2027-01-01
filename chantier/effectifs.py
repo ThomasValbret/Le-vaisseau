@@ -345,10 +345,10 @@ def signer(c, id_):
     c.credits -= p["credits"]
     etat(c)["rendezvous"].remove(r)
     recrues = c.recrues
-    c.embaucher(r["nom"], r["fiche"])
+    nom = c.embaucher(r["nom"], r["fiche"])
     c.recrues = recrues  # un rendez-vous ne prend la place d'aucun autre candidat
-    c.noter(f"{r['nom']} signe et monte à bord ({c.lieu}).")
-    return r["nom"]
+    c.noter(f"{nom} signe et monte à bord ({c.lieu}).")
+    return nom
 
 
 def _oublis(c):

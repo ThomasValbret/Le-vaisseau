@@ -3,6 +3,7 @@
 import json
 import math
 import unittest
+from copy import deepcopy
 from unittest.mock import patch
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -345,13 +346,12 @@ class Liaison(unittest.TestCase):
         self.assertAlmostEqual(c.bord3d.stock("composants"), float(OB.nombre(c, "composants")))
 
     def test_le_client_3d_joue_le_combat_de_la_carriere(self):
-        p = PartieHybride.nouvelle("trace")
-        p.c.choisie = p.c.mission_suivante()
-        p.partir()
-        p.engager_combat("chasseur")
+        p = PartieHybride.nouvelle("parole")
+        p.agir({"type": "partie", "faire": "scenario", "scenario": "escorte"})
+        p.avancer(60)
         self.assertIsNotNone(p.combat)
-        self.assertTrue(p.combat.pause)
-        p.combat.rendre()
+        self.assertIs(p.combat, p.c.activite_spatiale["calcul"])
+        p.agir({"type": "bataille", "action": "rendre"})
         lignes = p.terminer_combat()
         self.assertTrue(lignes)
         self.assertIsNone(p.combat)
@@ -394,7 +394,7 @@ class Liaison(unittest.TestCase):
         self.assertNotIn(voisin, a.voisins(depart))
 
     def test_le_combat_3d_reprend_la_soute_de_la_carriere(self):
-        p = PartieHybride.nouvelle("trace")
+        p = PartieHybride(Carriere("trace"))  # calcul isolé pour mesurer les stocks
         p.c.choisie = p.c.mission_suivante()
         p.partir()
         p.engager_combat("chasseur")
@@ -645,10 +645,12 @@ class Liaison(unittest.TestCase):
     def test_hqa_15_exporter_n_ouvre_pas_le_bord(self):
         c = Carriere("jour")
         self.assertIsNone(getattr(c, "bord3d", None))
+        avant = deepcopy(c.vie)
         sauve = c.exporter()
         self.assertIsNone(getattr(c, "bord3d", None))
         self.assertNotIn("bord3d", sauve)
-        self.assertNotIn("solaire", c.vie)
+        self.assertEqual(c.vie, avant)
+        self.assertEqual(sauve["vie"]["solaire"], avant["solaire"])
 
     def test_hqa_16_un_pas_refuse_ne_decale_pas_les_quarts(self):
         c = Carriere()
@@ -930,7 +932,7 @@ class Pesanteur(unittest.TestCase):
         self.assertTrue(c.bord3d.chemin(gens[0].case, gens[1].case, bottes=False))
 
     def test_une_soute_vide_ne_se_remplit_pas(self):
-        p = PartieHybride.nouvelle("trace")
+        p = PartieHybride(Carriere("trace"))
         p.c.choisie = p.c.mission_suivante()
         p.partir()
         p.c.vie["munitions"] = {"missiles": 0, "antimissiles": 0, "soute": {}, "leurres": 0}
@@ -1017,7 +1019,7 @@ class Pesanteur(unittest.TestCase):
 
     def test_le_combat_lit_les_competences_detaillees(self):
         from chantier.personnes import au_combat, de
-        p = PartieHybride.nouvelle("trace")
+        p = PartieHybride(Carriere("trace"))
         p.c.choisie = p.c.mission_suivante()
         p.partir()
         p.engager_combat("chasseur")
@@ -1097,9 +1099,12 @@ class Pesanteur(unittest.TestCase):
 
     def test_une_commande_de_carriere_passe_par_la_vue(self):
         p = PartieHybride.nouvelle("trace")
+        CAM.recevoir_notice(p.c, "Rapport transmis au capitaine", "Maud", "de vive voix")
+        p.c.noter("Événement interne au solveur")
         texte = p.commande("journal")
-        self.assertTrue(texte)
-        self.assertIn("Terre", p.commande("etat"))
+        self.assertIn("Rapport transmis au capitaine", texte)
+        self.assertNotIn("Événement interne au solveur", texte)
+        self.assertIn("Aucun compte rendu reçu", p.commande("etat"))
 
     def test_une_reparation_ne_change_pas_la_geometrie(self):
         c = self._bord()
@@ -1284,6 +1289,8 @@ class Pesanteur(unittest.TestCase):
         self.assertGreaterEqual(minutes, 1)
         self.assertEqual(p.c.vie["sante"]["gens"][p.c.capitaine["nom"]]["minute"], minute + minutes)
         self.assertEqual(p.c.vie["quarts"]["minute"], (quart + minutes) % 1440)
+        corps = p.c.vie["sante"]["gens"][p.c.capitaine["nom"]]
+        self.assertEqual(corps["sommeil"]["dernier"], minute + minutes)
         p.combat.fin = p.combat.fin or "croisement"
         appliquer(p.c, p.combat)
         self.assertEqual(p.c.vie["sante"]["gens"][p.c.capitaine["nom"]]["minute"], minute + minutes)
