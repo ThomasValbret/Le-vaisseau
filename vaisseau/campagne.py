@@ -22,7 +22,7 @@ from chantier import quarts as Q
 from chantier.histoire import tirage
 from chantier.impacts import FORCE_IMPACT, frapper_coque
 from chantier.traumatismes import a_bord as _a_bord, appliquer as _soigner, _atteinte
-from chantier.vaisseau import contact
+from chantier.vaisseau import Interdit, contact
 from chantier.interface import executer
 
 try:
@@ -34,7 +34,6 @@ from societe import arsenal as SA
 from societe import catalogue as O
 from societe import habitats as HAB
 
-from chantier.vaisseau import Interdit
 from .abordage import BUTS, Abordage, jouer_abordage
 from .assaut import mener
 from .batiments import gabarit, inconnu
