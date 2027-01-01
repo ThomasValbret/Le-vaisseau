@@ -2,12 +2,30 @@
 import unittest
 from unittest.mock import patch
 from chantier import branle_bas as BR, operateurs as OP, sante as SA, horloge as H, acceleration as AC
+from chantier.spatial3d import G, norme
 from vaisseau.jeu import Jeu
 from vaisseau import campagne
 from vaisseau.registre_bord import RegistreBord
 
 
 class RegistreCombat(unittest.TestCase):
+    def test_la_manoeuvre_confie_la_poussee_autorisee_au_vol_du_bord(self):
+        j = Jeu(graine="parole")
+        c = j.c
+        j._lancer(lambda lire, ecrire: campagne.rencontrer(c, "chasseur", lire, ecrire))
+        combat = j.b
+        for g in range(1, 13):
+            combat.pesee.valider(g)
+        demande = 14 * G
+        self.assertGreater(combat.pesee.permise, demande)
+
+        combat._mouvement_bord((demande / 1000, 0))
+
+        self.assertIs(combat.sim, c.bord3d)
+        self.assertAlmostEqual(norme(combat.sim.cible_acc), demande)
+        self.assertGreater(combat.acc_nous, 0)
+        self.assertLess(combat.acc_nous * 1000, demande)
+
     def test_pas_de_partie_ni_de_points_de_vie_tactiques(self):
         j = Jeu(graine="parole")
         c = j.c

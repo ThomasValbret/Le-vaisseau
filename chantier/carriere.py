@@ -131,6 +131,7 @@ class Carriere:
         self.journal = []
         B3.placer_solaire(self)
         PE.toutes(self)                    # chacun est quelqu'un dès le premier jour
+        PAS.preparer(self)
         PS.equiper(self)
 
     # --- Lecture ----------------------------------------------------------------
@@ -941,6 +942,7 @@ class Carriere:
             fiche["personne_id"] = IDS.assurer_personne(self, enfant)
         IDS.assurer_personne(self, fiche)
         self.equipage[nom] = PE.de(self, nom, D.entree(fiche, self.jour))
+        PAS.attribuer(self, nom)
         self.recrues += 1
         P.recrue(self, fiche["specialite"])
         from . import sante as SA, physiologie as PH
@@ -1553,10 +1555,19 @@ class Carriere:
         choix, obstacle = options[numero - 1]
         if obstacle:
             raise Interdit(f"Impossible : {obstacle}.")
+        e = choix["effets"]
+        if e.get("apaiser") == "quarts":
+            # La confiance entre dans la proposition. Émettre avant tout effet
+            # du choix, et le laisser intact si un destinataire ne peut recevoir.
+            from . import quarts as Q
+            Q.accepter(self)
+            # L'apaisement est déjà effectué. Ne pas modifier le choix enregistré.
+            e = e.copy()
+            del e["apaiser"]
         from . import temoignages as TEM
         TEM.relever_faits_monde(self)
         self.decouvrir(*self.etape().get("decouvre", ()))
-        e, resultat = choix["effets"], [choix["suite"]] if choix["suite"] else []
+        resultat = [choix["suite"]] if choix["suite"] else []
         if "detour" in e:
             (self.vie.get("solaire") or {}).pop("passe", None)
             resultat.append(DT.inscrire(self, self.devis(choix), e["detour"][1]))
@@ -1806,6 +1817,7 @@ class Carriere:
         p.bord = S.importer(d["graine"], d["savoir"])
         AME.reprendre(p)
         SO.brancher(p.societe, p.bord.monde)
+        PAS.preparer(p)
         if d.get("bord3d"):
             B3.ouvrir(p, d["bord3d"])
         elif "quarts" in p.vie:

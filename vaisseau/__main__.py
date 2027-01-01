@@ -1,5 +1,10 @@
 import argparse
+import os
 import secrets
+import shutil
+import subprocess
+from functools import partial
+from urllib.parse import urlsplit
 
 from .abordage import BUTS, Abordage, jouer_abordage
 from .assaut import mener
@@ -11,10 +16,10 @@ from .sauvegarde import SauvegardeIllisible, armer, equiper, lire_plan, ouvrir
 
 def arguments():
     a = argparse.ArgumentParser(prog="python3 -m vaisseau", description="Le vaisseau : la carrière, et des exercices hors carrière.")
-    a.add_argument("--clients", action="store_true", help="liste les trois clients réellement raccordés à la carrière")
-    a.add_argument("--client", choices=("web", "qt2d", "qt3d"), help="client de la même carrière ; pas une autre branche ni un banc")
+    a.add_argument("--clients", action="store_true", help="liste les clients de carrière")
+    a.add_argument("--client", choices=("web", "bureau", "qt2d", "qt3d"), help="client de carrière ; bureau ouvre la page Web dans Chromium ou Chrome")
     a.add_argument("--partie", metavar="FICHIER", help="sauvegarde de carrière pour --client")
-    a.add_argument("--graine", help="rejoue une situation précise. Sans elle : parole pour la carrière (--jouer, --desktop, ou aucune option), tirée au sort pour les exercices")
+    a.add_argument("--graine", help="graine proposée pour générer le monde. Par défaut, parole pour la carrière et tirage au sort pour les exercices")
     a.add_argument("--jouer", nargs="?", const="", metavar="FICHIER", help="joue la carrière dans la page, avec pause active ; FICHIER : la partie à reprendre, ou à créer")
     a.add_argument("--desktop", nargs="?", const="", metavar="FICHIER", help="ouvre la vue 3D de la même carrière ; Qt est requis")
     a.add_argument("--combat", action="store_true", help="exercice de combat hors carrière, dans le terminal")
@@ -31,18 +36,39 @@ def arguments():
                    help="banc hors carrière : montre un vaisseau sauvegardé ; sans fichier, La Parole")
     a.add_argument("--port", type=int, default=0, help="port de la page graphique")
     a.add_argument("--sans-navigateur", action="store_true", help="n'ouvre pas le navigateur")
+    a.add_argument("--fenetre", metavar="ADRESSE", help="ouvre la page d'un serveur local déjà lancé dans une fenêtre Chromium")
     return a
+
+
+def navigateur_bureau(a):
+    prefere = os.environ.get("VAISSEAU_CHROMIUM")
+    noms = (prefere,) if prefere else ("chromium", "chromium-browser", "google-chrome", "chrome.exe", "chrome")
+    navigateur = next((chemin for nom in noms if (chemin := shutil.which(nom))), None)
+    if navigateur is None:
+        a.error("Chromium ou Chrome est requis pour la fenêtre bureau. Indiquez son exécutable avec VAISSEAU_CHROMIUM, ou utilisez le client Web.")
+    return navigateur
+
+
+def ouvrir_fenetre(navigateur, adresse):
+    return subprocess.Popen([navigateur, f"--app={adresse}"])
 
 
 def main():
     a = arguments()
     o = a.parse_args()
+    if o.fenetre:
+        adresse = urlsplit(o.fenetre)
+        if (adresse.scheme != "http" or adresse.hostname not in ("127.0.0.1", "localhost")
+                or adresse.username or adresse.password or adresse.path not in ("", "/")
+                or adresse.query or adresse.fragment):
+            a.error("--fenetre attend l'adresse locale affichée par le serveur de carrière.")
+        return ouvrir_fenetre(navigateur_bureau(a), adresse.geturl()).wait()
     if o.clients:
         from .clients import catalogue
         print(catalogue())
         return
     if o.partie and not o.client:
-        a.error("--partie s'utilise avec --client web, qt2d ou qt3d.")
+        a.error("--partie s'utilise avec --client web, bureau, qt2d ou qt3d.")
     if o.client:
         if o.combat or o.abordage or o.assaut or o.plan is not None or o.desktop is not None or o.jouer is not None or o.vaisseau:
             a.error("Choisissez un client de carrière OU un ancien raccourci/exercice, pas les deux.")
@@ -63,11 +89,14 @@ def main():
     if o.jouer is not None:
         from .jeu import Jeu
         from .serveur import lancer
+        ouvrir_interface = not o.sans_navigateur
+        if o.client == "bureau" and ouvrir_interface:
+            ouvrir_interface = partial(ouvrir_fenetre, navigateur_bureau(a))
         try:
-            jeu = Jeu(o.jouer or None, o.graine or "parole", accueil=not o.jouer)
+            jeu = Jeu(o.jouer or None, o.graine or "parole", accueil=not o.jouer, choisir_monde=True)
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as erreur:
             a.error(f"{o.jouer} n'est pas une partie que l'on puisse reprendre. {erreur}")
-        return lancer(None, o.port, not o.sans_navigateur, jeu=jeu)
+        return lancer(None, o.port, ouvrir_interface, jeu=jeu)
     bord = None
     if o.vaisseau:
         try:
@@ -105,7 +134,7 @@ def main():
     else:
         from .jeu import Jeu
         from .serveur import lancer
-        jeu = Jeu(None, o.graine or "parole", accueil=True)
+        jeu = Jeu(None, o.graine or "parole", accueil=True, choisir_monde=True)
         return lancer(None, o.port, not o.sans_navigateur, jeu=jeu)
 
 

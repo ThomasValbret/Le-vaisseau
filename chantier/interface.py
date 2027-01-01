@@ -704,7 +704,7 @@ def journal_recus(c, *, limite=None, page=None):
     return [_texte_recu(r) for r in (recus if limite is None else recus[-limite:])]
 
 
-def executer(c, ligne):
+def executer(c, ligne, *, propager_refus_choix=False):
     """Exécute une commande ; renvoie (carrière, texte, continuer)."""
     mots = ligne.split()
     if not mots:
@@ -1082,6 +1082,9 @@ def executer(c, ligne):
             return c, apres(c, len(c.journal)), True
         return c, "Commande inconnue. Tapez aide.", True
     except Interdit as e:
+        # Le contrôleur distingue un refus de décision d'un dialogue reçu.
+        if propager_refus_choix and cmd.isdigit():
+            raise
         return c, str(e), True
     except (OSError, ValueError, KeyError, TypeError) as e:
         return c, f"Fichier illisible : {e}", True

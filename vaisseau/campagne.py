@@ -612,7 +612,7 @@ def reprendre_assaut(c, choix, negociation, lire, ecrire):
     return c
 
 
-def tour(c, ligne, lire=input, ecrire=print):
+def tour(c, ligne, lire=input, ecrire=print, *, propager_refus_choix=False):
     """Une commande de la carrière, avec le combat que provoque un départ ou un choix de mission."""
     if ligne.split()[:1] == ["manoeuvres"]:
         if len(ligne.split()) > 1:
@@ -653,7 +653,7 @@ def tour(c, ligne, lire=input, ecrire=print):
         if not _livrer(c, combat, lire, ecrire, {"type": "objectif", "ligne": ligne, "mission": m["id"], "etape": c.mission["etape"], "choix": next(i for i, x in enumerate(c.etape()["choix"]) if x is choix), "texte": choix["texte"]}):
             return c, True
         conclure(choix, combat, m["niveau"])
-    c, texte, continuer = executer(c, ligne)
+    c, texte, continuer = executer(c, ligne, propager_refus_choix=propager_refus_choix)
     if "quarts" not in c.vie and (la := c.vie.pop("rencontre", None)):     # au jour le jour, c'est jeu.py qui l'annonce
         rencontrer(c, la, lire, ecrire)
     ecrire(texte)

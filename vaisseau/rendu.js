@@ -10,6 +10,7 @@ const carre = (g, x, y, l, h, c) => { g.fillStyle = c; g.fillRect(x, y, l, h); }
 
 /* mur : dessus, reflet, face ; sol : voile posé sur la couleur de la salle */
 const MATERIAUX = {
+  magnetique: {nom: "Alliage magnétique", mur: ["#3e7275", "#89cfbf", "#1a424c"], sol: "#42b5a955"},
   acier: {nom: "Acier", mur: ["#8d8796", "#a9a3b1", "#4b4654"], sol: null},
   aluminium: {nom: "Aluminium", mur: ["#c3cad0", "#e4e9ec", "#77808a"], sol: "#ffffff26"},
   regolithe: {nom: "Régolithe fritté", mur: ["#b08a66", "#cba883", "#6b4e38"], sol: "#c98f5a40"},
@@ -88,7 +89,7 @@ class Rendu {
     const vus = new Set();
     for (const t of this.tuiles) {
       if (t.couche !== "equipement" || vus.has(t)) continue;
-      const meme = (x, y) => { const o = this.e(x, y); return o && o.type === t.type && !vus.has(o); }; let w = 1, h = 1;
+      const meme = (x, y) => { const o = this.e(x, y); return o && o.type === t.type && o.materiau === t.materiau && !vus.has(o); }; let w = 1, h = 1;
       if (t.type === "reacteur" || t.type === "reacteur_fission") { while (meme(t.x + w, t.y)) w++; const ligne = y => { for (let i = 0; i < w; i++) if (!meme(t.x + i, y)) return false; return true; }; while (ligne(t.y + h)) h++; if (w < 2 || h < 2) w = h = 1; }
       else if ((t.type === "couchette" || t.type === "medical") && meme(t.x, t.y + 1)) h = 2;
       for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) { const o = this.e(t.x + i, t.y + j); vus.add(o); o.tete = t; }
@@ -155,7 +156,7 @@ class Rendu {
   _ciel() {
     const image = document.createElement("canvas"), W = image.width = this.toile.width, H = image.height = this.toile.height, g = image.getContext("2d"), u = 18 * this.dpr;
     if (this.style === "tuiles") { carre(g, 0, 0, W, H, "#000"); g.font = `${u}px monospace`; g.fillStyle = "#77727f"; for (let i = 0; i < W * H / (u * u * 12); i++) g.fillText(bruit(i, 2) > .7 ? "*" : "·", bruit(i, 3) * W, bruit(i, 4) * H); }
-    else { const c = g.createLinearGradient(0, 0, W, H); c.addColorStop(0, "#17131f"); c.addColorStop(1, "#0c0b12"); g.fillStyle = c; g.fillRect(0, 0, W, H);
+    else { const c = g.createRadialGradient(W*.5, H*.48, 0, W*.5, H*.48, Math.max(W,H)*.65); c.addColorStop(0, "#24404a"); c.addColorStop(1, "#060e14"); g.fillStyle = c; g.fillRect(0, 0, W, H);
       for (let i = 0; i < 180; i++) disque(g, bruit(i, 1) * W, bruit(i, 2) * H, (.03 + bruit(i, 3) * .06) * u, `rgba(255,240,225,${.25 + bruit(i, 4) * .6})`); }
     return {image, style: this.style};
   }
@@ -170,12 +171,32 @@ class Rendu {
     return m;
   }
   *_cases([a, b, c, d]) { for (let y = b; y < d; y++) for (let x = a; x < c; x++) { const s = this.s(x, y), e = this.e(x, y); if (s || e) yield [x, y, s, e]; } }
+  _contour(x, y, t) {
+    const chemin = new Path2D();
+    const points = carene.contours((a,b) => this.s(x+a, y+b))(0);
+    points.forEach(([a,b],i) => chemin[i ? "lineTo" : "moveTo"]((x+.5+a)*t, (y+.5+b)*t));
+    chemin.closePath();
+    return chemin;
+  }
   _coque(g, zone, t) {
     const bord = [...this._cases(zone)].filter(([x, y, s]) => s && (!this.s(x - 1, y) || !this.s(x + 1, y) || !this.s(x, y - 1) || !this.s(x, y + 1)));
-    for (const [d, c] of [[.62, "#2f2b37"], [.5, "#86808f"], [.34, "#57515f"]]) for (const [x, y] of bord) rond(g, (x - d) * t, (y - d) * t, (1 + 2 * d) * t, (1 + 2 * d) * t, d * t, c);
+    if (typeof carene !== "undefined") {
+      const chemin = new Path2D();
+      for (const [x,y] of bord) chemin.addPath(this._contour(x,y,t));
+      g.save();
+      g.lineJoin = "round";
+      for (const [d,c] of [[.54,"#071216"],[.43,"#697a7a"],[.37,"#1d3039"],[.17,"#b7a16e"],[.11,"#192125"]]) {
+        g.lineWidth = t*d;
+        g.strokeStyle = c;
+        g.stroke(chemin);
+      }
+      g.restore();
+      return;
+    }
+    for (const [d, c] of [[.61, "#071216"], [.52, "#5e7a7c"], [.46, "#182c33"], [.24, "#a17f54"], [.18, "#24363a"]]) for (const [x, y] of bord) rond(g, (x - d) * t, (y - d) * t, (1 + 2 * d) * t, (1 + 2 * d) * t, d * t, c);
   }
   _sol(p, s) { return s.type === "chassis" ? "#2b2833" : p ? SOLS[p.modules[0]] || "#5a5562" : "#5a5562"; }
-  _materiau(s) { return MATERIAUX[s.materiau] || MATERIAUX.acier; }
+  _materiau(s) { return MATERIAUX[s.materiau] || {mur:["#63757a","#afc3c6","#36454b"], sol:null}; }
 
   _loin(g, zone, t) {
     this._coque(g, zone, t);
@@ -238,26 +259,64 @@ class Rendu {
     for (const [x, y, s] of cases) { if (!s || !SOL.has(s.type)) continue; const X = x * t, Y = y * t, p = this.piece(x, y), m = this._materiau(s);
       carre(g, X, Y, t, t, this._sol(p, s)); if (s.type === "chassis") { for (let i = 0; i < 3; i++) { carre(g, X, Y + t * (.1 + i * .33), t, t * .08, m.mur[2]); carre(g, X + t * (.1 + i * .33), Y, t * .08, t, m.mur[2]); } continue; }
       if (m.sol) carre(g, X, Y, t, t, m.sol);
+      if (typeof carene !== "undefined") carre(g, X, Y, t, t, carene.finition(s).fond+"36");
       if (p?.modules[0] === "quartiers" && s.materiau !== "regolithe") { carre(g, X, Y + t * .47, t, t * .05, "#00000020"); carre(g, X + (y & 1 ? .3 : .75) * t, Y, t * .05, t * .5, "#00000020"); }
       else if (s.materiau === "regolithe") for (let i = 0; i < 4; i++) disque(g, X + bruit(x, y, i + 20) * t, Y + bruit(x, y, i + 30) * t, t * (.03 + bruit(x, y, i) * .05), i & 1 ? "#00000026" : "#ffe6c52b");
       else if (s.materiau === "composite") { g.strokeStyle = "#ffffff12"; g.lineWidth = t * .05; g.beginPath(); for (let i = 0; i < 4; i++) { g.moveTo(X + i * t / 4, Y + t); g.lineTo(X + (i + 1) * t / 4, Y); } g.stroke(); }
       else { carre(g, X, Y, t, t * .05, "#ffffff12"); carre(g, X, Y, t * .05, t, "#ffffff12"); carre(g, X, Y + t * .95, t, t * .05, "#00000024"); }
       if (bruit(x, y, 4) > .8) carre(g, X, Y, t, t, "#0000000f");
+      if (typeof illustrations !== "undefined" && s.materiau !== "regolithe") {
+        illustrations.plaque(g, illustrations.motif(s), X, Y, t, t, .36);
+      }
       if (s.trappe) this._trappe(g, X, Y, t); }
     // Parois : dessus clair, face sombre, ombre portée sur le sol
     for (const [x, y, s] of cases) { if (!s || SOL.has(s.type)) continue; const X = x * t, Y = y * t, [haut, reflet, face] = this._materiau(s).mur, passe = s.type === "porte" || s.type === "sas";
       if (s.type === "echelle") { this._echelle(g, X, Y, t); continue; }
       if (passe) { const v = this.mur(x, y - 1) && this.mur(x, y + 1), c = s.type === "sas" ? "#f0c75e" : "#e0a25a"; carre(g, X, Y, t, t, "#37323d"); if (v) { carre(g, X, Y, t, t * .14, c); carre(g, X, Y + t * .86, t, t * .14, c); carre(g, X + t * .46, Y + t * .14, t * .08, t * .72, "#1f1b25"); } else { carre(g, X, Y, t * .14, t, c); carre(g, X + t * .86, Y, t * .14, t, c); if (s.type === "sas") carre(g, X + t * .14, Y + t * .46, t * .72, t * .08, "#1f1b25"); }
         if (s.type === "sas") { g.fillStyle = "#f0c75e"; for (let i = 0; i < 3; i++) g.fillRect(X + t * (.2 + i * .23), Y + t * .2, t * .12, t * .12); } continue; }
+      if (typeof carene !== "undefined" && s.type === "coque") {
+        const f = carene.finition(s);
+        const vertical = !this.s(x-1,y) || !this.s(x+1,y);
+        const contour = this._contour(x, y, t);
+        g.save();
+        g.clip(contour);
+        g.translate(X, Y);
+        g.scale(t, t);
+        if (vertical) { g.translate(1,0); g.rotate(Math.PI/2); }
+        carre(g, 0, 0, 1, 1, f.fond);
+        illustrations.panneau(g, [((vertical ? y : x)%6)/6, 0, 1/6, 1, f.bande, f.voile]);
+        carre(g, 0, .89, 1, .11, "#18263580");
+        carre(g, 0, 0, 1, .05, "#ffffff55");
+        g.restore();
+        continue;
+      }
       carre(g, X, Y, t, t, haut); if (!this.mur(x, y - 1)) carre(g, X, Y, t, t * .12, reflet);
       if (s.materiau === "composite") { g.strokeStyle = "#ffffff1c"; g.lineWidth = t * .06; g.beginPath(); for (let i = 0; i < 3; i++) { g.moveTo(X + i * t / 3, Y + t * .5); g.lineTo(X + (i + 1) * t / 3, Y + t * .12); } g.stroke(); }
       if (s.materiau === "regolithe") for (let i = 0; i < 3; i++) disque(g, X + bruit(x, y, i) * t, Y + (.15 + bruit(x, y, i + 5) * .3) * t, t * .06, "#7c5a3f66");
+      if (typeof illustrations !== "undefined" && s.materiau !== "regolithe") {
+        illustrations.plaque(g, illustrations.motif(s), X, Y, t, t, .42);
+      }
       if (s.materiau === "titane" || s.materiau === "aluminium") disque(g, X + t * .5, Y + t * .3, t * .05, face);
       if (this.s(x, y + 1) && !this.mur(x, y + 1)) { carre(g, X, Y + t * .5, t, t * .5, face); carre(g, X, Y + t, t, t * .28, "#0000003d"); }
       if (this.s(x + 1, y) && !this.mur(x + 1, y)) carre(g, X + t, Y, t * .16, t, "#00000030"); }
     // Équipements ; un grand bloc peut commencer dans un autre morceau
     const faits = new Set();
     for (const [, , , e] of cases) if (e && !faits.has(e.tete)) { faits.add(e.tete); this._meuble(g, e.tete, t); }
+    // Les dessus des meubles sont attachés à leur emprise, avant les dégâts et le voile.
+    if (typeof illustrations !== "undefined") for (const e of faits) {
+      const i = illustrations.motif(e);
+      const [w,h] = e.bloc;
+      if (i != null && (i !== 13 || e.type === "console") && (i !== 10 || e.type in FLAMMES && this.plan.axe?.[2])) {
+        illustrations.plaque(g, i, (e.x+.045)*t, (e.y+.045)*t, (w-.09)*t, (h-.09)*t, .74);
+      }
+      const f = carene.finition(e);
+      if (e.materiau && this.s(e.x,e.y)) {
+        const X = (e.x+.06)*t, Y = (e.y+.06)*t;
+        carre(g, X,Y, (w-.12)*t, (h-.12)*t, f.fond+"2b");
+        carre(g, X,Y, (w-.12)*t, .055*t, f.trait);
+      }
+      carene.marquer(g, this.plan, e, e.x*t, e.y*t, w*t, h*t);
+    }
     // Dégâts
     for (const [x, y, s, e] of cases) { const etat = ((e || s).etat ?? 1000); if (etat >= ABIME) continue; const a = (x + .5) * t, b = (y + .5) * t, grave = etat < HORS_USAGE;
       if (grave) { g.fillStyle = "#1a0f0c99"; g.beginPath(); g.ellipse(a, b, t * .46, t * .34, bruit(x, y) * 3, 0, 7); g.fill(); }
@@ -278,7 +337,9 @@ class Rendu {
     const socle = (c, r = .06) => { rond(g, X + t * .06, Y + t * .12, t * .92, t * .88, t * r, O); rond(g, X + t * .06, Y + t * .04, t * .88, t * .88, t * r, c); };
     const ecran = (ex, ey, l, ht, c = "#79d0d6") => { rond(g, X + t * ex, Y + t * ey, t * l, t * ht, t * .05, c); carre(g, X + t * (ex + .06), Y + t * (ey + .07), t * l * (.3 + bruit(x, y) * .4), t * .05, "#e8fbf8"); };
     // Sens vers l'extérieur, pour ce qui est posé contre la coque
-    const [dx, dy] = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([i, j]) => this.s(x - i, y - j)) || [1, 0];
+    const meme = j => j.case[0] === x && j.case[1] === y && (j.case[2] || 0) === (e.z || 0);
+    const jet = this.plan.tuyeres?.find(meme)?.sens || this.plan.retrofusees?.find(meme)?.dir;
+    const [dx, dy] = jet || [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([i, j]) => this.s(x - i, y - j)) || [1, 0];
     const oriente = f => { g.save(); g.translate(a, b); g.rotate(Math.atan2(dy, dx)); f(); g.restore(); };
     switch (type in FLAMMES ? "moteur" : type) {
       case "console": rond(g, X + t * .02, Y + t * .22, t * .98, t * .74, t * .1, O); rond(g, X + t * .03, Y + t * .1, t * .94, t * .74, t * .1, "#37404d"); ecran(.12, .17, .76, .36); disque(g, X + t * .3, Y + t * .69, t * .06, "#ff7d5c"); disque(g, X + t * .5, Y + t * .69, t * .06, "#f0c75e"); break;
@@ -322,7 +383,23 @@ class Rendu {
       case "siege": disque(g, a, b + t * .1, t * .38, O); rond(g, a - t * .3, b - t * .3, t * .6, t * .6, t * .16, "#4a3d55"); rond(g, a - t * .22, b - t * .16, t * .44, t * .4, t * .12, "#8f74a3"); break;
       case "radiateur": oriente(() => { carre(g, -t * .62, -t * .1, t * .3, t * .2, "#4b4654"); rond(g, -t * .36, -t * .46, t * .84, t * .92, t * .05, metal[2]); for (let i = 0; i < 5; i++) carre(g, -t * .32, t * (-.42 + i * .175), t * .76, t * .11, i & 1 ? metal[0] : metal[1]); carre(g, -t * .06, -t * .46, t * .07, t * .92, "#c84a2c99"); }); break;
       case "capteur": oriente(() => { carre(g, -t * .62, -t * .06, t * .62, t * .12, "#6d6875"); disque(g, 0, 0, t * .36, metal[2]); disque(g, 0, 0, t * .29, "#d9e6ee"); disque(g, 0, 0, t * .1, "#4f8fd0"); }); break;
-      case "moteur": case "moteur_plasma": { const c = FLAMMES[type]; if (this.plan.axe?.[2]) { disque(g, a + t * .04, b + t * .08, t * .46, O); disque(g, a, b, t * .45, metal[2]); disque(g, a, b, t * .36, "#1b1e26"); const f = g.createRadialGradient(a, b, 0, a, b, t * .34); f.addColorStop(0, c[0]); f.addColorStop(.45, c[1]); f.addColorStop(1, `rgba(${c[2]},0)`); disque(g, a, b, t * .34, f); break; } /* une tour : on regarde les tuyères de face */ oriente(() => { g.save(); g.scale(1, .45); const l = g.createRadialGradient(t * .4, 0, 0, t * .4, 0, t * 1.2); l.addColorStop(0, `rgba(${c[2]},.75)`); l.addColorStop(1, `rgba(${c[2]},0)`); carre(g, t * .4, -t * 1.2, t * 1.2, t * 2.4, l); g.restore(); rond(g, -t * .6, -t * .3, t * .6, t * .6, t * .08, metal[2]); g.fillStyle = metal[0]; g.beginPath(); g.moveTo(-t * .1, -t * .24); g.lineTo(t * .46, -t * .46); g.lineTo(t * .46, t * .46); g.lineTo(-t * .1, t * .24); g.fill(); rond(g, t * .36, -t * .42, t * .13, t * .84, t * .04, c[1]); rond(g, t * .39, -t * .3, t * .08, t * .6, t * .03, c[0]); }); break; }
+      case "moteur": case "moteur_plasma": {
+        const c = FLAMMES[type];
+        if (this.plan.axe?.[2]) {
+          disque(g, a, b, t*.45, metal[2]);
+          disque(g, a, b, t*.35, c[1]);
+          disque(g, a, b, t*.29, "#1b1e26");
+        } else oriente(() => {
+          rond(g, -t*.58, -t*.3, t*.6, t*.6, t*.08, metal[2]);
+          g.fillStyle = metal[0];
+          g.beginPath();
+          g.moveTo(-t*.1,-t*.24); g.lineTo(t*.46,-t*.46);
+          g.lineTo(t*.46,t*.46); g.lineTo(-t*.1,t*.24); g.fill();
+          rond(g, t*.36, -t*.42, t*.13, t*.84, t*.04, c[1]);
+          rond(g, t*.39, -t*.3, t*.08, t*.6, t*.03, "#101c21");
+        });
+        break;
+      }
       case "tuyeres_froides": case "tuyeres_liquides": case "tuyeres_electriques": oriente(() => { rond(g, -t * .6, -t * .3, t * .62, t * .6, t * .08, metal[2]); for (const i of [-.2, .2]) { g.fillStyle = metal[0]; g.beginPath(); g.moveTo(0, t * (i - .06)); g.lineTo(t * .26, t * (i - .15)); g.lineTo(t * .26, t * (i + .15)); g.lineTo(0, t * (i + .06)); g.fill(); carre(g, t * .22, t * (i - .13), t * .06, t * .26, EQUIPEMENTS[type][0]); } }); break;
       case "reservoir_liquide": case "reservoir_hydrogene": case "reservoir_gaz": case "soute_charges": { const c = EQUIPEMENTS[type][0]; disque(g, a + t * .04, b + t * .12, t * .46, O); disque(g, a, b, t * .45, metal[2]); disque(g, a, b, t * .35, c); carre(g, a - t * .35, b - t * .05, t * .7, t * .1, metal[2]); disque(g, a - t * .1, b - t * .17, t * .08, "#ffffffb0"); break; }
       case "voile_solaire": case "voile_laser": case "voile_magnetique": case "voile_fragments": case "magnetovoile": case "miroir_photons": case "miroir_annihilation": oriente(() => { carre(g, -t * .62, -t * .05, t * .7, t * .1, "#6d6875"); g.fillStyle = VOILES[type]; g.beginPath(); g.moveTo(t * .02, -t * .48); g.quadraticCurveTo(t * .5, 0, t * .02, t * .48); g.lineTo(-t * .08, t * .48); g.quadraticCurveTo(t * .28, 0, -t * .08, -t * .48); g.fill(); g.strokeStyle = "#ffffff70"; g.lineWidth = t * .025; for (const i of [-.44, .44]) { g.beginPath(); g.moveTo(-t * .4, 0); g.lineTo(0, t * i); g.stroke(); } }); break;
@@ -330,7 +407,13 @@ class Rendu {
       case "affut_missiles": oriente(() => { rond(g, -t * .6, -t * .4, t * .7, t * .8, t * .1, metal[2]); disque(g, 0, 0, t * .38, metal[0]); for (const i of [-.17, .17]) { carre(g, -t * .28, t * (i - .11), t * .72, t * .22, metal[2]); disque(g, t * .42, t * i, t * .08, "#33292f"); disque(g, t * .42, t * i, t * .045, "#ffb08a"); } }); break;
       case "antimissile": oriente(() => { rond(g, -t * .6, -t * .4, t * .7, t * .8, t * .1, metal[2]); disque(g, 0, 0, t * .34, metal[0]); for (const i of [-.18, .06]) carre(g, 0, t * i, t * .48, t * .12, "#33292f"); disque(g, 0, 0, t * .1, "#ff7d5c"); }); break;
       case "lance_leurres": oriente(() => { rond(g, -t * .6, -t * .3, t * .8, t * .6, t * .08, metal[2]); for (const i of [-.15, .15]) for (const j of [-.1, .1]) { disque(g, t * j, t * i, t * .09, "#33292f"); disque(g, t * j, t * i, t * .05, "#ffd05c"); } }); break;
-      case "lance_missiles": oriente(() => { rond(g, -t * .6, -t * .44, t * 1.02, t * .88, t * .08, metal[2]); for (const i of [-.29, 0, .29]) for (const j of [-.45, -.21, .03, .27]) { disque(g, t * j, t * i, t * .105, metal[0]); disque(g, t * j, t * i, t * .075, "#33292f"); disque(g, t * j, t * i, t * .04, "#ffb08a"); } }); break;
+      case "lance_missiles": oriente(() => {
+        rond(g, -t*.55, -t*.44, t*.98, t*.88, t*.08, metal[2]);
+        for (const [i,j] of [[-.22,-.2],[-.22,.2],[.16,0]]) {
+          disque(g, t*i, t*j, t*.18, metal[1]);
+          disque(g, t*i, t*j, t*.13, "#17212a");
+        }
+      }); break;
       default: /* soute, et tout équipement à venir */ socle("#a27b47", .05); rond(g, X + t * .13, Y + t * .11, t * .74, t * .74, t * .03, "#c59b5f"); carre(g, X + t * .13, Y + t * .42, t * .74, t * .11, "#7d5c33");
     }
   }
@@ -348,8 +431,8 @@ class Rendu {
     g.save();g.font=`${10*this.dpr}px system-ui,sans-serif`;g.textAlign="center";g.textBaseline="middle";
     const rectangles=[];
     for (const t of this.tuiles) {
-      if(t.couche!=="equipement" || !courts[t.type])continue;
-      const lib=courts[t.type],w=g.measureText(lib).width+8*this.dpr,h=15*this.dpr,x=this.px(t.x+.5),y=this.py(t.y+.95);
+      if (t.couche !== "equipement" || !courts[t.type] || t.tete !== t) continue;
+      const lib=courts[t.type],w=g.measureText(lib).width+8*this.dpr,h=15*this.dpr,x=this.px(t.x+t.bloc[0]/2),y=this.py(t.y+t.bloc[1]-.05);
       const q=[x-w/2,y-h/2,w,h];
       if(rectangles.some(a=>q[0]<a[0]+a[2]+3 && q[0]+w>a[0]-3 && q[1]<a[1]+a[3]+3 && q[1]+h>a[1]-3))continue;
       rectangles.push(q);rond(g,...q,3*this.dpr,"#0d1829db");g.fillStyle="#c3d0da";g.fillText(lib,x,y);
@@ -358,13 +441,13 @@ class Rendu {
   }
   /* Le nom va sur une paroi de la pièce. textes : du plus long au plus court ; rien si aucun ne tient. */
   etiquette(p, textes, alerte) {
-    const {g, T} = this, [a, b, c, d] = p.boite, taille = Math.min(20 * this.dpr, Math.max(T * .82, 11 * this.dpr)), tuiles = this.style === "tuiles";
+    const {g, T} = this, [a, b, c, d] = p.boite, taille = Math.min(16 * this.dpr, Math.max(T * .48, 11 * this.dpr)), tuiles = this.style === "tuiles";
     g.font = `600 ${taille}px ${tuiles ? '"DejaVu Sans Mono",Menlo,Consolas,monospace' : '"Segoe UI",system-ui,"Noto Sans",sans-serif'}`; g.textBaseline = "middle"; g.textAlign = "left";
     const nom = textes.find(n => g.measureText(n).width + taille <= (c - a + 1) * T); if (!nom) return;
     // Du côté qui cache le moins de portes ; à égalité, vers l'extérieur du vaisseau
     const portes = y => { let n = 0; for (let x = a; x < a + (g.measureText(nom).width + taille) / T; x++) n += /porte|sas/.test(this.s(x, y)?.type); return n; };
     const haut = portes(b - 1) - portes(d) || ((b + d) < this.bornes[1] + this.bornes[3] ? -1 : 1), y = this.py(haut < 0 ? b - .6 : d + .6), x = this.px(a);
-    rond(g, x, y - taille * .72, g.measureText(nom).width + taille * .9, taille * 1.44, tuiles ? 0 : taille * .3, tuiles ? "#000" : "#211d28"); g.fillStyle = alerte ? "#ff8a68" : "#f1ece2"; g.fillText(nom, x + taille * .45, y);
+    rond(g, x, y - taille * .72, g.measureText(nom).width + taille * .9, taille * 1.44, tuiles ? 0 : taille * .3, tuiles ? "#000" : "#0d1d23ef"); g.fillStyle = alerte ? "#ff8a68" : "#f1ece2"; g.fillText(nom, x + taille * .45, y);
   }
   signe(c, x, y, couleur, gras) { glyphe(this.g, c, this.px(x + .5), this.py(y + .54), this.T, couleur, gras); }
   /* Les six premières personnes ont leur allure ; les suivantes la tirent de leur numéro */

@@ -17,46 +17,96 @@ const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let choixCombat = null, etat, empreinte = null, choisi = null, onglet = "commandement", vitesse = 0, derniere = 1, occupe = false, enfonce = false, attente = false, style = "leche";
 try { style = localStorage.getItem("vaisseau-style") || style; } catch {}
 const gens = {};              // positions affichées
-let etage = 0, etages = 1, planRecu = null, premierPlan = true, nomsEtages = [];   // on montre un étage à la fois ; une case y est [x, y], ou [x, y, étage]
+let tactiqueSeule = false;
+let etage = 0, etages = 1, planRecu = null, volumesPlan = {}, premierPlan = true, nomsEtages = [];   // les coordonnées de chantier sont [x, y] ou [x, y, étage]
 const etageDe = c => c[2] || 0, surEtage = c => etageDe(c) === etage, caseIci = (x, y) => etage ? [x, y, etage] : [x, y];
 const VITESSES = [1, 10, 60, 600, 3600, 21600];
 const DITES = {1: "Temps réel", 10: "×10", 60: "1 min/s", 600: "10 min/s", 3600: "1 h/s", 21600: "6 h/s"};
 
 /* ---------- Échanges ---------- */
 let requete = Promise.resolve();
-function demander(d) {
+const fenetreTemps = crypto.randomUUID();
+let ticketTemps = null, derniereAvance = null, avanceIncertaine = null, intentionTemps = 0;
+const controleTemps = faire => ({type: "controle_temps", faire});
+const avanceManuelle = d => d.type === "bataille" && d.action === "avancer"
+   || d.type === "ligne" && /^(jours|finir)(\s|$)/i.test(d.ligne.trim());
+async function envoyer(d, suite = null) {
+  const r = await fetch("/commande", {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({...d, plan: empreinte, fenetre: fenetreTemps, ticket_temps: ticketTemps})});
+  if (!r.ok) throw new Error(`Réponse HTTP ${r.status}`);
+  const e = await r.json();
+  ticketTemps = e.ticket_temps;
+  recevoir(e, suite);
+}
+function demander(d, acquerir = avanceManuelle(d), suite = null) {
   requete = requete.then(async () => {
     occupe = true;
+    const attenteServeur = setTimeout(() => {
+      $("traitement").textContent = d.type === "temps" ? "Le monde évolue…"
+        : d.type === "sauver" ? "Sauvegarde en cours…"
+        : d.type === "partie" ? "Préparation de la campagne…" : "Traitement de l’ordre…";
+      $("traitement").hidden = false;
+    }, 500);
     try {
-      const r = await fetch("/commande", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({...d, plan: empreinte})});
-      if (!r.ok) throw new Error(`Réponse HTTP ${r.status}`);
-      recevoir(await r.json());
+      if (acquerir && !ticketTemps) await envoyer(controleTemps("prendre"));
+      if (suite && suite !== derniereAvance) return false;
+      await envoyer(d, suite);
+      return true;
     } catch (e) {
       vitesse = 0;
-      $("resume").textContent = "Le jeu ne répond plus. Relancez « python3 -m vaisseau --jouer ».";
+      if (d.type === "temps" || avanceManuelle(d)) {
+        avanceIncertaine = d.secondes ?? d.n ?? d.ligne;
+        afficher();
+      }
+      $("resume").textContent = "Le serveur ne répond plus.";
       console.error(e);
-    } finally { occupe = false; }
+      return false;
+    } finally {
+      clearTimeout(attenteServeur);
+      $("traitement").hidden = true;
+      occupe = false;
+    }
   });
   return requete;
 }
 const homme = (action, nom, plus = {}) => demander({type: "homme", action, nom, ...plus});
 const taper = texte => demander({type: "ligne", ligne: texte});
+document.querySelector("#panneau-commandement .saisie").onsubmit = ev => {
+  ev.preventDefault();
+  const saisie = ev.currentTarget.querySelector("input"), texte = saisie.value.trim();
+  if (texte) { saisie.value = ""; saisie.blur(); taper(texte); }
+};
 const combat = (action, plus = {}) => demander({type: "bataille", action, ...plus});
 const forcer = (pupitre, ordre) => combat("forcer", {pupitre, ordre});
 
-function recevoir(e) {
+function recevoir(e, suite = null) {
+  Musique.suivre(e);
   const avant = etat; etat = e; sale = true; if (etages > 1) montrerEtage();
+  const changementPartie = avant && avant.session_temps !== e.session_temps;
+  if (changementPartie) {
+    derniereAvance = avanceIncertaine = null;
+    vitesse = 0;
+  }
+  if (e.avance && !changementPartie) {
+    const jouees = (suite?.jouees || 0) + e.avance.jouees;
+    derniereAvance = suite ? {...suite, jouees, restantes: suite.demandees - jouees} : e.avance;
+    avanceIncertaine = null;
+    if (derniereAvance.restantes) vitesse = 0;
+  }
+  if (e.accueil) derniereAvance = avanceIncertaine = null;
   if (e.accueil || (avant?.capitaine && e.capitaine && avant.capitaine !== e.capitaine)) notes.length = 0;
   if (e.choix) choixCombat = e.choix;
-  if (e.plan) { empreinte = e.empreinte; planRecu = e.plan; etages = compterEtages(); if (premierPlan) { premierPlan = false; etage = etageDe(e.gens?.find(g => g.nom === e.capitaine)?.case || [0, 0]); } if (etage >= etages) etage = 0; nomsEtages = rendu.noms = nommerEtages(e.plan); rendu.charger(e.plan, etage); montrerEtage(); const l = e.vitrine === "chantier" ? 1 : 2; if (l === 1) rendu.bornes = [0, 0, e.plan.largeur, e.plan.hauteur]; if (rendu.marge !== l || vueDe !== e.vitrine) { rendu.marge = l; vueDe = e.vitrine; if (rendu.T) rendu.toutVoir(); } }
+  if (e.plan) volumesPlan = e.volumes_plan || {};
+  if (e.plan) { empreinte = e.empreinte; planRecu = e.plan; etages = compterEtages(); if (premierPlan) { premierPlan = false; etage = etageDe(e.gens?.find(g => g.nom === e.capitaine)?.case || [0, 0]); } if (etage >= etages) etage = 0; nomsEtages = rendu.noms = nommerEtages(e.plan); rendu.charger(e.plan, etage); montrerEtage(); const l = e.vitrine === "chantier" ? 1 : 1.5; if (l === 1) rendu.bornes = [0, 0, e.plan.largeur, e.plan.hauteur]; if (rendu.marge !== l || vueDe !== e.vitrine) { rendu.marge = l; vueDe = e.vitrine; if (rendu.T) rendu.toutVoir(); } }
   if (e.refus && !e.accueil) noter(e.refus, "mal");
   for (const x of e.evenements) if (e.mode === "bord" || x.type !== "bataille") noter(x.texte, x.pause ? "mal" : "");
-  if (e.evenements.some(x => x.pause) || avant && avant.mode !== e.mode && !([avant.mode, e.mode].every(m => m === "bord" || m === "bataille")) || e.scene?.question && e.scene.question.texte !== avant?.scene?.question?.texte) vitesse = 0;
+  if (e.evenements.some(x => x.pause) || e.scene?.question && e.scene.question.texte !== avant?.scene?.question?.texte) vitesse = 0;
   if (e.gens) for (const g of e.gens) { if (!g.case) { delete gens[g.nom]; continue; } metiers[g.nom] = g.specialite; const p = gens[g.nom], revenu = p && p.cache && !g.vu; if (p) p.cache = !!g.vu; if (revenu || p && g.vu) { p.route = []; [p.x, p.y] = g.case; } if (!p) gens[g.nom] = {x: g.case[0], y: g.case[1], route: []}; else { p.but = g.case; if (calme) { p.route = []; [p.x, p.y] = g.case; } else if (!p.route.length && g.trace.length && Math.abs(g.trace[0][0] - p.x) + Math.abs(g.trace[0][1] - p.y) <= 1) p.route = [...g.trace]; } }
   if (e.gens) for (const g of e.gens) { if (!g.case) continue; const p = gens[g.nom], z = etageDe(g.case); if (p.z !== z || z !== etage) { p.route = []; [p.x, p.y] = g.case; p.but = g.case; p.z = z; } }   // on ne marche que sur l'étage montré
   if (e.gens && (!choisi || !e.gens.some(g => g.nom === choisi))) choisi = e.capitaine;
   if (avant?.mode !== e.mode) { if (![avant?.mode, e.mode].every(m => m === "bord" || m === "bataille")) derniere = 1; vus.clear(); $("menu").hidden = true; }
   afficher();
+  Musique.afficher();
 }
 const notes = [];
 function noter(texte, classe = "") { const h = etat?.minute != null ? heure(etat.minute) + " " : ""; notes.push([h + texte, classe]); if (notes.length > 120) notes.shift(); }
@@ -70,7 +120,24 @@ function nommerEtages(plan) {   // le nom d'un étage est ce qu'on y trouve de p
   return noms;
 }
 const compterEtages = () => Math.max(etat.vitrine === "chantier" && planRecu.etages || 1, ...planRecu.tuiles.map(t => (t.z || 0) + 1));   // au chantier, on montre aussi ceux qui restent à bâtir
-function montrerEtage() { if (planRecu) etages = Math.max(etage + 1, compterEtages()); const b = $("etages"); b.hidden = etages < 2; const gens = etat?.gens || []; b.querySelector("span").textContent = Array.from({length: etages}, (_, i) => { const n = gens.filter(g => g.case && etageDe(g.case) === i).length; const nom = `${i} ${nomsEtages[i] || "étage"}${n ? ` (${n})` : ""}`; return i === etage ? `[${nom}]` : nom; }).join(" · "); }
+function montrerEtage() {
+  if (planRecu) etages = Math.max(etage + 1, compterEtages());
+  const b = $("etages");
+  b.hidden = etages < 2;
+  const liste = b.querySelector("span");
+  if (liste.children.length !== etages) {
+    liste.replaceChildren(...Array.from({length:etages}, (_, i) =>
+      bouton("", () => changerEtage(i), {"data-pont": i})));
+  }
+  for (let i=0; i<etages; i++) {
+    const n = (etat?.gens || []).filter(g => g.case && etageDe(g.case) === i).length;
+    const touche = liste.children[i];
+    const nom = `${i} · ${premiere(nomsEtages[i] || "étage")}${n ? ` (${n})` : ""}`;
+    if (touche.textContent !== nom) touche.textContent = nom;
+    touche.setAttribute("aria-pressed", i === etage);
+    touche.title = n ? `${n} positions connues sur ce pont` : "Afficher ce pont";
+  }
+}
 function changerEtage(n) {
   if (n === etage || n < 0 || n >= etages || !planRecu) return;
   etage = n; pose.coin = pose.sous = null; $("menu").hidden = true; rendu.charger(planRecu, etage); if (etat.vitrine === "chantier") rendu.bornes = [0, 0, planRecu.largeur, planRecu.hauteur]; montrerEtage(); sale = true;
@@ -88,9 +155,33 @@ function horloge(t) {
   animer(dt, t); requestAnimationFrame(horloge);
 }
 let envoi = 0;
-function regler(v) { if (v) derniere = v; vitesse = v; compte = v ? 1 : 0; vus.delete("temps"); afficher(); }
+function regler(v) {
+  const intention = ++intentionTemps, session = etat.session_temps;
+  vitesse = compte = 0;
+  if (v) {
+    derniere = v;
+    demander(controleTemps("prendre")).then(ok => {
+      if (ok && ticketTemps && intention === intentionTemps && session === etat.session_temps) {
+        vitesse = v;
+        compte = 1;
+        vus.delete("temps");
+        afficher();
+      }
+    });
+  } else if (ticketTemps) demander(controleTemps("rendre"));
+  vus.delete("temps");
+  afficher();
+}
+$("avance-reste").onclick = () => {
+  if (derniereAvance?.restantes) {
+    const taillePas = etat.mode === "bataille" ? 120 : 86400;
+    const secondes = Math.min(taillePas, derniereAvance.restantes);
+    demander({type: "temps", secondes}, true, derniereAvance);
+  }
+};
 document.addEventListener("keydown", e => {
-  if (!etat || etat.accueil || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || !$("atelier").hidden) return;
+  if (e.target.closest?.("[data-musique], [data-volume-musique], #agrandir-tactique")) return;
+  if (!etat || etat.accueil || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey) return;
   if (e.code === "Space") { e.preventDefault(); regler(vitesse ? 0 : derniere); }
   else if (/^[1-6]$/.test(e.key)) regler(VITESSES[e.key - 1]);
   else if (e.key === "PageUp" || e.key === "PageDown") { e.preventDefault(); changerEtage(etage + (e.key === "PageUp" ? 1 : -1)); }
@@ -105,51 +196,123 @@ const vus = new Map();
 function maj(id, donnees, dessiner) {   // ne touche qu'à ce qui a changé, et jamais au champ que l'on remplit
   const cle = JSON.stringify(donnees), d = $(id); if (vus.get(id) === cle || d.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName)) return;
   const actif = d.contains(document.activeElement) ? [...d.querySelectorAll("button")].indexOf(document.activeElement) : -1, y = d.scrollTop;
-  vus.set(id, cle); d.replaceChildren(...[dessiner()].flat().filter(x => x != null && x !== false)); d.scrollTop = y;
+  const bandeau = id === "panneau" ? [$("bandeau")] : [];
+  vus.set(id, cle); d.replaceChildren(...bandeau, ...[dessiner()].flat().filter(x => x != null && x !== false)); d.scrollTop = y;
   if (actif >= 0) d.querySelectorAll("button")[actif]?.focus();
 }
 const heure = m => `${String(Math.floor(m / 60)).padStart(2, "0")} h ${String(m % 60).padStart(2, "0")}`;
 function fil(id, lignes) { const d = $(id), p = d.parentElement, bas = p.scrollHeight - p.scrollTop - p.clientHeight < 40; const cle = JSON.stringify(lignes); if (vus.get(id) === cle) return; vus.set(id, cle); d.replaceChildren(...lignes.map(([t, c]) => /\S {2,}\S/.test(t) && t.includes("\n") ? el("pre", {textContent: t}) : el("p", {textContent: t, className: c || ""}))); if (bas) p.scrollTop = p.scrollHeight; }
-function afficherAccueil() {
-  const e = etat, graine = el("input", {id: "graine", value: e.graine || "parole", "aria-label": "Graine"}), fichier = el("input", {id: "fichier", value: "partie.json", "aria-label": "Fichier de sauvegarde"});
-  $("accueil").replaceChildren(
-    el("div", {className: "carte"}, el("h1", {textContent: "Le Vaisseau"}), e.refus ? el("p", {className: "mal", textContent: e.refus}) : null, el("p", {textContent: "Vous prenez le commandement d'un vaisseau habité. Cette version de playtest s'ouvre ici. Les rapports et les ordres se lisent dans la page."}),
-      el("p", {className: "doux", textContent: "Le premier voyage peut être calme. Votre responsabilité commence avant tout incident : rapports, priorités, équipage, départ."})),
-    el("div", {className: "carte"}, el("h2", {textContent: "Nouvelle partie"}), el("label", {}, "Graine", graine), el("label", {}, "Sauvegarde", fichier),
-      el("div", {className: "ligne"}, bouton("Prendre le commandement", () => demander({type: "partie", faire: "nouvelle", graine: graine.value.trim() || "parole", fichier: fichier.value.trim() || "partie.json"}), {className: "fort"}),
-        bouton("Reprendre", () => demander({type: "partie", faire: "reprendre", fichier: fichier.value.trim() || "partie.json"})))),
-    el("div", {className: "carte"}, el("h2", {textContent: "Scénarios d'essai"}), el("p", {className: "doux", textContent: "Ils utilisent le même moteur. Ils ne remplacent pas la carrière."}),
-      ...(e.scenarios || []).map(s => el("div", {className: "ligne", style: "margin:6px 0"}, el("span", {style: "flex:1"}, el("b", {textContent: s.nom}), el("br"), el("span", {className: "doux", textContent: s.texte})), bouton("Ouvrir", () => demander({type: "partie", faire: "scenario", scenario: s.id, graine: graine.value.trim() || s.graine, fichier: fichier.value.trim() || "partie.json"}))))),
-    el("div", {className: "carte"}, el("h2", {textContent: "Aide"}), el("p", {textContent: "Espace met en pause. Les touches 1 à 6 règlent l'allure. Le champ de commande accepte les ordres du bord : etat, postes, repas, gravite, monde, poser, aide."}),
-      el("p", {className: "doux", textContent: "Ce que vous ne savez pas encore n'est pas affiché. Un dossier montre les formations et une appréciation ; le reste se découvre."})));
-}
+function afficherAccueil() { Salon.afficherAccueil(); }
 function afficher() {
-  const avance = etat?.avance, partielle = $("avance-partielle");
-  const texteAvance = avance?.restantes ? `${avance.jouees} s jouées sur ${avance.demandees} s · ${avance.restantes} s à jouer` : "";
+  const avance = derniereAvance, partielle = $("avance-partielle");
+  const texteAvance = avanceIncertaine != null ? `Avance sans confirmation (${avanceIncertaine}). Consultez l'heure du serveur avant de la redemander.`
+    : avance ? `${avance.demandees} s demandées · ${avance.jouees} s jouées · ${avance.restantes} s restantes` : "";
   partielle.hidden = !texteAvance;
+  $("avance-reste").hidden = !avance?.restantes || avanceIncertaine != null || !!vitesse;
   if (partielle.textContent !== texteAvance) partielle.textContent = texteAvance;
   if (!etat) return; if (enfonce) { attente = true; return; }
   const accueil = !!etat.accueil; $("accueil").hidden = !accueil; document.querySelector("header").hidden = accueil;
   if (accueil) { vitesse = 0; for (const id of ["bord", "scene", "combat", "atelier", "systeme", "alentours"]) $(id).hidden = true; return afficherAccueil(); }
   const m = etat.mode, table_ = m === "bord" && ouvert && !!etat.atelier, ciel = m !== "scene" && surCarte && !!etat.carte, pres = m === "bord" && !ciel && surAlentours && !!etat.alentours; $("systeme").hidden = !ciel; $("alentours").hidden = !pres; $("versCarte").hidden = m === "scene"; $("versCarte").textContent = !ciel ? "Carte du système" : m === "bataille" ? "Revenir au combat" : "Revenir à bord"; $("versAlentours").hidden = m !== "bord"; $("versAlentours").textContent = pres ? "Revenir à bord" : "Vue tactique"; $("atelier").hidden = !table_; $("bord").hidden = !(m === "bord" || m === "bataille") || table_ || ciel || pres; $("scene").hidden = m !== "scene"; $("combat").hidden = m !== "bataille" || ciel;
+  if (m !== "bataille") tactiqueSeule = false;
+  const agrandir = $("agrandir-tactique");
+  agrandir.hidden = m !== "bataille" || ciel;
+  agrandir.textContent = tactiqueSeule ? "Afficher aussi le bord" : "Agrandir la tactique";
+  agrandir.setAttribute("aria-pressed", String(tactiqueSeule));
+  if (tactiqueSeule) $("bord").hidden = true;
+  const interieur = !$("bord").hidden && !etat.vitrine;
+  $("vue2d").hidden = $("vue3d").hidden = m === "scene";
+  $("vue3d").disabled = !!etat.vitrine || !Object.keys(volumesPlan).length;
+  $("vue2d").setAttribute("aria-pressed", interieur && !enVolume);
+  $("vue3d").setAttribute("aria-pressed", interieur && enVolume);
+  $("versCarte").setAttribute("aria-pressed", ciel);
+  $("versAlentours").setAttribute("aria-pressed", pres);
+  $("volume").hidden = $("volume-outils").hidden = !interieur || !enVolume;
+  $("carte").hidden = interieur && enVolume;
   maj("temps", [vitesse], () => [bouton("❚❚", () => regler(0), {"aria-pressed": !vitesse, title: "Pause (espace)", "aria-label": "Pause"}), ...VITESSES.map((v, i) => bouton(DITES[v], () => regler(v), {"aria-pressed": vitesse === v, title: `${v} secondes simulées par seconde (touche ${i + 1})`}))]);
-  $("sauver").disabled = !etat.sauvegarde_disponible; $("style").hidden = ciel || pres; $("style").textContent = style === "tuiles" ? "Style léché" : "Style tuiles";
+  $("sauver").disabled = !etat.sauvegarde_disponible; $("style").hidden = ciel || pres || !$("volume").hidden; $("style").textContent = style === "tuiles" ? "Style léché" : "Style tuiles";
   if ($("accueilBouton")) $("accueilBouton").hidden = accueil;
   if (table_) return afficherAtelier();
+  if (m === "bord" || m === "bataille") {
+    placerCommandement(ciel ? "cote-systeme" : pres ? "cote-alentours" : "cote-bord");
+    afficherBord();
+    const reponse = $("reponse-navigation"), texte = etat.console.at(-1) || "";
+    reponse.hidden = !(ciel || pres) || !texte;
+    if (!reponse.hidden && reponse.textContent !== texte) reponse.textContent = texte;
+  }
   if (pres) return afficherAlentours();
   if (ciel) { const b = m === "bataille" ? etat.bataille : null, appel = b ? b.fin ? FINS[b.fin] + "." : b.propositions.length ? "Vos officiers attendent votre accord." : `Un combat est en cours. ${b.adversaire} à ${km(b.distance)}.` : etat.decision?.texte;
     $("carteAlerte").hidden = !appel; maj("carteAlerte", [appel], () => [el("p", {textContent: appel || ""}), bouton(b ? "Revenir au combat" : "Décider", () => basculerCarte(false), {className: "fort"})]); fil("carteFil", b ? b.journal.slice(-40).map(([t, x]) => [`${duree(t)}  ${x}`]) : [...etat.journal.slice(-12).map(t => [t, "doux"]), ...notes.slice(-40)]); return afficherCarte(); }
-  if (m === "bord" || m === "bataille") afficherBord();
   if (m === "scene") afficherScene();
   if (m === "bataille") afficherCombat();
 }
 
 /* ---------- À bord ---------- */
+function placerCommandement(cote) {
+  const panneau = $("panneau-commandement"), destination = $(cote);
+  if (panneau.parentElement === destination) return;
+  const focus = panneau.contains(document.activeElement) ? document.activeElement : null;
+  destination.prepend(panneau);
+  focus?.focus({preventScroll: true});
+}
+
+// Les quatre lignes correspondent au commandement, aux personnes, au matériel
+// et aux transmissions. Les mêmes actions restent accessibles sur chaque carte.
+function rubriques(e) {
+  const quai = !e.mission;
+  const n = e.occasions.ouvertes.length;
+  return [
+    [["commandement", "Commandement", 0], ["rapports", "Rapports", 6],
+      ["occasions", "Occasions" + (n ? " (" + n + ")" : ""), 6], ["port", quai ? "Port" : "Mission", quai ? 7 : 0]],
+    [["dossier", "Dossier et ordres", 6], ["equipage", "Équipage", 1],
+      ["medical", "Infirmerie", 4], ...(quai ? [["vivier", "Recruter", 1]] : [])],
+    [["renseignement", "Renseignement", 3], ["monde", "Monde connu", 0],
+      ["cameras", "Caméras", 3], ["radio", "Radio", 3]],
+    [...(quai ? [["flotte", "Vaisseaux", 7], ["chantier", "Chantier", 2]] : []),
+      ["travail", "Travail", 2], ["cale", "Cale", 5]]
+  ];
+}
+function ongletsDuBord() {
+  const groupes = rubriques(etat);
+  const actif = groupes.flat().find(([k]) => k === onglet);
+  const bandeau = $("bandeau");
+  bandeau.textContent = actif[1];
+  bandeau.classList.toggle("services", actif[2] >= 4);
+  bandeau.style.setProperty("--scene", actif[2] % 4);
+  return groupes.map(groupe => el("div", {className:"groupe"}, groupe.map(([k, t]) =>
+    bouton(t, () => ouvrirOnglet(k), {"aria-pressed": onglet === k}))));
+}
 const personne = nom => etat.gens.find(g => g.nom === nom);
 function commandement() {
   const e = etat, m = e.mission, p = e.port, r = [];
   r.push(el("h2", {textContent: e.commandement_disponible ? `${e.capitaine}, ${e.grade || "capitaine"}` : "Commandement indisponible"}));
-  r.push(el("p", {textContent: m ? `${m.titre}. ${m.ordre || ""}` : `${p.attend.titre} vers ${p.attend.vers}. ${p.attend.ordre || ""}`}));
+  const ordre = m || p.attend;
+  const situation = m ? `${m.de} → ${m.vers} · ${m.phase}` : `À quai · ${e.lieu} → ${ordre.vers}`;
+  const obstacles = p?.obstacles || [];
+  const actionsMission = e.decision
+    ? [bouton("Lire les choix", () => {
+        $("decision").scrollIntoView({block: "nearest"});
+        $("decision").querySelector(".choix button:not(:disabled)")?.focus();
+      }, {className: "fort"})]
+    : m ? [bouton("Suivre le vol", () => ouvrirOnglet("port"))]
+      : [bouton("Appareiller", () => taper("partir"), {className: "fort", disabled: !e.commandement_disponible || !!obstacles.length}),
+        bouton("Préparer le départ", () => ouvrirOnglet("port")),
+        boutonOffres(p)];
+  r.push(el("section", {className: "briefing"},
+    el("p", {className: "doux", textContent: situation}),
+    el("h3", {textContent: ordre.titre}),
+    el("p", {textContent: ordre.ordre || ""}),
+    obstacles.length ? el("p", {className: "mal", textContent: obstacles.join(" ")}) : null,
+    el("div", {className: "ligne"}, actionsMission)));
+  r.push(el("div", {className: "ligne actions-commandement"},
+    bouton("Rapports reçus", () => ouvrirOnglet("rapports")),
+    bouton("Équipage et ordres", () => ouvrirOnglet("equipage")),
+    e.postes && bouton("Postes de combat", () => $("postes-bord")?.focus())));
+  if (e.gens.length) {
+    r.push(el("div", {className: "portraits", role: "group", "aria-label": "Ouvrir un dossier"},
+      e.gens.map(g => bouton([buste(g, g.nom === e.capitaine, 42)], () => choisir(g.nom),
+        {title: g.nom + " · " + dire(g.specialite), "aria-label": "Dossier de " + g.nom}))));
+  }
   if (e.gravite) r.push(el("p", {textContent: `Pesanteur du moment : ${e.gravite}.`}));
   r.push(...reperesCommandement());
   if (e.bord3d) {
@@ -167,7 +330,7 @@ function commandement() {
   if (e.repas) r.push(el("h3", {textContent: "Service des repas"}), el("p", {textContent: `Distribution ${e.repas.mode}. Créneaux ouverts : ${e.repas.ouverts.join(", ") || "aucun"}. ${e.repas.servis} portions servies, ${e.repas.manques} manquantes.`}),
     el("div", {className: "ligne"}, bouton("Distribution collective", () => taper("repas collectif")), bouton("Paquets personnels", () => taper("repas personnel")), bouton("Fermer le déjeuner", () => taper("repas midi non")), bouton("Rouvrir le déjeuner", () => taper("repas midi oui"))));
   r.push(...ordreCommun(), ...auxPostes(), ...carriere());
-  r.push(el("h3", {textContent: "Ce que vous pouvez faire maintenant"}), el("div", {className: "ligne"},
+  r.push(el("h3", {textContent: "Commandes du bord"}), el("div", {className: "ligne"},
     ...[["etat", "État du bord"], ["postes", "Postes"], ["capitaine", "Vous"], ["promotion", "Grade"], ["camp", "Pavillon"], ["besoins", "Besoins"], ["repas", "Repas"], ["gravite", "Pesanteur"], ["vie", "Vie à bord"], ["equipage", "Rôle"], ["technos", "Technologies"], ["port", "Offre du port"], ["contrats", "Contrats"], ["journal", "Journal"]].map(([cmd, nom]) => bouton(nom, () => taper(cmd)))));
   r.push(el("h3", {textContent: "Dernière réponse"}), ecrit(e.console.at(-1) || "Rien encore."));
   r.push(el("p", {className: "doux", textContent: "Les officiers et l'horaire tiennent le courant. Un ordre particulier se donne depuis le dossier."}));
@@ -176,7 +339,7 @@ function commandement() {
 const commun = {poste: "", quoi: "rassembler", tache: ""};
 function auxPostes() {   // un ordre de la vie du bord : à toute heure, ennemi ou pas
   const p = etat.postes; if (!p) return [];
-  return [el("h3", {textContent: "Postes de combat"}), el("p", {textContent: p.tenus ? (p.attendus ? `L'équipage gagne ses postes : ${p.attendus} n'y sont pas encore.` : `Tout le monde est à son poste depuis ${p.depuis} minutes.`) : "L'équipage vit selon l'horaire."}),
+  return [el("h3", {id: "postes-bord", tabIndex: -1, textContent: "Postes de combat"}), el("p", {textContent: p.tenus ? (p.attendus ? `L'équipage gagne ses postes : ${p.attendus} n'y sont pas encore.` : `Tout le monde est à son poste depuis ${p.depuis} minutes.`) : "L'équipage vit selon l'horaire."}),
     el("div", {className: "ligne"}, bouton(p.tenus ? "Fin des postes de combat" : "Aux postes de combat", () => homme("postes", null, {tenir: !p.tenus}), {className: "fort"}),
       ...Object.entries(p.exercices).map(([k, x]) => bouton(`S'exercer contre ${x.nom}`, () => homme("manoeuvres", null, {contre: k}), {disabled: !!x.refus, title: x.refus || "Même combat, mêmes gens, charges inertes. L'équipage part d'où il est."}))),
     el("p", {className: "doux", textContent: p.tenus ? "Les postes restent tenus jusqu’à votre ordre explicite de rompre ou de relever. Secours, veille médicale et avaries restent actifs." : `Exercice de l'équipage : ${p.pratique} %. Un dormeur met environ ${p.reveil.toLocaleString("fr")} minutes à se mettre en route.` + (p.pour_rien > 1 ? ` ${p.pour_rien} alertes sans personne en vue ces derniers jours : on commence à traîner.` : "")})];
@@ -254,11 +417,16 @@ function afficherBord() {
   $("titre").textContent = e.vaisseau; $("heure").textContent = `Jour ${e.jour}, ${heure(e.minute)}`;
   const statutCapitaine = e.commandement_disponible ? `${e.capitaine}, ${e.grade || "capitaine"}` : "Commandement indisponible";
   $("resume").textContent = statutCapitaine + " · " + (m ? `${m.titre} : ${m.de} vers ${m.vers}, jour ${m.jours} sur ${m.duree}` : `À quai : ${e.lieu}. ${e.credits.toLocaleString("fr")} crédits`);
-  maj("onglets", [onglet, !!m, e.occasions.ouvertes.length], () => [["commandement", "Commandement"], ["equipage", "Équipage"], ["medical", "Infirmerie"], ["dossier", "Dossier et ordres"], ["travail", "Travail"], ["cale", "Cale"], ["cameras", "Caméras"], ["radio", "Radio"], ["renseignement", "Renseignement"], ["occasions", "Occasions" + (e.occasions.ouvertes.length ? ` (${e.occasions.ouvertes.length})` : "")], ["rapports", "Rapports"], ["monde", "Monde connu"], ["port", m ? "Mission" : "Port"], ...(m ? [] : [["vivier", "Recruter"], ["chantier", "Chantier"], ["flotte", "Vaisseaux"]])].map(([k, t]) => bouton(t, () => ouvrirOnglet(k), {"aria-pressed": onglet === k})));
   if (m && ["chantier", "flotte", "vivier"].includes(onglet)) onglet = "port";
+  const panneau = $("panneau");
+  if (panneau.dataset.rubrique !== onglet) {
+    panneau.scrollTop = 0;
+    panneau.dataset.rubrique = onglet;
+  }
+  maj("onglets", [onglet, !!m, e.occasions.ouvertes.length], ongletsDuBord);
   if (onglet === "chantier") maj("panneau", [onglet, e.chantier, e.credits, pose], panneauChantier);
   else if (onglet === "flotte") maj("panneau", [onglet, e.flotte, e.vitrine], panneauFlotte);
-  else if (onglet === "commandement") maj("panneau", [onglet, e.capitaine, e.grade, e.commandement_disponible, e.mission, e.port, e.repas, e.gravite, e.besoins, e.bilan, e.console.at(-1), e.officiers, e.objets.alarmes, commun, e.passerelle, e.bord3d, e.reperes_commandement], commandement);
+  else if (onglet === "commandement") maj("panneau", [onglet, e.capitaine, e.grade, e.commandement_disponible, e.mission, e.port, e.decision, e.repas, e.gravite, e.besoins, e.bilan, e.gens.map(g => [g.nom, g.specialite]), e.console.at(-1), e.officiers, e.objets.alarmes, commun, e.passerelle, e.bord3d, e.reperes_commandement], commandement);
   else if (onglet === "equipage") maj("panneau", [onglet, choisi, e.infirmerie, e.besoins, e.gens.map(g => [g.nom, g.fait, g.postes, g.repos, g.vu, g.signes])], listeEquipage);
   else if (onglet === "medical") maj("panneau", [onglet,e.medical,e.infirmerie,e.gens.map(g=>[g.nom,g.signes]),e.credits], panneauMedical);
   else if (onglet === "dossier") { const g = personne(choisi); maj("panneau", [onglet, {...g, case: 0, trace: 0}, e.taches, e.elan.gens, {...e.passerelle, vivier: 0}], () => dossier(g)); }
@@ -275,6 +443,12 @@ function afficherBord() {
   $("bord").classList.toggle("voix", !!e.decision?.audiences?.length);
   maj("decision", [e.decision, e.console.at(-1), e.port?.attend], decision);
   fil("fil", [...e.journal.slice(-12).map(t => [t, "doux"]), ...notes.slice(-40)]);
+  // Le rendu peut être différé jusqu'au relâchement du pointeur.
+  if (rejoindreOffres) {
+    rejoindreOffres = false;
+    $("offres-port")?.scrollIntoView({block: "start"});
+    $("offres-port")?.focus({preventScroll: true});
+  }
 }
 const choisir = (nom, voir = true) => { choisi = nom; const g = etat.gens?.find(g => g.nom === nom); if (g?.case) changerEtage(etageDe(g.case)); if (voir) onglet = "dossier"; $("menu").hidden = true; sale = true; afficher(); };
 const premiere = t => t.charAt(0).toUpperCase() + t.slice(1);
@@ -328,7 +502,7 @@ function listeEquipage() {
 function dossier(g) {
   if (!g) return [];
   const d = g.dossier, moi = g.nom === etat.capitaine, malade = g.repos > 0, r = [];
-  r.push(el("div", {className: "qui"}, buste(g, moi, 60), el("h2", {textContent: `${g.nom}, ${moi ? "capitaine" : g.grade}`})), el("p", {textContent: [d.age && `${d.age} ans`, d.origine, dire(g.specialite), ...g.postes].filter(Boolean).join(", ")}),
+  r.push(el("div", {className: "qui"}, buste(g, moi, 78), el("h2", {textContent: `${g.nom}, ${moi ? "capitaine" : g.grade}`})), el("p", {textContent: [d.age && `${d.age} ans`, d.origine, dire(g.specialite), ...g.postes].filter(Boolean).join(", ")}),
     el("p", {}, el("b", {textContent: g.fait}), malade ? el("span", {className: "mal", textContent: ` (${g.repos} jours de repos${moi ? "" : " selon le dernier rapport"})`}) : ""));
   if (!moi) r.push(el("div", {className: "ligne"}, bouton(g.canal === "de vive voix" ? "Parler" : "Appeler", () => homme("appeler", g.nom), {disabled: malade}), bouton("Aller le voir", () => homme("ordonner", etat.capitaine, {ordre: {quoi: "parler", cible: g.nom}}), {title: "Le capitaine se déplace"}),
     el("span", {className: "doux", textContent: {"de vive voix": "dans la même pièce", intercom: "joignable à l'intercom", messager: `il faut envoyer quelqu'un : ${g.delai} min`, injoignable: "aucune liaison ni passage"}[g.canal]})));
@@ -398,7 +572,7 @@ function cale() {
   if (vrac.length) r.push(el("h3", {textContent: "Ce qui traîne"}), ...vrac.map(p => el("div", {className: "ligne"}, el("span", {style: "flex:1", textContent: `${p.nom} × ${p.nombre}, ${String(p.kg).replace(".", ",")} kg`}), bouton(`${choisi} : ranger`, () => ranger(p.id)))));
   if (etat.repas) r.push(el("p", {textContent: `Repas : ${etat.repas.servis} portions servies, ${etat.repas.manques} manquantes, distribution ${etat.repas.mode}.`}));
   r.push(el("h3", {textContent: "Inventaire"}), table(["Objet", "Nombre", "Poids", "État", "Brûle"], Object.values(par).map(l => { const n = l.reduce((a, p) => a + p.nombre, 0), e = Math.round(l.reduce((a, p) => a + p.nombre * p.etat, 0) / n), kg = l.reduce((a, p) => a + p.kg, 0);
-    return ligne(l[0].nom, String(n), `${Math.round(kg).toLocaleString("fr")} kg`, barre(e), l[0].danger || (l[0].inflammable > 60 ? "très bien" : l[0].inflammable > 15 ? "un peu" : "non")); })));
+    return ligne(el("span", {className:"qui"}, illustrations.vignette(l[0].objet, l[0].id), l[0].nom), String(n), `${Math.round(kg).toLocaleString("fr")} kg`, barre(e), l[0].danger || (l[0].inflammable > 60 ? "très bien" : l[0].inflammable > 15 ? "un peu" : "non")); })));
   const sel = el("select", {"aria-label": "Pile à déplacer"}, o.piles.map(p => el("option", {value: p.id, textContent: `${p.nom} × ${p.nombre}, en ${p.case.join(", ")}`})));
   r.push(el("div", {className: "ligne", style: "margin-top:8px"}, sel, bouton("Choisir sa place sur le plan", () => { deplace = +sel.value; noter(`Cliquez la case où ${choisi} doit porter cette pile.`); afficher(); })), el("p", {className: "doux", textContent: "Qui n'a rien à faire range ce qui traîne. Une chose hors de sa place se gâte ; près d'un feu, elle le nourrit."}));
   return r;
@@ -466,40 +640,116 @@ function armement(a) {
 }
 function amenagements(a) {
   const ce = (x, fin) => el("div", {className: "ligne"}, el("span", {style: "flex:1", className: x.refus ? "doux" : ""}, `${x.nom} : ${x.effet} %`.replace(/([a-zé.]) %$/, "$1"), x.refus ? `. Impossible, ${x.refus}.` : ""), fin);
-  const quai = (cmd, x) => { regler(0); taper(`${cmd} ${x.id}`); };
+  const quai = (cmd, x) => taper(`${cmd} ${x.id}`);
   return [el("h3", {textContent: `Aménagements (${a.prises} salles sur ${a.total})`}), ...(a.bord.length ? a.bord.map(x => ce(x, bouton("Débarquer", () => quai("debarrasser", x), {title: "Rend la moitié du prix de l'objet"}))) : [el("p", {className: "doux", textContent: "Rien d'ajouté pour l'instant."})]),
     el("details", {open: deplie.amenager, ontoggle: e => deplie.amenager = e.target.open}, el("summary", {textContent: `Installer (${a.choix.length})`}), a.choix.map(x => ce(x, bouton(`${x.prix.toLocaleString("fr")} crédits, ${x.jours} j`, () => quai("amenager", x), {disabled: !!x.refus || x.prix > etat.credits}))))];
 }
 const deplie = {amenager: false};
+let rejoindreOffres = false;
+function boutonOffres(p) {
+  return bouton("Missions du port (" + p.missions.length + ")", () => {
+    if (occupe) return;
+    rejoindreOffres = true;
+    ouvrirOnglet("port");
+  });
+}
 function port() {
   const p = etat.port;
   return [el("h2", {textContent: p.attend.choisie ? "Mission acceptée" : "Ordre en cours"}), el("p", {}, el("b", {textContent: p.attend.titre}), ` vers ${p.attend.vers}. `, p.attend.ordre),
     p.obstacles.length ? el("p", {className: "mal", textContent: "Départ impossible : " + p.obstacles.join(" ")}) : null,
     el("div", {className: "ligne"}, bouton("Partir", () => taper("partir"), {className: "fort", disabled: !!p.obstacles.length}), p.attend.choisie ? bouton("Rendre la mission", () => taper("renoncer")) : null, bouton("Réparer le vaisseau", () => taper("reparer")), bouton(`Finir les travaux (${p.travaux})`, () => taper("finir"), {disabled: !p.travaux})),
+    boutonOffres(p),
     el("h3", {textContent: "Façon de voler"}), liste(p.auto ? "auto" : (p.vols.find(v => v.choisi) || {}).cle, {auto: "laisser faire le pilote", ...Object.fromEntries(p.vols.filter(v => !v.refus).map(v => [v.cle, v.texte]))}, v => taper("vol " + v), "Façon de voler"),
     p.auto && p.vols.some(v => v.choisi) ? el("p", {className: "doux", textContent: `Le pilote propose : ${p.vols.find(v => v.choisi).texte}.`}) : null, p.recommandation ? el("p", {textContent: p.recommandation}) : null, el("p", {className: "doux", textContent: p.fragile}), ...route(), ...ordres(), ...p.vols.filter(v => v.refus).map(v => el("p", {className: "doux", textContent: `Impossible : ${v.texte}. ${/^il faut/i.test(v.refus) ? v.refus[0].toUpperCase() + v.refus.slice(1) : "Il manque : " + v.refus}.`})),
     ...acceleration(), ...amenagements(p.amenagements), ...munitions(p.munitions), ...conduite(p.conduite), ...armement(p.armement), el("h3", {textContent: "Drones"}), bouton("Ouvrir l'atelier des drones", () => basculerAtelier(true)),
-    el("h3", {textContent: "Proposé par ce port"}), ...p.missions.map(m => el("div", {style: "margin-bottom:9px"}, el("div", {className: "ligne"}, el("b", {style: "flex:1", textContent: `${m.titre}, vers ${m.vers}`}), bouton("Se renseigner", () => taper("renseignement verifier " + m.n), {title: "Un second avis, contre de l'influence ou des crédits"}), bouton("Accepter", () => taper("accepter " + m.n), {disabled: p.attend.choisie || !!m.manque.length})), el("span", {className: "doux", textContent: `${m.paie} crédits, ${m.delai} jours. ${m.ordre}`}),
-      ...m.savoir.map(x => el("div", {textContent: x})), m.manque.length ? el("div", {className: "mal", textContent: "Hors de portée : " + m.manque.join(", ") + "."}) : null))];
+    el("h3", {id: "offres-port", tabIndex: -1, textContent: "Missions du port"}),
+    !p.missions.length ? el("p", {textContent: "Aucune autre mission proposée à cette escale."})
+      : el("p", {className:"doux", textContent: p.attend.choisie ? "Vous avez déjà accepté une mission."
+        : "Accessibles avec ce bâtiment • " + p.missions.filter(m => !m.manque.length).length + " sur " + p.missions.length}),
+    ...p.missions.map(m => el("article", {className:"offre"},
+      el("div", {className:"ligne"}, el("h3", {textContent:m.titre}), el("span", {className:"prix", textContent:m.paie.toLocaleString("fr") + " crédits"})),
+      el("p", {className:"doux", textContent:"Vers " + m.vers + " · Vol estimé " + (m.vol_estime == null ? "indisponible" : m.vol_estime + " j") + " · Délai à quai de base " + m.delai + " j"}),
+      el("p", {textContent:m.ordre}), ...m.savoir.map(x => el("p", {textContent:x})),
+      m.manque.length ? el("p", {className:"mal", textContent:"Hors de portée • " + m.manque.join(", ") + "."}) : null,
+      el("div", {className:"ligne actions"},
+        bouton("Accepter", async () => {
+          if (occupe) return;
+          const ok = await taper("accepter " + m.n);
+          if (ok && !etat.refus) $("panneau").scrollTop = 0;
+        }, {className: !p.attend.choisie && !m.manque.length ? "fort" : "", disabled:p.attend.choisie || !!m.manque.length}),
+        bouton("Se renseigner", () => taper("renseignement verifier " + m.n), {title:"Un second avis, contre de l’influence ou des crédits"}))))];
 }
 function decision() {
-  const d = etat.decision, saisie = el("input", {placeholder: "Commande : etat, technos, poser cloison 5,5, aide…", "aria-label": "Commande", autocomplete: "off"});
-  const formulaire = el("form", {className: "saisie", onsubmit: ev => { ev.preventDefault(); const v = saisie.value.trim(); if (v) { saisie.value = ""; saisie.blur(); taper(v); } }}, saisie, bouton("Envoyer", null, {type: "submit"}));
-  if (d) return [el("h2", {textContent: "Votre décision"}), el("p", {textContent: d.texte}), ...(d.audiences || []).map(x => el("div", {className: "prop plat"}, el("b", {textContent: x.nom}), el("span", {textContent: `« ${x.dit} »`}))), el("div", {className: "choix"}, d.choix.map(c => bouton(c.texte + (c.combat ? "  [combat]" : "") + (c.obstacle ? `  (${c.obstacle})` : c.prix ? `  (${c.prix})` : ""), () => taper(String(c.n)), {disabled: !!c.obstacle}))), formulaire];
-  return [el("h2", {textContent: "Dernière réponse"}), ecrit(etat.console.at(-1) || "Rien encore."), formulaire];
+  const d = etat.decision;
+  if (d) return [el("h2", {textContent: "Votre décision"}), el("p", {textContent: d.texte}), ...(d.audiences || []).map(x => el("div", {className: "prop plat"}, el("b", {textContent: x.nom}), el("span", {textContent: `« ${x.dit} »`}))), el("div", {className: "choix"}, d.choix.map(c => bouton(c.texte + (c.combat ? "  [combat]" : "") + (c.obstacle ? `  (${c.obstacle})` : c.prix ? `  (${c.prix})` : ""), () => taper(String(c.n)), {disabled: !!c.obstacle})))];
+  return [el("h2", {textContent: "Dernière réponse"}), ecrit(etat.console.at(-1) || "Rien encore.")];
 }
 
 /* ---------- Plan ---------- */
 const carte = $("carte"), rendu = new Rendu(carte, {style, clic: cliquer, survol: survoler, change: () => { $("menu").hidden = true; sale = true; }});
 let sale = true, dessine = 0, viseScene = null;
+let enVolume = false, isolerVolume = false;
+const volume = creerVueVolume($("volume"), (visee, point) => {
+  if (!visee) { $("menu").hidden = true; return; }
+  if (visee.nom) { choisir(visee.nom); return; }
+  const [x, y, z] = visee.case;
+  changerEtage(z);
+  cliquer(x + .5, y + .5, point, visee.exterieur);
+}, () => {
+  $("menu").hidden = true;
+  sale = true;
+});
+function choisirInterieur(troisDimensions) {
+  tactiqueSeule = false;
+  surCarte = surAlentours = ouvert = false;
+  enVolume = troisDimensions;
+  $("menu").hidden = true;
+  sale = true;
+  afficher();
+  if (!enVolume) taille();
+}
+$("vue2d").onclick = () => choisirInterieur(false);
+$("agrandir-tactique").onclick = () => {
+  tactiqueSeule = !tactiqueSeule;
+  sale = true;
+  afficher();
+};
+$("vue3d").onclick = () => choisirInterieur(true);
+document.querySelectorAll("[data-volume]").forEach(b => b.onclick = () => {
+  volume.tourner(+b.dataset.volume, 0);
+});
+$("dessus-volume").onclick = () => volume.dessus();
+$("recadrer-volume").onclick = () => volume.recadrer();
+for (const id of ["parois-volume", "exterieur-volume"]) {
+  $(id).onclick = () => {
+    const actif = $(id).getAttribute("aria-pressed") !== "true";
+    const masque = actif && id === "parois-volume";
+    const entier = actif && id === "exterieur-volume";
+    $("parois-volume").setAttribute("aria-pressed", masque);
+    $("exterieur-volume").setAttribute("aria-pressed", entier);
+    volume.habiller(masque, entier);
+  };
+}
+$("coupe-volume").onclick = () => {
+  isolerVolume = !isolerVolume;
+  $("coupe-volume").setAttribute("aria-pressed", isolerVolume);
+  $("menu").hidden = true;
+  sale = true;
+};
+new ResizeObserver(() => { sale = true; }).observe($("volume"));
 function taille() { const p = carte.parentElement; if (!p.clientWidth || !rendu.plan) return; const f = rendu.dpr; rendu.taille(Math.round(p.clientWidth * f), Math.round(p.clientHeight * f)); sale = true; }
 new ResizeObserver(taille).observe(carte); addEventListener("resize", taille);
-document.querySelectorAll("[data-zoom]").forEach(b => b.onclick = () => b.dataset.zoom === "0" ? rendu.toutVoir() : rendu.zoomer(b.dataset.zoom === "+" ? 1.4 : 1 / 1.4));
+document.querySelectorAll("[data-zoom]").forEach(b => b.onclick = () => {
+  const facteur = b.dataset.zoom === "0" ? 0 : b.dataset.zoom === "+" ? 1.4 : 1 / 1.4;
+  if (!$("volume").hidden) volume.zoomer(facteur);
+  else if (facteur) rendu.zoomer(facteur);
+  else rendu.toutVoir();
+});
 function animer(dt, t) {
   if (!etat || etat.accueil) return;
   if (surCarte && etat.carte && etat.mode !== "scene") return animerCarte(dt);
   if (surAlentours && etat.alentours && etat.mode === "bord") { if (sale) { sale = false; dessinerAlentours(); } return; }
-  if (etat.mode === "bataille") { if (sale) { sale = false; tactique(); if (rendu.plan) dessinerBord(); } return; }
+  if (etat.mode === "bataille") { if (sale) { sale = false; tactique(); if (!tactiqueSeule && rendu.plan) dessinerBord(); } return; }
   if (!rendu.plan) return;
   // Les gens marchent toujours à leur pas : quand les heures défilent, on ne montre qu'une partie de leurs trajets.
   const pas = dt / 1000 * (vitesse > 10 ? 7 : 5);
@@ -520,52 +770,90 @@ function trajet(de, [bx, by]) {
   for (let i = 0; i < file.length && !avant.has(b); i++) { const k = file[i], x = k % l, y = (k - x) / l; for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (passe(x + u, y + v) && !avant.has(k + u + v * l)) { avant.set(k + u + v * l, k); file.push(k + u + v * l); } }
   const r = []; if (avant.has(b)) for (let k = b; k !== a; k = avant.get(k)) r.push([k % l, Math.floor(k / l)]); return r.reverse();
 }
-function silhouette(q, p, n) {
-  const g = rendu.g, T = rendu.T, X = rendu.px(p.x + .5 + n * .3), Y = rendu.py(p.y + 1 - n * .14), marque = q.nom === choisi ? "#ffffff" : q.repos ? "#ff7d5c" : q.nom === etat.capitaine ? "#f0c75e" : null;
+function silhouette(q, p, n, nombre) {
+  const ecart = (n - (nombre - 1) / 2) * Math.min(.49, 1 / nombre);
+  const g = rendu.g, T = rendu.T, X = rendu.px(p.x + .5 + ecart), Y = rendu.py(p.y + 1 - (n%2) * .075), marque = q.nom === choisi ? "#ffffff" : q.repos ? "#ff7d5c" : q.nom === etat.capitaine ? "#f0c75e" : null;
   if (T < LOIN * rendu.dpr) return jeton(p.x + n * .28, p.y - n * .22, METIERS[q.specialite] || "#999", "", marque);
   if (!p.route.length && /^a fermé sa porte/i.test(q.fait)) { if (n) return; rond(g, X - T * .3, Y - T * .9, T * .6, T * .84, T * .06, "#6b4a3a"); disque(g, X + T * .18, Y - T * .45, T * .05, "#f0c75e"); return; }
   const couche = !p.route.length && allonge(q.fait), lit = /infirmerie/.test(q.fait), pas = p.route.length ? (Math.floor((p.x + p.y) * 2.2) & 1 ? "marche1" : "marche2") : "debout";
   g.lineJoin = "round"; if (marque) { g.strokeStyle = marque; g.lineWidth = Math.max(2, T * .07); g.beginPath(); g.ellipse(X, Y - T * .06, T * .46, T * .2, 0, 0, 7); g.stroke(); }
-  const [, haut] = dessinerPersonne(g, q.nom, q.specialite, X, Y, T, {sens: p.sens || "bas", pose: couche ? "couche" : pas, lit, chef: q.nom === etat.capitaine, blesse: q.repos > 0, age: q.dossier.age || 35});
+  const [, haut] = dessinerPersonne(g, q.nom, q.specialite, X, Y, T, {illustre: style !== "tuiles", sens: p.sens || "bas", pose: couche ? "couche" : pas, lit, chef: q.nom === etat.capitaine, blesse: q.repos > 0, age: q.dossier.age || 35});
   if (q.porte && !couche) dessinerObjet(g, q.porte.objet, X + (p.sens === "gauche" ? -.3 : p.sens === "droite" ? .3 : 0) * T, Y - T * .3, T * .7, 1);
   const signe = /^(dort|somnole)/i.test(q.fait) ? "z" : /^(bavarde|parle)/i.test(q.fait) ? "…" : /^(répare|bricole)/i.test(q.fait) ? "⚒" : /^(soigne|porte) /i.test(q.fait) ? "+" : null;
   if (signe && !p.route.length) { g.font = `700 ${Math.round(T * .5)}px system-ui,sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.lineWidth = T * .1; g.strokeStyle = "#14161c"; g.strokeText(signe, X + T * .42, haut + T * .12); g.fillStyle = signe === "+" ? "#ff7d5c" : "#f5f1e8"; g.fillText(signe, X + T * .42, haut + T * .12); }
-  if (q.nom === choisi || T > 46 * rendu.dpr) { g.font = `600 ${Math.max(11 * rendu.dpr, T * .3)}px system-ui,sans-serif`; g.textAlign = "center"; g.textBaseline = "top"; g.lineWidth = 3 * rendu.dpr; g.strokeStyle = "#14161c"; g.strokeText(q.nom, X, Y + T * .08); g.fillStyle = "#f5f1e8"; g.fillText(q.nom, X, Y + T * .08); }
+  if (q.nom === choisi || nombre === 1 && T > 46 * rendu.dpr) { g.font = `600 ${Math.max(11 * rendu.dpr, T * .3)}px system-ui,sans-serif`; g.textAlign = "center"; g.textBaseline = "top"; g.lineWidth = 3 * rendu.dpr; g.strokeStyle = "#14161c"; g.strokeText(q.nom, X, Y + T * .08); g.fillStyle = "#f5f1e8"; g.fillText(q.nom, X, Y + T * .08); }
 }
 function dessinerBord() {
+  if (!$("volume").hidden && planRecu && etat.gens) {
+    volume.dessiner(planRecu, volumesPlan, etat.gens.map(g => ({nom: g.nom, case: g.case, vu: g.vu,
+      choisi: g.nom === choisi, couche: allonge(g.fait), couleur: METIERS[g.specialite] || "#a3a8b5"})),
+      etat.objets.feux, isolerVolume ? etage : null);
+    return;
+  }
   if (!rendu.T) taille(); if (!rendu.T) return; rendu.fond(); if (!etat.gens) return;
   if (etat.vitrine && etat.vitrine !== "flotte") return dessinerChantier();
   const {g, T} = rendu, loin = T < LOIN * rendu.dpr;
-  if (!loin) { const vues = {}; for (const p of etat.objets.piles.filter(p => surEtage(p.case))) { const c = p.case.join(), n = vues[c] = (vues[c] || 0) + 1; if (p.range && n > 2) continue; dessinerObjet(g, p.objet, rendu.px(p.case[0] + (p.range ? .28 + .44 * (n - 1) : .5)), rendu.py(p.case[1] + (p.range ? .97 : .9)), p.range ? T * .52 : T, p.nombre); } }
+  if (!loin) { const vues = {}; for (const p of etat.objets.piles.filter(p => surEtage(p.case))) { const c = p.case.join(), n = vues[c] = (vues[c] || 0) + 1; if (p.range && n > 2) continue; dessinerObjet(g, p.objet, rendu.px(p.case[0] + (p.range ? .28 + .44 * (n - 1) : .5)), rendu.py(p.case[1] + (p.range ? .97 : .9)), p.range ? T * .62 : T, p.nombre, p.id); } }
   if (etat.postes?.eclairage === "alerte") {
     g.save(); g.fillStyle = "rgba(175, 26, 22, .18)"; g.fillRect(0, 0, carte.width, carte.height); g.restore();
   }
   dessinerVoile(); rendu.passages(); rendu.etiquettesMateriel();
   const pile = new Map();
-  for (const g of [...etat.gens].sort((a, b) => (gens[a.nom]?.y || 0) - (gens[b.nom]?.y || 0))) { const p = gens[g.nom]; if (!p || p.z !== etage) continue; const cle = Math.round(p.x) + "," + Math.round(p.y), n = pile.get(cle) || 0; pile.set(cle, n + 1);
-    if (!g.vu) silhouette(g, p, n); else if (!p.route.length) { rendu.g.globalAlpha = g.nom === choisi ? .6 : .28; silhouette(g, p, n); rendu.g.globalAlpha = 1; } }
+  for (const g of [...etat.gens].sort((a, b) => (gens[a.nom]?.y || 0) - (gens[b.nom]?.y || 0))) {
+    const p = gens[g.nom];
+    if (!p || p.z !== etage || (g.vu && p.route.length)) continue;
+    const cle = Math.round(p.x) + "," + Math.round(p.y);
+    if (!pile.has(cle)) pile.set(cle, []);
+    pile.get(cle).push(g);
+  }
+  for (const groupe of pile.values()) groupe.forEach((g, n) => {
+    if (g.vu) rendu.g.globalAlpha = g.nom === choisi ? .6 : .28;
+    silhouette(g, gens[g.nom], n, groupe.length);
+    rendu.g.globalAlpha = 1;
+  });
   for (const f of etat.objets.feux) if ((f.length > 3 ? f[2] : 0) === etage) dessinerFeu(g, rendu.px(f[0] + .5), rendu.py(f[1] + .95), T, f.at(-1), calme ? 0 : performance.now());
   dessinerCameras();
   for (const p of rendu.pieces) { if (!p.cases.length) continue; const feu = etat.objets.alarmes.includes(p.cle); if (feu) rendu.contour(p, "#ff7d5c"); if (!p.automatise && (feu || p.cases.length > 5)) rendu.etiquette(p, feu ? [`${p.nom} : alarme incendie`, `${p.nom} : au feu`, "Au feu"] : [p.nom], feu); }
 }
-function cliquer(x, y) {
+function cliquer(x, y, point = [rendu.px(x) / rendu.dpr, rendu.py(y) / rendu.dpr], exterieur = false) {
   if (etat.mode === "scene") { const p = rendu.piece(Math.floor(x), Math.floor(y)); if (p) { viseScene = p.cle; vus.delete("ordresScene"); sale = true; afficher(); } return; }
   if (etat.vitrine === "chantier") return poserIci(Math.floor(x), Math.floor(y)); if (etat.vitrine && etat.vitrine !== "flotte") return; if (poserCamera(Math.floor(x), Math.floor(y))) return;
-  const a = Math.floor(x), b = Math.floor(y), menu = $("menu"), ici = etat.gens.filter(g => gens[g.nom].z === etage && Math.hypot(gens[g.nom].x + .5 - x, gens[g.nom].y + .5 - y) < .95), t = rendu.e(a, b) || rendu.s(a, b);
+  const a = Math.floor(x), b = Math.floor(y), menu = $("menu"), ici = exterieur ? [] : etat.gens.filter(g => gens[g.nom]?.z === etage && Math.hypot(gens[g.nom].x + .5 - x, gens[g.nom].y + .5 - y) < .95), t = exterieur ? rendu.s(a,b) || rendu.e(a,b) : rendu.e(a,b) || rendu.s(a,b);
   if (!t && !ici.length) { menu.hidden = true; return; }
   if (deplace != null) { const id = deplace; deplace = null; menu.hidden = true; ranger(id, {case: caseIci(a, b)}); return; }
   const r = [];
   for (const g of ici) r.push(bouton(`Voir ${g.nom}`, () => choisir(g.nom)));
-  if (t) { r.push(el("span", {className: "doux", textContent: `${t.nom}, ${t.etat == null ? "état non observé" : pct(t.etat)}`}));
-    if (rendu.s(a, b)?.trappe) r.push(bouton("Trappe : voir l'étage du dessous", () => changerEtage(etage - 1)));
-    if (rendu.s(a, b)?.type === "echelle") r.push(bouton("Échelle : voir l'étage du dessus", () => changerEtage(etage + 1)));
-    const ordre = (quoi, ensuite) => { menu.hidden = true; homme("ordonner", choisi, {ordre: {quoi, case: caseIci(a, b)}, ensuite}); };
-    if (rendu.s(a, b)?.franchissable) r.push(bouton(`${choisi} : aller ici`, () => ordre("aller")), bouton(`${choisi} : y aller ensuite`, () => ordre("aller", true)));
-    if (t.etat != null && t.etat < (t.type === "recycleur" ? 850 : 600)) r.push(bouton(`${choisi} : réparer`, () => ordre("reparer")), bouton(`${choisi} : réparer ensuite`, () => ordre("reparer", true)));
-    if (t.couche === "equipement") r.push(bouton("Voir sa fiche", () => { menu.hidden = true; taper("fiche " + caseIci(a, b).join()); }), bouton(`${choisi} : bidouiller`, () => ordre("bidouiller")), t.modifs?.some(m => m.copie && !m.sain) ? bouton(`${choisi} : inspecter`, () => ordre("inspecter")) : null); }
-  for (const p of etat.objets.piles.filter(p => p.case[0] === a && p.case[1] === b && surEtage(p.case))) r.push(el("span", {className: "doux", textContent: `${p.nom} × ${p.nombre}, ${pct(p.etat)}`}), p.range ? null : bouton(`${choisi} : ranger`, () => { menu.hidden = true; ranger(p.id); }));
-  if (etat.objets.alarmes.length) r.push(bouton(`${choisi} : combattre le feu`, () => { menu.hidden = true; homme("ordonner", choisi, {ordre: {quoi: "eteindre"}}); }), bouton("Vider cette pièce de son air", () => { menu.hidden = true; demander({type: "homme", action: "purger", case: caseIci(a, b)}); }));
-  menu.replaceChildren(...r.filter(Boolean)); menu.hidden = false; const v = $("vue"), f = rendu.dpr; menu.style.left = Math.max(4, Math.min(v.clientWidth - 238, rendu.px(x) / f + 12)) + "px"; menu.style.top = Math.max(4, Math.min(v.clientHeight - menu.offsetHeight - 6, rendu.py(y) / f + 8)) + "px"; r[0].focus();
+  if (t) { r.push(el("div", {className:"qui"}, illustrations.vignette(t.type),
+      el("span", {className: "doux", textContent: `${t.nom}, ${t.etat == null ? "état non observé" : pct(t.etat)}`})));
+    const matiere = MATERIAUX[t.materiau]?.nom || t.materiau;
+    const montage = carene.technologie(planRecu, t);
+    if (matiere) r.push(el("div", {className:"matiere"}, carene.echantillon(t.materiau), matiere));
+    const lisible = s => ({haute_temperature:"haute température", helium3:"hélium 3",
+      recuperation:"récupération", ecran:"écran", deuterium:"deutérium"})[s] || s.replaceAll("_", " ");
+    if (montage.procede) r.push(el("small", {textContent:"Procédé · "+lisible(montage.procede)}));
+    for (const {axe, valeur, couleur} of montage.composants) {
+      const repere = el("i", {"aria-hidden":"true"});
+      repere.style.backgroundColor = couleur || montage.accent;
+      r.push(el("small", {className:"composant"}, repere, premiere(lisible(axe))+" · "+lisible(valeur)));
+    }
+    if (exterieur && rendu.s(a,b)) {
+      r.push(bouton("Voir ce pont en coupe", () => {
+        $("exterieur-volume").click();
+        if (!isolerVolume) $("coupe-volume").click();
+      }));
+    } else {
+      if (rendu.s(a, b)?.trappe) r.push(bouton("Trappe : voir l'étage du dessous", () => changerEtage(etage - 1)));
+      if (rendu.s(a, b)?.type === "echelle") r.push(bouton("Échelle : voir l'étage du dessus", () => changerEtage(etage + 1)));
+      const ordre = (quoi, ensuite) => { menu.hidden = true; homme("ordonner", choisi, {ordre: {quoi, case: caseIci(a, b)}, ensuite}); };
+      if (rendu.s(a, b)?.franchissable) r.push(bouton(`${choisi} : aller ici`, () => ordre("aller")), bouton(`${choisi} : y aller ensuite`, () => ordre("aller", true)));
+      if (t.etat != null && t.etat < (t.type === "recycleur" ? 850 : 600)) r.push(bouton(`${choisi} : réparer`, () => ordre("reparer")), bouton(`${choisi} : réparer ensuite`, () => ordre("reparer", true)));
+      if (t.couche === "equipement") r.push(bouton("Voir sa fiche", () => { menu.hidden = true; taper("fiche " + caseIci(a, b).join()); }), bouton(`${choisi} : bidouiller`, () => ordre("bidouiller")), t.modifs?.some(m => m.copie && !m.sain) ? bouton(`${choisi} : inspecter`, () => ordre("inspecter")) : null); }
+  }
+  if (!exterieur) {
+    for (const p of etat.objets.piles.filter(p => p.case[0] === a && p.case[1] === b && surEtage(p.case))) r.push(el("span", {className: "doux", textContent: `${p.nom} × ${p.nombre}, ${pct(p.etat)}`}), p.range ? null : bouton(`${choisi} : ranger`, () => { menu.hidden = true; ranger(p.id); }));
+    if (etat.objets.alarmes.length) r.push(bouton(`${choisi} : combattre le feu`, () => { menu.hidden = true; homme("ordonner", choisi, {ordre: {quoi: "eteindre"}}); }), bouton("Vider cette pièce de son air", () => { menu.hidden = true; demander({type: "homme", action: "purger", case: caseIci(a, b)}); }));
+  }
+  menu.replaceChildren(...r.filter(Boolean)); menu.hidden = false; const v = $("vue"); menu.style.left = Math.max(4, Math.min(v.clientWidth - 238, point[0] + 12)) + "px"; menu.style.top = Math.max(4, Math.min(v.clientHeight - menu.offsetHeight - 6, point[1] + 8)) + "px"; menu.querySelector("button")?.focus();
 }
 
 /* ---------- Scènes à bord : abordage, assaut, pourparlers ---------- */
@@ -734,4 +1022,5 @@ function tactique() {
 $("sauver").onclick = () => demander({type: "sauver"});
 $("accueilBouton").onclick = () => demander({type: "partie", faire: "accueil"});
 $("style").onclick = () => { style = style === "tuiles" ? "leche" : "tuiles"; rendu.style = style; try { localStorage.setItem("vaisseau-style", style); } catch {} sale = true; afficher(); };
+illustrations.charger(() => { rendu.oublier(); sale = true; });
 fetch("/etat").then(r => r.json()).then(e => { choixCombat = e.choix || null; recevoir(e); taille(); requestAnimationFrame(horloge); }).catch(e => { $("resume").textContent = "Impossible de charger la partie."; console.error(e); });
