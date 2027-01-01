@@ -992,7 +992,6 @@ class Simulation3D:
 
     def tenir(self,acc,omega=ZERO,pas=0.):
         """Consigne automatique. `pas` : durée pendant laquelle la commande sera tenue sans être relue."""
-        if not isfinite(pas):raise ValueError("Horizon de pilotage invalide")
         if not all(isfinite(x) for x in (*acc,*omega)) or len(acc)!=3 or len(omega)!=3:raise ValueError("Consigne invalide")
         if norme(acc)>12*G or norme(omega)>.2:raise ValueError("Consigne hors domaine du banc")
         self.cible_acc=tuple(acc);self.cible_rotation=tuple(omega);self.mode="auto"
@@ -1430,6 +1429,7 @@ class Simulation3D:
             calme=not self.feux and not any(self.fuites.values())
             h=min(self.pas_max if calme else PAS_SIM,restant)
             if self.mode=="auto":
+                if not isfinite(self.horizon):raise ValueError("Horizon de pilotage invalide")
                 h=min(h,self._tenue_tuyeres[0]-self.vol.propre if self._tenue_tuyeres else self.horizon)
             if h<=1e-9:raise ValueError("Pas de simulation invalide")
             # Le vol peut refuser une collision ou un domaine physique invalide.
