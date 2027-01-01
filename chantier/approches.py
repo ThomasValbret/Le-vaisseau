@@ -274,14 +274,14 @@ def _interpeller(c, q, n):
     if camp not in c.relations or c.jour - c.vie.get("interpelle", -30) < 30 or _hasard(c, q, "soupcon") >= SOUPCON:
         return
     c.vie["interpelle"] = c.jour
-    ID.apprendre(c, n)                        # pour demander un nom, il faut donner le sien
+    ID.apprendre(c, n, canal="radio", fondement="présentation de la patrouille", source=n["nom"])
     c.relations[camp] -= 1
     c.noter(f"{n['nom']}, patrouille {H.DE.get(camp, camp)}, nous a demandé notre nom sur toutes les fréquences. Un vaisseau sans transpondeur inquiète ({camp} : -1).")
 
 
 def _su(c, n, p):
     """(nom, raison) de celui qui vient, tels que nous les savons."""
-    return ID.nom(c, n), ID.pourquoi(p["sorte"], p["raison"]) if ID.connu(c, n) else None
+    return ID.nom(c, n), None
 
 
 def _etudier(c):
@@ -297,15 +297,14 @@ def _etudier(c):
             continue
         p = poursuite(c)
         if p and p["vu"] and p["coque"] == q["id"]:
-            sorte, phrase, fait = p["sorte"], p["raison"], "qui vient sur nous"
+            fait = "qui vient sur nous"
         elif t := next((t for t in reversed(TR.connues(c)) if t["signe"] and t["tireur"] == q["id"]), None):
-            sorte, phrase, fait = t["sorte"], t["raison"], "qui nous a tiré dessus"
+            fait = "qui nous a tiré dessus"
         elif q["id"] in c.vie.get("agresseurs", ()):
-            (sorte, phrase), fait = MO.raison(c, q) or (None, ""), "qui nous avait tiré dessus"
+            fait = "qui nous avait tiré dessus"
         else:
             continue
-        raison = ID.pourquoi(sorte, phrase)
-        c.noter(f"{ID.echo(n['id'])}, {fait}, a un nom : {n['nom']}, {N.GENRES[n['genre']]}, {org(c.societe, q['proprio']).nom}. " + (f"Sans doute parce que : {raison}." if raison else ID.IGNORE[0].upper() + ID.IGNORE[1:] + "."))
+        c.noter(f"{ID.echo(n['id'])}, {fait}, a un nom : {ID.nom(c, n)}, {N.GENRES[n['genre']]}, {org(c.societe, q['proprio']).nom}. Nous ne savons pas pourquoi.")
 
 
 def _hardiesse(c, sorte):

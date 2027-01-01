@@ -14,7 +14,6 @@ from . import allegeance as A
 from . import approches as AP
 from . import carte as CA
 from . import escortes as EC
-from . import identite as ID
 from .vaisseau import Interdit
 
 CHAMP = 5_000_000.0      # km : au-delà, on regarde la carte du système
@@ -42,7 +41,6 @@ def contacts(c, dans=0.0, ici=None):
     """[{id, nom, x, y, z, vx, vy, distance, vitesse, avis}] en km et km/s, vus de nous, le plus proche d'abord."""
     ici, apres = ici or CA.carte(c, dans), CA.carte(c, dans + PAS)
     suite = {n["id"]: n for n in apres["navires"]}
-    routes = {n["id"]: n for n in TR.en_route(c.societe, c.monde, R.mois_du_jour(c.societe, c.jour + dans))}
     r = []
     for n in ici["navires"]:
         x, y, z = _km(n, ici["bord"])
@@ -50,18 +48,17 @@ def contacts(c, dans=0.0, ici=None):
             continue
         v = [(b - a) / (PAS * 86400) for a, b in zip((x, y, z), _km(suite[n["id"]], apres["bord"]))] if n["id"] in suite else [0.0, 0.0, 0.0]
         r.append({"id": n["id"], "nom": n["nom"], "genre": n["nom_genre"], "proprio": n["nom_proprio"], "trajet": n["trajet"], "vu": n["vu"], "x": round(x, 1), "y": round(y, 1), "z": round(z, 1), "vx": round(v[0], 3), "vy": round(v[1], 3),
-                  "distance": round(loin), "vitesse": round(hypot(*v), 2), "avis": _avis(c, routes[n["id"]]), "a_vue": loin <= A_VUE})
+                  "distance": round(loin), "vitesse": round(hypot(*v), 2), "avis": _avis(c, n), "a_vue": loin <= A_VUE})
     return sorted(r, key=lambda n: (n["distance"], n["id"]))[:AU_PLUS]
 
 
 def _avis(c, n):
     """Ce que le bord croit de lui, dans les mots de la vue de combat."""
-    if n.get("avec") == Q.AVEC_NOUS:
+    if n.get("avec_nous"):
         return "ami"
-    if not ID.connu(c, n):
+    if n["genre"] == "inconnu":
         return "poursuivant" if (AP.poursuite(c) or {}).get("navire") == n["id"] else "inconnu"
-    q = Q.coque(c.societe, n)
-    return "hostile" if q and A.hostile(c, q) else "neutre"
+    return "hostile" if A.hostile(c, {"proprio": n["proprio"], "metier": n["genre"]}) else "neutre"
 
 
 def vue(c, dans=0.0):

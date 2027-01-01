@@ -13,6 +13,9 @@ class CartePublique(unittest.TestCase):
         p.societe["habitats"]["secret-test"]={"secret":True}
         d=carte(p)
         self.assertNotIn("secret-test",[x["id"] for x in d["habitats"]])
+        echos = [x for x in d["navires"] if x["genre"] == "inconnu"]
+        self.assertTrue(echos)
+        self.assertTrue(all(x["proprio"] is None and x["vers"] is None for x in echos))
         self.assertEqual(point(d["bord"]),R.position(p.societe,"Terre",R.mois_du_jour(p.societe, p.jour_monde)))
         self.assertEqual(len(point(d["astres"][0])),3)
         f=carte(p,5)

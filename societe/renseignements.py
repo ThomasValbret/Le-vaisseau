@@ -156,7 +156,7 @@ def ment(s, r, o, vises):
     """Cette source a-t-elle écrit cela pour tromper ? Il faut une raison, et peu de scrupules."""
     haine = max((-entente(s, o, x) for x in vises if x != o), default=0)
     soi = o in vises
-    envie = 0.55 if soi else 0.15 + haine / 150 if haine > 10 else 0.04
+    envie = 0.55 if soi else 0.15 + haine / 150 if haine > 10 else 0
     return r.random() < envie * max(0, 85 - s["orgs"][o]["franchise"]) / 85
 
 
@@ -174,7 +174,7 @@ def _tromper(sujet, v, soi):
     return max(0, v - 2) if soi else min(n, v + 2)
 
 
-def observer(s, m, r, source, sujet, cle, qualite=None, age=None):
+def observer(s, m, r, source, sujet, cle, qualite=None, age=None, *, provenance=None):
     """Ce que cette source affirme : {sujet, cle, valeur, source, mois, precision}. qualite : de 0 à 100, si ce n'est pas celle de son métier.
 
     precision : de 1 (« confirmé ») à 5 (« douteux »), telle que la source la donne. Celle qui ment se dit sûre d'elle."""
@@ -184,7 +184,19 @@ def observer(s, m, r, source, sujet, cle, qualite=None, age=None):
     age = r.choice((0, 1, 1, 2, 3, 4, 6, 9)) if age is None else age
     v, vises = verite(s, m, sujet, cle), concernes(s, sujet, cle)
     if qualite is None and ment(s, r, source, vises):
-        return {"sujet": sujet, "cle": list(cle), "valeur": _tromper(sujet, v, source in vises), "source": source, "mois": m["mois"] - age, "precision": r.choice((1, 2, 2))}
+        valeur = _tromper(sujet, v, source in vises)
+        # Métadonnées privées, distinctes de la note publiée. Le marché
+        # prépare son offre sans écrire dans le monde ; seule une transaction
+        # effective conserve la provenance. Une saturation n'est pas un mensonge.
+        if provenance is not None and valeur != v:
+            cibles = sorted(o for o in vises if o != source and entente(s, source, o) < -10)
+            if source in vises or cibles:
+                provenance.update(acteur=source, sujet=sujet, cle=list(cle),
+                                  mobile="proteger_ses_interets" if source in vises else "nuire_a_un_rival",
+                                  cibles=[source] if source in vises else cibles,
+                                  valeur_constatee=v, valeur_affirmee=valeur,
+                                  mois_emission=m["mois"], mois_declare=m["mois"] - age)
+        return {"sujet": sujet, "cle": list(cle), "valeur": valeur, "source": source, "mois": m["mois"] - age, "precision": r.choice((1, 2, 2))}
     if r.random() * 100 < (100 - q) * 0.6 + 2 * age:
         v = _glisser(r, sujet, v) if x["crans"] else not v
     doute = r.gauss((100 - q) / 18 + age / 6, 0.7)

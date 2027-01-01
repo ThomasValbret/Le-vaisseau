@@ -1,5 +1,5 @@
 "use strict";
-/* La page tient l'horloge et montre ce que le moteur en dit. En pause, elle ne demande plus de temps. */
+/* La page demande des pas à l'horloge commune. En pause, elle n'en demande plus. */
 const $ = id => document.getElementById(id);
 const el = (nom, props = {}, ...enfants) => { const e = document.createElement(nom); for (const [k, v] of Object.entries(props)) k in e && !k.startsWith("aria") ? e[k] = v : e.setAttribute(k, v); e.append(...enfants.flat().filter(x => x != null && x !== false)); return e; };
 const bouton = (texte, onclick, props = {}) => Array.isArray(texte) ? el("button", {type: "button", onclick, ...props}, texte) : el("button", {type: "button", textContent: texte, onclick, ...props});
@@ -19,20 +19,25 @@ try { style = localStorage.getItem("vaisseau-style") || style; } catch {}
 const gens = {};              // positions affichées
 let etage = 0, etages = 1, planRecu = null, premierPlan = true, nomsEtages = [];   // on montre un étage à la fois ; une case y est [x, y], ou [x, y, étage]
 const etageDe = c => c[2] || 0, surEtage = c => etageDe(c) === etage, caseIci = (x, y) => etage ? [x, y, etage] : [x, y];
-const VITESSES_COMMUNES = [1, 10, 60, 600, 3600, 21600];
-const VITESSES = {bord: VITESSES_COMMUNES, bataille: VITESSES_COMMUNES, scene: [1, 2, 4]};
-const UNITES = {bord: "secondes simulées par seconde", bataille: "secondes simulées par seconde", scene: "minutes par trois secondes"};
+const VITESSES = [1, 10, 60, 600, 3600, 21600];
 const DITES = {1: "Temps réel", 10: "×10", 60: "1 min/s", 600: "10 min/s", 3600: "1 h/s", 21600: "6 h/s"};
 
 /* ---------- Échanges ---------- */
-async function demander(d) {
-  if (occupe) return; occupe = true;
-  try {
-    const r = await fetch("/commande", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({...d, plan: empreinte})});
-    if (!r.ok) throw 0;
-    recevoir(await r.json());
-  } catch (e) { vitesse = 0; $("resume").textContent = "Le jeu ne répond plus. Relancez « python3 -m vaisseau --jouer »."; console.error(e); }
-  finally { occupe = false; }
+let requete = Promise.resolve();
+function demander(d) {
+  requete = requete.then(async () => {
+    occupe = true;
+    try {
+      const r = await fetch("/commande", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({...d, plan: empreinte})});
+      if (!r.ok) throw new Error(`Réponse HTTP ${r.status}`);
+      recevoir(await r.json());
+    } catch (e) {
+      vitesse = 0;
+      $("resume").textContent = "Le jeu ne répond plus. Relancez « python3 -m vaisseau --jouer ».";
+      console.error(e);
+    } finally { occupe = false; }
+  });
+  return requete;
 }
 const homme = (action, nom, plus = {}) => demander({type: "homme", action, nom, ...plus});
 const taper = texte => demander({type: "ligne", ligne: texte});
@@ -41,6 +46,7 @@ const forcer = (pupitre, ordre) => combat("forcer", {pupitre, ordre});
 
 function recevoir(e) {
   const avant = etat; etat = e; sale = true; if (etages > 1) montrerEtage();
+  if (e.accueil || (avant?.capitaine && e.capitaine && avant.capitaine !== e.capitaine)) notes.length = 0;
   if (e.choix) choixCombat = e.choix;
   if (e.plan) { empreinte = e.empreinte; planRecu = e.plan; etages = compterEtages(); if (premierPlan) { premierPlan = false; etage = etageDe(e.gens?.find(g => g.nom === e.capitaine)?.case || [0, 0]); } if (etage >= etages) etage = 0; nomsEtages = rendu.noms = nommerEtages(e.plan); rendu.charger(e.plan, etage); montrerEtage(); const l = e.vitrine === "chantier" ? 1 : 2; if (l === 1) rendu.bornes = [0, 0, e.plan.largeur, e.plan.hauteur]; if (rendu.marge !== l || vueDe !== e.vitrine) { rendu.marge = l; vueDe = e.vitrine; if (rendu.T) rendu.toutVoir(); } }
   if (e.refus && !e.accueil) noter(e.refus, "mal");
@@ -76,18 +82,17 @@ let compte = 0, dernier = 0;
 function horloge(t) {
   const dt = Math.min(500, t - dernier); dernier = t;
   if (vitesse && etat && !occupe && !document.hidden) {
-    compte += dt / 1000 * vitesse / (etat.mode === "scene" ? 3 : 1);
-    if (etat.mode === "scene") { if (compte >= 1 && etat.scene.auto) { compte = 0; taper(etat.scene.auto); } }
-    else if (compte >= 1 && (vitesse === 1 || t - envoi > 200)) { const n = Math.min(etat.mode === "bord" ? 86400 : 120, Math.floor(compte)); compte = Math.max(0, compte - Math.floor(compte)); envoi = t; demander({type: "temps", secondes: n}); }
+    compte += dt / 1000 * vitesse;
+    if (compte >= 1 && (vitesse === 1 || t - envoi > 200)) { const n = Math.min(etat.mode === "bataille" ? 120 : 86400, Math.floor(compte)); compte -= n; envoi = t; demander({type: "temps", secondes: n}); }
   } else if (!vitesse) compte = 0;
   animer(dt, t); requestAnimationFrame(horloge);
 }
 let envoi = 0;
 function regler(v) { if (v) derniere = v; vitesse = v; compte = v ? 1 : 0; vus.delete("temps"); afficher(); }
 document.addEventListener("keydown", e => {
-  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || !$("atelier").hidden) return;
+  if (!etat || etat.accueil || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || !$("atelier").hidden) return;
   if (e.code === "Space") { e.preventDefault(); regler(vitesse ? 0 : derniere); }
-  else if (/^[1-6]$/.test(e.key) && etat) { const v = VITESSES[etat.mode][e.key - 1]; if (v) regler(v); }
+  else if (/^[1-6]$/.test(e.key)) regler(VITESSES[e.key - 1]);
   else if (e.key === "PageUp" || e.key === "PageDown") { e.preventDefault(); changerEtage(etage + (e.key === "PageUp" ? 1 : -1)); }
   else if (e.key === "Escape") { $("menu").hidden = true; if (pose.coin) { pose.coin = null; sale = true; } }
 });
@@ -119,16 +124,18 @@ function afficherAccueil() {
       el("p", {className: "doux", textContent: "Ce que vous ne savez pas encore n'est pas affiché. Un dossier montre les formations et une appréciation ; le reste se découvre."})));
 }
 function afficher() {
+  const avance = etat?.avance, partielle = $("avance-partielle");
+  const texteAvance = avance?.restantes ? `${avance.jouees} s jouées sur ${avance.demandees} s · ${avance.restantes} s à jouer` : "";
+  partielle.hidden = !texteAvance;
+  if (partielle.textContent !== texteAvance) partielle.textContent = texteAvance;
   if (!etat) return; if (enfonce) { attente = true; return; }
   const accueil = !!etat.accueil; $("accueil").hidden = !accueil; document.querySelector("header").hidden = accueil;
   if (accueil) { vitesse = 0; for (const id of ["bord", "scene", "combat", "atelier", "systeme", "alentours"]) $(id).hidden = true; return afficherAccueil(); }
   const m = etat.mode, table_ = m === "bord" && ouvert && !!etat.atelier, ciel = m !== "scene" && surCarte && !!etat.carte, pres = m === "bord" && !ciel && surAlentours && !!etat.alentours; $("systeme").hidden = !ciel; $("alentours").hidden = !pres; $("versCarte").hidden = m === "scene"; $("versCarte").textContent = !ciel ? "Carte du système" : m === "bataille" ? "Revenir au combat" : "Revenir à bord"; $("versAlentours").hidden = m !== "bord"; $("versAlentours").textContent = pres ? "Revenir à bord" : "Vue tactique"; $("atelier").hidden = !table_; $("bord").hidden = !(m === "bord" || m === "bataille") || table_ || ciel || pres; $("scene").hidden = m !== "scene"; $("combat").hidden = m !== "bataille" || ciel;
-  if (table_) { vitesse = 0; $("temps").hidden = true; return afficherAtelier(); } $("temps").hidden = false;
-  const temps = VITESSES[m], peut = m === "scene" ? !!etat.scene.auto : m === "bataille" ? true : !etat.decision;
-  if (!peut) vitesse = 0;
-  maj("temps", [m, vitesse, peut], () => [bouton("❚❚", () => regler(0), {"aria-pressed": !vitesse, title: "Pause (espace)", "aria-label": "Pause"}), ...temps.map((v, i) => bouton(m !== "scene" ? DITES[v] : "×" + v, () => regler(v), {"aria-pressed": vitesse === v, disabled: !peut, title: `${v} ${UNITES[m]} (touche ${i + 1})`}))]);
-  $("sauver").disabled = m !== "bord"; $("style").hidden = ciel || pres; $("style").textContent = style === "tuiles" ? "Style léché" : "Style tuiles";
+  maj("temps", [vitesse], () => [bouton("❚❚", () => regler(0), {"aria-pressed": !vitesse, title: "Pause (espace)", "aria-label": "Pause"}), ...VITESSES.map((v, i) => bouton(DITES[v], () => regler(v), {"aria-pressed": vitesse === v, title: `${v} secondes simulées par seconde (touche ${i + 1})`}))]);
+  $("sauver").disabled = !etat.sauvegarde_disponible; $("style").hidden = ciel || pres; $("style").textContent = style === "tuiles" ? "Style léché" : "Style tuiles";
   if ($("accueilBouton")) $("accueilBouton").hidden = accueil;
+  if (table_) return afficherAtelier();
   if (pres) return afficherAlentours();
   if (ciel) { const b = m === "bataille" ? etat.bataille : null, appel = b ? b.fin ? FINS[b.fin] + "." : b.propositions.length ? "Vos officiers attendent votre accord." : `Un combat est en cours. ${b.adversaire} à ${km(b.distance)}.` : etat.decision?.texte;
     $("carteAlerte").hidden = !appel; maj("carteAlerte", [appel], () => [el("p", {textContent: appel || ""}), bouton(b ? "Revenir au combat" : "Décider", () => basculerCarte(false), {className: "fort"})]); fil("carteFil", b ? b.journal.slice(-40).map(([t, x]) => [`${duree(t)}  ${x}`]) : [...etat.journal.slice(-12).map(t => [t, "doux"]), ...notes.slice(-40)]); return afficherCarte(); }
@@ -141,13 +148,15 @@ function afficher() {
 const personne = nom => etat.gens.find(g => g.nom === nom);
 function commandement() {
   const e = etat, m = e.mission, p = e.port, r = [];
-  r.push(el("h2", {textContent: `${e.capitaine}, ${e.grade || "capitaine"}`}), el("p", {textContent: `Vous commandez ${e.vaisseau}. ${m ? "La mission est en cours : vous en répondez jusqu'à l'arrivée." : "À quai, vous préparez le départ, le bâtiment et l'équipage."}`}));
+  r.push(el("h2", {textContent: e.commandement_disponible ? `${e.capitaine}, ${e.grade || "capitaine"}` : "Commandement indisponible"}));
   r.push(el("p", {textContent: m ? `${m.titre}. ${m.ordre || ""}` : `${p.attend.titre} vers ${p.attend.vers}. ${p.attend.ordre || ""}`}));
   if (e.gravite) r.push(el("p", {textContent: `Pesanteur du moment : ${e.gravite}.`}));
+  r.push(...reperesCommandement());
   if (e.bord3d) {
-    const b = e.bord3d, gens = Object.keys(b.gens || {}).length;
+    const b = e.bord3d;
     r.push(el("h3", {textContent: "Bord physique"}),
-      el("p", {textContent: `Temps propre ${Math.round(b.temps)} s. Chaleur ${b.chaleur}. Zones ${b.zones}. Fuites ${b.fuites}. Feux ${b.feux || 0}. ${gens} personnes sur le volume.`}),
+      el("p", {textContent: `Temps propre ${Math.round(b.temps)} s. Personnes observées : ${Object.keys(b.gens || {}).length}. Feux observés : ${b.feux}.`}),
+      el("p", {textContent: b.rapport_machines?.rapport || "Aucun compte rendu des machines reçu."}),
       ...(b.alertes || []).slice(0, 6).map(t => el("p", {className: "mal", textContent: t})));
   }
   if (e.bilan) r.push(el("h3", {textContent: "Bilan de commandement"}),
@@ -180,12 +189,60 @@ function ordreCommun() {   // la voix du capitaine à tout le bord, ou la voie d
       bouton("Ordonner", () => homme("ordonner_a_tous", null, {poste: commun.poste, ordre: {quoi: commun.quoi, ...(commun.quoi === "tache" ? {tache: commun.tache} : {})}}), {className: "fort"})),
     el("p", {className: "doux", textContent: commun.poste ? "Un officier choisit qui envoyer, et laisse dormir ceux qui ne sont pas de quart." : o.length ? "Tout le monde lâche son travail, même ceux qui dorment." : "Aucun officier à bord : vos ordres passent par les liaisons disponibles."})];
 }
+const demandePiece = (d = {}) => demander({type: "archives", capitaine: etat.capitaine, ...d});
+function ouvrirRepere(p, comparer = false) {
+  onglet = "rapports";
+  demandePiece({service: p.service, a: p.a, b: comparer ? p.b : null});
+}
+function reperesCommandement() {
+  const points = etat.reperes_commandement || [];
+  const lignes = [el("h3", {textContent: "Informations à votre disposition"})];
+  if (!points.length) lignes.push(el("p", {className: "doux", textContent: "Aucun compte rendu ou constat signalé ici. Cela ne certifie pas l'état du bord."}));
+  for (const p of points) {
+    lignes.push(el("div", {},
+      el("b", {textContent: p.titre}),
+      el("p", {className: "doux", textContent: p.source + " · " + p.date}),
+      el("p", {textContent: p.texte}),
+      p.divergence ? el("p", {textContent: "Rapprochement de vos pièces : " + p.divergence + (p.nombre_divergences > 1 ? ` (${p.nombre_divergences} écarts au total)` : "") + " — autre pièce : " + p.autre_source + ", " + p.autre_date + ". La cause n'est pas établie."}) : null,
+      el("div", {className: "ligne"},
+        bouton("Lire la pièce", () => ouvrirRepere(p)),
+        p.b != null ? bouton("Comparer les pièces", () => ouvrirRepere(p, true)) : null)));
+  }
+  lignes.push(bouton("Rapports et demandes", () => { onglet = "rapports"; afficher(); }));
+  return lignes;
+}
+function piecesRecues() {
+  const v = etat.archives, cats = etat.archives_categories || {};
+  if (!v) return [bouton("Consulter les pièces reçues", () => demandePiece())];
+  const choisir = (plus = {}) => demandePiece({service: v.service, page: v.page, a: v.a, b: v.b, ...plus});
+  const lignes = [
+    el("h3", {textContent: "Dossier de commandement"}),
+    el("div", {className: "ligne"}, liste(v.service, cats, service => demandePiece({service}), "Dossier à consulter"),
+      bouton("Actualiser", () => choisir()), bouton("Fermer", () => demandePiece({action: "fermer"}))),
+    el("p", {className: "doux", textContent: (v.institutionnel ? "Dossier institutionnel du renseignement." : "Pièces reçues par ce capitaine.") + ` ${v.total} pièce(s) · page ${v.page}/${v.pages}. État du dernier affichage.`}),
+    el("div", {className: "ligne"}, bouton("Plus récentes", () => choisir({page: v.page - 1}), {disabled: v.page <= 1}), bouton("Plus anciennes", () => choisir({page: v.page + 1}), {disabled: v.page >= v.pages}))];
+  for (const p of v.pieces) lignes.push(el("div", {},
+    el("b", {textContent: `Pièce ${p.id} · ${p.source} · ${p.date}`}), el("p", {textContent: p.resume}),
+    el("div", {className: "ligne"}, bouton("Lire", () => choisir({a: p.id, b: null}), {"aria-pressed": v.a === p.id && v.b == null}),
+      v.comparer && v.a != null && v.a !== p.id ? bouton(`Comparer avec la pièce ${v.a}`, () => choisir({b: p.id})) : null)));
+  if (!v.pieces.length) lignes.push(el("p", {textContent: "Aucune pièce reçue dans ce dossier."}));
+  if (v.a != null) {
+    lignes.push(el("h3", {textContent: v.b == null ? `Pièce ${v.a} · ${v.selection.source} · ${v.selection.date}` : `Confrontation des pièces ${v.a} et ${v.b}`}),
+      el("p", {className: "doux", textContent: "Ces documents ne sont pas un accès à la vérité du monde."}),
+      ...v.contenu.map(ecrit));
+    if (v.joindre) lignes.push(bouton("Demander un nouveau compte rendu à " + v.selection.source, () => choisir({action: "joindre"})));
+    if (v.message) lignes.push(el("p", {textContent: v.message}));
+  }
+  return lignes;
+}
 function rapports() {
+  const cats = etat.archives_categories || {};
   const comptes = Object.entries(etat.rapports_bord || {}).flatMap(([service, r]) => [
-    el("h3", {textContent: service === "machines" ? "Avaries observées" : "Sécurité observée"}),
-    el("p", {textContent: r.rapport + (r.source ? ` Source : ${r.source}, reçu à ${r.date} s (${r.statut}).` : "")}),
-    bouton("Convoquer pour un compte rendu", () => homme("rapport", null, {service}))]);
-  return [el("h2", {textContent: "Rapports et réponses"}), ...comptes, ...(etat.console.slice(-8).map(t => ecrit(t))), el("h3", {textContent: "Journal"}), ...etat.journal.slice(-20).map(t => el("p", {textContent: t}))];
+    el("h3", {textContent: cats[service] || service}),
+    el("p", {textContent: r.rapport + (r.source ? ` Source : ${r.source}, reçu à ${r.date} s.` : "") + (r.statut ? ` · ${r.statut}` : "")}),
+    el("div", {className: "ligne"}, bouton("Convoquer pour un compte rendu", () => homme("rapport", null, {service})),
+      bouton("Historique", () => demandePiece({service})))]);
+  return [el("h2", {textContent: "Rapports et réponses"}), ...comptes, ...piecesRecues(), ...(etat.console.slice(-8).map(t => ecrit(t))), el("h3", {textContent: "Journal"}), ...etat.journal.slice(-20).map(t => el("p", {textContent: t}))];
 }
 function monde() {
   return [el("h2", {textContent: "Monde connu"}), el("p", {textContent: `Vous êtes à ${etat.lieu}. Ce qui suit est ce que le bord a entendu, avec sa fiabilité quand le moteur la donne.`}),
@@ -195,12 +252,13 @@ function monde() {
 function afficherBord() {
   const e = etat, m = e.mission; placerCarte($("vue"));
   $("titre").textContent = e.vaisseau; $("heure").textContent = `Jour ${e.jour}, ${heure(e.minute)}`;
-  $("resume").textContent = `${e.capitaine}, ${e.grade || "capitaine"} · ` + (m ? `${m.titre} : ${m.de} vers ${m.vers}, jour ${m.jours} sur ${m.duree}` : `À quai : ${e.lieu}. ${e.credits.toLocaleString("fr")} crédits`);
+  const statutCapitaine = e.commandement_disponible ? `${e.capitaine}, ${e.grade || "capitaine"}` : "Commandement indisponible";
+  $("resume").textContent = statutCapitaine + " · " + (m ? `${m.titre} : ${m.de} vers ${m.vers}, jour ${m.jours} sur ${m.duree}` : `À quai : ${e.lieu}. ${e.credits.toLocaleString("fr")} crédits`);
   maj("onglets", [onglet, !!m, e.occasions.ouvertes.length], () => [["commandement", "Commandement"], ["equipage", "Équipage"], ["medical", "Infirmerie"], ["dossier", "Dossier et ordres"], ["travail", "Travail"], ["cale", "Cale"], ["cameras", "Caméras"], ["radio", "Radio"], ["renseignement", "Renseignement"], ["occasions", "Occasions" + (e.occasions.ouvertes.length ? ` (${e.occasions.ouvertes.length})` : "")], ["rapports", "Rapports"], ["monde", "Monde connu"], ["port", m ? "Mission" : "Port"], ...(m ? [] : [["vivier", "Recruter"], ["chantier", "Chantier"], ["flotte", "Vaisseaux"]])].map(([k, t]) => bouton(t, () => ouvrirOnglet(k), {"aria-pressed": onglet === k})));
   if (m && ["chantier", "flotte", "vivier"].includes(onglet)) onglet = "port";
   if (onglet === "chantier") maj("panneau", [onglet, e.chantier, e.credits, pose], panneauChantier);
   else if (onglet === "flotte") maj("panneau", [onglet, e.flotte, e.vitrine], panneauFlotte);
-  else if (onglet === "commandement") maj("panneau", [onglet, e.capitaine, e.grade, e.mission, e.port, e.repas, e.gravite, e.besoins, e.bilan, e.console.at(-1), e.officiers, e.objets.alarmes, commun, e.passerelle, e.bord3d], commandement);
+  else if (onglet === "commandement") maj("panneau", [onglet, e.capitaine, e.grade, e.commandement_disponible, e.mission, e.port, e.repas, e.gravite, e.besoins, e.bilan, e.console.at(-1), e.officiers, e.objets.alarmes, commun, e.passerelle, e.bord3d, e.reperes_commandement], commandement);
   else if (onglet === "equipage") maj("panneau", [onglet, choisi, e.infirmerie, e.besoins, e.gens.map(g => [g.nom, g.fait, g.postes, g.repos, g.vu, g.signes])], listeEquipage);
   else if (onglet === "medical") maj("panneau", [onglet,e.medical,e.infirmerie,e.gens.map(g=>[g.nom,g.signes]),e.credits], panneauMedical);
   else if (onglet === "dossier") { const g = personne(choisi); maj("panneau", [onglet, {...g, case: 0, trace: 0}, e.taches, e.elan.gens, {...e.passerelle, vivier: 0}], () => dossier(g)); }
@@ -211,7 +269,7 @@ function afficherBord() {
   else if (onglet === "radio") maj("panneau", [onglet, e.radio], panneauRadio);
   else if (onglet === "renseignement") maj("panneau", [onglet, e.renseignement, e.lieu], panneauRenseignement);
   else if (onglet === "occasions") maj("panneau", [onglet, e.occasions, e.credits], panneauOccasions);
-  else if (onglet === "rapports") maj("panneau", [onglet, e.journal, e.console, e.rapports_bord], rapports);
+  else if (onglet === "rapports") maj("panneau", [onglet, e.journal, e.console, e.rapports_bord, e.archives, e.archives_categories], rapports);
   else if (onglet === "monde") maj("panneau", [onglet, e.lieu, e.journal, e.console.at(-1)], monde);
   else maj("panneau", [onglet, m, e.port, e.elan, e.navigation, e.ordres, capVise, e.console.at(-1)], m ? mission : port);
   $("bord").classList.toggle("voix", !!e.decision?.audiences?.length);
@@ -513,12 +571,14 @@ function cliquer(x, y) {
 /* ---------- Scènes à bord : abordage, assaut, pourparlers ---------- */
 function placerCarte(ou) { if (carte.parentElement !== ou) { ou.prepend(carte); ou.append($("menu")); const z = document.querySelector("[data-zoom]").parentElement; ou.append(z); taille(); } }
 function afficherScene() {
-  const s = etat.scene; placerCarte($("vueScene")); $("titre").textContent = s.titre; $("heure").textContent = s.minute != null ? `minute ${s.minute} sur ${s.duree}` : ""; $("resume").textContent = s.materiel || ""; sale = true;
+  const s = etat.scene; placerCarte($("vueScene")); $("titre").textContent = s.titre;
+  $("heure").textContent = `Jour ${etat.jour} · ${heure(etat.minute)} ${String(etat.seconde).padStart(2, "0")} s`;
+  $("resume").textContent = [s.minute == null ? "" : `Scène, minute ${s.minute} sur ${s.duree}`, s.materiel].filter(Boolean).join(" · "); sale = true;
   fil("filScene", s.journal.length ? s.journal.map(t => [t]) : etat.console.slice(-4).map(t => [t]));
   const dits = {pourparlers: [["Promettre", "promettre"], ["Prouver", "prouver"], ["Menacer", "menacer"], ["Rompre", "rompre"]],
     approche: [["Avancer", "avancer"], ["Tirer sur ce côté", "tirer"], ["S'amarrer", "amarrer"], ["Tourner au nord", "tourner nord"], ["à l'est", "tourner est"], ["au sud", "tourner sud"], ["à l'ouest", "tourner ouest"], ...(s.hacker ? [["Brouiller", "brouiller"], ["Pirater", "pirater"]] : []), ...(s.drones ? [["Drones : éclairer", "drones eclairer"], ["frapper", "drones frapper"], ["escorter", "drones escorter"]] : []), ["Renoncer", "renoncer"]]}[s.genre];
   const reponse = etat.console.filter(t => !t.includes("####")).at(-1) || "";
-  maj("ordresScene", [s, viseScene, etat.console.at(-1)], () => dits ? [ecrit(etat.console.at(-1) || ""), el("div", {className: "ligne"}, dits.map(([t, c]) => bouton(t, () => taper(c)))), s.voix ? el("div", {className: "ligne", style: "margin-top:8px"}, "Qui parle : ", ...s.voix.map(v => bouton(v, () => taper("voix " + v), {"aria-pressed": v === s.parle}))) : null] : ordresScene(s));
+  maj("ordresScene", [s, viseScene, etat.console.at(-1), etat.commandement_disponible], () => dits ? [ecrit(etat.console.at(-1) || ""), el("div", {className: "ligne"}, dits.map(([t, c]) => bouton(t, () => taper(c)))), s.voix ? el("div", {className: "ligne", style: "margin-top:8px"}, "Qui parle : ", ...s.voix.map(v => bouton(v, () => taper("voix " + v), {"aria-pressed": v === s.parle}))) : null] : ordresScene(s));
   maj("commandesScene", [reponse], () => { const i = el("input", {placeholder: "Commande, ou « aide »", "aria-label": "Commande", autocomplete: "off"}); return [el("h2", {textContent: "Réponse"}), dits ? null : ecrit(reponse), el("form", {className: "saisie", onsubmit: ev => { ev.preventDefault(); const v = i.value.trim(); if (v) { i.value = ""; i.blur(); taper(v); } }}, i, bouton("Envoyer", null, {type: "submit"}))]; });
 }
 function ordresScene(s) {
@@ -530,7 +590,9 @@ function ordresScene(s) {
     r.push(...s.equipes.filter(q => q.groupe === g.id).map(q => el("p", {}, el("b", {textContent: q.id + " "}), q.gens.map(x => el("span", {className: x.sante > 400 ? "" : "mal", textContent: `${x.nom} ${pct(x.sante)}  `})), q.robots ? `${q.robots} robots` : "")));
     r.push(el("div", {className: "ligne"}, Object.entries(s.ordres).map(([k, t]) => bouton(t, () => taper(`${g.id} ${k}` + (k === "tenir" || k === "porter" ? ` ${lieu.numero}` : "")), {disabled: (k === "tenir" || k === "porter") && !lieu}))),
       el("div", {className: "ligne", style: "margin-top:5px"}, s.consignes.map(k => bouton({prudent: "prudents", normal: "consigne normale", coute: "coûte que coûte"}[k], () => taper(`${g.id} ${k}`), {"aria-pressed": g.consigne === k})), bouton("Diviser", () => taper(`diviser ${g.id}`)), s.groupes.length > 1 ? bouton("Réunir", () => taper(`reunir ${g.id}`)) : null)); }
-  r.push(el("div", {className: "ligne", style: "margin-top:12px"}, bouton(s.genre === "assaut" ? "Replier tout le monde" : "Cesser le combat", () => taper("rendre"))));
+  r.push(el("div", {className: "ligne", style: "margin-top:12px"},
+    s.auto ? bouton("Fin de minute de la scène", () => taper(s.auto), {disabled: !etat.commandement_disponible}) : null,
+    bouton(s.genre === "assaut" ? "Replier tout le monde" : "Cesser le combat", () => taper("rendre"))));
   return r;
 }
 const metiers = {}, metierDe = nom => metiers[nom];

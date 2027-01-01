@@ -16,8 +16,9 @@ from chantier import liaisons as CO
 from chantier import munitions as MU
 from chantier.echeances_armes import RECHARGE_TUBE
 from chantier import cadences_defense as CD
+from chantier.registre_spatial import Projection
 from chantier.salves import (Salve, croisement, besoin, plans, bon_moment, trop_pres,
-                             REGIMES, RAYON, LARGAGE, ATTENTE, DEROBE, VOLS)
+                             REGIMES, RAYON, LARGAGE, ATTENTE, DEROBE, VOLS, FROID_VU)
 from chantier.contenu import TUILES
 from chantier.propulsions import G
 from objets import armes as A
@@ -58,7 +59,6 @@ CADENCE_LUI = 2           # il tire deux fois moins vite que l'arme ne le permet
 TUBES_AFFUT = 2          # tubes d'un lanceur orientable : lui se tourne vers la cible, quelle que soit la proue
 AXE = 20                 # degrés : un tube fixe ne tire droit que ce qui passe devant la proue
 SANS_NOUS = 600          # sur 1000 : ce que vaut un missile tiré entre deux autres vaisseaux, avant ce que les capteurs y ajoutent ou en retirent
-FROID_VU = 5000          # km : là où l'autre peut remarquer un missile éteint, s'il n'est pas furtif
 GARDE = 60               # secondes pendant lesquelles un ordre forcé du capitaine prime sur le pupitre
 
 EMPLOIS = {"attaque": "sur lui", "defense": "contre les missiles", "cesse": "cesse le feu"}
@@ -581,10 +581,11 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         self.chaleur = clamp(self.chaleur + (40 if regime == "direct" else 25) * nb)      # chauffé dans le tube, il nous en laisse une part
         s = Salve(f"V{self._tirees}", "nous", self.nous, charge, regime, self.chances()["missile"], self._guides(), None if pointe else self.nez)
         s.adv, s.sciemment = self._a, self._sciemment(self._a)
-        s.doser(self._cible_de_salve(s), self.acc_lui)
         s = self._inscrire_salve(s, self.nous)
-        if hasattr(s, "memoriser_piste"):
-            s.memoriser_piste(self._pour(s))
+        if hasattr(s, "fiche"):
+            s.doser_sur_piste(self.conduite_ia['delai'])
+        else:
+            s.doser(self._cible_de_salve(s), self.acc_lui)
         self._noter(f"Salve {s.id} : {nb} missile{'s' if nb > 1 else ''}, {REGIMES[regime]['nom']}" + (f", vers {self._avec('le', self._a)}." if self.plusieurs else "."))
         if regime != "froid":
             self._allumer(s)
@@ -627,7 +628,10 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
     def _partir(self, s, regime):
         s.allumer(regime)
         with self._sur(s.adv or self._a):
-            s.doser(self._cible_de_salve(s), self.acc_lui)
+            if hasattr(s, "fiche"):
+                s.doser_sur_piste(self.conduite_ia['delai'])
+            else:
+                s.doser(self._cible_de_salve(s), self.acc_lui)
 
     def _allumer(self, avec):
         """Les salves qui attendaient à froid partent, réglées pour arriver avec la plus lente."""
@@ -821,12 +825,14 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
             if self.instant < limite and refuse == ordre:
                 continue
             if mode == "valider" and ordre.get("emploi") not in ("defense", "cesse"):  # se protéger ne demande pas d'accord
-                if deja and deja["ordre"] == ordre:
+                references = self._references_proposition(k, ordre)
+                if deja and deja["ordre"] == ordre and deja.get("references") == references:
                     continue
                 if deja:
                     self.propositions.remove(deja)
                 self._n += 1
-                self.propositions.append({"id": self._n, "pupitre": k, "qui": self._qui(k), "texte": texte, "raison": raison, "ordre": ordre, "t": self.instant})
+                self.propositions.append({"id": self._n, "pupitre": k, "qui": self._qui(k), "texte": texte, "raison": raison, "ordre": ordre, "t": self.instant,
+                                          **({"references": references} if references is not None else {})})
                 continue
             try:
                 self._appliquer(k, ordre)
@@ -834,6 +840,9 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
                 continue
             if k != "tir" or "monture" in ordre:
                 self._noter(f"{self._qui(k)} : {texte}.")
+
+    def _references_proposition(self, k, ordre):
+        return None  # banc autonome
 
     def _qui(self, k):
         if self.modes[k] == "ia" and self.ia_active():
@@ -1030,17 +1039,14 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
     def _voler_salve(self, s):
         if s.sciemment and s.allumee():              # la flamme se voit, et il voit vers qui elle va
             self._offenser(s.adv)
+        if hasattr(s, "fiche"):
+            return self.salves.avancer(s)
         cible = self._pour(s)
-        if hasattr(s, "memoriser_piste"):
-            s.memoriser_piste(cible)
         avant = s.distance(cible)
-        echantillon = (tuple(s.fiche["p"]), tuple(s.fiche["v"])) if hasattr(s, "fiche") else None
         s.voler(cible)
         if self._minuterie(s):
             self.salves.remove(s)
             return
-        if hasattr(self.contres, "intercepter"):
-            self.contres.intercepter(s, echantillon)
         if s.regime == "froid" and s.camp == "nous" and not s.reperee and self.instant % 30 == 0:
             portee = FROID_VU * (1 - s.furtif / 1250) * (2 if self._il_eclaire() else 1)
             s.reperee = s.distance(self.eux) < portee and self._reussit(500, "froid", s.id, self.instant)
@@ -1083,7 +1089,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         self._actualiser_munitions()
         self._actualiser_defense()
         t = self.instant
-        if not hasattr(self.contres, "intercepter"):  # banc historique non ancré
+        if not hasattr(self.contres, "lancer"):  # banc historique non ancré
             for c in [c for c in self.contres if c[0] <= t]:
                 self.contres.remove(c)
                 _, s, camp, chance, i = c
@@ -1103,7 +1109,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
                 if d < self.engage and vise > 0:
                     n = min(vise, canaux, self.stocks["antimissiles"] - self.reserve_contre)
                     self._lancer_contres(s, "nous", n, min(850, 380 + aise * 350 // ECHELLE) * self._part("tir") // ECHELLE * (ECHELLE - self.gene()) // ECHELLE * self.pointage // ECHELLE, self.nous)
-                    if hasattr(self.contres, "intercepter"):
+                    if hasattr(self.contres, "lancer"):
                         self._stocks_reels()  # le lanceur du registre a déjà débité
                     else:
                         self._debiter_munitions("antimissiles", n)
@@ -1124,22 +1130,33 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
         """Banc historique : la phase de son exercice reste locale."""
         return self.f["rapprochee"] if self.instant % CD.PROCHE_TIERS == 0 else 0
 
+    def _visees_des_salves(self):
+        for s in self._salves_a_arreter():
+            if getattr(s, "froid_a_reperer", False):
+                p = s.piste_froide(self._id_monde(self._a))
+                visee = Projection(s.mobile.repere, lambda p=p: (p["p"], p["v"] or (0, 0, 0)))
+                yield self.eux.distance(visee), s, visee, p["v"] is not None
+            else:
+                yield s.distance(self.eux), s, s, True
+
     def _se_defendre(self):
         self._actualiser_defense_lui()
         t = self.instant
-        for d, s in sorted(((s.distance(self.eux), s) for s in self._salves_a_arreter()), key=lambda e: e[0]):
-            if self.pret_lui <= t and d < CONTRE["portee"] and hasattr(self.contres, "disponible"):
+        for d, s, visee, vitesse_connue in sorted(self._visees_des_salves(), key=lambda e: e[0]):
+            peut_tirer = vitesse_connue and self.pret_lui <= t and d < CONTRE["portee"]
+            if peut_tirer and hasattr(self.contres, "disponible"):
                 self.f["contre"] = self.contres.disponible(self.eux)
-            if self.pret_lui <= t and d < CONTRE["portee"] and self.f["contre"] > 0:
+            if peut_tirer and self.f["contre"] > 0:
                 en_vol = self._contres_visant(s, self.eux)
                 n = min(s.objets * 2 - en_vol, max(1, self.defense() * (1500 - self.sourd) // 1500), self.f["contre"])
                 if n > 0:
-                    self._lancer_contres(s, "nous" if self._a.camp == NOUS else "ennemi", n, 480 * (1500 - self.sourd) // 1500 * self._de_face(s), self.eux)
+                    chance = 480 * (1500 - self.sourd) // 1500 * self._de_face(visee)
+                    self._lancer_contres(s, "nous" if self._a.camp == NOUS else "ennemi", n, chance, self.eux, visee=visee)
                     self.f["contre"] -= n
                     self._echeance_defense_lui(t + CD.CONTRE_TIERS)
             if d < 1500:
                 for i in range(self._engager_proche_lui()):
-                    self._abattre(s, 400 * self._de_face(s), "proche", i)
+                    self._abattre(s, 400 * self._de_face(visee), "proche", i)
             break
 
     def _de_face(self, s):
@@ -1153,8 +1170,8 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
     def _contres_visant(self, s, source):
         return self.contres.nombre(s, source) if hasattr(self.contres, "nombre") else sum(c[1] is s for c in self.contres)
 
-    def _lancer_contres(self, s, camp, n, chance, d_ou):
-        dx, dy, vx, vy = d_ou.vers(s)
+    def _lancer_contres(self, s, camp, n, chance, d_ou, visee=None):
+        dx, dy, vx, vy = d_ou.vers(s if visee is None else visee)
         d = hypot(dx, dy)
         v = -(dx * vx + dy * vy) / d if d else 0
         # Plus il arrive vite, plus il est dur à croiser ; plus il lui reste de réserve, plus il se dérobe.
@@ -1478,10 +1495,11 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
             s.adv, s.tireur = proie, moi
         else:
             self._choisir_but(s)
-        s.doser(self._pour(s), acc)
         s = self._inscrire_salve(s, self.eux)
-        if hasattr(s, "memoriser_piste"):
-            s.memoriser_piste(self._pour(s))
+        if hasattr(s, "fiche"):
+            s.doser_sur_piste(self.conduite_ia['delai'])
+        else:
+            s.doser(self._pour(s), acc)
         self._voir_tirer(moi, s)
         self._le_revoir()
 
@@ -1610,7 +1628,7 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
                 guidee = self._tenue(s) if s.camp == "nous" else None
             ami = s.camp == "nous" and not s.tireur
             salves.append({"id": s.id, "camp": "nous" if ami else (s.tireur or s.adv).avis, "x": s.x, "y": s.y, "vx": s.vx, "vy": s.vy, "echos": self._estime(s),
-                           "vrais": len(s.vivants) if ami or niveau == 3 else None, "arrivee": a and round(a), "allumee": s.allumee(), "froid": s.regime == "froid", "retour": s.retour, "reperee": s.reperee, "gaz": bool(s.gaz) and ami,
+                           "vrais": len(s.vivants) if ami or niveau == 3 else None, "arrivee": a and round(a), "allumee": s.allumee(), "froid": s.regime == "froid", "retour": s.retour, "reperee": not hasattr(s, "fiche") and s.reperee, "gaz": bool(s.gaz) and ami,
                            "nez": s.nez and round(s.nez), "guidee": guidee, "contre": sur.id if ami else s.but.id if s.but and s.but is not self.bord else None, "detruite": max(0, s.limite - self.instant) if ami and s.limite else None,
                            "distance": round(s.distance(self.nous)), "reserve": round(100 * s.reserve / s.dv) if ami else None,
                            "charge": _dire(s.charge) if ami else "missiles", "vises": self._contres_visant(s, self.nous)})
@@ -1635,7 +1653,8 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
             "modules": [{"cle": k, "nom": n, "etat": self.p.modules[k]} for k, n in S.MODULES.items()], "cargos": [self.cargos, self.escorte],
             "exercice": self.exercice, "pupitres": [{"cle": k, "nom": f["nom"], "qui": self._qui(k), "uid": self.postes.get(k), "mode": self.modes[k], "officier": self.delegue(k), "aisance": self.aisance(k), "ia": self.ia_sait(k), "force": max(0, self.force.get(k, 0) - self.instant), "arrive": max(0, self.prise.get(k, 0) - self.instant)} for k, f in PUPITRES.items()],
             "gens": [{"uid": u, "nom": q["nom"], "metier": q["role"], "valide": q["sante"] > 0, **({} if getattr(self.p, "carriere_reelle", False) else {"sante": q["sante"]})} for u, q in self.p.equipage.items()],
-            "propositions": self.propositions, "ia": {"nom": IAS[self.ia]["nom"], "competence": IAS[self.ia]["competence"], "muette": self.ia_muette}, "retour": self.retour() if self.fin else None}
+            "propositions": [{k: v for k, v in p.items() if k != "references"} for p in self.propositions],
+            "ia": {"nom": IAS[self.ia]["nom"], "competence": IAS[self.ia]["competence"], "muette": self.ia_muette}, "retour": self.retour() if self.fin else None}
 
 
 def _effets(famille, points, course, bouclier, blindage, echelle):

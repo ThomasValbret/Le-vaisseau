@@ -6,6 +6,7 @@ La réponse met le temps de la lumière à revenir, et ses effets avec elle : l'
 
 from chantier import communications as CO
 from chantier import fautes as F
+from chantier import identifiants as IDS
 from chantier import occasions as O
 from chantier import quarts as Q
 from chantier.vaisseau import Interdit
@@ -46,7 +47,8 @@ def radio(c, qui=None):
     liste, e, maintenant = CO.interlocuteurs(c, qui), F.etat(c), _minute(c)
     face = next((x for x in liste if x["id"] == qui), None)
     return {"liste": [{k: x[k] for k in ("id", "nom", "lieu", "camp", "genre", "delai_min", "humeur")} for x in liste], "qui": face and face["id"], "sujets": CO.sujets(c, face["id"]) if face else [],
-            "echanges": [{"nom": x["nom"], "dit": x["dit"], **({"reponse": x["reponse"], "suites": x["suites"]} if x["lue"] else {"dans": max(1, x["arrive"] - maintenant)})} for x in reversed(c.vie.get("radio", ()))],
+            "echanges": [{"nom": x["nom"], "dit": x["dit"], **({"reponse": x["reponse"], "suites": x["suites"]} if x["lue"] else {"dans": max(1, x["arrive"] - maintenant)})}
+                         for x in reversed(c.vie.get("radio", ())) if x.get("capitaine_id") == IDS.personne(c) and "perte" not in x],
             "pretexte": e["pretexte"], "risque": CO.risque_pretexte(c), "pretextes": {} if c.onu else {k: p["nom"] for k, p in CO.PRETEXTES.items()},
             "soute": {"tonnes": CO.tonnage(c), "place": CO.capacite(c), "quoi": [[q, round(n, 1)] for q, n in CO.soute(c).items()]},
             "detenus": {"places": CO.places(c), "gens": [{"nom": d["nom"], "sorte": d["sorte"], "jours": c.jour - d["jour"], "valeur": d["valeur"]} for d in e["detenus"]]}}

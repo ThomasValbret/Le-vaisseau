@@ -150,7 +150,14 @@ class Melee:
         """Ce sur quoi tire la défense de celui dont on parle : chacun couvre ses voisins."""
         a = self._a
         if a.contre_nous:
-            return [s for s in self.salves if s.camp == "nous" and (s.regime != "froid" or s.reperee) or s.but is a]
+            menaces = []
+            for s in self.salves:
+                if getattr(s, "froid_a_reperer", False):
+                    if s.piste_froide(self._id_monde(a)):
+                        menaces.append(s)
+                elif s.camp == "nous" and (s.regime != "froid" or s.reperee) or s.but is a:
+                    menaces.append(s)
+            return menaces
         return [s for s in self.salves if s.camp == "ennemi" and a.camp == NOUS or s.but is a or s.camp == "nous" and s.adv is a and s.regime != "froid"]
 
     def _oublier_ses_buts(self, a):

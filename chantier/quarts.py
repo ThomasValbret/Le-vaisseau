@@ -22,6 +22,7 @@ from . import besoins as B
 from . import branle_bas as BR
 from . import climat as CLI
 from . import interventions as IV
+from . import identifiants as IDS
 from . import commandement as COM
 from . import infirmerie as INF
 from . import presence as PC
@@ -314,7 +315,7 @@ def moment(c, nom, minute=None):
     t = ((q["minute"] if minute is None else minute) - QUARTS[q["gens"][nom]["quart"]]) % JOUR
     h = SE.heures(c, nom)
     fin = 2 * REPAS + int(h * HEURE)
-    sommeil=SOM.duree_planifiee(SA.corps(c,nom) or {},SE.sommeil(h),libre=not c.mission)
+    sommeil = SOM.duree_planifiee(SA.corps(c, nom) or {}, SE.sommeil(h), libre=DT.port_amarrage(c) is not None)
     if t >= JOUR - ceil(sommeil * HEURE - 1e-9):
         return "dormir"
     if t < REPAS or (fin - REPAS) // 2 <= t - REPAS // 2 < (fin - REPAS) // 2 + REPAS or fin + HEURE <= t < fin + HEURE + REPAS:
@@ -474,10 +475,10 @@ def accepter(c):
         horaire(c, nom, list(QUARTS)[i % 3])
 
 
-def canal(c, nom, plan=None):
-    """Comment le capitaine atteint quelqu'un : (« lui-même », « de vive voix », « intercom » ou « messager », minutes)."""
+def canal(c, nom, plan=None, *, emetteur=None):
+    """Canal de l'émetteur réel (capitaine par défaut), et délai en minutes."""
     plan, q = plan or Plan(c), activer(c)
-    nom, chef = _personne(c, nom), c.capitaine["nom"]
+    nom, chef = _personne(c, nom), _personne(c, emetteur) if emetteur is not None else c.capitaine["nom"]
     if nom == chef:
         return "lui-même", 0
     a, b = (tuple(q["gens"][n]["case"]) for n in (chef, nom))
@@ -516,6 +517,7 @@ def _verifier(c, nom, ordre, plan):
         elif quoi != "reparer":
             if raison := IV.refus(c, nom, quoi, case):
                 raise Interdit(raison)
+            o["composant_id"] = IDS.assurer_composant(c.societe, c.vaisseau.cases[case]["equipement"])
         else:
             t = c.vaisseau.dessus(case)
             if not t:
@@ -624,6 +626,7 @@ def _verifier(c, nom, ordre, plan):
         if quoi != "parler" or o.get("cible") != c.capitaine["nom"] or ordre["rapport"] not in ("machines", "securite", "navigation", "intendance"):
             raise Interdit("Un compte rendu se remet au capitaine lors d'un entretien.")
         o["rapport"] = ordre["rapport"]
+        o["destinataire_id"] = IDS.personne(c)
     return o
 
 
@@ -1106,7 +1109,9 @@ def _executer(c, plan, nom, g, evenements):
         return False
     elif quoi in ("bidouiller", "inspecter"):
         case = tuple(o["case"])
-        if raison := IV.refus(c, nom, quoi, case):
+        raison = (IV.refus(c, nom, quoi, case, composant=o["composant_id"])
+                  if o.get("composant_id") else "La machine désignée par cet ancien ordre n'est pas attestée.")
+        if raison:
             evenements.append(_evenement("bloque", f"{nom} s'arrête. {raison}", nom, g))
             return True
         if quoi == "bidouiller" and not _prendre(c, plan, g, o):
@@ -1122,6 +1127,8 @@ def _executer(c, plan, nom, g, evenements):
     elif quoi == "eteindre":
         return _eteindre(c, plan, nom, g, o)
     elif quoi in ("soigner", "parler"):
+        if o.get("rapport") and o.get("destinataire_id") != IDS.personne(c):
+            return True
         if o["cible"] not in c.vie["quarts"]["gens"]:
             return True
         autre = c.vie["quarts"]["gens"][o["cible"]]
@@ -1754,13 +1761,13 @@ def avancer(c, minutes=1, pas=1):
     return avancer_secondes(c, minutes * 60, pas=pas)
 
 
-def avancer_secondes(c, secondes, pas=1, *, physique=None, interrompre=lambda: False):
+def avancer_secondes(c, secondes, pas=1, *, physique=None, interrompre=lambda: False, attendre_decision=True):
     """Même échéancier pour les quarts en voyage, pendant un engagement ou
     pendant la récupération d'un engin. Le mouvement est injecté : lui seul
     dépend des ordres et de la granularité du calcul spatial.
     """
     from . import bord3d as B3, horloge as H
-    if physique is None and c.mission and c.etape():
+    if attendre_decision and physique is None and c.mission and c.etape() and COM.titulaire_peut_agir(c):
         return [_evenement("decision", "On attend votre décision.", pause=True)]
     if physique is None or not actif(c):
         activer(c)
@@ -1773,9 +1780,16 @@ def avancer_secondes(c, secondes, pas=1, *, physique=None, interrompre=lambda: F
                 g["trace"] = []
         plan, ev = _pas_bord(c, plan, dt)
         return ev
+    # La veille de la carrière ne se superpose pas au lecteur tactique actif.
+    from . import veille_monde as VM
+    dernier_releve = H.instant(c)
     def echeances():
+        nonlocal dernier_releve
         from . import tirs as TI, tirs_recus as TR, registre_spatial as RS
         RS.resoudre_contacts(c)
+        if physique is None and H.instant(c) > dernier_releve:
+            VM.avancer(c)
+            dernier_releve = H.instant(c)
         TI.echeances(c, H.date(c))
         TR.echeances(c, H.date(c))
         # Le journal de simulation contient aussi les impacts lointains inconnus.
@@ -1788,7 +1802,7 @@ def avancer_secondes(c, secondes, pas=1, *, physique=None, interrompre=lambda: F
         CAM.recevoir_notice(c, alarme, preuve["source"], preuve["canal"], "alerte")
         return [dict(_evenement("impact", alarme, pause=True), **preuve)]
     return H.avancer(c, secondes, physique or (lambda dt: B3.avancer(c, dt / 60)), minutes,
-                     lambda: 1 if pas == 1 or _pressant(c) else pas, interrompre, echeances=echeances)
+                     lambda: 1 if pas == 1 or _pressant(c) or (physique is None and VM.candidats(c)) else pas, interrompre, echeances=echeances)
 
 
 def _pas_bord(c, plan, dt):
@@ -1965,7 +1979,7 @@ def _arriver(c):
         from . import bord3d as B3
         B3.renouveler_air(c)
     r = [_evenement("journal", t) for _, t in c.journal[avant:]]
-    if c.mission and c.etape():
+    if c.mission and c.etape() and COM.titulaire_peut_agir(c):
         return r + [_evenement("decision", "On attend votre décision.", pause=True)]
     return r + ([] if c.mission else [_evenement("arrivee", f"Arrivée : {c.lieu}.", pause=True)])
 
@@ -1975,12 +1989,16 @@ def _sur_place(c):
     c.vie["solaire"].pop("passe")
     avant = len(c.journal)
     c._parvenir()
-    return [_evenement("journal", t) for _, t in c.journal[avant:]] + [_evenement("decision", "Nous y sommes. On attend votre décision.", pause=True)]
+    r = [_evenement("journal", t) for _, t in c.journal[avant:]]
+    if COM.titulaire_peut_agir(c):
+        r.append(_evenement("decision", "Nous y sommes. On attend votre décision.", pause=True))
+    return r
 
 
 def _jour(c):
     """Minuit : le moteur de la carrière compte ce qui a été fait."""
     q, avant, r = c.vie["quarts"], len(c.journal), []
+    mission_avant, etape_avant = c.mission, c.etape()
     hier, voyage, blesses = c.jour, q["voyage"], {n for n in c.equipage if INF.malade(c, n)}
     if c.mission:
         c._route(1, continu=True)
@@ -2019,7 +2037,8 @@ def _jour(c):
             r.append(_evenement("blesse", f"{n} est blessé·e ou malade.", n, q["gens"].get(n), pause=True))
     if rappel:
         r.append(_evenement("alerte", rappel, pause=True))
-    if c.mission and c.etape():
+    etape = c.etape()
+    if etape and (c.mission is not mission_avant or etape is not etape_avant) and COM.titulaire_peut_agir(c):
         r.append(_evenement("decision", "On attend votre décision.", pause=True))
     elif voyage and not c.mission:
         r.append(_evenement("arrivee", f"Arrivée : {c.lieu}.", pause=True))

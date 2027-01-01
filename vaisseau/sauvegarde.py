@@ -25,16 +25,26 @@ def _nom(fichier):
     return Path(fichier).stem if fichier else "La Parole"
 
 
+def _plan_visible(v):
+    """Les références de composants sont propres à la sauvegarde de carrière."""
+    return {**v, "tuiles": [{k: valeur for k, valeur in t.items() if k != "composant_id"}
+                           for t in v["tuiles"]]}
+
+
 def lire_plan(fichier):
     """Lit un vaisseau sur le disque ; None : le vaisseau de départ. Voir verifier()."""
-    return verifier(_charger(fichier), _nom(fichier))
+    lu = verifier(_charger(fichier), _nom(fichier))
+    lu["plan"] = _plan_visible(lu["plan"])
+    return lu
 
 
 def _charger(fichier):
     """fichier None : une partie neuve, donc toujours le vaisseau de départ d'aujourd'hui, jamais une copie qui vieillit."""
     if fichier is None:
         from chantier.carriere import Carriere
-        return Carriere("parole").exporter()
+        d = Carriere("parole").exporter()
+        d["vaisseau"] = _plan_visible(d["vaisseau"])
+        return d
     try:
         return json.loads(Path(fichier).read_text(encoding="utf-8"))
     except OSError as e:

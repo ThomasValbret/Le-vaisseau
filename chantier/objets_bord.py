@@ -5,6 +5,7 @@ qu'elle craint viennent de objets/physique.py. L'état tient dans q["objets"] = 
 [x, y, force], ou [x, y, étage, force] ; la force va de 0 à 1000.
 """
 
+from bisect import bisect_right
 from dataclasses import replace
 from types import SimpleNamespace
 
@@ -12,7 +13,7 @@ from objets.physique import abime, physique
 
 from . import besoins as B, hematologie as HEM, immunologie as IM
 from . import rangements as R
-from .contenu import TUILES
+from .contenu import LIEUX, TUILES
 from .rangements import froid, specialises
 from .histoire import tirage
 from .vaisseau import VOISINS, Interdit, decaler
@@ -387,20 +388,82 @@ def vue(c, plan):
     return {"piles": piles, "feux": o["feux"], "tonnes": poids(c), "jours": nombre(c, "rations") // max(1, len(c.equipage) + 1 - c.vaisseau.somme("nourrit")), "litres": R.SUPPORTS["rack_arrimage"].volume_l, "charge": R.SUPPORTS["rack_arrimage"].charge_kg}
 
 
-def commander_pharmacie(c, plan, objet, nombre):
+def sources_pharmacie(c):
+    """Le port atteint, sa réserve et son producteur de médicaments, selon leur disponibilité."""
+    from . import allegeance as A, detours as DT
+
+    lieu = DT.port_amarrage(c)
+    if lieu not in LIEUX or A.refuse(c, lieu):
+        return None
+    reserve = c.societe.get("stocks", {}).get(lieu, {})
+    vendeurs = c.societe.get("vendeurs", {}).get("médicaments", {})
+    for site, quantite in sorted(vendeurs.items()):
+        vendeur, _, region = site.rpartition("@")
+        if quantite > 0 and region == lieu and vendeur in c.societe.get("orgs", {}):
+            return lieu, reserve, vendeur
+    return (lieu, reserve, None) if reserve.get("médicaments", 0) > 0 else None
+
+
+def _recu_pharmacie(c, lieu, vendeur, objet, livre, cout):
+    from societe.catalogue import org
+    from . import identifiants as IDS, temoignages as TEM
+
+    origine = org(c.societe, vendeur).nom if vendeur else "la réserve régionale"
+    article = fiche(objet)
+    texte = f"{origine} livre {livre} unité(s) de {article.nom} à {lieu} pour {cout} crédits."
+    reference = IDS.allouer(c.societe, "pharmacie-", "numero_achat_pharmacie")
+    TEM.verser_document(c, "pharmacie", reference, "livraison", {
+        "source": vendeur or lieu, "lieu": lieu, "objet": objet, "nombre": livre,
+        "masse_kg": livre * article.masse, "credits": cout, "texte": texte,
+    }, destinataire=IDS.personne(c))
+    c.noter(texte)
+
+
+def commander_pharmacie(c, objet, nombre):
     """Approvisionnement explicite au port, débité et limité par le rangement réel."""
-    if c.mission or objet not in ("antibiotiques","antalgiques","antiviraux","antifongiques","supplements_nutritionnels","boite_pansements","contraceptifs","lait_infantile",*HEM.POCHES,*IM.VACCINS) or not isinstance(nombre,int) or nombre<1:
-        raise Interdit("Commande pharmaceutique indisponible.")
-    restant = min(nombre, max(0,c.credits)//PRIX[objet]) if not c.onu else nombre
+    from . import bord3d as B3, communications as CO, quarts as Q
+
+    if type(nombre) is not int or not 1 <= nombre <= 10000:
+        raise Interdit("Quantité pharmaceutique invalide.")
+    if objet not in ("antibiotiques", "antalgiques", "antiviraux", "antifongiques",
+                     "supplements_nutritionnels", "boite_pansements", "contraceptifs",
+                     "lait_infantile", *HEM.POCHES, *IM.VACCINS):
+        raise Interdit("Article pharmaceutique indisponible.")
+    sources = sources_pharmacie(c)
+    if sources is None:
+        raise Interdit("Le service pharmaceutique local n'est pas accessible.")
+    lieu, reserve, vendeur = sources
+    prix = 0 if c.onu else PRIX[objet]
+    restant = min(nombre, int(max(0, c.credits) // prix)) if prix else nombre
+    points = fiche(objet).masse / (1000 * CO.TONNES_PAR_POINT_STOCK)
+    stock = max(0., reserve.get("médicaments", 0))
+    # Employer le même produit pour borner la livraison et débiter la réserve.
+    disponibles = bisect_right(range(restant + 1), stock, key=lambda unites: unites * points) - 1
+    if vendeur is None:
+        restant = min(restant, disponibles)
+    if not restant:
+        return 0
+    if "solaire" not in c.vie:
+        B3.placer_solaire(c)
+    if not Q.actif(c):
+        Q.activer(c)
+    plan = Q.Plan(c)
     livre = 0
-    for case in places(c,plan,objet):
-        n = min(restant, accueil(c,objet,case))
-        if n>0:
-            poser(c,objet,n,case)
+    for case in places(c, plan, objet):
+        n = min(restant, accueil(c, objet, case))
+        if n > 0:
+            poser(c, objet, n, case)
             livre += n
             restant -= n
         if not restant:
             break
-    if not c.onu:
-        c.credits -= livre*PRIX[objet]
+    de_la_reserve = min(livre, disponibles)
+    du_producteur = livre - de_la_reserve
+    c.credits -= livre * prix
+    if de_la_reserve:
+        # Un achat de quelques unités est inférieur à l'arrondi du commerce à la tonne.
+        reserve["médicaments"] = max(0., reserve["médicaments"] - de_la_reserve * points)
+        _recu_pharmacie(c, lieu, None, objet, de_la_reserve, de_la_reserve * prix)
+    if du_producteur:
+        _recu_pharmacie(c, lieu, vendeur, objet, du_producteur, du_producteur * prix)
     return livre

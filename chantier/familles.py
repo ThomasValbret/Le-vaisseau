@@ -242,6 +242,7 @@ def naissance(c,g,minute=None):
     fin(c,g,"naissance" if noms else "perte_grossesse",minute)
     return noms[0] if noms else None
 def _naissance(c,g,x,minute):
+    from . import identifiants as IDS
     e=etat(c);m=g["mere"];p=SA.corps(c,m);jour=minute//JOUR+1;j=jour-g["debut"]
     nom=c._nom_libre(x["id"])
     a=max(.4,min(4.5,3.3*x["croissance"]*borne((j-140)/126,.15,1.05)/(1+.16*(len(foetus_de(c,g))-1))))
@@ -261,6 +262,7 @@ def _naissance(c,g,x,minute):
     if j<245 or x["croissance"]<.65:
         SA.regler_oxygene(c,nom,max(250,round(850*x["croissance"]*min(1,j/245))),corps["minute"])
         corps["prematurite_j"]=max(0,245-j)
+    IDS.assurer_personne(c, n)
     e["enfants"][nom]=n
     c.noter(f"Naissance déclarée au bord : {nom}. Une personne supplémentaire est à charge.")
     return nom
@@ -364,12 +366,10 @@ def nourrir(c,n,e,a):
         if disponible and _u(c,e["id"],"allaitement")<.75:
             e["allaitement"]=True
             part=min(1.,p["nutrition"]/800.)
-            if c.mission:p["nutrition"]=max(0.,p["nutrition"]-1.*part)
+            p["nutrition"] = max(0., p["nutrition"] - part)
             return part
         e["allaitement"]=False
-        if not c.mission:return 1.
         return float(bool(c.vie.get("quarts") and OB.consommer(c,"lait_infantile",1)))
-    if not c.mission:return 1.
     from . import repas as RP
     if not c.vie.get("quarts"):return 0.
     portions=1 if a<4 else 2 if a<11 else RP.PORTIONS_PAQUET
@@ -384,11 +384,8 @@ def grandir(c,n,e):
     if not e["a_bord"] or e["jour_maj"]>=c.jour:return
     a=age(c,e)
     from . import enfance as EN
-    if c.vie.get("quarts") and (e.get("jour_presence_quarts")==c.jour-1 or e.get("jour_soins_reels")==c.jour-1):
-        proches,heures,etude=EN.soins_reels(c,e)
-    elif c.vie.get("quarts") and c.mission:
-        # En route, aucun soin inventé si aucun geste n’a été joué.
-        proches,heures,etude=[],0.,0.
+    if c.vie.get("quarts"):
+        proches, heures, etude = EN.soins_reels(c, e)
     else:
         proches,heures=aidants(c,e);etude=None
     e["aidants"]=proches
@@ -396,7 +393,6 @@ def grandir(c,n,e):
     part=nourrir(c,n,e,a);SA.nourrir(c,n,part)
     from . import repas as RP
     RP.apport_dependant(c,n,part,c.jour-1)
-    if not c.mission:SA.abreuver(c,n,1.)
     e["heures_soins"]+=heures
     e["croissance"]=borne(e["croissance"]+.0007*(part-.85)-.001*max(0,.65-p["nutrition"]/1000.),.35,1.08)
     taille_gen=GEN.taille(e["genome"])
@@ -461,7 +457,7 @@ def engager(c,nom):
     c.embaucher(nom,{"specialite":specialite,"competence":min(500,round(150+niveau*.35)),
         "technique":min(500,round(100+e["apprentissage"]["technique"]*.4)),
         "grade":C.MATELOT,"confiance":500,"naissance":e["naissance"],"epargne":0,
-        "type_reproductif":"ovocytaire" if e["genre"]=="femme" else "spermatique"})
+        "type_reproductif":"ovocytaire" if e["genre"]=="femme" else "spermatique"}, dependant=True)
     c.equipage[nom]["genre"]=e["genre"]
     e.update(a_bord=False,engage=True,candidature=None)
     p["hors_bord"]=False;p["maturation"]={}

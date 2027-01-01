@@ -1,6 +1,5 @@
 name: Essais du jeu intégré
 on:
-  push:
   pull_request:
   workflow_dispatch:
 permissions:
@@ -9,21 +8,7 @@ concurrency:
   group: essais-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  rapide:
-    if: github.event_name == 'push'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      QT_QPA_PLATFORM: offscreen
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: python -m compileall -q fiches chantier vaisseau societe technologies objets tests
-      - run: python -m unittest -q tests.test_quai tests.test_hybride tests.test_sante tests.test_campagne
   parties:
-    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -43,7 +28,7 @@ jobs:
       # un processus par fichier, les plus gros d'abord : l'essai le plus long n'attend plus les autres
       - run: ls tests/test_*.py | awk "NR % 6 == ${{ matrix.partie }}" | xargs ls -S | xargs -n 1 -P "$(nproc)" python -m unittest
   essais:
-    if: always() && github.event_name != 'push'
+    if: always()
     needs: parties
     runs-on: ubuntu-latest
     steps:

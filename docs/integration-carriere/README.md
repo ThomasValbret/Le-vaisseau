@@ -12,7 +12,7 @@ Référence de départ : PR #108, `6d2754a81a911fd82485fd5e0ad170f4367d22d1`, ap
 
 - [Registre maintenu](registre.json) : fonctionnalités, limites, fournisseurs, tests et correspondances des technologies prévues.
 - [Inventaire généré](inventaire.md) : toutes les entrées du périmètre annoncé, y compris les histoires et la réserve.
-- [Proposition PR100 recensée](propositions-100.json) : 56 ajouts technologiques, 168 ajouts d'objets et 64 modifications d'objets dans la source exacte `Game-generation/Le-vaisseau@32de8335056123f443c8ed1ff4dffc4af5f81897`. Aucun code de cette branche n'a été exécuté pour ce recensement.
+- [Proposition PR100 recensée](propositions-100.json). Le diff historique de `d048d8e` à `Game-generation/Le-vaisseau@32de8335056123f443c8ed1ff4dffc4af5f81897` contient 56 ajouts technologiques, 168 ajouts d'objets et 38 modifications d'objets. Les 26 autres écarts du premier relevé proviennent du commit `9096f3f` du dépôt actif. La [note de provenance](../echange/codex/s6-provenance-pr100-2026-12-31.md) conserve leurs identifiants et la vérification des deux comparaisons.
 - [Clients graphiques](../clients-graphiques.md) : une branche d'intégration et trois clients, pas trois carrières.
 - [Rapport de correction et de parité](../echange/codex/parite-carriere-2026-12-29.md) : preuves, décisions d'implémentation et limites.
 

@@ -52,7 +52,20 @@ class Dossiers(unittest.TestCase):
         c = Carriere(3)
         c.postes["second"] = "Maud"
         c.equipage["Jun"]["confiance"] = 100
-        dit = lambda: [setattr(c, "jour", 60 * i + 1) or D.avis(c, "Jun") for i in range(20)]
+        # Une appréciation est reçue lors d'un entretien, pas calculée
+        # lorsque le capitaine ouvre le dossier. Garder les mêmes invariants
+        # statistiques sur les avis effectivement transmis.
+        self.assertIn("Aucun avis reçu", D.avis(c, "Jun"))
+        def dit():
+            # Même graine et mêmes dates dans chaque scénario, sans
+            # faire reculer l'horloge d'une carrière déjà parcourue.
+            copie = Carriere.importer(c.exporter())
+            avis = []
+            for i in range(20):
+                copie.jour = 60 * i + 1
+                D.transmettre_avis(copie, "Maud")
+                avis.append(D.avis(copie, "Jun"))
+            return avis
         self.assertTrue(all("Méfiez" in x or "Quelque chose" in x for x in dit()))
         self.assertGreater(sum("Méfiez" in x for x in dit()), 10)
         c.vie["liens"][V._cle("Maud", "Jun")] = 90

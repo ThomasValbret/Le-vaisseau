@@ -25,11 +25,13 @@ from . import convoitises as CV
 from . import acceleration as AC
 from . import amenagement as AME
 from . import besoins as B
+from . import temoignages as TEM
 from . import carte as CA
 from . import tirs as TI
 from . import alentours as AL
 from . import approches as AP
 from . import branle_bas as BR
+from . import veille_monde as VM
 from . import contenu as C
 from . import detours as DT
 from . import dossiers as D
@@ -66,7 +68,7 @@ from .vaisseau import FACES, Interdit, etage, lire_case, recette
 from .vaisseau import case as en_case
 
 AIDE = """\
-VOIR      plan | etat | fiche X,Y | catalogue | materiaux | technos | mission | journal
+VOIR      plan | etat | fiche X,Y | catalogue | materiaux | technos | mission | journal | connaissances
 BÂTIR     poser TUILE X,Y [X,Y] [materiau]   ex. : poser coque 3,2 8,2 titane
           retirer X,Y | reparer | annuler     deux coins = un rectangle
           jours N | finir                     passe N jours, ou finit les travaux
@@ -143,7 +145,7 @@ SERVIR    missions | accepter N | renoncer    ce que ce port propose, au lieu de
           partir | 1, 2, 3                    part en mission, puis répond aux évènements
           sortie                              une journée de réparations dans l'espace, en mission
           reporter                            fait un courrier avant une longue mission, ou la reprend
-""" + "\n".join(x.AIDE for x in (NAV, INS, P, AM, TI, AP, AL, BR, CV, COM, EF, SE, CO, OC, FA, RE, TN, IV)) + """
+""" + "\n".join(x.AIDE for x in (NAV, INS, P, AM, TI, AP, AL, BR, VM, CV, COM, EF, SE, CO, OC, FA, RE, TN, IV)) + """
 AUTRE     sauver FICHIER | charger FICHIER | aide | quitter"""
 
 
@@ -353,8 +355,11 @@ def _virgule(x):
 
 
 def ecran_liens(c):
-    vus = D.vus(c)
-    return "\n".join(f"  {a} et {b} " + ("sont toujours à la même table." if amis else "ne se parlent plus.") for a, b, amis in vus[:20]) or "Rien ne vous a frappé à table."
+    rapport = D.rapport_relations(c)
+    if rapport is None:
+        return "Aucun compte rendu de relations reçu. Convoquez votre second."
+    d = rapport["donnees"]
+    return f"{d['source']}, rapport reçu à {rapport['date']} s : {d['texte']}."
 
 
 def ecran_dossier(c, nom=""):
@@ -682,7 +687,8 @@ def executer(c, ligne):
     try:
         ecrans = {"plan": ecran_plan, "carte": CA.ecran, "capitaine": ecran_capitaine, "camp": ecran_camp, "etat": ecran_etat, "catalogue": ecran_catalogue, "materiaux": ecran_materiaux,
                   "technos": ecran_technos, "contrats": ecran_contrats, "port": ecran_port, "equipage": ecran_equipage, "postes": ecran_postes, "monde": ecran_monde, "vie": ecran_vie, "besoins": ecran_besoins, "liens": ecran_liens, "mission": ecran_mission, "missions": ecran_missions, "vol": ecran_vol, "moteurs": ecran_moteurs, "amenagements": AME.ecran, "vaisseaux": ecran_vaisseaux,
-                  "journal": lambda c: "\n".join(f"[jour {j}] {t}" for j, t in c.journal) or "Rien encore.", "aide": lambda c: AIDE}
+                  "journal": lambda c: "\n".join(r["texte"] for r in TEM.notices_recues(c, limite=400)) or "Rien encore.",
+                  "connaissances": lambda c: "\n".join(TEM.exposer_connaissances(c)), "aide": lambda c: AIDE}
         if cmd == "navire":
             argument()
             return c, CA.dossier(c, " ".join(args)), True
@@ -757,13 +763,11 @@ def executer(c, ligne):
             avis = [f"{n} · {a['texte']}" for n, a in d["avis_psychologiques"].items()]
             return c, "\n".join([entete, *diagnostics, *avis]), True
         if cmd == "pharmacie":
-            from . import objets_bord as OB, quarts as Q, medecine_bord as MB
+            from . import quarts as Q, medecine_bord as MB
             if args:
                 if len(args)!=2:
                     raise Interdit("pharmacie OBJET N")
-                c._a_quai()
-                Q.activer(c)
-                n=OB.commander_pharmacie(c,Q.Plan(c),args[0],int(args[1]))
+                n = MB.acheter(c, args[0], int(args[1]))
                 return c,f"{n} unité(s) livrée(s).",True
             if not Q.actif(c):
                 return c,"Le stock physique est disponible dans les quarts.",True
@@ -785,7 +789,7 @@ def executer(c, ligne):
             return c, ("Signé" if signe else "Résilié") + f" : {C.CONTRATS[args[0]]['nom']}.", True
         if cmd in ecrans:
             return c, ecrans[cmd](c), True
-        texte = next((r for x in (P, AM, CV, COM, EF, SE, CO, OC, FA, RE, INS, TI, AP, AL, BR) if (r := x.commande(c, cmd, args))), None)
+        texte = next((r for x in (P, AM, CV, COM, EF, SE, CO, OC, FA, RE, INS, TI, AP, AL, BR, VM) if (r := x.commande(c, cmd, args))), None)
         if texte is not None:
             return c, texte, True
         if cmd == "quitter":
@@ -1042,12 +1046,6 @@ def executer(c, ligne):
 
 
 def jouer(c):
-    print(C.PROLOGUE, "", ecran_plan(c), "", ecran_etat(c), "", ecran_mission(c), "", AIDE, sep="\n")
-    continuer = True
-    while continuer:
-        try:
-            ligne = input("\n> ")
-        except (EOFError, KeyboardInterrupt):
-            break
-        c, texte, continuer = executer(c, ligne)
-        print(texte)
+    from vaisseau.campagne import jouer as jouer_carriere
+
+    return jouer_carriere(c)

@@ -23,7 +23,7 @@ from chantier.histoire import tirage
 from chantier.impacts import FORCE_IMPACT, frapper_coque
 from chantier.traumatismes import a_bord as _a_bord, appliquer as _soigner, _atteinte
 from chantier.vaisseau import contact
-from chantier.interface import AIDE, ecran_etat, ecran_mission, ecran_plan, executer
+from chantier.interface import executer
 
 try:
     from chantier import personnel  # matériel, implants et séquelles
@@ -47,7 +47,7 @@ from .moteur import ECHELLE, clamp
 from .objectifs import INTERCEPTEUR, OBJECTIFS, SCENES, conclure, conclure_assaut, conclure_scene, renfort
 from .pesee import Pesee
 from .sauvegarde import DRONE, TUILE_DU_MODULE, equiper, est_du_module
-from .rencontres import face_a, montrer, notre_convoi, notre_escorte, passants, pilleur, solder, suite, vis_a_vis
+from .rencontres import face_a, montrer, notre_convoi, notre_escorte, passants, solder, suite, vis_a_vis
 from .section import PAR_ARMURERIE, ROBOT
 
 SANS_NOM = "personne à bord ne sait à qui il est"
@@ -149,6 +149,25 @@ def _plan_sans_id(brut):
 def _drones_rentres(c, combat):
     """Les drones construits rentrent comme ils sont : abîmés, ou pas du tout. Ceux restés au hangar n'ont pas bougé."""
     a, n = c.vie["quarts"]["atelier"], combat.depart["drones"]
+    if getattr(combat, "_drones_soldes", False) and getattr(combat, "_ids_drones", None):
+        # Seuls les appareils participant à ce calcul peuvent changer de fiche.
+        # Un appareil détaché reste déployé ; le bilan ne le remet pas en cale.
+        ids = combat._ids_drones
+        partis = {ids[id(p)] for p in combat._drones_init}
+        registre = c.vie["drones"]
+        survivants = {ids[id(p)]: p for p in combat.flotte}
+        gardes = [x for x in a["drones"] if x.get("id") not in partis]
+        for uid, p in survivants.items():
+            d = registre[uid]
+            brut = {**p.exporter(), "id": uid}
+            d["plan"] = brut
+            gardes.append(brut)
+        for uid in partis - survivants.keys():
+            registre[uid]["statut"] = "perdu"
+            registre[uid]["vol_autonome"] = False
+        a["drones"] = gardes
+        perdus = len(partis - survivants.keys())
+        return [f"Drones perdus : {perdus}. Il faudra les reconstruire."] if perdus else []
     partis = [_plan_sans_id(p.exporter()) for p in embarques(c.exporter(avec_activite=False))]
     gardes, ids_partis = [], []
     for brut in a["drones"]:
@@ -481,9 +500,10 @@ def _nommer(c, combat, la):
     """Sa coque a-t-elle été vue d'assez près pour que l'on sache qui c'était ? Ses raisons, seulement si elles sont publiques."""
     if _nom(combat) == "vaisseau inconnu" and hasattr(combat, "batiments"):
         return c.noter("Nous ne savons toujours pas qui nous a attaqués, ni pourquoi.")
-    q, raison = c.societe["coques"][la["coque"]], ID.pourquoi(la["sorte"], la["raison"])
-    ID.reconnus(c)[la["coque"]] = c.jour
-    c.noter(f"Nos officiers ont reconnu la coque de celui qui nous a attaqués : {q['nom']}, {O.org(c.societe, q['proprio']).nom}. " + (f"Sans doute parce que : {raison}." if raison else "Nous ne savons pas pourquoi il s'en est pris à nous."))
+    q = c.societe["coques"][la["coque"]]
+    ID.apprendre(c, {**q, "coque": q["id"], "genre": q["metier"]},
+                  fondement="reconnaissance rapprochée", source="officiers du bord")
+    c.noter(f"Nos officiers ont reconnu la coque de celui qui nous a attaqués : {q['nom']}, {O.org(c.societe, q['proprio']).nom}. Nous ne savons pas pourquoi il s'en est pris à nous.")
 
 
 def rencontrer(c, adversaire, lire=input, ecrire=print, avec=None):
@@ -515,20 +535,17 @@ def rencontrer(c, adversaire, lire=input, ecrire=print, avec=None):
     if hasattr(lire, "bataille") and isinstance(adversaire, dict):
         avec.setdefault("neutres", passants(c, {adversaire["coque"], *adversaire["autres"]}))
     if vu and isinstance(adversaire, dict):
-        devine = ID.pourquoi(adversaire["sorte"], adversaire["raison"]) if adversaire["connu"] else None
-        ecrire(f"Pourquoi nous ? Sans doute parce que : {devine}." if devine else "Pourquoi nous ? Personne ne le sait.")
+        ecrire("Pourquoi nous ? Personne ne le sait.")
     combat = engager(c, lui, lire, autres=autres, surprise=not vu, **avec)
     if not _livrer(c, combat, lire, ecrire, {"type": "rencontre", "adversaire": adversaire, "lui": lui}):
         return
-    _suite_rencontre(c, combat, adversaire, lui, lire, ecrire)
+    _suite_rencontre(c, combat, adversaire, ecrire)
 
 
-def _suite_rencontre(c, combat, adversaire, lui, lire, ecrire):
+def _suite_rencontre(c, combat, adversaire, ecrire):
+    """Restitue la rencontre. Un abordage requiert une approche et un accès effectifs."""
     if isinstance(adversaire, dict) and not adversaire["connu"] and combat.fin != "perdu":
         _nommer(c, combat, adversaire)
-    if combat.fin == "perdu" and pilleur(c, lui):  # une patrouille ne prend rien, un vaisseau de course vit de ses prises
-        ecrire(f"Le {_nom(combat)} revient, et s'amarre.")
-        _livrer_abordage(c, "prendre", 0, lire, ecrire)
 
 
 def ouvrir_le_feu(c, id_, lire=input, ecrire=print):
@@ -626,11 +643,8 @@ def tour(c, ligne, lire=input, ecrire=print):
 
 
 def jouer(c, lire=input, ecrire=print):
-    ecrire("\n".join((C.PROLOGUE, "", ecran_plan(c), "", ecran_etat(c), "", ecran_mission(c), "", AIDE)))
-    continuer = True
-    while continuer:
-        try:
-            ligne = lire("\n> ")
-        except (EOFError, KeyboardInterrupt):
-            break
-        c, continuer = tour(c, ligne, lire, ecrire)
+    """Ouvre le terminal de carrière sur l'état fourni."""
+    from .jeu import Jeu
+    from .terminal import jouer as jouer_terminal
+
+    return jouer_terminal(Jeu(carriere=c), lire, ecrire)

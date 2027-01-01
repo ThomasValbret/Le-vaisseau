@@ -259,11 +259,17 @@ class Rencontres(unittest.TestCase):
         self.combattre("detruit", 0)
         self.assertTrue(any(x.get("fin") == "detruit" for x in self.s["coques"].values()))
 
-    def test_un_vaisseau_de_course_revient_se_servir(self):
-        lui = X.face_a(self.c, "corsaire")
-        for automatisation, attendu in ((20, True), (95, False)):
-            self.s["coques"][lui["coque"]]["axes"][3] = automatisation
-            self.assertEqual("abordage" in self.combattre("perdu", 1000, "corsaire"), attendu)
+    def test_la_defaite_sans_acces_ne_declenche_pas_d_abordage(self):
+        coque = self.s["coques"][X.face_a(self.c, "corsaire")["coque"]]
+        for automatisation, pilleur in ((20, True), (95, False)):
+            with self.subTest(automatisation=automatisation):
+                Q.renforcer(coque, "automatisation", automatisation - Q.axe(coque, "automatisation"))
+                lui = X.montrer(self.c, coque["id"])
+                self.assertEqual(X.pilleur(self.c, lui), pilleur)
+                # La coque choisie pour ce témoin n'a ni approche ni accès établis.
+                with patch.object(K, "face_a", return_value=lui):
+                    vus = self.combattre("perdu", 1000, "corsaire")
+                self.assertNotIn("abordage", vus)
 
     def test_un_passant_que_l_on_epargne_n_a_rien_a_raconter(self):
         q = Q.nouvelle(self.s, self.c.monde, "Passante 1", sorted(self.s["orgs"])[0], "cargo", "Terre", 0)

@@ -41,7 +41,12 @@ class Connaissance(unittest.TestCase):
         self.assertIn(self.n,MB.vue_bord(self.c)["diagnostics"])
     def test_succession_pas_de_souvenirs_prives(self):
         SA.consentir(self.c,self.n,"commandement")
-        MB.demander_rapport(self.c)
-        self.c.capitaine=dict(self.c.capitaine,nom="Autre capitaine")
+        rapport = MB.demander_rapport(self.c)
+        self.assertIn(self.n, rapport["diagnostics"])
+        ancien = self.c.capitaine["personne_id"]
+        successeur = self.c.equipage["Solène"]["personne_id"]
+        self.assertNotEqual(ancien, successeur)
+        self.c.succeder("Solène", "relève de recette")
+        self.assertEqual(self.c.capitaine["personne_id"], successeur)
         self.assertIsNone(MB.vue_bord(self.c)["source"])
         self.assertEqual(MB.vue_bord(self.c)["diagnostics"],{})
