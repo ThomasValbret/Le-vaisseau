@@ -299,13 +299,13 @@ def executer_assaut(a, mots):
     return "\n".join(f"{m:>2} min  {texte}" for m, texte in a.journal[debut:])
 
 
-def mener(d, options, force, graine, otages, combattre, lire=input, ecrire=print, place=None):
+def mener(d, options, force, graine, otages, combattre, lire=input, ecrire=print, place=None, *, negociation=None):
     """Tout ce qui sépare la vue d'une station de sa prise : parler, passer les drones, passer les batteries, entrer.
 
     options : celles de sauvegarde.equiper. combattre() livre le combat contre les drones et renvoie (combat, exporter à jour).
     place : la station du monde que l'on attaque, voir societe.habitats.defense ; on y écrit « pertes », ses défenses détruites.
     Renvoie (fin, civils morts, impacts, assaut ou None, drones perdus devant la station)."""
-    p = parlementer(Pourparlers(d, force, graine, otages), lire, ecrire)
+    p = negociation if negociation is not None else parlementer(Pourparlers(d, force, graine, otages), lire, ecrire)
     if p.fin == "rendue":
         return "rendue", 0, 0, None, 0
     renfort = int(p.fin == "rompus" and p.tours > 0)

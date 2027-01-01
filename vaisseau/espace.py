@@ -45,7 +45,7 @@ from .veille import BROUILLAGES, SUIVIS, Veille, force_jet, viser
 LUMIERE = 299_792        # km/s
 PAS = 120                # secondes d'un pas du combat par tableaux : ses cadences servent encore ici
 DEPART, CROISEMENT, VITESSE = 60_000, 5_000, 25.0    # km, km, km/s
-ECART = 30_000           # au-delà, et en s'éloignant, on ne se peut plus rien
+ECART = 30_000           # km : écart de fin de croisement du calcul historique
 SALLE = 6.0              # mètres de côté d'une salle
 PLEIN_FOUET = round(1000 * .7 / SALLE ** 2)   # chance qu'un blessé soit sur la trajectoire même : un corps de 0,7 m² dans une salle
 ECLATS = ("eclats", "percant", "canon", "rail", "grenaille", "guide")   # ce qui blesse par des éclats, qu'une doublure peut retenir
@@ -1564,10 +1564,13 @@ class Bataille(Adversaires, Liaisons, Identification, Melee, Veille, Regards, Es
             if not a.fin:
                 with self._sur(a):
                     self._juger_lui()
-        if (not self.fin and all(self._au_large(a) for a in self.vifs)
-                and not any(s.camp == "ennemi" and s.arrivee(s.but) for s in self.salves)):
+        if not self.fin and self._croisement_termine():
             self._designer(max(self.vifs, key=lambda a: (not a.n, a.ennemi)))       # on retient le meneur, sinon celui qui s'en tire le mieux
             self._finir("croisement", "Les trajectoires s'écartent : vous êtes hors de portée.")
+
+    def _croisement_termine(self):
+        return (all(self._au_large(a) for a in self.vifs)
+                and not any(s.camp == "ennemi" and s.arrivee(s.but) for s in self.salves))
 
     def _au_large(self, a):
         return self.nous.distance(a.eux) > ECART and not croisement(self.nous, a.eux)[0]

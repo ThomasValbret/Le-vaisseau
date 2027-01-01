@@ -8,6 +8,9 @@ Les situations les plus graves ont une échéance. Passé ce mois, un autre vais
 s'en souvient dans les deux cas. Les missions du port en découlent (chantier/demandes.py).
 """
 
+import base64
+import json
+import zlib
 from math import log2
 from random import Random
 
@@ -37,12 +40,53 @@ SUIVIES = 14       # situations dont on attend l'issue en même temps
 AUTRES = 0.38      # chance qu'un autre vaisseau s'en charge à temps
 GENS = ("guerre", "liberte", "ordre", "vivres", "sante")  # ce que l'on se reproche de n'avoir pas empêché
 GRAVE = 55         # à partir de là, on parle de ceux qui ne sont pas venus
+ENCODAGE_OCCURRENCES = "json-zlib-base64-1"
+
+
+def compacter(s):
+    """Image de sauvegarde. Le moteur garde ses dictionnaires et leurs références."""
+    enjeux = s["enjeux"]
+    if "occurrences" not in enjeux:
+        return s
+    occurrences = {cle: enjeux[cle] for cle in ("occurrences", "historique_occurrences") if cle in enjeux}
+    donnees = json.dumps(occurrences, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    copie = {cle: valeur for cle, valeur in enjeux.items() if cle not in occurrences}
+    copie["occurrences"] = {"encodage": ENCODAGE_OCCURRENCES,
+                            "donnees": base64.b64encode(zlib.compress(donnees)).decode("ascii")}
+    return {**s, "enjeux": copie}
+
+
+def decompacter(s):
+    """Restaure le bloc sur une copie de sauvegarde ou accepte les dictionnaires historiques."""
+    enjeux = s["enjeux"]
+    bloc = enjeux.get("occurrences", {})
+    if not isinstance(bloc, dict):
+        raise ValueError("Le registre d’occurrences de cette sauvegarde est illisible.")
+    if "encodage" not in bloc:
+        return
+    try:
+        if bloc["encodage"] != ENCODAGE_OCCURRENCES:
+            raise ValueError("encodage inconnu")
+        zip_ = zlib.decompressobj()
+        donnees = zip_.decompress(base64.b64decode(bloc["donnees"], validate=True))
+        if not zip_.eof or zip_.unused_data:
+            raise ValueError("bloc incomplet ou suivi de données")
+        occurrences = json.loads(donnees)
+        if (not isinstance(occurrences, dict) or not isinstance(occurrences.get("occurrences"), dict)
+                or set(occurrences) - {"occurrences", "historique_occurrences"}
+                or not isinstance(occurrences.get("historique_occurrences", {}), dict)
+                or "historique_occurrences" in enjeux):
+            raise ValueError("registre invalide")
+    except (KeyError, TypeError, ValueError, zlib.error) as erreur:
+        raise ValueError("Le registre d’occurrences de cette sauvegarde est illisible.") from erreur
+    enjeux.update(occurrences)
 
 
 def nouveau(s, m):
-    s["enjeux"] = {"sujets": {}, "attendues": {}}
-    cours = V.en_cours(s, m)
-    _attendre(s, m, cours)
+    s["enjeux"] = {"sujets": {}, "attendues": {}, "occurrences": {}}
+    affaires = V.actualiser(s, m)
+    cours = V.selectionner(s, m, affaires.values())
+    _attendre(s, m, affaires.values())
     _mesurer(s, m, cours, 1)
     for x in s["enjeux"]["sujets"].values():
         x["avant"] = x["force"]
@@ -50,11 +94,31 @@ def nouveau(s, m):
 
 def _attendre(s, m, cours):
     x = s["enjeux"]["attendues"]
-    for e in cours:
+    for e in sorted(cours, key=lambda e: (-e["gravite"], e["id"])):
         if len(x) >= SUIVIES:
             break
-        if e["id"] not in x and e["id"] not in s["regles"]:
-            x[e["id"]] = {"depuis": m["mois"], "limite": m["mois"] + 2 + (100 - e["gravite"]) // 25}
+        if e["id"] not in x:
+            x[e["id"]] = {"depuis": m["mois"], "limite": m["mois"] + 2 + (100 - e["gravite"]) // 25,
+                          "occurrence": V.reference(s, e)}
+
+
+def _reprendre_echeances(s, cours):
+    x = s["enjeux"]["attendues"]
+    for cle, a in list(x.items()):
+        if cle not in cours:
+            del x[cle]
+            continue
+        ref = V.reference(s, cours[cle])
+        if "occurrence" not in a and s["regles"].get(cle, -1) < a["depuis"]:
+            a["occurrence"] = ref
+        if a.get("occurrence") != ref:
+            del x[cle]
+
+
+def reprendre(s, m):
+    """Rattache les échéances anciennes encore valables à l'état sauvegardé."""
+    if "occurrences" not in s["enjeux"]:
+        _reprendre_echeances(s, V.actualiser(s, m))
 
 
 def _cle(e):
@@ -77,24 +141,26 @@ def _mesurer(s, m, evenements, part=1 - INERTIE):
 def avancer(s, m):
     """Le mois passe : les sujets montent ou retombent, et les échéances tombent."""
     r, x = Random(f"enjeux|{s['graine']}|{m['mois']}"), s["enjeux"]
-    cours = {e["id"]: e for e in V.en_cours(s, m)}
-    x["attendues"] = {i: a for i, a in x["attendues"].items() if i in cours}
-    for i, a in list(x["attendues"].items()):
-        if m["mois"] <= a["limite"]:
-            continue
+    cours = V.actualiser(s, m)
+    _reprendre_echeances(s, cours)
+    dues = [i for i, a in x["attendues"].items() if m["mois"] > a["limite"]]
+    for i in dues:
         _echeance(s, m, r, cours[i])
-        del x["attendues"][i]
-        s["regles"][i] = m["mois"]
+    if dues:
+        cours = V.actualiser(s, m)
+        _reprendre_echeances(s, cours)
     _attendre(s, m, cours.values())
-    _mesurer(s, m, cours.values())
+    _mesurer(s, m, V.selectionner(s, m, cours.values()))
 
 
 def _echeance(s, m, r, e):
     besoin, venu = r.choice(e["besoins"]), r.random() < AUTRES
-    V.resoudre(s, m, e["id"], besoin, venu)
-    if e["gravite"] >= GRAVE and SUJET[e["type"]] in GENS:
+    ref = V.reference(s, e)
+    issue = V.resoudre(s, m, e["id"], besoin, venu, a_echeance=True)
+    if issue and e["gravite"] >= GRAVE and SUJET[e["type"]] in GENS:
         texte = suite(e["texte"])
-        B.fait(s, m, "reponse" if venu else "abandonnes", e["lieu"], f"un vaisseau a répondu à temps : {texte}" if venu else f"personne n'est venu à temps : {texte}", habitat=e["habitat"])
+        fait = B.fait(s, m, "reponse" if venu else "abandonnes", e["lieu"], f"un vaisseau a répondu à temps : {texte}" if venu else f"personne n'est venu à temps : {texte}", habitat=e["habitat"], occurrence=ref)
+        V.rattacher_fait_d_effet(s, ref, fait["id"])
 
 
 def suite(texte):
@@ -118,7 +184,8 @@ def force(s, e):
 def limite(s, e):
     """Le dernier mois où un vaisseau peut encore changer quelque chose."""
     a = s.get("enjeux", {}).get("attendues", {}).get(e["id"])
-    return a["limite"] if a else e["fin"]
+    ref = V.reference(s, e)
+    return a["limite"] if a and a.get("occurrence", ref) == ref else e["fin"]
 
 
 def principaux(s, m, lieu=None, combien=8):

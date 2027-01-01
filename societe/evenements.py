@@ -1,8 +1,10 @@
 """Ce qui se passe en ce moment, sous une forme dont une mission peut naître.
 
-en_cours() ne change rien : elle relit les faits récents et l'état du monde, et dit pour chacun où, pourquoi, qui paierait,
-qui s'y oppose, et ce qu'un vaisseau pourrait y faire. resoudre() inscrit dans le monde ce que le vaisseau a fait.
+Le moteur lit les faits et les situations sociales. Les enjeux gardent l'identité et l'échéance des occurrences.
+en_cours() sélectionne les affaires à présenter. lire_occurrence() vérifie une référence de contrat sans faire avancer le monde.
 """
+
+from copy import deepcopy
 
 from chantier import histoire as H
 
@@ -210,7 +212,7 @@ def _des_pirates(s, m, lieu):
 
 def _de_la_servitude(s, m, lieu):
     corps = generer(s["graine"])
-    for h in SV.comptoirs(s, region=lieu)[:2]:
+    for h in SV.comptoirs(s, region=lieu):
         y = s["habitats"][h]
         o, n = _maison(s, y["proprio"]), SV.lies(s, h)
         if o and n >= 100:
@@ -220,47 +222,212 @@ def _de_la_servitude(s, m, lieu):
 
 def _des_versions(s, m, lieu):
     """Un même fait, deux récits, et des gens sérieux de chaque côté."""
-    vus = 0
     for n in reversed(s["nouvelles"]):
-        if m["mois"] - n["mois"] > 4 or vus == 2:
+        if m["mois"] - n["mois"] > 4:
             return
         if n.get("lieu") != lieu or n.get("fait") is None or n["type"] in ("reponse", "abandonnes", "discours", "faute"):
             continue
         ont = [(o, x) for o, x in n["recues"].items() if o in s["orgs"] and x[1] >= CROIRE]
         faux, vrai = sorted(o for o, x in ont if x[2] != EXACTE), sorted(o for o, x in ont if x[2] == EXACTE)
         if len(faux) >= 3 and len(vrai) >= 3:
-            vus += 1
             poids = lambda o: (s["orgs"][o]["influence"], o)
             yield _evenement(s, m, f"versions|{n['fait']}", "politique", "versions", lieu, max(vrai, key=poids), max(faux, key=poids), 36 + 3 * min(len(faux), len(vrai)), n["mois"], 5,
                              f"Deux récits circulent, et l'on se bat pour le bon. {H.maj(n['texte'].rstrip('.'))} : {len(faux)} organismes sont certains que cela s'est passé autrement.", ("enqueter", "inspecter", "transporter"), ("transporter", "saboter"), fait=n["fait"])
 
 
-def en_cours(s, m, lieu=None):
-    """Ce dont une mission peut naître, du plus grave au moins grave. Les secrets n'y sont pas."""
-    liste, vus = [], set()
-    for n in reversed(m["faits"][-160:]):
+def _recenser(s, m, lieu=None):
+    for n in reversed(m["faits"]):
         if m["mois"] - n["mois"] > 12:
             break
         if n["type"] in FAITS and not n.get("secret"):
-            liste.append(_d_un_fait(s, m, n))
+            e = _d_un_fait(s, m, n)
+            if e and lieu in (None, e["lieu"]):
+                yield e
     for l in [lieu] if lieu else LIEUX:
         for source in (_des_stocks, _des_votes, _des_lieux, _des_gens, _des_chantiers, _des_caisses, _des_tensions, _des_pirates, _de_la_servitude, _des_versions):
-            liste += source(s, m, l)
+            yield from (e for e in source(s, m, l) if e)
+
+
+def _identites(s):
+    return s.get("enjeux", {}).get("occurrences", {})
+
+
+def _unique(e):
+    """Un fait ponctuel ou une élection datée ne recommencent pas après le repos."""
+    return e["type"] in FAITS or e["type"] == "election"
+
+
+def reference(s, e):
+    """Référence JSON d'une affaire courante, à joindre au contrat accepté."""
+    cle = e["id"]
+    ancienne = _identites(s).get(cle)
+    numero = 1 if ancienne is None else ancienne["numero"] + (ancienne["etat"] != "active")
+    return {"cle": cle, "numero": numero}
+
+
+def _recensement(s, m, lieu=None):
+    liste = {}
+    identites = _identites(s)
+    for e in _recenser(s, m, lieu):
+        ancienne = identites.get(e["id"])
+        if _unique(e) and (e["id"] in s["regles"] or ancienne and ancienne["etat"] != "active"):
+            continue
+        liste.setdefault(e["id"], e)
+    return liste
+
+
+def selectionner(s, m, affaires):
+    """Sélection d'offres et de sujets, indépendante du calendrier des occurrences."""
+    liste, comptes, vus = [], {}, set()
+    recents = {n["id"] for n in m["faits"][-160:]}
+    for e in affaires:
+        if e["type"] in FAITS and e["fait"] not in recents:
+            continue
+        if e["type"] in ("versions", "servitude"):
+            cle = (e["lieu"], e["type"])
+            if comptes.get(cle, 0) == 2:
+                continue
+            comptes[cle] = comptes.get(cle, 0) + 1
+        liste.append(e)
     garde = []
-    for e in sorted((e for e in liste if e and lieu in (None, e["lieu"])), key=lambda e: (-e["gravite"], e["id"])):
+    for e in sorted(liste, key=lambda e: (-e["gravite"], e["id"])):
         cle = (e["type"], e["lieu"], e["habitat"] or e["pour"])  # la même histoire ne compte qu'une fois
         if cle not in vus:
             vus.add(cle)
-            garde.append(e)
+            garde.append({**e, "occurrence": reference(s, e)})
     return garde
 
 
+def en_cours(s, m, lieu=None):
+    """Affaires sélectionnées, du plus grave au moins grave. Lecture sans mutation."""
+    return selectionner(s, m, _recensement(s, m, lieu).values())
+
+
+def _ouvrir(s, m, e):
+    enjeux = s["enjeux"]
+    identites = enjeux.setdefault("occurrences", {})
+    cle = e["id"]
+    fiche = identites.get(cle)
+    if fiche is None or fiche["etat"] != "active":
+        if fiche is not None:
+            archives = enjeux.setdefault("historique_occurrences", {}).setdefault(cle, {})
+            archives[str(fiche["numero"])] = fiche
+        fiche = identites[cle] = {"numero": reference(s, e)["numero"], "etat": "active", "depuis": m["mois"]}
+    fiche["contexte"] = {k: e[k] for k in ("type", "lieu", "fait", "pour", "contre", "habitat", "corps", "ressource")
+                         if e[k] is not None}
+    return fiche
+
+
+def _fermer(s, m, cle, fiche, etat):
+    suivi = s["enjeux"]["attendues"].pop(cle, None)
+    if suivi and suivi.get("occurrence") == {"cle": cle, "numero": fiche["numero"]}:
+        fiche["echeance"] = {"depuis": suivi["depuis"], "limite": suivi["limite"]}
+    fiche.update(etat=etat, fin=m["mois"])
+
+
+def actualiser(s, m):
+    """Au pas du monde ou à la reprise, conserve ou clôt les occurrences du moteur social."""
+    affaires = _recensement(s, m)
+    identites = s["enjeux"].setdefault("occurrences", {})
+    for cle, ancienne in identites.items():
+        if ancienne["etat"] == "active" and cle not in affaires:
+            _fermer(s, m, cle, ancienne, "caduque")
+    for e in affaires.values():
+        _ouvrir(s, m, e)
+    return affaires
+
+
+def lire_occurrence(s, m, ref):
+    """Lecture métier interne, sans projection de connaissance ni mutation.
+
+    Rend l'état de la référence et, si elle est active, l'affaire actuelle et son échéance.
+    Une référence absente ou ancienne n'est jamais réaffectée à une affaire en cours.
+    """
+    if not isinstance(ref, dict) or not isinstance(ref.get("cle"), str) or type(ref.get("numero")) is not int or ref["numero"] < 1:
+        return {"etat": "indeterminee"}
+    cle = ref["cle"]
+    ancienne = _identites(s).get(cle)
+    if ancienne and ref["numero"] <= ancienne["numero"]:
+        if ref["numero"] < ancienne["numero"]:
+            archives = s["enjeux"].get("historique_occurrences", {}).get(cle, {})
+            lecture = {"etat": "remplacee"}
+            if str(ref["numero"]) in archives:
+                lecture["historique"] = deepcopy(archives[str(ref["numero"])])
+            return lecture
+        if ancienne["etat"] != "active":
+            return deepcopy(ancienne)
+    e = _recensement(s, m).get(cle)
+    if e is None or ref != reference(s, e):
+        return {"etat": "caduque" if ancienne and ref["numero"] == ancienne["numero"] else "inconnue"}
+    a = s.get("enjeux", {}).get("attendues", {}).get(cle)
+    limite = a["limite"] if a and a.get("occurrence", ref) == ref else None
+    debut = ancienne["depuis"] if ancienne and ancienne["numero"] == ref["numero"] else m["mois"]
+    return {"etat": "active", "depuis": debut, "evenement": {**e, "occurrence": dict(ref)}, "limite": limite}
+
+
+def reprendre_contrat(s, m, contrat):
+    """Un contrat ancien peut être relié à un fait ponctuel qu'il désigne explicitement."""
+    cle = contrat.get("evenement")
+    if not isinstance(cle, str) or not cle or "occurrence" in contrat:
+        return
+    fait = contrat.get("fait", contrat.get("cause"))
+    ancienne = _identites(s).get(cle)
+    fait_ponctuel = cle.startswith("f") and cle[1:].isascii() and cle[1:].isdecimal()
+    contrat["occurrence"] = {"cle": cle, "numero": ancienne["numero"]} if (
+        fait_ponctuel and (fait is None or type(fait) is int and cle == f"f{fait}")
+        and ancienne and ancienne["etat"] == "active" and cle not in s["regles"]
+    ) else None
+
+
+def enregistrer_contrat(s, m, contrat):
+    """Retient l'occurrence de l'offre acceptée, même avant le prochain pas mensuel."""
+    ref = contrat.get("occurrence")
+    if ref is not None:
+        lecture = lire_occurrence(s, m, ref)
+        if lecture["etat"] == "active":
+            _ouvrir(s, m, lecture["evenement"])
+
+
 # --- Agir --------------------------------------------------------------------------------
-def resoudre(s, m, id_, besoin, reussi, camp="pour"):
-    """Ce que le vaisseau a fait, inscrit dans le monde. Rend une phrase, ou None si l'évènement est déjà passé."""
-    e = next((e for e in en_cours(s, m) if e["id"] == id_), None)
+def rattacher_fait_d_effet(s, ref, fait):
+    """Lie un fait produit après le traitement au résultat de cette occurrence."""
+    fiche = _identites(s)[ref["cle"]]
+    if fiche["numero"] != ref["numero"]:
+        raise ValueError("Le fait de suite ne concerne pas l’occurrence courante.")
+    fiche["effets"][-1]["faits"].append(fait)
+
+
+def resoudre_contrat(s, m, contrat, reussi):
+    """Un effet de contrat s'applique une fois et à l'occurrence enregistrée."""
+    if contrat.get("effet_occurrence_applique"):
+        return None
+    ref = contrat.get("occurrence")
+    lecture = lire_occurrence(s, m, ref)
+    if lecture["etat"] != "active":
+        if lecture["etat"] == "caduque" and isinstance(ref, dict) and ref.get("cle") == contrat.get("evenement"):
+            ancienne = _identites(s).get(ref["cle"])
+            if ancienne and ancienne["etat"] == "active" and ancienne["numero"] == ref["numero"]:
+                _fermer(s, m, ref["cle"], ancienne, "caduque")
+        return None
+    if ref["cle"] != contrat.get("evenement"):
+        return None
+    phrase = _resoudre(s, m, lecture["evenement"], contrat["besoin"], reussi, contrat["camp"], par_contrat=True)
+    if phrase:
+        contrat["effet_occurrence_applique"] = True
+    return phrase
+
+
+def resoudre(s, m, id_, besoin, reussi, camp="pour", *, a_echeance=False):
+    """Action immédiate sur la situation courante, hors contrat persisté."""
+    return _resoudre(s, m, _recensement(s, m).get(id_), besoin, reussi, camp, a_echeance=a_echeance)
+
+
+def _resoudre(s, m, e, besoin, reussi, camp="pour", *, a_echeance=False, par_contrat=False):
     if e is None or besoin not in BESOINS or camp == "contre" and not e["contre"]:
         return None
+    id_ = e["id"]
+    fiche = _ouvrir(s, m, e)
+    premiers_faits = len(m["faits"])
     client, autre = (e["pour"], e["contre"]) if camp == "pour" else (e["contre"], e["pour"])
     k, y, lieu = 1 if reussi else -0.4, s["habitats"].get(e["habitat"]), e["lieu"]
     x, cause, f = s["orgs"][client], e["fait"], FACTION.get(lieu)
@@ -329,7 +496,12 @@ def resoudre(s, m, id_, besoin, reussi, camp="pour"):
         temoigner(s, m, cause, lieu, True)
     if e["type"] == "servitude" and camp == "pour" and reussi and autre and s["orgs"][autre]["opinion"] < 38:
         SV.abolir(s, m, autre, "quand tout le monde a su ce qui s'y passait", lieu)
-    if reussi:
+    mode = "echeance" if a_echeance else "contrat" if par_contrat else "action"
+    fiche.setdefault("effets", []).append({"mois": m["mois"], "besoin": besoin, "reussi": reussi,
+                                          "camp": camp, "mode": mode, "beneficiaire": client,
+                                          "autre": autre, "faits": [n["id"] for n in m["faits"][premiers_faits:]]})
+    if reussi or a_echeance:
+        _fermer(s, m, id_, fiche, "echue" if a_echeance else "resolue")
         s["regles"][id_] = m["mois"]
     s["regles"] = {a: n for a, n in s["regles"].items() if m["mois"] - n < 24}
     verbe = A.verbe(s, client, "obtient", "obtiennent") if reussi else A.verbe(s, client, "n'obtient pas", "n'obtiennent pas")

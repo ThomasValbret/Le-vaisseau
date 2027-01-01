@@ -8,7 +8,7 @@ from societe import ecrans as E
 from societe import querelles as QU
 from societe import reseau as SO
 from societe import sillages as SI
-from societe.catalogue import FACTION, OU, org
+from societe.catalogue import FACTION, LIEUX, OU, org, trouver
 from objets import configurations as CF
 from technologies import filiere as FI
 from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS, libelle_effet, MONDE
@@ -26,6 +26,7 @@ from . import acceleration as AC
 from . import amenagement as AME
 from . import besoins as B
 from . import temoignages as TEM
+from . import receptions_evenements as REC
 from . import carte as CA
 from . import tirs as TI
 from . import alentours as AL
@@ -116,7 +117,7 @@ MONDE     carte                               où sont les ports, notre vaisseau
           habitats [LIEU] | habitat NOM       où l'on vit, sous quelles règles, dans quelles pièces
           ondes [LIEU] | depeches [LIEU]      les réseaux saturés, et ce qui attend un garant humain
           enjeux [LIEU]                       ce qui compte en ce moment, et jusqu'à quand on peut agir
-          evenements [LIEU]                   ce qui se passe, qui paierait, qui s'y oppose
+          evenements [LIEU]                   versions d'événements reçues
           populations [LIEU] | communautes [LIEU]   comment vont les gens, et ceux qui vivent à part
           politiques [LIEU] | politique [NOM]   lois et mesures ; sans nom, les deux arbres
           doctrines [LIEU] | doctrine [NOM]   la ligne de chacun, domaine par domaine
@@ -664,6 +665,45 @@ def apres(c, avant):
     return "\n".join(lignes)
 
 
+def _versions_evenements(c, lieu=None):
+    versions = REC.versions_recues(c, lieu=lieu)
+    contestes = {fait for version in versions for fait in version["contredit"]}
+    return [
+        {"date": version["date_reception"], **version["provenance"],
+         "texte": ("Version contestée · " if version["reference"]["fait"] in contestes
+                   else "Version rapportée · ") + version["contenu"]}
+        for version in versions
+    ]
+
+
+def _texte_recu(recu):
+    return f"{recu['date']} s · {recu['source']} ({recu['canal']}) · {recu['texte']}"
+
+
+def evenements_recus(c, recherche=""):
+    lieu = trouver({lieu: lieu for lieu in LIEUX}, recherche) if recherche else None
+    if recherche and lieu is None:
+        raise Interdit("Lieux : " + ", ".join(LIEUX) + ".")
+    return [_texte_recu(r) for r in _versions_evenements(c, lieu)] or [
+        "Aucune version reçue pour cette consultation."
+    ]
+
+
+def journal_recus(c, *, limite=None, page=None):
+    """Consulter les notices et pièces accessibles dans l'ordre de réception."""
+    recus = sorted([*TEM.notices_recues(c, limite=limite), *_versions_evenements(c)],
+                   key=lambda r: r["date"])
+    if page is not None:
+        if page < 1:
+            raise ValueError("La page doit être positive.")
+        fin = max(0, len(recus) - 20 * (page - 1))
+        debut = max(0, fin - 20)
+        return [f"{i} · {_texte_recu(r)}" for i, r in enumerate(recus[debut:fin], debut + 1)] or [
+            "Aucun reçu sur cette page."
+        ]
+    return [_texte_recu(r) for r in (recus if limite is None else recus[-limite:])]
+
+
 def executer(c, ligne):
     """Exécute une commande ; renvoie (carrière, texte, continuer)."""
     mots = ligne.split()
@@ -687,7 +727,7 @@ def executer(c, ligne):
     try:
         ecrans = {"plan": ecran_plan, "carte": CA.ecran, "capitaine": ecran_capitaine, "camp": ecran_camp, "etat": ecran_etat, "catalogue": ecran_catalogue, "materiaux": ecran_materiaux,
                   "technos": ecran_technos, "contrats": ecran_contrats, "port": ecran_port, "equipage": ecran_equipage, "postes": ecran_postes, "monde": ecran_monde, "vie": ecran_vie, "besoins": ecran_besoins, "liens": ecran_liens, "mission": ecran_mission, "missions": ecran_missions, "vol": ecran_vol, "moteurs": ecran_moteurs, "amenagements": AME.ecran, "vaisseaux": ecran_vaisseaux,
-                  "journal": lambda c: "\n".join(r["texte"] for r in TEM.notices_recues(c, limite=400)) or "Rien encore.",
+                  "journal": lambda c: "\n".join(journal_recus(c, limite=400)) or "Rien encore.",
                   "connaissances": lambda c: "\n".join(TEM.exposer_connaissances(c)), "aide": lambda c: AIDE}
         if cmd == "navire":
             argument()
@@ -953,6 +993,8 @@ def executer(c, ligne):
             return c, E.nouvelles(c.societe, c.monde), True
         if cmd == "flux":
             return c, E.flux(c.societe, c.monde, c.lieu), True
+        if cmd == "evenements":
+            return c, "\n".join(evenements_recus(c, " ".join(args))), True
         if cmd in E.LISTES or cmd in E.FICHES:
             if cmd in E.FICHES:
                 argument()
