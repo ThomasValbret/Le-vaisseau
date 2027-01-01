@@ -4,7 +4,7 @@ Le vaisseau : 2156-2256
 
 ## Jouer à la carrière intégrée
 
-[Guide du playtest B.1](PLAYTEST.md) · Python 3.12, puis **Lancer.cmd** sous Windows ou `sh Lancer.command` sous macOS et Linux.
+[Guide du playtest B.2](PLAYTEST.md) · Python 3.12, puis **Lancer.cmd** sous Windows ou `sh Lancer.command` sous macOS et Linux.
 
 Au premier lancement Web ou bureau Chromium, choisissez **Générer un monde**, lisez son histoire puis choisissez **Nouvelle partie**. La graine proposée est `parole`. **Charger** reste accessible pour reprendre une sauvegarde personnelle.
 

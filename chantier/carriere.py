@@ -1555,10 +1555,19 @@ class Carriere:
         choix, obstacle = options[numero - 1]
         if obstacle:
             raise Interdit(f"Impossible : {obstacle}.")
+        e = choix["effets"]
+        if e.get("apaiser") == "quarts":
+            # La confiance entre dans la proposition. Émettre avant tout effet
+            # du choix, et le laisser intact si un destinataire ne peut recevoir.
+            from . import quarts as Q
+            Q.accepter(self)
+            # L'apaisement est déjà effectué. Ne pas modifier le choix enregistré.
+            e = e.copy()
+            del e["apaiser"]
         from . import temoignages as TEM
         TEM.relever_faits_monde(self)
         self.decouvrir(*self.etape().get("decouvre", ()))
-        e, resultat = choix["effets"], [choix["suite"]] if choix["suite"] else []
+        resultat = [choix["suite"]] if choix["suite"] else []
         if "detour" in e:
             (self.vie.get("solaire") or {}).pop("passe", None)
             resultat.append(DT.inscrire(self, self.devis(choix), e["detour"][1]))

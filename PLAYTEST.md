@@ -1,4 +1,4 @@
-# Le Vaisseau · Playtest B.1
+# Le Vaisseau · Playtest B.2
 
 Vous commandez **La Parole**. La carrière, les contrats du port, les déplacements, les personnes et les rencontres partagent la même sauvegarde. Le temps est en pause à l’ouverture. Vous pouvez d’abord examiner le bord.
 
@@ -37,9 +37,13 @@ Pour essayer directement le combat, sauvegardez votre carrière puis choisissez 
 - **Histoire du monde** présente le prologue et un extrait des archives publiques antérieures à la prise de commandement. **Générer un monde** change la graine après confirmation. Cette opération et **Quitter** abandonnent la progression non enregistrée. Aucune sauvegarde existante n’est effacée par la génération.
 - Pour charger depuis le terminal, utilisez `python3.12 -m vaisseau --client web --partie partie.json`. Travaillez sur une copie de vos anciennes parties. Évitez de faire écrire deux serveurs dans le même fichier.
 
-## Limites à signaler
+## Confier les quarts à Pavel
 
-**Répartition des quarts par Pavel.** Ce choix peut échouer après avoir déjà modifié la confiance de l’équipage. En cas d’erreur, évitez de répéter l’ordre ou d’enregistrer par-dessus votre dernière partie. Rechargez la sauvegarde précédant le choix. Si elle est proposée, l’option **Alléger le service, et donner un jour de relâche** permet de poursuivre par une autre décision.
+Lors de l’alerte, la répartition tient compte des tâches que chacun peut réellement accomplir. Un travail peut rester sans titulaire. Si le bord refuse la répartition, vous pouvez réessayer après rétablissement des conditions nécessaires ou choisir une autre réponse. Un refus ne donne ni confiance ni accusé de réception. Une consigne transmise par messager peut encore être en chemin.
+
+Si vous avez enregistré une partie après l’erreur d’une ancienne version, cette mise à jour ne peut pas identifier les gains de confiance indus déjà enregistrés. Pour retrouver l’état d’origine, reprenez si possible une copie antérieure à l’erreur.
+
+## Limites à signaler
 
 Le calcul des offres, les changements de jour et les reprises peuvent être longs. Certaines actions restent accessibles par le champ de commande, notamment `aide`, `postes`, `repas`, `monde` et `depeches`. La restitution des connaissances et le comportement de tous les tiers restent à qualifier. Un défaut de reddition à distance peut encore retirer des ressources sans transfert physique établi. Conservez une copie avant ce type d’essai.
 

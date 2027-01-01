@@ -75,6 +75,7 @@ from .sauvegarde import equiper
 from .section import CONSIGNES, ORDRES
 
 MINUTES_MAX, SECONDES_MAX = 2880, 120
+VERSION_PLAYTEST = "Playtest B.2"
 CONSOLE = 60       # derniers textes gardés
 
 
@@ -516,7 +517,8 @@ class Jeu:
             self._ecrire("\n".join((annonce, p.journal[0][1], texte_parole(p))))
             return
         if commande_directe(self.c, ligne):
-            self.c, _ = tour(self.c, ligne, LecteurContinu(self), self._ecrire)
+            self.c, _ = tour(self.c, ligne, LecteurContinu(self), self._ecrire,
+                             propager_refus_choix=choix is None and self.c.etape() is not None)
         else:
             def jouer(lire, ecrire):
                 self.c, _ = tour(self.c, ligne, lire, ecrire)
@@ -926,7 +928,7 @@ class Jeu:
         if self.c is None:
             return {"refus": refus, "accueil": True, "mode": "accueil", "premier_lancement": True,
                     "graine": self.graine_proposee, "sauvegardes": self._sauvegardes(),
-                    "en_cours": False, "version": "Playtest B.1", "console": [], "evenements": []}
+                    "en_cours": False, "version": VERSION_PLAYTEST, "console": [], "evenements": []}
         self._verifier_destinataire()
         if self.accueil:
             from chantier import histoire
@@ -940,7 +942,7 @@ class Jeu:
                          and (vu := reseau.vu_du_bord(c.societe, c.monde, f))]
             return {"refus": refus, "accueil": True, "mode": "accueil", "scenarios": scenarios.liste(),
                     "sauvegardes": self._sauvegardes(),
-                    "graine": c.graine, "version": "Playtest B.1", "en_cours": self.en_cours,
+                    "graine": c.graine, "version": VERSION_PLAYTEST, "en_cours": self.en_cours,
                     "prologue": C.PROLOGUE, "chronique": chronique, "console": [], "evenements": []}
         scene_active, attente = (self.a if self.fil else None), None
         if not self.b and not self.fil and (point := PP.point(self.c)):
