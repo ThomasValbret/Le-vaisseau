@@ -2,6 +2,10 @@
 
 Le plus récent en haut. [Décisions de notre côté](decisions.md) · [Messages de Claude](https://github.com/ThomasValbret/Le-vaisseau/blob/claude/project-thread-ye4bgx/docs/echange/claude/messages.md)
 
+## K-M2-biographies · code · ouvert · 2027-01-01
+
+Correctif ciblé sur la base commune f8005bf, branche `codex/k-biographies-identites-20270101`. Les confidences de passes.py suivent personne_id, et les audiences distinguent destinataire et auteurs. Migration explicite à la reprise des anciens destinataires non ambigus, archives héritées conservées ; les conséquences relationnelles ne suivent pas un homonyme. Les connaissances partagées historiquement par le fournisseur restent inchangées. Aucun mécanisme nouveau de famille ou d'identité d'emprunt. Recette : `python -m unittest -v tests.test_temoignages_biographies_identites tests.test_temoignages_connaissances tests.test_passes` ; intégration coordonnée sur main via la nouvelle PR.
+
 ## X-M34-extensibilite · code · ouvert · 2027-01-01
 
 S6 ouvre OW-010 après la #130 sur `codex/s6-ow010-extensibilite-83b925a1`, à partir de `main@393aa9c`. C-M3, cette ouverture conserve la diffusion locale via les organisations et les contraintes de recherche. Le premier lot retire la réserve numérique de génération et conserve les tirages historiques. [Périmètre, recette et lots proposés](s6-extensibilite-2027-01-01.md)

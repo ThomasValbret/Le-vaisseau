@@ -8,6 +8,7 @@ Les situations écrites ici disent dans `pour` ce que chaque choix sert ; VOIX l
 on ne plaide que sur ce qui se voit d'avance : se battre, ou prendre.
 """
 from . import personnes as PE
+from . import identifiants as IDS
 from . import psyche as PSY
 from . import vie as V
 from .histoire import tirage
@@ -116,11 +117,16 @@ def attribuer(c, nom):
     e = _etat(c)["gens"].setdefault(nom, {"connues": [], "finies": [], "dates": {}})
     if "histoires" not in e:
         e["histoires"] = _imaginer(c, nom)
+    from . import personnalites as PN
+    if nom in c.equipage:
+        PN.initialiser(c, nom, c.equipage[nom], e["histoires"])
     return e
 
 
 def preparer(c):
     """Même ordre que la journée du bord, avant toute lecture ou confidence."""
+    from . import personnalites as PN
+    PN.initialiser(c, c.capitaine["nom"], c.capitaine)
     for nom in sorted(c.equipage):
         attribuer(c, nom)
 
@@ -146,8 +152,36 @@ def marque(c, nom, quoi, neutre=1):
 
 
 def _cles_connues(c, e):
-    return list(dict.fromkeys([*e.get("connues", ()),
-                              *e.get("connues_par", {}).get(c.capitaine["nom"], ())]))
+    ident = IDS.personne(c)
+    privees = e.get("connues_par_id", {}).get(ident, ()) if ident is not None else ()
+    return list(dict.fromkeys([*e.get("connues", ()), *privees]))
+
+
+def reprendre_identites(c):
+    """Migration à la reprise, jamais à la consultation.
+
+    Les adresses historiques du bord étaient réservées. Ne réattribuer
+    que les confidences du capitaine sauvegardé dont l'adresse n'est pas
+    ambiguë ; garder les autres entrées comme archives non attribuées.
+    Les anciennes audiences sans destinataire attesté restent invisibles.
+    """
+    nom, ident = c.capitaine["nom"], IDS.personne(c)
+    unique = (ident is not None and nom not in c.equipage
+              and nom not in c.perso.get("absents", {})
+              and nom not in c.vie.get("adresses_quittees", ())
+              and not any(a["nom"] == nom for a in c.anciens))
+    for e in _lire(c).get("gens", {}).values():
+        anciennes = e.pop("connues_par", None)
+        if anciennes is None:
+            continue
+        if unique and nom in anciennes:
+            connues = e.setdefault("connues_par_id", {}).setdefault(ident, [])
+            connues[:] = list(dict.fromkeys([*connues, *anciennes[nom]]))
+        # Ne jamais réexaminer ces entrées lors d'une nouvelle succession.
+        e.setdefault("connues_par_heritees", {}).update(anciennes)
+    s = (c.mission or {}).get("audiences")
+    if s and "capitaine_id" not in s:
+        s["capitaine_id"] = ident if unique and s.get("capitaine") == nom else None
 
 
 def connaitre(c, nom, cle, *, prive=False):
@@ -155,7 +189,10 @@ def connaitre(c, nom, cle, *, prive=False):
     if prive:
         if cle in _cles_connues(c, e):
             return False
-        e.setdefault("connues_par", {}).setdefault(c.capitaine["nom"], []).append(cle)
+        ident = IDS.personne(c)
+        if ident is None:
+            raise Interdit("Le destinataire de cette confidence n'est pas identifié.")
+        e.setdefault("connues_par_id", {}).setdefault(ident, []).append(cle)
         return True
     if cle not in e["connues"]:
         e["connues"].append(cle)
@@ -238,9 +275,13 @@ def _tient(c, nom):
         for cause, x in HISTOIRES[k]["tient"].items():
             poids[cause] = poids.get(cause, 0) + x
             sources.setdefault(cause, []).append((abs(x), k))
-    for t in PE.de(c, nom)["traits"]:
+    fiche = PE.de(c, nom)
+    for t in fiche["traits"]:
         for cause, x in CARACTERE.get(t, {}).items():
             poids[cause] = poids.get(cause, 0) + x
+    from . import personnalites as PN
+    for cause, x in PN.poids_decision(fiche).items():
+        poids[cause] = poids.get(cause, 0) + x
     return poids, sources
 
 
@@ -310,7 +351,9 @@ def plaideurs(c):
         gens.append({"nom": nom, "choix": n, "texte": x["texte"], "dit": dit})
         from . import temoignages as TEM
         TEM.recevoir_document_prive(c, "confidences", nom, "plaidoyer", dit, nom, "audience")
-    c.mission["audiences"] = {"cle": _cle(c), "gens": gens, "capitaine": c.capitaine["nom"]}
+    c.mission["audiences"] = {"cle": _cle(c), "gens": gens, "capitaine": c.capitaine["nom"],
+                             "capitaine_id": IDS.personne(c),
+                             "auteurs": {x["nom"]: IDS.personne(c, x["nom"]) for x in gens}}
     if gens:
         c.noter(("Vient" if len(gens) == 1 else "Viennent") + " vous parler avant votre décision : " + ", ".join(x["nom"] for x in gens) + ".")
     return gens
@@ -319,7 +362,8 @@ def plaideurs(c):
 def audiences_recues(c):
     """Lecture pure : une audience adressée au prédécesseur n'est pas réentendue."""
     s = (c.mission or {}).get("audiences") or {}
-    if s.get("capitaine", c.capitaine["nom"]) != c.capitaine["nom"]:
+    ident = IDS.personne(c)
+    if ident is None or s.get("capitaine_id") != ident:
         return []
     return s.get("gens", [])
 
@@ -330,7 +374,16 @@ def juger(c, numero):
     rangs = [n for n, _ in ouverts]
     if len(ouverts) < 2 or numero not in rangs:
         return []
-    entendus, dits = {x["nom"]: x["choix"] for x in plaideurs(c)}, []
+    recus = plaideurs(c)
+    auteurs = (c.mission.get("audiences") or {}).get("auteurs", {})
+    # Le témoignage subsiste après un départ, mais aucune conséquence
+    # relationnelle ne doit s'appliquer à un autre titulaire ou homonyme.
+    entendus = {}
+    for x in recus:
+        nom = IDS.membre(c, auteurs.get(x["nom"]))
+        if nom is not None:
+            entendus[nom] = x["choix"]
+    dits = []
     for nom in sorted(c.equipage):
         i, ecarts, k = avis(c, nom, [x for _, x in ouverts])
         x = ecarts[rangs.index(numero)]

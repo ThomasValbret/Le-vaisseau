@@ -1225,6 +1225,8 @@ class Carriere:
             return [self.journal[-1][1]]
         IDS.assurer_personne(self, fiche)
         self.capitaine = {**fiche, "nom": nom, "grade": C.OFFICIER}
+        from . import personnalites as PN
+        PN.initialiser(self, nom, self.capitaine)
         from . import sante as SA, physiologie as PH
         if SA.presente(self):
             vieux = SA.corps(self, ancien["nom"])
@@ -1816,6 +1818,7 @@ class Carriere:
             TEM.reprendre_destinataire(p)
         p.bord = S.importer(d["graine"], d["savoir"])
         SO.brancher(p.societe, p.bord.monde)
+        PAS.reprendre_identites(p)
         PAS.preparer(p)
         if d.get("bord3d"):
             B3.ouvrir(p, d["bord3d"])

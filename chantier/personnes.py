@@ -105,7 +105,7 @@ SANTE = {
 }
 # Des gens haut placés. poids : ce qu'il en coûte de renvoyer leur protégé, et ce qu'ils ajoutent au dossier.
 CONTACTS = (("un amiral de l'ONU", 3), ("un ministre", 3), ("une famille d'armateurs", 2), ("un syndicat des équipages", 2), ("un juge", 2), ("un journaliste", 1), ("un professeur de l'Académie", 1))
-SUJETS = {"constitution": "corps", "traits": "caractère", "idee": "politique", "religion": "religion", "sante": "santé", "contact": "relations", "attirance": "vie privée", "talent": "talent caché"}
+SUJETS = {"constitution": "corps", "traits": "caractère", "idee": "politique", "religion": "religion", "sante": "santé", "contact": "relations", "attirance": "vie privée", "talent": "talent caché", "dispositions": "tempérament déclaré", "valeurs": "convictions déclarées"}
 
 FORMATION_G = {"chasse": ("Pilote de chasse", 2.0), "spatial": ("Vol spatial", 3.0)}
 JOURS_ENTRAINEMENT = {"spatial": 60, "constitution": 45}   # une compétence : 30 jours
@@ -210,7 +210,8 @@ def ardeur(fiche):
 def entente(c, a, b):
     """Ce que les caractères et la foi ajoutent à l'entente de deux personnes, sur cent."""
     x, y = de(c, a), de(c, b)
-    commun = FOI * (x["religion"] == y["religion"] != "aucune") + 5 * (x["idee"] == y["idee"])
+    from . import personnalites as PN
+    commun = FOI * (x["religion"] == y["religion"] != "aucune") + PN.affinite(x, y)
     return somme(x, "entente") // 2 + somme(y, "entente") // 2 + commun + (x["charisme"] + y["charisme"] - 120) // 10
 
 
@@ -255,6 +256,9 @@ def appreciation(fiche):
 
 
 def _phrase(f, sujet):
+    if sujet in ("dispositions", "valeurs"):
+        from . import personnalites as PN
+        return PN.propos(f, sujet)
     if sujet == "traits":
         reste = [t for t in f["traits"] if t not in [d.get("cle") for d in f["decouvert"]]]
         return (reste[0], f"{TRAITS[reste[0]]['nom'].capitalize()} : {TRAITS[reste[0]]['texte']}.") if reste else None
@@ -277,7 +281,8 @@ def _phrase(f, sujet):
 
 def reste_a_decouvrir(fiche):
     sus = {d["sujet"] for d in fiche["decouvert"]}
-    return [s for s in SUJETS if s not in sus or s == "traits" and _phrase(fiche, s)]
+    repetables = {"traits", "dispositions", "valeurs"}
+    return [s for s in SUJETS if (_phrase(fiche, s) if s in repetables else s not in sus)]
 
 
 def decouvertes(c, fiche, destinataire=None):
@@ -303,6 +308,10 @@ def decouvrir(c, nom, sujet, par="vous", *, observation_officier=False):
     if sujet == "sante" and (par != "vous" or observation_officier):
         return None
     if observation_officier and sujet == "constitution":
+        return None
+    # Une conviction intime n'est pas déduite d'un titre, d'une apparence
+    # ou de l'origine. Seule une confidence effective peut la faire connaître.
+    if sujet in ("dispositions", "valeurs") and (par != "vous" or observation_officier):
         return None
     prive = par == "vous" and sujet != "constitution"
     connu = (_fiche_connue(c, f, par) if observation_officier
@@ -382,7 +391,9 @@ def convoquer(c, nom):
     if dit := SE.confier(c, nom):
         return dit + rappel
     n = _t(c, nom, "convocation", c.jour)
-    chance = 25 + 40 * aptitude(c, "charisme", c.capitaine["nom"]) + f["confiance"] / 25 - 30 * ("felon" in f["traits"])
+    from . import personnalites as PN
+    chance = min(100, max(0, 25 + 40 * aptitude(c, "charisme", c.capitaine["nom"])
+                          + f["confiance"] / 25 - 30 * ("felon" in f["traits"]) + PN.ouverture(f)))
     sujets = reste_a_decouvrir(_fiche_connue(c, f))
     if not sujets:
         return f"{nom} n'a plus rien à vous apprendre. Vous parlez d'autre chose." + rappel
@@ -483,7 +494,7 @@ def mois(c):
     if observe and c.equipage[observe]["confiance"] >= 300:
         # En quarts actifs, le second rapporte ses observations à un entretien.
         prive = "quarts" in c.vie
-        sujets_exclus = {"sante", "constitution"} if prive else {"sante"}
+        sujets_exclus = {"sante", "dispositions", "valeurs"} | ({"constitution"} if prive else set())
         def a_decouvrir(n):
             fiche = de(c, n)
             sujets = reste_a_decouvrir(_fiche_connue(c, fiche, observe) if prive else fiche)
