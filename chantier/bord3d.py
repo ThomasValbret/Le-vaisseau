@@ -1351,6 +1351,15 @@ def _reste_a_quai(c):
     return float(solaire.get("escale") or 0.0) - float(solaire.get("secondes") or 0.0)
 
 
+def freinage_a_quai(c):
+    """Un déplacement du bord change le couple dès la seconde suivante."""
+    sim = getattr(c, "bord3d", None)
+    if sim is None or _reste_a_quai(c) <= 0:
+        return False
+    return bool(sim.maintien_restant(ZERO) or
+                (norme(sim.vol.omega) > SEUIL_ROTATION and delegation_navigation(c)))
+
+
 def _pas_de_vol(c, reste):
     """Durée du prochain pas : fine en manœuvre et en approche, longue quand le cap est tenu."""
     sim = c.bord3d

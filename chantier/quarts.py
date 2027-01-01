@@ -1941,8 +1941,14 @@ def avancer_secondes(c, secondes, pas=1, *, physique=None, interrompre=lambda: F
             return 1
         borne = ORG.limite(c, pas)
         return 1 if a_quai and c.vie["quarts"]["gens"] else borne
+
+    def pas_fin():
+        # Le bras de levier de la poussée dépend du trajet déjà parcouru.
+        # Le calendrier cadence la marche avec le freinage, même sans coupure.
+        return a_quai and c.vie["quarts"]["gens"] and B3.freinage_a_quai(c)
+
     return H.avancer(c, secondes, mouvement, minutes,
-                     limite, interrompre, echeances=echeances)
+                     limite, interrompre, echeances=echeances, pas_fin=pas_fin)
 
 
 def _marche_intermediaire(c, plan, secondes):
