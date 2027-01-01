@@ -1028,7 +1028,10 @@ def _executer(c, plan, nom, g, evenements):
         if MB.en_cours(c,nom,o["cible"]):
             g["fait"]="intervient auprès de "+o["cible"]
             return False
-        evenements.append(_evenement("fait",f"{nom} a terminé sa prise en charge de {o['cible']}.",nom,g))
+        if o.get("issue_procedure") in ("terminee", "connecte"):
+            evenements.append(_evenement("fait", f"{nom} a terminé son intervention auprès de {o['cible']}.", nom, g))
+        else:
+            evenements.append(_evenement("bloque", f"L'intervention de {nom} auprès de {o['cible']} s'est interrompue.", nom, g))
         return True
     if AP.facteur(c, nom, o.get("tache", quoi)) <= 0:
         evenements.append(_evenement("bloque", f"{nom} ne peut plus exécuter cet ordre.", nom, g))
