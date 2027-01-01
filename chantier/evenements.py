@@ -235,7 +235,7 @@ def _mission(c, e, camp, client, besoin):
         choix2 = (*choix2, {**AVEU, "texte": AVEU["texte"].format(contre=O.de(O.org(c.societe, autre)))})
     f = _force(c, e, niveau, onu)
     cible = {"cible": h["nom"] if h else "la cible"} if besoin == "attaquer" else {}
-    m = {"id": "contrat", "type": "evenement", "evenement": e["id"], "besoin": besoin, "camp": camp, "cadre": cadre, **detour, "client": client, "adverse": autre, "niveau": niveau,
+    m = {"id": "contrat", "type": "evenement", "evenement": e["id"], "occurrence": e.get("occurrence"), "besoin": besoin, "camp": camp, "cadre": cadre, **detour, "client": client, "adverse": autre, "niveau": niveau,
          "titre": f"{titre} : {NOMS.get(e['type'], E.FAMILLES[e['famille']].lower())}", "de": c.lieu, "vers": vers, "delai": 60, "indemnite": round(argent * c.statut()["indemnite"]), "influence": credit,
          "ordre": f"Client : {O.org(c.societe, client).nom}. {e['texte'].rstrip('.')}. {DEMANDES[besoin]}", "objet": e["texte"].rstrip(".") + ".",
          "etapes": [T._etape(scene, choix, niveau, f, **cible), T._etape(texte, choix2, niveau, f)]}
@@ -288,4 +288,22 @@ def offres(c):
 def terminer(c, m):
     """Le monde apprend ce qui a été fait, ou pas. Renvoie une phrase pour le journal, ou None."""
     if m.get("type") == "evenement":
-        return E.resoudre(c.societe, c.monde, m["evenement"], m["besoin"], T.manque(c) <= 0.5, camp=m["camp"])
+        return E.resoudre_contrat(c.societe, c.monde, m, T.manque(c) <= 0.5)
+
+
+def lire_occurrence(c, contrat):
+    """Point de lecture métier pour la mission et ses dialogues. Aucune projection de connaissance."""
+    return E.lire_occurrence(c.societe, c.monde, contrat.get("occurrence"))
+
+
+def enregistrer_contrat(c, contrat):
+    E.enregistrer_contrat(c.societe, c.monde, contrat)
+
+
+def reprendre(c):
+    """Conserve les contrats anciens dont la cible ne peut être déterminée."""
+    from societe import enjeux as J
+    J.reprendre(c.societe, c.monde)
+    for contrat in (c.choisie, c.mission and c.mission["contenu"]):
+        if contrat:
+            E.reprendre_contrat(c.societe, c.monde, contrat)
