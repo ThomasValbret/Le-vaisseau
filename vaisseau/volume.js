@@ -15,7 +15,7 @@ function creerVueVolume(toile, selectionner) {
   const projeter = (x, y, z) => [x - y, (x + y) * .48 - z * 1.16];
   const cle = (x, y, z = 0) => [x, y, z].join();
 
-  function dessiner(plan, personnes, feux, niveau) {
+  function dessiner(plan, volumesPlan, personnes, feux, niveau) {
     const l = toile.clientWidth, h = toile.clientHeight;
     if (!l || !h) return;
     const dpr = devicePixelRatio || 1;
@@ -26,9 +26,10 @@ function creerVueVolume(toile, selectionner) {
     contexte.fillRect(0, 0, l, h);
     const cases = new Map();
     for (const t of plan.tuiles) {
-      if (!t.volume || (niveau != null && (t.z || 0) !== niveau)) continue;
       const id = cle(t.x, t.y, t.z);
-      const caseVolume = cases.get(id) || {case: [t.x, t.y, t.z || 0], volume: t.volume};
+      const volume = volumesPlan[id];
+      if (!volume || (niveau != null && (t.z || 0) !== niveau)) continue;
+      const caseVolume = cases.get(id) || {case: [t.x, t.y, t.z || 0], volume};
       caseVolume[t.couche] = t;
       cases.set(id, caseVolume);
     }

@@ -866,6 +866,7 @@ class Jeu:
             r["scene"] = scene
         if self.vitrine in (None, "flotte", "chantier") and r["mode"] != "scene":
             plan = CAM.plan_connu(self.c, plan)
+        volumes = {}
         if self.vitrine in (None, "flotte") and r["mode"] != "scene":
             # Repères du plan installé dans le moteur. L'état des tuiles
             # reste celui du plan autorisé, issu des observations.
@@ -873,11 +874,12 @@ class Jeu:
                 case = (tuile["x"], tuile["y"], tuile.get("z", 0))
                 volume = B3.case_volume(self.c, case)
                 if volume is not None:
-                    tuile["volume"] = volume
-        empreinte = str(hash(json.dumps(plan, sort_keys=True)))
+                    volumes[",".join(map(str, case))] = volume
+        empreinte = str(hash(json.dumps((plan, volumes), sort_keys=True)))
         r["empreinte"] = empreinte
         if empreinte != connu:
             r["plan"] = plan
+            r["volumes_plan"] = volumes
         if r["mode"] == "scene":
             if self.ciel is not None:
                 r["carte"] = self.carte_connue(self.ciel)

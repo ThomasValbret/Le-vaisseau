@@ -17,7 +17,7 @@ const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let choixCombat = null, etat, empreinte = null, choisi = null, onglet = "commandement", vitesse = 0, derniere = 1, occupe = false, enfonce = false, attente = false, style = "leche";
 try { style = localStorage.getItem("vaisseau-style") || style; } catch {}
 const gens = {};              // positions affichées
-let etage = 0, etages = 1, planRecu = null, premierPlan = true, nomsEtages = [];   // on montre un étage à la fois ; une case y est [x, y], ou [x, y, étage]
+let etage = 0, etages = 1, planRecu = null, volumesPlan = {}, premierPlan = true, nomsEtages = [];   // les coordonnées de chantier sont [x, y] ou [x, y, étage]
 const etageDe = c => c[2] || 0, surEtage = c => etageDe(c) === etage, caseIci = (x, y) => etage ? [x, y, etage] : [x, y];
 const VITESSES = [1, 10, 60, 600, 3600, 21600];
 const DITES = {1: "Temps réel", 10: "×10", 60: "1 min/s", 600: "10 min/s", 3600: "1 h/s", 21600: "6 h/s"};
@@ -84,6 +84,7 @@ function recevoir(e, suite = null) {
   if (e.accueil) derniereAvance = avanceIncertaine = null;
   if (e.accueil || (avant?.capitaine && e.capitaine && avant.capitaine !== e.capitaine)) notes.length = 0;
   if (e.choix) choixCombat = e.choix;
+  if (e.plan) volumesPlan = e.volumes_plan || {};
   if (e.plan) { empreinte = e.empreinte; planRecu = e.plan; etages = compterEtages(); if (premierPlan) { premierPlan = false; etage = etageDe(e.gens?.find(g => g.nom === e.capitaine)?.case || [0, 0]); } if (etage >= etages) etage = 0; nomsEtages = rendu.noms = nommerEtages(e.plan); rendu.charger(e.plan, etage); montrerEtage(); const l = e.vitrine === "chantier" ? 1 : 2; if (l === 1) rendu.bornes = [0, 0, e.plan.largeur, e.plan.hauteur]; if (rendu.marge !== l || vueDe !== e.vitrine) { rendu.marge = l; vueDe = e.vitrine; if (rendu.T) rendu.toutVoir(); } }
   if (e.refus && !e.accueil) noter(e.refus, "mal");
   for (const x of e.evenements) if (e.mode === "bord" || x.type !== "bataille") noter(x.texte, x.pause ? "mal" : "");
@@ -195,7 +196,7 @@ function afficher() {
   const m = etat.mode, table_ = m === "bord" && ouvert && !!etat.atelier, ciel = m !== "scene" && surCarte && !!etat.carte, pres = m === "bord" && !ciel && surAlentours && !!etat.alentours; $("systeme").hidden = !ciel; $("alentours").hidden = !pres; $("versCarte").hidden = m === "scene"; $("versCarte").textContent = !ciel ? "Carte du système" : m === "bataille" ? "Revenir au combat" : "Revenir à bord"; $("versAlentours").hidden = m !== "bord"; $("versAlentours").textContent = pres ? "Revenir à bord" : "Vue tactique"; $("atelier").hidden = !table_; $("bord").hidden = !(m === "bord" || m === "bataille") || table_ || ciel || pres; $("scene").hidden = m !== "scene"; $("combat").hidden = m !== "bataille" || ciel;
   const interieur = !$("bord").hidden && !etat.vitrine;
   $("vue2d").hidden = $("vue3d").hidden = m === "scene";
-  $("vue3d").disabled = !!etat.vitrine || !planRecu?.tuiles.some(t => t.volume);
+  $("vue3d").disabled = !!etat.vitrine || !Object.keys(volumesPlan).length;
   $("vue2d").setAttribute("aria-pressed", interieur && !enVolume);
   $("vue3d").setAttribute("aria-pressed", interieur && enVolume);
   $("versCarte").setAttribute("aria-pressed", ciel);
@@ -650,7 +651,7 @@ function silhouette(q, p, n) {
 }
 function dessinerBord() {
   if (!$("volume").hidden && planRecu && etat.gens) {
-    volume.dessiner(planRecu, etat.gens.map(g => ({nom: g.nom, case: g.case, vu: g.vu,
+    volume.dessiner(planRecu, volumesPlan, etat.gens.map(g => ({nom: g.nom, case: g.case, vu: g.vu,
       choisi: g.nom === choisi, couleur: METIERS[g.specialite] || "#a3a8b5"})),
       etat.objets.feux, isolerVolume ? etage : null);
     return;

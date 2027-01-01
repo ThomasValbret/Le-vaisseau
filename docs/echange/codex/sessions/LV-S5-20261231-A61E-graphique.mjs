@@ -78,7 +78,8 @@ try {
     for (let i = 0; i < 2; i++) {
         await cliquer(a, "vue3d");
         await attendre(() => visible(a, "volume"), "Volume absent");
-        assert.ok(await a.lire("planRecu.tuiles.some(t => t.volume && t.etat == null)"));
+        assert.ok(await a.lire('planRecu.tuiles.some(t => volumesPlan[[t.x,t.y,t.z || 0].join()] && t.etat == null)'));
+        assert.ok(await a.lire('planRecu.tuiles.every(t => !("volume" in t))'));
         await cliquer(a, "coupe-volume");
         await cliquer(a, "coupe-volume");
         await cliquer(a, "versCarte");
