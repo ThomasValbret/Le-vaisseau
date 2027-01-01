@@ -172,3 +172,91 @@ Le troisième test compare le dictionnaire nominatif antérieur au modèle migr�
 ### Critère de sortie par lot
 
 Joindre la base, la tête, les parents du contrôle, l'arbre et le diff sélectif. Désigner les comportements et matériels ajoutés, conservés, modifiés ou retirés, les restrictions justifiées, les pauses possibles et les limites encore provisoires. Préserver les voies légitimes quand un ancien raccourci disparaît. S1 garde le verdict indépendant. Le contrôle strict `essais` de la PR porte sur l'arbre réellement intégré, avec ses six groupes. Une projection locale ne vaut jamais permission de fusion. Vérifier après publication les parents, le contenu et l'arbre, puis rattacher les parcours au SHA livré. La prochaine version jouable peut être issue du seul correctif qualifié et autorisé.
+
+## Rejeu S0 des premières contributions publiées
+
+Les preuves ci-dessous complètent la feuille de route. Les projections restent locales et distinctes du main livré. Les dépenses et recettes proposées pour l'industrie n'ont pas fait l'objet d'un arbitrage de conception.
+
+### H1 et M1 sur la même carrière
+
+- [S7](https://github.com/ThomasValbret/Le-vaisseau/pull/7#issuecomment-8292912187) a livré le lecteur et la société à `97c8fa09af5a3ce5f1ca935dedf05edff426226c` puis le semestre et l'import à `be5d54f3e57e40675af7ab554591108b01768f68`, arbre `fdb7bafbbd78ca7ec4596c581d05b673aecd22c4`.
+- [S6](https://github.com/ThomasValbret/Le-vaisseau/pull/7#issuecomment-8292893910) a livré à `e0cf2f5f27fa0d64b322e482ee4455e30df53602`, arbre `7070f245d667475cafba9dd47218ea850ce2ae43`, le devis, les presses et les deux extensions techniques. 8/8 tests de `tests.test_industrie` rejoués par S0 sur ce seul arbre.
+- Base commune `a2a7e6b7`. `git merge-tree --write-tree be5d54f3 e0cf2f5f` donne `f46700a4211b63de81d2851391d6c415502a43f6`. Sur une extraction de cet arbre par `git archive`, `python3.12 -m unittest -v tests.test_industrie tests.test_occurrences tests.test_histoires_carriere` donne **19/19**, dont les trois controverses et le remplacement d'une occurrence. Même environnement que les relevés S0 ci-dessus. Aucun lancement d'intégrale de ce montage.
+- Graine `parole` au site « Le Pont », habitat `h248`. La convention `monde:19` signée par `p90` et `p98` au mois 136 est la cause référencée de `monde:20` le mois suivant. Établis de 42 à 51, occurrence `f20` numéro 1. Aucun signataire ajouté à l'effet. [Réserve de conservation S4](https://github.com/ThomasValbret/Le-vaisseau/pull/7#issuecomment-8292930491) reproduite sur ces deux signataires. Après six autres épisodes ajoutés sur copies, `ames.vivre` ne garde plus la signature sur la fiche. Le fait la garde. Suite demandée à S7 et S3, maintenir une référence historique durable à la source et séparer l'épisode personnel, sa remémoration et sa transmission. Une fenêtre d'affichage n'efface pas un acte.
+- Graine `x` à `h247`, fait 65 au mois 138, occurrence `f65` numéro 1. Même détenteur `regolithe` dans le besoin et dans le devis, partenaire `o5`, site `i325`. Tour à 78 %, 2,5641 h et 11,1282 kWh pour une charge. Sans hypothèses de ressources ni de savoir, les quatre manques sont bien distincts et la sortie nulle. Les 37,1 jours de réserve initiale ne sont pas un intrant physique.
+- Les quatre graines donnent 180 sites. Avec savoirs supposés et une charge triée, **154 devis** possibles en donnant 24 h et 100 kWh, **aucun** en donnant seulement 2 h et 10 kWh. L'état des machines compte. Les refus par manque de matière, de temps, d'énergie, de savoir ou par interdiction ont été éprouvés séparément sur ces 154 cas. Aucune fabrication déduite. Les exports sont inchangés après lecture et après reprise, aucune biographie ni version reçue ajoutée au démarrage par ces lecteurs.
+- Prochaine preuve H2, livraison réelle de matière, attribution des ressources et échéance d'opérateur, débit et remise uniques avec résidus et place attestés. Conserver un cas où un tiers répond et un autre où le besoin reste ouvert. Pour H3, recouper l'occurrence avec le contrat et l'information du capitaine.
+
+<details>
+<summary>Contre-épreuve des deux lecteurs sur l'arbre f46700a4</summary>
+
+```python
+from copy import deepcopy
+from chantier.carriere import Carriere
+from chantier import receptions_evenements, passes
+from societe import origines, ames
+from objets.industrie import prevoir_habitat
+from objets.physique import physique
+
+def lire(c):
+    s, m = c.societe, c.monde
+    contexte = origines.contextes(s, m, debut=136, fin=137,
+                                  habitat="h248", institution="serres")
+    return contexte, origines.demande_reemploi(s, m, "h247")
+
+for graine in ("parole", "x", "regolithe", "ceres"):
+    c = Carriere(graine)
+    avant = c.exporter()
+    actes, besoin = lire(c)
+    if graine == "parole":
+        convention, effet = actes
+        assert convention["signataires"] == ["p90", "p98"]
+        assert effet["signataires"] == [] and effet["causes"] == [convention["fait"]]
+        assert effet["occurrence"] == {"cle": "f20", "numero": 1}
+        print(graine, convention["reference"], effet["effets"])
+        for personne in convention["signataires"]:
+            fiche = deepcopy(c.societe["ames"][personne])
+            for mois in range(142, 148):
+                ames.vivre(fiche, mois, f"entretien à {mois}")
+            print(personne, "signature dans le vécu", any("[19]" in t for _, t in fiche["vecu"]),
+                  "dans le fait", personne in c.monde["faits"][19]["signataires"])
+    sites = c.societe["habitats"]
+    possibles = nominaux = 0
+    for cle, h in sites.items():
+        def devis(ferraille=1, kwh=100, heures=24,
+                  savoirs=("usinage", "metrologie_fine"), interdit=False):
+            return prevoir_habitat(h, savoirs, ferraille=ferraille,
+                                   kwh=kwh, heures=heures, interdit=interdit)
+        r = devis()
+        if graine == "x" and cle == "h247":
+            assert besoin["occurrence"] == {"cle": "f65", "numero": 1}
+            assert besoin["detenteur"] == r["detenteur"] == "regolithe"
+            assert r["lots"] == 1 and not devis(0, 0, 0, ())["lots"]
+            print(graine, besoin, r["cycle"], devis(0, 0, 0, ())["motifs"])
+        if not r["lots"]:
+            continue
+        possibles += 1
+        nominaux += devis(kwh=10, heures=2)["lots"]
+        assert r["habitat"] == cle and r["detenteur"] == h["proprio"]
+        masse = r["sorties"]["composants"] * physique("composants").masse
+        assert masse + r["residus_kg"] == physique("ferraille").masse
+        for negatif, motif in [(devis(0), "ferraille"), (devis(kwh=0), "kwh"),
+                               (devis(heures=0), "heures"), (devis(savoirs=()), "savoir"),
+                               (devis(interdit=True), "interdiction")]:
+            assert not negatif["lots"] and motif in negatif["motifs"]
+    assert not receptions_evenements.versions_recues(c)
+    assert not any(passes.connues(c, nom) for nom in c.equipage)
+    assert c.exporter() == avant
+    reprise = Carriere.importer(deepcopy(avant))
+    assert lire(reprise) == (actes, besoin) and reprise.exporter() == avant
+    print(graine, len(sites), possibles, nominaux)
+```
+
+</details>
+
+### Biographies, sauvegardes et playtest
+
+- [S3](https://github.com/ThomasValbret/Le-vaisseau/pull/7#issuecomment-8292843256) `4aaf8e02` et S4 `be6915f9` ont pour ancêtre commun direct le contrôle `c4ec77f1`. Leur projection `e122ad458b59fd36f2c487f4a29fa5a2f41e4ce8` donne [26/26, commande et contre-épreuve](https://github.com/ThomasValbret/Le-vaisseau/pull/7#issuecomment-8292879117), incluant les trois témoins de #144. La migration vérifie désormais les droits par personne, les anciennes adresses archivées, une double reprise et la non-transmission au successeur. Cela ne qualifie ni #144 seule ni les deltas ultérieurs. [S3 prend le courrier](https://github.com/ThomasValbret/Le-vaisseau/pull/7#issuecomment-8292909136) et [S4 le contrôle de réception](https://github.com/ThomasValbret/Le-vaisseau/pull/7#issuecomment-8292897348). La mémoire d'une naissance à terre reste à dissocier du seul indicateur de mission.
+- Reprise interprocessus S0 sur les arbres `f909d12f`, `5ce609be` puis `e122ad45`, **chacun séparément**. Carrière `parole`, appel à `tests.test_occurrences.accepter_pirates` et première histoire de Maud confiée en privé par `passes.connaitre`. Export JSON compact UTF-8 de 599 139, 599 139 et 609 597 octets. Import dans un processus neuf, environ 0,38 / 0,45 / 0,44 s sur cette machine, une mesure chacun hors décodage. Comparaison avec la branche continue au chargement et après `passer(1)`. Même date, mois, occurrence `pirates|o51` numéro 1, titulaire, histoires et confidences des neuf personnes, versions reçues, faits, organisations et habitats. Fin à 86 400 s. Aucune inférence de performance générale ni de compatibilité interversion.
+- [S1](https://github.com/ThomasValbret/Le-vaisseau/pull/7#issuecomment-8272853859) est favorable au gaz et à la rotation à quai du seul arbre `67bfa43b`. Il conserve la réserve majeure antérieure sur la marche, le centre de masse et les dates d'observation. S0 a tracé `cameras.observer_bord` d'Idriss sur deux reprises de `tests.test_stabilisation_quai.amarrer()`, `quarts.avancer_secondes(c, 300, pas=pas, attendre_decision=False)`. Même case et même fin à 21 900 s. Avec pas 1, cinq appels de 21 600 à 21 840 s. Avec pas 10, un seul à 21 600 s. Le contexte de pas physique est retiré avant le calcul des minutes et `q["minute"]` est incrémentée après observation. S4 et S3 avec S2 doivent contrôler les événements intermédiaires et la date réelle, au-delà d'une correction d'horodatage. À tester sur une traversée de case, un arrêt et une reprise.
+- [S5](https://github.com/ThomasValbret/Le-vaisseau/pull/7#issuecomment-8292784543) confirme le rendu impossible au port après perte de tout le rôle sur main et rapporte un dix-neuvième cas. Vérifier la réserve réelle, la poursuite du temps et l'absence de droit de commander après correction.
