@@ -17,6 +17,7 @@ from technologies.monde import DIFFUSION
 from technologies.monde import LIEUX as PORTS
 
 from . import arsenal as W
+from . import apprentissage as AP
 from . import sillages as SI
 from . import communautes as C
 from . import doctrines as DO
@@ -136,7 +137,13 @@ def _base(s, m, a, b):
     return round(max(-100, min(100, v)))
 
 
-def nouveau(m, monde=None):
+def origines(graine, monde=None):
+    """Création seule. Les institutions participent au semestre précédant le départ."""
+    m = H.nouveau(graine, jusqu_a=max(H.INCIDENT, H.MOIS_DE_DEPART - 6))
+    return m, nouveau(m, monde, avant_depart=True)
+
+
+def nouveau(m, monde=None, *, avant_depart=False):
     """Le système solaire au début de la partie, tiré au sort, posé sur un monde de histoire.py (et sur celui des technologies)."""
     s = {"graine": m["graine"], "ententes": {}, "gens": {}, "population": {l: float(x[1]) for l, x in LIEUX.items()}, "cargaisons": [], "voyages": [], "greves": {},
          "nouvelles": [], "vus": len(m["faits"]), "depart": len(m["faits"]), "savoirs": {}, "inventeurs": {}, "mois_techno": 0, "pouvoir": {}, "debut": m["mois"]}
@@ -150,6 +157,15 @@ def nouveau(m, monde=None):
     for f in H.LIEU:
         s["pouvoir"][f] = max(pretendants(s, f), key=lambda o: s["orgs"][o]["influence"])
     V.animer(s, m, r)
+    if avant_depart:
+        # Les techniques du jour de départ ne sont pas encore disponibles ici.
+        F.ouvrir_entrepots(s)
+        while m["mois"] < H.MOIS_DE_DEPART:
+            faits = H.avancer(m)
+            _gouverner(s, m, Random(f"societe|{s['graine']}|{m['mois']}"), None, faits)
+            AP.avancer(s, m)
+        s["debut"] = m["mois"]
+        s["vus"] = s["depart"] = len(m["faits"])
     E.appris(s, monde)
     C.nouveau(s, m, r)
     P.nouveau(s, r)
@@ -208,6 +224,10 @@ def _ecouter_l_histoire(s, m):
         lieu = n.get("ou") or H.LIEU[n["g"] if n["type"] == "faux_message" else n["f"]]
         tete = s["pouvoir"][FACTION[lieu]] if lieu in FACTION else max(au(s, lieu), key=lambda o: s["orgs"][o]["influence"])
         origine = {tete, *(o for o in au(s, lieu) if org(s, o).genre == "media")}
+        if n["type"] in AP.FAITS:
+            if n.get("secret"):
+                continue
+            origine = {o for o in (n["qui"], n["partenaire"]) if o in s["orgs"]}
         plus = {"cible": n["cible"], "auteur": n["auteur"]} if n["type"] == "rumeur" else {}
         if n["type"] == "rumeur":
             origine = {n["auteur"]}
@@ -584,6 +604,7 @@ def avancer(s, m, monde=None, lieu=None):
     M.avancer(s, m, r)
     SV.avancer(s, m)
     F.avancer(s, m)
+    AP.avancer(s, m)
     O.avancer(s, m, r)
     D.avancer(s, m, r)
     if m["mois"] % 3 == 0:

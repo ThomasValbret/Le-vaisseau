@@ -421,8 +421,8 @@ def _parler(s, h):
     x["libre"] = not cite and y["autonomie"] >= (SOUMIS if x["libre"] else LIBRE)
 
 
-def avancer(s, m):
-    """Après les habitats : chacun mange, reçoit, et change de fournisseur quand il le faut."""
+def ouvrir_entrepots(s):
+    """Un seul stock de départ par habitat, avant ses premiers travaux ou échanges."""
     e = etat(s)
     for h in [h for h in e["lieux"] if h not in s["habitats"]]:
         del e["lieux"][h]
@@ -430,6 +430,12 @@ def avancer(s, m):
     for h in neufs:                                                                     # on ne fonde rien sans quelques mois d'avance
         r = Random(f"entrepots|{s['graine']}|{h}")
         e["lieux"][h] = {"stock": [round(capacite(s, h) * r.uniform(0.35, 0.85), 1) for _ in RESSOURCES], "lignes": [], "libre": False, "revu": -999}
+
+
+def avancer(s, m):
+    """Après les habitats : chacun mange, reçoit, et change de fournisseur quand il le faut."""
+    ouvrir_entrepots(s)
+    e = etat(s)
     for h in s["habitats"]:
         _parler(s, h)
     produits = {h: production(s, h) for h in s["habitats"]}
@@ -437,7 +443,7 @@ def avancer(s, m):
         x = e["lieux"][h]
         rompue = any(not _tient(s, l[2]) for l in x["lignes"])
         presse = m["mois"] - x["revu"] >= 3 and survie(s, h)[0] < ALERTE
-        if h in neufs or rompue or presse or m["mois"] - x["revu"] >= REVOIR and (m["mois"] + int(h[1:])) % REVOIR == 0:
+        if x["revu"] == -999 or rompue or presse or m["mois"] - x["revu"] >= REVOIR and (m["mois"] + int(h[1:])) % REVOIR == 0:
             _approvisionner(s, m, h, produits)
         _vivre(s, m, h, produits)
     if m["mois"] % 6 == 0:                                                              # nourrir quelqu'un finit par compter ; le reste s'oublie
