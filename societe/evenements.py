@@ -389,8 +389,8 @@ def enregistrer_contrat(s, m, contrat):
 
 
 # --- Agir --------------------------------------------------------------------------------
-def rattacher_fait_de_suite(s, ref, fait):
-    """Lie le fait produit par l'échéance au résultat qui vient de l'émettre."""
+def rattacher_fait_d_effet(s, ref, fait):
+    """Lie un fait produit après le traitement au résultat de cette occurrence."""
     fiche = _identites(s)[ref["cle"]]
     if fiche["numero"] != ref["numero"]:
         raise ValueError("Le fait de suite ne concerne pas l’occurrence courante.")

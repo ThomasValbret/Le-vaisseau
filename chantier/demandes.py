@@ -120,7 +120,9 @@ def issue_mission(c, m, reussie):
         return None
     phrase = E.resoudre_contrat(c.societe, c.monde, m, reussie)
     if phrase and reussie:
-        B.fait(c.societe, c.monde, "reponse", m["vers"], f"La Parole est venue : {J.suite(m['raison'])}", du_bord=True)
+        rep = B.fait(c.societe, c.monde, "reponse", m["vers"], f"La Parole est venue : {J.suite(m['raison'])}",
+                     du_bord=True, occurrence=m["occurrence"])
+        E.rattacher_fait_d_effet(c.societe, m["occurrence"], rep["id"])
     return phrase
 
 

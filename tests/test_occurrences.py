@@ -236,4 +236,8 @@ class CalendrierOccurrences(unittest.TestCase):
         self.assertIsNotNone(DE.issue_mission(c, {"raison": "Le débat reste ouvert.", "evenement": cle,
                                                  "occurrence": premier, "besoin": "enqueter", "camp": "pour",
                                                  "vers": "Mars"}, True))
-        self.assertEqual(E.lire_occurrence(s, m, premier)["etat"], "resolue")
+        cloture = E.lire_occurrence(s, m, premier)
+        self.assertEqual(cloture["etat"], "resolue")
+        effet, = cloture["effets"]
+        self.assertEqual(effet["mode"], "contrat")
+        self.assertEqual(m["faits"][effet["faits"][-1]]["occurrence"], premier)

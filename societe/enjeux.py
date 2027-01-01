@@ -160,7 +160,7 @@ def _echeance(s, m, r, e):
     if issue and e["gravite"] >= GRAVE and SUJET[e["type"]] in GENS:
         texte = suite(e["texte"])
         fait = B.fait(s, m, "reponse" if venu else "abandonnes", e["lieu"], f"un vaisseau a répondu à temps : {texte}" if venu else f"personne n'est venu à temps : {texte}", habitat=e["habitat"], occurrence=ref)
-        V.rattacher_fait_de_suite(s, ref, fait["id"])
+        V.rattacher_fait_d_effet(s, ref, fait["id"])
 
 
 def suite(texte):
