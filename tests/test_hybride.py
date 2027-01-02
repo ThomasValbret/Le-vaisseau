@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 from chantier import bord3d as B3
 from chantier import cameras as CAM
 from chantier import flotte as F
+from chantier import horloge as H
 from chantier import objets_bord as OB
 from chantier import pesanteur as PS
 from chantier import plan3d as P3
@@ -1447,7 +1448,16 @@ class Pesanteur(unittest.TestCase):
         etape = c.etape()
         self.assertIsNotNone(etape)
         self.assertEqual(etape["moment"], "arrivee")
+        debut, credits = H.instant(c), c.credits
         c.choisir(1)
+        self.assertEqual(H.instant(c), debut)
+        Q.avancer_secondes(c, 7199, pas=30)
+        self.assertIsNotNone(c.mission)
+        self.assertEqual(c.credits, credits)
+        self.assertNotIn("parole_tenue", c.drapeaux)
+        Q.avancer_secondes(c, 1)
+        self.assertEqual(H.instant(c), debut + 7200)
+        self.assertEqual(c.drapeaux.count("parole_tenue"), 1)
         self.assertEqual(c.lieu, "Lune")
         self.assertIsNone(c.mission)
 

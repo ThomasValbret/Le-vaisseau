@@ -1920,7 +1920,7 @@ def avancer_secondes(c, secondes, pas=1, *, physique=None, interrompre=lambda: F
         plan, ev = _pas_bord(c, plan, dt, a_quai=a_quai)
         return ev
     # La veille de la carrière ne se superpose pas au lecteur tactique actif.
-    from . import veille_monde as VM
+    from . import cameras as CAM, lecture_pallas as LEC, veille_monde as VM
     dernier_releve = H.instant(c)
     def echeances():
         nonlocal dernier_releve
@@ -1935,20 +1935,29 @@ def avancer_secondes(c, secondes, pas=1, *, physique=None, interrompre=lambda: F
         # Une échéance n'en fait pas une transmission instantanée au capitaine.
         alarme = c.vie.pop("alarme_salve", None)
         preuve = c.vie.pop("preuve_alarme_salve", None)
-        if not alarme or not preuve:
-            return []
-        from . import cameras as CAM
-        CAM.recevoir_notice(c, alarme, preuve["source"], preuve["canal"], "alerte")
-        return [dict(_evenement("impact", alarme, pause=True), **preuve)]
+        recus = []
+        if alarme and preuve:
+            CAM.recevoir_notice(c, alarme, preuve["source"], preuve["canal"], "alerte")
+            recus.append(dict(_evenement("impact", alarme, pause=True), **preuve))
+        if suite := LEC.actualiser(c):
+            recus += CAM.evenements_connus(c, [_evenement("mission", " ".join(suite), pause=True)])
+        return recus
     def limite():
         nonlocal a_quai
         a_quai = DT.port_amarrage(c) is not None
+        restant = LEC.reste(c)
+        if restant is not None and restant < pas * H.MINUTE:
+            return 1
         if pas == 1 or _pressant(c) or (physique is None and VM.candidats(c)):
             return 1
         borne = ORG.limite(c, pas)
         return 1 if a_quai and c.vie["quarts"]["gens"] else borne
 
     def pas_fin():
+        # La lecture peut avoir commencé au milieu d'une minute civile.
+        restant = LEC.reste(c)
+        if restant is not None and restant < H.MINUTE - H.seconde(c):
+            return True
         # Le bras de levier de la poussée dépend du trajet déjà parcouru.
         # Le calendrier cadence la marche avec le freinage, même sans coupure.
         return a_quai and c.vie["quarts"]["gens"] and B3.freinage_a_quai(c)

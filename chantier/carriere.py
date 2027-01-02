@@ -41,6 +41,7 @@ from . import communications as CO
 from . import fautes as FA
 from . import flotte as F
 from . import identifiants as IDS
+from . import lecture_pallas as LEC
 from . import gravite as G
 from . import anciennes_places as ANC
 from . import histoire as H
@@ -1448,6 +1449,8 @@ class Carriere:
 
     def etape(self):
         """L'évènement en attente d'un choix, ou None."""
+        if (self.mission or {}).get("lecture_pallas"):
+            return None
         if (self.vie.get("quarts") or {}).get("voyage"):  # on y va, minute par minute
             return None
         return self.mission and self.mission["contenu"]["etapes"][self.mission["etape"]]
@@ -1580,6 +1583,11 @@ class Carriere:
         choix, obstacle = options[numero - 1]
         if obstacle:
             raise Interdit(f"Impossible : {obstacle}.")
+        if LEC.concerne(self, choix):
+            return LEC.commencer(self)
+        return self._appliquer_choix(numero, choix)
+
+    def _appliquer_choix(self, numero, choix):
         e = choix["effets"]
         if e.get("apaiser") == "quarts":
             # La confiance entre dans la proposition. Émettre avant tout effet
