@@ -223,6 +223,59 @@ class Biographies(unittest.TestCase):
         self.assertEqual(r.equipage["Lin"]["decouvert"], avant)
         self.assertFalse(TEM.documents_prives(r, "confidences"))
 
+    def test_tous_les_sujets_d_entretien_avec_et_sans_adresse(self):
+        c = Carriere(10)
+        prives = [s for s in PE.SUJETS if s != "constitution"]
+        for sujet in prives:
+            self.assertTrue(PE.decouvrir(c, "Lin", sujet), sujet)
+        self.assertTrue(PE.decouvrir(c, "Lin", "constitution"))
+        for retraits in ((), ("destinataire",), ("destinataire", "destinataire_id"), ("destinataire_id",)):
+            with self.subTest(retraits=retraits):
+                partie = json.loads(json.dumps(c.exporter()))
+                lignes = partie["equipage"]["Lin"]["decouvert"]
+                for d in lignes:
+                    if d["sujet"] in prives:
+                        for champ in retraits:
+                            del d[champ]
+                avant = deepcopy(lignes)
+                r = Carriere.importer(partie)
+                attendus = [] if "destinataire_id" in retraits else prives
+                self.assertEqual([d["sujet"] for d in PE.decouvertes(r, r.equipage["Lin"])],
+                                 attendus + ["constitution"])
+                # L'archive des pièces garde ses propres remises attestées.
+                self.assertTrue(TEM.documents_prives(r, "confidences"))
+                r.succeder("Tomas", "retraite")
+                r = Carriere.importer(json.loads(json.dumps(r.exporter())))
+                self.assertEqual([d["sujet"] for d in dossiers.lisible(r, "Lin")["decouvert"]],
+                                 ["constitution"])
+                self.assertFalse(TEM.documents_prives(r, "confidences"))
+                self.assertEqual(r.equipage["Lin"]["decouvert"], avant)
+
+    def test_un_ancien_nom_seul_ne_prouve_pas_la_remise(self):
+        c = Carriere(10)
+        self.assertTrue(PE.decouvrir(c, "Lin", "traits"))
+        partie = json.loads(json.dumps(c.exporter()))
+        del partie["capitaine"]["personne_id"]
+        ligne, = partie["equipage"]["Lin"]["decouvert"]
+        del ligne["destinataire_id"]
+        avant = deepcopy(ligne)
+        r = Carriere.importer(partie)
+        self.assertFalse(dossiers.lisible(r, "Lin")["decouvert"])
+        self.assertEqual(r.equipage["Lin"]["decouvert"], [avant])
+
+    def test_origines_publiques_et_observation_privee(self):
+        c = Carriere(10)
+        self.assertTrue(PE.decouvrir(c, "Lin", "religion", "Maud"))
+        self.assertTrue(PE.decouvrir(c, "Lin", "contact", "Maud", observation_officier=True))
+        # Forme historique de la découverte publique dans interventions._sauver.
+        c.equipage["Lin"]["decouvert"].append(
+            {"sujet": "talent", "cle": "genie", "texte": "Un génie, quand tout est perdu.",
+             "par": "vous", "jour": c.jour})
+        c.succeder("Tomas", "retraite")
+        r = Carriere.importer(json.loads(json.dumps(c.exporter())))
+        self.assertEqual([d["sujet"] for d in dossiers.lisible(r, "Lin")["decouvert"]],
+                         ["religion", "talent"])
+
     def test_demande_personnelle_et_reponse_ne_changent_pas_de_titulaire(self):
         c = Carriere("parole")
         with patch.object(PAS, "histoires", lambda c, n: ["dette"] if n == "Maud" else []):

@@ -299,11 +299,21 @@ def decouvertes(c, fiche, destinataire=None):
     """
     from . import identifiants as IDS
     identifiant = IDS.personne(c, destinataire)
+
     def accessible(d):
         if "destinataire_id" in d or "destinataire" in d:
             return identifiant is not None and d.get("destinataire_id") == identifiant
-        return (d["sujet"] != "sante" and d["sujet"] not in CONFIDENCES
-                and d.get("origine") not in ("observation_officier", "rapport_officier"))
+        if d.get("origine") in ("observation_officier", "rapport_officier"):
+            return False
+        sujet = d["sujet"]
+        if sujet == "sante" or sujet in CONFIDENCES:
+            return False
+        # La constitution et la réparation de fortune (interventions._sauver)
+        # sont publiques même si l'ancienne fiche dit « vous ». Pour les autres
+        # sujets, ne garder que le constat attribué du second hors quarts.
+        if sujet == "constitution" or (sujet == "talent" and d.get("cle") == "genie"):
+            return True
+        return bool(d.get("par")) and d["par"] != "vous"
 
     return [d for d in fiche["decouvert"] if accessible(d)]
 

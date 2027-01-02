@@ -180,10 +180,8 @@ def reprendre_destinataire(c):
     for doc in interne.get("documents", ()):
         if doc.get("destinataire") == "personne:" + nom:
             doc["destinataire"] = adresse_personnelle(c)
-    for fiche in c.equipage.values():
-        for entree in fiche.get("decouvert", ()):
-            if entree.get("destinataire") == nom:
-                entree.setdefault("destinataire_id", IDS.personne(c))
+    # Une découverte sans identité de destinataire reste dans la fiche
+    # d'origine. Le nom du capitaine sauvegardé ne prouve pas l'entretien.
     anciens_medicaux = c.vie.get("rapports_medicaux_commandement", {})
     cle_medicale = f"{nom}|{c.capitaine.get('naissance', '')}"
     medical = anciens_medicaux.get(cle_medicale)
