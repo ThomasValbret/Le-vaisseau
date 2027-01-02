@@ -2216,7 +2216,9 @@ def _commander(c, pas):
         sim.vol.inertie = _inertie(sim.plan, sim.vol.masse)
         return  # la relecture du bord ne révoque pas le freinage en cours
     g = consigne_poussee(c)
-    if g < poussee_mini(c):
+    # Sans ergols, la poussée disponible et son seuil valent tous deux
+    # zéro. Au quai, les gyroscopes gardent la même échéance de freinage.
+    if (a_quai > 0 and g == 0) or g < poussee_mini(c):
         if (c.vie.get("solaire") or {}).get("arrivee") is not None and norme(sim.vol.omega) > SEUIL_ROTATION:
             # À quai, le pilote vise la rotation nulle sur une minute du bord,
             # même si la demande d'avance se termine pendant cette minute.
