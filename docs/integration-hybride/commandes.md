@@ -1,16 +1,7 @@
-# Commandes vérifiées
+# Entrée de carrière et contrôles
 
-Depuis la racine, Python 3.11 ou plus.
+Depuis la racine avec Python 3.12, `python -m vaisseau` propose le navigateur et Qt. Utiliser `--choisir` pour modifier la préférence ou `--partie partie.json` pour une reprise.
 
-```sh
-python3 -m unittest
-python3 -m unittest tests.test_construction tests.test_extensibilite
-python3 -m vaisseau --help
-python3 -m vaisseau --jouer
-python3 -m chantier --help
-python3 -m chantier.plan3d /tmp/plans-3d
-QT_QPA_PLATFORM=offscreen python3 -m vaisseau --desktop
-QT_QPA_PLATFORM=offscreen python3 -m vaisseau.desktop
-```
+[Installation](../../DESKTOP.md) · [Recette de la passerelle](../clients-graphiques.md)
 
-Qt : `pip install -r requirements-desktop.txt`. Le jeu de carrière n'en a pas besoin.
+Pour les bancs du moteur, `python -m unittest tests.test_construction tests.test_extensibilite` et `python -m chantier.plan3d /tmp/plans-3d`.

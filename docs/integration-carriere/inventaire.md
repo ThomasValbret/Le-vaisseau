@@ -15,7 +15,7 @@ Inventaire de développement, non preuve de recette exhaustive ; aucune donnée 
 
 | Fonction | Statut | Fournisseurs / limite |
 |---|---|---|
-| Navigateur, Qt 2D et Qt 3D | raccord_teste | vaisseau/clients.py, vaisseau/jeu.py, vaisseau/desktop.py, vaisseau/desktop_3d.py — Qt 3D ouvre les dix panneaux complets du même Jeu ; présentation différente, validation visuelle web encore ouverte. |
+| Passerelle commune du navigateur et du bureau Qt WebEngine | raccord_teste | vaisseau/lancement.py, vaisseau/__main__.py, vaisseau/serveur.py, vaisseau/jeu.py, vaisseau/jeu.js, vaisseau/accueil.js, vaisseau/bureau_qt.py — Une présentation, quatre vues, un contrôleur par partie. Recette sur postes physiques et contrôle indépendant à compléter. |
 | Une carrière, une date et un bord | raccord_teste | chantier/horloge.py, vaisseau/partie_hybride.py — Le calcul historique Bataille subsiste ; aucune nouvelle autorité introduite. |
 | Observations et rapports du capitaine | partiel | chantier/cameras.py, vaisseau/lecture_bord.py — Rapports reçus et inventaires datés ; panneaux historiques restant à auditer, mensonges non généralisés. |
 | Transmission, files et consignes | partiel | chantier/quarts.py, chantier/branle_bas.py — Canaux et exécution communs ; messager encore délai et trajet, pas personnage porteur. |
@@ -24,7 +24,7 @@ Inventaire de développement, non preuve de recette exhaustive ; aucune donnée 
 | Qualifications connues et secrets personnels | code_present | chantier/personnes.py, chantier/passes.py, vaisseau/passerelle.py — Ne pas confondre dossier avec attributs cachés ; audit complet des consommateurs à poursuivre. |
 | Grades, recrutement, renvoi et succession | code_present | chantier/carriere.py, chantier/commandement.py — Parcours manuel complet jusqu’au dernier grade non certifié. |
 | Confiance, griefs, liens et mutinerie | partiel | chantier/allegeance.py, chantier/relations.py, chantier/insoumission.py — Modèle réparti ; les quatre axes indépendants et la totalité des enquêtes ne sont pas livrés. |
-| Cinq missions écrites et suites contextuelles | code_present | chantier/missions.py, chantier/carriere.py — Choix publics maintenant utilisés en Qt 3D ; cinq parcours complets non rejoués dans ce lot. |
+| Cinq missions écrites et suites contextuelles | code_present | chantier/missions.py, chantier/carriere.py — Choix publics dans les deux hôtes de la passerelle. Les cinq parcours complets restent à vérifier séparément. |
 | Passés, demandes, promesses et plaidoyers | code_present | chantier/passes.py, chantier/voix.py — 16 passés, 8 situations et 8 demandes inventoriés ; pas toutes les idées de la réserve. |
 | Réunir ou séparer les quarts dans une histoire | raccord_teste | chantier/vie.py, chantier/carriere.py, chantier/quarts.py — Consigne transmise dans les quarts actifs ; en parcours historique, intention sauvegardée sans activer implicitement un autre pilote temporel. Consommation une fois à la prise de service explicite ; postes protégés conservés. |
 | Occasions politiques et morales | code_present | chantier/occasions.py, chantier/fautes.py — 53 modèles inventoriés ; conditions à jouer individuellement, pas 53 playtests certifiés. |

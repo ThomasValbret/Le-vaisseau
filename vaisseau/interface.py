@@ -293,31 +293,3 @@ def executer(p, ligne):
     return (f"{p.nom(uid)} > {decrire_ordre(p, uid)}\n"
             f"Fin du quart prévue : freinage {pct(futur.freinage)}, air {pct(futur.air)}. "
             f"Arrivée estimée : quart {p.arrivee_estimee() or '?'}."), False
-
-
-def jouer(partie: Partie, lire=input, ecrire=print):
-    """Boucle principale. Renvoie False si la partie est quittée avant la fin."""
-    ecrire("LE VAISSEAU, 2155\n"
-           "Vous commandez un cargo qui doit freiner pour se mettre en orbite de Cérès.\n"
-           f"{S.PANNES[partie.panne]}\n"
-           "Donnez un ordre à chacun, lisez l'effet annoncé, puis tapez « fin ».\n\n" + AIDE)
-    ecrire(ecran(partie))
-    while not partie.fin:
-        try:
-            ligne = lire("\n> ")
-        except (EOFError, KeyboardInterrupt):
-            ecrire("\nPartie interrompue.")
-            return False
-        if simplifier(ligne).strip() in ("quitter", "q"):
-            ecrire("Partie quittée.")
-            return False
-        try:
-            texte, rafraichir = executer(partie, ligne)
-        except OrdreInvalide as erreur:
-            ecrire(f"Impossible : {erreur} Rien n'a changé.")
-            continue
-        ecrire(texte)
-        if rafraichir and not partie.fin:
-            ecrire(ecran(partie))
-    ecrire(epilogue(partie))
-    return True

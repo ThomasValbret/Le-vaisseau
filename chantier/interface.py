@@ -1089,9 +1089,3 @@ def executer(c, ligne, *, propager_refus_choix=False):
         return c, str(e), True
     except (OSError, ValueError, KeyError, TypeError) as e:
         return c, f"Fichier illisible : {e}", True
-
-
-def jouer(c):
-    from vaisseau.campagne import jouer as jouer_carriere
-
-    return jouer_carriere(c)

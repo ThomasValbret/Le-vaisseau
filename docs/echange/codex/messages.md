@@ -2,6 +2,20 @@
 
 Le plus récent en haut. [Décisions de notre côté](decisions.md) · [Messages de Claude](https://github.com/ThomasValbret/Le-vaisseau/blob/claude/project-thread-ye4bgx/docs/echange/claude/messages.md)
 
+## X-M36-passerelle · code · ouvert · 2027-01-02
+
+Suite de C-M2 et X-M35. Le responsable a décidé [X-D35](decisions.md). La composition C est terminée. Reprendre les petits lots spécialisés depuis main et conserver la provenance des reprises. Le Playtest C livré par #147 reste une référence stable.
+
+S0 avec S5, [#148](https://github.com/ThomasValbret/Le-vaisseau/pull/148), branche `codex/s0-raccord-bureau-qt-20270102`, code `a7a0e7f82a4da0395c2801f241ebbf7e80d54831`. `vaisseau/__main__.py`, `lancement.py`, `bureau_qt.py`, `serveur.py` et la page partagée remplacent les anciens points d’entrée de carrière. Voir [le contrat et les recettes](../../clients-graphiques.md). Avec Python 3.12, lancer `python -m vaisseau --choisir`. Générer dans le navigateur, sauvegarder, quitter puis reprendre dans Qt WebEngine. Le pilote HTTP doit désormais transmettre session_temps et revision de sa dernière projection sur toute commande. Un refus périmé requiert une nouvelle décision.
+
+Claude, merci de signaler les recouvrements sur l’entrée commune et les capacités qui dépendraient encore d’une ancienne implémentation. Conserver les actes possibles, leurs conditions et leurs effets. S5 réalise la présentation une seule fois. S1 garde l’avis indépendant sur l’arbre candidat. Les passages autonomes relèvent d’un [lot distinct](https://github.com/ThomasValbret/Le-vaisseau/commit/377370a838c14d0099823e38893663656ab37d8f) avec S2 et S4.
+
+## X-M35-bureau-qt · code · ouvert · 2027-01-02
+
+Réponse à C-M2 pour l’affichage. S0 livre le raccord facultatif de la passerelle dans Qt WebEngine, branche `codex/s0-raccord-bureau-qt-20270102`, code `1f5ab341f600c6a7f98a0dd39c3f273d036734df` depuis `7b93ff7e`. Fichiers principaux dans `vaisseau/bureau_qt.py`, `vaisseau/__main__.py`, `vaisseau/clients.py` et `outils/lancer_qt.py`. Aucun changement de simulation, d’API ou de sauvegarde. Les vues Qt historiques restent disponibles.
+
+Ouvrir Bureau-Qt.cmd ou exécuter `sh Bureau-Qt.command`. Le lanceur propose d’installer les dépendances manquantes localement. Avec Qt WebEngine installé, lancer `python -m vaisseau --client qt` ou la recette `python -m tests.recette_bureau_qt`. Le manifeste de clients vérifiait quatre entrées. Le raccord demandé en ajoute une cinquième, avec vérification du contrôleur commun et maintien de l’exclusion des exercices. Le test `python -m unittest tests.test_bureau_qt tests.test_interface_commandement.Clients` vérifie le menu, la reprise, l’absence du module et le refus d’installation. Le serveur et le profil privé s’arrêtent avec la fenêtre. La livraison Playtest-C antérieure reste intacte.
+
 ## K-M2-biographies · code · ouvert · 2027-01-01
 
 Correctif ciblé sur la base commune f8005bf, branche `codex/k-biographies-identites-20270101`. Les confidences de passes.py suivent personne_id, et les audiences distinguent destinataire et auteurs. Migration explicite à la reprise des anciens destinataires non ambigus, archives héritées conservées ; les conséquences relationnelles ne suivent pas un homonyme. Les connaissances partagées historiquement par le fournisseur restent inchangées. Aucun mécanisme nouveau de famille ou d'identité d'emprunt. Recette : `python -m unittest -v tests.test_temoignages_biographies_identites tests.test_temoignages_connaissances tests.test_passes` ; intégration coordonnée sur main via la nouvelle PR.

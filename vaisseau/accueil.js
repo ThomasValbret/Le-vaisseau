@@ -26,7 +26,7 @@ const Salon = (() => {
       racine.inert = true;
       return demander({type: "partie", faire, fichier: nom, ...options}).then(ok => {
         racine.inert = false;
-        if (!ok) { erreur = "Le serveur ne répond plus."; afficherAccueil(); }
+        if (!ok) { erreur = etat.perimee ? etat.refus : "Le serveur ne répond plus."; afficherAccueil(); }
         else if (!etat.accueil) page = "menu";
       });
     }
@@ -88,10 +88,27 @@ const Salon = (() => {
         el("div", {className:"choix-graine"}, el("label", {}, "Graine du monde", graine),
           bouton("Au hasard", () => { proposition = graine.value = hasard(); graine.focus(); })),
         !premier && p("Le nouveau monde remplacera « " + e.graine + " » en mémoire. Toute progression non sauvegardée sera perdue. Vos fichiers de sauvegarde sont conservés."),
-        premier ? el("nav", {className: "destinations", "aria-label": "Premier lancement"}, generer, go("Charger", "charger"), go("Quitter", "quitter"))
+        premier ? el("nav", {className: "destinations", "aria-label": "Premier lancement"}, generer, go("Charger", "charger"), go("Paramètres", "parametres"), go("Quitter", "quitter"))
           : liste(generer, go("Annuler", "menu"))];
     } else if (page === "parametres") {
-      contenu = [titre("Paramètres"), son, p("Le thème change à l’escale et pendant les combats connus du bord. Le réglage est conservé dans ce navigateur."), retour];
+      const retourChoix = el("p", {role:"status", className:"doux"});
+      const mode = el("select", {"aria-label":"Au prochain lancement"},
+        [["choisir","Me demander à chaque ouverture"], ["web","Navigateur"], ["bureau","Bureau Qt"]].map(
+          ([value, texte]) => el("option", {value, textContent:texte, selected:value === (e.ouverture || "choisir")})));
+      mode.onchange = async () => {
+        mode.disabled = true;
+        try {
+          const r = await fetch("/ouverture", {method:"POST", headers:{"X-Session-Jeu":e.session_temps, "X-Ouverture":mode.value}});
+          const resultat = await r.json();
+          if (!r.ok) throw Error(resultat.erreur);
+          e.ouverture = resultat.ouverture;
+          retourChoix.textContent = "Choix enregistré pour la prochaine ouverture.";
+        } catch (erreur) {
+          mode.value = e.ouverture || "choisir";
+          retourChoix.textContent = "Choix inchangé. " + erreur.message;
+        } finally { mode.disabled = false; }
+      };
+      contenu = [titre("Paramètres"), el("label", {}, "Au prochain lancement ", mode), retourChoix, son, p("Le thème change à l’escale et pendant les combats connus du bord. Le réglage est conservé dans ce navigateur."), retour];
     } else if (page === "quitter") {
       contenu = [titre("Quitter"), p("La partie locale sera fermée pour toutes les fenêtres. Toute progression non sauvegardée sera perdue."),
         liste(action("Fermer le jeu", async () => {

@@ -102,9 +102,9 @@ class Graine(unittest.TestCase):
     def test_l_aide_dit_ce_que_fait_chaque_mode(self):
         aide = " ".join(M.arguments().format_help().split())
         self.assertIn("parole pour la carrière", aide)
-        with mock.patch("vaisseau.serveur.lancer") as lancer, TemporaryDirectory() as dossier, \
+        with mock.patch("vaisseau.serveur.lancer") as lancer, TemporaryDirectory() as dossier, mock.patch("vaisseau.lancement.choisir", return_value="web"), \
                 mock.patch.object(Path, "cwd", return_value=Path(dossier)):
-            for args in ([], ["--jouer"], ["--client", "web"], ["--client", "bureau", "--sans-navigateur"]):
+            for args in ([], ["--client", "web"], ["--sans-navigateur"]):
                 with mock.patch("sys.argv", ["vaisseau", *args]):
                     M.main()
                 jeu = lancer.call_args.kwargs["jeu"]

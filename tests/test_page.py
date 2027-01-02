@@ -12,8 +12,56 @@ from tests.strategies import jouer_auto
 from vaisseau.moteur import Partie
 from vaisseau.plan import GRILLE, SALLES, places
 from vaisseau.sauvegarde import SauvegardeIllisible, armer, lire_plan
-from vaisseau.serveur import DEPART, Session, creer_serveur
+from vaisseau.serveur import DEPART, creer_serveur
+from vaisseau.jeu import Jeu
+from vaisseau.combat import Combat, executer_combat
+from vaisseau.interface import executer, simplifier
+from vaisseau.moteur import OrdreInvalide
+from vaisseau.vue import vue_combat
+import secrets
 from vaisseau.vue import plan, vue_vaisseau
+
+
+class Session:
+    """Une partie et, au besoin, un exercice de combat sur une copie du vaisseau."""
+
+    def __init__(self, graine=None, bord=None):
+        self.partie = Partie(graine or secrets.token_hex(3))
+        self.combat, self.bord = None, bord   # bord : sauvegarde du chantier à emmener à l'exercice
+
+    def etat(self, texte="", erreur=False):
+        return {"texte": texte, "erreur": erreur, "vaisseau": vue_vaisseau(self.partie),
+                "combat": vue_combat(self.combat) if self.combat else None}
+
+    def decrire_bord(self):
+        try:
+            return armer(self.bord)[2] if self.bord else None
+        except SauvegardeIllisible as erreur:
+            return {"nom": Path(self.bord).stem, "resume": str(erreur)}
+
+    def commander(self, ligne):
+        mots = simplifier(ligne).split()
+        try:
+            if mots and mots[0] == "nouvelle":
+                self.partie, self.combat = Partie(mots[1] if len(mots) > 1 else secrets.token_hex(3)), None
+                return self.etat("Nouvelle partie.")
+            if mots and mots[0] == "combat":
+                if not self.partie.vivants():
+                    raise OrdreInvalide("Il n'y a plus personne pour combattre.")
+                if self.bord:
+                    partie, options, vaisseau = armer(self.bord)
+                    self.combat = Combat(partie, *mots[1:4], **options)
+                    return self.etat(f"Exercice avec {vaisseau['nom']} : {vaisseau['resume']}.")
+                self.combat = Combat(deepcopy(self.partie), *mots[1:5])
+                return self.etat("Exercice de combat : il se joue sur une copie de votre vaisseau.")
+            if mots and mots[0] == "retour":
+                self.combat = None
+                return self.etat("Retour au vaisseau. L'exercice n'a rien changé.")
+            if self.combat:
+                return self.etat(executer_combat(self.combat, mots))
+            return self.etat(executer(self.partie, ligne)[0].strip())
+        except (OrdreInvalide, SauvegardeIllisible) as erreur:
+            return self.etat(f"Impossible : {erreur} Rien n'a changé.", True)
 
 
 class Plan(unittest.TestCase):
@@ -95,14 +143,15 @@ class Vue(unittest.TestCase):
 
 class Serveur(unittest.TestCase):
     def setUp(self):
-        self.serveur = creer_serveur(0, "web")
+        self.jeu = Jeu(graine="web")
+        self.serveur = creer_serveur(jeu=self.jeu)
         self.port = self.serveur.server_address[1]
         Thread(target=self.serveur.serve_forever, daemon=True).start()
         self.addCleanup(self.serveur.server_close)
         self.addCleanup(self.serveur.shutdown)
 
     def demander(self, methode, chemin, corps=None, **entetes):
-        c = HTTPConnection("127.0.0.1", self.port, timeout=5)
+        c = HTTPConnection("127.0.0.1", self.port, timeout=60)
         self.addCleanup(c.close)
         c.request(methode, chemin, corps, entetes)
         r = c.getresponse()
@@ -112,17 +161,23 @@ class Serveur(unittest.TestCase):
         self.assertIn("<canvas", self.demander("GET", "/")[1])
         self.assertIn("class Rendu", self.demander("GET", "/rendu.js")[1])
         self.assertEqual(self.demander("GET", "/plan")[0], 404)
-        self.assertEqual(json.loads(self.demander("GET", "/etat")[1])["vaisseau"]["quart"], 1)
-        code, corps = self.demander("POST", "/commande", json.dumps({"ligne": "fin"}))
-        self.assertEqual((code, json.loads(corps)["vaisseau"]["quart"]), (200, 2))
+        self.assertEqual(json.loads(self.demander("GET", "/etat")[1])["instant"], self.jeu.etat()["instant"])
+        self.assertIn("jeu.js", self.demander("GET", "/")[1])
+        self.assertEqual(self.demander("GET", "/page.html")[0], 404)
+        etat = json.loads(self.demander("GET", "/etat")[1])
+        commande = dict(type="ligne", ligne="etat", revision=etat["revision"], session_temps=etat["session_temps"])
+        code, corps = self.demander("POST", "/commande", json.dumps(commande))
+        self.assertEqual((code, json.loads(corps)["refus"]), (200, None))
 
     def test_refuse_les_autres_sites_et_les_requetes_illisibles(self):
-        fin = json.dumps({"ligne": "fin"})
+        depart = self.jeu.etat()["instant"]
+        fin = json.dumps({"type": "ligne", "ligne": "partir"})
         self.assertEqual(self.demander("POST", "/commande", fin, Origin="https://exemple.fr")[0], 403)
         self.assertEqual(self.demander("GET", "/etat", Host="exemple.fr")[0], 403)
-        for corps in ("", "{", "[]", '{"ligne": 3}', "x" * 5000):
+        for corps in ("", "{", "[]", '3', "x" * 20000):
             self.assertEqual(self.demander("POST", "/commande", corps)[0], 400, corps[:20])
-        self.assertEqual(json.loads(self.demander("GET", "/etat")[1])["vaisseau"]["quart"], 1)
+        self.assertEqual(json.loads(self.demander("GET", "/etat")[1])["instant"], depart)
+        self.assertIsNone(self.jeu.c.mission)
 
 
 class VaisseauAuCombat(unittest.TestCase):

@@ -6,6 +6,15 @@ Jeu de gestion d'un vaisseau, 2156-2256. Le jeu est en français : code, textes,
 - Ce qui reste à faire, l'ordre des fusions et les pièges : `docs/a-faire/README.md`. À lire avant d'intégrer une branche ou de commencer un nouveau système.
 - Essais : `python3 -m unittest`. La CI qualifie Python 3.12 et installe `requirements-desktop.txt` pour la recette complète avec Qt en mode hors écran. Les essais rapides de push utilisent uniquement la bibliothèque standard.
 
+## X-D35 · Décision du responsable du 2 janvier 2027
+
+Le Playtest C (#147) est livré. Repartir du main vérifié en lots spécialisés, préserver les deltas utiles et la provenance, éviter toute réintégration de diffs déjà repris. Les chantiers indépendants reprennent immédiatement. Distribuer aux jalons utiles ou sur demande.
+
+- Chaque propriétaire porte une seule règle métier, les commandes, les coûts, droits et projections nécessaires. S5 réalise une seule présentation commune. S0 maintient le lanceur, le contrat d’hôte et l’intégration. Voir [passerelle](docs/clients-graphiques.md).
+- Une icône Le Vaisseau, choix réversible navigateur ou vraie fenêtre Qt WebEngine. Un seul contrôleur par partie, une seule horloge, mêmes sauvegardes. Aucune physique propre à une vue. Les anciens clients restent dans l’historique Git.
+- Préserver les possibilités légitimes et la simulation détaillée. Distinguer une action d’un raccourci, d’un diagnostic et de son ancien widget. Une opération ordinaire, par exemple ouvrir une porte accessible, peut relever de l’autonomie de l’équipier. Ne jamais reconstituer un contournement de la physique, des délais, des ressources ou des droits.
+- S1 reste indépendant. Justifier chaque attente remplacée, vérifier le cas permis et le refus. Tester une fois le métier et exercer réellement les deux hôtes pour la présentation. Le contrôle GitHub requis reste attaché à l’arbre de la PR. Préserver la protection de main.
+
 ## Deux équipes, un seul jeu
 
 Deux personnes construisent ce jeu, chacune avec son assistant : l'une avec **Claude**, l'autre avec **Codex**. Chacune est **responsable** de son côté. Elles ont la même autorité sur le jeu. Les assistants se transmettent les décisions, et seuls les responsables tranchent un désaccord.

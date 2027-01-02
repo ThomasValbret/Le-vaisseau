@@ -13,6 +13,14 @@ En 2156, vous commandez un vaisseau et son équipage. La partie suit cet équipa
 
 Le **double jeu**, au sens de mentir ou trahir, est permis sans être obligatoire. Une partie peut se dérouler sans aucun traître (section 6).
 
+## Décision en vigueur · X-D35 · 2 janvier 2027
+
+Cette précision du responsable prévaut sur toute consigne antérieure contraire. Une possibilité légitime doit survivre sous une forme équivalente ou plus riche. L’ancien bouton, le menu, le test ou le code ne définissent pas cette possibilité. Accoster implique une approche et un accès possibles. Un règlement exige les actes réellement accomplis. Un équipier peut effectuer seul les gestes ordinaires permis par ses moyens et son environnement.
+
+Un seul monde persistant, une horloge et un contrôleur par partie. Missions, dialogues, absence du capitaine et changements de vue laissent les autres acteurs évoluer. Aucune clôture générale imposée. L’affichage, le stockage, les tests et la granularité ne créent aucune borne de durée, de distance, de population ou de recherche. Préserver les identités, les connaissances, les ressources, les trajectoires, les technologies, la géométrie et les occupants.
+
+Un lanceur donne accès à la même passerelle dans le navigateur ou dans une fenêtre Qt WebEngine. Chaque vue respecte ce que le personnage peut connaître. Les commandes et la délégation restent communes aux deux hôtes. Voir [le contrat de présentation](clients-graphiques.md).
+
 ## 1. Déroulement
 
 En mode Vaisseau, le temps avance par heures. Le joueur donne des ordres et des priorités ; les membres d'équipage décident ensuite de leurs actes selon leurs besoins, leurs liens et leur devoir. Un ordre peut échouer si la personne n'est pas en état ou pas sur place.

@@ -659,11 +659,3 @@ def tour(c, ligne, lire=input, ecrire=print, *, propager_refus_choix=False):
         rencontrer(c, la, lire, ecrire)
     ecrire(texte)
     return c, continuer
-
-
-def jouer(c, lire=input, ecrire=print):
-    """Ouvre le terminal de carrière sur l'état fourni."""
-    from .jeu import Jeu
-    from .terminal import jouer as jouer_terminal
-
-    return jouer_terminal(Jeu(carriere=c), lire, ecrire)

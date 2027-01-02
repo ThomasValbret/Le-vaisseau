@@ -13,8 +13,7 @@ Décision du responsable (25 décembre 2026) : le moteur historique est archivé
 - Branche active de développement : quentin/playtest-3d.
 - Référence historique : archive/moteur-2d (ac622ed), ainsi que quentin/playtest-desktop.
 - Les évolutions de main jusqu'à ac622ed sont conservées dans l'arbre de la branche 3D. Leur présence ne signifie pas que tous leurs comportements sont déjà adaptés au moteur spatial.
-- Lancement : python -m pip install -r requirements-desktop.txt puis python -m vaisseau. Les aliases --desktop et --jouer ouvrent le même client natif. Aucun navigateur, aucun appel au moteur 2D pour une nouvelle partie.
-- Sans interface : python -m vaisseau --texte --secondes 60 --sortie partie-3d.json.
+- Jeu actuel · [lanceur unique](DESKTOP.md) et [passerelle](docs/clients-graphiques.md). Les descriptions des anciens clients ci-dessous documentent le prototype.
 - La sauvegarde du jeu est unique (format le-vaisseau-3d). Elle contient la simulation, les équipements avec identifiants stables, l'équipage, les stocks, les gaz, les incendies, les portes, la consigne de vol, le temps propre et les informations de mission. Reprendre par python -m vaisseau partie-3d.json.
 
 ## Simulation
@@ -60,7 +59,7 @@ Le panneau Technologies reprend le catalogue, les prérequis, les offres par por
 
 L'intérieur reste visible à gauche ; les onglets de commandement sont à droite. En combat, une vue tactique est ajoutée sous l'intérieur et lit le tableau public de Bataille. Les propulseurs, dommages, chaleur et munitions sont raccordés à Simulation3D. Le panneau Drones permet de commander un modèle connu ou un plan JSON, de suivre les travaux, et d'entretenir les appareils. La formation tactique partage encore une position ; les plans, dégâts, tirs et réserves sont individuels et persistants. Les abordages ne sont pas inclus.
 
-La commande `QT_QPA_PLATFORM=offscreen python -m vaisseau.captures3d captures-3d` produit les captures du client natif et une galerie HTML. Le workflow publie l'archive `vues-playtest-3d` ; son rapport indique les éventuelles vues qui n'ont pas pu être produites. Les hangars et appareils de démonstration sont des fixtures, pas des cadeaux dans la carrière.
+Les captures historiques documentaient le premier rendu natif. La recette actuelle observe les canevas de la passerelle dans les deux hôtes.
 
 
 ## Rétablissement du décor intérieur

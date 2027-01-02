@@ -1,1 +1,2 @@
-PySide6-Essentials>=6.8,<7
+# Le bureau et les essais de la passerelle emploient la même bibliothèque.
+-r requirements-qt.txt

@@ -11,16 +11,21 @@
   "features": [
     {
       "id": "clients",
-      "nom": "Navigateur, Qt 2D et Qt 3D",
+      "nom": "Passerelle commune du navigateur et du bureau Qt WebEngine",
       "statut": "raccord_teste",
       "sources": [
-        "vaisseau/clients.py",
+        "vaisseau/lancement.py",
+        "vaisseau/__main__.py",
+        "vaisseau/serveur.py",
         "vaisseau/jeu.py",
-        "vaisseau/desktop.py",
-        "vaisseau/desktop_3d.py"
+        "vaisseau/jeu.js",
+        "vaisseau/accueil.js",
+        "vaisseau/bureau_qt.py"
       ],
-      "limite": "Qt 3D ouvre les dix panneaux complets du même Jeu ; présentation différente, validation visuelle web encore ouverte.",
+      "limite": "Une présentation, quatre vues, un contrôleur par partie. Recette sur postes physiques et contrôle indépendant à compléter.",
       "tests": [
+        "tests/test_lancement.py",
+        "tests/test_desktop.py",
         "tests/test_parite_carriere_qt.py"
       ]
     },
@@ -131,7 +136,7 @@
         "chantier/missions.py",
         "chantier/carriere.py"
       ],
-      "limite": "Choix publics maintenant utilisés en Qt 3D ; cinq parcours complets non rejoués dans ce lot.",
+      "limite": "Choix publics dans les deux hôtes de la passerelle. Les cinq parcours complets restent à vérifier séparément.",
       "tests": []
     },
     {

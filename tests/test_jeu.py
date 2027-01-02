@@ -367,6 +367,9 @@ class Page(unittest.TestCase):
             self.assertEqual(e.exception.code, 403)
 
             def agir(**demande):
+                with urlopen(base + "/etat") as r:
+                    e = json.load(r)
+                demande.update(revision=e["revision"], session_temps=e["session_temps"])
                 with urlopen(Request(base + "/commande", json.dumps(demande).encode(),
                                      {"Content-Type": "application/json"})) as r:
                     return json.load(r)

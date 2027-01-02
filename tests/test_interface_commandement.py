@@ -268,15 +268,18 @@ class Intentions(unittest.TestCase):
 
 
 class Clients(unittest.TestCase):
-    def test_manifest_clients_de_carriere_et_aucun_banc(self):
-        from vaisseau.clients import CLIENTS,catalogue
+    def test_une_passerelle_deux_modes_d_affichage(self):
+        from contextlib import redirect_stderr
+        from io import StringIO
+        from importlib.util import find_spec
         from vaisseau.__main__ import arguments
-        self.assertEqual(set(CLIENTS),{"web","bureau","qt2d","qt3d"})
-        for cle in ("controleur", "entree"):
-            self.assertEqual(CLIENTS["bureau"][cle], CLIENTS["web"][cle])
-        self.assertIn("hors carrière",catalogue())
-        for client in CLIENTS:
-            o=arguments().parse_args(["--client",client,"--partie","partie.json"])
-            self.assertEqual(o.client,client);self.assertEqual(o.partie,"partie.json")
+        for client in ("web", "bureau"):
+            o = arguments().parse_args(["--client", client, "--partie", "partie.json"])
+            self.assertEqual((o.client, o.partie), (client, "partie.json"))
+        for ancien in ("qt", "qt2d", "qt3d", "texte"):
+            with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
+                arguments().parse_args(["--client", ancien])
+        for nom in ("desktop", "desktop_3d", "terminal", "texte"):
+            self.assertIsNone(find_spec("vaisseau." + nom))
 
 if __name__=="__main__":unittest.main()

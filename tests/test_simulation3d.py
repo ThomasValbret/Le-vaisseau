@@ -226,10 +226,10 @@ class PartieActive(unittest.TestCase):
 
     def test_cli_sans_qt(self):
         r = subprocess.run([sys.executable, "-m", "vaisseau", "--help"], capture_output=True, text=True, check=True)
-        self.assertIn("--jouer", r.stdout)
-        self.assertIn("--desktop", r.stdout)
-        r = subprocess.run([sys.executable, "-m", "chantier", "--help"], capture_output=True, text=True, check=True)
-        self.assertEqual(r.returncode, 0)
+        self.assertIn("--partie", r.stdout)
+        self.assertIn("--client {web,bureau}", r.stdout)
+        r = subprocess.run([sys.executable, "-m", "chantier", "--help"], capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0)
 
 
 if __name__=="__main__":unittest.main()

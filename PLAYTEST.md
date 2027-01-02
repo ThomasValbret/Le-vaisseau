@@ -4,19 +4,17 @@ Vous commandez **La Parole**. La carrière, les contrats du port, les déplaceme
 
 ## Ouvrir le jeu
 
-Décompressez l’archive dans un dossier accessible en écriture. Utilisez Python 3.12 et un navigateur récent. Le client Web fonctionne hors ligne avec la bibliothèque standard.
+Ouvrez **Le Vaisseau.cmd** sous Windows ou **Le Vaisseau.command** sous macOS et Linux avec Python 3.12. La commande équivalente est `python -m vaisseau`.
 
-- Sous Windows, ouvrez **Lancer.cmd**.
-- Sous macOS ou Linux, ouvrez un terminal dans le dossier décompressé et tapez `sh Lancer.command`.
-- Autre possibilité sur les trois systèmes, lancez `python3.12 -m vaisseau --client web --port 8760`. Sous Windows, remplacez `python3.12` par `py -3.12`.
+Choisissez **Jouer dans le navigateur** ou **Jouer sur le bureau · Qt**. La première ouverture sur le bureau propose l’installation locale de Qt WebEngine si nécessaire. Pour changer le choix mémorisé, ouvrez **Accueil → Paramètres → Au prochain lancement** ou relancez avec `--choisir`.
 
-Gardez le terminal ouvert. Le navigateur doit afficher [le jeu local](http://127.0.0.1:8760/). Si ce port est occupé, utilisez `--port 0` et ouvrez l’adresse indiquée dans le terminal. La musique démarre après un premier geste. Le bouton ♪ et le volume restent accessibles en jeu. Le navigateur conserve les réglages pour l’adresse utilisée.
+Les deux modes partagent le panneau de commandement, les vues 2D, 3D, tactique et stellaire et les mêmes sauvegardes. Sauvegardez puis quittez depuis l’accueil avant de changer de mode.
 
-Pour jouer dans une fenêtre dédiée, double-cliquez sur **Bureau.cmd** sous Windows, ou tapez `sh Bureau.command` sous macOS ou Linux. Le lanceur cherche Chrome ou Chromium. Si nécessaire, indiquez le chemin de son exécutable dans la variable d’environnement VAISSEAU_CHROMIUM. La commande équivalente est `python3.12 -m vaisseau --client bureau`. Les clients Qt historiques ont des dépendances distinctes. Les nouveaux graphismes et la musique concernent la passerelle Web et sa fenêtre de bureau.
+Le [guide du lanceur](DESKTOP.md) décrit le raccourci unique. Pour une archive du Playtest C déjà distribuée, utilisez son propre fichier DEMARRER.txt.
 
 ## Première traversée
 
-L’archive ne contient aucune partie enregistrée. Au premier lancement Web ou bureau Chromium, gardez la graine `parole` pour le parcours de référence, saisissez la vôtre ou choisissez **Au hasard**. Cliquez sur **Générer un monde**. Lisez son histoire, puis commencez votre carrière dans ce même monde. Si vous avez déjà une partie ailleurs, **Charger** permet de saisir son chemin dès le premier écran.
+Au premier lancement, gardez la graine `parole` pour le parcours de référence, saisissez la vôtre ou choisissez **Au hasard**. Cliquez sur **Générer un monde**. Lisez son histoire, puis commencez votre carrière dans ce même monde. Si vous avez déjà une partie ailleurs, **Charger** permet de saisir son chemin dès le premier écran.
 
 1. **Nouvelle partie** puis **Prendre le commandement** démarre la campagne. Choisissez un nom de fichier libre. Le jeu écrit la partie lorsque vous choisissez **Sauvegarder**.
 2. Dans **Ordres** (Commandement), lisez l’ordre **Première parole**. Ouvrez un portrait pour consulter un dossier. **Rapports** permet de solliciter un service et de comparer des témoignages. **Monde connu** montre ce qui est parvenu au bord. L’absence de compte rendu ne prouve pas l’absence de problème.

@@ -35,6 +35,7 @@
 | X-D33 | Le combat est une interaction émergente et non un état global du jeu. Supprimer la clôture obligatoire et, à terme, l'instance de bataille en carrière. Cessation des hostilités, perte de contact, levée des postes et choix de vue sont indépendants. | Confirmation explicite du responsable, 28 décembre ; précise X-D26, X-D31 et X-D32. |
 
 | X-D34 | Architecture confirmée : une horloge mondiale unique ; un registre persistant d'entités, ressources, trajectoires, personnes et connaissances ; les systèmes navigation, détection, armement, drones, santé et comportements calculent sur cet état ; les interfaces ne montrent que les observations et rapports accessibles au capitaine. Aucun système n'est propriétaire de l'existence des autres. | Validation explicite du responsable, 28 décembre ; synthèse de X-D26 à X-D33. |
+| X-D35 | [Décision du 2 janvier 2027](https://github.com/ThomasValbret/Le-vaisseau/pull/7#issuecomment-8296700952). Fin du gel C. Reprise des branches spécialisées depuis main, lots courts et contrôle indépendant. Conserver les possibilités légitimes. Les anciens widgets, implémentations redondantes et attentes erronées peuvent être remplacés en vérifiant les garanties utiles. | Un seul lanceur, choix mémorisable du navigateur ou de Qt WebEngine, une seule présentation S5, un seul raccord métier par propriétaire, une autorité de partie et des sauvegardes communes. Recette réelle des deux hôtes. [Contrat](../../clients-graphiques.md). |
 
 ### Précision de X-D34 — 29 décembre 2026
 
@@ -99,3 +100,7 @@ Le responsable confirme l'identité persistante des personnes et des composants,
 ## Décision validée — 2 janvier 2027, Playtest C — Monde vivant
 
 Le responsable demande une distribution cumulative de la carrière commune, avec les travaux compatibles des branches et des PR. La génération du monde précède la première prise de commandement, sans partie fournie. Le même jeu dessert Web et bureau. Garder les anciennes sauvegardes, les ressources et les possibilités, la protection de main et la qualification indépendante S1. Aucun raccourci de simulation pour la démonstration ou la durée des tests. La livraison reste figée, les travaux suivants reprennent séparément. Voir [le raccord S0](sessions/LV-S0-20270102-C.md).
+
+## Historique · Première étape du 2 janvier 2027, remplacée par X-D35
+
+Le responsable demande le raccord bureau à la suite de l’essai des clients Qt. Le choix technique S0 consiste à afficher la passerelle existante dans Qt WebEngine, sur le serveur de carrière local. L’option `--client qt` s’ajoute à Web, bureau Chromium, Qt 2D et Qt 3D. Aucune règle métier ni donnée de partie ne dépend du nouveau lanceur. La branche de livraison Playtest-C reste figée.

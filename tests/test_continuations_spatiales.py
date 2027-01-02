@@ -4,7 +4,6 @@ import json
 import errno
 from itertools import product
 from math import hypot
-from os import environ
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -54,16 +53,7 @@ class Continuations(unittest.TestCase):
         return j, b.ancrage.acteurs[cible], salve.id
 
     def test_engagement_poursuivi_au_dela_de_6000_selon_la_vue_et_la_reprise(self):
-        environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
-        try:
-            from PySide6.QtWidgets import QApplication
-        except ModuleNotFoundError as e:
-            if e.name != 'PySide6':
-                raise
-            self.skipTest('installer requirements-desktop.txt pour tester Qt')
-        from vaisseau.desktop import Fenetre
-
-        app = QApplication.instance() or QApplication([])
+        from tests.passerelle_qt import Fenetre
         j, ident, id_salve = self.engagement_au_seuil()
         debut, instant = j.b.debut, H.instant(j.c)
 
@@ -78,7 +68,7 @@ class Continuations(unittest.TestCase):
                 fenetre.voir_tactique()
             else:
                 fenetre.voir_interieur()
-            self.assertEqual(fenetre.toile.genre, 'bataille' if tactique else 'bord')
+            self.assertEqual(fenetre.genre, 'bataille' if tactique else 'bord')
 
         def relever(fenetre, duree):
             b, c = fenetre.jeu.b, fenetre.jeu.c
@@ -100,9 +90,7 @@ class Continuations(unittest.TestCase):
             return (deepcopy(navire['deviation']), deepcopy(salve.fiche), deepcopy(c.vie['solaire']))
 
         reference = None
-        with TemporaryDirectory() as dossier, patch(
-            'vaisseau.desktop.QMessageBox.warning', side_effect=AssertionError('Avertissement Qt')
-        ):
+        with TemporaryDirectory() as dossier:
             depart = Path(dossier) / 'depart.json'
             self.assertIsNone(j.agir({'type': 'sauver', 'fichier': str(depart)})['refus'])
             for tactique in (False, True):
@@ -132,7 +120,6 @@ class Continuations(unittest.TestCase):
                             self.assertEqual(parcours, reference)
                         finally:
                             fenetre.close()
-                            app.processEvents()
 
     def poursuite_au_seuil(self):
         j, ident, id_salve = self.engagement_au_seuil(distance=ECART - .001)
@@ -184,16 +171,7 @@ class Continuations(unittest.TestCase):
         self.comparer_poursuite(())
 
     def comparer_poursuite(self, carburants):
-        environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
-        try:
-            from PySide6.QtWidgets import QApplication
-        except ModuleNotFoundError as e:
-            if e.name != 'PySide6':
-                raise
-            self.skipTest('installer requirements-desktop.txt pour tester Qt')
-        from vaisseau.desktop import Fenetre
-
-        app = QApplication.instance() or QApplication([])
+        from tests.passerelle_qt import Fenetre
         j, ident, id_salve = self.poursuite_au_seuil()
         # À matériel identique, ne garder que les réserves du cas à éprouver.
         for k in j.b.sim.vol.ergols:
@@ -209,7 +187,7 @@ class Continuations(unittest.TestCase):
                 fenetre.voir_tactique()
             else:
                 fenetre.voir_interieur()
-            self.assertEqual(fenetre.toile.genre, 'bataille' if tactique else 'bord')
+            self.assertEqual(fenetre.genre, 'bataille' if tactique else 'bord')
             # La cadence numérique est un réglage d'essai, réappliqué après chargement.
             fenetre.jeu.b.sim.pas_max = pas_bord
 
@@ -254,9 +232,7 @@ class Continuations(unittest.TestCase):
                     salve['etat']['reserve'], dict(vol.ergols), vol.attitude, vol.omega, vol.acceleration)
 
         references = {}
-        with TemporaryDirectory() as dossier, patch(
-            'vaisseau.desktop.QMessageBox.warning', side_effect=AssertionError('Avertissement Qt')
-        ):
+        with TemporaryDirectory() as dossier:
             initial = Path(dossier) / 'depart.json'
             self.assertIsNone(j.agir({'type': 'sauver', 'fichier': str(initial)})['refus'])
             for tactique, pas_bord, sauvegarde in product((False, True), (1., .25), (False, True)):
@@ -284,7 +260,6 @@ class Continuations(unittest.TestCase):
                         self.assertEqual(parcours, references.setdefault(pas_bord, parcours))
                     finally:
                         fenetre.close()
-                        app.processEvents()
         # Le pas du bord ne doit modifier ni la trajectoire ni le coût de la poursuite.
         self.assertEqual(references[.25], references[1.])
 

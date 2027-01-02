@@ -17,7 +17,7 @@ const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let choixCombat = null, etat, empreinte = null, choisi = null, onglet = "commandement", vitesse = 0, derniere = 1, occupe = false, enfonce = false, attente = false, style = "leche";
 try { style = localStorage.getItem("vaisseau-style") || style; } catch {}
 const gens = {};              // positions affichées
-let tactiqueSeule = false;
+let tactiqueSeule = false, interieurSeul = false;
 let etage = 0, etages = 1, planRecu = null, volumesPlan = {}, premierPlan = true, nomsEtages = [];   // les coordonnées de chantier sont [x, y] ou [x, y, étage]
 const etageDe = c => c[2] || 0, surEtage = c => etageDe(c) === etage, caseIci = (x, y) => etage ? [x, y, etage] : [x, y];
 const VITESSES = [1, 10, 60, 600, 3600, 21600];
@@ -30,16 +30,25 @@ let ticketTemps = null, derniereAvance = null, avanceIncertaine = null, intentio
 const controleTemps = faire => ({type: "controle_temps", faire});
 const avanceManuelle = d => d.type === "bataille" && d.action === "avancer"
    || d.type === "ligne" && /^(jours|finir)(\s|$)/i.test(d.ligne.trim());
+let fileCommandes = 0;
 async function envoyer(d, suite = null) {
   const r = await fetch("/commande", {method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({...d, plan: empreinte, fenetre: fenetreTemps, ticket_temps: ticketTemps})});
+    body: JSON.stringify({...d, plan: empreinte, revision: etat.revision, session_temps: etat.session_temps, fenetre: fenetreTemps, ticket_temps: ticketTemps})});
   if (!r.ok) throw new Error(`Réponse HTTP ${r.status}`);
   const e = await r.json();
   ticketTemps = e.ticket_temps;
+  if (e.perimee || e.session_temps !== etat.session_temps) {
+    // Les clics encore en file visent la même ancienne situation.
+    fileCommandes++;
+    vitesse = 0;
+  }
   recevoir(e, suite);
+  return !e.perimee;
 }
 function demander(d, acquerir = avanceManuelle(d), suite = null) {
+  const file = fileCommandes;
   requete = requete.then(async () => {
+    if (file !== fileCommandes) return false;
     occupe = true;
     const attenteServeur = setTimeout(() => {
       $("traitement").textContent = d.type === "temps" ? "Le monde évolue…"
@@ -48,10 +57,12 @@ function demander(d, acquerir = avanceManuelle(d), suite = null) {
       $("traitement").hidden = false;
     }, 500);
     try {
-      if (acquerir && !ticketTemps) await envoyer(controleTemps("prendre"));
+      if (acquerir && !ticketTemps) {
+        await envoyer(controleTemps("prendre"));
+        if (!ticketTemps) return false;
+      }
       if (suite && suite !== derniereAvance) return false;
-      await envoyer(d, suite);
-      return true;
+      return await envoyer(d, suite);
     } catch (e) {
       vitesse = 0;
       if (d.type === "temps" || avanceManuelle(d)) {
@@ -84,7 +95,11 @@ function recevoir(e, suite = null) {
   const avant = etat; etat = e; sale = true; if (etages > 1) montrerEtage();
   const changementPartie = avant && avant.session_temps !== e.session_temps;
   if (changementPartie) {
+    notes.length = 0;
+    choixCombat = null;
+    tactiqueSeule = interieurSeul = false;
     onglet = "commandement";
+    sectionDemandee = null;
     choisi = null;
     vus.clear();
     derniereAvance = avanceIncertaine = null;
@@ -226,10 +241,11 @@ function afficher() {
   const accueil = !!etat.accueil; $("accueil").hidden = !accueil; document.querySelector("header").hidden = accueil;
   if (accueil) { vitesse = 0; for (const id of ["bord", "scene", "combat", "atelier", "systeme", "alentours"]) $(id).hidden = true; return afficherAccueil(); }
   const m = etat.mode, table_ = m === "bord" && ouvert && !!etat.atelier, ciel = m !== "scene" && surCarte && !!etat.carte, pres = m === "bord" && !ciel && surAlentours && !!etat.alentours; $("systeme").hidden = !ciel; $("alentours").hidden = !pres; $("versCarte").hidden = m === "scene"; $("versCarte").textContent = !ciel ? "Carte du système" : m === "bataille" ? "Revenir au combat" : "Revenir à bord"; $("versAlentours").hidden = m !== "bord"; $("versAlentours").textContent = pres ? "Revenir à bord" : "Vue tactique"; $("atelier").hidden = !table_; $("bord").hidden = !(m === "bord" || m === "bataille") || table_ || ciel || pres; $("scene").hidden = m !== "scene"; $("combat").hidden = m !== "bataille" || ciel;
-  if (m !== "bataille") tactiqueSeule = false;
+  if (m !== "bataille") tactiqueSeule = interieurSeul = false;
+  if (interieurSeul) $("combat").hidden = true;
   const agrandir = $("agrandir-tactique");
   agrandir.hidden = m !== "bataille" || ciel;
-  agrandir.textContent = tactiqueSeule ? "Afficher aussi le bord" : "Agrandir la tactique";
+  agrandir.textContent = interieurSeul ? "Voir la tactique" : tactiqueSeule ? "Afficher aussi le bord" : "Agrandir la tactique";
   agrandir.setAttribute("aria-pressed", String(tactiqueSeule));
   if (tactiqueSeule) $("bord").hidden = true;
   const interieur = !$("bord").hidden && !etat.vitrine;
@@ -260,7 +276,7 @@ function afficher() {
   if (ciel) { const b = m === "bataille" ? etat.bataille : null, appel = b ? b.fin ? FINS[b.fin] + "." : b.propositions.length ? "Vos officiers attendent votre accord." : `Un combat est en cours. ${b.adversaire} à ${km(b.distance)}.` : etat.decision?.texte;
     $("carteAlerte").hidden = !appel; maj("carteAlerte", [appel], () => [el("p", {textContent: appel || ""}), bouton(b ? "Revenir au combat" : "Décider", () => basculerCarte(false), {className: "fort"})]); fil("carteFil", b ? b.journal.slice(-40).map(([t, x]) => [`${duree(t)}  ${x}`]) : [...etat.journal.slice(-12).map(t => [t, "doux"]), ...notes.slice(-40)]); return afficherCarte(); }
   if (m === "scene") afficherScene();
-  if (m === "bataille") afficherCombat();
+  if (!$("combat").hidden) afficherCombat();
 }
 
 /* ---------- À bord ---------- */
@@ -296,6 +312,19 @@ function ongletsDuBord() {
   return Pupitre.navigation(groupes, onglet);
 }
 const personne = nom => etat.gens.find(g => g.nom === nom);
+// Le panneau peut n'être reconstruit qu'au relâchement du pointeur.
+// Mémoriser uniquement le titre à rejoindre, jamais une action à exécuter.
+let sectionDemandee = null;
+function ouvrirSection(rubrique, id) {
+  if (occupe) return;
+  sectionDemandee = id;
+  ouvrirOnglet(rubrique);
+}
+function rejoindreTitre(id) {
+  const cible = $(id);
+  cible?.scrollIntoView({block:"start"});
+  cible?.focus({preventScroll:true});
+}
 function commandement() {
   const e = etat, m = e.mission, p = e.port, r = [];
   const ordre = m || p.attend;
@@ -323,11 +352,6 @@ function commandement() {
     !e.commandement_disponible && el("p", {className:"mal",textContent:"Commandement indisponible"}),
     el("div",{className:"actions-mission"}, actionsMission),
     !m && !e.decision && boutonOffres(p)));
-  const aller = id => {
-    const cible = $(id);
-    cible?.scrollIntoView({block:"start"});
-    cible?.focus({preventScroll:true});
-  };
   if (e.gens.length) {
     r.push(el("div",{className:"titre-role"}, el("h3",{textContent:"Équipage"}),
       bouton(["Voir les dossiers", Pupitre.icone("fleche")], () => ouvrirOnglet("equipage"))),
@@ -337,7 +361,7 @@ function commandement() {
           {title:g.nom + " · " + dire(g.specialite), "aria-label":"Dossier de " + g.nom}))));
   }
   r.push(el("div", {className:"actions-commandement"},
-    e.commandement_disponible && bouton([Pupitre.icone("ordre"),"Parler et ordonner"], () => aller("ordre-personnel")),
+    e.commandement_disponible && bouton([Pupitre.icone("ordre"),"Parler et ordonner"], () => rejoindreTitre("ordre-personnel")),
     e.postes && bouton([Pupitre.icone("alerte"),"Postes de combat"], () => ouvrirOnglet("postes"))));
   if (e.commandement_disponible) r.push(el("h3", {id:"ordre-personnel",tabIndex:-1,textContent:"Parler et donner un ordre"}),
     el("p", {className:"doux", textContent:"Un ordre passe avant la routine. Pour réserver une heure ou un quart, ouvrez Travail et corvées."}),
@@ -452,6 +476,12 @@ function afficherBord() {
   if (m && ["chantier", "flotte", "vivier"].includes(onglet)) onglet = "port";
   const panneau = $("panneau");
   if (panneau.dataset.rubrique !== onglet) {
+    // Le rang du bouton actif n'a de sens que lors du rafraîchissement
+    // de la même rubrique. Dans un autre panneau, il désigne un autre ordre.
+    if (panneau.contains(document.activeElement)) {
+      panneau.tabIndex = -1;
+      panneau.focus({preventScroll:true});
+    }
     panneau.scrollTop = 0;
     panneau.dataset.rubrique = onglet;
   }
@@ -487,11 +517,10 @@ function afficherBord() {
   const lignes = [...e.journal.slice(-12).map(t => [t, "doux"]), ...notes.slice(-40)];
   Pupitre.liaisons(e, lignes);
   fil("fil", lignes);
-  // Le rendu peut être différé jusqu'au relâchement du pointeur.
-  if (rejoindreOffres) {
-    rejoindreOffres = false;
-    $("offres-port")?.scrollIntoView({block: "start"});
-    $("offres-port")?.focus({preventScroll: true});
+  if (sectionDemandee) {
+    const titre = sectionDemandee;
+    sectionDemandee = null;
+    rejoindreTitre(titre);
   }
 }
 const choisir = (nom, voir = true) => { choisi = nom; const g = etat.gens?.find(g => g.nom === nom); if (g?.case) changerEtage(etageDe(g.case)); if (voir) onglet = "dossier"; $("menu").hidden = true; sale = true; afficher(); };
@@ -543,6 +572,35 @@ function listeEquipage() {
         el("td", {}, el("div", {className: "qui"}, buste(g, g.nom === etat.capitaine), el("div", {}, el("b", {textContent: g.nom}), el("br"), el("span", {className: "doux", textContent: g.nom === etat.capitaine ? "capitaine" : g.postes[0] || g.grade})))),
         el("td", {textContent: dire(g.specialite) + (etat.organisation ? " · " + etat.organisation.heures[g.nom] + " h" : "")}), el("td", {textContent: g.dossier.appreciation}), el("td", {textContent: g.fait, className: g.repos ? "mal" : g.vu ? "doux" : ""})); return r; }))];
 }
+// Même intention que l'ancien pupitre 3D. On ne déduit ni le matériel
+// disponible, ni la présence d'un appui, ni le succès du geste.
+function appuisIndividuels(donner, malade) {
+  const gestes = [
+    ["Mettre les bottes magnétiques", {action:"bottes", porter:true}],
+    ["Retirer les bottes magnétiques", {action:"bottes", porter:false}],
+    ["S’attacher au fauteuil", {action:"attacher", protection:"fauteuil"}],
+    ["Entrer dans le caisson", {action:"attacher", protection:"caisson"}],
+    ["Se détacher", {action:"attacher", protection:""}],
+  ];
+  const faces = ["+X · vers la poupe", "−X · vers la proue", "+Y", "−Y", "+Z", "−Z"];
+  faces.forEach((nom, i) => {
+    const face = [0, 0, 0];
+    face[Math.floor(i / 2)] = i % 2 ? -1 : 1;
+    gestes.push(["Orienter les pieds · " + nom, {action:"orienter", face}]);
+  });
+  const choix = el("select", {"aria-label":"Geste d’équipement", disabled:malade},
+    el("option", {textContent:"Choisir un geste", disabled:true, selected:true}),
+    gestes.map(([texte]) => el("option", {textContent:texte})));
+  const transmettre = bouton("Donner cet ordre", () => {
+    const geste = gestes[choix.selectedIndex - 1];
+    if (geste) donner({quoi:"equipement", ...geste[1]});
+  }, {disabled:true});
+  choix.onchange = () => { transmettre.disabled = malade || choix.selectedIndex < 1; };
+  return el("details", {className:"detail-bord"},
+    el("summary", {textContent:"Appuis et protections"}),
+    el("p", {className:"doux", textContent:"Le membre d’équipage tente le geste sur place, avec le matériel disponible."}),
+    el("div", {className:"ligne"}, choix, transmettre));
+}
 function ordresIndividuels(g) {
   const moi = g.nom === etat.capitaine, malade = g.repos > 0, r = [];
   if (!moi) r.push(el("div", {className: "ligne"}, bouton(g.canal === "de vive voix" ? "Parler" : "Appeler", () => homme("appeler", g.nom), {disabled: malade}), bouton("Aller le voir", () => homme("ordonner", etat.capitaine, {ordre: {quoi: "parler", cible: g.nom}}), {title: "Le capitaine se déplace"}),
@@ -561,6 +619,7 @@ function ordresIndividuels(g) {
   r.push(el("div", {className: "ligne", style: "margin-top:6px"}, quoi, bouton("Faire maintenant", () => donner({quoi: "tache", tache: quoi.value}), {disabled: malade})),
     el("div", {className: "ligne", style: "margin-top:6px"}, bouton("Étudier", () => donner({quoi: "etudier"}), {disabled: malade}), bouton("Se reposer", () => donner({quoi: "repos"}), {disabled: malade}), autre, bouton("Lui parler", () => donner({quoi: "parler", cible: autre.value}), {disabled: malade}), bouton("Le soigner", () => donner({quoi: "soigner", cible: autre.value}), {disabled: malade})),
     el("div", {className: "ligne", style: "margin-top:6px"}, el("label", {}, suite, " à la suite des autres ordres"), bouton("Tout annuler", () => homme("annuler", g.nom), {disabled: !g.ordre && !g.file.length && !g.en_chemin.length})));
+  r.push(appuisIndividuels(donner, malade));
   return r;
 }
 function fond(g) {
@@ -579,7 +638,9 @@ function dossier(g) {
   r.push(el("div", {className: "qui"}, buste(g, moi, 78), el("h2", {textContent: `${g.nom}, ${moi ? "capitaine" : g.grade}`})), el("p", {textContent: [d.age && `${d.age} ans`, d.origine, dire(g.specialite), ...g.postes].filter(Boolean).join(", ")}),
     el("p", {}, el("b", {textContent: g.fait}), malade ? el("span", {className: "mal", textContent: ` (${g.repos} jours de repos${moi ? "" : " selon le dernier rapport"})`}) : ""));
   if (g.porte) r.push(el("p", {textContent: `Porte : ${g.porte.nom.toLowerCase()}` + (g.porte.nombre > 1 ? ` × ${g.porte.nombre}` : "")}));
-  r.push(...Organisation.horaire(g), bouton("Parler ou donner un ordre", () => ouvrirOnglet("commandement")), ...sante(g));
+  r.push(...Organisation.horaire(g), bouton("Parler ou donner un ordre", () => {
+    if (choisi === g.nom && personne(g.nom)) ouvrirSection("commandement", "ordre-personnel");
+  }), ...sante(g));
   const faible = etat.elan.gens.find(x => x.nom === g.nom);
   if (faible) r.push(el("h3", {textContent: "Accélération"}), el("p", {className: "mal", textContent: faible.texte}));
   r.push(el("h3", {textContent: "Formations validées"}), ...d.formations.map(x => el("p", {textContent: x + "."})), el("p", {}, "Appréciation : ", el("b", {textContent: d.appreciation.toLowerCase()}), "."),
@@ -722,13 +783,8 @@ function amenagements(a) {
     el("details", {open: deplie.amenager, ontoggle: e => deplie.amenager = e.target.open}, el("summary", {textContent: `Installer (${a.choix.length})`}), a.choix.map(x => ce(x, bouton(`${x.prix.toLocaleString("fr")} crédits, ${x.jours} j`, () => quai("amenager", x), {disabled: !!x.refus || x.prix > etat.credits}))))];
 }
 const deplie = {amenager: false};
-let rejoindreOffres = false;
 function boutonOffres(p) {
-  return bouton("Missions du port (" + p.missions.length + ")", () => {
-    if (occupe) return;
-    rejoindreOffres = true;
-    ouvrirOnglet("port");
-  });
+  return bouton("Missions du port (" + p.missions.length + ")", () => ouvrirSection("port", "offres-port"));
 }
 function port() {
   const p = etat.port;
@@ -799,6 +855,7 @@ const volume = creerVueVolume($("volume"), (visee, point) => {
 });
 function choisirInterieur(troisDimensions) {
   tactiqueSeule = false;
+  interieurSeul = etat.mode === "bataille";
   surCarte = surAlentours = ouvert = false;
   enVolume = troisDimensions;
   $("menu").hidden = true;
@@ -808,6 +865,7 @@ function choisirInterieur(troisDimensions) {
 }
 $("vue2d").onclick = () => choisirInterieur(false);
 $("agrandir-tactique").onclick = () => {
+  interieurSeul = false;
   tactiqueSeule = !tactiqueSeule;
   sale = true;
   afficher();
@@ -847,7 +905,7 @@ function animer(dt, t) {
   if (!etat || etat.accueil) return;
   if (surCarte && etat.carte && etat.mode !== "scene") return animerCarte(dt);
   if (surAlentours && etat.alentours && etat.mode === "bord") { if (sale) { sale = false; dessinerAlentours(); } return; }
-  if (etat.mode === "bataille") { if (sale) { sale = false; tactique(); if (!tactiqueSeule && rendu.plan) dessinerBord(); } return; }
+  if (etat.mode === "bataille") { if (sale) { sale = false; if (!$("combat").hidden) tactique(); if (!tactiqueSeule && rendu.plan) dessinerBord(); } return; }
   if (!rendu.plan) return;
   // Les gens marchent toujours à leur pas : quand les heures défilent, on ne montre qu'une partie de leurs trajets.
   const pas = dt / 1000 * (vitesse > 10 ? 7 : 5);

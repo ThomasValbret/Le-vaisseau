@@ -4,23 +4,17 @@ Le vaisseau : 2156-2256
 
 ## Jouer à la carrière intégrée
 
-[Guide du Playtest C — Monde vivant](PLAYTEST.md) · Python 3.12, puis **Lancer.cmd** sous Windows ou `sh Lancer.command` sous macOS et Linux.
+Ouvrez **Le Vaisseau.cmd** sous Windows ou **Le Vaisseau.command** sous macOS et Linux avec Python 3.12. La commande équivalente est `python -m vaisseau`.
 
-Au premier lancement Web ou bureau Chromium, choisissez **Générer un monde**, lisez son histoire puis choisissez **Nouvelle partie**. La graine proposée est `parole`. **Charger** reste accessible pour reprendre une sauvegarde personnelle.
+Choisissez **Jouer dans le navigateur** ou **Jouer sur le bureau · Qt**. La première ouverture sur le bureau propose l’installation locale de Qt WebEngine si nécessaire. Pour changer le choix mémorisé, ouvrez **Accueil → Paramètres → Au prochain lancement** ou relancez avec `--choisir`.
 
-La même carrière est accessible dans le navigateur, dans une fenêtre Web de bureau et avec les clients historiques Qt.
+Les deux modes partagent le panneau de commandement, les vues 2D, 3D, tactique et stellaire et les mêmes sauvegardes. Sauvegardez puis quittez depuis l’accueil avant de changer de mode.
 
-```sh
-python -m vaisseau --clients
-python -m vaisseau --client web
-python -m vaisseau --client bureau
-python -m vaisseau --client qt2d
-python -m vaisseau --client qt3d
-```
+Pour commencer, générez un monde, lisez son histoire puis choisissez **Nouvelle partie → Prendre le commandement**. Pour reprendre, utilisez **Charger**.
 
-Pour reprendre un fichier existant, ajouter `--partie partie.json`. Si le serveur est déjà ouvert, utiliser `python -m vaisseau --fenetre ADRESSE` pour ouvrir la fenêtre de bureau sur la carrière en cours. La fenêtre utilise Chromium ou Chrome.
+[Installer le raccourci et dépanner le démarrage](DESKTOP.md) · [Guide de carrière](PLAYTEST.md) · [Contrat de la passerelle](docs/clients-graphiques.md)
 
-[Note de la passerelle commune](docs/echange/codex/sessions/LV-S5-20261231-A61E-passerelle-commune.md) · [Historique des clients de carrière](docs/clients-graphiques.md)
+Le [Playtest C livré par #147](https://github.com/ThomasValbret/Le-vaisseau/commit/7b93ff7e5f9fb0f7c926a9303e9924ccf5ca35bb) reste la référence historique. Les instructions ci-dessus s’appliquent à ce code de développement.
 
 ## Règles et systèmes
 
@@ -41,9 +35,9 @@ Pour reprendre un fichier existant, ajouter `--partie partie.json`. Si le serveu
 - [Filière de propulsion](docs/filiere-propulsion.md) : de quel moteur vient chaque moteur, et d'où viennent les chiffres
 - [Objets et drones](docs/objets.md) : ce que les technologies permettent, `python3 -m objets`
 - [Annexe : ce que nimGen_pyGen peut apporter](docs/annexe_nimgen.md)
-- [Jouer à bord, avec pause active](vaisseau/README.md) : `python3 -m vaisseau --jouer partie.json`
-- [Intégration hybride](docs/integration-hybride/README.md) : carrière historique et physique 3D, `python3 -m vaisseau --desktop`
-- [Carrière et chantier](docs/carriere_et_chantier.md) : première partie jouable, `python3 -m chantier`
+- [Jouer à bord, avec pause active](vaisseau/README.md)
+- [Intégration hybride](docs/integration-hybride/README.md) et physique 3D
+- [Carrière et chantier](docs/carriere_et_chantier.md)
 - [Les gens du bord et le commandement](docs/equipage_et_commandement.md) : ce que chacun est, ce qui les lie, et qui relaie vos ordres
 - [Communications, occasions de tricher et fautes](docs/communications_et_fautes.md) : ce que dit le capitaine, ce qu'on lui offre, et ce qui finit par se savoir
 - [Ce qui compte, et les missions qui en naissent](docs/enjeux_et_missions.md) : les sujets de l'heure, leurs échéances, `python3 -m societe 7 5 enjeux`
