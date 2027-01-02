@@ -25,6 +25,31 @@ class Seuil(unittest.TestCase):
         self.assertFalse(a_signaler(125, "p1", [], set()))
         self.assertFalse(a_signaler(a.manoeuvre, "p1", [tardif], set()))
 
+    def test_avance_longue_interceptee_par_une_remise_tardive(self):
+        debut, demande, remise = 20, 172800, 125
+        # Aucun message futur dans la connaissance du destinataire.
+        joue = borne(debut, demande, "p1", [], set(), prochaine_remise=remise)
+        self.assertEqual(joue, 105)
+        self.assertFalse(a_signaler(debut + joue, "p1", [], set()))
+        tardif = replace(a, recu=remise)
+        reste = demande - joue
+        self.assertEqual(borne(remise, reste, "p1", [tardif], set()), 0)
+        cles = a_signaler(remise, "p1", [tardif], set())
+        self.assertEqual(cles, {tardif.cle})
+        self.assertEqual(borne(remise, reste, "p1", [tardif], cles), reste)
+        # En cas d'échec de la remise, ni pause ni restriction de reprise.
+        self.assertEqual(borne(remise, reste, "p1", [], set()), reste)
+
+    def test_retrait_et_remise_au_seuil(self):
+        self.assertEqual(borne(20, 600, "p1", [a], set(), prochaine_remise=100), 80)
+        # Traiter le retrait avant l'alerte, même à date identique.
+        self.assertFalse(a_signaler(100, "p1", [], set()))
+        self.assertEqual(borne(100, 520, "p1", [], set()), 520)
+        # Un ordre réellement remplacé reste soumis à sa nouvelle échéance.
+        b = replace(a, revision_ordre="ordre-b", recu=100, manoeuvre=H6 + 400)
+        self.assertEqual(borne(100, 520, "p1", [b], set()), 300)
+        self.assertEqual(a_signaler(400, "p1", [b], set()), {b.cle})
+
     def test_pas_de_rearmement_par_eta(self):
         recu = {a.cle}
         self.assertEqual(borne(101, 999, "p1", [replace(a, recu=101)], recu), 999)

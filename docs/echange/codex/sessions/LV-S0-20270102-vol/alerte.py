@@ -22,10 +22,19 @@ class Avis:
         return self.destinataire, self.occurrence, self.revision_ordre
 
 
-def borne(date, demande, personne, avis, signales):
-    """Nombre de secondes à demander au contrôleur avant réévaluation."""
+def borne(date, demande, personne, avis, signales, *, prochaine_remise=None):
+    """Tranche interne avant réévaluation, sans publier un message à l'avance.
+
+    Le contrôleur ne fournit ici que la date de la prochaine opération de
+    transmission ou de retrait. Il en traite l'issue à l'heure effective,
+    avant de relire les seuls avis reçus. Une tranche n'est pas une pause.
+    """
     if demande < 0:
         raise ValueError("Durée négative")
+    if prochaine_remise is not None:
+        if prochaine_remise < date:
+            raise ValueError("Échéance de transmission passée")
+        demande = min(demande, prochaine_remise - date)
     echeances = [a.manoeuvre - H6 for a in avis if a.destinataire == personne
                  and a.recu <= date < a.manoeuvre and a.cle not in signales]
     return min(demande, max(0, min(echeances) - date)) if echeances else demande
