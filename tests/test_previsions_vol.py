@@ -78,3 +78,17 @@ class PrevisionsVol(unittest.TestCase):
                     self.assertIn("dans 23 s", etat["mission"]["phase"])
                     self.assertEqual((c.vie["solaire"], c.mission["plan"], c.bord3d.vol.ergols), avant)
                 c = reprendre(c)
+
+    def test_devis_sans_execution_meme_apres_reprise(self):
+        for recharge in (False, True):
+            for devis in (DT.couper, DT.chiffrer):
+                with self.subTest(reprise=recharge, devis=devis.__name__):
+                    c = reprendre(self.depart)
+                    sim = c.bord3d
+                    avant = sim.eteints = frozenset(p.source for p in sim.vol.propulseurs)
+                    if recharge:
+                        c = reprendre(c)
+                    self.assertEqual(c.bord3d.eteints, avant)
+                    prix = devis(c, jours=1)
+                    self.assertEqual(c.bord3d.eteints, avant)
+                    self.assertTrue(prix.get("refus") or prix.get("quai"))

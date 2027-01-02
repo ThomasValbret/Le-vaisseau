@@ -46,10 +46,11 @@ def chiffrer(c, jours=None, ecart_km=None):
     if (jours is None) == (ecart_km is None) or (jours or ecart_km) <= 0:
         raise ValueError("Donner jours ou ecart_km, plus grand que zéro.")
     sim, solaire = getattr(c, "bord3d", None), c.vie.get("solaire") or {}
-    if sim is not None:
-        B3._garder_appoint(c)   # au retour d'une sauvegarde, rien n'a encore réglé les moteurs
-    if sim is not None and B3.acceleration_disponible(c) > 0 and "arrivee" in solaire and not solaire.get("spirale") and not solaire.get("evasion"):   # vrai aussi juste après une reprise
-        return _voler(c, solaire, jours, ecart_km)
+    if sim is not None and "arrivee" in solaire:
+        if B3.acceleration_disponible(c) <= 0:
+            return _refus("aucun moteur ne répond")
+        if not solaire.get("spirale") and not solaire.get("evasion"):
+            return _voler(c, solaire, jours, ecart_km)
     return _estime(c, jours, ecart_km)
 
 
@@ -83,10 +84,9 @@ def en_vol(c, sans_route=False):
     return bool(c.mission) and getattr(c, "bord3d", None) is not None and (sans_route or "arrivee" in solaire) and bool(solaire.get("vol_solaire")) and not B3.au_port(c)
 
 
-def _pilote(c, *, preparer=True):
+def _pilote(c):
     """(solaire, a, port à telle seconde, ergol, tonnes par seconde de poussée, tonnes de cet ergol), ou None sans moteur."""
-    if preparer:
-        B3._garder_appoint(c)
+    # La consigne appartient au pilote. La sauvegarde restitue déjà les débits et les moteurs éteints.
     sim, solaire = c.bord3d, c.vie["solaire"]
     a = min(B3.acceleration_disponible(c), B3._supportable(c)) * B3.PLEIN
     moteurs = [x for x in sim.vol.propulseurs if x.source not in sim.eteints]
@@ -321,7 +321,7 @@ def position(c):
     """
     if not en_vol(c):
         return None
-    pilote, solaire = _pilote(c, preparer=False), c.vie["solaire"]
+    pilote, solaire = _pilote(c), c.vie["solaire"]
     jour0 = float(solaire.get("jour0") or c.jour)
     t, p, v = float(solaire["secondes"]), tuple(solaire["position"]), tuple(solaire["vitesse"])
     but = cible if "passage" in solaire else None
