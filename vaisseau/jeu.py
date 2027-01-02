@@ -49,6 +49,7 @@ from chantier import propulsions as PR
 from chantier import renseignement as RE
 from chantier import interventions as IV
 from chantier import quarts as Q
+from chantier import organisation as ORG
 from chantier import travaux as T
 from chantier import vie as V
 from chantier.carriere import Carriere
@@ -666,6 +667,12 @@ class Jeu:
         """Engager, renvoyer, nommer, punir, entraîner. Les règles disent si votre grade, votre influence et l'escale le permettent."""
         self._au_calme()
         self._ecrire(passerelle.agir(self.c, d))
+        if d["faire"] == "punir":
+            peine = COM.PEINES[d["peine"]]
+            if peine.get("jours"):
+                self.c.vie["journal_recu"][-1].update(
+                    jour_decision=self.c.jour,
+                    sanction=dict(nom=d["nom"], peine=peine["nom"], fin=self.c.jour + peine["jours"]))
         Q.activer(self.c)
 
     def _visible(self, modele):
@@ -756,9 +763,19 @@ class Jeu:
 
     def _homme(self, d):
         c, nom, quoi = self.c, d.get("nom"), d["action"]
-        if not self.b or quoi not in ("postes", "ordonner", "ordonner_a_tous", "annuler", "aliter", "purger", "rapport"):
+        if not self.b or quoi not in ("postes", "relever", "ordonner", "ordonner_a_tous", "annuler", "aliter", "purger", "rapport"):
             self._au_calme()
-        if quoi == "ordonner":
+        if quoi == "planifier":
+            ORG.planifier(c, d)
+        elif quoi == "retirer_creneau":
+            ORG.retirer(c, nom, d["id"])
+        elif quoi == "designation":
+            ORG.designation(c, d)
+        elif quoi == "relever":
+            BR.reaffecter(c, d["poste"], nom)
+            if self.b and hasattr(self.b, "suivre_postes"):
+                self.b.suivre_postes()
+        elif quoi == "ordonner":
             nom, moyen, delai = Q.ordonner(c, nom, d["ordre"], bool(d.get("ensuite")))
             if moyen == "messager":
                 self._ecrire(f"L'intercom est muet : l'ordre atteindra {nom} dans {delai} minutes.")
@@ -1030,6 +1047,7 @@ class Jeu:
         r = {"credits": c.credits, "capitaine": c.capitaine["nom"], "grade": c.grade["nom"], "vaisseau": C.NOM_VAISSEAU,
              "repas": INT.vue(c), "gravite": G.situation(c)[0] if G.actif(c) else None, "bilan": self._bilan(),
              "gens": [self._personne(n, {p: C.POSTES[p]["nom"] for p, x in noms.items() if x == n}, vu["gens"][n], lieux) for n in gens],
+             "organisation": ORG.vue(c) if self.commandement_disponible else None,
              "travail": [{k: v for k, v in t.items() if k != "retard"} | {"retard": t["retard"] > 25} for t in Q.tableau(c)] if m else [], "rythme": c.vie["rythme"],
              "quarts": {k: f"{k}, lever à {v // 60} h" for k, v in Q.QUARTS.items()}, "taches": {k: t["nom"] for k, t in V.TACHES.items() if k in V.besoins(c)},
              "infirmerie": infirmerie, "medical": medical, "postes": {**BR.vue(c), "exercices": EX.vue(c)}, "objets": self._objets(plan, vu), "cameras": self._cameras(vu, lieux), "officiers": [{"poste": p, "titre": C.POSTES[p]["nom"], "nom": n, "gens": len(Q.service(c, p))} for p, n in noms.items() if n in c.equipage], "besoins": self._besoins(), "elan": self._elan(),
@@ -1040,8 +1058,11 @@ class Jeu:
              "reperes_commandement": TEM.reperes_commandement(c) if self.commandement_disponible else [],
              "journal": I.journal_recus(c, limite=40), "choix": espace.choix()}
         if m:
+            vol = DT.position(c)
+            if r["organisation"] is not None and vol:
+                r["organisation"]["arrivee"] = vol["arrivee"]
             r["mission"] = {"titre": m["contenu"]["titre"], "de": m["contenu"]["de"], "vers": m["contenu"]["vers"], "jours": m["jours"], "duree": m["duree"], "ordre": m["contenu"].get("ordre", ""),
-                            "vol": dire_vol(m["plan"]), "phase": DT.dire_vol(c) or _phase(m["plan"], (m["jours"] + (q["minute"] / 1440 if voyage else 0)) / max(1, m["duree"])),
+                            "vol": dire_vol(m["plan"]), "phase": DT.dire_vol(c, vol) or _phase(m["plan"], (m["jours"] + (q["minute"] / 1440 if voyage else 0)) / max(1, m["duree"])),
                             "suites": [{"cle": f"{p['moteur']} {p['allure']}", "nom": f"{PR.PROPULSIONS[p['moteur']]['nom']}, {PR.ALLURES[p['allure']]['nom'].lower()}", "jours": p["jours"] and p["jours"] - m["jours"], "tonnes": round(sum((p.get("tonnes") or {}).values()), 1), "refus": p["refus"],
                                         "actuel": (p["moteur"], p["allure"]) == (m["plan"]["moteur"], m["plan"]["allure"])} for p in PR.suites_affichees(c)] if voyage and not e else []}
             if e:

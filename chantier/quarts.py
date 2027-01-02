@@ -15,6 +15,7 @@ from math import ceil
 from copy import copy, deepcopy
 
 from . import acceleration as AC
+from . import organisation as ORG
 from . import communications as CO
 from . import detours as DT
 from . import eau as EAU
@@ -128,6 +129,7 @@ class Plan:
 
     def __init__(self, c):
         self.dt = 1              # minutes que dure le pas en cours
+        self.trajets_visite = set()
         self.g = 0.0             # pesanteur due à la poussée pendant ce pas
         self.besoins = None      # ce que le bord demande de travail pendant ce pas
         self.c = c
@@ -312,7 +314,11 @@ def allure(c, nom, tache):
 def moment(c, nom, minute=None):
     """Ce que l'horaire prévoit : « manger », « travailler », « libre » ou « dormir »."""
     q = c.vie["quarts"]
-    t = ((q["minute"] if minute is None else minute) - QUARTS[q["gens"][nom]["quart"]]) % JOUR
+    g = q["gens"][nom]
+    t = q["minute"] if minute is None else minute
+    if any(ORG.actif(x, (c.jour - 1) * JOUR + t) for x in g.get("planning", ())):
+        return "travailler"
+    t = (t - QUARTS[g["quart"]]) % JOUR
     h = SE.heures(c, nom)
     fin = 2 * REPAS + int(h * HEURE)
     sommeil = SOM.duree_planifiee(SA.corps(c, nom) or {}, SE.sommeil(h), libre=DT.port_amarrage(c) is not None)
@@ -387,6 +393,9 @@ def _appliquer_consigne(c, nom, o):
 def _inscrire_consigne(c, nom, o, accuse):
     g = c.vie["quarts"]["gens"][nom]
     a = o["action"]
+    if a in ("planifier", "deprogrammer"):
+        ORG.recevoir(c, nom, o, accuse)
+        return
     if a == "affecter": g["taches"] = list(dict.fromkeys(o["taches"]))
     elif a == "horaire": g.update(quart=o["quart"], fixe=True)
     elif a == "annuler": _annuler_recu(c, nom, o.get("i"))
@@ -769,6 +778,11 @@ def _recevoir(c, nom, o, ensuite):
     if not ensuite:
         g["file"] = []
     g.update(ordre=o, chemin=[])
+    if o["quoi"] == "aller":
+        from . import horloge
+        if seconde := horloge.seconde(c):
+            g["marche_deja"] = seconde
+            g["reste_marche"] = 0.0
 
 
 def _annuler_recu(c, nom, i=None):
@@ -943,19 +957,20 @@ def _allure_marche(plan, allure):
     return max(0.05, float(allure) * facteur) if facteur else 0.0
 
 
-def _aller(plan, g, cases, allure=PAS):
+def _aller(plan, g, cases, allure=PAS, *, secondes=None):
     """Avance vers la plus proche de ces cases. Le coût physique règle la distance. Vrai une fois sur place.
 
     Le budget non employé reste pour le pas suivant. Un franchissement plus cher
     qu'une minute n'immobilise donc pas.
     """
+    duree = (plan.dt - g.pop("marche_deja", 0) / HEURE) if secondes is None else secondes / HEURE
     ici = tuple(g["case"])
     if ici in cases:
         g["chemin"] = []
         g["reste_marche"] = 0.0
         return True
     vitesse = _allure_marche(plan, allure)
-    if plan.dt * vitesse >= 200 and _trajet_calme(plan, g, cases):
+    if duree * vitesse >= 200 and _trajet_calme(plan, g, cases):
         la = [k for k in cases if k in plan.ilot(ici)]
         g["chemin"] = []
         g["reste_marche"] = 0.0
@@ -968,8 +983,11 @@ def _aller(plan, g, cases, allure=PAS):
             g["chemin"] = []
     if not g["chemin"] or tuple(g["chemin"][-1]) not in cases or tuple(g["chemin"][0]) not in plan.sol:
         g["chemin"] = [list(k) for k in plan.chemin(ici, cases, getattr(plan, "marcheur", None)) or ()]
-    g["reste_marche"] = float(g.get("reste_marche") or 0.0) + vitesse * plan.dt * 2
+    g["reste_marche"] = float(g.get("reste_marche") or 0.0) + vitesse * duree * 2
     budget = g["reste_marche"]
+    if not g["chemin"]:
+        g["reste_marche"] = 0.0
+        return False
     pas = []
     while g["chemin"]:
         suivant = tuple(g["chemin"][0])
@@ -977,7 +995,7 @@ def _aller(plan, g, cases, allure=PAS):
             g["chemin"] = []
             break
         cout = _cout_pas(plan, suivant)
-        if cout > budget:
+        if cout > budget + 1e-10:
             break
         budget -= cout
         pas.append(g["chemin"].pop(0))
@@ -999,12 +1017,43 @@ def _place(c, plan, nom, types, cle=""):
     return {cases[tirage(c.graine, "place", nom, cle, c.jour) % len(cases)]} if cases else set()
 
 
-def _travailler(c, plan, nom, g, k, minutes=None):
-    t, poste = V.TACHES[k], f"{k}{c.vie['quarts']['minute'] // 45}"  # on passe d'un poste à l'autre
+def _destination_travail(c, plan, nom, k, seance):
+    t = V.TACHES[k]
+    # Les tournées ordinaires ne changent pas toutes de local à la même seconde.
+    phase = tirage(c.graine, "tournee", nom, k) % 45
+    poste = f"{k}{(c.vie['quarts']['minute'] + phase) // 45}"
+    types = t["quand"][0] or LIEUX.get(k, ("pilotage",))
+    if seance:
+        # Même point de rencontre pour un groupe. Plan.postes a sinon un
+        # repli historique sur une case de sol, impropre pour valider un local.
+        places = [p for type_ in types for tuile, objet in plan.tuiles.get(type_, ())
+                  if objet["etat"] >= MARCHE for p in plan.pres(tuile)]
+        if not places:
+            return set()
+        indice = tirage(c.graine, "seance", seance)
+        if k == "rondes":
+            indice += (INT.minute(c) + phase) // 45
+        return {places[indice % len(places)]}
+    return _place(c, plan, nom, types, poste)
+
+
+def _travailler(c, plan, nom, g, k, minutes=None, *, seance=None):
+    t = V.TACHES[k]
     g["activite_sanitaire"] = None
-    g["fait"] = "va travailler : " + t["nom"].lower() if not _aller(plan, g, _place(c, plan, nom, t["quand"][0] or LIEUX.get(k, ("pilotage",)), poste)) else t["nom"].lower()
-    if g["fait"].startswith("va "):
+    dest = _destination_travail(c, plan, nom, k, seance)
+    if not dest:
+        g["fait"] = "attend un local disponible"
         return
+    trajet = seance and (tuple(g["case"]) not in dest or g.get("marche_deja"))
+    if not _aller(plan, g, dest):
+        g["fait"] = "va travailler : " + t["nom"].lower()
+        return
+    if trajet:
+        # Un créneau est traité à la minute. Ne pas compter deux fois
+        # celle de l'arrivée, y compris si la marche a été découpée.
+        g["fait"] = "arrive sur place"
+        return
+    g["fait"] = t["nom"].lower()
     if k == "menage":
         g["activite_sanitaire"] = "nettoyage"
     faits = c.vie["quarts"]["faits"]
@@ -1303,6 +1352,9 @@ def _courant(c, plan, nom, g):
             return
     from . import enfance as EN
     if EN.occuper_aidant(c,plan,nom,g,quand):return
+    if x := ORG.courant(c, g):
+        ORG.effectuer(c, plan, nom, g, x)
+        return
     if quand == "travailler":
         if not c.mission:
             if not _menage(c, plan, g):
@@ -1330,6 +1382,9 @@ def _courant(c, plan, nom, g):
         elif all(restant(c, k, plan.besoins) <= 0 for k in g["taches"]):
             g["fait"] = "a fini son travail, " + g["fait"]
     elif quand == "manger":
+        if not _depart_repas(c, nom):
+            g["fait"] = "se prépare pour le repas"
+            return
         a_table = _aller(plan, g, _place(c, plan, nom, MANGER, "table"))
         g["fait"] = "mange" if a_table else "va manger"
         if a_table and plan.dt <= PAS_GESTES:
@@ -1344,11 +1399,26 @@ def _courant(c, plan, nom, g):
         if not FAM.rencontre(c,plan,nom,g):_flaner(c, plan, nom, g)
 
 
+def _depart_repas(c, nom):
+    """Échelonner les départs dans le service, sans déplacer l'heure du mess."""
+    minute = c.vie["quarts"]["minute"]
+    decalage = tirage(c.graine, "mess", nom, c.jour) % 8
+    return not decalage or moment(c, nom, minute - decalage) == "manger"
+
+
+def _tour_personnel(c, plan, nom):
+    """Une échéance par personne et par cycle, même en pas groupé."""
+    phase = tirage(c.graine, "gestes", nom) % PAS_GESTES
+    return (phase - c.vie["quarts"]["minute"]) % PAS_GESTES < plan.dt
+
+
 def _envies(c, plan):
     """Toutes les dix minutes, les envies montent."""
-    if plan.dt > PAS_GESTES or c.vie["quarts"]["minute"] % PAS_GESTES:
+    if plan.dt > PAS_GESTES:
         return
     for nom in c.vie["quarts"]["gens"]:
+        if not _tour_personnel(c, plan, nom):
+            continue
         B.avancer(c, nom, PAS_GESTES, "dormir" if moment(c, nom) == "dormir" else "libre")
         INT.accorder_faim(c, nom)
 
@@ -1360,7 +1430,7 @@ def _besoin(c, plan, nom, g):
         return False
     quand, b = moment(c, nom), g.get("besoin")
     if not b:
-        if c.vie["quarts"]["minute"] % PAS_GESTES or not (p := B.pressant(c, nom, {"manger": "travailler"}.get(quand, quand))):
+        if not _tour_personnel(c, plan, nom) or not (p := B.pressant(c, nom, {"manger": "travailler"}.get(quand, quand))):
             return False
         quoi, gens = p["quoi"], c.vie["quarts"]["gens"]
         if quoi not in BREFS and quand != "libre" or not p["tuiles"] and quoi != "dormir":
@@ -1427,7 +1497,8 @@ def _flaner(c, plan, nom, g):
     """Le temps libre : on va et vient, on s'arrête, on parle à quelqu'un."""
     gens = c.vie["quarts"]["gens"]
     duree = 8 + tirage(c.graine, "allure", nom) % 9
-    n = tirage(c.graine, "flane", nom, c.jour, c.vie["quarts"]["minute"] // duree)
+    phase = tirage(c.graine, "promenade", nom) % duree
+    n = tirage(c.graine, "flane", nom, c.jour, (c.vie["quarts"]["minute"] + phase) // duree)
     quoi, n = n % 10, n // 10
     if quoi < 5:
         types, mots = LOISIRS[quoi]
@@ -1818,12 +1889,27 @@ def avancer_secondes(c, secondes, pas=1, *, physique=None, interrompre=lambda: F
     if physique is None or not actif(c):
         activer(c)
     plan = None
-    def minutes(dt):
+    def preparer():
         nonlocal plan
         if plan is None:
             plan = Plan(c)
             for g in c.vie["quarts"]["gens"].values():
                 g["trace"] = []
+
+    def mouvement(dt):
+        if physique is None:
+            B3.avancer(c, dt / 60)
+        else:
+            physique(dt)
+        # La fin de minute reste traitée par _pas_bord. Entre deux frontières,
+        # engager seulement les trajets dont le but est déjà déterminé.
+        if H.seconde(c) + dt < 60:
+            preparer()
+            _marche_intermediaire(c, plan, dt)
+
+    def minutes(dt):
+        nonlocal plan
+        preparer()
         plan, ev = _pas_bord(c, plan, dt)
         return ev
     # La veille de la carrière ne se superpose pas au lecteur tactique actif.
@@ -1847,8 +1933,62 @@ def avancer_secondes(c, secondes, pas=1, *, physique=None, interrompre=lambda: F
         from . import cameras as CAM
         CAM.recevoir_notice(c, alarme, preuve["source"], preuve["canal"], "alerte")
         return [dict(_evenement("impact", alarme, pause=True), **preuve)]
-    return H.avancer(c, secondes, physique or (lambda dt: B3.avancer(c, dt / 60)), minutes,
-                     lambda: 1 if pas == 1 or _pressant(c) or (physique is None and VM.candidats(c)) else pas, interrompre, echeances=echeances)
+    def limite():
+        if pas == 1 or _pressant(c) or (physique is None and VM.candidats(c)):
+            return 1
+        return ORG.limite(c, pas)
+    return H.avancer(c, secondes, mouvement, minutes,
+                     limite, interrompre, echeances=echeances)
+
+
+def _marche_intermediaire(c, plan, secondes):
+    """Débiter le trajet réel sur la minute en cours, même après une reprise."""
+    from . import bord3d as B3
+    plan.g = pesee(c)
+    deplaces = False
+    for nom, g in c.vie["quarts"]["gens"].items():
+        if "soin" in g or BR.protege(c, nom) or not c._encore_la(nom):
+            continue
+        plan.marcheur = nom
+        o = g["ordre"]
+        if o:
+            if o["quoi"] != "aller" or AP.facteur(c, nom, "aller") <= 0:
+                continue
+            but = {tuple(o["case"])}
+        elif g["messages"] or INF.malade(c, nom):
+            continue
+        elif besoin := g.get("besoin"):
+            if not besoin.get("case"):
+                continue
+            but = {tuple(besoin["case"])}
+        elif x := ORG.courant(c, g):
+            if (allure(c, nom, x["tache"]) <= 0 or SE.heures(c, nom) <= 0
+                    or x["personne"] != IDS.personne(c, nom)):
+                continue
+            but = (ORG.consultation(plan) if x.get("medecin") else
+                   _destination_travail(c, plan, nom, x["tache"], x["id"]))
+        else:
+            quand = moment(c, nom)
+            if quand == "manger" and _depart_repas(c, nom):
+                but = _place(c, plan, nom, MANGER, "table")
+            elif quand == "dormir":
+                but = _lit(c, plan, nom)
+            elif quand == "libre" and g["chemin"]:
+                # Poursuivre la promenade déjà commencée. Une personne
+                # immobile ou en conversation n'a aucun trajet à inventer.
+                but = {tuple(g["chemin"][-1])}
+            else:
+                continue
+        if not but or tuple(g["case"]) in but:
+            continue
+        ici = g["case"]
+        arrive = _aller(plan, g, but, secondes=secondes)
+        g["marche_deja"] = g.get("marche_deja", 0) + secondes
+        if ici != g["case"]:
+            deplaces = True
+            g["fait"] = "sur place" if arrive else "en chemin"
+    if deplaces and getattr(c, "bord3d", None) is not None:
+        B3._replacer_gens(c)
 
 
 def _pas_bord(c, plan, dt):
@@ -1883,10 +2023,12 @@ def _pas_bord(c, plan, dt):
         for nom in INF.placer(c, plan):
             evenements.append(_evenement("lits", f"Plus de lit pour {nom}, qui guérira moins bien sur sa couchette. À vous de dire qui garde l'infirmerie.", nom, q["gens"][nom], pause=True))
     _envies(c, plan)
+    plan.trajets_visite.clear()
     plan.g = g_bord
     for nom, g in q["gens"].items():
         g["activite_sanitaire"] = None
         plan.marcheur = nom
+        ORG.nettoyer(c, nom, g)
         if ((c.vie.get("sante") or {}).get("gens") or {}).get(nom, {}).get("decede"):
             continue
         for m in list(g["messages"]):
@@ -1935,6 +2077,8 @@ def _pas_bord(c, plan, dt):
             _courant(c, plan, nom, g)
     if OB.etat(c)["feux"]:
         _incendie(c, plan, evenements)
+    for g in q["gens"].values():
+        g.pop("marche_deja", None)
     for service in INT.pas(c, debut, dt):
         if service.get("manques"):
             evenements.append(_evenement("repas", f"Repas de {service['creneau']} : {len(service['manques'])} personne(s) n'ont pas été servies.", pause=True))
@@ -2051,7 +2195,6 @@ def _jour(c):
     if c.mission and voyage:
         voyage["jours"] -= 1
         DT.prevoir(c)
-        q["faits"] = {}
         if c.gronder(max(1, voyage["jours"]), voyage.get("but", "arrivee")):
             pass   # le trajet reprendra après votre décision
         elif voyage["jours"] <= 0:
@@ -2067,6 +2210,7 @@ def _jour(c):
     elif not c.mission:
         c.passer(1)
     if c.jour > hier:
+        q["faits"] = {}
         r += [_evenement("soin", t, n, c.vie["quarts"]["gens"].get(n), pause) for n, t, pause in INF.nuit(c, hier)]
         plan = Plan(c)
         r += [_evenement("objets", t, pause=pause) for t, pause in OB.nuit(c, plan)]
