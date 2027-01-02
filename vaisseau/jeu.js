@@ -209,6 +209,7 @@ const forcer = (pupitre, ordre) => combat("forcer", {pupitre, ordre});
 
 function recevoir(e, suite = null) {
   Musique.suivre(e);
+  EtudeVol.suivre(e);
   const avant = etat; etat = e; sale = true; if (etages > 1) montrerEtage();
   const changementPartie = avant && avant.session_temps !== e.session_temps;
   if (changementPartie) {

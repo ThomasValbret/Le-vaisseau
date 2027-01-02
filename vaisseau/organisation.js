@@ -257,6 +257,7 @@ const Organisation = (() => {
         [aide("Aucune alerte reçue.")]), ...reperesCommandement(),
       titre("État du vaisseau"), aide(b?.rapport_machines?.rapport || "Aucun compte rendu des machines reçu."),
       aide(etat.gravite || "Pesanteur non mesurée"), titre("Plan de vol"), aide(m?.vol || o.ordre || "À établir"),
+      m && etat.commandement_disponible !== false ? bouton("Plan de vol · étude", EtudeVol.ouvrir) : null,
       ...(etat.navigation ? route() : []), bouton("Rapports reçus", () => ouvrirOnglet("rapports"))];
   }
   return {travail:travailDuBord, medical, postes, passerelle, vie, horaire, selecteurIndividuel};

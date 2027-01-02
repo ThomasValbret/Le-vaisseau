@@ -23,7 +23,7 @@ def creer_serveur(port=0, *, fichier=None, jeu=None):
     pages = {"/": ("plan.html" if fichier else "jeu.html", "text/html"), "/rendu.js": ("rendu.js", "text/javascript"), "/jeu.js": ("jeu.js", "text/javascript"), "/organisation.js": ("organisation.js", "text/javascript"), "/personnages.js": ("personnages.js", "text/javascript"), "/carte.js": ("carte.js", "text/javascript"), "/alentours.js": ("alentours.js", "text/javascript"), "/quai.js": ("quai.js", "text/javascript"), "/cameras.js": ("cameras.js", "text/javascript"), "/route.js": ("route.js", "text/javascript"), "/ondes.js": ("ondes.js", "text/javascript"), "/passerelle.js": ("passerelle.js", "text/javascript"), "/atelier.js": ("atelier.js", "text/javascript")}
     if jeu:
         pages["/pupitre.css"] = ("pupitre.css", "text/css")
-        for module in ("musique", "accueil", "pupitre", "cadence"):
+        for module in ("musique", "accueil", "pupitre", "cadence", "etude_vol"):
             pages[f"/{module}.js"] = (f"{module}.js", "text/javascript")
         for nom in ("orbite", "veille", "alerte"):
             pages[f"/musique/{nom}.mp3"] = (f"musique/{nom}.mp3", "audio/mpeg")
