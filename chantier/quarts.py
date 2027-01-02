@@ -889,7 +889,11 @@ def _trajet_calme(plan, g, cases):
     if sim is None:
         return True
     from . import bord3d as B3
-    if all(map(sim.respirable, sim.gaz)):   # l'air est sain partout : seule une porte fermée arrête, et l'îlot s'y arrête déjà
+    # Garder le trajet détaillé en présence de portes intérieures fermées.
+    # Le sas extérieur habituellement clos ne ralentit pas les trajets internes.
+    if any(not ouverte and sim.plan.cases[p].type == "porte" for p, ouverte in sim.portes.items()):
+        return False
+    if all(map(sim.respirable, sim.gaz)):
         portes = tuple(sim.portes.items())
         if portes != plan.portes:
             plan.portes, plan._ilot = portes, {}
@@ -908,7 +912,19 @@ def _trajet_calme(plan, g, cases):
 def _pas_encore_possible(plan, depuis, vers):
     if vers not in plan.sol:
         return False
-    return vers in plan.voisines(depuis) or vers == depuis
+    if vers == depuis:
+        return True
+    sim = getattr(plan.c, "bord3d", None)
+    if sim is None:
+        return vers in plan.voisines(depuis)
+    # Les voisins ouverts servent aussi à la propagation du feu. Seul un
+    # marcheur peut envisager de manœuvrer une porte encore fermée.
+    from . import bord3d as B3
+    a, b = B3.case_volume(plan.c, depuis), B3.case_volume(plan.c, vers)
+    if a not in sim.gaz or b not in sim.gaz:
+        return False
+    urgence = not sim.respirable(a) or getattr(plan, "marcheur", None) in sim.en_tenue
+    return sim._pas_possible(a, b, urgence)
 
 
 def pesee(c):
@@ -972,11 +988,12 @@ def _aller(plan, g, cases, allure=PAS, *, secondes=None):
     vitesse = _allure_marche(plan, allure)
     if duree * vitesse >= 200 and _trajet_calme(plan, g, cases):
         la = [k for k in cases if k in plan.ilot(ici)]
-        g["chemin"] = []
-        g["reste_marche"] = 0.0
         if la:
+            g["chemin"] = []
+            g["reste_marche"] = 0.0
             g["case"] = list(min(la, key=lambda k: (ecart(k, ici), k)))
-        return bool(la)
+            return True
+        # Hors de l'îlot ouvert, le trajet détaillé peut passer par un sas sûr.
     if g["chemin"]:
         suivant = tuple(g["chemin"][0])
         if not _pas_encore_possible(plan, ici, suivant):
@@ -991,12 +1008,20 @@ def _aller(plan, g, cases, allure=PAS, *, secondes=None):
     pas = []
     while g["chemin"]:
         suivant = tuple(g["chemin"][0])
-        if not _pas_encore_possible(plan, tuple(g["case"]) if not pas else tuple(pas[-1]), suivant):
+        depuis = tuple(pas[-1] if pas else g["case"])
+        if not _pas_encore_possible(plan, depuis, suivant):
             g["chemin"] = []
             break
         cout = _cout_pas(plan, suivant)
         if cout > budget + 1e-10:
             break
+        sim = getattr(plan.c, "bord3d", None)
+        if sim is not None and depuis != suivant:
+            from . import bord3d as B3
+            a, b = B3.case_volume(plan.c, depuis), B3.case_volume(plan.c, suivant)
+            if not (sim.portes.get(a, True) and sim.portes.get(b, True)):
+                sim.ouvrir_au_passage(a, b)
+                plan._ilot.clear()
         budget -= cout
         pas.append(g["chemin"].pop(0))
         if budget <= 0:

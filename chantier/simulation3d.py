@@ -440,17 +440,20 @@ class Simulation3D:
             vapeur=sum(self.vapeur.get(c,0.) for c in z)/len(z)
             for c in z:self.gaz[c]=g;self.vapeur[c]=vapeur
 
+    def _verifier_ouverture(self,c):
+        """Même verrou physique pour chercher un chemin et pour ouvrir sur place."""
+        voisins=[add(c,d) for d in AXES if add(c,d) in self.gaz and self.plan.libre(c,add(c,d))]
+        ps=[self.p(x) for x in [c,*voisins]]
+        if any(self._ouverture_vide(c,d,True) for d in AXES) or max(ps)-min(ps)>P_PORTE:
+            raise ValueError("Sas/porte verrouillé par écart de pression")
+        # Refus également si l'ouverture d'un sas expose directement le vide.
+        for d in AXES:
+            q=add(c,d);s=self.plan.cases[c].surface(mul(d,-1))
+            if q not in self.plan.cases and not (s and s.ferme):raise ValueError("Porte vers le vide")
+
     def porte(self,c,ouvrir):
         if c not in self.portes:raise ValueError("Pas de porte")
-        if ouvrir:
-            voisins=[add(c,d) for d in AXES if add(c,d) in self.gaz and self.plan.libre(c,add(c,d))]
-            ps=[self.p(x) for x in [c,*voisins]]
-            if any(self._ouverture_vide(c,d,True) for d in AXES) or max(ps)-min(ps)>P_PORTE:
-                raise ValueError("Sas/porte verrouillé par écart de pression")
-            # Refus également si l'ouverture d'un sas expose directement le vide.
-            for d in AXES:
-                q=add(c,d);s=self.plan.cases[c].surface(mul(d,-1))
-                if q not in self.plan.cases and not (s and s.ferme):raise ValueError("Porte vers le vide")
+        if ouvrir:self._verifier_ouverture(c)
         self.portes[c]=bool(ouvrir);self._topologie();self._melanger();self._structure_vue=None;self._alim_cle=None
 
     def breche(self,c,n):
@@ -685,8 +688,21 @@ class Simulation3D:
 
     def _porte_franchissable(self,a,b):
         """Une porte fermée ne s'ouvre pas contre une trop forte différence de pression."""
-        portes=self.portes
-        return (portes.get(a,True) and portes.get(b,True)) or abs(self.p(a)-self.p(b))<=P_PORTE
+        if self.portes.get(a,True) and self.portes.get(b,True):
+            return True
+        try:
+            for case in (a,b):
+                if not self.portes.get(case,True):
+                    self._verifier_ouverture(case)
+        except ValueError:
+            return False
+        return True
+
+    def ouvrir_au_passage(self,a,b):
+        """Seulement pour un marcheur qui a déjà payé son pas, jamais en projection."""
+        for case in (a,b):
+            if not self.portes.get(case,True):
+                self.porte(case,True)
 
     def _case_praticable(self,b,urgence=False):
         """On y respire, on n'y est pas écrasé, et l'on y tient debout s'il y a de la pesanteur."""
@@ -762,6 +778,7 @@ class Simulation3D:
             duree=2+(0 if self.respirable(q) else 12)+(2 if q in self.portes and not self.portes[q] else 0)
             if v.avance<duree:break
             if not self._pas_possible(g.case,q,not self.respirable(g.case)):v.avance=0;break
+            self.ouvrir_au_passage(g.case,q)
             v.avance-=duree;g.case=q;chemin=chemin[1:]
             grav=pesanteur(self.vol,self.plan.position(q),self.plan.tambour)
             faces=[s.normale for s in self.plan.cases[q].surfaces if self.plan.appui_naturel(q,s.normale,grav)]
