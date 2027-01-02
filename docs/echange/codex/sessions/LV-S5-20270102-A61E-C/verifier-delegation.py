@@ -12,6 +12,18 @@ def verifier(avant, apres):
     assert avant["equipage"].keys() == apres["equipage"].keys()
     noms = set(apres["equipage"])
     a, b = avant["vie"], apres["vie"]
+    # Le second reçoit les tâches de fond. Les créneaux réservés restent
+    # rattachés à leurs titulaires, y compris les deux entrées du même exercice.
+    def planning(vie):
+        return {nom: g["planning"] for nom, g in vie["quarts"]["gens"].items()
+                if g.get("planning")}
+
+    plan = planning(a)
+    assert plan and planning(b) == plan
+    assert a["quarts"]["veille_postes"] == b["quarts"]["veille_postes"]
+    assert a["quarts"]["minute"] == b["quarts"]["minute"]
+    assert a["horloge"] == b["horloge"]
+    print(sum(map(len, plan.values())), "créneaux individuels conservés")
     notices = b["journal_recu"]
     indice = len(a["journal_recu"])
     assert notices[:indice] == a["journal_recu"]

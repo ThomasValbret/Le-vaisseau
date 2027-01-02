@@ -138,3 +138,31 @@ python3.12 "$D/verifier-delegation.py" "$LAB/web/Le-Vaisseau/vol-s5.json" repart
 Le pilote initial avait attendu à tort le champ faire du message de délégation. Cette première interaction n'est pas comptée. Le pilote corrigé lit action et a été exécuté sur une nouvelle copie de la sauvegarde initiale. La commande a modifié le tableau de 26 tâches, sans toucher aux cinq créneaux ni à la permanence. La sauvegarde contient 18 accusés pour les neuf membres d'équipage, aucun en transit. La vérification accepte aussi une consigne différée attestée pour chaque couple destinataire et action. Une réception ne prouve pas que le travail est terminé.
 
 [Planche des 24 captures du candidat #147](apercu-147.png) tirée du carnet hors ligne. Les vues de la presse et de la biographie utilisent des sauvegardes de recette distinctes, comme précisé ci-dessus.
+
+## Contrôle corrigé retenu par S0
+
+[Demande de S0](https://github.com/ThomasValbret/Le-vaisseau/pull/7#issuecomment-8295147141). Base main #146 ea6dc4a4a49e75b8357d43fd9e38322aa3c9d956. Branche codex/s0-playtest-c-monde-20270102, tête 68f178a8ee38fabba3ea7e9d40c0c64d65e3ca2c, contrôle 49c19ecc6288661da3e41222bab817a9b447764b, arbre commun c8206b2698801cb57aa5f379317b1ff16b79f935. Remplacer la référence C1 dans le protocole précédent. ZIP par outils/distribution_c.py de la tête, SHA-256 77b23ec1a51ea90cf0082f4d3b5aa09e5564aff92aff8f7c2cfcf4c3d12918e5. Les 866 blobs correspondent à Git, le seul ajout est MANIFESTE.txt. Cinq extractions neuves vérifiées par le manifeste. Aucun changement de la branche qualifiée. Les changements depuis 9d206fa3 concernent PLAYTEST.md, chantier/voix.py, tests/test_societe.py et la note S0.
+
+Mêmes versions Linux que plus haut. La recette graphique reste automatisée. Même pilote de laboratoire hors du jeu pour Chromium sans écran. La sortie de Chromium mentionne D-Bus, Crashpad et TLS. Aucune exception JavaScript observée par recette.cjs. Aucun essai Windows, macOS, son ou playtest humain.
+
+- Web sur 8931. Génération parole, histoire, commandement, matériel accessible, Maud, 3D avec et sans parois, programmation, permanence, départ, stellaire, tactique, 2D et sauvegarde. Les données contrôlées dans attendu.json sont identiques au premier contrôle. Une fenêtre révoquée conserve sa seconde. Deux tentatives concurrentes de 1 s avec le même ticket donnent 1 s simulée au total, instant 21 601.
+- Bureau sur 8932 à partir de la sauvegarde Web à 21 600. Même mission, dix personnes, planning et permanence. Deux sauvegardes sans ajout au journal. Avance puis pause à 21 602, deux secondes demandées, deux jouées et aucune restante.
+- Sur 8933 et 8934, le dossier et les archives de Lin montrent la confidence au seul titulaire Nils Silva. Une pièce puis zéro pour Tomas après relève. Sauvegardes de contrôle distinctes.
+- Sur 8936, la proposition du second acceptée modifie le tableau de 26 tâches. La sauvegarde enregistre 18 accusés pour les neuf membres d'équipage et le rapport du second. Les cinq entrées individuelles, dont deux pour l'exercice commun, la permanence et l'heure restent identiques. Le comparateur renforcé a été rejoué sur les deux versions de #147. Il détecte séparément en mémoire le retrait d'un créneau de Maud, la perte de la veille, le changement de minute et le changement de référence pour Pavel.
+- Échec reproductible du pilote monde.cjs sur la deuxième lecture. Événements garde six notices, Organisations en crée une septième. Le pilote s'arrête sur l'écart, sans valider Personnalités ni Dépêches. Correctifs hors gel à composer par S0 avec les lecteurs S3/K et S7, séparément du focus des dossiers. La lecture en vol ne vérifie pas la parité entre découpages temporels ni les passages de sas signalés par S1.
+- Sur 8935, en partie d'étude distincte, les deux savoirs accordés à Maud rendent la presse consultable. La fiche de conception indique 240 kg, 480 L, 100 × 60 × 80 cm et 17 composants en 4 h, 8 kWh de travail, auxiliaires de 1 kW. Aucun ordre de production passé.
+
+### Première escale après livraison
+
+[Demande de S0](https://github.com/ThomasValbret/Le-vaisseau/pull/7#issuecomment-8295303818). Diagnostic sur le code du contrôle corrigé. Dans vaisseau/jeu.py, la branche sans mission construit port. Dans vaisseau/jeu.js, le briefing et le résumé en déduisent « À quai ». Ce raccourci contredit le témoin S0 à la Lune. L'interface devra pouvoir afficher l'escale sans déclarer un amarrage. Faire remonter l'attestation de S2 par detours.port_amarrage et les motifs des actes nécessitant le quai, tout en laissant disponibles les actes permis à distance.
+
+Attendre la projection d'activité et de décision de S7 avant d'annoncer une lecture, son échéance et sa conclusion. Ne pas déclencher deux heures depuis un libellé de bouton. Contrôler les quatre parcours suivants sur une seule base désignée. Ces essais de la future activité restent à faire.
+
+1. Lire tous les noms, sauvegarder et reprendre avant 7 200 s. À 7 199 s, aucun règlement final. À 7 200 s, vérifier une seule conclusion y compris après rechargement.
+2. Lire l'ancienne liste. Conserver les conséquences propres à ce choix sans lui attribuer les deux heures par défaut.
+3. Remettre la liste sans lecture. Même contrôle sur sa conséquence distincte.
+4. Laisser le choix ouvert et reprendre le temps. Vérifier la continuité des autres activités et l'absence de réponse implicite.
+
+Sur chaque chemin, relever l'heure, la mission, les droits à distance, l'attestation d'amarrage et les effets comptables avant et après sauvegarde. Comparer les panneaux Ordres, Passerelle et Port. Un changement de vue ou un rafraîchissement ne doit rien déclencher.
+
+[Planche des 24 captures du contrôle corrigé](apercu-68f178a8.png). Les vues 01 à 15 suivent une partie Web, 16 à 18 sa reprise en bureau, 19 à 24 des contrôles séparés de dossier, presse et délégation. Vérification du carnet hors ligne dans Chromium avec les 24 images, le filtre En route et le passage au clavier à la carte stellaire.
