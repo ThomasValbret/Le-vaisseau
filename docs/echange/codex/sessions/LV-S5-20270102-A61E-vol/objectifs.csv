@@ -1,0 +1,7 @@
+hote,cible_h_par_s,cible_s_par_s,total_reel_ms,demandees_s,jouees_s,restantes_s,obtenu_s_par_s,instant_final_s,tranches_s,controleur_ms,affichage_avant_pause
+Web,12,43200,10491.7,120,120,0,11.438,21720,60+15+15+15+15,8060.5,"Cible ×43200 · confirmé ×13,9 · débit limité"
+Qt,12,43200,10499.5,129,129,0,12.286,21729,60+23+23+23,8785.5,"Cible ×43200 · confirmé ×15,8 · débit limité"
+Web,24,86400,9346.1,114,114,0,12.198,21714,60+18+18+18,7323.3,"Cible ×86400 · confirmé ×14,6 · débit limité"
+Qt,24,86400,9291.4,120,120,0,12.915,21720,60+30+15+15,6910.4,Cible ×86400 · confirmé ×17 · débit limité
+Web,48,172800,7563.2,92,92,0,12.164,21692,60+16+16,6170.7,"Cible ×172800 · confirmé ×14,8 · débit limité"
+Qt,48,172800,9893.8,117,117,0,11.826,21717,60+19+19+19,8156.9,Cible ×172800 · confirmé ×15 · débit limité
