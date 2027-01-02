@@ -132,34 +132,101 @@ def _lecon(fiche, source):
     return max(LECONS[source["type"]], key=lambda x: PN.valeur(fiche, x[0]))
 
 
-def transmettre_exercice(c, maitre, eleve):
-    """Pendant une leçon réussie, raconter un exemple connu, sans relire le monde."""
+def _cas(sujet):
+    """Seul l'exemple circule. L'école, les autres élèves et les opinions restent privés."""
+    return {k: sujet[k] for k in ("reference", "mois_fait", "type", "extrait")}
+
+
+def _recu_exercice(cours, documents):
+    """Retrouver la remise à ce formateur sans consulter le dossier de son maître."""
+    sujet = cours["source"]
+    auteur, exercice = sujet.get("formateur"), sujet.get("exercice")
+    if not auteur or exercice is None:
+        return None
+    ref = f"formation:{auteur}:{exercice}"
+    for doc in documents:
+        if (doc["nature"] != "exercice_rapporte" or doc["reference"] != ref
+                or doc["date"] != cours["date"]):
+            continue
+        d = doc["donnees"]
+        if (not d.get("source") or d.get("auteur") != auteur or d.get("canal") != "formation"
+                or d.get("texte") != cours["texte"]):
+            continue
+        # Les reçus de C n'avaient que le texte de la première transmission.
+        if "cas" not in d:
+            ancien = (f"En formation, {d['source']} m'a raconté cet épisode "
+                      f"({H.date(sujet['mois_fait'])}). {sujet['extrait']}")
+            if ancien != cours["texte"]:
+                continue
+        elif d["cas"] != _cas(sujet):
+            continue
+        return {"genre": "rapporte", "reference": ref, "date": doc["date"]}
+
+
+def _exercice(c, maitre, connus, date):
+    """Préférer une étude personnelle, puis les récits professionnels attestés."""
     from . import temoignages as TEM
-    a, b = c.equipage[maitre], c.equipage[eleve]
-    if (maitre == eleve or a["specialite"] != b["specialite"]
-            or not disponible(c, maitre, parole=True) or not disponible(c, eleve, parole=True)):
+    racontes = []
+    for i, cours in PN.souvenirs(c.equipage[maitre]):
+        sujet = cours["source"]
+        if ("extrait" not in sujet or sujet["reference"] in connus
+                or sujet.get("type") not in LECONS or cours.get("date", 0) > date):
+            continue
+        if cours["genre"] == "etudie":
+            precision = "date" if "date" in cours else "annee"
+            return i, sujet, {"genre": "etudie", precision: cours[precision]}
+        if cours["genre"] == "rapporte" and "date" in cours:
+            racontes.append((i, cours))
+    if racontes:
+        docs = TEM.documents(c, "confidences", TEM.adresse_personnelle(c, maitre))
+        for i, cours in racontes:
+            if recu := _recu_exercice(cours, docs):
+                return i, cours["source"], recu
+
+
+def transmettre_exercice(c, maitre, eleve):
+    """À la leçon réussie, transmettre un seul exemple, jamais les avis privés."""
+    from . import temoignages as TEM
+    a, b = c.equipage.get(maitre), c.equipage.get(eleve)
+    if not a or not b or a["specialite"] != b["specialite"] or a.get("personne_id") == b.get("personne_id"):
         return
+    for nom, fiche in ((maitre, a), (eleve, b)):
+        ident = fiche.get("personne_id")
+        if (not ident or IDS.personne(c, nom) != ident or (fiche.get(PN.CLE) or {}).get("personne_id") != ident
+                or not disponible(c, nom, parole=True)):
+            return
     quarts = c.vie.get("quarts")
     if quarts is not None:
         postes = quarts["gens"]
         if not postes[maitre].get("case") or postes[maitre]["case"] != postes[eleve]["case"]:
             return
+    date = horloge.instant_du_pas(c)
     connus = {x["source"]["reference"] for _, x in PN.souvenirs(b)}
-    for i, cours in PN.souvenirs(a):
-        sujet = cours["source"]
-        if cours["genre"] != "etudie" or "extrait" not in sujet or sujet["reference"] in connus:
-            continue
-        # Le formateur partage l'exemple, pas son avis intime ni ses autres souvenirs.
-        source = {k: sujet[k] for k in ("reference", "mois_fait", "type", "extrait")}
-        source.update(formateur=a["personne_id"], exercice=i)
-        texte = f"En formation, {maitre} m'a raconté cet épisode ({H.date(source['mois_fait'])}). {source['extrait']}"
-        TEM.verser_document(c, "confidences", f"formation:{a['personne_id']}:{i}",
-                            "exercice_rapporte", {"source": maitre, "auteur": a["personne_id"],
-                                                 "canal": "formation", "texte": texte},
-                            destinataire=TEM.adresse_personnelle(c, eleve))
-        axe, lecture = _lecon(b, source)
-        PN.retenir(b, "rapporte", source, texte, lecture, axe, 1, date=horloge.instant_du_pas(c))
+    choix = _exercice(c, maitre, connus, date)
+    if choix is None:
         return
+    i, sujet, fondement = choix
+    cas = _cas(sujet)
+    source = dict(cas, formateur=a["personne_id"], exercice=i)
+    relais = fondement["genre"] == "rapporte"
+    geste = "m'a transmis un exemple qu'on lui avait raconté" if relais else "m'a raconté cet épisode"
+    texte = f"En formation, {maitre} {geste} ({H.date(cas['mois_fait'])}). {cas['extrait']}"
+    reference = f"formation:{a['personne_id']}:{i}"
+    TEM.verser_document(c, "confidences", reference, "exercice_rapporte",
+                        {"source": maitre, "auteur": a["personne_id"], "canal": "formation",
+                         "texte": texte, "cas": cas, "fondement": fondement},
+                        destinataire=TEM.adresse_personnelle(c, eleve))
+    axe, lecture = _lecon(b, source)
+    PN.retenir(b, "rapporte", source, texte, lecture, axe, 1, date=date)
+    if relais:
+        # L'acte vécu est la passation, pas l'événement rapporté.
+        lien = {"reference": reference, "eleve": b["personne_id"], "souvenir": i}
+        if PN.valeur(a, "solidarite") > PN.valeur(a, "verite"):
+            axe, lecture = "solidarite", "Je veux que les nouveaux puissent apprendre comme moi."
+        else:
+            axe, lecture = "verite", "Je tiens à dire quand je n'ai pas vu le dossier moi-même."
+        PN.retenir(a, "vecu", lien, f"J'ai transmis à {eleve} un exemple qu'on m'avait raconté.",
+                   lecture, axe, 1, date=date)
 
 
 def _sur(lieu):
@@ -229,11 +296,22 @@ def diplome(c, fiche, cle, titre, cours):
     }.get(cle, ("autonomie", "J'aimerais travailler sans supervision."))
     PN.retenir(fiche, "etudie", source, f"J'ai suivi la formation « {titre} » {precision}.",
                lecture, axe, 1, date=horloge.instant_du_pas(c))
+    date = horloge.instant_du_pas(c)
+    recits = {s["source"]["reference"]: (i, s) for i, s in PN.souvenirs(fiche)
+              if s["genre"] == "rapporte" and "formateur" in s["source"] and s["date"] <= date}
     for cas in cours.get("programme", ()):
         axe, lecture = _lecon(fiche, cas)
         texte = f"Pendant le cours « {titre} », on a étudié ce cas ({H.date(cas['mois_fait'])}). {cas['extrait']}"
-        PN.retenir(fiche, "etudie", {**cas, "mode": mode}, texte, lecture,
-                   axe, 1, date=horloge.instant_du_pas(c))
+        source = dict(cas, mode=mode)
+        if cas["reference"] in recits:
+            i, recit = recits[cas["reference"]]
+            source["recit_anterieur"] = i
+            if recit["source"]["extrait"] == cas["extrait"]:
+                lecture = "Je reconnais l'exemple qu'on m'avait raconté. " + lecture
+            else:
+                lecture = "Le récit et le dossier diffèrent. Je voudrais vérifier les deux versions."
+                axe = "verite"
+        PN.retenir(fiche, "etudie", source, texte, lecture, axe, 1, date=date)
 
 
 def lien(c, a, b, tache, geste, *, amis):
