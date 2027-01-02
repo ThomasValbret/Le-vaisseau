@@ -30,25 +30,129 @@ let ticketTemps = null, derniereAvance = null, avanceIncertaine = null, intentio
 const controleTemps = faire => ({type: "controle_temps", faire});
 const avanceManuelle = d => d.type === "bataille" && d.action === "avancer"
    || d.type === "ligne" && /^(jours|finir)(\s|$)/i.test(d.ligne.trim());
-let fileCommandes = 0;
-async function envoyer(d, suite = null) {
+const cadence = new Cadence();
+let priseEnCours = false, avanceRefusee = false;
+// Journal local borné, sans texte des ordres, identités, tickets ou vérités cachées.
+const mesuresVol = window.mesuresVol = [];
+function mesurer(donnees) {
+  mesuresVol.push({reception_ms: performance.timeOrigin + performance.now(), ...donnees});
+  if (mesuresVol.length > 200) mesuresVol.shift();
+}
+function prevision(e) {
+  if (e.organisation?.arrivee != null) return {source: "DT.position", jour: e.organisation.arrivee};
+  if (e.mission) return {source: "échéance mission.duree", jour: e.jour + e.mission.duree - e.mission.jours};
+  return {source: "aucune"};
+}
+// La clé privée du reçu survit au rafraîchissement du seul onglet.
+// Elle ne donne aucun droit d'écriture. Ne jamais mémoriser le ticket.
+function garderRecu(recu) {
+  try {
+    if (recu) sessionStorage.setItem("recu-avance", JSON.stringify(recu));
+    else sessionStorage.removeItem("recu-avance");
+  } catch { /* Stockage local désactivé. La page en cours reste utilisable. */ }
+}
+async function reprendreEtat() {
+  let recu;
+  try { recu = JSON.parse(sessionStorage.getItem("recu-avance")); } catch {}
+  const headers = recu?.cle ? {"X-Recu-Avance":recu.cle} : {};
+  const r = await fetch("/etat", {headers});
+  if (!r.ok) throw new Error("État indisponible");
+  const e = await r.json();
+  try {
+    const depart = "quitte-" + e.session_temps;
+    avertirOrdres(JSON.parse(sessionStorage.getItem(depart) || sessionStorage.getItem("ordres-" + e.session_temps)));
+    sessionStorage.removeItem(depart);
+    suivreFile(e.session_temps);
+  } catch {}
+  if (recu && !e.avance && !e.accueil) avanceIncertaine = "actualisation en cours d’avance";
+  if (!e.avance?.restantes && !recu?.suite?.restantes) garderRecu(null);
+  choixCombat = e.choix || null;
+  recevoir(e, e.avance ? recu?.suite : null);
+}
+let fileCommandes = 0, enFile = 0, transmis = 0;
+// Deux compteurs privés de cette fenêtre, sans argument ni réémission.
+// Le serveur peut avoir traité une commande dont la réponse a été perdue.
+function suivreFile(session) {
+  try {
+    if (enFile || transmis) sessionStorage.setItem("ordres-" + session, JSON.stringify({enFile, transmis}));
+    else sessionStorage.removeItem("ordres-" + session);
+  } catch {}
+  $("file-ordres").hidden = !enFile && !transmis;
+  $("file-ordres").textContent = [enFile && "En attente · " + enFile,
+    transmis && "Envoi en cours · confirmation attendue"].filter(Boolean).join(" · ");
+}
+// Lors du déchargement, le navigateur peut d'abord rejeter fetch puis
+// vider les promesses. Garder la photographie prise avant cette annulation.
+function noterDepart() {
+  if (!etat || !(enFile || transmis)) return;
+  try {
+    sessionStorage.setItem("quitte-" + etat.session_temps, JSON.stringify({enFile, transmis}));
+  } catch {}
+}
+addEventListener("beforeunload", noterDepart);
+addEventListener("pagehide", noterDepart);
+function avertirOrdres(bilan) {
+  if (!bilan) return;
+  $("incertitude").hidden = false;
+  $("ordres-perdus").textContent = [
+    bilan.enFile && "Ordres en attente non envoyés · " + bilan.enFile + ".",
+    bilan.transmis && "Envoi sans confirmation · vérifiez le résultat à bord avant de renouveler l’ordre."
+  ].filter(Boolean).join(" ") + " Aucun renvoi automatique.";
+}
+$("lu-ordres").onclick = () => { $("incertitude").hidden = true; };
+async function envoyer(d, suite, saisie, automatique) {
+  const depart = performance.now(), avant = etat.instant, cible = vitesse;
+  const recu = d.type === "temps" || avanceManuelle(d) ? {cle:crypto.randomUUID(), suite} : null;
+  if (recu) garderRecu(recu);
   const r = await fetch("/commande", {method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({...d, plan: empreinte, revision: etat.revision, session_temps: etat.session_temps, fenetre: fenetreTemps, ticket_temps: ticketTemps})});
+    body: JSON.stringify({...d, recu_avance:recu?.cle, plan: empreinte, revision: etat.revision, session_temps: etat.session_temps, fenetre: fenetreTemps, ticket_temps: ticketTemps})});
   if (!r.ok) throw new Error(`Réponse HTTP ${r.status}`);
   const e = await r.json();
+  const fin = performance.now();
+  if (automatique && automatique === intentionTemps && e.avance && !e.perimee) {
+    cadence.confirmer(e.avance.jouees, fin - depart);
+  }
+  const alerte = e.evenements.some(x => x.pause);
+  const motif = e.perimee ? "périmée" : e.refus ? "refus" : alerte ? "alerte reçue"
+    : e.scene?.question && e.scene.question.texte !== etat.scene?.question?.texte ? "question reçue"
+    : e.avance?.restantes ? "avance partielle" : null;
+  mesurer({type:d.type, saisie_ms:performance.timeOrigin+saisie.t, vue:saisie.instant,
+    file_ms:depart-saisie.t, aller_retour_ms:fin-depart, ...e.mesure, avant, apres:e.instant,
+    revision:e.revision, cible, ...e.avance, motif, prevision:prevision(e),
+    ...(automatique && {debit:automatique === intentionTemps ? cadence.debit(fin) : null, enVolApresArret:automatique !== intentionTemps})});
   ticketTemps = e.ticket_temps;
   if (e.perimee || e.session_temps !== etat.session_temps) {
     // Les clics encore en file visent la même ancienne situation.
     fileCommandes++;
-    vitesse = 0;
+    arreterCadence("changement de contexte");
   }
   recevoir(e, suite);
+  if ((recu && (!derniereAvance?.restantes || e.perimee || !e.avance))
+      || e.session_temps !== saisie.session) garderRecu(null);
   return !e.perimee;
 }
-function demander(d, acquerir = avanceManuelle(d), suite = null) {
-  const file = fileCommandes;
+function demander(d, acquerir = avanceManuelle(d), suite = null, automatique = null) {
+  const file = fileCommandes, saisie = {t:performance.now(), instant:etat.instant, session:etat.session_temps};
+  const mandat = etat.mandat, mode = etat.mode;
+  // Les numéros du port peuvent être réattribués pendant une avance.
+  const numero = d.type === "ligne" && /^accepter\s+(\d+)/i.exec(d.ligne.trim())?.[1];
+  const offre = e => JSON.stringify([e.jour, e.lieu, e.port?.missions.find(m => m.n === +numero)]);
+  const initiale = numero && offre(etat);
+  const ordre = !["controle_temps", "temps"].includes(d.type);
+  if (ordre) { enFile++; suivreFile(saisie.session); }
   requete = requete.then(async () => {
-    if (file !== fileCommandes) return false;
+    let parti = false;
+    if (file !== fileCommandes || (ordre && (mandat !== etat.mandat || mode !== etat.mode
+        || (numero && initiale !== offre(etat))))) {
+      mesurer({type:d.type, motif:"contexte modifié", vue:saisie.instant, apres:etat.instant});
+      if (ordre) {
+        enFile--; suivreFile(saisie.session);
+        $("avis-bord").hidden = false;
+        $("avis-bord").textContent = "Ordre non exécuté. La situation a changé, vérifiez votre demande.";
+        noter($("avis-bord").textContent, "mal");
+      }
+      return false;
+    }
     occupe = true;
     const attenteServeur = setTimeout(() => {
       $("traitement").textContent = d.type === "temps" ? "Le monde évolue…"
@@ -58,13 +162,21 @@ function demander(d, acquerir = avanceManuelle(d), suite = null) {
     }, 500);
     try {
       if (acquerir && !ticketTemps) {
-        await envoyer(controleTemps("prendre"));
+        await envoyer(controleTemps("prendre"), null, saisie);
         if (!ticketTemps) return false;
       }
       if (suite && suite !== derniereAvance) return false;
-      return await envoyer(d, suite);
+      if (ordre) {
+        enFile--;
+        transmis++;
+        parti = true;
+        suivreFile(saisie.session);
+      }
+      return await envoyer(d, suite, saisie, automatique);
     } catch (e) {
-      vitesse = 0;
+      fileCommandes++;
+      if (parti) avertirOrdres({transmis:1});
+      arreterCadence("réponse inconnue");
       if (d.type === "temps" || avanceManuelle(d)) {
         avanceIncertaine = d.secondes ?? d.n ?? d.ligne;
         afficher();
@@ -73,6 +185,11 @@ function demander(d, acquerir = avanceManuelle(d), suite = null) {
       console.error(e);
       return false;
     } finally {
+      if (ordre) {
+        if (parti) transmis--;
+        else enFile--;
+        suivreFile(saisie.session);
+      }
       clearTimeout(attenteServeur);
       $("traitement").hidden = true;
       occupe = false;
@@ -96,6 +213,7 @@ function recevoir(e, suite = null) {
   const changementPartie = avant && avant.session_temps !== e.session_temps;
   if (changementPartie) {
     notes.length = 0;
+    $("incertitude").hidden = true;
     choixCombat = null;
     tactiqueSeule = interieurSeul = false;
     onglet = "commandement";
@@ -103,13 +221,16 @@ function recevoir(e, suite = null) {
     choisi = null;
     vus.clear();
     derniereAvance = avanceIncertaine = null;
-    vitesse = 0;
+    arreterCadence("changement de partie");
   }
+  if (!avant) mesurer({type:"ouverture", ...e.mesure, instant:e.instant,
+    ...e.avance, motif:avanceIncertaine, prevision:prevision(e)});
   if (e.avance && !changementPartie) {
+    avanceRefusee = !!(e.refus || e.avance_refusee);
     const jouees = (suite?.jouees || 0) + e.avance.jouees;
     derniereAvance = suite ? {...suite, jouees, restantes: suite.demandees - jouees} : e.avance;
     avanceIncertaine = null;
-    if (derniereAvance.restantes) vitesse = 0;
+    if (derniereAvance.restantes || e.refus) arreterCadence("solde ou refus");
   }
   if (e.accueil) {
     derniereAvance = avanceIncertaine = null;
@@ -124,7 +245,7 @@ function recevoir(e, suite = null) {
   $("avis-bord").textContent = avis || "";
   if (e.refus && !e.accueil) noter(e.refus, "mal");
   for (const x of e.evenements) if (e.mode === "bord" || x.type !== "bataille") noter(x.texte, x.pause ? "mal" : "");
-  if (e.evenements.some(x => x.pause) || e.scene?.question && e.scene.question.texte !== avant?.scene?.question?.texte) vitesse = 0;
+  if (e.evenements.some(x => x.pause) || e.scene?.question && e.scene.question.texte !== avant?.scene?.question?.texte) arreterCadence("alerte ou question reçue");
   if (e.gens) for (const g of e.gens) { if (!g.case) { delete gens[g.nom]; continue; } metiers[g.nom] = g.specialite; const p = gens[g.nom], revenu = p && p.cache && !g.vu; if (p) p.cache = !!g.vu; if (revenu || p && g.vu) { p.route = []; [p.x, p.y] = g.case; } if (!p) gens[g.nom] = {x: g.case[0], y: g.case[1], route: []}; else { p.but = g.case; if (calme) { p.route = []; [p.x, p.y] = g.case; } else if (!p.route.length && g.trace.length && Math.abs(g.trace[0][0] - p.x) + Math.abs(g.trace[0][1] - p.y) <= 1) p.route = [...g.trace]; } }
   if (e.gens) for (const g of e.gens) { if (!g.case) continue; const p = gens[g.nom], z = etageDe(g.case); if (p.z !== z || z !== etage) { p.route = []; [p.x, p.y] = g.case; p.but = g.case; p.z = z; } }   // on ne marche que sur l'étage montré
   if (e.gens && (!choisi || !e.gens.some(g => g.nom === choisi))) choisi = e.capitaine;
@@ -169,25 +290,49 @@ function changerEtage(n) {
 document.querySelectorAll("[data-etage]").forEach(b => b.onclick = () => changerEtage(etage + +b.dataset.etage));
 
 /* ---------- Horloge ---------- */
-let compte = 0, dernier = 0;
-function horloge(t) {
-  const dt = Math.min(500, t - dernier); dernier = t;
-  if (vitesse && etat && !occupe && !document.hidden) {
-    compte += dt / 1000 * vitesse;
-    if (compte >= 1 && (vitesse === 1 || t - envoi > 200)) { const n = Math.min(etat.mode === "bataille" ? 120 : 86400, Math.floor(compte)); compte -= n; envoi = t; demander({type: "temps", secondes: n}); }
-  } else if (!vitesse) compte = 0;
-  animer(dt, t); requestAnimationFrame(horloge);
+let dernier = 0;
+function image(t) {
+  animer(Math.min(500, t - dernier), t);
+  dernier = t;
+  requestAnimationFrame(image);
 }
-let envoi = 0;
+function afficherDebit(t) {
+  const sortie = $("debit");
+  sortie.hidden = !vitesse;
+  if (!vitesse) return;
+  const debit = cadence.debit(t).toLocaleString("fr", {maximumFractionDigits:1});
+  sortie.textContent = "Cible ×" + vitesse + " · confirmé ×" + debit
+    + (cadence.nonEmises >= 1 ? " · débit limité" : "");
+  sortie.title = "Secondes jouées par seconde réelle depuis la reprise. "
+    + Math.floor(cadence.nonEmises) + " s de cible non émises en saturation.";
+}
+function horloge() {
+  if (!vitesse || !etat || document.hidden) return;
+  const t = performance.now();
+  const n = cadence.prelever(t, !occupe && !enFile, etat.mode === "bataille" ? 120 : 86400);
+  if (n) demander({type:"temps", secondes:n}, false, null, intentionTemps);
+  afficherDebit(t);
+}
+function arreterCadence(motif) {
+  const t = performance.now();
+  if (vitesse) mesurer({type:"arrêt", motif, cible:vitesse, debit:cadence.debit(t),
+    nonEmises:cadence.nonEmises, budget:cadence.budget, instant:etat.instant});
+  intentionTemps++;
+  priseEnCours = false;
+  vitesse = 0;
+  cadence.regler(0, t);
+}
 function regler(v) {
-  const intention = ++intentionTemps, session = etat.session_temps;
-  vitesse = compte = 0;
+  arreterCadence(v ? "nouvelle allure" : "pause");
+  const intention = intentionTemps, session = etat.session_temps;
   if (v) {
     derniere = v;
+    priseEnCours = true;
     demander(controleTemps("prendre")).then(ok => {
-      if (ok && ticketTemps && intention === intentionTemps && session === etat.session_temps) {
+      if (intention === intentionTemps) priseEnCours = false;
+      if (ok && ticketTemps && intention === intentionTemps && session === etat.session_temps && !document.hidden) {
         vitesse = v;
-        compte = 1;
+        cadence.regler(v, performance.now());
         vus.delete("temps");
         afficher();
       }
@@ -196,8 +341,11 @@ function regler(v) {
   vus.delete("temps");
   afficher();
 }
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && etat && !etat.accueil) regler(0);
+});
 $("avance-reste").onclick = () => {
-  if (derniereAvance?.restantes) {
+  if (derniereAvance?.restantes && !avanceRefusee) {
     const taillePas = etat.mode === "bataille" ? 120 : 86400;
     const secondes = Math.min(taillePas, derniereAvance.restantes);
     demander({type: "temps", secondes}, true, derniereAvance);
@@ -206,7 +354,7 @@ $("avance-reste").onclick = () => {
 document.addEventListener("keydown", e => {
   if (e.target.closest?.("[data-musique], [data-volume-musique], #agrandir-tactique, [popover], [popovertarget]")) return;
   if (!etat || etat.accueil || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey) return;
-  if (e.code === "Space") { e.preventDefault(); regler(vitesse ? 0 : derniere); }
+  if (e.code === "Space") { e.preventDefault(); regler(vitesse || priseEnCours ? 0 : derniere); }
   else if (/^[1-6]$/.test(e.key)) regler(VITESSES[e.key - 1]);
   else if (e.key === "PageUp" || e.key === "PageDown") { e.preventDefault(); changerEtage(etage + (e.key === "PageUp" ? 1 : -1)); }
   else if (e.key === "Escape") { $("menu").hidden = true; if (pose.coin) { pose.coin = null; sale = true; } }
@@ -219,10 +367,15 @@ for (const n of ["pointerup", "pointercancel"]) addEventListener(n, () => setTim
 const vus = new Map();
 function maj(id, donnees, dessiner) {   // ne touche qu'à ce qui a changé, et jamais au champ que l'on remplit
   const cle = JSON.stringify(donnees), d = $(id); if (vus.get(id) === cle || d.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName)) return;
+  const precedent = document.activeElement;
   const actif = d.contains(document.activeElement) ? [...d.querySelectorAll("button")].indexOf(document.activeElement) : -1, y = d.scrollTop;
   const bandeau = id === "panneau" ? [$("bandeau")] : [];
   vus.set(id, cle); d.replaceChildren(...bandeau, ...[dessiner()].flat().filter(x => x != null && x !== false)); d.scrollTop = y;
-  if (actif >= 0) d.querySelectorAll("button")[actif]?.focus();
+  if (actif >= 0) {
+    const suivant = d.querySelectorAll("button")[actif];
+    if (suivant && suivant.textContent === precedent.textContent && suivant.title === precedent.title)
+      suivant.focus({preventScroll:true});
+  }
 }
 const heure = m => `${String(Math.floor(m / 60)).padStart(2, "0")} h ${String(m % 60).padStart(2, "0")}`;
 function fil(id, lignes) { const d = $(id), p = d.parentElement, bas = p.scrollHeight - p.scrollTop - p.clientHeight < 40; const cle = JSON.stringify(lignes); if (vus.get(id) === cle) return; vus.set(id, cle); d.replaceChildren(...lignes.map(([t, c]) => /\S {2,}\S/.test(t) && t.includes("\n") ? el("pre", {textContent: t}) : el("p", {textContent: t, className: c || ""}))); if (bas) p.scrollTop = p.scrollHeight; }
@@ -230,16 +383,17 @@ function afficherAccueil() { Salon.afficherAccueil(); }
 function afficher() {
   const avance = derniereAvance, partielle = $("avance-partielle");
   const texteAvance = avanceIncertaine != null ? `Avance sans confirmation (${avanceIncertaine}). Consultez l'heure du serveur avant de la redemander.`
-    : avance ? `${avance.demandees} s demandées · ${avance.jouees} s jouées · ${avance.restantes} s restantes` : "";
-  $("compteur").hidden = !texteAvance || !!etat?.accueil;
+    : avance ? `${avanceRefusee ? "Refus · " : ""}${avance.demandees} s demandées · ${avance.jouees} s jouées · ${avance.restantes} s restantes` : "";
+  afficherDebit(performance.now());
+  $("compteur").hidden = (!texteAvance && !vitesse) || !!etat?.accueil;
   partielle.hidden = !texteAvance;
-  $("avance-reste").hidden = !avance?.restantes || avanceIncertaine != null || !!vitesse;
+  $("avance-reste").hidden = !avance?.restantes || avanceRefusee || avanceIncertaine != null || !!vitesse;
   if (partielle.textContent !== texteAvance) partielle.textContent = texteAvance;
   if (!etat) return; if (enfonce) { attente = true; return; }
   $("embarquement").hidden = true;
   $("passerelle").hidden = !!etat.accueil;
   const accueil = !!etat.accueil; $("accueil").hidden = !accueil; document.querySelector("header").hidden = accueil;
-  if (accueil) { vitesse = 0; for (const id of ["bord", "scene", "combat", "atelier", "systeme", "alentours"]) $(id).hidden = true; return afficherAccueil(); }
+  if (accueil) { if (vitesse || priseEnCours) arreterCadence("accueil"); for (const id of ["bord", "scene", "combat", "atelier", "systeme", "alentours"]) $(id).hidden = true; return afficherAccueil(); }
   const m = etat.mode, table_ = m === "bord" && ouvert && !!etat.atelier, ciel = m !== "scene" && surCarte && !!etat.carte, pres = m === "bord" && !ciel && surAlentours && !!etat.alentours; $("systeme").hidden = !ciel; $("alentours").hidden = !pres; $("versCarte").hidden = m === "scene"; $("versCarte").textContent = !ciel ? "Carte du système" : m === "bataille" ? "Revenir au combat" : "Revenir à bord"; $("versAlentours").hidden = m !== "bord"; $("versAlentours").textContent = pres ? "Revenir à bord" : "Vue tactique"; $("atelier").hidden = !table_; $("bord").hidden = !(m === "bord" || m === "bataille") || table_ || ciel || pres; $("scene").hidden = m !== "scene"; $("combat").hidden = m !== "bataille" || ciel;
   if (m !== "bataille") tactiqueSeule = interieurSeul = false;
   if (interieurSeul) $("combat").hidden = true;
@@ -316,7 +470,6 @@ const personne = nom => etat.gens.find(g => g.nom === nom);
 // Mémoriser uniquement le titre à rejoindre, jamais une action à exécuter.
 let sectionDemandee = null;
 function ouvrirSection(rubrique, id) {
-  if (occupe) return;
   sectionDemandee = id;
   ouvrirOnglet(rubrique);
 }
@@ -805,9 +958,11 @@ function port() {
       el("p", {textContent:m.ordre}), ...m.savoir.map(x => el("p", {textContent:x})),
       m.manque.length ? el("p", {className:"mal", textContent:"Hors de portée • " + m.manque.join(", ") + "."}) : null,
       el("div", {className:"ligne actions"},
-        bouton("Accepter", async () => {
-          if (occupe) return;
+        bouton("Accepter", async ev => {
+          const touche = ev.currentTarget;
+          touche.disabled = true;
           const ok = await taper("accepter " + m.n);
+          if (touche.isConnected) touche.disabled = false;
           if (ok && !etat.refus) $("panneau").scrollTop = 0;
         }, {className: !p.attend.choisie && !m.manque.length ? "fort" : "", disabled:p.attend.choisie || !!m.manque.length}),
         bouton("Se renseigner", () => taper("renseignement verifier " + m.n), {title:"Un second avis, contre de l’influence ou des crédits"}))))];
@@ -1180,4 +1335,4 @@ $("accueilBouton").onclick = () => demander({type: "partie", faire: "accueil"});
 $("style").onclick = () => { style = style === "tuiles" ? "leche" : "tuiles"; rendu.style = style; try { localStorage.setItem("vaisseau-style", style); } catch {} sale = true; afficher(); };
 illustrations.charger(() => { rendu.oublier(); sale = true; });
 Pupitre.installer();
-fetch("/etat").then(r => r.json()).then(e => { choixCombat = e.choix || null; recevoir(e); taille(); requestAnimationFrame(horloge); }).catch(e => { $("embarquement").hidden = false; $("embarquement").querySelector("span").textContent = "Impossible de charger la partie. Vérifiez le serveur puis rechargez la page."; console.error(e); });
+reprendreEtat().then(() => { taille(); setInterval(horloge, 50); requestAnimationFrame(image); }).catch(e => { $("embarquement").hidden = false; $("embarquement").querySelector("span").textContent = "Impossible de charger la partie. Vérifiez le serveur puis rechargez la page."; console.error(e); });

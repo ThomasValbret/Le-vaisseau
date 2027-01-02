@@ -5,11 +5,18 @@ const ordreChantier = {tuile: "pont", case: "2,2", coin: "", materiau: "acier"};
 let vueDe = null;
 const nombre = v => v.toLocaleString("fr", {maximumFractionDigits: 4});
 const surQuai = plus => demander({type: "quai", ...plus});
+let navigationEnCours = 0;
 async function ouvrirOnglet(k) {   // le serveur ne calcule le chantier ou les vaisseaux que si on les regarde
-  if (occupe) return;
+  const navigation = ++navigationEnCours, session = etat.session_temps;
+  // Une ouverture de vitrine/radio peut encore revenir. Seul le dernier
+  // choix pilote la prochaine demande de projection.
+  const projection = ["radio", "chantier", "flotte"];
+  if (occupe && (projection.includes(k) || projection.includes(onglet) || etat.vitrine || etat.radio)) await requete;
+  if (navigation !== navigationEnCours || session !== etat.session_temps || etat.accueil) return;
   onglet = k; pose.coin = null; $("menu").hidden = true;
   const quoi = ["chantier", "flotte"].includes(k) ? k : null;
   if ((etat.vitrine || null) !== quoi) await surQuai({faire: "montrer", quoi});
+  if (navigation !== navigationEnCours || session !== etat.session_temps) return;
   if (!!etat.radio !== (k === "radio")) await surOnde({faire: k === "radio" ? "ouvrir" : "fermer"});
   sale = true; afficher();
 }
