@@ -1226,9 +1226,28 @@ def _phase(p, f):
     return f"{x['phase']}, {_g(x['acceleration'])}" + (f", {x['vitesse']:.0f} km/s" if x["vitesse"] >= 1 else "")
 
 
+def _dire_equipement(o):
+    """Décrire l'intention transmise, sans consulter le plan ni présumer du résultat."""
+    action = o.get("action")
+    if action == "bottes" and isinstance(o.get("porter"), bool):
+        return ("mettre" if o["porter"] else "retirer") + " les bottes magnétiques"
+    if action == "attacher":
+        gestes = {"": "se détacher", "fauteuil": "s’attacher au fauteuil", "caisson": "entrer dans le caisson"}
+        if o.get("protection") in gestes:
+            return gestes[o["protection"]]
+    if action == "orienter":
+        from chantier.spatial3d import AXES, NOMS_AXES
+        face = o.get("face")
+        if isinstance(face, (tuple, list)) and tuple(face) in AXES:
+            return "orienter les pieds · " + NOMS_AXES[AXES.index(tuple(face))]
+    return "geste d’équipement non précisé"
+
+
 def dire_ordre(o):
+    if o["quoi"] == "equipement":
+        return _dire_equipement(o)
     x = tuple(o.get("case", ()))
-    return {"equipement": "équipement : " + o.get("action", ""), "consigne": "consigne : " + o.get("action", ""), "navigation": "régler la navigation", "purger": f"purger le compartiment en {x}", "porte": f"manœuvrer la porte en {x}", "colmater": f"colmater en {x}", "aller": f"aller en {x}", "reparer": f"réparer en {x}", "bidouiller": f"bidouiller en {x}", "inspecter": f"inspecter en {x}", "tache": "faire : " + V.TACHES[o["tache"]]["nom"].lower() if o["quoi"] == "tache" else "",
+    return {"consigne": "consigne : " + o.get("action", ""), "navigation": "régler la navigation", "purger": f"purger le compartiment en {x}", "porte": f"manœuvrer la porte en {x}", "colmater": f"colmater en {x}", "aller": f"aller en {x}", "reparer": f"réparer en {x}", "bidouiller": f"bidouiller en {x}", "inspecter": f"inspecter en {x}", "tache": "faire : " + V.TACHES[o["tache"]]["nom"].lower() if o["quoi"] == "tache" else "",
             "soigner": f"soigner {o.get('cible')}", "eteindre": "éteindre le feu", "poste": "gagner son poste de combat" + (f", {o['poste']}" if o.get("poste") else ""), "ranger": "ranger" + (f" en {x}" if x else " ce qui traîne"), "porter": f"porter {o.get('cible')}", "parler": f"parler à {o.get('cible')}", "etudier": "étudier", "repos": "se reposer"}[o["quoi"]].replace("(", "").replace(")", "")
 
 
