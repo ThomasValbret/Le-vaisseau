@@ -1,0 +1,61 @@
+copie de travail	branche ou lecture	tête	arbre HEAD	état	sort
+Le-vaisseau	work	86d3215aa0fd141939ade4d00ccfdf743d9928d8	f39b7f9cafef08ad6cc8e81b815d87cf28a30c5e	propre	lecture, projection ou recette, hors reprise
+lv-s7-lecture-aviso-53b7	détachée	f177d6c0a00634317253ec55ac963ffd6689c01d	af22b39fc8d49294fc53cd5fc9b3beede959db64	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7	codex/s7-continuite-53b7	293e9c7d606ed7ac058e491b187b6564c829f888	c8032f141534d8c25104126057352779d80261c9	propre	#129 → #131
+Le-vaisseau-s7-accueil	codex/s7-accueil-53b7	7db53eaaa34e74ba3513e8487b5761fd414571de	c9d08d1568f221bafb7e43a084617bfe7ead86ba	propre	sauvegarde → #139
+Le-vaisseau-s7-accueil-136-local	détachée	5b1f0c5874bb7ff460a9fa3492a3980a00edf55b	77b8d37e84f80aa0ac3617780bffb10b762d2659	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-accueil-compose	codex/s7-accueil-compose-local-53b7	874495530af22683f09fd2f6bb7667266a02f199	093856ada1dce03062c0e987d44c6362a41d7c79	propre	pilote dans fff1efc
+Le-vaisseau-s7-accueil-playtest-b	détachée	9d3522ba9852a1bcd17b1cd1f26b32e3388d2cc5	23d417ace409364bdc5deef384593ef96390f41f	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-base	détachée	ad6fcfddcf24f6906e365c1561eb1e49e2a52d4c	da51fe1652220ce6bd6a61e22d7791fccb1f4ad9	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-essai-h1-145	détachée	79644e3035ce1556d0d8784700c3e7c453f201a1	67ef908946e1b1ce04afe6d9244ca670ac07a37a	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-histoire-institutions	codex/s7-histoire-institutions-53b7	604210f9e6cfc7d3b883737cdc888145318eeddd	39fa3484525b38da699bc420fa6d2b439a1f2b1f	propre	H1 dans C1
+Le-vaisseau-s7-histoires	codex/s7-histoires-53b7	f621e9cfacece71b194fcdb59514d88506a9799a	a971e560c25fdaada89a4f428a01a70caea4bf64	propre	histoires → #139
+Le-vaisseau-s7-lecture-h1-145	détachée	a3cfdc9cd472c6d36001fe1b3d4f3ab8241e5352	67bfa43bd3cea754b808c3efbbd35207f039569f	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-main-131	détachée	f5e227cb1683577455da5474d47f9d39436ca97f	e7ac6ab5191e1d7cfa639732585abb4e18793b99	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-main-139-064042bc	détachée	064042bc1f8351563442fe58009f8cb03ece8259	8365db2842aa17d16866585fcc7a67722bfb7580	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-noms	codex/s7-noms-organismes-53b7	d94afd78cf2e15e03aa0e79afdbd115593d632ba	d797fb3ad91b8ca4d3f74e36db4802d6c66cdf43	propre	#135 → #139
+Le-vaisseau-s7-occurrences	codex/s7-ow011-012-53b7	ad695e96aaaa85e4512bcd767f0e3148ab5c7b2e	2767298b53d2aa236ba4efa4da2753cd505e82d2	propre	antérieur à 35cf3c6
+Le-vaisseau-s7-persistance	codex/s7-ow011-012-persistance-53b7	35cf3c6f3365d853a28642d28a83004a74f687b5	c8c34cd1b10195d3218685191bfb60c29bbaa38b	propre	#132 → #138
+Le-vaisseau-s7-persistance-composee	détachée	b838d96b80cc44f15b1cd448ac88608637bc06c9	2308a85bfcfdad187733a95177af859864ae8765	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-persistance-receptions	détachée	8fb62c44a0529b2d4e807adf769104bf9bfb96f1	0dda8ce67c0d1fbcfd947d13866785536a978d4c	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-playtest-c-passation	codex/s7-playtest-c-passation-53b7	ea6dc4a4a49e75b8357d43fd9e38322aa3c9d956	5fe980874b7e64a40960436bcace5146d50cd968	passation en préparation	base publiée #146
+Le-vaisseau-s7-playtest-c-pli	codex/s7-playtest-c-pli-53b7	7df5945e838f32422cc4a9e2ee52f86f56b623bc	d6a1c236bc59e9776f8a3f1375e3c75d91a92369	propre	recette du pli après C1
+Le-vaisseau-s7-playtest-c-reglement	codex/s7-playtest-c-reglement-53b7	426431468cb7641b9ed32f0d53d8fa528e5bb92b	fbcb533196066f7052fa8e7cca4855ee690dc40d	propre	règlement et assaut après C1
+Le-vaisseau-s7-playtest-c-releve	codex/s7-playtest-c-releve-53b7	dc934a3225ce63b2fb91ee945cfe5933aa456b14	4ae0fab17b916bfdd33999c26ec04dbfb85da8e7	propre	relève après 4264314
+Le-vaisseau-s7-playtest-social	détachée	62046ebd8e8b144fa51024c86fd8826c382ddac6	7264245041afc86da26d8baf2da05be8bdd03693	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-pli-distance	codex/s7-pli-distance-53b7	97ebba152fd1e615eb1fd920829754b4cd3fb329	ddde89165a41c988faf26ff45416f51653c34d7d	propre	reddition et pli dans C1
+Le-vaisseau-s7-politiques	codex/s7-politiques-53b7	74972bb45e6cb8feb47c904428d52059fc8f9d81	3e642ee6d5d8de7e6589904dafd41ac6e5e5a970	propre	antérieur à f485bbc
+Le-vaisseau-s7-politiques-main	codex/s7-politiques-main-53b7	f485bbc2f31b5ac4a58d8782fb8625382e359b67	04b0e85bf45ec9a9191051fc3b17263076373e30	propre	#133 → #139
+Le-vaisseau-s7-prises	codex/s7-prises-effectives-53b7	1707f6f9be18362402e1a12422d263f1c12d8077	7f6673f65d34e74f1b0749cc15e8a74929e1fdf6	propre	prises dans C1
+Le-vaisseau-s7-qa-biographies	détachée	6e1a5a80f072057e30fd94d08d5cd9bfbb082834	d78dac5c9a9f4051be6c76af6f832a510487c85c	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-qa-locale	détachée	be5d54f3e57e40675af7ab554591108b01768f68	fdb7bafbbd78ca7ec4596c581d05b673aecd22c4	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-qa-locale-144	détachée	aed81d690df3e07ff5249daf55f30ef5407f9ecf	135451e508bb945bd74fed3e6d0fc74ac2c40b6e	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-qa-locale-630	détachée	630aa142cc3fbd079339bda9837a0a7b33654e4c	f274fbabde46114d345043d3053c510359abefa7	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-qa-locale-croisee	détachée	9181ad1a1c242cf4fcd4bea885d11bfe8ef0f554	af33874b5e19dec138dee7ace9c04c938eefc1c7	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-qa-locale-fin	détachée	5bf88667201862466e122b0e280b8ca37069a2a6	f95a6ce30f5b4482185d9c6d2a9300e65cba751e	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-qa-scrutins	détachée	d9b44729f211ea9244b93d50b1d781e5c0d21c4b	618c834bc68ce18afc1074f4971bec1e0204f0c9	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-qualification-noms	détachée	82002235210e3ae4f976bfb9915a89df1c19f62d	dca7fc1961e9fbe9bf8d4e30f17fef6e026d5714	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-qualification-ow011-012	détachée	5d7c48e3626071ab71832dd6efa94cc053764f65	ecab922a48207d2239eed590aaa030cefc0f26d2	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-qualification-politiques	détachée	28798e4de48470a3667194dede4f13ea54d5120d	fda6b1d2277be5b24f6abac0d08ade9051f5fa8a	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-recette-accueil	codex/s7-recette-accueil-53b7	fff1efcb215fba9bb180dccef35922cb7eb293f3	003696544ad478be67ab35a8eaaf3f81abac7d21	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-recette-archives	codex/s7-recette-echeances-archives-53b7	85dff1ca1a61f74ccb69b4c056c0d7a8e0c963f4	b15edbe811ad89db7b3af0dd85784f1cbb5cfc26	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-recette-echeances	codex/s7-recette-echeances-53b7	b83f99e7e498e49140816f39430073e32dd0906b	9b3c876daef4edf5547d0ba08178ea4766a7afc3	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-recette-ow005	codex/s7-recette-ow005-53b7	281185b64bc6e1f2c46c61b300ab219eb749819a	8b6b8e90a2af20fe2dd073c90642d745d222cc51	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-recette-s0	détachée	1203c9fc2320df25df2fa2e1fb5ef761cd696af2	a4266eeced09d3a2b5e8403c89525f294c511cc9	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-reconciliation-132	codex/s7-132-reconciliation-locale-53b7	c5ad708418bb4f77519a5e6769f36425c0188ac1	ecab922a48207d2239eed590aaa030cefc0f26d2	propre	arbre #138
+Le-vaisseau-s7-reddition	codex/s7-reddition-53b7	5ec71098791bc4294c9b6fba557559a1714fe1c4	fec25d00df1934bfe3382e7d1341ec4d87e05a9d	propre	inclus dans 97ebba1
+Le-vaisseau-s7-reprises-lune	codex/s7-reprises-lune-53b7	57e2becf6ff4d9373f36e8d5dd85b1cbc672382a	aced01481660c160c3db54e39cda771ea585ff66	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-revue-136-b	détachée	8b0d7f505b0d16708ee4e532645390891c9c1f1d	df9876106e468d21cf424a25e0ad98bed7eb84c8	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-revue-139-4e5cf4e	détachée	4e5cf4e950661e57ddc617b1ac93466dcb94958b	8365db2842aa17d16866585fcc7a67722bfb7580	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-s3	détachée	3ca6c203a39c1be93af411f29471955213a3c5ea	45da0fce337a5dddedd1a6f1709f3d29096e139b	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-s5	détachée	7e65d6d990c9f7b87f55ffb8aad341cc6c54311e	173e35772e8d81a67dff1aaa3adc85d96f85ec27	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-s5-a61e	détachée	3e5e97fa70b462e7f1a073176ce57ab87ec5e350	a5ae48b4e077e6f4ca52b5a2b4e073c78d76817d	propre	lecture, projection ou recette, hors reprise
+Le-vaisseau-s7-temoin-histoire	détachée	a2a7e6b7686266998d1793ff0201e56b7ea9cca1	f909d12f4965d06d0c4548316b6a6b1eca972948	propre	lecture, projection ou recette, hors reprise
+recette-S7-C-53b7/candidat-s0	détachée	9d206fa38c7606af5417129a0aa867f5a7f32763	e4128eac55773cdbcd4e168d31b471dcbdba33d7	propre	candidat #147
+recette-S7-C-53b7/raccord	détachée	00c6edfa10b734ec92d542d5ac2b5b9d9c3aae4b	10d2bb29836863cb253c7dcfd1390ad07f785378	propre	projection avant C1, pli en défaut
+recette-S7-C-53b7/raccord-s7	détachée	20b4b54d36ede3031dccddf993a4e391ccabcd12	731dcc29e62889e2deba88f49313ce21992562a8	propre	projection locale C1 + 4 correctifs
+recette-S7-ctrl143/B1/main	détachée	063ae7b40f76f86ae14b7a61ce1e423a12369692	78b5690905573a590419b17a298333b3b47e3849	propre	lecture, projection ou recette, hors reprise
+recette-S7-ctrl143/B2	détachée	f8005bfc44785e78641d05dc04824491166a3504	84841c3b96637d07522b2e58dd1e165f383d25c9	propre	lecture, projection ou recette, hors reprise
+recette-S7-ctrl143/jeu	détachée	34016b4e9513153ee1f5bbc80adfffd2f5743854	84841c3b96637d07522b2e58dd1e165f383d25c9	propre	lecture, projection ou recette, hors reprise
+recette-S7-pli/projection	détachée	f4664f83efda3285e2677df709757bda0596cb0c	8fb3f99c281628ab365dd97ffde8085d58c53f87	6 fichiers indexés, arbre 049e9bc0c5b052697b27664e9c4099bb378f8528	index local, voir note
+recette-S7-prises/compose	détachée	07205f8dafb73755525600d7f52eb0b3a6e9e00c	4f54e32bb8b5179f19eac06277440d4e19b3b107	propre	lecture, projection ou recette, hors reprise
