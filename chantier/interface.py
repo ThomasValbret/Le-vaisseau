@@ -313,7 +313,7 @@ def ecran_monde(c):
         lignes.append("  L'époque, depuis le départ : " + ", ".join(f"{MONDE[k]} {v:+.0f}" for v, k in ere) + ".")
     camps = sorted(c.bord.monde.camps().items(), key=lambda x: -x[1])
     lignes.append(f"  Camp porté par l'époque : {camps[0][0]}. En recul : {camps[-1][0]}." if ere else "  Aucun camp ne domine encore.")
-    lignes += ["", "Versions reçues au bord · pourquoi N suit les renvois reçus"]
+    lignes += ["", "Récits connus du bord · pourquoi N suit les renvois reçus"]
     lignes += REC.faits_recus(c)
     return "\n".join(lignes)
 
