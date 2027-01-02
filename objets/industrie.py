@@ -122,11 +122,13 @@ def prevoir_bord(c, *, ferraille, kwh, heures, interdit=False):
     return _prevoir(machine, support, etat, sues(c.bord), ferraille, kwh, heures, interdit)
 
 
-def prevoir_rangement(devis, *, place_composants_l, place_residus_l):
+def prevoir_rangement(devis, *, place_composants_l, place_residus_l, place_commune_l=None):
     """Limiter le devis courant à deux volumes libres, attestés et disjoints.
 
     Les pièces de rechange restent au sec. Le bac reçoit les chutes de la
     même nuance. Une place inconnue n'est pas une capacité disponible.
+    Sur une même case, les deux compartiments se partagent aussi le
+    volume libre de cette case. Par défaut leurs cases sont indépendantes.
     Les heures et les kWh portent sur les seules charges qui tiennent.
     L'appelant garde le lot d'origine, ses droits et les réservations.
     """
@@ -155,6 +157,12 @@ def prevoir_rangement(devis, *, place_composants_l, place_residus_l):
         lots = min(lots, libre // besoin)
         if libre < besoin:
             manques[bien] = float(besoin - libre)
+    if place_commune_l is not None:
+        libre, besoin = _quantite(place_commune_l), sum(volumes.values())
+        lots = min(lots, libre // besoin)
+        if libre < besoin:
+            manques["case"] = float(besoin - libre)
+
     # Le travail et les auxiliaires ont déjà été chiffrés à l'état réel
     # de la machine dans le devis. Ne pas facturer les charges écartées.
     def retenu(cle):

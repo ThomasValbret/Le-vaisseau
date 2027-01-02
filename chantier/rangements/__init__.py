@@ -80,6 +80,10 @@ SUPPORTS = {
     "casier_arrime": Support("casier", 50, 80),
     "casier_sec": Support("casier", 40, 60, frozenset({"ambiant", "sec"})),
     "rack_arrimage": Support("sangle", 500, 600, frozenset({"ambiant", "sec"})),
+    "plateau_ebauches": Support("sangle", 160, 150),
+    "tiroir_rechange": Support("casier", 150, 210, frozenset({"sec"})),
+    "bac_chutes": Support("casier", 32, 32),
+    "benne_chutes": Support("casier", 400, 450),
     "armoire_froide_medicale": Support("casier", 30, 50, frozenset({"froid"})),
     "armoire_froide_alimentaire": Support("casier", 60, 110, frozenset({"froid"})),
     "congelateur": Support("casier", 60, 110, frozenset({"congele"})),
@@ -90,7 +94,17 @@ SUPPORTS = {
     "armoire_froide_confinee": Support("berceau", 20, 20, frozenset({"froid"}), frozenset({"toxique"})),
     "coffre_explosifs": Support("berceau", 40, 40, dangers=frozenset({"explosif"})),
 }
+
+# Un seul type de bien par compartiment. La catégorie « déchet » seule
+# n'autorise ni les ordures de bord ni les déchets de soins dans ces bacs.
+COMPARTIMENTS = {
+    "ratelier_reprise": {"ferraille": "plateau_ebauches", "composants": "tiroir_rechange",
+                         "chutes_triees": "bac_chutes"},
+    "benne_chutes": {"chutes_triees": "benne_chutes"},
+}
+_BIEN_DU_SUPPORT = {support: bien for cases in COMPARTIMENTS.values() for bien, support in cases.items()}
 _SUPPORTS_PAR_PIECE = {
+    **{support: frozenset({"magasin_maintenance"}) for support in _BIEN_DU_SUPPORT},
     "armoire_froide_medicale": frozenset({"tuile:medical", "pharmacie_bord", "bloc_operatoire"}),
     "armoire_froide_alimentaire": frozenset({"tuile:cuisine", "garde_manger"}),
     "congelateur": frozenset({"garde_manger"}),
@@ -130,8 +144,11 @@ class Emplacement:
     conditions_perdues: frozenset[str] = frozenset()
 
 
-def _sur_tuile(donnees):
+def _sur_tuile(donnees, objet):
     tuile = donnees.get("equipement")
+    if tuile and tuile["type"] in COMPARTIMENTS:
+        support = COMPARTIMENTS[tuile["type"]].get((objet or {}).get("id"))
+        return Emplacement("magasin_maintenance", support) if support else None
     if tuile and tuile["type"] in _SUPPORTS_EXISTANTS:
         return Emplacement(
             "tuile:" + tuile["type"], _SUPPORTS_EXISTANTS[tuile["type"]],
@@ -153,7 +170,7 @@ def peut_ranger(vaisseau, objet, case, *, emplacement=None):
     if not sol or sol["type"] != "pont" or sol["etat"] < SEUIL_MARCHE:
         return "Il faut un pont utilisable pour fixer le rangement."
     if emplacement is None:
-        emplacement = _sur_tuile(donnees)
+        emplacement = _sur_tuile(donnees, objet)
     if emplacement is None or emplacement.support not in SUPPORTS:
         return "Aucun support de rangement sur cette case."
     equipement = donnees.get("equipement")
@@ -183,7 +200,13 @@ def peut_ranger(vaisseau, objet, case, *, emplacement=None):
         return f"Cet objet exige {DANGERS[danger][1]}."
     if emplacement.piece == SOUTE and (conservation not in ("ambiant", "sec") or danger):
         return "Cet objet exige un local de conservation. La soute ordinaire est exclue."
-    if categorie not in PIECES.get(emplacement.piece, ()):
+    bien = _BIEN_DU_SUPPORT.get(emplacement.support)
+    if bien and objet.get("id") != bien:
+        return "Ce compartiment est réservé à un autre produit."
+    # Seuls les deux flux métalliques explicitement identifiés dérogent
+    # aux catégories habituelles du magasin de maintenance.
+    metal = categorie == "dechet" and bien in ("ferraille", "chutes_triees")
+    if not metal and categorie not in PIECES.get(emplacement.piece, ()):
         return f"Ce local n’accepte pas les objets de la catégorie « {CATEGORIES[categorie]} »."
     if emplacement.support in _SUPPORTS_PAR_PIECE and emplacement.piece not in _SUPPORTS_PAR_PIECE[emplacement.support]:
         return "Ce support exige un autre type de local."

@@ -7,6 +7,7 @@ from objets import industrie
 from objets.catalogue import OBJETS, sues
 
 from . import horloge, objets_bord
+from .rangements import specialises
 from .vaisseau import Interdit, SEUIL_MARCHE
 
 
@@ -24,9 +25,9 @@ def diagnostiquer(c, *, pile_id, charges_triees, case_atelier, case_composants, 
                   kwh, heures, interdit):
     """Devis conditionnel pour une pile et un poste de travail désignés.
 
-    La masse à acheminer reste à la source. Les deux cases de sortie
-    désignent des rangements distincts. Une capacité en
-    unités tient compte des piles encore en place, même de l'entrée.
+    La masse à acheminer reste à la source. Les deux sorties exigent des
+    compartiments distincts, qui peuvent partager un même bâti. La capacité
+    tient compte des piles encore en place, même de l'entrée.
     Les coordonnées et la date servent à recontrôler le devis avant tout
     engagement. Aucun savoir nouveau ne doit être tiré de ce calcul.
     """
@@ -55,8 +56,17 @@ def diagnostiquer(c, *, pile_id, charges_triees, case_atelier, case_composants, 
 
     sec = None if case_composants is None else list(case_composants)
     bac = None if case_chutes is None else list(case_chutes)
+    commun = None
     if sec is not None and sec == bac:
-        raise Interdit("Deux rangements distincts sont nécessaires.")
+        tuile = specialises.type_sur(c.vaisseau, sec)
+        supports = {specialises.support(tuile, objets_bord.fiche(k))
+                    for k in ("composants", "chutes_triees")}
+        if None in supports or len(supports) != 2:
+            raise Interdit("Deux rangements distincts sont nécessaires.")
+        commun = specialises.litres_libres(
+            p["nombre"] * objets_bord.charge_de(c, p["objet"])[1]
+            for p in objets_bord.etat(c)["piles"] if tuple(p["case"]) == tuple(sec)
+        )
     devis = industrie.prevoir_bord(c, ferraille=charges_triees, kwh=kwh, heures=heures,
                                    interdit=interdit)
     places, unites, refus = {}, {}, {}
@@ -69,7 +79,7 @@ def diagnostiquer(c, *, pile_id, charges_triees, case_atelier, case_composants, 
         # géométrique du casier si sa charge admissible est déjà atteinte.
         places[objet] = None if n is None else n * objets_bord.fiche(objet).litres
     bilan = industrie.prevoir_rangement(devis, place_composants_l=places["composants"],
-                                         place_residus_l=places["chutes_triees"])
+                                       place_residus_l=places["chutes_triees"], place_commune_l=commun)
     return dict(bilan, instant=horloge.instant(c), pile_id=pile_id, source=source, atelier=atelier,
                 a_acheminer_kg=bilan["ferraille_kg"] if source != atelier else 0,
                 destinations={"composants": sec, "chutes_triees": bac}, places_unites=unites,

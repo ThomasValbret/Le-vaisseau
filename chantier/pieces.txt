@@ -50,6 +50,8 @@ armoire_froide_medicale | garde le sang et les médicaments entre 2 et 8 °C | 1
 vivarium | garde vivants plantes et animaux | 3.0 | 10..35 | 400 |
 cuve_cryogenique | garde ce qui doit rester sous -150 °C | 2.0 | -180..45 | 400 |
 coffre_blinde | arrête les rayonnements de ce qu'il garde | 2.0 | -100..200 | 1000 |
+ratelier_reprise | sépare la ferraille sanglée, les pièces au sec et les chutes en bac | 0.9 | -40..80 | 1000 |
+benne_chutes | immobilise les chutes métalliques triées sous couvercle | 0.8 | -40..100 | 1000 |
 atelier | répare et fabrique les pièces | 4.0 | -10..50 | 500 | informatique=1
 reservoir | garde le deutérium des moteurs à fusion | 7.5 | -255..60 | 1000 |
 reservoir_liquide | garde le méthane et l'oxygène liquides | 7.5 | -185..60 | 1000 |

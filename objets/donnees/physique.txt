@@ -28,6 +28,9 @@ cam_peau | 2 | 3 | 20 | usure=2000
 
 [materiel]
 presse_reprise | 240 | 480 | 5 | craint=eau usure=2400
+# Modèles de série en acier, à vide. Le chantier pèse l'exemplaire dans le matériau réellement choisi.
+ratelier_reprise | 314 | 900 | 5 | usure=0
+benne_chutes | 235 | 800 | 0 | usure=0
 sol_magnetique | 90 | 45 | 5 |
 guide_fils | 30 | 60 | 10 |
 recup_gouttes | 18 | 40 | 5 |
