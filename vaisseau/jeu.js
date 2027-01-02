@@ -557,6 +557,35 @@ function listeEquipage() {
         el("td", {}, el("div", {className: "qui"}, buste(g, g.nom === etat.capitaine), el("div", {}, el("b", {textContent: g.nom}), el("br"), el("span", {className: "doux", textContent: g.nom === etat.capitaine ? "capitaine" : g.postes[0] || g.grade})))),
         el("td", {textContent: dire(g.specialite) + (etat.organisation ? " · " + etat.organisation.heures[g.nom] + " h" : "")}), el("td", {textContent: g.dossier.appreciation}), el("td", {textContent: g.fait, className: g.repos ? "mal" : g.vu ? "doux" : ""})); return r; }))];
 }
+// Même intention que l'ancien pupitre 3D. On ne déduit ni le matériel
+// disponible, ni la présence d'un appui, ni le succès du geste.
+function appuisIndividuels(donner, malade) {
+  const gestes = [
+    ["Mettre les bottes magnétiques", {action:"bottes", porter:true}],
+    ["Retirer les bottes magnétiques", {action:"bottes", porter:false}],
+    ["S’attacher au fauteuil", {action:"attacher", protection:"fauteuil"}],
+    ["Entrer dans le caisson", {action:"attacher", protection:"caisson"}],
+    ["Se détacher", {action:"attacher", protection:""}],
+  ];
+  const faces = ["+X · vers la poupe", "−X · vers la proue", "+Y", "−Y", "+Z", "−Z"];
+  faces.forEach((nom, i) => {
+    const face = [0, 0, 0];
+    face[Math.floor(i / 2)] = i % 2 ? -1 : 1;
+    gestes.push(["Orienter les pieds · " + nom, {action:"orienter", face}]);
+  });
+  const choix = el("select", {"aria-label":"Geste d’équipement", disabled:malade},
+    el("option", {textContent:"Choisir un geste", disabled:true, selected:true}),
+    gestes.map(([texte]) => el("option", {textContent:texte})));
+  const transmettre = bouton("Donner cet ordre", () => {
+    const geste = gestes[choix.selectedIndex - 1];
+    if (geste) donner({quoi:"equipement", ...geste[1]});
+  }, {disabled:true});
+  choix.onchange = () => { transmettre.disabled = malade || choix.selectedIndex < 1; };
+  return el("details", {className:"detail-bord"},
+    el("summary", {textContent:"Appuis et protections"}),
+    el("p", {className:"doux", textContent:"Le membre d’équipage tente le geste sur place, avec le matériel disponible."}),
+    el("div", {className:"ligne"}, choix, transmettre));
+}
 function ordresIndividuels(g) {
   const moi = g.nom === etat.capitaine, malade = g.repos > 0, r = [];
   if (!moi) r.push(el("div", {className: "ligne"}, bouton(g.canal === "de vive voix" ? "Parler" : "Appeler", () => homme("appeler", g.nom), {disabled: malade}), bouton("Aller le voir", () => homme("ordonner", etat.capitaine, {ordre: {quoi: "parler", cible: g.nom}}), {title: "Le capitaine se déplace"}),
@@ -575,6 +604,7 @@ function ordresIndividuels(g) {
   r.push(el("div", {className: "ligne", style: "margin-top:6px"}, quoi, bouton("Faire maintenant", () => donner({quoi: "tache", tache: quoi.value}), {disabled: malade})),
     el("div", {className: "ligne", style: "margin-top:6px"}, bouton("Étudier", () => donner({quoi: "etudier"}), {disabled: malade}), bouton("Se reposer", () => donner({quoi: "repos"}), {disabled: malade}), autre, bouton("Lui parler", () => donner({quoi: "parler", cible: autre.value}), {disabled: malade}), bouton("Le soigner", () => donner({quoi: "soigner", cible: autre.value}), {disabled: malade})),
     el("div", {className: "ligne", style: "margin-top:6px"}, el("label", {}, suite, " à la suite des autres ordres"), bouton("Tout annuler", () => homme("annuler", g.nom), {disabled: !g.ordre && !g.file.length && !g.en_chemin.length})));
+  r.push(appuisIndividuels(donner, malade));
   return r;
 }
 function fond(g) {
