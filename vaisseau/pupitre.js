@@ -42,7 +42,6 @@ const Pupitre = (() => {
     return svg;
   }
   async function naviguer(k) {
-    if (occupe) return;
     await ouvrirOnglet(k);
     $("panneau").scrollTop = 0;
     if (matchMedia("(max-width:1000px)").matches) {

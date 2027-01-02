@@ -270,3 +270,8 @@ header .heure{border:0;font:600 14px/1.25 "Segoe UI",system-ui;white-space:nowra
   #cote-systeme>#panneau-commandement,#cote-alentours>#panneau-commandement{flex-basis:auto}
   #vue{scroll-margin-top:70px}
 }
+
+#debit {font-variant-numeric:tabular-nums; margin-inline:6px; color:var(--bon)}
+#file-ordres {position:fixed; bottom:54px; left:50%; transform:translateX(-50%); z-index:31;
+  pointer-events:none; background:#10232df5; border:var(--bordure); padding:6px 12px; color:#ffddaa}
+#incertitude {background:#30271e;color:#ffe1b3;padding:5px 12px;text-align:center}

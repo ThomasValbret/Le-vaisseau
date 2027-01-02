@@ -249,6 +249,7 @@ input[data-volume-musique]{width:88px;padding:0;cursor:pointer;accent-color:#eeb
 <link rel="stylesheet" href="/pupitre.css">
 </head>
 <body>
+<div role="status" id="file-ordres" hidden></div>
 <div role="status" id="traitement" hidden></div>
 <main id="accueil" hidden></main>
 <div id="embarquement" role="status"><div>Le Vaisseau</div><span>Ouverture de la passerelle…</span></div>
@@ -271,8 +272,10 @@ input[data-volume-musique]{width:88px;padding:0;cursor:pointer;accent-color:#eeb
     <button id="accueilBouton" type="button" aria-label="Accueil" title="Accueil"></button>
   </div>
 </header>
-<div id="compteur" hidden><span id="avance-partielle" role="status" hidden></span>
+<div id="compteur" hidden><span id="debit" hidden></span> <span id="avance-partielle" role="status" hidden></span>
   <button id="avance-reste" type="button" hidden>Jouer le reste</button></div>
+<div id="incertitude" role="alert" hidden><span id="ordres-perdus"></span>
+  <button type="button" id="lu-ordres">Compris</button></div>
 <div id="avis-bord" role="status" hidden></div>
 <div id="passerelle" hidden>
   <nav id="onglets" aria-label="Services du bord"></nav>
@@ -351,6 +354,7 @@ input[data-volume-musique]{width:88px;padding:0;cursor:pointer;accent-color:#eeb
 <script src="/accueil.js"></script>
 <script src="/organisation.js"></script>
 <script src="/pupitre.js"></script>
+<script src="/cadence.js"></script>
 <script src="/jeu.js"></script>
 </body>
 </html>

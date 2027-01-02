@@ -2,6 +2,7 @@
 
 import json
 import secrets
+import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -22,7 +23,7 @@ def creer_serveur(port=0, *, fichier=None, jeu=None):
     pages = {"/": ("plan.html" if fichier else "jeu.html", "text/html"), "/rendu.js": ("rendu.js", "text/javascript"), "/jeu.js": ("jeu.js", "text/javascript"), "/organisation.js": ("organisation.js", "text/javascript"), "/personnages.js": ("personnages.js", "text/javascript"), "/carte.js": ("carte.js", "text/javascript"), "/alentours.js": ("alentours.js", "text/javascript"), "/quai.js": ("quai.js", "text/javascript"), "/cameras.js": ("cameras.js", "text/javascript"), "/route.js": ("route.js", "text/javascript"), "/ondes.js": ("ondes.js", "text/javascript"), "/passerelle.js": ("passerelle.js", "text/javascript"), "/atelier.js": ("atelier.js", "text/javascript")}
     if jeu:
         pages["/pupitre.css"] = ("pupitre.css", "text/css")
-        for module in ("musique", "accueil", "pupitre"):
+        for module in ("musique", "accueil", "pupitre", "cadence"):
             pages[f"/{module}.js"] = (f"{module}.js", "text/javascript")
         for nom in ("orbite", "veille", "alerte"):
             pages[f"/musique/{nom}.mp3"] = (f"musique/{nom}.mp3", "audio/mpeg")
@@ -39,11 +40,24 @@ def creer_serveur(port=0, *, fichier=None, jeu=None):
 
     revision = 0
 
-    def projeter(etat):
+    titulaire, mandat = None, None
+    dernier_recu = None
+
+    def projeter(etat, recu, pris):
+        nonlocal titulaire, mandat
+        # Identifiant opaque pour invalider un ordre encore en file lors
+        # d'une relève, y compris entre homonymes. Aucun nom ni secret en trace.
+        personne = jeu.c.capitaine.get("personne_id") if jeu.c and not jeu.accueil else None
+        if personne != titulaire:
+            titulaire, mandat = personne, secrets.token_urlsafe(12)
+        mesure = {"attente_ms": (pris - recu) / 1e6,
+                  "traitement_ms": (time.perf_counter_ns() - pris) / 1e6,
+                  "publication_ms": time.time_ns() // 1_000_000}
         # Métadonnées de l'hôte. Elles ne sont jamais sauvegardées dans la carrière.
         if jeu.accueil:
             etat = {**etat, "ouverture": lancement.preference()}
-        return {**etat, "session_temps": session_temps, "revision": revision}
+        return {**etat, "session_temps": session_temps, "revision": revision,
+                "mandat": mandat, "mesure": mesure}
 
     def commande_carriere(demande):
         """Le serveur change d'arbitre et consomme les tickets sous le verrou du jeu."""
@@ -119,11 +133,20 @@ def creer_serveur(port=0, *, fichier=None, jeu=None):
                 except SauvegardeIllisible as erreur:
                     return self._repondre(422, {"erreur": str(erreur)})
             if jeu and self.path == "/etat":
+                recu = time.perf_counter_ns()
                 with jeu.verrou:
-                    return self._repondre(200, projeter(jeu.etat()))
+                    pris = time.perf_counter_ns()
+                    etat = projeter(jeu.etat(), recu, pris)
+                    # Relecture passive après actualisation. Aucun ticket,
+                    # ordre, rapport ou contenu de l'ancienne réponse.
+                    cle = self.headers.get("X-Recu-Avance")
+                    if dernier_recu and dernier_recu[:3] == (cle, session_temps, revision):
+                        etat["avance"], etat["avance_refusee"] = dernier_recu[3:]
+                    return self._repondre(200, etat)
             return self._repondre(404, {"erreur": "inconnu"})
 
         def do_POST(self):
+            nonlocal dernier_recu
             if self.path == "/ouverture" and jeu and self._local():
                 with jeu.verrou:
                     if not jeu.accueil or self.headers.get("X-Session-Jeu") != session_temps:
@@ -154,8 +177,15 @@ def creer_serveur(port=0, *, fichier=None, jeu=None):
                     raise ValueError
             except (ValueError, KeyError, TypeError):
                 return self._repondre(400, {"erreur": "commande illisible"})
+            recu = time.perf_counter_ns()
             with jeu.verrou:
-                etat = projeter(commande_carriere(demande))
+                pris = time.perf_counter_ns()
+                etat = projeter(commande_carriere(demande), recu, pris)
+                cle = demande.get("recu_avance")
+                if ("avance" in etat and not etat.get("perimee")
+                        and isinstance(cle, str) and 1 <= len(cle) <= 80):
+                    dernier_recu = (cle, session_temps, revision, dict(etat["avance"]),
+                                     bool(etat.get("refus")))
                 return self._repondre(200, etat)
 
     serveur = ThreadingHTTPServer(("127.0.0.1", port), Requete)

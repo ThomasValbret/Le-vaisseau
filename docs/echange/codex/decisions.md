@@ -47,6 +47,10 @@ Le responsable confirme l’absence de plafond numérique arbitraire du catalogu
 
 Les choix historiques qui ferment des filières scientifiques restent soumis à arbitrage explicite avant modification. Le premier lot retire la réserve de génération. Le tirage des extensions à part et les propositions de portage sont des choix d’implémentation et des pistes de coordination. [Passation S6](s6-extensibilite-2027-01-01.md)
 
+### Application de X-D34 et X-D35 · 2 janvier 2027
+
+[Retour sur le temps](sessions/LV-S0-20270102-TEMPS.md). Séparer temps réel de traitement, calendrier mondial autoritaire et estimation accessible. Les commandes ordinaires peuvent être demandées en marche, avec contrôle du contexte à exécution et conservation des délais du monde. L'animation n'avance jamais la carrière. Le plan de vol expérimental, H−6, les nouvelles cadences et la délégation restent à discuter.
+
 ## Contraintes observées dans le jeu
 
 | N° | Contrainte |
