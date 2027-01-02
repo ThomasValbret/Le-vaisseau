@@ -2,7 +2,9 @@
 import unittest
 from copy import deepcopy
 
-from chantier import detours as DT, drones_monde as DM, horloge as H, objets_bord as OB
+from chantier import bord3d as B3, detours as DT, drones_monde as DM, horloge as H
+from chantier import objets_bord as OB, quarts as Q, registre_spatial as RS
+from chantier.spatial3d import add
 from chantier.carriere import Carriere
 from objets.atelier import Plan, modele
 from tests.test_stabilisation_quai import reprendre
@@ -20,6 +22,18 @@ def equiper(c):
     d = c.vie["drones"]["dr-1"]
     d.update(reserve=.125, coups={"coque": 2})
     d["plan"]["pieces"][0]["etat"] = 200
+    return c
+
+
+def approche():
+    c = equiper(partir(None))
+    s = c.vie["solaire"]
+    for phase in ("evasion", "spirale", "plongee"):
+        s.pop(phase, None)
+    p, v = B3._port(c, "Lune", s["jour0"])
+    s.update(entraine=True, coupe=3600, position=p, vitesse=v, quai=7)
+    c.bord3d.vol.position = tuple(p)
+    c.bord3d.vol._vitesse(tuple(v))
     return c
 
 
@@ -90,15 +104,7 @@ class Entretien(unittest.TestCase):
             self.assertEqual([i for i, _ in PartieHybride(y).drones_embarquables()], ["dr-2"])
 
     def test_escale_et_reprise_meme_service_meme_prelevement(self):
-        from chantier import bord3d as B3, quarts as Q
-        c = equiper(partir(None))
-        s = c.vie["solaire"]
-        for phase in ("evasion", "spirale", "plongee"):
-            s.pop(phase, None)
-        p, v = B3._port(c, "Lune", s["jour0"])
-        s.update(entraine=True, coupe=3600, position=p, vitesse=v, quai=7)
-        c.bord3d.vol.position = tuple(p)
-        c.bord3d.vol._vitesse(tuple(v))
+        c = approche()
         Q.avancer_secondes(c, 60)
         self.assertTrue(c.mission)
         self.assertEqual(DT.port_amarrage(c), "Lune")
@@ -130,6 +136,44 @@ class Entretien(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     PartieHybride(copie).entretenir_drone(uid)
                 self.assertEqual(bilan(copie), avant)
+
+    def test_retour_sur_l_elan_puis_entretien_apres_amarrage(self):
+        c = approche()
+        debut = H.instant(c)
+        d = c.vie["drones"]["dr-1"]
+        d.update(statut="déployé", reserve=0)
+        p, v = RS.etat_cible(c, "bord", debut)
+        DM.memoriser(c, d, add(p, (-600, 0, 0)), add(v, (40, 0, 0)), "bord")
+        self.assertTrue(DM.detacher(d))
+        stock = OB.nombre(c, "composants")
+        for pas in (1, 20):
+            for sauver in (False, True):
+                with self.subTest(pas=pas, reprise=sauver):
+                    y = reprendre(c)
+                    for t in (2, 4, 60):
+                        Q.avancer_secondes(y, debut + t - H.instant(y), pas=pas)
+                        if sauver:
+                            y = reprendre(y)
+                        f = y.vie["drones"]["dr-1"]
+                        self.assertEqual(H.instant(y), debut + t)
+                        self.assertEqual(f["statut"], "déployé" if t == 2 else "bord")
+                        self.assertEqual((f["reserve"], f["coups"]), (0, {"coque": 2}))
+                        self.assertEqual(OB.nombre(y, "composants"), stock)
+                        bord = RS.etat_cible(y, "bord", debut + t)
+                        if t == 2:
+                            self.assertNotEqual(DM.position(y, f), bord)
+                        else:
+                            self.assertEqual(DM.position(y, f), bord)
+                        if t < 60:
+                            avant = bilan(y)
+                            with self.assertRaises(ValueError):
+                                DM.entretenir(y, "dr-1")
+                            self.assertEqual(bilan(y), avant)
+                    self.assertEqual(DT.port_amarrage(y), "Lune")
+                    self.assertIs(DM.entretenir(y, "dr-1"), f)
+                    self.assertEqual(OB.nombre(y, "composants"), stock - 3)
+                    self.assertEqual(f["reserve"], modele("eclaireur").drone().reserve)
+                    self.assertEqual(f["coups"], {})
 
     def test_identifiant_en_desaccord_ou_cout_non_couvert(self):
         c = reprendre(self.terre)
