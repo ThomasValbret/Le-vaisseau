@@ -1314,6 +1314,24 @@ def _executer(c, plan, nom, g, evenements):
     return True
 
 
+def _commande_sas(c, plan, sas, ici):
+    """Rejoindre une face du sas depuis le bord sans devoir le franchir."""
+    from . import bord3d as B3
+    from .spatial3d import AXES, add
+
+    sim = c.bord3d
+    if B3.case_volume(c, ici) == sas:
+        return {ici}
+    places = set()
+    for direction in AXES:
+        p = add(sas, direction)
+        case = c.cases_chantier.get(p)
+        if (case in plan.sol and p in sim.gaz and sim.portes.get(p, True)
+                and B3.case_volume(c, case) == p and sim.plan.libre(p, sas)):
+            places.add(case)
+    return places
+
+
 def _intervenir_volume(c, plan, nom, g, evenements):
     """Un geste dans le volume reste un travail du même équipage et de sa file."""
     o = g["ordre"]
@@ -1328,7 +1346,11 @@ def _intervenir_volume(c, plan, nom, g, evenements):
         if not _tient(g, "composants"):
             evenements.append(_evenement("bloque", f"{nom} ne trouve aucun composant accessible pour colmater.", nom, g))
             return True
-    if not _aller(plan, g, set(plan.pres(case))):
+    if o["quoi"] == "porte" and sim.plan.cases[case3d].type == "sas":
+        places = _commande_sas(c, plan, case3d, tuple(g["case"]))
+    else:
+        places = set(plan.pres(case))
+    if not _aller(plan, g, places):
         g["fait"] = "va intervenir sur la porte" if o["quoi"] == "porte" else "va colmater"
         if not g["chemin"]:
             evenements.append(_evenement("bloque", f"{nom} ne peut plus rejoindre l'intervention.", nom, g))
