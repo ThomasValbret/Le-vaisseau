@@ -300,10 +300,14 @@ def lier(c, a, b, delta, k):
     avant = liens.get(cle, 0)
     apres = liens[cle] = max(-100, min(100, avant + delta))
     if avant < AMIS <= apres:
+        from . import biographies
+        biographies.lien(c, a, b, k, TACHES[k]["geste"], amis=True)
         c.noter(f"{a} et {b} sont devenus proches : {TACHES[k]['geste']}, cela rapproche.")
         _confiance(c, (a, b), 30)
         c.vie["affaires"].append({"type": "amis", "noms": [a, b], "tache": k})
     elif avant > FACHES >= apres:
+        from . import biographies
+        biographies.lien(c, a, b, k, TACHES[k]["geste"], amis=False)
         c.noter(f"{a} et {b} ne se parlent plus.")
         _confiance(c, (a, b), -30)
         c.vie["affaires"].append({"type": "dispute", "noms": [a, b], "tache": k})
@@ -346,6 +350,8 @@ def _former(c):
         gain = int(gain)
         c.equipage[eleve]["competence"] += gain
         if gain:
+            from . import biographies
+            biographies.transmettre_exercice(c, maitre, eleve)
             lier(c, maitre, eleve, 1, "formation")
 
 

@@ -1,0 +1,93 @@
+﻿Version;Chemin;Vaisseau;Montage;Jalon (s);Statut;Dernier instant relevé (s);Règlement sur;Avances;Demandé (s);Simulé (s);Reliquats signalés (s);Choix contrôlés;Δ courriers;Δ crédits;Δ service;Δ dette;Δ contact;Δ dégâts;Δ éclats;Δ échelon;Relations modifiées;Drapeaux modifiés;Quêtes modifiées;Commandement à la reprise;Équipage;Décès enregistrés;Archives
+fret-1;1;aviso;catalogue;777660;accomplie;1875600;B.2;13;1123200;1097940;25260;1;1;46490;3;0;5;1380;0;0;0;False;False;True;9;0;0
+passager-1;1;hopital;catalogue;1123260;calcul;1555260;;;;;;;;;;;;;;;;;;;;;
+passager-1;2;hopital;catalogue;1123260;calcul;1641660;;;;;;;;;;;;;;;;;;;;;
+passager-1;3;hopital;catalogue;1123260;en file;1468860;;;;;;;;;;;;;;;;;;;;;
+vaccins-1;1;aviso;catalogue;777660;en file;777660;;;;;;;;;;;;;;;;;;;;;
+vaccins-1;2;aviso;catalogue;777660;accomplie;1854000;B.2;13;1123200;1076340;46860;1;1;46470;3;0;5;1246;0;0;1;False;False;True;9;0;0
+vaccins-1;3;aviso;catalogue;777660;accomplie;1861200;B.2;13;1123200;1083540;39660;1;1;46284;3;0;5;1246;0;0;0;False;False;True;9;0;0
+sauvetage-1;1;aviso;catalogue;777660;accomplie;1616400;B.2;10;864000;838740;25260;1;1;46140;3;0;5;629;1;0;1;False;False;True;9;0;0
+sauvetage-1;2;aviso;catalogue;777660;accomplie;1593000;B.2;10;864000;815340;48660;1;1;46140;3;0;5;629;0;0;1;False;False;True;9;0;0
+sauvetage-1;3;aviso;catalogue;777660;accomplie;1616400;B.2;10;864000;838740;25260;1;1;45920;3;0;-5;629;0;0;0;False;False;True;9;0;0
+temoin-0;1;aviso;catalogue;777660;accomplie;1875600;B.2;13;1123200;1097940;25260;1;1;46170;3;0;5;1380;1;0;1;False;False;True;9;0;0
+temoin-0;2;aviso;catalogue;777660;accomplie;1866600;B.2;13;1123200;1088940;34260;1;1;46170;3;0;5;1380;0;0;1;False;False;True;9;0;0
+temoin-0;3;aviso;catalogue;777660;accomplie;1875600;B.2;13;1123200;1097940;25260;1;1;46506;3;0;5;1380;0;0;1;False;False;True;9;0;0
+releves-0;1;aviso;catalogue;777660;accomplie;1611000;B.2;10;864000;833340;30660;1;1;46670;3;0;5;629;1;0;1;False;False;True;9;0;0
+releves-0;2;aviso;catalogue;777660;accomplie;1616400;B.2;10;864000;838740;25260;1;1;46670;3;0;5;629;0;0;1;False;False;True;9;0;0
+releves-0;3;aviso;catalogue;777660;accomplie;1616400;B.2;10;864000;838740;25260;1;1;46670;3;0;5;629;0;0;1;False;False;True;9;0;0
+convoi-1;1;patrouilleur;catalogue;777660;calcul;1209660;;;;;;;;;;;;;;;;;;;;;
+convoi-1;2;patrouilleur;catalogue;777660;accomplie;1922400;B.2;14;1209600;1144740;64860;1;1;47660;3;0;5;777;0;0;0;False;False;False;3;8;0
+convoi-1;3;patrouilleur;catalogue;777660;calcul;1209660;;;;;;;;;;;;;;;;;;;;;
+inspection-0;1;aviso;catalogue;777660;accomplie;1679400;B.2;11;950400;901740;48660;1;1;46690;3;0;5;1237;1;0;1;False;False;True;9;0;0
+reparation-1;1;aviso;catalogue;777660;accomplie;1872000;B.2;13;1123200;1094340;28860;1;1;46950;3;0;5;1380;1;0;1;False;False;True;9;0;0
+reparation-1;2;aviso;catalogue;777660;accomplie;1875600;B.2;13;1123200;1097940;25260;1;1;46950;3;0;5;1380;0;0;1;False;False;True;9;0;0
+reparation-1;3;aviso;catalogue;777660;accomplie;1875600;B.2;13;1123200;1097940;25260;1;1;46230;3;0;-5;1380;0;0;1;False;False;True;9;0;0
+enquete-0;1;aviso;catalogue;777660;accomplie;2104200;B.2;16;1382400;1326540;55860;1;1;46880;3;0;5;1391;1;0;1;False;False;True;11;0;0
+enquete-0;2;aviso;catalogue;777660;accomplie;2104200;B.2;16;1382400;1326540;55860;1;1;46880;3;0;5;1391;0;0;1;False;False;True;11;0;0
+enquete-0;3;aviso;catalogue;777660;accomplie;2104200;B.2;16;1382400;1326540;55860;1;1;46880;3;0;5;1391;0;0;1;False;False;True;11;0;0
+evacuation-0;1;patrouilleur;catalogue;777660;accomplie;1576800;B.2;10;864000;799140;64860;1;1;46850;3;0;5;773;1;0;1;False;False;True;11;0;0
+evacuation-0;2;patrouilleur;catalogue;777660;accomplie;1647000;B.2;11;950400;869340;81060;1;1;46850;3;0;5;774;1;0;1;False;False;True;11;0;0
+evacuation-0;3;patrouilleur;catalogue;777660;accomplie;1576800;B.2;10;864000;799140;64860;1;1;46850;3;0;5;773;0;0;1;False;False;True;11;0;0
+mediation-0;1;aviso;catalogue;777660;accomplie;1589400;B.2;11;950400;811740;138660;1;1;46760;3;0;5;3169;1;0;1;False;False;True;9;0;0
+mediation-0;2;aviso;catalogue;777660;accomplie;1609200;B.2;11;950400;831540;118860;1;1;46760;3;0;5;3373;0;0;1;False;False;True;9;0;0
+mediation-0;3;aviso;catalogue;777660;accomplie;1609200;B.2;11;950400;831540;118860;1;1;46336;3;0;5;3373;0;0;1;False;False;True;9;0;0
+piraterie-1;1;fourgon;catalogue;691260;calcul;864060;;;;;;;;;;;;;;;;;;;;;
+piraterie-1;2;fourgon;catalogue;691260;en file;691260;;;;;;;;;;;;;;;;;;;;;
+piraterie-1;3;fourgon;catalogue;691260;en file;691260;;;;;;;;;;;;;;;;;;;;;
+blocus-0;1;fregate;catalogue;864120;accomplie;1967400;B.2;13;1123200;1103280;19920;1;1;46220;3;0;-5;2298;0;0;1;False;False;True;17;0;0
+blocus-0;2;fregate;catalogue;864120;accomplie;1967400;B.2;13;1123200;1103280;19920;1;1;46220;3;0;-5;2298;0;0;1;False;False;True;17;0;0
+blocus-0;3;fregate;catalogue;864060;accomplie;1944000;B.2;13;1123200;1079940;43260;1;1;46220;3;0;-5;2298;0;0;1;False;False;True;17;0;0
+sommet-1;1;hopital;catalogue;1123260;en file;1468860;;;;;;;;;;;;;;;;;;;;;
+sommet-1;2;hopital;catalogue;1123260;en file;1468860;;;;;;;;;;;;;;;;;;;;;
+sommet-1;3;hopital;catalogue;1123260;en file;1468860;;;;;;;;;;;;;;;;;;;;;
+epave-1;1;aviso;catalogue;777660;accomplie;2559600;B.2;21;1814400;1781940;32460;1;1;46010;3;0;5;1624;0;0;1;False;False;True;9;0;0
+epave-1;2;aviso;catalogue;777660;accomplie;1872000;B.2;13;1123200;1094340;28860;1;1;46260;3;0;5;1305;0;0;1;False;False;True;9;0;0
+repris-1;1;aviso;catalogue;777660;accomplie;1854000;B.2;13;1123200;1076340;46860;1;1;47400;3;0;5;1246;1;0;0;False;False;True;9;0;0
+repris-1;2;aviso;catalogue;777660;accomplie;1861200;B.2;13;1123200;1083540;39660;1;1;46625;3;0;-5;1246;0;0;1;False;False;True;9;0;0
+repris-1;3;aviso;catalogue;777660;manquée;1854000;B.2;13;1123200;1076340;46860;1;1;45850;3;0;-5;1246;0;0;1;False;False;True;9;0;0
+repris-1;4;aviso;catalogue;777660;accomplie;1861200;B.2;13;1123200;1083540;39660;1;1;46005;3;0;-5;1246;0;0;1;False;False;True;9;0;0
+mine-0;1;aviso;catalogue;777660;accomplie;1607400;B.2;11;950400;829740;120660;1;1;46230;3;0;5;3215;1;0;1;False;False;True;9;0;0
+mine-0;2;aviso;catalogue;777660;accomplie;1603800;B.2;11;950400;826140;124260;1;1;46230;3;0;5;3373;0;0;1;False;False;True;9;0;0
+mine-0;3;aviso;catalogue;777660;accomplie;1607400;B.2;11;950400;829740;120660;1;1;45859;3;0;-5;3373;0;0;1;False;False;True;9;0;0
+otages-0;1.1;tharsis;catalogue;777660;en file;777660;;;;;;;;;;;;;;;;;;;;;
+otages-0;1.2;tharsis;catalogue;777660;en file;777660;;;;;;;;;;;;;;;;;;;;;
+otages-0;1.3;tharsis;catalogue;777660;en file;777660;;;;;;;;;;;;;;;;;;;;;
+otages-0;2.1;tharsis;catalogue;777660;en file;777660;;;;;;;;;;;;;;;;;;;;;
+otages-0;2.2;tharsis;catalogue;777660;en file;777660;;;;;;;;;;;;;;;;;;;;;
+otages-0;2.3;tharsis;catalogue;777660;en file;777660;;;;;;;;;;;;;;;;;;;;;
+otages-0;3.1;tharsis;catalogue;777660;en file;777660;;;;;;;;;;;;;;;;;;;;;
+otages-0;3.2;tharsis;catalogue;777660;en file;777660;;;;;;;;;;;;;;;;;;;;;
+otages-0;3.3;tharsis;catalogue;777660;en file;777660;;;;;;;;;;;;;;;;;;;;;
+pacification-0;1.1;douanier;catalogue;864060;accomplie;2156400;B.2;15;1296000;1292340;3660;2;1;46350;3;0;5;913;1;0;1;False;False;True;9;0;0
+pacification-0;1.2;douanier;catalogue;864060;accomplie;2156400;B.2;15;1296000;1292340;3660;2;1;46350;3;0;5;913;0;0;1;False;False;True;9;0;0
+pacification-0;1.3;douanier;catalogue;864060;accomplie;2156400;B.2;15;1296000;1292340;3660;2;1;45925;3;0;-5;913;0;0;1;False;False;True;9;0;0
+pacification-0;2.1;douanier;catalogue;864060;accomplie;2129400;B.2;15;1296000;1265340;30660;2;1;46350;3;0;5;913;1;0;1;False;False;True;9;0;0
+pacification-0;2.2;douanier;catalogue;864060;accomplie;2129400;B.2;15;1296000;1265340;30660;2;1;46350;3;0;5;913;0;0;1;False;False;True;9;0;0
+pacification-0;2.3;douanier;catalogue;864060;accomplie;2129400;B.2;15;1296000;1265340;30660;2;1;45925;3;0;-5;913;0;0;1;False;False;True;9;0;0
+pacification-0;3.1;douanier;catalogue;864060;accomplie;2129400;B.2;15;1296000;1265340;30660;2;1;46350;3;0;5;913;1;0;1;False;False;True;9;0;0
+pacification-0;3.2;douanier;catalogue;864060;accomplie;2129400;B.2;15;1296000;1265340;30660;2;1;46350;3;0;5;913;0;0;1;False;False;True;9;0;0
+pacification-0;3.3;douanier;catalogue;864060;accomplie;2129400;B.2;15;1296000;1265340;30660;2;1;45925;3;0;-5;913;0;0;1;False;False;True;9;0;0
+ligne-1;1.1;sentinelle;catalogue;777660;accomplie;1832400;B.2;13;1123200;1054740;68460;2;1;48640;3;0;5;1530;1;0;1;False;False;True;11;0;0
+ligne-1;1.2;sentinelle;catalogue;777660;accomplie;1832400;B.2;13;1123200;1054740;68460;2;1;48640;3;0;5;1530;0;0;1;False;False;True;11;0;0
+ligne-1;1.3;sentinelle;catalogue;777660;accomplie;1832400;B.2;13;1123200;1054740;68460;2;1;47320;3;0;-5;1530;0;0;1;False;False;True;11;0;0
+ligne-1;2.1;sentinelle;catalogue;777660;accomplie;1832400;B.2;13;1123200;1054740;68460;2;1;48640;3;0;5;1530;1;0;1;False;False;True;11;0;0
+ligne-1;2.2;sentinelle;catalogue;777660;accomplie;1832400;B.2;13;1123200;1054740;68460;2;1;48640;3;0;5;1530;0;0;1;False;False;True;11;0;0
+ligne-1;2.3;sentinelle;catalogue;777660;accomplie;1832400;B.2;13;1123200;1054740;68460;2;1;47320;3;0;-5;1530;0;0;1;False;False;True;11;0;0
+ligne-1;3.1;sentinelle;catalogue;777660;accomplie;1832400;B.2;13;1123200;1054740;68460;2;1;47848;3;0;5;1530;1;0;0;False;False;True;11;0;0
+ligne-1;3.2;sentinelle;catalogue;777660;accomplie;1832400;B.2;13;1123200;1054740;68460;2;1;47848;3;0;5;1530;0;0;0;False;False;True;11;0;0
+ligne-1;3.3;sentinelle;catalogue;777660;accomplie;1832400;B.2;13;1123200;1054740;68460;2;1;47320;3;0;-5;1530;0;0;1;False;False;True;11;0;0
+assaut-0;1.1;patrouilleur;sanglee;777660;accomplie;1724400;B.2;11;950400;946740;3660;2;1;50057;3;0;5;2267;1;0;1;False;False;True;28;0;0
+assaut-0;1.2;patrouilleur;sanglee;777660;accomplie;1717200;B.2;11;950400;939540;10860;2;1;50057;3;0;5;2267;0;0;1;False;False;True;28;0;0
+assaut-0;1.3;patrouilleur;sanglee;777660;accomplie;1724400;B.2;11;950400;946740;3660;2;1;46797;3;0;-5;2267;0;0;1;False;False;True;28;0;0
+assaut-0;2.1;patrouilleur;sanglee;777660;accomplie;1724400;B.2;11;950400;946740;3660;2;1;50057;3;0;5;2267;1;0;1;False;False;True;28;0;0
+assaut-0;2.2;patrouilleur;sanglee;777660;accomplie;1717200;B.2;11;950400;939540;10860;2;1;50057;3;0;5;2267;1;0;1;False;False;True;28;0;0
+assaut-0;2.3;patrouilleur;sanglee;777660;accomplie;1724400;B.2;11;950400;946740;3660;2;1;46797;3;0;-5;2267;1;0;1;False;False;True;28;0;0
+assaut-0;3.1;patrouilleur;sanglee;777660;accomplie;1724400;B.2;11;950400;946740;3660;2;1;50057;3;0;5;2267;1;0;1;False;False;True;28;0;0
+assaut-0;3.2;patrouilleur;sanglee;777660;accomplie;1717200;B.2;11;950400;939540;10860;2;1;50057;3;0;5;2267;0;0;1;False;False;True;28;0;0
+assaut-0;3.3;patrouilleur;sanglee;777660;accomplie;1724400;B.2;11;950400;946740;3660;2;1;46797;3;0;-5;2267;0;0;1;False;False;True;28;0;0
+noms_de_pallas-0;1;aviso;sanglee;6998460;calcul;7776060;;;;;;;;;;;;;;;;;;;;;
+noms_de_pallas-0;2;aviso;sanglee;6998460;calcul;7689660;;;;;;;;;;;;;;;;;;;;;
+noms_de_pallas-0;3;aviso;sanglee;6998460;calcul;7862460;;;;;;;;;;;;;;;;;;;;;
+essai_moteur-0;1;aviso;sanglee;6220860;calcul;6652860;;;;;;;;;;;;;;;;;;;;;
+essai_moteur-0;2;aviso;sanglee;6220860;en file;6220860;;;;;;;;;;;;;;;;;;;;;
+essai_moteur-0;3;aviso;sanglee;6220860;en file;6220860;;;;;;;;;;;;;;;;;;;;;

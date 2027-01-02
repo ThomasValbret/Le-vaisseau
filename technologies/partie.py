@@ -82,7 +82,7 @@ def _ordre():
         vus[t] = 2
         ordre.append(t)
 
-    for t in sorted(TECHNOS, key=lambda t: (t in AJOUTS_GENERIQUES, TECHNOS[t].palier, t)):
+    for t in sorted(TECHNOS, key=lambda t: (TECHNOS[t].extension, t in AJOUTS_GENERIQUES, TECHNOS[t].palier, t)):
         visiter(t)
     return ordre
 
@@ -105,7 +105,7 @@ class Arbre:
         par_domaine = {}
         for id_ in ORDRE:
             t = TECHNOS[id_]
-            tirage = Random(f"arbre|{graine}|{id_}") if id_ in AJOUTS_GENERIQUES else r
+            tirage = Random(f"arbre|{graine}|{id_}") if t.extension or id_ in AJOUTS_GENERIQUES else r
             if t.impasse_possible and tirage.random() < CHANCE_IMPASSE:
                 self.impasses.add(id_)
             perdues = self.impasses | self.fermees
@@ -130,7 +130,8 @@ class Arbre:
             if t.generique:
                 ampleur = tirage.choice((1, 2, 2, 3))  # les effets de base sont pairs
                 t = replace(t, vaisseau={k: v * ampleur // 2 for k, v in t.vaisseau.items()})
-            else:
+            elif not t.extension:
+                # Une extension ne change ni les détours ni les aides des autres entrées.
                 par_domaine.setdefault(t.domaine, []).append(id_)
             self.technos[id_] = t
         self.revelations = {b: tuple(r.sample(candidats, 2)) for b, (candidats, _) in REVELATIONS.items()}
@@ -142,14 +143,18 @@ class Arbre:
         etoiles = {x for t in TECHNOS if TECHNOS[t].domaine == "interstellaire" for x in self.ancetres(t)}
         gardees = etoiles.union(ARMES_ACQUISES, *(self.ancetres(t) for t in ARMES_ACQUISES))
         libres = [t for t in ORDRE if TECHNOS[t].domaine in DOMAINES_ARMES and TECHNOS[t].palier and not TECHNOS[t].generique and t not in gardees]
+        ajouts = [t for t in libres if TECHNOS[t].extension]
+        libres = [t for t in libres if not TECHNOS[t].extension]
         self.rythme = {t: RYTHME ** r.uniform(-1, 1) for t in libres}
         self.en_retard = {t for t in libres if r.random() > CHANCE_ARME_CONNUE.get(TECHNOS[t].palier, 1)}   # le monde ne les a pas encore au départ
+        for t in ajouts:
+            self.rythme[t] = RYTHME ** Random(f"armes|{self.graine}|{t}").uniform(-1, 1)
 
     def _connues(self, r):
         connues = set()
         for id_ in ORDRE:
             t = self.technos[id_]
-            if id_ in AJOUTS_GENERIQUES or id_ in self.fermees | self.impasses or not set(self.requis[id_]) <= connues:
+            if t.extension or id_ in AJOUTS_GENERIQUES or id_ in self.fermees | self.impasses or not set(self.requis[id_]) <= connues:
                 continue
             if t.generique:
                 su = t.palier == 1 and r.random() < CHANCE_GENERIQUE

@@ -1454,7 +1454,8 @@ def avancer_jusqua_bord(c, minute):
     Une naissance dans un jour sauté ne décale pas l’âge ni le corps du bébé
     à la fin du jour. Les nouveaux corps vivent le reliquat de ce même jour.
     """
-    from . import familles as FAM
+    from . import familles as FAM, medecine_bord as MB
+    MB.interrompre_avance_agregee(c, minute)
     dates=sorted({g["fin_travail"] for g in FAM.lire(c).get("grossesses",{}).values()
                   if g.get("etat")=="travail" and g["fin_travail"]<=minute})
     for date in dates:
@@ -1464,6 +1465,9 @@ def avancer_jusqua_bord(c, minute):
 
 
 def _rattraper_corps(c, minute):
+    from . import detours as DT
+
+    repos_au_port = getattr(c, "lieu", None) is not None and DT.port_amarrage(c) is not None
     for nom, p in list(((c.vie.get("sante") or {}).get("gens") or {}).items()):
         if not p.get("hors_bord") and p["minute"] < minute:
             debut = p["minute"]
@@ -1472,7 +1476,7 @@ def _rattraper_corps(c, minute):
                 from . import service as SE
                 heures = SE.sommeil(SE.heures(c, nom)) if hasattr(c, "equipage") and hasattr(c, "capitaine") and "rythme" in c.vie else 8.
                 if not p.get("naissance_bord"):
-                    heures=SOM.duree_planifiee(p,heures,libre=not getattr(c,"mission",None))
+                    heures=SOM.duree_planifiee(p,heures,libre=repos_au_port)
                 if p.get("naissance_bord"):
                     from . import familles as FAM
                     heures=FAM.sommeil_heures(c,nom) or heures

@@ -22,7 +22,7 @@ from chantier import quarts as Q
 from chantier.histoire import tirage
 from chantier.impacts import FORCE_IMPACT, frapper_coque
 from chantier.traumatismes import a_bord as _a_bord, appliquer as _soigner, _atteinte
-from chantier.vaisseau import contact
+from chantier.vaisseau import Interdit, contact
 from chantier.interface import executer
 
 try:
@@ -33,6 +33,7 @@ except ImportError:
 from societe import arsenal as SA
 from societe import catalogue as O
 from societe import habitats as HAB
+from objets.atelier import Plan
 
 from .abordage import BUTS, Abordage, jouer_abordage
 from .assaut import mener
@@ -143,6 +144,9 @@ def _frapper(c, graine, impacts, depuis=0):
 
 def _plan_sans_id(brut):
     """Le plan exporté, sans l'identité persistante ajoutée à l'atelier."""
+    if brut.get("version", 1) == 1:
+        # Le plan embarqué a déjà été repris au format des pièces réalisées.
+        return Plan.importer(brut).exporter()
     return {k: v for k, v in brut.items() if k != "id"}
 
 
@@ -273,11 +277,7 @@ def appliquer(c, combat):
     for q in c.equipage.values():
         q["confiance"] = clamp(q["confiance"] - 60 * len(morts) + (20 if combat.fin in ("rupture", "detruit", "retourne", "treve") else 0))
     # Issue
-    if combat.fin == "reddition":
-        pris = c.credits // 2
-        c.credits -= pris
-        lignes.append(f"Le {_nom(combat)} emporte {pris} crédits de marchandises.")
-    elif combat.fin == "perdu":
+    if combat.fin == "perdu":
         if getattr(combat, "_degats_directs", False):
             lignes.append("Le vaisseau reste dans son état réel. Il faut réparer ou obtenir une assistance.")
         else:
@@ -408,6 +408,8 @@ def _apres(c, a):
 
 def appliquer_abordage(c, a):
     """Écrit les conséquences d'un abordage terminé. Renvoie le compte rendu."""
+    if a.fin == "pris" and not a.prise_effective():
+        raise Interdit("Les assaillants ne tiennent pas leur objectif.")
     lignes, avant = [], _fuites(c)
     c.decouvrir("attaque")
     morts, blesses = _soigner(c, {n: (ECHELLE - q["sante"], q["sante"] == 0) for n, q in a.gens.items()}, _cle_scene(c, a, "abordage"))
@@ -421,17 +423,20 @@ def appliquer_abordage(c, a):
             DT.retarder(c, JOURS_BRECHE)
     lignes += _apres(c, a)
     perdu = a.fin in ("pris", "reddition")
-    if a.but == "prendre" and perdu:
-        pris = c.credits // 2
-        c.credits -= pris
-        lignes.append(f"La soute est vidée : {pris} crédits de marchandises.")
     for q in c.equipage.values():
         q["confiance"] = clamp(q["confiance"] - 60 * len(morts) + (0 if perdu else 20))
     if a.but != "prendre" and c.mission:
-        c.mission["depeche"] = a.sort
+        if a.fin == "pris":
+            c.mission["depeche"] = BUTS[a.but]["sort"]
+        elif a.fin == "brulee":
+            c.mission["depeche"] = "detruite"
+        elif a.lue:
+            c.mission["depeche"] = "lue"
+        else:
+            c.mission.setdefault("depeche", "intacte")
         garant = c.mission["contenu"].get("garant")
         # Un garant qui n'est ni le capitaine ni de l'équipage est un passager : il ne se bat pas, il reste auprès du pli.
-        if garant and garant != c.capitaine["nom"] and garant not in a.gens and garant not in c.equipage and a.fin == "pris" and a.sort != "changee" and a._de("garant") < 333:
+        if garant and garant != c.capitaine["nom"] and garant not in a.gens and garant not in c.equipage and a.fin == "pris" and c.mission["depeche"] != "changee" and a._de("garant") < 333:
             c.mission["garant_mort"] = True
             lignes.append(f"{garant} est mort·e en refusant de lâcher prise.")
     fins = {"repousse": "repoussé", "retrait": "les assaillants manquent de temps", "brulee": "dépêche brûlée par le bord", "reddition": "vous cessez le combat"}
@@ -449,7 +454,7 @@ def _livrer_abordage(c, but, force, lire, ecrire):
 
 
 def scene(c, choix, lire, ecrire):
-    """Une étape de dépêche : l'interception, puis l'abordage si le vaisseau ne peut plus fuir. Écrit c.mission["depeche"]."""
+    """Interception à distance ou action à bord déjà engagée. Écrit c.mission["depeche"]."""
     e = c.etape()
     but, force = e.get("but", "voler"), max(0, min(3, e.get("force", 0)))
     qui = f", pour le compte de {e['opposant']}" if isinstance(e.get("opposant"), str) else ""
@@ -459,20 +464,20 @@ def scene(c, choix, lire, ecrire):
         autres = suite(c, lui, force // 2)
         combat = engager(c, lui, lire, renfort=force // 2 - len(autres), autres=autres, allies=notre_escorte(c))
         ecrire(f"{choix['texte']}. Un {combat.lui['nom']}, sans équipage, vous attend sur votre route{qui}. Il sait ce que vous portez, et il veut {BUTS[but]['nom'].replace('la dépêche', 'la personne protégée') if _protege(c) else BUTS[but]['nom']}.\n"
-               "Tenez jusqu'à ce que les trajectoires s'écartent. Un vaisseau désemparé sera abordé.")
+               "Tenez jusqu'à ce que les trajectoires s'écartent.")
         _livrer(c, combat, lire, ecrire)
-        c.mission["depeche"] = "intacte"
-        if combat.fin == "reddition":
-            c.mission["depeche"], gagne = BUTS[but]["sort"], False
-        elif combat.fin == "perdu":
-            ecrire("Le vaisseau ne répond plus. Quelque chose s'amarre.")
-            gagne = _livrer_abordage(c, but, force, lire, ecrire).fin in ("repousse", "retrait")
+        # Ni la défaite ni la reddition n'attestent le passage entre les coques.
+        c.mission.setdefault("depeche", "intacte")
+        gagne = combat.fin not in ("perdu", "reddition")
+        # Le choix initial de résister ne suffit pas à imputer une attaque.
+        if not gagne and not combat.tirs:
+            choix["effets"].pop("hostile", None)
     else:
         ecrire(f"{choix['texte']}. Des automates s'amarrent{qui}.")
         gagne = _livrer_abordage(c, but, force, lire, ecrire).fin in ("repousse", "retrait")
     conclure_scene(choix, c.mission["depeche"], gagne, _protege(c))
     if "client" not in c.mission["contenu"]:
-        choix["effets"].pop("contact")
+        choix["effets"].pop("contact", None)
 
 
 def objectif(c, ligne):

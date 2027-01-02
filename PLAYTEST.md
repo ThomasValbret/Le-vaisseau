@@ -1,4 +1,4 @@
-# Le Vaisseau · Playtest B.2
+# Le Vaisseau · Playtest C — Monde vivant
 
 Vous commandez **La Parole**. La carrière, les contrats du port, les déplacements, les personnes et les rencontres partagent la même sauvegarde. Le temps est en pause à l’ouverture. Vous pouvez d’abord examiner le bord.
 
@@ -12,22 +12,31 @@ Décompressez l’archive dans un dossier accessible en écriture. Utilisez Pyth
 
 Gardez le terminal ouvert. Le navigateur doit afficher [le jeu local](http://127.0.0.1:8760/). Si ce port est occupé, utilisez `--port 0` et ouvrez l’adresse indiquée dans le terminal. La musique démarre après un premier geste. Le bouton ♪ et le volume restent accessibles en jeu. Le navigateur conserve les réglages pour l’adresse utilisée.
 
-Une fenêtre de bureau Chromium ou Chrome est également disponible via `python3.12 -m vaisseau --client bureau`. Les clients Qt historiques ont des dépendances distinctes. Les nouveaux graphismes et la musique concernent la passerelle Web et sa fenêtre de bureau.
+Pour jouer dans une fenêtre dédiée, double-cliquez sur **Bureau.cmd** sous Windows, ou tapez `sh Bureau.command` sous macOS ou Linux. Le lanceur cherche Chrome ou Chromium. Si nécessaire, indiquez le chemin de son exécutable dans la variable d’environnement VAISSEAU_CHROMIUM. La commande équivalente est `python3.12 -m vaisseau --client bureau`. Les clients Qt historiques ont des dépendances distinctes. Les nouveaux graphismes et la musique concernent la passerelle Web et sa fenêtre de bureau.
 
 ## Première traversée
 
 L’archive ne contient aucune partie enregistrée. Au premier lancement Web ou bureau Chromium, gardez la graine `parole` pour le parcours de référence, saisissez la vôtre ou choisissez **Au hasard**. Cliquez sur **Générer un monde**. Lisez son histoire, puis commencez votre carrière dans ce même monde. Si vous avez déjà une partie ailleurs, **Charger** permet de saisir son chemin dès le premier écran.
 
 1. **Nouvelle partie** puis **Prendre le commandement** démarre la campagne. Choisissez un nom de fichier libre. Le jeu écrit la partie lorsque vous choisissez **Sauvegarder**.
-2. Dans **Commandement**, lisez l’ordre **Première parole**. Ouvrez un portrait pour consulter un dossier. **Rapports** permet de solliciter un service et de comparer des témoignages. **Monde connu** montre ce qui est parvenu au bord. L’absence de compte rendu ne prouve pas l’absence de problème.
-3. **Préparer le départ** ouvre le port. Pour le premier vol vers la Lune, conservez l’ordre initial, puis **Appareiller** dans Commandement. Les offres du port sont des alternatives. Elles changent selon le monde, le lieu et la date. La durée estimée du vol et le délai à quai sont deux données différentes.
+2. Dans **Ordres** (Commandement), lisez l’ordre **Première parole**. Ouvrez un portrait pour consulter un dossier. **Rapports** permet de solliciter un service et de comparer des témoignages. **Monde connu** montre ce qui est parvenu au bord. L’absence de compte rendu ne prouve pas l’absence de problème.
+3. **Préparer le départ** ouvre le port. Pour le premier vol vers la Lune, conservez l’ordre initial, puis **Appareiller** dans Ordres. Les offres du port sont des alternatives. Elles changent selon le monde, le lieu et la date. La durée estimée du vol et le délai à quai sont deux données différentes.
 4. Cliquez sur **6 h/s** pour accélérer. Les touches 1 à 6 règlent l’allure, Espace met en pause et permet de repartir. L’allure réelle dépend du calcul. Les vues **Intérieur 2D**, **Intérieur 3D**, **Vue tactique** et **Carte du système** ne créent aucune rencontre.
 5. Les décisions et alertes peuvent interrompre l’avance demandée. Lisez les informations disponibles. Les acteurs continuent à agir quand vous relancez le temps. À la Lune, la résolution de votre ordre laisse la carrière ouverte.
-6. Ouvrez **Missions du port** depuis Commandement ou Port. Cherchez par exemple le sauvetage **Habitat à la dérive** ou la dépêche **Actes d’état civil** lorsqu’ils sont proposés. Vérifiez les conditions, choisissez **Accepter**, puis **Appareiller**. Le bouton **Se renseigner** peut coûter des crédits ou de l’influence.
+6. Ouvrez **Missions du port** depuis Ordres ou Port. Cherchez par exemple le sauvetage **Habitat à la dérive** ou la dépêche **Actes d’état civil** lorsqu’ils sont proposés. Vérifiez les conditions, choisissez **Accepter**, puis **Appareiller**. Le bouton **Se renseigner** peut coûter des crédits ou de l’influence.
+
+## Ce que vous pouvez essayer dans Monde vivant
+
+- **Équipage → Dossier**, ou directement un portrait. Comparez les formations et les éléments appris au fil des entretiens. Les convictions et les souvenirs ne sont pas tous publics. Une relève conserve les archives du bord et redéfinit l’accès aux pièces privées.
+- **Travail → Machines**. Dans un quart libre, choisissez une personne, une occupation et une durée, puis **Affecter**. Contrôlez l’état de la consigne et l’horaire du dossier. Un ordre reçu ne garantit ni la présence ni l’exécution du travail. **Santé** permet de programmer un examen ou un exercice.
+- **Ordres → Postes de combat**. Dépliez un poste et appliquez une permanence. Vous préparez la relève sans déclencher d’alerte. Sous **Services**, retrouvez aussi les caméras, le magasin, les renseignements et le chantier quand il est accessible.
+- **Port → Aménagements → Installer**. Dépliez une fiche technique. Le poids, le volume, les raccords et le cycle éventuel décrivent le modèle. Vérifiez le prix et les conditions du chantier. Un devis de réemploi ne consomme aucune ressource et ne dépose aucune pièce en stock.
+- **Monde connu** et **Rapports**. Les actes publics de formation et les pénuries peuvent susciter des occasions. Les autorités prennent aussi leurs propres initiatives. Une période sans crise est possible. La commande `confidences` permet de consulter des pièces reçues.
+- En vol, surveillez l’ordre en cours, les réserves et les alertes. L’amarrage dépend du mouvement réel. Une reddition à distance ne crée pas un accès à la soute. Après votre choix à la Lune, examinez les nouvelles offres et les travaux en cours avant de repartir.
 
 ## Contacts et combat
 
-Un vol peut rester calme. La vue tactique permet de consulter les contacts. Une identification peut être incertaine. Dans **Commandement**, le raccourci **Postes de combat** présente les ordres du capitaine. Consulter cette section ne mobilise personne. En cas d’engagement, les actions dépendent du matériel et de l’équipage. **Agrandir la tactique** donne toute la place à la carte et aux ordres de combat. **Afficher aussi le bord** rétablit les deux vues.
+Un vol peut rester calme. La vue tactique permet de consulter les contacts. Une identification peut être incertaine. Dans **Ordres** (Commandement), le raccourci **Postes de combat** présente les ordres du capitaine. Consulter cette section ne mobilise personne. En cas d’engagement, les actions dépendent du matériel et de l’équipage. **Agrandir la tactique** donne toute la place à la carte et aux ordres de combat. **Afficher aussi le bord** rétablit les deux vues.
 
 Pour essayer directement le combat, sauvegardez votre carrière puis choisissez **Accueil → Exercices → Combat spatial**, avec un nom de sauvegarde distinct. Cette situation préparée ne constitue pas une rencontre spontanée de votre traversée.
 
@@ -45,6 +54,8 @@ Si vous avez enregistré une partie après l’erreur d’une ancienne version, 
 
 ## Limites à signaler
 
-Le calcul des offres, les changements de jour et les reprises peuvent être longs. Certaines actions restent accessibles par le champ de commande, notamment `aide`, `postes`, `repas`, `monde` et `depeches`. La restitution des connaissances et le comportement de tous les tiers restent à qualifier. Un défaut de reddition à distance peut encore retirer des ressources sans transfert physique établi. Conservez une copie avant ce type d’essai.
+Le calcul des offres, les changements de jour et les reprises peuvent être longs. Certaines actions restent accessibles par le champ de commande, notamment `aide`, `postes`, `repas`, `monde` et `depeches`. La restitution des connaissances et le comportement de tous les tiers restent à qualifier. Les prises entre coques, les créances personnelles après succession et l’automatisation industrielle restent partielles. Les presses et le tour ne constituent pas une chaîne de production complète. Les consultations sont limitées aux preuves existantes. Les anciens dossiers privés sans destinataire attesté restent archivés. Une ancienne partie reçoit les profils de personnalité manquants sans nouvelle génération du monde.
+
+Le découpage du temps peut encore faire varier le déplacement et la date d’observation en vol. La correction à quai ne garantit pas la parité sur tous les navires. Les séances graphiques de référence utilisent Chromium sous Linux. Sur les petites fenêtres, faites défiler le panneau de droite et ouvrez **Services**. Les statistiques des catalogues et la couverture par lot se trouvent dans [la note de composition](docs/echange/codex/sessions/LV-S0-20270102-C.md).
 
 Pour signaler un problème, notez la référence de l’archive, la graine, le jour, l’heure, l’action et le texte affiché. Dans un dépôt Git, `git rev-parse HEAD` identifie précisément la version.

@@ -41,7 +41,7 @@ def debit(c):
         return 0.0
     total = v.somme("debit_eau") * len(n & ici) / len(n)
     sim = getattr(c, "bord3d", None)
-    services = [m.service for m in sim.machines.values() if m.objet.type == "recycleur_eau"] if sim is not None and c.mission else []
+    services = [m.service for m in sim.machines.values() if m.objet.type == "recycleur_eau"] if sim is not None else []
     if services:   # sans courant, rien ne tourne ; un état abîmé est déjà compté dans la somme
         total *= sum(s > 0 for s in services) / len(services)
     return total * (1 - c.vie["retards"].get("eau", 0) / 200)
@@ -119,15 +119,19 @@ def journee(c):
 
 def a_quai(c):
     """Le port remplit les cuves et reprend l'eau usée."""
-    if actif(c):
-        etat(c, True).update(propre=capacite(c), usee=0.0, bu=1.0, confort=1.0)
-        if "hygiene" in c.vie:
-            c.vie["hygiene"].pop("eau",None)
-        from . import allegeance as A, detours as DT, familles as FAM, sante as SA
-        lieu = DT.port_amarrage(c)
-        dependants = FAM.presents(c) if lieu in C.LIEUX and not A.refuse(c, lieu) else ()
-        for nom in (c.capitaine["nom"], *c.equipage, *dependants):
-            SA.abreuver(c, nom, 1.0)
+    if not actif(c):
+        return False
+    from . import allegeance as A, detours as DT, familles as FAM, sante as SA
+
+    lieu = DT.port_amarrage(c)
+    if lieu not in C.LIEUX or A.refuse(c, lieu):
+        return False
+    etat(c, True).update(propre=capacite(c), usee=0.0, bu=1.0, confort=1.0)
+    if "hygiene" in c.vie:
+        c.vie["hygiene"].pop("eau", None)
+    for nom in (c.capitaine["nom"], *c.equipage, *FAM.presents(c)):
+        SA.abreuver(c, nom, 1.0)
+    return True
 
 
 def tonnes(c):

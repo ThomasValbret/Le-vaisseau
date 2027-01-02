@@ -24,9 +24,30 @@ def actif(c):
 
 
 def _prendre(c):
+    from . import allegeance as A, communications as CO, contenu as C, detours as DT
+
+    lieu = DT.port_amarrage(c)
+    reserves = {}
+    if lieu in C.LIEUX and not A.refuse(c, lieu):
+        reserves = c.societe.get("stocks", {}).get(lieu, {})
+        vendeurs = c.societe.get("vendeurs", {}).get("vivres", {})
+        organisations = c.societe.get("orgs", {})
+        for site, production in vendeurs.items():
+            vendeur, _, region = site.rpartition("@")
+            if production > 0 and region == lieu and vendeur in organisations:
+                # Service d'escale existant : les repas viennent de la station.
+                return lambda n: n
+
     def prendre(n):
         if not n:
             return 0
+        points = OB.fiche("rations").masse / (1000 * CO.TONNES_PAR_POINT_STOCK)
+        de_la_reserve = min(n, int(max(0, reserves.get("vivres", 0)) / points))
+        if de_la_reserve:
+            reserves["vivres"] = max(0., reserves["vivres"] - de_la_reserve * points)
+            n -= de_la_reserve
+        if not n:
+            return de_la_reserve
         if c.vie.get("quarts"):
             # Suivre les lots effectivement prélevés, sans dupliquer l’inventaire.
             lots = c.vie.setdefault("repas",{}).setdefault("lots_sanitaires",[])
@@ -39,8 +60,10 @@ def _prendre(c):
                 if k:
                     lots.append({"case":case,"nombre":k})
                     eu+=k
-            return eu
-        return n
+            return de_la_reserve + eu
+        # L'ancien terminal paie ou se fait attribuer les vivres dans le plan
+        # de départ. Le vol sans ce plan n'a pas cette provision abstraite.
+        return de_la_reserve + (n if (c.mission or {}).get("plan") else 0)
     return prendre
 
 
@@ -88,11 +111,13 @@ def journee(c):
     if c.vie.get("quarts"):
         fin = minute(c)
         debut = max(c.vie.get("repas", {}).get("jusque", 0), fin - JOUR)
-        if c.mission or fin <= debut:
+        if fin <= debut:
             return []
-        return RP.avancer(c, debut, fin - debut, lambda n: n, deposer_production=lambda n: 0)
+        return RP.avancer(c, debut, fin - debut, _prendre(c), deposer_production=lambda n: 0,
+                          prendre_supplements=_supplements(c))
     jusque = c.vie.get("repas", {}).get("jusque", 0)
-    return RP.journee(c, jusque // JOUR, _prendre(c), deposer_production=_deposer(c))
+    return RP.journee(c, jusque // JOUR, _prendre(c), deposer_production=_deposer(c),
+                     prendre_supplements=_supplements(c))
 
 
 def accorder_faim(c, nom):

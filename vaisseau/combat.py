@@ -498,8 +498,7 @@ class Combat:
     def rendre(self):
         if self.fin:
             raise OrdreInvalide("Le combat est terminé.")
-        self.p.pieces = 0
-        self._finir("reddition", f"Vous vous rendez. Le {self.lui['nom']} vide la soute de ses pièces et s'en va.")
+        self._finir("reddition", "Vous vous rendez. L'ordre de cesser le feu est transmis.")
 
     # --- Déroulement ------------------------------------------------------------------------
     def _noter(self, texte):

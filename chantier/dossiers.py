@@ -26,7 +26,9 @@ AVEUGLE = 3     # une paire sur trois passe inaperçue
 
 def entree(fiche, jour):
     """À l'embarquement : le niveau au sortir de l'école ne changera plus, et les états de service commencent."""
-    return {**fiche, "ecole": [fiche["competence"], fiche["technique"]], "service": {"depuis": jour, "missions": 0, "eclats": 0, "blessures": 0}}
+    nouvelle = {**fiche, "ecole": [fiche["competence"], fiche["technique"]], "service": {"depuis": jour, "missions": 0, "eclats": 0, "blessures": 0}}
+    nouvelle.pop("entraine", None)  # une inscription au cours du bord appartient à la recrue d'origine
+    return nouvelle
 
 
 def compter(fiche, quoi):
@@ -48,12 +50,34 @@ def moyenne(n):
     return round(sum(n.values()) / len(n), 1)
 
 
+def origine(c, nom, fiche):
+    p = fiche.get("personnalite") or {}
+    if p and p.get("personne_id") == fiche.get("personne_id"):
+        return p["origine"]["region"]
+    return H.origine(c.monde, nom)
+
+
+def promotion(c, nom, fiche):
+    region = origine(c, nom, fiche)
+    annee = fiche["naissance"] + 20
+    if region in ECOLES and annee <= c.annee():
+        return ECOLES[region], annee
+
+
 def formations(c, nom, fiche):
     """Ce qui est validé, et que chacun peut lire : l'école, le pilotage, les brevets, les diplômes."""
-    origine, m = H.origine(c.monde, nom), moyenne(notes(c, nom, fiche))
+    ecole = promotion(c, nom, fiche)
+    initiale = []
+    if ecole:
+        m = moyenne(notes(c, nom, fiche))
+        mention = next(t for seuil, t in MENTIONS if m >= seuil)
+        initiale.append(f"{ecole[0]}, spécialité {fiche['specialite']}, promotion {ecole[1]}, mention {mention}")
     brevet = "Brevet d'officier" if fiche["competence"] >= C.COMPETENCE_OFFICIER else "Brevet de sous-officier" if fiche["competence"] >= C.COMPETENCE_SOUS_OFFICIER else None
-    return [f"{ECOLES[origine]}, spécialité {fiche['specialite']}, promotion {fiche['naissance'] + 20}, mention {next(t for seuil, t in MENTIONS if m >= seuil)}",
-            PE.FORMATION_G[PE.de(c, nom, fiche)["vol"]][0], *([brevet] if brevet else []), *(P.FORMATIONS[k]["nom"] for k in fiche.get("perso", {}).get("diplomes", ()))]
+    vol = PE.formation_vol(fiche)
+    if vol:
+        initiale.append(PE.FORMATION_G[vol][0])
+    return [*initiale, *([brevet] if brevet else []),
+            *(P.FORMATIONS[k]["nom"] for k in fiche.get("perso", {}).get("diplomes", ()))]
 
 
 def _former_avis(c, second, nom):
@@ -116,10 +140,10 @@ def avis(c, nom):
 def dossier(c, nom=""):
     """Tout ce que le capitaine peut lire sur quelqu'un, et rien de plus."""
     nom, p = P.trouver(c, nom)
-    fiche, origine = PE.de(c, nom, p), H.origine(c.monde, nom)
+    fiche = PE.de(c, nom, p)
     s = p.get("service", {"depuis": 1, "missions": 0, "eclats": 0, "blessures": 0})
     chef = c.capitaine["nom"]
-    return {"nom": nom, "age": c.age(p), "origine": origine, "grade": p["grade"], "specialite": p["specialite"], "postes": [C.POSTES[k]["nom"] for k, x in c.postes.items() if x == nom],
+    return {"nom": nom, "age": c.age(p), "origine": origine(c, nom, fiche), "grade": p["grade"], "specialite": p["specialite"], "postes": [C.POSTES[k]["nom"] for k, x in c.postes.items() if x == nom],
             "diplomes": formations(c, nom, p), "appreciation": PE.appreciation(fiche), "decouvert": [{k: d[k] for k in ("sujet", "texte", "par", "jour")} for d in PE.decouvertes(c, fiche)],
             "service": {"jours": c.jour - s["depuis"], **{k: s[k] for k in ("missions", "eclats", "blessures")}},
             "au_repos": INF.malade(c, nom) if nom == chef else bool(MB.repos_signales(c).get(nom)), "avis": avis(c, nom)}

@@ -45,7 +45,7 @@ def atelier(d):
 
 def places(p):
     """Places de hangar, même pour un drone trop abîmé pour voler."""
-    n = OBJETS[p.chassis].valeurs["longueur"]
+    n = p.valeurs()["longueur"]
     return .1 if n <= 1 else 1 if n <= 8 else 2
 
 
@@ -563,7 +563,7 @@ class Escadrille:
         self._apres_coup(p, p.frapper(cote, rang, force), "touché")
 
     def _apres_coup(self, p, mortes, comment):
-        if _refuse(p) or not any(OBJETS[x["id"]].valeurs.get("poussee") for x in p.actives):
+        if _refuse(p) or not any(p.valeurs(x).get("poussee") for x in p.actives):
             self._oublier(p)
             self._noter(f"{p.nom} : perdu.")
         elif mortes:
@@ -698,7 +698,7 @@ class Escadrille:
 
 def pense(p):
     """Son noyau d'IA est-il encore entier ?"""
-    return any(OBJETS[x["id"]].valeurs.get("ia") for x in p.actives)
+    return any(p.valeurs(x).get("ia") for x in p.actives)
 
 
 def plan_largeur(p):

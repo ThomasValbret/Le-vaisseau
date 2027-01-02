@@ -34,6 +34,7 @@ from . import horloge as HOR
 from . import identifiants as IDS
 from . import savoir as S
 from . import travaux as T
+from . import prises as PR
 from .vaisseau import Interdit
 
 PRIX = {"eau": 8, "azote": 12, "métaux": 15, "carburant": 18, "vivres": 20, "pièces": 60, "médicaments": 150}  # crédits par tonne, au cours 100
@@ -433,13 +434,58 @@ def places(c):
     return 2 + c.vaisseau.somme("passagers")
 
 
-def ecrouer(c, sorte, pour, valeur, nom=None):
-    """Quelqu'un de plus dans la cellule. pour : l'organisme qui le réclame."""
+def _refus_garde(c, x):
+    """L'autorisation radio, la région et le lieu de départ ne prouvent aucun passage."""
+    lieu = _cible(x) if x["genre"] == "habitat" else x["lieu"]
+    if x["genre"] not in ("port", "habitat") and x["id"] != f"org:{x['org']}":
+        return "aucun dépositaire local"
+    if x["org"] not in c.societe["orgs"]:
+        return "autorité indisponible"
+    if x["genre"] == "habitat":
+        habitat = c.societe["habitats"].get(lieu)
+        if not habitat or B.maison(c.societe, habitat["proprio"]) != x["org"]:
+            return "la garde de cet habitat a changé"
+    elif x["genre"] == "port":
+        if lieu not in C.LIEUX or c.societe["pouvoir"][C.LIEUX[lieu]["faction"]] != x["org"]:
+            return "l'autorité du port a changé"
+    elif O.org(c.societe, x["org"]).lieu != lieu:
+        return "l'organisme a changé de lieu"
+    return PR.refus(c, lieu)
+
+
+def _recu_garde(c, x, d, acte):
+    """Un reçu par mouvement du dossier. Seul le détenteur conserve la personne."""
+    from . import flotte, temoignages as TEM
+
+    bord = flotte.assurer_coque(c)
+    personne = IDS.assurer_personne(c, d)
+    entree = acte == "embarquer"
+    source = x["org"] if entree else bord
+    destination = bord if entree else personne if acte == "liberer" else x["org"]
+    reference = f"garde-{d['id']}-{'entree' if entree else 'sortie'}"
+    TEM.verser_document(c, "garde", reference, acte, {
+        "source": source, "destination": destination, "personne": personne, "nom": d["nom"],
+        "quantite": 1, "interlocuteur": x["id"], "lieu": DT.port_amarrage(c),
+        "moyen": "sas", "case": list(PR.sas(c)),
+    }, destinataire=IDS.personne(c))
+    return reference
+
+
+def ecrouer(c, sorte, pour, valeur, nom=None, *, de=None):
+    """Matérialiser le dossier confié par l'autorité locale à la remise effective."""
+    if de is None:
+        raise Interdit("La remise exige un dépositaire identifié.")
+    refus = _refus_garde(c, de)
     e = F.etat(c)
+    if refus or len(e["detenus"]) >= places(c):
+        raise Interdit(refus or "vos cellules sont pleines")
     i = F.numero(c)
     n = H.tirage(c.graine, "detenu", i)
     d = {"id": i, "nom": nom or f"{C.PRENOMS[n % len(C.PRENOMS)]} {C.NOMS[n // 100 % len(C.NOMS)]}", "sorte": sorte, "pour": pour, "valeur": valeur, "jour": c.jour}
+    d["entree"] = _recu_garde(c, de, d, "embarquer")
     e["detenus"].append(d)
+    if c.mission:
+        c.mission.setdefault("remises_garde", []).append(d["entree"])
     return d
 
 
@@ -455,7 +501,7 @@ def _valeur(c):
 def _s_prendre(c, x):
     if x["genre"] not in ("port", "habitat") and not x["id"].startswith("org:"):
         return None
-    refus = _au_quai(c, x) or ("vos cellules sont pleines" if len(F.etat(c)["detenus"]) >= places(c) else "")
+    refus = _refus_garde(c, x) or ("vos cellules sont pleines" if len(F.etat(c)["detenus"]) >= places(c) else "")
     r = [_option("transferer", "Conduire un détenu à ceux qui le réclament", f"{_valeur(c)} crédits à la remise, ailleurs."),
          _option("reclamer", "Réclamer quelqu'un au nom de l'ONU" if c.onu else "Réclamer un des vôtres", "On le tient sans jugement.", n=chance(c, x["org"], "negociation", "droit", base=35))]
     return "Prendre un détenu en charge", f"Cellules : {len(F.etat(c)['detenus'])} sur {places(c)}.", r, refus
@@ -467,13 +513,13 @@ def _p_prendre(c, x, choix):
         if _tirer(c, x["id"], "reclamer") >= chance(c, x["org"], "negociation", "droit", base=35):
             T.lier(c, x["org"], -2)
             return "« Quel détenu ? » Derrière la vitre, quelqu'un vous fait signe, puis cesse.", []
-        d = ecrouer(c, "un détenu sans jugement", s["pouvoir"]["ONU"], round(_valeur(c) * 0.6))
+        d = ecrouer(c, "un détenu sans jugement", s["pouvoir"]["ONU"], round(_valeur(c) * 0.6), de=x)
         T.lier(c, x["org"], -4)
         c.service += 3
         return "Une porte, un couloir, une autre porte. On vous rend quelqu'un, et ses lacets dans un sachet.", [f"À bord : {d['nom']}."]
     ailleurs = sorted(o for o in s["orgs"] if O.org(s, o).genre in ("etat", "cite", "onu", "corporation") and O.org(s, o).lieu not in (c.lieu, "Confins"))
     pour = r.choice(ailleurs)
-    d = ecrouer(c, r.choice(PEINES), pour, _valeur(c))
+    d = ecrouer(c, r.choice(PEINES), pour, _valeur(c), de=x)
     return "On vous remet une personne, un dossier, et la clé des menottes. Le dossier est plus lourd.", [f"À bord : {d['nom']}, {d['sorte']}. {_reclame(s, pour)}"]
 
 
@@ -490,14 +536,20 @@ def _s_remettre(c, x):
             r.append(_option(f"liberer|{d['id']}", f"Laisser descendre {d['nom']}, libre", "Ceux qui l'attendent ne vous paieront pas."))
             if esclave:  # à l'ONU, il faut qu'une occasion se présente : voir occasions.py
                 r.append(_option(f"vendre|{d['id']}", f"Vendre {d['nom']}", f"{d['valeur'] * 4} crédits"))
-    return "Remettre un détenu", "Une cellule de moins, une signature de plus.", r, _au_quai(c, x)
+    return "Remettre un détenu", "Une cellule de moins, une signature de plus.", r, _refus_garde(c, x)
 
 
 def _p_remettre(c, x, choix):
     quoi, i = choix.split("|")
     e, o, s = F.etat(c), x["org"], c.societe
-    d = next(d for d in e["detenus"] if d["id"] == int(i))
-    e["detenus"] = [z for z in e["detenus"] if z is not d]
+    d = next((d for d in e["detenus"] if d["id"] == int(i)), None)
+    refus = _refus_garde(c, x)
+    if refus or not d:
+        raise Interdit(refus or "cette personne n'est plus sous votre garde")
+    _recu_garde(c, x, d, quoi)
+    e["detenus"].remove(d)
+    if quoi != "liberer":
+        s["orgs"][o].setdefault("detenus", []).append(d)
     if quoi == "rendre":
         c.encaisser(d["valeur"])
         T.lier(c, o, 6)
@@ -521,11 +573,14 @@ def _p_remettre(c, x, choix):
 
 
 def captures(c, m):
-    """Après une prise, des gens restent sur les bras. Rend une phrase, ou None."""
-    if m.get("type") not in ("piraterie", "assaut", "repris", "otages") or T.manque(c) > 0.5 or len(F.etat(c)["detenus"]) >= places(c) or H.tirage(c.graine, "capture", c.jour) % 2:
+    """Bilan de la traversée. Une issue de contrat ne place personne en cellule."""
+    if not c.mission or c.mission["contenu"] is not m:
         return None
-    d = ecrouer(c, "un des preneurs d'otages" if m["type"] == "otages" else "un des vaincus", m["client"], _valeur(c))
-    return f"Dans vos cellules : {d['nom']}, {d['sorte']}. {H.maj(O.org(c.societe, m['client']).nom)} {'paieraient' if O.pluriel(O.org(c.societe, m['client'])) else 'paierait'} pour l'avoir."
+    remises = c.mission.get("remises_garde")
+    if not remises:
+        return None
+    noms = [d["nom"] for d in F.etat(c)["detenus"] if d.get("entree") and d["entree"] in remises]
+    return "Toujours sous votre garde : " + ", ".join(noms) + "." if noms else None
 
 
 def garder(c):

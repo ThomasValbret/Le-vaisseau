@@ -251,7 +251,7 @@ class Vies(unittest.TestCase):
                 self.assertFalse(any(set(p) <= set(h) for p in PAS.ENSEMBLE))
                 self.assertEqual(h, PAS.histoires(c, n))
 
-    def _attente(self, cle, promis, mission):
+    def _attente(self, cle, promis, mission, *, vol=False):
         c = Carriere("date")
         with patch.object(PAS, "histoires", lambda c, n: [cle] if n == "Maud" and cle not in c.vie.get("passes", {}).get("gens", {}).get(n, {}).get("finies", ()) else []):
             PAS.journee(c)
@@ -262,12 +262,17 @@ class Vies(unittest.TestCase):
                 PAS.repondre(c, "Maud", cle, True)
             avant, c.jour = c.equipage["Maud"]["confiance"], jour
             c.mission = {"contenu": {}, "jours": 1, "duree": 5} if mission else None
+            if vol:
+                c.vie["solaire"].update(integre=True, vol_solaire=True)
             PAS.journee(c)
             return c.equipage["Maud"]["confiance"] - avant
 
     def test_une_promesse_tenue_ou_trahie(self):
         self.assertGreater(self._attente("mariage", True, False), self._attente("mariage", False, False))
-        self.assertLess(self._attente("mariage", True, True), self._attente("mariage", False, True))
+        # Une mission acceptée pendant l'amarrage ne fait pas quitter le quai.
+        self.assertEqual(self._attente("mariage", True, False), self._attente("mariage", True, True))
+        self.assertLess(self._attente("mariage", True, True, vol=True),
+                        self._attente("mariage", False, True, vol=True))
 
     def test_demander_et_repondre(self):
         c = Carriere("demande")

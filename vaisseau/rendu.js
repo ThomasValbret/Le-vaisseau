@@ -42,8 +42,8 @@ const SOL = new Set(["pont", "chassis"]);
 const HORS_USAGE = 300, ABIME = 700, LOIN = 9;  // LOIN : sous cette taille en pixels, dessin simplifié
 
 class Rendu {
-  constructor(toile, {style = "leche", marge = 2, clic = () => {}, survol = null, change = () => {}, molette = () => true} = {}) {
-    Object.assign(this, {toile, style, marge, clic, survol, change, molette, morceaux: new Map(), T: 0, x: 0, y: 0});
+  constructor(toile, {style = "leche", fondTransparent = false, marge = 2, clic = () => {}, survol = null, change = () => {}, molette = () => true} = {}) {
+    Object.assign(this, {toile, style, fondTransparent, marge, clic, survol, change, molette, morceaux: new Map(), T: 0, x: 0, y: 0});
     this.g = toile.getContext("2d"); this._gestes();
   }
 
@@ -147,8 +147,13 @@ class Rendu {
   /* ---------- Décor ---------- */
   fond() {
     const {g, toile, T} = this; g.setTransform(1, 0, 0, 1, 0, 0);
-    if (!this.ciel || this.ciel.style !== this.style) this.ciel = this._ciel();
-    g.drawImage(this.ciel.image, 0, 0);
+    // La passerelle fournit son fond sous les deux toiles, sans recouvrir le plan.
+    if (this.fondTransparent && this.style !== "tuiles") {
+      g.clearRect(0, 0, toile.width, toile.height);
+    } else {
+      if (!this.ciel || this.ciel.style !== this.style) this.ciel = this._ciel();
+      g.drawImage(this.ciel.image, 0, 0);
+    }
     const N = Math.max(4, Math.round(512 / T)), [x0, y0] = this.case(0, 0), [x1, y1] = this.case(toile.width, toile.height), [a, b, c, d] = this.bornes;
     for (let j = Math.floor(Math.max(y0, b - 1) / N); j * N < Math.min(y1, d + 1); j++) for (let i = Math.floor(Math.max(x0, a - 1) / N); i * N < Math.min(x1, c + 1); i++)
       g.drawImage(this._morceau(i, j, N), this.px(i * N), this.py(j * N));
@@ -235,13 +240,13 @@ class Rendu {
       else {
         g.save(); g.shadowColor = "#ffd76a"; g.shadowBlur = t * .5; rond(g, X - t * .04, Y - t * .04, t * 1.08, t * 1.08, t * .12, "#e6c66a"); g.restore();
         if (monte) this._echelle(g, X, Y, t); else this._trappe(g, X, Y, t);
-        this._mener(g, s, X, Y, t, monte);
+        if (this.legendes !== false) this._mener(g, s, X, Y, t, monte);
       }
     }
   }
   /* Où mène cette échelle : écrit sur la paroi d'à côté */
   _mener(g, s, X, Y, t, monte) {
-    const nom = this.noms?.[(s.z || 0) + (monte ? 1 : -1)], texte = (monte ? "▲ " : "▼ ") + (nom || "étage"), h = Math.min(18 * this.dpr, t * .5);
+    const nom = this.noms?.[(s.z || 0) + (monte ? 1 : -1)], texte = (monte ? "▲ " : "▼ ") + (nom || "étage"), h = Math.min(13 * this.dpr, t * .42);
     if (h < 9 * this.dpr) return;
     g.font = `700 ${h}px "Segoe UI",system-ui,"Noto Sans",sans-serif`; g.textBaseline = "middle"; g.textAlign = "center";
     const l = g.measureText(texte).width + h, bas = this.mur(s.x, s.y + 1) || !this.s(s.x, s.y + 1), y = bas ? Y + t * 1.5 : Y - t * .5;
@@ -400,7 +405,24 @@ class Rendu {
         });
         break;
       }
-      case "tuyeres_froides": case "tuyeres_liquides": case "tuyeres_electriques": oriente(() => { rond(g, -t * .6, -t * .3, t * .62, t * .6, t * .08, metal[2]); for (const i of [-.2, .2]) { g.fillStyle = metal[0]; g.beginPath(); g.moveTo(0, t * (i - .06)); g.lineTo(t * .26, t * (i - .15)); g.lineTo(t * .26, t * (i + .15)); g.lineTo(0, t * (i + .06)); g.fill(); carre(g, t * .22, t * (i - .13), t * .06, t * .26, EQUIPEMENTS[type][0]); } }); break;
+      case "tuyeres_froides": case "tuyeres_liquides": case "tuyeres_electriques": oriente(() => {
+        // Métal du bâti et liseré de la technologie. Pas de flamme sans observation.
+        g.scale(t,t);
+        rond(g,-.60,-.34,.66,.68,.07,"#121c27");
+        rond(g,-.56,-.30,.57,.60,.05,metal[2]);
+        for (const i of [-.18,.18]) {
+          const acier = g.createLinearGradient(0,i-.15,0,i+.15);
+          [metal[2],metal[1],metal[0],metal[2]].forEach((c,n) => acier.addColorStop(n/3,c));
+          rond(g,-.43,i-.12,.53,.24,.04,acier);
+          for (let k=0;k<4;k++) carre(g,-.34+k*.08,i-.12,.03,.24,"#131c2980");
+          g.fillStyle = acier;
+          g.beginPath();
+          g.moveTo(.04,i-.09); g.lineTo(.36,i-.16);
+          g.lineTo(.36,i+.16); g.lineTo(.04,i+.09); g.fill();
+          carre(g,.28,i-.14,.035,.28,EQUIPEMENTS[type][0]);
+          carre(g,.35,i-.14,.045,.28,"#192333");
+        }
+      }); break;
       case "reservoir_liquide": case "reservoir_hydrogene": case "reservoir_gaz": case "soute_charges": { const c = EQUIPEMENTS[type][0]; disque(g, a + t * .04, b + t * .12, t * .46, O); disque(g, a, b, t * .45, metal[2]); disque(g, a, b, t * .35, c); carre(g, a - t * .35, b - t * .05, t * .7, t * .1, metal[2]); disque(g, a - t * .1, b - t * .17, t * .08, "#ffffffb0"); break; }
       case "voile_solaire": case "voile_laser": case "voile_magnetique": case "voile_fragments": case "magnetovoile": case "miroir_photons": case "miroir_annihilation": oriente(() => { carre(g, -t * .62, -t * .05, t * .7, t * .1, "#6d6875"); g.fillStyle = VOILES[type]; g.beginPath(); g.moveTo(t * .02, -t * .48); g.quadraticCurveTo(t * .5, 0, t * .02, t * .48); g.lineTo(-t * .08, t * .48); g.quadraticCurveTo(t * .28, 0, -t * .08, -t * .48); g.fill(); g.strokeStyle = "#ffffff70"; g.lineWidth = t * .025; for (const i of [-.44, .44]) { g.beginPath(); g.moveTo(-t * .4, 0); g.lineTo(0, t * i); g.stroke(); } }); break;
       case "arme": oriente(() => { rond(g, -t * .6, -t * .42, t * .62, t * .84, t * .1, metal[2]); for (const i of [-.17, .07]) rond(g, 0, t * i, t * .62, t * .1, t * .03, "#33292f"); disque(g, 0, 0, t * .3, metal[0]); disque(g, 0, 0, t * .14, "#ffd05c"); }); break;
@@ -408,10 +430,15 @@ class Rendu {
       case "antimissile": oriente(() => { rond(g, -t * .6, -t * .4, t * .7, t * .8, t * .1, metal[2]); disque(g, 0, 0, t * .34, metal[0]); for (const i of [-.18, .06]) carre(g, 0, t * i, t * .48, t * .12, "#33292f"); disque(g, 0, 0, t * .1, "#ff7d5c"); }); break;
       case "lance_leurres": oriente(() => { rond(g, -t * .6, -t * .3, t * .8, t * .6, t * .08, metal[2]); for (const i of [-.15, .15]) for (const j of [-.1, .1]) { disque(g, t * j, t * i, t * .09, "#33292f"); disque(g, t * j, t * i, t * .05, "#ffd05c"); } }); break;
       case "lance_missiles": oriente(() => {
-        rond(g, -t*.55, -t*.44, t*.98, t*.88, t*.08, metal[2]);
+        g.scale(t,t);
+        rond(g,-.58,-.48,1.04,.96,.11,"#141d2a");
+        rond(g,-.54,-.44,.96,.88,.09,metal[2]);
+        for (const cote of [-.44,.38]) carre(g,-.44,cote,.72,.06,metal[1]);
         for (const [i,j] of [[-.22,-.2],[-.22,.2],[.16,0]]) {
-          disque(g, t*i, t*j, t*.18, metal[1]);
-          disque(g, t*i, t*j, t*.13, "#17212a");
+          disque(g,i,j,.206,"#101a23");
+          disque(g,i,j,.176,metal[1]);
+          disque(g,i,j,.135,metal[2]);
+          disque(g,i,j,.107,"#09131d");
         }
       }); break;
       default: /* soute, et tout équipement à venir */ socle("#a27b47", .05); rond(g, X + t * .13, Y + t * .11, t * .74, t * .74, t * .03, "#c59b5f"); carre(g, X + t * .13, Y + t * .42, t * .74, t * .11, "#7d5c33");
@@ -441,13 +468,13 @@ class Rendu {
   }
   /* Le nom va sur une paroi de la pièce. textes : du plus long au plus court ; rien si aucun ne tient. */
   etiquette(p, textes, alerte) {
-    const {g, T} = this, [a, b, c, d] = p.boite, taille = Math.min(16 * this.dpr, Math.max(T * .48, 11 * this.dpr)), tuiles = this.style === "tuiles";
+    const {g, T} = this, [a, b, c, d] = p.boite, taille = Math.min(14 * this.dpr, Math.max(T * .38, 11 * this.dpr)), tuiles = this.style === "tuiles";
     g.font = `600 ${taille}px ${tuiles ? '"DejaVu Sans Mono",Menlo,Consolas,monospace' : '"Segoe UI",system-ui,"Noto Sans",sans-serif'}`; g.textBaseline = "middle"; g.textAlign = "left";
     const nom = textes.find(n => g.measureText(n).width + taille <= (c - a + 1) * T); if (!nom) return;
     // Du côté qui cache le moins de portes ; à égalité, vers l'extérieur du vaisseau
     const portes = y => { let n = 0; for (let x = a; x < a + (g.measureText(nom).width + taille) / T; x++) n += /porte|sas/.test(this.s(x, y)?.type); return n; };
     const haut = portes(b - 1) - portes(d) || ((b + d) < this.bornes[1] + this.bornes[3] ? -1 : 1), y = this.py(haut < 0 ? b - .6 : d + .6), x = this.px(a);
-    rond(g, x, y - taille * .72, g.measureText(nom).width + taille * .9, taille * 1.44, tuiles ? 0 : taille * .3, tuiles ? "#000" : "#0d1d23ef"); g.fillStyle = alerte ? "#ff8a68" : "#f1ece2"; g.fillText(nom, x + taille * .45, y);
+    rond(g, x, y - taille * .72, g.measureText(nom).width + taille * .9, taille * 1.44, tuiles ? 0 : taille * .3, tuiles ? "#000" : "#091522ee"); g.fillStyle = alerte ? "#ff8a68" : "#f1ece2"; g.fillText(nom, x + taille * .45, y);
   }
   signe(c, x, y, couleur, gras) { glyphe(this.g, c, this.px(x + .5), this.py(y + .54), this.T, couleur, gras); }
   /* Les six premières personnes ont leur allure ; les suivantes la tirent de leur numéro */

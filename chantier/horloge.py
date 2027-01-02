@@ -80,13 +80,15 @@ def prochaine_salve(c):
     return max(1, ceil((min(arrivees) - t) * JOUR - 1e-6)) if arrivees else None
 
 
-def avancer(c, secondes, physique, minutes, limite, interrompre=lambda: False, *, echeances=lambda: ()):
+def avancer(c, secondes, physique, minutes, limite, interrompre=lambda: False, *,
+            echeances=lambda: (), pas_fin=lambda: False):
 
     """Ordonne les calculs, sans connaître le voyage, les armes ni l'affichage.
 
     physique(dt): fait vivre les systèmes continus pendant dt secondes.
     minutes(n): traite les échéances discrètes et avance le calendrier de n minutes.
     limite(): durée de calcul souhaitée en minutes (peut varier à chaque pas).
+    pas_fin(): demande un calcul à la seconde tant que le couplage le nécessite.
     Un appel partiel fait réellement avancer la physique. Un pas interrompu ne
     reporte jamais la durée non jouée. Aucun appel de lecture ne touche la date.
     """
@@ -106,6 +108,8 @@ def avancer(c, secondes, physique, minutes, limite, interrompre=lambda: False, *
         pas = max(1, int(limite()))
         borne = MINUTE - s if s else MINUTE * min(pas - q["minute"] % pas, (JOUR // MINUTE) - q["minute"])
         h = min(reste, borne, prochaine_salve(c) or reste)
+        if h > 1 and pas_fin():
+            h = 1
         if s + h >= MINUTE and (s + h) % MINUTE:
             h -= (s + h) % MINUTE
         from . import registre_spatial as RS

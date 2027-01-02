@@ -2,8 +2,10 @@
 import unittest
 from copy import deepcopy
 from types import SimpleNamespace
+from unittest.mock import patch
 from chantier import sommeil as SOM, hygiene as HY, sante as SA
 from chantier import bord3d as B3, detours as DT, quarts as Q
+from chantier import eau as EAU
 from chantier.carriere import Carriere
 
 def bord():
@@ -14,6 +16,24 @@ def bord():
     return c
 
 class Sommeil(unittest.TestCase):
+    def test_le_minuit_sans_contrat_ne_sert_pas_une_escale_en_vol(self):
+        from chantier import horloge as H, objets_bord as OB
+
+        c = Carriere("minuit-sanitaire")
+        Q.activer(c)
+        B3.placer_solaire(c)["vol_solaire"] = True
+        c.vie["quarts"]["minute"] = 1439
+        for nom in c.vie["quarts"]["gens"]:
+            SA.corps(c, nom)["minute"] = 1439
+        EAU.etat(c, True)["propre"] = 1.
+        OB.consommer(c, "rations", OB.nombre(c, "rations"))
+        avant, quai = H.instant(c), c.quai
+        Q.avancer_secondes(c, 120, pas=60, physique=lambda _: None, attendre_decision=False)
+        self.assertEqual(H.instant(c), avant + 120)
+        self.assertEqual(c.quai, quai)
+        self.assertLess(EAU.etat(c)["propre"], EAU.capacite(c))
+        self.assertEqual(OB.nombre(c, "rations"), 0)
+
     def test_restriction_chronique_dose_reponse(self):
         def nuits(h):
             p = {}
@@ -38,6 +58,28 @@ class Sommeil(unittest.TestCase):
         p = {}
         SOM.rattraper(p, 0, 1440*14, heures=6)
         self.assertGreater(p["sommeil"]["dette"], 10)
+
+    def test_rattrapage_du_corps_suit_le_quai_et_non_le_contrat(self):
+        c = Carriere("rattrapage-corps")
+        Q.activer(c)
+        B3.placer_solaire(c)
+        nom = c.capitaine["nom"]
+        base = c.exporter()
+        for amarre in (False, True):
+            resultats = []
+            for contrat in (None, {"contenu": {}, "jours": 0}):
+                reprise = Carriere.importer(base)
+                reprise.mission = contrat
+                if not amarre:
+                    reprise.vie["solaire"]["vol_solaire"] = True
+                patient = SA.corps(reprise, nom)
+                patient["profil_sommeil"]["besoin_heures"] = 8
+                SOM.avancer(patient, patient["minute"], 0, False)["dette"] = 16
+                with patch.object(SOM, "rattraper", wraps=SOM.rattraper) as rattraper:
+                    SA.avancer_jusqua_bord(reprise, patient["minute"] + 60)
+                appel = next(a for a in rattraper.call_args_list if a.args[0] is patient)
+                resultats.append(appel.kwargs["heures"])
+            self.assertEqual(resultats, [10., 10.] if amarre else [8., 8.])
 
     def test_recuperation_suit_amarrage_apres_reprise(self):
         carriere = Carriere("sommeil-quarts")
@@ -67,6 +109,25 @@ class Sommeil(unittest.TestCase):
                     self.assertEqual(minutes, attendu)
 
 class Contamination(unittest.TestCase):
+    def test_quai_physique_pour_le_retour_descale_et_les_cuves(self):
+        c = Carriere("escale-sanitaire")
+        Q.activer(c)
+        c.quai = 1
+        reserve = EAU.etat(c, True)
+        reserve.update(propre=0., usee=3.)
+        base = c.exporter()
+        for amarre in (False, True):
+            for contrat in (None, {"contenu": {}, "jours": 0}):
+                with self.subTest(amarre=amarre, contrat=bool(contrat)):
+                    reprise = Carriere.importer(base)
+                    reprise.mission = contrat
+                    if not amarre:
+                        reprise.vie["solaire"]["vol_solaire"] = True
+                    HY.retour_escale(reprise)
+                    self.assertEqual("derniere_importation" in reprise.vie.get("hygiene", {}), amarre)
+                    self.assertEqual(EAU.a_quai(reprise), amarre)
+                    self.assertEqual(EAU.etat(reprise)["propre"], EAU.capacite(reprise) if amarre else 0.)
+
     def test_pas_et_ordre_identiques(self):
         a,b,d = bord(),bord(),bord()
         acts = {"A":{"case": (0,0)}, "B":{"case": (0,0), "lavage":True}}

@@ -106,28 +106,32 @@ class Voyage(unittest.TestCase):
         self.assertIsNone(CV.cargaison(c))
         self.assertIsNone(W.titre(c.societe, o, G))
 
-    def test_ceder_a_l_ennemi_l_arme(self):
+    def test_accepter_a_distance_ne_cede_pas_les_caisses(self):
         c = partie()
         with calme():
             m = mission(c, attaque=True)
             partir(c, m)
             choisir(c, cle="seul")
-            choisir(c, prendre=True)
-        self.assertEqual(W.titre(c.societe, m["attaquant"], G)["voie"], "vol")
+            textes = choisir(c, prendre=True)
+        self.assertNotIn("rendent les sangles", str(textes))
+        self.assertEqual(CV.reste(c), 4)
+        self.assertFalse(W.titre(c.societe, m["attaquant"], G))
+        choisir(c, remise="compter")
         self.assertIsNone(c.mission)
         self.assertIsNone(CV.cargaison(c))
 
-    def test_un_combat_perdu_vide_la_soute(self):
+    def test_un_combat_perdu_ne_livre_pas_la_soute(self):
         c = partie()
         with calme():
             m = mission(c, attaque=True)
             partir(c, m)
             choisir(c, cle="seul")
-            CV.appliquer(c, {"convoi": {"defendre": True}, "manque": 0})
-            self.assertEqual(CV.reste(c), 4)
-            CV.appliquer(c, {"convoi": {"defendre": True}, "manque": 1})
-        self.assertEqual(CV.reste(c), 0)
-        self.assertTrue(W.titre(c.societe, m["attaquant"], G))
+            for perte in (0, 0.8, 1):
+                CV.appliquer(c, {"convoi": {"defendre": True}, "manque": perte})
+                c = Carriere.importer(json.loads(json.dumps(c.exporter())))
+                self.assertEqual(CV.reste(c), 4)
+                self.assertFalse(W.titre(c.societe, m["attaquant"], G))
+                self.assertNotIn("remise_proposee", CV.cargaison(c))
 
     def test_notre_camp_en_demande_une(self):
         c = partie()

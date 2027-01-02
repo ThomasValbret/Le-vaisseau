@@ -105,7 +105,10 @@ SANTE = {
 }
 # Des gens haut placés. poids : ce qu'il en coûte de renvoyer leur protégé, et ce qu'ils ajoutent au dossier.
 CONTACTS = (("un amiral de l'ONU", 3), ("un ministre", 3), ("une famille d'armateurs", 2), ("un syndicat des équipages", 2), ("un juge", 2), ("un journaliste", 1), ("un professeur de l'Académie", 1))
-SUJETS = {"constitution": "corps", "traits": "caractère", "idee": "politique", "religion": "religion", "sante": "santé", "contact": "relations", "attirance": "vie privée", "talent": "talent caché"}
+SUJETS = {"constitution": "corps", "traits": "caractère", "idee": "politique", "religion": "religion", "sante": "santé", "contact": "relations", "attirance": "vie privée", "talent": "talent caché", "dispositions": "tempérament déclaré", "valeurs": "convictions déclarées"}
+
+SUJETS["parcours"] = "souvenir confié"
+CONFIDENCES = {"dispositions", "valeurs", "parcours"}
 
 FORMATION_G = {"chasse": ("Pilote de chasse", 2.0), "spatial": ("Vol spatial", 3.0)}
 JOURS_ENTRAINEMENT = {"spatial": 60, "constitution": 45}   # une compétence : 30 jours
@@ -210,7 +213,8 @@ def ardeur(fiche):
 def entente(c, a, b):
     """Ce que les caractères et la foi ajoutent à l'entente de deux personnes, sur cent."""
     x, y = de(c, a), de(c, b)
-    commun = FOI * (x["religion"] == y["religion"] != "aucune") + 5 * (x["idee"] == y["idee"])
+    from . import personnalites as PN
+    commun = FOI * (x["religion"] == y["religion"] != "aucune") + PN.affinite(x, y)
     return somme(x, "entente") // 2 + somme(y, "entente") // 2 + commun + (x["charisme"] + y["charisme"] - 120) // 10
 
 
@@ -255,6 +259,12 @@ def appreciation(fiche):
 
 
 def _phrase(f, sujet):
+    if sujet == "parcours":
+        from . import personnalites as PN
+        return PN.confidence(f)
+    if sujet in ("dispositions", "valeurs"):
+        from . import personnalites as PN
+        return PN.propos(f, sujet)
     if sujet == "traits":
         reste = [t for t in f["traits"] if t not in [d.get("cle") for d in f["decouvert"]]]
         return (reste[0], f"{TRAITS[reste[0]]['nom'].capitalize()} : {TRAITS[reste[0]]['texte']}.") if reste else None
@@ -277,20 +287,35 @@ def _phrase(f, sujet):
 
 def reste_a_decouvrir(fiche):
     sus = {d["sujet"] for d in fiche["decouvert"]}
-    return [s for s in SUJETS if s not in sus or s == "traits" and _phrase(fiche, s)]
+    repetables = {"traits"} | CONFIDENCES
+    return [s for s in SUJETS if (_phrase(fiche, s) if s in repetables else s not in sus)]
 
 
 def decouvertes(c, fiche, destinataire=None):
     """Découvertes institutionnelles et confidences reçues par ce capitaine.
 
-    Les entrées institutionnelles héritées restent lisibles. Un ancien
-    renseignement médical sans destinataire ne gagne pas de destinataire.
+    Une adresse personnelle reste privée même si son libellé a disparu.
+    Seules les entrées institutionnelles héritées se lisent sans adresse.
     """
     from . import identifiants as IDS
     identifiant = IDS.personne(c, destinataire)
-    return [d for d in fiche["decouvert"]
-            if ("destinataire" not in d and d["sujet"] != "sante")
-            or (identifiant is not None and d.get("destinataire_id") == identifiant)]
+
+    def accessible(d):
+        if "destinataire_id" in d or "destinataire" in d:
+            return identifiant is not None and d.get("destinataire_id") == identifiant
+        if d.get("origine") in ("observation_officier", "rapport_officier"):
+            return False
+        sujet = d["sujet"]
+        if sujet == "sante" or sujet in CONFIDENCES:
+            return False
+        # La constitution et la réparation de fortune (interventions._sauver)
+        # sont publiques même si l'ancienne fiche dit « vous ». Pour les autres
+        # sujets, ne garder que le constat attribué du second hors quarts.
+        if sujet == "constitution" or (sujet == "talent" and d.get("cle") == "genie"):
+            return True
+        return bool(d.get("par")) and d["par"] != "vous"
+
+    return [d for d in fiche["decouvert"] if accessible(d)]
 
 
 def _fiche_connue(c, fiche, destinataire=None):
@@ -304,6 +329,13 @@ def decouvrir(c, nom, sujet, par="vous", *, observation_officier=False):
         return None
     if observation_officier and sujet == "constitution":
         return None
+    # Une conviction intime n'est pas déduite d'un titre, d'une apparence
+    # ou de l'origine. Seule une confidence effective peut la faire connaître.
+    if sujet in CONFIDENCES:
+        from . import biographies as BIO, commandement as COM
+        if (par != "vous" or observation_officier or not COM.titulaire_peut_agir(c)
+                or not BIO.disponible(c, nom, parole=True)):
+            return None
     prive = par == "vous" and sujet != "constitution"
     connu = (_fiche_connue(c, f, par) if observation_officier
              else _fiche_connue(c, f) if prive else f)
@@ -330,7 +362,11 @@ def decouvrir(c, nom, sujet, par="vous", *, observation_officier=False):
         elif prive:
             from . import temoignages as TEM
             d.update(destinataire=c.capitaine["nom"], destinataire_id=IDS.personne(c))
-            TEM.recevoir_document_prive(c, "confidences", nom, "entretien",
+            reference = nom
+            if sujet == "parcours":
+                d["par"] = nom
+                reference = f"parcours:{IDS.personne(c, nom)}:{cle}"
+            TEM.recevoir_document_prive(c, "confidences", reference, "entretien",
                                        texte, nom, "entretien individuel")
     f["decouvert"].append(d)
     return texte
@@ -367,7 +403,10 @@ def transmettre_decouvertes(c, officier):
 
 def convoquer(c, nom):
     """Parler seul à seul. Plus vous avez de charisme et de sa confiance, plus la personne se livre. Un félon ne se livre pas."""
+    from . import biographies, commandement
     nom = c._personne(nom)
+    if not commandement.titulaire_peut_agir(c) or not biographies.disponible(c, nom, parole=True):
+        raise Interdit("Cet entretien ne peut pas avoir lieu maintenant.")
     f = de(c, nom)
     if c.jour - f.get("convoque", -CONVOCATION) < CONVOCATION:
         return f"{nom} : « Nous venons d'en parler, il me semble. »"
@@ -382,7 +421,9 @@ def convoquer(c, nom):
     if dit := SE.confier(c, nom):
         return dit + rappel
     n = _t(c, nom, "convocation", c.jour)
-    chance = 25 + 40 * aptitude(c, "charisme", c.capitaine["nom"]) + f["confiance"] / 25 - 30 * ("felon" in f["traits"])
+    from . import personnalites as PN
+    chance = min(100, max(0, 25 + 40 * aptitude(c, "charisme", c.capitaine["nom"])
+                          + f["confiance"] / 25 - 30 * ("felon" in f["traits"]) + PN.ouverture(f)))
     sujets = reste_a_decouvrir(_fiche_connue(c, f))
     if not sujets:
         return f"{nom} n'a plus rien à vous apprendre. Vous parlez d'autre chose." + rappel
@@ -404,6 +445,14 @@ def en_formation(c):
     return [n for n, f in c.equipage.items() if f.get("entraine")]
 
 
+def formation_vol(fiche):
+    """Seule une attestation personnelle de service prouve le cursus suivi."""
+    acte = fiche.get("service", {}).get("formation_vol")
+    if (acte and fiche.get("personne_id") and acte.get("personne_id") == fiche["personne_id"]
+            and isinstance(acte.get("date"), int) and acte.get("type") in FORMATION_G):
+        return acte["type"]
+
+
 def entrainer(c, noms, quoi):
     """Inscrit des gens à un entraînement du bord. Il avance chaque jour, et prend du temps sur leur service."""
     if quoi not in entrainements():
@@ -411,7 +460,7 @@ def entrainer(c, noms, quoi):
     noms = [c._personne(n) for n in noms]
     if len(set(en_formation(c)) | set(noms)) > places_entrainement(c):
         raise Interdit(f"Pas plus de {places_entrainement(c)} personnes à l'entraînement en même temps.")
-    if quoi == "spatial" and any(de(c, n)["vol"] == "spatial" for n in noms):
+    if quoi == "spatial" and any(formation_vol(de(c, n)) == "spatial" for n in noms):
         raise Interdit("Cette personne a déjà la formation au vol spatial.")
     for n in noms:
         de(c, n)["entraine"] = {"quoi": quoi, "reste": JOURS_ENTRAINEMENT.get(quoi, 30)}
@@ -423,10 +472,13 @@ def cesser(c, nom):
 
 def journee(c):
     """Un jour d'entraînement pour ceux qui y sont inscrits."""
+    from . import biographies as BIO, horloge
     for n in en_formation(c):
         f = de(c, n)
         e = f["entraine"]
         if f.get("repos", 0) > c.jour:
+            continue
+        if e["quoi"] == "spatial" and not BIO.disponible(c, n):
             continue
         e["reste"] -= 1
         if e["reste"] > 0:
@@ -435,6 +487,8 @@ def journee(c):
         k = e["quoi"]
         if k == "spatial":
             f["vol"] = "spatial"
+            f.setdefault("service", {"depuis": 1, "missions": 0, "eclats": 0, "blessures": 0})["formation_vol"] = {
+                "personne_id": f["personne_id"], "date": horloge.instant_du_pas(c), "type": k}
         elif k == "constitution":
             f["constitution"] = min(95, f["constitution"] + 3)
         else:
@@ -483,7 +537,7 @@ def mois(c):
     if observe and c.equipage[observe]["confiance"] >= 300:
         # En quarts actifs, le second rapporte ses observations à un entretien.
         prive = "quarts" in c.vie
-        sujets_exclus = {"sante", "constitution"} if prive else {"sante"}
+        sujets_exclus = {"sante"} | CONFIDENCES | ({"constitution"} if prive else set())
         def a_decouvrir(n):
             fiche = de(c, n)
             sujets = reste_a_decouvrir(_fiche_connue(c, fiche, observe) if prive else fiche)

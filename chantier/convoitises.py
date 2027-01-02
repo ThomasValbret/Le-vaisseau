@@ -63,7 +63,7 @@ DEHORS = ("Un vaisseau s'aligne sur votre route, sans pavillon. Il connaît le n
     _c("Tenir la route, et défendre la soute", "Il tire pour percer, pas pour détruire. Il veut la soute entière, et c'est ce qui vous sauve.", eclat=True, combat="soute", choc=500, contact=4, convoi={"defendre": True}),
     _c("Annoncer à toutes les radios ce que vous portez, et qui le veut", "En une heure, onze ports regardent. Il s'éloigne. Votre client aurait préféré le silence.", poste="transmissions", jours=2, contact=-4),
     _c("Ouvrir le sas, et tout jeter vers le Soleil", "Les caisses tournent longtemps dans la lumière. Plus personne n'aura rien à demander.", contact=-10, convoi={"jeter": True}),
-    _c("Lui abandonner les caisses", "Ses gens sont polis. Ils comptent deux fois, et vous rendent les sangles.", contact=-15, confiance_tous=-25, convoi={"prendre": True})))
+    _c("Accepter de lui remettre les caisses", "Vous acceptez la demande. Reste à organiser le passage.", contact=-15, confiance_tous=-25, convoi={"prendre": True})))
 CAMP = ("{qui_maj}. « Ces caisses changeraient tout, chez nous. Il en manquerait une au registre, et personne ne poserait la question. » L'officier de liaison précise que cette conversation n'a pas lieu.", (
     _c("Leur en laisser une", "On décharge à l'heure où les caméras du quai redémarrent. On vous remercie d'un prénom, le vôtre.", confiance_tous=-15, convoi={"camp": "ceder"}),
     _c("Demander l'ordre par écrit", "L'écrit ne vient pas. L'officier non plus.", confiance_tous=10, convoi={"camp": "refuser"}),
@@ -306,10 +306,19 @@ def appliquer(c, effets):
         else:
             x["cle"] = c.postes.get(y["cle"])
         return [f"{x['cle']} porte la seconde clé."] if x["cle"] else []
-    if y.get("prendre") or y.get("defendre") and effets.get("manque", 0) >= 0.8:
-        n = _perdre(c, reste(c), m.get("attaquant"), comment="prise")
-        c.mission["manque"] = 1
-        return [f"{n} caisses changent de mains. On saura un jour lesquelles."] if n else []
+    if y.get("prendre"):
+        # L'accord peut précéder le passage. Un éventuel nouvel ordre doit
+        # viser cette cargaison et ce destinataire, même après une reprise.
+        from . import flotte, identifiants as IDS
+        o = _vivant(c, m.get("attaquant"))
+        if not o or o == x["proprio"] or not _attendue(c, m) or not reste(c):
+            return ["Aucune remise possible."]
+        if "remise_proposee" not in x:
+            x["remise_proposee"] = {
+                "reference": IDS.allouer(c.societe, "remise-", "numero_remise"),
+                "de": flotte.assurer_coque(c), "a": o,
+            }
+        return ["Les caisses restent à bord. Consultez la cargaison pour confirmer la remise à quai."]
     if y.get("jeter"):
         _perdre(c, reste(c), comment="jetee")
         c.mission["manque"] = 1
@@ -317,6 +326,40 @@ def appliquer(c, effets):
     if "camp" in y:
         return _repondre_au_camp(c, x, m.get("patron"), y["camp"])
     return _remettre(c, x, y["remise"]) if "remise" in y else []
+
+
+def remettre_caisses(c, reference):
+    """Exécuter une remise acceptée, au quai de l'organisme qui la demandait."""
+    from . import flotte, identifiants as IDS, prises as PR, temoignages as TEM
+
+    x = cargaison(c)
+    offre = (x or {}).get("remise_proposee")
+    if not offre or offre["reference"] != reference or not reste(c):
+        raise Interdit("Cette remise n'est plus disponible.")
+    bord = flotte.coque_bord(c)
+    if not bord or offre.get("de") != bord:
+        raise Interdit("Cette remise concerne un autre vaisseau.")
+    o = _vivant(c, offre["a"])
+    if not o or o == x["proprio"]:
+        raise Interdit("Aucun destinataire adverse disponible.")
+    lieu = org(c.societe, o).lieu
+    refus = PR.refus(c, lieu)
+    if refus:
+        raise Interdit(refus)
+    n = _perdre(c, reste(c), o, c.capitaine["nom"], comment="prise")
+    x["pertes"][-1]["operation"] = reference
+    del x["remise_proposee"]
+    depot = c.societe["orgs"][o].setdefault("caisses_recues", {})
+    depot[x["quoi"]] = depot.get(x["quoi"], 0) + n
+    TEM.verser_document(c, "convoi", reference, "remise", {
+        "source": bord, "destination": o, "lieu": lieu, "moyen": "sas",
+        "case": list(PR.sas(c)), "objet": x["quoi"], "quantite": n,
+    }, destinataire=IDS.personne(c))
+    if c.mission and _attendue(c, c.mission["contenu"]):
+        c.mission["manque"] = 1
+    texte = f"Remise à quai de {n} caisse{'s' if n > 1 else ''} à {org(c.societe, o).nom}."
+    c.noter(texte)
+    return texte
 
 
 def _repondre_au_camp(c, x, o, reponse):
@@ -543,6 +586,10 @@ def ecran(c):
     armes = x["type"] == "armes"
     lignes.append(f"{'Seconde clé' if armes else 'Clé de la soute'} : {x['cle']}." if x["cle"] in c.equipage else "Les deux clés sont à votre cou." if armes else "La clé de la soute est à votre cou.")
     lignes += [f"  Jour {p['jour']} : {p['nombre']} de moins." for p in x["pertes"] if p["su"]]
+    offre = x.get("remise_proposee")
+    if offre and _vivant(c, offre["a"]):
+        # La demande radio ne révèle ni le commanditaire ni sa position.
+        lignes.append(f"Pour confirmer la remise au quai du demandeur, tapez cargaison remettre {offre['reference']}.")
     return "\n".join([*lignes, "Le registre dit ce que l'on a écrit. Pour en être sûr : cargaison compter."])
 
 
@@ -551,6 +598,8 @@ def commande(c, cmd, args):
         return None
     if not cargaison(c):
         raise Interdit("On ne vous a rien confié de tel.")
+    if len(args) == 2 and args[0].lower() == "remettre":
+        return remettre_caisses(c, args[1])
     if args and args[0].lower() != "compter":
         raise Interdit("Exemples : cargaison, cargaison compter.")
     return compter(c) if args else ecran(c)

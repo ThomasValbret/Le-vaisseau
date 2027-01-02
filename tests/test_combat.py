@@ -83,8 +83,10 @@ class Deroulement(unittest.TestCase):
         c.appeler()
         self.assertEqual(c.fin, "treve")
         c = combat()
+        pieces = c.p.pieces
+        self.assertGreater(pieces, 0)
         c.rendre()
-        self.assertEqual((c.fin, c.p.pieces), ("reddition", 0))
+        self.assertEqual((c.fin, c.p.pieces), ("reddition", pieces))
 
 
 def tenir(c, tours=12, **ordres):

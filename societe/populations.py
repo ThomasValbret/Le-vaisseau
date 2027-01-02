@@ -64,6 +64,13 @@ def _causes(s, m, l, y=None):
         "inegalites": 48 - 0.2 * v["partage"] + _douce(m, "inegalites", 14),
     }
     ecoles = 5 * (("atelier_ecole" in y["equipements"]) + ("metiers" in y["equipements"])) if y else 6
+    if y and "convention_ecole" in y:
+        from . import apprentissage
+        acte = H.fait(m, y["convention_ecole"])
+        if acte["type"] == "apprentissage" and apprentissage.ouverte(s, y, acte):
+            # L'enseignement pratique améliore la formation collective au rythme
+            # démographique habituel, selon l'état des établis encore en service.
+            ecoles += 5 * y["equipements"]["metiers"] / 100
     x["education"] = 36 + ecoles + 2 * min(3, ici.get("laboratoire", 0)) + 0.15 * (p["aisance"] - 50) + 0.1 * (p["information"] - 50) + 0.05 * v["verite"] + 0.04 * v["temps"] + s.get("recherche", {}).get("acquis", 0)
     x["technique"] += 0.2 * (p["education"] - 50)
     commun = 9 if y and y.get("communaute") else 0  # on a choisi ses voisins

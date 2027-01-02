@@ -7,6 +7,7 @@ que tout vaisseau bâti à la main.
 
 from math import ceil
 
+from objets import configurations as CF
 from societe import catalogue as O
 from technologies.catalogue import TECHNOS
 
@@ -210,8 +211,17 @@ def batir(m, nom):
     n["reservoir"] = 1
     if m.get("debattement", 1) == 0:
         n["tuyeres_liquides"] = 4  # sans tuyère orientable, il faut des rétrofusées pour se retourner
+    # La série doit être réalisable sans découverte en cours de partie.
+    montage = CF.moins_chere(m.get("regimes", ()), {k for k, t in TECHNOS.items() if not t.palier})
+    if montage is None:
+        raise ValueError(f"Aucun montage de série compatible avec les régimes de {nom}.")
     for _ in range(300):
         v = (_tour if m.get("forme", "tour") == "tour" else _dessiner)(n, parois, **({"bras": m.get("bras", 0)} if m.get("forme", "tour") == "tour" else {}))
+        if montage != "fixe":
+            for _, t in v.tuiles():
+                tuile = C.TUILES[t["type"]]
+                if tuile["couche"] == "equipement" and tuile["lieu"] == "interieur":
+                    t["config"] = montage
         b = v.bilan(personnes=bord)
         if b["energie_utilisee"] > 0.95 * b["energie_produite"]:
             n["reacteur"] += 1
@@ -234,7 +244,8 @@ def cout(v):
     total = 0
     for _, t in v.tuiles():
         tonnes, comp = recette(t["type"], t["materiau"])
-        total += (tonnes * C.MATERIAUX[t["materiau"]]["prix"] + comp * C.PRIX_COMPOSANT) * t["etat"] / 1000
+        valeur = tonnes * C.MATERIAUX[t["materiau"]]["prix"] + comp * C.PRIX_COMPOSANT
+        total += valeur * CF.CONFIGURATIONS[t.get("config", "fixe")].prix * t["etat"] / 1000
     return total
 
 

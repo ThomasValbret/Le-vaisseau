@@ -9,7 +9,7 @@ from . import identifiants as IDS
 
 CLE = "historique_temoignages"
 DOCUMENTS_PRIVES = ("depeches", "confidences", "inspections", "occasions", "avis_second",
-                    "relations_rapportees", "vivres", "radio")
+                    "relations_rapportees", "vivres", "radio", "courrier")
 
 
 def _ecrire(c):
@@ -48,6 +48,9 @@ def observer(c, observateur, sujet, aspect, *, libelle, signal, perception,
                                   "libelle": libelle, "signal": signal, "perception": perception,
                                   "interpretation": interpretation, "certitude": certitude,
                                   "fondement": fondement, "perime_a": perime_a}))
+    if aspect == "geste_familial":
+        from . import biographies
+        biographies.geste_familial(c, observations[-1], len(observations))
     return len(observations)
 
 
@@ -177,10 +180,8 @@ def reprendre_destinataire(c):
     for doc in interne.get("documents", ()):
         if doc.get("destinataire") == "personne:" + nom:
             doc["destinataire"] = adresse_personnelle(c)
-    for fiche in c.equipage.values():
-        for entree in fiche.get("decouvert", ()):
-            if entree.get("destinataire") == nom:
-                entree.setdefault("destinataire_id", IDS.personne(c))
+    # Une découverte sans identité de destinataire reste dans la fiche
+    # d'origine. Le nom du capitaine sauvegardé ne prouve pas l'entretien.
     anciens_medicaux = c.vie.get("rapports_medicaux_commandement", {})
     cle_medicale = f"{nom}|{c.capitaine.get('naissance', '')}"
     medical = anciens_medicaux.get(cle_medicale)
@@ -524,7 +525,7 @@ CATEGORIES = {
     "inspections": "Mes inspections", "occasions": "Propositions traitées",
     "avis_second": "Avis du second", "relations_rapportees": "Relations signalées",
     "vivres": "Recomptages de vivres",
-    "radio": "Réponses radio",
+    "radio": "Réponses radio", "courrier": "Courrier des proches",
 }
 PAR_PAGE = 12
 
