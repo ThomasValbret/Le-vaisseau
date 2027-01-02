@@ -12,6 +12,126 @@ from objets.drones import IA_SEULE
 from objets import effort as E, tenue as T
 
 
+def hangars(c):
+    """Les équipements conservés à bord. La capacité se vérifie au geste."""
+    return [m for m in c.bord3d.machines.values() if m.objet.etat >= 300
+            and CAP.porte(m.fiche, "drones", m.objet.type, ("hangar",))]
+
+
+def _attribuer(c, brut, pris):
+    # Une ancienne sauvegarde peut ne pas avoir conservé la séquence.
+    n = int(c.vie.get("drone_seq") or 0) + 1
+    while f"dr-{n}" in pris:
+        n += 1
+    c.vie["drone_seq"] = n
+    brut["id"] = f"dr-{n}"
+
+
+def preparer(c):
+    """Raccorder les plans historiques au registre sans refaire un appareil connu."""
+    atelier = c.vie["quarts"].setdefault("atelier", {"plans": {}, "drones": []})
+    plans = atelier.get("drones", [])
+    registre = c.vie.setdefault("drones", {})
+    pris = set(registre) | {str(p["id"]) for p in plans if p.get("id")}
+    logements = hangars(c) if plans else []
+    for i, brut in enumerate(plans):
+        if not brut.get("id"):
+            _attribuer(c, brut, pris)
+        uid = str(brut["id"])
+        if uid in registre:
+            fiche = registre[uid]
+            if fiche.get("statut") == "bord":
+                # JSON a séparé les deux références. Le registre fait foi.
+                plan = fiche.get("plan") or brut
+                plan["id"] = uid
+                fiche["plan"] = plans[i] = plan
+            continue
+        plan = Plan.importer(brut)
+        try:
+            reserve = float(plan.drone().reserve)
+        except (ValueError, AttributeError):
+            reserve = 0.0
+        hangar = logements[i % len(logements)].uid if logements else None
+        registre[uid] = dict(id=uid, plan=brut, hangar=hangar, statut="bord",
+                             reserve=reserve, coups={}, travail=0.0,
+                             position=None, vitesse=None, mission=None)
+
+
+def a_bord(d, generation):
+    return (d.get("statut") == "bord" and not d.get("vol_autonome")
+            and d.get("coque_vol", generation) == generation)
+
+
+def au_port(c, uid=None, n=None):
+    """Résoudre une seule fiche sans modifier ni la commande ni les inventaires."""
+    from . import commandement as COM, detours as DT
+    from .vaisseau import Interdit
+
+    if not COM.titulaire_peut_agir(c):
+        raise Interdit("Le commandement est indisponible.")
+    if DT.port_amarrage(c) is None:
+        raise Interdit("Le vaisseau doit être amarré à un port.")
+    plans = c.vie["quarts"].get("atelier", {}).get("drones", [])
+    if n is not None:
+        if type(n) is not int or not 0 <= n < len(plans):
+            raise Interdit("Ce drone n'est pas au hangar.")
+        if uid is None:
+            uid = plans[n].get("id")
+    if not isinstance(uid, str) or not uid:
+        raise Interdit("Il faut désigner un appareil.")
+    indices = [i for i, p in enumerate(plans) if p.get("id") == uid]
+    if len(indices) != 1 or (n is not None and n != indices[0]):
+        raise Interdit("L'appareil ne correspond plus à la place indiquée.")
+    d = c.vie.get("drones", {}).get(uid)
+    if not d or d.get("id") != uid or not a_bord(d, c.vie.get("generation_coque", 0)):
+        raise Interdit("Ce drone n'est pas disponible à bord.")
+    # Une fiche antérieure à l'affectation des hangars peut être sans adresse.
+    # Jamais de transfert d'un hangar supprimé vers un autre.
+    hangar = d.get("hangar")
+    if hangar is None and "coque_vol" not in d:
+        possibles = hangars(c)
+        if len(possibles) == 1:
+            hangar = possibles[0].uid
+    if not _hangar(c, {"hangar": hangar}):
+        raise Interdit("Le hangar de ce drone est indisponible.")
+    try:
+        plan = Plan.importer(d["plan"])
+    except (KeyError, TypeError, AttributeError, ValueError) as e:
+        raise Interdit("Plan de l'appareil illisible.") from e
+    return d, indices[0], plan, hangar
+
+
+def remettre_en_etat(c, d, indice, plan, hangar, *, ravitailler=False):
+    """Un plan réalisé, deux prestations. Préparer l'effet avant tout débit."""
+    from . import objets_bord as OB
+    from .vaisseau import Interdit
+
+    abime = any(p["etat"] != 1000 for p in plan.pieces)
+    for piece in plan.pieces:
+        piece["etat"] = 1000
+    brut = plan.exporter()
+    brut["id"] = d["id"]
+    if ravitailler:
+        reserve = float(plan.drone().reserve)
+        coups = sum(int(n) for n in d.get("coups", {}).values())
+        if not abime and not coups and d["reserve"] >= reserve:
+            raise Interdit("Cet appareil est déjà en état et ravitaillé.")
+        besoin = 1 + coups
+        engages = c.vie["quarts"].get("prelevements3d", {}).get("composants", 0)
+        if OB.nombre(c, "composants") - engages < besoin:
+            raise Interdit("Il faut des composants pour entretenir ce drone.")
+        c.bord3d.prendre("composants", besoin)
+        d.update(coups={}, reserve=reserve, travail=0.0)
+    d.update(plan=brut, hangar=hangar)
+    c.vie["quarts"]["atelier"]["drones"][indice] = brut
+    return d
+
+
+def entretenir(c, uid):
+    """Entretien complet payé en composants, sur l'appareil récupéré."""
+    return remettre_en_etat(c, *au_port(c, uid), ravitailler=True)
+
+
 def memoriser(c, d, p, v, mission, cible=None):
     """Échantillon SI de l'appareil réellement animé par le lecteur actif."""
     d.update(position=list(p), vitesse=list(v), instant_vol=H.instant_du_pas(c),

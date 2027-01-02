@@ -6,6 +6,7 @@ toucher pièce par pièce. Il revient abîmé, et reste abîmé tant qu'on ne l'
 
 from math import hypot, sqrt
 
+from chantier import drones_monde as DM
 from chantier.liaisons import CONDUITES
 from objets import armes as A
 from objets import effort as E
@@ -43,6 +44,18 @@ def atelier(d):
     return {"plans": a.get("plans", {}), "drones": a.get("drones", [])}
 
 
+def _au_hangar(d):
+    """L'atelier fournit l'ordre des plans. Le registre connaît leur état."""
+    vie = d.get("vie") or {}
+    registre = vie.get("drones", {})
+    for i, brut in enumerate(atelier(d)["drones"]):
+        fiche = registre.get(brut.get("id"))
+        if fiche is None:  # sauvegarde antérieure au registre
+            yield i, brut
+        elif DM.a_bord(fiche, vie.get("generation_coque", 0)):
+            yield i, {**fiche["plan"], "id": fiche["id"]}
+
+
 def places(p):
     """Places de hangar, même pour un drone trop abîmé pour voler."""
     n = p.valeurs()["longueur"]
@@ -56,7 +69,7 @@ def places_du_bord(d):
 def embarques(d):
     """Les drones construits, en état de voler, qui tiennent dans les hangars."""
     r, reste = [], places_du_bord(d)
-    for x in atelier(d)["drones"]:
+    for _, x in _au_hangar(d):
         p = Plan.importer(x)
         if not p.problemes() and places(p) <= reste:
             r.append(p)
@@ -130,9 +143,9 @@ def _utile(o, sues):
 def table_a_dessin(plan, d, sues, titres, credits, propres=None):
     """Tout ce que l'écran de construction montre."""
     a, stock = atelier(d), []
-    for i, x in enumerate(a["drones"]):
+    for i, x in _au_hangar(d):
         p = Plan.importer(x)
-        stock.append({"n": i, "nom": p.nom, "etat": etat(p), "reparer": cout_reparation(p), "places": places(p)})
+        stock.append({"n": i, "id": x.get("id"), "nom": p.nom, "etat": etat(p), "reparer": cout_reparation(p), "places": places(p)})
     pal = pieces(sues, titres)
     r = {"places": places_du_bord(d), "drones": stock, "plans": sorted(a["plans"]), "modeles": [{"id": k, "nom": MODELES[k][0]} for k in montables(sues)],
          "chassis": [{"id": k, "nom": OBJETS[k].nom, "utile": _utile(OBJETS[k], sues), "usage": OBJETS[k].usage} for k in pal["chassis"]],

@@ -8,10 +8,10 @@ import json
 from pathlib import Path
 
 from chantier import bord3d as B3
-from chantier import capacites3d as CAP
 from chantier import contenu as C
 from chantier import cameras as CAM
 from chantier import dossiers as D
+from chantier import drones_monde as DM
 from chantier import infirmerie as INF
 from chantier import histoire as H
 from chantier import intendance as INT
@@ -607,34 +607,7 @@ class PartieHybride:
         self.sim.noter(f"Impact : case {case}, paroi {surface.normale}, état {surface.etat:.0f}/1000.")
 
     def _preparer_drones(self):
-        """Crée seulement les appareils encore inconnus. Un drone perdu ne renaît pas."""
-        connus = self.c.vie.setdefault("drones", {})
-        hangars = self.hangars()
-        vus = set()
-        atelier = self.c.vie.setdefault("quarts", {}).setdefault("atelier", {"plans": {}, "drones": []})
-        for i, brut in enumerate(list(atelier.get("drones") or [])):
-            if not brut.get("id"):
-                self.c.vie["drone_seq"] = int(self.c.vie.get("drone_seq") or 0) + 1
-                brut["id"] = f"dr-{self.c.vie['drone_seq']}"
-            uid = str(brut["id"])
-            vus.add(uid)
-            if uid in connus and connus[uid].get("statut") in ("perdu", "abandonné", "détruit"):
-                continue
-            if uid in connus:
-                connus[uid]["plan"] = connus[uid].get("plan") or brut
-                continue
-            plan = Plan.importer(brut)
-            try:
-                reserve = float(plan.drone().reserve)
-            except (ValueError, AttributeError):
-                reserve = 0.0
-            hangar = hangars[i % len(hangars)].uid if hangars else None
-            connus[uid] = {"id": uid, "plan": brut, "hangar": hangar, "statut": "bord", "reserve": reserve, "coups": {}, "travail": 0.0,
-                           "position": None, "vitesse": None, "mission": None}
-        for uid, d in connus.items():
-            if uid not in vus and d.get("statut") == "bord":
-                d["statut"] = "perdu"
-        self._drones_3d = connus
+        DM.preparer(self.c)
 
     @property
     def drones_3d(self):
@@ -644,7 +617,7 @@ class PartieHybride:
         actifs = {m.uid for m in self.hangars() if m.capable}
         ret = []
         for uid, d in self.drones_3d.items():
-            if d["statut"] != "bord" or d["hangar"] not in actifs or d["reserve"] <= 0:
+            if not DM.a_bord(d, self.c.vie.get("generation_coque", 0)) or d["hangar"] not in actifs or d["reserve"] <= 0:
                 continue
             p = Plan.importer(d["plan"])
             if not p.problemes():
@@ -656,7 +629,7 @@ class PartieHybride:
         return {"plans": {}, "drones": []} | self.c.vie["quarts"].get("atelier", {})
 
     def hangars(self):
-        return [m for m in self.sim.machines.values() if CAP.porte(m.fiche, "drones", m.objet.type, ("hangar",)) and m.objet.etat >= 300]
+        return DM.hangars(self.c)
 
     def vue_flotte(self):
         r = []
@@ -695,9 +668,7 @@ class PartieHybride:
         if plan.prix > self.c.credits:
             raise ValueError(f"Il faut {plan.prix} crédits.")
         self.c.credits -= plan.prix
-        self.c.vie["drone_seq"] = int(self.c.vie.get("drone_seq") or 0) + 1
         neuf = plan.exporter()
-        neuf["id"] = f"dr-{self.c.vie['drone_seq']}"
         neuf["nom"] = nom or plan.nom
         drones.append(neuf)
         q["atelier"] = {**atelier, "drones": drones}
@@ -718,25 +689,4 @@ class PartieHybride:
     def entretenir_drone(self, uid, nom=None):
         """Répare et recharge un appareil encore au registre. Un drone perdu ne revient pas."""
         self._exiger_commandement()
-        d = self.drones_3d.get(str(uid))
-        if d is None:
-            raise ValueError("Cet appareil n'est pas au registre.")
-        if d.get("statut") in ("perdu", "abandonné", "détruit"):
-            raise ValueError("Un drone perdu ne se répare pas.")
-        if d.get("statut") != "bord":
-            raise ValueError("Ce drone doit d'abord être récupéré à bord.")
-        if self.c.mission:
-            raise ValueError("L'entretien des drones se fait à quai.")
-        besoin = 1 + sum(int(n) for n in (d.get("coups") or {}).values())
-        if OB.nombre(self.c, "composants") < besoin:
-            raise ValueError("Il faut des composants pour réparer ce drone.")
-        OB.consommer(self.c, "composants", besoin)
-        plan = Plan.importer(d["plan"])
-        for piece in plan.pieces:
-            piece["etat"] = 1000
-        d["plan"] = plan.exporter()
-        d["coups"] = {}
-        d["reserve"] = float(plan.drone().reserve)
-        d["travail"] = 0.0
-        d["statut"] = "bord"
-        return d
+        return DM.entretenir(self.c, uid)

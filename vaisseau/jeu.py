@@ -30,6 +30,7 @@ from chantier import approches as AP
 from chantier import commandement as COM
 from chantier import contenu as C
 from chantier import detours as DT
+from chantier import drones_monde as DM
 from chantier import dossiers as D
 from chantier import passes as PAS
 from chantier import eau as EAU
@@ -126,6 +127,8 @@ class Jeu:
         if getattr(self.c, "bord3d", None) is None:
             B3.ouvrir(self.c)
         H.reprendre(self.c)
+        if self.c.vie["quarts"].get("atelier", {}).get("drones"):
+            DM.preparer(self.c)
         CAM.suivre(self.c)                        # l'appel de la prise de commandement : on sait où est chacun
         self.entrees, self.sorties = Queue(), Queue()
         self.fil = self.b = self.a = self.erreur = None
@@ -712,43 +715,36 @@ class Jeu:
                 self.plan = Plan.importer(a["plans"][d["nom"]])
             elif faire == "effacer":
                 q["atelier"] = {**a, "plans": {k: v for k, v in a["plans"].items() if k != d["nom"]}}
-            elif faire in ("construire", "reparer", "demonter"):
-                if c.mission:
+            elif faire == "construire":
+                if c.mission or DT.port_amarrage(c) is None:
                     raise Interdit("Seul l'atelier d'un port peut faire cela.")
-                drones = list(a["drones"])
-                if faire == "construire":
-                    if not self.plan:
-                        raise Interdit("Il n'y a pas de plan sur la table.")
-                    exemplaire = self.plan.fabriquer(c.bord, titres)
-                    pris = sum(escadrille.places(Plan.importer(x)) for x in drones)
-                    if pris + escadrille.places(self.plan) > escadrille.places_du_bord(export):
-                        raise Interdit("Il n'y a pas assez de place dans les hangars.")
-                    cout, neuf = exemplaire.prix, exemplaire.exporter()
-                else:
-                    n = d["n"]
-                    if isinstance(n, bool) or not isinstance(n, int) or not 0 <= n < len(drones):
-                        raise Interdit("Ce drone n'est pas au hangar.")
-                    brut = drones[n]
-                    p = Plan.importer(brut)
-                    if faire == "reparer":
-                        cout = escadrille.cout_reparation(p)
-                        for x in p.pieces:
-                            x["etat"] = 1000
-                        repare = p.exporter()
-                        if isinstance(brut, dict) and brut.get("id"):
-                            repare["id"] = brut["id"]
-                        drones[n] = repare
-                    else:
-                        cout = -p.prix * escadrille.etat(p) // 2000        # la moitié de ce qui vaut encore quelque chose
-                        del drones[n]
+                if not self.plan:
+                    raise Interdit("Il n'y a pas de plan sur la table.")
+                exemplaire = self.plan.fabriquer(c.bord, titres)
+                pris = sum(escadrille.places(Plan.importer(x)) for x in a["drones"])
+                if pris + escadrille.places(self.plan) > escadrille.places_du_bord(export):
+                    raise Interdit("Il n'y a pas assez de place dans les hangars.")
+                cout = exemplaire.prix
                 if cout > c.credits:
                     raise Interdit(f"Il faut {cout} crédits, vous en avez {c.credits}.")
-                if faire == "construire":
-                    c.vie["drone_seq"] = int(c.vie.get("drone_seq") or 0) + 1
-                    neuf["id"] = f"dr-{c.vie['drone_seq']}"
-                    drones.append(neuf)
+                neuf = exemplaire.exporter()
+                q["atelier"] = {**a, "drones": [*a["drones"], neuf]}
+                DM.preparer(c)
                 c.credits -= cout
-                q["atelier"] = {**a, "drones": drones}
+            elif faire == "entretenir":
+                DM.entretenir(c, d.get("id"))
+            elif faire in ("reparer", "demonter"):
+                fiche, n, plan, hangar = DM.au_port(c, d.get("id"), d.get("n"))
+                if faire == "reparer":
+                    cout = escadrille.cout_reparation(plan)
+                    if cout > c.credits:
+                        raise Interdit(f"Il faut {cout} crédits, vous en avez {c.credits}.")
+                    DM.remettre_en_etat(c, fiche, n, plan, hangar)
+                else:
+                    cout = -plan.prix * escadrille.etat(plan) // 2000
+                    del a["drones"][n]
+                    fiche["statut"] = "démonté"
+                c.credits -= cout
             else:
                 copie = Plan.importer(self.plan.exporter()) if self.plan else None
                 self.plan = escadrille.dessiner(copie, faire, d, sues, titres, missiles.propres(export, sues, titres))
