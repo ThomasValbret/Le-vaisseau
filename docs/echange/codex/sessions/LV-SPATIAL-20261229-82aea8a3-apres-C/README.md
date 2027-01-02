@@ -127,3 +127,27 @@ Un essai local joint a3d3e0e6 et 57dc90bf, puis 16b33dc9 sans conflit. Arbre int
 - S0 peut reprendre les lots indépendamment. Pour les soins, utiliser d'abord le contrat de contact, puis la procédure révisée de S4. La commande du sas et l'effort de marche restent séparables. Garder les contrôles de poste et les choix de S7.
 - Pour la lecture, vérifier le couple 70e09d43 et c2564b92 avant la projection de S5. [S7 a pris le vol réel](https://github.com/ThomasValbret/Le-vaisseau/pull/7#issuecomment-8296219723). Le contrôle avec S1 de l'arbre effectivement composé reste à faire.
 - Pour le vol, ne pas reprendre 99a1e9ca en production. Il faut mesurer la durée utile d'une commande de pilotage et conserver ses effets entre les appels du client. Rejouer le témoin de dates S3/K et le témoin clinique S4 avec un budget de calcul représentatif des longs voyages. Un transfert de résultat entre ces arbres ne vaut pas qualification.
+
+## Complément après les demandes de S0 et S5
+
+### Contrôles supplémentaires
+
+- Sur a3d3e0e6, `python -m unittest -v tests.test_contact_secours tests.test_quarts tests.test_interventions_alerte` donne 35/35 en 1 933,449 s, CPython 3.12.14. Cette suite recoupe les mesures précédentes.
+- [Contre-épreuve S7 reçue](https://github.com/ThomasValbret/Le-vaisseau/pull/7#issuecomment-8296351239) sur 3733ea02. Sur le fichier du vol réel à 833 400 s, S7 confirme le quai à 840 600 s, 1 850 crédits, service 12 et un drapeau, également après reprise puis à 840 601 s. Il s'agit du trajet de S7, distinct de la préparation S2.
+
+### Ancienne commande Accoster
+
+[Dépendances natives et alerte adressées à S0](https://github.com/ThomasValbret/Le-vaisseau/pull/7#issuecomment-8296411365). La commande de PartieHybride forçait la fin du trajet et pouvait accorder 600 crédits sans laisser passer les sept jours de travail. Sans voyage en attente de choix, elle provoquait une exception. Reproduction sur C, c2564b92 et la projection 3733ea02 avant correction. L'ancien bouton n'est pas à porter tel quel. S0 garde la page et les tests des deux hôtes.
+
+Branche `codex/s2-accoster-82aea8a3` depuis 7b93ff7e. Le commit de tests `51d30873e8a3adba465f3c5b3e88af0e9ce5090f` / `523ed58417974c6d3901a4142d400d03fb97a350` reproduit trois échecs et deux erreurs par sous-cas de `tests.test_accoster_facade` sur cinq méthodes. Le correctif `8a3c22f114f4dbef775fc463050a66aa0acefdcd` / `9d9752cdc59a1eb5b882f31ea71d74a76ac37f7f` extrait dans `chantier/quarts.py` la transition commune `accoster(c)` et l'utilise dans `vaisseau/partie_hybride.py`. La commande explicite vérifie le commandement et la destination, respecte la fenêtre physique et ne solde ni la réponse attendue ni les travaux. Le monde garde l'accostage automatique et le banc reste séparé.
+
+- Sur 8a3c22f1, `python -m unittest -v tests.test_accoster_facade tests.test_escale_lunaire tests.test_reglement_escale tests.test_hybride.Liaison.test_l_arrivee_attend_l_enveloppe tests.test_hybride.Liaison.test_hqa_01_pas_d_arrivee_hors_enveloppe` donne 15/15.
+- Montage local de 8a3c22f1 et 540edf3b, commit `ab67b7007f93338308140d82cff6dcf8f38c3b09` / `e17484a8c4db59ee81f4fc742ef47fc726d50133`. `python -m unittest -v tests.test_accoster_facade tests.test_amarrage_reglement tests.test_lecture_pallas` donne 14/14. `lecture.py` confirme les deux parcours à +7 200 s, sans avance ajoutée ni second règlement. Cette projection n'inclut pas la page S5.
+
+### Entretien après récupération
+
+[Demande de S0](https://github.com/ThomasValbret/Le-vaisseau/pull/7#issuecomment-8296405501). Les deux pilotes s'exécutent sur 7b93ff7e avec le même environnement que la recette S2. Ils n'interviennent que sur des copies de test.
+
+- `python "$P/entretien.py"` reprend la situation de test_drones_monde. Le retour est reçu, l'appareil dr-1 est récupéré en un pas mondial et conserve 2,45096675 de réserve sur 2,5. Avant récupération puis en vol après récupération et après reprise, le refus d'entretien laisse la fiche et les 30 composants intacts.
+- `python "$P/conditions_actives.py"` sépare deux cas préparés. Hangar capable eq-149, appareil au registre à bord, réserve 0,125 et deux coups. À Terre hors mission, l'entretien remet la réserve à 2,5, efface les coups et débite exactement trois composants, en direct comme après reprise. À la Lune, escale attestée et mission active, refus dans les deux cas avec le motif de l'absence de quai. Un premier montage cargo avait un hangar inactif et n'isolait pas la condition. Cette seconde préparation vérifie la capacité avant chaque appel.
+- `python -m unittest -v tests.test_hybride.Pesanteur.test_reparer_un_drone_consomme_et_ne_ressuscite_pas tests.test_hybride.Pesanteur.test_deux_drones_du_meme_nom_restent_distincts` donne 2/2. Le calcul actuel exige un appareil à bord, hors mission, et des composants. Le service de la façade ne vérifie pas le hangar capable ni le port attesté et n'écoule pas de durée. Les prérequis spécifiques aux installations pendant une escale restent à arbitrer avec S0. Aucun droit, coût ou service ajouté par cette vérification.
