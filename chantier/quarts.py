@@ -1070,6 +1070,34 @@ def _travailler(c, plan, nom, g, k, minutes=None, *, seance=None):
         PC.noter(c, k, (minutes or plan.dt) / HEURE)
 
 
+def cases_contact(c, case):
+    """Cases du chantier permettant de toucher une personne à cet instant.
+
+    La commande d'une porte reste possible depuis l'intérieur. Le geste
+    sur une personne exige une face ouverte, ou la même cellule du volume.
+    La présence et les aptitudes relèvent de l'appelant.
+    """
+    from . import bord3d as B3
+    from .spatial3d import AXES, add
+
+    case = tuple(case)
+    sim = getattr(c, "bord3d", None)
+    if sim is None:
+        return {case, *c.vaisseau.voisines(case)}
+    p = B3.case_volume(c, case)
+    if p not in sim.plan.cases or not sim.plan.cases[p].accessible:
+        return set()
+    places = {case}
+    if sim.portes.get(p, True):
+        for direction in AXES:
+            q = add(p, direction)
+            autre = c.cases_chantier.get(q)
+            if (autre is not None and B3.case_volume(c, autre) == q
+                    and sim.portes.get(q, True) and sim.plan.libre(p, q)):
+                places.add(autre)
+    return places
+
+
 def _executer(c, plan, nom, g, evenements):
     """Une minute d'un ordre du capitaine. Vrai quand il est rempli."""
     o, quoi = g["ordre"], g["ordre"]["quoi"]
@@ -1227,9 +1255,17 @@ def _executer(c, plan, nom, g, evenements):
         if o["cible"] not in c.vie["quarts"]["gens"]:
             return True
         autre = c.vie["quarts"]["gens"][o["cible"]]
-        if quoi == "soigner" and not o.get("premiers_secours") and INF.besoin_medicament(c, o["cible"]) and not _prendre(c, plan, g, o):
-            return False
-        if not _aller(plan, g, set(plan.pres(tuple(autre["case"]))) | set(autour(autre["case"])) & plan.sol):
+        if quoi == "soigner":
+            for personne in (nom, o["cible"]):
+                corps = SA.corps(c, personne)
+                if not corps or corps["decede"] or corps.get("hors_bord"):
+                    return True
+            if not o.get("premiers_secours") and INF.besoin_medicament(c, o["cible"]) and not _prendre(c, plan, g, o):
+                return False
+            places = cases_contact(c, autre["case"]) & plan.sol
+        else:
+            places = set(plan.pres(tuple(autre["case"]))) | set(autour(autre["case"])) & plan.sol
+        if not _aller(plan, g, places):
             g["fait"] = "va voir " + o["cible"]
             return not g["chemin"]
         g["fait"] = ("soigne " if quoi == "soigner" else "parle avec ") + o["cible"]
