@@ -639,7 +639,25 @@ function armement(a) {
     ...a.interdites.map(x => el("p", {className: "doux", textContent: `${x.nom} : nous saurions la servir, mais il faut un titre pour des ${x.manque}.`}))];
 }
 function amenagements(a) {
-  const ce = (x, fin) => el("div", {className: "ligne"}, el("span", {style: "flex:1", className: x.refus ? "doux" : ""}, `${x.nom} : ${x.effet} %`.replace(/([a-zé.]) %$/, "$1"), x.refus ? `. Impossible, ${x.refus}.` : ""), fin);
+  const ce = (x, fin) => {
+    const resume = el("div", {className:"ligne"}, el("span", {style:"flex:1", className:x.refus ? "doux" : ""},
+      `${x.nom} : ${x.effet} %`.replace(/([a-zé.]) %$/, "$1"), x.refus ? `. Impossible, ${x.refus}.` : ""), fin);
+    const f = x.technique;
+    if (!f) return resume;
+    const fiche = el("details", {className:"detail-bord"},
+      el("summary", {textContent:"Fiche technique · " + x.nom}),
+      el("p", {textContent:`${nombre(f.masse_kg)} kg · ${nombre(f.litres)} L`}));
+    if (f.cycle) {
+      const c = f.cycle;
+      fiche.append(el("p", {textContent:f.dimensions_cm.join(" × ") + " cm · " + f.matieres.map(dire).join(", ")}),
+        el("p", {textContent:"Raccords · " + f.raccords.map(dire).join(", ")}),
+        el("p", {textContent:"Entretien · " + f.entretien}),
+        el("b", {textContent:"Cycle nominal par charge triée"}),
+        el("p", {textContent:`${c.composants} composants en ${c.heures} h. Travail de ${c.travail_kwh} kWh et auxiliaires de ${c.auxiliaires_kw} kW.`}),
+        el("p", {className:"doux", textContent:"Données de conception. Disponibilité des moyens et production non vérifiées."}));
+    }
+    return el("div", {}, resume, fiche);
+  };
   const quai = (cmd, x) => taper(`${cmd} ${x.id}`);
   return [el("h3", {textContent: `Aménagements (${a.prises} salles sur ${a.total})`}), ...(a.bord.length ? a.bord.map(x => ce(x, bouton("Débarquer", () => quai("debarrasser", x), {title: "Rend la moitié du prix de l'objet"}))) : [el("p", {className: "doux", textContent: "Rien d'ajouté pour l'instant."})]),
     el("details", {open: deplie.amenager, ontoggle: e => deplie.amenager = e.target.open}, el("summary", {textContent: `Installer (${a.choix.length})`}), a.choix.map(x => ce(x, bouton(`${x.prix.toLocaleString("fr")} crédits, ${x.jours} j`, () => quai("amenager", x), {disabled: !!x.refus || x.prix > etat.credits}))))];

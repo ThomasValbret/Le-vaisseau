@@ -1085,9 +1085,30 @@ class Jeu:
         prises, total = AME.places(c.vaisseau)
         connues = sues(c.bord)
         dire = lambda k: ", ".join(f"{GRANDEURS.get(g, g.replace('_', ' '))} {n:+g}" for g, n in OBJETS[k].ameliorees(connues).items()) or OBJETS[k].usage
-        fiche = lambda k: {"id": k, "nom": OBJETS[k].nom, "salle": OBJETS[k].type == "salle", "effet": dire(k)}
+        from objets import industrie
+        from objets.physique import physique
+
+        catalogue = AME.catalogue(c)
+
+        def fiche(k):
+            item = {"id": k, "nom": OBJETS[k].nom, "salle": OBJETS[k].type == "salle", "effet": dire(k)}
+            # Le devis du port renseigne les modèles accessibles, pas leur état réel.
+            if k not in catalogue:
+                return item
+            modele = physique(k)
+            if modele:
+                item["technique"] = {"masse_kg": modele.masse, "litres": modele.litres}
+            if k in industrie.REPRISE:
+                f = industrie.fiche(k)
+                cycle = industrie.REPRISE[k]
+                item["technique"] = {cle: f[cle] for cle in
+                                     ("masse_kg", "litres", "dimensions_cm", "matieres", "raccords", "entretien")}
+                item["technique"]["cycle"] = {"composants": cycle.pieces, "heures": cycle.heures,
+                                              "travail_kwh": cycle.travail_kwh, "auxiliaires_kw": cycle.auxiliaires_kw}
+            return item
+
         return {"prises": prises, "total": total, "bord": [fiche(k) for k in c.vaisseau.amenagements],
-                "choix": [{**fiche(k), "prix": AME.cout(c, k), "jours": AME.duree(k), "refus": AME.refus(c, k)} for k in AME.catalogue(c) if k not in c.vaisseau.amenagements]}
+                "choix": [{**fiche(k), "prix": AME.cout(c, k), "jours": AME.duree(k), "refus": AME.refus(c, k)} for k in catalogue if k not in c.vaisseau.amenagements]}
 
     def _vols(self, mission):
         """Les façons de faire le prochain voyage. Le joueur choisit ; sinon le pilote décide."""
