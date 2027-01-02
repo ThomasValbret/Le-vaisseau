@@ -2114,8 +2114,9 @@ def _pas_bord(c, plan, dt, *, a_quai):
     evenements += [_evenement("radio", f"Réponse de {x['nom']} : {x['reponse']}", pause=True) for x in CO.recevoir(c)]
     if q["voyage"] and c.mission and q["voyage"].get("but") == "passage" and "passe" in (c.vie.get("solaire") or {}):
         evenements += _sur_place(c)
-    if q["voyage"] and c.mission and B3.au_port(c) and not DT.accoster(c):
-        evenements += _arriver(c)
+    arrivee = accoster(c)
+    if arrivee is not None:
+        evenements += arrivee
         q = c.vie["quarts"]
     if q["minute"] >= JOUR:
         q["minute"] = 0
@@ -2177,6 +2178,22 @@ def _avertir(c):
 
 def _jours(n):
     return "moins d'un jour" if n < 1 else f"{int(n)} jour" + ("s" if n >= 2 else "")
+
+
+def accoster(c):
+    """Même rendez-vous pour le pilote et l'ordre explicite du capitaine.
+
+    Hors approche, aucune transition (None). Une escale peut commencer
+    sans produire d'événement de fin de trajet.
+    """
+    if not c.mission or not c.vie.get("quarts", {}).get("voyage"):
+        return None
+    from . import bord3d as B3
+    if not B3.au_port(c):
+        return None
+    if DT.accoster(c):
+        return []
+    return _arriver(c)
 
 
 def _arriver(c):

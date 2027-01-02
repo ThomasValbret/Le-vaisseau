@@ -11,6 +11,7 @@ from chantier import bord3d as B3
 from chantier import capacites3d as CAP
 from chantier import contenu as C
 from chantier import cameras as CAM
+from chantier import detours as DT
 from chantier import dossiers as D
 from chantier import infirmerie as INF
 from chantier import histoire as H
@@ -312,14 +313,17 @@ class PartieHybride:
 
     def accoster(self):
         self._exiger_commandement()
-        if not self.c.mission:
+        if DT.port_amarrage(self.c) is not None:
             return "Déjà à quai."
-        if not B3.peut_arriver(self.c):
-            raise ValueError("Hors enveloppe d'arrivée : il faut moins de 1 km et 2 m/s par rapport au port.")
         voyage = (self.c.vie.get("quarts") or {}).get("voyage")
-        if voyage:
-            voyage["jours"] = 0
-        self.c._parvenir()
+        if not voyage or voyage.get("but", "arrivee") != "arrivee":
+            raise Interdit("Aucune arrivée à confirmer.")
+        if Q.accoster(self.c) is None:
+            raise Interdit("Hors enveloppe d'arrivée du port.")
+        if DT.amarre(self.c):
+            return "Amarré. Les travaux à quai se poursuivent."
+        if self.c.mission:
+            return "Rendez-vous atteint. Une décision reste à prendre."
         B3.synchroniser(self.c)
         return "Accostage confirmé."
 
