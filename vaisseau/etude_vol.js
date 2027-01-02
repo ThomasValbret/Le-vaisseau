@@ -16,7 +16,7 @@ const EtudeVol = (() => {
     const choix = m.suites?.find(s => s.actuel && !s.refus);
     return Object.freeze({
       instant:e.instant, de:m.de, vers:m.vers, titre:m.titre, phase:m.phase,
-      auteur:n?.par || "Auteur de la route non communiqué",
+      equipe:n?.par || "Équipe non communiquée",
       etapes:Object.freeze((n?.etapes || []).map(x => x.nom + (x.jours ? " · séjour de " + x.jours + " j" : ""))),
       eta:Number.isFinite(h) ? Math.floor((h - 1) * jour) : null,
       terme:e.jour + m.duree - m.jours, propulsion:m.vol,
@@ -46,7 +46,8 @@ const EtudeVol = (() => {
     poser("date", date(v.instant));
     poser("titre", v.titre);
     poser("phase", v.phase || "En attente d’un rapport");
-    poser("auteur",v.auteur);
+    poser("equipe",v.equipe);
+    poser("date-revision","Projection reçue " + date(v.instant));
     poser("terme", "Échéance du plan · J" + v.terme);
     poser("manoeuvre", v.etapes[0] || "Aucune étape intermédiaire communiquée");
     poser("suite", [...v.etapes,v.vers + " · approche à confirmer"].join("   →   "));
@@ -104,9 +105,9 @@ const EtudeVol = (() => {
         <div class="double">
           <article><small>Première estimation observée</small><strong id="initiale"></strong><p id="initiale-date"></p>
           <span class="note">Conservée pendant cette ouverture. Aucun historique antérieur reconstitué.</span></article>
-          <article><small>Arrivée estimée · dernière projection</small><strong id="actuelle"></strong><p id="variation"></p>
+          <article><small>Arrivée estimée · dernière projection</small><strong id="actuelle"></strong><p id="variation"></p><p id="date-revision" class="note"></p>
           <span class="note">Calcul de rendez-vous de la navigation · incertitude non étalonnée. Contact à confirmer.</span></article>
-          <article><h2>Route et conduite</h2><small>Route établie par</small><p id="auteur"></p><span id="propulsion"></span></article>
+          <article><h2>Route et conduite</h2><small>Équipe indiquée à la lecture</small><p id="equipe"></p><p class="note">Auteur de la prévision et de ses révisions non établi.</p><span id="propulsion"></span></article>
           <article><h2>Réserves prévues</h2><p id="besoin"></p><span class="note">Solde à l’arrivée inconnu. Le devis total ne renseigne pas les stocks vérifiés par ergol.</span></article>
         </div>
         <article><h2>Préparer une demande</h2><p>Choisissez un modèle et adaptez-le. Brouillon local, sans émission ni changement de trajectoire.</p>

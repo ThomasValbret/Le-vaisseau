@@ -5,7 +5,7 @@
 ## Ce que l’on sait et ce qui reste à produire
 
 - L’offre chiffre un trajet possible. Le plan de propulsion retenu et son devis viennent de la mission. Son terme en jours peut comprendre la descente et les travaux. L’estimation de rendez-vous vient de la projection de navigation (DT.position). Seul un contact physique effectif puis l’amarrage autorisent leurs conséquences. Aucune estimation n'est une consigne.
-- Le nom de l’auteur de la route et les étapes proviennent de navigation.vue. L’auteur d’une révision particulière, le prochain ordre daté et les quantités vérifiées par ergol à destination manquent souvent. Montrer l’inconnu. Ne pas soustraire la consommation totale de plusieurs ergols à une seule réserve.
+- Les étapes et l’équipe indiquée aujourd’hui proviennent de navigation.vue. [S2](https://github.com/ThomasValbret/Le-vaisseau/pull/7#issuecomment-8299563101) a vérifié que le champ par est recalculé à la lecture. Il n’atteste aucun auteur historique. L’auteur d’une révision particulière, le prochain ordre daté et les quantités vérifiées par ergol à destination manquent souvent. Montrer l’inconnu. Ne pas soustraire la consommation totale de plusieurs ergols à une seule réserve.
 - La première prévision **observée dans cette ouverture** est figée. La date de réception et la révision restent consultables. Pour la persistance, S3/K et S2 doivent rattacher chaque version reçue à l’occurrence du vol, à l’ordre et à son auteur. Ne pas reconstruire un original depuis le dernier état. Sur une relève ou une nouvelle session, ne rien transporter sans droit de lecture. Une identité de mission persistante n’est pas encore fournie au banc.
 - Sur Première parole, départ Terre–Lune à 21 600 s. Après 60 puis 540 s, l’estimation de rendez-vous est passée de J9 18 h 56 min 40 s à J9 18 h 58 min 07 s. Révision de 87 s. Le terme courant reste J10. Aucun contact observé pendant cet échantillon. Web et Qt WebEngine sous Linux, consultation et trois brouillons exercés sans changement de révision ni d’instant. Les versions, les incertitudes et les communications restent à étudier avant toute intégration.
 
@@ -34,3 +34,9 @@ Entrée expérimentale par la fonction de régulation, sans nouveau bouton de ca
 | 48 h/s | 5,412 s | 1 020 s | 188 s/s | 1 260 s | 5,999 s |
 
 Aucune cible atteinte. Échantillons brefs et charge variable. Aucune extrapolation à la journée, aucun classement des machines. Les requêtes réelles font 60 à 240 s dans ces essais. Le serveur fixe les pas. Avant de viser ces débits, résoudre avec S2 et S3/K les divergences de trajectoire, d’ergols et de datation des observations. Comparer aussi les événements des tiers et les échéances. Ne pas augmenter le pas pour atteindre un débit affiché.
+
+## Contre-épreuve sur une autre trajectoire
+
+Le [témoin d’escale J51 de S2](https://github.com/ThomasValbret/Le-vaisseau/blob/5ba1ab14e2f2abad58416e2ed88d2c31f930d25d/docs/echange/codex/sessions/LV-SPATIAL-20261229-82aea8a3-temps.md) porte sur un pli intact et une autre sauvegarde. Prévision à 4 351 409,896 s. Amarrage à 4 349 700 s, déduit de la fin des travaux, soit 1 709,896 s avant cette prévision pour deux découpages. Les 9 000 s de calendrier sont jouées dans les deux cas. Un seul exemple ne calibre pas les prévisions.
+
+Pour chaque passage routé, la cible du passage vient de l’origine solaire et de passage.quand. Une cible de passage ne date pas automatiquement une poussée. Proposer à S2 et S3/K de relier l’acte d’ordre à l’occurrence et à sa version à l’émission, puis à la réception individuelle effective. Aucun identifiant persistant ne doit être forgé depuis un titre, une destination ou la session du navigateur.
