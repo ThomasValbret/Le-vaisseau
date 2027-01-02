@@ -147,6 +147,35 @@ class Familles(unittest.TestCase):
     def test_refus_intimite(self):
         F.profil(self.c,self.a)["refus"]=True
         self.assertFalse(F.accord(self.c,self.a,self.b))
+
+    def test_intimite_suit_la_rencontre_et_le_stock_proche(self):
+        c = self.c
+        Q.activer(c)
+        c.jour = 2
+        c.vie["besoins"] = {"couples": [[self.a, self.b]]}
+        for nom in (self.a, self.b):
+            F.profil(c, nom)["souhaite_enfant"] = False
+        plan = Q.Plan(c)
+        lieu, ailleurs = plan.libres[:2]
+        c.vaisseau.placer(lieu, "alcove", "acier")
+        cle = "|".join((self.a, self.b))
+        q = c.vie["quarts"]
+        q.update(jour_rencontres=c.jour - 1, rencontres={cle: 45},
+                 lieux_rencontres={cle: list(lieu)})
+        sauvegarde = c.exporter()
+        for contrat in (None, {"contenu": {}, "jours": 0}):
+            for case, duree, attendu in ((ailleurs, 45, 0), (lieu, 44, 0), (lieu, 45, 1)):
+                with self.subTest(contrat=bool(contrat), case=case, duree=duree):
+                    reprise = Carriere.importer(sauvegarde)
+                    reprise.mission = contrat
+                    reprise.vie["quarts"]["rencontres"][cle] = duree
+                    OB.poser(reprise, "contraceptifs", 1, case)
+                    with patch.object(F, "accord", return_value=True), patch.object(PE, "compatibles", return_value=True):
+                        F.intimite(reprise)
+                    self.assertEqual(OB.nombre(reprise, "contraceptifs"), 1 - attendu)
+                    historique = F.lire(reprise)["historique"]
+                    self.assertEqual(sum(r["type"] == "intimite" for r in historique), attendu)
+
     def test_engagement_adulte(self):
         from chantier.vaisseau import Interdit
         g=self.grossesse();self.c.jour=g["terme"];F.gestation(self.c,g)

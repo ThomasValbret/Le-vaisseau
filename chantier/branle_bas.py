@@ -89,14 +89,18 @@ def reaction(c, dort):
 
 
 # --- Qui va où ------------------------------------------------------------------------------------------
-def attributions(c):
+def attributions(c, *, appel=False):
     """{nom: (pupitre ou None, nom du poste, tuiles)}. Les officiers d'abord, puis les métiers les plus proches, puis les équipes."""
     valides = [n for n in c.equipage if not INF.malade(c, n)]
     # La veille médicale ne doit pas vider l’infirmerie pour compléter les armes.
     medicaux = [n for n in valides if c.equipage[n]["specialite"] == "medecine" or c.postes.get("medecin") == n]
     r = {n: (None, *EQUIPES["medecine"]) for n in medicaux}
+    from . import organisation
+    if appel:
+        organisation.reserver_postes(c, valides, r)
+    reserves = {a[0] for a in r.values()}
     for k, (nom, poste, _, tuiles) in PUPITRES.items():
-        if (n := c.postes.get(poste)) in valides and n not in r:
+        if k not in reserves and (n := c.postes.get(poste)) in valides and n not in r:
             r[n] = k, nom, tuiles
     pris = {k for k, _, _ in r.values()}
     for k, (nom, _, metiers, tuiles) in PUPITRES.items():
@@ -134,7 +138,7 @@ def sonner(c, exercice=False, *, source="commandant", motif=None):
     q = Q.activer(c)
     if q.get("postes"):
         raise Interdit("L'équipage est déjà aux postes de combat.")
-    plan, qui, dormeurs, messages = Q.Plan(c), attributions(c), [], []
+    plan, qui, dormeurs, messages = Q.Plan(c), attributions(c, appel=True), [], []
     for nom, g in q["gens"].items():
         if nom not in qui:
             continue

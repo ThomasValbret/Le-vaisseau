@@ -3,7 +3,7 @@ Le registre familles possède leurs positions ; le Plan3D est la projection
 physique utilisée pour les passages, l'air, les appuis et les masses.
 Aucun enfant n'entre dans les tâches, ordres professionnels ou postes.
 """
-from . import familles as F, sante as SA
+from . import familles as F, identifiants as IDS, sante as SA, parcours_familiaux as PF
 from .histoire import tirage
 from .spatial3d import G,norme
 
@@ -87,9 +87,10 @@ def _choisir(c,plan,n,e,activite,urgence):
     return None
 
 def _parents(c,e):
-    parents=[n for n in e["parents"] if n in _q(c) and F.apte(c,n)]
+    parents=[n for n in PF.parents(c,e) if n in _q(c) and F.apte(c,n)]
     if parents:return parents
-    return sorted(n for n in _q(c) if n!=c.capitaine["nom"] and F.apte(c,n) and F._u(c,n,e["id"],"aidant",c.jour//30)<.25)[:1]
+    volontaires = sorted(n for n in _q(c) if n!=c.capitaine["nom"] and F.apte(c,n) and F._u(c,n,e["id"],"aidant",c.jour//30)<.25)
+    return PF.relais(c, e, volontaires)
 def _soins_du_jour(c,e):
     if e.get("jour_soins_reels")!=c.jour:
         e["jour_soins_reels"]=c.jour;e["soins_reels"]={};e["etude_reelle"]=0
@@ -124,19 +125,31 @@ def occuper_aidant(c,plan,nom,g,quand):
         if not medical:F.prendre_temps(c,nom,plan.dt/60)
         return bool(g.get("chemin"))
     if medical:
-        g["fait"]="examine "+n
-        visites=e.setdefault("visites_en_cours",{})
-        visites[nom]=visites.get(nom,0)+plan.dt
-        if visites[nom]>=10:
+        # Une adresse réattribuée ne certifie pas les minutes d'un autre médecin.
+        # Les anciennes entrées nominatives restent conservées sans être créditées.
+        soignant = IDS.personne(c, nom)
+        if not soignant:
+            return False
+        g["fait"] = "examine " + n
+        visites = e.setdefault("visites_en_cours", {})
+        cle = "soignant:" + soignant
+        visites[cle] = visites.get(cle, 0) + plan.dt
+        if visites[cle] >= 10:
             MB.premiers_secours(c,n,c.equipage[nom]["competence"])
             INF.examiner(c,nom,n)
-            e["minute_visite"]=SA.corps(c,n)["minute"];visites[nom]=0
+            PF._accompagner(c, e, nom, "examen")
+            e["minute_visite"] = SA.corps(c, n)["minute"]
+            visites.pop(cle)
         return True
     F.prendre_temps(c,nom,plan.dt/60)
     s=_soins_du_jour(c,e);s[nom]=s.get(nom,0)+plan.dt
     a=F.age(c,e)
     g["fait"]="s'occupe de "+n
-    if a>=3 and e.get("enseignement",True) and e.get("activite")=="etude":e["etude_reelle"]+=plan.dt
+    etude = (a >= 3 and e.get("enseignement", True) and e.get("activite") == "etude"
+             and SA.capacites(c, n)["conscience"] >= 600)
+    if etude:
+        e["etude_reelle"] += plan.dt
+    PF._accompagner(c, e, nom, "etude" if etude else "accompagnement")
     # Le portage est un geste volontaire du parent pendant cette visite, non
     # un transfert à distance. Le parent rejoint une vraie couche accessible.
     if a<1.5 and not e.get("couche"):

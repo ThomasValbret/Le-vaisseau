@@ -1427,15 +1427,3 @@ class Combat3D(Bataille):
         if getattr(self.carriere, "c", None) is None:
             return super().retour()
         return [f"Bilan du bord : {len(self._morts_combat)} décès constaté(s), {len(self._blesses_combat)} personne(s) touchée(s). Les dégâts et soins restent dans le monde."]
-
-    def rendre(self):
-        if getattr(self.carriere, "c", None) is not None:
-            if self.fin:
-                raise OrdreInvalide("Le combat est terminé.")
-            self._finir("reddition", f"Vous vous rendez. Le {self.lui['nom']} exige la reddition.")
-            return
-        super().rendre()
-        # Le banc 3D vide les composants à la reddition. La carrière garde ses piles :
-        # campagne.appliquer écrit déjà les suites du combat.
-        if getattr(self.carriere,"c",None) is None:
-            self.sim.prendre("composants",self.sim.stock("composants"))

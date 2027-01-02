@@ -77,8 +77,10 @@ class Traces(unittest.TestCase):
         c.credits = 100
         combat = engager(c, "corsaire")
         combat.rendre()
-        appliquer(c, combat)
-        self.assertEqual(c.credits, 50)
+        stock = dict(c.stock)
+        lignes = appliquer(c, combat)
+        self.assertEqual((c.credits, c.stock), (100, stock))
+        self.assertNotIn("marchandises", str(lignes))
         combat = engager(c, "corsaire")
         combat.p.modules.update(reacteur=0, passerelle=0)
         combat._juger()

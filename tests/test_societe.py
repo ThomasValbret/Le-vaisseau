@@ -212,14 +212,44 @@ class Partie(unittest.TestCase):
             self.assertEqual(n["recues"][R.BORD][2], R.EXACTE)
 
     def test_seule_une_nouvelle_livree_vaut_temoignage(self):
-        for id_, attendu in (("histoire", True), ("libre", False)):
-            c = Carriere("acte")
-            fait = c.monde["faits"][-1]["id"]
-            effets = {"parole": {"type": "parole", "g": "Mars", "texte": "Essai"}}
-            etape = {"moment": "arrivee", "texte": "", "choix": [{"texte": "Oui", "effets": effets, "suite": ""}]}
-            c.mission = {"contenu": {"id": id_, "fait": fait, "titre": "Essai", "de": "Terre", "vers": "Mars", "indemnite": 0, "etapes": [etape]}, "etape": 0, "duree": 0, "jours": 0}
-            c.choisir(1)
-            self.assertEqual(any(n["fait"] == fait for n in c.societe["nouvelles"]), attendu)
+        # Une institution peut déjà avoir diffusé le fait avant le départ.
+        # Mesurer ce que le choix ajoute, y compris si la nouvelle existe.
+        for diffuse in (False, True):
+            for mission in ("histoire", "libre"):
+                with self.subTest(diffuse=diffuse, mission=mission):
+                    c = Carriere("acte")
+                    nouvelles = c.societe["nouvelles"]
+                    if diffuse:
+                        fait = next(f["id"] for f in reversed(c.monde["faits"])
+                                    if f["type"] == "apprentissage")
+                    else:
+                        fait = H.ajouter(c.monde, "secours", "ONU", "Lune")["id"]
+                    avant = deepcopy([n for n in nouvelles if n["fait"] == fait])
+                    self.assertEqual(len(avant), int(diffuse))
+                    if diffuse:
+                        self.assertNotIn(R.BORD, avant[0]["recues"])
+                    effets = {"parole": {"type": "parole", "g": "Mars", "texte": "Essai"}}
+                    choix = {"texte": "Oui", "effets": effets, "suite": ""}
+                    etape = {"moment": "arrivee", "texte": "", "choix": [choix]}
+                    contenu = {"id": mission, "fait": fait, "titre": "Essai", "de": "Terre",
+                               "vers": "Mars", "indemnite": 0, "etapes": [etape]}
+                    c.mission = {"contenu": contenu, "etape": 0, "duree": 0, "jours": 0}
+                    c.choisir(1)
+                    apres = [n for n in c.societe["nouvelles"] if n["fait"] == fait]
+                    if mission == "libre":
+                        self.assertEqual(apres, avant)
+                    else:
+                        self.assertEqual(len(apres), 1)
+                        if diffuse:
+                            self.assertEqual(apres[0]["id"], avant[0]["id"])
+                        port = list(au(c.societe, "Mars"))
+                        self.assertTrue(port)
+                        for organe in [R.BORD, *port]:
+                            self.assertEqual(apres[0]["recues"].get(organe),
+                                             [c.monde["mois"], 95, R.EXACTE, R.BORD])
+                    reprise = Carriere.importer(json.loads(json.dumps(c.exporter())))
+                    self.assertEqual([n for n in reprise.societe["nouvelles"] if n["fait"] == fait],
+                                     apres)
 
     def test_le_bord_ne_sait_pas_tout(self):
         c = Carriere("sourd")

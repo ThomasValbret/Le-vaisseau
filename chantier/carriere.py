@@ -109,11 +109,10 @@ class Carriere:
         self.griefs = []                      # ce que l'on reproche au capitaine
         self.arrieres, self.dus, self.dette = 0, {}, 0  # paies en retard, à qui, et ce que l'on doit aux ports
         self.promu = 0                        # dernier grade dont la refonte a été versée
-        self.monde = H.nouveau(self.graine)
         self.vie = V.nouvelle()
         self.perso = P.nouveau()              # absents, places à pourvoir, testament, coffre
         self.bord = S.nouveau(self.graine, self.equipage)  # l'arbre des technologies, vu du bord
-        self.societe = SO.nouveau(self.monde, self.bord.monde)  # les organisations et ce qui circule entre elles
+        self.monde, self.societe = SO.origines(self.graine, self.bord.monde)
         self.societe["numero_coque_bord"] = 0
         for fiche in (self.capitaine, *self.equipage.values()):
             IDS.assurer_personne(self, fiche)
@@ -131,7 +130,7 @@ class Carriere:
         self.journal = []
         B3.placer_solaire(self)
         PE.toutes(self)                    # chacun est quelqu'un dès le premier jour
-        PAS.preparer(self)
+        PAS.preparer(self, creation=True)
         PS.equiper(self)
 
     # --- Lecture ----------------------------------------------------------------
@@ -252,10 +251,8 @@ class Carriere:
         """Le temps passe pour le bord et, chaque mois, pour le monde."""
         self.jour += 1
         CO.recevoir(self)     # un saut d'un jour laisse à toutes les réponses le temps de revenir
-        from . import sante as SA, hygiene as HY
+        from . import sante as SA
         SA.avancer_jusqua_bord(self, INT.minute(self))
-        if "hygiene" in self.vie and not self.mission:
-            HY.journee(self, self.jour - 1, EAU.etat(self).get("confort", 1) if EAU.actif(self) else 1)
         if AME.actifs(self.vaisseau) != self.vaisseau.servent:  # une machine posée, cassée ou réparée
             self._actualiser()
         while self.monde["mois"] < self.mois(self.jour):
@@ -756,11 +753,21 @@ class Carriere:
         self._a_quai()
         if jours < 1:
             raise Interdit("Il faut au moins un jour.")
+        from . import hygiene as HY
+
         delai = self.delai()
         for _ in range(jours):
             self._un_jour()
+            if "solaire" in self.vie:
+                port = DT.port_amarrage(self)
+                if port not in C.LIEUX or A.refuse(self, port):
+                    self._services_en_route()
+                    continue
             self.quai += 1
             V.a_quai(self)
+            if "hygiene" in self.vie:
+                confort = EAU.etat(self).get("confort", 1) if EAU.actif(self) else 1
+                HY.journee(self, self.jour - 1, confort)
             EAU.a_quai(self)
             B.a_quai(self)
             P.journee(self)
@@ -1211,6 +1218,14 @@ class Carriere:
             nom = self.successeur()
         self.anciens.append({"nom": ancien["nom"], "personne_id": ancien["personne_id"],
                              "jour": self.jour, "cause": cause})
+        if self.mission and self.mission.pop("eclat", False):
+            # L'action a eu lieu sous ce commandement. La relève pourra
+            # encore se distinguer, sans hériter de ce fait à l'escale.
+            m = self.mission["contenu"]
+            self.anciens[-1]["eclat_en_cours"] = {
+                k: m[k] for k in ("id", "type", "vers", "occurrence", "pli") if k in m}
+            self.mission["eclat_avant_releve"] = [
+                p["personne_id"] for n, p in self.equipage.items() if self._au_role_a_l_arrivee(n)]
         self.bord.perdre(ancien["nom"])
         self.dus.pop(ancien["nom"], None)
         if nom:
@@ -1224,7 +1239,11 @@ class Carriere:
             self.noter(f"{ancien['nom']} : {cause}. Plus personne ne peut prendre le commandement.")
             return [self.journal[-1][1]]
         IDS.assurer_personne(self, fiche)
+        if ancien.get("personnalite"):
+            self.anciens[-1]["personnalite"] = ancien["personnalite"]
         self.capitaine = {**fiche, "nom": nom, "grade": C.OFFICIER}
+        from . import personnalites as PN
+        PN.initialiser(self, nom, self.capitaine)
         from . import sante as SA, physiologie as PH
         if SA.presente(self):
             vieux = SA.corps(self, ancien["nom"])
@@ -1471,21 +1490,27 @@ class Carriere:
             if not continu:
                 jours += retard  # ancien jeu au jour le jour
             # En temps continu la nouvelle durée du trajet n'est pas du temps vécu.
-            self._travailler(HEURES_ROUTE, True)
-            self._rechercher(HEURES_ROUTE)
-            V.journee(self)
+            self._services_en_route()
+
+    def _services_en_route(self):
+        """Les services du bord avancent aussi sans contrat."""
+        self._travailler(HEURES_ROUTE, True)
+        self._rechercher(HEURES_ROUTE)
+        V.journee(self)
+        if not EAU.a_quai(self):
             EAU.journee(self)
-            B3.fuites_oxygene(self)
-            B3.electrolyser(self)
-            B.journee(self)
-            P.journee(self)
-            COM.journee(self)
+        B3.fuites_oxygene(self)
+        B3.electrolyser(self)
+        B.journee(self)
+        P.journee(self)
+        COM.journee(self)
+        if self.mission:
             COM.imprevus(self)
-            INT.journee(self)
-            VI.journee(self)
-            EQ.journee(self)
-            PSY.journee(self)
-            PAS.journee(self)
+        INT.journee(self)
+        VI.journee(self)
+        EQ.journee(self)
+        PSY.journee(self)
+        PAS.journee(self)
 
     def _avancer(self):
         m, etapes = self.mission, self.mission["contenu"]["etapes"]
@@ -1655,6 +1680,23 @@ class Carriere:
         self.noter(lignes[0])
         return lignes
 
+    def _au_role_a_l_arrivee(self, nom):
+        """Une incapacité de commander ne retire pas du rôle de la traversée."""
+        from . import sante as SA
+        if nom in self.perso["absents"]:
+            return False
+        if nom == self.capitaine["nom"]:
+            # Sans relève, la fiche du dernier titulaire reste accessible.
+            # Les anciennes carrières au jour n'ont pas toujours de corps.
+            identite = IDS.personne(self)
+            if any(a["personne_id"] == identite if a.get("personne_id") else a["nom"] == nom
+                   for a in self.anciens):
+                return False
+        corps = SA.corps(self, nom)
+        if "quarts" in self.vie and (nom not in self.vie["quarts"]["gens"] or corps is None):
+            return False
+        return not corps or not (corps.get("decede") or corps.get("hors_bord"))
+
     def _terminer(self):
         from . import temoignages as TEM
         TEM.relever_faits_monde(self)
@@ -1673,6 +1715,18 @@ class Carriere:
             self.relations[A.servi(self)] -= 2
             self.noter(f"L'équipage a raconté son voyage sur le quai. {round(100 * retenue)} % de l'indemnité sont retenus, et l'on parle de vous.")
         self.encaisser(gagne)
+        # Compter le voyage avant que l'escale n'envoie des gens étudier à terre.
+        titulaire = self._au_role_a_l_arrivee(self.capitaine["nom"])
+        participants = [p for nom, p in self.equipage.items() if self._au_role_a_l_arrivee(nom)]
+        if titulaire:
+            participants.append(self.capitaine)
+        for p in participants:
+            if p is not self.capitaine:
+                p["competence"] += (1000 - p["competence"]) // 40
+            D.compter(p, "missions")
+            if self.mission.get("eclat") or (
+                    p is not self.capitaine and p["personne_id"] in self.mission.get("eclat_avant_releve", ())):
+                D.compter(p, "eclats")
         P.escale(self)
         F.controler(self)
         self.decouvrir(*{"Mars": ("escale_mars",), "Ceinture": ("escale_ceinture",), "Vénus": ("laboratoire",)}.get(self.lieu, ()))
@@ -1680,27 +1734,24 @@ class Carriere:
         entendues = self.bord.escale(self.lieu)
         if entendues:
             self.noter("On parle au port de : " + ", ".join(TECHNOS[t].nom.lower() for t in entendues) + ".")
-        for p in self.equipage.values():  # l'expérience d'une mission, de moins en moins forte
-            p["competence"] += (1000 - p["competence"]) // 40
-        for p in (self.capitaine, *self.equipage.values()):
-            D.compter(p, "missions")
-            if self.mission.get("eclat"):
-                D.compter(p, "eclats")
         if m.get("de_son_chef"):   # personne n'attendait ce vaisseau
             pass
         elif m["id"] == "libre" or not self.onu and m["id"] in ("courrier", "histoire"):
             self.courriers += 1
-            self.service += 3
+            if titulaire:
+                self.service += 3
             if self.allegeance["camp"]:
                 self.relations[self.allegeance["camp"]] += 2
         elif m["id"] in ("courrier", "histoire"):
             self.courriers += 1
-            self.service += 4
+            if titulaire:
+                self.service += 4
             self.relations["ONU"] += 2
             self.relations[C.LIEUX[self.lieu]["faction"]] += 2
         elif m["id"] == "contrat":
             self.courriers += 1
-            self.service += 3
+            if titulaire:
+                self.service += 3
             for phrase in (EV.terminer(self, m) or AM.terminer(self, m) or CV.terminer(self, m), CO.captures(self, m)):
                 if phrase:
                     self.noter(phrase)
@@ -1719,7 +1770,15 @@ class Carriere:
                 INS.etat(self)["ordre"]["sort"] = self.mission.get("agent")   # l'agent monté à bord y reste
         for phrase in RE.terminer(self, m):
             self.noter(phrase)
-        self.noter(f"Arrivée : {m['vers']}. " + ("Personne ne vous y attendait." if m.get("de_son_chef") else f"{'Mission manquée' if T.manque(self) >= 1 else 'Mission accomplie'}, {gagne} crédits d'indemnité."))
+        if m.get("de_son_chef"):
+            bilan = "Personne ne vous y attendait."
+        elif T.manque(self) >= 1:
+            bilan = f"Mission manquée, {gagne} crédits d'indemnité."
+        elif not titulaire or self.mission.get("assaut") in ("repoussee", "abandonnee"):
+            bilan = f"Règlement du bord, {gagne} crédits d'indemnité."
+        else:
+            bilan = f"Mission accomplie, {gagne} crédits d'indemnité."
+        self.noter(f"Arrivée : {m['vers']}. {bilan}")
         remise = CV.arriver(self)
         if remise:
             self.noter(remise)
@@ -1736,9 +1795,9 @@ class Carriere:
         # Le corps récupère avec le temps ; une arrivée ne le remet pas à zéro.
         if "quarts" not in self.vie:
             self.vie.pop("corps_g", None)
-        if self.onu and not self.echelon:
+        if titulaire and self.onu and not self.echelon:
             self._monter("Pour votre première mission")
-        elif eclat:
+        elif titulaire and eclat:
             R.reagir(self, "exploit")
             self._eclat()
         EF.escale(self)
@@ -1791,7 +1850,9 @@ class Carriere:
             ENJ.decompacter(d["societe"])
         except ValueError as erreur:
             raise Interdit(str(erreur)) from erreur
-        p = cls(d["graine"])
+        # Tous les champs persistants suivent, puis le vaisseau et le savoir.
+        # Ne rejouer ni l'histoire ni la génération de l'équipage à l'ouverture.
+        p = cls.__new__(cls)
         for k in cls.CHAMPS:
             setattr(p, k, d[k])
         # Les premières coques de #111 consommaient la série spatiale. En
@@ -1815,7 +1876,9 @@ class Carriere:
             from . import temoignages as TEM
             TEM.reprendre_destinataire(p)
         p.bord = S.importer(d["graine"], d["savoir"])
+        AME.reprendre(p)
         SO.brancher(p.societe, p.bord.monde)
+        PAS.reprendre_identites(p)
         PAS.preparer(p)
         if d.get("bord3d"):
             B3.ouvrir(p, d["bord3d"])

@@ -80,7 +80,7 @@ class Radio(unittest.TestCase):
         c = self.c
         o = c.societe["pouvoir"]["ONU"]
         for quoi in ("rendre", "liberer"):
-            d = CO.ecrouer(c, "un pirate", o if quoi == "rendre" else c.societe["pouvoir"]["Mars"], 500)
+            d = CO.ecrouer(c, "un pirate", o if quoi == "rendre" else c.societe["pouvoir"]["Mars"], 500, de=CO._trouver(c, "port:Terre"))
             avant = c.credits
             F.etat(c)["paroles"].clear()
             CO.parler(c, "port:Terre", "remettre_detenus", f"{quoi}|{d['id']}")

@@ -25,9 +25,9 @@ def porteur(garant=""):
     raise AssertionError("aucune dépêche à porter dans douze parties")
 
 
-def depart(genes=(), garant="", vrai=None):
+def depart(genes=(), garant="", vrai=None, *, partie=None):
     """Une dépêche en route, avec les opposants que l'on veut."""
-    c = porteur(garant)
+    c = porteur(garant) if partie is None else partie
     c.choisie = json.loads(json.dumps(PL.depeches(c)[0]))
     c.choisie["niveau"] = 2
     if vrai is not None:

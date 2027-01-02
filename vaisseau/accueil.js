@@ -83,7 +83,7 @@ const Salon = (() => {
       });
       graine.onkeydown = ev => { if (ev.key === "Enter" && !ev.isComposing) generer.click(); };
       contenu = [titre(premier ? "Le Vaisseau" : "Générer un monde"),
-        p(premier ? "Choisissez une graine pour créer votre monde. Vous découvrirez son histoire avant de prendre le commandement."
+        p(premier ? "Prenez le commandement de La Parole. Gardez « parole » pour le monde de référence, ou changez la graine pour découvrir une autre histoire."
           : "Une même graine reconstitue la même histoire initiale."),
         el("div", {className:"choix-graine"}, el("label", {}, "Graine du monde", graine),
           bouton("Au hasard", () => { proposition = graine.value = hasard(); graine.focus(); })),
@@ -108,8 +108,8 @@ const Salon = (() => {
         ...e.scenarios.map(s => el("article", {}, el("h2", {textContent:s.nom}), p(s.texte),
           bouton("Ouvrir", () => partie("scenario", {scenario:s.id, graine:e.graine || s.graine}), {"aria-label":"Ouvrir : " + s.nom})))];
     } else {
-      contenu = [titre("Aide de jeu"), p("Nouvelle partie ouvre la campagne à bord de La Parole. Appareillez pour la Lune ou examinez les offres dans Missions du port."),
-        p("Équipage ouvre les dossiers. Rapports permet de demander et de comparer des témoignages. Monde connu rassemble les nouvelles parvenues au bord. L’absence de rapport ne garantit pas que tout va bien."),
+      contenu = [titre("Aide de jeu"), p("Nouvelle partie ouvre la campagne à bord de La Parole. Depuis le commandement, préparez le départ pour la Lune ou examinez les offres dans Missions du port. Appareiller donne l’ordre de partir."),
+        p("Sélectionnez un portrait pour consulter un dossier. Utilisez Ordres pour parler ou donner une consigne, Travail pour planifier un quart. Rapports permet de comparer les témoignages. Services regroupe toutes les rubriques, dont Monde connu et les nouvelles parvenues au bord. L’absence de rapport ne garantit pas que tout va bien."),
         p("La vue tactique montre les contacts connus. Une rencontre peut mener au combat. Le premier vol peut rester calme. Pour vous entraîner, utilisez les exercices sur une autre sauvegarde."),
         p("Espace met en pause. Les touches 1 à 6 règlent l’allure. Le champ de commande accepte aide, état, postes, repas et gravité."),
         p("Sauvegardez avant de quitter. Charger reprend le fichier indiqué, avec son monde et son équipage."), retour];

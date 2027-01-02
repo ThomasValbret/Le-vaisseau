@@ -9,6 +9,7 @@ from copy import deepcopy
 from chantier import histoire as H
 
 from . import ames as A
+from . import apprentissage as AP
 from . import habitats as B
 from . import factions as FA
 from . import servitude as SV
@@ -25,6 +26,8 @@ BESOINS = {
 APAISE = {"livrer": {"aisance": 6, "espoir": 2}, "soigner": {"sante": 8, "espoir": 3}, "enqueter": {"information": 6}, "transporter": {"information": 3}, "negocier": {"espoir": 5, "repression": -4}, "evacuer": {"espoir": 2}, "reparer": {"espoir": 4}}
 # Fait du monde : (famille, mois qu'il dure, gravité, qui paie, besoins, besoins de ceux d'en face)
 FAITS = {
+    "reemploi": ("industriel", 12, 48, "qui", ("inspecter",), ()),
+    "apprentissage": ("social", 12, 42, "qui", ("inspecter", "transporter"), ()),
     "programme_arme": ("militaire", 12, 80, "pouvoir", ("enqueter", "saboter", "negocier"), ("proteger", "transporter", "livrer")), "essai": ("militaire", 8, 78, "aide", ("negocier", "transporter", "inspecter"), ("proteger", "transporter")),
     "proliferation": ("militaire", 9, 80, "pouvoir", ("inspecter", "negocier", "saboter"), ("transporter", "proteger")), "vol_arme": ("militaire", 12, 90, "contre", ("enqueter", "attaquer", "proteger"), ("transporter", "proteger")),
     "titre_arme": ("militaire", 6, 50, "qui", ("escorter", "transporter", "proteger"), ("inspecter", "enqueter")), "demantelement": ("militaire", 6, 45, "aide", ("inspecter", "escorter", "transporter"), ("saboter",)),
@@ -101,6 +104,12 @@ def _d_un_fait(s, m, n):
     h = n.get("habitat") if n.get("habitat") in s["habitats"] else None
     if n.get("habitat") and not h:
         return None
+    if n["type"] in ("apprentissage", "reemploi"):
+        if not h or not AP.ouverte(s, s["habitats"][h], n):
+            return None
+        # Le partenaire n'est pas un adversaire. La mission reste facultative.
+        return _evenement(s, m, f"f{n['id']}", famille, n["type"], lieu, n["qui"], None,
+                          gravite, n["mois"], duree, H.texte(m, n), besoins, habitat=h, fait=n["id"])
     qui, proprio = _maison(s, n.get("qui")), h and _maison(s, s["habitats"][h]["proprio"])
     vise = _maison(s, n.get("contre"))
     pour = {"contre": vise, "pouvoir": _tete(s, lieu), "aide": _genre(s, lieu, "ong", "onu"), "syndicat": _genre(s, lieu, "syndicat"), "qui": qui, "proprio": proprio}[paie] or _tete(s, lieu)
@@ -312,7 +321,8 @@ def _ouvrir(s, m, e):
         if fiche is not None:
             archives = enjeux.setdefault("historique_occurrences", {}).setdefault(cle, {})
             archives[str(fiche["numero"])] = fiche
-        fiche = identites[cle] = {"numero": reference(s, e)["numero"], "etat": "active", "depuis": m["mois"]}
+        depuis = e["depuis"] if e["type"] in AP.FAITS else m["mois"]
+        fiche = identites[cle] = {"numero": reference(s, e)["numero"], "etat": "active", "depuis": depuis}
     fiche["contexte"] = {k: e[k] for k in ("type", "lieu", "fait", "pour", "contre", "habitat", "corps", "ressource")
                          if e[k] is not None}
     return fiche
@@ -425,6 +435,8 @@ def resoudre(s, m, id_, besoin, reussi, camp="pour", *, a_echeance=False):
 def _resoudre(s, m, e, besoin, reussi, camp="pour", *, a_echeance=False, par_contrat=False):
     if e is None or besoin not in BESOINS or camp == "contre" and not e["contre"]:
         return None
+    if e["type"] in AP.FAITS and (camp != "pour" or besoin not in e["besoins"]):
+        return None
     id_ = e["id"]
     fiche = _ouvrir(s, m, e)
     premiers_faits = len(m["faits"])
@@ -460,6 +472,9 @@ def _resoudre(s, m, e, besoin, reussi, camp="pour", *, a_echeance=False, par_con
         lieu_tient(4 * k)
     elif besoin in ("escorter", "convoyer_fonds"):
         B.bourse(s, client, (12 if besoin == "convoyer_fonds" else 7) * k)
+    elif besoin == "inspecter" and e["type"] in AP.FAITS:
+        # Le constat améliore l'information. Il ne répare ni le lieu ni ses outils.
+        p["information"] = round(A.borne(p["information"] + 3 * k, 0, 100), 1)
     elif besoin in ("soigner", "evacuer", "reparer", "inspecter"):
         lieu_tient({"soigner": 10, "evacuer": 6, "reparer": 14, "inspecter": 5}[besoin] * k)
         if y and besoin == "reparer":

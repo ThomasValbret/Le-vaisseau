@@ -112,7 +112,7 @@ MONDE     carte                               où sont les ports, notre vaisseau
           organisations [LIEU] | organisation NOM
           factions [LIEU] | faction NOM       qui tient chaque lieu, ses réserves, et ce qu'il fait d'un inconnu
           trafic [LIEU]                       navettes, taxis, yachts, livraisons, convois et escortes
-          personnalites [LIEU] | personnalite NOM   qui compte, et ce qui les pousse
+          personnalites [LIEU] | personnalite NOM   annuaire des personnalités et fonctions
           astres [LIEU] | astre NOM           le système solaire, ses gisements, ses propriétaires
           habitats [LIEU] | habitat NOM       où l'on vit, sous quelles règles, dans quelles pièces
           ondes [LIEU] | depeches [LIEU]      les réseaux saturés, et ce qui attend un garant humain
@@ -370,7 +370,8 @@ def ecran_dossier(c, nom=""):
     repos = ""
     if d["au_repos"]:
         repos = " Au repos." if d["nom"] == c.capitaine["nom"] else " Repos signalé dans le dernier rapport médical."
-    lignes = [f"{d['nom']}, {d['age']} ans, {', '.join([grade, *postes])}. A grandi {H.SUR[d['origine']]}." + repos,
+    origine = f"A grandi {H.SUR[d['origine']]}." if d["origine"] else "Naissance à bord."
+    lignes = [f"{d['nom']}, {d['age']} ans, {', '.join([grade, *postes])}. {origine}" + repos,
               *(f"  {x}" for x in d["diplomes"]),
               f"Appréciation : {d['appreciation'].lower()}.", *(f"  {x['texte']} (jour {x['jour']}, par {x['par']})" for x in d["decouvert"]),
               f"À bord depuis {s['jours']} jour(s). Missions : {s['missions']}, dont {s['eclats']} d'éclat. Blessures : {s['blessures']}."]

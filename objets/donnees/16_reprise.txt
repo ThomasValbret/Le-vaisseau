@@ -1,0 +1,4 @@
+# Le tour reprend l'identité de societe.pieces, dans sa fabrique. Les deux presses sont des variantes nouvelles.
+E | tour | Tour et presse | usinage, metrologie_fine | rectifier les ébauches récupérées pour les établis de quartier [couts-1] dans=fabrique
+E | presse_quartier | Presse à matrices de quartier | matricage_froid, tri_alliages | refaire des séries de petites pièces avec moins de chutes [couts-2] dans=fabrique
+M | presse_reprise | Presse de reprise sur établi | matricage_froid, tri_alliages | reprendre les ébauches triées sans les refondre [fabrication+3 energie-1] dans=atelier

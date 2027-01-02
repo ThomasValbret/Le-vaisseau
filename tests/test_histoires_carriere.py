@@ -37,12 +37,21 @@ class HistoiresCarriere(unittest.TestCase):
                               "demandes": [], "promesses": []}
         reprise = Carriere.importer(d)
         depart = histoires_par_personne(reprise)
-        self.assertEqual(reprise.vie["passes"]["gens"][nom], fixe)
+        # Le contenu reste exact, mais l'adresse historique est archivée
+        # et le droit de lecture est désormais lié à la personne.
+        attendu = deepcopy(fixe)
+        attendu["connues_par_heritees"] = attendu.pop("connues_par")
+        attendu["connues_par_id"] = {c.capitaine["personne_id"]: ["mariage"]}
+        self.assertEqual(reprise.vie["passes"]["gens"][nom], attendu)
+        reprise = Carriere.importer(reprise.exporter())
+        self.assertEqual(reprise.vie["passes"]["gens"][nom], attendu)
         self.assertEqual(passes.connues(reprise, nom), [passes.HISTOIRES["mariage"]["resume"]])
         reprise.passer(1)
         self.assertEqual(histoires_par_personne(reprise), depart)
         self.assertEqual(reprise.vie["passes"]["gens"][nom]["dates"], fixe["dates"])
         self.assertEqual(temoignages.documents_prives(reprise, "confidences"), [])
+        reprise.succeder("Idriss", "retraite")
+        self.assertEqual(passes.connues(Carriere.importer(reprise.exporter()), nom), [])
 
     def test_une_recrue_ne_modifie_pas_le_passe_du_bord(self):
         c = Carriere("parole")

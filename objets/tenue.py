@@ -73,20 +73,36 @@ def apport(sues):
     return max(-0.5, sum(TECHNOS[x].vaisseau.get("tenue_g", 0) for x in sues if x in TECHNOS and TECHNOS[x].palier) / 100)
 
 
-def resistance(id_, sues=(), materiau=None, qualite=0, charge=None, appui=1.0, etat=1000, renfort=0):
+def gain_assemblage(nombre):
+    """Résorber par moitié les défauts de montage dans la tolérance de fabrication."""
+    return ECART / 100 * (1 - 0.5 ** nombre)
+
+
+def base_g(id_, materiau, gain, resistance_matiere=0):
+    """Tenue de la pièce nue, avant charge, appuis, renforts, qualité et usure."""
+    return NATURES[nature(id_)][0] * MATERIAUX[materiau][0] * (1 + gain) * (1 + resistance_matiere / 100)
+
+
+def resistance(id_, sues=(), materiau=None, qualite=0, charge=None, appui=1.0, etat=1000, renfort=0, *, fabrication=None):
     """g que la pièce supporte. charge : kg par attache. appui : part de ses côtés tenue par le châssis. renfort : ossature, en %."""
-    o = OBJETS[id_]
-    n = NATURES[nature(id_)][0] * MATERIAUX[materiau or materiau_habituel(id_)][0]
-    if "charge" not in o.valeurs:
-        charge = charge if charge is not None else (o.valeurs.get("masse", 0) + o.valeurs.get("ergols", 0)) / o.valeurs.get("prises", 1)
+    if fabrication is None:
+        o = OBJETS[id_]
+        valeurs = o.valeurs
+        n = base_g(id_, materiau or materiau_habituel(id_), gain_assemblage(o.version(sues, "tenue_g", materiau=materiau) - 1))
+        structure = apport(sues)
+    else:
+        valeurs = fabrication["valeurs"]
+        n, structure = fabrication["base_g"], fabrication["structure"]
+    if "charge" not in valeurs:
+        charge = charge if charge is not None else (valeurs.get("masse", 0) + valeurs.get("ergols", 0)) / valeurs.get("prises", 1)
         n *= min(1.25, max(0.65, (200 / max(1, charge)) ** 0.15)) * (0.8 + 0.2 * appui)
-    n *= (1 + 0.05 * (o.version(sues) - 1)) * (1 + apport(sues) + renfort / 100) * (1 + max(-ECART, min(ECART, qualite)) / 100)
+    n *= (1 + structure + renfort / 100) * (1 + max(-ECART, min(ECART, qualite)) / 100)
     return round(n * (0.4 + 0.6 * etat / 1000), 1)
 
 
 def chassis(plan):
     """g que le châssis d'un Plan supporte."""
-    return resistance(plan.chassis, plan.sues, plan.materiau, plan.qualite, renfort=_renfort(plan))
+    return resistance(plan.chassis, plan.sues, plan.materiau, plan.qualite, renfort=_renfort(plan), fabrication=plan.fabrication)
 
 
 def tenues(plan):
@@ -95,9 +111,10 @@ def tenues(plan):
     for p in plan.actives:
         n = len(p["cases"])
         appui = 1 - sum(len(plan.libres(c)) for c in p["cases"]) / (4 * n)
-        r.append(min(fond, resistance(p["id"], plan.sues, p.get("materiau"), p.get("qualite", 0), plan.masse_piece(p) / n, appui, p["etat"], renfort)))
+        r.append(min(fond, resistance(p["id"], plan.sues, p.get("materiau"), p.get("qualite", 0), plan.masse_piece(p) / n, appui, p["etat"], renfort,
+                                     fabrication=p.get("fabrication"))))
     return r
 
 
 def _renfort(plan):
-    return sum(OBJETS[p["id"]].valeurs.get("solidite", 0) for p in plan.actives)
+    return sum(plan.mecanique(p).get("solidite", 0) for p in plan.actives)

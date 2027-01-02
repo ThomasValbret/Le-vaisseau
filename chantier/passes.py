@@ -8,6 +8,7 @@ Les situations écrites ici disent dans `pour` ce que chaque choix sert ; VOIX l
 on ne plaide que sur ce qui se voit d'avance : se battre, ou prendre.
 """
 from . import personnes as PE
+from . import identifiants as IDS
 from . import psyche as PSY
 from . import vie as V
 from .histoire import tirage
@@ -94,14 +95,22 @@ def regler_porte(c, comment):
 def histoires(c, nom):
     """Un ou deux morceaux de vie, toujours les mêmes pour la même personne, moins ce qui s'est achevé."""
     connu = _lire(c).get("gens", {}).get(nom, {})
-    return [k for k in connu.get("histoires") or _imaginer(c, nom) if k not in connu.get("finies", ())]
+    recits = connu["histoires"] if "histoires" in connu else _imaginer(c, nom)
+    return [k for k in recits if k not in connu.get("finies", ())]
 
 
 def _imaginer(c, nom):
     """Le tirage évite ce que d'autres ont déjà vécu à bord, tant qu'il reste autre chose."""
     f = PE.de(c, nom)
+    enfant = (c.vie.get("familles") or {}).get("enfants", {}).get(nom)
+    if enfant and enfant.get("personne_id") and enfant["personne_id"] == f.get("personne_id"):
+        # Cette enfance s'est déroulée dans la partie. Ne pas tirer une
+        # autre enfance, une guerre ou des parents fictifs à l'engagement.
+        return []
     prises = [k for n, x in _lire(c).get("gens", {}).items() if n != nom and n in c.equipage for k in x.get("histoires", ())]
     possibles = [k for k, x in HISTOIRES.items() if c.age(f) >= x["age"]]
+    if not possibles:
+        return []
     possibles = [k for k in possibles if k not in prises] or possibles
     r = []
     for i in range(1 + _t(c, nom, "combien") % 2):
@@ -116,13 +125,21 @@ def attribuer(c, nom):
     e = _etat(c)["gens"].setdefault(nom, {"connues": [], "finies": [], "dates": {}})
     if "histoires" not in e:
         e["histoires"] = _imaginer(c, nom)
+    from . import personnalites as PN
+    if nom in c.equipage:
+        PN.initialiser(c, nom, c.equipage[nom], e["histoires"])
     return e
 
 
-def preparer(c):
+def preparer(c, *, creation=False):
     """Même ordre que la journée du bord, avant toute lecture ou confidence."""
+    from . import personnalites as PN
+    PN.initialiser(c, c.capitaine["nom"], c.capitaine)
     for nom in sorted(c.equipage):
         attribuer(c, nom)
+    if creation:
+        from . import biographies
+        biographies.formation_initiale(c)
 
 
 def _gens(c, nom):
@@ -146,8 +163,43 @@ def marque(c, nom, quoi, neutre=1):
 
 
 def _cles_connues(c, e):
-    return list(dict.fromkeys([*e.get("connues", ()),
-                              *e.get("connues_par", {}).get(c.capitaine["nom"], ())]))
+    ident = IDS.personne(c)
+    privees = e.get("connues_par_id", {}).get(ident, ()) if ident is not None else ()
+    return list(dict.fromkeys([*e.get("connues", ()), *privees]))
+
+
+def reprendre_identites(c):
+    """Migration à la reprise, jamais à la consultation.
+
+    Les adresses historiques du bord étaient réservées. Ne réattribuer
+    que les confidences du capitaine sauvegardé dont l'adresse n'est pas
+    ambiguë ; garder les autres entrées comme archives non attribuées.
+    Les anciennes audiences sans destinataire attesté restent invisibles.
+    """
+    nom, ident = c.capitaine["nom"], IDS.personne(c)
+    unique = (ident is not None and nom not in c.equipage
+              and nom not in c.perso.get("absents", {})
+              and nom not in c.vie.get("adresses_quittees", ())
+              and not any(a["nom"] == nom for a in c.anciens))
+    for e in _lire(c).get("gens", {}).values():
+        anciennes = e.pop("connues_par", None)
+        if anciennes is None:
+            continue
+        if unique and nom in anciennes:
+            connues = e.setdefault("connues_par_id", {}).setdefault(ident, [])
+            connues[:] = list(dict.fromkeys([*connues, *anciennes[nom]]))
+        # Ne jamais réexaminer ces entrées lors d'une nouvelle succession.
+        e.setdefault("connues_par_heritees", {}).update(anciennes)
+    for collection in ("demandes", "promesses"):
+        for d in _lire(c).get(collection, ()):
+            if "destinataire" not in d:
+                # Aucun nom de destinataire dans les anciens fichiers.
+                # Une relève antérieure interdit de supposer le titulaire.
+                d["destinataire"] = ident if unique and not c.anciens else None
+                d["auteur"] = IDS.personne(c, d["nom"])
+    s = (c.mission or {}).get("audiences")
+    if s and "capitaine_id" not in s:
+        s["capitaine_id"] = ident if unique and s.get("capitaine") == nom else None
 
 
 def connaitre(c, nom, cle, *, prive=False):
@@ -155,7 +207,10 @@ def connaitre(c, nom, cle, *, prive=False):
     if prive:
         if cle in _cles_connues(c, e):
             return False
-        e.setdefault("connues_par", {}).setdefault(c.capitaine["nom"], []).append(cle)
+        ident = IDS.personne(c)
+        if ident is None:
+            raise Interdit("Le destinataire de cette confidence n'est pas identifié.")
+        e.setdefault("connues_par_id", {}).setdefault(ident, []).append(cle)
         return True
     if cle not in e["connues"]:
         e["connues"].append(cle)
@@ -238,9 +293,13 @@ def _tient(c, nom):
         for cause, x in HISTOIRES[k]["tient"].items():
             poids[cause] = poids.get(cause, 0) + x
             sources.setdefault(cause, []).append((abs(x), k))
-    for t in PE.de(c, nom)["traits"]:
+    fiche = PE.de(c, nom)
+    for t in fiche["traits"]:
         for cause, x in CARACTERE.get(t, {}).items():
             poids[cause] = poids.get(cause, 0) + x
+    from . import personnalites as PN
+    for cause, x in PN.poids_decision(fiche).items():
+        poids[cause] = poids.get(cause, 0) + x
     return poids, sources
 
 
@@ -258,6 +317,15 @@ def avis(c, nom, choix):
         for _, k in xs:
             apport[k] = apport.get(k, 0) + HISTOIRES[k]["tient"][cause] * ici
     k = max(apport, key=apport.get, default=None)
+    # Les convictions peuvent déplacer la préférence. Si elle reste celle
+    # d'un souvenir précis, son enjeu personnel compte aussi pour la prise
+    # de parole. Garder l'ordre des options et la somme nulle des écarts.
+    if k and 0 < ecarts[i] < apport[k]:
+        vecu = [sum(HISTOIRES[k]["tient"].get(a, 0) * v for a, v in offre.items())
+                for offre in tous]
+        if vecu[i] == max(vecu):
+            echelle = apport[k] / ecarts[i]
+            ecarts = [v * echelle for v in ecarts]
     return i, ecarts, k if k and apport[k] >= 0.3 else None
 
 
@@ -310,7 +378,9 @@ def plaideurs(c):
         gens.append({"nom": nom, "choix": n, "texte": x["texte"], "dit": dit})
         from . import temoignages as TEM
         TEM.recevoir_document_prive(c, "confidences", nom, "plaidoyer", dit, nom, "audience")
-    c.mission["audiences"] = {"cle": _cle(c), "gens": gens, "capitaine": c.capitaine["nom"]}
+    c.mission["audiences"] = {"cle": _cle(c), "gens": gens, "capitaine": c.capitaine["nom"],
+                             "capitaine_id": IDS.personne(c),
+                             "auteurs": {x["nom"]: IDS.personne(c, x["nom"]) for x in gens}}
     if gens:
         c.noter(("Vient" if len(gens) == 1 else "Viennent") + " vous parler avant votre décision : " + ", ".join(x["nom"] for x in gens) + ".")
     return gens
@@ -319,7 +389,8 @@ def plaideurs(c):
 def audiences_recues(c):
     """Lecture pure : une audience adressée au prédécesseur n'est pas réentendue."""
     s = (c.mission or {}).get("audiences") or {}
-    if s.get("capitaine", c.capitaine["nom"]) != c.capitaine["nom"]:
+    ident = IDS.personne(c)
+    if ident is None or s.get("capitaine_id") != ident:
         return []
     return s.get("gens", [])
 
@@ -330,7 +401,16 @@ def juger(c, numero):
     rangs = [n for n, _ in ouverts]
     if len(ouverts) < 2 or numero not in rangs:
         return []
-    entendus, dits = {x["nom"]: x["choix"] for x in plaideurs(c)}, []
+    recus = plaideurs(c)
+    auteurs = (c.mission.get("audiences") or {}).get("auteurs", {})
+    # Le témoignage subsiste après un départ, mais aucune conséquence
+    # relationnelle ne doit s'appliquer à un autre titulaire ou homonyme.
+    entendus = {}
+    for x in recus:
+        nom = IDS.membre(c, auteurs.get(x["nom"]))
+        if nom is not None:
+            entendus[nom] = x["choix"]
+    dits = []
     for nom in sorted(c.equipage):
         i, ecarts, k = avis(c, nom, [x for _, x in ouverts])
         x = ecarts[rangs.index(numero)]
@@ -469,15 +549,23 @@ DEMANDES = {
 AVANCE = 200
 
 
+def _adressee(c, demande):
+    nom = demande["nom"]
+    auteur, titulaire = IDS.personne(c, nom), IDS.personne(c)
+    return (nom in c.equipage and titulaire is not None and auteur is not None
+            and demande.get("destinataire", titulaire if not c.anciens else None) == titulaire
+            and demande.get("auteur", auteur) == auteur)
+
+
 def demandes(c):
     return [{"nom": d["nom"], "cle": d["cle"], "texte": DEMANDES[d["cle"]][0].format(date=d.get("date", "")), "oui": DEMANDES[d["cle"]][1], "reste": max(0, d["jour"] + ATTENTE - c.jour)}
-            for d in _lire(c).get("demandes", ()) if d["nom"] in c.equipage]
+            for d in _lire(c).get("demandes", ()) if _adressee(c, d)]
 
 
 def repondre(c, nom, cle, oui):
     e = _etat(c)
     d = next((x for x in e["demandes"] if x["nom"] == nom and x["cle"] == cle), None)
-    if d is None or nom not in c.equipage:
+    if d is None or not _adressee(c, d):
         raise Interdit("Cette demande n'attend plus de réponse.")
     if oui and cle == "dette":
         if c.credits < AVANCE:
@@ -494,7 +582,8 @@ def repondre(c, nom, cle, oui):
         PSY.secouer(c, nom, 5)
         texte = f"Vous acceptez. {nom} vous remercie."
         if cle in ("mariage", "naissance"):
-            e["promesses"].append({"nom": nom, "cle": cle, "date": d["date"]})
+            e["promesses"].append({"nom": nom, "cle": cle, "date": d["date"],
+                                    "auteur": IDS.personne(c, nom), "destinataire": IDS.personne(c)})
             texte = f"Vous promettez à {nom} d'être à quai le jour {d['date']}."
         elif cle == "mere_perdue":
             for n in c.equipage:
@@ -503,54 +592,115 @@ def repondre(c, nom, cle, oui):
             c.vie["fatigue"] = min(100, c.vie["fatigue"] + 1)       # d'autres prennent ses heures
         elif cle == "guerre":
             PSY._esprit(c, nom)["menage"] = True
+    from . import biographies
+    biographies.reponse(c, nom, d, oui)
     c.noter(texte)
     return texte
 
 
+# Les proches à terre sont les relations déjà portées par le passé.
+# Aucun nouveau parent, aucune présence au chevet ne sont déduits du quai.
+NOUVELLES = {
+    "naissance": ("naissance", "Ton enfant est né. Voici la première photo.", -4),
+    "parent_malade": ("deces_parent", "Ton père est mort.", -14),
+}
+
+
+def _promesse(c, nom, engagement):
+    from . import biographies, detours
+    if (c.jour != engagement["date"] or engagement.get("auteur") != IDS.personne(c, nom)
+            or not engagement.get("destinataire") or not biographies.disponible(c, nom)):
+        return
+    port = detours.port_amarrage(c)
+    if port is None and not (c.vie.get("solaire") or {}).get("vol_solaire"):
+        return  # Aucune preuve dans un sens ou dans l'autre.
+    biographies.promesse(c, nom, engagement, port)
+    if _adressee(c, engagement):
+        V._confiance(c, [nom], 20 if port is not None else -45)
+
+
 def _echeances(c, nom, e):
-    """Le jour attendu arrive, que l'on soit rentré ou non."""
+    """La date prévue passe indépendamment des déplacements et des nouvelles."""
+    from . import horloge, temoignages as TEM
     for k, jour in list(e["dates"].items()):
         if c.jour < jour:
             continue
         del e["dates"][k]
         e["finies"].append(k)
-        promis = next((p for p in _etat(c)["promesses"] if p["nom"] == nom and p["cle"] == k), None)
-        if promis:
-            _etat(c)["promesses"].remove(promis)
-        la = not c.mission
-        points, moral, texte = {
-            ("mariage", True): (30, 15, f"{nom} se marie. Tout le bord est invité, et presque tout le monde vient."),
-            ("mariage", False): (-15, -8, f"C'était aujourd'hui le mariage de {nom}. Personne n'ose en parler."),
-            ("naissance", True): (30, 15, f"{nom} a un enfant, et le montre à tout le quai."),
-            ("naissance", False): (-10, -4, f"L'enfant de {nom} est né. La photo a mis du temps à arriver."),
-            ("parent_malade", True): (10, -5, f"{nom} a pu dire adieu à son père."),
-            ("parent_malade", False): (-20, -14, f"Le père de {nom} est mort. La nouvelle arrive par le courrier du soir."),
-        }[k, la]
-        if promis:
-            points += 20 if la else -45
-            texte += " Vous aviez tenu parole." if la else " Vous aviez promis."
-        V._confiance(c, [nom], points)
-        PSY.secouer(c, nom, moral)
-        connaitre(c, nom, k)
-        c.noter(texte)
+        ident = IDS.personne(c, nom)
+        engagement = next((p for p in _etat(c)["promesses"] if p["cle"] == k
+                           and p.get("auteur") == ident and p["date"] == jour), None)
+        if engagement:
+            _etat(c)["promesses"].remove(engagement)
+            _promesse(c, nom, engagement)
+        if not ident:
+            continue
+        ref = f"passes:{k}:{ident}:{jour}"
+        nature = NOUVELLES[k][0] if k in NOUVELLES else "date_mariage"
+        TEM.fait(c, "passes", ref, nature, {"jour": jour, "personne": ident})
+        if k in NOUVELLES:
+            e.setdefault("courrier", []).append({
+                "reference": ref, "cle": k, "jour": jour, "destinataire": ident,
+                "source": "Proches à terre", "canal": "courrier familial",
+                "emission": horloge.instant_du_pas(c), "texte": NOUVELLES[k][1]})
+
+
+def remettre_courrier(c, nom):
+    """Distribution privée au rythme choisi dans le service des transmissions."""
+    from . import biographies, horloge, temoignages as TEM
+    e = _lire(c).get("gens", {}).get(nom, {})
+    attente = e.get("courrier")
+    cadence = PSY.courrier(c)
+    if not attente or cadence == "aucun" or not c.vaisseau.nombre("transmissions"):
+        return 0
+    sim = getattr(c, "bord3d", None)
+    if sim is not None and not any(m.capable and m.objet.type == "transmissions"
+                                  for m in sim.machines.values()):
+        return 0
+    if not biographies.disponible(c, nom):
+        return 0
+    date = horloge.instant_du_pas(c)
+    delai = (7 if cadence == "semaine" else 1) * horloge.JOUR
+    for pli in attente:
+        if (pli["destinataire"] != IDS.personne(c, nom)
+                or date < max(pli["emission"], e.get("derniere_remise", 0)) + delai):
+            continue
+        TEM.verser_document(c, "courrier", pli["reference"], NOUVELLES[pli["cle"]][0],
+                            pli, destinataire=TEM.adresse_personnelle(c, nom))
+        attente.remove(pli)
+        e["derniere_remise"] = date
+        biographies.nouvelle(c, nom, pli)
+        PSY.secouer(c, nom, NOUVELLES[pli["cle"]][2])
+        return 1
+    return 0
 
 
 def journee(c):
+    from . import biographies, commandement
     e = _etat(c)
     # Une personne en formation à terre conserve son passé sans participer à la vie du bord.
-    e["gens"] = {n: x for n, x in e["gens"].items() if n in c.equipage or n in c.perso["absents"]}
+    e["gens"] = {n: x for n, x in e["gens"].items()
+                 if n in c.equipage or n in c.perso["absents"] or n == c.capitaine["nom"]}
     e["promesses"] = [p for p in e["promesses"] if p["nom"] in c.equipage]
     for n in sorted(c.equipage):
         _echeances(c, n, _gens(c, n))
+        remettre_courrier(c, n)
+    titulaire = c.capitaine["nom"]
+    if titulaire in e["gens"]:
+        _echeances(c, titulaire, e["gens"][titulaire])
+        remettre_courrier(c, titulaire)
     for d in [d for d in e["demandes"] if d["nom"] not in c.equipage or c.jour - d["jour"] > ATTENTE]:
         e["demandes"].remove(d)
-        if d["nom"] in c.equipage:
+        if _adressee(c, d):
             V._confiance(c, [d["nom"]], -8)
             c.noter(f"{d['nom']} n'attend plus votre réponse.")
-    if porte(c) == "fermee" or c.jour < e.get("prochaine", 0) or e["demandes"]:
+    if (porte(c) == "fermee" or c.jour < e.get("prochaine", 0) or e["demandes"]
+            or not commandement.titulaire_peut_agir(c)):
         return
     possibles = []
     for n in sorted(c.equipage):
+        if not biographies.disponible(c, n, parole=True):
+            continue
         x = _gens(c, n)
         for k in histoires(c, n):
             if k in DEMANDES and k not in x.get("demandees", ()) and c.equipage[n]["confiance"] >= (450 if porte(c) == "second" else RESERVE):
@@ -560,8 +710,9 @@ def journee(c):
         _, n, k = min(possibles)
         x = _gens(c, n)
         x.setdefault("demandees", []).append(k)
-        connaitre(c, n, k)
-        d = {"nom": n, "cle": k, "jour": c.jour}
+        connaitre(c, n, k, prive=True)
+        d = {"nom": n, "cle": k, "jour": c.jour,
+             "auteur": IDS.personne(c, n), "destinataire": IDS.personne(c)}
         if k in x["dates"]:
             d["date"] = x["dates"][k]
         e["demandes"].append(d)
@@ -575,4 +726,6 @@ def connues(c, nom):
 
 
 def vue(c):
-    return {"porte": porte(c), "portes": PORTES, "demandes": demandes(c), "promesses": [f"{p['nom']} : à quai le jour {p['date']}" for p in _lire(c).get("promesses", ())]}
+    engagements = [f"{p['nom']} : à quai le jour {p['date']}"
+                   for p in _lire(c).get("promesses", ()) if _adressee(c, p)]
+    return {"porte": porte(c), "portes": PORTES, "demandes": demandes(c), "promesses": engagements}

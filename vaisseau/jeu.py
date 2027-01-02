@@ -49,6 +49,7 @@ from chantier import propulsions as PR
 from chantier import renseignement as RE
 from chantier import interventions as IV
 from chantier import quarts as Q
+from chantier import organisation as ORG
 from chantier import travaux as T
 from chantier import vie as V
 from chantier.carriere import Carriere
@@ -71,11 +72,10 @@ from .continuations import LecteurContinu, commande_directe, contexte as context
 from .interface import simplifier
 from .moteur import OrdreInvalide
 from .pesee import Pesee
-from .sauvegarde import equiper
 from .section import CONSIGNES, ORDRES
 
 MINUTES_MAX, SECONDES_MAX = 2880, 120
-VERSION_PLAYTEST = "Playtest B.2"
+VERSION_PLAYTEST = "Playtest C — Monde vivant"
 CONSOLE = 60       # derniers textes gardés
 
 
@@ -181,11 +181,12 @@ class Jeu:
             self._archives_vue = None
             self._console_capitaine = IDS.personne(self.c)
 
-    def _ecrire(self, texte):
+    def _ecrire(self, texte, *, notice=True):
         self._verifier_destinataire()
         if str(texte).strip():
             self.console = [*self.console, str(texte).strip("\n")][-CONSOLE:]
-            CAM.recevoir_notice(self.c, texte, "Échange avec le commandement", "dialogue")
+            if notice:
+                CAM.recevoir_notice(self.c, texte, "Échange avec le commandement", "dialogue")
 
     # --- Ce que la page demande --------------------------------------------------------------------
     def duree_demandee(self, d):
@@ -546,9 +547,11 @@ class Jeu:
     def _armer(self):
         """(tuiles de tourelle, missiles en soute, technologies, titres, ce que le capitaine a choisi, missiles dessinés à bord)."""
         d = self.c.exporter(avec_activite=False)
-        options, sues, titres = equiper(d)[1], espace.connues(d), SA.titres(self.c.societe, SA.BORD)
+        # La réserve existe aussi à quai sans équipage. Aucun exercice à construire.
+        total = MU.etat(self.c)["missiles"]
+        sues, titres = espace.connues(d), SA.titres(self.c.societe, SA.BORD)
         # On monte sur les emplacements installés, pas seulement ceux prêts à tirer.
-        return len(TU.supports_bord(self.c)), options["missiles"], sues, titres, espace.armement(d), missiles.propres(d, sues, titres)
+        return len(TU.supports_bord(self.c)), total, sues, titres, espace.armement(d), missiles.propres(d, sues, titres)
 
     def _vitrine_armes(self):
         nombre, total, sues, titres, voulu, siens = self._armer()
@@ -666,6 +669,12 @@ class Jeu:
         """Engager, renvoyer, nommer, punir, entraîner. Les règles disent si votre grade, votre influence et l'escale le permettent."""
         self._au_calme()
         self._ecrire(passerelle.agir(self.c, d))
+        if d["faire"] == "punir":
+            peine = COM.PEINES[d["peine"]]
+            if peine.get("jours"):
+                self.c.vie["journal_recu"][-1].update(
+                    jour_decision=self.c.jour,
+                    sanction=dict(nom=d["nom"], peine=peine["nom"], fin=self.c.jour + peine["jours"]))
         Q.activer(self.c)
 
     def _visible(self, modele):
@@ -708,15 +717,13 @@ class Jeu:
                     raise Interdit("Seul l'atelier d'un port peut faire cela.")
                 drones = list(a["drones"])
                 if faire == "construire":
-                    if not self.plan or (pb := self.plan.problemes(sues, titres)):
-                        raise Interdit(pb[0] if self.plan else "Il n'y a pas de plan sur la table.")
+                    if not self.plan:
+                        raise Interdit("Il n'y a pas de plan sur la table.")
+                    exemplaire = self.plan.fabriquer(c.bord, titres)
                     pris = sum(escadrille.places(Plan.importer(x)) for x in drones)
                     if pris + escadrille.places(self.plan) > escadrille.places_du_bord(export):
                         raise Interdit("Il n'y a pas assez de place dans les hangars.")
-                    cout, neuf = self.plan.prix, self.plan.exporter()
-                    c.vie["drone_seq"] = int(c.vie.get("drone_seq") or 0) + 1
-                    neuf["id"] = f"dr-{c.vie['drone_seq']}"
-                    drones.append(neuf)
+                    cout, neuf = exemplaire.prix, exemplaire.exporter()
                 else:
                     n = d["n"]
                     if isinstance(n, bool) or not isinstance(n, int) or not 0 <= n < len(drones):
@@ -736,6 +743,10 @@ class Jeu:
                         del drones[n]
                 if cout > c.credits:
                     raise Interdit(f"Il faut {cout} crédits, vous en avez {c.credits}.")
+                if faire == "construire":
+                    c.vie["drone_seq"] = int(c.vie.get("drone_seq") or 0) + 1
+                    neuf["id"] = f"dr-{c.vie['drone_seq']}"
+                    drones.append(neuf)
                 c.credits -= cout
                 q["atelier"] = {**a, "drones": drones}
             else:
@@ -756,9 +767,19 @@ class Jeu:
 
     def _homme(self, d):
         c, nom, quoi = self.c, d.get("nom"), d["action"]
-        if not self.b or quoi not in ("postes", "ordonner", "ordonner_a_tous", "annuler", "aliter", "purger", "rapport"):
+        if not self.b or quoi not in ("postes", "relever", "ordonner", "ordonner_a_tous", "annuler", "aliter", "purger", "rapport"):
             self._au_calme()
-        if quoi == "ordonner":
+        if quoi == "planifier":
+            ORG.planifier(c, d)
+        elif quoi == "retirer_creneau":
+            ORG.retirer(c, nom, d["id"])
+        elif quoi == "designation":
+            ORG.designation(c, d)
+        elif quoi == "relever":
+            BR.reaffecter(c, d["poste"], nom)
+            if self.b and hasattr(self.b, "suivre_postes"):
+                self.b.suivre_postes()
+        elif quoi == "ordonner":
             nom, moyen, delai = Q.ordonner(c, nom, d["ordre"], bool(d.get("ensuite")))
             if moyen == "messager":
                 self._ecrire(f"L'intercom est muet : l'ordre atteindra {nom} dans {delai} minutes.")
@@ -920,7 +941,8 @@ class Jeu:
         except OSError as e:
             raise Interdit(f"Sauvegarde impossible : {e.strerror or e}. La sauvegarde précédente est intacte.") from e
         self.fichier = self._fichier_enregistre = fichier
-        self._ecrire(f"Partie sauvegardée : {self.fichier}.")
+        # L’accusé du système de fichiers ne constitue pas un rapport reçu en jeu.
+        self._ecrire(f"Partie sauvegardée : {self.fichier}.", notice=False)
 
     # --- Ce que la page montre ------------------------------------------------------------------------
     def etat(self, connu=None, refus=None):
@@ -1030,6 +1052,7 @@ class Jeu:
         r = {"credits": c.credits, "capitaine": c.capitaine["nom"], "grade": c.grade["nom"], "vaisseau": C.NOM_VAISSEAU,
              "repas": INT.vue(c), "gravite": G.situation(c)[0] if G.actif(c) else None, "bilan": self._bilan(),
              "gens": [self._personne(n, {p: C.POSTES[p]["nom"] for p, x in noms.items() if x == n}, vu["gens"][n], lieux) for n in gens],
+             "organisation": ORG.vue(c) if self.commandement_disponible else None,
              "travail": [{k: v for k, v in t.items() if k != "retard"} | {"retard": t["retard"] > 25} for t in Q.tableau(c)] if m else [], "rythme": c.vie["rythme"],
              "quarts": {k: f"{k}, lever à {v // 60} h" for k, v in Q.QUARTS.items()}, "taches": {k: t["nom"] for k, t in V.TACHES.items() if k in V.besoins(c)},
              "infirmerie": infirmerie, "medical": medical, "postes": {**BR.vue(c), "exercices": EX.vue(c)}, "objets": self._objets(plan, vu), "cameras": self._cameras(vu, lieux), "officiers": [{"poste": p, "titre": C.POSTES[p]["nom"], "nom": n, "gens": len(Q.service(c, p))} for p, n in noms.items() if n in c.equipage], "besoins": self._besoins(), "elan": self._elan(),
@@ -1040,8 +1063,11 @@ class Jeu:
              "reperes_commandement": TEM.reperes_commandement(c) if self.commandement_disponible else [],
              "journal": I.journal_recus(c, limite=40), "choix": espace.choix()}
         if m:
+            vol = DT.position(c)
+            if r["organisation"] is not None and vol:
+                r["organisation"]["arrivee"] = vol["arrivee"]
             r["mission"] = {"titre": m["contenu"]["titre"], "de": m["contenu"]["de"], "vers": m["contenu"]["vers"], "jours": m["jours"], "duree": m["duree"], "ordre": m["contenu"].get("ordre", ""),
-                            "vol": dire_vol(m["plan"]), "phase": DT.dire_vol(c) or _phase(m["plan"], (m["jours"] + (q["minute"] / 1440 if voyage else 0)) / max(1, m["duree"])),
+                            "vol": dire_vol(m["plan"]), "phase": DT.dire_vol(c, vol) or _phase(m["plan"], (m["jours"] + (q["minute"] / 1440 if voyage else 0)) / max(1, m["duree"])),
                             "suites": [{"cle": f"{p['moteur']} {p['allure']}", "nom": f"{PR.PROPULSIONS[p['moteur']]['nom']}, {PR.ALLURES[p['allure']]['nom'].lower()}", "jours": p["jours"] and p["jours"] - m["jours"], "tonnes": round(sum((p.get("tonnes") or {}).values()), 1), "refus": p["refus"],
                                         "actuel": (p["moteur"], p["allure"]) == (m["plan"]["moteur"], m["plan"]["allure"])} for p in PR.suites_affichees(c)] if voyage and not e else []}
             if e:
@@ -1084,10 +1110,31 @@ class Jeu:
         c = self.c
         prises, total = AME.places(c.vaisseau)
         connues = sues(c.bord)
-        dire = lambda k: ", ".join(f"{GRANDEURS.get(g, g.replace('_', ' '))} {n:+g}" for g, n in OBJETS[k].ameliorees(connues).items()) or OBJETS[k].usage
-        fiche = lambda k: {"id": k, "nom": OBJETS[k].nom, "salle": OBJETS[k].type == "salle", "effet": dire(k)}
+        dire = lambda k: ", ".join(f"{GRANDEURS.get(g, g.replace('_', ' '))} {n:+g}" for g, n in AME.valeurs(c.vaisseau, k, connues).items()) or OBJETS[k].usage
+        from objets import industrie
+        from objets.physique import physique
+
+        catalogue = AME.catalogue(c)
+
+        def fiche(k):
+            item = {"id": k, "nom": OBJETS[k].nom, "salle": OBJETS[k].type == "salle", "effet": dire(k)}
+            # Le devis du port renseigne les modèles accessibles, pas leur état réel.
+            if k not in catalogue:
+                return item
+            modele = physique(k)
+            if modele:
+                item["technique"] = {"masse_kg": modele.masse, "litres": modele.litres}
+            if k in industrie.REPRISE:
+                f = industrie.fiche(k)
+                cycle = industrie.REPRISE[k]
+                item["technique"] = {cle: f[cle] for cle in
+                                     ("masse_kg", "litres", "dimensions_cm", "matieres", "raccords", "entretien")}
+                item["technique"]["cycle"] = {"composants": cycle.pieces, "heures": cycle.heures,
+                                              "travail_kwh": cycle.travail_kwh, "auxiliaires_kw": cycle.auxiliaires_kw}
+            return item
+
         return {"prises": prises, "total": total, "bord": [fiche(k) for k in c.vaisseau.amenagements],
-                "choix": [{**fiche(k), "prix": AME.cout(c, k), "jours": AME.duree(k), "refus": AME.refus(c, k)} for k in AME.catalogue(c) if k not in c.vaisseau.amenagements]}
+                "choix": [{**fiche(k), "prix": AME.cout(c, k), "jours": AME.duree(k), "refus": AME.refus(c, k)} for k in catalogue if k not in c.vaisseau.amenagements]}
 
     def _vols(self, mission):
         """Les façons de faire le prochain voyage. Le joueur choisit ; sinon le pilote décide."""

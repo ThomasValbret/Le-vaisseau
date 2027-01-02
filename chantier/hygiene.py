@@ -121,8 +121,12 @@ def risque_exposition(agent,doses,eau,immunite):
 
 def retour_escale(c):
     """Importation exceptionnelle après une escale vécue, pas de maladie créée en mer."""
-    if c.mission or not getattr(c,"quai",0) or not SA.presente(c):return
-    cle=(c.lieu,c.jour)
+    from . import allegeance as A, contenu as C, detours as DT
+
+    lieu = DT.port_amarrage(c)
+    if lieu not in C.LIEUX or A.refuse(c, lieu) or not getattr(c, "quai", 0) or not SA.presente(c):
+        return
+    cle = (lieu, c.jour)
     e=etat(c)
     if e.get("derniere_importation") == list(cle):return
     e["derniere_importation"]=list(cle)

@@ -58,8 +58,7 @@ class Flotte3D:
     def construire_plan(self,plan,nom,technicien):
         if self.combat or self.mission or not self.amarre:raise ValueError("Construction à quai, hors mission")
         self._equipier_technique(technicien)
-        problemes=plan.problemes(self.savoir_drones(),())
-        if problemes:raise ValueError("; ".join(problemes))
+        plan=plan.fabriquer(self.bord)
         h=self.place_libre(plan)
         if not h:raise ValueError("Il faut une place dans un hangar")
         if not any(m.capable and m.objet.type=="atelier" for m in self.sim.machines.values()):raise ValueError("Atelier indisponible")

@@ -29,6 +29,7 @@ from .aide import ancien_vaisseau, officiers, quitter_la_planete
 
 def en_route(jours=1, graine=3):
     c = Carriere(graine)
+    c.vie["solaire"]["vol_solaire"] = True
     c.mission = {"contenu": {"etapes": []}, "etape": -1, "duree": 400, "jours": 0, "plan": None}
     c._route(jours)
     return c
@@ -122,8 +123,15 @@ class Eau(unittest.TestCase):
     def test_le_port_remplit_et_la_partie_se_garde(self):
         c = en_route(5)
         c = Carriere.importer(json.loads(json.dumps(c.exporter())))
-        self.assertLess(EAU.vue(c)["propre"], 18000)
-        EAU.a_quai(c)
+        avant = EAU.vue(c)["propre"]
+        self.assertLess(avant, 18000)
+        self.assertFalse(EAU.a_quai(c))
+        self.assertEqual(EAU.vue(c)["propre"], avant)
+
+        # Le scénario abstrait rejoint son port de départ, contrat toujours en cours.
+        c.vie["solaire"]["vol_solaire"] = False
+        self.assertEqual(DT.port_amarrage(c), c.lieu)
+        self.assertTrue(EAU.a_quai(c))
         self.assertEqual(EAU.vue(c)["propre"], 18000)
 
 

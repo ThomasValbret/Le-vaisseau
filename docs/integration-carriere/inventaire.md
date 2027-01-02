@@ -4,8 +4,8 @@ Inventaire de développement, non preuve de recette exhaustive ; aucune donnée 
 
 | Ensemble | Entrées |
 |---|---:|
-| technologies | 1672 |
-| objets | 824 |
+| technologies | 1674 |
+| objets | 827 |
 | histoires_codees | 92 |
 | propositions_relevees | 347 |
 | features_suivies | 23 |

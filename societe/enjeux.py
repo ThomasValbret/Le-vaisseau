@@ -30,8 +30,8 @@ SUJETS = {
     "sante": ("ceux qui souffrent", "epidemie detresse usure catastrophe accident refugies exode abandon", "ong onu laboratoire", "vie", 1),
     "pouvoir": ("qui gouverne", "election majorite chute traite traite_armes traite_rompu renversement saisie opposition loi mesure abrogation interdiction deuil", "parti etat cite media", "verite", -1),
     "argent": ("l'argent", "krach fin rachat dette", "banque corporation", "partage", -1),
-    "savoir": ("ce que l'on découvre", "querelle fuite_cerveaux", "laboratoire corporation culte", "temps", 1),
-    "essor": ("ce que l'on bâtit", "chantier germe fondation gisement epuisement communaute renouveau", "corporation etat syndicat", "essor", 1),
+    "savoir": ("ce que l'on découvre", "querelle fuite_cerveaux apprentissage", "laboratoire corporation culte", "temps", 1),
+    "essor": ("ce que l'on bâtit", "chantier germe fondation gisement epuisement communaute renouveau reemploi", "corporation etat syndicat", "essor", 1),
 }
 SUJET = {t: k for k, x in SUJETS.items() for t in x[1].split()}
 INERTIE = 0.6      # ce qu'un sujet garde d'un mois sur l'autre
@@ -94,10 +94,18 @@ def nouveau(s, m):
 
 def _attendre(s, m, cours):
     x = s["enjeux"]["attendues"]
+    # La première promotion ou l'expertise est datée par son ouverture, même si aucune
+    # offre n'est affichée. À son terme, actualiser la rend caduque sans
+    # tirer au sort l'intervention d'un vaisseau.
+    autres = sum(not a.get("naturelle") for a in x.values())
     for e in sorted(cours, key=lambda e: (-e["gravite"], e["id"])):
-        if len(x) >= SUIVIES:
-            break
-        if e["id"] not in x:
+        if e["id"] in x:
+            continue
+        if e["type"] in ("apprentissage", "reemploi"):
+            x[e["id"]] = {"depuis": e["depuis"], "limite": e["fin"] - 1, "naturelle": True,
+                          "occurrence": V.reference(s, e)}
+        elif autres < SUIVIES:
+            autres += 1
             x[e["id"]] = {"depuis": m["mois"], "limite": m["mois"] + 2 + (100 - e["gravite"]) // 25,
                           "occurrence": V.reference(s, e)}
 
@@ -143,7 +151,7 @@ def avancer(s, m):
     r, x = Random(f"enjeux|{s['graine']}|{m['mois']}"), s["enjeux"]
     cours = V.actualiser(s, m)
     _reprendre_echeances(s, cours)
-    dues = [i for i, a in x["attendues"].items() if m["mois"] > a["limite"]]
+    dues = [i for i, a in x["attendues"].items() if not a.get("naturelle") and m["mois"] > a["limite"]]
     for i in dues:
         _echeance(s, m, r, cours[i])
     if dues:

@@ -17,6 +17,7 @@ from technologies.monde import DIFFUSION
 from technologies.monde import LIEUX as PORTS
 
 from . import arsenal as W
+from . import apprentissage as AP
 from . import sillages as SI
 from . import communautes as C
 from . import doctrines as DO
@@ -136,7 +137,13 @@ def _base(s, m, a, b):
     return round(max(-100, min(100, v)))
 
 
-def nouveau(m, monde=None):
+def origines(graine, monde=None):
+    """Création seule. Les institutions participent au semestre précédant le départ."""
+    m = H.nouveau(graine, jusqu_a=max(H.INCIDENT, H.MOIS_DE_DEPART - 6))
+    return m, nouveau(m, monde, avant_depart=True)
+
+
+def nouveau(m, monde=None, *, avant_depart=False):
     """Le système solaire au début de la partie, tiré au sort, posé sur un monde de histoire.py (et sur celui des technologies)."""
     s = {"graine": m["graine"], "ententes": {}, "gens": {}, "population": {l: float(x[1]) for l, x in LIEUX.items()}, "cargaisons": [], "voyages": [], "greves": {},
          "nouvelles": [], "vus": len(m["faits"]), "depart": len(m["faits"]), "savoirs": {}, "inventeurs": {}, "mois_techno": 0, "pouvoir": {}, "debut": m["mois"]}
@@ -150,6 +157,21 @@ def nouveau(m, monde=None):
     for f in H.LIEU:
         s["pouvoir"][f] = max(pretendants(s, f), key=lambda o: s["orgs"][o]["influence"])
     V.animer(s, m, r)
+    if avant_depart:
+        # Les techniques du jour de départ ne sont pas encore disponibles ici.
+        F.ouvrir_entrepots(s)
+        while m["mois"] < H.MOIS_DE_DEPART:
+            faits = H.avancer(m)
+            # Les chutes et les scrutins sont datés. L'influence de fond
+            # est déjà tirée au départ. Sans histoire des techniques, ne
+            # pas lui appliquer six mois d'une tendance supposée neutre.
+            _scrutins(s, m, Random(f"societe|{s['graine']}|{m['mois']}"), faits)
+            AP.avancer(s, m)
+            # Ces archives locales ont des dépositaires. Le bord ne les a
+            # encore ni consultées au port ni reçues par radio.
+            _ecouter_l_histoire(s, m, ateliers_seuls=True)
+        s["debut"] = m["mois"]
+        s["vus"] = s["depart"] = len(m["faits"])
     E.appris(s, monde)
     C.nouveau(s, m, r)
     P.nouveau(s, r)
@@ -198,9 +220,11 @@ def _fait(s, m, type_, f, texte, cles=(), causes=(), **plus):
     return H.ajouter(m, type_, f, None, [*H.causes_de(m, cles), *causes], texte=texte, **plus)
 
 
-def _ecouter_l_histoire(s, m):
+def _ecouter_l_histoire(s, m, *, ateliers_seuls=False):
     """Tout fait du monde devient une nouvelle, qui doit encore voyager."""
     for n in m["faits"][s["vus"]:]:
+        if ateliers_seuls and n["type"] not in AP.FAITS:
+            continue
         if n["f"] == BORD:
             continue  # le vaisseau porte lui-même sa parole : voir temoigner
         if n["type"] == "rumeur" and not {n["auteur"], n["cible"]} <= set(s["orgs"]):
@@ -208,6 +232,10 @@ def _ecouter_l_histoire(s, m):
         lieu = n.get("ou") or H.LIEU[n["g"] if n["type"] == "faux_message" else n["f"]]
         tete = s["pouvoir"][FACTION[lieu]] if lieu in FACTION else max(au(s, lieu), key=lambda o: s["orgs"][o]["influence"])
         origine = {tete, *(o for o in au(s, lieu) if org(s, o).genre == "media")}
+        if n["type"] in AP.FAITS:
+            if n.get("secret"):
+                continue
+            origine = {o for o in (n["qui"], n["partenaire"]) if o in s["orgs"]}
         plus = {"cible": n["cible"], "auteur": n["auteur"]} if n["type"] == "rumeur" else {}
         if n["type"] == "rumeur":
             origine = {n["auteur"]}
@@ -332,7 +360,8 @@ def version(m, n, ecart):
 
 def vu_du_bord(s, m, fait):
     """(texte entendu, fiabilité) d'un fait de histoire.py, ou None si le bord n'en sait rien."""
-    if fait["id"] < s["depart"] or fait["f"] == BORD or fait.get("porte"):  # de l'histoire ancienne, ou un dossier tenu en main
+    ancienne = fait["id"] < s["depart"] and fait["type"] not in AP.FAITS
+    if ancienne or fait["f"] == BORD or fait.get("porte"):
         return H.texte(m, fait), 95
     v = s.get("bord", {}).get(str(fait["id"]))
     return v and (version(m, {"texte": H.texte(m, fait), "type": fait["type"]}, v[2]), v[1])
@@ -506,6 +535,10 @@ def _gouverner(s, m, r, monde, nouveaux):
         e = elans.get(org(s, o).camp, 0)
         x["influence"] += (org(s, o).influence + 25 * e / (abs(e) + 100) - x["influence"]) * 0.03  # l'époque donne raison à certains
         x["franchise"] += (x["franchise"] < GENRES[org(s, o).genre].franchise) * 0.2
+    _scrutins(s, m, r, nouveaux)
+
+
+def _scrutins(s, m, r, nouveaux):
     chutes = {n["f"]: n["id"] for n in nouveaux if n["type"] == "chute"}
     for i, f in enumerate(H.LIEU):
         if f not in chutes and (m["mois"] + 11 * i) % 48:
@@ -584,6 +617,7 @@ def avancer(s, m, monde=None, lieu=None):
     M.avancer(s, m, r)
     SV.avancer(s, m)
     F.avancer(s, m)
+    AP.avancer(s, m)
     O.avancer(s, m, r)
     D.avancer(s, m, r)
     if m["mois"] % 3 == 0:
