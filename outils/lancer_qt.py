@@ -23,7 +23,7 @@ def choisir_python():
             return python
     print("La passerelle requiert Qt WebEngine. Le premier téléchargement fait environ 260 Mo.\n"
           "Le jeu installera les bibliothèques dans .venv-qt, sans changer le Python du système.\n"
-          "Pour jouer sans installation, choisissez le lanceur Web.")
+          "Pour jouer sans installation, choisissez Lancer (Web).")
     try:
         accord = input("Installer Qt dans ce dossier maintenant ? [o/N] ")
     except (EOFError, KeyboardInterrupt):
@@ -40,7 +40,7 @@ def main():
     try:
         python = choisir_python()
         if python is not None:
-            return subprocess.call([python, "-m", "vaisseau", "--client", "qt", *sys.argv[1:]])
+            return subprocess.call([python, "-m", "vaisseau", "--client", "bureau", *sys.argv[1:]])
     except (OSError, subprocess.CalledProcessError) as erreur:
         print(f"Impossible de préparer Qt. {erreur}\nConsultez DEMARRER.txt.", file=sys.stderr)
         return 1

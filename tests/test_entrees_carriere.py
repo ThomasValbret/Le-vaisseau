@@ -10,45 +10,43 @@ from tempfile import TemporaryDirectory
 from chantier import horloge as H, leurres as L, quarts as Q, sante as SA
 from chantier import histoire, intendance
 from chantier.vaisseau import Interdit
-from vaisseau import campagne
 from vaisseau.approche import Pourparlers, parlementer
 from vaisseau.jeu import Jeu
 from vaisseau.partie_hybride import PartieHybride
-from vaisseau.terminal import demander
 
 
 class EntreesCarriere(unittest.TestCase):
-    def test_decision_reportee_au_terminal_puis_reprise_de_la_sauvegarde(self):
+    def test_decision_reportee_au_pupitre_puis_reprise_de_la_sauvegarde(self):
         j = Jeu()
-        demander(j, "partir")
+        j.agir({"type": "ligne", "ligne": "partir"})
         j.c._parvenir()
         decision = j.etat()["decision"]
         instant = H.instant(j.c)
         j.c.vie.update(alarme_salve="Alerte reçue pour la recette.",
                        preuve_alarme_salve={"source": "Veille", "canal": "intercom"})
-        arret = demander(j, "temps 5")
+        arret = j.agir({"type": "temps", "secondes": 5})
         self.assertTrue(any(e["pause"] for e in arret["evenements"]))
         self.assertEqual(arret["avance"]["jouees"], 0)
-        reprise = demander(j, "temps 5")
+        reprise = j.agir({"type": "temps", "secondes": 5})
         self.assertEqual(reprise["decision"], decision)
         self.assertEqual(reprise["avance"]["jouees"], 5)
         corps = SA.corps(j.c, j.c.capitaine["nom"])
         corps["o2_cellulaire"] = 100
-        self.assertIn("indisponible", demander(j, "1")["refus"])
-        self.assertEqual(demander(j, "temps 3")["avance"]["jouees"], 3)
+        self.assertIn("indisponible", j.agir({"type": "ligne", "ligne": "1"})["refus"])
+        self.assertEqual(j.agir({"type": "temps", "secondes": 3})["avance"]["jouees"], 3)
         corps["o2_cellulaire"] = 1000
         with TemporaryDirectory() as dossier:
             fichier = Path(dossier) / "partie.json"
-            self.assertIsNone(demander(j, f"sauver {fichier}")["refus"])
+            self.assertIsNone(j.agir({"type": "ligne", "ligne": f"sauver {fichier}"})["refus"])
             relu = Jeu(fichier)
             self.assertEqual(relu.etat()["decision"], decision)
             self.assertEqual(H.instant(relu.c), instant + 8)
-            self.assertEqual(demander(relu, "temps 5")["avance"]["jouees"], 5)
-            self.assertIsNone(demander(relu, "1")["refus"])
+            self.assertEqual(relu.agir({"type": "temps", "secondes": 5})["avance"]["jouees"], 5)
+            self.assertIsNone(relu.agir({"type": "ligne", "ligne": "1"})["refus"])
 
     def test_minuit_ne_reannonce_pas_une_decision_pendante_et_traite_les_echeances(self):
         j = Jeu()
-        demander(j, "partir")
+        j.agir({"type": "ligne", "ligne": "partir"})
         c = j.c
         c._parvenir()
         etape, mois = c.etape(), c.monde["mois"]
@@ -86,7 +84,7 @@ class EntreesCarriere(unittest.TestCase):
         corps = SA.corps(c, c.capitaine["nom"])
         corps["o2_cellulaire"] = 100
         self.assertFalse(j.commandement_disponible)
-        self.assertIn("indisponible", demander(j, "promettre")["refus"])
+        self.assertIn("indisponible", j.agir({"type": "ligne", "ligne": "promettre"})["refus"])
         self.assertEqual(j.avancer_secondes(7)["avance"]["jouees"], 7)
         self.assertEqual((H.instant(c), f["instant"]), (instant + 12, instant + 12))
         self.assertNotEqual(f["p"], position)
@@ -94,10 +92,10 @@ class EntreesCarriere(unittest.TestCase):
         self.assertIs(j.a, p)
         self.assertEqual((p.porte_parole, p.tours, p.dits, p.fin), (voix, 0, [], None))
         corps["o2_cellulaire"] = 1000
-        self.assertIsNone(demander(j, "promettre")["refus"])
+        self.assertIsNone(j.agir({"type": "ligne", "ligne": "promettre"})["refus"])
         self.assertEqual(p.dits, ["promettre"])
 
-    def test_le_terminal_reprend_et_enregistre_la_rencontre(self):
+    def test_le_controleur_reprend_et_enregistre_la_rencontre(self):
         j = Jeu()
         j.agir({"type": "partie", "faire": "scenario", "scenario": "escorte"})
         with TemporaryDirectory() as dossier:
@@ -105,10 +103,14 @@ class EntreesCarriere(unittest.TestCase):
             apres = Path(dossier) / "après le contact.json"
             self.assertIsNone(j.agir({"type": "sauver", "fichier": str(avant)})["refus"])
             resultat = subprocess.run(
-                [sys.executable, "-m", "chantier", str(avant)],
-                input=f"temps 60\nsauver {apres}\nquitter\n", encoding="utf-8",
+                [sys.executable, "-c",
+                 "import sys; from vaisseau.jeu import Jeu; j = Jeu(sys.argv[1]); "
+                 "assert not j.avancer_secondes(60)['refus']; "
+                 "assert not j.agir(dict(type='sauver', fichier=sys.argv[2]))['refus']; "
+                 "print(j.etat()['mode'])", str(avant), str(apres)],
+                encoding="utf-8",
                 capture_output=True, check=True, timeout=60)
-            self.assertIn("Tactique", resultat.stdout)
+            self.assertEqual(resultat.stdout.strip(), "bataille")
             self.assertTrue(apres.exists(), resultat.stdout)
             p = PartieHybride.charger(apres)
         self.assertEqual(H.instant(p.c), H.instant(j.c) + 60)
@@ -169,14 +171,12 @@ class EntreesCarriere(unittest.TestCase):
     def test_point_entree_campagne_conserve_le_calcul_persistant(self):
         j = Jeu()
         j.agir({"type": "partie", "faire": "scenario", "scenario": "escorte"})
-        entree = iter(("temps 60", "quitter"))
-        sorties = []
         instant = H.instant(j.c)
-        campagne.jouer(j.c, lambda _: next(entree), sorties.append)
+        sortie = j.agir({"type": "temps", "secondes": 60})
         self.assertEqual(H.instant(j.c), instant + 60)
         self.assertEqual(j.c.activite_spatiale["suite"]["type"], "rencontre")
         self.assertIs(j.c.activite_spatiale["calcul"].sim, j.c.bord3d)
-        self.assertTrue(any("Tactique" in texte for texte in sorties))
+        self.assertEqual(sortie["mode"], "bataille")
 
     def test_titulaire_inconscient_ne_commande_pas_et_le_monde_avance(self):
         for succession in (False, True):

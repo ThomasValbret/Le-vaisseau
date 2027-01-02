@@ -1220,8 +1220,8 @@ class Pesanteur(unittest.TestCase):
         import sys
         aide = subprocess.run([sys.executable, "-m", "vaisseau", "--help"], capture_output=True, text=True, check=True)
         self.assertNotIn("--texte", aide.stdout)
-        self.assertIn("--jouer", aide.stdout)
-        self.assertIn("--desktop", aide.stdout)
+        self.assertIn("--partie", aide.stdout)
+        self.assertIn("--client {web,bureau}", aide.stdout)
 
     def test_reprendre_la_main_ne_reactive_pas_la_delegation(self):
         p = PartieHybride(Carriere("trace"))

@@ -1,11 +1,9 @@
 #!/bin/sh
 cd "$(dirname "$0")" || exit 1
-if [ -z "$VAISSEAU_CHROMIUM" ]; then
-    for chrome in "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" "/Applications/Chromium.app/Contents/MacOS/Chromium"; do
-        if [ -x "$chrome" ]; then
-            export VAISSEAU_CHROMIUM="$chrome"
-            break
-        fi
-    done
-fi
-exec sh ./Lancer.command --client bureau --port 0 "$@"
+for python in python3.12 python3; do
+    if "$python" -c 'import sys; sys.exit(sys.version_info < (3, 12))' 2>/dev/null; then
+        exec "$python" outils/lancer_qt.py "$@"
+    fi
+done
+echo 'Installez Python 3.12 puis relancez Le Vaisseau.'
+exit 1

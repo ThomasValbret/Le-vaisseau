@@ -1,6 +1,6 @@
-"""Façade du client 3D : la carrière historique, vue par le moteur physique.
+"""Façade de simulation 3D : la carrière historique, vue par le moteur physique.
 
-Le client Qt lit `sim`, `profils` et quelques commandes. Toute règle de carrière
+Le calcul spatial lit `sim`, `profils` et quelques commandes. Toute règle de carrière
 passe par `Carriere`. Cette façade ne tient ni relations, ni budget, ni acte parallèles.
 """
 
@@ -122,7 +122,7 @@ class PartieHybride:
         p = Path(fichier)
         d = json.loads(p.read_text(encoding="utf-8"))
         if d.get("format") == "vaisseau-3d" or "simulation" in d:
-            raise ValueError("Cette sauvegarde vient du banc 3D seul. Ouvrez une carrière : python3 -m vaisseau --jouer FICHIER")
+            raise ValueError("Cette sauvegarde vient du banc 3D seul. Ouvrez une carrière : python3 -m vaisseau --partie FICHIER")
         from .jeu import Jeu
         jeu = Jeu(str(p), carriere=Carriere.importer(d))
         return cls(jeu.c, str(p), jeu=jeu)

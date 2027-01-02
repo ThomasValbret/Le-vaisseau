@@ -18,7 +18,7 @@ class EntreeQt(unittest.TestCase):
         qt.lancer.return_value = 0
         with TemporaryDirectory() as dossier, patch.object(Path, 'cwd', return_value=Path(dossier)), \
                 patch.dict(sys.modules, {'vaisseau.bureau_qt': qt}), \
-                patch.object(sys, 'argv', ['vaisseau', '--client', 'qt', '--graine', 'Méridien', '--port', '9210']), \
+                patch.object(sys, 'argv', ['vaisseau', '--client', 'bureau', '--graine', 'Méridien', '--port', '9210']), \
                 patch('vaisseau.serveur.lancer', side_effect=AssertionError('deuxième client')), \
                 patch('vaisseau.jeu.Carriere', side_effect=AssertionError('monde prématuré')):
             self.assertEqual(entree.main(), 0)
@@ -38,7 +38,7 @@ class EntreeQt(unittest.TestCase):
             self.assertIsNone(jeu.agir({'type': 'sauver', 'fichier': str(fichier)})['refus'])
             avant = fichier.read_bytes()
             with patch.dict(sys.modules, {'vaisseau.bureau_qt': qt}), \
-                    patch.object(sys, 'argv', ['vaisseau', '--client', 'qt', '--partie', str(fichier)]):
+                    patch.object(sys, 'argv', ['vaisseau', '--client', 'bureau', '--partie', str(fichier)]):
                 entree.main()
             repris, port = qt.lancer.call_args.args
             self.assertEqual(port, 0)
@@ -50,7 +50,7 @@ class EntreeQt(unittest.TestCase):
 
     def test_indisponible_indique_la_dependance_facultative(self):
         with patch.dict(sys.modules, {'vaisseau.bureau_qt': None}), \
-                patch.object(sys, 'argv', ['vaisseau', '--client', 'qt']), \
+                patch.object(sys, 'argv', ['vaisseau', '--client', 'bureau']), \
                 patch.object(Jeu, '_sauvegardes', return_value=[]), \
                 redirect_stderr(StringIO()) as erreurs, self.assertRaises(SystemExit) as sortie:
             entree.main()

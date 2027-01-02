@@ -1,8 +1,19 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-for %%D in ("%ProgramFiles%" "%ProgramFiles(x86)%" "%LocalAppData%") do (
-  if not defined VAISSEAU_CHROMIUM if exist "%%~D\Google\Chrome\Application\chrome.exe" set "VAISSEAU_CHROMIUM=%%~D\Google\Chrome\Application\chrome.exe"
-  if not defined VAISSEAU_CHROMIUM if exist "%%~D\Microsoft\Edge\Application\msedge.exe" set "VAISSEAU_CHROMIUM=%%~D\Microsoft\Edge\Application\msedge.exe"
+py -3.12 -V >nul 2>nul
+if errorlevel 1 goto python
+py -3.12 outils\lancer_qt.py %*
+goto fin
+:python
+python -c "import sys; sys.exit(sys.version_info < (3,12))" >nul 2>nul
+if errorlevel 1 (
+  echo Installez Python 3.12 puis relancez Le Vaisseau.
+  pause
+  exit /b 1
 )
-call Lancer.cmd --client bureau --port 0 %*
+python outils\lancer_qt.py %*
+:fin
+set "resultat=%errorlevel%"
+if not "%resultat%"=="0" pause
+exit /b %resultat%
