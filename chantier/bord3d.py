@@ -2100,6 +2100,9 @@ def _replacer_gens(c):
     for nom in list(sim.plan.gens):
         if nom not in voulus:
             del sim.plan.gens[nom]
+    # Une marche modifie le bras de levier sans attendre la poussée suivante.
+    # La clé de masse du plan tient compte des cases et des masses humaines.
+    sim.vol.centre_masse = PA.centre_vol(sim.plan)
     sim.reconcilier()
     _feux(c)
 

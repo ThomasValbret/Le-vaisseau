@@ -1818,13 +1818,14 @@ def avancer_secondes(c, secondes, pas=1, *, physique=None, interrompre=lambda: F
     if physique is None or not actif(c):
         activer(c)
     plan = None
+    a_quai = False
     def minutes(dt):
         nonlocal plan
         if plan is None:
             plan = Plan(c)
             for g in c.vie["quarts"]["gens"].values():
                 g["trace"] = []
-        plan, ev = _pas_bord(c, plan, dt)
+        plan, ev = _pas_bord(c, plan, dt, a_quai=a_quai)
         return ev
     # La veille de la carrière ne se superpose pas au lecteur tactique actif.
     from . import veille_monde as VM
@@ -1847,11 +1848,22 @@ def avancer_secondes(c, secondes, pas=1, *, physique=None, interrompre=lambda: F
         from . import cameras as CAM
         CAM.recevoir_notice(c, alarme, preuve["source"], preuve["canal"], "alerte")
         return [dict(_evenement("impact", alarme, pause=True), **preuve)]
+
+    def limite():
+        nonlocal a_quai
+        # Une minute de marche peut changer la case occupée, ce que l'on
+        # voit et le centre de masse avant le prochain calcul physique.
+        # La dernière minute de travaux commence elle aussi à quai.
+        a_quai = DT.port_amarrage(c) is not None
+        if pas == 1 or (a_quai and c.vie["quarts"]["gens"]):
+            return 1
+        return 1 if _pressant(c) or (physique is None and VM.candidats(c)) else pas
+
     return H.avancer(c, secondes, physique or (lambda dt: B3.avancer(c, dt / 60)), minutes,
-                     lambda: 1 if pas == 1 or _pressant(c) or (physique is None and VM.candidats(c)) else pas, interrompre, echeances=echeances)
+                     limite, interrompre, echeances=echeances)
 
 
-def _pas_bord(c, plan, dt):
+def _pas_bord(c, plan, dt, *, a_quai):
     """Services discrets du bord, exactement une fois par minute vécue.
     Pas de mouvement global ici : la physique a déjà avancé.
     """
@@ -1940,8 +1952,10 @@ def _pas_bord(c, plan, dt):
             evenements.append(_evenement("repas", f"Repas de {service['creneau']} : {len(service['manques'])} personne(s) n'ont pas été servies.", pause=True))
     evenements += [_evenement("postes", t, pause=pause) for t, pause in BR.passer(c, dt)]
     from . import enfance as EN, familles as FAM
-    if FAM.presents(c):
+    enfants = FAM.presents(c)
+    if enfants:
         EN.pas(c,plan,q["minute"],alerte=bool(BR.etat(c)))
+    if enfants or (a_quai and getattr(c, "bord3d", None) is not None):
         B3._replacer_gens(c)
     from . import cameras as CAM
     for nom in q["gens"]:

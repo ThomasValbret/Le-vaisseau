@@ -29,7 +29,7 @@ def instant(c):
 
 
 def instant_du_pas(c):
-    """Date de fin du pas physique en cours, sinon date civile effective.
+    """Date de fin du pas en cours, sinon date civile effective.
 
     Le calendrier publie ce contexte transitoire aux solveurs. Il ne constitue
     pas un compteur sauvegardé ou une seconde avance du temps.
@@ -114,13 +114,16 @@ def avancer(c, secondes, physique, minutes, limite, interrompre=lambda: False, *
         try:
             physique(h)
             RS.avancer_projectiles(c, avant)
+            n, fraction = divmod(s + h, MINUTE)
+            c.vie["horloge"]["seconde"] = fraction
+            reste -= h
+            if n:
+                # La marche et les actes achevés pendant ces minutes ont la
+                # même échéance que la physique. Le calendrier civil n'est
+                # incrémenté qu'au terme de leur traitement par les quarts.
+                evenements.extend(minutes(n))
         finally:
             _PAS_EN_COURS.reset(jeton)
-        n, fraction = divmod(s + h, MINUTE)
-        c.vie["horloge"]["seconde"] = fraction
-        reste -= h
-        if n:
-            evenements.extend(minutes(n))
         evenements.extend(echeances())
         if interrompre() or any(e.get("pause") for e in evenements):
             break
