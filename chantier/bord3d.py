@@ -302,6 +302,7 @@ def placer_solaire(c):
     """Tient la position solaire. Une fois le voyage commencé, la carte ne replace plus le vaisseau."""
     if not getattr(c, "societe", None) or not getattr(c, "lieu", None):
         return None
+    from .horloge import date
     actuel = c.vie.get("solaire")
     if c.mission and actuel and actuel.get("integre"):
         actuel["lieu"] = (c.mission.get("contenu") or {}).get("vers") or c.lieu
@@ -309,13 +310,17 @@ def placer_solaire(c):
         return actuel
     if c.mission:
         depart = (c.mission.get("contenu") or {}).get("de") or c.lieu
-        from .horloge import date
         jour0 = date(c)   # la carte et les astres tournent à l'heure du bord
         position, vitesse = _port(c, depart, jour0)
         lieu = (c.mission.get("contenu") or {}).get("vers") or c.lieu
         c.vie["solaire"] = {"repere": "solaire", "lieu": lieu, "jour": c.jour, "jour0": jour0, "secondes": 0.0, "position": position, "vitesse": vitesse, "integre": True}
         return c.vie["solaire"]
-    position, vitesse = _port(c, c.lieu)
+    # Le port a tourné depuis minuit. Au raccord, conserver l'état du
+    # rendez-vous mesuré au lieu de déplacer la coque jusqu'au centre.
+    if actuel and actuel.get("vol_solaire") and actuel.get("lieu") == c.lieu:
+        position, vitesse = actuel["position"], actuel["vitesse"]
+    else:
+        position, vitesse = _port(c, c.lieu, date(c))
     c.vie["solaire"] = {"repere": "solaire", "lieu": c.lieu, "jour": c.jour, "position": position, "vitesse": vitesse, "integre": False}
     return c.vie["solaire"]
 

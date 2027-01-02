@@ -1534,7 +1534,11 @@ class Carriere:
         reprise = m.pop("reprise", None)
         if reprise:  # le bord s'est soulevé avant cette étape : on finit le chemin
             jours = max(1, jours) if but == "arrivee" else reprise["jours"]
-        if jours and "quarts" in self.vie:  # le temps continu fera la route, puis appellera _parvenir
+        # Pendant une décision au port le monde continue. Une réponse ne
+        # rétablit ni le rendez-vous perdu ni les travaux encore en cours.
+        attente_quai = (fini and m["contenu"].get("de") != m["contenu"].get("vers")
+                         and (DT.en_vol(self, sans_route=True) or DT.amarre(self)))
+        if (jours or attente_quai) and "quarts" in self.vie:  # _parvenir attendra le rendez-vous
             self.vie["quarts"]["voyage"] = {"jours": jours, "fini": fini, "but": but}
             return
         while jours > 0:
@@ -1788,7 +1792,12 @@ class Carriere:
             F.ranger(self, modele, Vaisseau.importer(epave), "bord")
             self.noter(f"Amarré à quai : {F.nom(modele).lower()}. Il est à vous, et il y a de quoi réparer.")
         eclat = self.mission.get("eclat") and not retenue and m.get("niveau", self.rang) >= self.rang - 1  # un exploit trop facile ne compte plus
+        amarrage = B3.au_port(self)
         self.mission = None
+        if amarrage:
+            # Le dernier pas de vol est déjà joué. Détacher la route à cet
+            # instant, avant toute opération de quai ou sauvegarde.
+            B3.placer_solaire(self)
         EC.arriver(self, m["vers"])
         self.vie.pop("route", None)
         self.vie.pop("g_valides", None)
