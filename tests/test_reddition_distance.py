@@ -97,35 +97,69 @@ class Reddition(unittest.TestCase):
         self.assertEqual(c.mission["depeche"], "intacte")
 
     def test_la_lecture_apres_reprise_engage_le_client(self):
-        porteur = test_plis.porteur()
-        for substitution in (False, True):
-            with self.subTest(substitution=substitution):
+        # La première inspection peut être authentique. Exiger les deux
+        # issues effectives, sans forcer le tirage ni modifier la dépêche.
+        attendus = {"sans inspection", "inspection", "substitution"}
+        for graine in range(12):
+            porteur = Carriere(graine)
+            if not test_plis.PL.depeches(porteur):
+                continue
+            for controle in ([False, True] if "sans inspection" in attendus else [True]):
                 genes = [test_plis.opposant(porteur)]
-                if substitution:
+                if controle:
                     genes.insert(0, test_plis.opposant(porteur, moyens=["substitution"]))
-                c = test_plis.depart(genes)
-                if substitution:
-                    test_plis.choisir(c, "La laisser faire")
-                    self.assertEqual(c.mission["depeche"], "changee")
-                contenu = c.mission["contenu"]
-                pli, client = contenu["pli"], contenu["client"]
-                acte = deepcopy(c.societe["depeches"][pli])
-                contacts, service = dict(c.contacts), c.service
-                self.assertEqual(c.etape()["choix"][0]["combat"], "interception")
-                campagne.tour(c, "1", lambda *_: "rendre", lambda _: None)
-                reprise = Carriere.importer(json.loads(json.dumps(c.exporter())))
-                for bord in (c, reprise):
-                    self.assertEqual(bord.mission["contenu"]["pli"], pli)
-                    self.assertEqual(bord.societe["depeches"][pli], acte)
-                    self.assertEqual(bord.mission["depeche"], "changee" if substitution else "intacte")
-                    self.assertEqual(bord.contacts, contacts)
-                    self.assertEqual(bord.service, service)
-                    self.assertFalse(bord.mission.get("eclat"))
-                test_plis.choisir(reprise, "Entrer")
-                test_plis.choisir(reprise, "Lire l'acte tel")
-                self.assertNotIn(pli, reprise.societe["depeches"])
-                variation = travaux.contact(reprise, client) - contacts.get(client, 0)
-                if substitution:
-                    self.assertLess(variation, 0)
-                else:
-                    self.assertGreater(variation, 0)
+                c = test_plis.depart(genes, partie=Carriere.importer(porteur.exporter()))
+                cas = "sans inspection"
+                if controle:
+                    option, = [x for x, _ in c.choix() if x["texte"] == "La laisser faire"]
+                    cas = "substitution" if "pli" in option["effets"] else "inspection"
+                if cas not in attendus:
+                    continue
+                attendus.remove(cas)
+                with self.subTest(graine=graine, cas=cas):
+                    self._lecture_apres_reprise(c, cas)
+            if not attendus:
+                break
+        self.assertFalse(attendus, f"Circonstances non exercées : {attendus}")
+
+    def _lecture_apres_reprise(self, c, cas):
+        substitution = cas == "substitution"
+        if cas != "sans inspection":
+            test_plis.choisir(c, "La laisser faire")
+        if substitution:
+            self.assertEqual(c.mission["depeche"], "changee")
+            self.assertTrue(c.mission["par"])
+        else:
+            self.assertEqual(c.mission.get("depeche", "intacte"), "intacte")
+        contenu = c.mission["contenu"]
+        pli, client = contenu["pli"], contenu["client"]
+        acte = deepcopy(c.societe["depeches"][pli])
+        contacts, service = dict(c.contacts), c.service
+        self.assertEqual(c.etape()["choix"][0]["combat"], "interception")
+        # Franchir le même jalon sans combat, transfert ni choix
+        # commercial. La diffusion ordinaire continue sur le trajet.
+        temoin = Carriere.importer(c.exporter())
+        temoin._avancer()
+        diffusion = temoin.societe["depeches"][pli]["connue"]
+        self.assertGreaterEqual(diffusion, acte["connue"])
+        self.assertLessEqual(diffusion, 100)
+        attendu = {**acte, "connue": diffusion}
+        self.assertEqual(temoin.societe["depeches"][pli], attendu)
+        campagne.tour(c, "1", lambda *_: "rendre", lambda _: None)
+        reprise = Carriere.importer(json.loads(json.dumps(c.exporter())))
+        for bord in (c, reprise):
+            self.assertEqual((horloge.instant(bord), bord.jour), (horloge.instant(temoin), temoin.jour))
+            self.assertEqual(bord.mission["contenu"]["pli"], pli)
+            self.assertEqual(bord.societe["depeches"][pli], attendu)
+            self.assertEqual(bord.mission["depeche"], "changee" if substitution else "intacte")
+            self.assertEqual(bord.contacts, contacts)
+            self.assertEqual(bord.service, service)
+            self.assertFalse(bord.mission.get("eclat"))
+        test_plis.choisir(reprise, "Entrer")
+        test_plis.choisir(reprise, "Lire l'acte tel")
+        self.assertNotIn(pli, reprise.societe["depeches"])
+        variation = travaux.contact(reprise, client) - contacts.get(client, 0)
+        if substitution:
+            self.assertLess(variation, 0)
+        else:
+            self.assertGreater(variation, 0)
