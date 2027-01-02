@@ -379,12 +379,17 @@ def _tours(c, solaire, x, duree, n=60):
     return [(duree * i / n, PU.place(x["de"], x["vers"], x["reste"] * (1 - i / n), x["acceleration"], *B3._terre_et_lune(c, {**solaire, "secondes": solaire["secondes"] + duree * i / n}))[0]) for i in range(1, n + 1)]
 
 
+def arrivee_estimee(c, vol):
+    """Instant prévu en secondes du monde, même si le rendez-vous est dépassé."""
+    return H.instant(c) + round((vol["arrivee"] - H.date(c)) * JOUR)
+
+
 def dire_vol(c, vol=None):
     """« sur l'erre, à 118 millions de km du port (Mars), 96,8 km/s par rapport à lui, arrivée dans 18 jours ; il reste 270 t de deutérium », ou None sans pilote."""
     vol = vol or position(c)
     if not vol:
         return None
-    secondes = round((vol["arrivee"] - H.date(c)) * JOUR)
+    secondes = arrivee_estimee(c, vol) - H.instant(c)
     if secondes <= 0:
         annonce = "arrivée à réévaluer"
     elif secondes < 60:

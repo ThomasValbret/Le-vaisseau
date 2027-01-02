@@ -79,6 +79,18 @@ class PrevisionsVol(unittest.TestCase):
                     self.assertEqual((c.vie["solaire"], c.mission["plan"], c.bord3d.vol.ergols), avant)
                 c = reprendre(c)
 
+    def test_phase_et_date_civile_sur_le_meme_instant_prevu(self):
+        jeu = Jeu(carriere=self.c)
+        for heure, texte in ((21624, "dans 23 s"), (21601, "à réévaluer"),
+                             (21600, "à réévaluer"), (86400, "estimée")):
+            with self.subTest(heure=heure):
+                self.s["arrivee"] = self.s["secondes"] + heure - H.instant(self.c)
+                etat = jeu.etat()
+                self.assertEqual(etat["instant"], 21601)
+                self.assertEqual(etat["organisation"]["arrivee_estimee"], heure)
+                self.assertIn(texte, etat["mission"]["phase"])
+                self.assertFalse(DT.amarre(self.c))
+
     def test_devis_sans_execution_meme_apres_reprise(self):
         for recharge in (False, True):
             for devis in (DT.couper, DT.chiffrer):

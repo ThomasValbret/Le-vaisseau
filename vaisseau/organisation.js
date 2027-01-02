@@ -240,17 +240,22 @@ const Organisation = (() => {
       aide("Passerelle · " + etat.capitaine + " · commandement"), ...cartes];
   }
 
+  function dateDuVol(m) {
+    const eta = etat.organisation.arrivee_estimee;
+    if (eta == null) return m ? "Échéance du plan · J" + (etat.jour + m.duree - m.jours) : "Départ à préparer";
+    const libelle = eta > etat.instant ? "Arrivée estimée" : "Estimation à réévaluer";
+    const jour = 1 + Math.floor(eta / 86400);
+    return libelle + " · J" + jour + " à " + hh(Math.floor(eta / 60)) + " " + String(eta % 60).padStart(2, "0") + " s";
+  }
+
   function passerelle() {
     const m = etat.mission, b = etat.bord3d, o = m || etat.port.attend;
-    const eta = etat.organisation.arrivee;
     if (!o) return [titre("Passerelle"), aide("Aucun plan de vol en cours."), ...reperesCommandement(),
       bouton("Rapports reçus", () => ouvrirOnglet("rapports"))];
     const alertes = [...(b?.alertes || []), ...(etat.port?.obstacles || [])];
     return [el("section", {className:"briefing"}, titre(o.titre),
       el("p", {textContent:(m ? m.de : etat.lieu) + " → " + o.vers}),
-      el("p", {textContent:m?.phase || "À quai"}), el("b", {textContent:eta != null ?
-        "Arrivée prévue · J" + Math.floor(eta) + " à " + hh(Math.floor((eta % 1) * 1440)) :
-        m ? "Échéance du plan · J" + (etat.jour + m.duree - m.jours) : "Départ à préparer"})),
+      el("p", {textContent:m?.phase || "À quai"}), el("b", {textContent:dateDuVol(m)})),
       el("div", {className:"ligne"}, action(m ? "Piloter" : "Préparer le départ", () => ouvrirOnglet("port")),
         bouton("Postes de combat", () => ouvrirOnglet("postes"))),
       titre("Nouvelles prioritaires"), ...(alertes.length ? alertes.map(t => el("p", {className:"mal", textContent:t})) :

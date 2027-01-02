@@ -1066,6 +1066,7 @@ class Jeu:
             vol = DT.position(c)
             if r["organisation"] is not None and vol:
                 r["organisation"]["arrivee"] = vol["arrivee"]
+                r["organisation"]["arrivee_estimee"] = DT.arrivee_estimee(c, vol)
             r["mission"] = {"titre": m["contenu"]["titre"], "de": m["contenu"]["de"], "vers": m["contenu"]["vers"], "jours": m["jours"], "duree": m["duree"], "ordre": m["contenu"].get("ordre", ""),
                             "vol": dire_vol(m["plan"]), "phase": DT.dire_vol(c, vol) or _phase(m["plan"], (m["jours"] + (q["minute"] / 1440 if voyage else 0)) / max(1, m["duree"])),
                             "suites": [{"cle": f"{p['moteur']} {p['allure']}", "nom": f"{PR.PROPULSIONS[p['moteur']]['nom']}, {PR.ALLURES[p['allure']]['nom'].lower()}", "jours": p["jours"] and p["jours"] - m["jours"], "tonnes": round(sum((p.get("tonnes") or {}).values()), 1), "refus": p["refus"],
