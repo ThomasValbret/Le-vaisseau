@@ -111,13 +111,26 @@ def _ensemble(c,patient,soignant):
     a,b=gens.get(patient),gens.get(soignant)
     if a is None or b is None:
         return False
-    corps=SA.corps(c,soignant)
-    if not corps or corps["decede"] or corps.get("hors_bord"):
-        return False
+    for nom in (patient, soignant):
+        corps = SA.corps(c, nom)
+        if not corps or corps["decede"] or corps.get("hors_bord"):
+            return False
     from . import aptitudes as AP
     if AP.urgent(c,soignant) or AP.facteur(c,soignant,"soigner")<=0:
         return False
-    return _distance(tuple(a["case"]),tuple(b["case"]))<=1
+    sim = getattr(c, "bord3d", None)
+    if sim is None:
+        return _distance(tuple(a["case"]), tuple(b["case"])) <= 1
+    from . import bord3d as B3
+    ici = B3.case_volume(c, b["case"])
+    cible = B3.case_volume(c, a["case"])
+    if ici is None or cible is None:
+        return False
+    if ici == cible:
+        return ici in sim.plan.cases and sim.plan.cases[ici].accessible
+    # Pouvoir commander une porte ne permet pas de toucher à travers elle.
+    return (sim.plan.libre(ici, cible) and sim.portes.get(ici, True)
+            and sim.portes.get(cible, True))
 
 def _sterile(c,soignant):
     gens=((c.vie.get("quarts") or {}).get("gens") or {})
