@@ -75,10 +75,18 @@ def naitre(s, mois, o, r, metier=None, famille=None, age=None, dirige=False):
     """Une personnalité de plus, façonnée par le milieu où elle a grandi, sans en être la copie."""
     x, fond = org(s, o), _fond(org(s, o).camp, org(s, o).genre)
     pris = {p["nom"] for p in s["ames"].values()}
-    while True:
-        nom = f"{r.choice(PRENOMS)} {famille or r.choice(NOMS)}"
+    for _ in range(32):
+        prenom, patronyme = r.choice(PRENOMS), famille or r.choice(NOMS)
+        nom = f"{prenom} {patronyme}"
         if nom not in pris:
             break
+    else:
+        # Le patronyme peut être imposé par une succession politique. Même
+        # quand tous les prénoms sont portés, conserver le nom de famille.
+        rang = 2
+        while nom in pris:
+            nom = f"{prenom}-{rang} {patronyme}"
+            rang += 1
     metier, age = metier or METIER[x.genre], age or r.randint(38, 66)
     id_ = f"p{s['naissances']}"
     s["naissances"] += 1

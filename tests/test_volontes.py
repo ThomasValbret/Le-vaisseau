@@ -223,7 +223,14 @@ class Monde(unittest.TestCase):
         mois(m, t, s, 480)
         types = Counter(n["type"] for n in m["faits"])
         self.assertLessEqual({"germe", "fondation", "catastrophe", "independance", "deuil"}, set(types))
-        self.assertTrue(80 <= len(s["orgs"]) <= V.PLAFOND + 5)
+        # La quantité change avec l'histoire. Vérifier l'inscription de chaque
+        # maison vivante et ses relations, même après scission ou disparition.
+        presentes = [o for lieu in LIEUX for o in s["presentes"][lieu]]
+        self.assertCountEqual(presentes, list(s["orgs"]))
+        self.assertEqual(set(s["ententes"]), {A.cle(a, b) for a in presentes for b in presentes if a < b})
+        for o in presentes:
+            self.assertIn(o, s["presentes"][org(s, o).lieu])
+            self.assertEqual(s["ames"][s["orgs"][o]["dirigeant"]]["org"], o)
         for x in B.possessions(s):
             self.assertTrue(x["proprio"] in s["orgs"] or x["proprio"] in s["ames"])
         for e in s["orgs"].values():

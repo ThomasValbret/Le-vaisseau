@@ -94,14 +94,13 @@ def nouveau(s, m):
 
 def _attendre(s, m, cours):
     x = s["enjeux"]["attendues"]
-    # La première promotion ou l'expertise est datée par son ouverture, même si aucune
-    # offre n'est affichée. À son terme, actualiser la rend caduque sans
-    # tirer au sort l'intervention d'un vaisseau.
+    # Les actes de formation et d'indépendance sont datés même si aucune
+    # offre n'est affichée. Leur terme ne fait intervenir aucun navire fictif.
     autres = sum(not a.get("naturelle") for a in x.values())
     for e in sorted(cours, key=lambda e: (-e["gravite"], e["id"])):
         if e["id"] in x:
             continue
-        if e["type"] in ("apprentissage", "reemploi"):
+        if e["type"] in ("apprentissage", "reemploi", "independance"):
             x[e["id"]] = {"depuis": e["depuis"], "limite": e["fin"] - 1, "naturelle": True,
                           "occurrence": V.reference(s, e)}
         elif autres < SUIVIES:

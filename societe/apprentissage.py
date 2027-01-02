@@ -100,12 +100,13 @@ def _contexte(s, y, acte):
     return suite
 
 
-def retirer(s, m, y):
+def retirer(s, m, y, *, cause=None):
     """Fin de l'accord. Les outils encore utiles restent à l'école."""
     acte = H.fait(m, y.pop("convention_ecole"))
     if not y.get("secret"):
         texte = f"{a_ville(y['nom'])}, l’accord de formation en {acte['specialite']} prend fin"
-        B.fait(s, m, "retrait_ecole", y["region"], texte, [acte["id"]], **_contexte(s, y, acte))
+        causes = [acte["id"]] if cause is None else [acte["id"], cause]
+        B.fait(s, m, "retrait_ecole", y["region"], texte, causes, **_contexte(s, y, acte))
 
 
 def _suite(s, m, y, acte):

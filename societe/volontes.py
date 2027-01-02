@@ -8,12 +8,13 @@ from chantier import histoire as H
 from technologies.catalogue import TECHNOS
 
 from . import ames as A
+from . import apprentissage as AP
 from . import habitats as B
 from .catalogue import FACTION, GENRES, INVENTEES, LIEUX, ORGS, TOUJOURS, a as a_, au, de, de_ville, decrire, org, pretendants
 
 RECHERCHES = 10   # projets de recherche portés à la fois par des scientifiques
-PLAFOND = 130     # organismes vivants : au-delà, on n'en fonde plus
-PLANCHER = 85     # en dessous, le monde en fait naître
+CAPITAL = 25.0    # part des trente unités investies par un fondateur qui va dans la caisse
+FRAIS = 5.0
 
 
 # --- Le monde de départ, différent à chaque partie -----------------------------------------
@@ -210,8 +211,11 @@ def _suivre(s, m, r, monde, id_, direction):
             for v in A.VALEURS:
                 q["valeurs"][v] = round(q["valeurs"][v] + 0.08 * (p["valeurs"][v] - q["valeurs"][v]))
             q["renom"] = min(100, q["renom"] + 2)
-    if r.random() < 0.02 and p["fortune"] > 45 and len(s["orgs"]) < PLAFOND and A.accord(p["valeurs"], e["culture"]) < 0.25:
-        _faire_bande_a_part(s, m, r, id_)
+    if r.random() < 0.02 and not dirige and p["fortune"] >= CAPITAL + FRAIS:
+        if p["fortune"] > 45 and A.accord(p["valeurs"], e["culture"]) < 0.25:
+            _faire_bande_a_part(s, m, r, id_)
+        else:
+            _relever(s, m, r, id_, direction)
 
 
 def _renverser(s, m, r, o, id_):
@@ -295,17 +299,43 @@ def _reveler(s, m, r, id_):
     B.fait(s, m, "devoile", corps[c].region, f"{p['nom']} démontre que {org(s, auteur).nom} {A.verbe(s, auteur, 'a', 'ont')} inventé le gisement {B.lieu(corps[c])}", qui=auteur)
 
 
-def _faire_bande_a_part(s, m, r, id_):
-    """Assez riche, trop différent : la personne fonde sa propre maison."""
-    p, ancien = s["ames"][id_], s["ames"][id_]["org"]
-    if s["orgs"][ancien]["dirigeant"] == id_:
+def _relever(s, m, r, id_, direction):
+    """Un métier sans maison locale peut mobiliser quelqu'un qui l'exerce déjà."""
+    p = s["ames"][id_]
+    lieu = p["lieu"]
+    if s["population"][lieu] <= 0:
         return
-    genre = {"politique": "parti", "industriel": "corporation", "scientifique": "laboratoire", "militant": "ong", "religieux": "culte", "journaliste": "media", "clandestin": "reseau"}[p["metier"]]
+    projets = {
+        "s'enrichir": ("corporation", "banque"),
+        "bâtir ailleurs": ("corporation",),
+        "protéger les gens": ("ong", "syndicat"),
+        "émanciper les siens": ("syndicat", "reseau"),
+        "découvrir": ("laboratoire",),
+        "révéler ce qu'on cache": ("media", "reseau"),
+        "transmettre": ("culte", "laboratoire", "media"),
+    }
+    for genre in projets.get(direction, ()):
+        if A.METIER[genre] != p["metier"]:
+            continue
+        if not any(org(s, o).genre == genre for o in au(s, lieu)):
+            return _faire_bande_a_part(s, m, r, id_, service=genre)
+
+
+def _faire_bande_a_part(s, m, r, id_, service=None):
+    """Fonder une maison concurrente ou assurer un service absent de la région."""
+    p, ancien = s["ames"][id_], s["ames"][id_]["org"]
+    if s["orgs"][ancien]["dirigeant"] == id_ or p["fortune"] < CAPITAL + FRAIS:
+        return
+    genre = service or {"politique": "parti", "industriel": "corporation", "scientifique": "laboratoire", "militant": "ong", "religieux": "culte", "journaliste": "media", "clandestin": "reseau"}[p["metier"]]
     if genre == "parti" and p["lieu"] in ("Terre", "Confins"):
         genre = "ong"
-    p["fortune"] -= 30
-    o = naissance(s, m, r, genre, p["lieu"], _camp(p["valeurs"]), p["valeurs"], id_, _nom_propre(p, genre), ancien)
-    B.fait(s, m, "creation", p["lieu"], f"{p['nom']} quitte {org(s, ancien).nom} et fonde {org(s, o).nom}")
+    p["fortune"] = round(p["fortune"] - CAPITAL - FRAIS, 2)
+    nom = None if service else _nom_propre(p, genre)
+    o = naissance(s, m, r, genre, p["lieu"], _camp(p["valeurs"]), p["valeurs"], id_, nom,
+                  parent=None if service else ancien)
+    texte = f"{p['nom']} quitte {org(s, ancien).nom} et fonde {org(s, o).nom}"
+    acte_fondateur(s, m, o, "creation", texte, origine=ancien, service=service, frais=FRAIS)
+    return o
 
 
 def _nom_propre(p, genre):
@@ -332,16 +362,29 @@ def nouer(s, m, o):
             s["ententes"][A.cle(o, b)] = _base(s, m, o, b)
 
 
-def naissance(s, m, r, genre, lieu, camp, heritage, tete=None, nom=None, parent=None):
+def naissance(s, m, r, genre, lieu, camp, heritage, tete=None, nom=None, parent=None, *, capital=CAPITAL):
     pris = {org(s, o).nom for o in s["orgs"]}
     o = creer_organisme(s, r, genre, lieu, camp=camp, nom=nom if nom and nom not in pris else None, influence=r.randint(14, 30))
-    s["orgs"][o]["caisse"] = 25.0
+    s["orgs"][o]["caisse"] = capital
     A.fonder_culture(s, o, r, heritage)
     nouer(s, m, o)
     if parent:
         _ajuster(s, o, parent, -45)
     nommer_a_la_tete(s, m, o, tete or A.naitre(s, m["mois"], o, r, dirige=True))
     return o
+
+
+def acte_fondateur(s, m, o, type_, texte, **details):
+    """Un seul fait. Le mandat de ce jour reste attribué après une succession."""
+    e = s["orgs"][o]
+    chef = e["dirigeant"]
+    personne = s["ames"][chef]
+    x = org(s, o)
+    n = B.fait(s, m, type_, x.lieu, texte, institution=o, dirigeant=chef,
+               nom_dirigeant=personne["nom"], capital=e["caisse"], **details)
+    e["fondation"] = n["id"]
+    A.vivre(personne, m["mois"], f"a pris la tête {de(x)} à sa fondation [{n['id']}]")
+    return n
 
 
 def intouchable(s, o):
@@ -351,7 +394,7 @@ def intouchable(s, o):
 def dissoudre(s, m, r, o, repreneur=None, raison="disparaît"):
     """Un organisme s'éteint : ses biens, ses gens et ses savoirs passent ailleurs."""
     x = org(s, o)
-    del s["orgs"][o]
+    maison = s["orgs"].pop(o)
     s["presentes"][x.lieu].remove(o)
     autres = [b for b in au(s, x.lieu) if org(s, b).genre in ("corporation", "etat", "cite", "parti", "onu")] or au(s, x.lieu)
     repreneur = repreneur or max(autres, key=lambda b: s["orgs"][b]["caisse"])
@@ -376,7 +419,8 @@ def dissoudre(s, m, r, o, repreneur=None, raison="disparaît"):
             p["org"] = repreneur
             if p["renom"] > 50:
                 _changer_de_maison(s, r, id_)
-    B.fait(s, m, "fin", x.lieu, f"{x.nom} {raison}")
+    B.fait(s, m, "fin", x.lieu, f"{x.nom} {raison}", institution=o, repreneur=repreneur,
+           fondation=maison.get("fondation"))
 
 
 def mois_des_organismes(s, m, r):
@@ -390,21 +434,11 @@ def mois_des_organismes(s, m, r):
             succeder(s, m, r, o)
         if r.random() < 0.09:
             _vouloir(s, m, r, o)
-    for h, y in list(s["habitats"].items()):
-        if y["autonomie"] >= 100 and not y.get("secret") and org(s, B.maison(s, y["proprio"])).genre != "cite" and y["population"] > 3 and len(s["orgs"]) < PLAFOND:
+    for h, y in s["habitats"].items():
+        if y["autonomie"] >= 100:
             independance(s, m, r, h)
-    if len(s["orgs"]) < PLANCHER and r.random() < 0.15:
-        o = _relever(s, m, r)
-        B.fait(s, m, "creation", org(s, o).lieu, f"{org(s, o).nom} {A.verbe(s, o, 'voit', 'voient')} le jour")
     if len(s["ames"]) < 1.4 * len(s["orgs"]) and r.random() < 0.4:
         A.naitre(s, m["mois"], r.choice(list(s["orgs"])), r, age=r.randint(28, 45))
-
-
-def _relever(s, m, r):
-    lieu = r.choice([l for l in LIEUX for _ in range(4 if l == "Terre" else 1)])
-    genre = r.choice(("corporation", "corporation", "ong", "laboratoire", "media", "syndicat", "culte", "reseau"))
-    o = naissance(s, m, r, genre, lieu, None, None)
-    return o
 
 
 def _vouloir(s, m, r, o):
@@ -450,14 +484,21 @@ def _se_rassembler(s, m, r, o):
     membres = [q for q, y in s["ames"].items() if y["org"] == o and q != e["dirigeant"]]
     if A.accord(e["culture"], chef["valeurs"]) < 0 and membres and r.random() < 0.5:
         _renverser(s, m, r, o, max(membres, key=lambda q: A.accord(s["ames"][q]["valeurs"], e["culture"])))
-    elif e["cohesion"] < 44 and membres and len(s["orgs"]) < PLAFOND and org(s, o).genre not in ("etat", "onu") and r.random() < 0.3:
-        q = min(membres, key=lambda q: A.accord(s["ames"][q]["valeurs"], e["culture"]))
+    elif e["cohesion"] < 44 and membres and org(s, o).genre not in ("etat", "onu") and r.random() < 0.3:
+        sur_place = [q for q in membres if s["ames"][q]["lieu"] == org(s, o).lieu and s["ames"][q]["fortune"] > 0]
+        if not sur_place:
+            return
+        q = min(sur_place, key=lambda q: A.accord(s["ames"][q]["valeurs"], e["culture"]))
         x, p = org(s, o), s["ames"][q]
-        neuf = naissance(s, m, r, x.genre, x.lieu, _camp(p["valeurs"]), p["valeurs"], q, None, o)
+        # La dissidence engage ses propres fonds, sans saisir la caisse de la maison.
+        apport = min(CAPITAL, p["fortune"])
+        p["fortune"] = round(p["fortune"] - apport, 2)
+        neuf = naissance(s, m, r, x.genre, x.lieu, _camp(p["valeurs"]), p["valeurs"], q, None, o, capital=apport)
         e["influence"] *= 0.8
         e["cohesion"] = 55
         A.vivre(p, m["mois"], f"a quitté {x.nom}", liberte=8)
-        B.fait(s, m, "scission", x.lieu, f"{x.nom} se {A.verbe(s, o, 'déchire', 'déchirent')} ; {p['nom']} emmène les siens dans {org(s, neuf).nom}")
+        texte = f"{x.nom} se {A.verbe(s, o, 'déchire', 'déchirent')}. {p['nom']} fonde {org(s, neuf).nom}"
+        acte_fondateur(s, m, neuf, "scission", texte, origine=o)
     else:
         e["cohesion"] = min(100, e["cohesion"] + 12)
         e["caisse"] = max(0, e["caisse"] - 3)
@@ -499,11 +540,25 @@ def _dominer(s, m, r, o):
 def independance(s, m, r, h):
     """Un habitat trop loin et trop différent de son propriétaire décide de se gouverner."""
     y = s["habitats"][h]
+    if y["autonomie"] < 100 or y.get("secret") or y["population"] <= 0 or y["etat"] <= 0:
+        return
     ancien, l = B.maison(s, y["proprio"]), y["region"]
-    o = naissance(s, m, r, "cite", l, _camp(y["valeurs"]), y["valeurs"], None, f"la Commune {de_ville(y['nom'])}", ancien)
+    if org(s, ancien).genre == "cite":
+        return
+    # La commune reprend l'habitat en l'état. Le changement de souveraineté
+    # ne lui fait pas cadeau de la trésorerie de son ancien propriétaire.
+    o = naissance(s, m, r, "cite", l, _camp(y["valeurs"]), y["valeurs"], None,
+                  f"la Commune {de_ville(y['nom'])}", ancien, capital=0.0)
+    precedent = y["proprio"]
+    convention = y.get("convention_ecole")
+    valide = convention is not None and AP.ouverte(s, y, H.fait(m, convention))
     y["proprio"], y["autonomie"], y["origine"]["statut"] = o, 0.0, "rebelle"
     s["orgs"][o]["influence"] = 20 + min(30, y["population"] ** 0.5)
-    n = B.fait(s, m, "independance", l, f"{y['nom']} ne reconnaît plus l'autorité {de(org(s, ancien))} et se gouverne seule", habitat=h)
+    texte = f"{y['nom']} ne reconnaît plus l'autorité {de(org(s, ancien))} et se gouverne seule"
+    n = acte_fondateur(s, m, o, "independance", texte, habitat=h, corps=y["corps"], origine=ancien,
+                       ancien_proprietaire=precedent, population=y["population"])
+    if convention is not None:
+        AP.retirer(s, m, y, cause=n["id"] if valide else None)
     fa, fb = FACTION.get(l), FACTION.get(org(s, ancien).lieu)
     if fa and fb and fa != fb:
         H.modifier(m, H.paire(fa, fb), 7, n["id"])

@@ -104,6 +104,13 @@ def _d_un_fait(s, m, n):
     h = n.get("habitat") if n.get("habitat") in s["habitats"] else None
     if n.get("habitat") and not h:
         return None
+    if n["type"] == "independance" and "institution" in n:
+        # L'ancien détenteur peut disparaître. Son remplaçant ne devient pas
+        # partie à ce conflit et ne peut pas encaisser son contrat.
+        if not h or s["habitats"][h]["proprio"] != n["institution"]:
+            return None
+        return _evenement(s, m, f"f{n['id']}", famille, n["type"], lieu, n["institution"], n["origine"],
+                          gravite, n["mois"], duree, H.texte(m, n), besoins, contraires, h, fait=n["id"])
     if n["type"] in ("apprentissage", "reemploi"):
         if not h or not AP.ouverte(s, s["habitats"][h], n):
             return None
@@ -192,10 +199,14 @@ def _des_chantiers(s, m, lieu):
 
 
 def _des_caisses(s, m, lieu):
-    """Ceux qui ne pourront pas payer le mois prochain."""
+    """La caisse est observable. Une caisse vide ne prouve pas une dette."""
     for o in au(s, lieu):
         if s["orgs"][o]["caisse"] < 5 and org(s, o).genre in ("corporation", "banque", "etat", "parti", "cite", "laboratoire", "media"):
-            yield _evenement(s, m, f"dette|{o}", "financier", "dette", lieu, o, _contre(s, o, lieu), 34 + s["orgs"][o]["influence"] / 2, m["mois"], 4, f"{H.maj(org(s, o).nom)} ne {A.verbe(s, o, 'peut', 'peuvent')} plus payer {A.verbe(s, o, 'ses', 'leurs')} créanciers.", ("convoyer_fonds", "negocier", "transporter"), ("convoyer_fonds", "enqueter"))
+            etat = "vide" if s["orgs"][o]["caisse"] <= 0 else "presque vide"
+            yield _evenement(s, m, f"dette|{o}", "financier", "dette", lieu, o, _contre(s, o, lieu),
+                             34 + s["orgs"][o]["influence"] / 2, m["mois"], 4,
+                             f"La trésorerie {de(org(s, o))} est {etat}.",
+                             ("convoyer_fonds", "negocier", "transporter"), ("convoyer_fonds", "enqueter"))
 
 
 def _des_tensions(s, m, lieu):
@@ -437,6 +448,9 @@ def _resoudre(s, m, e, besoin, reussi, camp="pour", *, a_echeance=False, par_con
         return None
     if e["type"] in AP.FAITS and (camp != "pour" or besoin not in e["besoins"]):
         return None
+    if e["type"] == "independance" and "institution" in H.fait(m, e["fait"]):
+        if camp not in ("pour", "contre") or besoin not in e["besoins" if camp == "pour" else "besoins_contre"]:
+            return None
     id_ = e["id"]
     fiche = _ouvrir(s, m, e)
     premiers_faits = len(m["faits"])

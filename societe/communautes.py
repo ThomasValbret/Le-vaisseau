@@ -81,7 +81,7 @@ def refus(id_):
 
 def fonder(s, m, r, id_, depart=False):
     """Un organisme naît, et bâtit sa ville là où son besoin de solitude le mène. Rend l'habitat, ou None."""
-    from .volontes import naissance
+    from .volontes import acte_fondateur, naissance
     x, corps, choix = COMMUNAUTES[id_], B.generer(s["graine"]), []
     for c in corps.values():
         natures = [n for n in natures_possibles(c) if c.id != "terre" or x.solitude < 60]
@@ -93,10 +93,19 @@ def fonder(s, m, r, id_, depart=False):
     ville = r.choice(x.villes)
     if ville in {h["nom"] for h in s["habitats"].values()} | set(s["ruines"]):
         ville += "-la-Neuve"
+    def effectif():
+        return r.uniform(0.4, 9) * (0.15 if x.solitude > 90 else 1)
+
+    # Les communautés du départ précèdent le suivi démographique. Garder leur
+    # ordre de tirage. Ensuite, vérifier les départs avant de créer une maison.
+    if not depart:
+        population = round(effectif(), 2)
+        if population > s["population"]["Terre"] * 1000:
+            return None
     o = naissance(s, m, r, x.genre, c.region, x.camp, {v: x.valeurs.get(v, 0) for v in A.VALEURS}, None, f"la Communauté {de_ville(ville)}")
     s["orgs"][o] |= {"principes": list(x.principes), "solitude": x.solitude, "but": x.objectif}
     s["orgs"][o]["culture"] |= {k: float(v) for k, v in x.valeurs.items()}
-    h = B.fonder(s, m, r, c.id, nature, o, r.uniform(0.4, 9) * (0.15 if x.solitude > 90 else 1), objectif=x.objectif, budget=cout(c, nature) * r.uniform(0.8, 1.6), communaute=id_)
+    h = B.fonder(s, m, r, c.id, nature, o, effectif() if depart else population, objectif=x.objectif, budget=cout(c, nature) * r.uniform(0.8, 1.6), communaute=id_)
     y = s["habitats"][h]
     y |= {"nom": ville, "loge": round(max(y["loge"], y["population"] * 1.3), 1)}
     if c.region != "Terre":
@@ -105,7 +114,8 @@ def fonder(s, m, r, id_, depart=False):
     if depart:
         y["ne"] = -r.randint(12, 420)
     else:
-        B.fait(s, m, "communaute", c.region, f"une communauté {x.nom} s'installe {B.lieu(c, nature)} et fonde {ville} : {x.idee}", qui=o, habitat=h, corps=c.id)
+        texte = f"une communauté {x.nom} s'installe {B.lieu(c, nature)} et fonde {ville} : {x.idee}"
+        acte_fondateur(s, m, o, "communaute", texte, qui=o, habitat=h, corps=c.id, population=y["population"])
     return h
 
 
@@ -120,7 +130,7 @@ def avancer(s, m, r):
     """Rarement, quelques milliers de personnes s'en vont. Plus souvent quand on les y aide, ou quand on les chasse."""
     pays = [o for o in s["pouvoir"].values() if "refuges" in s["orgs"][o].get("politiques", ())]
     chasse = [o for o in s["pouvoir"].values() if {"laicite", "foi_officielle"} & set(s["orgs"][o].get("politiques", ()))]
-    if r.random() < PAR_AN / 12 * (1 + len(pays) + 0.7 * len(chasse)) and len(s["orgs"]) < 128:
+    if r.random() < PAR_AN / 12 * (1 + len(pays) + 0.7 * len(chasse)):
         la = {h.get("communaute") for h in s["habitats"].values()}
         libres = [c for c in COMMUNAUTES if c not in la] or list(COMMUNAUTES)
         fonder(s, m, r, r.choice(libres))
