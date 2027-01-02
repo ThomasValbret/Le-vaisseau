@@ -182,11 +182,12 @@ class Jeu:
             self._archives_vue = None
             self._console_capitaine = IDS.personne(self.c)
 
-    def _ecrire(self, texte):
+    def _ecrire(self, texte, *, notice=True):
         self._verifier_destinataire()
         if str(texte).strip():
             self.console = [*self.console, str(texte).strip("\n")][-CONSOLE:]
-            CAM.recevoir_notice(self.c, texte, "Échange avec le commandement", "dialogue")
+            if notice:
+                CAM.recevoir_notice(self.c, texte, "Échange avec le commandement", "dialogue")
 
     # --- Ce que la page demande --------------------------------------------------------------------
     def duree_demandee(self, d):
@@ -937,7 +938,8 @@ class Jeu:
         except OSError as e:
             raise Interdit(f"Sauvegarde impossible : {e.strerror or e}. La sauvegarde précédente est intacte.") from e
         self.fichier = self._fichier_enregistre = fichier
-        self._ecrire(f"Partie sauvegardée : {self.fichier}.")
+        # L’accusé du système de fichiers ne constitue pas un rapport reçu en jeu.
+        self._ecrire(f"Partie sauvegardée : {self.fichier}.", notice=False)
 
     # --- Ce que la page montre ------------------------------------------------------------------------
     def etat(self, connu=None, refus=None):
