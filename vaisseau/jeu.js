@@ -483,7 +483,7 @@ function afficherBord() {
   else if (onglet === "monde") maj("panneau", [onglet, e.lieu, e.journal, e.console.at(-1)], monde);
   else maj("panneau", [onglet, m, e.port, e.elan, e.navigation, e.ordres, capVise, e.console.at(-1)], m ? mission : port);
   $("bord").classList.toggle("voix", !!e.decision?.audiences?.length);
-  maj("decision", [e.decision, e.console.at(-1), e.port?.attend], decision);
+  maj("decision", [e.decision, e.commandement_disponible, e.console.at(-1), e.port?.attend], decision);
   const lignes = [...e.journal.slice(-12).map(t => [t, "doux"]), ...notes.slice(-40)];
   Pupitre.liaisons(e, lignes);
   fil("fil", lignes);
@@ -740,7 +740,22 @@ function port() {
 }
 function decision() {
   const d = etat.decision;
-  if (d) return [el("h2", {textContent: "Votre décision"}), el("p", {textContent: d.texte}), ...(d.audiences || []).map(x => el("div", {className: "prop plat"}, el("b", {textContent: x.nom}), el("span", {textContent: `« ${x.dit} »`}))), el("div", {className: "choix"}, d.choix.map(c => bouton(c.texte + (c.combat ? "  [combat]" : "") + (c.obstacle ? `  (${c.obstacle})` : c.prix ? `  (${c.prix})` : ""), () => taper(String(c.n)), {disabled: !!c.obstacle})))];
+  if (d) {
+    const disponible = etat.commandement_disponible;
+    return [
+      el("h2", {textContent: disponible ? "Votre décision" : "Décision en attente"}),
+      disponible ? null : el("p", {className: "doux", role: "status",
+        textContent: "Commandement indisponible. Le temps peut avancer sans réponse."}),
+      el("p", {textContent: d.texte}),
+      ...(d.audiences || []).map(x => el("div", {className: "prop plat"},
+        el("b", {textContent: x.nom}), el("span", {textContent: `« ${x.dit} »`}))),
+      el("div", {className: "choix"}, d.choix.map(c => {
+        const detail = c.obstacle || c.prix;
+        const texte = c.texte + (c.combat ? "  [combat]" : "") + (detail ? `  (${detail})` : "");
+        return bouton(texte, () => taper(String(c.n)), {disabled: !disponible || !!c.obstacle});
+      }))
+    ];
+  }
   return [el("h2", {textContent: "Dernière réponse"}), ecrit(etat.console.at(-1) || "Rien encore.")];
 }
 
