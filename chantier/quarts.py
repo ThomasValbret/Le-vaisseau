@@ -994,17 +994,19 @@ def _aller(plan, g, cases, allure=PAS, *, secondes=None):
             g["case"] = list(min(la, key=lambda k: (ecart(k, ici), k)))
             return True
         # Hors de l'îlot ouvert, le trajet détaillé peut passer par un sas sûr.
-    if g["chemin"]:
-        suivant = tuple(g["chemin"][0])
-        if not _pas_encore_possible(plan, ici, suivant):
-            g["chemin"] = []
+    # Seul le prochain franchissement peut être partiellement payé.
+    # Une ancienne sauvegarde peut contenir un reliquat sans chemin.
+    entame = tuple(g["chemin"][0]) if g["chemin"] else None
+    if entame is not None and not _pas_encore_possible(plan, ici, entame):
+        g["chemin"] = []
     if not g["chemin"] or tuple(g["chemin"][-1]) not in cases or tuple(g["chemin"][0]) not in plan.sol:
         g["chemin"] = [list(k) for k in plan.chemin(ici, cases, getattr(plan, "marcheur", None)) or ()]
-    g["reste_marche"] = float(g.get("reste_marche") or 0.0) + vitesse * duree * 2
-    budget = g["reste_marche"]
     if not g["chemin"]:
         g["reste_marche"] = 0.0
         return False
+    budget = vitesse * duree * 2
+    if entame == tuple(g["chemin"][0]):
+        budget += float(g.get("reste_marche") or 0.0)
     pas = []
     while g["chemin"]:
         suivant = tuple(g["chemin"][0])
@@ -1026,7 +1028,7 @@ def _aller(plan, g, cases, allure=PAS, *, secondes=None):
         pas.append(g["chemin"].pop(0))
         if budget <= 0:
             break
-    g["reste_marche"] = max(0.0, budget)
+    g["reste_marche"] = max(0.0, budget) if g["chemin"] else 0.0
     if pas:
         g["trace"] += pas
         g["case"] = pas[-1]
