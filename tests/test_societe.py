@@ -245,8 +245,17 @@ class Partie(unittest.TestCase):
         self.assertIs(e.bord.monde.acces.args[0], e.societe)
 
     def test_ecrans(self):
+        from chantier import identifiants, temoignages
         c = Carriere("ecrans")
         c.passer(120)
+        # Le simulateur connaît les fiches. Pour la lecture en carrière,
+        # attester uniquement les renseignements lus par le titulaire.
+        for o in ("premiers", "miroir"):
+            x = org(c.societe, o)
+            fiche = {"id": o, "lieu": x.lieu, "genre": GENRES[x.genre].nom}
+            temoignages.observer(c, identifiants.personne(c), o, "organisation",
+                                 libelle=x.nom, signal=fiche, perception=fiche,
+                                 interpretation=fiche, certitude=1, fondement="fiche lue au port")
         for commande, attendu in (("organisations", "TERRE"), ("organisations mars", "Premiers-Nés"), ("organisation miroir", "corporation"), ("organisation zzz", "Aucune"),
                                   ("organisations nulle", "Lieux"), ("flux", "RESSOURCES"), ("nouvelles", "fiabilité"), ("monde", "connus du bord")):
             self.assertIn(attendu, executer(c, commande)[1], commande)

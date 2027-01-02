@@ -11,7 +11,7 @@ from societe import sillages as SI
 from societe.catalogue import FACTION, LIEUX, OU, org, trouver
 from objets import configurations as CF
 from technologies import filiere as FI
-from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS, libelle_effet, MONDE
+from technologies.catalogue import DOMAINES, INSTALLATIONS, TECHNOS, libelle_effet
 
 from . import eau as EAU
 from . import liaisons as CND
@@ -305,15 +305,8 @@ def ecran_camp(c):
 
 def ecran_monde(c):
     m = c.monde
-    lignes = [f"Le monde en {H.date(m['mois'])}", f"  {'':10}{'DIRECTION':12}{'SOUTIEN':>8}{'CRÉDIT':>8}{'RÉSERVES':>10}"]
-    for f, e in m["factions"].items():
-        coupe = f"  embargo : manque {H.BESOINS[f][2]}" if f in m["embargos"] else ""
-        lignes.append(f"  {f:10}{e['chef']:12}{e['soutien']:8}{e['credit']:8}{e['reserve']:10}{coupe}")
-    ere = sorted(((v, k) for k, v in m.get("ere", {}).items() if abs(v) >= 3), key=lambda x: -abs(x[0]))[:6]
-    if ere:
-        lignes.append("  L'époque, depuis le départ : " + ", ".join(f"{MONDE[k]} {v:+.0f}" for v, k in ere) + ".")
-    camps = sorted(c.bord.monde.camps().items(), key=lambda x: -x[1])
-    lignes.append(f"  Camp porté par l'époque : {camps[0][0]}. En recul : {camps[-1][0]}." if ere else "  Aucun camp ne domine encore.")
+    from . import indicateurs
+    lignes = [f"Le monde en {H.date(m['mois'])}", *indicateurs.monde(c)]
     lignes += ["", "Derniers faits connus du bord, avec leur fiabilité (pourquoi N remonte aux causes) :"]
     connus = [(n, v) for n in m["faits"][-60:] if (v := SO.vu_du_bord(c.societe, m, n))]
     lignes += [f"  [{n['id']}] {H.date(n['mois'])}, {v[1]} %. {v[0]}" for n, v in connus[-12:]]
@@ -1000,6 +993,9 @@ def executer(c, ligne, *, propager_refus_choix=False):
             if cmd in E.FICHES:
                 argument()
             try:
+                if cmd in ("organisations", "organisation"):
+                    from . import indicateurs
+                    return c, indicateurs.annuaire(c, cmd, " ".join(args)), True
                 return c, E.ecran(c.societe, c.monde, cmd, " ".join(args)), True
             except ValueError as e:
                 raise Interdit(str(e))
