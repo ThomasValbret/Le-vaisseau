@@ -48,6 +48,8 @@ class Entretien(unittest.TestCase):
         stock = j.agir({"type": "atelier", "faire": "montrer"})["atelier"]["drones"]
         self.assertEqual((stock[0]["etat"], stock[0]["reparer"]), (escadrille.etat(plan), cout))
         self.assertEqual([x["id"] for x in stock], ["dr-1", "dr-2"])
+        self.assertEqual([x["entretien"] for x in stock], [3, 0])
+        self.assertEqual(d["plan"]["pieces"][0]["etat"], 200)
         self.assertIsNone(j.agir({"type": "atelier", "faire": "reparer", "n": 0})["refus"])
         self.assertEqual((c.credits + cout, OB.nombre(c, "composants")), avant)
         for y in (c, reprendre(c)):
@@ -109,7 +111,12 @@ class Entretien(unittest.TestCase):
                 avant = OB.nombre(y, "composants")
                 escale = y.vie["solaire"]["escale"]
                 if via_jeu:
-                    self.assertIsNone(j.agir({"type": "atelier", "faire": "entretenir", "id": uid})["refus"])
+                    vue = j.agir({"type": "atelier", "faire": "montrer"})["atelier"]
+                    self.assertTrue(vue["a_quai"])
+                    self.assertEqual(vue["drones"][0]["entretien"], 3)
+                    etat = j.agir({"type": "atelier", "faire": "entretenir", "id": uid})
+                    self.assertIsNone(etat["refus"])
+                    self.assertEqual(etat["atelier"]["drones"][0]["entretien"], 0)
                 else:
                     PartieHybride(y, jeu=j).entretenir_drone(uid)
                 self.assertEqual(OB.nombre(y, "composants"), avant - 3)
@@ -124,8 +131,35 @@ class Entretien(unittest.TestCase):
                     PartieHybride(copie).entretenir_drone(uid)
                 self.assertEqual(bilan(copie), avant)
 
+    def test_identifiant_en_desaccord_ou_cout_non_couvert(self):
+        c = reprendre(self.terre)
+        j = Jeu(carriere=c)
+        c.credits = 0
+        for ordre in (dict(faire="entretenir", n=0), dict(faire="entretenir", id="dr-1", n=1),
+                      dict(faire="demonter", id="dr-2", n=0), dict(faire="reparer", id="dr-1")):
+            with self.subTest(ordre=ordre):
+                avant = bilan(c)
+                with self.assertRaises(ValueError):
+                    j._atelier(ordre)
+                self.assertEqual(bilan(c), avant)
+        c.vie["quarts"]["atelier"]["drones"].append({"id": "dr-1"})
+        avant = bilan(c)
+        with self.assertRaises(ValueError):
+            j._atelier(dict(faire="entretenir", id="dr-1"))
+        self.assertEqual(bilan(c), avant)
+
+    def test_plan_illisible_ne_bloque_pas_le_second_appareil(self):
+        c = reprendre(self.terre)
+        c.vie["drones"]["dr-1"]["plan"] = {"id": "dr-1"}
+        j = Jeu(carriere=c)
+        stock = j.agir({"type": "atelier", "faire": "montrer"})["atelier"]["drones"]
+        self.assertEqual([(x["n"], x["id"]) for x in stock], [(1, "dr-2")])
+        avant = bilan(c)
+        self.assertIsNotNone(j.agir({"type": "atelier", "faire": "entretenir", "id": "dr-1"})["refus"])
+        self.assertEqual(bilan(c), avant)
+
     def test_refus_sans_debit(self):
-        for motif in ("hors_quai", "hangar", "coque", "absent", "pieces", "plan"):
+        for motif in ("hors_quai", "hangar", "arret", "retour", "coque", "absent", "pieces", "plan"):
             with self.subTest(motif=motif):
                 c = reprendre(self.terre)
                 p = PartieHybride(c)
@@ -134,6 +168,10 @@ class Entretien(unittest.TestCase):
                     c.vie["solaire"]["integre"] = True
                 elif motif == "hangar":
                     d["hangar"] = "retiré"
+                elif motif == "arret":
+                    next(m for m in DM.hangars(c) if m.uid == d["hangar"]).service = 0
+                elif motif == "retour":
+                    d.update(hangar=None, coque_vol=c.vie.get("generation_coque", 0))
                 elif motif == "coque":
                     d["coque_vol"] = c.vie.get("generation_coque", 0) + 1
                 elif motif == "absent":

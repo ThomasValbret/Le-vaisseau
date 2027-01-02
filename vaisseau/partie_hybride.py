@@ -11,6 +11,7 @@ from chantier import bord3d as B3
 from chantier import contenu as C
 from chantier import cameras as CAM
 from chantier import dossiers as D
+from chantier import detours as DT
 from chantier import drones_monde as DM
 from chantier import infirmerie as INF
 from chantier import histoire as H
@@ -655,7 +656,7 @@ class PartieHybride:
 
     def _poser_drone(self, plan, nom):
         self._exiger_commandement()
-        if self.c.mission:
+        if self.c.mission or DT.port_amarrage(self.c) is None:
             raise ValueError("Les drones se construisent à quai.")
         plan = plan.fabriquer(self.bord, SA.titres(self.c.societe, SA.BORD))
         q = self.c.vie["quarts"]

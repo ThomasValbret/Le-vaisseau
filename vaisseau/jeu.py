@@ -732,14 +732,14 @@ class Jeu:
                 DM.preparer(c)
                 c.credits -= cout
             elif faire == "entretenir":
-                DM.entretenir(c, d.get("id"))
+                DM.entretenir(c, d.get("id"), d.get("n"))
             elif faire in ("reparer", "demonter"):
-                fiche, n, plan, hangar = DM.au_port(c, d.get("id"), d.get("n"))
+                fiche, n, plan = DM.au_port(c, d.get("id"), d.get("n"))
                 if faire == "reparer":
                     cout = escadrille.cout_reparation(plan)
                     if cout > c.credits:
                         raise Interdit(f"Il faut {cout} crédits, vous en avez {c.credits}.")
-                    DM.remettre_en_etat(c, fiche, n, plan, hangar)
+                    DM.remettre_en_etat(c, fiche, n, plan)
                 else:
                     cout = -plan.prix * escadrille.etat(plan) // 2000
                     del a["drones"][n]
@@ -1090,7 +1090,13 @@ class Jeu:
         if self.dessin:
             d = c.exporter(avec_activite=False)
             sues, titres = espace.connues(d), SA.titres(c.societe, SA.BORD)
-            r["atelier"] = {**escadrille.table_a_dessin(self.plan, d, sues, titres, c.credits, missiles.propres(d, sues, titres)), "a_quai": not m}
+            atelier = escadrille.table_a_dessin(self.plan, d, sues, titres, c.credits, missiles.propres(d, sues, titres))
+            atelier["a_quai"] = DT.port_amarrage(c) is not None
+            if atelier["plan"] and (m or not atelier["a_quai"]):
+                atelier["plan"]["constructible"] = False
+            for appareil in atelier["drones"]:
+                appareil["entretien"] = DM.devis_entretien(c, appareil["id"], appareil["n"])
+            r["atelier"] = atelier
         return r
 
     def _offres(self):

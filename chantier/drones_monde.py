@@ -43,8 +43,9 @@ def preparer(c):
             if fiche.get("statut") == "bord":
                 # JSON a séparé les deux références. Le registre fait foi.
                 plan = fiche.get("plan") or brut
-                plan["id"] = uid
-                fiche["plan"] = plans[i] = plan
+                if plan.get("id", uid) == uid:
+                    plan["id"] = uid
+                    fiche["plan"] = plans[i] = plan
             continue
         plan = Plan.importer(brut)
         try:
@@ -85,51 +86,74 @@ def au_port(c, uid=None, n=None):
     d = c.vie.get("drones", {}).get(uid)
     if not d or d.get("id") != uid or not a_bord(d, c.vie.get("generation_coque", 0)):
         raise Interdit("Ce drone n'est pas disponible à bord.")
-    # Une fiche antérieure à l'affectation des hangars peut être sans adresse.
-    # Jamais de transfert d'un hangar supprimé vers un autre.
-    hangar = d.get("hangar")
-    if hangar is None and "coque_vol" not in d:
-        possibles = hangars(c)
-        if len(possibles) == 1:
-            hangar = possibles[0].uid
-    if not _hangar(c, {"hangar": hangar}):
+    # L'atelier du port peut recevoir un appareil du bord historique sans
+    # affectation 3D ni vol. Cela ne lui crée aucune capacité de lancement.
+    if (d.get("hangar") is not None or "coque_vol" in d) and not _hangar(c, d):
         raise Interdit("Le hangar de ce drone est indisponible.")
     try:
+        if d["plan"].get("id", uid) != uid:
+            raise ValueError
         plan = Plan.importer(d["plan"])
+        plan.exporter()  # Vérifier aussi les références des pièces avant le devis.
     except (KeyError, TypeError, AttributeError, ValueError) as e:
         raise Interdit("Plan de l'appareil illisible.") from e
-    return d, indices[0], plan, hangar
+    return d, indices[0], plan
 
 
-def remettre_en_etat(c, d, indice, plan, hangar, *, ravitailler=False):
+def _reparer(plan):
+    """Travailler sur le plan importé, jamais directement sur la fiche."""
+    abime = any(p["etat"] != 1000 for p in plan.pieces)
+    for piece in plan.pieces:
+        piece["etat"] = 1000
+    return abime
+
+
+def _entretien(d, plan):
+    abime = _reparer(plan)
+    reserve = float(plan.drone().reserve)
+    coups = sum(int(n) for n in d.get("coups", {}).values())
+    besoin = 1 + coups if abime or coups or d["reserve"] < reserve else 0
+    return besoin, reserve
+
+
+def devis_entretien(c, uid, n):
+    """Coût en composants, zéro si prêt, aucun devis si l'intervention est impossible."""
+    try:
+        d, _, plan = au_port(c, uid, n)
+        return _entretien(d, plan)[0]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def remettre_en_etat(c, d, indice, plan, *, ravitailler=False):
     """Un plan réalisé, deux prestations. Préparer l'effet avant tout débit."""
     from . import objets_bord as OB
     from .vaisseau import Interdit
 
-    abime = any(p["etat"] != 1000 for p in plan.pieces)
-    for piece in plan.pieces:
-        piece["etat"] = 1000
-    brut = plan.exporter()
-    brut["id"] = d["id"]
     if ravitailler:
-        reserve = float(plan.drone().reserve)
-        coups = sum(int(n) for n in d.get("coups", {}).values())
-        if not abime and not coups and d["reserve"] >= reserve:
+        besoin, reserve = _entretien(d, plan)
+        if not besoin:
             raise Interdit("Cet appareil est déjà en état et ravitaillé.")
-        besoin = 1 + coups
         engages = c.vie["quarts"].get("prelevements3d", {}).get("composants", 0)
         if OB.nombre(c, "composants") - engages < besoin:
             raise Interdit("Il faut des composants pour entretenir ce drone.")
+    else:
+        _reparer(plan)
+    brut = plan.exporter()
+    brut["id"] = d["id"]
+    if ravitailler:
         c.bord3d.prendre("composants", besoin)
         d.update(coups={}, reserve=reserve, travail=0.0)
-    d.update(plan=brut, hangar=hangar)
-    c.vie["quarts"]["atelier"]["drones"][indice] = brut
+    d["plan"] = c.vie["quarts"]["atelier"]["drones"][indice] = brut
     return d
 
 
-def entretenir(c, uid):
+def entretenir(c, uid, n=None):
     """Entretien complet payé en composants, sur l'appareil récupéré."""
-    return remettre_en_etat(c, *au_port(c, uid), ravitailler=True)
+    from .vaisseau import Interdit
+    if not uid:
+        raise Interdit("Il faut désigner un appareil.")
+    return remettre_en_etat(c, *au_port(c, uid, n), ravitailler=True)
 
 
 def memoriser(c, d, p, v, mission, cible=None):
