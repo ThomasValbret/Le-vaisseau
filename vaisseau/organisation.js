@@ -242,15 +242,15 @@ const Organisation = (() => {
 
   function passerelle() {
     const m = etat.mission, b = etat.bord3d, o = m || etat.port.attend;
-    const eta = etat.organisation.arrivee;
+    const eta = etat.organisation.arrivee, lecture = lectureEnCours(m);
     if (!o) return [titre("Passerelle"), aide("Aucun plan de vol en cours."), ...reperesCommandement(),
       bouton("Rapports reçus", () => ouvrirOnglet("rapports"))];
     const alertes = [...(b?.alertes || []), ...(etat.port?.obstacles || [])];
     return [el("section", {className:"briefing"}, titre(o.titre),
       el("p", {textContent:(m ? m.de : etat.lieu) + " → " + o.vers}),
-      el("p", {textContent:m?.phase || "À quai"}), el("b", {textContent:eta != null ?
+      el("p", {textContent:lecture ? "Lecture publique en cours" : m?.phase || "À quai"}), el("b", {textContent:lecture || (eta != null ?
         "Arrivée prévue · J" + Math.floor(eta) + " à " + hh(Math.floor((eta % 1) * 1440)) :
-        m ? "Échéance du plan · J" + (etat.jour + m.duree - m.jours) : "Départ à préparer"})),
+        m ? "Échéance du plan · J" + (etat.jour + m.duree - m.jours) : "Départ à préparer")})),
       el("div", {className:"ligne"}, action(m ? "Piloter" : "Préparer le départ", () => ouvrirOnglet("port")),
         bouton("Postes de combat", () => ouvrirOnglet("postes"))),
       titre("Nouvelles prioritaires"), ...(alertes.length ? alertes.map(t => el("p", {className:"mal", textContent:t})) :

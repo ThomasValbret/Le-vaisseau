@@ -1043,7 +1043,9 @@ class Jeu:
         noms, lieux = c.postes, self._lieux()
         if self.commandement_disponible:
             vu = CAM.suivre(c)
-            gens = [n for n in q["gens"] if c._encore_la(n)]
+            # Entre la succession et le prochain pas des quarts, l'ancien
+            # titulaire peut encore figurer dans les positions du bord.
+            gens = [n for n in q["gens"] if (n == c.capitaine["nom"] or n in c.equipage) and c._encore_la(n)]
         else:
             vu = {cle: () for cle in ("cases", "formes", "cameras", "chaleurs", "feux", "alarmes")}
             gens = []
@@ -1070,6 +1072,8 @@ class Jeu:
                             "vol": dire_vol(m["plan"]), "phase": DT.dire_vol(c, vol) or _phase(m["plan"], (m["jours"] + (q["minute"] / 1440 if voyage else 0)) / max(1, m["duree"])),
                             "suites": [{"cle": f"{p['moteur']} {p['allure']}", "nom": f"{PR.PROPULSIONS[p['moteur']]['nom']}, {PR.ALLURES[p['allure']]['nom'].lower()}", "jours": p["jours"] and p["jours"] - m["jours"], "tonnes": round(sum((p.get("tonnes") or {}).values()), 1), "refus": p["refus"],
                                         "actuel": (p["moteur"], p["allure"]) == (m["plan"]["moteur"], m["plan"]["allure"])} for p in PR.suites_affichees(c)] if voyage and not e else []}
+            if (reste := I.lecture_restante(c)) is not None:
+                r["mission"]["lecture_restante"] = reste
             if e:
                 r["decision"] = {"texte": e["texte"], "audiences": [{"nom": x["nom"], "dit": x["dit"], "texte": x["texte"]} for x in PAS.audiences_recues(c) if x["nom"] in c.equipage], "choix": [{"n": i, "texte": o["texte"], "combat": "combat" in o, "obstacle": x, "prix": DT.dire(devis) if not x and (devis := c.devis(o)) else ""} for i, (o, x) in enumerate(c.choix(), 1)]}
         else:
@@ -1196,7 +1200,7 @@ class Jeu:
         c, q = self.c, self.c.vie["quarts"]
         f, g = Q._fiche(c, nom), q["gens"][nom]
         dossier = D.lisible(c, nom)
-        moyen, delai = Q.canal(c, nom)
+        moyen, delai = Q.canal(c, nom, lecture=True)
         r = {"nom": nom, "grade": f["grade"], "specialite": f["specialite"], "postes": list(postes.values()), "dossier": dossier, "gestion": passerelle.personne(c, nom), "case": g["case"], "trace": g["trace"], "fait": Q.decrire(c, nom),
                 "ordre": g["ordre"] and dire_ordre(g["ordre"]), "file": [dire_ordre(o) for o in g["file"]], "en_chemin": [dire_ordre(m["ordre"]) for m in g["messages"]],
                 "taches": g["taches"], "quart": g["quart"], "moment": Q.moment(c, nom), "repos": INF.jours(c, nom) if nom == c.capitaine["nom"] else MB.repos_signales(c).get(nom, 0), "canal": moyen, "delai": delai,

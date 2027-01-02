@@ -45,6 +45,8 @@ from . import intendance as INT
 from . import histoire as H
 from . import machines as M
 from . import commandement as COM
+from . import identifiants as IDS
+from . import lecture_pallas as LEC
 from . import personnel as P
 from . import personnes as PE
 from . import interventions as IV
@@ -205,12 +207,22 @@ def ecran_etages(c, n):
     return "\n".join([f"{n} ÉTAGES", *lignes, pose, "plan ÉTAGE montre un étage."])
 
 
+def lecture_restante(c):
+    """La relève ne reçoit pas la progression de l'ancien lecteur entre deux pas."""
+    acte = (c.mission or {}).get("lecture_pallas")
+    if acte and COM.titulaire_peut_agir(c) and acte["lecteur"] == IDS.personne(c):
+        return LEC.reste(c)
+
+
 def ecran_etat(c):
     b = c.vaisseau.bilan(c.charge(), c.personnes(c.mission_suivante()))
     rel = ", ".join(f"{f} {n}" for f, n in c.relations.items())
     stock = ", ".join(f"{n:.1f} t {m}" for m, n in c.stock.items() if n) or "vide"
+    situation = "en route" if c.mission else "à quai : " + c.lieu
+    if lecture_restante(c) is not None:
+        situation = "lecture des noms en cours"
     lignes = [
-        f"Jour {c.jour}, {'en route' if c.mission else 'à quai : ' + c.lieu}   {c.capitaine['nom']}, {c.titre()}",
+        f"Jour {c.jour}, {situation}   {c.capitaine['nom']}, {c.titre()}",
         f"Caisse du vaisseau {c.credits} cr. ({c.budget() - c.paie_du_vaisseau():+} par mois" + (f", dette {c.dette}" if c.dette else "") + (f", paies en retard {c.arrieres}" if c.arrieres else "") + f")   Votre épargne {c.capitaine['epargne']} cr.",
         f"Crédits relationnels : {rel}",
         f"Masse {b['masse']} t   Énergie {b['energie_utilisee'] - b['energie_reglable']}/{b['energie_produite']}" + (f" (moteurs {b['energie_reglable']}, sur le reste)" if b["energie_reglable"] else "") + f"   Chaleur {b['chaleur']}/{b['evacuation']}"
@@ -661,7 +673,8 @@ def apres(c, avant):
     """Ce que le journal a gagné, puis l'évènement en attente ou l'état à quai."""
     lignes = [f"[jour {j}] {t}" for j, t in c.journal[avant:]]
     if c.mission and not c.etape():  # le voyage se joue minute par minute, voir quarts.py
-        return "\n".join([*lignes, "", "En route."])
+        situation = "Lecture des noms en cours." if lecture_restante(c) is not None else "En route."
+        return "\n".join([*lignes, "", situation])
     lignes += ["", ecran_etape(c)] if c.mission else ["", ecran_etat(c)]
     return "\n".join(lignes)
 

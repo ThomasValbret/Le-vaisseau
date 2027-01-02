@@ -5,6 +5,14 @@ const el = (nom, props = {}, ...enfants) => { const e = document.createElement(n
 const bouton = (texte, onclick, props = {}) => Array.isArray(texte) ? el("button", {type: "button", onclick, ...props}, texte) : el("button", {type: "button", textContent: texte, onclick, ...props});
 const pct = v => Math.round(v / 10) + "\u00a0%", km = v => Math.round(v).toLocaleString("fr") + "\u00a0km";
 const duree = s => s == null ? "" : s >= 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")}` : `${s} s`;
+// Valeur du dernier état reçu. Aucun décompte sur l'horloge du navigateur.
+function lectureEnCours(m) {
+  const s = m?.lecture_restante;
+  if (s == null) return null;
+  const reste = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60]
+    .map(n => String(n).padStart(2, "0")).join(":");
+  return "Lecture des noms · reste " + reste;
+}
 const barre = v => { const i = el("i"); i.style.width = v / 10 + "%"; return el("span", {className: "barre" + (v < 500 ? " mal" : ""), title: pct(v)}, i); };
 const note = v => String(v).replace(".", ",") + "/20";
 const ecrit = t => /\S {2,}\S|#{4}|%{3}/.test(t) ? el("pre", {textContent: t}) : el("p", {className: "prose", textContent: t});   // les tableaux gardent leurs colonnes
@@ -309,7 +317,7 @@ function commandement() {
         $("decision").scrollIntoView({block: "nearest"});
         $("decision").querySelector(".choix button:not(:disabled)")?.focus();
       })]
-    : m ? [action("Suivre le vol", () => ouvrirOnglet("port"))]
+    : m ? [action(m.lecture_restante != null ? "Suivre la lecture" : "Suivre le vol", () => ouvrirOnglet("port"))]
       : [action("Appareiller", () => taper("partir"), {disabled: !e.commandement_disponible || !!obstacles.length}),
         bouton("Préparer le départ", () => ouvrirOnglet("port"))];
   r.push(el("section", {className:"briefing"},
@@ -317,7 +325,7 @@ function commandement() {
       el("span", {textContent: e.decision ? "Décision attendue" : ordre.choisie ? "Mission acceptée" : "Ordre de mission"}),
       el("h2", {textContent:ordre.titre})),
     el("div", {className:"trajet"}, m ? m.de : e.lieu, Pupitre.icone("fleche"), ordre.vers,
-      el("span",{textContent:m ? m.phase : "À quai"})),
+      el("span",{textContent:lectureEnCours(m) || m?.phase || "À quai"})),
     el("p", {textContent:ordre.ordre || ""}),
     obstacles.length ? el("p", {className:"mal", textContent:obstacles.join(" ")}) : null,
     !e.commandement_disponible && el("p", {className:"mal",textContent:"Commandement indisponible"}),
@@ -442,8 +450,8 @@ function monde() {
 function afficherBord() {
   const e = etat, m = e.mission; placerCarte($("vue"));
   $("titre").textContent = e.vaisseau; $("heure").textContent = `Jour ${e.jour}, ${heure(e.minute)}`;
-  $("resume").textContent = m ? m.de + " → " + m.vers + " · Jour " + m.jours + " sur " + m.duree
-    : "À quai · " + e.lieu + " · " + e.credits.toLocaleString("fr") + " crédits";
+  $("resume").textContent = lectureEnCours(m) || (m ? m.de + " → " + m.vers + " · Jour " + m.jours + " sur " + m.duree
+    : "À quai · " + e.lieu + " · " + e.credits.toLocaleString("fr") + " crédits");
   maj("titulaire", [e.capitaine, e.grade, e.commandement_disponible], () => {
     const g = e.gens.find(g => g.nom === e.capitaine);
     return [g && buste(g, true, 38), el("span", {}, el("b",{textContent:e.capitaine}),
@@ -650,7 +658,13 @@ function elan(p, envoyer, fini = false) {   // la limite de l'IA de bord, ce que
     p.gens.length ? table(["Qui faiblit", ""], p.gens.slice(0, 12).map(x => ligne(x.nom, el("span", {className: x.rang >= 3 ? "mal" : "", textContent: x.texte})))) : null].filter(Boolean);
 }
 const acceleration = () => [el("h3", {textContent: "Accélération"}), ...elan(etat.elan, g => demander({type: "depasser", g}))];
-function mission() { const m = etat.mission; return [el("h2", {textContent: m.titre}), el("p", {textContent: `${m.de} vers ${m.vers}, jour ${m.jours} sur ${m.duree}.`}), el("p", {textContent: m.ordre}), el("h3", {textContent: "Le vol"}), el("p", {textContent: m.vol}), el("p", {textContent: `En ce moment : ${m.phase}.`}),
+function mission() {
+  const m = etat.mission, lecture = lectureEnCours(m);
+  return [el("h2", {textContent: m.titre}),
+    el("p", {textContent: lecture || `${m.de} vers ${m.vers}, jour ${m.jours} sur ${m.duree}.`}),
+    ...(lecture ? [el("p", {className:"doux", textContent:"La lecture progresse avec le temps du bord. En pause, choisissez une vitesse pour continuer."})] : []),
+    el("p", {textContent: m.ordre}), el("h3", {textContent: "Le vol"}), el("p", {textContent: m.vol}),
+    ...(lecture ? [] : [el("p", {textContent: `En ce moment : ${m.phase}.`})]),
   ...(m.suites.length ? [el("h3", {textContent: "Finir le vol autrement"}), ...m.suites.map(v => el("div", {className: "ligne"}, el("span", {style: "flex:1", className: v.refus ? "doux" : "", textContent: `${v.nom} : ` + (v.refus || `encore ${v.jours} jour${v.jours > 1 ? "s" : ""}` + (v.tonnes ? `, ${String(v.tonnes).replace(".", ",")} t d'ergols` : ""))}), v.actuel ? el("b", {textContent: "en cours"}) : bouton("Changer", () => demander({type: "ligne", ligne: "vol " + v.cle}), {disabled: !!v.refus})))] : []), ...route(), ...ordres(), ...acceleration()]; }
 function munitions(m) {
   return [el("h3", {textContent: "Munitions"}), ...m.genres.map(g => el("div", {className: "ligne"}, el("span", {style: "flex:1", className: g.reste < g.places / 2 ? "mal" : "", textContent: `${g.nom[0].toUpperCase() + g.nom.slice(1)}s : ${g.reste} sur ${g.places}`}),
