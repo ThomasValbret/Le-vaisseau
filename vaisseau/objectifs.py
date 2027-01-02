@@ -139,8 +139,13 @@ def conclure_assaut(choix, fin, civils):
     effets["contact"] = 5 if pris else -4
     if pris and not civils:
         effets.update(eclat=True, service=max(5, effets.get("service", 0)))
-    elif civils:
-        effets["confiance_tous"] = -min(80, 10 + 5 * civils)
+    else:
+        # Le barème de l'offre inclut déjà la prime de l'exploit envisagé.
+        # La conserver suffirait à recréer l'éclat dans Carriere.choisir.
+        if choix["effets"].get("eclat"):
+            effets.pop("service", None)
+        if civils:
+            effets["confiance_tous"] = -min(80, 10 + 5 * civils)
     choix.update(effets=effets, suite=SUITES_ASSAUT[fin])
     for cle in ("exige", "poste", "combat"):
         choix.pop(cle, None)
