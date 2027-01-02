@@ -452,6 +452,12 @@ function afficherBord() {
   if (m && ["chantier", "flotte", "vivier"].includes(onglet)) onglet = "port";
   const panneau = $("panneau");
   if (panneau.dataset.rubrique !== onglet) {
+    // Le rang du bouton actif n'a de sens que lors du rafraîchissement
+    // de la même rubrique. Dans un autre panneau, il désigne un autre ordre.
+    if (panneau.contains(document.activeElement)) {
+      panneau.tabIndex = -1;
+      panneau.focus({preventScroll:true});
+    }
     panneau.scrollTop = 0;
     panneau.dataset.rubrique = onglet;
   }
