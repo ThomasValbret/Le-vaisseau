@@ -1718,7 +1718,10 @@ def _constater_deces(c):
 
 
 def _pressant(c):
-    """Vrai quand chaque minute compte : un feu, quelqu'un que l'on porte ou qui attend qu'on le porte."""
+    """Chaque minute compte pour les secours, les relèves et les bornes d'escale."""
+    from . import bord3d as B3, horloge as H
+    if c.vie["quarts"]["voyage"] and B3.surveiller_escale(c, PAS_MAX * H.MINUTE):
+        return True
     gens = c.vie["quarts"]["gens"]
     from . import familles as FAM
     if FAM.presents(c) or any(FAM.travail(c,n) for n in gens):return True
