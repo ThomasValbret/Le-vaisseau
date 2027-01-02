@@ -28,7 +28,7 @@ from . import navigation as NAV
 from . import deux_temps as DX
 from . import quarts as Q
 from .horloge import MINUTE
-from math import acos, atan2, ceil, inf, log, pi, radians, sin, sqrt
+from math import atan2, ceil, inf, log, pi, radians, sin, sqrt
 
 from objets.catalogue import OBJETS
 from objets.physique import physique
@@ -47,7 +47,6 @@ PAS_CALME = 300.0  # secondes : hors incendie et fuite, un pas de cinq minutes d
 GYROSCOPES = 3.5e-5  # rad/s² : un demi-tour en dix minutes, comme dans les combats (espace.DEMI_TOUR)
 PAS_TRACE = 21600.0  # secondes entre deux points de la route gardée pour la carte
 PAS_LARGE = 1800.0  # rien ne presse : à quai, ou des mois durant avec un moteur faible, une demi-heure suffit
-ALIGNEMENT_POUSSEE = 0.97  # cosinus minimal pour allumer le moteur pendant le virage
 SEUIL_ROTATION = 2e-4  # rad/s : au-delà, le pilote freine la rotation sur l'erre
 
 
@@ -1350,21 +1349,21 @@ def _cap_a_prendre(c):
         return _angle_poussee(c, direction)
 
 
-def prise_de_cap(c):
-    """Le pilote tourne encore la coque avant de pouvoir pousser.
+def pilotage_actif(c):
+    """Affiner aussi pendant la poussée, tant que le pilote corrige le vol.
 
-    Pendant cette manœuvre, le dernier effort et la masse déplacée par
-    l'équipage changent la commande dès la prochaine seconde du monde.
+    L'orientation et le bras de levier des moteurs évoluent ensemble. La
+    durée que le client vient de demander ne fixe pas leur prochaine consigne.
     """
     sim = getattr(c, "bord3d", None)
     if sim is None or not c.mission or not delegation_navigation(c):
         return False
     with sim.fige():
         g = consigne_poussee(c)
-        if g <= 0 or g < poussee_mini(c):
-            return False
-        direction = direction_poussee(c)
-        return direction is not None and _angle_poussee(c, direction) > acos(ALIGNEMENT_POUSSEE)
+        if g > 0 and g >= poussee_mini(c):
+            return True
+    return ((c.vie.get("solaire") or {}).get("arrivee") is not None
+            and norme(sim.vol.omega) > SEUIL_ROTATION)
 
 
 def _reste_a_quai(c):
@@ -2266,7 +2265,7 @@ def _commander(c, pas):
     # Même allocateur que le combat et le banc : la carrière demande une accélération et une rotation.
     # Les propulseurs placés produisent la force ; on ne règle pas chaque tuyère à la main.
     # Tant que l'axe n'est pas à peu près pris, on tourne sans pousser. Ensuite on pousse et on corrige ensemble.
-    if direction is not None and align < ALIGNEMENT_POUSSEE:
+    if direction is not None and align < 0.97:
         sim.tenir((0.0, 0.0, 0.0), omega, pas)
         return
     # Une petite marge de poussée reste pour tenir le cap : à fond partout, plus rien n'annule le couple.

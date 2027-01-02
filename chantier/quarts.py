@@ -1953,10 +1953,10 @@ def avancer_secondes(c, secondes, pas=1, *, physique=None, interrompre=lambda: F
 
     def pas_fin():
         # Le bras de levier de la poussée dépend du trajet déjà parcouru.
-        # Le calendrier cadence la marche avec le freinage, même sans coupure.
+        # Le calendrier cadence la marche avec chaque correction du pilote.
         if a_quai:
             return c.vie["quarts"]["gens"] and B3.freinage_a_quai(c)
-        return physique is None and B3.prise_de_cap(c)
+        return physique is None and B3.pilotage_actif(c)
 
     return H.avancer(c, secondes, mouvement, minutes,
                      limite, interrompre, echeances=echeances, pas_fin=pas_fin)
