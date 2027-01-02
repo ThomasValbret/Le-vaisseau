@@ -549,9 +549,23 @@ class Liaison(unittest.TestCase):
         self.assertFalse(any("prend le commandement" in texte for _, texte in c.journal))
 
     def test_le_lancement_sans_option_ouvre_la_carriere(self):
-        texte = Path("vaisseau/__main__.py").read_text(encoding="utf-8")
-        self.assertIn("accueil=True", texte)
-        self.assertNotIn("lancer(graine, o.port, not o.sans_navigateur, bord=o.vaisseau)", texte)
+        # X-D35. Entrer par le lanceur commun, sans imposer l’orthographe
+        # de l’appel au constructeur ni créer une partie de démonstration.
+        from vaisseau import __main__ as entree, lancement
+        with TemporaryDirectory() as dossier, patch.object(Path, "cwd", return_value=Path(dossier)), \
+                patch.object(lancement, "dossier", return_value=Path(dossier)), \
+                patch.object(lancement, "demander", return_value=("web", False)) as choisir, \
+                patch("sys.argv", ["vaisseau"]), patch("vaisseau.serveur.lancer") as lancer:
+            entree.main()
+            choisir.assert_called_once_with()
+            lancer.assert_called_once()
+            jeu = lancer.call_args.kwargs["jeu"]
+            self.assertIsInstance(jeu, Jeu)
+            self.assertTrue(jeu.accueil)
+            self.assertIsNone(jeu.c)
+            self.assertTrue(lancer.call_args.kwargs["ouvrir"])
+            self.assertNotIn("fichier", lancer.call_args.kwargs)
+            self.assertFalse(list(Path(dossier).glob("*.json")))
 
     def test_l_air_3d_est_celui_du_volume(self):
         c = Carriere()
@@ -665,9 +679,27 @@ class Liaison(unittest.TestCase):
         self.assertEqual(c.vie["quarts"]["minute"], minute)
 
     def test_hqa_18_lancement_sans_option(self):
-        texte = Path("vaisseau/__main__.py").read_text(encoding="utf-8")
-        self.assertIn("accueil=True", texte)
-        self.assertIn("if o.jouer is not None", texte)
+        # HQA-18. Le choix de carrière passe par le même accueil en mode
+        # mémorisé. Aucun ancien drapeau et aucun navigateur externe requis.
+        import sys
+        from unittest.mock import Mock
+        from vaisseau import __main__ as entree, lancement
+        qt = Mock()
+        qt.lancer.return_value = 0
+        with TemporaryDirectory() as dossier, patch.object(Path, "cwd", return_value=Path(dossier)), \
+                patch.object(lancement, "dossier", return_value=Path(dossier)), \
+                patch.object(lancement, "demander", side_effect=AssertionError), \
+                patch("outils.lancer_qt.choisir_python", return_value=sys.executable), \
+                patch.dict(sys.modules, {"vaisseau.bureau_qt": qt}), \
+                patch("sys.argv", ["vaisseau"]), patch("vaisseau.serveur.lancer", side_effect=AssertionError):
+            lancement.memoriser("bureau")
+            self.assertEqual(entree.main(), 0)
+            qt.lancer.assert_called_once()
+            jeu = qt.lancer.call_args.args[0]
+            self.assertIsInstance(jeu, Jeu)
+            self.assertTrue(jeu.accueil)
+            self.assertIsNone(jeu.c)
+            self.assertFalse(list(Path(dossier).glob("*.json")))
 
 
 class Penuries(unittest.TestCase):
