@@ -1,0 +1,9 @@
+serie,ref,hote,cible_s_par_s,actif_ms,total_ms,demandees_s,jouees_s,restantes_s,debit_s_par_s,clic_passerelle,aide_sans_refus,avance_600_ms_http
+C,ZIP 7b93ff7e,Web,60,6578.9,8237.2,17,17,0,2.064,0,1,8182.4
+main,7b93ff7e,Web,60,6555.3,7638,5,5,0,0.655,0,1,5289.2
+qt0,c6e2e11d,Qt,60,6592.6,8538.6,7,7,0,0.82,0,1,7154.7
+mainWeb,b32f1295,Web,60,6590.9,7996.5,15,15,0,1.876,0,1,7654.6
+mainQt,b32f1295,Qt,60,6742,8467.3,6,6,0,0.709,0,1,5944.5
+msC,ZIP 7b93ff7e,Web,60,6579.7,10006.5,20,20,0,1.999,0,1,4907.3
+msWeb,b32f1295,Web,60,6568.7,7927.6,4,4,0,0.505,0,1,8686.9
+msQt,b32f1295,Qt,60,6720.3,7889.5,4,4,0,0.507,0,1,7983.4
