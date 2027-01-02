@@ -36,14 +36,24 @@ class ContactSecours(unittest.TestCase):
         self.assertEqual(o["reste"], 59 if attendu else 60)
 
     def test_face_ouverte_ou_fermee_apres_reprise(self):
-        for ouvert in (False, True):
+        for ouvert, verrouille in ((False, True), (False, False), (True, False)):
             source = reprendre(self.source)
             if ouvert:
                 source.bord3d.porte(self.sas, True)
+            if verrouille:
+                source.bord3d.gaz[self.sas] = (0., 0., 0.)
             for reprise, c in ((False, source), (True, reprendre(source))):
-                with self.subTest(ouvert=ouvert, reprise=reprise):
-                    self.geste(c, ouvert)
+                with self.subTest(ouvert=ouvert, verrouille=verrouille, reprise=reprise):
+                    # Une face close interdit le contact direct, même si Awa
+                    # pourra ensuite ouvrir en allant rejoindre Lin.
+                    gens = c.vie["quarts"]["gens"]
+                    face = c.cases_chantier[self.face]
+                    sas = c.cases_chantier[self.sas]
+                    self.assertEqual(face in Q.cases_contact(c, sas), ouvert)
                     self.assertEqual(c.bord3d.portes[self.sas], ouvert)
+                    self.geste(c, not verrouille)
+                    self.assertEqual(c.bord3d.portes[self.sas], not verrouille)
+                    self.assertEqual(tuple(gens["Awa"]["case"]), face if ouvert or verrouille else sas)
 
     def test_dans_le_meme_sas_ferme(self):
         c = reprendre(self.source)
