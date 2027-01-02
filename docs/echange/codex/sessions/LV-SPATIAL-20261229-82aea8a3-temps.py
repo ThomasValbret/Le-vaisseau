@@ -1,5 +1,9 @@
 """Banc S2 hors jeu. Lancer depuis la racine à tester avec PYTHONPATH=$PWD."""
+import hashlib
 import json
+from argparse import ArgumentParser
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from math import dist
 from time import perf_counter
 
@@ -54,16 +58,38 @@ def comparer(source, total, coupe):
         gaz = fin["ergols"]["gaz"] - reference["ergols"]["gaz"]
         print(json.dumps(dict(total=total, coupe=coupe, reprise=reprise, ecarts=ecarts,
                               gaz_kg=gaz, cles_exclusives=len(vues.keys() ^ suite.keys()),
+                              dates_case=[(cle[1], vues[cle], suite[cle])
+                                           for cle in sorted(vues.keys() & suite.keys())
+                                           if cle[2] == "10,2,1" and vues[cle] != suite[cle]],
                               dates_distinctes=sum(vues[k] != suite[k] for k in vues.keys() & suite.keys()))))
 
 
-if __name__ == "__main__":
-    comparer(partir("garant"), 60, 1)
+def depart(tranches):
+    print(json.dumps(dict(preparation=tranches)))
     jeu = Jeu(graine="parole")
     for action in (dict(type="homme", action="planifier", noms=["Maud"], tache="menage",
                         jour=1, minute=360, duree=60), dict(type="ligne", ligne="partir")):
         refus = jeu.agir(action)["refus"]
         if refus:
             raise AssertionError(refus)
-    jouer(jeu, 7)
-    comparer(jeu.c, 43200, 21600)
+    for dt in tranches:
+        jouer(jeu, dt)
+    with TemporaryDirectory() as dossier:
+        fichier = Path(dossier) / "avant.json"
+        refus = jeu.agir(dict(type="sauver", fichier=str(fichier)))["refus"]
+        if refus:
+            raise AssertionError(refus)
+        print(json.dumps(dict(sha256=hashlib.sha256(fichier.read_bytes()).hexdigest())))
+        return Jeu(fichier).c
+
+
+if __name__ == "__main__":
+    options = ArgumentParser(description=__doc__)
+    options.add_argument("--cas", choices=("court", "7", "2212", "tous"), default="tous")
+    cas = options.parse_args().cas
+    if cas in ("court", "tous"):
+        comparer(partir("garant"), 60, 1)
+    if cas in ("7", "tous"):
+        comparer(depart([7]), 43200, 21600)
+    if cas in ("2212", "tous"):
+        comparer(depart([2, 2, 1, 2]), 43200, 21600)
