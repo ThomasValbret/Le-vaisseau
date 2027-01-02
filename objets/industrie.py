@@ -127,6 +127,7 @@ def prevoir_rangement(devis, *, place_composants_l, place_residus_l):
 
     Les pièces de rechange restent au sec. Le bac reçoit les chutes de la
     même nuance. Une place inconnue n'est pas une capacité disponible.
+    Les heures et les kWh portent sur les seules charges qui tiennent.
     L'appelant garde le lot d'origine, ses droits et les réservations.
     """
     cycle = devis["cycle"]
@@ -154,9 +155,36 @@ def prevoir_rangement(devis, *, place_composants_l, place_residus_l):
         lots = min(lots, libre // besoin)
         if libre < besoin:
             manques[bien] = float(besoin - libre)
+    # Le travail et les auxiliaires ont déjà été chiffrés à l'état réel
+    # de la machine dans le devis. Ne pas facturer les charges écartées.
+    def retenu(cle):
+        if lots == devis["lots"]:
+            return devis[cle]
+        return float(lots * _quantite(cycle[cle]))
+
     return dict(machine=devis["machine"], lots=lots, lots_sans_place=devis["lots"] - lots,
                 entrees={"ferraille": lots},
+                ferraille_kg=lots * matiere.masse, heures=retenu("heures"), kwh=retenu("kwh"),
                 sorties={"composants": lots * pieces, "chutes_triees": lots * int(residus)},
                 volumes_l={k: float(lots * v) for k, v in volumes.items()},
                 cycle_l={k: float(v) for k, v in volumes.items()},
                 manques_l=manques, places_inconnues=inconnues, motifs_procede=list(devis["motifs"]))
+
+
+def cout_variable(rangement, *, cr_par_charge, cr_par_kwh, cr_par_heure):
+    """Coûts directs du volume retenu aux tarifs locaux fournis, en crédits.
+
+    None signale un tarif inconnu. Le prix de la machine, les frais fixes,
+    la revente et l'arrondi de règlement ne font pas partie de ce devis.
+    """
+    def prix(quantite, tarif):
+        n = _quantite(quantite)
+        if tarif is None:
+            return None if n else 0
+        return n * _quantite(tarif)
+
+    lignes = {"ferraille": prix(rangement["entrees"]["ferraille"], cr_par_charge),
+              "energie": prix(rangement["kwh"], cr_par_kwh),
+              "conduite": prix(rangement["heures"], cr_par_heure)}
+    lignes["total"] = None if None in lignes.values() else sum(lignes.values())
+    return {k: None if v is None else float(v) for k, v in lignes.items()}
