@@ -1,0 +1,135 @@
+origine	référence	commit	arbre	usage
+GitHub	codex/s4-695ef9c1-apres-136	994928e9e4b0f56c7cc929c39245ae5d7d3a2e07	e54b97546873d032729834c94111d3473a574635	preuves et recettes
+GitHub	codex/s4-695ef9c1-apres-137	0800a0017d035ca7a03f20962bdb6e379ae84a9c	1ef8ded36aa836435817e9b1d8504e9805fef8e9	preuves et recettes
+GitHub	codex/s4-695ef9c1-apres-139	75c3aa5bc03b434b73e21417b2759a98f20d8b6c	59ef2829c31fb31c058f5defe6b31e57a3fa8519	preuves et recettes
+GitHub	codex/s4-695ef9c1-apres-pile	2c7e3fb34658b3be3af2a3d941b41a81ee7a74f9	2e5ae166622df13ea0bb4a36296535a40fc44968	historique ou contrôle, exclu de la reprise
+GitHub	codex/s4-695ef9c1-apres-pile-preuves	a01ff0bd6c329da8c132840849cfa5104c1432b7	8f84720ebfa3a800e6107214040bafd682b109e5	preuves et recettes
+GitHub	codex/s4-695ef9c1-biographies-preuves	aec48db48061f2b25b68bef56c9023802fb05242	f4d692dfdb75515f3dd01f43cdea8ed0b118ee8f	preuves et recettes
+GitHub	codex/s4-695ef9c1-correctif-pharmacie-131	66786bd7b332c3d6b8ab901e05ec282a00b86839	e7ac6ab5191e1d7cfa639732585abb4e18793b99	historique ou contrôle, exclu de la reprise
+GitHub	codex/s4-695ef9c1-integration-131-preuves	e94478f6f2f53cd3dab0836ef556aeec7c94a87a	51adaa7658f59c780d5bf918067c43ad8416725e	preuves et recettes
+GitHub	codex/s4-695ef9c1-integration-2e5ae16	acddb9c36b369cc9912985dc0b6c92460640408f	2e5ae166622df13ea0bb4a36296535a40fc44968	historique ou contrôle, exclu de la reprise
+GitHub	codex/s4-695ef9c1-j234	d69f19c9f4ff8190016c9ef00b1f590727cb83f1	55a19aa7ad0969fcd2e7116a3f9e9eabd2bdbe50	déjà dans #143
+GitHub	codex/s4-695ef9c1-j234-messager	0145cd73ec1378e83f536c6da6805407fc975eb6	021f06134d738c4b2646edfdf0419df1ae6d0414	déjà dans #143
+GitHub	codex/s4-695ef9c1-j234-preuves	4682fe97ef8b3bc8eb8f9ec5cd948a35af92efb3	57d8f5e194ae8f0597d1438137974e839fa0c9df	preuves et recettes
+GitHub	codex/s4-695ef9c1-organisation-bord	a1891f68a5a85bc2e6fe1f89fa9598d69f5d827a	87f013cc4fd418c993e87adc03c960a6919ba1fe	déjà dans le témoin S2 8086bde3
+GitHub	codex/s4-695ef9c1-organisation-integration-preuves	e4956b4bd6c7a2be9332a5c0fbf4389d47ac85cb	f34e101c3102a99c04ca1f175d206e481582e58a	preuves et recettes
+GitHub	codex/s4-695ef9c1-ow002-003	ccc04723b34818f7e0b3cc84f1d8334c682af598	17cb34ace3e137e76554152371ee80b98fb7ab74	historique ou contrôle, exclu de la reprise
+GitHub	codex/s4-695ef9c1-ow002-003-preuves	c4166055aebecd9b37e21f0f21ba337960e14f48	ab0648db1f0dbee59703927fe158805ebeff9bd4	preuves et recettes
+GitHub	codex/s4-695ef9c1-ow003-recette	cdbe0538f0322cf08a0850e41fe68b705f444c1d	13c93de9e84f47390a55bbf7e84b663554bbbff1	historique ou contrôle, exclu de la reprise
+GitHub	codex/s4-695ef9c1-ow011-012-preuves	ec93ab381417173948e12f125d42fb4818b30248	f8548994cac1fb3939236c9384e5312f9f1a8331	preuves et recettes
+GitHub	codex/s4-695ef9c1-p1-preuves	a698225b172fb3a2695e95ccc2abf1551e03998b	8df06096f3b22241fdbeaf52235b9143da38fed4	preuves et recettes
+GitHub	codex/s4-695ef9c1-p1-qualification	31111a0402ae0e516239dbd7b08e87a0f1b1c76f	90cd011054a4508ea0d32abad5cdaea3946b2341	complément repris sur playtest-c-soins
+GitHub	codex/s4-695ef9c1-parcours-familiaux	a198fbf4fcff0f220947f5d4a346ae94873a3d2b	bff284c841c9dde87ad6a248ff4d60eb253172e4	be6915f9 puis 856f000b seulement
+GitHub	codex/s4-695ef9c1-playtest-c-passerelle	f1feb63d4e71c23f48f6deeca812e4b75aba5d91	e63c2e96e8d79e33b8fb715be97d6b16e1817d28	passerelle, équivalent à S5 1b1f8d7c
+GitHub	codex/s4-695ef9c1-playtest-c-soins	a47237cbb2a5b1b5915b88ce13e2c8c542b8aa22	c981d7fbb17319ae53c1f1c6320eba8c315fd05c	soins, trois commits sur #145
+GitHub	codex/s4-695ef9c1-publication-2e5ae16	66786bd7b332c3d6b8ab901e05ec282a00b86839	e7ac6ab5191e1d7cfa639732585abb4e18793b99	historique ou contrôle, exclu de la reprise
+GitHub	codex/s4-695ef9c1-raccord-s0	62fff0f8d701e80d9ffb81583f49c16ae19a5a1c	a6f93543c669d7e82fa3ae3e7526b41e5b5cc37b	historique ou contrôle, exclu de la reprise
+GitHub	codex/s4-695ef9c1-sortie-rencontre	cf926c46a3773b1931ac43705735bafebc775c94	02213ec0f16d8207e1a015e5b8ded915809f8172	historique ou contrôle, exclu de la reprise
+GitHub	codex/s4-695ef9c1-vacance-127	23c8a8a666ba7acbe5e126bc7654afae01290ad8	ba593dc89b2dbb554bb82812431ba3af44b31b54	historique ou contrôle, exclu de la reprise
+GitHub	thomas-codex-sante-integration	ebc1ebc6e57def7ffe6e7776da0b4c444a6526ca	7e78c02556ab09c41d58aae484f5d3f1bd319fd7	P1 déjà intégré par 6004120f
+local	codex/s4-695ef9c1-patch-s0	8ccf08dfa083eeb420628e6f9d67a52e7d61d9f6	a6f93543c669d7e82fa3ae3e7526b41e5b5cc37b	historique ou contrôle, exclu de la reprise
+local	codex/s4-695ef9c1-publication-2e5ae16	37b94d20bdf7e440c01fbece15761e73b200bec1	2e5ae166622df13ea0bb4a36296535a40fc44968	historique ou contrôle, exclu de la reprise
+local	codex/s4-695ef9c1-raccord-identites-s3	ea93c8a098d354daca488c7049b77b04e5dfd41d	771a703c61fd3c86275c2ed6017375c7a96ffd0d	historique ou contrôle, exclu de la reprise
+local	codex/s4-695ef9c1-recette-124	cfa0955ae9d35f5ca4a6f1cc4e96c22578ccc549	0158590028dd5d897f1a4952bd05bd587c20545f	historique ou contrôle, exclu de la reprise
+local	codex/s4-695ef9c1-recette-127	892e38506b16187da14e58b1630b0024a4803aca	e02cbd8b9117ff876b3237bf23d69e5378e56e1a	historique ou contrôle, exclu de la reprise
+local	codex/s4-695ef9c1-recette-s003	e17641bd7aa35c9a5f6a89f79abadcc32e36d582	93eb90af9597156f8980c6209db8140b5231cb6d	historique ou contrôle, exclu de la reprise
+local	codex/s4-695ef9c1-recette-s2	9e9163fc8558fe268f37a03a636468ebab1c9e45	7ce3bf085b39ef1011a4aff19537c490d2cd8e90	historique ou contrôle, exclu de la reprise
+local	codex/s4-695ef9c1-recette-s3	c5e795477f166caebcb0aa1d161bd94b58b40af9	82c31e91f9a996967476b05ae0de112c47b0b610	historique ou contrôle, exclu de la reprise
+local	codex/s4-695ef9c1-reference-124	f1daf879c9c576afa4655bd664e728d23e9adcff	15f36dc27aed5cdd28b5cc43674a0b6c6e73485d	historique ou contrôle, exclu de la reprise
+local	codex/s4-695ef9c1-reference-s0	f247f679ba79fd046b6ccee0936bb57b95749f9a	8be0c0c2742f29be6dac3c0f27f8a1dbef99bb06	historique ou contrôle, exclu de la reprise
+local	codex/s4-695ef9c1-reference-s3	888bd3dc80df95adf8a5d104d8efcba6d28c68a0	45da0fce337a5dddedd1a6f1709f3d29096e139b	historique ou contrôle, exclu de la reprise
+local	codex/s4-695ef9c1-sante	8b835671abb35ef2bcd6797393f64f07542b2d45	2552dc15204a3fc93917dabc7ed1b9170c7f83ea	historique ou contrôle, exclu de la reprise
+copie propre	Le-vaisseau	86d3215aa0fd141939ade4d00ccfdf743d9928d8	f39b7f9cafef08ad6cc8e81b815d87cf28a30c5e	copie de travail ou témoin antérieur (work)
+copie propre	C/bord	eb89e94048d78048da825c6f2dce0734fb67caf1	1e88d1e440ceca4a77d3b88e95630793dd6d656e	projection ou témoin local
+copie propre	C/cle	f1feb63d4e71c23f48f6deeca812e4b75aba5d91	e63c2e96e8d79e33b8fb715be97d6b16e1817d28	contenu publié, voir référence ci-dessus
+copie propre	C/controle	eb3bc0daaae3923687d2c0e9bfa1436002d0686f	70e4a0acab70b9a2a8cdc93081e1ec49928ec5ef	projection ou témoin local
+copie propre	C/escale	b7c5bef607575211e422f14f269d0e36820fd671	edc5708ad1ef6cb930e74e6a774b519eda1af810	projection ou témoin local
+copie propre	C/escale-b1	2b26a16e2735f3a5eb50a351df6e744052f1ed9b	9543712c7bb448576b1ec0df89f4e9b58a753c05	projection ou témoin local
+copie propre	C/marche	8086bde30b5a95d3dfbb5886ccbd436e5235fcb3	761d2802ab52114ed458c45bd32e9607f4ce3ccb	projection ou témoin local
+copie propre	C/raccord	5bbb4c9d4ddf131234d8534e78d6ef75380f6676	c04e347f83bbd5535190b4bd502e4d2e12370475	projection ou témoin local
+copie propre	C/s0-1	c3806e0376a123a651b69544d36039a2707bf7e9	2825c911a643b8aecd92ad5a169b4fa401bdab73	projection ou témoin local
+copie propre	C/s0-partiel	cca4cdcabbbb40d09ae0ddd3a6d542f619ace5eb	7fcf6d19b6f27bcc701860160d8f1204539cc1ba	projection ou témoin local
+copie propre	C/soins	a47237cbb2a5b1b5915b88ce13e2c8c542b8aa22	c981d7fbb17319ae53c1f1c6320eba8c315fd05c	contenu publié, voir référence ci-dessus (codex/s4-695ef9c1-playtest-c-soins)
+copie propre	vaisseau-s3-reference	888bd3dc80df95adf8a5d104d8efcba6d28c68a0	45da0fce337a5dddedd1a6f1709f3d29096e139b	copie de travail ou témoin antérieur (codex/s4-695ef9c1-reference-s3)
+copie propre	vaisseau-s4	8b835671abb35ef2bcd6797393f64f07542b2d45	2552dc15204a3fc93917dabc7ed1b9170c7f83ea	copie de travail ou témoin antérieur (codex/s4-695ef9c1-sante)
+copie propre	vaisseau-s4-131-migration-temoin	caca623899963a0afa5338ccdedd26dd7fea8b88	70e606ae241f3720397ee0eb2091e4c3d74e7ad6	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-131-origine	acca531e55316b1c720ce167d3e9e06b983c584e	2e5ae166622df13ea0bb4a36296535a40fc44968	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-131-publie	f5e227cb1683577455da5474d47f9d39436ca97f	e7ac6ab5191e1d7cfa639732585abb4e18793b99	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-131-rejeu-effectif	fad8a930461c9a776a480ace76492202fac4acb8	e7ac6ab5191e1d7cfa639732585abb4e18793b99	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-apres-136-0f7c9cd	0f7c9cddcd2655be33c30272638dfbc8d58a212c	c196a64240e43c7043fea2a69dbf4bb519bd3897	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-apres-137-c3681d2	c3681d2bb558036daeb7ac7582b2f2f769a73aa2	ff863e9be7e65c4de999945f908cb7cd8b13d484	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-bio	a198fbf4fcff0f220947f5d4a346ae94873a3d2b	bff284c841c9dde87ad6a248ff4d60eb253172e4	contenu publié, voir référence ci-dessus (codex/s4-695ef9c1-parcours-familiaux)
+copie propre	vaisseau-s4-bio-145-seul	d622097bf0bd7026cb88bd8dfef1d4f8e836e183	0ad8a78951a108fad68cb682709ba5be89010c28	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-bio-B1	c8420440ebc529087a22a0db6e294737c2bc29cf	3ffbc07af99496c3d391e4a3a2da4be37cae90b5	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-bio-base	c4ec77f1073dbd01e0f3f16a88b4a9544d674f52	74bc1cf64498a297e6b9f94177235c0af3a6563e	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-bio-controle-145	c36bb81140169b5b68ac916bb8e4c97be0063ca9	4ce16d85e972d7a7733588c066f86053fe862ee7	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-bio-controle-604b	0a8e8e9aac956484f9a16f16d827141a1735a77e	ddca3af864ee2a60a63b5bab48ced7033d0a1b57	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-bio-controle-87e3	515c595027429aa380a2dd7143c0e6172e87e72b	d78dac5c9a9f4051be6c76af6f832a510487c85c	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-bio-preuves	aec48db48061f2b25b68bef56c9023802fb05242	f4d692dfdb75515f3dd01f43cdea8ed0b118ee8f	contenu publié, voir référence ci-dessus (codex/s4-695ef9c1-biographies-preuves)
+copie propre	vaisseau-s4-bio-projection	c5f4ffd5374aaf0a396c3f2d19e5534457daae0a	151c9cba114e4d457d73d22d78451087bc390b29	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-bio-signatures	27fa4e3e25a5015ca8cb4453f2ddd0897e479ea7	2d5d90d3d67fc5b28a73ed0f33c26ab996f899a5	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-bio-temoin	793e78452bc767a57ac63e62827f65477c21f97a	14e0f30f06ab400001202a82101ebe574be459cf	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-bio-trois	3a3fdfe7aca9965209ce1aa08690dbf0c9cb6dd1	1586df52d86bad77377dd58c23858652a3c75866	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-candidat-1203c9f	1203c9fc2320df25df2fa2e1fb5ef761cd696af2	a4266eeced09d3a2b5e8403c89525f294c511cc9	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-candidat-73f7096	73f70963406c0acaa7fd27163fd6a6eb0b3ce82d	5a21bdccfc9ded3e11e3cd391162eaef4e73fb61	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-controle-139-8666b7e	8666b7e14e71fa9acdda16339acf30762754c2a6	8365db2842aa17d16866585fcc7a67722bfb7580	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-correctif-pharmacie-131	66786bd7b332c3d6b8ab901e05ec282a00b86839	e7ac6ab5191e1d7cfa639732585abb4e18793b99	contenu publié, voir référence ci-dessus (codex/s4-695ef9c1-correctif-pharmacie-131)
+copie propre	vaisseau-s4-fusion-139-064042b	064042bc1f8351563442fe58009f8cb03ece8259	8365db2842aa17d16866585fcc7a67722bfb7580	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-integration-131-preuves	e94478f6f2f53cd3dab0836ef556aeec7c94a87a	51adaa7658f59c780d5bf918067c43ad8416725e	contenu publié, voir référence ci-dessus (codex/s4-695ef9c1-integration-131-preuves)
+copie propre	vaisseau-s4-integration-2e5ae16	37b94d20bdf7e440c01fbece15761e73b200bec1	2e5ae166622df13ea0bb4a36296535a40fc44968	copie de travail ou témoin antérieur (codex/s4-695ef9c1-publication-2e5ae16)
+copie propre	vaisseau-s4-j234	d69f19c9f4ff8190016c9ef00b1f590727cb83f1	55a19aa7ad0969fcd2e7116a3f9e9eabd2bdbe50	contenu publié, voir référence ci-dessus (codex/s4-695ef9c1-j234)
+copie propre	vaisseau-s4-j234-messager	0145cd73ec1378e83f536c6da6805407fc975eb6	021f06134d738c4b2646edfdf0419df1ae6d0414	contenu publié, voir référence ci-dessus (codex/s4-695ef9c1-j234-messager)
+copie propre	vaisseau-s4-j234-preuves	4682fe97ef8b3bc8eb8f9ec5cd948a35af92efb3	57d8f5e194ae8f0597d1438137974e839fa0c9df	contenu publié, voir référence ci-dessus (codex/s4-695ef9c1-j234-preuves)
+copie propre	vaisseau-s4-main124	f1daf879c9c576afa4655bd664e728d23e9adcff	15f36dc27aed5cdd28b5cc43674a0b6c6e73485d	copie de travail ou témoin antérieur (codex/s4-695ef9c1-reference-124)
+copie propre	vaisseau-s4-note-apres-pile	a01ff0bd6c329da8c132840849cfa5104c1432b7	8f84720ebfa3a800e6107214040bafd682b109e5	contenu publié, voir référence ci-dessus (codex/s4-695ef9c1-apres-pile-preuves)
+copie propre	vaisseau-s4-note-ea449ab	cf926c46a3773b1931ac43705735bafebc775c94	02213ec0f16d8207e1a015e5b8ded915809f8172	contenu publié, voir référence ci-dessus (codex/s4-695ef9c1-sortie-rencontre)
+copie propre	vaisseau-s4-note-ow002-003	c4166055aebecd9b37e21f0f21ba337960e14f48	ab0648db1f0dbee59703927fe158805ebeff9bd4	contenu publié, voir référence ci-dessus (codex/s4-695ef9c1-ow002-003-preuves)
+copie propre	vaisseau-s4-organisation-bord	a1891f68a5a85bc2e6fe1f89fa9598d69f5d827a	87f013cc4fd418c993e87adc03c960a6919ba1fe	contenu publié, voir référence ci-dessus (codex/s4-695ef9c1-organisation-bord)
+copie propre	vaisseau-s4-organisation-bord-publie	a1891f68a5a85bc2e6fe1f89fa9598d69f5d827a	87f013cc4fd418c993e87adc03c960a6919ba1fe	contenu publié, voir référence ci-dessus
+copie propre	vaisseau-s4-organisation-bord-rejeu	8a7e7fc916214832ade12fe74c0f20ed28ba43b1	7a6ffcfc3fa39234d7fcd5d5284ba3734ce208ad	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-organisation-bord-verification	9a9fa94afb1d6328a0e9937eea93d760f68b68e9	4f6b67f36c2a4c05392661b2bccb4078da4f9814	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-organisation-integration-preuves	e4956b4bd6c7a2be9332a5c0fbf4389d47ac85cb	f34e101c3102a99c04ca1f175d206e481582e58a	contenu publié, voir référence ci-dessus (codex/s4-695ef9c1-organisation-integration-preuves)
+copie propre	vaisseau-s4-ow-ccc0472	ccc04723b34818f7e0b3cc84f1d8334c682af598	17cb34ace3e137e76554152371ee80b98fb7ab74	contenu publié, voir référence ci-dessus
+copie propre	vaisseau-s4-ow-cdbe053	cdbe0538f0322cf08a0850e41fe68b705f444c1d	13c93de9e84f47390a55bbf7e84b663554bbbff1	contenu publié, voir référence ci-dessus
+copie propre	vaisseau-s4-ow-de9b771	de9b77184cfc10300d54beb9573e9741bac6265d	d17e9c52ffc372dee026166a0e3e28f71113b198	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-ow-e787dfd	e787dfd4d7cc503382d218709bcd0dad22267417	875333f6a54d3d6775cb1c126e514e4288f55e37	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-ow011-012-base-943d225	943d225c299e2a8e49150c9d3b0f4ed7faa03749	c58051b13a7dec5cffaa3f673171721a7c313525	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-ow011-012-controle-138-f1c3401	f1c340178579fe25794664294f4202455d49a627	ecab922a48207d2239eed590aaa030cefc0f26d2	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-ow011-012-preliminaire	3f15db5eb52e1401098c553413dde433ba87f5b5	6ce993adb8c0b5ce56cbd4aac0356a109b5d38e5	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-ow011-012-preuves	ec93ab381417173948e12f125d42fb4818b30248	f8548994cac1fb3939236c9384e5312f9f1a8331	contenu publié, voir référence ci-dessus (codex/s4-695ef9c1-ow011-012-preuves)
+copie propre	vaisseau-s4-ow011-012-projection-80b533a	73066c41cb71fb39b05457e0729bd0a463cce70b	80b533a5f634f7934c4e375306f80c0688ca24b0	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-ow011-012-retenu-15874c5	15874c537826206e7a826201d44c598503a32c16	7cd416b4e8e4bfdbaaeb04ba95341f76023aec6c	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-ow011-012-volume-projection-ecab922	dc2eefafde74be4b7752e2537462dfd5ca9782d3	ecab922a48207d2239eed590aaa030cefc0f26d2	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-ow011-012-volume-publie-5d7c48e	5d7c48e3626071ab71832dd6efa94cc053764f65	ecab922a48207d2239eed590aaa030cefc0f26d2	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-p1-corrections	31111a0402ae0e516239dbd7b08e87a0f1b1c76f	90cd011054a4508ea0d32abad5cdaea3946b2341	contenu publié, voir référence ci-dessus (codex/s4-695ef9c1-p1-qualification)
+copie propre	vaisseau-s4-p1-ebc1ebc	ebc1ebc6e57def7ffe6e7776da0b4c444a6526ca	7e78c02556ab09c41d58aae484f5d3f1bd319fd7	contenu publié, voir référence ci-dessus
+copie propre	vaisseau-s4-p1-fusion-33575e5	33575e572f47686e7fa75fdfdba717276b817ecd	7e78c02556ab09c41d58aae484f5d3f1bd319fd7	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-p1-preuves	a698225b172fb3a2695e95ccc2abf1551e03998b	8df06096f3b22241fdbeaf52235b9143da38fed4	contenu publié, voir référence ci-dessus (codex/s4-695ef9c1-p1-preuves)
+copie propre	vaisseau-s4-p1-projection-d19fed	b9c8eb78d70784d7558116be435e1bbc0ff9a340	d19fedebe5209f9d60865fe728a8c3ddb383409f	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-p1-projection-d804456	0fafb9ab7b228ce0608e3d4dbe80dd545094cdc0	d804456f880f7b86119e823388021a6a8d04cee5	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-passerelle-a1891	f1feb63d4e71c23f48f6deeca812e4b75aba5d91	e63c2e96e8d79e33b8fb715be97d6b16e1817d28	contenu publié, voir référence ci-dessus
+copie propre	vaisseau-s4-patch-s0	8ccf08dfa083eeb420628e6f9d67a52e7d61d9f6	a6f93543c669d7e82fa3ae3e7526b41e5b5cc37b	copie de travail ou témoin antérieur (codex/s4-695ef9c1-patch-s0)
+copie propre	vaisseau-s4-pile-projetee	2c7e3fb34658b3be3af2a3d941b41a81ee7a74f9	2e5ae166622df13ea0bb4a36296535a40fc44968	contenu publié, voir référence ci-dessus
+copie propre	vaisseau-s4-preuves-apres-136	994928e9e4b0f56c7cc929c39245ae5d7d3a2e07	e54b97546873d032729834c94111d3473a574635	contenu publié, voir référence ci-dessus (codex/s4-695ef9c1-apres-136)
+copie propre	vaisseau-s4-preuves-apres-137	0800a0017d035ca7a03f20962bdb6e379ae84a9c	1ef8ded36aa836435817e9b1d8504e9805fef8e9	contenu publié, voir référence ci-dessus (codex/s4-695ef9c1-apres-137)
+copie propre	vaisseau-s4-preuves-apres-139	75c3aa5bc03b434b73e21417b2759a98f20d8b6c	59ef2829c31fb31c058f5defe6b31e57a3fa8519	contenu publié, voir référence ci-dessus (codex/s4-695ef9c1-apres-139)
+copie propre	vaisseau-s4-recette-127	892e38506b16187da14e58b1630b0024a4803aca	e02cbd8b9117ff876b3237bf23d69e5378e56e1a	copie de travail ou témoin antérieur (codex/s4-695ef9c1-recette-127)
+copie propre	vaisseau-s4-recette124	cfa0955ae9d35f5ca4a6f1cc4e96c22578ccc549	0158590028dd5d897f1a4952bd05bd587c20545f	copie de travail ou témoin antérieur (codex/s4-695ef9c1-recette-124)
+copie propre	vaisseau-s4-reference	6fe7e2424d021d6791cbc37bbd06bc9851db21fc	c8ff13c2beae83d6ef2f7178c91cb1bb74b56633	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-s0	f247f679ba79fd046b6ccee0936bb57b95749f9a	8be0c0c2742f29be6dac3c0f27f8a1dbef99bb06	copie de travail ou témoin antérieur (codex/s4-695ef9c1-reference-s0)
+copie propre	vaisseau-s4-s003	e17641bd7aa35c9a5f6a89f79abadcc32e36d582	93eb90af9597156f8980c6209db8140b5231cb6d	copie de travail ou témoin antérieur (codex/s4-695ef9c1-recette-s003)
+copie propre	vaisseau-s4-s2	9e9163fc8558fe268f37a03a636468ebab1c9e45	7ce3bf085b39ef1011a4aff19537c490d2cd8e90	copie de travail ou témoin antérieur (codex/s4-695ef9c1-recette-s2)
+copie propre	vaisseau-s4-s3	c5e795477f166caebcb0aa1d161bd94b58b40af9	82c31e91f9a996967476b05ae0de112c47b0b610	copie de travail ou témoin antérieur (codex/s4-695ef9c1-recette-s3)
+copie propre	vaisseau-s4-s3-actuel	ea93c8a098d354daca488c7049b77b04e5dfd41d	771a703c61fd3c86275c2ed6017375c7a96ffd0d	copie de travail ou témoin antérieur (codex/s4-695ef9c1-raccord-identites-s3)
+copie propre	vaisseau-s4-s5-6abb3de	6abb3debfbf1c6eaeda21c43d713518a0c89f9eb	7983afae31dc504efcbc79794ec67404155b0715	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-sante-ow-projection-bc9d6bd	8720e35a2d340399e9f7bfcb4789b5f4dbe206e5	bc9d6bd7c04e61af2843cd23daf132c1f4ef4e80	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-sante-projection-cc926f8	d8e885d9ce0e6e6d19b78fc47da1c2febb6ca98d	cc926f86fd811d1224c9d733ee61374539f0d4dd	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-sortie-ea449ab	ea449abbe6ddfcf741611b2133e98c3ceadbbe7a	132be114b11fa9700725c06b640e1741a4ac7f4a	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-temoin-143	f8005bfc44785e78641d05dc04824491166a3504	84841c3b96637d07522b2e58dd1e165f383d25c9	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-temoin-c1c3533	c1c3533d59eafc13f5c3c8a659f0ba8a4ad11bd3	102e3c005df0bc3cebd8379c10a6c7f231a1bb77	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-temoin-d4ff20e	d4ff20e734cd19cdfbdd91f3fe0cb5510f3336e7	87e723a10ace44413ebe1ea620ce8eeaa4c9de7b	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-temoin-escale-91b765bc	ea27f61dca7a5e25f3e3d378ff44668661e0d383	91b765bcf8517133fd35107f9278c60bc7f78f67	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-temoin-ow003	93f89d06ecfc1f3fa5f37e17f67a6a9e4384e06e	48b783a501b097d699b21a65903517ace3e5b54e	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-temoin-pourparlers-9238839	9238839ee187acedc651dbe571ddc0ddfeda587d	4ce5ad422b0bf5a9d4a712ddb07366e2d88abd8e	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-temoin-s3-j353	19d610cae27e25652009916e0bbb2baa02fdb891	22d1d9c37940eba1d9a0febe4e73606eba31358b	copie de travail ou témoin antérieur
+copie propre	vaisseau-s4-vacance-127	23c8a8a666ba7acbe5e126bc7654afae01290ad8	ba593dc89b2dbb554bb82812431ba3af44b31b54	contenu publié, voir référence ci-dessus (codex/s4-695ef9c1-vacance-127)
