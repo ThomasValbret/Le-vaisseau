@@ -100,3 +100,41 @@ Recette automatique Linux, CPython 3.12.14, Node 24.22.3, Playwright 1.62.1, Chr
 La PR #147 est une qualification distincte, sur la tête 9d206fa38c7606af5417129a0aa867f5a7f32763, contrôle 25cbe09a0f9f5c113c9f307f518eaf4a8f6a5588, arbre commun e4128eac55773cdbcd4e168d31b471dcbdba33d7. Le paquet reconstruit de la tête compte 866 fichiers suivis et le manifeste, empreinte a2383ab1457a8cfe4a8d73a95e81b67188572ff12912694436266705eea071e1. Rejouer la procédure sur des extractions neuves. Pour la photo 05, le pilote publié remonte explicitement en haut du dossier avant de capturer. Les assertions sont conservées.
 
 Après le relevé TSV, les témoins ont aussi été appliqués à #146 et #147 en copies détachées. Le delta isolé a8a08b0c1931dccfcb8df7b88e7ec5adebe3c7e0, arbre 351d8ab79e3b89b8330abbe51f96317f312981b8, sur codex/s5-playtest-c-consultations-a61e après C1, est le seul à examiner pour cette anomalie. La branche locale de mise au point d144b78, la projection 9c8fd05e et son complément de test a3c1baf2 ne sont pas des livraisons supplémentaires. La première préparation du test de confidence sur parole ne produisait aucun document. Le témoin utilise donc Carriere(10), exige la pièce initiale et vérifie sa conservation. Aucun profil ni fichier de sauvegarde à copier dans le dépôt.
+
+## Bilan du colis de la tête 9d206fa3
+
+Les 30 tests unittest ciblés listés plus haut ont réussi sur l'extraction séparée de C1, aucun ignoré, 1 022,215 s. Ce décompte concerne uniquement c3806e03.
+
+Après reconstruction et vérification des 866 fichiers du ZIP de #147, les deux lanceurs ont été exécutés à nouveau, extraction Web sur 8920, bureau sur 8921 et trois scénarios isolés sur 8922 à 8924. Même environnement Linux et mêmes réserves sur le navigateur de test que sur C1.
+
+- Sur ce nouveau paquet, le parcours Web de 15 vues est passé, dont la fiche de l'armoire, le dossier, la programmation, les deux intérieurs, la carte et la tactique. La photo du haut du dossier est prise après remontée dans son panneau.
+- Le serveur Web à 21 600 s refuse le ticket révoqué en restituant une seconde entière. Sur deux envois concurrents du ticket courant, un seul est exécuté. À 21 601 s, Événements laisse le journal à six pièces et Organisations le porte à sept. Échec attendu et constaté du pilote monde.cjs sur #147. Sur la projection de laboratoire 9c8fd05eb05682f2c7230a4dce5cc3f9868b8e13, arbre cd262762049ce52a4752e8f180f19cd47c1b8101, même jeu.py que le correctif final a8a08b0c, ce pilote passe sur le titulaire de portrait.py à quai, zéro notice avant et après les quatre consultations. Les données affichées par les synthèses restent à qualifier avec S3/K et S7.
+- Bureau.command, autre processus. Mission Première parole, dix noms et planning avec identifiants identiques, cinq créneaux, permanence à la manœuvre. Deux sauvegardes sans nouvelle pièce, puis dernière demande 2 s, jouées 2, restantes 0, pause à 21 602 s. C'est une copie en vol après appareillage. La résolution à la Lune relève du parcours séparé de S0.
+- Lin, le dossier et les archives montrent un reçu à 21 600 s au titulaire et aucun à Tomas. Presse présentée sur les deux savoirs préparés, accès, dimensions, cycle et éligibilité du bouton comparés au contrôleur, sans action ni fabrication.
+- Dossier de Maud. Dans la copie Web de #147 en vol, le focus partait sur « L'y envoyer ». Dans C1 au port, il partait sur « L'envoyer parler au médecin » à 507 px. Aucune commande exécutée. Le commit c24902e729114431dd83018261ba66da91c03dbe sur codex/s5-playtest-c-focus-a61e, arbre 085f0d4100e991b14c67e2311bd2d6d3d4d212fe, est distinct de #147. Son pilote focus.cjs sur l'archive extraite et la partie titulaire de portrait.py passe à la souris pour Maud puis au clavier pour Lin. Défilement à zéro, aucun bouton étranger activé, même instant, aucun POST.
+- Aucun déclenchement de CI S5. S0 a suspendu l'intégration de #147 après l'échec du groupe 5, distinct des défauts de consultation. S0 conserve l'intégration et S1 l'avis indépendant.
+
+### Vérifier la répartition proposée par le second
+
+Prendre une quatrième extraction neuve. Dans le répertoire du jeu, copier la sauvegarde du parcours Web à 21 600 s et démarrer son serveur. Garder les mêmes variables que pour les autres pilotes.
+
+```sh
+cd "$LAB"
+unzip -q C1.zip -d delegation
+cd delegation/Le-Vaisseau
+tail -n +8 MANIFESTE.txt | sha256sum --quiet -c -
+cp -n "$LAB/web/Le-Vaisseau/vol-s5.json" repartition.json
+sh Lancer.command --partie repartition.json --port 8928 --sans-navigateur &
+```
+
+Après l'annonce du serveur, utiliser un répertoire de résultats différent des captures du premier parcours.
+
+```sh
+mkdir "$LAB/repartition"
+node "$D/repartition.cjs" 8928 "$LAB/repartition"
+python3.12 "$D/verifier-delegation.py" "$LAB/web/Le-Vaisseau/vol-s5.json" repartition.json
+```
+
+Le pilote initial avait attendu à tort le champ faire du message de délégation. Cette première interaction n'est pas comptée. Le pilote corrigé lit action et a été exécuté sur une nouvelle copie de la sauvegarde initiale. La commande a modifié le tableau de 26 tâches, sans toucher aux cinq créneaux ni à la permanence. La sauvegarde contient 18 accusés pour les neuf membres d'équipage, aucun en transit. La vérification accepte aussi une consigne différée attestée pour chaque couple destinataire et action. Une réception ne prouve pas que le travail est terminé.
+
+[Planche des 24 captures du candidat #147](apercu-147.png) tirée du carnet hors ligne. Les vues de la presse et de la biographie utilisent des sauvegardes de recette distinctes, comme précisé ci-dessus.
