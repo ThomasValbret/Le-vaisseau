@@ -85,6 +85,7 @@ function recevoir(e, suite = null) {
   const changementPartie = avant && avant.session_temps !== e.session_temps;
   if (changementPartie) {
     onglet = "commandement";
+    sectionDemandee = null;
     choisi = null;
     vus.clear();
     derniereAvance = avanceIncertaine = null;
@@ -296,6 +297,19 @@ function ongletsDuBord() {
   return Pupitre.navigation(groupes, onglet);
 }
 const personne = nom => etat.gens.find(g => g.nom === nom);
+// Le panneau peut n'être reconstruit qu'au relâchement du pointeur.
+// Mémoriser uniquement le titre à rejoindre, jamais une action à exécuter.
+let sectionDemandee = null;
+function ouvrirSection(rubrique, id) {
+  if (occupe) return;
+  sectionDemandee = id;
+  ouvrirOnglet(rubrique);
+}
+function rejoindreTitre(id) {
+  const cible = $(id);
+  cible?.scrollIntoView({block:"start"});
+  cible?.focus({preventScroll:true});
+}
 function commandement() {
   const e = etat, m = e.mission, p = e.port, r = [];
   const ordre = m || p.attend;
@@ -323,11 +337,6 @@ function commandement() {
     !e.commandement_disponible && el("p", {className:"mal",textContent:"Commandement indisponible"}),
     el("div",{className:"actions-mission"}, actionsMission),
     !m && !e.decision && boutonOffres(p)));
-  const aller = id => {
-    const cible = $(id);
-    cible?.scrollIntoView({block:"start"});
-    cible?.focus({preventScroll:true});
-  };
   if (e.gens.length) {
     r.push(el("div",{className:"titre-role"}, el("h3",{textContent:"Équipage"}),
       bouton(["Voir les dossiers", Pupitre.icone("fleche")], () => ouvrirOnglet("equipage"))),
@@ -337,7 +346,7 @@ function commandement() {
           {title:g.nom + " · " + dire(g.specialite), "aria-label":"Dossier de " + g.nom}))));
   }
   r.push(el("div", {className:"actions-commandement"},
-    e.commandement_disponible && bouton([Pupitre.icone("ordre"),"Parler et ordonner"], () => aller("ordre-personnel")),
+    e.commandement_disponible && bouton([Pupitre.icone("ordre"),"Parler et ordonner"], () => rejoindreTitre("ordre-personnel")),
     e.postes && bouton([Pupitre.icone("alerte"),"Postes de combat"], () => ouvrirOnglet("postes"))));
   if (e.commandement_disponible) r.push(el("h3", {id:"ordre-personnel",tabIndex:-1,textContent:"Parler et donner un ordre"}),
     el("p", {className:"doux", textContent:"Un ordre passe avant la routine. Pour réserver une heure ou un quart, ouvrez Travail et corvées."}),
@@ -452,6 +461,12 @@ function afficherBord() {
   if (m && ["chantier", "flotte", "vivier"].includes(onglet)) onglet = "port";
   const panneau = $("panneau");
   if (panneau.dataset.rubrique !== onglet) {
+    // Le rang du bouton actif n'a de sens que lors du rafraîchissement
+    // de la même rubrique. Dans un autre panneau, il désigne un autre ordre.
+    if (panneau.contains(document.activeElement)) {
+      panneau.tabIndex = -1;
+      panneau.focus({preventScroll:true});
+    }
     panneau.scrollTop = 0;
     panneau.dataset.rubrique = onglet;
   }
@@ -487,11 +502,10 @@ function afficherBord() {
   const lignes = [...e.journal.slice(-12).map(t => [t, "doux"]), ...notes.slice(-40)];
   Pupitre.liaisons(e, lignes);
   fil("fil", lignes);
-  // Le rendu peut être différé jusqu'au relâchement du pointeur.
-  if (rejoindreOffres) {
-    rejoindreOffres = false;
-    $("offres-port")?.scrollIntoView({block: "start"});
-    $("offres-port")?.focus({preventScroll: true});
+  if (sectionDemandee) {
+    const titre = sectionDemandee;
+    sectionDemandee = null;
+    rejoindreTitre(titre);
   }
 }
 const choisir = (nom, voir = true) => { choisi = nom; const g = etat.gens?.find(g => g.nom === nom); if (g?.case) changerEtage(etageDe(g.case)); if (voir) onglet = "dossier"; $("menu").hidden = true; sale = true; afficher(); };
@@ -579,7 +593,9 @@ function dossier(g) {
   r.push(el("div", {className: "qui"}, buste(g, moi, 78), el("h2", {textContent: `${g.nom}, ${moi ? "capitaine" : g.grade}`})), el("p", {textContent: [d.age && `${d.age} ans`, d.origine, dire(g.specialite), ...g.postes].filter(Boolean).join(", ")}),
     el("p", {}, el("b", {textContent: g.fait}), malade ? el("span", {className: "mal", textContent: ` (${g.repos} jours de repos${moi ? "" : " selon le dernier rapport"})`}) : ""));
   if (g.porte) r.push(el("p", {textContent: `Porte : ${g.porte.nom.toLowerCase()}` + (g.porte.nombre > 1 ? ` × ${g.porte.nombre}` : "")}));
-  r.push(...Organisation.horaire(g), bouton("Parler ou donner un ordre", () => ouvrirOnglet("commandement")), ...sante(g));
+  r.push(...Organisation.horaire(g), bouton("Parler ou donner un ordre", () => {
+    if (choisi === g.nom && personne(g.nom)) ouvrirSection("commandement", "ordre-personnel");
+  }), ...sante(g));
   const faible = etat.elan.gens.find(x => x.nom === g.nom);
   if (faible) r.push(el("h3", {textContent: "Accélération"}), el("p", {className: "mal", textContent: faible.texte}));
   r.push(el("h3", {textContent: "Formations validées"}), ...d.formations.map(x => el("p", {textContent: x + "."})), el("p", {}, "Appréciation : ", el("b", {textContent: d.appreciation.toLowerCase()}), "."),
@@ -722,13 +738,8 @@ function amenagements(a) {
     el("details", {open: deplie.amenager, ontoggle: e => deplie.amenager = e.target.open}, el("summary", {textContent: `Installer (${a.choix.length})`}), a.choix.map(x => ce(x, bouton(`${x.prix.toLocaleString("fr")} crédits, ${x.jours} j`, () => quai("amenager", x), {disabled: !!x.refus || x.prix > etat.credits}))))];
 }
 const deplie = {amenager: false};
-let rejoindreOffres = false;
 function boutonOffres(p) {
-  return bouton("Missions du port (" + p.missions.length + ")", () => {
-    if (occupe) return;
-    rejoindreOffres = true;
-    ouvrirOnglet("port");
-  });
+  return bouton("Missions du port (" + p.missions.length + ")", () => ouvrirSection("port", "offres-port"));
 }
 function port() {
   const p = etat.port;
