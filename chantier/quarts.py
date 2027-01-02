@@ -1945,13 +1945,18 @@ def avancer_secondes(c, secondes, pas=1, *, physique=None, interrompre=lambda: F
         a_quai = DT.port_amarrage(c) is not None
         if pas == 1 or _pressant(c) or (physique is None and VM.candidats(c)):
             return 1
-        borne = ORG.limite(c, pas)
-        return 1 if a_quai and c.vie["quarts"]["gens"] else borne
+        # Les gestes, les observations et le bras de levier de l'équipage
+        # évoluent à chaque minute, y compris pendant le trajet.
+        if c.vie["quarts"]["gens"] and (a_quai or (c.vie.get("solaire") or {}).get("vol_solaire")):
+            return 1
+        return ORG.limite(c, pas)
 
     def pas_fin():
         # Le bras de levier de la poussée dépend du trajet déjà parcouru.
         # Le calendrier cadence la marche avec le freinage, même sans coupure.
-        return a_quai and c.vie["quarts"]["gens"] and B3.freinage_a_quai(c)
+        if a_quai:
+            return c.vie["quarts"]["gens"] and B3.freinage_a_quai(c)
+        return physique is None and B3.prise_de_cap(c)
 
     return H.avancer(c, secondes, mouvement, minutes,
                      limite, interrompre, echeances=echeances, pas_fin=pas_fin)
@@ -2103,7 +2108,7 @@ def _pas_bord(c, plan, dt, *, a_quai):
     enfants = FAM.presents(c)
     if enfants:
         EN.pas(c,plan,q["minute"],alerte=bool(BR.etat(c)))
-    if enfants or (a_quai and getattr(c, "bord3d", None) is not None):
+    if getattr(c, "bord3d", None) is not None and (enfants or a_quai or q["gens"]):
         B3._replacer_gens(c)
     from . import cameras as CAM
     for nom in q["gens"]:
