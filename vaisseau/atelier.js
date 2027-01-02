@@ -47,8 +47,30 @@ function afficherAtelier() {
     r.push(el("h2", {textContent: "Au hangar", style: "margin-top:14px"}));
     if (!a.places) r.push(el("p", {className: "doux", textContent: "Ce vaisseau n'a pas de hangar en état. Il se pose au chantier."}));
     else if (!a.drones.length) r.push(el("p", {className: "doux", textContent: "Aucun drone construit. Les hangars gardent leurs drones ordinaires."}));
-    r.push(...a.drones.map(d => el("div", {className: "ligne"}, el("span", {style: "flex:1", textContent: `${d.nom}, ${pct(d.etat)}`}), d.reparer ? bouton(`Réparer, ${d.reparer} crédits`, () => dessin("reparer", {n: d.n}), {disabled: !a.a_quai}) : null, bouton("Démonter", () => dessin("demonter", {n: d.n}), {disabled: !a.a_quai}))));
+    if (!a.a_quai && a.drones.length) r.push(el("p", {className: "doux", textContent: "Les opérations sur les appareils se font à quai. Les plans restent accessibles en vol."}));
+    r.push(...a.drones.map(d => appareilAuHangar(d, a.a_quai)));
     return r;
   });
 }
+
+function appareilAuHangar(d, aQuai) {
+  // Avant l’entretien par identité, la table ne donnait que le numéro d’atelier.
+  const cible = d.id == null ? {n: d.n} : {id: d.id, n: d.n};
+  const nom = d.nom + " · " + pct(d.etat);
+  const devis = d.entretien;
+  let service = null;
+  if (devis === 0) service = el("span", {className: "doux", textContent: "Entretien à jour"});
+  else if (devis === null) service = el("span", {className: "doux", textContent: "Devis d’entretien indisponible"});
+  else if (devis > 0 && d.id != null) {
+    const prix = devis.toLocaleString("fr") + (devis === 1 ? " composant" : " composants");
+    service = bouton("Réparer et ravitailler · " + prix, () => dessin("entretenir", {id: d.id}), {disabled: !aQuai});
+  }
+  return el("section", {style: "margin:12px 0", "aria-label": nom},
+    el("b", {textContent: nom}),
+    el("div", {className: "ligne", style: "margin-top:5px"}, service,
+      d.reparer ? bouton("Réparer les pièces · " + d.reparer.toLocaleString("fr") + " crédits",
+        () => dessin("reparer", cible), {disabled: !aQuai}) : null,
+      bouton("Démonter", () => dessin("demonter", cible), {disabled: !aQuai})));
+}
+
 function plans(a) { return a.plans.length ? el("div", {}, el("h2", {textContent: "Plans enregistrés"}), ...a.plans.map(k => el("div", {className: "ligne"}, el("span", {style: "flex:1", textContent: k}), bouton("Ouvrir", () => { choisie = null; dessin("ouvrir", {nom: k}); }), bouton("Effacer", () => dessin("effacer", {nom: k}))))) : null; }
